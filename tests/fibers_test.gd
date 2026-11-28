@@ -99,6 +99,10 @@ func _run() -> void:
 	world.player.camera.rotation.x = saved_pitch
 	world.inventory.select(0)
 	world.inventory.put("bar", 0, {})
+	# 0.0.8.63 (demande de l'utilisateur) : en mode « Casser / Récupérer des objets », le clic gauche maintenu récolte aussi.
+	world.player.left_mode = 1
+	check(world.aims_harvest(), "left click held, mode « Casser / Récupérer des objets »: the aimed plant is harvested (like R)")
+	world.player.left_mode = 0
 	world.step_harvest(0.5, true)
 	check(not world.cut_plants.has(Fibers.plant_id(found)), "not before 3 s")
 	check(world.player.hand_view.pulling and world.player.hand_view.position.distance_to(world.player.hand_view.rest) > 0.05, "the right hand reaches the plant and pulls")

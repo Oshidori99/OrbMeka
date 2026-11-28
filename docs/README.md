@@ -1,6 +1,14 @@
-# OrbMeka™ — prototype 0.0.8.62
+# OrbMeka™ — prototype 0.0.8.63
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
+
+## 0.0.8.63 — Récolter au clic gauche
+Publiée, avec tous les tests sur GitHub. Génération inchangée (version 34). Demande de l'utilisateur.
+- **Mode « Casser / Récupérer des objets »** (B + T) : le clic gauche maintenu sur une plante à fibres (ortie, lin, herbes longues) ou une liane récolte les fibres, comme R maintenu (avec un éclat tranchant : 2 fois plus vite ; l'ortie pique à mains nues) ; il ne coupe pas l'arbre de la liane. Le clic court ramasse toujours l'objet visé ; l'herbe du sol s'arrache toujours. Arracher une plante entière : mode « Casser / Arracher ».
+- **Retiré** (choix de l'utilisateur) : le 5e mode « Récupérer des objets » de la 0.0.8.62 ; le menu B + T revient à 4 cases. Le choix de la case où vont les objets récupérés (S + E) reste.
+
+Tests réussis : fibers (nouveau : récolte au clic), recuperer, action_menu, carnet, prototype, history_resume ; tous les tests sur GitHub ([tests]).
+À tester : B + T « Casser / Récupérer des objets », clic gauche maintenu sur une ortie, du lin, des herbes longues, une liane.
 
 ## 0.0.8.62 — Récupérer les objets
 Publiée. Génération inchangée (version 34). Demandes de l'utilisateur.

@@ -1,10 +1,9 @@
 extends SceneTree
-# 0.0.8.62 (demandes de l'utilisateur) : le mode « Récupérer des objets » du clic gauche (menu B + T) : chaque clic ramasse
-# l'objet visé, rien ne se casse ; et la case où vont les objets récupérés : S + E puis la molette (ou S + E sur une case
+# 0.0.8.62 (demande de l'utilisateur ; le mode « Récupérer des objets » du clic gauche a été retiré en 0.0.8.63) :
+# la case où vont les objets récupérés : S + E puis la molette (ou S + E sur une case
 # de l'inventaire), entourée en turquoise ; pleine : ailleurs, avec un message ; enregistrée.
 const Inventory = preload("res://scripts/inventory.gd")
 const Controls = preload("res://scripts/controls.gd")
-const ActionMenu = preload("res://scripts/action_menu.gd")
 var checks := 0
 var failures := 0
 
@@ -25,7 +24,6 @@ func frames(count: int) -> void:
 
 func _run() -> void:
 	check(Controls.ACTIONS.has("choose_destination") and Controls.ACTIONS.choose_destination.default.key == KEY_S and Controls.ACTIONS.choose_destination.default.second.key == KEY_E, "S + E: where picked-up items go (can be changed in Controls)")
-	check(ActionMenu.ROWS[0].has("Récupérer des objets"), "B + T: a left-click mode « Récupérer des objets »")
 	# Règles seules.
 	var inv := Inventory.new()
 	inv.set_mode(Inventory.SURVIVAL)
@@ -54,13 +52,6 @@ func _run() -> void:
 	for index in range(Inventory.BAR_SIZE):
 		world.inventory._store().bar[index] = {}
 	world.inventory.select(0)
-	world.player.left_mode = 4
-	var spot: Vector3 = world.player.global_position - world.player.global_transform.basis.z * 1.2
-	world.ground.drop({"objet": "caillou", "taille": 2}, spot + Vector3.UP * 0.5, spot, world._rest_height, 0.0)
-	await frames(3)
-	var changes_before: int = world.terrain.changes.size()
-	var picked: bool = world.break_target({"collider": world.ground.bodies[0], "position": world.ground.entries[0].position, "normal": Vector3.UP}) == false and world.ground.entries.is_empty()
-	check(picked and world.inventory.item("bar", 0).get("objet") == "caillou" and world.terrain.changes.size() == changes_before, "« Récupérer des objets »: a left click picks up the aimed pebble, nothing is dug")
 	world.begin_destination()
 	var selected_before: int = world.inventory.selected()
 	world.cycle_slot(1)
