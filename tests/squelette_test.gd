@@ -6,6 +6,7 @@ extends SceneTree
 # - le joueur : le corps entier (vu de dos ou de face) tient l'objet choisi, ombre seule à la première personne.
 const CharacterModel = preload("res://scripts/character_model.gd")
 const CharacterRig = preload("res://scripts/character_rig.gd")
+const Animations = preload("res://scripts/character_animations.gd")
 const Inventory = preload("res://scripts/inventory.gd")
 const BONES := ["Bassin", "Dos", "Poitrine", "Cou", "Tete", "Epaule.G", "Bras.G", "AvantBras.G", "Main.G", "Epaule.D", "Bras.D", "AvantBras.D", "Main.D", "Cuisse.G", "Jambe.G", "Pied.G", "Cuisse.D", "Jambe.D", "Pied.D"]
 var checks := 0
@@ -79,6 +80,71 @@ func _run() -> void:
 		legs.append(bent(rig, "Cuisse.G"))
 	check(legs.max() > 0.3 and legs.min() < 0.15, "walking: the legs swing (%.2f to %.2f rad)" % [legs.min(), legs.max()])
 	boy.queue_free()
+	# 0.0.8.59 (lot X2) : animations préparées dans Blender (character_animations.gd).
+	check(Animations.CLIPS.size() >= 19 and ["marche", "course", "baisse", "enjambe", "frapper", "prendre_sac", "tailler"].all(func(name: String) -> bool: return Animations.CLIPS.has(name)), "%d animations made in Blender" % Animations.CLIPS.size())
+	var fresh := CharacterModel.build("boy14", "light")
+	root.add_child(fresh)
+	var anim: RefCounted = CharacterRig.new()
+	anim.setup(fresh)
+	anim.crouching = true
+	for step in range(20):
+		anim.update(0.05, 0.0)
+	check(anim.root_offset.y < -0.25 and bent(anim, "Jambe.G") > 1.6, "crouching: the hips go down (%.2f m), the knees bend (%.2f rad)" % [anim.root_offset.y, bent(anim, "Jambe.G")])
+	anim.crouching = false
+	for step in range(20):
+		anim.update(0.05, 0.0)
+	check(absf(anim.root_offset.y) < 0.01, "standing up again")
+	var walk_knee := 0.0
+	for step in range(40):
+		anim.update(0.05, 4.0)
+		walk_knee = maxf(walk_knee, bent(anim, "Jambe.G"))
+	anim.running = true
+	var run_knee := 0.0
+	for step in range(40):
+		anim.update(0.05, 8.0)
+		run_knee = maxf(run_knee, bent(anim, "Jambe.G"))
+	check(run_knee > walk_knee + 0.4, "running: the knees bend more than walking (%.2f against %.2f rad)" % [run_knee, walk_knee])
+	anim.running = false
+	for step in range(30):
+		anim.update(0.05, 0.0)
+	anim.play_step("G")
+	var lifted := 0.0
+	for step in range(10):
+		anim.update(0.05, 0.0)
+		lifted = maxf(lifted, bent(anim, "Cuisse.G"))
+	check(lifted > 1.0, "stepping over: the thigh goes up (%.2f rad)" % lifted)
+	anim.crafting = "tailler"
+	var striking := []
+	for step in range(30):
+		anim.update(0.05, 0.0)
+		striking.append(bent(anim, "AvantBras.G"))
+	check(bent(anim, "AvantBras.D") > 1.2 and striking.max() - striking.min() > 0.3, "crafting (cutting): the right hand holds the stone up, the left one strikes (%.2f to %.2f rad)" % [striking.min(), striking.max()])
+	anim.crafting = ""
+	for step in range(30):
+		anim.update(0.05, 0.0)
+	anim.play("fetch:poche", "G")
+	anim.play_after("fetch:sac", "G")
+	var seen_gestures := []
+	for step in range(24):
+		if not anim.gesture in seen_gestures:
+			seen_gestures.append(anim.gesture)
+		anim.update(0.05, 0.0)
+	check(seen_gestures.slice(0, 2) == ["fetch:poche", "fetch:sac"], "stowing then taking: two gestures in a row (%s)" % str(seen_gestures))
+	anim.play("dig", "G")
+	anim.update(0.15, 0.0)
+	check(bent(anim, "Bras.G") > 1.5 and bent(anim, "Bras.D") < 0.3, "a gesture of the left hand: the left arm goes up, not the right one")
+	fresh.queue_free()
+	var legs_model := CharacterModel.build("boy14", "light", true)
+	root.add_child(legs_model)
+	var legs_rig: RefCounted = CharacterRig.new()
+	legs_rig.setup(legs_model)
+	legs_rig.legs_only = true
+	var legs_swing := 0.0
+	for step in range(30):
+		legs_rig.update(0.05, 4.0)
+		legs_swing = maxf(legs_swing, bent(legs_rig, "Cuisse.G"))
+	check(legs_swing > 0.3 and bent(legs_rig, "Bras.G") < 0.01 and bent(legs_rig, "Poitrine") < 0.01, "first-person body: the legs walk, nothing else moves")
+	legs_model.queue_free()
 	# Le joueur : l'objet choisi dans la main du corps entier.
 	var world: Node3D = load("res://scenes/world.tscn").instantiate()
 	root.add_child(world)

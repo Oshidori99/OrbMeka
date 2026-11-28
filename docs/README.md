@@ -1,6 +1,19 @@
-# OrbMeka™ — prototype 0.0.8.58
+# OrbMeka™ — prototype 0.0.8.59
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
+
+## 0.0.8.59 — Vraies animations des personnages
+Publiée. Génération inchangée (version 34). Demandes de l'utilisateur (lot X2 ; issues « Animations des bras de son personnage », « Animations des jambes : marcher, courir, enjamber », « Animations : prendre et ranger un objet »).
+- **Faites dans Blender** (sources_blender/personnages/animer_personnages.py → scripts/character_animations.gd, 19 animations, 79 Ko) : pour chaque instant, la rotation de chaque os ; vérifiées en images dans Blender puis dans le jeu. Le jeu les mêle par couches (character_rig.gd), sans calcul lourd.
+- **Marcher** : genoux qui plient, pieds à plat, bras qui se balancent à l'opposé, bassin qui tourne un peu. **Courir** (touche Courir) : genoux hauts, bras pliés qui battent, buste penché, plus de rebond.
+- **Se baisser** : genoux pliés, bassin plus bas (à la taille de chaque personnage), buste un peu penché ; aussi les jambes du corps vu tête baissée.
+- **Enjamber** une marche ou un caillou : la jambe monte (une fois la gauche, une fois la droite).
+- **Gestes de la main gauche** : frapper, poser, ramasser (il se penche et plie les genoux), manger, prendre dans une poche, dans le sac (l'épaule recule) ou dans la main droite (les mains se rejoignent). **Ranger** : s'il tenait un objet, il le range d'abord à sa place, puis prend le nouveau.
+- **Fabrication (O + F) vue de dos** : tailler (la main gauche frappe la pierre tenue par la droite), fendre et écorcer, ficeler et assembler, tresser, nouer.
+- Objets tenus : l'avant-bras levé ; un objet lourd : les deux.
+
+Tests réussis : squelette (9 vérifications de plus : se baisser, courir, enjamber, tailler, ranger puis prendre, main gauche, corps de la première personne), mains, body, views, menu, sac, character, bras, crafting, crouch, crouch_mode, eye_height, feu, fly, run, run_mode, settings_walk, speed_change, web_speed, perf_guard, modeles_feu, prototype, history_resume. Captures hors écran : tools/capture_animations.gd (vue de côté), tools/capture_corps.gd.
+À tester : en vue F4, marcher, courir, se baisser, enjamber, changer d'objet, fabriquer.
 
 ## 0.0.8.58 — Son corps en baissant la tête
 Publiée. Génération inchangée (version 34). Demande de l'utilisateur (lot X1 : « en voir le plus possible : ventre, jambes, pieds, mais joli »).
