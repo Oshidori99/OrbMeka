@@ -1,6 +1,16 @@
-# OrbMeka™ — prototype 0.0.8.61
+# OrbMeka™ — prototype 0.0.8.62
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
+
+## 0.0.8.62 — Récupérer les objets
+Publiée. Génération inchangée (version 34). Demandes de l'utilisateur.
+- **Clic gauche « Récupérer des objets »** (menu B + T, 5e case) : chaque clic ramasse l'objet visé, comme R ; clic maintenu : l'un après l'autre ; rien ne se casse ni ne se creuse, le bois n'est pas coupé.
+- **Où vont les objets récupérés** : S + E (« SEction », modifiable dans Contrôles), puis la molette : automatique, une case de la main droite, une poche, une case du sac ; 2 secondes sans molette : le choix reste. Dans l'inventaire (O + I) : S + E sur une case la choisit (de nouveau : automatique). La case est entourée en turquoise (la case en main reste en jaune). Tout ce qu'on récupère y va d'abord : ramasser, récupérer une poignée, récolter, la pierre cassée… Pleine ou trop lourde : rangé ailleurs comme avant, avec un message. Une par mode de jeu, enregistrée avec le monde.
+- Attention : S sert aussi à reculer ; en appuyant sur S, on recule un instant avant E (comme D + E).
+- Carnet de route : expliqué dans « Inventaire » et « Actions ».
+
+Tests réussis : recuperer (nouveau, 12 vérifications), action_menu, carnet, carte, controls, controls_groups, crafting, fixes_089, hands_eat, inventory, inventory_more, key_combos, plantes_inventaire, sac, settings_files, prototype, history_resume.
+À tester : B + T « Récupérer des objets » sur des cailloux et du bois au sol ; S + E puis la molette ; S + E sur une case de l'inventaire.
 
 ## 0.0.8.61 — Trois corrections
 Publiée. Génération inchangée (version 34). Issues « Pioche : ne casse pas la taille choisie », « Impossible parfois de poser un morceau de pierre sur un autre », « Sac gardé en passant de Survie à Créatif » ; les trois dans une seule version (choix de l'utilisateur).

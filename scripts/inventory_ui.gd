@@ -32,6 +32,13 @@ class Slot extends Control:
 	var item := {}
 	var locked := false
 	var chosen := false
+	# 0.0.8.62 : case choisie pour ce qu'on récupère.
+	const TARGET_COLOR := Color(0.25, 0.9, 1.0)
+	var target := false:
+		set(value):
+			if value != target:
+				target = value
+				queue_redraw()
 	var plain := false
 	var side := 46.0
 	# 0.0.7.10 : largeur (une case double pour un objet porté à deux mains : les deux mains réunies).
@@ -151,6 +158,9 @@ class Slot extends Control:
 				draw_rect(rect.grow(-1.5), Color(1.0, 0.9, 0.5), false, 3.0)
 			else:
 				draw_rect(rect.grow(-0.5), Color(1, 1, 1, 0.2), false, 1.0)
+			# 0.0.8.62 : la case où vont les objets récupérés (S + E) : cadre turquoise, à l'intérieur du jaune de la case en main.
+			if target:
+				draw_rect(rect.grow(-5.0), TARGET_COLOR, false, 2.5)
 		# 0.0.7.29 : « + » blanc un peu gras sur fond vert, en haut à droite ; 0.0.7.30 : ouvert, « − » blanc gras sur rouge.
 		if more and not item.is_empty():
 			var badge := more_rect()
@@ -858,6 +868,16 @@ func refresh() -> void:
 		ground_bag_label.text = "Sac au sol : %s sur %s" % [Inventory.format_weight(load), Inventory.format_weight(Inventory.bag_capacity(inventory.ground_bag))]
 	for index in range(Inventory.GRID_SIZE):
 		grid_slots[index].show_item(inventory.item("grid", index))
+	# 0.0.8.62 : la case où vont les objets récupérés (S + E).
+	var target: Array = inventory.destination()
+	for index in range(Inventory.BAR_SIZE):
+		for slot in [hud_slots[index], _creative_bar_slots.get(index), _survival_bar_slots.get(index)]:
+			if slot != null:
+				slot.target = target == ["bar", index]
+	for index in range(Inventory.GRID_SIZE):
+		grid_slots[index].target = target == ["grid", index]
+	for index in sac_slots:
+		sac_slots[index].target = target == ["sac", index]
 	# 0.0.8.21 (#207) : sacs portés : leurs lignes, leurs cases, leurs places dans l'équipement.
 	var worn := [not creative and inventory.bag_worn(0), not creative and inventory.bag_worn(1)]
 	for index in sac_slots:
@@ -1824,6 +1844,11 @@ func _input(event: InputEvent) -> void:
 	elif event.is_action_pressed("delete_item"):
 		throw_key(true, true)
 		get_viewport().set_input_as_handled()
+	# 0.0.8.62 (demande de l'utilisateur) : S + E dans l'inventaire : la case sous la souris reçoit les objets récupérés
+	# (de nouveau sur la même case : automatique).
+	elif event.is_action_pressed("choose_destination"):
+		choose_destination_here()
+		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.keycode == KEY_ESCAPE and is_instance_valid(tool_card):
 		close_tool_card()
 		get_viewport().set_input_as_handled()
@@ -1833,6 +1858,19 @@ func _input(event: InputEvent) -> void:
 	elif event.is_action_pressed("show_details"):
 		show_held_details()
 		get_viewport().set_input_as_handled()
+
+func choose_destination_here() -> void:
+	var place := _place_under_mouse(true)
+	if place.size() < 2:
+		_say("Mettez la souris sur une case, puis S + E : les objets récupérés iront dans cette case.")
+		return
+	var area: String = place[0]
+	var index: int = place[1]
+	if inventory.destination() == [area, index]:
+		inventory.clear_destination()
+	elif inventory.usable(area, index):
+		inventory.set_destination(area, index)
+	_say("Objets récupérés : %s." % inventory.destination_name())
 
 # 0.0.7.31 (demande de l'utilisateur) : Détails (D + T) : toujours l'objet en main : celui tenu par la souris s'il y en a
 # un, sinon celui de la case en main ; D + T de nouveau (ou Échap) referme.

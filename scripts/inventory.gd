@@ -424,6 +424,67 @@ func carry_to(new_mode: String) -> Array:
 	changed.emit()
 	return left
 
+# --- 0.0.8.62 (demande de l'utilisateur) : où vont les objets récupérés ---
+# Une case choisie (S + E puis la molette, ou une case de l'inventaire sous la souris) reçoit d'abord tout ce qu'on
+# récupère (ramasser, récupérer une poignée, récolter, la pierre cassée…) ; vide : automatique (la case en main, puis
+# l'autre main, les poches…). Une par mode de jeu, enregistrée (« rangement »).
+var destination_missed := false
+
+func destination() -> Array:
+	var target: Array = _store().get("rangement", [])
+	if target.size() == 2 and usable(target[0], int(target[1])):
+		return [target[0], int(target[1])]
+	return []
+
+func set_destination(area: String, index: int) -> void:
+	_store()["rangement"] = [area, index] if usable(area, index) else []
+	changed.emit()
+
+func clear_destination() -> void:
+	_store()["rangement"] = []
+	changed.emit()
+
+# Choix à la molette : automatique, puis chaque case de la barre (Survie : mains, poches, sac), puis les cases du 2e sac.
+func destination_choices() -> Array:
+	var choices: Array = [[]]
+	for index in bar_slots():
+		choices.append(["bar", index])
+	for index in range(BAG_SLOTS):
+		if usable("sac", index):
+			choices.append(["sac", index])
+	var target := destination()
+	if not target.is_empty() and not target in choices:
+		choices.append(target)
+	return choices
+
+func cycle_destination(direction: int) -> void:
+	var choices := destination_choices()
+	var at: int = maxi(choices.find(destination()), 0)
+	var next: Array = choices[wrapi(at + direction, 0, choices.size())]
+	if next.is_empty():
+		clear_destination()
+	else:
+		set_destination(next[0], next[1])
+
+# Nom de la case choisie (« automatique » sinon).
+func destination_name() -> String:
+	var target := destination()
+	if target.is_empty():
+		return "automatique"
+	var area: String = target[0]
+	var index: int = target[1]
+	if area == "grid":
+		return "inventaire, case %d" % (index + 1)
+	if area == "sac":
+		return "2e sac, case %d" % (index + 1)
+	if mode == CREATIVE:
+		return "barre, case %d" % (index + 1)
+	if index in HANDS:
+		return "main droite, case %d" % (HANDS.find(index) + 1)
+	if index in POCKETS:
+		return "poche %d" % (POCKETS.find(index) + 1)
+	return "sac, case %d" % (BAG.find(index) + 1)
+
 # 0.0.8.61 (#266, demande et choix de l'utilisateur : « je veux pouvoir me giver en Créatif ») : en passant de la Survie
 # au Créatif, l'inventaire de Survie est gardé tel quel (sacs, leur contenu, leur usure, mains, poches) ; le sac reste
 # porté (visible) sans rien changer à l'inventaire du Créatif ; ce qu'on avait en main et en poche y est aussi (comme en
@@ -1144,7 +1205,16 @@ func add_to_selected(value: Dictionary) -> Dictionary:
 	# 0.0.8.21 (#207) : un sac en filet ramassé va sur l'épaule s'il reste une place.
 	if wear_bag(value) >= 0:
 		return {"added": 1, "reason": ""}
-	var rest := _merge_into("bar", selected(), value)
+	var rest := value
+	# 0.0.8.62 (demande de l'utilisateur) : d'abord dans la case choisie pour ce qu'on récupère (S + E) ; pleine ou trop
+	# lourde : ailleurs, comme d'habitude (destination_missed : le jeu le dit).
+	var target := destination()
+	if not target.is_empty():
+		rest = _merge_into(target[0], target[1], rest)
+		if rest.is_empty():
+			return {"added": count(value), "reason": ""}
+		destination_missed = true
+	rest = _merge_into("bar", selected(), rest)
 	# 0.0.7.10 (Survie) : case choisie pleine : dans l'autre main libre (la droite d'abord), qu'on voit le tenir.
 	if mode == SURVIVAL and not rest.is_empty():
 		for index in [HANDS[1], HANDS[0]]:
@@ -1688,6 +1758,10 @@ func to_dict() -> Dictionary:
 	for key in SAVE_NAMES:
 		var store: Dictionary = _stores[key]
 		data[SAVE_NAMES[key]] = {"grille": store.grid.map(_saved), "barre": store.bar.map(_saved), "main": store.selected}
+		# 0.0.8.62 : la case choisie pour ce qu'on récupère.
+		var target: Array = store.get("rangement", [])
+		if target.size() == 2:
+			data[SAVE_NAMES[key]]["rangement"] = target
 		# 0.0.8.21 (#207) : sacs portés et cases du deuxième sac (seulement s'il y a un sac).
 		if store.sacs.any(func(worn): return not worn.is_empty()):
 			data[SAVE_NAMES[key]]["sacs"] = store.sacs.map(func(worn): return null if worn.is_empty() else _saved(worn))
@@ -1770,6 +1844,9 @@ func from_dict(data: Variant) -> void:
 			var main: Variant = saved.get("main")
 			if (main is int or main is float) and int(main) >= 0 and int(main) < BAR_SIZE:
 				store.selected = int(main)
+			var target: Variant = saved.get("rangement")
+			if target is Array and target.size() == 2 and str(target[0]) in ["bar", "grid", "sac"] and (target[1] is int or target[1] is float):
+				store["rangement"] = [str(target[0]), int(target[1])]
 	survival_kept = false
 	creative_entry = {}
 	var entry: Variant = data.get("creatif_entree") if data is Dictionary else null

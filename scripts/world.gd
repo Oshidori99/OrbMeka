@@ -1790,8 +1790,35 @@ func select_slot(index: int) -> void:
 		_notify("En Survie : deux mains (1 et 2) et quatre poches (3 à 6).")
 
 func cycle_slot(direction: int) -> void:
+	# 0.0.8.62 : juste après S + E, la molette choisit la case où vont les objets récupérés (pas l'objet en main).
+	if destination_time > 0.0:
+		inventory.cycle_destination(direction)
+		destination_time = DESTINATION_SECONDS
+		show_choice("Objets récupérés : %s (molette)" % inventory.destination_name())
+		return
 	inventory.cycle(direction)
 	show_choice(held_text())
+
+# --- 0.0.8.62 (demande de l'utilisateur) : où vont les objets récupérés ---
+# S + E, puis la molette : automatique, une main, une poche, une case du sac ; au bout de DESTINATION_SECONDS sans
+# molette, le choix reste (la case est entourée en turquoise dans la barre et l'inventaire ; la case en main l'est en
+# jaune). Dans l'inventaire, S + E choisit la case sous la souris (inventory_ui.gd). Case pleine : ailleurs, et un message.
+const DESTINATION_SECONDS := 2.0
+var destination_time := 0.0
+
+func begin_destination() -> void:
+	destination_time = DESTINATION_SECONDS
+	show_choice("Objets récupérés : %s (molette pour changer)" % inventory.destination_name())
+
+func _step_destination(delta: float) -> void:
+	if destination_time > 0.0:
+		destination_time -= delta
+		if destination_time <= 0.0:
+			show_choice("Objets récupérés : %s" % inventory.destination_name())
+	if inventory.destination_missed:
+		inventory.destination_missed = false
+		if not inventory.destination().is_empty():
+			_notify("La case choisie pour les objets récupérés (%s) est pleine : rangé ailleurs." % inventory.destination_name())
 
 func toggle_inventory() -> void:
 	if inventory_open:
@@ -6594,6 +6621,12 @@ func _valid_hit(hit: Dictionary, reach: float) -> bool:
 
 # 0.0.5.8 : clic gauche : creuser le terrain lisse (les blocs posés avant restent, sans casse ni pose).
 func break_target(hit: Dictionary) -> bool:
+	# 0.0.8.62 (demande de l'utilisateur) : « Récupérer des objets » : le clic gauche ramasse l'objet visé (comme R ;
+	# maintenu : un après l'autre), il ne casse et ne creuse rien.
+	if is_instance_valid(player) and player.left_mode == 4:
+		if not hit.is_empty() and is_instance_valid(hit.get("collider")):
+			pick_up(hit)
+		return false
 	# 0.0.8.9 : modes « arracher » et « récupérer des objets » : l'herbe visée s'arrache (step_weed), on ne creuse pas.
 	if is_instance_valid(player) and player.left_mode in [1, 3] and not aimed_grass(hit).is_empty():
 		return false
@@ -6762,7 +6795,8 @@ func _create_selection() -> void:
 const ActionMenu = preload("res://scripts/action_menu.gd")
 # 0.0.8.9 (demande de l'utilisateur) : « casser / arracher » (3) : arrache les mauvaises herbes, qui restent au sol ;
 # « casser / récupérer des objets » (1) arrache aussi l'herbe, et la ramasse.
-const LEFT_MODES := ["creuser / casser", "casser / récupérer des objets", "récupérer des matériaux", "casser / arracher"]
+# 0.0.8.62 (demande de l'utilisateur) : « récupérer des objets » : le clic gauche ramasse seulement.
+const LEFT_MODES := ["creuser / casser", "casser / récupérer des objets", "récupérer des matériaux", "casser / arracher", "récupérer des objets"]
 var action_menu: Control
 
 static func action_hint(left_mode: int, brush: int) -> String:
@@ -6993,6 +7027,7 @@ func _process(delta: float) -> void:
 	# 0.0.7.24 : sans le travail de fond de l'image d'avant (sinon le budget, un quart de l'image, se nourrissait de lui-même :
 	# 90 à 110 ms par image mesurées sur le Web).
 	frame_usec = lerpf(frame_usec, maxf(delta * 1_000_000.0 - last_work_usec, 1000.0), 0.1)
+	_step_destination(delta)
 	_end_warm()
 	_step_ui_prewarm()
 	if perf_on:
