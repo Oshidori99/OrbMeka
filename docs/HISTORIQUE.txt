@@ -3,6 +3,10 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Fabrication et survie » (0.0.8) ===
 
+0.0.8.60 — Pattes et queue des animaux (faites dans Blender) : renard, lapin, écureuil, chat et tortue lèvent leurs pattes l'une après l'autre en marchant, balancent leurs petites mains, remuent la queue (ses tranches restent jointes) ; la tortue a sa tête qui hoche et ses quatre pattes ; à l'arrêt, la tête tourne et la queue se balance
+Génération du terrain : version 34 · Menus : version 17.
+Demande de l'utilisateur (lot X3 ; issues « Animations des pattes des animaux », « Animations des bras des autres personnages »).
+
 0.0.8.59 — Vraies animations des personnages (faites dans Blender) : marcher, courir (genoux hauts, bras qui battent), se baisser (genoux pliés, aussi vus tête baissée), enjamber (la jambe monte), gestes de la main gauche, ranger l'objet tenu avant d'en prendre un autre (poche, sac, main droite), gestes de la fabrication vus de dos (tailler, fendre, ficeler, tresser, nouer)
 Génération du terrain : version 34 · Menus : version 17.
 Demandes de l'utilisateur (lot X2 ; issues « Animations des bras de son personnage », « Animations des jambes », « Animations : prendre et ranger un objet »).

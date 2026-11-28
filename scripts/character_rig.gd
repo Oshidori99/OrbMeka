@@ -62,6 +62,7 @@ var _queue: Array = []
 var _step_time := -1.0
 var _step_side := "G"
 var _leg_scale := 1.0
+var _root_bone := ""
 var _root_rest := Vector3.ZERO
 
 static func find_skeleton(node: Node) -> Skeleton3D:
@@ -91,9 +92,12 @@ func setup(model: Node) -> bool:
 			skeleton.add_child(hand)
 			_hands[tag] = hand
 	# 0.0.8.56 (lot C2) : un animal (os Corps, Tete) : il se dandine en marchant (update_animal).
-	animal = _ids.has("Corps") and not _ids.has("Bras.G")
-	if _ids.has("Bassin"):
-		_root_rest = skeleton.get_bone_rest(_ids["Bassin"]).origin
+	# 0.0.8.60 : les animaux ont maintenant des « Bras » (leurs mains) : un animal, c'est un corps sans bassin.
+	animal = _ids.has("Corps") and not _ids.has("Bassin")
+	# L'os qui porte le déplacement : le bassin (humains), le corps (animaux).
+	_root_bone = "Bassin" if _ids.has("Bassin") else ("Corps" if _ids.has("Corps") else "")
+	if not _root_bone.is_empty():
+		_root_rest = skeleton.get_bone_rest(_ids[_root_bone]).origin
 	# Longueur des jambes (hanche → cheville) : les déplacements du bassin des animations y sont mis à l'échelle.
 	if _ids.has("Cuisse.G") and _ids.has("Pied.G"):
 		var hip := skeleton.get_bone_global_rest(_ids["Cuisse.G"]).origin
@@ -102,27 +106,22 @@ func setup(model: Node) -> bool:
 	return animal or (_ids.has("Bras.G") and _ids.has("Bras.D"))
 
 var animal := false
-# Animal qui marche : balancement du corps (de côté), petit saut à chaque pas, la tête qui hoche ; à l'arrêt, la tête
-# bouge un peu (il respire).
-const ANIMAL_WADDLE := 0.16
-const ANIMAL_HOP := 0.035
-const ANIMAL_NOD := 0.1
 
+# Animal (0.0.8.56 ; 0.0.8.60, lot X3 : animations de Blender, comme les humains) : à l'arrêt, il tourne la tête et la
+# queue se balance ; en marchant, il se dandine, sautille, hoche la tête, ses pattes se lèvent l'une après l'autre (en
+# diagonale à quatre pattes), ses mains se balancent et la queue remue (ses os en chaîne : les tranches restent jointes).
 func update_animal(delta: float, speed: float) -> void:
 	_walk = move_toward(_walk, clampf(speed / 3.0, 0.0, 1.0), delta * 4.0)
 	_phase = fmod(_phase + delta * TAU * 2.2 * maxf(_walk, 0.0001), TAU)
-	_idle = fmod(_idle + delta, TAU * 10.0)
-	var step := sin(_phase)
-	if _ids.has("Corps"):
-		var bone: int = _ids["Corps"]
-		var rotation := Quaternion(Vector3.FORWARD, step * ANIMAL_WADDLE * _walk) * Quaternion(Vector3.RIGHT, -0.08 * _walk)
-		skeleton.set_bone_pose_rotation(bone, _rest["Corps"] * rotation)
-		var origin: Vector3 = skeleton.get_bone_rest(bone).origin
-		skeleton.set_bone_pose_position(bone, origin + Vector3(0.0, absf(step) * ANIMAL_HOP * _walk, 0.0))
-	if _ids.has("Tete"):
-		var nod := sin(_phase * 2.0) * ANIMAL_NOD * _walk + sin(_idle * 1.3) * 0.04 * (1.0 - _walk)
-		var look := sin(_idle * 0.5) * 0.12 * (1.0 - _walk)
-		skeleton.set_bone_pose_rotation(_ids["Tete"], _rest["Tete"] * Quaternion(Vector3.RIGHT, nod) * Quaternion(Vector3.UP, look))
+	_idle = fmod(_idle + delta, 4.0)
+	var pose := {}
+	var root := Vector3.ZERO
+	_mix(pose, pose_at(clip("animal_repos"), _idle / 4.0)[0], 1.0)
+	if _walk > 0.001:
+		var walk := pose_at(clip("animal_marche"), _phase / TAU)
+		_mix(pose, walk[0], _walk)
+		root += walk[1] * _walk
+	_apply(pose, root)
 
 func has_bone(bone_name: String) -> bool:
 	return _ids.has(bone_name)
@@ -346,5 +345,5 @@ func _apply(pose: Dictionary, root: Vector3) -> void:
 		var rest_global: Quaternion = _global_rest[bone_name]
 		skeleton.set_bone_pose_rotation(_ids[bone_name], _rest[bone_name] * (rest_global.inverse() * rotation * rest_global))
 	root_offset = root * _leg_scale
-	if _ids.has("Bassin"):
-		skeleton.set_bone_pose_position(_ids["Bassin"], _root_rest + root_offset)
+	if not _root_bone.is_empty():
+		skeleton.set_bone_pose_position(_ids[_root_bone], _root_rest + root_offset)

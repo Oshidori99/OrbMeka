@@ -27,7 +27,7 @@ Les fichiers Blender (.blend) sont rangés hors du dépôt, dans ../Archives Orb
 personnages.blend contient les modèles des personnages et les
 scripts qui les construisent (textes orbmeka_*.py dans Blender) ; ils sont
 exportés en .glb dans assets/characters/, lus par le jeu.
-sources_blender/personnages/ : equiper_personnages.py (squelette des personnages et des animaux, 0.0.8.54 et 0.0.8.56) et
+sources_blender/personnages/ : equiper_personnages.py (squelette des personnages et des animaux, 0.0.8.54, 0.0.8.56 ; pattes, mains et queue des animaux : 0.0.8.60) et
 corps_premiere_personne.py (0.0.8.58 : <nom>_1p.glb, le corps vu à la première personne, sans tête ni bras, ombré) et
 animer_personnages.py (0.0.8.59 : les animations des humains, écrites dans scripts/character_animations.gd, lues par
 scripts/character_rig.gd).

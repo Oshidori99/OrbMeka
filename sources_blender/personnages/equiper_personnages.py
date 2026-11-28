@@ -284,10 +284,77 @@ def export(name, mesh, rig):
 # aux pattes minuscules : en marchant, le jeu les fait se dandiner, sautiller, hocher la tête, remuer la queue). Le visage
 # regarde -y.
 ANIMALS = ["fox", "rabbit", "squirrel", "turtle", "cat"]
-# Animaux d'une seule pièce pour le jeu (la tortue : sa tête est mêlée à sa carapace) ; et pas de queue qui remue pour
-# l'instant (la queue du renard, en plusieurs morceaux, se séparerait).
-WHOLE_ANIMALS = ["turtle"]
-ANIMAL_TAIL = False
+# 0.0.8.56 : animaux d'une seule pièce pour le jeu. 0.0.8.60 (lot X3) : plus aucun (la tortue a sa tête : elle pivote à la
+# base du cou, dans la carapace) ; la queue a ses os (en chaîne, ses tranches ne se séparent plus).
+WHOLE_ANIMALS = []
+
+
+# --- 0.0.8.60 (lot X3, demande de l'utilisateur : les pattes et la queue des animaux) ---
+# Le classement automatique (classify_animal) trouve bien la tête et le corps, mais se trompe sur le reste (la queue du
+# renard prise pour des bras, la boule de queue du lapin pour une patte, la tortue toute en queue…) : pour chaque animal,
+# ses pièces sont rangées ici par règles sur leur centre (repère de Blender : X vers sa gauche, -Y devant, Z vers le haut)
+# et leur forme. Rôles : « queue » (ses tranches), « patte » (la cuisse et le pied d'un côté, un seul os : peluches
+# assises), « patte_avant » et « patte_arriere » (le chat assis, la tortue), « bras » (les mains devant le ventre),
+# « cou » (la tortue : il suit la tête). La première règle qui convient l'emporte ; sinon, le rôle de classify_animal.
+def _size(p):
+    return max(p["high"] - p["low"])
+
+
+def _iso(p, ratio=1.18):
+    """Pièce à peu près ronde (une tranche de queue), pas allongée (une cuisse, un pied)."""
+    s = p["high"] - p["low"]
+    return max(s) / max(min(s), 1e-4) < ratio
+
+
+ANIMAL_LAYOUT = {
+    "fox": {"centre": -0.12, "regles": [
+        ("queue", lambda p, c, k: c.x > -0.03 and c.z < 0.15 and _iso(p) and _size(p) > 0.1),
+        ("patte", lambda p, c, k: c.z < 0.02 and c.y < -0.1 and not _iso(p)),
+        ("bras", lambda p, c, k: _size(p) < 0.08 and 0.1 < c.z < 0.2 and c.y < -0.25)]},
+    "rabbit": {"centre": 0.0, "regles": [
+        ("queue", lambda p, c, k: c.y > -0.08 and c.z < 0.12),
+        ("patte", lambda p, c, k: c.z < 0.0 and c.y < -0.1),
+        ("bras", lambda p, c, k: _size(p) < 0.08 and 0.05 < c.z < 0.2 and c.y < -0.3)]},
+    "squirrel": {"centre": 0.0, "regles": [
+        ("queue", lambda p, c, k: c.y > -0.12 and _iso(p) and _size(p) > 0.15),
+        ("patte", lambda p, c, k: c.z < 0.05 and c.y < -0.1 and not _iso(p)),
+        ("bras", lambda p, c, k: _size(p) < 0.08 and 0.1 < c.z < 0.25 and c.y < -0.3)]},
+    "cat": {"centre": 0.0, "regles": [
+        ("queue", lambda p, c, k: c.y > 0.1),
+        ("patte_arriere", lambda p, c, k: c.z < -0.05 and abs(c.x) > 0.13 and c.y < 0.05),
+        ("patte_avant", lambda p, c, k: c.z < -0.05 and 0.05 < abs(c.x) <= 0.13 and c.y < 0.05),
+        ("bras", lambda p, c, k: k == {"C_Fourrure"} and 0.05 < c.z < 0.15 and abs(c.x) > 0.05 and c.y < -0.08 and _size(p) <= 0.11)]},
+    # La tortue : son corps est la carapace (classify_animal prenait le cou, la grande pièce sous la tête).
+    "turtle": {"centre": 0.17, "corps": lambda p, c, k: "To_Carapace" in k, "regles": [
+        ("queue", lambda p, c, k: c.y > 0.38 and c.z < 0.1),
+        ("cou", lambda p, c, k: k == {"To_Peau"} and -0.2 < c.y < 0.05 and c.z < 0.15 and _size(p) > 0.2),
+        ("patte_avant", lambda p, c, k: k == {"To_Peau"} and c.z < 0.05 and c.y < 0.15 and _size(p) < 0.2),
+        ("patte_arriere", lambda p, c, k: k == {"To_Peau"} and c.z < 0.05 and 0.15 <= c.y < 0.38 and _size(p) < 0.2)]},
+}
+
+
+def layout_animal(name, parts, info):
+    layout = ANIMAL_LAYOUT.get(name)
+    info["centre"] = layout["centre"] if layout else info["cx"]
+    if not layout:
+        return
+    chooser = layout.get("corps")
+    if chooser:
+        candidates = [p for p in parts if chooser(p, p["center"], p["kinds"])]
+        if candidates:
+            info["body"] = max(candidates, key=lambda p: len(p["verts"]))
+            info["body"]["role"] = "corps"
+            info["body"]["side"] = 1
+    for p in parts:
+        if p is info["head"] or p is info["body"]:
+            continue
+        found = "tete" if p["role"] == "tete" else "corps"
+        for role, rule in layout["regles"]:
+            if rule(p, p["center"], p["kinds"]):
+                found = role
+                break
+        p["role"] = found
+        p["side"] = 1 if p["center"].x >= info["centre"] else -1
 
 
 def inside(p, box_low, box_high, margin):
@@ -339,6 +406,8 @@ def classify_animal(parts):
 
 
 def make_animal_armature(name, parts, info):
+    """0.0.8.60 (lot X3) : Corps, Tete ; un os par patte (cuisse et pied d'un côté : Patte.G/D ; chat assis et tortue :
+    PatteAvant et PatteArriere), par main (Bras.G/D), et la queue en chaîne (Queue1 → Queue3, le long de ses tranches)."""
     arm_data = bpy.data.armatures.new(name + "_os")
     rig = bpy.data.objects.new(name + "_squelette", arm_data)
     bpy.context.scene.collection.objects.link(rig)
@@ -359,35 +428,148 @@ def make_animal_armature(name, parts, info):
     body = info["body"]
     head = info["head"]
     center = body["center"]
-    bone("Corps", (info["cx"], center.y, body["low"].z), (info["cx"], center.y, body["high"].z))
+    cx = info["centre"]
+    bone("Corps", (cx, center.y, body["low"].z), (cx, center.y, body["high"].z))
     if name not in WHOLE_ANIMALS:
-        bone("Tete", (info["cx"], head["center"].y, head["low"].z), (info["cx"], head["center"].y, head["high"].z), "Corps")
-    tail = [p for p in parts if p["role"] == "queue"] if ANIMAL_TAIL else []
-    if tail:
-        low = Vector((min(p["low"].x for p in tail), min(p["low"].y for p in tail), min(p["low"].z for p in tail)))
-        high = Vector((max(p["high"].x for p in tail), max(p["high"].y for p in tail), max(p["high"].z for p in tail)))
-        base = Vector((info["cx"], low.y, (low.z + high.z) * 0.5))
-        tip = Vector((info["cx"], high.y, high.z))
-        bone("Queue", base, tip, "Corps")
+        neck = [p for p in parts if p["role"] == "cou"]
+        if neck:
+            # La tortue : la tête pivote à la base du cou, dans la carapace.
+            base = Vector((cx, max(p["high"].y for p in neck), sum(p["center"].z for p in neck) / len(neck)))
+            bone("Tete", base, (cx, head["center"].y, head["center"].z), "Corps")
+        else:
+            bone("Tete", (cx, head["center"].y, head["low"].z), (cx, head["center"].y, head["high"].z), "Corps")
+    for role, prefix in (("patte", "Patte."), ("patte_avant", "PatteAvant."), ("patte_arriere", "PatteArriere."), ("bras", "Bras.")):
+        for side, tag in ((1, "G"), (-1, "D")):
+            group = [p for p in parts if p["role"] == role and p["side"] == side]
+            if not group:
+                continue
+            low = Vector((min(p["low"].x for p in group), min(p["low"].y for p in group), min(p["low"].z for p in group)))
+            high = Vector((max(p["high"].x for p in group), max(p["high"].y for p in group), max(p["high"].z for p in group)))
+            x = (low.x + high.x) * 0.5
+            if role == "patte":
+                # Cuisse et pied : pivot en haut, à l'arrière de la cuisse ; l'os va jusqu'au bout du pied.
+                bone(prefix + tag, (x, high.y - 0.02, high.z - 0.01), (x, low.y + 0.02, low.z + 0.02), "Corps")
+            elif role == "bras":
+                # La main devant le ventre : l'épaule un peu au-dessus et en arrière, dans le corps.
+                bone(prefix + tag, (x, high.y + 0.04, high.z + 0.05), ((low + high) * 0.5).to_tuple(), "Corps")
+            else:
+                bone(prefix + tag, (x, (low.y + high.y) * 0.5, high.z), (x, (low.y + high.y) * 0.5, low.z), "Corps")
+    path = info.get("chemin_queue", [])
+    if len(path) >= 2:
+        points = tail_points(path, 3 if len(path) > 3 else 1)
+        for index in range(len(points) - 1):
+            bone("Queue%d" % (index + 1), points[index], points[index + 1], "Corps" if index == 0 else "Queue%d" % index)
     bpy.ops.object.mode_set(mode="OBJECT")
     return rig
+
+
+def tail_path(name, parts, info):
+    """Chemin de la queue : les centres de ses tranches, de la base (la plus proche du corps) au bout ; une seule pièce :
+    de son bord contre le corps à son autre bout."""
+    tail = [p for p in parts if p["role"] == "queue"]
+    if not tail:
+        return []
+    body_center = info["body"]["center"]
+    if len(tail) == 1:
+        p = tail[0]
+        towards = p["center"] - body_center
+        towards.z = 0.0
+        towards = towards.normalized() if towards.length > 1e-4 else Vector((0.0, 1.0, 0.0))
+        half = max(p["high"] - p["low"]) * 0.5
+        return [p["center"] - towards * half, p["center"] + towards * half]
+    # Tranches en double (deux couches au même endroit) : un seul point.
+    unique = []
+    for p in tail:
+        if all((p["center"] - u).length > 0.005 for u in unique):
+            unique.append(p["center"].copy())
+    if len(unique) == 1:
+        return [unique[0], unique[0] + Vector((0.0, 0.05, 0.0))]
+    # Les deux bouts de la chaîne : leurs deux plus proches voisines sont du même côté (au milieu : de part et d'autre).
+    def end_score(c):
+        others = sorted((o for o in unique if o is not c), key=lambda o: (o - c).length)[:2]
+        return sum(((o - c).normalized() for o in others), Vector()).length
+    ends = sorted(unique, key=end_score, reverse=True)[:2]
+    # La base : le bout le plus proche du corps.
+    current = min(ends, key=lambda c: (c - body_center).length)
+    path = [current]
+    unique.remove(current)
+    while unique:
+        current = min(unique, key=lambda c: (c - path[-1]).length)
+        path.append(current)
+        unique.remove(current)
+    return path
+
+
+def _along(path):
+    lengths = [0.0]
+    for index in range(1, len(path)):
+        lengths.append(lengths[-1] + (path[index] - path[index - 1]).length)
+    return lengths
+
+
+def tail_points(path, bones):
+    """Points du chemin aux parts 0, 1/n, …, 1 de sa longueur (têtes et bouts des os de la queue)."""
+    lengths = _along(path)
+    total = max(lengths[-1], 1e-4)
+    points = []
+    for k in range(bones + 1):
+        target = total * k / bones
+        for index in range(1, len(path)):
+            if lengths[index] >= target - 1e-6:
+                t = (target - lengths[index - 1]) / max(lengths[index] - lengths[index - 1], 1e-6)
+                points.append(path[index - 1].lerp(path[index], t).to_tuple())
+                break
+    return points
+
+
+def tail_share(path, point):
+    """Part (0 à 1) de la longueur de la queue au point du chemin le plus proche de « point »."""
+    lengths = _along(path)
+    total = max(lengths[-1], 1e-4)
+    best = (1e9, 0.0)
+    for index in range(1, len(path)):
+        a = path[index - 1]
+        b = path[index]
+        ab = b - a
+        t = max(0.0, min(1.0, (point - a).dot(ab) / max(ab.length_squared, 1e-8)))
+        distance = (a + ab * t - point).length
+        if distance < best[0]:
+            best = (distance, (lengths[index - 1] + ab.length * t) / total)
+    return best[1]
 
 
 def rig_animal(name):
     mesh = import_character(name)
     parts = islands(mesh, name)
     info = classify_animal(parts)
+    layout_animal(name, parts, info)
+    info["chemin_queue"] = tail_path(name, parts, info)
     rig = make_animal_armature(name, parts, info)
     names = {b.name for b in rig.data.bones}
     groups = {n: mesh.vertex_groups.new(name=n) for n in names}
-    bone_of = {"tete": "Tete" if "Tete" in names else "Corps", "corps": "Corps", "queue": "Queue" if "Queue" in names else "Corps"}
+    tail_bones = sorted(n for n in names if n.startswith("Queue"))
     for p in parts:
         tag = "G" if p.get("side", 1) == 1 else "D"
-        target = bone_of.get(p["role"])
+        role = p["role"]
+        if role == "queue" and tail_bones:
+            # Chaque sommet selon sa place le long de la queue : les tranches voisines bougent ensemble (sans se séparer).
+            count = len(tail_bones)
+            for index in p["verts"]:
+                share = tail_share(info["chemin_queue"], mesh.data.vertices[index].co) * count - 0.5
+                low = max(0, min(count - 1, int(math.floor(share))))
+                high = min(count - 1, low + 1)
+                t = max(0.0, min(1.0, share - low))
+                if high == low or t <= 0.0:
+                    groups[tail_bones[low]].add([index], 1.0, "REPLACE")
+                else:
+                    groups[tail_bones[low]].add([index], 1.0 - t, "REPLACE")
+                    groups[tail_bones[high]].add([index], t, "REPLACE")
+            continue
+        target = {"tete": "Tete", "cou": "Tete", "corps": "Corps"}.get(role)
         if target is None:
-            target = {"patte_avant": "PatteAvant.", "patte_arriere": "PatteArriere.", "bras": "Bras."}[p["role"]] + tag
-            if target not in names:
-                target = "Corps"
+            target = {"patte": "Patte.", "patte_avant": "PatteAvant.", "patte_arriere": "PatteArriere.", "bras": "Bras."}.get(role, "Corps.") + tag
+        if target not in names:
+            target = "Tete" if role in ("tete", "cou") and "Tete" in names else "Corps"
         groups[target].add(p["verts"], 1.0, "REPLACE")
     mesh.parent = rig
     modifier = mesh.modifiers.new("Squelette", "ARMATURE")
