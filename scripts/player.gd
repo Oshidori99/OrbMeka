@@ -507,9 +507,6 @@ func step_breaking(delta: float, active: bool, button_held: bool) -> bool:
 	return _break_once()
 
 func _break_once() -> bool:
-	# 0.0.8.62 : « Récupérer des objets » : le clic gauche ramasse (la main fait le geste de prendre dans pick_up).
-	if left_mode == 4:
-		return world.break_target(get_target())
 	if selected_type == world.PICKAXE:
 		swing_pickaxe()
 	elif is_instance_valid(hand_view):
@@ -631,21 +628,25 @@ func _physics_process(delta: float) -> void:
 	var breaking_held := active and Input.is_action_pressed("break_block") and not click_modified()
 	# 0.0.7.17 : « Récupérer des matériaux » : le clic gauche maintenu prend une poignée (comme R + I).
 	var gathering := active and (Input.is_action_pressed("gather") or (left_mode == 2 and breaking_held))
+	# 0.0.8.63 : « Casser / Récupérer des objets », clic gauche maintenu sur une plante à fibres ou une liane : la récolter.
+	var harvesting_by_click: bool = left_mode == 1 and breaking_held and is_instance_valid(world) and world.has_method("aims_harvest") and world.aims_harvest()
 	update_run(active, Input.is_action_pressed("sprint") and not gathering, Input.is_action_just_pressed("sprint") and not gathering, direction != Vector2.ZERO, jump_requested and not flying)
 	if is_instance_valid(world) and world.has_method("step_gather"):
 		world.step_gather(delta, gathering)
 	# 0.0.7.8 : clic gauche maintenu sur un arbre : l'abattre, puis le couper (anneau de chargement).
 	if is_instance_valid(world) and world.has_method("step_chop"):
-		world.step_chop(delta, breaking_held and not left_mode in [2, 4])
+		# 0.0.8.63 : « Casser / Récupérer des objets » sur une plante à fibres ou une liane : on récolte, on ne coupe pas.
+		world.step_chop(delta, breaking_held and left_mode != 2 and not harvesting_by_click)
 	# 0.0.7.27 (#217) : Survie : creuser en maintenant, durée selon la matière.
 	if is_instance_valid(world) and world.has_method("step_dig"):
 		world.step_dig(delta, breaking_held)
 	# 0.0.8.9 : clic gauche maintenu sur l'herbe (modes « arracher », « récupérer des objets ») : l'arracher.
 	if is_instance_valid(world) and world.has_method("step_weed"):
-		world.step_weed(delta, breaking_held)
-	# 0.0.8.4 (#213) : R maintenu (pas R + I) sur une plante à fibres ou une liane : la récolter.
+		world.step_weed(delta, breaking_held and not harvesting_by_click)
+	# 0.0.8.4 (#213) : R maintenu (pas R + I) sur une plante à fibres ou une liane : la récolter. 0.0.8.63 (demande de
+	# l'utilisateur) : aussi le clic gauche maintenu, en mode « Casser / Récupérer des objets ».
 	if is_instance_valid(world) and world.has_method("step_harvest"):
-		world.step_harvest(delta, active and Input.is_action_pressed("pick_up") and not gathering)
+		world.step_harvest(delta, active and ((Input.is_action_pressed("pick_up") and not gathering) or harvesting_by_click))
 	# 0.0.8 (#204) : manger, clic droit maintenu avec un fruit en main (Survie).
 	if is_instance_valid(world) and world.has_method("step_eat"):
 		world.step_eat(delta, active and Input.is_action_pressed("place_block") and not click_modified())
