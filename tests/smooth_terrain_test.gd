@@ -4,6 +4,7 @@ extends SceneTree
 const Store = preload("res://scripts/world_store.gd")
 const Zones = preload("res://scripts/world_zones.gd")
 const SmoothTerrain = preload("res://scripts/smooth_terrain.gd")
+const Inventory = preload("res://scripts/inventory.gd")
 const WorldScene = preload("res://scenes/world.tscn")
 const FarTerrain = preload("res://scripts/far_terrain.gd")
 const FOLDER := "res://.godot/terrain-lisse-test-monde"
@@ -155,6 +156,39 @@ func _run() -> void:
 	check(not world.place_target(aim(world, Vector3(6.25, 0.0, 6.25)), world.PICKAXE), "the pickaxe places nothing")
 	world.player.selected_type = 0
 	check(not world.player.pickaxe.visible, "pickaxe hidden when sand is chosen")
+	# 0.0.8.61 (#267) : la pierre se casse à la taille choisie (1/8, 1/4, 1/2 bloc) ; une poignée par sous-cellule.
+	world.player.brush_size = 2
+	var half: Dictionary = aim(world, Vector3(9.25, SmoothTerrain.LOW_POINT * SmoothTerrain.STEP - 0.1, 9.25))
+	var half_points: Array = world.gesture_points(SmoothTerrain.point_of(half.position - half.normal * 0.3), half.normal, 4)
+	check(world.break_target(half) and half_points.all(func(p: Vector3i) -> bool: return world.terrain.density(p) <= 0.0), "creative, half a block chosen: 4 stone sub-cells broken at once")
+	world.game_mode = "survival"
+	world.inventory.set_mode("survival")
+	for index in range(Inventory.BAR_SIZE):
+		world.inventory._store().bar[index] = {}
+	world.inventory._store().bar[0] = {"objet": "pioche_pierre", "pile": [Inventory.CATALOG_MODELS.pioche_pierre.duplicate()]}
+	world.inventory.select(0)
+	world.apply_held()
+	var pick_spot: Dictionary = aim(world, Vector3(11.25, SmoothTerrain.LOW_POINT * SmoothTerrain.STEP - 0.1, 11.25))
+	var pick_plan: Dictionary = world.dig_plan(pick_spot)
+	check(pick_plan.stone and pick_plan.cells == 4 and is_equal_approx(pick_plan.seconds, 4 * 10.0 * 0.8), "survival, half a block: 4 stone sub-cells, their time together (%.1f s by hand)" % pick_plan.seconds)
+	var pick_time := 0.0
+	var pick_done := false
+	while not pick_done and pick_time < 30.0:
+		pick_done = world.step_dig(0.1, true, pick_spot)
+		pick_time += 0.1
+	var handfuls := 0
+	for index in range(Inventory.BAR_SIZE):
+		if world.inventory.item("bar", index).get("objet", "") == "pierre":
+			handfuls += Inventory.count(world.inventory.item("bar", index))
+	var chips: int = world.ground.entries.filter(func(entry) -> bool: return entry.item.get("objet", "") == "eclat_pierre").size() if is_instance_valid(world.ground) else 0
+	# La pioche dans une main, 3 poignées (1,95 kg) dans l'autre : la 4e ne tient plus, elle tombe en éclats (règle des mains).
+	check(pick_done and handfuls == 3 and chips >= 2 and absf(pick_time - pick_plan.seconds / world.tool_speed("pierre")) < 0.25, "with the stone pickaxe: 4 sub-cells give 3 handfuls in the free hand and the 4th in chips on the ground (%d, %d), %.1f s (speed %.1f)" % [handfuls, chips, pick_time, world.tool_speed("pierre")])
+	world.player.brush_size = 1
+	var quarter: Dictionary = aim(world, Vector3(13.25, SmoothTerrain.LOW_POINT * SmoothTerrain.STEP - 0.1, 13.25))
+	check(world.dig_plan(quarter).cells == 2, "a quarter of a block: 2 sub-cells")
+	world.player.brush_size = 0
+	world.game_mode = "creative"
+	world.inventory.set_mode("creative")
 	# Fond d'un puits creusé jusqu'à la pierre : la surface est peinte en pierre, et la pierre ne tombe pas.
 	var shaft := SmoothTerrain.new()
 	for y in range(SmoothTerrain.LOW_POINT, 0):
@@ -501,7 +535,7 @@ func _run() -> void:
 	rock_world._strike_stone(dark_point, Vector3(dark_point) * 0.5)
 	check(dark_after_one > 0.0 and rock_world.terrain.density(dark_point) <= 0.0, "dark stone is harder: two hits per sub-cell")
 	check(not rock_world._in_terrain_limits(Vector3i(40, rock_world.terrain.mother_rock_top, 40)), "the bedrock never breaks")
-	# Par le vrai geste (visée du sol, pioche) : une seule sous-cellule, même avec un grand pinceau.
+	# Par le vrai geste (visée du sol, pioche). 0.0.8.61 (#267) : toute la taille choisie (1/2 bloc : jusqu'à 4 sous-cellules de pierre).
 	var ground_body: StaticBody3D = rock_world.terrain_pieces.values()[0]
 	var face_point := Vector3i(48, rock_world.terrain.stone_top - 2, 46)
 	while rock_world.terrain.density(face_point) <= 0.0 or not rock_world.terrain.is_stone(face_point):
@@ -509,7 +543,7 @@ func _run() -> void:
 	rock_world.player.global_position = Vector3(face_point) * 0.5 + Vector3(1.0, 0.0, 1.0)
 	rock_world.player.brush_size = 2
 	changes_before = rock_world.terrain.changes.size()
-	check(rock_world.break_target({"collider": ground_body, "position": Vector3(face_point) * 0.5 + Vector3.UP * 0.3, "normal": Vector3.UP}) and rock_world.terrain.changes.size() == changes_before + 1, "aiming at stone with the pickaxe digs one sub-cell, whatever the brush size")
+	check(rock_world.break_target({"collider": ground_body, "position": Vector3(face_point) * 0.5 + Vector3.UP * 0.3, "normal": Vector3.UP}) and rock_world.terrain.changes.size() > changes_before + 1 and rock_world.terrain.changes.size() <= changes_before + 4, "aiming at stone with the pickaxe, half a block chosen: several stone sub-cells at once (0.0.8.61)")
 	rock_world.player.brush_size = 0
 	check(rock_world.save_now() and FileAccess.get_file_as_string(FOLDER.path_join(Store.OBJECTS_FILE)).contains(rock_id) and FileAccess.get_file_as_string(FOLDER.path_join(Store.OBJECTS_FILE)).contains("rochers_entames"), "mined and carved rocks saved in objets.json")
 	close(rock_world)
