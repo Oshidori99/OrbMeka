@@ -48,13 +48,20 @@ func _run() -> void:
 		root.add_child(beast)
 		var beast_rig: RefCounted = CharacterRig.new()
 		var has_rig: bool = beast_rig.setup(beast)
-		check(has_rig and beast_rig.animal and beast_rig.has_bone("Corps") and (id == "turtle" or beast_rig.has_bone("Tete")), "%s: an animal skeleton (body%s)" % [id, "" if id == "turtle" else ", head"])
-		if id == "fox":
-			var sways := []
-			for step in range(30):
-				beast_rig.update(0.05, 3.0)
-				sways.append(bent(beast_rig, "Corps"))
-			check(sways.max() > 0.08, "fox walking: it waddles (%.2f rad)" % sways.max())
+		check(has_rig and beast_rig.animal and beast_rig.has_bone("Corps") and beast_rig.has_bone("Tete"), "%s: an animal skeleton (body, head)" % id)
+		# 0.0.8.60 (lot X3) : leurs pattes (une par côté, ou quatre) et leur queue (en chaîne pour les longues).
+		var paw: String = "Patte.G" if beast_rig.has_bone("Patte.G") else "PatteAvant.G"
+		var chain: bool = id in ["fox", "squirrel", "cat"]
+		check(beast_rig.has_bone(paw) and beast_rig.has_bone(paw.replace(".G", ".D")) and beast_rig.has_bone("Queue1") and (not chain or beast_rig.has_bone("Queue3")) and (id == "turtle" or beast_rig.has_bone("Bras.G")), "%s: paws, %s" % [id, "a tail in three bones, hands" if chain else ("a tail" if id == "turtle" else "a tail, hands")])
+		var sways := []
+		var paws := []
+		var tails := []
+		for step in range(30):
+			beast_rig.update(0.05, 3.0)
+			sways.append(bent(beast_rig, "Corps"))
+			paws.append(bent(beast_rig, paw))
+			tails.append(bent(beast_rig, "Queue1"))
+		check(sways.max() > 0.08 and paws.max() > 0.25 and tails.max() > 0.08, "%s walking: it waddles (%.2f rad), a paw steps (%.2f rad), the tail wags (%.2f rad)" % [id, sways.max(), paws.max(), tails.max()])
 		beast.queue_free()
 	var boy := CharacterModel.build("boy14", "light")
 	root.add_child(boy)

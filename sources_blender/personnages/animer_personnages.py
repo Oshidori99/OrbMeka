@@ -323,6 +323,43 @@ def nouer(u):
     return pose, Vector()
 
 
+# --- 0.0.8.60 (lot X3, demande de l'utilisateur : les pattes et la queue des animaux) ---
+# Os des animaux (equiper_personnages.py) : Corps, Tete ; Patte.G/D (cuisse et pied d'une peluche assise : la patte
+# pointe vers l'avant), PatteAvant.G/D et PatteArriere.G/D (le chat, la tortue : elles descendent), Bras.G/D (les mains
+# devant le ventre), Queue1 → Queue3 (la queue en chaîne). Un os absent chez un animal est simplement ignoré.
+
+def animal_repos(u):
+    """Animal immobile : il tourne et penche un peu la tête, la queue se balance doucement."""
+    w = 2.0 * math.pi * u
+    pose = {}
+    pose["Tete"] = buste(2.5 * math.sin(w * 2.0 + 0.5), 0.0, 7.0 * math.sin(w))
+    for index, delay in ((1, 0.0), (2, 0.5), (3, 1.0)):
+        pose["Queue%d" % index] = q("z", 5.0 * math.sin(w - delay))
+    for cote, sign in (("G", 1.0), ("D", -1.0)):
+        pose["Bras." + cote] = q("x", -3.0 * math.sin(w + sign))
+    return pose, Vector()
+
+
+def animal_marche(u):
+    """Animal qui marche : il se dandine (le corps penche d'un côté puis de l'autre), sautille à chaque pas, la tête hoche ;
+    ses pattes se lèvent l'une après l'autre (en diagonale pour celles qui ont quatre pattes), ses mains se balancent, la
+    queue remue."""
+    phi = 2.0 * math.pi * u
+    s = math.sin(phi)
+    pose = {}
+    pose["Corps"] = q("y", 9.0 * s) @ q("x", 4.6)
+    pose["Tete"] = q("x", 6.0 * math.sin(2.0 * phi))
+    for cote, sign in (("G", 1.0), ("D", -1.0)):
+        devant = sign * s
+        pose["Patte." + cote] = q("x", -24.0 * max(0.0, devant))
+        pose["PatteAvant." + cote] = q("x", -22.0 * devant)
+        pose["PatteArriere." + cote] = q("x", 22.0 * devant)
+        pose["Bras." + cote] = q("x", 15.0 * devant)
+    for index, delay in ((1, 0.0), (2, 0.7), (3, 1.4)):
+        pose["Queue%d" % index] = q("z", (8.0 + 2.0 * index) * math.sin(2.0 * phi - delay))
+    return pose, Vector((0.0, 0.0, 0.035 * abs(s)))
+
+
 # Nom → (fonction, durée en secondes, boucle, nombre d'images ; None : selon la durée). « pose » : une seule image.
 CLIPS = {
     "repos": (repos, 4.0, True, 40),
@@ -344,6 +381,8 @@ CLIPS = {
     "ficeler": (ficeler, 0.6, True, None),
     "tresser": (tresser, 0.5, True, None),
     "nouer": (nouer, 0.8, True, None),
+    "animal_repos": (animal_repos, 4.0, True, 40),
+    "animal_marche": (animal_marche, 1.0, True, 24),
 }
 
 
@@ -391,7 +430,8 @@ def poser_clip(rig, name, u):
         pb.rotation_mode = "QUATERNION"
         rotation = pose.get(pb.name, Quaternion())
         pb.rotation_quaternion = rest.inverted() @ rotation @ rest
-        pb.location = rest.inverted() @ root if pb.name == "Bassin" else Vector()
+        # Le bassin (humains) ou le corps (animaux) : l'os sans parent porte le déplacement.
+        pb.location = rest.inverted() @ root if pb.parent is None else Vector()
     bpy.context.view_layer.update()
 
 

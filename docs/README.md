@@ -1,6 +1,16 @@
-# OrbMeka™ — prototype 0.0.8.59
+# OrbMeka™ — prototype 0.0.8.60
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
+
+## 0.0.8.60 — Pattes et queue des animaux
+Publiée. Génération inchangée (version 34). Demande de l'utilisateur (lot X3 ; issues « Animations des pattes des animaux », « Animations des bras des autres personnages »).
+- **Un os par patte, par main et pour la queue** (sources_blender/personnages/equiper_personnages.py) : les pièces de chaque animal sont maintenant rangées par des règles propres à chacun (le rangement automatique prenait la queue du renard pour des bras, la boule de queue du lapin pour une patte, la carapace de la tortue pour une queue). Peluches assises (renard, lapin, écureuil) : une patte par côté (cuisse et pied) ; chat et tortue : quatre pattes ; mains devant le ventre ; tortue : sa tête pivote à la base du cou.
+- **La queue en chaîne** (trois os le long de ses tranches) : chaque point suit sa place le long de la queue, les tranches voisines bougent ensemble : elles ne se séparent plus (la raison qui empêchait la queue de bouger en 0.0.8.56).
+- **Animations faites dans Blender** (animal_repos, animal_marche, dans scripts/character_animations.gd) : en marchant, il se dandine, sautille, hoche la tête, lève ses pattes l'une après l'autre (en diagonale à quatre pattes), balance ses mains, remue la queue ; à l'arrêt, il tourne la tête, la queue se balance. Aussi les animaux de la vitrine de l'accueil.
+- L'avertissement du menu Personnage le dit : pas d'objet tenu ni de sacs avec un animal, et quelques gestes manquent encore.
+
+Tests réussis : squelette (36 vérifications : pattes, queue, mains de chaque animal ; il se dandine, une patte se lève, la queue remue), character, menu, menu_style, body, views, settings_files, character_voices, sac, mains, prototype, history_resume. Captures : Blender (aperçu des 5 animaux), jeu (tools/capture_animaux.gd).
+À tester : chaque animal choisi comme personnage, en vue F4, à l'arrêt et en marchant ; la vitrine de l'accueil.
 
 ## 0.0.8.59 — Vraies animations des personnages
 Publiée. Génération inchangée (version 34). Demandes de l'utilisateur (lot X2 ; issues « Animations des bras de son personnage », « Animations des jambes : marcher, courir, enjamber », « Animations : prendre et ranger un objet »).
