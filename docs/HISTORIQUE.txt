@@ -3,6 +3,10 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Fabrication et survie » (0.0.8) ===
 
+0.0.8.62 — Récupérer les objets : un mode « Récupérer des objets » du clic gauche (B + T : chaque clic ramasse l'objet visé, rien ne se casse) ; choisir où vont les objets récupérés : S + E puis la molette (ou S + E sur une case de l'inventaire), case entourée en turquoise, pleine : rangé ailleurs avec un message
+Génération du terrain : version 34 · Menus : version 17.
+Demandes de l'utilisateur.
+
 0.0.8.61 — Trois corrections : la pioche casse la taille choisie (1/8, 1/4, 1/2 bloc : 1, 2 ou 4 poignées de pierre, durée et usure selon le volume) ; une pierre se pose toujours sur une autre pierre ; en revenant du Créatif, on retrouve tout son inventaire de Survie (sac, son contenu, son usure) plus ce qu'on y a pris, s'il y a la place
 Génération du terrain : version 34 · Menus : version 17.
 Issues « Pioche : ne casse pas la taille choisie », « Impossible parfois de poser un morceau de pierre sur un autre », « Sac gardé en passant de Survie à Créatif ».

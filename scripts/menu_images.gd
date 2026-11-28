@@ -8,7 +8,8 @@ const FOLDER := "res://assets/ui/menus/"
 const WITH_HAND := ["main", "creuser", "casser_objets", "recuperer_materiaux", "arracher", "tailler"]
 const SKINS := ["light", "brown", "dark"]
 # Menu des actions : [ligne du clic gauche, ligne du clic droit], dans l'ordre de action_menu.gd.
-const ACTIONS := [["creuser", "casser_objets", "recuperer_materiaux", "arracher"], ["poser", "aplanir", "lisser", "manger"]]
+# 0.0.8.62 : « Récupérer des objets » reprend l'image de la main qui prend un objet (casser_objets).
+const ACTIONS := [["creuser", "casser_objets", "recuperer_materiaux", "arracher", "casser_objets"], ["poser", "aplanir", "lisser", "manger"]]
 
 # Peau du personnage joué : les images avec la main la prennent.
 static var skin := "light"

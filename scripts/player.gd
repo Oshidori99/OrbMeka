@@ -277,6 +277,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			world._notify("Visez un sac en filet posé au sol pour l'ouvrir (O + V).")
 	if event.is_action_pressed("waypoint") and is_instance_valid(world) and world.has_method("add_waypoint_here"):
 		world.add_waypoint_here()
+	# 0.0.8.62 (demande de l'utilisateur) : S + E puis la molette : la case où vont les objets récupérés.
+	if event.is_action_pressed("choose_destination") and is_instance_valid(world) and world.has_method("begin_destination"):
+		world.begin_destination()
 	if event.is_action_pressed("delete_item") and is_instance_valid(world) and world.has_method("delete_held"):
 		world.delete_held()
 	# 0.0.7.31 (demande de l'utilisateur) : Détails (D + T) en jeu : l'inventaire s'ouvre sur les détails de l'objet en main.
@@ -504,6 +507,9 @@ func step_breaking(delta: float, active: bool, button_held: bool) -> bool:
 	return _break_once()
 
 func _break_once() -> bool:
+	# 0.0.8.62 : « Récupérer des objets » : le clic gauche ramasse (la main fait le geste de prendre dans pick_up).
+	if left_mode == 4:
+		return world.break_target(get_target())
 	if selected_type == world.PICKAXE:
 		swing_pickaxe()
 	elif is_instance_valid(hand_view):
@@ -630,7 +636,7 @@ func _physics_process(delta: float) -> void:
 		world.step_gather(delta, gathering)
 	# 0.0.7.8 : clic gauche maintenu sur un arbre : l'abattre, puis le couper (anneau de chargement).
 	if is_instance_valid(world) and world.has_method("step_chop"):
-		world.step_chop(delta, breaking_held and left_mode != 2)
+		world.step_chop(delta, breaking_held and not left_mode in [2, 4])
 	# 0.0.7.27 (#217) : Survie : creuser en maintenant, durée selon la matière.
 	if is_instance_valid(world) and world.has_method("step_dig"):
 		world.step_dig(delta, breaking_held)
