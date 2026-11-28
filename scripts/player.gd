@@ -446,7 +446,10 @@ func _fill_bag(view_node: MeshInstance3D, items: Array) -> void:
 
 # 0.0.8.54 (lot C1, #250) : prendre un objet dans une poche ou dans le sac : la main y va et le ramène (à la première
 # personne et de dos).
-func fetch_item(place: String) -> void:
+# 0.0.8.59 : stow : où ranger d'abord l'objet qu'elle tenait (« poche », « sac », « main ») ; vide : rien à ranger.
+func fetch_item(place: String, stow: String = "") -> void:
+	_fetch_place = place
+	_stow_place = stow
 	if is_instance_valid(hand_view):
 		hand_view.fetch(place)
 
@@ -683,16 +686,48 @@ var _both_items := false
 # gestes et tient les objets. Le corps coupé au cou (body, première personne) marche seulement.
 func _update_rigs(delta: float) -> void:
 	var speed := Vector2(velocity.x, velocity.z).length() if not flying else 0.0
-	# 0.0.8.58 : la place du corps suit la hauteur des yeux (se baisser, réglage) et le champ de vision.
-	_place_first_person_body()
+	# 0.0.8.59 (lot X2) : courir, se baisser (aussi les jambes du corps de la première personne) ; la fabrication (O + F)
+	# ouverte : le geste de son action.
+	for rig: RefCounted in [body_rig, shadow_rig]:
+		if rig != null:
+			rig.running = running and not flying
+			rig.crouching = crouching and not flying
+	if shadow_rig != null:
+		var crafting_open: bool = is_instance_valid(world) and "crafting_open" in world and world.crafting_open and is_instance_valid(world.crafting_ui)
+		shadow_rig.crafting = world.crafting_ui.action if crafting_open else ""
 	if body_rig != null:
 		body_rig.update(delta, speed, false)
 	if shadow_rig != null:
 		shadow_rig.update(delta, speed, true)
+	# 0.0.8.58 : la place du corps suit la hauteur des yeux (se baisser, réglage) et le champ de vision.
+	_place_first_person_body()
+
+# 0.0.8.59 : enjamber : une jambe puis l'autre, d'une fois à la suivante.
+var _step_side := "D"
+
+func _play_step() -> void:
+	_step_side = "G" if _step_side == "D" else "D"
+	for rig: RefCounted in [body_rig, shadow_rig]:
+		if rig != null:
+			rig.play_step(_step_side)
+
+# 0.0.8.59 : prendre un objet (main gauche) : dans une poche, le sac ou la main droite ; s'il en tenait un autre, le corps
+# le range d'abord à sa place (_stow_place), puis prend le nouveau.
+var _fetch_place := "poche"
+var _stow_place := ""
 
 func _body_gesture(name: String, tag: String) -> void:
-	if shadow_rig != null:
-		shadow_rig.play(name, tag)
+	if shadow_rig == null:
+		return
+	if name == "fetch":
+		if not _stow_place.is_empty():
+			shadow_rig.play("fetch:" + _stow_place, tag)
+			shadow_rig.play_after("fetch:" + _fetch_place, tag)
+		else:
+			shadow_rig.play("fetch:" + _fetch_place, tag)
+		_stow_place = ""
+		return
+	shadow_rig.play(name, tag)
 
 func _refresh_body_items() -> void:
 	if shadow_rig == null:
@@ -855,6 +890,9 @@ func sync_body() -> void:
 	body_rig = CharacterRig.new()
 	if not body_rig.setup(body):
 		body_rig = null
+	elif first_person:
+		# 0.0.8.59 : le corps de la première personne n'a ni bras ni tête : ses jambes et son bassin seulement.
+		body_rig.legs_only = true
 	shadow_rig = null
 	body_shadow = null
 	body_top = 0.0
@@ -956,7 +994,9 @@ func _first_person_shift() -> float:
 	if view != "first" or body_top <= 0.0:
 		return 0.0
 	var reach := tan(deg_to_rad(camera.fov * 0.5 - 1.0))
-	var back := (camera.position.y - body_top) * reach + body_half_depth + BODY_1P_MARGIN
+	# 0.0.8.59 : baissé, le corps descend aussi (son bassin : character_rig.root_offset).
+	var top: float = body_top + (float(body_rig.root_offset.y) if body_rig != null else 0.0)
+	var back: float = (camera.position.y - top) * reach + body_half_depth + BODY_1P_MARGIN
 	return maxf(back - BODY_BACK, 0.0)
 
 func _place_first_person_body() -> void:
@@ -1176,6 +1216,8 @@ func step_over(motion: Vector3) -> bool:
 		return false
 	global_position.y += rise + 0.01
 	camera.position.y = maxf(camera.position.y - rise, 0.2)
+	# 0.0.8.59 (lot X2) : le corps lève la jambe.
+	_play_step()
 	return true
 
 # The same movement step is used by gameplay and windowless physics tests.

@@ -56,7 +56,9 @@ func _run() -> void:
 	w.player.camera.rotation.x = deg_to_rad(-89.0)
 	w.player.crouching = true
 	w.player.camera.position.y = w.player.eye_height - w.player.CROUCH_DROP
-	w.player._update_rigs(0.016)
+	for index in range(40):
+		w.player._update_rigs(0.016)
+		await process_frame
 	await shot(folder, "corps_baisse_89")
 	w.player.crouching = false
 	w.player.camera.position.y = w.player.eye_height

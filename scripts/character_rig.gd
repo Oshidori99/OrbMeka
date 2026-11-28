@@ -2,33 +2,67 @@ extends RefCounted
 # 0.0.8.54 (lot C1, #224, #225, #230, demandes de l'utilisateur) : les bras (et les jambes) des personnages qui bougent,
 # et l'objet tenu dans leurs mains, vus de dos, de face, dans leur ombre et dans la vitrine de l'accueil.
 # Squelette des modèles humains (sources_blender/personnages/equiper_personnages.py) : Bassin, Dos, Poitrine, Cou, Tete ;
-# Epaule, Bras, AvantBras, Main ; Cuisse, Jambe, Pied (.G : gauche du personnage, .D : droite). Les os des bras et des
-# jambes descendent : une rotation autour de leur axe X les fait aller vers l'avant (angle négatif) ou l'arrière.
-# Poses calculées à chaque image (aucune animation enregistrée : léger) :
-# - repos : bras le long du corps ; en marchant, bras et jambes se balancent (pas plus vite en courant) ;
-# - objet tenu : l'avant-bras levé devant (une main, ou les deux pour un objet porté à deux mains) ;
-# - gestes (comme la main à la première personne) : « dig » (frapper, creuser : le bras monte puis s'abat), « place »
-#   (poser : le bras se tend vers le sol devant), « grab » (ramasser : pareil, plus bas), « eat » (manger : la main à la
-#   bouche).
+# Epaule, Bras, AvantBras, Main ; Cuisse, Jambe, Pied (.G : gauche du personnage, .D : droite).
+# 0.0.8.59 (lot X2, demandes de l'utilisateur) : les humains jouent de vraies animations, préparées dans Blender
+# (sources_blender/personnages/animer_personnages.py → character_animations.gd) : pour chaque os, sa rotation par rapport
+# à son parent dans les axes du personnage (E) ; sa pose = rotation de repos × (repos global⁻¹ × E × repos global). Les
+# animations sont mêlées par couches, chaque image :
+# - debout : respirer (repos) ; marcher, courir (selon la vitesse ; « running ») ; se baisser (« crouching », les jambes
+#   gardent un peu de la marche) ; enjamber (play_step) ;
+# - objet tenu : l'avant-bras levé (« tenir », ou « tenir_deux » pour un objet porté à deux mains) ;
+# - fabrication (O + F, « crafting ») : le geste de l'action, en boucle ;
+# - gestes de la main du jeu (même côté) : frapper, poser, ramasser, manger, prendre dans une poche, le sac ou l'autre
+#   main (et ranger avant de prendre : queue).
+# Le déplacement du bassin (se baisser, rebonds) est mis à l'échelle de la longueur des jambes du personnage.
+# « legs_only » : seulement les jambes et le bassin (corps vu à la première personne : il n'a ni bras ni tête).
+# Animaux (0.0.8.56) : se dandinent par code (update_animal).
+const Animations = preload("res://scripts/character_animations.gd")
 const ARM_BONES := ["Epaule", "Bras", "AvantBras", "Main"]
 const LEG_BONES := ["Cuisse", "Jambe", "Pied"]
-const GESTURE_SECONDS := {"dig": 0.45, "place": 0.4, "grab": 0.5, "eat": 0.6, "fetch": 0.38}
-# Balancement en marchant : angle des bras et des jambes (radians) à pleine vitesse de marche, pas par seconde.
-const WALK_ARM := 0.42
-const WALK_LEG := 0.5
+# Gestes de la main du jeu (first_person_hand.gd) → clips. « fetch:<place> » : prendre (ou ranger) dans une poche, le
+# sac, l'autre main.
+const GESTURE_CLIPS := {"dig": "frapper", "place": "poser", "grab": "ramasser", "eat": "manger", "fetch": "prendre_poche", "fetch:poche": "prendre_poche", "fetch:sac": "prendre_sac", "fetch:main": "prendre_main"}
+# Fabrication (crafting_ui.gd, action choisie) → geste en boucle.
+const CRAFT_CLIPS := {"tailler": "tailler", "fendre": "fendre", "ecorcer": "fendre", "assembler": "ficeler", "ficeler": "ficeler", "relier": "ficeler", "torche": "ficeler", "tresser": "tresser", "detresser": "tresser", "nouer": "nouer", "defaire": "nouer", "archet": "nouer", "feu": "nouer"}
+# Un cycle de marche (deux pas) par 1 / WALK_STEPS seconde à pleine vitesse ; au-delà de RUN_AUTO_SPEED (m/s), on court
+# (vitrine de l'accueil : sans touche Courir).
 const WALK_STEPS := 1.9
+const RUN_AUTO_SPEED := 6.5
+# Se baisser : les jambes gardent cette part de la marche.
+const CROUCH_WALK := 0.45
 
 var skeleton: Skeleton3D
 var _ids := {}
 var _rest := {}
+var _global_rest := {}
 var _hands := {}
 var holding := {"G": false, "D": false}
 var both_hands := false
 var gesture := ""
 var gesture_time := 0.0
 var gesture_side := "D"
+var running := false
+var crouching := false
+var legs_only := false
+var crafting := ""
+# Déplacement actuel du bassin (repère du squelette, m) : le corps de la première personne en tient compte.
+var root_offset := Vector3.ZERO
 var _phase := 0.0
 var _walk := 0.0
+var _run := 0.0
+var _crouch := 0.0
+var _idle := 0.0
+var _hold_weight := {"G": 0.0, "D": 0.0}
+var _both_weight := 0.0
+var _craft := 0.0
+var _craft_clip := ""
+var _craft_time := 0.0
+var _gesture_clip := ""
+var _queue: Array = []
+var _step_time := -1.0
+var _step_side := "G"
+var _leg_scale := 1.0
+var _root_rest := Vector3.ZERO
 
 static func find_skeleton(node: Node) -> Skeleton3D:
 	if node is Skeleton3D:
@@ -48,6 +82,7 @@ func setup(model: Node) -> bool:
 		var bone_name := skeleton.get_bone_name(bone)
 		_ids[bone_name] = bone
 		_rest[bone_name] = skeleton.get_bone_rest(bone).basis.get_rotation_quaternion()
+		_global_rest[bone_name] = skeleton.get_bone_global_rest(bone).basis.get_rotation_quaternion()
 	for tag in ["G", "D"]:
 		if _ids.has("Main." + tag):
 			var hand := BoneAttachment3D.new()
@@ -57,6 +92,13 @@ func setup(model: Node) -> bool:
 			_hands[tag] = hand
 	# 0.0.8.56 (lot C2) : un animal (os Corps, Tete) : il se dandine en marchant (update_animal).
 	animal = _ids.has("Corps") and not _ids.has("Bras.G")
+	if _ids.has("Bassin"):
+		_root_rest = skeleton.get_bone_rest(_ids["Bassin"]).origin
+	# Longueur des jambes (hanche → cheville) : les déplacements du bassin des animations y sont mis à l'échelle.
+	if _ids.has("Cuisse.G") and _ids.has("Pied.G"):
+		var hip := skeleton.get_bone_global_rest(_ids["Cuisse.G"]).origin
+		var ankle := skeleton.get_bone_global_rest(_ids["Pied.G"]).origin
+		_leg_scale = clampf(hip.distance_to(ankle) / Animations.LEG, 0.3, 3.0)
 	return animal or (_ids.has("Bras.G") and _ids.has("Bras.D"))
 
 var animal := false
@@ -65,7 +107,6 @@ var animal := false
 const ANIMAL_WADDLE := 0.16
 const ANIMAL_HOP := 0.035
 const ANIMAL_NOD := 0.1
-var _idle := 0.0
 
 func update_animal(delta: float, speed: float) -> void:
 	_walk = move_toward(_walk, clampf(speed / 3.0, 0.0, 1.0), delta * 4.0)
@@ -105,75 +146,205 @@ func held_node(tag: String) -> Node3D:
 		return null
 	return hand.get_child(hand.get_child_count() - 1)
 
+# Un geste de la main (GESTURE_CLIPS, ou un nom de clip) avec le bras « side » ; remplace celui en cours (et la queue).
 func play(name: String, side: String = "D") -> void:
-	if not GESTURE_SECONDS.has(name):
+	var clip: String = GESTURE_CLIPS.get(name, name)
+	if not Animations.CLIPS.has(clip):
 		return
 	gesture = name
 	gesture_side = side
 	gesture_time = 0.0
+	_gesture_clip = clip
+	_queue.clear()
 
-func _turn(bone_name: String, forward: float, out: float = 0.0, twist: float = 0.0) -> void:
-	if not _ids.has(bone_name):
+# Un geste à jouer après celui en cours (prendre après avoir rangé).
+func play_after(name: String, side: String = "D") -> void:
+	if gesture == "":
+		play(name, side)
+	else:
+		_queue.append([name, side])
+
+# Enjamber un petit obstacle : la jambe « side » d'abord.
+func play_step(side: String = "G") -> void:
+	_step_time = 0.0
+	_step_side = side
+
+# --- Animations (character_animations.gd), lues une fois et gardées ; « :D » : retournées pour le côté droit ---
+static var _clips := {}
+
+static func _mirror_name(bone: String) -> String:
+	if bone.ends_with(".G"):
+		return bone.trim_suffix(".G") + ".D"
+	if bone.ends_with(".D"):
+		return bone.trim_suffix(".D") + ".G"
+	return bone
+
+static func clip(name: String, side: String = "G") -> Dictionary:
+	var key := name + ":" + side
+	if _clips.has(key):
+		return _clips[key]
+	var data: Dictionary = Animations.CLIPS.get(name, {})
+	if data.is_empty():
+		return {}
+	var mirror := side == "D"
+	var bones: Array = data.os
+	var names: Array = bones.map(func(bone: String) -> String: return _mirror_name(bone) if mirror else bone)
+	var frames: Array = []
+	for image: Array in data.images:
+		var rotations: Array = []
+		for index in range(bones.size()):
+			var at := index * 4
+			var rotation := Quaternion(float(image[at]), float(image[at + 1]), float(image[at + 2]), float(image[at + 3])).normalized()
+			# Retourné gauche ↔ droite (miroir du plan du milieu du corps, X).
+			rotations.append(Quaternion(rotation.x, -rotation.y, -rotation.z, rotation.w) if mirror else rotation)
+		var root := Vector3.ZERO
+		if data.racine:
+			var at := bones.size() * 4
+			root = Vector3(float(image[at]), float(image[at + 1]), float(image[at + 2]))
+			if mirror:
+				root.x = -root.x
+		frames.append([rotations, root])
+	var made := {"bones": names, "frames": frames, "loop": data.boucle, "seconds": maxf(float(data.secondes), 0.001)}
+	_clips[key] = made
+	return made
+
+# Pose d'un clip à l'instant u (0 à 1 ; en boucle : continue) : [{os: rotation}, déplacement du bassin].
+static func pose_at(made: Dictionary, u: float) -> Array:
+	var frames: Array = made.frames
+	var count := frames.size()
+	var pose := {}
+	if count == 0:
+		return [pose, Vector3.ZERO]
+	var first := 0
+	var second := 0
+	var t := 0.0
+	if count > 1:
+		var at := fposmod(u, 1.0) * count if made.loop else clampf(u, 0.0, 1.0) * (count - 1)
+		first = mini(int(floor(at)), count - 1)
+		second = (first + 1) % count if made.loop else mini(first + 1, count - 1)
+		t = at - first
+	var a: Array = frames[first][0]
+	var b: Array = frames[second][0]
+	var bones: Array = made.bones
+	for index in range(bones.size()):
+		pose[bones[index]] = (a[index] as Quaternion).slerp(b[index], t)
+	return [pose, (frames[first][1] as Vector3).lerp(frames[second][1], t)]
+
+static func _is_leg(bone: String) -> bool:
+	return bone == "Bassin" or bone.begins_with("Cuisse") or bone.begins_with("Jambe") or bone.begins_with("Pied")
+
+# Mêle une pose dans une autre (poids 0 à 1), seulement les jambes (et le bassin) et / ou le haut du corps.
+static func _mix(into: Dictionary, add: Dictionary, weight: float, legs: bool = true, upper: bool = true) -> void:
+	if weight <= 0.0:
 		return
-	var rotation := Quaternion(Vector3.RIGHT, -forward) * Quaternion(Vector3.FORWARD, out) * Quaternion(Vector3.UP, twist)
-	skeleton.set_bone_pose_rotation(_ids[bone_name], _rest[bone_name] * rotation)
+	for bone: String in add:
+		var leg := _is_leg(bone)
+		if (leg and not legs) or (not leg and not upper):
+			continue
+		into[bone] = (into.get(bone, Quaternion.IDENTITY) as Quaternion).slerp(add[bone], minf(weight, 1.0))
 
-# Une image : speed : vitesse de marche (m/s, 0 à l'arrêt) ; gestures : gestes et objets tenus montrés (sinon : repos et
-# marche seulement, par exemple pour le corps vu à la première personne).
+# Entrée et sortie en douceur d'un geste (ses images commencent et finissent au repos ; il remplace la pose du moment).
+static func _envelope(u: float) -> float:
+	return smoothstep(0.0, 0.18, u) * (1.0 - smoothstep(0.82, 1.0, u))
+
+# Une image : speed : vitesse de marche (m/s, 0 à l'arrêt) ; gestures : objets tenus, gestes et fabrication (sinon :
+# debout, marche, course, se baisser et enjamber seulement, par exemple pour la vitrine).
 func update(delta: float, speed: float, gestures: bool = true) -> void:
 	if skeleton == null:
 		return
 	if animal:
 		update_animal(delta, speed)
 		return
+	var upper := not legs_only
 	_walk = move_toward(_walk, clampf(speed / 4.0, 0.0, 1.0), delta * 4.0)
 	_phase = fmod(_phase + delta * TAU * WALK_STEPS * maxf(_walk, 0.0001) * (0.6 + 0.4 * clampf(speed / 4.0, 0.0, 2.0)), TAU)
-	var swing := sin(_phase) * _walk
-	var share := 0.0
+	_run = move_toward(_run, 1.0 if (running or speed > RUN_AUTO_SPEED) and speed > 0.5 else 0.0, delta * 4.0)
+	_crouch = move_toward(_crouch, 1.0 if crouching else 0.0, delta * 6.0)
+	_idle = fmod(_idle + delta, 4.0)
+	var pose := {}
+	var root := Vector3.ZERO
+	# Debout : respirer, puis marcher ou courir.
+	var breathe := pose_at(clip("repos"), _idle / 4.0)
+	_mix(pose, breathe[0], 1.0, true, upper)
+	root += breathe[1] * (1.0 - _walk)
+	if _walk > 0.001:
+		var u := _phase / TAU
+		var walk := pose_at(clip("marche"), u)
+		var moving: Dictionary = walk[0]
+		var moving_root: Vector3 = walk[1]
+		if _run > 0.001:
+			var run := pose_at(clip("course"), u)
+			_mix(moving, run[0], _run)
+			moving_root = moving_root.lerp(run[1], _run)
+		_mix(pose, moving, _walk, true, upper)
+		root += moving_root * _walk
+	# Se baisser : les jambes pliées gardent un peu de la marche ; le buste et les bras prennent la pose.
+	if _crouch > 0.001:
+		var bent := pose_at(clip("baisse"), 0.0)
+		for bone: String in bent[0]:
+			var leg := _is_leg(bone)
+			if not leg and not upper:
+				continue
+			var now: Quaternion = pose.get(bone, Quaternion.IDENTITY)
+			var target: Quaternion = (bent[0][bone] as Quaternion) * Quaternion.IDENTITY.slerp(now, CROUCH_WALK) if leg else bent[0][bone]
+			pose[bone] = now.slerp(target, _crouch)
+		root += bent[1] * _crouch
+	# Enjamber.
+	if _step_time >= 0.0:
+		var step_clip := clip("enjambe", _step_side)
+		_step_time += delta
+		var u := _step_time / float(step_clip.seconds)
+		if u >= 1.0:
+			_step_time = -1.0
+		else:
+			var lift := pose_at(step_clip, u)
+			_mix(pose, lift[0], _envelope(u) if _walk > 0.1 else 1.0, true, upper)
+			root += lift[1]
+	if gestures and upper:
+		# Objets tenus : l'avant-bras levé (à deux mains : les deux).
+		for tag in ["G", "D"]:
+			var want := 1.0 if holding[tag] or (both_hands and holding["G"] != holding["D"]) else 0.0
+			_hold_weight[tag] = move_toward(_hold_weight[tag], want, delta * 6.0)
+		_both_weight = move_toward(_both_weight, 1.0 if both_hands else 0.0, delta * 6.0)
+		for tag in ["G", "D"]:
+			if _hold_weight[tag] > 0.001:
+				_mix(pose, pose_at(clip("tenir", tag), 0.0)[0], _hold_weight[tag] * (1.0 - _both_weight), false, true)
+		if _both_weight > 0.001:
+			_mix(pose, pose_at(clip("tenir_deux"), 0.0)[0], _both_weight, false, true)
+		# Fabrication (O + F) : le geste de l'action, en boucle.
+		var wanted: String = CRAFT_CLIPS.get(crafting, "")
+		if wanted != "":
+			if wanted != _craft_clip:
+				_craft_time = 0.0
+			_craft_clip = wanted
+		_craft = move_toward(_craft, 1.0 if wanted != "" else 0.0, delta * 5.0)
+		if _craft > 0.001 and _craft_clip != "":
+			_craft_time += delta
+			var craft := clip(_craft_clip)
+			_mix(pose, pose_at(craft, _craft_time / float(craft.seconds))[0], _craft, false, true)
+	# Geste de la main (puis le suivant de la queue).
 	if gesture != "":
 		gesture_time += delta
-		share = gesture_time / float(GESTURE_SECONDS[gesture])
-		if share >= 1.0:
+		var made := clip(_gesture_clip, gesture_side)
+		var u := gesture_time / float(made.seconds)
+		if u >= 1.0:
 			gesture = ""
-			share = 0.0
-	for tag in ["G", "D"]:
-		var side := 1.0 if tag == "G" else -1.0
-		var arm_swing := swing * WALK_ARM * side
-		var upper := arm_swing
-		var lower := 0.12
-		var hand := 0.0
-		if gestures and (holding[tag] or (both_hands and holding["G"] != holding["D"])):
-			# Objet tenu : le bras un peu devant, l'avant-bras levé (à deux mains : les deux, un peu plus haut).
-			upper = 0.18 + arm_swing * 0.3
-			lower = 0.85 if not both_hands else 1.05
-			hand = -0.15
-		if gestures and gesture != "" and (tag == gesture_side or both_hands):
-			var curve := sin(share * PI)
-			match gesture:
-				"dig":
-					# Le bras monte haut, puis s'abat devant (le haut du geste au premier tiers).
-					var up := sin(minf(share / 0.4, 1.0) * PI * 0.5) * (1.0 - smoothstep(0.4, 1.0, share))
-					var down := smoothstep(0.35, 0.65, share) * (1.0 - smoothstep(0.7, 1.0, share))
-					upper = lerpf(upper, 2.3, up) + down * 0.4
-					lower = lerpf(lower, 0.5, up) + down * 0.2
-				"place", "grab":
-					upper = lerpf(upper, 1.1 if gesture == "place" else 0.9, curve)
-					lower = lerpf(lower, 0.25, curve)
-					hand = lerpf(hand, 0.4, curve)
-				"eat":
-					upper = lerpf(upper, 0.6, curve)
-					lower = lerpf(lower, 2.1, curve)
-				"fetch":
-					# Prendre dans une poche ou le sac : la main descend à la hanche, un peu en arrière, puis revient.
-					upper = lerpf(upper, -0.45, curve)
-					lower = lerpf(lower, 0.35, curve)
-					hand = lerpf(hand, 0.3, curve)
-		_turn("Bras." + tag, upper, side * 0.06)
-		_turn("AvantBras." + tag, lower)
-		_turn("Main." + tag, hand)
-		var leg := -swing * WALK_LEG * side
-		_turn("Cuisse." + tag, leg)
-		_turn("Jambe." + tag, -maxf(0.0, -leg) * 1.2 - 0.05 * _walk)
-		_turn("Pied." + tag, maxf(0.0, -leg) * 0.4)
-	_turn("Dos", 0.04 * _walk)
-	_turn("Tete", -0.03 * _walk)
+			if not _queue.is_empty():
+				var next: Array = _queue.pop_front()
+				var rest_queue := _queue.duplicate()
+				play(next[0], next[1])
+				_queue = rest_queue
+		elif gestures and upper:
+			var moved := pose_at(made, u)
+			_mix(pose, moved[0], _envelope(u), true, true)
+			root += moved[1] * _envelope(u)
+	_apply(pose, root)
+
+func _apply(pose: Dictionary, root: Vector3) -> void:
+	for bone_name: String in _ids:
+		var rotation: Quaternion = pose.get(bone_name, Quaternion.IDENTITY)
+		var rest_global: Quaternion = _global_rest[bone_name]
+		skeleton.set_bone_pose_rotation(_ids[bone_name], _rest[bone_name] * (rest_global.inverse() * rotation * rest_global))
+	root_offset = root * _leg_scale
+	if _ids.has("Bassin"):
+		skeleton.set_bone_pose_position(_ids["Bassin"], _root_rest + root_offset)

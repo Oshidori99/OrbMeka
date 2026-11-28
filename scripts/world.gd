@@ -1728,8 +1728,10 @@ func right_hand_item() -> Dictionary:
 func both_hands_held() -> bool:
 	return game_mode == Inventory.SURVIVAL and inventory.two_handed() >= 0 and inventory.selected() in Inventory.HANDS
 
-# 0.0.8.54 (#250) : la case choisie à la dernière mise à jour des mains.
+# 0.0.8.54 (#250) : la case choisie à la dernière mise à jour des mains. 0.0.8.59 : s'il y avait un objet, et sa place.
 var _held_slot := -1
+var _held_full := false
+var _held_place := "main"
 
 func apply_held() -> void:
 	if is_instance_valid(player):
@@ -1743,15 +1745,19 @@ func apply_held() -> void:
 		player.show_bags([survival_mode and inventory.bag_worn(0), survival_mode and inventory.bag_worn(1)], contents)
 		# 0.0.8.54 (#250) : choisir une case de poche ou du sac : la main va y prendre l'objet.
 		# 0.0.8.57 : la main gauche ; une case de la main droite : elle le prend dans la main droite.
+		# 0.0.8.59 (#250) : s'il tenait autre chose, le corps le range d'abord à sa place (vu de dos), puis prend le nouveau.
 		var chosen := inventory.selected()
 		if survival_mode and chosen != _held_slot and not inventory.held().is_empty():
+			var stow := _held_place if _held_full else ""
 			if chosen in Inventory.POCKETS:
-				player.fetch_item("poche")
+				player.fetch_item("poche", stow)
 			elif chosen in Inventory.BAG:
-				player.fetch_item("sac")
+				player.fetch_item("sac", stow)
 			elif chosen in Inventory.HANDS and inventory.two_handed() < 0 and _held_slot >= 0:
-				player.fetch_item("main")
+				player.fetch_item("main", stow)
 		_held_slot = chosen
+		_held_full = not inventory.held().is_empty()
+		_held_place = "poche" if chosen in Inventory.POCKETS else ("sac" if chosen in Inventory.BAG else "main")
 		# 0.0.7.8 : plus lent quand les mains portent lourd.
 		player.carry_slow = inventory.carry_factor()
 
