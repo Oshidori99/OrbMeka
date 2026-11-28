@@ -1739,10 +1739,11 @@ func apply_held() -> void:
 		player.show_hands(left_hand_item(), right_hand_item(), both_hands_held())
 		# 0.0.8.21 (#207) : les sacs portés, sur le personnage ; 0.0.8.54 : avec ce qu'ils contiennent (vu à travers).
 		var survival_mode: bool = game_mode == Inventory.SURVIVAL
+		# 0.0.8.61 (#266) : passé de la Survie au Créatif, le sac de la Survie reste porté (visible).
 		var contents := []
 		for which in range(2):
-			contents.append(Inventory.bag_places(which).map(func(place: Array) -> Dictionary: return inventory.item(place[0], place[1])) if survival_mode and inventory.bag_worn(which) else [])
-		player.show_bags([survival_mode and inventory.bag_worn(0), survival_mode and inventory.bag_worn(1)], contents)
+			contents.append(inventory.shown_bag_contents(which))
+		player.show_bags([not inventory.shown_bag(0).is_empty(), not inventory.shown_bag(1).is_empty()], contents)
 		# 0.0.8.54 (#250) : choisir une case de poche ou du sac : la main va y prendre l'objet.
 		# 0.0.8.57 : la main gauche ; une case de la main droite : elle le prend dans la main droite.
 		# 0.0.8.59 (#250) : s'il tenait autre chose, le corps le range d'abord à sa place (vu de dos), puis prend le nouveau.
@@ -5401,9 +5402,15 @@ func dig_plan(hit: Dictionary) -> Dictionary:
 	var center := SmoothTerrain.point_of(hit.position - hit.normal * 0.3)
 	if not _in_terrain_limits(center) or terrain.density(center) <= 0.0:
 		return {}
-	if terrain.is_stone(center):
-		return {"center": center, "cells": 1, "seconds": dig_seconds(_kind_at(center)), "stone": true}
 	var cells: int = SIZE_CELLS[player.brush_size]
+	# 0.0.8.61 (#267, signalé par l'utilisateur : la pioche ne cassait qu'une petite sous-cellule, quelle que soit la taille
+	# choisie) : la pierre aussi selon la taille du geste (1/8, 1/4, 1/2 bloc), durée selon toutes ses sous-cellules.
+	if terrain.is_stone(center):
+		var stone_total := 0.0
+		for point in gesture_points(center, hit.normal, cells):
+			if _in_terrain_limits(point) and terrain.density(point) > 0.0:
+				stone_total += dig_seconds(_kind_at(point))
+		return {"center": center, "cells": cells, "seconds": stone_total * gesture_factor(cells), "stone": true}
 	var total := 0.0
 	for point in gesture_points(center, hit.normal, cells):
 		if _in_terrain_limits(point) and terrain.density(point) > 0.0 and not terrain.is_stone(point):
@@ -5467,22 +5474,45 @@ func step_dig(delta: float, holding: bool, aimed: Dictionary = {}) -> bool:
 	if hit.collider.is_in_group("pebbles"):
 		use_tool(work, seconds)
 		return strike_pebble(hit.collider, true, pick)
-	var stone_kind: int = _kind_at(plan.center) if plan.stone and plan.center is Vector3i else -1
+	var stones: Dictionary = _stone_kinds(gesture_points(plan.center, hit.normal, plan.cells)) if plan.stone and plan.center is Vector3i else {}
 	var done := sculpt(hit, false, -1, plan.cells, plan.stone)
 	if done:
 		_debris(hit.position, Color("#6f6b66") if plan.stone else Color("#6b4a2e"))
 		if plan.stone:
 			_impact_sound(hit.position)
-		if pick and STONE_PIECES.has(stone_kind):
-			stone_harvest(stone_kind, maxi(last_gesture_points, 1), hit.position)
+		if pick:
+			_harvest_dug(stones, hit.position)
 		use_tool(work, seconds)
 	return done
+
+# 0.0.8.61 (#267) : la pierre cassée donne sa matière selon ce qui a vraiment été cassé : une poignée par sous-cellule
+# (1/8 : 1, 1/4 : 2, 1/2 : 4), de chaque sorte de pierre (pierre, pierre sombre, calcaire, silex, charbon).
+func _stone_kinds(points: Array) -> Dictionary:
+	var kinds := {}
+	for point: Vector3i in points:
+		if _in_terrain_limits(point) and terrain.density(point) > 0.0 and terrain.is_stone(point):
+			kinds[point] = _kind_at(point)
+	return kinds
+
+func _harvest_dug(kinds: Dictionary, at: Vector3) -> void:
+	var counts := {}
+	for point: Vector3i in kinds:
+		if terrain.density(point) <= 0.0:
+			counts[kinds[point]] = int(counts.get(kinds[point], 0)) + 1
+	for kind: int in counts:
+		if STONE_PIECES.has(kind):
+			stone_harvest(kind, counts[kind], at)
 
 # Creuser (add false) ou poser (add true, matière kind). limit (Survie) : sous-cellules posées au plus (ce qu'on tient).
 func sculpt(hit: Dictionary, add: bool, kind: int = SmoothTerrain.DIRT, cells: int = 1, pickaxe: bool = false, limit: int = -1) -> bool:
 	if not _aimed_ground(hit, player.place_reach if add else player.break_reach, add):
 		return false
 	var center := SmoothTerrain.point_of(hit.position + hit.normal * (0.15 if add else -0.3))
+	# 0.0.8.61 (#265, signalé par l'utilisateur : « parfois on n'arrive pas à poser un morceau de pierre sur un autre ») :
+	# sur le haut arrondi d'une pile de sous-cellules (pierres posées), le point juste devant la surface visée était encore
+	# la sous-cellule pleine (« Déjà plein ici ») : on passe à la suivante dans la direction visée (une ou deux au plus).
+	if add and terrain.density(center) > 0.0:
+		center = _free_beyond(center, hit.normal)
 	var updates := {}
 	var message := ""
 	# 0.0.7.32 (#216, demande de l'utilisateur : la terre posée sur un rocher flottait au-dessus, jusqu'à 1 m mesuré) :
@@ -5539,6 +5569,21 @@ func sculpt(hit: Dictionary, add: bool, kind: int = SmoothTerrain.DIRT, cells: i
 	if done and not dug.is_empty():
 		_throw_behind(dug)
 	return done
+
+# 0.0.8.61 (#265) : la première sous-cellule vide après « center », dans la direction (l'axe le plus proche de « normal ») ;
+# « center » s'il n'y en a pas à deux pas.
+func _free_beyond(center: Vector3i, normal: Vector3) -> Vector3i:
+	var axis := Vector3i.ZERO
+	if absf(normal.y) >= absf(normal.x) and absf(normal.y) >= absf(normal.z):
+		axis.y = 1 if normal.y >= 0.0 else -1
+	elif absf(normal.x) >= absf(normal.z):
+		axis.x = 1 if normal.x >= 0.0 else -1
+	else:
+		axis.z = 1 if normal.z >= 0.0 else -1
+	for step in range(1, 3):
+		if terrain.density(center + axis * step) <= 0.0:
+			return center + axis * step
+	return center
 
 # 0.0.7.32 (#216) : demi-hauteur d'une sous-cellule seule (terre lisse autour de son point) et vide toléré dessous.
 const BLOB_HALF := 0.17
@@ -6597,7 +6642,7 @@ func break_target(hit: Dictionary) -> bool:
 	if pickaxe and _aimed_ground(hit, player.break_reach):
 		var aimed := SmoothTerrain.point_of(hit.position - hit.normal * 0.3)
 		if terrain.is_stone(aimed) and _in_terrain_limits(aimed):
-			return _strike_stone(aimed, hit.position)
+			return _strike_stone(aimed, hit.position, hit.normal)
 	var stone := not hit.is_empty() and terrain.is_stone(SmoothTerrain.point_of(hit.position - hit.normal * 0.3))
 	var done := sculpt(hit, false, -1, SIZE_CELLS[player.brush_size], pickaxe)
 	if done:
@@ -8034,7 +8079,7 @@ const STONE_DEBRIS := {SmoothTerrain.DARK_STONE: Color("#4a4744"), SmoothTerrain
 var stone_target := Vector3i(999999, 0, 0)
 var stone_hits := 0
 
-func _strike_stone(point: Vector3i, at: Vector3) -> bool:
+func _strike_stone(point: Vector3i, at: Vector3, normal: Vector3 = Vector3.UP) -> bool:
 	var kind: int = terrain.materials.get(point, terrain.natural_kind(point))
 	if point != stone_target:
 		stone_target = point
@@ -8046,10 +8091,16 @@ func _strike_stone(point: Vector3i, at: Vector3) -> bool:
 		return true
 	stone_target = Vector3i(999999, 0, 0)
 	stone_hits = 0
-	var done := _apply_terrain({point: [SmoothTerrain.DUG, -1]})
-	# 0.0.7.3 : la sous-cellule cassée donne deux morceaux (250 g en tout), qui tombent à côté du joueur.
+	# 0.0.8.61 (#267) : toute la taille du geste (1/8, 1/4, 1/2 bloc), seulement la pierre.
+	var stones := _stone_kinds(gesture_points(point, normal, SIZE_CELLS[player.brush_size] if is_instance_valid(player) else 1))
+	stones[point] = kind
+	var updates := {}
+	for each: Vector3i in stones:
+		updates[each] = [SmoothTerrain.DUG, -1]
+	var done := _apply_terrain(updates)
+	# 0.0.7.3 : la sous-cellule cassée donne sa matière (0.0.8.50), une poignée par sous-cellule (0.0.8.61).
 	if done:
-		stone_harvest(kind, 1, at)
+		_harvest_dug(stones, at)
 	return done
 
 # 0.0.6 : rocher creusé à la pioche, une sous-cellule de 50 cm par coup (cubes alignés sur le terrain) ;

@@ -1,6 +1,15 @@
-# OrbMeka™ — prototype 0.0.8.60
+# OrbMeka™ — prototype 0.0.8.61
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
+
+## 0.0.8.61 — Trois corrections
+Publiée. Génération inchangée (version 34). Issues « Pioche : ne casse pas la taille choisie », « Impossible parfois de poser un morceau de pierre sur un autre », « Sac gardé en passant de Survie à Créatif » ; les trois dans une seule version (choix de l'utilisateur).
+- **Pioche** : la pierre se casse à la taille choisie (1/8, 1/4, 1/2 bloc), en Survie comme en Créatif ; une poignée par sous-cellule cassée, de chaque sorte de pierre (1, 2 ou 4) ; la durée (et donc l'usure de la pioche) suit le volume. Ce qui ne tient pas dans les mains tombe en éclats, comme avant.
+- **Pierre sur pierre** : sur le haut arrondi d'une pile de pierres posées, la pose répondait « Déjà plein ici » (le point visé était encore la dernière sous-cellule pleine) : elle passe maintenant à la sous-cellule suivante, dans la direction visée. Mesuré : 18 poses sur 18 (6 sortes, de dessus et de biais ; avant : 16 sur 18).
+- **Survie → Créatif → Survie** (choix de l'utilisateur : pouvoir « se donner » des objets en Créatif) : l'inventaire de Survie est gardé tel quel ; en Créatif, le sac reste porté (visible) sans rien changer à l'inventaire du Créatif ; en revenant, on retrouve exactement son inventaire (sac, son contenu, son usure, mains, poches), plus ce qu'on a pris en Créatif là où il y a la place ; seul ce surplus tombe au sol. Gardé même si l'on quitte le monde entre les deux. Un monde commencé en Créatif : comme avant (0.0.8.25).
+
+Tests réussis : smooth_terrain (pioche 1/2 et 1/4 bloc), pierre_sur_pierre (nouveau), sac (aller-retour, sauvegarde), game_mode, world_mode, inventory, inventory_more, mains, death, carnet, gravite, cliff_fall, fixes_089, tools, prototype, history_resume.
+À tester : casser de la pierre à la pioche avec chaque taille ; empiler des pierres différentes ; passer en Créatif avec un sac, prendre des objets, revenir en Survie.
 
 ## 0.0.8.60 — Pattes et queue des animaux
 Publiée. Génération inchangée (version 34). Demande de l'utilisateur (lot X3 ; issues « Animations des pattes des animaux », « Animations des bras des autres personnages »).

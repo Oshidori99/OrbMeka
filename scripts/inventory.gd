@@ -398,6 +398,11 @@ static func real_stack(value: Dictionary) -> Dictionary:
 func carry_to(new_mode: String) -> Array:
 	if not new_mode in [SURVIVAL, CREATIVE] or new_mode == mode:
 		return []
+	# 0.0.8.61 (#266, choix de l'utilisateur) : aller-retour Survie → Créatif → Survie.
+	if mode == SURVIVAL and new_mode == CREATIVE:
+		return _to_creative_keeping_survival()
+	if mode == CREATIVE and new_mode == SURVIVAL and survival_kept:
+		return _back_to_survival()
 	var old: Dictionary = _store()
 	var values := []
 	for area in ["bar", "grid", "sac"]:
@@ -418,6 +423,84 @@ func carry_to(new_mode: String) -> Array:
 			left.append([value, added])
 	changed.emit()
 	return left
+
+# 0.0.8.61 (#266, demande et choix de l'utilisateur : « je veux pouvoir me giver en Créatif ») : en passant de la Survie
+# au Créatif, l'inventaire de Survie est gardé tel quel (sacs, leur contenu, leur usure, mains, poches) ; le sac reste
+# porté (visible) sans rien changer à l'inventaire du Créatif ; ce qu'on avait en main et en poche y est aussi (comme en
+# 0.0.8.25), pas le sac ni son contenu. En revenant en Survie : exactement l'inventaire d'avant, plus ce qu'on a pris en
+# Créatif (ses cases changées depuis l'entrée, « creative_entry ») là où il y a la place ; seul ce surplus tombe au sol.
+# Un monde commencé en Créatif (rien de gardé) : la règle de 0.0.8.25.
+var survival_kept := false
+var creative_entry := {}
+
+func _to_creative_keeping_survival() -> Array:
+	var old: Dictionary = _store()
+	var bag_cells: Array = BAG if bag_worn(0) else []
+	var values := []
+	for area in ["bar", "grid"]:
+		for index in range(old[area].size()):
+			var value: Dictionary = old[area][index]
+			if value.is_empty() or (area == "bar" and index in bag_cells):
+				continue
+			values.append(real_stack(value))
+	set_mode(CREATIVE)
+	var store: Dictionary = _store()
+	for value in values:
+		if not _holds_same(store, value):
+			add(value)
+	survival_kept = true
+	creative_entry = {"bar": store.bar.duplicate(true), "grid": store.grid.duplicate(true)}
+	changed.emit()
+	return []
+
+# Déjà dans l'inventaire du Créatif (même objet, même modèle) : pas de doublon à chaque aller-retour.
+func _holds_same(store: Dictionary, value: Dictionary) -> bool:
+	for area in ["bar", "grid"]:
+		for there: Dictionary in store[area]:
+			if not there.is_empty() and there.get("objet") == value.get("objet") and (str(there) == str(value) or unlimited(there)):
+				return true
+	return false
+
+func _back_to_survival() -> Array:
+	var store: Dictionary = _store()
+	var taken := []
+	for area in ["bar", "grid"]:
+		var before: Array = creative_entry.get(area, [])
+		for index in range(store[area].size()):
+			var value: Dictionary = store[area][index]
+			if value.is_empty():
+				continue
+			if index < before.size() and str(before[index]) == str(value):
+				continue
+			taken.append(real_stack(value))
+	set_mode(SURVIVAL)
+	survival_kept = false
+	creative_entry = {}
+	var left := []
+	for value in taken:
+		if wear_bag(value) >= 0:
+			continue
+		var added := add(value)
+		if added < count(value):
+			left.append([value, added])
+	changed.emit()
+	return left
+
+# Sacs à montrer sur le personnage : ceux de la Survie (aussi en Créatif après un passage de la Survie, 0.0.8.61).
+func shown_bag(which: int) -> Dictionary:
+	if mode == SURVIVAL:
+		return bag(which)
+	if not survival_kept:
+		return {}
+	var bags: Array = _stores[SURVIVAL].get("sacs", [{}, {}])
+	return bags[which] if which < bags.size() else {}
+
+# Ce que contient un sac montré (cases de la Survie).
+func shown_bag_contents(which: int) -> Array:
+	if shown_bag(which).is_empty():
+		return []
+	var store: Dictionary = _stores[SURVIVAL]
+	return bag_places(which).map(func(place: Array) -> Dictionary: return store[place[0]][place[1]])
 
 # Nombre montré dans une case : celui de la pile ; illimité (Créatif) : 99, un outil 1.
 static func shown_count(value: Dictionary) -> int:
@@ -1609,6 +1692,9 @@ func to_dict() -> Dictionary:
 		if store.sacs.any(func(worn): return not worn.is_empty()):
 			data[SAVE_NAMES[key]]["sacs"] = store.sacs.map(func(worn): return null if worn.is_empty() else _saved(worn))
 			data[SAVE_NAMES[key]]["sac"] = store.sac.map(_saved)
+	# 0.0.8.61 (#266) : passé de la Survie au Créatif : l'inventaire du Créatif à l'entrée (ce qui change ensuite est pris).
+	if survival_kept:
+		data["creatif_entree"] = {"grille": creative_entry.get("grid", []).map(_saved), "barre": creative_entry.get("bar", []).map(_saved)}
 	return data
 
 static func _saved(value: Dictionary) -> Variant:
@@ -1684,6 +1770,14 @@ func from_dict(data: Variant) -> void:
 			var main: Variant = saved.get("main")
 			if (main is int or main is float) and int(main) >= 0 and int(main) < BAR_SIZE:
 				store.selected = int(main)
+	survival_kept = false
+	creative_entry = {}
+	var entry: Variant = data.get("creatif_entree") if data is Dictionary else null
+	if entry is Dictionary:
+		survival_kept = true
+		for pair in [["grille", "grid"], ["barre", "bar"]]:
+			var cells: Variant = entry.get(pair[0])
+			creative_entry[pair[1]] = cells.map(func(cell: Variant) -> Dictionary: return _read(cell)) if cells is Array else []
 	set_mode(mode)
 
 # --- 0.0.8.41 (#210, demandes de l'utilisateur) : un sac en filet s'enlève avec ses objets et se pose au sol plein ; au
