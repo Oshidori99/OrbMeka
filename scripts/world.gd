@@ -619,6 +619,7 @@ func _update_day(delta: float) -> void:
 			day_count += 1
 		day_time = DayNight.day_wrap(next)
 	_update_sky_open(delta)
+	_update_cave_sound(delta)
 	_update_moon()
 	apply_day_light()
 	_sky_wait -= delta
@@ -2987,6 +2988,8 @@ const LEAF_TRIANGLES := 2
 const OLD_TWIG_LEAVES := 4
 # Cases (m) pour ranger les feuilles avant de les mettre en tas : un tas reprend des feuilles voisines.
 const LEAF_CELL := 0.4
+# 0.0.8.65 : un tas de feuilles tombe au moins à cette distance (m) de la ligne du morceau défeuillé.
+const LEAF_ASIDE := 0.6
 
 func _part_stripped(id: String, part: int) -> bool:
 	for value in tree_cuts.get(id, {}).get("nus", []):
@@ -3035,6 +3038,22 @@ func _drop_leaves(tree: Node3D, part: int, skip := {}) -> int:
 			points.append(place * list[at])
 	if points.is_empty():
 		return 0
+	# 0.0.8.65 (signalé par l'utilisateur : les feuilles tombées cachaient le bâton) : les tas tombent à côté du bois, pas
+	# dessus : écartés d'au moins LEAF_ASIDE de la ligne du morceau (la direction où ses feuilles s'étalent le plus).
+	var center := Vector3.ZERO
+	for point in points:
+		center += point
+	center /= float(points.size())
+	var cxx := 0.0
+	var czz := 0.0
+	var cxz := 0.0
+	for point in points:
+		var rel := point - center
+		cxx += rel.x * rel.x
+		czz += rel.z * rel.z
+		cxz += rel.x * rel.z
+	var angle := 0.5 * atan2(2.0 * cxz, cxx - czz)
+	var side := Vector3(-sin(angle), 0.0, cos(angle))
 	var low := Vector2(INF, INF)
 	for point in points:
 		low = Vector2(minf(low.x, point.x), minf(low.y, point.z))
@@ -3049,6 +3068,10 @@ func _drop_leaves(tree: Node3D, part: int, skip := {}) -> int:
 		for at in range(start, end):
 			middle += points[order[at][1]]
 		middle /= float(end - start)
+		var off := (middle - center).dot(side)
+		var sign_of := 1.0 if off >= 0.0 else -1.0
+		if absf(off) < LEAF_ASIDE:
+			middle += side * sign_of * (LEAF_ASIDE - absf(off))
 		ground.drop({"objet": "feuilles", "essence": clampi(kind, 0, 3), "tas": end - start}, middle, middle, _ground_at.bind(tree), 0.0)
 		start = end
 	return points.size()
@@ -4344,6 +4367,16 @@ func stone_harvest(kind: int, cells: int, at: Vector3) -> void:
 		show_choice("%s (%s)" % [handful_text(id) + (" × %d" % taken if taken > 1 else ""), Inventory.format_weight(Inventory.unit_weight({"objet": id}) * taken)])
 	inventory_unsaved = true
 
+
+# 0.0.8.65 : peut-on planter une torche là où l'on vise (le terrain, pas trop penché, pas de la pierre) ?
+const TORCH_PLANT_SLOPE := 0.75
+func torch_plantable(hit: Dictionary) -> bool:
+	if hit.is_empty() or not is_instance_valid(hit.get("collider")) or not (hit.collider.is_in_group("ground") or hit.collider.is_in_group("blocks")):
+		return false
+	if Vector3(hit.normal).y < TORCH_PLANT_SLOPE:
+		return false
+	var kind := ground_kind_under(hit.position + Vector3.UP * 0.25)
+	return not kind in SmoothTerrain.ROCKS and kind != SmoothTerrain.MOTHER_ROCK
 # 0.0.7.4 : poser au sol l'objet en main (clic droit), un à la fois, là où l'on vise (à portée de pose).
 # 0.0.7.5 : c'est le dernier objet pris dans la case, avec toutes ses caractéristiques (forme, taille, orientation…).
 func put_down_held(hit: Dictionary) -> bool:
@@ -4359,6 +4392,15 @@ func put_down_held(hit: Dictionary) -> bool:
 	var one := inventory.pop_held()
 	if one.is_empty():
 		return false
+	# 0.0.8.65 (demande de l'utilisateur) : une torche posée sur de la terre, de l'herbe, du sable (tout sauf la pierre),
+	# sur un sol pas trop penché, se plante debout ; on la reprend (R, clic court) allumée.
+	if Fire.is_torch(one) and torch_plantable(hit):
+		var torch: Dictionary = one.duplicate(true)
+		torch.plantee = 1
+		ground.drop(torch, hit.position + Vector3.UP * 0.6, hit.position, _rest_height, 0.0)
+		show_choice("%s plantée" % Inventory.item_name(value))
+		notebook_mark("torche")
+		return true
 	ground.drop(one, hit.position + Vector3.UP * 0.3, hit.position, _rest_height, 0.0)
 	show_choice("%s posé au sol" % Inventory.item_name(value))
 	return true
@@ -4702,6 +4744,31 @@ func aimed_copy(hit: Dictionary) -> Dictionary:
 # sol, pièce par pièce, et celui qu'on vise vient en main (main choisie, sinon l'autre main ou une poche), s'il n'est pas
 # trop lourd ; sinon il reste au sol. 0.0.8.23 : d'abord ses feuilles tombent en tas (_strip_leaves, à ramasser avec R),
 # le R suivant la défait ; un arbre abattu aussi (sa bûche reste au sol si elle est trop lourde). Faux si ce n'est pas
+
+# 0.0.8.65 : le morceau de bois couché que cache un tas de feuilles visé (le rayon continue à travers les tas, 1 m au plus).
+func _lying_wood_behind(hit: Dictionary) -> Dictionary:
+	if not is_instance_valid(player):
+		return {}
+	var origin: Vector3 = player.camera.global_position
+	var toward: Vector3 = (hit.position - origin).normalized()
+	var skip: Array[RID] = [player.get_rid()]
+	var space := player.get_world_3d().direct_space_state
+	for attempt in range(4):
+		var query := PhysicsRayQueryParameters3D.create(origin, hit.position + toward * 1.0)
+		query.exclude = skip
+		var next := space.intersect_ray(query)
+		if next.is_empty() or not is_instance_valid(next.get("collider")):
+			return {}
+		var collider: Node = next.collider
+		if collider.is_in_group("ground_items") and ground.index_of(collider) >= 0 and ground.entries[ground.index_of(collider)].item.get("objet", "") == "feuilles":
+			skip.append(next.rid)
+			continue
+		if collider.is_in_group("trees"):
+			var node: Node3D = collider.get_meta("arbre", collider)
+			if is_instance_valid(node) and node.has_meta("kind") and _tree_is_lying(node):
+				return next
+		return {}
+	return {}
 # un morceau couché.
 func _pick_lying_wood(hit: Dictionary) -> bool:
 	var node: Node3D = hit.collider.get_meta("arbre", hit.collider)
@@ -4771,6 +4838,10 @@ func pick_up(hit: Dictionary) -> bool:
 			return false
 		# 0.0.8.23 : un tas de feuilles : toutes celles qui tiennent.
 		if ground.entries[index].item.get("objet", "") == "feuilles":
+			# 0.0.8.65 (demande de l'utilisateur) : un morceau couché sous les feuilles (le bâton défeuillé) est pris d'abord.
+			var behind := _lying_wood_behind(hit)
+			if not behind.is_empty() and _pick_lying_wood(behind):
+				return true
 			return _pick_leaf_pile(index)
 		# 0.0.8.30 : un rameau feuillu d'avant (monde déjà commencé) : on prend son bâton, ses feuilles restent en un
 		# petit tas là où il était.
@@ -4779,6 +4850,10 @@ func pick_up(hit: Dictionary) -> bool:
 		if twig_spot != Vector3.INF:
 			twig = twig.duplicate(true)
 			twig.objet = "tronc" if float(twig.get("epaisseur", 0.0)) >= 4.0 else "branche"
+		# 0.0.8.65 : une torche plantée se reprend comme elle est (allumée ou non), plus plantée.
+		if twig.has("plantee"):
+			twig = twig.duplicate(true)
+			twig.erase("plantee")
 		value = Inventory.single(twig)
 		value.erase("graine")
 		var result := inventory.add_to_selected(value)
@@ -5031,7 +5106,7 @@ func step_weed(delta: float, holding: bool) -> bool:
 func holding_flake() -> bool:
 	for index in Inventory.HANDS:
 		var there := inventory.item("bar", index)
-		if not there.is_empty() and Inventory.ITEMS.get(there.objet, {}).get("forme", "") == "eclat" and there.objet != "charbon":
+		if not there.is_empty() and Inventory.is_blade(there.objet):
 			return true
 	return false
 
@@ -6204,7 +6279,7 @@ func hold_use() -> String:
 	# 0.0.8.3 (demandes de l'utilisateur) : un fruit se mange dans tous les modes du clic droit ; le mode « Manger » sert
 	# à ne rien poser par erreur. 0.0.8.7 (#243) : hors du mode « Manger », viser une surface (à portée) pose l'objet, à
 	# répétition en maintenant ; viser le vide (le ciel, rien à portée) mange. L'orbe : en mode Poser.
-	if Health.food_points(held) > 0:
+	if Health.edible(held):
 		if player.brush == EAT_BRUSH or not aiming_surface():
 			return "manger"
 		return ""
@@ -6297,7 +6372,10 @@ func step_eat(delta: float, holding: bool) -> bool:
 		use_orb()
 		eat_time = -1.0
 		return true
-	eat_held()
+	# 0.0.8.65 : une noisette avec sa coque fait mal : on ne croque pas la suivante sans relâcher.
+	if eat_held() < 0:
+		eat_time = -1.0
+		return true
 	# 0.0.8.3 (demande de l'utilisateur) : en restant appuyé, on mange le suivant (relâcher pour s'arrêter).
 	eat_time = 0.0
 	eat_chain = true
@@ -6346,13 +6424,20 @@ func give_start_orbs() -> int:
 
 # Mange le fruit en main ; rend les points regagnés.
 func eat_held() -> int:
-	if Health.food_points(inventory.held()) <= 0:
+	if not Health.edible(inventory.held()):
 		return 0
 	var eaten := inventory.pop_held()
 	var points := Health.food_points(eaten)
+	var old: bool = eaten.get("objet") in ["pomme", "pomme_epluchee"] and int(eaten.get("couleur", 1)) == Health.BROWN
+	var what: String = ("Vieille pomme" + (" épluchée" if eaten.get("objet") == "pomme_epluchee" else "")) if old else str(Inventory.ITEMS.get(eaten.get("objet", ""), {}).get("nom", "Fruit"))
+	# 0.0.8.65 : une noisette avec sa coque fait perdre de la vie (à décortiquer avec un caillou : O + F, Écorcer / Éplucher).
+	if points < 0:
+		var lost := health.damage(-points)
+		_notify("%s croquée avec sa coque : -%d de vie. Décortiquez-la avec un caillou (O + F)." % [what, lost])
+		inventory_unsaved = true
+		notebook_mark("manger")
+		return -lost
 	var gained := health.heal(points)
-	var old: bool = eaten.get("objet") == "pomme" and int(eaten.get("couleur", 1)) == Health.BROWN
-	var what: String = "Vieille pomme" if old else str(Inventory.ITEMS.get(eaten.get("objet", ""), {}).get("nom", "Fruit"))
 	_notify("%s mangée : +%d de vie." % [what, gained])
 	inventory_unsaved = true
 	notebook_mark("manger")
@@ -8857,12 +8942,82 @@ func sky_visible_share(from: Vector3) -> float:
 			open += 1
 	return float(open) / SKY_DIRECTIONS.size()
 
+
+# 0.0.8.65 (demande de l'utilisateur) : sons des grottes, faits ici (aucun fichier externe) : plus on est enfermé (moins
+# de ciel visible), plus les sons ont d'écho (réverbération sur le bus principal, retirée en quittant la partie) ; dans
+# une grotte, des gouttes d'eau tombent de temps en temps autour du joueur.
+const CAVE_ECHO_WET := 0.32
+const CAVE_DRIP_BELOW := 0.35
+const CAVE_DRIP_WAIT := Vector2(1.8, 6.0)
+static var _drip_stream: AudioStreamWAV
+var _cave_reverb: AudioEffectReverb
+var _drip_wait := 3.0
+
+func _update_cave_sound(delta: float) -> void:
+	if not is_instance_valid(player):
+		return
+	var enclosed := clampf(1.0 - sky_open, 0.0, 1.0)
+	if _cave_reverb == null:
+		_cave_reverb = AudioEffectReverb.new()
+		_cave_reverb.room_size = 0.75
+		_cave_reverb.damping = 0.35
+		_cave_reverb.predelay_msec = 60.0
+		_cave_reverb.dry = 1.0
+		AudioServer.add_bus_effect(0, _cave_reverb)
+	_cave_reverb.wet = CAVE_ECHO_WET * enclosed
+	_cave_reverb.room_size = lerpf(0.45, 0.85, enclosed)
+	if sky_open >= CAVE_DRIP_BELOW:
+		return
+	_drip_wait -= delta
+	if _drip_wait > 0.0:
+		return
+	_drip_wait = randf_range(CAVE_DRIP_WAIT.x, CAVE_DRIP_WAIT.y)
+	_drip_sound(player.global_position + Vector3(randf_range(-5.0, 5.0), randf_range(0.5, 3.0), randf_range(-5.0, 5.0)))
+
+func _drip_sound(at: Vector3) -> void:
+	if _drip_stream == null:
+		var rate := 22050
+		var data := PackedByteArray()
+		var length := int(rate * 0.22)
+		data.resize(length * 2)
+		var phase := 0.0
+		for index in range(length):
+			var t := float(index) / rate
+			# Une note qui monte vite (la goutte qui touche l'eau), puis s'éteint.
+			var pitch := 900.0 + 1400.0 * (1.0 - exp(-t * 60.0))
+			phase += TAU * pitch / rate
+			var sample := sin(phase) * exp(-t * 26.0) * minf(1.0, t * 800.0)
+			data.encode_s16(index * 2, int(clampf(sample, -1.0, 1.0) * 22000.0))
+		_drip_stream = AudioStreamWAV.new()
+		_drip_stream.format = AudioStreamWAV.FORMAT_16_BITS
+		_drip_stream.mix_rate = rate
+		_drip_stream.data = data
+	var drip := AudioStreamPlayer3D.new()
+	drip.stream = _drip_stream
+	drip.pitch_scale = randf_range(0.8, 1.25)
+	drip.volume_db = randf_range(-16.0, -9.0)
+	add_child(drip)
+	drip.global_position = at
+	drip.finished.connect(drip.queue_free)
+	drip.play()
+
+func _exit_tree() -> void:
+	if _cave_reverb != null:
+		for index in range(AudioServer.get_bus_effect_count(0) - 1, -1, -1):
+			if AudioServer.get_bus_effect(0, index) == _cave_reverb:
+				AudioServer.remove_bus_effect(0, index)
+		_cave_reverb = null
+const CAVE_DARKEN_SECONDS := 5.5
+const CAVE_BRIGHTEN_SECONDS := 2.0
+
 func _update_sky_open(delta: float) -> void:
 	_sky_check -= delta
 	if _sky_check <= 0.0 and is_instance_valid(player):
 		_sky_check = SKY_CHECK_EVERY
 		_sky_target = sky_visible_share(player.camera.global_position)
-	sky_open = move_toward(sky_open, _sky_target, delta * 0.8)
+	# 0.0.8.65 (demande de l'utilisateur) : dans une grotte, l'obscurité vient peu à peu (environ 5,5 s), la lumière revient
+	# plus vite en sortant (environ 2 s).
+	sky_open = move_toward(sky_open, _sky_target, delta / (CAVE_DARKEN_SECONDS if _sky_target < sky_open else CAVE_BRIGHTEN_SECONDS))
 
 # Lumière finale : celle de l'heure (et de la lune), moins dans une grotte, jamais sous le réglage de luminosité.
 func light_factors() -> Vector2:
@@ -8993,7 +9148,7 @@ func do_fire_use(use: String) -> bool:
 			_notify("%s allumée : %s de lumière." % [Inventory.ITEMS[torch.objet].nom, Inventory.burn_text(float(torch.brule))])
 		"nourrir":
 			var food := inventory.held()
-			var added: float = Fire.FUEL.get(food.get("objet", ""), 0.0)
+			var added: float = Inventory.fuel_minutes(Inventory.units(food)[-1] if not Inventory.units(food).is_empty() else food)
 			if added <= 0.0:
 				return false
 			if float(fire.get("brule", 0.0)) >= Fire.FIRE_MAX:
@@ -9002,7 +9157,7 @@ func do_fire_use(use: String) -> bool:
 			inventory.pop_held()
 			fire.brule = minf(float(fire.get("brule", 0.0)) + added, Fire.FIRE_MAX)
 			ground.set_item(index, fire)
-			_notify("Feu nourri : il brûlera encore %s." % Inventory.burn_text(float(fire.brule)))
+			_notify("Feu nourri (+%s) : il brûlera encore %s." % [Inventory.burn_text(added), Inventory.burn_text(float(fire.brule))])
 	inventory_unsaved = true
 	objects_dirty = true
 	return true
@@ -9075,10 +9230,14 @@ var hand_light_shadow := false
 func _update_hand_light() -> void:
 	if not is_instance_valid(player):
 		return
-	var held := inventory.held()
+	# 0.0.8.65 (signalé par l'utilisateur) : une torche allumée éclaire dans l'une ou l'autre main, choisie ou non.
+	var held := {}
 	var lit := false
-	if Fire.is_torch(held) and held.has("pile"):
-		lit = Fire.is_lit(Inventory.flat(held.objet, held.pile[-1]))
+	for each in [inventory.held(), inventory.item("bar", Inventory.HANDS[0]), inventory.item("bar", Inventory.HANDS[1])]:
+		if Fire.is_torch(each) and each.has("pile") and Fire.is_lit(Inventory.flat(each.objet, each.pile[-1])):
+			held = each
+			lit = true
+			break
 	if not lit:
 		if is_instance_valid(hand_light):
 			hand_light.visible = false
@@ -9116,7 +9275,7 @@ func _step_pine_bark(delta: float, aimed: Dictionary) -> bool:
 	var held := inventory.held()
 	var id: String = held.get("objet", "")
 	var with_axe := id == "hache_pierre"
-	var with_flake: bool = Inventory.ITEMS.get(id, {}).get("forme", "") == "eclat" and id != "charbon" and not id.begins_with("ecorce")
+	var with_flake: bool = Inventory.is_blade(id)
 	if not with_axe and not with_flake and game_mode != Inventory.CREATIVE:
 		gather_time = 0.0
 		_notify("Il faut une hache (ou un éclat tranchant) pour prendre de l'écorce de pin.")

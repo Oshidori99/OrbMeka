@@ -284,7 +284,7 @@ func choose_action(next: String) -> void:
 func pick(role: String, choice: Dictionary) -> void:
 	# 0.0.8.8 (demande de l'utilisateur) : en Survie, l'objet choisi va vraiment dans la case de sa main (case 1 : main
 	# gauche, case 2 : main droite) ; ce qu'elle tenait va à sa place, dans une poche libre, ou au sol.
-	var roles: Array = ROLES.get(action, [])
+	var roles: Array = _roles()
 	var hand := roles.find(role)
 	if inventory.mode == Inventory.SURVIVAL and hand >= 0 and hand < Inventory.HANDS.size() and roles.size() == 2:
 		choice = _to_hand(choice, Inventory.HANDS[hand])
@@ -299,6 +299,9 @@ func pick(role: String, choice: Dictionary) -> void:
 	picks[role] = choice
 	if role == "pierre":
 		hits = 0
+	# 0.0.8.65 : l'outil choisi pour l'autre main ne convient plus (un éclat pour une noisette, un caillou pour du bois).
+	if action == "ecorcer" and role == "bois":
+		picks.erase("casse" if Rules.peel_tool_role(choice.value) == "eclat" else "eclat")
 	refresh()
 
 # Met un objet choisi (une unité précise) dans la case d'une main ; rend le choix à sa nouvelle place.
@@ -376,7 +379,7 @@ const ROLE_TITLES := {"fibres": "3 fibres (une ficelle) ou 3 ficelles (une corde
 	"fendu": "Main gauche : branche fendue", "tete": "Main droite : tête de hache ou de pioche",
 	"a_ficeler": "Main gauche : hache ou pioche à ficeler", "lien": "Main droite : 3 ficelles du même type, ou 1 liane",
 	"tresse": "Une ficelle (3 fibres) ou une cordelette (3 ficelles)", "outil_fait": "Une hache ou une pioche (finie ou à ficeler)",
-	"outil_use": "Main gauche : hache ou pioche en pierre (usée)", "bois": "Main gauche : bâton ou bûche (pas encore écorcé)",
+	"outil_use": "Main gauche : hache ou pioche en pierre (usée)", "bois": "Main gauche : bâton ou bûche à écorcer, noisette à décortiquer ou pomme à éplucher", "casse": "Main droite : un caillou (il casse la coque)",
 	"baton_torche": "Main gauche : un bâton (2 à 5 cm, 30 cm à 1,2 m)", "meche": "Main droite : 3 fibres du même type (la mèche)",
 	"arc": "Main gauche : une branche souple (1 à 3 cm, 40 cm à 1,2 m)", "corde_arc": "Main droite : une cordelette",
 	"pierres": "4 cailloux (le cercle du feu)", "bois_feu": "Un bâton ou une bûche", "amadou": "De l'amadou : 3 fibres ou un morceau d'écorce"}
@@ -387,6 +390,12 @@ const OPTIONAL_ROLES := {"tresser": ["eclat_aide"], "ficeler": ["navette_aide"],
 # Rôle (Rules.more_choices) des objets proposés ; 0.0.8.25 : la navette, pour ficeler deux fois plus vite.
 const OPTIONAL_KINDS := {"eclat_aide": "eclat", "navette_aide": "navette", "resine_aide": "resine"}
 const OPTIONAL_TITLES := {"eclat_aide": "Facultatif : un éclat tranchant (tresser deux fois plus vite)", "navette_aide": "Facultatif : une navette (ficeler deux fois plus vite)", "resine_aide": "Facultatif : de l'écorce de pin (une torche forte : 2 fois plus de lumière, 2 fois moins longtemps)"}
+
+# 0.0.8.65 : Écorcer / Éplucher : un caillou dans la main droite pour une noisette (au lieu de l'éclat).
+func _roles() -> Array:
+	if action == "ecorcer" and picks.has("bois"):
+		return ["bois", Rules.peel_tool_role(picks.bois.value)]
+	return ROLES.get(action, [])
 
 func _turn_seconds() -> float:
 	return Rules.turn_seconds(picks.has("navette_aide"))
@@ -411,7 +420,7 @@ func refresh() -> void:
 	shown_turns = -1
 	for child in choice_box.get_children():
 		child.queue_free()
-	var roles: Array = ROLES.get(action, [])
+	var roles: Array = _roles()
 	for role in roles:
 		choice_box.add_child(_label(ROLE_TITLES[role], 15, Color(0.6, 0.85, 0.82)))
 		var list := _list(role)
@@ -465,7 +474,7 @@ func _same(a: Dictionary, b: Dictionary) -> bool:
 	return a.get("area") == b.get("area") and a.get("index") == b.get("index") and a.get("unit") == b.get("unit") and a.get("value") == b.get("value") and a.get("label") == b.get("label")
 
 func ready_to_work() -> bool:
-	for role in ROLES.get(action, []):
+	for role in _roles():
 		if not picks.has(role):
 			return false
 	return true
@@ -502,7 +511,7 @@ func _hint() -> String:
 		"relier":
 			text = "Clic gauche maintenu dans la scène (%d s) : un lien neuf, l'outil retrouve des coups." % roundi(Rules.RELINK_SECONDS)
 		"ecorcer":
-			text = "Clic gauche maintenu dans la scène (%d s) : l'écorce part, le bois est plus léger." % roundi(Rules.BARK_SECONDS)
+			text = "Clic gauche maintenu dans la scène (%d s) : une écorce part (1 à 5 selon l'épaisseur), le bois est plus léger. Une noisette se décortique avec un caillou, une pomme s'épluche avec un éclat." % roundi(Rules.BARK_SECONDS)
 		"ficeler":
 			text = "Clic gauche maintenu dans la scène : un tour toutes les %s s ; relâchez pour finir (%d à %d tours)." % [str(_turn_seconds()).replace(".", ","), Rules.TURNS_MIN, Rules.TURNS_MAX]
 			text += " Avec la navette choisie : deux fois plus vite." if picks.has("navette_aide") else " Avec une navette (facultatif) : deux fois plus vite."
@@ -535,7 +544,7 @@ func _show_hands() -> void:
 		if picks.has("fibres"):
 			_draw_strands(0.0)
 		return
-	var roles: Array = ROLES.get(action, [])
+	var roles: Array = _roles()
 	for index in range(2):
 		var role: String = roles[index] if index < roles.size() else ""
 		var value: Dictionary = picks[role].value if picks.has(role) else {}
@@ -820,6 +829,8 @@ func _hold_seconds() -> float:
 		"relier":
 			return Rules.RELINK_SECONDS
 		"ecorcer":
+			if picks.has("bois") and Rules.PEELED.has(picks.bois.value.get("objet", "")):
+				return float(Rules.PEEL_SECONDS[picks.bois.value.objet])
 			return Rules.BARK_SECONDS
 	return 1.0
 
@@ -916,22 +927,36 @@ func relink() -> bool:
 
 func bark() -> bool:
 	var wood: Dictionary = picks.get("bois", {})
-	if wood.is_empty() or not Rules.still_there(inventory, picks.get("eclat", {})) or not Rules.take_choice(inventory, wood):
-		status.text = "Le bois ou l'éclat n'est plus là."
+	var tool_role := Rules.peel_tool_role(wood.get("value", {}))
+	if wood.is_empty() or not Rules.still_there(inventory, picks.get(tool_role, {})) or not Rules.take_choice(inventory, wood):
+		status.text = "L'objet ou l'outil n'est plus là."
 		picks = {}
 		refresh()
 		return false
-	var made := Rules.bark_result(wood.value)
-	# 0.0.8.44 : l'écorce qui se détache (de pin : pour la torche forte).
-	world.give_crafted(Rules.bark_piece(wood.value))
+	var fruit: bool = Rules.PEELED.has(wood.value.get("objet", ""))
+	var made := Rules.peel_result(wood.value) if fruit else Rules.bark_result(wood.value)
+	# 0.0.8.44 : l'écorce qui se détache (de pin : pour la torche forte) ; 0.0.8.65 : la coque ou les épluchures.
+	world.give_crafted(Rules.peel_piece(wood.value) if fruit else Rules.bark_piece(wood.value))
 	world.give_crafted(made)
 	if world.has_method("notebook_mark"):
-		world.notebook_mark("ecorcer")
+		world.notebook_mark("eplucher" if fruit else "ecorcer")
 	picks.erase("bois")
-	if picks.has("eclat") and not Rules.still_there(inventory, picks.eclat):
-		picks.erase("eclat")
+	if picks.has(tool_role) and not Rules.still_there(inventory, picks[tool_role]):
+		picks.erase(tool_role)
+	# 0.0.8.65 : un bois en partie écorcé reste choisi : on continue (clic maintenu encore une fois).
+	if not fruit and int(made.pile[0].get("ecorce", 0)) == 0:
+		for choice in _list("bois"):
+			if choice.value == Inventory.flat(made.objet, made.pile[0]):
+				picks.bois = choice
+				break
 	refresh()
-	status.text = "%s écorcé (plus léger). %s" % [Inventory.item_name(Inventory.flat(made.objet, made.pile[0])), _hint()]
+	var one := Inventory.flat(made.objet, made.pile[0])
+	if fruit:
+		status.text = "%s. %s" % [Inventory.item_name(one), _hint()]
+	elif int(one.get("ecorce", 0)) == 1:
+		status.text = "%s (plus léger). %s" % [Inventory.item_name(one), _hint()]
+	else:
+		status.text = "%s : encore %d écorce%s à enlever. %s" % [Inventory.item_name(one), Inventory.bark_total(one) - Inventory.bark_removed(one), "s" if Inventory.bark_total(one) - Inventory.bark_removed(one) > 1 else "", _hint()]
 	return true
 
 # Tailler : un coup. La main gauche frappe la pierre, des éclats sautent, la pierre prend forme ; au dernier coup, la tête.

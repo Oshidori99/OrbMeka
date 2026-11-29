@@ -24,7 +24,7 @@ const Inventory = preload("res://scripts/inventory.gd")
 # 0.0.8.40 (#255 à #258, demandes de l'utilisateur : les actions qu'on devrait déjà pouvoir faire) : Détresser,
 # Défaire un outil, Refaire le lien, Écorcer.
 const ACTIONS := ["tresser", "tailler", "fendre", "assembler", "ficeler", "nouer", "detresser", "defaire", "relier", "ecorcer", "torche", "archet", "feu"]
-const ACTION_NAMES := {"tresser": "Tresser", "tailler": "Tailler", "fendre": "Fendre", "assembler": "Assembler", "ficeler": "Ficeler", "nouer": "Nouer", "detresser": "Détresser", "defaire": "Défaire un outil", "relier": "Refaire le lien", "ecorcer": "Écorcer", "torche": "Faire une torche", "archet": "Faire un archet à feu", "feu": "Monter un feu"}
+const ACTION_NAMES := {"tresser": "Tresser", "tailler": "Tailler", "fendre": "Fendre", "assembler": "Assembler", "ficeler": "Ficeler", "nouer": "Nouer", "detresser": "Détresser", "defaire": "Défaire un outil", "relier": "Refaire le lien", "ecorcer": "Écorcer / Éplucher", "torche": "Faire une torche", "archet": "Faire un archet à feu", "feu": "Monter un feu"}
 const READY := ["tresser", "tailler", "fendre", "assembler", "ficeler", "nouer", "detresser", "defaire", "relier", "ecorcer", "torche", "archet", "feu"]
 const BRAID_FIBERS := 3
 const BRAID_SECONDS := 3.0
@@ -60,7 +60,7 @@ const BRAID_FLAKE_FACTOR := 0.5
 static func has_flake(inventory: Inventory) -> bool:
 	for place in places(inventory):
 		var there := inventory.item(place[0], place[1])
-		if not there.is_empty() and Inventory.ITEMS.get(there.objet, {}).get("forme", "") == "eclat" and there.objet != "charbon":
+		if not there.is_empty() and Inventory.is_blade(there.objet):
 			return true
 	return false
 
@@ -260,7 +260,7 @@ static func fits_more(role: String, value: Dictionary) -> bool:
 		"navette":
 			return id == "navette"
 		"eclat":
-			return Inventory.ITEMS.get(id, {}).get("forme", "") == "eclat" and id != "charbon"
+			return Inventory.is_blade(id)
 		"fendu":
 			return id == "branche" and int(value.get("fendue", 0)) == 1
 		"tete":
@@ -284,8 +284,14 @@ static func fits_more(role: String, value: Dictionary) -> bool:
 			return id in ["branche", "tronc"] and int(value.get("brulee", 0)) == 0
 		"resine":
 			return id == "ecorce_pin"
+		# 0.0.8.65 : un bois en partie écorcé s'écorce encore ; une noisette (à décortiquer) ou une pomme (à éplucher).
 		"bois":
-			return id in ["branche", "tronc"] and int(value.get("ecorce", 0)) == 0 and int(value.get("fendue", 0)) == 0
+			if id in PEELED:
+				return true
+			return id in ["branche", "tronc"] and int(value.get("fendue", 0)) == 0 and int(value.get("brulee", 0)) == 0 and Inventory.bark_left_share(value) > 0.0
+		# 0.0.8.65 : le caillou qui casse la coque d'une noisette.
+		"casse":
+			return id in HAMMERS
 		"a_ficeler":
 			return BOUND.has(id)
 	return false
@@ -298,6 +304,34 @@ const BARK_SECONDS := 3.0
 const RELINK_SECONDS := 4.0
 # Écorcé : plus léger (l'écorce est partie).
 const BARK_SHARE := 0.92
+
+# 0.0.8.65 (demande de l'utilisateur) : Écorcer / Éplucher : une noisette se décortique avec un caillou (sa coque reste),
+# une pomme s'épluche avec un éclat tranchant (ses épluchures restent).
+const PEELED := {"noisette": "noisette_decortiquee", "pomme": "pomme_epluchee"}
+const PEELINGS := {"noisette": "coquilles_noisette", "pomme": "epluchures_pomme"}
+const PEEL_SECONDS := {"noisette": 1.0, "pomme": 2.0}
+
+static func peel_result(fruit: Dictionary) -> Dictionary:
+	var id: String = fruit.get("objet", "")
+	var made := {"objet": PEELED.get(id, id)}
+	if id == "pomme":
+		made.poids = snappedf(Inventory.instance_weight("pomme", fruit) * Inventory.PEEL_SHARE, 1.0)
+		if fruit.has("diametre"):
+			made.diametre = float(fruit.diametre) * 0.95
+		if int(fruit.get("couleur", 1)) == 3:
+			made.couleur = 3
+	return _pile(made)
+
+static func peel_piece(fruit: Dictionary) -> Dictionary:
+	var id: String = fruit.get("objet", "")
+	var piece := {}
+	if id == "pomme":
+		piece.poids = snappedf(Inventory.instance_weight("pomme", fruit) * (1.0 - Inventory.PEEL_SHARE), 1.0)
+	return {"objet": PEELINGS.get(id, "coquilles_noisette"), "pile": [piece]}
+
+# Le bon outil pour la main droite : un caillou pour une noisette, un éclat tranchant sinon.
+static func peel_tool_role(first: Dictionary) -> String:
+	return "casse" if first.get("objet", "") == "noisette" else "eclat"
 # Refaire le lien : l'outil retrouve cette part de ses coups (la tête et le manche s'usent quand même).
 const RELINK_SHARE := 0.6
 const BIND_IDS := ["ficelle_ortie", "ficelle_lin", "ficelle_herbe", "liane"]
@@ -358,10 +392,18 @@ static func relink_result(tool: Dictionary, bind: String) -> Dictionary:
 	return _pile(made)
 
 # Écorcer : le même bois, écorcé, plus léger.
+# 0.0.8.65 : une écorce de plus enlevée à chaque fois (1 à 5 selon l'épaisseur), le bois s'allège un peu chaque fois
+# (BARK_SHARE en tout) ; la dernière : écorcé (ecorce = 1).
 static func bark_result(wood: Dictionary) -> Dictionary:
 	var made := wood.duplicate(true)
-	made.ecorce = 1
-	made.poids = snappedf(float(wood.get("poids", Inventory.instance_weight(wood.get("objet", "branche"), wood))) * BARK_SHARE, 1.0)
+	var total := Inventory.bark_total(wood)
+	var removed := Inventory.bark_removed(wood) + 1
+	if removed >= total:
+		made.ecorce = 1
+		made.erase("ecorcage")
+	else:
+		made.ecorcage = removed
+	made.poids = snappedf(float(wood.get("poids", Inventory.instance_weight(wood.get("objet", "branche"), wood))) * pow(BARK_SHARE, 1.0 / float(total)), 1.0)
 	return _pile(made)
 
 # 0.0.8.64 (signalé par l'utilisateur : une branche de noisetier de 3,3 à 0,9 cm refusée pour l'archet) : l'épaisseur
@@ -506,6 +548,11 @@ static func more_choices(inventory: Inventory, role: String) -> Array:
 				model = {"objet": "ecorce_pin"}
 			"bois":
 				model = CREATIVE_HANDLE.duplicate()
+				# 0.0.8.65 : une noisette et une pomme à éplucher.
+				result.append({"label": "Noisette (Créatif)", "value": {"objet": "noisette"}, "area": "", "index": -1, "unit": -1, "creative": true})
+				result.append({"label": "Pomme (Créatif)", "value": {"objet": "pomme", "taille": 2, "couleur": 1}, "area": "", "index": -1, "unit": -1, "creative": true})
+			"casse":
+				model = {"objet": "caillou", "taille": 4}
 			"outil_fait", "outil_use":
 				for id in BOUND:
 					var made := CREATIVE_HANDLE.duplicate()

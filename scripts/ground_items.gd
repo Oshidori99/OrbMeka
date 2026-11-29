@@ -302,7 +302,13 @@ static func size_of(value: Dictionary) -> float:
 	return HANDFUL_SIZE
 
 # Hauteur du centre au-dessus du sol (cailloux : comme ceux du monde).
+# 0.0.8.65 : une torche plantée est enfoncée de 12 cm.
+const PLANT_DEPTH := 0.12
+
 static func lift(value: Dictionary) -> float:
+	# 0.0.8.65 : torche plantée : debout, enfoncée de PLANT_DEPTH.
+	if int(value.get("plantee", 0)) == 1:
+		return float(value.get("longueur", 0.55)) * 0.5 - PLANT_DEPTH
 	if _kind(value) == "caillou":
 		return Rocks.pebble_lift(clampi(int(value.get("taille", 3)), 1, 7), clampi(int(value.get("forme", 1)), 1, 7)) * (1.0 - 0.2 * int(value.get("coups", 0)))
 	if _kind(value) in ["outil_brut", "outil_pierre"]:
@@ -323,6 +329,8 @@ static func _basis(value: Dictionary) -> Basis:
 		return turn * Basis(Vector3.RIGHT, PI * 0.5)
 	if _kind(value) == "bois":
 		var thick := size_of(value)
+		if int(value.get("plantee", 0)) == 1:
+			return turn * Basis.from_scale(Vector3(thick, float(value.get("longueur", 1.0)), thick))
 		return turn * Basis(Vector3.RIGHT, PI * 0.5) * Basis.from_scale(Vector3(thick, float(value.get("longueur", 1.0)), thick))
 	var scale := size_of(value) * (0.5 if _kind(value) == "fruit" else 1.0)
 	return turn.scaled(Vector3.ONE * scale)
@@ -399,7 +407,7 @@ func _mesh(value: Dictionary) -> Mesh:
 	if _kind(value) == "feuilles":
 		return leaf_pile_mesh(clampi(int(value.get("essence", 0)), 0, 3), leaf_pile_step(value))
 	if _kind(value) == "fruit":
-		return Trees._fruit_mesh(Trees.APPLE if value.get("objet") == "pomme" else Trees.HAZEL, _two_tone(value))
+		return Trees._fruit_mesh(Trees.APPLE if str(value.get("objet", "")).begins_with("pomme") else Trees.HAZEL, _two_tone(value))
 	# 0.0.8.53 : torche et archet : leur modèle (fait dans Blender, fire.gd).
 	if _kind(value) == "bois" and Fire.wood_model(value) != null:
 		return Fire.wood_model(value)
@@ -628,6 +636,8 @@ func _wood_pose(entry: Dictionary) -> Vector2:
 
 # Place d'un objet : couché sur la pente, son centre à « lift » au-dessus du sol, le long de la pente.
 func place_of(entry: Dictionary, basis: Basis) -> Transform3D:
+	if int(entry.item.get("plantee", 0)) == 1:
+		return Transform3D(basis, entry.position)
 	if _kind(entry.item) == "bois" and ground_at.is_valid():
 		var pose := _wood_pose(entry)
 		var turn := float(entry.item.get("rotation", 0.0))
@@ -656,6 +666,9 @@ func _add_body(index: int) -> void:
 		var thick := maxf(size_of(entry.item), AIM_RADIUS * 1.5)
 		stick.size = Vector3(thick, thick, float(entry.item.get("longueur", 1.0)))
 		shape.shape = stick
+		# 0.0.8.65 : torche plantée : la boîte debout.
+		if int(entry.item.get("plantee", 0)) == 1:
+			stick.size = Vector3(thick, float(entry.item.get("longueur", 1.0)), thick)
 		body.rotation.y = float(entry.item.get("rotation", 0.0))
 	elif _kind(entry.item) in ["outil_brut", "outil_pierre"]:
 		# 0.0.8.9 (bug signalé par l'utilisateur : on prenait autre chose que ce qu'on visait) : outil : une boîte le long
@@ -785,7 +798,7 @@ func _redraw() -> void:
 				multi.set_instance_color(at, Color.WHITE)
 				multi.set_instance_custom_data(at, Color(float(_look(entry.item)), 0.0, 0.0, 0.0))
 			elif _kind(entry.item) == "fruit":
-				multi.set_instance_color(at, Color.WHITE if _two_tone(entry.item) or entry.item.objet != "pomme" else _color(entry.item))
+				multi.set_instance_color(at, Color.WHITE if _two_tone(entry.item) or entry.item.objet == "noisette" else _color(entry.item))
 	_update_orb_lights()
 	_update_glows()
 	_update_bag_contents()

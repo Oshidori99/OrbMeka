@@ -29,7 +29,7 @@ static func texture(id: String) -> Texture2D:
 			"eclat":
 				image = _chip(spec.couleur, id.hash(), id == "eclat_silex" or id == "charbon")
 			"fruit":
-				image = _apple(Inventory.APPLE_COLORS[1], -1) if id == "pomme" else _hazelnut(spec.couleur)
+				image = (_apple(Inventory.APPLE_COLORS[1], -1) if id == "pomme" else _apple(spec.couleur, -1)) if id.begins_with("pomme") else _hazelnut(spec.couleur)
 			"ficelle":
 				image = _cord(spec.couleur)
 			"outil_brut", "outil_pierre":
@@ -89,6 +89,16 @@ static func for_value(value: Dictionary) -> Texture2D:
 		var essence := clampi(int(shown_leaf.get("essence", 0)), 0, 3)
 		var leaf_key := "feuilles/%d" % essence
 		return _cache[leaf_key] if _cache.has(leaf_key) else _keep(leaf_key, _leaf_heap(essence))
+	# 0.0.8.65 (demande de l'utilisateur) : torche allumée : son image avec une flamme au bout (en haut à droite).
+	if id in ["torche", "torche_forte"]:
+		var shown_torch: Dictionary = value.pile[-1] if value.has("pile") and not value.pile.is_empty() else value
+		if int(shown_torch.get("allume", 0)) == 1:
+			var lit_key := "%s/allumee" % id
+			if _cache.has(lit_key):
+				return _cache[lit_key]
+			var base := texture(id)
+			if base != null:
+				return _keep(lit_key, _with_flame(base.get_image()))
 	if id in ["tete_hache", "tete_pioche"]:
 		var shown_head: Dictionary = value.pile[-1] if value.has("pile") and not value.pile.is_empty() else value
 		var stone := clampi(int(shown_head.get("pierre", 1)), 0, 1)
@@ -855,4 +865,27 @@ static func _campfire() -> Image:
 			var f := Vector2(d.x / (SIZE * 0.17), (d.y + SIZE * 0.2) / (SIZE * 0.36))
 			if f.y < 0.6 and f.y > -1.0 and absf(f.x) < (1.0 - absf(f.y) * 0.9) * (0.75 if f.y < 0.0 else 1.0):
 				image.set_pixel(x, y, Color("#ffb062").lerp(Color("#fff2a8"), clampf(1.0 - absf(f.x) * 1.6, 0.0, 1.0)))
+	return image
+
+# 0.0.8.65 : une petite flamme (orange, cœur jaune) en haut à droite d'une image (le bout d'une torche).
+static func _with_flame(source: Image) -> Image:
+	var image := source.duplicate() as Image
+	if image.is_compressed():
+		image.decompress()
+	image.convert(Image.FORMAT_RGBA8)
+	var size := image.get_width()
+	var center := Vector2(size * 0.78, size * 0.2)
+	var radius := size * 0.16
+	for y in range(image.get_height()):
+		for x in range(size):
+			var d := Vector2(x + 0.5, y + 0.5) - center
+			# Goutte : ronde en bas, en pointe vers le haut.
+			var stretch := 1.0 + maxf(0.0, -d.y / radius) * 0.9
+			var r := Vector2(d.x * stretch, d.y * 0.75).length() / radius
+			if r >= 1.0:
+				continue
+			var flame := Color(1.0, 0.45, 0.08).lerp(Color(1.0, 0.92, 0.45), clampf(1.0 - r * 1.4, 0.0, 1.0))
+			var under := image.get_pixel(x, y)
+			var alpha := clampf((1.0 - r) * 3.0, 0.0, 1.0)
+			image.set_pixel(x, y, Color(lerpf(under.r, flame.r, alpha), lerpf(under.g, flame.g, alpha), lerpf(under.b, flame.b, alpha), maxf(under.a, alpha)))
 	return image

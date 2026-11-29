@@ -72,7 +72,7 @@ func _run() -> void:
 	ui.show_category(1)
 	check(ui.catalog_slots.filter(func(slot): return slot.visible).map(func(slot): return slot.item) == [{"objet": "caillou", "taille": 4}, {"objet": "caillou_calcaire", "taille": 4}, {"objet": "caillou_silex", "taille": 4}], "Cailloux: stone, limestone, flint, size 4")
 	ui.show_category(2)
-	check(ui.catalog_slots.filter(func(slot): return slot.visible).map(func(slot): return slot.item) == [{"objet": "pomme", "taille": 2, "couleur": 1}, {"objet": "noisette"}], "Fruits: a red apple of size 2, a hazelnut")
+	check(ui.catalog_slots.filter(func(slot): return slot.visible).map(func(slot): return slot.item) == [{"objet": "pomme", "taille": 2, "couleur": 1}, {"objet": "noisette"}, {"objet": "pomme_epluchee"}, {"objet": "noisette_decortiquee"}, {"objet": "epluchures_pomme"}, {"objet": "coquilles_noisette"}], "Fruits: a red apple of size 2, a hazelnut, peeled and shelled, peelings and shells")
 	# 0.0.7.18 : Bois : pour chaque espèce, un tronc et une branche séparés, 1 m, toujours les mêmes.
 	ui.show_category(4)
 	var wood: Array = ui.catalog_slots.filter(func(slot): return slot.visible).map(func(slot): return slot.item)

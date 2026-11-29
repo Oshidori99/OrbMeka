@@ -115,17 +115,17 @@ func _run() -> void:
 	await frames(3)
 	check(world.ground._glows.size() >= 1 and world.ground._glows[0][0].omni_range == Fire.FIRE_RANGE, "the fire lights around it")
 	# 0.0.8.45 : un clic droit court nourrit (avant : il fallait maintenir).
-	inv._store().bar[Inventory.HANDS[0]] = {"objet": "branche", "pile": [{"essence": 1, "epaisseur": 3.0, "longueur": 0.5, "poids": 250.0}]}
+	inv._store().bar[Inventory.HANDS[0]] = {"objet": "branche", "pile": [{"essence": 1, "epaisseur": 3.0, "longueur": 0.5, "poids": 500.0}]}
 	var quick_before: float = float(world.ground.entries[fire_index].item.brule)
 	world.eat_press()
-	check(float(world.ground.entries[fire_index].item.brule) > quick_before + 50.0 and inv.item("bar", Inventory.HANDS[0]).is_empty(), "a quick right click with a stick feeds the fire (+1 h)")
+	check(float(world.ground.entries[fire_index].item.brule) > quick_before + 50.0 and inv.item("bar", Inventory.HANDS[0]).is_empty(), "a quick right click with a 500 g stick feeds the fire (+1 h)")
 	# Nourrir au charbon.
 	inv._store().bar[Inventory.HANDS[0]] = {"objet": "charbon", "pile": [{}]}
 	var before: float = float(world.ground.entries[fire_index].item.brule)
 	world.eat_press()
 	for step in range(10):
 		world.step_eat(0.1, true)
-	check(float(world.ground.entries[fire_index].item.brule) > before + 170.0 and inv.item("bar", Inventory.HANDS[0]).is_empty(), "coal makes it burn 3 h more")
+	check(float(world.ground.entries[fire_index].item.brule) > before + 230.0 and inv.item("bar", Inventory.HANDS[0]).is_empty(), "coal makes it burn 4 h more")
 	# La torche allumée au feu : sa lumière en main.
 	inv.put("bar", Inventory.HANDS[0], torch)
 	world.eat_press()

@@ -3,6 +3,10 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Fabrication et survie » (0.0.8) ===
 
+0.0.8.65 — Nourriture, bois, feu et grottes : Écorcer / Éplucher (noisette décortiquée au caillou, pomme épluchée à l'éclat, coquilles et épluchures), bois écorcé en 1 à 5 fois selon son épaisseur (nom, détails, barre brune), feu nourri selon le poids du bois (1 h pour 500 g, charbon 4 h, 24 h au plus), feuilles tombées à côté du bâton, torche plantée debout et éclairant dans l'une ou l'autre main, torches allumées à part dans le Créatif, grottes : obscurité peu à peu, écho et gouttes d'eau
+Génération du terrain : version 34 · Menus : version 17.
+Demandes et corrections de l'utilisateur (points 5, 6, 7, 9, 11, 12 et trois demandes de plus).
+
 0.0.8.64 — Inventaire et fabrication : S + H met le 2e sac dans la barre du bas à la place des poches (cadre orange), inventaire moins haut (poches à droite des mains), la fabrication dit pourquoi un objet ne convient pas et ne fait plus tomber d'objets sans prévenir, épaisseur moyenne des branches (archet, torche, manche), la case des objets récupérés dit pourquoi elle refuse
 Génération du terrain : version 34 · Menus : version 17.
 Demandes et corrections de l'utilisateur (points 1, 2, 3, 4, 8, 10).

@@ -1,6 +1,20 @@
-# OrbMeka™ — prototype 0.0.8.64
+# OrbMeka™ — prototype 0.0.8.65
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
+
+## 0.0.8.65 — Nourriture, bois, feu et grottes
+Publiée. Génération inchangée (version 34). Demandes et corrections de l'utilisateur (deuxième des deux versions de la liste du 29.11).
+- **Écorcer / Éplucher** (O + F, nouvelle image faite dans Blender : moitié bâton, moitié noisette) : une noisette se décortique avec un caillou dans l'autre main (1 s), une pomme s'épluche avec un éclat tranchant (2 s). Nouveaux objets : noisette décortiquée, pomme épluchée, coquilles de noisette, épluchures de pomme (à jeter ou poser) ; dans le carnet (case « Éplucher ») et l'onglet Fruits du Créatif.
+- **Manger** : une noisette avec sa coque fait perdre 2 points de vie (on ne croque pas la suivante sans relâcher), décortiquée elle en rend 4 ; une pomme 15, épluchée 20.
+- **Bois écorcé en plusieurs fois** : un bâton (moins de 4 cm) 1 fois, une petite bûche 2, une moyenne (10 à 20 cm) 3, une grosse (20 cm et plus) 5 ; le bois reste choisi pour continuer. Son nom dit « en partie écorcé » ou « écorcé », ses détails « Écorce : 2 sur 3 », une barre brune sur sa case. Le bois écorcé avant reste écorcé. L'écorce, le charbon et les coquilles ne comptent plus comme éclats tranchants.
+- **Feu** : un bois ajoute selon son poids (1 h pour 500 g ; mort et sec : un quart de plus ; pourri : moins), le charbon 4 h, l'écorce comme avant ; 24 h au plus (avant 12 h) ; « Au feu » dans les détails.
+- **Feuilles** : en défeuillant, les tas tombent à côté du bois (au moins 60 cm de sa ligne) ; un clic sur un tas qui cache encore le bois prend le bois d'abord.
+- **Torche plantée** : posée (clic droit) sur la terre, l'herbe, le sable (pas la pierre, sol pas trop penché), elle se plante debout et éclaire ; reprise allumée. Une torche allumée éclaire aussi dans la main qui n'est pas choisie.
+- **Créatif** : torche et torche forte allumées à part de celles éteintes (image avec une flamme).
+- **Grottes** : l'obscurité vient peu à peu (environ 5,5 s), la lumière revient en 2 s ; plus on est enfermé, plus les sons ont d'écho ; des gouttes d'eau tombent de temps en temps (sons faits dans le jeu).
+
+Tests réussis : nourriture_bois (nouveau, 29 vérifications), feu, carnet, crafting, health, hands_eat, inventory, inventory_more, mains, death, jour_nuit, trees, optimisation, barre_sacs, feuilles, fixes_089, bois, sac, prototype, history_resume.
+À tester : éplucher une pomme, décortiquer une noisette, écorcer une grosse bûche, planter une torche (aspect), défeuiller une branche, l'écho et les gouttes dans une grotte.
 
 ## 0.0.8.64 — Inventaire et fabrication
 Publiée. Génération inchangée (version 34). Demandes et corrections de l'utilisateur (première des deux versions de la liste du 29.11).

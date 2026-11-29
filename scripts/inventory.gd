@@ -55,13 +55,15 @@ const HANDS_VOLUME := 3.0
 # 0.0.8.7 (demande de l'utilisateur) : poches 1 kg (avant 500 g), cailloux plus lourds.
 const POCKETS_LIMIT := 1000.0
 const POCKETS_VOLUME := 0.5
-const HAND_COUNTS := {"noisette": 5, "pomme": 2, "caillou": 4, "eclat": 4}
+const HAND_COUNTS := {"noisette": 5, "noisette_decortiquee": 5, "pomme": 2, "pomme_epluchee": 2, "caillou": 4, "eclat": 4, "coquilles_noisette": 10}
 # 0.0.8.3 (demandes de l'utilisateur) : dans les mains, les objets comptés (HAND_COUNTS) ne comptent plus en litres, seulement
 # en nombre : 2 pommes par main, 3 pommes en tout pour les deux mains ; 5 noisettes par main, 10 avec les deux
 # (BOTH_HANDS_COUNTS : total des deux mains, une pile tenue à deux mains comprise). Les poches gardent poids et volume,
 # avec en plus un nombre au plus par poche (POCKET_COUNTS : 15 noisettes, plus faciles à garder en poche qu'en main).
-const BOTH_HANDS_COUNTS := {"pomme": 3, "noisette": 10}
-const POCKET_COUNTS := {"noisette": 15}
+const BOTH_HANDS_COUNTS := {"pomme": 3, "pomme_epluchee": 3, "noisette": 10, "noisette_decortiquee": 10}
+const POCKET_COUNTS := {"noisette": 15, "noisette_decortiquee": 15}
+# 0.0.8.65 : une pomme épluchée garde 90 % de son poids (le reste : les épluchures).
+const PEEL_SHARE := 0.9
 # Volume d'une noisette (litres) : une boule de 2 cm.
 const FIBER_VOLUME := 0.01
 const LIANE_VOLUME := 0.4
@@ -102,6 +104,10 @@ const INSTANCE_FIELDS := {"taille": TYPE_INT, "poids": TYPE_FLOAT, "forme": TYPE
 	"tas": TYPE_INT,
 	# 0.0.8.10 : coups restants d'un outil (absent : neuf).
 	"usure": TYPE_INT, "ecorce": TYPE_INT,
+	# 0.0.8.65 : écorces déjà enlevées d'un bois en partie écorcé (ecorce = 1 : toutes).
+	"ecorcage": TYPE_INT,
+	# 0.0.8.65 : torche plantée debout au sol (seulement au sol).
+	"plantee": TYPE_INT,
 	# 0.0.8.44 : torche ou feu allumé (1), minutes de jeu qu'il brûle encore ; bâton brûlé (une torche finie).
 	"allume": TYPE_INT, "brule": TYPE_FLOAT, "brulee": TYPE_INT,
 	# 0.0.8.48 : solidité d'un sac porté, en % (absent : neuf, 100).
@@ -134,6 +140,12 @@ const ITEMS := {
 	# 0.0.7.5 : fruits (onglet Fruits en Créatif).
 	"pomme": {"nom": "Pomme", "forme": "fruit", "couleur": Color("#b5281c")},
 	"noisette": {"nom": "Noisette", "forme": "fruit", "poids": 3.0, "couleur": Color("#8a5a2b")},
+	# 0.0.8.65 (demande de l'utilisateur) : Écorcer / Éplucher : la noisette décortiquée au caillou, la pomme épluchée à
+	# l'éclat ; leurs coquilles et épluchures restent (à jeter ou à poser).
+	"noisette_decortiquee": {"nom": "Noisette décortiquée", "forme": "fruit", "poids": 1.5, "couleur": Color("#d8b47e")},
+	"pomme_epluchee": {"nom": "Pomme épluchée", "forme": "fruit", "couleur": Color("#efe0a8")},
+	"coquilles_noisette": {"nom": "Coquilles de noisette", "forme": "eclat", "poids": 1.5, "couleur": Color("#7a4f28")},
+	"epluchures_pomme": {"nom": "Épluchures de pomme", "forme": "eclat", "poids": 15.0, "couleur": Color("#b5281c")},
 	# 0.0.8.2 (#231) : orbe de retour (return_orb.gd), 200 g, 2 dl (volume : poids / 1 kg par L).
 	"orbe_retour": {"nom": "Orbe de retour", "forme": "orbe", "poids": 200.0, "couleur": Color("#3fd6c8")},
 	# 0.0.8.4 (#213) : fibres récoltées (R maintenu) sur les orties, le lin et les herbes longues, 1 à 3 par plante ;
@@ -208,7 +220,7 @@ const ESSENCE_NAMES := ["pommier", "noisetier", "pin", "tilleul"]
 const CATEGORIES := [
 	{"id": "natural", "nom": "Matériaux naturels", "objets": ["sable", "terre", "argile", "boue", "gravier", "pierre", "calcaire", "pierre_sombre", "silex"]},
 	{"id": "pebbles", "nom": "Cailloux", "objets": ["caillou", "caillou_calcaire", "caillou_silex"]},
-	{"id": "fruits", "nom": "Fruits", "objets": ["pomme", "noisette"]},
+	{"id": "fruits", "nom": "Fruits", "objets": ["pomme", "noisette", "pomme_epluchee", "noisette_decortiquee", "epluchures_pomme", "coquilles_noisette"]},
 	# 0.0.8.5 : têtes de hache et de pioche taillées (silex, grandes).
 	# 0.0.8.26 (demande de l'utilisateur) : les éclats tranchants aussi.
 	# 0.0.8.37 (demande de l'utilisateur) : la navette aussi.
@@ -225,7 +237,7 @@ const CATEGORIES := [
 	# 0.0.8.26 (demande de l'utilisateur) : équipement : le sac en filet, la navette.
 	# 0.0.8.37 (demandes de l'utilisateur) : l'orbe de retour ; la navette passe dans Outils.
 	# 0.0.8.44 : archet à feu, feu de camp, torches.
-	{"id": "equipment", "nom": "Équipement", "objets": ["sac_filet", "orbe_retour", "archet", "feu_camp", "torche", "torche_forte"]},
+	{"id": "equipment", "nom": "Équipement", "objets": ["sac_filet", "orbe_retour", "archet", "feu_camp", "torche", "torche_forte", "torche:allumee", "torche_forte:allumee"]},
 ]
 # Pour l'instant une seule version par objet : cailloux de taille 4, pomme rouge de taille 2.
 const CATALOG_MODELS := {"archet": {"essence": 1, "age": 3, "souplesse": 4, "epaisseur": 2.0, "fin": 1.6, "longueur": 0.7, "poids": 250.0}, "torche": {"essence": 1, "epaisseur": 3.0, "fin": 2.6, "longueur": 0.55, "poids": 260.0}, "torche_forte": {"essence": 1, "epaisseur": 3.4, "fin": 2.8, "longueur": 0.55, "poids": 300.0}, "feu_camp": {"brule": 120.0}, "eclat_silex": {"poids": 40.0}, "eclat_pierre": {"poids": 40.0}, "sac_filet": {"lien": 1, "rangees": 10, "bretelle": 0, "poids": 90.0}, "navette": {"essence": 1, "age": 3, "souplesse": 3, "epaisseur": 1.8, "fin": 1.5, "longueur": 0.3, "poids": 60.0}, "caillou": {"taille": 4}, "caillou_calcaire": {"taille": 4}, "caillou_silex": {"taille": 4}, "pomme": {"taille": 2, "couleur": 1}, "tete_hache": {"pierre": 1, "taille": 5, "poids": 420.0}, "tete_pioche": {"pierre": 1, "taille": 5, "poids": 420.0}, "hache_pierre": {"pierre": 1, "taille": 5, "essence": 1, "age": 3, "souplesse": 3, "epaisseur": 3.5, "longueur": 0.6, "lien": 1, "tours": 8, "poids": 700.0}, "pioche_pierre": {"pierre": 1, "taille": 5, "essence": 1, "age": 3, "souplesse": 3, "epaisseur": 3.5, "longueur": 0.6, "lien": 1, "tours": 8, "poids": 700.0}}
@@ -295,6 +307,13 @@ static func is_object(value: Dictionary) -> bool:
 	return ITEMS.get(value.get("objet", ""), {}).has("forme")
 
 static func catalog_item(id: String) -> Dictionary:
+	# 0.0.8.65 (demande de l'utilisateur) : torches allumées à part dans le Créatif (« torche:allumee »), avec toute leur
+	# durée (10 h, torche forte 5 h).
+	if id.ends_with(":allumee"):
+		var lit := catalog_item(id.get_slice(":", 0))
+		lit.allume = 1
+		lit.brule = 300.0 if lit.objet == "torche_forte" else 600.0
+		return lit
 	# 0.0.7.18 : bois du Créatif : « tronc:2 » = un tronc de pin, toujours le même (graine fixe), illimité.
 	if id.contains(":"):
 		var parts := id.split(":")
@@ -348,6 +367,8 @@ static func instance_weight(id: String, instance: Dictionary) -> float:
 			return PEBBLE_WEIGHTS[clampi(size, 1, PEBBLE_WEIGHTS.size()) - 1]
 	if id == "pomme":
 		return APPLE_WEIGHTS[1]
+	if id == "pomme_epluchee":
+		return snappedf(APPLE_WEIGHTS[1] * PEEL_SHARE, 1.0)
 	return float(spec.get("poids", 0.0))
 
 # Poids d'une unité : le dernier objet d'une pile (celui qui sortira en premier), une poignée, ou le modèle illimité.
@@ -626,6 +647,8 @@ static func instance_volume(id: String, instance: Dictionary) -> float:
 			# taille dessinée dans l'arbre (plus grosse pour qu'on la voie) : 15 tiennent en poche.
 			if id == "noisette":
 				return HAZELNUT_VOLUME
+			if id == "noisette_decortiquee":
+				return HAZELNUT_VOLUME * 0.5
 			var diameter: float = float(instance.get("diametre", APPLE_SIZES[1]))
 			return 4.0 / 3.0 * PI * pow(diameter * 0.5, 3.0) * 1000.0
 		"caillou", "eclat":
@@ -1452,6 +1475,38 @@ static func handle_quality(value: Dictionary) -> int:
 	return 2 if essence == 0 else 1
 
 # Détail d'un bâton (inventaire, au survol) : essence, longueur, épaisseur, droit ou tordu, sain ou pourri, mort, manche.
+# 0.0.8.65 (demande de l'utilisateur) : un bois s'écorce en plusieurs fois selon son épaisseur moyenne : un bâton (moins
+# de 4 cm) 1 fois, une petite bûche (4 à 10 cm) 2, une moyenne (10 à 20 cm) 3, une grosse (20 cm et plus) 5.
+const BARK_STEPS := [[4.0, 1], [10.0, 2], [20.0, 3]]
+const BARK_MOST := 5
+
+static func bark_total(value: Dictionary) -> int:
+	var thick := float(value.get("epaisseur", 0.0))
+	if value.has("fin") and float(value.fin) > 0.0:
+		thick = (thick + float(value.fin)) * 0.5
+	for step in BARK_STEPS:
+		if thick < float(step[0]):
+			return int(step[1])
+	return BARK_MOST
+
+# Écorces déjà enlevées (un bois écorcé avant 0.0.8.65, ecorce = 1 : toutes).
+static func bark_removed(value: Dictionary) -> int:
+	var total := bark_total(value)
+	if int(value.get("ecorce", 0)) == 1:
+		return total
+	return clampi(int(value.get("ecorcage", 0)), 0, total)
+
+# Écorce qui reste, de 0 à 1 (la barre brune de l'image) ; -1 : ce n'est pas du bois à écorcer.
+static func bark_left_share(value: Dictionary) -> float:
+	if not value.get("objet", "") in ["tronc", "branche"] or int(value.get("brulee", 0)) == 1:
+		return -1.0
+	var total := bark_total(value)
+	return float(total - bark_removed(value)) / float(total)
+
+# Un vrai éclat tranchant (pas l'écorce, le charbon, les coquilles ni les épluchures, rangés avec les éclats).
+static func is_blade(id: String) -> bool:
+	return id.begins_with("eclat_")
+
 static func wood_details(value: Dictionary) -> String:
 	if not value.get("objet", "") in ["tronc", "branche", "rameau"]:
 		return ""
@@ -1459,9 +1514,9 @@ static func wood_details(value: Dictionary) -> String:
 	parts.append("%s cm de long" % str(roundi(float(value.get("longueur", 0.0)) * 100.0)))
 	parts.append("%s cm d'épaisseur" % str(snappedf(float(value.get("epaisseur", 0.0)), 0.1)).replace(".", ","))
 	parts.append("tordu" if int(value.get("tordue", 0)) == 1 else "droit")
-	# 0.0.8.40 (#255) : écorcé.
-	if int(value.get("ecorce", 0)) == 1:
-		parts.append("écorcé")
+	# 0.0.8.40 (#255) : écorcé ; 0.0.8.65 : en partie.
+	if bark_removed(value) > 0:
+		parts.append("écorcé" if bark_removed(value) >= bark_total(value) else "en partie écorcé")
 	parts.append("pourri" if int(value.get("pourrie", 0)) == 1 else ("mort" if int(value.get("morte", 0)) == 1 else "sain"))
 	var quality := handle_quality(value)
 	if quality >= 0:
@@ -1734,6 +1789,8 @@ static func detail_lines(value: Dictionary) -> Array:
 	if is_wood(value):
 		lines.append("Forme : %s" % ("tordu" if int(value.get("tordue", 0)) == 1 else "droit"))
 		lines.append("État : %s" % ("pourri" if int(value.get("pourrie", 0)) == 1 else ("mort" if int(value.get("morte", 0)) == 1 else "vert")))
+		if bark_left_share(value) >= 0.0:
+			lines.append("Écorce : %d sur %d" % [bark_total(value) - bark_removed(value), bark_total(value)])
 		if value.has("souplesse"):
 			lines.append("Souplesse : %s (%d sur 5)" % [SUPPLE_NAMES[clampi(int(value.souplesse), 1, 5) - 1], int(value.souplesse)])
 		if value.has("age"):
@@ -1755,6 +1812,9 @@ static func detail_lines(value: Dictionary) -> Array:
 		lines.append("Diamètre : %s cm" % _number(float(value.diametre) * 100.0))
 	if int(value.get("coups", 0)) > 0:
 		lines.append("Entamé : %d coup%s" % [int(value.coups), "s" if int(value.coups) > 1 else ""])
+	# 0.0.8.65 : ce qu'il ajoute au feu.
+	if fuel_minutes(value) > 0.0:
+		lines.append("Au feu : %s" % burn_text(fuel_minutes(value)))
 	var weight := instance_weight(id, value)
 	if weight > 0.0:
 		lines.append("Poids : %s" % format_weight(weight))
@@ -1766,6 +1826,15 @@ static func item_name(value: Dictionary) -> String:
 	# porte ses caractéristiques dans ses objets : le nom vient du dernier pris (celui qui sort en premier).
 	if value.has("pile") and value.pile is Array and not value.pile.is_empty() and value.pile[-1] is Dictionary:
 		value = flat(id, value.pile[-1])
+	# 0.0.8.65 (demande de l'utilisateur) : le nom dit si le bois est écorcé (« Tronc de pin écorcé », « Branche de
+	# noisetier en partie écorcée »).
+	var title := _base_name(id, value)
+	if id in ["tronc", "branche"] and int(value.get("brulee", 0)) == 0 and bark_removed(value) > 0:
+		var feminine := id == "branche" and int(value.get("rejet", 0)) == 0
+		title += (" écorcé" if bark_removed(value) >= bark_total(value) else " en partie écorcé") + ("e" if feminine else "")
+	return title
+
+static func _base_name(id: String, value: Dictionary) -> String:
 	if id == "rameau" and value.has("essence"):
 		return LEAFY_NAMES[clampi(int(value.essence), 0, LEAFY_NAMES.size() - 1)]
 	# 0.0.8.44 : torche ou feu allumé, et combien de temps encore ; bâton brûlé.
@@ -2030,6 +2099,28 @@ func _ground_load(except: int) -> float:
 			total += stack_weight(_store().get("sol", [])[at] if _store().has("sol") else {})
 	return total
 
+
+# 0.0.8.65 (demande de l'utilisateur) : ce qu'un morceau ajoute au feu (minutes de jeu) : le bois selon son poids
+# (1 h pour 500 g), le bois mort (sec) un quart de plus, le bois pourri un peu moins de la moitié ; charbon 4 h ;
+# écorce 15 min, écorce de pin 20 min. 0 : ne brûle pas.
+const FUEL_FIXED := {"charbon": 240.0, "ecorce": 15.0, "ecorce_pin": 20.0}
+const FUEL_PER_GRAM := 60.0 / 500.0
+const FUEL_DEAD := 1.25
+const FUEL_ROTTEN := 0.6
+const FUEL_LEAST := 5.0
+
+static func fuel_minutes(value: Dictionary) -> float:
+	var id: String = value.get("objet", "")
+	if FUEL_FIXED.has(id):
+		return FUEL_FIXED[id]
+	if not id in ["branche", "tronc"]:
+		return 0.0
+	var minutes := instance_weight(id, value) * FUEL_PER_GRAM
+	if int(value.get("pourrie", 0)) == 1:
+		minutes *= FUEL_ROTTEN
+	elif int(value.get("morte", 0)) == 1:
+		minutes *= FUEL_DEAD
+	return maxf(roundf(minutes), FUEL_LEAST)
 # 0.0.8.44 : temps qu'il reste à brûler (minutes de jeu) : « 8 h 20 », « 35 min ».
 static func burn_text(minutes: float) -> String:
 	var left := maxi(ceili(minutes), 0)

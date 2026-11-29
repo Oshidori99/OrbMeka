@@ -13,9 +13,11 @@ const REGEN_SECONDS := 3.0
 const REGEN_POINTS := 1
 # Points rendus par fruit : pomme, pomme brune (vieille, couleur 3 : Inventory.APPLE_COLOR_NAMES), noisette.
 const BROWN := 3
-const FOOD := {"pomme": 15, "pomme_brune": 5, "noisette": 3}
+# 0.0.8.65 (demande de l'utilisateur) : une noisette avec sa coque fait perdre 2 points (la coque fait mal aux dents),
+# décortiquée elle en rend 4 ; une pomme épluchée en rend 20 (8 si elle était vieille).
+const FOOD := {"pomme": 15, "pomme_brune": 5, "noisette": -2, "noisette_decortiquee": 4, "pomme_epluchee": 20, "pomme_epluchee_brune": 8}
 # 0.0.8.3 (demande de l'utilisateur) : une noisette se mange plus vite qu'une pomme (secondes).
-const EAT_SECONDS := {"pomme": 1.0, "noisette": 0.5}
+const EAT_SECONDS := {"pomme": 1.0, "noisette": 0.5, "pomme_epluchee": 1.0, "noisette_decortiquee": 0.5}
 
 var value := MAX
 var since_damage := REGEN_DELAY
@@ -66,10 +68,16 @@ static func tree_damage(base: Vector3, direction: Vector3, length: float, diamet
 		return 0
 	return maxi(1, roundi(tree_strength(diameter) * share))
 
+# 0.0.8.65 : se mange (même ce qui fait perdre de la vie, comme la noisette avec sa coque).
+static func edible(value: Dictionary) -> bool:
+	return FOOD.has(value.get("objet", ""))
+
 static func food_points(value: Dictionary) -> int:
 	var id: String = value.get("objet", "")
 	if id == "pomme" and int(value.get("couleur", 1)) == BROWN:
 		return FOOD.pomme_brune
+	if id == "pomme_epluchee" and int(value.get("couleur", 1)) == BROWN:
+		return FOOD.pomme_epluchee_brune
 	return int(FOOD.get(id, 0))
 
 func full() -> bool:
