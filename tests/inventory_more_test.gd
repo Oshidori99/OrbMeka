@@ -83,7 +83,7 @@ func _run() -> void:
 	ui._toggle_more(hand)
 	await process_frame
 	var cards: Array = ui.more_nodes[0].get_children() if not ui.more_nodes.is_empty() else []
-	check(cards.size() == 2 and ui.more_nodes[0].get_parent() == ui.survival_box and ui.more_nodes[0].get_index() == hand.get_parent().get_index() + 1, "survival details: a line just under the hands, one card per pebble carried (hand and pocket)")
+	check(cards.size() == 2 and ui.more_nodes[0].get_parent() == ui.survival_box and ui.more_nodes[0].get_index() == hand.get_parent().get_parent().get_index() + 1, "survival details: a line just under the hands, one card per pebble carried (hand and pocket)")
 	# 0.0.7.30 : « − » rouge une fois ouvert ; cartes compactes : le nom, puis deux détails par ligne, le poids en dernier.
 	check(hand.opened, "opened: the « + » became a « − »")
 	var details: Node = cards[0].find_child("Details", true, false) if not cards.is_empty() else null

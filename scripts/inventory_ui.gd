@@ -291,6 +291,9 @@ var hud_gap: Control
 var hud_bag_gap: Control
 var hud_rows := {}
 var survival_rows := {}
+# 0.0.8.64 : image de chaque ligne de l'inventaire de Survie (« Poches », « Sac 2 » : échangées par S + H).
+var row_pictures := {}
+const BAR_CONTAINER_COLOR := Color(1.0, 0.55, 0.15)
 var sac_slots := {}
 var bag_weights := {}
 var weights_label: VBoxContainer
@@ -616,7 +619,8 @@ func _build_screen() -> void:
 	survival_area.add_theme_constant_override("separation", 24)
 	column.add_child(survival_area)
 	survival_box = VBoxContainer.new()
-	survival_box.add_theme_constant_override("separation", GAP - 1)
+	# 0.0.8.64 : lignes plus serrées (avant : GAP - 1).
+	survival_box.add_theme_constant_override("separation", 3)
 	survival_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	survival_area.add_child(survival_box)
 	_build_equipment(survival_area, side)
@@ -624,8 +628,14 @@ func _build_screen() -> void:
 	# 0.0.8.21 (#207, demande de l'utilisateur) : le deuxième sac au-dessus (dessin du sac à gauche, ses 4 cases à
 	# droite), puis les mains, les poches et le sac porté (cases 7 à 10 de la barre).
 	bag_weights["Sac 2"] = _survival_row(ItemIcons.texture(Inventory.BAG_ID), range(Inventory.BAG_SLOTS), side, sac_slots, "Sac 2", "sac")
-	hands_weight = _survival_row(ItemIcons.hand(), Inventory.HANDS, side, survival_slots, "Mains")
-	pockets_weight = _survival_row(ItemIcons.pocket(), Inventory.POCKETS, side, survival_slots, "Poches")
+	# 0.0.8.64 (demande de l'utilisateur : un inventaire moins haut) : les poches sur la même ligne que les mains, à droite
+	# (la fenêtre un peu plus large) ; le sac porté reste dessous.
+	var hands_and_pockets := HBoxContainer.new()
+	hands_and_pockets.name = "Mains et poches"
+	hands_and_pockets.add_theme_constant_override("separation", 28)
+	survival_box.add_child(hands_and_pockets)
+	hands_weight = _survival_row(ItemIcons.hand(), Inventory.HANDS, side, survival_slots, "Mains", "bar", hands_and_pockets)
+	pockets_weight = _survival_row(ItemIcons.pocket(), Inventory.POCKETS, side, survival_slots, "Poches", "bar", hands_and_pockets)
 	bag_weights["Sac"] = _survival_row(ItemIcons.texture(Inventory.BAG_ID), Inventory.BAG, side, survival_slots, "Sac")
 	_throw_row(survival_box)
 	_creative_bar_slots = creative_slots
@@ -714,17 +724,30 @@ var _creative_bar_slots := {}
 var _survival_bar_slots := {}
 
 # Une ligne de Survie : image (non cliquable), les cases un peu décalées à droite, et le poids tout à droite.
-func _survival_row(picture: Texture2D, indexes: Array, side: float, slots: Dictionary, what: String, area: String = "bar") -> Label:
+func _survival_row(picture: Texture2D, indexes: Array, side: float, slots: Dictionary, what: String, area: String = "bar", parent: Container = null) -> Label:
 	var row := HBoxContainer.new()
 	row.name = "Ligne " + what
 	row.add_theme_constant_override("separation", GAP)
-	survival_box.add_child(row)
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	(parent if parent != null else survival_box).add_child(row)
 	survival_rows[what] = row
 	var image := _picture(picture, side)
 	image.tooltip_text = what
 	if what == "Mains":
 		hand_pictures.append(image)
 	row.add_child(image)
+	row_pictures[what] = image
+	# 0.0.8.64 (demande de l'utilisateur) : les contenants qui sont dans la barre du bas (cases 3 à 6 et 7 à 10) : un cadre
+	# orange sur leur image, toujours (dans l'inventaire seulement).
+	if what in ["Poches", "Sac"]:
+		var frame := ReferenceRect.new()
+		frame.name = "DansLaBarre"
+		frame.editor_only = false
+		frame.border_color = BAR_CONTAINER_COLOR
+		frame.border_width = 2.5
+		frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		image.add_child(frame)
 	var shift := Control.new()
 	shift.custom_minimum_size = Vector2(8, 0)
 	row.add_child(shift)
@@ -931,6 +954,34 @@ func refresh() -> void:
 			var heavier: bool = full.poids >= full.volume
 			carried[0].set_share(full.poids if heavier else full.volume, "kg" if heavier else "L")
 			carried[1].text = text
+	# 0.0.8.64 (S + H) : le 2e sac dans la barre, à la place des poches : la ligne des cases 3 à 6 montre le sac, celle du
+	# 2e sac montre les poches (images, poids, barres), et la barre du jeu le sac.
+	var swapped: bool = not creative and inventory.bag2_in_bar()
+	if row_pictures.has("Poches") and row_pictures.has("Sac 2"):
+		row_pictures["Poches"].texture = ItemIcons.texture(Inventory.BAG_ID) if swapped else ItemIcons.pocket()
+		row_pictures["Poches"].tooltip_text = "2e sac (dans la barre, S + H)" if swapped else "Poches"
+		row_pictures["Sac 2"].texture = ItemIcons.pocket() if swapped else ItemIcons.texture(Inventory.BAG_ID)
+		row_pictures["Sac 2"].tooltip_text = "Poches (S + H : les remettre dans la barre)" if swapped else "2e sac (S + H : le mettre dans la barre)"
+	if swapped and bag_weights.has("Sac 2"):
+		var pocket_text := pockets_weight.text
+		pockets_weight.text = bag_weights["Sac 2"].text
+		bag_weights["Sac 2"].text = pocket_text
+		var top: Array = panel_bars.get("Poches", [])
+		var low: Array = panel_bars.get("Sac 2", [])
+		if top.size() == 2 and low.size() == 2:
+			for at in range(2):
+				var share: float = top[at].share
+				top[at].set_share(low[at].share)
+				low[at].set_share(share)
+		var bag_fill: Dictionary = inventory.fill("sac2")
+		var carried: Array = hud_carried.get("poches", [])
+		if carried.size() == 2:
+			var heavier: bool = bag_fill.poids >= bag_fill.volume
+			carried[0].set_share(bag_fill.poids if heavier else bag_fill.volume, "kg" if heavier else "L")
+			carried[1].text = pockets_weight.text
+	if hud_rows.has("poches"):
+		var hud_icon: TextureRect = hud_rows["poches"].get_child(0)
+		hud_icon.texture = ItemIcons.texture(Inventory.BAG_ID) if swapped else ItemIcons.pocket()
 	mode_label.text = "Créatif" if creative else "Survie"
 	if not message.has_meta("said"):
 		message.text = _hint()
@@ -1548,6 +1599,9 @@ func _open_more(slot: Slot, sticky := false, value: Dictionary = {}) -> void:
 				holder.add_child(scroll)
 		holder.name = "MoreRow"
 		var row := parent
+		# 0.0.8.64 : les mains et les poches partagent une ligne : les détails sous cette ligne entière.
+		if row.get_parent() != null and row.get_parent().name == "Mains et poches":
+			row = row.get_parent()
 		var container := row.get_parent()
 		container.add_child(holder)
 		container.move_child(holder, row.get_index() + 1)
@@ -1849,6 +1903,10 @@ func _input(event: InputEvent) -> void:
 	elif event.is_action_pressed("choose_destination"):
 		choose_destination_here()
 		get_viewport().set_input_as_handled()
+	# 0.0.8.64 (demande de l'utilisateur) : S + H, la souris sur le 2e sac : il va dans la barre du bas (à la place des poches).
+	elif event.is_action_pressed("choose_bar_container"):
+		choose_bar_container_here()
+		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.keycode == KEY_ESCAPE and is_instance_valid(tool_card):
 		close_tool_card()
 		get_viewport().set_input_as_handled()
@@ -1858,6 +1916,26 @@ func _input(event: InputEvent) -> void:
 	elif event.is_action_pressed("show_details"):
 		show_held_details()
 		get_viewport().set_input_as_handled()
+
+func choose_bar_container_here() -> void:
+	if inventory.mode != Inventory.SURVIVAL:
+		_say("En Créatif, toute la barre est libre.")
+		return
+	var mouse := screen.get_global_mouse_position()
+	var over := ""
+	for what in ["Poches", "Sac", "Sac 2"]:
+		var row: Control = survival_rows.get(what)
+		if row != null and row.is_visible_in_tree() and row.get_global_rect().has_point(mouse):
+			over = what
+	if over == "Sac 2":
+		inventory.swap_bag2_bar()
+		_say("Dans la barre du bas : le 1er et le 2e sac." if inventory.bag2_in_bar() else "Dans la barre du bas : les poches et le 1er sac.")
+	elif over in ["Poches", "Sac"]:
+		_say("Déjà dans la barre du bas (cadre orange). Mettez la souris sur l'autre ligne, puis S + H.")
+	elif not inventory.bag_worn(1):
+		_say("Portez un 2e sac (Équipement) pour le mettre dans la barre du bas, à la place des poches.")
+	else:
+		_say("Mettez la souris sur la ligne du 2e sac (ou des poches), puis S + H.")
 
 func choose_destination_here() -> void:
 	var place := _place_under_mouse(true)

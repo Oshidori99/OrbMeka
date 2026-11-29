@@ -70,6 +70,9 @@ const ACTIONS := {
 	# 0.0.8.62 (demande de l'utilisateur) : S + E (« SEction ») puis la molette : la case où vont les objets récupérés ;
 	# dans l'inventaire : la case sous la souris.
 	"choose_destination": {"label": "Où vont les objets récupérés (puis molette)", "default": {"key": KEY_S, "second": {"key": KEY_E}}, "by_letter": true, "fixed": []},
+	# 0.0.8.64 (demande de l'utilisateur) : S + H dans l'inventaire, la souris sur le 2e sac : il va dans la barre du bas à
+	# la place des poches (de nouveau : les poches reviennent).
+	"choose_bar_container": {"label": "Le 2e sac dans la barre, à la place des poches (inventaire)", "default": {"key": KEY_S, "second": {"key": KEY_H}}, "by_letter": true, "fixed": []},
 	# 0.0.8.15 (#238, demande de l'utilisateur) : clic de la molette sur un objet au sol : il va dans la main (Survie : comme
 	# Ramasser, s'il reste de la place ; Créatif : dans la case choisie, ce qui y était part dans la grille).
 	"pick_aimed": {"label": "Prendre l'objet visé en main (molette)", "default": {"mouse": MOUSE_BUTTON_MIDDLE}, "fixed": []},
@@ -525,7 +528,7 @@ const GROUPS := {
 	"Mouvements": ["move_forward", "move_back", "move_left", "move_right", "jump", "crouch", "sprint", "fly"],
 	"Blocs": ["break_block", "place_block", "brush_next", "size_up", "size_down"],
 	# 0.0.7.2 : nouvelle partie : l'inventaire et le choix de la case de la barre d'objets.
-	"Inventaire": ["inventory", "crafting", "notebook", "map", "waypoint", "open_bag", "block_previous", "block_next", "pick_up", "choose_destination", "pick_aimed", "gather", "throw", "delete_item", "show_details"],
+	"Inventaire": ["inventory", "crafting", "notebook", "map", "waypoint", "open_bag", "block_previous", "block_next", "pick_up", "choose_destination", "choose_bar_container", "pick_aimed", "gather", "throw", "delete_item", "show_details"],
 	"Vitesses": ["speed_up", "speed_down", "walk_up", "walk_down", "run_up", "run_down", "break_up", "break_down", "place_up", "place_down"],
 	"Vitesses — réinitialiser": ["move_reset", "walk_reset", "run_reset", "break_reset", "place_reset", "speed_reset_all"],
 	"Raccourcis": ["worlds_menu", "world_info_page", "change_view", "go_home"],
