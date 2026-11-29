@@ -1,4 +1,4 @@
-# OrbMeka™ 0.0.8.69
+# OrbMeka™ 0.0.8.70
 
 Jeu de construction et d'exploration en 3D, fait avec Godot 4.7.2 (GDScript).
 Monde au terrain lisse qu'on peut creuser et sculpter, généré à partir d'une graine.
@@ -55,6 +55,9 @@ Objectif : aucun risque juridique, ni en droit suisse ou européen, ni vis-à-vi
     « Fantozzi's Footsteps (Grass/Sand & Stone) » (Fantozzi, OpenGameArt) et douze enregistrements de
     Joseph Sardin (BigSoundBank), découpés en clips courts (mono, OGG). Liste complète, liens et
     modifications : assets/sounds/CREDITS.txt. Aucun son en licence NC ou SA, aucun son d'un autre jeu.
+  - Sons du jeu : arbres, feu et eau (0.0.8.70), CC0 1.0 : « Tree Creaking » (AntumDeluge, OpenGameArt),
+    « tree chop fall thud » (kheetor, OpenGameArt), « Impact Sounds » (Kenney) et neuf enregistrements de
+    Joseph Sardin (BigSoundBank, dont un avec Axeline T.). Détails : assets/sounds/CREDITS.txt.
   - Polices de secours de la version Web (0.0.4.17) : DejaVu Sans (licence Bitstream Vera / Arev,
     libre) et Noto Emoji (SIL Open Font License 1.1) ; textes dans assets/fonts/ et LICENCES.txt.
 - Godot Engine (licence MIT) et ses composants : mentions dans Paramètres → Licences et dans

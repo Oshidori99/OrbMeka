@@ -1,6 +1,17 @@
-# OrbMeka™ — prototype 0.0.8.69
+# OrbMeka™ — prototype 0.0.8.70
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
+
+## 0.0.8.70 — Sons du jeu, deuxième lot
+Publiée. Génération inchangée (version 34). Demande de l'utilisateur (deuxième de quatre lots ; suivront la musique, puis les menus et l'inventaire).
+- **Arbres** : l'arbre abattu craque en partant, puis s'écrase avec ses feuilles (plus fort pour un grand arbre) ; un morceau coupé craque et tombe ; tronc ou branche qui touche le sol ; feuilles qui bruissent quand on défeuille.
+- **Feu** : le feu de camp qui prend, le bois qu'on y jette, le feu ou la torche qui s'éteint (posés ou portés).
+- **Sons en boucle** (volume « Ambiance ») : les feux de camp et les torches allumés les plus proches crépitent, aussi la torche portée ; la rivière la plus proche coule (jusqu'à environ 30 m) ; le lac clapote quand on est au bord ou dedans. Chaque boucle monte et s'éteint en douceur ; trois sources au plus par sorte.
+- **D'où viennent les sons** : 27 fichiers de plus, **tous en CC0** : « Tree Creaking » et « tree chop fall thud » (OpenGameArt), « Impact Sounds » (Kenney), et neuf enregistrements de Joseph Sardin (BigSoundBank). 113 fichiers et 970 Ko en tout. Détails : assets/sounds/CREDITS.txt.
+- Pas encore : nager, sons sous l'eau, ambiance propre aux grottes (les gouttes et l'écho de la 0.0.8.65 restent).
+
+Tests réussis : sons (25 vérifications), licences, tree_fall, feu, bois, trees, feuilles, jour_nuit, animations, inventory, prototype, history_resume.
+À tester (à l'oreille) : abattre un arbre, défeuiller, allumer et nourrir un feu, attendre qu'une torche s'éteigne, s'approcher d'un feu, d'une rivière, d'un lac ; régler le volume « Ambiance ».
 
 ## 0.0.8.69 — Sons du jeu, premier lot
 Publiée. Génération inchangée (version 34). Demande de l'utilisateur : des sons pour tout le jeu (premier de quatre lots ; suivront arbres, feu et eau ; menus et inventaire ; musique).

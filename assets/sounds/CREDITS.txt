@@ -47,3 +47,31 @@ Joseph Sardin, BigSoundBank (https://bigsoundbank.com), extraits de :
   pas_aiguilles_1 à 5    « Steps on the Twigs » (n° 1301)        https://bigsoundbank.com/steps-on-the-twigs-s1301.html
   pas_gravier_1 à 5      « Footsteps on gravels #1 » (n° 510)    https://bigsoundbank.com/steps-on-gravels-s0510.html
   pas_eau_1 à 5          « Shoes in the Water » (n° 690)         https://bigsoundbank.com/shoes-in-the-water-s0690.html
+
+
+SONS DU JEU : ARBRES, FEU ET EAU — origine et licences (0.0.8.70)
+Tous en CC0 1.0 (domaine public, https://creativecommons.org/publicdomain/zero/1.0/), licence lue sur la page de
+chaque source le 29.11.2026. Mêmes modifications que ci-dessus (clips courts, mono, 32 kHz, fondus, volume, OGG Vorbis) ;
+les sons en boucle (<nom>.ogg, sans numéro) : un passage de 5 à 8 s dont la fin est fondue dans le début.
+Fabriqués par le jeu, faute de fichier : rien dans ce lot (tous ont un enregistrement).
+
+OpenGameArt :
+  arbre_craque_1 et 2    « Tree Creaking », AntumDeluge (d'après Department64)   https://opengameart.org/content/tree-creaking
+  arbre_tombe_1          « tree chop fall thud », kheetor                        https://opengameart.org/content/tree-chop-fall-thud
+
+« Impact Sounds » (1.0, 2019), Kenney, https://kenney.nl/assets/impact-sounds
+  tronc_tombe_1 à 5      impactWood_heavy_000 à 004
+  branche_tombe_1 à 5    impactWood_light_000 à 004
+  feu_nourrir_1 à 3      impactWood_medium_000 à 002
+
+Joseph Sardin, BigSoundBank (https://bigsoundbank.com), extraits de :
+  feuilles_1 à 3         « Miscanthus sinensis #4 » (n° 1814)    https://bigsoundbank.com/miscanthus-sinensis-4-s1814.html
+  feuilles_4             « Miscanthus sinensis #5 » (n° 1815)    https://bigsoundbank.com/miscanthus-sinensis-5-s1815.html
+  feu_allume_1           « Gasoline fire #1 » (n° 1340)          https://bigsoundbank.com/gasoline-fire-1-s1340.html
+  feu_eteint_1           « Quenching, cooling #1 » (n° 1694)     https://bigsoundbank.com/quenching-cooling-1-s1694.html
+  feu_eteint_2           « Quenching, cooling #2 » (n° 1695)     https://bigsoundbank.com/quenching-cooling-2-s1695.html
+  feu_boucle             « Fireplace #5 » (n° 2857)              https://bigsoundbank.com/fireplace-5-s2857.html
+  eau_riviere            « Watercourse #6 » (n° 3138)            https://bigsoundbank.com/watercourse-6-s3138.html
+  eau_lac                « Swirl in the water » (n° 192)         https://bigsoundbank.com/swirl-in-the-water-s0192.html
+Joseph Sardin et Axeline T., BigSoundBank :
+  torche_boucle          « Fire, Foley » (n° 3322)               https://bigsoundbank.com/fire-foley-s3322.html

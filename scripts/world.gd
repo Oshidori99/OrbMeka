@@ -2177,6 +2177,76 @@ func _on_step(running_now: bool) -> void:
 func _on_jump() -> void:
 	play_sound("saut", player.global_position, -8.0)
 
+# --- 0.0.8.70 (demande de l'utilisateur) : sons en boucle autour du joueur (bus « Ambiance ») ---
+# Les feux de camp et les torches allumés les plus proches crépitent (aussi la torche portée), la rivière la plus
+# proche coule, le lac le plus proche clapote. Revu deux fois par seconde ; chaque boucle monte et s'éteint en douceur
+# (game_sounds.gd, set_loop).
+const AMBIENCE_EVERY := 0.5
+const FIRE_HEAR := 30.0
+const RIVER_HEAR := 28.0
+const LAKE_RINGS := [0.0, 4.0, 9.0, 16.0]
+var _ambience_wait := 0.0
+
+func _update_ambience(delta: float) -> void:
+	_ambience_wait -= delta
+	if _ambience_wait > 0.0 or not is_instance_valid(sounds) or not is_instance_valid(player):
+		return
+	_ambience_wait = AMBIENCE_EVERY
+	var ear: Vector3 = player.camera.global_position
+	var fires := []
+	var torches := []
+	if is_instance_valid(hand_light) and hand_light.visible:
+		torches.append(ear + Vector3.DOWN * 0.3)
+	if is_instance_valid(ground):
+		var spots: Array = ground.lit_spots.duplicate()
+		spots.sort_custom(func(a: Array, b: Array) -> bool: return ear.distance_squared_to(a[0]) < ear.distance_squared_to(b[0]))
+		for spot: Array in spots:
+			if ear.distance_to(spot[0]) > FIRE_HEAR:
+				continue
+			if spot[1]:
+				fires.append((spot[0] as Vector3) + Vector3.UP * 0.3)
+			else:
+				torches.append((spot[0] as Vector3) + Vector3.UP * 0.5)
+	sounds.set_loop("feu_boucle", fires.slice(0, GameSounds.LOOP_VOICES), -3.0, FIRE_HEAR)
+	sounds.set_loop("torche_boucle", torches.slice(0, 2), -14.0, 14.0)
+	sounds.set_loop("eau_riviere", river_spot(ear), -5.0, RIVER_HEAR + 4.0)
+	sounds.set_loop("eau_lac", lake_spot(ear), -10.0, 24.0)
+
+# Là où coule la rivière la plus proche de l'oreille ([] : aucune à portée).
+func river_spot(ear: Vector3) -> Array:
+	if terrain == null:
+		return []
+	var at := Vector2(ear.x, ear.z)
+	var river: Dictionary = terrain.river_near(at)
+	if river.is_empty() or float(river.distance) > RIVER_HEAR:
+		return []
+	# Vers où elle est : la direction où elle se rapproche le plus.
+	var toward := Vector2.ZERO
+	var best := float(river.distance)
+	var reach := clampf(float(river.distance), 1.0, 6.0)
+	for step in range(8):
+		var way := Vector2.from_angle(TAU * step / 8.0)
+		var there: Dictionary = terrain.river_near(at + way * reach)
+		if not there.is_empty() and float(there.distance) < best:
+			best = float(there.distance)
+			toward = way
+	var spot := at + toward * float(river.distance)
+	var level := water_surface(spot)
+	return [Vector3(spot.x, level if level > -1000.0 else ear.y - 1.5, spot.y)]
+
+# Là où est l'eau du lac la plus proche de l'oreille ([] : aucun lac tout près).
+func lake_spot(ear: Vector3) -> Array:
+	if terrain == null:
+		return []
+	var at := Vector2(ear.x, ear.z)
+	for ring: float in LAKE_RINGS:
+		for step in range(1 if ring == 0.0 else 8):
+			var spot := at + Vector2.from_angle(TAU * step / 8.0) * ring
+			if not terrain.lake_at(spot).is_empty():
+				var level: float = terrain.water_level_at(spot)
+				return [Vector3(spot.x, level if level > -1000.0 else ear.y - 1.5, spot.y)]
+	return []
+
 # Le terrain creusé, cassé (add false) ou posé (add true) : son selon la matière. Un coup déclenché par un clic :
 # entendu au moment où l'outil touche (un instant après le clic).
 func _terrain_sound(add: bool, kind: int, at: Vector3) -> void:
@@ -2936,6 +3006,8 @@ func _drop_branch(tree: Node3D, part: int, number: int, t: float) -> void:
 		_part_collision(made, false)
 		_bend_into_ground(made, flat)
 		_impact_sound(made.global_position)
+		# 0.0.8.70 : la branche ou le tronc coupé touche le sol.
+		play_sound("tronc_tombe" if drop_height > 1.5 else "branche_tombe", made.global_position, clampf(-8.0 + drop_height * 2.0, -8.0, 0.0))
 		_save_part(made)
 		_branch_hurts(made, part, drop_height)
 	var motion := create_tween()
@@ -3012,8 +3084,11 @@ func _fall_part(tree: Node3D, part: int, number: int, t: float) -> void:
 			var turned := Basis(axis, s * PI * 0.5) * upright
 			made.global_basis = turned
 			made.global_position = start.lerp(end, s * s) - turned * local
+	# 0.0.8.70 : le morceau craque en partant, puis s'écrase (plus sourd et plus fort pour un gros bois).
+	play_sound("arbre_craque", start + Vector3.UP, clampf(-10.0 + radius * 60.0, -10.0, 0.0))
 	var landed := func() -> void:
 		_tree_hurts(hit)
+		play_sound("arbre_tombe" if radius > 0.06 else "branche_tombe", end, clampf(-8.0 + radius * 60.0, -8.0, 2.0))
 		if not is_instance_valid(made):
 			return
 		made.remove_meta("falling")
@@ -3190,6 +3265,9 @@ func _drop_leaves(tree: Node3D, part: int, skip := {}) -> int:
 func _strip_leaves(tree: Node3D) -> int:
 	var part := int(tree.get_meta("part", 0))
 	var count := _drop_leaves(tree, part)
+	# 0.0.8.70 : les feuilles arrachées bruissent.
+	if count > 0:
+		play_sound("feuilles", tree.global_position + Vector3.UP * 0.5)
 	_mark_stripped(str(tree.get_meta("id", "")), part)
 	_show_part(tree, false)
 	# 0.0.8.40 : la case « Défeuiller » du carnet.
@@ -3457,8 +3535,12 @@ func fell_tree(tree: Node3D) -> void:
 		if is_instance_valid(tree):
 			tree.global_basis = Basis(axis, t * PI * 0.5) * upright
 			tree.global_position = base + Vector3.UP * lift * t
+	# 0.0.8.70 : l'arbre craque en partant, puis s'écrase (plus fort pour un grand arbre).
+	var loud := clampf(-10.0 + int(tree.get_meta("size", 3)) * 2.5, -8.0, 3.0)
 	var landed := func() -> void:
 		_tree_hurts(hit)
+		play_sound("arbre_tombe", base + direction * 2.0, loud)
+		play_sound("feuilles", base + direction * 3.5, loud - 3.0, 0.08)
 		if is_instance_valid(tree):
 			tree.remove_meta("falling")
 			_start_slide(tree, direction)
@@ -3466,6 +3548,7 @@ func fell_tree(tree: Node3D) -> void:
 	fall.tween_method(tilt, 0.0, 1.0, TREE_FALL_SECONDS).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	fall.tween_callback(landed)
 	_impact_sound(base)
+	play_sound("arbre_craque", base + Vector3.UP * 1.5, loud - 2.0)
 
 # 0.0.8.2 (#229, demandes de l'utilisateur) : ce qui tombe blesse en Survie celui qui est dessous à la fin de la chute
 # (Health.tree_damage : taille du tronc et endroit touché). cut : hauteur de la coupe (0 : tout l'arbre).
@@ -9262,6 +9345,7 @@ func do_fire_use(use: String) -> bool:
 				return false
 			fire.allume = 1
 			ground.set_item(index, fire)
+			play_sound("feu_allume", ground.entries[index].position + Vector3.UP * 0.3)
 			notebook_mark("feu")
 			_notify("Le feu prend ! Il brûle encore %s." % Inventory.burn_text(float(fire.brule)))
 		"allumer_torche":
@@ -9271,6 +9355,7 @@ func do_fire_use(use: String) -> bool:
 			torch.brule = float(Fire.TORCH_MINUTES.get(torch.objet, 600.0))
 			inventory.pop_held()
 			inventory.add_to_selected(Inventory.single(torch))
+			play_sound("feu_allume", ground.entries[index].position + Vector3.UP * 0.6, -6.0)
 			notebook_mark("torche")
 			_notify("%s allumée : %s de lumière." % [Inventory.ITEMS[torch.objet].nom, Inventory.burn_text(float(torch.brule))])
 		"nourrir":
@@ -9284,6 +9369,7 @@ func do_fire_use(use: String) -> bool:
 			inventory.pop_held()
 			fire.brule = minf(float(fire.get("brule", 0.0)) + added, Fire.FIRE_MAX)
 			ground.set_item(index, fire)
+			play_sound("feu_nourrir", ground.entries[index].position + Vector3.UP * 0.3)
 			_notify("Feu nourri (+%s) : il brûlera encore %s." % [Inventory.burn_text(added), Inventory.burn_text(float(fire.brule))])
 	inventory_unsaved = true
 	objects_dirty = true
@@ -9340,14 +9426,23 @@ func _update_fire(delta: float) -> void:
 				var burnt := Fire.burn(unit, minutes)
 				inventory._store()[area][index] = Inventory.single(burnt)
 				changed = true
+				# 0.0.8.70 : la torche portée vient de s'éteindre.
+				if not Fire.is_lit(burnt) and is_instance_valid(player):
+					play_sound("feu_eteint", player.global_position + Vector3.UP * 1.2, -4.0)
 		if changed:
 			inventory.changed.emit()
 			inventory_unsaved = true
 		if is_instance_valid(ground) and ground.burn_all(minutes):
 			objects_dirty = true
+		# 0.0.8.70 : un feu ou une torche posée vient de s'éteindre.
+		if is_instance_valid(ground):
+			for spot: Vector3 in ground.burnt_out:
+				play_sound("feu_eteint", spot + Vector3.UP * 0.3)
+			ground.burnt_out.clear()
 		# 0.0.8.51 : les feux les plus proches font des ombres (le joueur bouge) ; pas en plein jour dehors.
 		_apply_light_shadows()
 	_update_hand_light()
+	_update_ambience(delta)
 
 # 0.0.8.51 (lot Ombres) : la torche tenue fait des ombres (réglage Ombres de Vidéo : toutes sauf « Aucune ») ; sa lumière,
 # devant la main, est ramenée devant un mur tout proche (sinon, dans la terre, elle n'éclairait plus rien).

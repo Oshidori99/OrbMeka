@@ -72,9 +72,15 @@ func _run() -> void:
 		files_count += 1
 		files_bytes += FileAccess.get_file_as_bytes(GameSounds.FOLDER + file).size()
 		var stream: AudioStreamOggVorbis = load(GameSounds.FOLDER + file)
-		files_ok = files_ok and stream != null and stream.get_length() > 0.04 and stream.get_length() < 1.3 and not stream.loop and needed.has(file.get_basename().rsplit("_", true, 1)[0])
+		var parts := file.get_basename().rsplit("_", true, 1)
+		if parts[-1].is_valid_int():
+			# Un clip (<nom>_<n>.ogg) : court, d'un son connu.
+			files_ok = files_ok and stream != null and stream.get_length() > 0.04 and stream.get_length() < 1.6 and GameSounds.MADE.has(parts[0])
+		else:
+			# Une boucle (<nom>.ogg, 0.0.8.70) : quelques secondes, d'une boucle connue.
+			files_ok = files_ok and stream != null and stream.get_length() >= 4.0 and stream.get_length() <= 10.0 and GameSounds.MADE_LOOPS.has(file.get_basename())
 	check(recorded.size() >= 17 and ["pas_herbe", "pas_pierre", "pas_eau", "coup_hache", "coup_pioche", "creuser_terre", "casser_pierre"].all(func(sound: String) -> bool: return recorded.has(sound)) and made_here.has("saut"), "%d sounds come from recordings, %d are made by the game (%s)" % [recorded.size(), made_here.size(), ", ".join(made_here)])
-	check(files_ok and files_count >= 80 and files_bytes < 1000000, "%d sound files: short, not looping, light (%d KB in all)" % [files_count, files_bytes / 1024])
+	check(files_ok and files_count >= 80 and files_bytes < 1000000, "%d sound files (short clips and a few loops), light (%d KB in all)" % [files_count, files_bytes / 1024])
 	# --- Les pas au rythme des jambes ---
 	var model := CharacterModel.build("boy14", "light")
 	root.add_child(model)
@@ -93,7 +99,7 @@ func _run() -> void:
 	await frames(60)
 	world.player.set_physics_process(false)
 	var heard: Array = world.sounds.played
-	check(world.sounds != null and world.sounds.get_child_count() == GameSounds.VOICES, "the world has its sounds (%d voices)" % GameSounds.VOICES)
+	check(world.sounds != null and world.sounds.get_child_count() >= GameSounds.VOICES, "the world has its sounds (%d voices)" % GameSounds.VOICES)
 	var by_ground := {SmoothTerrain.SAND: "pas_sable", SmoothTerrain.STONE: "pas_pierre", SmoothTerrain.DARK_STONE: "pas_pierre", SmoothTerrain.SNOW: "pas_neige", SmoothTerrain.GRAVEL: "pas_gravier", SmoothTerrain.NEEDLES: "pas_aiguilles", SmoothTerrain.CLAY: "pas_terre"}
 	var steps_ok := true
 	for kind: int in by_ground:
@@ -141,6 +147,47 @@ func _run() -> void:
 		time += 1.0 / 60.0
 		done = world._strike_progress(time - 1.0 / 60.0, time, 1.5, false, here, Color.GRAY, true)[0]
 	check(done and heard.size() >= 2 and heard.all(func(sound: String) -> bool: return sound == "frapper_pierre"), "hitting stone: a knock at each impact, the last one left to the breaking sound (%d)" % heard.size())
+	# --- 0.0.8.70 : arbres, feu, eau ---
+	var more := ["arbre_craque", "arbre_tombe", "tronc_tombe", "branche_tombe", "feuilles", "feu_allume", "feu_eteint", "feu_nourrir"]
+	check(more.all(func(sound: String) -> bool: return GameSounds.has(sound) and not GameSounds.variants(sound).is_empty()), "trees and fire have their sounds (%d)" % more.size())
+	var loops := ["feu_boucle", "torche_boucle", "eau_riviere", "eau_lac"]
+	var loops_ok := true
+	for sound: String in loops:
+		var stream: AudioStream = GameSounds.loop_stream(sound)
+		loops_ok = loops_ok and stream != null and stream.get_length() >= 3.0
+		if stream is AudioStreamWAV:
+			var wav := stream as AudioStreamWAV
+			# Fabriquée : elle boucle, et sa fin rejoint son début sans saut (pas plus d'écart qu'entre deux instants voisins).
+			var first := wav.data.decode_s16(0)
+			var last := wav.data.decode_s16(wav.data.size() - 2)
+			var usual := 0
+			for index in range(0, 4000, 2):
+				usual = maxi(usual, absi(wav.data.decode_s16(index + 2) - wav.data.decode_s16(index)))
+			loops_ok = loops_ok and wav.loop_mode == AudioStreamWAV.LOOP_FORWARD and absi(first - last) <= usual * 2
+		elif stream is AudioStreamOggVorbis:
+			loops_ok = loops_ok and (stream as AudioStreamOggVorbis).loop
+	check(loops_ok, "looping sounds (campfire, torch, river, lake): long enough, seamless")
+	# Les feux et torches allumés proches crépitent ; plus rien d'allumé : ils se taisent.
+	world.ground.lit_spots = [[here + Vector3(2.0, 0.0, 0.0), true], [here + Vector3(-3.0, 0.0, 1.0), false], [here + Vector3(200.0, 0.0, 0.0), true]]
+	world._ambience_wait = 0.0
+	world._update_ambience(0.1)
+	check(world.sounds.loop_count("feu_boucle") == 1 and world.sounds.loop_count("torche_boucle") == 1, "a lit campfire and a lit torch nearby crackle (a far one does not)")
+	world.ground.lit_spots = []
+	world._ambience_wait = 0.0
+	world._update_ambience(0.1)
+	check(world.sounds.loop_count("feu_boucle") == 0 and world.sounds.loop_count("torche_boucle") == 0, "nothing lit: silence")
+	# Un feu posé qui s'éteint : on l'entend.
+	heard.clear()
+	world.ground.burnt_out.append(here)
+	world._burn_wait = 0.0
+	world._update_fire(0.1)
+	check(heard.has("feu_eteint") and world.ground.burnt_out.is_empty(), "a fire going out is heard")
+	# La rivière et le lac : un endroit (ou aucun), jamais d'erreur ; la boucle suit.
+	var river: Array = world.river_spot(here)
+	var lake: Array = world.lake_spot(here)
+	world._ambience_wait = 0.0
+	world._update_ambience(0.1)
+	check(river.size() <= 1 and lake.size() <= 1 and world.sounds.loop_count("eau_riviere") == river.size() and world.sounds.loop_count("eau_lac") == lake.size(), "river and lake are heard when close (river: %d, lake: %d here)" % [river.size(), lake.size()])
 	world.queue_free()
 	await frames(2)
 	print("RESULT: %d sounds checks, %d failures" % [checks, failures])
