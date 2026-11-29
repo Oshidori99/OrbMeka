@@ -1,6 +1,19 @@
-# OrbMeka™ — prototype 0.0.8.63
+# OrbMeka™ — prototype 0.0.8.64
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
+
+## 0.0.8.64 — Inventaire et fabrication
+Publiée. Génération inchangée (version 34). Demandes et corrections de l'utilisateur (première des deux versions de la liste du 29.11).
+- **S + H** (dans l'inventaire, la souris sur le 2e sac) : le 2e sac va dans la barre du bas, à la place des poches (ses objets dans les cases 3 à 6, ceux des poches dans sa ligne) ; S + H de nouveau : les poches reviennent. Les règles suivent (poids, mailles, ce qu'on porte). Le 2e sac enlevé ou cassé : les poches reviennent d'abord. Enregistré.
+- **Cadre orange** sur l'image des contenants qui sont dans la barre du bas (dans l'inventaire seulement).
+- **Inventaire moins haut** : les poches sur la même ligne que les mains, à droite (fenêtre un peu plus large) ; lignes plus serrées ; l'espace entre l'inventaire et la barre du bas ne change pas ; le sac porté reste dessous.
+- **Fabrication** : quand la main tient déjà la même sorte d'objet (et qu'il y tient), rien ne bouge ; ce qui doit quand même tomber au sol est dit (« Pas de place : 13 ficelles de lin posées à vos pieds ») — c'est ce qui était arrivé aux 13 ficelles.
+- **Pourquoi un bois ne convient pas** : sous « Rien qui convienne », chaque bois porté dit sa raison (trop épais en moyenne, trop long : le recouper au sol, pourri, fendu…).
+- **Épaisseur moyenne** d'une branche (entre le gros bout et le bout fin) pour l'archet, la torche, le manche et la navette ; une longueur jugée au centimètre affiché (40 cm affichés : accepté). La branche de noisetier de 3,3 à 0,9 cm et 40 cm est maintenant bonne pour l'archet.
+- **Case des objets récupérés** (turquoise) qui refuse : la vraie raison (« les fibres de lin passent entre les mailles du sac », trop lourd, déjà autre chose…).
+
+Tests réussis : barre_sacs (nouveau, 11 vérifications), inventory, inventory_more, sac, recuperer, crafting, mains, hands_eat, carnet, controls, controls_groups, key_combos, fixes_089, plantes_inventaire, tools, death, game_mode, feu, bois, fiche_outil, prototype, history_resume. Capture hors écran : tools/capture_inventaire.gd.
+À tester : S + H avec deux sacs, l'inventaire en Survie, l'archet avec une branche de noisetier.
 
 ## 0.0.8.63 — Récolter au clic gauche
 Publiée, avec tous les tests sur GitHub. Génération inchangée (version 34). Demande de l'utilisateur.

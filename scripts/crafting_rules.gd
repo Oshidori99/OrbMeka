@@ -364,10 +364,47 @@ static func bark_result(wood: Dictionary) -> Dictionary:
 	made.poids = snappedf(float(wood.get("poids", Inventory.instance_weight(wood.get("objet", "branche"), wood))) * BARK_SHARE, 1.0)
 	return _pile(made)
 
-static func good_handle(value: Dictionary) -> bool:
+# 0.0.8.64 (signalé par l'utilisateur : une branche de noisetier de 3,3 à 0,9 cm refusée pour l'archet) : l'épaisseur
+# d'une branche, c'est sa moyenne entre le gros bout et le bout fin ; une longueur se juge au centimètre affiché (40 cm
+# affichés : 40 cm, même s'il en manque quelques millimètres).
+static func mean_thickness(value: Dictionary) -> float:
 	var thick := float(value.get("epaisseur", 0.0))
-	var length := float(value.get("longueur", 0.0))
-	return int(value.get("pourrie", 0)) == 0 and thick >= HANDLE_THICKNESS.x - 0.001 and thick <= HANDLE_THICKNESS.y + 0.001 and length >= HANDLE_LENGTH.x - 0.001 and length <= HANDLE_LENGTH.y + 0.001
+	return (thick + float(value.fin)) * 0.5 if value.has("fin") and float(value.fin) > 0.0 else thick
+
+static func _in_range(thick: float, length: float, thickness: Vector2, lengths: Vector2) -> bool:
+	var centimetres := roundi(length * 100.0)
+	return thick >= thickness.x - 0.001 and thick <= thickness.y + 0.001 and centimetres >= roundi(lengths.x * 100.0) and centimetres <= roundi(lengths.y * 100.0)
+
+static func good_handle(value: Dictionary) -> bool:
+	return int(value.get("pourrie", 0)) == 0 and _in_range(mean_thickness(value), float(value.get("longueur", 0.0)), HANDLE_THICKNESS, HANDLE_LENGTH)
+
+# 0.0.8.64 (demande de l'utilisateur) : pourquoi un bois ne convient pas (« » s'il convient ou si ce n'est pas du bois).
+const WOOD_ROLES := {"manche": [HANDLE_THICKNESS, HANDLE_LENGTH], "arc": [BOW_THICKNESS, BOW_LENGTH], "baton_torche": [TORCH_THICKNESS, TORCH_LENGTH]}
+
+static func wood_refusal(role: String, value: Dictionary) -> String:
+	if not WOOD_ROLES.has(role) or not value.get("objet", "") in ["branche", "tronc"] or fits_more(role, value):
+		return ""
+	var sizes: Array = WOOD_ROLES[role]
+	var thickness: Vector2 = sizes[0]
+	var lengths: Vector2 = sizes[1]
+	if int(value.get("pourrie", 0)) == 1:
+		return "pourrie"
+	if int(value.get("fendue", 0)) == 1:
+		return "fendue"
+	if int(value.get("brulee", 0)) == 1:
+		return "brûlée"
+	var thick := mean_thickness(value)
+	var centimetres := roundi(float(value.get("longueur", 0.0)) * 100.0)
+	var number := func(x: float) -> String: return str(snappedf(x, 0.1)).trim_suffix(".0").replace(".", ",")
+	if thick > thickness.y + 0.001:
+		return "%s cm d'épaisseur en moyenne, trop épaisse (%s à %s cm)" % [number.call(thick), number.call(thickness.x), number.call(thickness.y)]
+	if thick < thickness.x - 0.001:
+		return "%s cm d'épaisseur en moyenne, trop fine (%s à %s cm)" % [number.call(thick), number.call(thickness.x), number.call(thickness.y)]
+	if centimetres > roundi(lengths.y * 100.0):
+		return "%d cm de long, trop longue (%d cm au plus : recoupez-la au sol)" % [centimetres, roundi(lengths.y * 100.0)]
+	if centimetres < roundi(lengths.x * 100.0):
+		return "%d cm de long, trop courte (%d cm au moins)" % [centimetres, roundi(lengths.x * 100.0)]
+	return "ne convient pas"
 
 # 0.0.8.25 : branche pour une navette (fendue au bout, la ficelle enroulée dessus) : fine et courte, pas pourrie.
 const SHUTTLE_THICKNESS := Vector2(1.0, 2.5)
@@ -376,7 +413,7 @@ const SHUTTLE_LENGTH := Vector2(0.15, 0.4)
 const SHUTTLE_FACTOR := 0.5
 
 static func good_shuttle(value: Dictionary) -> bool:
-	var thick := float(value.get("epaisseur", 0.0))
+	var thick := mean_thickness(value)
 	var length := float(value.get("longueur", 0.0))
 	return int(value.get("pourrie", 0)) == 0 and thick >= SHUTTLE_THICKNESS.x - 0.001 and thick <= SHUTTLE_THICKNESS.y + 0.001 and length >= SHUTTLE_LENGTH.x - 0.001 and length < SHUTTLE_LENGTH.y - 0.001
 
@@ -611,9 +648,7 @@ const PEBBLE_IDS := ["caillou", "caillou_calcaire", "caillou_silex"]
 const FIRE_START := 120.0
 
 static func _wood_size(value: Dictionary, thick: Vector2, long: Vector2) -> bool:
-	var t := float(value.get("epaisseur", 0.0))
-	var l := float(value.get("longueur", 0.0))
-	return value.get("objet", "") in ["branche", "tronc"] and int(value.get("fendue", 0)) == 0 and int(value.get("pourrie", 0)) == 0 and int(value.get("brulee", 0)) == 0 and t >= thick.x - 0.001 and t <= thick.y + 0.001 and l >= long.x - 0.001 and l <= long.y + 0.001
+	return value.get("objet", "") in ["branche", "tronc"] and int(value.get("fendue", 0)) == 0 and int(value.get("pourrie", 0)) == 0 and int(value.get("brulee", 0)) == 0 and _in_range(mean_thickness(value), float(value.get("longueur", 0.0)), thick, long)
 
 # Mèche d'une torche : 3 fibres du même type (pas des ficelles).
 static func wick_choices(inventory: Inventory) -> Array:

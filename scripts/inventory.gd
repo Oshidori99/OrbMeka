@@ -278,10 +278,10 @@ func usable(area: String, index: int) -> bool:
 	if area == "sol":
 		return not ground_bag.is_empty() and _store().has("sol")
 	if area == "sac":
-		return mode == SURVIVAL and bag_worn(1)
+		return mode == SURVIVAL and (bag_worn(1) or bag2_in_bar())
 	if mode == CREATIVE:
 		return true
-	return area == "bar" and (index in HANDS or index in POCKETS or (index in BAG and bag_worn(0)))
+	return area == "bar" and (index in HANDS or (index in POCKETS and (not bag2_in_bar() or bag_worn(1))) or (index in BAG and bag_worn(0)))
 
 # Cases de la barre montrées : toutes en Créatif ; en Survie, les mains et les poches. 0.0.7.10 : objet lourd porté à
 # deux mains : une seule case pour les deux mains (l'autre main n'est plus une case : une de moins dans la barre).
@@ -429,6 +429,24 @@ func carry_to(new_mode: String) -> Array:
 # récupère (ramasser, récupérer une poignée, récolter, la pierre cassée…) ; vide : automatique (la case en main, puis
 # l'autre main, les poches…). Une par mode de jeu, enregistrée (« rangement »).
 var destination_missed := false
+var destination_reason := ""
+var destination_item := {}
+
+# 0.0.8.64 : pourquoi la case choisie n'a pas pris l'objet (message du jeu).
+func destination_refusal_text() -> String:
+	var name := plural_name(destination_item) if count(destination_item) > 1 else item_name(destination_item).to_lower()
+	match destination_reason:
+		"mailles":
+			return "les %s passent entre les mailles du sac" % plural_name(destination_item)
+		"lourd":
+			return "trop lourd pour elle (%s)" % name
+		"encombrant":
+			return "plus assez de place pour %s" % name
+		"nombre":
+			return "elle en tient déjà assez (%s)" % name
+		"occupee":
+			return "elle tient déjà autre chose"
+	return "elle est pleine"
 
 func destination() -> Array:
 	var target: Array = _store().get("rangement", [])
@@ -475,15 +493,15 @@ func destination_name() -> String:
 	var index: int = target[1]
 	if area == "grid":
 		return "inventaire, case %d" % (index + 1)
-	if area == "sac":
-		return "2e sac, case %d" % (index + 1)
 	if mode == CREATIVE:
 		return "barre, case %d" % (index + 1)
-	if index in HANDS:
+	if area == "bar" and index in HANDS:
 		return "main droite, case %d" % (HANDS.find(index) + 1)
-	if index in POCKETS:
-		return "poche %d" % (POCKETS.find(index) + 1)
-	return "sac, case %d" % (BAG.find(index) + 1)
+	# 0.0.8.64 : selon la barre (S + H).
+	if is_pocket(area, index):
+		return "poche %d" % (pocket_places().find([area, index]) + 1)
+	var which := bag_of(area, index)
+	return ("sac, case %d" if which == 0 else "2e sac, case %d") % (places_of_bag(maxi(which, 0)).find([area, index]) + 1)
 
 # 0.0.8.61 (#266, demande et choix de l'utilisateur : « je veux pouvoir me giver en Créatif ») : en passant de la Survie
 # au Créatif, l'inventaire de Survie est gardé tel quel (sacs, leur contenu, leur usure, mains, poches) ; le sac reste
@@ -496,14 +514,13 @@ var creative_entry := {}
 
 func _to_creative_keeping_survival() -> Array:
 	var old: Dictionary = _store()
-	var bag_cells: Array = BAG if bag_worn(0) else []
+	# Les sacs (et leur contenu) restent en Survie ; 0.0.8.64 : où qu'ils soient dans la barre (S + H).
 	var values := []
-	for area in ["bar", "grid"]:
-		for index in range(old[area].size()):
-			var value: Dictionary = old[area][index]
-			if value.is_empty() or (area == "bar" and index in bag_cells):
-				continue
-			values.append(real_stack(value))
+	for place in carried_places() + range(GRID_SIZE).map(func(index): return ["grid", index]):
+		var value: Dictionary = old[place[0]][place[1]]
+		if value.is_empty() or bag_of(place[0], place[1]) >= 0:
+			continue
+		values.append(real_stack(value))
 	set_mode(CREATIVE)
 	var store: Dictionary = _store()
 	for value in values:
@@ -561,7 +578,10 @@ func shown_bag_contents(which: int) -> Array:
 	if shown_bag(which).is_empty():
 		return []
 	var store: Dictionary = _stores[SURVIVAL]
-	return bag_places(which).map(func(place: Array) -> Dictionary: return store[place[0]][place[1]])
+	var places: Array = bag_places(which)
+	if which == 1 and bool(store.get("sac2_barre", false)):
+		places = POCKETS.map(func(index): return ["bar", index])
+	return places.map(func(place: Array) -> Dictionary: return store[place[0]][place[1]])
 
 # Nombre montré dans une case : celui de la pile ; illimité (Créatif) : 99, un outil 1.
 static func shown_count(value: Dictionary) -> int:
@@ -684,7 +704,11 @@ func _weight_of(indexes: Array, except: int) -> float:
 	return total
 
 func pockets_weight(except: int = -1) -> float:
-	return _weight_of(POCKETS, except)
+	var total := 0.0
+	for place in pocket_places():
+		if place[1] != except:
+			total += stack_weight(_store()[place[0]][place[1]])
+	return total
 
 func hands_weight(except: int = -1) -> float:
 	return _weight_of(HANDS, except)
@@ -700,7 +724,11 @@ func hands_volume(except: int = -1) -> float:
 	return _volume_of(HANDS, except)
 
 func pockets_volume(except: int = -1) -> float:
-	return _volume_of(POCKETS, except)
+	var total := 0.0
+	for place in pocket_places():
+		if place[1] != except:
+			total += stack_volume(_store()[place[0]][place[1]])
+	return total
 
 # 0.0.7.19 : pourquoi le dernier objet n'a pas tenu (fit_count) : "lourd", "encombrant" ou "nombre".
 var last_refusal := ""
@@ -741,16 +769,13 @@ func room(area: String, index: int) -> float:
 		return INF
 	if area == "sol":
 		return bag_capacity(ground_bag) - _ground_load(index)
-	if area == "sac":
-		return bag_limit(1) - bag_weight(1, index)
-	if area != "bar":
-		return 0.0
-	if index in HANDS:
+	if area == "bar" and index in HANDS:
 		return HANDS_LIMIT - hands_weight(index)
-	if index in POCKETS:
+	if is_pocket(area, index):
 		return POCKETS_LIMIT - pockets_weight(index)
-	if index in BAG:
-		return bag_limit(0) - bag_weight(0, index)
+	var which := bag_of(area, index)
+	if which >= 0:
+		return bag_limit(which) - bag_weight(which, index)
 	return 0.0
 
 # Sépare les « amount » premiers objets d'une pile (ou poignées) du reste : [début, reste].
@@ -828,22 +853,69 @@ static func bag_places(which: int) -> Array:
 		return BAG.map(func(index): return ["bar", index])
 	return range(BAG_SLOTS).map(func(index): return ["sac", index])
 
+# --- 0.0.8.64 (demande de l'utilisateur) : S + H dans l'inventaire : le 2e sac dans la barre du bas, à la place des
+# poches (ses objets passent dans les cases 3 à 6, ceux des poches dans la ligne du 2e sac) ; S + H de nouveau : les
+# poches reviennent. « sac2_barre » (enregistré) ; le 2e sac enlevé ou cassé : les poches reviennent d'abord.
+func bag2_in_bar() -> bool:
+	return bool(_store().get("sac2_barre", false))
+
+func swap_bag2_bar() -> bool:
+	if mode != SURVIVAL or (not bag2_in_bar() and not bag_worn(1)):
+		return false
+	var store := _store()
+	for at in range(POCKETS.size()):
+		var kept: Dictionary = store.bar[POCKETS[at]]
+		store.bar[POCKETS[at]] = store.sac[at]
+		store.sac[at] = kept
+	store["sac2_barre"] = not bag2_in_bar()
+	if selected() in POCKETS and item("bar", selected()).is_empty():
+		store.selected = HANDS[0]
+	changed.emit()
+	return true
+
+# Cases d'un sac porté, selon la barre (2e sac à la place des poches : cases 3 à 6).
+func places_of_bag(which: int) -> Array:
+	if which == 1 and bag2_in_bar():
+		return POCKETS.map(func(index): return ["bar", index])
+	return bag_places(which)
+
+func pocket_places() -> Array:
+	if bag2_in_bar():
+		return range(BAG_SLOTS).map(func(index): return ["sac", index])
+	return POCKETS.map(func(index): return ["bar", index])
+
+func is_pocket(area: String, index: int) -> bool:
+	return [area, index] in pocket_places()
+
+# Le sac (0 ou 1) d'une case, -1 : ce n'est pas une case de sac.
+func bag_of(area: String, index: int) -> int:
+	for which in range(2):
+		if [area, index] in places_of_bag(which):
+			return which
+	return -1
+
+# Ce qu'est une case de la barre (Survie) : « main », « poche » ou « sac ».
+func bar_kind(index: int) -> String:
+	if index in HANDS:
+		return "main"
+	return "poche" if is_pocket("bar", index) else "sac"
+
 func bag_weight(which: int, except: int = -1) -> float:
 	var total := 0.0
-	for place in bag_places(which):
+	for place in places_of_bag(which):
 		if place[1] != except:
 			total += stack_weight(_store()[place[0]][place[1]])
 	return total
 
 func bag_volume(which: int, except: int = -1) -> float:
 	var total := 0.0
-	for place in bag_places(which):
+	for place in places_of_bag(which):
 		if place[1] != except:
 			total += stack_volume(_store()[place[0]][place[1]])
 	return total
 
 func bag_empty(which: int) -> bool:
-	return bag_places(which).all(func(place): return _store()[place[0]][place[1]].is_empty())
+	return places_of_bag(which).all(func(place): return _store()[place[0]][place[1]].is_empty())
 
 func bag_limit(which: int) -> float:
 	return bag_capacity(bag(which)) if bag_worn(which) else 0.0
@@ -885,7 +957,7 @@ func wear_bag(value: Dictionary, place: int = -1) -> int:
 			stored_bags.erase(int(flat_value.get("sac_id", -1)))
 			flat_value.erase("sac_id")
 			_store().sacs[which] = flat_value
-			var places := bag_places(which)
+			var places := places_of_bag(which)
 			for index in range(mini(kept.size(), places.size())):
 				_store()[places[index][0]][places[index][1]] = kept[index]
 			changed.emit()
@@ -896,10 +968,13 @@ func wear_bag(value: Dictionary, place: int = -1) -> int:
 func take_off_bag(which: int) -> Dictionary:
 	if not bag_worn(which):
 		return {}
+	# 0.0.8.64 : le 2e sac était dans la barre (S + H) : les poches y reviennent d'abord.
+	if which == 1 and bag2_in_bar():
+		swap_bag2_bar()
 	var taken := bag(which).duplicate(true)
 	if not bag_empty(which):
 		var slots := []
-		for place in bag_places(which):
+		for place in places_of_bag(which):
 			slots.append(_store()[place[0]][place[1]].duplicate(true))
 			_store()[place[0]][place[1]] = {}
 		taken.sac_id = new_bag_id()
@@ -959,8 +1034,10 @@ func wear_bags(minutes: float) -> Array:
 
 # Casse un sac porté : rend son contenu (liste de cases) ; le sac devient un « Sac cassé » (rendu à plat, à ranger).
 func break_bag(which: int) -> Dictionary:
+	if which == 1 and bag2_in_bar():
+		swap_bag2_bar()
 	var contents := []
-	for place in bag_places(which):
+	for place in places_of_bag(which):
 		var there: Dictionary = _store()[place[0]][place[1]]
 		if not there.is_empty():
 			contents.append(there.duplicate(true))
@@ -1030,7 +1107,7 @@ func fit_count(area: String, index: int, value: Dictionary) -> int:
 		var why := ""
 		if area == "bar" and index in HANDS:
 			why = _hand_holds(index, value.objet, weight, volume, amount)
-		elif area == "bar" and index in POCKETS:
+		elif is_pocket(area, index):
 			if pockets_weight(index) + weight > POCKETS_LIMIT + 0.001:
 				why = "lourd"
 			elif pockets_volume(index) + volume > POCKETS_VOLUME + 0.0001:
@@ -1039,8 +1116,8 @@ func fit_count(area: String, index: int, value: Dictionary) -> int:
 				why = "nombre"
 		elif area == "sol":
 			why = _ground_holds(index, value.objet, weight, volume)
-		elif (area == "bar" and index in BAG) or area == "sac":
-			why = _bag_holds(0 if area == "bar" else 1, index, value.objet, weight, volume)
+		elif bag_of(area, index) >= 0:
+			why = _bag_holds(bag_of(area, index), index, value.objet, weight, volume)
 		else:
 			why = "lourd"
 		if not why.is_empty():
@@ -1174,11 +1251,11 @@ func _places() -> Array:
 
 # 0.0.8.21 : ce qu'on porte en Survie : mains, poches, puis les cases des sacs portés ([zone, numéro]).
 func carried_places() -> Array:
-	var list: Array = (HANDS + POCKETS).map(func(index): return ["bar", index])
-	if bag_worn(0):
-		list.append_array(BAG.map(func(index): return ["bar", index]))
-	if bag_worn(1):
-		list.append_array(range(BAG_SLOTS).map(func(index): return ["sac", index]))
+	# 0.0.8.64 : selon la barre (S + H : le 2e sac à la place des poches) ; toujours mains, poches, puis sacs.
+	var list: Array = HANDS.map(func(index): return ["bar", index]) + pocket_places()
+	for which in range(2):
+		if bag_worn(which):
+			list.append_array(places_of_bag(which))
 	return list
 
 # Range des objets n'importe où (retour d'un objet tenu dans l'écran d'inventaire) : d'abord sur un même type, puis dans
@@ -1210,10 +1287,18 @@ func add_to_selected(value: Dictionary) -> Dictionary:
 	# lourde : ailleurs, comme d'habitude (destination_missed : le jeu le dit).
 	var target := destination()
 	if not target.is_empty():
+		var there_before := item(target[0], target[1])
+		last_refusal = ""
 		rest = _merge_into(target[0], target[1], rest)
 		if rest.is_empty():
 			return {"added": count(value), "reason": ""}
 		destination_missed = true
+		# 0.0.8.64 (signalé par l'utilisateur : fibres récoltées dans la main alors que la case du sac était choisie) : la
+		# vraie raison, dite par le jeu (world.gd).
+		destination_reason = last_refusal
+		if destination_reason.is_empty():
+			destination_reason = "occupee" if not there_before.is_empty() and not same_kind(there_before, value) else "plein"
+		destination_item = value.duplicate(true)
 	rest = _merge_into("bar", selected(), rest)
 	# 0.0.7.10 (Survie) : case choisie pleine : dans l'autre main libre (la droite d'abord), qu'on voit le tenir.
 	if mode == SURVIVAL and not rest.is_empty():
@@ -1758,6 +1843,9 @@ func to_dict() -> Dictionary:
 	for key in SAVE_NAMES:
 		var store: Dictionary = _stores[key]
 		data[SAVE_NAMES[key]] = {"grille": store.grid.map(_saved), "barre": store.bar.map(_saved), "main": store.selected}
+		# 0.0.8.64 : le 2e sac dans la barre (S + H).
+		if bool(store.get("sac2_barre", false)):
+			data[SAVE_NAMES[key]]["sac2_barre"] = true
 		# 0.0.8.62 : la case choisie pour ce qu'on récupère.
 		var target: Array = store.get("rangement", [])
 		if target.size() == 2:
@@ -1844,6 +1932,8 @@ func from_dict(data: Variant) -> void:
 			var main: Variant = saved.get("main")
 			if (main is int or main is float) and int(main) >= 0 and int(main) < BAR_SIZE:
 				store.selected = int(main)
+			if key == SURVIVAL and saved.get("sac2_barre", false) == true and not store.sacs[1].is_empty():
+				store["sac2_barre"] = true
 			var target: Variant = saved.get("rangement")
 			if target is Array and target.size() == 2 and str(target[0]) in ["bar", "grid", "sac"] and (target[1] is int or target[1] is float):
 				store["rangement"] = [str(target[0]), int(target[1])]

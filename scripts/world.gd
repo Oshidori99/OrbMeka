@@ -1696,9 +1696,9 @@ func held_text() -> String:
 	if not name.is_empty():
 		return name
 	# 0.0.8.19 (correction de l'utilisateur) : une poche choisie, vide : « Poche vide » (avant : « Main vide »).
-	if game_mode == Inventory.SURVIVAL and inventory.selected() in Inventory.BAG:
+	if game_mode == Inventory.SURVIVAL and inventory.bar_kind(inventory.selected()) == "sac":
 		return "Sac : case vide"
-	return "Poche vide" if game_mode == Inventory.SURVIVAL and inventory.selected() in Inventory.POCKETS else "Main vide"
+	return "Poche vide" if game_mode == Inventory.SURVIVAL and inventory.bar_kind(inventory.selected()) == "poche" else "Main vide"
 
 # 0.0.7.10 (demande de l'utilisateur) : ce que montre chaque main.
 # 0.0.8.57 (décisions de l'utilisateur : « il faut bien qu'on prenne dans une main ce qu'on sélectionne ») : l'objet
@@ -1750,15 +1750,15 @@ func apply_held() -> void:
 		var chosen := inventory.selected()
 		if survival_mode and chosen != _held_slot and not inventory.held().is_empty():
 			var stow := _held_place if _held_full else ""
-			if chosen in Inventory.POCKETS:
+			if inventory.bar_kind(chosen) == "poche":
 				player.fetch_item("poche", stow)
-			elif chosen in Inventory.BAG:
+			elif inventory.bar_kind(chosen) == "sac":
 				player.fetch_item("sac", stow)
 			elif chosen in Inventory.HANDS and inventory.two_handed() < 0 and _held_slot >= 0:
 				player.fetch_item("main", stow)
 		_held_slot = chosen
 		_held_full = not inventory.held().is_empty()
-		_held_place = "poche" if chosen in Inventory.POCKETS else ("sac" if chosen in Inventory.BAG else "main")
+		_held_place = inventory.bar_kind(chosen)
 		# 0.0.7.8 : plus lent quand les mains portent lourd.
 		player.carry_slow = inventory.carry_factor()
 
@@ -1818,7 +1818,7 @@ func _step_destination(delta: float) -> void:
 	if inventory.destination_missed:
 		inventory.destination_missed = false
 		if not inventory.destination().is_empty():
-			_notify("La case choisie pour les objets récupérés (%s) est pleine : rangé ailleurs." % inventory.destination_name())
+			_notify("Case choisie pour les objets récupérés (%s) : %s. Rangé ailleurs." % [inventory.destination_name(), inventory.destination_refusal_text()])
 
 func toggle_inventory() -> void:
 	if inventory_open:

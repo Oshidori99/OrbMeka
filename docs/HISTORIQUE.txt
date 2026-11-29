@@ -3,6 +3,10 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Fabrication et survie » (0.0.8) ===
 
+0.0.8.64 — Inventaire et fabrication : S + H met le 2e sac dans la barre du bas à la place des poches (cadre orange), inventaire moins haut (poches à droite des mains), la fabrication dit pourquoi un objet ne convient pas et ne fait plus tomber d'objets sans prévenir, épaisseur moyenne des branches (archet, torche, manche), la case des objets récupérés dit pourquoi elle refuse
+Génération du terrain : version 34 · Menus : version 17.
+Demandes et corrections de l'utilisateur (points 1, 2, 3, 4, 8, 10).
+
 0.0.8.63 — Récolter au clic gauche : en mode « Casser / Récupérer des objets », le clic gauche maintenu sur une plante à fibres ou une liane récolte les fibres (comme R) ; le mode « Récupérer des objets » de la 0.0.8.62 est retiré (S + E reste)
 Génération du terrain : version 34 · Menus : version 17.
 Demande de l'utilisateur.

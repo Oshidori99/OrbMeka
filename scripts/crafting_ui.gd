@@ -313,6 +313,12 @@ func _to_hand(choice: Dictionary, slot: int) -> Dictionary:
 	var from_area: String = choice.area
 	var from_index: int = choice.index
 	var value := inventory.take_unit(from_area, from_index, choice.unit)
+	# 0.0.8.64 (signalé par l'utilisateur : 13 ficelles tombées au sol sans message) : la main tient déjà la même sorte
+	# d'objet et il y tient encore : rien ne bouge.
+	if Inventory.same_kind(inventory.item("bar", slot), Inventory.single(value)) and inventory.fit_count("bar", slot, Inventory.single(value)) > 0:
+		inventory._merge_into("bar", slot, Inventory.single(value))
+		inventory.changed.emit()
+		return {"label": choice.label, "value": choice.value, "area": "bar", "index": slot, "unit": Inventory.count(inventory.item("bar", slot)) - 1}
 	var moved := {}
 	if not inventory.item("bar", slot).is_empty():
 		moved = inventory.remove("bar", slot, true)
@@ -329,6 +335,13 @@ func _to_hand(choice: Dictionary, slot: int) -> Dictionary:
 			var placed := inventory.add(kept)
 			if world.has_method("_drop_units"):
 				world._drop_units(kept, placed)
+			# 0.0.8.64 : ce qui ne trouve pas de place tombe à vos pieds, et on le dit.
+			var fallen: int = Inventory.count(kept) - placed
+			if fallen > 0:
+				var text := "Pas de place : %d %s posé%s à vos pieds." % [fallen, Inventory.plural_name(kept) if fallen > 1 else Inventory.item_name(kept).to_lower(), "s" if fallen > 1 else ""]
+				status.text = text
+				if world.has_method("_notify"):
+					world._notify(text)
 	inventory.changed.emit()
 	return {"label": choice.label, "value": choice.value, "area": "bar", "index": slot, "unit": 0}
 
@@ -408,6 +421,16 @@ func refresh() -> void:
 				list = list.filter(func(choice): return not _same(choice, picks.get(other, {})))
 		if list.is_empty():
 			choice_box.add_child(_label("Rien qui convienne en main ou en poche." if inventory.mode == Inventory.SURVIVAL else "Rien qui convienne.", 14, Color(0.8, 0.8, 0.8)))
+			# 0.0.8.64 (demande de l'utilisateur) : pourquoi le bois qu'on a ne convient pas (3 au plus).
+			var reasons := 0
+			for place in inventory.carried_places():
+				var there: Dictionary = inventory.item(place[0], place[1])
+				if reasons >= 3 or there.is_empty() or not there.has("pile"):
+					continue
+				var why := Rules.wood_refusal(role, Inventory.flat(there.objet, there.pile[-1]))
+				if not why.is_empty():
+					choice_box.add_child(_label("%s : %s." % [Inventory.item_name(there), why], 13, Color(0.95, 0.75, 0.55)))
+					reasons += 1
 			# 0.0.8.26 : un bâton trop long (une tige de noisetier fait 5 à 6 m) : le recouper au sol.
 			if role == "manche":
 				choice_box.add_child(_label("Un bâton trop long ? Posez-le et recoupez-le au sol (clic gauche maintenu dessus) : 40 cm à 1 m pour un manche.", 13, Color(0.85, 0.8, 0.6)))
