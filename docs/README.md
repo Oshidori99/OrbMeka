@@ -1,6 +1,19 @@
-# OrbMeka™ — prototype 0.0.8.68
+# OrbMeka™ — prototype 0.0.8.69
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
+
+## 0.0.8.69 — Sons du jeu, premier lot
+Publiée. Génération inchangée (version 34). Demande de l'utilisateur : des sons pour tout le jeu (premier de quatre lots ; suivront arbres, feu et eau ; menus et inventaire ; musique).
+- **Pas** : un son à chaque pied posé, au rythme des jambes, selon le sol : herbe, terre, sable, pierre, neige, gravier, aiguilles des pinèdes, eau peu profonde ; sur un rocher : pierre. Plus fort en courant.
+- **Saut, atterrissage** : petit souffle au saut ; choc sourd à l'arrivée, plus fort de plus haut (rien pour une petite marche) ; plouf dans l'eau.
+- **Terrain** : creuser, casser ou poser s'entend selon la matière (terre, sable, gravier, neige, pierre). Un coup donné d'un clic s'entend au moment où l'outil touche.
+- **Coups de hache et de pioche** : joués au moment exact de l'impact du geste (0.0.8.67) : hache dans le bois, bois cassé à la main, pioche dans la pierre, main qui frappe la pierre ou gratte la terre.
+- **Trois volumes de plus** (Paramètres → Son) : musique, effets, ambiance (0 = muet) ; les volumes des menus et des personnages restent. Le choc de pioche et les gouttes des grottes suivent maintenant « effets » et « ambiance ».
+- **D'où viennent les sons** : 86 clips courts (mono, OGG, 517 Ko en tout) découpés dans des enregistrements **tous en CC0** : « Impact Sounds » (Kenney), « Fantozzi's Footsteps » (Fantozzi, OpenGameArt) et douze prises de Joseph Sardin (BigSoundBank). Détails, liens et modifications : assets/sounds/CREDITS.txt, README « Cadre juridique », Paramètres → Licences. Six sons sans bon fichier libre sont fabriqués par le jeu : saut, creuser le sable, le gravier et la neige, poser le sable, gratter la terre.
+- Léger : chaque son a 3 à 6 variantes tirées au hasard, 10 voix au plus à la fois, fichiers chargés au premier usage.
+
+Tests réussis : sons (nouveau, 19 vérifications), licences, animations, settings_files, menu_style, menu_sounds, inventory, smooth_terrain, tree_fall, health, bras, mains, squelette, jour_nuit, prototype, history_resume.
+À tester (à l'oreille) : marcher sur chaque sol, sauter et tomber, creuser et poser chaque matière, abattre un arbre à la hache, creuser à la pioche ; les trois nouveaux volumes ; le Web (premier son joué).
 
 ## 0.0.8.68 — Lien des outils refait
 Publiée, avec tous les tests sur GitHub. Génération inchangée (version 34). Demande de l'utilisateur : « on ne dirait pas que les ficelles accrochent la pierre au bâton ».

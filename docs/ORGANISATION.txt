@@ -176,6 +176,12 @@ Modèle des outils (0.0.8.6 ; lien refait en 0.0.8.68) : scripts/tool_models.gd 
 moitiés fendues passent de chaque côté : les « joues »), la pierre (stone_heads.gd), le lien (tours serrés sous et sur la
 pierre, cordes en X posées sur ses facettes par des rayons, nœud) ; tout en tubes (_tube). Images du menu qui montrent la
 hache : tools/modeles_menus.gd puis sources_blender/menus/generer_images_menus.py (ORBMEKA_IMAGES=ficeler,relier).
+Sons du jeu (0.0.8.69) : scripts/game_sounds.gd : trois bus (Musique, Effets, Ambiance ; volumes dans Paramètres → Son), les
+sons par nom (assets/sounds/effets/<nom>_<n>.ogg, sinon fabriqués en code : MADE), variantes au hasard, 10 voix. world.gd :
+play_sound, step_sound et ground_sound (le sol pour l'oreille), _on_step (player.stepped, au rythme des jambes :
+character_rig.gd footfalls), _on_jump, _on_landed, _terrain_sound (sculpt), _on_strike et strike_sound (coups, à l'impact).
+Origine et licences : assets/sounds/CREDITS.txt (tout en CC0) ; découpe : tools/sons/decouper_sons.py (Python : numpy, scipy,
+soundfile ; les fichiers téléchargés ne sont pas dans le dépôt). Tests : tests/sons_test.gd, tests/licences_test.gd.
 Fiche d'un outil (0.0.8.18, #246) : Inventory.tool_report (étapes notées, conseils, résumé), inventory_ui.gd open_tool_card
 (bouton « Fiche de fabrication » sur la carte de détails). Test : tests/fiche_outil_test.gd.
 scripts/progress_ring.gd (0.0.7.8) : anneau de chargement autour de la croix de visée (abattre, couper, récupérer).

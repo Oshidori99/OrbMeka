@@ -1,0 +1,165 @@
+# OrbMeka 0.0.8.69 : découpe les sons téléchargés (CC0) en clips courts, mono, 32 kHz, OGG Vorbis.
+# Usage : py -I tools/sons/decouper_sons.py <dossier des téléchargements> <dossier de sortie>
+# Sources (toutes en CC0, voir assets/sounds/CREDITS.txt), chacune dans son dossier : kenney/x (Impact Sounds),
+# oga_fantozzi/x (Fantozzi's Footsteps, fichiers .flac), bsb_<numéro>/<numéro>.ogg (BigSoundBank).
+# Modules : numpy, scipy, soundfile.
+import os
+import sys
+from math import gcd
+
+import numpy as np
+import soundfile as sf
+from scipy.signal import resample_poly
+
+SOURCE, OUT = sys.argv[1], sys.argv[2]
+RATE = 32000
+os.makedirs(OUT, exist_ok=True)
+
+
+def load(path):
+    data, rate = sf.read(os.path.join(SOURCE, path), always_2d=True)
+    mono = data.mean(axis=1)
+    if rate != RATE:
+        g = gcd(RATE, rate)
+        mono = resample_poly(mono, RATE // g, rate // g)
+    return mono.astype(np.float64)
+
+
+def envelope(mono, seconds):
+    win = max(1, int(RATE * seconds))
+    return np.sqrt(np.convolve(mono ** 2, np.ones(win) / win, mode="same"))
+
+
+def fade(clip, start=0.003, end=0.03):
+    clip = clip.copy()
+    a = min(len(clip) // 2, int(RATE * start))
+    b = min(len(clip) // 2, int(RATE * end))
+    if a > 0:
+        clip[:a] *= np.linspace(0.0, 1.0, a)
+    if b > 0:
+        clip[-b:] *= np.linspace(1.0, 0.0, b)
+    return clip
+
+
+def level(clip, target):
+    """Met le passage le plus fort (0,1 s) au niveau voulu, sans dépasser 0,95."""
+    env = envelope(clip, min(0.1, len(clip) / RATE))
+    loud = env.max()
+    if loud <= 0:
+        return clip
+    clip = clip * (target / loud)
+    peak = np.abs(clip).max()
+    if peak > 0.95:
+        clip = clip * (0.95 / peak)
+    return clip
+
+
+def trim(mono, limit, quiet=0.008):
+    """Le son sans le silence du début ni la queue trop faible, « limit » secondes au plus."""
+    env = envelope(mono, 0.008)
+    high = env.max()
+    loud = np.flatnonzero(env > high * quiet)
+    if len(loud) == 0:
+        return mono
+    first = max(0, loud[0] - int(RATE * 0.004))
+    last = min(len(mono), loud[-1] + int(RATE * 0.02))
+    return mono[first:min(last, first + int(RATE * limit))]
+
+
+def events(mono, count, before, after, apart, skip_loudest=0, low_part=0.04):
+    """Les « count » événements les plus nets d'une longue prise : autour des sommets du volume, écartés d'au moins
+    « apart » secondes ; chacun de « before » s avant son sommet à « after » s après (moins si le son retombe avant)."""
+    smooth = envelope(mono, 0.04)
+    order = np.argsort(smooth)[::-1]
+    gap = int(RATE * apart)
+    peaks = []
+    taken = np.zeros(len(mono), dtype=bool)
+    for index in order:
+        if smooth[index] < smooth.max() * 0.2:
+            break
+        if taken[index]:
+            continue
+        peaks.append(index)
+        taken[max(0, index - gap):index + gap] = True
+        if len(peaks) >= count + skip_loudest + 6:
+            break
+    peaks = sorted(peaks, key=lambda i: -smooth[i])[skip_loudest:skip_loudest + count]
+    peaks.sort()
+    fine = envelope(mono, 0.008)
+    clips = []
+    for peak in peaks:
+        low = fine[peak] * low_part
+        start = peak
+        floor = max(0, peak - int(RATE * before))
+        while start > floor and fine[start] > low:
+            start -= 1
+        start = max(floor, start - int(RATE * 0.004))
+        end = peak
+        ceiling = min(len(mono), peak + int(RATE * after))
+        quiet_run = 0
+        while end < ceiling:
+            quiet_run = quiet_run + 1 if fine[end] < low else 0
+            if quiet_run > int(RATE * 0.08):
+                break
+            end += 1
+        clips.append((start / RATE, mono[start:end]))
+    return clips
+
+
+made = []
+
+
+def save(name, index, clip, target, fade_out=0.03):
+    clip = level(fade(clip, 0.003, fade_out), target)
+    path = os.path.join(OUT, "%s_%d.ogg" % (name, index))
+    sf.write(path, clip.astype(np.float32), RATE, format="OGG", subtype="VORBIS")
+    made.append((name, index, len(clip) / RATE, os.path.getsize(path)))
+
+
+def whole(name, paths, limit, target, fade_out=0.03):
+    for index, path in enumerate(paths, 1):
+        save(name, index, trim(load(path), limit), target, fade_out)
+
+
+def cut(name, path, count, before, after, apart, target, fade_out=0.04, skip_loudest=0, first_index=1, low_part=0.04):
+    clips = events(load(path), count, before, after, apart, skip_loudest, low_part)
+    for index, (at, clip) in enumerate(clips, first_index):
+        print("   %s_%d : pris à %.2f s de %s" % (name, index, at, path))
+        save(name, index, clip, target, fade_out)
+    return len(clips)
+
+
+K = "kenney/x/"
+F = "oga_fantozzi/x/"
+STEP, HIT, DIG, PUT = 0.14, 0.26, 0.2, 0.18
+# Pas
+whole("pas_herbe", [K + "footstep_grass_%03d.ogg" % i for i in range(5)], 0.45, STEP, 0.08)
+whole("pas_neige", [K + "footstep_snow_%03d.ogg" % i for i in range(5)], 0.4, STEP, 0.06)
+whole("pas_terre", [K + "footstep_carpet_%03d.ogg" % i for i in range(5)], 0.3, STEP, 0.04)
+whole("pas_pierre", [F + "Fantozzi-Stone%s.flac" % s for s in ("L1", "R1", "L2", "R2", "L3", "R3")], 0.35, STEP, 0.05)
+whole("pas_sable", [F + "Fantozzi-Sand%s.flac" % s for s in ("L1", "R1", "L2", "R2", "L3", "R3")], 0.42, STEP, 0.06)
+cut("pas_gravier", "bsb_0510/0510.ogg", 5, 0.08, 0.3, 0.45, STEP, 0.06)
+cut("pas_aiguilles", "bsb_1301/1301.ogg", 5, 0.06, 0.3, 0.6, STEP, 0.06, skip_loudest=2)
+cut("pas_eau", "bsb_0690/0690.ogg", 5, 0.08, 0.42, 0.9, STEP, 0.12, skip_loudest=3, low_part=0.02)
+# Atterrir, plouf
+for index, number in enumerate(("1839", "1840", "1837"), 1):
+    cut("atterrir", "bsb_%s/%s.ogg" % (number, number), 1, 0.05, 0.4, 0.5, HIT, 0.08, first_index=index)
+cut("plouf", "bsb_1519/1519.ogg", 1, 0.05, 1.1, 1.0, HIT, 0.3, low_part=0.008)
+# Terrain
+cut("creuser_terre", "bsb_1305/1305.ogg", 5, 0.15, 0.55, 1.2, DIG, 0.12, skip_loudest=2, low_part=0.01)
+cut("casser_pierre", "bsb_1022/1022.ogg", 5, 0.03, 0.42, 0.6, DIG, 0.1, skip_loudest=1)
+whole("poser_terre", [K + "impactSoft_medium_%03d.ogg" % i for i in range(5)], 0.2, PUT, 0.03)
+whole("poser_pierre", [K + "impactGeneric_light_%03d.ogg" % i for i in range(5)], 0.2, PUT, 0.03)
+# Coups
+cut("coup_hache", "bsb_0536/0536.ogg", 5, 0.03, 0.38, 0.8, HIT, 0.08)
+count = cut("casser_bois", "bsb_1299/1299.ogg", 4, 0.02, 0.28, 0.3, HIT, 0.06)
+cut("casser_bois", "bsb_1300/1300.ogg", 1, 0.02, 0.4, 0.5, HIT, 0.08, first_index=count + 1)
+whole("coup_pioche", [K + "impactMining_%03d.ogg" % i for i in range(5)], 0.55, HIT, 0.15)
+whole("frapper_pierre", [K + "footstep_concrete_%03d.ogg" % i for i in range(5)], 0.12, PUT, 0.02)
+
+total = 0
+last = ""
+for name, index, seconds, size in made:
+    total += size
+    print("%-16s %d  %.2f s  %5d octets" % (name, index, seconds, size))
+print("TOTAL %d fichiers, %d octets" % (len(made), total))

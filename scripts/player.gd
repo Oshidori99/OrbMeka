@@ -7,6 +7,9 @@ signal landed(height: float, water: float)
 # 0.0.8.67 : le moment exact de l'impact d'un coup (hache, pioche, creuser, casser…) : « clip » (son nom dans
 # character_animations.gd), « side » (la main : G ou D). Les sons s'y caleront.
 signal gesture_impact(clip: String, side: String)
+# 0.0.8.69 : un pied se pose (pour le son des pas ; running : en courant), et le moment où l'on saute.
+signal stepped(running_now: bool)
+signal jump_started
 
 const ActionTiming = preload("res://scripts/action_timing.gd")
 
@@ -740,11 +743,18 @@ func _update_rigs(delta: float) -> void:
 		if is_instance_valid(hand_view):
 			shadow_rig.set_strike(hand_view.clock, "G", not two_hands_free())
 		shadow_rig.update(delta, speed, true)
+	# 0.0.8.69 : un pied vient de se poser (au rythme des jambes) : le son du pas, si on marche au sol.
+	var feet: RefCounted = shadow_rig if shadow_rig != null else body_rig
+	if feet != null and feet.footfalls != _footfalls:
+		_footfalls = feet.footfalls
+		if is_on_floor() and not flying and not swimming and speed > 0.5:
+			stepped.emit(running)
 	# 0.0.8.58 : la place du corps suit la hauteur des yeux (se baisser, réglage) et le champ de vision.
 	_place_first_person_body()
 
 # 0.0.8.59 : enjamber : une jambe puis l'autre, d'une fois à la suivante.
 var _step_side := "D"
+var _footfalls := 0
 
 func _play_step() -> void:
 	_step_side = "G" if _step_side == "D" else "D"
@@ -1297,6 +1307,7 @@ func _stay_on_loaded_ground(delta: float) -> void:
 func step_movement(delta: float, direction: Vector2, jump_requested: bool) -> void:
 	if actions.tick_jump(delta, is_on_floor(), jump_requested):
 		velocity.y = jump_speed
+		jump_started.emit()
 	# Integrate both sides of the apex independently, including a mid-step apex.
 	var remaining := delta
 	var vertical_distance := 0.0

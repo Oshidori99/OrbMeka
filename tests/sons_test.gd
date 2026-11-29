@@ -1,0 +1,147 @@
+extends SceneTree
+# 0.0.8.69 (demande de l'utilisateur : les sons du jeu, premier lot) :
+# - trois bus de son (Musique, Effets, Ambiance) et leurs volumes (0 : muet) ;
+# - chaque son a ses variantes (fichiers s'ils existent, sinon fabriquées par le jeu), courtes et pas muettes ;
+# - les pas selon le sol (herbe ou terre, sable, pierre, neige, gravier, aiguilles), au rythme des jambes ;
+# - saut, atterrissage (plouf dans l'eau), terrain creusé, cassé ou posé selon la matière ;
+# - coups de hache et de pioche au moment de l'impact (world._on_strike).
+const Inventory = preload("res://scripts/inventory.gd")
+const GameSounds = preload("res://scripts/game_sounds.gd")
+const SmoothTerrain = preload("res://scripts/smooth_terrain.gd")
+const CharacterModel = preload("res://scripts/character_model.gd")
+const CharacterRig = preload("res://scripts/character_rig.gd")
+const Settings = preload("res://scripts/user_settings.gd")
+var checks := 0
+var failures := 0
+
+func check(ok: bool, label: String) -> void:
+	checks += 1
+	if ok:
+		print("PASS: ", label)
+	else:
+		failures += 1
+		push_error("FAIL: " + label)
+
+func _initialize() -> void:
+	call_deferred("_run")
+
+func frames(count: int) -> void:
+	for index in range(count):
+		await process_frame
+
+func _run() -> void:
+	# --- Bus et volumes ---
+	GameSounds.set_volumes(60.0, 80.0, 0.0)
+	check(GameSounds.BUSES.all(func(bus: String) -> bool: return AudioServer.get_bus_index(bus) > 0), "three sound buses: music, effects, ambience")
+	check(absf(GameSounds.volume_of("Musique") - 60.0) < 0.5 and absf(GameSounds.volume_of("Effets") - 80.0) < 0.5 and GameSounds.volume_of("Ambiance") == 0.0 and AudioServer.is_bus_mute(AudioServer.get_bus_index("Ambiance")), "each bus has its volume; 0 mutes it")
+	GameSounds.set_volumes(60.0, 80.0, 70.0)
+	check(not AudioServer.is_bus_mute(AudioServer.get_bus_index("Ambiance")) and AudioServer.bus_count == 4, "set again: still three buses, none muted")
+	check(["music_volume", "effects_volume", "ambience_volume"].all(func(key: String) -> bool: return Settings.GENERAL_KEYS.has(key)), "the three volumes are general settings")
+	# --- Les sons ---
+	var needed := ["pas_herbe", "pas_terre", "pas_sable", "pas_pierre", "pas_neige", "pas_gravier", "pas_aiguilles", "pas_eau", "saut", "atterrir", "plouf", "creuser_terre", "creuser_sable", "creuser_gravier", "creuser_neige", "casser_pierre", "poser_terre", "poser_sable", "poser_pierre", "coup_hache", "casser_bois", "coup_pioche", "frapper_pierre", "gratter_terre"]
+	check(needed.all(func(sound: String) -> bool: return GameSounds.has(sound)), "every sound of this lot exists (%d)" % needed.size())
+	var sound_ok := true
+	var total_bytes := 0
+	for sound: String in needed:
+		var list: Array = GameSounds.variants(sound)
+		sound_ok = sound_ok and list.size() >= (1 if GameSounds.from_files(sound) else 2)
+		for stream: AudioStream in list:
+			var seconds := stream.get_length()
+			sound_ok = sound_ok and seconds > 0.03 and seconds < 1.5
+			if stream is AudioStreamWAV:
+				var wav := stream as AudioStreamWAV
+				total_bytes += wav.data.size()
+				var loudest := 0
+				for index in range(0, wav.data.size(), 2):
+					loudest = maxi(loudest, absi(wav.data.decode_s16(index)))
+				sound_ok = sound_ok and loudest > 3000 and loudest <= 32767
+		if not GameSounds.from_files(sound) and list.size() >= 2:
+			sound_ok = sound_ok and (list[0] as AudioStreamWAV).data != (list[1] as AudioStreamWAV).data
+	check(sound_ok, "each sound has several short variants, never silent, different from one another")
+	check(total_bytes < 1500000, "made sounds stay light in memory (%d KB)" % (total_bytes / 1024))
+	check(not GameSounds.has("oiseau") and GameSounds.variants("oiseau").is_empty(), "an unknown sound: nothing")
+	# Les sons venus de fichiers (CC0, assets/sounds/CREDITS.txt) : courts, mono, légers ; les autres restent fabriqués.
+	var recorded := needed.filter(func(sound: String) -> bool: return GameSounds.from_files(sound))
+	var made_here := needed.filter(func(sound: String) -> bool: return not GameSounds.from_files(sound))
+	var files_ok := true
+	var files_bytes := 0
+	var files_count := 0
+	for file in DirAccess.get_files_at(GameSounds.FOLDER):
+		if not file.ends_with(".ogg"):
+			continue
+		files_count += 1
+		files_bytes += FileAccess.get_file_as_bytes(GameSounds.FOLDER + file).size()
+		var stream: AudioStreamOggVorbis = load(GameSounds.FOLDER + file)
+		files_ok = files_ok and stream != null and stream.get_length() > 0.04 and stream.get_length() < 1.3 and not stream.loop and needed.has(file.get_basename().rsplit("_", true, 1)[0])
+	check(recorded.size() >= 17 and ["pas_herbe", "pas_pierre", "pas_eau", "coup_hache", "coup_pioche", "creuser_terre", "casser_pierre"].all(func(sound: String) -> bool: return recorded.has(sound)) and made_here.has("saut"), "%d sounds come from recordings, %d are made by the game (%s)" % [recorded.size(), made_here.size(), ", ".join(made_here)])
+	check(files_ok and files_count >= 80 and files_bytes < 1000000, "%d sound files: short, not looping, light (%d KB in all)" % [files_count, files_bytes / 1024])
+	# --- Les pas au rythme des jambes ---
+	var model := CharacterModel.build("boy14", "light")
+	root.add_child(model)
+	var rig: RefCounted = CharacterRig.new()
+	rig.setup(model)
+	for step in range(60):
+		rig.update(1.0 / 60.0, 0.0)
+	var still: int = rig.footfalls
+	for step in range(120):
+		rig.update(1.0 / 60.0, 4.0)
+	check(still == 0 and rig.footfalls >= 5 and rig.footfalls <= 9, "feet land while walking only (%d in 2 s at 4 m/s)" % rig.footfalls)
+	model.queue_free()
+	# --- Dans le jeu ---
+	var world: Node3D = load("res://scenes/world.tscn").instantiate()
+	root.add_child(world)
+	await frames(60)
+	world.player.set_physics_process(false)
+	var heard: Array = world.sounds.played
+	check(world.sounds != null and world.sounds.get_child_count() == GameSounds.VOICES, "the world has its sounds (%d voices)" % GameSounds.VOICES)
+	var by_ground := {SmoothTerrain.SAND: "pas_sable", SmoothTerrain.STONE: "pas_pierre", SmoothTerrain.DARK_STONE: "pas_pierre", SmoothTerrain.SNOW: "pas_neige", SmoothTerrain.GRAVEL: "pas_gravier", SmoothTerrain.NEEDLES: "pas_aiguilles", SmoothTerrain.CLAY: "pas_terre"}
+	var steps_ok := true
+	for kind: int in by_ground:
+		world.test_ground_kind = func() -> int: return kind
+		steps_ok = steps_ok and world.step_sound() == by_ground[kind]
+	world.test_ground_kind = func() -> int: return -1
+	steps_ok = steps_ok and world.step_sound() in ["pas_herbe", "pas_terre"]
+	check(steps_ok, "steps by ground: sand, stone, snow, gravel, needles, earth, grass")
+	world.test_ground_kind = func() -> int: return SmoothTerrain.SAND
+	heard.clear()
+	world.player.stepped.emit(false)
+	world.player.jump_started.emit()
+	check(heard == ["pas_sable", "saut"], "a step and a jump are heard (%s)" % str(heard))
+	heard.clear()
+	world._on_landed(0.1, 0.0)
+	var small: Array = heard.duplicate()
+	world._on_landed(2.5, 0.0)
+	world._on_landed(1.0, 1.2)
+	check(small.is_empty() and heard == ["atterrir", "pas_sable", "plouf"], "landing: nothing for a small step, a thud from higher, a splash in water (%s)" % str(heard))
+	world.test_ground_kind = Callable()
+	# Terrain creusé, cassé, posé.
+	heard.clear()
+	var here: Vector3 = world.player.global_position
+	world._terrain_sound(false, SmoothTerrain.STONE, here)
+	world._terrain_sound(false, SmoothTerrain.SAND, here)
+	world._terrain_sound(false, SmoothTerrain.GRAVEL, here)
+	world._terrain_sound(false, SmoothTerrain.CLAY, here)
+	world._terrain_sound(true, SmoothTerrain.SAND, here)
+	world._terrain_sound(true, SmoothTerrain.STONE, here)
+	world._terrain_sound(true, SmoothTerrain.CLAY, here)
+	check(heard == ["casser_pierre", "creuser_sable", "creuser_gravier", "creuser_terre", "poser_sable", "poser_pierre", "poser_terre"], "digging, breaking and placing sound like their matter")
+	# Coups : au moment de l'impact.
+	check(world.strike_sound("coup_hache", "bois") == "coup_hache" and world.strike_sound("casser_main", "bois") == "casser_bois" and world.strike_sound("coup_pioche", "pierre") == "coup_pioche" and world.strike_sound("creuser_main", "pierre") == "frapper_pierre" and world.strike_sound("creuser_main", "terre") == "gratter_terre", "each strike has its sound (axe, hands on wood, pickaxe, hands on stone or earth)")
+	heard.clear()
+	var time := 0.0
+	var done := false
+	while not done and time < 5.0:
+		time += 1.0 / 60.0
+		done = world._strike_progress(time - 1.0 / 60.0, time, 2.6, true, here)[0]
+	check(done and heard == ["casser_bois", "casser_bois", "casser_bois"], "breaking wood by hand, 3 strikes: 3 sounds, one per impact (%s)" % str(heard))
+	heard.clear()
+	time = 0.0
+	done = false
+	while not done and time < 5.0:
+		time += 1.0 / 60.0
+		done = world._strike_progress(time - 1.0 / 60.0, time, 1.5, false, here, Color.GRAY, true)[0]
+	check(done and heard.size() >= 2 and heard.all(func(sound: String) -> bool: return sound == "frapper_pierre"), "hitting stone: a knock at each impact, the last one left to the breaking sound (%d)" % heard.size())
+	world.queue_free()
+	await frames(2)
+	print("RESULT: %d sounds checks, %d failures" % [checks, failures])
+	quit(0 if failures == 0 else 1)

@@ -147,6 +147,11 @@ func _ready() -> void:
 	# 0.0.8 (#171) : vie relue (ancien monde : pleine), dégâts de chute.
 	health.load_value(saved_player.get("vie"))
 	player.landed.connect(_on_landed)
+	# 0.0.8.69 : les sons du jeu : pas (au rythme des jambes), saut, atterrissage, terrain, coups.
+	sounds = GameSounds.new()
+	add_child(sounds)
+	player.stepped.connect(_on_step)
+	player.jump_started.connect(_on_jump)
 	saved_at = player.position
 	# 0.0.7.2 : inventaire relu (ancien monde : vide, sans erreur), dans le mode de jeu du monde.
 	inventory.mode = game_mode
@@ -2101,7 +2106,7 @@ var sliding_trees: Array = []
 const GestureClock = preload("res://scripts/gesture_clock.gd")
 const CHIP_WOOD := Color("#c9a36b")
 
-func _strike_progress(before: float, now: float, seconds: float, wood: bool, at: Vector3, chips: Color = CHIP_WOOD) -> Array:
+func _strike_progress(before: float, now: float, seconds: float, wood: bool, at: Vector3, chips: Color = CHIP_WOOD, stone: bool = false) -> Array:
 	var can_swing: bool = is_instance_valid(player) and player.has_method("strike_clip")
 	var clip: String = player.strike_clip(wood) if can_swing else ("casser_main" if wood else "creuser_main")
 	var plan: Dictionary = GestureClock.plan(clip, seconds)
@@ -2110,13 +2115,85 @@ func _strike_progress(before: float, now: float, seconds: float, wood: bool, at:
 	if can_swing:
 		player.swing(clip, now, plan.first, plan.period)
 	if done > had:
-		_on_strike(clip, at, chips, done >= int(plan.count))
+		_on_strike(clip, at, chips, done >= int(plan.count), "bois" if wood else ("pierre" if stone else "terre"))
 	return [done >= int(plan.count), float(done) / float(plan.count)]
 
-# Un coup vient de toucher (clip : le coup ; at : le point visé ; last : le dernier, le travail est fait) : des éclats.
-# Le son du coup se calera ici (ou sur player.gesture_impact, envoyé au même moment par le geste).
-func _on_strike(_clip: String, at: Vector3, chips: Color, _last: bool) -> void:
+# Un coup vient de toucher (clip : le coup ; at : le point visé ; last : le dernier, le travail est fait ; matter : ce
+# qu'il touche : bois, pierre ou terre) : des éclats, et le son du coup (0.0.8.69), au moment exact de l'impact.
+func _on_strike(clip: String, at: Vector3, chips: Color, last: bool, matter: String = "bois") -> void:
 	_debris(at, chips, 6)
+	# Le dernier coup dans le sol : c'est le son du terrain qui cède qu'on entend (sculpt).
+	if matter != "bois" and last:
+		return
+	play_sound(strike_sound(clip, matter), at)
+
+# Le son d'un coup selon l'outil (clip) et ce qu'il touche.
+static func strike_sound(clip: String, matter: String) -> String:
+	match matter:
+		"bois":
+			return "casser_bois" if clip == "casser_main" else "coup_hache"
+		"pierre":
+			return "coup_pioche" if clip == "coup_pioche" else "frapper_pierre"
+	return "coup_pioche" if clip == "coup_pioche" else "gratter_terre"
+
+# --- 0.0.8.69 (demande de l'utilisateur) : les sons du jeu (game_sounds.gd) ---
+const GameSounds = preload("res://scripts/game_sounds.gd")
+var sounds: Node
+
+func play_sound(sound: String, at: Vector3, volume_db: float = 0.0, delay: float = 0.0) -> void:
+	if is_instance_valid(sounds):
+		sounds.play(sound, at, volume_db, delay)
+
+# Le sol pour l'oreille : herbe, terre, sable, pierre, neige, gravier, aiguilles (kind : la matière ; at : l'endroit).
+func ground_sound(kind: int, at: Vector3) -> String:
+	match kind:
+		SmoothTerrain.SAND:
+			return "sable"
+		SmoothTerrain.SNOW:
+			return "neige"
+		SmoothTerrain.GRAVEL:
+			return "gravier"
+		SmoothTerrain.NEEDLES:
+			return "aiguilles"
+		SmoothTerrain.STONE, SmoothTerrain.DARK_STONE, SmoothTerrain.MOTHER_ROCK, SmoothTerrain.LIMESTONE, SmoothTerrain.COAL, SmoothTerrain.FLINT:
+			return "pierre"
+		SmoothTerrain.CLAY, SmoothTerrain.MUD:
+			return "terre"
+	return "terre" if _grass_skipped(at) else "herbe"
+
+# Le son d'un pas là où est le joueur : dans l'eau, sur un rocher, sinon selon le sol.
+func step_sound() -> String:
+	if player.water_depth() > 0.05:
+		return "pas_eau"
+	for index in range(player.get_slide_collision_count()):
+		var under: Object = player.get_slide_collision(index).get_collider()
+		if under is Node and ((under as Node).is_in_group("rocks") or (under as Node).is_in_group("pebbles")):
+			return "pas_pierre"
+	return "pas_" + ground_sound(ground_kind_under(player.global_position + Vector3.UP * 0.3), player.global_position)
+
+func _on_step(running_now: bool) -> void:
+	play_sound(step_sound(), player.global_position, -5.0 if running_now else -9.0)
+
+func _on_jump() -> void:
+	play_sound("saut", player.global_position, -8.0)
+
+# Le terrain creusé, cassé (add false) ou posé (add true) : son selon la matière. Un coup déclenché par un clic :
+# entendu au moment où l'outil touche (un instant après le clic).
+func _terrain_sound(add: bool, kind: int, at: Vector3) -> void:
+	var matter := ground_sound(kind, at)
+	var sound := ""
+	if add:
+		sound = "poser_sable" if matter in ["sable", "neige"] else ("poser_pierre" if matter in ["pierre", "gravier"] else "poser_terre")
+	elif matter == "pierre":
+		sound = "casser_pierre"
+	else:
+		sound = "creuser_" + (matter if matter in ["sable", "gravier", "neige"] else "terre")
+	var delay := 0.0
+	if not add and is_instance_valid(player) and is_instance_valid(player.hand_view):
+		var clock: RefCounted = player.hand_view.clock
+		if clock.phase == GestureClock.FRAPPE and not clock.driven():
+			delay = GestureClock.LEAD
+	play_sound(sound, at, 0.0, delay)
 
 func step_chop(delta: float, holding: bool) -> bool:
 	if not holding or not is_instance_valid(player):
@@ -5605,7 +5682,7 @@ func step_dig(delta: float, holding: bool, aimed: Dictionary = {}) -> bool:
 		dig_time = 0.0
 	dig_time += delta
 	# 0.0.8.67 : en coups (pioche, ou la main qui gratte) ; même durée qu'avant.
-	var strikes := _strike_progress(dig_time - delta, dig_time, seconds, false, hit.position, Color("#6f6b66") if plan.stone else Color("#6b4a2e"))
+	var strikes := _strike_progress(dig_time - delta, dig_time, seconds, false, hit.position, Color("#6f6b66") if plan.stone else Color("#6b4a2e"), plan.stone)
 	if seconds > RING_FROM_SECONDS:
 		show_ring(maxf(strikes[1], RING_START))
 	if not strikes[0]:
@@ -5710,7 +5787,14 @@ func sculpt(hit: Dictionary, add: bool, kind: int = SmoothTerrain.DIRT, cells: i
 	if not add and game_mode == Inventory.SURVIVAL:
 		for point: Vector3i in updates:
 			dug.append([point, terrain.materials.get(point, terrain.natural_kind(point))])
+	# 0.0.8.69 : le son du geste, selon la matière creusée (celle d'avant) ou posée.
+	var heard := kind
+	if not add and not updates.is_empty():
+		var first_point: Vector3i = updates.keys()[0]
+		heard = terrain.materials.get(first_point, terrain.natural_kind(first_point))
 	var done := _apply_terrain(updates)
+	if done:
+		_terrain_sound(add, heard, hit.position)
 	if done and not dug.is_empty():
 		_throw_behind(dug)
 	return done
@@ -6061,6 +6145,12 @@ func _create_health_hud(layer: CanvasLayer) -> void:
 	health_bar.visible = survival()
 
 func _on_landed(height: float, water: float) -> void:
+	# 0.0.8.69 : le son : un plouf dans l'eau, sinon un choc sourd, plus fort de plus haut (rien pour une petite marche).
+	if water > 0.3:
+		play_sound("plouf", player.global_position, clampf(-10.0 + height * 2.0, -10.0, 0.0))
+	elif height > 0.3:
+		play_sound("atterrir", player.global_position, clampf(-12.0 + height * 3.0, -12.0, 0.0))
+		play_sound(step_sound(), player.global_position, -6.0)
 	if fall_ignored:
 		fall_ignored = false
 		return
@@ -8470,6 +8560,7 @@ func _impact_sound(at: Vector3) -> void:
 	player_3d.stream = _impact_stream
 	player_3d.pitch_scale = randf_range(0.9, 1.1)
 	player_3d.volume_db = -6.0
+	player_3d.bus = "Effets"
 	add_child(player_3d)
 	player_3d.global_position = at
 	player_3d.finished.connect(player_3d.queue_free)
@@ -9031,6 +9122,7 @@ func _drip_sound(at: Vector3) -> void:
 	drip.stream = _drip_stream
 	drip.pitch_scale = randf_range(0.8, 1.25)
 	drip.volume_db = randf_range(-16.0, -9.0)
+	drip.bus = "Ambiance"
 	add_child(drip)
 	drip.global_position = at
 	drip.finished.connect(drip.queue_free)

@@ -22,6 +22,14 @@ func _run() -> void:
 	var summary := Licences.summary()
 	check(summary.contains("Godot Engine contributors") and summary.contains("Permission is hereby granted") and summary.contains("THE SOFTWARE IS PROVIDED \"AS IS\""), "Godot MIT notice in full")
 	check(summary.contains("IgnasD") and summary.contains("AntumDeluge") and summary.contains("Joseph Sardin") and summary.contains("CC0"), "CC0 sounds credited")
+	# 0.0.8.69 : les sons du jeu (pas, terrain, coups) : chaque fichier de assets/sounds/effets/ a sa source dans CREDITS.txt.
+	var credits := FileAccess.get_file_as_string("res://assets/sounds/CREDITS.txt")
+	var uncredited := []
+	for file in DirAccess.get_files_at("res://assets/sounds/effets/"):
+		if file.ends_with(".ogg") and not credits.contains(file.get_basename().rsplit("_", true, 1)[0] + "_"):
+			uncredited.append(file)
+	check(summary.contains("Kenney") and summary.contains("Fantozzi") and credits.contains("kenney.nl/assets/impact-sounds") and credits.contains("bigsoundbank.com") and credits.contains("creativecommons.org/publicdomain/zero/1.0") and uncredited.is_empty(), "game sounds credited, all CC0, every file listed (%s)" % str(uncredited))
+	check(not credits.to_lower().contains("by-nc") and not credits.to_lower().contains("by-sa") and not credits.to_lower().contains("noncommercial"), "no NC or SA sound")
 	check(summary.contains("FreeType") and summary.count("\n· ") >= 20, "Godot components listed")
 	# Le fichier livré avec le jeu doit suivre le texte du jeu : sinon, le refaire (voir scripts/licences.gd).
 	var file_text := FileAccess.get_file_as_string("res://docs/LICENCES.txt")
