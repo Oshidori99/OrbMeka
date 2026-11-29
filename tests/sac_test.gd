@@ -106,9 +106,9 @@ func _run() -> void:
 	# Demande de l'utilisateur : tresser deux fois plus vite avec un éclat tranchant sur soi.
 	var braid := Inventory.new()
 	braid.set_mode(Inventory.SURVIVAL)
-	check(is_equal_approx(Rules.braid_seconds(false), 3.0), "braiding: 3 s without a flake")
+	check(is_equal_approx(Rules.braid_seconds(false), 2.0), "braiding: 2 s without a flake (0.0.8.66)")
 	braid.put("bar", Inventory.POCKETS[0], pile("eclat_silex", [{"poids": 40.0}]))
-	check(is_equal_approx(Rules.braid_seconds(true), 1.5) and Rules.has_flake(braid), "with a sharp flake chosen (offered, 0.0.8.24): 1.5 s")
+	check(is_equal_approx(Rules.braid_seconds(true), 1.0) and Rules.has_flake(braid), "with a sharp flake chosen (offered, 0.0.8.24): 1 s")
 	check(not Carnet.node("cordelette").is_empty() and Carnet.node("sac").parent == "cordelette" and Carnet.node("cordelette").parent == "eclat", "Carnet de route: Éclat → Cordelette → Sac en filet")
 	# --- 0.0.8.25 (choix de l'utilisateur) : changer de mode garde le même inventaire, rangé selon les règles ---
 	var both := Inventory.new()
@@ -206,7 +206,7 @@ func _run() -> void:
 	ui.choose_action("nouer")
 	var nets: Array = Rules.more_choices(items, "filet")
 	var straps: Array = Rules.more_choices(items, "bretelle")
-	check(nets.size() == 1 and straps.size() == 1, "Nouer: 4 cords for the mesh, 1 for the strap")
+	check(nets.size() == 1 and straps.size() == 1, "Nouer: 3 cords for the mesh, 1 for the strap (0.0.8.66)")
 	if not nets.is_empty() and not straps.is_empty():
 		ui.pick("filet", nets[0])
 		ui.pick("bretelle", straps[0])
@@ -217,7 +217,9 @@ func _run() -> void:
 	ui.holding = true
 	for i in range(int(Rules.ROW_SECONDS * Inventory.BAG_ROWS.y / 0.1) + 2):
 		ui.step_knot(0.1)
-	check(items.bag_worn(0) and int(items.bag(0).get("rangees", 0)) == 10 and Rules.owned(items, "cordelette_lin") == 0, "held long enough: 10 rows, the bag is on the shoulder, the 5 cords used")
+	check(items.bag_worn(0) and int(items.bag(0).get("rangees", 0)) == 10 and Rules.owned(items, "cordelette_lin") == 1, "held long enough: 10 rows, the bag is on the shoulder, 4 of the 5 cords used (0.0.8.66)")
+	# La cordelette qui reste (5 tressées, 4 nouées) : retirée, la suite du test garde ses cases libres.
+	Rules.take_count(items, "cordelette_lin", 1, false)
 	check(ui.slots.filter(func(s): return s.visible).size() == 10, "the crafting screen shows the bag's slots too")
 	world.close_crafting(false)
 	await process_frame

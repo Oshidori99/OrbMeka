@@ -66,7 +66,7 @@ func _run() -> void:
 	creative_aids.select(0)
 	check(creative_aids.use_held(1) and Inventory.count(creative_aids.item("bar", 0)) == 99, "creative: a real pile of 99, still 99 after use")
 	check(is_equal_approx(Rules.turn_seconds(true), Rules.TURN_SECONDS * 0.5) and is_equal_approx(Rules.turn_seconds(false), Rules.TURN_SECONDS), "tying with a navette: twice as fast")
-	check(Rules.KNAP_HITS == {3: 13, 4: 15, 5: 20} and Rules.FLAKE_HITS == 8 and Rules.BRAID_FIBERS == 3 and Rules.BRAID_SECONDS == 3.0, "0.0.8.8: 13, 15 or 20 hits (8 for a sharp flake); 3 fibres in 3 s")
+	check(Rules.KNAP_HITS == {3: 13, 4: 15, 5: 20} and Rules.FLAKE_HITS == 8 and Rules.BRAID_FIBERS == 3 and Rules.BRAID_SECONDS == 2.0, "0.0.8.8: 13, 15 or 20 hits (8 for a sharp flake); 3 fibres in 2 s (0.0.8.66)")
 	check(is_equal_approx(Inventory.instance_volume("fibre_lin", {}), 0.01), "a fibre: 10 ml")
 	# Tresser : fibres prises dans les mains et les poches.
 	var inv := survival()

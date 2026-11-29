@@ -1065,6 +1065,9 @@ func _on_slot(button: int, area: String, index: int) -> void:
 
 func _slot_click(button: int, area: String, index: int) -> void:
 	if not inventory.usable(area, index):
+		# 0.0.8.66 (demande de l'utilisateur) : dire pourquoi rien ne se passe.
+		if not cursor_item.is_empty() or not inventory.item(area, index).is_empty():
+			_say(_locked_text(area, index))
 		return
 	var real: bool = Input.is_mouse_button_pressed(button)
 	if button == MOUSE_BUTTON_RIGHT:
@@ -1114,6 +1117,9 @@ func _put_cursor(area: String, index: int) -> void:
 	if rest == before:
 		_say_refusal(before)
 		return
+	# 0.0.8.66 (demande de l'utilisateur) : une partie seulement est passée : dire combien restent en main, et pourquoi.
+	if not rest.is_empty() and Inventory.same_kind(rest, before) and Inventory.count(rest) < Inventory.count(before):
+		_say("%d restent sous la souris : %s" % [Inventory.count(rest), _refusal_text(rest)])
 	cursor_item = rest
 	if rest.is_empty():
 		cursor_from = []
@@ -1121,18 +1127,32 @@ func _put_cursor(area: String, index: int) -> void:
 		cursor_from = [area, index]
 	_show_cursor()
 
-# 0.0.7.19 : dit pourquoi (poids, volume ou nombre).
+# 0.0.7.19 : dit pourquoi (poids, volume ou nombre). 0.0.8.66 : le texte seul (aussi pour une partie refusée).
 func _say_refusal(value: Dictionary) -> void:
+	_say(_refusal_text(value))
+
+func _refusal_text(value: Dictionary) -> String:
 	match inventory.last_refusal:
 		# 0.0.8.21 (#207) : terre, sable… et fibres passent entre les mailles du sac.
 		"mailles":
-			_say("%s passe entre les mailles du sac : gardez-le en main ou en poche." % Inventory.item_name(value))
+			return "%s passe entre les mailles du sac : gardez-le en main ou en poche." % Inventory.item_name(value)
 		"encombrant":
-			_say("Trop encombrant ici : 1,5 L par main, 3 L à deux mains, 0,5 L dans les poches.")
+			return "Trop encombrant ici : 1,5 L par main, 3 L à deux mains, 0,5 L dans les poches."
 		"nombre":
-			_say(Inventory.count_rule(value))
-		_:
-			_say("Trop lourd ici : 2,5 kg par case de main, 5 kg à deux (plus lourd : à couper), 1 kg dans les poches.")
+			return Inventory.count_rule(value)
+		"lourd":
+			return "Trop lourd ici : 2,5 kg par case de main, 5 kg à deux (plus lourd : à couper), 1 kg dans les poches."
+	return "Pas de place pour %s dans cette case." % Inventory.item_name(value).to_lower()
+
+# 0.0.8.66 : pourquoi une case ne sert pas (Survie).
+func _locked_text(area: String, index: int) -> String:
+	if area == "sac" or (area == "bar" and index in Inventory.POCKETS and inventory.bag2_in_bar()):
+		return "Ces cases sont celles du 2e sac : portez un 2e sac en filet pour les utiliser."
+	if area == "bar" and index in Inventory.BAG:
+		return "Ces cases sont celles du sac : portez un sac en filet (Équipement) pour les utiliser."
+	if area == "sol":
+		return "Ouvrez un sac posé au sol (O + V) pour utiliser ces cases."
+	return "Cette case n'est pas disponible ici."
 
 # --- 0.0.7.31 : glisser l'objet tenu sur plusieurs cases ---
 var drag_button := 0
@@ -1190,6 +1210,7 @@ func _share(places: Array) -> void:
 			if inventory.item(place[0], place[1]).is_empty():
 				inventory.put(place[0], place[1], cursor_item.duplicate(true))
 		return
+	inventory.last_refusal = ""
 	var each := maxi(Inventory.count(cursor_item) / places.size(), 1)
 	for place in places:
 		if cursor_item.is_empty():
@@ -1199,6 +1220,8 @@ func _share(places: Array) -> void:
 		cursor_item = _join(parts[1], rest)
 	if cursor_item.is_empty():
 		cursor_from = []
+	elif not inventory.last_refusal.is_empty():
+		_say("%d restent sous la souris : %s" % [Inventory.count(cursor_item), _refusal_text(cursor_item)])
 	_show_cursor()
 
 # Un seul objet de ce qu'on tient (le dernier pris) dans la case ; un objet illimité : une copie dans une case vide.
@@ -1312,6 +1335,7 @@ func _drop_cursor() -> void:
 				cursor_item = {}
 		# Ce qui ne tient plus nulle part est posé au sol (world.drop_items), jamais perdu.
 		if not cursor_item.is_empty():
+			_say("Plus de place : %d %s posé%s au sol." % [Inventory.count(cursor_item), Inventory.item_name(cursor_item).to_lower(), "s" if Inventory.count(cursor_item) > 1 else ""])
 			overflow.emit(cursor_item)
 	elif not cursor_from.is_empty() and inventory.item(cursor_from[0], cursor_from[1]).is_empty():
 		inventory.put(cursor_from[0], cursor_from[1], cursor_item)
