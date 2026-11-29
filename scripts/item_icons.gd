@@ -593,17 +593,20 @@ static func _tool(axe: bool, bound: bool, stone: int) -> Image:
 	var low := Vector2(SIZE * 0.2, SIZE * 0.88)
 	var high := Vector2(SIZE * 0.66, SIZE * 0.22)
 	_shadow(image, Vector2(SIZE * 0.5, SIZE * 0.9), Vector2(SIZE * 0.32, SIZE * 0.04))
+	var along := (high - low).normalized()
+	# 0.0.8.68 : le haut du manche dépasse au-dessus de la tête (comme le modèle, tool_models.gd).
+	var tip := high + along * SIZE * 0.03
 	for y in range(SIZE):
 		for x in range(SIZE):
 			var at := Vector2(x + 0.5, y + 0.5)
-			var stick := _segment_distance(at, low, high)
+			var stick := _segment_distance(at, low, tip)
 			if stick < SIZE * 0.045:
 				var shade := Color("#7a5634") * (1.1 - 0.4 * stick / (SIZE * 0.045))
 				shade.a = 1.0
 				image.set_pixel(x, y, shade.clamp())
-	# Tête, en travers du haut du manche.
-	var across := (high - low).normalized().orthogonal()
-	var center := high + (high - low).normalized() * SIZE * 0.02
+	# Tête, en travers du manche, sous son bout.
+	var across := along.orthogonal()
+	var center := high - along * SIZE * 0.11
 	for y in range(SIZE):
 		for x in range(SIZE):
 			var local := Vector2(x + 0.5, y + 0.5) - center
@@ -617,15 +620,26 @@ static func _tool(axe: bool, bound: bool, stone: int) -> Image:
 			if inside:
 				var facet := 0.85 + 0.25 * _hash(floori((u + 1.0) * 4.0), floori((v + 1.0) * 3.0), 17)
 				image.set_pixel(x, y, Color(base.r * facet, base.g * facet, base.b * facet).clamp())
-	# Tours du lien sous la tête.
+	# Le lien (0.0.8.68) : des tours serrés sous la tête et un au-dessus, et deux cordes en X par-dessus la pierre.
 	if bound:
-		for turn in range(3):
-			var spot := high - (high - low).normalized() * SIZE * (0.08 + turn * 0.04)
+		var cord := Color("#c2b27c")
+		for offset: float in [0.215, 0.25, 0.285, -0.005]:
+			var spot := high - along * SIZE * offset
 			for y in range(SIZE):
 				for x in range(SIZE):
 					var local := Vector2(x + 0.5, y + 0.5) - spot
-					if absf(local.dot((high - low).normalized())) < SIZE * 0.012 and absf(local.dot(across)) < SIZE * 0.06:
-						image.set_pixel(x, y, Color("#c2b27c"))
+					if absf(local.dot(along)) < SIZE * 0.012 and absf(local.dot(across)) < SIZE * 0.06:
+						image.set_pixel(x, y, cord)
+		for lean: float in [1.0, -1.0]:
+			var from := center - along * SIZE * 0.09 - across * lean * SIZE * 0.055
+			var to := center + along * SIZE * 0.09 + across * lean * SIZE * 0.055
+			for y in range(SIZE):
+				for x in range(SIZE):
+					var gap := _segment_distance(Vector2(x + 0.5, y + 0.5), from, to)
+					if gap < SIZE * 0.013:
+						var shade := cord * (1.05 - 0.25 * gap / (SIZE * 0.013)) if lean > 0.0 else cord * (0.92 - 0.2 * gap / (SIZE * 0.013))
+						shade.a = 1.0
+						image.set_pixel(x, y, shade.clamp())
 	return image
 
 # 0.0.8.5 (#213) : ficelle : un petit écheveau serré (trois tours), plus fin que la liane.

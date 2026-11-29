@@ -1288,10 +1288,11 @@ def img_ficeler(skin=None):
     tool = import_model("hache_ficelee_0")
     tool.rotation_euler = Euler((math.radians(-14.0), math.radians(-24.0), 0.0))
     tool["cadre_axe"] = 2
-    tool["cadre_min"] = 0.43
+    # 0.0.8.68 : le lien refait (tours sous et sur la pierre, cordes en X, nœud sous la pierre du côté opposé au tranchant).
+    tool["cadre_min"] = 0.33
     bind = lin(COLORS["liens"][1])
-    start = Vector((0.006, -0.012, 0.478))
-    end_cord = tube("Bout", curve_points(start, Vector((0.032, -0.05, 0.432)), Vector((0.016, -0.01, 0.0)), 14, 0.0008, 4), 0.0022, 0.002, sides=8)
+    start = Vector((-0.021, -0.003, 0.391))
+    end_cord = tube("Bout", curve_points(start, Vector((-0.052, -0.045, 0.338)), Vector((-0.014, -0.012, 0.0)), 14, 0.0008, 4), 0.0026, 0.0022, sides=8)
     end_cord.parent = tool
     assign(end_cord, noisy("Ficelle", tuple(c * 0.78 for c in bind), bind, scale=300.0, roughness=0.9, bump=0.2))
 
@@ -1471,13 +1472,14 @@ def img_relier(skin=None):
     tool = import_model("hache_ficelee_0")
     tool.rotation_euler = Euler((math.radians(-14.0), math.radians(-24.0), 0.0))
     tool["cadre_axe"] = 2
-    tool["cadre_min"] = 0.43
+    # 0.0.8.68 : le lien refait (tours sous et sur la pierre, cordes en X, nœud sous la pierre du côté opposé au tranchant).
+    tool["cadre_min"] = 0.33
     bind = lin(COLORS["liens"][1])
-    start = Vector((0.006, -0.012, 0.478))
-    end_cord = tube("Bout", curve_points(start, Vector((0.032, -0.05, 0.432)), Vector((0.016, -0.01, 0.0)), 14, 0.0008, 4), 0.0022, 0.002, sides=8)
+    start = Vector((-0.021, -0.003, 0.391))
+    end_cord = tube("Bout", curve_points(start, Vector((-0.052, -0.045, 0.338)), Vector((-0.014, -0.012, 0.0)), 14, 0.0008, 4), 0.0026, 0.0022, sides=8)
     end_cord.parent = tool
     assign(end_cord, noisy("Ficelle", tuple(c * 0.78 for c in bind), bind, scale=300.0, roughness=0.9, bump=0.2))
-    for part in round_arrow("Fleche_ronde", (0.0, 0.0, 0.432), (0.0, 0.25, 1.0), 0.058, 120.0, 300.0, 0.0085):
+    for part in round_arrow("Fleche_ronde", (0.0, 0.0, 0.402), (0.0, 0.25, 1.0), 0.058, 120.0, 300.0, 0.0085):
         part.parent = tool
 
 
