@@ -4,6 +4,7 @@ extends SceneTree
 # 0.0.7.12 : couper SEULEMENT la pièce visée (tree_parts.gd) : tronc couché coupé en deux (pied nu = bûche à sa taille,
 # le haut écarté et tourné), une branche cassée = un bâton à sa taille (les autres restent), une seule tige de noisetier
 # tombe, abattre plus haut laisse une souche ; tailles justes ; rouvert ; ramassé avec R.
+const GestureClock = preload("res://scripts/gesture_clock.gd")
 const Trees = preload("res://scripts/trees.gd")
 const TreeParts = preload("res://scripts/tree_parts.gd")
 const Inventory = preload("res://scripts/inventory.gd")
@@ -70,7 +71,10 @@ func _run() -> void:
 	check(Trees.has_leaves(Trees.APPLE, 1, 0, -1.0, 0.9) and Trees.is_bare_wood(Trees.APPLE, 1, 0, -1.0, 0.9), "a trunk with a few low leafy twigs is bare wood")
 	check(not world.step_chop(world.chop_seconds * 0.5 - 0.01, true), "half way not cut yet")
 	world._update_ring()
-	check(world.ring.visible and absf(world.ring.progress - 0.5) < 0.01, "the ring is half full")
+	# 0.0.8.67 : l'abattage se compte en coups : l'anneau avance d'un cran par coup porté (même durée qu'avant).
+	var chop_plan: Dictionary = GestureClock.plan(player.strike_clip(true), world.chop_seconds)
+	var chop_struck: int = GestureClock.struck(chop_plan, world.chop_seconds * 0.5)
+	check(world.ring.visible and int(chop_plan.count) >= 2 and is_equal_approx(world.ring.progress, maxf(float(chop_struck) / int(chop_plan.count), world.RING_START)), "the ring moves by notches: %d strikes out of %d at half time" % [chop_struck, int(chop_plan.count)])
 	check(world.step_chop(world.chop_seconds * 0.5 + 0.1, true) and apple.has_meta("falling") and parts_of(world, "pommier-essai").size() == 1, "aimed near the foot: the whole tree falls from the root")
 	await frames(150)
 	var up: Vector3 = apple.global_basis.y.normalized()

@@ -99,8 +99,11 @@ func _run() -> void:
 	await frames(3)
 	check(not world.both_hands_held() and world.right_hand_item().get("objet") == "tronc" and world.left_hand_item().get("objet") == "noisette" and not player.hand_view.both, "the hazelnut chosen: the right hand carries the log, the left one takes the hazelnut")
 	# Les gestes sont faits par la main gauche, aussi par le corps (vu de dos, ombre).
+	# 0.0.8.67 : creuser est un coup (élan, impact, retour) que le corps suit au même instant ; la main droite porte le
+	# tronc : le geste se fait d'une seule main.
 	player.hand_view.dig()
-	check(player.shadow_rig == null or player.shadow_rig.gesture_side == "G", "the body makes the gesture with its left arm")
+	player._update_rigs(0.0)
+	check(player.shadow_rig == null or (player.shadow_rig.strike_side == "G" and player.shadow_rig.strike_part == "creuser_main" and player.shadow_rig.strike_solo), "the body makes the gesture with its left arm")
 	# Créatif : l'objet choisi aussi dans la main gauche.
 	world.set_game_mode(Inventory.CREATIVE)
 	inv._store().bar[3] = {"objet": "terre", "nombre": 99}

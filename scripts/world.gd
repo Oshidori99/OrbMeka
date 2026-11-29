@@ -2058,6 +2058,9 @@ var ring_value := 0.0
 var ring_frame := -10
 
 # Montre l'anneau de chargement (0 à 1) pour cette image ; il disparaît dès qu'on ne le montre plus.
+# 0.0.8.67 : un travail compté en coups : l'anneau se voit dès le premier élan (presque vide), puis avance par crans.
+const RING_START := 0.004
+
 func show_ring(value: float) -> void:
 	ring_value = value
 	ring_frame = Engine.get_process_frames()
@@ -2088,6 +2091,32 @@ const CUT_TURN := 0.3490659  # 20°
 var fallen_trees: Dictionary = {}
 var cut_trees: Dictionary = {}
 var sliding_trees: Array = []
+
+# --- 0.0.8.67 (demandes de l'utilisateur) : un travail maintenu se fait en coups ---
+# Abattre, couper, casser, creuser en Survie : la durée du travail (seconds) ne change pas, mais elle se compte en coups
+# (gesture_clock.gd, plan) : un petit arbre tombe d'un seul coup, un gros en demande plusieurs ; chaque coup a son élan,
+# sa frappe et son impact. L'anneau avance d'un cran à chaque impact, des éclats volent, et le travail est fait au
+# dernier impact. before, now : le temps du travail avant et après cette image ; wood : du bois (sinon le sol, la
+# pierre) ; at : le point visé. Rend [fini, part de l'anneau].
+const GestureClock = preload("res://scripts/gesture_clock.gd")
+const CHIP_WOOD := Color("#c9a36b")
+
+func _strike_progress(before: float, now: float, seconds: float, wood: bool, at: Vector3, chips: Color = CHIP_WOOD) -> Array:
+	var can_swing: bool = is_instance_valid(player) and player.has_method("strike_clip")
+	var clip: String = player.strike_clip(wood) if can_swing else ("casser_main" if wood else "creuser_main")
+	var plan: Dictionary = GestureClock.plan(clip, seconds)
+	var had: int = GestureClock.struck(plan, before)
+	var done: int = GestureClock.struck(plan, now)
+	if can_swing:
+		player.swing(clip, now, plan.first, plan.period)
+	if done > had:
+		_on_strike(clip, at, chips, done >= int(plan.count))
+	return [done >= int(plan.count), float(done) / float(plan.count)]
+
+# Un coup vient de toucher (clip : le coup ; at : le point visé ; last : le dernier, le travail est fait) : des éclats.
+# Le son du coup se calera ici (ou sur player.gesture_impact, envoyé au même moment par le geste).
+func _on_strike(_clip: String, at: Vector3, chips: Color, _last: bool) -> void:
+	_debris(at, chips, 6)
 
 func step_chop(delta: float, holding: bool) -> bool:
 	if not holding or not is_instance_valid(player):
@@ -2129,8 +2158,9 @@ func step_chop(delta: float, holding: bool) -> bool:
 		return false
 	var seconds := CHOP_SECONDS_CREATIVE if game_mode == Inventory.CREATIVE else chop_seconds / tool_speed("bois")
 	chop_time += delta
-	show_ring(chop_time / seconds)
-	if chop_time < seconds:
+	var strikes := _strike_progress(chop_time - delta, chop_time, seconds, true, hit.position)
+	show_ring(maxf(strikes[1], RING_START))
+	if not strikes[0]:
 		return false
 	chop_target = null
 	chop_time = 0.0
@@ -2296,8 +2326,9 @@ func _step_break_shoot(delta: float, body: Node3D) -> bool:
 		chop_time = 0.0
 	var seconds := SHOOT_SECONDS_CREATIVE if game_mode == Inventory.CREATIVE else SHOOT_SECONDS
 	chop_time += delta
-	show_ring(chop_time / seconds)
-	if chop_time < seconds:
+	var strikes := _strike_progress(chop_time - delta, chop_time, seconds, true, body.global_position + Vector3(0.0, 0.3, 0.0))
+	show_ring(maxf(strikes[1], RING_START))
+	if not strikes[0]:
 		return false
 	chop_target = null
 	chop_time = 0.0
@@ -2442,8 +2473,9 @@ func _step_chop_parts(delta: float, hit: Dictionary) -> bool:
 		return false
 	var seconds := CHOP_SECONDS_CREATIVE if game_mode == Inventory.CREATIVE else chop_seconds / tool_speed("bois")
 	chop_time += delta
-	show_ring(chop_time / seconds)
-	if chop_time < seconds:
+	var strikes := _strike_progress(chop_time - delta, chop_time, seconds, true, aim.point)
+	show_ring(maxf(strikes[1], RING_START))
+	if not strikes[0]:
 		return false
 	chop_target = null
 	chop_time = 0.0
@@ -2490,8 +2522,9 @@ func _step_chop_ground(delta: float, index: int, point: Vector3) -> bool:
 		return false
 	var seconds := CHOP_SECONDS_CREATIVE if game_mode == Inventory.CREATIVE else chop_seconds / tool_speed("bois")
 	chop_time += delta
-	show_ring(chop_time / seconds)
-	if chop_time < seconds:
+	var strikes := _strike_progress(chop_time - delta, chop_time, seconds, true, point)
+	show_ring(maxf(strikes[1], RING_START))
+	if not strikes[0]:
 		return false
 	chop_time = 0.0
 	chop_aim = {}
@@ -5571,9 +5604,11 @@ func step_dig(delta: float, holding: bool, aimed: Dictionary = {}) -> bool:
 		dig_point = plan.center
 		dig_time = 0.0
 	dig_time += delta
+	# 0.0.8.67 : en coups (pioche, ou la main qui gratte) ; même durée qu'avant.
+	var strikes := _strike_progress(dig_time - delta, dig_time, seconds, false, hit.position, Color("#6f6b66") if plan.stone else Color("#6b4a2e"))
 	if seconds > RING_FROM_SECONDS:
-		show_ring(dig_time / seconds)
-	if dig_time < seconds:
+		show_ring(maxf(strikes[1], RING_START))
+	if not strikes[0]:
 		return false
 	dig_point = null
 	dig_time = 0.0
@@ -7460,11 +7495,11 @@ Construction : hauteur maximale %d blocs au-dessus du sol plat (sommet à Y %d),
 Nom, graine, mode, constructions et position sauvegardés." % [world_name, terrain_seed, mode_line, sand_area(), ("5 m de terre, 20 m de pierre et 20 m de pierre sombre" if int(generation_options.get("version", 0)) >= 19 else "5 m de terre, 10 m de pierre et 10 m de pierre sombre"), int(base_size.x), int(base_size.z), base_range_text(_half_zones()), MAX_BUILD_HEIGHT, MAX_BUILD_HEIGHT, build_range_text(_half_zones()), COORDINATES_NOTE]
 
 # 0.0.5.13 : éclats de terre ou de pierre là où l'on vient de creuser (animation simple, une fois).
-func _debris(at: Vector3, color: Color) -> void:
+func _debris(at: Vector3, color: Color, amount: int = 14) -> void:
 	var burst := CPUParticles3D.new()
 	burst.name = "Debris"
 	burst.one_shot = true
-	burst.amount = 14
+	burst.amount = amount
 	burst.lifetime = 0.7
 	burst.explosiveness = 1.0
 	burst.direction = Vector3.UP

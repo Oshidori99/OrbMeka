@@ -4,6 +4,9 @@ extends CharacterBody3D
 signal speeds_changed
 # 0.0.8 (#171) : posé au sol après une chute ; hauteur (m) depuis le plus haut point en l'air, hauteur d'eau à l'arrivée.
 signal landed(height: float, water: float)
+# 0.0.8.67 : le moment exact de l'impact d'un coup (hache, pioche, creuser, casser…) : « clip » (son nom dans
+# character_animations.gd), « side » (la main : G ou D). Les sons s'y caleront.
+signal gesture_impact(clip: String, side: String)
 
 const ActionTiming = preload("res://scripts/action_timing.gd")
 
@@ -210,6 +213,12 @@ func _ready() -> void:
 	# 0.0.8.54 : leurs gestes, le corps les fait aussi (vu de dos, de face, son ombre).
 	hand_view.gestured.connect(func(name: String) -> void: _body_gesture(name, "G"))
 	right_hand_view.gestured.connect(func(name: String) -> void: _body_gesture(name, "D"))
+	# 0.0.8.67 : les coups : la main droite aide la gauche quand elle est libre (coup à deux mains), la pioche de fer du
+	# Créatif suit le même mouvement, et le moment de l'impact est annoncé (gesture_impact).
+	right_hand_view.leader = hand_view
+	hand_view.extra = pickaxe
+	hand_view.extra_rest = pickaxe.transform
+	hand_view.impact.connect(func(clip: String) -> void: gesture_impact.emit(clip, "G"))
 	set_fov(camera.fov)
 	# Capture only after the player explicitly clicks in the game.
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -224,6 +233,9 @@ func _input(event: InputEvent) -> void:
 			world.eat_release(get_target())
 	if event.is_action_released("break_block"):
 		actions.stop_breaking()
+		# 0.0.8.67 : pas de coup suivant : l'outil relevé revient au repos.
+		if is_instance_valid(hand_view):
+			hand_view.clock.release()
 		# 0.0.7.17 : « Casser / Récupérer des objets » : un clic court ramasse l'objet visé (comme R).
 		if left_mode == 1 and _break_pressed_at > 0 and Time.get_ticks_msec() - _break_pressed_at < QUICK_CLICK * 1000.0 and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and is_instance_valid(world) and world.has_method("pick_up"):
 			world.pick_up(get_target())
@@ -465,6 +477,8 @@ func show_hands(left_value: Dictionary, right_value: Dictionary, both_hands: boo
 	if is_instance_valid(right_hand_view):
 		right_hand_view.show_item(right_value)
 		right_hand_view.set_both(both_hands)
+		# 0.0.8.67 : libre, elle aide la main gauche pendant un coup (hache et pioche à deux mains).
+		right_hand_view.free_hand = two_hands_free()
 	if is_instance_valid(hand_view):
 		hand_view.set_both(both_hands)
 	show_held(left_value)
@@ -475,16 +489,34 @@ func _update_pickaxe() -> void:
 		pickaxe.visible = selected_type == world.PICKAXE and view == "first"
 	if is_instance_valid(hand_view):
 		hand_view.visible = view == "first" and selected_type != PICKAXE_KIND
+		# 0.0.8.67 : la pioche de fer du Créatif n'est pas tenue par le modèle de la main : la main droite ne vient pas dessus.
+		hand_view.other_allowed = selected_type != PICKAXE_KIND
 	if is_instance_valid(right_hand_view):
 		right_hand_view.visible = view == "first"
 
-# Coup de pioche : elle s'abat puis revient (0,25 s).
-func swing_pickaxe() -> void:
-	if not is_instance_valid(pickaxe) or not pickaxe.visible:
-		return
-	var tween := create_tween()
-	tween.tween_property(pickaxe, "rotation", PICKAXE_REST + Vector3(-1.1, 0, 0), 0.1).set_ease(Tween.EASE_IN)
-	tween.tween_property(pickaxe, "rotation", PICKAXE_REST, 0.15).set_ease(Tween.EASE_OUT)
+# --- 0.0.8.67 (demandes de l'utilisateur) : les coups ---
+# Le coup selon ce que tient la main gauche : une pioche (de fer en Créatif, ou en pierre) frappe en coup de pioche, une
+# hache en coup de hache, quoi qu'on vise ; à mains nues (ou avec autre chose en main) : casser le bois (wood) ou
+# creuser. Chaque coup a son élan, sa frappe, son impact et son retour (gesture_clock.gd, character_animations.gd).
+func strike_clip(wood: bool = false) -> String:
+	if is_instance_valid(world) and selected_type == world.PICKAXE:
+		return "coup_pioche"
+	match str(_left_item.get("objet", "")):
+		"pioche_pierre":
+			return "coup_pioche"
+		"hache_pierre":
+			return "coup_hache"
+	return "casser_main" if wood else "creuser_main"
+
+# Hache et pioche à deux mains, seulement pendant le coup (choix de l'utilisateur) et si la main droite ne porte rien.
+func two_hands_free() -> bool:
+	return _right_item.is_empty() and not _both_items
+
+# Un travail compté en coups (abattre, couper, creuser en Survie) : le monde donne son temps à chaque image (time, s),
+# le moment du premier impact (first) et le temps entre deux impacts (period) : gesture_clock.gd, plan.
+func swing(clip: String, time: float, first: float, period: float) -> void:
+	if is_instance_valid(hand_view):
+		hand_view.clock.drive(clip, time, first, period)
 
 func cycle_brush() -> void:
 	brush = wrapi(brush + 1, 0, world.BRUSH_NAMES.size())
@@ -507,11 +539,10 @@ func step_breaking(delta: float, active: bool, button_held: bool) -> bool:
 	return _break_once()
 
 func _break_once() -> bool:
-	if selected_type == world.PICKAXE:
-		swing_pickaxe()
-	elif is_instance_valid(hand_view):
-		# 0.0.8.17 (#224) : la main creuse (griffe).
-		hand_view.dig()
+	# 0.0.8.67 : le coup de ce qu'on tient (pioche, hache, main nue) ; clic maintenu : l'outil se relève entre deux coups.
+	# Pendant un travail compté en coups (abattre, creuser en Survie), c'est le monde qui donne le rythme (swing).
+	if is_instance_valid(hand_view):
+		hand_view.strike(strike_clip(), actions.break_interval)
 	return world.break_target(get_target())
 
 func begin_placement() -> bool:
@@ -705,6 +736,9 @@ func _update_rigs(delta: float) -> void:
 	if body_rig != null:
 		body_rig.update(delta, speed, false)
 	if shadow_rig != null:
+		# 0.0.8.67 : le corps montre le même instant du coup que la main de la première personne.
+		if is_instance_valid(hand_view):
+			shadow_rig.set_strike(hand_view.clock, "G", not two_hands_free())
 		shadow_rig.update(delta, speed, true)
 	# 0.0.8.58 : la place du corps suit la hauteur des yeux (se baisser, réglage) et le champ de vision.
 	_place_first_person_body()
@@ -1364,3 +1398,6 @@ func set_fov(fov: float) -> void:
 			hand.set_view_scale(scale)
 	if is_instance_valid(pickaxe):
 		pickaxe.position = Vector3(PICKAXE_PLACE.x * scale, PICKAXE_PLACE.y * scale, PICKAXE_PLACE.z)
+		pickaxe.rotation = PICKAXE_REST
+		if is_instance_valid(hand_view):
+			hand_view.extra_rest = pickaxe.transform
