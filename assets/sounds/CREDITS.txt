@@ -93,3 +93,20 @@ tools/sons/convertir_musiques.py). Aucun de ces morceaux n'a été fait pour un 
                 https://opengameart.org/content/forest-whisper-theme
   grotte.ogg    « Lonely Echoes » (version en boucle), Tsorthan Grove
                 https://opengameart.org/content/lonely-echoes
+
+
+SONS DE L'INVENTAIRE ET DU CARNET — origine et licences (0.0.8.72)
+CC0 1.0 (domaine public, https://creativecommons.org/publicdomain/zero/1.0/), licence lue sur la page OpenGameArt
+le 29.11.2026 et dans le license.txt du pack. Mêmes modifications que ci-dessus (clips courts, mono, 32 kHz, fondus,
+volume, OGG Vorbis). Fabriqués par le jeu (scripts/game_sounds.gd) : le refus (refus) et le tic de la barre (barre).
+
+« RPG sounds » (RPG Audio, 2014), Kenney (www.kenney.nl), pris sur OpenGameArt (« 50 RPG sound effects ») :
+https://opengameart.org/content/50-rpg-sound-effects
+  inventaire_ouvrir_1 et 2   cloth1, cloth2
+  inventaire_fermer_1 et 2   cloth3, cloth4
+  objet_prendre_1 à 3        handleSmallLeather, handleSmallLeather2, beltHandle1
+  objet_poser_1 à 4          bookPlace1, bookPlace2, bookPlace3, dropLeather
+  objet_jeter_1 et 2         clothBelt, clothBelt2
+  carnet_ouvrir_1            bookOpen
+  carnet_fermer_1            bookClose
+  carnet_page_1 à 3          bookFlip1, bookFlip2, bookFlip3

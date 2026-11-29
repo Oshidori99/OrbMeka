@@ -50,6 +50,18 @@ const MADE := {
 	"feu_allume": {"s": 0.7, "montee": 0.16, "chute": 5.0, "grave": 180.0, "aigu": 2600.0, "grains": 10, "glisse": [90.0, 160.0, 0.2], "force": 0.6},
 	"feu_eteint": {"s": 0.9, "montee": 0.02, "chute": 4.5, "grave": 2200.0, "aigu": 8000.0, "grains": 5, "force": 0.4},
 	"feu_nourrir": {"s": 0.4, "montee": 0.003, "chute": 9.0, "grave": 300.0, "aigu": 3600.0, "choc": [120.0, 0.5], "grains": 12, "force": 0.6},
+	# 0.0.8.72 : inventaire, carnet, barre d'objets (joués sans position : play_ui, volume des menus).
+	"inventaire_ouvrir": {"s": 0.35, "montee": 0.06, "chute": 9.0, "grave": 500.0, "aigu": 3000.0, "force": 0.35},
+	"inventaire_fermer": {"s": 0.3, "montee": 0.03, "chute": 11.0, "grave": 400.0, "aigu": 2400.0, "force": 0.35},
+	"objet_prendre": {"s": 0.14, "montee": 0.01, "chute": 24.0, "grave": 600.0, "aigu": 3200.0, "grains": 3, "force": 0.4},
+	"objet_poser": {"s": 0.12, "montee": 0.002, "chute": 34.0, "grave": 150.0, "aigu": 1400.0, "choc": [130.0, 0.5], "force": 0.45},
+	"objet_jeter": {"s": 0.3, "montee": 0.08, "chute": 10.0, "grave": 700.0, "aigu": 3600.0, "force": 0.35},
+	"carnet_ouvrir": {"s": 0.3, "montee": 0.04, "chute": 12.0, "grave": 800.0, "aigu": 5000.0, "grains": 4, "force": 0.35},
+	"carnet_fermer": {"s": 0.16, "montee": 0.003, "chute": 26.0, "grave": 200.0, "aigu": 1800.0, "choc": [110.0, 0.5], "force": 0.4},
+	"carnet_page": {"s": 0.28, "montee": 0.05, "chute": 13.0, "grave": 1200.0, "aigu": 6500.0, "grains": 5, "force": 0.3},
+	# Le refus, discret : une petite note grave qui descend. La barre d'objets : un tout petit tic.
+	"refus": {"s": 0.17, "montee": 0.006, "chute": 16.0, "grave": 100.0, "aigu": 300.0, "glisse": [230.0, 150.0, 0.55], "force": 0.4},
+	"barre": {"s": 0.05, "montee": 0.001, "chute": 85.0, "grave": 1400.0, "aigu": 5200.0, "choc": [820.0, 0.3], "force": 0.3},
 }
 # 0.0.8.70 : sons en boucle (bus « Ambiance »), fabriqués quand il n'y a pas de fichier <nom>.ogg : durée (s), bruit
 # gardé entre « grave » et « aigu » (Hz), houle (variations lentes du volume : [nombre par boucle, part]), pétillements
@@ -301,9 +313,43 @@ func _process(delta: float) -> void:
 			if gain <= 0.0 and voice.playing:
 				voice.stop()
 
+# --- 0.0.8.72 : sons de l'inventaire, du carnet et de la barre d'objets ---
+# Sans position (on les entend toujours pareil), au volume des menus (Paramètres → Son → Volume des menus), même pendant
+# la pause. Peu de voix : un son d'interface en chasse un autre.
+const UI_VOICES := 4
+static var ui_gain := 0.6
+var _ui_voices: Array = []
+var _ui_next := 0
+
+# Volume des menus, en pour cent (0 : muet).
+static func set_ui_volume(percent: float) -> void:
+	ui_gain = clampf(percent, 0.0, 100.0) / 100.0
+
+func play_ui(sound: String, volume_db: float = 0.0) -> void:
+	if not has(sound):
+		return
+	played.append(sound)
+	if played.size() > 60:
+		played.pop_front()
+	var list := variants(sound)
+	if list.is_empty() or _ui_voices.is_empty() or ui_gain <= 0.0 or not is_inside_tree():
+		return
+	var voice: AudioStreamPlayer = _ui_voices[_ui_next]
+	_ui_next = (_ui_next + 1) % _ui_voices.size()
+	voice.stream = list[randi() % list.size()]
+	voice.pitch_scale = randf_range(0.96, 1.05)
+	voice.volume_db = volume_db + linear_to_db(ui_gain)
+	voice.play()
+
 func _ready() -> void:
 	name = "Sons"
 	setup_buses()
+	# Les sons d'interface et les boucles continuent pendant la pause.
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	for index in range(UI_VOICES):
+		var ui_voice := AudioStreamPlayer.new()
+		add_child(ui_voice)
+		_ui_voices.append(ui_voice)
 	for index in range(VOICES):
 		var voice := AudioStreamPlayer3D.new()
 		voice.bus = "Effets"
