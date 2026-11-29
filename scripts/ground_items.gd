@@ -926,6 +926,11 @@ func set_item(index: int, value: Dictionary) -> void:
 	changed.emit()
 
 # Les feux et les torches allumés posés brûlent « minutes » de jeu de plus. Vrai si l'un a changé d'état.
+# 0.0.8.70 : là où un feu ou une torche posée vient de s'éteindre (vidé par world.gd, qui y joue le son), et les feux
+# et torches allumés les plus proches ([place, feu de camp ?]), pour leur son en boucle.
+var burnt_out: Array = []
+var lit_spots: Array = []
+
 func burn_all(minutes: float) -> bool:
 	var changed_state := false
 	for index in range(entries.size()):
@@ -934,6 +939,9 @@ func burn_all(minutes: float) -> bool:
 			continue
 		var burnt := Fire.burn(item, minutes)
 		entries[index].item = burnt
+		# 0.0.8.70 : un feu ou une torche qui vient de s'éteindre (pour le son : world.gd).
+		if not Fire.is_lit(burnt):
+			burnt_out.append(entries[index].position)
 		if Fire.is_lit(burnt) != true or burnt.get("objet") != item.get("objet"):
 			changed_state = true
 	if changed_state:
@@ -952,6 +960,9 @@ func _update_glows() -> void:
 	if camera != null and lit.size() > 1:
 		var eye := camera.global_position
 		lit.sort_custom(func(a, b): return eye.distance_squared_to(a.position) < eye.distance_squared_to(b.position))
+	lit_spots = []
+	for entry: Dictionary in lit.slice(0, Fire.MAX_LIGHTS):
+		lit_spots.append([entry.position, Fire.is_fire(entry.item)])
 	if lit.size() > Fire.MAX_LIGHTS:
 		lit = lit.slice(0, Fire.MAX_LIGHTS)
 	while _glows.size() > lit.size():

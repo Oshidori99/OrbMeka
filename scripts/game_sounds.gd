@@ -41,8 +41,28 @@ const MADE := {
 	"coup_pioche": {"s": 0.16, "montee": 0.001, "chute": 34.0, "grave": 900.0, "aigu": 7000.0, "choc": [190.0, 0.5], "note": [1300.0, 0.25], "force": 0.75},
 	"frapper_pierre": {"s": 0.09, "montee": 0.001, "chute": 50.0, "grave": 700.0, "aigu": 4000.0, "choc": [240.0, 0.7], "force": 0.55},
 	"gratter_terre": {"s": 0.2, "montee": 0.015, "chute": 20.0, "grave": 250.0, "aigu": 2200.0, "grains": 7, "force": 0.5},
+	# 0.0.8.70 : arbres et feu. « glisse » : une note qui glisse d'une hauteur à une autre [Hz, Hz, force].
+	"arbre_craque": {"s": 1.1, "montee": 0.05, "chute": 2.2, "grave": 500.0, "aigu": 3200.0, "grains": 22, "glisse": [190.0, 85.0, 0.3], "force": 0.6},
+	"arbre_tombe": {"s": 1.2, "montee": 0.004, "chute": 4.5, "grave": 120.0, "aigu": 3400.0, "choc": [48.0, 1.0], "grains": 30, "force": 0.85},
+	"tronc_tombe": {"s": 0.45, "montee": 0.003, "chute": 11.0, "grave": 110.0, "aigu": 1400.0, "choc": [58.0, 0.9], "grains": 4, "force": 0.75},
+	"branche_tombe": {"s": 0.3, "montee": 0.004, "chute": 14.0, "grave": 400.0, "aigu": 3800.0, "choc": [110.0, 0.4], "grains": 9, "force": 0.55},
+	"feuilles": {"s": 0.5, "montee": 0.05, "chute": 6.5, "grave": 1500.0, "aigu": 7000.0, "grains": 18, "force": 0.4},
+	"feu_allume": {"s": 0.7, "montee": 0.16, "chute": 5.0, "grave": 180.0, "aigu": 2600.0, "grains": 10, "glisse": [90.0, 160.0, 0.2], "force": 0.6},
+	"feu_eteint": {"s": 0.9, "montee": 0.02, "chute": 4.5, "grave": 2200.0, "aigu": 8000.0, "grains": 5, "force": 0.4},
+	"feu_nourrir": {"s": 0.4, "montee": 0.003, "chute": 9.0, "grave": 300.0, "aigu": 3600.0, "choc": [120.0, 0.5], "grains": 12, "force": 0.6},
 }
+# 0.0.8.70 : sons en boucle (bus « Ambiance »), fabriqués quand il n'y a pas de fichier <nom>.ogg : durée (s), bruit
+# gardé entre « grave » et « aigu » (Hz), houle (variations lentes du volume : [nombre par boucle, part]), pétillements
+# par seconde (feu) ou clapotis par seconde (eau), force.
+const MADE_LOOPS := {
+	"feu_boucle": {"s": 5.0, "grave": 60.0, "aigu": 700.0, "houle": [7, 0.35], "petille": 9.0, "force": 0.55},
+	"torche_boucle": {"s": 4.0, "grave": 120.0, "aigu": 1100.0, "houle": [36, 0.3], "petille": 2.0, "force": 0.4},
+	"eau_riviere": {"s": 6.0, "grave": 350.0, "aigu": 5200.0, "houle": [5, 0.25], "clapote": 7.0, "force": 0.5},
+	"eau_lac": {"s": 8.0, "grave": 200.0, "aigu": 1600.0, "houle": [3, 0.7], "clapote": 1.2, "force": 0.4},
+}
+const LOOP_VOICES := 3
 static var _streams := {}
+static var _loop_streams := {}
 
 var _voices: Array = []
 var _next := 0
@@ -113,6 +133,8 @@ static func make(spec: Dictionary, seed_value: int) -> AudioStreamWAV:
 	var ring: Array = spec.get("note", [0.0, 0.0])
 	var thump_hz: float = float(thump[0]) * rng.randf_range(0.92, 1.08)
 	var ring_hz: float = float(ring[0]) * rng.randf_range(0.94, 1.06)
+	var glide: Array = spec.get("glisse", [0.0, 0.0, 0.0])
+	var glide_turn := 0.0
 	var grains := []
 	for index in range(int(spec.get("grains", 0))):
 		grains.append([rng.randf_range(0.0, seconds * 0.8), rng.randf_range(0.3, 1.0), rng.randf_range(250.0, 700.0)])
@@ -132,6 +154,9 @@ static func make(spec: Dictionary, seed_value: int) -> AudioStreamWAV:
 			sample += sin(TAU * thump_hz * t * (1.0 - t * 1.5)) * float(thump[1]) * exp(-t * 34.0)
 		if ring_hz > 0.0:
 			sample += sin(TAU * ring_hz * t) * float(ring[1]) * exp(-t * 55.0)
+		if float(glide[2]) > 0.0:
+			glide_turn += TAU * lerpf(float(glide[0]), float(glide[1]), t / seconds) / RATE
+			sample += sin(glide_turn) * float(glide[2]) * shape
 		for grain: Array in grains:
 			var since: float = t - float(grain[0])
 			if since >= 0.0 and since < 0.02:
@@ -146,6 +171,135 @@ static func make(spec: Dictionary, seed_value: int) -> AudioStreamWAV:
 	stream.mix_rate = RATE
 	stream.data = data
 	return stream
+
+# --- 0.0.8.70 : sons en boucle (feu, torche, rivière, lac) ---
+static func has_loop(sound: String) -> bool:
+	return MADE_LOOPS.has(sound) or ResourceLoader.exists(FOLDER + sound + ".ogg")
+
+# Le son en boucle : son fichier <nom>.ogg s'il existe, sinon fabriqué (sa fin se fond dans son début : pas de couture).
+static func loop_stream(sound: String) -> AudioStream:
+	if _loop_streams.has(sound):
+		return _loop_streams[sound]
+	var stream: AudioStream = null
+	var path := FOLDER + sound + ".ogg"
+	if ResourceLoader.exists(path):
+		stream = load(path)
+		if stream is AudioStreamOggVorbis:
+			(stream as AudioStreamOggVorbis).loop = true
+	elif MADE_LOOPS.has(sound):
+		stream = make_loop(MADE_LOOPS[sound], hash(sound))
+	_loop_streams[sound] = stream
+	return stream
+
+static func make_loop(spec: Dictionary, seed_value: int) -> AudioStreamWAV:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+	var seconds := float(spec.s)
+	var blend := int(RATE * 0.4)
+	var length := int(RATE * seconds)
+	var total := length + blend
+	var keep_low := 1.0 - exp(-TAU * float(spec.get("aigu", 3000.0)) / RATE)
+	var cut_low := 1.0 - exp(-TAU * float(spec.get("grave", 100.0)) / RATE)
+	var swell: Array = spec.get("houle", [1, 0.0])
+	var swell_shift := rng.randf() * TAU
+	# Pétillements (feu) et clapotis (eau) : de petits événements au hasard.
+	var pops := []
+	for index in range(int(float(spec.get("petille", 0.0)) * seconds)):
+		pops.append([rng.randf_range(0.0, seconds), rng.randf_range(0.25, 1.0), rng.randf_range(300.0, 900.0), 0.0])
+	for index in range(int(float(spec.get("clapote", 0.0)) * seconds)):
+		pops.append([rng.randf_range(0.0, seconds), rng.randf_range(0.15, 0.45), rng.randf_range(350.0, 900.0), 1.0])
+	var samples := PackedFloat32Array()
+	samples.resize(total)
+	var smooth := 0.0
+	var slow := 0.0
+	for index in range(total):
+		var t := float(index) / RATE
+		var noise := rng.randf_range(-1.0, 1.0)
+		smooth += keep_low * (noise - smooth)
+		slow += cut_low * (smooth - slow)
+		var level := 1.0 - float(swell[1]) * (0.5 + 0.5 * sin(TAU * float(swell[0]) * t / seconds + swell_shift)) - float(swell[1]) * 0.3 * (0.5 + 0.5 * sin(TAU * (float(swell[0]) * 2.0 + 1.0) * t / seconds))
+		samples[index] = (smooth - slow) * 2.2 * level
+	for pop: Array in pops:
+		var start := int(float(pop[0]) * RATE)
+		if float(pop[3]) < 0.5:
+			# Un pétillement : un petit éclat de bruit très bref.
+			for step in range(int(RATE * 0.012)):
+				var at := (start + step) % total
+				samples[at] += rng.randf_range(-1.0, 1.0) * float(pop[1]) * exp(-float(step) / RATE * float(pop[2]))
+		else:
+			# Un clapotis : une petite note qui monte.
+			var span := int(RATE * 0.07)
+			for step in range(span):
+				var at := (start + step) % total
+				var since := float(step) / RATE
+				samples[at] += sin(TAU * float(pop[2]) * since * (1.0 + since * 8.0)) * float(pop[1]) * sin(PI * float(step) / span)
+	# La fin se fond dans le début.
+	var data := PackedByteArray()
+	data.resize(length * 2)
+	for index in range(length):
+		var sample := samples[index]
+		if index < blend:
+			var share := float(index) / blend
+			sample = sample * share + samples[length + index] * (1.0 - share)
+		data.encode_s16(index * 2, int(clampf(sample * float(spec.get("force", 0.5)), -1.0, 1.0) * 30000.0))
+	var stream := AudioStreamWAV.new()
+	stream.format = AudioStreamWAV.FORMAT_16_BITS
+	stream.mix_rate = RATE
+	stream.data = data
+	stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	stream.loop_begin = 0
+	stream.loop_end = length
+	return stream
+
+var _loops := {}
+
+# Où ce son en boucle doit s'entendre maintenant (places : au plus LOOP_VOICES endroits, les plus proches d'abord ;
+# aucune : il s'éteint en douceur). volume_db : plus fort ou plus faible ; reach : distance où il se perd (m).
+func set_loop(sound: String, places: Array, volume_db: float = 0.0, reach: float = 30.0) -> void:
+	if not has_loop(sound):
+		return
+	if not _loops.has(sound):
+		if places.is_empty():
+			return
+		_loops[sound] = []
+	var voices: Array = _loops[sound]
+	while voices.size() < mini(places.size(), LOOP_VOICES):
+		var voice := AudioStreamPlayer3D.new()
+		voice.bus = "Ambiance"
+		voice.stream = loop_stream(sound)
+		voice.unit_size = 4.0
+		voice.volume_db = -60.0
+		voice.set_meta("gain", 0.0)
+		add_child(voice)
+		voices.append(voice)
+	for index in range(voices.size()):
+		var voice: AudioStreamPlayer3D = voices[index]
+		if index < places.size():
+			voice.global_position = places[index]
+			voice.max_distance = reach
+			voice.set_meta("wanted", db_to_linear(volume_db))
+			if not voice.playing:
+				voice.play(randf() * maxf(voice.stream.get_length() - 0.1, 0.0) if voice.stream != null else 0.0)
+		else:
+			voice.set_meta("wanted", 0.0)
+
+# Nombre d'endroits où ce son en boucle s'entend en ce moment (pour les tests).
+func loop_count(sound: String) -> int:
+	var count := 0
+	for voice: AudioStreamPlayer3D in _loops.get(sound, []):
+		if float(voice.get_meta("wanted", 0.0)) > 0.0:
+			count += 1
+	return count
+
+func _process(delta: float) -> void:
+	# Les boucles montent et s'éteignent en douceur (jamais de coupure nette).
+	for sound: String in _loops:
+		for voice: AudioStreamPlayer3D in _loops[sound]:
+			var gain := move_toward(float(voice.get_meta("gain", 0.0)), float(voice.get_meta("wanted", 0.0)), delta * 1.6)
+			voice.set_meta("gain", gain)
+			voice.volume_db = linear_to_db(maxf(gain, 0.001))
+			if gain <= 0.0 and voice.playing:
+				voice.stop()
 
 func _ready() -> void:
 	name = "Sons"

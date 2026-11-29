@@ -157,6 +157,44 @@ cut("casser_bois", "bsb_1300/1300.ogg", 1, 0.02, 0.4, 0.5, HIT, 0.08, first_inde
 whole("coup_pioche", [K + "impactMining_%03d.ogg" % i for i in range(5)], 0.55, HIT, 0.15)
 whole("frapper_pierre", [K + "footstep_concrete_%03d.ogg" % i for i in range(5)], 0.12, PUT, 0.02)
 
+
+# --- 0.0.8.70 : arbres, feu, eau ---
+def loop(name, path, start, seconds, target, blend=0.6):
+    """Une boucle sans couture : « seconds » secondes prises à « start », dont la fin se fond dans le début."""
+    mono = load(path)
+    first = int(RATE * start)
+    length = int(RATE * seconds)
+    mix = int(RATE * blend)
+    part = mono[first:first + length + mix]
+    if len(part) < length + mix:
+        raise SystemExit("prise trop courte pour la boucle " + name)
+    out = part[:length].copy()
+    rise = np.sqrt(np.linspace(0.0, 1.0, mix))
+    out[:mix] = out[:mix] * rise + part[length:length + mix] * rise[::-1]
+    env = np.sqrt(np.mean(out ** 2))
+    out = out * (target / env)
+    peak = np.abs(out).max()
+    if peak > 0.95:
+        out = out * (0.95 / peak)
+    path_out = os.path.join(OUT, name + ".ogg")
+    sf.write(path_out, out.astype(np.float32), RATE, format="OGG", subtype="VORBIS", compression_level=0.75)
+    made.append((name, 0, seconds, os.path.getsize(path_out)))
+
+
+cut("arbre_craque", "oga_creak/tree_creak.ogg", 3, 0.35, 0.9, 1.6, DIG, 0.25, low_part=0.01)
+cut("arbre_tombe", "oga_treefall/chop-tree-fall.ogg", 1, 0.2, 1.4, 1.0, HIT, 0.4, low_part=0.006)
+whole("tronc_tombe", [K + "impactWood_heavy_%03d.ogg" % i for i in range(5)], 0.35, HIT, 0.08)
+whole("branche_tombe", [K + "impactWood_light_%03d.ogg" % i for i in range(5)], 0.3, PUT, 0.06)
+count = cut("feuilles", "bsb_1814/1814.ogg", 3, 0.2, 0.5, 0.8, STEP, 0.2, low_part=0.02)
+cut("feuilles", "bsb_1815/1815.ogg", 2, 0.2, 0.5, 1.5, STEP, 0.2, first_index=count + 1, low_part=0.02)
+cut("feu_allume", "bsb_1340/1340.ogg", 1, 0.12, 1.0, 1.0, DIG, 0.4, low_part=0.01)
+whole("feu_eteint", ["bsb_1694/1694.ogg", "bsb_1695/1695.ogg"], 1.1, DIG, 0.3)
+whole("feu_nourrir", [K + "impactWood_medium_%03d.ogg" % i for i in range(3)], 0.35, PUT, 0.08)
+loop("feu_boucle", "bsb_2857/2857.ogg", 6.0, 8.0, 0.11)
+loop("torche_boucle", "bsb_3322/3322.ogg", 5.0, 5.0, 0.09)
+loop("eau_riviere", "bsb_3138/3138.ogg", 12.0, 8.0, 0.1)
+loop("eau_lac", "bsb_0192/0192.ogg", 3.0, 7.0, 0.08, 0.8)
+
 total = 0
 last = ""
 for name, index, seconds, size in made:

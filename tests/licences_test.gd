@@ -26,7 +26,11 @@ func _run() -> void:
 	var credits := FileAccess.get_file_as_string("res://assets/sounds/CREDITS.txt")
 	var uncredited := []
 	for file in DirAccess.get_files_at("res://assets/sounds/effets/"):
-		if file.ends_with(".ogg") and not credits.contains(file.get_basename().rsplit("_", true, 1)[0] + "_"):
+		# Un clip : <nom>_<n>.ogg (son nom suivi de « _ » dans les crédits) ; une boucle : <nom>.ogg (son nom entier).
+		var sound_name := file.get_basename()
+		if sound_name.rsplit("_", true, 1)[-1].is_valid_int():
+			sound_name = sound_name.rsplit("_", true, 1)[0] + "_"
+		if file.ends_with(".ogg") and not credits.contains(sound_name):
 			uncredited.append(file)
 	check(summary.contains("Kenney") and summary.contains("Fantozzi") and credits.contains("kenney.nl/assets/impact-sounds") and credits.contains("bigsoundbank.com") and credits.contains("creativecommons.org/publicdomain/zero/1.0") and uncredited.is_empty(), "game sounds credited, all CC0, every file listed (%s)" % str(uncredited))
 	check(not credits.to_lower().contains("by-nc") and not credits.to_lower().contains("by-sa") and not credits.to_lower().contains("noncommercial"), "no NC or SA sound")

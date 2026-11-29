@@ -3,6 +3,10 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Fabrication et survie » (0.0.8) ===
 
+0.0.8.70 — Sons du jeu, deuxième lot : l'arbre craque puis s'écrase, tronc et branche qui tombent, feuilles arrachées ; le feu qui prend, qu'on nourrit, qui s'éteint ; feux de camp et torches qui crépitent en boucle (aussi la torche portée) ; la rivière qui coule et le lac qui clapote quand on s'en approche ; 27 sons enregistrés de plus, tous en CC0 (970 Ko en tout)
+Génération du terrain : version 34 · Menus : version 17.
+Demande de l'utilisateur (deuxième des quatre lots de sons).
+
 0.0.8.69 — Sons du jeu, premier lot : pas selon le sol (herbe, terre, sable, pierre, neige, gravier, aiguilles, eau) au rythme des jambes, saut, atterrissage et plouf ; terrain creusé, cassé ou posé selon la matière ; coups de hache et de pioche au moment de l'impact ; trois volumes de plus (musique, effets, ambiance) ; 86 petits sons enregistrés, tous en CC0 (517 Ko), les autres fabriqués par le jeu
 Génération du terrain : version 34 · Menus : version 17.
 Demande de l'utilisateur (premier des quatre lots de sons).
