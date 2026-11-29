@@ -53,6 +53,8 @@ func setup(skin_id: String, stone: Callable = Callable(), left_hand: bool = fals
 		basis = mirror * basis
 		rest = _rest_for(false)
 	position = rest
+	_rest_basis = basis
+	clock.impact.connect(func(clip: String) -> void: impact.emit(clip))
 	var scene: PackedScene = load(MODEL) if ResourceLoader.exists(MODEL) else null
 	if scene != null:
 		hand = scene.instantiate()
@@ -94,6 +96,7 @@ func set_skin(skin_id: String) -> void:
 # L'objet en main (case choisie de la barre) ; {} : main vide.
 func show_item(value: Dictionary) -> void:
 	var grip := Vector3.ZERO
+	_tool = false
 	for child in held.get_children():
 		child.queue_free()
 	visible = value.get("objet", "") != "pioche"
@@ -152,8 +155,11 @@ func show_item(value: Dictionary) -> void:
 				# 0.0.8.7 (#245) : 70 % de sa vraie taille.
 				var want := Basis(Vector3.BACK, 0.35 * (-1.0 if left else 1.0)) * Basis(Vector3.RIGHT, -0.75)
 				want = want.scaled(Vector3.ONE * 0.7)
-				made.basis = basis.inverse() * want
-				grip = basis.inverse() * (want * Vector3(0.0, -0.12, 0.0))
+				# 0.0.8.67 : selon la pose de repos de la main (pas celle d'un coup en cours).
+				made.basis = _rest_basis.inverse() * want
+				grip = _rest_basis.inverse() * (want * Vector3(0.0, -0.12, 0.0))
+				_tool_want = want
+				_tool = true
 			# 0.0.8.5 (#211) : tête taillée dans la paume.
 			"tete":
 				made.mesh = StoneHeads.mesh("hache" if id == "tete_hache" else "pioche", 1.0)
@@ -383,6 +389,9 @@ func pose_value(name: String) -> float:
 	return float(_pose_now.get(name, 0.0))
 
 func _process(delta: float) -> void:
+	clock.tick(delta)
+	_apply_strike()
+	_follow()
 	if _gesture_left > 0.0:
 		_gesture_left -= delta
 		if _gesture_left <= 0.0 and not pulling:
@@ -420,10 +429,138 @@ func _gesture(pose: String, amount: float, reach: Vector3, out_seconds: float, b
 	if turn != 0.0:
 		_tween.tween_property(self, "rotation:x", 0.0, back_seconds).set_ease(Tween.EASE_IN_OUT)
 
-# Creuser, casser à la main : les doigts en griffe grattent vers soi.
+# Creuser, casser à la main : les doigts en griffe plongent devant soi, puis grattent vers soi (0.0.8.67 : un coup).
 func dig() -> void:
-	gestured.emit("dig")
-	_gesture("griffe", 1.0, DIG_REACH, 0.09, 0.16, -0.35)
+	strike("creuser_main")
+
+# --- 0.0.8.67 (demandes de l'utilisateur) : les coups (hache, pioche, creuser, casser) ---
+# Un coup a un élan, une frappe, un impact et un retour (gesture_clock.gd) ; la main suit ses images vues à la première
+# personne (character_animations.gd, PREMIERE, faites dans Blender : mêmes durées et même impact que le corps). Elle
+# envoie « impact » au moment exact du choc (le son s'y calera). L'autre main l'aide quand elle est libre (leader) :
+# elle vient serrer le manche (hache, pioche : coup à deux mains, seulement pendant le coup) ou fait le même geste en
+# miroir (casser du bois). « extra » : un objet qui suit le même mouvement (la pioche de fer du Créatif, player.gd).
+signal impact(clip: String)
+const GestureClock = preload("res://scripts/gesture_clock.gd")
+const Animations = preload("res://scripts/character_animations.gd")
+# L'autre main serre le manche à cette distance de son bout (m, à la taille du modèle de l'outil), au-dessus de la main
+# qui porte l'outil (elle le tient à 12 cm du bout).
+const OTHER_GRIP := 0.28
+var clock := GestureClock.new()
+var strike_offset := Vector3.ZERO
+var strike_turn := Basis.IDENTITY
+var other_weight := 0.0
+var other_mode := ""
+# Faux : l'autre main ne vient pas aider (la pioche de fer du Créatif n'est pas tenue par ce modèle de main).
+var other_allowed := true
+var leader: Node3D
+# Vrai : cette main est libre (elle ne porte rien) et peut aider l'autre.
+var free_hand := true
+var extra: Node3D
+var extra_rest := Transform3D.IDENTITY
+var _rest_basis := Basis.IDENTITY
+var _tool := false
+var _tool_want := Basis.IDENTITY
+var _striking := false
+var _following := false
+
+# Un coup déclenché par un clic ; interval : le temps jusqu'au suivant si le clic reste maintenu (0 : un seul coup).
+func strike(clip: String, interval: float = 0.0) -> void:
+	clock.strike(clip, interval)
+
+# L'image d'un coup à l'instant u : [x, y, z, rx, ry, rz, prise, griffe, ouverte, pince, pose, autre].
+static func view_sample(part: String, at: float) -> Array:
+	var data: Dictionary = Animations.PREMIERE.get(part, {})
+	if data.is_empty():
+		return [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+	var images: Array = data.images
+	var place := clampf(at, 0.0, 1.0) * (images.size() - 1)
+	var first := mini(int(floor(place)), images.size() - 1)
+	var second := mini(first + 1, images.size() - 1)
+	var t := place - first
+	var a: Array = images[first]
+	var b: Array = images[second]
+	var made := []
+	made.resize(a.size())
+	for index in range(a.size()):
+		made[index] = lerpf(float(a[index]), float(b[index]), t)
+	return made
+
+func _apply_strike() -> void:
+	if clock.weight <= 0.0 or clock.part == "":
+		if _striking:
+			_striking = false
+			strike_offset = Vector3.ZERO
+			strike_turn = Basis.IDENTITY
+			other_weight = 0.0
+			if not pulling and not eating:
+				position = rest
+			basis = _rest_basis
+			_go_pose(hold_pose[0], hold_pose[1])
+			_move_extra()
+		return
+	_striking = true
+	if _tween != null:
+		_tween.kill()
+		_tween = null
+	var now := view_sample(clock.part, clock.u)
+	if clock.blend < 1.0 and clock.from_part != "":
+		var before := view_sample(clock.from_part, clock.from_u)
+		var t := smoothstep(0.0, 1.0, clock.blend)
+		for index in range(now.size()):
+			now[index] = lerpf(float(before[index]), float(now[index]), t)
+	var weight: float = clock.weight
+	# Décrit pour la main gauche : retourné pour la droite.
+	var side := 1.0 if left else -1.0
+	strike_offset = Vector3(float(now[0]) * side * view_scale, float(now[1]) * view_scale, float(now[2])) * weight
+	strike_turn = Basis.from_euler(Vector3(deg_to_rad(float(now[3])), deg_to_rad(float(now[4])) * side, deg_to_rad(float(now[5])) * side) * weight)
+	position = rest + strike_offset
+	basis = strike_turn * _rest_basis
+	var pose_weight := float(now[10]) * weight
+	for index in range(POSES.size()):
+		var kept: float = float(hold_pose[1]) if hold_pose[0] == POSES[index] else 0.0
+		_pose_goal[POSES[index]] = lerpf(kept, float(now[6 + index]), pose_weight)
+	other_weight = float(now[11]) * weight if other_allowed else 0.0
+	other_mode = str(Animations.PREMIERE.get(clock.clip, {}).get("autre", ""))
+	_move_extra()
+
+func _move_extra() -> void:
+	if extra != null and is_instance_valid(extra):
+		extra.transform = Transform3D(strike_turn * extra_rest.basis, extra_rest.origin + strike_offset)
+
+# Un point du manche de l'outil tenu (repère de la caméra), à « along » m de son bout.
+func handle_point(along: float) -> Vector3:
+	return position + strike_turn * (_rest_basis * PALM + _tool_want * Vector3(0.0, -0.12 + along, 0.0))
+
+# Cette main aide l'autre (leader) pendant son coup, si elle est libre.
+func _follow() -> void:
+	var weight := 0.0
+	if leader != null and is_instance_valid(leader) and free_hand and not pulling and not eating:
+		weight = leader.other_weight if leader.other_mode == "miroir" or (leader.other_mode == "manche" and leader._tool) else 0.0
+	if weight <= 0.001:
+		if _following:
+			_following = false
+			position = rest
+			basis = _rest_basis
+			_go_pose(hold_pose[0], hold_pose[1])
+		return
+	_following = true
+	if _tween != null:
+		_tween.kill()
+		_tween = null
+	if leader.other_mode == "miroir":
+		var offset: Vector3 = leader.strike_offset
+		var turn: Vector3 = leader.strike_turn.get_euler()
+		position = rest + Vector3(-offset.x, offset.y, offset.z)
+		basis = Basis.from_euler(Vector3(turn.x, -turn.y, -turn.z)) * _rest_basis
+		for name: String in POSES:
+			_pose_goal[name] = float(leader._pose_goal.get(name, 0.0))
+		return
+	# Sur le manche : la paume vient sur lui, la main tourne avec l'outil.
+	var turned := Basis.IDENTITY.slerp(leader.strike_turn.orthonormalized(), weight)
+	var grip: Vector3 = leader.handle_point(OTHER_GRIP) - (leader.strike_turn * _rest_basis) * PALM
+	position = rest.lerp(grip, weight)
+	basis = turned * _rest_basis
+	_go_pose("prise", 0.9 * weight)
 
 # Poser : la main s'ouvre et pousse vers l'avant.
 func place() -> void:

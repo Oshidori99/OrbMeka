@@ -11,8 +11,14 @@
 # haut) : rotation (x, y, z, w) de Blender → (x, z, -y, w) ; déplacement (x, y, z) → (x, z, -y).
 # Lancer dans Blender : exec(open(r"<dossier du jeu>/sources_blender/personnages/animer_personnages.py").read())
 # Variables : ORBMEKA_SANS_EXPORT=1 (ne rien écrire). Scène d'aperçu : OrbMeka_Animations.
+# 0.0.8.67 (demande de l'utilisateur : des gestes plus réalistes et plus lisibles, avant les sons) : les coups d'outils
+# (hache, pioche, creuser et casser à la main) en trois temps : l'élan (jusqu'à « arme » : l'outil levé, prêt), la frappe
+# (rapide, jusqu'à l'impact) et le retour. Chaque clip note le moment exact de son impact (« impacts », part de sa
+# durée) : les sons s'y caleront. Un deuxième clip « <nom>_relance » va de l'impact à l'outil relevé, pour enchaîner
+# les coups sans repasser par le repos. Les mêmes gestes vus à la première personne (la main du jeu devant la caméra)
+# sont écrits ici aussi (PREMIERE), avec les mêmes durées et les mêmes moments.
 import bpy, math, os
-from mathutils import Quaternion, Vector
+from mathutils import Matrix, Quaternion, Vector
 
 GAME = os.environ.get("ORBMEKA_GAME", r"C:\Users\Dev\Desktop\Godot\orb-meka")
 FOLDER = os.path.join(GAME, "assets", "characters")
@@ -323,6 +329,384 @@ def nouer(u):
     return pose, Vector()
 
 
+# --- 0.0.8.67 : coups d'outils (hache, pioche) et coups de la main (creuser, casser) ---------------------------------
+# Un coup se décrit par quatre états : « repos » (la pose d'avant), « arme » (l'outil levé, prêt à frapper), « impact »
+# (l'outil touche) et « recul » (le petit rebond juste après). Entre eux : l'élan (repos → arme, en douceur), la frappe
+# (arme → impact, de plus en plus vite : la vitesse est la plus grande au moment du choc), puis le retour (impact →
+# recul → repos) ou la relance (impact → recul → arme) quand un autre coup suit.
+# Les mains sont placées par leur but (où est le manche, où va le poignet), pas par des angles : les deux mains serrent
+# vraiment le même manche. Pour cela, quelques mesures du personnage de référence.
+
+# Têtes des os de boy14 au repos, dans les axes du personnage (m), origine au sol entre les pieds ; côté gauche (le côté
+# droit : x opposé).
+OS_REPOS = {
+    "Bassin": Vector((0.0, 0.0, 0.687)), "Dos": Vector((0.0, 0.0, 0.821)), "Poitrine": Vector((0.0, 0.0, 1.008)),
+    "Epaule": Vector((0.040, 0.0, 1.115)), "Bras": Vector((0.170, 0.0, 1.115)), "AvantBras": Vector((0.209, 0.0, 0.863)),
+    "Main": Vector((0.229, -0.020, 0.745)),
+}
+# Repère de l'os de la main dans le jeu (colonnes : x vers la gauche du personnage, y vers le bout des doigts, z vers le
+# dos de la main), et l'outil qu'elle tient (player.gd, _place_in_hand) : le bout du manche (« pied ») et sa base
+# (colonnes : tranchant, manche, côté), dans les axes du personnage au repos.
+MAIN_JEU = Matrix(((1.0, 0.0, 0.0), (0.0, 0.0, 1.0), (0.0, -1.0, 0.0)))
+OUTIL_PIED = MAIN_JEU @ Vector((0.0, 0.05, 0.26))
+OUTIL_BASE = {cote: MAIN_JEU @ (Matrix.Rotation(angle, 3, "Y") @ Matrix.Rotation(-math.pi * 0.5 - 0.14, 3, "X")) for cote, angle in (("G", -0.3), ("D", 0.3))}
+# La main qui tient l'outil serre le manche à PRISE m de son pied ; l'autre main (coup à deux mains) plus bas, à AUTRE_PRISE.
+PRISE = 0.275
+AUTRE_PRISE = 0.10
+DIRECTIONS = ("manche", "tranchant")
+
+
+def os_repos(nom, cote="G"):
+    place = OS_REPOS[nom].copy()
+    if cote == "D":
+        place.x = -place.x
+    return place
+
+
+def doux(t):
+    return t * t * (3.0 - 2.0 * t)
+
+
+def vite(t):
+    """La frappe : lente au départ, la plus rapide à la fin (le choc)."""
+    return t ** 2.4
+
+
+def frein(t):
+    return 1.0 - (1.0 - t) * (1.0 - t)
+
+
+def melange(a, b, t):
+    """Entre deux états (nombres et vecteurs) ; les directions (manche, tranchant) tournent de l'une à l'autre."""
+    made = {}
+    for key in a:
+        x, y = a[key], b[key]
+        if isinstance(x, Vector):
+            made[key] = x.slerp(y, t, x.lerp(y, t)) if key in DIRECTIONS else x.lerp(y, t)
+        else:
+            made[key] = x + (y - x) * t
+    return made
+
+
+def epaule(pose, racine, cote):
+    """Pour la pose du buste : la rotation (axes du personnage) et la place de l'articulation de l'épaule."""
+    turn = pose.get("Bassin", Quaternion()).copy()
+    place = os_repos("Bassin") + racine
+    place = place + turn @ (os_repos("Dos") - os_repos("Bassin"))
+    turn = turn @ pose.get("Dos", Quaternion())
+    place = place + turn @ (os_repos("Poitrine") - os_repos("Dos"))
+    turn = turn @ pose.get("Poitrine", Quaternion())
+    place = place + turn @ (os_repos("Epaule", cote) - os_repos("Poitrine"))
+    turn = turn @ pose.get("Epaule." + cote, Quaternion())
+    place = place + turn @ (os_repos("Bras", cote) - os_repos("Epaule", cote))
+    return turn, place
+
+
+def bras_vers(pose, racine, cote, poignet, coude=None):
+    """Plie le bras pour que le poignet arrive à « poignet » (axes du personnage) ; « coude » : vers où pointe le coude.
+    Rend la rotation de l'avant-bras et la place réelle du poignet (trop loin : le bras se tend vers lui)."""
+    turn, shoulder = epaule(pose, racine, cote)
+    upper = os_repos("AvantBras", cote) - os_repos("Bras", cote)
+    lower = os_repos("Main", cote) - os_repos("AvantBras", cote)
+    first, second = upper.length, lower.length
+    toward = poignet - shoulder
+    distance = max(abs(first - second) + 0.005, min(toward.length, first + second - 0.002))
+    aim = toward.normalized()
+    along = (first * first - second * second + distance * distance) / (2.0 * distance)
+    out = math.sqrt(max(first * first - along * along, 0.0))
+    sign = 1.0 if cote == "G" else -1.0
+    pole = Vector(coude) if coude is not None else Vector((0.6 * sign, 0.35, -0.7))
+    pole = pole - aim * pole.dot(aim)
+    pole = pole.normalized() if pole.length > 1e-5 else Vector((sign, 0.0, 0.0))
+    elbow = shoulder + aim * along + pole * out
+    wrist = shoulder + aim * distance
+    # Le bras tourne d'abord vers l'avant et le dehors, puis de là vers son but : jamais de demi-tour d'un coup (un bras
+    # levé tout droit est à l'opposé du bras qui pend ; le chemin le plus court hésiterait entre deux côtés). L'opposé
+    # de ce départ (vers le dedans, l'arrière et le haut) est une direction que le coude ne prend jamais.
+    forward = Vector((0.5 * sign, -0.7, -0.5)).normalized()
+    upper_turn = forward.rotation_difference(turn.inverted() @ (elbow - shoulder)) @ upper.rotation_difference(forward)
+    arm = turn @ upper_turn
+    lower_turn = lower.rotation_difference(arm.inverted() @ (wrist - elbow))
+    pose["Bras." + cote] = upper_turn
+    pose["AvantBras." + cote] = lower_turn
+    return arm @ lower_turn, wrist
+
+
+def tenir_manche(pose, racine, cote, pied, manche, tranchant, ou=PRISE, coude=None):
+    """La main « cote » serre le manche d'un outil : « pied » (le bout du manche), « manche » et « tranchant » (ses
+    directions), « ou » : à quelle distance du pied. Rend la place réelle du pied (si c'est elle qui porte l'outil)."""
+    handle = manche.normalized()
+    edge = (tranchant - handle * tranchant.dot(handle)).normalized()
+    base = Matrix((edge, handle, edge.cross(handle))).transposed()
+    hand = (base @ OUTIL_BASE[cote].inverted()).to_quaternion()
+    forearm, wrist = bras_vers(pose, racine, cote, pied + handle * (ou - PRISE) - hand @ OUTIL_PIED, coude)
+    pose["Main." + cote] = forearm.inverted() @ hand
+    return wrist + hand @ OUTIL_PIED - handle * (ou - PRISE)
+
+
+def outil_dans(pose, racine, cote):
+    """Où est l'outil tenu par la main « cote » dans cette pose : (pied, manche, tranchant)."""
+    turn, shoulder = epaule(pose, racine, cote)
+    arm = turn @ pose.get("Bras." + cote, Quaternion())
+    elbow = shoulder + arm @ (os_repos("AvantBras", cote) - os_repos("Bras", cote))
+    forearm = arm @ pose.get("AvantBras." + cote, Quaternion())
+    wrist = elbow + forearm @ (os_repos("Main", cote) - os_repos("AvantBras", cote))
+    hand = forearm @ pose.get("Main." + cote, Quaternion())
+    base = hand.to_matrix() @ OUTIL_BASE[cote]
+    return wrist + hand @ OUTIL_PIED, base.col[1].copy(), base.col[0].copy()
+
+
+def poignet_dans(pose, racine, cote):
+    turn, shoulder = epaule(pose, racine, cote)
+    arm = turn @ pose.get("Bras." + cote, Quaternion())
+    elbow = shoulder + arm @ (os_repos("AvantBras", cote) - os_repos("Bras", cote))
+    forearm = arm @ pose.get("AvantBras." + cote, Quaternion())
+    return elbow + forearm @ (os_repos("Main", cote) - os_repos("AvantBras", cote))
+
+
+def _buste_etat(pose, e):
+    """Le buste, la tête (elle regarde toujours devant) et les jambes d'un état ; rend le déplacement du bassin."""
+    knees = e["genoux"]
+    for cote in ("G", "D"):
+        jambe(pose, cote, knees, 2.0 * knees, None, 2.0)
+    pose["Bassin"] = buste(0.0, 0.0, e["bassin"])
+    pose["Dos"] = buste(e["dos_a"], 0.0, e["dos_t"])
+    pose["Poitrine"] = buste(e["poi_a"], 0.0, e["poi_t"])
+    turned = e["bassin"] + e["dos_t"] + e["poi_t"]
+    leaned = e["dos_a"] + e["poi_a"]
+    pose["Cou"] = buste(-0.3 * leaned, 0.0, -0.4 * turned)
+    pose["Tete"] = buste(-0.25 * leaned, 0.0, -0.4 * turned)
+    return Vector((0.0, 0.0, -descente(knees)))
+
+
+def _bras_libre(cote):
+    free = {}
+    bras(free, cote, 0.0, 1.5, 6.0)
+    return free
+
+
+def corps_outil(e):
+    """La pose du corps pour un état d'outil : la main gauche porte l'outil, la droite vient serrer le manche plus bas
+    (« autre » : 0 elle pend, 1 elle serre)."""
+    pose = {}
+    racine = _buste_etat(pose, e)
+    pied = tenir_manche(pose, racine, "G", e["pied"], e["manche"], e["tranchant"])
+    grip = dict(pose)
+    # La main droite prend le manche par l'autre côté (tranchant opposé) : son poignet plie peu, et ne se retourne pas
+    # d'un coup quand elle le lâche.
+    tenir_manche(grip, racine, "D", pied, e["manche"], -e["tranchant"], AUTRE_PRISE)
+    free = _bras_libre("D")
+    for bone in ("Bras.D", "AvantBras.D", "Main.D"):
+        pose[bone] = free.get(bone, Quaternion()).slerp(grip[bone], max(0.0, min(1.0, e["autre"])))
+    return pose, racine
+
+
+def corps_main(e):
+    """La pose du corps pour un état de la main nue : le poignet gauche va à « poignet », la main plie de « main »
+    degrés ; l'autre main fait le même geste en miroir (« autre » : 0 elle pend, 1 elle suit)."""
+    pose = {}
+    racine = _buste_etat(pose, e)
+    forearm, _ = bras_vers(pose, racine, "G", e["poignet"])
+    pose["Main.G"] = poignet(e["main"])
+    mirror = dict(pose)
+    target = e["poignet"].copy()
+    target.x = -target.x
+    bras_vers(mirror, racine, "D", target)
+    mirror["Main.D"] = poignet(e["main"])
+    free = _bras_libre("D")
+    for bone in ("Bras.D", "AvantBras.D", "Main.D"):
+        pose[bone] = free.get(bone, Quaternion()).slerp(mirror[bone], max(0.0, min(1.0, e["autre"])))
+    return pose, racine
+
+
+CORPS_DROIT = {"bassin": 0.0, "dos_a": 0.0, "dos_t": 0.0, "poi_a": 0.0, "poi_t": 0.0, "genoux": 0.0, "autre": 0.0}
+
+
+def etat_outil(prise, manche, vers, **corps):
+    """Un état d'outil : « prise » (là où la main gauche serre le manche), « manche » (du pied vers la tête de
+    l'outil), « vers » (où va le tranchant), puis le corps (degrés) et « autre » (la main droite sur le manche)."""
+    handle = Vector(manche).normalized()
+    made = dict(CORPS_DROIT)
+    made.update(corps)
+    made["pied"] = Vector(prise) - handle * PRISE
+    made["manche"] = handle
+    made["tranchant"] = (Vector(vers) - handle * Vector(vers).dot(handle)).normalized()
+    return made
+
+
+def etat_main(poignet_vers, main=0.0, **corps):
+    made = dict(CORPS_DROIT)
+    made.update(corps)
+    made["poignet"] = Vector(poignet_vers)
+    made["main"] = main
+    return made
+
+
+def _repos_outil():
+    """L'outil tenu au repos (la pose « tenir » : l'avant-bras gauche levé devant)."""
+    pose = {}
+    bras(pose, "G", 12.0, 4.0, 52.0, -8.0)
+    pied, manche, tranchant = outil_dans(pose, Vector(), "G")
+    made = dict(CORPS_DROIT)
+    made.update({"pied": pied, "manche": manche.normalized(), "tranchant": tranchant.normalized()})
+    return made
+
+
+def _repos_main():
+    pose = _bras_libre("G")
+    made = dict(CORPS_DROIT)
+    made.update({"poignet": poignet_dans(pose, Vector(), "G"), "main": 0.0})
+    return made
+
+
+# Coup de hache (à deux mains) : la hache monte au-dessus de l'épaule gauche, le buste se tourne et se redresse ; elle
+# s'abat en biais devant soi, le buste se penche et se retourne, les genoux plient ; le tranchant mord, petit rebond.
+HACHE = {
+    "repos": _repos_outil(),
+    "arme": etat_outil((0.19, -0.12, 1.33), (0.38, 0.45, 0.80), (-0.2, -0.8, 0.5), bassin=4.0, dos_a=-3.0, dos_t=8.0, poi_a=-3.0, poi_t=10.0, genoux=4.0, autre=1.0),
+    "impact": etat_outil((0.02, -0.44, 0.98), (-0.25, -0.94, -0.20), (-0.1, -0.25, -1.0), bassin=-3.0, dos_a=13.0, dos_t=-5.0, poi_a=8.0, poi_t=-8.0, genoux=18.0, autre=1.0),
+    "recul": etat_outil((0.03, -0.41, 1.00), (-0.24, -0.95, -0.08), (-0.1, -0.2, -1.0), bassin=-2.0, dos_a=11.0, dos_t=-4.0, poi_a=7.0, poi_t=-6.0, genoux=15.0, autre=1.0),
+}
+# Coup de pioche (à deux mains) : elle monte droit au-dessus de la tête, le dos se cambre ; elle s'abat devant soi vers
+# le sol, le buste plonge, les genoux plient davantage.
+PIOCHE = {
+    "repos": _repos_outil(),
+    "arme": etat_outil((0.06, -0.10, 1.40), (0.05, 0.55, 0.83), (0.0, -0.8, 0.6), dos_a=-5.0, poi_a=-4.0, genoux=3.0, autre=1.0),
+    "impact": etat_outil((0.02, -0.40, 0.90), (-0.05, -0.80, -0.60), (0.0, -0.5, -0.85), dos_a=20.0, poi_a=10.0, genoux=18.0, autre=1.0),
+    "recul": etat_outil((0.02, -0.38, 0.93), (-0.05, -0.85, -0.50), (0.0, -0.5, -0.85), dos_a=18.0, poi_a=9.0, genoux=16.0, autre=1.0),
+}
+# Creuser à la main : la main gauche se lève, plonge dans le sol devant soi (le buste se penche, les genoux plient),
+# puis ramène vers soi en grattant.
+CREUSER = {
+    "repos": _repos_main(),
+    "arme": etat_main((0.20, -0.22, 0.98), -25.0, dos_a=8.0, genoux=12.0),
+    "impact": etat_main((0.15, -0.46, 0.64), 10.0, dos_a=26.0, poi_a=12.0, poi_t=-6.0, genoux=34.0),
+    "recul": etat_main((0.17, -0.30, 0.66), 45.0, dos_a=24.0, poi_a=10.0, poi_t=-3.0, genoux=32.0),
+}
+# Casser du bois à la main (à deux mains) : les mains montent le saisir devant soi, puis tirent d'un coup sec vers le
+# bas en pliant les genoux (le poids du corps) ; le bois craque à la fin du geste.
+CASSER = {
+    "repos": _repos_main(),
+    "arme": etat_main((0.10, -0.33, 1.22), -15.0, dos_a=5.0, poi_a=3.0, autre=1.0),
+    "impact": etat_main((0.12, -0.22, 0.93), 20.0, dos_a=-2.0, poi_a=4.0, genoux=16.0, autre=1.0),
+    "recul": etat_main((0.12, -0.23, 0.97), 14.0, dos_a=0.0, poi_a=4.0, genoux=12.0, autre=1.0),
+}
+
+# Les coups : durée (s), nombre d'images (60 par seconde : l'armé et l'impact tombent pile sur une image), image de
+# l'armé, image de l'impact, durée et images de la relance, états, corps, et ce que fait l'autre main à la première
+# personne (« manche » : elle vient serrer le manche ; « miroir » : le même geste en miroir ; « » : rien).
+COUPS = {
+    "coup_hache": {"secondes": 1.0, "images": 60, "arme": 22, "impact": 30, "relance": 52, "etats": HACHE, "corps": corps_outil, "autre": "manche", "bosse": 0.08},
+    "coup_pioche": {"secondes": 0.9, "images": 54, "arme": 21, "impact": 28, "relance": 45, "etats": PIOCHE, "corps": corps_outil, "autre": "manche", "bosse": 0.16},
+    "creuser_main": {"secondes": 0.6, "images": 36, "arme": 10, "impact": 15, "relance": 21, "etats": CREUSER, "corps": corps_main, "autre": ""},
+    "casser_main": {"secondes": 1.0, "images": 60, "arme": 24, "impact": 31, "relance": 50, "etats": CASSER, "corps": corps_main, "autre": "miroir"},
+}
+# Après l'impact : part du retour (ou de la relance) passée dans le petit rebond.
+REBOND = 0.16
+REBOND_RELANCE = 0.14
+# La relance arrive à l'armé un peu avant sa fin, puis tient la pose (le coup suivant part de là).
+RELANCE_ARMEE = 0.86
+
+
+def _devant(e, amount):
+    """Décale l'outil (ou le poignet) vers l'avant : en montant et en revenant, les mains passent devant l'épaule (une
+    ligne droite la frôlerait, le coude se plierait à fond puis se retournerait)."""
+    for key in ("pied", "poignet"):
+        if key in e:
+            e[key] = e[key] + Vector((0.0, -amount, 0.0))
+    return e
+
+
+def etat_coup(etats, u, arme, impact, bosse=0.0):
+    """L'état d'un coup à l'instant u (0 à 1) : élan, frappe, puis rebond et retour au repos."""
+    if u <= arme:
+        return _devant(melange(etats["repos"], etats["arme"], doux(u / arme)), bosse * math.sin(math.pi * u / arme))
+    if u <= impact:
+        return melange(etats["arme"], etats["impact"], vite((u - arme) / (impact - arme)))
+    v = (u - impact) / (1.0 - impact)
+    if v < REBOND:
+        return melange(etats["impact"], etats["recul"], frein(v / REBOND))
+    back = (v - REBOND) / (1.0 - REBOND)
+    return _devant(melange(etats["recul"], etats["repos"], doux(back)), 0.5 * bosse * math.sin(math.pi * back))
+
+
+def etat_relance(etats, u):
+    """De l'impact à l'outil relevé (pour enchaîner les coups) : rebond, puis l'élan repart de là."""
+    if u < REBOND_RELANCE:
+        return melange(etats["impact"], etats["recul"], frein(u / REBOND_RELANCE))
+    return melange(etats["recul"], etats["arme"], doux(min((u - REBOND_RELANCE) / (RELANCE_ARMEE - REBOND_RELANCE), 1.0)))
+
+
+def _clip_coup(name):
+    spec = COUPS[name]
+    arme = spec["arme"] / spec["images"]
+    impact = spec["impact"] / spec["images"]
+    return lambda u: spec["corps"](etat_coup(spec["etats"], u, arme, impact, spec.get("bosse", 0.0)))
+
+
+def _clip_relance(name):
+    spec = COUPS[name]
+    return lambda u: spec["corps"](etat_relance(spec["etats"], u))
+
+
+# --- 0.0.8.67 : les mêmes coups vus à la première personne ------------------------------------------------------------
+# La main du jeu (first_person_hand.gd) devant la caméra : pour chaque instant, son déplacement depuis sa place de repos
+# (m, axes de la caméra : x vers la droite, y vers le haut, z vers soi), sa rotation (degrés : x penche vers soi, y
+# tourne, z roule), ses poses (prise, griffe, ouverte, pince ; « pose » : 0 la pose de l'objet tenu, 1 celles-ci) et
+# « autre » (l'autre main : 0 à sa place, 1 sur le manche ou en miroir). Décrits pour la main gauche (à gauche de
+# l'écran) ; le jeu les retourne pour la droite. Mêmes états, mêmes instants que le corps.
+def etat_vue(p=(0.0, 0.0, 0.0), r=(0.0, 0.0, 0.0), prise=0.0, griffe=0.0, ouverte=0.0, pince=0.0, pose=1.0, autre=0.0):
+    return {"p": Vector(p), "r": Vector(r), "prise": prise, "griffe": griffe, "ouverte": ouverte, "pince": pince, "pose": pose, "autre": autre}
+
+
+VUE_REPOS = etat_vue(pose=0.0)
+VUES = {
+    # La hache part vers l'épaule gauche (elle bascule en arrière), puis fauche vers le milieu de l'écran, tête en avant.
+    "coup_hache": {
+        "repos": VUE_REPOS,
+        "arme": etat_vue((-0.04, 0.12, 0.05), (38.0, 10.0, 14.0), prise=1.0, autre=1.0),
+        "impact": etat_vue((0.30, 0.12, -0.16), (-38.0, -6.0, -4.0), prise=1.0, autre=1.0),
+        "recul": etat_vue((0.29, 0.12, -0.13), (-32.0, -6.0, -4.0), prise=1.0, autre=1.0),
+    },
+    # La pioche monte droit (elle bascule en arrière au-dessus de la tête), puis s'abat devant, vers le milieu.
+    "coup_pioche": {
+        "repos": VUE_REPOS,
+        "arme": etat_vue((0.0, 0.14, 0.04), (45.0, 0.0, 6.0), prise=1.0, autre=1.0),
+        "impact": etat_vue((0.28, 0.10, -0.18), (-42.0, -4.0, -2.0), prise=1.0, autre=1.0),
+        "recul": etat_vue((0.27, 0.10, -0.15), (-36.0, -4.0, -2.0), prise=1.0, autre=1.0),
+    },
+    # La main en griffe se lève, plonge devant soi, puis gratte vers soi.
+    "creuser_main": {
+        "repos": VUE_REPOS,
+        "arme": etat_vue((0.04, 0.08, 0.03), (20.0, 0.0, 0.0), griffe=0.7),
+        "impact": etat_vue((0.22, 0.05, -0.24), (-28.0, -10.0, 0.0), griffe=1.0),
+        "recul": etat_vue((0.17, -0.05, -0.10), (-50.0, -8.0, 0.0), griffe=1.0),
+    },
+    # Les mains montent saisir le bois devant soi, puis tirent d'un coup sec vers le bas.
+    "casser_main": {
+        "repos": VUE_REPOS,
+        "arme": etat_vue((0.13, 0.11, -0.20), (-10.0, -8.0, 0.0), prise=1.0, autre=1.0),
+        "impact": etat_vue((0.10, -0.13, 0.0), (24.0, -6.0, 0.0), prise=1.0, autre=1.0),
+        "recul": etat_vue((0.10, -0.10, -0.02), (18.0, -6.0, 0.0), prise=1.0, autre=1.0),
+    },
+}
+VUE_COLONNES = ("prise", "griffe", "ouverte", "pince", "pose", "autre")
+
+
+def images_vue(name, relance=False):
+    """Les images d'un coup (ou de sa relance) à la première personne : [x, y, z, rx, ry, rz, poses…, autre]."""
+    spec = COUPS[name]
+    count = spec["relance"] if relance else spec["images"]
+    arme = spec["arme"] / spec["images"]
+    impact = spec["impact"] / spec["images"]
+    made = []
+    for index in range(count + 1):
+        u = index / count
+        e = etat_relance(VUES[name], u) if relance else etat_coup(VUES[name], u, arme, impact)
+        made.append(list(e["p"]) + list(e["r"]) + [e[key] for key in VUE_COLONNES])
+    return made
+
+
 # --- 0.0.8.60 (lot X3, demande de l'utilisateur : les pattes et la queue des animaux) ---
 # Os des animaux (equiper_personnages.py) : Corps, Tete ; Patte.G/D (cuisse et pied d'une peluche assise : la patte
 # pointe vers l'avant), PatteAvant.G/D et PatteArriere.G/D (le chat, la tortue : elles descendent), Bras.G/D (les mains
@@ -384,6 +768,10 @@ CLIPS = {
     "animal_repos": (animal_repos, 4.0, True, 40),
     "animal_marche": (animal_marche, 1.0, True, 24),
 }
+# 0.0.8.67 : les coups (COUPS) et leur relance, à 60 images par seconde.
+for _name, _spec in COUPS.items():
+    CLIPS[_name] = (_clip_coup(_name), _spec["secondes"], False, _spec["images"] + 1)
+    CLIPS[_name + "_relance"] = (_clip_relance(_name), _spec["relance"] / 60.0, False, _spec["relance"] + 1)
 
 
 def frame_times(seconds, loop, count):
@@ -450,6 +838,16 @@ def number(value):
     return "0.0" if text in ("0.0000", "-0.0000") else text.rstrip("0").rstrip(".") if "." in text else text
 
 
+def moments(name):
+    """Les moments d'un coup, écrits dans son clip : « arme » (fin de l'élan : l'outil est levé), « impacts » (le choc :
+    c'est là que se cale le son), en part de la durée du clip, et « relance » (le clip qui enchaîne un autre coup).
+    La relance finit sur l'armé : son impact est celui du coup suivant."""
+    spec = COUPS.get(name)
+    if spec is None:
+        return ""
+    return '"arme": %s, "impacts": [%s], "relance": "%s", ' % (number(spec["arme"] / spec["images"]), number(spec["impact"] / spec["images"]), name + "_relance")
+
+
 def write_game_file(path=OUTPUT):
     lines = [
         "extends RefCounted",
@@ -459,6 +857,9 @@ def write_game_file(path=OUTPUT):
         "# images : pour chaque os, la rotation (x, y, z, w) par rapport à son parent, dans les axes du personnage (Godot :",
         "# X vers sa gauche, Y vers le haut, Z vers l'avant du modèle) ; puis le déplacement du bassin (x, y, z, en mètres,",
         "# pour des jambes de LEG m de la hanche à la cheville). Lu par character_rig.gd.",
+        "# 0.0.8.67 : les coups (hache, pioche, creuser, casser) notent leurs moments : « arme » (fin de l'élan : l'outil est",
+        "# levé, prêt), « impacts » (le choc, là où se cale le son), en part de la durée ; « relance » : le clip qui va de",
+        "# l'impact à l'outil relevé, pour enchaîner un autre coup (il finit sur l'armé).",
         "const FPS := %d" % FPS,
         "const LEG := %s" % number(LEG),
         "const CLIPS := {",
@@ -474,11 +875,27 @@ def write_game_file(path=OUTPUT):
             if moving_root:
                 values.extend(to_godot_position(root))
             images.append("[" + ", ".join(number(v) for v in values) + "]")
-        lines.append('\t"%s": {"os": [%s], "racine": %s, "boucle": %s, "secondes": %s, "images": [' % (
-            name, ", ".join('"%s"' % b for b in bones), "true" if moving_root else "false", "true" if loop else "false", number(seconds)))
+        lines.append('\t"%s": {"os": [%s], "racine": %s, "boucle": %s, "secondes": %s, %s"images": [' % (
+            name, ", ".join('"%s"' % b for b in bones), "true" if moving_root else "false", "true" if loop else "false", number(seconds), moments(name)))
         for image in images:
             lines.append("\t\t%s," % image)
         lines.append("\t]},")
+    lines.append("}")
+    lines += [
+        "# 0.0.8.67 : les coups vus à la première personne (la main du jeu devant la caméra, first_person_hand.gd) : mêmes",
+        "# durées, même armé et même impact que le clip du corps du même nom. Chaque image : le déplacement de la main depuis",
+        "# sa place (x, y, z en mètres, axes de la caméra, main gauche), sa rotation (x, y, z en degrés), ses poses (prise,",
+        "# griffe, ouverte, pince), « pose » (0 : la pose de l'objet tenu, 1 : celles-ci) et « autre » (l'autre main : 0 à sa",
+        "# place, 1 sur le manche ou en miroir, selon « autre » du clip).",
+        "const PREMIERE := {",
+    ]
+    for name, spec in COUPS.items():
+        for suffix, relance in (("", False), ("_relance", True)):
+            lines.append('\t"%s": {"secondes": %s, %s"autre": "%s", "images": [' % (
+                name + suffix, number(CLIPS[name + suffix][1]), moments(name + suffix), spec["autre"]))
+            for image in images_vue(name, relance):
+                lines.append("\t\t[" + ", ".join(number(v) for v in image) + "],")
+            lines.append("\t]},")
     lines.append("}")
     with open(path, "w", encoding="utf-8", newline="\n") as handle:
         handle.write("\n".join(lines) + "\n")

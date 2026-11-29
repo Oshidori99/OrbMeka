@@ -75,9 +75,10 @@ func _run() -> void:
 		rig.update(0.05, 0.0)
 	check(rig.held_node("D") == item and bent(rig, "AvantBras.D") > resting + 0.5, "holding something: it is in the right hand, the forearm raised (%.2f rad)" % bent(rig, "AvantBras.D"))
 	var holding_arm: float = bent(rig, "Bras.D")
-	rig.play("dig")
-	rig.update(0.15, 0.0)
-	check(bent(rig, "Bras.D") > holding_arm + 1.0, "« dig » gesture: the arm goes up high (%.2f rad)" % bent(rig, "Bras.D"))
+	# 0.0.8.67 : le coup de hache (élan, impact, retour) : à la fin de l'élan, le bras est levé haut.
+	rig.play("coup_hache")
+	rig.update(0.37, 0.0)
+	check(bent(rig, "Bras.D") > holding_arm + 1.0, "« coup_hache » gesture: the arm goes up high (%.2f rad)" % bent(rig, "Bras.D"))
 	for step in range(20):
 		rig.update(0.05, 0.0)
 	check(absf(bent(rig, "Bras.D") - holding_arm) < 0.05, "the gesture ends: back to holding")
@@ -138,8 +139,9 @@ func _run() -> void:
 		anim.update(0.05, 0.0)
 	check(seen_gestures.slice(0, 2) == ["fetch:poche", "fetch:sac"], "stowing then taking: two gestures in a row (%s)" % str(seen_gestures))
 	anim.play("dig", "G")
-	anim.update(0.15, 0.0)
-	check(bent(anim, "Bras.G") > 1.5 and bent(anim, "Bras.D") < 0.3, "a gesture of the left hand: the left arm goes up, not the right one")
+	# 0.0.8.67 : creuser à la main (au moment de l'impact : le bras gauche tendu devant, vers le sol).
+	anim.update(0.25, 0.0)
+	check(bent(anim, "Bras.G") > 0.5 and bent(anim, "Bras.D") < 0.3, "a gesture of the left hand: the left arm reaches out, not the right one (%.2f, %.2f rad)" % [bent(anim, "Bras.G"), bent(anim, "Bras.D")])
 	fresh.queue_free()
 	var legs_model := CharacterModel.build("boy14", "light", true)
 	root.add_child(legs_model)
@@ -175,7 +177,9 @@ func _run() -> void:
 	var first: MeshInstance3D = world.player.shadow_rig.held_node("G")
 	check(first != null and first.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY and world.player.body_rig.held_node("G") == null, "first person: only its shadow (the game's hand holds it)")
 	world.player.hand_view.dig()
-	check(world.player.shadow_rig.gesture == "dig", "the hand's gesture is played by the body too")
+	# 0.0.8.67 : un coup : le corps montre le même instant que la main.
+	world.player._update_rigs(0.0)
+	check(world.player.shadow_rig.strike_part == "creuser_main" and world.player.shadow_rig.strike_side == "G", "the hand's gesture is played by the body too")
 	world.queue_free()
 	await frames(2)
 	print("RESULT: %d skeleton checks, %d failures" % [checks, failures])

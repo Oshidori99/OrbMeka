@@ -30,7 +30,8 @@ exportés en .glb dans assets/characters/, lus par le jeu.
 sources_blender/personnages/ : equiper_personnages.py (squelette des personnages et des animaux, 0.0.8.54, 0.0.8.56 ; pattes, mains et queue des animaux : 0.0.8.60) et
 corps_premiere_personne.py (0.0.8.58 : <nom>_1p.glb, le corps vu à la première personne, sans tête ni bras, ombré) et
 animer_personnages.py (0.0.8.59 : les animations des humains, écrites dans scripts/character_animations.gd, lues par
-scripts/character_rig.gd).
+scripts/character_rig.gd ; 0.0.8.67 : les coups, avec leur armé, leur impact et leur relance, et les mêmes coups vus à la
+première personne, PREMIERE).
 sources_blender/arbres/ contient les scripts des arbres (pommier, noisetier) : generer_arbres.py (construit les
 modèles détaillés et enregistre arbres_detail.blend dans les archives Blender), version_jeu.py (version légère exportée dans assets/trees/, lue par
 scripts/trees.gd), presentation.py (rendu d'aperçu) ; voir son README.md.
@@ -163,6 +164,14 @@ Carnet de route (0.0.8.16, #208 ; en arbre depuis 0.0.8.19) : scripts/carnet.gd 
 Mains animées (0.0.8.17, #224) : assets/hands/main_droite.glb a 4 poses (formes de mélange : prise, griffe, ouverte, pince ;
 sources_blender/main/generer_main.py) ; scripts/first_person_hand.gd : pose au repos selon l'objet tenu, gestes (dig, place,
 grab, pull, eat) ; crafting_ui.gd : poses pendant les actions. Test : tests/bras_test.gd.
+Coups (0.0.8.67) : hache, pioche, creuser et casser à la main, avec un élan, une frappe, un impact et un retour. Faits dans
+Blender (animer_personnages.py : COUPS, états repos / arme / impact / recul ; VUES pour la première personne), écrits dans
+scripts/character_animations.gd (« arme », « impacts », « relance » ; PREMIERE). scripts/gesture_clock.gd : l'horloge d'un coup
+(strike : au clic ; drive : un travail compté en coups ; plan : nombre de coups pour une durée ; signal impact). La main
+(first_person_hand.gd : strike, leader pour le coup à deux mains, extra pour la pioche de fer) et le corps (character_rig.gd :
+set_strike) montrent le même instant. player.gd : strike_clip, swing, signal gesture_impact (pour les sons). world.gd :
+_strike_progress (abattre, couper, casser, creuser en Survie comptés en coups, même durée), _on_strike (éclats ; le son s'y
+calera). Test : tests/animations_test.gd. Captures : tools/capture_coups.gd (planches d'images, fenêtre hors écran).
 Fiche d'un outil (0.0.8.18, #246) : Inventory.tool_report (étapes notées, conseils, résumé), inventory_ui.gd open_tool_card
 (bouton « Fiche de fabrication » sur la carte de détails). Test : tests/fiche_outil_test.gd.
 scripts/progress_ring.gd (0.0.7.8) : anneau de chargement autour de la croix de visée (abattre, couper, récupérer).

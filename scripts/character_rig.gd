@@ -21,7 +21,7 @@ const ARM_BONES := ["Epaule", "Bras", "AvantBras", "Main"]
 const LEG_BONES := ["Cuisse", "Jambe", "Pied"]
 # Gestes de la main du jeu (first_person_hand.gd) → clips. « fetch:<place> » : prendre (ou ranger) dans une poche, le
 # sac, l'autre main.
-const GESTURE_CLIPS := {"dig": "frapper", "place": "poser", "grab": "ramasser", "eat": "manger", "fetch": "prendre_poche", "fetch:poche": "prendre_poche", "fetch:sac": "prendre_sac", "fetch:main": "prendre_main"}
+const GESTURE_CLIPS := {"dig": "creuser_main", "place": "poser", "grab": "ramasser", "eat": "manger", "fetch": "prendre_poche", "fetch:poche": "prendre_poche", "fetch:sac": "prendre_sac", "fetch:main": "prendre_main"}
 # Fabrication (crafting_ui.gd, action choisie) → geste en boucle.
 const CRAFT_CLIPS := {"tailler": "tailler", "fendre": "fendre", "ecorcer": "fendre", "assembler": "ficeler", "ficeler": "ficeler", "relier": "ficeler", "torche": "ficeler", "tresser": "tresser", "detresser": "tresser", "nouer": "nouer", "defaire": "nouer", "archet": "nouer", "feu": "nouer"}
 # Un cycle de marche (deux pas) par 1 / WALK_STEPS seconde à pleine vitesse ; au-delà de RUN_AUTO_SPEED (m/s), on court
@@ -64,6 +64,53 @@ var _step_side := "G"
 var _leg_scale := 1.0
 var _root_bone := ""
 var _root_rest := Vector3.ZERO
+# 0.0.8.67 (demandes de l'utilisateur) : les coups (hache, pioche, creuser et casser à la main), avec leur élan, leur
+# impact et leur retour. Le joueur donne à chaque image l'instant du coup en cours (set_strike, depuis l'horloge de sa
+# main : gesture_clock.gd) : le corps montre le même instant que la main de la première personne. « strike_solo » :
+# l'autre main porte quelque chose, le coup se fait d'une seule main (l'autre bras garde sa pose).
+# Un geste joué par play (les autres personnages, plus tard) envoie « impact » au moment exact de son choc.
+signal impact(gesture: String, side: String)
+const ARM_NAMES := ["Epaule", "Bras", "AvantBras", "Main"]
+var strike_part := ""
+var strike_u := 0.0
+var strike_from := ""
+var strike_from_u := 0.0
+var strike_blend := 1.0
+var strike_weight := 0.0
+var strike_side := "G"
+var strike_solo := false
+
+func set_strike(clock: RefCounted, side: String, solo: bool) -> void:
+	strike_part = clock.part
+	strike_u = clock.u
+	strike_from = clock.from_part
+	strike_from_u = clock.from_u
+	strike_blend = clock.blend
+	strike_weight = clock.weight
+	strike_side = side
+	strike_solo = solo
+
+# La pose du coup en cours ([{os: rotation}, déplacement du bassin]) ; à une main : sans l'autre bras.
+func _strike_pose() -> Array:
+	var now := pose_at(clip(strike_part, strike_side), strike_u)
+	var moved: Dictionary = now[0]
+	var moved_root: Vector3 = now[1]
+	if strike_blend < 1.0 and strike_from != "":
+		var before := pose_at(clip(strike_from, strike_side), strike_from_u)
+		var t := smoothstep(0.0, 1.0, strike_blend)
+		var mixed := {}
+		for bone: String in moved:
+			mixed[bone] = (before[0].get(bone, Quaternion.IDENTITY) as Quaternion).slerp(moved[bone], t)
+		for bone: String in before[0]:
+			if not mixed.has(bone):
+				mixed[bone] = (before[0][bone] as Quaternion).slerp(Quaternion.IDENTITY, t)
+		moved = mixed
+		moved_root = (before[1] as Vector3).lerp(moved_root, t)
+	if strike_solo:
+		var other := ".D" if strike_side == "G" else ".G"
+		for part: String in ARM_NAMES:
+			moved.erase(part + other)
+	return [moved, moved_root]
 
 static func find_skeleton(node: Node) -> Skeleton3D:
 	if node is Skeleton3D:
@@ -203,7 +250,7 @@ static func clip(name: String, side: String = "G") -> Dictionary:
 			if mirror:
 				root.x = -root.x
 		frames.append([rotations, root])
-	var made := {"bones": names, "frames": frames, "loop": data.boucle, "seconds": maxf(float(data.secondes), 0.001)}
+	var made := {"bones": names, "frames": frames, "loop": data.boucle, "seconds": maxf(float(data.secondes), 0.001), "impacts": data.get("impacts", [])}
 	_clips[key] = made
 	return made
 
@@ -321,11 +368,22 @@ func update(delta: float, speed: float, gestures: bool = true) -> void:
 			_craft_time += delta
 			var craft := clip(_craft_clip)
 			_mix(pose, pose_at(craft, _craft_time / float(craft.seconds))[0], _craft, false, true)
+	# 0.0.8.67 : le coup en cours (le même instant que la main de la première personne). En marchant, les jambes
+	# continuent de marcher (le coup ne prend que le haut du corps).
+	if gestures and upper and strike_weight > 0.001 and strike_part != "" and Animations.CLIPS.has(strike_part):
+		var struck := _strike_pose()
+		_mix(pose, struck[0], strike_weight, false, true)
+		_mix(pose, struck[0], strike_weight * (1.0 - _walk), true, false)
+		root += (struck[1] as Vector3) * strike_weight * (1.0 - _walk)
 	# Geste de la main (puis le suivant de la queue).
 	if gesture != "":
 		gesture_time += delta
 		var made := clip(_gesture_clip, gesture_side)
 		var u := gesture_time / float(made.seconds)
+		# 0.0.8.67 : le moment exact du choc de ce geste (pour le son).
+		for moment: float in made.impacts:
+			if (gesture_time - delta) / float(made.seconds) < moment and u >= moment:
+				impact.emit(gesture, gesture_side)
 		if u >= 1.0:
 			gesture = ""
 			if not _queue.is_empty():

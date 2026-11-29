@@ -1,6 +1,18 @@
-# OrbMeka™ — prototype 0.0.8.66
+# OrbMeka™ — prototype 0.0.8.67
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
+
+## 0.0.8.67 — Coups de hache et de pioche
+Publiée. Génération inchangée (version 34). Demandes de l'utilisateur : des gestes plus réalistes et plus lisibles avant d'ajouter les sons (premier de trois lots ; suivront les gestes de la main, puis ceux de la fabrication).
+- **De vrais coups** : hache, pioche (en pierre, et celle de fer du Créatif), creuser à la main, casser du bois à la main. Chaque coup a un **élan** (l'outil monte, le buste se tourne ou se cambre), une **frappe** rapide, un **impact** (petit rebond) et un **retour**. Faits dans Blender (sources_blender/personnages/animer_personnages.py), les mêmes à la première personne et sur le corps (vue F4, ombre).
+- **À deux mains, seulement pendant le coup** : la main droite vient serrer le manche de la hache ou de la pioche si elle ne porte rien ; sinon le coup se fait d'une main. Casser du bois à mains nues : les deux mains.
+- **Abattre, couper, casser, creuser en Survie se comptent en coups** : la durée reste celle d'avant (le dernier coup tombe au même moment), c'est le rythme des coups qui s'adapte. À la hache : un bois de 10 cm ou moins en 1 coup, 20 cm en 2, 40 cm en 4, 80 cm en 14 environ ; à mains nues, 10 cm en 3 coups. L'anneau avance d'un cran à chaque coup ; des éclats volent à chaque impact.
+- **Clic maintenu** (creuser en Créatif) : l'outil se relève entre deux coups et attend, prêt ; clic relâché : il revient.
+- **Pour les sons** : chaque coup note le moment exact de son impact (« impacts » dans scripts/character_animations.gd) ; le joueur l'annonce au bon moment (signal gesture_impact), le monde aussi (world.gd, _on_strike).
+- Pas de secousse de la caméra (choix de l'utilisateur).
+
+Tests réussis : animations (nouveau, 38 vérifications), bras, mains, squelette, tree_fall, smooth_terrain, inventory, tools, bois, trees, fibers, hands_eat, crafting, menu_style, prototype, history_resume. Captures hors écran : tools/capture_coups.gd.
+À tester : abattre un petit arbre et un gros à la hache (rythme des coups, anneau), creuser à la main et à la pioche en Survie, creuser en Créatif en maintenant le clic, la vue F4 pendant un coup, la hache avec un objet dans la main droite.
 
 ## 0.0.8.66 — Rééquilibrage
 Publiée. Génération inchangée (version 34). Demandes de l'utilisateur.

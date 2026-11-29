@@ -3,6 +3,10 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Fabrication et survie » (0.0.8) ===
 
+0.0.8.67 — Coups de hache et de pioche : de vrais coups avec un élan, une frappe rapide, un impact et un retour (hache, pioche, creuser et casser à la main), à la première personne et vus de dos ; hache et pioche à deux mains pendant le coup ; abattre, couper et creuser comptés en coups (même durée : un petit arbre en un coup, un gros en plusieurs), l'anneau avance d'un cran par coup, éclats à chaque impact ; moment de l'impact noté pour les futurs sons
+Génération du terrain : version 34 · Menus : version 17.
+Demandes de l'utilisateur (premier des trois lots d'animations, avant les sons).
+
 0.0.8.66 — Rééquilibrage : sac en filet en 4 cordelettes (36 fibres au lieu de 45), 2 à 4 fibres par plante (3 le plus souvent), tresser, récolter, fendre, écorcer, refaire le lien, nouer et allumer le feu plus vite ; l'inventaire dit pourquoi un objet ne va pas dans une case
 Génération du terrain : version 34 · Menus : version 17.
 Demandes de l'utilisateur.
