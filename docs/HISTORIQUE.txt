@@ -3,6 +3,10 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Fabrication et survie » (0.0.8) ===
 
+0.0.8.68 — Lien des outils refait : le haut du manche dépasse de la pierre, glissée dans sa fente (les deux moitiés du manche passent de chaque côté) ; tours serrés sous et au-dessus de la pierre, cordes en X qui en font le tour et suivent sa forme, petit nœud avec ses deux bouts ; hache et pioche, ficelle ou liane, visible tour par tour pendant le ficelage ; icône et images « Ficeler » et « Refaire le lien » refaites
+Génération du terrain : version 34 · Menus : version 17.
+Demande de l'utilisateur (« on ne dirait pas que les ficelles accrochent la pierre au bâton »).
+
 0.0.8.67 — Coups de hache et de pioche : de vrais coups avec un élan, une frappe rapide, un impact et un retour (hache, pioche, creuser et casser à la main), à la première personne et vus de dos ; hache et pioche à deux mains pendant le coup ; abattre, couper et creuser comptés en coups (même durée : un petit arbre en un coup, un gros en plusieurs), l'anneau avance d'un cran par coup, éclats à chaque impact ; moment de l'impact noté pour les futurs sons
 Génération du terrain : version 34 · Menus : version 17.
 Demandes de l'utilisateur (premier des trois lots d'animations, avant les sons).

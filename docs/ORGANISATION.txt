@@ -172,6 +172,10 @@ scripts/character_animations.gd (« arme », « impacts », « relance » ; PREM
 set_strike) montrent le même instant. player.gd : strike_clip, swing, signal gesture_impact (pour les sons). world.gd :
 _strike_progress (abattre, couper, casser, creuser en Survie comptés en coups, même durée), _on_strike (éclats ; le son s'y
 calera). Test : tests/animations_test.gd. Captures : tools/capture_coups.gd (planches d'images, fenêtre hors écran).
+Modèle des outils (0.0.8.6 ; lien refait en 0.0.8.68) : scripts/tool_models.gd : le manche (son bout dépasse de la pierre, ses deux
+moitiés fendues passent de chaque côté : les « joues »), la pierre (stone_heads.gd), le lien (tours serrés sous et sur la
+pierre, cordes en X posées sur ses facettes par des rayons, nœud) ; tout en tubes (_tube). Images du menu qui montrent la
+hache : tools/modeles_menus.gd puis sources_blender/menus/generer_images_menus.py (ORBMEKA_IMAGES=ficeler,relier).
 Fiche d'un outil (0.0.8.18, #246) : Inventory.tool_report (étapes notées, conseils, résumé), inventory_ui.gd open_tool_card
 (bouton « Fiche de fabrication » sur la carte de détails). Test : tests/fiche_outil_test.gd.
 scripts/progress_ring.gd (0.0.7.8) : anneau de chargement autour de la croix de visée (abattre, couper, récupérer).

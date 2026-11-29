@@ -1,6 +1,17 @@
-# OrbMeka™ — prototype 0.0.8.67
+# OrbMeka™ — prototype 0.0.8.68
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
+
+## 0.0.8.68 — Lien des outils refait
+Publiée, avec tous les tests sur GitHub. Génération inchangée (version 34). Demande de l'utilisateur : « on ne dirait pas que les ficelles accrochent la pierre au bâton ».
+- **La pierre dans la fente** : le haut du manche dépasse au-dessus de la pierre (3,5 cm), et ses deux moitiés fendues passent de chaque côté d'elle. La pierre est donc un peu plus bas sur le manche qu'avant.
+- **Un vrai ficelage** (hache et pioche en pierre, ficelle ou liane) : des tours serrés autour du manche juste sous la pierre et juste au-dessus ; des cordes qui font le tour de la pierre en biais et se croisent en X sur chaque face, posées sur ses facettes ; un petit nœud et ses deux bouts sous la pierre, du côté opposé au tranchant. Avant : quelques anneaux et une croix de bandes plates posée sur la pierre.
+- **Tour par tour** pendant le ficelage (O + F) : d'abord sous la pierre, puis au-dessus, puis les cordes en X ; un lien de 6 tours ou plus double ses cordes.
+- **Images** : l'icône des outils dans l'inventaire (manche qui dépasse, X sur la pierre) ; « Ficeler » et « Refaire le lien » du menu de fabrication refaites dans Blender avec le nouveau modèle.
+- Le modèle reste léger (un seul par sorte d'outil, trois surfaces : bois, pierre, lien ; scripts/tool_models.gd).
+
+Tests réussis : tous sur GitHub ([tests]) ; en local : crafting, fixes_089, tools, fiche_outil, carnet, inventory, mains, bras, animations, squelette, sac, menu_style, prototype, history_resume.
+À tester : une hache et une pioche au sol et en main (aspect du lien), le ficelage tour par tour (O + F), un lien de liane, les images « Ficeler » et « Refaire le lien ».
 
 ## 0.0.8.67 — Coups de hache et de pioche
 Publiée. Génération inchangée (version 34). Demandes de l'utilisateur : des gestes plus réalistes et plus lisibles avant d'ajouter les sons (premier de trois lots ; suivront les gestes de la main, puis ceux de la fabrication).

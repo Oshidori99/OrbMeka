@@ -99,6 +99,34 @@ func _run() -> void:
 	var axe := {"objet": "hache_pierre", "pierre": 1, "taille": 4, "essence": 1, "epaisseur": 3.0, "longueur": 0.6, "lien": 1, "tours": 6}
 	var mesh := ToolModels.mesh(axe)
 	check(mesh.get_surface_count() == 3 and mesh.surface_get_arrays(2)[Mesh.ARRAY_VERTEX].size() > 200, "binding: turns under the head and bands crossing over it")
+	# 0.0.8.68 (demande de l'utilisateur : le lien refait) : le manche dépasse de la pierre, le lien la serre dessous et
+	# dessus et en fait le tour, et chaque tour ajoute de la corde.
+	var spans := []
+	for surface in range(3):
+		var low := INF
+		var high := -INF
+		var wide := 0.0
+		for point: Vector3 in mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]:
+			low = minf(low, point.y)
+			high = maxf(high, point.y)
+			wide = maxf(wide, absf(point.z))
+		spans.append([low, high, wide])
+	var stone_at_handle: float = 0.6 - ToolModels.STUB
+	check(is_equal_approx(spans[0][1], 0.6) and spans[1][0] > 0.3 and stone_at_handle < spans[0][1] - 0.03, "the handle sticks out above the stone (%.1f cm)" % (ToolModels.STUB * 100.0))
+	check(spans[0][2] > spans[1][2], "the two halves of the split handle pass on each side of the stone")
+	check(spans[2][0] < spans[1][0] and spans[2][1] > stone_at_handle + 0.003 and spans[2][1] < 0.6 and spans[2][2] > spans[1][2], "the binding holds the stone: turns under it and above it, cords around it")
+	var cord_points := func(turns: int) -> int:
+		var retied := axe.duplicate()
+		retied.tours = turns
+		return ToolModels.mesh(retied).surface_get_arrays(2)[Mesh.ARRAY_VERTEX].size()
+	check(cord_points.call(1) < cord_points.call(3) and cord_points.call(3) < cord_points.call(4) and cord_points.call(4) < cord_points.call(8), "each turn adds cord (under the stone, above it, then the crossed cords)")
+	var bare := axe.duplicate()
+	bare.erase("lien")
+	bare.objet = "hache_a_ficeler"
+	var pick := axe.duplicate()
+	pick.objet = "pioche_pierre"
+	pick.lien = 3
+	check(ToolModels.mesh(bare).get_surface_count() == 2 and ToolModels.mesh(pick).get_surface_count() == 3, "not bound yet: no cord ; a pickaxe bound with a vine: bound the same way")
 	world.inventory.put("bar", 1, Inventory.single(axe))
 	world.inventory.select(1)
 	await process_frame
