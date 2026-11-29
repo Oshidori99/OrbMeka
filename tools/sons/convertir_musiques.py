@@ -1,0 +1,54 @@
+# OrbMeka 0.0.8.71 : convertit les musiques téléchargées (CC0, voir assets/sounds/CREDITS.txt) en OGG Vorbis stéréo,
+# au même niveau sonore, légères (environ 80 kbit/s : 4 Mo au plus pour les quatre).
+# Usage : py -I tools/sons/convertir_musiques.py <dossier des téléchargements> <dossier de sortie> [qualité]
+# Sources, chacune dans son dossier : mus_accueil/a_small_fire_will_do.wav, mus_jour/meadow_thoughts.ogg,
+# mus_nuit/x/Forest Whisper.wav, mus_grotte/lonely_echoes_loop.flac. Modules : numpy, scipy, soundfile.
+import os
+import sys
+from math import gcd
+
+import numpy as np
+import soundfile as sf
+from scipy.signal import resample_poly
+
+SOURCE, OUT = sys.argv[1], sys.argv[2]
+QUALITY = float(sys.argv[3]) if len(sys.argv) > 3 else 0.7
+RATE = 44100
+LEVEL = 0.075
+os.makedirs(OUT, exist_ok=True)
+# nom dans le jeu → (fichier, boucle : sans fondu ; sinon fondu à la fin, en secondes)
+TRACKS = {
+    "accueil": ("mus_accueil/a_small_fire_will_do.wav", True, 0.0),
+    "jour": ("mus_jour/meadow_thoughts.ogg", False, 2.5),
+    "nuit": ("mus_nuit/x/Forest Whisper.wav", False, 2.5),
+    "grotte": ("mus_grotte/lonely_echoes_loop.flac", False, 2.5),
+}
+total = 0
+for name, (path, loop, fade_out) in TRACKS.items():
+    data, rate = sf.read(os.path.join(SOURCE, path), always_2d=True)
+    if data.shape[1] == 1:
+        data = np.repeat(data, 2, axis=1)
+    if rate != RATE:
+        g = gcd(RATE, rate)
+        data = resample_poly(data, RATE // g, rate // g, axis=0)
+    # Même niveau pour toutes, sans dépasser 0,9.
+    data = data * (LEVEL / np.sqrt(np.mean(data ** 2)))
+    peak = np.abs(data).max()
+    if peak > 0.9:
+        data = data * (0.9 / peak)
+    if not loop:
+        rise = int(RATE * 0.05)
+        fall = int(RATE * fade_out)
+        data[:rise] *= np.linspace(0.0, 1.0, rise)[:, None]
+        data[-fall:] *= np.linspace(1.0, 0.0, fall)[:, None]
+    out = os.path.join(OUT, name + ".ogg")
+    # Écrit par petits bouts : d'un seul coup, l'encodeur OGG plante sur un long morceau.
+    with sf.SoundFile(out, "w", RATE, 2, format="OGG", subtype="VORBIS", compression_level=QUALITY) as handle:
+        block = RATE // 2
+        for start in range(0, len(data), block):
+            handle.write(data[start:start + block].astype(np.float32))
+    size = os.path.getsize(out)
+    total += size
+    seconds = len(data) / RATE
+    print("%-8s %6.1f s  %7d octets  %3.0f kbit/s  crête %.2f" % (name, seconds, size, size * 8 / seconds / 1000, np.abs(data).max()))
+print("TOTAL %d octets" % total)

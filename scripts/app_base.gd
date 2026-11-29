@@ -7,6 +7,7 @@ const Catalog = preload("res://scripts/world_catalog.gd")
 const WorldShelves = preload("res://scripts/world_shelves.gd")
 const VersionNews = preload("res://scripts/version_news.gd")
 const GameSounds = preload("res://scripts/game_sounds.gd")
+const GameMusic = preload("res://scripts/game_music.gd")
 const WorldScene = preload("res://scenes/world.tscn")
 const WorldRules = preload("res://scripts/world.gd")
 const UserSettings = preload("res://scripts/user_settings.gd")
@@ -396,6 +397,9 @@ func apply_appearance() -> void:
 	_voices().set_volume(settings.values.get("character_volume", 80.0))
 	# 0.0.8.69 : musique, effets et ambiance du jeu (trois bus de son).
 	GameSounds.set_volumes(settings.values.get("music_volume", 60.0), settings.values.get("effects_volume", 80.0), settings.values.get("ambience_volume", 70.0))
+	# 0.0.8.71 : la musique de l'accueil, en boucle, tant qu'aucune partie n'est ouverte (la partie a les siennes).
+	if not is_instance_valid(active_world):
+		GameMusic.of(self).ask("accueil", true)
 	# 0.0.6.12 : limite d'images par seconde (évite que le PC siffle en calculant des centaines d'images inutiles).
 	Engine.max_fps = int(settings.values.get("max_fps", 60.0))
 	# 0.0.7.21 : anticrénelage (Paramètres → Vidéo), menus et jeu.
