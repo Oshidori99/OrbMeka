@@ -12,6 +12,8 @@ const MenuImages = preload("res://scripts/menu_images.gd")
 const ItemIcons = preload("res://scripts/item_icons.gd")
 
 signal closed
+# 0.0.8.72 : un son du carnet à jouer (une autre case choisie : la page qui tourne) : world.gd le joue.
+signal sounded(sound: String)
 
 const DONE_COLOR := Color(0.55, 0.9, 0.5)
 const GOLD := Color(1.0, 0.86, 0.55)
@@ -236,6 +238,8 @@ func choose(id: String) -> void:
 	var entry := Carnet.node(id)
 	if entry.is_empty():
 		return
+	if visible and id != chosen:
+		sounded.emit("carnet_page")
 	chosen = id
 	detail_title.text = entry.nom
 	detail_keys.text = entry.touches

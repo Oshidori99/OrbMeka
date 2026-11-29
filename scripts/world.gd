@@ -1793,8 +1793,11 @@ func set_game_mode(new_mode: String, carry := false) -> void:
 func select_slot(index: int) -> void:
 	if inventory.select(index):
 		show_choice(held_text())
+		# 0.0.8.72 : un tout petit tic quand on change de case.
+		play_ui("barre", -4.0)
 	else:
 		_notify("En Survie : deux mains (1 et 2) et quatre poches (3 à 6).")
+		play_ui("refus")
 
 func cycle_slot(direction: int) -> void:
 	# 0.0.8.62 : juste après S + E, la molette choisit la case où vont les objets récupérés (pas l'objet en main).
@@ -1802,9 +1805,17 @@ func cycle_slot(direction: int) -> void:
 		inventory.cycle_destination(direction)
 		destination_time = DESTINATION_SECONDS
 		show_choice("Objets récupérés : %s (molette)" % inventory.destination_name())
+		play_ui("barre", -4.0)
 		return
 	inventory.cycle(direction)
 	show_choice(held_text())
+	play_ui("barre", -4.0)
+
+# 0.0.8.72 (demande de l'utilisateur) : les sons de l'inventaire, du carnet, de la fabrication et de la barre d'objets :
+# sans position, au volume des menus (game_sounds.gd, play_ui).
+func play_ui(sound: String, volume_db: float = 0.0) -> void:
+	if is_instance_valid(sounds):
+		sounds.play_ui(sound, volume_db)
 
 # --- 0.0.8.62 (demande de l'utilisateur) : où vont les objets récupérés ---
 # S + E, puis la molette : automatique, une main, une poche, une case du sac ; au bout de DESTINATION_SECONDS sans
@@ -1886,8 +1897,10 @@ func open_notebook() -> void:
 		notebook_ui = CarnetUI.new()
 		notebook_ui.setup(notebook, text_scale)
 		notebook_ui.closed.connect(close_notebook)
+		notebook_ui.sounded.connect(play_ui)
 		add_child(notebook_ui)
 	notebook_open = true
+	play_ui("carnet_ouvrir")
 	if not notebook_opened:
 		notebook_opened = true
 		inventory_unsaved = true
@@ -1902,6 +1915,7 @@ func close_notebook(recapture: bool = true) -> void:
 	if not notebook_open:
 		return
 	notebook_open = false
+	play_ui("carnet_fermer")
 	notebook_ui.close()
 	_set_hud_visible(true)
 	_show_aim(true)
@@ -1950,6 +1964,7 @@ func open_crafting() -> void:
 		return
 	_prepare_crafting()
 	crafting_open = true
+	play_ui("inventaire_ouvrir")
 	notebook_mark("fabrication")
 	# L'interface du jeu (barre, vie, messages) cachée : l'écran de fabrication montre ses propres cases.
 	_set_hud_visible(false)
@@ -1992,6 +2007,7 @@ func close_crafting(recapture: bool = true) -> void:
 	if not crafting_open:
 		return
 	crafting_open = false
+	play_ui("inventaire_fermer")
 	crafting_ui.close()
 	_set_hud_visible(true)
 	_show_aim(true)
@@ -7196,6 +7212,8 @@ func _create_hud() -> void:
 	add_child(inventory_ui)
 	inventory_ui.setup(inventory, text_scale)
 	inventory_ui.overflow.connect(drop_items)
+	# 0.0.8.72 : les sons de l'inventaire (ouvrir, fermer, prendre, poser, jeter, refus), au volume des menus.
+	inventory_ui.sounded.connect(play_ui)
 	# 0.0.7.17 : menu des actions (B + T), au-dessus des messages.
 	action_menu = ActionMenu.new()
 	action_menu.text_scale = text_scale

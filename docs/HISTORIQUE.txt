@@ -3,6 +3,10 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Fabrication et survie » (0.0.8) ===
 
+0.0.8.72 — Sons de l'inventaire et du carnet : ouvrir et fermer l'inventaire et la fabrication, prendre, poser, jeter un objet, refus discret quand une case ne convient pas, carnet de route (ouvrir, fermer, changer de case), petit tic de la barre d'objets ; tous au volume des menus ; 18 sons enregistrés de plus en CC0, le refus et le tic fabriqués par le jeu
+Génération du terrain : version 34 · Menus : version 17.
+Demande de l'utilisateur (dernier des quatre lots de sons).
+
 0.0.8.71 — Musique : quatre morceaux calmes et acoustiques (accueil, jour, nuit, grotte), tous en CC0 ; en boucle à l'accueil ; en partie un morceau puis une à deux minutes de silence ; fondus doux quand le jour tombe ou qu'on entre dans une grotte ; volume de la musique dans Paramètres → Son ; 3,8 Mo en tout
 Génération du terrain : version 34 · Menus : version 17.
 Demande de l'utilisateur (troisième des quatre lots de sons).

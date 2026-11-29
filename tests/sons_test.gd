@@ -80,7 +80,7 @@ func _run() -> void:
 			# Une boucle (<nom>.ogg, 0.0.8.70) : quelques secondes, d'une boucle connue.
 			files_ok = files_ok and stream != null and stream.get_length() >= 4.0 and stream.get_length() <= 10.0 and GameSounds.MADE_LOOPS.has(file.get_basename())
 	check(recorded.size() >= 17 and ["pas_herbe", "pas_pierre", "pas_eau", "coup_hache", "coup_pioche", "creuser_terre", "casser_pierre"].all(func(sound: String) -> bool: return recorded.has(sound)) and made_here.has("saut"), "%d sounds come from recordings, %d are made by the game (%s)" % [recorded.size(), made_here.size(), ", ".join(made_here)])
-	check(files_ok and files_count >= 80 and files_bytes < 1000000, "%d sound files (short clips and a few loops), light (%d KB in all)" % [files_count, files_bytes / 1024])
+	check(files_ok and files_count >= 80 and files_bytes < 1250000, "%d sound files (short clips and a few loops), light (%d KB in all)" % [files_count, files_bytes / 1024])
 	# --- Les pas au rythme des jambes ---
 	var model := CharacterModel.build("boy14", "light")
 	root.add_child(model)
@@ -188,6 +188,34 @@ func _run() -> void:
 	world._ambience_wait = 0.0
 	world._update_ambience(0.1)
 	check(river.size() <= 1 and lake.size() <= 1 and world.sounds.loop_count("eau_riviere") == river.size() and world.sounds.loop_count("eau_lac") == lake.size(), "river and lake are heard when close (river: %d, lake: %d here)" % [river.size(), lake.size()])
+	# --- 0.0.8.72 : inventaire, carnet, barre d'objets (au volume des menus) ---
+	var interface := ["inventaire_ouvrir", "inventaire_fermer", "objet_prendre", "objet_poser", "objet_jeter", "carnet_ouvrir", "carnet_fermer", "carnet_page", "refus", "barre"]
+	check(interface.all(func(sound: String) -> bool: return GameSounds.has(sound) and not GameSounds.variants(sound).is_empty()) and not GameSounds.from_files("refus") and GameSounds.from_files("objet_prendre"), "inventory and notebook have their sounds (the refusal and the bar tick made by the game)")
+	world.set_game_mode(Inventory.SURVIVAL)
+	for index in range(Inventory.BAR_SIZE):
+		world.inventory._store().bar[index] = {}
+	world.inventory.put("bar", 2, {"objet": "caillou", "pile": [{"taille": 2, "forme": 3}]})
+	heard.clear()
+	world.open_inventory()
+	world.inventory_ui._slot_click(MOUSE_BUTTON_LEFT, "bar", 2)
+	var taken: bool = world.inventory_ui.cursor_item.get("objet", "") == "caillou"
+	world.inventory_ui._put_cursor("bar", 3)
+	world.close_inventory(false)
+	check(taken and heard == ["inventaire_ouvrir", "objet_prendre", "objet_poser", "inventaire_fermer"], "inventory: open, take, put down, close (%s)" % str(heard))
+	heard.clear()
+	world.inventory_ui.sounded.emit("refus")
+	world.select_slot(3)
+	world.cycle_slot(1)
+	world.open_notebook()
+	world.close_notebook(false)
+	check(heard == ["refus", "barre", "barre", "carnet_ouvrir", "carnet_fermer"], "a refusal, the bar, the notebook (%s)" % str(heard))
+	# Le volume des menus les règle ; à 0 : rien ne joue.
+	GameSounds.set_ui_volume(0.0)
+	world.play_ui("objet_prendre")
+	var silent: bool = world.sounds._ui_voices.all(func(voice: AudioStreamPlayer) -> bool: return not voice.playing or voice.stream == null or voice.volume_db > -100.0) and GameSounds.ui_gain == 0.0
+	GameSounds.set_ui_volume(60.0)
+	world.play_ui("objet_prendre")
+	check(silent and is_equal_approx(GameSounds.ui_gain, 0.6) and world.sounds._ui_voices.any(func(voice: AudioStreamPlayer) -> bool: return voice.stream != null), "they follow the menu volume (0: silent)")
 	world.queue_free()
 	await frames(2)
 	print("RESULT: %d sounds checks, %d failures" % [checks, failures])

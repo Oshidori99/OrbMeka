@@ -397,6 +397,8 @@ func apply_appearance() -> void:
 	_voices().set_volume(settings.values.get("character_volume", 80.0))
 	# 0.0.8.69 : musique, effets et ambiance du jeu (trois bus de son).
 	GameSounds.set_volumes(settings.values.get("music_volume", 60.0), settings.values.get("effects_volume", 80.0), settings.values.get("ambience_volume", 70.0))
+	# 0.0.8.72 : les sons de l'inventaire et du carnet suivent le volume des menus.
+	GameSounds.set_ui_volume(settings.values.get("menu_volume", 60.0))
 	# 0.0.8.71 : la musique de l'accueil, en boucle, tant qu'aucune partie n'est ouverte (la partie a les siennes).
 	if not is_instance_valid(active_world):
 		GameMusic.of(self).ask("accueil", true)

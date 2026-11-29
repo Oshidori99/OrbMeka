@@ -191,6 +191,9 @@ Musique (0.0.8.71) : scripts/game_music.gd (un seul lecteur : of ; ask(morceau, 
 morceau puis 1 à 2 min de silence, fondus) ; fichiers assets/sounds/musique/<nom>.ogg (accueil, jour, nuit, grotte ; CC0,
 convertis par tools/sons/convertir_musiques.py). Les menus demandent « accueil » (app_base.gd apply_appearance, app.gd
 return_to_worlds) ; la partie demande son moment (world.gd music_moment, _update_music). Test : tests/musique_test.gd.
+Inventaire, carnet et barre d'objets (0.0.8.72) : game_sounds.gd play_ui (sans position, volume des menus : set_ui_volume) ;
+inventory_ui.gd et carnet_ui.gd envoient « sounded » (ouvrir, fermer, prendre, poser, jeter, refus, page), world.gd play_ui
+les joue ; select_slot et cycle_slot : le tic de la barre.
 Fiche d'un outil (0.0.8.18, #246) : Inventory.tool_report (étapes notées, conseils, résumé), inventory_ui.gd open_tool_card
 (bouton « Fiche de fabrication » sur la carte de détails). Test : tests/fiche_outil_test.gd.
 scripts/progress_ring.gd (0.0.7.8) : anneau de chargement autour de la croix de visée (abattre, couper, récupérer).

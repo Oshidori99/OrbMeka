@@ -1,6 +1,18 @@
-# OrbMeka™ — prototype 0.0.8.71
+# OrbMeka™ — prototype 0.0.8.72
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
+
+## 0.0.8.72 — Sons de l'inventaire et du carnet
+Publiée, avec tous les tests sur GitHub. Génération inchangée (version 34). Demande de l'utilisateur (dernier des quatre lots de sons).
+- **Inventaire** (O + I) : un froissement quand il s'ouvre et se ferme ; un son quand on prend un objet, quand on le pose dans une case, quand on le jette ; un **refus discret** (petite note grave) quand une case ne convient pas ou qu'un objet ne rentre pas. La fabrication (O + F) s'ouvre et se ferme avec le même froissement.
+- **Carnet de route** (O + C) : le livre qui s'ouvre, se ferme, et la page qui tourne quand on choisit une autre case.
+- **Barre d'objets** : un tout petit tic quand on change de case (molette, touches 1 à 0) ; le refus quand la case n'existe pas en Survie.
+- **Volume** : ces sons suivent « Volume des menus » (Paramètres → Son), pas « Effets » ; ils n'ont pas de position et jouent aussi pendant la pause.
+- **D'où viennent les sons** : 18 fichiers de plus, en CC0 : « RPG sounds » de Kenney (pris sur OpenGameArt). Le refus et le tic sont fabriqués par le jeu. Les effets font maintenant 131 fichiers et 1,1 Mo. Détails : assets/sounds/CREDITS.txt.
+- Les sons des gestes (ramasser au sol, manger, fabriquer) viendront avec leurs animations.
+
+Tests réussis : tous sur GitHub ([tests]) ; en local : sons (29 vérifications), licences, musique, inventory, inventory_more, carnet, crafting, barre_sacs, menu_style, interface_info, prototype, history_resume.
+À tester (à l'oreille) : ouvrir et fermer l'inventaire, prendre et poser des objets, poser dans une case qui refuse, le carnet, la molette sur la barre ; régler « Volume des menus ».
 
 ## 0.0.8.71 — Musique
 Publiée. Génération inchangée (version 34). Demande de l'utilisateur (troisième de quatre lots de sons ; restent les menus et l'inventaire).

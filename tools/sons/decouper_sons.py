@@ -195,6 +195,18 @@ loop("torche_boucle", "bsb_3322/3322.ogg", 5.0, 5.0, 0.09)
 loop("eau_riviere", "bsb_3138/3138.ogg", 12.0, 8.0, 0.1)
 loop("eau_lac", "bsb_0192/0192.ogg", 3.0, 7.0, 0.08, 0.8)
 
+# --- 0.0.8.72 : inventaire et carnet (« RPG sounds », Kenney, CC0 : kenney_rpg/x) ---
+R = "kenney_rpg/x/"
+UI = 0.12
+whole("inventaire_ouvrir", [R + "cloth1.ogg", R + "cloth2.ogg"], 0.6, UI, 0.12)
+whole("inventaire_fermer", [R + "cloth3.ogg", R + "cloth4.ogg"], 0.6, UI, 0.12)
+whole("objet_prendre", [R + "handleSmallLeather.ogg", R + "handleSmallLeather2.ogg", R + "beltHandle1.ogg"], 0.35, UI, 0.08)
+whole("objet_poser", [R + "bookPlace1.ogg", R + "bookPlace2.ogg", R + "bookPlace3.ogg", R + "dropLeather.ogg"], 0.3, UI, 0.06)
+whole("objet_jeter", [R + "clothBelt.ogg", R + "clothBelt2.ogg"], 0.45, UI, 0.1)
+whole("carnet_ouvrir", [R + "bookOpen.ogg"], 0.7, UI, 0.12)
+whole("carnet_fermer", [R + "bookClose.ogg"], 0.5, UI, 0.08)
+whole("carnet_page", [R + "bookFlip1.ogg", R + "bookFlip2.ogg", R + "bookFlip3.ogg"], 0.5, UI, 0.1)
+
 total = 0
 last = ""
 for name, index, seconds, size in made:

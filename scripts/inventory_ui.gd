@@ -1026,6 +1026,7 @@ func open() -> void:
 	refresh()
 	screen.visible = true
 	hud_bar.visible = false
+	sounded.emit("inventaire_ouvrir")
 
 # 0.0.8.11 (rapport Web : 104 ms à la première ouverture) : dessiné une fois derrière l'écran de chargement, presque
 # transparent (world._step_ui_prewarm) : images des objets et textes prêts à la première ouverture.
@@ -1036,6 +1037,8 @@ func prewarm(on: bool) -> void:
 	screen.visible = on
 
 func close() -> void:
+	if screen.visible:
+		sounded.emit("inventaire_fermer")
 	close_tool_card()
 	_close_more()
 	drag_button = 0
@@ -1068,6 +1071,7 @@ func _slot_click(button: int, area: String, index: int) -> void:
 		# 0.0.8.66 (demande de l'utilisateur) : dire pourquoi rien ne se passe.
 		if not cursor_item.is_empty() or not inventory.item(area, index).is_empty():
 			_say(_locked_text(area, index))
+			sounded.emit("refus")
 		return
 	var real: bool = Input.is_mouse_button_pressed(button)
 	if button == MOUSE_BUTTON_RIGHT:
@@ -1075,6 +1079,7 @@ func _slot_click(button: int, area: String, index: int) -> void:
 		if cursor_item.is_empty():
 			if not inventory.item(area, index).is_empty():
 				cursor_item = inventory.take_half(area, index)
+				sounded.emit("objet_prendre")
 				cursor_from = [area, index]
 				_show_cursor()
 			return
@@ -1086,6 +1091,7 @@ func _slot_click(button: int, area: String, index: int) -> void:
 		if inventory.item(area, index).is_empty():
 			return
 		cursor_item = inventory.take(area, index)
+		sounded.emit("objet_prendre")
 		cursor_from = [area, index]
 		if real:
 			# Pris en appuyant : glisser vers d'autres cases les choisit (pas la case de départ tant qu'on ne l'a pas quittée).
@@ -1108,6 +1114,7 @@ func _on_double(area: String, index: int) -> void:
 		return
 	var came: int = inventory.gather(area, index)
 	if came > 0:
+		sounded.emit("objet_poser")
 		_say("%d %s rassemblés ici." % [came, Inventory.item_name(inventory.item(area, index)).to_lower()])
 
 # Pose l'objet tenu dans une case (s'empile, sinon échange), comme avant 0.0.7.31.
@@ -1116,10 +1123,12 @@ func _put_cursor(area: String, index: int) -> void:
 	var rest: Dictionary = inventory.put(area, index, cursor_item)
 	if rest == before:
 		_say_refusal(before)
+		sounded.emit("refus")
 		return
 	# 0.0.8.66 (demande de l'utilisateur) : une partie seulement est passée : dire combien restent en main, et pourquoi.
 	if not rest.is_empty() and Inventory.same_kind(rest, before) and Inventory.count(rest) < Inventory.count(before):
 		_say("%d restent sous la souris : %s" % [Inventory.count(rest), _refusal_text(rest)])
+	sounded.emit("objet_poser")
 	cursor_item = rest
 	if rest.is_empty():
 		cursor_from = []
@@ -1218,6 +1227,7 @@ func _share(places: Array) -> void:
 		var parts: Array = Inventory._split(cursor_item, mini(each, Inventory.count(cursor_item)))
 		var rest: Dictionary = inventory.put(place[0], place[1], parts[0])
 		cursor_item = _join(parts[1], rest)
+	sounded.emit("objet_poser")
 	if cursor_item.is_empty():
 		cursor_from = []
 	elif not inventory.last_refusal.is_empty():
@@ -1235,6 +1245,9 @@ func _put_one(place: Array) -> void:
 	var rest: Dictionary = inventory.put(place[0], place[1], parts[1])
 	if rest == parts[1]:
 		_say_refusal(parts[1])
+		sounded.emit("refus")
+	else:
+		sounded.emit("objet_poser")
 	cursor_item = _join(parts[0], rest)
 	if cursor_item.is_empty():
 		cursor_from = []
@@ -1297,10 +1310,13 @@ func _on_catalog(button: int, index: int) -> void:
 		var free: Array = inventory.first_free()
 		if free.is_empty():
 			_say("Plus de case libre.")
+			sounded.emit("refus")
 		else:
 			inventory.put(free[0], free[1], value)
+			sounded.emit("objet_poser")
 		return
 	cursor_item = value
+	sounded.emit("objet_prendre")
 	cursor_from = []
 	_show_cursor()
 
@@ -1314,6 +1330,9 @@ func _on_background(event: InputEvent) -> void:
 			_drop_cursor()
 
 signal overflow(value: Dictionary)
+# 0.0.8.72 : un son de l'inventaire à jouer (ouvrir, fermer, prendre, poser, jeter, refus) : world.gd le joue au volume
+# des menus (game_sounds.gd, play_ui).
+signal sounded(sound: String)
 
 func _drop_cursor() -> void:
 	if cursor_item.is_empty():
@@ -1440,6 +1459,7 @@ func delete_cursor() -> void:
 
 # Au sol devant soi, ou supprimé (delete : Créatif, D + E).
 func _discard(thrown: Dictionary, delete: bool = false) -> void:
+	sounded.emit("objet_jeter")
 	var amount := Inventory.count(thrown)
 	var label := Inventory.item_name(thrown) + (" × %d" % amount if amount > 1 else "")
 	if delete:
