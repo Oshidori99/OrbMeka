@@ -625,6 +625,7 @@ func _update_day(delta: float) -> void:
 		day_time = DayNight.day_wrap(next)
 	_update_sky_open(delta)
 	_update_cave_sound(delta)
+	_update_music(delta)
 	_update_moon()
 	apply_day_light()
 	_sky_wait -= delta
@@ -2176,6 +2177,33 @@ func _on_step(running_now: bool) -> void:
 
 func _on_jump() -> void:
 	play_sound("saut", player.global_position, -8.0)
+
+# --- 0.0.8.71 (demande de l'utilisateur) : la musique de la partie (game_music.gd) ---
+# Le moment : « grotte » quand on est enfermé sous terre (peu de ciel visible), sinon « jour » ou « nuit ». Il doit durer
+# quelques secondes avant de compter (passer sous un surplomb ne change pas la musique). Un morceau, puis un silence.
+const GameMusic = preload("res://scripts/game_music.gd")
+const MUSIC_STABLE := 5.0
+const MUSIC_CAVE_BELOW := 0.3
+var music: Node
+var _music_moment := ""
+var _music_since := 0.0
+
+func music_moment() -> String:
+	if sky_open < MUSIC_CAVE_BELOW:
+		return "grotte"
+	return "jour" if DayNight.is_day(day_time) else "nuit"
+
+func _update_music(delta: float) -> void:
+	var moment := music_moment()
+	if moment != _music_moment:
+		_music_moment = moment
+		_music_since = 0.0
+	_music_since += delta
+	if not is_instance_valid(music):
+		music = GameMusic.of(self)
+		music.ask(moment)
+	elif _music_since >= MUSIC_STABLE:
+		music.ask(moment)
 
 # --- 0.0.8.70 (demande de l'utilisateur) : sons en boucle autour du joueur (bus « Ambiance ») ---
 # Les feux de camp et les torches allumés les plus proches crépitent (aussi la torche portée), la rivière la plus

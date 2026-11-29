@@ -33,6 +33,12 @@ func _run() -> void:
 		if file.ends_with(".ogg") and not credits.contains(sound_name):
 			uncredited.append(file)
 	check(summary.contains("Kenney") and summary.contains("Fantozzi") and credits.contains("kenney.nl/assets/impact-sounds") and credits.contains("bigsoundbank.com") and credits.contains("creativecommons.org/publicdomain/zero/1.0") and uncredited.is_empty(), "game sounds credited, all CC0, every file listed (%s)" % str(uncredited))
+	# 0.0.8.71 : chaque musique a sa source dans les crédits.
+	var music_missing := []
+	for file in DirAccess.get_files_at("res://assets/sounds/musique/"):
+		if file.ends_with(".ogg") and not credits.contains(file):
+			music_missing.append(file)
+	check(music_missing.is_empty() and summary.contains("Meadow Thoughts") and summary.contains("Cleyton Kauffman") and credits.contains("opengameart.org/content/lonely-echoes"), "music credited, all CC0 (%s)" % str(music_missing))
 	check(not credits.to_lower().contains("by-nc") and not credits.to_lower().contains("by-sa") and not credits.to_lower().contains("noncommercial"), "no NC or SA sound")
 	check(summary.contains("FreeType") and summary.count("\n· ") >= 20, "Godot components listed")
 	# Le fichier livré avec le jeu doit suivre le texte du jeu : sinon, le refaire (voir scripts/licences.gd).

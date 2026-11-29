@@ -1239,6 +1239,8 @@ func return_to_worlds() -> void:
 		remove_child(active_world)
 		active_world.queue_free()
 		active_world = null
+	# 0.0.8.71 : de retour dans les menus : la musique de l'accueil.
+	GameMusic.of(self).ask("accueil", true)
 	current_world_id = ""
 	if not showcase.is_inside_tree():
 		add_child(showcase)

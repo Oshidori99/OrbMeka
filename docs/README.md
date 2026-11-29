@@ -1,6 +1,17 @@
-# OrbMeka™ — prototype 0.0.8.70
+# OrbMeka™ — prototype 0.0.8.71
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
+
+## 0.0.8.71 — Musique
+Publiée. Génération inchangée (version 34). Demande de l'utilisateur (troisième de quatre lots de sons ; restent les menus et l'inventaire).
+- **Quatre morceaux calmes et acoustiques** : l'accueil (guitare), le jour (harpe), la nuit (flûte et cordes), les grottes (piano et guitare).
+- **À l'accueil et dans les menus** : en boucle. **En partie** (choix de l'utilisateur) : un morceau joue, puis une à deux minutes sans musique (on entend le monde), puis il reprend ; le premier arrive quelques secondes après l'entrée dans le monde.
+- **Quand le moment change** (le jour tombe, on entre dans une grotte ou on en sort) : le morceau en cours s'éteint en douceur (3 s), celui du moment arrive peu après. Le moment doit durer 5 s pour compter (passer sous un surplomb ne change rien). La musique continue pendant la pause.
+- **Volume de la musique** : Paramètres → Son (0 = muet), ajouté en 0.0.8.69.
+- **D'où vient la musique** : OpenGameArt, **tout en CC0** : « A Small Fire Will Do (Calming Loop) » (Trex0n), « Meadow Thoughts » (Écrivain), « Forest Whisper Theme » (Cleyton Kauffman), « Lonely Echoes » (Tsorthan Grove). Convertis en OGG (environ 80 kbit/s) : 3,8 Mo en tout, chargés seulement quand ils jouent. Détails : assets/sounds/CREDITS.txt, Paramètres → Licences.
+
+Tests réussis : musique (nouveau, 21 vérifications), licences, sons, menu_style, menu_sounds, settings_files, jour_nuit, prototype, history_resume.
+À tester (à l'oreille) : la musique de l'accueil et sa boucle, l'entrée en partie, la tombée de la nuit, une grotte, le silence entre deux morceaux, le volume de la musique ; le Web (la musique démarre après le premier clic).
 
 ## 0.0.8.70 — Sons du jeu, deuxième lot
 Publiée. Génération inchangée (version 34). Demande de l'utilisateur (deuxième de quatre lots ; suivront la musique, puis les menus et l'inventaire).

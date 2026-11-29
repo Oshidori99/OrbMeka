@@ -75,3 +75,21 @@ Joseph Sardin, BigSoundBank (https://bigsoundbank.com), extraits de :
   eau_lac                « Swirl in the water » (n° 192)         https://bigsoundbank.com/swirl-in-the-water-s0192.html
 Joseph Sardin et Axeline T., BigSoundBank :
   torche_boucle          « Fire, Foley » (n° 3322)               https://bigsoundbank.com/fire-foley-s3322.html
+
+
+MUSIQUE — origine et licences (0.0.8.71)
+Toutes en CC0 1.0 (domaine public, https://creativecommons.org/publicdomain/zero/1.0/), licence lue sur la page
+OpenGameArt de chaque morceau le 29.11.2026 (et dans le readme.txt de « Forest Whisper Theme »). Aucune obligation de
+citer ; les auteurs sont cités par politesse (deux le demandent sans l'exiger).
+Dossier : assets/sounds/musique/<nom>.ogg. Modifications : volume mis au même niveau, OGG Vorbis stéréo 44,1 kHz
+(environ 80 kbit/s) ; « jour », « nuit » et « grotte » : court fondu au début et à la fin (script :
+tools/sons/convertir_musiques.py). Aucun de ces morceaux n'a été fait pour un autre jeu.
+
+  accueil.ogg   « A Small Fire Will Do (Calming Loop) », Trex0n (Cal McEachern)
+                https://opengameart.org/content/a-small-fire-will-do-calming-loop
+  jour.ogg      « Meadow Thoughts », Écrivain
+                https://opengameart.org/content/meadow-thoughts
+  nuit.ogg      « Forest Whisper Theme », Cleyton Kauffman (https://soundcloud.com/cleytonkauffman)
+                https://opengameart.org/content/forest-whisper-theme
+  grotte.ogg    « Lonely Echoes » (version en boucle), Tsorthan Grove
+                https://opengameart.org/content/lonely-echoes

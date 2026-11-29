@@ -59,10 +59,17 @@ func _run() -> void:
 	world.apply_held()
 	await frames(20)
 	check(FirstPersonHand.POSES.all(func(name): return hand.pose_value(name) < 0.05), "empty hand: the base pose")
+	# 0.0.8.71 : selon le temps, pas le nombre d'images (la machine des Actions GitHub est plus lente ou plus rapide).
 	hand.dig()
-	await frames(6)
-	check(hand.pose_value("griffe") > 0.4 and hand.position != hand.rest, "digging: a claw that scratches")
-	await frames(40)
+	var clawed := false
+	var dig_start := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - dig_start < 500:
+		await process_frame
+		clawed = clawed or (hand.pose_value("griffe") > 0.4 and hand.position != hand.rest)
+	check(clawed, "digging: a claw that scratches")
+	dig_start = Time.get_ticks_msec()
+	while Time.get_ticks_msec() - dig_start < 1200:
+		await process_frame
 	check(hand.pose_value("griffe") < 0.1 and hand.position.is_equal_approx(hand.rest), "then back to rest")
 	hand.place()
 	await frames(5)
