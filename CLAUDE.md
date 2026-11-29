@@ -54,7 +54,7 @@ Suivi du travail : GitHub Project https://github.com/users/Oshidori99/projects/1
 
 ## Ordre des séries
 0.0.7 — Inventaire (porter, ramasser, modes Créatif et Survie), 0.0.8 — Fabrication et survie (bâtons, fibres,
-fabrication à la main, outils, vie, nuit), 0.0.9 — Animaux, 0.1 — Enfin un jeu (commencement), 0.1.1 — Paramètres 3.
+fabrication à la main, outils, vie, nuit), 0.0.9 — Animaux, 0.1 — Enfin un jeu (presque), puis 0.1.1 — Paramètres 3 (jeu et mondes) et 0.1.2 — Paramètres 4 (launcher et PC) ; ensuite Monde 3.
 Le contenu de chaque série est dans sa milestone GitHub. Dans une même 0.x, chaque thème n'a qu'une seule série.
 
 ## Tests
