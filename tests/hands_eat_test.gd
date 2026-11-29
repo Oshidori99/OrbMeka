@@ -34,6 +34,12 @@ static func nuts(amount: int) -> Dictionary:
 		value.pile.append({})
 	return value
 
+# 0.0.8.65 : une noisette avec sa coque fait perdre de la vie : on mange des noisettes décortiquées (+4).
+static func shelled(amount: int) -> Dictionary:
+	var value := nuts(amount)
+	value.objet = "noisette_decortiquee"
+	return value
+
 static func survival() -> Inventory:
 	var made := Inventory.new()
 	made.mode = Inventory.SURVIVAL
@@ -92,7 +98,7 @@ func _run() -> void:
 	var slot: Control = world.inventory_ui.hud_slots[2]
 	check(not slot.show_title and slot.title == "" and not slot.note.is_empty(), "hot bar: no name under the slot, only the weight")
 	# Le nom en main : une seule fois, dans le message du bas (0.0.8.4 : plus d'étiquette en double au-dessus).
-	world.inventory.put("bar", 1, nuts(5))
+	world.inventory.put("bar", 1, shelled(5))
 	world.select_slot(1)
 	check(world.notice.begins_with("Noisette") and world.find_child("HeldName", true, false) == null, "name of the item taken in hand shown once, at the bottom (%s)" % world.notice)
 	# Manger en continu, noisette rapide.
@@ -100,7 +106,7 @@ func _run() -> void:
 	check(world.eat_press(), "right click held: eating starts")
 	for i in range(16):
 		world.step_eat(0.1, true)
-	check(world.health.value == 59 and Inventory.count(world.inventory.held()) == 2, "held 1.6 s: 3 hazelnuts eaten one after the other (%d)" % world.health.value)
+	check(world.health.value == 62 and Inventory.count(world.inventory.held()) == 2, "held 1.6 s: 3 shelled hazelnuts eaten one after the other (%d)" % world.health.value)
 	world.eat_release({})
 	check(Inventory.count(world.inventory.held()) == 2, "release after eating: nothing put down")
 	# Clic droit « Manger » : jamais de pose, mange même d'un clic maintenu.
@@ -132,7 +138,7 @@ func _run() -> void:
 	var StoneHeads = load("res://scripts/stone_heads.gd")
 	check(is_equal_approx(StoneHeads.scale_for("hache", 4) * 1.3, 0.18) and is_equal_approx(StoneHeads.scale_for("pioche", 5) * 1.8, 0.26), "#245: axe heads 15 to 22 cm, pickaxe heads 18 to 26 cm long")
 	# Correction 0.0.8.3 : on mange aussi en Aplanir et en Lisser.
-	world.inventory.put("bar", 1, nuts(3))
+	world.inventory.put("bar", 1, shelled(3))
 	world.health.value = 50
 	for brush in [1, 2]:
 		world.player.brush = brush
@@ -140,7 +146,7 @@ func _run() -> void:
 		for i in range(6):
 			world.step_eat(0.1, true)
 		world.eat_release({})
-	check(world.health.value == 56, "one hazelnut eaten in each mode (%d)" % world.health.value)
+	check(world.health.value == 58, "one shelled hazelnut eaten in each mode (%d)" % world.health.value)
 	app.return_to_worlds()
 	root.remove_child(app)
 	app.queue_free()

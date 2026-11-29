@@ -28,7 +28,7 @@ func _run() -> void:
 	check(Health.fall_damage(4.0) == 0 and Health.fall_damage(5.0) == 8 and Health.fall_damage(8.0) == 32 and Health.fall_damage(12.0) == 64, "fall: nothing up to 4 m, then 8 points per meter")
 	check(Health.fall_damage(8.0, true) == 24, "fall on sand: 75 % of the damage")
 	check(Health.fall_damage(16.5) >= 100, "about 16.5 m: all the life")
-	check(Health.food_points({"objet": "pomme", "couleur": 1}) == 15 and Health.food_points({"objet": "pomme", "couleur": 3}) == 5 and Health.food_points({"objet": "noisette"}) == 3 and Health.food_points({"objet": "caillou"}) == 0, "food: apple 15, old brown apple 5, hazelnut 3, pebble nothing")
+	check(Health.food_points({"objet": "pomme", "couleur": 1}) == 15 and Health.food_points({"objet": "pomme", "couleur": 3}) == 5 and Health.food_points({"objet": "noisette"}) == -2 and Health.food_points({"objet": "noisette_decortiquee"}) == 4 and Health.food_points({"objet": "caillou"}) == 0, "food: apple 15, old brown apple 5, hazelnut with its shell -2, shelled 4, pebble nothing")
 	check(Inventory.APPLE_COLOR_NAMES[Health.BROWN] == "brune", "brown apple is color 3")
 	var h := Health.new()
 	h.damage(30)

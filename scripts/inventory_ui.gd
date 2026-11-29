@@ -34,6 +34,8 @@ class Slot extends Control:
 	var chosen := false
 	# 0.0.8.62 : case choisie pour ce qu'on récupère.
 	const TARGET_COLOR := Color(0.25, 0.9, 1.0)
+	# 0.0.8.65 : barre de l'écorce qui reste sur un bois.
+	const BARK_BAR_COLOR := Color(0.55, 0.36, 0.2)
 	var target := false:
 		set(value):
 			if value != target:
@@ -140,6 +142,15 @@ class Slot extends Control:
 				var bar := Rect2(Vector2(3.0, 3.0), Vector2(width - 6.0, maxf(3.0, side * 0.07)))
 				draw_rect(bar, Color(0, 0, 0, 0.55))
 				draw_rect(Rect2(bar.position, Vector2(bar.size.x * share, bar.size.y)), wear_color(share))
+			# 0.0.8.65 (demande de l'utilisateur) : bois qu'on a commencé à écorcer : une barre brune, l'écorce qui reste
+			# (vide : tout écorcé).
+			elif Inventory.is_wood(item) and item.has("pile") and not item.pile.is_empty():
+				var shown_wood := Inventory.flat(item.objet, item.pile[-1])
+				var bark_share := Inventory.bark_left_share(shown_wood)
+				if bark_share >= 0.0 and Inventory.bark_removed(shown_wood) > 0:
+					var bar := Rect2(Vector2(3.0, 3.0), Vector2(width - 6.0 - (more_rect().size.x + 3.0 if more else 0.0), maxf(3.0, side * 0.07)))
+					draw_rect(bar, Color(0, 0, 0, 0.55))
+					draw_rect(Rect2(bar.position, Vector2(bar.size.x * bark_share, bar.size.y)), BARK_BAR_COLOR)
 			# 0.0.8.24 : objet du catalogue (Créatif) : 99.
 			var amount := Inventory.shown_count(item)
 			if amount > 1 and not in_catalog:

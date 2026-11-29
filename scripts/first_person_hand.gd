@@ -128,10 +128,13 @@ func show_item(value: Dictionary) -> void:
 				made.scale = Vector3(size, size * (1.0 if spec.forme == "caillou" else 0.6), size)
 				made.position.y = size * 0.25
 			"fruit":
-				made.mesh = Trees._fruit_mesh(Trees.APPLE if id == "pomme" else Trees.HAZEL, id == "pomme" and int(shown.get("couleur", 1)) == 4)
-				size = minf(float(shown.get("diametre", Inventory.APPLE_SIZES[1] if id == "pomme" else 0.025)), _max_item())
+				made.mesh = Trees._fruit_mesh(Trees.APPLE if id.begins_with("pomme") else Trees.HAZEL, id == "pomme" and int(shown.get("couleur", 1)) == 4)
+				size = minf(float(shown.get("diametre", Inventory.APPLE_SIZES[1] if id.begins_with("pomme") else 0.025)), _max_item())
 				if id == "pomme" and int(shown.get("couleur", 1)) != 4:
 					made.material_override = _plain(Inventory.APPLE_COLORS[clampi(int(shown.get("couleur", 1)), 0, 4)])
+				# 0.0.8.65 : pomme épluchée, noisette décortiquée : leur couleur claire.
+				elif id in ["pomme_epluchee", "noisette_decortiquee"]:
+					made.material_override = _plain(spec.couleur)
 				made.scale = Vector3.ONE * size * 0.5
 				made.position.y = size * 0.45
 			# 0.0.8.4 (#213) : fibres (petite botte) et liane (rouleau) dans la paume.

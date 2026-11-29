@@ -1366,17 +1366,32 @@ def img_archet(skin=None):
     bow.matrix_world = stick_frame(30.0, 90.0) @ Matrix.Rotation(math.radians(90.0), 4, "Z") @ Matrix.Translation((0.0, 0.0, -0.35))
 
 
+def half_shell(name, radius, squash, mat):
+    """Moitié de coque de noisette : une demi-sphère creuse (épaisseur par Solidify), ouverte vers +Z."""
+    bm = bmesh.new()
+    bmesh.ops.create_uvsphere(bm, u_segments=28, v_segments=14, radius=1.0)
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.z < -0.02], context="VERTS")
+    for v in bm.verts:
+        v.co = Vector((v.co.x * squash[0], v.co.y * squash[1], -v.co.z * squash[2])) * radius
+    obj = mesh_object(name, bm)
+    shell = obj.modifiers.new("Epaisseur", "SOLIDIFY")
+    shell.thickness = radius * 0.12
+    assign(obj, mat)
+    return obj
+
+
 def img_ecorcer(skin=None):
-    """Fabrication « Écorcer » : une branche à moitié écorcée (le bois clair dessous), une lanière d'écorce qui se soulève
-    et s'enroule, l'éclat de silex au bord de l'écorce."""
-    matrix = stick_frame(28.0, 90.0)
-    radius = 0.014
-    a = matrix @ Vector((0.0, 0.0, -0.1))
+    """Fabrication « Écorcer / Éplucher » (0.0.8.65) : à gauche, la branche à moitié écorcée (le bois clair dessous) et sa
+    lanière d'écorce ; à droite, une noisette dont la coque s'ouvre en deux sur l'amande claire."""
+    right, up, forward = view_axes()
+    left_spot = -right * 0.06
+    matrix = stick_frame(62.0, 90.0, left_spot)
+    radius = 0.012
+    a = matrix @ Vector((0.0, 0.0, -0.075))
     m = matrix @ Vector((0.0, 0.0, 0.0))
-    b = matrix @ Vector((0.0, 0.0, 0.1))
+    b = matrix @ Vector((0.0, 0.0, 0.075))
     stick("Branche_ecorce", a, m, radius, radius * 0.98)
     assign(stick("Branche_nue", m, b, radius * 0.88, radius * 0.78), mat_wood())
-    right, up, forward = view_axes()
     axis = (b - a).normalized()
     side = (matrix.to_3x3() @ Vector((0.0, 1.0, 0.0))).normalized()
     points = []
@@ -1384,12 +1399,21 @@ def img_ecorcer(skin=None):
         t = index / 19
         angle = t * math.radians(320.0)
         r = radius * (1.02 + 1.5 * t)
-        points.append(m + axis * (0.004 + 0.045 * t) + (side * math.cos(angle) - forward * math.sin(angle)) * r)
-    assign(tube("Laniere", points, 0.0038, 0.003, sides=6), mat_bark())
-    piece = flake("Eclat", 0.046, 18, thick=0.4)
-    piece.location = m - side * radius * 1.3 - forward * 0.012
-    piece.rotation_euler = Euler((0.5, 1.0, 0.3))
-    assign(piece, mat_flint_inside())
+        points.append(m + axis * (0.004 + 0.04 * t) + (side * math.cos(angle) - forward * math.sin(angle)) * r)
+    assign(tube("Laniere", points, 0.0034, 0.0027, sides=6), mat_bark())
+    # La noisette : l'amande claire, les deux moitiés de coque écartées de part et d'autre.
+    nut_spot = right * 0.065 - up * 0.005
+    shell = noisy("Coque", lin((0.3, 0.16, 0.06)), lin(COLORS["objets"].get("noisette", (0.54, 0.35, 0.17))), scale=40.0,
+                  roughness=0.45, bump=0.05, specular=0.5, coat=0.2)
+    kernel = blob("Amande", 1.0, 11, squash=(0.021, 0.018, 0.025), rough=0.08, subdiv=3)
+    kernel.location = nut_spot
+    assign(kernel, noisy("Amande", lin((0.62, 0.45, 0.25)), lin((0.86, 0.72, 0.5)), scale=30.0, roughness=0.6, bump=0.04))
+    for index, sign in enumerate([-1.0, 1.0]):
+        piece = half_shell("Coque_%d" % index, 0.03, (1.0, 0.92, 1.15), shell)
+        # Ouverture (+Z de la coque) tournée vers l'amande, un peu vers la caméra.
+        facing = (-right * sign - forward * 0.35 + up * 0.15).normalized()
+        tilt = Vector((0.0, 0.0, 1.0)).rotation_difference(facing).to_matrix().to_4x4()
+        piece.matrix_world = Matrix.Translation(nut_spot + right * sign * 0.04) @ tilt
 
 
 def img_detresser(skin=None):
