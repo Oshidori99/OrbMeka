@@ -3,6 +3,10 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Fabrication et survie » (0.0.8) ===
 
+0.0.8.69 — Sons du jeu, premier lot : pas selon le sol (herbe, terre, sable, pierre, neige, gravier, aiguilles, eau) au rythme des jambes, saut, atterrissage et plouf ; terrain creusé, cassé ou posé selon la matière ; coups de hache et de pioche au moment de l'impact ; trois volumes de plus (musique, effets, ambiance) ; 86 petits sons enregistrés, tous en CC0 (517 Ko), les autres fabriqués par le jeu
+Génération du terrain : version 34 · Menus : version 17.
+Demande de l'utilisateur (premier des quatre lots de sons).
+
 0.0.8.68 — Lien des outils refait : le haut du manche dépasse de la pierre, glissée dans sa fente (les deux moitiés du manche passent de chaque côté) ; tours serrés sous et au-dessus de la pierre, cordes en X qui en font le tour et suivent sa forme, petit nœud avec ses deux bouts ; hache et pioche, ficelle ou liane, visible tour par tour pendant le ficelage ; icône et images « Ficeler » et « Refaire le lien » refaites
 Génération du terrain : version 34 · Menus : version 17.
 Demande de l'utilisateur (« on ne dirait pas que les ficelles accrochent la pierre au bâton »).

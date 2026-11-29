@@ -9,3 +9,41 @@ rabbit_stamp.wav  Lapin     « Bunny hutch » (son n° 1376), Joseph Sardin, Big
                             extrait de 0,45 s (vers 32,7 s : bruit de patte), mono, fondus, volume normalisé.
 
 Renard, écureuil et tortue : cris fabriqués par le jeu (scripts/character_voices.gd).
+
+
+SONS DU JEU : PAS, TERRAIN ET COUPS — origine et licences (0.0.8.69)
+Tous en CC0 1.0 (domaine public, https://creativecommons.org/publicdomain/zero/1.0/) :
+utilisation libre, même commerciale, sans obligation de citer. Les auteurs sont cités par politesse.
+Licence lue sur la page de chaque source le 29.11.2026 (et dans License.txt pour le pack Kenney).
+Dossier : assets/sounds/effets/<nom>_<n>.ogg. Modifications, pour tous : découpe en clips courts, mono, 32 kHz,
+fondus au début et à la fin, volume mis au même niveau, OGG Vorbis (script : tools/sons/decouper_sons.py).
+Un son sans fichier est fabriqué par le jeu (scripts/game_sounds.gd) : saut, creuser le sable, le gravier et la neige,
+poser le sable, gratter la terre.
+
+« Impact Sounds » (1.0, 2019), Kenney, https://kenney.nl/assets/impact-sounds
+  pas_herbe_1 à 5        footstep_grass_000 à 004
+  pas_neige_1 à 5        footstep_snow_000 à 004
+  pas_terre_1 à 5        footstep_carpet_000 à 004
+  poser_terre_1 à 5      impactSoft_medium_000 à 004
+  poser_pierre_1 à 5     impactGeneric_light_000 à 004
+  coup_pioche_1 à 5      impactMining_000 à 004
+  frapper_pierre_1 à 5   footstep_concrete_000 à 004
+
+« Fantozzi's Footsteps (Grass/Sand & Stone) », Fantozzi (mis en ligne par qubodup), OpenGameArt :
+https://opengameart.org/content/fantozzis-footsteps-grasssand-stone
+  pas_pierre_1 à 6       Fantozzi-StoneL1, R1, L2, R2, L3, R3
+  pas_sable_1 à 6        Fantozzi-SandL1, R1, L2, R2, L3, R3
+
+Joseph Sardin, BigSoundBank (https://bigsoundbank.com), extraits de :
+  coup_hache_1 à 5       « Ax on Wood » (n° 536)                 https://bigsoundbank.com/ax-on-wood-s0536.html
+  casser_bois_1 à 4      « Broken twigs #1 » (n° 1299)           https://bigsoundbank.com/broken-twigs-1-s1299.html
+  casser_bois_5          « Broken twigs #2 » (n° 1300)           https://bigsoundbank.com/broken-twigs-2-s1300.html
+  creuser_terre_1 à 5    « Dig With a Shovel » (n° 1305)         https://bigsoundbank.com/dig-with-a-shovel-s1305.html
+  casser_pierre_1 à 5    « Fall of Stone » (n° 1022)             https://bigsoundbank.com/fall-of-stone-s1022.html
+  plouf_1                « Splash, Big #1 » (n° 1519)            https://bigsoundbank.com/splash-big-1-s1519.html
+  atterrir_1             « Jumping on Grass #1 » (n° 1839)       https://bigsoundbank.com/jumping-on-grass-1-s1839.html
+  atterrir_2             « Jumping on Grass #2 » (n° 1840)       https://bigsoundbank.com/jumping-on-grass-2-s1840.html
+  atterrir_3             « Jumping on dirt road #1 » (n° 1837)   https://bigsoundbank.com/jumping-on-dirt-road-1-s1837.html
+  pas_aiguilles_1 à 5    « Steps on the Twigs » (n° 1301)        https://bigsoundbank.com/steps-on-the-twigs-s1301.html
+  pas_gravier_1 à 5      « Footsteps on gravels #1 » (n° 510)    https://bigsoundbank.com/steps-on-gravels-s0510.html
+  pas_eau_1 à 5          « Shoes in the Water » (n° 690)         https://bigsoundbank.com/shoes-in-the-water-s0690.html

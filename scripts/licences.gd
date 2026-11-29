@@ -4,7 +4,7 @@ extends RefCounted
 # dans chaque zip et sur itch.io (fichier docs/LICENCES.txt, refait par tests/licences_test.gd).
 
 const GAME := "OrbMeka — © 2026 Oshidori99. Tous droits réservés (fichier LICENSE). Code, personnages et formes : créations originales d'OrbMeka."
-const SOUNDS := "Sons d'animaux, CC0 1.0 (domaine public) : « Meow » (IgnasD, OpenGameArt), « Kitten Mew » (AntumDeluge, OpenGameArt), « Bunny hutch » n° 1376 (Joseph Sardin, BigSoundBank, extrait). Autres sons fabriqués par le jeu."
+const SOUNDS := "Sons, tous en CC0 1.0 (domaine public). Animaux : « Meow » (IgnasD, OpenGameArt), « Kitten Mew » (AntumDeluge, OpenGameArt), « Bunny hutch » n° 1376 (Joseph Sardin, BigSoundBank, extrait). Pas, terrain et coups (0.0.8.69), découpés en clips courts et convertis (mono, OGG) : « Impact Sounds » (Kenney, kenney.nl) ; « Fantozzi's Footsteps (Grass/Sand & Stone) » (Fantozzi, OpenGameArt) ; enregistrements de Joseph Sardin (BigSoundBank) : « Ax on Wood », « Broken twigs » n° 1 et 2, « Dig With a Shovel », « Fall of Stone », « Splash, Big » n° 1, « Jumping on Grass » n° 1 et 2, « Jumping on dirt road » n° 1, « Steps on the Twigs », « Footsteps on gravels » n° 1, « Shoes in the Water ». Détails : assets/sounds/CREDITS.txt. Autres sons fabriqués par le jeu."
 const FONTS := "Polices de secours (version Web) : DejaVu Sans (© Bitstream, Tavmjong Bah ; licence Bitstream Vera / Arev, libre) et Noto Emoji (© 2013 Google LLC ; SIL Open Font License 1.1). Textes complets dans LICENCES.txt."
 const FONT_LICENSES := {"DejaVu Sans": "res://assets/fonts/DejaVuSans-LICENSE.txt", "Noto Emoji": "res://assets/fonts/NotoEmoji-OFL.txt"}
 

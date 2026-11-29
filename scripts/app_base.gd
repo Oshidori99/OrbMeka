@@ -6,6 +6,7 @@ extends Control
 const Catalog = preload("res://scripts/world_catalog.gd")
 const WorldShelves = preload("res://scripts/world_shelves.gd")
 const VersionNews = preload("res://scripts/version_news.gd")
+const GameSounds = preload("res://scripts/game_sounds.gd")
 const WorldScene = preload("res://scenes/world.tscn")
 const WorldRules = preload("res://scripts/world.gd")
 const UserSettings = preload("res://scripts/user_settings.gd")
@@ -64,7 +65,7 @@ const GENERAL_CATEGORIES := {
 		"Souris": {"keys": ["mouse_sensitivity", "scroll_speed"], "help": ["", "Rotation de la vue et molette.", "Sensibilité : vitesse de rotation de la vue en jeu. Vitesse de défilement : distance parcourue à chaque cran de la molette dans les menus, les listes et l'inventaire (100 % : vitesse d'origine)."]},
 	},
 	"general": {
-		"Son": {"keys": ["menu_volume", "character_volume"], "help": ["", "Volume des menus et des personnages.", "Volume des petits sons des menus (survol, clic, retour), et des voix et cris des personnages quand on les choisit ; 0 = muet. Voix : synthèse vocale de l'ordinateur (rien n'est enregistré)."]},
+		"Son": {"keys": ["music_volume", "effects_volume", "ambience_volume", "menu_volume", "character_volume"], "help": ["", "Volumes de la musique, des effets, de l'ambiance, des menus et des personnages.", "Musique ; effets : pas, terrain creusé ou posé, coups de hache et de pioche ; ambiance : eau, feu, grottes. Volume des petits sons des menus (survol, clic, retour), et des voix et cris des personnages quand on les choisit ; 0 = muet. Voix : synthèse vocale de l'ordinateur (rien n'est enregistré)."]},
 		"Textes": {"keys": ["text_detail"], "help": ["", "Détail des explications.", "Quantité de détails dans les explications : − l'essentiel, + tout."]},
 		# 0.0.8.1 (#205) : choix proposé à la création d'un monde ; chaque monde garde le sien (Paramètres → Monde).
 		"Survie": {"keys": ["death_items"], "help": ["", "Objets à la mort, pour les nouveaux mondes.", "En Survie, quand la vie tombe à 0 : les objets portés tombent sur place (à récupérer, ils restent au sol) ou on les garde. Ce choix est proposé à la création d'un monde ; chaque monde garde ensuite le sien, modifiable dans Paramètres → Monde en partie."]},
@@ -393,6 +394,8 @@ func apply_appearance() -> void:
 	appearance_key = _appearance_key()
 	_sounds().set_volume(settings.values.get("menu_volume", 60.0))
 	_voices().set_volume(settings.values.get("character_volume", 80.0))
+	# 0.0.8.69 : musique, effets et ambiance du jeu (trois bus de son).
+	GameSounds.set_volumes(settings.values.get("music_volume", 60.0), settings.values.get("effects_volume", 80.0), settings.values.get("ambience_volume", 70.0))
 	# 0.0.6.12 : limite d'images par seconde (évite que le PC siffle en calculant des centaines d'images inutiles).
 	Engine.max_fps = int(settings.values.get("max_fps", 60.0))
 	# 0.0.7.21 : anticrénelage (Paramètres → Vidéo), menus et jeu.

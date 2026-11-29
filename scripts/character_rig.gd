@@ -79,6 +79,8 @@ var strike_blend := 1.0
 var strike_weight := 0.0
 var strike_side := "G"
 var strike_solo := false
+# 0.0.8.69 : nombre de pas posés depuis le début (un de plus à chaque pied qui touche le sol).
+var footfalls := 0
 
 func set_strike(clock: RefCounted, side: String, solo: bool) -> void:
 	strike_part = clock.part
@@ -303,7 +305,11 @@ func update(delta: float, speed: float, gestures: bool = true) -> void:
 		return
 	var upper := not legs_only
 	_walk = move_toward(_walk, clampf(speed / 4.0, 0.0, 1.0), delta * 4.0)
+	var phase_before := _phase
 	_phase = fmod(_phase + delta * TAU * WALK_STEPS * maxf(_walk, 0.0001) * (0.6 + 0.4 * clampf(speed / 4.0, 0.0, 2.0)), TAU)
+	# 0.0.8.69 : un pied se pose à chaque demi-tour de la marche (le son des pas s'y cale : player.gd, signal stepped).
+	if _walk > 0.15 and floori(phase_before / PI) != floori(_phase / PI):
+		footfalls += 1
 	_run = move_toward(_run, 1.0 if (running or speed > RUN_AUTO_SPEED) and speed > 0.5 else 0.0, delta * 4.0)
 	_crouch = move_toward(_crouch, 1.0 if crouching else 0.0, delta * 6.0)
 	_idle = fmod(_idle + delta, 4.0)
