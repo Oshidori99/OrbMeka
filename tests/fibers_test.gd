@@ -24,11 +24,11 @@ func check(ok: bool, label: String) -> void:
 		push_error("FAIL: " + label)
 
 func _run() -> void:
-	# 0.0.8.25 (demande de l'utilisateur) : 1 fibre 10 % du temps, 2 fibres 60 %, 3 fibres 30 %.
-	var seen := [0, 0, 0, 0]
+	# 0.0.8.66 (rééquilibrage, avant 0.0.8.25 : 1 à 3) : 2 fibres 20 % du temps, 3 fibres 65 %, 4 fibres 15 %.
+	var seen := [0, 0, 0, 0, 0]
 	for index in range(4000):
 		seen[Fibers.fiber_count({"x": index * 0.37, "z": index * 1.91})] += 1
-	check(absf(seen[1] / 4000.0 - 0.1) < 0.02 and absf(seen[2] / 4000.0 - 0.6) < 0.03 and absf(seen[3] / 4000.0 - 0.3) < 0.03 and seen[0] == 0, "fibres: 1 (10 %), 2 (60 %), 3 (30 %) : %s on 4000 plants" % str(seen.slice(1)))
+	check(absf(seen[2] / 4000.0 - 0.2) < 0.03 and absf(seen[3] / 4000.0 - 0.65) < 0.03 and absf(seen[4] / 4000.0 - 0.15) < 0.03 and seen[0] == 0 and seen[1] == 0, "fibres: 2 (20 %%), 3 (65 %%), 4 (15 %%) : %s on 4000 plants" % str(seen.slice(2)))
 	# Objets.
 	check(Fibers.PLANT_ITEMS.all(func(id): return Inventory.ITEMS.has(id) and Inventory.ITEMS[id].forme == "fibre") and Inventory.ITEMS.liane.forme == "liane", "items: three fibres and a liane")
 	check(Inventory.ITEMS.fibre_ortie.nom == "Fibre d'ortie" and Inventory.ITEMS.fibre_lin.nom == "Fibre de lin" and Inventory.ITEMS.fibre_herbe.nom == "Fibre d'herbe", "names")
@@ -113,7 +113,7 @@ func _run() -> void:
 	check(world.aimed_plant(world.player.get_target()).is_empty() or world.aimed_plant(world.player.get_target()).id != Fibers.plant_id(found), "a cut plant can't be harvested again")
 	check(world.column_objects.get(column, []).any(func(n): return is_instance_valid(n) and n.is_in_group("plants")), "the column's plants are drawn again (cut one: low stem)")
 	# 0.0.8.8 : 3 s à la main, 1,5 s avec un éclat ; les orties piquent ; l'herbe du sol s'arrache.
-	check(Fibers.HARVEST_SECONDS == 3.0 and Fibers.HARVEST_SECONDS_FLAKE == 1.5 and Fibers.GRASS_SECONDS == 0.6, "0.0.8.8: 3 s by hand, 1.5 s with a flake, 0.6 s for grass")
+	check(Fibers.HARVEST_SECONDS == 2.0 and Fibers.HARVEST_SECONDS_FLAKE == 1.0 and Fibers.GRASS_SECONDS == 0.6, "0.0.8.66: 2 s by hand, 1 s with a flake, 0.6 s for grass")
 	world.inventory.put("bar", 1, {"objet": "eclat_silex", "pile": [{"poids": 40.0}]})
 	check(world.holding_flake(), "a flake in a hand")
 	world.inventory.put("bar", 1, {})

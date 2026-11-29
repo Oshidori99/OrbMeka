@@ -170,7 +170,7 @@ const ITEMS := {
 	"ficelle_lin": {"nom": "Ficelle de lin", "forme": "ficelle", "poids": 6.0, "couleur": Color("#c2b27c")},
 	"ficelle_herbe": {"nom": "Ficelle d'herbe", "forme": "ficelle", "poids": 6.0, "couleur": Color("#8e9c52")},
 	# 0.0.8.21 (#207, demande de l'utilisateur : une ficelle seule est trop fine) : cordelette, 3 ficelles du même type
-	# tressées ensemble (plus épaisse) ; sac en filet noué avec 5 cordelettes (4 pour les mailles, 1 pour la bretelle).
+	# tressées ensemble (plus épaisse) ; sac en filet noué avec 4 cordelettes (3 pour les mailles, 1 pour la bretelle ; 5 avant 0.0.8.66).
 	"cordelette_ortie": {"nom": "Cordelette d'ortie", "forme": "ficelle", "poids": 18.0, "couleur": Color("#64713f")},
 	"cordelette_lin": {"nom": "Cordelette de lin", "forme": "ficelle", "poids": 18.0, "couleur": Color("#b9a66c")},
 	"cordelette_herbe": {"nom": "Cordelette d'herbe", "forme": "ficelle", "poids": 18.0, "couleur": Color("#7f8d45")},
@@ -1184,6 +1184,7 @@ func put(area: String, index: int, value: Dictionary) -> Dictionary:
 		return _merge_into(area, index, value)
 	# Échange : l'objet doit tenir seul dans la case.
 	if mode == SURVIVAL and stack_weight(value) > room(area, index) + 0.001:
+		last_refusal = "lourd"
 		return value
 	_store()[area][index] = value.duplicate(true)
 	changed.emit()

@@ -10,6 +10,7 @@ signal closed
 const Rules = preload("res://scripts/crafting_rules.gd")
 const Inventory = preload("res://scripts/inventory.gd")
 const FirstPersonHand = preload("res://scripts/first_person_hand.gd")
+const Fire = preload("res://scripts/fire.gd")
 const StoneHeads = preload("res://scripts/stone_heads.gd")
 const ProgressRing = preload("res://scripts/progress_ring.gd")
 const InventoryUI = preload("res://scripts/inventory_ui.gd")
@@ -374,7 +375,7 @@ func choose_head(next: String) -> void:
 const ROLES := {"tresser": ["fibres"], "tailler": ["percuteur", "pierre"], "fendre": ["manche", "eclat"], "assembler": ["fendu", "tete"], "ficeler": ["a_ficeler", "lien"], "nouer": ["filet", "bretelle"], "detresser": ["tresse"], "defaire": ["outil_fait"], "relier": ["outil_use", "lien"], "ecorcer": ["bois", "eclat"], "torche": ["baton_torche", "meche"], "archet": ["arc", "corde_arc"], "feu": ["pierres", "bois_feu", "amadou"]}
 # 0.0.8.21 (#207) : tresser 3 ficelles donne une cordelette ; Nouer : le sac en filet.
 const ROLE_TITLES := {"fibres": "3 fibres (une ficelle) ou 3 ficelles (une cordelette), du même type", "percuteur": "Main gauche : percuteur (un caillou)", "pierre": "Main droite : pierre à tailler (silex ou calcaire, taille 3 à 5)",
-	"filet": "Main gauche : 4 cordelettes du même type (les mailles)", "bretelle": "Main droite : 1 cordelette ou 1 liane (la bretelle)",
+	"filet": "Main gauche : 3 cordelettes du même type (les mailles)", "bretelle": "Main droite : 1 cordelette ou 1 liane (la bretelle)",
 	"manche": "Main gauche : branche (2 à 5 cm, 40 cm à 1 m : un manche ; 1 à 2,5 cm, 15 à 40 cm : une navette)", "eclat": "Main droite : éclat tranchant",
 	"fendu": "Main gauche : branche fendue", "tete": "Main droite : tête de hache ou de pioche",
 	"a_ficeler": "Main gauche : hache ou pioche à ficeler", "lien": "Main droite : 3 ficelles du même type, ou 1 liane",
@@ -788,7 +789,7 @@ func make_bow() -> bool:
 		world.notebook_mark("archet")
 	picks = {}
 	refresh()
-	status.text = "Archet à feu prêt : posez un feu de camp, puis visez-le, clic droit maintenu (10 s) pour l'allumer."
+	status.text = "Archet à feu prêt : posez un feu de camp, puis visez-le, clic droit maintenu (%d s) pour l'allumer." % roundi(Fire.FIRE_LIGHT_SECONDS)
 	return true
 
 func make_fire() -> bool:
@@ -1233,7 +1234,7 @@ func finish_knot(rows: int) -> bool:
 	var net: Dictionary = picks.get("filet", {})
 	var strap: Dictionary = picks.get("bretelle", {})
 	if net.is_empty() or strap.is_empty() or not Rules.net_ready(inventory, net, strap):
-		status.text = "Il faut 4 cordelettes du même type, et une cordelette ou une liane pour la bretelle."
+		status.text = "Il faut 3 cordelettes du même type, et une cordelette ou une liane pour la bretelle."
 		picks = {}
 		refresh()
 		return false

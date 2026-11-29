@@ -4891,7 +4891,7 @@ func pick_up(hit: Dictionary) -> bool:
 	return true
 
 # --- 0.0.8.4 (#213, demandes de l'utilisateur) : récolter des fibres et des lianes ---
-# R maintenu (Ramasser) Fibers.HARVEST_SECONDS en visant une ortie, du lin ou des herbes longues : 1 à 3 fibres (même
+# R maintenu (Ramasser) Fibers.HARVEST_SECONDS en visant une ortie, du lin ou des herbes longues : 2 à 4 fibres (même
 # graine : même nombre), la plante reste coupée (tige basse) ; en visant le tronc d'un tilleul à liane : une liane, qui
 # disparaît du tronc. Dans la case choisie (comme ramasser) ; ce qui ne tient pas tombe au sol devant soi.
 var cut_plants: Dictionary = {}
@@ -9269,7 +9269,8 @@ func _hand_light_spot() -> Vector3:
 	var share := clampf((eye.distance_to(hit.position) - 0.2) / maxf(eye.distance_to(wanted), 0.01), 0.1, 1.0)
 	return HAND_LIGHT_SPOT * share
 
-const PINE_BARK_SECONDS := 4.0
+# 0.0.8.66 : 3 s à la hache (avant 4 s), 2 fois plus avec un éclat.
+const PINE_BARK_SECONDS := 3.0
 
 func _step_pine_bark(delta: float, aimed: Dictionary) -> bool:
 	var held := inventory.held()

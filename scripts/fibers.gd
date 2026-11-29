@@ -1,13 +1,14 @@
 extends RefCounted
 # 0.0.8.4 (#213, demandes de l'utilisateur) : fibres et lianes. Récolte : R maintenu HARVEST_SECONDS (Créatif :
-# HARVEST_SECONDS_CREATIVE) sur une ortie, du lin ou des herbes longues : 1 à 3 fibres ; la plante reste coupée (tige
+# HARVEST_SECONDS_CREATIVE) sur une ortie, du lin ou des herbes longues : 2 à 4 fibres (0.0.8.66) ; la plante reste coupée (tige
 # basse, enregistrée dans objets.json, pas encore de repousse). Sur un tilleul à liane : une liane ; la liane disparaît
 # du tronc. Modèles faits en code : une petite botte de brins (fibre), un rouleau (liane).
 const PLANT_ITEMS := ["fibre_ortie", "fibre_lin", "fibre_herbe"]
 const LIANE := "liane"
 # 0.0.8.8 (demande de l'utilisateur) : 3 s à la main (avant 1 s), 1,5 s avec un éclat tranchant en main.
-const HARVEST_SECONDS := 3.0
-const HARVEST_SECONDS_FLAKE := 1.5
+# 0.0.8.66 : récolte plus rapide (avant 3 s, 1,5 s avec un éclat).
+const HARVEST_SECONDS := 2.0
+const HARVEST_SECONDS_FLAKE := 1.0
 # 0.0.8.8 (demandes de l'utilisateur) : orties : arracher à mains nues : NETTLE_PULL points ; avec un éclat (coupée) :
 # NETTLE_CUT ; tresser leurs fibres : NETTLE_BRAID par seconde ; marcher dedans : NETTLE_WALK toutes les NETTLE_TICK s.
 const NETTLE_PULL := 10
@@ -23,8 +24,8 @@ const GRASS_ITEM := "herbe_arrachee"
 const HARVEST_SECONDS_CREATIVE := 0.3
 # 0.0.8.7 (demande de l'utilisateur) : une liane de tilleul se récolte en 3 morceaux.
 const LIANE_PARTS := 3
-const FIBERS_MIN := 1
-const FIBERS_MAX := 3
+const FIBERS_MIN := 2
+const FIBERS_MAX := 4
 # Plante coupée : hauteur gardée (part de sa hauteur).
 const CUT_HEIGHT := 0.2
 # Visée d'une plante : rayon (part de sa largeur) et hauteur (part de sa hauteur) du cylindre visé.
@@ -46,7 +47,8 @@ static func plant_id(plant: Dictionary) -> String:
 
 # Nombre de fibres d'une plante (même graine : même nombre). 0.0.8.25 (demande de l'utilisateur) : 1 fibre 10 % du
 # temps, 2 fibres 60 %, 3 fibres 30 % (FIBER_ODDS ; avant 1, 2 ou 3 autant chacun).
-const FIBER_ODDS := [0.1, 0.6, 0.3]
+# 0.0.8.66 (rééquilibrage) : 2 fibres 20 %, 3 fibres 65 %, 4 fibres 15 %.
+const FIBER_ODDS := [0.2, 0.65, 0.15]
 static func fiber_count(plant: Dictionary) -> int:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(plant_id(plant) + "/fibres")

@@ -1,6 +1,16 @@
-# OrbMeka™ — prototype 0.0.8.65
+# OrbMeka™ — prototype 0.0.8.66
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
+
+## 0.0.8.66 — Rééquilibrage
+Publiée. Génération inchangée (version 34). Demandes de l'utilisateur.
+- **Sac en filet** : 3 cordelettes pour les mailles + 1 cordelette (ou une liane) pour la bretelle : 4 cordelettes, soit 36 fibres (avant 5 cordelettes, 45 fibres). Une rangée de mailles en 0,6 s (avant 0,8 s).
+- **Fibres** : une plante donne 2 fibres (20 %), 3 (65 %) ou 4 (15 %) ; avant 1 à 3. Dans un monde déjà commencé, une même plante peut donner un autre nombre qu'avant (le monde ne change pas).
+- **Plus rapide** : tresser 2 s (avant 3 s ; 1 s avec un éclat), récolter des fibres 2 s (1 s avec un éclat ; avant 3 s et 1,5 s), fendre 3 s (avant 4 s), écorcer 2 s (avant 3 s), écorce sur un pin 3 s à la hache (avant 4 s), refaire le lien 3 s (avant 4 s), allumer le feu à l'archet 7 s (avant 10 s).
+- **Inventaire** : quand un objet ne va pas (ou pas en entier) dans une case, le message le dit (« 5 restent sous la souris : 15 par poche », trop lourd, case du sac sans sac porté, plus de place : posé au sol).
+
+Tests réussis : reequilibrage (nouveau, 6 vérifications), sac, fibers, crafting, inventory, inventory_more, barre_sacs, mains, recuperer, carnet, feu, plantes_inventaire, fixes_089, nourriture_bois, fiche_outil, tools, prototype, history_resume.
+À tester : nouer un sac avec 4 cordelettes, récolter des fibres, glisser des objets dans l'inventaire.
 
 ## 0.0.8.65 — Nourriture, bois, feu et grottes
 Publiée. Génération inchangée (version 34). Demandes et corrections de l'utilisateur (deuxième des deux versions de la liste du 29.11).

@@ -18,7 +18,7 @@ const Inventory = preload("res://scripts/inventory.gd")
 
 # 0.0.8.21 (#207, demandes de l'utilisateur) :
 # - Tresser aussi 3 ficelles du même type : une cordelette (plus épaisse ; une ficelle seule est trop fine pour un sac).
-# - Nouer : 4 cordelettes du même type pour les mailles (main gauche) et 1 cordelette ou 1 liane pour la bretelle (main
+# - Nouer : 3 cordelettes du même type pour les mailles (main gauche) et 1 cordelette ou 1 liane pour la bretelle (main
 #   droite) ; clic gauche maintenu, une rangée de mailles toutes les ROW_SECONDS, de BAG_ROWS.x à BAG_ROWS.y (relâcher
 #   pour finir) : un sac en filet (sa charge dépend des cordelettes, des rangées et de la bretelle : Inventory.bag_capacity).
 # 0.0.8.40 (#255 à #258, demandes de l'utilisateur : les actions qu'on devrait déjà pouvoir faire) : Détresser,
@@ -27,14 +27,17 @@ const ACTIONS := ["tresser", "tailler", "fendre", "assembler", "ficeler", "nouer
 const ACTION_NAMES := {"tresser": "Tresser", "tailler": "Tailler", "fendre": "Fendre", "assembler": "Assembler", "ficeler": "Ficeler", "nouer": "Nouer", "detresser": "Détresser", "defaire": "Défaire un outil", "relier": "Refaire le lien", "ecorcer": "Écorcer / Éplucher", "torche": "Faire une torche", "archet": "Faire un archet à feu", "feu": "Monter un feu"}
 const READY := ["tresser", "tailler", "fendre", "assembler", "ficeler", "nouer", "detresser", "defaire", "relier", "ecorcer", "torche", "archet", "feu"]
 const BRAID_FIBERS := 3
-const BRAID_SECONDS := 3.0
+# 0.0.8.66 : tresser, fendre, écorcer, refaire le lien : un peu plus vite (avant 3, 4, 3 et 4 s).
+const BRAID_SECONDS := 2.0
 const CORD_LENGTH := 0.33
 const CORDS := {"fibre_ortie": "ficelle_ortie", "fibre_lin": "ficelle_lin", "fibre_herbe": "ficelle_herbe",
 	"ficelle_ortie": "cordelette_ortie", "ficelle_lin": "cordelette_lin", "ficelle_herbe": "cordelette_herbe"}
 # Cordelettes : identifiant → fil (Inventory.BAG_CORD_FACTORS : 0 ortie, 1 lin, 2 herbe).
 const BAG_CORDS := {"cordelette_ortie": 0, "cordelette_lin": 1, "cordelette_herbe": 2}
-const NET_CORDS := 4
-const ROW_SECONDS := 0.8
+# 0.0.8.66 (rééquilibrage demandé par l'utilisateur) : 3 cordelettes pour les mailles (avant 4) : un sac = 4 cordelettes
+# avec la bretelle, 36 fibres (avant 45) ; une rangée plus vite.
+const NET_CORDS := 3
+const ROW_SECONDS := 0.6
 const HAMMERS := ["caillou", "caillou_calcaire", "caillou_silex"]
 # Pierre à tailler : identifiant → pierre de la tête (0 calcaire, 1 silex).
 const KNAP_STONES := {"caillou_calcaire": 0, "caillou_silex": 1}
@@ -235,7 +238,7 @@ static func knap_results(stone: Dictionary, head: String) -> Array:
 	return [made, flake]
 
 # --- 0.0.8.6 : Fendre, Assembler, Ficeler ---
-const SPLIT_SECONDS := 4.0
+const SPLIT_SECONDS := 3.0
 const TURN_SECONDS := 0.6
 const TURNS_MIN := 4
 const TURNS_MAX := 8
@@ -300,8 +303,8 @@ static func fits_more(role: String, value: Dictionary) -> bool:
 # Détresser : une ficelle redonne ses 3 fibres, une cordelette ses 3 ficelles (le contraire de Tresser).
 const UNTWIST := {"ficelle_ortie": "fibre_ortie", "ficelle_lin": "fibre_lin", "ficelle_herbe": "fibre_herbe", "cordelette_ortie": "ficelle_ortie", "cordelette_lin": "ficelle_lin", "cordelette_herbe": "ficelle_herbe"}
 const UNTWIST_SECONDS := 2.0
-const BARK_SECONDS := 3.0
-const RELINK_SECONDS := 4.0
+const BARK_SECONDS := 2.0
+const RELINK_SECONDS := 3.0
 # Écorcé : plus léger (l'écorce est partie).
 const BARK_SHARE := 0.92
 
@@ -635,8 +638,8 @@ static func bind_result(tool: Dictionary, bind: String, turns: int) -> Dictionar
 	return _pile(made)
 
 # --- 0.0.8.21 (#207) : Nouer un sac en filet ---
-# Mailles (« filet ») : 4 cordelettes d'un même type (toutes cases) ; bretelle : 1 cordelette (n'importe quel type) ou
-# 1 liane. Une même sorte pour les deux : il en faut 5.
+# Mailles (« filet ») : 3 cordelettes d'un même type (toutes cases) ; bretelle : 1 cordelette (n'importe quel type) ou
+# 1 liane. Une même sorte pour les deux : il en faut 4.
 static func net_choices(inventory: Inventory, role: String) -> Array:
 	var result := []
 	var totals := {}
