@@ -4860,6 +4860,13 @@ func _refused_message(reason: String, value: Dictionary) -> String:
 		"occupee":
 			return "Case choisie occupée : choisissez une case vide (molette ou chiffres)."
 		"lourd":
+			# 0.0.8.78 (demande de l'utilisateur) : de combien c'est trop lourd, et ce que porte l'endroit. Plus lourd que
+			# les deux mains : la règle des mains (aucun endroit ne le prendrait) ; sinon, le dernier endroit essayé.
+			if Inventory.stack_weight(value) > Inventory.HANDS_LIMIT + 0.001:
+				return Inventory.weight_text(value, 0.0, Inventory.HANDS_LIMIT, "Les mains portent %s au plus à deux (plus lourd : à couper)")
+			var precise: String = inventory.heavy_text(value)
+			if not precise.is_empty():
+				return precise
 			return "Trop lourd (%s) : 2,5 kg par case de main, 5 kg à deux (plus lourd : à couper), 1 kg dans les poches." % Inventory.format_weight(Inventory.unit_weight(value))
 		# 0.0.7.19 : volume et nombre.
 		"encombrant":
