@@ -392,6 +392,10 @@ func _process(delta: float) -> void:
 	clock.tick(delta)
 	_apply_strike()
 	_follow()
+	if _fetch_left > 0.0:
+		_fetch_left -= delta
+		if _fetch_left <= 0.0:
+			impact.emit("prendre")
 	if _gesture_left > 0.0:
 		_gesture_left -= delta
 		if _gesture_left <= 0.0 and not pulling:
@@ -570,9 +574,14 @@ func place(interval: float = 0.0) -> void:
 
 # 0.0.8.54 (#250) : prendre un objet dans une poche ou dans le sac : la main y descend (hors de la vue), le prend et le
 # ramène devant soi.
+# 0.0.8.75 : le moment où la main arrive à la poche ou au sac est annoncé (impact « prendre » : le son s'y calera).
+const FETCH_OUT := 0.14
+var _fetch_left := 0.0
+
 func fetch(place: String) -> void:
 	gestured.emit("fetch")
-	_gesture("prise", 0.7, FETCH_REACH.get(place, FETCH_REACH.poche), 0.14, 0.22)
+	_fetch_left = FETCH_OUT
+	_gesture("prise", 0.7, FETCH_REACH.get(place, FETCH_REACH.poche), FETCH_OUT, 0.22)
 
 # Ramasser : la main s'avance ouverte vers le sol, se ferme sur l'objet, revient.
 # 0.0.8.74 : un vrai geste (clip « ramasser » : la main ouverte plonge, se ferme en touchant, revient).

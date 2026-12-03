@@ -178,6 +178,12 @@ first_person_hand.gd eat annonce chaque bouchée (impact « manger ») ; charact
 Visée : chaque geste note « vise » (la hauteur où il touche) ; character_rig.gd aim_pitch (le regard, donné par player.gd
 _update_rigs), aim_lean : le buste et les bras se penchent de la différence, la tête suit le regard. Le script
 animer_personnages.py tourne dans Blender, ou sans (py -I, avec mathutils_secours.py : pour le cloud) : mêmes animations.
+Gestes de fabrication (0.0.8.75) : crafting_ui.gd : made_shown et _made (l'objet fait reste dans la main gauche), signal
+gesture_impact et beat (le moment de chaque geste), _strike_motion / _strike_hit (tailler : pierre à gauche, percuteur à
+droite), step_split, _hold_motion (écorcer, décortiquer, détresser), _wind (ficeler, relier), step_knot, _finish_motion
+(assembler, torche, archet, feu, défaire). Corps : clips tailler, fendre, ecorcer, ficeler, tresser, nouer avec « impacts »
+(MOMENTS dans animer_personnages.py) ; character_rig.gd les annonce. Prendre / ranger : first_person_hand.gd fetch annonce
+« prendre ». Captures : tools/capture_fabrication.gd.
 Modèle des outils (0.0.8.6 ; lien refait en 0.0.8.68) : scripts/tool_models.gd : le manche (son bout dépasse de la pierre, ses deux
 moitiés fendues passent de chaque côté : les « joues »), la pierre (stone_heads.gd), le lien (tours serrés sous et sur la
 pierre, cordes en X posées sur ses facettes par des rayons, nœud) ; tout en tubes (_tube). Images du menu qui montrent la

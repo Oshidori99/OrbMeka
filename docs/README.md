@@ -1,6 +1,21 @@
-# OrbMeka™ — prototype 0.0.8.74
+# OrbMeka™ — prototype 0.0.8.75
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
+
+## 0.0.8.75 — Gestes de fabrication
+Publiée, avec tous les tests sur GitHub. Génération inchangée (version 34). Demandes de l'utilisateur.
+- **Règle** : ce qu'on fabrique est dans la **main gauche**, et une fois fait il y reste montré (la main le lève un instant) jusqu'au choix suivant.
+- **Tailler** : la **pierre passe dans la main gauche**, le percuteur dans la droite (avant : l'inverse). Le percuteur part de haut, frappe, les éclats sautent au moment du choc, la main gauche encaisse ; il reste levé entre deux clics.
+- **Fendre** : l'éclat se lève et s'abat à petits coups sur le bout de la branche, un peu plus enfoncé à chaque fois.
+- **Écorcer, éplucher** : son propre geste : l'éclat se pose loin sur le bois puis tire vers soi. **Décortiquer** une noisette : le caillou frappe la coque dans la paume.
+- **Ficeler, refaire le lien** : la main droite tourne vraiment autour du haut du manche et serre d'un petit coup à la fin de chaque tour.
+- **Tresser** : la main droite roule d'avant en arrière. **Nouer** : les mains se rejoignent, puis tirent chacune de son côté pour serrer. **Détresser** : la main droite pince et tire le brin.
+- **Assembler, torche, archet, feu, défaire** : la main droite vient sur ce que tient la gauche, puis l'objet fait apparaît dans la main gauche.
+- **Pour les sons** : chaque geste annonce son moment (le choc, le tour serré, le nœud tiré…), aussi **prendre et ranger** (la main arrive à la poche ou au sac). Le corps (pour les autres joueurs, plus tard) a les mêmes gestes, faits dans Blender.
+
+Tests réussis : crafting (72 vérifications), animations (60), tools, fibers, sac, feu, fiche_outil, bras, mains, carnet, sons, prototype, history_resume, licences ; puis tous les tests sur GitHub.
+À tester (en jouant, O + F) : chaque action, surtout Tailler (pierre à gauche), Ficeler (la main doit tourner autour de la tête de l'outil) et Écorcer ; l'objet fait doit se voir dans la main gauche.
+Limites connues : le sac en filet n'a pas de modèle tenu en main (main gauche vide une fois noué) ; les mains restent paume vers le haut (pas de rotation du poignet).
 
 ## 0.0.8.74 — Gestes de la main
 Publiée. Génération inchangée (version 34). Demande de l'utilisateur (les gestes avant leurs sons).

@@ -3,7 +3,7 @@ extends CanvasLayer
 # figé derrière (dernière image, floutée ; la 3D du monde n'est plus dessinée : léger, aussi sur le Web). À gauche : les
 # actions (Tresser, Tailler ; Fendre, Assembler, Ficeler grisées : « bientôt »), puis les objets possibles : un clic les
 # met dans une main. À droite, une petite scène à part : les deux mains et ce qu'elles tiennent. Tresser : clic gauche
-# maintenu dans la scène (anneau) ; Tailler : un clic par coup (la main gauche frappe, des éclats sautent, la pierre
+# maintenu dans la scène (anneau) ; Tailler : un clic par coup (0.0.8.75 : la main droite frappe, des éclats sautent, la pierre
 # change de forme). Règles : crafting_rules.gd. Échap ou O + F : fermer.
 signal closed
 
@@ -50,6 +50,50 @@ var picks := {}
 var hold_time := 0.0
 var holding := false
 var hits := 0
+# 0.0.8.75 (demandes de l'utilisateur) : ce qu'on fabrique vient de la main gauche et s'y voit toujours : l'objet qu'on
+# vient de fabriquer reste montré dans la main gauche (made_shown) jusqu'au choix suivant. Chaque geste annonce ses
+# moments (gesture_impact : le percuteur touche, l'éclat s'enfonce, un tour est serré, un nœud est tiré… ; les sons s'y
+# caleront) ; impacts : leur nombre depuis l'ouverture.
+signal gesture_impact(action: String)
+var made_shown := {}
+var impacts := 0
+var _motion: Tween
+
+func _impact() -> void:
+	impacts += 1
+	gesture_impact.emit(action)
+
+# Vrai quand un geste en boucle (phase en tours) vient de passer son moment « at » (0 à 1 dans le tour).
+static func beat(before: float, now: float, at: float) -> bool:
+	return floori(before - at) != floori(now - at)
+
+# L'objet fabriqué : montré dans la main gauche, qui le lève un peu pour le présenter.
+func _made(value: Dictionary) -> void:
+	made_shown = Inventory.flat(value.objet, value.pile[0]) if value.has("pile") and not (value.pile as Array).is_empty() else value
+	_show_hands()
+	if hands.size() < 2 or not is_inside_tree():
+		return
+	var lift := create_tween()
+	lift.tween_property(hands[0], "position", hands[0].rest + Vector3(0.02, 0.03, 0.03), 0.16).set_ease(Tween.EASE_OUT)
+	lift.tween_property(hands[0], "position", hands[0].rest, 0.3).set_ease(Tween.EASE_IN_OUT)
+
+# Un geste court de la main droite vers ce que tient la main gauche (assembler, torche, archet, feu, défaire) : elle y
+# va, le moment est annoncé quand elle touche, puis elle revient.
+func _finish_motion(pose: String = "pince") -> void:
+	if hands.size() < 2 or not is_inside_tree():
+		_impact()
+		return
+	hands[1]._go_pose(pose, 1.0)
+	hands[1]._gesture_left = 0.45
+	hands[0]._go_pose("prise", 0.9)
+	hands[0]._gesture_left = 0.45
+	if _motion != null:
+		_motion.kill()
+	_motion = create_tween()
+	_motion.tween_property(hands[1], "position", hands[0].rest + Vector3(0.09, 0.07, 0.0), 0.14).set_ease(Tween.EASE_IN)
+	_motion.tween_callback(_impact)
+	_motion.tween_property(hands[1], "position", hands[0].rest + Vector3(0.11, 0.05, 0.0), 0.06)
+	_motion.tween_property(hands[1], "position", hands[1].rest, 0.22).set_ease(Tween.EASE_IN_OUT)
 
 func setup(world_node: Node, inventory_ref: Inventory, skin: String, stone_look: Callable, scale: float) -> void:
 	world = world_node
@@ -274,6 +318,7 @@ func choose_action(next: String) -> void:
 		return
 	action = next
 	picks = {}
+	made_shown = {}
 	hits = 0
 	hold_time = 0.0
 	for each in action_buttons:
@@ -298,6 +343,7 @@ func pick(role: String, choice: Dictionary) -> void:
 		refresh()
 		return
 	picks[role] = choice
+	made_shown = {}
 	if role == "pierre":
 		hits = 0
 	# 0.0.8.65 : l'outil choisi pour l'autre main ne convient plus (un éclat pour une noisette, un caillou pour du bois).
@@ -369,12 +415,13 @@ func _toggle_optional(role: String, choice: Dictionary) -> void:
 
 func choose_head(next: String) -> void:
 	head = next
+	made_shown = {}
 	hits = 0
 	refresh()
 
-const ROLES := {"tresser": ["fibres"], "tailler": ["percuteur", "pierre"], "fendre": ["manche", "eclat"], "assembler": ["fendu", "tete"], "ficeler": ["a_ficeler", "lien"], "nouer": ["filet", "bretelle"], "detresser": ["tresse"], "defaire": ["outil_fait"], "relier": ["outil_use", "lien"], "ecorcer": ["bois", "eclat"], "torche": ["baton_torche", "meche"], "archet": ["arc", "corde_arc"], "feu": ["pierres", "bois_feu", "amadou"]}
+const ROLES := {"tresser": ["fibres"], "tailler": ["pierre", "percuteur"], "fendre": ["manche", "eclat"], "assembler": ["fendu", "tete"], "ficeler": ["a_ficeler", "lien"], "nouer": ["filet", "bretelle"], "detresser": ["tresse"], "defaire": ["outil_fait"], "relier": ["outil_use", "lien"], "ecorcer": ["bois", "eclat"], "torche": ["baton_torche", "meche"], "archet": ["arc", "corde_arc"], "feu": ["pierres", "bois_feu", "amadou"]}
 # 0.0.8.21 (#207) : tresser 3 ficelles donne une cordelette ; Nouer : le sac en filet.
-const ROLE_TITLES := {"fibres": "3 fibres (une ficelle) ou 3 ficelles (une cordelette), du même type", "percuteur": "Main gauche : percuteur (un caillou)", "pierre": "Main droite : pierre à tailler (silex ou calcaire, taille 3 à 5)",
+const ROLE_TITLES := {"fibres": "3 fibres (une ficelle) ou 3 ficelles (une cordelette), du même type", "percuteur": "Main droite : percuteur (un caillou)", "pierre": "Main gauche : pierre à tailler (silex ou calcaire, taille 3 à 5)",
 	"filet": "Main gauche : 3 cordelettes du même type (les mailles)", "bretelle": "Main droite : 1 cordelette ou 1 liane (la bretelle)",
 	"manche": "Main gauche : branche (2 à 5 cm, 40 cm à 1 m : un manche ; 1 à 2,5 cm, 15 à 40 cm : une navette)", "eclat": "Main droite : éclat tranchant",
 	"fendu": "Main gauche : branche fendue", "tete": "Main droite : tête de hache ou de pioche",
@@ -539,8 +586,9 @@ func _show_hands() -> void:
 		shaped = null
 	_clear_strands()
 	if action == "tresser":
-		# Les fibres tendues entre les deux mains (_draw_strands), pas dans les paumes.
-		hands[0].show_item({})
+		# Les fibres tendues entre les deux mains (_draw_strands), pas dans les paumes ; 0.0.8.75 : la ficelle qu'on vient
+		# de tresser reste dans la main gauche.
+		hands[0].show_item(made_shown)
 		hands[1].show_item({})
 		if picks.has("fibres"):
 			_draw_strands(0.0)
@@ -549,11 +597,14 @@ func _show_hands() -> void:
 	for index in range(2):
 		var role: String = roles[index] if index < roles.size() else ""
 		var value: Dictionary = picks[role].value if picks.has(role) else {}
+		# 0.0.8.75 : ce qu'on vient de fabriquer reste dans la main gauche tant qu'on n'y a rien choisi d'autre.
+		if index == 0 and value.is_empty():
+			value = made_shown
 		hands[index].show_item(value)
 	if action != "tailler" or not picks.has("pierre") or hits == 0 or head == "eclat":
 		return
-	# Coup après coup : la pierre prend la forme de la tête.
-	hands[1].show_item({})
+	# Coup après coup : la pierre prend la forme de la tête (0.0.8.75 : dans la main gauche).
+	hands[0].show_item({})
 	shaped = MeshInstance3D.new()
 	shaped.name = "PierreTaillee"
 	var stone: Dictionary = picks.pierre.value
@@ -561,7 +612,7 @@ func _show_hands() -> void:
 	shaped.material_override = StoneHeads.material(Rules.KNAP_STONES.get(stone.objet, 1))
 	shaped.scale = Vector3.ONE * StoneHeads.scale_for(head, int(stone.get("taille", 4)))
 	shaped.position.y = 0.02
-	hands[1].held.add_child(shaped)
+	hands[0].held.add_child(shaped)
 
 # --- 0.0.8.6 (demande de l'utilisateur : l'animation d'avant n'était pas réaliste) : tresser ---
 # Les 3 brins sont tendus d'une paume à l'autre ; en maintenant, la main droite roule et les brins s'enroulent en
@@ -700,8 +751,11 @@ func step_braid(delta: float) -> bool:
 	var share := clampf(hold_time / seconds, 0.0, 1.0)
 	ring.progress = share
 	# Les mains tendent les brins (un peu plus écartées) ; la main droite roule d'avant en arrière.
+	# 0.0.8.75 : la main droite roule vraiment (d'avant en arrière, en montant un peu) ; chaque roulement est annoncé.
 	hands[0].position = hands[0].rest + Vector3(-0.015 * share, 0.0, 0.0)
-	hands[1].position = hands[1].rest + Vector3(0.015 * share, 0.008 * sin(hold_time * 10.0), 0.0)
+	hands[1].position = hands[1].rest + Vector3(0.015 * share, 0.008 * sin(hold_time * 10.0), 0.014 * cos(hold_time * 10.0))
+	if beat((hold_time - delta) * 10.0 / TAU, hold_time * 10.0 / TAU, 0.25):
+		_impact()
 	# 0.0.8.17 (#224) : les doigts pincent les brins ; la main droite roule (la pince s'ouvre et se ferme un peu).
 	hands[0]._go_pose("pince", 1.0)
 	hands[1]._go_pose("pince", 0.75 + 0.25 * sin(hold_time * 10.0))
@@ -728,6 +782,7 @@ func braid() -> bool:
 		return false
 	var cord := Rules.cord_for(choice.fibres)
 	world.give_crafted(cord)
+	made_shown = Inventory.flat(cord.objet, cord.pile[0])
 	var keep := Rules.choices(inventory, "fibres").filter(func(other): return other.get("fibres") == choice.fibres and other.get("creative", false) == choice.get("creative", false))
 	if keep.is_empty():
 		picks.erase("fibres")
@@ -762,10 +817,12 @@ func make_torch() -> bool:
 		return false
 	var made := Rules.torch_result(stick.value, strong)
 	world.give_crafted(made)
+	_finish_motion()
 	if world.has_method("notebook_mark"):
 		world.notebook_mark("torche_faite")
 	picks = {}
 	refresh()
+	_made(made)
 	status.text = "%s prête : allumez-la à un feu de camp (clic droit maintenu en le visant)." % Inventory.ITEMS[made.objet].nom
 	return true
 
@@ -784,11 +841,14 @@ func make_bow() -> bool:
 		picks = {}
 		refresh()
 		return false
-	world.give_crafted(Rules.bow_result(stick.value, cord.value))
+	var bow := Rules.bow_result(stick.value, cord.value)
+	world.give_crafted(bow)
+	_finish_motion()
 	if world.has_method("notebook_mark"):
 		world.notebook_mark("archet")
 	picks = {}
 	refresh()
+	_made(bow)
 	status.text = "Archet à feu prêt : posez un feu de camp, puis visez-le, clic droit maintenu (%d s) pour l'allumer." % roundi(Fire.FIRE_LIGHT_SECONDS)
 	return true
 
@@ -814,10 +874,12 @@ func make_fire() -> bool:
 		refresh()
 		return false
 	world.give_crafted(Rules.fire_result())
+	_finish_motion("prise")
 	if world.has_method("notebook_mark"):
 		world.notebook_mark("feu_monte")
 	picks = {}
 	refresh()
+	_made(Rules.fire_result())
 	status.text = "Feu de camp monté : posez-le au sol (clic droit), puis allumez-le à l'archet à feu."
 	return true
 
@@ -841,8 +903,7 @@ func step_hold(delta: float) -> bool:
 	hold_time += delta
 	var seconds := _hold_seconds()
 	ring.progress = clampf(hold_time / seconds, 0.0, 1.0)
-	var push := absf(sin(hold_time * 8.0)) * 0.03
-	hands[1].position = hands[1].rest + Vector3(-0.04 - push, 0.01, 0.0)
+	_hold_motion(delta)
 	for hand in hands:
 		hand._go_pose("pince" if action == "detresser" else "prise", 1.0)
 		hand._gesture_left = 0.2
@@ -861,6 +922,57 @@ func step_hold(delta: float) -> bool:
 			return bark()
 	return false
 
+# 0.0.8.75 : chaque action maintenue a son propre geste (avant : la même petite poussée pour les trois).
+const PEEL_PERIOD := 0.7
+const TAP_PERIOD := 0.55
+const UNTWIST_PERIOD := 0.5
+# Le long du bois tenu dans la main gauche (il part vers la gauche et monte un peu), depuis la main droite.
+const ALONG_WOOD := Vector3(-0.97, 0.24, 0.0)
+
+func _hold_motion(delta: float) -> void:
+	match action:
+		"relier":
+			# Refaire le lien : les mêmes tours que pour ficeler, un par seconde.
+			_wind(hold_time, hold_time - delta)
+		"detresser":
+			# La main droite pince près de la gauche, puis tire le brin en s'écartant (il se déroule).
+			var phase := hold_time / UNTWIST_PERIOD
+			var p := fposmod(phase, 1.0)
+			var away := smoothstep(0.25, 0.8, p) * (1.0 - smoothstep(0.85, 1.0, p))
+			hands[1].position = hands[1].rest + Vector3(-0.1 + 0.11 * away, 0.015 + 0.01 * sin(p * TAU), 0.02 * sin(p * TAU))
+			if beat((hold_time - delta) / UNTWIST_PERIOD, phase, 0.25):
+				_impact()
+		_:
+			if _roles().has("casse"):
+				# Décortiquer : le caillou de la main droite se lève, puis frappe la coque dans la paume gauche.
+				var phase := hold_time / TAP_PERIOD
+				var p := fposmod(phase, 1.0)
+				var up := smoothstep(0.0, 0.55, p) * (1.0 - smoothstep(0.62, 0.78, p))
+				hands[1].position = hands[0].rest + Vector3(0.09, 0.05 + 0.08 * up, 0.0)
+				if beat((hold_time - delta) / TAP_PERIOD, phase, 0.78):
+					_impact()
+				return
+			# Écorcer, éplucher : l'éclat se pose loin sur le bois, mord, puis tire vers soi (l'écorce part) ; la main se
+			# relève pour revenir.
+			var phase := hold_time / PEEL_PERIOD
+			var p := fposmod(phase, 1.0)
+			var far := smoothstep(0.0, 0.25, p) if p < 0.3 else 1.0 - smoothstep(0.3, 0.75, p)
+			var lifted := 1.0 - smoothstep(0.2, 0.3, p) if p < 0.5 else smoothstep(0.75, 0.9, p)
+			hands[1].position = hands[1].rest + Vector3(-0.05, 0.015, 0.0) + ALONG_WOOD * (0.13 * far) + Vector3(0.0, 0.03 * lifted, 0.02 * lifted)
+			if beat((hold_time - delta) / PEEL_PERIOD, phase, 0.3):
+				_impact()
+
+# Des tours autour du haut du manche tenu dans la main gauche (ficeler, refaire le lien) : la main droite tourne, et
+# tire un petit coup à la fin de chaque tour pour serrer (le moment annoncé). turns : en tours.
+func _wind(turns: float, before: float) -> void:
+	var p := fposmod(turns, 1.0)
+	var angle := turns * TAU
+	var tug := smoothstep(0.8, 0.92, p) * (1.0 - smoothstep(0.92, 1.0, p))
+	var radius := 0.05 + 0.025 * tug
+	hands[1].position = hands[0].rest + Vector3(0.12 + cos(angle) * radius, 0.1 + sin(angle) * 0.02, sin(angle) * radius)
+	if beat(before, turns, 0.92):
+		_impact()
+
 func untwist() -> bool:
 	var cord: Dictionary = picks.get("tresse", {})
 	if cord.is_empty() or not Rules.take_choice(inventory, cord):
@@ -874,6 +986,7 @@ func untwist() -> bool:
 		world.notebook_mark("detresser")
 	picks.erase("tresse")
 	refresh()
+	_made(made)
 	status.text = "Détressée : %d %s. %s" % [Inventory.count(made), Inventory.plural_name(made).to_lower(), _hint()]
 	return true
 
@@ -889,8 +1002,11 @@ func undo() -> bool:
 		world.notebook_mark("defaire")
 	for part in parts:
 		world.give_crafted(part)
+	_finish_motion("prise")
 	picks = {}
 	refresh()
+	if not parts.is_empty():
+		_made(parts[-1])
 	status.text = "Défait : la tête, le manche%s." % (" et une ficelle usée" if parts.size() > 2 else "")
 	return true
 
@@ -922,6 +1038,7 @@ func relink() -> bool:
 		world.notebook_mark("relier")
 	picks = {}
 	refresh()
+	_made(made)
 	var one := Inventory.flat(made.objet, made.pile[0])
 	status.text = "%s : lien refait (%d coups sur %d)." % [Inventory.item_name(one), Inventory.tool_left(one), Inventory.tool_durability(one)]
 	return true
@@ -951,6 +1068,8 @@ func bark() -> bool:
 				picks.bois = choice
 				break
 	refresh()
+	if not picks.has("bois"):
+		_made(made)
 	var one := Inventory.flat(made.objet, made.pile[0])
 	if fruit:
 		status.text = "%s. %s" % [Inventory.item_name(one), _hint()]
@@ -960,7 +1079,8 @@ func bark() -> bool:
 		status.text = "%s : encore %d écorce%s à enlever. %s" % [Inventory.item_name(one), Inventory.bark_total(one) - Inventory.bark_removed(one), "s" if Inventory.bark_total(one) - Inventory.bark_removed(one) > 1 else "", _hint()]
 	return true
 
-# Tailler : un coup. La main gauche frappe la pierre, des éclats sautent, la pierre prend forme ; au dernier coup, la tête.
+# Tailler : un coup. 0.0.8.75 : la pierre est dans la main gauche, le percuteur de la main droite la frappe ; des éclats
+# sautent, la pierre prend forme ; au dernier coup, la tête (dans la main gauche).
 func strike() -> bool:
 	if not ready_to_work() or not Rules.still_there(inventory, picks.pierre) or not Rules.still_there(inventory, picks.percuteur):
 		status.text = "La pierre ou le percuteur n'est plus là."
@@ -991,8 +1111,10 @@ func strike() -> bool:
 		message = "Un éclat tranchant%s." % ("" if not smaller.is_empty() else " (la pierre est entièrement utilisée)")
 		if not smaller.is_empty() and picks.pierre.get("creative", false):
 			picks.pierre.value = Inventory.flat(smaller.objet, smaller.pile[0])
+		made_shown = Inventory.flat(flaked[0].objet, flaked[0].pile[0]) if smaller.is_empty() else {}
 	else:
 		var made: Array = Rules.knap_results(stone, head)
+		made_shown = Inventory.flat(made[0].objet, made[0].pile[0])
 		# 0.0.8.21 (signalé par l'utilisateur : on voyait « Éclat de silex » au lieu de la tête) : l'éclat d'abord, la tête
 		# en dernier : elle arrive dans la première main (ce qu'on vient de faire), l'éclat passe dans l'autre.
 		world.give_crafted(made[1])
@@ -1015,23 +1137,45 @@ func strike() -> bool:
 	status.text = "%s %s" % [message, _hint()]
 	return true
 
+# 0.0.8.75 : un vrai coup : le percuteur (main droite) part de haut, touche la pierre de la main gauche STRIKE_LEAD s
+# après le clic (éclats, moment annoncé), rebondit et reste levé un instant, prêt pour le coup suivant, puis revient.
+const STRIKE_LEAD := 0.07
+const STRIKE_RAISED := Vector3(0.02, 0.09, 0.0)
+
 func _strike_motion() -> void:
 	if hands.size() < 2 or not is_inside_tree():
+		_impact()
 		return
-	var hammer: Node3D = hands[0]
-	var target: Vector3 = hands[1].rest + Vector3(-0.07, 0.03, 0.0)
+	var hammer: Node3D = hands[1]
+	var target: Vector3 = hands[0].rest + Vector3(0.075, 0.035, 0.0)
 	# 0.0.8.17 (#224) : la main qui frappe serre fort son caillou, l'autre tient la pierre.
 	hammer._go_pose("prise", 1.0)
-	hammer._gesture_left = 0.3
-	hands[1]._go_pose("prise", 0.8)
-	hands[1]._gesture_left = 0.3
-	var motion := create_tween()
-	motion.tween_property(hammer, "position", target, 0.08).set_ease(Tween.EASE_IN)
-	motion.tween_property(hammer, "position", hammer.rest, 0.16).set_ease(Tween.EASE_OUT)
-	if world.has_method("_impact_sound") and is_instance_valid(world.get("player")):
-		world._impact_sound(world.player.global_position)
+	hammer._gesture_left = 1.0
+	hands[0]._go_pose("prise", 0.8)
+	hands[0]._gesture_left = 1.0
 	var stone: Dictionary = picks.pierre.value
 	var color: Color = StoneHeads.COLORS[Rules.KNAP_STONES.get(stone.objet, 1)]
+	if _motion != null:
+		_motion.kill()
+	# Au premier coup, la main part déjà levée (l'élan) ; ensuite elle l'est restée.
+	if hammer.position.y < hammer.rest.y + STRIKE_RAISED.y * 0.5:
+		hammer.position = hammer.rest + STRIKE_RAISED
+	hands[0].position = hands[0].rest
+	_motion = create_tween()
+	_motion.tween_property(hammer, "position", target, STRIKE_LEAD).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	_motion.tween_callback(_strike_hit.bind(color))
+	_motion.tween_property(hammer, "position", hammer.rest + STRIKE_RAISED, 0.16).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+	_motion.tween_interval(0.45)
+	_motion.tween_property(hammer, "position", hammer.rest, 0.22).set_ease(Tween.EASE_IN_OUT)
+
+# Le percuteur touche : le son, les éclats, la main gauche encaisse le coup.
+func _strike_hit(color: Color) -> void:
+	_impact()
+	if world.has_method("_impact_sound") and is_instance_valid(world.get("player")):
+		world._impact_sound(world.player.global_position)
+	var jolt := create_tween()
+	jolt.tween_property(hands[0], "position", hands[0].rest + Vector3(-0.006, -0.012, 0.0), 0.04)
+	jolt.tween_property(hands[0], "position", hands[0].rest, 0.14).set_ease(Tween.EASE_OUT)
 	var chip_material := StandardMaterial3D.new()
 	chip_material.albedo_color = color
 	for index in range(4):
@@ -1040,8 +1184,8 @@ func _strike_motion() -> void:
 		box.size = Vector3.ONE * randf_range(0.004, 0.009)
 		chip.mesh = box
 		chip.material_override = chip_material
-		chip.position = hands[1].rest + Vector3(-0.03, 0.04, 0.0)
-		chip.set_meta("speed", Vector3(randf_range(-0.35, 0.15), randf_range(0.2, 0.6), randf_range(-0.2, 0.2)))
+		chip.position = hands[0].rest + Vector3(0.04, 0.05, 0.0)
+		chip.set_meta("speed", Vector3(randf_range(-0.15, 0.35), randf_range(0.2, 0.6), randf_range(-0.2, 0.2)))
 		chip.set_meta("life", 0.5)
 		camera.add_child(chip)
 		chips.append(chip)
@@ -1049,14 +1193,22 @@ func _strike_motion() -> void:
 # --- 0.0.8.6 : Fendre, Assembler, Ficeler ---
 
 # Fendre : clic maintenu ; la main droite enfonce l'éclat dans le bout de la branche par petits coups.
+const SPLIT_PERIOD := 0.55
+
 func step_split(delta: float) -> bool:
 	if not ready_to_work():
 		return false
 	hold_time += delta
 	var share := clampf(hold_time / Rules.SPLIT_SECONDS, 0.0, 1.0)
 	ring.progress = share
-	var push := absf(sin(hold_time * 7.0)) * 0.04
-	hands[1].position = hands[1].rest + Vector3(-0.07 - push, 0.02, 0.0)
+	# 0.0.8.75 : de vrais petits coups : l'éclat se lève, s'abat sur le bout de la branche (moment annoncé), et s'enfonce
+	# un peu plus à chaque coup.
+	var phase := hold_time / SPLIT_PERIOD
+	var p := fposmod(phase, 1.0)
+	var up := smoothstep(0.0, 0.55, p) * (1.0 - smoothstep(0.62, 0.78, p))
+	hands[1].position = hands[1].rest + Vector3(-0.045, 0.07 * up - 0.02 * share, 0.0)
+	if beat((hold_time - delta) / SPLIT_PERIOD, phase, 0.78):
+		_impact()
 	# 0.0.8.17 (#224) : les deux mains serrent (la branche, l'éclat qu'on enfonce).
 	for hand in hands:
 		hand._go_pose("prise", 1.0)
@@ -1082,6 +1234,7 @@ func split() -> bool:
 	if picks.has("eclat") and not Rules.still_there(inventory, picks.eclat):
 		picks.erase("eclat")
 	refresh()
+	_made(made)
 	status.text = "%s : prête à recevoir une tête. %s" % [Inventory.item_name(Inventory.flat(made.objet, made.pile[0])), _hint()]
 	return true
 
@@ -1105,13 +1258,8 @@ func assemble() -> bool:
 			return false
 	var made := Rules.assemble_result(stick.value, stone.value)
 	world.give_crafted(made)
-	if is_inside_tree():
-		# 0.0.8.17 (#224) : la tête, pincée, glisse dans la fente.
-		hands[1]._go_pose("pince", 1.0)
-		hands[1]._gesture_left = 0.4
-		var motion := create_tween()
-		motion.tween_property(hands[1], "position", hands[0].rest + Vector3(0.06, 0.04, 0.0), 0.15)
-		motion.tween_property(hands[1], "position", hands[1].rest, 0.2)
+	# 0.0.8.17 (#224) : la tête, pincée, glisse dans la fente (0.0.8.75 : moment annoncé quand elle y est).
+	_finish_motion()
 	picks.erase("fendu")
 	picks.erase("tete")
 	# 0.0.8.21 (demande de l'utilisateur) : l'outil assemblé reste dans la main gauche, et on passe à Ficeler (l'étape
@@ -1140,8 +1288,8 @@ func step_bind(delta: float) -> bool:
 	hold_time += delta
 	var turns := mini(floori(hold_time / _turn_seconds()), Rules.TURNS_MAX)
 	ring.progress = float(turns) / Rules.TURNS_MAX + fmod(hold_time, _turn_seconds()) / _turn_seconds() / Rules.TURNS_MAX
-	var angle := hold_time / _turn_seconds() * TAU
-	hands[1].position = hands[0].rest + Vector3(0.2 + cos(angle) * 0.03, 0.0 + sin(angle) * 0.02, sin(angle) * 0.03)
+	# 0.0.8.75 : la main droite tourne autour du haut du manche et serre à la fin de chaque tour (_wind).
+	_wind(hold_time / _turn_seconds(), (hold_time - delta) / _turn_seconds())
 	# 0.0.8.17 (#224) : la main droite pince la ficelle en tournant, la gauche serre le manche.
 	hands[1]._go_pose("pince", 1.0)
 	hands[0]._go_pose("prise", 1.0)
@@ -1199,6 +1347,7 @@ func finish_bind(turns: int) -> bool:
 	world.give_crafted(made)
 	picks = {}
 	refresh()
+	_made(made)
 	status.text = "%s ficelée (%d tours) !" % [Inventory.item_name(Inventory.flat(made.objet, made.pile[0])), turns]
 	return true
 
@@ -1211,11 +1360,19 @@ func step_knot(delta: float) -> bool:
 	hold_time += delta
 	var rows := mini(floori(hold_time / Rules.ROW_SECONDS), Inventory.BAG_ROWS.y)
 	ring.progress = clampf(hold_time / (Rules.ROW_SECONDS * Inventory.BAG_ROWS.y), 0.0, 1.0)
-	var pull := absf(sin(hold_time / Rules.ROW_SECONDS * PI))
-	hands[0].position = hands[0].rest + Vector3(-0.02 * pull, 0.01 * pull, 0.0)
-	hands[1].position = hands[1].rest + Vector3(0.02 * pull, 0.01 * pull, 0.0)
+	# 0.0.8.75 : à chaque rangée, les mains se rejoignent (le nœud se fait), puis tirent d'un coup chacune de son côté
+	# pour le serrer (moment annoncé) et reviennent.
+	var phase := hold_time / Rules.ROW_SECONDS
+	var p := fposmod(phase, 1.0)
+	var near := smoothstep(0.0, 0.45, p) * (1.0 - smoothstep(0.55, 0.7, p))
+	var pull := smoothstep(0.55, 0.7, p) * (1.0 - smoothstep(0.75, 1.0, p))
+	var across := 0.07 * near - 0.03 * pull
+	hands[0].position = hands[0].rest + Vector3(across, 0.025 * near, 0.0)
+	hands[1].position = hands[1].rest + Vector3(-across, 0.025 * near, 0.0)
+	if beat((hold_time - delta) / Rules.ROW_SECONDS, phase, 0.7):
+		_impact()
 	for hand in hands:
-		hand._go_pose("pince", 0.7 + 0.3 * pull)
+		hand._go_pose("pince", 0.7 + 0.3 * maxf(near, pull))
 		hand._gesture_left = 0.2
 	status.text = "Rangées de mailles : %d (relâchez pour finir, %d au moins, %d au plus)." % [rows, Inventory.BAG_ROWS.x, Inventory.BAG_ROWS.y]
 	if rows < Inventory.BAG_ROWS.y:
@@ -1255,6 +1412,7 @@ func finish_knot(rows: int) -> bool:
 		world.give_crafted(made)
 	picks = {}
 	refresh()
+	_made(made)
 	var flat := Inventory.flat(made.objet, made.pile[0])
 	var where: String = ["sur l'épaule : cases 7 à 10", "sur l'autre épaule : ses cases sont dans l'inventaire (O + I)"][worn] if worn >= 0 else "en main"
 	status.text = "Sac en filet noué (%d rangées) : il porte %s. Il est %s." % [rows, Inventory.format_weight(Inventory.bag_capacity(flat)), where]

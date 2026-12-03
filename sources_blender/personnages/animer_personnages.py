@@ -287,22 +287,41 @@ def _regarde_mains(pose):
     pose["Tete"] = buste(10.0)
 
 
+def _coup_court(u):
+    """Un petit coup en boucle : la main se lève en douceur, s'abat vite (le choc à 0,78), puis repart."""
+    return smoothstep(0.0, 0.55, u) * (1.0 - smoothstep(0.62, 0.78, u))
+
+
 def tailler(u):
-    """Tailler : la main droite tient la pierre devant la poitrine, la main gauche frappe dessus avec le percuteur."""
-    v = 0.5 + 0.5 * math.cos(2.0 * math.pi * u)
+    """Tailler (0.0.8.75 : ce qu'on fabrique est dans la main gauche) : la main gauche tient la pierre devant la
+    poitrine, la main droite se lève puis frappe dessus avec le percuteur."""
+    v = _coup_court(u)
     pose = {}
-    bras(pose, "D", 34.0, -26.0, 88.0)
-    bras(pose, "G", 30.0 + 30.0 * v, -18.0, 75.0 + 40.0 * v, 10.0 * v)
+    bras(pose, "G", 34.0, -26.0, 88.0)
+    bras(pose, "D", 30.0 + 34.0 * v, -18.0, 75.0 + 42.0 * v, 10.0 * v)
     _regarde_mains(pose)
     return pose, Vector()
 
 
 def fendre(u):
-    """Fendre, écorcer : la main gauche tient le bâton, la main droite pousse l'éclat par petits coups."""
-    v = 0.5 + 0.5 * math.cos(2.0 * math.pi * u)
+    """Fendre : la main gauche tient le bâton, la main droite lève l'éclat puis l'enfonce d'un petit coup."""
+    v = _coup_court(u)
     pose = {}
     bras(pose, "G", 36.0, -16.0, 82.0)
-    bras(pose, "D", 48.0 - 14.0 * v, -20.0, 70.0 + 25.0 * v, 8.0 * v)
+    bras(pose, "D", 34.0 + 16.0 * v, -20.0, 80.0 + 26.0 * v, 8.0 * v)
+    _regarde_mains(pose)
+    return pose, Vector()
+
+
+def ecorcer(u):
+    """Écorcer (0.0.8.75 : son propre geste) : la main gauche tient le bois, la main droite pose l'éclat loin devant,
+    puis tire vers soi (l'écorce part, à 0,3), et se relève pour y retourner."""
+    loin = smoothstep(0.0, 0.25, u) if u < 0.3 else 1.0 - smoothstep(0.3, 0.75, u)
+    leve = 1.0 - smoothstep(0.2, 0.3, u) if u < 0.5 else smoothstep(0.75, 0.9, u)
+    pose = {}
+    bras(pose, "G", 36.0, -16.0, 82.0)
+    bras(pose, "D", 30.0 + 24.0 * loin + 6.0 * leve, -22.0, 96.0 - 44.0 * loin, 6.0 * leve)
+    pose["Poitrine"] = buste(2.0 * loin, 0.0, 5.0 * loin)
     _regarde_mains(pose)
     return pose, Vector()
 
@@ -312,7 +331,8 @@ def ficeler(u):
     w = 2.0 * math.pi * u
     pose = {}
     bras(pose, "G", 34.0, -22.0, 84.0)
-    bras(pose, "D", 38.0 + 10.0 * math.cos(w), -22.0 + 10.0 * math.sin(w), 80.0 + 6.0 * math.sin(w))
+    serre = smoothstep(0.8, 0.92, u) * (1.0 - smoothstep(0.92, 1.0, u))
+    bras(pose, "D", 38.0 + 10.0 * math.cos(w), -22.0 + 10.0 * math.sin(w) + 8.0 * serre, 80.0 + 6.0 * math.sin(w) - 10.0 * serre)
     _regarde_mains(pose)
     return pose, Vector()
 
@@ -328,11 +348,13 @@ def tresser(u):
 
 
 def nouer(u):
-    """Nouer, monter, défaire : les deux mains tirent chacune de son côté, puis se rapprochent."""
-    p = 0.5 - 0.5 * math.cos(2.0 * math.pi * u)
+    """Nouer, monter, défaire : les mains se rejoignent (le nœud se fait), puis tirent d'un coup chacune de son côté
+    pour le serrer (à 0,7), et reviennent."""
+    pres = smoothstep(0.0, 0.45, u) * (1.0 - smoothstep(0.55, 0.7, u))
+    tire = smoothstep(0.55, 0.7, u) * (1.0 - smoothstep(0.75, 1.0, u))
     pose = {}
     for cote in ("G", "D"):
-        bras(pose, cote, 34.0, -24.0 + 16.0 * p, 76.0)
+        bras(pose, cote, 34.0 + 4.0 * pres, -16.0 - 12.0 * pres + 14.0 * tire, 76.0 + 8.0 * pres - 10.0 * tire)
     _regarde_mains(pose)
     return pose, Vector()
 
@@ -810,9 +832,15 @@ CLIPS = {
     "ficeler": (ficeler, 0.6, True, None),
     "tresser": (tresser, 0.5, True, None),
     "nouer": (nouer, 0.8, True, None),
+    "ecorcer": (ecorcer, 0.7, True, None),
     "animal_repos": (animal_repos, 4.0, True, 40),
     "animal_marche": (animal_marche, 1.0, True, 24),
 }
+# 0.0.8.75 : le moment de chaque geste de la main et de fabrication (part de sa durée), écrit dans son clip (« impacts ») :
+# la main arrive à la poche, au sac ou à l'autre main ; le fruit touche la bouche ; le percuteur ou l'éclat frappe ;
+# l'écorce part ; le tour est serré ; les brins roulent ; le nœud est tiré. Les sons s'y caleront.
+MOMENTS = {"prendre_poche": 0.5, "prendre_sac": 0.5, "prendre_main": 0.5, "manger": 0.3, "tailler": 0.78, "fendre": 0.78,
+           "ecorcer": 0.3, "ficeler": 0.92, "tresser": 0.25, "nouer": 0.7}
 # 0.0.8.67 : les coups (COUPS) et leur relance, à 60 images par seconde.
 for _name, _spec in COUPS.items():
     CLIPS[_name] = (_clip_coup(_name), _spec["secondes"], False, _spec["images"] + 1)
@@ -889,7 +917,8 @@ def moments(name):
     La relance finit sur l'armé : son impact est celui du coup suivant."""
     spec = COUPS.get(name)
     if spec is None:
-        return ""
+        # 0.0.8.75 : les autres gestes notent seulement leur moment (MOMENTS).
+        return '"impacts": [%s], ' % number(MOMENTS[name]) if name in MOMENTS else ""
     return '"arme": %s, "impacts": [%s], "relance": "%s", "vise": %s, ' % (number(spec["arme"] / spec["images"]), number(spec["impact"] / spec["images"]), name + "_relance", number(spec["vise"]))
 
 

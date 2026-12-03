@@ -3,6 +3,10 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Fabrication et survie » (0.0.8) ===
 
+0.0.8.75 — Gestes de fabrication : chaque action a son vrai geste (tailler avec élan et éclats au choc, fendre à petits coups, écorcer en tirant vers soi, ficeler en tours serrés, tresser, nouer, détresser, décortiquer) ; ce qu'on fabrique est dans la main gauche et y reste montré une fois fait ; pour tailler, la pierre passe dans la main gauche et le percuteur dans la droite ; le moment de chaque geste est noté, aussi pour prendre et ranger
+Génération du terrain : version 34 · Menus : version 17.
+Demandes de l'utilisateur (les gestes avant leurs sons ; ce qu'on fabrique vient de la main gauche).
+
 0.0.8.74 — Gestes de la main : poser et ramasser en vrais gestes (élan, la main touche, retour), on s'accroupit pour ramasser au sol ; en mangeant, la main reste à la bouche et chaque bouchée est notée ; vu de dos et de face, le corps vise ce qu'on casse et la tête suit le regard
 Génération du terrain : version 34 · Menus : version 17.
 Demande de l'utilisateur (les gestes avant leurs sons).
