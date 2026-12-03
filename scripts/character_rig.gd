@@ -23,7 +23,7 @@ const LEG_BONES := ["Cuisse", "Jambe", "Pied"]
 # sac, l'autre main.
 const GESTURE_CLIPS := {"dig": "creuser_main", "place": "poser", "grab": "ramasser", "eat": "manger", "fetch": "prendre_poche", "fetch:poche": "prendre_poche", "fetch:sac": "prendre_sac", "fetch:main": "prendre_main"}
 # Fabrication (crafting_ui.gd, action choisie) → geste en boucle.
-const CRAFT_CLIPS := {"tailler": "tailler", "fendre": "fendre", "ecorcer": "fendre", "assembler": "ficeler", "ficeler": "ficeler", "relier": "ficeler", "torche": "ficeler", "tresser": "tresser", "detresser": "tresser", "nouer": "nouer", "defaire": "nouer", "archet": "nouer", "feu": "nouer"}
+const CRAFT_CLIPS := {"tailler": "tailler", "fendre": "fendre", "ecorcer": "ecorcer", "assembler": "ficeler", "ficeler": "ficeler", "relier": "ficeler", "torche": "ficeler", "tresser": "tresser", "detresser": "tresser", "nouer": "nouer", "defaire": "nouer", "archet": "nouer", "feu": "nouer"}
 # Un cycle de marche (deux pas) par 1 / WALK_STEPS seconde à pleine vitesse ; au-delà de RUN_AUTO_SPEED (m/s), on court
 # (vitrine de l'accueil : sans touche Courir).
 const WALK_STEPS := 1.9
@@ -398,6 +398,10 @@ func update(delta: float, speed: float, gestures: bool = true) -> void:
 		if _craft > 0.001 and _craft_clip != "":
 			_craft_time += delta
 			var craft := clip(_craft_clip)
+			# 0.0.8.75 : le moment du geste de fabrication (le percuteur touche, le tour est serré…), à chaque tour.
+			for moment: float in craft.impacts:
+				if floori((_craft_time - delta) / float(craft.seconds) - moment) != floori(_craft_time / float(craft.seconds) - moment):
+					impact.emit(crafting if crafting != "" else _craft_clip, "D")
 			_mix(pose, pose_at(craft, _craft_time / float(craft.seconds))[0], _craft, false, true)
 	# 0.0.8.67 : le coup en cours (le même instant que la main de la première personne). En marchant, les jambes
 	# continuent de marcher (le coup ne prend que le haut du corps).

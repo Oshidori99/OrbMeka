@@ -214,6 +214,21 @@ func _run() -> void:
 	rig.set_strike(held, "G", false)
 	check(is_zero_approx(rig.aim_lean()), "no strike: the body does not lean")
 	rig.aim_pitch = 0.0
+	# --- 0.0.8.75 : gestes de fabrication et prendre / ranger : leur moment est noté, sans en faire des coups ---
+	var noted := ["prendre_poche", "prendre_sac", "prendre_main", "manger", "tailler", "fendre", "ecorcer", "ficeler", "tresser", "nouer"]
+	check(noted.all(func(name: String) -> bool: return (Animations.CLIPS[name].get("impacts", []) as Array).size() == 1 and not GestureClock.is_strike(name)), "crafting and fetching gestures note their moment (and are not strikes)")
+	check(CharacterRig.CRAFT_CLIPS.ecorcer == "ecorcer" and pose_gap(CharacterRig.pose_at(CharacterRig.clip("ecorcer"), 0.25)[0], CharacterRig.pose_at(CharacterRig.clip("fendre"), 0.25)[0]) > 0.2, "peeling bark has its own gesture")
+	var knap_up: Dictionary = CharacterRig.pose_at(CharacterRig.clip("tailler"), 0.55)[0]
+	var knap_hit: Dictionary = CharacterRig.pose_at(CharacterRig.clip("tailler"), 0.78)[0]
+	check((knap_up["Bras.D"] as Quaternion).angle_to(knap_hit["Bras.D"]) > 0.3 and (knap_up["Bras.G"] as Quaternion).angle_to(knap_hit["Bras.G"]) < 0.01, "knapping: the left hand holds the stone, the right hand strikes")
+	body_hits.clear()
+	rig.crafting = "tailler"
+	for step in range(132):
+		rig.update(1.0 / 120.0, 0.0)
+	rig.crafting = ""
+	check(body_hits == [["tailler", "D"], ["tailler", "D"]], "a body crafting announces each moment (%s)" % str(body_hits))
+	for step in range(60):
+		rig.update(1.0 / 60.0, 0.0)
 	model.queue_free()
 	# --- Dans le jeu ---
 	var world: Node3D = load("res://scenes/world.tscn").instantiate()
@@ -321,6 +336,14 @@ func _run() -> void:
 	check(float(hand._pose_goal.get("prise", 0.0)) > 0.8, "then closes on the object")
 	advance(world, 1.0)
 	check(game_hits.size() == 1 and not hand.clock.active(), "one gesture, one impact")
+	# 0.0.8.75 : prendre ou ranger : le moment où la main arrive à la poche est annoncé.
+	game_hits.clear()
+	hand.fetch("poche")
+	advance(world, 0.1)
+	var early := game_hits.size()
+	advance(world, 0.1)
+	check(early == 0 and game_hits == [["prendre", "G"]], "fetching from a pocket: announced when the hand gets there")
+	advance(world, 0.5)
 	# Manger : chaque bouchée est annoncée (le fruit touche la bouche).
 	game_hits.clear()
 	for step in range(101):

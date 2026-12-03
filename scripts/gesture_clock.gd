@@ -59,7 +59,8 @@ static func spec(name: String) -> Dictionary:
 	if _specs.has(name):
 		return _specs[name]
 	var data: Dictionary = Animations.CLIPS.get(name, {})
-	if data.is_empty() or not data.has("impacts") or (data.impacts as Array).is_empty():
+	# 0.0.8.75 : un coup a un armé ; les autres gestes ne notent que leur moment (« impacts » seul).
+	if data.is_empty() or not data.has("arme") or not data.has("impacts") or (data.impacts as Array).is_empty():
 		return {}
 	var seconds := float(data.secondes)
 	var armed := float(data.arme)

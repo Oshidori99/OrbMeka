@@ -208,11 +208,29 @@ func _run() -> void:
 	ui.choose_head("eclat")
 	ui.pick("percuteur", Rules.choices(world.inventory, "percuteur").filter(func(c): return c.value.objet == "caillou")[0])
 	ui.pick("pierre", Rules.choices(world.inventory, "pierre_eclat")[0])
-	check(world.inventory.item("bar", 0).get("objet") == "caillou" and world.inventory.item("bar", 1).get("objet") == "caillou_silex" and world.inventory.item("bar", 2).is_empty() and world.inventory.item("bar", 3).is_empty(), "the chosen hammer and stone go into the hand slots (1: left, 2: right)")
+	# 0.0.8.75 (demande de l'utilisateur : ce qu'on fabrique est dans la main gauche) : la pierre à gauche, le percuteur à droite.
+	check(world.inventory.item("bar", 0).get("objet") == "caillou_silex" and world.inventory.item("bar", 1).get("objet") == "caillou" and world.inventory.item("bar", 2).is_empty() and world.inventory.item("bar", 3).is_empty(), "the chosen stone and hammer go into the hand slots (1: left, the stone; 2: right, the hammer)")
+	var beats: int = ui.impacts
+	ui.strike()
+	var hit_start := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - hit_start < 400 and ui.impacts == beats:
+		await process_frame
+	check(ui.impacts == beats + 1 and ui.hands[1].position.y > ui.hands[1].rest.y + 0.02, "0.0.8.75: a strike: the right hand hits the stone of the left hand (moment announced), then stays raised")
+	ui.hits = 0
+	ui.refresh()
 	check(ui.status.text.contains("encore 8 coups") and ui.status.text.contains("Vous n'en avez pas encore"), "hits left shown, and how many we have: " + ui.status.text)
 	for i in range(8):
 		ui.strike()
 	check(world.inventory.item("bar", 0).get("objet") == "eclat_silex", "8 hits: a sharp flake, in the first hand")
+	# 0.0.8.75 : les gestes maintenus annoncent leurs moments ; ce qu'on vient de fabriquer se voit dans la main gauche.
+	check(ui.beat(0.2, 0.31, 0.3) and not ui.beat(0.31, 0.9, 0.3) and ui.beat(0.9, 1.31, 0.3), "a looping gesture passes its moment once per turn")
+	ui.choose_action("ficeler")
+	ui.made_shown = {"objet": "eclat_silex", "taille": 2}
+	ui._show_hands()
+	await process_frame
+	check(ui.hands[0].held.get_child_count() == 1 and ui.hands[1].held.get_child_count() == 0, "what was just made is shown in the left hand")
+	ui.choose_action("tailler")
+	check(ui.made_shown.is_empty(), "another action: the left hand is free again")
 	var smaller := Rules.places(world.inventory).filter(func(p): return world.inventory.item(p[0], p[1]).get("objet") == "caillou_silex")
 	check(smaller.size() == 1 and int(world.inventory.item(smaller[0][0], smaller[0][1]).pile[0].taille) == 2, "the flint is one size smaller and stays")
 	check(Rules.places(world.inventory).any(func(p): return world.inventory.item(p[0], p[1]).get("objet") == "caillou"), "the hammer moved out of the first hand, still carried")
