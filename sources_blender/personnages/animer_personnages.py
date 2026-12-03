@@ -17,8 +17,16 @@
 # durée) : les sons s'y caleront. Un deuxième clip « <nom>_relance » va de l'impact à l'outil relevé, pour enchaîner
 # les coups sans repasser par le repos. Les mêmes gestes vus à la première personne (la main du jeu devant la caméra)
 # sont écrits ici aussi (PREMIERE), avec les mêmes durées et les mêmes moments.
-import bpy, math, os
-from mathutils import Matrix, Quaternion, Vector
+import math, os, sys
+# 0.0.8.74 : avec Blender (aperçus) ou sans (py -I sources_blender/personnages/animer_personnages.py : écrit le fichier
+# du jeu, sans aperçu) : mêmes calculs, même résultat.
+try:
+    import bpy
+    from mathutils import Matrix, Quaternion, Vector
+except ImportError:
+    bpy = None
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from mathutils_secours import Matrix, Quaternion, Vector
 
 GAME = os.environ.get("ORBMEKA_GAME", r"C:\Users\Dev\Desktop\Godot\orb-meka")
 FOLDER = os.path.join(GAME, "assets", "characters")
@@ -591,15 +599,38 @@ CASSER = {
     "impact": etat_main((0.12, -0.22, 0.93), 20.0, dos_a=-2.0, poi_a=4.0, genoux=16.0, autre=1.0),
     "recul": etat_main((0.12, -0.23, 0.97), 14.0, dos_a=0.0, poi_a=4.0, genoux=12.0, autre=1.0),
 }
+# 0.0.8.74 (demande de l'utilisateur : les gestes de la main, plus réalistes) : poser et ramasser, comme des coups
+# (élan, impact, retour) : leur impact est le moment où la main touche (le son s'y calera).
+# Poser : la main ramène l'objet vers soi, puis se tend devant et vers le bas (le buste se penche, les genoux plient),
+# elle s'ouvre en touchant, puis revient.
+POSER = {
+    "repos": _repos_main(),
+    "arme": etat_main((0.20, -0.18, 1.00), -10.0, dos_a=3.0, genoux=4.0),
+    "impact": etat_main((0.14, -0.43, 0.76), 25.0, dos_a=16.0, poi_a=8.0, poi_t=-6.0, genoux=16.0),
+    "recul": etat_main((0.15, -0.37, 0.82), 10.0, dos_a=13.0, poi_a=6.0, poi_t=-4.0, genoux=13.0),
+}
+# Ramasser : il s'accroupit en se penchant (les genoux plient beaucoup), la main ouverte descend jusqu'au sol, se ferme
+# sur l'objet, puis il se redresse.
+RAMASSER = {
+    "repos": _repos_main(),
+    "arme": etat_main((0.20, -0.26, 0.88), -15.0, dos_a=12.0, poi_a=4.0, genoux=24.0),
+    "impact": etat_main((0.14, -0.46, 0.28), 20.0, dos_a=40.0, poi_a=16.0, poi_t=-8.0, genoux=64.0),
+    "recul": etat_main((0.16, -0.36, 0.46), 45.0, dos_a=32.0, poi_a=12.0, poi_t=-4.0, genoux=52.0),
+}
 
 # Les coups : durée (s), nombre d'images (60 par seconde : l'armé et l'impact tombent pile sur une image), image de
 # l'armé, image de l'impact, durée et images de la relance, états, corps, et ce que fait l'autre main à la première
 # personne (« manche » : elle vient serrer le manche ; « miroir » : le même geste en miroir ; « » : rien).
+# 0.0.8.74 : « vise » : la hauteur (degrés, depuis l'épaule ; négatif : vers le bas) où le geste touche. Le jeu penche le
+# buste et les bras de la différence avec le regard : le corps vise ce qu'on casse (character_rig.gd, aim_pitch).
 COUPS = {
-    "coup_hache": {"secondes": 1.0, "images": 60, "arme": 22, "impact": 30, "relance": 52, "etats": HACHE, "corps": corps_outil, "autre": "manche", "bosse": 0.08},
-    "coup_pioche": {"secondes": 0.9, "images": 54, "arme": 21, "impact": 28, "relance": 45, "etats": PIOCHE, "corps": corps_outil, "autre": "manche", "bosse": 0.16},
-    "creuser_main": {"secondes": 0.6, "images": 36, "arme": 10, "impact": 15, "relance": 21, "etats": CREUSER, "corps": corps_main, "autre": ""},
-    "casser_main": {"secondes": 1.0, "images": 60, "arme": 24, "impact": 31, "relance": 50, "etats": CASSER, "corps": corps_main, "autre": "miroir"},
+    "coup_hache": {"vise": -28.0, "secondes": 1.0, "images": 60, "arme": 22, "impact": 30, "relance": 52, "etats": HACHE, "corps": corps_outil, "autre": "manche", "bosse": 0.08},
+    "coup_pioche": {"vise": -43.0, "secondes": 0.9, "images": 54, "arme": 21, "impact": 28, "relance": 45, "etats": PIOCHE, "corps": corps_outil, "autre": "manche", "bosse": 0.16},
+    "creuser_main": {"vise": -57.0, "secondes": 0.6, "images": 36, "arme": 10, "impact": 15, "relance": 21, "etats": CREUSER, "corps": corps_main, "autre": ""},
+    "casser_main": {"vise": -30.0, "secondes": 1.0, "images": 60, "arme": 24, "impact": 31, "relance": 50, "etats": CASSER, "corps": corps_main, "autre": "miroir"},
+    # 0.0.8.74 : gestes de la main (ils remplacent les anciens clips du même nom).
+    "poser": {"vise": -54.0, "secondes": 0.5, "images": 30, "arme": 8, "impact": 13, "relance": 18, "etats": POSER, "corps": corps_main, "autre": ""},
+    "ramasser": {"vise": -68.0, "secondes": 0.7, "images": 42, "arme": 13, "impact": 20, "relance": 24, "etats": RAMASSER, "corps": corps_main, "autre": ""},
 }
 # Après l'impact : part du retour (ou de la relance) passée dans le petit rebond.
 REBOND = 0.16
@@ -688,6 +719,20 @@ VUES = {
         "arme": etat_vue((0.13, 0.11, -0.20), (-10.0, -8.0, 0.0), prise=1.0, autre=1.0),
         "impact": etat_vue((0.10, -0.13, 0.0), (24.0, -6.0, 0.0), prise=1.0, autre=1.0),
         "recul": etat_vue((0.10, -0.10, -0.02), (18.0, -6.0, 0.0), prise=1.0, autre=1.0),
+    },
+    # 0.0.8.74 : poser : la main revient un peu vers soi, se tend vers le milieu de l'écran et s'ouvre.
+    "poser": {
+        "repos": VUE_REPOS,
+        "arme": etat_vue((0.0, 0.04, 0.06), (14.0, 0.0, 0.0), ouverte=0.2, pose=0.6),
+        "impact": etat_vue((0.18, -0.01, -0.15), (-24.0, -10.0, 0.0), ouverte=0.9),
+        "recul": etat_vue((0.16, 0.0, -0.12), (-18.0, -8.0, 0.0), ouverte=1.0),
+    },
+    # Ramasser : la main ouverte plonge vers le sol, au milieu, se ferme sur l'objet, puis le ramène.
+    "ramasser": {
+        "repos": VUE_REPOS,
+        "arme": etat_vue((0.06, 0.02, -0.08), (-8.0, -4.0, 0.0), ouverte=0.9),
+        "impact": etat_vue((0.20, -0.10, -0.17), (-40.0, -12.0, 0.0), ouverte=0.5, prise=0.5),
+        "recul": etat_vue((0.17, -0.05, -0.12), (-22.0, -8.0, 0.0), prise=1.0),
     },
 }
 VUE_COLONNES = ("prise", "griffe", "ouverte", "pince", "pose", "autre")
@@ -845,7 +890,7 @@ def moments(name):
     spec = COUPS.get(name)
     if spec is None:
         return ""
-    return '"arme": %s, "impacts": [%s], "relance": "%s", ' % (number(spec["arme"] / spec["images"]), number(spec["impact"] / spec["images"]), name + "_relance")
+    return '"arme": %s, "impacts": [%s], "relance": "%s", "vise": %s, ' % (number(spec["arme"] / spec["images"]), number(spec["impact"] / spec["images"]), name + "_relance", number(spec["vise"]))
 
 
 def write_game_file(path=OUTPUT):

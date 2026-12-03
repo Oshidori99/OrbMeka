@@ -230,6 +230,9 @@ func _input(event: InputEvent) -> void:
 	# Release must be observed even if a Control consumes the event.
 	# Casser / Poser : touche ou bouton choisi dans Paramètres → Contrôles (0.0.3.12).
 	if event.is_action_released("place_block"):
+		# 0.0.8.74 : plus de pose suivante : la main revient.
+		if is_instance_valid(hand_view):
+			hand_view.clock.release()
 		actions.stop_placing()
 		# 0.0.8 (#204) : un fruit en main, clic court : posé ; maintenu : mangé (world.step_eat).
 		if is_instance_valid(world) and world.has_method("eat_release"):
@@ -554,14 +557,14 @@ func begin_placement() -> bool:
 		return false
 	actions.set_place_pressed(true, true)
 	if is_instance_valid(hand_view):
-		hand_view.place()
+		hand_view.place(actions.place_interval)
 	return world.place_target(get_target(), selected_type)
 
 func step_placement(delta: float, active: bool, button_held: bool) -> bool:
 	if not actions.tick_place(delta, active, button_held):
 		return false
 	if is_instance_valid(hand_view):
-		hand_view.place()
+		hand_view.place(actions.place_interval)
 	return world.place_target(get_target(), selected_type)
 
 func release_controls() -> void:
@@ -742,6 +745,9 @@ func _update_rigs(delta: float) -> void:
 		# 0.0.8.67 : le corps montre le même instant du coup que la main de la première personne.
 		if is_instance_valid(hand_view):
 			shadow_rig.set_strike(hand_view.clock, "G", not two_hands_free())
+			# 0.0.8.74 : le corps vise ce qu'on regarde pendant un coup, et garde la main à la bouche tant qu'on mange.
+			shadow_rig.aim_pitch = camera.rotation.x
+			shadow_rig.eating = hand_view.eating
 		shadow_rig.update(delta, speed, true)
 	# 0.0.8.69 : un pied vient de se poser (au rythme des jambes) : le son du pas, si on marche au sol.
 	var feet: RefCounted = shadow_rig if shadow_rig != null else body_rig

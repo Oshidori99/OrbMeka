@@ -563,9 +563,10 @@ func _follow() -> void:
 	_go_pose("prise", 0.9 * weight)
 
 # Poser : la main s'ouvre et pousse vers l'avant.
-func place() -> void:
-	gestured.emit("place")
-	_gesture("ouverte", 0.8, PLACE_REACH, 0.08, 0.15)
+# 0.0.8.74 : un vrai geste (élan, la main touche, retour : clip « poser »), que le corps suit au même instant ;
+# interval : le temps jusqu'à la pose suivante si le clic reste maintenu.
+func place(interval: float = 0.0) -> void:
+	strike("poser", interval)
 
 # 0.0.8.54 (#250) : prendre un objet dans une poche ou dans le sac : la main y descend (hors de la vue), le prend et le
 # ramène devant soi.
@@ -574,39 +575,33 @@ func fetch(place: String) -> void:
 	_gesture("prise", 0.7, FETCH_REACH.get(place, FETCH_REACH.poche), 0.14, 0.22)
 
 # Ramasser : la main s'avance ouverte vers le sol, se ferme sur l'objet, revient.
+# 0.0.8.74 : un vrai geste (clip « ramasser » : la main ouverte plonge, se ferme en touchant, revient).
 func grab() -> void:
-	gestured.emit("grab")
-	_go_pose("ouverte", 0.9)
-	_gesture_left = 0.45
-	if not is_inside_tree() or pulling:
-		return
-	if _tween != null:
-		_tween.kill()
-	position = rest
-	_tween = create_tween()
-	_tween.tween_property(self, "position", rest + _side(GRAB_REACH), 0.13).set_ease(Tween.EASE_OUT)
-	_tween.tween_callback(func(): _go_pose("prise", 1.0))
-	_tween.tween_interval(0.06)
-	_tween.tween_property(self, "position", rest, 0.2).set_ease(Tween.EASE_IN_OUT)
+	strike("ramasser")
 
 # Manger (share : 0 à 1 ; 0 : la main revient) : le fruit monte vers la bouche, en bas au milieu de l'écran.
 var eating := false
+var bites := -1
 
 func eat(share: float) -> void:
 	if share <= 0.0:
+		bites = -1
 		if eating:
 			eating = false
 			_go_pose(hold_pose[0], hold_pose[1])
 			position = rest
 			rotation.x = 0.0
 		return
-	if not eating:
-		gestured.emit("eat")
 	if not eating and _tween != null:
 		_tween.kill()
 	eating = true
 	_go_pose("prise", 0.8)
 	var reach := smoothstep(0.0, 0.35, share)
 	var chew := sin(share * 40.0) * 0.008 * reach
+	# 0.0.8.74 : chaque bouchée (le fruit touche la bouche) est annoncée (« impact » : le son s'y calera).
+	var bite := floori((share * 40.0 + PI * 0.5) / TAU) if reach >= 1.0 else -1
+	if bite > bites:
+		impact.emit("manger")
+	bites = bite
 	position = rest + _side(MOUTH) * reach + Vector3(0.0, chew, 0.0)
 	rotation.x = 0.5 * reach
