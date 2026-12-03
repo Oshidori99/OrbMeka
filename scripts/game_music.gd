@@ -77,8 +77,32 @@ func _stream(track: String) -> AudioStream:
 		_streams[track] = load(FOLDER + track + ".ogg")
 	return _streams[track]
 
+# 0.0.8.73 (demande de l'utilisateur) : un moment peut avoir plusieurs morceaux (<nom>.ogg, <nom>_2.ogg, <nom>_3.ogg…) :
+# ils se relaient, l'un après l'autre, à chaque fois que la musique de ce moment reprend.
+var last_file := ""
+var _turns := {}
+
+static func pieces(track: String) -> Array:
+	var made := []
+	if has(track):
+		made.append(track)
+	for index in range(2, 10):
+		if not has("%s_%d" % [track, index]):
+			break
+		made.append("%s_%d" % [track, index])
+	return made
+
+func _next_piece(track: String) -> String:
+	var list := pieces(track)
+	if list.is_empty():
+		return track
+	var turn := int(_turns.get(track, -1)) + 1
+	_turns[track] = turn
+	return list[turn % list.size()]
+
 func _start(track: String) -> void:
-	var stream := _stream(track)
+	last_file = _next_piece(track)
+	var stream := _stream(last_file)
 	if stream == null:
 		wanted = ""
 		return

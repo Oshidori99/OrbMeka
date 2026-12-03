@@ -1,6 +1,16 @@
-# OrbMeka™ — prototype 0.0.8.72
+# OrbMeka™ — prototype 0.0.8.73
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
+
+## 0.0.8.73 — Deuxième musique du jour
+Publiée. Génération inchangée (version 34). Demande de l'utilisateur.
+- **Un deuxième morceau pour le jour** (2 min 54), fourni par l'utilisateur : il joue en alternance avec la harpe, un morceau puis l'autre, toujours avec une à deux minutes de silence entre deux.
+- **Plusieurs morceaux par moment** : il suffit d'ajouter assets/sounds/musique/<moment>_2.ogg, _3.ogg… (accueil, jour, nuit, grotte) : ils se relaient.
+- **Origine** : généré par l'utilisateur avec l'outil de musique de DeepAI ; ce n'est pas du CC0. Les conditions de DeepAI (version du 19.09.2025) donnent la propriété et l'usage, même commercial, à celui qui génère, sans crédit exigé, mais sans garantie. Noté dans assets/sounds/CREDITS.txt, README « Cadre juridique » et Paramètres → Licences.
+- **Poids** : plus de limite de 4 Mo pour la musique (ce n'était qu'une estimation) ; 6 Mo en tout maintenant.
+
+Tests réussis : musique (23 vérifications), licences, sons, menu_style, prototype, history_resume.
+À tester (à l'oreille) : en partie, de jour, le nouveau morceau arrive au deuxième tour de musique (après la harpe et un silence).
 
 ## 0.0.8.72 — Sons de l'inventaire et du carnet
 Publiée, avec tous les tests sur GitHub. Génération inchangée (version 34). Demande de l'utilisateur (dernier des quatre lots de sons).

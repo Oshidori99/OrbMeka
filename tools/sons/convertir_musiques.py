@@ -2,7 +2,7 @@
 # au même niveau sonore, légères (environ 80 kbit/s : 4 Mo au plus pour les quatre).
 # Usage : py -I tools/sons/convertir_musiques.py <dossier des téléchargements> <dossier de sortie> [qualité]
 # Sources, chacune dans son dossier : mus_accueil/a_small_fire_will_do.wav, mus_jour/meadow_thoughts.ogg,
-# mus_nuit/x/Forest Whisper.wav, mus_grotte/lonely_echoes_loop.flac. Modules : numpy, scipy, soundfile.
+# mus_nuit/x/Forest Whisper.wav, mus_grotte/lonely_echoes_loop.flac, mus_deepai/audio.mp3. Modules : numpy, scipy, soundfile.
 import os
 import sys
 from math import gcd
@@ -22,6 +22,8 @@ TRACKS = {
     "jour": ("mus_jour/meadow_thoughts.ogg", False, 2.5),
     "nuit": ("mus_nuit/x/Forest Whisper.wav", False, 2.5),
     "grotte": ("mus_grotte/lonely_echoes_loop.flac", False, 2.5),
+    # 0.0.8.73 : deuxième morceau du jour, fourni par l'auteur du jeu (généré avec DeepAI).
+    "jour_2": ("mus_deepai/audio.mp3", False, 2.5),
 }
 total = 0
 for name, (path, loop, fade_out) in TRACKS.items():
