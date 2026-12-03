@@ -152,6 +152,8 @@ func _ready() -> void:
 	add_child(sounds)
 	player.stepped.connect(_on_step)
 	player.jump_started.connect(_on_jump)
+	# 0.0.8.76 : manger (chaque bouchée), prendre ou ranger dans une poche ou le sac.
+	player.gesture_impact.connect(_on_hand_impact)
 	saved_at = player.position
 	# 0.0.7.2 : inventaire relu (ancien monde : vide, sans erreur), dans le mode de jeu du monde.
 	inventory.mode = game_mode
@@ -1977,6 +1979,8 @@ func _prepare_crafting() -> void:
 		crafting_ui = CraftingUI.new()
 		crafting_ui.setup(self, inventory, player.skin, Callable(self, "_kind_material"), text_scale)
 		crafting_ui.closed.connect(close_crafting)
+		# 0.0.8.76 : chaque moment d'un geste de fabrication a son son.
+		crafting_ui.gesture_impact.connect(_on_craft_impact)
 		add_child(crafting_ui)
 
 # 0.0.8.11 (rapport Web : 104 ms à la première ouverture de l'inventaire, 196 ms pour la fabrication) : derrière l'écran de
@@ -2161,6 +2165,43 @@ func play_sound(sound: String, at: Vector3, volume_db: float = 0.0, delay: float
 	if is_instance_valid(sounds):
 		sounds.play(sound, at, volume_db, delay)
 
+# --- 0.0.8.76 (demande de l'utilisateur) : les sons des gestes, au moment noté de chaque geste ---
+# Fabrication : le percuteur touche, l'éclat s'enfonce, un tour est serré… (crafting_ui.gd gesture_impact), entendu
+# tout près (dans ses mains).
+func _on_craft_impact(action: String) -> void:
+	var made: Array = CraftingUI.impact_sound(action, is_instance_valid(crafting_ui) and crafting_ui.cracking())
+	if not made.is_empty() and is_instance_valid(sounds):
+		sounds.play_near(str(made[0]), float(made[1]))
+
+# La main (vue à la première personne) : une bouchée (manger), la main arrive à la poche ou au sac (prendre, ranger).
+func _on_hand_impact(clip: String, _side: String) -> void:
+	if not is_instance_valid(sounds):
+		return
+	match clip:
+		"manger":
+			sounds.play_near("croquer", -2.0)
+		"prendre":
+			sounds.play_near("ranger", -4.0)
+
+# Le son d'un objet qu'on pose au sol ou qu'on ramasse, selon ce qu'il est : [son, volume].
+static func item_sound(value: Dictionary) -> Array:
+	var id := str(value.get("objet", ""))
+	var form := str(Inventory.ITEMS.get(id, {}).get("forme", ""))
+	if form in ["caillou", "eclat", "tete", "outil_pierre"]:
+		return ["poser_pierre", -2.0]
+	if form in ["bois", "outil_brut", "feu"] or id in ["archet", "torche", "torche_forte"]:
+		return ["branche_tombe", -6.0]
+	if form in ["fibre", "ficelle", "feuilles", "plante", "liane", "gazon", "sac"]:
+		return ["feuilles", -10.0]
+	return ["poser_terre", -6.0]
+
+# Ramasser (main vue à la première personne : le geste « ramasser ») ; le son quand la main touche l'objet.
+func _grab_gesture(value: Dictionary, at: Vector3) -> void:
+	if is_instance_valid(player.hand_view):
+		player.hand_view.grab()
+	var made := item_sound(value)
+	play_sound(str(made[0]), at, float(made[1]) - 3.0, GestureClock.LEAD)
+
 # Le sol pour l'oreille : herbe, terre, sable, pierre, neige, gravier, aiguilles (kind : la matière ; at : l'endroit).
 func ground_sound(kind: int, at: Vector3) -> String:
 	match kind:
@@ -2303,7 +2344,7 @@ func _terrain_sound(add: bool, kind: int, at: Vector3) -> void:
 	else:
 		sound = "creuser_" + (matter if matter in ["sable", "gravier", "neige"] else "terre")
 	var delay := 0.0
-	if not add and is_instance_valid(player) and is_instance_valid(player.hand_view):
+	if is_instance_valid(player) and is_instance_valid(player.hand_view):
 		var clock: RefCounted = player.hand_view.clock
 		if clock.phase == GestureClock.FRAPPE and not clock.driven():
 			delay = GestureClock.LEAD
@@ -3336,8 +3377,7 @@ func _pick_leaf_pile(index: int) -> bool:
 	ground.set_pile(index, count - int(result.added))
 	show_choice("%s : %d (%s)" % [Inventory.item_name(value), int(result.added), Inventory.format_weight(Inventory.unit_weight(value) * int(result.added))])
 	notebook_mark("ramasser")
-	if is_instance_valid(player.hand_view):
-		player.hand_view.grab()
+	_grab_gesture(value, player.camera.global_position + player.camera.global_transform.basis.z * -1.2)
 	return true
 
 # 0.0.8.22 : un morceau couché devient son bois au sol (toutes ses pièces) et disparaît. keep : numéro d'une pièce dont le
@@ -4637,9 +4677,13 @@ func put_down_held(hit: Dictionary) -> bool:
 		ground.drop(torch, hit.position + Vector3.UP * 0.6, hit.position, _rest_height, 0.0)
 		show_choice("%s plantée" % Inventory.item_name(value))
 		notebook_mark("torche")
+		play_sound("poser_terre", hit.position, -4.0, GestureClock.LEAD)
 		return true
 	ground.drop(one, hit.position + Vector3.UP * 0.3, hit.position, _rest_height, 0.0)
 	show_choice("%s posé au sol" % Inventory.item_name(value))
+	# 0.0.8.76 : le son quand la main touche le sol (geste « poser »), selon l'objet.
+	var made := item_sound(one)
+	play_sound(str(made[0]), hit.position, float(made[1]), GestureClock.LEAD)
 	return true
 
 # 0.0.7.29 (demande de l'utilisateur) : Survie, touche Jeter (J) : l'objet en main (un seul, le dernier pris) tombe au sol
@@ -4851,6 +4895,8 @@ func _pick_fruit(fruit: Dictionary) -> bool:
 	Trees.apply_picked(tree, picked + tree.get_meta("fruit_hidden", []))
 	var name: String = ("Pomme " + Inventory.APPLE_COLOR_NAMES[int(spot[3])]) if apple else "Noisette"
 	show_choice("%s (%s)" % [name, Inventory.format_weight(Inventory.unit_weight(value))])
+	# 0.0.8.76 : la main cueille, les feuilles bruissent.
+	_grab_gesture({"objet": "feuilles"}, player.camera.global_position + player.camera.global_transform.basis.z * -1.5)
 	return true
 
 # R : ramasser l'objet visé (objet au sol ou petit caillou du monde), avec toutes ses caractéristiques.
@@ -5023,8 +5069,7 @@ func _pick_lying_wood(hit: Dictionary) -> bool:
 	if not _stripped(node) and _leaf_triangles(node, part) > 0:
 		var fallen := _strip_leaves(node)
 		show_choice("%d feuilles tombées : ramassez-les avec R" % fallen)
-		if is_instance_valid(player.hand_view):
-			player.hand_view.grab()
+		_grab_gesture({"objet": "feuilles"}, hit.position)
 		return true
 	var local: Vector3 = _model_of(node).affine_inverse() * (hit.position as Vector3)
 	var aimed := TreeParts.nearest_in_part(kind, size, form, cuts, part, local, 0.8)
@@ -5044,8 +5089,7 @@ func _pick_lying_wood(hit: Dictionary) -> bool:
 		return true
 	show_choice("%s (%s)" % [Inventory.item_name(value), Inventory.format_weight(Inventory.unit_weight(value))])
 	notebook_mark("ramasser")
-	if is_instance_valid(player.hand_view):
-		player.hand_view.grab()
+	_grab_gesture(value, hit.position)
 	return true
 
 func pick_up(hit: Dictionary) -> bool:
@@ -5122,9 +5166,8 @@ func pick_up(hit: Dictionary) -> bool:
 		_build_pebble_bodies(column)
 	show_choice("%s (%s)" % [Inventory.item_name(value), Inventory.format_weight(Inventory.unit_weight(value))])
 	notebook_mark("ramasser")
-	# 0.0.8.17 (#224) : la main s'avance et attrape.
-	if is_instance_valid(player.hand_view):
-		player.hand_view.grab()
+	# 0.0.8.17 (#224) : la main s'avance et attrape. 0.0.8.76 : avec le son de ce qu'elle prend.
+	_grab_gesture(value, hit.get("position", player.global_position))
 	return true
 
 # --- 0.0.8.4 (#213, demandes de l'utilisateur) : récolter des fibres et des lianes ---

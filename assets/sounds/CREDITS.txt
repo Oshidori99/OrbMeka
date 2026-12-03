@@ -120,3 +120,29 @@ MUSIQUE DU JOUR, DEUXIÈME MORCEAU (0.0.8.73)
                 aucun crédit n'est exigé. Musique faite par une intelligence artificielle. Modifications : volume mis au
                 niveau des autres, court fondu au début et à la fin, OGG Vorbis stéréo (tools/sons/convertir_musiques.py).
                 Il joue le jour, en alternance avec jour.ogg.
+
+
+SONS DES GESTES ET DE LA FABRICATION — origine et licences (0.0.8.76)
+CC0 1.0 (domaine public, https://creativecommons.org/publicdomain/zero/1.0/), licence lue sur la page de chaque son le
+03.12.2026 (BigSoundBank : « CC0 (public domain): Free and royalty-free ») et dans le license.txt du pack Kenney. Mêmes
+modifications que ci-dessus (clips courts, mono, 32 kHz, fondus, volume, OGG Vorbis ; tools/sons/decouper_sons.py).
+Fabriqués par le jeu (scripts/game_sounds.gd) : tailler (pierre contre pierre) et ranger (la main à la poche ou au sac).
+
+Joseph Sardin, BigSoundBank (https://bigsoundbank.com), extraits de :
+  croquer_1              « Apple crunched #1 » (n° 1113)         https://bigsoundbank.com/apple-crunched-1-s1113.html
+  croquer_2 et 3         « Apple crunched #3 » (n° 3081)         https://bigsoundbank.com/apple-crunched-3-s3081.html
+  casser_coque_1 à 3     « Nutcracker » (n° 50)                  https://bigsoundbank.com/nutcracker-s0050.html
+  ecorcer_1 à 4          « Raw carrot peeled » (n° 1601)         https://bigsoundbank.com/raw-carrot-peeled-s1601.html
+  serrer_lien_3          « Sliding rope #1 » (n° 1818)           https://bigsoundbank.com/sliding-rope-1-s1818.html
+  tresser_1              « Miscanthus sinensis #1 » (n° 1811)    https://bigsoundbank.com/miscanthus-sinensis-1-s1811.html
+  tresser_2              « Miscanthus sinensis #2 » (n° 1812)    https://bigsoundbank.com/miscanthus-sinensis-2-s1812.html
+  tresser_3              « Miscanthus sinensis #3 » (n° 1813)    https://bigsoundbank.com/miscanthus-sinensis-3-s1813.html
+  fendre_1 à 4           « Drumsticks #1 » (n° 1488)             https://bigsoundbank.com/drumsticks-1-s1488.html
+  fendre_5               « Gavel, 1 blow » (n° 1588)             https://bigsoundbank.com/gavel-1-blow-s1588.html
+Joseph Sardin et Axeline T., BigSoundBank :
+  serrer_lien_1          « Rope #1 » (n° 3420)                   https://bigsoundbank.com/rope-1-s3420.html
+  serrer_lien_2          « Rope #2 » (n° 3421)                   https://bigsoundbank.com/rope-2-s3421.html
+
+« Impact Sounds » (1.0, 2019), Kenney, https://kenney.nl/assets/impact-sounds
+  assembler_1 et 2       impactWood_medium_003 et 004
+  assembler_3 à 5        impactPlank_medium_000 à 002

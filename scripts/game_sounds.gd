@@ -62,6 +62,17 @@ const MADE := {
 	# Le refus, discret : une petite note grave qui descend. La barre d'objets : un tout petit tic.
 	"refus": {"s": 0.17, "montee": 0.006, "chute": 16.0, "grave": 100.0, "aigu": 300.0, "glisse": [230.0, 150.0, 0.55], "force": 0.4},
 	"barre": {"s": 0.05, "montee": 0.001, "chute": 85.0, "grave": 1400.0, "aigu": 5200.0, "choc": [820.0, 0.3], "force": 0.3},
+	# 0.0.8.76 : les gestes (manger, ranger dans une poche ou le sac) et la fabrication, calés sur le moment noté de chaque
+	# geste (crafting_ui.gd gesture_impact, first_person_hand.gd impact).
+	"croquer": {"s": 0.18, "montee": 0.002, "chute": 20.0, "grave": 1200.0, "aigu": 6500.0, "grains": 12, "force": 0.5},
+	"ranger": {"s": 0.22, "montee": 0.04, "chute": 12.0, "grave": 600.0, "aigu": 3800.0, "force": 0.35},
+	"tailler": {"s": 0.1, "montee": 0.001, "chute": 45.0, "grave": 1500.0, "aigu": 8000.0, "choc": [600.0, 0.5], "note": [2200.0, 0.3], "grains": 4, "force": 0.6},
+	"fendre": {"s": 0.3, "montee": 0.002, "chute": 14.0, "grave": 500.0, "aigu": 4500.0, "choc": [140.0, 0.6], "grains": 14, "force": 0.65},
+	"ecorcer": {"s": 0.35, "montee": 0.06, "chute": 8.0, "grave": 900.0, "aigu": 5500.0, "grains": 10, "force": 0.4},
+	"casser_coque": {"s": 0.12, "montee": 0.001, "chute": 40.0, "grave": 900.0, "aigu": 5500.0, "choc": [300.0, 0.5], "grains": 5, "force": 0.55},
+	"serrer_lien": {"s": 0.2, "montee": 0.03, "chute": 14.0, "grave": 700.0, "aigu": 3500.0, "glisse": [300.0, 420.0, 0.15], "force": 0.35},
+	"tresser": {"s": 0.25, "montee": 0.04, "chute": 12.0, "grave": 1200.0, "aigu": 5000.0, "grains": 6, "force": 0.3},
+	"assembler": {"s": 0.12, "montee": 0.001, "chute": 34.0, "grave": 500.0, "aigu": 4000.0, "choc": [220.0, 0.4], "note": [700.0, 0.2], "force": 0.5},
 }
 # 0.0.8.70 : sons en boucle (bus « Ambiance »), fabriqués quand il n'y a pas de fichier <nom>.ogg : durée (s), bruit
 # gardé entre « grave » et « aigu » (Hz), houle (variations lentes du volume : [nombre par boucle, part]), pétillements
@@ -350,6 +361,11 @@ func _ready() -> void:
 		var ui_voice := AudioStreamPlayer.new()
 		add_child(ui_voice)
 		_ui_voices.append(ui_voice)
+	for index in range(NEAR_VOICES):
+		var near_voice := AudioStreamPlayer.new()
+		near_voice.bus = "Effets"
+		add_child(near_voice)
+		_near_voices.append(near_voice)
 	for index in range(VOICES):
 		var voice := AudioStreamPlayer3D.new()
 		voice.bus = "Effets"
@@ -357,6 +373,27 @@ func _ready() -> void:
 		voice.max_distance = 45.0
 		add_child(voice)
 		_voices.append(voice)
+
+# --- 0.0.8.76 : sons tout près de soi (dans ses mains : la fabrication), sans position, au volume des effets ---
+const NEAR_VOICES := 3
+var _near_voices: Array = []
+var _near_next := 0
+
+func play_near(sound: String, volume_db: float = 0.0) -> void:
+	if not has(sound):
+		return
+	played.append(sound)
+	if played.size() > 60:
+		played.pop_front()
+	var list := variants(sound)
+	if list.is_empty() or _near_voices.is_empty() or not is_inside_tree():
+		return
+	var voice: AudioStreamPlayer = _near_voices[_near_next]
+	_near_next = (_near_next + 1) % _near_voices.size()
+	voice.stream = list[randi() % list.size()]
+	voice.pitch_scale = randf_range(0.93, 1.08)
+	voice.volume_db = volume_db
+	voice.play()
 
 # Joue un son là (at), un peu plus fort ou plus faible (volume_db), tout de suite ou après un délai (s) : un coup déclenché
 # par un clic s'entend au moment où l'outil touche.

@@ -207,6 +207,19 @@ whole("carnet_ouvrir", [R + "bookOpen.ogg"], 0.7, UI, 0.12)
 whole("carnet_fermer", [R + "bookClose.ogg"], 0.5, UI, 0.08)
 whole("carnet_page", [R + "bookFlip1.ogg", R + "bookFlip2.ogg", R + "bookFlip3.ogg"], 0.5, UI, 0.1)
 
+# --- 0.0.8.76 : les gestes (manger, fabriquer) ; BigSoundBank (CC0) et Impact Sounds (Kenney, CC0) ---
+GESTE = 0.16
+count = cut("croquer", "bsb_1113/1113.ogg", 1, 0.02, 0.25, 0.5, GESTE, 0.06)
+cut("croquer", "bsb_3081/3081.ogg", 2, 0.02, 0.25, 0.3, GESTE, 0.06, first_index=count + 1)
+cut("casser_coque", "bsb_0050/0050.ogg", 3, 0.02, 0.3, 1.0, 0.2, 0.08)
+cut("ecorcer", "bsb_1601/1601.ogg", 4, 0.1, 0.4, 0.8, 0.13, 0.1, low_part=0.02)
+whole("serrer_lien", ["bsb_3420/3420.ogg", "bsb_3421/3421.ogg", "bsb_1818/1818.ogg"], 0.6, 0.12, 0.1)
+whole("tresser", ["bsb_1811/1811.ogg", "bsb_1812/1812.ogg", "bsb_1813/1813.ogg"], 0.5, 0.1, 0.12)
+count = cut("fendre", "bsb_1488/1488.ogg", 4, 0.01, 0.2, 0.3, 0.2, 0.05)
+whole_start = count + 1
+save("fendre", whole_start, trim(load("bsb_1588/1588.ogg"), 0.3), 0.2, 0.05)
+whole("assembler", [K + "impactWood_medium_003.ogg", K + "impactWood_medium_004.ogg"] + [K + "impactPlank_medium_%03d.ogg" % i for i in range(3)], 0.3, PUT, 0.06)
+
 total = 0
 last = ""
 for name, index, seconds, size in made:

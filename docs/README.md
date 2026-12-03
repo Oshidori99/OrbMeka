@@ -1,6 +1,16 @@
-# OrbMeka™ — prototype 0.0.8.75
+# OrbMeka™ — prototype 0.0.8.76
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
+
+## 0.0.8.76 — Sons des gestes
+Publiée. Génération inchangée (version 34). Demande de l'utilisateur.
+- **Poser, ramasser** : le son vient au moment où la main touche (geste « poser » ou « ramasser »), selon l'objet : pierre (cailloux, éclats, têtes, outils en pierre), bois (branches, bâtons, torche, archet), fibres et feuilles (bruissement discret), le reste (fruits…) un petit choc sourd. Poser du terrain aussi est calé sur le geste. Cueillir un fruit : la main cueille, les feuilles bruissent.
+- **Manger** : chaque bouchée croque. **Prendre, ranger** : un petit frottement quand la main arrive à la poche ou au sac.
+- **Fabrication (O + F)** : chaque moment noté a son son, entendu tout près : tailler (choc de pierre, fabriqué par le jeu), fendre (petits coups de bois), écorcer (raclement), décortiquer (coque qui casse), ficeler, refaire le lien et nouer (corde serrée), tresser et détresser (frottement de fibres), assembler, torche, archet, feu et défaire (petit choc de bois). L'ancien « toc » de la taille est remplacé.
+- **Sons** : 26 fichiers de plus, tous en CC0 (BigSoundBank, Kenney) ; crédits dans assets/sounds/CREDITS.txt, README « Cadre juridique » et Paramètres → Licences.
+
+Tests réussis : sons (35 vérifications), crafting, animations, licences, prototype, history_resume, carnet, mains.
+À tester (à l'oreille) : volume de chaque son par rapport aux autres, surtout croquer, ranger et les sons de fabrication ; le moment du son par rapport au geste.
 
 ## 0.0.8.75 — Gestes de fabrication
 Publiée, avec tous les tests sur GitHub. Génération inchangée (version 34). Demandes de l'utilisateur.

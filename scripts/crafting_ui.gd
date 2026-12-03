@@ -63,6 +63,21 @@ func _impact() -> void:
 	impacts += 1
 	gesture_impact.emit(action)
 
+# 0.0.8.76 : le son de chaque moment, selon l'action (cracking : décortiquer, la coque sous le caillou) et son volume.
+const IMPACT_SOUNDS := {"tailler": ["tailler", 0.0], "fendre": ["fendre", 0.0], "ecorcer": ["ecorcer", -2.0],
+	"ficeler": ["serrer_lien", -3.0], "relier": ["serrer_lien", -3.0], "nouer": ["serrer_lien", -3.0],
+	"tresser": ["tresser", -4.0], "detresser": ["tresser", -4.0], "assembler": ["assembler", 0.0], "torche": ["assembler", 0.0],
+	"archet": ["assembler", 0.0], "feu": ["assembler", 0.0], "defaire": ["assembler", -2.0]}
+
+static func impact_sound(name: String, cracking: bool = false) -> Array:
+	if name == "ecorcer" and cracking:
+		return ["casser_coque", 0.0]
+	return IMPACT_SOUNDS.get(name, [])
+
+# Vrai : l'action en cours décortique (un caillou dans la main droite casse une coque).
+func cracking() -> bool:
+	return action == "ecorcer" and _roles().has("casse")
+
 # Vrai quand un geste en boucle (phase en tours) vient de passer son moment « at » (0 à 1 dans le tour).
 static func beat(before: float, now: float, at: float) -> bool:
 	return floori(before - at) != floori(now - at)
@@ -1170,9 +1185,8 @@ func _strike_motion() -> void:
 
 # Le percuteur touche : le son, les éclats, la main gauche encaisse le coup.
 func _strike_hit(color: Color) -> void:
+	# 0.0.8.76 : le son vient du moment annoncé (world.gd _on_craft_impact).
 	_impact()
-	if world.has_method("_impact_sound") and is_instance_valid(world.get("player")):
-		world._impact_sound(world.player.global_position)
 	var jolt := create_tween()
 	jolt.tween_property(hands[0], "position", hands[0].rest + Vector3(-0.006, -0.012, 0.0), 0.04)
 	jolt.tween_property(hands[0], "position", hands[0].rest, 0.14).set_ease(Tween.EASE_OUT)
