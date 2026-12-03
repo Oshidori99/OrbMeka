@@ -71,21 +71,30 @@ func _run() -> void:
 	while Time.get_ticks_msec() - dig_start < 1200:
 		await process_frame
 	check(hand.pose_value("griffe") < 0.1 and hand.position.is_equal_approx(hand.rest), "then back to rest")
+	# 0.0.8.74 : poser et ramasser sont de vrais gestes (élan, la main touche, retour), jugés selon le temps.
 	hand.place()
-	await frames(5)
-	check(hand.pose_value("ouverte") > 0.4, "placing: an open hand pushes")
-	await frames(40)
-	# Selon le temps (pas le nombre d'images : la machine des Actions GitHub est plus lente ou plus rapide).
+	var opened := false
+	var start := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - start < 400:
+		await process_frame
+		opened = opened or (float(hand._pose_goal.get("ouverte", 0.0)) > 0.6 and hand.position.distance_to(hand.rest) > 0.1)
+	check(opened, "placing: the hand reaches forward and opens")
+	start = Time.get_ticks_msec()
+	while Time.get_ticks_msec() - start < 700:
+		await process_frame
+	check(hand.position.is_equal_approx(hand.rest) and not hand.clock.active(), "then back to rest")
 	hand.grab()
 	var reached := false
 	var closed := false
-	var start := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - start < 700:
+	start = Time.get_ticks_msec()
+	while Time.get_ticks_msec() - start < 900:
 		await process_frame
-		reached = reached or hand.position.distance_to(hand.rest) > 0.05
-		closed = closed or float(hand._pose_goal.get("prise", 0.0)) == 1.0
-	check(reached and closed, "picking up: it reaches, then closes")
-	await frames(10)
+		reached = reached or (hand.position.distance_to(hand.rest) > 0.2 and float(hand._pose_goal.get("ouverte", 0.0)) > 0.3)
+		closed = closed or (reached and float(hand._pose_goal.get("prise", 0.0)) > 0.8)
+	check(reached and closed, "picking up: the open hand reaches down, then closes")
+	start = Time.get_ticks_msec()
+	while Time.get_ticks_msec() - start < 600:
+		await process_frame
 	# (Le monde appelle pull à chaque image en récoltant ; ici, un seul appel : on regarde la pose voulue.)
 	hand.pull(0.5, 0.2)
 	check(hand.pulling and hand._pose_goal.prise == 1.0 and hand.position != hand.rest, "harvesting or pulling: it grips and tugs")

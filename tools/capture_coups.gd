@@ -5,6 +5,7 @@ extends SceneTree
 #   & '<Godot console>' --path . --position 20000,20000 --resolution 480x270 --script res://tools/capture_coups.gd -- <dossier> [coup]
 const Inventory = preload("res://scripts/inventory.gd")
 const GestureClock = preload("res://scripts/gesture_clock.gd")
+const Animations = preload("res://scripts/character_animations.gd")
 
 var w: Node3D
 
@@ -74,7 +75,8 @@ func _run() -> void:
 	w.day_time = 600.0
 	w._update_day(0.0)
 	w.set_game_mode(Inventory.SURVIVAL)
-	var tools := {"coup_hache": "hache_pierre", "coup_pioche": "pioche_pierre", "creuser_main": "", "casser_main": ""}
+	# 0.0.8.74 : poser et ramasser aussi.
+	var tools := {"coup_hache": "hache_pierre", "coup_pioche": "pioche_pierre", "creuser_main": "", "casser_main": "", "poser": "", "ramasser": ""}
 	for clip: String in tools:
 		if only != "" and only != clip:
 			continue
@@ -88,8 +90,15 @@ func _run() -> void:
 		# De trois quarts devant, à gauche du personnage (du côté de l'outil).
 		w.player.view_camera.position = Vector3(1.7, -0.6, -1.5)
 		w.player.view_camera.rotation = Vector3(0.0, PI * 0.5 + 0.72, 0.0)
+		# 0.0.8.74 : le corps vise ce qu'on regarde : on regarde là où le geste touche (le geste tel qu'il est dessiné),
+		# la caméra de la vue restant à sa place.
+		var seen: Transform3D = w.player.view_camera.global_transform
+		w.player.view_camera.top_level = true
+		w.player.view_camera.global_transform = seen
+		w.player.camera.rotation.x = deg_to_rad(float(Animations.CLIPS[clip].get("vise", 0.0)))
 		await frames(10)
 		await sheet(folder, "coup_corps_" + clip, clip, true)
+		w.player.view_camera.top_level = false
 	if only == "" or only == "fer":
 		# La pioche de fer du Créatif (dessinée à part).
 		w.set_game_mode(Inventory.CREATIVE)

@@ -81,6 +81,31 @@ var strike_side := "G"
 var strike_solo := false
 # 0.0.8.69 : nombre de pas posés depuis le début (un de plus à chaque pied qui touche le sol).
 var footfalls := 0
+# 0.0.8.74 : le regard (hauteur, en radians ; positif : vers le haut). La tête le suit, et pendant un coup le buste et
+# les bras se penchent de la différence avec la hauteur où le geste touche (« vise » du clip) : le corps vise ce
+# qu'on casse, au sol comme en hauteur.
+var aim_pitch := 0.0
+const AIM_HEAD := {"Cou": 0.25, "Tete": 0.35}
+const AIM_BODY := {"Dos": 0.2, "Poitrine": 0.15}
+const AIM_ARM := 0.5
+const AIM_DOWN := deg_to_rad(40.0)
+const AIM_UP := deg_to_rad(55.0)
+# Manger : tant que « eating » est vrai, la main (eat_side) reste à la bouche et la tête mâche (le clip « manger », tenu).
+var eating := false
+var eat_side := "G"
+var _eat := 0.0
+var _eat_time := 0.0
+
+# Penche un os (rotation dans les axes du personnage, X vers sa gauche : positif = vers le bas).
+static func _pitch(pose: Dictionary, bone: String, angle: float) -> void:
+	pose[bone] = Quaternion(Vector3.RIGHT, angle) * (pose.get(bone, Quaternion.IDENTITY) as Quaternion)
+
+# De combien le coup en cours doit se pencher (radians, positif : vers le haut) pour toucher là où on regarde.
+func aim_lean() -> float:
+	var data: Dictionary = Animations.CLIPS.get(strike_part.trim_suffix("_relance"), {})
+	if not data.has("vise"):
+		return 0.0
+	return clampf(aim_pitch - deg_to_rad(float(data.vise)), -AIM_DOWN, AIM_UP) * strike_weight
 
 func set_strike(clock: RefCounted, side: String, solo: bool) -> void:
 	strike_part = clock.part
@@ -378,9 +403,32 @@ func update(delta: float, speed: float, gestures: bool = true) -> void:
 	# continuent de marcher (le coup ne prend que le haut du corps).
 	if gestures and upper and strike_weight > 0.001 and strike_part != "" and Animations.CLIPS.has(strike_part):
 		var struck := _strike_pose()
+		# 0.0.8.74 : le coup vise ce qu'on regarde (le buste et les bras du coup se penchent) ; plus on vise haut, moins
+		# les jambes se plient (on ne s'accroupit pas pour cueillir un fruit dans un arbre).
+		var lean := aim_lean()
+		var legs := strike_weight * (1.0 - _walk) * (1.0 - clampf(lean / AIM_UP, 0.0, 1.0))
 		_mix(pose, struck[0], strike_weight, false, true)
-		_mix(pose, struck[0], strike_weight * (1.0 - _walk), true, false)
-		root += (struck[1] as Vector3) * strike_weight * (1.0 - _walk)
+		_mix(pose, struck[0], legs, true, false)
+		root += (struck[1] as Vector3) * legs
+		if absf(lean) > 0.001:
+			for bone: String in AIM_BODY:
+				_pitch(pose, bone, -lean * float(AIM_BODY[bone]))
+			for tag in ["G", "D"]:
+				if (struck[0] as Dictionary).has("Bras." + tag):
+					_pitch(pose, "Bras." + tag, -lean * AIM_ARM)
+	# 0.0.8.74 : manger : la main reste à la bouche tant qu'on mange (elle monte et redescend en douceur), la tête mâche.
+	if gestures and upper:
+		_eat = move_toward(_eat, 1.0 if eating else 0.0, delta * 4.0)
+		if _eat > 0.001:
+			_eat_time += delta
+			_mix(pose, pose_at(clip("manger", eat_side), 0.5)[0], smoothstep(0.0, 1.0, _eat), false, true)
+			_pitch(pose, "Tete", sin(_eat_time * 9.0) * 0.05 * _eat)
+		else:
+			_eat_time = 0.0
+		# La tête suit le regard (pas plus loin que le cou ne le permet).
+		var look := clampf(aim_pitch, -1.05, 1.05)
+		for bone: String in AIM_HEAD:
+			_pitch(pose, bone, -look * float(AIM_HEAD[bone]))
 	# Geste de la main (puis le suivant de la queue).
 	if gesture != "":
 		gesture_time += delta

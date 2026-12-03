@@ -1,6 +1,19 @@
-# OrbMeka™ — prototype 0.0.8.73
+# OrbMeka™ — prototype 0.0.8.74
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
+
+## 0.0.8.74 — Gestes de la main
+Publiée. Génération inchangée (version 34). Demande de l'utilisateur (les gestes avant leurs sons).
+- **Poser** (clic droit) : un vrai geste : la main ramène l'objet, se tend devant et vers le bas, s'ouvre en touchant, puis revient. Clic maintenu : elle se relève et repose au rythme du jeu.
+- **Ramasser** : la main ouverte descend, se ferme sur l'objet, revient. Vu de dos ou de face (F4), le personnage **s'accroupit** et sa main va jusqu'au sol.
+- **Manger** : vu de dos ou de face, la main **reste à la bouche** tant qu'on mange et la tête mâche (avant : le bras retombait après une demi-seconde). Chaque bouchée est notée.
+- **Le corps vise ce qu'on casse** (F4) : pendant un coup (hache, pioche, mains, poser, ramasser), le buste et les bras se penchent vers ce qu'on regarde, au sol comme en hauteur ; en visant haut, les jambes restent droites. **La tête suit le regard.**
+- **Pour les sons** : le moment exact où la main touche (poser, ramasser) et chaque bouchée sont annoncés, comme l'impact des coups ; leurs sons viendront avec les gestes de fabrication.
+- Les animations se font toujours dans Blender (sources_blender/personnages/animer_personnages.py) ; le même script tourne aussi sans Blender (travail depuis le cloud) et donne les mêmes animations.
+
+Tests réussis : animations (55 vérifications), bras, mains, squelette, sac, health, inventory, sons, prototype, history_resume, licences.
+À tester (en jouant) : poser et ramasser à la première personne (la main doit sembler toucher) ; en vue F4 : ramasser un caillou au sol, cueillir une pomme en hauteur, manger, donner un coup de pioche vers le sol puis vers un mur.
+Pas encore fait : prendre et ranger dans une poche ou le sac (gestes gardés tels quels) ; gestes de fabrication (version suivante).
 
 ## 0.0.8.73 — Deuxième musique du jour
 Publiée. Génération inchangée (version 34). Demande de l'utilisateur.

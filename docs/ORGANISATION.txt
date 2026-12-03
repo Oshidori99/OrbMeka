@@ -172,6 +172,12 @@ scripts/character_animations.gd (« arme », « impacts », « relance » ; PREM
 set_strike) montrent le même instant. player.gd : strike_clip, swing, signal gesture_impact (pour les sons). world.gd :
 _strike_progress (abattre, couper, casser, creuser en Survie comptés en coups, même durée), _on_strike (éclats ; le son s'y
 calera). Test : tests/animations_test.gd. Captures : tools/capture_coups.gd (planches d'images, fenêtre hors écran).
+Gestes de la main (0.0.8.74) : poser et ramasser sont des gestes du même genre que les coups (COUPS : POSER, RAMASSER ;
+first_person_hand.gd place(interval) et grab() passent par strike ; le corps suit par set_strike). Manger :
+first_person_hand.gd eat annonce chaque bouchée (impact « manger ») ; character_rig.gd eating : la main reste à la bouche.
+Visée : chaque geste note « vise » (la hauteur où il touche) ; character_rig.gd aim_pitch (le regard, donné par player.gd
+_update_rigs), aim_lean : le buste et les bras se penchent de la différence, la tête suit le regard. Le script
+animer_personnages.py tourne dans Blender, ou sans (py -I, avec mathutils_secours.py : pour le cloud) : mêmes animations.
 Modèle des outils (0.0.8.6 ; lien refait en 0.0.8.68) : scripts/tool_models.gd : le manche (son bout dépasse de la pierre, ses deux
 moitiés fendues passent de chaque côté : les « joues »), la pierre (stone_heads.gd), le lien (tours serrés sous et sur la
 pierre, cordes en X posées sur ses facettes par des rayons, nœud) ; tout en tubes (_tube). Images du menu qui montrent la

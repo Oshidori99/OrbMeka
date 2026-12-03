@@ -13,7 +13,8 @@ const Animations = preload("res://scripts/character_animations.gd")
 const GestureClock = preload("res://scripts/gesture_clock.gd")
 const CharacterModel = preload("res://scripts/character_model.gd")
 const CharacterRig = preload("res://scripts/character_rig.gd")
-const STRIKES := ["coup_hache", "coup_pioche", "creuser_main", "casser_main"]
+# 0.0.8.74 : poser et ramasser sont des gestes du même genre (élan, la main touche, retour).
+const STRIKES := ["coup_hache", "coup_pioche", "creuser_main", "casser_main", "poser", "ramasser"]
 var checks := 0
 var failures := 0
 var hits := []
@@ -177,6 +178,42 @@ func _run() -> void:
 	for step in range(80):
 		rig.update(1.0 / 60.0, 0.0)
 	check(body_hits == [["coup_hache", "G"]], "a gesture played by a body announces its impact too")
+	# --- 0.0.8.74 : manger (la main reste à la bouche), la tête suit le regard, le coup vise ce qu'on regarde ---
+	rig.eating = true
+	for step in range(60):
+		rig.update(1.0 / 60.0, 0.0)
+	var at_mouth := bent(rig, "AvantBras.G")
+	for step in range(240):
+		rig.update(1.0 / 60.0, 0.0)
+	check(at_mouth > 1.5 and bent(rig, "AvantBras.G") > 1.5 and bent(rig, "AvantBras.D") < 0.5, "eating: the left hand goes to the mouth and stays there (%.2f rad, 4 s later %.2f)" % [at_mouth, bent(rig, "AvantBras.G")])
+	rig.eating = false
+	for step in range(60):
+		rig.update(1.0 / 60.0, 0.0)
+	check(bent(rig, "AvantBras.G") < 0.5, "no longer eating: the arm comes down")
+	var head := func() -> float: return (rig.skeleton.get_bone_global_pose(rig.skeleton.find_bone("Tete")).basis * Vector3.UP).normalized().dot(Vector3.UP)
+	var level: float = head.call()
+	rig.aim_pitch = deg_to_rad(-60.0)
+	rig.update(1.0 / 60.0, 0.0)
+	var nodding: float = head.call()
+	check(level > 0.99 and nodding < 0.9, "the head follows the look (looking down: it tilts, %.2f then %.2f)" % [level, nodding])
+	var hand_height := func(pitch: float) -> float:
+		rig.aim_pitch = deg_to_rad(pitch)
+		rig.update(1.0 / 60.0, 0.0)
+		return rig.skeleton.get_bone_global_pose(rig.skeleton.find_bone("Main.G")).origin.y
+	held.clip = "coup_pioche"
+	held.part = "coup_pioche"
+	held.u = float(Animations.CLIPS.coup_pioche.impacts[0])
+	held.weight = 1.0
+	rig.set_strike(held, "G", false)
+	var natural: float = hand_height.call(float(Animations.CLIPS.coup_pioche.vise))
+	var no_lean: bool = is_zero_approx(rig.aim_lean())
+	var high: float = hand_height.call(25.0)
+	var low: float = hand_height.call(-85.0)
+	check(no_lean and high > natural + 0.25 and low < natural - 0.1, "a strike aims where one looks: hands higher when looking up, lower when looking down (%.2f, %.2f, %.2f m)" % [low, natural, high])
+	held.weight = 0.0
+	rig.set_strike(held, "G", false)
+	check(is_zero_approx(rig.aim_lean()), "no strike: the body does not lean")
+	rig.aim_pitch = 0.0
 	model.queue_free()
 	# --- Dans le jeu ---
 	var world: Node3D = load("res://scenes/world.tscn").instantiate()
@@ -258,6 +295,42 @@ func _run() -> void:
 	hand.clock.release()
 	advance(world, 1.5)
 	check(world.player.pickaxe.transform.is_equal_approx(pick_rest), "and comes back to its place")
+	# 0.0.8.74 : poser et ramasser : la main part, touche (impact annoncé), revient ; le clic droit maintenu repose.
+	world.set_game_mode(Inventory.SURVIVAL)
+	give(world, "")
+	await frames(3)
+	advance(world, 0.5)
+	game_hits.clear()
+	hand.place(0.25)
+	advance(world, GestureClock.LEAD + 1.0 / 120.0)
+	check(game_hits == [["poser", "G"]] and float(hand._pose_goal.get("ouverte", 0.0)) > 0.6 and hand.position.distance_to(hand.rest) > 0.15, "placing: the open hand touches %.2f s after the click" % GestureClock.LEAD)
+	advance(world, 0.25 - GestureClock.LEAD - 1.0 / 120.0)
+	var raised: bool = hand.clock.part == "poser_relance" and hand.clock.phase in [GestureClock.RELANCE, GestureClock.TENUE]
+	hand.place(0.25)
+	advance(world, GestureClock.LEAD + 1.0 / 120.0)
+	check(raised and game_hits.size() == 2, "right click held: the hand comes back up, then places again at the pace of the game (%d)" % game_hits.size())
+	hand.clock.release()
+	advance(world, 1.0)
+	check(hand.position.is_equal_approx(hand.rest) and not hand.clock.active(), "released: the hand comes back")
+	game_hits.clear()
+	hand.grab()
+	advance(world, GestureClock.LEAD + 1.0 / 120.0)
+	var down: float = hand.position.y - hand.rest.y
+	check(game_hits == [["ramasser", "G"]] and down < -0.05, "picking up: the hand goes down and touches (%.2f m)" % down)
+	advance(world, 0.1)
+	check(float(hand._pose_goal.get("prise", 0.0)) > 0.8, "then closes on the object")
+	advance(world, 1.0)
+	check(game_hits.size() == 1 and not hand.clock.active(), "one gesture, one impact")
+	# Manger : chaque bouchée est annoncée (le fruit touche la bouche).
+	game_hits.clear()
+	for step in range(101):
+		hand.eat(step / 100.0)
+	check(hand.eating and game_hits.size() >= 3 and game_hits.all(func(hit: Array) -> bool: return hit == ["manger", "G"]), "eating: each bite is announced (%d)" % game_hits.size())
+	world.player.camera.rotation.x = -0.5
+	world.player._update_rigs(1.0 / 60.0)
+	check(world.player.shadow_rig.eating and is_equal_approx(world.player.shadow_rig.aim_pitch, -0.5), "the player's body eats too and knows where one looks")
+	hand.eat(0.0)
+	world.player.camera.rotation.x = 0.0
 	# Le corps du joueur montre le même instant.
 	world.set_game_mode(Inventory.SURVIVAL)
 	give(world, "hache_pierre")
