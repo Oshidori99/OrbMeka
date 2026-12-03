@@ -23,6 +23,8 @@ const SCALE := 0.8
 const PALM := Vector3(0.0, 0.014, -0.045)
 # 0.0.8.7 (#245, demande de l'utilisateur : tout paraissait trop petit en main) : 15 cm (avant 7 cm).
 const MAX_ITEM := 0.15
+# 0.0.8.77 : un caillou s'enfonce un peu dans le creux de la main (part de sa hauteur) : les doigts se referment dessus.
+const PALM_SINK := 0.18
 const Plants = preload("res://scripts/plants.gd")
 const GroundItems = preload("res://scripts/ground_items.gd")
 
@@ -128,8 +130,14 @@ func show_item(value: Dictionary) -> void:
 				# 0.0.8.21 (demande de l'utilisateur : on le voyait mal) : éclat en main plus grand (avant 5 cm).
 				size = minf(Rocks.PEBBLE_SIZES[clampi(int(shown.get("taille", 2)), 1, 7) - 1], _max_item()) if spec.forme == "caillou" else 0.08
 				made.material_override = _stone(spec)
-				made.scale = Vector3(size, size * (1.0 if spec.forme == "caillou" else 0.6), size)
-				made.position.y = size * 0.25
+				# 0.0.8.77 (demande de l'utilisateur : les mains « pas parfaitement faites ») : un caillou allongé ne dépasse
+				# plus la taille maximale dans sa plus grande longueur, et il repose DANS la paume (avant : centré sur elle, sa
+				# moitié traversait la main et la cachait).
+				var box: AABB = made.mesh.get_aabb()
+				var flat := 1.0 if spec.forme == "caillou" else 0.6
+				size = minf(size, _max_item() / maxf(maxf(box.size.x, box.size.z), box.size.y * flat))
+				made.scale = Vector3(size, size * flat, size)
+				made.position.y = -box.position.y * size * flat - box.size.y * size * flat * PALM_SINK
 			"fruit":
 				made.mesh = Trees._fruit_mesh(Trees.APPLE if id.begins_with("pomme") else Trees.HAZEL, id == "pomme" and int(shown.get("couleur", 1)) == 4)
 				size = minf(float(shown.get("diametre", Inventory.APPLE_SIZES[1] if id.begins_with("pomme") else 0.025)), _max_item())

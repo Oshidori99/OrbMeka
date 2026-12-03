@@ -3,6 +3,10 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Fabrication et survie » (0.0.8) ===
 
+0.0.8.77 — Sons de la nage et des grottes : une brasse à chaque mouvement de nage, plonger et remonter, l'eau qui ruisselle en sortant ; sous l'eau, bruits étouffés (pas la musique), grondement sourd et bulles ; dans les grottes, de vraies gouttes et un souffle sourd tout autour ; le caillou tenu repose dans la paume (avant : il traversait la main) ; le pouce de l'image de la main monte en biais ; 25 sons de plus en CC0
+Génération du terrain : version 34 · Menus : version 17.
+Demandes de l'utilisateur (sons de nage et de grotte ; musique nette sous l'eau ; fond de grotte sous la musique ; corriger les mains).
+
 0.0.8.76 — Sons des gestes : poser et ramasser sonnent selon l'objet (pierre, bois, fibres, fruit) au moment où la main touche ; chaque bouchée croque ; la main qui va à la poche ou au sac s'entend ; à la fabrication, chaque moment du geste a son son (tailler, fendre, écorcer, décortiquer, ficeler, nouer, tresser, assembler) ; 26 sons enregistrés de plus en CC0
 Génération du terrain : version 34 · Menus : version 17.
 Demande de l'utilisateur (les sons des gestes, calés sur leurs moments notés en 0.0.8.75).

@@ -1,4 +1,4 @@
-# OrbMeka™ 0.0.8.76
+# OrbMeka™ 0.0.8.77
 
 Jeu de construction et d'exploration en 3D, fait avec Godot 4.7.2 (GDScript).
 Monde au terrain lisse qu'on peut creuser et sculpter, généré à partir d'une graine.
@@ -60,6 +60,9 @@ Objectif : aucun risque juridique, ni en droit suisse ou européen, ni vis-à-vi
     Joseph Sardin (BigSoundBank, dont un avec Axeline T.). Détails : assets/sounds/CREDITS.txt.
   - Sons des gestes et de la fabrication (0.0.8.76), CC0 1.0 : « Impact Sounds » (Kenney) et douze
     enregistrements de Joseph Sardin (BigSoundBank, dont deux avec Axeline T.). Détails : assets/sounds/CREDITS.txt.
+  - Sons de la nage, sous l'eau et des grottes (0.0.8.77), CC0 1.0 : « 40 CC0 water / splash / slime SFX »
+    (rubberduck, OpenGameArt), « Bubble Sound Effects » (BMacZero, OpenGameArt) et huit enregistrements de
+    Joseph Sardin (BigSoundBank, dont trois avec Axeline T.). Détails : assets/sounds/CREDITS.txt.
   - Musique (0.0.8.71), CC0 1.0, quatre morceaux d'OpenGameArt : « A Small Fire Will Do (Calming Loop) »
     (Trex0n), « Meadow Thoughts » (Écrivain), « Forest Whisper Theme » (Cleyton Kauffman), « Lonely Echoes »
     (Tsorthan Grove) ; convertis en OGG. Détails : assets/sounds/CREDITS.txt.

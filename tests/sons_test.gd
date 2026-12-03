@@ -82,7 +82,7 @@ func _run() -> void:
 			# Une boucle (<nom>.ogg, 0.0.8.70) : quelques secondes, d'une boucle connue.
 			files_ok = files_ok and stream != null and stream.get_length() >= 4.0 and stream.get_length() <= 10.0 and GameSounds.MADE_LOOPS.has(file.get_basename())
 	check(recorded.size() >= 17 and ["pas_herbe", "pas_pierre", "pas_eau", "coup_hache", "coup_pioche", "creuser_terre", "casser_pierre"].all(func(sound: String) -> bool: return recorded.has(sound)) and made_here.has("saut"), "%d sounds come from recordings, %d are made by the game (%s)" % [recorded.size(), made_here.size(), ", ".join(made_here)])
-	check(files_ok and files_count >= 80 and files_bytes < 1500000, "%d sound files (short clips and a few loops), light (%d KB in all)" % [files_count, files_bytes / 1024])
+	check(files_ok and files_count >= 80 and files_bytes < 2000000, "%d sound files (short clips and a few loops), light (%d KB in all)" % [files_count, files_bytes / 1024])
 	# --- Les pas au rythme des jambes ---
 	var model := CharacterModel.build("boy14", "light")
 	root.add_child(model)
@@ -245,6 +245,45 @@ func _run() -> void:
 	world.player.hand_view.place(0.0)
 	world._terrain_sound(true, SmoothTerrain.CLAY, here)
 	check(heard == ["poser_pierre", "poser_terre"] and world.player.hand_view.clock.active(), "picking up and placing: heard when the hand touches (%s)" % str(heard))
+	# --- 0.0.8.77 : nage, sous l'eau, grottes ---
+	var water := ["nage", "plonger", "emerger", "sortir_eau", "bulles", "goutte"]
+	check(water.all(func(sound: String) -> bool: return GameSounds.from_files(sound) and not GameSounds.variants(sound).is_empty()) and GameSounds.has_loop("sous_eau") and GameSounds.has_loop("grotte") and GameSounds.loop_stream("grotte") is AudioStreamOggVorbis, "swimming, underwater and caves have recorded sounds")
+	GameSounds.set_muffle(1.0)
+	var muffled := true
+	for name: String in ["Effets", "Ambiance", "Musique"]:
+		var bus := AudioServer.get_bus_index(name)
+		var low := false
+		for index in range(AudioServer.get_bus_effect_count(bus)):
+			var effect := AudioServer.get_bus_effect(bus, index)
+			if effect is AudioEffectLowPassFilter and AudioServer.is_bus_effect_enabled(bus, index) and (effect as AudioEffectLowPassFilter).cutoff_hz < 1000.0:
+				low = true
+		muffled = muffled and low == (name != "Musique")
+	GameSounds.set_muffle(0.0)
+	var effects_bus := AudioServer.get_bus_index("Effets")
+	var clear := not range(AudioServer.get_bus_effect_count(effects_bus)).any(func(index: int) -> bool: return AudioServer.is_bus_effect_enabled(effects_bus, index))
+	check(muffled and clear, "under water, effects and ambience are muffled (music is not); back up: clear again")
+	heard.clear()
+	world.player.swimming = true
+	world.player.velocity = Vector3(2.0, 0.0, 0.0)
+	world._was_swimming = true
+	world._stroke_wait = 0.0
+	world._update_water_sounds(0.1)
+	world.underwater = true
+	world._bubbles_wait = 0.0
+	world._update_water_sounds(0.1)
+	var under_ok: bool = world.sounds.bed_gain("sous_eau") > 0.0 and world._muffle > 0.0
+	world.underwater = false
+	world.player.swimming = false
+	world.player.velocity = Vector3.ZERO
+	world._update_water_sounds(0.3)
+	check(heard.has("nage") and heard.has("bulles") and heard.has("sortir_eau") and under_ok and world.sounds.bed_gain("sous_eau") == 0.0, "a stroke while swimming, bubbles and a dull hum under water, dripping when leaving the water (%s)" % str(heard))
+	world.sky_open = 0.0
+	world._update_cave_sound(0.1)
+	var in_cave: float = world.sounds.bed_gain("grotte")
+	world.sky_open = 1.0
+	world._update_cave_sound(0.1)
+	check(in_cave > 0.0 and in_cave <= 0.3 and world.sounds.bed_gain("grotte") == 0.0, "deep in a cave: a low hum all around (%.2f), none outside" % in_cave)
+	GameSounds.set_muffle(0.0)
 	world.queue_free()
 	await frames(2)
 	print("RESULT: %d sounds checks, %d failures" % [checks, failures])

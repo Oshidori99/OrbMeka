@@ -146,3 +146,28 @@ Joseph Sardin et Axeline T., BigSoundBank :
 « Impact Sounds » (1.0, 2019), Kenney, https://kenney.nl/assets/impact-sounds
   assembler_1 et 2       impactWood_medium_003 et 004
   assembler_3 à 5        impactPlank_medium_000 à 002
+
+
+SONS DE LA NAGE, SOUS L'EAU ET DES GROTTES — origine et licences (0.0.8.77)
+CC0 1.0 (domaine public, https://creativecommons.org/publicdomain/zero/1.0/), licence lue sur la page de chaque son ou pack
+le 03.12.2026. Mêmes modifications que ci-dessus (clips courts ou boucles, mono, 32 kHz, fondus, volume, OGG Vorbis ;
+tools/sons/decouper_sons.py). Aucun de ces sons ne vient d'un autre jeu.
+
+OpenGameArt :
+  « 40 CC0 water / splash / slime SFX », rubberduck    https://opengameart.org/content/40-cc0-water-splash-slime-sfx
+    nage_1 à 5             splash_06, splash_09, splash_10, splash_14, splash_15
+    sortir_eau_1 et 2      splash_03, splash_13
+    bulles_4 à 6           bubble_01 à 03
+  « Bubble Sound Effects », BMacZero                   https://opengameart.org/content/bubble-sound-effects
+    bulles_1 à 3           bubbles-single1 à 3
+
+Joseph Sardin, BigSoundBank (https://bigsoundbank.com), extraits de :
+  emerger_1              « Splash, Small #1 » (n° 1529)          https://bigsoundbank.com/splash-small-1-s1529.html
+  emerger_2              « Splash, small #2 » (n° 1530)          https://bigsoundbank.com/splash-small-2-s1530.html
+  goutte_1 à 4           « Drops of water #1 » (n° 1384)         https://bigsoundbank.com/drops-of-water-1-s1384.html
+  goutte_5 et 6          « Drops of water #2 » (n° 1385)         https://bigsoundbank.com/drops-of-water-2-s1385.html
+  grotte (boucle)        « Cave #1 » (n° 2135)                   https://bigsoundbank.com/cave-1-s2135.html
+Joseph Sardin et Axeline T., BigSoundBank :
+  plonger_1              « Water Blop #1 » (n° 3427)             https://bigsoundbank.com/water-blop-1-s3427.html
+  plonger_2              « Water Blop #2 » (n° 3428)             https://bigsoundbank.com/water-blop-2-s3428.html
+  sous_eau (boucle)      « Underwater » (n° 3430)                https://bigsoundbank.com/underwater-s3430.html

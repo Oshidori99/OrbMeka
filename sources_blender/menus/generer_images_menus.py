@@ -527,8 +527,10 @@ POSES = {
     "jeu": {"doigts": [(14, 26, 22), (12, 24, 20), (14, 26, 22), (18, 28, 24)],
             "pouce": [(0.022, 0.012, -0.004), (0.046, 0.032, 0.006), (0.062, 0.055, 0.018), (0.069, 0.075, 0.03)]},
     # Main ouverte, détendue (image de la main de l'inventaire).
+    # 0.0.8.77 (demande de l'utilisateur : la main de la barre du bas « pas parfaitement faite ») : le pouce monte en
+    # biais (environ 50°) depuis la base de la paume ; avant, il sortait presque à l'horizontale, collé au poignet.
     "ouverte": {"doigts": [(4, 8, 6), (3, 7, 5), (5, 8, 6), (8, 10, 8)], "ecart": 0.25,
-                "pouce": [(0.022, 0.012, -0.004), (0.05, 0.03, 0.0), (0.071, 0.048, 0.004), (0.084, 0.064, 0.008)]},
+                "pouce": [(0.024, 0.018, -0.004), (0.046, 0.042, 0.002), (0.06, 0.064, 0.006), (0.068, 0.083, 0.01)]},
     # Creux de la main (une poignée de matière).
     "creux": {"doigts": [(18, 30, 24), (16, 28, 22), (18, 30, 24), (22, 32, 26)],
               "pouce": [(0.022, 0.012, -0.004), (0.044, 0.034, 0.012), (0.056, 0.058, 0.03), (0.06, 0.077, 0.045)]},
