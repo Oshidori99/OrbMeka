@@ -1,8 +1,15 @@
-# OrbMeka™ — prototype 0.0.8.77
+# OrbMeka™ — prototype 0.0.8.78
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
 
-## 0.0.8.77 — Sons de la nage et des grottes
+## 0.0.8.78 — Trop lourd, dit précisément
+Publiée. Génération inchangée (version 34). Demande de l'utilisateur.
+- Quand un objet est trop lourd pour une case, le message dit son poids, ce qui est de trop et ce que porte l'endroit, avec ce qu'il porte déjà : « Trop lourd (caillou, 5,000 kg) : 1,000 kg de trop. Ce sac porte 5,000 kg au plus (déjà 1,000 kg). » Pareil pour les mains (5 kg à deux, plus lourd : à couper), une seule main (2,5 kg, l'autre étant prise) et les poches (1 kg).
+- Dans l'inventaire (O + I, poser ou échanger) et en ramassant (R, clic de la molette) : plus lourd que les deux mains, c'est la règle des mains qui est dite.
+
+Tests réussis : reequilibrage (10 vérifications), sac, barre_sacs, inventory, mains, crafting, crouch, licences, prototype, history_resume.
+À tester : glisser un objet lourd sur une case du sac, des mains, des poches ; ramasser une grosse bûche.
+
 Publiée. Génération inchangée (version 34). Demandes de l'utilisateur.
 - **Nager** : une brasse à chaque mouvement (plus souvent en nageant vite). La tête passe sous l'eau : un « bloup » ; elle ressort : une petite éclaboussure. En sortant de l'eau, elle ruisselle.
 - **Sous l'eau** : les bruits (effets, ambiance) sont étouffés, la musique et les menus restent nets (choix de l'utilisateur) ; un grondement sourd tout autour et des bulles de temps en temps.

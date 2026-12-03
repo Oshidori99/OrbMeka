@@ -1150,7 +1150,9 @@ func _refusal_text(value: Dictionary) -> String:
 		"nombre":
 			return Inventory.count_rule(value)
 		"lourd":
-			return "Trop lourd ici : 2,5 kg par case de main, 5 kg à deux (plus lourd : à couper), 1 kg dans les poches."
+			# 0.0.8.78 (demande de l'utilisateur) : de combien, et ce que porte cet endroit.
+			var precise: String = inventory.heavy_text(value)
+			return precise if not precise.is_empty() else "Trop lourd ici : 2,5 kg par case de main, 5 kg à deux (plus lourd : à couper), 1 kg dans les poches."
 	return "Pas de place pour %s dans cette case." % Inventory.item_name(value).to_lower()
 
 # 0.0.8.66 : pourquoi une case ne sert pas (Survie).

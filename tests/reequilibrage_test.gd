@@ -55,6 +55,23 @@ func _run() -> void:
 	ui.cursor_item = {"objet": "caillou", "pile": [{"taille": 5}]}
 	ui._put_cursor("bar", Inventory.POCKETS[1])
 	check(ui.message.text.begins_with("Trop lourd"), "too heavy to swap into a pocket: says why (%s)" % ui.message.text)
+	# 0.0.8.78 : trop lourd : de combien, et ce que porte l'endroit (sac, mains), aussi en ramassant.
+	inv.wear_bag({"objet": "sac_filet", "lien": 1, "rangees": 10, "bretelle": 0, "poids": 90.0})
+	var limit: float = inv.bag_limit(0)
+	inv.put("bar", Inventory.BAG[0], {"objet": "caillou", "pile": [{"taille": 1, "poids": 1000.0}]})
+	ui.cursor_item = {"objet": "caillou", "pile": [{"taille": 1, "poids": limit}]}
+	ui._put_cursor("bar", Inventory.BAG[1])
+	var said: String = ui.message.text
+	check(said.contains("1,000 kg de trop") and said.contains("Ce sac porte " + Inventory.format_weight(limit) + " au plus") and said.contains("(déjà 1,000 kg)"), "too heavy for the bag: how much too heavy, what the bag carries, what it already holds (%s)" % said)
+	for index in Inventory.HANDS:
+		inv.put("bar", index, {})
+	ui.cursor_item = {"objet": "caillou", "pile": [{"taille": 1, "poids": 6000.0}]}
+	ui._put_cursor("bar", Inventory.HANDS[0])
+	said = ui.message.text
+	check(said.contains("6,000 kg) : 1,000 kg de trop") and said.contains("Les mains portent 5,000 kg au plus"), "too heavy for the hands: the same (%s)" % said)
+	said = world._refused_message("lourd", {"objet": "caillou", "pile": [{"taille": 1, "poids": 10000.0}]})
+	check(said.contains("10,00 kg") or said.contains("10,000 kg"), "picking up 10 kg: its weight (%s)" % said)
+	check(said.contains("5,000 kg de trop") or said.contains("5,00 kg de trop"), "picking up 10 kg: 5 kg too much, hands carry 5 kg (%s)" % said)
 	world.queue_free()
 	await frames(2)
 	print("RESULT: %d rebalancing checks, %d failures" % [checks, failures])

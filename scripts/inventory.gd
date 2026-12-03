@@ -1118,6 +1118,7 @@ func fit_count(area: String, index: int, value: Dictionary) -> int:
 		return count(value)
 	# 0.0.7.19 : objet après objet : poids, volume et nombre (mains), poids et volume (poches).
 	last_refusal = ""
+	heavy_at = []
 	var weight := stack_weight(there)
 	var volume := stack_volume(there)
 	var amount := count(there)
@@ -1145,9 +1146,56 @@ func fit_count(area: String, index: int, value: Dictionary) -> int:
 			why = "lourd"
 		if not why.is_empty():
 			last_refusal = why
+			heavy_at = [area, index, false] if why == "lourd" else []
 			break
 		fits += 1
 	return fits
+
+# --- 0.0.8.78 (demande de l'utilisateur) : trop lourd : dire de combien, et ce que porte l'endroit ---
+# heavy_at : la case du dernier refus pour le poids [zone, case, échange] ; heavy_text le dit : poids de l'objet, ce qui
+# est de trop, ce que porte l'endroit (mains, une main, poches, ce sac) et ce qu'il porte déjà.
+var heavy_at: Array = []
+
+func heavy_text(value: Dictionary) -> String:
+	if heavy_at.is_empty() or value.is_empty():
+		return ""
+	var area: String = heavy_at[0]
+	var index: int = heavy_at[1]
+	var already := 0.0 if bool(heavy_at[2]) else stack_weight(item(area, index))
+	var limit := 0.0
+	var rule := ""
+	if area == "bar" and index in HANDS:
+		var other := item("bar", HANDS[1] if index == HANDS[0] else HANDS[0])
+		if other.is_empty():
+			limit = HANDS_LIMIT
+			rule = "Les mains portent %s au plus à deux (plus lourd : à couper)"
+		elif needs_both_hands(other):
+			return "Trop lourd : l'autre main porte déjà %s, qui prend les deux mains." % item_name(other).to_lower()
+		else:
+			limit = TWO_HANDS
+			rule = "Une main porte %s au plus (l'autre main est prise)"
+	elif is_pocket(area, index):
+		limit = POCKETS_LIMIT
+		already += pockets_weight(index)
+		rule = "Les poches portent %s au plus"
+	elif bag_of(area, index) >= 0 and bag_worn(bag_of(area, index)):
+		limit = bag_limit(bag_of(area, index))
+		already += bag_weight(bag_of(area, index), index)
+		rule = "Ce sac porte %s au plus"
+	else:
+		return ""
+	return weight_text(value, already, limit, rule)
+
+# « Trop lourd (bûche, 10,00 kg) : 5,000 kg de trop. Ce sac porte 5,000 kg au plus (déjà 1,200 kg). »
+static func weight_text(value: Dictionary, already: float, limit: float, rule: String) -> String:
+	var weight := stack_weight(value)
+	var over := maxf(weight + already - limit, 0.0)
+	var what := "%d %s" % [count(value), plural_name(value)] if count(value) > 1 else item_name(value).to_lower()
+	var text := "Trop lourd (%s, %s) : %s de trop. " % [what, format_weight(weight), format_weight(over)]
+	text += rule % format_weight(limit)
+	if already > 0.5:
+		text += " (déjà %s)" % format_weight(already)
+	return text + "."
 
 # Ajoute ce qui tient de « value » dans la case (vide, ou du même type) ; rend ce qui reste.
 func _merge_into(area: String, index: int, value: Dictionary) -> Dictionary:
@@ -1185,6 +1233,7 @@ func put(area: String, index: int, value: Dictionary) -> Dictionary:
 	# Échange : l'objet doit tenir seul dans la case.
 	if mode == SURVIVAL and stack_weight(value) > room(area, index) + 0.001:
 		last_refusal = "lourd"
+		heavy_at = [area, index, true]
 		return value
 	_store()[area][index] = value.duplicate(true)
 	changed.emit()
