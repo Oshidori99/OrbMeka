@@ -48,7 +48,14 @@ func _run() -> void:
 			lengths[track] = stream.get_length()
 			files_ok = files_ok and stream.get_length() > 40.0 and stream.get_length() < 200.0
 	check(files_ok and GameMusic.TRACKS == ["accueil", "jour", "nuit", "grotte"], "four pieces of music: home, day, night, cave (%s s)" % str(lengths.values().map(func(value: float) -> int: return roundi(value))))
-	check(bytes > 1000000 and bytes <= 4000000, "light: %.1f MB in all (4 MB at most)" % (bytes / 1000000.0))
+	# 0.0.8.73 : plus de limite de 4 Mo (choix de l'utilisateur : ce n'était qu'une estimation) ; on évite seulement le gaspillage.
+	check(bytes > 1000000 and bytes <= 4000000, "the four first pieces stay light: %.1f MB" % (bytes / 1000000.0))
+	var day: Array = GameMusic.pieces("jour")
+	check(day == ["jour", "jour_2"] and GameMusic.pieces("nuit") == ["nuit"] and GameMusic.pieces("combat").is_empty(), "the day has two pieces, the others one")
+	var turner: Node = GameMusic.new()
+	var order := [turner._next_piece("jour"), turner._next_piece("jour"), turner._next_piece("jour"), turner._next_piece("nuit")]
+	turner.free()
+	check(order == ["jour", "jour_2", "jour", "nuit"], "the pieces of a moment take turns (%s)" % str(order))
 	check(not GameMusic.has("combat"), "an unknown piece: none")
 	# --- Le lecteur ---
 	var holder := Node.new()
