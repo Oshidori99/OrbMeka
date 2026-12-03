@@ -1,8 +1,18 @@
-# OrbMeka™ — prototype 0.0.8.76
+# OrbMeka™ — prototype 0.0.8.77
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
 
-## 0.0.8.76 — Sons des gestes
+## 0.0.8.77 — Sons de la nage et des grottes
+Publiée. Génération inchangée (version 34). Demandes de l'utilisateur.
+- **Nager** : une brasse à chaque mouvement (plus souvent en nageant vite). La tête passe sous l'eau : un « bloup » ; elle ressort : une petite éclaboussure. En sortant de l'eau, elle ruisselle.
+- **Sous l'eau** : les bruits (effets, ambiance) sont étouffés, la musique et les menus restent nets (choix de l'utilisateur) ; un grondement sourd tout autour et des bulles de temps en temps.
+- **Grottes** : de vraies gouttes enregistrées (avant : fabriquées par le jeu) et un souffle sourd tout autour qui monte plus on est enfermé, très bas sous la musique « grotte » (choix de l'utilisateur). L'écho reste.
+- **Mains** (« pas parfaitement faites », noté le 25.11) : le caillou tenu repose dans le creux de la main, les doigts autour (avant : centré sur la paume, sa moitié traversait la main et la cachait) ; un caillou allongé ne dépasse plus 15 cm. Image de la main (barre du bas, inventaire) : le pouce monte en biais, au lieu de sortir presque à l'horizontale au ras du poignet (refaite dans Blender).
+- **Sons** : 25 fichiers de plus, en CC0 (BigSoundBank ; OpenGameArt : rubberduck, BMacZero) ; crédits dans assets/sounds/CREDITS.txt, README « Cadre juridique » et Paramètres → Licences. Pas de respiration (ce serait une voix de personnage).
+
+Tests réussis : sons (39 vérifications), mains, bras, animations, crafting, smooth_terrain, nourriture_bois, licences, prototype, history_resume.
+À tester (à l'oreille, en jouant) : volume des brasses et du fond sous l'eau, l'étouffement, le fond de grotte avec et sans musique. Mains : dire si le « petit problème » noté était bien celui-là (sinon, me montrer ce qui cloche).
+
 Publiée. Génération inchangée (version 34). Demande de l'utilisateur.
 - **Poser, ramasser** : le son vient au moment où la main touche (geste « poser » ou « ramasser »), selon l'objet : pierre (cailloux, éclats, têtes, outils en pierre), bois (branches, bâtons, torche, archet), fibres et feuilles (bruissement discret), le reste (fruits…) un petit choc sourd. Poser du terrain aussi est calé sur le geste. Cueillir un fruit : la main cueille, les feuilles bruissent.
 - **Manger** : chaque bouchée croque. **Prendre, ranger** : un petit frottement quand la main arrive à la poche ou au sac.

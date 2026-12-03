@@ -220,6 +220,20 @@ whole_start = count + 1
 save("fendre", whole_start, trim(load("bsb_1588/1588.ogg"), 0.3), 0.2, 0.05)
 whole("assembler", [K + "impactWood_medium_003.ogg", K + "impactWood_medium_004.ogg"] + [K + "impactPlank_medium_%03d.ogg" % i for i in range(3)], 0.3, PUT, 0.06)
 
+# --- 0.0.8.77 : nage, sous l'eau, grottes ; BigSoundBank et OpenGameArt (« 40 CC0 water / splash / slime SFX »,
+# rubberduck : oga_eau40/x ; « Bubble Sound Effects », BMacZero : oga_bulles), tous en CC0 ---
+W = "oga_eau40/x/"
+whole("nage", [W + "splash_%02d.ogg" % i for i in (6, 9, 10, 14, 15)], 0.6, 0.13, 0.1)
+whole("plonger", ["bsb_3427/3427.ogg", "bsb_3428/3428.ogg"], 0.9, 0.16, 0.2)
+count = cut("emerger", "bsb_1529/1529.ogg", 1, 0.02, 0.6, 1.0, 0.14, 0.15, low_part=0.01)
+cut("emerger", "bsb_1530/1530.ogg", 1, 0.02, 0.6, 1.0, 0.14, 0.15, first_index=count + 1, low_part=0.01)
+whole("sortir_eau", [W + "splash_03.ogg", W + "splash_13.ogg"], 1.0, 0.1, 0.25)
+whole("bulles", ["oga_bulles/bubbles-single%d.wav" % i for i in (1, 2, 3)] + [W + "bubble_%02d.ogg" % i for i in (1, 2, 3)], 0.8, 0.12, 0.12)
+count = cut("goutte", "bsb_1384/1384.ogg", 4, 0.01, 0.35, 0.6, 0.14, 0.12, low_part=0.02)
+cut("goutte", "bsb_1385/1385.ogg", 2, 0.01, 0.35, 0.6, 0.14, 0.12, first_index=count + 1, low_part=0.02)
+loop("sous_eau", "bsb_3430/3430.ogg", 10.0, 8.0, 0.1)
+loop("grotte", "bsb_2135/2135.ogg", 10.0, 10.0, 0.08, 0.8)
+
 total = 0
 last = ""
 for name, index, seconds, size in made:

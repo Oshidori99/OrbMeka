@@ -627,6 +627,7 @@ func _update_day(delta: float) -> void:
 		day_time = DayNight.day_wrap(next)
 	_update_sky_open(delta)
 	_update_cave_sound(delta)
+	_update_water_sounds(delta)
 	_update_music(delta)
 	_update_moon()
 	apply_day_light()
@@ -1446,6 +1447,9 @@ func _update_underwater() -> void:
 	if now == underwater:
 		return
 	underwater = now
+	# 0.0.8.77 : la tête passe sous l'eau (plonger) ou en ressort (émerger).
+	if is_instance_valid(sounds) and is_instance_valid(player) and player.swimming:
+		play_sound("plonger" if underwater else "emerger", at, -6.0)
 	if not is_instance_valid(underwater_veil):
 		var layer := CanvasLayer.new()
 		layer.layer = -1
@@ -2164,6 +2168,48 @@ var sounds: Node
 func play_sound(sound: String, at: Vector3, volume_db: float = 0.0, delay: float = 0.0) -> void:
 	if is_instance_valid(sounds):
 		sounds.play(sound, at, volume_db, delay)
+
+# --- 0.0.8.77 (demande de l'utilisateur) : les sons de la nage et sous l'eau ---
+# Une brasse à chaque mouvement de nage (plus souvent en nageant vite) ; sortir de l'eau : elle ruisselle. Sous l'eau :
+# les effets et l'ambiance sont étouffés (la musique non), un grondement sourd tout autour, des bulles de temps en temps.
+const STROKE_EVERY := 0.95
+const STROKE_EVERY_FAST := 0.65
+const UNDERWATER_BED_GAIN := 0.45
+const BUBBLES_WAIT := Vector2(2.0, 5.0)
+var _stroke_wait := 0.3
+var _bubbles_wait := 1.5
+var _was_swimming := false
+var _out_wait := 0.0
+var _muffle := 0.0
+
+func _update_water_sounds(delta: float) -> void:
+	if not is_instance_valid(sounds) or not is_instance_valid(player):
+		return
+	var muffle := move_toward(_muffle, 1.0 if underwater else 0.0, delta * 4.0)
+	if muffle != _muffle:
+		_muffle = muffle
+		GameSounds.set_muffle(muffle)
+	sounds.set_bed("sous_eau", UNDERWATER_BED_GAIN if underwater else 0.0)
+	var swimming: bool = player.swimming
+	if swimming and Vector2(player.velocity.x, player.velocity.z).length() > 0.6:
+		_stroke_wait -= delta
+		if _stroke_wait <= 0.0:
+			_stroke_wait = STROKE_EVERY_FAST if player.running else STROKE_EVERY
+			play_sound("nage", player.global_position + Vector3.UP * 1.2, -7.0 if underwater else -3.0)
+	else:
+		_stroke_wait = minf(_stroke_wait, 0.25)
+	if underwater:
+		_bubbles_wait -= delta
+		if _bubbles_wait <= 0.0:
+			_bubbles_wait = randf_range(BUBBLES_WAIT.x, BUBBLES_WAIT.y)
+			play_sound("bulles", player.camera.global_position + Vector3.UP * 0.2, -10.0)
+	# Sortir de l'eau (à pied ou d'un bond) : elle ruisselle.
+	# Une fois toutes les 2 s au plus (au bord, on peut passer plusieurs fois de nager à marcher).
+	_out_wait = maxf(_out_wait - delta, 0.0)
+	if _was_swimming and not swimming and not underwater and _out_wait <= 0.0 and player.water_depth() < player.SWIM_DEPTH:
+		_out_wait = 2.0
+		play_sound("sortir_eau", player.global_position + Vector3.UP * 0.8, -6.0)
+	_was_swimming = swimming
 
 # --- 0.0.8.76 (demande de l'utilisateur) : les sons des gestes, au moment noté de chaque geste ---
 # Fabrication : le percuteur touche, l'éclat s'enfonce, un tour est serré… (crafting_ui.gd gesture_impact), entendu
@@ -9247,6 +9293,7 @@ func sky_visible_share(from: Vector3) -> float:
 const CAVE_ECHO_WET := 0.32
 const CAVE_DRIP_BELOW := 0.35
 const CAVE_DRIP_WAIT := Vector2(1.8, 6.0)
+const CAVE_BED_GAIN := 0.22
 static var _drip_stream: AudioStreamWAV
 var _cave_reverb: AudioEffectReverb
 var _drip_wait := 3.0
@@ -9264,6 +9311,10 @@ func _update_cave_sound(delta: float) -> void:
 		AudioServer.add_bus_effect(0, _cave_reverb)
 	_cave_reverb.wet = CAVE_ECHO_WET * enclosed
 	_cave_reverb.room_size = lerpf(0.45, 0.85, enclosed)
+	# 0.0.8.77 (demande de l'utilisateur) : un souffle sourd de grotte, tout autour, qui monte plus on est enfermé ; très
+	# bas, sous la musique « grotte » (on l'entend surtout quand elle se tait).
+	if is_instance_valid(sounds):
+		sounds.set_bed("grotte", CAVE_BED_GAIN * smoothstep(1.0 - CAVE_DRIP_BELOW, 1.0, enclosed))
 	if sky_open >= CAVE_DRIP_BELOW:
 		return
 	_drip_wait -= delta
@@ -9273,6 +9324,10 @@ func _update_cave_sound(delta: float) -> void:
 	_drip_sound(player.global_position + Vector3(randf_range(-5.0, 5.0), randf_range(0.5, 3.0), randf_range(-5.0, 5.0)))
 
 func _drip_sound(at: Vector3) -> void:
+	# 0.0.8.77 : de vraies gouttes enregistrées (game_sounds.gd « goutte »), sur le bus Ambiance.
+	if is_instance_valid(sounds):
+		sounds.play("goutte", at, randf_range(-14.0, -7.0), 0.0, "Ambiance")
+		return
 	if _drip_stream == null:
 		var rate := 22050
 		var data := PackedByteArray()
@@ -9301,6 +9356,7 @@ func _drip_sound(at: Vector3) -> void:
 	drip.play()
 
 func _exit_tree() -> void:
+	GameSounds.set_muffle(0.0)
 	if _cave_reverb != null:
 		for index in range(AudioServer.get_bus_effect_count(0) - 1, -1, -1):
 			if AudioServer.get_bus_effect(0, index) == _cave_reverb:

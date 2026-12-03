@@ -73,6 +73,14 @@ const MADE := {
 	"serrer_lien": {"s": 0.2, "montee": 0.03, "chute": 14.0, "grave": 700.0, "aigu": 3500.0, "glisse": [300.0, 420.0, 0.15], "force": 0.35},
 	"tresser": {"s": 0.25, "montee": 0.04, "chute": 12.0, "grave": 1200.0, "aigu": 5000.0, "grains": 6, "force": 0.3},
 	"assembler": {"s": 0.12, "montee": 0.001, "chute": 34.0, "grave": 500.0, "aigu": 4000.0, "choc": [220.0, 0.4], "note": [700.0, 0.2], "force": 0.5},
+	# 0.0.8.77 : nager (une brasse), plonger (la tête passe sous l'eau), émerger, sortir de l'eau (ruissellement), bulles
+	# sous l'eau, gouttes dans les grottes.
+	"nage": {"s": 0.45, "montee": 0.05, "chute": 8.0, "grave": 250.0, "aigu": 2600.0, "bulles": 3, "force": 0.45},
+	"plonger": {"s": 0.5, "montee": 0.01, "chute": 7.0, "grave": 150.0, "aigu": 1500.0, "bulles": 5, "force": 0.55},
+	"emerger": {"s": 0.45, "montee": 0.01, "chute": 8.0, "grave": 400.0, "aigu": 3600.0, "bulles": 3, "force": 0.5},
+	"sortir_eau": {"s": 0.8, "montee": 0.02, "chute": 4.5, "grave": 900.0, "aigu": 5000.0, "grains": 14, "force": 0.4},
+	"bulles": {"s": 0.5, "montee": 0.01, "chute": 6.0, "grave": 100.0, "aigu": 600.0, "bulles": 6, "force": 0.5},
+	"goutte": {"s": 0.22, "montee": 0.001, "chute": 30.0, "grave": 800.0, "aigu": 3000.0, "bulles": 1, "force": 0.45},
 }
 # 0.0.8.70 : sons en boucle (bus « Ambiance »), fabriqués quand il n'y a pas de fichier <nom>.ogg : durée (s), bruit
 # gardé entre « grave » et « aigu » (Hz), houle (variations lentes du volume : [nombre par boucle, part]), pétillements
@@ -82,6 +90,9 @@ const MADE_LOOPS := {
 	"torche_boucle": {"s": 4.0, "grave": 120.0, "aigu": 1100.0, "houle": [36, 0.3], "petille": 2.0, "force": 0.4},
 	"eau_riviere": {"s": 6.0, "grave": 350.0, "aigu": 5200.0, "houle": [5, 0.25], "clapote": 7.0, "force": 0.5},
 	"eau_lac": {"s": 8.0, "grave": 200.0, "aigu": 1600.0, "houle": [3, 0.7], "clapote": 1.2, "force": 0.4},
+	# 0.0.8.77 : autour de soi (set_bed) : sous l'eau (grondement sourd) et dans une grotte (souffle sourd).
+	"sous_eau": {"s": 6.0, "grave": 40.0, "aigu": 400.0, "houle": [3, 0.4], "clapote": 0.5, "force": 0.5},
+	"grotte": {"s": 8.0, "grave": 50.0, "aigu": 500.0, "houle": [2, 0.5], "force": 0.35},
 }
 const LOOP_VOICES := 3
 static var _streams := {}
@@ -314,7 +325,67 @@ func loop_count(sound: String) -> int:
 			count += 1
 	return count
 
+# --- 0.0.8.77 : sons tout autour de soi (sous l'eau, dans une grotte), sans position, bus « Ambiance » ---
+var _beds := {}
+
+# Ce son en boucle s'entend tout autour de soi à ce volume (0 : il s'éteint en douceur).
+func set_bed(sound: String, gain: float) -> void:
+	if not has_loop(sound):
+		return
+	if not _beds.has(sound):
+		if gain <= 0.0 or not is_inside_tree():
+			return
+		var voice := AudioStreamPlayer.new()
+		voice.bus = "Ambiance"
+		voice.stream = loop_stream(sound)
+		voice.volume_db = -60.0
+		voice.set_meta("gain", 0.0)
+		add_child(voice)
+		_beds[sound] = voice
+	(_beds[sound] as AudioStreamPlayer).set_meta("wanted", maxf(gain, 0.0))
+
+# Son volume voulu maintenant (pour les tests).
+func bed_gain(sound: String) -> float:
+	return float((_beds[sound] as AudioStreamPlayer).get_meta("wanted", 0.0)) if _beds.has(sound) else 0.0
+
+# Sous l'eau (amount 0 à 1) : les effets et l'ambiance sont étouffés (les aigus coupés) ; la musique et les menus non.
+const MUFFLE_BUSES := ["Effets", "Ambiance"]
+const MUFFLE_LOW_HZ := 650.0
+static var muffle := 0.0
+
+static func set_muffle(amount: float) -> void:
+	setup_buses()
+	muffle = clampf(amount, 0.0, 1.0)
+	for name: String in MUFFLE_BUSES:
+		var bus := AudioServer.get_bus_index(name)
+		var filter: AudioEffectLowPassFilter = null
+		for index in range(AudioServer.get_bus_effect_count(bus)):
+			if AudioServer.get_bus_effect(bus, index) is AudioEffectLowPassFilter:
+				filter = AudioServer.get_bus_effect(bus, index)
+		if filter == null:
+			if muffle <= 0.0:
+				continue
+			filter = AudioEffectLowPassFilter.new()
+			AudioServer.add_bus_effect(bus, filter)
+		filter.cutoff_hz = lerpf(20000.0, MUFFLE_LOW_HZ, pow(muffle, 0.5))
+		AudioServer.set_bus_effect_enabled(bus, _effect_index(bus, filter), muffle > 0.0)
+
+static func _effect_index(bus: int, effect: AudioEffect) -> int:
+	for index in range(AudioServer.get_bus_effect_count(bus)):
+		if AudioServer.get_bus_effect(bus, index) == effect:
+			return index
+	return 0
+
 func _process(delta: float) -> void:
+	for sound: String in _beds:
+		var bed: AudioStreamPlayer = _beds[sound]
+		var level := move_toward(float(bed.get_meta("gain", 0.0)), float(bed.get_meta("wanted", 0.0)), delta * 1.2)
+		bed.set_meta("gain", level)
+		bed.volume_db = linear_to_db(maxf(level, 0.001))
+		if level <= 0.0 and bed.playing:
+			bed.stop()
+		elif level > 0.0 and not bed.playing:
+			bed.play(randf() * maxf(bed.stream.get_length() - 0.1, 0.0) if bed.stream != null else 0.0)
 	# Les boucles montent et s'éteignent en douceur (jamais de coupure nette).
 	for sound: String in _loops:
 		for voice: AudioStreamPlayer3D in _loops[sound]:
@@ -397,18 +468,19 @@ func play_near(sound: String, volume_db: float = 0.0) -> void:
 
 # Joue un son là (at), un peu plus fort ou plus faible (volume_db), tout de suite ou après un délai (s) : un coup déclenché
 # par un clic s'entend au moment où l'outil touche.
-func play(sound: String, at: Vector3, volume_db: float = 0.0, delay: float = 0.0) -> void:
+# 0.0.8.77 : bus « Ambiance » pour les sons d'ambiance (gouttes des grottes).
+func play(sound: String, at: Vector3, volume_db: float = 0.0, delay: float = 0.0, bus: String = "Effets") -> void:
 	if not has(sound):
 		return
 	played.append(sound)
 	if played.size() > 60:
 		played.pop_front()
 	if delay > 0.0 and is_inside_tree():
-		get_tree().create_timer(delay).timeout.connect(_play_now.bind(sound, at, volume_db))
+		get_tree().create_timer(delay).timeout.connect(_play_now.bind(sound, at, volume_db, bus))
 	else:
-		_play_now(sound, at, volume_db)
+		_play_now(sound, at, volume_db, bus)
 
-func _play_now(sound: String, at: Vector3, volume_db: float) -> void:
+func _play_now(sound: String, at: Vector3, volume_db: float, bus: String = "Effets") -> void:
 	var list := variants(sound)
 	if list.is_empty() or _voices.is_empty() or not is_inside_tree():
 		return
@@ -426,5 +498,6 @@ func _play_now(sound: String, at: Vector3, volume_db: float) -> void:
 	voice.stream = list[randi() % list.size()]
 	voice.pitch_scale = randf_range(0.93, 1.08)
 	voice.volume_db = volume_db
+	voice.bus = bus
 	voice.global_position = at
 	voice.play()
