@@ -11,6 +11,8 @@ const SmoothTerrain = preload("res://scripts/smooth_terrain.gd")
 const CharacterModel = preload("res://scripts/character_model.gd")
 const CharacterRig = preload("res://scripts/character_rig.gd")
 const Settings = preload("res://scripts/user_settings.gd")
+const CraftingUI = preload("res://scripts/crafting_ui.gd")
+const Rules = preload("res://scripts/crafting_rules.gd")
 var checks := 0
 var failures := 0
 
@@ -80,7 +82,7 @@ func _run() -> void:
 			# Une boucle (<nom>.ogg, 0.0.8.70) : quelques secondes, d'une boucle connue.
 			files_ok = files_ok and stream != null and stream.get_length() >= 4.0 and stream.get_length() <= 10.0 and GameSounds.MADE_LOOPS.has(file.get_basename())
 	check(recorded.size() >= 17 and ["pas_herbe", "pas_pierre", "pas_eau", "coup_hache", "coup_pioche", "creuser_terre", "casser_pierre"].all(func(sound: String) -> bool: return recorded.has(sound)) and made_here.has("saut"), "%d sounds come from recordings, %d are made by the game (%s)" % [recorded.size(), made_here.size(), ", ".join(made_here)])
-	check(files_ok and files_count >= 80 and files_bytes < 1250000, "%d sound files (short clips and a few loops), light (%d KB in all)" % [files_count, files_bytes / 1024])
+	check(files_ok and files_count >= 80 and files_bytes < 1500000, "%d sound files (short clips and a few loops), light (%d KB in all)" % [files_count, files_bytes / 1024])
 	# --- Les pas au rythme des jambes ---
 	var model := CharacterModel.build("boy14", "light")
 	root.add_child(model)
@@ -216,6 +218,33 @@ func _run() -> void:
 	GameSounds.set_ui_volume(60.0)
 	world.play_ui("objet_prendre")
 	check(silent and is_equal_approx(GameSounds.ui_gain, 0.6) and world.sounds._ui_voices.any(func(voice: AudioStreamPlayer) -> bool: return voice.stream != null), "they follow the menu volume (0: silent)")
+	# --- 0.0.8.76 : les sons des gestes ---
+	var gestures := ["croquer", "ranger", "tailler", "fendre", "ecorcer", "casser_coque", "serrer_lien", "tresser", "assembler"]
+	check(gestures.all(func(sound: String) -> bool: return GameSounds.has(sound) and not GameSounds.variants(sound).is_empty()) and gestures.filter(func(sound: String) -> bool: return GameSounds.from_files(sound)).size() == 7 and not GameSounds.from_files("tailler"), "gestures have their sounds (%d, 7 recorded, knapping made by the game)" % gestures.size())
+	var every_action: bool = Rules.ACTIONS.all(func(name: String) -> bool: return not CraftingUI.impact_sound(name).is_empty() and GameSounds.has(str(CraftingUI.impact_sound(name)[0])))
+	check(every_action and CraftingUI.impact_sound("ecorcer", true)[0] == "casser_coque" and CraftingUI.impact_sound("ecorcer")[0] == "ecorcer" and CraftingUI.impact_sound("tailler")[0] == "tailler", "every crafting action has a sound (shelling: the shell cracks)")
+	world._prepare_crafting()
+	heard.clear()
+	for name: String in ["tailler", "fendre", "ficeler", "tresser"]:
+		world.crafting_ui.action = name
+		world.crafting_ui.gesture_impact.emit(name)
+	check(heard == ["tailler", "fendre", "serrer_lien", "tresser"] and world.sounds._near_voices.size() == GameSounds.NEAR_VOICES, "crafting: each noted moment is heard, close by (%s)" % str(heard))
+	world.crafting_ui.action = ""
+	heard.clear()
+	world.player.gesture_impact.emit("manger", "G")
+	world.player.gesture_impact.emit("prendre", "G")
+	world.player.gesture_impact.emit("coup_hache", "G")
+	check(heard == ["croquer", "ranger"], "a bite is heard, and the hand reaching a pocket (%s)" % str(heard))
+	var by_item := {"caillou_silex": "poser_pierre", "eclat_silex": "poser_pierre", "hache_pierre": "poser_pierre", "branche": "branche_tombe", "hache_a_ficeler": "branche_tombe", "fibre_lin": "feuilles", "pomme": "poser_terre"}
+	var items_ok := true
+	for id: String in by_item:
+		items_ok = items_ok and world.item_sound({"objet": id})[0] == by_item[id]
+	check(items_ok, "putting down or picking up sounds like the object (stone, wood, fibre, fruit)")
+	heard.clear()
+	world._grab_gesture({"objet": "caillou"}, here)
+	world.player.hand_view.place(0.0)
+	world._terrain_sound(true, SmoothTerrain.CLAY, here)
+	check(heard == ["poser_pierre", "poser_terre"] and world.player.hand_view.clock.active(), "picking up and placing: heard when the hand touches (%s)" % str(heard))
 	world.queue_free()
 	await frames(2)
 	print("RESULT: %d sounds checks, %d failures" % [checks, failures])
