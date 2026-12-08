@@ -5523,9 +5523,28 @@ func holding_flake() -> bool:
 			return true
 	return false
 
+# 0.0.8.81 (demande de l'utilisateur : en récoltant des fibres, l'éclat ne s'usait pas) : une plante ou une liane coupée
+# avec un éclat en main use cet éclat d'un usage (Survie), le plus usé de la pile d'abord ; usé : il disparaît.
+func _wear_flake() -> void:
+	if game_mode != Inventory.SURVIVAL:
+		return
+	for index in Inventory.HANDS:
+		var there := inventory.item("bar", index)
+		if there.is_empty() or not Inventory.is_blade(there.objet) or not there.has("pile") or there.pile.is_empty():
+			continue
+		var unit := 0
+		for at in range(there.pile.size()):
+			if Inventory.helper_left(Inventory.flat(there.objet, there.pile[at])) < Inventory.helper_left(Inventory.flat(there.objet, there.pile[unit])):
+				unit = at
+		var name := Inventory.item_name(there)
+		if inventory.wear_helper("bar", index, unit, 1).is_empty():
+			_notify("%s s'est émoussé : il ne coupe plus." % name)
+		return
+
 func harvest(target: Dictionary) -> bool:
 	if target.kind == "herbe":
 		return pull_grass(target.point)
+	_wear_flake()
 	var value := {}
 	if target.kind == "plante":
 		var plant: Dictionary = target.plant

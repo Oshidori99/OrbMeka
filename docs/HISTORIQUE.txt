@@ -3,7 +3,11 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Fabrication et survie » (0.0.8) ===
 
-0.0.8.80 — Nuit noire, sons des feuilles et de la récolte : la nuit, le ciel est noir et seule la lune éclaire, selon sa phase (peu jusqu'aux quartiers, bien à la pleine lune ; Web réglé comme le PC) ; on entend le feuillage en le traversant et en tombant dedans, et bien mieux la couronne d'un arbre qui tombe ; la récolte s'entend (les tiges à chaque coup de la main, l'arrachement, la liane) ; 20 sons de plus en CC0
+0.0.8.81 — Éclats usés en récoltant : récolter une plante ou une liane avec un éclat en main l'use d'un usage (Survie), le plus usé de la pile d'abord
+Génération du terrain : version 34 · Menus : version 17.
+Demande de l'utilisateur (l'éclat ne s'usait pas en récoltant des fibres).
+
+0.0.8.80 —Nuit noire, sons des feuilles et de la récolte : la nuit, le ciel est noir et seule la lune éclaire, selon sa phase (peu jusqu'aux quartiers, bien à la pleine lune ; Web réglé comme le PC) ; on entend le feuillage en le traversant et en tombant dedans, et bien mieux la couronne d'un arbre qui tombe ; la récolte s'entend (les tiges à chaque coup de la main, l'arrachement, la liane) ; 20 sons de plus en CC0
 Génération du terrain : version 34 · Menus : version 17.
 Demandes de l'utilisateur (nuit plus noire ; sons des feuilles des arbres ; sons de la récolte).
 

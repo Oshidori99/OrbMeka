@@ -116,6 +116,17 @@ func _run() -> void:
 	check(Fibers.HARVEST_SECONDS == 2.0 and Fibers.HARVEST_SECONDS_FLAKE == 1.0 and Fibers.GRASS_SECONDS == 0.6, "0.0.8.66: 2 s by hand, 1 s with a flake, 0.6 s for grass")
 	world.inventory.put("bar", 1, {"objet": "eclat_silex", "pile": [{"poids": 40.0}]})
 	check(world.holding_flake(), "a flake in a hand")
+	# 0.0.8.81 : récolter avec l'éclat l'use (le plus usé de la pile d'abord) ; usé, il disparaît.
+	world.inventory.put("bar", 1, {})
+	world.inventory.put("bar", 1, {"objet": "eclat_silex", "pile": [{"poids": 40.0}, {"poids": 40.0, "usure": 2}]})
+	world._wear_flake()
+	var lefts := []
+	for unit in world.inventory.item("bar", 1).pile:
+		lefts.append(Inventory.helper_left(Inventory.flat("eclat_silex", unit)))
+	lefts.sort()
+	check(lefts == [1, 40], "harvesting with a flake wears it (the most worn first): %s" % str(lefts))
+	world._wear_flake()
+	check(Inventory.count(world.inventory.item("bar", 1)) == 1, "a worn-out flake is gone")
 	world.inventory.put("bar", 1, {})
 	var nettle := {}
 	for x in range(-14, 15):
