@@ -17,13 +17,16 @@ func frames(count: int) -> void:
 	for index in range(count):
 		await process_frame
 
-func shot(world: Node3D, folder: String, name: String, minutes: float, day: int) -> void:
+func shot(world: Node3D, folder: String, name: String, minutes: float, day: int, ground := false) -> void:
 	world.day_count = day
 	world.day_time = minutes
 	world._update_day(0.0)
 	world.apply_day_sky()
 	var toward: Vector3 = world.sun_light.global_basis.z.normalized()
 	world.player.camera.look_at(world.player.camera.global_position + Vector3(toward.x, maxf(toward.y, 0.15), toward.z) * 10.0)
+	# 0.0.8.80 : le sol éclairé par la lune (dos à elle, regard un peu vers le bas).
+	if ground:
+		world.player.camera.look_at(world.player.camera.global_position + Vector3(-toward.x, -0.35, -toward.z) * 10.0)
 	await frames(40)
 	root.get_texture().get_image().save_png(folder.path_join(name + ".png"))
 	print("CAPTURE ", name, " lune ", DayNight.moon_name(DayNight.moon_phase(day, minutes, 28)))
@@ -41,6 +44,9 @@ func _run() -> void:
 	await shot(world, folder, "nuit_pleine_lune", 60.0, full)
 	await shot(world, folder, "nuit_croissant", 60.0, 0)
 	await shot(world, folder, "nuit_nouvelle_lune", 60.0, int(round((1.0 - DayNight.MOON_START) * 28.0)))
+	await shot(world, folder, "sol_pleine_lune", 60.0, full, true)
+	await shot(world, folder, "sol_quartier", 60.0, int(round((0.25 - DayNight.MOON_START) * 28.0)), true)
+	await shot(world, folder, "sol_nouvelle_lune", 60.0, int(round((1.0 - DayNight.MOON_START) * 28.0)), true)
 	await shot(world, folder, "jour", 720.0, 0)
 	for label in ["jour", "nuit"]:
 		world.day_time = 720.0 if label == "jour" else 60.0

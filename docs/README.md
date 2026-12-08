@@ -1,6 +1,16 @@
-# OrbMeka™ — prototype 0.0.8.79
+# OrbMeka™ — prototype 0.0.8.80
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
+
+## 0.0.8.80 — Nuit noire, sons des feuilles et de la récolte
+Publiée. Génération inchangée (version 34). Demandes de l'utilisateur.
+- **Nuit plus noire** : par nouvelle lune, le ciel est noir et rien n'éclaire (avant : un peu de lumière et un ciel bleu sombre). Seule la lune éclaire, selon sa phase : très peu en croissant, un peu aux quartiers, bien à la pleine lune (un peu plus qu'avant), le ciel alors bleu nuit. Ombres de la lune seulement autour de la pleine lune. Rendu Web : la lumière de la lune y est renforcée (mesuré sur captures : il était 5 fois plus sombre que le PC). Le réglage « Luminosité la nuit et sous terre » marche toujours.
+- **Feuillage des arbres** : dans la couronne d'un arbre debout, les feuilles froissent quand on bouge (plus vite, plus souvent) ; y tomber ou y sauter : un grand froissement. Un arbre qui tombe : sa couronne s'écrase bien plus fort (avant : trop faible sous le choc).
+- **Récolte** (R maintenu, arracher l'herbe et les plantes) : les tiges froissent à chaque petit coup de la main qui tire, puis un arrachement quand ça vient ; une liane : un son plus long.
+- 20 sons enregistrés de plus (CC0, Joseph Sardin, BigSoundBank), crédités (assets/sounds/CREDITS.txt, Licences).
+
+Tests réussis : tous les tests sur GitHub ([tests]) ; en local : sons (43 vérifications), jour_nuit (29), licences, fibers, plants, tree_fall, feu, musique, web_fixes, prototype, history_resume.
+À tester : une nuit de nouvelle lune et une de pleine lune (PC et Web) ; traverser un arbre en volant, sauter dans un arbre ; faire tomber un arbre ; récolter des fibres, une liane, arracher de l'herbe.
 
 ## 0.0.8.79 — Feu plus rapide, nager entre deux eaux, navette et éclats qui s'usent
 Publiée. Génération inchangée (version 34). Demandes de l'utilisateur.

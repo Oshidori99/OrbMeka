@@ -284,6 +284,37 @@ func _run() -> void:
 	world.sky_open = 1.0
 	world._update_cave_sound(0.1)
 	check(in_cave > 0.0 and in_cave <= 0.3 and world.sounds.bed_gain("grotte") == 0.0, "deep in a cave: a low hum all around (%.2f), none outside" % in_cave)
+	# --- 0.0.8.80 : feuillage des arbres et récolte ---
+	var leafy := ["feuillage", "chute_feuillage", "tirer_tiges", "arracher", "arracher_liane"]
+	check(leafy.all(func(sound: String) -> bool: return GameSounds.from_files(sound) and not GameSounds.variants(sound).is_empty()), "foliage and harvest have recorded sounds")
+	heard.clear()
+	world._tug_sound(0.38, 0.40)
+	world._tug_sound(0.10, 0.12)
+	world._pulled_sound()
+	world._pulled_sound(true)
+	check(heard == ["tirer_tiges", "arracher", "arracher_liane"], "harvest: stems rustle at each tug, then a pull (a vine: longer) (%s)" % str(heard))
+	var Trees = load("res://scripts/trees.gd")
+	var tree: StaticBody3D = Trees.tree_body(0, 4)
+	world.add_child(tree)
+	var spot: Vector3 = world.player.global_position + Vector3(30.0, 0.0, 30.0)
+	tree.global_position = spot
+	world.player.set_physics_process(false)
+	await frames(3)
+	var crown: Dictionary = world._tree_hit(tree, spot, Vector3.FORWARD, 0.0)
+	var inside: Vector3 = spot + Vector3(0.3, (float(crown.crown_from) + float(crown.length)) * 0.5, 0.0)
+	check(world.foliage_at(inside) and not world.foliage_at(spot + Vector3(float(crown.crown_radius) + 3.0, float(crown.crown_from), 0.0)), "inside a tree's crown: in the foliage; beside it: not")
+	heard.clear()
+	world.player.global_position = inside - Vector3.UP * 0.9
+	world.player.velocity = Vector3(0.0, -6.0, 0.0)
+	world.in_foliage = false
+	world._foliage_check = 0.0
+	world._foliage_big_wait = 0.0
+	world._update_foliage_sounds(0.05)
+	world.player.velocity = Vector3(2.5, 0.0, 0.0)
+	world._foliage_wait = 0.0
+	world._update_foliage_sounds(0.05)
+	check(heard == ["chute_feuillage", "feuillage"], "falling into the foliage: a big rustle; moving in it: leaves rustle (%s)" % str(heard))
+	tree.queue_free()
 	GameSounds.set_muffle(0.0)
 	world.queue_free()
 	await frames(2)

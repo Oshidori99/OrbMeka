@@ -81,6 +81,12 @@ const MADE := {
 	"sortir_eau": {"s": 0.8, "montee": 0.02, "chute": 4.5, "grave": 900.0, "aigu": 5000.0, "grains": 14, "force": 0.4},
 	"bulles": {"s": 0.5, "montee": 0.01, "chute": 6.0, "grave": 100.0, "aigu": 600.0, "bulles": 6, "force": 0.5},
 	"goutte": {"s": 0.22, "montee": 0.001, "chute": 30.0, "grave": 800.0, "aigu": 3000.0, "bulles": 1, "force": 0.45},
+	# 0.0.8.80 (#282, #284) : feuillage des arbres et récolte (enregistrés ; ceux-ci seulement si les fichiers manquent).
+	"feuillage": {"s": 0.5, "montee": 0.06, "chute": 6.0, "grave": 1500.0, "aigu": 7000.0, "grains": 14, "force": 0.35},
+	"chute_feuillage": {"s": 0.8, "montee": 0.02, "chute": 4.0, "grave": 1200.0, "aigu": 7000.0, "grains": 30, "force": 0.5},
+	"tirer_tiges": {"s": 0.3, "montee": 0.02, "chute": 10.0, "grave": 1800.0, "aigu": 6500.0, "grains": 8, "force": 0.3},
+	"arracher": {"s": 0.25, "montee": 0.005, "chute": 14.0, "grave": 900.0, "aigu": 5000.0, "grains": 10, "force": 0.45},
+	"arracher_liane": {"s": 0.6, "montee": 0.01, "chute": 6.0, "grave": 600.0, "aigu": 4500.0, "grains": 16, "force": 0.45},
 }
 # 0.0.8.70 : sons en boucle (bus « Ambiance »), fabriqués quand il n'y a pas de fichier <nom>.ogg : durée (s), bruit
 # gardé entre « grave » et « aigu » (Hz), houle (variations lentes du volume : [nombre par boucle, part]), pétillements

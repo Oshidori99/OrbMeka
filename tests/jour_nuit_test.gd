@@ -29,7 +29,7 @@ func _run() -> void:
 	check(DayNight.sun_height(855.0) > 60.0 and DayNight.sun_height(120.0) < -30.0, "high at mid-day (14:15), far below at night")
 	check(is_equal_approx(DayNight.daylight(720.0), 1.0) and is_equal_approx(DayNight.daylight(0.0), 0.0) and DayNight.daylight(390.0) > 0.3 and DayNight.daylight(390.0) < 0.7, "daylight: full by day, none at night, half at sunrise")
 	# 0.0.8.43 : la nuit est complète ; seulement un peu de lumière par pleine lune.
-	check(DayNight.light_share(0.0) < 0.15 and DayNight.ambient_share(0.0) < 0.15, "the night is dark (full moon: a little light)")
+	check(DayNight.light_share(0.0) < 0.2 and DayNight.ambient_share(0.0) < 0.15, "the night is dark (full moon: some light)")
 	var east: Vector3 = DayNight.light_rotation(400.0)
 	var west: Vector3 = DayNight.light_rotation(1310.0)
 	check(east.y > 80.0 and west.y < -80.0 and east.x < 0.0 and west.x < 0.0, "the sun goes from east to west, always above (the moon too)")
@@ -56,6 +56,9 @@ func _run() -> void:
 	check(DayNight.moon_light(0.0) < 0.01 and DayNight.moon_light(0.5) > 0.99 and DayNight.moon_name(0.5) == "Pleine lune" and DayNight.moon_name(0.0) == "Nouvelle lune", "moon phases: new moon dark, full moon lit")
 	check(is_equal_approx(DayNight.moon_phase(28, 0.0, 28), DayNight.moon_phase(0, 0.0, 28)) and is_equal_approx(DayNight.moon_phase(8, 0.0, 8), DayNight.moon_phase(0, 0.0, 8)) and not is_equal_approx(DayNight.moon_phase(14, 0.0, 28), DayNight.moon_phase(0, 0.0, 28)), "a full cycle every 28 days (or 8)")
 	check(DayNight.light_share(0.0, 0.0) < 0.03 and DayNight.ambient_share(0.0, 0.0) < 0.04 and DayNight.ambient_share(0.0, 1.0) > DayNight.ambient_share(0.0, 0.0) * 3.0, "a new-moon night is black; a full moon gives some light")
+	# 0.0.8.80 (#279) : seule la lune éclaire ; nouvelle lune : ciel noir ; un quartier éclaire bien moins que la pleine lune.
+	check(DayNight.light_share(0.0, 0.0) == 0.0 and DayNight.ambient_share(0.0, 0.0) < 0.01 and DayNight.sky_top(0.0, 0.0).v < 0.01 and DayNight.sky_horizon(0.0, 0.0).v < 0.02, "new moon: no direct light, black sky")
+	check(DayNight.light_share(0.0, 0.5) < DayNight.light_share(0.0, 1.0) * 0.25 and DayNight.light_share(0.0, 1.0) >= 0.15 and DayNight.sky_top(0.0, 1.0).v > DayNight.sky_top(0.0, 0.0).v, "a quarter moon gives little light, the full moon lights well (and blues the sky)")
 	var days_before: int = world.day_count
 	world.day_time = 1439.0
 	world._update_day(2.0)

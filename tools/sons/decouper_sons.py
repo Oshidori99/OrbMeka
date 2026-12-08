@@ -234,6 +234,14 @@ cut("goutte", "bsb_1385/1385.ogg", 2, 0.01, 0.35, 0.6, 0.14, 0.12, first_index=c
 loop("sous_eau", "bsb_3430/3430.ogg", 10.0, 8.0, 0.1)
 loop("grotte", "bsb_2135/2135.ogg", 10.0, 10.0, 0.08, 0.8)
 
+# 0.0.8.80 (#282, #284) : feuillage des arbres (le traverser, tomber dedans) et récolte (tirer les tiges, arracher, liane).
+cut("feuillage", "bsb_1816/1816.ogg", 5, 0.08, 0.55, 1.2, 0.13, 0.15, low_part=0.02)
+count = cut("chute_feuillage", "bsb_1843/1843.ogg", 2, 0.05, 0.85, 1.5, 0.2, 0.3, low_part=0.02)
+cut("chute_feuillage", "bsb_1844/1844.ogg", 1, 0.05, 0.85, 1.5, 0.2, 0.3, first_index=count + 1, low_part=0.02)
+cut("tirer_tiges", "bsb_0855/0855.ogg", 5, 0.04, 0.3, 0.6, 0.12, 0.08, low_part=0.02)
+cut("arracher", "bsb_0986/0986.ogg", 5, 0.02, 0.25, 0.6, 0.15, 0.06, skip_loudest=2)
+cut("arracher_liane", "bsb_0990/0990.ogg", 2, 0.03, 0.7, 1.5, 0.15, 0.2)
+
 total = 0
 last = ""
 for name, index, seconds, size in made:
