@@ -1,6 +1,13 @@
-# OrbMeka™ — prototype 0.0.8.80
+# OrbMeka™ — prototype 0.0.8.81
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
+
+## 0.0.8.81 — Éclats usés en récoltant
+Publiée. Génération inchangée (version 34). Demande de l'utilisateur.
+- En Survie, récolter une plante ou une liane avec un éclat en main l'use d'un usage (avant : il ne s'usait qu'en fabrication). Dans une pile d'éclats, le plus usé s'use d'abord ; usé, il disparaît avec un message. Pas d'usure pour l'herbe du sol ni en Créatif. Le carnet le dit.
+
+Tests réussis : fibers (37 vérifications), carnet, plants, prototype, history_resume, licences.
+À tester : récolter des fibres avec un éclat et regarder sa barre d'usure descendre.
 
 ## 0.0.8.80 — Nuit noire, sons des feuilles et de la récolte
 Publiée. Génération inchangée (version 34). Demandes de l'utilisateur.

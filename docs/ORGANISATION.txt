@@ -218,6 +218,7 @@ Ambiance). Main : first_person_hand.gd PALM_SINK (le caillou repose dans la paum
 Feu, nage, usure (0.0.8.79) : Fire.FIRE_LIGHT_SECONDS 3,5 s, world.gd fire_seconds rend 0 en Créatif ; player.gd SUBMERGED_HOLD
 (entre deux eaux) et SWIM_LOOK_PITCH ; Inventory.HELPER_USES, helper_left, wear_helper (navette, éclats) ;
 crafting_rules wear_helper, crafting_ui _wear ; écho des grottes sur les bus Effets et Ambiance (world.gd CAVE_ECHO_BUSES).
+Éclat usé en récoltant (0.0.8.81) : world.gd _wear_flake (appelé par harvest pour une plante ou une liane).
 Nuit, feuillage, récolte (0.0.8.80) : day_night.gd moon_strength (MOON_CURVE), ciel de nuit selon la lune (sky_top,
 sky_horizon) ; world.gd COMPAT_NIGHT_BOOST (Web), foliage_at et _update_foliage_sounds (couronne d'un arbre debout),
 _tug_sound et _pulled_sound (récolte) ; tools/capture_nuit.gd (captures du sol à la lune).
