@@ -1,6 +1,15 @@
-# OrbMeka™ — prototype 0.0.8.81
+# OrbMeka™ — prototype 0.0.8.82
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
+
+## 0.0.8.82 — Objets récupérés : la case en main d'abord
+Publiée. Génération inchangée (version 34). Demande de l'utilisateur.
+- Ce qu'on ramasse ou récolte va d'abord dans la case choisie de la barre (molette) ; la case choisie avec S + E ne sert que si celle-ci ne le prend pas (autre chose, pleine, trop lourd). Avant : la case S + E passait en premier.
+- Pendant S + E (puis la molette), une case avec une croix apparaît tout à gauche de la barre : « automatique » (oublier le choix), entourée en turquoise quand c'est le choix.
+- Automatique, ou case S + E pleine : ça va tout seul dans une place libre, n'importe où (poches, sac ; en Créatif la barre puis l'inventaire). Avant : refusé (« case choisie occupée ») si la barre avait encore une case vide. Si rien ne le prend, la vraie raison est dite (trop lourd, trop encombrant, plein).
+
+Tests réussis : recuperer, inventory, barre_sacs, mains, sac, inventory_more, fibers, bois, feuilles, feu, nourriture_bois, plantes_inventaire, tree_fall, crafting, carnet, prototype, history_resume, licences.
+À tester : S + E puis la molette (la croix à gauche, sur PC et Web) ; ramasser avec une main vide puis une main prise, avec et sans case S + E.
 
 ## 0.0.8.81 — Éclats usés en récoltant
 Publiée. Génération inchangée (version 34). Demande de l'utilisateur.

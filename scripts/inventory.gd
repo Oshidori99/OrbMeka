@@ -446,9 +446,10 @@ func carry_to(new_mode: String) -> Array:
 	return left
 
 # --- 0.0.8.62 (demande de l'utilisateur) : où vont les objets récupérés ---
-# Une case choisie (S + E puis la molette, ou une case de l'inventaire sous la souris) reçoit d'abord tout ce qu'on
-# récupère (ramasser, récupérer une poignée, récolter, la pierre cassée…) ; vide : automatique (la case en main, puis
-# l'autre main, les poches…). Une par mode de jeu, enregistrée (« rangement »).
+# Une case choisie (S + E puis la molette, ou une case de l'inventaire sous la souris) reçoit ce qu'on récupère
+# (ramasser, récupérer une poignée, récolter, la pierre cassée…) quand la case en main ne le prend pas (0.0.8.82 : avant,
+# elle passait en premier) ; vide : automatique (l'autre main, puis une place libre n'importe où). Une par mode de jeu,
+# enregistrée (« rangement »).
 var destination_missed := false
 var destination_reason := ""
 var destination_item := {}
@@ -1356,8 +1357,16 @@ func add_to_selected(value: Dictionary) -> Dictionary:
 	if wear_bag(value) >= 0:
 		return {"added": 1, "reason": ""}
 	var rest := value
-	# 0.0.8.62 (demande de l'utilisateur) : d'abord dans la case choisie pour ce qu'on récupère (S + E) ; pleine ou trop
-	# lourde : ailleurs, comme d'habitude (destination_missed : le jeu le dit).
+	# 0.0.8.82 (demande de l'utilisateur) : d'abord la case choisie dans la barre (molette) ; la case S + E seulement si
+	# celle-ci ne le prend pas (pleine, autre chose, trop lourd) ; puis, automatiquement, n'importe quelle place libre.
+	last_refusal = ""
+	rest = _merge_into("bar", selected(), rest)
+	# La raison dite si rien ne le prend : celle de la case en main (la plus parlante).
+	var held_refusal := last_refusal
+	if rest.is_empty():
+		return {"added": count(value), "reason": ""}
+	# 0.0.8.62 : la case choisie pour ce qu'on récupère (S + E) ; pleine ou trop lourde : ailleurs (destination_missed : le
+	# jeu le dit).
 	var target := destination()
 	if not target.is_empty():
 		var there_before := item(target[0], target[1])
@@ -1372,33 +1381,33 @@ func add_to_selected(value: Dictionary) -> Dictionary:
 		if destination_reason.is_empty():
 			destination_reason = "occupee" if not there_before.is_empty() and not same_kind(there_before, value) else "plein"
 		destination_item = value.duplicate(true)
-	rest = _merge_into("bar", selected(), rest)
 	# 0.0.7.10 (Survie) : case choisie pleine : dans l'autre main libre (la droite d'abord), qu'on voit le tenir.
 	if mode == SURVIVAL and not rest.is_empty():
 		for index in [HANDS[1], HANDS[0]]:
 			if not rest.is_empty() and index != selected() and index in bar_slots():
 				rest = _merge_into("bar", index, rest)
-	var bar_full := bar_slots().all(func(index): return not item("bar", index).is_empty())
-	if not rest.is_empty() and bar_full:
-		for pass_same in [true, false]:
-			for index in range(GRID_SIZE):
-				if rest.is_empty() or not usable("grid", index):
-					continue
-				var there := item("grid", index)
-				if pass_same == there.is_empty():
-					continue
-				rest = _merge_into("grid", index, rest)
+	# 0.0.8.82 (demande de l'utilisateur) : automatique : ailleurs, n'importe où (sur un même objet, puis une case libre :
+	# poches, sacs ; en Créatif la barre puis l'inventaire). Avant : refusé si la barre avait encore une case vide.
+	for pass_same in [true, false]:
+		for place in _places():
+			if rest.is_empty():
+				break
+			var there := item(place[0], place[1])
+			if pass_same == there.is_empty() or not usable(place[0], place[1]):
+				continue
+			rest = _merge_into(place[0], place[1], rest)
 	var added := count(value) - count(rest)
 	var reason := ""
 	if added < count(value):
 		var chosen := held()
 		var other := not chosen.is_empty() and not same_kind(chosen, value)
-		if other and not bar_full:
-			reason = "occupee"
-		elif other or mode == CREATIVE:
+		if mode == CREATIVE:
 			reason = "plein"
+		elif other:
+			# Case en main prise par autre chose : la raison des autres places (trop lourd…), sinon tout est plein.
+			reason = last_refusal if last_refusal in ["lourd", "encombrant", "nombre"] else "plein"
 		else:
-			reason = last_refusal if not last_refusal.is_empty() else "lourd"
+			reason = held_refusal if not held_refusal.is_empty() else (last_refusal if not last_refusal.is_empty() else "lourd")
 	return {"added": added, "reason": reason}
 
 # Retire des poignées de la case en main (poser une matière) ; illimité : rien ne change. Faux s'il n'y en a pas assez.

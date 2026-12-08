@@ -255,6 +255,34 @@ class Slot extends Control:
 
 # 0.0.7.29 (demande de l'utilisateur) : zone « Jeter » avec une croix, sous la barre à droite : cliquer dessus avec l'objet
 # tenu le jette (Créatif : il disparaît ; Survie : il tombe au sol devant soi). Lâcher l'objet hors de la fenêtre aussi.
+# 0.0.8.82 (demande de l'utilisateur) : pendant le choix de la case des objets récupérés (S + E puis la molette), une case
+# de plus tout à gauche de la barre, avec une croix : « automatique » (oublier le choix : une place libre, n'importe où).
+# Entourée en turquoise quand c'est le choix.
+class AutoCell extends Control:
+	var side := 52.0
+	var active := false:
+		set(value):
+			active = value
+			queue_redraw()
+
+	func _init(size_px: float, font_px: int) -> void:
+		side = size_px
+		custom_minimum_size = Vector2(side, side + font_px + 5.0)
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tooltip_text = "Automatique : les objets récupérés vont dans une place libre"
+
+	func _draw() -> void:
+		var rect := Rect2(Vector2.ZERO, Vector2(side, side))
+		draw_rect(rect, Color(SLOT_BACK, 0.6))
+		draw_rect(rect.grow(-0.5), Color(1, 1, 1, 0.2), false, 1.0)
+		var arm := side * 0.22
+		var center := rect.get_center()
+		var color := Color(1, 1, 1, 0.9)
+		draw_line(center - Vector2(arm, arm), center + Vector2(arm, arm), color, maxf(3.0, side * 0.07))
+		draw_line(center + Vector2(-arm, arm), center + Vector2(arm, -arm), color, maxf(3.0, side * 0.07))
+		if active:
+			draw_rect(rect.grow(-5.0), Slot.TARGET_COLOR, false, 2.5)
+
 class ThrowZone extends Control:
 	signal clicked
 	var font_px := 13
@@ -306,6 +334,7 @@ var text_scale := 1.0
 var hud_bar: HBoxContainer
 var hud_slots: Array = []
 var hud_gap: Control
+var hud_auto: AutoCell
 # 0.0.8.21 (#207) : espace entre les poches et les cases du sac (7 à 10) ; lignes du sac (en jeu et dans l'inventaire),
 # cases du deuxième sac (zone « sac »).
 var hud_bag_gap: Control
@@ -358,6 +387,12 @@ func setup(owner_inventory: RefCounted, scale: float) -> void:
 	inventory.changed.connect(refresh)
 	refresh()
 
+# 0.0.8.82 : la case « automatique » (croix) à gauche de la barre, seulement pendant le choix S + E.
+func show_destination_choice(on: bool) -> void:
+	if hud_auto != null:
+		hud_auto.visible = on
+		hud_auto.active = inventory.destination().is_empty()
+
 func is_open() -> bool:
 	return is_instance_valid(screen) and screen.visible
 
@@ -378,6 +413,10 @@ func _build_hud() -> void:
 	hud_bar.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	hud_bar.offset_bottom = -6
 	add_child(hud_bar)
+	hud_auto = AutoCell.new(roundf(HUD_SLOT * text_scale), _text_px())
+	hud_auto.name = "AutoCell"
+	hud_auto.visible = false
+	hud_bar.add_child(hud_auto)
 	for index in range(Inventory.BAR_SIZE):
 		var slot := Slot.new(roundf(HUD_SLOT * text_scale), true, _text_px())
 		slot.show_title = false
@@ -913,6 +952,8 @@ func refresh() -> void:
 		grid_slots[index].show_item(inventory.item("grid", index))
 	# 0.0.8.62 : la case où vont les objets récupérés (S + E).
 	var target: Array = inventory.destination()
+	if hud_auto != null:
+		hud_auto.active = target.is_empty()
 	for index in range(Inventory.BAR_SIZE):
 		for slot in [hud_slots[index], _creative_bar_slots.get(index), _survival_bar_slots.get(index)]:
 			if slot != null:

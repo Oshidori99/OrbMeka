@@ -48,6 +48,7 @@ func _run() -> void:
 	# La case choisie pour les objets récupérés : la vraie raison.
 	var target := bags()
 	target.set_destination("bar", Inventory.BAG[0])
+	target.put("bar", target.selected(), {"objet": "pomme", "pile": [{}]})
 	target.add_to_selected({"objet": "fibre_lin", "pile": [{}, {}]})
 	check(target.destination_missed and target.destination_refusal_text().contains("mailles"), "a bag case chosen for fibres: « %s »" % target.destination_refusal_text())
 	# Fabrication.

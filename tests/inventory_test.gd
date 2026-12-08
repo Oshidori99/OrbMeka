@@ -129,12 +129,20 @@ func _run() -> void:
 	check(world.ground.entries.size() == 1, "creative: stone pieces fall too")
 	var piece: Dictionary = world.ground.entries[0].item.duplicate()
 	check(piece.has("forme") and piece.has("rotation") and piece.poids == 125.0, "a piece on the ground has its own shape and turn")
-	world.pick_up({"collider": world.ground.bodies[0], "position": world.ground.entries[0].position})
-	check(world.ground.entries.size() == 1 and world.notice.contains("occupée"), "chosen slot taken by another item: refused, the piece stays")
 	world.inventory.select(3)
 	world.pick_up({"collider": world.ground.bodies[0], "position": world.ground.entries[0].position})
 	check(world.ground.entries.is_empty() and world.inventory.item("bar", 3) == {"objet": "eclat_calcaire", "pile": [Inventory.traits(piece)]}, "picked up into the chosen slot, with all its characteristics")
 	world.inventory.take("bar", 3)
+	# 0.0.8.82 (avant : refusé) : case en main prise par autre chose : automatiquement dans une place libre.
+	world.inventory.select(0)
+	world.drop_pieces("eclat_calcaire", 1, 125.0, world.player.global_position + Vector3.UP)
+	world.pick_up({"collider": world.ground.bodies[0], "position": world.ground.entries[0].position})
+	var free_at := -1
+	for index in range(Inventory.BAR_SIZE):
+		if world.inventory.item("bar", index).get("objet", "") == "eclat_calcaire":
+			free_at = index
+	check(world.ground.entries.is_empty() and free_at > 0 and world.inventory.item("bar", 0).objet == "terre", "chosen slot taken by another item: the piece goes to a free slot (%d)" % free_at)
+	world.inventory.take("bar", free_at)
 	# Barre pleine : dans une case libre de l'inventaire.
 	for index in range(10):
 		if world.inventory.item("bar", index).is_empty():
@@ -369,7 +377,10 @@ func _data_checks() -> void:
 	var too_much: Dictionary = mixed.add_to_selected({"objet": "caillou", "pile": [{"taille": 6}, {"taille": 6}]})
 	check(too_much.added == 0 and too_much.reason == "lourd", "5 kg in the hands at most: one more big stone is refused (too heavy)")
 	mixed.select(1)
-	check(mixed.two_handed() == 0 and mixed.add_to_selected({"objet": "sable", "nombre": 1}).added == 0 and absf(mixed.carry_factor() - 0.73) < 0.001, "carried with both hands: the other hand takes nothing, walking is slower (6 %% per kg: 27 %% for 4,5 kg)")
+	check(mixed.two_handed() == 0 and absf(mixed.carry_factor() - 0.73) < 0.001, "carried with both hands: walking is slower (6 %% per kg: 27 %% for 4,5 kg)")
+	# 0.0.8.82 : la main prise : le sable va dans une poche (automatique), jamais dans l'autre main.
+	check(mixed.add_to_selected({"objet": "sable", "nombre": 1}).added == 1 and mixed.item("bar", 1).is_empty() and mixed.item("bar", 2).get("objet") == "sable", "carried with both hands: the other hand takes nothing, the sand goes to a pocket")
+	mixed.remove("bar", 2, true)
 	var light := Inventory.new()
 	light.set_mode(Inventory.SURVIVAL)
 	check(is_equal_approx(light.carry_factor(), 1.0) and light.add_to_selected({"objet": "caillou", "pile": [{"taille": 4}]}).added == 1 and is_equal_approx(light.carry_factor(), 0.94), "empty hands: normal speed; 1 kg in the hands: 6 %% slower")
@@ -407,7 +418,9 @@ func _data_checks() -> void:
 	check(mixed.add_to_selected({"objet": "sable", "nombre": 1}).added == 1 and mixed.item("bar", 2).objet == "sable", "into the chosen pocket")
 	mixed.select(3)
 	mixed.put("bar", 3, {"objet": "noisette", "pile": [{}]})
-	check(mixed.add_to_selected({"objet": "sable", "nombre": 1}).reason == "occupee", "chosen slot taken, other slots free: refused (choose another)")
+	var elsewhere: Dictionary = mixed.add_to_selected({"objet": "sable", "nombre": 1})
+	# 0.0.8.82 : la case en main prise : on essaie ailleurs ; ici les poches sont pleines (0,5 L) : la vraie raison est dite.
+	check(elsewhere.added == 0 and elsewhere.reason == "encombrant" and mixed.item("bar", 3).objet == "noisette", "0.0.8.82: chosen slot taken, tried elsewhere: the pockets are full (too cumbersome), said so (%s)" % elsewhere.reason)
 	# Anciennes sauvegardes (0.0.7.3, 0.0.7.4) : cailloux et éclats avec « nombre » deviennent des piles.
 	var old := Inventory.new()
 	old.from_dict({"format": 2, "survie": {"barre": [{"objet": "caillou", "nombre": 2, "taille": 3}, {"objet": "eclat_pierre", "nombre": 1, "poids": 125.0}], "main": 0}})

@@ -32,10 +32,18 @@ func _run() -> void:
 	inv.cycle_destination(1)
 	inv.cycle_destination(1)
 	check(inv.destination() == ["bar", Inventory.POCKETS[0]] and inv.destination_name() == "poche 1", "the wheel goes: automatic, right hand 1, right hand 2, pocket 1 (%s)" % inv.destination_name())
+	# 0.0.8.82 : d'abord la case en main ; la case choisie seulement si celle-ci ne le prend pas.
+	var first: Dictionary = inv.add_to_selected({"objet": "pomme", "pile": [{}]})
+	check(first.added == 1 and inv.item("bar", Inventory.HANDS[0]).get("objet") == "pomme" and inv.item("bar", Inventory.POCKETS[0]).is_empty(), "0.0.8.82: the hand in use takes it first (the chosen pocket waits)")
 	var result: Dictionary = inv.add_to_selected({"objet": "caillou", "pile": [{"taille": 2}]})
-	check(result.added == 1 and Inventory.count(inv.item("bar", Inventory.POCKETS[0])) == 1 and inv.item("bar", Inventory.HANDS[0]).is_empty(), "a picked-up pebble goes to the chosen pocket, not the hand")
+	check(result.added == 1 and Inventory.count(inv.item("bar", Inventory.POCKETS[0])) == 1 and inv.item("bar", Inventory.HANDS[1]).is_empty(), "the hand holds something else: the pebble goes to the chosen pocket, not the other hand")
 	inv.add_to_selected({"objet": "caillou", "pile": [{"taille": 5}]})
-	check(inv.destination_missed and Inventory.count(inv.item("bar", Inventory.HANDS[0])) == 1, "too heavy for the pocket: it goes elsewhere (the hand), and the game says so")
+	check(inv.destination_missed and Inventory.count(inv.item("bar", Inventory.HANDS[1])) == 1, "too heavy for the pocket: it goes elsewhere (the other hand), and the game says so")
+	# Automatique : la case en main prise, l'autre main aussi : une place libre n'importe où (une poche).
+	inv.clear_destination()
+	var auto: Dictionary = inv.add_to_selected({"objet": "noisette", "pile": [{}]})
+	check(auto.added == 1 and Inventory.POCKETS.any(func(i): return inv.item("bar", i).get("objet") == "noisette"), "automatic: both hands taken, it goes to a free pocket")
+	inv.set_destination("bar", Inventory.POCKETS[0])
 	var saved := Inventory.new()
 	saved.from_dict(inv.to_dict())
 	saved.set_mode(Inventory.SURVIVAL)
@@ -53,6 +61,7 @@ func _run() -> void:
 		world.inventory._store().bar[index] = {}
 	world.inventory.select(0)
 	world.begin_destination()
+	check(world.inventory_ui.hud_auto.visible and world.inventory_ui.hud_bar.get_child(0) == world.inventory_ui.hud_auto and world.inventory_ui.hud_auto.active, "0.0.8.82: during S + E, a cross cell on the left of the bar (automatic, chosen)")
 	var selected_before: int = world.inventory.selected()
 	world.cycle_slot(1)
 	world.cycle_slot(1)
@@ -61,6 +70,7 @@ func _run() -> void:
 	await create_timer(2.3).timeout
 	world.cycle_slot(1)
 	check(world.inventory.destination() == ["bar", Inventory.POCKETS[0]] and world.inventory.selected() != selected_before, "2 s later the choice stays, the wheel chooses the item in hand again")
+	check(not world.inventory_ui.hud_auto.visible, "2 s later the cross cell goes away")
 	await frames(2)
 	check(world.inventory_ui.hud_slots[Inventory.POCKETS[0]].target and not world.inventory_ui.hud_slots[0].target, "the chosen pocket is framed in turquoise in the bar")
 	world.queue_free()
