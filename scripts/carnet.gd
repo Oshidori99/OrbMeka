@@ -47,7 +47,8 @@ const NODES := [
 	{"id": "tresser", "nom": "Ficelle", "branche": "droite", "rang": 1, "parent": "depart", "image": "menu:tresser", "touches": "O + F → Tresser", "objets": ["ficelle_ortie", "ficelle_lin", "ficelle_herbe"],
 		"details": "Tresser une ficelle : 3 fibres du même type (O + F → Tresser, clic gauche maintenu). Les fibres de lin donnent la ficelle la plus solide. Tresser des fibres d'ortie pique un peu."},
 	{"id": "eclat", "nom": "Éclat", "branche": "droite", "rang": 2, "parent": "tresser", "image": "menu:tailler", "touches": "O + F → Tailler", "objets": ["eclat_silex", "eclat_calcaire"],
-		"details": "Tailler un éclat tranchant : un caillou pour frapper dans une main, un silex ou un calcaire dans l'autre (O + F → Tailler, un clic par coup).\nAvec l'éclat en main, on récolte les fibres DEUX FOIS PLUS VITE (1 s au lieu de 2 s) et l'ortie pique moins : à faire avant les cordelettes du sac. Il sert aussi à fendre une branche."},
+		"details": "Tailler un éclat tranchant : un caillou pour frapper dans une main, un silex ou un calcaire dans l'autre (O + F → Tailler, un clic par coup).\nAvec l'éclat en main, on récolte les fibres DEUX FOIS PLUS VITE (1 s au lieu de 2 s) et l'ortie pique moins : à faire avant les cordelettes du sac. Il sert aussi à fendre une branche.
+Il s'use (Survie) : un usage pour chaque branche fendue, écorce enlevée ou ficelle tressée avec lui ; le silex tient 40 usages, le calcaire 20. Usé, il s'émousse et ne coupe plus."},
 		# 0.0.8.21 (#207, demandes de l'utilisateur) : l'éclat (récolte plus rapide), puis la cordelette, puis le sac en filet.
 		{"id": "cordelette", "nom": "Cordelette", "branche": "droite", "dessous": true, "parent": "eclat", "image": "objet:cordelette_lin", "touches": "O + F → Tresser", "objets": ["cordelette_ortie", "cordelette_lin", "cordelette_herbe"],
 			"details": "Une cordelette : 3 ficelles du même type tressées ensemble (O + F → Tresser, clic gauche maintenu) ; plus épaisse et solide qu'une ficelle. Il en faut 4 pour un sac en filet, soit 12 ficelles (36 fibres) : récoltez avec un éclat tranchant en main, c'est deux fois plus rapide."},
@@ -63,7 +64,7 @@ const NODES := [
 Une branche fine (1 à 2,5 cm, 15 à 40 cm) fendue devient une navette (sa case, juste en dessous)."},
 		# 0.0.8.36 (demande de l'utilisateur) : la navette, sa propre case, sous Fendre.
 		{"id": "navette", "nom": "Navette", "branche": "droite", "dessous": true, "parent": "fendre", "image": "objet:navette", "touches": "O + F → Fendre", "objets": ["navette"],
-			"details": "Une navette : une branche fine (1 à 2,5 cm d'épaisseur, 15 à 40 cm de long) fendue au bout (O + F → Fendre, avec un éclat). La ficelle s'enroule dessus.
+			"details": "Une navette : une branche fine (1 à 2,5 cm d'épaisseur, 15 à 40 cm de long) fendue au bout (O + F → Fendre, avec un éclat). La ficelle s'enroule dessus. Elle s'use (Survie) d'un tour à chaque tour de ficelage et se casse après 48 tours.
 Choisie pour Ficeler (dans la barre : mains, poches ou sac), on ficelle deux fois plus vite. Elle s'use un peu à chaque outil ficelé."},
 	{"id": "assembler", "nom": "Assembler", "branche": "droite", "rang": 5, "parent": "fendre", "image": "menu:assembler", "touches": "O + F → Assembler", "objets": ["hache_a_ficeler", "pioche_a_ficeler"],
 		"details": "Assembler : la tête dans la fente de la branche (O + F → Assembler, un clic). L'outil est à ficeler."},
@@ -80,7 +81,7 @@ NOURRIR LE FEU : un bâton, une bûche ou du charbon en main, visez le feu et fa
 	{"id": "archet", "nom": "Archet à feu", "branche": "droite", "rang": 3, "decalage": -2.0, "parent": "feu_monte", "image": "objet:archet", "touches": "O + F → Faire un archet à feu", "objets": ["archet"],
 		"details": "L'archet à feu (O + F) : une branche souple (1 à 3 cm, 40 cm à 1,2 m) et une cordelette. On enroule sa corde autour d'un bâton qu'on fait tourner vite sur une planchette : le frottement fait une braise."},
 	{"id": "feu", "nom": "Allumer le feu", "branche": "droite", "rang": 3, "decalage": -3.0, "parent": "archet", "image": "objet:feu_camp", "touches": "clic droit maintenu (archet en main)",
-		"details": "L'archet à feu en main, visez le feu de camp posé et maintenez le clic droit 7 s : le feu prend. Il éclaire autour de lui (14 m, plus qu'une torche simple) et s'éteint quand il n'a plus rien à brûler (nourrissez-le et rallumez-le)."},
+		"details": "L'archet à feu en main, visez le feu de camp posé et maintenez le clic droit 3,5 s : le feu prend (tout de suite en Créatif). Il éclaire autour de lui (14 m, plus qu'une torche simple) et s'éteint quand il n'a plus rien à brûler (nourrissez-le et rallumez-le)."},
 	{"id": "torche", "nom": "Torche", "branche": "droite", "rang": 3, "decalage": -4.0, "parent": "feu", "image": "objet:torche", "touches": "O + F → Faire une torche · clic droit sur le feu", "objets": ["torche", "torche_forte"],
 		"details": "Une torche (O + F → Faire une torche) : un bâton (2 à 5 cm, 30 cm à 1,2 m) et 3 fibres du même type pour la mèche. Allumez-la à un feu de camp allumé : visez-le, torche en main, clic droit maintenu 1 s.\nTorche : 10 minutes de lumière (8 m). Torche forte (avec de l'écorce de pin en plus) : 2 fois plus de lumière et 2 fois plus loin (16 m), mais 5 minutes. En temps réel, quelle que soit la durée de la journée. Finie, elle devient un bâton brûlé.
 Posée (clic droit) sur la terre, l'herbe ou le sable, elle se plante debout et éclaire autour d'elle ; un clic court ou R la reprend, allumée. Elle éclaire aussi dans l'autre main."},

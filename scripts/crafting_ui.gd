@@ -463,6 +463,21 @@ func _roles() -> Array:
 func _turn_seconds() -> float:
 	return Rules.turn_seconds(picks.has("navette_aide"))
 
+# 0.0.8.79 (#283) : la navette ou l'éclat choisi pour « role » s'use ; rend la phrase à ajouter s'il s'est cassé.
+func _wear(role: String, amount: int = 1) -> String:
+	if not picks.has(role):
+		return ""
+	var before: Dictionary = picks[role]
+	var after := Rules.wear_helper(inventory, before, amount)
+	if not after.is_empty():
+		picks[role] = after
+		return ""
+	picks.erase(role)
+	var text := "La navette s'est cassée." if before.value.get("objet", "") == "navette" else "%s s'est émoussé : il ne coupe plus." % Inventory.item_name(before.value)
+	if world.has_method("_impact_sound") and world.get("player") != null:
+		world._impact_sound(world.player.global_position)
+	return " " + text
+
 func _flake_chosen() -> bool:
 	return picks.has("eclat_aide")
 
@@ -797,6 +812,7 @@ func braid() -> bool:
 		return false
 	var cord := Rules.cord_for(choice.fibres)
 	world.give_crafted(cord)
+	var worn := _wear("eclat_aide")
 	made_shown = Inventory.flat(cord.objet, cord.pile[0])
 	var keep := Rules.choices(inventory, "fibres").filter(func(other): return other.get("fibres") == choice.fibres and other.get("creative", false) == choice.get("creative", false))
 	if keep.is_empty():
@@ -804,7 +820,7 @@ func braid() -> bool:
 	else:
 		picks.fibres = keep[0]
 	refresh()
-	status.text = "%s tressée (33 cm). %s" % [Inventory.item_name(cord), _hint()]
+	status.text = "%s tressée (33 cm). %s%s" % [Inventory.item_name(cord), _hint(), worn]
 	return true
 
 # --- 0.0.8.44 (#214, #209) : Faire une torche, Faire un archet à feu, Monter un feu (un clic chacun) ---
@@ -864,7 +880,7 @@ func make_bow() -> bool:
 	picks = {}
 	refresh()
 	_made(bow)
-	status.text = "Archet à feu prêt : posez un feu de camp, puis visez-le, clic droit maintenu (%d s) pour l'allumer." % roundi(Fire.FIRE_LIGHT_SECONDS)
+	status.text = "Archet à feu prêt : posez un feu de camp, puis visez-le, clic droit maintenu (%s s) pour l'allumer." % str(Fire.FIRE_LIGHT_SECONDS).replace(".", ",")
 	return true
 
 func make_fire() -> bool:
@@ -1071,6 +1087,7 @@ func bark() -> bool:
 	# 0.0.8.44 : l'écorce qui se détache (de pin : pour la torche forte) ; 0.0.8.65 : la coque ou les épluchures.
 	world.give_crafted(Rules.peel_piece(wood.value) if fruit else Rules.bark_piece(wood.value))
 	world.give_crafted(made)
+	var worn := _wear(tool_role) if tool_role == "eclat" else ""
 	if world.has_method("notebook_mark"):
 		world.notebook_mark("eplucher" if fruit else "ecorcer")
 	picks.erase("bois")
@@ -1092,6 +1109,7 @@ func bark() -> bool:
 		status.text = "%s (plus léger). %s" % [Inventory.item_name(one), _hint()]
 	else:
 		status.text = "%s : encore %d écorce%s à enlever. %s" % [Inventory.item_name(one), Inventory.bark_total(one) - Inventory.bark_removed(one), "s" if Inventory.bark_total(one) - Inventory.bark_removed(one) > 1 else "", _hint()]
+	status.text += worn
 	return true
 
 # Tailler : un coup. 0.0.8.75 : la pierre est dans la main gauche, le percuteur de la main droite la frappe ; des éclats
@@ -1244,12 +1262,13 @@ func split() -> bool:
 		return false
 	var made := Rules.split_result(stick.value)
 	world.give_crafted(made)
+	var worn := _wear("eclat")
 	picks.erase("manche")
 	if picks.has("eclat") and not Rules.still_there(inventory, picks.eclat):
 		picks.erase("eclat")
 	refresh()
 	_made(made)
-	status.text = "%s : prête à recevoir une tête. %s" % [Inventory.item_name(Inventory.flat(made.objet, made.pile[0])), _hint()]
+	status.text = "%s : prête à recevoir une tête. %s%s" % [Inventory.item_name(Inventory.flat(made.objet, made.pile[0])), _hint(), worn]
 	return true
 
 # Assembler : un clic ; la main droite glisse la tête dans la fente.
@@ -1359,10 +1378,11 @@ func finish_bind(turns: int) -> bool:
 			return false
 	var made := Rules.bind_result(tool.value, bind.bind, turns)
 	world.give_crafted(made)
+	var worn := _wear("navette_aide", turns)
 	picks = {}
 	refresh()
 	_made(made)
-	status.text = "%s ficelée (%d tours) !" % [Inventory.item_name(Inventory.flat(made.objet, made.pile[0])), turns]
+	status.text = "%s ficelée (%d tours) !%s" % [Inventory.item_name(Inventory.flat(made.objet, made.pile[0])), turns, worn]
 	return true
 
 # --- 0.0.8.21 (#207) : Nouer un sac en filet ---

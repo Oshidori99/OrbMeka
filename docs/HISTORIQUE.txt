@@ -3,6 +3,10 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Fabrication et survie » (0.0.8) ===
 
+0.0.8.79 — Feu plus rapide, nager entre deux eaux, navette et éclats qui s'usent : allumer un feu prend 3,5 s en Survie (avant 7 s), tout de suite en Créatif ; sous l'eau on reste à sa profondeur, le regard fait monter ou descendre au-delà de 35° ; la navette s'use à chaque tour de ficelage et se casse, les éclats s'émoussent (silex 40 usages, calcaire 20), usure dans les détails et barre sur l'image ; l'écho des grottes ne s'entend plus dans les menus
+Génération du terrain : version 34 · Menus : version 17.
+Demandes de l'utilisateur (feu instantané en Créatif ; nager entre deux eaux ; la navette et les éclats s'usent ; pas d'écho dans les menus).
+
 0.0.8.78 — Trop lourd, dit précisément : le poids de l'objet, ce qui est de trop et ce que porte l'endroit (ce sac, les mains, une main, les poches) avec ce qu'il porte déjà, dans l'inventaire comme en ramassant
 Génération du terrain : version 34 · Menus : version 17.
 Demande de l'utilisateur (« 10 kg, 5 kg de trop, le sac porte 5 kg »).

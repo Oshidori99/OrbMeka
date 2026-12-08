@@ -52,13 +52,33 @@ func _run() -> void:
 	var level: float = terrain.lake_level(lake)
 	world.update_terrain_view(true, Vector2i(floori(center.x / 8.0), floori(center.y / 8.0)))
 	world.finish_terrain()
-	# Lâché au fond du lac, sans rien toucher : on remonte et on flotte.
+	# 0.0.8.79 : lâché au fond du lac, sans rien toucher : on reste entre deux eaux (on ne remonte plus tout seul).
 	player.position = Vector3(center.x, terrain.ground_height(Vector2i(roundi(center.x / 0.5), roundi(center.y / 0.5))) + 0.2, center.y)
 	player.velocity = Vector3.ZERO
-	for index in range(300):
+	for index in range(120):
 		await physics_frame
 	var depth: float = player.water_depth()
 	check(player.swimming, "deep water: the player swims")
+	var deep_start := player.position.y
+	check(depth > player.FLOAT_DEPTH + player.SUBMERGED_HOLD, "test lake deep enough (%.2f m)" % depth)
+	for index in range(120):
+		await physics_frame
+	check(absf(player.position.y - deep_start) < 0.2, "under water, nothing pressed: stays at its depth (%.2f m)" % (player.position.y - deep_start))
+	# Regarder un peu vers le haut (15°) en avançant : on reste à sa profondeur.
+	player.set_physics_process(false)
+	player.camera.rotation.x = 0.26
+	deep_start = player.position.y
+	await swim(player, Vector2(0, -1), 0.0, 40)
+	check(absf(player.position.y - deep_start) < 0.2, "looking slightly up while swimming: no rise (%.2f m)" % (player.position.y - deep_start))
+	player.camera.rotation.x = 0.0
+	# Sauter maintenu : on remonte, puis on flotte à la surface.
+	for index in range(40):
+		await swim(player, Vector2.ZERO, 1.0, 1)
+		if player.water_depth() < player.FLOAT_DEPTH + 0.3:
+			break
+	await swim(player, Vector2.ZERO, 0.0, 180)
+	player.set_physics_process(true)
+	depth = player.water_depth()
 	check(absf(depth - player.FLOAT_DEPTH) < 0.12 and player.position.y + player.eye_height > level, "floats at the surface, eyes out of the water (feet %.2f m under)" % depth)
 	player.set_physics_process(false)
 	# Se baisser : plonger ; Sauter : remonter.

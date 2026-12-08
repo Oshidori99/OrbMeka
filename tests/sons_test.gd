@@ -259,8 +259,9 @@ func _run() -> void:
 				low = true
 		muffled = muffled and low == (name != "Musique")
 	GameSounds.set_muffle(0.0)
+	# 0.0.8.79 : l'écho des grottes est aussi sur Effets (plus sur Master) : seul le filtre compte.
 	var effects_bus := AudioServer.get_bus_index("Effets")
-	var clear := not range(AudioServer.get_bus_effect_count(effects_bus)).any(func(index: int) -> bool: return AudioServer.is_bus_effect_enabled(effects_bus, index))
+	var clear := not range(AudioServer.get_bus_effect_count(effects_bus)).any(func(index: int) -> bool: return AudioServer.get_bus_effect(effects_bus, index) is AudioEffectLowPassFilter and AudioServer.is_bus_effect_enabled(effects_bus, index))
 	check(muffled and clear, "under water, effects and ambience are muffled (music is not); back up: clear again")
 	heard.clear()
 	world.player.swimming = true

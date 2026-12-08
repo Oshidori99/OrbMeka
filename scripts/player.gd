@@ -820,7 +820,7 @@ func _place_in_hand(item: MeshInstance3D, value: Dictionary, tag: String = "D") 
 		item.transform.origin = Vector3(0.0, 0.06, -0.03)
 
 # 0.0.6.8 : nager. Eau plus haute que SWIM_DEPTH au-dessus des pieds (lacs, eau libre) : on nage. Sans rien toucher,
-# on remonte et on flotte, les yeux juste hors de l'eau (pieds à FLOAT_DEPTH sous la surface). Sauter maintenu : monter ;
+# près de la surface on remonte et on flotte (bien sous l'eau, on reste entre deux eaux depuis 0.0.8.79), les yeux juste hors de l'eau (pieds à FLOAT_DEPTH sous la surface). Sauter maintenu : monter ;
 # Se baisser maintenu : plonger ; avancer en regardant vers le bas plonge aussi, vers le haut fait remonter. Courir : nager vite.
 # Sauter à la surface contre une rive ou sur le fond : on sort de l'eau d'un bond. Dans l'eau peu profonde (WADE_DEPTH),
 # on marche moins vite ; une rivière emporte doucement vers l'aval.
@@ -833,6 +833,11 @@ const SWIM_RUN_SPEED := 4.2
 const SWIM_UP := 2.5
 const SWIM_DOWN := 2.5
 const SWIM_FLOAT_UP := 1.0
+# 0.0.8.79 (demande de l'utilisateur) : nager entre deux eaux. La tête bien sous l'eau (pieds plus bas que
+# FLOAT_DEPTH + SUBMERGED_HOLD), on reste à sa profondeur sans rien toucher ; seule la tête près de la surface
+# remonte et flotte. Le regard ne fait monter ou descendre qu'au-delà de SWIM_LOOK_PITCH (35°, avant 20°).
+const SUBMERGED_HOLD := 0.6
+const SWIM_LOOK_PITCH := 0.6
 const WATER_DRAG := 10.0
 const LEAP_FACTOR := 0.8
 var swimming := false
@@ -853,10 +858,12 @@ func step_swim(delta: float, direction: Vector2, stroke: float, depth: float, ju
 	# Avancer en regardant vers le bas (plus de 20°) : plonger ; vers le haut, sous l'eau : remonter.
 	var pitch := camera.rotation.x
 	var look := 0.0
-	if step.y < 0.0 and (pitch < -0.35 or (pitch > 0.35 and depth > FLOAT_DEPTH + 0.2)):
+	if step.y < 0.0 and (pitch < -SWIM_LOOK_PITCH or (pitch > SWIM_LOOK_PITCH and depth > FLOAT_DEPTH + 0.2)):
 		look = sin(pitch) * -step.y * speed
 		movement *= cos(pitch)
 	var target_y := clampf((depth - FLOAT_DEPTH) * 3.0, -2.0, SWIM_FLOAT_UP)
+	if depth > FLOAT_DEPTH + SUBMERGED_HOLD:
+		target_y = 0.0
 	if stroke > 0.0:
 		target_y = minf(SWIM_UP, (depth - FLOAT_DEPTH + 0.25) * 4.0)
 	elif stroke < 0.0:

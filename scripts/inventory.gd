@@ -1663,6 +1663,37 @@ static func tool_durability(value: Dictionary) -> int:
 static func tool_left(value: Dictionary) -> int:
 	return int(value.get("usure", tool_durability(value)))
 
+# 0.0.8.79 (#283, demande de l'utilisateur) : la navette et les éclats tranchants s'usent aussi (Survie seulement), comme la
+# hache et la pioche : la navette d'un tour de ficelage, un éclat d'un usage (fendre une branche, enlever une écorce,
+# éplucher, tresser une ficelle avec lui). Le silex tient plus longtemps que le calcaire ou la pierre. À 0, la navette se
+# casse et l'éclat s'émousse (il ne coupe plus : on le jette). « usure » : usages restants (« Usure » en haut des détails,
+# barre sur l'image comme pour les outils).
+const HELPER_USES := {"navette": 48, "eclat_silex": 40, "eclat_calcaire": 20, "eclat_pierre_sombre": 14, "eclat_pierre": 12}
+
+static func wears_out(value: Dictionary) -> bool:
+	return HELPER_USES.has(value.get("objet", ""))
+
+static func helper_uses(value: Dictionary) -> int:
+	return int(HELPER_USES.get(value.get("objet", ""), 0))
+
+static func helper_left(value: Dictionary) -> int:
+	return int(value.get("usure", helper_uses(value)))
+
+# Use de « amount » la navette ou l'éclat à (area, index, unit) : rend l'objet usé (à plat), ou {} s'il est cassé (enlevé).
+func wear_helper(area: String, index: int, unit: int, amount: int) -> Dictionary:
+	var there := item(area, index)
+	if not there.has("pile") or unit < 0 or unit >= there.pile.size() or not wears_out(there):
+		return {}
+	var kept := there.duplicate(true)
+	var left := helper_left(flat(kept.objet, kept.pile[unit])) - maxi(amount, 1)
+	if left > 0:
+		kept.pile[unit].usure = left
+		_store()[area][index] = kept
+		changed.emit()
+		return flat(kept.objet, kept.pile[unit])
+	take_unit(area, index, unit)
+	return {}
+
 # Vitesse d'un outil pour un travail (« bois », « pierre », « terre ») ; 1 : sans effet.
 static func tool_speed(value: Dictionary, work: String) -> float:
 	var base := float(TOOL_SPEEDS.get(value.get("objet", ""), {}).get(work, 1.0))
@@ -1828,6 +1859,9 @@ static func detail_lines(value: Dictionary) -> Array:
 		var tool := tool_lines(value)
 		var wear: Array = tool.filter(func(line): return str(line).begins_with("Usure"))
 		return lines + wear + tool.filter(func(line): return not str(line).begins_with("Usure")) + (["Poids : %s" % format_weight(instance_weight(id, value))] if instance_weight(id, value) > 0.0 else [])
+	# 0.0.8.79 (#283) : navette et éclats : l'usure en premier, sous le nom (pas en Créatif).
+	if wears_out(value) and current_mode != CREATIVE:
+		lines.append("Usure : %d %s restants sur %d" % [helper_left(value), "tours" if id == "navette" else "usages", helper_uses(value)])
 	# 0.0.8.21 (#207) : sac en filet : sa fabrication et ce qu'il porte.
 	if is_bag(value):
 		return lines + bag_lines(value) + ["Poids : %s" % format_weight(instance_weight(id, value))]

@@ -112,12 +112,17 @@ func _run() -> void:
 	world.sky_open = 0.0
 	world._update_cave_sound(0.1)
 	check(world._cave_reverb != null and world._cave_reverb.wet > 0.2, "echo in a closed cave")
+	# 0.0.8.79 : l'écho sur les sons du jeu (Effets, Ambiance), jamais sur le bus principal (menus, voix, musique).
+	var echoes := func(bus_name: String) -> int:
+		var bus := AudioServer.get_bus_index(bus_name)
+		var found := 0
+		for index in range(AudioServer.get_bus_effect_count(bus)):
+			if AudioServer.get_bus_effect(bus, index) is AudioEffectReverb:
+				found += 1
+		return found
+	check(echoes.call("Effets") == 1 and echoes.call("Ambiance") == 1 and echoes.call("Master") == 0 and echoes.call("Musique") == 0, "the cave echo is on game sounds only, never on menus, voices or music")
 	world.queue_free()
 	await frames(2)
-	var left := 0
-	for index in range(AudioServer.get_bus_effect_count(0)):
-		if AudioServer.get_bus_effect(0, index) is AudioEffectReverb:
-			left += 1
-	check(left == 0, "the echo is removed when leaving the game")
+	check(echoes.call("Effets") + echoes.call("Ambiance") + echoes.call("Master") == 0, "the echo is removed when leaving the game")
 	print("RESULT: %d food and wood checks, %d failures" % [checks, failures])
 	quit(0 if failures == 0 else 1)

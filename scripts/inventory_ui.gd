@@ -136,6 +136,15 @@ class Slot extends Control:
 				var bar := Rect2(Vector2(3.0, 3.0), Vector2(width - 6.0 - (more_rect().size.x + 3.0 if more else 0.0), maxf(3.0, side * 0.07)))
 				draw_rect(bar, Color(0, 0, 0, 0.55))
 				draw_rect(Rect2(bar.position, Vector2(bar.size.x * share, bar.size.y)), wear_color(share))
+			# 0.0.8.79 (#283) : navette et éclats tranchants, même barre (seulement une fois entamés).
+			elif Inventory.wears_out(item) and Inventory.current_mode != Inventory.CREATIVE and item.has("pile") and item.pile.any(func(unit): return unit.has("usure")):
+				# Le plus usé de la pile.
+				var share := 1.0
+				for unit: Dictionary in Inventory.units(item):
+					share = minf(share, clampf(float(Inventory.helper_left(unit)) / maxf(Inventory.helper_uses(item), 1.0), 0.0, 1.0))
+				var bar := Rect2(Vector2(3.0, 3.0), Vector2(width - 6.0 - (more_rect().size.x + 3.0 if more else 0.0), maxf(3.0, side * 0.07)))
+				draw_rect(bar, Color(0, 0, 0, 0.55))
+				draw_rect(Rect2(bar.position, Vector2(bar.size.x * share, bar.size.y)), wear_color(share))
 			# 0.0.8.48 (#262) : usure d'un sac porté, même barre.
 			elif Inventory.is_bag(item) and item.has("solidite") and Inventory.current_mode != Inventory.CREATIVE:
 				var share := clampf(Inventory.bag_solidity(item) / 100.0, 0.0, 1.0)
