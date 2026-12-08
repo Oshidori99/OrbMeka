@@ -152,6 +152,10 @@ func drive(name: String, time: float, first: float, period: float) -> void:
 	_repeat = 0.0
 	_follow()
 
+# 0.0.8.84 : le monde arrête de mener le geste tout de suite (l'élan du lancer, relâché) : un coup peut suivre.
+func let_go() -> void:
+	_drive_left = 0.0
+
 func _struck_at(time: float) -> int:
 	return 0 if time < _first - 0.00001 else int(floor((time - _first) / _period + 0.00001)) + 1
 

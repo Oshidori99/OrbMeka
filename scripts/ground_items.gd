@@ -167,11 +167,30 @@ func add_seeded(value: Dictionary, position: Vector3, column: Vector2i) -> void:
 	_add_body(entries.size() - 1)
 	_dirty = true
 
+# 0.0.8.84 : un objet posé exactement là (l'épieu lancé, planté) : sans chute ni écart.
+func add_at(value: Dictionary, position: Vector3) -> int:
+	var item := value.duplicate(true)
+	item.erase("graine")
+	item.erase("nombre")
+	if not item.has("forme"):
+		item.forme = rng.randi_range(1, 7)
+	if not item.has("rotation"):
+		item.rotation = rng.randf_range(0.0, TAU)
+	entries.append({"item": item, "position": position})
+	var index := entries.size() - 1
+	_add_body(index)
+	_dirty = true
+	changed.emit()
+	return index
+
 # 0.0.8.29 : le sol a changé sous cet objet (creusé, retombé, posé) : il est reposé dessus. Vrai s'il a bougé.
 func rest_again(index: int, ground_y: float) -> bool:
 	if index < 0 or index >= entries.size() or index >= bodies.size():
 		return false
 	var entry: Dictionary = entries[index]
+	# 0.0.8.84 : un épieu planté dans un tronc tient au tronc, pas au sol (world.gd _step_stuck_spears).
+	if int(entry.item.get("plantee", 0)) == 2:
+		return false
 	var height := ground_y + lift(entry.item)
 	var lowered := absf(float(entry.position.y) - height) >= 0.02
 	if lowered:
@@ -306,9 +325,10 @@ static func size_of(value: Dictionary) -> float:
 const PLANT_DEPTH := 0.12
 
 static func lift(value: Dictionary) -> float:
-	# 0.0.8.65 : torche plantée : debout, enfoncée de PLANT_DEPTH.
-	if int(value.get("plantee", 0)) == 1:
-		return float(value.get("longueur", 0.55)) * 0.5 - PLANT_DEPTH
+	# 0.0.8.65 : torche plantée : debout, enfoncée de PLANT_DEPTH. 0.0.8.84 : épieu planté penché (penche) : le bout
+	# enfoncé est le plus bas.
+	if int(value.get("plantee", 0)) > 0:
+		return (float(value.get("longueur", 0.55)) * 0.5 - PLANT_DEPTH) * absf(cos(float(value.get("penche", 0.0))))
 	if _kind(value) == "caillou":
 		return Rocks.pebble_lift(clampi(int(value.get("taille", 3)), 1, 7), clampi(int(value.get("forme", 1)), 1, 7)) * (1.0 - 0.2 * int(value.get("coups", 0)))
 	if _kind(value) in ["outil_brut", "outil_pierre"]:
@@ -329,8 +349,8 @@ static func _basis(value: Dictionary) -> Basis:
 		return turn * Basis(Vector3.RIGHT, PI * 0.5)
 	if _kind(value) == "bois":
 		var thick := size_of(value)
-		if int(value.get("plantee", 0)) == 1:
-			return turn * Basis.from_scale(Vector3(thick, float(value.get("longueur", 1.0)), thick))
+		if int(value.get("plantee", 0)) > 0:
+			return turn * Basis(Vector3.RIGHT, float(value.get("penche", 0.0))) * Basis.from_scale(Vector3(thick, float(value.get("longueur", 1.0)), thick))
 		return turn * Basis(Vector3.RIGHT, PI * 0.5) * Basis.from_scale(Vector3(thick, float(value.get("longueur", 1.0)), thick))
 	var scale := size_of(value) * (0.5 if _kind(value) == "fruit" else 1.0)
 	return turn.scaled(Vector3.ONE * scale)
@@ -636,7 +656,7 @@ func _wood_pose(entry: Dictionary) -> Vector2:
 
 # Place d'un objet : couché sur la pente, son centre à « lift » au-dessus du sol, le long de la pente.
 func place_of(entry: Dictionary, basis: Basis) -> Transform3D:
-	if int(entry.item.get("plantee", 0)) == 1:
+	if int(entry.item.get("plantee", 0)) > 0:
 		return Transform3D(basis, entry.position)
 	if _kind(entry.item) == "bois" and ground_at.is_valid():
 		var pose := _wood_pose(entry)
@@ -666,9 +686,10 @@ func _add_body(index: int) -> void:
 		var thick := maxf(size_of(entry.item), AIM_RADIUS * 1.5)
 		stick.size = Vector3(thick, thick, float(entry.item.get("longueur", 1.0)))
 		shape.shape = stick
-		# 0.0.8.65 : torche plantée : la boîte debout.
-		if int(entry.item.get("plantee", 0)) == 1:
+		# 0.0.8.65 : torche plantée : la boîte debout. 0.0.8.84 : épieu planté : penchée comme lui.
+		if int(entry.item.get("plantee", 0)) > 0:
 			stick.size = Vector3(thick, float(entry.item.get("longueur", 1.0)), thick)
+			shape.basis = Basis(Vector3.RIGHT, float(entry.item.get("penche", 0.0)))
 		body.rotation.y = float(entry.item.get("rotation", 0.0))
 	elif _kind(entry.item) in ["outil_brut", "outil_pierre"]:
 		# 0.0.8.9 (bug signalé par l'utilisateur : on prenait autre chose que ce qu'on visait) : outil : une boîte le long

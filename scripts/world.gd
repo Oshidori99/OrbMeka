@@ -5256,10 +5256,11 @@ func pick_up(hit: Dictionary) -> bool:
 		if twig_spot != Vector3.INF:
 			twig = twig.duplicate(true)
 			twig.objet = "tronc" if float(twig.get("epaisseur", 0.0)) >= 4.0 else "branche"
-		# 0.0.8.65 : une torche plantée se reprend comme elle est (allumée ou non), plus plantée.
+		# 0.0.8.65 : une torche plantée se reprend comme elle est (allumée ou non), plus plantée (0.0.8.84 : l'épieu aussi).
 		if twig.has("plantee"):
 			twig = twig.duplicate(true)
 			twig.erase("plantee")
+			twig.erase("penche")
 		value = Inventory.single(twig)
 		value.erase("graine")
 		var result := inventory.add_to_selected(value)
@@ -6729,6 +6730,9 @@ func hold_use() -> String:
 	var fire := fire_use()
 	if not fire.is_empty():
 		return fire
+	# 0.0.8.84 : l'épieu en main (mode Poser) : clic droit maintenu puis relâché : il est lancé (Survie et Créatif).
+	if throw_ready():
+		return "lancer"
 	if not survival():
 		return ""
 	var held := inventory.held()
@@ -6769,7 +6773,8 @@ func eat_press() -> bool:
 		eat_time = -1.0
 		return true
 	eat_chain = false
-	if hold_use().is_empty():
+	_press_use = hold_use()
+	if _press_use.is_empty():
 		if is_instance_valid(player) and player.brush == EAT_BRUSH:
 			_notify("Rien à manger en main." if survival() else "On mange seulement en Survie.")
 			return true
@@ -6783,8 +6788,13 @@ func eat_release(hit: Dictionary) -> void:
 	if eat_time < 0.0:
 		return
 	var quick: bool = eat_time < EAT_TAP and not eat_chain and player.brush != EAT_BRUSH
+	var charged := eat_time
 	eat_time = -1.0
 	eat_chain = false
+	# 0.0.8.84 : l'épieu chargé (clic droit maintenu) part au relâchement ; un clic court le pose, comme avant.
+	if not quick and _press_use == "lancer" and throw_ready():
+		throw_spear(throw_power(charged))
+		return
 	if quick:
 		# Clic court : l'action du mode (Poser : l'objet est posé ; Aplanir, Lisser : le geste).
 		if player.brush == 0:
@@ -6805,6 +6815,14 @@ func step_eat(delta: float, holding: bool) -> bool:
 		return false
 	eat_time += delta
 	if eat_time < EAT_TAP and not eat_chain:
+		return false
+	# 0.0.8.84 : l'élan : le bras recule l'épieu (plus on tient, plus il ira loin) ; il part au relâchement (eat_release).
+	if use == "lancer":
+		if _press_use != "lancer":
+			return false
+		var power := throw_power(eat_time)
+		show_ring(power)
+		player.swing("lancer_epieu", power * THROW_FULL, THROW_FULL + 0.2, 1.0)
 		return false
 	if use == "manger" and health.full():
 		_notify("Vie pleine : pas besoin de manger.")
@@ -7593,6 +7611,7 @@ func _process(delta: float) -> void:
 	# Sauvegarde régulière (petits fichiers, seulement les zones modifiées : pas de saccade).
 	played_since_save += delta
 	_step_regrow(delta)
+	_step_stuck_spears(delta)
 	_step_notebook()
 	autosave_time += delta
 	if _save_due(delta):
@@ -9663,6 +9682,120 @@ func do_fire_use(use: String) -> bool:
 	inventory_unsaved = true
 	objects_dirty = true
 	return true
+
+# --- 0.0.8.84 (demande de l'utilisateur) : lancer l'épieu ---
+# Clic droit maintenu (l'épieu en main, mode Poser) : l'élan, plus fort en tenant plus longtemps (THROW_FULL) ; relâché,
+# l'épieu part (thrown_spear.gd), tombe avec la gravité et se plante dans la terre, le sable, l'herbe ou un tronc debout ;
+# sur la pierre, un rocher ou s'il arrive trop à plat, il tombe. On le reprend avec R. Chaque lancer l'use d'un usage
+# (Survie) ; usé, sa pointe casse : il reste une branche. Enregistré (objets.json : plantee 1 au sol, 2 dans un tronc).
+const ThrownSpear = preload("res://scripts/thrown_spear.gd")
+const THROW_FULL := 1.0
+const THROW_SPEED_MIN := 8.0
+const THROW_SPEED_MAX := 22.0
+# En dessous de cette vitesse, ou trop à plat (cosinus entre sa course et la surface), il ne se plante pas.
+const STICK_SPEED := 6.0
+const STICK_ANGLE := 0.3
+var _press_use := ""
+var _stuck_wait := 0.0
+var flying_spears: Array = []
+
+func throw_ready() -> bool:
+	return is_instance_valid(player) and player.brush == 0 and inventory.held().get("objet", "") == "epieu"
+
+# Force du lancer (0 à 1) selon le temps du clic droit maintenu.
+func throw_power(held_time: float) -> float:
+	return clampf((held_time - EAT_TAP) / THROW_FULL, 0.0, 1.0)
+
+func throw_spear(power: float) -> bool:
+	if not is_instance_valid(player):
+		return false
+	var spear := inventory.pop_held()
+	if spear.get("objet", "") != "epieu":
+		return false
+	if survival():
+		spear.usure = Inventory.helper_left(spear) - 1
+	inventory_unsaved = true
+	var basis: Basis = player.camera.global_basis
+	var forward := -basis.z
+	var start: Vector3 = player.camera.global_position + forward * 0.45 + basis.x * 0.12 - basis.y * 0.04
+	var speed := lerpf(THROW_SPEED_MIN, THROW_SPEED_MAX, power)
+	var flight: Node3D = ThrownSpear.new()
+	flight.name = "EpieuLance"
+	add_child(flight)
+	flight.launch(spear, start, forward * speed + player.velocity * 0.5, [player.get_rid()])
+	flight.landed.connect(spear_landed)
+	flying_spears.append(flight)
+	if is_instance_valid(player.hand_view):
+		player.hand_view.clock.let_go()
+		player.hand_view.strike("lancer_epieu", 0.0)
+	play_sound("lancer", start, -4.0 + 4.0 * power)
+	notebook_mark("lancer")
+	return true
+
+# L'épieu arrive (hit : ce qu'il touche ; vide : perdu dans le vide, posé là où il est). dir : sa course (unitaire).
+func spear_landed(flight: Node3D, value: Dictionary, hit: Dictionary, dir: Vector3, speed: float) -> void:
+	flying_spears.erase(flight)
+	if not is_instance_valid(ground):
+		return
+	var spear := value.duplicate(true)
+	var worn := survival() and Inventory.helper_left(spear) <= 0
+	if worn:
+		# La pointe casse : il reste une branche (un peu plus courte).
+		spear = {"objet": "branche", "essence": int(spear.get("essence", 1)), "epaisseur": float(spear.get("epaisseur", 3.0)), "fin": float(spear.get("fin", 2.4)), "longueur": float(spear.get("longueur", 1.6)) * 0.9, "poids": float(spear.get("poids", 600.0)) * 0.9, "age": int(spear.get("age", 3)), "souplesse": int(spear.get("souplesse", 3))}
+	var point: Vector3 = hit.get("position", flight.global_position)
+	var collider: Object = hit.get("collider")
+	var stuck := 0
+	if not worn and is_instance_valid(collider) and speed >= STICK_SPEED and dir.dot(-Vector3(hit.get("normal", Vector3.UP))) >= STICK_ANGLE:
+		if collider.is_in_group("trees") and not _tree_is_lying(collider):
+			stuck = 2
+		elif collider.is_in_group("ground") or collider.is_in_group("blocks"):
+			var kind := ground_kind_under(point + Vector3.UP * 0.25)
+			if not kind in SmoothTerrain.ROCKS and kind != SmoothTerrain.MOTHER_ROCK:
+				stuck = 1
+	var length := float(spear.get("longueur", 1.6))
+	if stuck > 0:
+		var tip := point + dir * GroundItems.PLANT_DEPTH
+		spear.plantee = stuck
+		spear.penche = acos(clampf(dir.y, -1.0, 1.0))
+		spear.rotation = atan2(dir.x, dir.z)
+		ground.add_at(spear, tip - dir * length * 0.5)
+		play_sound("epieu_plante", point, -2.0)
+	else:
+		# Il tombe, couché dans le sens de sa course.
+		spear.rotation = atan2(dir.x, dir.z)
+		var stone: bool = is_instance_valid(collider) and (collider.is_in_group("rocks") or collider.is_in_group("pebbles") or ((collider.is_in_group("ground") or collider.is_in_group("blocks")) and (ground_kind_under(point + Vector3.UP * 0.25) in SmoothTerrain.ROCKS or ground_kind_under(point + Vector3.UP * 0.25) == SmoothTerrain.MOTHER_ROCK)))
+		ground.drop(spear, point + Vector3.UP * 0.1, point - Vector3(dir.x, 0.0, dir.z).normalized() * length * 0.3, _rest_height, 0.05)
+		play_sound("epieu_pierre" if stone else "poser_terre", point, -2.0 if stone else -6.0)
+	if worn:
+		_notify("L'épieu s'est usé : sa pointe a cassé, il reste une branche.")
+	objects_dirty = true
+
+# Un épieu planté dans un tronc tombe si l'arbre n'est plus là (coupé, tombé) ; vérifié chaque seconde.
+func _step_stuck_spears(delta: float) -> void:
+	_stuck_wait -= delta
+	if _stuck_wait > 0.0 or not is_instance_valid(ground):
+		return
+	_stuck_wait = 1.0
+	var space := get_world_3d().direct_space_state
+	for index in range(ground.entries.size() - 1, -1, -1):
+		var entry: Dictionary = ground.entries[index]
+		if int(entry.item.get("plantee", 0)) != 2:
+			continue
+		var penche := float(entry.item.get("penche", PI * 0.5))
+		var turn := float(entry.item.get("rotation", 0.0))
+		var dir := Vector3(sin(penche) * sin(turn), cos(penche), sin(penche) * cos(turn))
+		var tip: Vector3 = entry.position + dir * float(entry.item.get("longueur", 1.6)) * 0.5
+		var query := PhysicsRayQueryParameters3D.create(tip - dir * 0.3, tip + dir * 0.05)
+		query.exclude = [ground.bodies[index].get_rid()] if index < ground.bodies.size() and is_instance_valid(ground.bodies[index]) else []
+		var hit := space.intersect_ray(query)
+		if not hit.is_empty() and is_instance_valid(hit.get("collider")) and hit.collider.is_in_group("trees") and not _tree_is_lying(hit.collider):
+			continue
+		ground.remove(index, false)
+		var spear: Dictionary = entry.item.duplicate(true)
+		spear.erase("plantee")
+		spear.erase("penche")
+		ground.drop(spear, entry.position, entry.position, _rest_height, 0.1)
+		objects_dirty = true
 
 # 0.0.8.83 (demande de l'utilisateur) : un coup d'épieu ou de gourdin dans le vide : le souffle de l'arme au moment du
 # coup (player.gd _break_once). Pas encore de dégâts : les entités viendront plus tard.
