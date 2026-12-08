@@ -111,6 +111,10 @@ En main, clic gauche : un coup d'estoc (pas encore de dégâts : les entités vi
 	{"id": "gourdin", "nom": "Gourdin", "branche": "droite", "rang": 4, "decalage": -2.0, "parent": "epieu", "image": "objet:gourdin", "touches": "O + F → Faire un gourdin · clic gauche", "objets": ["gourdin"],
 		"details": "Faire un gourdin (O + F) : une branche épaisse ou une petite bûche (4 à 10 cm, 40 cm à 1 m) et un éclat tranchant, clic gauche maintenu 3 s : l'éclat écorce la poignée (il perd 1 usage).
 En main, clic gauche : un grand coup par-dessus l'épaule (pas encore de dégâts)."},
+	# 0.0.8.84 (demande de l'utilisateur) : lancer l'épieu.
+	{"id": "lancer", "nom": "Lancer l'épieu", "branche": "droite", "rang": 5, "decalage": -2.0, "parent": "epieu", "image": "objet:epieu", "touches": "clic droit maintenu puis relâché (épieu en main)",
+		"details": "L'épieu en main (mode Poser), maintenez le clic droit : le bras prend son élan (1 s pour la pleine force) ; relâchez : il part. Il retombe avec la gravité et se plante dans la terre, le sable, l'herbe ou un tronc debout ; sur la pierre, ou s'il arrive trop à plat, il tombe. Reprenez-le avec R.
+Chaque lancer l'use d'un usage (30, 60 s'il est durci au feu) ; usé, sa pointe casse et il reste une branche. Un clic court le pose, comme avant."},
 ]
 
 var done: Dictionary = {}

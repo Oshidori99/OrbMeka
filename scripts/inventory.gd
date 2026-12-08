@@ -108,8 +108,9 @@ const INSTANCE_FIELDS := {"taille": TYPE_INT, "poids": TYPE_FLOAT, "forme": TYPE
 	"durci": TYPE_INT,
 	# 0.0.8.65 : écorces déjà enlevées d'un bois en partie écorcé (ecorce = 1 : toutes).
 	"ecorcage": TYPE_INT,
-	# 0.0.8.65 : torche plantée debout au sol (seulement au sol).
-	"plantee": TYPE_INT,
+	# 0.0.8.65 : torche plantée debout au sol (seulement au sol). 0.0.8.84 : épieu lancé planté dans le sol (1) ou dans
+	# un tronc (2), « penche » : son inclinaison (radians depuis la verticale, sa pointe en bas au-delà de PI / 2).
+	"plantee": TYPE_INT, "penche": TYPE_FLOAT,
 	# 0.0.8.44 : torche ou feu allumé (1), minutes de jeu qu'il brûle encore ; bâton brûlé (une torche finie).
 	"allume": TYPE_INT, "brule": TYPE_FLOAT, "brulee": TYPE_INT,
 	# 0.0.8.48 : solidité d'un sac porté, en % (absent : neuf, 100).

@@ -1,6 +1,15 @@
-# OrbMeka™ — prototype 0.0.8.83
+# OrbMeka™ — prototype 0.0.8.84
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
+
+## 0.0.8.84 — Lancer l'épieu
+Publiée. Génération inchangée (version 34). Demande de l'utilisateur.
+- L'épieu en main (mode Poser) : clic droit maintenu, le bras prend son élan (l'anneau montre la force, pleine en 1 s) ; relâché, l'épieu part (8 à 22 m/s) et retombe avec la gravité, pointe devant. Un clic court le pose, comme avant.
+- Il se plante, penché comme il est arrivé, dans la terre, le sable, l'herbe ou un tronc debout ; sur la pierre, un rocher, ou s'il arrive trop à plat ou trop lentement, il tombe et reste couché. Un épieu planté dans un arbre coupé ou tombé tombe aussi. On le reprend avec R ; il est enregistré avec le monde.
+- Chaque lancer l'use d'un usage en Survie (30, 60 durci au feu) ; usé, sa pointe casse : il reste une branche. Sons : le lancer, la pointe qui se plante, le choc sur la pierre. Carnet de route : « Lancer l'épieu ».
+
+Tests réussis : armes (37 vérifications), carnet, crafting, feu, inventory, inventory_more, gravite, world_save, sticks, tree_fall, recuperer, animations, views, mains, menu, prototype, history_resume, licences.
+À tester : lancer à pleine force et à petite force, dans la terre, un tronc, sur la pierre ; le reprendre avec R.
 
 ## 0.0.8.83 — Épieu et gourdin
 Publiée. Génération inchangée (version 34). Demande de l'utilisateur (premières armes, de la préhistoire).
