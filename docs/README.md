@@ -1,6 +1,16 @@
-# OrbMeka™ — prototype 0.0.8.78
+# OrbMeka™ — prototype 0.0.8.79
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
+
+## 0.0.8.79 — Feu plus rapide, nager entre deux eaux, navette et éclats qui s'usent
+Publiée. Génération inchangée (version 34). Demandes de l'utilisateur.
+- **Feu** : l'archet à feu allume le feu de camp en 3,5 s en Survie (avant 7 s) ; en Créatif, tout de suite (une torche aussi).
+- **Nager entre deux eaux** : la tête bien sous l'eau, on reste à sa profondeur sans rien toucher (avant : on remontait toujours) ; près de la surface, on flotte comme avant. Le regard ne fait monter ou descendre en avançant qu'au-delà de 35° (avant 20°) ; Sauter et Se baisser montent et descendent toujours.
+- **Usure de la navette et des éclats** (Survie) : la navette perd un tour à chaque tour de ficelage et se casse après 48 tours ; un éclat tranchant perd un usage à chaque branche fendue, écorce enlevée, fruit épluché ou ficelle tressée avec lui ; usé, il s'émousse (il ne coupe plus). Silex 40 usages, calcaire 20. « Usure » en haut des détails et barre sur l'image, comme la hache et la pioche ; rien ne s'use en Créatif. Le carnet le dit.
+- **Grottes** : l'écho ne s'entend plus dans les menus (il est sur les bruits du jeu, plus sur tout le son).
+
+Tests réussis : reequilibrage (18 vérifications), swim (16), sons, nourriture_bois, crafting, carnet, inventory_more, feu, fiche_outil, tools, licences, prototype, history_resume.
+À tester : allumer un feu en Créatif et en Survie ; plonger puis s'arrêter sous l'eau ; ficeler 6 outils avec la même navette ; fendre et écorcer jusqu'à émousser un éclat ; ouvrir un menu dans une grotte.
 
 ## 0.0.8.78 — Trop lourd, dit précisément
 Publiée. Génération inchangée (version 34). Demande de l'utilisateur.
@@ -10,6 +20,7 @@ Publiée. Génération inchangée (version 34). Demande de l'utilisateur.
 Tests réussis : reequilibrage (10 vérifications), sac, barre_sacs, inventory, mains, crafting, crouch, licences, prototype, history_resume.
 À tester : glisser un objet lourd sur une case du sac, des mains, des poches ; ramasser une grosse bûche.
 
+## 0.0.8.77 — Sons de la nage et des grottes
 Publiée. Génération inchangée (version 34). Demandes de l'utilisateur.
 - **Nager** : une brasse à chaque mouvement (plus souvent en nageant vite). La tête passe sous l'eau : un « bloup » ; elle ressort : une petite éclaboussure. En sortant de l'eau, elle ruisselle.
 - **Sous l'eau** : les bruits (effets, ambiance) sont étouffés, la musique et les menus restent nets (choix de l'utilisateur) ; un grondement sourd tout autour et des bulles de temps en temps.

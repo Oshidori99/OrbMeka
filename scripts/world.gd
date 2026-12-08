@@ -6704,7 +6704,7 @@ func step_eat(delta: float, holding: bool) -> bool:
 	# 0.0.8.3 : chaque fruit sa durée (noisette plus rapide).
 	if use in ["allumer", "allumer_torche", "nourrir"]:
 		var needed := fire_seconds(use)
-		show_ring(eat_time / needed)
+		show_ring(eat_time / needed if needed > 0.0 else 1.0)
 		if eat_time < needed:
 			return false
 		eat_time = -1.0
@@ -9303,6 +9303,7 @@ const CAVE_DRIP_WAIT := Vector2(1.8, 6.0)
 const CAVE_BED_GAIN := 0.22
 static var _drip_stream: AudioStreamWAV
 var _cave_reverb: AudioEffectReverb
+const CAVE_ECHO_BUSES := ["Effets", "Ambiance"]
 var _drip_wait := 3.0
 
 func _update_cave_sound(delta: float) -> void:
@@ -9315,7 +9316,11 @@ func _update_cave_sound(delta: float) -> void:
 		_cave_reverb.damping = 0.35
 		_cave_reverb.predelay_msec = 60.0
 		_cave_reverb.dry = 1.0
-		AudioServer.add_bus_effect(0, _cave_reverb)
+		# 0.0.8.79 (demande de l'utilisateur) : l'écho seulement sur les sons du jeu (bus Effets et Ambiance), plus sur le
+		# bus principal : les menus (pause…), les voix des personnages et la musique ne résonnent plus.
+		GameSounds.setup_buses()
+		for bus_name: String in CAVE_ECHO_BUSES:
+			AudioServer.add_bus_effect(AudioServer.get_bus_index(bus_name), _cave_reverb)
 	_cave_reverb.wet = CAVE_ECHO_WET * enclosed
 	_cave_reverb.room_size = lerpf(0.45, 0.85, enclosed)
 	# 0.0.8.77 (demande de l'utilisateur) : un souffle sourd de grotte, tout autour, qui monte plus on est enfermé ; très
@@ -9365,9 +9370,11 @@ func _drip_sound(at: Vector3) -> void:
 func _exit_tree() -> void:
 	GameSounds.set_muffle(0.0)
 	if _cave_reverb != null:
-		for index in range(AudioServer.get_bus_effect_count(0) - 1, -1, -1):
-			if AudioServer.get_bus_effect(0, index) == _cave_reverb:
-				AudioServer.remove_bus_effect(0, index)
+		for bus_name: String in CAVE_ECHO_BUSES:
+			var bus := AudioServer.get_bus_index(bus_name)
+			for index in range(AudioServer.get_bus_effect_count(bus) - 1, -1, -1):
+				if AudioServer.get_bus_effect(bus, index) == _cave_reverb:
+					AudioServer.remove_bus_effect(bus, index)
 		_cave_reverb = null
 const CAVE_DARKEN_SECONDS := 5.5
 const CAVE_BRIGHTEN_SECONDS := 2.0
@@ -9477,6 +9484,9 @@ func fire_use() -> String:
 	return ""
 
 func fire_seconds(use: String) -> float:
+	# 0.0.8.79 (demande de l'utilisateur) : en Créatif, un feu (ou une torche au feu) s'allume tout de suite.
+	if game_mode == Inventory.CREATIVE and use in ["allumer", "allumer_torche"]:
+		return 0.0
 	match use:
 		"allumer":
 			return Fire.FIRE_LIGHT_SECONDS

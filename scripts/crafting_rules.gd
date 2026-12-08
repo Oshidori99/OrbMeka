@@ -116,6 +116,21 @@ static func _fits(role: String, value: Dictionary) -> bool:
 		return KNAP_STONES.has(value.get("objet", "")) and int(value.get("taille", 0)) in FLAKE_SIZES
 	return KNAP_STONES.has(value.get("objet", "")) and int(value.get("taille", 0)) in KNAP_SIZES
 
+# 0.0.8.79 (#283) : use la navette ou l'éclat choisi ; rend le choix à jour, ou {} s'il s'est cassé (émoussé).
+# Créatif (ou objet du catalogue) : rien ne s'use.
+static func wear_helper(inventory: Inventory, choice: Dictionary, amount: int = 1) -> Dictionary:
+	if choice.is_empty() or choice.get("creative", false) or inventory.mode != Inventory.SURVIVAL or not Inventory.wears_out(choice.get("value", {})):
+		return choice
+	if not still_there(inventory, choice):
+		return choice
+	var value := inventory.wear_helper(choice.area, int(choice.index), int(choice.unit), amount)
+	if value.is_empty():
+		return {}
+	var next := choice.duplicate()
+	next.value = value
+	next.label = _label(value)
+	return next
+
 static func _label(value: Dictionary) -> String:
 	if value.has("taille"):
 		return "%s (taille %d)" % [Inventory.item_name(value), int(value.taille)]

@@ -20,7 +20,8 @@ const FUEL := {"branche": true, "tronc": true, "charbon": true, "ecorce": true, 
 # 0.0.8.65 (demande de l'utilisateur) : un feu peut avoir 24 h de bois au plus (avant 12 h).
 const FIRE_MAX := 1440.0
 # 0.0.8.66 : le feu prend en 7 s à l'archet (avant 10 s).
-const FIRE_LIGHT_SECONDS := 7.0
+# 0.0.8.79 (demande de l'utilisateur) : un peu plus vite en Survie (avant 7 s) ; en Créatif, tout de suite (world.gd fire_seconds).
+const FIRE_LIGHT_SECONDS := 3.5
 const TORCH_LIGHT_SECONDS := 1.0
 const FEED_SECONDS := 0.5
 const FLAME := Color("#ffb062")
