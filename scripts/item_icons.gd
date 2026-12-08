@@ -22,6 +22,13 @@ static func texture(id: String) -> Texture2D:
 	var image: Image
 	if spec.has("outil"):
 		image = _svg(PICKAXE_SVG, SIZE)
+	# 0.0.8.83 : épieu et gourdin : leur image faite dans Blender (menu_images.gd), sinon un bâton.
+	elif spec.get("arme", false):
+		var weapon := MenuImages.texture(id)
+		if weapon != null:
+			_cache[id] = weapon
+			return weapon
+		image = _stick(spec.couleur, false, id.hash())
 	else:
 		match spec.get("forme", ""):
 			"caillou":
@@ -99,6 +106,14 @@ static func for_value(value: Dictionary) -> Texture2D:
 			var base := texture(id)
 			if base != null:
 				return _keep(lit_key, _with_flame(base.get_image()))
+	# 0.0.8.83 : épieu durci au feu : sa pointe sombre.
+	if id == "epieu" and int(value.get("durci", 0)) == 1:
+		if _cache.has("epieu/durci"):
+			return _cache["epieu/durci"]
+		var hard := MenuImages.texture("epieu_durci")
+		if hard != null:
+			_cache["epieu/durci"] = hard
+			return hard
 	if id in ["tete_hache", "tete_pioche"]:
 		var shown_head: Dictionary = value.pile[-1] if value.has("pile") and not value.pile.is_empty() else value
 		var stone := clampi(int(shown_head.get("pierre", 1)), 0, 1)

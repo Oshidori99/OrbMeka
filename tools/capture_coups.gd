@@ -75,8 +75,8 @@ func _run() -> void:
 	w.day_time = 600.0
 	w._update_day(0.0)
 	w.set_game_mode(Inventory.SURVIVAL)
-	# 0.0.8.74 : poser et ramasser aussi.
-	var tools := {"coup_hache": "hache_pierre", "coup_pioche": "pioche_pierre", "creuser_main": "", "casser_main": "", "poser": "", "ramasser": ""}
+	# 0.0.8.74 : poser et ramasser aussi. 0.0.8.83 : épieu et gourdin.
+	var tools := {"coup_hache": "hache_pierre", "coup_pioche": "pioche_pierre", "creuser_main": "", "casser_main": "", "poser": "", "ramasser": "", "coup_epieu": "epieu", "coup_gourdin": "gourdin"}
 	for clip: String in tools:
 		if only != "" and only != clip:
 			continue

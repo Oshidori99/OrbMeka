@@ -24,6 +24,8 @@ const FIRE_MAX := 1440.0
 const FIRE_LIGHT_SECONDS := 3.5
 const TORCH_LIGHT_SECONDS := 1.0
 const FEED_SECONDS := 0.5
+# 0.0.8.83 : durcir la pointe d'un épieu au-dessus d'un feu allumé (clic droit maintenu en visant le feu).
+const HARDEN_SECONDS := 5.0
 const FLAME := Color("#ffb062")
 # Au plus ce nombre de lumières de feux et de torches posés à la fois (les plus proches ; le Web compte chaque lumière).
 const MAX_LIGHTS := 8
@@ -172,18 +174,35 @@ static func _copy_surfaces(made: ArrayMesh, model: Mesh, wood: Material = null) 
 			paint = wood
 		made.surface_set_material(made.get_surface_count() - 1, paint)
 
-# Torche (tête de son modèle sur un bâton) ou archet (son modèle) pour un objet « bois » ; null pour les autres.
+# 0.0.8.83 (demande de l'utilisateur : les premières armes) : épieu (pointe taillée ; durci au feu : pointe brun sombre)
+# et gourdin (poignée écorcée, tête renflée), faits dans Blender (sources_blender/armes/generer_armes.py), même repère.
+const WEAPON_MODELS := {"epieu": "res://assets/items/epieu.glb", "epieu/durci": "res://assets/items/epieu_durci.glb", "gourdin": "res://assets/items/gourdin.glb"}
+# Matière de l'écorce dans leurs modèles (remplacée par l'écorce de leur essence).
+const WEAPON_BARK := "Arme_ecorce"
+
+# Torche (tête de son modèle sur un bâton), archet ou arme (leur modèle) pour un objet « bois » ; null pour les autres.
 static func wood_model(value: Dictionary) -> Mesh:
 	var id: String = value.get("objet", "")
-	if not TORCH_HEADS.has(id) and id != "archet":
+	if not TORCH_HEADS.has(id) and id != "archet" and not id in ["epieu", "gourdin"]:
 		return null
 	var essence := clampi(int(value.get("essence", 1)), 0, 3)
-	var key := "bois/%s/%d" % [id, essence]
+	var model_id := "epieu/durci" if id == "epieu" and int(value.get("durci", 0)) == 1 else id
+	var key := "bois/%s/%d" % [model_id, essence]
 	if _meshes.has(key):
 		return _meshes[key]
 	var bark: Material = load("res://scripts/trees.gd").material(essence, "bark")
 	var made: ArrayMesh = null
-	if id == "archet":
+	if WEAPON_MODELS.has(model_id):
+		var weapon := _model_mesh(WEAPON_MODELS[model_id])
+		if weapon != null:
+			made = ArrayMesh.new()
+			for surface in range(weapon.get_surface_count()):
+				made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, weapon.surface_get_arrays(surface))
+				var paint: Material = weapon.surface_get_material(surface)
+				if paint != null and paint.resource_name == WEAPON_BARK:
+					paint = bark
+				made.surface_set_material(made.get_surface_count() - 1, paint)
+	elif id == "archet":
 		var bow := _model_mesh(BOW_MODEL)
 		if bow != null:
 			made = ArrayMesh.new()

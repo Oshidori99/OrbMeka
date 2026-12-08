@@ -639,6 +639,30 @@ RAMASSER = {
     "impact": etat_main((0.14, -0.46, 0.28), 20.0, dos_a=40.0, poi_a=16.0, poi_t=-8.0, genoux=64.0),
     "recul": etat_main((0.16, -0.36, 0.46), 45.0, dos_a=32.0, poi_a=12.0, poi_t=-4.0, genoux=52.0),
 }
+# 0.0.8.83 (demande de l'utilisateur : les premières armes) : l'estoc à l'épieu (à deux mains) : l'épieu ramené contre
+# la hanche, pointe devant, le buste tourné ; puis poussé droit devant, le buste se penche, la jambe avant plie.
+EPIEU = {
+    "repos": _repos_outil(),
+    "arme": etat_outil((0.17, 0.08, 1.02), (-0.05, -1.0, 0.08), (0.0, 0.0, 1.0), bassin=10.0, dos_t=6.0, poi_t=4.0, genoux=6.0, autre=1.0),
+    "impact": etat_outil((0.07, -0.42, 1.08), (-0.02, -1.0, 0.02), (0.0, 0.0, 1.0), bassin=-6.0, dos_a=10.0, dos_t=-4.0, poi_a=4.0, genoux=14.0, autre=1.0),
+    "recul": etat_outil((0.08, -0.38, 1.07), (-0.03, -1.0, 0.03), (0.0, 0.0, 1.0), bassin=-5.0, dos_a=9.0, dos_t=-3.0, poi_a=4.0, genoux=12.0, autre=1.0),
+}
+# Le coup de gourdin (à deux mains) : levé au-dessus de l'épaule gauche, il s'abat devant soi en biais, un peu plus haut
+# que la hache (il frappe devant, pas le sol).
+GOURDIN = {
+    "repos": _repos_outil(),
+    "arme": etat_outil((0.18, -0.08, 1.36), (0.35, 0.45, 0.82), (-0.2, -0.8, 0.5), bassin=6.0, dos_a=-3.0, dos_t=9.0, poi_a=-3.0, poi_t=10.0, genoux=4.0, autre=1.0),
+    "impact": etat_outil((0.0, -0.46, 1.08), (-0.3, -0.92, -0.08), (-0.1, -0.2, -1.0), bassin=-4.0, dos_a=10.0, dos_t=-6.0, poi_a=6.0, poi_t=-8.0, genoux=12.0, autre=1.0),
+    "recul": etat_outil((0.01, -0.43, 1.1), (-0.28, -0.94, 0.0), (-0.1, -0.2, -1.0), bassin=-3.0, dos_a=9.0, dos_t=-5.0, poi_a=5.0, poi_t=-6.0, genoux=10.0, autre=1.0),
+}
+# 0.0.8.84 : lancer l'épieu (d'une main) : il monte au-dessus de l'épaule, pointe devant, le bras recule et le buste se
+# tourne ; puis le bras part vers l'avant et le haut, le buste se retourne et se penche : l'épieu part à l'impact.
+LANCER = {
+    "repos": _repos_outil(),
+    "arme": etat_outil((0.2, 0.22, 1.52), (0.0, -1.0, 0.18), (0.0, 0.0, 1.0), bassin=14.0, dos_a=-4.0, dos_t=10.0, poi_t=8.0, genoux=6.0),
+    "impact": etat_outil((0.08, -0.36, 1.48), (0.0, -1.0, 0.1), (0.0, 0.0, 1.0), bassin=-8.0, dos_a=12.0, dos_t=-8.0, poi_a=6.0, poi_t=-6.0, genoux=12.0),
+    "recul": etat_outil((0.06, -0.38, 1.3), (0.0, -1.0, -0.2), (0.0, 0.0, 1.0), bassin=-8.0, dos_a=14.0, dos_t=-8.0, poi_a=6.0, poi_t=-6.0, genoux=12.0),
+}
 
 # Les coups : durée (s), nombre d'images (60 par seconde : l'armé et l'impact tombent pile sur une image), image de
 # l'armé, image de l'impact, durée et images de la relance, états, corps, et ce que fait l'autre main à la première
@@ -653,6 +677,10 @@ COUPS = {
     # 0.0.8.74 : gestes de la main (ils remplacent les anciens clips du même nom).
     "poser": {"vise": -54.0, "secondes": 0.5, "images": 30, "arme": 8, "impact": 13, "relance": 18, "etats": POSER, "corps": corps_main, "autre": ""},
     "ramasser": {"vise": -68.0, "secondes": 0.7, "images": 42, "arme": 13, "impact": 20, "relance": 24, "etats": RAMASSER, "corps": corps_main, "autre": ""},
+    # 0.0.8.83 : les armes (épieu, gourdin) ; 0.0.8.84 : lancer l'épieu.
+    "coup_epieu": {"vise": -8.0, "secondes": 0.7, "images": 42, "arme": 16, "impact": 22, "relance": 34, "etats": EPIEU, "corps": corps_outil, "autre": "manche"},
+    "coup_gourdin": {"vise": -15.0, "secondes": 0.9, "images": 54, "arme": 20, "impact": 27, "relance": 46, "etats": GOURDIN, "corps": corps_outil, "autre": "manche", "bosse": 0.08},
+    "lancer_epieu": {"vise": 5.0, "secondes": 0.8, "images": 48, "arme": 24, "impact": 31, "relance": 40, "etats": LANCER, "corps": corps_outil, "autre": ""},
 }
 # Après l'impact : part du retour (ou de la relance) passée dans le petit rebond.
 REBOND = 0.16
@@ -755,6 +783,27 @@ VUES = {
         "arme": etat_vue((0.06, 0.02, -0.08), (-8.0, -4.0, 0.0), ouverte=0.9),
         "impact": etat_vue((0.20, -0.10, -0.17), (-40.0, -12.0, 0.0), ouverte=0.5, prise=0.5),
         "recul": etat_vue((0.17, -0.05, -0.12), (-22.0, -8.0, 0.0), prise=1.0),
+    },
+    # 0.0.8.83 : l'estoc : l'épieu (pointe devant) recule contre soi, puis part droit devant vers le milieu de l'écran.
+    "coup_epieu": {
+        "repos": VUE_REPOS,
+        "arme": etat_vue((-0.02, -0.02, 0.14), (3.0, 4.0, 0.0), prise=1.0, autre=1.0),
+        "impact": etat_vue((0.12, 0.05, -0.34), (-3.0, -5.0, 0.0), prise=1.0, autre=1.0),
+        "recul": etat_vue((0.11, 0.05, -0.29), (-2.0, -5.0, 0.0), prise=1.0, autre=1.0),
+    },
+    # Le gourdin : levé vers l'épaule (il bascule en arrière), puis il s'abat devant, vers le milieu.
+    "coup_gourdin": {
+        "repos": VUE_REPOS,
+        "arme": etat_vue((-0.04, 0.13, 0.06), (40.0, 10.0, 14.0), prise=1.0, autre=1.0),
+        "impact": etat_vue((0.28, 0.14, -0.18), (-32.0, -6.0, -4.0), prise=1.0, autre=1.0),
+        "recul": etat_vue((0.27, 0.14, -0.15), (-26.0, -6.0, -4.0), prise=1.0, autre=1.0),
+    },
+    # 0.0.8.84 : lancer : l'épieu monte et recule près de la tête, puis le bras part devant (l'épieu quitte la main).
+    "lancer_epieu": {
+        "repos": VUE_REPOS,
+        "arme": etat_vue((0.02, 0.2, 0.16), (10.0, 4.0, 0.0), prise=1.0),
+        "impact": etat_vue((0.16, 0.16, -0.32), (-10.0, -6.0, 0.0), ouverte=0.7, pose=1.0),
+        "recul": etat_vue((0.15, 0.05, -0.25), (-20.0, -6.0, 0.0), ouverte=0.9),
     },
 }
 VUE_COLONNES = ("prise", "griffe", "ouverte", "pince", "pose", "autre")

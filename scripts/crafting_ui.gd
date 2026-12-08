@@ -67,7 +67,8 @@ func _impact() -> void:
 const IMPACT_SOUNDS := {"tailler": ["tailler", 0.0], "fendre": ["fendre", 0.0], "ecorcer": ["ecorcer", -2.0],
 	"ficeler": ["serrer_lien", -3.0], "relier": ["serrer_lien", -3.0], "nouer": ["serrer_lien", -3.0],
 	"tresser": ["tresser", -4.0], "detresser": ["tresser", -4.0], "assembler": ["assembler", 0.0], "torche": ["assembler", 0.0],
-	"archet": ["assembler", 0.0], "feu": ["assembler", 0.0], "defaire": ["assembler", -2.0]}
+	"archet": ["assembler", 0.0], "feu": ["assembler", 0.0], "defaire": ["assembler", -2.0],
+	"epieu": ["ecorcer", -1.0], "gourdin": ["ecorcer", -1.0]}
 
 static func impact_sound(name: String, cracking: bool = false) -> Array:
 	if name == "ecorcer" and cracking:
@@ -434,7 +435,7 @@ func choose_head(next: String) -> void:
 	hits = 0
 	refresh()
 
-const ROLES := {"tresser": ["fibres"], "tailler": ["pierre", "percuteur"], "fendre": ["manche", "eclat"], "assembler": ["fendu", "tete"], "ficeler": ["a_ficeler", "lien"], "nouer": ["filet", "bretelle"], "detresser": ["tresse"], "defaire": ["outil_fait"], "relier": ["outil_use", "lien"], "ecorcer": ["bois", "eclat"], "torche": ["baton_torche", "meche"], "archet": ["arc", "corde_arc"], "feu": ["pierres", "bois_feu", "amadou"]}
+const ROLES := {"tresser": ["fibres"], "tailler": ["pierre", "percuteur"], "fendre": ["manche", "eclat"], "assembler": ["fendu", "tete"], "ficeler": ["a_ficeler", "lien"], "nouer": ["filet", "bretelle"], "detresser": ["tresse"], "defaire": ["outil_fait"], "relier": ["outil_use", "lien"], "ecorcer": ["bois", "eclat"], "torche": ["baton_torche", "meche"], "archet": ["arc", "corde_arc"], "feu": ["pierres", "bois_feu", "amadou"], "epieu": ["hampe", "eclat"], "gourdin": ["massue", "eclat"]}
 # 0.0.8.21 (#207) : tresser 3 ficelles donne une cordelette ; Nouer : le sac en filet.
 const ROLE_TITLES := {"fibres": "3 fibres (une ficelle) ou 3 ficelles (une cordelette), du même type", "percuteur": "Main droite : percuteur (un caillou)", "pierre": "Main gauche : pierre à tailler (silex ou calcaire, taille 3 à 5)",
 	"filet": "Main gauche : 3 cordelettes du même type (les mailles)", "bretelle": "Main droite : 1 cordelette ou 1 liane (la bretelle)",
@@ -445,8 +446,9 @@ const ROLE_TITLES := {"fibres": "3 fibres (une ficelle) ou 3 ficelles (une corde
 	"outil_use": "Main gauche : hache ou pioche en pierre (usée)", "bois": "Main gauche : bâton ou bûche à écorcer, noisette à décortiquer ou pomme à éplucher", "casse": "Main droite : un caillou (il casse la coque)",
 	"baton_torche": "Main gauche : un bâton (2 à 5 cm, 30 cm à 1,2 m)", "meche": "Main droite : 3 fibres du même type (la mèche)",
 	"arc": "Main gauche : une branche souple (1 à 3 cm, 40 cm à 1,2 m)", "corde_arc": "Main droite : une cordelette",
-	"pierres": "4 cailloux (le cercle du feu)", "bois_feu": "Un bâton ou une bûche", "amadou": "De l'amadou : 3 fibres ou un morceau d'écorce"}
-const HOLD_ACTIONS := ["tresser", "fendre", "ficeler", "nouer", "detresser", "relier", "ecorcer"]
+	"pierres": "4 cailloux (le cercle du feu)", "bois_feu": "Un bâton ou une bûche", "amadou": "De l'amadou : 3 fibres ou un morceau d'écorce",
+	"hampe": "Main gauche : une longue branche droite (2 à 4,5 cm, 1,2 à 2,5 m)", "massue": "Main gauche : une branche ou une bûche épaisse (4 à 10 cm, 40 cm à 1 m)"}
+const HOLD_ACTIONS := ["tresser", "fendre", "ficeler", "nouer", "detresser", "relier", "ecorcer", "epieu", "gourdin"]
 # 0.0.8.24 (demande de l'utilisateur : l'éclat était pris tout seul) : objets facultatifs, proposés ; sans eux, l'action se
 # fait quand même, plus lentement (tresser : un éclat tranchant, deux fois plus vite).
 const OPTIONAL_ROLES := {"tresser": ["eclat_aide"], "ficeler": ["navette_aide"], "torche": ["resine_aide"]}
@@ -590,6 +592,10 @@ func _hint() -> String:
 			text = "Clic gauche maintenu dans la scène (%d s) : un lien neuf, l'outil retrouve des coups." % roundi(Rules.RELINK_SECONDS)
 		"ecorcer":
 			text = "Clic gauche maintenu dans la scène (%d s) : une écorce part (1 à 5 selon l'épaisseur), le bois est plus léger. Une noisette se décortique avec un caillou, une pomme s'épluche avec un éclat." % roundi(Rules.BARK_SECONDS)
+		"epieu":
+			text = "Clic gauche maintenu dans la scène (%d s) : l'éclat taille la pointe de la branche en facettes (l'éclat perd %d usages). Ensuite, durcissez-la au-dessus d'un feu : elle durera deux fois plus." % [roundi(Rules.SPEAR_SECONDS), Rules.SPEAR_WEAR]
+		"gourdin":
+			text = "Clic gauche maintenu dans la scène (%d s) : l'éclat écorce la poignée, le gros bout reste pour frapper." % roundi(Rules.CLUB_SECONDS)
 		"ficeler":
 			text = "Clic gauche maintenu dans la scène : un tour toutes les %s s ; relâchez pour finir (%d à %d tours)." % [str(_turn_seconds()).replace(".", ","), Rules.TURNS_MIN, Rules.TURNS_MAX]
 			text += " Avec la navette choisie : deux fois plus vite." if picks.has("navette_aide") else " Avec une navette (facultatif) : deux fois plus vite."
@@ -731,7 +737,7 @@ func _process(delta: float) -> void:
 				step_split(delta)
 			"ficeler":
 				step_bind(delta)
-			"detresser", "relier", "ecorcer":
+			"detresser", "relier", "ecorcer", "epieu", "gourdin":
 				step_hold(delta)
 			"nouer":
 				step_knot(delta)
@@ -926,6 +932,10 @@ func _hold_seconds() -> float:
 			if picks.has("bois") and Rules.PEELED.has(picks.bois.value.get("objet", "")):
 				return float(Rules.PEEL_SECONDS[picks.bois.value.objet])
 			return Rules.BARK_SECONDS
+		"epieu":
+			return Rules.SPEAR_SECONDS
+		"gourdin":
+			return Rules.CLUB_SECONDS
 	return 1.0
 
 func step_hold(delta: float) -> bool:
@@ -951,7 +961,40 @@ func step_hold(delta: float) -> bool:
 			return relink()
 		"ecorcer":
 			return bark()
+		"epieu", "gourdin":
+			return carve()
 	return false
+
+# 0.0.8.83 (demande de l'utilisateur : les premières armes) : Tailler un épieu (la pointe taillée à l'éclat), Faire un
+# gourdin (la poignée écorcée) : le bois devient l'arme ; l'éclat s'use (2 usages pour l'épieu, 1 pour le gourdin).
+func carve() -> bool:
+	var role := "hampe" if action == "epieu" else "massue"
+	var wood: Dictionary = picks.get(role, {})
+	if wood.is_empty() or not Rules.still_there(inventory, picks.get("eclat", {})):
+		status.text = "Le bois ou l'éclat n'est plus là."
+		picks = {}
+		refresh()
+		return false
+	if not wood.get("creative", false) and not Rules.take_choice(inventory, wood):
+		status.text = "Le bois n'est plus là."
+		picks = {}
+		refresh()
+		return false
+	var made := Rules.weapon_result(action, wood.value)
+	world.give_crafted(made)
+	var worn := _wear("eclat", Rules.SPEAR_WEAR if action == "epieu" else Rules.CLUB_WEAR)
+	if world.has_method("notebook_mark"):
+		world.notebook_mark(action)
+	picks.erase(role)
+	refresh()
+	_made(made)
+	if action == "epieu":
+		status.text = "Épieu taillé : tenez sa pointe au-dessus d'un feu allumé (clic droit maintenu en visant le feu, %d s) pour la durcir. Clic gauche : un coup d'estoc." % roundi(Fire.HARDEN_SECONDS)
+	else:
+		status.text = "Gourdin prêt : clic gauche pour frapper (pas encore de dégâts)."
+	status.text += worn
+	return true
+
 
 # 0.0.8.75 : chaque action maintenue a son propre geste (avant : la même petite poussée pour les trois).
 const PEEL_PERIOD := 0.7

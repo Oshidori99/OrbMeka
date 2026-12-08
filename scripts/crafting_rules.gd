@@ -23,9 +23,10 @@ const Inventory = preload("res://scripts/inventory.gd")
 #   pour finir) : un sac en filet (sa charge dépend des cordelettes, des rangées et de la bretelle : Inventory.bag_capacity).
 # 0.0.8.40 (#255 à #258, demandes de l'utilisateur : les actions qu'on devrait déjà pouvoir faire) : Détresser,
 # Défaire un outil, Refaire le lien, Écorcer.
-const ACTIONS := ["tresser", "tailler", "fendre", "assembler", "ficeler", "nouer", "detresser", "defaire", "relier", "ecorcer", "torche", "archet", "feu"]
-const ACTION_NAMES := {"tresser": "Tresser", "tailler": "Tailler", "fendre": "Fendre", "assembler": "Assembler", "ficeler": "Ficeler", "nouer": "Nouer", "detresser": "Détresser", "defaire": "Défaire un outil", "relier": "Refaire le lien", "ecorcer": "Écorcer / Éplucher", "torche": "Faire une torche", "archet": "Faire un archet à feu", "feu": "Monter un feu"}
-const READY := ["tresser", "tailler", "fendre", "assembler", "ficeler", "nouer", "detresser", "defaire", "relier", "ecorcer", "torche", "archet", "feu"]
+# 0.0.8.83 (demande de l'utilisateur : les premières armes) : Tailler un épieu, Faire un gourdin.
+const ACTIONS := ["tresser", "tailler", "fendre", "assembler", "ficeler", "nouer", "detresser", "defaire", "relier", "ecorcer", "torche", "archet", "feu", "epieu", "gourdin"]
+const ACTION_NAMES := {"tresser": "Tresser", "tailler": "Tailler", "fendre": "Fendre", "assembler": "Assembler", "ficeler": "Ficeler", "nouer": "Nouer", "detresser": "Détresser", "defaire": "Défaire un outil", "relier": "Refaire le lien", "ecorcer": "Écorcer / Éplucher", "torche": "Faire une torche", "archet": "Faire un archet à feu", "feu": "Monter un feu", "epieu": "Tailler un épieu", "gourdin": "Faire un gourdin"}
+const READY := ["tresser", "tailler", "fendre", "assembler", "ficeler", "nouer", "detresser", "defaire", "relier", "ecorcer", "torche", "archet", "feu", "epieu", "gourdin"]
 const BRAID_FIBERS := 3
 # 0.0.8.66 : tresser, fendre, écorcer, refaire le lien : un peu plus vite (avant 3, 4, 3 et 4 s).
 const BRAID_SECONDS := 2.0
@@ -191,6 +192,8 @@ static func result_id(action: String, picks: Dictionary, head: String) -> String
 			return picks.get("outil_use", {}).get("value", {}).get("objet", "")
 		"nouer":
 			return Inventory.BAG_ID
+		"epieu", "gourdin":
+			return action
 	return ""
 
 # Combien d'objets « id » dans les cases (« branche_fendue » : les branches fendues).
@@ -296,6 +299,11 @@ static func fits_more(role: String, value: Dictionary) -> bool:
 			return _wood_size(value, TORCH_THICKNESS, TORCH_LENGTH)
 		"arc":
 			return _wood_size(value, BOW_THICKNESS, BOW_LENGTH)
+		# 0.0.8.83 : la hampe d'un épieu (une longue branche droite), le bois d'un gourdin (une branche épaisse et courte).
+		"hampe":
+			return id == "branche" and _wood_size(value, SPEAR_THICKNESS, SPEAR_LENGTH) and int(value.get("tordue", 0)) == 0
+		"massue":
+			return _wood_size(value, CLUB_THICKNESS, CLUB_LENGTH)
 		"corde_arc":
 			return id.begins_with("cordelette_")
 		"bois_feu":
@@ -439,7 +447,7 @@ static func good_handle(value: Dictionary) -> bool:
 	return int(value.get("pourrie", 0)) == 0 and _in_range(mean_thickness(value), float(value.get("longueur", 0.0)), HANDLE_THICKNESS, HANDLE_LENGTH)
 
 # 0.0.8.64 (demande de l'utilisateur) : pourquoi un bois ne convient pas (« » s'il convient ou si ce n'est pas du bois).
-const WOOD_ROLES := {"manche": [HANDLE_THICKNESS, HANDLE_LENGTH], "arc": [BOW_THICKNESS, BOW_LENGTH], "baton_torche": [TORCH_THICKNESS, TORCH_LENGTH]}
+const WOOD_ROLES := {"manche": [HANDLE_THICKNESS, HANDLE_LENGTH], "arc": [BOW_THICKNESS, BOW_LENGTH], "baton_torche": [TORCH_THICKNESS, TORCH_LENGTH], "hampe": [SPEAR_THICKNESS, SPEAR_LENGTH], "massue": [CLUB_THICKNESS, CLUB_LENGTH]}
 
 static func wood_refusal(role: String, value: Dictionary) -> String:
 	if not WOOD_ROLES.has(role) or not value.get("objet", "") in ["branche", "tronc"] or fits_more(role, value):
@@ -453,6 +461,11 @@ static func wood_refusal(role: String, value: Dictionary) -> String:
 		return "fendue"
 	if int(value.get("brulee", 0)) == 1:
 		return "brûlée"
+	# 0.0.8.83 : un épieu se taille dans une branche droite (une branche, pas une bûche).
+	if role == "hampe" and int(value.get("tordue", 0)) == 1:
+		return "tordue (il faut une branche droite)"
+	if role == "hampe" and value.get("objet", "") != "branche":
+		return "une bûche (il faut une longue branche)"
 	var thick := mean_thickness(value)
 	var centimetres := roundi(float(value.get("longueur", 0.0)) * 100.0)
 	var number := func(x: float) -> String: return str(snappedf(x, 0.1)).trim_suffix(".0").replace(".", ",")
@@ -556,6 +569,12 @@ static func more_choices(inventory: Inventory, role: String) -> Array:
 			"tresse":
 				for id in UNTWIST:
 					result.append({"label": "%s (Créatif)" % Inventory.ITEMS[id].nom, "value": {"objet": id, "longueur": CORD_LENGTH}, "area": "", "index": -1, "unit": -1, "creative": true})
+			"hampe":
+				model = CREATIVE_HANDLE.duplicate()
+				model.merge({"epaisseur": 3.0, "fin": 2.4, "longueur": 1.6, "poids": 700.0}, true)
+			"massue":
+				model = CREATIVE_HANDLE.duplicate()
+				model.merge({"essence": 0, "epaisseur": 8.0, "fin": 4.4, "longueur": 0.6, "poids": 1500.0}, true)
 			"baton_torche", "arc", "bois_feu":
 				model = CREATIVE_HANDLE.duplicate()
 				if role == "arc":
@@ -777,6 +796,32 @@ static func bow_result(stick: Dictionary, cord: Dictionary) -> Dictionary:
 		if stick.has(key):
 			made[key] = stick[key]
 	made.poids = snappedf(float(stick.get("poids", 200.0)) + Inventory.instance_weight(cord.get("objet", "cordelette_lin"), cord) + 60.0, 1.0)
+	return _pile(made)
+
+# --- 0.0.8.83 (demande de l'utilisateur : les premières armes, de la préhistoire) ---
+# Tailler un épieu : une longue branche droite (2 à 4,5 cm en moyenne, 1,2 à 2,5 m, pas tordue) et un éclat tranchant
+# (2 usages) : la pointe taillée en facettes ; on peut ensuite la durcir au feu (world.gd, HARDEN_SECONDS).
+# Faire un gourdin : une branche ou une bûche épaisse et courte (4 à 10 cm, 40 cm à 1 m) et un éclat (1 usage) : la
+# poignée écorcée. Clic maintenu, comme Écorcer.
+const SPEAR_THICKNESS := Vector2(2.0, 4.5)
+const SPEAR_LENGTH := Vector2(1.2, 2.5)
+const CLUB_THICKNESS := Vector2(4.0, 10.0)
+const CLUB_LENGTH := Vector2(0.4, 1.0)
+const SPEAR_SECONDS := 4.0
+const CLUB_SECONDS := 3.0
+const SPEAR_WEAR := 2
+const CLUB_WEAR := 1
+# La pointe taillée et la poignée écorcée : un peu de bois en moins.
+const SPEAR_SHARE := 0.94
+const CLUB_SHARE := 0.95
+
+static func weapon_result(action: String, wood: Dictionary) -> Dictionary:
+	var made := {"objet": action}
+	for key in WOOD_KEYS:
+		if wood.has(key):
+			made[key] = wood[key]
+	made.erase("morte")
+	made.poids = snappedf(float(wood.get("poids", Inventory.instance_weight(wood.get("objet", "branche"), wood))) * (SPEAR_SHARE if action == "epieu" else CLUB_SHARE), 1.0)
 	return _pile(made)
 
 static func fire_result() -> Dictionary:

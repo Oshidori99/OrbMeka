@@ -102,6 +102,15 @@ Les coquilles et les épluchures ne servent pas encore : jetez-les (J) ou posez-
 		"details": "Refaire le lien d'une hache ou d'une pioche usée (O + F → Refaire le lien) : 3 ficelles du même type ou une liane, clic gauche maintenu 3 s. L'outil retrouve une bonne part de ses coups (la tête et le manche s'usent quand même)."},
 	{"id": "defaire", "nom": "Défaire un outil", "branche": "droite", "rang": 7, "decalage": 0.7, "parent": "pioche", "image": "menu:assembler", "touches": "O + F → Défaire un outil",
 		"details": "Défaire une hache ou une pioche (O + F → Défaire un outil, un clic) : on récupère la tête, le manche (branche fendue) et une ficelle usée (rien pour une liane)."},
+	# 0.0.8.83 (demande de l'utilisateur : les premières armes) : épieu, durcir au feu, gourdin ; à côté du feu de camp.
+	{"id": "epieu", "nom": "Épieu", "branche": "droite", "rang": 4, "decalage": -1.0, "parent": "feu_monte", "image": "objet:epieu", "touches": "O + F → Tailler un épieu · clic gauche", "objets": ["epieu"],
+		"details": "Tailler un épieu (O + F) : une branche droite (2 à 4,5 cm d'épaisseur, 1,2 à 2,5 m) et un éclat tranchant, clic gauche maintenu 4 s ; l'éclat taille la pointe en facettes (il perd 2 usages).
+En main, clic gauche : un coup d'estoc (pas encore de dégâts : les entités viendront plus tard). Il se porte en main ou se range comme un long bâton."},
+	{"id": "durcir", "nom": "Durcir au feu", "branche": "droite", "rang": 5, "decalage": -1.0, "parent": "epieu", "image": "menu:epieu_durci", "touches": "clic droit maintenu sur le feu (épieu en main)",
+		"details": "L'épieu en main, visez un feu de camp allumé et maintenez le clic droit 5 s : la pointe sèche et noircit au-dessus des braises. Un épieu durci au feu dure deux fois plus longtemps."},
+	{"id": "gourdin", "nom": "Gourdin", "branche": "droite", "rang": 4, "decalage": -2.0, "parent": "epieu", "image": "objet:gourdin", "touches": "O + F → Faire un gourdin · clic gauche", "objets": ["gourdin"],
+		"details": "Faire un gourdin (O + F) : une branche épaisse ou une petite bûche (4 à 10 cm, 40 cm à 1 m) et un éclat tranchant, clic gauche maintenu 3 s : l'éclat écorce la poignée (il perd 1 usage).
+En main, clic gauche : un grand coup par-dessus l'épaule (pas encore de dégâts)."},
 ]
 
 var done: Dictionary = {}

@@ -182,6 +182,28 @@ func show_item(value: Dictionary) -> void:
 				made.scale = Vector3.ONE * size
 				made.position.y = size * 0.5
 			# 0.0.7.8 : bâton ou tronc en travers de la paume (raccourci pour ne pas cacher le jeu).
+			# 0.0.8.83 (demande de l'utilisateur : les premières armes) : l'épieu tenu pointe devant (vers le milieu de l'écran,
+			# un peu vers le haut), la main au premier tiers ; le gourdin dressé comme un outil, la main sur la poignée. Leur
+			# vraie taille (un épieu de 1,6 m dépasse loin devant) ; l'autre main vient sur le manche pendant un coup.
+			"bois" when Inventory.is_weapon(id):
+				made.mesh = load("res://scripts/fire.gd").wood_model(Inventory.flat(id, shown))
+				var thick_w := float(shown.get("epaisseur", 3.0)) / 100.0
+				var long_w := float(shown.get("longueur", 1.0))
+				var side_w := -1.0 if left else 1.0
+				var want_w: Basis
+				var grip_share: float
+				if id == "epieu":
+					want_w = Basis(Vector3.UP, 0.1 * side_w) * Basis(Vector3.RIGHT, -PI * 0.5 + 0.12)
+					grip_share = 0.3
+				else:
+					# Comme la hache : raccourci (75 %) pour ne pas cacher le jeu pendant le coup.
+					want_w = (Basis(Vector3.BACK, 0.35 * side_w) * Basis(Vector3.RIGHT, -0.7)).scaled(Vector3.ONE * 0.75)
+					grip_share = 0.15
+				var turn_w := _rest_basis.inverse() * want_w
+				made.basis = turn_w * Basis.from_scale(Vector3(thick_w, long_w, thick_w))
+				grip = -(turn_w * Vector3(0.0, (grip_share - 0.5) * long_w, 0.0)) + Vector3(0.0, 0.0001, 0.0)
+				_tool_want = want_w
+				_tool = true
 			"bois":
 				var stick := CylinderMesh.new()
 				stick.top_radius = 0.42

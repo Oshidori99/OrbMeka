@@ -2839,6 +2839,9 @@ func _ground_wood(hit: Dictionary) -> int:
 	var index: int = ground.index_of(hit.collider)
 	if index < 0 or Inventory.ITEMS.get(ground.entries[index].item.get("objet", ""), {}).get("forme", "") != "bois":
 		return -1
+	# 0.0.8.83 : une arme posée ne se recoupe pas.
+	if Inventory.is_weapon(str(ground.entries[index].item.get("objet", ""))):
+		return -1
 	return index
 
 # Axe d'un bois au sol (du gros bout vers le petit bout) et part s (0 au gros bout, 1 au petit) du point visé.
@@ -6807,7 +6810,7 @@ func step_eat(delta: float, holding: bool) -> bool:
 		_notify("Vie pleine : pas besoin de manger.")
 		return false
 	# 0.0.8.3 : chaque fruit sa durée (noisette plus rapide).
-	if use in ["allumer", "allumer_torche", "nourrir"]:
+	if use in ["allumer", "allumer_torche", "nourrir", "durcir"]:
 		var needed := fire_seconds(use)
 		show_ring(eat_time / needed if needed > 0.0 else 1.0)
 		if eat_time < needed:
@@ -9586,6 +9589,9 @@ func fire_use() -> String:
 		return "allumer_torche" if Fire.is_lit(fire) and not Fire.is_lit(unit) else ""
 	if Fire.FUEL.has(id):
 		return "nourrir"
+	# 0.0.8.83 (demande de l'utilisateur) : un épieu pas encore durci, au-dessus d'un feu allumé.
+	if id == "epieu" and Fire.is_lit(fire) and int((Inventory.units(held)[-1] if not Inventory.units(held).is_empty() else held).get("durci", 0)) != 1:
+		return "durcir"
 	return ""
 
 func fire_seconds(use: String) -> float:
@@ -9597,6 +9603,8 @@ func fire_seconds(use: String) -> float:
 			return Fire.FIRE_LIGHT_SECONDS
 		"allumer_torche":
 			return Fire.TORCH_LIGHT_SECONDS
+		"durcir":
+			return Fire.HARDEN_SECONDS
 	return Fire.FEED_SECONDS
 
 # Fait l'action du feu (au bout du clic maintenu).
@@ -9625,6 +9633,20 @@ func do_fire_use(use: String) -> bool:
 			play_sound("feu_allume", ground.entries[index].position + Vector3.UP * 0.6, -6.0)
 			notebook_mark("torche")
 			_notify("%s allumée : %s de lumière." % [Inventory.ITEMS[torch.objet].nom, Inventory.burn_text(float(torch.brule))])
+		"durcir":
+			var spear := inventory.held()
+			if spear.get("objet", "") != "epieu":
+				return false
+			var hard: Dictionary = Inventory.flat(spear.objet, spear.pile[-1]) if spear.has("pile") else spear.duplicate(true)
+			hard.durci = 1
+			# Déjà usé : il garde la même part de ses usages (deux fois plus d'usages en tout).
+			if hard.has("usure"):
+				hard.usure = int(hard.usure) * Inventory.EPIEU_HARD
+			inventory.pop_held()
+			inventory.add_to_selected(Inventory.single(hard))
+			play_sound("feu_nourrir", ground.entries[index].position + Vector3.UP * 0.5, -4.0)
+			notebook_mark("durcir")
+			_notify("Pointe durcie au feu : l'épieu durera deux fois plus.")
 		"nourrir":
 			var food := inventory.held()
 			var added: float = Inventory.fuel_minutes(Inventory.units(food)[-1] if not Inventory.units(food).is_empty() else food)
@@ -9641,6 +9663,14 @@ func do_fire_use(use: String) -> bool:
 	inventory_unsaved = true
 	objects_dirty = true
 	return true
+
+# 0.0.8.83 (demande de l'utilisateur) : un coup d'épieu ou de gourdin dans le vide : le souffle de l'arme au moment du
+# coup (player.gd _break_once). Pas encore de dégâts : les entités viendront plus tard.
+func weapon_swing(clip: String, delay: float) -> void:
+	if not is_instance_valid(player):
+		return
+	var at: Vector3 = player.camera.global_position - player.camera.global_basis.z * 0.8
+	play_sound("souffle_arme", at, -2.0 if clip == "coup_gourdin" else -5.0, delay)
 
 # 0.0.8.48 (#262) : toutes les BAG_WEAR_EVERY s réelles, les sacs portés s'usent selon leur remplissage (Survie,
 # Inventory.wear_bags) ; un sac à 0 casse : son contenu tombe au sol devant soi, le « Sac cassé » va dans l'inventaire
