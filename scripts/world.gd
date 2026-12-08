@@ -473,6 +473,7 @@ const COMPAT_SUN := 0.65
 const PC_SUN := 0.42
 const COMPAT_AMBIENT := 1.3
 const PC_AMBIENT := 0.42
+const COMPAT_NIGHT_BOOST := 3.0
 
 static func apply_compat_light(environment: Environment, sun: DirectionalLight3D) -> void:
 	if not is_compat():
@@ -628,6 +629,7 @@ func _update_day(delta: float) -> void:
 	_update_sky_open(delta)
 	_update_cave_sound(delta)
 	_update_water_sounds(delta)
+	_update_foliage_sounds(delta)
 	_update_music(delta)
 	_update_moon()
 	apply_day_light()
@@ -640,10 +642,14 @@ func _update_day(delta: float) -> void:
 
 # Lumière directe (soleil ou lune) et lumière ambiante selon l'heure ; la nuit, ombres seulement si la lune éclaire assez
 # (0.0.8.51) ; pas pendant la préparation des ombres derrière l'écran de chargement.
-const MOON_SHADOW_FROM := 0.5
+const MOON_SHADOW_FROM := 0.75
 func apply_day_light() -> void:
 	sun_light.rotation_degrees = DayNight.light_rotation(day_time)
 	var shares := light_factors()
+	# 0.0.8.80 (#279) : la nuit, le rendu Web paraît bien plus sombre que le PC (pleine lune : sol 5 fois plus sombre, mesuré
+	# sur captures) : la lumière de la lune y est renforcée (rien ne change le jour ni par nouvelle lune).
+	if is_compat():
+		shares *= lerpf(COMPAT_NIGHT_BOOST, 1.0, DayNight.daylight(day_time))
 	sun_light.light_energy = sun_base_energy * shares.x
 	sun_light.light_color = DayNight.light_color(day_time)
 	environment.ambient_light_energy = ambient_base_energy * shares.y
@@ -656,8 +662,8 @@ func apply_day_light() -> void:
 func apply_day_sky() -> void:
 	if sky_material == null:
 		return
-	var horizon := DayNight.sky_horizon(day_time)
-	sky_material.sky_top_color = DayNight.sky_top(day_time)
+	var horizon := DayNight.sky_horizon(day_time, moon_lit())
+	sky_material.sky_top_color = DayNight.sky_top(day_time, moon_lit())
 	sky_material.sky_horizon_color = horizon
 	sky_material.ground_horizon_color = horizon
 	sky_material.ground_bottom_color = horizon
@@ -1481,7 +1487,7 @@ func _update_fog() -> void:
 	environment.fog_enabled = true
 	environment.fog_mode = Environment.FOG_MODE_DEPTH
 	# 0.0.8.27 : la couleur de l'horizon selon l'heure (bleu le jour, orangée au crépuscule, sombre la nuit).
-	environment.fog_light_color = DayNight.sky_horizon(day_time)
+	environment.fog_light_color = DayNight.sky_horizon(day_time, moon_lit())
 	environment.fog_density = 1.0
 	# Brume seulement tout au bout : les montagnes lointaines gardent leurs couleurs.
 	environment.fog_depth_begin = reach * 0.82
@@ -2181,6 +2187,63 @@ var _bubbles_wait := 1.5
 var _was_swimming := false
 var _out_wait := 0.0
 var _muffle := 0.0
+
+# --- 0.0.8.80 (#282, demande de l'utilisateur : on n'entend jamais les feuilles des arbres) ---
+# Dans le feuillage d'un arbre debout (sa couronne : du haut du tronc à la cime, rayon un peu réduit) : en bougeant, les
+# feuilles froissent (plus souvent et plus fort en allant vite) ; y tomber ou y sauter : un grand froissement. La couronne
+# est cherchée toutes les FOLIAGE_CHECK s autour du joueur (une sphère, seulement les arbres : léger).
+const FOLIAGE_CHECK := 0.2
+const FOLIAGE_REACH := 9.0
+const FOLIAGE_EVERY := 0.55
+const FOLIAGE_FALL_SPEED := 3.0
+var in_foliage := false
+var _foliage_check := 0.0
+var _foliage_wait := 0.0
+var _foliage_big_wait := 0.0
+
+# Vrai si « at » (le milieu du corps) est dans la couronne d'un arbre debout.
+func foliage_at(at: Vector3) -> bool:
+	var space := get_world_3d().direct_space_state if is_inside_tree() else null
+	if space == null:
+		return false
+	var query := PhysicsShapeQueryParameters3D.new()
+	var ball := SphereShape3D.new()
+	ball.radius = FOLIAGE_REACH
+	query.shape = ball
+	query.transform = Transform3D(Basis.IDENTITY, at)
+	query.collide_with_areas = false
+	for found: Dictionary in space.intersect_shape(query, 64):
+		var tree := found.collider as Node3D
+		if tree == null or not tree.is_in_group("trees") or not tree.has_meta("kind") or tree.has_meta("falling") or _tree_is_lying(tree):
+			continue
+		var crown := _tree_hit(tree, tree.global_position, Vector3.FORWARD, 0.0)
+		var height: float = at.y - tree.global_position.y
+		var flat := Vector2(at.x - tree.global_position.x, at.z - tree.global_position.z).length()
+		if height > float(crown.crown_from) - 0.3 and height < float(crown.length) + 0.3 and flat < float(crown.crown_radius) * 0.8:
+			return true
+	return false
+
+func _update_foliage_sounds(delta: float) -> void:
+	if not is_instance_valid(sounds) or not is_instance_valid(player) or behind_loading:
+		return
+	_foliage_check -= delta
+	_foliage_wait -= delta
+	_foliage_big_wait -= delta
+	if _foliage_check <= 0.0:
+		_foliage_check = FOLIAGE_CHECK
+		var was := in_foliage
+		in_foliage = foliage_at(player.global_position + Vector3.UP * 0.9)
+		# Y entrer en tombant ou en sautant : un grand froissement.
+		if in_foliage and not was and absf(player.velocity.y) > FOLIAGE_FALL_SPEED and _foliage_big_wait <= 0.0:
+			_foliage_big_wait = 1.0
+			_foliage_wait = FOLIAGE_EVERY
+			sounds.play_near("chute_feuillage", -2.0)
+	if not in_foliage:
+		return
+	var speed := player.velocity.length()
+	if speed > 0.6 and _foliage_wait <= 0.0:
+		_foliage_wait = clampf(FOLIAGE_EVERY * 3.0 / maxf(speed, 1.0), 0.25, FOLIAGE_EVERY)
+		sounds.play_near("feuillage", clampf(-12.0 + speed * 1.5, -12.0, -3.0))
 
 func _update_water_sounds(delta: float) -> void:
 	if not is_instance_valid(sounds) or not is_instance_valid(player):
@@ -3670,7 +3733,9 @@ func fell_tree(tree: Node3D) -> void:
 	var landed := func() -> void:
 		_tree_hurts(hit)
 		play_sound("arbre_tombe", base + direction * 2.0, loud)
-		play_sound("feuilles", base + direction * 3.5, loud - 3.0, 0.08)
+		# 0.0.8.80 (#282) : la couronne qui s'écrase s'entend bien (avant : « feuilles », trop faible sous le choc).
+		play_sound("chute_feuillage", base + direction * 3.5, loud + 2.0, 0.04)
+		play_sound("feuilles", base + direction * 5.0, loud - 1.0, 0.3)
 		if is_instance_valid(tree):
 			tree.remove_meta("falling")
 			_start_slide(tree, direction)
@@ -5354,10 +5419,23 @@ func step_harvest(delta: float, holding: bool) -> bool:
 	# 0.0.8.4 (demande de l'utilisateur) : la main droite saisit la plante (ou la liane) et tire par petits coups.
 	if is_instance_valid(player.hand_view):
 		player.hand_view.pull(harvest_time / seconds, harvest_time)
+	_tug_sound(harvest_time - delta, harvest_time)
 	if harvest_time < seconds:
 		return false
 	_harvest_stop()
 	return harvest(target)
+
+# 0.0.8.80 (#284, demande de l'utilisateur : aucun son en récoltant) : les tiges froissent à chaque petit coup de la main
+# qui tire (first_person_hand.pull : sin(temps × 16), un coup toutes les 0,39 s) ; quand ça vient, un arrachement (une
+# liane : plus long). Près du joueur, sans position (c'est sa main).
+const TUG_RATE := 16.0
+func _tug_sound(before: float, now: float) -> void:
+	if is_instance_valid(sounds) and floori(maxf(before, 0.0) * TUG_RATE / TAU) != floori(now * TUG_RATE / TAU):
+		sounds.play_near("tirer_tiges", -6.0)
+
+func _pulled_sound(vine: bool = false) -> void:
+	if is_instance_valid(sounds):
+		sounds.play_near("arracher_liane" if vine else "arracher", -3.0)
 
 func _harvest_stop() -> void:
 	harvest_key = ""
@@ -5395,6 +5473,7 @@ func _set_grass(at: Vector3, grow: bool) -> void:
 func pull_grass(at: Vector3, collect: bool = false) -> bool:
 	# Ramassée (mode « récupérer des objets ») : dans la case choisie ; sinon (ou si elle ne tient pas) : au sol.
 	_set_grass(at, false)
+	_pulled_sound()
 	var picked := 0
 	if collect:
 		picked = int(inventory.add_to_selected({"objet": Fibers.GRASS_ITEM, "pile": [{}]}).added)
@@ -5427,6 +5506,7 @@ func step_weed(delta: float, holding: bool) -> bool:
 	show_ring(weed_time / seconds)
 	if is_instance_valid(player.hand_view):
 		player.hand_view.pull(weed_time / seconds, weed_time)
+	_tug_sound(weed_time - delta, weed_time)
 	if weed_time < seconds:
 		return false
 	weed_time = 0.0
@@ -5468,6 +5548,7 @@ func harvest(target: Dictionary) -> bool:
 		var id := str(tree.get_meta("id", ""))
 		cut_vines[id] = vines_taken(id) + 1
 		_show_vine(tree)
+	_pulled_sound(target.kind != "plante")
 	objects_dirty = true
 	var amount := Inventory.count(value)
 	var result := inventory.add_to_selected(value)
@@ -5555,6 +5636,7 @@ func pull_plant(target: Dictionary, collect: bool) -> bool:
 	else:
 		removed_plants[id] = true
 	cut_plants.erase(id)
+	_pulled_sound()
 	if int(plant.plante) == Plants.NETTLE:
 		hurt(Fibers.NETTLE_CUT if holding_flake() else Fibers.NETTLE_PULL)
 	_replant_column(target.column)

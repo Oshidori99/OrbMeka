@@ -171,3 +171,16 @@ Joseph Sardin et Axeline T., BigSoundBank :
   plonger_1              « Water Blop #1 » (n° 3427)             https://bigsoundbank.com/water-blop-1-s3427.html
   plonger_2              « Water Blop #2 » (n° 3428)             https://bigsoundbank.com/water-blop-2-s3428.html
   sous_eau (boucle)      « Underwater » (n° 3430)                https://bigsoundbank.com/underwater-s3430.html
+
+SONS DU FEUILLAGE ET DE LA RÉCOLTE — origine et licences (0.0.8.80)
+CC0 1.0 (domaine public, https://creativecommons.org/publicdomain/zero/1.0/), licence lue sur la page de chaque son
+le 08.12.2026. Mêmes modifications que ci-dessus (clips courts, mono, 32 kHz, fondus, volume, OGG Vorbis ;
+tools/sons/decouper_sons.py). Aucun de ces sons ne vient d'un autre jeu.
+
+Joseph Sardin, BigSoundBank (https://bigsoundbank.com), extraits de :
+  feuillage_1 à 5        « Miscanthus sinensis #6 » (n° 1816)    https://bigsoundbank.com/s1816.html
+  chute_feuillage_1 et 2 « Running in the Tall Grass » (n° 1843) https://bigsoundbank.com/s1843.html
+  chute_feuillage_3      « Running in the tall grass » (n° 1844) https://bigsoundbank.com/s1844.html
+  tirer_tiges_1 à 5      « Steps in the long grass » (n° 855)    https://bigsoundbank.com/s0855.html
+  arracher_1 à 5         « Horse eating grass #1 » (n° 986)      https://bigsoundbank.com/s0986.html
+  arracher_liane_1 et 2  « Horse eating grass #2 » (n° 990)      https://bigsoundbank.com/s0990.html

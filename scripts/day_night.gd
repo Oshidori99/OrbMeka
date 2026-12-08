@@ -3,7 +3,7 @@ extends RefCounted
 # Un nouveau monde commence à 8 h ; le soleil se lève à 6 h 30 et se couche à 22 h (choix de l'utilisateur). Le jour, le
 # soleil passe de l'est (lever) à l'ouest (coucher) et monte jusqu'à SUN_TOP degrés ; la nuit, la lune fait de même,
 # moins haut, d'une lumière faible et bleutée, sans ombres (plus léger). Autour du lever et du coucher : l'aube et le
-# crépuscule (TWILIGHT minutes), ciel et lumière plus chauds. La nuit est sombre mais pas noire.
+# crépuscule (TWILIGHT minutes), ciel et lumière plus chauds. La nuit est noire, seule la lune éclaire (0.0.8.80).
 # Tout se calcule ici (fonctions pures, testées) ; world.gd applique la lumière, le ciel et la brume.
 const DAY := 1440.0
 const START := 480.0
@@ -16,17 +16,25 @@ const MOON_TOP := 38.0
 const TWILIGHT := 45.0
 # Lumière de la nuit (part de celle du jour). 0.0.8.43 (demande de l'utilisateur : une nuit vraiment complète, avec la
 # lune et ses phases) : nuit noire par nouvelle lune, un peu de lumière bleutée par pleine lune (NIGHT_*_FULL).
-const NIGHT_SUN := 0.02
-const NIGHT_AMBIENT := 0.03
-const NIGHT_SUN_FULL := 0.12
-const NIGHT_AMBIENT_FULL := 0.11
+# 0.0.8.80 (#279, demande de l'utilisateur : le ciel n'est pas complètement noir la nuit ; seule la lune doit éclairer, la
+# pleine lune bien) : par nouvelle lune, ni lumière directe ni presque rien autour (avant 0,02 et 0,03) ; la lune
+# éclaire selon sa part éclairée à la puissance MOON_CURVE (un quartier : environ 18 % de la pleine lune, comme en vrai
+# elle éclaire bien moins que la moitié) ; la pleine lune un peu plus qu'avant (0,18 au lieu de 0,12).
+const NIGHT_SUN := 0.0
+const NIGHT_AMBIENT := 0.004
+const NIGHT_SUN_FULL := 0.18
+const NIGHT_AMBIENT_FULL := 0.1
+const MOON_CURVE := 2.5
 # Couleurs : jour (celles d'avant 0.0.8.27), crépuscule, nuit.
 const DAY_TOP := Color("#428de0")
 const DAY_HORIZON := Color("#b9e2fa")
 const DUSK_TOP := Color("#5a6fae")
 const DUSK_HORIZON := Color("#f0a46a")
-const NIGHT_TOP := Color("#04081a")
-const NIGHT_HORIZON := Color("#0c1426")
+# 0.0.8.80 (#279) : le ciel de nuit noir par nouvelle lune, bleu nuit seulement par pleine lune (avant toujours #04081a).
+const NIGHT_TOP := Color("#000000")
+const NIGHT_HORIZON := Color("#010204")
+const MOON_NIGHT_TOP := Color("#050c22")
+const MOON_NIGHT_HORIZON := Color("#0e1830")
 const SUN_COLOR := Color("#fff1d8")
 const LOW_SUN_COLOR := Color("#ffb878")
 const MOON_COLOR := Color("#a8bcff")
@@ -84,10 +92,14 @@ static func light_rotation(minutes: float) -> Vector3:
 static func light_share(minutes: float, moon: float = 1.0) -> float:
 	var day := daylight(minutes)
 	var low := clampf(sun_height(minutes) / 25.0, 0.35, 1.0) if is_day(minutes) else 0.35
-	return lerpf(lerpf(NIGHT_SUN, NIGHT_SUN_FULL, moon), low, day)
+	return lerpf(lerpf(NIGHT_SUN, NIGHT_SUN_FULL, moon_strength(moon)), low, day)
 
 static func ambient_share(minutes: float, moon: float = 1.0) -> float:
-	return lerpf(lerpf(NIGHT_AMBIENT, NIGHT_AMBIENT_FULL, moon), 1.0, daylight(minutes))
+	return lerpf(lerpf(NIGHT_AMBIENT, NIGHT_AMBIENT_FULL, moon_strength(moon)), 1.0, daylight(minutes))
+
+# 0.0.8.80 : ce qu'éclaire la lune (0 à 1) selon sa part éclairée : peu jusqu'aux quartiers, bien à la pleine lune.
+static func moon_strength(moon: float) -> float:
+	return pow(clampf(moon, 0.0, 1.0), MOON_CURVE)
 
 static func light_color(minutes: float) -> Color:
 	var day := daylight(minutes)
@@ -97,15 +109,17 @@ static func light_color(minutes: float) -> Color:
 static func ambient_color(minutes: float) -> Color:
 	return NIGHT_AMBIENT_COLOR.lerp(DAY_AMBIENT, daylight(minutes))
 
-static func sky_top(minutes: float) -> Color:
+static func sky_top(minutes: float, moon: float = 0.0) -> Color:
 	var day := daylight(minutes)
-	return NIGHT_TOP.lerp(DAY_TOP.lerp(DUSK_TOP, dusk(minutes) * 0.6), day)
+	var night := NIGHT_TOP.lerp(MOON_NIGHT_TOP, moon_strength(moon))
+	return night.lerp(DAY_TOP.lerp(DUSK_TOP, dusk(minutes) * 0.6), day)
 
-static func sky_horizon(minutes: float) -> Color:
+static func sky_horizon(minutes: float, moon: float = 0.0) -> Color:
 	var day := daylight(minutes)
 	var twilight := dusk(minutes)
+	var night := NIGHT_HORIZON.lerp(MOON_NIGHT_HORIZON, moon_strength(moon))
 	# Au crépuscule, l'horizon reste coloré un peu après le coucher.
-	return NIGHT_HORIZON.lerp(DAY_HORIZON.lerp(DUSK_HORIZON, twilight), maxf(day, twilight * 0.9))
+	return night.lerp(DAY_HORIZON.lerp(DUSK_HORIZON, twilight), maxf(day, twilight * 0.9))
 
 # --- 0.0.8.43 (demande de l'utilisateur : la lune et ses phases, comme dans la vraie vie) ---
 # Phase de la lune (0 nouvelle lune, 0,5 pleine lune) : selon les jours passés et la durée du cycle (jours de jeu ; en
