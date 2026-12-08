@@ -1838,13 +1838,17 @@ var destination_time := 0.0
 
 func begin_destination() -> void:
 	destination_time = DESTINATION_SECONDS
-	show_choice("Objets récupérés : %s (molette pour changer)" % inventory.destination_name())
+	show_choice("Objets récupérés : %s (molette pour changer ; la croix : automatique)" % inventory.destination_name())
+	if is_instance_valid(inventory_ui):
+		inventory_ui.show_destination_choice(true)
 
 func _step_destination(delta: float) -> void:
 	if destination_time > 0.0:
 		destination_time -= delta
 		if destination_time <= 0.0:
 			show_choice("Objets récupérés : %s" % inventory.destination_name())
+			if is_instance_valid(inventory_ui):
+				inventory_ui.show_destination_choice(false)
 	if inventory.destination_missed:
 		inventory.destination_missed = false
 		if not inventory.destination().is_empty():
