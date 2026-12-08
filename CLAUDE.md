@@ -106,8 +106,8 @@ L'utilisateur peut lancer Claude Code dans le cloud depuis son téléphone, sur 
 
 ## À faire
 - **Plan 0.1.1 — Paramètres 3** (validé le 08.12.2026) : docs/idees/0.1.1-aide-et-info.md (Aide et info, Problème
-  clavier, Détecter les problèmes, Tester le clavier et jouer, Monde de test n°1). À faire : en tirer les issues dans
-  la milestone 0.1.1 du Project. Ne pas commencer avant « vas-y ».
+  clavier, Détecter les problèmes, Tester le clavier et jouer, Monde de test n°1). Issues créées le 08.12.2026
+  (#285 à #289, et #290 menu du son) dans la milestone 0.1.1. Ne pas coder avant « vas-y ».
 
 ## Nouvelle version
 0. Travailler et committer sur `dev`.
