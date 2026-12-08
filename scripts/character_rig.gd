@@ -23,7 +23,7 @@ const LEG_BONES := ["Cuisse", "Jambe", "Pied"]
 # sac, l'autre main.
 const GESTURE_CLIPS := {"dig": "creuser_main", "place": "poser", "grab": "ramasser", "eat": "manger", "fetch": "prendre_poche", "fetch:poche": "prendre_poche", "fetch:sac": "prendre_sac", "fetch:main": "prendre_main"}
 # Fabrication (crafting_ui.gd, action choisie) → geste en boucle.
-const CRAFT_CLIPS := {"tailler": "tailler", "fendre": "fendre", "ecorcer": "ecorcer", "assembler": "ficeler", "ficeler": "ficeler", "relier": "ficeler", "torche": "ficeler", "tresser": "tresser", "detresser": "tresser", "nouer": "nouer", "defaire": "nouer", "archet": "nouer", "feu": "nouer"}
+const CRAFT_CLIPS := {"tailler": "tailler", "fendre": "fendre", "ecorcer": "ecorcer", "assembler": "ficeler", "ficeler": "ficeler", "relier": "ficeler", "torche": "ficeler", "tresser": "tresser", "detresser": "tresser", "nouer": "nouer", "defaire": "nouer", "archet": "nouer", "feu": "nouer", "epieu": "ecorcer", "gourdin": "ecorcer"}
 # Un cycle de marche (deux pas) par 1 / WALK_STEPS seconde à pleine vitesse ; au-delà de RUN_AUTO_SPEED (m/s), on court
 # (vitrine de l'accueil : sans touche Courir).
 const WALK_STEPS := 1.9

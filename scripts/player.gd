@@ -512,7 +512,17 @@ func strike_clip(wood: bool = false) -> String:
 			return "coup_pioche"
 		"hache_pierre":
 			return "coup_hache"
+		# 0.0.8.83 : les armes : l'estoc à l'épieu, le coup de gourdin.
+		"epieu":
+			return "coup_epieu"
+		"gourdin":
+			return "coup_gourdin"
 	return "casser_main" if wood else "creuser_main"
+
+# 0.0.8.83 : une arme dans la main gauche (épieu, gourdin) : le clic gauche frappe dans le vide, il ne creuse ni ne
+# casse rien (pas encore de dégâts).
+func armed() -> bool:
+	return Inventory.is_weapon(str(_left_item.get("objet", "")))
 
 # Hache et pioche à deux mains, seulement pendant le coup (choix de l'utilisateur) et si la main droite ne porte rien.
 func two_hands_free() -> bool:
@@ -547,9 +557,28 @@ func step_breaking(delta: float, active: bool, button_held: bool) -> bool:
 func _break_once() -> bool:
 	# 0.0.8.67 : le coup de ce qu'on tient (pioche, hache, main nue) ; clic maintenu : l'outil se relève entre deux coups.
 	# Pendant un travail compté en coups (abattre, creuser en Survie), c'est le monde qui donne le rythme (swing).
+	# 0.0.8.83 : une arme : un coup entier à la fois (clic maintenu : un autre dès que le bras est revenu), un souffle
+	# dans l'air ; rien n'est touché (pas encore de dégâts).
+	if armed():
+		var now := Time.get_ticks_msec() / 1000.0
+		if now < _weapon_ready_at:
+			return false
+		var clip := strike_clip()
+		var seconds := float(Animations.PREMIERE.get(clip, {}).get("secondes", 0.7))
+		_weapon_ready_at = now + seconds * WEAPON_REPEAT
+		if is_instance_valid(hand_view):
+			hand_view.strike(clip, 0.0)
+		if is_instance_valid(world) and world.has_method("weapon_swing"):
+			world.weapon_swing(clip, seconds * float(Animations.PREMIERE.get(clip, {}).get("impacts", [0.5])[0]))
+		return false
 	if is_instance_valid(hand_view):
 		hand_view.strike(strike_clip(), actions.break_interval)
 	return world.break_target(get_target())
+
+const Animations = preload("res://scripts/character_animations.gd")
+# Un coup d'arme suivant part quand le précédent est presque fini (part de sa durée).
+const WEAPON_REPEAT := 0.92
+var _weapon_ready_at := 0.0
 
 func begin_placement() -> bool:
 	actions.cancel()
@@ -663,23 +692,25 @@ func _physics_process(delta: float) -> void:
 	# En vol, Espace monte : ce n'est pas un saut qui arrête la course (Maintenir conditionnel).
 	# 0.0.7.3 : R + I maintenus (Récupérer une poignée) : R ne fait pas courir pendant ce temps.
 	var breaking_held := active and Input.is_action_pressed("break_block") and not click_modified()
+	# 0.0.8.83 : une arme en main : le clic gauche frappe seulement (rien ne se creuse, ne se coupe ni ne s'arrache).
+	var working_held := breaking_held and not armed()
 	# 0.0.7.17 : « Récupérer des matériaux » : le clic gauche maintenu prend une poignée (comme R + I).
 	var gathering := active and (Input.is_action_pressed("gather") or (left_mode == 2 and breaking_held))
 	# 0.0.8.63 : « Casser / Récupérer des objets », clic gauche maintenu sur une plante à fibres ou une liane : la récolter.
-	var harvesting_by_click: bool = left_mode == 1 and breaking_held and is_instance_valid(world) and world.has_method("aims_harvest") and world.aims_harvest()
+	var harvesting_by_click: bool = left_mode == 1 and working_held and is_instance_valid(world) and world.has_method("aims_harvest") and world.aims_harvest()
 	update_run(active, Input.is_action_pressed("sprint") and not gathering, Input.is_action_just_pressed("sprint") and not gathering, direction != Vector2.ZERO, jump_requested and not flying)
 	if is_instance_valid(world) and world.has_method("step_gather"):
 		world.step_gather(delta, gathering)
 	# 0.0.7.8 : clic gauche maintenu sur un arbre : l'abattre, puis le couper (anneau de chargement).
 	if is_instance_valid(world) and world.has_method("step_chop"):
 		# 0.0.8.63 : « Casser / Récupérer des objets » sur une plante à fibres ou une liane : on récolte, on ne coupe pas.
-		world.step_chop(delta, breaking_held and left_mode != 2 and not harvesting_by_click)
+		world.step_chop(delta, working_held and left_mode != 2 and not harvesting_by_click)
 	# 0.0.7.27 (#217) : Survie : creuser en maintenant, durée selon la matière.
 	if is_instance_valid(world) and world.has_method("step_dig"):
-		world.step_dig(delta, breaking_held)
+		world.step_dig(delta, working_held)
 	# 0.0.8.9 : clic gauche maintenu sur l'herbe (modes « arracher », « récupérer des objets ») : l'arracher.
 	if is_instance_valid(world) and world.has_method("step_weed"):
-		world.step_weed(delta, breaking_held and not harvesting_by_click)
+		world.step_weed(delta, working_held and not harvesting_by_click)
 	# 0.0.8.4 (#213) : R maintenu (pas R + I) sur une plante à fibres ou une liane : la récolter. 0.0.8.63 (demande de
 	# l'utilisateur) : aussi le clic gauche maintenu, en mode « Casser / Récupérer des objets ».
 	if is_instance_valid(world) and world.has_method("step_harvest"):

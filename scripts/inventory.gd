@@ -104,6 +104,8 @@ const INSTANCE_FIELDS := {"taille": TYPE_INT, "poids": TYPE_FLOAT, "forme": TYPE
 	"tas": TYPE_INT,
 	# 0.0.8.10 : coups restants d'un outil (absent : neuf).
 	"usure": TYPE_INT, "ecorce": TYPE_INT,
+	# 0.0.8.83 : épieu durci au feu (1).
+	"durci": TYPE_INT,
 	# 0.0.8.65 : écorces déjà enlevées d'un bois en partie écorcé (ecorce = 1 : toutes).
 	"ecorcage": TYPE_INT,
 	# 0.0.8.65 : torche plantée debout au sol (seulement au sol).
@@ -202,6 +204,11 @@ const ITEMS := {
 	"feu_camp": {"nom": "Feu de camp", "forme": "feu", "poids": 3000.0, "couleur": Color("#7d7a75")},
 	"torche": {"nom": "Torche", "forme": "bois", "couleur": Color("#7a5634")},
 	"torche_forte": {"nom": "Torche forte", "forme": "bois", "couleur": Color("#5e3a22")},
+	# 0.0.8.83 (demande de l'utilisateur : une première arme, de la préhistoire) : épieu (une longue branche droite, la
+	# pointe taillée à l'éclat ; durcie au feu, elle dure plus) et gourdin (une branche épaisse, la poignée écorcée).
+	# Pas encore de dégâts : on les tient, on frappe dans le vide ; l'épieu se lance (0.0.8.84).
+	"epieu": {"nom": "Épieu", "forme": "bois", "arme": true, "couleur": Color("#9a7a50")},
+	"gourdin": {"nom": "Gourdin", "forme": "bois", "arme": true, "couleur": Color("#6f5034")},
 	# 0.0.8.23 (demandes de l'utilisateur : « il faut qu'on enlève nous-mêmes les feuilles », « elles restent de la même
 	# taille », tas de 20 feuilles) : feuilles tombées d'une branche ou d'un arbre couché (R), au sol en tas de LEAF_PILE
 	# feuilles au plus, ramassées tas par tas ; nommées selon leur arbre. Une feuille : une plaque du feuillage des arbres
@@ -224,7 +231,8 @@ const CATEGORIES := [
 	# 0.0.8.5 : têtes de hache et de pioche taillées (silex, grandes).
 	# 0.0.8.26 (demande de l'utilisateur) : les éclats tranchants aussi.
 	# 0.0.8.37 (demande de l'utilisateur) : la navette aussi.
-	{"id": "tools", "nom": "Outils", "objets": ["tete_hache", "tete_pioche", "hache_pierre", "pioche_pierre", "eclat_silex", "eclat_pierre", "navette"]},
+	# 0.0.8.83 (demande de l'utilisateur) : épieu (et durci au feu) et gourdin.
+	{"id": "tools", "nom": "Outils", "objets": ["tete_hache", "tete_pioche", "hache_pierre", "pioche_pierre", "eclat_silex", "eclat_pierre", "navette", "epieu", "epieu:durci", "gourdin"]},
 	# 0.0.7.18 (demande de l'utilisateur) : pour chaque espèce, un tronc (20 cm × 1 m) et une branche (4 cm × 1 m),
 	# séparés ; « objet:essence » (catalog_item).
 	{"id": "wood", "nom": "Bois", "objets": ["tronc:0", "branche:0", "tronc:1", "branche:1", "tronc:2", "branche:2", "tronc:3", "branche:3"]},
@@ -240,7 +248,7 @@ const CATEGORIES := [
 	{"id": "equipment", "nom": "Équipement", "objets": ["sac_filet", "orbe_retour", "archet", "feu_camp", "torche", "torche_forte", "torche:allumee", "torche_forte:allumee"]},
 ]
 # Pour l'instant une seule version par objet : cailloux de taille 4, pomme rouge de taille 2.
-const CATALOG_MODELS := {"archet": {"essence": 1, "age": 3, "souplesse": 4, "epaisseur": 2.0, "fin": 1.6, "longueur": 0.7, "poids": 250.0}, "torche": {"essence": 1, "epaisseur": 3.0, "fin": 2.6, "longueur": 0.55, "poids": 260.0}, "torche_forte": {"essence": 1, "epaisseur": 3.4, "fin": 2.8, "longueur": 0.55, "poids": 300.0}, "feu_camp": {"brule": 120.0}, "eclat_silex": {"poids": 40.0}, "eclat_pierre": {"poids": 40.0}, "sac_filet": {"lien": 1, "rangees": 10, "bretelle": 0, "poids": 90.0}, "navette": {"essence": 1, "age": 3, "souplesse": 3, "epaisseur": 1.8, "fin": 1.5, "longueur": 0.3, "poids": 60.0}, "caillou": {"taille": 4}, "caillou_calcaire": {"taille": 4}, "caillou_silex": {"taille": 4}, "pomme": {"taille": 2, "couleur": 1}, "tete_hache": {"pierre": 1, "taille": 5, "poids": 420.0}, "tete_pioche": {"pierre": 1, "taille": 5, "poids": 420.0}, "hache_pierre": {"pierre": 1, "taille": 5, "essence": 1, "age": 3, "souplesse": 3, "epaisseur": 3.5, "longueur": 0.6, "lien": 1, "tours": 8, "poids": 700.0}, "pioche_pierre": {"pierre": 1, "taille": 5, "essence": 1, "age": 3, "souplesse": 3, "epaisseur": 3.5, "longueur": 0.6, "lien": 1, "tours": 8, "poids": 700.0}}
+const CATALOG_MODELS := {"epieu": {"essence": 1, "age": 3, "souplesse": 3, "epaisseur": 3.0, "fin": 2.4, "longueur": 1.6, "poids": 640.0}, "gourdin": {"essence": 0, "age": 4, "epaisseur": 8.0, "fin": 4.4, "longueur": 0.6, "poids": 1400.0}, "archet": {"essence": 1, "age": 3, "souplesse": 4, "epaisseur": 2.0, "fin": 1.6, "longueur": 0.7, "poids": 250.0}, "torche": {"essence": 1, "epaisseur": 3.0, "fin": 2.6, "longueur": 0.55, "poids": 260.0}, "torche_forte": {"essence": 1, "epaisseur": 3.4, "fin": 2.8, "longueur": 0.55, "poids": 300.0}, "feu_camp": {"brule": 120.0}, "eclat_silex": {"poids": 40.0}, "eclat_pierre": {"poids": 40.0}, "sac_filet": {"lien": 1, "rangees": 10, "bretelle": 0, "poids": 90.0}, "navette": {"essence": 1, "age": 3, "souplesse": 3, "epaisseur": 1.8, "fin": 1.5, "longueur": 0.3, "poids": 60.0}, "caillou": {"taille": 4}, "caillou_calcaire": {"taille": 4}, "caillou_silex": {"taille": 4}, "pomme": {"taille": 2, "couleur": 1}, "tete_hache": {"pierre": 1, "taille": 5, "poids": 420.0}, "tete_pioche": {"pierre": 1, "taille": 5, "poids": 420.0}, "hache_pierre": {"pierre": 1, "taille": 5, "essence": 1, "age": 3, "souplesse": 3, "epaisseur": 3.5, "longueur": 0.6, "lien": 1, "tours": 8, "poids": 700.0}, "pioche_pierre": {"pierre": 1, "taille": 5, "essence": 1, "age": 3, "souplesse": 3, "epaisseur": 3.5, "longueur": 0.6, "lien": 1, "tours": 8, "poids": 700.0}}
 
 signal changed
 
@@ -314,6 +322,11 @@ static func catalog_item(id: String) -> Dictionary:
 		lit.allume = 1
 		lit.brule = 300.0 if lit.objet == "torche_forte" else 600.0
 		return lit
+	# 0.0.8.83 : épieu durci au feu (« epieu:durci »).
+	if id.ends_with(":durci"):
+		var hard := catalog_item(id.get_slice(":", 0))
+		hard.durci = 1
+		return hard
 	# 0.0.7.18 : bois du Créatif : « tronc:2 » = un tronc de pin, toujours le même (graine fixe), illimité.
 	if id.contains(":"):
 		var parts := id.split(":")
@@ -394,7 +407,12 @@ static var current_mode := CREATIVE
 # 0.0.8.37 (demande de l'utilisateur) : en Créatif, un sac se pose un par un, comme un outil (pas de pile de 99).
 static func one_at_a_time(id: String) -> bool:
 	# 0.0.8.44 : archet, feu de camp et torches aussi (chacun son état : allumé, ce qu'il lui reste à brûler).
-	return is_tool(id) or ITEMS.get(id, {}).get("forme", "") in ["sac", "feu"] or id in ["archet", "torche", "torche_forte"]
+	# 0.0.8.83 : les armes aussi.
+	return is_tool(id) or ITEMS.get(id, {}).get("forme", "") in ["sac", "feu"] or id in ["archet", "torche", "torche_forte"] or is_weapon(id)
+
+# 0.0.8.83 : épieu et gourdin.
+static func is_weapon(id: String) -> bool:
+	return bool(ITEMS.get(id, {}).get("arme", false))
 
 static func is_tool(id: String) -> bool:
 	var spec: Dictionary = ITEMS.get(id, {})
@@ -633,6 +651,9 @@ static func instance_volume(id: String, instance: Dictionary) -> float:
 		return 0.0
 	match spec.get("forme", ""):
 		"bois":
+			# 0.0.8.83 : une arme se tient d'une main (un épieu de 1,6 m : 0,8 L ; il se porte comme un bâton plus court).
+			if is_weapon(id):
+				return float(instance.get("longueur", 1.0)) * WOOD_LITERS_PER_METER * 0.5
 			return float(instance.get("longueur", 1.0)) * WOOD_LITERS_PER_METER
 		# 0.0.8.4 (demande de l'utilisateur) : une fibre, légère mais encombrante : 10 ml.
 		# 0.0.8.6 : une liane enroulée (environ 3 m) : 0,4 L.
@@ -1677,13 +1698,17 @@ static func tool_left(value: Dictionary) -> int:
 # éplucher, tresser une ficelle avec lui). Le silex tient plus longtemps que le calcaire ou la pierre. À 0, la navette se
 # casse et l'éclat s'émousse (il ne coupe plus : on le jette). « usure » : usages restants (« Usure » en haut des détails,
 # barre sur l'image comme pour les outils).
-const HELPER_USES := {"navette": 48, "eclat_silex": 40, "eclat_calcaire": 20, "eclat_pierre_sombre": 14, "eclat_pierre": 12}
+# 0.0.8.83 : l'épieu s'use (un usage par lancer, 0.0.8.84) ; durci au feu : deux fois plus (EPIEU_HARD).
+const HELPER_USES := {"epieu": 30, "navette": 48, "eclat_silex": 40, "eclat_calcaire": 20, "eclat_pierre_sombre": 14, "eclat_pierre": 12}
 
 static func wears_out(value: Dictionary) -> bool:
 	return HELPER_USES.has(value.get("objet", ""))
 
 static func helper_uses(value: Dictionary) -> int:
-	return int(HELPER_USES.get(value.get("objet", ""), 0))
+	var uses := int(HELPER_USES.get(value.get("objet", ""), 0))
+	return uses * EPIEU_HARD if value.get("objet", "") == "epieu" and int(value.get("durci", 0)) == 1 else uses
+
+const EPIEU_HARD := 2
 
 static func helper_left(value: Dictionary) -> int:
 	return int(value.get("usure", helper_uses(value)))
@@ -1935,6 +1960,11 @@ static func _base_name(id: String, value: Dictionary) -> String:
 		return "%s allumé%s (%s)" % [ITEMS[id].nom, "e" if id != "feu_camp" else "", burn_text(float(value.get("brule", 0.0)))]
 	if id == "branche" and int(value.get("brulee", 0)) == 1:
 		return "Bâton brûlé"
+	# 0.0.8.83 : « Épieu durci au feu », « Gourdin de pommier ».
+	if id == "epieu" and int(value.get("durci", 0)) == 1:
+		return "Épieu durci au feu"
+	if id == "gourdin" and value.has("essence"):
+		return "Gourdin de %s" % ESSENCE_NAMES[clampi(int(value.essence), 0, ESSENCE_NAMES.size() - 1)]
 	if id == "navette" and value.has("essence"):
 		return "Navette de %s" % ESSENCE_NAMES[clampi(int(value.essence), 0, ESSENCE_NAMES.size() - 1)]
 	if id == "feuilles" and value.has("essence"):

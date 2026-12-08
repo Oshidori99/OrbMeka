@@ -218,6 +218,9 @@ Ambiance). Main : first_person_hand.gd PALM_SINK (le caillou repose dans la paum
 Feu, nage, usure (0.0.8.79) : Fire.FIRE_LIGHT_SECONDS 3,5 s, world.gd fire_seconds rend 0 en Créatif ; player.gd SUBMERGED_HOLD
 (entre deux eaux) et SWIM_LOOK_PITCH ; Inventory.HELPER_USES, helper_left, wear_helper (navette, éclats) ;
 crafting_rules wear_helper, crafting_ui _wear ; écho des grottes sur les bus Effets et Ambiance (world.gd CAVE_ECHO_BUSES).
+Armes (0.0.8.83) : sources_blender/armes/generer_armes.py (assets/items/epieu*.glb, gourdin.glb) ; Inventory.is_weapon,
+  « durci », HELPER_USES.epieu ; Fire.WEAPON_MODELS, HARDEN_SECONDS ; crafting_rules weapon_result (rôles hampe, massue) ;
+  crafting_ui carve ; world.gd fire_use « durcir », weapon_swing ; player.gd armed, _break_once (un coup à la fois).
 Objets récupérés (0.0.8.82) : inventory.gd add_to_selected (case en main, puis case S + E, l'autre main, puis _places) ;
   inventory_ui.gd AutoCell (hud_auto, show_destination_choice), appelé par world.gd begin_destination / _step_destination.
 Éclat usé en récoltant (0.0.8.81) : world.gd _wear_flake (appelé par harvest pour une plante ou une liane).

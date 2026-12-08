@@ -1,6 +1,16 @@
-# OrbMeka™ — prototype 0.0.8.82
+# OrbMeka™ — prototype 0.0.8.83
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
+
+## 0.0.8.83 — Épieu et gourdin
+Publiée. Génération inchangée (version 34). Demande de l'utilisateur (premières armes, de la préhistoire).
+- O + F → « Tailler un épieu » : une branche droite (2 à 4,5 cm, 1,2 à 2,5 m) et un éclat tranchant, clic gauche maintenu 4 s (l'éclat perd 2 usages). O + F → « Faire un gourdin » : une branche épaisse ou une petite bûche (4 à 10 cm, 40 cm à 1 m) et un éclat, 3 s (1 usage) : la poignée est écorcée.
+- Durcir au feu : l'épieu en main, viser un feu de camp allumé, clic droit maintenu 5 s : la pointe noircit, il dure deux fois plus.
+- En main : l'épieu pointe devant, le gourdin dressé ; clic gauche : un coup d'estoc ou un grand coup par-dessus l'épaule, avec son souffle, un coup à la fois. Il ne casse ni ne creuse rien (pas encore de dégâts : les entités viendront plus tard).
+- Modèles et images faits dans Blender (sources_blender/armes) ; Créatif (Outils : épieu, épieu durci, gourdin) ; carnet de route : Épieu, Durcir au feu, Gourdin.
+
+Tests réussis : armes (nouveau, 25 vérifications), crafting, inventory, carnet, feu, inventory_more, fibers, recuperer, animations, views, mains, bras, squelette, tools, sticks, bois, sons, hands_eat, menu, prototype, history_resume, licences.
+À tester : tenir et frapper avec l'épieu et le gourdin (vue 1re personne et F4), durcir un épieu au feu.
 
 ## 0.0.8.82 — Objets récupérés : la case en main d'abord
 Publiée. Génération inchangée (version 34). Demande de l'utilisateur.

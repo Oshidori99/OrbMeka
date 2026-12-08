@@ -1369,6 +1369,30 @@ def img_archet(skin=None):
     bow.matrix_world = stick_frame(30.0, 90.0) @ Matrix.Rotation(math.radians(90.0), 4, "Z") @ Matrix.Translation((0.0, 0.0, -0.35))
 
 
+# Épieu (1,6 m pour 3 cm) : épaissi dans l'image seulement (sinon un trait), pour voir la pointe taillée.
+SPEAR_SHOWN = Matrix.Diagonal((2.6, 2.6, 1.0, 1.0))
+
+
+def img_epieu(skin=None):
+    """0.0.8.83 : Fabrication « Tailler un épieu » et l'épieu de l'inventaire : l'épieu du jeu (../armes/generer_armes.py)
+    en diagonale, la pointe taillée en haut à droite."""
+    spear = import_model("epieu")
+    spear.matrix_world = stick_frame(42.0, 90.0) @ Matrix.Translation((0.0, 0.0, -0.8)) @ SPEAR_SHOWN
+
+
+def img_epieu_durci(skin=None):
+    """0.0.8.83 : l'épieu durci au feu (la pointe brun sombre)."""
+    spear = import_model("epieu_durci")
+    spear.matrix_world = stick_frame(42.0, 90.0) @ Matrix.Translation((0.0, 0.0, -0.8)) @ SPEAR_SHOWN
+
+
+def img_gourdin(skin=None):
+    """0.0.8.83 : Fabrication « Faire un gourdin » et le gourdin de l'inventaire : la poignée écorcée en bas à gauche,
+    la tête bosselée en haut à droite."""
+    club = import_model("gourdin")
+    club.matrix_world = stick_frame(42.0, 90.0) @ Matrix.Translation((0.0, 0.0, -0.3))
+
+
 def half_shell(name, radius, squash, mat):
     """Moitié de coque de noisette : une demi-sphère creuse (épaisseur par Solidify), ouverte vers +Z."""
     bm = bmesh.new()
@@ -1604,6 +1628,9 @@ IMAGES = {
     "detresser": img_detresser,
     "defaire": img_defaire,
     "relier": img_relier,
+    "epieu": img_epieu,
+    "epieu_durci": img_epieu_durci,
+    "gourdin": img_gourdin,
 }
 WITH_HAND = {"main", "recuperer_materiaux", "creuser", "casser_objets", "arracher", "tailler"}
 

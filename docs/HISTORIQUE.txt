@@ -3,6 +3,10 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Fabrication et survie » (0.0.8) ===
 
+0.0.8.83 — Épieu et gourdin : premières armes (O + F, une branche et un éclat) ; l'épieu se durcit au feu (clic droit maintenu 5 s sur un feu allumé, deux fois plus d'usages) ; en main, clic gauche : un coup d'estoc ou un coup par-dessus l'épaule, dans le vide (pas encore de dégâts) ; Créatif, carnet, images
+Génération du terrain : version 34 · Menus : version 17.
+Demande de l'utilisateur (une première arme réaliste, de la préhistoire, pour les entités à venir).
+
 0.0.8.82 — Objets récupérés : la case en main d'abord : ce qu'on ramasse va dans la case en main, la case choisie avec S + E seulement si celle-ci ne le prend pas, sinon une place libre n'importe où ; pendant S + E, une case à croix à gauche de la barre (automatique)
 Génération du terrain : version 34 · Menus : version 17.
 Demande de l'utilisateur (case S + E : seulement si la case en main est pleine ; croix pour oublier le choix ; case pleine : ailleurs tout seul).

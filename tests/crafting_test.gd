@@ -37,7 +37,7 @@ static func survival() -> Inventory:
 
 func _run() -> void:
 	check(Controls.ACTIONS.crafting.default.key == KEY_O and Controls.ACTIONS.crafting.default.second.key == KEY_F and Controls.GROUPS.Inventaire.has("crafting"), "O + F: Fabrication, in Contrôles → Inventaire")
-	check(Rules.READY == Rules.ACTIONS and Rules.ACTIONS.size() == 13, "0.0.8.6: the actions are ready (0.0.8.21 : six, with Nouer ; 0.0.8.40 : ten ; 0.0.8.44 : thirteen)")
+	check(Rules.READY == Rules.ACTIONS and Rules.ACTIONS.size() == 15, "0.0.8.6: the actions are ready (0.0.8.21 : six, with Nouer ; 0.0.8.40 : ten ; 0.0.8.44 : thirteen ; 0.0.8.83 : fifteen, with the spear and the club)")
 	# 0.0.8.25 : une branche fine et courte fendue devient une navette ; avec elle, on ficelle deux fois plus vite.
 	var thin := {"objet": "branche", "essence": 1, "epaisseur": 1.8, "fin": 1.5, "longueur": 0.3}
 	var handle := {"objet": "branche", "essence": 1, "epaisseur": 3.5, "fin": 3.0, "longueur": 0.6}
@@ -259,7 +259,7 @@ func _run() -> void:
 	if not world.crafting_open:
 		world.toggle_crafting()
 	await process_frame
-	check(Rules.ACTIONS.size() == 13 and ui.action_buttons.has("detresser") and ui.action_buttons.has("ecorcer"), "10 actions in O + F, among them Détresser and Écorcer")
+	check(Rules.ACTIONS.size() == 15 and ui.action_buttons.has("epieu") and ui.action_buttons.has("gourdin") and ui.action_buttons.has("detresser") and ui.action_buttons.has("ecorcer"), "15 actions in O + F, among them Détresser, Écorcer, the spear and the club")
 	# Détresser une cordelette de lin : 3 ficelles de lin.
 	ui.choose_action("detresser")
 	var to_untwist: Array = Rules.more_choices(world.inventory, "tresse").filter(func(c): return c.value.objet == "cordelette_lin")
