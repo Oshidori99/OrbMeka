@@ -184,3 +184,17 @@ Joseph Sardin, BigSoundBank (https://bigsoundbank.com), extraits de :
   tirer_tiges_1 à 5      « Steps in the long grass » (n° 855)    https://bigsoundbank.com/s0855.html
   arracher_1 à 5         « Horse eating grass #1 » (n° 986)      https://bigsoundbank.com/s0986.html
   arracher_liane_1 et 2  « Horse eating grass #2 » (n° 990)      https://bigsoundbank.com/s0990.html
+
+
+SONS DES ARMES — origine et licences (0.0.8.86)
+CC0 1.0 (domaine public, https://creativecommons.org/publicdomain/zero/1.0/), licence lue sur la page de chaque son le
+09.12.2026 (BigSoundBank : « CC0 (public domain): Free and royalty-free »). Mêmes modifications que ci-dessus (clips
+courts, mono, 32 kHz, fondus, volume, OGG Vorbis ; tools/sons/decouper_sons.py, lot « armes »). Aucun de ces sons ne
+vient d'un autre jeu. Ils remplacent les sons que le jeu fabriquait pour les armes (0.0.8.83 et 0.0.8.84).
+
+Joseph Sardin, BigSoundBank (https://bigsoundbank.com), extraits de :
+  souffle_arme_1         « Whoosh #5 » (n° 1797, un long bâton)  https://bigsoundbank.com/whoosh-5-s1797.html
+  souffle_arme_2         « Whoosh #10 » (n° 1798, un bambou)     https://bigsoundbank.com/whoosh-10-s1798.html
+  lancer_1 à 3           « Whoosh #2 » (n° 573)                  https://bigsoundbank.com/whoosh-2-s0573.html
+  epieu_plante_1 à 4     « An arrow on a target » (n° 548)       https://bigsoundbank.com/an-arrow-on-a-target-s0548.html
+  epieu_pierre_1 à 4     « Drumsticks #2 » (n° 1489)             https://bigsoundbank.com/drumsticks-2-s1489.html

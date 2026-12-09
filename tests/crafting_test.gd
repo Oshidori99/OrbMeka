@@ -259,7 +259,22 @@ func _run() -> void:
 	if not world.crafting_open:
 		world.toggle_crafting()
 	await process_frame
-	check(Rules.ACTIONS.size() == 15 and ui.action_buttons.has("epieu") and ui.action_buttons.has("gourdin") and ui.action_buttons.has("detresser") and ui.action_buttons.has("ecorcer"), "15 actions in O + F, among them Détresser, Écorcer, the spear and the club")
+	check(Rules.ACTIONS.size() == 15 and ui.action_buttons.has("detresser") and ui.action_buttons.has("ecorcer"), "15 actions in O + F, among them Détresser, Écorcer, the spear and the club")
+	# 0.0.8.86 (demande de l'utilisateur) : 11 boutons ; épieu et gourdin sont des choix de Tailler, torche et archet de
+	# Assembler (Monter un feu reste à part), chacun avec son image sous son nom.
+	check(ui.action_buttons.size() == 11 and not ui.action_buttons.has("epieu") and not ui.action_buttons.has("torche") and not ui.action_buttons.has("archet") and ui.action_buttons.has("feu"), "11 action buttons: spear and club under Tailler, torch and bow drill under Assembler, the fire apart")
+	ui.choose_action("tailler")
+	check(ui.group_buttons.keys() == ["eclat", "hache", "pioche", "epieu", "gourdin"] and ui.group_buttons.values().all(func(b): return b.icon != null and b.vertical_icon_alignment == VERTICAL_ALIGNMENT_BOTTOM), "Tailler: flake, axe head, pickaxe head, spear, club, each with its picture under its name")
+	ui.group_buttons.epieu.pressed.emit()
+	check(ui.action == "epieu" and ui.action_buttons.tailler.button_pressed and ui.group_buttons.epieu.button_pressed and ui.action_name.text == "Tailler", "choosing Épieu: the spear work, Tailler stays lit")
+	ui.group_buttons.pioche.pressed.emit()
+	check(ui.action == "tailler" and ui.head == "pioche" and ui.group_buttons.pioche.button_pressed, "back to a stone shape: the pickaxe head")
+	ui.choose_action("assembler")
+	check(ui.group_buttons.keys() == ["outil", "torche", "archet"] and ui.group_buttons.outil.button_pressed, "Assembler: axe or pickaxe, torch, bow drill")
+	ui.group_buttons.torche.pressed.emit()
+	check(ui.action == "torche" and ui.action_buttons.assembler.button_pressed and ui.group_buttons.torche.button_pressed, "choosing Torche: the torch work, Assembler stays lit")
+	ui.choose_action("feu")
+	check(ui.group_buttons.is_empty(), "Monter un feu: no choices row")
 	# Détresser une cordelette de lin : 3 ficelles de lin.
 	ui.choose_action("detresser")
 	var to_untwist: Array = Rules.more_choices(world.inventory, "tresse").filter(func(c): return c.value.objet == "cordelette_lin")

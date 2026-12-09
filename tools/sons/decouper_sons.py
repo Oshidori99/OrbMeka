@@ -12,11 +12,20 @@ import soundfile as sf
 from scipy.signal import resample_poly
 
 SOURCE, OUT = sys.argv[1], sys.argv[2]
+# 0.0.8.86 : un 3e argument (ex. « armes ») ne refait que ce lot (les autres sources ne sont pas nécessaires).
+ONLY = sys.argv[3] if len(sys.argv) > 3 else ""
+SECTION = ""
 RATE = 32000
+
+
+def skipped():
+    return ONLY != "" and SECTION != ONLY
 os.makedirs(OUT, exist_ok=True)
 
 
 def load(path):
+    if skipped():
+        return np.zeros(RATE, dtype=np.float64)
     data, rate = sf.read(os.path.join(SOURCE, path), always_2d=True)
     mono = data.mean(axis=1)
     if rate != RATE:
@@ -110,6 +119,8 @@ made = []
 
 
 def save(name, index, clip, target, fade_out=0.03):
+    if skipped():
+        return
     clip = level(fade(clip, 0.003, fade_out), target)
     path = os.path.join(OUT, "%s_%d.ogg" % (name, index))
     sf.write(path, clip.astype(np.float32), RATE, format="OGG", subtype="VORBIS")
@@ -122,6 +133,8 @@ def whole(name, paths, limit, target, fade_out=0.03):
 
 
 def cut(name, path, count, before, after, apart, target, fade_out=0.04, skip_loudest=0, first_index=1, low_part=0.04):
+    if skipped():
+        return count
     clips = events(load(path), count, before, after, apart, skip_loudest, low_part)
     for index, (at, clip) in enumerate(clips, first_index):
         print("   %s_%d : pris à %.2f s de %s" % (name, index, at, path))
@@ -161,6 +174,8 @@ whole("frapper_pierre", [K + "footstep_concrete_%03d.ogg" % i for i in range(5)]
 # --- 0.0.8.70 : arbres, feu, eau ---
 def loop(name, path, start, seconds, target, blend=0.6):
     """Une boucle sans couture : « seconds » secondes prises à « start », dont la fin se fond dans le début."""
+    if skipped():
+        return
     mono = load(path)
     first = int(RATE * start)
     length = int(RATE * seconds)
@@ -241,6 +256,15 @@ cut("chute_feuillage", "bsb_1844/1844.ogg", 1, 0.05, 0.85, 1.5, 0.2, 0.3, first_
 cut("tirer_tiges", "bsb_0855/0855.ogg", 5, 0.04, 0.3, 0.6, 0.12, 0.08, low_part=0.02)
 cut("arracher", "bsb_0986/0986.ogg", 5, 0.02, 0.25, 0.6, 0.15, 0.06, skip_loudest=2)
 cut("arracher_liane", "bsb_0990/0990.ogg", 2, 0.03, 0.7, 1.5, 0.15, 0.2)
+
+# --- 0.0.8.86 (l'utilisateur : sons des armes « pas si bien ») : enregistrements BigSoundBank (CC0) au lieu des sons
+# fabriqués : souffle d'un long bâton et d'un gros bambou (n° 1797, 1798), épieu lancé (n° 573), pointe qui se plante
+# (n° 548, flèche dans une cible de paille), bois sec qui claque, pour la pierre (n° 1489). ---
+SECTION = "armes"
+whole("souffle_arme", ["bsb_1797/1797.ogg", "bsb_1798/1798.ogg"], 0.5, 0.16, 0.12)
+cut("lancer", "bsb_0573/0573.ogg", 3, 0.25, 0.45, 1.2, 0.16, 0.15, low_part=0.02)
+cut("epieu_plante", "bsb_0548/0548.ogg", 4, 0.02, 0.3, 0.5, 0.2, 0.08)
+cut("epieu_pierre", "bsb_1489/1489.ogg", 4, 0.005, 0.18, 0.3, 0.18, 0.05)
 
 total = 0
 last = ""

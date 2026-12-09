@@ -1,6 +1,15 @@
-# OrbMeka™ — prototype 0.0.8.85
+# OrbMeka™ — prototype 0.0.8.86
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
+
+## 0.0.8.86 — Fabrication regroupée et sons des armes
+Publiée. Génération inchangée (version 34). Demandes de l'utilisateur.
+- O + F : 11 boutons d'action au lieu de 15. « Tailler » propose, en haut : Éclat, Tête de hache, Tête de pioche, Épieu, Gourdin (l'outil suit : un caillou pour la pierre, un éclat pour le bois). « Assembler » propose : Hache ou pioche, Torche, Archet à feu. Chaque choix a son image sous son nom. « Monter un feu » reste un bouton à part.
+- Les armes ont de vrais sons, enregistrés (BigSoundBank, CC0, notés dans assets/sounds/CREDITS.txt) : le souffle d'un bâton (estoc, coup de gourdin), l'épieu lancé, la pointe qui se plante, le bois qui claque sur la pierre. Avant : des sons fabriqués par le jeu.
+- Carnet de route : les touches disent « O + F → Tailler → Épieu », « O + F → Assembler → Torche »…
+
+Tests réussis : crafting (76 vérifications), sons (44), armes, carnet, feu, inventory, fibers, tools, recuperer, prototype, history_resume, licences.
+À tester : choisir épieu, gourdin, torche, archet dans O + F ; écouter les nouveaux sons (coup, lancer, planté, pierre).
 
 ## 0.0.8.85 — Armes visibles et jour figé
 Publiée. Génération inchangée (version 34). Corrections signalées par l'utilisateur.

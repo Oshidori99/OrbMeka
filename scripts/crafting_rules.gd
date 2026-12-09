@@ -71,6 +71,19 @@ static func has_flake(inventory: Inventory) -> bool:
 static func braid_seconds(with_flake: bool) -> float:
 	return BRAID_SECONDS * (BRAID_FLAKE_FACTOR if with_flake else 1.0)
 
+# 0.0.8.86 (demande de l'utilisateur) : O + F regroupé : l'épieu et le gourdin sont des choix de « Tailler » (avec
+# l'éclat et les têtes : l'outil suit, caillou pour la pierre, éclat pour le bois) ; la torche et l'archet à feu, des
+# choix de « Assembler » (avec la hache ou la pioche). « Monter un feu » reste à part. SHOWN_ACTIONS : les boutons
+# du haut ; GROUP_OF : l'action interne et son bouton ; GROUP_CHOICES : les choix de chaque groupe ([id, action, tête]).
+const SHOWN_ACTIONS := ["tresser", "tailler", "fendre", "assembler", "ficeler", "nouer", "detresser", "defaire", "relier", "ecorcer", "feu"]
+const GROUP_OF := {"epieu": "tailler", "gourdin": "tailler", "torche": "assembler", "archet": "assembler"}
+const GROUP_CHOICES := {"tailler": [["eclat", "tailler", "eclat"], ["hache", "tailler", "hache"], ["pioche", "tailler", "pioche"], ["epieu", "epieu", ""], ["gourdin", "gourdin", ""]],
+	"assembler": [["outil", "assembler", ""], ["torche", "torche", ""], ["archet", "archet", ""]]}
+const CHOICE_NAMES := {"eclat": "Éclat", "hache": "Tête de hache", "pioche": "Tête de pioche", "epieu": "Épieu", "gourdin": "Gourdin", "outil": "Hache ou pioche", "torche": "Torche", "archet": "Archet à feu"}
+
+static func group_of(action: String) -> String:
+	return GROUP_OF.get(action, action)
+
 static func is_ready(action: String) -> bool:
 	return action in READY
 
