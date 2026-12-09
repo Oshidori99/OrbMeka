@@ -181,8 +181,13 @@ func _run() -> void:
 		if world.inventory.item("bar", index).get("objet", "") == "pierre":
 			handfuls += Inventory.count(world.inventory.item("bar", index))
 	var chips: int = world.ground.entries.filter(func(entry) -> bool: return entry.item.get("objet", "") == "eclat_pierre").size() if is_instance_valid(world.ground) else 0
-	# La pioche dans une main, 3 poignées (1,95 kg) dans l'autre : la 4e ne tient plus, elle tombe en éclats (règle des mains).
-	check(pick_done and handfuls == 3 and chips >= 2 and absf(pick_time - pick_plan.seconds / world.tool_speed("pierre")) < 0.25, "with the stone pickaxe: 4 sub-cells give 3 handfuls in the free hand and the 4th in chips on the ground (%d, %d), %.1f s (speed %.1f)" % [handfuls, chips, pick_time, world.tool_speed("pierre")])
+	# La pioche dans une main, 3 poignées (1,95 kg) dans l'autre ; 0.0.8.82 (choix de l'utilisateur : une place libre
+	# n'importe où) : la 4e va dans une poche (avant : elle tombait en éclats).
+	var in_pocket := 0
+	for index in Inventory.POCKETS:
+		if world.inventory.item("bar", index).get("objet", "") == "pierre":
+			in_pocket += Inventory.count(world.inventory.item("bar", index))
+	check(pick_done and handfuls == 4 and in_pocket == 1 and absf(pick_time - pick_plan.seconds / world.tool_speed("pierre")) < 0.25, "with the stone pickaxe: 4 sub-cells give 3 handfuls in the free hand and the 4th in a pocket (%d, %d), %.1f s (speed %.1f)" % [handfuls, chips, pick_time, world.tool_speed("pierre")])
 	world.player.brush_size = 1
 	var quarter: Dictionary = aim(world, Vector3(13.25, SmoothTerrain.LOW_POINT * SmoothTerrain.STEP - 0.1, 13.25))
 	check(world.dig_plan(quarter).cells == 2, "a quarter of a block: 2 sub-cells")

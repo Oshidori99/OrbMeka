@@ -88,7 +88,8 @@ const MADE := {
 	"arracher": {"s": 0.25, "montee": 0.005, "chute": 14.0, "grave": 900.0, "aigu": 5000.0, "grains": 10, "force": 0.45},
 	"arracher_liane": {"s": 0.6, "montee": 0.01, "chute": 6.0, "grave": 600.0, "aigu": 4500.0, "grains": 16, "force": 0.45},
 	# 0.0.8.83 : une arme fend l'air (estoc, coup de gourdin) ; 0.0.8.84 : l'épieu lancé file, se plante (bois, terre),
-	# tombe sur la pierre.
+	# tombe sur la pierre. 0.0.8.86 : enregistrements CC0 (fichiers souffle_arme_1… ; ceux-ci ne servent plus que s'ils
+	# manquent).
 	"souffle_arme": {"s": 0.32, "montee": 0.13, "chute": 11.0, "grave": 300.0, "aigu": 1600.0, "glisse": [170.0, 120.0, 0.06], "force": 0.45},
 	"lancer": {"s": 0.5, "montee": 0.16, "chute": 7.0, "grave": 250.0, "aigu": 1300.0, "glisse": [150.0, 100.0, 0.05], "force": 0.45},
 	"epieu_plante": {"s": 0.22, "montee": 0.001, "chute": 24.0, "grave": 180.0, "aigu": 1800.0, "choc": [95.0, 0.8], "note": [260.0, 0.25], "force": 0.7},

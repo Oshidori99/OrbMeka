@@ -3,6 +3,10 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Fabrication et survie » (0.0.8) ===
 
+0.0.8.86 — Fabrication regroupée et sons des armes : O + F a 11 actions (avant 15) : l'épieu et le gourdin sont des choix de Tailler (avec l'éclat et les têtes), la torche et l'archet à feu des choix d'Assembler (avec la hache ou la pioche), chacun avec son image sous son nom ; Monter un feu reste à part ; les armes ont de vrais sons enregistrés (CC0) : le souffle, le lancer, la pointe qui se plante, le choc sur la pierre
+Génération du terrain : version 34 · Menus : version 17.
+Demandes de l'utilisateur (regrouper O + F ; les sons des armes « pas si bien »).
+
 0.0.8.85 — Armes visibles et jour figé : de dos (F4), l'épieu et le gourdin tenus se voient (penchés hors du corps) ; un outil rangé dans le sac y est debout (il ne pend plus devant le genou) ; Créatif : un clic droit sur le catalogue en ajoute un (plus 99 à chaque fois) ; l'heure montre le jour (« 12h10, jour 3 ») et, jour figé, en dessous l'heure et le jour normaux, où le temps reprend quand il repart
 Génération du terrain : version 34 · Menus : version 17.
 Corrections signalées par l'utilisateur ; demande de l'utilisateur (l'heure normale sous un jour figé).

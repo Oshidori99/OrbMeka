@@ -16,6 +16,8 @@ const ProgressRing = preload("res://scripts/progress_ring.gd")
 const InventoryUI = preload("res://scripts/inventory_ui.gd")
 const Fibers = preload("res://scripts/fibers.gd")
 const CraftingIcons = preload("res://scripts/crafting_icons.gd")
+const ItemIcons = preload("res://scripts/item_icons.gd")
+const MenuImages = preload("res://scripts/menu_images.gd")
 const SLOT := 46.0
 const PANEL_WIDTH := 380.0
 const PANEL_MARGIN := 14.0
@@ -192,7 +194,8 @@ func _build_panel(row: HBoxContainer) -> void:
 	actions.add_theme_constant_override("h_separation", roundi(6 * text_scale))
 	actions.add_theme_constant_override("v_separation", roundi(6 * text_scale))
 	box.add_child(actions)
-	for each in Rules.ACTIONS:
+	# 0.0.8.86 : 11 boutons (épieu, gourdin, torche et archet : choix de Tailler et Assembler).
+	for each in Rules.SHOWN_ACTIONS:
 		# 0.0.8.21 : 6 actions (Nouer) : images un peu plus petites (avant 78), pour que le panneau garde sa largeur et ne
 		# pousse pas la barre (elle reste à la place de celle du jeu).
 		var button := CraftingIcons.new(each, roundf(66 * text_scale))
@@ -338,9 +341,9 @@ func choose_action(next: String) -> void:
 	hits = 0
 	hold_time = 0.0
 	for each in action_buttons:
-		action_buttons[each].set_pressed_no_signal(each == action)
+		action_buttons[each].set_pressed_no_signal(each == Rules.group_of(action))
 	if is_instance_valid(action_name):
-		action_name.text = Rules.ACTION_NAMES.get(action, "")
+		action_name.text = Rules.ACTION_NAMES.get(Rules.group_of(action), "")
 	refresh()
 
 func pick(role: String, choice: Dictionary) -> void:
@@ -429,6 +432,58 @@ func _toggle_optional(role: String, choice: Dictionary) -> void:
 		picks[role] = choice
 	refresh()
 
+# 0.0.8.86 (demande de l'utilisateur) : Tailler et Assembler : d'abord ce qu'on fait, chaque choix avec son image sous
+# son nom (avant : épieu, gourdin, torche, archet étaient des boutons à part ; la forme taillée venait en bas).
+var group_buttons := {}
+
+func _choice_picture(id: String) -> Texture2D:
+	match id:
+		"eclat":
+			return ItemIcons.texture("eclat_silex")
+		"hache":
+			return ItemIcons.texture("tete_hache")
+		"pioche":
+			return ItemIcons.texture("tete_pioche")
+		"outil":
+			return ItemIcons.texture("hache_pierre")
+	return MenuImages.texture(id)
+
+func _add_group_choices() -> void:
+	group_buttons = {}
+	var group := Rules.group_of(action)
+	if not Rules.GROUP_CHOICES.has(group):
+		return
+	choice_box.add_child(_label("Quoi", 15, Color(0.6, 0.85, 0.82)))
+	var row := HFlowContainer.new()
+	row.add_theme_constant_override("h_separation", roundi(5 * text_scale))
+	row.add_theme_constant_override("v_separation", roundi(5 * text_scale))
+	choice_box.add_child(row)
+	for each: Array in Rules.GROUP_CHOICES[group]:
+		var button := Button.new()
+		button.text = Rules.CHOICE_NAMES[each[0]]
+		button.icon = _choice_picture(each[0])
+		button.expand_icon = true
+		button.vertical_icon_alignment = VERTICAL_ALIGNMENT_BOTTOM
+		button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		button.custom_minimum_size = Vector2(66, 82) * text_scale
+		button.add_theme_font_size_override("font_size", roundi(12 * text_scale))
+		button.focus_mode = Control.FOCUS_NONE
+		button.toggle_mode = true
+		button.set_pressed_no_signal(action == each[1] and (each[2] == "" or each[2] == head))
+		button.pressed.connect(func(): choose_in_group(each[1], each[2]))
+		row.add_child(button)
+		group_buttons[each[0]] = button
+
+func choose_in_group(next: String, shape: String = "") -> void:
+	if next != action:
+		if not shape.is_empty():
+			head = shape
+		choose_action(next)
+	elif not shape.is_empty():
+		choose_head(shape)
+	else:
+		refresh()
+
 func choose_head(next: String) -> void:
 	head = next
 	made_shown = {}
@@ -500,6 +555,7 @@ func refresh() -> void:
 	shown_turns = -1
 	for child in choice_box.get_children():
 		child.queue_free()
+	_add_group_choices()
 	var roles: Array = _roles()
 	for role in roles:
 		choice_box.add_child(_label(ROLE_TITLES[role], 15, Color(0.6, 0.85, 0.82)))
@@ -537,14 +593,6 @@ func refresh() -> void:
 			var button := _button(choice.label, choice_box, func(): _toggle_optional(role, choice))
 			button.toggle_mode = true
 			button.set_pressed_no_signal(_same(choice, picks.get(role, {})))
-	if action == "tailler":
-		choice_box.add_child(_label("Forme", 15, Color(0.6, 0.85, 0.82)))
-		var forms := HBoxContainer.new()
-		choice_box.add_child(forms)
-		for each in ["hache", "pioche", "eclat"]:
-			var button := _button(Rules.HEAD_NAMES[each], forms, func(): choose_head(each))
-			button.toggle_mode = true
-			button.set_pressed_no_signal(each == head)
 	status.text = _hint()
 	_show_hands()
 

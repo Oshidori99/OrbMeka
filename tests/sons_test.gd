@@ -193,6 +193,9 @@ func _run() -> void:
 	# --- 0.0.8.72 : inventaire, carnet, barre d'objets (au volume des menus) ---
 	var interface := ["inventaire_ouvrir", "inventaire_fermer", "objet_prendre", "objet_poser", "objet_jeter", "carnet_ouvrir", "carnet_fermer", "carnet_page", "refus", "barre"]
 	check(interface.all(func(sound: String) -> bool: return GameSounds.has(sound) and not GameSounds.variants(sound).is_empty()) and not GameSounds.from_files("refus") and GameSounds.from_files("objet_prendre"), "inventory and notebook have their sounds (the refusal and the bar tick made by the game)")
+	# 0.0.8.86 (l'utilisateur : sons des armes « pas si bien ») : enregistrements CC0, notés dans CREDITS.txt.
+	var credits := FileAccess.get_file_as_string("res://assets/sounds/CREDITS.txt")
+	check(["souffle_arme", "lancer", "epieu_plante", "epieu_pierre"].all(func(sound: String) -> bool: return GameSounds.from_files(sound) and GameSounds.variants(sound).size() >= 2 and credits.contains(sound)), "weapon sounds: CC0 recordings (swing, throw, planted, on stone), credited")
 	world.set_game_mode(Inventory.SURVIVAL)
 	for index in range(Inventory.BAR_SIZE):
 		world.inventory._store().bar[index] = {}
