@@ -19,6 +19,8 @@ const Controls = preload("res://scripts/controls.gd")
 const HUD_SLOT := 52.0
 const PANEL_SLOT := 58.0
 const GAP := 10
+# 0.0.8.88 (#298) : entre deux lignes de la grille du Créatif (sous le nom d'une ligne) : 19 px de vide en tout (avant 51).
+const GRID_ROW_GAP := 4
 # 0.0.8.8 : fond des cases (gris moyen un peu bleuté : objets sombres et clairs bien visibles).
 const SLOT_BACK := Color(0.4, 0.44, 0.52, 0.92)
 
@@ -77,6 +79,15 @@ class Slot extends Control:
 		# 0.0.8.7 (#244) : le nom peut aller sur deux lignes (puis le poids).
 		custom_minimum_size = Vector2(side, side + (3.0 * (font_px + 3.0) + 2.0 if with_text else 0.0))
 		size = custom_minimum_size
+
+	# 0.0.8.88 (#298, demande de l'utilisateur : les 5 lignes de l'inventaire du Créatif bien trop espacées) : le nom
+	# sur une seule ligne (raccourci, tout au survol) et pas de poids : l'écart entre les lignes divisé par 2,7.
+	var one_line := false
+	func set_one_line() -> void:
+		one_line = true
+		custom_minimum_size.y = side + font_px + 5.0
+		size.y = custom_minimum_size.y
+		queue_redraw()
 
 	func set_width(new_width: float) -> void:
 		width = new_width
@@ -200,7 +211,9 @@ class Slot extends Control:
 				var mark_at := Vector2(4.0, mark_px + 2.0)
 				draw_string_outline(mark_font, mark_at, drag_mark, HORIZONTAL_ALIGNMENT_LEFT, -1, mark_px, 3, Color(0, 0, 0, 0.9))
 				draw_string(mark_font, mark_at, drag_mark, HORIZONTAL_ALIGNMENT_LEFT, -1, mark_px, Color(1.0, 0.88, 0.4))
-		if with_text:
+		if with_text and one_line:
+			_text_line(title, side + font_px + 2.0, Color(0.97, 0.97, 0.93))
+		elif with_text:
 			var title_lines := _wrap(title)
 			for line in range(title_lines.size()):
 				_text_line(title_lines[line], side + font_px + 2.0 + line * (font_px + 3.0), Color(0.97, 0.97, 0.93))
@@ -244,7 +257,8 @@ class Slot extends Control:
 		if text.is_empty():
 			return
 		var font := ThemeDB.fallback_font
-		var room := width + 10.0
+		# Sur une ligne (grille du Créatif) : pas plus large que la case (la 1re colonne n'est pas coupée à gauche).
+		var room := width if one_line else width + 10.0
 		var shown := text
 		while shown.length() > 2 and font.get_string_size(shown, HORIZONTAL_ALIGNMENT_LEFT, -1, font_px).x > room:
 			shown = shown.left(shown.length() - 2) + "…"
@@ -610,10 +624,12 @@ func _build_screen() -> void:
 	creative_box.add_child(separator)
 	# Grille de 5 lignes × 10 colonnes (Créatif).
 	grid_box = _row(Inventory.COLUMNS)
+	grid_box.add_theme_constant_override("v_separation", GRID_ROW_GAP)
 	scroll_body.add_child(grid_box)
 	for index in range(Inventory.GRID_SIZE):
 		# 0.0.7.9 : le nom sous chaque objet (demande de l'utilisateur).
 		var slot := Slot.new(side, true, _text_px())
+		slot.set_one_line()
 		slot.clicked.connect(_on_slot.bind("grid", index))
 		slot.double_clicked.connect(_on_double.bind("grid", index))
 		slot.more_clicked.connect(_toggle_more.bind(slot))

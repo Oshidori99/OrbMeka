@@ -3,6 +3,10 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Fabrication et survie » (0.0.8) ===
 
+0.0.8.88 — Heure normale et Créatif serré : sous l'heure, la ligne « normalement : 08h00, jour 1 » est toujours affichée (avant : seulement quand le jour était figé) ; dans l'inventaire du Créatif, les 5 lignes sont 2,7 fois moins espacées (le nom sur une ligne, en entier au survol) : elles tiennent toutes sans défiler
+Génération du terrain : version 34 · Menus : version 17.
+Demandes de l'utilisateur (#297, #298).
+
 0.0.8.87 — Homme et Femme refaits, sac bien plus grand : l'Homme et la Femme sont refaits dans Blender avec un squelette, comme les enfants (avant : des volumes sans squelette, rien ne se voyait dans leurs mains, ni épieu ni gourdin) : ils tiennent les objets, frappent et font les gestes ; le sac en filet est 1,4 fois plus grand (à la taille du personnage) ; un outil rangé y est debout, à 75 %, la tête qui dépasse (avant : couché vers l'arrière, hors du sac)
 Génération du terrain : version 34 · Menus : version 17.
 Corrections signalées par l'utilisateur (captures : l'épieu durci invisible avec l'Homme, la pioche hors du sac ; « des sacs bien plus grands »).
