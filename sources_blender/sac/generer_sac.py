@@ -15,11 +15,14 @@ MODELS = os.path.join(GAME, "sources_blender", "menus", "modeles")
 SCENE = "OrbMeka_Sac"
 # Couleur de la cordelette de lin du jeu (#b9a66c), en linéaire.
 CORD = "b9a66c"
-CORDS = 9           # cordelettes dans chaque sens (losanges)
-CORD_RADIUS = 0.0035
-HEIGHT = 0.30
-RIM = 0.075         # rayon de l'ourlet (le haut, un peu resserré)
-BELLY = 0.13        # rayon au plus large
+# 0.0.8.87 (demande de l'utilisateur : « faire les sacs bien plus grands, pour bien voir tout dedans ») : 1,4 fois plus
+# grand (42 cm de haut porté, avant 30), un peu plus de cordelettes pour garder des mailles de même taille.
+SCALE = 1.4
+CORDS = 11          # cordelettes dans chaque sens (losanges)
+CORD_RADIUS = 0.004
+HEIGHT = 0.30 * SCALE
+RIM = 0.075 * SCALE  # rayon de l'ourlet (le haut, un peu resserré)
+BELLY = 0.13 * SCALE  # rayon au plus large
 
 
 def lin(hex_color):
@@ -118,7 +121,7 @@ def build(name, worn):
         loop = []
         for i in range(33):
             a = math.tau * i / 32
-            loop.append(Vector((start.x + 0.09 + 0.09 * math.sin(a - math.pi / 2) + 0.09, 0.1 * math.sin(a) * (1.0 + 0.1 * i / 32), CORD_RADIUS * 1.6)))
+            loop.append(Vector((start.x + (0.18 + 0.09 * math.sin(a - math.pi / 2)) * SCALE, 0.1 * SCALE * math.sin(a) * (1.0 + 0.1 * i / 32), CORD_RADIUS * 1.6)))
         loop.insert(0, start)
         tube(bm, loop, CORD_RADIUS * 1.6, sides=6)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)

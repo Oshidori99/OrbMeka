@@ -111,7 +111,12 @@ func _run() -> void:
 	world.player.add_child(bag)
 	world.player._fill_bag(bag, [Inventory.single(Inventory.catalog_item("pioche_pierre"))])
 	var in_bag: MeshInstance3D = bag.get_child(0) if bag.get_child_count() > 0 else null
-	check(in_bag != null and in_bag.basis.z.normalized().y > 0.9 and in_bag.position.y <= world.player.BAG_TOOL_BOTTOM + 0.01, "a pickaxe in the bag stands in it, the head up (not hanging under it)")
+	# 0.0.8.87 : le manche d'un outil est le long de +y de son modèle (tool_models.gd), pas z : c'est y qui doit monter
+	# (la 0.0.8.85 vérifiait z, et la pioche était couchée vers l'arrière) ; montrée à 75 %.
+	check(in_bag != null and in_bag.basis.y.normalized().y > 0.9 and in_bag.position.y < -0.1, "a pickaxe in the bag stands in it, the handle down in it, the head up (not lying out of it)")
+	check(in_bag != null and absf(in_bag.basis.y.length() - world.player.BAG_TOOL_SCALE) < 0.01, "a tool in the bag is shown smaller (75 %)")
+	var head_top: float = in_bag.position.y + in_bag.basis.y.y * float(Inventory.catalog_item("pioche_pierre").get("longueur", 1.0)) if in_bag != null else 0.0
+	check(head_top > 0.12, "the tool's head sticks out above the bag's rim (%.2f m)" % head_top)
 	bag.queue_free()
 	world.player._weapon_ready_at = 0.0
 	check(not world.player._break_once() and world.player._weapon_ready_at > 0.0, "left click with a weapon: a strike in the air, nothing broken")

@@ -11,12 +11,31 @@ Suivi du travail : GitHub Project https://github.com/users/Oshidori99/projects/1
 - **Prévenir avant d'exécuter** : si une demande contredit une demande précédente, ne se suit pas logiquement, ou semble
   une moins bonne idée qu'une autre, le dire d'abord (« attention, je pense que… ») avec l'alternative, puis attendre.
   Le choix final revient toujours à l'utilisateur.
-- **Ne jamais commencer le travail avant « vas-y »** : d'abord un plan court (lots effort moyen / élevé, points à
-  éclaircir), puis attendre que l'utilisateur dise « vas-y ».
+- **Ne jamais commencer le travail avant « vas-y »** : d'abord un plan court, puis attendre que l'utilisateur dise « vas-y ».
+- **Format des plans** : regroupés **par effort**, un titre par niveau (Effort max, Effort élevé, Effort moyen,
+  Effort faible), et sous chaque titre ses tâches et ses versions ; les points à éclaircir à la fin. Jamais une simple
+  liste de versions avec l'effort en note : l'utilisateur règle l'effort de Claude avant chaque lot et enchaîne les tâches
+  du même effort.
+- Toujours dire ce qu'est une issue à côté de son numéro (ex. « #291 vie : ortie et recul »), jamais le numéro seul.
+
+## Façons de travailler (choix de l'utilisateur)
+- Faire les suites évidentes d'une demande dans la même version (ex. un objet qui tombe doit pouvoir se ramasser), au lieu
+  de les laisser en « pas fait » ; ne garder « à faire » que ce qui demande un vrai choix de l'utilisateur.
+- Code optimisé d'abord : pour toute mécanique visuelle (objets nombreux, morceaux 3D, effets), proposer d'office la version
+  légère (dessin en série, tas regroupés, sauvegarde légère), chiffrer chaque option et dire laquelle est conseillée.
+- Interfaces : **des images partout, le moins de texte possible** (objets proposés en image, nom au survol, petit chiffre
+  utile dessous). Images manquantes : faites dans Blender (sur le PC).
+- Tout nouvel objet marche partout : catalogue du Créatif (bon onglet), carnet de route (case, comment l'obtenir), icône,
+  détails, en main, au sol, ramassable.
+- Décisions et corrections en cours : dans les issues GitHub (détaillées, titres clairs). La mémoire de Claude sur le PC
+  n'est pas visible depuis le cloud : ce qui doit servir partout va ici ou dans une issue.
 
 ## Juridique (prioritaire)
 - Signaler **immédiatement** tout risque à l'utilisateur : droit suisse/UE, autres jeux et éditeurs (surtout le jeu de blocs le plus connu), licences, données personnelles.
 - Ne rien reprendre d'un autre jeu (code, assets, noms, éléments emblématiques, interface identique) ; proposer une alternative originale. Ne jamais citer un autre jeu dans le dépôt (il est public).
+- Sons et assets externes : CC0 de préférence (BigSoundBank, Kenney, OpenGameArt…), licence lue sur la page et notée dans
+  assets/sounds/CREDITS.txt ; **jamais un son ou asset fait pour un autre jeu**, même en CC0. Découpe des sons :
+  tools/sons/decouper_sons.py (un lot par version, 3e argument pour ne refaire que ce lot).
 - Voir « Cadre juridique » dans README.md.
 
 ## Règles de l'utilisateur pour le jeu
@@ -26,7 +45,10 @@ Suivi du travail : GitHub Project https://github.com/users/Oshidori99/projects/1
 
 ## Structure
 - scenes/ : main.tscn (menus), world.tscn (partie). scripts/ : code. tests/ : tests sans fenêtre.
-- Garder les .gd.uid avec leurs scripts. Ne pas toucher à .godot/ (cache) ni au contenu existant des archives (dossier voisin « ..\Archives OrbMeka », hors du dépôt) ; on y ajoute seulement l'archive de chaque **nouvelle série** (0.0.x).
+- Garder les .gd.uid avec leurs scripts. Ne pas toucher à .godot/ (cache) ni au contenu existant des archives (dossier voisin « ..\Archives OrbMeka », hors du dépôt).
+  Depuis le 09.12.2026, plus de nouvelle archive par série : chaque tag et sa Release gardent la version (code source et
+  exports). Les fichiers Blender (.blend, hors du dépôt, dans « ..\Archives OrbMeka\Blender ») sont sauvegardés par
+  l'utilisateur lui-même.
 - Données joueur dans user://, jamais dans les sources :
   - réglages dans user://parametres/ : parametres-generaux.json, video.json, controles.json, personnage.json, attributs.json, menus.json ;
   - mondes : worlds.json (index) et un dossier par monde mondes/<nom du monde>/ : monde.json (nom, **graine**, mode, génération),
@@ -54,8 +76,11 @@ Suivi du travail : GitHub Project https://github.com/users/Oshidori99/projects/1
 
 ## Ordre des séries
 0.0.7 — Inventaire (porter, ramasser, modes Créatif et Survie), 0.0.8 — Fabrication et survie (bâtons, fibres,
-fabrication à la main, outils, vie, nuit), 0.0.9 — Animaux, 0.1 — Enfin un jeu (presque), puis 0.1.1 — Paramètres 3 (jeu et mondes) et 0.1.2 — Paramètres 4 (launcher et PC) ; ensuite Monde 3.
-Le contenu de chaque série est dans sa milestone GitHub. Dans une même 0.x, chaque thème n'a qu'une seule série.
+fabrication à la main, outils, vie, nuit), 0.0.9 — Animaux, 0.1 — Enfin un jeu (presque), puis 0.1.1 — Paramètres 3 : Aide et clavier, 0.1.2 — Paramètres 4 : Menus et sauvegarde,
+0.1.3 — Paramètres 5 : Launcher et PC ; ensuite 0.1.4 — Gameplay 3, 0.1.5 — Monde 3 (avec le terrain au loin, #191), 0.1.6 — Ciel et climat (ordre choisi le 09.12.2026).
+Le contenu de chaque série est dans sa milestone GitHub. En général, une série par thème dans une 0.x ; plusieurs si une
+série devient trop grosse (plus d'une dizaine d'issues, ou des sujets mélangés), avec des noms clairs (choix de
+l'utilisateur, 09.12.2026).
 
 ## Tests
 Depuis PowerShell, à la racine du projet, en parallèle (6 à la fois, moins si le PC est chargé) :
@@ -100,14 +125,17 @@ L'utilisateur peut lancer Claude Code dans le cloud depuis son téléphone, sur 
 - Après chaque push avec tests : attendre le résultat de l'Action « Dev ». Si les tests échouent, corriger avant toute autre chose.
 - Sur téléphone, l'utilisateur ne peut tester que menus et affichage (pas de commandes tactiles) : le rappeler pour le gameplay.
 - **« Envoie dans main »** (dit explicitement par l'utilisateur, Action Dev verte) : suivre « Nouvelle version » étapes 1 à 5.
-  Le Project (étape 4) et l'archive d'une nouvelle série (étape 6) se font si possible, sinon les noter dans docs/README.md « À faire sur PC ».
-- Godot local, les archives et les chemins C:\… n'existent pas dans le cloud. De retour sur le PC : `git pull`,
+  Le Project (étape 4) se fait si possible, sinon le noter dans docs/README.md « À faire sur PC ».
+- Godot local, Blender, les archives et les chemins C:\… n'existent pas dans le cloud : images Blender, captures, sons à
+  écouter et mesures (mémoire, images par seconde, Web) se font sur le PC.
+- Ne jamais travailler en même temps dans le cloud et sur le PC sur `dev`. De retour sur le PC : `git pull`,
   rattraper ce qui est noté « À faire sur PC », puis supprimer la note.
 
 ## À faire
 - **Plan 0.1.1 — Paramètres 3** (validé le 08.12.2026) : docs/idees/0.1.1-aide-et-info.md (Aide et info, Problème
   clavier, Détecter les problèmes, Tester le clavier et jouer, Monde de test n°1). Issues créées le 08.12.2026
-  (#285 à #289, et #290 menu du son) dans la milestone 0.1.1. Ne pas coder avant « vas-y ».
+  (#285 à #289) dans la milestone 0.1.1 ; le menu du son (#290) est passé dans 0.1.2 — Paramètres 4 (09.12.2026).
+  Ne pas coder avant « vas-y ».
 
 ## Nouvelle version
 0. Travailler et committer sur `dev`.
@@ -119,7 +147,7 @@ L'utilisateur peut lancer Claude Code dans le cloud depuis son téléphone, sur 
 5. Commit sur `dev`, puis fusionner dans `main` (`git checkout main`, `git merge dev`),
    créer le tag (`git tag vX.Y.Z`), pousser (`git push origin main dev vX.Y.Z`), revenir sur `dev`.
    Vérifier que l'Action Build est verte et que la Release existe.
-6. Archive, **seulement pour une nouvelle série à trois chiffres** (0.0.7, 0.0.8…), pas pour les sous-versions :
-   copie du dossier du jeu (sans .git/ ni .godot/) dans « ..\Archives OrbMeka\orb-meka X.Y.Z ». Ne jamais écraser une archive existante.
+6. Plus d'archive par série depuis le 09.12.2026 (les tags et Releases suffisent). Au début d'une nouvelle série, rappeler
+   à l'utilisateur de sauvegarder lui-même les fichiers Blender (.blend).
 
 gh CLI : "C:\Program Files\GitHub CLI\gh.exe" (connecté en Oshidori99).

@@ -19,7 +19,8 @@ from mathutils.bvhtree import BVHTree
 GAME = os.environ.get("ORBMEKA_GAME", r"C:\Users\Dev\Desktop\Godot\orb-meka")
 FOLDER = os.path.join(GAME, "assets", "characters")
 SCENE = "OrbMeka_Corps1P"
-HUMANS = ["boy9", "girl9", "boy14", "girl14"]
+# 0.0.8.87 : l'Homme et la Femme aussi (faits par adultes.py, à lancer avant).
+HUMANS = ["boy9", "girl9", "boy14", "girl14", "man", "woman"]
 # Pièces enlevées (rôles de equiper_personnages.classify).
 REMOVED = ("tete", "manche", "avantbras", "main")
 AO_RAYS = 96

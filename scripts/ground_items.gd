@@ -720,11 +720,11 @@ func _add_body(index: int) -> void:
 		shape.shape = heap
 		shape.position = Vector3(0.0, 0.05, 0.0)
 	elif _kind(entry.item) == "sac":
-		# 0.0.8.21 : sac à plat, environ 35 × 30 cm.
+		# 0.0.8.21 : sac à plat, environ 35 × 30 cm. 0.0.8.87 : sac 1,4 fois plus grand (generer_sac.py) : 50 × 42 cm.
 		var lying := BoxShape3D.new()
-		lying.size = Vector3(0.36, 0.08, 0.3)
+		lying.size = Vector3(0.5, 0.11, 0.42)
 		shape.shape = lying
-		shape.position = Vector3(0.0, 0.04, 0.0)
+		shape.position = Vector3(0.0, 0.055, 0.0)
 		body.rotation.y = float(entry.item.get("rotation", 0.0))
 	elif _kind(entry.item) in ["fibre", "liane", "ficelle"]:
 		# 0.0.8.9 : fibres, herbe arrachée (botte de 25 cm), liane (boucles de 55 cm), ficelle (rouleau de 9 cm) : leur

@@ -36,6 +36,11 @@ const MODELS := {
 	"girl9": "res://assets/characters/girl9.glb",
 	"boy14": "res://assets/characters/boy14.glb",
 	"girl14": "res://assets/characters/girl14.glb",
+	# 0.0.8.87 (signalé par l'utilisateur : l'arme en main ne se voyait pas avec l'Homme) : l'Homme et la Femme, faits dans
+	# Blender (sources_blender/personnages/adultes.py, à partir des 14 ans) avec leur squelette, comme les enfants ; avant,
+	# des volumes simples faits par le jeu, sans squelette (rien en main, bras immobiles).
+	"man": "res://assets/characters/man.glb",
+	"woman": "res://assets/characters/woman.glb",
 	"squirrel": "res://assets/characters/squirrel.glb",
 	"fox": "res://assets/characters/fox.glb",
 	"turtle": "res://assets/characters/turtle.glb",
@@ -79,8 +84,9 @@ static func load_next_model(first := "") -> bool:
 			return true
 	return false
 
-# Hauteur vue par l'aperçu 3D d'un humain, en mètres : enfants et adultes à la même échelle.
-const HUMAN_VIEW := 1.85
+# Hauteur vue par l'aperçu 3D d'un humain, en mètres : enfants et adultes à la même échelle. 0.0.8.87 : 1,95 m (avant
+# 1,85) : l'Homme (1,80 m, modèle Blender) y tient en entier, avec un peu de place au-dessus de la tête.
+const HUMAN_VIEW := 1.95
 # 0.0.3.22 : trois tons de peau pour les quatre humains (pas pour les chats), dans l'ordre du menu.
 # former_skin : ton de chaque personnage avant 0.0.3.22, repris pour un ancien personnage.json.
 const SKINS := {

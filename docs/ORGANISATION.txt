@@ -27,7 +27,8 @@ Les fichiers Blender (.blend) sont rangés hors du dépôt, dans ../Archives Orb
 personnages.blend contient les modèles des personnages et les
 scripts qui les construisent (textes orbmeka_*.py dans Blender) ; ils sont
 exportés en .glb dans assets/characters/, lus par le jeu.
-sources_blender/personnages/ : equiper_personnages.py (squelette des personnages et des animaux, 0.0.8.54, 0.0.8.56 ; pattes, mains et queue des animaux : 0.0.8.60) et
+sources_blender/personnages/ : adultes.py (0.0.8.87 : l'Homme et la Femme, man.glb et woman.glb, faits à partir des 14 ans,
+plus grands, à lancer avant les deux suivants), equiper_personnages.py (squelette des personnages et des animaux, 0.0.8.54, 0.0.8.56 ; pattes, mains et queue des animaux : 0.0.8.60) et
 corps_premiere_personne.py (0.0.8.58 : <nom>_1p.glb, le corps vu à la première personne, sans tête ni bras, ombré) et
 animer_personnages.py (0.0.8.59 : les animations des humains, écrites dans scripts/character_animations.gd, lues par
 scripts/character_rig.gd ; 0.0.8.67 : les coups, avec leur armé, leur impact et leur relance, et les mêmes coups vus à la
@@ -171,7 +172,9 @@ scripts/character_animations.gd (« arme », « impacts », « relance » ; PREM
 (first_person_hand.gd : strike, leader pour le coup à deux mains, extra pour la pioche de fer) et le corps (character_rig.gd :
 set_strike) montrent le même instant. player.gd : strike_clip, swing, signal gesture_impact (pour les sons). world.gd :
 _strike_progress (abattre, couper, casser, creuser en Survie comptés en coups, même durée), _on_strike (éclats ; le son s'y
-calera). Test : tests/animations_test.gd. Captures : tools/capture_coups.gd (planches d'images, fenêtre hors écran).
+calera). Test : tests/animations_test.gd. Captures : tools/capture_coups.gd (planches d'images, fenêtre hors écran) ;
+tools/capture_porte.gd (0.0.8.87 : ce que porte le personnage, avec un vrai joueur.json, le personnage et la case choisie :
+l'objet en main, les sacs et leur contenu, à la première personne, de dos et de face).
 Gestes de la main (0.0.8.74) : poser et ramasser sont des gestes du même genre que les coups (COUPS : POSER, RAMASSER ;
 first_person_hand.gd place(interval) et grab() passent par strike ; le corps suit par set_strike). Manger :
 first_person_hand.gd eat annonce chaque bouchée (impact « manger ») ; character_rig.gd eating : la main reste à la bouche.
