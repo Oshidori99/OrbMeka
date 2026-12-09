@@ -94,6 +94,11 @@ const MADE := {
 	"lancer": {"s": 0.5, "montee": 0.16, "chute": 7.0, "grave": 250.0, "aigu": 1300.0, "glisse": [150.0, 100.0, 0.05], "force": 0.45},
 	"epieu_plante": {"s": 0.22, "montee": 0.001, "chute": 24.0, "grave": 180.0, "aigu": 1800.0, "choc": [95.0, 0.8], "note": [260.0, 0.25], "force": 0.7},
 	"epieu_pierre": {"s": 0.18, "montee": 0.001, "chute": 30.0, "grave": 700.0, "aigu": 4500.0, "choc": [260.0, 0.6], "note": [900.0, 0.2], "force": 0.6},
+	# 0.0.8.89 (#291, #292) : enregistrés (BigSoundBank, CC0) ; ceux-ci seulement en secours.
+	"mal": {"s": 0.2, "montee": 0.004, "chute": 20.0, "grave": 120.0, "aigu": 900.0, "choc": [80.0, 0.7], "force": 0.6},
+	"piqure": {"s": 0.15, "montee": 0.002, "chute": 26.0, "grave": 2500.0, "aigu": 7000.0, "grains": 8, "force": 0.35},
+	"outil_casse": {"s": 0.3, "montee": 0.001, "chute": 16.0, "grave": 700.0, "aigu": 4000.0, "grains": 5, "note": [330.0, 0.25], "force": 0.7},
+	"sac_casse": {"s": 0.3, "montee": 0.01, "chute": 12.0, "grave": 1500.0, "aigu": 6000.0, "grains": 12, "force": 0.4},
 }
 # 0.0.8.70 : sons en boucle (bus « Ambiance »), fabriqués quand il n'y a pas de fichier <nom>.ogg : durée (s), bruit
 # gardé entre « grave » et « aigu » (Hz), houle (variations lentes du volume : [nombre par boucle, part]), pétillements

@@ -113,6 +113,18 @@ func _run() -> void:
 	check(world.death_open, "at 0: the death screen opens (0.0.8.1)")
 	world.respawn()
 	check(world.health.value == 100 and world.player.position.distance_to(world.spawn_position()) < 0.01, "back to the start, full life")
+	# 0.0.8.89 (#291, demande de l'utilisateur) : l'ortie pique : un petit recul d'environ 30 cm, jamais pour une chute.
+	world.player.knock_left = 0.0
+	world.hurt(1, "ortie", Vector3(1, 0, 0) * world.NETTLE_KNOCK)
+	var knocked: float = world.player.knock_left
+	check(knocked > 0.2 and knocked <= 0.31 and world.player.knock_dir.is_equal_approx(Vector3(1, 0, 0)), "nettle: a small push back of about 30 cm (%.2f m)" % knocked)
+	world.player.knock_left = 0.0
+	world.hurt(1, "chute")
+	check(world.player.knock_left == 0.0, "a fall: no push back")
+	var far_down: float = world.safe_knock(world.player.global_position, Vector3(0.6, 0, 0))
+	check(far_down >= 0.0 and far_down <= 0.6, "the push back stops before a drop (%.1f m here)" % far_down)
+	world.player.knock_left = 0.0
+	world.health.value = 100
 	# Enregistrée.
 	world.hurt(12)
 	check(world.player_data().get("vie") == 88, "life saved in joueur.json")

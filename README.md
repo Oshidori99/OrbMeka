@@ -1,4 +1,4 @@
-# OrbMeka™ 0.0.8.88
+# OrbMeka™ 0.0.8.89
 
 Jeu de construction et d'exploration en 3D, fait avec Godot 4.7.2 (GDScript).
 Monde au terrain lisse qu'on peut creuser et sculpter, généré à partir d'une graine.
@@ -65,6 +65,10 @@ Objectif : aucun risque juridique, ni en droit suisse ou européen, ni vis-à-vi
     Joseph Sardin (BigSoundBank, dont trois avec Axeline T.). Détails : assets/sounds/CREDITS.txt.
   - Sons du feuillage et de la récolte (0.0.8.80), CC0 1.0 : six enregistrements de Joseph Sardin (BigSoundBank).
     Détails : assets/sounds/CREDITS.txt.
+  - Sons des armes (0.0.8.86), CC0 1.0 : cinq enregistrements de Joseph Sardin (BigSoundBank).
+    Détails : assets/sounds/CREDITS.txt.
+  - Se faire mal, ortie, outil et sac qui cassent (0.0.8.89), CC0 1.0 : cinq enregistrements de Joseph Sardin
+    (BigSoundBank). Détails : assets/sounds/CREDITS.txt.
   - Musique (0.0.8.71), CC0 1.0, quatre morceaux d'OpenGameArt : « A Small Fire Will Do (Calming Loop) »
     (Trex0n), « Meadow Thoughts » (Écrivain), « Forest Whisper Theme » (Cleyton Kauffman), « Lonely Echoes »
     (Tsorthan Grove) ; convertis en OGG. Détails : assets/sounds/CREDITS.txt.

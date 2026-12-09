@@ -142,6 +142,17 @@ const FLY_VERTICAL := 7.0
 # Plafond du vol (m au-dessus du sol plat).
 const FLY_CEILING := 60.0
 var flying := false
+# 0.0.8.89 (#291, demande de l'utilisateur) : recul quand on a mal : la distance qui reste (m) et sa direction (à plat).
+const KNOCK_SPEED := 2.0
+var knock_left := 0.0
+var knock_dir := Vector3.ZERO
+
+func knock_back(direction: Vector3, distance: float) -> void:
+	var flat := Vector3(direction.x, 0.0, direction.z)
+	if flat.length() < 0.001 or distance <= 0.0 or flying or swimming:
+		return
+	knock_dir = flat.normalized()
+	knock_left = distance
 var fly_forward := FLY_SPEED
 var fly_side := FLY_SPEED
 var fly_back := FLY_SPEED
@@ -1433,6 +1444,12 @@ func step_movement(delta: float, direction: Vector2, jump_requested: bool) -> vo
 		var current: Vector2 = world.water_current(Vector2(position.x, position.z)) * 0.6
 		movement.x += current.x
 		movement.z += current.y
+	# 0.0.8.89 (#291) : un petit recul quand on a mal (world.hurt), en KNOCK_SECONDS.
+	if knock_left > 0.0:
+		var pushed := minf(knock_left, KNOCK_SPEED * delta)
+		knock_left -= pushed
+		movement.x += knock_dir.x * pushed / maxf(delta, 0.0001)
+		movement.z += knock_dir.z * pushed / maxf(delta, 0.0001)
 	velocity.x = movement.x
 	velocity.z = movement.z
 	_stay_on_loaded_ground(delta)

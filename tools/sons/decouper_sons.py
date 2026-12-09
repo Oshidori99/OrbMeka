@@ -266,6 +266,16 @@ cut("lancer", "bsb_0573/0573.ogg", 3, 0.25, 0.45, 1.2, 0.16, 0.15, low_part=0.02
 cut("epieu_plante", "bsb_0548/0548.ogg", 4, 0.02, 0.3, 0.5, 0.2, 0.08)
 cut("epieu_pierre", "bsb_1489/1489.ogg", 4, 0.005, 0.18, 0.3, 0.18, 0.05)
 
+# --- 0.0.8.89 (#291, #292) : se faire mal, doux et sans cri (un sac de toile jeté au sol, n° 576), l'ortie qui pique (un
+# petit bout de velcro, n° 629), le manche d'un outil qui casse (brindilles cassées, n° 1300 et 1299, coupées plus longues que casser_bois),
+# le filet d'un sac qui se déchire (tissu déchiré, n° 13). ---
+SECTION = "vie"
+cut("mal", "bsb_0576/0576.ogg", 4, 0.02, 0.35, 0.6, 0.18, 0.08)
+cut("piqure", "bsb_0629/0629.ogg", 4, 0.02, 0.16, 0.8, 0.1, 0.05)
+count = cut("outil_casse", "bsb_1300/1300.ogg", 1, 0.02, 0.35, 0.15, 0.2, 0.08)
+cut("outil_casse", "bsb_1299/1299.ogg", 2, 0.03, 0.5, 0.3, 0.2, 0.12, first_index=count + 1)
+cut("sac_casse", "bsb_0013/0013.ogg", 3, 0.05, 0.7, 1.0, 0.16, 0.15, low_part=0.02)
+
 total = 0
 last = ""
 for name, index, seconds, size in made:

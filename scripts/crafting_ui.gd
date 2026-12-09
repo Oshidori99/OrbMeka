@@ -848,7 +848,7 @@ func step_braid(delta: float) -> bool:
 	_draw_strands(share)
 	# 0.0.8.8 (demande de l'utilisateur) : tresser des fibres d'ortie pique un peu (Survie), chaque seconde.
 	if picks.fibres.fibres == "fibre_ortie" and floori(hold_time) > floori(hold_time - delta) and world.has_method("hurt"):
-		world.hurt(Fibers.NETTLE_BRAID)
+		world.hurt(Fibers.NETTLE_BRAID, "ortie")
 	if hold_time < seconds:
 		return false
 	hold_time = 0.0

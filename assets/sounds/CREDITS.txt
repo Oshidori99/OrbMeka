@@ -198,3 +198,16 @@ Joseph Sardin, BigSoundBank (https://bigsoundbank.com), extraits de :
   lancer_1 à 3           « Whoosh #2 » (n° 573)                  https://bigsoundbank.com/whoosh-2-s0573.html
   epieu_plante_1 à 4     « An arrow on a target » (n° 548)       https://bigsoundbank.com/an-arrow-on-a-target-s0548.html
   epieu_pierre_1 à 4     « Drumsticks #2 » (n° 1489)             https://bigsoundbank.com/drumsticks-2-s1489.html
+
+SE FAIRE MAL, OUTIL ET SAC QUI CASSENT — origine et licences (0.0.8.89)
+CC0 1.0 (domaine public, https://creativecommons.org/publicdomain/zero/1.0/), licence lue sur la page de chaque son le
+09.12.2026 (BigSoundBank : « CC0 (public domain): Free and royalty-free »). Mêmes modifications que ci-dessus (clips
+courts, mono, 32 kHz, fondus, volume, OGG Vorbis ; tools/sons/decouper_sons.py, lot « vie »). Aucun de ces sons ne
+vient d'un autre jeu.
+
+Joseph Sardin, BigSoundBank (https://bigsoundbank.com), extraits de :
+  mal_1 à 4              « Canvas bag on floor » (n° 576)        https://bigsoundbank.com/canvas-bag-on-floor-s0576.html
+  piqure_1 à 4           « Velcro tape » (n° 629)                https://bigsoundbank.com/velcro-tape-s0629.html
+  outil_casse_1          « Broken twigs » (n° 1300)              https://bigsoundbank.com/broken-twigs-2-s1300.html
+  outil_casse_2 et 3     « Broken twigs » (n° 1299)              https://bigsoundbank.com/broken-twigs-1-s1299.html
+  sac_casse_1 à 3        « Cloth » (n° 13)                       https://bigsoundbank.com/cloth-s0013.html
