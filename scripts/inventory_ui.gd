@@ -1358,13 +1358,14 @@ func _on_catalog(button: int, index: int) -> void:
 	# une au clic droit.
 	var value := Inventory.real_stack(Inventory.catalog_item(objects[index]))
 	cursor_catalog = button != MOUSE_BUTTON_RIGHT
+	# 0.0.8.85 (signalé par l'utilisateur : chaque clic droit remettait 99 branches) : le clic droit en ajoute UN à
+	# l'inventaire (sur une pile pareille, sinon dans une case libre).
 	if button == MOUSE_BUTTON_RIGHT:
-		var free: Array = inventory.first_free()
-		if free.is_empty():
+		var one: Dictionary = Inventory._split(value, Inventory.count(value) - 1)[1] if Inventory.count(value) > 1 else value
+		if inventory.add(one) <= 0:
 			_say("Plus de case libre.")
 			sounded.emit("refus")
 		else:
-			inventory.put(free[0], free[1], value)
 			sounded.emit("objet_poser")
 		return
 	cursor_item = value

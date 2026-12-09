@@ -38,10 +38,10 @@ func _run() -> void:
 	var world: Node3D = load("res://scenes/world.tscn").instantiate()
 	root.add_child(world)
 	await frames(10)
-	check(absf(world.day_time - 480.0) < 1.0 and world.clock_label.text == "08:00", "a new world: 08:00 shown at the top right")
+	check(absf(world.day_time - 480.0) < 1.0 and world.clock_label.text == "08h00, jour 1", "a new world: « 08h00, jour 1 » shown at the top right")
 	var start: float = world.day_time
 	world._update_day(60.0)
-	check(absf(world.day_time - start - 60.0) < 0.01 and world.clock_label.text == "09:00", "60 seconds = one hour")
+	check(absf(world.day_time - start - 60.0) < 0.01 and world.clock_label.text == "09h00, jour 1", "60 seconds = one hour")
 	world.day_time = 0.0
 	world._update_day(0.0)
 	world.apply_day_sky()
@@ -69,7 +69,19 @@ func _run() -> void:
 	world.day_time = 100.0
 	world._update_day(1.0)
 	check(is_equal_approx(world.day_time, 720.0), "« Toujours le jour »: always noon")
+	# 0.0.8.85 (demande de l'utilisateur) : figé, l'heure normale continue (montrée en dessous) ; le temps repart à elle.
+	world.normal_time = 1000.0
+	world.normal_day = world.day_count + 2
+	world._update_day(45.0)
+	check(is_equal_approx(world.day_time, 720.0) and absf(world.normal_time - 1045.0) < 0.01, "frozen day: the normal time keeps running")
+	check(world.clock_label.text == "12h00, jour %d\nnormalement : 17h25, jour %d" % [world.day_count + 1, world.day_count + 3], "frozen day: « normalement : 17h25, jour N » under the clock (%s)" % world.clock_label.text.replace("\n", " / "))
+	check(world.coordinates_label == null or world.coordinates_label.offset_top >= world.clock_label.offset_bottom - 0.5, "frozen day: the coordinates go under the two lines")
+	var saved: Dictionary = world.player_data()
+	check(bool(saved.jour_fige) and absf(float(saved.heure_normale) - 1045.0) < 0.1 and int(saved.jour_normal) == world.normal_day, "frozen day: the normal time and day are saved")
+	var normal_day: int = world.normal_day
 	world.set_world_time_options("cycle", 24, 28)
+	world._update_day(0.0)
+	check(absf(world.day_time - 1045.0) < 0.01 and world.day_count == normal_day and not "\n" in world.clock_label.text, "time runs again: it goes on from the normal time and day")
 	# Sous terre : le ciel caché, la lumière tombe ; le réglage de luminosité la garde.
 	world.day_time = 720.0
 	world.sky_open = 0.0

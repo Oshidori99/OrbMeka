@@ -3,6 +3,10 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Fabrication et survie » (0.0.8) ===
 
+0.0.8.85 — Armes visibles et jour figé : de dos (F4), l'épieu et le gourdin tenus se voient (penchés hors du corps) ; un outil rangé dans le sac y est debout (il ne pend plus devant le genou) ; Créatif : un clic droit sur le catalogue en ajoute un (plus 99 à chaque fois) ; l'heure montre le jour (« 12h10, jour 3 ») et, jour figé, en dessous l'heure et le jour normaux, où le temps reprend quand il repart
+Génération du terrain : version 34 · Menus : version 17.
+Corrections signalées par l'utilisateur ; demande de l'utilisateur (l'heure normale sous un jour figé).
+
 0.0.8.84 — Lancer l'épieu : clic droit maintenu (l'élan, pleine force en 1 s) puis relâché ; il vole avec la gravité, se plante dans la terre, le sable, l'herbe ou un tronc debout, tombe sur la pierre ; repris avec R, enregistré ; un usage par lancer (usé : il reste une branche)
 Génération du terrain : version 34 · Menus : version 17.
 Demande de l'utilisateur (l'épieu peut être lancé).
