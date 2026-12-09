@@ -1,6 +1,16 @@
-# OrbMeka™ — prototype 0.0.8.86
+# OrbMeka™ — prototype 0.0.8.87
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
+
+## 0.0.8.87 — Homme et Femme refaits, sac bien plus grand
+Publiée. Génération inchangée (version 34). Corrections signalées par l'utilisateur (#295 personnages, #296 sac).
+- **Homme et Femme** : refaits dans Blender (sources_blender/personnages/adultes.py, à partir des 14 ans : 1,80 m et 1,72 m, tête un peu plus petite, épaules plus larges), avec le même squelette que les enfants. Avant, c'étaient des volumes simples sans squelette : rien ne tenait dans leurs mains (épieu, gourdin, torche invisibles) et leurs bras ne bougeaient pas. Maintenant ils tiennent les objets, frappent et font les gestes ; leur corps de la première personne aussi. Menu Personnage : en 3D, comme les enfants.
+- **Sac en filet** 1,4 fois plus grand (42 cm de haut), porté comme posé au sol ; sur le dos, il suit la taille du personnage (plus petit pour les 9 ans, pour ne pas traîner).
+- **Outil rangé dans le sac** (pioche, hache) : debout, à 75 % de sa taille, la tête qui dépasse (avant : couché vers l'arrière, il sortait du sac et semblait toucher le sol).
+- Accueil : l'Homme et la Femme courent dans la vitrine.
+
+Tests réussis : armes, squelette (Homme et Femme : 19 os, un objet tenu dans chaque main), character, body, bras, sac, barre_sacs, mains, views, animations, eye_height, character_voices, world_save, menu, menu_style, prototype, history_resume, licences. Captures du vrai jeu (tools/capture_porte.gd, avec la sauvegarde T68) : Homme, Femme, garçon de 9 ans, de dos et de face.
+À tester : jouer avec l'Homme et la Femme (F4) : tenir l'épieu, le gourdin, une torche dans chaque main, frapper, fabriquer ; la pioche et la hache dans le sac ; poser un sac au sol et le reprendre.
 
 ## 0.0.8.86 — Fabrication regroupée et sons des armes
 Publiée. Génération inchangée (version 34). Demandes de l'utilisateur.

@@ -12,15 +12,15 @@ extends Node3D
 # 2 ou 3, choisis parmi les nouveautés : liste NEWS_RUNNERS ([id, peau], peau vide pour un animal).
 # Chacun prend son modèle Blender, sinon une forme simple (character_model.gd, partagé avec le jeu).
 # Le reste du fichier (sol, gazon, plage, ciel, caméra) ne change pas d'une version à l'autre.
-const NEWS_VERSION := "0.0.8.86"
-const NEWS_TEXT := "Nouveau : fabrication regroupée,
-vrais sons pour les armes"
+const NEWS_VERSION := "0.0.8.87"
+const NEWS_TEXT := "Nouveau : l'Homme et la Femme refaits,
+un sac bien plus grand"
 
 # 0.0.3.25 : les nouveautés en aller-retour sur l'herbe libre, devant la place de sable et pierre (sous le panneau des
 # menus, vers la droite), chacune sur sa rangée.
 # 0.0.7.20 : au sol (avant : elles volaient, 0.0.4.5) ; le renard court, le lapin marche. Pas encore d'animation :
 # le modèle glisse, tourné vers où il va.
-const NEWS_RUNNERS := [["fox", ""], ["rabbit", ""]]
+const NEWS_RUNNERS := [["man", "dark"], ["woman", "light"]]
 const NEWS_Z := [6.3, 7.1]
 const RUN_FROM := 5.4
 const RUN_TO := 9.2

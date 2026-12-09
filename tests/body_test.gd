@@ -58,7 +58,9 @@ func _run() -> void:
 			var own := meshes.all(func(mesh): return mesh.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF and range(mesh.mesh.get_surface_count()).all(func(surface): return mesh.get_surface_override_material(surface) is ShaderMaterial and mesh.get_surface_override_material(surface).shader == player.body_1p_shader))
 			var shadow: Node3D = player.body_shadow
 			var whole := bounds(player, shadow)
-			check(CharacterPreview.first_person_scene(id) != null and own and box.end.y < whole.end.y - 0.2 and box.end.y < eye - 0.2, "first-person body without head (%.2f m, whole %.2f m): %s" % [box.end.y, whole.end.y, id])
+			# 0.0.8.87 : les adultes (1,80 m et 1,72 m) ont le haut des épaules plus près des yeux (1,51 m pour l'Homme,
+			# yeux à 1,62 m) : sous les yeux, et la vue reste libre grâce au recul du corps (vérifié juste en dessous).
+			check(CharacterPreview.first_person_scene(id) != null and own and box.end.y < whole.end.y - 0.2 and box.end.y < eye - 0.08, "first-person body without head (%.2f m, whole %.2f m): %s" % [box.end.y, whole.end.y, id])
 			var darkest := 1.0
 			for mesh in meshes:
 				for surface in range(mesh.mesh.get_surface_count()):

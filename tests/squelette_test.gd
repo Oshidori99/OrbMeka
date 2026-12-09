@@ -34,12 +34,19 @@ func bent(rig: RefCounted, bone_name: String) -> float:
 	return rest.angle_to(rig.skeleton.get_bone_pose_rotation(bone))
 
 func _run() -> void:
-	for id in ["boy9", "girl9", "boy14", "girl14"]:
+	# 0.0.8.87 : l'Homme et la Femme aussi (faits dans Blender, avec leur squelette).
+	for id in ["boy9", "girl9", "boy14", "girl14", "man", "woman"]:
 		var model := CharacterModel.build(id, "light")
 		root.add_child(model)
 		var rig: RefCounted = CharacterRig.new()
 		var ready: bool = rig.setup(model)
 		check(ready and BONES.all(func(name: String) -> bool: return rig.has_bone(name)), "%s: a skeleton with its 19 bones" % id)
+		# 0.0.8.87 (signalé par l'utilisateur : avec l'Homme, l'arme en main ne se voyait pas : pas de squelette, l'objet
+		# était jeté) : chaque humain tient vraiment ce qu'on lui donne, dans chaque main.
+		for tag in ["G", "D"]:
+			var probe := Node3D.new()
+			rig.hold(tag, probe)
+			check(is_instance_valid(probe) and rig.held_node(tag) == probe and probe.is_inside_tree(), "%s: an object given to hand %s is held in it" % [id, tag])
 		model.queue_free()
 	# 0.0.8.56 (lot C2) : les animaux : un corps et une tête (la tortue : son corps seulement) ; en marchant, il se
 	# dandine et sautille, la tête hoche.

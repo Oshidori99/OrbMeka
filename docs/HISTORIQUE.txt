@@ -3,6 +3,10 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Fabrication et survie » (0.0.8) ===
 
+0.0.8.87 — Homme et Femme refaits, sac bien plus grand : l'Homme et la Femme sont refaits dans Blender avec un squelette, comme les enfants (avant : des volumes sans squelette, rien ne se voyait dans leurs mains, ni épieu ni gourdin) : ils tiennent les objets, frappent et font les gestes ; le sac en filet est 1,4 fois plus grand (à la taille du personnage) ; un outil rangé y est debout, à 75 %, la tête qui dépasse (avant : couché vers l'arrière, hors du sac)
+Génération du terrain : version 34 · Menus : version 17.
+Corrections signalées par l'utilisateur (captures : l'épieu durci invisible avec l'Homme, la pioche hors du sac ; « des sacs bien plus grands »).
+
 0.0.8.86 — Fabrication regroupée et sons des armes : O + F a 11 actions (avant 15) : l'épieu et le gourdin sont des choix de Tailler (avec l'éclat et les têtes), la torche et l'archet à feu des choix d'Assembler (avec la hache ou la pioche), chacun avec son image sous son nom ; Monter un feu reste à part ; les armes ont de vrais sons enregistrés (CC0) : le souffle, le lancer, la pointe qui se plante, le choc sur la pierre
 Génération du terrain : version 34 · Menus : version 17.
 Demandes de l'utilisateur (regrouper O + F ; les sons des armes « pas si bien »).

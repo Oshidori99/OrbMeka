@@ -22,7 +22,8 @@ func _run() -> void:
 	root.size = Vector2i(1280, 720)
 	check(CharacterPreview.CHARACTERS.keys() == ["boy9", "girl9", "boy14", "girl14", "man", "woman", "cat", "brioche", "squirrel", "fox", "turtle", "rabbit"], "twelve characters: four children, two adults, six animals")
 	check(CharacterPreview.CHARACTERS.keys().all(func(id): return Settings.CHOICES.character.options[id] == CharacterPreview.CHARACTERS[id].name), "same names in the menu and the save file")
-	check(CharacterPreview.MODELS.keys() == ["boy9", "girl9", "boy14", "girl14", "squirrel", "fox", "turtle", "rabbit"], "new characters modelled in Blender")
+	# 0.0.8.87 : l'Homme et la Femme aussi (avant : des volumes simples, sans squelette).
+	check(CharacterPreview.MODELS.keys() == ["boy9", "girl9", "boy14", "girl14", "man", "woman", "squirrel", "fox", "turtle", "rabbit"], "new characters modelled in Blender, adults included")
 	var tall := func(id: String) -> float: return CharacterPreview.CHARACTERS[id].height
 	check(tall.call("boy9") < tall.call("boy14") and tall.call("boy14") < tall.call("man") and tall.call("girl9") < tall.call("girl14") and tall.call("girl14") < tall.call("woman"), "9-year-olds smaller than 14-year-olds, smaller than adults")
 	check(Settings.new().file_path("character") == "user://parametres/personnage.json", "player file named after the menu")
@@ -63,7 +64,7 @@ func _run() -> void:
 	var row_y := func(card_id: String) -> float: return cards[card_id].get_global_rect().position.y
 	check(row_y.call("boy9:light") < row_y.call("boy9:brown") and row_y.call("boy9:brown") < row_y.call("woman:dark") and row_y.call("woman:dark") < row_y.call("cat") and is_equal_approx(row_y.call("cat"), row_y.call("rabbit")), "light skin on top, brown in the middle, dark below, animals at the bottom")
 	check(app.character_previews["girl9:dark"].skin == "dark" and app.character_previews["girl9:light"].skin == "light", "previews drawn with their skin")
-	check(app.character_previews["girl9:dark"].viewport != null and app.character_previews["rabbit"].viewport != null and app.character_previews["man:light"].viewport == null and app.character_previews["cat"].viewport == null, "Blender characters shown in 3D, others still drawn")
+	check(app.character_previews["girl9:dark"].viewport != null and app.character_previews["rabbit"].viewport != null and app.character_previews["man:light"].viewport != null and app.character_previews["woman:dark"].viewport != null and app.character_previews["cat"].viewport == null, "Blender characters shown in 3D (adults too), others still drawn")
 	var skin_of := func(preview: Control) -> Color:
 		for node in preview.model.find_children("*", "MeshInstance3D", true, false):
 			for surface in range(node.mesh.get_surface_count()):

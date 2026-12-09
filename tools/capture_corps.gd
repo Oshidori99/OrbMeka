@@ -29,7 +29,7 @@ func shot(folder: String, name: String) -> void:
 func _run() -> void:
 	var args := OS.get_cmdline_user_args()
 	var folder: String = args[0] if args.size() > 0 else OS.get_user_data_dir()
-	var who: Array = args[1].split(",") if args.size() > 1 else ["boy9", "girl9", "boy14", "girl14"]
+	var who: Array = args[1].split(",") if args.size() > 1 else ["boy9", "girl9", "boy14", "girl14", "man", "woman"]
 	w = load("res://scenes/world.tscn").instantiate()
 	root.add_child(w)
 	await frames(120)

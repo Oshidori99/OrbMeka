@@ -406,6 +406,8 @@ func show_held(value: Dictionary) -> void:
 # deuxième à la hanche gauche (0.0.8.57 : l'inverse). Modèle : net_bag.gd (Blender). Ils suivent le corps (vue F4, autres vues).
 const NetBag = preload("res://scripts/net_bag.gd")
 var bag_views: Array = []
+# 0.0.8.87 : taille du corps (m) pour laquelle le sac porté est montré à sa vraie taille (les 14 ans).
+const BAG_BODY := 1.65
 
 # contents (0.0.8.54, lot C1) : ce que contient chaque sac (ses cases) : on le voit à travers les mailles.
 func show_bags(worn: Array, contents: Array = []) -> void:
@@ -430,15 +432,24 @@ func show_bags(worn: Array, contents: Array = []) -> void:
 			var side := -1.0 if which == 0 else 1.0
 			view_node.position = Vector3(side * height * 0.15, height * 0.42, BODY_BACK + 0.02 + body_shift)
 			view_node.rotation = Vector3(0.0, PI + side * 0.25, side * 0.08)
+			# 0.0.8.87 : le sac (plus grand) suit la taille du personnage : à sa vraie taille pour les 14 ans (BAG_BODY),
+			# plus petit pour les 9 ans (il ne traîne pas au sol), un peu plus grand pour les adultes.
+			view_node.scale = Vector3.ONE * clampf(height / BAG_BODY, 0.8, 1.1)
 		_fill_bag(view_node, contents[which] if shown and which < contents.size() else [])
 
 # 0.0.8.54 (lot C1, demande de l'utilisateur) : les objets dans le sac, vus à travers les mailles : une petite copie de
 # chacun (un par case, 4 au plus : léger), à sa vraie taille (un bois long dépasse un peu, raccourci à BAG_STICK m),
 # dans le fond du sac. Refait seulement quand le contenu change.
-const BAG_SPOTS := [Vector3(-0.04, -0.24, 0.01), Vector3(0.045, -0.22, -0.01), Vector3(0.0, -0.16, 0.025), Vector3(0.01, -0.2, -0.035)]
-const BAG_STICK := 0.38
+# 0.0.8.87 (demande de l'utilisateur : « faire les sacs plus grands, pour bien voir tout dedans ») : sac 1,4 fois plus
+# grand (42 cm de haut porté, generer_sac.py) : places, bois et outils à la même échelle.
+const BAG_SPOTS := [Vector3(-0.055, -0.34, 0.015), Vector3(0.065, -0.31, -0.015), Vector3(0.0, -0.22, 0.035), Vector3(0.015, -0.28, -0.05)]
+const BAG_STICK := 0.5
 # 0.0.8.85 : bas du manche d'un outil rangé dans le sac (repère du sac).
-const BAG_TOOL_BOTTOM := -0.28
+const BAG_TOOL_BOTTOM := -0.39
+# 0.0.8.87 (demande de l'utilisateur) : un outil rangé est montré plus petit (75 %) : sa tête dépasse du sac sans gêner.
+const BAG_TOOL_SCALE := 0.75
+# Le haut d'un outil rangé dépasse de l'ourlet du sac d'au moins 15 cm (sa tête se voit).
+const BAG_TOOL_OUT := 0.15
 
 func _fill_bag(view_node: MeshInstance3D, items: Array) -> void:
 	var key := str(items)
@@ -464,9 +475,14 @@ func _fill_bag(view_node: MeshInstance3D, items: Array) -> void:
 		item.position = BAG_SPOTS[placed]
 		# 0.0.8.85 (signalé par l'utilisateur : la pioche rangée dans le sac se voyait devant soi, au genou) : un outil
 		# était tenu manche en bas sous le sac ; il est debout dans le sac, le manche au fond, la tête qui dépasse en haut.
+		# 0.0.8.87 (signalé par l'utilisateur : la pioche dépassait encore du sac, jusqu'au sol) : le modèle d'un outil a
+		# son manche le long de +y (tool_models.gd) ; la 0.0.8.85 le couchait le long de z (vers l'arrière). Debout : le
+		# modèle tel quel, à peine penché, à BAG_TOOL_SCALE.
+		# Un outil court (manche de 60 cm) est remonté : sa tête dépasse toujours d'au moins BAG_TOOL_OUT.
 		if Inventory.ITEMS.get(value.get("objet", ""), {}).get("forme", "") in ["outil_brut", "outil_pierre"]:
-			item.basis = Basis(Vector3.FORWARD, 0.15 * (placed - 1.5)) * Basis(Vector3.RIGHT, -PI * 0.5)
-			item.position.y = BAG_TOOL_BOTTOM
+			item.basis = Basis(Vector3.FORWARD, 0.15 * (placed - 1.5)).scaled(Vector3.ONE * BAG_TOOL_SCALE)
+			var handle := float((value.pile[-1] if value.has("pile") and not value.pile.is_empty() else value).get("longueur", 0.8))
+			item.position.y = maxf(BAG_TOOL_BOTTOM, BAG_TOOL_OUT - handle * BAG_TOOL_SCALE)
 		else:
 			item.rotate_object_local(Vector3.FORWARD, 0.6 * (placed - 1.5))
 		item.layers = BODY_SHADOW_LAYER
