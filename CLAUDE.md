@@ -17,6 +17,10 @@ Suivi du travail : GitHub Project https://github.com/users/Oshidori99/projects/1
   liste de versions avec l'effort en note : l'utilisateur règle l'effort de Claude avant chaque lot et enchaîne les tâches
   du même effort.
 - Toujours dire ce qu'est une issue à côté de son numéro (ex. « #291 vie : ortie et recul »), jamais le numéro seul.
+- **Modèle et effort** : pour chaque lot d'un plan, dire quel modèle (Fable ou Opus) et quel effort conviennent
+  (Opus suffit pour le simple et le moyen ; Fable pour le cœur du jeu : terrain, génération, rendu).
+- **À chaque fin de travail** : rappeler la version où l'on est (dernière publiée, et celle en cours) et donner une
+  courte liste **« À tester »**, version par version, concrète (touche, objet, où regarder ou écouter).
 
 ## Façons de travailler (choix de l'utilisateur)
 - Faire les suites évidentes d'une demande dans la même version (ex. un objet qui tombe doit pouvoir se ramasser), au lieu
@@ -76,7 +80,8 @@ Suivi du travail : GitHub Project https://github.com/users/Oshidori99/projects/1
 
 ## Ordre des séries
 0.0.7 — Inventaire (porter, ramasser, modes Créatif et Survie), 0.0.8 — Fabrication et survie (bâtons, fibres,
-fabrication à la main, outils, vie, nuit), 0.0.9 — Animaux, 0.1 — Enfin un jeu (presque), puis 0.1.1 — Paramètres 3 : Aide et clavier, 0.1.2 — Paramètres 4 : Menus et sauvegarde,
+fabrication à la main, outils, vie, nuit ; finie en 0.0.8.89), **chantier d'optimisation en 0.0.8.90 et suivantes**
+(nouvelle milestone, choisi le 09.12.2026), 0.0.9 — Animaux (puis une nouvelle passe d'optimisation à sa fin), 0.1 — Enfin un jeu (presque), puis 0.1.1 — Paramètres 3 : Aide et clavier, 0.1.2 — Paramètres 4 : Menus et sauvegarde,
 0.1.3 — Paramètres 5 : Launcher et PC ; ensuite 0.1.4 — Gameplay 3, 0.1.5 — Monde 3 (avec le terrain au loin, #191), 0.1.6 — Ciel et climat (ordre choisi le 09.12.2026).
 Le contenu de chaque série est dans sa milestone GitHub. En général, une série par thème dans une 0.x ; plusieurs si une
 série devient trop grosse (plus d'une dizaine d'issues, ou des sujets mélangés), avec des noms clairs (choix de
@@ -99,6 +104,9 @@ Ce qui ne peut être vérifié qu'en jouant (aspect, souris) est signalé comme 
 Fenêtre du jeu ouverte par Claude (captures, mesures) : **la plus discrète possible** : petite (480 × 270), sans bord,
 tout dans le coin en bas à droite de l'écran (ou hors écran), sans prendre le clavier (WINDOW_FLAG_NO_FOCUS) et
 **sans jamais capturer la souris** de l'utilisateur ; fermée dès la capture faite. Sinon, tester sans fenêtre (--headless).
+**Pendant que l'utilisateur joue** : ne lancer ni capture ni mesure, et prévenir avant des tests (même carte graphique,
+une Radeon 610M intégrée : ses FPS s'effondrent, vu le 09.12.2026). Toujours vérifier avec **son** personnage
+(user://parametres/personnage.json) et sa sauvegarde : tools/capture_porte.gd (0.0.8.87).
 Web : ne pas mesurer dans le navigateur intégré de Claude (environ 1 FPS) ni y ouvrir itch.io (vérification anti-robot impossible) ; mesurer l'export Web autrement ou demander à l'utilisateur.
 
 ## Rythme de publication
@@ -132,6 +140,20 @@ L'utilisateur peut lancer Claude Code dans le cloud depuis son téléphone, sur 
   rattraper ce qui est noté « À faire sur PC », puis supprimer la note.
 
 ## À faire
+- **Chantier d'optimisation, 0.0.8.90 et suivantes** (demandé le 09.12.2026, avant les animaux), en 3 temps :
+  1. **Détecter** (aucun changement du jeu) : un outil de mesure rejouable sur le PC de l'utilisateur (même monde d'essai,
+     même trajet), qui coupe chaque partie à tour de rôle (terrain, herbe, arbres, ombres, eau, lointain, corps,
+     interface) et mesure aussi l'ouverture d'un monde, la mémoire et les saccades ; un seul tableau dans le dépôt
+     (docs/idees/optimisation.md) : une ligne par idée (coût mesuré, gain espéré, « pure » ou « sacrifice » avec image
+     avant/après, risque, modèle + effort). L'utilisateur coche ce qu'il préfère ; le plan par effort se fait ensuite.
+  2. **Optimisation pure** (sans rien perdre ni changer) : un lot = une version, on remesure après chaque lot (gain réel
+     à côté du gain prévu) ; test « même graine = même monde » avant/après. Le vieux code (terrain, arbres, eau,
+     lointain) aussi, sans limite de temps.
+  3. **Sacrifices et améliorations choisis** : de préférence en réglages (Performance / Équilibré / Beauté) ; une
+     génération qui change = un nouveau numéro.
+  L'outil et le tableau doivent resservir à la fin de la 0.0.9 (les idées non retenues y restent).
+- **Questions en attente** : la Femme porte un pantalon (faite à partir de la fille de 14 ans, 0.0.8.87) : robe ou pas ?
+  Les sons de la 0.0.8.89 (piqûre, se faire mal, outil et sac qui cassent) restent à écouter et juger.
 - **Plan 0.1.1 — Paramètres 3** (validé le 08.12.2026) : docs/idees/0.1.1-aide-et-info.md (Aide et info, Problème
   clavier, Détecter les problèmes, Tester le clavier et jouer, Monde de test n°1). Issues créées le 08.12.2026
   (#285 à #289) dans la milestone 0.1.1 ; le menu du son (#290) est passé dans 0.1.2 — Paramètres 4 (09.12.2026).
