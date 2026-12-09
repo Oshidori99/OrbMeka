@@ -196,7 +196,14 @@ func _run() -> void:
 	# 0.0.8.86 (l'utilisateur : sons des armes « pas si bien ») : enregistrements CC0, notés dans CREDITS.txt.
 	var credits := FileAccess.get_file_as_string("res://assets/sounds/CREDITS.txt")
 	check(["souffle_arme", "lancer", "epieu_plante", "epieu_pierre"].all(func(sound: String) -> bool: return GameSounds.from_files(sound) and GameSounds.variants(sound).size() >= 2 and credits.contains(sound)), "weapon sounds: CC0 recordings (swing, throw, planted, on stone), credited")
+	# 0.0.8.89 (#291, #292) : se faire mal (doux, sans cri), l'ortie qui pique, un outil ou un sac qui casse.
+	check(["mal", "piqure", "outil_casse", "sac_casse"].all(func(sound: String) -> bool: return GameSounds.from_files(sound) and GameSounds.variants(sound).size() >= 2 and credits.contains(sound)), "hurt, nettle, broken tool and torn bag: CC0 recordings, credited")
 	world.set_game_mode(Inventory.SURVIVAL)
+	heard.clear()
+	world.hurt(1, "ortie")
+	world.hurt(1, "chute")
+	check(heard == ["piqure", "mal"], "the nettle stings, a fall thuds (%s)" % str(heard))
+	world.health.value = 100
 	for index in range(Inventory.BAR_SIZE):
 		world.inventory._store().bar[index] = {}
 	world.inventory.put("bar", 2, {"objet": "caillou", "pile": [{"taille": 2, "forme": 3}]})

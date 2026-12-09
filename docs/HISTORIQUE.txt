@@ -3,6 +3,10 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Fabrication et survie » (0.0.8) ===
 
+0.0.8.89 — Se faire mal : sons et recul : un petit son doux quand on a mal (sans cri), une piqûre quand l'ortie pique ; un petit recul : 30 cm loin de l'ortie, 60 cm sous un arbre ou une branche qui tombe (rien pour une chute), jamais vers un vide ; de vrais sons (CC0) quand un outil ou un sac en filet casse
+Génération du terrain : version 34 · Menus : version 17.
+Demandes de l'utilisateur (#291, #292) ; dernière version de la série 0.0.8.
+
 0.0.8.88 — Heure normale et Créatif serré : sous l'heure, la ligne « normalement : 08h00, jour 1 » est toujours affichée (avant : seulement quand le jour était figé) ; dans l'inventaire du Créatif, les 5 lignes sont 2,7 fois moins espacées (le nom sur une ligne, en entier au survol) : elles tiennent toutes sans défiler
 Génération du terrain : version 34 · Menus : version 17.
 Demandes de l'utilisateur (#297, #298).

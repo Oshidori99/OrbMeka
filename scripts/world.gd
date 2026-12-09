@@ -3288,7 +3288,7 @@ func _branch_hurts(made: Node3D, part: int, drop := BRANCH_FULL_DROP) -> int:
 	if points <= 0:
 		return 0
 	points = maxi(1, roundi(points * clampf(diameter / Health.TREE_SMALL, 0.05, 1.0) * height_share))
-	var lost := hurt(points)
+	var lost := hurt(points, "arbre", Vector3(direction.x, 0.0, direction.z).normalized() * TREE_KNOCK)
 	if lost > 0 and not death_open:
 		_notify("Une branche vous est tombée dessus : −%d." % lost)
 	return lost
@@ -3801,7 +3801,7 @@ func _tree_hurts(hit: Dictionary) -> int:
 	if not survival() or not is_instance_valid(player) or death_open:
 		return 0
 	var points := Health.tree_damage(hit.base, hit.direction, hit.length, hit.diameter, hit.crown_from, hit.crown_radius, player.global_position)
-	var lost := hurt(points)
+	var lost := hurt(points, "arbre", Vector3(hit.direction.x, 0.0, hit.direction.z).normalized() * TREE_KNOCK)
 	if lost > 0 and not death_open:
 		_notify("L'arbre vous est tombé dessus : −%d." % lost)
 	return lost
@@ -4942,7 +4942,8 @@ func use_tool(work: String, seconds: float) -> bool:
 	var feet := player.global_position + player.global_transform.basis.x * 0.4 - player.global_transform.basis.z * 0.4
 	ground.drop(head, player.camera.global_position, feet, _rest_height, 0.1)
 	ground.drop(handle, player.camera.global_position, feet + player.global_transform.basis.x * 0.3, _rest_height, 0.1)
-	_impact_sound(player.global_position)
+	# 0.0.8.89 (#292) : le manche qui casse (avant : le choc de tout coup).
+	play_sound("outil_casse", player.global_position, -2.0)
 	_notify("%s s'est cassée : la tête et le manche sont au sol." % Inventory.ITEMS[tool.objet].nom)
 	notice_time = 4.0
 	inventory_unsaved = true
@@ -5599,7 +5600,7 @@ func harvest(target: Dictionary) -> bool:
 			plant_regrow[target.id] = played_total() + PLANT_REGROW_SECONDS
 		# 0.0.8.8 : une ortie pique : à mains nues, beaucoup ; coupée avec un éclat, un peu.
 		if int(plant.plante) == Plants.NETTLE:
-			hurt(Fibers.NETTLE_CUT if holding_flake() else Fibers.NETTLE_PULL)
+			hurt(Fibers.NETTLE_CUT if holding_flake() else Fibers.NETTLE_PULL, "ortie", _away_from_plant(plant) * NETTLE_KNOCK)
 		_refresh_column_plants(target.column)
 	else:
 		var tree: Node3D = target.tree
@@ -5699,7 +5700,7 @@ func pull_plant(target: Dictionary, collect: bool) -> bool:
 	cut_plants.erase(id)
 	_pulled_sound()
 	if int(plant.plante) == Plants.NETTLE:
-		hurt(Fibers.NETTLE_CUT if holding_flake() else Fibers.NETTLE_PULL)
+		hurt(Fibers.NETTLE_CUT if holding_flake() else Fibers.NETTLE_PULL, "ortie", _away_from_plant(plant) * NETTLE_KNOCK)
 	_replant_column(target.column)
 	objects_dirty = true
 	var foot := Vector3(float(plant.x), terrain.height_at(float(plant.x), float(plant.z)), float(plant.z))
@@ -6525,13 +6526,24 @@ func _on_landed(height: float, water: float) -> void:
 	# Dans l'eau (assez profonde pour ralentir la marche) : rien.
 	if water > PlayerScript.WADE_DEPTH:
 		return
-	hurt(Health.fall_damage(height, ground_kind_under(player.position) == SmoothTerrain.SAND))
+	hurt(Health.fall_damage(height, ground_kind_under(player.position) == SmoothTerrain.SAND), "chute")
 
 # Dégâts en Survie ; rend les points perdus. À 0 : retour au point de départ (0.0.8.1 : écran de mort, #205).
-func hurt(points: int) -> int:
+# 0.0.8.89 (#291, #292, demandes de l'utilisateur) : un petit son doux (ortie : une piqûre ; le reste : un choc sourd, sans
+# cri) et un petit recul dans « push » (sa longueur en mètres) : ortie 30 cm à l'opposé de la plante, arbre ou branche
+# 60 cm dans le sens de la chute ; une chute : aucun. Jamais vers un vide de plus de KNOCK_DROP (ni à travers le terrain).
+const NETTLE_KNOCK := 0.3
+const TREE_KNOCK := 0.6
+const KNOCK_DROP := 0.8
+func hurt(points: int, cause: String = "", push: Vector3 = Vector3.ZERO) -> int:
 	if not survival() or points <= 0:
 		return 0
 	var lost := health.damage(points)
+	if lost > 0 and is_instance_valid(player):
+		play_sound("piqure" if cause == "ortie" else "mal", player.global_position, -4.0 if cause == "ortie" else -2.0)
+		var distance := safe_knock(player.global_position, push)
+		if distance > 0.0:
+			player.knock_back(push, distance)
 	if lost > 0:
 		hurt_power = maxf(clampf(lost / HURT_FULL, 0.15, 1.0), hurt_power if hurt_time > 0.0 else 0.0)
 		hurt_time = HURT_SECONDS * (0.6 + 0.8 * hurt_power)
@@ -6541,6 +6553,24 @@ func hurt(points: int) -> int:
 	if health.dead() and not death_open:
 		_out_of_strength()
 	return lost
+
+# La longueur du recul « push » depuis « from » : raccourcie avant un vide (une marche de plus de KNOCK_DROP) ou une pente
+# qui monte de plus de 0,5 m (le terrain arrête aussi le joueur, move_and_slide).
+func safe_knock(from: Vector3, push: Vector3) -> float:
+	var flat := Vector3(push.x, 0.0, push.z)
+	if flat.length() < 0.001 or not is_instance_valid(terrain):
+		return 0.0
+	var direction := flat.normalized()
+	var ground := terrain.height_at(from.x, from.z)
+	var safe := 0.0
+	var step := 0.1
+	while safe + step <= flat.length() + 0.001:
+		var at := from + direction * (safe + step)
+		var height := terrain.height_at(at.x, at.z)
+		if height < ground - KNOCK_DROP or height > ground + 0.5:
+			break
+		safe += step
+	return safe
 
 # --- 0.0.8.1 (#205, demandes de l'utilisateur) : mort et réapparition ---
 # Vie à 0 : petit écran « À bout de forces… » (rien de gore), la souris libérée, puis « Revenir au départ » : point de
@@ -6703,7 +6733,7 @@ func _step_nettles(delta: float) -> void:
 		return
 	nettle_time = 0.0
 	if in_nettles():
-		if hurt(Fibers.NETTLE_WALK) > 0 and notice_time <= 0.0:
+		if hurt(Fibers.NETTLE_WALK, "ortie", _away_from_plant(nettle_here) * NETTLE_KNOCK) > 0 and notice_time <= 0.0:
 			_notify("Les orties piquent !")
 
 # 0.0.8.11 (rapport Web) : plantes de la graine d'une colonne, gardées (avant : refaites pour 9 colonnes toutes les 0,5 s
@@ -6717,6 +6747,17 @@ func plants_near(column: Vector2i) -> Array:
 			_plant_cache.clear()
 		_plant_cache[column] = column_plants(column)
 	return _plant_cache[column]
+
+# 0.0.8.89 (#291) : l'ortie où l'on marche (pour le recul) ; à plat, du pied de la plante vers le joueur (devant soi si on est
+# juste dessus).
+var nettle_here := {}
+func _away_from_plant(plant: Dictionary) -> Vector3:
+	if plant.is_empty() or not is_instance_valid(player):
+		return Vector3.ZERO
+	var away := Vector3(player.global_position.x - float(plant.x), 0.0, player.global_position.z - float(plant.z))
+	if away.length() < 0.05:
+		away = player.global_transform.basis.z
+	return Vector3(away.x, 0.0, away.z).normalized()
 
 func in_nettles() -> bool:
 	if not is_instance_valid(player) or player.flying or player.swimming:
@@ -6732,6 +6773,7 @@ func in_nettles() -> bool:
 				if Vector2(feet.x - float(plant.x), feet.z - float(plant.z)).length() > size * 0.35:
 					continue
 				if feet.y < terrain.height_at(float(plant.x), float(plant.z)) + size * 0.8:
+					nettle_here = plant
 					return true
 	return false
 func _update_health(delta: float) -> void:
@@ -9869,8 +9911,9 @@ func break_worn_bag(which: int) -> void:
 	var broken := Inventory.single(result.sac)
 	if inventory.add(broken) < 1:
 		drop_items(broken)
+	# 0.0.8.89 (#292) : le filet qui se déchire (avant : le choc de tout coup).
 	if is_instance_valid(player):
-		_impact_sound(player.global_position)
+		play_sound("sac_casse", player.global_position, -2.0)
 	_notify("Le sac en filet s'est usé jusqu'au bout : c'est un « Sac cassé ». Son contenu est au sol devant vous.")
 	notice_time = 5.0
 	inventory_unsaved = true

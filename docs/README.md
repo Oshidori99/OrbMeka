@@ -1,6 +1,16 @@
-# OrbMeka™ — prototype 0.0.8.88
+# OrbMeka™ — prototype 0.0.8.89
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
+
+## 0.0.8.89 — Se faire mal : sons et recul
+Publiée. Génération inchangée (version 34). Demandes de l'utilisateur (#291 ortie, #292 sons). Dernière version de la série 0.0.8.
+- **Se faire mal** : un petit son doux, sans cri (un sac de toile qui tombe) ; l'ortie : une piqûre (récolter, arracher, marcher dedans, tresser ses fibres).
+- **Recul** : 30 cm à l'opposé de l'ortie, 60 cm dans le sens d'un arbre ou d'une branche qui tombe ; une chute : aucun. Jamais vers un vide de plus de 80 cm ni à travers le terrain.
+- **Outil qui casse** (manche de brindilles qui craque) et **sac en filet qui se déchire** (tissu) : de vrais sons au lieu du choc de tout coup.
+- Sons : 14 clips (80 Ko), cinq enregistrements CC0 de Joseph Sardin (BigSoundBank) : n° 576, 629, 1299, 1300, 13 (assets/sounds/CREDITS.txt). Les crédits des sons des armes (0.0.8.86) sont aussi dans le README et l'écran Licences.
+
+Tests réussis : health, sons, fibers, plants, death, return_orb, fixes_089, crafting, licences, menu_style, prototype, history_resume ; tous les tests sur GitHub ([tests]).
+À tester : écouter les sons (la piqûre, se faire mal, outil et sac qui cassent) ; le recul dans les orties et sous un arbre.
 
 ## 0.0.8.88 — Heure normale et Créatif serré
 Publiée. Génération inchangée (version 34). Demandes de l'utilisateur (#297 heure, #298 inventaire du Créatif).
