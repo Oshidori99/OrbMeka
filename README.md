@@ -34,7 +34,7 @@ Monde au terrain lisse qu'on peut creuser et sculpter, généré à partir d'une
 
 ## Suite prévue
 - **0.0.8 — Fabrication et survie** (en cours) : sac en filet, jour et nuit, torche, bras des personnages animés.
-- **0.0.9 — Animaux**, puis **0.1 — Enfin un jeu**, puis **0.1.1 — Paramètres 3**.
+- **0.0.9 — Animaux**, puis **0.1 — Enfin un jeu**, puis les paramètres : **0.1.1 — Aide et clavier**, **0.1.2 — Menus et sauvegarde**, **0.1.3 — Launcher et PC** ; ensuite **Monde 3**.
 - Plus tard : climat et météo, monde vivant (animaux qui construisent), métaux, cultures.
 
 Détails et suivi : [GitHub Project](https://github.com/users/Oshidori99/projects/10).
