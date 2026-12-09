@@ -77,7 +77,7 @@ Suivi du travail : GitHub Project https://github.com/users/Oshidori99/projects/1
 ## Ordre des séries
 0.0.7 — Inventaire (porter, ramasser, modes Créatif et Survie), 0.0.8 — Fabrication et survie (bâtons, fibres,
 fabrication à la main, outils, vie, nuit), 0.0.9 — Animaux, 0.1 — Enfin un jeu (presque), puis 0.1.1 — Paramètres 3 : Aide et clavier, 0.1.2 — Paramètres 4 : Menus et sauvegarde,
-0.1.3 — Paramètres 5 : Launcher et PC ; ensuite 0.2 — Gameplay 3, puis 0.3 — Monde 3 (avec le terrain au loin, #191), puis Ciel et climat (ordre choisi le 09.12.2026).
+0.1.3 — Paramètres 5 : Launcher et PC ; ensuite 0.1.4 — Gameplay 3, 0.1.5 — Monde 3 (avec le terrain au loin, #191), 0.1.6 — Ciel et climat (ordre choisi le 09.12.2026).
 Le contenu de chaque série est dans sa milestone GitHub. En général, une série par thème dans une 0.x ; plusieurs si une
 série devient trop grosse (plus d'une dizaine d'issues, ou des sujets mélangés), avec des noms clairs (choix de
 l'utilisateur, 09.12.2026).
