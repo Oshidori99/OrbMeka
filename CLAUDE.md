@@ -146,6 +146,8 @@ L'utilisateur peut lancer Claude Code dans le cloud depuis son téléphone, sur 
      interface) et mesure aussi l'ouverture d'un monde, la mémoire et les saccades ; un seul tableau dans le dépôt
      (docs/idees/optimisation.md) : une ligne par idée (coût mesuré, gain espéré, « pure » ou « sacrifice » avec image
      avant/après, risque, modèle + effort). L'utilisateur coche ce qu'il préfère ; le plan par effort se fait ensuite.
+     **Fait le 09.12.2026** (issue #300) : outil `.\tools\mesurer.ps1` (`-Carte 1` : la Radeon 610M, le « PC bon
+     marché » ; résultats dans docs/mesures/), tableau rempli. **Reste : l'utilisateur coche** ; pas de plan avant.
   2. **Optimisation pure** (sans rien perdre ni changer) : un lot = une version, on remesure après chaque lot (gain réel
      à côté du gain prévu) ; test « même graine = même monde » avant/après. Le vieux code (terrain, arbres, eau,
      lointain) aussi, sans limite de temps.

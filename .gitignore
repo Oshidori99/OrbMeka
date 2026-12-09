@@ -11,6 +11,12 @@ build/
 # Notes personnelles de l'utilisateur (jamais envoyées)
 docs/Tester ancienne version.txt
 
+# Sortie d'erreurs de la dernière mesure ratée (tools/mesurer.ps1)
+docs/mesures/derniere-erreur.log
+
+# Images à comparer à l'œil (.\tools\mesurer.ps1 -Etapes images) : celles qu'on garde vont dans docs/idees/images/
+docs/mesures/images/
+
 # Réglages locaux de Claude Code
 .claude/
 

@@ -1132,6 +1132,9 @@ func column_shown(column: Vector2i) -> bool:
 
 func _process_terrain_queue(budget_usec: int = TERRAIN_BUDGET_USEC) -> void:
 	# Sous terre, les grottes d'abord ; en surface, seulement quand le reste du terrain est prêt.
+	# Chantier d'optimisation (après 0.0.8.89) : chronomètres « grottes », « fils_resultats » et « fils_envoi » (parts de
+	# « terrain_file », seulement pendant une mesure).
+	var part_at := Time.get_ticks_usec() if perf_on else 0
 	if is_instance_valid(player) and (player.position.y < CAVE_DEEP) != cave_underground:
 		_update_caves(view_center)
 	if not cave_queue.is_empty() and (cave_underground or terrain_queue.is_empty()):
@@ -1150,9 +1153,15 @@ func _process_terrain_queue(budget_usec: int = TERRAIN_BUDGET_USEC) -> void:
 				var surface: Array = cave_job.result
 				cave_job = null
 				rebuild_terrain_piece(cave_zone, false, surface)
+	if perf_on:
+		part_at = _perf_next("grottes", part_at)
 	if _workers_on():
 		_collect_worker_results()
+		if perf_on:
+			part_at = _perf_next("fils_resultats", part_at)
 		_dispatch_worker_columns()
+		if perf_on:
+			_perf("fils_envoi", part_at)
 	var started := Time.get_ticks_usec()
 	# 0.0.6.2 : zone par zone (une colonne de montagne dépassait 40 ms d’un coup) ; l’herbe et les objets quand la colonne est finie.
 	# 0.0.6.18 (#175) : une étape de plus seulement si elle tient dans le temps restant (durée moyenne des dernières) :
@@ -3025,7 +3034,11 @@ func cut_wood(tree: Node3D, number: int, t: float, point: Vector3) -> void:
 	# 0.0.8.23 : un bout coupé d'un morceau dont les feuilles sont tombées n'en a pas non plus.
 	if lying and _stripped(tree):
 		_mark_stripped(id, cut)
+	# Chantier d'optimisation (après 0.0.8.89) : chronomètres de la coupe (« coupe_… », seulement pendant une mesure).
+	var part_at := Time.get_ticks_usec() if perf_on else 0
 	_show_part(tree, not lying)
+	if perf_on:
+		part_at = _perf_next("coupe_reste", part_at)
 	if not piece.root and (not lying or _felled_trunk(tree)):
 		# 0.0.8.22 (demandes de l'utilisateur) : la branche coupée tombe telle qu'elle est (ses branches, ses feuilles) et
 		# reste couchée ainsi (_drop_branch) ; sur un arbre abattu aussi (l'utilisateur : « tombe entière » ; avant, elle
@@ -3044,6 +3057,8 @@ func cut_wood(tree: Node3D, number: int, t: float, point: Vector3) -> void:
 		var made := _part_node(tree, cut)
 		_place_split(tree, made, number, t)
 		show_choice("Coupé en deux")
+	if perf_on:
+		part_at = _perf_next("coupe_morceau", part_at)
 	# 0.0.7.15 : le morceau couché qui reste se repose (il a pu perdre les branches qui le portaient).
 	if lying:
 		_rest_rigid(tree, true)
@@ -3053,6 +3068,8 @@ func cut_wood(tree: Node3D, number: int, t: float, point: Vector3) -> void:
 		show_choice("Coupé : bois au sol, à ramasser avec R")
 	_all_wood(id)
 	_impact_sound(point)
+	if perf_on:
+		_perf("coupe_fin", part_at)
 
 func _lying_direction(tree: Node3D) -> Vector3:
 	var along := tree.global_basis.y
@@ -3328,13 +3345,26 @@ func _fall_part(tree: Node3D, part: int, number: int, t: float) -> void:
 			return
 		made.remove_meta("falling")
 		var from: float = (made.global_basis * local).dot(direction)
+		# Chantier d'optimisation (après 0.0.8.89) : chronomètres du morceau qui se pose (« pose_… », seulement pendant
+		# une mesure).
+		var part_at := Time.get_ticks_usec() if perf_on else 0
 		_rest_pose(made, direction, maxf(from, 0.0), radius)
+		if perf_on:
+			part_at = _perf_next("pose_appuis", part_at)
 		_rest_rigid(made)
+		if perf_on:
+			part_at = _perf_next("pose_rigide", part_at)
 		_part_collision(made, false)
+		if perf_on:
+			part_at = _perf_next("pose_collision", part_at)
 		_bend_into_ground(made, direction)
+		if perf_on:
+			part_at = _perf_next("pose_plier", part_at)
 		_save_part(made)
 		_bare_to_wood(made)
 		_all_wood(str(made.get_meta("id", "")))
+		if perf_on:
+			_perf("pose_bois", part_at)
 	var fall := create_tween()
 	fall.tween_method(tilt, 0.0, 1.0, TREE_FALL_SECONDS).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	fall.tween_callback(landed)
@@ -3854,16 +3884,26 @@ func _update_slides(delta: float) -> void:
 # sol que sur les 60 premiers pour cent du tronc (_rest_pose). L'arbre abattu se pose ensuite comme tout morceau couché
 # (_rest_rigid) : son tronc repose sur ses appuis sur toute sa longueur. Sa pose exacte est enregistrée (« base »).
 func _lay_down(tree: Node3D, direction: Vector3) -> void:
+	# Chantier d'optimisation (après 0.0.8.89) : chronomètres de l'arbre qui se pose (« pose_… », pendant une mesure).
+	var part_at := Time.get_ticks_usec() if perf_on else 0
 	_rest_pose(tree, direction)
+	if perf_on:
+		part_at = _perf_next("pose_appuis", part_at)
 	_rest_rigid(tree)
+	if perf_on:
+		part_at = _perf_next("pose_rigide", part_at)
 	tree.set_meta("lie_base", tree.global_position)
 	_piece_collision(tree, _tree_range(tree))
+	if perf_on:
+		part_at = _perf_next("pose_collision", part_at)
 	var id := str(tree.get_meta("id", ""))
 	var place := tree.global_position
 	var lying := tree.global_basis
 	fallen_trees[id] = {"direction": [direction.x, direction.z], "position": [place.x, place.y, place.z], "angle": float(tree.get_meta("lie_angle", PI * 0.5)), "base": [lying.x.x, lying.x.y, lying.x.z, lying.y.x, lying.y.y, lying.y.z, lying.z.x, lying.z.y, lying.z.z]}
 	objects_dirty = true
 	_bend_into_ground(tree, direction)
+	if perf_on:
+		_perf("pose_plier", part_at)
 
 # 0.0.7.9 : hauteur du vrai sol (terrain creusé ou posé, rochers compris) sous un point ; sans collision : le sol d'origine.
 # 0.0.8.33 : ray_up, ray_down : d'où part le rayon au-dessus du point et jusqu'où il descend (m).
@@ -4066,7 +4106,12 @@ func _rest_rigid(node: Node3D, keep_if_held := false) -> void:
 		if along.length() < 0.05:
 			return
 		along = along.normalized()
+		# Chantier d'optimisation (après 0.0.8.89) : chronomètres « pose_rigide_… » (sol, bois, feuilles, ligne d'appui ;
+		# seulement pendant une mesure).
+		var part_at := Time.get_ticks_usec() if perf_on else 0
 		var heights := _ground_grid(node)
+		if perf_on:
+			part_at = _perf_next("pose_rigide_sol", part_at)
 		# Contraintes par tranche le long du morceau : de combien chaque tranche doit monter (bois : le plus ; feuilles :
 		# la médiane), et le centre de masse (bois).
 		var wood := {}
@@ -4095,6 +4140,8 @@ func _rest_rigid(node: Node3D, keep_if_held := false) -> void:
 				var weight := radius * radius * (span.y - span.x) * scale / steps
 				mass += weight
 				mass_x += weight * x
+		if perf_on:
+			part_at = _perf_next("pose_rigide_bois", part_at)
 		if light:
 			for surface in leaf_centers:
 				var of: PackedInt32Array = assigned.parts[surface]
@@ -4124,10 +4171,14 @@ func _rest_rigid(node: Node3D, keep_if_held := false) -> void:
 		var main_points := []
 		for bin in main_wood:
 			main_points.append(Vector2(bin * REST_WOOD_STEP, main_wood[bin]))
+		if perf_on:
+			part_at = _perf_next("pose_rigide_feuilles", part_at)
 		# Sa pièce principale seule suit le sol, quelle que soit la pente ; ses branches et ses feuilles ne la font pencher
 		# que de LIGHT_MAX_SLOPE de plus (au-delà, sous son poids, elles plient : _bend_into_ground).
 		var on_wood := _support_line(main_points, center_x)
 		var best := _support_line(all_points, center_x)
+		if perf_on:
+			_perf("pose_rigide_ligne", part_at)
 		var clamped := clampf(best.y, on_wood.y - LIGHT_MAX_SLOPE, on_wood.y + LIGHT_MAX_SLOPE)
 		if not is_equal_approx(clamped, best.y):
 			var lowest := -INF
@@ -6094,6 +6145,9 @@ func _harvest_dug(kinds: Dictionary, at: Vector3) -> void:
 
 # Creuser (add false) ou poser (add true, matière kind). limit (Survie) : sous-cellules posées au plus (ce qu'on tient).
 func sculpt(hit: Dictionary, add: bool, kind: int = SmoothTerrain.DIRT, cells: int = 1, pickaxe: bool = false, limit: int = -1) -> bool:
+	# Chantier d'optimisation (après 0.0.8.89) : chronomètres du geste (« geste_viser », « geste_terrain », « geste_son »,
+	# « geste_rejet » ; seulement pendant une mesure).
+	var part_at := Time.get_ticks_usec() if perf_on else 0
 	if not _aimed_ground(hit, player.place_reach if add else player.break_reach, add):
 		return false
 	var center := SmoothTerrain.point_of(hit.position + hit.normal * (0.15 if add else -0.3))
@@ -6159,11 +6213,19 @@ func sculpt(hit: Dictionary, add: bool, kind: int = SmoothTerrain.DIRT, cells: i
 	if not add and not updates.is_empty():
 		var first_point: Vector3i = updates.keys()[0]
 		heard = terrain.materials.get(first_point, terrain.natural_kind(first_point))
+	if perf_on:
+		part_at = _perf_next("geste_viser", part_at)
 	var done := _apply_terrain(updates)
+	if perf_on:
+		part_at = _perf_next("geste_terrain", part_at)
 	if done:
 		_terrain_sound(add, heard, hit.position)
+	if perf_on:
+		part_at = _perf_next("geste_son", part_at)
 	if done and not dug.is_empty():
 		_throw_behind(dug)
+	if perf_on:
+		_perf("geste_rejet", part_at)
 	return done
 
 # 0.0.8.61 (#265) : la première sous-cellule vide après « center », dans la direction (l'axe le plus proche de « normal ») ;
@@ -6263,6 +6325,7 @@ func _apply_terrain(updates: Dictionary) -> bool:
 		return false
 	var zones := {}
 	var tiles := {}
+	var part_at := Time.get_ticks_usec() if perf_on else 0
 	for point: Vector3i in updates:
 		terrain.set_density(point, updates[point][0], updates[point][1])
 		# 0.0.8.34 : creusé par le joueur : le sol d'origine tout près (1 m) peut tomber ; posé : rien que la matière posée.
@@ -6270,6 +6333,8 @@ func _apply_terrain(updates: Dictionary) -> bool:
 			terrain.dug(point)
 		else:
 			terrain.wake(point)
+	if perf_on:
+		_perf("geste_points", part_at)
 	_refresh_terrain(updates.keys())
 	return true
 
@@ -6289,6 +6354,9 @@ func _refresh_terrain(points: Array) -> void:
 		for dx in [-1, 0, 1]:
 			for dz in [-1, 0, 1]:
 				tiles[Vector2i(floori((point.x + dx * 2) * SmoothTerrain.STEP / 8.0), floori((point.z + dz * 2) * SmoothTerrain.STEP / 8.0))] = true
+	# Chantier d'optimisation (après 0.0.8.89) : chronomètres d'un geste (« geste_surfaces », « geste_objets »,
+	# « geste_herbe »), seulement pendant une mesure.
+	var part_at := Time.get_ticks_usec() if perf_on else 0
 	# 0.0.5.17 : seulement les colonnes affichées ; les autres seront faites en arrivant à portée.
 	for zone: Vector3i in zones:
 		var column := Vector2i(zone.x, zone.z)
@@ -6296,10 +6364,16 @@ func _refresh_terrain(points: Array) -> void:
 			if not zone in shown_columns[column]:
 				shown_columns[column].append(zone)
 			rebuild_terrain_piece(zone)
+	if perf_on:
+		part_at = _perf_next("geste_surfaces", part_at)
 	_objects_follow(points)
+	if perf_on:
+		part_at = _perf_next("geste_objets", part_at)
 	for tile: Vector2i in tiles:
 		if column_shown(tile):
 			_rebuild_lawn_tile(tile)
+	if perf_on:
+		_perf("geste_herbe", part_at)
 
 # 0.0.5.11 : la terre et le sable tombent peu à peu (un cran de 50 cm toutes les FALL_SECONDS) ;
 # 0.0.5.12 : plus lent (0,15 s par cran au lieu de 0,06), pour bien voir tomber.
@@ -7819,70 +7893,89 @@ func _process_background_work() -> void:
 		_process_terrain_queue(left)
 		if perf_on:
 			_perf("terrain_file", at)
-# Même chose que _process, chaque tâche chronométrée (mesures seulement).
+
+func _perf_next(name: String, since: int) -> int:
+	_perf(name, since)
+	return Time.get_ticks_usec()
+
+# Même chose que _process, chaque tâche chronométrée à part (mesures seulement : tools/mesure_tout.gd, mesure_perf.gd).
+# Chantier d'optimisation (après 0.0.8.89) : une ligne par tâche (avant : sept tâches comptées ensemble, et _update_looked
+# et _step_stuck_spears, ajoutées depuis, manquaient) ; tests/mesure_test.gd vérifie que les deux fonctions font les mêmes
+# appels. Une tâche ajoutée à _process s'ajoute ici aussi.
 func _process_measured(delta: float) -> void:
 	var at := Time.get_ticks_usec()
 	_update_fps(delta)
+	at = _perf_next("compteur_images", at)
 	_update_ring()
+	at = _perf_next("anneau", at)
 	_update_day(delta)
+	at = _perf_next("jour_nuit", at)
 	_update_fire(delta)
+	at = _perf_next("feu", at)
 	_update_bags(delta)
+	at = _perf_next("sacs", at)
 	_update_map(delta)
+	at = _perf_next("carte", at)
+	_update_looked(delta)
+	at = _perf_next("regard", at)
 	_update_health(delta)
+	at = _perf_next("vie", at)
 	if not sliding_trees.is_empty():
 		_update_slides(delta)
-	_perf("hud", at)
-	at = Time.get_ticks_usec()
+		at = _perf_next("arbres_qui_glissent", at)
 	_update_collisions()
-	_perf("collisions", at)
-	at = Time.get_ticks_usec()
+	at = _perf_next("collisions", at)
 	_update_underwater()
+	at = _perf_next("sous_l_eau", at)
 	_update_water(delta)
-	_perf("eau", at)
+	at = _perf_next("eau", at)
 	played_since_save += delta
 	_step_regrow(delta)
+	at = _perf_next("repousse", at)
+	_step_stuck_spears(delta)
+	at = _perf_next("epieux_plantes", at)
 	_step_notebook()
+	at = _perf_next("carnet", at)
 	autosave_time += delta
 	if _save_due(delta):
 		at = Time.get_ticks_usec()
 		save_now()
-		_perf("sauvegarde", at)
+		at = _perf_next("sauvegarde", at)
 	notice_time = maxf(0.0, notice_time - delta)
-	at = Time.get_ticks_usec()
+	var captured := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	var hit: Dictionary = player.get_target()
 	selection.visible = false
-	_perf("visee", at)
+	if selection.visible:
+		selection.global_position = Vector3(hit_cell(hit)) + Vector3.ONE * 0.5
+	at = _perf_next("visee", at)
 	var here := player_coordinates()
-	at = Time.get_ticks_usec()
 	if Zones.zone_of(here) != zone_center:
 		update_zones(here)
-	_perf("zones_liste", at)
-	at = Time.get_ticks_usec()
+	at = _perf_next("zones_liste", at)
 	process_zone_queue()
-	_perf("zones_file", at)
-	at = Time.get_ticks_usec()
+	at = _perf_next("zones_file", at)
 	_settle_terrain(delta)
-	_perf("gravite", at)
-	at = Time.get_ticks_usec()
+	at = _perf_next("gravite", at)
 	_process_hide_queue()
-	_perf("cacher", at)
-	at = Time.get_ticks_usec()
+	at = _perf_next("cacher", at)
 	update_terrain_view(false, Vector2i(floori(player.position.x / SmoothTerrain.ZONE_SIZE), floori(player.position.z / SmoothTerrain.ZONE_SIZE)))
-	_perf("terrain_vue", at)
-	at = Time.get_ticks_usec()
+	at = _perf_next("terrain_vue", at)
 	var work_at := Time.get_ticks_usec()
 	_process_background_work()
 	last_work_usec = Time.get_ticks_usec() - work_at
-	_perf("travail_de_fond", at)
-	at = Time.get_ticks_usec()
+	at = _perf_next("travail_de_fond", at)
 	_update_pebble_blocks()
-	_perf("cailloux", at)
+	at = _perf_next("cailloux", at)
 	if terrain_queue.is_empty() and far_queue.is_empty() and tree_queue.is_empty():
-		at = Time.get_ticks_usec()
 		Trees.warm_next()
-		_perf("arbres_avance", at)
-	hint.text = notice if notice_time > 0.0 else (ground_wood_hint(hit) if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED else "")
+		at = _perf_next("arbres_avance", at)
+	# Le texte du bois visé : en jeu, calculé seulement souris capturée. La fenêtre de mesure ne la capture jamais : ici il
+	# est toujours calculé (pour être compté), et affiché comme en jeu.
+	var wood_hint := ground_wood_hint(hit)
+	hint.text = notice if notice_time > 0.0 else (wood_hint if captured else "")
+	at = _perf_next("indice_bois", at)
 	_update_coordinates()
+	_perf("coordonnees", at)
 
 # level : 0 = −, 1 = Par défaut, 2 = + (textes complets d'avant 0.0.3.3), selon Synthèse des textes.
 # 0.0.5.11 : plus affiché (page Comment jouer retirée) ; gardé comme résumé des commandes, vérifié par les tests.
@@ -8251,10 +8344,11 @@ func _show_column_objects(column: Vector2i, progressive := false) -> void:
 	_hide_column_objects(column)
 	var at := Time.get_ticks_usec()
 	_show_column_pebbles(column)
+	if perf_on:
+		at = _perf_next("objets_cailloux", at)
 	_show_column_river(column)
 	if perf_on:
-		_perf("objets_cailloux_riviere", at)
-		at = Time.get_ticks_usec()
+		at = _perf_next("objets_riviere", at)
 	for rock in terrain.rocks_in_zone(column):
 		if not mined_rocks.has(rock.id):
 			var made := _make_rock(rock, rock.id)
@@ -8276,13 +8370,16 @@ func _show_column_objects(column: Vector2i, progressive := false) -> void:
 			tree_queue.append([column, tree])
 		else:
 			_make_column_tree(column, tree)
+	if perf_on:
+		at = _perf_next("objets_arbres", at)
 	_rebuild_dirty_series()
 	if perf_on:
-		_perf("objets_arbres", at)
-		at = Time.get_ticks_usec()
+		at = _perf_next("objets_arbres_series", at)
 	# 0.0.6.16 (#182) : plantes à fibres de la colonne (génération 27). 0.0.7.25 : en se déplaçant, plus tard (detail_queue).
 	if not progressive:
 		_show_column_plants(column)
+	if perf_on:
+		_perf("objets_plantes", at)
 	for lake in terrain.lakes_in_zone(column):
 		var water := MeshInstance3D.new()
 		water.name = "Lac"
@@ -8338,18 +8435,30 @@ func _process_detail_queue(budget_usec: int) -> void:
 		detail_queue.remove_at(best)
 		if not built_columns.has(column):
 			continue
+		# Chantier d'optimisation (après 0.0.8.89) : chronomètres « herbe » et « plantes » (parts de « arbres_file »).
+		var part_at := Time.get_ticks_usec() if perf_on else 0
 		_rebuild_lawn_tile(column)
+		if perf_on:
+			part_at = _perf_next("herbe", part_at)
 		_show_column_plants(column)
+		if perf_on:
+			_perf("plantes", part_at)
 	# 0.0.7.26 : branches mortes et rejets après l'herbe et les plantes.
 	while detail_queue.is_empty() and Time.get_ticks_usec() < deadline and _process_one_stick_column():
 		pass
 func _process_tree_queue(budget_usec: int = TREE_BUDGET_USEC) -> void:
 	var deadline := Time.get_ticks_usec() + budget_usec
+	# Chantier d'optimisation (après 0.0.8.89) : chronomètres « arbres_creer » et « arbres_series » (parts de « arbres_file »).
+	var part_at := Time.get_ticks_usec() if perf_on else 0
 	while not tree_queue.is_empty() and Time.get_ticks_usec() < deadline:
 		var next: Array = tree_queue.pop_front()
 		if built_columns.has(next[0]):
 			_make_column_tree(next[0], next[1])
+	if perf_on:
+		part_at = _perf_next("arbres_creer", part_at)
 	_rebuild_dirty_series()
+	if perf_on:
+		_perf("arbres_series", part_at)
 
 func _make_column_tree(column: Vector2i, tree: Dictionary) -> void:
 	# 0.0.7.8 : arbre coupé : plus là.

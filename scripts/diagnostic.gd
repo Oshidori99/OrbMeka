@@ -7,7 +7,7 @@ extends RefCounted
 const SORTS := ["terrain", "herbe", "lointain", "eau", "arbres", "plantes", "rochers", "objets", "joueur", "interface"]
 const EFFECTS := ["ciel", "brume", "ombres", "saturation", "sol_detaille"]
 # Réglages plus légers à essayer (« cacher » = essayer le réglage plus léger ; « montrer » = revenir).
-const VARIANTS := ["ciel_fixe", "ombres_2048", "ombres_1024", "ombres_1_niveau", "sans_anticrenelage", "arbres_28m", "feuilles_mipmaps", "ombres_arbres_proches", "ombres_sans_arbres"]
+const VARIANTS := ["ciel_fixe", "ombres_2048", "ombres_1024", "ombres_1_niveau", "sans_anticrenelage", "arbres_28m", "feuilles_mipmaps", "ombres_arbres_proches", "ombres_sans_arbres", "anticrenelage_leger", "resolution_75", "resolution_75_nette", "sol_uni"]
 const Trees = preload("res://scripts/trees.gd")
 const TerrainMaterials = preload("res://scripts/terrain_materials.gd")
 
@@ -98,14 +98,19 @@ static func set_effect(world: Node3D, effect: String, on: bool) -> bool:
 			else:
 				_effects[effect] = environment.fog_enabled
 				environment.fog_enabled = false
+		# Chantier d'optimisation (après 0.0.8.89) : par le réglage du monde (shadow_quality). Avant : sun.shadow_enabled, que
+		# le monde remet à chaque image depuis 0.0.8.51 (apply_day_light) : la coupure ne durait pas, le coût mesuré était nul.
+		# Les ombres des feux et des torches suivent le même réglage (light_shadows_now).
 		"ombres":
 			if sun == null:
 				return false
 			if on:
-				sun.shadow_enabled = _effects.get(effect, sun.shadow_enabled)
+				world.shadow_quality = _effects.get(effect, world.shadow_quality)
 			else:
-				_effects[effect] = sun.shadow_enabled
-				sun.shadow_enabled = false
+				_effects[effect] = world.shadow_quality
+				world.shadow_quality = "off"
+			world.apply_day_light()
+			world._apply_light_shadows()
 		"saturation":
 			if on:
 				environment.adjustment_enabled = _effects.get(effect, environment.adjustment_enabled)
@@ -153,6 +158,48 @@ static func set_effect(world: Node3D, effect: String, on: bool) -> bool:
 			else:
 				_effects[effect] = viewport.msaa_3d
 				viewport.msaa_3d = Viewport.MSAA_DISABLED
+		# Chantier d'optimisation (après 0.0.8.89) : anticrénelage après coup (FXAA, un passage sur l'image finie) au lieu de
+		# celui du réglage (MSAA 2×, chaque bord de triangle calculé deux fois).
+		"anticrenelage_leger":
+			var view := world.get_viewport()
+			if on:
+				var before: Array = _effects.get(effect, [view.msaa_3d, view.screen_space_aa])
+				view.msaa_3d = before[0]
+				view.screen_space_aa = before[1]
+			else:
+				_effects[effect] = [view.msaa_3d, view.screen_space_aa]
+				view.msaa_3d = Viewport.MSAA_DISABLED
+				view.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
+		# Le monde dessiné aux trois quarts de la taille de la fenêtre, puis agrandi : simplement (un peu flou), ou avec un
+		# agrandissement qui garde les bords nets (FSR 1).
+		"resolution_75", "resolution_75_nette":
+			var view := world.get_viewport()
+			if on:
+				var before: Array = _effects.get(effect, [view.scaling_3d_scale, view.scaling_3d_mode])
+				view.scaling_3d_scale = before[0]
+				view.scaling_3d_mode = before[1]
+			else:
+				_effects[effect] = [view.scaling_3d_scale, view.scaling_3d_mode]
+				view.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if effect == "resolution_75_nette" else Viewport.SCALING_3D_MODE_BILINEAR
+				view.scaling_3d_scale = 0.75
+		# Le sol d'une seule couleur, sans aucun calcul par point (jamais un réglage du jeu : la part du dessin du sol qui ne
+		# dépend pas de son aspect, pour savoir ce qu'un aspect plus léger pourrait faire gagner au mieux).
+		"sol_uni":
+			if on:
+				var before: Dictionary = _effects.get(effect, {})
+				for id in before:
+					var piece := instance_from_id(id) as GeometryInstance3D
+					if piece != null:
+						piece.material_override = before[id]
+			else:
+				var plain := StandardMaterial3D.new()
+				plain.albedo_color = Color(0.2, 0.26, 0.1)
+				plain.roughness = 0.95
+				var saved := {}
+				for piece: GeometryInstance3D in sorted(world).terrain:
+					saved[piece.get_instance_id()] = piece.material_override
+					piece.material_override = plain
+				_effects[effect] = saved
 		# Images des feuilles avec mipmaps (versions réduites pour le lointain et la carte des ombres).
 		"feuilles_mipmaps":
 			if on:
