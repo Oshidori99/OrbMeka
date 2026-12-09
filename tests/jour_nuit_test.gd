@@ -38,10 +38,12 @@ func _run() -> void:
 	var world: Node3D = load("res://scenes/world.tscn").instantiate()
 	root.add_child(world)
 	await frames(10)
-	check(absf(world.day_time - 480.0) < 1.0 and world.clock_label.text == "08h00, jour 1", "a new world: « 08h00, jour 1 » shown at the top right")
+	check(absf(world.day_time - 480.0) < 1.0 and world.clock_label.text == "08h00, jour 1
+normalement : 08h00, jour 1", "a new world: « 08h00, jour 1 » shown at the top right")
 	var start: float = world.day_time
 	world._update_day(60.0)
-	check(absf(world.day_time - start - 60.0) < 0.01 and world.clock_label.text == "09h00, jour 1", "60 seconds = one hour")
+	check(absf(world.day_time - start - 60.0) < 0.01 and world.clock_label.text == "09h00, jour 1
+normalement : 09h00, jour 1", "60 seconds = one hour")
 	world.day_time = 0.0
 	world._update_day(0.0)
 	world.apply_day_sky()
@@ -81,7 +83,9 @@ func _run() -> void:
 	var normal_day: int = world.normal_day
 	world.set_world_time_options("cycle", 24, 28)
 	world._update_day(0.0)
-	check(absf(world.day_time - 1045.0) < 0.01 and world.day_count == normal_day and not "\n" in world.clock_label.text, "time runs again: it goes on from the normal time and day")
+	check(absf(world.day_time - 1045.0) < 0.01 and world.day_count == normal_day, "time runs again: it goes on from the normal time and day")
+	# 0.0.8.88 (#297, demande de l'utilisateur) : la ligne « normalement » reste, même quand le temps tourne.
+	check(world.clock_label.text == "17h25, jour %d\nnormalement : 17h25, jour %d" % [normal_day + 1, normal_day + 1], "time running: « normalement » still shown, the same time (%s)" % world.clock_label.text.replace("\n", " / "))
 	# Sous terre : le ciel caché, la lumière tombe ; le réglage de luminosité la garde.
 	world.day_time = 720.0
 	world.sky_open = 0.0

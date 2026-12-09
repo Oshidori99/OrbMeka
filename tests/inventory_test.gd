@@ -84,6 +84,11 @@ func _run() -> void:
 	check(ui.catalog.visible and not ui.grid_box.visible and ui.catalog_slots.filter(func(slot): return slot.visible).map(func(slot): return slot.item.objet).has("fibre_lin"), "Plantes tab: its items, not the grid")
 	ui.show_category(ui.INVENTORY_TAB)
 	check(ui.INVENTORY_TAB == Inventory.CATEGORIES.size() and not ui.catalog.visible and ui.grid_box.visible and ui.creative_bar.visible, "Inventaire tab (last): the grid of 5 rows and the bar")
+	# 0.0.8.88 (#298, demande de l'utilisateur) : les 5 lignes bien moins espacées (avant 51 px de vide sous une case).
+	var row_slot: Control = ui.grid_slots[0]
+	var empty_under: float = row_slot.custom_minimum_size.y - row_slot.side + ui.grid_box.get_theme_constant("v_separation")
+	var gap_before: float = 3.0 * (row_slot.font_px + 3.0) + 2.0 + ui.GAP
+	check(empty_under <= gap_before / 2.5 and empty_under >= gap_before / 3.0 and row_slot.one_line, "Créatif grid: rows 2.5 to 3 times closer (%.0f px between two rows, before %.0f)" % [empty_under, gap_before])
 	ui.show_category(0)
 	check(ui.grid_slots.all(func(slot): return not slot.locked) and ui.bar_slots.all(func(slot): return not slot.locked and slot.visible), "creative: nothing greyed, 10 bar slots")
 	# Prendre dans une catégorie, poser dans la barre.

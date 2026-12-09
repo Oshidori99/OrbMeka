@@ -1,6 +1,14 @@
-# OrbMeka™ — prototype 0.0.8.87
+# OrbMeka™ — prototype 0.0.8.88
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
+
+## 0.0.8.88 — Heure normale et Créatif serré
+Publiée. Génération inchangée (version 34). Demandes de l'utilisateur (#297 heure, #298 inventaire du Créatif).
+- **Heure** : la ligne « normalement : xhxx, jour x » est toujours sous l'heure, même quand le temps tourne (elle donne alors la même heure) ; les coordonnées restent dessous.
+- **Inventaire du Créatif** (onglet Inventaire, 5 lignes) : 19 px entre deux lignes au lieu de 51 (÷ 2,7) ; le nom sous la case tient sur une ligne (raccourci par « … »), en entier au survol. Les 5 lignes se voient sans défiler.
+
+Tests réussis : jour_nuit, carte, inventory, inventory_more, layout_lines, plantes_inventaire, menu_style, prototype, history_resume, licences. Capture de l'inventaire du Créatif.
+À tester : l'heure en jouant (avec et sans « Toujours le jour ») ; l'inventaire du Créatif avec beaucoup d'objets, en grand écran.
 
 ## 0.0.8.87 — Homme et Femme refaits, sac bien plus grand
 Publiée. Génération inchangée (version 34). Corrections signalées par l'utilisateur (#295 personnages, #296 sac).

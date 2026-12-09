@@ -548,8 +548,8 @@ func _place_under_map() -> void:
 	var top := 18.0
 	if is_instance_valid(minimap) and map_shown:
 		top = minimap.offset_bottom + 6.0
-	# 0.0.8.85 : jour figé : deux lignes (l'heure normale en dessous), les coordonnées descendent d'autant.
-	var clock_high := (48.0 if day_cycle == "day" else 24.0) * text_scale
+	# 0.0.8.85 : deux lignes (l'heure normale en dessous), les coordonnées descendent d'autant ; 0.0.8.88 (#297) : toujours.
+	var clock_high := 48.0 * text_scale
 	if is_instance_valid(clock_label):
 		clock_label.offset_top = top
 		clock_label.offset_bottom = top + clock_high
@@ -669,11 +669,10 @@ static func time_day_text(minutes: float, day: int) -> String:
 	var t := int(floor(DayNight.day_wrap(minutes)))
 	return "%02dh%02d, jour %d" % [t / 60, t % 60, day + 1]
 
+# 0.0.8.88 (#297, demande de l'utilisateur) : la ligne « normalement » est toujours là, même quand le temps tourne
+# (elle donne alors la même heure que l'horloge).
 func clock_text() -> String:
-	var text := time_day_text(day_time, day_count)
-	if day_cycle == "day":
-		text += "\nnormalement : " + time_day_text(normal_time, normal_day)
-	return text
+	return time_day_text(day_time, day_count) + "\nnormalement : " + time_day_text(normal_time, normal_day)
 
 # Lumière directe (soleil ou lune) et lumière ambiante selon l'heure ; la nuit, ombres seulement si la lune éclaire assez
 # (0.0.8.51) ; pas pendant la préparation des ombres derrière l'écran de chargement.
