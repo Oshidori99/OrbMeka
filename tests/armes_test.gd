@@ -98,6 +98,21 @@ func _run() -> void:
 	inv.select(Inventory.HANDS[0])
 	await frames(2)
 	check(world.player.armed() and world.player.strike_clip() == "coup_epieu", "spear in hand: armed, the thrust")
+	# 0.0.8.85 (signalé par l'utilisateur : on ne voyait pas les armes en main de dos) : penchées vers l'extérieur du
+	# corps, de chaque côté (miroir) ; un outil rangé dans le sac y est debout (avant : il pendait sous le sac).
+	var tilt := {}
+	for tag in ["G", "D"]:
+		var model: MeshInstance3D = world.ground.held_model(Inventory.single(Inventory.catalog_item("epieu")))
+		world.player._place_in_hand(model, Inventory.single(Inventory.catalog_item("epieu")), tag)
+		tilt[tag] = model.transform.basis.y.normalized().x
+		model.free()
+	check(absf(tilt.G) > 0.3 and absf(tilt.D) > 0.3 and signf(tilt.G) != signf(tilt.D), "body view: a weapon held leans out of the body, on each side (%.2f, %.2f)" % [tilt.G, tilt.D])
+	var bag := MeshInstance3D.new()
+	world.player.add_child(bag)
+	world.player._fill_bag(bag, [Inventory.single(Inventory.catalog_item("pioche_pierre"))])
+	var in_bag: MeshInstance3D = bag.get_child(0) if bag.get_child_count() > 0 else null
+	check(in_bag != null and in_bag.basis.z.normalized().y > 0.9 and in_bag.position.y <= world.player.BAG_TOOL_BOTTOM + 0.01, "a pickaxe in the bag stands in it, the head up (not hanging under it)")
+	bag.queue_free()
 	world.player._weapon_ready_at = 0.0
 	check(not world.player._break_once() and world.player._weapon_ready_at > 0.0, "left click with a weapon: a strike in the air, nothing broken")
 	var again: float = world.player._weapon_ready_at

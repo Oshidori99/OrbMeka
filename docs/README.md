@@ -1,6 +1,16 @@
-# OrbMeka™ — prototype 0.0.8.84
+# OrbMeka™ — prototype 0.0.8.85
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
+
+## 0.0.8.85 — Armes visibles et jour figé
+Publiée. Génération inchangée (version 34). Corrections signalées par l'utilisateur.
+- Vue de dos (F4) : l'épieu et le gourdin tenus se voient, penchés vers l'extérieur du corps (avant : droits devant le corps, cachés par lui). L'épieu est tenu au tiers, le gourdin par sa poignée.
+- Un outil rangé dans le sac (pioche, hache) y est debout, la tête qui dépasse en haut (avant : il pendait sous le sac, devant le genou).
+- Créatif : clic droit sur un objet du catalogue : il en ajoute UN à l'inventaire, sur une pile pareille (avant : une nouvelle pile de 99 à chaque clic).
+- L'heure montre aussi le jour : « 12h10, jour 3 ». « Toujours le jour » : en dessous, l'heure et le jour qu'il serait si le temps avait tourné (« normalement : 16h45, jour 10 ») ; quand le temps repart, il reprend à cette heure-là. Enregistré avec le monde.
+
+Tests réussis : armes (39 vérifications), inventory, jour_nuit, carte, barre_sacs, body, mains, sac, hands_eat, prototype, history_resume, licences ; tous les tests sur GitHub ([tests]).
+À tester : épieu et gourdin en main en F4 (chaque main), pioche dans le sac ; « Toujours le jour » puis le remettre (l'heure reprend).
 
 ## 0.0.8.84 — Lancer l'épieu
 Publiée. Génération inchangée (version 34). Demande de l'utilisateur.

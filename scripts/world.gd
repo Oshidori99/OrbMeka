@@ -172,6 +172,12 @@ func _ready() -> void:
 	# 0.0.8.43 : jours passés (la lune).
 	var saved_days: Variant = saved_player.get("jour", 0)
 	day_count = maxi(int(saved_days), 0) if saved_days is float or saved_days is int else 0
+	# 0.0.8.85 : l'heure normale d'un jour figé (ancien monde : celle de l'horloge).
+	var saved_normal: Variant = saved_player.get("heure_normale", day_time)
+	normal_time = DayNight.day_wrap(float(saved_normal)) if saved_normal is float or saved_normal is int else day_time
+	var saved_normal_day: Variant = saved_player.get("jour_normal", day_count)
+	normal_day = maxi(int(saved_normal_day), 0) if saved_normal_day is float or saved_normal_day is int else day_count
+	_was_frozen = bool(saved_player.get("jour_fige", false))
 	apply_day_light()
 	apply_day_sky()
 	# 0.0.8.28 (#154) : la carte (world_map.gd) ; les carrés déjà explorés, relus (redessinés peu à peu).
@@ -542,9 +548,11 @@ func _place_under_map() -> void:
 	var top := 18.0
 	if is_instance_valid(minimap) and map_shown:
 		top = minimap.offset_bottom + 6.0
+	# 0.0.8.85 : jour figé : deux lignes (l'heure normale en dessous), les coordonnées descendent d'autant.
+	var clock_high := (48.0 if day_cycle == "day" else 24.0) * text_scale
 	if is_instance_valid(clock_label):
 		clock_label.offset_top = top
-		clock_label.offset_bottom = top + 24.0 * text_scale
+		clock_label.offset_bottom = top + clock_high
 	if is_instance_valid(looked_box):
 		var right := -18.0
 		if is_instance_valid(minimap) and map_shown:
@@ -555,8 +563,8 @@ func _place_under_map() -> void:
 		looked_box.offset_top = 18.0
 		looked_box.offset_bottom = 18.0 + high
 	if is_instance_valid(coordinates_label):
-		coordinates_label.offset_top = top + 24.0 * text_scale
-		coordinates_label.offset_bottom = top + 48.0 * text_scale
+		coordinates_label.offset_top = top + clock_high
+		coordinates_label.offset_bottom = top + clock_high + 24.0 * text_scale
 
 # 0.0.8.35 (#252, demande de l'utilisateur) : M + R en jeu : un point de repère là où l'on est (nommé ensuite sur la
 # grande carte).
@@ -619,13 +627,28 @@ func _update_day(delta: float) -> void:
 	if sun_light == null or not is_instance_valid(environment):
 		return
 	# 0.0.8.43 : les jours passent (la lune) ; « Toujours le jour » : midi ; durée d'une journée réglable.
-	if day_cycle == "day":
+	# 0.0.8.85 (demande de l'utilisateur) : figé, l'heure normale continue de tourner (normal_time, normal_day), montrée
+	# sous l'heure ; quand le temps repart, il reprend à l'heure normale.
+	var frozen := day_cycle == "day"
+	if frozen:
 		day_time = 720.0
+		var ahead := normal_time + delta * minutes_per_second()
+		if ahead >= DayNight.DAY:
+			normal_day += 1
+		normal_time = DayNight.day_wrap(ahead)
 	else:
+		if _was_frozen:
+			day_time = normal_time
+			day_count = normal_day
 		var next := day_time + delta * minutes_per_second()
 		if next >= DayNight.DAY:
 			day_count += 1
 		day_time = DayNight.day_wrap(next)
+		normal_time = day_time
+		normal_day = day_count
+	if frozen != _was_frozen:
+		_was_frozen = frozen
+		_place_under_map()
 	_update_sky_open(delta)
 	_update_cave_sound(delta)
 	_update_water_sounds(delta)
@@ -638,7 +661,19 @@ func _update_day(delta: float) -> void:
 		_sky_wait = SKY_EVERY
 		apply_day_sky()
 	if is_instance_valid(clock_label):
-		clock_label.text = DayNight.clock_text(day_time)
+		clock_label.text = clock_text()
+
+# 0.0.8.85 (demande de l'utilisateur) : « 12h10, jour 3 » ; jour figé : en dessous, l'heure et le jour qu'il serait si
+# le temps avait toujours tourné (« normalement : 16h45, jour 10 »). Jour 1 : le premier jour du monde.
+static func time_day_text(minutes: float, day: int) -> String:
+	var t := int(floor(DayNight.day_wrap(minutes)))
+	return "%02dh%02d, jour %d" % [t / 60, t % 60, day + 1]
+
+func clock_text() -> String:
+	var text := time_day_text(day_time, day_count)
+	if day_cycle == "day":
+		text += "\nnormalement : " + time_day_text(normal_time, normal_day)
+	return text
 
 # Lumière directe (soleil ou lune) et lumière ambiante selon l'heure ; la nuit, ombres seulement si la lune éclaire assez
 # (0.0.8.51) ; pas pendant la préparation des ombres derrière l'écran de chargement.
@@ -6412,6 +6447,8 @@ func player_data() -> Dictionary:
 		"heure": snappedf(day_time, 0.1),
 		# 0.0.8.43 : jours passés (la lune).
 		"jour": day_count,
+		# 0.0.8.85 : jour figé : l'heure et le jour normaux (repris quand le temps repart).
+		"heure_normale": snappedf(normal_time, 0.1), "jour_normal": normal_day, "jour_fige": day_cycle == "day",
 		# 0.0.8.28 (#154) : les carrés de la carte explorés.
 		"carte": world_map.to_array() if world_map != null else [],
 		# 0.0.8.35 (#252) : les points de repère.
@@ -7484,7 +7521,7 @@ func _create_hud() -> void:
 	clock_label.add_theme_color_override("font_shadow_color", Color.BLACK)
 	clock_label.add_theme_constant_override("shadow_outline_size", 3)
 	clock_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	clock_label.text = DayNight.clock_text(day_time)
+	clock_label.text = clock_text()
 	layer.add_child(clock_label)
 	_place_under_map()
 	# 0.0.8.25 (#140) : ce qu'on regarde (à portée). 0.0.8.35 (demande de l'utilisateur) : en haut à droite, un peu à
@@ -9352,6 +9389,10 @@ func close_ground_bag() -> void:
 # l'entrée, un réglage de luminosité, et des réglages du monde pour le jour et la nuit) ---
 # Jours passés depuis la création (pour la lune), enregistrés avec le joueur (« jour »).
 var day_count := 0
+# 0.0.8.85 : l'heure et le jour qu'il serait si le temps tournait (jour figé) ; _was_frozen : figé à l'image d'avant.
+var normal_time := DayNight.START
+var normal_day := 0
+var _was_frozen := false
 # Réglages du monde (Paramètres → Monde) : « cycle » (jour et nuit) ou « day » (toujours le jour) ; durée d'une journée
 # (minutes réelles) ; cycle de la lune (jours de jeu).
 var day_cycle := "cycle"

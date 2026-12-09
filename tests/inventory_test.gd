@@ -99,6 +99,28 @@ func _run() -> void:
 	check(world.inventory.item("bar", 1).objet == "pioche_pierre", "right click on Outils: the stone pickaxe in the first free slot (0.0.8.24: no more basic pickaxe)")
 	# 0.0.8.24 (demandes de l'utilisateur) : en Créatif, un objet du catalogue compte 99 (et le reste) ; un outil, un seul.
 	check(Inventory.shown_count(world.inventory.item("bar", 0)) == 99 and Inventory.shown_count(world.inventory.item("bar", 1)) == 1 and not Inventory.CATEGORIES[3].objets.has("pioche"), "creative: 99 of a catalog item, one tool, no basic pickaxe in Outils")
+	# 0.0.8.85 (signalé par l'utilisateur) : clic droit sur une branche du catalogue : une de plus (pas 99 à chaque fois).
+	var wood_tab := -1
+	for tab in range(Inventory.CATEGORIES.size()):
+		if Inventory.CATEGORIES[tab].id == "wood":
+			wood_tab = tab
+	ui.show_category(wood_tab)
+	var twig_at: int = Inventory.CATEGORIES[wood_tab].objets.find("branche:1")
+	var twigs_before := 0
+	for i in range(Inventory.BAR_SIZE):
+		if world.inventory.item("bar", i).get("objet", "") == "branche":
+			twigs_before += Inventory.count(world.inventory.item("bar", i))
+	ui._on_catalog(MOUSE_BUTTON_RIGHT, twig_at)
+	ui._on_catalog(MOUSE_BUTTON_RIGHT, twig_at)
+	var twigs := 0
+	for place: Array in world.inventory._places():
+		if world.inventory.item(place[0], place[1]).get("objet", "") == "branche":
+			twigs += Inventory.count(world.inventory.item(place[0], place[1]))
+	check(twigs == twigs_before + 2, "creative: right click on a catalog branch adds one each time (%d)" % twigs)
+	for place: Array in world.inventory._places():
+		if world.inventory.item(place[0], place[1]).get("objet", "") == "branche":
+			world.inventory._store()[place[0]][place[1]] = {}
+	world.inventory.changed.emit()
 	# Déplacer d'une case à l'autre, échanger, vider.
 	ui._on_slot(MOUSE_BUTTON_LEFT, "grid", 12)
 	ui._on_slot(MOUSE_BUTTON_LEFT, "bar", 1)

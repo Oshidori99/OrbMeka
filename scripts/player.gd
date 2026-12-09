@@ -437,6 +437,8 @@ func show_bags(worn: Array, contents: Array = []) -> void:
 # dans le fond du sac. Refait seulement quand le contenu change.
 const BAG_SPOTS := [Vector3(-0.04, -0.24, 0.01), Vector3(0.045, -0.22, -0.01), Vector3(0.0, -0.16, 0.025), Vector3(0.01, -0.2, -0.035)]
 const BAG_STICK := 0.38
+# 0.0.8.85 : bas du manche d'un outil rangé dans le sac (repère du sac).
+const BAG_TOOL_BOTTOM := -0.28
 
 func _fill_bag(view_node: MeshInstance3D, items: Array) -> void:
 	var key := str(items)
@@ -460,7 +462,13 @@ func _fill_bag(view_node: MeshInstance3D, items: Array) -> void:
 		if item == null:
 			continue
 		item.position = BAG_SPOTS[placed]
-		item.rotate_object_local(Vector3.FORWARD, 0.6 * (placed - 1.5))
+		# 0.0.8.85 (signalé par l'utilisateur : la pioche rangée dans le sac se voyait devant soi, au genou) : un outil
+		# était tenu manche en bas sous le sac ; il est debout dans le sac, le manche au fond, la tête qui dépasse en haut.
+		if Inventory.ITEMS.get(value.get("objet", ""), {}).get("forme", "") in ["outil_brut", "outil_pierre"]:
+			item.basis = Basis(Vector3.FORWARD, 0.15 * (placed - 1.5)) * Basis(Vector3.RIGHT, -PI * 0.5)
+			item.position.y = BAG_TOOL_BOTTOM
+		else:
+			item.rotate_object_local(Vector3.FORWARD, 0.6 * (placed - 1.5))
 		item.layers = BODY_SHADOW_LAYER
 		view_node.add_child(item)
 		placed += 1
@@ -836,13 +844,26 @@ func _refresh_body_items() -> void:
 # Un objet dans la main (repère de l'os de la main : y vers le bout des doigts, z vers le dos de la main ; avant-bras
 # levé devant, -z monte) : un bois ou un outil debout dans le poing (le manche tenu un peu au-dessus de son bout), les
 # autres dans la paume.
+# 0.0.8.85 : l'avant du corps dans le repère de la main tenant un objet (mesuré, pose de repos) ; inclinaison des armes
+# vers l'extérieur du corps (radians).
+const HAND_FORWARD := Vector3(0.0, 0.8211, -0.5707)
+const WEAPON_OUT := 0.45
+
 func _place_in_hand(item: MeshInstance3D, value: Dictionary, tag: String = "D") -> void:
 	var spec: Dictionary = Inventory.ITEMS.get(value.get("objet", ""), {})
 	var form: String = spec.get("forme", "")
 	# Le manche le long de -z (vers le haut quand l'avant-bras est levé devant, un peu penché vers l'avant), un peu écarté
 	# du corps (pas devant le visage).
 	var stand_up := Basis(Vector3.UP, 0.3 if tag == "D" else -0.3) * Basis(Vector3.RIGHT, -PI * 0.5 - 0.14)
-	if form == "bois":
+	# 0.0.8.85 (signalé par l'utilisateur : en vue de dos, on ne voyait pas les armes en main) : l'épieu et le gourdin,
+	# droits devant le corps, étaient cachés par lui : penchés vers l'extérieur (WEAPON_OUT), on les voit à côté du corps ;
+	# l'épieu tenu au tiers (sa pointe bien au-dessus de la tête), le gourdin par sa poignée.
+	if spec.get("arme", false):
+		var long_w := float((value.pile[-1] if value.has("pile") else value).get("longueur", 1.0))
+		var grip := 0.35 if value.get("objet", "") == "epieu" else 0.12
+		var out := Basis(HAND_FORWARD.normalized(), -WEAPON_OUT if tag == "G" else WEAPON_OUT) * stand_up
+		item.transform = Transform3D(out * item.transform.basis, Vector3(0.0, 0.05, 0.0) + out * Vector3.UP * (0.5 - grip) * long_w)
+	elif form == "bois":
 		var length := float((value.pile[-1] if value.has("pile") else value).get("longueur", 0.6))
 		item.transform = Transform3D(stand_up * item.transform.basis, Vector3(0.0, 0.05, -length * 0.3))
 	elif form in ["outil_brut", "outil_pierre"]:

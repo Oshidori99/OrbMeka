@@ -218,6 +218,9 @@ Ambiance). Main : first_person_hand.gd PALM_SINK (le caillou repose dans la paum
 Feu, nage, usure (0.0.8.79) : Fire.FIRE_LIGHT_SECONDS 3,5 s, world.gd fire_seconds rend 0 en Créatif ; player.gd SUBMERGED_HOLD
 (entre deux eaux) et SWIM_LOOK_PITCH ; Inventory.HELPER_USES, helper_left, wear_helper (navette, éclats) ;
 crafting_rules wear_helper, crafting_ui _wear ; écho des grottes sur les bus Effets et Ambiance (world.gd CAVE_ECHO_BUSES).
+Armes visibles, jour figé (0.0.8.85) : player.gd _place_in_hand (HAND_FORWARD, WEAPON_OUT : armes penchées hors du
+  corps), _fill_bag (BAG_TOOL_BOTTOM : outil debout dans le sac) ; inventory_ui.gd _on_catalog (clic droit : un seul) ;
+  world.gd normal_time, normal_day, clock_text, time_day_text (« jour figé » : heure normale enregistrée, reprise).
 Lancer l'épieu (0.0.8.84) : world.gd throw_ready, throw_power, throw_spear, spear_landed, _step_stuck_spears ;
   scripts/thrown_spear.gd (le vol) ; ground_items.gd add_at, « plantee » 1 (sol) ou 2 (tronc) et « penche » ;
   gesture_clock.gd let_go (l'élan mené par le monde, puis le coup).
