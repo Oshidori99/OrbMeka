@@ -403,7 +403,7 @@ func apply_appearance() -> void:
 	if not is_instance_valid(active_world):
 		GameMusic.of(self).ask("accueil", true)
 	# 0.0.6.12 : limite d'images par seconde (évite que le PC siffle en calculant des centaines d'images inutiles).
-	Engine.max_fps = int(settings.values.get("max_fps", 60.0))
+	Engine.max_fps = UserSettings.engine_max_fps(float(settings.values.get("max_fps", 60.0)))
 	# 0.0.7.21 : anticrénelage (Paramètres → Vidéo), menus et jeu.
 	get_viewport().msaa_3d = Viewport.MSAA_2X if settings.values.get("antialiasing", "on") == "on" else Viewport.MSAA_DISABLED
 	# 0.0.7.24 : résolution du rendu 3D (Paramètres → Vidéo) ; l'interface reste nette.

@@ -156,6 +156,10 @@ static func from_files(sound: String) -> bool:
 static func variants(sound: String) -> Array:
 	if _streams.has(sound):
 		return _streams[sound]
+	var early := _take_prepared(sound)
+	if not early.is_empty():
+		_streams[sound] = early
+		return early
 	var made := []
 	for index in range(1, 9):
 		var path := "%s%s_%d.ogg" % [FOLDER, sound, index]
@@ -167,6 +171,113 @@ static func variants(sound: String) -> Array:
 			made.append(make(MADE[sound], hash(sound) + index * 7919))
 	_streams[sound] = made
 	return made
+
+# --- 0.0.8.96 (#307, S6) : sons fabriqués prêts d'avance ---
+# Fabriquer un son prend 5 à 80 ms (69 à 82 ms mesurés pour « creuser_sable » sur un PC bon marché) : à l'ouverture d'un
+# monde, tous les sons sans fichier (et les boucles) sont fabriqués par un fil de calcul (un autre cœur). Mêmes sons au
+# point près (même graine). Pas encore prêt quand il faut le jouer : fabriqué ici comme avant. Sans fils de calcul (Web
+# sans « threads ») : un son par image (prepare_step).
+static var _prepared := {}
+static var _prepared_loops := {}
+static var _prepare_lock := Mutex.new()
+static var _prepare_task := -1
+static var _prepare_queue: Array = []
+
+# Les sons qui seront fabriqués (pas de fichier, pas encore faits).
+static func to_prepare() -> Array:
+	var list := []
+	for sound: String in MADE:
+		if not _streams.has(sound) and not from_files(sound):
+			list.append(sound)
+	for sound: String in MADE_LOOPS:
+		if not _loop_streams.has(sound) and not ResourceLoader.exists(FOLDER + sound + ".ogg"):
+			list.append("@" + sound)
+	return list
+
+static func prepare() -> void:
+	if _prepare_task >= 0 or not _prepare_queue.is_empty():
+		return
+	if OS.has_feature("threads"):
+		# La liste aussi (recherche des fichiers : 8 ms) est faite par le fil de calcul.
+		_prepare_task = WorkerThreadPool.add_task(_prepare_all, false, "Sons prêts d'avance")
+		return
+	var list := to_prepare()
+	# Sans fils de calcul : une variante (ou une boucle) par image, jamais plus de quelques ms d'un coup.
+	for name: String in list:
+		if name.begins_with("@"):
+			_prepare_queue.append(name)
+		else:
+			for index in range(VARIANTS):
+				_prepare_queue.append("%s|%d" % [name, index])
+
+static func _prepare_all() -> void:
+	# Sans lire _streams (tenu par le jeu) : un son déjà fait est fabriqué une 2e fois pour rien, sans effet.
+	for sound: String in MADE:
+		if not from_files(sound):
+			_prepare_one(sound)
+	for sound: String in MADE_LOOPS:
+		if not ResourceLoader.exists(FOLDER + sound + ".ogg"):
+			_prepare_one("@" + sound)
+
+static func _prepare_one(name: String) -> void:
+	if name.contains("|"):
+		var parts := name.split("|")
+		var variant := make(MADE[parts[0]], hash(parts[0]) + int(parts[1]) * 7919)
+		_prepare_lock.lock()
+		var list: Array = _prepared.get(parts[0], [])
+		list.append(variant)
+		_prepared[parts[0]] = list
+		_prepare_lock.unlock()
+		return
+	if name.begins_with("@"):
+		var sound := name.substr(1)
+		var stream := make_loop(MADE_LOOPS[sound], hash(sound))
+		_prepare_lock.lock()
+		_prepared_loops[sound] = stream
+		_prepare_lock.unlock()
+		return
+	var made := []
+	for index in range(VARIANTS):
+		made.append(make(MADE[name], hash(name) + index * 7919))
+	_prepare_lock.lock()
+	_prepared[name] = made
+	_prepare_lock.unlock()
+
+# Web sans fils de calcul : un son de plus à chaque image (appelé par _process).
+static func prepare_step() -> void:
+	if _prepare_queue.is_empty():
+		return
+	var name: String = _prepare_queue.pop_front()
+	var key := name.substr(1) if name.begins_with("@") else name.get_slice("|", 0)
+	if (name.begins_with("@") and _loop_streams.has(key)) or (not name.begins_with("@") and _streams.has(key)):
+		return
+	_prepare_one(name)
+
+# Vrai : tout est prêt (pour les tests et les mesures).
+static func prepared_done() -> bool:
+	if _prepare_task >= 0 and not WorkerThreadPool.is_task_completed(_prepare_task):
+		return false
+	return _prepare_queue.is_empty()
+
+static func wait_prepared() -> void:
+	if _prepare_task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_prepare_task)
+		_prepare_task = -1
+
+static func _take_prepared(sound: String) -> Array:
+	_prepare_lock.lock()
+	var list: Array = _prepared.get(sound, [])
+	_prepared.erase(sound)
+	_prepare_lock.unlock()
+	# Variantes pas toutes prêtes (Web, une par image) : le son est fabriqué en entier, comme avant.
+	return list if list.size() == VARIANTS else []
+
+static func _take_prepared_loop(sound: String) -> AudioStream:
+	_prepare_lock.lock()
+	var stream: AudioStream = _prepared_loops.get(sound)
+	_prepared_loops.erase(sound)
+	_prepare_lock.unlock()
+	return stream
 
 # Un son fabriqué : du bruit gardé entre deux hauteurs, qui monte vite et retombe ; un choc sourd, une résonance, des
 # grains (craquements) ou des bulles (eau) selon la matière.
@@ -232,7 +343,10 @@ static func has_loop(sound: String) -> bool:
 static func loop_stream(sound: String) -> AudioStream:
 	if _loop_streams.has(sound):
 		return _loop_streams[sound]
-	var stream: AudioStream = null
+	var stream: AudioStream = _take_prepared_loop(sound)
+	if stream != null:
+		_loop_streams[sound] = stream
+		return stream
 	var path := FOLDER + sound + ".ogg"
 	if ResourceLoader.exists(path):
 		stream = load(path)
@@ -395,6 +509,7 @@ static func _effect_index(bus: int, effect: AudioEffect) -> int:
 	return 0
 
 func _process(delta: float) -> void:
+	prepare_step()
 	for sound: String in _beds:
 		var bed: AudioStreamPlayer = _beds[sound]
 		var level := move_toward(float(bed.get_meta("gain", 0.0)), float(bed.get_meta("wanted", 0.0)), delta * 1.2)
@@ -441,9 +556,14 @@ func play_ui(sound: String, volume_db: float = 0.0) -> void:
 	voice.volume_db = volume_db + linear_to_db(ui_gain)
 	voice.play()
 
+func _exit_tree() -> void:
+	wait_prepared()
+
 func _ready() -> void:
 	name = "Sons"
 	setup_buses()
+	# 0.0.8.96 : les sons fabriqués, prêts avant d'être joués.
+	prepare()
 	# Les sons d'interface et les boucles continuent pendant la pause.
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	for index in range(UI_VOICES):

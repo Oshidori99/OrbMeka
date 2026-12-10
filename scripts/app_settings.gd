@@ -127,7 +127,7 @@ static func _slider_step(spec: Dictionary) -> float:
 
 func _sync_slider(key: String) -> void:
 	# Champ vide : défaut ; saisie invalide : la barre ne bouge pas (le message signale l'erreur).
-	var text: String = setting_fields[key].text.strip_edges().replace(",", ".").trim_prefix("+")
+	var text: String = UserSettings.field_number_text(key, setting_fields[key].text)
 	var value: float = UserSettings.default_of(key)
 	if not text.is_empty():
 		if not text.is_valid_float():
