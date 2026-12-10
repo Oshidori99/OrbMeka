@@ -3,6 +3,10 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Optimisation » (0.0.8.90 et suivantes) ===
 
+0.0.8.104 — Fabrication en images : dans O + F, chaque objet proposé est une image (sa taille, son épaisseur et sa longueur, ou son nombre dessous ; son nom au survol) et chaque rôle a sa main en image et quelques mots (la phrase entière au survol)
+Génération du terrain : version 34 · Menus : version 17.
+Demande de l'utilisateur du 09.12 (« des images partout ») ; images déjà là (objets, main), sans Blender.
+
 0.0.8.103 — Creuser ce qu'on vise : en Survie, un geste ne creuse et ne rend que la matière visée (terre, sable, pierre, charbon…), le reste ne bouge pas ; le contour de visée est dessiné sur le sol lui-même, seulement la surface visible, à la taille du geste, très transparent (plus de cube dans le vide)
 Génération du terrain : version 34 · Menus : version 17.
 Demandes de l'utilisateur (#317 matière visée, #311 contour) ; shaders du sol et de l'herbe : variables globales aim_* (project.godot).

@@ -504,6 +504,85 @@ const ROLE_TITLES := {"fibres": "3 fibres (une ficelle) ou 3 ficelles (une corde
 	"pierres": "4 cailloux (le cercle du feu)", "bois_feu": "Un bâton ou une bûche", "amadou": "De l'amadou : 3 fibres ou un morceau d'écorce",
 	"hampe": "Main gauche : une longue branche droite (2 à 4,5 cm, 1,2 à 2,5 m)", "massue": "Main gauche : une branche ou une bûche épaisse (4 à 10 cm, 40 cm à 1 m)"}
 const HOLD_ACTIONS := ["tresser", "fendre", "ficeler", "nouer", "detresser", "relier", "ecorcer", "epieu", "gourdin"]
+
+# --- 0.0.8.104 (demande de l'utilisateur, 09.12 : « vraiment des images partout, le moins de texte possible ») ---
+# Chaque rôle : une main en image (gauche : la main telle quelle, vue de dos ; droite : la même, retournée) et quelques mots ;
+# la phrase entière (tailles, longueurs) au survol. Chaque objet proposé : son image, une petite indication dessous (taille,
+# épaisseur et longueur, nombre), son nom entier au survol.
+const ROLE_SHORT := {"fibres": "3 fibres ou 3 ficelles", "percuteur": "Percuteur", "pierre": "Pierre à tailler",
+	"filet": "3 cordelettes", "bretelle": "Bretelle", "manche": "Branche", "eclat": "Éclat tranchant",
+	"fendu": "Branche fendue", "tete": "Tête", "a_ficeler": "Outil à ficeler", "lien": "Lien",
+	"tresse": "Ficelle ou cordelette", "outil_fait": "Outil", "outil_use": "Outil usé", "bois": "À écorcer ou éplucher",
+	"casse": "Caillou", "baton_torche": "Bâton", "meche": "Mèche", "arc": "Branche souple", "corde_arc": "Cordelette",
+	"pierres": "4 cailloux", "bois_feu": "Bois", "amadou": "Amadou", "hampe": "Longue branche", "massue": "Branche épaisse"}
+const OPTIONAL_SHORT := {"eclat_aide": "+ éclat (facultatif)", "navette_aide": "+ navette (facultatif)", "resine_aide": "+ écorce de pin (facultatif)"}
+const TILE_SIZE := Vector2(64, 78)
+
+func _role_title(text: String, short: String) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", roundi(6 * text_scale))
+	row.tooltip_text = text
+	var side := ""
+	if text.begins_with("Main gauche"):
+		side = "gauche"
+	elif text.begins_with("Main droite"):
+		side = "droite"
+	if not side.is_empty():
+		var picture := TextureRect.new()
+		picture.name = "Main " + side
+		picture.texture = ItemIcons.hand()
+		picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		picture.custom_minimum_size = Vector2(30, 30) * text_scale
+		picture.flip_h = side == "droite"
+		picture.tooltip_text = text
+		row.add_child(picture)
+	var label := _label(short, 15, Color(0.6, 0.85, 0.82))
+	label.tooltip_text = text
+	label.mouse_filter = Control.MOUSE_FILTER_PASS
+	label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(label)
+	choice_box.add_child(row)
+
+func _tile_row() -> HFlowContainer:
+	var row := HFlowContainer.new()
+	row.add_theme_constant_override("h_separation", roundi(5 * text_scale))
+	row.add_theme_constant_override("v_separation", roundi(5 * text_scale))
+	choice_box.add_child(row)
+	return row
+
+func _choice_tile(choice: Dictionary, parent: Node, pressed: Callable) -> Button:
+	var button := Button.new()
+	button.icon = ItemIcons.for_value(choice.value)
+	button.expand_icon = true
+	button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	button.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+	button.text = choice_caption(choice)
+	button.tooltip_text = choice.label
+	button.custom_minimum_size = TILE_SIZE * text_scale
+	button.add_theme_font_size_override("font_size", roundi(11 * text_scale))
+	button.focus_mode = Control.FOCUS_NONE
+	button.toggle_mode = true
+	button.pressed.connect(pressed)
+	parent.add_child(button)
+	return button
+
+# Petite indication sous l'image : nombre (« × 6 »), épaisseur et longueur du bois, longueur, ou taille d'une pierre.
+static func choice_caption(choice: Dictionary) -> String:
+	var value: Dictionary = choice.get("value", {})
+	var label: String = choice.get("label", "")
+	var times := label.find("× ")
+	if times >= 0:
+		var count := label.substr(times + 2).get_slice(" ", 0)
+		return "× " + count
+	if value.has("epaisseur") and value.has("longueur"):
+		return "Ø%s · %d cm" % [String.num(float(value.epaisseur), 1).replace(".", ","), roundi(float(value.longueur) * 100.0)]
+	if value.has("longueur"):
+		return "%d cm" % roundi(float(value.longueur) * 100.0)
+	if value.has("taille"):
+		return "taille %d" % int(value.taille)
+	return ""
 # 0.0.8.24 (demande de l'utilisateur : l'éclat était pris tout seul) : objets facultatifs, proposés ; sans eux, l'action se
 # fait quand même, plus lentement (tresser : un éclat tranchant, deux fois plus vite).
 const OPTIONAL_ROLES := {"tresser": ["eclat_aide"], "ficeler": ["navette_aide"], "torche": ["resine_aide"]}
@@ -558,7 +637,7 @@ func refresh() -> void:
 	_add_group_choices()
 	var roles: Array = _roles()
 	for role in roles:
-		choice_box.add_child(_label(ROLE_TITLES[role], 15, Color(0.6, 0.85, 0.82)))
+		_role_title(ROLE_TITLES[role], ROLE_SHORT.get(role, ROLE_TITLES[role]))
 		var list := _list(role)
 		# Un même objet n'est jamais dans les deux mains.
 		for other in roles:
@@ -579,19 +658,19 @@ func refresh() -> void:
 			# 0.0.8.26 : un bâton trop long (une tige de noisetier fait 5 à 6 m) : le recouper au sol.
 			if role == "manche":
 				choice_box.add_child(_label("Un bâton trop long ? Posez-le et recoupez-le au sol (clic gauche maintenu dessus) : 40 cm à 1 m pour un manche.", 13, Color(0.85, 0.8, 0.6)))
+		var tiles := _tile_row()
 		for choice in list:
-			var button := _button(choice.label, choice_box, func(): pick(role, choice))
-			button.toggle_mode = true
+			var button := _choice_tile(choice, tiles, func(): pick(role, choice))
 			button.set_pressed_no_signal(_same(choice, picks.get(role, {})))
 	for role in OPTIONAL_ROLES.get(action, []):
-		choice_box.add_child(_label(OPTIONAL_TITLES[role], 15, Color(0.6, 0.85, 0.82)))
+		_role_title(OPTIONAL_TITLES[role], OPTIONAL_SHORT[role])
 		var offered := Rules.aid_choices(inventory, OPTIONAL_KINDS[role])
 		if offered.is_empty():
 			choice_box.add_child(_label(("Aucun%s en main ou en poche." if inventory.mode == Inventory.SURVIVAL else "Aucun%s.") % (" éclat tranchant" if role == "eclat_aide" else ("e écorce de pin" if role == "resine_aide" else "e navette")), 14, Color(0.8, 0.8, 0.8)))
+		var optional_tiles := _tile_row()
 		for choice in offered:
 			# Cliquer encore sur l'éclat choisi le laisse de côté.
-			var button := _button(choice.label, choice_box, func(): _toggle_optional(role, choice))
-			button.toggle_mode = true
+			var button := _choice_tile(choice, optional_tiles, func(): _toggle_optional(role, choice))
 			button.set_pressed_no_signal(_same(choice, picks.get(role, {})))
 	status.text = _hint()
 	_show_hands()

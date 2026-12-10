@@ -1,7 +1,22 @@
-# OrbMeka™ — prototype 0.0.8.103
+# OrbMeka™ — prototype 0.0.8.104
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
 
+## 0.0.8.104 — Fabrication en images
+Publiée. Génération inchangée (version 34). Demande de l'utilisateur du 09.12 (« vraiment des images partout, le moins de
+texte possible »), restée de côté jusqu'ici.
+- **Objets proposés en images** (O + F) : chaque objet que l'on peut prendre est une case avec son image ; dessous, une
+  petite indication : « taille 4 » (pierre), « Ø3,5 · 60 cm » (bois : épaisseur et longueur), « × 6 » (fibres,
+  ficelles, cailloux…) ; son nom entier au survol. Facultatifs (éclat, navette, écorce de pin) pareils.
+- **Rôles en images** : la main gauche ou la main droite en image (gauche : telle quelle, droite : retournée) et
+  quelques mots (« Pierre à tailler », « Percuteur », « Mèche ») ; la phrase entière, avec les tailles qui conviennent, au
+  survol.
+- Images déjà dans le jeu (objets de l'inventaire, main) : pas besoin de Blender.
+
+Tests réussis : crafting, armes, bras, feu, modeles_feu, sac, sons, web_speed ; captures de Tailler, Fendre, Ficeler et
+Assembler (torche).
+À tester : O + F : chaque action (Tailler, Fendre, Ficeler, Assembler, Écorcer, Feu…) : objets en images, petite
+indication dessous, nom au survol ; mains devant chaque rôle ; choisir un objet (il va dans la main) comme avant.
 ## 0.0.8.103 — Creuser ce qu'on vise
 Publiée. Génération inchangée (version 34). Demandes de l'utilisateur (#317, #311).
 - **Matière visée** (#317) : en Survie, un geste (à la main ou à la pioche, toutes tailles) ne creuse et ne rend que la
