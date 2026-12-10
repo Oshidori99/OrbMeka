@@ -229,6 +229,8 @@ func remove(index: int, taken := true) -> Dictionary:
 	var body: Node = bodies[index]
 	bodies.remove_at(index)
 	if is_instance_valid(body):
+		# 0.0.8.107 : le corps reste valide jusqu'à la fin de l'image : il ne désigne plus aucun objet (blocage en visant).
+		body.set_meta("ground_index", -1)
 		body.queue_free()
 	for at in range(index, bodies.size()):
 		bodies[at].set_meta("ground_index", at)
@@ -244,8 +246,12 @@ func remove(index: int, taken := true) -> Dictionary:
 		changed.emit()
 	return item
 
+# 0.0.8.107 : seulement un corps encore dans la liste, à sa place (un corps en train d'être effacé rend -1).
 func index_of(body: Node) -> int:
-	return int(body.get_meta("ground_index", -1)) if is_instance_valid(body) else -1
+	if not is_instance_valid(body):
+		return -1
+	var index := int(body.get_meta("ground_index", -1))
+	return index if index >= 0 and index < bodies.size() and bodies[index] == body else -1
 
 # 0.0.8.23 : complète le tas de feuilles de la même essence pas plein le plus proche de « spot » (à moins de LEAF_MERGE)
 # avec les feuilles de « item » (item.tas diminue d'autant). Rend son numéro si tout y est entré, -1 sinon.

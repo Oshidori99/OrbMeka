@@ -1,7 +1,28 @@
-# OrbMeka™ — prototype 0.0.8.106
+# OrbMeka™ — prototype 0.0.8.107
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
 
+## 0.0.8.107 — Pioche en Récupérer, bon mode, plus de blocage en ramassant
+Publiée. Génération inchangée (version 34). Bugs signalés par l'utilisateur en essayant la 0.0.8.106, et sa demande.
+- **Plus de jeu figé en ramassant** : un objet repris juste après l'avoir lâché laissait son corps (effacé à la fin de
+  l'image) avec son ancien numéro ; la visée lisait alors un objet hors de la liste (erreur, jeu en pause dans l'éditeur).
+  Le corps effacé ne désigne plus rien, et la visée vérifie que le corps est bien encore à sa place.
+- **Pioche en Récupérer** : une pioche en main, R + I ou B + T « Récupérer des matériaux » casse la pierre visée (sol,
+  rocher, caillou) à la taille du geste, avec la même durée et les mêmes morceaux qu'en Casser, seulement la matière
+  visée ; le contour vert montre ce qui sera cassé.
+- **Pas le bon mode** : quand le clic gauche ne fait rien, le jeu dit quoi choisir : la pierre sans pioche en Récupérer,
+  le sol en « Casser / Récupérer des objets » (clic maintenu) ou « Casser / Arracher », un objet au sol en
+  « Creuser / Casser » ou en Récupérer (R), le bois en Récupérer.
+- **Toujours le jour sans ciel noir** : la lumière suivait l'heure tout de suite, le ciel seulement toutes les 2 s ; un
+  saut d'heure (jour figé, ou qui repart) refait maintenant le ciel dans la même image.
+
+Tests réussis : pioche_recuperer (nouveau : objet repris puis visé dans la même image, pioche en Récupérer taille 4, sans
+pioche, messages de mode, ciel), recuperer_taille, contour_visee, breaking, inventory, gravite, armes, feu, prototype,
+history_resume…
+À tester : lâcher un objet (caillou, bâton) puis le reprendre aussitôt plusieurs fois : plus de blocage ; pioche en main,
+B + T « Récupérer des matériaux », taille 4 (B + molette), clic gauche maintenu sur la pierre : elle casse, morceaux dans
+l'inventaire, contour vert ; sans pioche : le message ; Paramètres → Monde → « Toujours le jour » la nuit : le ciel bleu
+tout de suite en revenant au jeu.
 ## 0.0.8.106 — Récupérer à la taille du geste
 Publiée. Génération inchangée (version 34). Bug signalé par l'utilisateur : Récupérer ne prenait qu'une poignée, quelle que
 soit la taille du geste (B + molette).

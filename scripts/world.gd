@@ -505,6 +505,11 @@ var sky_material: ProceduralSkyMaterial
 var sun_base_energy := 1.0
 var ambient_base_energy := 0.7
 var _sky_wait := 0.0
+# 0.0.8.107 (signalé par l'utilisateur : en passant à « Toujours le jour », tout était éclairé mais le ciel restait noir un
+# instant) : la lumière suit l'heure tout de suite, le ciel seulement toutes les SKY_EVERY s. Un saut d'heure (jour figé ou
+# qui repart, heure changée) refait le ciel dans la même image que la lumière.
+const SKY_JUMP_MINUTES := 20.0
+var _sky_time := -1.0
 var clock_label: Label
 
 # --- 0.0.8.28 (#154, demandes de l'utilisateur) : la carte ---
@@ -665,8 +670,10 @@ func _update_day(delta: float) -> void:
 		_lit_key = lit_key
 		apply_day_light()
 	_sky_wait -= delta
-	if _sky_wait <= 0.0:
+	var jump := absf(day_time - _sky_time)
+	if _sky_wait <= 0.0 or minf(jump, DayNight.DAY - jump) > SKY_JUMP_MINUTES:
 		_sky_wait = SKY_EVERY
+		_sky_time = day_time
 		apply_day_sky()
 	var clock_key := [int(day_time), day_count, int(normal_time), normal_day]
 	if is_instance_valid(clock_label) and clock_key != _clock_key:
@@ -6126,9 +6133,17 @@ func step_gather(delta: float, holding: bool) -> bool:
 	var bark_tree := aimed_wood(hit)
 	if not bark_tree.is_empty() and int(bark_tree.tree.get_meta("kind", -1)) == Trees.PINE and not _tree_is_lying(bark_tree.tree):
 		return _step_pine_bark(delta, bark_tree)
+	# 0.0.8.107 (demande de l'utilisateur) : une pioche en main casse la pierre visée (sol, rocher, caillou) comme Casser,
+	# à la taille du geste, avec ses morceaux ; sans pioche, on dit quel mode choisir.
+	var stone_aimed: bool = _valid_hit(hit, player.break_reach) and (hit.collider.is_in_group("rocks") or hit.collider.is_in_group("pebbles") or (hit.collider.is_in_group("ground") and terrain.is_stone(dig_center(hit)) and _in_terrain_limits(dig_center(hit))))
+	if stone_aimed and tool_speed("pierre") > 1.0:
+		gather_time = 0.0
+		_gather_dig_frame = Engine.get_physics_frames()
+		return step_dig(delta, true, hit, true)
 	if not _valid_hit(hit, player.break_reach) or not hit.collider.is_in_group("ground"):
 		gather_time = 0.0
-		_notify("Visez la terre ou le sable pour en prendre une poignée.")
+		var hint := gather_mode_hint(hit)
+		_notify(hint if hint != "" else "Visez la terre ou le sable pour en prendre une poignée.")
 		return false
 	var point := dig_center(hit)
 	# 0.0.8.15 (#239) : sur l'herbe : une motte de gazon (l'herbe disparaît là, le sol ne bouge pas).
@@ -6139,10 +6154,12 @@ func step_gather(delta: float, holding: bool) -> bool:
 		kind = SmoothTerrain.DIRT
 	if terrain.density(point) <= 0.0 or not _in_terrain_limits(point):
 		gather_time = 0.0
+		if point.y <= terrain.mother_rock_top:
+			_notify("Roche-mère : incassable.")
 		return false
 	if not GATHER_ITEMS.has(kind):
 		gather_time = 0.0
-		_notify("La pierre ne se prend pas à la main." if kind in SmoothTerrain.ROCKS else "Rien à prendre ici.")
+		_notify(stone_mode_hint() if kind in SmoothTerrain.ROCKS or terrain.is_stone(point) else "Rien à prendre ici.")
 		return false
 	if point != gather_point:
 		gather_point = point
@@ -6181,6 +6198,51 @@ func step_gather(delta: float, holding: bool) -> bool:
 		_notify("Mains et poches pleines : %d poignée%s sur %d." % [added, "s" if added > 1 else "", points.size()])
 	notebook_mark("recuperer")
 	return true
+
+# --- 0.0.8.107 (demande de l'utilisateur) : « pas le bon mode » : quand le clic gauche ne fait rien dans le mode choisi
+# (B + T), on dit clairement lequel choisir. Modes : 0 Creuser / Casser, 1 Casser / Récupérer des objets, 2 Récupérer
+# des matériaux, 3 Casser / Arracher (ActionMenu.ROWS[0]). ---
+# Image où step_gather a cassé la pierre à la pioche (step_dig, appelé ensuite par le joueur, ne remet alors rien à zéro).
+var _gather_dig_frame := -1
+
+# « en « Creuser / Casser » (B + T) », ou « au clic gauche » si c'est déjà le mode choisi.
+func mode_switch(mode: int) -> String:
+	if is_instance_valid(player) and player.left_mode == mode:
+		return "au clic gauche"
+	return "en « %s » (B + T)" % ActionMenu.ROWS[0][mode]
+
+func stone_mode_hint() -> String:
+	return "La pierre ne se prend pas à la main : une pioche en main, ou cassez-la %s." % mode_switch(0)
+
+# Récupérer des matériaux (ou R + I) sur ce qui n'est pas de la terre : ce qu'il faut faire à la place ; "" si rien de connu.
+func gather_mode_hint(hit: Dictionary) -> String:
+	if hit.is_empty() or not is_instance_valid(hit.get("collider")) or not is_instance_valid(player):
+		return ""
+	if player.camera.global_position.distance_to(hit.position) > player.break_reach + 0.01:
+		return ""
+	var body: Node = hit.collider
+	if _ground_wood(hit) >= 0:
+		return "Le bois se coupe %s ; R le ramasse." % mode_switch(0)
+	if body.is_in_group("trees") or not aimed_wood(hit).is_empty():
+		return "Le bois se coupe %s." % mode_switch(0)
+	if body.is_in_group("ground_items"):
+		return "Un objet se ramasse avec R, ou d'un clic court en « %s » (B + T)." % ActionMenu.ROWS[0][1]
+	if body.is_in_group("rocks") or body.is_in_group("pebbles"):
+		return stone_mode_hint()
+	return ""
+
+# Sol visé en « Casser / Récupérer des objets » ou « Casser / Arracher » : ils ne creusent pas.
+func ground_mode_hint() -> String:
+	return "Ce mode ne creuse pas : « %s » pour creuser, « %s » pour en prendre (B + T)." % [ActionMenu.ROWS[0][0], ActionMenu.ROWS[0][2]]
+
+# Rocher ou caillou visé en mode 1 ou 3 (Survie) : la pierre se casse en « Creuser / Casser » (clic maintenu, step_dig).
+func _wrong_mode_stone() -> void:
+	if is_instance_valid(player) and player.left_mode in [1, 3] and (player.left_mode != 1 or _click_held_long()):
+		_notify("La pierre se casse %s." % mode_switch(0))
+
+# Clic gauche maintenu plus qu'un clic court (le clic court ramasse, en mode 1).
+func _click_held_long() -> bool:
+	return is_instance_valid(player) and int(player.get("_break_pressed_at")) > 0 and Time.get_ticks_msec() - int(player.get("_break_pressed_at")) >= player.QUICK_CLICK * 1000.0
 
 # 0.0.8.106 (bug signalé par l'utilisateur : Récupérer ne prenait qu'une poignée, quelle que soit la taille du geste) :
 # les sous-cellules que prend Récupérer (R + I, ou B + T « Récupérer des matériaux » et clic gauche) : celles du geste
@@ -6444,8 +6506,11 @@ func hand_plan(hit: Dictionary) -> Dictionary:
 
 # Survie : clic gauche maintenu sur le sol : le temps s'accumule sur la sous-cellule visée (anneau au-delà de 0,5 s),
 # puis le geste se fait. Changer de cible recommence.
-func step_dig(delta: float, holding: bool, aimed: Dictionary = {}) -> bool:
-	if not holding or game_mode != Inventory.SURVIVAL or not is_instance_valid(player) or player.left_mode != 0 or player.selected_type == PICKAXE:
+# 0.0.8.107 : gather : appelé par step_gather (Récupérer, une pioche en main, sur la pierre), en tout mode.
+func step_dig(delta: float, holding: bool, aimed: Dictionary = {}, gather := false) -> bool:
+	if not gather and _gather_dig_frame == Engine.get_physics_frames():
+		return false
+	if not holding or game_mode != Inventory.SURVIVAL or not is_instance_valid(player) or (player.left_mode != 0 and not gather) or player.selected_type == PICKAXE:
 		dig_point = null
 		dig_time = 0.0
 		return false
@@ -7776,16 +7841,34 @@ func break_target(hit: Dictionary) -> bool:
 		# 0.0.7.27 (#217) : en Créatif, à mains nues aussi.
 		# 0.0.7.28 : en Survie à mains nues, en maintenant le clic (step_dig, sans rien récupérer).
 		if player.selected_type != PICKAXE and game_mode != Inventory.CREATIVE:
+			_wrong_mode_stone()
 			return false
 		return strike_pebble(hit.collider)
 	if not hit.is_empty() and is_instance_valid(hit.get("collider")) and hit.collider.is_in_group("rocks"):
 		if not _valid_hit(hit, player.break_reach):
 			return false
 		if player.selected_type != PICKAXE and game_mode != Inventory.CREATIVE:
+			_wrong_mode_stone()
 			return false
 		return mine_rock(hit.collider, hit)
+	# 0.0.8.107 : un objet au sol (pas du bois) ne se casse pas : il se ramasse.
+	if not hit.is_empty() and is_instance_valid(hit.get("collider")) and hit.collider.is_in_group("ground_items"):
+		if player.left_mode == 1:
+			if _click_held_long():
+				_notify("Un objet se ramasse d'un clic court (ou R).")
+		else:
+			_notify("Un objet se ramasse avec R, ou d'un clic court en « %s » (B + T)." % ActionMenu.ROWS[0][1])
+		return false
 	# 0.0.7.17 : « Casser / Récupérer des objets » ne creuse jamais le terrain.
 	if player.left_mode == 1:
+		# 0.0.8.107 : clic maintenu sur le sol : on dit quel mode choisir (le clic court ramasse : pas de message).
+		if _click_held_long() and not hit.is_empty() and is_instance_valid(hit.get("collider")) and hit.collider.is_in_group("ground"):
+			_notify(ground_mode_hint())
+		return false
+	# 0.0.8.107 : « Casser / Arracher » (Survie) ne creuse pas non plus.
+	if player.left_mode == 3 and game_mode == Inventory.SURVIVAL:
+		if _valid_hit(hit, player.break_reach) and hit.collider.is_in_group("ground"):
+			_notify(ground_mode_hint())
 		return false
 	# 0.0.7.27 (#217) : en Survie à mains nues, le sol se creuse en maintenant le clic (step_dig, durée selon la matière) ;
 	# le clic seul dit seulement pourquoi rien ne se passe.
@@ -8046,15 +8129,28 @@ func aim_box(hit: Dictionary) -> Dictionary:
 				return {"gesture": "creuser", "aabb": points_box(full), "cells": full, "out": _axis_of(hit.normal)}
 			2:
 				# Récupérer des matériaux : une poignée, la sous-cellule visée (Survie).
+				# 0.0.8.107 : une pioche en main : la pierre que le geste cassera (comme Casser, seulement la matière visée).
+				if game_mode == Inventory.SURVIVAL and terrain.is_stone(center) and tool_speed("pierre") > 1.0:
+					var aimed_stone := aimed_matter(hit)
+					var stone := gesture_points(center, hit.normal, cells).filter(func(point: Vector3i) -> bool: return _in_terrain_limits(point) and terrain.density(point) > 0.0 and same_matter(point, aimed_stone))
+					return {"gesture": "recuperer", "aabb": points_box(stone), "cells": stone, "out": _axis_of(hit.normal)}
 				if game_mode == Inventory.SURVIVAL and not terrain.is_stone(center):
 					# 0.0.8.106 : toutes les sous-cellules que le geste prendra (une seule pour une motte de gazon).
 					var taken: Array = [center] if not aimed_grass(hit).is_empty() else gather_points(hit, center)
 					return {"gesture": "recuperer", "aabb": points_box(taken), "cells": taken, "out": _axis_of(hit.normal)}
 		return {}
 	if body is Node and (body.is_in_group("pebbles") or body.is_in_group("rocks") or body.is_in_group("ground_items")):
+		# 0.0.8.107 : un objet ramassé dans cette image (corps pas encore effacé) : plus de contour.
+		if body.is_in_group("ground_items") and ground.index_of(body) < 0:
+			return {}
 		var box := shape_box(body)
 		if box.size.length() < 0.01:
 			return {}
+		# 0.0.8.107 : « Récupérer des matériaux » : seulement un rocher ou un caillou, une pioche en main (Survie).
+		if player.left_mode == 2:
+			if game_mode != Inventory.SURVIVAL or body.is_in_group("ground_items") or tool_speed("pierre") <= 1.0:
+				return {}
+			return {"gesture": "recuperer", "aabb": box}
 		return {"gesture": "recuperer" if player.left_mode == 1 else "creuser", "aabb": box}
 	return {}
 
