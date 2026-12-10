@@ -1,6 +1,37 @@
-# OrbMeka™ — prototype 0.0.8.91
+# OrbMeka™ — prototype 0.0.8.92
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
+
+## 0.0.8.92 — Couper un arbre sans à-coup
+Publiée. Génération inchangée (version 34). Chantier d'optimisation, temps 2 (sans sacrifice) : idée S2 (#303).
+- **Le morceau coupé se pose sans figer le jeu.** Avant, la pose tenait dans une seule image de 136 à 151 ms. Le sol
+  sous l'arbre n'est plus mesuré partout d'avance (300 à 1 200 rayons par grille, 2 à 4 grilles par pose) : chaque
+  hauteur est mesurée seulement quand elle sert (un arbre lourd ne regarde le sol que sous son tronc). La ligne d'appui
+  est trouvée sans comparer toutes les lignes à tous les points. Les branches pliées dans le sol : même calcul, écrit
+  sur place, et un point bien au-dessus du sol n'est plus calculé ; le modèle de loin d'un morceau coupé (toujours
+  caché) n'est plus plié.
+- **La coupe elle-même est plus légère** : le morceau est fabriqué par blocs (ses triangles et ses points qui se
+  suivent sont recopiés d'un coup), le partage des triangles entre morceaux fait un appel de moins par triangle.
+- **Recouper un tronc couché** : les bois du bout coupé étaient mesurés et fabriqués juste pour être comptés, puis
+  jetés (25 à 45 ms la première fois pour chaque modèle d'arbre) : ils sont seulement comptés.
+- **Rien ne change, prouvé** : tools/empreinte_poses.gd (nouveau) refait 98 gestes (abattre, couper en hauteur,
+  recouper, casser des branches ; 4 espèces, 3 tailles, 3 endroits) et compare la place de chaque morceau, les points
+  de son modèle plié, sa collision, ses fruits, ce qui est enregistré et le bois au sol : identiques au point près ;
+  les 541 modèles de tools/empreinte_modeles.gd aussi (normales comprises).
+- **Gain mesuré** (Radeon 610M, Performance) : la coupe 22 → 14 ms ; l'image la plus longue après la coupe 136 → 27 ms,
+  plus aucune image de plus de 33 ms (3 avant) ; poser le morceau 93 → 7 ms, plier ses branches 35 → 7 ms. Carte
+  rapide (Équilibré) : la coupe 22 → 15 ms, l'image la plus longue 151 → 18 ms. Première recoupe d'un tronc couché
+  (sans fenêtre, processeur seul) : pin 100 → 23 ms, tilleul 90 → 21 ms, pommier 86 → 17 ms ; les recoupes suivantes
+  gagnent moins (les 25 à 45 ms du comptage ne se payaient que la première fois par modèle d'arbre).
+- Non mesuré : qualité Équilibré sur la Radeon, Web (même code : le gain est du calcul, pas de l'affichage).
+
+Tests réussis : tree_stress (nouvelles gardes : même ligne d'appui que la recherche complète, grille du sol qui ne
+mesure rien d'avance, bois comptés = bois donnés), bois, feuilles, gravite, cliff_fall, tree_fall, trees,
+modeles_gardes, web_speed, mesure, optimisation, perf_guard, nourriture_bois, sticks, feu, menu_style, prototype,
+history_resume, licences.
+À tester : couper un arbre en hauteur et regarder le haut tomber (plus d'arrêt quand il touche le sol) ; abattre un
+arbre depuis le pied ; recouper le tronc couché plusieurs fois ; casser des branches (R : feuilles puis bois) : tout
+doit se poser exactement comme avant.
 
 ## 0.0.8.91 — Moins d'à-coups sur un PC bon marché
 Publiée. Génération inchangée (version 34). Chantier d'optimisation, temps 2 (sans sacrifice) : idée S1 (#302).

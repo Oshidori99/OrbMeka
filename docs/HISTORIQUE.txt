@@ -3,6 +3,10 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Optimisation » (0.0.8.90 et suivantes) ===
 
+0.0.8.92 — Couper un arbre sans à-coup : le morceau coupé se pose sans figer le jeu (sur un PC bon marché, l'image la plus longue après la coupe : 136 → 27 ms ; plus aucune image de plus de 33 ms) ; la coupe elle-même : 22 → 14 ms ; recouper un tronc couché : 2 à 4 fois plus rapide ; mêmes morceaux et mêmes poses au point près (98 gestes et 541 modèles comparés avant et après)
+Génération du terrain : version 34 · Menus : version 17.
+Chantier d'optimisation, idée S2 (#303).
+
 0.0.8.91 — Moins d'à-coups sur un PC bon marché : le jeu ne relit plus ses modèles dans la carte graphique (rochers, arbres coupés, morceaux posés, outils, feu, icônes) : il garde leurs points en mémoire ; mêmes formes (541 modèles comparés avant et après) ; premier rocher de chaque forme : 26 → 4 ms ; couper un arbre : 55 → 22 ms ; 35 Mo de mémoire en plus
 Génération du terrain : version 34 · Menus : version 17.
 Chantier d'optimisation, idée S1 (#302).

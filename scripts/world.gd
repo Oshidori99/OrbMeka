@@ -3048,14 +3048,17 @@ func cut_wood(tree: Node3D, number: int, t: float, point: Vector3) -> void:
 		show_choice("Branche coupée : au sol, R fait tomber ses feuilles, puis son bois")
 	elif not lying:
 		_fall_part(tree, cut, number, t)
-	elif _cut_to_wood(tree, cut, number):
+	elif _cut_to_wood_timed(tree, cut, number):
 		# 0.0.8.22 (gels en recoupant) : le bout coupé devient son bois tout de suite, à sa place (sans construire d'abord
 		# son morceau 3D, aussitôt défait).
 		_part_to_wood(tree, cut, -1, false)
 		show_choice(("Coupé en deux" if piece.root else "Branche coupée") + " : bois au sol, à ramasser avec R")
 	else:
 		# Le bout coupé, feuillu, se sépare et se pose dans le prolongement (tige, tronc, grosse branche).
+		var made_at := Time.get_ticks_usec() if perf_on else 0
 		var made := _part_node(tree, cut)
+		if perf_on:
+			_perf("coupe_bout_modele", made_at)
 		_place_split(tree, made, number, t)
 		show_choice("Coupé en deux")
 	if perf_on:
@@ -3195,8 +3198,13 @@ func _place_split(tree: Node3D, made: Node3D, number: int, t: float) -> void:
 	made.global_basis = turned
 	var model: Node3D = made.get_node("Modele")
 	made.global_position = pivot + along * CUT_GAP - turned * (model.transform * at)
+	var part_at := Time.get_ticks_usec() if perf_on else 0
 	_rest_rigid(made)
+	if perf_on:
+		part_at = _perf_next("coupe_bout_pose", part_at)
 	_bend_into_ground(made, _lying_direction(made))
+	if perf_on:
+		_perf("coupe_bout_plier", part_at)
 	_save_part(made)
 
 func _save_part(made: Node3D) -> void:
@@ -3421,11 +3429,45 @@ func _leaf_triangles(tree: Node3D, part: int) -> int:
 
 # Le bout « cut » qu'on vient de couper (sur la pièce « number ») du morceau couché « tree » devient-il tout de suite son
 # bois (voir plus haut) ? (Arbre abattu : une branche est déjà tombée entière, cut_wood ; ici une racine ou le tronc.)
+# 0.0.8.92 : le même choix, chronométré pendant une mesure (« coupe_choix »).
+func _cut_to_wood_timed(tree: Node3D, cut: int, number: int) -> bool:
+	var choice_at := Time.get_ticks_usec() if perf_on else 0
+	var wood := _cut_to_wood(tree, cut, number)
+	if perf_on:
+		_perf("coupe_choix", choice_at)
+	return wood
+
 func _cut_to_wood(tree: Node3D, cut: int, number: int) -> bool:
 	var main := TreeParts.main_span(int(tree.get_meta("kind", 0)), int(tree.get_meta("size", 3)), int(tree.get_meta("form", 0)), _cuts_of(tree), int(tree.get_meta("part", 0)))
 	if main.is_empty() or number != int(main[0]):
 		return true
-	return _leaf_triangles(tree, cut) == 0 or _part_wood_items(tree, cut).size() <= 1
+	# 0.0.8.92 (à-coup en recoupant un tronc couché : 25 à 45 ms la première fois pour chaque modèle d'arbre) : les bois
+	# du bout coupé sont seulement comptés (_part_wood_count), plus mesurés ni fabriqués pour être aussitôt jetés.
+	return _leaf_triangles(tree, cut) == 0 or _part_wood_count(tree, cut) <= 1
+
+# Combien de bois ferait le morceau « part » : les mêmes règles que _part_wood_items (une pièce assez longue, pas une
+# racine), sans mesurer leur épaisseur ni les fabriquer (tests/tree_stress_test.gd vérifie que les deux s'accordent).
+func _part_wood_count(tree: Node3D, part: int) -> int:
+	var kind := int(tree.get_meta("kind", 0))
+	var size := int(tree.get_meta("size", 3))
+	var form := int(tree.get_meta("form", 0))
+	var cuts := _cuts_of(tree)
+	var pieces: Array = TreeParts.skeleton(kind, size, form).pieces
+	var spans: Dictionary = TreeParts.assignment(kind, size, form, cuts).ranges[part]
+	if spans.is_empty():
+		return 0
+	var main := TreeParts.main_span(kind, size, form, cuts, part)
+	var scale := tree.scale.x
+	var count := 0
+	for number in spans:
+		var piece: Dictionary = pieces[number]
+		var span: Vector2 = spans[number]
+		if (span.y - span.x) * scale < MIN_WOOD_PIECE:
+			continue
+		if piece.root and float(piece.tip.y) <= 0.5 and number != main[0]:
+			continue
+		count += 1
+	return count
 
 # --- 0.0.8.23 (demandes de l'utilisateur) : enlever soi-même les feuilles ---
 # « Il faut qu'on enlève nous-mêmes les feuilles » ; « d'abord les feuilles tombent et on peut les récupérer avec R » ;
@@ -3961,9 +4003,10 @@ func _rest_pose(tree: Node3D, direction: Vector3, from := 0.0, given_radius := -
 	var axis := Vector3.UP.cross(direction).normalized()
 	var length := _tree_length(tree) - from
 	var base := tree.global_position
-	var radius := Trees.wood_thickness(int(tree.get_meta("kind", 0)), int(tree.get_meta("size", 3)), int(tree.get_meta("form", 0)), Vector3(0.0, 0.3, 0.0)) * tree.scale.x * 0.5
-	if given_radius > 0.0:
-		radius = given_radius
+	# 0.0.8.92 : l'épaisseur du tronc n'est plus cherchée dans le modèle quand le rayon est donné (elle était jetée).
+	var radius := given_radius
+	if given_radius <= 0.0:
+		radius = Trees.wood_thickness(int(tree.get_meta("kind", 0)), int(tree.get_meta("size", 3)), int(tree.get_meta("form", 0)), Vector3(0.0, 0.3, 0.0)) * tree.scale.x * 0.5
 	var samples := []
 	var step := 0.4
 	var reach := maxf(length * 0.6, 1.0)
@@ -3985,24 +4028,27 @@ func _rest_pose(tree: Node3D, direction: Vector3, from := 0.0, given_radius := -
 	var best_height := -INF
 	var best_slope := 0.0
 	var best_score := INF
-	var candidates := []
+	# 0.0.8.92 (même résultat, moins de calculs) : les lignes essayées dans le même ordre (à plat par chaque point, puis par
+	# chaque paire), mais une ligne qui ne ferait pas mieux que la meilleure trouvée n'est plus comparée à tous les points.
+	var target := from + reach * 0.35
 	for i in range(samples.size()):
-		candidates.append([samples[i].y, 0.0])
-		for j in range(i + 1, samples.size()):
-			var slope: float = (samples[j].y - samples[i].y) / (samples[j].x - samples[i].x)
-			candidates.append([samples[i].y - slope * samples[i].x, slope])
-	for candidate in candidates:
-		var slope: float = clampf(candidate[1], -1.0, 1.0)
-		var start: float = candidate[0]
-		var above := true
-		for point in samples:
-			if point.y > start + slope * point.x + 0.002:
-				above = false
-				break
-		if not above:
-			continue
-		var score := start + slope * (from + reach * 0.35)
-		if score < best_score:
+		for j in range(i, samples.size()):
+			var start: float = samples[i].y
+			var slope := 0.0
+			if j > i:
+				var raw: float = (samples[j].y - samples[i].y) / (samples[j].x - samples[i].x)
+				start = samples[i].y - raw * samples[i].x
+				slope = clampf(raw, -1.0, 1.0)
+			var score := start + slope * target
+			if not (score < best_score):
+				continue
+			var above := true
+			for point in samples:
+				if point.y > start + slope * point.x + 0.002:
+					above = false
+					break
+			if not above:
+				continue
 			best_score = score
 			best_height = start
 			best_slope = slope
@@ -4176,8 +4222,10 @@ func _rest_rigid(node: Node3D, keep_if_held := false) -> void:
 			part_at = _perf_next("pose_rigide_feuilles", part_at)
 		# Sa pièce principale seule suit le sol, quelle que soit la pente ; ses branches et ses feuilles ne la font pencher
 		# que de LIGHT_MAX_SLOPE de plus (au-delà, sous son poids, elles plient : _bend_into_ground).
+		# 0.0.8.92 : arbre lourd : ses seules contraintes sont celles de sa pièce principale (mêmes points, même ordre) :
+		# la même ligne, cherchée une seule fois.
 		var on_wood := _support_line(main_points, center_x)
-		var best := _support_line(all_points, center_x)
+		var best := _support_line(all_points, center_x) if light else on_wood
 		if perf_on:
 			_perf("pose_rigide_ligne", part_at)
 		var clamped := clampf(best.y, on_wood.y - LIGHT_MAX_SLOPE, on_wood.y + LIGHT_MAX_SLOPE)
@@ -4205,24 +4253,32 @@ func _rest_rigid(node: Node3D, keep_if_held := false) -> void:
 static func _support_line(points: Array, center_x: float) -> Vector2:
 	var best := Vector2(INF, 0.0)
 	var best_score := INF
-	var tries := []
+	# 0.0.8.92 (même ligne trouvée, bien moins de calculs : toutes les lignes × tous les points à chaque passe) : les
+	# lignes sont essayées dans le même ordre (à plat par chaque point, puis par chaque paire), mais une ligne qui ne
+	# ferait pas mieux que la meilleure déjà trouvée n'est plus comparée aux points, et les points les plus hauts
+	# (ceux qui écartent le plus de lignes) sont comparés d'abord.
+	var highest_first := points.duplicate()
+	highest_first.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.y > b.y)
 	for i in range(points.size()):
-		tries.append(Vector2(points[i].y, 0.0))
-		for j in range(i + 1, points.size()):
-			if absf(points[j].x - points[i].x) < 0.01:
+		var first: Vector2 = points[i]
+		for j in range(i, points.size()):
+			var line := Vector2(first.y, 0.0)
+			if j > i:
+				var second: Vector2 = points[j]
+				if absf(second.x - first.x) < 0.01:
+					continue
+				var slope := clampf((second.y - first.y) / (second.x - first.x), -REST_MAX_SLOPE, REST_MAX_SLOPE)
+				line = Vector2(first.y - slope * first.x, slope)
+			var score: float = line.x + line.y * center_x
+			if not (score < best_score):
 				continue
-			var slope := clampf((points[j].y - points[i].y) / (points[j].x - points[i].x), -REST_MAX_SLOPE, REST_MAX_SLOPE)
-			tries.append(Vector2(points[i].y - slope * points[i].x, slope))
-	for line in tries:
-		var above := true
-		for point in points:
-			if point.y > line.x + line.y * point.x + 0.002:
-				above = false
-				break
-		if not above:
-			continue
-		var score: float = line.x + line.y * center_x
-		if score < best_score:
+			var above := true
+			for point: Vector2 in highest_first:
+				if point.y > line.x + line.y * point.x + 0.002:
+					above = false
+					break
+			if not above:
+				continue
 			best_score = score
 			best = line
 	if best.x == INF:
@@ -4373,9 +4429,21 @@ func _bend_into_ground(tree: Node3D, direction: Vector3) -> void:
 			# écarté sur le côté, le point peut se retrouver sous la pente : remis au-dessus du sol là où il arrive.
 			world_point.y = maxf(world_point.y, _grid_top(heights, world_point) + 0.04)
 		return to_local * world_point
+	# 0.0.8.92 (à-coup de la pose : chaque point du modèle passait par « push », 8 000 à 14 000 appels) : même calcul,
+	# écrit sur place ; tous les points sont d'abord placés dans le monde en une fois, et un point au-dessus du plus haut
+	# coin de sa case du sol (donc au-dessus du sol : il ne bouge pas) n'est plus calculé. « tops » : ce plus haut coin
+	# par case, NAN tant qu'il n'a pas servi.
+	var columns: int = heights.columns
+	var rows: int = heights.rows
+	var origin: Vector2 = heights.origin
+	var values: PackedFloat32Array = heights.values
+	var tops := PackedFloat32Array()
+	tops.resize(columns * rows)
+	tops.fill(NAN)
 	for part in ["Detail", "Loin"]:
 		var shown: MeshInstance3D = model.get_node_or_null(part)
-		if shown == null or shown.mesh == null:
+		# 0.0.8.92 : le modèle de loin d'un morceau coupé est caché pour toujours (_show_part) : il n'est plus plié.
+		if shown == null or shown.mesh == null or not shown.visible:
 			continue
 		var bent := ArrayMesh.new()
 		for surface in range(shown.mesh.get_surface_count()):
@@ -4383,8 +4451,58 @@ func _bend_into_ground(tree: Node3D, direction: Vector3) -> void:
 			# partagés avec le modèle d'origine) ; le modèle plié garde les siens, les autres tableaux restent en commun.
 			var arrays: Array = MeshArrays.of(shown.mesh, surface)
 			var points: PackedVector3Array = (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).duplicate()
+			var placed: PackedVector3Array = to_world * points
 			for index in range(points.size()):
-				points[index] = push.call(points[index])
+				var world_point := placed[index]
+				var local: Vector2 = (Vector2(world_point.x, world_point.z) - origin) / 0.5
+				var column := clampi(floori(local.x), 0, columns - 2)
+				var row := clampi(floori(local.y), 0, rows - 2)
+				var cell := row * columns + column
+				var high := tops[cell]
+				if is_nan(high):
+					high = maxf(maxf(_grid_value(heights, values, cell), _grid_value(heights, values, cell + 1)), maxf(_grid_value(heights, values, cell + columns), _grid_value(heights, values, cell + columns + 1)))
+					tops[cell] = high
+				if world_point.y >= high + 0.04:
+					continue
+				var a := values[cell]
+				var b := values[cell + 1]
+				var c := values[cell + columns]
+				var d := values[cell + columns + 1]
+				var ground := high
+				if high - minf(minf(a, b), minf(c, d)) <= GRID_STEEP:
+					var fx := clampf(local.x - column, 0.0, 1.0)
+					var fz := clampf(local.y - row, 0.0, 1.0)
+					ground = lerpf(lerpf(a, b, fx), lerpf(c, d, fx), fz)
+				ground += 0.04
+				if world_point.y >= ground:
+					continue
+				var sink := ground - world_point.y
+				var side := world_point - base
+				side -= direction * side.dot(direction)
+				side.y = 0.0
+				world_point.y = ground
+				if side.length() > 0.01:
+					world_point += side.normalized() * minf(sink * spread, spread_max)
+					# Le sol là où il arrive (comme _grid_top, sur place) : rien à calculer s'il est déjà au-dessus du plus
+					# haut coin de cette case.
+					local = (Vector2(world_point.x, world_point.z) - origin) / 0.5
+					column = clampi(floori(local.x), 0, columns - 2)
+					row = clampi(floori(local.y), 0, rows - 2)
+					cell = row * columns + column
+					high = tops[cell]
+					if is_nan(high):
+						high = maxf(maxf(_grid_value(heights, values, cell), _grid_value(heights, values, cell + 1)), maxf(_grid_value(heights, values, cell + columns), _grid_value(heights, values, cell + columns + 1)))
+						tops[cell] = high
+					if world_point.y < high + 0.04:
+						a = values[cell]
+						b = values[cell + 1]
+						c = values[cell + columns]
+						d = values[cell + columns + 1]
+						ground = high
+						if high - minf(minf(a, b), minf(c, d)) <= GRID_STEEP:
+							ground = lerpf(lerpf(a, b, clampf(local.x - column, 0.0, 1.0)), lerpf(c, d, clampf(local.x - column, 0.0, 1.0)), clampf(local.y - row, 0.0, 1.0))
+						world_point.y = maxf(world_point.y, ground + 0.04)
+				points[index] = to_local * world_point
 			arrays[Mesh.ARRAY_VERTEX] = points
 			bent.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 			MeshArrays.keep(bent, arrays)
@@ -4433,14 +4551,24 @@ func _ground_grid(tree: Node3D, area: AABB = AABB()) -> Dictionary:
 	var origin := Vector2(box.position.x - GROUND_GRID_MARGIN, box.position.z - GROUND_GRID_MARGIN)
 	var columns := int(ceil((box.size.x + GROUND_GRID_MARGIN * 2.0) / 0.5)) + 2
 	var rows := int(ceil((box.size.z + GROUND_GRID_MARGIN * 2.0) / 0.5)) + 2
-	# 0.0.7.9 : tableau rempli ici puis rangé (un tableau « packed » lu dans un dictionnaire est une copie).
+	# 0.0.8.92 (à-coup de la pose : 300 à 1 200 rayons par grille, 2 à 4 grilles par pose, alors qu'un arbre lourd ne
+	# regarde le sol que sous son tronc) : chaque hauteur n'est mesurée que lorsqu'elle est demandée (_grid_value), au
+	# même point et de la même façon : mêmes valeurs, bien moins de rayons. Une case pas encore mesurée vaut NAN.
 	var values := PackedFloat32Array()
 	values.resize(columns * rows)
-	for row in range(rows):
-		for column in range(columns):
-			var at: Vector2 = origin + Vector2(column, row) * 0.5
-			values[row * columns + column] = _ground_at(Vector3(at.x, level, at.y), tree, 9.0 if box.size.y > 0.0 else 6.0, reach_down)
-	return {"origin": origin, "step": 0.5, "columns": columns, "rows": rows, "values": values}
+	values.fill(NAN)
+	return {"origin": origin, "step": 0.5, "columns": columns, "rows": rows, "values": values, "arbre": tree, "niveau": level,
+			"haut": 9.0 if box.size.y > 0.0 else 6.0, "bas": reach_down}
+
+# Hauteur du sol au point « index » de la grille : mesurée à la première demande, puis gardée (0.0.8.92).
+func _grid_value(grid: Dictionary, values: PackedFloat32Array, index: int) -> float:
+	var value := values[index]
+	if is_nan(value):
+		var columns: int = grid.columns
+		var at: Vector2 = grid.origin + Vector2(index % columns, index / columns) * 0.5
+		values[index] = _ground_at(Vector3(at.x, grid.niveau, at.y), grid.arbre, grid.haut, grid.bas)
+		value = values[index]
+	return value
 
 # Boîte (monde) du modèle détaillé d'un arbre ou d'un morceau ; vide sans modèle.
 func _world_box(tree: Node3D) -> AABB:
@@ -4461,10 +4589,10 @@ func _grid_top(grid: Dictionary, point: Vector3) -> float:
 	var column := clampi(floori(local.x), 0, columns - 2)
 	var row := clampi(floori(local.y), 0, rows - 2)
 	var values: PackedFloat32Array = grid.values
-	var a := values[row * columns + column]
-	var b := values[row * columns + column + 1]
-	var c := values[(row + 1) * columns + column]
-	var d := values[(row + 1) * columns + column + 1]
+	var a := _grid_value(grid, values, row * columns + column)
+	var b := _grid_value(grid, values, row * columns + column + 1)
+	var c := _grid_value(grid, values, (row + 1) * columns + column)
+	var d := _grid_value(grid, values, (row + 1) * columns + column + 1)
 	var high := maxf(maxf(a, b), maxf(c, d))
 	if high - minf(minf(a, b), minf(c, d)) > GRID_STEEP:
 		return high
@@ -4481,8 +4609,8 @@ func _grid_height(grid: Dictionary, point: Vector3) -> float:
 	var fx := clampf(local.x - column, 0.0, 1.0)
 	var fz := clampf(local.y - row, 0.0, 1.0)
 	var values: PackedFloat32Array = grid.values
-	var top := lerpf(values[row * columns + column], values[row * columns + column + 1], fx)
-	var bottom := lerpf(values[(row + 1) * columns + column], values[(row + 1) * columns + column + 1], fx)
+	var top := lerpf(_grid_value(grid, values, row * columns + column), _grid_value(grid, values, row * columns + column + 1), fx)
+	var bottom := lerpf(_grid_value(grid, values, (row + 1) * columns + column), _grid_value(grid, values, (row + 1) * columns + column + 1), fx)
 	return lerpf(top, bottom, fz)
 
 # Arbre déjà tombé (monde rouvert, colonne revue) : couché tout de suite à sa place.

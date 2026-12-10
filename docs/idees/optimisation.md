@@ -151,7 +151,7 @@ Sur la carte rapide il n'y a rien à gagner ici (déjà 60 ips). Ensemble (estim
 | Choix | N° | Idée | Coût mesuré | Gain espéré | Gain réel | Type | Risque | Modèle, effort |
 |---|---|---|---|---|---|---|---|---|
 | [x] | **S1** ★★★ | Ne plus relire les modèles dans la carte graphique (rochers, arbres coupés, outils, feu, icônes) : en garder une copie | par relecture : 1 ms (rapide), 25 à 60 ms (Radeon). Rocher d'une nouvelle forme : 27 à 52 ms ; ouverture d'un monde : + 0,2 à + 0,7 s | ces à-coups disparaissent sur PC bon marché | **0.0.8.91** (Radeon) : rochers à l'ouverture 279 → 52 ms, premier rocher d'une forme 26 → 4 ms (plus aucun à-coup de plus de 20 ms) ; couper un arbre 55 → 22 ms ; mémoire + 35 Mo ; 541 modèles : mêmes formes | pure | moyen : un peu de mémoire en plus (à mesurer) | Fable, élevé |
-| [x] | **S2** ★★★ | Arbre coupé : la coupe et la pose sans à-coup | coupe : 27 ms (rapide), 49 à 87 ms (Radeon). Pose : une image de 144 à 201 ms (sonder le sol 70, plier 40, ligne d'appui 25) | coupe sous 15 ms ; pose étalée, aucune image de plus de 33 ms | | pure (même pose au millimètre) | moyen : physique des arbres (tests de gravité) | Fable, élevé |
+| [x] | **S2** ★★★ | Arbre coupé : la coupe et la pose sans à-coup | coupe : 27 ms (rapide), 49 à 87 ms (Radeon). Pose : une image de 144 à 201 ms (sonder le sol 70, plier 40, ligne d'appui 25) | coupe sous 15 ms ; pose étalée, aucune image de plus de 33 ms | **0.0.8.92** (Radeon) : la coupe 22 → 14 ms ; image la plus longue après la coupe 136 → 27 ms, plus aucune de plus de 33 ms ; poser 93 → 7 ms, plier 35 → 7 ms ; carte rapide : coupe 22 → 15 ms, image la plus longue 151 → 18 ms ; première recoupe d'un tronc couché 100 → 23 ms (processeur seul) ; 98 gestes et 541 modèles : identiques au point près | pure (même pose au millimètre) | moyen : physique des arbres (tests de gravité) | Fable, élevé |
 | [x] | **S3** ★★★ | Creuser et poser : enlever les calculs faits en double (herbe, cailloux, valeurs jetées, double passage en Survie) | 10 à 11 ms par geste (surfaces 8, herbe 1,5, cailloux 0,6), puis 3 à 5 ms de chute et d'eau aux images suivantes | environ 8 ms | | pure | moyen : terrain, gravité | Fable, élevé |
 | [ ] | **S9** ★ | Creuser et poser : ne refaire que le morceau de zone touché (suite de S3) | les 8 ms de surfaces | environ 4 ms par geste | | pure | élevé : cœur du terrain | Fable, max |
 | [x] | **S6** ★★★ | Sons prêts d'avance : 10 sons sont encore fabriqués par le jeu la première fois qu'ils jouent (saut, refus, ranger, tailler, creuser le sable ou le gravier…) | 69 à 82 ms mesurés (creuser le sable) ; 10 à 70 ms pour les autres, selon leur durée (estimé) ; un son en fichiers : 5 ms | plus d'arrêt | | pure (mêmes sons) | faible | Opus, faible |
@@ -383,6 +383,21 @@ ce qui est jeté ; garder les épaisseurs par pièce ; une seule requête de ray
 visible et près du sol ; préparer pendant la chute (1,6 s) ce qui ne dépend pas de la pose ; au besoin étaler la pose
 sur 2 à 4 images. Tests : gravite, cliff_fall, tous les tests d'arbres ; captures avant / après d'un arbre couché
 (même pose au millimètre).
+
+**Fait en 0.0.8.92 (#303).** Sans étaler la pose ni rien préparer pendant la chute (plus besoin). `_ground_grid` ne lance
+plus aucun rayon d'avance : `_grid_value` mesure une hauteur à la première demande (même point, même rayon) ; un arbre
+lourd ne regarde le sol que sous sa pièce principale. `_support_line` : mêmes lignes dans le même ordre, mais une ligne
+qui ne ferait pas mieux que la meilleure n'est plus comparée aux points, et les points les plus hauts sont comparés
+d'abord ; arbre lourd : une seule recherche (ses contraintes sont celles de sa pièce principale). `_rest_pose` : plus
+d'épaisseur calculée puis jetée, même recherche allégée. `_bend_into_ground` : calcul écrit sur place (plus d'appel par
+point), points placés dans le monde en une fois, un point au-dessus du plus haut coin de sa case n'est pas calculé,
+« Loin » caché non plié. `TreeParts.part_mesh` : triangles et sommets qui se suivent recopiés par blocs (10 → 4,4 ms
+pour le haut d'un arbre) ; `assignment` : 2,5 → 1,0 ms. `_cut_to_wood` : les bois du bout coupé comptés
+(`_part_wood_count`) au lieu d'être fabriqués (25 à 45 ms la première fois par modèle). Preuves :
+`tools/empreinte_poses.gd` (98 gestes, identiques) et `tools/empreinte_modeles.gd` (541 modèles, identiques, normales
+comprises) ; gardes dans `tests/tree_stress_test.gd`. Non fait (pas nécessaire pour l'instant) : requête de rayon
+réutilisée (un rayon : 5 µs), premier profil d'épaisseur de chaque modèle préparé d'avance (7 ms, une fois par modèle
+de noisetier). La recoupe d'un tronc couché n'est pas mesurée par `mesurer.ps1` (chiffres sans fenêtre).
 
 **S3 — Creuser et poser.** `world.gd` `sculpt()` → `_apply_terrain()` → `_refresh_terrain()`. Par geste (1 à 4 points) :
 `terrain.dug()` écrit 125 cases par point dans deux dictionnaires ; chaque zone qui lit un point changé (1 à 8) est
