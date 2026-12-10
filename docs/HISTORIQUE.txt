@@ -3,6 +3,10 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Optimisation » (0.0.8.90 et suivantes) ===
 
+0.0.8.109 — Lumière des trous en « Toujours le jour » : dans un trou ou une grotte il fait sombre peu à peu, et en ressortant la lumière revient (avant : pas d'obscurité dedans, puis nuit noire dehors en plein jour)
+Génération du terrain : version 34 · Menus : version 17.
+Bug signalé par l'utilisateur.
+
 0.0.8.108 — Pierre dans le sac : la pierre (pierre, pierre sombre, calcaire, silex) et les cailloux de taille 4 et plus vont dans le sac en filet ; les cailloux de taille 1 à 3 et les éclats passent entre les mailles
 Génération du terrain : version 34 · Menus : version 17.
 Bug signalé par l'utilisateur.

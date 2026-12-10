@@ -665,7 +665,10 @@ func _update_day(delta: float) -> void:
 	_update_moon()
 	# 0.0.8.99 (optimisation P1) : la lumière seulement si l'heure, le jour, les ombres ou le préchauffage ont changé (jour
 	# figé : plus rien à refaire) ; l'horloge seulement quand sa minute change. Même lumière, même texte.
-	var lit_key := [day_time, day_count, shadow_quality, warm_left <= 0]
+	# 0.0.8.109 (signalé par l'utilisateur : en « Toujours le jour », pas d'obscurité dans un trou, puis nuit noire en
+	# ressortant) : aussi quand l'ouverture au ciel (grotte, trou) ou la lumière de nuit changent ; avant, le jour figé
+	# gardait la lumière du dernier calcul.
+	var lit_key := [day_time, day_count, shadow_quality, warm_left <= 0, snappedf(sky_open, 0.01), night_light]
 	if lit_key != _lit_key:
 		_lit_key = lit_key
 		apply_day_light()
