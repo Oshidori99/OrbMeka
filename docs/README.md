@@ -1,6 +1,26 @@
-# OrbMeka™ — prototype 0.0.8.89
+# OrbMeka™ — prototype 0.0.8.90
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
+
+## 0.0.8.90 — Sol plus léger pour la carte graphique
+Publiée. Génération inchangée (version 34). Chantier d'optimisation, temps 2 (sans sacrifice) : idée G1 (#301) du tableau
+docs/idees/optimisation.md ; le temps 1 (outil de mesure et tableau, #300) est dans cette version aussi.
+- **Sol** (shaders/terrain_surface.gdshader) : on ne calcule plus ce qui ne se voit pas : la terre sous une herbe entière,
+  l'herbe sur la terre nue, la terre et l'herbe sous une couche qui les cache entièrement (sable, argile, boue, gravier,
+  neige, minerais, aiguilles de pin), les taches de Roche-mère ailleurs que sur elle, le relief fin en qualité Performance.
+- **Même image, prouvé** : le sol seul capturé avant et après aux 4 endroits de mesure et devant un tas de chaque matière,
+  en Équilibré et en Performance : 10 images identiques au point près (2 millions de points chacune). Rendu du Web : au
+  plus 23 points sur 2 millions changent d'un niveau sur 255 (arrondi du calcul, invisible).
+- **Gain mesuré** (Radeon 610M, 1920 × 1080, en marchant) : Équilibré de 21,0 à 24,7 images par seconde (carte graphique :
+  46,7 → 39,5 ms par image), Performance de 42,0 à 46,3 (22,9 → 20,7 ms). À l'arrêt, en Équilibré : départ − 8,9 ms,
+  forêt − 8,8, lac − 13,5, rivière − 1,9 ; en Performance : départ − 4, forêt − 2, lac − 2 à − 4, rivière 0. Carte rapide : déjà 60 images par seconde, rien ne change.
+- **Outils** : `.\tools\mesurer.ps1` (une mesure de tout le jeu, rejouable ; résultats dans docs/mesures/), son étape
+  `-Etapes preuve` et tools/compare_images.gd (comparer deux séries d'images point par point).
+
+Tests réussis : optimisation, mesure, perf_guard, quality, web_fixes, menu_style, menu, prototype, history_resume,
+smooth_terrain, terrain_visuals, licences ; tous les tests sur GitHub ([tests]).
+À tester : rien ne doit avoir changé à l'œil (herbe, terre creusée, sable, gravier, neige, pierre) ; sur la Radeon, le
+compteur d'images par seconde en marchant.
 
 ## 0.0.8.89 — Se faire mal : sons et recul
 Publiée. Génération inchangée (version 34). Demandes de l'utilisateur (#291 ortie, #292 sons). Dernière version de la série 0.0.8.

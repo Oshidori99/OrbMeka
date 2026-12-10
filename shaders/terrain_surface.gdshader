@@ -98,64 +98,12 @@ void fragment() {
 	// terre et de l'herbe, que la qualité Performance n'a jamais (les autres détails fins, elle les a de près).
 	float fine_fade = 1.0 - smoothstep(FINE_NEAR, FINE_FAR, length(VERTEX));
 	float earth_fine = simple_look ? 0.0 : fine_fade;
-	if (earth) {
-		float patches = fbm(p*0.31);
-		float clods = fbm_fine(p*7.0, fine_fade);
-		// 0.0.7.23 : qualité Performance : sans les grains, miettes et fibres (détails de quelques centimètres).
-		// 0.0.8.14 : au loin aussi (leur moyenne).
-		float grains = fine_noise(p*110.0, earth_fine);
-		float crumbs = simple_look ? 0.0 : fine_step(0.71, 0.91, p*34.0, earth_fine, 0.0526);
-		vec3 soil = mix(vec3(0.095,0.058,0.031),vec3(0.28,0.174,0.087),clods);
-		soil *= 0.77 + patches*0.47;
-		soil += vec3(0.16,0.125,0.08)*crumbs*0.28;
-		float fibers = (fine_noise(p*vec3(60.0,30.0,25.0), earth_fine)+fine_noise(p*vec3(23.0,30.0,65.0), earth_fine))*0.5;
-		vec3 grass = mix(vec3(0.075,0.125,0.028),vec3(0.27,0.33,0.09),patches);
-		grass = mix(grass,vec3(0.37,0.32,0.14),smoothstep(0.63,0.81,fbm(p*1.8))*0.42);
-		grass *= 0.72 + fibers*0.48 + grains*0.12;
-		float top = smoothstep(0.64,0.94,n.y);
-		// 0.0.7.25 : bord des couches gardé irrégulier même en mode simple (sans lui : bandes droites tous les mètres).
-		float lip = 1.0-smoothstep(0.035,0.14,1.0-fract(p.y+0.002)+(noise3(p*13.0)-0.5)*0.055);
-		float cover = max(top,lip*0.62);
-		// 0.0.5.7 : sol plat plus clair (il paraissait noir sur le Web), proche de la couleur des brins.
-		// 0.0.5.9 : terre posée (bleu du sommet à 0) : nue, sans herbe.
-		// 0.0.5.12 : pas d'herbe sur la pierre (vert du sommet à 0).
-		if (ground_surface) { cover = top * tint.b * tint.g; grass = mix(grass * 1.25, vec3(0.16,0.27,0.06), 0.35) * zone_shade(p.xz); }
-		albedo = mix(soil,grass,cover);
-		float detail_fade = 1.0-smoothstep(8.0,35.0,length(VERTEX));
-		height = mix(clods*0.004+grains*0.0006,fibers*0.0015,cover)*detail_fade;
-		// 0.0.5.12 : pierre sous les 4 m de terre : roche grise, veines sombres, grain fin.
-		if (ground_surface && tint.g < 0.99) {
-			float stone = smoothstep(0.3, 0.7, 1.0 - tint.g);
-			float veins = smoothstep(0.55, 0.8, fbm(p*vec3(2.5,6.0,2.5)));
-			vec3 rock = mix(vec3(0.17,0.165,0.16), vec3(0.36,0.345,0.32), fbm(p*1.4));
-			rock = mix(rock, vec3(0.11,0.105,0.10), veins*0.55);
-			rock *= 0.88 + fine_noise(p*40.0, fine_fade)*0.24;
-			// 0.0.5.18 : Roche-mère (rouge du sommet à 0) : presque noire, teintée de rouge, veines plus rouges.
-			// 0.0.5.26 : pierre sombre (rouge à moitié) : la même pierre, un peu noircie.
-			rock *= 1.0 - 0.42 * smoothstep(0.15, 0.4, 1.0 - tint.r);
-			// 0.0.5.27 : Roche-mère (rouge à 0) : aucune couleur principale, toute la surface en taches irrégulières
-			// et franches, de toutes tailles : noir, gris foncé, gris clair, un peu de bleu et de rouge (motif à nous).
-			float mother_rock = smoothstep(0.6, 0.85, 1.0 - tint.r);
-			vec3 warped = simple_look ? p : p + (vec3(noise3(p*11.0), noise3(p*11.0 + 17.0), noise3(p*11.0 + 41.0)) - 0.5) * 0.3
-				+ (simple_look ? vec3(0.0) : (vec3(noise3(p*29.0 + 5.0), noise3(p*29.0 + 23.0), noise3(p*29.0 + 57.0)) - 0.5) * 0.09);
-			// Deux tailles de taches, couleur tirée au hasard pour chacune : gris clair, gris foncé, noir, bleu, rouge.
-			vec3 fine_cell = floor(warped * 20.0);
-			vec3 chosen_cell = floor(warped * 8.0);
-			if (hash3(fine_cell) > 0.45) { chosen_cell = fine_cell + 7.0; }
-			float pick = hash3(chosen_cell);
-			vec3 deep = vec3(0.012);
-			if (pick > 0.86) { deep = vec3(0.17,0.025,0.022); }
-			else if (pick > 0.72) { deep = vec3(0.025,0.055,0.2); }
-			else if (pick > 0.48) { deep = vec3(0.3,0.3,0.31); }
-			else if (pick > 0.24) { deep = vec3(0.1,0.1,0.11); }
-			rock = mix(rock, deep, mother_rock);
-			albedo = mix(albedo, rock, stone);
-			height = mix(height, (fbm_fine(p*9.0, fine_fade)*0.01 + grains*0.001)*detail_fade, stone);
-		}
-	}
-	// 0.0.5.5 : sable réaliste (couleur du bloc #d8c291) : grains fins, teintes chaudes variées,
-	// rides de vent sur le dessus, quelques grains plus sombres et quelques reflets.
-	bool sand = !earth && tint.r > 0.6 && tint.g > 0.5 && tint.b < tint.g;
+	// 0.0.8.90 (chantier d'optimisation, mesuré : ce shader prend 30 à 69 % de l'image sur un PC bon marché) : on ne calcule
+	// plus ce qui ne se voit pas. Les parts de chaque couche (sable, argile, boue, gravier, neige, minerais, aiguilles) sont
+	// lues d'abord : une couche du dessus qui couvre tout (part de 1) cache entièrement la terre et l'herbe, qui ne sont
+	// alors pas calculées. Même chose plus bas : pas de terre sous une herbe entière, pas d'herbe sur la terre nue, pas
+	// de taches de Roche-mère ailleurs que sur elle. Mélanger avec une part de 0 ou de 1 rend exactement l'autre
+	// couleur : l'image est la même (prouvé point par point : .\tools\mesurer.ps1 -Etapes preuve, tools/compare_images.gd).
 	// Sol plat : sable à l'intérieur d'un bord irrégulier, fondu sur 30 cm avec l'herbe.
 	float beach = 0.0;
 	// 0.0.5.9 : sable posé sur le terrain lisse (alpha du sommet à 0).
@@ -167,6 +115,100 @@ void fragment() {
 		// 0.0.5.10 : la terre posée (bleu à 0) reste de la terre, même sur la plage.
 		beach = max(beach, (1.0 - smoothstep(sand_radius - 0.3, sand_radius, edge)) * tint.b);
 	}
+	// 0.0.5.20 : argile (UV.x) et boue (UV.y) du terrain lisse. 0.0.6 : neige (UV2.x), gravier (UV2.y).
+	float clay = clamp(UV.x, 0.0, 1.0);
+	float mud = clamp(UV.y, 0.0, 1.0);
+	float snow = clamp(UV2.x, 0.0, 1.0);
+	float gravel = clamp(UV2.y, 0.0, 1.0);
+	float gravel_fade = simple_look ? 0.0 : 1.0-smoothstep(8.0,30.0,length(VERTEX));
+	vec3 ore = clamp(ore_share, 0.0, 1.0);
+	int kind = int(kind_value + 0.5);
+	if (kind == 1) { ore.x = 1.0; }
+	if (kind == 2) { ore.z = 1.0; }
+	float litter = clamp(litter_share, 0.0, 1.0);
+	// Une couche du dessus couvre tout (le gravier vu de loin garde le relief du dessous : pas pour lui ; la neige ne
+	// couvre tout que sur un sol peu penché).
+	bool hidden = (ground_surface && beach == 1.0) || clay >= 1.0 || mud >= 1.0 || (gravel >= 1.0 && (gravel_fade > 0.0 || simple_look))
+		|| (snow >= 1.0 && n.y >= 0.7) || ore.x >= 1.0 || ore.y >= 1.0 || ore.z >= 1.0 || litter >= 1.0;
+	if (earth && !hidden) {
+		float patches = fbm(p*0.31);
+		// 0.0.7.23 : qualité Performance : sans les grains, miettes et fibres (détails de quelques centimètres).
+		// 0.0.8.14 : au loin aussi (leur moyenne).
+		float grains = fine_noise(p*110.0, earth_fine);
+		float top = smoothstep(0.64,0.94,n.y);
+		float cover;
+		if (ground_surface) {
+			// 0.0.5.9 : terre posée (bleu du sommet à 0) : nue, sans herbe.
+			// 0.0.5.12 : pas d'herbe sur la pierre (vert du sommet à 0).
+			cover = top * tint.b * tint.g;
+		} else {
+			// 0.0.7.25 : bord des couches gardé irrégulier même en mode simple (sans lui : bandes droites tous les mètres).
+			float lip = 1.0-smoothstep(0.035,0.14,1.0-fract(p.y+0.002)+(noise3(p*13.0)-0.5)*0.055);
+			cover = max(top,lip*0.62);
+		}
+		// 0.0.5.12 : pierre sous les 4 m de terre (vert du sommet) : part de roche.
+		float stone = (ground_surface && tint.g < 0.99) ? smoothstep(0.3, 0.7, 1.0 - tint.g) : 0.0;
+		float detail_fade = 1.0-smoothstep(8.0,35.0,length(VERTEX));
+		if (stone < 1.0) {
+			// La terre : seulement là où l'herbe ne la couvre pas entièrement.
+			float clods = 0.0;
+			vec3 soil = vec3(0.0);
+			if (cover != 1.0) {
+				clods = fbm_fine(p*7.0, fine_fade);
+				float crumbs = simple_look ? 0.0 : fine_step(0.71, 0.91, p*34.0, earth_fine, 0.0526);
+				soil = mix(vec3(0.095,0.058,0.031),vec3(0.28,0.174,0.087),clods);
+				soil *= 0.77 + patches*0.47;
+				soil += vec3(0.16,0.125,0.08)*crumbs*0.28;
+			}
+			// L'herbe : seulement là où il y en a.
+			float fibers = 0.0;
+			vec3 grass = vec3(0.0);
+			if (cover != 0.0) {
+				fibers = (fine_noise(p*vec3(60.0,30.0,25.0), earth_fine)+fine_noise(p*vec3(23.0,30.0,65.0), earth_fine))*0.5;
+				grass = mix(vec3(0.075,0.125,0.028),vec3(0.27,0.33,0.09),patches);
+				grass = mix(grass,vec3(0.37,0.32,0.14),smoothstep(0.63,0.81,fbm(p*1.8))*0.42);
+				grass *= 0.72 + fibers*0.48 + grains*0.12;
+				// 0.0.5.7 : sol plat plus clair (il paraissait noir sur le Web), proche de la couleur des brins.
+				if (ground_surface) { grass = mix(grass * 1.25, vec3(0.16,0.27,0.06), 0.35) * zone_shade(p.xz); }
+			}
+			albedo = mix(soil,grass,cover);
+			height = mix(clods*0.004+grains*0.0006,fibers*0.0015,cover)*detail_fade;
+		}
+		// 0.0.5.12 : roche grise, veines sombres, grain fin.
+		if (stone > 0.0) {
+			float veins = smoothstep(0.55, 0.8, fbm(p*vec3(2.5,6.0,2.5)));
+			vec3 rock = mix(vec3(0.17,0.165,0.16), vec3(0.36,0.345,0.32), fbm(p*1.4));
+			rock = mix(rock, vec3(0.11,0.105,0.10), veins*0.55);
+			rock *= 0.88 + fine_noise(p*40.0, fine_fade)*0.24;
+			// 0.0.5.18 : Roche-mère (rouge du sommet à 0) : presque noire, teintée de rouge, veines plus rouges.
+			// 0.0.5.26 : pierre sombre (rouge à moitié) : la même pierre, un peu noircie.
+			rock *= 1.0 - 0.42 * smoothstep(0.15, 0.4, 1.0 - tint.r);
+			// 0.0.5.27 : Roche-mère (rouge à 0) : aucune couleur principale, toute la surface en taches irrégulières
+			// et franches, de toutes tailles : noir, gris foncé, gris clair, un peu de bleu et de rouge (motif à nous).
+			float mother_rock = smoothstep(0.6, 0.85, 1.0 - tint.r);
+			if (mother_rock > 0.0) {
+				vec3 warped = simple_look ? p : p + (vec3(noise3(p*11.0), noise3(p*11.0 + 17.0), noise3(p*11.0 + 41.0)) - 0.5) * 0.3
+					+ (simple_look ? vec3(0.0) : (vec3(noise3(p*29.0 + 5.0), noise3(p*29.0 + 23.0), noise3(p*29.0 + 57.0)) - 0.5) * 0.09);
+				// Deux tailles de taches, couleur tirée au hasard pour chacune : gris clair, gris foncé, noir, bleu, rouge.
+				vec3 fine_cell = floor(warped * 20.0);
+				vec3 chosen_cell = floor(warped * 8.0);
+				if (hash3(fine_cell) > 0.45) { chosen_cell = fine_cell + 7.0; }
+				float pick = hash3(chosen_cell);
+				vec3 deep = vec3(0.012);
+				if (pick > 0.86) { deep = vec3(0.17,0.025,0.022); }
+				else if (pick > 0.72) { deep = vec3(0.025,0.055,0.2); }
+				else if (pick > 0.48) { deep = vec3(0.3,0.3,0.31); }
+				else if (pick > 0.24) { deep = vec3(0.1,0.1,0.11); }
+				rock = mix(rock, deep, mother_rock);
+			}
+			albedo = mix(albedo, rock, stone);
+			// Le relief fin ne sert pas en qualité Performance (0.0.7.23).
+			if (!simple_look) { height = mix(height, (fbm_fine(p*9.0, fine_fade)*0.01 + grains*0.001)*detail_fade, stone); }
+		}
+	}
+	// 0.0.5.5 : sable réaliste (couleur du bloc #d8c291) : grains fins, teintes chaudes variées,
+	// rides de vent sur le dessus, quelques grains plus sombres et quelques reflets.
+	bool sand = !earth && tint.r > 0.6 && tint.g > 0.5 && tint.b < tint.g;
 	vec3 grass_albedo = albedo;
 	float grass_height = height;
 	if (sand || beach > 0.0) {
@@ -194,8 +236,6 @@ void fragment() {
 	// 0.0.5.20 : argile (UV.x) et boue (UV.y) du terrain lisse ; 0.0.5.21 : argile grise (comme en vrai), grain fin, lits clairs ;
 	// 0.0.5.22 : boue plus liquide : mate et gorgée d'eau, avec de petites flaques (eau en surface, seules un peu
 	// brillantes), coulures lisses ; plus du tout « vernie ».
-	float clay = clamp(UV.x, 0.0, 1.0);
-	float mud = clamp(UV.y, 0.0, 1.0);
 	float puddle = 0.0;
 	float clay_wet = 0.0;
 	if (clay + mud > 0.01) {
@@ -211,16 +251,15 @@ void fragment() {
 		mud_color = mix(mud_color, vec3(0.05,0.045,0.04), puddle * 0.8);
 		albedo = mix(albedo, clay_color, clay);
 		albedo = mix(albedo, mud_color, mud);
-		// Coulures lisses (boue molle), plates dans les flaques.
-		height = mix(height, fbm(p*vec3(1.5,4.0,1.5))*0.012, mud) * (1.0 - puddle);
-		height = mix(height, fbm(p*0.8)*0.006, clay);
+		// Coulures lisses (boue molle), plates dans les flaques. 0.0.8.90 : pas en qualité Performance (sans relief fin).
+		if (!simple_look) {
+			height = mix(height, fbm(p*vec3(1.5,4.0,1.5))*0.012, mud) * (1.0 - puddle);
+			height = mix(height, fbm(p*0.8)*0.006, clay);
+		}
 	}
 	// 0.0.6 : neige (UV2.x) : blanche un peu bleutée dans les creux, congères douces, quelques paillettes ;
 	// gravier (UV2.y) : petits cailloux arrondis de teintes variées, joints sombres entre eux.
-	float snow = clamp(UV2.x, 0.0, 1.0);
-	float gravel = clamp(UV2.y, 0.0, 1.0);
 	float sparkle = 0.0;
-	float gravel_fade = simple_look ? 0.0 : 1.0-smoothstep(8.0,30.0,length(VERTEX));
 	// Cailloux dessinés seulement de près (calcul plus lourd) ; au loin, une teinte unie.
 	if (gravel > 0.01 && gravel_fade <= 0.0) {
 		albedo = mix(albedo, vec3(0.29,0.27,0.24), gravel);
@@ -267,10 +306,6 @@ void fragment() {
 		height = mix(height, drifts * 0.004 * (1.0 - smoothstep(10.0, 40.0, length(VERTEX))), hold);
 		snow = hold;
 	}
-	vec3 ore = clamp(ore_share, 0.0, 1.0);
-	int kind = int(kind_value + 0.5);
-	if (kind == 1) { ore.x = 1.0; }
-	if (kind == 2) { ore.z = 1.0; }
 	float coal_glint = 0.0;
 	float flint_gloss = 0.0;
 	if (ore.x > 0.01) {
@@ -279,7 +314,7 @@ void fragment() {
 		lime *= 0.9 + fine_noise(p * 90.0, fine_fade) * 0.14;
 		lime = mix(lime, vec3(0.45, 0.43, 0.39), fine_step(0.82, 0.95, p * 26.0, fine_fade, 0.0146) * 0.5);
 		albedo = mix(albedo, lime, ore.x);
-		height = mix(height, fine_noise(p * 60.0, fine_fade) * 0.004, ore.x);
+		if (!simple_look) { height = mix(height, fine_noise(p * 60.0, fine_fade) * 0.004, ore.x); }
 	}
 	if (ore.y > 0.01) {
 		// Charbon : noir mat en couches, quelques éclats légèrement brillants.
@@ -297,10 +332,9 @@ void fragment() {
 		vec3 chalk = mix(vec3(0.74, 0.73, 0.68), vec3(0.86, 0.85, 0.8), fine_noise(p * 40.0, fine_fade));
 		albedo = mix(albedo, mix(core, chalk, crust), ore.z);
 		flint_gloss = ore.z * (1.0 - crust);
-		height = mix(height, crust * fine_noise(p * 50.0, fine_fade) * 0.004, ore.z);
+		if (!simple_look) { height = mix(height, crust * fine_noise(p * 50.0, fine_fade) * 0.004, ore.z); }
 	}
 	// 0.0.6.15 : litière d'aiguilles sous les pins : brun-orangé, fines aiguilles couchées en tous sens, taches plus sombres.
-	float litter = clamp(litter_share, 0.0, 1.0);
 	if (litter > 0.01) {
 		// 0.0.8.14 : aiguilles de quelques centimètres : leur part moyenne au loin (0,22).
 		float streaks = 0.2203;

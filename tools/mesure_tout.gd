@@ -345,6 +345,9 @@ func _run() -> void:
 	# Les images à comparer : seulement si l'étape est demandée (ETAPES=images).
 	if "images" in wanted:
 		await _stage("images", _images)
+	# La preuve « même image » d'une optimisation du sol : seulement si demandée (ETAPES=preuve).
+	if "preuve" in wanted:
+		await _stage("preuve", _proof)
 	await _finish()
 
 # Une étape : lancée à part et attendue (15 min au plus) ; si elle plante (erreur de script : plus aucune image attendue
@@ -779,6 +782,81 @@ func _shot(effect: String) -> Image:
 		hint.modulate.a = 0.0
 	if not effect.is_empty():
 		Diagnostic.set_effect(world, effect, false)
+	await _wait(16)
+	var shot: Image = root.get_texture().get_image()
+	Diagnostic.restore_all(world)
+	if is_instance_valid(hint):
+		hint.modulate.a = 1.0
+	await _wait(4)
+	if shot == null or shot.is_empty():
+		return null
+	shot.convert(Image.FORMAT_RGB8)
+	return shot
+
+# Preuve (seulement si demandée, ETAPES=preuve ; 0.0.8.90) : le sol seul (tout le reste caché), enregistré sans perte
+# (.png) aux 4 endroits, puis au départ avec un tas de chaque matière posé devant soi et un trou (terre posée, pierre,
+# Roche-mère, sable, argile, boue, neige, gravier, calcaire, charbon, silex, aiguilles : toutes les parties du shader du
+# sol). Lancée avant puis après un changement du shader (DOSSIER_IMAGES : un dossier pour chaque), les deux dossiers se
+# comparent point par point avec tools/compare_images.gd : « même image » se prouve au lieu de se juger à l'œil.
+func _proof() -> void:
+	var folder := _env("DOSSIER_IMAGES", ProjectSettings.globalize_path("res://docs/mesures/images/preuve"))
+	DirAccess.make_dir_recursive_absolute(folder)
+	report("preuve.dossier", folder)
+	cap = limit
+	var saved := 0
+	# Le joueur ne bouge plus (au lac il flottait : la vue changeait d'une fois à l'autre).
+	world.player.set_physics_process(false)
+	for spot in Diagnostic.SPOTS:
+		if not Diagnostic.go_to_spot(world, spot):
+			continue
+		await _wait_built()
+		var shot: Image = await _ground_shot()
+		if shot != null and shot.save_png("%s/%s_sol.png" % [folder, spot]) == OK:
+			saved += 1
+	if Diagnostic.go_to_spot(world, "depart"):
+		await _wait_built()
+		_proof_piles()
+		world.player.camera.rotation.x = -0.5
+		# La matière posée finit de tomber (sable, terre) avant l'image.
+		await _wait(240)
+		await _wait_built()
+		var piles: Image = await _ground_shot()
+		if piles != null and piles.save_png("%s/matieres_sol.png" % folder) == OK:
+			saved += 1
+	world.player.set_physics_process(true)
+	report("preuve.images", saved)
+
+# Un tas de chaque matière (1 m de côté, 1,5 m de haut) sur deux rangs devant le joueur, et un trou de 1,5 m.
+func _proof_piles() -> void:
+	var terrain = world.terrain
+	var player: CharacterBody3D = world.player
+	var forward := -player.global_transform.basis.z
+	forward.y = 0.0
+	forward = forward.normalized()
+	var right := forward.cross(Vector3.UP)
+	var kinds := [terrain.DIRT, terrain.STONE, terrain.DARK_STONE, terrain.MOTHER_ROCK, terrain.SAND, terrain.CLAY, terrain.MUD,
+		terrain.SNOW, terrain.GRAVEL, terrain.LIMESTONE, terrain.COAL, terrain.FLINT, terrain.NEEDLES, -1]
+	var updates := {}
+	for index in range(kinds.size()):
+		var at: Vector3 = player.global_position + forward * (3.0 + (index / 7) * 2.5) + right * ((index % 7) - 3) * 1.5
+		var base: Vector3i = terrain.point_of(Vector3(at.x, terrain.height_at(at.x, at.z), at.z))
+		for dx in range(2):
+			for dz in range(2):
+				for dy in range(4):
+					if int(kinds[index]) < 0:
+						updates[base + Vector3i(dx, -dy, dz)] = [terrain.DUG, -1]
+					else:
+						updates[base + Vector3i(dx, dy, dz)] = [terrain.ADDED, kinds[index]]
+	world._apply_terrain(updates)
+
+# Le sol seul : toutes les autres sortes cachées (elles bougent : herbe, eau), sans l'interface ; tout est remis ensuite.
+func _ground_shot() -> Image:
+	for sort in Diagnostic.SORTS:
+		if sort != "terrain":
+			Diagnostic.show_sort(world, sort, false)
+	var hint: Control = app.click_hint
+	if is_instance_valid(hint):
+		hint.modulate.a = 0.0
 	await _wait(16)
 	var shot: Image = root.get_texture().get_image()
 	Diagnostic.restore_all(world)

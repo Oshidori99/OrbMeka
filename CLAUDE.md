@@ -147,12 +147,16 @@ L'utilisateur peut lancer Claude Code dans le cloud depuis son téléphone, sur 
      (docs/idees/optimisation.md) : une ligne par idée (coût mesuré, gain espéré, « pure » ou « sacrifice » avec image
      avant/après, risque, modèle + effort). L'utilisateur coche ce qu'il préfère ; le plan par effort se fait ensuite.
      **Fait le 09.12.2026** (issue #300) : outil `.\tools\mesurer.ps1` (`-Carte 1` : la Radeon 610M, le « PC bon
-     marché » ; résultats dans docs/mesures/), tableau rempli. **Reste : l'utilisateur coche** ; pas de plan avant.
+     marché » ; résultats dans docs/mesures/), tableau rempli. **Choix de l'utilisateur (10.12.2026)**, un lot = une
+     version : G1 sol (#301, 0.0.8.90, fait), S1 modèles relus (#302), S2 arbre coupé (#303), S3 creuser et poser
+     (#304), F2 herbe (#305), F1 grottes (#306) : Fable, effort élevé ; S6 sons prêts d'avance (#307) : Opus, effort
+     faible. « Vas-y » avant chaque lot.
   2. **Optimisation pure** (sans rien perdre ni changer) : un lot = une version, on remesure après chaque lot (gain réel
      à côté du gain prévu) ; test « même graine = même monde » avant/après. Le vieux code (terrain, arbres, eau,
      lointain) aussi, sans limite de temps.
   3. **Sacrifices et améliorations choisis** : de préférence en réglages (Performance / Équilibré / Beauté) ; une
-     génération qui change = un nouveau numéro.
+     génération qui change = un nouveau numéro. Demandé le 10.12.2026 (plan à valider, rien de codé) : anticrénelage
+     à plus de 2 niveaux, résolution 3D à plus de 3 choix, nouvelle qualité « Magnifique » au-dessus de Beauté.
   L'outil et le tableau doivent resservir à la fin de la 0.0.9 (les idées non retenues y restent).
 - **Questions en attente** : la Femme porte un pantalon (faite à partir de la fille de 14 ans, 0.0.8.87) : robe ou pas ?
   Les sons de la 0.0.8.89 (piqûre, se faire mal, outil et sac qui cassent) restent à écouter et juger.

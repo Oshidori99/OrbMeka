@@ -52,6 +52,10 @@ func _run() -> void:
 	# --- Shader du sol : détails fins remplacés par leur moyenne au loin ---
 	var shader_text := FileAccess.get_file_as_string("res://shaders/terrain_surface.gdshader")
 	check(shader_text.contains("const float FINE_NEAR = 14.0;") and shader_text.contains("fine_step(0.71, 0.91, p*34.0, earth_fine, 0.0526)") and shader_text.contains("float earth_fine = simple_look ? 0.0 : fine_fade;"), "ground shader: fine details averaged beyond 14 to 24 m (Performance unchanged up close)")
+	# 0.0.8.90 (chantier d'optimisation, G1) : le sol ne calcule plus ce qui ne se voit pas : couche du dessus entière,
+	# terre sous une herbe entière, herbe sur la terre nue, taches de Roche-mère ailleurs. Égalités strictes (à 0 ou à 1) :
+	# avec l'anticrénelage, une part peut dépasser 1 au bord d'un triangle, et l'image doit rester la même au point près.
+	check(shader_text.contains("if (earth && !hidden) {") and shader_text.contains("beach == 1.0") and shader_text.contains("if (cover != 1.0) {") and shader_text.contains("if (cover != 0.0) {") and shader_text.contains("if (mother_rock > 0.0) {") and shader_text.contains("if (stone < 1.0) {"), "ground shader skips what cannot be seen, with strict tests")
 	# --- Fils de calcul : colonne oubliée une fois calculée ---
 	var terrain := SmoothTerrain.new()
 	terrain.setup(78, WorldScript.flat_spots(), Generation.defaults(), false)

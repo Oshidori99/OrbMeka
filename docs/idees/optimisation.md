@@ -4,6 +4,10 @@ Chantier d'optimisation (0.0.8.90 et suivantes, avant la série 0.0.9 — Animau
 fait le 09.12.2026 sur la 0.0.8.89 : rien ne change dans le jeu. Il resservira à la fin de la 0.0.9 (les idées non
 retenues y restent). Suivi : issue #300 « Optimisation, temps 1 : mesurer ce qui coûte cher ».
 
+**Choix du 10.12.2026** (cases cochées) : G1 (#301, 0.0.8.90), S1 (#302), S2 (#303), S3 (#304), F2 (#305), F1 (#306),
+S6 (#307), un lot par version. Sacrifices demandés pour la suite (temps 3) : anticrénelage à plus de 2 niveaux,
+résolution 3D à plus de 3 choix, qualité « Magnifique » au-dessus de Beauté.
+
 ## 1. Comment s'en servir
 
 1. Lire le résumé (partie 2), puis les idées (partie 3) et les images (partie 4).
@@ -134,7 +138,7 @@ Sur la carte rapide il n'y a rien à gagner ici (déjà 60 ips). Ensemble (estim
 
 | Choix | N° | Idée | Coût mesuré | Gain espéré | Gain réel | Type | Risque | Modèle, effort |
 |---|---|---|---|---|---|---|---|---|
-| [ ] | **G1** ★★★ | Sol : ne plus calculer ce qui ne se voit pas (la terre sous l'herbe, l'herbe sous la terre posée, les taches de Roche-mère ailleurs que sur elle) | Sol : 16 à 42 ms sur 40 à 61 (Équilibré), 7 à 19 sur 22 à 30 (Performance) | − 4 à − 10 ms (Équilibré), − 2 à − 5 ms (Performance) | | pure | faible : images comparées point par point | Fable, élevé |
+| [x] | **G1** ★★★ | Sol : ne plus calculer ce qui ne se voit pas (la terre sous l'herbe, l'herbe sous la terre posée, les taches de Roche-mère ailleurs que sur elle) | Sol : 16 à 42 ms sur 40 à 61 (Équilibré), 7 à 19 sur 22 à 30 (Performance) | − 4 à − 10 ms (Équilibré), − 2 à − 5 ms (Performance) | **0.0.8.90** : − 2 à − 13,5 ms (Équilibré : 21 → 25 ips en marchant), 0 à − 4 ms (Performance : 42 → 46 ips) ; image identique au point près | pure | faible : images comparées point par point | Fable, élevé |
 | [ ] | **G2** ★★ | Sol : le grain lu dans une petite image, au lieu d'être calculé pour chaque point | comme G1 | − 6 à − 15 ms (Équilibré), − 3 à − 5 ms (Performance), en plus de G1 ; l'essai le dira | | sacrifice : le dessin du grain change un peu (mêmes couleurs) ; image à faire avec l'essai | moyen (aspect, Web) | Fable, élevé |
 | [ ] | **G3** ★★ | Anticrénelage : un choix « Léger » en plus de Oui / Non ; la qualité Équilibré le prendrait | celui d'aujourd'hui : 4 à 10 ms (Équilibré) | − 2 à − 8 ms (mesuré) | | sacrifice : images 4.1 | faible | Opus, moyen |
 | [ ] | **G4** ★★ | Résolution 3D à 75 %, agrandie nette, pour la qualité Performance | — | − 4,5 à − 7 ms (mesuré) : 42 → environ 52 ips | | sacrifice : images 4.2 | faible | Opus, moyen |
@@ -146,11 +150,11 @@ Sur la carte rapide il n'y a rien à gagner ici (déjà 60 ips). Ensemble (estim
 
 | Choix | N° | Idée | Coût mesuré | Gain espéré | Gain réel | Type | Risque | Modèle, effort |
 |---|---|---|---|---|---|---|---|---|
-| [ ] | **S1** ★★★ | Ne plus relire les modèles dans la carte graphique (rochers, arbres coupés, outils, feu, icônes) : en garder une copie | par relecture : 1 ms (rapide), 25 à 60 ms (Radeon). Rocher d'une nouvelle forme : 27 à 52 ms ; ouverture d'un monde : + 0,2 à + 0,7 s | ces à-coups disparaissent sur PC bon marché | | pure | moyen : un peu de mémoire en plus (à mesurer) | Fable, élevé |
-| [ ] | **S2** ★★★ | Arbre coupé : la coupe et la pose sans à-coup | coupe : 27 ms (rapide), 49 à 87 ms (Radeon). Pose : une image de 144 à 201 ms (sonder le sol 70, plier 40, ligne d'appui 25) | coupe sous 15 ms ; pose étalée, aucune image de plus de 33 ms | | pure (même pose au millimètre) | moyen : physique des arbres (tests de gravité) | Fable, élevé |
-| [ ] | **S3** ★★★ | Creuser et poser : enlever les calculs faits en double (herbe, cailloux, valeurs jetées, double passage en Survie) | 10 à 11 ms par geste (surfaces 8, herbe 1,5, cailloux 0,6), puis 3 à 5 ms de chute et d'eau aux images suivantes | environ 8 ms | | pure | moyen : terrain, gravité | Fable, élevé |
+| [x] | **S1** ★★★ | Ne plus relire les modèles dans la carte graphique (rochers, arbres coupés, outils, feu, icônes) : en garder une copie | par relecture : 1 ms (rapide), 25 à 60 ms (Radeon). Rocher d'une nouvelle forme : 27 à 52 ms ; ouverture d'un monde : + 0,2 à + 0,7 s | ces à-coups disparaissent sur PC bon marché | | pure | moyen : un peu de mémoire en plus (à mesurer) | Fable, élevé |
+| [x] | **S2** ★★★ | Arbre coupé : la coupe et la pose sans à-coup | coupe : 27 ms (rapide), 49 à 87 ms (Radeon). Pose : une image de 144 à 201 ms (sonder le sol 70, plier 40, ligne d'appui 25) | coupe sous 15 ms ; pose étalée, aucune image de plus de 33 ms | | pure (même pose au millimètre) | moyen : physique des arbres (tests de gravité) | Fable, élevé |
+| [x] | **S3** ★★★ | Creuser et poser : enlever les calculs faits en double (herbe, cailloux, valeurs jetées, double passage en Survie) | 10 à 11 ms par geste (surfaces 8, herbe 1,5, cailloux 0,6), puis 3 à 5 ms de chute et d'eau aux images suivantes | environ 8 ms | | pure | moyen : terrain, gravité | Fable, élevé |
 | [ ] | **S9** ★ | Creuser et poser : ne refaire que le morceau de zone touché (suite de S3) | les 8 ms de surfaces | environ 4 ms par geste | | pure | élevé : cœur du terrain | Fable, max |
-| [ ] | **S6** ★★★ | Sons prêts d'avance : 10 sons sont encore fabriqués par le jeu la première fois qu'ils jouent (saut, refus, ranger, tailler, creuser le sable ou le gravier…) | 69 à 82 ms mesurés (creuser le sable) ; 10 à 70 ms pour les autres, selon leur durée (estimé) ; un son en fichiers : 5 ms | plus d'arrêt | | pure (mêmes sons) | faible | Opus, faible |
+| [x] | **S6** ★★★ | Sons prêts d'avance : 10 sons sont encore fabriqués par le jeu la première fois qu'ils jouent (saut, refus, ranger, tailler, creuser le sable ou le gravier…) | 69 à 82 ms mesurés (creuser le sable) ; 10 à 70 ms pour les autres, selon leur durée (estimé) ; un son en fichiers : 5 ms | plus d'arrêt | | pure (mêmes sons) | faible | Opus, faible |
 | [ ] | **S4** ★★ | Carnet de route et inventaire prêts d'avance, derrière l'écran de chargement | carnet, 1re ouverture : 61 ms (rapide), 71 à 106 ms (Radeon) ; inventaire, 1re : + 19 à + 34 ms | comme les ouvertures suivantes (5 ms) | | pure | faible | Opus, faible |
 | [ ] | **S5** ★★ | Fabrication et pause : le fond flou sans relire l'écran | à chaque ouverture : + 23 ms (rapide), + 49 à + 80 ms (Radeon) | plus d'image ratée | | pure si le flou reste le même (à comparer) | faible | Opus, moyen |
 | [ ] | **S7** ★★ | Changer de colonne (tous les 8 m) : étaler ce qui se fait d'un coup | carte rapide : 44 images sur 2 279 dépassent 17 ms (la pire : 31 ms) ; tâches de 4 à 11 ms d'un coup | plus d'image ratée en marchant | | pure | moyen | Fable, moyen |
@@ -160,8 +164,8 @@ Sur la carte rapide il n'y a rien à gagner ici (déjà 60 ips). Ensemble (estim
 
 | Choix | N° | Idée | Coût mesuré | Gain espéré | Gain réel | Type | Risque | Modèle, effort |
 |---|---|---|---|---|---|---|---|---|
-| [ ] | **F1** ★★★ | Grottes calculées par les fils de calcul, comme le reste du terrain | 1,5 ms par image en marchant ; file jamais vidée (105 zones en attente) ; à l'arrêt, 3 à 9 s pour finir | − 1,5 ms par image ; grottes et leurs ombres prêtes plus tôt | | pure | moyen : fils de calcul | Fable, élevé |
-| [ ] | **F2** ★★★ | Herbe : ne plus tout recalculer pour chaque dalle | 0,67 ms par image en marchant (1,7 en vol) ; 0,5 à 0,86 s à l'ouverture d'un monde. En Beauté : 1,5 ms par image, 3,8 s à l'ouverture | 2 à 3 fois moins | | pure (même herbe au brin près) | moyen | Fable, élevé |
+| [x] | **F1** ★★★ | Grottes calculées par les fils de calcul, comme le reste du terrain | 1,5 ms par image en marchant ; file jamais vidée (105 zones en attente) ; à l'arrêt, 3 à 9 s pour finir | − 1,5 ms par image ; grottes et leurs ombres prêtes plus tôt | | pure | moyen : fils de calcul | Fable, élevé |
+| [x] | **F2** ★★★ | Herbe : ne plus tout recalculer pour chaque dalle | 0,67 ms par image en marchant (1,7 en vol) ; 0,5 à 0,86 s à l'ouverture d'un monde. En Beauté : 1,5 ms par image, 3,8 s à l'ouverture | 2 à 3 fois moins | | pure (même herbe au brin près) | moyen | Fable, élevé |
 | [ ] | **F3** ★★ | Listes de la graine (cailloux, rochers, arbres, plantes) gardées au lieu d'être recalculées | 0,2 ms par image ; 0,3 s à l'ouverture (1,2 s en Beauté) | 2 fois moins | | pure | faible | Fable, moyen |
 | [ ] | **F9** ★ | Arbres : formes de collision partagées | jusqu'à 7 ms d'un coup ; 0,2 s à l'ouverture (0,35 s en Beauté) | 2 fois moins | | pure | faible | Fable, moyen |
 | [ ] | **F4** ★ | Terrain : hauteurs et petits calculs refaits plusieurs fois | environ 0,3 s à l'ouverture (pas mesuré à part) | à mesurer | | pure | moyen | Fable, moyen |
@@ -290,6 +294,14 @@ vaut bien exactement 1 sur le sol naturel (couleurs des sommets) — sinon un se
 sur 255 ; que la carte graphique saute vraiment ces calculs (mesure `endroits` : `cout_terrain`, `gain_sol_uni`) ; le
 rendu Web. Preuve : étape `images` avant et après, comparées point par point. Le shader du lointain
 (`far_terrain.gdshader`) : même relecture, petit gain (`cout_lointain` : moins de 1 ms).
+
+**Fait en 0.0.8.90 (#301).** En plus : une couche du dessus entière (sable, argile, boue, gravier, neige, minerais,
+aiguilles) cache la terre et l'herbe, qui ne sont plus calculées. Les tests sont des égalités strictes (`cover != 1.0`,
+`beach == 1.0`) : avec l'anticrénelage, une part dépasse 1 au bord d'un triangle et l'ancien calcul y mélangeait encore
+les deux couleurs (avec `>=`, quelques centaines de points changeaient). Sur le sol naturel, `cover` vaut bien exactement
+1 (le gain est là). Preuve : `-Etapes preuve` avant et après, `tools/compare_images.gd` : 0 point différent sur
+10 images ; rendu Web : au plus 23 points d'un niveau sur 255. Reste pour G2 : le coût du sol qui se voit vraiment
+(`cout_terrain` : 14 à 28 ms en Équilibré, 8 à 15 en Performance).
 
 **G2 — Sol : le grain lu dans une image.** Même shader : `hash3` (un calcul) remplacé par une petite image de bruit qui
 se répète : une lecture au lieu de 8 calculs par bruit. Le dessin exact du grain change, pas les couleurs ni la taille
