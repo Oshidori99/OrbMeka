@@ -104,6 +104,21 @@ apport-optimisation-0.0.8.14.md) :
 tools/mesure_gpu.gd : temps de la carte graphique à 4 endroits (départ, forêt, lac, rivière), mesures par paires (avec, sans,
 avec) ; QUALITE, ECHELLE, SORTES (cacher), EFFETS (couper), APPLIQUER (réglages à essayer). --gpu-index 1 : la Radeon 610M.
 tools/mesure_memoire.gd : tours du monde en vol, mémoire, objets, orphelins et tailles des listes du monde.
+Chantier d'optimisation (après 0.0.8.89, tableau des idées : docs/idees/optimisation.md) :
+tools/mesurer.ps1 lance tools/mesure_tout.gd : UNE mesure de tout le jeu, toujours le même monde et le même trajet (accueil,
+ouverture à froid et à chaud, trajet départ → forêt → lac, vol, 4 endroits où chaque sorte de chose et chaque effet est caché
+à tour de rôle, calcul du jeu tâche par tâche et script par script, actions : inventaire, fabrication, carte, carnet,
+sauvegarde, creuser, poser, couper). Résultat : docs/mesures/<version>_<carte>_<rendu>_<qualité>.txt, des lignes « clé =
+nombre » ; -Comparer a.txt,b.txt : les écarts ; -Carte 1 : la Radeon 610M (PC bon marché) ; -Rendu web : rendu Compatibility.
+-Etapes images : seulement les images à comparer à l'œil (la même vue avec chaque réglage plus léger, aujourd'hui en haut,
+le réglage en bas) dans docs/mesures/images/ (pas envoyé sur GitHub ; celles qu'on garde : docs/idees/images/optimisation/) ;
+quelques étapes seulement : résultat rangé à part (« _partiel »), jamais à la place du résultat complet.
+-Etapes preuve (0.0.8.90) : le sol seul, sans perte (.png), aux 4 endroits et devant un tas de chaque matière ; lancée
+avant puis après un changement du shader du sol (DOSSIER_IMAGES : un dossier pour chaque), tools/compare_images.gd compare
+les deux dossiers point par point (AVANT, APRES) : « même image » se prouve.
+Jamais pendant que le jeu tourne ni pendant les tests (même verrou que tests/run_all.ps1). Le chronomètre du monde
+(world.gd _process_measured, une ligne par tâche, et des parts plus fines : grottes, herbe, geste_…, coupe_…, pose_…) doit
+suivre _process : tests/mesure_test.gd le vérifie.
 scripts/diagnostic.gd : sortes de choses dessinées (terrain, herbe, lointain, eau, arbres…), effets (ciel, brume, ombres…) et
 réglages à essayer, endroits de mesure ; scripts/web_diagnostic.gd : la même chose sur le Web (console de Chrome,
 window.orbmeka). scripts/quality_hint.gd : propose une fois la qualité Performance sur un PC trop lent (menus.json).

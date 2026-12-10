@@ -1,6 +1,12 @@
 ORBMEKA — HISTORIQUE DES VERSIONS
 Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
+=== Thème « Optimisation » (0.0.8.90 et suivantes) ===
+
+0.0.8.90 — Sol plus léger pour la carte graphique : le sol ne calcule plus ce qui ne se voit pas (la terre sous l'herbe, l'herbe sous le sable, la neige, le gravier ou les aiguilles, les taches de Roche-mère ailleurs que sur elle) ; image identique au point près ; sur un PC bon marché, 1,5 à 5 ms de moins par image en qualité Performance ; nouvel outil de mesure du jeu et tableau des idées d'optimisation
+Génération du terrain : version 34 · Menus : version 17.
+Chantier d'optimisation, idée G1 (#301) ; outil et tableau : #300.
+
 === Thème « Fabrication et survie » (0.0.8) ===
 
 0.0.8.89 — Se faire mal : sons et recul : un petit son doux quand on a mal (sans cri), une piqûre quand l'ortie pique ; un petit recul : 30 cm loin de l'ortie, 60 cm sous un arbre ou une branche qui tombe (rien pour une chute), jamais vers un vide ; de vrais sons (CC0) quand un outil ou un sac en filet casse
