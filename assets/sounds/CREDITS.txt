@@ -3,7 +3,9 @@ Tous en CC0 1.0 (domaine public, https://creativecommons.org/publicdomain/zero/1
 utilisation libre, même commerciale, sans obligation de citer. Les auteurs sont cités par politesse.
 
 cat_meow.ogg      Chat      « Meow », IgnasD, OpenGameArt : https://opengameart.org/content/meow (fichier inchangé)
-brioche_mew.ogg   Brioche   « Kitten Mew », AntumDeluge, OpenGameArt : https://opengameart.org/content/kitten-mew (fichier inchangé)
+brioche_miaou.ogg Brioche   « Little Meow of a Cat #1 » (son n° 494), Joseph Sardin, BigSoundBank (0.0.8.100) :
+                            https://bigsoundbank.com/little-meow-of-a-cat-s0494.html (fichier inchangé ;
+                            licence « CC0 (public domain) » lue sur la page le 10.12.2026)
 rabbit_stamp.wav  Lapin     « Bunny hutch » (son n° 1376), Joseph Sardin, BigSoundBank :
                             https://bigsoundbank.com/bunny-hutch-s1376.html
                             extrait de 0,45 s (vers 32,7 s : bruit de patte), mono, fondus, volume normalisé.

@@ -19,7 +19,7 @@ const PITCHES := {
 # 0.0.4.13 : sons enregistrés, sous licence CC0 (voir assets/sounds/CREDITS.txt).
 const ANIMAL_FILES := {
 	"cat": preload("res://assets/sounds/cat_meow.ogg"),
-	"brioche": preload("res://assets/sounds/brioche_mew.ogg"),
+	"brioche": preload("res://assets/sounds/brioche_miaou.ogg"),
 	"rabbit": preload("res://assets/sounds/rabbit_stamp.wav"),
 }
 # Cri fabriqué des autres animaux : parties [de (Hz), à (Hz), durée (s), force, harmoniques (0 à 1), vibrato (Hz)] ;

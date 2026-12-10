@@ -1,7 +1,21 @@
-# OrbMeka™ — prototype 0.0.8.99
+# OrbMeka™ — prototype 0.0.8.100
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
 
+## 0.0.8.100 — Contour de visée et cri de Brioche
+Publiée. Génération inchangée (version 34). Contour de visée #311 ; crédits : plus aucun son fait pour un autre jeu.
+- **Contour de visée** (#311) : en visant le sol à portée, un contour montre exactement ce que le geste va toucher, à
+  la taille choisie (B + molette : 1, 2 ou 4 sous-cellules) : trait blanc fin, fond translucide orange pour creuser,
+  vert pour récupérer une poignée, bleu pour poser (matière en main, clic droit « Poser » ; en Survie, ce qu'on tient).
+  Sur un caillou, un rocher ou un objet au sol : sa boîte (vert en mode « récupérer des objets »). Vu à travers le sol.
+  Version légère : un seul contour réutilisé, refait seulement quand la visée, la taille ou le geste changent.
+- **Nouveau miaulement de Brioche** : « Little Meow of a Cat #1 » (n° 494, Joseph Sardin, BigSoundBank, CC0, 17 Ko).
+  L'ancien (« Kitten Mew ») avait été fait pour un autre jeu. Crédits, README.md et LICENCES.txt à jour.
+
+Tests réussis : contour_visee (nouveau), character_voices, character, inventory, geste_terrain, sable_vu, prototype,
+history_resume, licences.
+À tester : creuser (B + molette : le contour grandit), récupérer des matériaux (vert), terre en main (bleu, au-dessus) ;
+viser un caillou ; ouvrir un menu (le contour disparaît) ; Personnage → Brioche (nouveau miaulement).
 ## 0.0.8.99 — Une robe pour la Femme, fin du chantier d'optimisation
 Publiée. Génération inchangée (version 34). Robe #309 ; chantier d'optimisation fini (#307, #308).
 - **Une robe pour la Femme** (#309, fait dans Blender) : haut et jupe de la même couleur, jambes nues. La jupe suit le

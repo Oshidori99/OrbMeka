@@ -1,4 +1,4 @@
-# OrbMeka™ 0.0.8.99
+# OrbMeka™ 0.0.8.100
 
 Jeu de construction et d'exploration en 3D, fait avec Godot 4.7.2 (GDScript).
 Monde au terrain lisse qu'on peut creuser et sculpter, généré à partir d'une graine.
@@ -48,8 +48,8 @@ Objectif : aucun risque juridique, ni en droit suisse ou européen, ni vis-à-vi
 - Rien copié d'un autre jeu : ni code, textures, sons, noms, logos, blocs/créatures emblématiques ni interface identique.
 - Aucun nom d'autre jeu dans le nom, la description ou la promotion, et pas de comparaison commerciale.
 - Assets externes uniquement avec une licence vérifiée et notée ici.
-  - Sons d'animaux (0.0.4.13), CC0 1.0 : « Meow » (IgnasD, OpenGameArt), « Kitten Mew »
-    (AntumDeluge, OpenGameArt), « Bunny hutch » n° 1376 (Joseph Sardin, BigSoundBank).
+  - Sons d'animaux (0.0.4.13), CC0 1.0 : « Meow » (IgnasD, OpenGameArt), « Little Meow of a Cat #1 »
+    n° 494 (Joseph Sardin, BigSoundBank, 0.0.8.100), « Bunny hutch » n° 1376 (Joseph Sardin, BigSoundBank).
     Détails : assets/sounds/CREDITS.txt.
   - Sons du jeu : pas, terrain et coups (0.0.8.69), CC0 1.0 : « Impact Sounds » (Kenney, kenney.nl),
     « Fantozzi's Footsteps (Grass/Sand & Stone) » (Fantozzi, OpenGameArt) et douze enregistrements de
