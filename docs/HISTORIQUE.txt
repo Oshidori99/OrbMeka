@@ -3,6 +3,10 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Optimisation » (0.0.8.90 et suivantes) ===
 
+0.0.8.108 — Pierre dans le sac : la pierre (pierre, pierre sombre, calcaire, silex) et les cailloux de taille 4 et plus vont dans le sac en filet ; les cailloux de taille 1 à 3 et les éclats passent entre les mailles
+Génération du terrain : version 34 · Menus : version 17.
+Bug signalé par l'utilisateur.
+
 0.0.8.107 — Pioche en Récupérer, bon mode, plus de blocage en ramassant : plus de jeu figé en reprenant un objet lâché ; une pioche en main, Récupérer casse la pierre à la taille du geste (même durée et mêmes morceaux qu'en Casser) ; le jeu dit quel mode choisir quand le clic ne fait rien ; « Toujours le jour » : plus de ciel noir un instant
 Génération du terrain : version 34 · Menus : version 17.
 Bugs signalés et demande de l'utilisateur.

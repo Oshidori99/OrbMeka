@@ -1,6 +1,16 @@
-# OrbMeka™ — prototype 0.0.8.107
+# OrbMeka™ — prototype 0.0.8.108
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
+
+## 0.0.8.108 — Pierre dans le sac
+Publiée. Génération inchangée (version 34). Bug signalé par l'utilisateur : la pierre n'allait pas dans le sac en filet.
+- **La pierre va dans le sac** : pierre, pierre sombre, calcaire, silex, et les cailloux de taille 4 et plus. Avant, toute
+  matière était refusée comme une poignée de terre.
+- **Passent entre les mailles** : sable, terre, boue, gravier, argile, fibres, éclats et cailloux de taille 1 à 3
+  (message « … passe entre les mailles du sac »).
+- Tests réussis : sac (pierres, cailloux par taille, éclats), barre_sacs, inventory, inventory_more, reequilibrage, crafting,
+  carnet, armes, pioche_recuperer, sons, animations.
+- À tester : mettre de la pierre et un gros caillou dans le sac (cases 7 à 10) ; un petit caillou est refusé.
 
 ## 0.0.8.107 — Pioche en Récupérer, bon mode, plus de blocage en ramassant
 Publiée. Génération inchangée (version 34). Bugs signalés par l'utilisateur en essayant la 0.0.8.106, et sa demande.
