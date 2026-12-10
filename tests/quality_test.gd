@@ -37,7 +37,7 @@ func _run() -> void:
 	app.show_settings_section("video")
 	await process_frame
 	var keys: Array = app.GENERAL_CATEGORIES.video["Jeu"].keys
-	check(keys[0] == "quality" and keys.has("shadows") and keys.has("antialiasing") and app.choice_buttons.quality.size() == 4, "quality first in Vidéo → Jeu, four buttons, then shadows and antialiasing")
+	check(keys[0] == "quality" and keys.has("shadows") and keys.has("antialiasing") and app.choice_buttons.quality.size() == 5, "quality first in Vidéo → Jeu, five buttons, then shadows and antialiasing")
 	app._choose("quality", "performance")
 	check(settings.values.quality == "performance" and settings.values.grass_density == "low" and settings.values.shadows == "near" and settings.values.antialiasing == "off" and settings.values.view_distance == 6.0 and app.setting_fields.view_distance.text == Settings.number_text(6.0) and app.choice_buttons.shadows.near.button_pressed, "Performance sets every quality setting, shown at once")
 	check(app.get_viewport().msaa_3d == Viewport.MSAA_DISABLED, "Performance turns antialiasing off")
@@ -115,6 +115,11 @@ func _run() -> void:
 	check(view.msaa_3d == Viewport.MSAA_2X and view.screen_space_aa == Viewport.SCREEN_SPACE_AA_DISABLED, "Moyen: MSAA 2× (the old « Oui »)")
 	app._choose("antialiasing", "off")
 	check(view.msaa_3d == Viewport.MSAA_DISABLED and view.screen_space_aa == Viewport.SCREEN_SPACE_AA_DISABLED, "Non: none")
+	# 0.0.8.98 (#308) : Magnifique, au-dessus de Beauté, jamais allégée, même sur le Web.
+	app._choose("quality", "magnificent")
+	check(settings.values.quality == "magnificent" and settings.values.view_distance == 24.0 and settings.values.far_extra == 40.0 and settings.values.grass_density == "high" and settings.values.shadow_size == "8192" and view.msaa_3d == Viewport.MSAA_4X and is_equal_approx(view.scaling_3d_scale, 1.0), "Magnifique: 24 zones, +40, high grass, 8192 shadows, MSAA 4×")
+	check(Settings.preset_values("magnificent", true) == Settings.PRESETS.magnificent, "Magnifique is never lightened, not even on the Web")
+	check(Settings.PRESETS.magnificent.view_distance > Settings.PRESETS.beauty.view_distance and Settings.PRESETS.magnificent.far_extra > Settings.PRESETS.beauty.far_extra, "Magnifique goes further than Beauté")
 	# Fichiers d'avant 0.0.8.97 : Équilibré (anticrénelage « Oui ») et Performance (100 %) passent aux nouveaux.
 	for name in ["balanced", "performance"]:
 		var before: Dictionary = Settings.preset_values(name, false)

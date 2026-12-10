@@ -1,6 +1,29 @@
-# OrbMeka™ — prototype 0.0.8.97
+# OrbMeka™ — prototype 0.0.8.98
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
+
+## 0.0.8.98 — Qualité Magnifique, le sable qui se voit
+Publiée. Génération inchangée (version 34). Chantier d'optimisation, temps 3 (#308) ; correction #310.
+- **Qualité « Magnifique »** (Paramètres → Vidéo), au-dessus de Beauté, pour un PC rapide, jamais allégée : vue à 24
+  zones (192 m) et lointain +40, herbe haute jusqu'à 48 m, ombres Loin en 8192, anticrénelage Fort, arbres détaillés
+  jusqu'à 64 m (au lieu de 40). Sur le Web : proposée mais déconseillée (bulle d'aide et message).
+- **Mesure** (Radeon 610M, le PC bon marché, même trajet) : 6 images par seconde (carte graphique 165 ms par image,
+  2,5 millions de triangles), ouverture d'un monde 78 s, mémoire au plus 4,5 Go (sous la limite de 5,5 Go). Normal :
+  elle n'est pas faite pour ce PC (Performance : 56). Non mesurée sur la carte rapide.
+- **Le sable qui se voit** (#310, bug signalé) : un petit bout de sable au bord d'un désert (une colonne de 50 cm, que la
+  couleur étale sur plus d'un mètre) était visé « Motte de gazon » et rejetait de la terre derrière soi. La visée, la
+  poignée (R + I), la durée pour creuser, le son et la matière rejetée prennent maintenant la matière qui se voit (la plus
+  présente autour du point visé, comme la couleur). Pareil pour le gravier, la boue, l'argile, la neige et les aiguilles.
+  Les matières posées par le joueur et la pierre ne changent pas.
+- **Crédits relus** (sons, musiques, polices, modèles) : tout est en ordre (licences CC0 relues sur chaque page, aucun
+  fichier sans crédit), sauf le miaulement de Brioche (« Kitten Mew ») : en CC0, mais fait à l'origine pour un autre jeu,
+  ce que nos règles interdisent ; à remplacer (choix de l'utilisateur). Texte de la musique DeepAI précisé ; deux titres
+  de sons corrigés.
+
+Tests réussis : sable_vu (nouveau), quality (étendu : Magnifique), geste_terrain, inventory, inventory_more, breaking,
+gravite, sons, settings_files, display_settings, fibers, prototype, history_resume, licences.
+À tester : Vidéo → Magnifique, puis ouvrir un monde (vue très loin, arbres détaillés plus loin) ; trouver un petit bout
+de sable au milieu de la terre : la visée dit « Sable », et creusé en Survie, du sable va derrière soi.
 
 ## 0.0.8.97 — Anticrénelage à 4 niveaux, rendu net en Performance
 Publiée. Génération inchangée (version 34). Chantier d'optimisation, temps 3 (sacrifices choisis) : idées G3 et G4 (#308).

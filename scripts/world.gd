@@ -796,6 +796,8 @@ const SHADOW_DISTANCES := {"near": 32.0, "medium": 48.0, "far": 64.0}
 var shadow_quality := "medium"
 # 0.0.7.21 : qualité Performance : arbres simplifiés dès 28 m (sinon Trees.DETAIL_END, 40 m).
 const PERFORMANCE_TREE_DETAIL := 28.0
+# 0.0.8.98 (#308) : Magnifique : arbres détaillés jusqu'à 64 m (au lieu de 40).
+const MAGNIFICENT_TREE_DETAIL := 64.0
 var tree_detail_end := Trees.DETAIL_END
 # 0.0.7.23 : qualité Performance : sol simplifié.
 var simple_ground := false
@@ -5482,7 +5484,7 @@ func aimed_copy(hit: Dictionary) -> Dictionary:
 	if not aimed_grass(hit).is_empty():
 		return Inventory.catalog_item(TURF_ITEM)
 	var point := SmoothTerrain.point_of(hit.position - hit.normal * 0.3)
-	var kind: int = terrain.materials.get(point, terrain.natural_kind(point))
+	var kind: int = seen_kind_for(point, seen_kind(hit.position - hit.normal * 0.1))
 	var id: String = {SmoothTerrain.SAND: "sable", SmoothTerrain.DIRT: "terre", SmoothTerrain.CLAY: "argile", SmoothTerrain.MUD: "boue", SmoothTerrain.GRAVEL: "gravier", SmoothTerrain.NEEDLES: "terre", SmoothTerrain.STONE: "pierre", SmoothTerrain.LIMESTONE: "calcaire", SmoothTerrain.DARK_STONE: "pierre_sombre", SmoothTerrain.FLINT: "silex"}.get(kind if kind >= 0 else SmoothTerrain.DIRT, "")
 	return Inventory.catalog_item(id) if not id.is_empty() else {}
 
@@ -5726,7 +5728,7 @@ func aimed_grass(hit: Dictionary) -> Dictionary:
 	if player.camera.global_position.distance_to(at) > player.break_reach + 0.01 or hit.normal.y < 0.5:
 		return {}
 	# 0.0.8.9 (bug signalé par l'utilisateur : R n'arrachait rien) : le sol herbeux d'origine n'a pas de matière (-1).
-	if _grass_skipped(at) or not ground_kind_under(at + Vector3.UP * 0.3) in [-1, SmoothTerrain.DIRT] or water_surface(Vector2(at.x, at.z)) > at.y + 0.05:
+	if _grass_skipped(at) or not ground_kind_under(at + Vector3.UP * 0.3) in [-1, SmoothTerrain.DIRT] or seen_kind(at + Vector3.DOWN * 0.1) in SEEN_LOOSE or water_surface(Vector2(at.x, at.z)) > at.y + 0.05:
 		return {}
 	var cell := Vector2i(roundi(at.x / SmoothTerrain.STEP), roundi(at.z / SmoothTerrain.STEP))
 	return {"kind": "herbe", "key": "herbe/%d:%d" % [cell.x, cell.y], "point": at, "distance": player.camera.global_position.distance_to(at)}
@@ -6112,7 +6114,7 @@ func step_gather(delta: float, holding: bool) -> bool:
 	# 0.0.8.15 (#239) : sur l'herbe : une motte de gazon (l'herbe disparaît là, le sol ne bouge pas).
 	var turf := not aimed_grass(hit).is_empty()
 	# Terre ordinaire : -1 dans le terrain (sans matière particulière).
-	var kind: int = terrain.materials.get(point, terrain.natural_kind(point))
+	var kind: int = seen_kind_for(point, seen_kind(hit.position - hit.normal * 0.1))
 	if kind < 0:
 		kind = SmoothTerrain.DIRT
 	if terrain.density(point) <= 0.0 or not _in_terrain_limits(point):
@@ -6287,6 +6289,41 @@ static func dig_seconds(kind: int) -> float:
 func _kind_at(point: Vector3i) -> int:
 	return terrain.materials.get(point, terrain.natural_kind(point))
 
+# 0.0.8.98 (#310, bug signalé par l'utilisateur : un petit bout de sable au milieu de la terre visé « Motte de gazon », et
+# creusé, de la terre rejetée derrière soi) : la couleur du sol mélange les 8 points pleins autour de chaque sommet
+# (surface_job.gd) ; un bord de désert d'une seule colonne de 50 cm paraît donc du sable sur plus d'un mètre, alors que la
+# visée et le geste lisaient un seul point (souvent de la terre). Ici : la matière qui se voit à cet endroit, comme la
+# couleur : la plus présente parmi les points pleins de la sous-cellule (égalité : celle qui n'est pas la terre). Les
+# matières posées par le joueur et la pierre restent celles du point (seen_kind_for).
+func seen_kind(at: Vector3) -> int:
+	var low := Vector3i(floori(at.x / SmoothTerrain.STEP), floori(at.y / SmoothTerrain.STEP), floori(at.z / SmoothTerrain.STEP))
+	var counts := {}
+	for dx in 2:
+		for dy in 2:
+			for dz in 2:
+				var corner := low + Vector3i(dx, dy, dz)
+				if terrain.density(corner) > 0.0:
+					var kind := _kind_at(corner)
+					var key: int = kind if kind >= 0 else SmoothTerrain.DIRT
+					counts[key] = int(counts.get(key, 0)) + 1
+	var best := -1
+	var best_count := 0
+	for kind: int in counts:
+		if counts[kind] > best_count or (counts[kind] == best_count and best == SmoothTerrain.DIRT):
+			best = kind
+			best_count = counts[kind]
+	return best
+
+# Matière d'un point du sol d'origine telle qu'elle se voit à l'endroit visé : la terre de la graine (-1) prend la matière
+# meuble qui se voit (sable, gravier, boue, argile, neige, aiguilles) ; une matière posée ou la pierre ne change pas.
+const SEEN_LOOSE := [SmoothTerrain.SAND, SmoothTerrain.GRAVEL, SmoothTerrain.MUD, SmoothTerrain.CLAY, SmoothTerrain.SNOW, SmoothTerrain.NEEDLES]
+
+func seen_kind_for(point: Vector3i, seen: int) -> int:
+	var kind := _kind_at(point)
+	if (kind < 0 or kind == SmoothTerrain.DIRT) and not terrain.materials.has(point) and seen in SEEN_LOOSE:
+		return seen
+	return kind
+
 # Ce que creuse le geste visé en Survie : {"cells": sous-cellules du geste, "seconds": durée, "stone": bool}, vide si rien.
 func dig_plan(hit: Dictionary) -> Dictionary:
 	var center := SmoothTerrain.point_of(hit.position - hit.normal * 0.3)
@@ -6301,10 +6338,12 @@ func dig_plan(hit: Dictionary) -> Dictionary:
 			if _in_terrain_limits(point) and terrain.density(point) > 0.0:
 				stone_total += dig_seconds(_kind_at(point))
 		return {"center": center, "cells": cells, "seconds": stone_total * gesture_factor(cells), "stone": true}
+	# 0.0.8.98 (#310) : durée selon la matière qui se voit.
+	var seen := seen_kind(hit.position - hit.normal * 0.1)
 	var total := 0.0
 	for point in gesture_points(center, hit.normal, cells):
 		if _in_terrain_limits(point) and terrain.density(point) > 0.0 and not terrain.is_stone(point):
-			total += dig_seconds(_kind_at(point))
+			total += dig_seconds(seen_kind_for(point, seen))
 	return {"center": center, "cells": cells, "seconds": total * gesture_factor(cells), "stone": false}
 
 # Demande de l'utilisateur (19.11.2026) : un geste plus grand va plus vite par sous-cellule : chaque groupe de 4 sous-cellules
@@ -6458,13 +6497,15 @@ func sculpt(hit: Dictionary, add: bool, kind: int = SmoothTerrain.DIRT, cells: i
 	# 0.0.7.3 : en Survie, la terre, le sable, l'argile, la boue ou le gravier creusés sont rejetés derrière soi.
 	var dug := []
 	if not add and game_mode == Inventory.SURVIVAL:
+		# 0.0.8.98 (#310) : la matière qui se voit (un bout de sable rejette du sable, pas de la terre).
+		var seen := seen_kind(hit.position - hit.normal * 0.1)
 		for point: Vector3i in updates:
-			dug.append([point, terrain.materials.get(point, terrain.natural_kind(point))])
+			dug.append([point, seen_kind_for(point, seen)])
 	# 0.0.8.69 : le son du geste, selon la matière creusée (celle d'avant) ou posée.
 	var heard := kind
 	if not add and not updates.is_empty():
 		var first_point: Vector3i = updates.keys()[0]
-		heard = terrain.materials.get(first_point, terrain.natural_kind(first_point))
+		heard = seen_kind_for(first_point, seen_kind(hit.position - hit.normal * 0.1))
 	if perf_on:
 		part_at = _perf_next("geste_viser", part_at)
 	# 0.0.8.93 : matière rejetée derrière soi (Survie) : zones et herbe refaites une seule fois, après le rejet.

@@ -95,6 +95,9 @@ func _add_choice_row(parent: Node, key: String) -> void:
 		button.button_group = group
 		_min_size(button, Vector2(52, 0))
 		choice_buttons[key][option] = button
+		# 0.0.8.98 (#308) : Magnifique, proposée partout, déconseillée sur le Web (bien trop lente dans un navigateur).
+		if key == "quality" and option == "magnificent":
+			button.tooltip_text = "Magnifique : le plus beau, pour un PC rapide" + (" (déconseillé sur le Web : très lent)" if OS.has_feature("web") else "")
 	var reset := _button("↻", row, func(): reset_setting(key))
 	_min_size(reset, Vector2(42, 0))
 	reset.tooltip_text = "Rétablir le défaut : " + spec.options[spec.default]
@@ -589,6 +592,8 @@ func _choose(key: String, option: String) -> void:
 	quality_chosen = key == "quality"
 	_autosave()
 	quality_chosen = false
+	if key == "quality" and option == "magnificent" and OS.has_feature("web"):
+		settings_message.text = "Magnifique est déconseillé sur le Web : très lent dans un navigateur."
 
 var quality_chosen := false
 

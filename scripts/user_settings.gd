@@ -117,6 +117,10 @@ const PRESETS := {
 	"performance": {"grass_density": "low", "grass_zones": 3.0, "view_distance": 6.0, "far_extra": 10.0, "shadows": "near", "shadow_size": "1024", "antialiasing": "off", "resolution_3d": 75.0, "resolution_mode": "sharp"},
 	"balanced": {"grass_density": "reduced", "grass_zones": 4.0, "view_distance": 8.0, "far_extra": 16.0, "shadows": "medium", "shadow_size": "2048", "antialiasing": "light", "resolution_3d": 100.0, "resolution_mode": "smooth"},
 	"beauty": {"grass_density": "medium", "grass_zones": 4.0, "view_distance": 16.0, "far_extra": 24.0, "shadows": "far", "shadow_size": "4096", "antialiasing": "on", "resolution_3d": 100.0, "resolution_mode": "smooth"},
+	# 0.0.8.98 (#308, demande de l'utilisateur) : Magnifique, au-dessus de Beauté, pour les PC rapides : jamais allégée (aucune
+	# idée « sacrifice » du chantier), herbe haute jusqu'à 48 m, vue à 24 zones (192 m) et lointain +40, ombres Loin en
+	# 8192, anticrénelage Fort, arbres détaillés jusqu'à 64 m (MAGNIFICENT_TREE_DETAIL). Sur le Web : proposée, déconseillée.
+	"magnificent": {"grass_density": "high", "grass_zones": 6.0, "view_distance": 24.0, "far_extra": 40.0, "shadows": "far", "shadow_size": "8192", "antialiasing": "strong", "resolution_3d": 100.0, "resolution_mode": "smooth"},
 }
 
 # 0.0.8.97 (#308, idées G3 et G4 choisies) : préréglages d'avant : Performance à 100 %, Équilibré avec l'anticrénelage
@@ -141,7 +145,7 @@ static func preset_values(name: String, web: bool = OS.has_feature("web")) -> Di
 	if web and name == "performance":
 		result.merge(WEB_DEFAULTS, true)
 		result.merge(WEB_PERFORMANCE, true)
-	elif web:
+	elif web and name != "magnificent":
 		result.merge(WEB_BALANCED if name == "balanced" else WEB_BEAUTY, true)
 	return result
 
@@ -200,7 +204,7 @@ const CHOICES := {
 	"grass_density": {"label": "Densité de l'herbe", "options": {"minimal": "Très basse", "low": "Basse", "reduced": "Réduite", "medium": "Moyenne", "high": "Haute"}, "default": "reduced"},
 	# 0.0.7.21 (demande de l'utilisateur) : qualité d'affichage en tête de Vidéo ; règle d'un coup les réglages de
 	# QUALITY_KEYS (PRESETS) ; « Personnalisé » dès qu'un d'eux ne correspond plus à un préréglage.
-	"quality": {"label": "Qualité d'affichage", "options": {"performance": "Performance", "balanced": "Équilibré", "beauty": "Beauté", "custom": "Personnalisé"}, "default": "balanced"},
+	"quality": {"label": "Qualité d'affichage", "options": {"performance": "Performance", "balanced": "Équilibré", "beauty": "Beauté", "magnificent": "Magnifique", "custom": "Personnalisé"}, "default": "balanced"},
 	# 0.0.7.21 : ombres du soleil : jusqu'à 64 m (Loin, comme avant), 48 m (Moyennes) ou 32 m (Proches, un seul niveau).
 	"shadows": {"label": "Ombres", "options": {"off": "Aucune", "near": "Proches", "medium": "Moyennes", "far": "Loin"}, "default": "medium"},
 	# 0.0.8.14 (rapport d'optimisation, demande de l'utilisateur) : taille de la carte des ombres du soleil (points de côté) ;

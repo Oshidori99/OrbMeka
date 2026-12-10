@@ -7,7 +7,7 @@
 # Fenêtre hors de l'écran, sans son, sans clavier ni souris. NE PAS JOUER pendant la mesure (elle prend la carte graphique,
 # et le jeu ouvert fausserait les nombres) : le lanceur refuse de partir si le jeu tourne, et jamais en même temps que les tests.
 param(
- [ValidateSet('performance','balanced','beauty')][string]$Qualite = 'balanced',
+ [ValidateSet('performance','balanced','beauty','magnificent')][string]$Qualite = 'balanced',
  [ValidateSet('pc','web')][string]$Rendu = 'pc',
  # Numéro de la carte graphique (rendu pc seulement) ; -1 : celle que Windows choisit.
  [int]$Carte = -1,
