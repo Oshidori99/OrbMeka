@@ -444,7 +444,7 @@ Nom, graine, mode, constructions et position sauvegardés." % Catalog.MAX_NAME_L
 	create_mode_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	form.add_child(create_mode_note)
 	# 0.0.8.101 : attributs du nouveau monde (au centre, le défaut ; le rouge seulement en mode développeur).
-	_build_attribute_bars(form, create_attribute_bars, func(): return create_mode == Catalog.MODE_DEVELOPER, func(): pass)
+	_build_attribute_bars(form, create_attribute_bars, func(): return create_mode == Catalog.MODE_DEVELOPER, func(key: String, value: float): create_attribute_wish[key] = value)
 	custom_world_button = _button("Monde personnalisé…", form, open_custom_world)
 	custom_status = _text_label()
 	custom_status.theme_type_variation = "OrbNote"
@@ -685,7 +685,8 @@ func show_page(next_page: String) -> void:
 			name_field.clear()
 			seed_field.clear()
 			custom_generation = {}
-			_set_attribute_bars(create_attribute_bars, {}, false)
+			# 0.0.8.102 : les barres partent des Paramètres de base (ramenés au bord du blanc en mode par défaut).
+			create_attribute_wish = base_attributes()
 			set_create_mode(Catalog.MODE_DEFAULT)
 			set_create_game_mode(Catalog.GAME_SURVIVAL)
 			set_create_death_items(settings.values.get("death_items", Catalog.DEATH_DROP))
@@ -887,9 +888,24 @@ func set_create_death_items(choice: String) -> void:
 
 var create_attribute_bars: Dictionary = {}
 var world_attribute_bars: Dictionary = {}
+# 0.0.8.102 : attributs voulus pour le monde créé (Paramètres de base, puis barres déplacées) : passer en mode par défaut
+# ne les montre que ramenés au bord du blanc, revenir en mode développeur les montre tels quels.
+var create_attribute_wish: Dictionary = {}
+
+# Attributs du monde créé : en mode développeur, tous ceux voulus ; en mode par défaut, ceux des barres (bord du blanc).
+func create_world_attributes() -> Dictionary:
+	var developer := create_mode == Catalog.MODE_DEVELOPER
+	var result := {}
+	for key in create_attribute_wish:
+		if not key in UserSettings.ATTRIBUTE_KEYS:
+			continue
+		var value := UserSettings.clamp_attribute(key, float(create_attribute_wish[key]), developer)
+		if not is_equal_approx(value, UserSettings.default_of(key)):
+			result[key] = value
+	return result
 
 # 0.0.8.101 : Paramètres du monde : les barres changées s'ajoutent aux autres attributs du monde.
-func save_world_bar_attributes() -> void:
+func save_world_bar_attributes(_key: String = "", _value: float = 0.0) -> void:
 	var item: Dictionary = catalog.find_world(pending_world_id)
 	if item.is_empty():
 		return
@@ -902,7 +918,7 @@ func save_world_bar_attributes() -> void:
 func set_create_mode(mode: String) -> void:
 	create_mode = mode
 	# 0.0.8.101 : en repassant au mode par défaut, une valeur dans le rouge revient au bord.
-	_set_attribute_bars(create_attribute_bars, _bar_attributes(create_attribute_bars), mode == Catalog.MODE_DEVELOPER)
+	_set_attribute_bars(create_attribute_bars, create_attribute_wish, mode == Catalog.MODE_DEVELOPER)
 	create_default_button.set_pressed_no_signal(mode == Catalog.MODE_DEFAULT)
 	create_developer_button.set_pressed_no_signal(mode == Catalog.MODE_DEVELOPER)
 	if mode == Catalog.MODE_DEVELOPER:
@@ -1042,8 +1058,8 @@ func create_named_world() -> void:
 	# 0.0.7.29 : le mode de jeu choisi (Survie par défaut).
 	catalog.set_game_mode(item.id, create_game_mode)
 	catalog.set_death_items(item.id, create_death_items)
-	# 0.0.8.101 : ses attributs (toujours enregistrés, même au défaut : un nouveau monde ne reprend jamais attributs.json).
-	catalog.set_attributes(item.id, _bar_attributes(create_attribute_bars))
+	# 0.0.8.101 : ses attributs (toujours enregistrés, même au défaut) ; 0.0.8.102 : partis des Paramètres de base.
+	catalog.set_attributes(item.id, create_world_attributes())
 	if not folder.is_empty() and shelves_on():
 		shelves.put_in_folder(item.id, folder)
 	open_world_loading(item.id)

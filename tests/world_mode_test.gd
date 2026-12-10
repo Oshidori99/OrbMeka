@@ -75,7 +75,7 @@ func _run() -> void:
 	app.name_field.text = "Monde normal"
 	app.create_button.pressed.emit()
 	app.finish_loading()
-	check(app.page == "playing" and is_equal_approx(app.active_world.player.jump_speed, Settings.SPECS.jump_speed.default) and is_equal_approx(app.active_world.player.walk_forward, Settings.SPECS.walk_forward.default), "default world ignores global attributes (%s, %s)" % [app.active_world.player.jump_speed, app.active_world.player.walk_forward])
+	check(app.page == "playing" and is_equal_approx(app.active_world.player.jump_speed, Settings.SPECS.jump_speed.default) and is_equal_approx(app.active_world.player.walk_forward, Settings.normal_range("walk_forward").y), "0.0.8.102: default world takes the base attributes at the edge of the white; jumping at its default (%s, %s)" % [app.active_world.player.jump_speed, app.active_world.player.walk_forward])
 	check(app.active_world.player.actions.place_interval == Settings.SPECS.place_ms.default / 1000.0, "default world keeps default block interval")
 	check(app.active_world.get_world_info_text().contains("Mode : Par défaut"), "F3 info shows default mode")
 	var normal_id: String = app.current_world_id
@@ -87,7 +87,7 @@ func _run() -> void:
 	app.name_field.text = "Monde dev"
 	app.create_button.pressed.emit()
 	app.finish_loading()
-	check(app.active_world.player.jump_speed == Settings.SPECS.jump_speed.default and app.active_world.player.walk_forward == Settings.SPECS.walk_forward.default, "0.0.8.101: a new developer world starts at the defaults (its own attributes)")
+	check(is_equal_approx(app.active_world.player.jump_speed, Settings.SPECS.jump_speed.max) and is_equal_approx(app.active_world.player.walk_forward, Settings.SPECS.walk_forward.max), "0.0.8.102: a new developer world takes the base attributes as they are")
 	check(app.active_world.get_world_info_text().contains("Mode : Mode développeur"), "F3 info shows developer mode")
 	var dev_id: String = app.current_world_id
 	app.return_to_worlds()

@@ -43,9 +43,17 @@ func _run() -> void:
 	app.open_world(old_dev.id)
 	check(app.active_world.player.walk_forward == 9.0 and app.catalog.find_world(old_dev.id).attributes.get("walk_forward") == 9.0, "old developer world: takes attributs.json and keeps it")
 	app.return_to_worlds()
-	# Nouveau monde par la page de création : au défaut, barres au centre.
+	# 0.0.8.102 (option A) : un nouveau monde part des Paramètres de base ; en mode par défaut, ramenés au bord du blanc le
+	# plus proche (maximum du rouge → maximum du blanc, minimum du rouge → minimum du blanc).
+	settings.values.crouch_forward = Settings.SPECS.crouch_forward.min
+	settings.save_values()
 	app.show_page("create")
-	check(is_equal_approx(app.create_attribute_bars.walk_forward.value, 5.5), "creation: bars start at the default (the centre)")
+	check(is_equal_approx(app.create_attribute_bars.walk_forward.value, 6.0), "creation: base walk 9 (red) shown at the top of the white (6)")
+	check(is_equal_approx(app.create_attribute_bars.crouch_forward.value, Settings.normal_range("crouch_forward").x), "creation: base crouch at its minimum shown at the bottom of the white")
+	check(is_equal_approx(app.create_attribute_bars.run_forward.value, Settings.default_of("run_forward")), "creation: an attribute at its default stays in the centre")
+	app.set_create_mode(Catalog.MODE_DEVELOPER)
+	check(is_equal_approx(app.create_attribute_bars.walk_forward.value, 9.0), "creation, developer mode: base value as it is (red)")
+	app.set_create_mode(Catalog.MODE_DEFAULT)
 	app.create_attribute_bars.walk_forward.value = 12.0
 	check(is_equal_approx(app.create_attribute_bars.walk_forward.value, 6.0), "creation, default mode: the bar stops at the red")
 	app.set_create_mode(Catalog.MODE_DEVELOPER)
@@ -62,6 +70,12 @@ func _run() -> void:
 	check(fresh.name == "Neuf" and is_equal_approx(float(fresh.attributes.get("walk_forward", 0.0)), 6.0), "the new world keeps its creation attributes")
 	var player = app.active_world.player
 	check(is_equal_approx(player.walk_forward, 6.0) and is_equal_approx(player.jump_height, Settings.default_of("jump_height")), "the game uses them; jumping at its default")
+	# Barres : piste rouge | blanc | rouge dessinée derrière, plus de piste ni de remplissage habituels (orange).
+	var bar: HSlider = app.create_attribute_bars.walk_forward
+	var track: Control = bar.get_node_or_null("AttributeTrack")
+	var marks: Vector2 = app.attribute_track_marks(bar, "walk_forward")
+	check(track != null and track.show_behind_parent and bar.get_theme_stylebox("grabber_area") is StyleBoxEmpty and bar.get_theme_stylebox("slider") is StyleBoxEmpty, "attribute bar: own track behind the grabber, no orange fill")
+	check(marks.x > 0.0 and marks.x < marks.y and marks.y < bar.size.x, "attribute bar: red on both ends, white in the middle (%s, %s)" % [marks, bar.size.x])
 	# En partie, mode par défaut : barres visibles, rouge interdit, saut grisé.
 	app.pause_game()
 	app.pause_settings_button.pressed.emit()
@@ -71,7 +85,7 @@ func _run() -> void:
 	app.setting_sliders.crouch_forward.value = 3.0
 	check(is_equal_approx(app.setting_sliders.crouch_forward.value, 1.6) and is_equal_approx(player.crouch_forward, 1.6), "the slider stops at the red, applied at once")
 	check(is_equal_approx(float(app.catalog.find_world(fresh.id).attributes.crouch_forward), 1.6), "saved with the world")
-	check(not FileAccess.file_exists(settings.file_path("attributes")) or Settings.new(fixture).values.crouch_forward == Settings.default_of("crouch_forward"), "attributs.json untouched in a world")
+	check(not FileAccess.file_exists(settings.file_path("attributes")) or is_equal_approx(Settings.new(fixture).values.crouch_forward, Settings.SPECS.crouch_forward.min), "attributs.json untouched in a world (still its minimum)")
 	# Mode développeur puis retour : la valeur dans le rouge revient au bord.
 	app.attributes_gate_button.pressed.emit()
 	app.attributes_gate_confirm.pressed.emit()

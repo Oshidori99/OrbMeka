@@ -1,7 +1,21 @@
-# OrbMeka™ — prototype 0.0.8.101
+# OrbMeka™ — prototype 0.0.8.102
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
 
+## 0.0.8.102 — Barres d'attributs rouge et blanc
+Publiée. Génération inchangée (version 34). Correction demandée par l'utilisateur (#314).
+- **Barres d'attributs** : rouges aux deux bouts, blanches au centre, à pleine épaisseur ; plus de remplissage orange à
+  gauche du curseur (le curseur reste devant). Dans un monde en mode par défaut, on choisit dans le blanc ; dans un monde
+  en mode développeur et hors partie (Paramètres de base), toute la barre. Attribut grisé : barre pâlie.
+- **Nouveau monde** (option A de l'utilisateur) : il part des attributs des Paramètres de base ; en mode développeur tels
+  quels, en mode par défaut ramenés au bord du blanc le plus proche (maximum du rouge → maximum du blanc, minimum du rouge
+  → minimum du blanc). Ensuite, chaque monde garde ses propres réglages ; les mondes existants ne changent pas.
+  À la création, passer en mode développeur remontre les valeurs telles quelles.
+
+Tests réussis : attributs_mondes, world_mode, pause_settings, settings_walk, sliders, attributes, developer_return,
+current_speeds, display_settings, world_options, menu, menu_style, world_management, speed_targets, folds.
+À tester : Paramètres → Attributs (menu principal) : barres rouge | blanc | rouge, sans orange ; y mettre Marcher tout à
+droite, puis créer un monde par défaut (Marcher au bord droit du blanc) et un monde développeur (tout à droite).
 ## 0.0.8.101 — Attributs pour tous les mondes
 Publiée. Génération inchangée (version 34). Dernière version de la série 0.0.8 ; tous les tests sur GitHub.
 - **Attributs pour tous les mondes** (demande de l'utilisateur) : chaque monde garde ses attributs (worlds.json et
