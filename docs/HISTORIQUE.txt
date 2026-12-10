@@ -3,6 +3,10 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Optimisation » (0.0.8.90 et suivantes) ===
 
+0.0.8.95 — Grottes calculées à côté du jeu : les zones de grotte autour du joueur sont calculées par les fils de calcul (d'autres cœurs du PC), comme le reste du terrain ; le jeu ne fait plus que les afficher ; mêmes grottes au point près (133 zones comparées, anciennes générations comprises ; 411 zones pour les coins sombres) ; sur un PC bon marché, en marchant : grottes 1,5 → 0,07 ms par image, tout le travail des scripts 3,0 → 1,6 ms par image ; en volant 0,83 → 0,15 ms ; à l'ouverture d'un monde 74 → 22 ms ; images par seconde inchangées sur ce PC (sa carte graphique limite) ; carte rapide en Équilibré : scripts 3,35 → 1,9 ms par image
+Génération du terrain : version 34 · Menus : version 17.
+Chantier d'optimisation, idée F1 (#306).
+
 0.0.8.94 — L'herbe se prépare plus vite : pour chaque dalle d'herbe de 8 m, le jeu ne demande plus 256 fois « désert ? grotte ? boue ? pierre ? neige ? aiguilles ? sol creusé ? » quand la réponse est non pour toute la dalle ; une dalle en plein désert n'est plus calculée ; même herbe au brin près (1,5 million de carrés d'herbe comparés, 10 mondes, anciennes générations comprises) ; sur un PC bon marché : en marchant 0,48 → 0,28 ms par image, en volant 1,32 → 0,74 ms, à l'ouverture d'un monde 443 → 260 ms ; carte rapide en Équilibré : 0,65 → 0,37 ms par image, ouverture 837 → 486 ms
 Génération du terrain : version 34 · Menus : version 17.
 Chantier d'optimisation, idée F2 (#305).

@@ -363,11 +363,22 @@ func _occlusion_prepare() -> void:
 		var radius: float = node.radius
 		var reach: float = (radius + 1.0) / step
 		var middle: Vector3 = node.at / step
+		# 0.0.8.95 : seulement les points de la boule (avant : tout son cube, presque 2 fois plus de points). Au-delà de
+		# reach (+ une petite marge), « carved » vaut 1 : jamais plus petit que le sol déjà noté, rien ne changeait.
+		var out2 := (reach + 0.05) * (reach + 0.05)
+		var z_from := maxi(0, floori(middle.z - reach) - ostart.z)
+		var z_to := mini(oz, ceili(middle.z + reach) - ostart.z + 1)
 		for x in range(maxi(0, floori(middle.x - reach) - ostart.x), mini(ox, ceili(middle.x + reach) - ostart.x + 1)):
+			var dx: float = ostart.x + x - middle.x
 			for y in range(maxi(0, floori(middle.y - reach) - ostart.y), mini(oy, ceili(middle.y + reach) - ostart.y + 1)):
 				if ostart.y + y <= rock_top:
 					continue
-				for z in range(maxi(0, floori(middle.z - reach) - ostart.z), mini(oz, ceili(middle.z + reach) - ostart.z + 1)):
+				var dy: float = ostart.y + y - middle.y
+				var flat := dx * dx + dy * dy
+				if flat >= out2:
+					continue
+				var half := sqrt(out2 - flat)
+				for z in range(maxi(z_from, floori(middle.z - half) - ostart.z), mini(z_to, ceili(middle.z + half) - ostart.z + 1)):
 					var index := (x * oy + y) * oz + z
 					var carved: float = clampf(Vector3(ostart.x + x, ostart.y + y, ostart.z + z).distance_to(middle) * step - radius, -1.0, 1.0)
 					if carved < occ[index]:

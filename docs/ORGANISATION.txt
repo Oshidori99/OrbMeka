@@ -103,6 +103,8 @@ boue, pierre, neige, aiguilles) peuvent avoir « oui » pour réponse ; grass_bl
 _lawn_skip (plus « sol changé »). Garde : tests/herbe_test.gd (mêmes réponses que is_desert, muddy, needle_floor).
 scripts/terrain_workers.gd (0.0.8.13) : fils de calcul du terrain (2 au plus), chacun avec sa copie du terrain (même graine) :
 hauteurs et surfaces des colonnes sans changement du joueur autour, relevés du lointain ; le fil principal monte les morceaux.
+Depuis 0.0.8.95 : aussi les zones de grotte, colonne par colonne (add_caves ; world.gd _caves_by_workers ; sans fil ou
+colonne changée par le joueur : world.gd _cave_step, comme avant).
 Mêmes nombres que le fil principal (tests/workers_test.gd). MULTICOEUR=0 les coupe, COEURS=n en impose le nombre (mesures).
 tools/mesure_perf.gd (0.0.7.20) : mesures sur PC (accueil, ouverture, marche en forêt), fenêtre hors écran.
 tools/mesure_ouverture.gd (0.0.8.11) : ouverture d'un monde comme sur le Web (écran de chargement, rendu Compatibility), durées, images lentes, tâches.
