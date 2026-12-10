@@ -88,7 +88,8 @@ const SPECS := {
 	# par seconde (plus de 500 sans synchronisation) et pouvait siffler ou grésiller ; 60 suffit et chauffe moins.
 	# 0.0.7.24 (demande de l'utilisateur) : résolution du rendu 3D (l'interface reste nette) ; moins = plus rapide, plus flou.
 	"resolution_3d": {"label": "Résolution 3D", "unit": "%", "default": 100.0, "min": 50.0, "max": 100.0, "step": 5.0},
-	"max_fps": {"label": "Images par seconde au plus", "unit": "images par seconde", "default": 60.0, "min": 30.0, "max": 240.0, "step": 10.0},
+	# 0.0.8.96 (demande de l'utilisateur) : tout au bout, « ∞ » = sans limite (UNLIMITED_FPS, Engine.max_fps = 0).
+	"max_fps": {"label": "Images par seconde au plus", "unit": "images par seconde", "default": 60.0, "min": 30.0, "max": 250.0, "step": 10.0},
 }
 # 0.0.5.36 (#128) : sur le Web, distances plus courtes par défaut (le joueur peut les changer dans Vidéo).
 # 0.0.6.19 : encore plus courtes (le navigateur calcule 3 à 5 fois moins vite que le jeu sur PC).
@@ -462,8 +463,23 @@ func world_values(developer: bool) -> Dictionary:
 static func number_text(value: float) -> String:
 	return str(snappedf(value, 0.001)).replace(".", ",")
 
+const UNLIMITED_FPS := 250.0
+
+# Texte d'un champ remis en nombre : « ∞ » ou « sans limite » (images par seconde) = UNLIMITED_FPS.
+static func field_number_text(key: String, text: String) -> String:
+	var clean := text.strip_edges().replace(",", ".").trim_prefix("+")
+	if key == "max_fps" and clean.to_lower() in ["∞", "sans limite", "illimité"]:
+		return str(UNLIMITED_FPS)
+	return clean
+
+# Images par seconde au plus pour le moteur (0 : sans limite).
+static func engine_max_fps(value: float) -> int:
+	return 0 if value >= UNLIMITED_FPS else int(value)
+
 # 0.0.7.21 : texte d'un champ ; « + » devant ce qui s'ajoute à un autre réglage (distance lointaine : « +16 »).
 static func field_text(key: String, value: float) -> String:
+	if key == "max_fps" and value >= UNLIMITED_FPS:
+		return "∞"
 	if SPECS.get(key, {}).get("plus", false):
 		return "+" + (str(int(value)) if is_equal_approx(value, roundf(value)) else number_text(value))
 	return number_text(value)
@@ -472,7 +488,7 @@ func apply_texts(texts: Dictionary) -> bool:
 	last_error = ""
 	var candidate := {}
 	for key in SPECS:
-		var text: String = str(texts.get(key, "")).strip_edges().replace(",", ".").trim_prefix("+")
+		var text: String = field_number_text(key, str(texts.get(key, "")))
 		var value: float = default_of(key)
 		if not text.is_empty():
 			if text.to_lower().contains("e") or not text.is_valid_float():

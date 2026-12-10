@@ -70,7 +70,7 @@ func _ready() -> void:
 
 # Seuil : 30 images par seconde, ou 85 % de la limite choisie si elle est plus basse.
 func threshold() -> float:
-	return minf(LOW_FPS, float(app.settings.values.get("max_fps", 60.0)) * 0.85)
+	return minf(LOW_FPS, float(app.settings.values.get("max_fps", 60.0)) * 0.85)  # ∞ (250) : LOW_FPS
 
 func _watching() -> bool:
 	# Jamais sans fenêtre (tests : une machine de test lente ne doit pas se mettre en pause toute seule ; ils appellent decide).

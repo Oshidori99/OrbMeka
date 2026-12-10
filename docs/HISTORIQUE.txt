@@ -3,6 +3,10 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Optimisation » (0.0.8.90 et suivantes) ===
 
+0.0.8.96 — Sons prêts d'avance, images par seconde sans limite : les 10 sons fabriqués par le jeu (et ses sons en boucle) sont fabriqués d'avance par un fil de calcul à l'ouverture d'un monde ; le premier « creuser le sable », « sauter » ou « tailler » ne fige plus le jeu (69 à 82 ms → 0,03 ms) ; mêmes sons au point près ; « Images par seconde au plus » va jusqu'à « ∞ » (sans limite)
+Génération du terrain : version 34 · Menus : version 17.
+Chantier d'optimisation, idée S6 (#307).
+
 0.0.8.95 — Grottes calculées à côté du jeu : les zones de grotte autour du joueur sont calculées par les fils de calcul (d'autres cœurs du PC), comme le reste du terrain ; le jeu ne fait plus que les afficher ; mêmes grottes au point près (133 zones comparées, anciennes générations comprises ; 411 zones pour les coins sombres) ; sur un PC bon marché, en marchant : grottes 1,5 → 0,07 ms par image, tout le travail des scripts 3,0 → 1,6 ms par image ; en volant 0,83 → 0,15 ms ; à l'ouverture d'un monde 74 → 22 ms ; images par seconde inchangées sur ce PC (sa carte graphique limite) ; carte rapide en Équilibré : scripts 3,35 → 1,9 ms par image
 Génération du terrain : version 34 · Menus : version 17.
 Chantier d'optimisation, idée F1 (#306).

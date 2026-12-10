@@ -1,6 +1,23 @@
-# OrbMeka™ — prototype 0.0.8.95
+# OrbMeka™ — prototype 0.0.8.96
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
+
+## 0.0.8.96 — Sons prêts d'avance, images par seconde sans limite
+Publiée. Génération inchangée (version 34). Chantier d'optimisation, temps 2 : idée S6 (#307).
+- **Sons prêts d'avance** : les 10 sons sans fichier (barre, creuser_gravier, creuser_neige, creuser_sable,
+  gratter_terre, poser_sable, ranger, refus, saut, tailler) et les sons en boucle sans fichier sont fabriqués par un fil
+  de calcul (un autre cœur) dès l'ouverture d'un monde. Avant, chacun figeait le jeu la première fois qu'il jouait (69 à
+  82 ms pour « creuser_sable » sur un PC bon marché) ; maintenant 0,03 ms. Pas encore prêt : fabriqué comme avant.
+  Sans fils de calcul : une variante par image (20 ms au plus).
+- **Mêmes sons au point près** : tests/sons_prets_test.gd compare chaque son préparé à celui fabriqué à la demande.
+- **Images par seconde sans limite** (demande de l'utilisateur) : la réglette « Images par seconde au plus » va jusqu'à
+  « ∞ » (on peut aussi écrire « sans limite »). Défaut inchangé : 60.
+- Non mesuré avec l'outil sur la Radeon : le changement ne touche que le processeur (temps mesurés par le test).
+
+Tests réussis : sons_prets (nouveau), sons, display_settings, settings_files, quality, pause_settings, fps_creation,
+prototype, history_resume, licences.
+À tester : ouvrir un monde, sauter et creuser du sable tout de suite (aucun à-coup au premier son) ; Paramètres →
+Vidéo : glisser « Images par seconde au plus » tout à droite (« ∞ ») et regarder le compteur d'images par seconde.
 
 ## 0.0.8.95 — Grottes calculées à côté du jeu
 Publiée. Génération inchangée (version 34). Chantier d'optimisation, temps 2 (sans sacrifice) : idée F1 (#306).

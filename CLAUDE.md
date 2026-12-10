@@ -50,8 +50,7 @@ Suivi du travail : GitHub Project https://github.com/users/Oshidori99/projects/1
 ## Structure
 - scenes/ : main.tscn (menus), world.tscn (partie). scripts/ : code. tests/ : tests sans fenêtre.
 - Garder les .gd.uid avec leurs scripts. Ne pas toucher à .godot/ (cache) ni au contenu existant des archives (dossier voisin « ..\Archives OrbMeka », hors du dépôt).
-  Depuis le 09.12.2026, plus de nouvelle archive par série : chaque tag et sa Release gardent la version (code source et
-  exports). Les fichiers Blender (.blend, hors du dépôt, dans « ..\Archives OrbMeka\Blender ») sont sauvegardés par
+  Plus de nouvelle archive par série : chaque tag et sa Release gardent la version (code source et exports). Les fichiers Blender (.blend, hors du dépôt, dans « ..\Archives OrbMeka\Blender ») sont sauvegardés par
   l'utilisateur lui-même.
 - Données joueur dans user://, jamais dans les sources :
   - réglages dans user://parametres/ : parametres-generaux.json, video.json, controles.json, personnage.json, attributs.json, menus.json ;
@@ -75,20 +74,18 @@ Suivi du travail : GitHub Project https://github.com/users/Oshidori99/projects/1
 - Règles : même graine = même monde ; mondes légers (seulement les changements, compressés) ; mesurer les performances sur PC et sur le Web.
 - Ne jamais relire un modèle ou une image dans la carte graphique pendant le jeu (surface_get_arrays, create_convex_shape,
   get_faces, get_image : une image entière d'attente sur un PC bon marché) : scripts/mesh_arrays.gd garde les points
-  (0.0.8.91, tests/modeles_gardes_test.gd le vérifie).
-- Gravité (0.0.8.29 à 0.0.8.34, tests/gravite_test.gd et cliff_fall_test.gd) : rien ne reste en l'air sans appui (rochers taillés,
+  (tests/modeles_gardes_test.gd le vérifie).
+- Gravité (tests/gravite_test.gd et cliff_fall_test.gd) : rien ne reste en l'air sans appui (rochers taillés,
   cailloux, objets, bois, arbres couchés : posés sur le sol réel, rochers compris) ; le sol d'origine ne tombe que si le joueur
   creuse à 1 m, jamais en chaîne ; sable à 34° au plus, jamais en plafond ; terre en pente raide, petit plafond de 1 m ; la
-  pierre ne tombe pas. Pour plus tard : poutres pour soutenir la terre (un arbre couché suit le sol creusé depuis 0.0.8.49).
+  pierre ne tombe pas. Pour plus tard : poutres pour soutenir la terre (un arbre couché suit déjà le sol creusé).
 
 ## Ordre des séries
 0.0.7 — Inventaire (porter, ramasser, modes Créatif et Survie), 0.0.8 — Fabrication et survie (bâtons, fibres,
-fabrication à la main, outils, vie, nuit ; finie en 0.0.8.89), **chantier d'optimisation en 0.0.8.90 et suivantes**
-(nouvelle milestone, choisi le 09.12.2026), 0.0.9 — Animaux (puis une nouvelle passe d'optimisation à sa fin), 0.1 — Enfin un jeu (presque), puis 0.1.1 — Paramètres 3 : Aide et clavier, 0.1.2 — Paramètres 4 : Menus et sauvegarde,
-0.1.3 — Paramètres 5 : Launcher et PC ; ensuite 0.1.4 — Gameplay 3, 0.1.5 — Monde 3 (avec le terrain au loin, #191), 0.1.6 — Ciel et climat (ordre choisi le 09.12.2026).
+fabrication à la main, outils, vie, nuit), **chantier d'optimisation en 0.0.8.90 et suivantes**, 0.0.9 — Animaux (puis une nouvelle passe d'optimisation à sa fin), 0.1 — Enfin un jeu (presque), puis 0.1.1 — Paramètres 3 : Aide et clavier, 0.1.2 — Paramètres 4 : Menus et sauvegarde,
+0.1.3 — Paramètres 5 : Launcher et PC ; ensuite 0.1.4 — Gameplay 3, 0.1.5 — Monde 3 (avec le terrain au loin, #191), 0.1.6 — Ciel et climat.
 Le contenu de chaque série est dans sa milestone GitHub. En général, une série par thème dans une 0.x ; plusieurs si une
-série devient trop grosse (plus d'une dizaine d'issues, ou des sujets mélangés), avec des noms clairs (choix de
-l'utilisateur, 09.12.2026).
+série devient trop grosse (plus d'une dizaine d'issues, ou des sujets mélangés), avec des noms clairs.
 
 ## Tests
 Depuis PowerShell, à la racine du projet, en parallèle (6 à la fois, moins si le PC est chargé) :
@@ -97,7 +94,7 @@ Depuis PowerShell, à la racine du projet, en parallèle (6 à la fois, moins si
     .\tests\run_all.ps1                      # tous : seulement sur demande (une version sur 5, l'Action Dev les lance sur GitHub)
 
 Les tests juridiques (licences, aucun autre jeu cité) passent **toujours**, même avec -Only.
-**Sécurité du PC** (planté le 24.10.2026, mémoire à 99 %) : run_all.ps1 ne lance plus de test au-delà de 85 % de mémoire,
+**Sécurité du PC** (il a déjà planté, mémoire à 99 %) : run_all.ps1 ne lance plus de test au-delà de 85 % de mémoire,
 arrête tout au-delà de 90 % et coupe un test qui dépasse 2 Go. 6 tests à la fois par défaut, réduits à 3 au-delà
 de 75 % de mémoire ou de 85 % de processeur (jamais d'arrêt à cause du processeur). Ne jamais lancer de tests depuis deux sessions à la fois ;
 utiliser -Jobs 2 si le PC est en mode économie d'énergie ou si d'autres gros programmes tournent (Blender, éditeur Godot).
@@ -108,12 +105,12 @@ Fenêtre du jeu ouverte par Claude (captures, mesures) : **la plus discrète pos
 tout dans le coin en bas à droite de l'écran (ou hors écran), sans prendre le clavier (WINDOW_FLAG_NO_FOCUS) et
 **sans jamais capturer la souris** de l'utilisateur ; fermée dès la capture faite. Sinon, tester sans fenêtre (--headless).
 **Pendant que l'utilisateur joue** : ne lancer ni capture ni mesure, et prévenir avant des tests (même carte graphique,
-une Radeon 610M intégrée : ses FPS s'effondrent, vu le 09.12.2026). Toujours vérifier avec **son** personnage
-(user://parametres/personnage.json) et sa sauvegarde : tools/capture_porte.gd (0.0.8.87).
+une Radeon 610M intégrée : ses FPS s'effondrent). Toujours vérifier avec **son** personnage
+(user://parametres/personnage.json) et sa sauvegarde : tools/capture_porte.gd.
 Web : ne pas mesurer dans le navigateur intégré de Claude (environ 1 FPS) ni y ouvrir itch.io (vérification anti-robot impossible) ; mesurer l'export Web autrement ou demander à l'utilisateur.
 
 ## Rythme de publication
-Depuis le 25.11.2026 (choix de l'utilisateur) : **publier chaque version** (« Nouvelle version » étapes 1 à 5 : push sur
+**Publier chaque version** (« Nouvelle version » étapes 1 à 5 : push sur
 `dev`, fusion dans `main`, tag, Release, Project), titrée « X.Y.Z — Titre ».
 **Tous les tests sur GitHub une version sur 5** seulement : ajouter `[tests]` à la fin du titre du commit de cette version
 (l'Action Dev ne lance les tests que pour un commit marqué ainsi, ou lancée à la main) ; attendre son résultat et corriger
@@ -143,30 +140,14 @@ L'utilisateur peut lancer Claude Code dans le cloud depuis son téléphone, sur 
   rattraper ce qui est noté « À faire sur PC », puis supprimer la note.
 
 ## À faire
-- **Chantier d'optimisation, 0.0.8.90 et suivantes** (demandé le 09.12.2026, avant les animaux), en 3 temps :
-  1. **Détecter** (aucun changement du jeu) : un outil de mesure rejouable sur le PC de l'utilisateur (même monde d'essai,
-     même trajet), qui coupe chaque partie à tour de rôle (terrain, herbe, arbres, ombres, eau, lointain, corps,
-     interface) et mesure aussi l'ouverture d'un monde, la mémoire et les saccades ; un seul tableau dans le dépôt
-     (docs/idees/optimisation.md) : une ligne par idée (coût mesuré, gain espéré, « pure » ou « sacrifice » avec image
-     avant/après, risque, modèle + effort). L'utilisateur coche ce qu'il préfère ; le plan par effort se fait ensuite.
-     **Fait le 09.12.2026** (issue #300) : outil `.\tools\mesurer.ps1` (`-Carte 1` : la Radeon 610M, le « PC bon
-     marché » ; résultats dans docs/mesures/), tableau rempli. **Choix de l'utilisateur (10.12.2026)**, un lot = une
-     version : G1 sol (#301, 0.0.8.90, fait), S1 modèles relus (#302, 0.0.8.91, fait), S2 arbre coupé (#303, 0.0.8.92, fait), S3 creuser et poser
-     (#304, 0.0.8.93, fait), F2 herbe (#305, 0.0.8.94, fait), F1 grottes (#306, 0.0.8.95, fait) : Fable, effort élevé ; S6 sons prêts d'avance (#307) : Opus, effort
-     faible. « Vas-y » avant chaque lot.
-  2. **Optimisation pure** (sans rien perdre ni changer) : un lot = une version, on remesure après chaque lot (gain réel
-     à côté du gain prévu) ; test « même graine = même monde » avant/après. Le vieux code (terrain, arbres, eau,
-     lointain) aussi, sans limite de temps.
-  3. **Sacrifices et améliorations choisis** : de préférence en réglages (Performance / Équilibré / Beauté) ; une
-     génération qui change = un nouveau numéro. Demandé le 10.12.2026 (plan à valider, rien de codé) : anticrénelage
-     à plus de 2 niveaux, résolution 3D à plus de 3 choix, nouvelle qualité « Magnifique » au-dessus de Beauté.
-  L'outil et le tableau doivent resservir à la fin de la 0.0.9 (les idées non retenues y restent).
-- **Questions en attente** : la Femme porte un pantalon (faite à partir de la fille de 14 ans, 0.0.8.87) : robe ou pas ?
-  Les sons de la 0.0.8.89 (piqûre, se faire mal, outil et sac qui cassent) restent à écouter et juger.
-- **Plan 0.1.1 — Paramètres 3** (validé le 08.12.2026) : docs/idees/0.1.1-aide-et-info.md (Aide et info, Problème
-  clavier, Détecter les problèmes, Tester le clavier et jouer, Monde de test n°1). Issues créées le 08.12.2026
-  (#285 à #289) dans la milestone 0.1.1 ; le menu du son (#290) est passé dans 0.1.2 — Paramètres 4 (09.12.2026).
-  Ne pas coder avant « vas-y ».
+- **Chantier d'optimisation** (0.0.8.90 et suivantes, avant la 0.0.9) : outil `.\tools\mesurer.ps1` (`-Carte 1` = Radeon
+  610M, le « PC bon marché » ; résultats dans docs/mesures/), tableau docs/idees/optimisation.md (à garder pour la passe de
+  fin de 0.0.9, idées non retenues comprises). Temps 2 (optimisation pure, un lot = une version, remesure et test « même
+  graine = même monde ») : reste S6 sons (#307). Temps 3 (sacrifices et améliorations, en réglages Performance / Équilibré /
+  Beauté) : #308 réglages d'image (anticrénelage à 4 niveaux, résolution 3D agrandie nette, qualité « Magnifique » jamais
+  allégée et déconseillée sur le Web, bouton « Test » qui mesure ce que fait le joueur). « Vas-y » avant chaque lot.
+- **Personnage** : une robe pour la Femme (#309, Blender).
+- **0.1.1 — Paramètres 3** : plan validé dans docs/idees/0.1.1-aide-et-info.md, issues #285 à #289 ; ne pas coder avant « vas-y ».
 
 ## Nouvelle version
 0. Travailler et committer sur `dev`.
@@ -178,7 +159,6 @@ L'utilisateur peut lancer Claude Code dans le cloud depuis son téléphone, sur 
 5. Commit sur `dev`, puis fusionner dans `main` (`git checkout main`, `git merge dev`),
    créer le tag (`git tag vX.Y.Z`), pousser (`git push origin main dev vX.Y.Z`), revenir sur `dev`.
    Vérifier que l'Action Build est verte et que la Release existe.
-6. Plus d'archive par série depuis le 09.12.2026 (les tags et Releases suffisent). Au début d'une nouvelle série, rappeler
-   à l'utilisateur de sauvegarder lui-même les fichiers Blender (.blend).
+6. Au début d'une nouvelle série, rappeler à l'utilisateur de sauvegarder lui-même les fichiers Blender (.blend).
 
 gh CLI : "C:\Program Files\GitHub CLI\gh.exe" (connecté en Oshidori99).
