@@ -51,10 +51,15 @@ func _run() -> void:
 	check(sizes[0].is_equal_approx(Vector3.ONE * 0.5), "1 sub-cell: a 50 cm box")
 	check(is_equal_approx(sizes[1].x * sizes[1].z, 0.5) and is_equal_approx(sizes[1].y, 0.5), "2 sub-cells: 1 m × 50 cm, flat")
 	check(sizes[2].is_equal_approx(Vector3(1.0, 0.5, 1.0)), "4 sub-cells: 1 m × 1 m, flat")
-	# Récupérer des matériaux : la sous-cellule visée, en vert.
+	# Récupérer des matériaux : en vert, à la taille du geste (0.0.8.106 : 1 puis 4 sous-cellules).
 	player.left_mode = 2
+	player.brush_size = 0
 	var gather: Dictionary = world.aim_box(hit)
-	check(gather.get("gesture", "") == "recuperer" and gather.aabb.size.is_equal_approx(Vector3.ONE * 0.5), "gather: one handful, the aimed sub-cell")
+	check(gather.get("gesture", "") == "recuperer" and gather.aabb.size.is_equal_approx(Vector3.ONE * 0.5), "gather size 1: one handful, the aimed sub-cell")
+	player.brush_size = 2
+	# Sur l'herbe : une motte de gazon (une seule) ; sinon les 4 sous-cellules prises.
+	var on_grass: bool = not world.aimed_grass(hit).is_empty()
+	check(world.aim_box(hit).get("cells", []).size() == (1 if on_grass else world.gather_points(hit, world.dig_center(hit)).size()), "gather size 4: what is taken is shown (grass: %s)" % on_grass)
 	# Casser / récupérer des objets : le sol ne se creuse jamais, pas de contour sur le sol.
 	player.left_mode = 1
 	check(world.aim_box(hit).is_empty(), "objects mode: no box on the ground")

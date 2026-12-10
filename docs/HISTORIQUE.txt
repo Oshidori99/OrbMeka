@@ -3,6 +3,10 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Optimisation » (0.0.8.90 et suivantes) ===
 
+0.0.8.106 — Récupérer à la taille du geste : R + I (ou B + T « Récupérer des matériaux » et clic gauche) prend autant de poignées que la taille choisie (1, 2 ou 4 sous-cellules), seulement la matière visée, 1 s par poignée (× 0,8 pour 4) ; mains pleines : seulement ce qui rentre ; contour vert sur tout ce qui est pris
+Génération du terrain : version 34 · Menus : version 17.
+Bug signalé par l'utilisateur ; tous les tests lancés sur GitHub ([tests]).
+
 0.0.8.105 — Enjamber les petites bosses : une bosse étroite au dessus arrondi (deux sous-cellules de sable l'une sur l'autre, environ 40 cm) s'enjambe en avançant, comme une marche ; un mur de 90 cm bloque toujours
 Génération du terrain : version 34 · Menus : version 17.
 Bug signalé par l'utilisateur ; le pas essaie plusieurs appuis après le bord (12 à 45 cm), hauteur toujours 45 cm au plus.
