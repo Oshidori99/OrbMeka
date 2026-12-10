@@ -165,7 +165,7 @@ Sur la carte rapide il n'y a rien à gagner ici (déjà 60 ips). Ensemble (estim
 | Choix | N° | Idée | Coût mesuré | Gain espéré | Gain réel | Type | Risque | Modèle, effort |
 |---|---|---|---|---|---|---|---|---|
 | [x] | **F1** ★★★ | Grottes calculées par les fils de calcul, comme le reste du terrain | 1,5 ms par image en marchant ; file jamais vidée (105 zones en attente) ; à l'arrêt, 3 à 9 s pour finir | − 1,5 ms par image ; grottes et leurs ombres prêtes plus tôt | | pure | moyen : fils de calcul | Fable, élevé |
-| [x] | **F2** ★★★ | Herbe : ne plus tout recalculer pour chaque dalle | 0,67 ms par image en marchant (1,7 en vol) ; 0,5 à 0,86 s à l'ouverture d'un monde. En Beauté : 1,5 ms par image, 3,8 s à l'ouverture | 2 à 3 fois moins | | pure (même herbe au brin près) | moyen | Fable, élevé |
+| [x] | **F2** ★★★ | Herbe : ne plus tout recalculer pour chaque dalle | 0,67 ms par image en marchant (1,7 en vol) ; 0,5 à 0,86 s à l'ouverture d'un monde. En Beauté : 1,5 ms par image, 3,8 s à l'ouverture | 2 à 3 fois moins | **0.0.8.94** (Radeon, Performance) : en marchant 0,48 → 0,28 ms par image, en vol 1,32 → 0,74, ouverture 443 → 260 ms ; carte rapide (Équilibré) : 0,65 → 0,37 ms, ouverture 837 → 486 ms ; **1,7 fois moins** (montagnes et lacs : les questions restent à poser colonne par colonne) ; 1,5 million de carrés d'herbe : identiques | pure (même herbe au brin près) | moyen | Fable, élevé |
 | [ ] | **F3** ★★ | Listes de la graine (cailloux, rochers, arbres, plantes) gardées au lieu d'être recalculées | 0,2 ms par image ; 0,3 s à l'ouverture (1,2 s en Beauté) | 2 fois moins | | pure | faible | Fable, moyen |
 | [ ] | **F9** ★ | Arbres : formes de collision partagées | jusqu'à 7 ms d'un coup ; 0,2 s à l'ouverture (0,35 s en Beauté) | 2 fois moins | | pure | faible | Fable, moyen |
 | [ ] | **F4** ★ | Terrain : hauteurs et petits calculs refaits plusieurs fois | environ 0,3 s à l'ouverture (pas mesuré à part) | à mesurer | | pure | moyen | Fable, moyen |
@@ -491,6 +491,21 @@ dépend que de la graine. Appelé une fois par colonne construite, et à chaque 
 Remèdes purs : garder par dalle la part qui ne dépend que de la graine (ou la calculer dans les fils de calcul avec la
 colonne) ; ne refaire une dalle après un geste que si son herbe change ; remplir le dessin en série d'un seul tableau.
 L'ordre des points doit rester le même (le hasard des brins en dépend).
+
+**Fait en 0.0.8.94 (#305).** Mesuré d'abord (ouverture d'un monde, sans fenêtre) : sur 600 ms d'herbe, 500 sont le tri
+« herbe ou pas » (`_grass_skipped` par carré : désert 214, boue 125, sol changé 57, grotte et crevasse 43), 57 les
+hauteurs, 16 les places des carrés ; le dessin en série ne coûte presque rien. D'où : `SmoothTerrain.grass_checks(dalle)`
+dit quelles questions peuvent avoir « oui » dans la dalle (listes par zone que ces questions lisent, puis distance de
+la dalle à chaque montagne, lac, tache et trou de boue, pinède, boule de grotte ; les bruits qui déforment les bords
+sont comptés jusqu'à 1,5 fois leur maximum) ; `grass_blocked` ne pose que celles-là ; `world.gd` `_lawn_skip` ajoute
+« sol changé » (`zone_column_changed`) et ne donne aucun tri si rien n'est à demander ; `GRASS_NONE` : dalle en plein
+désert. `lawn_points` : plage triée seulement près d'elle, boucles sur place. `_soil` : régions lues une fois, lac
+lointain écarté avant le bruit (5,4 → 4,7 µs par colonne à froid ; sert aussi aux fils de calcul). Preuve :
+`tests/herbe_test.gd`. Pourquoi 1,7 fois et pas 2 à 3 : 55 % des dalles du monde sont sur une montagne de pierre et
+56 % ont vraiment de la boue ou du gravier quelque part (éboulis, rives) : là, `_soil` et `mountain_stone` restent à
+calculer colonne par colonne (4,7 et 2 µs à froid). Par dalle (sans fenêtre) : sans question 2,9 → 0,6 ms, avec
+questions 3,0 → 2,1 ms. Pistes restantes : ce tri fait par les fils de calcul avec la
+colonne (ils ont déjà ces valeurs), hauteurs lues dans une grille par dalle (0,15 ms par dalle).
 
 **F3 — Listes de la graine.** `smooth_terrain.gd` : `trees_in_zone()` est appelée 3 fois par colonne (arbres, branches
 mortes, rejets de noisetier) et 16 fois par carré de la carte (`world_map.gd`) ; chaque essai d'arbre

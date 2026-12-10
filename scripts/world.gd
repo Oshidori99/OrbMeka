@@ -1728,10 +1728,38 @@ func _rebuild_lawn_tile(tile: Vector2i) -> void:
 	if is_instance_valid(lawn_tiles.get(tile)):
 		lawn_tiles[tile].free()
 	lawn_tiles.erase(tile)
-	var node := TerrainMaterials.lawn_tile(tile, generated, terrain_seed, SAND_CENTER, SAND_RADIUS, _grass_skipped, terrain.height_at)
+	# 0.0.8.94 : dalle en plein désert, sans motte posée dans le monde : aucune herbe, rien à calculer.
+	var checks: int = terrain.grass_checks(tile)
+	if checks == SmoothTerrain.GRASS_NONE and turf_cells.is_empty():
+		return
+	var node := TerrainMaterials.lawn_tile(tile, generated, terrain_seed, SAND_CENTER, SAND_RADIUS, _lawn_skip(tile, checks), terrain.height_at)
 	if node != null:
 		lawn.add_child(node)
 		lawn_tiles[tile] = node
+
+# 0.0.8.94 (optimisation F2 : 2 ms par dalle d'herbe, 0,5 s à l'ouverture d'un monde) : le tri « herbe ou pas » d'une
+# dalle ne pose plus, pour chacun de ses 256 carrés d'herbe, les questions dont la réponse est « non » pour toute la
+# dalle : terrain sculpté (aucun point changé dans la dalle ni autour), désert, grotte, crevasse, boue, pierre, neige,
+# aiguilles (terrain.grass_checks). Rien à demander du tout : pas de tri. Même herbe au carré près que _grass_skipped
+# (tests/herbe_test.gd).
+const GRASS_CHANGED := 1 << 16
+
+func _lawn_skip(tile: Vector2i, checks: int = -1) -> Callable:
+	if checks < 0:
+		checks = terrain.grass_checks(tile)
+	if terrain.zone_column_changed(tile):
+		checks |= GRASS_CHANGED
+	if checks == 0 and pulled_grass.is_empty() and turf_cells.is_empty():
+		return Callable()
+	return _grass_skipped_in.bind(checks)
+
+func _grass_skipped_in(at: Vector3, checks: int) -> bool:
+	var column := Vector2i(roundi(at.x / SmoothTerrain.STEP), roundi(at.z / SmoothTerrain.STEP))
+	if turf_cells.has(column) and not pulled_grass.has(column):
+		return false
+	if pulled_grass.has(column) or (checks & GRASS_CHANGED != 0 and terrain.column_changed(column)):
+		return true
+	return checks & (SmoothTerrain.GRASS_ALL | SmoothTerrain.GRASS_NONE) != 0 and terrain.grass_blocked(column, Vector2(at.x, at.z), checks)
 # Gestes de terrain (0.0.5.8, pinceaux en 0.0.5.9). Clic gauche : creuser ; clic droit : le pinceau
 # choisi avec B + T (poser, aplanir, lisser). Taille (B + molette) : 1/8, 1/4 ou 1/2 bloc, soit 1, 2 ou
 # 4 sous-cellules de 50 cm ; aplanir et lisser agissent autour, sur 50 cm, 1 m ou 1,5 m.
