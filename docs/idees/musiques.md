@@ -12,34 +12,37 @@ Issue #318 (musique selon le lieu : pinède, feuillus, eau, nouveaux morceaux de
 - Si le morceau ressemble trop à une musique connue : le jeter et en refaire un.
 
 ## Socle commun (déjà dans chaque prompt)
-Calme, acoustique, instrumental, sans voix ni batterie forte, 2 à 3 minutes, début et fin doux : comme les morceaux
-actuels (accueil, jour, nuit, grotte).
+Le jeu en deux phrases (l'IA ne le connaît pas) : exploration et survie paisibles dans une nature sauvage (forêts,
+montagnes, rivières, lacs, grottes) ; on ramasse, on fabrique, on construit. Musique de fond, qui laisse ensuite la place
+aux sons de la nature. Puis : calme, acoustique, instrumental, sans voix ni batterie, 2 à 3 minutes, début et fin doux,
+comme les morceaux actuels (accueil, jour, nuit, grotte). Les robots ne sont pas cités exprès : l'IA partirait vers des
+sons électroniques.
 
 ## Les morceaux, par ordre d'importance
 
 ### 1. Nuit 2 — `nuit_2.ogg`
 ```
-Calm acoustic instrumental music for a peaceful exploration game, no vocals, no drums, 2 to 3 minutes, soft beginning and soft ending. Night under the stars: slow fingerpicked nylon guitar, soft felt piano, a quiet low string pad, a few distant chimes. Peaceful, a little mysterious, never scary. Slow tempo.
+Background music for OrbMeka, a peaceful 3D exploration and survival game set in a wild, untouched natural world of forests, mountains, rivers, lakes and caves. The player walks freely, gathers sticks, stones and plants, crafts simple tools and builds. The music plays quietly in the background while exploring, then gives way to the sounds of nature: no big intro, no climax. Calm acoustic instrumental, no vocals, no drums, 2 to 3 minutes, soft beginning and soft ending. This track: Night under the stars: slow fingerpicked nylon guitar, soft felt piano, a quiet low string pad, a few distant chimes. Peaceful, a little mysterious, never scary. Slow tempo.
 ```
 
 ### 2. Grotte 2 — `grotte_2.ogg`
 ```
-Calm acoustic instrumental music for a peaceful exploration game, no vocals, no drums, 2 to 3 minutes, soft beginning and soft ending. Inside a quiet underground cave: sparse plucked notes with long natural echo, soft marimba, low warm drone, occasional water-drop-like bell tones. Curious and calm, not dark or frightening. Very slow tempo.
+Background music for OrbMeka, a peaceful 3D exploration and survival game set in a wild, untouched natural world of forests, mountains, rivers, lakes and caves. The player walks freely, gathers sticks, stones and plants, crafts simple tools and builds. The music plays quietly in the background while exploring, then gives way to the sounds of nature: no big intro, no climax. Calm acoustic instrumental, no vocals, no drums, 2 to 3 minutes, soft beginning and soft ending. This track: Inside a quiet underground cave: sparse plucked notes with long natural echo, soft marimba, low warm drone, occasional water-drop-like bell tones. Curious and calm, not dark or frightening. Very slow tempo.
 ```
 
 ### 3. Pinède — `pinede.ogg`
 ```
-Calm acoustic instrumental music for a peaceful exploration game, no vocals, no drums, 2 to 3 minutes, soft beginning and soft ending. Walking through a pine forest at the foot of the mountains: wooden flute, steel-string acoustic guitar, light cello, airy and fresh feeling, cool mountain air. Gentle and open. Moderate slow tempo.
+Background music for OrbMeka, a peaceful 3D exploration and survival game set in a wild, untouched natural world of forests, mountains, rivers, lakes and caves. The player walks freely, gathers sticks, stones and plants, crafts simple tools and builds. The music plays quietly in the background while exploring, then gives way to the sounds of nature: no big intro, no climax. Calm acoustic instrumental, no vocals, no drums, 2 to 3 minutes, soft beginning and soft ending. This track: Walking through a pine forest at the foot of the mountains: wooden flute, steel-string acoustic guitar, light cello, airy and fresh feeling, cool mountain air. Gentle and open. Moderate slow tempo.
 ```
 
 ### 4. Feuillus — `feuillus.ogg`
 ```
-Calm acoustic instrumental music for a peaceful exploration game, no vocals, no drums, 2 to 3 minutes, soft beginning and soft ending. A sunny broadleaf forest in the plains, light through green leaves: warm acoustic guitar, celesta or music box, soft clarinet, playful but relaxed. Cozy and bright. Moderate tempo.
+Background music for OrbMeka, a peaceful 3D exploration and survival game set in a wild, untouched natural world of forests, mountains, rivers, lakes and caves. The player walks freely, gathers sticks, stones and plants, crafts simple tools and builds. The music plays quietly in the background while exploring, then gives way to the sounds of nature: no big intro, no climax. Calm acoustic instrumental, no vocals, no drums, 2 to 3 minutes, soft beginning and soft ending. This track: A sunny broadleaf forest in the plains, light through green leaves: warm acoustic guitar, celesta or music box, soft clarinet, playful but relaxed. Cozy and bright. Moderate tempo.
 ```
 
 ### 5. Eau (rivière et lac) — `eau.ogg`
 ```
-Calm acoustic instrumental music for a peaceful exploration game, no vocals, no drums, 2 to 3 minutes, soft beginning and soft ending. Resting by a river or a lake: flowing harp arpeggios, soft piano, gentle strings, a feeling of moving water and reflections. Serene and smooth. Slow tempo.
+Background music for OrbMeka, a peaceful 3D exploration and survival game set in a wild, untouched natural world of forests, mountains, rivers, lakes and caves. The player walks freely, gathers sticks, stones and plants, crafts simple tools and builds. The music plays quietly in the background while exploring, then gives way to the sounds of nature: no big intro, no climax. Calm acoustic instrumental, no vocals, no drums, 2 to 3 minutes, soft beginning and soft ending. This track: Resting by a river or a lake: flowing harp arpeggios, soft piano, gentle strings, a feeling of moving water and reflections. Serene and smooth. Slow tempo.
 ```
 
 ### Plus tard
