@@ -3,7 +3,11 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Optimisation » (0.0.8.90 et suivantes) ===
 
-0.0.8.106 — Récupérer à la taille du geste : R + I (ou B + T « Récupérer des matériaux » et clic gauche) prend autant de poignées que la taille choisie (1, 2 ou 4 sous-cellules), seulement la matière visée, 1 s par poignée (× 0,8 pour 4) ; mains pleines : seulement ce qui rentre ; contour vert sur tout ce qui est pris
+0.0.8.107 — Pioche en Récupérer, bon mode, plus de blocage en ramassant : plus de jeu figé en reprenant un objet lâché ; une pioche en main, Récupérer casse la pierre à la taille du geste (même durée et mêmes morceaux qu'en Casser) ; le jeu dit quel mode choisir quand le clic ne fait rien ; « Toujours le jour » : plus de ciel noir un instant
+Génération du terrain : version 34 · Menus : version 17.
+Bugs signalés et demande de l'utilisateur.
+
+0.0.8.106 —Récupérer à la taille du geste : R + I (ou B + T « Récupérer des matériaux » et clic gauche) prend autant de poignées que la taille choisie (1, 2 ou 4 sous-cellules), seulement la matière visée, 1 s par poignée (× 0,8 pour 4) ; mains pleines : seulement ce qui rentre ; contour vert sur tout ce qui est pris
 Génération du terrain : version 34 · Menus : version 17.
 Bug signalé par l'utilisateur ; tous les tests lancés sur GitHub ([tests]).
 
