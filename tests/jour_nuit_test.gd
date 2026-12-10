@@ -94,6 +94,16 @@ normalement : 09h00, jour 1", "60 seconds = one hour")
 	world.apply_day_light()
 	var cave: Vector2 = world.light_factors()
 	check(cave.x < 0.01 and cave.y < 0.03, "deep underground at noon: almost black without a torch (%.3f, %.3f)" % [cave.x, cave.y])
+	# 0.0.8.110 (demande de l'utilisateur) : un peu sombre à l'entrée d'un trou, plus sombre en profondeur (baisse douce).
+	var shares := []
+	for open in [1.0, 0.25, 0.1, 0.05, 0.0]:
+		world.sky_open = open
+		shares.append(world.light_factors().y / DayNight.ambient_share(720.0, world.moon_lit()))
+	world.sky_open = 0.0
+	check(shares[1] > 0.5 and shares[1] < 0.75, "a quarter of the sky seen (shallow hole): about 60 %% of the light (%.2f)" % shares[1])
+	check(shares[3] > 0.25 and shares[3] < 0.45, "a glimpse of the entrance (deeper in a tunnel): about a third (%.2f)" % shares[3])
+	check(shares[0] > shares[1] and shares[1] > shares[2] and shares[2] > shares[3] and shares[3] > shares[4] and shares[4] < 0.03, "the deeper, the darker (%s)" % str(shares))
+	check(world.SKY_DIRECTIONS.size() + world.SKY_LOW_DIRECTIONS.size() == 21 and world.SKY_LOW_DIRECTIONS.all(func(d): return d.y < 0.2), "21 sky rays, 8 almost level (they see a tunnel's entrance)")
 	world.set_light_options({"night_light": "100"})
 	check(world.light_factors().y >= 0.999 and world.environment.ambient_light_energy >= world.ambient_base_energy * 0.99, "Luminosité 100 %: we always see well, even underground")
 	world.set_light_options({"night_light": "0"})
