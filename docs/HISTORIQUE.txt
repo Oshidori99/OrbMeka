@@ -3,6 +3,10 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Optimisation » (0.0.8.90 et suivantes) ===
 
+0.0.8.98 — Qualité Magnifique, le sable qui se voit : nouvelle qualité « Magnifique » au-dessus de Beauté, pour les PC rapides (24 zones, lointain +40, herbe haute, ombres 8192, anticrénelage Fort, arbres détaillés jusqu'à 64 m ; déconseillée sur le Web) ; un petit bout de sable au bord d'un désert est vu, creusé et rejeté comme du sable (avant : « Motte de gazon » et terre) ; crédits relus
+Génération du terrain : version 34 · Menus : version 17.
+Chantier d'optimisation, temps 3 : qualité « Magnifique » (#308) ; correction #310.
+
 0.0.8.97 — Anticrénelage à 4 niveaux, rendu net en Performance : anticrénelage Non, Léger, Moyen (l'ancien « Oui »), Fort ; Équilibré prend Léger (presque gratuit) ; nouveau choix « Résolution 3D agrandie » Lisse ou Nette ; Performance passe à 75 % agrandi net : sur un PC bon marché 47 → 56 images par seconde ; les anciens réglages Équilibré et Performance passent aux nouveaux
 Génération du terrain : version 34 · Menus : version 17.
 Chantier d'optimisation, temps 3 : idées G3 et G4 (#308).
