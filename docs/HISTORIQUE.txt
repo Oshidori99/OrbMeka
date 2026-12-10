@@ -3,6 +3,10 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Optimisation » (0.0.8.90 et suivantes) ===
 
+0.0.8.100 — Contour de visée et cri de Brioche : en visant, un contour montre ce que le geste va toucher, à sa taille (trait blanc, fond orange pour creuser ou casser, vert pour récupérer, bleu pour poser) ; nouveau miaulement de Brioche (CC0, BigSoundBank)
+Génération du terrain : version 34 · Menus : version 17.
+Contour de visée #311 ; cri de Brioche remplacé (l'ancien avait été fait pour un autre jeu).
+
 0.0.8.99 — Une robe pour la Femme, fin du chantier d'optimisation : la Femme porte une robe (haut et jupe de la même couleur, jambes nues ; la jupe suit les jambes en marchant, aussi vue à la première personne) ; le carnet de route est prêt derrière l'écran de chargement (sa première ouverture n'attend plus) ; jour et nuit, mini-carte et coordonnées ne sont refaits que quand ils changent ; chantier d'optimisation fini
 Génération du terrain : version 34 · Menus : version 17.
 Chantier d'optimisation, fin : S4, P1, P3 en partie (#307, #308) ; robe #309.

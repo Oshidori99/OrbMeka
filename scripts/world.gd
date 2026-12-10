@@ -7830,30 +7830,169 @@ func _edit_place_target(hit: Dictionary, kind: int) -> bool:
 	dirty_zones[Zones.zone_of(cell)] = true
 	return true
 
+# --- 0.0.8.100 (#311, demande de l'utilisateur) : contour de visée ---
+# Ce que le geste va toucher (creuser, récupérer, poser), à la taille du geste (B + molette) : un trait blanc fin et un fond
+# translucide teinté selon le geste (orange : creuser ou casser, vert : récupérer, bleu : poser). Version légère : un seul
+# contour réutilisé (un cube de 1 m mis à l'échelle, deux matériaux), refait seulement quand la visée, la taille ou le geste
+# changent (aim_key) ; vu à travers le sol (ce qu'on creuse est dessous).
+const AIM_COLORS := {"creuser": Color(1.0, 0.55, 0.2, 0.2), "recuperer": Color(0.35, 0.9, 0.4, 0.2), "poser": Color(0.35, 0.65, 1.0, 0.2)}
+var aim_fill_material: StandardMaterial3D
+var aim_key := ""
+# Dernier contour montré (pour les tests) : {"gesture", "aabb"} ou {}.
+var aim_shown: Dictionary = {}
+
 func _create_selection() -> void:
 	selection = MeshInstance3D.new()
 	var mesh := ImmediateMesh.new()
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.albedo_color = Color("#fff5c4")
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.no_depth_test = true
+	material.render_priority = 1
+	material.albedo_color = Color(1.0, 1.0, 1.0, 0.9)
 	mesh.surface_begin(Mesh.PRIMITIVE_LINES, material)
 	for axis in range(3):
 		for a in [-1.0, 1.0]:
 			for b in [-1.0, 1.0]:
 				var start := Vector3.ZERO
 				var finish := Vector3.ZERO
-				start[axis] = -0.505
-				finish[axis] = 0.505
-				start[(axis + 1) % 3] = a * 0.505
-				finish[(axis + 1) % 3] = a * 0.505
-				start[(axis + 2) % 3] = b * 0.505
-				finish[(axis + 2) % 3] = b * 0.505
+				start[axis] = -0.5
+				finish[axis] = 0.5
+				start[(axis + 1) % 3] = a * 0.5
+				finish[(axis + 1) % 3] = a * 0.5
+				start[(axis + 2) % 3] = b * 0.5
+				finish[(axis + 2) % 3] = b * 0.5
 				mesh.surface_add_vertex(start)
 				mesh.surface_add_vertex(finish)
 	mesh.surface_end()
 	selection.mesh = mesh
 	selection.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	selection.visible = false
+	var fill := MeshInstance3D.new()
+	var cube := BoxMesh.new()
+	aim_fill_material = StandardMaterial3D.new()
+	aim_fill_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	aim_fill_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	aim_fill_material.no_depth_test = true
+	aim_fill_material.albedo_color = AIM_COLORS.creuser
+	cube.material = aim_fill_material
+	fill.mesh = cube
+	fill.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	selection.add_child(fill)
 	add_child(selection)
+
+func _update_aim_box(hit: Dictionary, captured: bool) -> void:
+	var key := _aim_key(hit, captured)
+	if key == aim_key:
+		return
+	aim_key = key
+	aim_shown = {} if key.is_empty() else aim_box(hit)
+	selection.visible = not aim_shown.is_empty()
+	if aim_shown.is_empty():
+		return
+	var box: AABB = aim_shown.aabb
+	selection.global_position = box.get_center()
+	selection.scale = box.size + Vector3.ONE * 0.02
+	aim_fill_material.albedo_color = AIM_COLORS[aim_shown.gesture]
+
+# Clic droit « Poser » avec une matière en main : le contour montre la pose ; sinon, le geste du clic gauche.
+func _aim_places() -> bool:
+	return player.brush == 0 and player.selected_type in PLACEABLE
+
+# Ce qui décide du contour, sans rien calculer de lourd : vide si rien à montrer.
+func _aim_key(hit: Dictionary, captured: bool) -> String:
+	if not captured or inventory_open or crafting_open or notebook_open or death_open:
+		return ""
+	if hit.is_empty() or not is_instance_valid(hit.get("collider")):
+		return ""
+	var place := _aim_places()
+	if player.camera.global_position.distance_to(hit.position) > (player.place_reach if place else player.break_reach) + 0.01:
+		return ""
+	var body: Object = hit.collider
+	var held: String = inventory.held().get("objet", "")
+	if body.is_in_group("ground") or (place and (body.is_in_group("rocks") or body.is_in_group("pebbles") or body.is_in_group("blocks"))):
+		var center := SmoothTerrain.point_of(hit.position + hit.normal * (0.15 if place else -0.3))
+		var normal: Vector3 = hit.normal
+		return "t%s|%s|%d|%d|%d|%d|%s|%d" % [center, normal.abs().max_axis_index(), player.left_mode, player.brush, player.brush_size, player.selected_type, held, game_mode]
+	return "o%d|%d|%d|%s" % [body.get_instance_id(), player.left_mode, player.selected_type, held]
+
+# Le contour du geste visé : {"gesture": creuser, recuperer ou poser, "aabb": la boîte} ; {} si rien à montrer.
+func aim_box(hit: Dictionary) -> Dictionary:
+	if hit.is_empty() or not is_instance_valid(hit.get("collider")):
+		return {}
+	var body: Object = hit.collider
+	# Le bois (arbre, branche, bois au sol) se coupe pièce par pièce : pas de contour.
+	if body.is_in_group("trees") or _ground_wood(hit) >= 0 or not aimed_wood(hit).is_empty():
+		return {}
+	var place := _aim_places()
+	if body.is_in_group("ground") or (place and (body.is_in_group("rocks") or body.is_in_group("pebbles") or body.is_in_group("blocks"))):
+		var cells: int = SIZE_CELLS[player.brush_size]
+		if place:
+			var spot := SmoothTerrain.point_of(hit.position + hit.normal * 0.15)
+			if terrain.density(spot) > 0.0:
+				spot = _free_beyond(spot, hit.normal)
+			if game_mode == Inventory.SURVIVAL:
+				cells = mini(cells, Inventory.count(inventory.held()))
+			if cells <= 0:
+				return {}
+			return {"gesture": "poser", "aabb": points_box(gesture_points(spot, hit.normal, cells))}
+		var center := SmoothTerrain.point_of(hit.position - hit.normal * 0.3)
+		if not _in_terrain_limits(center) or terrain.density(center) <= 0.0:
+			return {}
+		match player.left_mode:
+			0:
+				return {"gesture": "creuser", "aabb": points_box(gesture_points(center, hit.normal, cells))}
+			2:
+				# Récupérer des matériaux : une poignée, la sous-cellule visée (Survie).
+				if game_mode == Inventory.SURVIVAL and not terrain.is_stone(center):
+					return {"gesture": "recuperer", "aabb": points_box([center])}
+		return {}
+	if body is Node and (body.is_in_group("pebbles") or body.is_in_group("rocks") or body.is_in_group("ground_items")):
+		var box := shape_box(body)
+		if box.size.length() < 0.01:
+			return {}
+		return {"gesture": "recuperer" if player.left_mode == 1 else "creuser", "aabb": box}
+	return {}
+
+# Boîte de sous-cellules de 50 cm (centre de chacune : son point × STEP).
+static func points_box(points: Array) -> AABB:
+	var half := Vector3.ONE * SmoothTerrain.STEP * 0.5
+	var box := AABB(Vector3(points[0]) * SmoothTerrain.STEP - half, half * 2.0)
+	for point: Vector3i in points:
+		box = box.merge(AABB(Vector3(point) * SmoothTerrain.STEP - half, half * 2.0))
+	return box
+
+# Boîte d'un objet (caillou, rocher, objet au sol), d'après sa forme de collision (gardée en mémoire, jamais relue dans la
+# carte graphique) ; vide si sa forme n'est pas connue.
+static func shape_box(body: Node) -> AABB:
+	for child in body.get_children():
+		if not child is CollisionShape3D or child.shape == null or child.disabled:
+			continue
+		var shape: Shape3D = child.shape
+		var form: Transform3D = child.global_transform
+		if shape is ConvexPolygonShape3D:
+			var points: PackedVector3Array = shape.points
+			if points.is_empty():
+				continue
+			var box := AABB(form * points[0], Vector3.ZERO)
+			for point in points:
+				box = box.expand(form * point)
+			return box
+		var half := Vector3.ZERO
+		if shape is BoxShape3D:
+			half = shape.size * 0.5
+		elif shape is SphereShape3D:
+			half = Vector3.ONE * shape.radius
+		elif shape is CapsuleShape3D or shape is CylinderShape3D:
+			half = Vector3(shape.radius, shape.height * 0.5, shape.radius)
+		else:
+			continue
+		var b := form.basis
+		var reach := Vector3(absf(b.x.x) * half.x + absf(b.y.x) * half.y + absf(b.z.x) * half.z,
+			absf(b.x.y) * half.x + absf(b.y.y) * half.y + absf(b.z.y) * half.z,
+			absf(b.x.z) * half.x + absf(b.y.z) * half.y + absf(b.z.z) * half.z)
+		return AABB(form.origin - reach, reach * 2.0)
+	return AABB()
 
 # --- 0.0.7.17 : menu des actions (B + T, action_menu.gd) ---
 # Clic gauche : 0 Creuser / Casser (creuse le terrain, coupe le bois visé), 1 Casser / Récupérer des objets (ne creuse
@@ -8136,9 +8275,7 @@ func _process(delta: float) -> void:
 	notice_time = maxf(0.0, notice_time - delta)
 	var captured := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	var hit: Dictionary = player.get_target()
-	selection.visible = false
-	if selection.visible:
-		selection.global_position = Vector3(hit_cell(hit)) + Vector3.ONE * 0.5
+	_update_aim_box(hit, captured)
 	# Zones autour du joueur : file mise à jour en changeant de zone, travail étalé sur les images.
 	var here := player_coordinates()
 	if Zones.zone_of(here) != zone_center:
@@ -8309,9 +8446,7 @@ func _process_measured(delta: float) -> void:
 	notice_time = maxf(0.0, notice_time - delta)
 	var captured := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	var hit: Dictionary = player.get_target()
-	selection.visible = false
-	if selection.visible:
-		selection.global_position = Vector3(hit_cell(hit)) + Vector3.ONE * 0.5
+	_update_aim_box(hit, captured)
 	at = _perf_next("visee", at)
 	var here := player_coordinates()
 	if Zones.zone_of(here) != zone_center:

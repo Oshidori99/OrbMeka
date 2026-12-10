@@ -143,8 +143,6 @@ L'utilisateur peut lancer Claude Code dans le cloud depuis son téléphone, sur 
 - **Optimisation** : chantier fini (0.0.8.90 à 0.0.8.99). Pour la passe de fin de 0.0.9 : outil `.\tools\mesurer.ps1`
   (`-Carte 1` = Radeon 610M, le « PC bon marché » ; résultats dans docs/mesures/) et tableau docs/idees/optimisation.md
   (idées restantes et non retenues comprises).
-- **Crédits** (analyse refaite en 0.0.8.98) : brioche_mew.ogg (cri du chat Brioche, scripts/character_voices.gd) a été fait pour un autre jeu : à remplacer,
-  au choix de l'utilisateur (son CC0 téléchargé avec son accord, ou cri fait par le jeu).
 - **0.1.1 — Paramètres 3** : plan validé dans docs/idees/0.1.1-aide-et-info.md, issues #285 à #289 ; ne pas coder avant « vas-y ».
 
 ## Nouvelle version
