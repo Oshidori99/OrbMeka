@@ -11,7 +11,7 @@ const CHARACTERS := {
 	"boy14": {"name": "Garçon 14 ans", "age": "14 ans", "height": 0.86, "former_skin": "light", "hair": Color("#3b2a1e"), "long_hair": false, "top": Color("#e0644b"), "bottom": Color("#4a5a78"), "dress": false},
 	"girl14": {"name": "Fille 14 ans", "age": "14 ans", "height": 0.84, "former_skin": "brown", "hair": Color("#1e1a1a"), "long_hair": true, "top": Color("#9b6fd1"), "bottom": Color("#2f3e57"), "dress": false},
 	"man": {"name": "Homme", "age": "adulte", "height": 1.0, "former_skin": "dark", "hair": Color("#151212"), "long_hair": false, "top": Color("#d9a441"), "bottom": Color("#3a3a3a"), "dress": false},
-	"woman": {"name": "Femme", "age": "adulte", "height": 0.97, "former_skin": "light", "hair": Color("#a8572c"), "long_hair": true, "top": Color("#3f9e8a"), "bottom": Color("#5b3a63"), "dress": true},
+	"woman": {"name": "Femme", "age": "adulte", "height": 0.97, "former_skin": "light", "hair": Color("#a8572c"), "long_hair": true, "top": Color("#3f9e8a"), "bottom": Color("#3f9e8a"), "dress": true},
 	# 0.0.3.19 : chat original façon peluche (création OrbMeka, ne copie aucune peluche existante) :
 	# grosse tête ronde, petit corps assis, joues roses, foulard violet de l'Orbe.
 	"cat": {"name": "Chat", "age": "peluche", "height": 0.62, "fur": Color("#f3d9b1"), "belly": Color("#fbeedb"), "stripes": Color("#d9a46a"), "pink": Color("#f4a6b8"), "eyes": Color("#2b1d2e"), "scarf": Color("#9b6fd1"), "plush": true},

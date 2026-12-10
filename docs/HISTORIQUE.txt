@@ -3,6 +3,10 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Optimisation » (0.0.8.90 et suivantes) ===
 
+0.0.8.99 — Une robe pour la Femme, fin du chantier d'optimisation : la Femme porte une robe (haut et jupe de la même couleur, jambes nues ; la jupe suit les jambes en marchant, aussi vue à la première personne) ; le carnet de route est prêt derrière l'écran de chargement (sa première ouverture n'attend plus) ; jour et nuit, mini-carte et coordonnées ne sont refaits que quand ils changent ; chantier d'optimisation fini
+Génération du terrain : version 34 · Menus : version 17.
+Chantier d'optimisation, fin : S4, P1, P3 en partie (#307, #308) ; robe #309.
+
 0.0.8.98 — Qualité Magnifique, le sable qui se voit : nouvelle qualité « Magnifique » au-dessus de Beauté, pour les PC rapides (24 zones, lointain +40, herbe haute, ombres 8192, anticrénelage Fort, arbres détaillés jusqu'à 64 m ; déconseillée sur le Web) ; un petit bout de sable au bord d'un désert est vu, creusé et rejeté comme du sable (avant : « Motte de gazon » et terre) ; crédits relus
 Génération du terrain : version 34 · Menus : version 17.
 Chantier d'optimisation, temps 3 : qualité « Magnifique » (#308) ; correction #310.

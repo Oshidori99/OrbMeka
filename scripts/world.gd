@@ -623,6 +623,9 @@ func close_map(recapture: bool = true) -> void:
 	if recapture and DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
+var _lit_key := []
+var _clock_key := []
+
 func _update_day(delta: float) -> void:
 	if sun_light == null or not is_instance_valid(environment):
 		return
@@ -655,12 +658,19 @@ func _update_day(delta: float) -> void:
 	_update_foliage_sounds(delta)
 	_update_music(delta)
 	_update_moon()
-	apply_day_light()
+	# 0.0.8.99 (optimisation P1) : la lumière seulement si l'heure, le jour, les ombres ou le préchauffage ont changé (jour
+	# figé : plus rien à refaire) ; l'horloge seulement quand sa minute change. Même lumière, même texte.
+	var lit_key := [day_time, day_count, shadow_quality, warm_left <= 0]
+	if lit_key != _lit_key:
+		_lit_key = lit_key
+		apply_day_light()
 	_sky_wait -= delta
 	if _sky_wait <= 0.0:
 		_sky_wait = SKY_EVERY
 		apply_day_sky()
-	if is_instance_valid(clock_label):
+	var clock_key := [int(day_time), day_count, int(normal_time), normal_day]
+	if is_instance_valid(clock_label) and clock_key != _clock_key:
+		_clock_key = clock_key
 		clock_label.text = clock_text()
 
 # 0.0.8.85 (demande de l'utilisateur) : « 12h10, jour 3 » ; jour figé : en dessous, l'heure et le jour qu'il serait si
@@ -2074,12 +2084,8 @@ func open_notebook() -> void:
 		close_inventory(false)
 	if crafting_open:
 		close_crafting(false)
-	if not is_instance_valid(notebook_ui):
-		notebook_ui = CarnetUI.new()
-		notebook_ui.setup(notebook, text_scale)
-		notebook_ui.closed.connect(close_notebook)
-		notebook_ui.sounded.connect(play_ui)
-		add_child(notebook_ui)
+	_make_notebook_ui()
+	notebook_ui.prewarm(false)
 	notebook_open = true
 	play_ui("carnet_ouvrir")
 	if not notebook_opened:
@@ -2091,6 +2097,16 @@ func open_notebook() -> void:
 	player.release_controls()
 	_show_aim(false)
 	notebook_ui.open()
+
+# 0.0.8.99 (S4) : le carnet est fait derrière l'écran de chargement (_step_ui_prewarm), sinon à la première ouverture.
+func _make_notebook_ui() -> void:
+	if is_instance_valid(notebook_ui):
+		return
+	notebook_ui = CarnetUI.new()
+	notebook_ui.setup(notebook, text_scale)
+	notebook_ui.closed.connect(close_notebook)
+	notebook_ui.sounded.connect(play_ui)
+	add_child(notebook_ui)
 
 func close_notebook(recapture: bool = true) -> void:
 	if not notebook_open:
@@ -2177,6 +2193,8 @@ func _step_ui_prewarm() -> void:
 		_prepare_crafting()
 		inventory_ui.prewarm(true)
 		crafting_ui.prewarm(true)
+		_make_notebook_ui()
+		notebook_ui.prewarm(true)
 		ui_prewarm_left = UI_PREWARM_FRAMES
 		return
 	ui_prewarm_left -= 1
@@ -2185,6 +2203,8 @@ func _step_ui_prewarm() -> void:
 			inventory_ui.prewarm(false)
 		if is_instance_valid(crafting_ui) and not crafting_open:
 			crafting_ui.prewarm(false)
+		if is_instance_valid(notebook_ui) and not notebook_open:
+			notebook_ui.prewarm(false)
 
 func close_crafting(recapture: bool = true) -> void:
 	if not crafting_open:
@@ -8027,12 +8047,23 @@ func coordinates_text() -> String:
 	var at := player_coordinates()
 	return "X %d · Y %d · Z %d" % [at.x, at.y, at.z]
 
+# 0.0.8.99 (P3) : le texte seulement quand le bloc change (avant : refait à chaque image).
+var _shown_coordinates := Vector3i(999999, 0, 0)
+
 func _update_coordinates() -> void:
 	if is_instance_valid(coordinates_label) and coordinates_label.visible and is_instance_valid(player):
-		coordinates_label.text = coordinates_text()
+		var at := player_coordinates()
+		if at != _shown_coordinates:
+			_shown_coordinates = at
+			coordinates_label.text = coordinates_text()
 
 # Taille du texte changée en pause (Paramètres, 0.0.3.9) : textes du jeu mis à jour aussitôt.
 func apply_text_scale(scale: float) -> void:
+	# 0.0.8.99 (S4) : carnet fait d'avance mais encore jamais ouvert : refait à la prochaine ouverture, à la nouvelle taille
+	# (comme avant, où il était fait à la première ouverture).
+	if is_instance_valid(notebook_ui) and not notebook_open and not is_equal_approx(scale, text_scale):
+		notebook_ui.queue_free()
+		notebook_ui = null
 	text_scale = scale
 	if is_instance_valid(hint):
 		hint.add_theme_font_size_override("font_size", roundi(19 * text_scale))
