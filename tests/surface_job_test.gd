@@ -54,6 +54,58 @@ func _initialize() -> void:
 	check(same == zones.size() * 2, "step by step = all at once, whatever the steps (%d of %d)" % [same, zones.size() * 2])
 	# Temps jugé sur PC seulement (la machine des Actions GitHub est partagée et très variable).
 	check(longest < 15.0 or OS.get_environment("GITHUB_ACTIONS") == "true", "no step longer than a few milliseconds (%.1f ms)" % longest)
+	# --- 0.0.8.93 (optimisation S3, rien ne doit changer) : dans une zone creusée ou bâtie, la surface faite en
+	# n'examinant que la bande où le sol passe est, au point près, celle de l'examen complet d'avant (full_scan) :
+	# gestes à la surface, sous terre, en l'air, dans les grottes, au bord des zones, isolés ou en tas. ---
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 893
+	var centers := []
+	for index in range(36):
+		var x := rng.randi_range(-320, 320)
+		var z := rng.randi_range(-320, 320)
+		if index % 4 == 0:
+			# Au bord d'une zone (16 points) : les zones voisines lisent ces points.
+			x = x - posmod(x, SmoothTerrain.POINTS) + [0, 1, SmoothTerrain.POINTS - 1][index % 3]
+			z = z - posmod(z, SmoothTerrain.POINTS) + [SmoothTerrain.POINTS - 1, 0, 1][index % 3]
+		var ground := roundi(terrain.ground_height(Vector2i(x, z)) / SmoothTerrain.STEP)
+		centers.append(Vector3i(x, ground + [0, 0, 0, -1, 2, -12, -40, 9][index % 8], z))
+	for zone: Vector3i in caves.slice(0, 8):
+		centers.append(zone * SmoothTerrain.POINTS + Vector3i(rng.randi_range(0, 15), rng.randi_range(0, 15), rng.randi_range(0, 15)))
+	var touched := {}
+	for center: Vector3i in centers:
+		for index in range(rng.randi_range(1, 14)):
+			var point: Vector3i = center + Vector3i(rng.randi_range(-2, 2), rng.randi_range(-3, 2), rng.randi_range(-2, 2))
+			if point.y <= terrain.mother_rock_top + 1:
+				continue
+			if rng.randf() < 0.55:
+				terrain.set_density(point, SmoothTerrain.DUG)
+			else:
+				terrain.set_density(point, [SmoothTerrain.ADDED, 0.5, 0.25][rng.randi_range(0, 2)], [SmoothTerrain.DIRT, SmoothTerrain.SAND, SmoothTerrain.STONE, SmoothTerrain.GRAVEL][rng.randi_range(0, 3)])
+			for zone in SmoothTerrain.zones_using(point):
+				touched[zone] = true
+	var identical := 0
+	var with_faces := 0
+	var full_ms := 0.0
+	var band_ms := 0.0
+	for zone: Vector3i in touched:
+		SurfaceJob.full_scan = true
+		var at := Time.get_ticks_usec()
+		var full: Array = terrain.zone_surface(zone)
+		full_ms += (Time.get_ticks_usec() - at) / 1000.0
+		SurfaceJob.full_scan = false
+		at = Time.get_ticks_usec()
+		var band: Array = terrain.zone_surface(zone)
+		band_ms += (Time.get_ticks_usec() - at) / 1000.0
+		var equal := full.size() == band.size()
+		for index in range(mini(full.size(), band.size())):
+			equal = equal and full[index] == band[index]
+		if equal:
+			identical += 1
+		if not full[6].is_empty():
+			with_faces += 1
+	check(touched.size() > 100 and with_faces > 60, "changed zones to compare: %d, %d with a surface" % [touched.size(), with_faces])
+	check(identical == touched.size(), "changed zone: the band examined gives the very same surface as the full scan (%d of %d)" % [identical, touched.size()])
+	print("INFO: changed zones, full scan %.1f ms each, band %.1f ms each" % [full_ms / maxi(touched.size(), 1), band_ms / maxi(touched.size(), 1)])
 	# 0.0.7.20 : choix des lacs et rivières de la graine en petites étapes (vitrine de l'accueil) = d'un coup.
 	for seed in [3652994865, 1864659616]:
 		var whole_seed := SmoothTerrain.new()

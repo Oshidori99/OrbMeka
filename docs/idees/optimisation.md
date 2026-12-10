@@ -152,7 +152,7 @@ Sur la carte rapide il n'y a rien à gagner ici (déjà 60 ips). Ensemble (estim
 |---|---|---|---|---|---|---|---|---|
 | [x] | **S1** ★★★ | Ne plus relire les modèles dans la carte graphique (rochers, arbres coupés, outils, feu, icônes) : en garder une copie | par relecture : 1 ms (rapide), 25 à 60 ms (Radeon). Rocher d'une nouvelle forme : 27 à 52 ms ; ouverture d'un monde : + 0,2 à + 0,7 s | ces à-coups disparaissent sur PC bon marché | **0.0.8.91** (Radeon) : rochers à l'ouverture 279 → 52 ms, premier rocher d'une forme 26 → 4 ms (plus aucun à-coup de plus de 20 ms) ; couper un arbre 55 → 22 ms ; mémoire + 35 Mo ; 541 modèles : mêmes formes | pure | moyen : un peu de mémoire en plus (à mesurer) | Fable, élevé |
 | [x] | **S2** ★★★ | Arbre coupé : la coupe et la pose sans à-coup | coupe : 27 ms (rapide), 49 à 87 ms (Radeon). Pose : une image de 144 à 201 ms (sonder le sol 70, plier 40, ligne d'appui 25) | coupe sous 15 ms ; pose étalée, aucune image de plus de 33 ms | **0.0.8.92** (Radeon) : la coupe 22 → 14 ms ; image la plus longue après la coupe 136 → 27 ms, plus aucune de plus de 33 ms ; poser 93 → 7 ms, plier 35 → 7 ms ; carte rapide : coupe 22 → 15 ms, image la plus longue 151 → 18 ms ; première recoupe d'un tronc couché 100 → 23 ms (processeur seul) ; 98 gestes et 541 modèles : identiques au point près | pure (même pose au millimètre) | moyen : physique des arbres (tests de gravité) | Fable, élevé |
-| [x] | **S3** ★★★ | Creuser et poser : enlever les calculs faits en double (herbe, cailloux, valeurs jetées, double passage en Survie) | 10 à 11 ms par geste (surfaces 8, herbe 1,5, cailloux 0,6), puis 3 à 5 ms de chute et d'eau aux images suivantes | environ 8 ms | | pure | moyen : terrain, gravité | Fable, élevé |
+| [x] | **S3** ★★★ | Creuser et poser : enlever les calculs faits en double (herbe, cailloux, valeurs jetées, double passage en Survie) | 10 à 11 ms par geste (surfaces 8, herbe 1,5, cailloux 0,6), puis 3 à 5 ms de chute et d'eau aux images suivantes | environ 8 ms | **0.0.8.93** (Radeon) : creuser 9,9 → 8,4 ms par geste, poser 10,1 → 7,5 ms, chute 11 → 8 ms au plus ; ½ bloc en Survie 40 → 28 ms (61 → 32 au plus, processeur seul) ; zone très creusée 8,7 → 4,1 ms ; **bien moins que prévu** : le reste (6 à 7 ms) est le calcul des 3 zones refaites par geste, pas un doublon (voir S9) ; 187 zones et 24 gestes : identiques au point près | pure | moyen : terrain, gravité | Fable, élevé |
 | [ ] | **S9** ★ | Creuser et poser : ne refaire que le morceau de zone touché (suite de S3) | les 8 ms de surfaces | environ 4 ms par geste | | pure | élevé : cœur du terrain | Fable, max |
 | [x] | **S6** ★★★ | Sons prêts d'avance : 10 sons sont encore fabriqués par le jeu la première fois qu'ils jouent (saut, refus, ranger, tailler, creuser le sable ou le gravier…) | 69 à 82 ms mesurés (creuser le sable) ; 10 à 70 ms pour les autres, selon leur durée (estimé) ; un son en fichiers : 5 ms | plus d'arrêt | | pure (mêmes sons) | faible | Opus, faible |
 | [ ] | **S4** ★★ | Carnet de route et inventaire prêts d'avance, derrière l'écran de chargement | carnet, 1re ouverture : 61 ms (rapide), 71 à 106 ms (Radeon) ; inventaire, 1re : + 19 à + 34 ms | comme les ouvertures suivantes (5 ms) | | pure | faible | Opus, faible |
@@ -414,7 +414,27 @@ une colonne devient creusée ou ne l'est plus ; liste des cailloux gardée par c
 image en Survie ; ne jeter que les calculs en cours des zones touchées (`surface_jobs.clear()` les jette tous).
 Tests : gravite, cliff_fall, terrain, « même graine = même monde ».
 
-**S9 — Ne refaire que le morceau de zone touché.** Suite de S3, à ne faire qu'après lui. Aujourd'hui un point changé
+**Fait en 0.0.8.93 (#304).** Trois parties gardées. (1) `SurfaceJob._tables` : dans une zone qui a un point changé à
+côté, la bande de sous-cellules examinées par colonne n'est plus toute la hauteur (`free` faux) : c'est la bande du sol
+de la graine et des grottes, élargie aux 8 sous-cellules dont chaque point changé est un coin (`SurfaceJob.full_scan`,
+pour les tests seulement, remet l'examen complet). (2) `SmoothTerrain.flipped_columns` : colonnes de 50 cm passées de
+« jamais changée » à « changée » ou l'inverse ; `_refresh_terrain` ne refait les dalles d'herbe qu'autour d'elles
+(`_grass_skipped` ne lit le terrain sculpté que par `column_changed`). (3) `sculpt` en Survie : `_refresh_held` retient
+zones et herbe pendant le trou puis le rejet (`_throw_behind`), `_release_refresh` les refait une fois ; les objets
+posés (`_objects_follow`) suivent tout de suite, comme avant. Preuves : `tests/surface_job_test.gd` (187 zones, bande =
+examen complet), `tests/geste_terrain_test.gd` (ce qui est montré = ce qu'on aurait en refaisant tout), ancien et
+nouveau code sur 24 gestes et la chute (mêmes points, pièces et herbe).
+Mesuré ensuite, et pourquoi le gain est loin des 8 ms espérés : sur 40 gestes au hasard, un geste refait la zone du
+point (4,9 ms), 1,6 zone voisine avec surface (5,4 ms chacune) et 0,5 zone voisine vide (1,5 ms) : les voisines, qui
+lisent le point pour leurs bords (1 point) et leurs ombres (2 points de plus), font 60 % du temps. Ce ne sont pas des
+doublons : c'est S9, à élargir aux voisines (souvent seule leur ombre des creux peut changer).
+Annulé (sans gain mesuré) : valeurs par défaut calculées seulement si besoin dans `density()` et `is_stone()` (2,2 →
+0,45 µs par lecture d'un point changé ; rien de mesurable sur un geste ni sur la chute d'un puits). Non fait : `dug()`
+sans doublons (`geste_points` : 0,06 ms), cailloux gardés par colonne (`geste_objets` : 0,6 ms, et leurs collisions
+sont refaites avec), `surface_jobs.clear()` (ne coûte que pendant le chargement du terrain autour).
+
+**S9 — Ne refaire que le morceau de zone touché.** Suite de S3, à ne faire qu'après lui. Mesuré en 0.0.8.93 : un geste
+refait en moyenne 3 zones (la sienne et 2 voisines) pour 6 à 7 ms ; les voisines font 60 % de ce temps. Aujourd'hui un point changé
 refait toute sa zone (16 × 16 × 16 sous-cellules, surface et collision) : 8 des 11 ms d'un geste (`geste_surfaces`).
 Un geste ne change que 125 cases par point : refaire seulement les sous-cellules autour et recoller le reste demande
 de garder la surface par tranche ou par bloc (mémoire, raccords sans trou entre morceaux, collision par morceau). C'est

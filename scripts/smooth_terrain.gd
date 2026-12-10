@@ -397,6 +397,7 @@ func set_density(point: Vector3i, value: float, kind: int = -1) -> void:
 	value = roundf(value * 1000.0) / 1000.0
 	var zone := point_zone(point)
 	var column := Vector2i(point.x, point.z)
+	var column_was_changed := columns.has(column)
 	if changes.has(point):
 		changes.erase(point)
 		by_zone[zone].erase(point)
@@ -412,6 +413,8 @@ func set_density(point: Vector3i, value: float, kind: int = -1) -> void:
 	elif value <= 0.0:
 		materials.erase(point)
 	if is_equal_approx(value, base_density(point)) and not materials.has(point):
+		if column_was_changed and not columns.has(column):
+			flipped_columns[column] = true
 		return
 	changes[point] = value
 	if not by_zone.has(zone):
@@ -419,6 +422,12 @@ func set_density(point: Vector3i, value: float, kind: int = -1) -> void:
 	by_zone[zone][point] = true
 	columns[column] = columns.get(column, 0) + 1
 	zone_columns[Vector2i(zone.x, zone.z)] = zone_columns.get(Vector2i(zone.x, zone.z), 0) + 1
+	if not column_was_changed:
+		flipped_columns[column] = true
+
+# 0.0.8.93 (optimisation S3) : colonnes de 50 cm passées de « jamais changée » à « changée » (ou revenues tout entières
+# au sol de la graine) depuis que le monde les a lues (world.gd _refresh_terrain : l'herbe n'est refaite que pour elles).
+var flipped_columns: Dictionary = {}
 
 # 0.0.8.13 (fils de calcul) : points changés par colonne de zones (8 m), et cette colonne ou une voisine changée (une zone lit
 # les points de ses voisines) : sa copie dans un fil de calcul, qui ne connaît que la graine, ne peut pas la calculer.
@@ -452,6 +461,8 @@ func zone_entries(zone: Vector3i) -> Array:
 func load_entries(entries: Array) -> void:
 	for entry in entries:
 		set_density(Vector3i(entry[0], entry[1], entry[2]), clampf(entry[3] / 1000.0, -1.0, 1.0), entry[4] if entry.size() > 4 and entry[4] in [SAND, DIRT, CLAY, MUD] else -1)
+	# 0.0.8.93 : à l'ouverture d'un monde, l'herbe est faite après : rien à refaire pour ces colonnes.
+	flipped_columns.clear()
 
 # Plus haute et plus basse hauteur du sol sur les colonnes que lit une zone (bords compris).
 func zone_heights(zone: Vector3i) -> Vector2:
