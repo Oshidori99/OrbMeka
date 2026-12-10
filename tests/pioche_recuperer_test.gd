@@ -174,6 +174,20 @@ func _run() -> void:
 	world._sky_wait = world.SKY_EVERY
 	world._update_day(0.016)
 	check(world.sky_material.sky_top_color != night_top and world.sky_material.sky_top_color.is_equal_approx(world.DayNight.sky_top(720.0, world.moon_lit())), "always day: the sky is the day sky at once")
+	# 5) 0.0.8.109 : « Toujours le jour » : dans un trou il fait sombre, dehors de nouveau clair (avant : la lumière du
+	# dernier calcul restait, nuit noire en ressortant).
+	var open_energy: float = world.sun_light.light_energy
+	world._sky_check = 1000.0
+	world._sky_target = 0.0
+	for step in range(400):
+		world._update_day(0.016)
+	var hole_energy: float = world.sun_light.light_energy
+	check(world.sky_open < 0.05 and hole_energy < open_energy * 0.3, "always day, in a hole: darker (%.2f → %.2f)" % [open_energy, hole_energy])
+	world._sky_target = 1.0
+	for step in range(200):
+		world._update_day(0.016)
+	check(is_equal_approx(world.sun_light.light_energy, open_energy), "always day, out of the hole: full light again (%.2f)" % world.sun_light.light_energy)
+	world._sky_check = 0.0
 	world.day_cycle = "cycle"
 
 	world.queue_free()

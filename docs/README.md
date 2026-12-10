@@ -1,6 +1,16 @@
-# OrbMeka™ — prototype 0.0.8.108
+# OrbMeka™ — prototype 0.0.8.109
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
+
+## 0.0.8.109 — Lumière des trous en « Toujours le jour »
+Publiée. Génération inchangée (version 34). Bug signalé par l'utilisateur : en « Toujours le jour », pas d'obscurité dans
+un trou, puis nuit noire en ressortant en plein jour.
+- **Cause** : depuis 0.0.8.99, la lumière n'est recalculée que si l'heure change ; jour figé, elle gardait l'état du dernier
+  calcul (parfois fait sous terre). Elle suit maintenant aussi l'ouverture au ciel (trou, grotte) et la lumière de nuit.
+- Feux et torches : leur lumière est à part (revue chaque seconde), ils éclairent le trou sombre comme avant.
+- Tests réussis : pioche_recuperer (jour figé : sombre dans un trou, clair dehors), jour_nuit, feu, musique,
+  nourriture_bois, sons, prototype, history_resume.
+- À tester : « Toujours le jour », creuser un trou profond : il fait sombre peu à peu ; ressortir : jour normal en 2 s.
 
 ## 0.0.8.108 — Pierre dans le sac
 Publiée. Génération inchangée (version 34). Bug signalé par l'utilisateur : la pierre n'allait pas dans le sac en filet.
