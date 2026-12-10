@@ -1,7 +1,19 @@
-# OrbMeka™ — prototype 0.0.8.104
+# OrbMeka™ — prototype 0.0.8.105
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
 
+## 0.0.8.105 — Enjamber les petites bosses
+Publiée. Génération inchangée (version 34). Bug signalé par l'utilisateur : deux sous-cellules de sable posées l'une sur
+l'autre (une bosse d'environ 40 cm, sous les 45 cm qu'on enjambe) bloquaient le joueur.
+- **Cause** : une bosse étroite a le dessus arrondi ; le seul appui essayé, 12 cm après le bord, tombait sur son côté,
+  trop penché, et le pas était refusé.
+- **Correction** : le pas essaie des appuis de plus en plus loin (12, 22, 32 puis 45 cm) et garde le premier où l'on tient
+  debout. Hauteur enjambée toujours 45 cm au plus ; un mur de 90 cm bloque toujours. Le sable glisse toujours comme avant.
+
+Tests réussis : step_over (nouveau cas : la bosse de sable, bloquée sans la correction, passée avec), fly, crouch, run,
+jump_profile, eye_height, loaded_edge, smooth_terrain, cliff_fall, gravite, squelette… (19).
+À tester : poser deux fois du sable au même endroit (sous-cellule), puis avancer dessus sans sauter : on passe par-dessus ;
+un mur de 2 sous-cellules de pierre (plus haut) bloque toujours.
 ## 0.0.8.104 — Fabrication en images
 Publiée. Génération inchangée (version 34). Demande de l'utilisateur du 09.12 (« vraiment des images partout, le moins de
 texte possible »), restée de côté jusqu'ici.
