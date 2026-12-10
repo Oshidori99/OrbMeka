@@ -2753,6 +2753,7 @@ static func shoot_item(shoot: Dictionary) -> Dictionary:
 # Un morceau couché presque sans feuilles devient du bois au sol (la souche reste) : voir _lying_bare (0.0.8.22).
 # Sauvegarde : tree_cuts[id] = {"coupes": [[pièce, t], …], "morceaux": {"k": {"etat": "couche" ou "bois", place}}}.
 const TreeParts = preload("res://scripts/tree_parts.gd")
+const MeshArrays = preload("res://scripts/mesh_arrays.gd")
 const ROOT_CUT_HEIGHT := 0.5
 const MIN_CUT_GAP := 0.05
 var tree_cuts: Dictionary = {}
@@ -4059,7 +4060,7 @@ static func _leaf_centers(kind: int, size: int, form: int) -> Dictionary:
 	for surface in range(made.surfaces.size()):
 		if not made.surfaces[surface].leaves or surface >= full.get_surface_count():
 			continue
-		var arrays := full.surface_get_arrays(surface)
+		var arrays := MeshArrays.of(full, surface)
 		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 		var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
 		var list := PackedVector3Array()
@@ -4265,7 +4266,7 @@ func _settle(node: Node3D) -> void:
 		var is_leaf: bool = detail.mesh.surface_get_material(surface) == leaves
 		if is_leaf and not light:
 			continue
-		var vertices: PackedVector3Array = detail.mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]
+		var vertices: PackedVector3Array = MeshArrays.of(detail.mesh, surface)[Mesh.ARRAY_VERTEX]
 		for index in range(0, vertices.size(), 2):
 			var local: Vector3 = model.transform * vertices[index]
 			var on_axis := (local - axis_start).length() if axis_dir == Vector3.ZERO else (local - axis_start - axis_dir * (local - axis_start).dot(axis_dir)).length()
@@ -4331,7 +4332,7 @@ func _branch_supports(tree: Node3D, axis: Vector3, upright: Basis, base: Vector3
 	var bins := {}
 	for surface in range(detail.mesh.get_surface_count()):
 		var squash := LEAF_SQUASH if detail.mesh.surface_get_material(surface) == leaves else 0.02
-		var points: PackedVector3Array = detail.mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]
+		var points: PackedVector3Array = MeshArrays.of(detail.mesh, surface)[Mesh.ARRAY_VERTEX]
 		for index in range(0, points.size(), 2):
 			var offset: Vector3 = lying * (model.transform * points[index])
 			var along := offset.dot(direction)
@@ -4378,12 +4379,15 @@ func _bend_into_ground(tree: Node3D, direction: Vector3) -> void:
 			continue
 		var bent := ArrayMesh.new()
 		for surface in range(shown.mesh.get_surface_count()):
-			var arrays: Array = shown.mesh.surface_get_arrays(surface)
-			var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			# 0.0.8.91 : points gardés (plus de relecture dans la carte graphique) ; copiés avant d'être déplacés (ils sont
+			# partagés avec le modèle d'origine) ; le modèle plié garde les siens, les autres tableaux restent en commun.
+			var arrays: Array = MeshArrays.of(shown.mesh, surface)
+			var points: PackedVector3Array = (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).duplicate()
 			for index in range(points.size()):
 				points[index] = push.call(points[index])
 			arrays[Mesh.ARRAY_VERTEX] = points
 			bent.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+			MeshArrays.keep(bent, arrays)
 			bent.surface_set_material(surface, shown.mesh.surface_get_material(surface))
 		shown.mesh = bent
 	_part_shadow(tree, not _tree_is_lying(tree))

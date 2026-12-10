@@ -105,7 +105,7 @@ static func for_value(value: Dictionary) -> Texture2D:
 				return _cache[lit_key]
 			var base := texture(id)
 			if base != null:
-				return _keep(lit_key, _with_flame(base.get_image()))
+				return _keep(lit_key, _with_flame(_picture(base)))
 	# 0.0.8.83 : épieu durci au feu : sa pointe sombre.
 	if id == "epieu" and int(value.get("durci", 0)) == 1:
 		if _cache.has("epieu/durci"):
@@ -132,7 +132,7 @@ static func tab(id: String, height: int) -> Texture2D:
 			var key := "#sac%d" % height
 			return _cache[key] if _cache.has(key) else _keep(key, _svg(BAG_SVG, maxi(height, 12)))
 	var source: Texture2D = texture("caillou" if id == "pebbles" else ("tronc" if id == "wood" else ("fibre_lin" if id == "plants" else ("cordelette_lin" if id == "made" else ("sac_filet" if id == "equipment" else "pomme")))))
-	var image := source.get_image()
+	var image := _picture(source)
 	# 0.0.8.26 : une image faite dans Blender (le sac) peut être compressée.
 	if image.is_compressed():
 		image.decompress()
@@ -174,7 +174,7 @@ static func _plant_picture(kind: int) -> Image:
 	var image := _blank()
 	if source == null:
 		return image
-	var picture := source.get_image()
+	var picture := _picture(source)
 	if picture.is_compressed():
 		picture.decompress()
 	picture.convert(Image.FORMAT_RGBA8)
@@ -223,7 +223,18 @@ static func _turf() -> Image:
 static func _keep(key: String, image: Image) -> Texture2D:
 	var made := ImageTexture.create_from_image(image)
 	_cache[key] = made
+	# 0.0.8.91 : l'image reste connue (une icône faite à partir d'une autre ne la relit plus dans la carte graphique).
+	_pictures[made] = image
 	return made
+
+# 0.0.8.91 (chantier d'optimisation, S1) : l'image d'une texture, sans la relire dans la carte graphique quand on la
+# connaît déjà (une image entière d'attente sur un PC bon marché) ; une copie, que l'appelant peut modifier.
+static var _pictures: Dictionary = {}
+
+static func _picture(source: Texture2D) -> Image:
+	if not _pictures.has(source):
+		_pictures[source] = source.get_image()
+	return (_pictures[source] as Image).duplicate()
 
 static func _svg(source: String, size: int) -> Image:
 	var image := Image.new()

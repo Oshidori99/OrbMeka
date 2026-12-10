@@ -22,6 +22,9 @@ const SHAPES := [
 const SINK := 0.08
 static var _meshes := {}
 static var _shapes := {}
+# 0.0.8.91 : points de chaque modèle de rocher (trois par triangle, dans l'ordre du modèle), par (taille, forme).
+static var _corners := {}
+const MeshArrays = preload("res://scripts/mesh_arrays.gd")
 
 # Sphère de triangles (icosaèdre subdivisé) : sommets de longueur 1.
 static func _sphere(subdivisions: int) -> Array:
@@ -106,12 +109,17 @@ static func rock_mesh(size: int, shape: int) -> ArrayMesh:
 	tool.set_color(Color(1.0, 0.0, 1.0, 1.0))
 	if spec.get("facets", false):
 		tool.set_smooth_group(-1)
+	# 0.0.8.91 : les points du modèle, gardés dans le même ordre : la forme de collision (rock_body) en est faite sans
+	# relire le modèle dans la carte graphique.
+	var corners := PackedVector3Array()
 	for face in sphere[1]:
 		# Sens des aiguilles d'une montre vu de dehors, comme le terrain.
 		for index in [face[0], face[2], face[1]]:
 			tool.add_vertex(points[index])
+			corners.append(points[index])
 	tool.generate_normals()
 	_meshes[key] = tool.commit()
+	_corners[key] = corners
 	return _meshes[key]
 
 static func _noise_for(size: int, shape: int) -> FastNoiseLite:
@@ -260,11 +268,20 @@ static func rock_body(size: int, shape: int, material: Material) -> StaticBody3D
 	body.add_child(instance)
 	var collision := CollisionShape3D.new()
 	# Forme de collision calculée une fois par taille et forme (coûteuse).
+	# 0.0.8.91 (mesuré : 27 à 52 ms d'arrêt sur un PC bon marché au premier rocher de chaque forme, le temps de relire
+	# le modèle dans la carte graphique) : même calcul du moteur, à partir des points gardés ; forme identique.
 	if not _shapes.has(Vector2i(size, shape)):
-		_shapes[Vector2i(size, shape)] = instance.mesh.create_convex_shape(true, false)
+		_shapes[Vector2i(size, shape)] = convex_shape(size, shape)
 	collision.shape = _shapes[Vector2i(size, shape)]
 	body.add_child(collision)
 	return body
+
+static func convex_shape(size: int, shape: int) -> ConvexPolygonShape3D:
+	rock_mesh(size, shape)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = _corners[Vector2i(size, shape)]
+	return MeshArrays.Points.new(arrays).create_convex_shape(true, false)
 
 # Hauteur sous le sol du centre d'un rocher posé : sa base est à SINK de sa hauteur sous la surface.
 static func bottom_offset(size: int, shape: int) -> float:

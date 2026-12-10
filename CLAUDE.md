@@ -73,6 +73,9 @@ Suivi du travail : GitHub Project https://github.com/users/Oshidori99/projects/1
 - Lointain simplifié (scripts/far_terrain.gd), eau qui coule (scripts/water.gd), arbres (scripts/trees.gd), plantes (scripts/plants.gd),
   rochers et cailloux (scripts/rocks.gd).
 - Règles : même graine = même monde ; mondes légers (seulement les changements, compressés) ; mesurer les performances sur PC et sur le Web.
+- Ne jamais relire un modèle ou une image dans la carte graphique pendant le jeu (surface_get_arrays, create_convex_shape,
+  get_faces, get_image : une image entière d'attente sur un PC bon marché) : scripts/mesh_arrays.gd garde les points
+  (0.0.8.91, tests/modeles_gardes_test.gd le vérifie).
 - Gravité (0.0.8.29 à 0.0.8.34, tests/gravite_test.gd et cliff_fall_test.gd) : rien ne reste en l'air sans appui (rochers taillés,
   cailloux, objets, bois, arbres couchés : posés sur le sol réel, rochers compris) ; le sol d'origine ne tombe que si le joueur
   creuse à 1 m, jamais en chaîne ; sable à 34° au plus, jamais en plafond ; terre en pente raide, petit plafond de 1 m ; la
@@ -148,7 +151,7 @@ L'utilisateur peut lancer Claude Code dans le cloud depuis son téléphone, sur 
      avant/après, risque, modèle + effort). L'utilisateur coche ce qu'il préfère ; le plan par effort se fait ensuite.
      **Fait le 09.12.2026** (issue #300) : outil `.\tools\mesurer.ps1` (`-Carte 1` : la Radeon 610M, le « PC bon
      marché » ; résultats dans docs/mesures/), tableau rempli. **Choix de l'utilisateur (10.12.2026)**, un lot = une
-     version : G1 sol (#301, 0.0.8.90, fait), S1 modèles relus (#302), S2 arbre coupé (#303), S3 creuser et poser
+     version : G1 sol (#301, 0.0.8.90, fait), S1 modèles relus (#302, 0.0.8.91, fait), S2 arbre coupé (#303), S3 creuser et poser
      (#304), F2 herbe (#305), F1 grottes (#306) : Fable, effort élevé ; S6 sons prêts d'avance (#307) : Opus, effort
      faible. « Vas-y » avant chaque lot.
   2. **Optimisation pure** (sans rien perdre ni changer) : un lot = une version, on remesure après chaque lot (gain réel

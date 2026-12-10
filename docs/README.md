@@ -1,6 +1,26 @@
-# OrbMeka™ — prototype 0.0.8.90
+# OrbMeka™ — prototype 0.0.8.91
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
+
+## 0.0.8.91 — Moins d'à-coups sur un PC bon marché
+Publiée. Génération inchangée (version 34). Chantier d'optimisation, temps 2 (sans sacrifice) : idée S1 (#302).
+- **Le jeu ne relit plus ses modèles dans la carte graphique.** Chaque relecture faisait attendre une image entière (25 à
+  60 ms sur une Radeon 610M, 1 ms sur une carte rapide). Les points sont gardés en mémoire (scripts/mesh_arrays.gd) :
+  arbres (au chargement), morceaux coupés et pliés dans le sol, rochers (forme de collision), outils (un outil neuf
+  faisait 5 relectures, à chaque tour de ficelle), têtes de pierre, feu, torches, armes, icônes faites d'une autre image.
+- **Mêmes formes, prouvé** : empreinte de 541 modèles avant et après (tools/empreinte_modeles.gd) : points, triangles,
+  images et couleurs identiques ; formes de collision des 49 rochers identiques. Les normales (éclairage) ne passent plus
+  par l'arrondi de la carte graphique : écart au plus 0,0002, invisible.
+- **Gain mesuré** (Radeon 610M, Performance) : rochers à l'ouverture d'un monde 279 → 52 ms ; premier rocher d'une forme
+  en marchant 26 → 4 ms (plus aucun à-coup de plus de 20 ms) ; couper un arbre 55 → 22 ms (le reste coupé 33 → 8 ms, les
+  appuis 16 → 2 ms). La pose du morceau au sol (91 ms) ne change pas : c'est le lot suivant (S2, #303).
+- **Coût** : environ 35 Mo de mémoire en plus (le jeu reste sous 2 Go).
+
+Tests réussis : modeles_gardes (nouveau), tree_fall, bois, feuilles, gravite, tree_stress, trees, armes, feu, modeles_feu,
+crafting, fibers, inventory, carte, plants, smooth_terrain, sons, health, return_orb, hands_eat, nourriture_bois,
+plantes_inventaire, fixes_089, web_speed, optimisation, mesure, menu_style, prototype, history_resume, licences.
+À tester : couper un arbre et une branche, recouper un tronc couché (rien ne doit avoir changé, moins d'à-coup sur la
+Radeon) ; marcher vers des rochers ; ficeler une hache (O + F) ; allumer une torche ; ouvrir l'inventaire.
 
 ## 0.0.8.90 — Sol plus léger pour la carte graphique
 Publiée. Génération inchangée (version 34). Chantier d'optimisation, temps 2 (sans sacrifice) : idée G1 (#301) du tableau

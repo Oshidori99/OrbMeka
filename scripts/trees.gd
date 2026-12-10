@@ -11,6 +11,8 @@ extends RefCounted
 # et tilleul (6 à 20 m, couronne ovale dense, feuilles en cœur).
 const Plants = preload("res://scripts/plants.gd")
 const Inventory = preload("res://scripts/inventory.gd")
+# 0.0.8.91 : les points des modèles gardés du côté du processeur (plus de relecture dans la carte graphique).
+const MeshArrays = preload("res://scripts/mesh_arrays.gd")
 const APPLE := 0
 const HAZEL := 1
 const PINE := 2
@@ -162,6 +164,8 @@ static func _load(kind: int, size: int, far: bool, form := 0) -> ArrayMesh:
 			_fruits[_fruit_key(kind, size, form)] = _find_fruits(arrays, kind)
 			continue
 		result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		# 0.0.8.91 : gardés tels qu'ils viennent d'être lus (une seule lecture par modèle, ici).
+		MeshArrays.keep(result, arrays)
 		result.surface_set_material(result.get_surface_count() - 1, material(kind, role))
 	return result
 
@@ -377,7 +381,7 @@ static func _bark(kind: int, size: int, form: int) -> PackedVector3Array:
 		var made := mesh(kind, size, false, form)
 		for surface in range(made.get_surface_count()):
 			if made.surface_get_material(surface) == material(kind, "bark"):
-				var arrays: Array = made.surface_get_arrays(surface)
+				var arrays: Array = MeshArrays.of(made, surface)
 				var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 				var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
 				if indices.is_empty():
@@ -397,7 +401,7 @@ static func mesh_range(kind: int, size: int, form: int, lo: float, hi: float) ->
 	var full := mesh(kind, size, false, form)
 	var made := ArrayMesh.new()
 	for surface in range(full.get_surface_count()):
-		var arrays := full.surface_get_arrays(surface)
+		var arrays := MeshArrays.of(full, surface)
 		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 		var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
 		var kept := PackedInt32Array()
@@ -429,6 +433,7 @@ static func mesh_range(kind: int, size: int, form: int, lo: float, hi: float) ->
 			kept[at] = remap[kept[at]]
 		arrays[Mesh.ARRAY_INDEX] = kept
 		made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		MeshArrays.keep(made, arrays)
 		made.surface_set_material(made.get_surface_count() - 1, full.surface_get_material(surface))
 	_meshes[key] = made
 	return made
@@ -439,7 +444,7 @@ static func has_leaves(kind: int, size: int, form: int, lo: float, hi: float) ->
 	for surface in range(full.get_surface_count()):
 		if full.surface_get_material(surface) != material(kind, "leaves"):
 			continue
-		for point in full.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]:
+		for point in MeshArrays.of(full, surface)[Mesh.ARRAY_VERTEX]:
 			if point.y >= lo and point.y < hi:
 				return true
 	return false
@@ -458,7 +463,7 @@ static func leaf_share(kind: int, size: int, form: int, lo: float, hi: float) ->
 		for surface in range(full.get_surface_count()):
 			if full.surface_get_material(surface) != material(kind, "leaves"):
 				continue
-			var arrays := full.surface_get_arrays(surface)
+			var arrays := MeshArrays.of(full, surface)
 			var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 			var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
 			for at in range(0, indices.size() - 2, 3):
@@ -486,7 +491,7 @@ static func leaf_plate(kind: int) -> float:
 	for surface in range(full.get_surface_count()):
 		if full.surface_get_material(surface) != material(kind, "leaves"):
 			continue
-		var arrays := full.surface_get_arrays(surface)
+		var arrays := MeshArrays.of(full, surface)
 		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 		var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
 		for at in range(0, mini(indices.size(), 600) - 2, 3):
@@ -651,8 +656,9 @@ static func trunk(kind: int, size: int = 3) -> Vector2:
 static func triangles(made: Mesh) -> int:
 	var count := 0
 	for surface in range(made.get_surface_count()):
-		var indices: PackedInt32Array = made.surface_get_arrays(surface)[Mesh.ARRAY_INDEX]
-		count += (indices.size() if not indices.is_empty() else made.surface_get_array_len(surface)) / 3
+		# 0.0.8.91 : le nombre suffit (sans relire le modèle dans la carte graphique).
+		var indexed: int = (made as ArrayMesh).surface_get_array_index_len(surface) if made is ArrayMesh else (MeshArrays.of(made, surface)[Mesh.ARRAY_INDEX] as PackedInt32Array).size()
+		count += (indexed if indexed > 0 else made.surface_get_array_len(surface)) / 3
 	return count
 
 # Arbre posé dans le monde : corps immobile (collision du tronc), modèle détaillé de près, simplifié au loin.

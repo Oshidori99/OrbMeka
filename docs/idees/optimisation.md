@@ -150,7 +150,7 @@ Sur la carte rapide il n'y a rien à gagner ici (déjà 60 ips). Ensemble (estim
 
 | Choix | N° | Idée | Coût mesuré | Gain espéré | Gain réel | Type | Risque | Modèle, effort |
 |---|---|---|---|---|---|---|---|---|
-| [x] | **S1** ★★★ | Ne plus relire les modèles dans la carte graphique (rochers, arbres coupés, outils, feu, icônes) : en garder une copie | par relecture : 1 ms (rapide), 25 à 60 ms (Radeon). Rocher d'une nouvelle forme : 27 à 52 ms ; ouverture d'un monde : + 0,2 à + 0,7 s | ces à-coups disparaissent sur PC bon marché | | pure | moyen : un peu de mémoire en plus (à mesurer) | Fable, élevé |
+| [x] | **S1** ★★★ | Ne plus relire les modèles dans la carte graphique (rochers, arbres coupés, outils, feu, icônes) : en garder une copie | par relecture : 1 ms (rapide), 25 à 60 ms (Radeon). Rocher d'une nouvelle forme : 27 à 52 ms ; ouverture d'un monde : + 0,2 à + 0,7 s | ces à-coups disparaissent sur PC bon marché | **0.0.8.91** (Radeon) : rochers à l'ouverture 279 → 52 ms, premier rocher d'une forme 26 → 4 ms (plus aucun à-coup de plus de 20 ms) ; couper un arbre 55 → 22 ms ; mémoire + 35 Mo ; 541 modèles : mêmes formes | pure | moyen : un peu de mémoire en plus (à mesurer) | Fable, élevé |
 | [x] | **S2** ★★★ | Arbre coupé : la coupe et la pose sans à-coup | coupe : 27 ms (rapide), 49 à 87 ms (Radeon). Pose : une image de 144 à 201 ms (sonder le sol 70, plier 40, ligne d'appui 25) | coupe sous 15 ms ; pose étalée, aucune image de plus de 33 ms | | pure (même pose au millimètre) | moyen : physique des arbres (tests de gravité) | Fable, élevé |
 | [x] | **S3** ★★★ | Creuser et poser : enlever les calculs faits en double (herbe, cailloux, valeurs jetées, double passage en Survie) | 10 à 11 ms par geste (surfaces 8, herbe 1,5, cailloux 0,6), puis 3 à 5 ms de chute et d'eau aux images suivantes | environ 8 ms | | pure | moyen : terrain, gravité | Fable, élevé |
 | [ ] | **S9** ★ | Creuser et poser : ne refaire que le morceau de zone touché (suite de S3) | les 8 ms de surfaces | environ 4 ms par geste | | pure | élevé : cœur du terrain | Fable, max |
@@ -352,6 +352,15 @@ Remède : garder en mémoire les tableaux lus la première fois (par modèle : e
 servir partout ; pour un morceau plié (`_bend_into_ground`), garder ses points à côté de son nœud. Coût : de la mémoire,
 à mesurer avec l'outil (le jeu est à 1,6 Go sur 5 à 5,5 permis). Ne pas toucher à `generate_lods` des arbres (il
 réordonne les triangles et casse les coupes enregistrées).
+
+**Fait en 0.0.8.91 (#302).** `scripts/mesh_arrays.gd` : `keep` (à la fabrication) et `of` (lu une fois), tableaux rangés sur le
+modèle. Plus aucune relecture dans `scripts/` sauf la lecture du fichier d'un arbre (`trees.gd` `_load`, une fois par
+modèle) ; `tests/modeles_gardes_test.gd` le garde. Rochers : `MeshArrays.Points` (un modèle côté processeur) donné à
+`create_convex_shape` : mêmes points qu'avant. Outils : `commit_to_arrays` (un outil neuf faisait 5 relectures, à chaque
+tour de ficelle). Preuve : `tools/empreinte_modeles.gd`, 541 modèles, formes identiques ; les normales ne repassent plus
+par la carte graphique (elle les arrondit à chaque relecture) : écart au plus 0,0002, invisible. Reste pour S2 : la
+pose du morceau (`pose_rigide` 91 ms, `pose_plier` 35 ms : du calcul, plus de la relecture) ; non fait ici : les photos
+de l'écran (`crafting_ui.gd`, `app.gd` : idée S5).
 
 **S2 — Arbre coupé.** `world.gd`. La coupe (`cut_wood`) : `_show_part` (la souche) puis `_fall_part` → `_part_node` (le
 morceau) : deux `TreeParts.part_mesh()` (relecture du modèle entier, boucles par triangle) et `TreeParts.assignment()`
