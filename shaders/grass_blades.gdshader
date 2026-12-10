@@ -2,9 +2,12 @@ shader_type spatial;
 // 0.0.5.4 : brins d'herbe fins (0.0.5.7 : 24 à 56 cm), base sombre et pointe claire, balancés par un vent léger.
 // UV.y : 0 à la base, 1 à la pointe. Couleur propre à chaque brin selon sa position dans le monde.
 render_mode cull_disabled, diffuse_burley, specular_disabled;
+#include "res://shaders/aim_contour.gdshaderinc"
 uniform float wind_strength = 0.06;
 varying float blade_shade;
 varying float blade_zone;
+// 0.0.8.103 : place du brin dans le monde (contour de visée).
+varying vec3 blade_world;
 float zone_hash(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
 }
@@ -32,6 +35,7 @@ void vertex() {
 	VERTEX.z += gust * wind_strength * 0.6 * bend;
 	blade_shade = hash2(floor(world.xz * 40.0));
 	blade_zone = zone_shade(world.xz);
+	blade_world = world;
 	// Lumière douce : normales tournées vers le haut, comme une pelouse vue de loin.
 	NORMAL = normalize(mix(NORMAL, vec3(0.0, 1.0, 0.0), 0.75));
 }
@@ -42,7 +46,7 @@ void fragment() {
 	vec3 color = mix(base, tip, smoothstep(0.0, 1.0, UV.y));
 	// Quelques brins plus secs, jaunis.
 	color = mix(color, vec3(0.42, 0.38, 0.17), step(0.93, blade_shade) * UV.y * 0.7);
-	ALBEDO = color * COLOR.rgb * blade_zone;
+	ALBEDO = aim_apply_ground(color * COLOR.rgb * blade_zone, blade_world, max(0.012, length(VERTEX) * 0.0022));
 	ROUGHNESS = 0.9;
 	BACKLIGHT = vec3(0.12, 0.18, 0.04) * UV.y;
 }

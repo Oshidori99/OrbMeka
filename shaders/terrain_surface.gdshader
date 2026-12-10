@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
+#include "res://shaders/aim_contour.gdshaderinc"
 uniform bool ground_surface = false;
 uniform bool dirt_surface = false;
 // 0.0.5.5 : plage de sable peinte sur le sol plat (centre X, Z et rayon en mètres ; rayon 0 = aucune).
@@ -356,6 +357,8 @@ void fragment() {
 	}
 	// 0.0.8.52 : dans un coin, au fond d'une galerie ou d'une grotte, moins de lumière arrive (soleil, ciel, torche).
 	ALBEDO = albedo * (1.0 - occlusion);
+	// 0.0.8.103 : contour de visée sur la surface visible (trait plus épais au loin, pour rester fin à l'écran).
+	ALBEDO = aim_apply(ALBEDO, p, max(0.012, length(VERTEX) * 0.0022));
 	ROUGHNESS = mix(mix(mix(mix(mix(mix(mix(mix(mix(earth ? 0.96 : (sand ? 0.93 : 0.86), 0.62, clay_wet), 0.72, mud), (compat_look ? 0.6 : 0.12), puddle), 0.55, snow), 0.9, gravel), 0.92, ore.x), 0.8 - coal_glint * 0.45, ore.y), 0.6, flint_gloss), 0.95, ore.z - flint_gloss);
 	SPECULAR = mix(mix(mix(mix(mix(mix(mix(earth ? 0.12 : (sand ? 0.18 + (fine_fade > 0.0 ? step(0.985,noise3(p*240.0))*fine_fade : 0.0)*0.6 : 0.25), 0.22, mud), 0.5, puddle), 0.35 + sparkle * 0.6, snow), 0.2, gravel), 0.15, ore.x), 0.25 + coal_glint * 0.55, ore.y), 0.25, flint_gloss);
 	// 0.0.7.23 : sans relief fin en qualité Performance.

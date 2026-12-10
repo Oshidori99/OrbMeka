@@ -6359,6 +6359,27 @@ func dig_center(hit: Dictionary) -> Vector3i:
 			return point
 	return center
 
+# --- 0.0.8.103 (#317, demande de l'utilisateur : « on ne récupère que ce qu'on vise, donc ce qu'on voit ») ---
+# En Survie, un geste ne creuse et ne rend que la matière visée : terre, sable, gravier, argile, boue, neige, aiguilles,
+# pierre, pierre sombre, calcaire, silex, charbon… Les autres sous-cellules du geste restent en place. En Créatif : tout,
+# comme avant. Plus tard : un menu pour d'autres formes (escaliers…).
+
+# Matière d'un point telle que le geste la voit (la terre de la graine prend la matière meuble qui se voit, comme
+# seen_kind_for) ; la terre est toujours SmoothTerrain.DIRT (jamais -1).
+func matter_at(point: Vector3i, seen: int) -> int:
+	var kind := seen_kind_for(point, seen)
+	return SmoothTerrain.DIRT if kind < 0 else kind
+
+# La matière visée par « hit » (celle de sa sous-cellule, dig_center) et « seen » pour les autres points du geste.
+func aimed_matter(hit: Dictionary) -> Array:
+	var seen := seen_kind(hit.position - hit.normal * 0.1)
+	return [matter_at(dig_center(hit), seen), seen]
+
+# Vrai si le geste visé (matière « aimed » : aimed_matter) prend ce point : toujours en Créatif ; en Survie, seulement la
+# même matière.
+func same_matter(point: Vector3i, aimed: Array) -> bool:
+	return game_mode != Inventory.SURVIVAL or matter_at(point, aimed[1]) == aimed[0]
+
 # Ce que creuse le geste visé en Survie : {"cells": sous-cellules du geste, "seconds": durée, "stone": bool}, vide si rien.
 func dig_plan(hit: Dictionary) -> Dictionary:
 	var center := dig_center(hit)
@@ -6367,17 +6388,19 @@ func dig_plan(hit: Dictionary) -> Dictionary:
 	var cells: int = SIZE_CELLS[player.brush_size]
 	# 0.0.8.61 (#267, signalé par l'utilisateur : la pioche ne cassait qu'une petite sous-cellule, quelle que soit la taille
 	# choisie) : la pierre aussi selon la taille du geste (1/8, 1/4, 1/2 bloc), durée selon toutes ses sous-cellules.
+	# 0.0.8.103 (#317) : seulement la matière visée.
+	var aimed := aimed_matter(hit)
 	if terrain.is_stone(center):
 		var stone_total := 0.0
 		for point in gesture_points(center, hit.normal, cells):
-			if _in_terrain_limits(point) and terrain.density(point) > 0.0:
+			if _in_terrain_limits(point) and terrain.density(point) > 0.0 and same_matter(point, aimed):
 				stone_total += dig_seconds(_kind_at(point))
 		return {"center": center, "cells": cells, "seconds": stone_total * gesture_factor(cells), "stone": true}
 	# 0.0.8.98 (#310) : durée selon la matière qui se voit.
 	var seen := seen_kind(hit.position - hit.normal * 0.1)
 	var total := 0.0
 	for point in gesture_points(center, hit.normal, cells):
-		if _in_terrain_limits(point) and terrain.density(point) > 0.0 and not terrain.is_stone(point):
+		if _in_terrain_limits(point) and terrain.density(point) > 0.0 and not terrain.is_stone(point) and same_matter(point, aimed):
 			total += dig_seconds(seen_kind_for(point, seen))
 	return {"center": center, "cells": cells, "seconds": total * gesture_factor(cells), "stone": false}
 
@@ -6489,6 +6512,8 @@ func sculpt(hit: Dictionary, add: bool, kind: int = SmoothTerrain.DIRT, cells: i
 	# son propre centre (le rocher descend sur les côtés), et une sous-cellule de joint juste dessous comble le vide quand
 	# le dessous de la terre resterait plus de JOINT_GAP au-dessus. Rien dessous (bord du rocher) : pas d'appui, elle tombe.
 	var on_object: bool = add and not hit.collider.is_in_group("ground") and hit.normal.y > 0.5
+	# 0.0.8.103 (#317) : en Survie, creuser ne prend que la matière visée.
+	var aimed: Array = [] if add else aimed_matter(hit)
 	for gesture_point in gesture_points(center, hit.normal, cells):
 		var point: Vector3i = gesture_point
 		var surface_y := NAN
@@ -6507,6 +6532,8 @@ func sculpt(hit: Dictionary, add: bool, kind: int = SmoothTerrain.DIRT, cells: i
 				message = "Limite de construction atteinte."
 			continue
 		if (terrain.density(point) > 0.0) == add:
+			continue
+		if not add and not same_matter(point, aimed):
 			continue
 		if not add and terrain.is_stone(point) and not pickaxe:
 			message = _needs_pickaxe("La pierre se casse")
@@ -7851,8 +7878,8 @@ func _edit_place_target(hit: Dictionary, kind: int) -> bool:
 # contour réutilisé (un cube de 1 m mis à l'échelle, deux matériaux), refait seulement quand la visée, la taille ou le geste
 # changent (aim_key) ; vu à travers le sol (ce qu'on creuse est dessous).
 # 0.0.8.101 (l'utilisateur : « trop visible ») : fond à 10 %, trait à moitié transparent.
-const AIM_COLORS := {"creuser": Color(1.0, 0.55, 0.2, 0.1), "recuperer": Color(0.35, 0.9, 0.4, 0.1), "poser": Color(0.35, 0.65, 1.0, 0.1)}
-var aim_fill_material: StandardMaterial3D
+# 0.0.8.103 : part de la teinte sur la surface visée (l'utilisateur : « plus transparent »).
+const AIM_COLORS := {"creuser": Color(1.0, 0.55, 0.2, 0.16), "recuperer": Color(0.35, 0.9, 0.4, 0.16), "poser": Color(0.35, 0.65, 1.0, 0.16)}
 var aim_key := ""
 # Dernier contour montré (pour les tests) : {"gesture", "aabb"} ou {}.
 var aim_shown: Dictionary = {}
@@ -7865,7 +7892,8 @@ func _create_selection() -> void:
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	material.no_depth_test = true
 	material.render_priority = 1
-	material.albedo_color = Color(1.0, 1.0, 1.0, 0.5)
+	# 0.0.8.103 : seulement pour les objets (cailloux, rochers, objets au sol) : traits très pâles, sans fond.
+	material.albedo_color = Color(1.0, 1.0, 1.0, 0.28)
 	mesh.surface_begin(Mesh.PRIMITIVE_LINES, material)
 	for axis in range(3):
 		for a in [-1.0, 1.0]:
@@ -7884,17 +7912,6 @@ func _create_selection() -> void:
 	selection.mesh = mesh
 	selection.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	selection.visible = false
-	var fill := MeshInstance3D.new()
-	var cube := BoxMesh.new()
-	aim_fill_material = StandardMaterial3D.new()
-	aim_fill_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	aim_fill_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	aim_fill_material.no_depth_test = true
-	aim_fill_material.albedo_color = AIM_COLORS.creuser
-	cube.material = aim_fill_material
-	fill.mesh = cube
-	fill.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	selection.add_child(fill)
 	add_child(selection)
 
 func _update_aim_box(hit: Dictionary, captured: bool) -> void:
@@ -7903,13 +7920,50 @@ func _update_aim_box(hit: Dictionary, captured: bool) -> void:
 		return
 	aim_key = key
 	aim_shown = {} if key.is_empty() else aim_box(hit)
-	selection.visible = not aim_shown.is_empty()
-	if aim_shown.is_empty():
+	# 0.0.8.103 (demande de l'utilisateur) : le sol visé se teinte lui-même (seulement sa surface visible, shaders
+	# aim_contour.gdshaderinc) ; le cube ne sert plus qu'aux objets (cailloux, rochers, objets au sol), très pâle.
+	var on_ground: bool = aim_shown.has("cells")
+	_set_aim_surface(aim_shown if on_ground else {})
+	selection.visible = not aim_shown.is_empty() and not on_ground
+	if not selection.visible:
 		return
 	var box: AABB = aim_shown.aabb
 	selection.global_position = box.get_center()
 	selection.scale = box.size + Vector3.ONE * 0.02
-	aim_fill_material.albedo_color = AIM_COLORS[aim_shown.gesture]
+
+# Axe le plus proche d'une normale, avec son sens (comme gesture_points et _free_beyond).
+static func _axis_of(normal: Vector3) -> Vector3:
+	var axis := Vector3.ZERO
+	var index := normal.abs().max_axis_index()
+	axis[index] = 1.0 if normal[index] >= 0.0 else -1.0
+	return axis
+
+# Contour du sol : jusqu'à 4 sous-cellules (centre en mètres). La sous-cellule creusée est celle 30 cm sous la surface
+# visée (arrondie) : la surface est 5 à 55 cm au-dessus de son point. La zone va donc de -26 cm à +65 cm sur l'axe visé,
+# vers l'extérieur (« out » : la normale pour creuser, vers le sol pour poser) ; sur cet axe, pas de trait (aim_half.w).
+const AIM_CELL_NAMES := ["aim_cell_a", "aim_cell_b", "aim_cell_c", "aim_cell_d"]
+const AIM_SIDE := 0.26
+const AIM_REACH := 0.65
+
+var aim_surface: Dictionary = {}
+
+func _set_aim_surface(shown: Dictionary) -> void:
+	aim_surface = shown
+	var cells: Array = shown.get("cells", [])
+	var out: Vector3 = shown.get("out", Vector3.UP)
+	var shift := out * ((AIM_REACH - AIM_SIDE) * 0.5)
+	for index in AIM_CELL_NAMES.size():
+		var value := Vector4.ZERO
+		if index < cells.size():
+			var center := Vector3(cells[index]) * SmoothTerrain.STEP + shift
+			value = Vector4(center.x, center.y, center.z, 1.0)
+		RenderingServer.global_shader_parameter_set(AIM_CELL_NAMES[index], value)
+	var half := Vector3.ONE * AIM_SIDE + out.abs() * ((AIM_REACH + AIM_SIDE) * 0.5 - AIM_SIDE)
+	# w : 0 aucun contour, sinon 1 + l'axe visé (1 x, 2 y, 3 z).
+	var axis := float(out.abs().max_axis_index() + 1)
+	RenderingServer.global_shader_parameter_set("aim_half", Vector4(half.x, half.y, half.z, axis if not cells.is_empty() else 0.0))
+	var tint: Color = AIM_COLORS.get(shown.get("gesture", "creuser"), AIM_COLORS.creuser)
+	RenderingServer.global_shader_parameter_set("aim_tint", Vector4(tint.r, tint.g, tint.b, tint.a))
 
 # Clic droit « Poser » avec une matière en main : le contour montre la pose ; sinon, le geste du clic gauche.
 func _aim_places() -> bool:
@@ -7960,19 +8014,21 @@ func aim_box(hit: Dictionary) -> Dictionary:
 			var free := gesture_points(spot, hit.normal, cells).filter(func(point: Vector3i) -> bool: return _in_terrain_limits(point) and terrain.density(point) <= 0.0 and not _inside_player(point))
 			if limit >= 0:
 				free = free.slice(0, limit)
-			return {} if free.is_empty() else {"gesture": "poser", "aabb": points_box(free)}
+			return {} if free.is_empty() else {"gesture": "poser", "aabb": points_box(free), "cells": free, "out": -_axis_of(hit.normal)}
 		var center := dig_center(hit)
 		if not _in_terrain_limits(center) or terrain.density(center) <= 0.0:
 			return {}
 		match player.left_mode:
 			0:
 				# 0.0.8.101 (l'utilisateur : « elle vise du vide parfois ») : seulement les sous-cellules pleines, celles qui se creusent.
-				var full := gesture_points(center, hit.normal, cells).filter(func(point: Vector3i) -> bool: return _in_terrain_limits(point) and terrain.density(point) > 0.0)
-				return {"gesture": "creuser", "aabb": points_box(full)}
+				# 0.0.8.103 (#317) : en Survie, seulement la matière visée.
+				var aimed := aimed_matter(hit)
+				var full := gesture_points(center, hit.normal, cells).filter(func(point: Vector3i) -> bool: return _in_terrain_limits(point) and terrain.density(point) > 0.0 and same_matter(point, aimed))
+				return {"gesture": "creuser", "aabb": points_box(full), "cells": full, "out": _axis_of(hit.normal)}
 			2:
 				# Récupérer des matériaux : une poignée, la sous-cellule visée (Survie).
 				if game_mode == Inventory.SURVIVAL and not terrain.is_stone(center):
-					return {"gesture": "recuperer", "aabb": points_box([center])}
+					return {"gesture": "recuperer", "aabb": points_box([center]), "cells": [center], "out": _axis_of(hit.normal)}
 		return {}
 	if body is Node and (body.is_in_group("pebbles") or body.is_in_group("rocks") or body.is_in_group("ground_items")):
 		var box := shape_box(body)
@@ -9405,6 +9461,11 @@ func _strike_stone(point: Vector3i, at: Vector3, normal: Vector3 = Vector3.UP) -
 	stone_hits = 0
 	# 0.0.8.61 (#267) : toute la taille du geste (1/8, 1/4, 1/2 bloc), seulement la pierre.
 	var stones := _stone_kinds(gesture_points(point, normal, SIZE_CELLS[player.brush_size] if is_instance_valid(player) else 1))
+	# 0.0.8.103 (#317) : en Survie, seulement la pierre visée (le charbon à côté du calcaire reste en place).
+	if game_mode == Inventory.SURVIVAL:
+		for each: Vector3i in stones.keys():
+			if stones[each] != kind:
+				stones.erase(each)
 	stones[point] = kind
 	var updates := {}
 	for each: Vector3i in stones:

@@ -159,6 +159,7 @@ _settle_terrain : chute d'un coup, montrée peu à peu au-delà de BIG_FALL), te
 tests/perf_guard_test.gd (0.0.7.21) : garde-fou de vitesse (travail de fond dans son budget par image).
 Écran de chargement (0.0.7.23) : app.gd open_world_loading (graine préparée par étapes, world.gd prepare_terrain) ;
 open_world reste d'un coup (tests). Sol simplifié : terrain_surface.gdshader simple_look (qualité Performance).
+Contour de visée (0.0.8.103) : shaders/aim_contour.gdshaderinc (inclus par terrain_surface et grass_blades), variables globales aim_* de project.godot, réglées par world.gd _set_aim_surface.
 
 MONDES PERSONNALISÉS (0.0.5.16)
 scripts/world_generation.gd définit les dix fréquences et l'algorithme personnalisé version 1.
