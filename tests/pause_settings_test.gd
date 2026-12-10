@@ -50,7 +50,7 @@ func _run() -> void:
 	check(app.page == "settings" and paused and is_instance_valid(app.active_world), "pause opens the settings, game stays paused")
 	check(app.settings_tabs.attributes.visible, "Attributs tab stays in the left column")
 	app.settings_tabs.attributes.pressed.emit()
-	check(app.attributes_gate.visible and not app.attributes_scroll.visible and app.attributes_gate_button.visible, "default world: Attributs proposes developer mode instead of fields")
+	check(app.attributes_gate.visible and app.attributes_scroll.visible and app.attributes_gate_button.visible and not app.setting_sliders.jump_height.editable, "0.0.8.101: default world: bars shown (jumping greyed), with the way to developer mode")
 	check(app.attributes_gate_text.text.contains("mode développeur"), "gate explains developer mode is needed")
 	app.attributes_gate_button.pressed.emit()
 	check(app.attributes_gate_text.text.contains("irréversible") and app.attributes_gate_confirm.visible and app.attributes_gate_cancel.has_focus(), "clear irreversible warning, Annuler focused")
@@ -62,7 +62,7 @@ func _run() -> void:
 	app.setting_fields.jump_height.text_changed.emit("5")
 	var player: CharacterBody3D = app.active_world.player
 	check(player.camera.fov == 95, "FOV changed in pause applies at once")
-	check(player.jump_height == Settings.SPECS.jump_height.default, "default world still ignores attributes")
+	check(is_equal_approx(player.jump_height, Settings.SPECS.jump_height.default), "default world: jumping stays at its default")
 	app.setting_fields.text_px.text = "24"
 	app.setting_fields.text_px.text_changed.emit("24")
 	# 0.0.3.11 : taille enregistrée tout de suite, appliquée avec le bouton (ou en quittant).
@@ -74,7 +74,7 @@ func _run() -> void:
 	app.attributes_gate_confirm.pressed.emit()
 	check(app.catalog.find_world(normal.id).mode == Catalog.MODE_DEVELOPER and app.active_world.developer_mode, "confirm switches this world to developer mode")
 	check(not app.attributes_gate.visible and app.attributes_scroll.visible, "attributes become editable")
-	check(player.jump_height == 5, "saved attributes apply at once after the switch")
+	check(is_equal_approx(player.jump_height, Settings.SPECS.jump_height.default), "0.0.8.101: jumping was never changed in default mode")
 	check(Catalog.new(fixture + ".worlds").find_world(normal.id).mode == Catalog.MODE_DEVELOPER, "switch is saved with the world")
 	# Retour, Échap, F1.
 	app.settings_back_button.pressed.emit()

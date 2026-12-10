@@ -132,7 +132,7 @@ func _run() -> void:
 	app.open_world(item.id)
 	var player: CharacterBody3D = app.active_world.player
 	check(is_equal_approx(player.sensitivity, Player.SENSITIVITY * 2.5), "mouse sensitivity applies in a default-mode world")
-	check(player.jump_height == Settings.SPECS.jump_height.default, "default-mode world still ignores attributes")
+	check(is_equal_approx(player.jump_height, Settings.SPECS.jump_height.default), "default-mode world: jumping at its default")
 	app.return_to_worlds()
 	var old := fixture + ".old"
 	var file := FileAccess.open(old, FileAccess.WRITE)

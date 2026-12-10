@@ -1,7 +1,29 @@
-# OrbMeka™ — prototype 0.0.8.100
+# OrbMeka™ — prototype 0.0.8.101
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
 
+## 0.0.8.101 — Attributs pour tous les mondes
+Publiée. Génération inchangée (version 34). Dernière version de la série 0.0.8 ; tous les tests sur GitHub.
+- **Attributs pour tous les mondes** (demande de l'utilisateur) : chaque monde garde ses attributs (worlds.json et
+  monde.json, seulement ceux qui ne sont pas au défaut) ; un nouveau monde démarre au défaut.
+  - Chaque barre d'attribut a du rouge aux deux bouts ; la partie normale va de -10 % à +10 % du défaut (le centre),
+    arrondie au pas de la barre (marcher : 5,0 à 6,0 m/s).
+  - **Mode par défaut** : marcher, courir, se baisser et la hauteur des yeux se règlent dans la partie normale, jamais dans
+    le rouge ; les autres attributs restent au défaut (barre grisée). **Mode développeur** : toute la barre.
+  - Repasser en mode par défaut ramène une valeur dans le rouge pile au bord de la partie normale.
+  - Mêmes barres à la création d'un monde et dans Paramètres du monde (menu des mondes).
+  - Anciens mondes en mode développeur : ils reprennent une fois les valeurs d'attributs.json (rien ne change pour eux).
+- **Contour de visée corrigé** (#311) : il ne montre plus de case vide et suit tout de suite après un coup (la sous-cellule
+  visée est la vraie matière, même avant que la collision du sol soit refaite) ; plus discret (fond à 10 %, trait à
+  moitié transparent) ; plus d'erreur à chaque image après avoir ramassé un caillou (le jeu pouvait se figer).
+- Rangée Qualité (Paramètres → Vidéo) : les boutons passent à la ligne avec un texte grand (le panneau dépassait).
+
+Tests réussis : attributs_mondes (nouveau), contour_visee, pause_settings, settings_walk, sliders, attributes,
+developer_return, world_mode, current_speeds, speed_targets, display_settings, world_options, menu, death ; tous sur GitHub.
+À tester : un monde normal, Échap → Paramètres → Attributs → Courir : le curseur s'arrête au bord du rouge ; le saut est
+grisé ; passer en mode développeur, aller dans le rouge, repasser en mode par défaut (la valeur revient au bord) ; créer un
+monde (barres au centre) ; Mondes → Paramètres du monde (mêmes barres) ; creuser vite en Survie (le contour suit) ;
+ramasser un caillou en mode « casser / récupérer des objets » (le jeu ne se fige plus).
 ## 0.0.8.100 — Contour de visée et cri de Brioche
 Publiée. Génération inchangée (version 34). Contour de visée #311 ; crédits : plus aucun son fait pour un autre jeu.
 - **Contour de visée** (#311) : en visant le sol à portée, un contour montre exactement ce que le geste va toucher, à

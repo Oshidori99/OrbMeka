@@ -5503,7 +5503,7 @@ func aimed_copy(hit: Dictionary) -> Dictionary:
 		return {}
 	if not aimed_grass(hit).is_empty():
 		return Inventory.catalog_item(TURF_ITEM)
-	var point := SmoothTerrain.point_of(hit.position - hit.normal * 0.3)
+	var point := dig_center(hit)
 	var kind: int = seen_kind_for(point, seen_kind(hit.position - hit.normal * 0.1))
 	var id: String = {SmoothTerrain.SAND: "sable", SmoothTerrain.DIRT: "terre", SmoothTerrain.CLAY: "argile", SmoothTerrain.MUD: "boue", SmoothTerrain.GRAVEL: "gravier", SmoothTerrain.NEEDLES: "terre", SmoothTerrain.STONE: "pierre", SmoothTerrain.LIMESTONE: "calcaire", SmoothTerrain.DARK_STONE: "pierre_sombre", SmoothTerrain.FLINT: "silex"}.get(kind if kind >= 0 else SmoothTerrain.DIRT, "")
 	return Inventory.catalog_item(id) if not id.is_empty() else {}
@@ -6130,7 +6130,7 @@ func step_gather(delta: float, holding: bool) -> bool:
 		gather_time = 0.0
 		_notify("Visez la terre ou le sable pour en prendre une poignée.")
 		return false
-	var point := SmoothTerrain.point_of(hit.position - hit.normal * 0.3)
+	var point := dig_center(hit)
 	# 0.0.8.15 (#239) : sur l'herbe : une motte de gazon (l'herbe disparaît là, le sol ne bouge pas).
 	var turf := not aimed_grass(hit).is_empty()
 	# Terre ordinaire : -1 dans le terrain (sans matière particulière).
@@ -6344,9 +6344,24 @@ func seen_kind_for(point: Vector3i, seen: int) -> int:
 		return seen
 	return kind
 
+# 0.0.8.101 (signalé par l'utilisateur : le contour de visée restait sur un trou, « vise du vide », et suivait en retard) :
+# juste après un coup, la collision du sol creusé n'est pas encore refaite (quelques images) : le rayon touche encore la
+# surface d'avant. La sous-cellule visée est alors la première pleine plus loin sur le rayon (1 m au plus) : on creuse
+# (et le contour montre) la vraie matière, tout de suite.
+func dig_center(hit: Dictionary) -> Vector3i:
+	var center := SmoothTerrain.point_of(hit.position - hit.normal * 0.3)
+	if terrain.density(center) > 0.0 or not is_instance_valid(player):
+		return center
+	var forward: Vector3 = -player.camera.global_transform.basis.z
+	for step in range(1, 5):
+		var point := SmoothTerrain.point_of(hit.position + forward * (0.25 * step))
+		if terrain.density(point) > 0.0:
+			return point
+	return center
+
 # Ce que creuse le geste visé en Survie : {"cells": sous-cellules du geste, "seconds": durée, "stone": bool}, vide si rien.
 func dig_plan(hit: Dictionary) -> Dictionary:
-	var center := SmoothTerrain.point_of(hit.position - hit.normal * 0.3)
+	var center := dig_center(hit)
 	if not _in_terrain_limits(center) or terrain.density(center) <= 0.0:
 		return {}
 	var cells: int = SIZE_CELLS[player.brush_size]
@@ -6461,7 +6476,7 @@ func sculpt(hit: Dictionary, add: bool, kind: int = SmoothTerrain.DIRT, cells: i
 	var part_at := Time.get_ticks_usec() if perf_on else 0
 	if not _aimed_ground(hit, player.place_reach if add else player.break_reach, add):
 		return false
-	var center := SmoothTerrain.point_of(hit.position + hit.normal * (0.15 if add else -0.3))
+	var center := SmoothTerrain.point_of(hit.position + hit.normal * 0.15) if add else dig_center(hit)
 	# 0.0.8.61 (#265, signalé par l'utilisateur : « parfois on n'arrive pas à poser un morceau de pierre sur un autre ») :
 	# sur le haut arrondi d'une pile de sous-cellules (pierres posées), le point juste devant la surface visée était encore
 	# la sous-cellule pleine (« Déjà plein ici ») : on passe à la suivante dans la direction visée (une ou deux au plus).
@@ -7733,17 +7748,17 @@ func break_target(hit: Dictionary) -> bool:
 			return false
 		var plan := dig_plan(hit)
 		if plan.is_empty():
-			var aimed := SmoothTerrain.point_of(hit.position - hit.normal * 0.3)
+			var aimed := dig_center(hit)
 			_notify("Roche-mère : incassable." if aimed.y <= terrain.mother_rock_top else "Rien à creuser ici.")
 		return false
 	# 0.0.7.27 (#217) : en Créatif, les mains cassent la pierre comme la pioche.
 	var pickaxe: bool = player.selected_type == PICKAXE or game_mode == Inventory.CREATIVE
 	# 0.0.6 : pierre à la pioche : une sous-cellule de 50 cm par coup, là où l'on vise ; pierre sombre : 2 coups.
 	if pickaxe and _aimed_ground(hit, player.break_reach):
-		var aimed := SmoothTerrain.point_of(hit.position - hit.normal * 0.3)
+		var aimed := dig_center(hit)
 		if terrain.is_stone(aimed) and _in_terrain_limits(aimed):
 			return _strike_stone(aimed, hit.position, hit.normal)
-	var stone := not hit.is_empty() and terrain.is_stone(SmoothTerrain.point_of(hit.position - hit.normal * 0.3))
+	var stone := not hit.is_empty() and terrain.is_stone(dig_center(hit))
 	var done := sculpt(hit, false, -1, SIZE_CELLS[player.brush_size], pickaxe)
 	if done:
 		_debris(hit.position, Color("#6f6b66") if stone else Color("#6b4a2e"))
@@ -7835,7 +7850,8 @@ func _edit_place_target(hit: Dictionary, kind: int) -> bool:
 # translucide teinté selon le geste (orange : creuser ou casser, vert : récupérer, bleu : poser). Version légère : un seul
 # contour réutilisé (un cube de 1 m mis à l'échelle, deux matériaux), refait seulement quand la visée, la taille ou le geste
 # changent (aim_key) ; vu à travers le sol (ce qu'on creuse est dessous).
-const AIM_COLORS := {"creuser": Color(1.0, 0.55, 0.2, 0.2), "recuperer": Color(0.35, 0.9, 0.4, 0.2), "poser": Color(0.35, 0.65, 1.0, 0.2)}
+# 0.0.8.101 (l'utilisateur : « trop visible ») : fond à 10 %, trait à moitié transparent.
+const AIM_COLORS := {"creuser": Color(1.0, 0.55, 0.2, 0.1), "recuperer": Color(0.35, 0.9, 0.4, 0.1), "poser": Color(0.35, 0.65, 1.0, 0.1)}
 var aim_fill_material: StandardMaterial3D
 var aim_key := ""
 # Dernier contour montré (pour les tests) : {"gesture", "aabb"} ou {}.
@@ -7849,7 +7865,7 @@ func _create_selection() -> void:
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	material.no_depth_test = true
 	material.render_priority = 1
-	material.albedo_color = Color(1.0, 1.0, 1.0, 0.9)
+	material.albedo_color = Color(1.0, 1.0, 1.0, 0.5)
 	mesh.surface_begin(Mesh.PRIMITIVE_LINES, material)
 	for axis in range(3):
 		for a in [-1.0, 1.0]:
@@ -7911,10 +7927,13 @@ func _aim_key(hit: Dictionary, captured: bool) -> String:
 	var body: Object = hit.collider
 	var held: String = inventory.held().get("objet", "")
 	if body.is_in_group("ground") or (place and (body.is_in_group("rocks") or body.is_in_group("pebbles") or body.is_in_group("blocks"))):
-		var center := SmoothTerrain.point_of(hit.position + hit.normal * (0.15 if place else -0.3))
+		# 0.0.8.101 : la vraie sous-cellule visée (dig_center), et terrain_edits : tout changement du sol refait le contour.
+		var center := SmoothTerrain.point_of(hit.position + hit.normal * 0.15) if place else dig_center(hit)
 		var normal: Vector3 = hit.normal
-		return "t%s|%s|%d|%d|%d|%d|%s|%d" % [center, normal.abs().max_axis_index(), player.left_mode, player.brush, player.brush_size, player.selected_type, held, game_mode]
-	return "o%d|%d|%d|%s" % [body.get_instance_id(), player.left_mode, player.selected_type, held]
+		# 0.0.8.101 (signalé par l'utilisateur : jeu figé après avoir ramassé un caillou) : str() d'une liste, jamais « %d »
+		# (une valeur qui n'est pas un nombre faisait une erreur à chaque image).
+		return "t" + str([center, terrain_edits, normal.abs().max_axis_index(), player.left_mode, player.brush, player.brush_size, player.selected_type, held, game_mode])
+	return "o" + str([body.get_instance_id(), player.left_mode, player.selected_type, held])
 
 # Le contour du geste visé : {"gesture": creuser, recuperer ou poser, "aabb": la boîte} ; {} si rien à montrer.
 func aim_box(hit: Dictionary) -> Dictionary:
@@ -7931,17 +7950,25 @@ func aim_box(hit: Dictionary) -> Dictionary:
 			var spot := SmoothTerrain.point_of(hit.position + hit.normal * 0.15)
 			if terrain.density(spot) > 0.0:
 				spot = _free_beyond(spot, hit.normal)
+			var limit := -1
 			if game_mode == Inventory.SURVIVAL:
-				cells = mini(cells, Inventory.count(inventory.held()))
+				limit = Inventory.count(inventory.held())
+				cells = mini(cells, limit)
 			if cells <= 0:
 				return {}
-			return {"gesture": "poser", "aabb": points_box(gesture_points(spot, hit.normal, cells))}
-		var center := SmoothTerrain.point_of(hit.position - hit.normal * 0.3)
+			# 0.0.8.101 : seulement les sous-cellules que le geste remplira vraiment (vides, pas dans le joueur), comme sculpt.
+			var free := gesture_points(spot, hit.normal, cells).filter(func(point: Vector3i) -> bool: return _in_terrain_limits(point) and terrain.density(point) <= 0.0 and not _inside_player(point))
+			if limit >= 0:
+				free = free.slice(0, limit)
+			return {} if free.is_empty() else {"gesture": "poser", "aabb": points_box(free)}
+		var center := dig_center(hit)
 		if not _in_terrain_limits(center) or terrain.density(center) <= 0.0:
 			return {}
 		match player.left_mode:
 			0:
-				return {"gesture": "creuser", "aabb": points_box(gesture_points(center, hit.normal, cells))}
+				# 0.0.8.101 (l'utilisateur : « elle vise du vide parfois ») : seulement les sous-cellules pleines, celles qui se creusent.
+				var full := gesture_points(center, hit.normal, cells).filter(func(point: Vector3i) -> bool: return _in_terrain_limits(point) and terrain.density(point) > 0.0)
+				return {"gesture": "creuser", "aabb": points_box(full)}
 			2:
 				# Récupérer des matériaux : une poignée, la sous-cellule visée (Survie).
 				if game_mode == Inventory.SURVIVAL and not terrain.is_stone(center):

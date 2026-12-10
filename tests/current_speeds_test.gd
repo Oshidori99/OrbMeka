@@ -53,8 +53,9 @@ func _run() -> void:
 	hold(player, 600, {"break": 1.0})
 	check(settings.values.current_break == 200.0 and app.setting_sliders.current_break.value == 200.0, "casse at the maximum: 200 %%")
 	app.speed_save_timer.timeout.emit()
-	var saved: Variant = JSON.parse_string(FileAccess.get_file_as_string(settings.file_path("attributes")))
-	check(absf(saved.current_walk - 140.0) < 0.5 and saved.current_break == 200.0, "saved in attributs.json")
+	# 0.0.8.101 : en partie, enregistrées avec le monde (plus dans attributs.json).
+	var saved: Dictionary = app.catalog.find_world(dev.id).get("attributes", {})
+	check(absf(saved.current_walk - 140.0) < 0.5 and saved.current_break == 200.0, "saved with the world")
 	player.update_speed(DELTA, true, false, false, true)
 	check(settings.values.current_walk == 100.0 and app.setting_fields.current_break.text == Settings.number_text(100.0), "⌫ twice: back to 100 %% in the Attributs too")
 	# Réglage à la main dans les Attributs.
@@ -66,7 +67,7 @@ func _run() -> void:
 	check(is_equal_approx(player.run_scale, 2.0), "kept within Vitesse maximale (200 %%)")
 	app.return_to_worlds()
 	var reloaded := Settings.new(fixture)
-	check(reloaded.values.current_run == 450.0, "typed value kept as typed (limited only in game)")
+	check(float(app.catalog.find_world(dev.id).attributes.get("current_run", 0.0)) == 450.0, "typed value kept as typed, with the world (limited only in game)")
 	# Monde par défaut : rien n'est changé dans les Attributs.
 	app.open_world(plain.id)
 	await process_frame

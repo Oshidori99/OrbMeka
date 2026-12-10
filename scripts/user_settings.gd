@@ -480,13 +480,87 @@ static func default_values() -> Dictionary:
 		result[key] = choice_default(key)
 	return result
 
-# Valeurs pour une partie : monde développeur = tous les réglages ; monde par défaut =
-# attributs par défaut, réglages généraux (souris…) conservés.
+# --- 0.0.8.101 (demande de l'utilisateur) : attributs par monde, réglables aussi en mode par défaut ---
+# Chaque monde garde ses attributs (worlds.json et monde.json, « attributes » : seulement ceux qui ne sont pas au défaut).
+# En mode par défaut, seuls ceux de NORMAL_KEYS se règlent, à NORMAL_SPAN (±10 %) autour du défaut (le centre de la barre) ;
+# les autres restent au défaut. En mode développeur : toute la barre (jusqu'au bout du rouge, min et max des SPECS).
+# Une valeur hors de la plage permise est ramenée à son bord (repasser en mode par défaut : pile à la limite acceptable).
+const NORMAL_KEYS := ["walk_forward", "walk_side", "walk_back", "run_forward", "run_side", "run_back", "crouch_forward", "crouch_side", "crouch_back", "eye_height"]
+const NORMAL_SPAN := 0.1
+# En partie : attributs du monde ouvert dans values ; attributs.json n'est alors jamais écrit (global_attributes : ses
+# valeurs, remises en sortant du monde).
+var world_attributes_active := false
+var global_attributes: Dictionary = {}
+
+# Arrondie vers l'intérieur au pas de la barre (0,1, ou le pas de l'attribut) : marcher 5,0 à 6,0 m/s.
+static func normal_range(key: String) -> Vector2:
+	var middle := default_of(key)
+	var step: float = SPECS[key].get("step", 0.1)
+	var low := ceilf(snappedf(middle * (1.0 - NORMAL_SPAN) / step, 0.0001)) * step
+	var high := floorf(snappedf(middle * (1.0 + NORMAL_SPAN) / step, 0.0001)) * step
+	return Vector2(maxf(low, SPECS[key].min), minf(high, SPECS[key].max))
+
+# Plage permise d'un attribut : tout (développeur), ±10 % (mode par défaut, NORMAL_KEYS), sinon le défaut seul.
+static func allowed_range(key: String, developer: bool) -> Vector2:
+	if developer:
+		return Vector2(SPECS[key].min, SPECS[key].max)
+	if key in NORMAL_KEYS:
+		return normal_range(key)
+	return Vector2(default_of(key), default_of(key))
+
+static func clamp_attribute(key: String, value: float, developer: bool) -> float:
+	var allowed := allowed_range(key, developer)
+	var result := clampf(value, allowed.x, allowed.y)
+	if SPECS[key].has("step"):
+		result = clampf(snappedf(result, SPECS[key].step), allowed.x, allowed.y)
+	return result
+
+# Entrée dans un monde : ses attributs (stored), ramenés dans la plage de son mode. legacy (monde d'avant 0.0.8.101 sans
+# attributs enregistrés) : les valeurs d'attributs.json, comme avant.
+func enter_world_attributes(stored: Dictionary, developer: bool, legacy: bool) -> void:
+	if not world_attributes_active:
+		global_attributes = {}
+		for key in ATTRIBUTE_KEYS:
+			global_attributes[key] = values[key]
+	world_attributes_active = true
+	for key in ATTRIBUTE_KEYS:
+		var value: float = global_attributes[key] if legacy else default_of(key)
+		var saved: Variant = stored.get(key)
+		if not legacy and (saved is float or saved is int) and is_finite(float(saved)):
+			value = float(saved)
+		values[key] = clamp_attribute(key, value, developer)
+
+# Sortie du monde : les valeurs d'attributs.json reviennent.
+func leave_world_attributes() -> void:
+	if not world_attributes_active:
+		return
+	for key in global_attributes:
+		values[key] = global_attributes[key]
+	world_attributes_active = false
+
+# Attributs ramenés dans la plage du mode (changement de mode, saisie hors plage) ; vrai si l'un a changé.
+func clamp_world_attributes(developer: bool) -> bool:
+	var changed := false
+	for key in ATTRIBUTE_KEYS:
+		var value := clamp_attribute(key, float(values[key]), developer)
+		if not is_equal_approx(value, float(values[key])):
+			values[key] = value
+			changed = true
+	return changed
+
+# Ce qui s'enregistre avec le monde : seulement les attributs qui ne sont pas au défaut (monde léger).
+func world_attributes() -> Dictionary:
+	var result := {}
+	for key in ATTRIBUTE_KEYS:
+		if not is_equal_approx(float(values[key]), default_of(key)):
+			result[key] = values[key]
+	return result
+
+# Valeurs pour une partie : réglages généraux (souris…) et attributs, ramenés dans la plage du mode du monde.
 func world_values(developer: bool) -> Dictionary:
 	var result := values.duplicate()
-	if not developer:
-		for key in ATTRIBUTE_KEYS:
-			result[key] = default_of(key)
+	for key in ATTRIBUTE_KEYS:
+		result[key] = clamp_attribute(key, float(values[key]), developer)
 	return result
 
 static func number_text(value: float) -> String:
@@ -543,6 +617,9 @@ func apply_texts(texts: Dictionary) -> bool:
 	candidate.quality = matching_preset(candidate)
 	# Chaque menu dans son fichier, écrit d'abord à côté (.tmp) puis remplacé d'un coup.
 	for menu in FILES:
+		# 0.0.8.101 : en partie, les attributs sont ceux du monde (enregistrés avec lui), pas dans attributs.json.
+		if menu == "attributes" and world_attributes_active:
+			continue
 		var part := {}
 		for key in candidate:
 			if menu_of(key) == menu:
@@ -557,6 +634,8 @@ func apply_texts(texts: Dictionary) -> bool:
 func save_values() -> bool:
 	last_error = ""
 	for menu in FILES:
+		if menu == "attributes" and world_attributes_active:
+			continue
 		var part := {}
 		for key in values:
 			if menu_of(key) == menu:
