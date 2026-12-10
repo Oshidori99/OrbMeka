@@ -48,10 +48,10 @@ Défaut : %s · %s à %s" % [spec.label, spec.unit, default_text, UserSettings.f
 	slider.tooltip_text = "%s — %s à %s %s" % [spec.label, UserSettings.field_text(key, spec.min), UserSettings.field_text(key, spec.max), spec.unit]
 	row.add_child(slider)
 	setting_sliders[key] = slider
-	# 0.0.8.101 : rouge aux deux bouts des barres d'attributs.
+	# 0.0.8.101 : rouge aux deux bouts des barres d'attributs (0.0.8.102 : piste rouge | blanc | rouge, sans remplissage).
 	var attribute: bool = key in UserSettings.ATTRIBUTE_KEYS
 	if attribute:
-		slider.draw.connect(func(): _draw_attribute_zones(slider, key))
+		_style_attribute_slider(slider, key)
 	var field := LineEdit.new()
 	_min_size(field, Vector2(85, 46))
 	field.max_length = 24
@@ -162,27 +162,57 @@ func _sync_slider(key: String) -> void:
 # Chaque barre d'attribut a du rouge aux deux bouts : au-delà de ±10 % du défaut, qui est le centre de la partie normale.
 # Mode par défaut : le curseur ne va jamais dans le rouge ; les attributs hors UserSettings.NORMAL_KEYS restent au défaut
 # (barre grisée). Mode développeur : toute la barre. Hors partie : barres libres (reprises par les mondes d'avant 0.0.8.101).
-# Chaque monde garde ses attributs (catalogue : set_attributes) ; un nouveau monde démarre au défaut.
-const ATTRIBUTE_RED := Color(0.86, 0.22, 0.2, 0.9)
+# Chaque monde garde ses attributs (catalogue : set_attributes) ; un nouveau monde part des Paramètres de base (0.0.8.102).
+const ATTRIBUTE_RED := Color(0.86, 0.22, 0.2)
+# 0.0.8.102 : la partie normale, blanche (demande de l'utilisateur : « un peu blanc, comme avant »).
+const ATTRIBUTE_WHITE := Color(0.93, 0.92, 0.96)
+const ATTRIBUTE_TRACK_HEIGHT := 8.0
 
 func _attribute_developer() -> bool:
 	return not is_instance_valid(active_world) or active_world.developer_mode
 
-# Le rouge d'une barre, dessiné sur elle (signal draw) : fin trait sur la piste, des deux côtés de la partie normale.
-static func _draw_attribute_zones(slider: HSlider, key: String) -> void:
+# 0.0.8.102 (l'utilisateur : « sur les côtés c'est rouge, à l'intérieur couleur normale ») : la barre d'un attribut n'a
+# plus sa piste ni son remplissage habituels (orange à gauche du curseur) ; une piste dessinée derrière elle
+# (show_behind_parent : le curseur reste devant) est rouge aux deux bouts et blanche au centre, à pleine épaisseur.
+static func _style_attribute_slider(slider: HSlider, key: String) -> void:
+	var empty := StyleBoxEmpty.new()
+	# Hauteur gardée : la barre ne change pas de taille.
+	empty.content_margin_top = ATTRIBUTE_TRACK_HEIGHT / 2.0
+	empty.content_margin_bottom = ATTRIBUTE_TRACK_HEIGHT / 2.0
+	for each in ["slider", "grabber_area", "grabber_area_highlight"]:
+		slider.add_theme_stylebox_override(each, empty)
+	var track := Control.new()
+	track.name = "AttributeTrack"
+	track.show_behind_parent = true
+	track.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	track.set_anchors_preset(Control.PRESET_FULL_RECT)
+	track.draw.connect(func(): _draw_attribute_track(track, slider, key))
+	slider.add_child(track)
+
+# Bornes de la partie normale sur la barre, en pixels (au point près où le curseur s'y trouve).
+static func attribute_track_marks(slider: HSlider, key: String) -> Vector2:
 	var spec: Dictionary = UserSettings.SPECS[key]
 	var span: float = spec.max - spec.min
-	if span <= 0.0 or slider.size.x <= 0.0:
-		return
 	var grabber: Texture2D = slider.get_theme_icon("grabber")
 	var half: float = grabber.get_width() / 2.0 if grabber != null else 8.0
 	var width := maxf(slider.size.x - half * 2.0, 1.0)
 	var normal := UserSettings.normal_range(key) if key in UserSettings.NORMAL_KEYS else Vector2(UserSettings.default_of(key), UserSettings.default_of(key))
-	var low: float = half + width * (normal.x - spec.min) / span
-	var high: float = half + width * (normal.y - spec.min) / span
-	var y := slider.size.y / 2.0 - 2.0
-	slider.draw_rect(Rect2(0.0, y, low, 4.0), ATTRIBUTE_RED)
-	slider.draw_rect(Rect2(high, y, slider.size.x - high, 4.0), ATTRIBUTE_RED)
+	if span <= 0.0:
+		return Vector2(half, half)
+	return Vector2(half + width * (normal.x - spec.min) / span, half + width * (normal.y - spec.min) / span)
+
+static func _draw_attribute_track(track: Control, slider: HSlider, key: String) -> void:
+	if slider.size.x <= 0.0:
+		return
+	var marks := attribute_track_marks(slider, key)
+	var y := (slider.size.y - ATTRIBUTE_TRACK_HEIGHT) / 2.0
+	var dim := 1.0 if slider.editable else 0.45
+	var red := Color(ATTRIBUTE_RED, dim)
+	var white := Color(ATTRIBUTE_WHITE, dim)
+	track.draw_rect(Rect2(0.0, y, marks.x, ATTRIBUTE_TRACK_HEIGHT), red)
+	track.draw_rect(Rect2(marks.y, y, slider.size.x - marks.y, ATTRIBUTE_TRACK_HEIGHT), red)
+	# Partie normale : au moins 2 pixels (un attribut fixe en mode par défaut n'a que son défaut).
+	track.draw_rect(Rect2(marks.x, y, maxf(marks.y - marks.x, 2.0), ATTRIBUTE_TRACK_HEIGHT), white)
 
 # Barres et champs des attributs selon le mode du monde ouvert (grisés : pas réglables en mode par défaut).
 func _refresh_attribute_limits() -> void:
@@ -195,7 +225,7 @@ func _refresh_attribute_limits() -> void:
 		setting_fields[key].editable = not locked
 		if setting_resets.has(key):
 			setting_resets[key].disabled = locked
-		setting_sliders[key].queue_redraw()
+		_redraw_attribute_track(setting_sliders[key])
 
 # En partie : les attributs vont avec le monde (jamais dans attributs.json).
 func _store_world_attributes() -> void:
@@ -208,6 +238,17 @@ func stored_attributes(item: Dictionary) -> Dictionary:
 		return item.attributes.duplicate()
 	if item.get("mode", Catalog.MODE_DEFAULT) != Catalog.MODE_DEVELOPER:
 		return {}
+	return base_attributes()
+
+static func _redraw_attribute_track(slider: HSlider) -> void:
+	var track := slider.get_node_or_null("AttributeTrack") as Control
+	if track != null:
+		track.queue_redraw()
+
+# 0.0.8.102 (option A de l'utilisateur) : les attributs des Paramètres de base (hors partie, attributs.json), ceux qui ne
+# sont pas au défaut : les valeurs de départ d'un nouveau monde (tels quels en mode développeur, ramenés au bord du blanc
+# le plus proche en mode par défaut).
+func base_attributes() -> Dictionary:
 	var global: Dictionary = settings.global_attributes if settings.world_attributes_active else settings.values
 	var result := {}
 	for key in UserSettings.ATTRIBUTE_KEYS:
@@ -261,13 +302,13 @@ func _build_attribute_bars(parent: Node, bars: Dictionary, developer: Callable, 
 		# Au défaut (le centre) dès le début.
 		slider.set_value_no_signal(UserSettings.default_of(key))
 		shown.text = "%s %s" % [UserSettings.field_text(key, UserSettings.default_of(key)), spec.unit]
-		slider.draw.connect(func(): _draw_attribute_zones(slider, key))
+		_style_attribute_slider(slider, key)
 		slider.value_changed.connect(func(value: float):
 			var clamped := UserSettings.clamp_attribute(key, value, developer.call())
 			if not is_equal_approx(clamped, value):
 				slider.set_value_no_signal(clamped)
 			shown.text = "%s %s" % [UserSettings.field_text(key, clamped), spec.unit]
-			changed.call())
+			changed.call(key, clamped))
 		bars[key] = slider
 
 func _set_attribute_bars(bars: Dictionary, values: Dictionary, developer: bool) -> void:
@@ -275,7 +316,7 @@ func _set_attribute_bars(bars: Dictionary, values: Dictionary, developer: bool) 
 		var value := UserSettings.clamp_attribute(key, float(values.get(key, UserSettings.default_of(key))), developer)
 		bars[key].set_value_no_signal(value)
 		bars[key].get_parent().get_child(-1).text = "%s %s" % [UserSettings.field_text(key, value), UserSettings.SPECS[key].unit]
-		bars[key].queue_redraw()
+		_redraw_attribute_track(bars[key])
 
 # Valeurs des barres qui ne sont pas au défaut.
 static func _bar_attributes(bars: Dictionary) -> Dictionary:

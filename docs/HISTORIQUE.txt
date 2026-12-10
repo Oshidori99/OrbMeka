@@ -3,6 +3,10 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Optimisation » (0.0.8.90 et suivantes) ===
 
+0.0.8.102 — Barres d'attributs rouge et blanc : les barres d'attributs sont rouges aux deux bouts et blanches au centre (plus de remplissage orange) ; un nouveau monde part des attributs des Paramètres de base (tels quels en mode développeur, ramenés au bord du blanc le plus proche en mode par défaut)
+Génération du terrain : version 34 · Menus : version 17.
+Correction demandée par l'utilisateur (#314 : attributs pour tous les mondes).
+
 0.0.8.101 — Attributs pour tous les mondes : chaque monde garde ses attributs ; en mode par défaut, marcher, courir, se baisser et la hauteur des yeux se règlent un peu (barre normale au centre, rouge aux deux bouts, jamais dans le rouge), aussi à la création et dans les options du monde ; contour de visée corrigé (plus de case vide ni de retard, plus discret, jeu figé après avoir ramassé un caillou)
 Génération du terrain : version 34 · Menus : version 17.
 Attributs par monde (demande de l'utilisateur) ; corrections du contour #311 ; rangée Qualité qui passe à la ligne.
