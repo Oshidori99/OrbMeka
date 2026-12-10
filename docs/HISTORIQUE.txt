@@ -3,6 +3,10 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Optimisation » (0.0.8.90 et suivantes) ===
 
+0.0.8.97 — Anticrénelage à 4 niveaux, rendu net en Performance : anticrénelage Non, Léger, Moyen (l'ancien « Oui »), Fort ; Équilibré prend Léger (presque gratuit) ; nouveau choix « Résolution 3D agrandie » Lisse ou Nette ; Performance passe à 75 % agrandi net : sur un PC bon marché 47 → 56 images par seconde ; les anciens réglages Équilibré et Performance passent aux nouveaux
+Génération du terrain : version 34 · Menus : version 17.
+Chantier d'optimisation, temps 3 : idées G3 et G4 (#308).
+
 0.0.8.96 — Sons prêts d'avance, images par seconde sans limite : les 10 sons fabriqués par le jeu (et ses sons en boucle) sont fabriqués d'avance par un fil de calcul à l'ouverture d'un monde ; le premier « creuser le sable », « sauter » ou « tailler » ne fige plus le jeu (69 à 82 ms → 0,03 ms) ; mêmes sons au point près ; « Images par seconde au plus » va jusqu'à « ∞ » (sans limite)
 Génération du terrain : version 34 · Menus : version 17.
 Chantier d'optimisation, idée S6 (#307).

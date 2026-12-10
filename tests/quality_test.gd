@@ -19,7 +19,7 @@ func check(ok: bool, label: String) -> void:
 func _run() -> void:
 	var fixture := "res://.godot/quality-test-%d.json" % Time.get_ticks_usec()
 	var settings := Settings.new(fixture)
-	check(settings.values.quality == "balanced" and settings.values.grass_density == "reduced" and settings.values.shadows == "medium" and settings.values.antialiasing == "on" and settings.values.view_distance == 8.0 and settings.values.grass_zones == 4.0, "PC defaults: Équilibré (reduced grass, medium shadows, same distances)")
+	check(settings.values.quality == "balanced" and settings.values.grass_density == "reduced" and settings.values.shadows == "medium" and settings.values.antialiasing == "light" and settings.values.view_distance == 8.0 and settings.values.grass_zones == 4.0, "PC defaults: Équilibré (reduced grass, medium shadows, same distances)")
 	var web := {}
 	for key in Settings.SPECS:
 		web[key] = Settings.default_of(key, true)
@@ -41,6 +41,8 @@ func _run() -> void:
 	app._choose("quality", "performance")
 	check(settings.values.quality == "performance" and settings.values.grass_density == "low" and settings.values.shadows == "near" and settings.values.antialiasing == "off" and settings.values.view_distance == 6.0 and app.setting_fields.view_distance.text == Settings.number_text(6.0) and app.choice_buttons.shadows.near.button_pressed, "Performance sets every quality setting, shown at once")
 	check(app.get_viewport().msaa_3d == Viewport.MSAA_DISABLED, "Performance turns antialiasing off")
+	# 0.0.8.97 (#308, G4) : Performance : rendu 3D à 75 %, agrandi net.
+	check(settings.values.resolution_3d == 75.0 and is_equal_approx(app.get_viewport().scaling_3d_scale, 0.75) and app.get_viewport().scaling_3d_mode == Viewport.SCALING_3D_MODE_FSR, "Performance: 3D at 75 %, sharp (FSR)")
 	app._choose("quality", "beauty")
 	check(settings.values.quality == "beauty" and settings.values.grass_density == "medium" and settings.values.shadows == "far" and settings.values.view_distance == 16.0 and settings.values.far_extra == 24.0 and app.get_viewport().msaa_3d == Viewport.MSAA_2X, "Beauté sets the look of before")
 	app._choose("shadows", "near")
@@ -103,5 +105,30 @@ func _run() -> void:
 	check(is_equal_approx(app.get_viewport().scaling_3d_scale, 0.6), "3D resolution applied (60 %)")
 	app.settings.apply_texts(app.settings.values.merged({"resolution_3d": "100"}, true))
 	app.apply_appearance()
+	# 0.0.8.97 (#308, G3) : 4 niveaux d'anticrénelage ; Équilibré : Léger (FXAA).
+	var view := app.get_viewport()
+	app._choose("quality", "balanced")
+	check(view.screen_space_aa == Viewport.SCREEN_SPACE_AA_FXAA and view.msaa_3d == Viewport.MSAA_DISABLED and view.scaling_3d_mode == Viewport.SCALING_3D_MODE_BILINEAR and is_equal_approx(view.scaling_3d_scale, 1.0), "Équilibré: light antialiasing (FXAA), 3D at 100 %")
+	app._choose("antialiasing", "strong")
+	check(view.msaa_3d == Viewport.MSAA_4X and view.screen_space_aa == Viewport.SCREEN_SPACE_AA_DISABLED and settings.values.quality == "custom", "Fort: MSAA 4×, Personnalisé")
+	app._choose("antialiasing", "on")
+	check(view.msaa_3d == Viewport.MSAA_2X and view.screen_space_aa == Viewport.SCREEN_SPACE_AA_DISABLED, "Moyen: MSAA 2× (the old « Oui »)")
+	app._choose("antialiasing", "off")
+	check(view.msaa_3d == Viewport.MSAA_DISABLED and view.screen_space_aa == Viewport.SCREEN_SPACE_AA_DISABLED, "Non: none")
+	# Fichiers d'avant 0.0.8.97 : Équilibré (anticrénelage « Oui ») et Performance (100 %) passent aux nouveaux.
+	for name in ["balanced", "performance"]:
+		var before: Dictionary = Settings.preset_values(name, false)
+		before.merge(Settings.OLD_PRESETS_0897[name], true)
+		before.erase("resolution_mode")
+		before.erase("quality")
+		var file := FileAccess.open(reread.file_path("video"), FileAccess.WRITE)
+		file.store_string(JSON.stringify(before))
+		file.close()
+		var upgraded: Dictionary = Settings.new(fixture).values
+		check(upgraded.quality == name and Settings.preset_values(name, false).keys().all(func(key): return upgraded[key] == Settings.preset_values(name, false)[key]), "an old %s file becomes the new %s" % [name, name])
+	var custom_file := FileAccess.open(reread.file_path("video"), FileAccess.WRITE)
+	custom_file.store_string(JSON.stringify({"antialiasing": "on", "shadows": "far", "grass_density": "low"}))
+	custom_file.close()
+	check(Settings.new(fixture).values.antialiasing == "on", "an old custom file keeps its antialiasing (Moyen)")
 	print("RESULT: %d quality checks, %d failures" % [checks, failures])
 	quit(0 if failures == 0 else 1)

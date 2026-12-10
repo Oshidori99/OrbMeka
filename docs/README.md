@@ -1,6 +1,23 @@
-# OrbMeka™ — prototype 0.0.8.96
+# OrbMeka™ — prototype 0.0.8.97
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
+
+## 0.0.8.97 — Anticrénelage à 4 niveaux, rendu net en Performance
+Publiée. Génération inchangée (version 34). Chantier d'optimisation, temps 3 (sacrifices choisis) : idées G3 et G4 (#308).
+- **Anticrénelage** : Non, Léger (lissage de l'image finie, presque gratuit), Moyen (l'ancien « Oui »), Fort (2 fois plus
+  lisse que Moyen). Équilibré prend Léger (2 à 8 ms de moins par image sur un PC bon marché, mesuré au temps 1).
+- **Résolution 3D agrandie** : Lisse (comme avant) ou Nette (moins floue). Performance passe à 75 % agrandi net.
+- **Anciens réglages** : un fichier Équilibré ou Performance d'avant passe au nouveau préréglage ; un réglage
+  Personnalisé garde son anticrénelage (« Oui » = Moyen).
+- **Web** : rendu toujours à 100 % (agrandir y coûte plus qu'il ne gagne).
+- **Gain mesuré** (Radeon 610M, Performance, même trajet) : 47 → 56 images par seconde (carte graphique 20,4 → 17 ms
+  par image ; image 99 sur 100 : 27,6 → 23,3 ms). Mesure : docs/mesures/0.0.8.97_radeon-610m_pc_performance_reglages.txt.
+- Plus tard (#308) : qualité « Magnifique » (Fable, effort élevé, après l'analyse des crédits).
+
+Tests réussis : quality (étendu : 4 niveaux, Performance nette, anciens fichiers), display_settings, settings_files,
+settings_walk, pause_settings, interface_info, menu, web_save, mesure, optimisation, prototype, history_resume, licences.
+À tester : Paramètres → Vidéo : les 4 boutons d'anticrénelage (regarder les bords des arbres) ; Performance : image
+un peu moins nette mais plus fluide ; « Résolution 3D agrandie » Lisse / Nette à 75 %.
 
 ## 0.0.8.96 — Sons prêts d'avance, images par seconde sans limite
 Publiée. Génération inchangée (version 34). Chantier d'optimisation, temps 2 : idée S6 (#307).

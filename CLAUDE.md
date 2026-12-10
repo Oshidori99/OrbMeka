@@ -147,6 +147,9 @@ L'utilisateur peut lancer Claude Code dans le cloud depuis son téléphone, sur 
   Beauté) : #308 réglages d'image (anticrénelage à 4 niveaux, résolution 3D agrandie nette, qualité « Magnifique » jamais
   allégée et déconseillée sur le Web, bouton « Test » qui mesure ce que fait le joueur). « Vas-y » avant chaque lot.
 - **Personnage** : une robe pour la Femme (#309, Blender).
+- **Au prochain lot en effort élevé** (demande de l'utilisateur) : d'abord refaire l'analyse des crédits : chaque son,
+  musique et asset externe (licence relue sur sa page, noté dans assets/sounds/CREDITS.txt et README.md, pas fait pour
+  ni repris dans un autre jeu) ; rapport court, risques signalés aussitôt.
 - **0.1.1 — Paramètres 3** : plan validé dans docs/idees/0.1.1-aide-et-info.md, issues #285 à #289 ; ne pas coder avant « vas-y ».
 
 ## Nouvelle version
