@@ -14,6 +14,10 @@ extends RefCounted
 # Les tours se voient un par un pendant le ficelage (O + F) : d'abord sous la pierre, puis au-dessus, puis les cordes en X.
 const StoneHeads = preload("res://scripts/stone_heads.gd")
 const Trees = preload("res://scripts/trees.gd")
+# 0.0.8.91 : plus aucune relecture dans la carte graphique (mesuré : une image entière d'attente à chaque fois sur un
+# PC bon marché, et un outil neuf en demandait cinq, à chaque tour de ficelle) : les points passent de l'outil de
+# surface au modèle directement (commit_to_arrays), la tête de pierre garde les siens (stone_heads.gd).
+const MeshArrays = preload("res://scripts/mesh_arrays.gd")
 const BIND_COLORS := [Color("#6f7d4c"), Color("#c2b27c"), Color("#8e9c52"), Color("#5d6b34")]
 # Le haut du manche dépasse de la pierre (m).
 const STUB := 0.035
@@ -66,7 +70,7 @@ static func mesh(value: Dictionary) -> ArrayMesh:
 		_tube(wood, path, sizes, 6, false, true, 1.0 / 0.3)
 	_commit(made, wood, Trees.material(clampi(int(value.get("essence", 0)), 0, 3), "bark"))
 	# 2. La pierre.
-	_add(made, head.surface_get_arrays(0), Transform3D(Basis.from_scale(Vector3.ONE * head_size), Vector3(head_x, head_y, 0.0)), StoneHeads.material(int(value.get("pierre", 1))))
+	_add(made, MeshArrays.of(head, 0), Transform3D(Basis.from_scale(Vector3.ONE * head_size), Vector3(head_x, head_y, 0.0)), StoneHeads.material(int(value.get("pierre", 1))))
 	# 3. Le lien.
 	var turns := int(value.get("tours", 0))
 	if value.has("lien") and turns > 0:
@@ -147,7 +151,7 @@ static func _spiral(radius: float, length: float, from: float, way: float, turns
 
 # Les triangles d'un modèle (trois points par triangle), placés.
 static func _faces(model: ArrayMesh, place: Transform3D) -> PackedVector3Array:
-	var arrays := model.surface_get_arrays(0)
+	var arrays := MeshArrays.of(model, 0)
 	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var made := PackedVector3Array()
 	if arrays[Mesh.ARRAY_INDEX] != null and (arrays[Mesh.ARRAY_INDEX] as PackedInt32Array).size() > 0:
@@ -252,21 +256,14 @@ static func _triangle(tool: SurfaceTool, a: Array, b: Array, c: Array) -> void:
 
 static func _commit(made: ArrayMesh, tool: SurfaceTool, look: Material) -> void:
 	tool.index()
-	var built := tool.commit()
-	made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, built.surface_get_arrays(0))
+	made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, tool.commit_to_arrays())
 	made.surface_set_material(made.get_surface_count() - 1, look)
-
-static func _mesh_of(arrays: Array) -> ArrayMesh:
-	var single := ArrayMesh.new()
-	single.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	return single
 
 static func _add(made: ArrayMesh, arrays: Array, place: Transform3D, look: Material) -> void:
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	tool.append_from(_mesh_of(arrays), 0, place)
-	var placed := tool.commit()
-	made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, placed.surface_get_arrays(0))
+	tool.append_from(MeshArrays.Points.new(arrays), 0, place)
+	made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, tool.commit_to_arrays())
 	made.surface_set_material(made.get_surface_count() - 1, look)
 
 static func bind_material(bind: int) -> StandardMaterial3D:

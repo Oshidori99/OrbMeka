@@ -3,6 +3,7 @@ extends RefCounted
 # qui, coup après coup (progress de 0 à 1), prend sa forme à facettes : hache : plate, large, au tranchant d'un côté ;
 # pioche : longue, pointue au bout. Diamètre 1 (mise à la taille par l'appelant), facettes plates (taille à éclats).
 const COLORS := [Color("#c4bca8"), Color("#2e2e33")]
+const MeshArrays = preload("res://scripts/mesh_arrays.gd")
 static var _meshes: Dictionary = {}
 static var _materials: Dictionary = {}
 
@@ -34,7 +35,12 @@ static func mesh(head: String, progress: float, stone_seed: int = 1) -> ArrayMes
 		var rough: Vector3 = point * bumps[round_key]
 		surface.add_vertex(rough.lerp(_shape(head, point), p))
 	surface.generate_normals()
-	var made := surface.commit()
+	# 0.0.8.91 : même modèle qu'avec commit(), mais ses points restent connus (les outils sont bâtis autour de la tête sans
+	# la relire dans la carte graphique).
+	var built := surface.commit_to_arrays()
+	var made := ArrayMesh.new()
+	made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, built)
+	MeshArrays.keep(made, built)
 	_meshes[key] = made
 	return made
 

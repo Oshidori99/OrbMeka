@@ -318,6 +318,33 @@ func _run() -> void:
 	await frames(3)
 	await look(player, big.global_position + Vector3.UP * 0.6)
 	check(not world.step_chop(30.0, true) and world.chop_thickness > 0.40 and not big.has_meta("falling") and parts_of(world, "tilleul-essai").size() == 1, "a trunk thicker than 40 cm cannot be cut by hand (%.0f cm)" % (world.chop_thickness * 100.0))
+	# 0.0.8.91 (chantier d'optimisation, S1) : les points des modèles sont gardés et partagés. Après toutes ces coupes,
+	# chutes et morceaux pliés dans le sol, les modèles d'origine n'ont pas bougé d'un point, et chaque morceau couché
+	# connaît ses propres points (ceux de son modèle plié).
+	var MeshArrays = load("res://scripts/mesh_arrays.gd")
+	var intact := 0
+	var models := 0
+	for spec in [[Trees.APPLE, 1], [Trees.APPLE, 3], [Trees.HAZEL, 3], [Trees.PINE, 3], [Trees.LINDEN, 5]]:
+		for far in [false, true]:
+			var model: ArrayMesh = Trees.mesh(spec[0], spec[1], far, 0)
+			for surface in range(model.get_surface_count()):
+				models += 1
+				if MeshArrays.has(model, surface) and MeshArrays.of(model, surface)[Mesh.ARRAY_VERTEX] == model.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]:
+					intact += 1
+	check(intact == models and models >= 20, "kept points: the tree models are untouched after all the cuts and bends (%d of %d surfaces)" % [intact, models])
+	var lying := 0
+	var lying_known := 0
+	for node in world.column_objects[world._player_column()]:
+		if not is_instance_valid(node) or node.is_queued_for_deletion() or not node.is_in_group("trees"):
+			continue
+		var shown_part: MeshInstance3D = node.get_node_or_null("Modele/Detail")
+		if shown_part == null or shown_part.mesh == null:
+			continue
+		for surface in range(shown_part.mesh.get_surface_count()):
+			lying += 1
+			if MeshArrays.has(shown_part.mesh, surface) and MeshArrays.of(shown_part.mesh, surface)[Mesh.ARRAY_VERTEX] == shown_part.mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]:
+				lying_known += 1
+	check(lying > 0 and lying_known == lying, "kept points: every tree or piece in the world knows the points of its own model (%d of %d surfaces)" % [lying_known, lying])
 	root.remove_child(world)
 	world.queue_free()
 	await process_frame

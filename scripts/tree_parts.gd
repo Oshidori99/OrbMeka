@@ -8,6 +8,7 @@ extends RefCounted
 # Les morceaux d'un arbre : 0 = ce qui reste en place ; k = détaché par la coupe k (sans ce que les coupes suivantes ont
 # détaché de lui). Calculé une fois par modèle (sauf les morceaux, par liste de coupes).
 const Trees = preload("res://scripts/trees.gd")
+const MeshArrays = preload("res://scripts/mesh_arrays.gd")
 
 const ROOT_HEIGHT := 0.12
 # Profil d'épaisseur : rayons moyens sur PROFILE_BINS tranches le long de chaque pièce.
@@ -64,7 +65,7 @@ static func compute_skeleton(kind: int, size: int, form: int) -> Dictionary:
 	var surfaces: Array = []
 	# Écorce : pièces reliées par leurs triangles (ou par des sommets au même endroit).
 	for surface in range(full.get_surface_count()):
-		var arrays := full.surface_get_arrays(surface)
+		var arrays := MeshArrays.of(full, surface)
 		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 		var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
 		# Tableaux ordinaires (partagés, modifiables dans le dictionnaire).
@@ -112,7 +113,7 @@ static func compute_skeleton(kind: int, size: int, form: int) -> Dictionary:
 	# Paramètre de chaque triangle d'écorce le long de sa pièce.
 	for number in range(pieces.size()):
 		var piece: Dictionary = pieces[number]
-		var arrays := full.surface_get_arrays(piece.surface)
+		var arrays := MeshArrays.of(full, piece.surface)
 		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 		var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
 		var corners := PackedVector3Array()
@@ -131,7 +132,7 @@ static func compute_skeleton(kind: int, size: int, form: int) -> Dictionary:
 		var info: Dictionary = surfaces[surface]
 		if info.bark:
 			continue
-		var arrays := full.surface_get_arrays(surface)
+		var arrays := MeshArrays.of(full, surface)
 		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 		var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
 		for at in range(0, indices.size() - 2, 3):
@@ -709,7 +710,7 @@ static func part_mesh(kind: int, size: int, form: int, cuts: Array, part: int, w
 	for surface in range(full.get_surface_count()):
 		if not with_leaves and surface < made_skeleton.surfaces.size() and made_skeleton.surfaces[surface].leaves:
 			continue
-		var arrays := full.surface_get_arrays(surface)
+		var arrays := MeshArrays.of(full, surface)
 		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 		var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
 		var of: PackedInt32Array = parts[surface]
@@ -795,6 +796,8 @@ static func part_mesh(kind: int, size: int, form: int, cuts: Array, part: int, w
 			kept[at] = remap[kept[at]]
 		arrays[Mesh.ARRAY_INDEX] = kept
 		made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		# 0.0.8.91 : le morceau garde ses points (il est sondé, plié et recoupé ensuite sans relecture).
+		MeshArrays.keep(made, arrays)
 		made.surface_set_material(made.get_surface_count() - 1, full.surface_get_material(surface))
 	return made
 

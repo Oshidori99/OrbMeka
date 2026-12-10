@@ -116,6 +116,14 @@ quelques étapes seulement : résultat rangé à part (« _partiel »), jamais �
 -Etapes preuve (0.0.8.90) : le sol seul, sans perte (.png), aux 4 endroits et devant un tas de chaque matière ; lancée
 avant puis après un changement du shader du sol (DOSSIER_IMAGES : un dossier pour chaque), tools/compare_images.gd compare
 les deux dossiers point par point (AVANT, APRES) : « même image » se prouve.
+Points des modèles gardés (0.0.8.91, idée S1) : scripts/mesh_arrays.gd. Relire un modèle dans la carte graphique
+(surface_get_arrays, create_convex_shape, get_faces) fait attendre une image entière sur un PC bon marché : un modèle
+fabriqué par le jeu garde ses tableaux dès sa fabrication (keep), un modèle venu d'un fichier est lu une seule fois (of) ;
+les tableaux rendus sont partagés : on remplace un tableau, on n'écrit jamais dedans sans le copier. Forme de collision
+d'un rocher : Points (un modèle côté processeur). Une image de texture déjà connue : item_icons.gd _picture.
+tests/modeles_gardes_test.gd refuse toute nouvelle relecture dans scripts/. Preuve « mêmes formes » :
+tools/empreinte_modeles.gd (SORTIE : l'empreinte de 541 modèles ; AVANT et APRES : les comparer), à lancer sur l'ancien
+code puis sur le nouveau.
 Jamais pendant que le jeu tourne ni pendant les tests (même verrou que tests/run_all.ps1). Le chronomètre du monde
 (world.gd _process_measured, une ligne par tâche, et des parts plus fines : grottes, herbe, geste_…, coupe_…, pose_…) doit
 suivre _process : tests/mesure_test.gd le vérifie.

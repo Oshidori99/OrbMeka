@@ -129,8 +129,11 @@ static func burn(value: Dictionary, minutes: float) -> Dictionary:
 # --- Modèles simples ---
 static var _meshes := {}
 
+# 0.0.8.91 : la forme simple est lue du côté du processeur (get_mesh_arrays), plus dans la carte graphique.
+const MeshArrays = preload("res://scripts/mesh_arrays.gd")
+
 static func _part(tool: SurfaceTool, mesh: PrimitiveMesh, place: Transform3D) -> void:
-	tool.append_from(mesh, 0, place)
+	tool.append_from(MeshArrays.Points.new(mesh.get_mesh_arrays()), 0, place)
 
 # --- 0.0.8.53 (lot C1, demande de l'utilisateur) : modèles faits dans Blender (sources_blender/feu/generer_feu.py) ---
 # Feu de camp (éteint : bûches neuves ; allumé : bûches noircies et braises, plus les flammes du jeu), têtes de torche
@@ -168,7 +171,7 @@ static func _first_mesh(node: Node) -> Mesh:
 # Copie les surfaces d'un modèle (avec leurs matières) dans « made » ; « wood » : matière à la place de BOW_WOOD.
 static func _copy_surfaces(made: ArrayMesh, model: Mesh, wood: Material = null) -> void:
 	for surface in range(model.get_surface_count()):
-		made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, model.surface_get_arrays(surface))
+		made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, MeshArrays.of(model, surface))
 		var paint: Material = model.surface_get_material(surface)
 		if wood != null and paint != null and paint.resource_name == BOW_WOOD:
 			paint = wood
@@ -197,7 +200,7 @@ static func wood_model(value: Dictionary) -> Mesh:
 		if weapon != null:
 			made = ArrayMesh.new()
 			for surface in range(weapon.get_surface_count()):
-				made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, weapon.surface_get_arrays(surface))
+				made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, MeshArrays.of(weapon, surface))
 				var paint: Material = weapon.surface_get_material(surface)
 				if paint != null and paint.resource_name == WEAPON_BARK:
 					paint = bark

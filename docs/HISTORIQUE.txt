@@ -3,7 +3,11 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Optimisation » (0.0.8.90 et suivantes) ===
 
-0.0.8.90 — Sol plus léger pour la carte graphique : le sol ne calcule plus ce qui ne se voit pas (la terre sous l'herbe, l'herbe sous le sable, la neige, le gravier ou les aiguilles, les taches de Roche-mère ailleurs que sur elle) ; image identique au point près ; sur un PC bon marché, 1,5 à 5 ms de moins par image en qualité Performance ; nouvel outil de mesure du jeu et tableau des idées d'optimisation
+0.0.8.91 — Moins d'à-coups sur un PC bon marché : le jeu ne relit plus ses modèles dans la carte graphique (rochers, arbres coupés, morceaux posés, outils, feu, icônes) : il garde leurs points en mémoire ; mêmes formes (541 modèles comparés avant et après) ; premier rocher de chaque forme : 26 → 4 ms ; couper un arbre : 55 → 22 ms ; 35 Mo de mémoire en plus
+Génération du terrain : version 34 · Menus : version 17.
+Chantier d'optimisation, idée S1 (#302).
+
+0.0.8.90 — Sol plus léger pour la carte graphique : le sol ne calcule plus ce qui ne se voit pas (la terre sous l'herbe, l'herbe sous le sable, la neige, le gravier ou les aiguilles, les taches de Roche-mère ailleurs que sur elle) ; image identique au point près ; sur un PC bon marché, en marchant : 21 → 25 images par seconde en Équilibré, 42 → 46 en Performance ; nouvel outil de mesure du jeu et tableau des idées d'optimisation
 Génération du terrain : version 34 · Menus : version 17.
 Chantier d'optimisation, idée G1 (#301) ; outil et tableau : #300.
 
