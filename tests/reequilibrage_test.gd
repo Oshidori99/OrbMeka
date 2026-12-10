@@ -58,8 +58,8 @@ func _run() -> void:
 	# 0.0.8.78 : trop lourd : de combien, et ce que porte l'endroit (sac, mains), aussi en ramassant.
 	inv.wear_bag({"objet": "sac_filet", "lien": 1, "rangees": 10, "bretelle": 0, "poids": 90.0})
 	var limit: float = inv.bag_limit(0)
-	inv.put("bar", Inventory.BAG[0], {"objet": "caillou", "pile": [{"taille": 1, "poids": 1000.0}]})
-	ui.cursor_item = {"objet": "caillou", "pile": [{"taille": 1, "poids": limit}]}
+	inv.put("bar", Inventory.BAG[0], {"objet": "caillou", "pile": [{"taille": 4, "poids": 1000.0}]})
+	ui.cursor_item = {"objet": "caillou", "pile": [{"taille": 4, "poids": limit}]}
 	ui._put_cursor("bar", Inventory.BAG[1])
 	var said: String = ui.message.text
 	check(said.contains("1,000 kg de trop") and said.contains("Ce sac porte " + Inventory.format_weight(limit) + " au plus") and said.contains("(déjà 1,000 kg)"), "too heavy for the bag: how much too heavy, what the bag carries, what it already holds (%s)" % said)

@@ -45,6 +45,26 @@ func _run() -> void:
 	check(inv.item("bar", 8).is_empty() and earth.get("objet") == "terre", "a handful of earth falls through the mesh")
 	inv.put("bar", 8, pile("fibre_lin", [{}]))
 	check(inv.item("bar", 8).is_empty() and inv.last_refusal == "mailles", "fibres too (« mailles »)")
+	# 0.0.8.108 (signalé par l'utilisateur) : la pierre reste dans le sac ; cailloux : dès la taille 4 ; éclats : non.
+	var stones := Inventory.new()
+	stones.set_mode(Inventory.SURVIVAL)
+	stones.wear_bag(pile("sac_filet", [bag.duplicate()]))
+	for id in ["pierre", "pierre_sombre", "calcaire", "silex"]:
+		var slot: int = Inventory.BAG[["pierre", "pierre_sombre", "calcaire", "silex"].find(id)]
+		stones.put("bar", slot, {"objet": id, "nombre": 1})
+		check(stones.item("bar", slot).get("objet") == id, "%s goes in the bag" % id)
+	for id in ["sable", "terre", "boue", "gravier", "argile"]:
+		check(not Inventory.bag_accepts(id), "%s falls through the mesh" % id)
+	for kind in ["caillou", "caillou_calcaire", "caillou_silex"]:
+		check(Inventory.bag_accepts(kind, {"taille": 4}) and Inventory.bag_accepts(kind, {"taille": 6}) and not Inventory.bag_accepts(kind, {"taille": 3}) and not Inventory.bag_accepts(kind, {"taille": 1}), "%s: size 4 and up stays in the bag, 1 to 3 fall through" % kind)
+	check(not Inventory.bag_accepts("eclat_silex") and not Inventory.bag_accepts("eclat_pierre"), "flakes fall through the mesh")
+	var small := Inventory.new()
+	small.set_mode(Inventory.SURVIVAL)
+	small.wear_bag(pile("sac_filet", [bag.duplicate()]))
+	var small_left := small.put("bar", 6, pile("caillou", [{"taille": 3}]))
+	check(small.item("bar", 6).is_empty() and Inventory.count(small_left) == 1 and small.last_refusal == "mailles", "a size 3 pebble is refused by the bag (« mailles »)")
+	small.put("bar", 6, pile("caillou", [{"taille": 4}]))
+	check(small.item("bar", 6).get("objet") == "caillou", "a size 4 pebble is taken")
 	inv.select(7)
 	check(inv.held().get("objet") == "caillou", "a bag slot can be chosen: its object is used directly, like a pocket")
 	# 0.0.8.41 (#210, demande de l'utilisateur) : un sac plein s'enlève avec ses objets (rangés à part, comptés dans son poids) ;

@@ -975,14 +975,23 @@ static func bag_capacity(value: Dictionary) -> float:
 	return clampf(snappedf(BAG_LOAD * cord * rows * strap, 10.0), 3450.0, 5000.0)
 
 # Ce qui passe entre les mailles : une poignée de matière (terre, sable…), une fibre ; un sac dans un sac : non plus.
-static func bag_accepts(id: String) -> bool:
+# 0.0.8.108 (signalé par l'utilisateur) : la pierre (pierre, pierre sombre, calcaire, silex) reste dans le sac, et les
+# cailloux à partir de la taille 4 ; les cailloux de taille 1 à 3 et les éclats passent entre les mailles.
+const BAG_MATTERS := ["pierre", "pierre_sombre", "calcaire", "silex"]
+const BAG_PEBBLE_SIZE := 4
+static func bag_accepts(id: String, instance: Dictionary = {}) -> bool:
 	var spec: Dictionary = ITEMS.get(id, {})
-	return not spec.has("matiere") and not spec.has("outil") and not spec.get("forme", "") in ["fibre", "sac"]
+	var form: String = spec.get("forme", "")
+	if form == "caillou":
+		return int(instance.get("taille", BAG_PEBBLE_SIZE)) >= BAG_PEBBLE_SIZE
+	if spec.has("matiere"):
+		return id in BAG_MATTERS
+	return not spec.has("outil") and not form in ["fibre", "sac", "eclat"]
 
-func _bag_holds(which: int, index: int, id: String, weight: float, volume: float) -> String:
+func _bag_holds(which: int, index: int, id: String, weight: float, volume: float, instance: Dictionary = {}) -> String:
 	if not bag_worn(which):
 		return "lourd"
-	if not bag_accepts(id):
+	if not bag_accepts(id, instance):
 		return "mailles"
 	if bag_weight(which, index) + weight > bag_limit(which) + 0.001:
 		return "lourd"
@@ -1162,9 +1171,9 @@ func fit_count(area: String, index: int, value: Dictionary) -> int:
 			elif pocket_count(value.objet) > 0 and amount > pocket_count(value.objet):
 				why = "nombre"
 		elif area == "sol":
-			why = _ground_holds(index, value.objet, weight, volume)
+			why = _ground_holds(index, value.objet, weight, volume, instance)
 		elif bag_of(area, index) >= 0:
-			why = _bag_holds(bag_of(area, index), index, value.objet, weight, volume)
+			why = _bag_holds(bag_of(area, index), index, value.objet, weight, volume, instance)
 		else:
 			why = "lourd"
 		if not why.is_empty():
@@ -1821,7 +1830,7 @@ static func bag_report(value: Dictionary) -> Dictionary:
 		steps.append(["Bretelle", "cordelette", "bien", "normale"])
 	if tips.is_empty():
 		tips.append("Rien à améliorer : c'est le meilleur sac possible.")
-	var summary := "Il porte %s et %s (3,5 kg au mieux), en plus des mains et des poches. Les poignées de terre, de sable… et les fibres passent entre les mailles." % [format_weight(bag_capacity(value)), format_volume(BAG_VOLUME)]
+	var summary := "Il porte %s et %s (3,5 kg au mieux), en plus des mains et des poches. La pierre y reste ; les poignées de terre, de sable…, les fibres, les éclats et les petits cailloux passent entre les mailles." % [format_weight(bag_capacity(value)), format_volume(BAG_VOLUME)]
 	return {"etapes": steps, "conseils": tips, "resume": summary}
 
 static func tool_report(value: Dictionary) -> Dictionary:
@@ -2188,8 +2197,8 @@ func close_ground_bag() -> void:
 	ground_bag = {}
 	changed.emit()
 
-func _ground_holds(index: int, id: String, weight: float, volume: float) -> String:
-	if not bag_accepts(id):
+func _ground_holds(index: int, id: String, weight: float, volume: float, instance: Dictionary = {}) -> String:
+	if not bag_accepts(id, instance):
 		return "mailles"
 	var load := 0.0
 	var space := 0.0
