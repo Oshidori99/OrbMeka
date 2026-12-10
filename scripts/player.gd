@@ -1332,6 +1332,8 @@ static func slope_factor(normal: Vector3, move: Vector2) -> float:
 # STEP_HEIGHT, se passe en avançant, sans sauter : le corps monte d'un coup sur l'obstacle, la vue suit en douceur.
 # Seulement au sol et s'il y a la place au-dessus et un appui de l'autre côté.
 const STEP_HEIGHT := 0.45
+# 0.0.8.105 : distances des appuis essayés après le bord (m), du plus près au plus loin.
+const STEP_REACHES := [0.12, 0.22, 0.32, 0.45]
 
 func step_over(motion: Vector3) -> bool:
 	var blocked := KinematicCollision3D.new()
@@ -1345,16 +1347,22 @@ func step_over(motion: Vector3) -> bool:
 		return false
 	var raised := global_transform.translated(up)
 	# Un peu plus loin que le pas : le pied doit passer par-dessus le bord.
-	var ahead_motion := motion.normalized() * maxf(motion.length(), 0.12)
-	if test_move(raised, ahead_motion):
-		return false
-	var ahead := raised.translated(ahead_motion)
-	var landing := KinematicCollision3D.new()
-	if not test_move(ahead, -up - Vector3(0.0, 0.05, 0.0), landing):
-		return false
-	if landing.get_normal().y < cos(floor_max_angle):
-		return false
-	var rise: float = (ahead.origin + landing.get_travel()).y - global_position.y
+	# 0.0.8.105 (bug signalé par l'utilisateur : deux sous-cellules de sable l'une sur l'autre, 41 cm, ne s'enjambaient
+	# pas) : une bosse étroite a le dessus arrondi ; le seul appui essayé (12 cm après le bord) tombait sur son côté, trop
+	# penché. On essaie des appuis de plus en plus loin et on garde le premier où l'on tient debout (même hauteur au plus).
+	var rise := 0.0
+	for reach in STEP_REACHES:
+		var ahead_motion := motion.normalized() * maxf(motion.length(), reach)
+		if test_move(raised, ahead_motion):
+			return false
+		var ahead := raised.translated(ahead_motion)
+		var landing := KinematicCollision3D.new()
+		if not test_move(ahead, -up - Vector3(0.0, 0.05, 0.0), landing):
+			continue
+		if landing.get_normal().y < cos(floor_max_angle):
+			continue
+		rise = (ahead.origin + landing.get_travel()).y - global_position.y
+		break
 	if rise <= 0.02:
 		return false
 	global_position.y += rise + 0.01
