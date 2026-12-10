@@ -152,7 +152,7 @@ L'utilisateur peut lancer Claude Code dans le cloud depuis son téléphone, sur 
      **Fait le 09.12.2026** (issue #300) : outil `.\tools\mesurer.ps1` (`-Carte 1` : la Radeon 610M, le « PC bon
      marché » ; résultats dans docs/mesures/), tableau rempli. **Choix de l'utilisateur (10.12.2026)**, un lot = une
      version : G1 sol (#301, 0.0.8.90, fait), S1 modèles relus (#302, 0.0.8.91, fait), S2 arbre coupé (#303, 0.0.8.92, fait), S3 creuser et poser
-     (#304, 0.0.8.93, fait), F2 herbe (#305), F1 grottes (#306) : Fable, effort élevé ; S6 sons prêts d'avance (#307) : Opus, effort
+     (#304, 0.0.8.93, fait), F2 herbe (#305, 0.0.8.94, fait), F1 grottes (#306) : Fable, effort élevé ; S6 sons prêts d'avance (#307) : Opus, effort
      faible. « Vas-y » avant chaque lot.
   2. **Optimisation pure** (sans rien perdre ni changer) : un lot = une version, on remesure après chaque lot (gain réel
      à côté du gain prévu) ; test « même graine = même monde » avant/après. Le vieux code (terrain, arbres, eau,

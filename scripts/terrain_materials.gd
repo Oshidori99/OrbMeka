@@ -185,10 +185,20 @@ static func lawn_points(tile: Vector2i, blocks: Dictionary, terrain_seed: int, s
 			if not blocks.has(Vector3i(x, 0, z)):
 				_cell_patches(points, Vector3(x, 0.001, z), rng)
 	# Pas d'herbe sur la plage (bord du sable un peu irrégulier dans la matière du sol).
+	# 0.0.8.94 (optimisation F2, même herbe) : une dalle tout entière hors de la plage n'est pas triée (ses carrés d'herbe
+	# sont dans la dalle) ; tri et hauteurs sur place, sans fonction intermédiaire par carré.
 	if sand_radius > 0.0:
-		points = points.filter(func(at: Vector3): return Vector2(at.x, at.z).distance_to(sand_center) > sand_radius - 0.2)
+		var nearest := Vector2(clampf(sand_center.x, tile.x * 8.0, tile.x * 8.0 + 8.0), clampf(sand_center.y, tile.y * 8.0, tile.y * 8.0 + 8.0))
+		if nearest.distance_to(sand_center) <= sand_radius:
+			points = points.filter(func(at: Vector3): return Vector2(at.x, at.z).distance_to(sand_center) > sand_radius - 0.2)
 	if skip.is_valid():
-		points = points.filter(func(at: Vector3): return not skip.call(at))
+		var kept: Array[Vector3] = []
+		for at: Vector3 in points:
+			if not skip.call(at):
+				kept.append(at)
+		points = kept
 	if height.is_valid():
-		points.assign(points.map(func(at: Vector3): return Vector3(at.x, height.call(at.x, at.z) + 0.001, at.z)))
+		for index in range(points.size()):
+			var at := points[index]
+			points[index] = Vector3(at.x, height.call(at.x, at.z) + 0.001, at.z)
 	return points

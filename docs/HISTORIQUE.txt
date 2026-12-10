@@ -3,6 +3,10 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Optimisation » (0.0.8.90 et suivantes) ===
 
+0.0.8.94 — L'herbe se prépare plus vite : pour chaque dalle d'herbe de 8 m, le jeu ne demande plus 256 fois « désert ? grotte ? boue ? pierre ? neige ? aiguilles ? sol creusé ? » quand la réponse est non pour toute la dalle ; une dalle en plein désert n'est plus calculée ; même herbe au brin près (1,5 million de carrés d'herbe comparés, 10 mondes, anciennes générations comprises) ; sur un PC bon marché : en marchant 0,48 → 0,28 ms par image, en volant 1,32 → 0,74 ms, à l'ouverture d'un monde 443 → 260 ms ; carte rapide en Équilibré : 0,65 → 0,37 ms par image, ouverture 837 → 486 ms
+Génération du terrain : version 34 · Menus : version 17.
+Chantier d'optimisation, idée F2 (#305).
+
 0.0.8.93 — Creuser et poser plus légers : après un geste, le sol n'est recalculé que là où il passe (plus sur toute la hauteur de la zone) ; l'herbe autour n'est refaite que si elle change ; en Survie, la matière rejetée derrière soi ne fait plus tout refaire deux fois ; même terrain et même herbe au point près (187 zones, puis 24 gestes comparés avant et après) ; sur un PC bon marché : creuser 9,9 → 8,4 ms par geste, poser 10,1 → 7,5 ms, la chute de la terre 11 → 8 ms au plus ; creuser ½ bloc en Survie : 40 → 28 ms (61 → 32 ms au plus)
 Génération du terrain : version 34 · Menus : version 17.
 Chantier d'optimisation, idée S3 (#304).

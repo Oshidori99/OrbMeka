@@ -140,6 +140,7 @@ func setup(terrain_seed: int, flat_spots: Array = [], options: Dictionary = {}, 
 	_crevasse_row = 0
 	_cave_columns.clear()
 	_caves_ready = false
+	_cave_xz.clear()
 	_cave_at = 0
 	_mountain_lakes_ready = false
 	_mountain_zones.clear()
@@ -481,6 +482,8 @@ func zone_heights(zone: Vector3i) -> Vector2:
 var _cave_zones: Dictionary = {}
 var _caves_ready := false
 var _cave_columns: Dictionary = {}
+# 0.0.8.94 : colonnes de zones (8 m) où passe une grotte, à n'importe quelle profondeur (grass_checks).
+var _cave_xz: Dictionary = {}
 const CAVE_ENTRANCE_NODES := 8
 
 func caves_in_zone(zone: Vector3i) -> Array:
@@ -557,6 +560,7 @@ func _zone_caves(area: Vector2i, key: String, entrance: bool) -> void:
 					var zone := Vector3i(x, y2, z)
 					if not _cave_zones.has(zone):
 						_cave_zones[zone] = []
+						_cave_xz[Vector2i(x, z)] = true
 						if y2 < -1:
 							if not _cave_columns.has(Vector2i(x, z)):
 								_cave_columns[Vector2i(x, z)] = []
@@ -1013,7 +1017,10 @@ func settle_step(limit: int = 96) -> Array[Vector3i]:
 func _custom_desert(at: Vector2) -> bool:
 	if int(generation_options.version) >= 2:
 		at += Vector2(_warp.get_noise_2d(at.x, at.y), _warp.get_noise_2d(at.x + 97.0, at.y - 31.0)) * 2.5
-	var area := Vector2i(floori(at.x/ZONE_METERS),floori(at.y/ZONE_METERS))
+	return _area_desert(Vector2i(floori(at.x/ZONE_METERS),floori(at.y/ZONE_METERS)))
+
+# Désert d'un carré de 8 m (0.0.8.94 : à part, pour l'herbe : grass_checks).
+func _area_desert(area: Vector2i) -> bool:
 	if _deserts.has(area):
 		return _deserts[area]
 	if _zone_info(area).small_desert:
@@ -1418,17 +1425,19 @@ func _soil(column: Vector2i) -> Dictionary:
 	var soil := {}
 	var version := int(generation_options.get("version", 0))
 	var at := Vector2(column) * STEP
+	# 0.0.8.94 (optimisation F2, même résultat) : les régions de boue et d'argile de la zone, lues une fois (avant : 4).
+	var regions: Array = _soil_regions_near(Vector2i(floori(at.x / ZONE_METERS), floori(at.y / ZONE_METERS))) if version >= 5 else []
 	if version >= 6:
 		_lake_soils(at, soil)
-		for mud in _soil_regions_near(Vector2i(floori(at.x / ZONE_METERS), floori(at.y / ZONE_METERS)))[0]:
+		for mud in regions[0]:
 			if not soil.has("top") and at.distance_to(mud.center) + _warp.get_noise_2d(at.x * 0.9, at.y * 0.9) * 2.0 < mud.radius:
 				soil.top = MUD
 				soil.top_depth = 1.0
-		for pit in _soil_regions_near(Vector2i(floori(at.x / ZONE_METERS), floori(at.y / ZONE_METERS)))[2]:
+		for pit in regions[2]:
 			if _pit_reach(at, pit) < pit.radius + 0.6:
 				soil.top = MUD
 				soil.top_depth = 1.5
-		for form in _soil_regions_near(Vector2i(floori(at.x / ZONE_METERS), floori(at.y / ZONE_METERS)))[3]:
+		for form in regions[3]:
 			if at.distance_to(form.center) + _warp.get_noise_2d(at.x * 0.9 + 37.0, at.y * 0.9) * 0.4 < form.radius * 0.9:
 				soil.top = MUD
 				soil.top_depth = 1.5
@@ -1438,7 +1447,7 @@ func _soil(column: Vector2i) -> Dictionary:
 				soil.mud = 1.0
 				soil.clay_bottom = 2.5
 	if version >= 5:
-		for pocket in _soil_regions_near(Vector2i(floori(at.x / ZONE_METERS), floori(at.y / ZONE_METERS)))[1]:
+		for pocket in regions[1]:
 			if at.distance_to(pocket.center) < pocket.radius:
 				soil.clay_top = minf(soil.get("clay_top", 99.0), pocket.top)
 				soil.clay_bottom = maxf(soil.get("clay_bottom", 0.0), pocket.top + pocket.thickness)
@@ -1472,7 +1481,15 @@ func _lake_soils(at: Vector2, soil: Dictionary) -> void:
 	for lake in _lakes_near(at):
 		var radius: float = lake.radius
 		var bank: float = lake.get("bank", 0.0)
-		var distance := _lake_distance(at, lake)
+		# 0.0.8.94 (optimisation F2, même résultat) : _lake_distance écrit ici ; un lac loin, même avec son bord déformé
+		# (bruit entre -1 et 1, compté jusqu'à 1,5), est écarté sans calculer ce bruit.
+		var distance := _segment_distance(at, lake)
+		var wobble: float = lake.get("wobble", 0.0)
+		if wobble > 0.0:
+			if distance - wobble * 1.5 > radius + bank + 9.0:
+				continue
+			var scale: float = lake.get("wobble_scale", 1.3)
+			distance += _warp.get_noise_2d(at.x * scale + 51.0, at.y * scale - 17.0) * wobble
 		if distance > radius + bank + 9.0:
 			continue
 		var center: Vector2 = (lake.start + lake.end) / 2.0
@@ -1784,6 +1801,155 @@ func muddy(column: Vector2i) -> bool:
 	if cave_open(column) or in_crevasse(Vector2(column) * STEP):
 		return true
 	return _soil(column).has("mud") or _soil(column).has("top") or mountain_stone(column) >= ground_height(column) - 0.01 or snow_depth(column) > 0.0
+
+# 0.0.8.94 (optimisation F2 : l'herbe coûtait 2 ms par dalle de 8 m, 0,5 s à l'ouverture d'un monde) : pour chacun de
+# ses 256 carrés d'herbe, une dalle demandait « désert ? grotte ouverte ? crevasse ? boue, gravier, rivière ? pierre de
+# montagne ? neige ? aiguilles ? », alors que presque partout rien de tout cela n'existe à des dizaines de mètres.
+# grass_checks dit, pour une dalle, lesquelles de ces questions peuvent avoir « oui » pour réponse (d'après les listes
+# par zone de 8 m que ces mêmes questions lisent, et la distance de la dalle à chaque montagne, lac, tache de boue,
+# pinède ou grotte : toute réponse « non » ici est le « non » que chaque point aurait donné) ; grass_blocked ne pose que
+# celles-là. Même herbe au carré près (tests/herbe_test.gd compare les deux).
+const GRASS_DESERT := 1
+const GRASS_CAVE := 2
+const GRASS_CREVASSE := 4
+const GRASS_SOIL := 8
+const GRASS_STONE := 16
+const GRASS_SNOW := 32
+const GRASS_NEEDLES := 64
+const GRASS_ALL := 127
+# Toute la dalle est du désert : aucun carré d'herbe (sauf motte posée, que le monde regarde lui-même).
+const GRASS_NONE := 128
+
+# Distance (m) d'un point au carré de la dalle (0 dedans). Les carrés d'herbe sont dans la dalle ; leurs colonnes de
+# 50 cm vont jusqu'à son bord (colonnes 16 × dalle à 16 × dalle + 16).
+static func _tile_distance(tile: Vector2i, at: Vector2) -> float:
+	var dx := maxf(maxf(tile.x * ZONE_METERS - at.x, at.x - (tile.x + 1) * ZONE_METERS), 0.0)
+	var dz := maxf(maxf(tile.y * ZONE_METERS - at.y, at.y - (tile.y + 1) * ZONE_METERS), 0.0)
+	return sqrt(dx * dx + dz * dz)
+
+# Marges : les bords sont déformés par un bruit (entre -1 et 1, compté ici jusqu'à 1,5), plus 25 cm pour les arrondis.
+const _GRASS_NOISE := 1.5
+const _GRASS_MARGIN := 0.25
+
+func grass_checks(tile: Vector2i) -> int:
+	if _noise == null or generation_options.is_empty():
+		return GRASS_ALL
+	var version := int(generation_options.get("version", 0))
+	var found_checks := 0
+	var middle := (Vector2(tile) + Vector2(0.5, 0.5)) * ZONE_METERS
+	var half_diagonal := ZONE_METERS * 0.7072
+	var rock_mountain := false
+	var cave_zone := false
+	if _rivers_on:
+		rivers()
+	if _needle_floor_on:
+		forests()
+	if version >= 14:
+		caves_in_zone(Vector3i.ZERO)
+	for zx in range(tile.x, tile.x + 2):
+		for zz in range(tile.y, tile.y + 2):
+			var zone := Vector2i(zx, zz)
+			var zone_middle := (Vector2(zone) + Vector2(0.5, 0.5)) * ZONE_METERS
+			# Montagnes : hors de 1,3 rayon (bord déformé de 0,2 rayon au plus), ni hauteur, ni pierre, ni neige, ni éboulis.
+			for found in _mountains_near(zone_middle):
+				var reach: float = found.radius * (1.0 + 0.2 * _GRASS_NOISE) + _GRASS_MARGIN
+				if _tile_distance(tile, found.center) * minf(1.0, 1.0 / found.stretch) >= reach and found.height > 0.0:
+					continue
+				if found.get("sand", false):
+					found_checks |= GRASS_DESERT
+					continue
+				rock_mountain = true
+				found_checks |= GRASS_STONE
+				if version >= 16:
+					found_checks |= GRASS_SOIL
+				if _snow_on and _snowy(found):
+					found_checks |= GRASS_SNOW
+			# Boue, argile du dessus, sable ou gravier des rives : à moins de  5,7 m du bord d'un lac (_lake_soils : bande de 4,5 m,
+			# déformée de 0,8 m au plus).
+			if version >= 5 and found_checks & GRASS_SOIL == 0:
+				for lake in _lakes_near(zone_middle):
+					if _segment_distance(middle, lake) - half_diagonal - lake.get("wobble", 0.0) * _GRASS_NOISE - _GRASS_MARGIN <= lake.radius + maxf(lake.get("bank", 0.0), 0.0) + 4.5 + 0.8 * _GRASS_NOISE:
+						found_checks |= GRASS_SOIL
+						break
+			# Taches de boue, trous de boue, creux à fond de boue (_soil).
+			if version >= 6 and found_checks & GRASS_SOIL == 0:
+				var regions := _soil_regions_near(zone)
+				for mud in regions[0]:
+					if _tile_distance(tile, mud.center) < mud.radius + 2.0 * _GRASS_NOISE + _GRASS_MARGIN:
+						found_checks |= GRASS_SOIL
+				for pit in regions[2]:
+					if _tile_distance(tile, pit.center) < pit.radius + 0.6 + 0.8 * _GRASS_NOISE + _GRASS_MARGIN:
+						found_checks |= GRASS_SOIL
+				for form in regions[3]:
+					if _tile_distance(tile, form.center) < form.radius * 0.9 + 0.4 * _GRASS_NOISE + _GRASS_MARGIN:
+						found_checks |= GRASS_SOIL
+			# Lit de gravier des rivières.
+			if _rivers_on and not _river_zones.get(zone, []).is_empty():
+				found_checks |= GRASS_SOIL
+			if version >= 14:
+				if _cave_xz.has(zone):
+					cave_zone = true
+				if not _crevasses_near(zone).is_empty():
+					found_checks |= GRASS_CREVASSE
+			# Aiguilles : à l'intérieur d'une pinède (bord à 1,34 rayon au plus : forest_depth).
+			if _needle_floor_on:
+				for index in _forest_zones.get(zone, []):
+					var forest: Dictionary = _forests[index]
+					if forest.kind == FOREST_PINE and _tile_distance(tile, forest.center) < forest.radius * (1.16 + 0.12 * _GRASS_NOISE) + _GRASS_MARGIN:
+						found_checks |= GRASS_NEEDLES
+	# Désert : le point est décalé de 2,5 m au plus avant de lire le désert de son carré de 8 m (les 9 autour de la
+	# dalle) ; le sable couvre les montagnes de sable, pas celles de pierre (is_desert).
+	var deserts := 0
+	for dx in range(-1, 2):
+		for dz in range(-1, 2):
+			if _area_desert(tile + Vector2i(dx, dz)):
+				deserts += 1
+	if deserts == 9 and not rock_mountain:
+		return GRASS_NONE
+	if deserts > 0:
+		found_checks |= GRASS_DESERT
+	# Grotte ouverte : seulement si une boule de grotte touche le sol de la dalle.
+	if cave_zone:
+		var low := INF
+		var high := -INF
+		for x in range(tile.x * POINTS, tile.x * POINTS + POINTS + 1):
+			for z in range(tile.y * POINTS, tile.y * POINTS + POINTS + 1):
+				var ground := ground_height(Vector2i(x, z))
+				low = minf(low, ground)
+				high = maxf(high, ground)
+		# Le point du sol : sa hauteur arrondie vers le bas à 50 cm.
+		var low_point := floorf(low / STEP) * STEP
+		var high_point := floorf(high / STEP) * STEP
+		for y in range(floori(floori(low / STEP) / float(POINTS)), floori(floori(high / STEP) / float(POINTS)) + 1):
+			for zx in range(tile.x, tile.x + 2):
+				for zz in range(tile.y, tile.y + 2):
+					for node in _cave_zones.get(Vector3i(zx, y, zz), []):
+						var reach: float = node.radius + _GRASS_MARGIN
+						if node.at.y - reach <= high_point and node.at.y + reach >= low_point and _tile_distance(tile, Vector2(node.at.x, node.at.z)) <= reach:
+							found_checks |= GRASS_CAVE
+	return found_checks
+
+# Pas d'herbe ici d'après la graine (désert, boue, pierre, neige, aiguilles…) : seulement les questions de « checks ».
+# Avec GRASS_ALL : is_desert(at) or muddy(column) or needle_floor(column), comme avant. « at » : dans la dalle.
+func grass_blocked(column: Vector2i, at: Vector2, checks: int) -> bool:
+	if checks & GRASS_NONE != 0:
+		return true
+	if checks & GRASS_DESERT != 0 and is_desert(at):
+		return true
+	if checks & GRASS_CAVE != 0 and cave_open(column):
+		return true
+	if checks & GRASS_CREVASSE != 0 and in_crevasse(Vector2(column) * STEP):
+		return true
+	# La pierre et la neige des montagnes avant la boue (plus rapides à savoir, et souvent « oui » en montagne).
+	if checks & GRASS_STONE != 0 and mountain_stone(column) >= ground_height(column) - 0.01:
+		return true
+	if checks & GRASS_SNOW != 0 and snow_depth(column) > 0.0:
+		return true
+	if checks & GRASS_SOIL != 0:
+		var soil := _soil(column)
+		if soil.has("mud") or soil.has("top"):
+			return true
+	return checks & GRASS_NEEDLES != 0 and needle_floor(column)
 
 # 0.0.5.23 (version 7) : montagnes, demandées par l'utilisateur (environ 7 % du sol ; les petites collines restent).
 # Forme : pente douce au pied, plus raide au milieu, crêtes ; bord irrégulier. Jamais près de l'apparition.

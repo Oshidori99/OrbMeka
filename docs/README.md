@@ -1,6 +1,40 @@
-# OrbMeka™ — prototype 0.0.8.93
+# OrbMeka™ — prototype 0.0.8.94
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
+
+## 0.0.8.94 — L'herbe se prépare plus vite
+Publiée. Génération inchangée (version 34). Chantier d'optimisation, temps 2 (sans sacrifice) : idée F2 (#305).
+- **Une dalle d'herbe ne pose plus les questions inutiles.** Pour chacun de ses 256 carrés d'herbe, une dalle de 8 m
+  demandait au terrain : sol creusé ? désert ? grotte ouverte ? crevasse ? boue, gravier, rive ? pierre de montagne ?
+  neige ? aiguilles de pin ? Le terrain dit maintenant, une fois par dalle, lesquelles de ces questions peuvent avoir
+  « oui » pour réponse ici (d'après la distance de la dalle à chaque montagne, lac, tache de boue, pinède, grotte,
+  désert) ; seules celles-là sont posées carré par carré. Rien à demander : pas de tri du tout. Une dalle en plein
+  désert n'est plus calculée.
+- **Petits allègements autour** : la plage de l'apparition n'est triée que dans les dalles qui la touchent ; tri et
+  hauteurs sans fonction intermédiaire par carré ; la pierre et la neige sont demandées avant la boue ; le calcul
+  « boue / argile / gravier » d'une colonne lit ses listes une fois au lieu de 4 et écarte un lac lointain sans
+  calculer son bord déformé (ce calcul sert aussi à dessiner le sol : même résultat, 370 000 colonnes comparées).
+- **Rien ne change, prouvé** : tests/herbe_test.gd (nouveau) compare, carré d'herbe par carré d'herbe, les nouvelles
+  réponses aux anciennes sur 10 mondes (3 graines de la génération 34, générations 26, 19, 15, 13, 9, 5 et monde sans
+  options : 5 900 dalles, 1,5 million de carrés), puis dans un monde : même herbe, aux mêmes places, dans le même
+  ordre, sol sculpté, herbe arrachée et mottes posées compris.
+- **Gain mesuré** (Radeon 610M, Performance) : herbe en marchant 0,48 → 0,28 ms par image (dalle la plus longue
+  7,2 → 4,0 ms) ; en volant 1,32 → 0,74 ms ; à l'ouverture d'un monde 443 → 260 ms. Carte rapide (Équilibré) :
+  0,65 → 0,37 ms par image, en volant 1,59 → 0,89 ms, ouverture 837 → 486 ms.
+- **Un peu moins que prévu** (1,7 fois moins ; le tableau espérait 2 à 3) : dans ce monde, plus d'une dalle sur deux
+  est sur une montagne ou près d'un lac, où la pierre, la neige, le gravier et la boue doivent vraiment être demandés
+  colonne par colonne (une telle dalle : 3,0 → 2,1 ms, sans fenêtre). Une dalle sans rien à demander (prairie,
+  forêt de feuillus loin des lacs) : 2,9 → 0,6 ms.
+- Non fait : garder par dalle la part qui ne dépend que de la graine (ne servirait qu'après un geste, et l'herbe
+  n'est plus refaite que si elle change depuis la 0.0.8.93) ; faire ce tri dans les fils de calcul (à voir avec F1).
+- Non mesuré : qualité Équilibré sur la Radeon, Web (même code).
+
+Tests réussis : herbe (nouveau), geste_terrain, lawn_ring, quality, smooth_terrain, terrain_visuals, forests,
+custom_generation, fibers, plants, plantes_inventaire, trees, world_consistency, workers, surface_job, mesure,
+optimisation, perf_guard, web_speed, menu_style, prototype, history_resume, licences.
+À tester : se promener et voler dans un monde (prairie, forêt, bord de lac, pied de montagne, désert, entrée de
+grotte) : l'herbe doit être exactement où elle était (pas sur le sable, la boue, le gravier, la pierre, la neige, les
+aiguilles, ni au bord d'un trou creusé) ; arracher de l'herbe (R), poser une motte : comme avant.
 
 ## 0.0.8.93 — Creuser et poser plus légers
 Publiée. Génération inchangée (version 34). Chantier d'optimisation, temps 2 (sans sacrifice) : idée S3 (#304).

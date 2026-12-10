@@ -98,6 +98,9 @@ Geste de terrain (0.0.8.93) : une zone creusée ou bâtie n'examine que la bande
 points changés (surface_job.gd _tables) ; l'herbe n'est refaite qu'autour des colonnes qui changent d'état
 (smooth_terrain.flipped_columns) ; en Survie, zones et herbe refaites une seule fois par geste (world.gd
 _refresh_held, _release_refresh). Gardes : tests/surface_job_test.gd, tests/geste_terrain_test.gd.
+Herbe (0.0.8.94) : smooth_terrain.grass_checks dit, par dalle de 8 m, quelles questions (désert, grotte, crevasse,
+boue, pierre, neige, aiguilles) peuvent avoir « oui » pour réponse ; grass_blocked ne pose que celles-là ; world.gd
+_lawn_skip (plus « sol changé »). Garde : tests/herbe_test.gd (mêmes réponses que is_desert, muddy, needle_floor).
 scripts/terrain_workers.gd (0.0.8.13) : fils de calcul du terrain (2 au plus), chacun avec sa copie du terrain (même graine) :
 hauteurs et surfaces des colonnes sans changement du joueur autour, relevés du lointain ; le fil principal monte les morceaux.
 Mêmes nombres que le fil principal (tests/workers_test.gd). MULTICOEUR=0 les coupe, COEURS=n en impose le nombre (mesures).
