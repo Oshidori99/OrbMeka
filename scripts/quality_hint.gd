@@ -84,6 +84,10 @@ func _watching() -> bool:
 	return not world.inventory_open and not world.crafting_open and not world.notebook_open and not world.death_open and not world.behind_loading
 
 func _process(delta: float) -> void:
+	# 0.0.8.99 (P3) : conseil déjà donné (une fois pour toutes) : plus rien à surveiller.
+	if shown or (app != null and app.settings.quality_hint_done):
+		set_process(false)
+		return
 	if not _watching():
 		return
 	_played += delta

@@ -25,7 +25,9 @@ ADULTS = {
     "man": {"source": "boy14", "taille": 1.80, "tete": 0.86, "largeur": 1.14, "epaisseur": 1.08, "bras": 1.1, "jambes": 1.14,
             "pieds": 1.1, "couleurs": {"Haut": "d9a441", "Bas": "3a3a3a", "Cheveux": "151212"}},
     "woman": {"source": "girl14", "taille": 1.72, "tete": 0.88, "largeur": 1.06, "epaisseur": 1.04, "bras": 1.04, "jambes": 1.05,
-              "pieds": 1.05, "couleurs": {"Haut": "3f9e8a", "Bas": "5b3a63", "Cheveux": "a8572c"}},
+              "pieds": 1.05, "couleurs": {"Haut": "3f9e8a", "Bas": "3f9e8a", "Cheveux": "a8572c"},
+              # 0.0.8.99 (#309, choix de l'utilisateur) : une robe (le haut et une jupe de la même couleur, jambes nues).
+              "robe": {"haut": 0.80, "ourlet": 0.40, "evase": 1.55, "epaisseur": 0.012, "cotes": 28}},
 }
 
 
@@ -122,6 +124,77 @@ def recolor(mesh, source, name, colors):
         mesh.data.materials[slot] = made
 
 
+# 0.0.8.99 (#309) : la robe de la Femme : une jupe évasée (matière « Jupe », de la couleur du haut), de la taille au-dessus
+# des genoux, fermée (deux parois et l'ourlet : on ne voit jamais l'intérieur, aussi à la première personne) ; les
+# jambes deviennent nues (matière « Skin »). equiper_personnages.py lie la jupe au bassin et, vers l'ourlet, en partie
+# aux cuisses (role « jupe ») : elle suit les jambes en marchant au lieu d'être traversée.
+def add_dress(mesh, name, spec, tools):
+    import bmesh, math
+    robe = spec["robe"]
+    parts = tools["islands"](mesh, name)
+    cx, top, neck = tools["classify"](parts)
+    mats = mesh.data.materials
+    skin = next(i for i, m in enumerate(mats) if m.name.split(".")[0] == "Skin")
+    top_mat = next(m for m in mats if m.name.split(".")[0] == name + "_Haut")
+    jupe = top_mat.copy()
+    jupe.name = name + "_Jupe"
+    mats.append(jupe)
+    jupe_index = len(mats) - 1
+    leg_verts = set()
+    hips = [p for p in parts if p["role"] == "bassin"]
+    for p in parts:
+        if p["role"] == "jambe" and "Bas" in p["kinds"]:
+            leg_verts.update(p["verts"])
+    for poly in mesh.data.polygons:
+        if all(v in leg_verts for v in poly.vertices):
+            poly.material_index = skin
+    # La taille de la jupe : celle du bassin (pièce « Bas » du milieu), un peu plus large.
+    half_x = max((p["high"].x - p["low"].x) * 0.5 for p in hips) + 0.012
+    half_y = max((p["high"].y - p["low"].y) * 0.5 for p in hips) + 0.012
+    center_x = sum(p["center"].x for p in hips) / len(hips)
+    bm = bmesh.new()
+    bm.from_mesh(mesh.data)
+    sides = robe["cotes"]
+    heights = [robe["haut"], robe["haut"] - 0.08, (robe["haut"] + robe["ourlet"]) * 0.5, robe["ourlet"]]
+    rings = {"out": [], "in": []}
+    for level, z in enumerate(heights):
+        t = (robe["haut"] - z) / (robe["haut"] - robe["ourlet"])
+        # Évasée en douceur (plus vers le bas), un peu plus profonde devant et derrière pour les genoux.
+        flare = 1.0 + (robe["evase"] - 1.0) * (t ** 1.3)
+        for shell, inset in (("out", 0.0), ("in", robe["epaisseur"])):
+            ring = []
+            for index in range(sides):
+                angle = math.tau * index / sides
+                rx = half_x * flare - inset
+                ry = half_y * flare * (1.0 + 0.12 * t) - inset
+                ring.append(bm.verts.new((center_x + math.cos(angle) * rx, math.sin(angle) * ry, z)))
+            rings[shell].append(ring)
+    def quad(a, b, c, d):
+        face = bm.faces.new((a, b, c, d))
+        face.material_index = jupe_index
+        face.smooth = True
+    for level in range(len(heights) - 1):
+        for index in range(sides):
+            nxt = (index + 1) % sides
+            o0, o1 = rings["out"][level], rings["out"][level + 1]
+            i0, i1 = rings["in"][level], rings["in"][level + 1]
+            quad(o0[index], o1[index], o1[nxt], o0[nxt])
+            quad(i0[nxt], i1[nxt], i1[index], i0[index])
+    for level in (0, len(heights) - 1):
+        o, i = rings["out"][level], rings["in"][level]
+        for index in range(sides):
+            nxt = (index + 1) % sides
+            if level == 0:
+                quad(o[index], o[nxt], i[nxt], i[index])
+            else:
+                quad(o[nxt], o[index], i[index], i[nxt])
+    bmesh.ops.recalc_face_normals(bm, faces=[f for f in bm.faces if f.material_index == jupe_index])
+    bm.to_mesh(mesh.data)
+    bm.free()
+    mesh.data.update()
+    print("ROBE", name, "jambes nues", len(leg_verts), "jupe", round(half_x, 3), round(half_y, 3), "de", robe["haut"], "à", robe["ourlet"])
+
+
 def export(name, mesh):
     for obj in bpy.context.scene.objects:
         obj.select_set(False)
@@ -142,6 +215,8 @@ def run(export_files=True):
         mesh.data.name = name
         sizes = grow(mesh, spec["source"], spec, tools)
         recolor(mesh, spec["source"], name, spec["couleurs"])
+        if "robe" in spec:
+            add_dress(mesh, name, spec, tools)
         print("ADULTE", name, "depuis", spec["source"], {k: round(v, 3) for k, v in sizes.items()}, "taille", [round(d, 3) for d in mesh.dimensions])
         if export_files:
             export(name, mesh)

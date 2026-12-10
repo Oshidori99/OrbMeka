@@ -30,11 +30,18 @@ func set_options(size_name: String, zoom_name: String, north: String) -> void:
 	north_fixed = north != "turning"
 	queue_redraw()
 
+# 0.0.8.99 (optimisation P3) : redessinée seulement si ce qu'elle montre a changé (place, regard, points de repère, taille) ;
+# l'image de la carte explorée se met à jour toute seule (même texture). Même mini-carte.
+var _drawn_key := []
+
 func _process(delta: float) -> void:
 	_wait -= delta
 	if _wait <= 0.0 and visible:
 		_wait = REDRAW_EVERY
-		queue_redraw()
+		var key := [map.pixel_of(player.global_position), player.rotation.y, map.waypoints.hash(), size, zoom, north_fixed, map.seen_texture.get_instance_id() if map.seen_texture != null else 0] if map != null and is_instance_valid(player) else []
+		if key.is_empty() or key != _drawn_key:
+			_drawn_key = key
+			queue_redraw()
 
 static func draw_arrow(canvas: CanvasItem, at: Vector2, direction: Vector2, length: float) -> void:
 	var forward := direction.normalized()

@@ -1,6 +1,28 @@
-# OrbMeka™ — prototype 0.0.8.98
+# OrbMeka™ — prototype 0.0.8.99
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
+
+## 0.0.8.99 — Une robe pour la Femme, fin du chantier d'optimisation
+Publiée. Génération inchangée (version 34). Robe #309 ; chantier d'optimisation fini (#307, #308).
+- **Une robe pour la Femme** (#309, fait dans Blender) : haut et jupe de la même couleur, jambes nues. La jupe suit le
+  bassin et, vers le bas, en partie les cuisses : elle accompagne les jambes en marchant au lieu d'être traversée ;
+  fermée (on ne voit jamais l'intérieur), aussi vue à la première personne. Aperçu du menu Personnage mis à jour.
+- **Carnet de route prêt d'avance** (S4) : fait derrière l'écran de chargement, comme l'inventaire ; sa première
+  ouverture (61 ms sur un PC rapide, jusqu'à 106 ms sur un PC bon marché) n'attend plus.
+- **Seulement ce qui change** (P1, P3 en partie) : la lumière du jour et l'horloge (jour figé : plus rien à refaire), la
+  mini-carte (avant : 10 fois par seconde), les coordonnées ; le conseil de qualité s'arrête une fois donné.
+- **Bilan du chantier** (Radeon 610M, le PC bon marché) , qualité Équilibré, même trajet, de 0.0.8.89
+  à 0.0.8.99 : en marchant 21 → 28,6 images par seconde ; images de plus de 50 ms (à-coups) 763 → 9 ; scripts 4,2 →
+  1,9 ms par image ; en volant 24 → 33 ; en jeu 16,5 → 21,7 ; ouverture d'un monde 3,9 → 3,3 s ; mémoire au plus 2,2 Go.
+  (L'anticrénelage Léger d'Équilibré, 0.0.8.97, compte dans ce gain.) Sur un PC rapide, rien ne change à l'écran :
+  il est déjà à 60 images par seconde, la limite par défaut.
+- Reste pour la passe de fin de 0.0.9 (tableau docs/idees/optimisation.md) : visée, boucles des sons et de la musique,
+  nœuds orphelins, et les idées non retenues.
+
+Tests réussis : body, bras, character, squelette (la robe), carnet, loading_screen, inventory, carte, coordinates,
+jour_nuit, quality, menu, prototype, history_resume, licences.
+À tester : Personnage → Femme (robe), puis marcher, courir, s'accroupir et baisser la tête ; ouvrir le carnet (O) dès
+l'arrivée en jeu : il s'ouvre aussitôt ; Paramètres → Interface → taille du texte, puis le carnet (à la bonne taille).
 
 ## 0.0.8.98 — Qualité Magnifique, le sable qui se voit
 Publiée. Génération inchangée (version 34). Chantier d'optimisation, temps 3 (#308) ; correction #310.

@@ -94,6 +94,9 @@ def classify(parts):
         k = p["kinds"]
         if "Chaussures" in k or "Semelle" in k:
             p["role"] = "pied"
+        elif "Jupe" in k:
+            # 0.0.8.99 (#309) : la jupe d'une robe (adultes.py add_dress).
+            p["role"] = "jupe"
         elif p["low"].z >= neck - 0.02 or "Cheveux" in k or any(n.startswith("O_") for n in k):
             p["role"] = "tete"
         elif "Orbe" in k:
@@ -240,6 +243,18 @@ def weights(mesh, rig, parts, marks):
                     blend(index, z, "Jambe." + tag, "Cuisse." + tag, knee, 0.035)
             elif role == "bassin":
                 groups["Bassin"].add([index], 1.0, "REPLACE")
+            elif role == "jupe":
+                # 0.0.8.99 (#309) : la jupe suit le bassin en haut ; vers l'ourlet, en partie les cuisses (chacune de son
+                # côté, les deux devant et derrière) : elle accompagne les jambes au lieu d'être traversée.
+                co = verts[index].co
+                drop = min(max((p["high"].z - z) / max(p["high"].z - p["low"].z, 0.01), 0.0), 1.0)
+                follow = 0.75 * drop ** 1.2
+                left = min(max(0.5 + (co.x - marks["cx"]) / 0.16, 0.0), 1.0)
+                groups["Bassin"].add([index], 1.0 - follow, "REPLACE")
+                if follow * left > 0.0:
+                    groups["Cuisse.G"].add([index], follow * left, "REPLACE")
+                if follow * (1.0 - left) > 0.0:
+                    groups["Cuisse.D"].add([index], follow * (1.0 - left), "REPLACE")
             else:
                 # Tronc : bassin, dos, poitrine selon la hauteur.
                 if z < hips + (chest - hips) * 0.25:

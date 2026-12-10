@@ -140,8 +140,8 @@ Sur la carte rapide il n'y a rien à gagner ici (déjà 60 ips). Ensemble (estim
 |---|---|---|---|---|---|---|---|---|
 | [x] | **G1** ★★★ | Sol : ne plus calculer ce qui ne se voit pas (la terre sous l'herbe, l'herbe sous la terre posée, les taches de Roche-mère ailleurs que sur elle) | Sol : 16 à 42 ms sur 40 à 61 (Équilibré), 7 à 19 sur 22 à 30 (Performance) | − 4 à − 10 ms (Équilibré), − 2 à − 5 ms (Performance) | **0.0.8.90** : − 2 à − 13,5 ms (Équilibré : 21 → 25 ips en marchant), 0 à − 4 ms (Performance : 42 → 46 ips) ; image identique au point près | pure | faible : images comparées point par point | Fable, élevé |
 | [ ] | **G2** ★★ | Sol : le grain lu dans une petite image, au lieu d'être calculé pour chaque point | comme G1 | − 6 à − 15 ms (Équilibré), − 3 à − 5 ms (Performance), en plus de G1 ; l'essai le dira | | sacrifice : le dessin du grain change un peu (mêmes couleurs) ; image à faire avec l'essai | moyen (aspect, Web) | Fable, élevé |
-| [ ] | **G3** ★★ | Anticrénelage : un choix « Léger » en plus de Oui / Non ; la qualité Équilibré le prendrait | celui d'aujourd'hui : 4 à 10 ms (Équilibré) | − 2 à − 8 ms (mesuré) | | sacrifice : images 4.1 | faible | Opus, moyen |
-| [ ] | **G4** ★★ | Résolution 3D à 75 %, agrandie nette, pour la qualité Performance | — | − 4,5 à − 7 ms (mesuré) : 42 → environ 52 ips | | sacrifice : images 4.2 | faible | Opus, moyen |
+| [x] | **G3** ★★ | (0.0.8.97) Anticrénelage : un choix « Léger » en plus de Oui / Non ; la qualité Équilibré le prendrait | celui d'aujourd'hui : 4 à 10 ms (Équilibré) | − 2 à − 8 ms (mesuré) | | sacrifice : images 4.1 | faible | Opus, moyen |
+| [x] | **G4** ★★ | (0.0.8.97) Résolution 3D à 75 %, agrandie nette, pour la qualité Performance | — | − 4,5 à − 7 ms (mesuré) : 42 → environ 52 ips | | sacrifice : images 4.2 | faible | Opus, moyen |
 | [ ] | **G5** ★ | Ciel moins cher (mêmes couleurs) | 1 à 3 ms | − 1 à − 2 ms | | à étudier | moyen (lune, reflets de l'eau) | Fable, moyen |
 | [ ] | **G6** | Eau du lac | 5 ms quand le lac remplit l'écran | ? | | à étudier | moyen | Fable, moyen |
 | [ ] | **G7** | Rochers et cailloux (jusqu'à 164 000 triangles à l'écran en Équilibré, 98 000 en Performance : plus que le terrain) | 2 à 5 ms en forêt | − 1 à − 2 ms | | à étudier | moyen | Fable, moyen |
@@ -155,7 +155,7 @@ Sur la carte rapide il n'y a rien à gagner ici (déjà 60 ips). Ensemble (estim
 | [x] | **S3** ★★★ | Creuser et poser : enlever les calculs faits en double (herbe, cailloux, valeurs jetées, double passage en Survie) | 10 à 11 ms par geste (surfaces 8, herbe 1,5, cailloux 0,6), puis 3 à 5 ms de chute et d'eau aux images suivantes | environ 8 ms | **0.0.8.93** (Radeon) : creuser 9,9 → 8,4 ms par geste, poser 10,1 → 7,5 ms, chute 11 → 8 ms au plus ; ½ bloc en Survie 40 → 28 ms (61 → 32 au plus, processeur seul) ; zone très creusée 8,7 → 4,1 ms ; **bien moins que prévu** : le reste (6 à 7 ms) est le calcul des 3 zones refaites par geste, pas un doublon (voir S9) ; 187 zones et 24 gestes : identiques au point près | pure | moyen : terrain, gravité | Fable, élevé |
 | [ ] | **S9** ★ | Creuser et poser : ne refaire que le morceau de zone touché (suite de S3) | les 8 ms de surfaces | environ 4 ms par geste | | pure | élevé : cœur du terrain | Fable, max |
 | [x] | **S6** ★★★ | Sons prêts d'avance : 10 sons sont encore fabriqués par le jeu la première fois qu'ils jouent (saut, refus, ranger, tailler, creuser le sable ou le gravier…) | 69 à 82 ms mesurés (creuser le sable) ; 10 à 70 ms pour les autres, selon leur durée (estimé) ; un son en fichiers : 5 ms | plus d'arrêt | | pure (mêmes sons) | faible | Opus, faible |
-| [ ] | **S4** ★★ | Carnet de route et inventaire prêts d'avance, derrière l'écran de chargement | carnet, 1re ouverture : 61 ms (rapide), 71 à 106 ms (Radeon) ; inventaire, 1re : + 19 à + 34 ms | comme les ouvertures suivantes (5 ms) | | pure | faible | Opus, faible |
+| [x] | **S4** ★★ | (0.0.8.99) Carnet de route et inventaire prêts d'avance, derrière l'écran de chargement | carnet, 1re ouverture : 61 ms (rapide), 71 à 106 ms (Radeon) ; inventaire, 1re : + 19 à + 34 ms | comme les ouvertures suivantes (5 ms) | | pure | faible | Opus, faible |
 | [ ] | **S5** ★★ | Fabrication et pause : le fond flou sans relire l'écran | à chaque ouverture : + 23 ms (rapide), + 49 à + 80 ms (Radeon) | plus d'image ratée | | pure si le flou reste le même (à comparer) | faible | Opus, moyen |
 | [ ] | **S7** ★★ | Changer de colonne (tous les 8 m) : étaler ce qui se fait d'un coup | carte rapide : 44 images sur 2 279 dépassent 17 ms (la pire : 31 ms) ; tâches de 4 à 11 ms d'un coup | plus d'image ratée en marchant | | pure | moyen | Fable, moyen |
 | [ ] | **S8** | Sauvegarde automatique | 12 à 13 ms d'un coup | 2 à 3 ms | | pure | faible | Opus, moyen |
@@ -188,9 +188,9 @@ Peu à gagner : à l'arrêt, tout le calcul du jeu fait 0,5 à 1,4 ms par image.
 
 | Choix | N° | Idée | Coût mesuré | Gain espéré | Gain réel | Type | Risque | Modèle, effort |
 |---|---|---|---|---|---|---|---|---|
-| [ ] | **P1** | Jour et nuit : seulement quand quelque chose change | 0,12 à 0,22 ms | − 0,1 ms | | pure | faible | Opus, faible |
+| [x] | **P1** | (0.0.8.99) Jour et nuit : seulement quand quelque chose change | 0,12 à 0,22 ms | − 0,1 ms | | pure | faible | Opus, faible |
 | [ ] | **P2** | Joueur à l'arrêt (squelettes, mains) | 0,3 à 0,7 ms | − 0,1 à − 0,3 ms | | pure | faible | Opus, moyen |
-| [ ] | **P3** | Ménage (visée, carte, textes, boucles jamais éteintes, 305 nœuds orphelins) | moins de 0,2 ms | − 0,1 ms | | pure | faible | Opus, faible |
+| [~] | **P3** | Ménage (visée, carte, textes, boucles jamais éteintes, 305 nœuds orphelins) — 0.0.8.99 : carte, coordonnées et conseil de qualité faits ; restent la visée, les boucles de musique et de sons, les nœuds orphelins (passe de fin de 0.0.9) | moins de 0,2 ms | − 0,1 ms | | pure | faible | Opus, faible |
 
 ### Mesuré : rien à gagner (on n'y touche pas)
 
