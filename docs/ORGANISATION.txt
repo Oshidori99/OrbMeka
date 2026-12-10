@@ -124,6 +124,9 @@ d'un rocher : Points (un modèle côté processeur). Une image de texture déjà
 tests/modeles_gardes_test.gd refuse toute nouvelle relecture dans scripts/. Preuve « mêmes formes » :
 tools/empreinte_modeles.gd (SORTIE : l'empreinte de 541 modèles ; AVANT et APRES : les comparer), à lancer sur l'ancien
 code puis sur le nouveau.
+Preuve « mêmes poses » (0.0.8.92) : tools/empreinte_poses.gd, de la même façon, avec --fixed-fps 60 (98 gestes : abattre,
+couper, recouper, casser des branches ; place de chaque morceau, modèle plié, collision, fruits, bois au sol).
+Grille du sol sous un arbre couché (world.gd _ground_grid) : chaque hauteur n'est mesurée qu'à la demande (_grid_value).
 Jamais pendant que le jeu tourne ni pendant les tests (même verrou que tests/run_all.ps1). Le chronomètre du monde
 (world.gd _process_measured, une ligne par tâche, et des parts plus fines : grottes, herbe, geste_…, coupe_…, pose_…) doit
 suivre _process : tests/mesure_test.gd le vérifie.

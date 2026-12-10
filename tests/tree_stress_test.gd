@@ -90,9 +90,43 @@ func invariants(world: Node3D, id: String, kind: int, size: int, scale: float, l
 	for node in nodes_of(world, id):
 		var detail: MeshInstance3D = node.get_node("Modele/Detail")
 		check(detail.mesh != null and detail.mesh.get_surface_count() > 0, "%s: piece %d is not empty" % [label, int(node.get_meta("part", 0))])
+		# 0.0.8.92 : les bois d'un morceau, seulement comptés (recoupe d'un tronc couché), autant que ceux qu'il donnerait.
+		var part_number := int(node.get_meta("part", 0))
+		check(world._part_wood_count(node, part_number) == world._part_wood_items(node, part_number).size(), "%s: piece %d counts as many woods as it would give (%d)" % [label, part_number, world._part_wood_count(node, part_number)])
 		if world._tree_is_lying(node) and not node.has_meta("falling"):
 			var gap := clearance(world, node)
 			check(gap < 0.2, "%s: lying piece %d touches the ground (lowest %.2f m)" % [label, int(node.get_meta("part", 0)), gap])
+
+# La recherche complète de la ligne d'appui, telle qu'elle était avant la 0.0.8.92 (référence du test).
+func old_support_line(points: Array, center_x: float, max_slope: float) -> Vector2:
+	var best := Vector2(INF, 0.0)
+	var best_score := INF
+	var tries := []
+	for i in range(points.size()):
+		tries.append(Vector2(points[i].y, 0.0))
+		for j in range(i + 1, points.size()):
+			if absf(points[j].x - points[i].x) < 0.01:
+				continue
+			var slope := clampf((points[j].y - points[i].y) / (points[j].x - points[i].x), -max_slope, max_slope)
+			tries.append(Vector2(points[i].y - slope * points[i].x, slope))
+	for line in tries:
+		var above := true
+		for point in points:
+			if point.y > line.x + line.y * point.x + 0.002:
+				above = false
+				break
+		if not above:
+			continue
+		var score: float = line.x + line.y * center_x
+		if score < best_score:
+			best_score = score
+			best = line
+	if best.x == INF:
+		var highest := -INF
+		for point in points:
+			highest = maxf(highest, point.y)
+		best = Vector2(highest, 0.0)
+	return best
 
 func trunk_of(made: Dictionary) -> int:
 	var trunk := 0
@@ -222,6 +256,38 @@ func _run() -> void:
 		check(far_end.y > near_end.y + 0.15, "tilted: the end over the obstacle is higher (%.2f m over %.2f m)" % [far_end.y, near_end.y])
 		check(clearance(world, fallen) < 0.15, "it still touches the ground somewhere (%.2f m)" % clearance(world, fallen))
 		check(absf(axis.y) < 0.8, "it lies (not standing up)")
+	# --- 0.0.8.92 (optimisation S2, rien ne doit changer) : la ligne d'appui trouvée plus vite est la même que celle de
+	# la recherche complète d'avant (toutes les lignes, tous les points), sur 300 tirages. ---
+	var lines_wrong := 0
+	for attempt in range(300):
+		var points := []
+		for index in range(rng.randi_range(1, 40)):
+			points.append(Vector2(index * 0.25 if attempt % 3 > 0 else rng.randf_range(-6.0, 6.0), rng.randf_range(-1.5, 1.5) if attempt % 5 > 0 else snappedf(rng.randf_range(-0.2, 0.2), 0.1)))
+		var center := rng.randf_range(-2.0, 8.0)
+		if world._support_line(points, center) != old_support_line(points, center, world.REST_MAX_SLOPE):
+			lines_wrong += 1
+	check(lines_wrong == 0, "the faster support line is the same line as the full search (%d of 300 differ)" % lines_wrong)
+	# La grille du sol ne mesure plus rien d'avance ; une hauteur demandée est celle du rayon lancé au même point.
+	if fallen != null:
+		var grid: Dictionary = world._ground_grid(fallen)
+		var unknown := 0
+		for value in grid.values:
+			if is_nan(value):
+				unknown += 1
+		check(unknown == grid.values.size() and unknown > 4, "the ground grid measures nothing before it is asked (%d of %d points)" % [unknown, grid.values.size()])
+		var probe: Vector3 = fallen.global_position + Vector3(0.3, 0.0, 0.2)
+		var asked: float = world._grid_height(grid, probe)
+		var measured := 0
+		var same := true
+		for index in range(grid.values.size()):
+			if is_nan(grid.values[index]):
+				continue
+			measured += 1
+			var at: Vector2 = grid.origin + Vector2(index % int(grid.columns), index / int(grid.columns)) * 0.5
+			var direct := PackedFloat32Array([world._ground_at(Vector3(at.x, grid.niveau, at.y), fallen, grid.haut, grid.bas)])
+			same = same and direct[0] == grid.values[index]
+		check(measured == 4 and same and not is_nan(asked), "one height asked: 4 rays, the same heights as measured directly (%d measured)" % measured)
+		check(world._grid_top(grid, probe) >= asked - 0.0001, "the top of a grid square is never under its height")
 	# --- 0.0.7.16 : tous les arbres (4 espèces, tailles 1 à 5, 3 formes) : deux coupes à 6 cm l'une de l'autre, tout le
 	# long du tronc et de 3 branches : le petit bout est toujours son propre morceau (jamais vide), le reste aussi. ---
 	var wrong := []

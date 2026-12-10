@@ -608,6 +608,10 @@ static func assignment(kind: int, size: int, form: int, cuts: Array) -> Dictiona
 	var ranges := []
 	for part in range(cuts.size() + 1):
 		ranges.append({})
+	# 0.0.8.92 (2,5 ms à chaque nouvelle coupe) : le morceau de chaque triangle, comme _fast_part, écrit sur place (un
+	# appel par triangle en moins ; seules les pièces coupées cherchent leur tronçon).
+	var whole: PackedInt32Array = plan.whole
+	var steps: Array = plan.steps
 	for info in made.surfaces:
 		var of := PackedInt32Array()
 		of.resize(info.owner.size())
@@ -615,7 +619,16 @@ static func assignment(kind: int, size: int, form: int, cuts: Array) -> Dictiona
 		var values = info.param
 		var leafy: bool = info.leaves
 		for triangle in range(owners.size()):
-			var part := _fast_part(plan, int(owners[triangle]), float(values[triangle]))
+			var owner := int(owners[triangle])
+			var part := 0
+			if owner >= 0:
+				var best := whole[owner]
+				var step = steps[owner]
+				if step != null:
+					var passed := _count_below(step.ts, float(values[triangle]))
+					if passed > 0:
+						best = int(step.best[passed - 1])
+				part = best + 1
 			of[triangle] = part
 			if leafy:
 				leaves[part] += 1
@@ -721,9 +734,17 @@ static func part_mesh(kind: int, size: int, form: int, cuts: Array, part: int, w
 		var extra := points.size()
 		var new_points := []
 		var sources := []
+		# 0.0.8.92 (à-coup de la coupe : environ 10 ms pour le haut d'un arbre) : même morceau, au point près, fait
+		# plus vite : les triangles gardés qui se suivent sont recopiés d'un bloc (« run » : le premier de la suite en
+		# cours, −1 sans suite), et les pièces coupées ne sont cherchées que dans l'écorce d'un arbre coupé.
+		var cut_bark := bark and not limits.is_empty()
+		var run := -1
 		for triangle in range(of.size()):
-			var owner: int = owners[triangle]
-			if bark and limits.has(owner):
+			if cut_bark and limits.has(owners[triangle]):
+				if run >= 0:
+					kept.append_array(indices.slice(run * 3, triangle * 3))
+					run = -1
+				var owner: int = owners[triangle]
 				# Écorce d'une pièce coupée : par l'étendue de ses sommets, pas par son centre.
 				var piece: Dictionary = pieces[owner]
 				var params := []
@@ -754,7 +775,13 @@ static func part_mesh(kind: int, size: int, form: int, cuts: Array, part: int, w
 					break
 				continue
 			if of[triangle] == part:
-				kept.append_array([indices[triangle * 3], indices[triangle * 3 + 1], indices[triangle * 3 + 2]])
+				if run < 0:
+					run = triangle
+			elif run >= 0:
+				kept.append_array(indices.slice(run * 3, triangle * 3))
+				run = -1
+		if run >= 0:
+			kept.append_array(indices.slice(run * 3, of.size() * 3))
 		if kept.is_empty():
 			continue
 		if not new_points.is_empty():
@@ -776,24 +803,40 @@ static func part_mesh(kind: int, size: int, form: int, cuts: Array, part: int, w
 			arrays[Mesh.ARRAY_VERTEX] = grown
 			points = grown
 		var count := points.size()
-		var remap := {}
-		var order := PackedInt32Array()
-		for index in kept:
-			if not remap.has(index):
-				remap[index] = order.size()
-				order.append(index)
-		for kind_index in range(Mesh.ARRAY_MAX):
-			if kind_index == Mesh.ARRAY_INDEX or arrays[kind_index] == null:
-				continue
-			var source = arrays[kind_index]
-			var stride: int = source.size() / count
-			var packed = source.slice(0, 0)
-			for index in order:
-				for value in range(stride):
-					packed.append(source[index * stride + value])
-			arrays[kind_index] = packed
+		# 0.0.8.92 : les sommets gardés reçoivent leur nouveau numéro dans le même ordre qu'avant (celui où les triangles
+		# les rencontrent), en un seul passage et sans dictionnaire ; ceux qui se suivent dans le modèle (presque tous)
+		# sont recopiés d'un bloc (« blocks » : premier sommet, dernier + 1), au lieu d'une valeur à la fois.
+		var remap := PackedInt32Array()
+		remap.resize(count)
+		remap.fill(-1)
+		var blocks := PackedInt32Array()
+		var used := 0
+		var last := -2
 		for at in range(kept.size()):
-			kept[at] = remap[kept[at]]
+			var index := kept[at]
+			var to := remap[index]
+			if to < 0:
+				to = used
+				used += 1
+				remap[index] = to
+				if index == last + 1:
+					blocks[blocks.size() - 1] = index + 1
+				else:
+					blocks.append(index)
+					blocks.append(index + 1)
+				last = index
+			kept[at] = to
+		# Tous les sommets gardés, dans l'ordre du modèle : ses tableaux servent tels quels (jamais modifiés sur place).
+		if not (blocks.size() == 2 and blocks[0] == 0 and blocks[1] == count):
+			for kind_index in range(Mesh.ARRAY_MAX):
+				if kind_index == Mesh.ARRAY_INDEX or arrays[kind_index] == null:
+					continue
+				var source = arrays[kind_index]
+				var stride: int = source.size() / count
+				var packed = source.slice(0, 0)
+				for block in range(0, blocks.size(), 2):
+					packed.append_array(source.slice(blocks[block] * stride, blocks[block + 1] * stride))
+				arrays[kind_index] = packed
 		arrays[Mesh.ARRAY_INDEX] = kept
 		made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 		# 0.0.8.91 : le morceau garde ses points (il est sondé, plié et recoupé ensuite sans relecture).
