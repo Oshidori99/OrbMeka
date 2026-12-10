@@ -1,6 +1,16 @@
-# OrbMeka™ — prototype 0.0.8.109
+# OrbMeka™ — prototype 0.0.8.110
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
+
+## 0.0.8.110 — Obscurité plus réaliste sous terre
+Publiée. Génération inchangée (version 34). Demande de l'utilisateur : trop sombre dès qu'on entre un peu dans un trou.
+- **L'entrée est vue** : 8 rayons presque à l'horizontale en plus des 13 vers le haut (21, toujours 4 fois par seconde) ;
+  dehors, jamais plus sombre qu'avant (la plus grande des deux parts est gardée).
+- **Baisse plus douce** (la lumière rebondit sur les parois) : un quart du ciel vu ≈ 60 % de lumière, un coin d'entrée
+  ≈ un tiers, loin de toute ouverture presque noir comme avant (torche).
+- Tests réussis : jour_nuit (paliers de lumière, 21 rayons, vitesse), pioche_recuperer, feu, musique, nourriture_bois,
+  sons, prototype, history_resume.
+- À tester : trou de 1 à 2 m (un peu sombre), tunnel en s'enfonçant (de plus en plus sombre), loin dedans (noir, torche).
 
 ## 0.0.8.109 — Lumière des trous en « Toujours le jour »
 Publiée. Génération inchangée (version 34). Bug signalé par l'utilisateur : en « Toujours le jour », pas d'obscurité dans

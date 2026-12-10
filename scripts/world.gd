@@ -10267,6 +10267,9 @@ const SKY_CHECK_EVERY := 0.25
 const SKY_REACH := 48.0
 # Lumière du jour qui reste au fond d'une grotte (sans torche) ; la nuit noire en dessous.
 const CAVE_LIGHT := 0.02
+# 0.0.8.110 : courbes de la lumière selon la part de ciel vue (1 : comme avant 0.0.8.110, tout droit).
+const CAVE_DIRECT_CURVE := 0.6
+const CAVE_AMBIENT_CURVE := 0.35
 var moon_disc: MeshInstance3D
 
 func set_light_options(values: Dictionary) -> void:
@@ -10289,13 +10292,18 @@ func moon_lit() -> float:
 # Ciel visible : quelques rayons vers le haut (droit, puis en cône) contre le terrain et les rochers ; ceux qui ne
 # touchent rien jusqu'à SKY_REACH m voient le ciel. Toutes les SKY_CHECK_EVERY s (13 rayons : léger).
 const SKY_DIRECTIONS := [Vector3(0, 1, 0), Vector3(0.5, 0.87, 0), Vector3(-0.5, 0.87, 0), Vector3(0, 0.87, 0.5), Vector3(0, 0.87, -0.5), Vector3(0.87, 0.5, 0), Vector3(-0.87, 0.5, 0), Vector3(0, 0.5, 0.87), Vector3(0, 0.5, -0.87), Vector3(0.62, 0.5, 0.62), Vector3(-0.62, 0.5, 0.62), Vector3(0.62, 0.5, -0.62), Vector3(-0.62, 0.5, -0.62)]
+# 0.0.8.110 (signalé par l'utilisateur : noir dès qu'on entre un peu dans un trou ou un tunnel) : 8 rayons presque à
+# l'horizontale (10° vers le haut), qui voient l'entrée d'un tunnel. Dehors, ils ne rendent jamais plus sombre : la part
+# gardée est la plus grande des deux (les 13 rayons seuls, ou les 21 ensemble).
+const SKY_LOW_DIRECTIONS := [Vector3(1, 0.18, 0), Vector3(-1, 0.18, 0), Vector3(0, 0.18, 1), Vector3(0, 0.18, -1), Vector3(0.71, 0.18, 0.71), Vector3(-0.71, 0.18, 0.71), Vector3(0.71, 0.18, -0.71), Vector3(-0.71, 0.18, -0.71)]
 
 func sky_visible_share(from: Vector3) -> float:
 	if not is_inside_tree():
 		return 1.0
 	var space := get_world_3d().direct_space_state
 	var open := 0
-	for direction: Vector3 in SKY_DIRECTIONS:
+	var open_low := 0
+	for direction: Vector3 in SKY_DIRECTIONS + SKY_LOW_DIRECTIONS:
 		var query := PhysicsRayQueryParameters3D.create(from, from + direction.normalized() * SKY_REACH, 1)
 		var skip := [player.get_rid()] if is_instance_valid(player) else []
 		var blocked := false
@@ -10316,8 +10324,11 @@ func sky_visible_share(from: Vector3) -> float:
 				blocked = terrain.solid(SmoothTerrain.point_of(from + direction.normalized() * along))
 				along += 3.0
 		if not blocked:
-			open += 1
-	return float(open) / SKY_DIRECTIONS.size()
+			if direction in SKY_LOW_DIRECTIONS:
+				open_low += 1
+			else:
+				open += 1
+	return maxf(float(open) / SKY_DIRECTIONS.size(), float(open + open_low) / (SKY_DIRECTIONS.size() + SKY_LOW_DIRECTIONS.size()))
 
 
 # 0.0.8.65 (demande de l'utilisateur) : sons des grottes, faits ici (aucun fichier externe) : plus on est enfermé (moins
@@ -10417,8 +10428,10 @@ func _update_sky_open(delta: float) -> void:
 # Lumière finale : celle de l'heure (et de la lune), moins dans une grotte, jamais sous le réglage de luminosité.
 func light_factors() -> Vector2:
 	var moon := moon_lit()
-	var direct := DayNight.light_share(day_time, moon) * sky_open
-	var ambient := DayNight.ambient_share(day_time, moon) * lerpf(CAVE_LIGHT, 1.0, sky_open)
+	# 0.0.8.110 (demande de l'utilisateur : plus réaliste, un peu sombre à l'entrée, plus sombre en profondeur) : la lumière
+	# rebondit sur les parois : une baisse plus douce que la part de ciel vue (un quart du ciel : environ 60 % de lumière).
+	var direct := DayNight.light_share(day_time, moon) * pow(sky_open, CAVE_DIRECT_CURVE)
+	var ambient := DayNight.ambient_share(day_time, moon) * lerpf(CAVE_LIGHT, 1.0, pow(sky_open, CAVE_AMBIENT_CURVE))
 	return Vector2(maxf(direct, night_light * 0.6), maxf(ambient, night_light))
 
 # La lune : un disque loin dans le ciel, sa part éclairée selon la phase ; seulement la nuit, au-dessus de l'horizon.
