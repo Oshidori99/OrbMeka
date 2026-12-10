@@ -1,6 +1,42 @@
-# OrbMeka™ — prototype 0.0.8.92
+# OrbMeka™ — prototype 0.0.8.93
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
+
+## 0.0.8.93 — Creuser et poser plus légers
+Publiée. Génération inchangée (version 34). Chantier d'optimisation, temps 2 (sans sacrifice) : idée S3 (#304).
+- **Le sol d'une zone creusée ou bâtie n'est recalculé que là où il passe.** Dès qu'un seul point était changé près
+  d'une zone, toutes ses sous-cellules étaient examinées, sur toute sa hauteur (jusqu'à 17 × 17 × 17), à chaque geste
+  et à chaque chute. Maintenant : la bande où passe le sol de la graine (et les grottes), élargie aux 8 sous-cellules
+  autour de chaque point changé. Plus on a creusé profond, plus le gain est grand (zones très creusées : 8,7 → 4,1 ms).
+- **L'herbe autour n'est refaite que si elle change.** Elle ne dépend du terrain sculpté que par « cette colonne de
+  50 cm a-t-elle été changée ? » : creuser plus profond au même endroit, poser sur un sol déjà changé ou une chute dans
+  un trou ne refont plus la même herbe (1 à 4 dalles de 8 m, 1,3 à 1,6 ms par geste).
+- **En Survie, un seul passage par geste.** La matière creusée est rejetée derrière soi : les zones et l'herbe étaient
+  refaites une fois pour le trou, puis une deuxième fois pour le tas. Elles le sont une seule fois, à la fin du geste.
+- **Rien ne change, prouvé** : tests/surface_job_test.gd compare, sur 187 zones creusées et bâties au hasard (surface,
+  sous terre, en l'air, grottes, bords de zone), la nouvelle surface à l'examen complet d'avant : identiques au point
+  près. tests/geste_terrain_test.gd (nouveau) vérifie qu'après des gestes de toutes sortes, la chute et un geste en
+  Survie, chaque pièce de terrain et chaque dalle d'herbe est celle qu'on aurait en refaisant tout. Ancien et nouveau
+  code comparés sur 24 gestes suivis de la chute : mêmes points, mêmes 16 pièces de terrain, même herbe.
+- **Gain mesuré** (Radeon 610M, Performance ; carte rapide en Équilibré : pareil, c'est du calcul) : creuser
+  9,9 → 8,4 ms par geste ; poser 10,1 → 7,5 ms ; l'image la plus chargée par la chute 11 → 8 ms ; herbe refaite en
+  posant 11,7 → 1,4 ms pour 8 gestes. Creuser ½ bloc en Survie (sans fenêtre, processeur seul) : 40 → 28 ms par geste,
+  61 → 32 ms au plus.
+- **Moins que prévu, et pourquoi** : le tableau espérait 8 ms par geste, on en gagne 1,5 à 2,5. Les 6 à 7 ms qui
+  restent ne sont pas des calculs en double : un geste refait en moyenne 3 zones entières (celle du point et les
+  voisines qui le lisent pour leurs bords et leurs ombres), à 3 à 5 ms chacune. Y gagner, c'est l'idée S9 (ne refaire
+  que le morceau touché), non choisie pour l'instant : notée dans docs/idees/optimisation.md.
+- **Partie annulée** (sans gain mesuré, comme convenu) : ne calculer le sol de la graine que pour un point jamais
+  changé (2,2 → 0,45 µs par lecture, mais rien de mesurable sur un geste ni sur la chute) : code retiré. Non fait :
+  les cailloux d'une colonne refaits à chaque geste (0,6 ms).
+- Non mesuré : qualité Équilibré sur la Radeon, Web (même code).
+
+Tests réussis : surface_job, geste_terrain (nouveau), smooth_terrain, terrain_visuals, gravite, cliff_fall, workers,
+world_consistency, zones, world_save, lawn_ring, breaking, rock_place, pierre_sur_pierre, mesure, optimisation,
+perf_guard, menu_style, prototype, history_resume, licences.
+À tester : creuser et poser de la terre, du sable et de la pierre (Créatif et Survie : le tas derrière soi) ; creuser
+profond au même endroit ; laisser la terre retomber ; reboucher un trou : le sol, ses ombres dans les creux et l'herbe
+autour doivent être exactement comme avant, sans trou ni couture au bord des zones.
 
 ## 0.0.8.92 — Couper un arbre sans à-coup
 Publiée. Génération inchangée (version 34). Chantier d'optimisation, temps 2 (sans sacrifice) : idée S2 (#303).

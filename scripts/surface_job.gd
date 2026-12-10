@@ -93,6 +93,9 @@ var _occ_x := 0
 var cell_occlusion := PackedFloat32Array()
 var occlusions := PackedFloat32Array()
 
+# 0.0.8.93 : vrai (tests seulement) : l'examen complet d'avant dans une zone changée, pour comparer les deux surfaces.
+static var full_scan := false
+
 func _init(terrain, which: Vector3i) -> void:
 	t = terrain
 	zone = which
@@ -234,14 +237,17 @@ func _tables() -> void:
 	cell_slot.resize(size * height * size)
 	cell_slot.fill(-1)
 	corners.resize(8)
-	var free := nearby.is_empty()
+	# 0.0.8.93 (optimisation S3 : un geste refaisait sa zone en 8 ms) : dans une zone creusée ou bâtie, toutes les
+	# sous-cellules de chaque colonne étaient examinées (16 × 16 × toute la hauteur), au lieu de la seule bande où passe
+	# le sol dans une zone intacte. Maintenant : la même bande (sol de la graine, grottes), élargie aux sous-cellules
+	# qui touchent un point changé (les seules où la surface peut passer ailleurs). Même surface au point près
+	# (tests/surface_job_test.gd la compare à l'examen complet, « full_scan »).
+	var free := nearby.is_empty() or not full_scan
 	low_cells.resize((size - 1) * (size - 1))
 	high_cells.resize((size - 1) * (size - 1))
 	slab_low.resize(size - 1)
 	slab_high.resize(size - 1)
 	for x in range(size - 1):
-		var slab_min := height
-		var slab_max := -1
 		for z in range(size - 1):
 			var lowest_y := 0
 			var highest_y := height - 2
@@ -265,8 +271,31 @@ func _tables() -> void:
 						highest_y = maxi(highest_y, hollow_high)
 			low_cells[x * (size - 1) + z] = lowest_y
 			high_cells[x * (size - 1) + z] = highest_y
-			slab_min = mini(slab_min, lowest_y)
-			slab_max = maxi(slab_max, highest_y)
+	if free and not nearby.is_empty():
+		# Les 8 sous-cellules dont un point changé est un coin : 2 colonnes en x, 2 en z, 2 hauteurs.
+		for point: Vector3i in nearby:
+			var local := point - start
+			if local.x < 0 or local.y < 0 or local.z < 0 or local.x >= size or local.y >= height or local.z >= size:
+				continue
+			var from_y := maxi(local.y - 1, 0)
+			var to_y := mini(local.y, height - 2)
+			if from_y > to_y:
+				continue
+			for x in range(maxi(local.x - 1, 0), mini(local.x, size - 2) + 1):
+				for z in range(maxi(local.z - 1, 0), mini(local.z, size - 2) + 1):
+					var column := x * (size - 1) + z
+					if low_cells[column] > high_cells[column]:
+						low_cells[column] = from_y
+						high_cells[column] = to_y
+					else:
+						low_cells[column] = mini(low_cells[column], from_y)
+						high_cells[column] = maxi(high_cells[column], to_y)
+	for x in range(size - 1):
+		var slab_min := height
+		var slab_max := -1
+		for z in range(size - 1):
+			slab_min = mini(slab_min, low_cells[x * (size - 1) + z])
+			slab_max = maxi(slab_max, high_cells[x * (size - 1) + z])
 		slab_low[x] = slab_min
 		slab_high[x] = slab_max
 	known_kinds.resize(size * height * size)

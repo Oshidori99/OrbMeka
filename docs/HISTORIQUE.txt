@@ -3,6 +3,10 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Optimisation » (0.0.8.90 et suivantes) ===
 
+0.0.8.93 — Creuser et poser plus légers : après un geste, le sol n'est recalculé que là où il passe (plus sur toute la hauteur de la zone) ; l'herbe autour n'est refaite que si elle change ; en Survie, la matière rejetée derrière soi ne fait plus tout refaire deux fois ; même terrain et même herbe au point près (187 zones, puis 24 gestes comparés avant et après) ; sur un PC bon marché : creuser 9,9 → 8,4 ms par geste, poser 10,1 → 7,5 ms, la chute de la terre 11 → 8 ms au plus ; creuser ½ bloc en Survie : 40 → 28 ms (61 → 32 ms au plus)
+Génération du terrain : version 34 · Menus : version 17.
+Chantier d'optimisation, idée S3 (#304).
+
 0.0.8.92 — Couper un arbre sans à-coup : le morceau coupé se pose sans figer le jeu (sur un PC bon marché, l'image la plus longue après la coupe : 136 → 27 ms ; plus aucune image de plus de 33 ms) ; la coupe elle-même : 22 → 14 ms ; recouper un tronc couché : 2 à 4 fois plus rapide ; mêmes morceaux et mêmes poses au point près (98 gestes et 541 modèles comparés avant et après)
 Génération du terrain : version 34 · Menus : version 17.
 Chantier d'optimisation, idée S2 (#303).

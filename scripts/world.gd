@@ -6347,6 +6347,8 @@ func sculpt(hit: Dictionary, add: bool, kind: int = SmoothTerrain.DIRT, cells: i
 		heard = terrain.materials.get(first_point, terrain.natural_kind(first_point))
 	if perf_on:
 		part_at = _perf_next("geste_viser", part_at)
+	# 0.0.8.93 : matière rejetée derrière soi (Survie) : zones et herbe refaites une seule fois, après le rejet.
+	_refresh_held = not dug.is_empty()
 	var done := _apply_terrain(updates)
 	if perf_on:
 		part_at = _perf_next("geste_terrain", part_at)
@@ -6356,6 +6358,7 @@ func sculpt(hit: Dictionary, add: bool, kind: int = SmoothTerrain.DIRT, cells: i
 		part_at = _perf_next("geste_son", part_at)
 	if done and not dug.is_empty():
 		_throw_behind(dug)
+	_release_refresh()
 	if perf_on:
 		_perf("geste_rejet", part_at)
 	return done
@@ -6478,14 +6481,51 @@ func _refresh_terrain(points: Array) -> void:
 		flowing.terrain_changed(points)
 	var zones := {}
 	var tiles := {}
+	# 0.0.8.93 (optimisation S3 : 1,5 ms d'herbe par geste) : l'herbe ne dépend du terrain sculpté que par « cette colonne
+	# de 50 cm a-t-elle été changée ? » (_grass_skipped). Ses dalles ne sont refaites que si une colonne vient de passer
+	# de « jamais changée » à « changée » ou l'inverse (terrain.flipped_columns) : creuser plus profond au même endroit,
+	# ou une chute dans un trou déjà fait, ne refait plus la même herbe.
+	var flipped := {}
 	for point: Vector3i in points:
 		terrain_dirty[SmoothTerrain.point_zone(point)] = true
 		for zone in SmoothTerrain.zones_using(point):
 			if zone.x >= base_zones_low.x and zone.x <= base_zones_high.x and zone.z >= base_zones_low.y and zone.z <= base_zones_high.y:
 				zones[zone] = true
+		var changed_column := Vector2i(point.x, point.z)
+		if not terrain.flipped_columns.has(changed_column):
+			continue
+		flipped[changed_column] = true
 		for dx in [-1, 0, 1]:
 			for dz in [-1, 0, 1]:
 				tiles[Vector2i(floori((point.x + dx * 2) * SmoothTerrain.STEP / 8.0), floori((point.z + dz * 2) * SmoothTerrain.STEP / 8.0))] = true
+	for changed_column: Vector2i in flipped:
+		terrain.flipped_columns.erase(changed_column)
+	# 0.0.8.93 : pendant un geste qui change le terrain deux fois (creuser en Survie : le trou, puis la matière rejetée
+	# derrière soi), les zones et l'herbe sont refaites une seule fois, à la fin (_release_refresh) ; le reste (eau,
+	# objets posés) se fait tout de suite, comme avant.
+	if _refresh_held:
+		_held_zones.merge(zones)
+		_held_tiles.merge(tiles)
+		_objects_follow(points)
+		return
+	_rebuild_changed(zones, tiles, points, true)
+
+var _refresh_held := false
+var _held_zones: Dictionary = {}
+var _held_tiles: Dictionary = {}
+
+func _release_refresh() -> void:
+	if not _refresh_held:
+		return
+	_refresh_held = false
+	var zones := _held_zones
+	var tiles := _held_tiles
+	_held_zones = {}
+	_held_tiles = {}
+	_rebuild_changed(zones, tiles, [], false)
+
+# Les pièces de terrain des zones changées, les objets posés dessus (« with_objects »), puis l'herbe autour.
+func _rebuild_changed(zones: Dictionary, tiles: Dictionary, points: Array, with_objects: bool) -> void:
 	# Chantier d'optimisation (après 0.0.8.89) : chronomètres d'un geste (« geste_surfaces », « geste_objets »,
 	# « geste_herbe »), seulement pendant une mesure.
 	var part_at := Time.get_ticks_usec() if perf_on else 0
@@ -6498,7 +6538,8 @@ func _refresh_terrain(points: Array) -> void:
 			rebuild_terrain_piece(zone)
 	if perf_on:
 		part_at = _perf_next("geste_surfaces", part_at)
-	_objects_follow(points)
+	if with_objects:
+		_objects_follow(points)
 	if perf_on:
 		part_at = _perf_next("geste_objets", part_at)
 	for tile: Vector2i in tiles:
