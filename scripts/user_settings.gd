@@ -99,7 +99,8 @@ static func default_of(key: String, web: bool = OS.has_feature("web")) -> float:
 # 0.0.6.20 : herbe peu dense par défaut sur le Web (le joueur peut la remettre dans Vidéo).
 # 0.0.7.23 (mesures Web sur une petite carte graphique) : Performance sur le Web sans ombres, herbe très basse.
 const WEB_CHOICES := {"grass_density": "minimal", "quality": "performance", "shadows": "off", "shadow_size": "1024", "antialiasing": "off"}
-const WEB_PERFORMANCE := {"grass_density": "minimal", "shadows": "off"}
+# 0.0.8.97 : sur le Web, rendu 3D toujours à 100 % (agrandir y coûte plus qu'il ne gagne, 0.0.7.25).
+const WEB_PERFORMANCE := {"grass_density": "minimal", "shadows": "off", "resolution_3d": 100.0, "resolution_mode": "smooth"}
 # 0.0.7.24 (mesures Web, accord de l'utilisateur) : sur le Web, Équilibré et Beauté moins loin (Beauté 16 zones : plus de 1 800
 # dessins, moins de 9 images par seconde). 0.0.7.25 : résolution 3D à 100 % aussi sur le Web (mesures : 75 % y était le plus
 # lent, 60 % ne gagnait presque rien ; le rendu réduit puis agrandi coûte plus qu'il ne fait gagner sur une petite carte).
@@ -111,12 +112,29 @@ static func choice_default(key: String, web: bool = OS.has_feature("web")) -> St
 # l'utilisateur) 16 zones et lointain +24 ; Équilibré (défaut sur PC) :
 # ombres un peu moins loin, herbe un peu moins dense (même portée) ; Performance (défaut sur le Web) : toutes les
 # concessions (sur le Web, ses distances courtes, WEB_DEFAULTS). Les optimisations qui ne changent pas l'image valent pour tous.
-const QUALITY_KEYS := ["grass_density", "grass_zones", "view_distance", "far_extra", "shadows", "shadow_size", "antialiasing", "resolution_3d"]
+const QUALITY_KEYS := ["grass_density", "grass_zones", "view_distance", "far_extra", "shadows", "shadow_size", "antialiasing", "resolution_3d", "resolution_mode"]
 const PRESETS := {
-	"performance": {"grass_density": "low", "grass_zones": 3.0, "view_distance": 6.0, "far_extra": 10.0, "shadows": "near", "shadow_size": "1024", "antialiasing": "off", "resolution_3d": 100.0},
-	"balanced": {"grass_density": "reduced", "grass_zones": 4.0, "view_distance": 8.0, "far_extra": 16.0, "shadows": "medium", "shadow_size": "2048", "antialiasing": "on", "resolution_3d": 100.0},
-	"beauty": {"grass_density": "medium", "grass_zones": 4.0, "view_distance": 16.0, "far_extra": 24.0, "shadows": "far", "shadow_size": "4096", "antialiasing": "on", "resolution_3d": 100.0},
+	"performance": {"grass_density": "low", "grass_zones": 3.0, "view_distance": 6.0, "far_extra": 10.0, "shadows": "near", "shadow_size": "1024", "antialiasing": "off", "resolution_3d": 75.0, "resolution_mode": "sharp"},
+	"balanced": {"grass_density": "reduced", "grass_zones": 4.0, "view_distance": 8.0, "far_extra": 16.0, "shadows": "medium", "shadow_size": "2048", "antialiasing": "light", "resolution_3d": 100.0, "resolution_mode": "smooth"},
+	"beauty": {"grass_density": "medium", "grass_zones": 4.0, "view_distance": 16.0, "far_extra": 24.0, "shadows": "far", "shadow_size": "4096", "antialiasing": "on", "resolution_3d": 100.0, "resolution_mode": "smooth"},
 }
+
+# 0.0.8.97 (#308, idées G3 et G4 choisies) : préréglages d'avant : Performance à 100 %, Équilibré avec l'anticrénelage
+# « Oui » (aujourd'hui « Moyen »). Un fichier d'avant qui y correspond passe au nouveau préréglage (pas à Personnalisé).
+const OLD_PRESETS_0897 := {
+	"performance": {"antialiasing": "off", "resolution_3d": 100.0},
+	"balanced": {"antialiasing": "on", "resolution_3d": 100.0},
+}
+
+static func upgrade_0897(current: Dictionary, web: bool = OS.has_feature("web")) -> bool:
+	for name in OLD_PRESETS_0897:
+		var before := preset_values(name, web)
+		before.merge(OLD_PRESETS_0897[name], true)
+		before.erase("resolution_mode")
+		if before.keys().all(func(key: String): return current.get(key) == before[key]):
+			current.merge(preset_values(name, web), true)
+			return true
+	return false
 
 static func preset_values(name: String, web: bool = OS.has_feature("web")) -> Dictionary:
 	var result: Dictionary = PRESETS[name].duplicate()
@@ -189,7 +207,11 @@ const CHOICES := {
 	# plus grande = ombres plus nettes mais plus lent (Radeon 610M : 2048 au lieu de 4096 = 12 à 23 ms de moins par image).
 	"shadow_size": {"label": "Taille de la carte des ombres", "options": {"512": "512", "1024": "1024", "2048": "2048", "4096": "4096", "8192": "8192"}, "default": "2048"},
 	# 0.0.7.21 : anticrénelage (MSAA 2×) : bords lisses ; sans, un peu en escalier mais plus rapide.
-	"antialiasing": {"label": "Anticrénelage", "options": {"on": "Oui", "off": "Non"}, "default": "on"},
+	# 0.0.8.97 (#308, G3) : 4 niveaux : Non, Léger (FXAA : lissage de l'image, 2 à 8 ms de moins qu'un MSAA 2× sur un PC bon
+	# marché), Moyen (MSAA 2×, l'ancien « Oui », même clé « on »), Fort (MSAA 4×).
+	"antialiasing": {"label": "Anticrénelage", "options": {"off": "Non", "light": "Léger", "on": "Moyen", "strong": "Fort"}, "default": "light"},
+	# 0.0.8.97 (#308, G4) : rendu 3D réduit (Résolution 3D sous 100 %) agrandi lisse (comme avant) ou net (FSR).
+	"resolution_mode": {"label": "Résolution 3D agrandie", "options": {"smooth": "Lisse", "sharp": "Nette"}, "default": "smooth"},
 	# 0.0.3.16 : personnage choisi (Paramètres → Personnage), enregistré dans personnage.json.
 	# 0.0.3.23 : enfants de 9 et 14 ans (à la place de « boy » et « girl »), quatre nouveaux animaux.
 	"character": {"label": "Personnage", "options": {"boy9": "Garçon 9 ans", "girl9": "Fille 9 ans", "boy14": "Garçon 14 ans", "girl14": "Fille 14 ans", "man": "Homme", "woman": "Femme", "cat": "Chat", "brioche": "Brioche", "squirrel": "Écureuil", "fox": "Renard", "turtle": "Tortue", "rabbit": "Lapin bleu"}, "default": "boy14"},
@@ -260,6 +282,9 @@ func _init(path: String = DEFAULT_PATH) -> void:
 	# 0.0.7.21 : qualité d'affichage toujours d'accord avec les réglages lus (anciens fichiers : Personnalisé, ou le
 	# préréglage auquel ils correspondent).
 	upgrade_web(values)
+	# 0.0.8.97 : fichiers d'avant les 4 niveaux d'anticrénelage et l'agrandissement net.
+	if not _seen_keys.has("resolution_mode"):
+		upgrade_0897(values)
 	values.quality = matching_preset(values)
 
 # Dossier des fichiers du joueur (user://parametres) ; les tests gardent leurs fichiers à part.
