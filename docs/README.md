@@ -1,7 +1,24 @@
-# OrbMeka™ — prototype 0.0.8.102
+# OrbMeka™ — prototype 0.0.8.103
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
 
+## 0.0.8.103 — Creuser ce qu'on vise
+Publiée. Génération inchangée (version 34). Demandes de l'utilisateur (#317, #311).
+- **Matière visée** (#317) : en Survie, un geste (à la main ou à la pioche, toutes tailles) ne creuse et ne rend que la
+  matière visée, celle qui se voit : terre, sable, gravier, argile, boue, neige, aiguilles, pierre, pierre sombre,
+  calcaire, silex, charbon… Les autres sous-cellules du geste restent en place. En Créatif : tout, comme avant.
+  Plus tard (#317) : un menu pour d'autres formes (escaliers…).
+- **Contour de visée sur le sol** (#311) : plus de cube (il flottait dans le vide) ; le sol visé se teinte lui-même,
+  seulement sa surface visible (dessus, ou côtés sur un bord), à la taille du geste, toujours affiché : fond très léger
+  (orange pour creuser, vert pour récupérer, bleu pour poser) et trait blanc fin ; l'herbe de la zone aussi. Fait dans
+  les shaders du sol et de l'herbe (shaders/aim_contour.gdshaderinc, variables globales) : PC et Web (vérifié dans les
+  deux rendus). Cailloux, rochers et objets au sol : un cube aux traits très pâles, sans fond.
+
+Tests réussis : contour_visee (matière visée, contour du sol), geste_terrain, sable_vu, gravite, smooth_terrain, tools,
+inventory, breaking, rock_place, crafting et les autres tests du creusage ; captures PC et Web du contour.
+À tester : en Survie, viser l'herbe et creuser (fond orange pâle, trait blanc, seulement la surface) ; B + molette :
+grand geste (la zone grandit) ; creuser à la limite terre / sable : seule la matière visée part ; pioche sur la pierre
+près du charbon : seul ce qu'on vise ; terre en main, clic droit : zone bleue là où elle se posera.
 ## 0.0.8.102 — Barres d'attributs rouge et blanc
 Publiée. Génération inchangée (version 34). Correction demandée par l'utilisateur (#314).
 - **Barres d'attributs** : rouges aux deux bouts, blanches au centre, à pleine épaisseur ; plus de remplissage orange à

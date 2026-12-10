@@ -70,17 +70,35 @@ func _run() -> void:
 	# Mise à jour : seulement quand la visée change (même visée : rien de refait).
 	world.aim_key = ""
 	world._update_aim_box(hit, true)
-	check(world.selection.visible and world.aim_fill_material.albedo_color == world.AIM_COLORS.poser, "shown, tinted blue for placing")
-	check(world.selection.scale.is_equal_approx(place.aabb.size + Vector3.ONE * 0.02), "the outline follows the gesture size")
+	# 0.0.8.103 : sur le sol, plus de cube : la surface visible se teinte (shaders), seulement les sous-cellules du geste.
+	check(not world.selection.visible and world.aim_surface.get("gesture", "") == "poser" and world.aim_surface.cells.size() == 2, "placing: the ground surface is tinted blue, no cube")
+	check(world.aim_surface.out.is_equal_approx(Vector3.DOWN), "placing: the tinted zone reaches down to the ground under the new matter")
 	world.aim_shown = {"marker": true}
 	world._update_aim_box(hit, true)
 	check(world.aim_shown.has("marker"), "same aim: nothing recomputed")
 	world._update_aim_box(hit, false)
-	check(not world.selection.visible, "mouse free (menus): no outline")
+	check(not world.selection.visible and world.aim_surface.is_empty(), "mouse free (menus): no outline")
+	# 0.0.8.103 (#317) : en Survie, le geste ne creuse et ne montre que la matière visée.
+	player.selected_type = -1
+	player.brush_size = 2
+	var center: Vector3i = world.dig_center(hit)
+	var points: Array = world.gesture_points(center, Vector3.UP, 4)
+	var other: Vector3i = points[1]
+	terrain.materials[other] = SmoothTerrain.SAND
+	check(terrain.density(other) > 0.0 and world.matter_at(center, world.aimed_matter(hit)[1]) != SmoothTerrain.SAND, "set up: sand placed beside the aimed matter")
+	var dig: Dictionary = world.aim_box(hit)
+	check(dig.gesture == "creuser" and not dig.cells.has(other) and dig.cells.has(center) and dig.out.is_equal_approx(Vector3.UP), "the outline leaves out the other matter")
+	world.aim_key = ""
+	world._update_aim_box(hit, true)
+	check(world.aim_surface.get("gesture", "") == "creuser" and not world.selection.visible, "digging: the ground surface is tinted")
+	check(world.sculpt(hit, false, -1, 4, false) and terrain.density(center) <= 0.0 and terrain.density(other) > 0.0, "Survival: only the aimed matter is dug, the sand stays")
+	world.set_game_mode(Inventory.CREATIVE)
+	check(world.same_matter(other, [SmoothTerrain.DIRT, -1]), "Creative: everything is dug, as before")
+	world.set_game_mode(Inventory.SURVIVAL)
 	# Trop loin : rien.
 	player.camera.global_position = spot + Vector3(0.0, 30.0, 0.0)
 	world._update_aim_box(hit, true)
-	check(not world.selection.visible, "out of reach: no outline")
+	check(not world.selection.visible and world.aim_surface.is_empty(), "out of reach: no outline")
 	# Un caillou : sa boîte, d'après sa forme.
 	var pebble := StaticBody3D.new()
 	var shape := CollisionShape3D.new()
