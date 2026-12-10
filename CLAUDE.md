@@ -88,7 +88,9 @@ Suivi du travail : GitHub Project https://github.com/users/Oshidori99/projects/1
 fabrication à la main, outils, vie, nuit), chantier d'optimisation (0.0.8.90 à 0.0.8.99, fini), 0.0.9 — Animaux (puis une nouvelle passe d'optimisation à sa fin), 0.1 — Enfin un jeu (presque), puis 0.1.1 — Paramètres 3 : Aide et clavier, 0.1.2 — Paramètres 4 : Menus et sauvegarde,
 0.1.3 — Paramètres 5 : Launcher et PC ; ensuite 0.1.4 — Gameplay 3, 0.1.5 — Monde 3 (avec le terrain au loin, #191), 0.1.6 — Ciel et climat.
 Le contenu de chaque série est dans sa milestone GitHub. En général, une série par thème dans une 0.x ; plusieurs si une
-série devient trop grosse (plus d'une dizaine d'issues, ou des sujets mélangés), avec des noms clairs.
+série devient trop grosse ou mélange les sujets, avec des noms clairs (ex. Gameplay 3, Gameplay 4).
+**Une série = 11 à 12 issues au plus** (il s'en ajoute toujours en route) : au-delà, la couper en plusieurs séries.
+Avant de commencer 0.0.9 : revoir le découpage de toutes les séries avec l'utilisateur.
 
 ## Tests
 Depuis PowerShell, à la racine du projet, en parallèle (6 à la fois, moins si le PC est chargé) :
