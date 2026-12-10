@@ -250,7 +250,8 @@ func _build_interface() -> void:
 	settings_reset_all_button.tooltip_text = "Rétablir les défauts de tous les attributs"
 	for category in ATTRIBUTE_CATEGORIES:
 		_add_setting_category(attributes, category, ATTRIBUTE_CATEGORIES[category])
-	_explanation(attributes, ["", "Mondes en mode développeur seulement.", "Utilisés seulement par les mondes en mode développeur. Champ vide : défaut."])
+	# 0.0.8.101 : chaque monde a ses attributs.
+	_explanation(attributes, ["", "Propres au monde ouvert.", "En partie : propres à ce monde (rouge : mode développeur seulement). Hors partie : repris par les anciens mondes en mode développeur. Champ vide : défaut."])
 	attributes.get_child(-1).theme_type_variation = "OrbNote"
 	# 0.0.4.17 : dernier onglet, Licences : mentions obligatoires (Godot, licence MIT, composants,
 	# polices) et origine des sons, sur Windows comme dans un navigateur.
@@ -442,6 +443,8 @@ Nom, graine, mode, constructions et position sauvegardés." % Catalog.MAX_NAME_L
 	create_mode_note.theme_type_variation = "OrbNote"
 	create_mode_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	form.add_child(create_mode_note)
+	# 0.0.8.101 : attributs du nouveau monde (au centre, le défaut ; le rouge seulement en mode développeur).
+	_build_attribute_bars(form, create_attribute_bars, func(): return create_mode == Catalog.MODE_DEVELOPER, func(): pass)
 	custom_world_button = _button("Monde personnalisé…", form, open_custom_world)
 	custom_status = _text_label()
 	custom_status.theme_type_variation = "OrbNote"
@@ -458,6 +461,8 @@ Nom, graine, mode, constructions et position sauvegardés." % Catalog.MAX_NAME_L
 	world_settings_text = _text_label()
 	world_settings_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	world_settings_page.add_child(world_settings_text)
+	# 0.0.8.101 : attributs du monde, enregistrés à chaque changement.
+	_build_attribute_bars(world_settings_page, world_attribute_bars, func(): return catalog.find_world(pending_world_id).get("mode", Catalog.MODE_DEFAULT) == Catalog.MODE_DEVELOPER, save_world_bar_attributes)
 	world_developer_button = _button("Passer en mode développeur…", world_settings_page, request_developer_mode)
 	world_default_button = _button("Repasser en mode par défaut", world_settings_page, return_world_default_mode)
 	world_settings_back_button = _button("Retour", world_settings_page, cancel_world_action)
@@ -680,6 +685,7 @@ func show_page(next_page: String) -> void:
 			name_field.clear()
 			seed_field.clear()
 			custom_generation = {}
+			_set_attribute_bars(create_attribute_bars, {}, false)
 			set_create_mode(Catalog.MODE_DEFAULT)
 			set_create_game_mode(Catalog.GAME_SURVIVAL)
 			set_create_death_items(settings.values.get("death_items", Catalog.DEATH_DROP))
@@ -879,14 +885,30 @@ func set_create_death_items(choice: String) -> void:
 	for each in create_death_buttons:
 		create_death_buttons[each].set_pressed_no_signal(each == create_death_items)
 
+var create_attribute_bars: Dictionary = {}
+var world_attribute_bars: Dictionary = {}
+
+# 0.0.8.101 : Paramètres du monde : les barres changées s'ajoutent aux autres attributs du monde.
+func save_world_bar_attributes() -> void:
+	var item: Dictionary = catalog.find_world(pending_world_id)
+	if item.is_empty():
+		return
+	var result := stored_attributes(item)
+	for key in world_attribute_bars:
+		result.erase(key)
+	result.merge(_bar_attributes(world_attribute_bars), true)
+	catalog.set_attributes(pending_world_id, result)
+
 func set_create_mode(mode: String) -> void:
 	create_mode = mode
+	# 0.0.8.101 : en repassant au mode par défaut, une valeur dans le rouge revient au bord.
+	_set_attribute_bars(create_attribute_bars, _bar_attributes(create_attribute_bars), mode == Catalog.MODE_DEVELOPER)
 	create_default_button.set_pressed_no_signal(mode == Catalog.MODE_DEFAULT)
 	create_developer_button.set_pressed_no_signal(mode == Catalog.MODE_DEVELOPER)
 	if mode == Catalog.MODE_DEVELOPER:
-		create_mode_note.text = _detail(["", "Attributs modifiables. Définitif.", "Attributs modifiables (Paramètres → Attributs). Définitif pour ce monde."])
+		create_mode_note.text = _detail(["", "Attributs modifiables, rouge compris.", "Attributs modifiables, rouge compris (les autres : Paramètres → Attributs, en partie). Retour au mode par défaut possible."])
 	else:
-		create_mode_note.text = _detail(["", "Attributs par défaut, non modifiables.", "Attributs par défaut, non modifiables. Passage au mode développeur possible plus tard."])
+		create_mode_note.text = _detail(["", "Attributs un peu réglables, jamais dans le rouge.", "Attributs un peu réglables (marcher, courir, se baisser, hauteur des yeux), jamais dans le rouge. Passage au mode développeur possible plus tard."])
 	create_mode_note.visible = not create_mode_note.text.is_empty()
 
 func open_world_settings() -> void:
@@ -906,7 +928,7 @@ func open_world_settings_for_pending() -> void:
 func _show_world_settings(item: Dictionary) -> void:
 	var developer: bool = item.get("mode", Catalog.MODE_DEFAULT) == Catalog.MODE_DEVELOPER
 	var mode_name: String = Catalog.MODE_NAMES[Catalog.MODE_DEVELOPER if developer else Catalog.MODE_DEFAULT]
-	var plus := "Attributs modifiables dans Paramètres → Attributs. Retour au mode par défaut possible." if developer else "Attributs par défaut, non modifiables."
+	var plus := "Attributs modifiables, rouge compris (les autres : Paramètres → Attributs, en partie). Retour au mode par défaut possible." if developer else "Attributs un peu réglables, jamais dans le rouge."
 	# 0.0.4.10 : mention définitive quand le mode développeur a déjà servi.
 	if item.get("developer_used", false):
 		mode_name += " (mode développeur déjà utilisé)"
@@ -918,6 +940,7 @@ Graine : %d · Taille : %s" % [item.seed, Catalog.Store.size_text(catalog.world_
 " + world_details_text(item)
 	world_developer_button.visible = not developer
 	world_default_button.visible = developer
+	_set_attribute_bars(world_attribute_bars, stored_attributes(item), developer)
 	show_page("world_settings")
 
 # 0.0.8.20 (demande de l'utilisateur : on ne voyait pas la date de création ni les autres détails) : comme la page
@@ -947,6 +970,8 @@ func return_world_default_mode() -> void:
 	if not catalog.disable_developer_mode(pending_world_id):
 		world_settings_text.text = catalog.last_error
 		return
+	# 0.0.8.101 : les attributs dans le rouge reviennent au bord de la partie normale.
+	clamp_stored_attributes(pending_world_id)
 	open_world_settings_for_pending()
 
 func confirm_developer_mode() -> void:
@@ -1017,6 +1042,8 @@ func create_named_world() -> void:
 	# 0.0.7.29 : le mode de jeu choisi (Survie par défaut).
 	catalog.set_game_mode(item.id, create_game_mode)
 	catalog.set_death_items(item.id, create_death_items)
+	# 0.0.8.101 : ses attributs (toujours enregistrés, même au défaut : un nouveau monde ne reprend jamais attributs.json).
+	catalog.set_attributes(item.id, _bar_attributes(create_attribute_bars))
 	if not folder.is_empty() and shelves_on():
 		shelves.put_in_folder(item.id, folder)
 	open_world_loading(item.id)
@@ -1103,7 +1130,10 @@ func open_world(id: String, prepared: RefCounted = null, behind_loading := false
 	add_child(active_world)
 	if not behind_loading:
 		pass # 0.0.8.35 : rappels F1 / F3 / F4 plus affichés en jeu (Paramètres > Contrôles)
-	# Monde par défaut : réglages ignorés ; monde développeur : réglages globaux.
+	# 0.0.8.101 : les attributs de ce monde, dans la plage de son mode ; monde d'avant 0.0.8.101 en mode développeur :
+	# ceux d'attributs.json (enregistrés alors avec lui, une fois pour toutes).
+	settings.enter_world_attributes(item.get("attributes", {}), developer, developer and not item.has("attributes"))
+	catalog.set_attributes(id, settings.world_attributes())
 	active_world.player.apply_settings(settings.world_values(developer))
 	active_world.set_coordinates_visible(settings.values.show_coords == "on")
 	active_world.set_map_options(settings.values)
@@ -1239,6 +1269,8 @@ func return_to_worlds() -> void:
 		remove_child(active_world)
 		active_world.queue_free()
 		active_world = null
+	# 0.0.8.101 : hors partie, les valeurs d'attributs.json reviennent.
+	settings.leave_world_attributes()
 	# 0.0.8.71 : de retour dans les menus : la musique de l'accueil.
 	GameMusic.of(self).ask("accueil", true)
 	current_world_id = ""

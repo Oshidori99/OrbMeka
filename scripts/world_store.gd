@@ -63,7 +63,9 @@ static func base_data(item: Dictionary) -> Dictionary:
 		# 0.0.8.1 (#205) : objets à la mort : « drop » (tombent sur place) ou « keep » (gardés).
 		"objets_a_la_mort": item.get("death_items", "drop"),
 		# 0.0.8.43 : le jour et la nuit.
-		"jour_et_nuit": item.get("day_cycle", "cycle"), "duree_jour": item.get("day_length", "24"), "cycle_lune": item.get("moon_cycle", "28")}
+		"jour_et_nuit": item.get("day_cycle", "cycle"), "duree_jour": item.get("day_length", "24"), "cycle_lune": item.get("moon_cycle", "28"),
+		# 0.0.8.101 : attributs du monde (seulement ceux qui ne sont pas au défaut).
+		"attributs": item.get("attributes", {}).duplicate()}
 
 static func valid_base(data: Dictionary) -> bool:
 	return preload("res://scripts/world_generation.gd").valid(data.get("generation", {})) and data.get("id") is String and data.get("nom") is String and (data.get("graine") is float or data.get("graine") is int)

@@ -200,6 +200,9 @@ func _load_worlds() -> void:
 		entry.death_items = item.get("death_items") if DEATH_ITEMS.has(item.get("death_items")) else DEATH_DROP
 		for key in TIME_OPTIONS:
 			entry[key] = item.get(key) if TIME_OPTIONS[key].options.has(item.get(key)) else TIME_OPTIONS[key].default
+		# 0.0.8.101 : attributs du monde (seulement ceux qui ne sont pas au défaut) ; absent : monde d'avant 0.0.8.101.
+		if item.get("attributes") is Dictionary:
+			entry.attributes = clean_attributes(item.attributes)
 		# 0.0.5.20 : dossier au nom du monde, refusé s'il n'est pas propre (jamais de chemin dangereux).
 		if item.has("folder"):
 			if not item.folder is String or not Store.valid_folder_name(item.folder):
@@ -439,6 +442,10 @@ func duplicate_world(id: String) -> Dictionary:
 			var copy := create_world(copy_name, str(original.seed), original.get("mode", MODE_DEFAULT), original.get("developer_used", false), original.get("generation", {}))
 			# 0.0.5 : la copie reprend aussi constructions et position (son monde.json reste le sien).
 			if not copy.is_empty():
+				# 0.0.8.101 : la copie garde les attributs.
+				if original.has("attributes"):
+					set_attributes(copy.id, original.attributes)
+					copy = find_world(copy.id)
 				var from := world_folder(id)
 				var to := world_folder(copy.id)
 				if DirAccess.dir_exists_absolute(from.path_join(Store.ZONES_DIR)):
@@ -448,6 +455,40 @@ func duplicate_world(id: String) -> Dictionary:
 			return copy
 		number += 1
 	return {}
+# 0.0.8.101 : attributs d'un monde : nom → nombre, rien d'autre.
+static func clean_attributes(raw: Dictionary) -> Dictionary:
+	var result := {}
+	for key in raw:
+		var value: Variant = raw[key]
+		if key is String and (value is float or value is int) and is_finite(float(value)):
+			result[key] = float(value)
+	return result
+
+# 0.0.8.101 : les attributs d'un monde (UserSettings.world_attributes), enregistrés dans worlds.json et monde.json.
+func set_attributes(id: String, attributes: Dictionary) -> bool:
+	last_error = ""
+	if not load_error.is_empty():
+		last_error = load_error
+		return false
+	var clean := clean_attributes(attributes)
+	for index in range(worlds.size()):
+		if worlds[index].id == id:
+			var had: bool = worlds[index].has("attributes")
+			var before: Dictionary = worlds[index].get("attributes", {})
+			if had and before == clean:
+				return true
+			worlds[index]["attributes"] = clean
+			if not _save_worlds():
+				if had:
+					worlds[index]["attributes"] = before
+				else:
+					worlds[index].erase("attributes")
+				return false
+			_write_base_for(id)
+			return true
+	last_error = "Ce monde n'existe plus."
+	return false
+
 # 0.0.8.43 : un réglage du jour et de la nuit d'un monde (TIME_OPTIONS), enregistré dans worlds.json et monde.json.
 func set_time_option(id: String, key: String, value: String) -> bool:
 	last_error = ""

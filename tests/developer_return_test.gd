@@ -76,7 +76,7 @@ func _run() -> void:
 	app.settings.values.walk_forward = 11.0
 	app.attributes_default_button.pressed.emit()
 	check(not app.active_world.developer_mode and app.catalog.find_world(world_item.id).mode == Catalog.MODE_DEFAULT and app.attributes_gate.visible and not app.attributes_default_button.visible, "back to default in game")
-	check(app.active_world.player.walk_forward == Settings.SPECS.walk_forward.default and app.active_world.world_mode_text == "Par défaut", "default attributes apply at once")
+	check(is_equal_approx(app.active_world.player.walk_forward, Settings.normal_range("walk_forward").y) and app.active_world.world_mode_text == "Par défaut", "0.0.8.101: back to default, walking right at the acceptable edge")
 	check(app.active_world.get_world_info_text(2).contains("Mode développeur utilisé au moins une fois"), "mark still shown")
 	# Un monde jamais passé en développeur : pas de mention.
 	app.return_to_worlds()

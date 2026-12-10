@@ -276,9 +276,14 @@ func _run() -> void:
 	for index in range(6):
 		world.inventory.take("bar", index)
 	world.player.camera.rotation.x = -1.35
-	for index in range(40):
+	# 0.0.8.101 : sur l'Action GitHub (plus lente), la collision du sol pouvait ne pas être prête après 40 images : on attend
+	# qu'elle le soit (20 s au plus).
+	var aimed: Dictionary = {}
+	for index in range(1200):
 		await physics_frame
-	var aimed: Dictionary = world.player.get_target()
+		aimed = world.player.get_target()
+		if index >= 40 and not aimed.is_empty() and aimed.collider.is_in_group("ground"):
+			break
 	check(not aimed.is_empty() and aimed.collider.is_in_group("ground"), "player aims at the ground")
 	check(not world.step_gather(0.6, true), "not yet after 0,6 s")
 	var gathered: bool = world.step_gather(0.6, true)

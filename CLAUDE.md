@@ -31,6 +31,9 @@ Suivi du travail : GitHub Project https://github.com/users/Oshidori99/projects/1
   utile dessous). Images manquantes : faites dans Blender (sur le PC).
 - Tout nouvel objet marche partout : catalogue du Créatif (bon onglet), carnet de route (case, comment l'obtenir), icône,
   détails, en main, au sol, ramassable.
+- **Fichiers bien rangés** (demande de l'utilisateur, 10.12) : tout fichier créé par Claude, ses outils ou ses tests va dans
+  un dossier clair (jamais en vrac à la racine de user:// ni du projet) ; fichiers d'essai dans res://.godot/ ou un dossier
+  d'essais, effacés à la fin.
 - Décisions et corrections en cours : dans les issues GitHub (détaillées, titres clairs). La mémoire de Claude sur le PC
   n'est pas visible depuis le cloud : ce qui doit servir partout va ici ou dans une issue.
 

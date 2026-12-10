@@ -14,7 +14,9 @@ func _on_player_speeds() -> void:
 	if speed_save_timer == null:
 		speed_save_timer = Timer.new()
 		speed_save_timer.one_shot = true
-		speed_save_timer.timeout.connect(func(): settings.save_values())
+		speed_save_timer.timeout.connect(func():
+			settings.save_values()
+			_store_world_attributes())
 		add_child(speed_save_timer)
 	speed_save_timer.start(SPEED_SAVE_DELAY)
 
@@ -46,6 +48,10 @@ Défaut : %s · %s à %s" % [spec.label, spec.unit, default_text, UserSettings.f
 	slider.tooltip_text = "%s — %s à %s %s" % [spec.label, UserSettings.field_text(key, spec.min), UserSettings.field_text(key, spec.max), spec.unit]
 	row.add_child(slider)
 	setting_sliders[key] = slider
+	# 0.0.8.101 : rouge aux deux bouts des barres d'attributs.
+	var attribute: bool = key in UserSettings.ATTRIBUTE_KEYS
+	if attribute:
+		slider.draw.connect(func(): _draw_attribute_zones(slider, key))
 	var field := LineEdit.new()
 	_min_size(field, Vector2(85, 46))
 	field.max_length = 24
@@ -57,6 +63,12 @@ Défaut : %s · %s à %s" % [spec.label, spec.unit, default_text, UserSettings.f
 		_sync_slider(key)
 		_autosave())
 	slider.value_changed.connect(func(value: float):
+		# 0.0.8.101 : en mode par défaut, le curseur s'arrête au bord du rouge.
+		if attribute and is_instance_valid(active_world):
+			var clamped := UserSettings.clamp_attribute(key, value, active_world.developer_mode)
+			if not is_equal_approx(clamped, value):
+				slider.set_value_no_signal(clamped)
+				value = clamped
 		field.text = UserSettings.field_text(key, value)
 		_autosave())
 	setting_fields[key] = field
@@ -86,10 +98,18 @@ func _add_choice_row(parent: Node, key: String) -> void:
 		choice_switches[key] = switch
 	var group := ButtonGroup.new()
 	choice_buttons[key] = {}
+	# 0.0.8.101 : quatre choix et plus (Qualité, avec Magnifique depuis 0.0.8.98) : les boutons passent à la ligne au lieu
+	# d'élargir le panneau au-delà de la fenêtre (texte grand, petite fenêtre).
+	var holder: Control = row
+	if spec.options.size() >= 4 and not choice_switches.has(key):
+		holder = HFlowContainer.new()
+		holder.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		holder.alignment = FlowContainer.ALIGNMENT_END
+		row.add_child(holder)
 	for option in spec.options:
 		if choice_switches.has(key):
 			break
-		var button := _button(spec.options[option], row, func(): _choose(key, option))
+		var button := _button(spec.options[option], holder, func(): _choose(key, option))
 		button.theme_type_variation = "OrbTab"
 		button.toggle_mode = true
 		button.button_group = group
@@ -137,6 +157,133 @@ func _sync_slider(key: String) -> void:
 			return
 		value = text.to_float()
 	setting_sliders[key].set_value_no_signal(value)
+
+# --- 0.0.8.101 (demande de l'utilisateur) : attributs pour tous les mondes ---
+# Chaque barre d'attribut a du rouge aux deux bouts : au-delà de ±10 % du défaut, qui est le centre de la partie normale.
+# Mode par défaut : le curseur ne va jamais dans le rouge ; les attributs hors UserSettings.NORMAL_KEYS restent au défaut
+# (barre grisée). Mode développeur : toute la barre. Hors partie : barres libres (reprises par les mondes d'avant 0.0.8.101).
+# Chaque monde garde ses attributs (catalogue : set_attributes) ; un nouveau monde démarre au défaut.
+const ATTRIBUTE_RED := Color(0.86, 0.22, 0.2, 0.9)
+
+func _attribute_developer() -> bool:
+	return not is_instance_valid(active_world) or active_world.developer_mode
+
+# Le rouge d'une barre, dessiné sur elle (signal draw) : fin trait sur la piste, des deux côtés de la partie normale.
+static func _draw_attribute_zones(slider: HSlider, key: String) -> void:
+	var spec: Dictionary = UserSettings.SPECS[key]
+	var span: float = spec.max - spec.min
+	if span <= 0.0 or slider.size.x <= 0.0:
+		return
+	var grabber: Texture2D = slider.get_theme_icon("grabber")
+	var half: float = grabber.get_width() / 2.0 if grabber != null else 8.0
+	var width := maxf(slider.size.x - half * 2.0, 1.0)
+	var normal := UserSettings.normal_range(key) if key in UserSettings.NORMAL_KEYS else Vector2(UserSettings.default_of(key), UserSettings.default_of(key))
+	var low: float = half + width * (normal.x - spec.min) / span
+	var high: float = half + width * (normal.y - spec.min) / span
+	var y := slider.size.y / 2.0 - 2.0
+	slider.draw_rect(Rect2(0.0, y, low, 4.0), ATTRIBUTE_RED)
+	slider.draw_rect(Rect2(high, y, slider.size.x - high, 4.0), ATTRIBUTE_RED)
+
+# Barres et champs des attributs selon le mode du monde ouvert (grisés : pas réglables en mode par défaut).
+func _refresh_attribute_limits() -> void:
+	var developer := _attribute_developer()
+	for key in UserSettings.ATTRIBUTE_KEYS:
+		if not setting_sliders.has(key):
+			continue
+		var locked: bool = not developer and not key in UserSettings.NORMAL_KEYS
+		setting_sliders[key].editable = not locked
+		setting_fields[key].editable = not locked
+		if setting_resets.has(key):
+			setting_resets[key].disabled = locked
+		setting_sliders[key].queue_redraw()
+
+# En partie : les attributs vont avec le monde (jamais dans attributs.json).
+func _store_world_attributes() -> void:
+	if is_instance_valid(active_world) and settings.world_attributes_active and not current_world_id.is_empty():
+		catalog.set_attributes(current_world_id, settings.world_attributes())
+
+# Attributs enregistrés d'un monde ; monde d'avant 0.0.8.101 en mode développeur : ceux d'attributs.json, comme avant.
+func stored_attributes(item: Dictionary) -> Dictionary:
+	if item.has("attributes"):
+		return item.attributes.duplicate()
+	if item.get("mode", Catalog.MODE_DEFAULT) != Catalog.MODE_DEVELOPER:
+		return {}
+	var global: Dictionary = settings.global_attributes if settings.world_attributes_active else settings.values
+	var result := {}
+	for key in UserSettings.ATTRIBUTE_KEYS:
+		if not is_equal_approx(float(global[key]), UserSettings.default_of(key)):
+			result[key] = float(global[key])
+	return result
+
+# Attributs d'un monde ramenés dans la plage de son mode (après un changement de mode depuis le menu des mondes).
+func clamp_stored_attributes(id: String) -> void:
+	var item: Dictionary = catalog.find_world(id)
+	if item.is_empty():
+		return
+	var developer: bool = item.get("mode", Catalog.MODE_DEFAULT) == Catalog.MODE_DEVELOPER
+	var result := {}
+	var stored := stored_attributes(item)
+	for key in stored:
+		if not UserSettings.SPECS.has(key) or not key in UserSettings.ATTRIBUTE_KEYS:
+			continue
+		var value := UserSettings.clamp_attribute(key, float(stored[key]), developer)
+		if not is_equal_approx(value, UserSettings.default_of(key)):
+			result[key] = value
+	catalog.set_attributes(id, result)
+
+# Menu des mondes (création, Paramètres du monde) : les attributs réglables en mode par défaut, avec les mêmes barres.
+func _build_attribute_bars(parent: Node, bars: Dictionary, developer: Callable, changed: Callable) -> void:
+	var title := _text_label()
+	title.text = "Attributs"
+	title.theme_type_variation = "OrbSubsection"
+	parent.add_child(title)
+	for key in UserSettings.NORMAL_KEYS:
+		var spec: Dictionary = UserSettings.SPECS[key]
+		var row := HBoxContainer.new()
+		_sep(row, 10)
+		parent.add_child(row)
+		var label := _text_label()
+		label.text = spec.label
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(label)
+		var slider := HSlider.new()
+		slider.min_value = spec.min
+		slider.max_value = spec.max
+		slider.step = _slider_step(spec)
+		_min_size(slider, Vector2(SLIDER_WIDTH, 0))
+		slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		slider.tooltip_text = "%s : défaut %s %s, au centre" % [spec.label, UserSettings.field_text(key, UserSettings.default_of(key)), spec.unit]
+		row.add_child(slider)
+		var shown := _text_label()
+		_min_size(shown, Vector2(90, 0))
+		row.add_child(shown)
+		# Au défaut (le centre) dès le début.
+		slider.set_value_no_signal(UserSettings.default_of(key))
+		shown.text = "%s %s" % [UserSettings.field_text(key, UserSettings.default_of(key)), spec.unit]
+		slider.draw.connect(func(): _draw_attribute_zones(slider, key))
+		slider.value_changed.connect(func(value: float):
+			var clamped := UserSettings.clamp_attribute(key, value, developer.call())
+			if not is_equal_approx(clamped, value):
+				slider.set_value_no_signal(clamped)
+			shown.text = "%s %s" % [UserSettings.field_text(key, clamped), spec.unit]
+			changed.call())
+		bars[key] = slider
+
+func _set_attribute_bars(bars: Dictionary, values: Dictionary, developer: bool) -> void:
+	for key in bars:
+		var value := UserSettings.clamp_attribute(key, float(values.get(key, UserSettings.default_of(key))), developer)
+		bars[key].set_value_no_signal(value)
+		bars[key].get_parent().get_child(-1).text = "%s %s" % [UserSettings.field_text(key, value), UserSettings.SPECS[key].unit]
+		bars[key].queue_redraw()
+
+# Valeurs des barres qui ne sont pas au défaut.
+static func _bar_attributes(bars: Dictionary) -> Dictionary:
+	var result := {}
+	for key in bars:
+		if not is_equal_approx(float(bars[key].value), UserSettings.default_of(key)):
+			result[key] = float(bars[key].value)
+	return result
 
 # Onglet Personnage (0.0.3.16), entre Contrôles et Attributs : quatre personnages simples,
 # un aperçu et un bouton chacun. Le choix est enregistré aussitôt et vaut pour la partie.
@@ -335,10 +482,12 @@ func reset_all_settings() -> void:
 func _attributes_locked() -> bool:
 	return is_instance_valid(active_world) and not active_world.developer_mode
 
+# 0.0.8.101 : en mode par défaut, les barres restent visibles (un peu réglables, jamais dans le rouge), avec au-dessus la
+# proposition de passer en mode développeur pour tout régler.
 func _show_attributes_gate(confirming: bool) -> void:
 	var locked := _attributes_locked()
 	attributes_gate.visible = locked
-	attributes_scroll.visible = not locked
+	attributes_scroll.visible = true
 	attributes_gate_button.visible = locked and not confirming
 	attributes_gate_confirm.visible = confirming
 	attributes_gate_cancel.visible = confirming
@@ -348,8 +497,9 @@ func _show_attributes_gate(confirming: bool) -> void:
 mais la mention « mode développeur utilisé » est irréversible (Informations du monde)."
 		attributes_gate_cancel.grab_focus()
 	else:
-		attributes_gate_text.text = "Ce monde est en mode par défaut : ses attributs ne sont pas modifiables.
-Pour les régler, passez-le en mode développeur."
+		attributes_gate_text.text = "Mode par défaut : marcher, courir, se baisser et la hauteur des yeux se règlent un peu (jamais dans le rouge).
+Pour tout régler, passez ce monde en mode développeur."
+	_refresh_attribute_limits()
 
 func request_game_developer_mode() -> void:
 	_show_attributes_gate(true)
@@ -363,6 +513,7 @@ func confirm_game_developer_mode() -> void:
 	active_world.developer_used = true
 	active_world.developer_mode = true
 	active_world.world_mode_text = Catalog.MODE_NAMES[Catalog.MODE_DEVELOPER]
+	_store_world_attributes()
 	_apply_to_game()
 	_show_attributes_gate(false)
 	settings_message.text = "Monde passé en mode développeur : attributs modifiables."
@@ -376,9 +527,13 @@ func return_game_default_mode() -> void:
 		return
 	active_world.developer_mode = false
 	active_world.world_mode_text = Catalog.MODE_NAMES[Catalog.MODE_DEFAULT]
+	# 0.0.8.101 : une valeur dans le rouge revient au bord de la partie normale (les autres attributs : défaut).
+	settings.clamp_world_attributes(false)
+	_store_world_attributes()
+	_fill_settings()
 	_apply_to_game()
 	_show_attributes_gate(false)
-	settings_message.text = "Monde repassé en mode par défaut : attributs par défaut."
+	settings_message.text = "Monde repassé en mode par défaut : attributs ramenés hors du rouge."
 
 # En partie, les réglages s'appliquent tout de suite au joueur et aux textes du jeu.
 func _apply_to_game() -> void:
@@ -556,6 +711,11 @@ func _autosave() -> bool:
 	if not settings.apply_texts(texts):
 		settings_message.text = settings.last_error
 		return false
+	# 0.0.8.101 : en partie, attributs ramenés dans la plage du mode du monde (le champ en cours de saisie n'est pas réécrit :
+	# Entrée montre la valeur gardée), puis enregistrés avec le monde.
+	if is_instance_valid(active_world) and settings.world_attributes_active:
+		settings.clamp_world_attributes(active_world.developer_mode)
+		_store_world_attributes()
 	_show_quality()
 	apply_appearance()
 	_apply_to_game()
