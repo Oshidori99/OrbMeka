@@ -1,7 +1,24 @@
-# OrbMeka™ — prototype 0.0.8.105
+# OrbMeka™ — prototype 0.0.8.106
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
 
+## 0.0.8.106 — Récupérer à la taille du geste
+Publiée. Génération inchangée (version 34). Bug signalé par l'utilisateur : Récupérer ne prenait qu'une poignée, quelle que
+soit la taille du geste (B + molette).
+- **Autant de poignées que la taille** : 1, 2 ou 4 sous-cellules, avec R + I comme avec B + T « Récupérer des matériaux »
+  et le clic gauche (le même geste).
+- **Seulement la matière visée** (comme creuser depuis 0.0.8.103) : le sable à côté de la terre visée reste.
+- **Durée** : 1 s par poignée, avec le bonus des grands gestes (× 0,8 par groupe de 4) : 1 s, 2 s, 3,2 s.
+- **Mains et poches pleines** : seulement ce qui rentre quitte le sol (la sous-cellule visée d'abord), rien ne se perd ;
+  « Mains et poches pleines : 3 poignées sur 4. »
+- **Contour vert** : toutes les sous-cellules prises ; sur l'herbe, toujours une seule motte de gazon.
+
+Tests réussis : recuperer_taille (nouveau : tailles 1, 2, 4, durées, matière mélangée, mains presque pleines),
+contour_visee, inventory, inventory_more, recuperer, feu, carnet, geste_terrain, sable_vu, hands_eat, sac, prototype ;
+tous les tests sur GitHub ([tests]).
+À tester : en Survie, B + molette sur la plus grande taille, R + I maintenus sur la terre ou le sable : 4 poignées en
+3,2 s, contour vert sur les 4 ; pareil avec B + T « Récupérer des matériaux » et le clic gauche ; mains presque pleines :
+le message, et le sol ne perd que ce qui est pris.
 ## 0.0.8.105 — Enjamber les petites bosses
 Publiée. Génération inchangée (version 34). Bug signalé par l'utilisateur : deux sous-cellules de sable posées l'une sur
 l'autre (une bosse d'environ 40 cm, sous les 45 cm qu'on enjambe) bloquaient le joueur.

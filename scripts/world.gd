@@ -6148,9 +6148,12 @@ func step_gather(delta: float, holding: bool) -> bool:
 		gather_point = point
 		gather_time = 0.0
 	var id: String = TURF_ITEM if turf else GATHER_ITEMS[kind]
+	# 0.0.8.106 : autant de poignées que la taille du geste ; durée comme creuser (bonus de 0,8 par groupe de 4).
+	var points: Array = [point] if turf else gather_points(hit, point)
+	var seconds := GATHER_SECONDS * points.size() * gesture_factor(SIZE_CELLS[player.brush_size])
 	gather_time += delta
-	if gather_time < GATHER_SECONDS:
-		show_ring(gather_time / GATHER_SECONDS)
+	if gather_time < seconds:
+		show_ring(gather_time / seconds)
 		return false
 	gather_time = 0.0
 	if turf:
@@ -6162,14 +6165,30 @@ func step_gather(delta: float, holding: bool) -> bool:
 		show_choice("Motte de gazon (%s)" % Inventory.format_weight(Inventory.unit_weight({"objet": TURF_ITEM})))
 		notebook_mark("recuperer")
 		return true
-	var result := inventory.add_to_selected({"objet": id, "nombre": 1})
-	if result.added == 0:
+	var result := inventory.add_to_selected({"objet": id, "nombre": points.size()})
+	var added: int = int(result.added)
+	if added == 0:
 		_notify(_refused_message(result.reason, {"objet": id}))
 		return false
-	_apply_terrain({point: [SmoothTerrain.DUG, -1]})
-	show_choice("%s (%s)" % [handful_text(id), Inventory.format_weight(Inventory.unit_weight({"objet": id}))])
+	# Mains et poches pleines : seulement ce qui rentre quitte le sol (la sous-cellule visée d'abord), rien ne se perd.
+	var dug := {}
+	for taken_point: Vector3i in points.slice(0, added):
+		dug[taken_point] = [SmoothTerrain.DUG, -1]
+	_apply_terrain(dug)
+	var text := handful_text(id) if added == 1 else "%d × %s" % [added, handful_text(id).to_lower()]
+	show_choice("%s (%s)" % [text, Inventory.format_weight(Inventory.unit_weight({"objet": id}) * added)])
+	if added < points.size():
+		_notify("Mains et poches pleines : %d poignée%s sur %d." % [added, "s" if added > 1 else "", points.size()])
 	notebook_mark("recuperer")
 	return true
+
+# 0.0.8.106 (bug signalé par l'utilisateur : Récupérer ne prenait qu'une poignée, quelle que soit la taille du geste) :
+# les sous-cellules que prend Récupérer (R + I, ou B + T « Récupérer des matériaux » et clic gauche) : celles du geste
+# (1, 2 ou 4), pleines, pas en pierre, de la matière visée seulement (comme creuser, 0.0.8.103). La visée d'abord.
+func gather_points(hit: Dictionary, center: Vector3i) -> Array:
+	var aimed := aimed_matter(hit)
+	return gesture_points(center, hit.normal, SIZE_CELLS[player.brush_size]).filter(func(point: Vector3i) -> bool:
+		return point == center or (_in_terrain_limits(point) and terrain.density(point) > 0.0 and not terrain.is_stone(point) and same_matter(point, aimed)))
 
 # Survie : la matière creusée est rejetée derrière soi en petit tas. Jamais dans le trou qu'on creuse, jamais assez haut
 # pour boucher un passage (2 m libres au-dessus, au plus 50 cm plus haut que les pieds) ; mur derrière : sur le côté.
@@ -8028,7 +8047,9 @@ func aim_box(hit: Dictionary) -> Dictionary:
 			2:
 				# Récupérer des matériaux : une poignée, la sous-cellule visée (Survie).
 				if game_mode == Inventory.SURVIVAL and not terrain.is_stone(center):
-					return {"gesture": "recuperer", "aabb": points_box([center]), "cells": [center], "out": _axis_of(hit.normal)}
+					# 0.0.8.106 : toutes les sous-cellules que le geste prendra (une seule pour une motte de gazon).
+					var taken: Array = [center] if not aimed_grass(hit).is_empty() else gather_points(hit, center)
+					return {"gesture": "recuperer", "aabb": points_box(taken), "cells": taken, "out": _axis_of(hit.normal)}
 		return {}
 	if body is Node and (body.is_in_group("pebbles") or body.is_in_group("rocks") or body.is_in_group("ground_items")):
 		var box := shape_box(body)
