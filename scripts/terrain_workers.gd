@@ -6,7 +6,8 @@ extends RefCounted
 # des travaux et reçoit des résultats (des nombres seulement : hauteurs, surfaces, relevés du lointain) ; il crée les
 # maillages et les nœuds lui-même.
 # Travaux : « colonne » (hauteurs du sol de la colonne et surfaces de ses zones qui ne sont pas plates ; seulement pour une
-# colonne sans changement du joueur autour, la copie ne connaît que la graine), « lointain » (relevé d'un carré du lointain).
+# colonne sans changement du joueur autour, la copie ne connaît que la graine), « lointain » (relevé d'un carré du lointain),
+# « grotte » (0.0.8.95 : surfaces des zones de grotte d'une colonne, sans changement du joueur autour elle aussi).
 # Même graine = même monde : mêmes fonctions, mêmes nombres (tests/workers_test.gd compare avec le fil principal).
 const SmoothTerrain = preload("res://scripts/smooth_terrain.gd")
 const FarTerrain = preload("res://scripts/far_terrain.gd")
@@ -47,8 +48,11 @@ static func worker_count() -> int:
 var _threads: Array[Thread] = []
 var _lock := Mutex.new()
 var _wake := Semaphore.new()
-# Travaux en attente : les colonnes d'abord (le sol sous les pieds), puis le lointain.
+# Travaux en attente : les colonnes d'abord (le sol sous les pieds), puis les grottes, puis le lointain ; sous terre
+# (caves_first), les grottes d'abord, comme dans le monde (world.gd _process_terrain_queue).
 var _columns: Array = []
+var _caves: Array = []
+var _caves_first := false
 var _far: Array = []
 var _results: Array = []
 var _stopping := false
@@ -75,7 +79,7 @@ func is_ready() -> bool:
 # Travaux en attente ou en cours.
 func pending_count() -> int:
 	_lock.lock()
-	var count := _columns.size() + _far.size() + _busy
+	var count := _columns.size() + _caves.size() + _far.size() + _busy
 	_lock.unlock()
 	return count
 
@@ -102,6 +106,33 @@ func cancel_column(column: Vector2i) -> bool:
 	_lock.unlock()
 	return found >= 0
 
+# 0.0.8.95 (optimisation F1 : les grottes prenaient 1,5 ms à chaque image au fil principal) : les zones de grotte d'une
+# colonne (toutes d'un coup : les hauteurs du sol de la colonne ne sont calculées qu'une fois).
+func add_caves(column: Vector2i, zones: Array) -> void:
+	_lock.lock()
+	_caves.append({"kind": "grotte", "column": column, "zones": zones})
+	_lock.unlock()
+	_wake.post()
+
+# Sous terre (vrai) : les grottes passent avant les colonnes.
+func caves_first(first: bool) -> void:
+	_lock.lock()
+	_caves_first = first
+	_lock.unlock()
+
+# Grottes d'une colonne plus voulues avant d'être commencées : retirées des travaux (vrai si elles y étaient encore).
+func cancel_caves(column: Vector2i) -> bool:
+	_lock.lock()
+	var found := -1
+	for index in range(_caves.size()):
+		if _caves[index].column == column:
+			found = index
+			break
+	if found >= 0:
+		_caves.remove_at(found)
+	_lock.unlock()
+	return found >= 0
+
 func add_far(key: Vector3i, tile: Vector2i, cell: float) -> void:
 	_lock.lock()
 	_far.append({"kind": "lointain", "key": key, "tile": tile, "cell": cell})
@@ -122,6 +153,7 @@ func stop() -> void:
 	_lock.lock()
 	_stopping = true
 	_columns.clear()
+	_caves.clear()
 	_far.clear()
 	_lock.unlock()
 	for thread in _threads:
@@ -158,8 +190,12 @@ func _run(terrain_seed: int, flat_spots: Array, options: Dictionary) -> void:
 			_lock.unlock()
 			break
 		var job: Dictionary = {}
-		if not _columns.is_empty():
+		if _caves_first and not _caves.is_empty():
+			job = _caves.pop_front()
+		elif not _columns.is_empty():
 			job = _columns.pop_front()
+		elif not _caves.is_empty():
+			job = _caves.pop_front()
 		elif not _far.is_empty():
 			job = _far.pop_front()
 		if not job.is_empty():
@@ -167,7 +203,14 @@ func _run(terrain_seed: int, flat_spots: Array, options: Dictionary) -> void:
 		_lock.unlock()
 		if job.is_empty():
 			continue
-		var result := _column(terrain, job.column) if job.kind == "colonne" else _far_survey(terrain, job)
+		var result: Dictionary
+		match job.kind:
+			"colonne":
+				result = _column(terrain, job.column)
+			"grotte":
+				result = _cave_surfaces(terrain, job.column, job.zones)
+			_:
+				result = _far_survey(terrain, job)
 		if terrain._heights.size() > FORGET_AFTER:
 			_forget_all(terrain)
 		_lock.lock()
@@ -192,6 +235,15 @@ static func _column(terrain: SmoothTerrain, column: Vector2i) -> Dictionary:
 	terrain.forget_column(column)
 	terrain._surface_ys.erase(column)
 	return {"kind": "colonne", "column": column, "heights": heights, "zones": zones, "surfaces": surfaces}
+
+# Surfaces des zones de grotte d'une colonne (le même calcul que la file des grottes du monde, surface_job.gd).
+static func _cave_surfaces(terrain: SmoothTerrain, column: Vector2i, zones: Array) -> Dictionary:
+	var surfaces := {}
+	for zone: Vector3i in zones:
+		surfaces[zone] = terrain.zone_surface(zone)
+	terrain.forget_column(column)
+	terrain._surface_ys.erase(column)
+	return {"kind": "grotte", "column": column, "surfaces": surfaces}
 
 static func _far_survey(terrain: SmoothTerrain, job: Dictionary) -> Dictionary:
 	var survey := FarTerrain.new_survey(job.tile, job.cell)

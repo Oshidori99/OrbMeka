@@ -1082,6 +1082,19 @@ func _update_caves(center: Vector2i) -> void:
 				terrain_pieces.erase(zone)
 				pending_collisions.erase(zone)
 	cave_queue = wanted.keys().filter(func(zone: Vector3i): return not cave_pieces.has(zone))
+	# 0.0.8.95 : grottes aux fils de calcul : ce qui n'est plus voulu est laissé (surfaces reçues, colonnes pas commencées).
+	if terrain_workers != null:
+		terrain_workers.caves_first(cave_underground)
+		for zone: Vector3i in worker_cave_surfaces.keys():
+			if not wanted.has(zone):
+				worker_cave_surfaces.erase(zone)
+		if not worker_caves.is_empty():
+			var wanted_columns := {}
+			for zone: Vector3i in cave_queue:
+				wanted_columns[Vector2i(zone.x, zone.z)] = true
+			for column: Vector2i in worker_caves.keys():
+				if not wanted_columns.has(column) and terrain_workers.cancel_caves(column):
+					worker_caves.erase(column)
 	cave_queue.sort_custom(func(a: Vector3i, b: Vector3i): return maxi(absi(a.x - center.x), absi(a.z - center.y)) < maxi(absi(b.x - center.x), absi(b.z - center.y)))
 
 func _show_cave_zone(zone: Vector3i) -> void:
@@ -1137,28 +1150,20 @@ func _process_terrain_queue(budget_usec: int = TERRAIN_BUDGET_USEC) -> void:
 	var part_at := Time.get_ticks_usec() if perf_on else 0
 	if is_instance_valid(player) and (player.position.y < CAVE_DEEP) != cave_underground:
 		_update_caves(view_center)
-	if not cave_queue.is_empty() and (cave_underground or terrain_queue.is_empty()):
-		# 0.0.7.20 : zone de grotte calculée en petites étapes elle aussi (jusqu'à 160 ms d'un coup avant).
-		var cave_zone: Vector3i = cave_queue[0]
-		if cave_pieces.has(cave_zone) or terrain_pieces.has(cave_zone):
-			cave_pieces[cave_zone] = true
-			cave_queue.pop_front()
-		else:
-			if cave_job == null or cave_job.zone != cave_zone or cave_job_edits != terrain_edits:
-				cave_job = SurfaceJob.new(terrain, cave_zone)
-				cave_job_edits = terrain_edits
-			if cave_job.step(SURFACE_STEP_USEC):
-				cave_queue.pop_front()
-				cave_pieces[cave_zone] = true
-				var surface: Array = cave_job.result
-				cave_job = null
-				rebuild_terrain_piece(cave_zone, false, surface)
-	if perf_on:
-		part_at = _perf_next("grottes", part_at)
-	if _workers_on():
+	var by_workers := _workers_on()
+	if by_workers:
 		_collect_worker_results()
 		if perf_on:
 			part_at = _perf_next("fils_resultats", part_at)
+	if not cave_queue.is_empty() and (cave_underground or terrain_queue.is_empty()):
+		# 0.0.8.95 (optimisation F1) : par les fils de calcul s'ils sont là ; sinon (ou zone changée par le joueur) ici.
+		if by_workers:
+			_caves_by_workers()
+		else:
+			_cave_step(cave_queue[0])
+	if perf_on:
+		part_at = _perf_next("grottes", part_at)
+	if by_workers:
 		_dispatch_worker_columns()
 		if perf_on:
 			_perf("fils_envoi", part_at)
@@ -1175,6 +1180,81 @@ func _process_terrain_queue(budget_usec: int = TERRAIN_BUDGET_USEC) -> void:
 			break
 		_terrain_step(index)
 		terrain_step_usec = terrain_step_usec * 0.8 + (Time.get_ticks_usec() - step_started) * 0.2
+
+# La zone de grotte en tête de la file, calculée ici en petites étapes ; montée quand sa surface est finie.
+# 0.0.7.20 : en petites étapes elle aussi (jusqu'à 160 ms d'un coup avant).
+func _cave_step(cave_zone: Vector3i) -> void:
+	if cave_pieces.has(cave_zone) or terrain_pieces.has(cave_zone):
+		cave_pieces[cave_zone] = true
+		cave_queue.erase(cave_zone)
+		return
+	if cave_job == null or cave_job.zone != cave_zone or cave_job_edits != terrain_edits:
+		cave_job = SurfaceJob.new(terrain, cave_zone)
+		cave_job_edits = terrain_edits
+	if cave_job.step(SURFACE_STEP_USEC):
+		cave_queue.erase(cave_zone)
+		cave_pieces[cave_zone] = true
+		var surface: Array = cave_job.result
+		cave_job = null
+		rebuild_terrain_piece(cave_zone, false, surface)
+
+# 0.0.8.95 (optimisation F1 ; mesuré sur un PC bon marché : les grottes prenaient 1,5 ms à chaque image en marchant, la
+# moitié du temps des scripts, et leur file ne se vidait jamais) : les zones de grotte sont calculées par les fils de
+# calcul, colonne par colonne (terrain_workers.gd add_caves) ; ici, seulement le montage (une zone par image). Comme pour
+# les colonnes : seulement sans changement du joueur dans la colonne ni autour (la copie ne connaît que la graine) ;
+# sinon, ou si la zone en tête attend trop longtemps, elle est calculée ici comme avant. Même surface au point près
+# (tests/workers_test.gd).
+const WORKER_CAVES_AHEAD := 2
+const WORKER_CAVES_SCAN := 16
+# Colonne de grottes envoyée → heure de l'envoi (ms) ; retirée quand son résultat arrive.
+var worker_caves: Dictionary = {}
+# Zone de grotte → surface reçue d'un fil de calcul, pas encore montée.
+var worker_cave_surfaces: Dictionary = {}
+# Zones de grotte montées avec une surface d'un fil de calcul (mesures, tests).
+var worker_cave_built := 0
+
+func _caves_by_workers() -> void:
+	# 1. Une surface reçue : montée (une par image ; changée par le joueur entre-temps : laissée, la zone sera faite ici).
+	for zone: Vector3i in worker_cave_surfaces.keys():
+		var surface: Array = worker_cave_surfaces[zone]
+		worker_cave_surfaces.erase(zone)
+		if terrain.zone_column_changed(Vector2i(zone.x, zone.z)) or not cave_queue.has(zone):
+			continue
+		cave_queue.erase(zone)
+		cave_pieces[zone] = true
+		if not terrain_pieces.has(zone):
+			rebuild_terrain_piece(zone, false, surface)
+			worker_cave_built += 1
+			break
+	if cave_queue.is_empty():
+		return
+	# 2. La zone en tête : déjà montrée, ou à faire ici (changée par le joueur, ou attendue trop longtemps).
+	var now := Time.get_ticks_msec()
+	var head: Vector3i = cave_queue[0]
+	var head_column := Vector2i(head.x, head.z)
+	if cave_pieces.has(head) or terrain_pieces.has(head):
+		cave_pieces[head] = true
+		cave_queue.pop_front()
+	elif not worker_cave_surfaces.has(head):
+		if terrain.zone_column_changed(head_column) or (worker_caves.has(head_column) and now - int(worker_caves[head_column]) > WORKER_PATIENCE_MSEC):
+			_cave_step(head)
+	# 3. Envoi des prochaines colonnes de grottes (les plus proches d'abord, comme la file).
+	var limit: int = terrain_workers.ready_count() * WORKER_CAVES_AHEAD
+	if worker_caves.size() >= limit:
+		return
+	for index in range(mini(cave_queue.size(), WORKER_CAVES_SCAN)):
+		var zone: Vector3i = cave_queue[index]
+		var column := Vector2i(zone.x, zone.z)
+		if worker_caves.has(column) or worker_cave_surfaces.has(zone) or cave_pieces.has(zone) or terrain_pieces.has(zone) or terrain.zone_column_changed(column):
+			continue
+		var zones: Array = []
+		for other: Vector3i in cave_queue:
+			if other.x == zone.x and other.z == zone.z and not worker_cave_surfaces.has(other) and not cave_pieces.has(other) and not terrain_pieces.has(other):
+				zones.append(other)
+		terrain_workers.add_caves(column, zones)
+		worker_caves[column] = now
+		if worker_caves.size() >= limit:
+			return
 
 # Colonnes dont les hauteurs sont prêtes (oubliées quand la colonne sort de la vue : terrain.forget_column).
 var heights_ready: Dictionary = {}
@@ -1266,7 +1346,8 @@ func _terrain_step(index: int = 0) -> void:
 # 0.0.8.13 « Plusieurs cœurs » : les hauteurs et les surfaces des colonnes sans changement du joueur autour (la plupart, en
 # découvrant le monde) sont calculées par les fils de calcul (terrain_workers.gd, une copie du terrain chacun) ; le fil
 # principal reçoit les nombres, ne monte plus que les morceaux (maillage, collision), l'herbe et les objets. Les colonnes
-# changées par le joueur, celles d'à côté, les grottes et les tout premiers instants de l'ouverture restent faits ici.
+# changées par le joueur, celles d'à côté et les tout premiers instants de l'ouverture restent faits ici (les grottes
+# aussi jusqu'à la 0.0.8.94 ; depuis : _caves_by_workers).
 const TerrainWorkers = preload("res://scripts/terrain_workers.gd")
 # Colonnes envoyées par fil de calcul prêt, au plus (les plus proches du joueur d'abord, comme la file).
 const WORKER_AHEAD := 6
@@ -1342,6 +1423,16 @@ func _collect_worker_results() -> void:
 			if survey.is_empty() or survey.next < survey.side:
 				far_surveys[result.key] = result.survey
 			continue
+		if result.kind == "grotte":
+			worker_caves.erase(result.column)
+			# Changée par le joueur pendant le calcul, plus voulue ou déjà montrée : rien à reprendre.
+			if terrain.zone_column_changed(result.column):
+				continue
+			var cave_surfaces: Dictionary = result.surfaces
+			for zone: Vector3i in cave_surfaces:
+				if cave_queue.has(zone) and not cave_pieces.has(zone) and not terrain_pieces.has(zone):
+					worker_cave_surfaces[zone] = cave_surfaces[zone]
+			continue
 		var column: Vector2i = result.column
 		worker_columns.erase(column)
 		# Sortie de la vue, déjà finie ou commencée ici entre-temps : rien à reprendre.
@@ -1395,6 +1486,7 @@ func finish_terrain() -> void:
 	_process_hide_queue(FAR_NO_LIMIT)
 	while not cave_queue.is_empty():
 		_show_cave_zone(cave_queue.pop_front())
+	worker_cave_surfaces.clear()
 	while not terrain_queue.is_empty():
 		var column: Vector2i = terrain_queue.pop_front()
 		if shown_columns.has(column):

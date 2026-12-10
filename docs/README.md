@@ -1,6 +1,45 @@
-# OrbMeka™ — prototype 0.0.8.94
+# OrbMeka™ — prototype 0.0.8.95
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
+
+## 0.0.8.95 — Grottes calculées à côté du jeu
+Publiée. Génération inchangée (version 34). Chantier d'optimisation, temps 2 (sans sacrifice) : idée F1 (#306).
+- **Les grottes sont calculées par les fils de calcul** (d'autres cœurs du PC), comme le reste du terrain depuis la
+  0.0.8.13. Avant, le jeu lui-même y passait 1,5 ms à chaque image tant qu'il restait des grottes à préparer autour du
+  joueur (25 colonnes en surface, 81 sous terre), c'est-à-dire presque tout le temps en marchant. Maintenant il envoie
+  les zones de grotte d'une colonne à un fil de calcul, reçoit leurs surfaces et ne fait plus que les afficher (une
+  zone par image).
+- **Mêmes règles que pour les colonnes** : seulement si rien n'a été creusé ni posé dans la colonne ou autour (la copie
+  du terrain d'un fil ne connaît que la graine) ; sinon la zone est calculée par le jeu, comme avant. Pareil sans fil
+  de calcul (PC à un seul cœur, Web sans fils), si la zone en tête attend plus de 1,5 s, et dans les tests sans
+  fenêtre. Sous terre, les grottes passent avant les colonnes dans les fils, comme dans le jeu. Des grottes qui ne
+  sont plus voulues (le joueur s'est éloigné) sont retirées des travaux.
+- **Coins sombres des grottes un peu plus rapides** : pour chaque boule de grotte, seuls les points de la boule sont
+  calculés (avant : tout son cube, presque 2 fois plus) : 2,1 → 1,6 ms par zone pour cette étape (une zone de grotte :
+  environ 8,5 → 8 ms). Sert aussi quand on creuse dans une grotte.
+- **Rien ne change, prouvé** : tests/workers_test.gd compare les surfaces reçues des fils à celles calculées par le jeu
+  (133 zones de grotte de 36 colonnes, tous les tableaux : points, normales, couleurs, coins sombres ; générations 20
+  et 28 aussi), puis dans un monde : les grottes viennent des fils (64 zones), leurs morceaux sont les mêmes que
+  calculés ici, et une zone de grotte changée par le joueur est faite ici, avec son changement. Coins sombres : même
+  empreinte de toutes les surfaces sur 411 zones de grotte, avant et après.
+- **Gain mesuré** (Radeon 610M, Performance) : en marchant, grottes 1,5 → 0,07 ms par image (étape la plus longue
+  7,7 → 1,5 ms), travail de fond 2,3 → 0,9 ms, tout le temps des scripts 3,0 → 1,6 ms par image ; en volant, grottes
+  0,83 → 0,15 ms ; à l'ouverture d'un monde 74 → 22 ms. Carte rapide (Équilibré) : scripts 3,35 → 1,9 ms par image en
+  marchant, grottes 1,5 → 0,07 ms. Les grottes autour sont prêtes plus tôt (en fin de trajet : 105 → 53 zones en
+  attente). Mémoire : + 5 Mo.
+- **Images par seconde inchangées sur la Radeon** (48 → 47, dans la marge d'une mesure à l'autre) : sur ce PC, c'est
+  la carte graphique qui limite (20 ms par image), pas les scripts. Le gain se verra là où le processeur limite
+  (processeur lent, Web) et laisse de la place aux prochains lots.
+- Partie annulée (aucun gain mesuré) : faire calculer les grottes par les fils aussi pendant que le terrain se
+  construit (même résultat à la mesure : retiré).
+- Non mesuré : Web (même code ; sans fils de calcul, rien ne change), qualité Équilibré sur la Radeon.
+
+Tests réussis : workers (étendu), surface_job, smooth_terrain, terrain_visuals, world_consistency, geste_terrain,
+herbe, coins_sombres, gravite, cliff_fall, custom_generation, loading_screen, loaded_edge, zones, world_save, mesure,
+optimisation, perf_guard, web_speed, menu_style, prototype, history_resume, licences ; tous les tests sur GitHub
+(Action Dev).
+À tester : marcher puis descendre dans une grotte ou une crevasse (entrée de grotte, galeries, coins sombres) : tout
+doit être là comme avant, sans trou ni morceau manquant ; creuser dans une grotte : comme avant.
 
 ## 0.0.8.94 — L'herbe se prépare plus vite
 Publiée. Génération inchangée (version 34). Chantier d'optimisation, temps 2 (sans sacrifice) : idée F2 (#305).

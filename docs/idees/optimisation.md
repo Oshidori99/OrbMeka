@@ -164,7 +164,7 @@ Sur la carte rapide il n'y a rien à gagner ici (déjà 60 ips). Ensemble (estim
 
 | Choix | N° | Idée | Coût mesuré | Gain espéré | Gain réel | Type | Risque | Modèle, effort |
 |---|---|---|---|---|---|---|---|---|
-| [x] | **F1** ★★★ | Grottes calculées par les fils de calcul, comme le reste du terrain | 1,5 ms par image en marchant ; file jamais vidée (105 zones en attente) ; à l'arrêt, 3 à 9 s pour finir | − 1,5 ms par image ; grottes et leurs ombres prêtes plus tôt | | pure | moyen : fils de calcul | Fable, élevé |
+| [x] | **F1** ★★★ | Grottes calculées par les fils de calcul, comme le reste du terrain | 1,5 ms par image en marchant ; file jamais vidée (105 zones en attente) ; à l'arrêt, 3 à 9 s pour finir | − 1,5 ms par image ; grottes et leurs ombres prêtes plus tôt | **0.0.8.95** (Radeon, Performance) : en marchant, grottes 1,5 → 0,07 ms par image, scripts 3,0 → 1,6 ms ; en vol 0,83 → 0,15 ; ouverture 74 → 22 ms ; carte rapide (Équilibré) : scripts 3,35 → 1,9 ms ; **− 1,4 ms par image** ; images par seconde inchangées sur la Radeon (la carte graphique limite) ; file en fin de trajet 105 → 53 ; 133 zones : identiques | pure (mêmes grottes au point près) | moyen : fils de calcul | Fable, élevé |
 | [x] | **F2** ★★★ | Herbe : ne plus tout recalculer pour chaque dalle | 0,67 ms par image en marchant (1,7 en vol) ; 0,5 à 0,86 s à l'ouverture d'un monde. En Beauté : 1,5 ms par image, 3,8 s à l'ouverture | 2 à 3 fois moins | **0.0.8.94** (Radeon, Performance) : en marchant 0,48 → 0,28 ms par image, en vol 1,32 → 0,74, ouverture 443 → 260 ms ; carte rapide (Équilibré) : 0,65 → 0,37 ms, ouverture 837 → 486 ms ; **1,7 fois moins** (montagnes et lacs : les questions restent à poser colonne par colonne) ; 1,5 million de carrés d'herbe : identiques | pure (même herbe au brin près) | moyen | Fable, élevé |
 | [ ] | **F3** ★★ | Listes de la graine (cailloux, rochers, arbres, plantes) gardées au lieu d'être recalculées | 0,2 ms par image ; 0,3 s à l'ouverture (1,2 s en Beauté) | 2 fois moins | | pure | faible | Fable, moyen |
 | [ ] | **F9** ★ | Arbres : formes de collision partagées | jusqu'à 7 ms d'un coup ; 0,2 s à l'ouverture (0,35 s en Beauté) | 2 fois moins | | pure | faible | Fable, moyen |
@@ -483,6 +483,21 @@ calculés (`distance_to`), même hors de la boule (à vérifier : 48 % pour rien
 copie du terrain connaît déjà les grottes), repris par le fil principal comme une colonne, valable seulement si rien
 n'a été creusé autour (`zone_column_changed`), annulé si la zone sort de la liste, sans 3e fil (mesuré en 0.0.8.13 :
 3 fils plus lents que 2) ; le calcul sur le fil principal reste pour les tests sans fenêtre. Lancer `workers_test`.
+
+**Fait en 0.0.8.95 (#306).** Mesuré d'abord (sans fenêtre, 411 zones de grotte) : une zone = 8,3 ms, dont 4,4 pour les
+coins sombres (préparation 1,9, sommes 1,4, sommets 1,0), sous-cellules 1,7, boules 0,7, faces 0,8, hauteurs 0,5.
+(b) `terrain_workers.gd` : travail « grotte » = les zones de grotte d'une colonne, toutes d'un coup (`add_caves`,
+`cancel_caves`, `caves_first` sous terre ; ordre : colonnes, grottes, lointain) ; `world.gd` `_caves_by_workers()` :
+une surface reçue montée par image, zone en tête faite ici si la colonne est changée (`zone_column_changed`) ou attend
+plus de `WORKER_PATIENCE_MSEC`, envoi des prochaines colonnes (2 par fil prêt, parmi les 16 premières zones de la
+file) ; `_update_caves()` retire ce qui n'est plus voulu. Sans fil de calcul : `_cave_step()`, le calcul d'avant.
+(a) `_occlusion_prepare()` : points hors de la boule sautés (marge de 0,05 point : au-delà, la valeur est 1 et ne
+changeait rien) : 2,1 → 1,6 ms. Preuve : `tests/workers_test.gd` (133 zones, tous les tableaux), empreinte de 411
+zones pour (a). Annulé : envoyer les grottes aux fils pendant que la file du terrain n'est pas vide (aucun gain
+mesuré : en marchant, la file du terrain est vide presque à chaque image). Vu en passant : au bord d'un lac bas
+(joueur sous − 2 m), le jeu se croit « sous terre » et demande 81 colonnes de grottes au lieu de 25 (c'est ce qui
+reste dans la file en fin de trajet) ; pas touché (changerait ce qui est affiché). Pistes restantes : les sommes des
+coins sombres sur toute la grille (1,4 ms par zone), dans les fils désormais.
 
 **F2 — Herbe.** `world.gd` `_rebuild_lawn_tile()` → `terrain_materials.gd` `lawn_points()` puis `grass_instance()` : pour
 une dalle de 8 × 8 m, 256 points ; pour chacun : sable, désert, boue, aiguilles, hauteur du sol, creusé ou non
