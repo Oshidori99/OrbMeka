@@ -1,4 +1,6 @@
 extends SceneTree
+# 0.0.8.115 (#315) : sans dossier donné, ses fichiers vont dans res://.godot/essais/ (tools/essais.gd), jamais dans user://.
+const Essais = preload("res://tools/essais.gd")
 # 0.0.8.59 (lot X2) : les animations des personnages (Blender → character_animations.gd), vues de côté dans le jeu :
 # marcher, courir, se baisser, enjamber, tenir un outil, frapper, prendre dans le sac, tailler (O + F).
 # Fenêtre hors écran, petite, sans clavier ni souris (jamais capturée) :
@@ -35,7 +37,7 @@ func shot(folder: String, name: String) -> void:
 
 func _run() -> void:
 	var args := OS.get_cmdline_user_args()
-	var folder: String = args[0] if args.size() > 0 else OS.get_user_data_dir()
+	var folder: String = args[0] if args.size() > 0 else Essais.captures()
 	w = load("res://scenes/world.tscn").instantiate()
 	root.add_child(w)
 	await frames(120)

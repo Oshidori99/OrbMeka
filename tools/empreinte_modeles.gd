@@ -1,4 +1,6 @@
 extends SceneTree
+# 0.0.8.115 (#315) : sans dossier donné, ses fichiers vont dans res://.godot/essais/ (tools/essais.gd), jamais dans user://.
+const Essais = preload("res://tools/essais.gd")
 # 0.0.8.91 (chantier d'optimisation) : empreinte de tous les modèles que le jeu fabrique (arbres, morceaux coupés,
 # rochers, outils, têtes de pierre, feu, armes, icônes), pour prouver qu'un changement du code ne change aucune forme.
 # Sans fenêtre, deux usages :
@@ -32,7 +34,7 @@ func _init() -> void:
 	_icons()
 	var path := OS.get_environment("SORTIE")
 	if path.is_empty():
-		path = "user://empreinte_modeles.bin"
+		path = Essais.garder("empreintes").path_join("empreinte_modeles.bin")
 	var file := FileAccess.open(path, FileAccess.WRITE)
 	file.store_var(found)
 	file.close()

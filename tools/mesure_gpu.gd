@@ -8,6 +8,7 @@ extends SceneTree
 # échelle du rendu 3D (défaut 2). Une grande fenêtre grossit les coûts par point d'écran (la carte du PC est très rapide).
 const Generation = preload("res://scripts/world_generation.gd")
 const UserSettings = preload("res://scripts/user_settings.gd")
+const Essais = preload("res://tools/essais.gd")
 const Diagnostic = preload("res://scripts/diagnostic.gd")
 
 var frames := 120
@@ -112,7 +113,8 @@ func _run() -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	frames = int(OS.get_environment("IMAGES")) if not OS.get_environment("IMAGES").is_empty() else 120
 	var compat := RenderingServer.get_current_rendering_method() == "gl_compatibility"
-	var fixture := "user://mesure-gpu-%d.json" % Time.get_ticks_usec()
+	# 0.0.8.115 (#315) : ses fichiers d'essai dans res://.godot/essais/mesure-gpu/ (tools/essais.gd), effacés à la fin.
+	var fixture := Essais.dossier("mesure-gpu").path_join("essai.json")
 	var app: Control = load("res://scenes/main.tscn").instantiate()
 	app.settings = UserSettings.new(fixture)
 	# Mesure : jamais le message « qualité conseillée » (il met le jeu en pause sur un PC lent).
@@ -145,4 +147,5 @@ func _run() -> void:
 	app.return_to_worlds()
 	for wait in range(5):
 		await process_frame
+	Essais.effacer("mesure-gpu")
 	quit(0)

@@ -9,6 +9,7 @@ extends SceneTree
 # chaque mémoire du monde et du terrain (dictionnaires et listes), pour voir ce qui grossit sans jamais être libéré.
 const Generation = preload("res://scripts/world_generation.gd")
 const UserSettings = preload("res://scripts/user_settings.gd")
+const Essais = preload("res://tools/essais.gd")
 
 func _initialize() -> void:
 	# 0.0.8.14 : jamais la souris de l'utilisateur capturée (un monde ouvert la capture) : rendue libre à chaque image.
@@ -47,7 +48,8 @@ func _sample(label: String, world: Node3D, start: int) -> void:
 		world.built_columns.size(), world.far_tiles.size(), world.far_surveys.size()] + " ; joueur %s, vue %s" % [str(Vector2i(world.player.global_position.x, world.player.global_position.z)), str(world.view_center)])
 
 func _run() -> void:
-	var fixture := "user://mesure-memoire-%d.json" % Time.get_ticks_usec()
+	# 0.0.8.115 (#315) : ses fichiers d'essai dans res://.godot/essais/mesure-memoire/ (tools/essais.gd), effacés à la fin.
+	var fixture := Essais.dossier("mesure-memoire").path_join("essai.json")
 	var app: Control = load("res://scenes/main.tscn").instantiate()
 	app.settings = UserSettings.new(fixture)
 	# Mesure : jamais le message « qualité conseillée » (il met le jeu en pause sur un PC lent).
@@ -103,4 +105,5 @@ func _run() -> void:
 	for wait in range(10):
 		await process_frame
 	report("apres_retour_accueil", "Godot %.1f Mo, vidéo %.1f Mo, objets %d, orphelins %d" % [_mo(Performance.MEMORY_STATIC), _mo(Performance.RENDER_VIDEO_MEM_USED), Performance.get_monitor(Performance.OBJECT_COUNT), Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)])
+	Essais.effacer("mesure-memoire")
 	quit(0)

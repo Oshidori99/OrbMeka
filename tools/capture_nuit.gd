@@ -1,4 +1,6 @@
 extends SceneTree
+# 0.0.8.115 (#315) : sans dossier donné, ses fichiers vont dans res://.godot/essais/ (tools/essais.gd), jamais dans user://.
+const Essais = preload("res://tools/essais.gd")
 # 0.0.8.43 : captures de la nuit (pleine lune, nouvelle lune) et du jour, regard vers la lune. Fenêtre hors écran, sans
 # clavier ni souris :
 #   & '<Godot console>' --path . --position 20000,20000 --resolution 640x360 --script res://tools/capture_nuit.gd -- <dossier>
@@ -32,7 +34,7 @@ func shot(world: Node3D, folder: String, name: String, minutes: float, day: int,
 	print("CAPTURE ", name, " lune ", DayNight.moon_name(DayNight.moon_phase(day, minutes, 28)))
 
 func _run() -> void:
-	var folder: String = OS.get_cmdline_user_args()[0] if not OS.get_cmdline_user_args().is_empty() else OS.get_user_data_dir()
+	var folder: String = OS.get_cmdline_user_args()[0] if not OS.get_cmdline_user_args().is_empty() else Essais.captures()
 	var world: Node3D = load("res://scenes/world.tscn").instantiate()
 	root.add_child(world)
 	await frames(120)

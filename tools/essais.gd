@@ -1,0 +1,41 @@
+extends RefCounted
+# 0.0.8.115 (#315, demande de l'utilisateur : « fichiers bien rangés ») : un seul dossier pour tous les fichiers d'essai
+# des outils de tools/ : res://.godot/essais/ (cache de Godot, ignoré par Git, jamais dans les sauvegardes du joueur).
+# Avant : réglages, index et mondes d'essai à la racine de user://, jamais effacés (114 restes le 10.12).
+# - dossier(nom) : res://.godot/essais/<nom>/, vidé d'abord (restes d'un outil arrêté sur une erreur), puis créé ;
+# - effacer(nom) : l'efface à la fin de l'outil (tools/mesurer.ps1 efface aussi celui de mesure_tout une fois Godot fermé) ;
+# - garder(nom) : res://.godot/essais/<nom>/ sans le vider (empreintes « avant » et « après » à comparer) ;
+# - captures() : dossier des images d'un outil de capture lancé sans dossier (gardées : on veut les regarder).
+const ROOT := "res://.godot/essais"
+
+static func dossier(nom: String) -> String:
+	effacer(nom)
+	var path := ROOT.path_join(nom)
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(path))
+	return path
+
+static func effacer(nom: String) -> void:
+	if nom.is_empty() or nom.contains("..") or nom.contains("/") or nom.contains("\\"):
+		return
+	_remove_folder(ROOT.path_join(nom))
+
+static func garder(nom: String) -> String:
+	var path := ROOT.path_join(nom)
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(path))
+	return path
+
+static func captures() -> String:
+	return ProjectSettings.globalize_path(garder("captures"))
+
+# Efface un dossier et son contenu, seulement sous res://.godot/essais/ (jamais ailleurs).
+static func _remove_folder(path: String) -> void:
+	if not path.begins_with(ROOT + "/"):
+		return
+	var dir := DirAccess.open(path)
+	if dir == null:
+		return
+	for name in dir.get_files():
+		dir.remove(name)
+	for name in dir.get_directories():
+		_remove_folder(path.path_join(name))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))

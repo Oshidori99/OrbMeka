@@ -7,6 +7,7 @@ extends SceneTree
 # Imprime des lignes « MESURE clé = valeur » : durée de chaque étape, images lentes, temps par tâche du monde.
 const Generation = preload("res://scripts/world_generation.gd")
 const UserSettings = preload("res://scripts/user_settings.gd")
+const Essais = preload("res://tools/essais.gd")
 
 func _initialize() -> void:
 	# 0.0.8.14 : jamais la souris de l'utilisateur capturée (un monde ouvert la capture) : rendue libre à chaque image.
@@ -24,7 +25,8 @@ func report(key: String, value: Variant) -> void:
 	print("MESURE %s = %s" % [key, str(value)])
 
 func _run() -> void:
-	var fixture := "user://mesure-ouverture-%d.json" % Time.get_ticks_usec()
+	# 0.0.8.115 (#315) : ses fichiers d'essai dans res://.godot/essais/mesure-ouverture/ (tools/essais.gd), effacés à la fin.
+	var fixture := Essais.dossier("mesure-ouverture").path_join("essai.json")
 	var app: Control = load("res://scenes/main.tscn").instantiate()
 	app.settings = UserSettings.new(fixture)
 	# Mesure : jamais le message « qualité conseillée » (il met le jeu en pause sur un PC lent).
@@ -49,6 +51,7 @@ func _run() -> void:
 	report("compatibilite", RenderingServer.get_current_rendering_method())
 	for round in range(times):
 		await _open_once(app, item.id, "ouverture%d" % (round + 1))
+	Essais.effacer("mesure-ouverture")
 	quit(0)
 
 func _open_once(app: Control, id: String, prefix: String) -> void:

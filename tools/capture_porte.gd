@@ -1,4 +1,6 @@
 extends SceneTree
+# 0.0.8.115 (#315) : sans dossier donné, ses fichiers vont dans res://.godot/essais/ (tools/essais.gd), jamais dans user://.
+const Essais = preload("res://tools/essais.gd")
 # 0.0.8.87 : ce que porte le personnage, avec un vrai inventaire (celui d'un joueur.json, ou un inventaire d'essai) :
 # l'objet choisi en main, les sacs et ce qu'ils contiennent ; vu à la première personne, de dos et de face.
 # Fenêtre hors écran, sans clavier ni souris (jamais capturée) :
@@ -32,7 +34,7 @@ func shot(folder: String, name: String) -> void:
 
 func _run() -> void:
 	var args := OS.get_cmdline_user_args()
-	var folder: String = args[0] if args.size() > 0 else OS.get_user_data_dir()
+	var folder: String = args[0] if args.size() > 0 else Essais.captures()
 	var saved: String = args[1] if args.size() > 1 else ""
 	w = load("res://scenes/world.tscn").instantiate()
 	root.add_child(w)

@@ -23,6 +23,7 @@ extends SceneTree
 # mesure_memoire, mesure_coupe, mesure_physique) restent pour creuser un point précis.
 const Generation = preload("res://scripts/world_generation.gd")
 const UserSettings = preload("res://scripts/user_settings.gd")
+const Essais = preload("res://tools/essais.gd")
 const Diagnostic = preload("res://scripts/diagnostic.gd")
 const TreeParts = preload("res://scripts/tree_parts.gd")
 const Trees = preload("res://scripts/trees.gd")
@@ -385,7 +386,8 @@ func _home() -> void:
 	report("accueil.scene_lue_ms", (Time.get_ticks_usec() - start) / 1000.0)
 	var made := Time.get_ticks_usec()
 	# Réglages et mondes à part (jamais ceux du joueur) ; effacés à la fin.
-	fixture = "user://mesure-tout-%d.json" % Time.get_ticks_usec()
+	# 0.0.8.115 (#315) : ses fichiers d'essai dans res://.godot/essais/mesure-tout/ (tools/essais.gd), effacés à la fin.
+	fixture = Essais.dossier("mesure-tout").path_join("essai.json")
 	app = scene.instantiate()
 	app.settings = UserSettings.new(fixture)
 	# Jamais le message « qualité conseillée » (il met le jeu en pause sur un PC lent).
@@ -1026,27 +1028,7 @@ func _finish() -> void:
 	flush()
 	quit(0)
 
-# Les fichiers de cette mesure dans user:// (réglages, index et dossier des mondes), et seulement eux.
+# Les fichiers de cette mesure (res://.godot/essais/mesure-tout/), et seulement eux.
 func _clean() -> void:
-	if fixture.is_empty():
-		return
-	var base := fixture.get_file().get_basename()
-	var dir := DirAccess.open("user://")
-	if dir == null or not base.begins_with("mesure-tout-"):
-		return
-	for name in dir.get_files():
-		if name.begins_with(base):
-			dir.remove(name)
-	for name in dir.get_directories():
-		if name.begins_with(base):
-			_remove_folder("user://".path_join(name))
-
-func _remove_folder(path: String) -> void:
-	var dir := DirAccess.open(path)
-	if dir == null:
-		return
-	for name in dir.get_files():
-		dir.remove(name)
-	for name in dir.get_directories():
-		_remove_folder(path.path_join(name))
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	if not fixture.is_empty():
+		Essais.effacer("mesure-tout")
