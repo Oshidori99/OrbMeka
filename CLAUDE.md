@@ -12,7 +12,7 @@ Suivi du travail : GitHub Project https://github.com/users/Oshidori99/projects/1
   une moins bonne idée qu'une autre, le dire d'abord (« attention, je pense que… ») avec l'alternative, puis attendre.
   Le choix final revient toujours à l'utilisateur.
 - **Ne jamais commencer le travail avant « vas-y »** : d'abord un plan court, puis attendre que l'utilisateur dise « vas-y ».
-- **Format des plans** : regroupés **par effort**, un titre par niveau (Effort max, Effort élevé, Effort moyen,
+- **Format des plans** : regroupés **par effort**, un titre par niveau (Effort max, Effort extra, Effort élevé, Effort moyen,
   Effort faible), et sous chaque titre ses tâches et ses versions ; les points à éclaircir à la fin. Jamais une simple
   liste de versions avec l'effort en note : l'utilisateur règle l'effort de Claude avant chaque lot et enchaîne les tâches
   du même effort.
@@ -57,7 +57,7 @@ Suivi du travail : GitHub Project https://github.com/users/Oshidori99/projects/1
 
 ## Structure
 - scenes/ : main.tscn (menus), world.tscn (partie). scripts/ : code. tests/ : tests sans fenêtre.
-- Garder les .gd.uid avec leurs scripts. Ne pas toucher à .godot/ (cache) ni au contenu existant des archives (dossier voisin « ..\Archives OrbMeka », hors du dépôt).
+- Garder les .gd.uid avec leurs scripts. Ne pas toucher à .godot/ (cache). L'ancien dossier « Archives OrbMeka » est devenu « ..\Blender » (11.12).
   Plus de nouvelle archive par série : chaque tag et sa Release gardent la version (code source et exports). Les fichiers Blender (.blend, hors du dépôt, dans « ..\Blender » : personnages, arbres_detail et plantes) sont sauvegardés par
   l'utilisateur lui-même.
 - Données joueur dans user://, jamais dans les sources :
@@ -108,7 +108,7 @@ Les tests juridiques (licences, aucun autre jeu cité) passent **toujours**, mê
 arrête tout au-delà de 90 % et coupe un test qui dépasse 2 Go. 6 tests à la fois par défaut, réduits à 3 au-delà
 de 75 % de mémoire ou de 85 % de processeur (jamais d'arrêt à cause du processeur). Ne jamais lancer de tests depuis deux sessions à la fois ;
 utiliser -Jobs 2 si le PC est en mode économie d'énergie ou si d'autres gros programmes tournent (Blender, éditeur Godot).
-Godot console : C:\Users\Dev\Desktop\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe
+Godot console : C:\Users\Dev\Desktop\Godot_v4.7.2-stable_win64_console.exe
 Un seul test : `& '<Godot console>' --headless --path . --script res://tests/<nom>_test.gd`.
 Ce qui ne peut être vérifié qu'en jouant (aspect, souris) est signalé comme « à tester manuellement ».
 Fenêtre du jeu ouverte par Claude (captures, mesures) : **la plus discrète possible** : petite (480 × 270), sans bord,

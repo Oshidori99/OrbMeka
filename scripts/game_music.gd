@@ -17,6 +17,12 @@ const FADE_IN := 1.5
 const PAUSE := Vector2(60.0, 120.0)
 const FIRST_WAIT := 8.0
 const CHANGE_WAIT := 4.0
+# 0.0.8.112 (#318, demande de l'utilisateur) : la musique selon le lieu, le jour (pinède, feuillus, près de l'eau ; la
+# grotte et la nuit passent avant, world.gd music_moment). Entre ces moments calmes du jour, pas de coupure : le morceau
+# en cours va jusqu'au bout, le nouveau lieu choisit seulement le prochain (après le silence). Un lieu sans morceau
+# (fichier absent) joue la musique du jour : le code peut arriver avant les morceaux.
+const PLACES := ["jour", "pinede", "feuillus", "eau"]
+const PLACE_FALLBACK := "jour"
 
 var wanted := ""
 var looping := false
@@ -59,17 +65,21 @@ func _ready() -> void:
 
 # Demande ce morceau (« » : plus de musique). loop : en boucle (l'accueil) ; sinon un morceau, puis un silence.
 func ask(track: String, loop: bool = false) -> void:
+	if track in PLACES and not has(track):
+		track = PLACE_FALLBACK
 	if track != "" and not has(track):
 		track = ""
 	if track == wanted and loop == looping:
 		return
 	var was_looping := looping
+	var calm := gentle(wanted, track) and not loop
 	wanted = track
 	looping = loop
 	if loop:
 		_pause = 0.0
-	elif was_looping or playing == "":
-		# En entrant en partie, ou pendant un silence : le morceau du moment arrive bientôt.
+	elif was_looping or (playing == "" and not calm):
+		# En entrant en partie, ou pendant un silence : le morceau du moment arrive bientôt (un autre lieu du jour :
+		# le silence va jusqu'au bout).
 		_pause = minf(_pause, FIRST_WAIT) if not was_looping else FIRST_WAIT
 
 func _stream(track: String) -> AudioStream:
@@ -81,6 +91,10 @@ func _stream(track: String) -> AudioStream:
 # ils se relaient, l'un après l'autre, à chaque fois que la musique de ce moment reprend.
 var last_file := ""
 var _turns := {}
+
+# Passer de l'un à l'autre sans couper (deux lieux du jour).
+static func gentle(from: String, to: String) -> bool:
+	return from in PLACES and to in PLACES
 
 static func pieces(track: String) -> Array:
 	var made := []
@@ -130,8 +144,9 @@ func _process(delta: float) -> void:
 		if gain <= 0.0 and goal <= 0.0 and player.playing:
 			player.stop()
 	var current: AudioStreamPlayer = _players[_active]
-	if playing != "" and playing == wanted:
-		# Le morceau du moment joue. Fini (pas en boucle) : un silence avant de reprendre.
+	if playing != "" and (playing == wanted or (not looping and gentle(playing, wanted))):
+		# Le morceau du moment joue (ou celui d'un autre lieu du jour : il va jusqu'au bout). Fini (pas en boucle) : un
+		# silence avant de reprendre, avec le morceau du moment.
 		current.set_meta("wanted", 1.0)
 		if not looping and not current.playing:
 			playing = ""

@@ -1,6 +1,19 @@
-# OrbMeka™ — prototype 0.0.8.111
+# OrbMeka™ — prototype 0.0.8.112
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
+
+## 0.0.8.112 — Musique selon le lieu
+Publiée. Génération inchangée (version 34). Issue #318 (demande de l'utilisateur) ; le code arrive avant les morceaux.
+- **Le jour, la musique du lieu** : près de l'eau (rivière à 16 m de sa rive, lac à 16 m), dans une pinède, dans une forêt
+  de feuillus (vergers compris), sinon le jour. Priorité : grotte > nuit > eau > forêt > jour. Lieu revu toutes les 2 s
+  (quelques lectures par zone, léger aussi sur le Web), et il doit durer 5 s.
+- **Pas de coupure** entre deux lieux du jour : le morceau en cours va au bout, le silence aussi ; le nouveau lieu choisit
+  seulement le morceau suivant. Nuit et grotte : fondu comme avant.
+- **Repli** : un lieu sans morceau (pinede.ogg, feuillus.ogg, eau.ogg) joue la musique du jour. Aucun morceau de lieu
+  pour l'instant : le fichier fourni pour la pinède était le même morceau que jour_2.ogg (non ajouté).
+- Conversion : tools/sons/convertir_musiques.py accepte une liste de morceaux à refaire (4e argument), pinède prête.
+- Tests réussis en local : musique (lieux, priorité, repli, pas de coupure), sons, history_resume, menu ; juridiques.
+- À tester : rien d'audible tant que les morceaux de lieu manquent (on entend le jour) ; la nuit et la grotte comme avant.
 
 ## 0.0.8.111 — Ultra rapide et ombres du terrain
 Publiée. Génération inchangée (version 34). Demandes de l'utilisateur (il regrettait les ombres du terrain d'avant 0.0.8.11).
