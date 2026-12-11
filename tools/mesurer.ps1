@@ -27,7 +27,7 @@ param(
  [switch]$MemeSiLeJeuTourne,
  # Essai : un autre niveau d'« Ombre sous terre » que celui de la qualité (vide : celui de la qualité).
  [ValidateSet('','simple','soft','terrain','soft_shadows')][string]$OmbreSousTerre = '',
- [string]$Godot = 'C:\Users\Dev\Desktop\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64.exe'
+ [string]$Godot = 'C:\Users\Dev\Desktop\Godot_v4.7.2-stable_win64.exe'
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
