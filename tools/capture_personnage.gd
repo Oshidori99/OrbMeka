@@ -1,4 +1,6 @@
 extends SceneTree
+# 0.0.8.115 (#315) : sans dossier donné, ses fichiers vont dans res://.godot/essais/ (tools/essais.gd), jamais dans user://.
+const Essais = preload("res://tools/essais.gd")
 # 0.0.8.54 (lot C1, #224, #225, #230) : le personnage vu de dos et de face (squelette, character_rig.gd) : un outil en
 # main, un geste (frapper), la marche. Fenêtre hors écran, sans clavier ni souris (jamais capturée) :
 #   & '<Godot console>' --path . --position 20000,20000 --resolution 960x540 --script res://tools/capture_personnage.gd -- <dossier> [objet] [personnage]
@@ -34,7 +36,7 @@ func walk(seconds: float, speed: float) -> void:
 
 func _run() -> void:
 	var args := OS.get_cmdline_user_args()
-	var folder: String = args[0] if args.size() > 0 else OS.get_user_data_dir()
+	var folder: String = args[0] if args.size() > 0 else Essais.captures()
 	var held: String = args[1] if args.size() > 1 else "hache_pierre"
 	w = load("res://scenes/world.tscn").instantiate()
 	root.add_child(w)

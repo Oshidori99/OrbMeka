@@ -178,6 +178,10 @@ try {
   $temporaryRoot = [System.IO.Path]::GetFullPath($env:TEMP).TrimEnd('\')+'\'
   if ($resolved.StartsWith($temporaryRoot,[System.StringComparison]::OrdinalIgnoreCase)) { Remove-Item -LiteralPath $resolved -Recurse -Force -ErrorAction SilentlyContinue }
  }
+ # 0.0.8.115 (#315) : le monde d'essai de la mesure (res://.godot/essais/mesure-tout, tools/essais.gd), effacé même si
+ # Godot s'est arrêté sur une erreur ou a été coupé. Seulement ce dossier, jamais les sauvegardes du joueur.
+ $trial = Join-Path $root '.godot\essais\mesure-tout'
+ if (Test-Path -LiteralPath $trial) { Remove-Item -LiteralPath $trial -Recurse -Force -ErrorAction SilentlyContinue }
  if ($locked) { $mutex.ReleaseMutex() }
  $mutex.Dispose()
 }

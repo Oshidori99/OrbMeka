@@ -1,4 +1,6 @@
 extends SceneTree
+# 0.0.8.115 (#315) : sans dossier donné, ses fichiers vont dans res://.godot/essais/ (tools/essais.gd), jamais dans user://.
+const Essais = preload("res://tools/essais.gd")
 # 0.0.8.51 (lot Ombres) : mêmes scènes avant et après les changements d'ombres, avec captures et mesures :
 # - nuit_feu : nouvelle lune, un feu de camp allumé entre deux arbres, du bois au sol, une torche en main ;
 # - galerie : une salle creusée à 6 m sous terre, un pilier au milieu, des cailloux et du bois au sol, une torche en main ;
@@ -83,7 +85,7 @@ func drop(item: Dictionary, at: Vector3) -> void:
 
 func _run() -> void:
 	var args := OS.get_cmdline_user_args()
-	var folder: String = args[0] if args.size() > 0 else OS.get_user_data_dir()
+	var folder: String = args[0] if args.size() > 0 else Essais.captures()
 	var tag: String = args[1] if args.size() > 1 else "essai"
 	w = load("res://scenes/world.tscn").instantiate()
 	root.add_child(w)

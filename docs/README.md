@@ -1,6 +1,21 @@
-# OrbMeka™ — prototype 0.0.8.114
+# OrbMeka™ — prototype 0.0.8.115
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
+
+## 0.0.8.115 — Essais des outils rangés
+Publiée. Génération inchangée (version 34). Issue #315 (demande de l'utilisateur : « fichiers bien rangés »).
+- **Un seul dossier d'essai** : res://.godot/essais/<outil>/ (tools/essais.gd ; ignoré par Git, hors des sauvegardes).
+  Avant, les mesures posaient réglages, index et mondes d'essai à la racine de user:// sans les effacer.
+- **Mesures** (mesure_gpu, mesure_memoire, mesure_ouverture, mesure_tout) : dossier vidé au départ (restes d'un arrêt sur
+  erreur) et effacé à la fin ; tools/mesurer.ps1 efface aussi celui de mesure_tout une fois Godot fermé, même coupé.
+- **Captures** lancées sans dossier : res://.godot/essais/captures/ (avant : la racine de user://).
+  **Empreintes** (empreinte_modeles, empreinte_poses) : res://.godot/essais/empreintes/ (gardées pour comparer).
+- Vraies sauvegardes du joueur jamais touchées (worlds.json, mondes/, parametres/, mondes-securises/…).
+- Tests réussis en local : outils_ranges (nouveau : aucun outil ni test n'écrit à la racine de user://, dossier
+  d'essai vidé puis effacé, rien hors de son dossier), history_resume ; juridiques ; tous les outils modifiés se
+  chargent sans erreur ; mesure_ouverture lancée : racine de user:// inchangée, son dossier effacé.
+- À tester : rien en jouant ; après une mesure (tools/mesurer.ps1), le dossier des sauvegardes ne reçoit plus de
+  fichier « mesure-… ».
 
 ## 0.0.8.114 — Rochers sans carré
 Publiée. Génération inchangée (version 34). Demande de l'utilisateur.

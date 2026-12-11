@@ -1,4 +1,6 @@
 extends SceneTree
+# 0.0.8.115 (#315) : sans dossier donné, ses fichiers vont dans res://.godot/essais/ (tools/essais.gd), jamais dans user://.
+const Essais = preload("res://tools/essais.gd")
 # 0.0.8.53 (lot C1) : les modèles faits dans Blender, vus de près dans le jeu : feux de camp (éteint, allumé), torches
 # (éteinte, allumée, forte), archet à feu, posés au sol en plein jour ; puis la même chose la nuit ; puis une torche en
 # main. Fenêtre hors écran, sans clavier ni souris (jamais capturée) :
@@ -30,7 +32,7 @@ func shot(folder: String, name: String) -> void:
 	print("CAPTURE ", name)
 
 func _run() -> void:
-	var folder: String = OS.get_cmdline_user_args()[0] if not OS.get_cmdline_user_args().is_empty() else OS.get_user_data_dir()
+	var folder: String = OS.get_cmdline_user_args()[0] if not OS.get_cmdline_user_args().is_empty() else Essais.captures()
 	w = load("res://scenes/world.tscn").instantiate()
 	root.add_child(w)
 	await frames(120)
