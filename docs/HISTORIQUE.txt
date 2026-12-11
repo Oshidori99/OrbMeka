@@ -3,6 +3,10 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Optimisation » (0.0.8.90 et suivantes) ===
 
+0.0.8.112 — Musique selon le lieu : le jour, musique de l'eau, de la pinède ou des feuillus selon où l'on est (grotte > nuit > eau > forêt > jour), sans coupure à la lisière ; musique du jour tant que ces morceaux manquent
+Génération du terrain : version 34 · Menus : version 17.
+Issue #318, demande de l'utilisateur.
+
 0.0.8.111 — Ultra rapide et ombres du terrain : nouvelle qualité Ultra rapide (sous Performance, pour les PC les plus faibles) ; réglage « Ombre sous terre » en 4 niveaux (Simple, Douce, Ombres du terrain, Ombres douces) réglé par la qualité ; le terrain refait de l'ombre au soleil dès Équilibré ; ombres « Très loin » (96 m) en Magnifique
 Génération du terrain : version 34 · Menus : version 17.
 Demandes de l'utilisateur ; tous les tests lancés sur GitHub ([tests]).

@@ -1,6 +1,8 @@
 # OrbMeka 0.0.8.71 : convertit les musiques téléchargées (CC0, voir assets/sounds/CREDITS.txt) en OGG Vorbis stéréo,
 # au même niveau sonore, légères (environ 80 kbit/s : 4 Mo au plus pour les quatre).
-# Usage : py -I tools/sons/convertir_musiques.py <dossier des téléchargements> <dossier de sortie> [qualité]
+# Usage : py -I tools/sons/convertir_musiques.py <dossier des téléchargements> <dossier de sortie> [qualité] [noms]
+# 0.0.8.112 : [noms] (ex. « pinede » ou « pinede,eau ») ne refait que ces morceaux (les sources d'avant ne sont plus
+# forcément là). Les morceaux faits par l'auteur sont dans « ..\sources a implementer » (nom du fichier ci-dessous).
 # Sources, chacune dans son dossier : mus_accueil/a_small_fire_will_do.wav, mus_jour/meadow_thoughts.ogg,
 # mus_nuit/x/Forest Whisper.wav, mus_grotte/lonely_echoes_loop.flac, mus_deepai/audio.mp3. Modules : numpy, scipy, soundfile.
 import os
@@ -13,6 +15,7 @@ from scipy.signal import resample_poly
 
 SOURCE, OUT = sys.argv[1], sys.argv[2]
 QUALITY = float(sys.argv[3]) if len(sys.argv) > 3 else 0.7
+ONLY = sys.argv[4].split(",") if len(sys.argv) > 4 else []
 RATE = 44100
 LEVEL = 0.075
 os.makedirs(OUT, exist_ok=True)
@@ -24,9 +27,13 @@ TRACKS = {
     "grotte": ("mus_grotte/lonely_echoes_loop.flac", False, 2.5),
     # 0.0.8.73 : deuxième morceau du jour, fourni par l'auteur du jeu (généré avec DeepAI).
     "jour_2": ("mus_deepai/audio.mp3", False, 2.5),
+    # 0.0.8.112 (#318) : musique de la pinède, fournie par l'auteur du jeu (DeepAI).
+    "pinede": ("pinede 1 audio.mp3", False, 2.5),
 }
 total = 0
 for name, (path, loop, fade_out) in TRACKS.items():
+    if ONLY and name not in ONLY:
+        continue
     data, rate = sf.read(os.path.join(SOURCE, path), always_2d=True)
     if data.shape[1] == 1:
         data = np.repeat(data, 2, axis=1)

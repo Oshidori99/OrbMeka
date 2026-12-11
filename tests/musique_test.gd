@@ -5,6 +5,8 @@ extends SceneTree
 # - quand le moment change, le morceau s'éteint en douceur et celui du moment arrive peu après ;
 # - le moment de la partie : grotte (peu de ciel visible), sinon jour ou nuit, seulement s'il dure ;
 # - les menus demandent « accueil », la partie demande son moment ; de retour aux menus : « accueil ».
+# 0.0.8.112 (#318) : le jour, la musique du lieu (eau, pinède, feuillus) ; priorité grotte > nuit > eau > forêt > jour ;
+# entre deux lieux du jour, pas de coupure (le morceau va au bout, le silence aussi) ; lieu sans morceau : le jour.
 const GameMusic = preload("res://scripts/game_music.gd")
 const GameSounds = preload("res://scripts/game_sounds.gd")
 const DayNight = preload("res://scripts/day_night.gd")
@@ -94,6 +96,27 @@ func _run() -> void:
 	check(music._pause <= GameMusic.FIRST_WAIT, "a new moment during a silence: its music comes soon")
 	advance(music, GameMusic.FIRST_WAIT + 0.5)
 	check(music.playing == "grotte", "the cave music")
+	# 0.0.8.112 : un lieu sans morceau joue le jour ; entre deux lieux du jour, pas de coupure.
+	music.ask("jour")
+	advance(music, GameMusic.FADE_OUT + GameMusic.CHANGE_WAIT + 0.5)
+	var places_ok := true
+	for place: String in ["pinede", "feuillus", "eau"]:
+		if not GameMusic.has(place):
+			music.ask(place)
+			places_ok = places_ok and music.wanted == "jour"
+	check(music.playing == "jour" and places_ok, "a place without its piece: the day music")
+	check(GameMusic.gentle("jour", "pinede") and GameMusic.gentle("eau", "feuillus") and not GameMusic.gentle("jour", "nuit") and not GameMusic.gentle("pinede", "grotte"), "day places change gently, night and cave do not")
+	var playing_gain: float = music._players[music._active].get_meta("gain")
+	music.wanted = "eau"
+	advance(music, GameMusic.FADE_OUT + GameMusic.CHANGE_WAIT + 2.0)
+	check(music.playing == "jour" and music._players[music._active].playing and float(music._players[music._active].get_meta("gain")) >= playing_gain, "another day place: the piece goes on, no cut at the edge of a forest")
+	music._players[music._active].stop()
+	advance(music, 0.2)
+	check(music.playing == "" and music._pause >= GameMusic.PAUSE.x - 0.5, "then the usual silence")
+	music.ask("jour")
+	check(music._pause >= GameMusic.PAUSE.x - 0.5, "a new day place during the silence: the silence goes on (%d s)" % roundi(music._pause))
+	music.ask("nuit")
+	check(music._pause <= GameMusic.FIRST_WAIT, "but night falling: its music comes soon")
 	music.ask("")
 	advance(music, GameMusic.FADE_OUT + 0.5)
 	check(music.playing == "" and not music._players[0].playing and not music._players[1].playing, "no music asked: silence")
@@ -110,6 +133,47 @@ func _run() -> void:
 	var by_night: String = world.music_moment()
 	world.sky_open = 0.1
 	check(by_day == "jour" and by_night == "nuit" and world.music_moment() == "grotte", "the moment: day, night, or cave when little sky is seen")
+	# 0.0.8.112 : le lieu, et la priorité grotte > nuit > lieu.
+	# Un monde généré (graine des tests de forêts), le temps de ces vérifications.
+	var kept_terrain = world.terrain
+	var terrain = world.SmoothTerrain.new()
+	terrain.setup(1755064997, [[Vector2(0.5, 0.5), 9.0]], load("res://scripts/world_generation.gd").defaults())
+	world.terrain = terrain
+	var pine := Vector2.INF
+	var broad := Vector2.INF
+	for forest: Dictionary in terrain.forests():
+		var spot: Vector2 = forest.center
+		var river: Dictionary = terrain.river_near(spot)
+		if not world.lake_spot(Vector3(spot.x, 0.0, spot.y)).is_empty() or (not river.is_empty() and float(river.distance) < 40.0):
+			continue
+		if int(forest.kind) == world.SmoothTerrain.FOREST_PINE and pine == Vector2.INF:
+			pine = spot
+		elif int(forest.kind) != world.SmoothTerrain.FOREST_PINE and broad == Vector2.INF:
+			broad = spot
+	var wet := Vector2.INF
+	for river: Dictionary in terrain.rivers():
+		wet = river.points[river.points.size() / 2]
+		break
+	var dry := Vector2.INF
+	for step in range(400):
+		var spot := Vector2(step * 13.0 - 2600.0, step * 7.0 - 1400.0).clamp(Vector2(-350, -350), Vector2(350, 350))
+		if world.music_place_at(spot) == "jour":
+			dry = spot
+			break
+	check(pine != Vector2.INF and world.music_place_at(pine) == "pinede", "in a pine forest: the pine forest music")
+	check(broad != Vector2.INF and world.music_place_at(broad) == "feuillus", "in a broadleaf forest: the broadleaf music")
+	check(wet != Vector2.INF and world.music_place_at(wet) == "eau", "by a river: the water music")
+	check(dry != Vector2.INF, "elsewhere: the day music")
+	world.terrain = kept_terrain
+	world.music_place = "pinede"
+	world.sky_open = 1.0
+	world.day_time = DayNight.SUNRISE + 200.0
+	var place_day: String = world.music_moment()
+	world.day_time = DayNight.SUNSET + 200.0
+	var place_night: String = world.music_moment()
+	world.sky_open = 0.1
+	check(place_day == "pinede" and place_night == "nuit" and world.music_moment() == "grotte", "priority: cave, then night, then the place")
+	world.music_place = "jour"
 	world._update_music(world.MUSIC_STABLE + 0.1)
 	var world_music: Node = world.music
 	world_music.set_process(false)

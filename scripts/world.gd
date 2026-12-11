@@ -2586,12 +2586,41 @@ var music: Node
 var _music_moment := ""
 var _music_since := 0.0
 
+# 0.0.8.112 (#318, choix de l'utilisateur) : le jour, la musique du lieu : près de l'eau (rivière ou lac), dans une pinède,
+# dans une forêt de feuillus (vergers compris), sinon le jour. Priorité : grotte > nuit > eau > forêt > jour (la nuit en
+# forêt, on entend la nuit). Le lieu est revu toutes les 2 s (quelques lectures par zone, léger aussi sur le Web) et doit
+# durer MUSIC_STABLE comme les autres moments ; un lieu sans morceau joue le jour (game_music.gd).
+const MUSIC_PLACE_EVERY := 2.0
+const MUSIC_RIVER_NEAR := 16.0
+var music_place := "jour"
+var _music_place_wait := 0.0
+
 func music_moment() -> String:
 	if sky_open < MUSIC_CAVE_BELOW:
 		return "grotte"
-	return "jour" if DayNight.is_day(day_time) else "nuit"
+	if not DayNight.is_day(day_time):
+		return "nuit"
+	return music_place
+
+# Le lieu à cet endroit (pour la musique) : « eau », « pinede », « feuillus » ou « jour ».
+func music_place_at(at: Vector2) -> String:
+	if terrain == null:
+		return "jour"
+	var river: Dictionary = terrain.river_near(at)
+	if not river.is_empty() and float(river.distance) <= float(river.width) + MUSIC_RIVER_NEAR:
+		return "eau"
+	if not lake_spot(Vector3(at.x, 0.0, at.y)).is_empty():
+		return "eau"
+	var forest: Dictionary = terrain.forest_at(at)
+	if not forest.is_empty():
+		return "pinede" if int(forest.forest.kind) == SmoothTerrain.FOREST_PINE else "feuillus"
+	return "jour"
 
 func _update_music(delta: float) -> void:
+	_music_place_wait -= delta
+	if _music_place_wait <= 0.0 and is_instance_valid(player):
+		_music_place_wait = MUSIC_PLACE_EVERY
+		music_place = music_place_at(Vector2(player.global_position.x, player.global_position.z))
 	var moment := music_moment()
 	if moment != _music_moment:
 		_music_moment = moment
