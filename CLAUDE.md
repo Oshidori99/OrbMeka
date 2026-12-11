@@ -51,7 +51,9 @@ Suivi du travail : GitHub Project https://github.com/users/Oshidori99/projects/1
 - Voir « Cadre juridique » dans README.md.
 
 ## Règles de l'utilisateur pour le jeu
-- Jamais tuer d'animaux ni de robots ; rien de gore. Les robots (Meka) sont pas forcément méchants.
+- Animaux en trois familles (choix de l'utilisateur, 11.12) : **célestes** (mignons) : impossible de les attaquer ;
+  **neutres** : à éviter ; **hostiles** : on peut les attaquer et ils peuvent mourir, mais rien de gore et ils ne font
+  pas trop peur. Les Meka (robots) ne sont ni forcément méchants, ni forcément gentils.
 - Tout doit rester original : mécaniques, interface et noms propres à OrbMeka.
 - Qualité d'abord : sur PC, 5 à 5,5 Go de mémoire au plus (environ 3 Go aujourd'hui, acceptable) ; enlever seulement le gaspillage. Sur le Web, réglages plus légers.
 
