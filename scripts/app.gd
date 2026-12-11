@@ -1120,8 +1120,9 @@ func open_world(id: String, prepared: RefCounted = null, behind_loading := false
 	active_world.text_scale = _text_scale()
 	active_world.grass_density = settings.values.grass_density
 	active_world.shadow_quality = settings.values.shadows
-	active_world.tree_detail_end = active_world.PERFORMANCE_TREE_DETAIL if settings.values.quality == "performance" else (active_world.MAGNIFICENT_TREE_DETAIL if settings.values.quality == "magnificent" else Trees.DETAIL_END)
-	active_world.simple_ground = settings.values.quality == "performance"
+	active_world.underground_shade = settings.values.underground_shade
+	active_world.tree_detail_end = active_world.PERFORMANCE_TREE_DETAIL if settings.values.quality in ["ultra", "performance"] else (active_world.MAGNIFICENT_TREE_DETAIL if settings.values.quality == "magnificent" else Trees.DETAIL_END)
+	active_world.simple_ground = settings.values.quality in ["ultra", "performance"]
 	active_world.grass_distance = float(settings.values.grass_zones) * 8.0
 	active_world.load_distance = int(settings.values.view_distance)
 	active_world.far_distance = int(settings.values.view_distance + settings.values.far_extra)

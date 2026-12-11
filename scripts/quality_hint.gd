@@ -76,7 +76,7 @@ func _watching() -> bool:
 	# Jamais sans fenêtre (tests : une machine de test lente ne doit pas se mettre en pause toute seule ; ils appellent decide).
 	if DisplayServer.get_name() == "headless":
 		return false
-	if shown or app == null or app.settings.quality_hint_done or app.settings.values.get("quality", "") == "performance":
+	if shown or app == null or app.settings.quality_hint_done or app.settings.values.get("quality", "") in ["ultra", "performance"]:
 		return false
 	var world: Variant = app.get("active_world")
 	if app.page != "playing" or not is_instance_valid(world) or get_tree().paused:
@@ -102,7 +102,7 @@ func _process(delta: float) -> void:
 
 # Images par seconde d'une tranche de jeu : sous le seuil, le message (vrai s'il est montré).
 func decide(fps: float) -> bool:
-	if shown or fps >= threshold() or app.settings.quality_hint_done or app.settings.values.get("quality", "") == "performance":
+	if shown or fps >= threshold() or app.settings.quality_hint_done or app.settings.values.get("quality", "") in ["ultra", "performance"]:
 		return false
 	shown = true
 	app.settings.set_quality_hint_done()

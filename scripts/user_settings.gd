@@ -98,7 +98,7 @@ static func default_of(key: String, web: bool = OS.has_feature("web")) -> float:
 	return WEB_DEFAULTS[key] if web and WEB_DEFAULTS.has(key) else SPECS[key].default
 # 0.0.6.20 : herbe peu dense par défaut sur le Web (le joueur peut la remettre dans Vidéo).
 # 0.0.7.23 (mesures Web sur une petite carte graphique) : Performance sur le Web sans ombres, herbe très basse.
-const WEB_CHOICES := {"grass_density": "minimal", "quality": "performance", "shadows": "off", "shadow_size": "1024", "antialiasing": "off"}
+const WEB_CHOICES := {"grass_density": "minimal", "quality": "performance", "shadows": "off", "shadow_size": "1024", "antialiasing": "off", "underground_shade": "soft"}
 # 0.0.8.97 : sur le Web, rendu 3D toujours à 100 % (agrandir y coûte plus qu'il ne gagne, 0.0.7.25).
 const WEB_PERFORMANCE := {"grass_density": "minimal", "shadows": "off", "resolution_3d": 100.0, "resolution_mode": "smooth"}
 # 0.0.7.24 (mesures Web, accord de l'utilisateur) : sur le Web, Équilibré et Beauté moins loin (Beauté 16 zones : plus de 1 800
@@ -112,15 +112,18 @@ static func choice_default(key: String, web: bool = OS.has_feature("web")) -> St
 # l'utilisateur) 16 zones et lointain +24 ; Équilibré (défaut sur PC) :
 # ombres un peu moins loin, herbe un peu moins dense (même portée) ; Performance (défaut sur le Web) : toutes les
 # concessions (sur le Web, ses distances courtes, WEB_DEFAULTS). Les optimisations qui ne changent pas l'image valent pour tous.
-const QUALITY_KEYS := ["grass_density", "grass_zones", "view_distance", "far_extra", "shadows", "shadow_size", "antialiasing", "resolution_3d", "resolution_mode"]
+const QUALITY_KEYS := ["grass_density", "grass_zones", "view_distance", "far_extra", "shadows", "shadow_size", "antialiasing", "resolution_3d", "resolution_mode", "underground_shade"]
 const PRESETS := {
-	"performance": {"grass_density": "low", "grass_zones": 3.0, "view_distance": 6.0, "far_extra": 10.0, "shadows": "near", "shadow_size": "1024", "antialiasing": "off", "resolution_3d": 75.0, "resolution_mode": "sharp"},
-	"balanced": {"grass_density": "reduced", "grass_zones": 4.0, "view_distance": 8.0, "far_extra": 16.0, "shadows": "medium", "shadow_size": "2048", "antialiasing": "light", "resolution_3d": 100.0, "resolution_mode": "smooth"},
-	"beauty": {"grass_density": "medium", "grass_zones": 4.0, "view_distance": 16.0, "far_extra": 24.0, "shadows": "far", "shadow_size": "4096", "antialiasing": "on", "resolution_3d": 100.0, "resolution_mode": "smooth"},
+	# 0.0.8.111 (demande de l'utilisateur) : Ultra rapide, sous Performance, pour les PC les plus faibles : herbe très basse
+	# sur 2 zones, vue à 5 zones (40 m) et lointain +7, aucune ombre, rendu 3D à 65 % agrandi net, ombre sous terre simple.
+	"ultra": {"grass_density": "minimal", "grass_zones": 2.0, "view_distance": 5.0, "far_extra": 7.0, "shadows": "off", "shadow_size": "512", "antialiasing": "off", "resolution_3d": 65.0, "resolution_mode": "sharp", "underground_shade": "simple"},
+	"performance": {"grass_density": "low", "grass_zones": 3.0, "view_distance": 6.0, "far_extra": 10.0, "shadows": "near", "shadow_size": "1024", "antialiasing": "off", "resolution_3d": 75.0, "resolution_mode": "sharp", "underground_shade": "soft"},
+	"balanced": {"grass_density": "reduced", "grass_zones": 4.0, "view_distance": 8.0, "far_extra": 16.0, "shadows": "medium", "shadow_size": "2048", "antialiasing": "light", "resolution_3d": 100.0, "resolution_mode": "smooth", "underground_shade": "terrain"},
+	"beauty": {"grass_density": "medium", "grass_zones": 4.0, "view_distance": 16.0, "far_extra": 24.0, "shadows": "far", "shadow_size": "4096", "antialiasing": "on", "resolution_3d": 100.0, "resolution_mode": "smooth", "underground_shade": "soft_shadows"},
 	# 0.0.8.98 (#308, demande de l'utilisateur) : Magnifique, au-dessus de Beauté, pour les PC rapides : jamais allégée (aucune
 	# idée « sacrifice » du chantier), herbe haute jusqu'à 48 m, vue à 24 zones (192 m) et lointain +40, ombres Loin en
 	# 8192, anticrénelage Fort, arbres détaillés jusqu'à 64 m (MAGNIFICENT_TREE_DETAIL). Sur le Web : proposée, déconseillée.
-	"magnificent": {"grass_density": "high", "grass_zones": 6.0, "view_distance": 24.0, "far_extra": 40.0, "shadows": "far", "shadow_size": "8192", "antialiasing": "strong", "resolution_3d": 100.0, "resolution_mode": "smooth"},
+	"magnificent": {"grass_density": "high", "grass_zones": 6.0, "view_distance": 24.0, "far_extra": 40.0, "shadows": "very_far", "shadow_size": "8192", "antialiasing": "strong", "resolution_3d": 100.0, "resolution_mode": "smooth", "underground_shade": "soft_shadows"},
 }
 
 # 0.0.8.97 (#308, idées G3 et G4 choisies) : préréglages d'avant : Performance à 100 %, Équilibré avec l'anticrénelage
@@ -135,18 +138,40 @@ static func upgrade_0897(current: Dictionary, web: bool = OS.has_feature("web"))
 		var before := preset_values(name, web)
 		before.merge(OLD_PRESETS_0897[name], true)
 		before.erase("resolution_mode")
+		before.erase("underground_shade")
 		if before.keys().all(func(key: String): return current.get(key) == before[key]):
 			current.merge(preset_values(name, web), true)
 			return true
 	return false
 
+# 0.0.8.111 : fichiers d'avant « Ombre sous terre » (et Magnifique avec les ombres « Loin », aujourd'hui « Très loin ») :
+# un fichier qui correspond à un préréglage d'avant passe au nouveau (pas à Personnalisé) ; sinon, le niveau par défaut.
+static func upgrade_08111(current: Dictionary, web: bool = OS.has_feature("web")) -> bool:
+	for name in PRESETS:
+		if name == "ultra":
+			continue
+		var before := preset_values(name, web)
+		before.erase("underground_shade")
+		if name == "magnificent":
+			before.shadows = "far"
+		if before.keys().all(func(key: String): return current.get(key) == before[key]):
+			current.merge(preset_values(name, web), true)
+			return true
+	current.underground_shade = choice_default("underground_shade", web)
+	return false
+
 static func preset_values(name: String, web: bool = OS.has_feature("web")) -> Dictionary:
 	var result: Dictionary = PRESETS[name].duplicate()
-	if web and name == "performance":
+	if web and name in ["performance", "ultra"]:
+		var shade: String = result.underground_shade
 		result.merge(WEB_DEFAULTS, true)
 		result.merge(WEB_PERFORMANCE, true)
+		result.underground_shade = shade
 	elif web and name != "magnificent":
 		result.merge(WEB_BALANCED if name == "balanced" else WEB_BEAUTY, true)
+	# 0.0.8.111 : sur le Web, l'ombre sous terre s'arrête à « Douce » (ombres du terrain : pas mesurées dans un navigateur).
+	if web and name != "magnificent" and result.underground_shade != "simple":
+		result.underground_shade = "soft"
 	return result
 
 
@@ -173,7 +198,7 @@ static func upgrade_web(current: Dictionary, web: bool = OS.has_feature("web")) 
 static func shadow_size_for(current: Dictionary, web: bool = OS.has_feature("web")) -> String:
 	for name in PRESETS:
 		var preset := preset_values(name, web)
-		if preset.keys().all(func(key: String): return key == "shadow_size" or current.get(key) == preset[key]):
+		if preset.keys().all(func(key: String): return key in ["shadow_size", "underground_shade"] or current.get(key) == preset[key]):
 			return preset.shadow_size
 	return choice_default("shadow_size", web)
 
@@ -204,9 +229,9 @@ const CHOICES := {
 	"grass_density": {"label": "Densité de l'herbe", "options": {"minimal": "Très basse", "low": "Basse", "reduced": "Réduite", "medium": "Moyenne", "high": "Haute"}, "default": "reduced"},
 	# 0.0.7.21 (demande de l'utilisateur) : qualité d'affichage en tête de Vidéo ; règle d'un coup les réglages de
 	# QUALITY_KEYS (PRESETS) ; « Personnalisé » dès qu'un d'eux ne correspond plus à un préréglage.
-	"quality": {"label": "Qualité d'affichage", "options": {"performance": "Performance", "balanced": "Équilibré", "beauty": "Beauté", "magnificent": "Magnifique", "custom": "Personnalisé"}, "default": "balanced"},
+	"quality": {"label": "Qualité d'affichage", "options": {"ultra": "Ultra rapide", "performance": "Performance", "balanced": "Équilibré", "beauty": "Beauté", "magnificent": "Magnifique", "custom": "Personnalisé"}, "default": "balanced"},
 	# 0.0.7.21 : ombres du soleil : jusqu'à 64 m (Loin, comme avant), 48 m (Moyennes) ou 32 m (Proches, un seul niveau).
-	"shadows": {"label": "Ombres", "options": {"off": "Aucune", "near": "Proches", "medium": "Moyennes", "far": "Loin"}, "default": "medium"},
+	"shadows": {"label": "Ombres", "options": {"off": "Aucune", "near": "Proches", "medium": "Moyennes", "far": "Loin", "very_far": "Très loin"}, "default": "medium"},
 	# 0.0.8.14 (rapport d'optimisation, demande de l'utilisateur) : taille de la carte des ombres du soleil (points de côté) ;
 	# plus grande = ombres plus nettes mais plus lent (Radeon 610M : 2048 au lieu de 4096 = 12 à 23 ms de moins par image).
 	"shadow_size": {"label": "Taille de la carte des ombres", "options": {"512": "512", "1024": "1024", "2048": "2048", "4096": "4096", "8192": "8192"}, "default": "2048"},
@@ -214,6 +239,11 @@ const CHOICES := {
 	# 0.0.8.97 (#308, G3) : 4 niveaux : Non, Léger (FXAA : lissage de l'image, 2 à 8 ms de moins qu'un MSAA 2× sur un PC bon
 	# marché), Moyen (MSAA 2×, l'ancien « Oui », même clé « on »), Fort (MSAA 4×).
 	"antialiasing": {"label": "Anticrénelage", "options": {"off": "Non", "light": "Léger", "on": "Moyen", "strong": "Fort"}, "default": "light"},
+	# 0.0.8.111 (demande de l'utilisateur) : ombre dans les trous et les grottes, du plus léger au plus beau : Simple
+	# (13 rayons vers le ciel, baisse raide, comme avant 0.0.8.110), Douce (21 rayons, baisse douce, 0.0.8.110), Ombres
+	# du terrain (Douce, et le terrain fait de nouveau de l'ombre au soleil, enlevée en 0.0.8.11 ; mesuré sur une Radeon
+	# 610M : 0,2 à 0,9 ms par image), Ombres douces (bords d'ombre flous). Sans ombres (« Aucune ») : Douce au plus.
+	"underground_shade": {"label": "Ombre sous terre", "options": {"simple": "Simple", "soft": "Douce", "terrain": "Ombres du terrain", "soft_shadows": "Ombres douces"}, "default": "terrain"},
 	# 0.0.8.97 (#308, G4) : rendu 3D réduit (Résolution 3D sous 100 %) agrandi lisse (comme avant) ou net (FSR).
 	"resolution_mode": {"label": "Résolution 3D agrandie", "options": {"smooth": "Lisse", "sharp": "Nette"}, "default": "smooth"},
 	# 0.0.3.16 : personnage choisi (Paramètres → Personnage), enregistré dans personnage.json.
@@ -289,6 +319,9 @@ func _init(path: String = DEFAULT_PATH) -> void:
 	# 0.0.8.97 : fichiers d'avant les 4 niveaux d'anticrénelage et l'agrandissement net.
 	if not _seen_keys.has("resolution_mode"):
 		upgrade_0897(values)
+	# 0.0.8.111 : fichiers d'avant « Ombre sous terre ».
+	if not _seen_keys.has("underground_shade"):
+		upgrade_08111(values)
 	values.quality = matching_preset(values)
 
 # Dossier des fichiers du joueur (user://parametres) ; les tests gardent leurs fichiers à part.

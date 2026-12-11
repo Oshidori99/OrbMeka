@@ -37,7 +37,7 @@ func _run() -> void:
 	app.show_settings_section("video")
 	await process_frame
 	var keys: Array = app.GENERAL_CATEGORIES.video["Jeu"].keys
-	check(keys[0] == "quality" and keys.has("shadows") and keys.has("antialiasing") and app.choice_buttons.quality.size() == 5, "quality first in Vidéo → Jeu, five buttons, then shadows and antialiasing")
+	check(keys[0] == "quality" and keys.has("shadows") and keys.has("antialiasing") and app.choice_buttons.quality.size() == 6, "quality first in Vidéo → Jeu, six buttons (Ultra rapide since 0.0.8.111), then shadows and antialiasing")
 	app._choose("quality", "performance")
 	check(settings.values.quality == "performance" and settings.values.grass_density == "low" and settings.values.shadows == "near" and settings.values.antialiasing == "off" and settings.values.view_distance == 6.0 and app.setting_fields.view_distance.text == Settings.number_text(6.0) and app.choice_buttons.shadows.near.button_pressed, "Performance sets every quality setting, shown at once")
 	check(app.get_viewport().msaa_3d == Viewport.MSAA_DISABLED, "Performance turns antialiasing off")
@@ -135,5 +135,33 @@ func _run() -> void:
 	custom_file.store_string(JSON.stringify({"antialiasing": "on", "shadows": "far", "grass_density": "low"}))
 	custom_file.close()
 	check(Settings.new(fixture).values.antialiasing == "on", "an old custom file keeps its antialiasing (Moyen)")
+	# 0.0.8.111 (demandes de l'utilisateur) : Ultra rapide, sous Performance ; « Ombre sous terre » réglée par la qualité.
+	app._choose("quality", "ultra")
+	check(settings.values.quality == "ultra" and settings.values.shadows == "off" and settings.values.grass_density == "minimal" and settings.values.view_distance == 5.0 and settings.values.far_extra == 7.0 and settings.values.resolution_3d == 65.0 and settings.values.underground_shade == "simple" and is_equal_approx(view.scaling_3d_scale, 0.65) and view.msaa_3d == Viewport.MSAA_DISABLED, "Ultra rapide: no shadows, very low grass, 5 zones, 3D at 65 %, simple underground shade")
+	check(Settings.CHOICES.quality.options.keys()[0] == "ultra" and Settings.CHOICES.quality.options.ultra == "Ultra rapide", "Ultra rapide is the first quality offered")
+	check(Settings.PRESETS.ultra.underground_shade == "simple" and Settings.PRESETS.performance.underground_shade == "soft" and Settings.PRESETS.balanced.underground_shade == "terrain" and Settings.PRESETS.magnificent.underground_shade == "soft_shadows" and Settings.PRESETS.magnificent.shadows == "very_far", "underground shade by quality: Simple, Douce, Ombres du terrain, then soft shadows (Magnifique: shadows « Très loin »)")
+	check(app.GENERAL_CATEGORIES.video["Jeu"].keys.has("underground_shade") and app.choice_buttons.underground_shade.size() == 4 and Settings.CHOICES.shadows.options.has("very_far"), "« Ombre sous terre » in Vidéo → Jeu: four levels")
+	app._choose("quality", "balanced")
+	app._choose("underground_shade", "soft")
+	check(settings.values.quality == "custom" and settings.values.underground_shade == "soft", "underground shade changed by hand: Personnalisé")
+	app._choose("quality", "balanced")
+	check(settings.values.underground_shade == "terrain", "Équilibré again: « Ombres du terrain »")
+	check(Settings.preset_values("ultra", true).underground_shade == "simple" and ["performance", "balanced", "beauty"].all(func(name): return Settings.preset_values(name, true).underground_shade == "soft"), "on the Web: Douce at most")
+	check(["ultra", "performance", "balanced", "beauty", "magnificent"].all(func(name): return Settings.matching_preset(Settings.preset_values(name, true), true) == name and Settings.matching_preset(Settings.preset_values(name, false), false) == name), "each quality is recognised, on PC and on the Web (Ultra rapide is not mistaken for Performance)")
+	# Fichiers d'avant 0.0.8.111 (sans « Ombre sous terre » ; Magnifique avec les ombres « Loin ») : même qualité, pas Personnalisé.
+	for name in ["performance", "balanced", "beauty", "magnificent"]:
+		var former: Dictionary = Settings.preset_values(name, false)
+		former.erase("underground_shade")
+		if name == "magnificent":
+			former.shadows = "far"
+		var shade_file := FileAccess.open(reread.file_path("video"), FileAccess.WRITE)
+		shade_file.store_string(JSON.stringify(former))
+		shade_file.close()
+		var reread_now: Dictionary = Settings.new(fixture).values
+		check(reread_now.quality == name and reread_now.underground_shade == Settings.PRESETS[name].underground_shade and reread_now.shadows == Settings.PRESETS[name].shadows, "a 0.0.8.110 %s file stays %s (underground shade: %s)" % [name, name, reread_now.underground_shade])
+	var shade_custom := FileAccess.open(reread.file_path("video"), FileAccess.WRITE)
+	shade_custom.store_string(JSON.stringify({"antialiasing": "on", "shadows": "far", "grass_density": "low"}))
+	shade_custom.close()
+	check(Settings.new(fixture).values.underground_shade == "terrain" and Settings.new(fixture).values.quality == "custom", "an old custom file: « Ombres du terrain » by default, still Personnalisé")
 	print("RESULT: %d quality checks, %d failures" % [checks, failures])
 	quit(0 if failures == 0 else 1)

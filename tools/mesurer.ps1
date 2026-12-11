@@ -4,10 +4,11 @@
 #   .\tools\mesurer.ps1 -Rendu web -Qualite performance
 #   .\tools\mesurer.ps1 -Etapes trajet,jeu -Nom essai   # quelques étapes seulement, résultat rangé à part
 #   .\tools\mesurer.ps1 -Comparer a.txt,b.txt        # deux résultats, ligne à ligne (écarts de 5 % et plus)
+#   .\tools\mesurer.ps1 -OmbreSousTerre soft -Nom douce   # essai : un autre niveau d'« Ombre sous terre » que celui de la qualité
 # Fenêtre hors de l'écran, sans son, sans clavier ni souris. NE PAS JOUER pendant la mesure (elle prend la carte graphique,
 # et le jeu ouvert fausserait les nombres) : le lanceur refuse de partir si le jeu tourne, et jamais en même temps que les tests.
 param(
- [ValidateSet('performance','balanced','beauty','magnificent')][string]$Qualite = 'balanced',
+ [ValidateSet('ultra','performance','balanced','beauty','magnificent')][string]$Qualite = 'balanced',
  [ValidateSet('pc','web')][string]$Rendu = 'pc',
  # Numéro de la carte graphique (rendu pc seulement) ; -1 : celle que Windows choisit.
  [int]$Carte = -1,
@@ -24,6 +25,8 @@ param(
  [string[]]$Comparer = @(),
  [ValidateRange(0,100)][double]$Ecart = 5,
  [switch]$MemeSiLeJeuTourne,
+ # Essai : un autre niveau d'« Ombre sous terre » que celui de la qualité (vide : celui de la qualité).
+ [ValidateSet('','simple','soft','terrain','soft_shadows')][string]$OmbreSousTerre = '',
  [string]$Godot = 'C:\Users\Dev\Desktop\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64.exe'
 )
 $ErrorActionPreference = 'Stop'
@@ -103,7 +106,7 @@ try {
  $result = Join-Path $temp 'resultat.txt'
  $out = Join-Path $temp 'sortie.txt'
  $err = Join-Path $temp 'erreurs.txt'
- $settings = @{ QUALITE=$Qualite; GRAINE=$Graine; IMAGES=[string]$Images; LIMITE=[string]$Limite; ETAPES=$Etapes; SORTIE=$result }
+ $settings = @{ QUALITE=$Qualite; GRAINE=$Graine; IMAGES=[string]$Images; LIMITE=[string]$Limite; ETAPES=$Etapes; SORTIE=$result; OMBRE_SOUS_TERRE=$OmbreSousTerre }
  foreach ($key in $settings.Keys) { $saved[$key] = [Environment]::GetEnvironmentVariable($key,'Process'); [Environment]::SetEnvironmentVariable($key,$settings[$key],'Process') }
  $arguments = @('--path',('"'+$root+'"'),'--position','20000,20000','--resolution',$Resolution)
  if ($Rendu -eq 'web') { $arguments += @('--rendering-method','gl_compatibility') }
