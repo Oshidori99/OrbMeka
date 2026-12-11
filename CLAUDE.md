@@ -38,7 +38,7 @@ Suivi du travail : GitHub Project https://github.com/users/Oshidori99/projects/1
   n'est pas visible depuis le cloud : ce qui doit servir partout va ici ou dans une issue.
 - **Issues et GitHub Project** : Claude dans le cloud (téléphone, appel vocal) crée les issues **avec leur milestone**,
   mais ne peut pas les ajouter au Project (accès bloqué depuis le cloud). Donc **au début de chaque session sur le PC**,
-  sans attendre qu'on le demande : ajouter au Project (https://github.com/users/Oshidori99/projects/10) toutes les issues
+  sans attendre qu'on le demande : d'abord `git pull` (sur `dev`), puis ajouter au Project (https://github.com/users/Oshidori99/projects/10) toutes les issues
   ouvertes qui n'y sont pas encore (`gh project item-add 10 --owner Oshidori99 --url <lien de l'issue>`), puis dire en
   une ligne lesquelles (numéro + titre). Si une issue n'a pas de milestone, demander laquelle.
 
