@@ -3,6 +3,10 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Optimisation » (0.0.8.90 et suivantes) ===
 
+0.0.8.114 — Rochers sans carré : un rocher visé n'affiche plus le cube blanc de la visée (les cailloux et les objets au sol le gardent)
+Génération du terrain : version 34 · Menus : version 17.
+Demande de l'utilisateur.
+
 0.0.8.113 — Deuxième musique de nuit : un nouveau morceau la nuit (fait par l'auteur avec une IA de musique), en alternance avec le premier
 Génération du terrain : version 34 · Menus : version 17.
 Demande de l'utilisateur.

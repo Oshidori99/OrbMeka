@@ -8091,7 +8091,10 @@ func _update_aim_box(hit: Dictionary, captured: bool) -> void:
 	# aim_contour.gdshaderinc) ; le cube ne sert plus qu'aux objets (cailloux, rochers, objets au sol), très pâle.
 	var on_ground: bool = aim_shown.has("cells")
 	_set_aim_surface(aim_shown if on_ground else {})
-	selection.visible = not aim_shown.is_empty() and not on_ground
+	# 0.0.8.114 (demande de l'utilisateur : « on voit un carré blanc » sur les rochers) : plus de cube sur un rocher visé ;
+	# les cailloux et les objets au sol le gardent.
+	var on_rock: bool = not aim_shown.is_empty() and is_instance_valid(hit.get("collider")) and (hit.collider as Node).is_in_group("rocks")
+	selection.visible = not aim_shown.is_empty() and not on_ground and not on_rock
 	if not selection.visible:
 		return
 	var box: AABB = aim_shown.aabb
