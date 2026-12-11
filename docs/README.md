@@ -1,6 +1,15 @@
-# OrbMeka™ — prototype 0.0.8.112
+# OrbMeka™ — prototype 0.0.8.113
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
+
+## 0.0.8.113 — Deuxième musique de nuit
+Publiée. Génération inchangée (version 34). Demande de l'utilisateur.
+- **nuit_2.ogg** (2 min 55), fait par l'utilisateur avec DeepAI (11.12.2026) : la nuit, il alterne avec nuit.ogg, comme
+  jour et jour_2 le jour. Même volume que les autres, courts fondus (tools/sons/convertir_musiques.py) ; licence dans
+  assets/sounds/CREDITS.txt.
+- #318 (musique selon le lieu) fermée : les morceaux de lieu ne seront pas faits ; le code reste (repli sur le jour).
+- Tests réussis en local : musique, sons, history_resume ; juridiques.
+- À tester : la nuit, attendre deux morceaux (silence de 1 à 2 min entre eux) : le second est le nouveau.
 
 ## 0.0.8.112 — Musique selon le lieu
 Publiée. Génération inchangée (version 34). Issue #318 (demande de l'utilisateur) ; le code arrive avant les morceaux.
