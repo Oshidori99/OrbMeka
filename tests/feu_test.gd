@@ -146,7 +146,11 @@ func _run() -> void:
 	check(world.hand_light.shadow_caster_mask & Fire.BODY_SHADOW_LAYER == 0 and fire_light.shadow_caster_mask & Fire.BODY_SHADOW_LAYER != 0, "the held torch makes no shadow of the player's own body (the fire does)")
 	var piece: Node3D = world.terrain_pieces.values()[0]
 	var drawn: MeshInstance3D = piece.get_child(0)
-	check(drawn.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON and drawn.layers == world.TERRAIN_SHADOW_LAYER and world.sun_light.shadow_caster_mask & world.TERRAIN_SHADOW_LAYER == 0, "the ground casts shadows for fires and torches, not for the sun (light 0.0.8.11)")
+	world.set_underground_shade("soft")
+	check(drawn.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON and drawn.layers == world.TERRAIN_SHADOW_LAYER and world.sun_light.shadow_caster_mask & world.TERRAIN_SHADOW_LAYER == 0, "the ground casts shadows for fires and torches, not for the sun (light 0.0.8.11 ; « Ombre sous terre » Douce)")
+	# 0.0.8.111 : « Ombres du terrain » : aussi pour le soleil.
+	world.set_underground_shade("terrain")
+	check(world.sun_light.shadow_caster_mask & world.TERRAIN_SHADOW_LAYER != 0, "« Ombres du terrain »: the ground casts sun shadows again")
 	world.day_time = 720.0
 	world.sky_open = 1.0
 	world._apply_light_shadows()

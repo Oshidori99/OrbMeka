@@ -3,6 +3,10 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Optimisation » (0.0.8.90 et suivantes) ===
 
+0.0.8.111 — Ultra rapide et ombres du terrain : nouvelle qualité Ultra rapide (sous Performance, pour les PC les plus faibles) ; réglage « Ombre sous terre » en 4 niveaux (Simple, Douce, Ombres du terrain, Ombres douces) réglé par la qualité ; le terrain refait de l'ombre au soleil dès Équilibré ; ombres « Très loin » (96 m) en Magnifique
+Génération du terrain : version 34 · Menus : version 17.
+Demandes de l'utilisateur ; tous les tests lancés sur GitHub ([tests]).
+
 0.0.8.110 — Obscurité plus réaliste sous terre : à l'entrée d'un trou ou d'un tunnel il fait un peu sombre, plus sombre en s'enfonçant, presque noir loin de toute ouverture ; l'entrée d'un tunnel est vue (8 rayons presque à l'horizontale)
 Génération du terrain : version 34 · Menus : version 17.
 Demande de l'utilisateur.

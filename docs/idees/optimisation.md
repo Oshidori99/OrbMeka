@@ -108,6 +108,8 @@ Réglages plus légers essayés (ce que l'image gagne, en ms) :
 | Résolution 3D à 75 % | 13 à 22 | 7 à 10 |
 | Résolution 3D à 75 %, agrandie nette | 11 à 19 | 4,5 à 7 |
 | Ombres plus petites, sur un seul niveau, ou sans celles des arbres | 0 à 1,5 | 0 à 1,4 |
+| Terrain dans les ombres du soleil (0.0.8.111, « Ombre sous terre » : Ombres du terrain) | coûte 0,2 à 0,9 | coûte 0 à 0,7 |
+| Ombres douces (0.0.8.111, bords flous) | coûte environ 9 (28,8 → 21,3 images/s) | non mesuré |
 | Arbres détaillés jusqu'à 28 m seulement | 0 à 0,3 | 0 à 0,8 |
 
 ### Où va le temps du processeur (carte rapide, en marchant : 3,9 ms par image)

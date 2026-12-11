@@ -3,7 +3,7 @@ extends SceneTree
 # les mêmes endroits, pour comparer avant / après chaque lot. Lancée par tools/mesurer.ps1 (qui surveille la mémoire du
 # processus et range le résultat dans docs/mesures/). À la main, AVEC fenêtre, hors de l'écran :
 #   & '<Godot>' --path . --position 20000,20000 --resolution 1920x1080 --script res://tools/mesure_tout.gd
-# Variables : QUALITE (performance, balanced, beauty ; défaut balanced), GRAINE (défaut 3463503054), IMAGES (images par
+# Variables : QUALITE (ultra, performance, balanced, beauty, magnificent ; défaut balanced), GRAINE (défaut 3463503054), IMAGES (images par
 # mesure à l'arrêt, défaut 60), LIMITE (images par seconde au plus pendant l'ouverture, le trajet, le vol et les actions,
 # défaut 60 : celle du jeu), ETAPES (liste parmi trajet, vol, endroits, jeu, actions ; défaut : toutes ; l'accueil et
 # l'ouverture se font toujours), SORTIE (fichier de résultat, chemin complet).
@@ -331,6 +331,7 @@ func _run() -> void:
 		report("pilote", str(RenderingServer.call("get_current_rendering_driver_name")))
 	report("processeur", "%s (%d fils)" % [OS.get_processor_name(), OS.get_processor_count()])
 	report("qualite", quality)
+	report("ombre_sous_terre", _env("OMBRE_SOUS_TERRE", "celle de la qualité"))
 	report("fenetre", "%d x %d" % [root.size.x, root.size.y])
 	report("graine", seed_text)
 	report("images_par_mesure", frames)
@@ -392,6 +393,9 @@ func _home() -> void:
 	app.catalog = load("res://scripts/world_catalog.gd").new(fixture + ".worlds")
 	app.settings.values.merge(UserSettings.preset_values(quality, _compat()), true)
 	app.settings.values.quality = quality
+	# Essai (mesurer.ps1 -OmbreSousTerre) : un autre niveau d'« Ombre sous terre » que celui de la qualité.
+	if _env("OMBRE_SOUS_TERRE", "") in UserSettings.CHOICES.underground_shade.options:
+		app.settings.values.underground_shade = _env("OMBRE_SOUS_TERRE", "")
 	root.add_child(app)
 	report("accueil.creation_ms", (Time.get_ticks_usec() - made) / 1000.0)
 	await _wait(2)

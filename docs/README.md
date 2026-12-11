@@ -1,6 +1,29 @@
-# OrbMeka™ — prototype 0.0.8.110
+# OrbMeka™ — prototype 0.0.8.111
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
+
+## 0.0.8.111 — Ultra rapide et ombres du terrain
+Publiée. Génération inchangée (version 34). Demandes de l'utilisateur (il regrettait les ombres du terrain d'avant 0.0.8.11).
+- **Mesuré d'abord** (Radeon 610M, rendu du PC, docs/mesures/0.0.8.110_*ombres*) : le terrain dans les ombres du soleil
+  coûte 0,2 à 0,9 ms par image, images par seconde inchangées (Équilibré 29,4 → 29,2 ; Performance 55,0 → 55,7). Les
+  17 ms de 0.0.8.11 étaient toutes les ombres, sur le Web, avant les allègements du terrain.
+- **« Ombre sous terre »** (Paramètres → Vidéo → Jeu), 4 niveaux, réglé par la qualité, modifiable à part :
+  Simple (13 rayons, baisse raide, comme avant 0.0.8.110), Douce (21 rayons, baisse douce, 0.0.8.110), Ombres du terrain
+  (Douce, et le terrain fait de nouveau de l'ombre au soleil et à la lune), Ombres douces (en plus, bords d'ombre flous).
+  Sans ombres (« Aucune ») et en rendu Web : Douce au plus.
+- **Qualités** : **Ultra rapide** (nouveau : herbe très basse sur 2 zones, vue à 5 zones, lointain +7, aucune ombre,
+  rendu 3D à 65 % net, arbres simplifiés dès 28 m, sol simple ; Simple), Performance (Douce), Équilibré (Ombres du
+  terrain), Beauté (Ombres douces), Magnifique (Ombres douces, ombres **« Très loin »** : 96 m au lieu de 64).
+- **Mesures 0.0.8.111** (Radeon 610M, trajet) : Ultra rapide 60,0 images/s (la limite), carte graphique 10,5 à 13,8 ms
+  (Performance : 55,0 ; 14,8 à 19,5 ms). Ombres douces : Équilibré 28,8 → 21,3 images/s (trop cher : pas en Équilibré),
+  Beauté 12,0 → 11,7.
+- **Anciens réglages** : un fichier d'avant qui correspond à une qualité la garde (Magnifique passe à « Très loin »).
+- **Outil de mesure** : `-Qualite ultra`, `-OmbreSousTerre <niveau>` (essayer un autre niveau que celui de la qualité).
+- Tests réussis en local : quality (Ultra rapide, niveaux par qualité, Web, anciens fichiers), jour_nuit (4 niveaux,
+  96 m), feu, web_speed, display_settings, settings_files, settings_walk, menu, pause_settings, coins_sombres,
+  pioche_recuperer, perf_guard, loading_screen, mesure, prototype, history_resume ; tous les tests sur GitHub ([tests]).
+- À tester : l'aspect des ombres du terrain (collines, bords d'un trou, soleil bas) ; Ultra rapide ; les 4 niveaux dans
+  un trou ; sur le Web : rien ne change (Douce au plus).
 
 ## 0.0.8.110 — Obscurité plus réaliste sous terre
 Publiée. Génération inchangée (version 34). Demande de l'utilisateur : trop sombre dès qu'on entre un peu dans un trou.

@@ -51,6 +51,8 @@ func _run() -> void:
 	light.free()
 	# Terrain : reçoit les ombres ; 0.0.8.51 : n'en projette que pour les feux et les torches (sa couche n'est pas dans les
 	# ombres du soleil : léger comme en 0.0.8.11).
+	# 0.0.8.111 : sur le Web, « Ombre sous terre » s'arrête à Douce (préréglages) : pas d'ombre du terrain au soleil.
+	world.set_underground_shade(Settings.preset_values("balanced", true).underground_shade)
 	var casting := 0
 	for zone in world.terrain_pieces:
 		var piece: Node = world.terrain_pieces[zone]

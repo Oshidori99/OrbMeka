@@ -771,7 +771,7 @@ func _setup_environment() -> void:
 
 # 0.0.8.51 (lot Ombres, demande de l'utilisateur) : ombres des feux et des torches selon le même réglage : la torche tenue
 # dès « Proches » ; les feux et torches posés les plus proches : 1 (Proches), 2 (Moyennes), 4 (Loin) ; « Aucune » : aucune.
-const PLACED_LIGHT_SHADOWS := {"off": 0, "near": 1, "medium": 2, "far": 4}
+const PLACED_LIGHT_SHADOWS := {"off": 0, "near": 1, "medium": 2, "far": 4, "very_far": 4}
 # En plein jour, dehors (ciel bien visible), leurs ombres ne se voient pas sous le soleil : pas calculées (plus léger).
 const LIGHT_SHADOW_DAYLIGHT := 0.6
 const LIGHT_SHADOW_SKY := 0.6
@@ -802,7 +802,7 @@ const SSAO_LIGHT := 0.35
 func _apply_screen_occlusion() -> void:
 	if not is_instance_valid(environment):
 		return
-	var on := shadow_quality == "far" and not is_compat()
+	var on := shadow_quality in ["far", "very_far"] and not is_compat()
 	environment.ssao_enabled = on
 	if on:
 		environment.ssao_radius = SSAO_RADIUS
@@ -812,7 +812,8 @@ func _apply_screen_occlusion() -> void:
 
 # 0.0.7.21 : ombres du soleil : Loin (64 m, deux niveaux : comme avant), Moyennes (48 m), Proches (32 m, un seul niveau).
 # Rendu Compatibility (Web) : toujours un seul niveau, 40 m au plus (0.0.6.19).
-const SHADOW_DISTANCES := {"near": 32.0, "medium": 48.0, "far": 64.0}
+# 0.0.8.111 : « Très loin » (Magnifique) : 96 m.
+const SHADOW_DISTANCES := {"near": 32.0, "medium": 48.0, "far": 64.0, "very_far": 96.0}
 var shadow_quality := "medium"
 # 0.0.7.21 : qualité Performance : arbres simplifiés dès 28 m (sinon Trees.DETAIL_END, 40 m).
 const PERFORMANCE_TREE_DETAIL := 28.0
@@ -866,12 +867,44 @@ func set_shadows(quality: String) -> void:
 	sun_light.shadow_enabled = shadow_quality != "off"
 	_apply_light_shadows()
 	_apply_screen_occlusion()
+	_apply_underground_shade()
 	if shadow_quality == "off":
 		return
 	var distance: float = SHADOW_DISTANCES[shadow_quality]
 	var single := is_compat() or shadow_quality == "near"
 	sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if single else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun_light.directional_shadow_max_distance = minf(distance, 40.0) if is_compat() else distance
+
+# 0.0.8.111 (demande de l'utilisateur) : « Ombre sous terre » (Paramètres → Vidéo), du plus léger au plus beau :
+#   simple        13 rayons vers le ciel, la lumière baisse comme la part de ciel vue (comme avant 0.0.8.110) ;
+#   soft          21 rayons (l'entrée d'un tunnel est vue), baisse douce (0.0.8.110) ;
+#   terrain       soft, et le terrain fait de nouveau de l'ombre au soleil et à la lune (enlevée en 0.0.8.11 ; mesuré sur
+#                 une Radeon 610M en 0.0.8.110 : 0,2 à 0,9 ms par image, images par seconde inchangées) ;
+#   soft_shadows  terrain, et des bords d'ombre flous (le soleil a une largeur : SOFT_SHADOW_ANGLE degrés).
+# Sans ombres (« Aucune ») ou en rendu Web : soft au plus (shade_level).
+const SHADE_LEVELS := ["simple", "soft", "terrain", "soft_shadows"]
+const SOFT_SHADOW_ANGLE := 0.8
+var underground_shade := "terrain"
+
+func shade_level() -> int:
+	var level := SHADE_LEVELS.find(underground_shade)
+	if level < 0:
+		level = 2
+	return mini(level, 1) if is_compat() or shadow_quality == "off" else level
+
+func set_underground_shade(level: String) -> void:
+	underground_shade = level if level in SHADE_LEVELS else "terrain"
+	_apply_underground_shade()
+
+func _apply_underground_shade() -> void:
+	if sun_light == null:
+		return
+	var level := shade_level()
+	sun_light.shadow_caster_mask = ALL_LAYERS if level >= 2 else ALL_LAYERS & ~TERRAIN_SHADOW_LAYER
+	sun_light.light_angular_distance = SOFT_SHADOW_ANGLE if level >= 3 else 0.0
+	# La lumière (courbes de light_factors) et la part de ciel vue changent avec le niveau : refaites à la prochaine image.
+	_lit_key = []
+	_sky_check = 0.0
 
 func _create_ground() -> void:
 	var ground := StaticBody3D.new()
@@ -10268,8 +10301,9 @@ const SKY_REACH := 48.0
 # Lumière du jour qui reste au fond d'une grotte (sans torche) ; la nuit noire en dessous.
 const CAVE_LIGHT := 0.02
 # 0.0.8.110 : courbes de la lumière selon la part de ciel vue (1 : comme avant 0.0.8.110, tout droit).
-const CAVE_DIRECT_CURVE := 0.6
-const CAVE_AMBIENT_CURVE := 0.35
+# 0.0.8.111 : une par niveau d'« Ombre sous terre » (SHADE_LEVELS).
+const CAVE_DIRECT_CURVES := [1.0, 0.6, 0.3, 0.3]
+const CAVE_AMBIENT_CURVES := [1.0, 0.35, 0.35, 0.35]
 var moon_disc: MeshInstance3D
 
 func set_light_options(values: Dictionary) -> void:
@@ -10303,7 +10337,8 @@ func sky_visible_share(from: Vector3) -> float:
 	var space := get_world_3d().direct_space_state
 	var open := 0
 	var open_low := 0
-	for direction: Vector3 in SKY_DIRECTIONS + SKY_LOW_DIRECTIONS:
+	# 0.0.8.111 : « Ombre sous terre » Simple : seulement les 13 rayons vers le haut.
+	for direction: Vector3 in (SKY_DIRECTIONS if shade_level() == 0 else SKY_DIRECTIONS + SKY_LOW_DIRECTIONS):
 		var query := PhysicsRayQueryParameters3D.create(from, from + direction.normalized() * SKY_REACH, 1)
 		var skip := [player.get_rid()] if is_instance_valid(player) else []
 		var blocked := false
@@ -10328,6 +10363,8 @@ func sky_visible_share(from: Vector3) -> float:
 				open_low += 1
 			else:
 				open += 1
+	if shade_level() == 0:
+		return float(open) / SKY_DIRECTIONS.size()
 	return maxf(float(open) / SKY_DIRECTIONS.size(), float(open + open_low) / (SKY_DIRECTIONS.size() + SKY_LOW_DIRECTIONS.size()))
 
 
@@ -10430,8 +10467,11 @@ func light_factors() -> Vector2:
 	var moon := moon_lit()
 	# 0.0.8.110 (demande de l'utilisateur : plus réaliste, un peu sombre à l'entrée, plus sombre en profondeur) : la lumière
 	# rebondit sur les parois : une baisse plus douce que la part de ciel vue (un quart du ciel : environ 60 % de lumière).
-	var direct := DayNight.light_share(day_time, moon) * pow(sky_open, CAVE_DIRECT_CURVE)
-	var ambient := DayNight.ambient_share(day_time, moon) * lerpf(CAVE_LIGHT, 1.0, pow(sky_open, CAVE_AMBIENT_CURVE))
+	# 0.0.8.111 : selon « Ombre sous terre » : Simple : tout droit (comme avant 0.0.8.110) ; avec les ombres du terrain, le
+	# soleil est déjà caché là où il ne passe pas : sa lumière baisse moins vite (un rayon qui entre reste clair).
+	var level := shade_level()
+	var direct := DayNight.light_share(day_time, moon) * pow(sky_open, CAVE_DIRECT_CURVES[level])
+	var ambient := DayNight.ambient_share(day_time, moon) * lerpf(CAVE_LIGHT, 1.0, pow(sky_open, CAVE_AMBIENT_CURVES[level]))
 	return Vector2(maxf(direct, night_light * 0.6), maxf(ambient, night_light))
 
 # La lune : un disque loin dans le ciel, sa part éclairée selon la phase ; seulement la nuit, au-dessus de l'horizon.
