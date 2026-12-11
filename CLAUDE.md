@@ -36,6 +36,11 @@ Suivi du travail : GitHub Project https://github.com/users/Oshidori99/projects/1
   d'essais, effacés à la fin.
 - Décisions et corrections en cours : dans les issues GitHub (détaillées, titres clairs). La mémoire de Claude sur le PC
   n'est pas visible depuis le cloud : ce qui doit servir partout va ici ou dans une issue.
+- **Issues et GitHub Project** : Claude dans le cloud (téléphone, appel vocal) crée les issues **avec leur milestone**,
+  mais ne peut pas les ajouter au Project (accès bloqué depuis le cloud). Donc **au début de chaque session sur le PC**,
+  sans attendre qu'on le demande : ajouter au Project (https://github.com/users/Oshidori99/projects/10) toutes les issues
+  ouvertes qui n'y sont pas encore (`gh project item-add 10 --owner Oshidori99 --url <lien de l'issue>`), puis dire en
+  une ligne lesquelles (numéro + titre). Si une issue n'a pas de milestone, demander laquelle.
 
 ## Juridique (prioritaire)
 - Signaler **immédiatement** tout risque à l'utilisateur : droit suisse/UE, autres jeux et éditeurs (surtout le jeu de blocs le plus connu), licences, données personnelles.
