@@ -53,7 +53,7 @@ func _run() -> void:
 	# 0.0.8.73 : plus de limite de 4 Mo (choix de l'utilisateur : ce n'était qu'une estimation) ; on évite seulement le gaspillage.
 	check(bytes > 1000000 and bytes <= 4000000, "the four first pieces stay light: %.1f MB" % (bytes / 1000000.0))
 	var day: Array = GameMusic.pieces("jour")
-	check(day == ["jour", "jour_2"] and GameMusic.pieces("nuit") == ["nuit"] and GameMusic.pieces("combat").is_empty(), "the day has two pieces, the others one")
+	check(day == ["jour", "jour_2"] and GameMusic.pieces("nuit") == ["nuit", "nuit_2"] and GameMusic.pieces("grotte") == ["grotte"] and GameMusic.pieces("combat").is_empty(), "the day and the night have two pieces, the cave one")
 	var turner: Node = GameMusic.new()
 	var order := [turner._next_piece("jour"), turner._next_piece("jour"), turner._next_piece("jour"), turner._next_piece("nuit")]
 	turner.free()

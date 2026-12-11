@@ -3,6 +3,10 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Optimisation » (0.0.8.90 et suivantes) ===
 
+0.0.8.113 — Deuxième musique de nuit : un nouveau morceau la nuit (fait par l'auteur avec une IA de musique), en alternance avec le premier
+Génération du terrain : version 34 · Menus : version 17.
+Demande de l'utilisateur.
+
 0.0.8.112 — Musique selon le lieu : le jour, musique de l'eau, de la pinède ou des feuillus selon où l'on est (grotte > nuit > eau > forêt > jour), sans coupure à la lisière ; musique du jour tant que ces morceaux manquent
 Génération du terrain : version 34 · Menus : version 17.
 Issue #318, demande de l'utilisateur.

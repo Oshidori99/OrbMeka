@@ -126,6 +126,14 @@ MUSIQUE DU JOUR, DEUXIÈME MORCEAU (0.0.8.73)
                 niveau des autres, court fondu au début et à la fin, OGG Vorbis stéréo (tools/sons/convertir_musiques.py).
                 Il joue le jour, en alternance avec jour.ogg.
 
+MUSIQUE DE LA NUIT, DEUXIÈME MORCEAU (0.0.8.113)
+  nuit_2.ogg    Morceau fourni par l'auteur d'OrbMeka (Oshidori99), généré avec l'outil de musique de DeepAI
+                (https://deepai.org) le 11.12.2026. Mêmes conditions que jour_2.ogg ci-dessus (conditions d'utilisation de
+                DeepAI relues le 10.12.2026 : usage commercial permis, aucun crédit exigé, pas de garantie qu'il ne
+                ressemble à aucune œuvre existante, l'utilisateur en répond). Musique faite par une intelligence
+                artificielle. Modifications : volume mis au niveau des autres, court fondu au début et à la fin, OGG Vorbis
+                stéréo (tools/sons/convertir_musiques.py). Il joue la nuit, en alternance avec nuit.ogg.
+
 
 SONS DES GESTES ET DE LA FABRICATION — origine et licences (0.0.8.76)
 CC0 1.0 (domaine public, https://creativecommons.org/publicdomain/zero/1.0/), licence lue sur la page de chaque son le
