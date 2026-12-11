@@ -114,6 +114,20 @@ func _run() -> void:
 	world.add_child(pebble)
 	pebble.global_position = spot + Vector3.UP * 0.2
 	check(world.shape_box(pebble).size.is_equal_approx(Vector3.ONE * 0.4), "a pebble's box follows its shape")
+	# 0.0.8.114 (demande de l'utilisateur) : un caillou visé garde son cube pâle, un rocher n'en a plus.
+	player.camera.global_position = spot + Vector3(0.0, 1.6, 1.0)
+	player.left_mode = 1
+	player.selected_type = -1
+	var aimed := {"collider": pebble, "position": pebble.global_position, "normal": Vector3.UP}
+	pebble.add_to_group("pebbles")
+	world.aim_key = ""
+	world._update_aim_box(aimed, true)
+	var pebble_cube: bool = world.selection.visible
+	pebble.remove_from_group("pebbles")
+	pebble.add_to_group("rocks")
+	world.aim_key = ""
+	world._update_aim_box(aimed, true)
+	check(pebble_cube and not world.selection.visible and not world.aim_shown.is_empty(), "a pebble keeps its pale cube, a rock shows none")
 	pebble.queue_free()
 	print("RESULT: %d contour checks, %d failures" % [checks, failures])
 	quit(1 if failures > 0 else 0)

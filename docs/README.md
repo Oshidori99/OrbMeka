@@ -1,6 +1,13 @@
-# OrbMeka™ — prototype 0.0.8.113
+# OrbMeka™ — prototype 0.0.8.114
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
+
+## 0.0.8.114 — Rochers sans carré
+Publiée. Génération inchangée (version 34). Demande de l'utilisateur.
+- Un rocher visé n'affiche plus le cube blanc pâle de la visée ; les cailloux et les objets au sol le gardent.
+- Tests réussis en local : contour_visee (caillou : cube, rocher : aucun), pioche_recuperer, recuperer_taille,
+  history_resume ; juridiques.
+- À tester : viser un rocher (Casser, Récupérer avec une pioche) : plus de carré blanc ; un caillou : le cube pâle reste.
 
 ## 0.0.8.113 — Deuxième musique de nuit
 Publiée. Génération inchangée (version 34). Demande de l'utilisateur.
