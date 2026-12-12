@@ -17,8 +17,10 @@ Suivi du travail : GitHub Project https://github.com/users/Oshidori99/projects/1
   liste de versions avec l'effort en note : l'utilisateur règle l'effort de Claude avant chaque lot et enchaîne les tâches
   du même effort.
 - Toujours dire ce qu'est une issue à côté de son numéro (ex. « #291 vie : ortie et recul »), jamais le numéro seul.
-- **Modèle et effort** : pour chaque lot d'un plan, dire quel modèle (Fable ou Opus) et quel effort conviennent
-  (Opus suffit pour le simple et le moyen ; Fable pour le cœur du jeu : terrain, génération, rendu).
+- **Modèle et effort** (12.12) : l'utilisateur ne peut pas changer de modèle en cours de route (ça arrête tout) :
+  **un seul modèle par série**, choisi avec le plan (Opus par défaut ; Fable seulement pour une série entière consacrée
+  au cœur du jeu : terrain, génération, rendu). Pour chaque lot, dire seulement l'**effort** qui convient.
+  0.0.9 — Animaux : **Opus** pour toute la série.
 - **À chaque fin de travail** : rappeler la version où l'on est (dernière publiée, et celle en cours) et donner une
   courte liste **« À tester »**, version par version, concrète (touche, objet, où regarder ou écouter).
 
@@ -157,7 +159,7 @@ L'utilisateur peut lancer Claude Code dans le cloud depuis son téléphone, sur 
 - **Optimisation** : chantier fini (0.0.8.90 à 0.0.8.99). Pour la passe de fin de 0.0.9 : outil `.\tools\mesurer.ps1`
   (`-Carte 1` = Radeon 610M, le « PC bon marché » ; résultats dans docs/mesures/) et tableau docs/idees/optimisation.md
   (idées restantes et non retenues comprises).
-- **0.0.9 — Animaux** : **en premier, #332 courir sur Ctrl au lieu de R (Maj sur le Web)** (0.0.9.1).
+- **0.0.9 — Animaux** : 0.0.9.1 publiée (#332 courir sur Ctrl, Maj sur le Web) ; suivante : 0.0.9.2 (#324 la base).
   Plan et décisions dans docs/idees/0.0.9-animaux.md (versions, réglages, combat, nombre d'animaux,
   Brioche, modèles Blender, points ouverts) ; issues de la milestone, commentaires du 12.12 ; ne pas coder avant « vas-y ».
 - **0.1.1 — Paramètres 3** : plan validé dans docs/idees/0.1.1-aide-et-info.md, issues #285 à #289 ; ne pas coder avant « vas-y ».
