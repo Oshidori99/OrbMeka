@@ -23,6 +23,7 @@ const AnimalView = preload("res://scripts/animal_view.gd")
 const Catalog = preload("res://scripts/world_catalog.gd")
 const Store = preload("res://scripts/world_store.gd")
 const DayNight = preload("res://scripts/day_night.gd")
+const Settings = preload("res://scripts/user_settings.gd")
 const WorldScene = preload("res://scenes/world.tscn")
 const FOLDER := "res://.godot/animaux-test-monde"
 const CATALOG_PATH := "res://.godot/animaux-test-mondes.json"
@@ -107,7 +108,7 @@ func hold(animal, seconds := 1000.0) -> void:
 
 # Places dégagées du territoire (sol praticable, à peu près plat, ni rocher ni arbre à moins de 1,8 m), à 70 % du rayon,
 # à 5 m au moins les unes des autres : le test y pose un animal (fuite, trou, butte) sans rien qui gêne.
-func open_spots(family, info: Dictionary, wanted: int) -> Array:
+func open_spots(family, info: Dictionary, wanted: int, reach := 0.7) -> Array:
 	var trees := []
 	var zone := Vector2i(floori(family.home.x / 8.0), floori(family.home.y / 8.0))
 	for dx in range(-2, 3):
@@ -116,7 +117,7 @@ func open_spots(family, info: Dictionary, wanted: int) -> Array:
 				trees.append(Vector2(tree.x, tree.z))
 	var found := []
 	for turn in range(32):
-		var tried: Vector2 = family.home + Vector2.from_angle(TAU * turn / 32.0) * family.radius * 0.7
+		var tried: Vector2 = family.home + Vector2.from_angle(TAU * turn / 32.0) * family.radius * reach
 		if not Species.spot_ok(w.terrain, tried, info, 1.5):
 			continue
 		if absf(w.terrain.height_at(tried.x + 1.5, tried.y) - w.terrain.height_at(tried.x - 1.5, tried.y)) > 0.5 or absf(w.terrain.height_at(tried.x, tried.y + 1.5) - w.terrain.height_at(tried.x, tried.y - 1.5)) > 0.5:
@@ -195,10 +196,29 @@ func _run() -> void:
 	app.set_world_time_option("catch_up", "no")
 	check(app.time_buttons.has("catch_up") and app.time_buttons.catch_up.no.button_pressed and catalog.find_world(made.id).catch_up == "no" and app.settings_message.text.contains("Rattraper le temps"), "Paramètres → Monde changes it for this world")
 	catalog.set_time_option(made.id, "catch_up", "yes")
+	# 0.0.9.3 : Paramètres → Vidéo → Animaux : barres à deux poignées, animation ; débuts et apparition : développeur.
+	app.show_page("settings")
+	app.show_settings_section("video")
+	await process_frame
+	var rows: Dictionary = app.range_rows
+	check(rows.has("animals_near") and rows.has("animals_far") and rows.has("animals_spawn_max") and app.choice_buttons.has("animal_animation") and app.setting_sliders.has("animals_near_min") and app.setting_fields.has("animals_far_min") and app.GENERAL_CATEGORIES.video.has("Animaux"), "Vidéo → Animaux: near and far simulation (two-handle bars), animation of the animals")
+	check(rows.animals_near.holder.visible and not rows.animals_near.start_field.visible and not rows.animals_spawn_max.holder.visible and not rows.animals_near.bar.start_enabled, "outside developer mode: the start handles and the appearance distance are hidden")
+	check(app.settings.values.animals_near == 12.0 and app.settings.values.animals_far == 10.0 and app.settings.values.animal_animation == "balanced" and app.settings.values.animals_spawn_min == 3.0 and app.settings.values.animals_spawn_max == 20.0 and Settings.WEB_DEFAULTS.animals_near == 6.0 and Settings.WEB_DEFAULTS.animals_far == 4.0, "defaults: 0 to 12 zones, +0 to +10, Équilibré, appearance 3 to 20 zones (Web: 6, +4)")
+	app.setting_sliders.animals_near.value = 8.0
+	check(is_equal_approx(app.settings.values.animals_near, 8.0) and app.setting_fields.animals_near.text == Settings.field_text("animals_near", 8.0), "the bar sets the value (saved at once)")
+	var range_bar = rows.animals_far.bar
+	range_bar._dragging = 2
+	range_bar._move(range_bar.x_of(6.0))
+	range_bar._dragging = 0
+	check(is_equal_approx(app.settings.values.animals_far, 6.0) and app.setting_fields.animals_far.text == "+6", "dragging the end handle: +6")
+	app.reset_category("Animaux")
+	check(is_equal_approx(app.settings.values.animals_near, 12.0) and is_equal_approx(app.settings.values.animals_far, 10.0) and app.settings.values.animal_animation == "balanced", "↻ of the category: back to 12, +10, Équilibré")
 	root.remove_child(app)
 	app.queue_free()
 	await process_frame
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("res://.godot/animaux-test-reglages.json"))
+	for menu: String in Settings.FILES.values():
+		DirAccess.remove_absolute(ProjectSettings.globalize_path("res://.godot/animaux-test-reglages-" + menu))
 	# Un monde d'avant 0.0.9.2 : rien de noté ; à sa première ouverture (app.gd), la version actuelle, pour toujours.
 	catalog.worlds[0].erase("animals")
 	catalog._save_worlds()
@@ -319,9 +339,10 @@ func _run() -> void:
 		var before_births: int = lone.births
 		lone.update(DT)
 		spread_ok = spread_ok and lone.births - before_births <= Animals.BIRTHS_PER_PASS
+	# 0.0.9.3 : une famille jamais vue n'apparaît pas au-delà de la distance d'apparition (20 zones, 160 m).
 	var in_range := 0
 	for family: Dictionary in first:
-		if (family.home as Vector2).distance_to(crowded) <= 176.0:
+		if (family.home as Vector2).distance_to(crowded) <= minf(176.0, lone.spawn_to * 8.0):
 			in_range += 1
 	check(most_around >= 2 and first_births <= first_near + Animals.BIRTHS_PER_PASS and spread_ok and lone.near.size() + lone.far.size() == in_range and lone.births == in_range, "births are spread out: near families at once (%d), far ones one per pass (%d families in range, all there after 30 s)" % [first_near, in_range])
 	var lone_started := Time.get_ticks_usec()
@@ -741,26 +762,195 @@ func _run() -> void:
 		check(is_equal_approx(snappedf(scale_seen, 0.001), 0.35), "an adult squirrel is 35 cm tall in the world (%.3f m)" % scale_seen)
 	manager.near_zones = 12
 
+	# --- K. 0.0.9.3 (#324 suite) : caractère, nourrir, Créatif, réglages, rencontres. ---
+	await go_to(stand)
+	run(1.0)
+	var trusts_ok := true
+	var starts := {}
+	for any_family in manager.families:
+		for animal in any_family.members:
+			var start: float = Animals.first_trust(any_family, animal.rank)
+			starts[snappedf(start, 0.01)] = true
+			trusts_ok = trusts_ok and start >= float(info.trust) - float(info.shy) - 0.001 and start <= float(info.trust) + float(info.shy) + 0.001 and animal.trust >= 0.0 and animal.trust <= 1.0
+	check(trusts_ok and starts.size() > 5 and Animals.first_trust(family, 0) == Animals.first_trust(family, 0), "each animal has its own starting trust, from its seed (%.2f ± %.2f)" % [float(info.trust), float(info.shy)])
+	var friend = family.members[0]
+	var moods := []
+	for minutes: float in [0.0, 360.0, 720.0, 1080.0]:
+		w.day_time = minutes
+		moods.append(manager.mood_of(friend, family))
+	w.day_time = 720.0
+	var mood_now: float = manager.mood_of(friend, family)
+	check(moods.all(func(mood: float) -> bool: return mood >= -1.0 and mood <= 1.0) and moods.max() - moods.min() > 0.2 and mood_now == manager.mood_of(friend, family) and mood_now != manager.mood_of(family.members[1], family), "the mood changes over the day, differs from one animal to the next, never saved (%s)" % str(moods))
+	manager.observer_speed = 0.0
+	manager.observer_quiet = false
+	friend.trust = 0.15
+	manager.observer_holds = ""
+	var refuses_plain: bool = not manager.accepts(friend, family)
+	manager.observer_holds = "noisette"
+	friend.trust = 0.0
+	var refuses_stranger: bool = not manager.accepts(friend, family)
+	friend.trust = 0.5
+	var accepts_food: bool = manager.accepts(friend, family)
+	manager.observer_holds = "pomme"
+	var refuses_apple: bool = not manager.accepts(friend, family)
+	manager.observer_holds = ""
+	friend.trust = 0.95
+	var accepts_friend: bool = manager.accepts(friend, family)
+	check(info.likes == ["noisette", "noisette_decortiquee"] and refuses_plain and refuses_stranger and accepts_food and refuses_apple and accepts_friend, "it decides: empty-handed, a stranger is refused ; with a hazelnut (what it likes) and some trust, accepted ; an apple is not enough ; a great trust is enough alone")
+	# Dans le monde : une noisette en main, il ne fuit pas, il vient tout près et attend.
+	w.inventory.put("bar", w.inventory.selected(), {"objet": "noisette", "nombre": 5})
+	# Des places neuves (loin du pilier, du trou et de la butte des parties D et E).
+	var fresh_spots: Array = []
+	for candidate: Vector2 in open_spots(family, info, 8, 0.35) + open_spots(family, info, 8, 0.5) + open_spots(family, info, 8, 0.9):
+		if [spots[0], spots[1], spots[2], flat(seat), flat(mound_at)].all(func(used: Vector2) -> bool: return used.distance_to(candidate) > 4.5) and fresh_spots.all(func(other: Vector2) -> bool: return other.distance_to(candidate) > 5.0):
+			fresh_spots.append(candidate)
+	check(fresh_spots.size() >= 2, "two other clear places on the territory (%d found)" % fresh_spots.size())
+	while fresh_spots.size() < 2:
+		fresh_spots.append(family.home + Vector2.from_angle(fresh_spots.size() * 2.9 + 1.0) * family.radius * 0.5)
+	var outward_k: Vector2 = (fresh_spots[0] - family.home).normalized()
+	stage(family, friend, fresh_spots[0])
+	place_player(fresh_spots[0] + outward_k * 4.0)
+	w.player.rotation.y = atan2(outward_k.x, outward_k.y)
+	w.player.camera.rotation.x = -0.3
+	friend.trust = 0.6
+	friend.met = true
+	run(0.1)
+	manager.observer_speed = 0.0
+	run(7.0)
+	var beg_distance: float = flat(friend.position).distance_to(flat(w.player.global_position))
+	check(str(w.inventory.held().get("objet", "")) == "noisette" and friend.accepted and not friend.fleeing and beg_distance < 1.3 and friend.state != Species.BOUND, "a hazelnut in hand: it does not flee, it comes close (%.2f m) and waits" % beg_distance)
+	# Clic droit, visé : il prend la noisette et la mange ; sa confiance monte (la première fois, plus).
+	var eye: Vector3 = w.player.camera.global_position
+	var toward: Vector3 = friend.position + Vector3.UP * float(info.height) * friend.size * 0.5 - eye
+	w.player.rotation.y = atan2(-toward.x, -toward.z)
+	w.player.camera.rotation.x = asin(toward.normalized().y)
+	var trust_before: float = friend.trust
+	var fed_ok: bool = w.feed_aimed_animal()
+	check(fed_ok and friend.state == Species.EAT and friend.fed and is_equal_approx(friend.trust, minf(trust_before + Animals.FIRST_FEED_TRUST, 1.0)) and int(manager.meetings.ecureuil.nourris) == 1, "right click with the hazelnut, aiming at it: it takes it and eats it, its trust grows (%.2f → %.2f)" % [trust_before, friend.trust])
+	var second: bool = manager.feed(friend, family, "noisette")
+	check(second and is_equal_approx(friend.trust, minf(trust_before + Animals.FIRST_FEED_TRUST + Animals.FEED_TRUST, 1.0)) and int(manager.meetings.ecureuil.nourris) == 2, "the next ones count less (%.2f)" % friend.trust)
+	var shy = family.members[1]
+	stage(family, shy, fresh_spots[1])
+	shy.trust = 0.0
+	shy.state = Species.REST
+	manager.observer_quiet = false
+	manager.observer_speed = 10.0
+	var refused: bool = not manager.feed(shy, family, "noisette") and shy.fleeing and not manager.feed(shy, family, "pomme")
+	manager.observer_speed = 0.0
+	check(refused and int(manager.meetings.ecureuil.nourris) == 2, "a stranger refuses the hazelnut and goes away ; an apple is never taken")
+	# Rencontres : vus, approchés, nourris ; touchés et caressés prêts pour plus tard.
+	var met: Dictionary = manager.meetings.get("ecureuil", {})
+	check(int(met.get("vus", 0)) >= 1 and int(met.get("approches", 0)) >= 1 and met.has("premier_jour") and met.has("premiere_heure") and int(met.get("touches", -1)) == 0 and int(met.get("caresses", -1)) == 0, "meetings counted by species: seen (%d), approached (%d), fed (%d) ; touched and petted ready for later" % [int(met.get("vus", 0)), int(met.get("approches", 0)), int(met.get("nourris", 0))])
+	var reread := Animals.new()
+	reread.meetings_from({"ecureuil": {"vus": 3.0, "nourris": "x", "approches": -2}, "dragon": {"vus": 1}, "renard": 4})
+	check(reread.meetings == {"ecureuil": {"premier_jour": 0, "premiere_heure": 0, "vus": 3, "approches": 0, "nourris": 0, "touches": 0, "caresses": 0}}, "meetings read back: known species and numbers only")
+	reread.free()
+	# Créatif : le portrait choisi (onglet Animaux), clic droit sur le sol : un écureuil apparaît ; clic gauche : retiré.
+	check(ResourceLoader.exists(str(info.portrait)) and w.animal_portrait("ecureuil") != null, "the squirrel has its portrait (made in Blender)")
+	var ui = w.inventory_ui
+	ui.show_category(ui.ANIMALS_TAB)
+	check(ui.tab_buttons[ui.ANIMALS_TAB].tooltip_text == "Animaux" and ui.animal_row.visible and not ui.catalog.visible and ui.animal_buttons.has("ecureuil") and ui.animal_buttons.ecureuil.texture_normal != null and ui.animal_buttons.ecureuil.tooltip_text == "Écureuil", "Créatif: an Animaux tab with the portraits (the name when hovering)")
+	ui.animal_buttons.ecureuil.pressed.emit()
+	check(w.animal_brush == "ecureuil" and w.animal_brush_icon.visible and w.animal_brush_icon.texture != null, "a portrait chosen: it shows above the bar, ready to be placed")
+	var ground_spot: Vector2 = flat(w.player.global_position) + Vector2(1.5, 0.0)
+	var ground_point := Vector3(ground_spot.x, w.terrain.height_at(ground_spot.x, ground_spot.y), ground_spot.y)
+	var families_before: int = manager.families.size()
+	w.place_animal_brush({"position": ground_point, "normal": Vector3.UP})
+	var placed = manager.families[manager.families.size() - 1]
+	check(manager.families.size() == families_before + 1 and placed.placed and placed.born and placed.members.size() == 1 and manager.near.has(placed) and placed.members[0].position.distance_to(ground_point) < 0.01, "right click on the ground: a squirrel appears there (a family of one, simulated at once)")
+	w.place_animal_brush({"position": ground_point + Vector3(0.0, 0.0, 30.0), "normal": Vector3.UP})
+	w.place_animal_brush({"position": ground_point, "normal": Vector3.RIGHT})
+	check(manager.families.size() == families_before + 1, "out of reach, or on a wall: nothing")
+	w.inventory.select((w.inventory.selected() + 1) % 2)
+	w._update_animals(DT)
+	var brush_gone: bool = w.animal_brush.is_empty() and not w.animal_brush_icon.visible
+	ui.animal_buttons.ecureuil.pressed.emit()
+	check(brush_gone and w.animal_brush == "ecureuil", "another slot of the bar: the portrait is put away")
+	var placed_animal = placed.members[0]
+	manager.view._choose()
+	manager.remove_animal(placed_animal, placed)
+	check(not manager.families.has(placed) and not manager.near.has(placed) and placed_animal.slot < 0, "left click on it: it is removed (its family of one with it)")
+	# Les autres familles : un membre retiré ne revient pas (enregistré, J).
+	var removed_from = null
+	for candidate in manager.families:
+		if candidate != family and candidate.born and not candidate.placed and candidate.members.size() >= 2:
+			removed_from = candidate
+			break
+	var removed_count: int = removed_from.members.size() - 1
+	manager.remove_animal(removed_from.members[removed_from.members.size() - 1], removed_from)
+	w.choose_animal_brush("")
+	# Un animal posé pour la sauvegarde (J).
+	manager.place_animal("ecureuil", ground_point)
+	var placed_again = manager.families[manager.families.size() - 1]
+	# Réglages (Paramètres → Vidéo) : hors mode développeur, les débuts à 0 et l'apparition par défaut.
+	w.developer_mode = false
+	w.set_animal_options({"animals_near_min": 2.0, "animals_near": 9.0, "animals_far_min": 3.0, "animals_far": 5.0, "animals_spawn_min": 1.0, "animals_spawn_max": 7.0, "animal_animation": "few"})
+	var plain_ok: bool = manager.near_zones == 9 and manager.near_from == 0 and manager.far_extra == 5 and manager.far_from == 0 and manager.spawn_from == Animals.SPAWN_FROM and manager.spawn_to == Animals.SPAWN_TO and manager.view.max_animated == 8 and manager.view.slots.size() == 8
+	w.developer_mode = true
+	w.set_animal_options({"animals_near_min": 2.0, "animals_near": 9.0, "animals_far_min": 3.0, "animals_far": 5.0, "animals_spawn_min": 1.0, "animals_spawn_max": 7.0, "animal_animation": "many"})
+	var developer_ok: bool = manager.near_from == 2 and manager.far_from == 3 and manager.spawn_from == 1 and manager.spawn_to == 7 and manager.view.max_animated == 24 and manager.view.slots.size() == 24
+	check(plain_ok and developer_ok, "Vidéo settings reach the animals: near and far ends, animation (Peu 8, Beaucoup 24) ; the starts and the appearance distance only in developer mode")
+	jump_to(family.home + Vector2(12.0, 0.0))
+	check(family.level == Animals.AWAY and not manager.near.has(family), "closer than the start of the near simulation (2 zones): nothing runs (they would freeze: developer mode only)")
+	w.developer_mode = false
+	w.set_animal_options({"animal_animation": "balanced"})
+	check(manager.near_zones == 12 and manager.far_extra == 10 and manager.near_from == 0 and manager.view.max_animated == 16, "back to the defaults: 12 zones, +10, 16 animated")
+	# Distance d'apparition : une famille jamais vue n'apparaît pas sous le nez du joueur ; à l'ouverture ou après un saut,
+	# si (personne ne la voit apparaître).
+	var spawner := Animals.new()
+	spawner.setup(null, w.terrain, SEED, {"ecureuil": 1}, false, false)
+	spawner.observer_active = false
+	var target = spawner.families[0]
+	var far_corner: Vector2 = target.home + (Vector2(300.0, 0.0) if target.home.x < 0.0 else Vector2(-300.0, 0.0))
+	spawner.observer = Vector3(far_corner.x, 0.0, far_corner.y)
+	spawner.update(DT)
+	var opened_far: bool = not target.born
+	spawner.observer = Vector3(target.home.x + 10.0, 0.0, target.home.y)
+	spawner._last_observer = spawner.observer
+	spawner._level_wait = 0.0
+	spawner.update(DT)
+	var not_under_nose: bool = not target.born and target.level == Animals.AWAY
+	spawner.observer = Vector3(target.home.x + 40.0, 0.0, target.home.y)
+	spawner._last_observer = spawner.observer
+	spawner._level_wait = 0.0
+	spawner.update(DT)
+	var born_at_distance: bool = target.born
+	var other_target = spawner.families[1]
+	for candidate in spawner.families:
+		if candidate.home.distance_to(target.home) > other_target.home.distance_to(target.home):
+			other_target = candidate
+	spawner.observer = Vector3(other_target.home.x + 5.0, 0.0, other_target.home.y)
+	spawner.update(DT)
+	check(opened_far and not_under_nose and born_at_distance and other_target.born, "appearance distance: never under the player's nose (10 m: not yet ; 40 m: there) ; after a jump (orb), anywhere")
+	spawner.free()
+	# Retour près de la famille pour la sauvegarde.
+	await go_to(stand)
+
 	# --- J. Sauvegarde. ---
 	await go_to(stand)
 	run(1.0)
 	var saved_places := []
 	for animal in family.members:
 		hold(animal)
-		saved_places.append([animal.position, animal.heading, animal.size, animal.young])
+		saved_places.append([animal.position, animal.heading, animal.size, animal.young, animal.trust, animal.met, animal.seen, animal.fed])
 	check(w.save_now(), "the world is saved")
 	var path := FOLDER.path_join(Animals.FILE)
 	var size := FileAccess.get_file_as_bytes(path).size() if FileAccess.file_exists(path) else 0
 	var touched := 0
 	for other in manager.families:
-		if other.touched:
+		if other.touched and not other.placed:
 			touched += 1
 	print("MESURE: animaux.bin : %d octets pour %d familles simulées sur %d (%.0f octets par famille)" % [size, touched, manager.families.size(), float(size) / maxf(touched, 1.0)])
 	check(size > 0 and size < 4096 and touched > 0 and touched < manager.families.size(), "animaux.bin: only the families already simulated (%d of %d), %d bytes" % [touched, manager.families.size(), size])
 	check(not manager.dirty and w.save_now() and FileAccess.get_file_as_bytes(path).size() == size, "nothing moved: nothing written again")
 	var data: Dictionary = manager.to_data()
 	check(Animals.valid_data(data) and int(data.format) == Animals.FORMAT and int(data.especes.ecureuil.apparition) == 1 and (data.especes.ecureuil.familles as Array).size() == touched and is_equal_approx(float(data.temps), manager.clock), "numbered format, appearance version and the animals' life time kept with the families")
+	check((data.posees as Array).size() == 1 and str(data.posees[0].espece) == "ecureuil", "0.0.9.3: the squirrel placed in Créatif is saved apart")
+	var player_file: Variant = JSON.parse_string(FileAccess.get_file_as_string(FOLDER.path_join(Store.PLAYER_FILE)))
+	check(player_file is Dictionary and player_file.get("animaux") is Dictionary and int(player_file.animaux.ecureuil.nourris) == 2 and player_file.animaux.ecureuil.has("caresses") and player_file.animaux.ecureuil.has("touches"), "joueur.json: the meetings with the animals, by species")
 	var family_id: int = family.id
+	var removed_id: int = removed_from.id
+	var placed_home: Vector2 = placed_again.home
 	var total_families: int = manager.families.size()
 	# Une famille quittée (loin) : le moment où on l'a quittée est enregistré avec elle.
 	var left_id := -1
@@ -783,9 +973,15 @@ func _run() -> void:
 	var reopened = manager.by_species.ecureuil[family_id]
 	var kept := 0
 	for other in manager.families:
-		if not other.saved.is_empty():
+		if not other.saved.is_empty() and not other.placed:
 			kept += 1
 	check(manager.families.size() == total_families and kept == touched and not reopened.born and reopened.touched, "world opened again: the saved families are read (%d), the others come from the seed" % kept)
+	var placed_back = manager.families[manager.families.size() - 1]
+	check(placed_back.placed and placed_back.home == placed_home and manager.placed_count() == 1, "0.0.9.3: the placed squirrel is back")
+	var removed_back = manager.by_species.ecureuil[removed_id]
+	manager._born(removed_back)
+	check(removed_back.members.size() == removed_count, "0.0.9.3: an animal removed in Créatif does not come back (%d left)" % removed_back.members.size())
+	check(int(manager.meetings.get("ecureuil", {}).get("nourris", 0)) == 2, "0.0.9.3: the meetings are read back with the player")
 	check(left_id >= 0 and is_equal_approx(manager.clock, saved_clock) and absf(manager.by_species.ecureuil[left_id].left_at - left_time) <= 0.51 and absf(reopened.left_at - saved_clock) <= 0.51, "the animals' life time goes on from one game to the next ; each family keeps the moment it was left (to catch up later)")
 	manager._born(reopened)
 	var same_places: bool = reopened.members.size() == saved_places.size()
@@ -796,6 +992,12 @@ func _run() -> void:
 		worst_place = maxf(worst_place, flat(animal.position).distance_to(flat(place[0])))
 		same_places = same_places and flat(animal.position).distance_to(flat(place[0])) <= 0.011 and absf(animal.position.y - place[0].y) <= 0.05 and absf(angle_difference(animal.heading, place[1])) <= 0.03 and absf(animal.size - place[2]) <= 0.006 and animal.young == place[3]
 	check(same_places, "every animal is back at its place, to the centimetre (%.1f cm at most), same heading and size" % (worst_place * 100.0))
+	var same_character: bool = reopened.members.size() == saved_places.size()
+	for index in range(mini(reopened.members.size(), saved_places.size())):
+		var animal = reopened.members[index]
+		var place: Array = saved_places[index]
+		same_character = same_character and absf(animal.trust - float(place[4])) <= 0.003 and animal.met == place[5] and animal.seen == place[6] and animal.fed == place[7]
+	check(same_character and reopened.members[0].fed, "0.0.9.3 (format 2): each one keeps its trust, met, seen and fed")
 	await frames(3)
 	w.player.set_physics_process(false)
 	run(1.0)
@@ -812,7 +1014,7 @@ func _run() -> void:
 	var plain := Animals.new()
 	plain.setup(null, w.terrain, SEED, {"ecureuil": 1}, false, false)
 	plain.from_data(data)
-	check(strict.families.all(func(other) -> bool: return other.saved.is_empty()) and later.families.all(func(other) -> bool: return other.saved.is_empty()) and plain.families.any(func(other) -> bool: return not other.saved.is_empty()), "families saved under another appearance version or a newer format are not read")
+	check(strict.families.all(func(other) -> bool: return other.saved.is_empty() or other.placed) and later.families.all(func(other) -> bool: return other.saved.is_empty()) and plain.families.any(func(other) -> bool: return not other.saved.is_empty()), "families saved under another appearance version or a newer format are not read")
 	strict.free()
 	later.free()
 	plain.free()
@@ -831,7 +1033,7 @@ func _run() -> void:
 	var set_aside := false
 	for file_name in DirAccess.get_files_at(FOLDER):
 		set_aside = set_aside or file_name.begins_with(Animals.FILE + ".illisible-")
-	check(w.animals != null and w.animals.families.size() == total_families and w.animals.families.all(func(other) -> bool: return other.saved.is_empty()) and set_aside and not FileAccess.file_exists(path), "unreadable file: set aside, never overwritten ; the world opens with the animals of the seed")
+	check(w.animals != null and w.animals.families.size() == total_families - 1 and w.animals.families.all(func(other) -> bool: return other.saved.is_empty()) and set_aside and not FileAccess.file_exists(path), "unreadable file: set aside, never overwritten ; the world opens with the animals of the seed")
 	root.remove_child(w)
 	w.free()
 	Store.delete_folder(FOLDER)

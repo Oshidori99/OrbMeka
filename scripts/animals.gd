@@ -27,6 +27,21 @@ extends Node3D
 # Sauvegarde : animaux.bin dans le dossier du monde (compressé, format numéroté), seulement les familles déjà
 # simulées : pour chacune son numéro, le moment de sa dernière simulation et, par membre, 6 octets (place au
 # centimètre par rapport au centre du territoire, cap, taille). Les autres familles se retrouvent par la graine.
+#
+# 0.0.9.3 (#324 suite) :
+# - Caractère : chaque animal a sa confiance (0 à 1, lente ; la première rencontre compte beaucoup : approché
+#   calmement, accroupi ou avec ce qu'il aime en main, elle monte ; en courant sur lui, elle baisse), son humeur (elle
+#   change au fil du jour, tirée de sa graine : rien à enregistrer) et ce que son espèce aime (Species, likes). Avec tout
+#   cela, et ce que le joueur tient en main, il décide s'il le laisse approcher (accepts) : au lieu de fuir, il reste,
+#   le regarde, et s'il voit ce qu'il aime, il vient tout près et attend. Clic droit avec ce qu'il aime : il le prend et
+#   le mange (feed), sa confiance monte. Pas de petits cœurs : seulement sa façon de faire.
+# - Niveaux et apparition réglables (Paramètres → Vidéo : set_ranges) ; une famille jamais vue n'apparaît qu'entre
+#   spawn_from et spawn_to zones du joueur (jamais sous son nez), sauf à l'ouverture et après un saut (orbe) : personne
+#   ne la voit alors apparaître.
+# - Créatif : poser un animal (place_animal, familles « posées », enregistrées à part) et en retirer (remove_animal).
+# - Rencontres (meetings, joueur.json « animaux ») : par espèce, le jour de la première, les animaux vus, approchés,
+#   nourris ; touchés et caressés : prêts pour plus tard.
+# - Sauvegarde, format 2 : par membre, 2 octets de plus (confiance ; rencontré, vu). Le format 1 se relit encore.
 const Species = preload("res://scripts/animal_species.gd")
 const SmoothTerrain = preload("res://scripts/smooth_terrain.gd")
 const DayNight = preload("res://scripts/day_night.gd")
@@ -76,7 +91,37 @@ const UNSTICK_DISTANCE := 75.0
 # Le haut du terrain se cherche depuis cette hauteur au-dessus du sol de la graine (matière posée par le joueur).
 const TOP_ABOVE := 6.0
 const FILE := "animaux.bin"
-const FORMAT := 1
+const FORMAT := 2
+# 0.0.9.3 : caractère. Il accepte le joueur au-delà de ACCEPT (confiance + humeur + ce qu'il voit) ; ce qui fait monter ou
+# baisser la confiance ; distance où il remarque le joueur (première rencontre) ou le voit (« vu ») ; approché : à moins
+# de APPROACH_DISTANCE, compté une fois par APPROACH_EVERY secondes de vie au plus.
+const ACCEPT := 0.6
+const MOOD_WEIGHT := 0.15
+const FOOD_WEIGHT := 0.35
+const QUIET_WEIGHT := 0.1
+const RUSH_WEIGHT := 0.15
+const RUSH_SPEED := 6.0
+const FEED_TRUST := 0.08
+const FIRST_FEED_TRUST := 0.15
+const GOOD_IMPRESSION := 0.15
+const BAD_IMPRESSION := 0.1
+const SCARE_TRUST := 0.02
+const SEE_DISTANCE := 20.0
+const APPROACH_DISTANCE := 2.0
+const APPROACH_EVERY := 120.0
+# Il vient attendre à cette distance devant le joueur qui tient ce qu'il aime ; il le voit venir de flee_at × BEG_REACH.
+const BEG_DISTANCE := 0.6
+const BEG_REACH := 1.6
+# Créatif : animaux posés (une famille d'un seul, territoire de PLACED_RADIUS m), PLACED_MAX au plus par monde.
+const PLACED_RADIUS := 6.0
+const PLACED_MAX := 200
+# Distance d'apparition (zones) et saut du joueur (m d'une image à l'autre) au-delà duquel tout peut apparaître.
+const SPAWN_FROM := 3
+const SPAWN_TO := 20
+const SPAWN_TO_WEB := 10
+const JUMP := 32.0
+# Plus vite que ça (m/s) : le joueur a été déplacé d'un coup, il ne court pas.
+const TELEPORT_SPEED := 40.0
 
 class Animal:
 	var rank := 0
@@ -119,6 +164,15 @@ class Animal:
 	# Dessin (animal_view.gd) : modèle animé attribué (-1 : en série ou pas dessiné), avance du bond.
 	var slot := -1
 	var hop := 0.0
+	# 0.0.9.3 : caractère (confiance 0 à 1 ; déjà rencontré ; déjà vu par le joueur ; il accepte le joueur en ce moment ;
+	# dernière fois qu'il s'est laissé approcher, en secondes de vie).
+	var trust := 0.0
+	var met := false
+	var seen := false
+	var accepted := false
+	var approached_at := -1000.0
+	# Déjà nourri une fois par le joueur (la première fois compte plus).
+	var fed := false
 
 class Family:
 	var id := 0
@@ -137,6 +191,8 @@ class Family:
 	var left_at := -1.0
 	# Enregistrement relu (famille pas encore née dans cette partie) : gardé tel quel à la sauvegarde suivante.
 	var saved := PackedByteArray()
+	# 0.0.9.3 : posée en Créatif (pas tirée de la graine).
+	var placed := false
 
 var world: Node3D
 var terrain: SmoothTerrain
@@ -149,6 +205,21 @@ var near: Array[Family] = []
 var far: Array[Family] = []
 var near_zones := NEAR_ZONES
 var far_extra := FAR_EXTRA
+# 0.0.9.3 (Paramètres → Vidéo) : début de la simulation proche, début de la lointaine (après la fin de la proche) ;
+# distance d'apparition (zones). Les débuts au-dessus de 0 : mode développeur seulement (world.gd).
+var near_from := 0
+var far_from := 0
+var spawn_from := SPAWN_FROM
+var spawn_to := SPAWN_TO
+# Ouverture du monde, ou joueur qui vient de sauter loin : tout peut apparaître au prochain passage.
+var _opening := true
+var _last_observer := Vector3.INF
+# Ce que le joueur tient en main (objet), où il regarde (zéro : inconnu), sa vitesse (m/s).
+var observer_holds := ""
+var observer_look := Vector3.ZERO
+var observer_speed := 0.0
+# Rencontres (joueur.json « animaux ») : espèce → compteurs (meeting_entry).
+var meetings: Dictionary = {}
 var view: Node3D
 # Temps de vie des animaux de ce monde (secondes simulées, d'une partie à l'autre : enregistré avec eux).
 var clock := 0.0
@@ -194,6 +265,7 @@ func setup(world_node: Node3D, land: SmoothTerrain, seed_value: int, apparition:
 	versions = apparition.duplicate()
 	near_zones = NEAR_ZONES_WEB if web else NEAR_ZONES
 	far_extra = FAR_EXTRA_WEB if web else FAR_EXTRA
+	spawn_to = SPAWN_TO_WEB if web else SPAWN_TO
 	rng.seed = hash([seed_value, "vie des animaux"])
 	_query = PhysicsRayQueryParameters3D.new()
 	_query.collision_mask = 1
@@ -228,6 +300,18 @@ func setup(world_node: Node3D, land: SmoothTerrain, seed_value: int, apparition:
 		add_child(view)
 	setup_ms = (Time.get_ticks_usec() - started) / 1000.0
 
+# 0.0.9.3 (Paramètres → Vidéo) : niveaux de simulation et distance d'apparition, en zones de 8 m. near : début et fin
+# de la simulation proche ; far : début et fin de la lointaine, comptés après la fin de la proche ; spawn : apparition.
+# Un début plus grand que sa fin compte comme la fin.
+func set_ranges(near_min: int, near_max: int, far_min: int, far_max: int, spawn_min: int, spawn_max: int) -> void:
+	near_zones = maxi(near_max, 0)
+	near_from = clampi(near_min, 0, near_zones)
+	far_extra = maxi(far_max, 0)
+	far_from = clampi(far_min, 0, far_extra)
+	spawn_to = maxi(spawn_max, 0)
+	spawn_from = clampi(spawn_min, 0, spawn_to)
+	_level_wait = 0.0
+
 # --- Chaque image ---
 
 func update(delta: float) -> void:
@@ -237,6 +321,19 @@ func update(delta: float) -> void:
 	clock += delta
 	_frame += 1
 	_read_observer()
+	# 0.0.9.3 : la vitesse du joueur (il court vers l'animal ?) ; un saut (orbe, téléportation) : tout peut apparaître.
+	if _last_observer != Vector3.INF:
+		var moved := Vector2(observer.x - _last_observer.x, observer.z - _last_observer.z).length()
+		if moved > JUMP:
+			_opening = true
+			_level_wait = 0.0
+			observer_speed = 0.0
+		elif moved / delta > TELEPORT_SPEED:
+			# Impossible en courant : déplacé d'un coup (réapparition, essai), pas une course vers l'animal.
+			observer_speed = 0.0
+		else:
+			observer_speed = lerpf(observer_speed, moved / delta, minf(delta * 8.0, 1.0))
+	_last_observer = observer
 	_level_wait -= delta
 	if _level_wait <= 0.0:
 		_level_wait = LEVEL_EVERY
@@ -277,8 +374,12 @@ func _read_observer() -> void:
 		observer = player.global_position
 		observer_quiet = bool(player.get("crouching"))
 		observer_active = true
+		var camera: Camera3D = player.get("camera")
+		observer_look = -camera.global_transform.basis.z if camera != null and camera.is_inside_tree() else Vector3.ZERO
 		if _exclude.is_empty() and player is CollisionObject3D:
 			_exclude = [(player as CollisionObject3D).get_rid()]
+	var inventory: Variant = world.get("inventory")
+	observer_holds = str(inventory.held().get("objet", "")) if inventory is Object and inventory.has_method("held") else ""
 	_space = world.get_world_3d().direct_space_state if _rays and world.is_inside_tree() else null
 
 func is_night() -> bool:
@@ -291,18 +392,25 @@ func _update_levels() -> void:
 	var here := Vector2(observer.x, observer.z)
 	var near_limit := near_zones * ZONE
 	var far_limit := (near_zones + far_extra) * ZONE
+	# 0.0.9.3 : débuts des niveaux (mode développeur) : plus près, rien ne tourne.
+	var near_start := near_from * ZONE
+	var far_start := (near_zones + far_from) * ZONE
 	near.clear()
 	far.clear()
 	var births_left := BIRTHS_PER_PASS
 	for family: Family in families:
 		var distance := here.distance_to(family.home)
 		var level := AWAY
-		if distance <= near_limit or (family.level == NEAR and distance <= near_limit + LEVEL_MARGIN):
+		if (distance <= near_limit or (family.level == NEAR and distance <= near_limit + LEVEL_MARGIN)) and distance >= near_start:
 			level = NEAR
-		elif distance <= far_limit or (family.level != AWAY and distance <= far_limit + LEVEL_MARGIN):
+		elif (distance <= far_limit or (family.level != AWAY and distance <= far_limit + LEVEL_MARGIN)) and (distance >= far_start or family.level == FAR):
 			level = FAR
+		var unborn := not family.born and family.saved.is_empty()
+		# 0.0.9.3 : une famille jamais vue n'apparaît qu'à distance d'apparition (sauf à l'ouverture, ou après un saut).
+		if level != AWAY and unborn and not _opening and (distance < spawn_from * ZONE or distance > spawn_to * ZONE):
+			level = AWAY
 		# Naissances étalées : une famille lointaine jamais vue attend son tour (au passage suivant).
-		if level == FAR and not family.born and family.saved.is_empty():
+		if level == FAR and unborn:
 			if births_left <= 0:
 				level = AWAY
 			else:
@@ -313,6 +421,7 @@ func _update_levels() -> void:
 			near.append(family)
 		elif level == FAR:
 			far.append(family)
+	_opening = false
 
 func _change_level(family: Family, level: int) -> void:
 	var before := family.level
@@ -368,10 +477,12 @@ func _catch_up(family: Family, elapsed: float, night: bool) -> void:
 func _born(family: Family) -> void:
 	family.born = true
 	family.members.clear()
-	var read := _decode(family) if not family.saved.is_empty() else []
-	var from_seed := read.is_empty()
+	# 0.0.9.3 : un enregistrement valide peut être vide (tous retirés en Créatif) : la famille reste vide.
+	var decoded: Variant = _decode(family) if not family.saved.is_empty() else null
+	var from_seed := decoded == null
+	var read: Array = decoded if decoded != null else []
 	if from_seed:
-		read = Species.members(terrain, family.source)
+		read = Species.members(terrain, family.source) if not family.source.is_empty() else []
 		family.left_at = -1.0
 		births += 1
 	family.saved = PackedByteArray()
@@ -386,6 +497,11 @@ func _born(family: Family) -> void:
 		animal.heading = float(entry.heading)
 		animal.state = Species.REST
 		animal.time_left = rng.randf_range(0.5, 5.0)
+		# Caractère : relu (format 2), sinon la confiance de départ de l'espèce, un peu différente pour chacun.
+		animal.trust = float(entry.trust) if entry.has("trust") else first_trust(family, index)
+		animal.met = bool(entry.get("met", false))
+		animal.seen = bool(entry.get("seen", false))
+		animal.fed = bool(entry.get("fed", false))
 		family.members.append(animal)
 	# À sa première apparition, une famille se tient comme il convient à l'heure (endormie la nuit).
 	if from_seed and is_night():
@@ -478,11 +594,28 @@ func _think(animal: Animal, family: Family, night: bool) -> void:
 		_settle(animal, family)
 	var moving := animal.state == Species.WALK or animal.state == Species.BOUND
 	# Le joueur trop près (moins près s'il est accroupi ; un dormeur se laisse approcher un peu plus) : fuir.
+	# 0.0.9.3 : sauf s'il accepte le joueur (caractère) : il reste, le regarde, et vient tout près s'il tient ce qu'il aime.
+	animal.accepted = false
 	if observer_active and absf(animal.position.y - observer.y) < 6.0:
+		animal.accepted = distance < float(info.calm_at) and accepts(animal, family)
+		_notice(animal, family, distance)
 		var limit: float = float(info.flee_crouched) if observer_quiet else float(info.flee_at)
 		if animal.state == Species.SLEEP:
 			limit *= 0.6
-		if distance < limit and not (animal.fleeing and moving) and not animal.leaping:
+		if animal.accepted:
+			var calm_now: bool = not moving and not animal.airborne and not animal.leaping and animal.state != Species.SLEEP and animal.state != Species.EAT
+			if calm_now and likes(family, observer_holds) and distance < float(info.flee_at) * BEG_REACH and distance > BEG_DISTANCE + 0.4:
+				if _greet(animal, family, distance):
+					return
+			if calm_now and distance < limit and animal.time_left <= 0.0:
+				_idle(animal, Species.REST, rng.randf_range(2.0, 4.0))
+				animal.heading = atan2(observer.x - animal.position.x, observer.z - animal.position.z)
+				return
+		elif distance < limit and not (animal.fleeing and moving) and not animal.leaping:
+			# Le joueur lui fonce dessus : un peu moins de confiance.
+			if observer_speed > RUSH_SPEED and not animal.fleeing:
+				animal.trust = maxf(animal.trust - SCARE_TRUST, 0.0)
+				dirty = true
 			_flee(animal, family, away, distance)
 			return
 	if moving:
@@ -740,7 +873,7 @@ func _arrive(animal: Animal, _family: Family) -> void:
 	_idle(animal, animal.then, animal.then_time)
 	if animal.state == Species.SLEEP:
 		animal.tries = 0
-	if was_fleeing or (animal.state == Species.WATCH and observer_active and animal.distance < 20.0):
+	if was_fleeing or animal.accepted or (animal.state == Species.WATCH and observer_active and animal.distance < 20.0):
 		animal.heading = atan2(observer.x - animal.position.x, observer.z - animal.position.z)
 
 func _blocked(animal: Animal, _family: Family) -> void:
@@ -806,6 +939,191 @@ func _fall_to(animal: Animal, ground: float, delta: float) -> void:
 		if animal.fell_from - ground > 0.4 and animal.state != Species.WALK and animal.state != Species.BOUND:
 			animal.startled = true
 			_idle(animal, Species.WATCH, rng.randf_range(0.6, 1.4))
+
+# --- 0.0.9.3 : caractère ---
+
+# Jour et heure sans monde (tests).
+var day_number := 0
+
+# Confiance de départ d'un animal (avant toute rencontre) : celle de l'espèce, plus ou moins « shy » selon sa graine.
+static func first_trust(family: Family, rank: int) -> float:
+	var info := family.info
+	var spread: float = float(info.get("shy", 0.0))
+	var roll := float(posmod(hash([family.seed, rank, "confiance"]), 1001)) / 1000.0
+	return clampf(float(info.get("trust", 0.1)) + (roll * 2.0 - 1.0) * spread, 0.0, 1.0)
+
+static func likes(family: Family, item: String) -> bool:
+	return not item.is_empty() and item in family.info.get("likes", [])
+
+# Humeur (-1 à 1) : elle change au fil du jour, et d'un jour à l'autre, différente pour chacun (tirée de sa graine).
+func mood_of(animal: Animal, family: Family) -> float:
+	var minutes: float = float(world.get("day_time")) if world != null else day_time
+	var day: int = int(world.get("day_count")) if world != null else day_number
+	var personal := float(posmod(hash([family.seed, animal.rank, "humeur"]), 1000)) / 1000.0
+	var daily := float(posmod(hash([family.seed, animal.rank, day]), 1000)) / 1000.0 * 2.0 - 1.0
+	return clampf(0.6 * sin(TAU * (minutes / DayNight.DAY + personal)) + 0.4 * daily, -1.0, 1.0)
+
+# Envie de laisser le joueur approcher : confiance, humeur, ce qu'il tient (« item » : ce qu'il aime ?), sa façon de venir.
+func trust_score(animal: Animal, family: Family, item: String) -> float:
+	var score := animal.trust + MOOD_WEIGHT * mood_of(animal, family)
+	if likes(family, item):
+		score += FOOD_WEIGHT
+	if observer_quiet:
+		score += QUIET_WEIGHT
+	if observer_speed > RUSH_SPEED:
+		score -= RUSH_WEIGHT
+	return score
+
+func accepts(animal: Animal, family: Family) -> bool:
+	return trust_score(animal, family, observer_holds) >= ACCEPT
+
+# Le joueur près de lui : première rencontre (la première impression compte), « vu », « approché ».
+func _notice(animal: Animal, family: Family, distance: float) -> void:
+	if not animal.met and distance < float(family.info.calm_at):
+		animal.met = true
+		dirty = true
+		if observer_speed > RUSH_SPEED:
+			animal.trust = maxf(animal.trust - BAD_IMPRESSION, 0.0)
+		elif observer_quiet or likes(family, observer_holds):
+			animal.trust = minf(animal.trust + GOOD_IMPRESSION, 1.0)
+	if not animal.seen and distance < SEE_DISTANCE:
+		var toward := animal.position + Vector3.UP * float(family.info.height) * 0.5 - observer
+		if observer_look == Vector3.ZERO or toward.normalized().dot(observer_look) > 0.5:
+			animal.seen = true
+			dirty = true
+			var entry := meeting_entry(family.species)
+			entry.vus = int(entry.vus) + 1
+	if animal.accepted and distance < APPROACH_DISTANCE and clock - animal.approached_at > APPROACH_EVERY:
+		animal.approached_at = clock
+		var entry := meeting_entry(family.species)
+		entry.approches = int(entry.approches) + 1
+
+# Il a vu ce qu'il aime : il vient attendre tout près, devant le joueur. Faux s'il n'y a pas de chemin.
+func _greet(animal: Animal, family: Family, distance: float) -> bool:
+	var me := Vector2(observer.x, observer.z)
+	var from := Vector2(animal.position.x, animal.position.z)
+	var to := me + (from - me).normalized() * BEG_DISTANCE if distance > 0.01 else from
+	if picks >= PICKS_PER_FRAME:
+		return false
+	picks += 1
+	if not _path_ok(animal.position, to, family.info):
+		return false
+	_go(animal, to, Species.WALK, float(family.info.walk) * 1.6, Species.REST, rng.randf_range(3.0, 5.0))
+	return true
+
+# Clic droit avec « item » en main : il le prend et le mange (vrai), ou il refuse et s'en va (faux).
+func feed(animal: Animal, family: Family, item: String) -> bool:
+	if not likes(family, item) or animal.state == Species.SLEEP or animal.airborne or animal.leaping:
+		return false
+	var away := Vector2(animal.position.x - observer.x, animal.position.z - observer.z)
+	# Ce qu'on lui tend vraiment : un peu plus facile que de le voir de loin.
+	if trust_score(animal, family, item) < ACCEPT - 0.1:
+		_flee(animal, family, away, away.length())
+		return false
+	animal.trust = minf(animal.trust + (FEED_TRUST if animal.fed else FIRST_FEED_TRUST), 1.0)
+	animal.fed = true
+	animal.met = true
+	animal.accepted = true
+	_idle(animal, Species.EAT, rng.randf_range(3.5, 5.0))
+	animal.heading = atan2(-away.x, -away.y)
+	animal.think = 0.5
+	var entry := meeting_entry(family.species)
+	entry.nourris = int(entry.nourris) + 1
+	dirty = true
+	return true
+
+# --- 0.0.9.3 : rencontres (joueur.json « animaux ») ---
+# Par espèce : premier_jour, premiere_heure (la première fois qu'on en a vu un), vus (animaux différents), approches,
+# nourris ; touches et caresses : prêts pour plus tard (à 0).
+const MEETING_COUNTS := ["vus", "approches", "nourris", "touches", "caresses"]
+
+func meeting_entry(species: String) -> Dictionary:
+	if not meetings.has(species):
+		var day: int = int(world.get("day_count")) if world != null else day_number
+		var minutes: float = float(world.get("day_time")) if world != null else day_time
+		meetings[species] = {"premier_jour": day, "premiere_heure": snappedf(minutes, 1.0)}
+		for key: String in MEETING_COUNTS:
+			meetings[species][key] = 0
+	return meetings[species]
+
+func meetings_to_data() -> Dictionary:
+	return meetings.duplicate(true)
+
+# Relu de joueur.json : seulement des espèces connues et des nombres (le reste est ignoré).
+func meetings_from(data: Variant) -> void:
+	meetings.clear()
+	if not data is Dictionary:
+		return
+	for species: Variant in data:
+		var entry: Variant = data[species]
+		if not species is String or not Species.SPECIES.has(species) or not entry is Dictionary:
+			continue
+		var clean := {}
+		for key: String in ["premier_jour", "premiere_heure"] + MEETING_COUNTS:
+			var value: Variant = entry.get(key, 0)
+			clean[key] = maxi(int(value), 0) if (value is int or value is float) and is_finite(float(value)) else 0
+		meetings[species] = clean
+
+# --- 0.0.9.3 : Créatif ---
+
+func placed_count() -> int:
+	var total := 0
+	for family: Family in families:
+		if family.placed:
+			total += 1
+	return total
+
+# Pose un animal adulte de cette espèce ici (au sol) : une nouvelle famille d'un seul, son territoire autour. Faux si
+# l'espèce est inconnue, l'endroit impraticable (eau, pente…) ou s'il y en a déjà PLACED_MAX.
+func place_animal(species: String, at: Vector3) -> bool:
+	if not Species.SPECIES.has(species) or placed_count() >= PLACED_MAX:
+		return false
+	var info: Dictionary = Species.SPECIES[species]
+	var spot := Vector2(at.x, at.z)
+	var limit: float = terrain.half_zones * ZONE - 8.0
+	if absf(spot.x) > limit or absf(spot.y) > limit or _water_depth(spot.x, spot.y, at.y) > float(info.wade):
+		return false
+	var family := Family.new()
+	family.species = species
+	family.info = info
+	family.home = spot
+	family.radius = PLACED_RADIUS
+	family.seed = int(rng.randi())
+	family.count = 1
+	family.placed = true
+	family.born = true
+	family.touched = true
+	family.far_time = clock
+	family.id = by_species.get(species, []).size() + placed_count()
+	var animal := Animal.new()
+	var sizes: Array = info.adult_size
+	animal.size = rng.randf_range(float(sizes[0]), float(sizes[1]))
+	animal.position = at
+	animal.heading = atan2(observer.x - at.x, observer.z - at.z)
+	animal.state = Species.WATCH
+	animal.time_left = rng.randf_range(1.0, 2.0)
+	animal.trust = first_trust(family, 0)
+	family.members.append(animal)
+	families.append(family)
+	dirty = true
+	_update_levels()
+	return true
+
+# Retire cet animal du monde (Créatif) ; une famille vide le reste (enregistrée vide : elle ne revient pas).
+func remove_animal(animal: Animal, family: Family) -> void:
+	if not family.members.has(animal):
+		return
+	if animal.slot >= 0 and view != null:
+		view.release(animal)
+	family.members.erase(animal)
+	for index in range(family.members.size()):
+		family.members[index].rank = index
+	family.touched = true
+	dirty = true
+	if family.placed and family.members.is_empty():
+		families.erase(family)
+		near.erase(family)
+		far.erase(family)
 
 # --- Le sol ---
 
@@ -904,9 +1222,11 @@ func _water_depth(x: float, z: float, ground: float) -> float:
 
 # Par famille : numéro (2 octets), contrôle du centre (2), moment de sa dernière simulation (4 : secondes du temps de
 # vie des animaux), nombre de membres (1) ; par membre : écart au centre en centimètres (2 + 2), cap (1), taille et
-# jeune (1).
+# jeune (1) ; 0.0.9.3 (format 2) : confiance (1, 0 à 255), rencontré, vu, nourri (1 : bits 1, 2, 4). Une famille peut
+# n'avoir plus aucun membre (tous retirés en Créatif).
 const RECORD_HEAD := 9
-const RECORD_MEMBER := 6
+const RECORD_MEMBER := 8
+const RECORD_MEMBER_1 := 6
 
 func _encode(family: Family) -> PackedByteArray:
 	var buffer := StreamPeerBuffer.new()
@@ -920,30 +1240,46 @@ func _encode(family: Family) -> PackedByteArray:
 		buffer.put_16(clampi(roundi((animal.position.z - family.home.y) * 100.0), -32000, 32000))
 		buffer.put_u8(int(fposmod(animal.heading, TAU) / TAU * 255.0))
 		buffer.put_u8(clampi(roundi((animal.size - 0.5) * 200.0), 0, 127) | (128 if animal.young else 0))
+		buffer.put_u8(clampi(roundi(animal.trust * 255.0), 0, 255))
+		buffer.put_u8((1 if animal.met else 0) | (2 if animal.seen else 0) | (4 if animal.fed else 0))
 	return buffer.data_array
 
 static func _home_check(family: Family) -> int:
 	return (roundi(family.home.x * 10.0) * 31 + roundi(family.home.y * 10.0)) & 0xFFFF
 
-func _decode(family: Family) -> Array:
+# Membres relus ; null si l'enregistrement ne va pas avec cette famille (alors : tirés de la graine). Format 1 (6
+# octets par membre, sans caractère) ou 2 (8 octets), reconnu à la taille.
+func _decode(family: Family) -> Variant:
 	var buffer := StreamPeerBuffer.new()
 	buffer.data_array = family.saved
 	if buffer.get_size() < RECORD_HEAD:
-		return []
+		return null
 	buffer.get_u16()
 	if buffer.get_u16() != _home_check(family):
-		return []
+		return null
 	buffer.get_u32()
 	var count := buffer.get_u8()
-	if count < 1 or count > 16 or buffer.get_size() != RECORD_HEAD + count * RECORD_MEMBER:
-		return []
+	if count > 16:
+		return null
+	var member := RECORD_MEMBER
+	if buffer.get_size() != RECORD_HEAD + count * RECORD_MEMBER:
+		if count < 1 or buffer.get_size() != RECORD_HEAD + count * RECORD_MEMBER_1:
+			return null
+		member = RECORD_MEMBER_1
 	var result := []
 	for index in range(count):
 		var x := family.home.x + buffer.get_16() / 100.0
 		var z := family.home.y + buffer.get_16() / 100.0
 		var heading := buffer.get_u8() / 255.0 * TAU
 		var packed := buffer.get_u8()
-		result.append({"young": packed >= 128, "size": 0.5 + (packed & 127) / 200.0, "at": Vector2(x, z), "heading": heading})
+		var entry := {"young": packed >= 128, "size": 0.5 + (packed & 127) / 200.0, "at": Vector2(x, z), "heading": heading}
+		if member == RECORD_MEMBER:
+			entry.trust = buffer.get_u8() / 255.0
+			var flags := buffer.get_u8()
+			entry.met = (flags & 1) != 0
+			entry.seen = (flags & 2) != 0
+			entry.fed = (flags & 4) != 0
+		result.append(entry)
 	return result
 
 # « temps » : le temps de vie des animaux (clock), repris à la réouverture (le rattrapage du temps en dépend).
@@ -957,7 +1293,12 @@ func to_data() -> Dictionary:
 			elif not family.saved.is_empty():
 				records.append(family.saved)
 		species_data[species] = {"apparition": int(versions.get(species, 0)), "familles": records}
-	return {"format": FORMAT, "temps": clock, "especes": species_data}
+	# 0.0.9.3 : animaux posés en Créatif : espèce, centre, graine et l'enregistrement de la famille.
+	var placed_data: Array = []
+	for family: Family in families:
+		if family.placed:
+			placed_data.append({"espece": family.species, "centre": [family.home.x, family.home.y], "graine": family.seed, "famille": _encode(family) if family.born else family.saved})
+	return {"format": FORMAT, "temps": clock, "especes": species_data, "posees": placed_data}
 
 static func valid_data(data: Variant) -> bool:
 	return data is Dictionary and data.get("format") is int and int(data.format) >= 1 and data.get("especes") is Dictionary
@@ -984,6 +1325,29 @@ func from_data(data: Dictionary) -> void:
 				list[id].touched = true
 				# Depuis ce moment, plus de simulation : à rattraper quand la famille reviendra.
 				list[id].left_at = minf(float(record.decode_u32(4)), clock)
+	# 0.0.9.3 : animaux posés en Créatif (une espèce inconnue de cette version : laissée de côté).
+	var placed_data: Variant = data.get("posees", [])
+	if not placed_data is Array:
+		return
+	for entry: Variant in placed_data:
+		if not entry is Dictionary or not Species.SPECIES.has(str(entry.get("espece", ""))) or not entry.get("centre") is Array or (entry.centre as Array).size() != 2 or not entry.get("famille") is PackedByteArray:
+			continue
+		var record: PackedByteArray = entry.famille
+		if record.size() < RECORD_HEAD or placed_count() >= PLACED_MAX:
+			continue
+		var family := Family.new()
+		family.species = str(entry.espece)
+		family.info = Species.SPECIES[family.species]
+		family.home = Vector2(float(entry.centre[0]), float(entry.centre[1]))
+		family.radius = PLACED_RADIUS
+		family.seed = int(entry.get("graine", 0))
+		family.id = record.decode_u16(0)
+		family.count = record.decode_u8(8)
+		family.placed = true
+		family.touched = true
+		family.saved = record
+		family.left_at = minf(float(record.decode_u32(4)), clock)
+		families.append(family)
 
 func load_from(folder: String) -> String:
 	if folder.is_empty():
@@ -1058,6 +1422,10 @@ func info_text() -> String:
 		var list: Array = by_species[species]
 		if not list.is_empty():
 			parts.append("%d familles (%s, %d animaux)" % [list.size(), str(Species.SPECIES[species].name).to_lower(), animal_count(species)])
+	# 0.0.9.3 : posés en Créatif.
+	var placed := placed_count()
+	if placed > 0:
+		parts.append("%d posés" % placed)
 	var here := Vector2(observer.x, observer.z)
 	var closest := nearest_family(here)
 	var where := ""

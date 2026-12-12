@@ -14,6 +14,13 @@ const Species = preload("res://scripts/animal_species.gd")
 
 const MAX_ANIMATED := 16
 const MAX_ANIMATED_WEB := 12
+# 0.0.9.3 : « Animation des animaux » (Paramètres → Vidéo) : Peu, Équilibré (le défaut), Beaucoup.
+const ANIMATED_CHOICES := {"few": 8, "balanced": 16, "many": 24}
+const ANIMATED_CHOICES_WEB := {"few": 6, "balanced": 12, "many": 16}
+
+static func animated_for(choice: String, web: bool) -> int:
+	var table: Dictionary = ANIMATED_CHOICES_WEB if web else ANIMATED_CHOICES
+	return int(table.get(choice, table.balanced))
 const DRAW_DISTANCE := 70.0
 const DRAW_DISTANCE_WEB := 40.0
 const PICK_EVERY := 0.25
@@ -157,6 +164,31 @@ func _rest_slot(slot: Dictionary) -> void:
 	slot.node = null
 	slot.player = null
 	slot.species = ""
+
+# 0.0.9.3 : un animal retiré du monde (Créatif) : sa place se libère tout de suite.
+func release(animal) -> void:
+	if animal.slot >= 0 and animal.slot < slots.size():
+		_rest_slot(slots[animal.slot])
+	animal.slot = -1
+	for index in range(far_drawn.size() - 1, -1, -1):
+		if far_drawn[index][0] == animal:
+			far_drawn.remove_at(index)
+
+# 0.0.9.3 (Paramètres → Vidéo, « Animation des animaux ») : nombre d'animaux animés au plus. Les places en trop sont
+# libérées (leurs modèles gardés, cachés) ; il en faut plus : ajoutées.
+func set_max_animated(count: int) -> void:
+	count = maxi(count, 0)
+	if count == max_animated and slots.size() == count:
+		return
+	while slots.size() > count:
+		var slot: Dictionary = slots.pop_back()
+		_rest_slot(slot)
+		for kept: Dictionary in slot.models.values():
+			(kept.node as Node).queue_free()
+	while slots.size() < count:
+		slots.append({"animal": null, "family": null, "species": "", "node": null, "player": null, "clip": "", "rate": 1.0, "models": {}})
+	max_animated = count
+	_wait = 0.0
 
 func animated_count() -> int:
 	var total := 0

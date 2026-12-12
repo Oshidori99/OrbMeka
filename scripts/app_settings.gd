@@ -21,6 +21,10 @@ func _on_player_speeds() -> void:
 	speed_save_timer.start(SPEED_SAVE_DELAY)
 
 func _add_setting_row(parent: Node, key: String) -> void:
+	# 0.0.9.3 : barre à deux poignées (début et fin), ses deux réglages ensemble.
+	if UserSettings.RANGES.has(key):
+		_add_range_row(parent, key)
+		return
 	_row_line(parent)
 	if UserSettings.CHOICES.has(key):
 		_add_choice_row(parent, key)
@@ -76,6 +80,93 @@ Défaut : %s · %s à %s" % [spec.label, spec.unit, default_text, UserSettings.f
 	_min_size(reset, Vector2(42, 0))
 	reset.tooltip_text = "Rétablir le défaut de ce champ : " + UserSettings.field_text(key, UserSettings.default_of(key))
 	setting_resets[key] = reset
+
+# --- 0.0.9.3 (#324) : barres à deux poignées (Vidéo → Animaux) ---
+# Une ligne : le nom, la barre à deux poignées (range_bar.gd), le champ du début, celui de la fin, ↻. Chaque réglage
+# garde sa barre ordinaire (cachée, juste avant son champ) : la barre à deux poignées les règle, et tout le reste
+# (enregistrer, rétablir, relire) marche comme pour les autres réglages. Le début (et toute la ligne de la distance
+# d'apparition) : seulement en mode développeur (_refresh_range_rows).
+const RangeBar = preload("res://scripts/range_bar.gd")
+var range_rows: Dictionary = {}
+
+func _add_range_row(parent: Node, key: String) -> void:
+	var range_spec: Dictionary = UserSettings.RANGES[key]
+	var start_key: String = range_spec.start
+	var holder := VBoxContainer.new()
+	_sep(holder, ROW_GAP)
+	parent.add_child(holder)
+	if parent.get_children().any(func(child): return child is BoxContainer and child != holder):
+		var line := HSeparator.new()
+		line.theme_type_variation = "OrbRowLine"
+		holder.add_child(line)
+	var row := HBoxContainer.new()
+	_sep(row, 10)
+	holder.add_child(row)
+	var spec: Dictionary = UserSettings.SPECS[key]
+	var label := _text_label()
+	var low := UserSettings.field_text(start_key, UserSettings.default_of(start_key))
+	var high := UserSettings.field_text(key, UserSettings.default_of(key))
+	detail_labels[label] = ["%s · %s" % [range_spec.label, spec.unit], "%s (%s) · défaut %s à %s" % [range_spec.label, spec.unit, low, high], "%s (%s)
+Défaut : %s à %s · %s à %s" % [range_spec.label, spec.unit, low, high, UserSettings.field_text(key, spec.min), UserSettings.field_text(key, spec.max)]]
+	label.text = _detail(detail_labels[label])
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	row.add_child(label)
+	var bar := RangeBar.new()
+	bar.name = "DeuxPoignees"
+	_min_size(bar, Vector2(SLIDER_WIDTH * 1.4, 0))
+	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	bar.tooltip_text = "%s — %s à %s %s" % [range_spec.label, UserSettings.field_text(key, spec.min), UserSettings.field_text(key, spec.max), spec.unit]
+	row.add_child(bar)
+	var start_parts := _range_field(row, start_key)
+	var end_parts := _range_field(row, key)
+	bar.setup(start_parts[0], end_parts[0])
+	var reset := _button("↻", row, func(): reset_setting(key))
+	_min_size(reset, Vector2(42, 0))
+	reset.tooltip_text = "Rétablir le défaut : %s à %s" % [low, high]
+	setting_resets[key] = reset
+	# Le même ↻ rétablit aussi le début (un bouton par réglage, comme partout).
+	setting_resets[start_key] = reset
+	range_rows[key] = {"holder": holder, "bar": bar, "start_field": start_parts[1], "developer": bool(range_spec.get("developer", false))}
+	_refresh_range_rows()
+
+# Barre ordinaire cachée et champ d'un des deux réglages d'une barre à deux poignées : [barre, champ].
+func _range_field(row: HBoxContainer, key: String) -> Array:
+	var spec: Dictionary = UserSettings.SPECS[key]
+	var slider := HSlider.new()
+	slider.min_value = spec.min
+	slider.max_value = spec.max
+	slider.step = _slider_step(spec)
+	slider.visible = false
+	row.add_child(slider)
+	setting_sliders[key] = slider
+	var field := LineEdit.new()
+	_min_size(field, Vector2(64, 46))
+	field.max_length = 8
+	field.placeholder_text = UserSettings.field_text(key, UserSettings.default_of(key))
+	field.tooltip_text = "%s (%s)" % [spec.label, spec.unit]
+	row.add_child(field)
+	field.text_submitted.connect(func(_text: String): apply_user_settings())
+	field.text_changed.connect(func(_text: String):
+		_sync_slider(key)
+		_autosave())
+	slider.value_changed.connect(func(value: float):
+		field.text = UserSettings.field_text(key, value)
+		_autosave())
+	setting_fields[key] = field
+	return [slider, field]
+
+# Poignées du début et distance d'apparition : seulement dans un monde ouvert en mode développeur.
+func _range_developer() -> bool:
+	return is_instance_valid(active_world) and active_world.developer_mode
+
+func _refresh_range_rows() -> void:
+	var developer := _range_developer()
+	for key in range_rows:
+		var parts: Dictionary = range_rows[key]
+		parts.holder.visible = developer or not parts.developer
+		parts.start_field.visible = developer
+		parts.bar.set_start_enabled(developer)
 
 # Choix en boutons exclusifs (synthèse, thème, profondeur), avec ↻ comme les champs.
 func _add_choice_row(parent: Node, key: String) -> void:
@@ -138,6 +229,9 @@ func _set_default(key: String) -> void:
 	else:
 		setting_fields[key].text = UserSettings.field_text(key, UserSettings.default_of(key))
 		_sync_slider(key)
+		# 0.0.9.3 : une barre à deux poignées : son début aussi.
+		if UserSettings.RANGES.has(key):
+			_set_default(UserSettings.RANGES[key].start)
 
 # Pas de la barre : fin pour les petites plages (mètres), plus large pour les millisecondes.
 static func _slider_step(spec: Dictionary) -> float:
@@ -491,6 +585,7 @@ func _fill_settings() -> void:
 		_sync_slider(key)
 	for key in choice_buttons:
 		_set_choice(key, settings.values[key])
+	_refresh_range_rows()
 	settings_message.text = settings.load_notice
 
 func reset_setting(key: String) -> void:
@@ -533,6 +628,7 @@ func _show_attributes_gate(confirming: bool) -> void:
 	attributes_gate_confirm.visible = confirming
 	attributes_gate_cancel.visible = confirming
 	attributes_default_button.visible = is_instance_valid(active_world) and active_world.developer_mode
+	_refresh_range_rows()
 	if confirming:
 		attributes_gate_text.text = "Ce monde passera en mode développeur. Le retour au mode par défaut reste possible,
 mais la mention « mode développeur utilisé » est irréversible (Informations du monde)."
@@ -585,6 +681,8 @@ func _apply_to_game() -> void:
 	active_world.set_coordinates_visible(settings.values.show_coords == "on")
 	active_world.set_map_options(settings.values)
 	active_world.set_light_options(settings.values)
+	# 0.0.9.3 (#324) : simulation des animaux, apparition, animation.
+	active_world.set_animal_options(settings.values)
 	# Distance d'affichage changée en pause : zones (et terrain, 0.0.5.17) mises à jour peu à peu.
 	active_world.set_grass_distance(float(settings.values.grass_zones) * 8.0)
 	active_world.load_distance = int(settings.values.view_distance)

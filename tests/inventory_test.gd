@@ -64,8 +64,8 @@ func _run() -> void:
 	var panel_style: StyleBoxFlat = ui.panel.get_theme_stylebox("panel")
 	check(panel_style.bg_color.a < 1.0 and panel_style.bg_color.a > 0.5, "panel slightly transparent")
 	var tab_names: Array = ui.tab_buttons.map(func(tab): return tab.tooltip_text)
-	check(ui.creative_box.visible and tab_names == ["Matériaux naturels", "Cailloux", "Fruits", "Outils", "Bois", "Plantes", "Objets transformés", "Équipement", "Inventaire"] and ui.tab_buttons.all(func(tab): return tab.text == "" and tab.icon != null), "creative: picture tabs (0.0.8.4 : Plantes ; 0.0.8.26 : Équipement ; 0.0.8.37 : Objets transformés), Inventaire at the right (0.0.7.5)")
-	check(ui.tab_buttons[8].get_index() == ui.tab_buttons[7].get_index() + 2, "Inventaire tab pushed to the right")
+	check(ui.creative_box.visible and tab_names == ["Matériaux naturels", "Cailloux", "Fruits", "Outils", "Bois", "Plantes", "Objets transformés", "Équipement", "Animaux", "Inventaire"] and ui.tab_buttons.all(func(tab): return tab.text == "" and tab.icon != null), "creative: picture tabs (0.0.8.4 : Plantes ; 0.0.8.26 : Équipement ; 0.0.8.37 : Objets transformés ; 0.0.9.3 : Animaux), Inventaire at the right (0.0.7.5)")
+	check(ui.tab_buttons[9].get_index() == ui.tab_buttons[8].get_index() + 2, "Inventaire tab pushed to the right")
 	var natural: Array = ui.catalog_slots.filter(func(slot): return slot.visible).map(func(slot): return slot.item.objet)
 	check(natural == ["sable", "terre", "argile", "boue", "gravier", "pierre", "calcaire", "pierre_sombre", "silex"], "natural materials listed (gravier 0.0.7.3)")
 	check(ui.catalog.visible and not ui.grid_box.visible and ui.creative_bar.visible, "creative: the items of the tab and only the bar")
@@ -83,7 +83,7 @@ func _run() -> void:
 	ui.show_category(5)
 	check(ui.catalog.visible and not ui.grid_box.visible and ui.catalog_slots.filter(func(slot): return slot.visible).map(func(slot): return slot.item.objet).has("fibre_lin"), "Plantes tab: its items, not the grid")
 	ui.show_category(ui.INVENTORY_TAB)
-	check(ui.INVENTORY_TAB == Inventory.CATEGORIES.size() and not ui.catalog.visible and ui.grid_box.visible and ui.creative_bar.visible, "Inventaire tab (last): the grid of 5 rows and the bar")
+	check(ui.INVENTORY_TAB == Inventory.CATEGORIES.size() + 1 and not ui.catalog.visible and ui.grid_box.visible and ui.creative_bar.visible, "Inventaire tab (last): the grid of 5 rows and the bar")
 	# 0.0.8.88 (#298, demande de l'utilisateur) : les 5 lignes bien moins espacées (avant 51 px de vide sous une case).
 	var row_slot: Control = ui.grid_slots[0]
 	var empty_under: float = row_slot.custom_minimum_size.y - row_slot.side + ui.grid_box.get_theme_constant("v_separation")

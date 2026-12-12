@@ -595,6 +595,9 @@ func _break_once() -> bool:
 	# Pendant un travail compté en coups (abattre, creuser en Survie), c'est le monde qui donne le rythme (swing).
 	# 0.0.8.83 : une arme : un coup entier à la fois (clic maintenu : un autre dès que le bras est revenu), un souffle
 	# dans l'air ; rien n'est touché (pas encore de dégâts).
+	# 0.0.9.3 (#324) : Créatif, un portrait d'animal choisi : le clic gauche retire l'animal visé, et rien d'autre.
+	if is_instance_valid(world) and world.has_method("animal_brush_break") and world.animal_brush_break():
+		return false
 	if armed():
 		var now := Time.get_ticks_msec() / 1000.0
 		if now < _weapon_ready_at:

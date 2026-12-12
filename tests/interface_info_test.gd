@@ -38,7 +38,7 @@ func _run() -> void:
 	check(app.home_version.text == "v" + str(ProjectSettings.get_setting("application/config/version")), "home shows current project version")
 	app.settings_button.pressed.emit()
 	check(app.page == "settings" and app.settings_tabs.general.has_focus(), "settings opens with keyboard focus on the first side tab")
-	check(app.pages.settings.get_child(0).text == "Paramètres" and app.setting_fields.size() == 52 and app.choice_buttons.has("grass_density"), "settings shows Paramètres with fifty-two fields (35 attributes, mouse sensitivity and wheel speed (0.0.7.35), 5 volumes (music, effects and ambience since 0.0.8.69), 10 video with the far distance, the frame rate limit and the 3D resolution) and grass density choice")
+	check(app.pages.settings.get_child(0).text == "Paramètres" and app.setting_fields.size() == 58 and app.choice_buttons.has("grass_density") and app.choice_buttons.has("animal_animation"), "settings shows Paramètres with fifty-eight fields (35 attributes, mouse sensitivity and wheel speed (0.0.7.35), 5 volumes (music, effects and ambience since 0.0.8.69), 10 video with the far distance, the frame rate limit and the 3D resolution, 6 for the animals since 0.0.9.3: near, far and appearance, start and end) and the grass density and animal animation choices")
 	check(app.pages.settings.find_children("*", "Button", true, false).back() == app.settings_back_button and not app.pages.settings.find_children("*", "Button", true, false).any(func(button): return button.text == "Appliquer"), "no Apply button, Return available")
 	app.settings_back_button.pressed.emit()
 	check(app.page == "home", "settings return button restores home")
