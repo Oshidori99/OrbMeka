@@ -1,7 +1,27 @@
-# OrbMeka™ — prototype 0.0.9.3
+# OrbMeka™ — prototype 0.0.9.4
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
 
+## 0.0.9.4 — Écureuils gourmands
+Publiée. Génération inchangée (version 34), menus version 20. Corrections de la 0.0.9.3 demandées par l'utilisateur
+(issue #324, animaux : la base, reste ouverte).
+- **Animal dans la case** : cliquer sur un portrait de l'onglet Animaux (Créatif) met l'animal dans la case de la main
+  (un objet « Écureuil », son portrait comme image) ; ce qu'elle tenait part dans une case libre. En main : clic droit
+  sur le sol pour le poser, clic gauche sur un animal pour le retirer ; la main reste vide à l'écran. Une autre case :
+  plus d'animal en main. Il ne tombe jamais au sol et ne passe pas en Survie. Le portrait au-dessus de la barre est retiré.
+- **Noisettes 1,5 fois plus grandes**, dans l'arbre, en main et au sol (aussi celles déjà ramassées) ; leur diamètre
+  enregistré et leur poids ne changent pas.
+- **Noisette posée par terre** : un écureuil qui fait assez confiance au joueur (comme pour la prendre dans la main) vient
+  la manger : comptée « nourri », sa confiance monte. Recherche légère : une fois toutes les 2 s, seulement près du
+  joueur, seulement les objets posés par lui.
+- **Sons** : un écureuil qui mange grignote (deux fois, à moins de 9 m) ; nourri par le joueur, il pousse en plus un petit
+  cri content. Sons CC0 de BigSoundBank (n° 185 et 672), découpés par tools/sons/decouper_sons.py (lot « ecureuils »).
+- Tests réussis en local : animaux (118 vérifications : animal dans la case, noisette au sol, sons, noisette plus
+  grande, rien en Survie), inventory, inventory_more, sons, sons_prets, licences, carnet, trees, hands_eat,
+  nourriture_bois, game_mode, world_save et d'autres tests de l'inventaire et des personnages ; juridiques.
+- À tester : Créatif → onglet Animaux → l'écureuil (il va dans la case, la noisette dans une case libre) ; noisettes au
+  sol et en main (taille) ; Survie, poser une noisette devant un écureuil confiant ; écouter le grignotement et le petit
+  cri.
 ## 0.0.9.3 — Caractère des animaux
 Publiée. Génération inchangée (version 34), menus version 19. Issue #324 (animaux : la base, suite ; elle reste ouverte).
 - **Caractère** : chaque écureuil a sa **confiance** (de départ 0,15 ± 0,1, tirée de sa graine, puis enregistrée) et

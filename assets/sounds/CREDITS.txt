@@ -224,3 +224,14 @@ Joseph Sardin, BigSoundBank (https://bigsoundbank.com), extraits de :
   outil_casse_1          « Broken twigs #2 » (n° 1300)              https://bigsoundbank.com/broken-twigs-2-s1300.html
   outil_casse_2 et 3     « Broken twigs #1 » (n° 1299)              https://bigsoundbank.com/broken-twigs-1-s1299.html
   sac_casse_1 à 3        « Cloth » (n° 13)                       https://bigsoundbank.com/cloth-s0013.html
+
+ÉCUREUILS : GRIGNOTER ET PETIT CRI CONTENT — origine et licences (0.0.9.4)
+CC0 1.0 (domaine public, https://creativecommons.org/publicdomain/zero/1.0/), licence lue sur la page de chaque son le
+12.12.2026 (BigSoundBank : « CC0 (public domain): Free and royalty-free »). Mêmes modifications que ci-dessus (clips
+courts, mono, 32 kHz, fondus, volume, OGG Vorbis ; tools/sons/decouper_sons.py, lot « ecureuils ») ; le petit cri est en
+plus joué 1,12 fois plus vite (un peu plus aigu) et adouci (aigus au-dessus de 5,5 kHz retirés). Aucun de ces sons ne
+vient d'un autre jeu.
+
+Joseph Sardin, BigSoundBank (https://bigsoundbank.com), extraits de :
+  grignoter_1 à 4        « Rat nibbling » (n° 185, un rat qui grignote des céréales)   https://bigsoundbank.com/detail-0185-rat-nibbling.html
+  ecureuil_content_1 à 4 « Chick that chirp » (n° 672, un poussin qui piaille)        https://bigsoundbank.com/detail-0672-chick-that-chirp.html

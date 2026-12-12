@@ -276,6 +276,25 @@ count = cut("outil_casse", "bsb_1300/1300.ogg", 1, 0.02, 0.35, 0.15, 0.2, 0.08)
 cut("outil_casse", "bsb_1299/1299.ogg", 2, 0.03, 0.5, 0.3, 0.2, 0.12, first_index=count + 1)
 cut("sac_casse", "bsb_0013/0013.ogg", 3, 0.05, 0.7, 1.0, 0.16, 0.15, low_part=0.02)
 
+# --- 0.0.9.4 (demande de l'utilisateur) : un écureuil qui grignote (un vrai rat qui grignote des céréales, n° 185) et son
+# petit cri content (un poussin qui piaille, n° 672 : piaillements courts, un peu plus aigus et adoucis). ---
+SECTION = "ecureuils"
+cut("grignoter", "bsb_0185/0185.ogg", 4, 0.03, 0.4, 0.9, 0.12, 0.1, low_part=0.02)
+
+
+def soft_chirp(clip, factor=1.12, cutoff=5500.0):
+    """Un peu plus aigu (joué plus vite) et adouci (les aigus durs retirés au-dessus de « cutoff » Hz)."""
+    from scipy.signal import butter, sosfiltfilt
+    shorter = resample_poly(clip, 100, int(round(100 * factor)))
+    sos = butter(4, cutoff, btype="low", fs=RATE, output="sos")
+    return sosfiltfilt(sos, shorter)
+
+
+if not skipped():
+    for index, (at, clip) in enumerate(events(load("bsb_0672/0672.ogg"), 4, 0.01, 0.22, 0.5, low_part=0.05), 1):
+        print("   ecureuil_content_%d : pris à %.2f s de bsb_0672/0672.ogg" % (index, at))
+        save("ecureuil_content", index, soft_chirp(clip), 0.09, 0.06)
+
 total = 0
 last = ""
 for name, index, seconds, size in made:

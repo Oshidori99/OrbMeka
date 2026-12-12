@@ -24,6 +24,9 @@ const Catalog = preload("res://scripts/world_catalog.gd")
 const Store = preload("res://scripts/world_store.gd")
 const DayNight = preload("res://scripts/day_night.gd")
 const Settings = preload("res://scripts/user_settings.gd")
+const Inventory = preload("res://scripts/inventory.gd")
+const ItemIcons = preload("res://scripts/item_icons.gd")
+const GroundItems = preload("res://scripts/ground_items.gd")
 const WorldScene = preload("res://scenes/world.tscn")
 const FOLDER := "res://.godot/animaux-test-monde"
 const CATALOG_PATH := "res://.godot/animaux-test-mondes.json"
@@ -829,6 +832,67 @@ func _run() -> void:
 	check(fed_ok and friend.state == Species.EAT and friend.fed and is_equal_approx(friend.trust, minf(trust_before + Animals.FIRST_FEED_TRUST, 1.0)) and int(manager.meetings.ecureuil.nourris) == 1, "right click with the hazelnut, aiming at it: it takes it and eats it, its trust grows (%.2f → %.2f)" % [trust_before, friend.trust])
 	var second: bool = manager.feed(friend, family, "noisette")
 	check(second and is_equal_approx(friend.trust, minf(trust_before + Animals.FIRST_FEED_TRUST + Animals.FEED_TRUST, 1.0)) and int(manager.meetings.ecureuil.nourris) == 2, "the next ones count less (%.2f)" % friend.trust)
+	# 0.0.9.4 (demande de l'utilisateur) : une noisette posée par terre devant lui : il va la manger (comptée « nourri »).
+	var heard := []
+	var listen := func(animal, _family, given: bool) -> void: heard.append([animal, given])
+	manager.ate.connect(listen)
+	var hand_before: int = w.inventory.selected()
+	w.inventory.select(9)
+	friend.time_left = 0.0
+	friend.state = Species.REST
+	var toward_player: Vector2 = (flat(w.player.global_position) - flat(friend.position)).normalized()
+	var nut_spot: Vector2 = flat(friend.position) + toward_player * 1.2
+	var nut_at := Vector3(nut_spot.x, w.terrain.height_at(nut_spot.x, nut_spot.y), nut_spot.y)
+	w.ground.add_at({"objet": "noisette", "diametre": 0.02}, nut_at)
+	var fed_before: int = int(manager.meetings.ecureuil.nourris)
+	var trust_ground: float = friend.trust
+	var eaten := false
+	for step in range(roundi(12.0 / DT)):
+		manager.update(DT)
+		if not w.ground.entries.any(func(entry: Dictionary) -> bool: return (entry.position as Vector3).distance_to(nut_at) < 0.05):
+			eaten = true
+			break
+	run(0.2)
+	check(eaten and int(manager.meetings.ecureuil.nourris) == fed_before + 1 and friend.trust > trust_ground and friend.state == Species.EAT and heard.any(func(pair: Array) -> bool: return pair[0] == friend and pair[1]), "a hazelnut put on the ground in front of it: it comes and eats it (fed, trust grows, heard as given)")
+	# Un étranger (peu de confiance) ne vient pas la chercher sous le nez du joueur.
+	var nut_shy := Vector3(nut_at.x, nut_at.y, nut_at.z)
+	var stranger = family.members[family.members.size() - 1]
+	stage(family, stranger, nut_spot - toward_player * 1.2)
+	stranger.trust = 0.0
+	friend.position = Vector3(family.home.x, w.terrain.height_at(family.home.x, family.home.y), family.home.y)
+	hold(friend, 100.0)
+	w.ground.add_at({"objet": "noisette", "diametre": 0.02}, nut_shy)
+	manager.observer_quiet = true
+	run(6.0)
+	manager.observer_quiet = false
+	var still_there: bool = w.ground.entries.any(func(entry: Dictionary) -> bool: return (entry.position as Vector3).distance_to(nut_shy) < 0.05)
+	check(still_there and int(manager.meetings.ecureuil.nourris) == fed_before + 1, "a squirrel with no trust leaves it there")
+	for index in range(w.ground.entries.size() - 1, -1, -1):
+		if (w.ground.entries[index].position as Vector3).distance_to(nut_shy) < 0.05:
+			w.ground.remove(index)
+	w.inventory.select(hand_before)
+	# Sons : il grignote (recette de secours si l'enregistrement manque), son petit cri content.
+	check(w.sounds.MADE.has("grignoter") and w.sounds.MADE.has("ecureuil_content"), "the sounds of a squirrel eating and of its little happy cry exist")
+	var natural := 0
+	for step in range(roundi(30.0 / DT)):
+		manager.update(DT)
+	natural = heard.filter(func(pair: Array) -> bool: return not pair[1]).size()
+	check(natural > 0, "squirrels eating on their own are heard too (%d times in the test)" % natural)
+	manager.ate.disconnect(listen)
+	# Noisette dessinée 1,5 fois plus grande (diamètre enregistré et poids inchangés).
+	check(is_equal_approx(GroundItems.size_of({"objet": "noisette", "diametre": 0.02}), 0.02 * Inventory.HAZELNUT_LOOK) and is_equal_approx(GroundItems.size_of({"objet": "pomme", "diametre": 0.1}), 0.1) and Inventory.HAZELNUT_LOOK == 1.5, "0.0.9.4: hazelnuts drawn 1.5 times bigger (apples unchanged)")
+	# Un animal du Créatif ne passe pas en Survie (les autres objets, si).
+	var carried := Inventory.new()
+	carried.set_mode(Inventory.CREATIVE)
+	carried.put("bar", 0, Inventory.animal_item("ecureuil"))
+	carried.put("bar", 1, {"objet": "noisette", "nombre": 1})
+	carried.carry_to(Inventory.SURVIVAL)
+	var kept_items := []
+	for area: String in ["bar", "grid", "sac"]:
+		for index in range(20):
+			if carried.usable(area, index) and not carried.item(area, index).is_empty():
+				kept_items.append(str(carried.item(area, index).objet))
+	check(not kept_items.has("animal_ecureuil") and kept_items.has("noisette"), "0.0.9.4: a squirrel of the Créatif does not go into Survie (%s)" % str(kept_items))
 	var shy = family.members[1]
 	stage(family, shy, fresh_spots[1])
 	shy.trust = 0.0
@@ -837,7 +901,7 @@ func _run() -> void:
 	manager.observer_speed = 10.0
 	var refused: bool = not manager.feed(shy, family, "noisette") and shy.fleeing and not manager.feed(shy, family, "pomme")
 	manager.observer_speed = 0.0
-	check(refused and int(manager.meetings.ecureuil.nourris) == 2, "a stranger refuses the hazelnut and goes away ; an apple is never taken")
+	check(refused and int(manager.meetings.ecureuil.nourris) == fed_before + 1, "a stranger refuses the hazelnut and goes away ; an apple is never taken")
 	# Rencontres : vus, approchés, nourris ; touchés et caressés prêts pour plus tard.
 	var met: Dictionary = manager.meetings.get("ecureuil", {})
 	check(int(met.get("vus", 0)) >= 1 and int(met.get("approches", 0)) >= 1 and met.has("premier_jour") and met.has("premiere_heure") and int(met.get("touches", -1)) == 0 and int(met.get("caresses", -1)) == 0, "meetings counted by species: seen (%d), approached (%d), fed (%d) ; touched and petted ready for later" % [int(met.get("vus", 0)), int(met.get("approches", 0)), int(met.get("nourris", 0))])
@@ -850,8 +914,20 @@ func _run() -> void:
 	var ui = w.inventory_ui
 	ui.show_category(ui.ANIMALS_TAB)
 	check(ui.tab_buttons[ui.ANIMALS_TAB].tooltip_text == "Animaux" and ui.animal_row.visible and not ui.catalog.visible and ui.animal_buttons.has("ecureuil") and ui.animal_buttons.ecureuil.texture_normal != null and ui.animal_buttons.ecureuil.tooltip_text == "Écureuil", "Créatif: an Animaux tab with the portraits (the name when hovering)")
+	# 0.0.9.4 (demande de l'utilisateur) : l'animal va dans la case de la main ; ce qu'elle tenait part dans une case libre.
+	var hand_slot: int = w.inventory.selected()
+	var nuts_before: Dictionary = w.inventory.held().duplicate(true)
 	ui.animal_buttons.ecureuil.pressed.emit()
-	check(w.animal_brush == "ecureuil" and w.animal_brush_icon.visible and w.animal_brush_icon.texture != null, "a portrait chosen: it shows above the bar, ready to be placed")
+	w._update_animals(DT)
+	var nuts_moved := false
+	for area: String in ["bar", "grid"]:
+		for index in range(Inventory.BAR_SIZE if area == "bar" else Inventory.COLUMNS * Inventory.ROWS):
+			if not (area == "bar" and index == hand_slot) and w.inventory.item(area, index) == nuts_before:
+				nuts_moved = true
+	check(str(nuts_before.get("objet", "")) == "noisette" and w.inventory.held().get("objet", "") == "animal_ecureuil" and Inventory.animal_of(w.inventory.held()) == "ecureuil" and nuts_moved and w.animal_brush == "ecureuil" and not w.inventory_open, "0.0.9.4: a portrait chosen: the squirrel goes in the slot of the hand, the hazelnuts it held go to a free slot")
+	check(ItemIcons.texture("animal_ecureuil") == w.animal_portrait("ecureuil") and Inventory.item_name(w.inventory.held()) == "Écureuil" and not Inventory.CATEGORIES.any(func(tab: Dictionary) -> bool: return tab.objets.has("animal_ecureuil")), "its picture in the slot: the portrait ; its name ; in no other tab")
+	var entries_before: int = w.ground.entries.size()
+	check(w.ground.drop(w.inventory.held(), w.player.global_position + Vector3.UP, w.player.global_position, w._rest_height) == -1 and w.ground.entries.size() == entries_before, "it never falls on the ground like an item")
 	var ground_spot: Vector2 = flat(w.player.global_position) + Vector2(1.5, 0.0)
 	var ground_point := Vector3(ground_spot.x, w.terrain.height_at(ground_spot.x, ground_spot.y), ground_spot.y)
 	var families_before: int = manager.families.size()
@@ -861,11 +937,12 @@ func _run() -> void:
 	w.place_animal_brush({"position": ground_point + Vector3(0.0, 0.0, 30.0), "normal": Vector3.UP})
 	w.place_animal_brush({"position": ground_point, "normal": Vector3.RIGHT})
 	check(manager.families.size() == families_before + 1, "out of reach, or on a wall: nothing")
-	w.inventory.select((w.inventory.selected() + 1) % 2)
+	w.inventory.select((hand_slot + 1) % 10)
 	w._update_animals(DT)
-	var brush_gone: bool = w.animal_brush.is_empty() and not w.animal_brush_icon.visible
-	ui.animal_buttons.ecureuil.pressed.emit()
-	check(brush_gone and w.animal_brush == "ecureuil", "another slot of the bar: the portrait is put away")
+	var brush_gone: bool = w.animal_brush.is_empty()
+	w.inventory.select(hand_slot)
+	w._update_animals(DT)
+	check(brush_gone and w.animal_brush == "ecureuil", "another slot of the bar: no squirrel in hand ; back to its slot: in hand again")
 	var placed_animal = placed.members[0]
 	manager.view._choose()
 	manager.remove_animal(placed_animal, placed)
@@ -947,7 +1024,7 @@ func _run() -> void:
 	check(Animals.valid_data(data) and int(data.format) == Animals.FORMAT and int(data.especes.ecureuil.apparition) == 1 and (data.especes.ecureuil.familles as Array).size() == touched and is_equal_approx(float(data.temps), manager.clock), "numbered format, appearance version and the animals' life time kept with the families")
 	check((data.posees as Array).size() == 1 and str(data.posees[0].espece) == "ecureuil", "0.0.9.3: the squirrel placed in Créatif is saved apart")
 	var player_file: Variant = JSON.parse_string(FileAccess.get_file_as_string(FOLDER.path_join(Store.PLAYER_FILE)))
-	check(player_file is Dictionary and player_file.get("animaux") is Dictionary and int(player_file.animaux.ecureuil.nourris) == 2 and player_file.animaux.ecureuil.has("caresses") and player_file.animaux.ecureuil.has("touches"), "joueur.json: the meetings with the animals, by species")
+	check(player_file is Dictionary and player_file.get("animaux") is Dictionary and int(player_file.animaux.ecureuil.nourris) == 3 and player_file.animaux.ecureuil.has("caresses") and player_file.animaux.ecureuil.has("touches"), "joueur.json: the meetings with the animals, by species")
 	var family_id: int = family.id
 	var removed_id: int = removed_from.id
 	var placed_home: Vector2 = placed_again.home
@@ -981,7 +1058,7 @@ func _run() -> void:
 	var removed_back = manager.by_species.ecureuil[removed_id]
 	manager._born(removed_back)
 	check(removed_back.members.size() == removed_count, "0.0.9.3: an animal removed in Créatif does not come back (%d left)" % removed_back.members.size())
-	check(int(manager.meetings.get("ecureuil", {}).get("nourris", 0)) == 2, "0.0.9.3: the meetings are read back with the player")
+	check(int(manager.meetings.get("ecureuil", {}).get("nourris", 0)) == 3, "0.0.9.3: the meetings are read back with the player")
 	check(left_id >= 0 and is_equal_approx(manager.clock, saved_clock) and absf(manager.by_species.ecureuil[left_id].left_at - left_time) <= 0.51 and absf(reopened.left_at - saved_clock) <= 0.51, "the animals' life time goes on from one game to the next ; each family keeps the moment it was left (to catch up later)")
 	manager._born(reopened)
 	var same_places: bool = reopened.members.size() == saved_places.size()

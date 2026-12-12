@@ -3,8 +3,9 @@ extends RefCounted
 # Les versions de la génération sont celles enregistrées avec chaque monde (world_generation.gd) ; la version des menus
 # compte les changements des menus depuis 0.0.6 (1 : menus de 0.0.5.37 et avant). À compléter à chaque version.
 const Generation = preload("res://scripts/world_generation.gd")
-const MENUS_VERSION := 19
+const MENUS_VERSION := 20
 const MENUS := [
+	{"menu": "Inventaire", "version": "0.0.9.4", "text": "Créatif : l'animal choisi dans l'onglet Animaux va dans la case de la main (ce qu'elle tenait part dans une case libre)"},
 	{"menu": "Paramètres", "version": "0.0.9.3", "text": "Vidéo → Animaux : simulation proche et lointaine (barres à deux poignées), animation des animaux ; distance d'apparition en mode développeur"},
 	{"menu": "Inventaire", "version": "0.0.9.3", "text": "Créatif : onglet Animaux (portraits) : choisir un animal, clic droit sur le sol pour le poser, clic gauche pour le retirer"},
 	{"menu": "Mes mondes", "version": "0.0.9.2", "text": "nouveau monde : réglage « Rattraper le temps » (Oui ou Non)"},

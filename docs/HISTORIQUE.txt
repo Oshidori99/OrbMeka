@@ -3,6 +3,10 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Animaux » (0.0.9) ===
 
+0.0.9.4 — Écureuils gourmands : l'animal choisi dans l'onglet Animaux du Créatif va dans la case de la main ; noisettes 1,5 fois plus grandes ; un écureuil qui fait confiance vient manger une noisette posée par terre ; il grignote, et pousse un petit cri content quand on lui donne
+Génération du terrain : version 34 · Menus : version 20.
+Issue #324 (la base, suite), corrections demandées par l'utilisateur ; sons CC0 (BigSoundBank).
+
 0.0.9.3 — Caractère des animaux : chaque écureuil a sa confiance et son humeur ; une noisette en main, il vient tout près, et clic droit pour la lui donner ; Créatif : onglet Animaux (portrait fait dans Blender), clic droit pour poser un animal, clic gauche pour le retirer ; Vidéo → Animaux : simulation proche et lointaine, animation ; animaux rencontrés notés avec le joueur
 Génération du terrain : version 34 · Menus : version 19.
 Issue #324 (la base, suite), demandes de l'utilisateur.

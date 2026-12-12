@@ -95,6 +95,9 @@ func _ready() -> void:
 # spread : écart au hasard autour de « near » (0 : exactement là, objet posé à la main). Forme et orientation : celles
 # de l'objet ; un objet qui n'en a pas encore (éclat neuf) en reçoit une, gardée ensuite.
 func drop(value: Dictionary, from: Vector3, near: Vector3, rest_height: Callable, spread: float = 0.25) -> int:
+	# 0.0.9.4 : un animal du Créatif ne se pose jamais comme un objet (il disparaît : on le reprend dans l'onglet Animaux).
+	if not Inventory.animal_of(value).is_empty():
+		return -1
 	# 0.0.7.26 : un objet reposé n'est plus celui de la graine.
 	value = value.duplicate(true)
 	value.erase("graine")
@@ -169,6 +172,8 @@ func add_seeded(value: Dictionary, position: Vector3, column: Vector2i) -> void:
 
 # 0.0.8.84 : un objet posé exactement là (l'épieu lancé, planté) : sans chute ni écart.
 func add_at(value: Dictionary, position: Vector3) -> int:
+	if not Inventory.animal_of(value).is_empty():
+		return -1
 	var item := value.duplicate(true)
 	item.erase("graine")
 	item.erase("nombre")
@@ -300,11 +305,13 @@ static func size_of(value: Dictionary) -> float:
 			return Rocks.PEBBLE_SIZES[clampi(int(value.get("taille", 3)), 1, 7) - 1] * (1.0 - 0.2 * int(value.get("coups", 0)))
 		"fruit":
 			# 0.0.7.6 : fruit cueilli : sa vraie taille dans l'arbre (« diametre »), il reste le même une fois reposé.
+			# 0.0.9.4 : noisette dessinée plus grande (Inventory.HAZELNUT_LOOK).
+			var nut_look: float = Inventory.HAZELNUT_LOOK if str(value.get("objet", "")).begins_with("noisette") else 1.0
 			if value.has("diametre"):
-				return float(value.diametre)
+				return float(value.diametre) * nut_look
 			if value.get("objet") == "pomme":
 				return Inventory.APPLE_SIZES[clampi(int(value.get("taille", 2)), 1, 3) - 1]
-			return HAZELNUT_SIZE
+			return HAZELNUT_SIZE * nut_look
 		"eclat":
 			return PIECE_SIZE
 		# 0.0.8.4 (#213) : fibres et liane : modèles déjà à leur taille (fibers.gd). 0.0.8.23 : tas de feuilles aussi.
@@ -377,7 +384,8 @@ static func _two_tone(value: Dictionary) -> bool:
 # le même modèle et la même matière qu'au sol ; un bois tenu par son milieu, le long de l'avant-bras (y du modèle). La
 # valeur : une case (pile) ou à plat.
 func held_model(value: Dictionary) -> MeshInstance3D:
-	if value.is_empty() or not Inventory.ITEMS.has(value.get("objet", "")):
+	# 0.0.9.4 : un animal du Créatif : rien dans la main.
+	if value.is_empty() or not Inventory.ITEMS.has(value.get("objet", "")) or not Inventory.animal_of(value).is_empty():
 		return null
 	var item: Dictionary = Inventory.flat(value.objet, value.pile[-1]) if value.has("pile") and not value.pile.is_empty() else value.duplicate(true)
 	item.erase("rotation")

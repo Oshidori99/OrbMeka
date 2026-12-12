@@ -173,6 +173,9 @@ class Animal:
 	var approached_at := -1000.0
 	# Déjà nourri une fois par le joueur (la première fois compte plus).
 	var fed := false
+	# 0.0.9.4 : ce qu'il aime, posé par terre, vers lequel il va (INF : rien) ; son objet.
+	var food := Vector3.INF
+	var food_item := ""
 
 class Family:
 	var id := 0
@@ -338,6 +341,11 @@ func update(delta: float) -> void:
 	if _level_wait <= 0.0:
 		_level_wait = LEVEL_EVERY
 		_update_levels()
+	# 0.0.9.4 : ce qu'ils aiment, posé par terre (une fois toutes les 2 s).
+	_food_wait -= delta
+	if _food_wait <= 0.0:
+		_food_wait = FOOD_SCAN
+		_scan_food()
 	thinks = 0
 	picks = 0
 	# Réflexions par image : THINKS_PER_FRAME, davantage seulement si l'image est longue (240 par seconde au plus).
@@ -607,6 +615,9 @@ func _think(animal: Animal, family: Family, night: bool) -> void:
 			if calm_now and likes(family, observer_holds) and distance < float(info.flee_at) * BEG_REACH and distance > BEG_DISTANCE + 0.4:
 				if _greet(animal, family, distance):
 					return
+			# 0.0.9.4 : ce qu'il aime, posé par terre devant lui : il va le manger.
+			if calm_now and animal.time_left <= 0.0 and not ground_food.is_empty() and _go_to_food(animal, family):
+				return
 			if calm_now and distance < limit and animal.time_left <= 0.0:
 				_idle(animal, Species.REST, rng.randf_range(2.0, 4.0))
 				animal.heading = atan2(observer.x - animal.position.x, observer.z - animal.position.z)
@@ -696,6 +707,10 @@ func _choose(animal: Animal, family: Family, night: bool) -> void:
 		else:
 			_hemmed(animal, family, family.home, night)
 		return
+	# 0.0.9.4 (demande de l'utilisateur) : ce qu'il aime, posé par terre près de son territoire : il va le manger, s'il
+	# fait assez confiance au joueur (comme pour le prendre dans sa main).
+	if not ground_food.is_empty() and _go_to_food(animal, family):
+		return
 	var roll := rng.randf()
 	# Un jeune reste près d'un parent.
 	if animal.young and roll < 0.3 and family.members.size() > 1:
@@ -711,6 +726,7 @@ func _choose(animal: Animal, family: Family, night: bool) -> void:
 		animal.heading += rng.randf_range(-1.2, 1.2)
 	elif roll < 0.62:
 		_idle(animal, Species.EAT, rng.randf_range(4.0, 9.0))
+		ate.emit(animal, family, false)
 	elif roll < 0.86:
 		# Quelques pas autour de lui (sans effet sur « hemmed » : seuls les grands déplacements comptent).
 		if not _pick(animal, family, here, 1.0, 4.0, false):
@@ -842,6 +858,7 @@ func _path_ok(from: Vector3, to: Vector2, info: Dictionary) -> bool:
 
 func _flee(animal: Animal, family: Family, away: Vector2, distance: float) -> void:
 	var info := family.info
+	animal.food = Vector3.INF
 	var direction := away / distance if distance > 0.01 else Vector2.from_angle(rng.randf() * TAU)
 	var from := Vector2(animal.position.x, animal.position.z)
 	# Droit devant d'abord, puis de plus en plus de côté (jusqu'à passer à côté du joueur) ; loin, puis plus près.
@@ -868,9 +885,13 @@ func _flee(animal: Animal, family: Family, away: Vector2, distance: float) -> vo
 			other.time_left = rng.randf_range(1.0, 2.5)
 			other.heading = atan2(observer.x - other.position.x, observer.z - other.position.z)
 
-func _arrive(animal: Animal, _family: Family) -> void:
+func _arrive(animal: Animal, family: Family) -> void:
 	var was_fleeing := animal.fleeing
 	_idle(animal, animal.then, animal.then_time)
+	# 0.0.9.4 : arrivé à ce qu'il aime, posé par terre : il le mange (sinon : il a disparu, il regarde autour).
+	if animal.food != Vector3.INF:
+		if not _eat_ground_food(animal, family):
+			_idle(animal, Species.WATCH, rng.randf_range(0.8, 1.6))
 	if animal.state == Species.SLEEP:
 		animal.tries = 0
 	if was_fleeing or animal.accepted or (animal.state == Species.WATCH and observer_active and animal.distance < 20.0):
@@ -1020,17 +1041,111 @@ func feed(animal: Animal, family: Family, item: String) -> bool:
 	if trust_score(animal, family, item) < ACCEPT - 0.1:
 		_flee(animal, family, away, away.length())
 		return false
+	_fed_by_player(animal, family)
+	animal.heading = atan2(-away.x, -away.y)
+	return true
+
+# Il mange ce que le joueur lui a donné (dans la main ou posé par terre) : sa confiance monte (la première fois, plus).
+func _fed_by_player(animal: Animal, family: Family) -> void:
 	animal.trust = minf(animal.trust + (FEED_TRUST if animal.fed else FIRST_FEED_TRUST), 1.0)
 	animal.fed = true
 	animal.met = true
 	animal.accepted = true
+	animal.food = Vector3.INF
 	_idle(animal, Species.EAT, rng.randf_range(3.5, 5.0))
-	animal.heading = atan2(-away.x, -away.y)
 	animal.think = 0.5
 	var entry := meeting_entry(family.species)
 	entry.nourris = int(entry.nourris) + 1
 	dirty = true
+	ate.emit(animal, family, true)
+
+# --- 0.0.9.4 : ce qu'ils aiment, posé par terre par le joueur ---
+# Une fois toutes les FOOD_SCAN secondes, et seulement s'il y a des familles proches : les objets posés par le joueur
+# (pas ceux de la graine) qu'une espèce aime, près d'un territoire proche (FOOD_MAX au plus) : [position, objet].
+const FOOD_SCAN := 2.0
+const FOOD_REACH := 4.0
+const FOOD_MAX := 32
+const FOOD_TAKE := 0.6
+var ground_food: Array = []
+var _food_wait := 0.0
+# Un animal se met à manger (« given » : ce que le joueur lui a donné) : world.gd joue le grignotement et le petit cri.
+signal ate(animal: Animal, family: Family, given: bool)
+
+static func _all_likes() -> Dictionary:
+	var all := {}
+	for species: String in Species.SPECIES:
+		for item: Variant in Species.SPECIES[species].get("likes", []):
+			all[str(item)] = true
+	return all
+
+func _scan_food() -> void:
+	ground_food.clear()
+	var ground: Variant = world.get("ground") if world != null else null
+	if near.is_empty() or not is_instance_valid(ground):
+		return
+	var liked := _all_likes()
+	for entry: Dictionary in ground.entries:
+		var item: Dictionary = entry.item
+		if item.has("graine") or not liked.has(str(item.get("objet", ""))):
+			continue
+		var at: Vector3 = entry.position
+		for family: Family in near:
+			if Vector2(at.x, at.z).distance_to(family.home) <= family.radius + FOOD_REACH:
+				ground_food.append([at, str(item.objet)])
+				break
+		if ground_food.size() >= FOOD_MAX:
+			return
+
+# Le plus proche de ce qu'il aime, sur son territoire, que personne de sa famille ne vise déjà ; il y va s'il fait assez
+# confiance (le joueur loin : sa confiance et son humeur seules). Faux s'il n'y va pas.
+func _go_to_food(animal: Animal, family: Family) -> bool:
+	var here := Vector2(animal.position.x, animal.position.z)
+	var best: Array = []
+	for spot: Array in ground_food:
+		var at: Vector3 = spot[0]
+		var flat := Vector2(at.x, at.z)
+		if not likes(family, spot[1]) or flat.distance_to(family.home) > family.radius + FOOD_REACH or absf(at.y - animal.position.y) > 3.0:
+			continue
+		if family.members.any(func(other: Animal) -> bool: return other != animal and other.food.distance_to(at) < 0.3):
+			continue
+		if best.is_empty() or flat.distance_to(here) < Vector2(best[0].x, best[0].z).distance_to(here):
+			best = spot
+	if best.is_empty() or trust_score(animal, family, best[1]) < ACCEPT:
+		return false
+	var goal := Vector2(best[0].x, best[0].z)
+	var from_goal := here - goal
+	var stop := goal + (from_goal.normalized() * 0.15 if from_goal.length() > 0.2 else Vector2.ZERO)
+	if not _try_path(animal, stop, family.info):
+		return false
+	_go(animal, stop, Species.WALK, float(family.info.walk) * 1.6, Species.EAT, rng.randf_range(3.5, 5.0))
+	animal.food = best[0]
+	animal.food_item = best[1]
 	return true
+
+# Arrivé : l'objet est-il toujours là ? Il le prend (retiré du sol) et le mange. Faux s'il a disparu.
+func _eat_ground_food(animal: Animal, family: Family) -> bool:
+	var at := animal.food
+	animal.food = Vector3.INF
+	var ground: Variant = world.get("ground") if world != null else null
+	if not is_instance_valid(ground):
+		return false
+	var entries: Array = ground.entries
+	for index in range(entries.size()):
+		var entry: Dictionary = entries[index]
+		var item: Dictionary = entry.item
+		if item.has("graine") or str(item.get("objet", "")) != animal.food_item or (entry.position as Vector3).distance_to(at) > 0.4:
+			continue
+		if Vector2(animal.position.x, animal.position.z).distance_to(Vector2(entry.position.x, entry.position.z)) > FOOD_TAKE:
+			return false
+		ground.remove(index)
+		for spot: Array in ground_food:
+			if (spot[0] as Vector3).distance_to(at) < 0.01:
+				ground_food.erase(spot)
+				break
+		_fed_by_player(animal, family)
+		animal.heading = atan2(entry.position.x - animal.position.x, entry.position.z - animal.position.z)
+		return true
+	return false
 
 # --- 0.0.9.3 : rencontres (joueur.json « animaux ») ---
 # Par espèce : premier_jour, premiere_heure (la première fois qu'on en a vu un), vus (animaux différents), approches,
