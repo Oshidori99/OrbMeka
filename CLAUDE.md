@@ -18,9 +18,8 @@ Suivi du travail : GitHub Project https://github.com/users/Oshidori99/projects/1
   du même effort.
 - Toujours dire ce qu'est une issue à côté de son numéro (ex. « #291 vie : ortie et recul »), jamais le numéro seul.
 - **Modèle et effort** (12.12) : l'utilisateur ne peut pas changer de modèle en cours de route (ça arrête tout) :
-  **un seul modèle par série**, choisi avec le plan (Opus par défaut ; Fable seulement pour une série entière consacrée
-  au cœur du jeu : terrain, génération, rendu). Pour chaque lot, dire seulement l'**effort** qui convient.
-  0.0.9 — Animaux : **Opus** pour toute la série.
+  **un seul modèle par chat**. Choix de l'utilisateur : **Fable pour les lots en effort max**, **Opus pour tout le reste** ;
+  passer de l'un à l'autre = **nouveau chat**. Dans un plan, regrouper les lots par effort et dire où changer de chat.
 - **À chaque fin de travail** : rappeler la version où l'on est (dernière publiée, et celle en cours) et donner une
   courte liste **« À tester »**, version par version, concrète (touche, objet, où regarder ou écouter).
 
@@ -63,13 +62,13 @@ Suivi du travail : GitHub Project https://github.com/users/Oshidori99/projects/1
 ## Structure
 - scenes/ : main.tscn (menus), world.tscn (partie). scripts/ : code. tests/ : tests sans fenêtre.
 - Garder les .gd.uid avec leurs scripts. Ne pas toucher à .godot/ (cache). L'ancien dossier « Archives OrbMeka » est devenu « ..\Blender » (11.12).
-  Plus de nouvelle archive par série : chaque tag et sa Release gardent la version (code source et exports). Les fichiers Blender (.blend, hors du dépôt, dans « ..\Blender » : personnages, arbres_detail et plantes) sont sauvegardés par
+  Plus de nouvelle archive par série : chaque tag et sa Release gardent la version (code source et exports). Les fichiers Blender (.blend, hors du dépôt, dans « ..\Blender » : personnages, arbres_detail, plantes et animaux) sont sauvegardés par
   l'utilisateur lui-même.
 - Données joueur dans user://, jamais dans les sources :
   - réglages dans user://parametres/ : parametres-generaux.json, video.json, controles.json, personnage.json, attributs.json, menus.json ;
-  - mondes : worlds.json (index) et un dossier par monde mondes/<nom du monde>/ : monde.json (nom, **graine**, mode, génération),
+  - mondes : worlds.json (index) et un dossier par monde mondes/<nom du monde>/ : monde.json (nom, **graine**, mode, génération, réglages du temps dont « rattraper_le_temps », versions d'apparition des « animaux »),
     objets.json (rochers, cailloux cassés, objets au sol, fruits cueillis, arbres tombés et coupés, branches et tiges coupées), joueur.json (position, regard, inventaire, heure du jour, carrés de la carte explorés), statistiques.json (version de création, ouvertures, temps de jeu), zones/zone_X_Y_Z.bin (seulement les changements, format versionné),
-    eau/ (lacs.json et cases.json, seulement si l'eau a bougé) ;
+    eau/ (lacs.json et cases.json, seulement si l'eau a bougé), animaux.bin (seulement les familles d'animaux déjà simulées) ;
   - mondes en sécurité (scripts/world_shelves.gd) : mondes-securises.json + mondes-securises/, mondes-versions.json
     + mondes-versions/ (jamais lus par les anciennes versions) ; sous-dossiers et exceptions dans mondes-dossiers.json ;
   - launcher : launcher/.
@@ -82,6 +81,10 @@ Suivi du travail : GitHub Project https://github.com/users/Oshidori99/projects/1
   numéro** : les mondes existants ne changent jamais. Le détail de chaque version est dans docs/HISTORIQUE.txt et en commentaire dans le code.
 - Monde de 96 × 96 zones (768 m, Generation.half_zones) ; sous-sol : 5 m de terre, 20 m de pierre, 20 m de pierre sombre, puis la
   « Roche-mère » incassable à 45 m (ne pas reprendre le nom anglais courant d'un autre jeu).
+- Animaux (0.0.9.2) : espèces et familles tirées de la graine (scripts/animal_species.gd), leur vie en trois niveaux de
+  simulation, proche, lointaine, loin avec rattrapage du temps (scripts/animals.gd), leur dessin (scripts/animal_view.gd).
+  **Un tirage d'espèce qui change = une nouvelle version d'apparition** (SPECIES.<espèce>.version, gardée par monde dans
+  monde.json) : les familles des mondes existants ne changent jamais.
 - Lointain simplifié (scripts/far_terrain.gd), eau qui coule (scripts/water.gd), arbres (scripts/trees.gd), plantes (scripts/plants.gd),
   rochers et cailloux (scripts/rocks.gd).
 - Règles : même graine = même monde ; mondes légers (seulement les changements, compressés) ; mesurer les performances sur PC et sur le Web.
@@ -159,7 +162,8 @@ L'utilisateur peut lancer Claude Code dans le cloud depuis son téléphone, sur 
 - **Optimisation** : chantier fini (0.0.8.90 à 0.0.8.99). Pour la passe de fin de 0.0.9 : outil `.\tools\mesurer.ps1`
   (`-Carte 1` = Radeon 610M, le « PC bon marché » ; résultats dans docs/mesures/) et tableau docs/idees/optimisation.md
   (idées restantes et non retenues comprises).
-- **0.0.9 — Animaux** : 0.0.9.1 publiée (#332 courir sur Ctrl, Maj sur le Web) ; suivante : 0.0.9.2 (#324 la base).
+- **0.0.9 — Animaux** : 0.0.9.2 publiée (#324 la base et #159 monde vivant, faits ensemble : écureuils) ; suivante :
+  0.0.9.3 (#324 suite : caractère, onglet Animaux du Créatif, réglages Vidéo), avec Opus.
   Plan et décisions dans docs/idees/0.0.9-animaux.md (versions, réglages, combat, nombre d'animaux,
   Brioche, modèles Blender, points ouverts) ; issues de la milestone, commentaires du 12.12 ; ne pas coder avant « vas-y ».
 - **0.1.1 — Paramètres 3** : plan validé dans docs/idees/0.1.1-aide-et-info.md, issues #285 à #289 ; ne pas coder avant « vas-y ».

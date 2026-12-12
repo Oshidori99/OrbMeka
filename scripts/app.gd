@@ -427,6 +427,24 @@ Nom, graine, mode, constructions et position sauvegardés." % Catalog.MAX_NAME_L
 		death_button.toggle_mode = true
 		death_button.button_group = death_group
 		create_death_buttons[choice] = death_button
+	# 0.0.9.2 (#159) : rattraper le temps (Oui par défaut), modifiable ensuite dans les réglages du monde.
+	var catch_row := HBoxContainer.new()
+	_sep(catch_row, 10)
+	form.add_child(catch_row)
+	var catch_label := _text_label()
+	catch_label.text = Catalog.TIME_OPTIONS.catch_up.label
+	catch_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	catch_label.tooltip_text = "Au retour dans un endroit quitté : les animaux ont continué leur vie (Oui) ou sont retrouvés tels quels (Non)."
+	catch_label.mouse_filter = Control.MOUSE_FILTER_PASS
+	catch_row.add_child(catch_label)
+	var catch_group := ButtonGroup.new()
+	for choice in Catalog.TIME_OPTIONS.catch_up.options:
+		var catch_button := _button(Catalog.TIME_OPTIONS.catch_up.options[choice], catch_row, func(): set_create_catch_up(choice))
+		catch_button.theme_type_variation = "OrbTab"
+		catch_button.toggle_mode = true
+		catch_button.button_group = catch_group
+		_min_size(catch_button, Vector2(52, 0))
+		create_catch_up_buttons[choice] = catch_button
 	# Deux boutons exclusifs : Par défaut à gauche, Mode développeur à droite.
 	var mode_row := HBoxContainer.new()
 	_sep(mode_row, 10)
@@ -690,6 +708,7 @@ func show_page(next_page: String) -> void:
 			set_create_mode(Catalog.MODE_DEFAULT)
 			set_create_game_mode(Catalog.GAME_SURVIVAL)
 			set_create_death_items(settings.values.get("death_items", Catalog.DEATH_DROP))
+			set_create_catch_up(Catalog.TIME_OPTIONS.catch_up.default)
 		name_field.placeholder_text = catalog.next_auto_name() + " (nom automatique)"
 		form_error.text = ""
 		custom_status.text = "Génération standard" if custom_generation.is_empty() else "Génération personnalisée enregistrée pour ce monde"
@@ -886,6 +905,11 @@ func set_create_death_items(choice: String) -> void:
 	for each in create_death_buttons:
 		create_death_buttons[each].set_pressed_no_signal(each == create_death_items)
 
+func set_create_catch_up(choice: String) -> void:
+	create_catch_up = choice if Catalog.TIME_OPTIONS.catch_up.options.has(choice) else Catalog.TIME_OPTIONS.catch_up.default
+	for each in create_catch_up_buttons:
+		create_catch_up_buttons[each].set_pressed_no_signal(each == create_catch_up)
+
 var create_attribute_bars: Dictionary = {}
 var world_attribute_bars: Dictionary = {}
 # 0.0.8.102 : attributs voulus pour le monde créé (Paramètres de base, puis barres déplacées) : passer en mode par défaut
@@ -1058,6 +1082,8 @@ func create_named_world() -> void:
 	# 0.0.7.29 : le mode de jeu choisi (Survie par défaut).
 	catalog.set_game_mode(item.id, create_game_mode)
 	catalog.set_death_items(item.id, create_death_items)
+	# 0.0.9.2 (#159) : rattraper le temps, comme choisi (Oui par défaut).
+	catalog.set_time_option(item.id, "catch_up", create_catch_up)
 	# 0.0.8.101 : ses attributs (toujours enregistrés, même au défaut) ; 0.0.8.102 : partis des Paramètres de base.
 	catalog.set_attributes(item.id, create_world_attributes())
 	if not folder.is_empty() and shelves_on():
@@ -1136,6 +1162,13 @@ func open_world(id: String, prepared: RefCounted = null, behind_loading := false
 	active_world.death_items = item.get("death_items", Catalog.DEATH_DROP)
 	# 0.0.8.43 : le jour et la nuit de ce monde.
 	active_world.set_world_time_options(item.get("day_cycle", "cycle"), int(item.get("day_length", "24")), int(item.get("moon_cycle", "28")))
+	# 0.0.9.2 (#159) : rattraper le temps passé loin d'un endroit (Oui par défaut).
+	active_world.set_world_catch_up(item.get("catch_up", "yes") == "yes")
+	# 0.0.9.2 (#324) : version d'apparition de chaque espèce d'animal : notée une fois pour toutes dans le monde (un monde
+	# d'avant 0.0.9.2, ou d'avant une espèce : la version actuelle, à sa première ouverture).
+	var animal_versions: Dictionary = Catalog.AnimalSpecies.complete(item.get("animals", {}))
+	catalog.set_animals(id, animal_versions)
+	active_world.animal_versions = animal_versions
 	active_world.prepared_terrain = prepared
 	# 0.0.8.13 : fils de calcul lancés par l'écran de chargement (seulement avec la graine préparée par lui).
 	if prepared != null and loading_workers != null:

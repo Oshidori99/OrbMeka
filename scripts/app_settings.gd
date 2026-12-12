@@ -662,7 +662,7 @@ func _build_world_section(parent: Node) -> void:
 			button.button_group = time_group
 			_min_size(button, Vector2(52, 0))
 			time_buttons[key][choice] = button
-	_explanation(box, ["", "Propre à ce monde.", "Propre à ce monde, enregistré avec lui. Jour et nuit : la durée d'une journée et la pleine lune (0.0.8.43). Objets à la mort (Survie) : ils tombent sur place, à récupérer (ils restent au sol), ou on les garde."])
+	_explanation(box, ["", "Propre à ce monde.", "Propre à ce monde, enregistré avec lui. Jour et nuit : la durée d'une journée et la pleine lune (0.0.8.43). Objets à la mort (Survie) : ils tombent sur place, à récupérer (ils restent au sol), ou on les garde. Rattraper le temps (0.0.9.2) : au retour dans un endroit quitté, les animaux ont continué leur vie (Oui) ou sont retrouvés tels quels (Non)."])
 	box.get_child(-1).theme_type_variation = "OrbNote"
 
 var death_items_buttons: Dictionary = {}
@@ -689,6 +689,7 @@ func set_world_time_option(key: String, choice: String) -> void:
 		if is_instance_valid(active_world):
 			var item: Dictionary = catalog.find_world(current_world_id)
 			active_world.set_world_time_options(item.get("day_cycle", "cycle"), int(item.get("day_length", "24")), int(item.get("moon_cycle", "28")))
+			active_world.set_world_catch_up(item.get("catch_up", "yes") == "yes")
 	else:
 		settings_message.text = catalog.last_error
 	_refresh_world_section()

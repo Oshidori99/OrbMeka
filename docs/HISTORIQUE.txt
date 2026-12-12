@@ -3,6 +3,10 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Animaux » (0.0.9) ===
 
+0.0.9.2 — Écureuils et monde vivant : une quarantaine de familles d'écureuils par monde (35 cm, forêts de feuillus et vergers) : ils se reposent, guettent, marchent, bondissent, mangent un gland, dorment au nid la nuit et fuient le joueur (moins s'il est accroupi) ; monde vivant en trois niveaux (proche, lointain, loin), avec le réglage du monde « Rattraper le temps »
+Génération du terrain : version 34 · Menus : version 18.
+Issues #324 (la base) et #159, demandes de l'utilisateur ; tous les tests lancés sur GitHub ([tests]).
+
 0.0.9.1 — Courir avec Ctrl : la touche Courir passe de R à Ctrl (Maj sur le Web), avec ↑ ↓ ⌫ + Ctrl pour la vitesse de course ; en pleine course, Ctrl + J ne jette qu'un objet
 Génération du terrain : version 34 · Menus : version 17.
 Issue #332, demande de l'utilisateur.

@@ -64,8 +64,13 @@ static func base_data(item: Dictionary) -> Dictionary:
 		"objets_a_la_mort": item.get("death_items", "drop"),
 		# 0.0.8.43 : le jour et la nuit.
 		"jour_et_nuit": item.get("day_cycle", "cycle"), "duree_jour": item.get("day_length", "24"), "cycle_lune": item.get("moon_cycle", "28"),
+		# 0.0.9.2 (#159) : rattraper le temps passé loin d'un endroit : « yes » (par défaut) ou « no ».
+		"rattraper_le_temps": item.get("catch_up", "yes"),
 		# 0.0.8.101 : attributs du monde (seulement ceux qui ne sont pas au défaut).
-		"attributs": item.get("attributes", {}).duplicate()}
+		"attributs": item.get("attributes", {}).duplicate(),
+		# 0.0.9.2 (#324) : version d'apparition de chaque espèce d'animal dans ce monde (scripts/animal_species.gd) :
+		# gardée pour toujours, comme la génération du terrain ; vide tant que le monde n'a pas été ouvert depuis 0.0.9.2.
+		"animaux": item.get("animals", {}).duplicate()}
 
 static func valid_base(data: Dictionary) -> bool:
 	return preload("res://scripts/world_generation.gd").valid(data.get("generation", {})) and data.get("id") is String and data.get("nom") is String and (data.get("graine") is float or data.get("graine") is int)

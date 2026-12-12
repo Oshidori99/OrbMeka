@@ -259,6 +259,22 @@ Ambiance). Main : first_person_hand.gd PALM_SINK (le caillou repose dans la paum
 Feu, nage, usure (0.0.8.79) : Fire.FIRE_LIGHT_SECONDS 3,5 s, world.gd fire_seconds rend 0 en Créatif ; player.gd SUBMERGED_HOLD
 (entre deux eaux) et SWIM_LOOK_PITCH ; Inventory.HELPER_USES, helper_left, wear_helper (navette, éclats) ;
 crafting_rules wear_helper, crafting_ui _wear ; écho des grottes sur les bus Effets et Ambiance (world.gd CAVE_ECHO_BUSES).
+Animaux (0.0.9.2, #324 la base et #159 monde vivant) : scripts/animal_species.gd (espèces : SPECIES ; version
+  d'apparition : current_versions, complete ; tirage par la graine : families, members ; sol praticable : spot_ok,
+  home_ok) ; scripts/animals.gd (classes Animal et Family ; niveaux : _update_levels, _change_level ; rattrapage du
+  temps : _catch_up, réglage catch_up ; simulation lointaine : _update_far, _place_far ; proche : _step, _think,
+  _choose, _pick, _path_ok, _flee, _hemmed, _escape (grand bond), _move, _fall_to ; sol : _ground (rayon), _floor,
+  terrain_changed ; sauvegarde animaux.bin : _encode, _decode, to_data, from_data, save, load_from ; info_text,
+  animal_on_ray) ; scripts/animal_view.gd (les 16 plus proches animés, les autres en série : model, _choose,
+  _place_animated, _place_series, warm_copies). world.gd : _create_animals, _update_animals (tâche « animaux »),
+  aimed_animal, animals_text (F3), set_world_catch_up, animal_versions. Liste des mondes : world_catalog.gd
+  TIME_OPTIONS.catch_up, set_animals, clean_animals ; world_store.gd base_data (« animaux », « rattraper_le_temps »
+  de monde.json) ; app.gd (page de création : set_create_catch_up ; open_world). Modèles : assets/animals/
+  ecureuil.glb (squelette de 10 os, animations repos, guet, marche, saut, mange, dort ; os « Gland ») et
+  ecureuil_loin.glb (« Assis », « Court »), faits par sources_blender/animaux/ecureuil.py (Blender sans fenêtre ;
+  planche : docs/idees/animaux/ecureuil_animations.png ; ..\Blender\animaux.blend). Test : tests/animaux_test.gd.
+  Captures dans le jeu : tools/capture_ecureuils.gd. Mesure : sorte « animaux » de scripts/diagnostic.gd, étape
+  _animals de tools/mesure_tout.gd (20 écureuils devant le joueur).
 O + F regroupé (0.0.8.86) : crafting_rules.gd SHOWN_ACTIONS (11 boutons), GROUP_OF, GROUP_CHOICES, CHOICE_NAMES ;
   crafting_ui.gd _add_group_choices (rangée « Quoi », image sous le nom), choose_in_group. Sons des armes : fichiers
   souffle_arme, lancer, epieu_plante, epieu_pierre (tools/sons/decouper_sons.py, lot « armes »).

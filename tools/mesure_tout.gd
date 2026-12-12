@@ -305,6 +305,82 @@ func _measure() -> Dictionary:
 		result[key] /= frames
 	return result
 
+# 0.0.9.2 : familles simulées autour du joueur, modèles animés et dessins en série.
+func _animal_counts(prefix: String) -> void:
+	var manager = world.animals
+	if manager == null:
+		return
+	report("%s.animaux.familles_proches" % prefix, manager.near.size())
+	report("%s.animaux.familles_lointaines" % prefix, manager.far.size())
+	if manager.view != null:
+		report("%s.animaux.animes" % prefix, manager.view.animated_count())
+		report("%s.animaux.en_serie" % prefix, manager.view.series_count())
+
+# 0.0.9.2 (#324, #159) : le pire cas prévu du rendu « B » : 20 écureuils devant le joueur, de 6 à 25 m (16 animés avec leur
+# squelette, les autres en série). Leur vie et leur dessin côté scripts (tâche « animaux »), puis l'écart d'image avec
+# les mêmes cachés (carte graphique, rendu côté processeur, dessins, triangles).
+func _animals() -> void:
+	var manager = world.animals
+	if manager == null or manager.families.is_empty() or manager.view == null:
+		report("animaux.echec", "aucun animal dans ce monde")
+		return
+	world.player.set_physics_process(false)
+	var here: Vector3 = world.player.global_position
+	var forward: Vector3 = -world.player.global_transform.basis.z
+	forward.y = 0.0
+	forward = forward.normalized()
+	# Assez de familles proches pour 20 animaux : la simulation proche élargie de 4 zones en 4 zones, le temps de la mesure.
+	var kept_zones: int = manager.near_zones
+	while true:
+		manager._update_levels()
+		var available := 0
+		for family in manager.near:
+			available += family.members.size()
+		if available >= 20 or manager.near_zones >= 96:
+			break
+		manager.near_zones += 4
+	report("animaux.simulation_proche_zones", manager.near_zones)
+	var moved := []
+	for family in manager.near:
+		if moved.size() >= 20:
+			break
+		for animal in family.members:
+			var rank := moved.size()
+			var at: Vector3 = here + forward.rotated(Vector3.UP, (rank % 5 - 2) * 0.16) * (6.0 + (rank / 5) * 6.0 + (rank % 5) * 0.4)
+			moved.append([animal, animal.position, family])
+			animal.position = Vector3(at.x, manager._floor(at.x, at.z), at.z)
+			animal.heading = atan2(here.x - at.x, here.z - at.z)
+			animal.state = [0, 1, 4][rank % 3]
+			animal.time_left = 600.0
+			animal.speed = 0.0
+			animal.fleeing = false
+			animal.leaping = false
+	manager.view._wait = 0.0
+	await _wait(30)
+	report("animaux.places_devant_le_joueur", moved.size())
+	_animal_counts("animaux")
+	world.perf = {}
+	world.perf_on = true
+	var data: Dictionary = await sample(frames * 2)
+	world.perf_on = false
+	stats("animaux", data)
+	if world.perf.has("animaux"):
+		report("animaux.vie_et_dessin_scripts_par_image_ms", float(world.perf.animaux.total) / (frames * 2))
+		report("animaux.vie_et_dessin_scripts_la_plus_longue_ms", float(world.perf.animaux.max))
+	var with: Dictionary = await _measure()
+	Diagnostic.show_sort(world, "animaux", false)
+	var without: Dictionary = await _measure()
+	Diagnostic.show_sort(world, "animaux", true)
+	var again: Dictionary = await _measure()
+	for key in with:
+		report("animaux.cout_du_dessin.%s" % key, (float(with[key]) + float(again[key])) * 0.5 - float(without[key]))
+	# Remis où ils étaient.
+	for entry: Array in moved:
+		entry[0].position = entry[1]
+		entry[0].time_left = 0.5
+	manager.near_zones = kept_zones
+	manager._update_levels()
+
 # Scripts du jeu par image (image et physique, ms), à l'arrêt (les deux sondes).
 func _measure_cpu() -> float:
 	await _wait(6)
@@ -662,6 +738,9 @@ func _game() -> void:
 	stats("jeu", data)
 	world.perf_on = false
 	_tasks("jeu", frames * 3)
+	# 0.0.9.2 (#324, #159) : les animaux autour pendant cette mesure (leur vie : tâche « animaux » ci-dessus).
+	_animal_counts("jeu")
+	await _animals()
 	# Relire depuis la carte graphique (un modèle d'arbre, puis l'image de l'écran) : le jeu attend alors qu'elle ait fini
 	# toutes ses images en cours. Cinq fois chacun, dix images entre deux.
 	var model: ArrayMesh = Trees.mesh(0, 3, false, 0)

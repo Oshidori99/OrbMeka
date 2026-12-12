@@ -208,6 +208,9 @@ var create_game_buttons: Dictionary = {}
 # 0.0.8.1 (#205) : objets à la mort choisis à la création (le défaut de Paramètres → Survie).
 var create_death_items: String = Catalog.DEATH_DROP
 var create_death_buttons: Dictionary = {}
+# 0.0.9.2 (#159) : « Rattraper le temps » choisi à la création (Oui par défaut).
+var create_catch_up: String = "yes"
+var create_catch_up_buttons: Dictionary = {}
 var create_default_button: Button
 var create_developer_button: Button
 var create_mode_note: RichTextLabel

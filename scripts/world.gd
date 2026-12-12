@@ -207,6 +207,8 @@ func _ready() -> void:
 		_notify("Mains : 2,5 kg par case, 5 kg à deux. Ce qui était trop lourd est posé à vos pieds.")
 		notice_time = 6.0
 	apply_held()
+	# 0.0.9.2 (#324) : les animaux du monde (familles tirées de la graine, relues de animaux.bin).
+	_create_animals()
 	_warm_shaders()
 	# 0.0.7.26 : branches mortes et rejets des colonnes déjà construites (les objets au sol n'existaient pas encore).
 	_refresh_sticks()
@@ -262,6 +264,9 @@ func _warm_shaders() -> void:
 		var lying := MultiMeshInstance3D.new()
 		lying.multimesh = series
 		warm_pending.append(lying)
+	# 0.0.9.2 : les modèles des animaux (animé et en série) : aucun n'est encore là à l'ouverture.
+	if animals != null and animals.view != null:
+		warm_pending.append_array(animals.view.warm_copies())
 	# Lueur des orbes posées (Survie : une près du départ) : chaque matière éclairée par une petite lumière se dessine une
 	# fois de plus, avec son propre shader (rendu Compatibility).
 	if survival() or not ground_orb_lights().is_empty():
@@ -5510,6 +5515,10 @@ func _update_looked(delta: float) -> void:
 func looked_text(hit: Dictionary) -> String:
 	if not is_instance_valid(player):
 		return ""
+	# 0.0.9.2 : un animal devant ce qu'on vise : son nom.
+	var seen := aimed_animal(hit)
+	if not seen.is_empty():
+		return str(seen.name)
 	var wood := aimed_wood(hit)
 	if not wood.is_empty():
 		var tree: Node3D = wood.tree
@@ -5543,6 +5552,9 @@ func looked_text(hit: Dictionary) -> String:
 
 # 0.0.8.35 : l'objet dont on montre l'image à côté du nom de ce qu'on vise (ItemIcons) ; "" sans image.
 func looked_item(hit: Dictionary) -> String:
+	# 0.0.9.2 : un animal visé n'a pas encore d'image (elle vient avec l'onglet Animaux du Créatif).
+	if not aimed_animal(hit).is_empty():
+		return ""
 	var wood := aimed_wood(hit)
 	if not wood.is_empty():
 		var tree: Node3D = wood.tree
@@ -6851,6 +6863,9 @@ func _refresh_terrain(points: Array) -> void:
 	terrain_edits += 1
 	if flowing != null:
 		flowing.terrain_changed(points)
+	# 0.0.9.2 : le sol des animaux (creusé sous eux : ils tombent ; posé sur eux : ils remontent).
+	if animals != null:
+		animals.terrain_changed(points)
 	var zones := {}
 	var tiles := {}
 	# 0.0.8.93 (optimisation S3 : 1,5 ms d'herbe par geste) : l'herbe ne dépend du terrain sculpté que par « cette colonne
@@ -7848,6 +7863,9 @@ func save_now() -> bool:
 	# 0.0.6.6 : eau (niveaux des lacs, eau libre), seulement si elle a bougé.
 	if flowing != null:
 		ok = flowing.save(save_folder) and ok
+	# 0.0.9.2 : animaux (seulement les familles déjà simulées, si elles ont bougé).
+	if animals != null:
+		ok = animals.save(save_folder) and ok
 	for zone: Vector3i in dirty_zones.keys():
 		if loaded_zones.has(zone) and not _save_zone(zone):
 			ok = false
@@ -8507,6 +8525,54 @@ func _perf(name: String, since: int) -> void:
 		entry.lentes += 1
 	perf[name] = entry
 
+# --- 0.0.9.2 (#324 animaux : la base, #159 monde vivant) : les animaux (scripts/animals.gd) ---
+# Familles tirées de la graine pour tout le monde (scripts/animal_species.gd), simulées autour du joueur (proche :
+# chaque image ; lointaine : une fois par seconde ; loin : rien, rattrapé au retour), dessinées par
+# scripts/animal_view.gd, enregistrées dans animaux.bin.
+# animal_versions : version d'apparition de chaque espèce dans ce monde (monde.json, donnée par app.gd) ; une espèce
+# absente (monde d'avant elle) prend la version actuelle.
+const Animals = preload("res://scripts/animals.gd")
+const AnimalSpecies = preload("res://scripts/animal_species.gd")
+var animals: Node3D
+var animal_versions: Dictionary = {}
+# Réglage du monde « Rattraper le temps » (#159 ; création du monde et Paramètres → Monde) : au retour dans un endroit
+# quitté, ce qui vit a continué sa vie (vrai, par défaut) ou est retrouvé tel quel.
+var catch_up_time := true
+
+func set_world_catch_up(on: bool) -> void:
+	catch_up_time = on
+	if animals != null:
+		animals.catch_up = on
+
+func _create_animals() -> void:
+	animal_versions = AnimalSpecies.complete(animal_versions)
+	if not relief or terrain == null or generation_options.is_empty():
+		return
+	animals = Animals.new()
+	animals.setup(self, terrain, terrain_seed, animal_versions, is_compat())
+	animals.catch_up = catch_up_time
+	add_child(animals)
+	var problem: String = animals.load_from(save_folder)
+	if not problem.is_empty():
+		_notify(problem)
+
+func _update_animals(delta: float) -> void:
+	if animals != null:
+		animals.update(delta)
+
+# Animal visé (son nom s'affiche) : devant ce que touche le regard, à portée de main ; {} sinon.
+func aimed_animal(hit: Dictionary) -> Dictionary:
+	if animals == null or not is_instance_valid(player) or player.camera == null:
+		return {}
+	var from: Vector3 = player.camera.global_position
+	var reach: float = player.break_reach
+	if not hit.is_empty() and hit.get("position") is Vector3:
+		reach = minf(reach, from.distance_to(hit.position))
+	return animals.animal_on_ray(from, -player.camera.global_transform.basis.z, reach)
+
+func animals_text() -> String:
+	return animals.info_text() if animals != null else "Animaux : aucun dans ce monde."
+
 func _process(delta: float) -> void:
 	if not is_instance_valid(player):
 		return
@@ -8532,6 +8598,7 @@ func _process(delta: float) -> void:
 	_update_collisions()
 	_update_underwater()
 	_update_water(delta)
+	_update_animals(delta)
 	# Sauvegarde régulière (petits fichiers, seulement les zones modifiées : pas de saccade).
 	played_since_save += delta
 	_step_regrow(delta)
@@ -8699,6 +8766,8 @@ func _process_measured(delta: float) -> void:
 	at = _perf_next("sous_l_eau", at)
 	_update_water(delta)
 	at = _perf_next("eau", at)
+	_update_animals(delta)
+	at = _perf_next("animaux", at)
 	played_since_save += delta
 	_step_regrow(delta)
 	at = _perf_next("repousse", at)
@@ -8813,7 +8882,8 @@ func get_world_info_text(level: int = 2) -> String:
 Personnage : %s
 %s
 %s
-%s" % [coordinates_text(), who, WorldMetadata.stats_text(creation_text, world_stats, float(world_stats.get("temps_de_jeu", 0.0)) + played_since_save), zones_text(), _world_info_body(level)]
+%s
+%s" % [coordinates_text(), who, WorldMetadata.stats_text(creation_text, world_stats, float(world_stats.get("temps_de_jeu", 0.0)) + played_since_save), zones_text(), animals_text(), _world_info_body(level)]
 
 # 0.0.5.1 : mesures en direct (aussi dans le navigateur) : zones, temps de chargement et de recalcul, images/s.
 func zones_text() -> String:
