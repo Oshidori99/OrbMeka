@@ -18,6 +18,8 @@ var age := 0.0
 var length := 1.6
 var model: MeshInstance3D
 var done := false
+# 0.0.9.5 : le monde regarde si un animal est sur le chemin (rend l'endroit touché, INF : rien).
+var animal_check: Callable
 
 func launch(spear: Dictionary, from: Vector3, start_velocity: Vector3, skip: Array) -> void:
 	value = spear.duplicate(true)
@@ -49,6 +51,15 @@ func _physics_process(delta: float) -> void:
 	velocity.y -= GRAVITY * delta
 	var next := tip + velocity * delta
 	var hit := _cast(tip, next)
+	if animal_check.is_valid():
+		var struck: Vector3 = animal_check.call(tip, next if hit.is_empty() else Vector3(hit.position), value)
+		if struck != Vector3.INF:
+			# Touché : l'épieu tombe là (au sol sous l'animal).
+			tip = struck
+			_place()
+			velocity = velocity * 0.15
+			_land({})
+			return
 	if not hit.is_empty():
 		_land(hit)
 		return

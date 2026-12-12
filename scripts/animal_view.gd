@@ -10,6 +10,12 @@ extends Node3D
 # Coût : 16 squelettes de 10 os et 16 × ~2 000 triangles au plus ; le reste : 2 appels de dessin. Les modèles animés
 # sont créés à la demande et réutilisés (jamais détruits en jeu). Le choix des 16 se refait 4 fois par seconde, avec un
 # avantage à ceux qui sont déjà animés (pas de va-et-vient). Rien n'est lu dans la carte graphique.
+#
+# 0.0.9.5 : les sphères (#59) sont faites ici, par le code : une boule lumineuse cerclée d'un anneau doré (comme l'orbe de
+# l'accueil), toutes dessinées en série (un seul appel par surface), leur couleur et leur éclat dans les données de
+# chaque instance (frappée : un éclat ; battue : elle grossit un peu en s'éteignant). Elles roulent (animals.gd, spin).
+# Les terriers des renards (#330) : un petit monticule de terre et son trou sombre, dessinés en série devant les
+# familles proches (le terrain ne change pas). Un animal battu (mort douce) se couche, rapetisse et s'enfonce un peu.
 const Species = preload("res://scripts/animal_species.gd")
 
 const MAX_ANIMATED := 16
@@ -38,8 +44,16 @@ var slots: Array = []
 var models: Dictionary = {}
 var series: Dictionary = {}
 var far_drawn: Array = []
+# 0.0.9.5 : sphères et terriers dessinés en ce moment ([animal, famille] ; familles).
+var sphere_drawn: Array = []
+var dens_drawn: Array = []
+var _spheres: MultiMeshInstance3D
+var _dens: MultiMeshInstance3D
 var _wait := 0.0
 var _material: StandardMaterial3D
+const SPHERE_ROOM := 96
+const DEN_ROOM := 24
+const DEFEAT_TIME := 1.6
 
 func setup(manager: Node3D, web: bool) -> void:
 	name = "DessinAnimaux"
@@ -173,6 +187,9 @@ func release(animal) -> void:
 	for index in range(far_drawn.size() - 1, -1, -1):
 		if far_drawn[index][0] == animal:
 			far_drawn.remove_at(index)
+	for index in range(sphere_drawn.size() - 1, -1, -1):
+		if sphere_drawn[index][0] == animal:
+			sphere_drawn.remove_at(index)
 
 # 0.0.9.3 (Paramètres → Vidéo, « Animation des animaux ») : nombre d'animaux animés au plus. Les places en trop sont
 # libérées (leurs modèles gardés, cachés) ; il en faut plus : ajoutées.
@@ -198,7 +215,7 @@ func animated_count() -> int:
 	return total
 
 func series_count() -> int:
-	return far_drawn.size()
+	return far_drawn.size() + sphere_drawn.size()
 
 func update(delta: float) -> void:
 	_wait -= delta
@@ -207,6 +224,8 @@ func update(delta: float) -> void:
 		_choose()
 	_place_animated()
 	_place_series()
+	_place_spheres()
+	_place_dens()
 
 func _eye() -> Vector3:
 	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
@@ -217,9 +236,18 @@ func _choose() -> void:
 	var eye := _eye()
 	var limit := draw_distance * draw_distance
 	var candidates: Array = []
+	sphere_drawn.clear()
+	dens_drawn.clear()
 	for family in animals.near:
+		if bool(family.info.get("den", false)) and dens_drawn.size() < DEN_ROOM and eye.distance_squared_to(Vector3(family.home.x, eye.y, family.home.y)) <= limit:
+			dens_drawn.append(family)
+		var sphere: bool = str(family.info.get("drawn", "")) == "sphere"
 		for animal in family.members:
 			var distance: float = eye.distance_squared_to(animal.position)
+			if sphere:
+				if distance <= limit and sphere_drawn.size() < SPHERE_ROOM:
+					sphere_drawn.append([animal, family])
+				continue
 			if distance <= limit:
 				# Déjà animé : gardé tant qu'un autre n'est pas nettement plus près.
 				candidates.append([distance * (0.7 if animal.slot >= 0 else 1.0), animal, family])
@@ -258,24 +286,37 @@ func _place_animated() -> void:
 		var family = slot.family
 		var info: Dictionary = family.info
 		var size: float = float(info.height) * animal.size / float(models[slot.species].top)
+		var at: Vector3 = animal.position
+		# 0.0.9.5 : mort douce : il se couche, rapetisse et s'enfonce un peu.
+		if animal.dying > 0.0:
+			var left := clampf(animal.dying / DEFEAT_TIME, 0.0, 1.0)
+			size *= lerpf(0.55, 1.0, left)
+			at.y -= (1.0 - left) * 0.06
 		var node: Node3D = slot.node
-		node.transform = Transform3D(Basis(Vector3.UP, animal.heading).scaled(Vector3(size, size, size)), animal.position)
+		node.transform = Transform3D(Basis(Vector3.UP, animal.heading).scaled(Vector3(size, size, size)), at)
 		var player: AnimationPlayer = slot.player
 		if player == null:
 			continue
 		var state: int = animal.state
-		var clip: String = Species.STATE_CLIPS[state]
+		var clip: String = Species.clip_of(info, state)
 		var rate := 1.0
 		if state == Species.WALK:
 			rate = animal.speed / float(info.walk)
 		elif state == Species.BOUND:
 			rate = animal.speed / float(info.run)
+		elif state == Species.CLIMB:
+			# Accroché au tronc sans bouger : la pose de la grimpe, presque figée.
+			rate = 1.0 if animal.climb_phase != 0 else 0.12
 		elif animal.airborne:
-			clip = Species.STATE_CLIPS[Species.BOUND]
+			clip = Species.clip_of(info, Species.BOUND)
+		if animal.dying > 0.0:
+			clip = Species.clip_of(info, Species.SLEEP)
 		if clip != slot.clip:
 			slot.clip = clip
 			if player.has_animation(clip):
 				player.play(clip, BLEND)
+			elif player.has_animation(Species.clip_of(info, Species.REST)):
+				player.play(Species.clip_of(info, Species.REST), BLEND)
 		if not is_equal_approx(rate, slot.rate):
 			slot.rate = rate
 			player.speed_scale = rate
@@ -300,7 +341,8 @@ func _place_series() -> void:
 		var info: Dictionary = family.info
 		var size: float = float(info.height) * animal.size / float(models[family.species].top)
 		var at: Vector3 = animal.position
-		if animal.state == Species.BOUND:
+		# 0.0.9.5 : le renard trotte (pas de bonds) ; l'écureuil bondit.
+		if animal.state == Species.BOUND and not info.has("clips"):
 			at.y += absf(sin(animal.hop / HOP_LENGTH * PI)) * HOP_HEIGHT * float(info.height) / 0.35
 		var placed := Transform3D(Basis(Vector3.UP, animal.heading).scaled(Vector3(size, size, size)), at) * (target.offset as Transform3D)
 		(target.multi as MultiMesh).set_instance_transform(int(target.used), placed)
@@ -313,10 +355,182 @@ func _place_series() -> void:
 			(target.multi as MultiMesh).visible_instance_count = int(target.used)
 			(target.node as MultiMeshInstance3D).custom_aabb = box
 
+# --- 0.0.9.5 (#59) : les sphères ---
+# Boule de diamètre 1 (couleur des sommets : blanc, prend la teinte de la sphère) et son anneau doré (noir : la teinte de
+# l'anneau), en deux surfaces ; la matière lit la teinte et l'éclat de chaque sphère (données de l'instance).
+static var _sphere_mesh: ArrayMesh
+static var _sphere_material: ShaderMaterial
+const SPHERE_SHADER := """
+shader_type spatial;
+render_mode cull_back;
+varying vec4 tint;
+void vertex() {
+	tint = INSTANCE_CUSTOM;
+}
+void fragment() {
+	vec3 ring = vec3(0.96, 0.78, 0.36);
+	vec3 base = mix(ring, tint.rgb, COLOR.r);
+	ALBEDO = base * 0.6;
+	ROUGHNESS = 0.14;
+	METALLIC = 0.15;
+	SPECULAR = 0.8;
+	RIM = 0.45;
+	RIM_TINT = 0.3;
+	EMISSION = base * 0.55 * tint.a;
+}
+"""
+
+static func _painted(arrays: Array, color: Color) -> Array:
+	var colors := PackedColorArray()
+	colors.resize((arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size())
+	colors.fill(color)
+	arrays[Mesh.ARRAY_COLOR] = colors
+	return arrays
+
+static func sphere_mesh() -> ArrayMesh:
+	if _sphere_mesh != null:
+		return _sphere_mesh
+	var ball := SphereMesh.new()
+	ball.radius = 0.5
+	ball.height = 1.0
+	ball.radial_segments = 18
+	ball.rings = 9
+	var ring := TorusMesh.new()
+	ring.inner_radius = 0.49
+	ring.outer_radius = 0.55
+	ring.rings = 18
+	ring.ring_segments = 5
+	_sphere_mesh = ArrayMesh.new()
+	_sphere_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _painted(ball.get_mesh_arrays(), Color.WHITE))
+	_sphere_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _painted(ring.get_mesh_arrays(), Color.BLACK))
+	for surface in range(_sphere_mesh.get_surface_count()):
+		_sphere_mesh.surface_set_material(surface, sphere_material())
+	return _sphere_mesh
+
+static func sphere_material() -> ShaderMaterial:
+	if _sphere_material == null:
+		var shader := Shader.new()
+		shader.code = SPHERE_SHADER
+		_sphere_material = ShaderMaterial.new()
+		_sphere_material.shader = shader
+	return _sphere_material
+
+func _sphere_node() -> MultiMeshInstance3D:
+	if _spheres == null:
+		var multi := MultiMesh.new()
+		multi.transform_format = MultiMesh.TRANSFORM_3D
+		multi.use_custom_data = true
+		multi.mesh = sphere_mesh()
+		multi.instance_count = SPHERE_ROOM
+		multi.visible_instance_count = 0
+		_spheres = MultiMeshInstance3D.new()
+		_spheres.name = "Spheres"
+		_spheres.multimesh = multi
+		add_child(_spheres)
+	return _spheres
+
+func _place_spheres() -> void:
+	if sphere_drawn.is_empty() and _spheres == null:
+		return
+	var multi := _sphere_node().multimesh
+	var used := 0
+	for entry: Array in sphere_drawn:
+		var animal = entry[0]
+		var family = entry[1]
+		var size: float = float(family.info.height) * animal.size
+		var glow: float = 1.0 + 4.0 * float(animal.flash)
+		if animal.dying > 0.0:
+			# Battue : elle s'illumine, grossit un peu, puis s'éteint (les petites lueurs : world.gd).
+			var left := clampf(animal.dying / DEFEAT_TIME, 0.0, 1.0)
+			glow = 1.0 + 3.0 * (1.0 - left)
+			size *= lerpf(1.25, 1.0, left)
+		var tint: Color = Species.sphere_color(family.seed, animal.rank)
+		var place := Transform3D((animal.spin as Basis).scaled(Vector3(size, size, size)), animal.position + Vector3.UP * size * 0.5)
+		multi.set_instance_transform(used, place)
+		multi.set_instance_custom_data(used, Color(tint.r, tint.g, tint.b, glow))
+		used += 1
+	multi.visible_instance_count = used
+	var eye: Vector3 = animals.observer
+	_spheres.custom_aabb = AABB(eye - Vector3(draw_distance + 8.0, 80.0, draw_distance + 8.0), Vector3(draw_distance + 8.0, 80.0, draw_distance + 8.0) * 2.0)
+
+# --- 0.0.9.5 (#330) : les terriers des renards ---
+# Un petit monticule de terre (demi-boule aplatie) et, sur son devant, le trou : un disque sombre penché. Couleurs des
+# sommets, la matière commune des animaux.
+static var _den_mesh: ArrayMesh
+
+static func den_mesh(look: Material) -> ArrayMesh:
+	if _den_mesh != null:
+		return _den_mesh
+	var mound := SphereMesh.new()
+	mound.radius = 0.5
+	mound.height = 0.5
+	mound.is_hemisphere = true
+	mound.radial_segments = 14
+	mound.rings = 4
+	var hole := SphereMesh.new()
+	hole.radius = 0.5
+	hole.height = 1.0
+	hole.radial_segments = 12
+	hole.rings = 4
+	var earth := _painted(mound.get_mesh_arrays(), Color(0.33, 0.23, 0.14))
+	var dark := _painted(hole.get_mesh_arrays(), Color(0.04, 0.03, 0.025))
+	# Monticule : 1 m sur 0,8 m, 0,25 m de haut. Trou : 0,36 m sur 0,26 m, sur le devant (+Z), penché vers l'avant.
+	var mound_form := Transform3D(Basis.from_scale(Vector3(1.0, 0.5, 0.8)), Vector3.ZERO)
+	var hole_form := Transform3D(Basis(Vector3.RIGHT, -0.95) * Basis.from_scale(Vector3(0.36, 0.26, 0.05)), Vector3(0.0, 0.09, 0.33))
+	_den_mesh = ArrayMesh.new()
+	for pair: Array in [[earth, mound_form], [dark, hole_form]]:
+		var arrays: Array = pair[0]
+		var form: Transform3D = pair[1]
+		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+		for index in range(points.size()):
+			points[index] = form * points[index]
+			normals[index] = (form.basis.inverse().transposed() * normals[index]).normalized()
+		arrays[Mesh.ARRAY_VERTEX] = points
+		arrays[Mesh.ARRAY_NORMAL] = normals
+		arrays[Mesh.ARRAY_TANGENT] = null
+		_den_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		_den_mesh.surface_set_material(_den_mesh.get_surface_count() - 1, look)
+	return _den_mesh
+
+func _place_dens() -> void:
+	if dens_drawn.is_empty() and _dens == null:
+		return
+	if _dens == null:
+		var multi := MultiMesh.new()
+		multi.transform_format = MultiMesh.TRANSFORM_3D
+		multi.mesh = den_mesh(material())
+		multi.instance_count = DEN_ROOM
+		multi.visible_instance_count = 0
+		_dens = MultiMeshInstance3D.new()
+		_dens.name = "Terriers"
+		_dens.multimesh = multi
+		add_child(_dens)
+	var used := 0
+	for family in dens_drawn:
+		var facing: float = animals.den_facing(family)
+		var front := Vector2.from_angle(facing)
+		var ground: float = animals._floor(family.home.x, family.home.y)
+		_dens.multimesh.set_instance_transform(used, Transform3D(Basis(Vector3.UP, atan2(front.x, front.y)), Vector3(family.home.x, ground - 0.05, family.home.y)))
+		used += 1
+	_dens.multimesh.visible_instance_count = used
+	var eye: Vector3 = animals.observer
+	_dens.custom_aabb = AABB(eye - Vector3(draw_distance + 8.0, 80.0, draw_distance + 8.0), Vector3(draw_distance + 8.0, 80.0, draw_distance + 8.0) * 2.0)
+
 # Préchauffage des shaders (world.gd, rendu Compatibility) : une copie de chaque sorte de modèle d'animal.
 func warm_copies() -> Array:
 	var copies: Array = []
+	var ball := MultiMesh.new()
+	ball.transform_format = MultiMesh.TRANSFORM_3D
+	ball.use_custom_data = true
+	ball.mesh = sphere_mesh()
+	ball.instance_count = 1
+	var rolling := MultiMeshInstance3D.new()
+	rolling.multimesh = ball
+	copies.append(rolling)
 	for species: String in Species.SPECIES:
+		if not Species.SPECIES[species].has("model"):
+			continue
 		var entry := model(species)
 		if entry.mesh != null:
 			var animated := MeshInstance3D.new()

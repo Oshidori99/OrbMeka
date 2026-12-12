@@ -27,8 +27,10 @@ TRACKS = {
     "grotte": ("mus_grotte/lonely_echoes_loop.flac", False, 2.5),
     # 0.0.8.73 : deuxième morceau du jour, fourni par l'auteur du jeu (généré avec DeepAI).
     "jour_2": ("mus_deepai/audio.mp3", False, 2.5),
-    # 0.0.8.112 (#318) : musique de la pinède, fournie par l'auteur du jeu (DeepAI).
-    "pinede": ("pinede 1 audio.mp3", False, 2.5),
+    # 0.0.9.5 (#318) : musiques de la pinède et des feuillus, deuxième morceau de la grotte, générés par DeepAI.
+    "pinede": ("pinede.mp3", False, 2.5),
+    "feuillus": ("feuillus.mp3", False, 2.5),
+    "grotte_2": ("grotte.mp3", False, 2.5),
     # 0.0.8.113 : deuxième morceau de la nuit, fourni par l'auteur du jeu (DeepAI).
     "nuit_2": ("nuit 2.mp3", False, 2.5),
 }

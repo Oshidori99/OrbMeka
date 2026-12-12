@@ -28,6 +28,10 @@ RENDER = SIZE * 3
 ANIMAUX = {
     # « cacher » : pièces du personnage qui ne vont pas dans le portrait (la grande sphère de 2 m autour de lui).
     "ecureuil": {"modele": os.path.join(GAME, "assets", "characters", "squirrel.glb"), "azimut": 32.0, "hauteur": 10.0, "remplir": 0.74, "cacher": ["Icosphere"]},
+    # 0.0.9.5 : le renard du monde (neutre, un peu moins mignon que le personnage), assis comme dans sa pose « repos » ;
+    # ses couleurs sont dans les sommets du modèle. La sphère est faite ici (dessinée par le code dans le jeu).
+    "renard": {"modele": os.path.join(GAME, "assets", "animals", "renard.glb"), "azimut": 38.0, "hauteur": 10.0, "remplir": 0.74, "animation": "repos", "couleurs_des_sommets": True, "cacher": ["Icosphere"]},
+    "sphere": {"construire": "sphere", "azimut": 30.0, "hauteur": 18.0, "remplir": 0.62},
 }
 
 # Cadre (en part du rayon de l'image) et couleurs d'écran (0 à 1).
@@ -226,11 +230,81 @@ def enregistrer(image, chemin):
     bpy.data.images.remove(img)
 
 
+def couleurs_des_sommets(objets):
+    """Modèles du monde : leurs couleurs sont dans les sommets (COLOR_0) ; la matière lit cette couleur."""
+    for o in objets:
+        if o.type != "MESH" or not o.data.color_attributes:
+            continue
+        name = o.data.color_attributes[0].name
+        for slot in o.material_slots:
+            mat = slot.material
+            if mat is None:
+                continue
+            mat.use_nodes = True
+            nodes = mat.node_tree.nodes
+            bsdf = next((n for n in nodes if n.type == "BSDF_PRINCIPLED"), None)
+            if bsdf is None:
+                continue
+            attr = nodes.new("ShaderNodeVertexColor")
+            attr.layer_name = name
+            mat.node_tree.links.new(attr.outputs["Color"], bsdf.inputs["Base Color"])
+            bsdf.inputs["Roughness"].default_value = 0.6
+
+
+def jouer(objets, nom, instant=0.0):
+    """Pose l'animal comme à `instant` (en secondes) de son animation `nom`."""
+    action = next((a for a in bpy.data.actions if a.name == nom or a.name.startswith(nom)), None)
+    if action is None:
+        raise RuntimeError("animation « %s » introuvable : %s" % (nom, [a.name for a in bpy.data.actions]))
+    for o in objets:
+        if o.type == "ARMATURE":
+            if o.animation_data is None:
+                o.animation_data_create()
+            o.animation_data.action = action
+            if hasattr(o.animation_data, "action_slot") and len(action.slots):
+                o.animation_data.action_slot = action.slots[0]
+    scene = bpy.context.scene
+    scene.frame_set(int(round(instant * scene.render.fps)))
+    bpy.context.view_layer.update()
+
+
+def sphere(scene):
+    """La sphère des prairies (#59) comme le jeu la dessine : une boule claire qui luit doucement, teinte lavande (une des
+    teintes que la graine peut donner), et son anneau doré."""
+    def matiere(nom, couleur, lueur):
+        mat = bpy.data.materials.new(nom)
+        mat.use_nodes = True
+        bsdf = mat.node_tree.nodes.get("Principled BSDF")
+        bsdf.inputs["Base Color"].default_value = couleur + (1.0,)
+        bsdf.inputs["Roughness"].default_value = 0.14
+        bsdf.inputs["Metallic"].default_value = 0.15
+        bsdf.inputs["Emission Color"].default_value = couleur + (1.0,)
+        bsdf.inputs["Emission Strength"].default_value = lueur
+        return mat
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=36, ring_count=18, radius=0.25, location=(0.0, 0.0, 0.25))
+    ball = bpy.context.object
+    bpy.ops.object.shade_smooth()
+    ball.data.materials.append(matiere("Boule", (0.72, 0.62, 1.0), 0.35))
+    bpy.ops.mesh.primitive_torus_add(major_radius=0.26, minor_radius=0.015, major_segments=48, minor_segments=8,
+                                     location=(0.0, 0.0, 0.25), rotation=(math.radians(14.0), math.radians(-8.0), 0.0))
+    ring = bpy.context.object
+    bpy.ops.object.shade_smooth()
+    ring.data.materials.append(matiere("Anneau", (0.96, 0.78, 0.36), 0.25))
+    return [ball, ring]
+
+
 def portrait(espece, spec):
     vider()
     scene = bpy.context.scene
     studio(scene)
-    objets = importer(spec["modele"])
+    if spec.get("construire") == "sphere":
+        objets = sphere(scene)
+    else:
+        objets = importer(spec["modele"])
+        if spec.get("couleurs_des_sommets"):
+            couleurs_des_sommets(objets)
+        if spec.get("animation"):
+            jouer(objets, spec["animation"])
     for o in list(objets):
         if o.name in spec.get("cacher", []):
             objets.remove(o)

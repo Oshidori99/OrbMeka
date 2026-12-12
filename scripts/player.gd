@@ -598,17 +598,23 @@ func _break_once() -> bool:
 	# 0.0.9.3 (#324) : Créatif, un portrait d'animal choisi : le clic gauche retire l'animal visé, et rien d'autre.
 	if is_instance_valid(world) and world.has_method("animal_brush_break") and world.animal_brush_break():
 		return false
-	if armed():
+	# 0.0.9.5 (combat) : un animal visé à portée : le coup est pour lui (à mains nues aussi), au moment de l'impact du
+	# geste ; il ne creuse ni ne casse rien d'autre.
+	var at_animal: bool = is_instance_valid(world) and world.has_method("animal_in_reach") and world.animal_in_reach()
+	if armed() or at_animal:
 		var now := Time.get_ticks_msec() / 1000.0
 		if now < _weapon_ready_at:
 			return false
-		var clip := strike_clip()
+		var clip := strike_clip(true) if not armed() else strike_clip()
 		var seconds := float(Animations.PREMIERE.get(clip, {}).get("secondes", 0.7))
 		_weapon_ready_at = now + seconds * WEAPON_REPEAT
 		if is_instance_valid(hand_view):
 			hand_view.strike(clip, 0.0)
-		if is_instance_valid(world) and world.has_method("weapon_swing"):
-			world.weapon_swing(clip, seconds * float(Animations.PREMIERE.get(clip, {}).get("impacts", [0.5])[0]))
+		var impact := seconds * float(Animations.PREMIERE.get(clip, {}).get("impacts", [0.5])[0])
+		if armed() and is_instance_valid(world) and world.has_method("weapon_swing"):
+			world.weapon_swing(clip, impact)
+		if is_instance_valid(world) and world.has_method("strike_animal_later"):
+			world.strike_animal_later(impact)
 		return false
 	if is_instance_valid(hand_view):
 		hand_view.strike(strike_clip(), actions.break_interval)

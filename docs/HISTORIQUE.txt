@@ -3,6 +3,10 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Animaux » (0.0.9) ===
 
+0.0.9.5 — Combat et animaux neutres : on peut frapper les animaux neutres (mains 5, gourdin et épieu 10, épieu durci 15, épieu lancé compris), jamais les célestes ; renards au bord des forêts, qui dorment devant leur terrier, se défendent et ne meurent jamais ; sphères lumineuses des prairies, qui foncent sur qui les frappe et reviennent une par jour ; écureuils près des noisetiers, qui grimpent aux arbres ; vie qui remonte peu à peu ; célestes rassurés ; musiques pinède, feuillus et grotte 2
+Génération du terrain : version 34 · Menus : version 20 · Animaux : écureuil 2, renard 1, sphère 1.
+Issues #330 (renard), #59 (sphères), #150 (écureuils grimpeurs), #318 (musiques) ; musiques générées par DeepAI.
+
 0.0.9.4 — Écureuils gourmands : l'animal choisi dans l'onglet Animaux du Créatif va dans la case de la main ; noisettes 1,5 fois plus grandes ; un écureuil qui fait confiance vient manger une noisette posée par terre ; il grignote, et pousse un petit cri content quand on lui donne
 Génération du terrain : version 34 · Menus : version 20.
 Issue #324 (la base, suite), corrections demandées par l'utilisateur ; sons CC0 (BigSoundBank).

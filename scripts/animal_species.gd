@@ -26,7 +26,24 @@ const WALK := 2
 const BOUND := 3
 const EAT := 4
 const SLEEP := 5
-const STATE_CLIPS := ["repos", "guet", "marche", "saut", "mange", "dort"]
+# 0.0.9.5 : mordre (le renard frappé), grimper (l'écureuil en fuite, accroché à un tronc).
+const BITE := 6
+const CLIMB := 7
+const STATE_CLIPS := ["repos", "guet", "marche", "saut", "mange", "dort", "mord", "grimpe"]
+
+# Nom de l'animation d'un état pour cette espèce (« clips » : ses noms à elle, ex. le renard trotte au lieu de bondir).
+static func clip_of(info: Dictionary, state: int) -> String:
+	var name: String = STATE_CLIPS[state]
+	return str(info.get("clips", {}).get(name, name))
+
+# 0.0.9.5 : quand dort-il ? « jour » : la nuit ; « nuit » : le jour (le renard) ; « toujours » : jamais.
+static func sleeps_now(info: Dictionary, night: bool) -> bool:
+	match str(info.get("active", "jour")):
+		"nuit":
+			return not night
+		"toujours":
+			return false
+	return night
 
 # Par espèce. Longueurs en mètres, vitesses en m/s, durées en secondes.
 #   version      : version d'apparition actuelle (gardée par monde dans monde.json)
@@ -43,20 +60,75 @@ const STATE_CLIPS := ["repos", "guet", "marche", "saut", "mange", "dort"]
 #   accepter qu'on s'approche, et le prendre (clic droit) ; trust : confiance de départ (0 à 1, avant la première
 #   rencontre), shy : écart d'un animal à l'autre (certains plus farouches) ; portrait : son image (Créatif, carnet),
 #   faite dans Blender (sources_blender/animaux/portraits.py).
+#   0.0.9.5 (combat, #330 renard, #59 sphères, #150 écureuils) :
+#   active       : « jour » (dort la nuit), « nuit » (dort le jour : le renard ; awake_by_day : part d'éveillés le jour,
+#                  moins actifs), « toujours »
+#   health       : vies (neutres et hostiles ; un céleste ne se frappe pas) ; immortal : à bout de forces il s'enfuit au
+#                  terrier au lieu de mourir (le renard) ; returns : battu, il revient (un par jour de jeu)
+#   attack       : « mord » (approche et morsures : bites, bite, bite_every, reach) ou « roule » (fonce sur le joueur et
+#                  lui roule dessus) ; anger : durée de la colère (s) ; corner_bite : coincé tout près, il mord une fois
+#   den          : terrier dessiné devant lequel il dort ; nest_spread : écart entre les dormeurs
+#   climbs       : grimpe aux arbres en fuite (écureuil) ; drawn : « sphere » (dessinée par le code, en série, roule)
+#   habitat      : « feuillus », « noisetiers » (écureuils, version d'apparition 2 : près des noisetiers des forêts et
+#                  vergers), « lisieres » (bord des forêts : renard), « pres » (prairies et lisières : sphères)
 const SPECIES := {
 	"ecureuil": {
-		"name": "Écureuil", "young_name": "Jeune écureuil", "kind": CELESTIAL, "version": 1,
+		"name": "Écureuil", "young_name": "Jeune écureuil", "kind": CELESTIAL, "version": 2,
 		"likes": ["noisette", "noisette_decortiquee"], "trust": 0.15, "shy": 0.1,
 		"portrait": "res://assets/ui/animaux/ecureuil.png",
 		"height": 0.35, "young_size": [0.6, 0.72], "adult_size": [0.94, 1.06],
-		"habitat": "feuillus", "family_area": 840.0, "lowest": 28, "highest": 52,
+		"habitat": "noisetiers", "habitat_1": "feuillus", "family_area": 840.0, "lowest": 28, "highest": 52,
 		"group": [3, 4], "territory": [8.0, 12.0], "spacing": 16.0,
 		"walk": 0.5, "run": 2.5, "flee": 3.8, "flee_at": 5.0, "flee_crouched": 3.0, "calm_at": 12.0,
 		"step_up": 0.32, "drop": 1.2, "slope": 0.8, "wade": 0.06,
 		"model": "res://assets/animals/ecureuil.glb", "far_model": "res://assets/animals/ecureuil_loin.glb",
-		"day_animal": true,
+		"active": "jour", "climbs": true,
+	},
+	# #330 : le renard, neutre (choix final de l'utilisateur, 12.12 ; son modèle du monde est un peu moins mignon que le
+	# personnage) et farouche. Environ 8 familles de 3, au bord des forêts ; le jour il dort en boule devant son terrier
+	# (quelques-uns restent éveillés, plus calmes) ; il aime les pommes. Frappé, il se défend (une ou deux morsures, puis
+	# il s'éloigne) ; coincé tout près, il mord une fois ; il ne meurt jamais : à bout de forces, il s'enfuit au terrier.
+	"renard": {
+		"name": "Renard", "young_name": "Renardeau", "kind": NEUTRAL, "version": 1,
+		"likes": ["pomme"], "trust": 0.05, "shy": 0.08,
+		"portrait": "res://assets/ui/animaux/renard.png",
+		"height": 0.42, "young_size": [0.62, 0.74], "adult_size": [0.94, 1.06],
+		"habitat": "lisieres", "family_area": 6500.0, "lowest": 6, "highest": 10,
+		"group": [2, 4], "territory": [18.0, 26.0], "spacing": 70.0,
+		"walk": 0.9, "run": 4.2, "flee": 6.0, "flee_at": 9.0, "flee_crouched": 6.0, "calm_at": 20.0,
+		"step_up": 0.45, "drop": 1.6, "slope": 0.9, "wade": 0.15,
+		"model": "res://assets/animals/renard.glb", "far_model": "res://assets/animals/renard_loin.glb",
+		"clips": {"saut": "trot", "mange": "renifle"},
+		"active": "nuit", "awake_by_day": 0.25, "den": true, "nest_spread": 0.75,
+		"health": 20, "immortal": true, "attack": "mord", "bites": [1, 2], "bite": 2, "bite_every": 1.3, "reach": 0.8,
+		"anger": 16.0, "corner_bite": true,
+	},
+	# #59 : les sphères, neutres : environ 40 boules lumineuses de 50 cm qui roulent dans les prairies et aux lisières ;
+	# frappées, elles foncent et nous roulent dessus ; détruites, elles s'éteignent en petites lueurs (rien à ramasser) ;
+	# elles reviennent, une par jour de jeu. Elles aiment les noisettes (trait drôle).
+	"sphere": {
+		"name": "Sphère", "young_name": "Petite sphère", "kind": NEUTRAL, "version": 1,
+		"likes": ["noisette", "noisette_decortiquee"], "trust": 0.3, "shy": 0.15,
+		"portrait": "res://assets/ui/animaux/sphere.png",
+		"height": 0.5, "young_size": [0.55, 0.7], "adult_size": [0.9, 1.1],
+		"habitat": "pres", "family_area": 0.0, "lowest": 26, "highest": 34,
+		"group": [1, 2], "territory": [10.0, 16.0], "spacing": 24.0,
+		"walk": 0.8, "run": 3.0, "flee": 3.5, "flee_at": 3.0, "flee_crouched": 2.0, "calm_at": 8.0,
+		"step_up": 0.3, "drop": 1.0, "slope": 0.6, "wade": 0.1,
+		"drawn": "sphere", "active": "toujours",
+		"health": 20, "returns": true, "attack": "roule", "bite": 2, "bite_every": 1.8, "reach": 0.7, "charge": 6.0,
+		"anger": 14.0,
 	},
 }
+
+# Couleur d'une sphère (tirée de sa famille et de son rang) : des teintes douces autour de l'orbe de l'accueil
+# (violet, turquoise, rose, bleu, ambre).
+const SPHERE_HUES := [0.74, 0.49, 0.92, 0.6, 0.11]
+
+static func sphere_color(seed_value: int, rank: int) -> Color:
+	var roll := posmod(hash([seed_value, rank, "teinte"]), 1000) / 1000.0
+	var hue: float = SPHERE_HUES[posmod(hash([seed_value, "famille de teinte"]), SPHERE_HUES.size())] + (roll - 0.5) * 0.08
+	return Color.from_hsv(fposmod(hue, 1.0), 0.5, 1.0)
 
 static func names() -> Array:
 	return SPECIES.keys()
@@ -121,8 +193,14 @@ static func families(terrain: SmoothTerrain, world_seed: int, species: String, v
 		return []
 	var info: Dictionary = SPECIES[species]
 	var homes: Array = []
-	if info.habitat == "feuillus":
-		homes = _forest_homes(terrain, world_seed, species, version, info)
+	# 0.0.9.5 : l'habitat d'une ancienne version d'apparition (« habitat_1 » : celui de la version 1) reste le sien.
+	match str(info.get("habitat_%d" % version, info.habitat)):
+		"feuillus":
+			homes = _forest_homes(terrain, world_seed, species, version, info)
+		"noisetiers":
+			homes = _hazel_homes(terrain, world_seed, species, version, info)
+		"lisieres":
+			homes = _edge_homes(terrain, world_seed, species, version, info)
 	if homes.is_empty():
 		homes = _meadow_homes(terrain, world_seed, species, version, info)
 	var result := []
@@ -180,12 +258,87 @@ static func _forest_homes(terrain: SmoothTerrain, world_seed: int, species: Stri
 			placed += 1
 	return homes
 
+# 0.0.9.5 (#150, version d'apparition 2 des écureuils) : près des noisetiers. Les noisetiers prévus par la graine dans
+# les forêts de feuillus et les vergers (terrain.forest_spot : les mêmes que ceux du monde, sauf les rares écartés au
+# dernier moment) ; autant de familles qu'avant (surface des forêts), chacune à 1,5 m d'un noisetier pris dans un ordre
+# tiré de la graine, à l'écart des autres familles.
+static func _hazel_homes(terrain: SmoothTerrain, world_seed: int, species: String, version: int, info: Dictionary) -> Array:
+	var woods: Array = terrain.forests().filter(func(forest: Dictionary) -> bool: return int(forest.kind) != SmoothTerrain.FOREST_PINE)
+	if woods.is_empty():
+		return []
+	var total := 0.0
+	var hazels: Array = []
+	for forest: Dictionary in woods:
+		total += PI * float(forest.radius) * float(forest.radius)
+		var reach: float = float(forest.radius) * 1.25
+		var center: Vector2 = forest.center
+		for kx in range(ceili((center.x - reach) / SmoothTerrain.FOREST_STEP), ceili((center.x + reach) / SmoothTerrain.FOREST_STEP)):
+			for kz in range(ceili((center.y - reach) / SmoothTerrain.FOREST_STEP), ceili((center.y + reach) / SmoothTerrain.FOREST_STEP)):
+				var spot: Dictionary = terrain.forest_spot(kx, kz)
+				if not spot.is_empty() and int(spot.espece) == 1 and int(spot.foret) == int(forest.index):
+					hazels.append([hash([world_seed, "noisetier", species, version, kx, kz]), Vector2(spot.x, spot.z)])
+	hazels.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0] if a[0] != b[0] else (a[1].x < b[1].x if a[1].x != b[1].x else a[1].y < b[1].y))
+	var share := _world_share(terrain)
+	var wanted := clampi(roundi(total / float(info.family_area)), maxi(roundi(int(info.lowest) * share), 1), maxi(roundi(int(info.highest) * share), 1))
+	var homes: Array = []
+	for hazel: Array in hazels:
+		if homes.size() >= wanted:
+			break
+		# Une place de forêt sur deux environ ne porte pas d'arbre (pente, trop près d'un autre) : seulement les
+		# noisetiers vraiment plantés (liste des arbres de leur zone, tirée de la graine).
+		var where: Vector2 = hazel[1]
+		var planted := false
+		for tree: Dictionary in terrain.trees_in_zone(Vector2i(floori(where.x / SmoothTerrain.ZONE_METERS), floori(where.y / SmoothTerrain.ZONE_METERS))):
+			planted = planted or (int(tree.espece) == 1 and Vector2(tree.x, tree.z).distance_squared_to(where) < 0.0001)
+		if not planted:
+			continue
+		var rng := RandomNumberGenerator.new()
+		rng.seed = int(hazel[0])
+		for attempt in range(3):
+			var at: Vector2 = hazel[1] + Vector2.from_angle(rng.randf() * TAU) * 1.5
+			if _too_close(at, homes, float(info.spacing)) or not home_ok(terrain, at, info):
+				continue
+			homes.append(at)
+			break
+	return homes
+
+# 0.0.9.5 (#330) : au bord des forêts (le renard) : un terrier sur la lisière de chaque forêt tirée (plus grande forêt :
+# plus de chances), juste en dedans ou en dehors de l'orée, loin des autres terriers.
+static func _edge_homes(terrain: SmoothTerrain, world_seed: int, species: String, version: int, info: Dictionary) -> Array:
+	var woods: Array = terrain.forests()
+	if woods.is_empty():
+		return []
+	var share := _world_share(terrain)
+	var wanted := clampi(roundi(woods.size() * 0.5), maxi(roundi(int(info.lowest) * share), 1), maxi(roundi(int(info.highest) * share), 1))
+	var order: Array = []
+	for forest: Dictionary in woods:
+		order.append([hash([world_seed, "lisiere", species, version, int(forest.index)]), int(forest.index)])
+	order.sort()
+	var homes: Array = []
+	for round_index in range(3):
+		for entry: Array in order:
+			if homes.size() >= wanted:
+				return homes
+			var forest: Dictionary = woods[entry[1]]
+			var rng := RandomNumberGenerator.new()
+			rng.seed = hash([entry[0], round_index])
+			for attempt in range(8):
+				var at: Vector2 = forest.center + Vector2.from_angle(rng.randf() * TAU) * float(forest.radius) * rng.randf_range(0.85, 1.1)
+				var depth: float = terrain.forest_depth(at, forest)
+				if depth < -0.12 or depth > 0.12 or _too_close(at, homes, float(info.spacing)) or not home_ok(terrain, at, info):
+					continue
+				homes.append(at)
+				break
+	return homes
+
 # Monde sans forêt de feuillus (génération d'avant les forêts, ou forêts coupées dans les réglages) : dans l'herbe,
-# une famille au plus par carré de 96 m, les carrés pris dans un ordre tiré de la graine.
+# une famille au plus par carré de 96 m, les carrés pris dans un ordre tiré de la graine. 0.0.9.5 : aussi l'habitat
+# des sphères (« pres ») : jamais au cœur d'une forêt.
 const MEADOW_CELL := 12
 
 static func _meadow_homes(terrain: SmoothTerrain, world_seed: int, species: String, version: int, info: Dictionary) -> Array:
 	var wanted := maxi(roundi((int(info.lowest) + int(info.highest)) * 0.5 * _world_share(terrain)), 1)
+	var open_only: bool = str(info.habitat) == "pres"
 	var cells: Array = []
 	for x in range(-terrain.half_zones, terrain.half_zones, MEADOW_CELL):
 		for z in range(-terrain.half_zones, terrain.half_zones, MEADOW_CELL):
@@ -200,6 +353,8 @@ static func _meadow_homes(terrain: SmoothTerrain, world_seed: int, species: Stri
 		for attempt in range(6):
 			var at := Vector2(int(cell[1]) + rng.randf() * MEADOW_CELL, int(cell[2]) + rng.randf() * MEADOW_CELL) * SmoothTerrain.ZONE_METERS
 			if terrain.is_desert(at) or _too_close(at, homes, float(info.spacing)) or not home_ok(terrain, at, info):
+				continue
+			if open_only and float(terrain.forest_at(at).get("depth", 0.0)) > 0.1:
 				continue
 			homes.append(at)
 			break

@@ -32,6 +32,8 @@ const FOLDER := "res://.godot/animaux-test-monde"
 const CATALOG_PATH := "res://.godot/animaux-test-mondes.json"
 const SEED := 1864659616
 const DT := 1.0 / 30.0
+# 0.0.9.5 : l'écureuil grimpe aussi (il ne mord jamais : céleste).
+const SQUIRREL_CLIPS := ["repos", "guet", "marche", "saut", "mange", "dort", "grimpe"]
 var checks := 0
 var failures := 0
 var w: Node3D
@@ -168,7 +170,7 @@ func flat(position: Vector3) -> Vector2:
 func _run() -> void:
 	var info: Dictionary = Species.SPECIES.ecureuil
 	# --- A. Versions d'apparition (monde.json). ---
-	check(Species.current_versions() == {"ecureuil": 1} and Species.complete({}) == {"ecureuil": 1} and Species.complete(null) == {"ecureuil": 1}, "a world from before the animals takes the current appearance versions")
+	check(Species.current_versions() == {"ecureuil": 2, "renard": 1, "sphere": 1} and Species.complete({}) == Species.current_versions() and Species.complete(null) == Species.current_versions(), "a world from before the animals takes the current appearance versions")
 	check(Species.complete({"ecureuil": 1}, {"ecureuil": 3, "renard": 1}) == {"ecureuil": 1, "renard": 1}, "a noted version never changes ; a species added later takes its current version")
 	check(Species.complete({"ecureuil": "x", "dragon": 2, "renard": 0, 7: 1}, {"ecureuil": 2, "renard": 4}) == {"ecureuil": 2, "renard": 4}, "anything that is not « known species → whole number ≥ 1 » is set aside")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(CATALOG_PATH))
@@ -177,7 +179,7 @@ func _run() -> void:
 	var made: Dictionary = catalog.create_world("Animaux essai", "4242")
 	var base_path: String = catalog.world_folder(made.id).path_join(Store.BASE_FILE)
 	var base: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(base_path))
-	check(made.get("animals") == {"ecureuil": 1} and base.get("animaux") == {"ecureuil": 1.0}, "a new world notes the appearance versions in monde.json at once")
+	check(made.get("animals") == {"ecureuil": 2, "renard": 1, "sphere": 1} and base.get("animaux") == {"ecureuil": 2.0, "renard": 1.0, "sphere": 1.0}, "a new world notes the appearance versions in monde.json at once")
 	# #159 : « Rattraper le temps », réglage du monde : Oui par défaut, enregistré dans la liste et dans monde.json.
 	check(Catalog.TIME_OPTIONS.catch_up.default == "yes" and Catalog.TIME_OPTIONS.catch_up.options.keys() == ["yes", "no"] and made.get("catch_up", "yes") == "yes" and base.get("rattraper_le_temps") == "yes", "« Rattraper le temps » is a setting of the world, Oui by default")
 	check(catalog.set_time_option(made.id, "catch_up", "no") and Catalog.new(CATALOG_PATH).find_world(made.id).catch_up == "no" and JSON.parse_string(FileAccess.get_file_as_string(base_path)).get("rattraper_le_temps") == "no" and not catalog.set_time_option(made.id, "catch_up", "peut-etre"), "it is saved with the world (list of worlds and monde.json)")
@@ -228,19 +230,19 @@ func _run() -> void:
 	catalog._write_base_for(made.id)
 	var old_catalog := Catalog.new(CATALOG_PATH)
 	check(not old_catalog.find_world(made.id).has("animals") and JSON.parse_string(FileAccess.get_file_as_string(base_path)).get("animaux") == {}, "a world from before 0.0.9.2 has nothing noted")
-	check(old_catalog.set_animals(made.id, Species.complete(old_catalog.find_world(made.id).get("animals", {}))) and Catalog.new(CATALOG_PATH).find_world(made.id).get("animals") == {"ecureuil": 1} and JSON.parse_string(FileAccess.get_file_as_string(base_path)).get("animaux") == {"ecureuil": 1.0}, "first opening: the versions are written in the list of worlds and in monde.json")
-	check(old_catalog.set_animals(made.id, {"ecureuil": 2, "renard": 5}) and old_catalog.find_world(made.id).animals == {"ecureuil": 1, "renard": 5}, "a noted version is kept for ever ; a new species is added")
+	check(old_catalog.set_animals(made.id, Species.complete(old_catalog.find_world(made.id).get("animals", {}))) and Catalog.new(CATALOG_PATH).find_world(made.id).get("animals") == Species.current_versions() and JSON.parse_string(FileAccess.get_file_as_string(base_path)).get("animaux") == {"ecureuil": 2.0, "renard": 1.0, "sphere": 1.0}, "first opening: the versions are written in the list of worlds and in monde.json")
+	check(old_catalog.set_animals(made.id, {"ecureuil": 9, "renard": 5, "sphere": 4}) and old_catalog.find_world(made.id).animals == Species.current_versions(), "a noted version is kept for ever")
 	# monde.json fait foi si la liste des mondes a perdu la note.
 	old_catalog.worlds[0].erase("animals")
 	old_catalog._save_worlds()
-	check(Catalog.new(CATALOG_PATH).find_world(made.id).get("animals") == {"ecureuil": 1, "renard": 5}, "versions missing from the list are read back from monde.json")
+	check(Catalog.new(CATALOG_PATH).find_world(made.id).get("animals") == Species.current_versions(), "versions missing from the list are read back from monde.json")
 	# La copie d'un monde garde ses animaux (versions et familles enregistrées).
 	var again_catalog := Catalog.new(CATALOG_PATH)
 	var bin := FileAccess.open(again_catalog.world_folder(made.id).path_join(Animals.FILE), FileAccess.WRITE)
 	bin.store_string("essai")
 	bin.close()
 	var copy: Dictionary = again_catalog.duplicate_world(made.id)
-	check(copy.get("animals") == {"ecureuil": 1, "renard": 5} and FileAccess.get_file_as_string(again_catalog.world_folder(copy.id).path_join(Animals.FILE)) == "essai", "a copied world keeps its appearance versions and its saved families")
+	check(copy.get("animals") == Species.current_versions() and FileAccess.get_file_as_string(again_catalog.world_folder(copy.id).path_join(Animals.FILE)) == "essai", "a copied world keeps its appearance versions and its saved families")
 	Store.delete_folder(CATALOG_PATH.get_basename() + "-mondes")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(CATALOG_PATH))
 	catalog = null
@@ -360,12 +362,14 @@ func _run() -> void:
 	w.terrain_seed = SEED
 	w.generation_options = Generation.defaults()
 	w.save_folder = FOLDER
+	# 0.0.9.5 : écureuils de la version 1 (ce test a été fait pour eux) ; renards et sphères : combat_test.gd.
+	w.animal_versions = {"ecureuil": 1}
 	w.load_distance = 4
 	root.add_child(w)
 	await frames(5)
 	w.player.set_physics_process(false)
 	var manager = w.animals
-	check(manager != null and w.animal_versions == {"ecureuil": 1} and manager.families.size() >= 28 and manager.families.size() <= 52, "the world opens with its animals (%d families, drawn in %.1f ms)" % [manager.families.size() if manager != null else 0, manager.setup_ms if manager != null else 0.0])
+	check(manager != null and int(w.animal_versions.ecureuil) == 1 and manager.by_species.ecureuil.size() >= 28 and manager.by_species.ecureuil.size() <= 52, "the world opens with its animals (%d squirrel families, drawn in %.1f ms)" % [manager.by_species.ecureuil.size() if manager != null else 0, manager.setup_ms if manager != null else 0.0])
 	print("MESURE: tirage des familles à l'ouverture du monde : %.1f ms" % manager.setup_ms)
 	check(not manager.view.is_queued_for_deletion() and manager.view.max_animated == 16 and is_equal_approx(manager.view.draw_distance, 70.0) and manager.near_zones == 12 and manager.far_extra == 10, "PC: near simulation 12 zones, far +10, 16 animated at most, drawn up to 70 m")
 	check(w.get_world_info_text(1).contains("Animaux : ") and w.animals_text().contains("familles"), "world information (F3) has a line about the animals")
@@ -727,7 +731,7 @@ func _run() -> void:
 		var player: AnimationPlayer = probe.find_child("AnimationPlayer", true, false)
 		var skeleton: Skeleton3D = probe.find_child("Skeleton3D", true, false)
 		var clips_ok := player != null
-		for clip: String in Species.STATE_CLIPS:
+		for clip: String in SQUIRREL_CLIPS:
 			clips_ok = clips_ok and player.has_animation(clip) and player.get_animation(clip).loop_mode == Animation.LOOP_LINEAR and player.get_animation(clip).length >= 0.3
 		var bones_ok := skeleton != null
 		for bone: String in ["Corps", "Tete", "Bras.G", "Bras.D", "Patte.G", "Patte.D", "Queue1", "Queue2", "Queue3", "Gland"]:
@@ -741,19 +745,19 @@ func _run() -> void:
 			var far_mesh: ArrayMesh = model.poses[pose].mesh
 			far_triangles = maxi(far_triangles, far_mesh.surface_get_array_index_len(0) / 3)
 		print("MESURE: écureuil animé %d triangles, %d surface(s), %d os ; modèles figés %d triangles au plus ; hauteur du modèle %.2f" % [triangles, mesh.get_surface_count(), skeleton.get_bone_count() if skeleton != null else 0, far_triangles, float(model.top)])
-		check(clips_ok and bones_ok, "animated squirrel: its six looping animations (repos, guet, marche, saut, mange, dort) and its bones")
+		check(clips_ok and bones_ok, "animated squirrel: its seven looping animations (repos, guet, marche, saut, mange, dort, grimpe) and its bones")
 		# Le gland (brun) : tenu seulement quand il mange, caché le reste du temps (son os réduit à presque rien).
 		var gland_scales := {}
 		if clips_ok and bones_ok:
 			root.add_child(probe)
 			var gland := skeleton.find_bone("Gland")
-			for clip: String in Species.STATE_CLIPS:
+			for clip: String in SQUIRREL_CLIPS:
 				player.play(clip)
 				player.advance(0.25)
 				gland_scales[clip] = skeleton.get_bone_pose_scale(gland).x
 			player.stop()
 			root.remove_child(probe)
-		var gland_ok := gland_scales.size() == Species.STATE_CLIPS.size()
+		var gland_ok := gland_scales.size() == SQUIRREL_CLIPS.size()
 		for clip: String in gland_scales:
 			gland_ok = gland_ok and ((float(gland_scales[clip]) > 0.9) if clip == "mange" else (float(gland_scales[clip]) < 0.05))
 		check(gland_ok, "the acorn is held only while eating, hidden in the other animations (%s)" % str(gland_scales))
@@ -771,6 +775,8 @@ func _run() -> void:
 	var trusts_ok := true
 	var starts := {}
 	for any_family in manager.families:
+		if any_family.species != "ecureuil":
+			continue
 		for animal in any_family.members:
 			var start: float = Animals.first_trust(any_family, animal.rank)
 			starts[snappedf(start, 0.01)] = true
@@ -896,6 +902,8 @@ func _run() -> void:
 	var shy = family.members[1]
 	stage(family, shy, fresh_spots[1])
 	shy.trust = 0.0
+	# 0.0.9.5 : il vient de voir un des siens nourri (rassuré) : on enlève ce réconfort pour ce test.
+	shy.calm_left = 0.0
 	shy.state = Species.REST
 	manager.observer_quiet = false
 	manager.observer_speed = 10.0
@@ -907,7 +915,7 @@ func _run() -> void:
 	check(int(met.get("vus", 0)) >= 1 and int(met.get("approches", 0)) >= 1 and met.has("premier_jour") and met.has("premiere_heure") and int(met.get("touches", -1)) == 0 and int(met.get("caresses", -1)) == 0, "meetings counted by species: seen (%d), approached (%d), fed (%d) ; touched and petted ready for later" % [int(met.get("vus", 0)), int(met.get("approches", 0)), int(met.get("nourris", 0))])
 	var reread := Animals.new()
 	reread.meetings_from({"ecureuil": {"vus": 3.0, "nourris": "x", "approches": -2}, "dragon": {"vus": 1}, "renard": 4})
-	check(reread.meetings == {"ecureuil": {"premier_jour": 0, "premiere_heure": 0, "vus": 3, "approches": 0, "nourris": 0, "touches": 0, "caresses": 0}}, "meetings read back: known species and numbers only")
+	check(reread.meetings == {"ecureuil": {"premier_jour": 0, "premiere_heure": 0, "vus": 3, "approches": 0, "nourris": 0, "touches": 0, "caresses": 0, "combattus": 0, "battus": 0}}, "meetings read back: known species and numbers only")
 	reread.free()
 	# Créatif : le portrait choisi (onglet Animaux), clic droit sur le sol : un écureuil apparaît ; clic gauche : retiré.
 	check(ResourceLoader.exists(str(info.portrait)) and w.animal_portrait("ecureuil") != null, "the squirrel has its portrait (made in Blender)")
@@ -1021,7 +1029,10 @@ func _run() -> void:
 	check(size > 0 and size < 4096 and touched > 0 and touched < manager.families.size(), "animaux.bin: only the families already simulated (%d of %d), %d bytes" % [touched, manager.families.size(), size])
 	check(not manager.dirty and w.save_now() and FileAccess.get_file_as_bytes(path).size() == size, "nothing moved: nothing written again")
 	var data: Dictionary = manager.to_data()
-	check(Animals.valid_data(data) and int(data.format) == Animals.FORMAT and int(data.especes.ecureuil.apparition) == 1 and (data.especes.ecureuil.familles as Array).size() == touched and is_equal_approx(float(data.temps), manager.clock), "numbered format, appearance version and the animals' life time kept with the families")
+	var saved_families := 0
+	for saved_species: String in data.especes:
+		saved_families += (data.especes[saved_species].familles as Array).size()
+	check(Animals.valid_data(data) and int(data.format) == Animals.FORMAT and int(data.especes.ecureuil.apparition) == 1 and saved_families == touched and is_equal_approx(float(data.temps), manager.clock), "numbered format, appearance version and the animals' life time kept with the families")
 	check((data.posees as Array).size() == 1 and str(data.posees[0].espece) == "ecureuil", "0.0.9.3: the squirrel placed in Créatif is saved apart")
 	var player_file: Variant = JSON.parse_string(FileAccess.get_file_as_string(FOLDER.path_join(Store.PLAYER_FILE)))
 	check(player_file is Dictionary and player_file.get("animaux") is Dictionary and int(player_file.animaux.ecureuil.nourris) == 3 and player_file.animaux.ecureuil.has("caresses") and player_file.animaux.ecureuil.has("touches"), "joueur.json: the meetings with the animals, by species")
@@ -1044,6 +1055,8 @@ func _run() -> void:
 	w.terrain_seed = SEED
 	w.generation_options = Generation.defaults()
 	w.save_folder = FOLDER
+	# 0.0.9.5 : écureuils de la version 1 (ce test a été fait pour eux) ; renards et sphères : combat_test.gd.
+	w.animal_versions = {"ecureuil": 1}
 	w.load_distance = 4
 	root.add_child(w)
 	manager = w.animals
@@ -1105,6 +1118,8 @@ func _run() -> void:
 	w.terrain_seed = SEED
 	w.generation_options = Generation.defaults()
 	w.save_folder = FOLDER
+	# 0.0.9.5 : écureuils de la version 1 (ce test a été fait pour eux) ; renards et sphères : combat_test.gd.
+	w.animal_versions = {"ecureuil": 1}
 	w.load_distance = 4
 	root.add_child(w)
 	var set_aside := false

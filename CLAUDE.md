@@ -56,6 +56,9 @@ Suivi du travail : GitHub Project https://github.com/users/Oshidori99/projects/1
   (qui essaie voit Brioche céleste apparaître, avec couronne, bâton et éclair, #60) ; **neutres** : on peut les attaquer,
   ils ripostent, mais n'attaquent jamais si on ne les attaque pas ; **hostiles** : ils attaquent, on peut les attaquer et
   ils peuvent mourir, mais rien de gore et ils ne font pas trop peur. Les Meka (robots) ne sont ni forcément méchants, ni forcément gentils.
+- Qui mange qui (choix de l'utilisateur, 12.12) : **aucun animal ne mange jamais un céleste** ; les neutres peuvent manger
+  d'autres neutres (rare). Un animal qu'on peut attaquer ne doit pas être trop mignon (le renard neutre : modèle du monde
+  un peu moins mignon que le personnage, 12.12).
 - Tout doit rester original : mécaniques, interface et noms propres à OrbMeka.
 - Qualité d'abord : sur PC, 5 à 5,5 Go de mémoire au plus (environ 3 Go aujourd'hui, acceptable) ; enlever seulement le gaspillage. Sur le Web, réglages plus légers.
 
@@ -164,9 +167,10 @@ L'utilisateur peut lancer Claude Code dans le cloud depuis son téléphone, sur 
 - **Optimisation** : chantier fini (0.0.8.90 à 0.0.8.99). Pour la passe de fin de 0.0.9 : outil `.\tools\mesurer.ps1`
   (`-Carte 1` = Radeon 610M, le « PC bon marché » ; résultats dans docs/mesures/) et tableau docs/idees/optimisation.md
   (idées restantes et non retenues comprises).
-- **0.0.9 — Animaux** : 0.0.9.4 publiée (corrections : animal du Créatif dans la barre, noisette plus grande, sons des
-  écureuils) ; suivantes : 0.0.9.5 (combat,
-  #330 renard, #59 sphères, viandes, #150 écureuils qui grimpent) et 0.0.9.6 (#326 rats démons et piranhas), avec Opus.
+- **0.0.9 — Animaux** : 0.0.9.5 publiée (combat, renard neutre, sphères, écureuils grimpeurs, musiques DeepAI) ;
+  suivantes : 0.0.9.6 (#326 rats démons et piranhas, viandes et cuisson, effort élevé), 0.0.9.7 (#328 Ronronnelle,
+  #249 oiseaux et grillons, élevé), 0.0.9.8 (#60 Brioche, #329 pelote, #189 pics, effort extra), puis #333 difficulté et
+  #327 optimisation ; tout avec Opus.
   Plan et décisions dans docs/idees/0.0.9-animaux.md (versions, réglages, combat, nombre d'animaux,
   Brioche, modèles Blender, points ouverts) ; issues de la milestone, commentaires du 12.12 ; ne pas coder avant « vas-y ».
 - **0.1.1 — Paramètres 3** : plan validé dans docs/idees/0.1.1-aide-et-info.md, issues #285 à #289 ; ne pas coder avant « vas-y ».
