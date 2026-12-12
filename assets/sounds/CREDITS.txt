@@ -114,7 +114,7 @@ https://opengameart.org/content/50-rpg-sound-effects
   carnet_page_1 à 3          bookFlip1, bookFlip2, bookFlip3
 
 
-MUSIQUES GÉNÉRÉES PAR DEEPAI (0.0.8.73, 0.0.8.113, 0.0.9.5.1)
+MUSIQUES GÉNÉRÉES PAR DEEPAI (0.0.8.73, 0.0.8.113, 0.0.9.5)
 Musiques générées par l'outil de musique de DeepAI (https://deepai.org/music), à partir des indications (prompts)
 d'Oshidori99, l'auteur d'OrbMeka. Faites par une intelligence artificielle ; pas en CC0. Conditions d'utilisation de
 DeepAI (version du 19.09.2025, https://deepai.org/terms-of-service/terms-of-service), lues le 03.12.2026, relues le
@@ -127,9 +127,9 @@ OGG Vorbis stéréo (tools/sons/convertir_musiques.py).
 
   jour_2.ogg    générée le 02.12.2026 ; joue le jour, en alternance avec jour.ogg.
   nuit_2.ogg    générée le 11.12.2026 ; joue la nuit, en alternance avec nuit.ogg.
-  pinede.ogg    générée le 12.12.2026 ; joue le jour dans les pinèdes (0.0.9.5.1, #318).
-  feuillus.ogg  générée le 12.12.2026 ; joue le jour dans les forêts de feuillus (0.0.9.5.1, #318).
-  grotte_2.ogg  générée le 12.12.2026 ; joue dans les grottes, en alternance avec grotte.ogg (0.0.9.5.1).
+  pinede.ogg    générée le 12.12.2026 ; joue le jour dans les pinèdes (0.0.9.5, #318).
+  feuillus.ogg  générée le 12.12.2026 ; joue le jour dans les forêts de feuillus (0.0.9.5, #318).
+  grotte_2.ogg  générée le 12.12.2026 ; joue dans les grottes, en alternance avec grotte.ogg (0.0.9.5).
 
 
 SONS DES GESTES ET DE LA FABRICATION — origine et licences (0.0.8.76)

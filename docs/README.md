@@ -1,7 +1,36 @@
-# OrbMeka™ — prototype 0.0.9.4
+# OrbMeka™ — prototype 0.0.9.5
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
 
+## 0.0.9.5 — Combat et animaux neutres
+Publiée. Génération inchangée (version 34), menus version 20 ; animaux : écureuil version 2 (près des noisetiers), renard 1,
+sphère 1 (les mondes existants gardent leurs écureuils d'avant). Issues #330 renard, #59 sphères, #150 écureuils
+grimpeurs, #318 musiques.
+- **Combat** : clic gauche en visant un animal neutre : mains 5, gourdin et épieu 10, épieu durci 15 ; l'épieu lancé touche
+  aussi. Un animal frappé se fâche et riposte (le joueur perd de la vie, recul) ; ses vies remontent peu à peu (une toutes
+  les 20 s, 8 s après le dernier coup). Mort douce : il se couche et s'éteint en petites lueurs, rien de gore. Les animaux
+  battus reviennent, un par jour de jeu. **Célestes** : impossible de les frapper (message) ; en Créatif, un animal fâché
+  ne mord pas. Messages de mort selon la cause (« Mordu par un renard. », « Une sphère vous a roulé dessus. »…).
+- **Renard (#330), neutre** : environ 8 familles de 2 à 4 au bord des forêts ; actif la nuit, le jour il dort en boule
+  devant son terrier (dessiné, le terrain ne change pas) ; il aime les pommes. Frappé, il mord une ou deux fois puis
+  s'éloigne ; coincé tout près, il mord une fois ; il ne meurt jamais : à bout de forces, il s'enfuit au terrier. Modèle
+  du monde fait dans Blender (sources_blender/animaux/renard.py) : un peu moins mignon que le personnage (tête plus
+  petite, museau plus long, oreilles pointues, yeux plus petits), 1948 triangles, et un modèle loin de 508 triangles.
+- **Sphères (#59), neutres** : boules lumineuses de 50 cm, couleurs tirées de la graine, qui roulent dans les prairies et
+  aux lisières ; frappées, elles foncent et roulent sur le joueur ; elles aiment les noisettes. Dessinées en série (une
+  seule passe pour toutes).
+- **Écureuils (#150)** : ils vivent près des noisetiers et grimpent aux arbres pour fuir (nouvelle animation « grimpe »),
+  puis redescendent d'un saut.
+- **Célestes rassurés** : un céleste qui voit un des siens nourri par le joueur a moins peur un moment ; un céleste
+  tranquille près du joueur rassure les autres.
+- Partout : onglet Animaux du Créatif (portraits du renard et de la sphère faits dans Blender), F3, enregistrement
+  (animaux.bin format 3 : vies et animaux battus), rencontres (combattus, battus).
+- **Musiques (#318)** : pinède, feuillus, et grotte 2 (en alternance avec la grotte), générées par l'outil de musique de
+  DeepAI à partir des indications de l'auteur du jeu (crédits : assets/sounds/CREDITS.txt, README.md, écran des licences).
+- Tests réussis en local : combat, animaux, armes, musique, sons, sons_prets, licences, trees, fly,
+  modeles_gardes et d'autres ; juridiques.
+- À tester : frapper un renard (mains, gourdin, épieu lancé) ; une sphère (elle fonce) ; un écureuil (il grimpe) ; essayer
+  un céleste ; regarder un renard dormir de jour devant son terrier ; écouter les musiques en forêt et dans une grotte.
 ## 0.0.9.4 — Écureuils gourmands
 Publiée. Génération inchangée (version 34), menus version 20. Corrections de la 0.0.9.3 demandées par l'utilisateur
 (issue #324, animaux : la base, reste ouverte).

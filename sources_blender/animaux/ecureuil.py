@@ -12,6 +12,7 @@
 #   mêmes places), Gland (enfant de Bras.G). G : gauche de l'animal, à +X ; le visage regarde -Y dans Blender (+Z
 #   dans Godot). Origine : au sol, sous le milieu du corps ; taille du personnage gardée (0,82 m : le jeu met à l'échelle).
 #   Animations (30 images/s, sur place, en boucle) : repos (4 s), guet (2 s), marche (0,5 s), saut (0,4 s), mange (2 s),
+#   grimpe (0,6 s, 0.0.9.5),
 #   dort (4 s). Chacune pose tous les os à chaque image ; le gland ne se voit que dans « mange » : ailleurs il est caché
 #   (os Gland à l'échelle 0,001).
 # - assets/animals/ecureuil_loin.glb : deux pièces figées, sans squelette, environ 500 triangles chacune, pour le dessin
@@ -1137,8 +1138,31 @@ def pose_saut(t, m):
     return pose.finir()
 
 
+def pose_grimpe(t, m):
+    """0.0.9.5 (#150) : il grimpe à un tronc, droit devant lui (le jeu le tourne face à l'arbre et le monte) : le corps
+    debout collé au tronc, les mains attrapent l'écorce plus haut l'une après l'autre, les pattes arrière poussent,
+    la tête levée regarde où il va ; accroché sans bouger, le jeu ralentit l'animation."""
+    pose = Pose(m)
+    u = (t / 0.6) % 1.0
+    a = math.tau * u
+    pose.local("Corps", rx(20.0 + 3.0 * math.sin(a)), (0.0, -0.02, 0.06 + 0.02 * math.sin(a)))
+    body = pose.monde["Corps"]
+    chest = body @ m.r["poitrine"]
+    pose.local("Tete", rx(-16.0 + 3.0 * math.sin(2.0 * a)))
+    for cote, sign, phase in (("G", 1.0, 0.0), ("D", -1.0, math.pi)):
+        reach = math.sin(a + phase)
+        _bras_vers(pose, cote, Vector((sign * 0.08, chest.y - 0.13, chest.z + 0.1 + 0.06 * reach)))
+        foot = m.r["pied." + cote]
+        pose.placer("Patte." + cote, foot, Vector((foot.x + sign * 0.01, foot.y - 0.1, foot.z + 0.08 - 0.04 * reach)), rx(-30.0))
+    _cacher_gland(pose)
+    pose.local("Queue1", rx(-6.0))
+    pose.local("Queue2", rz(3.0 * math.sin(a)) @ rx(-4.0))
+    pose.local("Queue3", rz(5.0 * math.sin(a - 1.0)))
+    return pose.finir()
+
+
 ANIMATIONS = [("repos", 4.0, pose_repos), ("guet", 2.0, pose_guet), ("marche", 0.5, pose_marche), ("saut", 0.4, pose_saut),
-              ("mange", 2.0, pose_mange), ("dort", 4.0, pose_dort)]
+              ("mange", 2.0, pose_mange), ("dort", 4.0, pose_dort), ("grimpe", 0.6, pose_grimpe)]
 
 
 def calculer_animations(m):
@@ -1555,7 +1579,8 @@ def sauver_planche(sheet, path):
 
 # Les instants montrés de chaque animation (en parts de sa durée).
 INSTANTS = {"repos": (0.0, 0.2, 0.4, 0.6, 0.78, 0.9), "guet": (0.0, 0.25, 0.45, 0.6, 0.75, 0.9), "marche": tuple(i / 8.0 for i in range(8)),
-            "saut": tuple(i / 8.0 for i in range(8)), "mange": (0.0, 0.1, 0.3, 0.48, 0.7, 0.9), "dort": (0.0, 0.25, 0.5, 0.75)}
+            "saut": tuple(i / 8.0 for i in range(8)), "mange": (0.0, 0.1, 0.3, 0.48, 0.7, 0.9), "dort": (0.0, 0.25, 0.5, 0.75),
+            "grimpe": (0.0, 0.17, 0.33, 0.5, 0.67, 0.83)}
 VUES = (("trois quarts", 38.0, 16.0), ("profil", 90.0, 5.0))
 # Une rangée de gros plans en plus : animation → (repère, os qui le porte, demi-taille du cadre en m).
 GROS_PLANS = {"mange": ("gland", "Gland", 0.075)}

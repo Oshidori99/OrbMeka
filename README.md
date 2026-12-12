@@ -1,4 +1,4 @@
-# OrbMeka™ 0.0.9.4
+# OrbMeka™ 0.0.9.5
 
 Jeu de construction et d'exploration en 3D, fait avec Godot 4.7.2 (GDScript).
 Monde au terrain lisse qu'on peut creuser et sculpter, généré à partir d'une graine.
@@ -75,7 +75,7 @@ Objectif : aucun risque juridique, ni en droit suisse ou européen, ni vis-à-vi
   - Musique (0.0.8.71), CC0 1.0, quatre morceaux d'OpenGameArt : « A Small Fire Will Do (Calming Loop) »
     (Trex0n), « Meadow Thoughts » (Écrivain), « Forest Whisper Theme » (Cleyton Kauffman), « Lonely Echoes »
     (Tsorthan Grove) ; convertis en OGG. Détails : assets/sounds/CREDITS.txt.
-  - Musiques générées par DeepAI (0.0.8.73, 0.0.8.113, 0.0.9.5.1 : jour_2, nuit_2, pinède, feuillus, grotte_2) :
+  - Musiques générées par DeepAI (0.0.8.73, 0.0.8.113, 0.0.9.5 : jour_2, nuit_2, pinède, feuillus, grotte_2) :
     générées par l'outil de musique de DeepAI (https://deepai.org/music) à partir des indications de l'auteur du jeu
     (pas en CC0 : les conditions de DeepAI en permettent l'usage, même commercial, sans crédit exigé ; faites par une
     intelligence artificielle, sans doute sans droit d'auteur ; DeepAI ne garantit pas l'absence de ressemblance avec une

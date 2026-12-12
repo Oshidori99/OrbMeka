@@ -12,9 +12,9 @@ extends Node3D
 # 2 ou 3, choisis parmi les nouveautés : liste NEWS_RUNNERS ([id, peau], peau vide pour un animal).
 # Chacun prend son modèle Blender, sinon une forme simple (character_model.gd, partagé avec le jeu).
 # Le reste du fichier (sol, gazon, plage, ciel, caméra) ne change pas d'une version à l'autre.
-const NEWS_VERSION := "0.0.9.4"
-const NEWS_TEXT := "Nouveau : les écureuils
-grignotent les noisettes"
+const NEWS_VERSION := "0.0.9.5"
+const NEWS_TEXT := "Nouveau : renards, sphères
+et écureuils grimpeurs"
 
 # 0.0.3.25 : les nouveautés en aller-retour sur l'herbe libre, devant la place de sable et pierre (sous le panneau des
 # menus, vers la droite), chacune sur sa rangée.
@@ -22,7 +22,8 @@ grignotent les noisettes"
 # le modèle glisse, tourné vers où il va.
 # 0.0.9.2 : l'écureuil (les écureuils du monde, eux, mesurent 35 cm : scripts/animals.gd) et une enfant.
 # 0.0.9.3 : les mêmes (l'écureuil qu'on apprivoise avec des noisettes). 0.0.9.4 : les mêmes.
-const NEWS_RUNNERS := [["squirrel", ""], ["girl14", "light"]]
+# 0.0.9.5 : le renard (il revient dans le monde, neutre) et l'écureuil.
+const NEWS_RUNNERS := [["fox", ""], ["squirrel", ""]]
 const NEWS_Z := [6.3, 7.1]
 const RUN_FROM := 5.4
 const RUN_TO := 9.2

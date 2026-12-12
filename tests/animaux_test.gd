@@ -775,6 +775,8 @@ func _run() -> void:
 	var trusts_ok := true
 	var starts := {}
 	for any_family in manager.families:
+		if any_family.species != "ecureuil":
+			continue
 		for animal in any_family.members:
 			var start: float = Animals.first_trust(any_family, animal.rank)
 			starts[snappedf(start, 0.01)] = true
@@ -900,6 +902,8 @@ func _run() -> void:
 	var shy = family.members[1]
 	stage(family, shy, fresh_spots[1])
 	shy.trust = 0.0
+	# 0.0.9.5 : il vient de voir un des siens nourri (rassuré) : on enlève ce réconfort pour ce test.
+	shy.calm_left = 0.0
 	shy.state = Species.REST
 	manager.observer_quiet = false
 	manager.observer_speed = 10.0
@@ -911,7 +915,7 @@ func _run() -> void:
 	check(int(met.get("vus", 0)) >= 1 and int(met.get("approches", 0)) >= 1 and met.has("premier_jour") and met.has("premiere_heure") and int(met.get("touches", -1)) == 0 and int(met.get("caresses", -1)) == 0, "meetings counted by species: seen (%d), approached (%d), fed (%d) ; touched and petted ready for later" % [int(met.get("vus", 0)), int(met.get("approches", 0)), int(met.get("nourris", 0))])
 	var reread := Animals.new()
 	reread.meetings_from({"ecureuil": {"vus": 3.0, "nourris": "x", "approches": -2}, "dragon": {"vus": 1}, "renard": 4})
-	check(reread.meetings == {"ecureuil": {"premier_jour": 0, "premiere_heure": 0, "vus": 3, "approches": 0, "nourris": 0, "touches": 0, "caresses": 0}}, "meetings read back: known species and numbers only")
+	check(reread.meetings == {"ecureuil": {"premier_jour": 0, "premiere_heure": 0, "vus": 3, "approches": 0, "nourris": 0, "touches": 0, "caresses": 0, "combattus": 0, "battus": 0}}, "meetings read back: known species and numbers only")
 	reread.free()
 	# Créatif : le portrait choisi (onglet Animaux), clic droit sur le sol : un écureuil apparaît ; clic gauche : retiré.
 	check(ResourceLoader.exists(str(info.portrait)) and w.animal_portrait("ecureuil") != null, "the squirrel has its portrait (made in Blender)")
@@ -1025,7 +1029,10 @@ func _run() -> void:
 	check(size > 0 and size < 4096 and touched > 0 and touched < manager.families.size(), "animaux.bin: only the families already simulated (%d of %d), %d bytes" % [touched, manager.families.size(), size])
 	check(not manager.dirty and w.save_now() and FileAccess.get_file_as_bytes(path).size() == size, "nothing moved: nothing written again")
 	var data: Dictionary = manager.to_data()
-	check(Animals.valid_data(data) and int(data.format) == Animals.FORMAT and int(data.especes.ecureuil.apparition) == 1 and (data.especes.ecureuil.familles as Array).size() == touched and is_equal_approx(float(data.temps), manager.clock), "numbered format, appearance version and the animals' life time kept with the families")
+	var saved_families := 0
+	for saved_species: String in data.especes:
+		saved_families += (data.especes[saved_species].familles as Array).size()
+	check(Animals.valid_data(data) and int(data.format) == Animals.FORMAT and int(data.especes.ecureuil.apparition) == 1 and saved_families == touched and is_equal_approx(float(data.temps), manager.clock), "numbered format, appearance version and the animals' life time kept with the families")
 	check((data.posees as Array).size() == 1 and str(data.posees[0].espece) == "ecureuil", "0.0.9.3: the squirrel placed in Créatif is saved apart")
 	var player_file: Variant = JSON.parse_string(FileAccess.get_file_as_string(FOLDER.path_join(Store.PLAYER_FILE)))
 	check(player_file is Dictionary and player_file.get("animaux") is Dictionary and int(player_file.animaux.ecureuil.nourris) == 3 and player_file.animaux.ecureuil.has("caresses") and player_file.animaux.ecureuil.has("touches"), "joueur.json: the meetings with the animals, by species")
