@@ -5458,7 +5458,7 @@ func _pick_fruit(fruit: Dictionary) -> bool:
 
 # R : ramasser l'objet visé (objet au sol ou petit caillou du monde), avec toutes ses caractéristiques.
 # 0.0.7.5 (demande de l'utilisateur) : dans la case choisie de la barre ; barre pleine : dans une case libre de l'inventaire.
-# Faux si rien n'est visé (R garde alors son autre usage : courir).
+# Faux si rien n'est visé (jusqu'en 0.0.9.1, R faisait aussi courir ; depuis, Courir est sur Ctrl).
 # 0.0.7.5 : aussi cueillir une pomme ou une noisette, seulement si la visée passe vraiment par elle.
 # 0.0.8.15 (#238, demande de l'utilisateur) : clic de la molette sur un objet au sol (ou un caillou, un fruit). Survie :
 # comme Ramasser (main, sinon l'autre main ou les poches, s'il reste de la place). Créatif : toujours dans la case choisie
@@ -8753,8 +8753,8 @@ static func get_help_text(level: int = 2) -> String:
 Molette ou 1 à 0 : barre d'objets ; O + I : inventaire ; B + molette : taille. Échap : pause. F1 : mondes. F4 : vue."
 	if level == 1:
 		return "ZQSD / WASD : marcher (← → : de côté). Souris : regarder. Espace : sauter.
-Y : se baisser. R : courir (mode dans Contrôles).
-↑ ↓ + A : tout le déplacement plus ou moins vite ; + W : marche, + R : course,
+Y : se baisser. Ctrl : courir, Maj sur le Web (mode dans Contrôles).
+↑ ↓ + A : tout le déplacement plus ou moins vite ; + W : marche, + Ctrl : course,
 ⌫ + touche : par défaut ; ⌫ deux fois : tout.
 Espace deux fois : voler (Espace monte, Y descend) ; encore deux fois : arrêter.
 Menu des actions (B + T, molette pour choisir, T pour l'autre ligne) : clic gauche creuser / casser, casser / récupérer des objets ou récupérer des matériaux ; clic droit poser, aplanir ou lisser.
@@ -8765,11 +8765,11 @@ Portée : %d blocs. Maximum : %d blocs, hauteur %d (Y 0 sur le sol plat).
 Constructions et position sauvegardées (pause, retour, fermeture, toutes les 45 s).
 Touches modifiables : Paramètres → Contrôles." % [int(PlayerScript.REACH), MAX_BLOCKS, MAX_BUILD_HEIGHT]
 	return "ZQSD / WASD : marcher ; ← → : aller de côté. Souris : regarder. Espace : sauter.
-Y : se baisser. R : courir. Modes dans Contrôles : Maintenir, Basculer,
+Y : se baisser. Ctrl : courir (Maj sur le Web). Modes dans Contrôles : Maintenir, Basculer,
 et pour courir Maintenir conditionnel (un appui lance la course ; s'arrêter,
-sauter, se baisser ou la pause l'arrêtent, puis il faut réappuyer sur R).
+sauter, se baisser ou la pause l'arrêtent, puis il faut réappuyer sur Ctrl).
 ↑ + A maintenus : tout le déplacement (marche, course, baissé, vol) de plus en plus rapide ;
-↓ + A : de plus en plus lent. ↑ ou ↓ avec W : la marche seule ; avec R : la course seule ;
+↓ + A : de plus en plus lent. ↑ ou ↓ avec W : la marche seule ; avec Ctrl : la course seule ;
 avec clic gauche ou droit : rien pour l'instant (un clic = un geste sur le terrain).
 Limites : 75 à 150 %% dans un monde par défaut, Attributs en mode développeur.
 La vitesse choisie reste. A ou W tenus avec ↑, ↓ ou ⌫ ne font pas bouger.

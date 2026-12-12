@@ -1,5 +1,5 @@
 extends SceneTree
-# 0.0.4.6 (#105) : ↑ ↓ + W (marche), + R (course), + clic gauche (casse), + clic droit (pose) ;
+# 0.0.4.6 (#105) : ↑ ↓ + W (marche), + R (course, Ctrl depuis 0.0.9.1), + clic gauche (casse), + clic droit (pose) ;
 # ⌫ + la même touche : cette valeur par défaut ; ⌫ deux fois : tout. ↑ ↓ seules : tout le déplacement.
 # Monde par défaut : 75 à 150 %, casse et pose fixes ; mode développeur : limites des Attributs.
 # 0.0.4.7 : tout le déplacement avec ↑ / ↓ + A ; ⌫ + A le remet par défaut ; A ou W tenus avec ↑, ↓ ou ⌫
@@ -49,9 +49,9 @@ func _run() -> void:
 	root.size = Vector2i(1280, 720)
 	# Contrôles.
 	var expected := {
-		"walk_up": "↑ + W", "walk_down": "↓ + W", "run_up": "↑ + R", "run_down": "↓ + R",
+		"walk_up": "↑ + W", "walk_down": "↓ + W", "run_up": "↑ + Ctrl", "run_down": "↓ + Ctrl",
 		"break_up": "↑ + Clic gauche", "break_down": "↓ + Clic gauche", "place_up": "↑ + Clic droit", "place_down": "↓ + Clic droit",
-		"walk_reset": "⌫ + W", "run_reset": "⌫ + R", "break_reset": "⌫ + Clic gauche", "place_reset": "⌫ + Clic droit", "speed_reset_all": "⌫ → ⌫",
+		"walk_reset": "⌫ + W", "run_reset": "⌫ + Ctrl", "break_reset": "⌫ + Clic gauche", "place_reset": "⌫ + Clic droit", "speed_reset_all": "⌫ → ⌫",
 		"speed_up": "↑ + A", "speed_down": "↓ + A", "move_reset": "⌫ + A",
 	}
 	for action in expected:
@@ -89,7 +89,7 @@ func _run() -> void:
 	check(absf(ran - 8.5) < 0.3, "running unchanged by the walk (%.2f)" % ran)
 	hold(player, 60, {"run": 1.0})
 	var ran_fast: float = await walk(player, 20)
-	check(absf(player.run_scale - 1.4) < 0.01 and absf(ran_fast - 8.5 * 1.4) < 0.4, "↑ + R: only the run (%.2f)" % ran_fast)
+	check(absf(player.run_scale - 1.4) < 0.01 and absf(ran_fast - 8.5 * 1.4) < 0.4, "↑ + Ctrl: only the run (%.2f)" % ran_fast)
 	player.running = false
 	hold(player, 600, {"run": -1.0})
 	check(player.run_scale == 0.75, "default world: at least 75 %")

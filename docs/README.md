@@ -1,6 +1,21 @@
-# OrbMeka™ — prototype 0.0.8.115
+# OrbMeka™ — prototype 0.0.9.1
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
+
+## 0.0.9.1 — Courir avec Ctrl
+Publiée. Génération inchangée (version 34). Issue #332 (demande de l'utilisateur). Début de la série 0.0.9 — Animaux
+(plan : docs/idees/0.0.9-animaux.md).
+- **Courir : Ctrl par défaut** (avant : R) ; **sur le Web : Maj**, car Ctrl + W y ferme l'onglet du navigateur (impossible
+  à bloquer). Les réglages de vitesse de course suivent : ↑ + Ctrl, ↓ + Ctrl, ⌫ + Ctrl (Maj sur le Web).
+- **Joueurs existants** : si Courir était encore sur R (jamais changé), il passe à Ctrl ; une touche choisie par le
+  joueur reste.
+- **Ctrl + J** (tout le tas) : en pleine course, Ctrl + J ne jette qu'un objet ; à l'arrêt, tout le tas comme avant.
+- R reste pour Ramasser, R + I pour Récupérer une poignée, M + R pour un point de repère. Textes d'aide, carnet et
+  Attributs mis à jour.
+- Tests réussis en local : run (Ctrl par défaut, Maj sur le Web, ancien R → Ctrl, touche choisie gardée), key_combos,
+  speed_targets, run_mode, controls, controls_groups, inventory_more, fly, carte, history_resume ; juridiques.
+- À tester : courir avec Ctrl (Maintenir, Basculer) ; ↑ / ↓ + Ctrl : vitesse de course ; Paramètres → Contrôles :
+  Courir affiche « Ctrl » ; Ctrl + J à l'arrêt : tout le tas, en courant : un seul objet ; sur le Web : Maj pour courir.
 
 ## 0.0.8.115 — Essais des outils rangés
 Publiée. Génération inchangée (version 34). Issue #315 (demande de l'utilisateur : « fichiers bien rangés »).
