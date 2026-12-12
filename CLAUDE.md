@@ -117,8 +117,10 @@ Les tests juridiques (licences, aucun autre jeu cité) passent **toujours**, mê
 arrête tout au-delà de 90 % et coupe un test qui dépasse 2 Go. 6 tests à la fois par défaut, réduits à 3 au-delà
 de 75 % de mémoire ou de 85 % de processeur (jamais d'arrêt à cause du processeur). Ne jamais lancer de tests depuis deux sessions à la fois ;
 utiliser -Jobs 2 si le PC est en mode économie d'énergie ou si d'autres gros programmes tournent (Blender, éditeur Godot).
-Godot console : C:\Users\Dev\Desktop\Godot_v4.7.2-stable_win64_console.exe
-Un seul test : `& '<Godot console>' --headless --path . --script res://tests/<nom>_test.gd`.
+Godot : C:\Users\Dev\Desktop\Godot_v4.7.2-stable_win64.exe (le même que run_all.ps1 et tools\mesurer.ps1). Le
+« …_console.exe » ne marche que posé à côté de lui : il est dans ..\ (Desktop\OrbMeka) depuis le 12.12, donc inutilisable là.
+Un seul test : `& '<Godot>' --headless --path . --script res://tests/<nom>_test.gd | Out-Host` (le « | Out-Host » fait
+attendre la fin du test et affiche sa sortie).
 Ce qui ne peut être vérifié qu'en jouant (aspect, souris) est signalé comme « à tester manuellement ».
 Fenêtre du jeu ouverte par Claude (captures, mesures) : **la plus discrète possible** : petite (480 × 270), sans bord,
 tout dans le coin en bas à droite de l'écran (ou hors écran), sans prendre le clavier (WINDOW_FLAG_NO_FOCUS) et
