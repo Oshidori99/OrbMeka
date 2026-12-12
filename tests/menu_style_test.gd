@@ -57,7 +57,7 @@ F3 : "), "menus share one theme; in-game shortcuts F1, F3 are plain text (no F2 
 	check(pines.any(func(node): return node.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF) and pines.any(func(node): return node.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF), "near pines with shadows, far ones simplified without")
 	check(showcase.find_children("*", "MultiMeshInstance3D", true, false).size() >= 3, "showcase shows the game's flat lawn (0.0.5.5)")
 	# 0.0.3.23 : trois nouveautés (trop de personnages pour les montrer tous) ; 0.0.3.25 : elles courent.
-	check(showcase.runners.size() >= 2 and showcase.runners.size() <= 3 and showcase.runner_ids.all(func(id): return CharacterPreview.CHARACTERS.has(id)), "showcase shows 2 or 3 characters of the menu")
+	check(showcase.runners.size() >= 2 and showcase.runners.size() <= 3 and showcase.runner_ids.all(func(id): return CharacterPreview.CHARACTERS.has(id) or (id.begins_with("res://assets/animals/") and ResourceLoader.exists(id))), "showcase shows 2 or 3 characters of the menu (0.0.9.6 : or animals of the world)")
 	# 0.0.8.87 : l'Homme et la Femme, refaits dans Blender.
 	check(showcase.runner_ids == showcase.NEWS_RUNNERS.map(func(runner): return runner[0]) and showcase.runners.all(func(runner): return not runner.find_children("*", "MeshInstance3D", true, false).is_empty()), "new characters run with their Blender models")
 	var start_x: float = showcase.runners[0].position.x

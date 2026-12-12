@@ -3,6 +3,8 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Animaux » (0.0.9) ===
 
+0.0.9.6 — Premiers hostiles : rats démons des pinèdes et des grottes (en groupe la nuit, 3 mordeurs au plus) et piranhas des lacs ; viande de rat et filet de piranha (qui flotte), crus 25, cuits au feu 40 (6 s) ; onglet Nourriture ; coups visibles (éclat rouge et recul) ; renards ralentis
+
 0.0.9.5 — Combat et animaux neutres : on peut frapper les animaux neutres (mains 5, gourdin et épieu 10, épieu durci 15, épieu lancé compris), jamais les célestes ; renards au bord des forêts, qui dorment devant leur terrier, se défendent et ne meurent jamais ; sphères lumineuses des prairies, qui foncent sur qui les frappe et reviennent une par jour ; écureuils près des noisetiers, qui grimpent aux arbres ; vie qui remonte peu à peu ; célestes rassurés ; musiques pinède, feuillus et grotte 2
 Génération du terrain : version 34 · Menus : version 20 · Animaux : écureuil 2, renard 1, sphère 1.
 Issues #330 (renard), #59 (sphères), #150 (écureuils grimpeurs), #318 (musiques) ; musiques générées par DeepAI.

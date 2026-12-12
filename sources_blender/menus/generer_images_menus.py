@@ -8,13 +8,25 @@
 # (shaders/terrain_surface.gdshader).
 # Résultat : assets/ui/menus/<nom>.png (192 × 192) ; images avec la main : <nom>_light.png, _brown.png, _dark.png.
 # Lancer dans Blender : exec(open(r"<dossier du jeu>/sources_blender/menus/generer_images_menus.py").read())
-# Variable ORBMEKA_IMAGES=nom1,nom2 : seulement ces images ; ORBMEKA_PEAUX=light : seulement cette peau.
+# ou sans fenêtre (0.0.9.6) :
+#   & "C:\Program Files\Blender Foundation\Blender 5.2\blender.exe" --background --factory-startup --python sources_blender\menus\generer_images_menus.py
+# Variable ORBMEKA_IMAGES=nom1,nom2 : seulement ces images (« viandes » : les quatre images des viandes de 0.0.9.6) ;
+# ORBMEKA_PEAUX=light : seulement cette peau ; ORBMEKA_GAME=<dossier du jeu> (sinon trouvé d'après la place du script).
 import bpy, bmesh, math, os, json, random, struct, zlib
 import numpy as np
 from mathutils import Vector, Matrix, Euler
 from bpy_extras.object_utils import world_to_camera_view
 
-GAME = os.environ.get("ORBMEKA_GAME", r"C:\Users\Dev\Desktop\Godot\orb-meka")
+
+def _dossier_du_jeu():
+    if os.environ.get("ORBMEKA_GAME"):
+        return os.environ["ORBMEKA_GAME"]
+    if "__file__" in globals() and os.path.basename(__file__) == "generer_images_menus.py":
+        return os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    return r"C:\Users\Dev\Desktop\Godot\orb-meka"
+
+
+GAME = _dossier_du_jeu()
 MODELS = os.path.join(GAME, "sources_blender", "menus", "modeles")
 OUT = os.path.join(GAME, "assets", "ui", "menus")
 TEMP = os.path.join(os.environ.get("TEMP", GAME), "orbmeka_images_menus")
@@ -53,8 +65,14 @@ def lin(c):
 # --- Scène, studio et lumières ---
 
 def studio():
-    scene = bpy.data.scenes.get(SCENE) or bpy.data.scenes.new(SCENE)
-    bpy.context.window.scene = scene
+    scene = bpy.data.scenes.get(SCENE)
+    if bpy.context.window is not None:
+        scene = scene or bpy.data.scenes.new(SCENE)
+        bpy.context.window.scene = scene
+    else:
+        # Sans fenêtre (--background) : la scène courante devient le studio (le rendu se fait dans la scène courante).
+        scene = scene or bpy.context.scene
+        scene.name = SCENE
     for obj in list(scene.objects):
         bpy.data.objects.remove(obj, do_unlink=True)
     render = scene.render
@@ -1603,6 +1621,214 @@ def img_poche(skin=None):
     pocket.matrix_world = Matrix((up.cross(toward), up, toward)).transposed().to_4x4() @ Matrix.Rotation(math.radians(-6.0), 4, "Z")
 
 
+# --- 0.0.9.6 (#326) : les viandes des premiers hostiles, crues et cuites ---
+
+def galette(name, contour, epaisseur, dessous, rings=12, sides=56, bosses=0.0, seed=0):
+    """Pièce plate et bombée (morceau de viande, filet) : contour(a) → (x, y) au bord, à l'angle a ; epaisseur(x, y) :
+    hauteur du dessus au milieu, dessous(x, y) : profondeur du dessous ; bord arrondi (les deux faces s'y rejoignent) ;
+    bosses : petites bosses au hasard sur le dessus."""
+    rng = random.Random(seed)
+    lumps = [(rng.uniform(-0.8, 0.8), rng.uniform(-0.8, 0.8), rng.uniform(0.15, 0.35), rng.uniform(-1.0, 1.0)) for _ in range(9)]
+    bm = bmesh.new()
+
+    def z_of(x, y, s, top):
+        shape = math.sqrt(max(0.0, 1.0 - s ** 3))
+        if top:
+            ex, ey = contour(math.atan2(y, x) if (x or y) else 0.0)
+            u, v = x / max(abs(ex), 1e-6) * (1 if ex >= 0 else -1), y / max(abs(ey), 1e-6) * (1 if ey >= 0 else -1)
+            lump = sum(h * math.exp(-((u - a) ** 2 + (v - b) ** 2) / (r * r)) for a, b, r, h in lumps)
+            return epaisseur(x, y) * shape + bosses * lump * shape
+        return -dessous(x, y) * shape
+
+    rim = [Vector((*contour(math.tau * k / sides), 0.0)) for k in range(sides)]
+    centres = {}
+    rows = {}
+    for top in (True, False):
+        centres[top] = bm.verts.new((0.0, 0.0, z_of(0.0, 0.0, 0.0, top)))
+        rows[top] = []
+        for i in range(1, rings):
+            s = i / rings
+            rows[top].append([bm.verts.new((p.x * s, p.y * s, z_of(p.x * s, p.y * s, s, top))) for p in rim])
+    edge = [bm.verts.new(p) for p in rim]
+    for top in (True, False):
+        ring_list = rows[top] + [edge]
+        first = ring_list[0]
+        for k in range(sides):
+            bm.faces.new((centres[top], first[k], first[(k + 1) % sides]))
+        for a, b in zip(ring_list, ring_list[1:]):
+            for k in range(sides):
+                bm.faces.new((a[k], a[(k + 1) % sides], b[(k + 1) % sides], b[k]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return mesh_object(name, bm)
+
+
+def _viande_matiere(name, dark, light, scale, veins=None, grill=None, flakes=None, roughness=0.5, coat=0.15, bump=0.15,
+                    specular=0.45, peau=None):
+    """Matière d'une viande : deux tons mêlés par un bruit ; veins : (couleur, largeur) persillé (lignes claires
+    sinueuses) ; grill : (couleur, angle) marques du gril, seulement sur le dessus ; flakes : (couleur, force) les
+    lignes courbes d'un filet de poisson ; peau : (foncé, clair, rugosité) la peau sous la pièce et sur son bord (passage
+    doux d'après la normale lissée)."""
+    if name in _materials:
+        return _materials[name]
+    mat = bpy.data.materials.get(name) or bpy.data.materials.new(name)
+    tree, bsdf = _bsdf_tree(mat)
+    coords = tree.nodes.new("ShaderNodeTexCoord").outputs["Object"]
+    color, fac = _two_tone(tree, coords, dark, light, scale)
+    if veins:
+        noise = tree.nodes.new("ShaderNodeTexNoise")
+        noise.inputs["Scale"].default_value = scale * 0.35
+        noise.inputs["Detail"].default_value = 4.0
+        if "Distortion" in noise.inputs:
+            noise.inputs["Distortion"].default_value = 0.6
+        tree.links.new(coords, noise.inputs["Vector"])
+        centred = tree.nodes.new("ShaderNodeMath")
+        centred.operation = "SUBTRACT"
+        centred.inputs[1].default_value = 0.5
+        tree.links.new(noise.outputs["Fac"], centred.inputs[0])
+        absolute = tree.nodes.new("ShaderNodeMath")
+        absolute.operation = "ABSOLUTE"
+        tree.links.new(centred.outputs[0], absolute.inputs[0])
+        line = tree.nodes.new("ShaderNodeMapRange")
+        line.inputs["From Min"].default_value = 0.0
+        line.inputs["From Max"].default_value = veins[1]
+        line.inputs["To Min"].default_value = 0.7
+        line.inputs["To Max"].default_value = 0.0
+        tree.links.new(absolute.outputs[0], line.inputs["Value"])
+        color = _mix_color(tree, line.outputs["Result"], color, veins[0])
+    if flakes:
+        mapping = tree.nodes.new("ShaderNodeMapping")
+        mapping.inputs["Location"].default_value = (0.09, 0.06, 0.0)
+        tree.links.new(coords, mapping.inputs["Vector"])
+        wave = tree.nodes.new("ShaderNodeTexWave")
+        wave.wave_type = "RINGS"
+        wave.inputs["Scale"].default_value = 24.0
+        wave.inputs["Distortion"].default_value = 1.5
+        wave.inputs["Detail"].default_value = 1.0
+        tree.links.new(mapping.outputs["Vector"], wave.inputs["Vector"])
+        line = tree.nodes.new("ShaderNodeMapRange")
+        line.inputs["From Min"].default_value = 0.86
+        line.inputs["From Max"].default_value = 1.0
+        line.inputs["To Max"].default_value = flakes[1]
+        tree.links.new(wave.outputs["Fac"], line.inputs["Value"])
+        color = _mix_color(tree, line.outputs["Result"], color, flakes[0])
+    if grill:
+        mapping = tree.nodes.new("ShaderNodeMapping")
+        mapping.inputs["Rotation"].default_value = (0.0, 0.0, math.radians(grill[1]))
+        tree.links.new(coords, mapping.inputs["Vector"])
+        wave = tree.nodes.new("ShaderNodeTexWave")
+        wave.wave_type = "BANDS"
+        wave.inputs["Scale"].default_value = 19.0
+        wave.inputs["Distortion"].default_value = 0.8
+        wave.inputs["Detail"].default_value = 1.0
+        tree.links.new(mapping.outputs["Vector"], wave.inputs["Vector"])
+        stripe = tree.nodes.new("ShaderNodeMapRange")
+        stripe.inputs["From Min"].default_value = 0.8
+        stripe.inputs["From Max"].default_value = 0.93
+        tree.links.new(wave.outputs["Fac"], stripe.inputs["Value"])
+        # Seulement sur le dessus (là où la viande touchait le gril).
+        normal = tree.nodes.new("ShaderNodeNewGeometry")
+        axes = tree.nodes.new("ShaderNodeSeparateXYZ")
+        tree.links.new(normal.outputs["Normal"], axes.inputs[0])
+        upward = tree.nodes.new("ShaderNodeMapRange")
+        upward.inputs["From Min"].default_value = 0.55
+        upward.inputs["From Max"].default_value = 0.85
+        tree.links.new(axes.outputs["Z"], upward.inputs["Value"])
+        both = tree.nodes.new("ShaderNodeMath")
+        both.operation = "MULTIPLY"
+        tree.links.new(stripe.outputs["Result"], both.inputs[0])
+        tree.links.new(upward.outputs["Result"], both.inputs[1])
+        color = _mix_color(tree, both.outputs[0], color, grill[0])
+    _set(bsdf, roughness=roughness, specular=specular, coat=coat)
+    if peau:
+        normal = tree.nodes.new("ShaderNodeNewGeometry")
+        axes = tree.nodes.new("ShaderNodeSeparateXYZ")
+        tree.links.new(normal.outputs["Normal"], axes.inputs[0])
+        under = tree.nodes.new("ShaderNodeMapRange")
+        under.inputs["From Min"].default_value = 0.5
+        under.inputs["From Max"].default_value = 0.3
+        tree.links.new(axes.outputs["Z"], under.inputs["Value"])
+        skin_color, _ = _two_tone(tree, coords, peau[0], peau[1], 90.0, contrast=(0.3, 0.75))
+        color = _mix_color(tree, under.outputs["Result"], color, skin_color)
+        rough = tree.nodes.new("ShaderNodeMapRange")
+        rough.inputs["To Min"].default_value = roughness
+        rough.inputs["To Max"].default_value = peau[2]
+        tree.links.new(under.outputs["Result"], rough.inputs["Value"])
+        tree.links.new(rough.outputs["Result"], bsdf.inputs["Roughness"])
+    tree.links.new(color, bsdf.inputs["Base Color"])
+    if bump > 0.0:
+        _bump(tree, bsdf, fac, bump, 0.004)
+    _materials[name] = mat
+    return mat
+
+
+def _morceau_de_rat(meat, bone):
+    """Le morceau de viande (ovale bosselé) et son petit os qui dépasse sur le côté."""
+    def contour(a):
+        r = 1.0 + 0.07 * math.sin(2.0 * a + 0.6) + 0.05 * math.sin(3.0 * a + 1.9)
+        return (0.05 * r * math.cos(a), 0.036 * r * math.sin(a))
+
+    piece = galette("Viande", contour, lambda x, y: 0.017, lambda x, y: 0.007, bosses=0.0025, seed=4)
+    assign(piece, meat)
+    start, end = Vector((0.026, 0.006, 0.006)), Vector((0.072, 0.02, 0.009))
+    shaft = tube("Os", curve_points(start, end, (0.0, 0.0, 0.002), 8), 0.0052, 0.0048, sides=14)
+    assign(shaft, bone)
+    made = [piece, shaft]
+    side = (end - start).normalized().cross(Vector((0.0, 0.0, 1.0))).normalized()
+    for k, sign in enumerate((1.0, -1.0)):
+        knob = blob("Os_bout%d" % k, 0.0068, 7 + k, rough=0.05, subdiv=3)
+        knob.data.transform(Matrix.Translation(end + side * (sign * 0.0048) + (end - start).normalized() * 0.002))
+        assign(knob, bone)
+        made.append(knob)
+    # Le tout tourné un peu (l'os part vers l'arrière, à droite).
+    turn = Matrix.Rotation(math.radians(-18.0), 4, "Z")
+    for obj in made:
+        obj.data.transform(turn)
+
+
+def img_viande_rat_demon(skin=None):
+    """Viande de rat démon (crue) : un morceau rouge-rose un peu violet, persillé de clair, avec un petit os."""
+    meat = _viande_matiere("Viande_rat", lin((0.58, 0.17, 0.31)), lin((0.80, 0.33, 0.44)), 55.0,
+                           veins=(lin((0.93, 0.74, 0.80)), 0.012), roughness=0.38, coat=0.3, bump=0.12)
+    bone = principled("Os", lin((0.90, 0.86, 0.76)), roughness=0.5, specular=0.4)
+    _morceau_de_rat(meat, bone)
+
+
+def img_viande_rat_demon_cuite(skin=None):
+    """Viande de rat démon cuite : dorée et brunie, marques du gril en travers, l'os un peu roussi."""
+    meat = _viande_matiere("Viande_rat_cuite", lin((0.40, 0.19, 0.08)), lin((0.76, 0.47, 0.20)), 40.0,
+                           grill=(lin((0.16, 0.08, 0.04)), 38.0), roughness=0.55, coat=0.25, bump=0.3)
+    bone = principled("Os_cuit", lin((0.82, 0.70, 0.52)), roughness=0.55, specular=0.35)
+    _morceau_de_rat(meat, bone)
+
+
+def _filet(mat):
+    """Un filet de poisson : ovale allongé, plus fin vers la queue, un peu courbé ; le dessus est la chair, la peau
+    couvre le dessous et le bord (on la voit sur le côté tourné vers nous)."""
+    def contour(a):
+        c, s = math.cos(a), math.sin(a)
+        width = 0.03 * (1.0 - 0.38 * max(0.0, c)) * (1.0 + 0.06 * max(0.0, -c))
+        return (0.058 * c, width * s + 0.008 * c * c)
+
+    piece = galette("Filet", contour, lambda x, y: 0.014 * (1.0 - 0.4 * max(0.0, x / 0.058)), lambda x, y: 0.009,
+                    bosses=0.001, seed=9)
+    assign(piece, mat)
+    piece.data.transform(Matrix.Rotation(math.radians(-12.0), 4, "Z") @ Matrix.Rotation(math.radians(7.0), 4, "X"))
+
+
+def img_filet_piranha(skin=None):
+    """Filet de piranha (cru) : chair rose orangé pâle, lignes claires de la chair, peau argentée dessous et au bord."""
+    _filet(_viande_matiere("Filet_cru", lin((0.92, 0.56, 0.47)), lin((0.99, 0.72, 0.60)), 30.0,
+                           flakes=(lin((1.0, 0.88, 0.82)), 0.6), roughness=0.35, coat=0.35, bump=0.05,
+                           peau=(lin((0.55, 0.58, 0.63)), lin((0.86, 0.88, 0.91)), 0.22)))
+
+
+def img_filet_piranha_cuit(skin=None):
+    """Filet de piranha cuit : chair dorée, lignes plus claires, peau grillée brune et argent terni."""
+    _filet(_viande_matiere("Filet_cuit", lin((0.74, 0.47, 0.20)), lin((0.94, 0.74, 0.44)), 30.0,
+                           flakes=(lin((0.99, 0.87, 0.64)), 0.55), roughness=0.55, coat=0.2, bump=0.12,
+                           peau=(lin((0.30, 0.20, 0.12)), lin((0.62, 0.55, 0.45)), 0.45)))
+
+
 IMAGES = {
     "main": img_main,
     "poche": img_poche,
@@ -1631,13 +1857,19 @@ IMAGES = {
     "epieu": img_epieu,
     "epieu_durci": img_epieu_durci,
     "gourdin": img_gourdin,
+    "viande_rat_demon": img_viande_rat_demon,
+    "viande_rat_demon_cuite": img_viande_rat_demon_cuite,
+    "filet_piranha": img_filet_piranha,
+    "filet_piranha_cuit": img_filet_piranha_cuit,
 }
+# Raccourcis de ORBMEKA_IMAGES (un nom = plusieurs images).
+GROUPES = {"viandes": ["viande_rat_demon", "viande_rat_demon_cuite", "filet_piranha", "filet_piranha_cuit"]}
 WITH_HAND = {"main", "recuperer_materiaux", "creuser", "casser_objets", "arracher", "tailler"}
 
 
 def run():
     scene = studio()
-    only = [n for n in os.environ.get("ORBMEKA_IMAGES", "").split(",") if n]
+    only = [m for n in os.environ.get("ORBMEKA_IMAGES", "").split(",") if n for m in GROUPES.get(n, [n])]
     skins = [s for s in os.environ.get("ORBMEKA_PEAUX", "").split(",") if s] or SKINS
     made = 0
     for name, build in IMAGES.items():

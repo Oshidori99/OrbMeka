@@ -15,9 +15,10 @@ const REGEN_POINTS := 1
 const BROWN := 3
 # 0.0.8.65 (demande de l'utilisateur) : une noisette avec sa coque fait perdre 2 points (la coque fait mal aux dents),
 # décortiquée elle en rend 4 ; une pomme épluchée en rend 20 (8 si elle était vieille).
-const FOOD := {"pomme": 15, "pomme_brune": 5, "noisette": -2, "noisette_decortiquee": 4, "pomme_epluchee": 20, "pomme_epluchee_brune": 8}
+# 0.0.9.6 (#326, décisions de l'utilisateur) : les viandes nourrissent plus que les fruits, cuites encore plus (crue 25, cuite 40).
+const FOOD := {"pomme": 15, "pomme_brune": 5, "noisette": -2, "noisette_decortiquee": 4, "pomme_epluchee": 20, "pomme_epluchee_brune": 8, "viande_rat_demon": 25, "viande_rat_demon_cuite": 40, "filet_piranha": 25, "filet_piranha_cuit": 40}
 # 0.0.8.3 (demande de l'utilisateur) : une noisette se mange plus vite qu'une pomme (secondes).
-const EAT_SECONDS := {"pomme": 1.0, "noisette": 0.5, "pomme_epluchee": 1.0, "noisette_decortiquee": 0.5}
+const EAT_SECONDS := {"pomme": 1.0, "noisette": 0.5, "pomme_epluchee": 1.0, "noisette_decortiquee": 0.5, "viande_rat_demon": 1.6, "viande_rat_demon_cuite": 1.4, "filet_piranha": 1.2, "filet_piranha_cuit": 1.0}
 
 var value := MAX
 var since_damage := REGEN_DELAY

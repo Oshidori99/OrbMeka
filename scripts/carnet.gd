@@ -115,6 +115,12 @@ En main, clic gauche : un grand coup par-dessus l'épaule (pas encore de dégât
 	{"id": "lancer", "nom": "Lancer l'épieu", "branche": "droite", "rang": 5, "decalage": -2.0, "parent": "epieu", "image": "objet:epieu", "touches": "clic droit maintenu puis relâché (épieu en main)",
 		"details": "L'épieu en main (mode Poser), maintenez le clic droit : le bras prend son élan (1 s pour la pleine force) ; relâchez : il part. Il retombe avec la gravité et se plante dans la terre, le sable, l'herbe ou un tronc debout ; sur la pierre, ou s'il arrive trop à plat, il tombe. Reprenez-le avec R.
 Chaque lancer l'use d'un usage (30, 60 s'il est durci au feu) ; usé, sa pointe casse et il reste une branche. Un clic court le pose, comme avant."},
+	# 0.0.9.6 (#326) : les viandes des premiers hostiles, et les cuire au feu (sous Lancer l'épieu).
+	{"id": "viande", "nom": "Viandes", "branche": "droite", "dessous": true, "parent": "lancer", "image": "objet:viande_rat_demon", "touches": "clic gauche (frapper) · R", "objets": ["viande_rat_demon", "filet_piranha"],
+		"details": "Les rats démons (pinèdes et abords des grottes, surtout la nuit) et les piranhas (certains lacs) attaquent. Battus, ils laissent leur viande : un morceau de viande de rat démon au sol, un filet de piranha qui remonte et flotte. Ramassez-la (R).
+Crue, elle redonne 25 de vie ; cuite au feu, 40."},
+	{"id": "cuire", "nom": "Cuire au feu", "branche": "droite", "dessous": true, "parent": "viande", "image": "objet:viande_rat_demon_cuite", "touches": "clic droit maintenu sur le feu (viande en main)", "objets": ["viande_rat_demon_cuite", "filet_piranha_cuit"],
+		"details": "La viande crue en main, visez un feu de camp allumé et maintenez le clic droit 6 s : un morceau cuit (40 de vie au lieu de 25). Maintenez encore pour cuire le suivant."},
 ]
 
 var done: Dictionary = {}

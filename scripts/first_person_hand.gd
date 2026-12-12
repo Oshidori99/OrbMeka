@@ -14,6 +14,7 @@ const ReturnOrb = preload("res://scripts/return_orb.gd")
 const Fibers = preload("res://scripts/fibers.gd")
 const StoneHeads = preload("res://scripts/stone_heads.gd")
 const ToolModels = preload("res://scripts/tool_models.gd")
+const Meat = preload("res://scripts/meat.gd")
 const CharacterPreview = preload("res://scripts/character_preview.gd")
 const MODEL := "res://assets/hands/main_droite.glb"
 # Place du poignet (repère de la caméra), taille ; doigts vers l'avant et un peu vers le centre, paume tournée vers soi.
@@ -150,6 +151,13 @@ func show_item(value: Dictionary) -> void:
 					made.material_override = _plain(spec.couleur)
 				made.scale = Vector3.ONE * size * 0.5
 				made.position.y = size * 0.45
+			# 0.0.9.6 (#326) : une viande dans la paume, à sa taille (au plus la taille des objets tenus).
+			"viande":
+				made.mesh = Meat.mesh(id)
+				made.material_override = Meat.material()
+				size = minf(Meat.size_of(id), _max_item() * 1.3)
+				made.scale = Vector3.ONE * size
+				made.position.y = Meat.lift(id) * size / Meat.size_of(id)
 			# 0.0.8.4 (#213) : fibres (petite botte) et liane (rouleau) dans la paume.
 			"fibre", "liane", "ficelle":
 				made.mesh = Fibers.bundle_mesh() if spec.forme == "fibre" else (Fibers.coil_mesh() if spec.forme == "liane" else Fibers.cord_mesh())
@@ -402,7 +410,7 @@ static func _hold_pose_for(spec: Dictionary) -> Array:
 	if spec.has("matiere"):
 		return ["prise", 0.25]
 	match spec.get("forme", ""):
-		"caillou", "eclat", "fruit", "tete", "orbe":
+		"caillou", "eclat", "fruit", "tete", "orbe", "viande":
 			return ["prise", 0.55]
 		"fibre", "ficelle", "plante":
 			return ["pince", 0.7]

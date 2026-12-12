@@ -141,6 +141,7 @@ func setup(terrain_seed: int, flat_spots: Array = [], options: Dictionary = {}, 
 	_cave_columns.clear()
 	_caves_ready = false
 	_cave_xz.clear()
+	_cave_entrances.clear()
 	_cave_at = 0
 	_mountain_lakes_ready = false
 	_mountain_zones.clear()
@@ -484,7 +485,15 @@ var _caves_ready := false
 var _cave_columns: Dictionary = {}
 # 0.0.8.94 : colonnes de zones (8 m) où passe une grotte, à n'importe quelle profondeur (grass_checks).
 var _cave_xz: Dictionary = {}
+# 0.0.9.6 (#326) : entrées de grottes creusées (x, z de la première boule), dans l'ordre du calcul : les rats démons
+# vivent aussi à leurs abords. Seulement noté : rien ne change dans la génération.
+var _cave_entrances: Array = []
 const CAVE_ENTRANCE_NODES := 8
+
+# Entrées de grottes de tout le monde (Vector2), toujours dans le même ordre pour une graine.
+func cave_entrances() -> Array:
+	caves_in_zone(Vector3i.ZERO)
+	return _cave_entrances
 
 func caves_in_zone(zone: Vector3i) -> Array:
 	if int(generation_options.get("version", 0)) < 14 or _noise == null:
@@ -550,6 +559,8 @@ func _zone_caves(area: Vector2i, key: String, entrance: bool) -> void:
 		heading += rng.randf_range(-0.5, 0.5)
 		xz += Vector2.from_angle(heading) * radius * 0.8
 		y = maxf(y + clampf(target - y, -radius * 0.6, radius * 0.6), floor_y + radius * 0.5)
+	if entrance and not nodes.is_empty():
+		_cave_entrances.append(Vector2(nodes[0].at.x, nodes[0].at.z))
 	for node in nodes:
 		var reach: Vector3 = Vector3.ONE * (node.radius + 1.0)
 		var low: Vector3i = point_zone(point_of(node.at - reach))
@@ -1396,6 +1407,24 @@ static func lake_id(lake: Dictionary) -> String:
 static func lake_area(lake: Dictionary) -> float:
 	var radius: float = lake.radius
 	return PI * radius * radius + 2.0 * radius * lake.start.distance_to(lake.end)
+
+# 0.0.9.6 (#326, piranhas) : tous les lacs du monde (génération 13 et plus : ceux de la plaine et ceux des montagnes),
+# triés par identifiant (toujours le même ordre pour une graine) ; [] pour les générations plus anciennes.
+func all_lakes() -> Array:
+	if _noise == null or int(generation_options.get("version", 0)) < 13:
+		return []
+	var result := []
+	for list in _lake_choice().values():
+		result.append_array(list)
+	_mountain_lakes_of(Vector2i.ZERO)
+	for list in _mountain_lake_zones.values():
+		result.append_array(list)
+	result.sort_custom(func(a, b): return lake_id(a) < lake_id(b))
+	return result
+
+# 0.0.9.6 : distance au bord d'un lac (négative dedans), bords irréguliers compris.
+func lake_edge_distance(at: Vector2, lake: Dictionary) -> float:
+	return _lake_distance(at, lake) - float(lake.radius)
 
 func lakes_in_zone(area: Vector2i) -> Array:
 	if _noise == null or generation_options.is_empty():
