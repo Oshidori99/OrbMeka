@@ -51,9 +51,10 @@ Suivi du travail : GitHub Project https://github.com/users/Oshidori99/projects/1
 - Voir « Cadre juridique » dans README.md.
 
 ## Règles de l'utilisateur pour le jeu
-- Animaux en trois familles (choix de l'utilisateur, 11.12) : **célestes** (mignons) : impossible de les attaquer ;
-  **neutres** : à éviter ; **hostiles** : on peut les attaquer et ils peuvent mourir, mais rien de gore et ils ne font
-  pas trop peur. Les Meka (robots) ne sont ni forcément méchants, ni forcément gentils.
+- Animaux en trois familles (choix de l'utilisateur, 11 et 12.12) : **célestes** (très mignons) : impossible de les attaquer
+  (qui essaie voit Brioche céleste apparaître, avec couronne, bâton et éclair, #60) ; **neutres** : on peut les attaquer,
+  ils ripostent, mais n'attaquent jamais si on ne les attaque pas ; **hostiles** : ils attaquent, on peut les attaquer et
+  ils peuvent mourir, mais rien de gore et ils ne font pas trop peur. Les Meka (robots) ne sont ni forcément méchants, ni forcément gentils.
 - Tout doit rester original : mécaniques, interface et noms propres à OrbMeka.
 - Qualité d'abord : sur PC, 5 à 5,5 Go de mémoire au plus (environ 3 Go aujourd'hui, acceptable) ; enlever seulement le gaspillage. Sur le Web, réglages plus légers.
 
