@@ -18,9 +18,8 @@ Suivi du travail : GitHub Project https://github.com/users/Oshidori99/projects/1
   du même effort.
 - Toujours dire ce qu'est une issue à côté de son numéro (ex. « #291 vie : ortie et recul »), jamais le numéro seul.
 - **Modèle et effort** (12.12) : l'utilisateur ne peut pas changer de modèle en cours de route (ça arrête tout) :
-  **un seul modèle par série**, choisi avec le plan (Opus par défaut ; Fable seulement pour une série entière consacrée
-  au cœur du jeu : terrain, génération, rendu). Pour chaque lot, dire seulement l'**effort** qui convient.
-  0.0.9 — Animaux : **Opus** pour toute la série.
+  **un seul modèle par chat**. Choix de l'utilisateur : **Fable pour les lots en effort max**, **Opus pour tout le reste** ;
+  passer de l'un à l'autre = **nouveau chat**. Dans un plan, regrouper les lots par effort et dire où changer de chat.
 - **À chaque fin de travail** : rappeler la version où l'on est (dernière publiée, et celle en cours) et donner une
   courte liste **« À tester »**, version par version, concrète (touche, objet, où regarder ou écouter).
 
