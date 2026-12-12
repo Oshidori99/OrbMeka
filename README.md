@@ -75,10 +75,11 @@ Objectif : aucun risque juridique, ni en droit suisse ou européen, ni vis-à-vi
   - Musique (0.0.8.71), CC0 1.0, quatre morceaux d'OpenGameArt : « A Small Fire Will Do (Calming Loop) »
     (Trex0n), « Meadow Thoughts » (Écrivain), « Forest Whisper Theme » (Cleyton Kauffman), « Lonely Echoes »
     (Tsorthan Grove) ; convertis en OGG. Détails : assets/sounds/CREDITS.txt.
-  - Deuxième musique du jour (0.0.8.73) : fournie par l'auteur du jeu, générée avec l'outil de musique de DeepAI
-    (pas en CC0 : les conditions de DeepAI en permettent l'usage, même commercial, à celui qui la génère ; faite
-    par une intelligence artificielle, sans doute sans droit d'auteur ; DeepAI ne garantit pas l'absence de ressemblance
-    avec une œuvre existante). Sur itch.io, déclarer l'usage d'IA générative (sons). Détails : assets/sounds/CREDITS.txt.
+  - Musiques générées par DeepAI (0.0.8.73, 0.0.8.113, 0.0.9.5.1 : jour_2, nuit_2, pinède, feuillus, grotte_2) :
+    générées par l'outil de musique de DeepAI (https://deepai.org/music) à partir des indications de l'auteur du jeu
+    (pas en CC0 : les conditions de DeepAI en permettent l'usage, même commercial, sans crédit exigé ; faites par une
+    intelligence artificielle, sans doute sans droit d'auteur ; DeepAI ne garantit pas l'absence de ressemblance avec une
+    œuvre existante). Sur itch.io, déclarer l'usage d'IA générative (sons). Détails : assets/sounds/CREDITS.txt.
   - Sons de l'inventaire et du carnet (0.0.8.72), CC0 1.0 : « RPG sounds » (Kenney, pris sur OpenGameArt).
     Détails : assets/sounds/CREDITS.txt.
   - Polices de secours de la version Web (0.0.4.17) : DejaVu Sans (licence Bitstream Vera / Arev,

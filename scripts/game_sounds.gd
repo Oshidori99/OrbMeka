@@ -69,6 +69,15 @@ const MADE := {
 	# (recettes de secours : les enregistrements CC0 grignoter_<n>.ogg et ecureuil_content_<n>.ogg passent avant).
 	"grignoter": {"s": 0.32, "montee": 0.004, "chute": 12.0, "grave": 1800.0, "aigu": 7500.0, "grains": 16, "force": 0.4},
 	"ecureuil_content": {"s": 0.16, "montee": 0.01, "chute": 18.0, "grave": 2500.0, "aigu": 6000.0, "glisse": [2600.0, 3500.0, 0.5], "force": 0.35},
+	# 0.0.9.5 : combat (un coup sourd, sans rien de gore), renard et sphères.
+	"coup_animal": {"s": 0.16, "montee": 0.002, "chute": 30.0, "grave": 150.0, "aigu": 1500.0, "choc": [95.0, 0.7], "force": 0.6},
+	"morsure": {"s": 0.12, "montee": 0.002, "chute": 36.0, "grave": 900.0, "aigu": 4200.0, "grains": 3, "choc": [140.0, 0.4], "force": 0.55},
+	"renard_glapit": {"s": 0.22, "montee": 0.01, "chute": 13.0, "grave": 900.0, "aigu": 4000.0, "glisse": [1250.0, 820.0, 0.5], "force": 0.4},
+	"renard_content": {"s": 0.24, "montee": 0.03, "chute": 11.0, "grave": 600.0, "aigu": 2400.0, "glisse": [700.0, 900.0, 0.35], "force": 0.3},
+	"renifler": {"s": 0.3, "montee": 0.04, "chute": 10.0, "grave": 1600.0, "aigu": 5200.0, "grains": 5, "force": 0.3},
+	"sphere_choc": {"s": 0.32, "montee": 0.002, "chute": 10.0, "grave": 400.0, "aigu": 2400.0, "note": [660.0, 0.45], "force": 0.55},
+	"sphere_content": {"s": 0.5, "montee": 0.02, "chute": 6.0, "grave": 900.0, "aigu": 3200.0, "glisse": [880.0, 1320.0, 0.4], "force": 0.3},
+	"sphere_eclate": {"s": 0.9, "montee": 0.05, "chute": 4.0, "grave": 1200.0, "aigu": 7000.0, "grains": 14, "glisse": [990.0, 1760.0, 0.35], "force": 0.4},
 	"ranger": {"s": 0.22, "montee": 0.04, "chute": 12.0, "grave": 600.0, "aigu": 3800.0, "force": 0.35},
 	"tailler": {"s": 0.1, "montee": 0.001, "chute": 45.0, "grave": 1500.0, "aigu": 8000.0, "choc": [600.0, 0.5], "note": [2200.0, 0.3], "grains": 4, "force": 0.6},
 	"fendre": {"s": 0.3, "montee": 0.002, "chute": 14.0, "grave": 500.0, "aigu": 4500.0, "choc": [140.0, 0.6], "grains": 14, "force": 0.65},

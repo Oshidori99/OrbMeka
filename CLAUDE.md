@@ -56,6 +56,9 @@ Suivi du travail : GitHub Project https://github.com/users/Oshidori99/projects/1
   (qui essaie voit Brioche céleste apparaître, avec couronne, bâton et éclair, #60) ; **neutres** : on peut les attaquer,
   ils ripostent, mais n'attaquent jamais si on ne les attaque pas ; **hostiles** : ils attaquent, on peut les attaquer et
   ils peuvent mourir, mais rien de gore et ils ne font pas trop peur. Les Meka (robots) ne sont ni forcément méchants, ni forcément gentils.
+- Qui mange qui (choix de l'utilisateur, 12.12) : **aucun animal ne mange jamais un céleste** ; les neutres peuvent manger
+  d'autres neutres (rare). Un animal qu'on peut attaquer ne doit pas être trop mignon (le renard neutre : modèle du monde
+  un peu moins mignon que le personnage, 12.12).
 - Tout doit rester original : mécaniques, interface et noms propres à OrbMeka.
 - Qualité d'abord : sur PC, 5 à 5,5 Go de mémoire au plus (environ 3 Go aujourd'hui, acceptable) ; enlever seulement le gaspillage. Sur le Web, réglages plus légers.
 

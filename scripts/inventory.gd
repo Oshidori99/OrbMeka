@@ -158,6 +158,9 @@ const ITEMS := {
 	# en main, clic droit sur le sol pour le poser, clic gauche sur un animal pour le retirer (world.gd). Seulement en
 	# Créatif : jamais au sol, ni dans les catégories, ni en Survie. Image : le portrait de l'espèce (« espece »).
 	"animal_ecureuil": {"nom": "Écureuil", "forme": "animal", "espece": "ecureuil", "poids": 1.0, "couleur": Color("#b0643a")},
+	# 0.0.9.5 (#330, #59) : le renard et la sphère.
+	"animal_renard": {"nom": "Renard", "forme": "animal", "espece": "renard", "poids": 1.0, "couleur": Color("#de6a1a")},
+	"animal_sphere": {"nom": "Sphère", "forme": "animal", "espece": "sphere", "poids": 1.0, "couleur": Color("#b48cff")},
 	# 0.0.8.4 (#213) : fibres récoltées (R maintenu) sur les orties, le lin et les herbes longues, 1 à 3 par plante ;
 	# liane récoltée sur un tilleul (lien grossier). Pour tresser la ficelle et ficeler (0.0.8.5, 0.0.8.6).
 	"fibre_ortie": {"nom": "Fibre d'ortie", "forme": "fibre", "poids": 2.0, "couleur": Color("#7f8f5a")},

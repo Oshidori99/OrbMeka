@@ -114,25 +114,22 @@ https://opengameart.org/content/50-rpg-sound-effects
   carnet_page_1 à 3          bookFlip1, bookFlip2, bookFlip3
 
 
-MUSIQUE DU JOUR, DEUXIÈME MORCEAU (0.0.8.73)
-  jour_2.ogg    Morceau fourni par l'auteur d'OrbMeka (Oshidori99), généré avec l'outil de musique de DeepAI
-                (https://deepai.org) le 02.12.2026. Ce n'est pas un morceau en CC0 : selon les conditions d'utilisation de
-                DeepAI lues le 03.12.2026 (version du 19.09.2025, https://deepai.org/terms-of-service/terms-of-service),
-                celui qui génère un contenu peut l'utiliser, y compris à des fins commerciales ; aucun crédit
-                n'est exigé. Relu le 10.12.2026 (mêmes conditions) : DeepAI dit aussi que le contenu généré est « free of
-                copyright » (en droit suisse et européen, une musique faite par une IA seule n'a sans doute pas d'auteur :
-                n'importe qui peut la réutiliser), que DeepAI peut s'en servir, et ne garantit pas qu'elle ne ressemble à
-                aucune œuvre existante (l'utilisateur en répond). Musique faite par une intelligence artificielle. Modifications : volume mis au
-                niveau des autres, court fondu au début et à la fin, OGG Vorbis stéréo (tools/sons/convertir_musiques.py).
-                Il joue le jour, en alternance avec jour.ogg.
+MUSIQUES GÉNÉRÉES PAR DEEPAI (0.0.8.73, 0.0.8.113, 0.0.9.5.1)
+Musiques générées par l'outil de musique de DeepAI (https://deepai.org/music), à partir des indications (prompts)
+d'Oshidori99, l'auteur d'OrbMeka. Faites par une intelligence artificielle ; pas en CC0. Conditions d'utilisation de
+DeepAI (version du 19.09.2025, https://deepai.org/terms-of-service/terms-of-service), lues le 03.12.2026, relues le
+10.12.2026 et le 12.12.2026 : celui qui génère un contenu peut l'utiliser, y compris à des fins commerciales (la page
+musique cite les jeux) ; aucun crédit n'est exigé (DeepAI est cité ici par politesse) ; DeepAI dit aussi que le contenu
+généré est « free of copyright » (en droit suisse et européen, une musique faite par une IA n'a sans doute pas d'auteur :
+n'importe qui peut la réutiliser), peut s'en servir lui-même, et ne garantit pas qu'elle ne ressemble à aucune œuvre
+existante (l'utilisateur en répond). Modifications : volume mis au niveau des autres, court fondu au début et à la fin,
+OGG Vorbis stéréo (tools/sons/convertir_musiques.py).
 
-MUSIQUE DE LA NUIT, DEUXIÈME MORCEAU (0.0.8.113)
-  nuit_2.ogg    Morceau fourni par l'auteur d'OrbMeka (Oshidori99), généré avec l'outil de musique de DeepAI
-                (https://deepai.org) le 11.12.2026. Mêmes conditions que jour_2.ogg ci-dessus (conditions d'utilisation de
-                DeepAI relues le 10.12.2026 : usage commercial permis, aucun crédit exigé, pas de garantie qu'il ne
-                ressemble à aucune œuvre existante, l'utilisateur en répond). Musique faite par une intelligence
-                artificielle. Modifications : volume mis au niveau des autres, court fondu au début et à la fin, OGG Vorbis
-                stéréo (tools/sons/convertir_musiques.py). Il joue la nuit, en alternance avec nuit.ogg.
+  jour_2.ogg    générée le 02.12.2026 ; joue le jour, en alternance avec jour.ogg.
+  nuit_2.ogg    générée le 11.12.2026 ; joue la nuit, en alternance avec nuit.ogg.
+  pinede.ogg    générée le 12.12.2026 ; joue le jour dans les pinèdes (0.0.9.5.1, #318).
+  feuillus.ogg  générée le 12.12.2026 ; joue le jour dans les forêts de feuillus (0.0.9.5.1, #318).
+  grotte_2.ogg  générée le 12.12.2026 ; joue dans les grottes, en alternance avec grotte.ogg (0.0.9.5.1).
 
 
 SONS DES GESTES ET DE LA FABRICATION — origine et licences (0.0.8.76)

@@ -42,6 +42,22 @@ extends Node3D
 # - Rencontres (meetings, joueur.json « animaux ») : par espèce, le jour de la première, les animaux vus, approchés,
 #   nourris ; touchés et caressés : prêts pour plus tard.
 # - Sauvegarde, format 2 : par membre, 2 octets de plus (confiance ; rencontré, vu). Le format 1 se relit encore.
+#
+# 0.0.9.5 (combat et animaux neutres) :
+# - Combat (strike) : un céleste ne se frappe pas (rien ne se passe) ; un neutre perd des vies, se fâche (anger) et
+#   riposte (attack : « roule », la sphère fonce et nous roule dessus, signal attacked ; « mord » : prêt pour les
+#   hostiles de la 0.0.9.6) ; en Créatif la riposte ne fait rien (world.gd hurt). Ses vies remontent petit à petit
+#   (REGEN_EVERY), aussi au loin. À 0 : mort douce (il se couche, s'éteint : DEFEAT_TIME, signal defeated), sa famille
+#   le retrouve un jour de jeu plus tard, un par jour (posés en Créatif : non).
+# - Renard (#330) : céleste farouche, actif la nuit (active « nuit ») : le jour il dort en boule devant son terrier
+#   (dessiné, animal_view.gd ; le terrain ne change pas), sauf quelques éveillés, plus calmes.
+# - Célestes rassurés (demande de l'utilisateur) : un céleste nourri par le joueur rassure ceux qui le voient à moins de
+#   REASSURE_REACH : effet entier pour sa famille, moitié pour sa propre espèce, quart pour les autres célestes ; un des
+#   leurs tranquille près du joueur aide aussi (COMPANY_WEIGHT).
+# - Écureuils (#150) : en fuite, ils grimpent au tronc le plus proche, attendent là-haut, puis redescendent ; l'arbre
+#   abattu ou tombé : ils sautent.
+# - Sauvegarde, format 3 : par famille, battus en attente de retour et jour du dernier retour ; par membre, ses vies.
+#   Reconnu au bit 0x80 du nombre de membres. Les formats 1 et 2 se relisent encore.
 const Species = preload("res://scripts/animal_species.gd")
 const SmoothTerrain = preload("res://scripts/smooth_terrain.gd")
 const DayNight = preload("res://scripts/day_night.gd")
@@ -91,7 +107,28 @@ const UNSTICK_DISTANCE := 75.0
 # Le haut du terrain se cherche depuis cette hauteur au-dessus du sol de la graine (matière posée par le joueur).
 const TOP_ABOVE := 6.0
 const FILE := "animaux.bin"
-const FORMAT := 2
+const FORMAT := 3
+# 0.0.9.5 : combat. Les vies remontent d'une toutes les REGEN_EVERY s, REGEN_AFTER s après le dernier coup ; un coup fait
+# perdre HIT_TRUST de confiance ; mort douce en DEFEAT_TIME s.
+const REGEN_EVERY := 20.0
+const REGEN_AFTER := 8.0
+const HIT_TRUST := 0.12
+const DEFEAT_TIME := 1.6
+# Fâché : il oublie le joueur au-delà de ANGER_REACH m.
+const ANGER_REACH := 30.0
+# Célestes rassurés : portée, confiance gagnée (effet entier), temps où ils ont moins peur, poids dans trust_score ;
+# un des leurs tranquille à moins de COMPANY_DISTANCE du joueur.
+const REASSURE_REACH := 12.0
+const REASSURE_TRUST := 0.05
+const REASSURE_TIME := 90.0
+const CALM_WEIGHT := 0.2
+const COMPANY_WEIGHT := 0.12
+const COMPANY_DISTANCE := 3.0
+# Grimper (écureuils) : rayon où chercher un tronc, vitesse, hauteur (m, au plus la moitié de l'arbre), attente là-haut.
+const CLIMB_SEARCH := 5.0
+const CLIMB_SPEED := 1.4
+const CLIMB_HEIGHT := Vector2(1.6, 3.2)
+const CLIMB_WAIT := Vector2(5.0, 10.0)
 # 0.0.9.3 : caractère. Il accepte le joueur au-delà de ACCEPT (confiance + humeur + ce qu'il voit) ; ce qui fait monter ou
 # baisser la confiance ; distance où il remarque le joueur (première rencontre) ou le voit (« vu ») ; approché : à moins
 # de APPROACH_DISTANCE, compté une fois par APPROACH_EVERY secondes de vie au plus.
@@ -176,6 +213,31 @@ class Animal:
 	# 0.0.9.4 : ce qu'il aime, posé par terre, vers lequel il va (INF : rien) ; son objet.
 	var food := Vector3.INF
 	var food_item := ""
+	# 0.0.9.5 : vies (-1 : l'espèce n'en a pas), dernier coup (temps de vie), colère (s), attente avant la riposte
+	# suivante, une riposte en cours (sphère lancée : elle touche une fois), mort douce en cours (s), éclat d'un coup reçu.
+	var health := -1.0
+	var hurt_at := -1000.0
+	var angry := 0.0
+	var bite_wait := 0.0
+	var charging := false
+	var hit_ready := false
+	# Morsures qu'il donnera encore avant de s'éloigner (le renard : une ou deux).
+	var bites_left := 0
+	var dying := 0.0
+	var flash := 0.0
+	# Rassuré (célestes) : temps restant et force (0 à 1).
+	var calm_left := 0.0
+	var calm_power := 0.0
+	# Sphère : son tour sur elle-même (elle roule).
+	var spin := Basis.IDENTITY
+	# Grimper : l'arbre, le centre du tronc (x, z), sa hauteur au pied, la hauteur visée, la phase (1 : monte, 0 : attend,
+	# -1 : descend), le temps d'attente là-haut.
+	var tree: Node3D
+	var trunk := Vector2.ZERO
+	var climb_base := 0.0
+	var climb_top := 0.0
+	var climb_phase := 0
+	var climb_wait := 0.0
 
 class Family:
 	var id := 0
@@ -196,6 +258,9 @@ class Family:
 	var saved := PackedByteArray()
 	# 0.0.9.3 : posée en Créatif (pas tirée de la graine).
 	var placed := false
+	# 0.0.9.5 : membres battus qui reviendront (un par jour de jeu) ; jour du dernier retour.
+	var beaten := 0
+	var return_day := -1
 
 var world: Node3D
 var terrain: SmoothTerrain
@@ -367,6 +432,10 @@ func update(delta: float) -> void:
 				_step(animal, family, delta, night)
 	most_thinks = maxi(most_thinks, thinks)
 	most_picks = maxi(most_picks, picks)
+	# 0.0.9.5 : mort douce finie : retirés après le passage (pas pendant).
+	for gone: Array in _defeated:
+		_remove_defeated(gone[0], gone[1])
+	_defeated.clear()
 	if not near.is_empty():
 		dirty = true
 	_update_far(delta, night)
@@ -386,6 +455,8 @@ func _read_observer() -> void:
 		observer_look = -camera.global_transform.basis.z if camera != null and camera.is_inside_tree() else Vector3.ZERO
 		if _exclude.is_empty() and player is CollisionObject3D:
 			_exclude = [(player as CollisionObject3D).get_rid()]
+	# 0.0.9.5 : en Créatif, un animal fâché ne riposte pas.
+	observer_vulnerable = not world.has_method("survival") or world.survival()
 	var inventory: Variant = world.get("inventory")
 	observer_holds = str(inventory.held().get("objet", "")) if inventory is Object and inventory.has_method("held") else ""
 	_space = world.get_world_3d().direct_space_state if _rays and world.is_inside_tree() else null
@@ -429,7 +500,11 @@ func _update_levels() -> void:
 			near.append(family)
 		elif level == FAR:
 			far.append(family)
+		# 0.0.9.5 : un battu revient (un par jour de jeu), jamais sous les yeux du joueur.
+		if family.beaten > 0 and family.born and (level != NEAR or distance > RETURN_UNSEEN):
+			_return_one(family)
 	_opening = false
+	_update_company()
 
 func _change_level(family: Family, level: int) -> void:
 	var before := family.level
@@ -437,9 +512,16 @@ func _change_level(family: Family, level: int) -> void:
 	if level != NEAR and before == NEAR:
 		# Plus de simulation proche : plus de marche ni de chute, chacun posé là où il est.
 		for animal: Animal in family.members:
-			if animal.state == Species.WALK or animal.state == Species.BOUND:
+			if animal.state == Species.WALK or animal.state == Species.BOUND or animal.state == Species.CLIMB or animal.state == Species.BITE:
 				animal.state = Species.REST
 				animal.time_left = rng.randf_range(1.0, 5.0)
+			animal.tree = null
+			animal.climb_phase = 0
+			animal.angry = 0.0
+			animal.charging = false
+			if animal.dying > 0.0:
+				_defeated.append([animal, family])
+				animal.dying = 0.0
 			animal.fleeing = false
 			animal.leaping = false
 			animal.airborne = false
@@ -472,12 +554,12 @@ func _catch_up(family: Family, elapsed: float, night: bool) -> void:
 	if elapsed < CATCH_UP_FROM or family.members.is_empty():
 		return
 	caught_up += 1
-	var sleeps: bool = night and bool(family.info.day_animal)
 	# Ce qu'il a pu parcourir : au pas, un tiers du temps.
 	var reach := float(family.info.walk) * elapsed * 0.33 + 0.5
 	for animal: Animal in family.members:
 		animal.time_left -= elapsed
-		if animal.time_left > 0.0 and (animal.state == Species.SLEEP) == sleeps:
+		_heal(animal, family, elapsed)
+		if animal.time_left > 0.0 and (animal.state == Species.SLEEP) == _sleeps(animal, family, night):
 			continue
 		_place_far(family, animal, night, true, reach)
 
@@ -510,13 +592,43 @@ func _born(family: Family) -> void:
 		animal.met = bool(entry.get("met", false))
 		animal.seen = bool(entry.get("seen", false))
 		animal.fed = bool(entry.get("fed", false))
+		# 0.0.9.5 : vies relues (format 3), sinon pleines.
+		if family.info.has("health"):
+			animal.health = float(family.info.health) * float(entry.get("health", 1.0))
 		family.members.append(animal)
 	# À sa première apparition, une famille se tient comme il convient à l'heure (endormie la nuit).
-	if from_seed and is_night():
-		_scatter(family, true)
+	# 0.0.9.5 : le renard, de jour : endormi devant son terrier.
+	if from_seed and Species.sleeps_now(family.info, is_night()):
+		_scatter(family, is_night())
 
 func _nest(family: Family, animal: Animal) -> Vector2:
-	return family.home + Vector2.from_angle(TAU * animal.rank / maxf(family.count, 1.0) + float(family.seed % 628) * 0.01) * 0.45
+	# 0.0.9.5 (#330) : devant le terrier, en boule les uns à côté des autres (le trou est au centre du territoire).
+	if bool(family.info.get("den", false)):
+		var front := Vector2.from_angle(den_facing(family))
+		var spread := float(family.info.get("nest_spread", 0.45))
+		var offset := float(animal.rank) - (maxf(family.count, 1.0) - 1.0) * 0.5
+		return family.home + front * (0.7 + 0.3 * (animal.rank % 2)) + front.orthogonal() * offset * spread
+	return family.home + Vector2.from_angle(TAU * animal.rank / maxf(family.count, 1.0) + float(family.seed % 628) * 0.01) * float(family.info.get("nest_spread", 0.45))
+
+# 0.0.9.5 (#330) : la direction où s'ouvre le terrier (radians, angle dans le plan x, z), tirée de la famille.
+static func den_facing(family: Family) -> float:
+	return float(posmod(family.seed, 628)) * 0.01
+
+# 0.0.9.5 : dort-il maintenant ? Selon son espèce (jour, nuit, toujours éveillé) ; un renard sur quatre environ reste
+# éveillé le jour, d'une heure à l'autre (tiré de sa graine : rien à enregistrer).
+func _sleeps(animal: Animal, family: Family, night: bool) -> bool:
+	if not Species.sleeps_now(family.info, night):
+		return false
+	var awake := float(family.info.get("awake_by_day", 0.0))
+	if awake > 0.0:
+		var minutes: float = float(world.get("day_time")) if world != null else day_time
+		var day: int = int(world.get("day_count")) if world != null else day_number
+		return posmod(hash([family.seed, animal.rank, day, int(minutes / 60.0), "eveille"]), 1000) >= roundi(awake * 1000.0)
+	return true
+
+# Éveillé à l'heure où les siens dorment (un renard le jour) : il bouge peu.
+func _lazy(family: Family, night: bool) -> bool:
+	return float(family.info.get("awake_by_day", 0.0)) > 0.0 and Species.sleeps_now(family.info, night)
 
 func _scatter(family: Family, night: bool) -> void:
 	for animal: Animal in family.members:
@@ -535,7 +647,11 @@ func _place_far(family: Family, animal: Animal, night: bool, always: bool, reach
 	animal.tries = 0
 	animal.detour = false
 	animal.startled = false
-	if night and bool(info.day_animal):
+	animal.tree = null
+	animal.climb_phase = 0
+	animal.angry = 0.0
+	animal.charging = false
+	if _sleeps(animal, family, night):
 		var nest := _nest(family, animal)
 		animal.position = Vector3(nest.x, _floor(nest.x, nest.y), nest.y)
 		animal.state = Species.SLEEP
@@ -573,6 +689,7 @@ func _update_far(delta: float, night: bool) -> void:
 		dirty = true
 		for animal: Animal in family.members:
 			animal.time_left -= passed
+			_heal(animal, family, passed)
 			if animal.time_left <= 0.0:
 				_place_far(family, animal, night, false)
 
@@ -581,10 +698,26 @@ func _update_far(delta: float, night: bool) -> void:
 func _step(animal: Animal, family: Family, delta: float, night: bool) -> void:
 	animal.time_left -= delta
 	animal.think -= delta
+	# 0.0.9.5 : mort douce en cours : il ne fait plus rien ; fini, il est retiré après ce passage.
+	if animal.dying > 0.0:
+		animal.dying -= delta
+		if animal.dying <= 0.0:
+			animal.dying = 0.0001
+			if not _defeated.any(func(gone: Array) -> bool: return gone[0] == animal):
+				_defeated.append([animal, family])
+		return
+	animal.flash = maxf(animal.flash - delta, 0.0)
+	animal.bite_wait = maxf(animal.bite_wait - delta, 0.0)
+	animal.calm_left = maxf(animal.calm_left - delta, 0.0)
+	if animal.angry > 0.0:
+		animal.angry = maxf(animal.angry - delta, 0.0)
+	_heal(animal, family, delta)
 	if animal.think <= 0.0 and thinks < _think_limit:
 		thinks += 1
 		_think(animal, family, night)
-	if animal.state == Species.WALK or animal.state == Species.BOUND:
+	if animal.state == Species.CLIMB:
+		_climb_step(animal, family, delta)
+	elif animal.state == Species.WALK or animal.state == Species.BOUND:
 		_move(animal, family, delta)
 	elif animal.airborne:
 		_fall_to(animal, _ground(animal.position.x, animal.position.z, animal.position.y, animal.close), delta)
@@ -597,10 +730,26 @@ func _think(animal: Animal, family: Family, night: bool) -> void:
 	animal.think = (THINK_NEAR if distance < 24.0 else THINK_FAR) * rng.randf_range(0.85, 1.15)
 	animal.stride = 1 if distance < STRIDE_2 else (2 if distance < STRIDE_4 else 4)
 	animal.close = _space != null and distance < RAY_REACH
+	# 0.0.9.5 (#150) : accroché à un tronc : il y reste (rien d'autre), redescend, ou saute si l'arbre n'est plus là.
+	if animal.state == Species.CLIMB:
+		_climb_think(animal, family, distance)
+		return
+	# 0.0.9.5 : une sphère lancée sur le joueur : elle va jusqu'au bout (elle le touche en passant, _move).
+	if animal.charging and animal.state == Species.BOUND:
+		return
+	animal.charging = false
 	# Immobile : d'abord le sol sous lui (creusé : il tombe ; terre posée sur lui : il remonte dessus ; eau : il sort).
 	if animal.state != Species.WALK and animal.state != Species.BOUND and not animal.airborne:
 		_settle(animal, family)
 	var moving := animal.state == Species.WALK or animal.state == Species.BOUND
+	# 0.0.9.5 : fâché (frappé) : il riposte, ou attend de pouvoir le faire, au lieu de fuir.
+	if animal.angry > 0.0 and observer_active and absf(animal.position.y - observer.y) < 6.0 and not animal.airborne and not animal.leaping:
+		if distance > ANGER_REACH:
+			animal.angry = 0.0
+		elif _attack(animal, family, away, distance):
+			return
+	if animal.state == Species.BITE and animal.time_left > 0.0:
+		return
 	# Le joueur trop près (moins près s'il est accroupi ; un dormeur se laisse approcher un peu plus) : fuir.
 	# 0.0.9.3 : sauf s'il accepte le joueur (caractère) : il reste, le regarde, et vient tout près s'il tient ce qu'il aime.
 	animal.accepted = false
@@ -610,6 +759,8 @@ func _think(animal: Animal, family: Family, night: bool) -> void:
 		var limit: float = float(info.flee_crouched) if observer_quiet else float(info.flee_at)
 		if animal.state == Species.SLEEP:
 			limit *= 0.6
+		# 0.0.9.5 : rassuré (il a vu un des siens nourri) : il laisse approcher plus près.
+		limit *= 1.0 - 0.4 * _calm(animal)
 		if animal.accepted:
 			var calm_now: bool = not moving and not animal.airborne and not animal.leaping and animal.state != Species.SLEEP and animal.state != Species.EAT
 			if calm_now and likes(family, observer_holds) and distance < float(info.flee_at) * BEG_REACH and distance > BEG_DISTANCE + 0.4:
@@ -677,8 +828,9 @@ func _choose(animal: Animal, family: Family, night: bool) -> void:
 		if not _pick(animal, family, here, 0.8, 2.5, false):
 			_idle(animal, Species.WATCH, rng.randf_range(0.3, 0.9))
 		return
-	# La nuit, un animal de jour rentre dormir au nid, serré contre les siens.
-	if night and bool(info.day_animal):
+	# La nuit, un animal de jour rentre dormir au nid, serré contre les siens (0.0.9.5 : le renard, le jour, devant son
+	# terrier).
+	if _sleeps(animal, family, night):
 		var nest := _nest(family, animal)
 		var to_nest := here.distance_to(nest)
 		if to_nest < 0.3 or (animal.tries >= 6 and from_home <= family.radius):
@@ -712,6 +864,10 @@ func _choose(animal: Animal, family: Family, night: bool) -> void:
 	if not ground_food.is_empty() and _go_to_food(animal, family):
 		return
 	var roll := rng.randf()
+	# 0.0.9.5 (#330) : un renard éveillé le jour, quand les siens dorment : il reste surtout assis ou couché.
+	if _lazy(family, night) and roll < 0.6:
+		_idle(animal, Species.REST if roll < 0.4 else Species.WATCH, rng.randf_range(6.0, 14.0))
+		return
 	# Un jeune reste près d'un parent.
 	if animal.young and roll < 0.3 and family.members.size() > 1:
 		var parent: Animal = family.members[rng.randi() % 2]
@@ -859,6 +1015,10 @@ func _path_ok(from: Vector3, to: Vector2, info: Dictionary) -> bool:
 func _flee(animal: Animal, family: Family, away: Vector2, distance: float) -> void:
 	var info := family.info
 	animal.food = Vector3.INF
+	# 0.0.9.5 (#150) : un écureuil file vers le tronc le plus proche et y grimpe.
+	if bool(info.get("climbs", false)) and _go_climb(animal, family, away):
+		_alert_family(animal, family)
+		return
 	var direction := away / distance if distance > 0.01 else Vector2.from_angle(rng.randf() * TAU)
 	var from := Vector2(animal.position.x, animal.position.z)
 	# Droit devant d'abord, puis de plus en plus de côté (jusqu'à passer à côté du joueur) ; loin, puis plus près.
@@ -878,16 +1038,36 @@ func _flee(animal: Animal, family: Family, away: Vector2, distance: float) -> vo
 		_idle(animal, Species.WATCH, rng.randf_range(0.8, 1.6))
 		animal.heading = atan2(-direction.x, -direction.y)
 		animal.think = 0.6
-	# Les siens se dressent et regardent d'où vient le danger.
+		# 0.0.9.5 (#330) : le renard coincé, le joueur tout près : il mord une fois pour se dégager.
+		if bool(info.get("corner_bite", false)) and distance < 1.4 and observer_vulnerable and animal.bite_wait <= 0.0 and animal.state != Species.SLEEP:
+			animal.angry = 3.0
+			animal.bites_left = 1
+			animal.think = 0.0
+	_alert_family(animal, family)
+
+# Les siens se dressent et regardent d'où vient le danger.
+func _alert_family(animal: Animal, family: Family) -> void:
 	for other: Animal in family.members:
-		if other != animal and other.state != Species.WALK and other.state != Species.BOUND and not other.airborne:
+		if other != animal and other.state != Species.WALK and other.state != Species.BOUND and other.state != Species.CLIMB and not other.airborne and other.dying <= 0.0:
 			other.state = Species.WATCH
 			other.time_left = rng.randf_range(1.0, 2.5)
 			other.heading = atan2(observer.x - other.position.x, observer.z - other.position.z)
 
 func _arrive(animal: Animal, family: Family) -> void:
 	var was_fleeing := animal.fleeing
+	animal.charging = false
 	_idle(animal, animal.then, animal.then_time)
+	# 0.0.9.5 (#150) : arrivé au pied de son arbre : il grimpe (arrêté ailleurs en chemin : il oublie l'arbre).
+	if animal.tree != null and animal.climb_phase == 1:
+		var at_foot := is_instance_valid(animal.tree) and Vector2(animal.position.x, animal.position.z).distance_to(animal.trunk) < _trunk_radius(animal.tree) + 0.5
+		if at_foot and _tree_standing(animal.tree):
+			animal.state = Species.CLIMB
+			animal.climb_base = animal.position.y
+			animal.heading = atan2(animal.trunk.x - animal.position.x, animal.trunk.y - animal.position.z)
+			animal.time_left = 30.0
+			return
+		animal.tree = null
+		animal.climb_phase = 0
 	# 0.0.9.4 : arrivé à ce qu'il aime, posé par terre : il le mange (sinon : il a disparu, il regarde autour).
 	if animal.food != Vector3.INF:
 		if not _eat_ground_food(animal, family):
@@ -940,6 +1120,15 @@ func _move(animal: Animal, family: Family, delta: float) -> void:
 	animal.position.x = nx
 	animal.position.z = nz
 	animal.hop += step
+	# 0.0.9.5 (#59) : une sphère roule sur elle-même ; lancée sur le joueur, elle le touche en passant (une fois).
+	if str(info.get("drawn", "")) == "sphere":
+		var radius: float = float(info.height) * animal.size * 0.5
+		animal.spin = (Basis(Vector3.UP.cross(Vector3(dx, 0.0, dz) / distance).normalized(), step / radius) * animal.spin).orthonormalized()
+	if animal.charging and animal.hit_ready and observer_active:
+		var reach: float = float(info.get("reach", 0.7)) + float(info.height) * animal.size * 0.5
+		if Vector2(observer.x - nx, observer.z - nz).length() < reach and absf(observer.y - animal.position.y) < 1.6:
+			animal.hit_ready = false
+			attacked.emit(animal, family, int(info.get("bite", 1)), Vector3(dx, 0.0, dz) / distance)
 	if animal.airborne:
 		_fall_to(animal, ground, delta)
 	elif rise < -0.12:
@@ -960,6 +1149,328 @@ func _fall_to(animal: Animal, ground: float, delta: float) -> void:
 		if animal.fell_from - ground > 0.4 and animal.state != Species.WALK and animal.state != Species.BOUND:
 			animal.startled = true
 			_idle(animal, Species.WATCH, rng.randf_range(0.6, 1.4))
+
+# --- 0.0.9.5 : combat ---
+# Un battu ne revient pas sous les yeux du joueur : sa famille doit être plus loin que ceci (m).
+const RETURN_UNSEEN := 90.0
+# Animaux dont la mort douce est finie, retirés après le passage de l'image.
+var _defeated: Array = []
+# Le joueur peut-il être blessé (Survie) ? Sinon (Créatif) un animal fâché le reste, mais ne riposte pas.
+var observer_vulnerable := true
+# Frappé (« celeste » : rien ne se passe ; « touche » ; « abattu » : mort douce), il riposte (attacked : dégâts, direction
+# du coup), il s'éteint (defeated, à la fin de la mort douce).
+signal attacked(animal: Animal, family: Family, damage: int, push: Vector3)
+signal defeated(animal: Animal, family: Family)
+
+static func can_be_struck(family: Family) -> bool:
+	return int(family.info.kind) != Species.CELESTIAL and family.info.has("health")
+
+# Le joueur frappe cet animal (mains, arme, épieu lancé) : « celeste » (on ne frappe pas un céleste : rien ne se passe),
+# « abattu » (ses vies tombent à 0 : mort douce), « touche » (il se fâche et riposte), « " » (déjà en train de partir).
+func strike(animal: Animal, family: Family, damage: int, from: Vector3) -> String:
+	if not can_be_struck(family):
+		return "celeste"
+	if animal.dying > 0.0 or not family.members.has(animal):
+		return ""
+	animal.health -= float(damage)
+	animal.hurt_at = clock
+	animal.flash = 0.25
+	animal.trust = maxf(animal.trust - HIT_TRUST, 0.0)
+	animal.accepted = false
+	animal.food = Vector3.INF
+	animal.met = true
+	family.touched = true
+	dirty = true
+	var entry := meeting_entry(family.species)
+	entry.combattus = int(entry.get("combattus", 0)) + 1
+	if animal.health <= 0.0 and bool(family.info.get("immortal", false)):
+		# Le renard ne meurt jamais : à bout de forces, il s'enfuit dormir à son terrier.
+		animal.health = 1.0
+		animal.angry = 0.0
+		animal.charging = false
+		animal.bites_left = 0
+		var nest := _nest(family, animal)
+		if _path_ok(animal.position, nest, family.info):
+			_go(animal, nest, Species.BOUND, float(family.info.flee), Species.SLEEP, rng.randf_range(40.0, 70.0))
+			animal.fleeing = true
+		else:
+			var away := Vector2(animal.position.x - from.x, animal.position.z - from.z)
+			_flee(animal, family, away, maxf(away.length(), 0.01))
+		return "fuit"
+	if animal.health <= 0.0:
+		animal.health = 0.0
+		animal.dying = DEFEAT_TIME
+		animal.state = Species.SLEEP
+		animal.speed = 0.0
+		animal.angry = 0.0
+		animal.charging = false
+		animal.tree = null
+		entry.battus = int(entry.get("battus", 0)) + 1
+		return "abattu"
+	animal.angry = float(family.info.get("anger", 12.0))
+	animal.bite_wait = 0.5
+	animal.think = 0.0
+	var bites: Array = family.info.get("bites", [99, 99])
+	animal.bites_left = rng.randi_range(int(bites[0]), int(bites[1]))
+	# Le coup le repousse un peu (il recule d'un petit bond, sans passer à travers ce qui l'entoure).
+	var back := Vector2(animal.position.x - from.x, animal.position.z - from.z)
+	if back.length() > 0.01 and not animal.airborne and animal.state != Species.CLIMB:
+		var to := Vector2(animal.position.x, animal.position.z) + back.normalized() * 0.6
+		if _path_ok(animal.position, to, family.info):
+			_go(animal, to, Species.BOUND, float(family.info.run), Species.WATCH, 0.4)
+	return "touche"
+
+# Riposte d'un animal fâché. Vrai : il s'en occupe (rien d'autre à décider maintenant).
+func _attack(animal: Animal, family: Family, away: Vector2, distance: float) -> bool:
+	var info := family.info
+	var toward := -away / distance if distance > 0.01 else Vector2.from_angle(rng.randf() * TAU)
+	var here := Vector2(observer.x, observer.z)
+	if str(info.get("attack", "")) == "roule":
+		# La sphère prend son élan puis fonce droit sur le joueur, le dépasse de quelques mètres, revient.
+		if animal.bite_wait > 0.0:
+			_idle(animal, Species.WATCH, animal.bite_wait)
+			animal.heading = atan2(toward.x, toward.y)
+			return true
+		var to := here + toward * 3.0
+		_go(animal, to, Species.BOUND, float(info.get("charge", info.run)), Species.WATCH, 0.6)
+		animal.charging = true
+		animal.hit_ready = observer_vulnerable
+		animal.bite_wait = float(info.get("bite_every", 1.5))
+		return true
+	# « mord » : il vient tout près, mord, recommence (0.0.9.6 : les hostiles) ; le renard, ses une ou deux morsures
+	# données, s'éloigne (il reste fâché, mais fuit le joueur).
+	if animal.bites_left <= 0:
+		animal.angry = 0.0
+		return false
+	var reach := float(info.get("reach", 0.8))
+	if distance > reach + 0.15:
+		var spot := here + away / maxf(distance, 0.01) * reach
+		_go(animal, spot, Species.BOUND, float(info.run) * 1.1, Species.WATCH, 0.3)
+		return true
+	animal.heading = atan2(toward.x, toward.y)
+	if animal.bite_wait <= 0.0 and observer_vulnerable:
+		_idle(animal, Species.BITE, 0.5)
+		animal.bite_wait = float(info.get("bite_every", 1.5))
+		animal.bites_left -= 1
+		attacked.emit(animal, family, int(info.get("bite", 1)), Vector3(toward.x, 0.0, toward.y))
+		return true
+	_idle(animal, Species.WATCH, maxf(animal.bite_wait, 0.3))
+	return true
+
+# Les vies remontent petit à petit (pas tout de suite après un coup).
+func _heal(animal: Animal, family: Family, seconds: float) -> void:
+	if animal.health < 0.0 or animal.dying > 0.0:
+		return
+	var most := float(family.info.get("health", 0.0))
+	if animal.health >= most or clock - animal.hurt_at < REGEN_AFTER:
+		return
+	animal.health = minf(animal.health + seconds / REGEN_EVERY, most)
+
+# La mort douce est finie : il quitte sa famille ; elle le retrouvera (un par jour de jeu), sauf s'il avait été posé en
+# Créatif.
+func _remove_defeated(animal: Animal, family: Family) -> void:
+	if not family.members.has(animal):
+		return
+	defeated.emit(animal, family)
+	remove_animal(animal, family)
+	if not family.placed and bool(family.info.get("returns", true)):
+		family.beaten += 1
+		family.return_day = int(world.get("day_count")) if world != null else day_number
+
+# Un battu revient : un adulte, sur son territoire, au plus un par jour de jeu.
+func _return_one(family: Family) -> void:
+	var day: int = int(world.get("day_count")) if world != null else day_number
+	if day <= family.return_day:
+		return
+	if family.return_day < 0:
+		# Battu aujourd'hui : il reviendra demain au plus tôt.
+		family.return_day = day
+		dirty = true
+		return
+	var info := family.info
+	var at := family.home
+	for attempt in range(6):
+		var tried := family.home + Vector2.from_angle(rng.randf() * TAU) * sqrt(rng.randf()) * family.radius * 0.6
+		if Species.spot_ok(terrain, tried, info):
+			at = tried
+			break
+	var animal := Animal.new()
+	animal.rank = family.members.size()
+	var sizes: Array = info.adult_size
+	animal.size = rng.randf_range(float(sizes[0]), float(sizes[1]))
+	animal.position = Vector3(at.x, _floor(at.x, at.y), at.y)
+	animal.heading = rng.randf() * TAU
+	animal.state = Species.REST
+	animal.time_left = rng.randf_range(1.0, 4.0)
+	animal.trust = first_trust(family, animal.rank)
+	if info.has("health"):
+		animal.health = float(info.health)
+	family.members.append(animal)
+	family.beaten -= 1
+	family.return_day = day
+	family.touched = true
+	dirty = true
+
+# --- 0.0.9.5 : célestes rassurés ---
+# Un des leurs tranquille près du joueur : sa famille (effet entier), son espèce (moitié), un autre céleste (quart).
+var _company_families: Dictionary = {}
+var _company_species: Dictionary = {}
+var _company_any := false
+
+func _update_company() -> void:
+	_company_families.clear()
+	_company_species.clear()
+	_company_any = false
+	if not observer_active:
+		return
+	for family: Family in near:
+		if int(family.info.kind) != Species.CELESTIAL:
+			continue
+		for animal: Animal in family.members:
+			if animal.accepted and animal.position.distance_to(observer) < COMPANY_DISTANCE:
+				_company_families[family] = true
+				_company_species[family.species] = true
+				_company_any = true
+				break
+
+func _company(family: Family) -> float:
+	if not _company_any or int(family.info.kind) != Species.CELESTIAL:
+		return 0.0
+	if _company_families.has(family):
+		return 1.0
+	return 0.5 if _company_species.has(family.species) else 0.25
+
+# Rassuré en ce moment : de sa force à rien, sur REASSURE_TIME secondes.
+static func _calm(animal: Animal) -> float:
+	return animal.calm_power * clampf(animal.calm_left / REASSURE_TIME, 0.0, 1.0) if animal.calm_left > 0.0 else 0.0
+
+# Un céleste vient de manger ce que le joueur lui a donné : ceux qui le voient (éveillés, à moins de REASSURE_REACH) ont
+# moins peur pendant un moment et un peu plus confiance.
+func _reassure(fed: Animal, fed_family: Family) -> void:
+	if int(fed_family.info.kind) != Species.CELESTIAL:
+		return
+	for family: Family in near:
+		if int(family.info.kind) != Species.CELESTIAL:
+			continue
+		var power := 1.0 if family == fed_family else (0.5 if family.species == fed_family.species else 0.25)
+		for other: Animal in family.members:
+			if other == fed or other.state == Species.SLEEP or other.dying > 0.0 or other.position.distance_to(fed.position) > REASSURE_REACH:
+				continue
+			other.trust = minf(other.trust + REASSURE_TRUST * power, 1.0)
+			if power >= _calm(other):
+				other.calm_power = power
+				other.calm_left = REASSURE_TIME
+			dirty = true
+
+# --- 0.0.9.5 (#150) : grimper aux arbres ---
+
+func _tree_standing(tree: Node3D) -> bool:
+	if not is_instance_valid(tree) or not tree.is_inside_tree():
+		return false
+	return not (world != null and world.has_method("_tree_is_lying") and world._tree_is_lying(tree))
+
+# Un tronc debout à moins de CLIMB_SEARCH, pas du côté du joueur : il y court (puis y grimpe, _arrive). Faux sinon.
+func _go_climb(animal: Animal, family: Family, away: Vector2) -> bool:
+	if _space == null or not animal.close or animal.airborne or animal.leaping or picks >= PICKS_PER_FRAME:
+		return false
+	picks += 1
+	var shape := SphereShape3D.new()
+	shape.radius = CLIMB_SEARCH
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = shape
+	query.transform = Transform3D(Basis.IDENTITY, animal.position + Vector3.UP)
+	query.collision_mask = 1
+	query.exclude = _exclude
+	var from := Vector2(animal.position.x, animal.position.z)
+	var me := Vector2(observer.x, observer.z)
+	var best: Node3D = null
+	var best_distance := INF
+	for found: Dictionary in _space.intersect_shape(query, 24):
+		var body: Variant = found.get("collider")
+		if not body is Node3D or not (body as Node).is_in_group("trees") or not _tree_standing(body):
+			continue
+		var at := Vector2((body as Node3D).global_position.x, (body as Node3D).global_position.z)
+		var distance := from.distance_to(at)
+		# Pas un arbre où il faudrait passer près du joueur.
+		if at.distance_to(me) < 1.5 or (at - from).dot(-away) > 0.0 and at.distance_to(me) < from.distance_to(me):
+			continue
+		if distance < best_distance:
+			best_distance = distance
+			best = body
+	if best == null:
+		return false
+	var trunk := Vector2(best.global_position.x, best.global_position.z)
+	var radius := _trunk_radius(best)
+	var side := (from - trunk).normalized() if from.distance_to(trunk) > 0.05 else Vector2.from_angle(rng.randf() * TAU)
+	var foot := trunk + side * (radius + 0.08)
+	# Il faut pouvoir y aller (perché, acculé : pas d'arbre).
+	if not _path_ok(animal.position, foot, family.info):
+		return false
+	animal.tree = best
+	animal.trunk = trunk
+	animal.climb_phase = 1
+	# Pas plus haut que la moitié de l'arbre environ (3 m pour un petit noisetier, 9,6 m pour un grand pommier).
+	animal.climb_top = minf(rng.randf_range(CLIMB_HEIGHT.x, CLIMB_HEIGHT.y), 0.45 * (2.4 + 1.3 * int(best.get_meta("size", 3))))
+	animal.climb_wait = rng.randf_range(CLIMB_WAIT.x, CLIMB_WAIT.y)
+	_go(animal, foot, Species.BOUND, float(family.info.flee), Species.WATCH, 0.2)
+	animal.fleeing = true
+	return true
+
+# Rayon du tronc (sa forme de collision : un cylindre ou une capsule), 0,2 m sinon.
+static func _trunk_radius(tree: Node3D) -> float:
+	for child in tree.get_children():
+		if child is CollisionShape3D:
+			var shape: Shape3D = (child as CollisionShape3D).shape
+			if shape is CylinderShape3D:
+				return (shape as CylinderShape3D).radius
+			if shape is CapsuleShape3D:
+				return (shape as CapsuleShape3D).radius
+	return 0.2
+
+# Accroché au tronc : monter (phase 1), attendre (0) que le joueur s'éloigne, redescendre (-1). L'arbre n'est plus
+# debout : il saute.
+func _climb_think(animal: Animal, family: Family, distance: float) -> void:
+	if not _tree_standing(animal.tree):
+		_jump_off(animal)
+		return
+	if animal.climb_phase == 0:
+		var calm := not observer_active or distance > float(family.info.calm_at) * 0.7
+		if calm and animal.climb_wait <= 0.0:
+			animal.climb_phase = -1
+
+func _climb_step(animal: Animal, family: Family, delta: float) -> void:
+	match animal.climb_phase:
+		1:
+			animal.position.y = minf(animal.position.y + CLIMB_SPEED * delta, animal.climb_base + animal.climb_top)
+			animal.hop += CLIMB_SPEED * delta
+			if animal.position.y >= animal.climb_base + animal.climb_top - 0.001:
+				animal.climb_phase = 0
+		0:
+			animal.climb_wait -= delta
+		-1:
+			animal.position.y -= CLIMB_SPEED * delta
+			animal.hop += CLIMB_SPEED * delta
+			if animal.position.y <= animal.climb_base:
+				animal.position.y = animal.climb_base
+				animal.tree = null
+				animal.climb_phase = 0
+				animal.heading += PI
+				_idle(animal, Species.WATCH, rng.randf_range(1.0, 2.0))
+				animal.startled = true
+
+# L'arbre est tombé (abattu) : il saute et retombe au sol, un peu à l'écart du tronc.
+func _jump_off(animal: Animal) -> void:
+	var out := Vector2(animal.position.x, animal.position.z) - animal.trunk
+	out = out.normalized() if out.length() > 0.01 else Vector2.from_angle(rng.randf() * TAU)
+	animal.position.x += out.x * 0.4
+	animal.position.z += out.y * 0.4
+	animal.tree = null
+	animal.climb_phase = 0
+	_idle(animal, Species.WATCH, 0.5)
+	animal.airborne = true
+	animal.fall = 1.5
+	animal.fell_from = animal.position.y
+	animal.startled = true
 
 # --- 0.0.9.3 : caractère ---
 
@@ -993,6 +1504,8 @@ func trust_score(animal: Animal, family: Family, item: String) -> float:
 		score += QUIET_WEIGHT
 	if observer_speed > RUSH_SPEED:
 		score -= RUSH_WEIGHT
+	# 0.0.9.5 : rassuré (il a vu un des siens nourri), un des leurs tranquille près du joueur.
+	score += CALM_WEIGHT * _calm(animal) + COMPANY_WEIGHT * _company(family)
 	return score
 
 func accepts(animal: Animal, family: Family) -> bool:
@@ -1058,6 +1571,8 @@ func _fed_by_player(animal: Animal, family: Family) -> void:
 	entry.nourris = int(entry.nourris) + 1
 	dirty = true
 	ate.emit(animal, family, true)
+	# 0.0.9.5 (demande de l'utilisateur) : les célestes qui voient la scène sont rassurés.
+	_reassure(animal, family)
 
 # --- 0.0.9.4 : ce qu'ils aiment, posé par terre par le joueur ---
 # Une fois toutes les FOOD_SCAN secondes, et seulement s'il y a des familles proches : les objets posés par le joueur
@@ -1150,7 +1665,8 @@ func _eat_ground_food(animal: Animal, family: Family) -> bool:
 # --- 0.0.9.3 : rencontres (joueur.json « animaux ») ---
 # Par espèce : premier_jour, premiere_heure (la première fois qu'on en a vu un), vus (animaux différents), approches,
 # nourris ; touches et caresses : prêts pour plus tard (à 0).
-const MEETING_COUNTS := ["vus", "approches", "nourris", "touches", "caresses"]
+# 0.0.9.5 : combattus (coups donnés), battus (animaux battus).
+const MEETING_COUNTS := ["vus", "approches", "nourris", "touches", "caresses", "combattus", "battus"]
 
 func meeting_entry(species: String) -> Dictionary:
 	if not meetings.has(species):
@@ -1218,6 +1734,8 @@ func place_animal(species: String, at: Vector3) -> bool:
 	animal.state = Species.WATCH
 	animal.time_left = rng.randf_range(1.0, 2.0)
 	animal.trust = first_trust(family, 0)
+	if info.has("health"):
+		animal.health = float(info.health)
 	family.members.append(animal)
 	families.append(family)
 	dirty = true
@@ -1228,7 +1746,7 @@ func place_animal(species: String, at: Vector3) -> bool:
 func remove_animal(animal: Animal, family: Family) -> void:
 	if not family.members.has(animal):
 		return
-	if animal.slot >= 0 and view != null:
+	if view != null:
 		view.release(animal)
 	family.members.erase(animal)
 	for index in range(family.members.size()):
@@ -1339,9 +1857,15 @@ func _water_depth(x: float, z: float, ground: float) -> float:
 # vie des animaux), nombre de membres (1) ; par membre : écart au centre en centimètres (2 + 2), cap (1), taille et
 # jeune (1) ; 0.0.9.3 (format 2) : confiance (1, 0 à 255), rencontré, vu, nourri (1 : bits 1, 2, 4). Une famille peut
 # n'avoir plus aucun membre (tous retirés en Créatif).
+# 0.0.9.5 (format 3) : le nombre de membres porte le bit 0x80 ; suivent les battus en attente de retour (1) et le jour
+# du dernier retour (4, -1 : aucun) ; par membre, un octet de plus : ses vies (0 à 254 : part de ses vies pleines ; 255 :
+# pleines, ou espèce sans vies).
 const RECORD_HEAD := 9
+const RECORD_HEAD_3 := 14
 const RECORD_MEMBER := 8
 const RECORD_MEMBER_1 := 6
+const RECORD_MEMBER_3 := 9
+const RECORD_FORMAT_3 := 0x80
 
 func _encode(family: Family) -> PackedByteArray:
 	var buffer := StreamPeerBuffer.new()
@@ -1349,7 +1873,10 @@ func _encode(family: Family) -> PackedByteArray:
 	buffer.put_u16(_home_check(family))
 	# Famille « loin » : le moment où on l'a quittée ; simulée en ce moment : maintenant.
 	buffer.put_u32(clampi(roundi(family.left_at if family.level == AWAY and family.left_at >= 0.0 else clock), 0, 0xFFFFFFFF))
-	buffer.put_u8(family.members.size())
+	buffer.put_u8(family.members.size() | RECORD_FORMAT_3)
+	buffer.put_u8(clampi(family.beaten, 0, 255))
+	buffer.put_32(family.return_day)
+	var most := float(family.info.get("health", 0.0))
 	for animal: Animal in family.members:
 		buffer.put_16(clampi(roundi((animal.position.x - family.home.x) * 100.0), -32000, 32000))
 		buffer.put_16(clampi(roundi((animal.position.z - family.home.y) * 100.0), -32000, 32000))
@@ -1357,6 +1884,7 @@ func _encode(family: Family) -> PackedByteArray:
 		buffer.put_u8(clampi(roundi((animal.size - 0.5) * 200.0), 0, 127) | (128 if animal.young else 0))
 		buffer.put_u8(clampi(roundi(animal.trust * 255.0), 0, 255))
 		buffer.put_u8((1 if animal.met else 0) | (2 if animal.seen else 0) | (4 if animal.fed else 0))
+		buffer.put_u8(255 if most <= 0.0 or animal.health < 0.0 or animal.health >= most else clampi(floori(animal.health / most * 254.0), 0, 254))
 	return buffer.data_array
 
 static func _home_check(family: Family) -> int:
@@ -1374,10 +1902,17 @@ func _decode(family: Family) -> Variant:
 		return null
 	buffer.get_u32()
 	var count := buffer.get_u8()
-	if count > 16:
-		return null
 	var member := RECORD_MEMBER
-	if buffer.get_size() != RECORD_HEAD + count * RECORD_MEMBER:
+	if count & RECORD_FORMAT_3:
+		count &= 0x7F
+		if count > 16 or buffer.get_size() != RECORD_HEAD_3 + count * RECORD_MEMBER_3:
+			return null
+		member = RECORD_MEMBER_3
+		family.beaten = buffer.get_u8()
+		family.return_day = buffer.get_32()
+	elif count > 16:
+		return null
+	elif buffer.get_size() != RECORD_HEAD + count * RECORD_MEMBER:
 		if count < 1 or buffer.get_size() != RECORD_HEAD + count * RECORD_MEMBER_1:
 			return null
 		member = RECORD_MEMBER_1
@@ -1388,12 +1923,15 @@ func _decode(family: Family) -> Variant:
 		var heading := buffer.get_u8() / 255.0 * TAU
 		var packed := buffer.get_u8()
 		var entry := {"young": packed >= 128, "size": 0.5 + (packed & 127) / 200.0, "at": Vector2(x, z), "heading": heading}
-		if member == RECORD_MEMBER:
+		if member != RECORD_MEMBER_1:
 			entry.trust = buffer.get_u8() / 255.0
 			var flags := buffer.get_u8()
 			entry.met = (flags & 1) != 0
 			entry.seen = (flags & 2) != 0
 			entry.fed = (flags & 4) != 0
+		if member == RECORD_MEMBER_3:
+			var health := buffer.get_u8()
+			entry.health = 1.0 if health == 255 else health / 254.0
 		result.append(entry)
 	return result
 
@@ -1457,7 +1995,7 @@ func from_data(data: Dictionary) -> void:
 		family.radius = PLACED_RADIUS
 		family.seed = int(entry.get("graine", 0))
 		family.id = record.decode_u16(0)
-		family.count = record.decode_u8(8)
+		family.count = record.decode_u8(8) & 0x7F
 		family.placed = true
 		family.touched = true
 		family.saved = record
@@ -1541,6 +2079,19 @@ func info_text() -> String:
 	var placed := placed_count()
 	if placed > 0:
 		parts.append("%d posés" % placed)
+	# 0.0.9.5 : fâchés autour du joueur, battus qui reviendront.
+	var angry := 0
+	for family: Family in near:
+		for animal: Animal in family.members:
+			if animal.angry > 0.0:
+				angry += 1
+	var beaten := 0
+	for family: Family in families:
+		beaten += family.beaten
+	if angry > 0:
+		parts.append("%d fâché%s" % [angry, "s" if angry > 1 else ""])
+	if beaten > 0:
+		parts.append("%d battu%s qui reviendr%s" % [beaten, "s" if beaten > 1 else "", "ont" if beaten > 1 else "a"])
 	var here := Vector2(observer.x, observer.z)
 	var closest := nearest_family(here)
 	var where := ""
@@ -1558,6 +2109,8 @@ func animal_on_ray(from: Vector3, direction: Vector3, reach: float) -> Dictionar
 		if Vector2(from.x, from.z).distance_to(family.home) > family.radius + reach + 16.0:
 			continue
 		for animal: Animal in family.members:
+			if animal.dying > 0.0:
+				continue
 			var radius: float = float(family.info.height) * animal.size * 0.5
 			var offset := animal.position + Vector3.UP * radius - from
 			var along := offset.dot(direction)
@@ -1567,3 +2120,10 @@ func animal_on_ray(from: Vector3, direction: Vector3, reach: float) -> Dictionar
 				best_along = along
 				best = {"animal": animal, "family": family, "distance": along, "name": str(family.info.young_name if animal.young else family.info.name)}
 	return best
+
+# 0.0.9.5 : l'animal touché par un objet qui file de « from » à « to » (l'épieu lancé), le premier sur le chemin ; {}.
+func animal_on_segment(from: Vector3, to: Vector3) -> Dictionary:
+	var length := from.distance_to(to)
+	if length < 0.0001:
+		return {}
+	return animal_on_ray(from, (to - from) / length, length)

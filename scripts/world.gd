@@ -7182,6 +7182,8 @@ func hurt(points: int, cause: String = "", push: Vector3 = Vector3.ZERO) -> int:
 	if not survival() or points <= 0:
 		return 0
 	var lost := health.damage(points)
+	if lost > 0:
+		last_hurt_cause = cause
 	if lost > 0 and is_instance_valid(player):
 		play_sound("piqure" if cause == "ortie" else "mal", player.global_position, -4.0 if cause == "ortie" else -2.0)
 		var distance := safe_knock(player.global_position, push)
@@ -7223,7 +7225,24 @@ var death_items := "drop"
 var death_open := false
 var death_layer: CanvasLayer
 var death_note: Label
+var death_cause: Label
 var death_button: Button
+
+# 0.0.9.5 : la phrase sous « À bout de forces… », selon le dernier mal reçu (world.hurt « cause » ; un animal : son
+# espèce). Rien de gore.
+const DEATH_MESSAGES := {
+	"chute": "Une chute de trop haut.",
+	"arbre": "Un arbre vous est tombé dessus.",
+	"ortie": "Trop d'orties.",
+	"sphere": "Une sphère vous a roulé dessus.",
+}
+
+static func death_message(cause: String) -> String:
+	if DEATH_MESSAGES.has(cause):
+		return str(DEATH_MESSAGES[cause])
+	if AnimalSpecies.SPECIES.has(cause):
+		return "Mordu par %s." % ("un " + str(AnimalSpecies.SPECIES[cause].name).to_lower())
+	return ""
 const DEATH_SPREAD := Vector2(0.2, 1.2)
 
 func _out_of_strength() -> void:
@@ -7285,6 +7304,13 @@ func _show_death_screen(dropped: int) -> void:
 		title.add_theme_font_size_override("font_size", roundi(34 * text_scale))
 		title.add_theme_color_override("font_color", Color(1.0, 0.86, 0.82))
 		box.add_child(title)
+		# 0.0.9.5 : ce qui l'a mis à bout de forces.
+		death_cause = Label.new()
+		death_cause.name = "Cause"
+		death_cause.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		death_cause.add_theme_font_size_override("font_size", roundi(19 * text_scale))
+		death_cause.add_theme_color_override("font_color", Color(1.0, 0.93, 0.88))
+		box.add_child(death_cause)
 		death_note = Label.new()
 		death_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		death_note.add_theme_font_size_override("font_size", roundi(17 * text_scale))
@@ -7296,6 +7322,8 @@ func _show_death_screen(dropped: int) -> void:
 		death_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		death_button.pressed.connect(respawn)
 		box.add_child(death_button)
+	death_cause.text = death_message(last_hurt_cause)
+	death_cause.visible = not death_cause.text.is_empty()
 	if death_items == "keep":
 		death_note.text = "Vous gardez vos objets."
 	elif dropped > 0:
@@ -8573,6 +8601,8 @@ func _create_animals() -> void:
 	animals = Animals.new()
 	animals.setup(self, terrain, terrain_seed, animal_versions, is_compat())
 	animals.ate.connect(_on_animal_ate)
+	animals.attacked.connect(_on_animal_attacked)
+	animals.defeated.connect(_on_animal_defeated)
 	animals.catch_up = catch_up_time
 	add_child(animals)
 	var problem: String = animals.load_from(save_folder)
@@ -8594,18 +8624,154 @@ const EAT_SOUND_REACH := 9.0
 const EAT_SOUND_EVERY := 0.5
 var _eat_sound_at := -10.0
 
-func _on_animal_ate(animal, _family, given: bool) -> void:
+func _on_animal_ate(animal, family, given: bool) -> void:
 	if not is_instance_valid(player) or animal.position.distance_to(player.global_position) > EAT_SOUND_REACH:
 		return
 	var now := Time.get_ticks_msec() / 1000.0
 	var at: Vector3 = animal.position + Vector3.UP * 0.12
-	if given:
-		play_sound("ecureuil_content", at, -6.0)
+	# 0.0.9.5 : chacun son son : l'écureuil grignote, le renard renifle puis croque la pomme qu'on lui donne, la sphère
+	# tinte de contentement.
+	var sounds_of: Dictionary = ANIMAL_SOUNDS.get(family.species, ANIMAL_SOUNDS.ecureuil)
+	if given and not str(sounds_of.content).is_empty():
+		play_sound(str(sounds_of.content), at, -6.0)
 	if now - _eat_sound_at < EAT_SOUND_EVERY:
 		return
 	_eat_sound_at = now
-	play_sound("grignoter", at, -8.0, 0.25 if given else 0.0)
-	play_sound("grignoter", at, -10.0, 1.4)
+	var eat := str(sounds_of.mange_donne if given else sounds_of.mange)
+	if eat.is_empty():
+		return
+	play_sound(eat, at, -8.0, 0.25 if given else 0.0)
+	play_sound(eat, at, -10.0, 1.4)
+
+# 0.0.9.5 : sons des animaux (game_sounds.gd ; fabriqués par le jeu s'il n'y a pas d'enregistrement).
+const ANIMAL_SOUNDS := {
+	"ecureuil": {"content": "ecureuil_content", "mange": "grignoter", "mange_donne": "grignoter", "coup": "coup_animal", "cri": "", "riposte": ""},
+	"renard": {"content": "renard_content", "mange": "renifler", "mange_donne": "croquer", "coup": "coup_animal", "cri": "renard_glapit", "riposte": "morsure"},
+	"sphere": {"content": "sphere_content", "mange": "", "mange_donne": "croquer", "coup": "sphere_choc", "cri": "", "riposte": "sphere_choc"},
+}
+
+# --- 0.0.9.5 : combat ---
+# Coup du joueur sur l'animal visé : mains 5, gourdin et épieu 10, épieu durci au feu 15 (lancé : pareil). Un céleste ne
+# se frappe pas : rien ne se passe (Brioche céleste viendra en 0.0.9.8). Le coup part au moment de l'impact du geste.
+const DAMAGE_HANDS := 5
+const DAMAGE_WEAPON := 10
+const DAMAGE_HARD_SPEAR := 15
+# Morts du joueur : sa cause (dernier mal reçu), écrite sous « À bout de forces… ».
+var last_hurt_cause := ""
+
+static func strike_damage(item: Dictionary) -> int:
+	match str(item.get("objet", "")):
+		"epieu":
+			return DAMAGE_HARD_SPEAR if int(item.get("durci", 0)) == 1 else DAMAGE_WEAPON
+		"gourdin":
+			return DAMAGE_WEAPON
+	return DAMAGE_HANDS
+
+# Un animal est-il visé, à portée de coup (le clic gauche le frappe au lieu de creuser) ?
+func animal_in_reach() -> bool:
+	return animals != null and is_instance_valid(player) and not aimed_animal(player.get_target()).is_empty()
+
+# Le coup part : l'animal visé à l'impact (delay s plus tard) est frappé avec ce qu'on tient à ce moment-là.
+func strike_animal_later(delay: float) -> void:
+	if delay <= 0.0:
+		_strike_aimed_animal()
+	else:
+		get_tree().create_timer(delay).timeout.connect(_strike_aimed_animal)
+
+func _strike_aimed_animal() -> void:
+	if animals == null or not is_instance_valid(player) or death_open:
+		return
+	var seen := aimed_animal(player.get_target())
+	if seen.is_empty():
+		return
+	hit_animal(seen.animal, seen.family, strike_damage(inventory.held()), player.global_position)
+
+# Les dégâts arrivent sur l'animal : un son (rien pour un céleste : on ne le frappe pas), son nom et ce qu'il lui reste.
+func hit_animal(animal, family, damage: int, from: Vector3) -> String:
+	var result: String = animals.strike(animal, family, damage, from)
+	if result.is_empty() or result == "celeste":
+		return result
+	var at: Vector3 = animal.position + Vector3.UP * float(family.info.height) * 0.5
+	var sounds_of: Dictionary = ANIMAL_SOUNDS.get(family.species, ANIMAL_SOUNDS.ecureuil)
+	play_sound(str(sounds_of.coup), at, -3.0)
+	if not str(sounds_of.cri).is_empty():
+		play_sound(str(sounds_of.cri), at, -5.0, 0.08)
+	if result == "abattu":
+		show_choice("%s battue" % str(family.info.name) if family.species == "sphere" else "%s battu" % str(family.info.name))
+	elif result == "fuit":
+		show_choice("%s, à bout de forces, s'enfuit à son terrier" % str(family.info.name))
+	else:
+		show_choice("%s : %d / %d" % [str(family.info.name), ceili(animal.health), int(family.info.health)])
+	return result
+
+# Un animal fâché nous touche (la sphère nous roule dessus) : en Survie seulement (world.hurt), un petit recul.
+func _on_animal_attacked(animal, family, damage: int, push: Vector3) -> void:
+	if not is_instance_valid(player):
+		return
+	var flat := Vector3(push.x, 0.0, push.z)
+	var lost := hurt(damage, family.species, flat.normalized() * 0.7 if flat.length() > 0.001 else Vector3.ZERO)
+	var riposte := str(ANIMAL_SOUNDS.get(family.species, ANIMAL_SOUNDS.ecureuil).riposte)
+	if lost > 0 and not riposte.is_empty():
+		play_sound(riposte, animal.position + Vector3.UP * 0.3, -2.0)
+
+# Fin de la mort douce : de petites lueurs de sa couleur (la sphère s'éteint), un doux son.
+func _on_animal_defeated(animal, family) -> void:
+	var size: float = float(family.info.height) * animal.size
+	var at: Vector3 = animal.position + Vector3.UP * size * 0.5
+	var tint: Color = AnimalSpecies.sphere_color(family.seed, animal.rank) if family.species == "sphere" else Color(0.95, 0.93, 0.85)
+	_glimmers(at, tint, size)
+	play_sound("sphere_eclate" if family.species == "sphere" else "objet_prendre", at, -4.0)
+
+func _glimmers(at: Vector3, tint: Color, size: float) -> void:
+	var motes := CPUParticles3D.new()
+	motes.name = "Lueurs"
+	motes.one_shot = true
+	motes.amount = 24
+	motes.lifetime = 1.4
+	motes.explosiveness = 0.9
+	motes.direction = Vector3.UP
+	motes.spread = 180.0
+	motes.initial_velocity_min = 0.3
+	motes.initial_velocity_max = 1.1
+	motes.gravity = Vector3(0.0, 0.35, 0.0)
+	motes.damping_min = 0.6
+	motes.damping_max = 1.2
+	motes.scale_amount_min = 0.03
+	motes.scale_amount_max = 0.07
+	motes.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	motes.emission_sphere_radius = size * 0.4
+	var fade := Gradient.new()
+	fade.set_color(0, Color(tint, 1.0))
+	fade.set_color(1, Color(tint, 0.0))
+	motes.color_ramp = fade
+	var dot := SphereMesh.new()
+	dot.radius = 0.5
+	dot.height = 1.0
+	dot.radial_segments = 6
+	dot.rings = 3
+	var look := StandardMaterial3D.new()
+	look.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	look.vertex_color_use_as_albedo = true
+	look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	look.emission_enabled = true
+	look.emission = tint
+	dot.material = look
+	motes.mesh = dot
+	add_child(motes)
+	motes.global_position = at
+	motes.emitting = true
+	get_tree().create_timer(2.0).timeout.connect(motes.queue_free)
+
+# L'épieu lancé file de « from » à « to » : touche-t-il un animal ? Le coup part (mêmes dégâts qu'en main) et l'épieu
+# tombe là ; rend l'endroit (INF : rien touché). Un céleste : l'épieu le frôle (rien ne se passe, il continue).
+func spear_hits_animal(from: Vector3, to: Vector3, spear: Dictionary) -> Vector3:
+	if animals == null:
+		return Vector3.INF
+	var seen: Dictionary = animals.animal_on_segment(from, to)
+	if seen.is_empty() or not Animals.can_be_struck(seen.family):
+		return Vector3.INF
+	hit_animal(seen.animal, seen.family, strike_damage(spear), from)
+	return from + (to - from).normalized() * float(seen.distance)
 
 # --- 0.0.9.3 (#324 suite) : réglages, caractère, Créatif ---
 const AnimalView = preload("res://scripts/animal_view.gd")
@@ -10967,6 +11133,8 @@ func throw_spear(power: float) -> bool:
 	flight.name = "EpieuLance"
 	add_child(flight)
 	flight.launch(spear, start, forward * speed + player.velocity * 0.5, [player.get_rid()])
+	# 0.0.9.5 : il peut toucher un animal en chemin.
+	flight.animal_check = spear_hits_animal
 	flight.landed.connect(spear_landed)
 	flying_spears.append(flight)
 	if is_instance_valid(player.hand_view):

@@ -2997,52 +2997,62 @@ func _forest_trees(area: Vector2i, placed: Array) -> Array:
 	var low := Vector2(area) * ZONE_METERS
 	for kx in range(ceili(low.x / FOREST_STEP), ceili((low.x + ZONE_METERS) / FOREST_STEP)):
 		for kz in range(ceili(low.y / FOREST_STEP), ceili((low.y + ZONE_METERS) / FOREST_STEP)):
-			var rng := RandomNumberGenerator.new()
-			rng.seed = hash([_seed, kx, kz, "foret"])
-			var at := Vector2(kx, kz) * FOREST_STEP + Vector2(rng.randf_range(-2.0, 2.0), rng.randf_range(-2.0, 2.0))
-			var found := forest_at(at)
-			if found.is_empty():
+			var entry := forest_spot(kx, kz)
+			if entry.is_empty():
 				continue
-			var forest: Dictionary = found.forest
-			var depth: float = found.depth
-			var lone := false
-			var in_clearing := false
-			for clearing in forest.clearings:
-				var distance: float = at.distance_to(clearing.center)
-				if distance < clearing.radius:
-					in_clearing = true
-					lone = lone or (clearing.lone and distance < FOREST_STEP * 0.5)
-			if in_clearing and not lone:
-				continue
-			# Serrés au cœur, plus rares vers la lisière ; verger sauvage : clairsemé partout.
-			var keep := lerpf(0.4, 0.92, smoothstep(0.0, 0.35, depth))
-			if forest.kind == FOREST_ORCHARD:
-				keep = lerpf(0.25, 0.5, smoothstep(0.0, 0.35, depth))
-			if rng.randf() > keep:
-				continue
-			var edge := depth < 0.22
-			var kind := PINE
-			if forest.kind == FOREST_BROADLEAF:
-				var roll := rng.randf()
-				if edge:
-					kind = 1 if roll < 0.4 else (0 if roll < 0.7 else LINDEN)
-				else:
-					kind = LINDEN if roll < 0.75 else 1
-			if forest.kind == FOREST_ORCHARD:
-				kind = 0 if rng.randf() < 0.55 else 1
-			var size := _pick_size(FOREST_EDGE_SIZES if edge else FOREST_CORE_SIZES, [_seed, kx, kz, "taille foret"])
-			if forest.kind == FOREST_ORCHARD:
-				size = _pick_size(ORCHARD_SIZES, [_seed, kx, kz, "taille verger"])
-			if lone:
-				size = 5
-			var entry := {"id": "f%d_%d" % [kx, kz], "x": at.x, "z": at.y, "espece": kind, "variante": 0, "rotation": rng.randf_range(0.0, 360.0), "taille": rng.randf_range(0.95, 1.05), "classe": size, "foret": forest.index}
-			# 0.0.6.16 (version 27) : lianes sur environ un tiers des tilleuls du cœur des forêts de feuillus.
-			if _plants_on and kind == LINDEN and forest.kind == FOREST_BROADLEAF and depth >= 0.22 and absi(hash([_seed, kx, kz, "liane"])) % 100 < 35:
-				entry.liane = true
-			if _tree_spot_ok(at, others, PINE_SLOPE if kind == PINE else TREE_SLOPE, 4.0):
+			var at := Vector2(entry.x, entry.z)
+			if _tree_spot_ok(at, others, PINE_SLOPE if entry.espece == PINE else TREE_SLOPE, 4.0):
 				result.append(entry)
 				others.append(entry)
 	return result
+
+# L'arbre de forêt prévu au point (kx, kz) de la grille, avant la dernière vérification (eau, pente, voisins :
+# _tree_spot_ok) ; {} s'il n'y en a pas. 0.0.9.5 : sorti de _forest_trees, sans rien changer à l'ordre des tirages
+# (mêmes arbres) : les écureuils s'en servent pour trouver les noisetiers (animal_species.gd).
+func forest_spot(kx: int, kz: int) -> Dictionary:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([_seed, kx, kz, "foret"])
+	var at := Vector2(kx, kz) * FOREST_STEP + Vector2(rng.randf_range(-2.0, 2.0), rng.randf_range(-2.0, 2.0))
+	var found := forest_at(at)
+	if found.is_empty():
+		return {}
+	var forest: Dictionary = found.forest
+	var depth: float = found.depth
+	var lone := false
+	var in_clearing := false
+	for clearing in forest.clearings:
+		var distance: float = at.distance_to(clearing.center)
+		if distance < clearing.radius:
+			in_clearing = true
+			lone = lone or (clearing.lone and distance < FOREST_STEP * 0.5)
+	if in_clearing and not lone:
+		return {}
+	# Serrés au cœur, plus rares vers la lisière ; verger sauvage : clairsemé partout.
+	var keep := lerpf(0.4, 0.92, smoothstep(0.0, 0.35, depth))
+	if forest.kind == FOREST_ORCHARD:
+		keep = lerpf(0.25, 0.5, smoothstep(0.0, 0.35, depth))
+	if rng.randf() > keep:
+		return {}
+	var edge := depth < 0.22
+	var kind := PINE
+	if forest.kind == FOREST_BROADLEAF:
+		var roll := rng.randf()
+		if edge:
+			kind = 1 if roll < 0.4 else (0 if roll < 0.7 else LINDEN)
+		else:
+			kind = LINDEN if roll < 0.75 else 1
+	if forest.kind == FOREST_ORCHARD:
+		kind = 0 if rng.randf() < 0.55 else 1
+	var size := _pick_size(FOREST_EDGE_SIZES if edge else FOREST_CORE_SIZES, [_seed, kx, kz, "taille foret"])
+	if forest.kind == FOREST_ORCHARD:
+		size = _pick_size(ORCHARD_SIZES, [_seed, kx, kz, "taille verger"])
+	if lone:
+		size = 5
+	var entry := {"id": "f%d_%d" % [kx, kz], "x": at.x, "z": at.y, "espece": kind, "variante": 0, "rotation": rng.randf_range(0.0, 360.0), "taille": rng.randf_range(0.95, 1.05), "classe": size, "foret": forest.index}
+	# 0.0.6.16 (version 27) : lianes sur environ un tiers des tilleuls du cœur des forêts de feuillus.
+	if _plants_on and kind == LINDEN and forest.kind == FOREST_BROADLEAF and depth >= 0.22 and absi(hash([_seed, kx, kz, "liane"])) % 100 < 35:
+		entry.liane = true
+	return entry
 
 # 0.0.6.15 (version 26) : sol d'aiguilles sous les pinèdes (un peu en dedans de la lisière), gardé par colonne.
 var _needle_floor_on := false
