@@ -386,8 +386,19 @@ var category := 0
 # 0.0.7.18 : après les onglets d'objets (Bois compris), toujours le dernier.
 # 0.0.8.15 (demande de l'utilisateur : l'onglet Plantes montrait la grille) : la grille vient après tous les onglets
 # d'objets (avant : 5 écrit à la main, devenu faux quand l'onglet Plantes est arrivé en 0.0.8.4).
-static var INVENTORY_TAB: int = Inventory.CATEGORIES.size()
+# 0.0.9.3 (#324) : onglet Animaux (après les onglets d'objets, avant Inventaire) : les portraits des animaux ; un clic sur
+# l'un d'eux le choisit (animal_chosen), puis clic droit sur le sol pour le poser (world.gd).
+static var ANIMALS_TAB: int = Inventory.CATEGORIES.size()
+static var INVENTORY_TAB: int = Inventory.CATEGORIES.size() + 1
 const CATALOG_ROWS := 2
+const AnimalSpecies = preload("res://scripts/animal_species.gd")
+signal animal_chosen(species: String)
+var animal_row: HBoxContainer
+var animal_buttons: Dictionary = {}
+
+static func animal_portrait(species: String) -> Texture2D:
+	var path := str(AnimalSpecies.SPECIES.get(species, {}).get("portrait", ""))
+	return load(path) if not path.is_empty() and ResourceLoader.exists(path) else null
 
 # 0.0.8.14 : images de la main (barre du bas à droite, Survie), à la couleur de peau du personnage.
 var hand_pictures: Array[TextureRect] = []
@@ -579,15 +590,24 @@ func _build_screen() -> void:
 	var group := ButtonGroup.new()
 	var tab_px := roundi(side * 0.72)
 	# 0.0.7.5 : onglets Matériaux naturels, Cailloux, Fruits, Outils, puis, tout à droite, Inventaire (la grille).
-	for index in range(Inventory.CATEGORIES.size() + 1):
-		if index == Inventory.CATEGORIES.size():
+	# 0.0.9.3 : puis Animaux (le portrait de l'écureuil), avant Inventaire.
+	for index in range(INVENTORY_TAB + 1):
+		if index == INVENTORY_TAB:
 			var push := Control.new()
 			push.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			tabs.add_child(push)
 		var tab := Button.new()
-		var id: String = Inventory.CATEGORIES[index].id if index < Inventory.CATEGORIES.size() else "inventory"
-		tab.icon = ItemIcons.tab(id, tab_px)
-		tab.tooltip_text = Inventory.CATEGORIES[index].nom if index < Inventory.CATEGORIES.size() else "Inventaire"
+		if index == ANIMALS_TAB:
+			# Le portrait (256 points) réduit à la taille des autres onglets par le bouton lui-même.
+			tab.icon = animal_portrait(AnimalSpecies.names()[0])
+			tab.expand_icon = true
+			tab.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+			tab.custom_minimum_size = Vector2.ONE * (tab_px + 10)
+			tab.tooltip_text = "Animaux"
+		else:
+			var id: String = Inventory.CATEGORIES[index].id if index < Inventory.CATEGORIES.size() else "inventory"
+			tab.icon = ItemIcons.tab(id, tab_px)
+			tab.tooltip_text = Inventory.CATEGORIES[index].nom if index < Inventory.CATEGORIES.size() else "Inventaire"
 		tab.toggle_mode = true
 		tab.button_group = group
 		tab.focus_mode = Control.FOCUS_NONE
@@ -619,6 +639,29 @@ func _build_screen() -> void:
 		slot.more_clicked.connect(_toggle_more.bind(slot))
 		catalog.add_child(slot)
 		catalog_slots.append(slot)
+	# 0.0.9.3 : les portraits des animaux (onglet Animaux) : l'image, le nom au survol.
+	animal_row = HBoxContainer.new()
+	animal_row.name = "Animaux"
+	animal_row.add_theme_constant_override("separation", GAP + 4)
+	scroll_body.add_child(animal_row)
+	for species: String in AnimalSpecies.names():
+		var button := TextureButton.new()
+		button.name = species
+		button.texture_normal = animal_portrait(species)
+		button.ignore_texture_size = true
+		button.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
+		button.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		button.custom_minimum_size = Vector2.ONE * roundi(side * 1.5)
+		button.tooltip_text = str(AnimalSpecies.SPECIES[species].name)
+		button.focus_mode = Control.FOCUS_NONE
+		button.mouse_entered.connect(func(): button.modulate = Color(1.15, 1.15, 1.15))
+		button.mouse_exited.connect(func(): button.modulate = Color.WHITE)
+		button.pressed.connect(func():
+			sounded.emit("objet_prendre")
+			animal_chosen.emit(species))
+		animal_row.add_child(button)
+		animal_buttons[species] = button
+	animal_row.visible = false
 	var separator := HSeparator.new()
 	separator.add_theme_constant_override("separation", 6)
 	creative_box.add_child(separator)
@@ -1009,7 +1052,8 @@ func refresh() -> void:
 	hud_gap.visible = not creative
 	# 0.0.7.5 : en Créatif, la grille seulement dans l'onglet Inventaire ; sinon les objets de l'onglet et la barre.
 	grid_box.visible = creative and category == INVENTORY_TAB
-	catalog.visible = category != INVENTORY_TAB
+	catalog.visible = category < ANIMALS_TAB
+	animal_row.visible = creative and category == ANIMALS_TAB
 	panel_gap.visible = creative
 	creative_box.visible = creative
 	creative_bar.visible = creative
@@ -1078,7 +1122,7 @@ func show_category(index: int) -> void:
 	_close_more()
 	category = clampi(index, 0, INVENTORY_TAB)
 	tab_buttons[category].set_pressed_no_signal(true)
-	var objects: Array = Inventory.CATEGORIES[category].objets if category < INVENTORY_TAB else []
+	var objects: Array = Inventory.CATEGORIES[category].objets if category < ANIMALS_TAB else []
 	for slot_index in range(catalog_slots.size()):
 		var slot: Slot = catalog_slots[slot_index]
 		slot.visible = slot_index < objects.size()
@@ -1365,7 +1409,7 @@ func _slot_for(place: Array) -> Slot:
 	return slots.get(place[1])
 
 func _on_catalog(button: int, index: int) -> void:
-	if category >= INVENTORY_TAB:
+	if category >= ANIMALS_TAB:
 		return
 	var objects: Array = Inventory.CATEGORIES[category].objets
 	if index >= objects.size():

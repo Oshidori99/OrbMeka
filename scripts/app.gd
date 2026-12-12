@@ -1188,6 +1188,8 @@ func open_world(id: String, prepared: RefCounted = null, behind_loading := false
 	active_world.set_coordinates_visible(settings.values.show_coords == "on")
 	active_world.set_map_options(settings.values)
 	active_world.set_light_options(settings.values)
+	# 0.0.9.3 (#324) : simulation des animaux, apparition, animation (Paramètres → Vidéo → Animaux).
+	active_world.set_animal_options(settings.values)
 	active_world.player.crouch_toggle = settings.control_options.crouch_mode == "toggle"
 	active_world.player.run_mode = settings.control_options.run_mode
 	active_world.player.fly_stop_on_ground = settings.control_options.get("fly_mode", "ground") == "ground"

@@ -1,7 +1,35 @@
-# OrbMeka™ — prototype 0.0.9.2
+# OrbMeka™ — prototype 0.0.9.3
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
 
+## 0.0.9.3 — Caractère des animaux
+Publiée. Génération inchangée (version 34), menus version 19. Issue #324 (animaux : la base, suite ; elle reste ouverte).
+- **Caractère** : chaque écureuil a sa **confiance** (de départ 0,15 ± 0,1, tirée de sa graine, puis enregistrée) et
+  son **humeur** (change au fil du jour et d'un jour à l'autre, différente pour chacun, jamais enregistrée). Il accepte le
+  joueur si confiance + humeur + ce qu'il tient (noisette : +0,35) + accroupi (+0,1) − joueur qui lui fonce dessus (−0,15)
+  atteint 0,6. La première rencontre compte (accroupi ou noisette en main : +0,15 ; en courant : −0,1).
+- **Ce qu'ils aiment** : noisettes (entières ou décortiquées) ; pas de glands pour l'instant. Noisette en main, un écureuil
+  qui accepte le joueur vient attendre tout près ; **clic droit** en le visant : il la prend et la mange (confiance +0,15
+  la première fois, +0,08 ensuite). Un écureuil méfiant refuse et s'en va.
+- **Créatif → onglet Animaux** (portrait de l'écureuil fait dans Blender par script : sources_blender/animaux/portraits.py,
+  cadre rond façon orbe, assets/ui/animaux/ecureuil.png) : choisir le portrait (il s'affiche au-dessus de la barre), puis
+  **clic droit** sur le sol pour poser un écureuil, **clic gauche** sur un animal pour le retirer (petit nuage ; ce n'est
+  pas une attaque). Changer de case de la barre range le portrait. Posés et retirés sont enregistrés (200 posés au plus).
+- **Paramètres → Vidéo → Animaux** : Simulation proche (0 à 12 zones ; Web 6) et Simulation lointaine (+0 à +10 ; Web +4),
+  barres à deux poignées ; Animation des animaux Peu / Équilibré / Beaucoup (8 / 16 / 24 animés ; Web 6 / 12 / 16).
+  Mode développeur seulement : la poignée du début et la Distance d'apparition (3 à 20 zones ; Web 10) : une famille
+  jamais vue n'apparaît pas sous le nez du joueur (à l'ouverture d'un monde ou après un saut d'orbe : partout).
+- **Rencontres** (joueur.json, « animaux ») : par espèce, premier jour et heure, vus, approchés, nourris ; touchés et
+  caressés déjà là (à 0) pour plus tard. Viser un animal montre son portrait.
+- **Sauvegarde** : animaux.bin format 2 (2 octets de plus par animal : confiance, rencontré, vu, nourri) ; le format 1
+  (0.0.9.2) se relit toujours.
+- Tests réussis en local : animaux (110 vérifications, dont 31 nouvelles : caractère, nourrir, Créatif, réglages,
+  rencontres, distance d'apparition, sauvegarde format 2), inventory, inventory_more, interface_info, attributes, sliders,
+  quality, display_settings, settings_files, pause_settings, hands_eat, carnet, world_save, game_mode, breaking, armes,
+  menu, modeles_gardes, web_save et d'autres tests des menus et des réglages ; juridiques.
+- À tester : Créatif → onglet Animaux, poser des écureuils (clic droit) et en retirer (clic gauche) ; Survie, noisette en
+  main, s'accroupir près d'un écureuil : il vient ; clic droit en le visant ; Paramètres → Vidéo → Animaux (les barres) ;
+  aspect du portrait (onglet, au-dessus de la barre, en visant un animal).
 ## 0.0.9.2 — Écureuils et monde vivant
 Publiée. Génération inchangée (version 34). Issues #324 (animaux : la base ; elle reste ouverte pour la suite) et #159
 (monde vivant : simulation par niveaux), faites ensemble à la demande de l'utilisateur.

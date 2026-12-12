@@ -164,8 +164,8 @@ L'utilisateur peut lancer Claude Code dans le cloud depuis son téléphone, sur 
 - **Optimisation** : chantier fini (0.0.8.90 à 0.0.8.99). Pour la passe de fin de 0.0.9 : outil `.\tools\mesurer.ps1`
   (`-Carte 1` = Radeon 610M, le « PC bon marché » ; résultats dans docs/mesures/) et tableau docs/idees/optimisation.md
   (idées restantes et non retenues comprises).
-- **0.0.9 — Animaux** : 0.0.9.2 publiée (#324 la base et #159 monde vivant, faits ensemble : écureuils) ; suivante :
-  0.0.9.3 (#324 suite : caractère, onglet Animaux du Créatif, réglages Vidéo), avec Opus.
+- **0.0.9 — Animaux** : 0.0.9.3 publiée (#324 suite : caractère, onglet Animaux du Créatif, réglages Vidéo) ; suivante :
+  0.0.9.4 (animaux du sol et combat : #150 écureuils qui grimpent, #330 renard, #326 rats démons et piranhas, #59 sphères), avec Opus.
   Plan et décisions dans docs/idees/0.0.9-animaux.md (versions, réglages, combat, nombre d'animaux,
   Brioche, modèles Blender, points ouverts) ; issues de la milestone, commentaires du 12.12 ; ne pas coder avant « vas-y ».
 - **0.1.1 — Paramètres 3** : plan validé dans docs/idees/0.1.1-aide-et-info.md, issues #285 à #289 ; ne pas coder avant « vas-y ».

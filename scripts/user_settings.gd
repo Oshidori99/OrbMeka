@@ -90,10 +90,27 @@ const SPECS := {
 	"resolution_3d": {"label": "Résolution 3D", "unit": "%", "default": 100.0, "min": 50.0, "max": 100.0, "step": 5.0},
 	# 0.0.8.96 (demande de l'utilisateur) : tout au bout, « ∞ » = sans limite (UNLIMITED_FPS, Engine.max_fps = 0).
 	"max_fps": {"label": "Images par seconde au plus", "unit": "images par seconde", "default": 60.0, "min": 30.0, "max": 250.0, "step": 10.0},
+	# 0.0.9.3 (#324, décisions du 12.12) : animaux, en zones de 8 m. Simulation proche (chaque image) et lointaine (une fois
+	# par seconde, comptée après la fin de la proche) : barres à deux poignées (RANGES) ; les poignées « début » et la
+	# distance d'apparition : mode développeur seulement (ailleurs : 0 et les défauts).
+	"animals_near_min": {"label": "Simulation proche, début", "unit": "zones de 8 m", "default": 0.0, "min": 0.0, "max": 24.0, "step": 1.0},
+	"animals_near": {"label": "Simulation proche", "unit": "zones de 8 m", "default": 12.0, "min": 0.0, "max": 24.0, "step": 1.0},
+	"animals_far_min": {"label": "Simulation lointaine, début", "unit": "zones de 8 m en plus", "default": 0.0, "min": 0.0, "max": 24.0, "step": 1.0, "plus": true},
+	"animals_far": {"label": "Simulation lointaine", "unit": "zones de 8 m en plus", "default": 10.0, "min": 0.0, "max": 24.0, "step": 1.0, "plus": true},
+	"animals_spawn_min": {"label": "Distance d'apparition, début", "unit": "zones de 8 m", "default": 3.0, "min": 0.0, "max": 40.0, "step": 1.0},
+	"animals_spawn_max": {"label": "Distance d'apparition", "unit": "zones de 8 m", "default": 20.0, "min": 0.0, "max": 40.0, "step": 1.0},
+}
+# 0.0.9.3 : barres à deux poignées : la clé de la fin (celle des catégories) → la clé du début. « developer » : toute la
+# barre ne se montre qu'en mode développeur ; sinon seule la poignée du début est réservée au mode développeur.
+const RANGES := {
+	"animals_near": {"start": "animals_near_min", "label": "Simulation proche"},
+	"animals_far": {"start": "animals_far_min", "label": "Simulation lointaine"},
+	"animals_spawn_max": {"start": "animals_spawn_min", "label": "Distance d'apparition", "developer": true},
 }
 # 0.0.5.36 (#128) : sur le Web, distances plus courtes par défaut (le joueur peut les changer dans Vidéo).
 # 0.0.6.19 : encore plus courtes (le navigateur calcule 3 à 5 fois moins vite que le jeu sur PC).
-const WEB_DEFAULTS := {"grass_zones": 2.0, "view_distance": 5.0, "far_extra": 7.0}
+# 0.0.9.3 : animaux sur le Web : simulation proche 6 zones, lointaine +4, apparition jusqu'à 10 zones.
+const WEB_DEFAULTS := {"grass_zones": 2.0, "view_distance": 5.0, "far_extra": 7.0, "animals_near": 6.0, "animals_far": 4.0, "animals_spawn_max": 10.0}
 static func default_of(key: String, web: bool = OS.has_feature("web")) -> float:
 	return WEB_DEFAULTS[key] if web and WEB_DEFAULTS.has(key) else SPECS[key].default
 # 0.0.6.20 : herbe peu dense par défaut sur le Web (le joueur peut la remettre dans Vidéo).
@@ -246,6 +263,8 @@ const CHOICES := {
 	"underground_shade": {"label": "Ombre sous terre", "options": {"simple": "Simple", "soft": "Douce", "terrain": "Ombres du terrain", "soft_shadows": "Ombres douces"}, "default": "terrain"},
 	# 0.0.8.97 (#308, G4) : rendu 3D réduit (Résolution 3D sous 100 %) agrandi lisse (comme avant) ou net (FSR).
 	"resolution_mode": {"label": "Résolution 3D agrandie", "options": {"smooth": "Lisse", "sharp": "Nette"}, "default": "smooth"},
+	# 0.0.9.3 (#324) : animaux animés au plus (les autres dessinés en série) : 8, 16 ou 24 sur PC, 6, 12 ou 16 sur le Web.
+	"animal_animation": {"label": "Animation des animaux", "options": {"few": "Peu", "balanced": "Équilibré", "many": "Beaucoup"}, "default": "balanced"},
 	# 0.0.3.16 : personnage choisi (Paramètres → Personnage), enregistré dans personnage.json.
 	# 0.0.3.23 : enfants de 9 et 14 ans (à la place de « boy » et « girl »), quatre nouveaux animaux.
 	"character": {"label": "Personnage", "options": {"boy9": "Garçon 9 ans", "girl9": "Fille 9 ans", "boy14": "Garçon 14 ans", "girl14": "Fille 14 ans", "man": "Homme", "woman": "Femme", "cat": "Chat", "brioche": "Brioche", "squirrel": "Écureuil", "fox": "Renard", "turtle": "Tortue", "rabbit": "Lapin bleu"}, "default": "boy14"},

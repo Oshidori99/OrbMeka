@@ -39,9 +39,15 @@ const STATE_CLIPS := ["repos", "guet", "marche", "saut", "mange", "dort"]
 #   walk, run, flee : vitesses ; flee_at : distance où l'animal fuit le joueur (flee_crouched : joueur accroupi)
 #   step_up      : marche qu'il monte d'un bond ; drop : chute qu'il accepte ; slope : pente au plus (hauteur par mètre)
 #   wade         : profondeur d'eau au plus
+#   0.0.9.3 (#324 suite : caractère) : likes : ce qu'il aime (objets de l'inventaire) ; avec l'un d'eux en main, il peut
+#   accepter qu'on s'approche, et le prendre (clic droit) ; trust : confiance de départ (0 à 1, avant la première
+#   rencontre), shy : écart d'un animal à l'autre (certains plus farouches) ; portrait : son image (Créatif, carnet),
+#   faite dans Blender (sources_blender/animaux/portraits.py).
 const SPECIES := {
 	"ecureuil": {
 		"name": "Écureuil", "young_name": "Jeune écureuil", "kind": CELESTIAL, "version": 1,
+		"likes": ["noisette", "noisette_decortiquee"], "trust": 0.15, "shy": 0.1,
+		"portrait": "res://assets/ui/animaux/ecureuil.png",
 		"height": 0.35, "young_size": [0.6, 0.72], "adult_size": [0.94, 1.06],
 		"habitat": "feuillus", "family_area": 840.0, "lowest": 28, "highest": 52,
 		"group": [3, 4], "territory": [8.0, 12.0], "spacing": 16.0,

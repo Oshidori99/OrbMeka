@@ -208,6 +208,8 @@ func _ready() -> void:
 		notice_time = 6.0
 	apply_held()
 	# 0.0.9.2 (#324) : les animaux du monde (familles tirées de la graine, relues de animaux.bin).
+	# 0.0.9.3 : les rencontres d'animaux du joueur (joueur.json « animaux »), relues avec les animaux.
+	_saved_meetings = saved_player.get("animaux", {})
 	_create_animals()
 	_warm_shaders()
 	# 0.0.7.26 : branches mortes et rejets des colonnes déjà construites (les objets au sol n'existaient pas encore).
@@ -5510,6 +5512,11 @@ func _update_looked(delta: float) -> void:
 	if is_instance_valid(looked_icon):
 		var id := "" if looked_label.text.is_empty() else looked_item(target)
 		looked_icon.texture = ItemIcons.texture(id) if not id.is_empty() else null
+		# 0.0.9.3 : un animal visé : son portrait.
+		if not looked_label.text.is_empty() and id.is_empty():
+			var seen := aimed_animal(target)
+			if not seen.is_empty():
+				looked_icon.texture = animal_portrait(seen.family.species)
 		looked_icon.visible = looked_icon.texture != null
 
 func looked_text(hit: Dictionary) -> String:
@@ -5552,7 +5559,7 @@ func looked_text(hit: Dictionary) -> String:
 
 # 0.0.8.35 : l'objet dont on montre l'image à côté du nom de ce qu'on vise (ItemIcons) ; "" sans image.
 func looked_item(hit: Dictionary) -> String:
-	# 0.0.9.2 : un animal visé n'a pas encore d'image (elle vient avec l'onglet Animaux du Créatif).
+	# 0.0.9.2 : un animal visé n'est pas un objet (0.0.9.3 : son portrait, _update_looked).
 	if not aimed_animal(hit).is_empty():
 		return ""
 	var wood := aimed_wood(hit)
@@ -7086,7 +7093,9 @@ func player_data() -> Dictionary:
 		# 0.0.8.28 (#154) : les carrés de la carte explorés.
 		"carte": world_map.to_array() if world_map != null else [],
 		# 0.0.8.35 (#252) : les points de repère.
-		"reperes": world_map.waypoints_to_array() if world_map != null else []}
+		"reperes": world_map.waypoints_to_array() if world_map != null else [],
+		# 0.0.9.3 (#324) : les animaux rencontrés, par espèce (vus, approchés, nourris ; touchés, caressés : plus tard).
+		"animaux": animals.meetings_to_data() if animals != null else (_saved_meetings.duplicate(true) if _saved_meetings is Dictionary else {})}
 
 func _read_saved_player() -> Dictionary:
 	if save_folder.is_empty():
@@ -7482,6 +7491,15 @@ func eat_press() -> bool:
 		return true
 	if is_instance_valid(player) and aimed_ground_bag():
 		open_aimed_bag(player.get_target())
+		eat_time = -1.0
+		return true
+	# 0.0.9.3 (#324) : Créatif, un portrait d'animal choisi : il est posé là où l'on vise ; un animal visé avec ce qu'il
+	# aime en main : on le lui tend (Survie et Créatif).
+	if is_instance_valid(player) and not animal_brush.is_empty():
+		place_animal_brush(player.get_target())
+		eat_time = -1.0
+		return true
+	if feed_aimed_animal():
 		eat_time = -1.0
 		return true
 	eat_chain = false
@@ -8367,6 +8385,9 @@ func _create_hud() -> void:
 	inventory_ui.overflow.connect(drop_items)
 	# 0.0.8.72 : les sons de l'inventaire (ouvrir, fermer, prendre, poser, jeter, refus), au volume des menus.
 	inventory_ui.sounded.connect(play_ui)
+	# 0.0.9.3 (#324) : onglet Animaux du Créatif : le portrait choisi, puis clic droit sur le sol pour poser l'animal.
+	inventory_ui.animal_chosen.connect(choose_animal_brush)
+	_create_animal_brush_hud(layer)
 	# 0.0.7.17 : menu des actions (B + T), au-dessus des messages.
 	action_menu = ActionMenu.new()
 	action_menu.text_scale = text_scale
@@ -8441,6 +8462,8 @@ func _create_hud() -> void:
 	looked_icon.name = "RegardImage"
 	looked_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	looked_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	# 0.0.9.3 : le portrait d'un animal (256 points) réduit proprement.
+	looked_icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	looked_icon.custom_minimum_size = Vector2.ONE * roundi(30 * text_scale)
 	looked_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	looked_box.add_child(looked_icon)
@@ -8555,10 +8578,151 @@ func _create_animals() -> void:
 	var problem: String = animals.load_from(save_folder)
 	if not problem.is_empty():
 		_notify(problem)
+	animals.meetings_from(_saved_meetings)
+	if not animal_options.is_empty():
+		set_animal_options(animal_options)
 
 func _update_animals(delta: float) -> void:
 	if animals != null:
 		animals.update(delta)
+	# 0.0.9.3 : le portrait choisi dans le Créatif vaut tant qu'on garde la même case (une autre case, la Survie : fini).
+	if not animal_brush.is_empty() and (survival() or inventory.selected() != animal_brush_slot):
+		choose_animal_brush("")
+
+# --- 0.0.9.3 (#324 suite) : réglages, caractère, Créatif ---
+const AnimalView = preload("res://scripts/animal_view.gd")
+# Rencontres relues de joueur.json (données aux animaux à leur création).
+var _saved_meetings: Variant = {}
+# Paramètres → Vidéo (app.gd, app_settings.gd) : simulation proche et lointaine, apparition, animation des animaux.
+var animal_options: Dictionary = {}
+# Créatif : espèce dont on a choisi le portrait (clic droit : la poser ; clic gauche sur un animal : le retirer) ; la
+# case de la barre où on l'a choisie.
+var animal_brush := ""
+var animal_brush_slot := -1
+var animal_brush_icon: TextureRect
+
+# Réglages Vidéo des animaux. Les débuts des barres et la distance d'apparition : seulement en mode développeur (sinon
+# 0 et les défauts : au-dessus de 0, les animaux tout près se figeraient).
+func set_animal_options(values: Dictionary) -> void:
+	animal_options = values.duplicate()
+	if animals == null:
+		return
+	var web := is_compat()
+	var near_max := roundi(float(values.get("animals_near", Animals.NEAR_ZONES_WEB if web else Animals.NEAR_ZONES)))
+	var far_max := roundi(float(values.get("animals_far", Animals.FAR_EXTRA_WEB if web else Animals.FAR_EXTRA)))
+	var near_min := roundi(float(values.get("animals_near_min", 0.0))) if developer_mode else 0
+	var far_min := roundi(float(values.get("animals_far_min", 0.0))) if developer_mode else 0
+	var spawn_min: int = Animals.SPAWN_FROM
+	var spawn_max: int = Animals.SPAWN_TO_WEB if web else Animals.SPAWN_TO
+	if developer_mode:
+		spawn_min = roundi(float(values.get("animals_spawn_min", spawn_min)))
+		spawn_max = roundi(float(values.get("animals_spawn_max", spawn_max)))
+	animals.set_ranges(near_min, near_max, far_min, far_max, spawn_min, spawn_max)
+	if animals.view != null:
+		animals.view.set_max_animated(AnimalView.animated_for(str(values.get("animal_animation", "balanced")), web))
+
+func _create_animal_brush_hud(layer: CanvasLayer) -> void:
+	animal_brush_icon = TextureRect.new()
+	animal_brush_icon.name = "PortraitAnimal"
+	animal_brush_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	animal_brush_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	animal_brush_icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	var side := roundi(64 * text_scale)
+	animal_brush_icon.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	animal_brush_icon.offset_left = -side / 2.0
+	animal_brush_icon.offset_right = side / 2.0
+	animal_brush_icon.offset_bottom = -inventory_ui.hud_height() - 12.0
+	animal_brush_icon.offset_top = animal_brush_icon.offset_bottom - side
+	animal_brush_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	animal_brush_icon.visible = false
+	layer.add_child(animal_brush_icon)
+
+static func animal_portrait(species: String) -> Texture2D:
+	var path := str(AnimalSpecies.SPECIES.get(species, {}).get("portrait", ""))
+	return load(path) if not path.is_empty() and ResourceLoader.exists(path) else null
+
+# Portrait choisi dans l'onglet Animaux (Créatif) ; "" : plus rien. L'inventaire se ferme : on vise le sol.
+func choose_animal_brush(species: String) -> void:
+	animal_brush = species if AnimalSpecies.SPECIES.has(species) and not survival() else ""
+	animal_brush_slot = inventory.selected() if not animal_brush.is_empty() else -1
+	if is_instance_valid(animal_brush_icon):
+		animal_brush_icon.texture = animal_portrait(animal_brush) if not animal_brush.is_empty() else null
+		animal_brush_icon.visible = animal_brush_icon.texture != null
+	if not animal_brush.is_empty():
+		close_inventory()
+		_notify("%s : clic droit sur le sol pour le poser, clic gauche dessus pour le retirer." % str(AnimalSpecies.SPECIES[animal_brush].name))
+
+# Clic droit avec un portrait choisi : l'animal apparaît là où l'on vise (au sol, à portée de pose).
+func place_animal_brush(hit: Dictionary) -> bool:
+	if animal_brush.is_empty() or animals == null:
+		return false
+	if hit.is_empty() or not hit.get("position") is Vector3 or player.camera.global_position.distance_to(hit.position) > player.place_reach + 0.01:
+		play_ui("refus")
+		return true
+	var normal: Vector3 = hit.get("normal", Vector3.UP)
+	if normal.y < 0.5 or not animals.place_animal(animal_brush, hit.position):
+		play_ui("refus")
+		return true
+	play_sound("objet_poser", hit.position)
+	return true
+
+# Clic gauche avec un portrait choisi : l'animal visé disparaît (vrai : le clic ne casse rien d'autre).
+func animal_brush_break() -> bool:
+	if animal_brush.is_empty() or animals == null:
+		return false
+	var seen := aimed_animal(player.get_target())
+	if seen.is_empty():
+		return true
+	var at: Vector3 = seen.animal.position
+	animals.remove_animal(seen.animal, seen.family)
+	play_sound("objet_prendre", at)
+	_puff(at + Vector3.UP * 0.15)
+	return true
+
+# Petit nuage de poussière claire là où un animal vient de disparaître (Créatif).
+func _puff(at: Vector3) -> void:
+	var puff := CPUParticles3D.new()
+	puff.name = "Nuage"
+	puff.one_shot = true
+	puff.amount = 14
+	puff.lifetime = 0.5
+	puff.explosiveness = 0.95
+	puff.direction = Vector3.UP
+	puff.spread = 180.0
+	puff.initial_velocity_min = 0.4
+	puff.initial_velocity_max = 1.0
+	puff.gravity = Vector3(0.0, -0.5, 0.0)
+	puff.scale_amount_min = 0.04
+	puff.scale_amount_max = 0.08
+	var dot := SphereMesh.new()
+	dot.radius = 0.5
+	dot.height = 1.0
+	dot.radial_segments = 6
+	dot.rings = 3
+	var look := StandardMaterial3D.new()
+	look.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	look.albedo_color = Color(0.95, 0.93, 0.85, 0.8)
+	look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	dot.material = look
+	puff.mesh = dot
+	add_child(puff)
+	puff.global_position = at
+	puff.emitting = true
+	get_tree().create_timer(1.0).timeout.connect(puff.queue_free)
+
+# Clic droit sur un animal avec ce qu'il aime en main : on le lui tend ; il le prend (et le mange) ou s'en va.
+func feed_aimed_animal() -> bool:
+	if animals == null or not is_instance_valid(player):
+		return false
+	var held := str(inventory.held().get("objet", ""))
+	var seen := aimed_animal(player.get_target())
+	if seen.is_empty() or not Animals.likes(seen.family, held):
+		return false
+	if animals.feed(seen.animal, seen.family, held):
+		inventory.pop_held()
+		inventory_unsaved = true
+		play_sound("croquer", seen.animal.position, -8.0)
+	return true
 
 # Animal visé (son nom s'affiche) : devant ce que touche le regard, à portée de main ; {} sinon.
 func aimed_animal(hit: Dictionary) -> Dictionary:
