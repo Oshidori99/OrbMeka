@@ -24,9 +24,12 @@ const DEATH_KEEP := "keep"
 const DEATH_ITEMS := {DEATH_DROP: "Tombent sur place", DEATH_KEEP: "Gardés"}
 # 0.0.8.43 (demandes de l'utilisateur) : le jour et la nuit, propres à chaque monde (Paramètres → Monde) : jour et nuit
 # ou toujours le jour, durée d'une journée (minutes réelles), cycle de la lune (jours de jeu ; en vrai environ 29,5).
+# 0.0.9.2 (#159 monde vivant, décision du 12.12) : « Rattraper le temps » : au retour dans un endroit quitté, les animaux
+# ont continué leur vie (Oui, par défaut) ou sont retrouvés tels quels (Non). Choisi à la création, modifiable ensuite.
 const TIME_OPTIONS := {"day_cycle": {"label": "Jour et nuit", "options": {"cycle": "Jour et nuit", "day": "Toujours le jour"}, "default": "cycle"},
 	"day_length": {"label": "Durée d'une journée", "options": {"12": "12 min", "24": "24 min", "48": "48 min"}, "default": "24"},
-	"moon_cycle": {"label": "Pleine lune", "options": {"28": "Tous les 28 jours", "8": "Tous les 8 jours"}, "default": "28"}}
+	"moon_cycle": {"label": "Pleine lune", "options": {"28": "Tous les 28 jours", "8": "Tous les 8 jours"}, "default": "28"},
+	"catch_up": {"label": "Rattraper le temps", "options": {"yes": "Oui", "no": "Non"}, "default": "yes"}}
 var worlds: Array[Dictionary] = []
 var last_error := ""
 var load_error := ""
@@ -88,6 +91,9 @@ func _migrate_folders() -> void:
 		elif result.has("data"):
 			item["created"] = str(result.data.get("creation", ""))
 			item["generation"] = Generation.normalized(result.data.get("generation", {}))
+			# 0.0.9.2 : versions d'apparition des animaux notées dans monde.json mais absentes de la liste : reprises.
+			if not item.has("animals") and result.data.get("animaux") is Dictionary and not result.data.animaux.is_empty():
+				item["animals"] = clean_animals(result.data.animaux)
 			continue
 		# Ancien monde sans date : conserver l'inconnu, jamais la date de migration.
 		_write_base(item)
@@ -203,6 +209,9 @@ func _load_worlds() -> void:
 		# 0.0.8.101 : attributs du monde (seulement ceux qui ne sont pas au défaut) ; absent : monde d'avant 0.0.8.101.
 		if item.get("attributes") is Dictionary:
 			entry.attributes = clean_attributes(item.attributes)
+		# 0.0.9.2 : versions d'apparition des animaux ; absent : monde pas encore ouvert depuis 0.0.9.2.
+		if item.get("animals") is Dictionary:
+			entry.animals = clean_animals(item.animals)
 		# 0.0.5.20 : dossier au nom du monde, refusé s'il n'est pas propre (jamais de chemin dangereux).
 		if item.has("folder"):
 			if not item.folder is String or not Store.valid_folder_name(item.folder):
@@ -273,6 +282,8 @@ func create_world(raw_name: String, raw_seed: String = "", mode: String = MODE_D
 	while used_ids.has(world_id):
 		world_id = str(rng.randi())
 	var item := {"id": world_id, "name": world_name, "seed": terrain_seed, "mode": mode, "developer_used": developer_used or mode == MODE_DEVELOPER, "created": Time.get_datetime_string_from_system(), "generation": Generation.normalized(generation)}
+	# 0.0.9.2 : un nouveau monde note tout de suite la version d'apparition de chaque espèce d'animal.
+	item.animals = AnimalSpecies.current_versions()
 	# 0.0.5.20 : dossier au nom du monde, jamais un dossier déjà présent (rien à effacer, rien de repris).
 	item.folder = Store.unique_folder_name(world_name, _taken_folders())
 	if not _write_base(item):
@@ -446,15 +457,61 @@ func duplicate_world(id: String) -> Dictionary:
 				if original.has("attributes"):
 					set_attributes(copy.id, original.attributes)
 					copy = find_world(copy.id)
+				# 0.0.9.2 : la copie garde les mêmes animaux (versions d'apparition et familles enregistrées).
+				if original.has("animals"):
+					set_animals(copy.id, original.animals)
+					copy = find_world(copy.id)
 				var from := world_folder(id)
 				var to := world_folder(copy.id)
 				if DirAccess.dir_exists_absolute(from.path_join(Store.ZONES_DIR)):
 					Store.copy_folder(from.path_join(Store.ZONES_DIR), to.path_join(Store.ZONES_DIR))
-				if FileAccess.file_exists(from.path_join(Store.PLAYER_FILE)):
-					DirAccess.copy_absolute(ProjectSettings.globalize_path(from.path_join(Store.PLAYER_FILE)), ProjectSettings.globalize_path(to.path_join(Store.PLAYER_FILE)))
+				for file_name: String in [Store.PLAYER_FILE, ANIMALS_FILE]:
+					if FileAccess.file_exists(from.path_join(file_name)):
+						DirAccess.copy_absolute(ProjectSettings.globalize_path(from.path_join(file_name)), ProjectSettings.globalize_path(to.path_join(file_name)))
 			return copy
 		number += 1
 	return {}
+# 0.0.9.2 (#324) : versions d'apparition des animaux d'un monde : espèce → entier ≥ 1, rien d'autre. Une espèce que
+# cette version du jeu ne connaît pas est gardée telle quelle (monde ouvert par une version plus récente).
+const AnimalSpecies = preload("res://scripts/animal_species.gd")
+const ANIMALS_FILE := "animaux.bin"
+
+static func clean_animals(raw: Dictionary) -> Dictionary:
+	var result := {}
+	for key in raw:
+		var value: Variant = raw[key]
+		if key is String and not key.is_empty() and key.length() <= 32 and (value is float or value is int) and float(value) == float(int(value)) and int(value) >= 1 and int(value) <= 9999:
+			result[key] = int(value)
+	return result
+
+# Notées à la première ouverture du monde depuis 0.0.9.2 (app.gd), puis à chaque espèce ajoutée : dans worlds.json et
+# monde.json. Un numéro déjà noté ne change jamais.
+func set_animals(id: String, versions: Dictionary) -> bool:
+	last_error = ""
+	if not load_error.is_empty():
+		last_error = load_error
+		return false
+	var clean := clean_animals(versions)
+	for index in range(worlds.size()):
+		if worlds[index].id == id:
+			var had: bool = worlds[index].has("animals")
+			var before: Dictionary = worlds[index].get("animals", {})
+			for species: String in before:
+				clean[species] = before[species]
+			if had and before == clean:
+				return true
+			worlds[index]["animals"] = clean
+			if not _save_worlds():
+				if had:
+					worlds[index]["animals"] = before
+				else:
+					worlds[index].erase("animals")
+				return false
+			_write_base_for(id)
+			return true
+	last_error = "Ce monde n'existe plus."
+	return false
+
 # 0.0.8.101 : attributs d'un monde : nom → nombre, rien d'autre.
 static func clean_attributes(raw: Dictionary) -> Dictionary:
 	var result := {}

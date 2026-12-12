@@ -1,4 +1,4 @@
-# OrbMeka™ 0.0.9.1
+# OrbMeka™ 0.0.9.2
 
 Jeu de construction et d'exploration en 3D, fait avec Godot 4.7.2 (GDScript).
 Monde au terrain lisse qu'on peut creuser et sculpter, généré à partir d'une graine.
@@ -28,6 +28,8 @@ Monde au terrain lisse qu'on peut creuser et sculpter, généré à partir d'une
   difficile, coché au fur et à mesure.
 - **Mains animées** : elles serrent ce qu'elles tiennent, creusent, attrapent, mangent, fabriquent.
 - **Personnages** : enfants, adultes et animaux (chats, renard, écureuil, tortue, lapin bleu), trois couleurs de peau.
+- **Animaux** (0.0.9.2) : des familles d'écureuils vivent dans les forêts de feuillus et les vergers ; ils se
+  reposent, guettent, bondissent, mangent un gland, fuient si l'on s'approche debout et dorment au nid la nuit.
 - **Déplacements** : marcher, courir (plusieurs vitesses), se baisser, sauter, voler, nager, trois vues.
 - **Menus** : mondes enregistrés et sécurisés, paramètres (qualité d'affichage, ombres, son, contrôles
   modifiables), launcher Windows.

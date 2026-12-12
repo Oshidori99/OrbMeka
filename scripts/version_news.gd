@@ -3,8 +3,10 @@ extends RefCounted
 # Les versions de la génération sont celles enregistrées avec chaque monde (world_generation.gd) ; la version des menus
 # compte les changements des menus depuis 0.0.6 (1 : menus de 0.0.5.37 et avant). À compléter à chaque version.
 const Generation = preload("res://scripts/world_generation.gd")
-const MENUS_VERSION := 17
+const MENUS_VERSION := 18
 const MENUS := [
+	{"menu": "Mes mondes", "version": "0.0.9.2", "text": "nouveau monde : réglage « Rattraper le temps » (Oui ou Non)"},
+	{"menu": "Paramètres du monde", "version": "0.0.9.2", "text": "« Rattraper le temps » : ce que les animaux ont fait pendant qu'on était loin"},
 	{"menu": "Inventaire", "version": "0.0.8.21", "text": "Survie : sac en filet (cases 7 à 10), deuxième sac au-dessus des mains, places de sac dans Équipement"},
 	{"menu": "Fabrication", "version": "0.0.8.21", "text": "O + F : cordelette (3 ficelles), Nouer un sac en filet ; tresser deux fois plus vite avec un éclat"},
 	{"menu": "Carnet de route", "version": "0.0.8.21", "text": "Éclat (récolte deux fois plus rapide), Cordelette, Sac en filet"},

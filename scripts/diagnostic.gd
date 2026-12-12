@@ -4,7 +4,8 @@ extends RefCounted
 # joueur, interface) ou couper un effet (ciel, brume, ombres, saturation), puis remettre tout comme avant. Rien n'est
 # enregistré ; utilisé par tools/mesure_gpu.gd (PC) et, sur le Web, par la console de Chrome (window.orbmeka, app.gd).
 
-const SORTS := ["terrain", "herbe", "lointain", "eau", "arbres", "plantes", "rochers", "objets", "joueur", "interface"]
+# 0.0.9.2 : « animaux » (modèles animés et dessins en série de scripts/animal_view.gd).
+const SORTS := ["terrain", "herbe", "lointain", "eau", "arbres", "plantes", "rochers", "objets", "animaux", "joueur", "interface"]
 const EFFECTS := ["ciel", "brume", "ombres", "saturation", "sol_detaille"]
 # Réglages plus légers à essayer (« cacher » = essayer le réglage plus léger ; « montrer » = revenir).
 const VARIANTS := ["ciel_fixe", "ombres_2048", "ombres_1024", "ombres_1_niveau", "sans_anticrenelage", "arbres_28m", "feuilles_mipmaps", "ombres_arbres_proches", "ombres_sans_arbres", "anticrenelage_leger", "resolution_75", "resolution_75_nette", "sol_uni"]
@@ -27,6 +28,8 @@ static func sort_of(world: Node3D, node: GeometryInstance3D) -> String:
 		return "objets"
 	if is_instance_valid(world.player) and world.player.is_ancestor_of(node):
 		return "joueur"
+	if is_instance_valid(world.get("animals")) and world.animals.is_ancestor_of(node):
+		return "animaux"
 	var look: Material = node.material_override
 	if look == null and node is MeshInstance3D and node.mesh != null and node.mesh.get_surface_count() > 0:
 		look = node.mesh.surface_get_material(0)

@@ -25,6 +25,9 @@ func _run() -> void:
 	var app: Control = load("res://scenes/main.tscn").instantiate()
 	# Réglages par défaut isolés : jamais ceux du joueur (user://settings.json).
 	app.settings = load("res://scripts/user_settings.gd").new("res://.godot/test-default-settings.json")
+	# 0.0.9.2 : la liste d'essai repart de zéro à chaque lancement (ouvrir un monde l'enregistre désormais : versions
+	# d'apparition des animaux), sinon le monde ajouté ci-dessous s'y trouverait deux fois.
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("res://.godot/style-test-unused.json"))
 	app.catalog = load("res://scripts/world_catalog.gd").new("res://.godot/style-test-unused.json")
 	app.catalog.worlds.append({"id": "style-test", "name": "Mon monde", "seed": 123})
 	root.add_child(app)

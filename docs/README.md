@@ -1,6 +1,50 @@
-# OrbMeka™ — prototype 0.0.9.1
+# OrbMeka™ — prototype 0.0.9.2
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
+
+## 0.0.9.2 — Écureuils et monde vivant
+Publiée. Génération inchangée (version 34). Issues #324 (animaux : la base ; elle reste ouverte pour la suite) et #159
+(monde vivant : simulation par niveaux), faites ensemble à la demande de l'utilisateur.
+- **Écureuils** : environ 40 familles par monde (3 ou 4 membres, dont des jeunes : environ 140 animaux), tirées de la
+  graine, dans les forêts de feuillus et les vergers (monde sans forêt : dans l'herbe), à 16 m au moins les unes des
+  autres. Ils mesurent 35 cm (le personnage Écureuil du menu ne change pas). Célestes : on ne peut pas les attaquer.
+- **Leur vie** : repos, guet, quelques pas, bonds, manger (un gland brun entre les mains), dormir au nid la nuit, serrés.
+  Ils fuient le joueur à 5 m (3 m s'il est accroupi), les autres se dressent ; puis ils reviennent sur leur territoire.
+- **Sol réel** : ils marchent sur le terrain sculpté, les rochers bas, les cailloux et les blocs, et évitent l'eau, les
+  pentes raides, les grottes, les crevasses, les rochers hauts et les troncs. Sol creusé sous un écureuil : il tombe, puis
+  ressort d'un grand bond ; terre posée sur lui : il remonte dessus. Acculé, il reste aux aguets, face au joueur.
+- **Monde vivant (#159)**, trois niveaux selon la distance : proche (12 zones ; 6 sur le Web) : chaque image ; lointain
+  (+10 zones ; +4 sur le Web) : chaque famille une fois par seconde ; loin : rien ne tourne. Au retour, le temps passé
+  est rattrapé : réglage du monde **« Rattraper le temps »** (Oui par défaut), à la création d'un monde et dans
+  Paramètres → Monde ; sur Non, la famille est retrouvée telle qu'on l'a quittée. Vaut aussi d'une partie à l'autre.
+- **Dessin** : les 16 plus proches animés avec leur squelette (12 sur le Web), les autres en série (2 dessins), jusqu'à
+  70 m (40 m sur le Web). Modèles faits dans Blender par script (sources_blender/animaux/ecureuil.py, sans asset externe) :
+  1 997 triangles, 10 os, six animations ; modèles du lointain : 512 triangles.
+- **Sauvegarde** : animaux.bin dans le dossier du monde (compressé, seulement les familles déjà simulées, 31 octets par
+  famille). Version d'apparition de chaque espèce notée dans monde.json (« animaux ») à la création, ou à la première
+  ouverture d'un monde d'avant (la liste des mondes est alors enregistrée une fois) ; le terrain ne change pas.
+- **Informations** : F3 → ligne « Animaux » (familles, la plus proche, sa distance et sa direction) ; viser un écureuil à
+  portée de main affiche son nom (« Écureuil », « Jeune écureuil »).
+- **Plusieurs cœurs** : non retenus pour les animaux, après mesure : leur vie coûte 0,2 ms par image en forêt ; l'envoyer
+  aux fils de calcul du terrain coûterait plus qu'elle et retarderait le sol. Le travail est étalé : 4 réflexions et 1 choix
+  de chemin par image, une naissance lointaine par passage, avance une image sur 2 ou 4 au loin.
+- **Mesures** (Radeon 610M, 1920 × 1080, Équilibré : docs/mesures/0.0.9.2_radeon-610m_pc_balanced_animaux.txt) : 20
+  écureuils devant le joueur (16 animés, 4 en série) : scripts 0,23 ms par image, dessin 0,52 ms de carte graphique
+  (35 dessins, 33 000 triangles) ; en forêt 21,1 images par seconde (21,7 en 0.0.8.99) ; mémoire du jeu
+  1,9 Go au plus. Outils : sorte « animaux » du diagnostic (scripts/diagnostic.gd), étape des animaux de
+  tools/mesure_tout.gd, captures dans le jeu par tools/capture_ecureuils.gd.
+- Tests réussis en local (47) : animaux (nouveau, 77 vérifications : tirage par la graine, sol réel, fuite, gravité,
+  nuit, niveaux de simulation, rattrapage du temps, dessin, sauvegarde), menu, menu_style, interface_info, world_info,
+  window_resize (leur liste d'essai repart de zéro), world_save, world_management, world_consistency, world_mode,
+  world_options, world_stats, world_shelves, game_mode, death, jour_nuit, attributs_mondes, custom_generation,
+  custom_world_menu, developer_return, loading_screen, optimisation, modeles_gardes, outils_ranges, gravite, mesure,
+  perf_guard, prototype, history_resume et les autres tests des mondes et des réglages ; juridiques.
+- À tester : F3 → « Animaux » pour trouver la famille la plus proche ; s'approcher debout (fuite à 5 m), puis accroupi
+  (3 m) ; viser un écureuil (son nom) ; creuser sous lui (il ressort d'un bond) ; la nuit : ils dorment au nid ; quitter et
+  rouvrir (chacun à sa place) ; « Rattraper le temps » à la création d'un monde et dans Paramètres → Monde ; aspect des
+  animations et du gland ; herbe haute (elle les cache en partie) ; sur le Web : fluidité.
+- Reste (suite de #324) : caractère, onglet Animaux du Créatif, réglages Vidéo des distances de simulation. À revoir si
+  besoin : bras fins de l'écureuil, yeux ouverts quand il dort.
 
 ## 0.0.9.1 — Courir avec Ctrl
 Publiée. Génération inchangée (version 34). Issue #332 (demande de l'utilisateur). Début de la série 0.0.9 — Animaux
