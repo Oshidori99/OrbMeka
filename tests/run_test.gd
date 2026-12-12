@@ -34,7 +34,11 @@ func walk(player: CharacterBody3D, direction: Vector2, steps: int) -> float:
 
 func _run() -> void:
 	root.size = Vector2i(1280, 720)
-	check(Controls.ACTIONS.has("sprint") and Controls.ACTIONS.sprint.label == "Courir" and Controls.ACTIONS.sprint.default == {"key": KEY_R} and Controls.ACTIONS.sprint.get("by_letter", false), "Courir in Contrôles, R by default (by letter)")
+	check(Controls.ACTIONS.has("sprint") and Controls.ACTIONS.sprint.label == "Courir" and Controls.ACTIONS.sprint.default == {"key": KEY_CTRL} and not Controls.ACTIONS.sprint.get("by_letter", false), "Courir in Contrôles, Ctrl by default (0.0.9.1, #332)")
+	# 0.0.9.1 (#332) : ↑ ↓ ⌫ + Courir suivent ; sur le Web, Maj à la place de Ctrl (Ctrl + W y ferme l'onglet).
+	check(Controls.default_for("run_up") == Controls.normalize({"key": KEY_UP, "second": {"key": KEY_CTRL}}) and Controls.default_for("run_reset") == Controls.normalize({"key": KEY_BACKSPACE, "second": {"key": KEY_CTRL}}), "↑ + Ctrl, ⌫ + Ctrl: run speed")
+	check(Controls._replace_key(Controls.default_for("sprint"), KEY_CTRL, KEY_SHIFT) == Controls.normalize({"key": KEY_SHIFT}) and Controls._replace_key(Controls.default_for("run_down"), KEY_CTRL, KEY_SHIFT) == Controls.normalize({"key": KEY_DOWN, "second": {"key": KEY_SHIFT}}), "Web: Maj instead of Ctrl")
+	check(Controls.RUN_KEY_ACTIONS == ["sprint", "run_up", "run_down", "run_reset"], "run key actions")
 	check(Controls.ACTIONS.keys().find("sprint") == Controls.ACTIONS.keys().find("crouch") + 1, "Courir listed after Se baisser")
 	for key in ["run_forward", "run_side", "run_back"]:
 		check(key in Settings.ATTRIBUTE_KEYS and is_equal_approx(Settings.SPECS[key].default, 8.5), "run attribute, 8.5 m/s by default: " + key)
@@ -77,7 +81,17 @@ func _run() -> void:
 	var categories: Array = app.ATTRIBUTE_CATEGORIES.keys()
 	check(categories.find("Courir") == categories.find("Marche") + 1, "Courir category just under Marche")
 	check(app.setting_fields.has("run_forward") and app.setting_sliders.has("run_back"), "run fields with sliders")
-	check(app.control_buttons.has("sprint") and app.control_buttons.sprint.text == "R", "Courir key shown as R")
+	check(app.control_buttons.has("sprint") and app.control_buttons.sprint.text == "Ctrl", "Courir key shown as Ctrl")
+	# 0.0.9.1 (#332) : un ancien controles.json avec R (jamais changé) passe à Ctrl ; une touche choisie reste.
+	var old_fixture := fixture + ".old"
+	var blank := Settings.new(old_fixture)
+	var old_file := FileAccess.open(blank.controls_path(), FileAccess.WRITE)
+	old_file.store_string(JSON.stringify({"sprint": Controls.normalize({"key": KEY_R}), "run_up": Controls.normalize({"key": KEY_UP, "second": {"key": KEY_R}}), "run_reset": Controls.normalize({"key": KEY_BACKSPACE, "second": {"key": KEY_R}}), "run_down": Controls.normalize({"key": KEY_DOWN, "second": {"key": KEY_T}})}))
+	old_file.close()
+	var legacy := Settings.new(old_fixture)
+	check(legacy.controls.sprint == Controls.default_for("sprint") and legacy.controls.run_up == Controls.default_for("run_up") and legacy.controls.run_reset == Controls.default_for("run_reset"), "old default R becomes Ctrl")
+	check(legacy.controls.run_down == Controls.normalize({"key": KEY_DOWN, "second": {"key": KEY_T}}) and legacy.load_notice.is_empty(), "a key chosen by the player is kept")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(blank.controls_path()))
 	root.remove_child(app)
 	app.queue_free()
 	await process_frame

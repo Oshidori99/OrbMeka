@@ -20,8 +20,9 @@ const ACTIONS := {
 	# Défaut par lettre (0.0.3.18) : la touche marquée Y sur le clavier du joueur
 	# (QWERTZ suisse ou allemand : Y et Z sont inversés par rapport au QWERTY).
 	"crouch": {"label": "Se baisser", "default": {"key": KEY_Y}, "by_letter": true, "fixed": []},
-	# 0.0.3.24 : maintenir pour courir (plus rapide) ; défaut par lettre : R.
-	"sprint": {"label": "Courir", "default": {"key": KEY_R}, "by_letter": true, "fixed": []},
+	# 0.0.3.24 : maintenir pour courir (plus rapide) ; défaut par lettre : R. 0.0.9.1 (#332, demande de l'utilisateur) :
+	# Ctrl par défaut ; sur le Web, Maj (Ctrl + W y ferme l'onglet du navigateur, impossible à bloquer) : default_for().
+	"sprint": {"label": "Courir", "default": {"key": KEY_CTRL}, "fixed": []},
 	# 0.0.4.3 : changer la vitesse de marche et de course (← → seules restent pour se déplacer).
 	# 0.0.4.7 : tout le déplacement avec ↑ / ↓ + A (avant : la flèche seule) ; ⌫ + A le remet par défaut.
 	# Une touche de déplacement tenue avec ↑, ↓ ou ⌫ ne fait pas bouger (A ne va pas à gauche).
@@ -32,15 +33,15 @@ const ACTIONS := {
 	# défaut ; ⌫ deux fois : tout par défaut (remplace R + ↓ de 0.0.4.4, ancien « speed_reset » ignoré).
 	"walk_up": {"label": "Marche plus vite", "default": {"key": KEY_UP, "second": {"key": KEY_W}}, "fixed": []},
 	"walk_down": {"label": "Marche moins vite", "default": {"key": KEY_DOWN, "second": {"key": KEY_W}}, "fixed": []},
-	"run_up": {"label": "Course plus vite", "default": {"key": KEY_UP, "second": {"key": KEY_R}}, "by_letter": true, "fixed": []},
-	"run_down": {"label": "Course moins vite", "default": {"key": KEY_DOWN, "second": {"key": KEY_R}}, "by_letter": true, "fixed": []},
+	"run_up": {"label": "Course plus vite", "default": {"key": KEY_UP, "second": {"key": KEY_CTRL}}, "fixed": []},
+	"run_down": {"label": "Course moins vite", "default": {"key": KEY_DOWN, "second": {"key": KEY_CTRL}}, "fixed": []},
 	"break_up": {"label": "Casse plus rapide", "default": {"key": KEY_UP, "second": {"mouse": MOUSE_BUTTON_LEFT}}, "fixed": []},
 	"break_down": {"label": "Casse moins rapide", "default": {"key": KEY_DOWN, "second": {"mouse": MOUSE_BUTTON_LEFT}}, "fixed": []},
 	"place_up": {"label": "Pose plus rapide", "default": {"key": KEY_UP, "second": {"mouse": MOUSE_BUTTON_RIGHT}}, "fixed": []},
 	"place_down": {"label": "Pose moins rapide", "default": {"key": KEY_DOWN, "second": {"mouse": MOUSE_BUTTON_RIGHT}}, "fixed": []},
 	"move_reset": {"label": "Déplacement par défaut", "default": {"key": KEY_BACKSPACE, "second": {"key": KEY_A}}, "fixed": []},
 	"walk_reset": {"label": "Marche par défaut", "default": {"key": KEY_BACKSPACE, "second": {"key": KEY_W}}, "fixed": []},
-	"run_reset": {"label": "Course par défaut", "default": {"key": KEY_BACKSPACE, "second": {"key": KEY_R}}, "by_letter": true, "fixed": []},
+	"run_reset": {"label": "Course par défaut", "default": {"key": KEY_BACKSPACE, "second": {"key": KEY_CTRL}}, "fixed": []},
 	"break_reset": {"label": "Casse par défaut", "default": {"key": KEY_BACKSPACE, "second": {"mouse": MOUSE_BUTTON_LEFT}}, "fixed": []},
 	"place_reset": {"label": "Pose par défaut", "default": {"key": KEY_BACKSPACE, "second": {"mouse": MOUSE_BUTTON_RIGHT}}, "fixed": []},
 	"speed_reset_all": {"label": "Tout par défaut", "default": {"key": KEY_BACKSPACE, "second": {"key": KEY_BACKSPACE}}, "fixed": []},
@@ -129,6 +130,8 @@ static func defaults() -> Dictionary:
 # sur le clavier du joueur, quelle que soit sa disposition.
 static func default_for(action: String) -> Dictionary:
 	var binding := normalize(ACTIONS[action].default)
+	if action in RUN_KEY_ACTIONS and OS.has_feature("web"):
+		binding = _replace_key(binding, KEY_CTRL, KEY_SHIFT)
 	if ACTIONS[action].get("by_letter", false):
 		for combo in binding.options:
 			for chord in combo.steps:
@@ -136,6 +139,18 @@ static func default_for(action: String) -> Dictionary:
 					if part.has("key"):
 						part.key = physical_for_letter(part.key)
 	return binding
+
+# 0.0.9.1 (#332) : la touche Courir et ses réglages de vitesse (↑, ↓, ⌫ + Courir) : Ctrl sur PC, Maj sur le Web.
+const RUN_KEY_ACTIONS := ["sprint", "run_up", "run_down", "run_reset"]
+
+static func _replace_key(binding: Dictionary, from: int, to: int) -> Dictionary:
+	var result := binding.duplicate(true)
+	for combo in result.options:
+		for chord in combo.steps:
+			for part in chord:
+				if part.get("key", 0) == from:
+					part.key = to
+	return result
 
 # 0.0.5.29 : ni sans fenêtre ni sur le Web on ne peut lire la disposition du clavier (sur le Web : une erreur à chaque appel).
 static func _keyboard_layout_known() -> bool:
@@ -520,7 +535,10 @@ static func blocked_moves(bindings: Dictionary) -> Dictionary:
 # Défauts de 0.0.4.3 à 0.0.4.6 (↑, ↓ seules) remplacés : un ancien controles.json les relit comme le nouveau défaut.
 # 0.0.5.14 : B + molette inversé ; l'ancien défaut gardé dans un controles.json devient le nouveau.
 const FORMER_DEFAULTS := {"speed_up": {"key": KEY_UP}, "speed_down": {"key": KEY_DOWN},
-	"size_up": {"key": KEY_B, "second": {"mouse": MOUSE_BUTTON_WHEEL_DOWN}}, "size_down": {"key": KEY_B, "second": {"mouse": MOUSE_BUTTON_WHEEL_UP}}}
+	"size_up": {"key": KEY_B, "second": {"mouse": MOUSE_BUTTON_WHEEL_DOWN}}, "size_down": {"key": KEY_B, "second": {"mouse": MOUSE_BUTTON_WHEEL_UP}},
+	# 0.0.9.1 (#332) : Courir sur R, et ↑ ↓ ⌫ + R, deviennent Ctrl (Maj sur le Web) si le joueur ne les avait pas changés.
+	"sprint": {"key": KEY_R}, "run_up": {"key": KEY_UP, "second": {"key": KEY_R}}, "run_down": {"key": KEY_DOWN, "second": {"key": KEY_R}},
+	"run_reset": {"key": KEY_BACKSPACE, "second": {"key": KEY_R}}}
 
 # 0.0.4.8 : parties du menu Contrôles, dans l'ordre d'affichage ; chaque action dans une seule.
 # 0.0.4.20 : les remises par défaut (⌫) dans leur propre partie.

@@ -17,8 +17,10 @@ Suivi du travail : GitHub Project https://github.com/users/Oshidori99/projects/1
   liste de versions avec l'effort en note : l'utilisateur règle l'effort de Claude avant chaque lot et enchaîne les tâches
   du même effort.
 - Toujours dire ce qu'est une issue à côté de son numéro (ex. « #291 vie : ortie et recul »), jamais le numéro seul.
-- **Modèle et effort** : pour chaque lot d'un plan, dire quel modèle (Fable ou Opus) et quel effort conviennent
-  (Opus suffit pour le simple et le moyen ; Fable pour le cœur du jeu : terrain, génération, rendu).
+- **Modèle et effort** (12.12) : l'utilisateur ne peut pas changer de modèle en cours de route (ça arrête tout) :
+  **un seul modèle par série**, choisi avec le plan (Opus par défaut ; Fable seulement pour une série entière consacrée
+  au cœur du jeu : terrain, génération, rendu). Pour chaque lot, dire seulement l'**effort** qui convient.
+  0.0.9 — Animaux : **Opus** pour toute la série.
 - **À chaque fin de travail** : rappeler la version où l'on est (dernière publiée, et celle en cours) et donner une
   courte liste **« À tester »**, version par version, concrète (touche, objet, où regarder ou écouter).
 
@@ -51,9 +53,10 @@ Suivi du travail : GitHub Project https://github.com/users/Oshidori99/projects/1
 - Voir « Cadre juridique » dans README.md.
 
 ## Règles de l'utilisateur pour le jeu
-- Animaux en trois familles (choix de l'utilisateur, 11.12) : **célestes** (mignons) : impossible de les attaquer ;
-  **neutres** : à éviter ; **hostiles** : on peut les attaquer et ils peuvent mourir, mais rien de gore et ils ne font
-  pas trop peur. Les Meka (robots) ne sont ni forcément méchants, ni forcément gentils.
+- Animaux en trois familles (choix de l'utilisateur, 11 et 12.12) : **célestes** (très mignons) : impossible de les attaquer
+  (qui essaie voit Brioche céleste apparaître, avec couronne, bâton et éclair, #60) ; **neutres** : on peut les attaquer,
+  ils ripostent, mais n'attaquent jamais si on ne les attaque pas ; **hostiles** : ils attaquent, on peut les attaquer et
+  ils peuvent mourir, mais rien de gore et ils ne font pas trop peur. Les Meka (robots) ne sont ni forcément méchants, ni forcément gentils.
 - Tout doit rester original : mécaniques, interface et noms propres à OrbMeka.
 - Qualité d'abord : sur PC, 5 à 5,5 Go de mémoire au plus (environ 3 Go aujourd'hui, acceptable) ; enlever seulement le gaspillage. Sur le Web, réglages plus légers.
 
@@ -93,11 +96,12 @@ Suivi du travail : GitHub Project https://github.com/users/Oshidori99/projects/1
 ## Ordre des séries
 0.0.7 — Inventaire (porter, ramasser, modes Créatif et Survie), 0.0.8 — Fabrication et survie (bâtons, fibres,
 fabrication à la main, outils, vie, nuit), chantier d'optimisation (0.0.8.90 à 0.0.8.99, fini), 0.0.9 — Animaux (puis une nouvelle passe d'optimisation à sa fin), 0.1 — Enfin un jeu (presque), puis 0.1.1 — Paramètres 3 : Aide et clavier, 0.1.2 — Paramètres 4 : Menus et sauvegarde,
-0.1.3 — Paramètres 5 : Launcher et PC ; ensuite 0.1.4 — Gameplay 3, 0.1.5 — Monde 3 (avec le terrain au loin, #191), 0.1.6 — Ciel et climat.
+0.1.3 — Paramètres 5 : Launcher et PC ; ensuite 0.1.4 — Gameplay 3 : Manger et survivre, 0.1.5 — Gameplay 4 : Outils et construire,
+0.1.6 — Monde 3 : Terrain, grottes et forêts (avec le terrain au loin, #191), 0.1.7 — Monde 4 : Eau, 0.1.8 — Monde 5 : Ciel et climat.
 Le contenu de chaque série est dans sa milestone GitHub. En général, une série par thème dans une 0.x ; plusieurs si une
 série devient trop grosse ou mélange les sujets, avec des noms clairs (ex. Gameplay 3, Gameplay 4).
 **Une série = 11 à 12 issues au plus** (il s'en ajoute toujours en route) : au-delà, la couper en plusieurs séries.
-Avant de commencer 0.0.9 : revoir le découpage de toutes les séries avec l'utilisateur.
+Découpage de toutes les séries revu avec l'utilisateur le 12.12 (avant 0.0.9).
 
 ## Tests
 Depuis PowerShell, à la racine du projet, en parallèle (6 à la fois, moins si le PC est chargé) :
@@ -155,6 +159,9 @@ L'utilisateur peut lancer Claude Code dans le cloud depuis son téléphone, sur 
 - **Optimisation** : chantier fini (0.0.8.90 à 0.0.8.99). Pour la passe de fin de 0.0.9 : outil `.\tools\mesurer.ps1`
   (`-Carte 1` = Radeon 610M, le « PC bon marché » ; résultats dans docs/mesures/) et tableau docs/idees/optimisation.md
   (idées restantes et non retenues comprises).
+- **0.0.9 — Animaux** : 0.0.9.1 publiée (#332 courir sur Ctrl, Maj sur le Web) ; suivante : 0.0.9.2 (#324 la base).
+  Plan et décisions dans docs/idees/0.0.9-animaux.md (versions, réglages, combat, nombre d'animaux,
+  Brioche, modèles Blender, points ouverts) ; issues de la milestone, commentaires du 12.12 ; ne pas coder avant « vas-y ».
 - **0.1.1 — Paramètres 3** : plan validé dans docs/idees/0.1.1-aide-et-info.md, issues #285 à #289 ; ne pas coder avant « vas-y ».
 
 ## Nouvelle version

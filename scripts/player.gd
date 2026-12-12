@@ -156,7 +156,7 @@ func knock_back(direction: Vector3, distance: float) -> void:
 var fly_forward := FLY_SPEED
 var fly_side := FLY_SPEED
 var fly_back := FLY_SPEED
-# Voler vite (0.0.4.8) : touche Courir en vol ; ↑ + R (run_scale) compte aussi.
+# Voler vite (0.0.4.8) : touche Courir en vol ; ↑ + Ctrl (run_scale, 0.0.9.1 : avant R) compte aussi.
 const FLY_RUN_SPEED := 15.0
 var fly_run_forward := FLY_RUN_SPEED
 var fly_run_side := FLY_RUN_SPEED
@@ -298,7 +298,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	# 0.0.7.29 : Jeter (J par défaut) : l'objet en main tombe au sol devant soi. 0.0.7.30 : aussi en Créatif ; Ctrl + J :
 	# tout le tas ; Supprimer (D + E, Créatif) : rien ne tombe (0.0.7.31 : tout le tas).
 	if event.is_action_pressed("throw") and is_instance_valid(world) and world.has_method("throw_held"):
-		world.throw_held(Controls.throw_all(event))
+		# 0.0.9.1 (#332) : Courir est sur Ctrl : en pleine course, Ctrl + J ne jette qu'un objet (pas tout le tas).
+		world.throw_held(Controls.throw_all(event) and not running_now())
 	# 0.0.8.35 (#252) : M + R : un point de repère là où l'on est.
 	# 0.0.8.41 : O + V : ouvrir le sac posé au sol qu'on vise.
 	if event.is_action_pressed("open_bag") and is_instance_valid(world) and world.has_method("open_aimed_bag"):
@@ -725,7 +726,7 @@ func _physics_process(delta: float) -> void:
 	else:
 		update_crouch(active, Input.is_action_pressed("crouch"), Input.is_action_just_pressed("crouch"))
 	# En vol, Espace monte : ce n'est pas un saut qui arrête la course (Maintenir conditionnel).
-	# 0.0.7.3 : R + I maintenus (Récupérer une poignée) : R ne fait pas courir pendant ce temps.
+	# 0.0.7.3 : R + I maintenus (Récupérer une poignée) : la touche Courir ne fait pas courir pendant ce temps (même touche avant 0.0.9.1).
 	var breaking_held := active and Input.is_action_pressed("break_block") and not click_modified()
 	# 0.0.8.83 : une arme en main : le clic gauche frappe seulement (rien ne se creuse, ne se coupe ni ne s'arrache).
 	var working_held := breaking_held and not armed()
@@ -1179,6 +1180,10 @@ func update_crouch(active: bool, held: bool, just_pressed: bool) -> void:
 	else:
 		crouch_latched = false
 		crouching = held
+
+# 0.0.9.1 (#332) : en train de courir pour de vrai (touche Courir active et le joueur avance), pas seulement la touche tenue.
+func running_now() -> bool:
+	return running and Vector2(velocity.x, velocity.z).length() > 0.5
 
 # Courir (0.0.3.25) : Maintenir = tant que la touche est enfoncée ; Basculer = chaque appui
 # change l'état ; Maintenir conditionnel = un appui lance la course, arrêtée dès qu'on

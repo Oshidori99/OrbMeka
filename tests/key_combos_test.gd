@@ -127,17 +127,17 @@ func _run() -> void:
 	app.control_more_buttons.sprint.get_popup().id_pressed.emit(1)
 	check(app.capturing_slot == [0, 0, 1], "Simultanément adds a key on the right")
 	push_key(KEY_SHIFT)
-	check(settings.controls.sprint == {"options": [combo([[k(KEY_R), k(KEY_SHIFT)]])]} and Controls.label(settings.controls.sprint) == "R + Shift", "R + Shift together")
+	check(settings.controls.sprint == {"options": [combo([[k(KEY_CTRL), k(KEY_SHIFT)]])]} and Controls.label(settings.controls.sprint) == "Ctrl + Shift", "Ctrl + Shift together")
 	# 0.0.4.22 : accolade dessinée, de la première à la dernière touche simultanée ; menu « Simultanément ».
 	var braces: Array = app.control_action_boxes.sprint.find_children("Brace", "Control", true, false)
 	check(braces.size() == 1 and braces[0].get_parent().get_child(0).get_child_count() == 3, "brace under keys pressed together (R, Shift and its ✕)")
 	check(app.control_more_buttons.sprint.get_popup().get_item_text(1) == "Simultanément", "+ menu: Simultanément")
-	check(not InputMap.action_get_events("sprint").any(func(event): return event is InputEventKey and event.physical_keycode == KEY_R), "a single R no longer runs")
+	check(not InputMap.action_get_events("sprint").any(func(event): return event is InputEventKey and event.physical_keycode == KEY_CTRL), "a single Ctrl no longer runs")
 	# Appuyer après.
 	app.control_more_buttons.sprint.get_popup().id_pressed.emit(2)
 	check(app.capturing_slot == [0, 1, 0], "Appuyer après adds a step")
 	push_key(KEY_L)
-	check(settings.controls.sprint == {"options": [combo([[k(KEY_R), k(KEY_SHIFT)], [k(KEY_L)]])]} and Controls.label(settings.controls.sprint) == "R + Shift → L", "R + Shift, then L")
+	check(settings.controls.sprint == {"options": [combo([[k(KEY_CTRL), k(KEY_SHIFT)], [k(KEY_L)]])]} and Controls.label(settings.controls.sprint) == "Ctrl + Shift → L", "Ctrl + Shift, then L")
 	var arrows: Array = app.control_action_boxes.sprint.find_children("*", "RichTextLabel", true, false).filter(func(node): return node.text == "→")
 	check(arrows.size() == 1, "arrow between steps, no brace around them")
 	# Limites : 4 touches.
@@ -149,10 +149,10 @@ func _run() -> void:
 	app.remove_control_part("sprint", [0, 1, 1])
 	app.remove_control_part("sprint", [0, 1, 0])
 	app.remove_control_part("sprint", [0, 0, 1])
-	check(settings.controls.sprint == Controls.single({"key": KEY_R}), "✕ removes keys one by one")
+	check(settings.controls.sprint == Controls.single({"key": KEY_CTRL}), "✕ removes keys one by one")
 	app.control_more_buttons.sprint.get_popup().id_pressed.emit(2)
 	push_key(KEY_ESCAPE)
-	check(settings.controls.sprint == Controls.single({"key": KEY_R}) and app.page == "settings", "Escape on a new key: nothing added")
+	check(settings.controls.sprint == Controls.single({"key": KEY_CTRL}) and app.page == "settings", "Escape on a new key: nothing added")
 	# 3 options au plus ; ✕ sur une option.
 	app.control_more_buttons.move_forward.get_popup().id_pressed.emit(0)
 	push_key(KEY_O)
@@ -224,7 +224,7 @@ func _run() -> void:
 	var involved := []
 	for conflict in conflicts:
 		involved.append_array(conflict.actions)
-	check(involved.has("sprint") and involved.has("run_up") and involved.has("jump") and involved.has("fly"), "defaults: R inside ↑ + R, Espace inside Espace → Espace")
+	check(involved.has("sprint") and involved.has("run_up") and involved.has("jump") and involved.has("fly"), "defaults: Ctrl inside ↑ + Ctrl, Espace inside Espace → Espace")
 	check(not involved.has("move_left") and not involved.has("break_block"), "already handled by the game: not a conflict (A with ↑, click with ↑)")
 	app.controls_conflicts_button.button_pressed = true
 	app._filter_controls()
