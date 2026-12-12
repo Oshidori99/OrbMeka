@@ -10,6 +10,7 @@ extends RefCounted
 # Performances (PC et Web) : chaque image est faite une seule fois, en SIZE pixels, puis gardée (_cache) ; rien par image.
 const Inventory = preload("res://scripts/inventory.gd")
 const MenuImages = preload("res://scripts/menu_images.gd")
+const AnimalSpecies = preload("res://scripts/animal_species.gd")
 const SIZE := 48
 static var _cache := {}
 
@@ -20,6 +21,12 @@ static func texture(id: String) -> Texture2D:
 	if spec.is_empty():
 		return null
 	var image: Image
+	# 0.0.9.4 : un animal du Créatif : le portrait de son espèce (fait dans Blender, avec mipmaps).
+	if spec.get("forme", "") == "animal":
+		var portrait_path := str(AnimalSpecies.SPECIES.get(str(spec.get("espece", "")), {}).get("portrait", ""))
+		if not portrait_path.is_empty() and ResourceLoader.exists(portrait_path):
+			_cache[id] = load(portrait_path)
+			return _cache[id]
 	if spec.has("outil"):
 		image = _svg(PICKAXE_SVG, SIZE)
 	# 0.0.8.83 : épieu et gourdin : leur image faite dans Blender (menu_images.gd), sinon un bâton.

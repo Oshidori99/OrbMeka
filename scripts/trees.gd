@@ -323,7 +323,8 @@ static func _series(kind: int, size: int, form: int, skip: Dictionary, own_spots
 		series.instance_count = list.size()
 		for at in range(list.size()):
 			var spot: Array = list[at]
-			series.set_instance_transform(at, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * spot[1]), spot[0]))
+			# 0.0.9.4 : noisettes dessinées plus grandes (Inventory.HAZELNUT_LOOK ; leur place et leur diamètre restent).
+			series.set_instance_transform(at, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * spot[1] * (Inventory.HAZELNUT_LOOK if kind == HAZEL else 1.0)), spot[0]))
 			var color: Color = FRUIT_COLORS[kind] if kind != APPLE else (Color.WHITE if two_tone else Inventory.APPLE_COLORS[spot[3]])
 			series.set_instance_color(at, color)
 		made.append(series)

@@ -102,7 +102,8 @@ func show_item(value: Dictionary) -> void:
 	for child in held.get_children():
 		child.queue_free()
 	visible = value.get("objet", "") != "pioche"
-	if value.is_empty() or not Inventory.ITEMS.has(value.get("objet", "")):
+	# 0.0.9.4 : un animal du Créatif (son portrait dans la case) : la main reste vide.
+	if value.is_empty() or not Inventory.ITEMS.has(value.get("objet", "")) or not Inventory.animal_of(value).is_empty():
 		hold_pose = ["", 0.0]
 		_go_pose("", 0.0)
 		return
@@ -140,7 +141,8 @@ func show_item(value: Dictionary) -> void:
 				made.position.y = -box.position.y * size * flat - box.size.y * size * flat * PALM_SINK
 			"fruit":
 				made.mesh = Trees._fruit_mesh(Trees.APPLE if id.begins_with("pomme") else Trees.HAZEL, id == "pomme" and int(shown.get("couleur", 1)) == 4)
-				size = minf(float(shown.get("diametre", Inventory.APPLE_SIZES[1] if id.begins_with("pomme") else 0.025)), _max_item())
+				# 0.0.9.4 : noisette dessinée plus grande (Inventory.HAZELNUT_LOOK).
+				size = minf(float(shown.get("diametre", Inventory.APPLE_SIZES[1] if id.begins_with("pomme") else 0.025)) * (Inventory.HAZELNUT_LOOK if id.begins_with("noisette") else 1.0), _max_item())
 				if id == "pomme" and int(shown.get("couleur", 1)) != 4:
 					made.material_override = _plain(Inventory.APPLE_COLORS[clampi(int(shown.get("couleur", 1)), 0, 4)])
 				# 0.0.8.65 : pomme épluchée, noisette décortiquée : leur couleur claire.

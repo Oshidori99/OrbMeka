@@ -65,6 +65,10 @@ const MADE := {
 	# 0.0.8.76 : les gestes (manger, ranger dans une poche ou le sac) et la fabrication, calés sur le moment noté de chaque
 	# geste (crafting_ui.gd gesture_impact, first_person_hand.gd impact).
 	"croquer": {"s": 0.18, "montee": 0.002, "chute": 20.0, "grave": 1200.0, "aigu": 6500.0, "grains": 12, "force": 0.5},
+	# 0.0.9.4 (demande de l'utilisateur) : un écureuil qui grignote, et son petit cri content quand on lui donne ce qu'il aime
+	# (recettes de secours : les enregistrements CC0 grignoter_<n>.ogg et ecureuil_content_<n>.ogg passent avant).
+	"grignoter": {"s": 0.32, "montee": 0.004, "chute": 12.0, "grave": 1800.0, "aigu": 7500.0, "grains": 16, "force": 0.4},
+	"ecureuil_content": {"s": 0.16, "montee": 0.01, "chute": 18.0, "grave": 2500.0, "aigu": 6000.0, "glisse": [2600.0, 3500.0, 0.5], "force": 0.35},
 	"ranger": {"s": 0.22, "montee": 0.04, "chute": 12.0, "grave": 600.0, "aigu": 3800.0, "force": 0.35},
 	"tailler": {"s": 0.1, "montee": 0.001, "chute": 45.0, "grave": 1500.0, "aigu": 8000.0, "choc": [600.0, 0.5], "note": [2200.0, 0.3], "grains": 4, "force": 0.6},
 	"fendre": {"s": 0.3, "montee": 0.002, "chute": 14.0, "grave": 500.0, "aigu": 4500.0, "choc": [140.0, 0.6], "grains": 14, "force": 0.65},

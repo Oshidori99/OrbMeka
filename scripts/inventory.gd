@@ -83,6 +83,9 @@ const PEBBLE_WEIGHTS := [125.0, 300.0, 625.0, 1000.0, 1750.0, 2750.0, 5000.0]
 const PICKABLE_SIZE := 6
 # 0.0.7.5 : pommes en trois tailles (taille 2 : la normale) et cinq couleurs, comme les vraies.
 const APPLE_WEIGHTS := [130.0, 200.0, 300.0]
+# 0.0.9.4 (demande de l'utilisateur : « un tout petit peu plus grand ») : les noisettes dessinées 1,5 fois plus grandes
+# (dans l'arbre, en main, au sol) ; leur diamètre enregistré et leur poids ne changent pas.
+const HAZELNUT_LOOK := 1.5
 const APPLE_SIZES := [0.075, 0.105, 0.13]
 const APPLE_COLORS := [Color("#6aa531"), Color("#b5281c"), Color("#dcbb2c"), Color("#7a4a26"), Color("#c9452a")]
 const APPLE_COLOR_NAMES := ["verte", "rouge", "jaune", "brune", "rouge et jaune"]
@@ -151,6 +154,10 @@ const ITEMS := {
 	"epluchures_pomme": {"nom": "Épluchures de pomme", "forme": "eclat", "poids": 15.0, "couleur": Color("#b5281c")},
 	# 0.0.8.2 (#231) : orbe de retour (return_orb.gd), 200 g, 2 dl (volume : poids / 1 kg par L).
 	"orbe_retour": {"nom": "Orbe de retour", "forme": "orbe", "poids": 200.0, "couleur": Color("#3fd6c8")},
+	# 0.0.9.4 (demande de l'utilisateur) : un animal choisi dans l'onglet Animaux du Créatif, dans une case de la barre :
+	# en main, clic droit sur le sol pour le poser, clic gauche sur un animal pour le retirer (world.gd). Seulement en
+	# Créatif : jamais au sol, ni dans les catégories, ni en Survie. Image : le portrait de l'espèce (« espece »).
+	"animal_ecureuil": {"nom": "Écureuil", "forme": "animal", "espece": "ecureuil", "poids": 1.0, "couleur": Color("#b0643a")},
 	# 0.0.8.4 (#213) : fibres récoltées (R maintenu) sur les orties, le lin et les herbes longues, 1 à 3 par plante ;
 	# liane récoltée sur un tilleul (lien grossier). Pour tresser la ficelle et ficeler (0.0.8.5, 0.0.8.6).
 	"fibre_ortie": {"nom": "Fibre d'ortie", "forme": "fibre", "poids": 2.0, "couleur": Color("#7f8f5a")},
@@ -409,11 +416,21 @@ static var current_mode := CREATIVE
 static func one_at_a_time(id: String) -> bool:
 	# 0.0.8.44 : archet, feu de camp et torches aussi (chacun son état : allumé, ce qu'il lui reste à brûler).
 	# 0.0.8.83 : les armes aussi.
-	return is_tool(id) or ITEMS.get(id, {}).get("forme", "") in ["sac", "feu"] or id in ["archet", "torche", "torche_forte"] or is_weapon(id)
+	return is_tool(id) or ITEMS.get(id, {}).get("forme", "") in ["sac", "feu", "animal"] or id in ["archet", "torche", "torche_forte"] or is_weapon(id)
 
 # 0.0.8.83 : épieu et gourdin.
 static func is_weapon(id: String) -> bool:
 	return bool(ITEMS.get(id, {}).get("arme", false))
+
+# 0.0.9.4 : l'espèce d'un animal du Créatif (« animal_ecureuil » : « ecureuil ») ; "" pour tout autre objet.
+static func animal_of(value: Dictionary) -> String:
+	return str(ITEMS.get(value.get("objet", ""), {}).get("espece", ""))
+
+static func animal_item(species: String) -> Dictionary:
+	for id: String in ITEMS:
+		if str(ITEMS[id].get("espece", "")) == species:
+			return real_stack({"objet": id})
+	return {}
 
 static func is_tool(id: String) -> bool:
 	var spec: Dictionary = ITEMS.get(id, {})
@@ -447,7 +464,8 @@ func carry_to(new_mode: String) -> Array:
 	var values := []
 	for area in ["bar", "grid", "sac"]:
 		for value in old.get(area, []):
-			if not value.is_empty():
+			# 0.0.9.4 : un animal du Créatif ne passe pas en Survie.
+			if not value.is_empty() and not (new_mode == SURVIVAL and not animal_of(value).is_empty()):
 				values.append(real_stack(value))
 	for worn in old.get("sacs", []):
 		if not worn.is_empty():

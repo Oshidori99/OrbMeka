@@ -389,7 +389,7 @@ func _data_checks() -> void:
 	bag.select(0)
 	check(bag.use_held(3) and Inventory.count(bag.held()) == 9 and bag.held_kind() == 2, "placing uses handfuls")
 	# 0.0.8.21 : le sac en filet : son image faite dans Blender (plus grande, avec mipmaps) ; 0.0.8.83 : les armes aussi.
-	var icons := Inventory.ITEMS.keys().all(func(id): return ItemIcons.texture(id) != null and (ItemIcons.texture(id).get_width() == ItemIcons.SIZE or Inventory.ITEMS[id].get("forme", "") == "sac" or Inventory.ITEMS[id].get("arme", false)))
+	var icons := Inventory.ITEMS.keys().all(func(id): return ItemIcons.texture(id) != null and (ItemIcons.texture(id).get_width() == ItemIcons.SIZE or Inventory.ITEMS[id].get("forme", "") in ["sac", "animal"] or Inventory.ITEMS[id].get("arme", false)))
 	check(icons and ItemIcons.hand() != null and ItemIcons.pocket() != null and ItemIcons.natural_tab(34) != null and ItemIcons.texture("sable") == ItemIcons.texture("sable"), "an icon for every item, hand and pocket pictures, made once")
 	var weights := [[0.0, "0,000 g"], [0.5, "500,0 mg"], [1.0, "1,000 g"], [12.5, "12,50 g"], [150.0, "150,0 g"], [999.96, "1,000 kg"], [1000.0, "1,000 kg"], [12345.0, "12,35 kg"], [999999.0, "1,000 Mg"], [2500000.0, "2,500 Mg"]]
 	check(weights.all(func(pair): return Inventory.format_weight(pair[0]) == pair[1]), "weights always with 4 digits: " + str(weights.map(func(pair): return Inventory.format_weight(pair[0]))))

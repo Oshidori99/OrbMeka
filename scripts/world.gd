@@ -8387,7 +8387,6 @@ func _create_hud() -> void:
 	inventory_ui.sounded.connect(play_ui)
 	# 0.0.9.3 (#324) : onglet Animaux du Créatif : le portrait choisi, puis clic droit sur le sol pour poser l'animal.
 	inventory_ui.animal_chosen.connect(choose_animal_brush)
-	_create_animal_brush_hud(layer)
 	# 0.0.7.17 : menu des actions (B + T), au-dessus des messages.
 	action_menu = ActionMenu.new()
 	action_menu.text_scale = text_scale
@@ -8573,6 +8572,7 @@ func _create_animals() -> void:
 		return
 	animals = Animals.new()
 	animals.setup(self, terrain, terrain_seed, animal_versions, is_compat())
+	animals.ate.connect(_on_animal_ate)
 	animals.catch_up = catch_up_time
 	add_child(animals)
 	var problem: String = animals.load_from(save_folder)
@@ -8585,9 +8585,27 @@ func _create_animals() -> void:
 func _update_animals(delta: float) -> void:
 	if animals != null:
 		animals.update(delta)
-	# 0.0.9.3 : le portrait choisi dans le Créatif vaut tant qu'on garde la même case (une autre case, la Survie : fini).
-	if not animal_brush.is_empty() and (survival() or inventory.selected() != animal_brush_slot):
-		choose_animal_brush("")
+	# 0.0.9.4 (demande de l'utilisateur) : l'animal du Créatif est un objet de la barre : celui qu'on tient (pas en Survie).
+	animal_brush = "" if survival() else Inventory.animal_of(inventory.held())
+
+# --- 0.0.9.4 (demande de l'utilisateur) : un animal qui mange, près du joueur : il grignote (deux fois) ; ce qu'on lui a
+# donné : en plus, un petit cri content. Pas plus d'un grignotement tous les EAT_SOUND_EVERY s (une famille entière à table).
+const EAT_SOUND_REACH := 9.0
+const EAT_SOUND_EVERY := 0.5
+var _eat_sound_at := -10.0
+
+func _on_animal_ate(animal, _family, given: bool) -> void:
+	if not is_instance_valid(player) or animal.position.distance_to(player.global_position) > EAT_SOUND_REACH:
+		return
+	var now := Time.get_ticks_msec() / 1000.0
+	var at: Vector3 = animal.position + Vector3.UP * 0.12
+	if given:
+		play_sound("ecureuil_content", at, -6.0)
+	if now - _eat_sound_at < EAT_SOUND_EVERY:
+		return
+	_eat_sound_at = now
+	play_sound("grignoter", at, -8.0, 0.25 if given else 0.0)
+	play_sound("grignoter", at, -10.0, 1.4)
 
 # --- 0.0.9.3 (#324 suite) : réglages, caractère, Créatif ---
 const AnimalView = preload("res://scripts/animal_view.gd")
@@ -8595,11 +8613,8 @@ const AnimalView = preload("res://scripts/animal_view.gd")
 var _saved_meetings: Variant = {}
 # Paramètres → Vidéo (app.gd, app_settings.gd) : simulation proche et lointaine, apparition, animation des animaux.
 var animal_options: Dictionary = {}
-# Créatif : espèce dont on a choisi le portrait (clic droit : la poser ; clic gauche sur un animal : le retirer) ; la
-# case de la barre où on l'a choisie.
+# Créatif : espèce de l'animal tenu en main (clic droit : le poser ; clic gauche sur un animal : le retirer).
 var animal_brush := ""
-var animal_brush_slot := -1
-var animal_brush_icon: TextureRect
 
 # Réglages Vidéo des animaux. Les débuts des barres et la distance d'apparition : seulement en mode développeur (sinon
 # 0 et les défauts : au-dessus de 0, les animaux tout près se figeraient).
@@ -8621,37 +8636,48 @@ func set_animal_options(values: Dictionary) -> void:
 	if animals.view != null:
 		animals.view.set_max_animated(AnimalView.animated_for(str(values.get("animal_animation", "balanced")), web))
 
-func _create_animal_brush_hud(layer: CanvasLayer) -> void:
-	animal_brush_icon = TextureRect.new()
-	animal_brush_icon.name = "PortraitAnimal"
-	animal_brush_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	animal_brush_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	animal_brush_icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	var side := roundi(64 * text_scale)
-	animal_brush_icon.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	animal_brush_icon.offset_left = -side / 2.0
-	animal_brush_icon.offset_right = side / 2.0
-	animal_brush_icon.offset_bottom = -inventory_ui.hud_height() - 12.0
-	animal_brush_icon.offset_top = animal_brush_icon.offset_bottom - side
-	animal_brush_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	animal_brush_icon.visible = false
-	layer.add_child(animal_brush_icon)
-
 static func animal_portrait(species: String) -> Texture2D:
 	var path := str(AnimalSpecies.SPECIES.get(species, {}).get("portrait", ""))
 	return load(path) if not path.is_empty() and ResourceLoader.exists(path) else null
 
-# Portrait choisi dans l'onglet Animaux (Créatif) ; "" : plus rien. L'inventaire se ferme : on vise le sol.
+# 0.0.9.4 (demande de l'utilisateur : l'animal n'allait pas dans la case et la noisette restait en main) : un portrait
+# choisi dans l'onglet Animaux (Créatif) met l'animal dans la case de la main ; ce qu'elle tenait part dans une case libre
+# (sinon : refusé). L'inventaire se ferme : on vise le sol. "" : la main ne garde pas d'animal.
 func choose_animal_brush(species: String) -> void:
-	animal_brush = species if AnimalSpecies.SPECIES.has(species) and not survival() else ""
-	animal_brush_slot = inventory.selected() if not animal_brush.is_empty() else -1
-	if is_instance_valid(animal_brush_icon):
-		animal_brush_icon.texture = animal_portrait(animal_brush) if not animal_brush.is_empty() else null
-		animal_brush_icon.visible = animal_brush_icon.texture != null
-	if not animal_brush.is_empty():
-		close_inventory()
-		_notify("%s : clic droit sur le sol pour le poser, clic gauche dessus pour le retirer." % str(AnimalSpecies.SPECIES[animal_brush].name))
+	var slot: int = inventory.selected()
+	var held: Dictionary = inventory.held()
+	if species.is_empty():
+		if not Inventory.animal_of(held).is_empty():
+			inventory.remove("bar", slot, true)
+		animal_brush = ""
+		return
+	var value := Inventory.animal_item(species)
+	if survival() or value.is_empty():
+		play_ui("refus")
+		return
+	if not held.is_empty() and Inventory.animal_of(held).is_empty():
+		var free := _free_slot(slot)
+		if free.is_empty():
+			play_ui("refus")
+			_notify("Plus de case libre pour ce que vous tenez.")
+			return
+		inventory.remove("bar", slot, true)
+		inventory.put(free[0], free[1], held)
+	elif not held.is_empty():
+		inventory.remove("bar", slot, true)
+	inventory.put("bar", slot, value)
+	animal_brush = species
+	close_inventory()
+	_notify("%s : clic droit sur le sol pour le poser, clic gauche dessus pour le retirer." % str(AnimalSpecies.SPECIES[species].name))
 
+# Une case vide de la barre (sauf « skip »), sinon de la grille : [zone, index] ; [] s'il n'y en a pas.
+func _free_slot(skip: int) -> Array:
+	for area: String in ["bar", "grid"]:
+		var total: int = Inventory.BAR_SIZE if area == "bar" else Inventory.COLUMNS * Inventory.ROWS
+		for index in range(total):
+			if (area != "bar" or index != skip) and inventory.usable(area, index) and inventory.item(area, index).is_empty():
+				return [area, index]
+	return []
 # Clic droit avec un portrait choisi : l'animal apparaît là où l'on vise (au sol, à portée de pose).
 func place_animal_brush(hit: Dictionary) -> bool:
 	if animal_brush.is_empty() or animals == null:
@@ -8721,7 +8747,7 @@ func feed_aimed_animal() -> bool:
 	if animals.feed(seen.animal, seen.family, held):
 		inventory.pop_held()
 		inventory_unsaved = true
-		play_sound("croquer", seen.animal.position, -8.0)
+		# 0.0.9.4 : le grignotement et le petit cri viennent du signal « ate » (_on_animal_ate).
 	return true
 
 # Animal visé (son nom s'affiche) : devant ce que touche le regard, à portée de main ; {} sinon.
