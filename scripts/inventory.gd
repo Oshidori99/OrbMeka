@@ -55,12 +55,12 @@ const HANDS_VOLUME := 3.0
 # 0.0.8.7 (demande de l'utilisateur) : poches 1 kg (avant 500 g), cailloux plus lourds.
 const POCKETS_LIMIT := 1000.0
 const POCKETS_VOLUME := 0.5
-const HAND_COUNTS := {"noisette": 5, "noisette_decortiquee": 5, "pomme": 2, "pomme_epluchee": 2, "caillou": 4, "eclat": 4, "coquilles_noisette": 10}
+const HAND_COUNTS := {"noisette": 5, "noisette_decortiquee": 5, "pomme": 2, "pomme_epluchee": 2, "caillou": 4, "eclat": 4, "coquilles_noisette": 10, "viande_rat_demon": 2, "viande_rat_demon_cuite": 2, "filet_piranha": 3, "filet_piranha_cuit": 3}
 # 0.0.8.3 (demandes de l'utilisateur) : dans les mains, les objets comptés (HAND_COUNTS) ne comptent plus en litres, seulement
 # en nombre : 2 pommes par main, 3 pommes en tout pour les deux mains ; 5 noisettes par main, 10 avec les deux
 # (BOTH_HANDS_COUNTS : total des deux mains, une pile tenue à deux mains comprise). Les poches gardent poids et volume,
 # avec en plus un nombre au plus par poche (POCKET_COUNTS : 15 noisettes, plus faciles à garder en poche qu'en main).
-const BOTH_HANDS_COUNTS := {"pomme": 3, "pomme_epluchee": 3, "noisette": 10, "noisette_decortiquee": 10}
+const BOTH_HANDS_COUNTS := {"pomme": 3, "pomme_epluchee": 3, "noisette": 10, "noisette_decortiquee": 10, "viande_rat_demon": 4, "viande_rat_demon_cuite": 4, "filet_piranha": 6, "filet_piranha_cuit": 6}
 const POCKET_COUNTS := {"noisette": 15, "noisette_decortiquee": 15}
 # 0.0.8.65 : une pomme épluchée garde 90 % de son poids (le reste : les épluchures).
 const PEEL_SHARE := 0.9
@@ -161,6 +161,14 @@ const ITEMS := {
 	# 0.0.9.5 (#330, #59) : le renard et la sphère.
 	"animal_renard": {"nom": "Renard", "forme": "animal", "espece": "renard", "poids": 1.0, "couleur": Color("#de6a1a")},
 	"animal_sphere": {"nom": "Sphère", "forme": "animal", "espece": "sphere", "poids": 1.0, "couleur": Color("#b48cff")},
+	# 0.0.9.6 (#326) : les premiers hostiles, et leurs viandes (scripts/meat.gd) : crues ou cuites au feu (onglet
+	# Nourriture du Créatif) ; le filet flotte. Poids : un morceau ; cuit, il a perdu un peu d'eau.
+	"animal_rat_demon": {"nom": "Rat démon", "forme": "animal", "espece": "rat_demon", "poids": 1.0, "couleur": Color("#8a4fc9")},
+	"animal_piranha": {"nom": "Piranha", "forme": "animal", "espece": "piranha", "poids": 1.0, "couleur": Color("#c8582e")},
+	"viande_rat_demon": {"nom": "Viande de rat démon", "forme": "viande", "poids": 220.0, "couleur": Color("#a8455c")},
+	"viande_rat_demon_cuite": {"nom": "Viande de rat démon cuite", "forme": "viande", "poids": 170.0, "couleur": Color("#7a4225")},
+	"filet_piranha": {"nom": "Filet de piranha", "forme": "viande", "poids": 110.0, "couleur": Color("#eda58a")},
+	"filet_piranha_cuit": {"nom": "Filet de piranha cuit", "forme": "viande", "poids": 85.0, "couleur": Color("#d39550")},
 	# 0.0.8.4 (#213) : fibres récoltées (R maintenu) sur les orties, le lin et les herbes longues, 1 à 3 par plante ;
 	# liane récoltée sur un tilleul (lien grossier). Pour tresser la ficelle et ficeler (0.0.8.5, 0.0.8.6).
 	"fibre_ortie": {"nom": "Fibre d'ortie", "forme": "fibre", "poids": 2.0, "couleur": Color("#7f8f5a")},
@@ -238,7 +246,8 @@ const ESSENCE_NAMES := ["pommier", "noisetier", "pin", "tilleul"]
 const CATEGORIES := [
 	{"id": "natural", "nom": "Matériaux naturels", "objets": ["sable", "terre", "argile", "boue", "gravier", "pierre", "calcaire", "pierre_sombre", "silex"]},
 	{"id": "pebbles", "nom": "Cailloux", "objets": ["caillou", "caillou_calcaire", "caillou_silex"]},
-	{"id": "fruits", "nom": "Fruits", "objets": ["pomme", "noisette", "pomme_epluchee", "noisette_decortiquee", "epluchures_pomme", "coquilles_noisette"]},
+	# 0.0.9.6 (#326, choix de l'utilisateur) : l'onglet Fruits devient Nourriture, avec les viandes crues et cuites.
+	{"id": "fruits", "nom": "Nourriture", "objets": ["pomme", "noisette", "pomme_epluchee", "noisette_decortiquee", "epluchures_pomme", "coquilles_noisette", "viande_rat_demon", "viande_rat_demon_cuite", "filet_piranha", "filet_piranha_cuit"]},
 	# 0.0.8.5 : têtes de hache et de pioche taillées (silex, grandes).
 	# 0.0.8.26 (demande de l'utilisateur) : les éclats tranchants aussi.
 	# 0.0.8.37 (demande de l'utilisateur) : la navette aussi.

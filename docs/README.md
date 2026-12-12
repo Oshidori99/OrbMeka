@@ -1,7 +1,35 @@
-# OrbMeka™ — prototype 0.0.9.5
+# OrbMeka™ — prototype 0.0.9.6
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
 
+## 0.0.9.6 — Premiers hostiles
+Publiée. Génération inchangée (version 34), menus version 20 ; animaux : rat démon version 1, piranha 1 (ils apparaissent
+aussi dans les mondes existants). Issue #326 (rats démons et piranhas, viandes, cuisson).
+- **Rats démons (hostiles)** : environ 20 groupes de 4 à 7 dans les pinèdes, dont un tiers aux abords des entrées de
+  grottes. Actifs la nuit ; le jour ils dorment en tas et ne réagissent qu'à 3 m. Ils voient le joueur à 8 m (5 m
+  accroupi) : cri, toute la famille se fâche et le poursuit (25 m au plus) ; morsure 1 à 2 toutes les 1,5 s ; **3
+  mordeurs au plus à la fois**, les autres tournent autour. 15 de vie ; battus, ils reviennent un par jour. Modèle fait dans
+  Blender : une vraie forme de rat, pelage violet lisse (pas de poils), petites cornes, yeux jaunes ; 55 cm de haut
+  (au-dessus de l'herbe).
+- **Piranhas (hostiles)** : bancs de 8 à 12 dans certains lacs assez grands et profonds ; toujours dans l'eau. Ils
+  mordent (2) le joueur qui nage dans leur lac. 10 de vie ; battus, ils se retournent et remontent. Dessinés en série,
+  queue qui ondule.
+- **Créatif** : les hostiles ignorent le joueur ; frappés, ils le poursuivent sans faire de dégâts.
+- **Coups visibles (demande de l'utilisateur)** : tout animal frappé s'éclaire en rouge un instant et recule d'un petit
+  bond (un piranha recule dans l'eau) ; l'animal frappé est toujours dessiné en détail.
+- **Viandes et cuisson** : un rat battu laisse une « Viande de rat démon », un piranha un « Filet de piranha » qui
+  remonte et flotte. Crue : 25 de vie ; cuite : 40 (une pomme : 15). Cuisson : viande en main, clic droit maintenu sur un
+  feu allumé, 6 s par morceau. Partout : onglet **Nourriture** du Créatif (ancien onglet Fruits), carnet (Viandes, Cuire
+  au feu), images faites dans Blender, au sol, en main, ramassables.
+- **Renards ralentis** (demande de l'utilisateur) : trot 3,2 m/s (avant 4,2), fuite 4,5 (avant 6) ; animations moins
+  pressées.
+- Sons fabriqués par le jeu (aucun fichier) : cri et couinement du rat, morsure et éclaboussure du piranha, viande qui
+  grésille. Messages de mort pour chaque hostile. Rats et piranhas dans l'onglet Animaux du Créatif (portraits Blender).
+- Tests réussis en local : hostiles (nouveau), combat, animaux, inventory, carnet, workers, gravite et d'autres ;
+  juridiques.
+- À tester : la nuit dans une pinède ou près d'une grotte, approcher un groupe de rats (cri, poursuite, 3 mordeurs) ;
+  le jour, les voir dormir en tas ; nager dans un lac à piranhas ; frapper un animal (éclat rouge, recul) ; ramasser
+  une viande, la cuire au feu (6 s), la manger ; écouter les nouveaux sons ; regarder un renard courir (moins vite).
 ## 0.0.9.5 — Combat et animaux neutres
 Publiée. Génération inchangée (version 34), menus version 20 ; animaux : écureuil version 2 (près des noisetiers), renard 1,
 sphère 1 (les mondes existants gardent leurs écureuils d'avant). Issues #330 renard, #59 sphères, #150 écureuils

@@ -77,6 +77,13 @@ const MADE := {
 	"renifler": {"s": 0.3, "montee": 0.04, "chute": 10.0, "grave": 1600.0, "aigu": 5200.0, "grains": 5, "force": 0.3},
 	"sphere_choc": {"s": 0.32, "montee": 0.002, "chute": 10.0, "grave": 400.0, "aigu": 2400.0, "note": [660.0, 0.45], "force": 0.55},
 	"sphere_content": {"s": 0.5, "montee": 0.02, "chute": 6.0, "grave": 900.0, "aigu": 3200.0, "glisse": [880.0, 1320.0, 0.4], "force": 0.3},
+	# 0.0.9.6 (#326) : rats démons (petit cri aigu qui monte quand ils voient le joueur, couinement en partant), piranhas
+	# (morsure mouillée, éclaboussure quand ils sont battus), viande qui grésille sur le feu. Fabriqués ici (aucun fichier) ; le grésillement court (0,6 s, 8 grains) : vite fabriqué au démarrage.
+	"rat_cri": {"s": 0.26, "montee": 0.01, "chute": 11.0, "grave": 1400.0, "aigu": 5200.0, "glisse": [1500.0, 2300.0, 0.45], "force": 0.4},
+	"rat_couine": {"s": 0.32, "montee": 0.02, "chute": 9.0, "grave": 1300.0, "aigu": 4800.0, "glisse": [2100.0, 1200.0, 0.4], "force": 0.35},
+	"piranha_morsure": {"s": 0.18, "montee": 0.002, "chute": 24.0, "grave": 500.0, "aigu": 3800.0, "grains": 4, "bulles": 2, "choc": [160.0, 0.4], "force": 0.55},
+	"piranha_battu": {"s": 0.5, "montee": 0.01, "chute": 7.0, "grave": 300.0, "aigu": 3000.0, "bulles": 4, "force": 0.45},
+	"griller": {"s": 0.6, "montee": 0.1, "chute": 5.0, "grave": 2400.0, "aigu": 9000.0, "grains": 8, "force": 0.35},
 	"sphere_eclate": {"s": 0.9, "montee": 0.05, "chute": 4.0, "grave": 1200.0, "aigu": 7000.0, "grains": 14, "glisse": [990.0, 1760.0, 0.35], "force": 0.4},
 	"ranger": {"s": 0.22, "montee": 0.04, "chute": 12.0, "grave": 600.0, "aigu": 3800.0, "force": 0.35},
 	"tailler": {"s": 0.1, "montee": 0.001, "chute": 45.0, "grave": 1500.0, "aigu": 8000.0, "choc": [600.0, 0.5], "note": [2200.0, 0.3], "grains": 4, "force": 0.6},

@@ -7235,6 +7235,9 @@ const DEATH_MESSAGES := {
 	"arbre": "Un arbre vous est tombé dessus.",
 	"ortie": "Trop d'orties.",
 	"sphere": "Une sphère vous a roulé dessus.",
+	# 0.0.9.6 (#326) : les hostiles.
+	"rat_demon": "Les rats démons étaient trop nombreux.",
+	"piranha": "Les piranhas de ce lac ont eu raison de vous.",
 }
 
 static func death_message(cause: String) -> String:
@@ -7670,7 +7673,8 @@ func eat_held() -> int:
 		notebook_mark("manger")
 		return -lost
 	var gained := health.heal(points)
-	_notify("%s mangée : +%d de vie." % [what, gained])
+	# 0.0.9.6 : « Filet de piranha mangé » (masculin), « Viande de rat démon mangée ».
+	_notify("%s %s : +%d de vie." % [what, "mangé" if str(eaten.get("objet", "")).begins_with("filet") else "mangée", gained])
 	inventory_unsaved = true
 	notebook_mark("manger")
 	return gained
@@ -8583,6 +8587,8 @@ func _perf(name: String, since: int) -> void:
 # absente (monde d'avant elle) prend la version actuelle.
 const Animals = preload("res://scripts/animals.gd")
 const AnimalSpecies = preload("res://scripts/animal_species.gd")
+# 0.0.9.6 (#326) : les viandes (laissées par les hostiles, cuites au feu).
+const Meat = preload("res://scripts/meat.gd")
 var animals: Node3D
 var animal_versions: Dictionary = {}
 # Réglage du monde « Rattraper le temps » (#159 ; création du monde et Paramètres → Monde) : au retour dans un endroit
@@ -8603,6 +8609,7 @@ func _create_animals() -> void:
 	animals.ate.connect(_on_animal_ate)
 	animals.attacked.connect(_on_animal_attacked)
 	animals.defeated.connect(_on_animal_defeated)
+	animals.roused.connect(_on_animal_roused)
 	animals.catch_up = catch_up_time
 	add_child(animals)
 	var problem: String = animals.load_from(save_folder)
@@ -8648,6 +8655,9 @@ const ANIMAL_SOUNDS := {
 	"ecureuil": {"content": "ecureuil_content", "mange": "grignoter", "mange_donne": "grignoter", "coup": "coup_animal", "cri": "", "riposte": ""},
 	"renard": {"content": "renard_content", "mange": "renifler", "mange_donne": "croquer", "coup": "coup_animal", "cri": "renard_glapit", "riposte": "morsure"},
 	"sphere": {"content": "sphere_content", "mange": "", "mange_donne": "croquer", "coup": "sphere_choc", "cri": "", "riposte": "sphere_choc"},
+	# 0.0.9.6 (#326) : « voit » : le cri d'un hostile qui a vu le joueur ; « battu » : à la fin de sa mort douce.
+	"rat_demon": {"content": "", "mange": "renifler", "mange_donne": "croquer", "coup": "coup_animal", "cri": "rat_couine", "riposte": "morsure", "voit": "rat_cri", "battu": "rat_couine"},
+	"piranha": {"content": "", "mange": "", "mange_donne": "", "coup": "coup_animal", "cri": "", "riposte": "piranha_morsure", "voit": "", "battu": "piranha_battu"},
 }
 
 # --- 0.0.9.5 : combat ---
@@ -8715,12 +8725,33 @@ func _on_animal_attacked(animal, family, damage: int, push: Vector3) -> void:
 		play_sound(riposte, animal.position + Vector3.UP * 0.3, -2.0)
 
 # Fin de la mort douce : de petites lueurs de sa couleur (la sphère s'éteint), un doux son.
+# 0.0.9.6 (#326) : un hostile laisse sa viande (« meat ») là où il était ; le filet du piranha remonte et flotte.
 func _on_animal_defeated(animal, family) -> void:
-	var size: float = float(family.info.height) * animal.size
-	var at: Vector3 = animal.position + Vector3.UP * size * 0.5
+	var swims := AnimalSpecies.swims(family.info)
+	var size: float = float(family.info.get("length", family.info.height)) * animal.size if swims else float(family.info.height) * animal.size
+	var at: Vector3 = animal.position + (Vector3.ZERO if swims else Vector3.UP * size * 0.5)
 	var tint: Color = AnimalSpecies.sphere_color(family.seed, animal.rank) if family.species == "sphere" else Color(0.95, 0.93, 0.85)
 	_glimmers(at, tint, size)
-	play_sound("sphere_eclate" if family.species == "sphere" else "objet_prendre", at, -4.0)
+	var battu := str(ANIMAL_SOUNDS.get(family.species, {}).get("battu", ""))
+	play_sound(battu if not battu.is_empty() else ("sphere_eclate" if family.species == "sphere" else "objet_prendre"), at, -4.0)
+	var meat := str(family.info.get("meat", ""))
+	if not meat.is_empty() and is_instance_valid(ground):
+		var piece := {"objet": meat}
+		if Meat.floats(meat):
+			ground.drop(piece, at, Vector3(at.x, at.y, at.z), _float_height, 0.05)
+		else:
+			ground.drop(piece, at, Vector3(at.x, at.y, at.z), _rest_height, 0.1)
+		objects_dirty = true
+
+# 0.0.9.6 : un hostile a vu le joueur : son cri (une fois par groupe).
+func _on_animal_roused(animal, family) -> void:
+	var cry := str(ANIMAL_SOUNDS.get(family.species, {}).get("voit", ""))
+	if not cry.is_empty():
+		play_sound(cry, animal.position + Vector3.UP * float(family.info.height) * 0.6, -3.0)
+
+# 0.0.9.6 : ce qui flotte (le filet de piranha) se pose à la surface de l'eau, sinon au sol.
+func _float_height(spot: Vector3) -> float:
+	return maxf(_rest_height(spot), water_surface(Vector2(spot.x, spot.z)))
 
 func _glimmers(at: Vector3, tint: Color, size: float) -> void:
 	var motes := CPUParticles3D.new()
@@ -10701,7 +10732,8 @@ func _rest_items_again(column: Vector2i) -> void:
 		var at: Vector3 = entry.position
 		if entry.has("hidden") or floori(at.x / SmoothTerrain.ZONE_SIZE) != column.x or floori(at.z / SmoothTerrain.ZONE_SIZE) != column.y:
 			continue
-		ground.rest_again(index, _rest_height(at))
+		# 0.0.9.6 : ce qui flotte reste à la surface de l'eau.
+		ground.rest_again(index, _float_height(at) if Meat.floats(str(entry.item.get("objet", ""))) else _rest_height(at))
 
 # --- 0.0.8.41 (#210, demandes de l'utilisateur) : un sac en filet posé au sol avec ses objets ; O + V (en le visant)
 # l'ouvre : ses 4 cases apparaissent dans l'inventaire (« Sac au sol ») ; R le reprend (avec son contenu et son poids).
@@ -11008,7 +11040,10 @@ func fire_use() -> String:
 	var index := aimed_fire()
 	if index < 0:
 		return ""
-	var fire: Dictionary = ground.entries[index].item
+	return fire_use_for(ground.entries[index].item)
+
+# 0.0.9.6 : ce que fait la main sur ce feu (tests : sans viser).
+func fire_use_for(fire: Dictionary) -> String:
 	var held := inventory.held()
 	var id: String = held.get("objet", "")
 	if id == "archet":
@@ -11021,6 +11056,9 @@ func fire_use() -> String:
 	# 0.0.8.83 (demande de l'utilisateur) : un épieu pas encore durci, au-dessus d'un feu allumé.
 	if id == "epieu" and Fire.is_lit(fire) and int((Inventory.units(held)[-1] if not Inventory.units(held).is_empty() else held).get("durci", 0)) != 1:
 		return "durcir"
+	# 0.0.9.6 (#326) : une viande crue au-dessus d'un feu allumé : elle cuit (un morceau à la fois).
+	if not Meat.cooked_of(id).is_empty() and Fire.is_lit(fire):
+		return "cuire"
 	return ""
 
 func fire_seconds(use: String) -> float:
@@ -11034,11 +11072,16 @@ func fire_seconds(use: String) -> float:
 			return Fire.TORCH_LIGHT_SECONDS
 		"durcir":
 			return Fire.HARDEN_SECONDS
+		"cuire":
+			return Meat.COOK_SECONDS
 	return Fire.FEED_SECONDS
 
 # Fait l'action du feu (au bout du clic maintenu).
 func do_fire_use(use: String) -> bool:
-	var index := aimed_fire()
+	return do_fire_use_at(use, aimed_fire())
+
+# 0.0.9.6 : l'action du feu sur ce feu-là (tests : sans viser).
+func do_fire_use_at(use: String, index: int) -> bool:
 	if index < 0:
 		return false
 	var fire: Dictionary = ground.entries[index].item.duplicate(true)
@@ -11076,6 +11119,20 @@ func do_fire_use(use: String) -> bool:
 			play_sound("feu_nourrir", ground.entries[index].position + Vector3.UP * 0.5, -4.0)
 			notebook_mark("durcir")
 			_notify("Pointe durcie au feu : l'épieu durera deux fois plus.")
+		# 0.0.9.6 (#326) : un morceau de viande cuit (le reste de la main attend son tour) ; cuit, il va à côté (case libre,
+		# sinon au sol devant le joueur).
+		"cuire":
+			var raw := inventory.held()
+			var cooked := Meat.cooked_of(str(raw.get("objet", "")))
+			if cooked.is_empty():
+				return false
+			inventory.pop_held()
+			var piece := {"objet": cooked}
+			if int(inventory.add_to_selected(Inventory.single(piece)).get("added", 0)) <= 0:
+				drop_items(Inventory.single(piece))
+			play_sound("griller", ground.entries[index].position + Vector3.UP * 0.5, -4.0)
+			notebook_mark("cuire")
+			_notify("%s : %d de vie en la mangeant (crue : %d)." % [Inventory.ITEMS[cooked].nom, Health.FOOD.get(cooked, 0), Health.FOOD.get(str(raw.get("objet", "")), 0)])
 		"nourrir":
 			var food := inventory.held()
 			var added: float = Inventory.fuel_minutes(Inventory.units(food)[-1] if not Inventory.units(food).is_empty() else food)

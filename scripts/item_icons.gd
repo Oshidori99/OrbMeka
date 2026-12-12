@@ -66,6 +66,13 @@ static func texture(id: String) -> Texture2D:
 					return drawn
 				image = _svg(BAG_SVG, SIZE)
 			# 0.0.8.15 (#239) : plante entière : son image du monde (assets/plants) ; gazon : une motte de terre herbue.
+			# 0.0.9.6 (#326) : viandes : leur image faite dans Blender (menu_images.gd), sinon un morceau dessiné ici.
+			"viande":
+				var meat := MenuImages.texture(id)
+				if meat != null:
+					_cache[id] = meat
+					return meat
+				image = _meat(spec.couleur, id.begins_with("filet"))
 			"plante":
 				image = _plant_picture(int(spec.get("plante", 0)))
 			"gazon":
@@ -553,6 +560,33 @@ static func _leaf_heap(essence: int) -> Image:
 				var light := shade * (1.08 if absf(b) < 0.18 and not needles else 1.0)
 				var color := Color(base.r * light, base.g * light, base.b * light, clampf(inside * 5.0, 0.0, 1.0))
 				image.set_pixel(x, y, image.get_pixel(x, y).blend(color.clamp()))
+	return image
+
+# 0.0.9.6 : un morceau de viande (bombé, éclairé en haut à gauche) ou un filet plat (bord argenté), si l'image faite
+# dans Blender manque.
+static func _meat(base: Color, filet: bool) -> Image:
+	var image := _blank()
+	var center := Vector2(SIZE * 0.5, SIZE * 0.55)
+	var radius := Vector2(SIZE * 0.4, SIZE * (0.2 if filet else 0.28))
+	_shadow(image, center + Vector2(2.0, radius.y * 0.9), Vector2(radius.x * 0.9, SIZE * 0.06))
+	var light := Vector3(-0.45, -0.6, 0.66).normalized()
+	for y in range(SIZE):
+		for x in range(SIZE):
+			var d := Vector2((x + 0.5 - center.x) / radius.x, (y + 0.5 - center.y) / radius.y)
+			d = d.rotated(-0.25)
+			var r := d.length() * (1.0 + 0.06 * sin(atan2(d.y, d.x) * 3.0))
+			if r >= 1.0:
+				continue
+			var normal := Vector3(d.x, d.y, sqrt(maxf(1.0 - r * r, 0.0)) * (0.5 if filet else 1.0)).normalized()
+			var m := 0.55 + 0.55 * maxf(normal.dot(light), 0.0)
+			var color := base
+			if filet and d.y > 0.55:
+				color = Color("#b9bec7")
+			elif not filet and _hash(floori(x / 2.0), floori(y / 2.0), 19) > 0.86:
+				color = base.lerp(Color(1, 0.92, 0.9), 0.45)
+			var shade := Color(color.r * m, color.g * m, color.b * m)
+			shade.a = clampf((1.0 - r) * radius.y, 0.0, 1.0)
+			image.set_pixel(x, y, shade.clamp())
 	return image
 
 # --- Fruits (0.0.7.5) ---

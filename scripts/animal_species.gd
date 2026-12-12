@@ -95,7 +95,8 @@ const SPECIES := {
 		"height": 0.42, "young_size": [0.62, 0.74], "adult_size": [0.94, 1.06],
 		"habitat": "lisieres", "family_area": 6500.0, "lowest": 6, "highest": 10,
 		"group": [2, 4], "territory": [18.0, 26.0], "spacing": 70.0,
-		"walk": 0.9, "run": 4.2, "flee": 6.0, "flee_at": 9.0, "flee_crouched": 6.0, "calm_at": 20.0,
+		# 0.0.9.6 (demande de l'utilisateur : il allait trop vite) : marche 0,9 → 0,7, trot 4,2 → 3,2, fuite 6 → 4,5 m/s.
+		"walk": 0.7, "run": 3.2, "flee": 4.5, "flee_at": 9.0, "flee_crouched": 6.0, "calm_at": 20.0,
 		"step_up": 0.45, "drop": 1.6, "slope": 0.9, "wade": 0.15,
 		"model": "res://assets/animals/renard.glb", "far_model": "res://assets/animals/renard_loin.glb",
 		"clips": {"saut": "trot", "mange": "renifle"},
@@ -119,7 +120,67 @@ const SPECIES := {
 		"health": 20, "returns": true, "attack": "roule", "bite": 2, "bite_every": 1.8, "reach": 0.7, "charge": 6.0,
 		"anger": 14.0,
 	},
+	# 0.0.9.6 (#326, décisions de l'utilisateur du 12.12) : les premiers hostiles. Le rat démon : une vraie forme de rat,
+	# mais lisse et tout violet (pas réaliste), deux petites cornes ; 1,5 fois la hauteur de l'herbe (brins de 24 à 56 cm,
+	# environ 35 cm vus : 0,55 m) ; groupes de 4 à 7 dans les pinèdes et aux abords des grottes, actifs surtout la nuit (le
+	# jour ils dorment en tas et ne se réveillent qu'à 3 m). Ils attaquent dès qu'ils voient le joueur (aggro : 8 m, 5 m
+	# accroupi), le poursuivent jusqu'à chase m ; 3 au plus mordent en même temps (animals.gd, max_biters), 1 ou 2 dégâts
+	# toutes les 1,5 s, portée très courte (il doit toucher le joueur) ; 15 vies ; battus, ils laissent leur viande.
+	#   aggro, aggro_crouched, aggro_asleep : distance où il voit le joueur (debout, accroupi, en dormant) ; chase :
+	#   distance où il abandonne ; bite : dégâts (nombre, ou [plus petit, plus grand]) ; hit_radius : boule visée ;
+	#   meat : objet laissé à sa mort ; swims : vit dans l'eau (piranha) ; free : hors de la limite des animaux animés.
+	"rat_demon": {
+		"name": "Rat démon", "young_name": "Jeune rat démon", "kind": HOSTILE, "version": 1,
+		"likes": [], "trust": 0.0, "shy": 0.0,
+		"portrait": "res://assets/ui/animaux/rat_demon.png",
+		"height": 0.55, "young_size": [0.74, 0.86], "adult_size": [0.92, 1.08],
+		"habitat": "pinedes", "family_area": 5200.0, "lowest": 16, "highest": 24,
+		"group": [4, 7], "territory": [9.0, 14.0], "spacing": 40.0,
+		"walk": 0.8, "run": 4.0, "flee": 4.5, "flee_at": 0.0, "flee_crouched": 0.0, "calm_at": 6.0,
+		"step_up": 0.4, "drop": 1.4, "slope": 0.9, "wade": 0.08,
+		"model": "res://assets/animals/rat_demon.glb", "far_model": "res://assets/animals/rat_demon_loin.glb",
+		"clips": {"saut": "course"},
+		"active": "nuit", "awake_by_day": 0.12, "nest_spread": 0.55,
+		# Modèle (Blender) : 55 cm aux oreilles, museau à 0,78 m du centre, arrière-train à 0,55 m : il mord à 1,15 m du
+		# joueur (museau contre lui) ; on le touche sur trois boules le long du corps (hit_along, m devant le centre).
+		"health": 15, "returns": true, "attack": "mord", "bites": [999, 999], "bite": [1, 2], "bite_every": 1.5, "reach": 1.15,
+		"anger": 20.0, "aggro": 8.0, "aggro_crouched": 5.0, "aggro_asleep": 3.0, "chase": 25.0, "hit_radius": 0.3, "hit_along": [0.45, 0.0, -0.3],
+		"meat": "viande_rat_demon",
+	},
+	# Le piranha : ressemble au vrai ; bancs de 8 à 12 dans un lac sur quatre environ (une dizaine de bancs par monde) ;
+	# il mord le joueur qui nage dans son lac : 2 dégâts par seconde, 3 au plus en même temps ; 10 vies ; battu, son filet
+	# remonte et flotte. Dessinés en série, nage faite par la carte graphique (animal_view.gd) : hors de la limite des 16.
+	"piranha": {
+		"name": "Piranha", "young_name": "Jeune piranha", "kind": HOSTILE, "version": 1,
+		"likes": [], "trust": 0.0, "shy": 0.0,
+		"portrait": "res://assets/ui/animaux/piranha.png",
+		"height": 0.13, "length": 0.32, "young_size": [0.72, 0.86], "adult_size": [0.92, 1.1],
+		"habitat": "lacs", "family_area": 0.0, "lowest": 6, "highest": 14, "lake_share": 4,
+		"group": [8, 12], "territory": [4.0, 6.0], "spacing": 0.0,
+		"walk": 0.5, "run": 2.4, "flee": 2.6, "flee_at": 0.0, "flee_crouched": 0.0, "calm_at": 4.0,
+		"step_up": 0.0, "drop": 0.0, "slope": 99.0, "wade": 99.0,
+		"fish_model": "res://assets/animals/piranha.glb", "drawn": "fish", "swims": true, "free": true,
+		"active": "toujours",
+		"health": 10, "returns": true, "attack": "mord", "bites": [999, 999], "bite": 2, "bite_every": 1.0, "reach": 0.42,
+		"anger": 12.0, "aggro": 9.0, "chase": 30.0, "hit_radius": 0.16,
+		"meat": "filet_piranha",
+	},
 }
+
+# 0.0.9.6 : profondeur d'eau où vit un poisson (m) ; un banc dans un lac au moins de ce rayon et de cette profondeur.
+const FISH_DEPTH := 0.7
+const FISH_LAKE_RADIUS := 4.5
+const FISH_LAKE_DEPTH := 1.0
+
+# Dégâts d'une morsure (« bite » : un nombre, ou [plus petit, plus grand]).
+static func bite_damage(info: Dictionary, rng: RandomNumberGenerator) -> int:
+	var bite: Variant = info.get("bite", 1)
+	if bite is Array:
+		return rng.randi_range(int(bite[0]), int(bite[1]))
+	return int(bite)
+
+static func swims(info: Dictionary) -> bool:
+	return bool(info.get("swims", false))
 
 # Couleur d'une sphère (tirée de sa famille et de son rang) : des teintes douces autour de l'orbe de l'accueil
 # (violet, turquoise, rose, bleu, ambre).
@@ -201,6 +262,10 @@ static func families(terrain: SmoothTerrain, world_seed: int, species: String, v
 			homes = _hazel_homes(terrain, world_seed, species, version, info)
 		"lisieres":
 			homes = _edge_homes(terrain, world_seed, species, version, info)
+		"pinedes":
+			homes = _pine_homes(terrain, world_seed, species, version, info)
+		"lacs":
+			return _lake_families(terrain, world_seed, species, version, info)
 	if homes.is_empty():
 		homes = _meadow_homes(terrain, world_seed, species, version, info)
 	var result := []
@@ -219,8 +284,9 @@ static func _world_share(terrain: SmoothTerrain) -> float:
 # Forêts de feuillus et vergers : le nombre de familles suit leur surface (une pour family_area m², entre lowest et
 # highest pour tout le monde), réparti entre les forêts selon leur taille ; dans chaque forêt, des centres tirés au
 # hasard, à l'écart les uns des autres.
-static func _forest_homes(terrain: SmoothTerrain, world_seed: int, species: String, version: int, info: Dictionary) -> Array:
-	var woods: Array = terrain.forests().filter(func(forest: Dictionary) -> bool: return int(forest.kind) != SmoothTerrain.FOREST_PINE)
+# 0.0.9.6 : pines : les pinèdes seulement (rats démons) au lieu des feuillus.
+static func _forest_homes(terrain: SmoothTerrain, world_seed: int, species: String, version: int, info: Dictionary, pines := false) -> Array:
+	var woods: Array = terrain.forests().filter(func(forest: Dictionary) -> bool: return (int(forest.kind) == SmoothTerrain.FOREST_PINE) == pines)
 	if woods.is_empty():
 		return []
 	var total := 0.0
@@ -331,6 +397,82 @@ static func _edge_homes(terrain: SmoothTerrain, world_seed: int, species: String
 				break
 	return homes
 
+# 0.0.9.6 (#326) : les rats démons : dans les pinèdes (autant de groupes que leur surface le permet, entre lowest et
+# highest), dont environ un tiers déplacés aux abords des entrées de grottes (4 à 8 m de l'entrée, sur le sol), prises
+# dans un ordre tiré de la graine. Sans grotte : tous dans les pinèdes ; sans pinède : dans l'herbe (families).
+static func _pine_homes(terrain: SmoothTerrain, world_seed: int, species: String, version: int, info: Dictionary) -> Array:
+	var homes: Array = _forest_homes(terrain, world_seed, species, version, info, true)
+	if homes.is_empty():
+		return homes
+	var entrances: Array = []
+	for at: Vector2 in terrain.cave_entrances():
+		entrances.append([hash([world_seed, "grotte", species, version, roundi(at.x * 10.0), roundi(at.y * 10.0)]), at])
+	entrances.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0] if a[0] != b[0] else (a[1].x < b[1].x if a[1].x != b[1].x else a[1].y < b[1].y))
+	var wanted := mini(roundi(homes.size() * 0.35), entrances.size())
+	if wanted <= 0:
+		return homes
+	var kept: Array = homes.slice(0, homes.size() - wanted)
+	var by_caves: Array = []
+	for entry: Array in entrances:
+		if by_caves.size() >= wanted:
+			break
+		var rng := RandomNumberGenerator.new()
+		rng.seed = int(entry[0])
+		for attempt in range(6):
+			var at: Vector2 = entry[1] + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(4.0, 8.0)
+			if _too_close(at, kept, float(info.spacing)) or _too_close(at, by_caves, float(info.spacing)) or not home_ok(terrain, at, info):
+				continue
+			by_caves.append(at)
+			break
+	# Pas assez de place près des grottes : des groupes de pinède restent.
+	var result: Array = kept + by_caves
+	if by_caves.size() < wanted:
+		result.append_array(homes.slice(homes.size() - wanted, homes.size() - by_caves.size()))
+	return result
+
+# 0.0.9.6 (#326) : les piranhas : un banc dans un lac sur lake_share environ (assez grand et profond : FISH_LAKE_RADIUS,
+# FISH_LAKE_DEPTH), les lacs pris dans un ordre tiré de la graine, entre lowest et highest bancs pour tout le monde ;
+# territoire : le lac (son centre, son rayon et sa longueur). Familles avec « lake » (le lac, pour les tests et
+# l'information).
+static func _lake_families(terrain: SmoothTerrain, world_seed: int, species: String, version: int, info: Dictionary) -> Array:
+	var lakes: Array = []
+	for lake: Dictionary in terrain.all_lakes():
+		if float(lake.radius) < FISH_LAKE_RADIUS or float(lake.get("depth", 0.0)) < FISH_LAKE_DEPTH:
+			continue
+		var center: Vector2 = (lake.start + lake.end) / 2.0
+		var column := Vector2i(roundi(center.x / SmoothTerrain.STEP), roundi(center.y / SmoothTerrain.STEP))
+		if terrain.water_level_at(center) - terrain.ground_height(column) < FISH_DEPTH + 0.3:
+			continue
+		lakes.append([hash([world_seed, "lac", species, version, SmoothTerrain.lake_id(lake)]), lake])
+	lakes.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0] if a[0] != b[0] else SmoothTerrain.lake_id(a[1]) < SmoothTerrain.lake_id(b[1]))
+	var share := _world_share(terrain)
+	var lowest := maxi(roundi(int(info.lowest) * share), 1)
+	var highest := maxi(roundi(int(info.highest) * share), 1)
+	var every := maxi(int(info.get("lake_share", 4)), 1)
+	var chosen: Array = []
+	for entry: Array in lakes:
+		if chosen.size() < highest and posmod(int(entry[0]), every) == 0:
+			chosen.append(entry[1])
+	for entry: Array in lakes:
+		if chosen.size() >= lowest:
+			break
+		if not chosen.has(entry[1]):
+			chosen.append(entry[1])
+	var result := []
+	for lake: Dictionary in chosen:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = hash([world_seed, "famille", species, version, result.size()])
+		var group: Array = info.group
+		var center: Vector2 = (lake.start + lake.end) / 2.0
+		var radius: float = float(lake.radius) * 0.8 + lake.start.distance_to(lake.end) * 0.5
+		result.append({"id": result.size(), "species": species, "home": center, "radius": radius, "seed": int(rng.randi()), "count": rng.randi_range(int(group[0]), int(group[1])), "lake": lake})
+	return result
+
+# 0.0.9.6 : assez d'eau ici pour un poisson (d'après la graine).
+static func fish_spot_ok(terrain: SmoothTerrain, at: Vector2) -> bool:
+	var column := Vector2i(roundi(at.x / SmoothTerrain.STEP), roundi(at.y / SmoothTerrain.STEP))
+	return terrain.water_level_at(at) - terrain.ground_height(column) >= FISH_DEPTH
+
 # Monde sans forêt de feuillus (génération d'avant les forêts, ou forêts coupées dans les réglages) : dans l'herbe,
 # une famille au plus par carré de 96 m, les carrés pris dans un ordre tiré de la graine. 0.0.9.5 : aussi l'habitat
 # des sphères (« pres ») : jamais au cœur d'une forêt.
@@ -374,13 +516,15 @@ static func members(terrain: SmoothTerrain, family: Dictionary) -> Array:
 	rng.seed = hash([int(family.seed), "membres"])
 	var result := []
 	var home: Vector2 = family.home
+	var fish := swims(info)
 	for index in range(int(family.count)):
 		var young := index >= 2
 		var sizes: Array = info.young_size if young else info.adult_size
 		var at := home
 		for attempt in range(8):
-			var tried: Vector2 = home + Vector2.from_angle(rng.randf() * TAU) * sqrt(rng.randf()) * float(family.radius) * 0.6
-			if spot_ok(terrain, tried, info):
+			# 0.0.9.6 : un poisson, en banc près du centre du lac, là où l'eau est assez profonde.
+			var tried: Vector2 = home + Vector2.from_angle(rng.randf() * TAU) * sqrt(rng.randf()) * (2.0 if fish else float(family.radius) * 0.6)
+			if fish_spot_ok(terrain, tried) if fish else spot_ok(terrain, tried, info):
 				at = tried
 				break
 		result.append({"young": young, "size": rng.randf_range(sizes[0], sizes[1]), "at": at, "heading": rng.randf() * TAU})

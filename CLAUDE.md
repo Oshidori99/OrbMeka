@@ -167,8 +167,8 @@ L'utilisateur peut lancer Claude Code dans le cloud depuis son téléphone, sur 
 - **Optimisation** : chantier fini (0.0.8.90 à 0.0.8.99). Pour la passe de fin de 0.0.9 : outil `.\tools\mesurer.ps1`
   (`-Carte 1` = Radeon 610M, le « PC bon marché » ; résultats dans docs/mesures/) et tableau docs/idees/optimisation.md
   (idées restantes et non retenues comprises).
-- **0.0.9 — Animaux** : 0.0.9.5 publiée (combat, renard neutre, sphères, écureuils grimpeurs, musiques DeepAI) ;
-  suivantes : 0.0.9.6 (#326 rats démons et piranhas, viandes et cuisson, effort élevé), 0.0.9.7 (#328 Ronronnelle,
+- **0.0.9 — Animaux** : 0.0.9.6 publiée (rats démons, piranhas, viandes et cuisson, coups visibles, renards ralentis) ;
+  suivantes : 0.0.9.7 (#328 Ronronnelle,
   #249 oiseaux et grillons, élevé), 0.0.9.8 (#60 Brioche, #329 pelote, #189 pics, effort extra), puis #333 difficulté et
   #327 optimisation ; tout avec Opus.
   Plan et décisions dans docs/idees/0.0.9-animaux.md (versions, réglages, combat, nombre d'animaux,

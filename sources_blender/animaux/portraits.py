@@ -32,6 +32,10 @@ ANIMAUX = {
     # ses couleurs sont dans les sommets du modèle. La sphère est faite ici (dessinée par le code dans le jeu).
     "renard": {"modele": os.path.join(GAME, "assets", "animals", "renard.glb"), "azimut": 38.0, "hauteur": 10.0, "remplir": 0.74, "animation": "repos", "couleurs_des_sommets": True, "cacher": ["Icosphere"]},
     "sphere": {"construire": "sphere", "azimut": 30.0, "hauteur": 18.0, "remplir": 0.62},
+    # 0.0.9.6 (#326) : les premiers hostiles, leurs modèles du monde (couleurs dans les sommets). Le rat démon debout
+    # (pose « repos »), vu un peu plus de face (sa longue queue part derrière lui) ; le piranha presque de profil.
+    "rat_demon": {"modele": os.path.join(GAME, "assets", "animals", "rat_demon.glb"), "azimut": 30.0, "hauteur": 14.0, "remplir": 1.22, "animation": "repos", "couleurs_des_sommets": True, "cacher": ["Icosphere"]},
+    "piranha": {"modele": os.path.join(GAME, "assets", "animals", "piranha.glb"), "azimut": 62.0, "hauteur": 10.0, "remplir": 0.84, "couleurs_des_sommets": True},
 }
 
 # Cadre (en part du rayon de l'image) et couleurs d'écran (0 à 1).

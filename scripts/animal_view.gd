@@ -16,7 +16,15 @@ extends Node3D
 # chaque instance (frappée : un éclat ; battue : elle grossit un peu en s'éteignant). Elles roulent (animals.gd, spin).
 # Les terriers des renards (#330) : un petit monticule de terre et son trou sombre, dessinés en série devant les
 # familles proches (le terrain ne change pas). Un animal battu (mort douce) se couche, rapetisse et s'enfonce un peu.
+#
+# 0.0.9.6 (#326) : coup reçu (demande de l'utilisateur : qu'on le voie) : l'animal frappé passe en priorité parmi les
+# animés et s'éclaire de rouge un instant (une seconde matière, échangée le temps de l'éclat : rien par image) ; les
+# sphères et les piranhas : par leurs données d'instance. Les piranhas (assets/animals/piranha.glb, un modèle sans
+# squelette) sont tous dessinés en série, hors de la limite des animés : leur queue ondule dans la carte graphique
+# (FISH_SHADER), plus vite quand ils nagent vite ; battus, ils se retournent et remontent doucement. Le galop et le trot
+# ne sont jamais joués plus vite que RATE_MAX (un renard en fuite ne s'agite plus).
 const Species = preload("res://scripts/animal_species.gd")
+const RATE_MAX := 1.25
 
 const MAX_ANIMATED := 16
 const MAX_ANIMATED_WEB := 12
@@ -51,6 +59,11 @@ var _spheres: MultiMeshInstance3D
 var _dens: MultiMeshInstance3D
 var _wait := 0.0
 var _material: StandardMaterial3D
+var _hit_material: StandardMaterial3D
+# 0.0.9.6 : piranhas dessinés ([animal, famille]).
+var fish_drawn: Array = []
+var _fish: MultiMeshInstance3D
+const FISH_ROOM := 160
 const SPHERE_ROOM := 96
 const DEN_ROOM := 24
 const DEFEAT_TIME := 1.6
@@ -72,6 +85,16 @@ func material() -> StandardMaterial3D:
 		_material.roughness = 0.85
 		_material.metallic_specular = 0.25
 	return _material
+
+# 0.0.9.6 : la même, éclairée de rouge : l'animal qui vient d'être frappé.
+func hit_material() -> StandardMaterial3D:
+	if _hit_material == null:
+		_hit_material = material().duplicate()
+		_hit_material.albedo_color = Color(1.0, 0.72, 0.72)
+		_hit_material.emission_enabled = true
+		_hit_material.emission = Color(1.0, 0.28, 0.22)
+		_hit_material.emission_energy_multiplier = 0.9
+	return _hit_material
 
 # Modèles d'une espèce, lus une fois : la scène animée, sa hauteur au repos, et les deux modèles figés.
 func model(species: String) -> Dictionary:
@@ -156,10 +179,11 @@ func _slot_model(slot: Dictionary, species: String) -> bool:
 			return false
 		var node: Node3D = (entry.scene as PackedScene).instantiate()
 		node.name = "Animal_%s" % species
-		for part: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
+		var parts: Array = node.find_children("*", "MeshInstance3D", true, false)
+		for part: MeshInstance3D in parts:
 			part.material_override = material()
 		add_child(node)
-		slot.models[species] = {"node": node, "player": node.find_child("AnimationPlayer", true, false)}
+		slot.models[species] = {"node": node, "player": node.find_child("AnimationPlayer", true, false), "parts": parts, "lit": false}
 	slot.species = species
 	slot.node = slot.models[species].node
 	slot.player = slot.models[species].player
@@ -190,6 +214,9 @@ func release(animal) -> void:
 	for index in range(sphere_drawn.size() - 1, -1, -1):
 		if sphere_drawn[index][0] == animal:
 			sphere_drawn.remove_at(index)
+	for index in range(fish_drawn.size() - 1, -1, -1):
+		if fish_drawn[index][0] == animal:
+			fish_drawn.remove_at(index)
 
 # 0.0.9.3 (Paramètres → Vidéo, « Animation des animaux ») : nombre d'animaux animés au plus. Les places en trop sont
 # libérées (leurs modèles gardés, cachés) ; il en faut plus : ajoutées.
@@ -215,7 +242,7 @@ func animated_count() -> int:
 	return total
 
 func series_count() -> int:
-	return far_drawn.size() + sphere_drawn.size()
+	return far_drawn.size() + sphere_drawn.size() + fish_drawn.size()
 
 func update(delta: float) -> void:
 	_wait -= delta
@@ -226,6 +253,7 @@ func update(delta: float) -> void:
 	_place_series()
 	_place_spheres()
 	_place_dens()
+	_place_fish()
 
 func _eye() -> Vector3:
 	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
@@ -237,20 +265,26 @@ func _choose() -> void:
 	var limit := draw_distance * draw_distance
 	var candidates: Array = []
 	sphere_drawn.clear()
+	fish_drawn.clear()
 	dens_drawn.clear()
 	for family in animals.near:
 		if bool(family.info.get("den", false)) and dens_drawn.size() < DEN_ROOM and eye.distance_squared_to(Vector3(family.home.x, eye.y, family.home.y)) <= limit:
 			dens_drawn.append(family)
-		var sphere: bool = str(family.info.get("drawn", "")) == "sphere"
+		var drawn := str(family.info.get("drawn", ""))
 		for animal in family.members:
 			var distance: float = eye.distance_squared_to(animal.position)
-			if sphere:
+			if drawn == "sphere":
 				if distance <= limit and sphere_drawn.size() < SPHERE_ROOM:
 					sphere_drawn.append([animal, family])
 				continue
+			if drawn == "fish":
+				if distance <= limit and fish_drawn.size() < FISH_ROOM:
+					fish_drawn.append([animal, family])
+				continue
 			if distance <= limit:
-				# Déjà animé : gardé tant qu'un autre n'est pas nettement plus près.
-				candidates.append([distance * (0.7 if animal.slot >= 0 else 1.0), animal, family])
+				# Déjà animé : gardé tant qu'un autre n'est pas nettement plus près. 0.0.9.6 : celui qu'on vient de frapper
+				# passe devant (on voit son éclat et son recul).
+				candidates.append([distance * (0.7 if animal.slot >= 0 else 1.0) * (0.05 if animal.flash > 0.0 else 1.0), animal, family])
 	candidates.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	var wanted := {}
 	for index in range(mini(max_animated, candidates.size())):
@@ -294,6 +328,13 @@ func _place_animated() -> void:
 			at.y -= (1.0 - left) * 0.06
 		var node: Node3D = slot.node
 		node.transform = Transform3D(Basis(Vector3.UP, animal.heading).scaled(Vector3(size, size, size)), at)
+		# 0.0.9.6 : frappé : éclairé de rouge le temps de l'éclat.
+		var kept: Dictionary = slot.models[slot.species]
+		var lit: bool = animal.flash > 0.0
+		if lit != bool(kept.get("lit", false)):
+			kept.lit = lit
+			for part: MeshInstance3D in kept.get("parts", []):
+				part.material_override = hit_material() if lit else material()
 		var player: AnimationPlayer = slot.player
 		if player == null:
 			continue
@@ -301,9 +342,9 @@ func _place_animated() -> void:
 		var clip: String = Species.clip_of(info, state)
 		var rate := 1.0
 		if state == Species.WALK:
-			rate = animal.speed / float(info.walk)
+			rate = minf(animal.speed / float(info.walk), RATE_MAX * 1.6)
 		elif state == Species.BOUND:
-			rate = animal.speed / float(info.run)
+			rate = minf(animal.speed / float(info.run), RATE_MAX)
 		elif state == Species.CLIMB:
 			# Accroché au tronc sans bouger : la pose de la grimpe, presque figée.
 			rate = 1.0 if animal.climb_phase != 0 else 0.12
@@ -517,9 +558,108 @@ func _place_dens() -> void:
 	var eye: Vector3 = animals.observer
 	_dens.custom_aabb = AABB(eye - Vector3(draw_distance + 8.0, 80.0, draw_distance + 8.0), Vector3(draw_distance + 8.0, 80.0, draw_distance + 8.0) * 2.0)
 
+# --- 0.0.9.6 (#326) : les piranhas ---
+# Modèle fait dans Blender (piranha.glb : tête vers +Z, longueur 1, origine au milieu du corps, couleurs des sommets).
+# Données d'instance : r : phase du battement de la queue, g : force (plus forte en nageant vite), b : éclat d'un coup.
+const FISH_SHADER := """
+shader_type spatial;
+render_mode cull_disabled;
+varying float flash;
+void vertex() {
+	flash = INSTANCE_CUSTOM.b;
+	float back = clamp(0.3 - VERTEX.z, 0.0, 1.0);
+	VERTEX.x += sin(INSTANCE_CUSTOM.r - VERTEX.z * 7.0) * back * back * 0.2 * INSTANCE_CUSTOM.g;
+}
+void fragment() {
+	ALBEDO = mix(COLOR.rgb, vec3(1.0, 0.78, 0.74), flash * 0.6);
+	ROUGHNESS = 0.42;
+	SPECULAR = 0.6;
+	EMISSION = vec3(1.0, 0.28, 0.22) * flash * 0.8;
+}
+"""
+static var _fish_mesh: Mesh
+static var _fish_material: ShaderMaterial
+static var _fish_loaded := false
+
+static func fish_mesh() -> Mesh:
+	if _fish_loaded:
+		return _fish_mesh
+	_fish_loaded = true
+	var path := str(Species.SPECIES.piranha.get("fish_model", ""))
+	if not ResourceLoader.exists(path):
+		push_error("Modèle du piranha introuvable : %s" % path)
+		return null
+	var probe: Node = (load(path) as PackedScene).instantiate()
+	var found := probe.find_children("*", "MeshInstance3D", true, false)
+	if not found.is_empty():
+		var part: MeshInstance3D = found[0]
+		_fish_mesh = part.mesh
+	probe.free()
+	return _fish_mesh
+
+static func fish_material() -> ShaderMaterial:
+	if _fish_material == null:
+		var shader := Shader.new()
+		shader.code = FISH_SHADER
+		_fish_material = ShaderMaterial.new()
+		_fish_material.shader = shader
+	return _fish_material
+
+func _place_fish() -> void:
+	if fish_drawn.is_empty() and _fish == null:
+		return
+	if _fish == null:
+		var mesh := fish_mesh()
+		if mesh == null:
+			return
+		var multi := MultiMesh.new()
+		multi.transform_format = MultiMesh.TRANSFORM_3D
+		multi.use_custom_data = true
+		multi.mesh = mesh
+		multi.instance_count = FISH_ROOM
+		multi.visible_instance_count = 0
+		_fish = MultiMeshInstance3D.new()
+		_fish.name = "Piranhas"
+		_fish.multimesh = multi
+		_fish.material_override = fish_material()
+		_fish.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_fish)
+	var multi := _fish.multimesh
+	var used := 0
+	for entry: Array in fish_drawn:
+		var animal = entry[0]
+		var family = entry[1]
+		var size: float = float(family.info.get("length", 0.3)) * animal.size
+		var basis := Basis(Vector3.UP, animal.heading) * Basis(Vector3.RIGHT, animal.pitch)
+		var at: Vector3 = animal.position
+		var strength: float = clampf(0.35 + animal.speed * 0.4, 0.35, 1.4)
+		if animal.dying > 0.0:
+			# Battu : il se retourne sur le dos et remonte doucement.
+			var gone := 1.0 - clampf(animal.dying / DEFEAT_TIME, 0.0, 1.0)
+			basis = basis * Basis(Vector3.BACK, PI * minf(gone * 1.6, 1.0))
+			at.y += gone * 0.25
+			strength = 0.1
+		multi.set_instance_transform(used, Transform3D(basis.scaled(Vector3(size, size, size)), at))
+		multi.set_instance_custom_data(used, Color(fposmod(animal.hop * 6.0, TAU), strength, clampf(animal.flash / 0.32, 0.0, 1.0), 0.0))
+		used += 1
+	multi.visible_instance_count = used
+	var eye: Vector3 = animals.observer
+	_fish.custom_aabb = AABB(eye - Vector3(draw_distance + 8.0, 80.0, draw_distance + 8.0), Vector3(draw_distance + 8.0, 80.0, draw_distance + 8.0) * 2.0)
+
 # Préchauffage des shaders (world.gd, rendu Compatibility) : une copie de chaque sorte de modèle d'animal.
 func warm_copies() -> Array:
 	var copies: Array = []
+	# 0.0.9.6 : le piranha, sa nage et l'éclat rouge des animaux frappés.
+	if fish_mesh() != null:
+		var school := MultiMesh.new()
+		school.transform_format = MultiMesh.TRANSFORM_3D
+		school.use_custom_data = true
+		school.mesh = fish_mesh()
+		school.instance_count = 1
+		var swimming := MultiMeshInstance3D.new()
+		swimming.multimesh = school
+		swimming.material_override = fish_material()
+		copies.append(swimming)
 	var ball := MultiMesh.new()
 	ball.transform_format = MultiMesh.TRANSFORM_3D
 	ball.use_custom_data = true
@@ -537,6 +677,10 @@ func warm_copies() -> Array:
 			animated.mesh = entry.mesh
 			animated.material_override = material()
 			copies.append(animated)
+			var struck := MeshInstance3D.new()
+			struck.mesh = entry.mesh
+			struck.material_override = hit_material()
+			copies.append(struck)
 		for pose: String in entry.poses:
 			var multi := MultiMesh.new()
 			multi.transform_format = MultiMesh.TRANSFORM_3D

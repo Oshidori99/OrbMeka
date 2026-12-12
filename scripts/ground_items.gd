@@ -17,6 +17,7 @@ const Plants = preload("res://scripts/plants.gd")
 const StoneHeads = preload("res://scripts/stone_heads.gd")
 const ToolModels = preload("res://scripts/tool_models.gd")
 const NetBag = preload("res://scripts/net_bag.gd")
+const Meat = preload("res://scripts/meat.gd")
 # Au-delà, les plus anciens disparaissent (seulement s'ils sont très nombreux).
 const MAX_ITEMS := 3000
 # 0.0.8.23 : tas de feuilles : comptés à part (ils ne font jamais disparaître les autres objets) ; au-delà, le plus
@@ -314,6 +315,9 @@ static func size_of(value: Dictionary) -> float:
 			return HAZELNUT_SIZE * nut_look
 		"eclat":
 			return PIECE_SIZE
+		# 0.0.9.6 (#326) : viandes : leur longueur (meat.gd).
+		"viande":
+			return Meat.size_of(str(value.get("objet", "")))
 		# 0.0.8.4 (#213) : fibres et liane : modèles déjà à leur taille (fibers.gd). 0.0.8.23 : tas de feuilles aussi.
 		"fibre", "liane", "ficelle", "outil_brut", "outil_pierre", "sac", "feuilles", "feu":
 			return 1.0
@@ -352,6 +356,8 @@ static func lift(value: Dictionary) -> float:
 		return 0.0
 	if _kind(value) == "gazon":
 		return TURF_HEIGHT * 0.5
+	if _kind(value) == "viande":
+		return Meat.lift(str(value.get("objet", "")))
 	return size_of(value) * (0.5 if _kind(value) in ["fruit", "bois", "orbe"] else 0.3)
 
 # Fruits : le modèle des arbres (rayon 1) ; bois : cylindre couché le long de son orientation ; autres : diamètre 1.
@@ -440,6 +446,8 @@ func _mesh(value: Dictionary) -> Mesh:
 		return turf_mesh()
 	if _kind(value) == "feuilles":
 		return leaf_pile_mesh(clampi(int(value.get("essence", 0)), 0, 3), leaf_pile_step(value))
+	if _kind(value) == "viande":
+		return Meat.mesh(str(value.get("objet", "")))
 	if _kind(value) == "fruit":
 		return Trees._fruit_mesh(Trees.APPLE if str(value.get("objet", "")).begins_with("pomme") else Trees.HAZEL, _two_tone(value))
 	# 0.0.8.53 : torche et archet : leur modèle (fait dans Blender, fire.gd).
@@ -594,6 +602,9 @@ func _plain_material(value: Dictionary) -> Material:
 	# Fruits : le matériau de leur modèle (celui des arbres), couleur de chaque pomme dans ses données.
 	if _kind(value) == "fruit":
 		return null
+	# 0.0.9.6 : viandes : couleurs de leurs sommets.
+	if _kind(value) == "viande":
+		return Meat.material()
 	# Bois : l'écorce de son essence (comme les arbres) ; 0.0.8.53 : torche et archet : les matières de leur modèle.
 	if _kind(value) == "bois" and Fire.wood_model(value) != null:
 		return null

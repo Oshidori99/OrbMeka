@@ -58,6 +58,18 @@ extends Node3D
 #   abattu ou tombé : ils sautent.
 # - Sauvegarde, format 3 : par famille, battus en attente de retour et jour du dernier retour ; par membre, ses vies.
 #   Reconnu au bit 0x80 du nombre de membres. Les formats 1 et 2 se relisent encore.
+#
+# 0.0.9.6 (#326, premiers hostiles) :
+# - Rats démons : ils voient le joueur (aggro, moins loin accroupi, 3 m en dormant) et toute la famille se fâche (_rouse,
+#   signal roused) ; ils le poursuivent (chase) et mordent ; en Créatif ils l'ignorent tant qu'on ne les frappe pas.
+# - Mordeurs : max_biters (3) au plus en même temps, toutes espèces comprises (_biters) ; les autres tournent autour, à un
+#   pas, et prennent la première place libre. Prêt pour la difficulté (#333 : 2 / 3 / 4).
+# - Piranhas (swims) : en banc dans leur lac, en trois dimensions (_fish_step) ; ils mordent le joueur qui nage dans
+#   leur lac. Pas de chemin ni de sol : l'eau assez profonde (Species.FISH_DEPTH) suffit. La profondeur n'est pas
+#   enregistrée (rien ne change dans le format 3) : à mi-eau à la réouverture.
+# - Coup reçu (demande de l'utilisateur) : un éclat (flash, KNOCK_FLASH s, dessiné par animal_view.gd) et un recul
+#   (petit bond en arrière, KNOCK_DISTANCE m, sans passer à travers ce qui l'entoure), pour toutes les espèces.
+# - Viande : battu, il laisse « meat » (world.gd, à la fin de la mort douce ; le filet du piranha flotte).
 const Species = preload("res://scripts/animal_species.gd")
 const SmoothTerrain = preload("res://scripts/smooth_terrain.gd")
 const DayNight = preload("res://scripts/day_night.gd")
@@ -114,6 +126,14 @@ const REGEN_EVERY := 20.0
 const REGEN_AFTER := 8.0
 const HIT_TRUST := 0.12
 const DEFEAT_TIME := 1.6
+# 0.0.9.6 : coup reçu : éclat (s), recul (m, durée du petit bond en s) ; mordeurs en même temps (#333 : réglable).
+const KNOCK_FLASH := 0.32
+const KNOCK_DISTANCE := 0.9
+const KNOCK_TIME := 0.2
+const MAX_BITERS := 3
+# Piranhas : écart au fond et à la surface (m).
+const FISH_FLOOR := 0.2
+const FISH_TOP := 0.18
 # Fâché : il oublie le joueur au-delà de ANGER_REACH m.
 const ANGER_REACH := 30.0
 # Célestes rassurés : portée, confiance gagnée (effet entier), temps où ils ont moins peur, poids dans trust_score ;
@@ -238,6 +258,10 @@ class Animal:
 	var climb_top := 0.0
 	var climb_phase := 0
 	var climb_wait := 0.0
+	# 0.0.9.6 : hauteur de l'arc d'un bond (-1 : celle du grand bond) ; piranha : but en trois dimensions, tangage.
+	var leap_lift := -1.0
+	var target3 := Vector3.ZERO
+	var pitch := 0.0
 
 class Family:
 	var id := 0
@@ -432,6 +456,8 @@ func update(delta: float) -> void:
 				_step(animal, family, delta, night)
 	most_thinks = maxi(most_thinks, thinks)
 	most_picks = maxi(most_picks, picks)
+	if not _biters.is_empty():
+		_update_biters()
 	# 0.0.9.5 : mort douce finie : retirés après le passage (pas pendant).
 	for gone: Array in _defeated:
 		_remove_defeated(gone[0], gone[1])
@@ -527,7 +553,9 @@ func _change_level(family: Family, level: int) -> void:
 			animal.airborne = false
 			animal.fall = 0.0
 			animal.speed = 0.0
-			animal.position.y = _floor(animal.position.x, animal.position.z)
+			animal.position.y = _rest_height(family, Vector2(animal.position.x, animal.position.z))
+			animal.leap_lift = -1.0
+			_biters.erase(animal)
 	if level == AWAY:
 		family.left_at = clock
 		return
@@ -583,7 +611,7 @@ func _born(family: Family) -> void:
 		animal.young = bool(entry.young)
 		animal.size = float(entry.size)
 		var at: Vector2 = entry.at
-		animal.position = Vector3(at.x, _floor(at.x, at.y), at.y)
+		animal.position = Vector3(at.x, _rest_height(family, at), at.y)
 		animal.heading = float(entry.heading)
 		animal.state = Species.REST
 		animal.time_left = rng.randf_range(0.5, 5.0)
@@ -651,6 +679,10 @@ func _place_far(family: Family, animal: Animal, night: bool, always: bool, reach
 	animal.climb_phase = 0
 	animal.angry = 0.0
 	animal.charging = false
+	# 0.0.9.6 : un piranha : une autre place dans l'eau de son lac.
+	if Species.swims(info):
+		_place_fish(family, animal)
+		return
 	if _sleeps(animal, family, night):
 		var nest := _nest(family, animal)
 		animal.position = Vector3(nest.x, _floor(nest.x, nest.y), nest.y)
@@ -698,6 +730,7 @@ func _update_far(delta: float, night: bool) -> void:
 func _step(animal: Animal, family: Family, delta: float, night: bool) -> void:
 	animal.time_left -= delta
 	animal.think -= delta
+	animal.flash = maxf(animal.flash - delta, 0.0)
 	# 0.0.9.5 : mort douce en cours : il ne fait plus rien ; fini, il est retiré après ce passage.
 	if animal.dying > 0.0:
 		animal.dying -= delta
@@ -706,12 +739,15 @@ func _step(animal: Animal, family: Family, delta: float, night: bool) -> void:
 			if not _defeated.any(func(gone: Array) -> bool: return gone[0] == animal):
 				_defeated.append([animal, family])
 		return
-	animal.flash = maxf(animal.flash - delta, 0.0)
 	animal.bite_wait = maxf(animal.bite_wait - delta, 0.0)
 	animal.calm_left = maxf(animal.calm_left - delta, 0.0)
 	if animal.angry > 0.0:
 		animal.angry = maxf(animal.angry - delta, 0.0)
 	_heal(animal, family, delta)
+	# 0.0.9.6 : un piranha nage (ni sol, ni chemin).
+	if Species.swims(family.info):
+		_fish_step(animal, family, delta)
+		return
 	if animal.think <= 0.0 and thinks < _think_limit:
 		thinks += 1
 		_think(animal, family, night)
@@ -742,10 +778,16 @@ func _think(animal: Animal, family: Family, night: bool) -> void:
 	if animal.state != Species.WALK and animal.state != Species.BOUND and not animal.airborne:
 		_settle(animal, family)
 	var moving := animal.state == Species.WALK or animal.state == Species.BOUND
+	# 0.0.9.6 (#326) : un hostile voit le joueur (en Survie) : toute sa famille se fâche et l'attaque.
+	if int(info.kind) == Species.HOSTILE and observer_active and absf(animal.position.y - observer.y) < 3.0:
+		_notice(animal, family, distance)
+		if animal.angry <= 0.0 and observer_vulnerable and distance < sight_of(animal, family):
+			_rouse(animal, family)
 	# 0.0.9.5 : fâché (frappé) : il riposte, ou attend de pouvoir le faire, au lieu de fuir.
 	if animal.angry > 0.0 and observer_active and absf(animal.position.y - observer.y) < 6.0 and not animal.airborne and not animal.leaping:
-		if distance > ANGER_REACH:
+		if distance > float(info.get("chase", ANGER_REACH)):
 			animal.angry = 0.0
+			_biters.erase(animal)
 		elif _attack(animal, family, away, distance):
 			return
 	if animal.state == Species.BITE and animal.time_left > 0.0:
@@ -937,6 +979,7 @@ func _escape(animal: Animal, family: Family, goal: Vector2) -> bool:
 		if not _path_ok(landing, onward, info):
 			continue
 		animal.leaping = true
+		animal.leap_lift = -1.0
 		animal.leap_from = animal.position
 		animal.leap_to = landing
 		animal.leap_at = 0.0
@@ -1085,11 +1128,12 @@ func _blocked(animal: Animal, _family: Family) -> void:
 func _leap_step(animal: Animal, family: Family, delta: float) -> void:
 	animal.leap_at = minf(animal.leap_at + delta / animal.leap_time, 1.0)
 	var t := animal.leap_at
-	var lift := maxf(absf(animal.leap_to.y - animal.leap_from.y) * 0.3, 0.0) + 0.35
+	var lift := maxf(absf(animal.leap_to.y - animal.leap_from.y) * 0.3, 0.0) + (animal.leap_lift if animal.leap_lift >= 0.0 else 0.35)
 	animal.position = animal.leap_from.lerp(animal.leap_to, t) + Vector3.UP * (4.0 * lift * t * (1.0 - t))
 	animal.hop += delta * animal.speed
 	if t >= 1.0:
 		animal.leaping = false
+		animal.leap_lift = -1.0
 		animal.position = animal.leap_to
 		_arrive(animal, family)
 
@@ -1174,7 +1218,7 @@ func strike(animal: Animal, family: Family, damage: int, from: Vector3) -> Strin
 		return ""
 	animal.health -= float(damage)
 	animal.hurt_at = clock
-	animal.flash = 0.25
+	animal.flash = KNOCK_FLASH
 	animal.trust = maxf(animal.trust - HIT_TRUST, 0.0)
 	animal.accepted = false
 	animal.food = Vector3.INF
@@ -1205,6 +1249,9 @@ func strike(animal: Animal, family: Family, damage: int, from: Vector3) -> Strin
 		animal.angry = 0.0
 		animal.charging = false
 		animal.tree = null
+		animal.leaping = false
+		animal.leap_lift = -1.0
+		_biters.erase(animal)
 		entry.battus = int(entry.get("battus", 0)) + 1
 		return "abattu"
 	animal.angry = float(family.info.get("anger", 12.0))
@@ -1212,13 +1259,53 @@ func strike(animal: Animal, family: Family, damage: int, from: Vector3) -> Strin
 	animal.think = 0.0
 	var bites: Array = family.info.get("bites", [99, 99])
 	animal.bites_left = rng.randi_range(int(bites[0]), int(bites[1]))
-	# Le coup le repousse un peu (il recule d'un petit bond, sans passer à travers ce qui l'entoure).
-	var back := Vector2(animal.position.x - from.x, animal.position.z - from.z)
-	if back.length() > 0.01 and not animal.airborne and animal.state != Species.CLIMB:
-		var to := Vector2(animal.position.x, animal.position.z) + back.normalized() * 0.6
-		if _path_ok(animal.position, to, family.info):
-			_go(animal, to, Species.BOUND, float(family.info.run), Species.WATCH, 0.4)
+	# 0.0.9.6 : un hostile frappé (même en Créatif, où il ne mord pas) : toute sa famille se fâche.
+	if int(family.info.kind) == Species.HOSTILE:
+		_rouse(animal, family, false)
+	knock_back(animal, family, from)
 	return "touche"
+
+# 0.0.9.6 (demande de l'utilisateur : qu'on voie le coup) : le coup le repousse d'un petit bond en arrière, vite, sans
+# passer à travers ce qui l'entoure (ni dans l'eau pour un animal du sol) ; un piranha recule dans l'eau.
+func knock_back(animal: Animal, family: Family, from: Vector3) -> void:
+	if Species.swims(family.info):
+		var push := animal.position - from
+		push = push.normalized() if push.length() > 0.01 else Vector3.FORWARD
+		var aim := animal.position + push * KNOCK_DISTANCE * 0.7
+		animal.target3 = _in_water(aim)
+		animal.state = Species.BOUND
+		animal.speed = float(family.info.flee) * 1.6
+		animal.time_left = 0.5
+		return
+	var back := Vector2(animal.position.x - from.x, animal.position.z - from.z)
+	if back.length() < 0.01 or animal.airborne or animal.state == Species.CLIMB:
+		return
+	var here := Vector2(animal.position.x, animal.position.z)
+	for length: float in [KNOCK_DISTANCE, KNOCK_DISTANCE * 0.5]:
+		var to := here + back.normalized() * length
+		if not _path_ok(animal.position, to, family.info):
+			continue
+		var ground := _ground(to.x, to.y, animal.position.y, animal.close)
+		if _tree_hit:
+			continue
+		animal.leaping = true
+		animal.leap_from = animal.position
+		animal.leap_to = Vector3(to.x, ground, to.y)
+		animal.leap_at = 0.0
+		animal.leap_time = KNOCK_TIME
+		animal.leap_lift = 0.05 + float(family.info.height) * animal.size * 0.3
+		animal.target = to
+		animal.state = Species.BOUND
+		animal.speed = length / KNOCK_TIME
+		animal.then = Species.WATCH
+		animal.then_time = 0.25
+		animal.time_left = KNOCK_TIME
+		animal.fleeing = false
+		animal.airborne = false
+		animal.fall = 0.0
+		# Il garde la tête tournée vers celui qui l'a frappé.
+		animal.heading = atan2(-back.x, -back.y)
+		return
 
 # Riposte d'un animal fâché. Vrai : il s'en occupe (rien d'autre à décider maintenant).
 func _attack(animal: Animal, family: Family, away: Vector2, distance: float) -> bool:
@@ -1241,21 +1328,238 @@ func _attack(animal: Animal, family: Family, away: Vector2, distance: float) -> 
 	# données, s'éloigne (il reste fâché, mais fuit le joueur).
 	if animal.bites_left <= 0:
 		animal.angry = 0.0
+		_biters.erase(animal)
 		return false
 	var reach := float(info.get("reach", 0.8))
+	# 0.0.9.6 (#326) : max_biters mordent déjà : il tourne autour du joueur, à un pas, et prendra la première place
+	# libre (celui qu'on bat, ou qui s'éloigne, la laisse).
+	if not _biters.has(animal) and _biters.size() >= max_biters and distance < reach + 3.0:
+		if animal.state == Species.WALK and animal.time_left > 0.0:
+			return true
+		var ring := here + (away / maxf(distance, 0.01)).rotated(rng.randf_range(-1.0, 1.0)) * (reach + rng.randf_range(0.7, 1.3))
+		if _path_ok(animal.position, ring, info):
+			_go(animal, ring, Species.WALK, float(info.walk) * 2.0, Species.WATCH, rng.randf_range(0.3, 0.7))
+		else:
+			_idle(animal, Species.WATCH, rng.randf_range(0.3, 0.6))
+			animal.heading = atan2(toward.x, toward.y)
+		return true
 	if distance > reach + 0.15:
-		var spot := here + away / maxf(distance, 0.01) * reach
+		# Chacun de son côté (pas tous au même endroit) : un petit écart selon son rang.
+		var side := (float(animal.rank % 5) - 2.0) * 0.35
+		var spot := here + (away / maxf(distance, 0.01)).rotated(side) * reach
 		_go(animal, spot, Species.BOUND, float(info.run) * 1.1, Species.WATCH, 0.3)
 		return true
 	animal.heading = atan2(toward.x, toward.y)
 	if animal.bite_wait <= 0.0 and observer_vulnerable:
+		_biters[animal] = family
 		_idle(animal, Species.BITE, 0.5)
 		animal.bite_wait = float(info.get("bite_every", 1.5))
 		animal.bites_left -= 1
-		attacked.emit(animal, family, int(info.get("bite", 1)), Vector3(toward.x, 0.0, toward.y))
+		attacked.emit(animal, family, Species.bite_damage(info, rng), Vector3(toward.x, 0.0, toward.y))
 		return true
 	_idle(animal, Species.WATCH, maxf(animal.bite_wait, 0.3))
 	return true
+
+# --- 0.0.9.6 (#326) : hostiles ---
+# Mordeurs en ce moment (animal → famille), max_biters au plus (#333 : 2, 3 ou 4 selon la difficulté).
+var _biters: Dictionary = {}
+var max_biters := MAX_BITERS
+# Un hostile a vu le joueur : sa famille se fâche (son cri : world.gd).
+signal roused(animal: Animal, family: Family)
+
+# Distance où ce hostile voit le joueur : debout, accroupi, en dormant.
+func sight_of(animal: Animal, family: Family) -> float:
+	var info := family.info
+	var sight := float(info.get("aggro", 8.0))
+	if animal.state == Species.SLEEP:
+		return float(info.get("aggro_asleep", sight * 0.4))
+	if observer_quiet:
+		return float(info.get("aggro_crouched", sight * 0.65))
+	return sight
+
+# Toute la famille se fâche (ceux qui dormaient se réveillent), chacun avec un petit décalage (pas tous ensemble).
+func _rouse(seen_by: Animal, family: Family, call := true) -> void:
+	var bites: Array = family.info.get("bites", [99, 99])
+	for other: Animal in family.members:
+		if other.dying > 0.0:
+			continue
+		if other.angry <= 0.0:
+			other.bites_left = rng.randi_range(int(bites[0]), int(bites[1]))
+			other.bite_wait = maxf(other.bite_wait, rng.randf_range(0.2, 0.9))
+			other.think = rng.randf_range(0.0, 0.35) if other != seen_by else 0.0
+		other.angry = float(family.info.get("anger", 12.0))
+		other.accepted = false
+		if other.state == Species.SLEEP or other.state == Species.EAT or other.state == Species.REST:
+			other.state = Species.WATCH
+			other.time_left = 0.0
+	if call:
+		roused.emit(seen_by, family)
+
+# Les mordeurs partis (battus, calmés, éloignés, plus simulés de près) laissent leur place.
+func _update_biters() -> void:
+	for biter: Animal in _biters.keys():
+		var family: Family = _biters[biter]
+		var reach := float(family.info.get("reach", 0.8)) + 1.2
+		if biter.dying > 0.0 or biter.angry <= 0.0 or family.level != NEAR or not family.members.has(biter) or biter.distance > reach:
+			_biters.erase(biter)
+
+# --- 0.0.9.6 (#326) : piranhas ---
+func _surface(x: float, z: float) -> float:
+	return world.water_surface(Vector2(x, z)) if world != null else terrain.water_level_at(Vector2(x, z))
+
+# Ce point, ramené dans l'eau (entre le fond et la surface) ; sans eau assez profonde : là où il est.
+func _in_water(at: Vector3) -> Vector3:
+	var bottom := _floor(at.x, at.z) + FISH_FLOOR
+	var top := _surface(at.x, at.z) - FISH_TOP
+	return Vector3(at.x, clampf(at.y, bottom, maxf(top, bottom)), at.z)
+
+func _water_ok(at: Vector2) -> bool:
+	return _surface(at.x, at.y) - _floor(at.x, at.y) >= Species.FISH_DEPTH
+
+# Hauteur de repos : au sol, ou à mi-eau pour un poisson.
+func _rest_height(family: Family, at: Vector2) -> float:
+	var ground := _floor(at.x, at.y)
+	if not Species.swims(family.info):
+		return ground
+	var top := _surface(at.x, at.y)
+	return lerpf(ground + FISH_FLOOR, maxf(top - FISH_TOP, ground + FISH_FLOOR), 0.35 + 0.3 * rng.randf())
+
+# Le joueur nage-t-il dans les eaux de cette famille (son lac, son territoire) ?
+func _in_its_water(family: Family) -> bool:
+	if not observer_active or Vector2(observer.x, observer.z).distance_to(family.home) > family.radius + 3.0:
+		return false
+	return observer.y < _surface(observer.x, observer.z) - 0.25
+
+func _fish_step(animal: Animal, family: Family, delta: float) -> void:
+	if animal.think <= 0.0 and thinks < _think_limit:
+		thinks += 1
+		_fish_think(animal, family)
+	_swim(animal, family, delta)
+
+func _fish_think(animal: Animal, family: Family) -> void:
+	var info := family.info
+	var chest := observer + Vector3.UP * 0.7
+	var offset := chest - animal.position
+	var distance := offset.length()
+	animal.distance = distance
+	animal.think = (THINK_NEAR if distance < 24.0 else THINK_FAR) * rng.randf_range(0.85, 1.15)
+	animal.stride = 1 if distance < STRIDE_2 else (2 if distance < STRIDE_4 else 4)
+	if animal.state == Species.BOUND and animal.time_left > 0.0 and animal.angry <= 0.0:
+		return
+	var in_water := _in_its_water(family)
+	if in_water:
+		_notice(animal, family, distance)
+		if animal.angry <= 0.0 and observer_vulnerable and distance < float(info.get("aggro", 9.0)):
+			_rouse(animal, family)
+	if animal.angry > 0.0:
+		if distance > float(info.get("chase", ANGER_REACH)):
+			animal.angry = 0.0
+			_biters.erase(animal)
+		elif in_water:
+			_fish_attack(animal, family, offset, distance)
+			return
+	_fish_wander(animal, family)
+
+# Mordre le joueur qui nage : approcher, mordre (bite_every), max_biters au plus ; les autres tournent autour.
+func _fish_attack(animal: Animal, family: Family, offset: Vector3, distance: float) -> void:
+	var info := family.info
+	var reach := float(info.get("reach", 0.42))
+	var chest := observer + Vector3.UP * 0.7
+	var toward := offset / maxf(distance, 0.01)
+	if not _biters.has(animal) and _biters.size() >= max_biters:
+		if animal.state == Species.WALK and animal.time_left > 0.0:
+			return
+		var around := Vector3(toward.x, 0.0, toward.z).rotated(Vector3.UP, rng.randf_range(1.2, 2.4) * (1.0 if rng.randf() < 0.5 else -1.0))
+		animal.target3 = _in_water(chest - around.normalized() * (reach + rng.randf_range(0.6, 1.2)) + Vector3.UP * rng.randf_range(-0.4, 0.2))
+		animal.state = Species.WALK
+		animal.speed = float(info.run) * 0.7
+		animal.time_left = 1.0
+		return
+	if distance > reach + 0.1:
+		var side := Vector3(-toward.z, 0.0, toward.x) * (float(animal.rank % 3) - 1.0) * 0.25
+		animal.target3 = _in_water(chest - toward * reach * 0.8 + side)
+		animal.state = Species.BOUND
+		animal.speed = float(info.run)
+		animal.time_left = 0.6
+		return
+	if animal.bite_wait <= 0.0 and observer_vulnerable:
+		_biters[animal] = family
+		animal.state = Species.BITE
+		animal.speed = 0.0
+		animal.time_left = 0.3
+		animal.bite_wait = float(info.get("bite_every", 1.0))
+		attacked.emit(animal, family, Species.bite_damage(info, rng), Vector3(toward.x, 0.0, toward.z))
+
+# Promenade en banc : le premier du banc va d'un endroit du lac à un autre, les autres le suivent de près.
+func _fish_wander(animal: Animal, family: Family) -> void:
+	if (animal.state == Species.WALK or animal.state == Species.BOUND) and animal.time_left > 0.0:
+		return
+	if animal.state == Species.REST and animal.time_left > 0.0:
+		return
+	var info := family.info
+	var leader: Animal = family.members[0] if not family.members.is_empty() else animal
+	var goal := Vector2.INF
+	for attempt in range(4):
+		var tried: Vector2
+		if leader == animal:
+			tried = family.home + Vector2.from_angle(rng.randf() * TAU) * sqrt(rng.randf()) * family.radius
+		else:
+			tried = Vector2(leader.position.x, leader.position.z) + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(0.4, 1.6)
+		if _water_ok(tried):
+			goal = tried
+			break
+	if goal == Vector2.INF:
+		animal.state = Species.REST
+		animal.time_left = rng.randf_range(0.5, 1.5)
+		return
+	var depth := lerpf(_floor(goal.x, goal.y) + FISH_FLOOR, _surface(goal.x, goal.y) - FISH_TOP, rng.randf_range(0.25, 0.8))
+	animal.target3 = Vector3(goal.x, depth, goal.y)
+	var burst := rng.randf() < 0.15
+	animal.state = Species.BOUND if burst else Species.WALK
+	animal.speed = float(info.run) * 0.6 if burst else float(info.walk) * rng.randf_range(0.8, 1.3)
+	animal.time_left = animal.position.distance_to(animal.target3) / maxf(animal.speed, 0.05) + 0.5
+
+# Nage vers son but, toujours dans l'eau ; arrivé (ou arrêté par le bord), il flotte un moment.
+func _swim(animal: Animal, family: Family, delta: float) -> void:
+	if animal.state == Species.WALK or animal.state == Species.BOUND:
+		var offset := animal.target3 - animal.position
+		var distance := offset.length()
+		if distance < 0.06 or animal.time_left < -2.0:
+			animal.state = Species.REST
+			animal.speed = 0.0
+			animal.time_left = rng.randf_range(0.6, 2.5) if animal.angry <= 0.0 else 0.1
+		else:
+			var step := minf(animal.speed * delta, distance)
+			var next := animal.position + offset / distance * step
+			if not _water_ok(Vector2(next.x, next.z)):
+				animal.state = Species.REST
+				animal.speed = 0.0
+				animal.time_left = 0.3
+				animal.think = 0.0
+			else:
+				animal.position = _in_water(next)
+				var flat := Vector2(offset.x, offset.z).length()
+				if flat > 0.02:
+					animal.heading = lerp_angle(animal.heading, atan2(offset.x, offset.z), minf(delta * TURN * 0.6, 1.0))
+				animal.pitch = lerpf(animal.pitch, clampf(-atan2(offset.y, maxf(flat, 0.01)), -0.5, 0.5), minf(delta * 4.0, 1.0))
+	else:
+		animal.pitch = lerpf(animal.pitch, 0.0, minf(delta * 2.0, 1.0))
+		# Le niveau de l'eau a pu changer : toujours dedans.
+		animal.position = _in_water(animal.position)
+	# Battement de la queue (dessin) : plus vif en nageant vite.
+	animal.hop += delta * (1.0 + animal.speed * 3.0)
+
+# Simulation lointaine, rattrapage, retour : une place dans l'eau du territoire, à mi-profondeur.
+func _place_fish(family: Family, animal: Animal) -> void:
+	animal.state = Species.REST
+	animal.time_left = rng.randf_range(2.0, 8.0)
+	for attempt in range(4):
+		var at := family.home + Vector2.from_angle(rng.randf() * TAU) * sqrt(rng.randf()) * family.radius * 0.7
+		if Species.fish_spot_ok(terrain, at):
+			animal.position = Vector3(at.x, _rest_height(family, at), at.y)
+			animal.heading = rng.randf() * TAU
+			return
+	animal.position = _in_water(animal.position)
 
 # Les vies remontent petit à petit (pas tout de suite après un coup).
 func _heal(animal: Animal, family: Family, seconds: float) -> void:
@@ -1291,14 +1595,14 @@ func _return_one(family: Family) -> void:
 	var at := family.home
 	for attempt in range(6):
 		var tried := family.home + Vector2.from_angle(rng.randf() * TAU) * sqrt(rng.randf()) * family.radius * 0.6
-		if Species.spot_ok(terrain, tried, info):
+		if Species.fish_spot_ok(terrain, tried) if Species.swims(info) else Species.spot_ok(terrain, tried, info):
 			at = tried
 			break
 	var animal := Animal.new()
 	animal.rank = family.members.size()
 	var sizes: Array = info.adult_size
 	animal.size = rng.randf_range(float(sizes[0]), float(sizes[1]))
-	animal.position = Vector3(at.x, _floor(at.x, at.y), at.y)
+	animal.position = Vector3(at.x, _rest_height(family, at), at.y)
 	animal.heading = rng.randf() * TAU
 	animal.state = Species.REST
 	animal.time_left = rng.randf_range(1.0, 4.0)
@@ -1714,6 +2018,10 @@ func place_animal(species: String, at: Vector3) -> bool:
 	var limit: float = terrain.half_zones * ZONE - 8.0
 	if absf(spot.x) > limit or absf(spot.y) > limit or _water_depth(spot.x, spot.y, at.y) > float(info.wade):
 		return false
+	# 0.0.9.6 : un piranha se pose dans une eau assez profonde (visée : le fond), à mi-eau.
+	var fish := Species.swims(info)
+	if fish and not _water_ok(spot):
+		return false
 	var family := Family.new()
 	family.species = species
 	family.info = info
@@ -1729,9 +2037,9 @@ func place_animal(species: String, at: Vector3) -> bool:
 	var animal := Animal.new()
 	var sizes: Array = info.adult_size
 	animal.size = rng.randf_range(float(sizes[0]), float(sizes[1]))
-	animal.position = at
+	animal.position = Vector3(at.x, _rest_height(family, spot), at.z) if fish else at
 	animal.heading = atan2(observer.x - at.x, observer.z - at.z)
-	animal.state = Species.WATCH
+	animal.state = Species.REST if fish else Species.WATCH
 	animal.time_left = rng.randf_range(1.0, 2.0)
 	animal.trust = first_trust(family, 0)
 	if info.has("health"):
@@ -1749,6 +2057,7 @@ func remove_animal(animal: Animal, family: Family) -> void:
 	if view != null:
 		view.release(animal)
 	family.members.erase(animal)
+	_biters.erase(animal)
 	for index in range(family.members.size()):
 		family.members[index].rank = index
 	family.touched = true
@@ -2113,12 +2422,20 @@ func animal_on_ray(from: Vector3, direction: Vector3, reach: float) -> Dictionar
 				continue
 			var radius: float = float(family.info.height) * animal.size * 0.5
 			var offset := animal.position + Vector3.UP * radius - from
-			var along := offset.dot(direction)
-			if along < 0.0 or along > best_along:
-				continue
-			if (offset - direction * along).length() <= radius:
-				best_along = along
-				best = {"animal": animal, "family": family, "distance": along, "name": str(family.info.young_name if animal.young else family.info.name)}
+			# 0.0.9.6 : boule visée propre à l'espèce (rat démon : plus long que haut ; piranha : centré sur lui).
+			if family.info.has("hit_radius"):
+				offset = animal.position + Vector3.UP * (0.0 if Species.swims(family.info) else radius) - from
+				radius = float(family.info.hit_radius) * animal.size
+			# Rat démon : plusieurs boules le long du corps (hit_along : mètres devant son centre, selon sa taille).
+			var forward := Vector3(sin(animal.heading), 0.0, cos(animal.heading)) * animal.size
+			for ahead: float in family.info.get("hit_along", [0.0]):
+				var ball := offset + forward * ahead
+				var along := ball.dot(direction)
+				if along < 0.0 or along > best_along:
+					continue
+				if (ball - direction * along).length() <= radius:
+					best_along = along
+					best = {"animal": animal, "family": family, "distance": along, "name": str(family.info.young_name if animal.young else family.info.name)}
 	return best
 
 # 0.0.9.5 : l'animal touché par un objet qui file de « from » à « to » (l'épieu lancé), le premier sur le chemin ; {}.

@@ -12,9 +12,9 @@ extends Node3D
 # 2 ou 3, choisis parmi les nouveautés : liste NEWS_RUNNERS ([id, peau], peau vide pour un animal).
 # Chacun prend son modèle Blender, sinon une forme simple (character_model.gd, partagé avec le jeu).
 # Le reste du fichier (sol, gazon, plage, ciel, caméra) ne change pas d'une version à l'autre.
-const NEWS_VERSION := "0.0.9.5"
-const NEWS_TEXT := "Nouveau : renards, sphères
-et écureuils grimpeurs"
+const NEWS_VERSION := "0.0.9.6"
+const NEWS_TEXT := "Nouveau : rats démons, piranhas,
+viandes et cuisson"
 
 # 0.0.3.25 : les nouveautés en aller-retour sur l'herbe libre, devant la place de sable et pierre (sous le panneau des
 # menus, vers la droite), chacune sur sa rangée.
@@ -23,11 +23,14 @@ et écureuils grimpeurs"
 # 0.0.9.2 : l'écureuil (les écureuils du monde, eux, mesurent 35 cm : scripts/animals.gd) et une enfant.
 # 0.0.9.3 : les mêmes (l'écureuil qu'on apprivoise avec des noisettes). 0.0.9.4 : les mêmes.
 # 0.0.9.5 : le renard (il revient dans le monde, neutre) et l'écureuil.
-const NEWS_RUNNERS := [["fox", ""], ["squirrel", ""]]
+# 0.0.9.6 : le renard (plus lent) et un rat démon (modèle du monde : un chemin « res:// » au lieu d'un personnage,
+# agrandi à RAT_SHOWN m, qui joue son animation « course »).
+const NEWS_RUNNERS := [["fox", ""], ["res://assets/animals/rat_demon.glb", ""]]
+const RAT_SHOWN := 0.75
 const NEWS_Z := [6.3, 7.1]
 const RUN_FROM := 5.4
 const RUN_TO := 9.2
-const RUN_SPEEDS := [3.0, 1.4]
+const RUN_SPEEDS := [3.0, 2.2]
 # 0.0.4.2 et suivantes : le renard (première rangée) accélère peu à peu jusqu'à FOX_TOP puis ralentit,
 # comme ↑ puis ↓ maintenus ; cycle de FOX_CYCLE secondes.
 const FOX_TOP := 7.5
@@ -46,15 +49,41 @@ func _build_news() -> void:
 	for index in range(NEWS_RUNNERS.size()):
 		var id: String = NEWS_RUNNERS[index][0]
 		var skin: String = NEWS_RUNNERS[index][1]
-		var runner := CharacterModel.build(id, skin)
+		var runner: Node3D = _animal_runner(id) if id.begins_with("res://") else CharacterModel.build(id, skin)
 		runner.name = "Runner_%s_%s" % [id, skin] if not skin.is_empty() else "Runner_" + id
 		add_child(runner)
 		runners.append(runner)
 		runner_ids.append(id)
 		runner_ground.append(terrain.height_at((RUN_FROM + RUN_TO) * 0.5, NEWS_Z[index]))
+		if id.begins_with("res://"):
+			runner_rigs.append(null)
+			continue
 		var rig: RefCounted = load("res://scripts/character_rig.gd").new()
 		runner_rigs.append(rig if rig.setup(runner) else null)
 	_animate_news(0.0)
+
+# 0.0.9.6 : un animal du monde (son modèle Blender), à RAT_SHOWN m de haut, qui court en boucle ; une boîte s'il manque.
+func _animal_runner(path: String) -> Node3D:
+	var holder := Node3D.new()
+	if not ResourceLoader.exists(path):
+		var box := MeshInstance3D.new()
+		box.mesh = BoxMesh.new()
+		box.scale = Vector3(0.3, 0.3, 0.6)
+		box.position.y = 0.15
+		holder.add_child(box)
+		return holder
+	var model: Node3D = (load(path) as PackedScene).instantiate()
+	holder.add_child(model)
+	var top := 0.0
+	for found: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		var box: AABB = found.mesh.get_aabb()
+		top = maxf(top, box.position.y + box.size.y)
+	model.scale = Vector3.ONE * (RAT_SHOWN / maxf(top, 0.01))
+	var player: AnimationPlayer = model.find_child("AnimationPlayer", true, false)
+	if player != null and player.has_animation("course"):
+		player.get_animation("course").loop_mode = Animation.LOOP_LINEAR
+		player.play("course")
+	return holder
 
 # 0.0.7.20 : forêt de pins en fond (pins du jeu, trees.gd), seulement du côté que regarde la caméra, sur l'herbe.
 # Dessinés en série (un dessin par modèle, MultiMesh) ; détaillés jusqu'à PINE_DETAIL de la caméra, simplifiés et sans

@@ -64,7 +64,7 @@ func _run() -> void:
 	var panel_style: StyleBoxFlat = ui.panel.get_theme_stylebox("panel")
 	check(panel_style.bg_color.a < 1.0 and panel_style.bg_color.a > 0.5, "panel slightly transparent")
 	var tab_names: Array = ui.tab_buttons.map(func(tab): return tab.tooltip_text)
-	check(ui.creative_box.visible and tab_names == ["Matériaux naturels", "Cailloux", "Fruits", "Outils", "Bois", "Plantes", "Objets transformés", "Équipement", "Animaux", "Inventaire"] and ui.tab_buttons.all(func(tab): return tab.text == "" and tab.icon != null), "creative: picture tabs (0.0.8.4 : Plantes ; 0.0.8.26 : Équipement ; 0.0.8.37 : Objets transformés ; 0.0.9.3 : Animaux), Inventaire at the right (0.0.7.5)")
+	check(ui.creative_box.visible and tab_names == ["Matériaux naturels", "Cailloux", "Nourriture", "Outils", "Bois", "Plantes", "Objets transformés", "Équipement", "Animaux", "Inventaire"] and ui.tab_buttons.all(func(tab): return tab.text == "" and tab.icon != null), "creative: picture tabs (0.0.8.4 : Plantes ; 0.0.8.26 : Équipement ; 0.0.8.37 : Objets transformés ; 0.0.9.3 : Animaux ; 0.0.9.6 : Fruits devient Nourriture), Inventaire at the right (0.0.7.5)")
 	check(ui.tab_buttons[9].get_index() == ui.tab_buttons[8].get_index() + 2, "Inventaire tab pushed to the right")
 	var natural: Array = ui.catalog_slots.filter(func(slot): return slot.visible).map(func(slot): return slot.item.objet)
 	check(natural == ["sable", "terre", "argile", "boue", "gravier", "pierre", "calcaire", "pierre_sombre", "silex"], "natural materials listed (gravier 0.0.7.3)")
@@ -72,7 +72,7 @@ func _run() -> void:
 	ui.show_category(1)
 	check(ui.catalog_slots.filter(func(slot): return slot.visible).map(func(slot): return slot.item) == [{"objet": "caillou", "taille": 4}, {"objet": "caillou_calcaire", "taille": 4}, {"objet": "caillou_silex", "taille": 4}], "Cailloux: stone, limestone, flint, size 4")
 	ui.show_category(2)
-	check(ui.catalog_slots.filter(func(slot): return slot.visible).map(func(slot): return slot.item) == [{"objet": "pomme", "taille": 2, "couleur": 1}, {"objet": "noisette"}, {"objet": "pomme_epluchee"}, {"objet": "noisette_decortiquee"}, {"objet": "epluchures_pomme"}, {"objet": "coquilles_noisette"}], "Fruits: a red apple of size 2, a hazelnut, peeled and shelled, peelings and shells")
+	check(ui.catalog_slots.filter(func(slot): return slot.visible).map(func(slot): return slot.item) == [{"objet": "pomme", "taille": 2, "couleur": 1}, {"objet": "noisette"}, {"objet": "pomme_epluchee"}, {"objet": "noisette_decortiquee"}, {"objet": "epluchures_pomme"}, {"objet": "coquilles_noisette"}, {"objet": "viande_rat_demon"}, {"objet": "viande_rat_demon_cuite"}, {"objet": "filet_piranha"}, {"objet": "filet_piranha_cuit"}], "Food: a red apple of size 2, a hazelnut, peeled and shelled, peelings and shells (0.0.9.6 : meats raw and cooked)")
 	# 0.0.7.18 : Bois : pour chaque espèce, un tronc et une branche séparés, 1 m, toujours les mêmes.
 	ui.show_category(4)
 	var wood: Array = ui.catalog_slots.filter(func(slot): return slot.visible).map(func(slot): return slot.item)
@@ -388,8 +388,8 @@ func _data_checks() -> void:
 	check(bag.put("bar", 4, {"objet": "silex", "nombre": 1}) == {"objet": "silex", "nombre": 1}, "a 650 g stone does not fit in the 425 g left in the pockets")
 	bag.select(0)
 	check(bag.use_held(3) and Inventory.count(bag.held()) == 9 and bag.held_kind() == 2, "placing uses handfuls")
-	# 0.0.8.21 : le sac en filet : son image faite dans Blender (plus grande, avec mipmaps) ; 0.0.8.83 : les armes aussi.
-	var icons := Inventory.ITEMS.keys().all(func(id): return ItemIcons.texture(id) != null and (ItemIcons.texture(id).get_width() == ItemIcons.SIZE or Inventory.ITEMS[id].get("forme", "") in ["sac", "animal"] or Inventory.ITEMS[id].get("arme", false)))
+	# 0.0.8.21 : le sac en filet : son image faite dans Blender (plus grande, avec mipmaps) ; 0.0.8.83 : les armes aussi ; 0.0.9.6 : les viandes.
+	var icons := Inventory.ITEMS.keys().all(func(id): return ItemIcons.texture(id) != null and (ItemIcons.texture(id).get_width() == ItemIcons.SIZE or Inventory.ITEMS[id].get("forme", "") in ["sac", "animal", "viande"] or Inventory.ITEMS[id].get("arme", false)))
 	check(icons and ItemIcons.hand() != null and ItemIcons.pocket() != null and ItemIcons.natural_tab(34) != null and ItemIcons.texture("sable") == ItemIcons.texture("sable"), "an icon for every item, hand and pocket pictures, made once")
 	var weights := [[0.0, "0,000 g"], [0.5, "500,0 mg"], [1.0, "1,000 g"], [12.5, "12,50 g"], [150.0, "150,0 g"], [999.96, "1,000 kg"], [1000.0, "1,000 kg"], [12345.0, "12,35 kg"], [999999.0, "1,000 Mg"], [2500000.0, "2,500 Mg"]]
 	check(weights.all(func(pair): return Inventory.format_weight(pair[0]) == pair[1]), "weights always with 4 digits: " + str(weights.map(func(pair): return Inventory.format_weight(pair[0]))))
