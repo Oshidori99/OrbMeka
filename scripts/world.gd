@@ -166,7 +166,9 @@ func _ready() -> void:
 	notebook_opened = bool(saved_player.get("carnet_ouvert", not saved_player.is_empty()))
 	if is_instance_valid(notebook_reminder):
 		notebook_reminder.visible = not notebook_opened
-	# 0.0.8.27 (#160) : l'heure relue (ancien monde ou nouveau : 8 h).
+	# 0.0.8.27 (#160) : l'heure relue (ancien monde ou nouveau : 6 h 30 depuis 0.0.9.6.3, 8 h avant).
+	# 0.0.9.6.3 : un nouveau monde a un premier jour plus long (DayNight.first_day_sun) ; les mondes déjà commencés non.
+	long_first_day = bool(saved_player.get("premier_jour_long", saved_player.is_empty()))
 	var saved_time: Variant = saved_player.get("heure", DayNight.START)
 	day_time = DayNight.day_wrap(float(saved_time)) if saved_time is float or saved_time is int else DayNight.START
 	# 0.0.8.43 : jours passés (la lune).
@@ -502,7 +504,7 @@ static func is_compat() -> bool:
 	return RenderingServer.get_current_rendering_method() == "gl_compatibility"
 
 var environment: Environment
-# 0.0.8.27 (#160) : jour et nuit (day_night.gd) : l'heure (minutes, 0 à 1440 ; 8 h dans un nouveau monde), sauvegardée
+# 0.0.8.27 (#160) : jour et nuit (day_night.gd) : l'heure (minutes, 0 à 1440 ; 6 h 30 dans un nouveau monde depuis 0.0.9.6.3), sauvegardée
 # avec le joueur ; lumière et ciel suivent l'heure.
 const DayNight = preload("res://scripts/day_night.gd")
 # Le ciel et la brume ne changent que toutes les SKY_EVERY s (recalculer le ciel coûte ; le changement est lent).
@@ -705,26 +707,27 @@ func clock_text() -> String:
 # (0.0.8.51) ; pas pendant la préparation des ombres derrière l'écran de chargement.
 const MOON_SHADOW_FROM := 0.75
 func apply_day_light() -> void:
-	sun_light.rotation_degrees = DayNight.light_rotation(day_time)
+	var sun := sun_time()
+	sun_light.rotation_degrees = DayNight.light_rotation(sun)
 	var shares := light_factors()
 	# 0.0.8.80 (#279) : la nuit, le rendu Web paraît bien plus sombre que le PC (pleine lune : sol 5 fois plus sombre, mesuré
 	# sur captures) : la lumière de la lune y est renforcée (rien ne change le jour ni par nouvelle lune).
 	if is_compat():
-		shares *= lerpf(COMPAT_NIGHT_BOOST, 1.0, DayNight.daylight(day_time))
+		shares *= lerpf(COMPAT_NIGHT_BOOST, 1.0, DayNight.daylight(sun))
 	sun_light.light_energy = sun_base_energy * shares.x
-	sun_light.light_color = DayNight.light_color(day_time)
+	sun_light.light_color = DayNight.light_color(sun)
 	environment.ambient_light_energy = ambient_base_energy * shares.y
-	environment.ambient_light_color = DayNight.ambient_color(day_time)
+	environment.ambient_light_color = DayNight.ambient_color(sun)
 	# 0.0.8.51 (lot Ombres) : la nuit, la lune fait des ombres dès qu'elle éclaire assez (du premier au dernier quartier).
-	var shadows := shadow_quality != "off" and (DayNight.daylight(day_time) > 0.05 or moon_lit() >= MOON_SHADOW_FROM)
+	var shadows := shadow_quality != "off" and (DayNight.daylight(sun) > 0.05 or moon_lit() >= MOON_SHADOW_FROM)
 	if warm_left <= 0 and sun_light.shadow_enabled != shadows:
 		sun_light.shadow_enabled = shadows
 
 func apply_day_sky() -> void:
 	if sky_material == null:
 		return
-	var horizon := DayNight.sky_horizon(day_time, moon_lit())
-	sky_material.sky_top_color = DayNight.sky_top(day_time, moon_lit())
+	var horizon := DayNight.sky_horizon(sun_time(), moon_lit())
+	sky_material.sky_top_color = DayNight.sky_top(sun_time(), moon_lit())
 	sky_material.sky_horizon_color = horizon
 	sky_material.ground_horizon_color = horizon
 	sky_material.ground_bottom_color = horizon
@@ -784,7 +787,7 @@ const LIGHT_SHADOW_DAYLIGHT := 0.6
 const LIGHT_SHADOW_SKY := 0.6
 
 func light_shadows_now() -> bool:
-	return shadow_quality != "off" and (DayNight.daylight(day_time) < LIGHT_SHADOW_DAYLIGHT or sky_open < LIGHT_SHADOW_SKY)
+	return shadow_quality != "off" and (DayNight.daylight(sun_time()) < LIGHT_SHADOW_DAYLIGHT or sky_open < LIGHT_SHADOW_SKY)
 
 # Revu à chaque réglage et chaque seconde (_update_fire).
 func _apply_light_shadows() -> void:
@@ -1684,7 +1687,7 @@ func _update_fog() -> void:
 	environment.fog_enabled = true
 	environment.fog_mode = Environment.FOG_MODE_DEPTH
 	# 0.0.8.27 : la couleur de l'horizon selon l'heure (bleu le jour, orangée au crépuscule, sombre la nuit).
-	environment.fog_light_color = DayNight.sky_horizon(day_time, moon_lit())
+	environment.fog_light_color = DayNight.sky_horizon(sun_time(), moon_lit())
 	environment.fog_density = 1.0
 	# Brume seulement tout au bout : les montagnes lointaines gardent leurs couleurs.
 	environment.fog_depth_begin = reach * 0.82
@@ -2605,7 +2608,7 @@ var _music_place_wait := 0.0
 func music_moment() -> String:
 	if sky_open < MUSIC_CAVE_BELOW:
 		return "grotte"
-	if not DayNight.is_day(day_time):
+	if not DayNight.is_day(sun_time()):
 		return "nuit"
 	return music_place
 
@@ -7088,6 +7091,8 @@ func player_data() -> Dictionary:
 		"heure": snappedf(day_time, 0.1),
 		# 0.0.8.43 : jours passés (la lune).
 		"jour": day_count,
+		# 0.0.9.6.3 : premier jour plus long (nouveaux mondes seulement).
+		"premier_jour_long": long_first_day,
 		# 0.0.8.85 : jour figé : l'heure et le jour normaux (repris quand le temps repart).
 		"heure_normale": snappedf(normal_time, 0.1), "jour_normal": normal_day, "jour_fige": day_cycle == "day",
 		# 0.0.8.28 (#154) : les carrés de la carte explorés.
@@ -10774,6 +10779,12 @@ var day_count := 0
 var normal_time := DayNight.START
 var normal_day := 0
 var _was_frozen := false
+# 0.0.9.6.3 (demande de l'utilisateur) : premier jour d'un nouveau monde plus long (la nuit tombe à minuit) ; lumière, ciel,
+# lune, musique et animaux suivent sun_time() (l'heure « du soleil »), l'horloge reste day_time.
+var long_first_day := false
+
+func sun_time() -> float:
+	return DayNight.first_day_sun(day_time, day_count) if long_first_day else day_time
 # Réglages du monde (Paramètres → Monde) : « cycle » (jour et nuit) ou « day » (toujours le jour) ; durée d'une journée
 # (minutes réelles) ; cycle de la lune (jours de jeu).
 var day_cycle := "cycle"
@@ -10960,8 +10971,8 @@ func light_factors() -> Vector2:
 	# 0.0.8.111 : selon « Ombre sous terre » : Simple : tout droit (comme avant 0.0.8.110) ; avec les ombres du terrain, le
 	# soleil est déjà caché là où il ne passe pas : sa lumière baisse moins vite (un rayon qui entre reste clair).
 	var level := shade_level()
-	var direct := DayNight.light_share(day_time, moon) * pow(sky_open, CAVE_DIRECT_CURVES[level])
-	var ambient := DayNight.ambient_share(day_time, moon) * lerpf(CAVE_LIGHT, 1.0, pow(sky_open, CAVE_AMBIENT_CURVES[level]))
+	var direct := DayNight.light_share(sun_time(), moon) * pow(sky_open, CAVE_DIRECT_CURVES[level])
+	var ambient := DayNight.ambient_share(sun_time(), moon) * lerpf(CAVE_LIGHT, 1.0, pow(sky_open, CAVE_AMBIENT_CURVES[level]))
 	return Vector2(maxf(direct, night_light * 0.6), maxf(ambient, night_light))
 
 # La lune : un disque loin dans le ciel, sa part éclairée selon la phase ; seulement la nuit, au-dessus de l'horizon.
@@ -11002,10 +11013,10 @@ func _make_moon() -> void:
 func _update_moon() -> void:
 	if not is_instance_valid(moon_disc) or not is_instance_valid(player) or sun_light == null:
 		return
-	var night := 1.0 - DayNight.daylight(day_time)
-	moon_disc.visible = night > 0.02 and not DayNight.is_day(day_time)
+	var night := 1.0 - DayNight.daylight(sun_time())
+	moon_disc.visible = night > 0.02 and not DayNight.is_day(sun_time())
 	# La lumière (lune la nuit) : elle seule, sans le disque du ciel procédural (le disque de la lune la remplace).
-	sun_light.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY if not DayNight.is_day(day_time) else DirectionalLight3D.SKY_MODE_LIGHT_AND_SKY
+	sun_light.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY if not DayNight.is_day(sun_time()) else DirectionalLight3D.SKY_MODE_LIGHT_AND_SKY
 	if not moon_disc.visible:
 		return
 	var toward: Vector3 = sun_light.global_basis.z.normalized()

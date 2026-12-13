@@ -488,7 +488,8 @@ func _read_observer() -> void:
 	_space = world.get_world_3d().direct_space_state if _rays and world.is_inside_tree() else null
 
 func is_night() -> bool:
-	var minutes: float = float(world.get("day_time")) if world != null else day_time
+	# 0.0.9.6.3 : l'heure du soleil (premier jour plus long d'un nouveau monde).
+	var minutes: float = (float(world.call("sun_time")) if world.has_method("sun_time") else float(world.get("day_time"))) if world != null else day_time
 	return DayNight.daylight(minutes) < 0.3
 
 # --- Niveaux de simulation ---

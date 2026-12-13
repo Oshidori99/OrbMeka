@@ -1,12 +1,13 @@
 extends RefCounted
 # 0.0.8.27 (#160, demandes de l'utilisateur) : jour et nuit. Une journée dure 24 minutes : 1 seconde = 1 minute du jeu.
-# Un nouveau monde commence à 8 h ; le soleil se lève à 6 h 30 et se couche à 22 h (choix de l'utilisateur). Le jour, le
+# Un nouveau monde commence à 6 h 30 (0.0.9.6.3 ; 8 h avant) ; le soleil se lève à 6 h 30 et se couche à 22 h (choix de
+# l'utilisateur ; le premier jour d'un nouveau monde, plus tard : voir first_day_sun). Le jour, le
 # soleil passe de l'est (lever) à l'ouest (coucher) et monte jusqu'à SUN_TOP degrés ; la nuit, la lune fait de même,
 # moins haut, d'une lumière faible et bleutée, sans ombres (plus léger). Autour du lever et du coucher : l'aube et le
 # crépuscule (TWILIGHT minutes), ciel et lumière plus chauds. La nuit est noire, seule la lune éclaire (0.0.8.80).
 # Tout se calcule ici (fonctions pures, testées) ; world.gd applique la lumière, le ciel et la brume.
 const DAY := 1440.0
-const START := 480.0
+const START := 390.0
 const SUNRISE := 390.0
 const SUNSET := 1320.0
 const MINUTES_PER_SECOND := 1.0
@@ -43,6 +44,28 @@ const NIGHT_AMBIENT_COLOR := Color("#7c8fb8")
 
 static func day_wrap(minutes: float) -> float:
 	return fposmod(minutes, DAY)
+
+# 0.0.9.6.3 (demande de l'utilisateur : que le joueur ait le temps de tout faire le premier jour) : le premier jour d'un
+# nouveau monde, la nuit ne commence à tomber qu'à minuit (FIRST_DUSK) au lieu de 21 h 15 : coucher à 0 h 45, nuit
+# noire vers 1 h 30, lever normal à 6 h 30 (nuit plus courte). Les jours suivants : comme d'habitude. Donne l'heure « du
+# soleil » (celle à passer aux fonctions de lumière et de ciel) pour l'heure de l'horloge et le jour (day : 0 = premier).
+# Sans saut : la journée est étirée jusqu'au crépuscule, le crépuscule garde sa durée, la nuit est raccourcie.
+const FIRST_DUSK := 1440.0
+static func first_day_sun(minutes: float, day: int) -> float:
+	var at := float(day) * DAY + day_wrap(minutes)
+	if day < 0 or at <= SUNRISE or at >= DAY + SUNRISE:
+		return day_wrap(minutes)
+	var dusk_from := SUNSET - TWILIGHT
+	var dark_from := SUNSET + TWILIGHT
+	var dawn_from := DAY + SUNRISE - TWILIGHT
+	var dark_clock := FIRST_DUSK + 2.0 * TWILIGHT
+	if at < FIRST_DUSK:
+		return SUNRISE + (at - SUNRISE) * (dusk_from - SUNRISE) / (FIRST_DUSK - SUNRISE)
+	if at < dark_clock:
+		return at - (FIRST_DUSK - dusk_from)
+	if at < dawn_from:
+		return day_wrap(dark_from + (at - dark_clock) * (dawn_from - dark_from) / (dawn_from - dark_clock))
+	return day_wrap(at)
 
 static func is_day(minutes: float) -> bool:
 	var t := day_wrap(minutes)

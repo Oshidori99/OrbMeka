@@ -24,7 +24,17 @@ func frames(count: int) -> void:
 
 func _run() -> void:
 	# Règles.
-	check(DayNight.START == 480.0 and DayNight.clock_text(DayNight.START) == "08:00" and DayNight.clock_text(1439.6) == "23:59", "a new world starts at 08:00; the clock shows hours and minutes")
+	check(DayNight.START == 390.0 and DayNight.clock_text(DayNight.START) == "06:30" and DayNight.clock_text(1439.6) == "23:59", "a new world starts at 06:30 (0.0.9.6.3); the clock shows hours and minutes")
+	# 0.0.9.6.3 : premier jour d'un nouveau monde : la nuit ne tombe qu'à minuit (coucher 0 h 45), lever normal ; ensuite comme d'habitude.
+	var first := func(clock: float, day: int) -> float: return DayNight.first_day_sun(clock, day)
+	check(is_equal_approx(first.call(390.0, 0), 390.0) and DayNight.daylight(first.call(1290.0, 0)) > 0.99 and DayNight.daylight(first.call(1439.0, 0)) > 0.99, "first day: still full daylight at 21:30 and 23:59")
+	check(absf(DayNight.sun_height(first.call(45.0, 1))) < 0.5 and DayNight.daylight(first.call(15.0, 1)) < 0.99 and DayNight.daylight(first.call(120.0, 1)) < 0.01, "first night: dusk from midnight, sunset at 00:45, dark at 02:00")
+	check(is_equal_approx(first.call(390.0, 1), 390.0) and is_equal_approx(first.call(1290.0, 1), 1290.0) and is_equal_approx(first.call(1290.0, 5), 1290.0), "day 2 and after: normal (dusk at 21:15)")
+	var jumps := 0.0
+	for step in range(390, 1830, 5):
+		var gap := absf(DayNight.sun_height(first.call(float(step + 5), (step + 5) / 1440)) - DayNight.sun_height(first.call(float(step), step / 1440)))
+		jumps = maxf(jumps, gap)
+	check(jumps < 4.0, "first day: the sun and moon move without a jump (%.2f° at most in 5 min)" % jumps)
 	check(absf(DayNight.sun_height(390.0)) < 0.5 and absf(DayNight.sun_height(1320.0)) < 0.5, "the sun rises at 06:30 and sets at 22:00")
 	check(DayNight.sun_height(855.0) > 60.0 and DayNight.sun_height(120.0) < -30.0, "high at mid-day (14:15), far below at night")
 	check(is_equal_approx(DayNight.daylight(720.0), 1.0) and is_equal_approx(DayNight.daylight(0.0), 0.0) and DayNight.daylight(390.0) > 0.3 and DayNight.daylight(390.0) < 0.7, "daylight: full by day, none at night, half at sunrise")
@@ -38,12 +48,12 @@ func _run() -> void:
 	var world: Node3D = load("res://scenes/world.tscn").instantiate()
 	root.add_child(world)
 	await frames(10)
-	check(absf(world.day_time - 480.0) < 1.0 and world.clock_label.text == "08h00, jour 1
-normalement : 08h00, jour 1", "a new world: « 08h00, jour 1 » shown at the top right")
+	check(absf(world.day_time - 390.0) < 1.0 and world.long_first_day and world.clock_label.text == "06h30, jour 1
+normalement : 06h30, jour 1", "a new world: « 06h30, jour 1 » shown at the top right (long first day)")
 	var start: float = world.day_time
 	world._update_day(60.0)
-	check(absf(world.day_time - start - 60.0) < 0.01 and world.clock_label.text == "09h00, jour 1
-normalement : 09h00, jour 1", "60 seconds = one hour")
+	check(absf(world.day_time - start - 60.0) < 0.01 and world.clock_label.text == "07h30, jour 1
+normalement : 07h30, jour 1", "60 seconds = one hour")
 	world.day_time = 0.0
 	world._update_day(0.0)
 	world.apply_day_sky()
@@ -53,7 +63,7 @@ normalement : 09h00, jour 1", "60 seconds = one hour")
 	world._update_day(0.0)
 	world.apply_day_sky()
 	check(world.sun_light.light_energy > world.sun_base_energy * 0.9 and world.sun_light.shadow_enabled == (world.shadow_quality != "off"), "noon: full sun, shadows back")
-	check(is_equal_approx(float(world.player_data().heure), 720.0), "the time is saved with the player")
+	check(is_equal_approx(float(world.player_data().heure), 720.0) and world.player_data().premier_jour_long == true, "the time is saved with the player (and the long first day)")
 	# --- 0.0.8.43 (demandes de l'utilisateur) : nuit complète, lune et ses phases, sombre sous terre, réglages. ---
 	check(DayNight.moon_light(0.0) < 0.01 and DayNight.moon_light(0.5) > 0.99 and DayNight.moon_name(0.5) == "Pleine lune" and DayNight.moon_name(0.0) == "Nouvelle lune", "moon phases: new moon dark, full moon lit")
 	check(is_equal_approx(DayNight.moon_phase(28, 0.0, 28), DayNight.moon_phase(0, 0.0, 28)) and is_equal_approx(DayNight.moon_phase(8, 0.0, 8), DayNight.moon_phase(0, 0.0, 8)) and not is_equal_approx(DayNight.moon_phase(14, 0.0, 28), DayNight.moon_phase(0, 0.0, 28)), "a full cycle every 28 days (or 8)")
