@@ -3,6 +3,9 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Animaux » (0.0.9) ===
 
+0.0.9.16 — Animaux en objets : empilables (1, 2, 3…), 1 kg chacun, aussi en Survie (clic droit sur le sol : l'animal apparaît, un de moins ; J : il est lâché) ; en Survie, l'objet Brioche dit où il vit et y emmène, une fois
+  #352 ; un animal qui ne peut pas vivre là revient dans l'inventaire ; Carnet de route (Brioche).
+
 0.0.9.15 — Détecteur : la loupe « Trouver » sous chaque objet qui manque dans la fabrication (O + F) cherche cet objet-là ; chaque ligne dit ce qu'il faut (épaisseur, longueur)
   #353 ; le détecteur dit ce qu'il cherche (« Épieu : longue branche ») ; enregistré dans joueur.json ; Carnet de route (Détecteur).
 

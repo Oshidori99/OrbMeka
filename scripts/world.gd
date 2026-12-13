@@ -5402,7 +5402,8 @@ func throw_held(all: bool = false) -> bool:
 		return false
 	var near := player.global_position - player.global_transform.basis.z * 0.9
 	for unit in Inventory.units(thrown):
-		ground.drop(unit, player.camera.global_position - player.global_transform.basis.z * 0.3, near, _rest_height, 0.15)
+		if not release_animal(unit, near):
+			ground.drop(unit, player.camera.global_position - player.global_transform.basis.z * 0.3, near, _rest_height, 0.15)
 	show_choice("%s jeté au sol" % _thrown_name(thrown))
 	notebook_mark("jeter")
 	return true
@@ -5508,7 +5509,26 @@ func drop_items(value: Dictionary) -> void:
 		return
 	var near := player.global_position - player.global_transform.basis.z * 0.6
 	for unit in Inventory.units(value):
-		ground.drop(unit, player.global_position + Vector3.UP, near, _rest_height)
+		if not release_animal(unit, near):
+			ground.drop(unit, player.global_position + Vector3.UP, near, _rest_height)
+
+# 0.0.9.16 (#352) : un animal (objet) jeté ou qui ne tient plus : il est lâché là, vivant (jamais posé comme un objet).
+# Vrai : c'était un animal. S'il ne peut pas vivre là (Brioche qui vit déjà ailleurs, un piranha hors de l'eau…) : il
+# revient dans l'inventaire (rien ne se perd).
+func release_animal(unit: Dictionary, near: Vector3) -> bool:
+	var species := Inventory.animal_of(unit)
+	if species.is_empty():
+		return false
+	if animals != null:
+		var at := near
+		if is_instance_valid(terrain):
+			at.y = terrain.height_at(at.x, at.z)
+		if animals.place_animal(species, at):
+			play_sound("objet_poser", at)
+			return true
+	if inventory.add({"objet": unit.objet, "pile": [{}]}) > 0:
+		_notify("%s ne peut pas vivre ici : gardé dans l'inventaire." % Inventory.item_name(unit))
+	return true
 
 # Message quand rien n'a pu être pris (inventory.add_to_selected).
 func _refused_message(reason: String, value: Dictionary) -> String:
@@ -7838,7 +7858,7 @@ func eat_press() -> bool:
 		return true
 	# 0.0.9.3 (#324) : Créatif, un portrait d'animal choisi : il est posé là où l'on vise ; un animal visé avec ce qu'il
 	# aime en main : on le lui tend (Survie et Créatif).
-	if is_instance_valid(player) and not animal_brush.is_empty():
+	if is_instance_valid(player) and (not animal_brush.is_empty() or (not unique_offer.is_empty() and Time.get_ticks_msec() < int(unique_offer.until))):
 		place_animal_brush(player.get_target())
 		eat_time = -1.0
 		return true
@@ -9040,7 +9060,8 @@ func _update_animals(delta: float) -> void:
 	if nature != null and not behind_loading:
 		nature.update(delta)
 	# 0.0.9.4 (demande de l'utilisateur) : l'animal du Créatif est un objet de la barre : celui qu'on tient (pas en Survie).
-	animal_brush = "" if survival() else Inventory.animal_of(inventory.held())
+	# 0.0.9.16 (#352) : aussi en Survie (de vrais objets, qui s'usent un par un).
+	animal_brush = Inventory.animal_of(inventory.held())
 
 # --- 0.0.9.4 (demande de l'utilisateur) : un animal qui mange, près du joueur : il grignote (deux fois) ; ce qu'on lui a
 # donné : en plus, un petit cri content. Pas plus d'un grignotement tous les EAT_SOUND_EVERY s (une famille entière à table).
@@ -9315,8 +9336,9 @@ func choose_animal_brush(species: String) -> void:
 			return
 		inventory.remove("bar", slot, true)
 		inventory.put(free[0], free[1], held)
-	elif not held.is_empty():
+	elif not held.is_empty() and not Inventory.same_kind(held, value):
 		inventory.remove("bar", slot, true)
+	# 0.0.9.16 (#352, demande de l'utilisateur) : le même animal déjà en main : un de plus (1, 2, 3…).
 	inventory.put("bar", slot, value)
 	animal_brush = species
 	close_inventory()
@@ -9347,15 +9369,23 @@ func go_near(at: Vector3) -> void:
 	_build_around_now()
 
 # Clic droit avec un portrait choisi : l'animal apparaît là où l'on vise (au sol, à portée de pose).
+# 0.0.9.16 (#352, demande de l'utilisateur) : en Survie aussi ; chaque animal posé en enlève un de la pile. Brioche (un
+# seul par monde) en Survie : son objet dit où il vit et propose d'y aller (clic droit encore, 6 s) ; il est utilisé dès
+# qu'on a vu où il vit (choix de l'utilisateur, 13.12).
 func place_animal_brush(hit: Dictionary) -> bool:
+	if take_unique_offer():
+		return true
 	if animal_brush.is_empty() or animals == null:
 		return false
-	# 0.0.9.13 (demande de l'utilisateur) : la proposition d'aller chez Brioche acceptée (clic droit encore à temps) : on y va.
-	if not unique_offer.is_empty() and Time.get_ticks_msec() < int(unique_offer.until) and str(unique_offer.species) == animal_brush:
-		var there: Vector3 = unique_offer.at
-		unique_offer = {}
-		go_near(there)
-		_notify("Vous voici chez %s." % str(AnimalSpecies.SPECIES[animal_brush].name))
+	var unique := bool(AnimalSpecies.SPECIES.get(animal_brush, {}).get("unique", false))
+	if survival() and unique:
+		var where: Vector3 = animals.unique_at(animal_brush)
+		if not where.is_finite():
+			play_ui("refus")
+			_notify("%s ne vit pas dans ce monde." % str(AnimalSpecies.SPECIES[animal_brush].name))
+			return true
+		_offer_unique(animal_brush, where)
+		inventory.use_held(1)
 		return true
 	if hit.is_empty() or not hit.get("position") is Vector3 or player.camera.global_position.distance_to(hit.position) > player.place_reach + 0.01:
 		play_ui("refus")
@@ -9364,14 +9394,33 @@ func place_animal_brush(hit: Dictionary) -> bool:
 	if normal.y < 0.5 or not animals.place_animal(animal_brush, hit.position):
 		play_ui("refus")
 		# 0.0.9.8 (#60) : Brioche vit déjà dans ce monde : il reste chez lui (on dit où).
-		var home: Vector3 = animals.unique_at(animal_brush) if bool(AnimalSpecies.SPECIES.get(animal_brush, {}).get("unique", false)) else Vector3.INF
+		var home: Vector3 = animals.unique_at(animal_brush) if unique else Vector3.INF
 		if home.is_finite():
-			# 0.0.9.13 (demande de l'utilisateur) : on propose d'y aller : clic droit encore (UNIQUE_OFFER_MS) : oui ; sinon non.
-			unique_offer = {"species": animal_brush, "at": home, "until": Time.get_ticks_msec() + UNIQUE_OFFER_MS}
-			_notify("%s vit déjà dans ce monde, près de %d, %d. Y aller ? Clic droit encore (6 s) : oui ; sinon, rien ne change." % [str(AnimalSpecies.SPECIES[animal_brush].name), roundi(home.x), roundi(home.z)])
-			notice_time = 6.0
+			_offer_unique(animal_brush, home)
 		return true
 	play_sound("objet_poser", hit.position)
+	if survival():
+		inventory.use_held(1)
+	return true
+
+# 0.0.9.13 (demande de l'utilisateur) : on propose d'aller chez un animal unique : clic droit encore (UNIQUE_OFFER_MS) :
+# oui ; sinon, rien ne change.
+func _offer_unique(species: String, home: Vector3) -> void:
+	unique_offer = {"species": species, "at": home, "until": Time.get_ticks_msec() + UNIQUE_OFFER_MS}
+	_notify("%s vit dans ce monde, près de %d, %d. Y aller ? Clic droit encore (6 s) : oui ; sinon, rien ne change." % [str(AnimalSpecies.SPECIES[species].name), roundi(home.x), roundi(home.z)])
+	notice_time = 6.0
+
+# La proposition acceptée (clic droit encore à temps, quoi qu'on tienne : en Survie, l'objet de Brioche est déjà utilisé) :
+# on y va. Faux : pas de proposition en cours.
+func take_unique_offer() -> bool:
+	if unique_offer.is_empty() or Time.get_ticks_msec() >= int(unique_offer.until):
+		unique_offer = {}
+		return false
+	var there: Vector3 = unique_offer.at
+	var species := str(unique_offer.species)
+	unique_offer = {}
+	go_near(there)
+	_notify("Vous voici chez %s." % str(AnimalSpecies.SPECIES[species].name))
 	return true
 
 # Clic gauche avec un portrait choisi : l'animal visé disparaît (vrai : le clic ne casse rien d'autre).

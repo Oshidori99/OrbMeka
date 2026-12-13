@@ -157,20 +157,20 @@ const ITEMS := {
 	# 0.0.8.2 (#231) : orbe de retour (return_orb.gd), 200 g, 2 dl (volume : poids / 1 kg par L).
 	"orbe_retour": {"nom": "Orbe de retour", "forme": "orbe", "poids": 200.0, "couleur": Color("#3fd6c8")},
 	# 0.0.9.4 (demande de l'utilisateur) : un animal choisi dans l'onglet Animaux du Créatif, dans une case de la barre :
-	# en main, clic droit sur le sol pour le poser, clic gauche sur un animal pour le retirer (world.gd). Seulement en
-	# Créatif : jamais au sol, ni dans les catégories, ni en Survie. Image : le portrait de l'espèce (« espece »).
-	"animal_ecureuil": {"nom": "Écureuil", "forme": "animal", "espece": "ecureuil", "poids": 1.0, "couleur": Color("#b0643a")},
+	# en main, clic droit sur le sol pour le poser, clic gauche sur un animal pour le retirer (world.gd). 0.0.9.16 (#352) :
+	# aussi en Survie (1 kg chacun) ; jamais au sol (jeté : l'animal est lâché). Image : le portrait de l'espèce (« espece »).
+	"animal_ecureuil": {"nom": "Écureuil", "forme": "animal", "espece": "ecureuil", "poids": 1000.0, "couleur": Color("#b0643a")},
 	# 0.0.9.5 (#330, #59) : le renard et la sphère.
-	"animal_renard": {"nom": "Renard", "forme": "animal", "espece": "renard", "poids": 1.0, "couleur": Color("#de6a1a")},
-	"animal_sphere": {"nom": "Sphère", "forme": "animal", "espece": "sphere", "poids": 1.0, "couleur": Color("#b48cff")},
+	"animal_renard": {"nom": "Renard", "forme": "animal", "espece": "renard", "poids": 1000.0, "couleur": Color("#de6a1a")},
+	"animal_sphere": {"nom": "Sphère", "forme": "animal", "espece": "sphere", "poids": 1000.0, "couleur": Color("#b48cff")},
 	# 0.0.9.6 (#326) : les premiers hostiles, et leurs viandes (scripts/meat.gd) : crues ou cuites au feu (onglet
 	# Nourriture du Créatif) ; le filet flotte. Poids : un morceau ; cuit, il a perdu un peu d'eau.
-	"animal_rat_demon": {"nom": "Rat démon", "forme": "animal", "espece": "rat_demon", "poids": 1.0, "couleur": Color("#8a4fc9")},
-	"animal_piranha": {"nom": "Piranha", "forme": "animal", "espece": "piranha", "poids": 1.0, "couleur": Color("#c8582e")},
+	"animal_rat_demon": {"nom": "Rat démon", "forme": "animal", "espece": "rat_demon", "poids": 1000.0, "couleur": Color("#8a4fc9")},
+	"animal_piranha": {"nom": "Piranha", "forme": "animal", "espece": "piranha", "poids": 1000.0, "couleur": Color("#c8582e")},
 	# 0.0.9.8 (#60) : Brioche (un seul par monde : le poser déplace celui qu'on a posé ; celui du monde reste chez lui).
-	"animal_brioche": {"nom": "Brioche", "forme": "animal", "espece": "brioche", "poids": 1.0, "couleur": Color("#f2efe9")},
+	"animal_brioche": {"nom": "Brioche", "forme": "animal", "espece": "brioche", "poids": 1000.0, "couleur": Color("#f2efe9")},
 	# 0.0.9.11 (#189) : le pic (posé au sol, il s'envole sur un arbre proche).
-	"animal_pic": {"nom": "Pic", "forme": "animal", "espece": "pic", "poids": 1.0, "couleur": Color("#d8262a")},
+	"animal_pic": {"nom": "Pic", "forme": "animal", "espece": "pic", "poids": 1000.0, "couleur": Color("#d8262a")},
 	"viande_rat_demon": {"nom": "Viande de rat démon", "forme": "viande", "poids": 220.0, "couleur": Color("#a8455c")},
 	"viande_rat_demon_cuite": {"nom": "Viande de rat démon cuite", "forme": "viande", "poids": 170.0, "couleur": Color("#7a4225")},
 	"filet_piranha": {"nom": "Filet de piranha", "forme": "viande", "poids": 110.0, "couleur": Color("#eda58a")},
@@ -468,20 +468,24 @@ static func hand_place(area: String, index: int) -> bool:
 static func one_at_a_time(id: String) -> bool:
 	# 0.0.8.44 : archet, feu de camp et torches aussi (chacun son état : allumé, ce qu'il lui reste à brûler).
 	# 0.0.8.83 : les armes aussi.
-	return is_tool(id) or ITEMS.get(id, {}).get("forme", "") in ["sac", "feu", "animal", "pelote"] or id in ["archet", "torche", "torche_forte"] or is_weapon(id)
+	return is_tool(id) or ITEMS.get(id, {}).get("forme", "") in ["sac", "feu", "pelote"] or id in ["archet", "torche", "torche_forte"] or is_weapon(id)
 
 # 0.0.8.83 : épieu et gourdin.
 static func is_weapon(id: String) -> bool:
 	return bool(ITEMS.get(id, {}).get("arme", false))
 
 # 0.0.9.4 : l'espèce d'un animal du Créatif (« animal_ecureuil » : « ecureuil ») ; "" pour tout autre objet.
+# 0.0.9.16 (#352, demande de l'utilisateur) : de vrais objets, empilables, 1 kg chacun, gardés et utilisés aussi en Survie
+# (clic droit sur le sol : l'animal apparaît, le nombre baisse de 1 ; jeté : il est lâché là). Brioche : un seul par
+# monde ; en Survie, son objet dit où il vit et y emmène (world.gd), une fois.
 static func animal_of(value: Dictionary) -> String:
 	return str(ITEMS.get(value.get("objet", ""), {}).get("espece", ""))
 
 static func animal_item(species: String) -> Dictionary:
 	for id: String in ITEMS:
 		if str(ITEMS[id].get("espece", "")) == species:
-			return real_stack({"objet": id})
+			# 0.0.9.16 (#352) : un seul (ils s'empilent : 1, 2, 3…).
+			return {"objet": id, "pile": [{}]}
 	return {}
 
 static func is_tool(id: String) -> bool:
@@ -531,9 +535,6 @@ func carry_to(new_mode: String) -> Array:
 			if value.is_empty():
 				continue
 			store[area][index] = {}
-			# 0.0.9.4 : un animal du Créatif ne passe pas en Survie.
-			if not animal_of(value).is_empty():
-				continue
 			value = real_stack(value)
 			var fits := fit_count(area, index, value)
 			if fits >= count(value):
