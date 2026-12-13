@@ -502,7 +502,7 @@ const ROLE_TITLES := {"fibres": "3 fibres (une ficelle) ou 3 ficelles (une corde
 	"baton_torche": "Main gauche : un bâton (2 à 5 cm, 30 cm à 1,2 m)", "meche": "Main droite : 3 fibres du même type (la mèche)",
 	"arc": "Main gauche : une branche souple (1 à 3 cm, 40 cm à 1,2 m)", "corde_arc": "Main droite : une cordelette",
 	"pierres": "4 cailloux (le cercle du feu)", "bois_feu": "Un bâton ou une bûche", "amadou": "De l'amadou : 3 fibres ou un morceau d'écorce",
-	"hampe": "Main gauche : une longue branche (1,5 à 6 cm, 1 m au moins : raccourcie à 2 m)", "massue": "Main gauche : une branche ou une bûche épaisse (3 à 12 cm, 30 cm au moins : raccourcie à 80 cm)"}
+	"hampe": "Main gauche : une longue branche droite (2 à 4,5 cm, 1,2 à 2,5 m)", "massue": "Main gauche : une branche ou une bûche épaisse (4 à 10 cm, 40 cm à 1 m)"}
 const HOLD_ACTIONS := ["tresser", "fendre", "ficeler", "nouer", "detresser", "relier", "ecorcer", "epieu", "gourdin"]
 
 # --- 0.0.8.104 (demande de l'utilisateur, 09.12 : « vraiment des images partout, le moins de texte possible ») ---
@@ -1107,11 +1107,7 @@ func carve() -> bool:
 		picks = {}
 		refresh()
 		return false
-	# 0.0.9.7 : un bois plus long que l'arme : le gros bout devient l'arme, le reste est rendu (avant, dans l'autre main).
-	var parts := Rules.weapon_wood(role, wood.value)
-	var made := Rules.weapon_result(action, parts[0])
-	if not (parts[1] as Dictionary).is_empty():
-		world.give_crafted(Rules._pile(parts[1]))
+	var made := Rules.weapon_result(action, wood.value)
 	world.give_crafted(made)
 	var worn := _wear("eclat", Rules.SPEAR_WEAR if action == "epieu" else Rules.CLUB_WEAR)
 	if world.has_method("notebook_mark"):

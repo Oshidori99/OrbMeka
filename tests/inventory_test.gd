@@ -78,7 +78,7 @@ func _run() -> void:
 	var wood: Array = ui.catalog_slots.filter(func(slot): return slot.visible).map(func(slot): return slot.item)
 	check(wood.size() == 8 and wood.map(func(item): return item.objet) == ["tronc", "branche", "tronc", "branche", "tronc", "branche", "tronc", "branche"] and wood.map(func(item): return int(item.essence)) == [0, 0, 1, 1, 2, 2, 3, 3], "Bois: a trunk and a branch for each tree")
 	check(wood.all(func(item): return float(item.longueur) == 1.0 and float(item.epaisseur) == (20.0 if item.objet == "tronc" else 4.0)) and Inventory.catalog_item("tronc:2") == Inventory.catalog_item("tronc:2"), "trunks 20 cm, branches 4 cm, 1 m long, always the same")
-	check(Inventory.item_name(wood[2]) == ("Bâton de noisetier" if float(Inventory.flat(wood[2].objet, wood[2].pile[-1] if wood[2].has("pile") else wood[2]).get("epaisseur", 99.0)) < 8.0 else "Tronc de noisetier") and Inventory.item_name(wood[7]) == "Branche de tilleul" and ItemIcons.tab("wood", 34) != null, "named after their tree, with a tab picture")
+	check(Inventory.item_name(wood[2]) == "Tronc de noisetier" and Inventory.item_name(wood[7]) == "Branche de tilleul" and ItemIcons.tab("wood", 34) != null, "named after their tree, with a tab picture")
 	# 0.0.8.15 : l'onglet Plantes montre ses objets (avant : la grille, par erreur), la grille est le dernier onglet.
 	ui.show_category(5)
 	check(ui.catalog.visible and not ui.grid_box.visible and ui.catalog_slots.filter(func(slot): return slot.visible).map(func(slot): return slot.item.objet).has("fibre_lin"), "Plantes tab: its items, not the grid")

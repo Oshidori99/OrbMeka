@@ -2019,10 +2019,6 @@ static func _base_name(id: String, value: Dictionary) -> String:
 	# 0.0.8.5 (#211) : tête taillée nommée selon sa pierre (« Tête de hache en silex »).
 	if id in ["tete_hache", "tete_pioche"] and value.has("pierre"):
 		return "%s en %s" % [ITEMS[id].nom, HEAD_STONES[clampi(int(value.pierre), 0, 1)]]
-	# 0.0.9.7 (signalé par l'utilisateur : « un tronc alors que c'était censé être un bâton ») : le noisetier n'a que des
-	# tiges ; un bout sans feuilles de moins de 8 cm s'appelle « Bâton de noisetier » (épieu, gourdin, manche).
-	if id == "tronc" and int(value.get("essence", -1)) == 1 and float(value.get("epaisseur", 0.0)) < 8.0:
-		return "Bâton de noisetier"
 	# 0.0.7.18 : tronc et branche nommés selon leur arbre (« Tronc de pin », « Branche de noisetier »).
 	# 0.0.8.6 (#211) : branche fendue (prête à recevoir une tête).
 	if id == "branche" and int(value.get("fendue", 0)) == 1 and value.has("essence"):
