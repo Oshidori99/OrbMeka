@@ -195,6 +195,20 @@ func show_item(value: Dictionary) -> void:
 				size = FIRE_IN_HAND / maxf(maxf(fire_box.size.x, fire_box.size.z), 0.01)
 				made.scale = Vector3.ONE * size
 				made.position.y = -fire_box.position.y * size
+			# 0.0.9.10 (#329) : la pelote de fibres : le bâton tenu vers l'avant et un peu vers le haut (sa vraie taille, 60 cm),
+			# la ficelle et la pelote qui pendent du bout et se balancent quand on bouge (pelote.gd Dangle).
+			"pelote":
+				var Pelote: GDScript = load("res://scripts/pelote.gd")
+				made.mesh = Pelote.stick_mesh()
+				made.material_override = Pelote.material()
+				var side_p := -1.0 if left else 1.0
+				var want_p := Basis(Vector3.UP, 0.15 * side_p) * Basis(Vector3.RIGHT, -PI * 0.5 + 0.55)
+				var turn_p := _rest_basis.inverse() * want_p
+				made.basis = turn_p
+				grip = -(turn_p * Vector3(0.0, 0.08, 0.0)) + Vector3(0.0, 0.0001, 0.0)
+				var dangle: Node3D = Pelote.Dangle.new()
+				dangle.anchor = made
+				held.add_child(dangle)
 			# 0.0.8.2 (#231) : orbe de retour, posée dans la paume.
 			"orbe":
 				made.mesh = ReturnOrb.mesh()

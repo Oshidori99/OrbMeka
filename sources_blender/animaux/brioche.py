@@ -1,10 +1,13 @@
 # OrbMeka 0.0.9.8 (#60 « Brioche », 1re partie, demande de l'utilisateur) : Brioche du monde, chat céleste unique.
+# 0.0.9.10 (#60, 2e partie) : trois caresses, jouer à la pelote, Brioche céleste (et son bâton céleste).
 # Le personnage « Brioche » du menu (assets/characters/brioche.glb, chat « mochi » couché : 16 200 triangles, 13 matières ;
 # jamais modifié ici) reçoit un squelette et ses animations. Un seul Brioche par monde : il garde tout son détail.
-# - assets/animals/brioche.glb : deux pièces à squelette, couleurs des matières mises dans les sommets (COLOR_0,
+# - assets/animals/brioche.glb : trois pièces à squelette, couleurs des matières mises dans les sommets (COLOR_0,
 #   linéaires), une seule matière « Animal » (comme les autres animaux) :
 #   « Brioche » (le chat, avec deux petits crocs blancs ajoutés sous le nez, cachés sauf quand il feule) et
-#   « Couronne » (sa couronne et ses orbes : cachée par le jeu ; Brioche céleste la portera, 0.0.9.9).
+#   « Couronne » (sa couronne et ses orbes : cachée par le jeu ; Brioche céleste la porte, 0.0.9.10) et « Baton » (son
+#   bâton céleste, 0.0.9.10 : manche de bois, anneau doré, orbe bleu ciel ; tenu par la patte avant droite, PatteAv.D ;
+#   caché lui aussi, sauf pour Brioche céleste).
 #   Chaque morceau du personnage (pièce détachée du maillage) suit un seul os, choisi d'après sa matière et sa place.
 #   Os (tous verticaux, axes alignés sur ceux du modèle) : Racine (au sol) → Corps → Tete → Oeil.G/D → Reflets.G/D,
 #   Oreille.G/D, Crocs ; Corps → Queue1 → Queue2 → Queue3 → Queue4 ; Racine → PatteAv.G/D, PatteAr.G/D (pattes posées
@@ -15,13 +18,16 @@
 #   trot (0,45 s, petits bonds de « mochi »), mange (2,5 s, la Ronronnelle), dort (5 s, yeux fermés), frotte (2 s, il
 #   se frotte, yeux fermés : il accepte), sursaut (0,8 s, un coup), feule (1,5 s, deux coups : dos rond, oreilles
 #   plaquées, crocs, il tremble de colère).
+#   0.0.9.10 : caresse_1 (1,6 s, il se dandine), caresse_2 (3 s, il s'étire et bâille), caresse_3 (3 s, il se roule sur
+#   le côté), joue (2 s, tapi, il bondit et donne deux coups de patte : la pelote), celeste (2,5 s, debout, il lève son
+#   bâton et frappe le sol à 1,25 s : Brioche céleste, scripts/brioche_celeste.gd).
 # - assets/animals/brioche_loin.glb : deux pièces figées, allégées (« Assis » : couché ; « Court » : en plein bond), pour
 #   le dessin en série au-delà des animaux animés.
 # - ..\Blender\brioche.blend (hors du dépôt) : la scène, pour l'ouvrir.
 # Lancer, sans fenêtre :
 #   & "C:\Program Files\Blender Foundation\Blender 5.2\blender.exe" --background --factory-startup --python sources_blender\animaux\brioche.py
 # Variables : ORBMEKA_GAME=<dossier du jeu>, ORBMEKA_SANS_EXPORT=1 (rien écrire), ORBMEKA_APERCUS=<dossier> (planches
-# d'aperçu : une par animation), ORBMEKA_BLEND_BRIOCHE=<fichier>. Fait pour Blender 5.2.
+# d'aperçu : une par animation ; ORBMEKA_PLANCHES=a,b : seulement celles-ci), ORBMEKA_BLEND_BRIOCHE=<fichier>. Fait pour Blender 5.2.
 import math, os, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -456,9 +462,152 @@ def pose_feule(t, _):
     return pose
 
 
+# --- 0.0.9.10 (#60, 2e partie) : caresses, jeu à la pelote, Brioche céleste -----------------------------------------
+
+def content(pose):
+    """Yeux fermés de plaisir, oreilles détendues, sans crocs."""
+    sans_crocs(pose)
+    yeux(pose, 0.1)
+    oreilles(pose, arriere=8.0, dehors=12.0)
+
+
+def pose_caresse_1(t, _):
+    """Caresse « dandine » : il se balance de plaisir d'une patte sur l'autre, la tête penchée qui suit, yeux fermés,
+    la queue dressée qui ondule."""
+    u = t / 1.6
+    side = math.sin(u * math.tau)
+    hop = abs(math.sin(u * math.tau))
+    pose = Pose()
+    content(pose)
+    pose.mettre("Racine", t=(0.012 * side, 0.0, 0.0), q=ry(7.0 * side))
+    pose.mettre("Corps", t=(0.0, 0.0, 0.012 + 0.01 * hop), q=rx(-4.0))
+    respire(pose, t, 1.6, 0.8)
+    pose.mettre("Tete", t=(0.0, 0.0, 0.012), q=ry(-11.0 * side) @ rz(6.0 * side) @ rx(-5.0))
+    for name, phase in (("PatteAv.G", 0.0), ("PatteAv.D", 0.5)):
+        lift = max(0.0, math.sin((u + phase) * math.tau)) * 0.018
+        pose.mettre(name, t=(0.0, 0.0, lift))
+    queue(pose, t, vitesse=1.0 / 0.8, force=1.4, levee=35.0)
+    return pose
+
+
+def pose_caresse_2(t, _):
+    """Caresse « étire » : il s'étire de tout son long, pattes de devant loin devant, l'arrière levé, la tête tendue,
+    puis revient en boule, content."""
+    reach = paliers(t, [(0.0, 0.0), (0.2, 0.0), (0.8, 1.0), (1.9, 1.0), (2.5, 0.0)], 3.0)
+    pose = Pose()
+    content(pose)
+    pose.mettre("Corps", t=(0.0, -0.03 * reach, 0.01 - 0.025 * reach), q=rx(10.0 * reach), s=(1.0, 1.0 + 0.1 * reach, 1.0 - 0.04 * reach))
+    pose.mettre("Tete", t=(0.0, -0.03 * reach, 0.0), q=rx(-16.0 * reach), s=(1.0, 1.0 / (1.0 + 0.1 * reach), 1.0 / (1.0 - 0.04 * reach)))
+    for side in ("G", "D"):
+        pose.mettre("PatteAv." + side, t=(0.0, -0.11 * reach, 0.0))
+        pose.mettre("PatteAr." + side, t=(0.0, 0.03 * reach, 0.0))
+    yawn = paliers(t, [(0.0, 0.0), (0.9, 0.0), (1.1, 1.0), (1.6, 1.0), (1.8, 0.0)], 3.0)
+    pose.mettre("Crocs", s=(1.0, 1.0, 0.01 + 0.99 * yawn))
+    queue(pose, t, vitesse=0.6, force=0.8, levee=40.0 * reach)
+    return pose
+
+
+def pose_caresse_3(t, _):
+    """Caresse « se roule » : il se laisse tomber sur le côté, le ventre offert, pattes en l'air qui pédalent un peu,
+    puis se remet en boule."""
+    roll = paliers(t, [(0.0, 0.0), (0.25, 0.0), (0.85, 1.0), (2.2, 1.0), (2.8, 0.0)], 3.0)
+    angle = 72.0 * roll
+    a = math.radians(angle)
+    pose = Pose()
+    content(pose)
+    pose.mettre("Racine", t=(-0.19 * math.sin(a), 0.0, 0.28 * math.sin(a)), q=ry(angle))
+    respire(pose, t, 1.5, 1.2)
+    pose.mettre("Tete", q=ry(10.0 * roll) @ rz(8.0 * math.sin(t / 1.5 * math.tau) * roll))
+    for name, phase in (("PatteAv.G", 0.0), ("PatteAv.D", 0.3), ("PatteAr.G", 0.55), ("PatteAr.D", 0.8)):
+        kick = math.sin((t / 0.7 + phase) * math.tau) * roll
+        pose.mettre(name, t=(0.0, 0.02 * kick, 0.03 * roll + 0.012 * kick))
+    queue(pose, t, vitesse=1.2, force=1.6)
+    return pose
+
+
+def pose_joue(t, _):
+    """Il joue à la pelote : tapi, l'arrière qui frétille, il bondit, puis tape la pelote de la patte droite, deux fois,
+    grands yeux de chasseur, oreilles en avant, la queue qui fouette."""
+    crouch = paliers(t, [(0.0, 1.0), (0.75, 1.0), (0.85, 0.0), (1.9, 0.0), (2.0, 1.0)], 2.0)
+    leap = paliers(t, [(0.0, 0.0), (0.75, 0.0), (0.88, 1.0), (1.0, 0.0)], 2.0)
+    wiggle = math.sin(t * 9.0 * math.tau) * (1.0 if t < 0.75 else 0.0)
+    pose = Pose()
+    sans_crocs(pose)
+    pose.mettre("Racine", t=(0.0, -0.07 * leap, 0.07 * leap))
+    pose.mettre("Corps", t=(0.0, 0.0, -0.03 * crouch + 0.01), q=rx(9.0 * crouch) @ rz(5.0 * wiggle))
+    pose.mettre("Tete", t=(0.0, -0.01, -0.02 * crouch), q=rx(-6.0 * crouch))
+    swipe = 0.0
+    for start in (1.05, 1.45):
+        if start <= t < start + 0.35:
+            swipe = math.sin((t - start) / 0.35 * math.pi)
+    pose.mettre("PatteAv.D", t=(0.04 * swipe, -0.09 * swipe, 0.16 * swipe), q=rx(-35.0 * swipe))
+    oreilles(pose, arriere=-12.0, dehors=-6.0)
+    yeux(pose, 1.15)
+    queue(pose, t, vitesse=3.0, force=1.6, levee=20.0)
+    return pose
+
+
+def pose_celeste(t, _):
+    """Brioche céleste : dressé, solennel, la couronne sur la tête, le bâton céleste dans la patte droite : il le lève
+    haut, puis frappe le sol d'un coup sec (le jeu fait l'aura et l'éclair), et le tient droit."""
+    raise_ = paliers(t, [(0.0, 0.0), (0.5, 0.0), (1.0, 1.0), (1.15, 1.0), (1.25, -0.6), (1.6, -0.6), (2.1, 0.0)], 2.5)
+    pose = Pose()
+    sans_crocs(pose)
+    pose.mettre("Corps", t=(0.0, 0.01, 0.05), q=rx(-16.0))
+    respire(pose, t, 2.5, 0.6)
+    pose.mettre("Tete", t=(0.0, 0.0, 0.05), q=rx(8.0 - 6.0 * max(raise_, 0.0)))
+    # La patte qui tient le bâton : levée de 0,12 m au repos (le bâton touche presque le sol), plus haut pour frapper.
+    pose.mettre("PatteAv.D", t=(0.0, -0.02, 0.12 + 0.16 * raise_))
+    oreilles(pose, arriere=-10.0, dehors=-6.0)
+    yeux(pose, 0.8)
+    queue(pose, t, vitesse=0.4, force=1.0, levee=20.0)
+    return pose
+
+
 ANIMATIONS = [("couche", 6.0, pose_couche), ("assis", 4.0, pose_assis), ("marche", 0.5, pose_marche),
               ("trot", 0.45, pose_trot), ("mange", 2.5, pose_mange), ("dort", 5.0, pose_dort),
-              ("frotte", 2.0, pose_frotte), ("sursaut", 0.8, pose_sursaut), ("feule", 1.5, pose_feule)]
+              ("frotte", 2.0, pose_frotte), ("sursaut", 0.8, pose_sursaut), ("feule", 1.5, pose_feule),
+              ("caresse_1", 1.6, pose_caresse_1), ("caresse_2", 3.0, pose_caresse_2), ("caresse_3", 3.0, pose_caresse_3),
+              ("joue", 2.0, pose_joue), ("celeste", 2.5, pose_celeste)]
+
+# Le bâton céleste (0.0.9.10) : une pièce à part, tenue par la patte avant droite, cachée par le jeu sauf pour Brioche
+# céleste. Droit, à côté de la patte (le pied du bâton à 0,12 m sous la patte levée de la pose « celeste ») ; un manche
+# clair, une bague dorée et un orbe bleu ciel en haut.
+BATON_PIED = Vector((-0.215, -0.31, -0.02))
+BATON_HAUT = 0.64
+BATON_COULEURS = {"manche": (0.95, 0.88, 0.70), "bague": (0.95, 0.72, 0.25), "orbe": (0.62, 0.90, 1.0)}
+
+
+def baton(scene):
+    mesh = bpy.data.meshes.new("Baton")
+    bm = bmesh.new()
+    parts = []
+    start = len(bm.verts)
+    bmesh.ops.create_cone(bm, cap_ends=True, segments=10, radius1=0.011, radius2=0.013, depth=BATON_HAUT,
+                          matrix=T(BATON_PIED + Vector((0.0, 0.0, BATON_HAUT / 2.0))))
+    parts.append(("manche", start, len(bm.verts)))
+    start = len(bm.verts)
+    bmesh.ops.create_cone(bm, cap_ends=True, segments=12, radius1=0.022, radius2=0.016, depth=0.03,
+                          matrix=T(BATON_PIED + Vector((0.0, 0.0, BATON_HAUT + 0.005))))
+    parts.append(("bague", start, len(bm.verts)))
+    start = len(bm.verts)
+    bmesh.ops.create_icosphere(bm, subdivisions=2, radius=0.042, matrix=T(BATON_PIED + Vector((0.0, 0.0, BATON_HAUT + 0.055))))
+    parts.append(("orbe", start, len(bm.verts)))
+    bm.to_mesh(mesh)
+    bm.free()
+    layer = mesh.color_attributes.new("Couleur", "FLOAT_COLOR", "CORNER")
+    for poly in mesh.polygons:
+        first = poly.vertices[0]
+        kind = next(name for name, low, high in parts if low <= first < high)
+        color = tuple(E.lineaire(BATON_COULEURS[kind]))
+        for loop in range(poly.loop_start, poly.loop_start + poly.loop_total):
+            layer.data[loop].color = (*color, 1.0)
+        poly.use_smooth = kind == "orbe"
+    mesh.color_attributes.active_color = layer
+    mesh.color_attributes.render_color_index = 0
+    obj = bpy.data.objects.new("Baton", mesh)
+    scene.collection.objects.link(obj)
+    return obj
 
 
 def canaux(rig, pose):
@@ -598,6 +747,10 @@ def apercus(rig, objects, folder):
         if obj.type == "MESH" and obj not in objects:
             obj.hide_render = True
     for name, seconds, _ in ANIMATIONS:
+        if E.PLANCHES and name not in E.PLANCHES:
+            continue
+        for obj in objects[1:]:
+            obj.hide_render = name != "celeste"
         action = bpy.data.actions[name]
         jouer(rig, action)
         tiles = []
@@ -642,6 +795,7 @@ def executer():
     garder_faces(crown, lambda m: m in COURONNE)
     garder_faces(body, lambda m: m not in COURONNE)
     fangs = ajouter_crocs(body)
+    staff = baton(scene)
     # Os de chaque sommet, d'après son morceau.
     groups = {name: [] for name in NOMS}
     for indices, mats, centre, size in morceaux(body.data):
@@ -661,12 +815,13 @@ def executer():
         raise SystemExit("brioche.py : des sommets sans os")
     # Une seule matière : la couleur des sommets.
     mat = E.matiere()
-    for obj in (body, crown):
+    for obj in (body, crown, staff):
         obj.data.materials.clear()
         obj.data.materials.append(mat)
     rig = squelette(scene)
     lier(body, rig, groups)
     lier(crown, rig, {"Tete": list(range(len(crown.data.vertices)))})
+    lier(staff, rig, {"PatteAv.D": list(range(len(staff.data.vertices)))})
     actions = creer_actions(rig)
     rest = np.empty(len(body.data.vertices) * 3)
     body.data.vertices.foreach_get("co", rest)
@@ -681,14 +836,14 @@ def executer():
     for obj in (sitting, running):
         print("LOIN : %s %d triangles" % (obj.name, sum(len(p.vertices) - 2 for p in obj.data.polygons)))
     if E.APERCUS:
-        apercus(rig, [body], E.APERCUS)
+        apercus(rig, [body, crown, staff], E.APERCUS)
     if E.EXPORTER:
         out = os.path.join(E.GAME, "assets", "animals")
         jouer(rig, None)
         for track in rig.animation_data.nla_tracks:
             track.mute = False
         scene.frame_set(0)
-        E.exporter(os.path.join(out, "brioche.glb"), [rig, body, crown], True)
+        E.exporter(os.path.join(out, "brioche.glb"), [rig, body, crown, staff], True)
         E.exporter(os.path.join(out, "brioche_loin.glb"), [sitting, running], False)
         E.relire(os.path.join(out, "brioche.glb"))
         E.relire(os.path.join(out, "brioche_loin.glb"))

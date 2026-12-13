@@ -33,11 +33,18 @@ const CLIMB := 7
 const RUB := 8
 const STARTLE := 9
 const HISS := 10
-const STATE_CLIPS := ["repos", "guet", "marche", "saut", "mange", "dort", "mord", "grimpe", "frotte", "sursaut", "feule"]
+# 0.0.9.10 (#60, 2e partie ; #329) : caressé (clic droit, main vide : Brioche en a trois, tirées au hasard, « caresses »),
+# il joue à la pelote (Brioche).
+const CARESS := 11
+const PLAY := 12
+const STATE_CLIPS := ["repos", "guet", "marche", "saut", "mange", "dort", "mord", "grimpe", "frotte", "sursaut", "feule", "caresse", "joue"]
 
 # Nom de l'animation d'un état pour cette espèce (« clips » : ses noms à elle, ex. le renard trotte au lieu de bondir).
-static func clip_of(info: Dictionary, state: int) -> String:
+# 0.0.9.10 : une caresse de Brioche : sa variante (caresse_1 à caresse_3).
+static func clip_of(info: Dictionary, state: int, variant: int = 0) -> String:
 	var name: String = STATE_CLIPS[state]
+	if state == CARESS and int(info.get("caresses", 0)) > 1:
+		return "%s_%d" % [name, posmod(variant, int(info.caresses)) + 1]
 	return str(info.get("clips", {}).get(name, name))
 
 # 0.0.9.5 : quand dort-il ? « jour » : la nuit ; « nuit » : le jour (le renard) ; « toujours » : jamais.
@@ -87,6 +94,8 @@ const SPECIES := {
 		"step_up": 0.32, "drop": 1.2, "slope": 0.8, "wade": 0.06,
 		"model": "res://assets/animals/ecureuil.glb", "far_model": "res://assets/animals/ecureuil_loin.glb",
 		"active": "jour", "climbs": true,
+		# 0.0.9.10 (#60) : il se laisse caresser (clic droit, main vide, s'il nous accepte) ; une petite tape : il râle.
+		"pet": true, "clips": {"sursaut": "rale"},
 	},
 	# #330 : le renard, neutre (choix final de l'utilisateur, 12.12 ; son modèle du monde est un peu moins mignon que le
 	# personnage) et farouche. Environ 8 familles de 3, au bord des forêts ; le jour il dort en boule devant son terrier
@@ -179,7 +188,8 @@ const SPECIES := {
 	# et recule ; deux : il feule et fait peur ; jamais blessé ; rancune oubliée en moins d'une journée de jeu
 	# (animals.gd). Modèle : sources_blender/animaux/brioche.py (sa couronne est cachée : Brioche céleste, 0.0.9.9).
 	#   unique : un seul par monde (Créatif : le poser le déplace) ; first_impression : poids de la première rencontre ;
-	#   pet : se laisse caresser ; hidden : pièces du modèle pas dessinées (sa couronne).
+	#   pet : se laisse caresser ; hidden : pièces du modèle pas dessinées (sa couronne ; 0.0.9.10 : et son bâton céleste) ;
+	#   caresses : nombre de variantes de « caresse » (0.0.9.10) ; purrs : ronronne quand on le caresse.
 	"brioche": {
 		"name": "Brioche", "young_name": "Brioche", "kind": CELESTIAL, "version": 1,
 		"likes": ["ronronnelle"], "trust": 0.2, "shy": 0.0,
@@ -192,7 +202,7 @@ const SPECIES := {
 		"model": "res://assets/animals/brioche.glb", "far_model": "res://assets/animals/brioche_loin.glb",
 		"clips": {"repos": "couche", "guet": "assis", "saut": "trot"},
 		"active": "jour", "nest_spread": 0.0, "unique": true, "first_impression": 2.0, "pet": true,
-		"hidden": ["Couronne"], "hit_along": [0.12, -0.1],
+		"hidden": ["Couronne", "Baton"], "hit_along": [0.12, -0.1], "caresses": 3, "purrs": true,
 	},
 }
 

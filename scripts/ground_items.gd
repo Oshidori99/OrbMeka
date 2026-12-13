@@ -327,6 +327,9 @@ static func size_of(value: Dictionary) -> float:
 		# 0.0.8.2 (#231) : orbe de retour.
 		"orbe":
 			return ReturnOrb.SIZE
+		# 0.0.9.10 (#329) : pelote de fibres : son modèle est déjà à sa taille (pelote.gd).
+		"pelote":
+			return 1.0
 		# 0.0.8.15 (#239) : plante : son modèle (Plants.SIZES m) mis à PLANT_SIZE de haut ; motte : modèle à sa taille.
 		"plante":
 			return PLANT_SIZE / Plants.SIZES[Plants.kind_of(Inventory.ITEMS.get(value.get("objet", ""), {}).get("plante", 0))]
@@ -352,7 +355,7 @@ static func lift(value: Dictionary) -> float:
 		return float(value.get("epaisseur", 3.5)) / 200.0
 	if _kind(value) in ["fibre", "liane", "ficelle"]:
 		return 0.012
-	if _kind(value) in ["plante", "sac", "feuilles", "feu"]:
+	if _kind(value) in ["plante", "sac", "feuilles", "feu", "pelote"]:
 		return 0.0
 	if _kind(value) == "gazon":
 		return TURF_HEIGHT * 0.5
@@ -436,6 +439,8 @@ func _mesh(value: Dictionary) -> Mesh:
 		return Fire.campfire_mesh(Fire.is_lit(value))
 	if _kind(value) == "orbe":
 		return ReturnOrb.mesh()
+	if _kind(value) == "pelote":
+		return load("res://scripts/pelote.gd").ground_mesh()
 	# 0.0.8.21 (#207) : sac en filet posé à plat (modèle fait dans Blender).
 	if _kind(value) == "sac":
 		return NetBag.mesh()
@@ -596,6 +601,8 @@ func _plain_material(value: Dictionary) -> Material:
 	# 0.0.8.2 : orbe de retour : les matières de son modèle (boule lumineuse, anneau doré).
 	if _kind(value) == "orbe":
 		return null
+	if _kind(value) == "pelote":
+		return load("res://scripts/pelote.gd").material()
 	# 0.0.8.15 : plante (image du monde) et motte (terre, herbe) : les matières de leur modèle ; 0.0.8.21 : sac aussi.
 	if _kind(value) in ["plante", "gazon", "sac", "feu"]:
 		return null
@@ -744,6 +751,13 @@ func _add_body(index: int) -> void:
 		heap.size = Vector3(wide, 0.1, wide)
 		shape.shape = heap
 		shape.position = Vector3(0.0, 0.05, 0.0)
+	elif _kind(entry.item) == "pelote":
+		# 0.0.9.10 (#329) : pelote : une boîte basse le long du bâton et de la pelote.
+		var toy := BoxShape3D.new()
+		toy.size = Vector3(0.75, 0.1, 0.3)
+		shape.shape = toy
+		shape.position = Vector3(0.05, 0.05, 0.08)
+		body.rotation.y = float(entry.item.get("rotation", 0.0))
 	elif _kind(entry.item) == "sac":
 		# 0.0.8.21 : sac à plat, environ 35 × 30 cm. 0.0.8.87 : sac 1,4 fois plus grand (generer_sac.py) : 50 × 42 cm.
 		var lying := BoxShape3D.new()

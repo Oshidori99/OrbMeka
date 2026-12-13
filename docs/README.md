@@ -1,6 +1,32 @@
-# OrbMeka™ — prototype 0.0.9.9
+# OrbMeka™ — prototype 0.0.9.10
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
+
+## 0.0.9.10 — Brioche céleste et pelote
+Publiée. #60 Brioche (2e partie) et #329 pelote de fibres.
+- **Caresses** (clic droit, main vide) sur **tous les célestes** : Brioche **se dandine**, **s'étire** (il bâille) ou
+  **se roule sur le côté** (une autre caresse à chaque fois), et ronronne ; l'écureuil **penche la tête** contre la main,
+  la queue qui frémit. Leur confiance monte un peu (une fois par minute). Animations faites dans Blender.
+- **Petite tape** (clic gauche) sur un céleste : il n'a jamais mal ; l'écureuil **râle** (il tape du pied), Brioche
+  sursaute puis feule. À la **3e tape d'une journée de jeu** (la 4e si Brioche a bien confiance en vous),
+  **Brioche céleste** apparaît devant vous : couronne sur la tête, **bâton céleste** à la patte ; il frappe le sol, une
+  aura dorée monte autour de vous et **l'éclair** tombe : **70 points** de vie la première fois, **fatal** ensuite dans la
+  même journée de jeu ; **rien en Créatif**. Puis il repart dans des lueurs ; le vrai Brioche s'absente un moment et vous
+  fait un peu moins confiance. Rien de gore ni d'effrayant. Gardé dans joueur.json (« brioche »).
+- **Cadeau de Brioche** : très grande confiance, une fois par journée de jeu, une caresse lui fait offrir un cadeau :
+  un écran d'**images de tous les objets** ; on choisit une sorte, on en reçoit **jusqu'à 50** (ce qui tient dans
+  l'inventaire, 3 de plus au sol au pire). Échap : pas maintenant (il reste prêt).
+- **Pelote de fibres** (#329) : O + F → Assembler → **Pelote de fibres** : un bâton fin (1 à 3 cm, 40 cm à 1,2 m),
+  3 fibres du même type et une ficelle. En main, la pelote **pend au bout de sa ficelle et se balance** ; agitée devant
+  Brioche (à moins de 3 m) ou clic droit sur lui : **il joue** (tapi, il bondit et donne des coups de patte), sa confiance
+  monte (une fois par minute). Partout : Créatif (Équipement), carnet (case sous Brioche), image (Blender), détails, au sol.
+- Sons : Brioche céleste (couronne, bâton, aura, éclair, départ) fabriqués par le jeu ; caresses, râler et jouer : en
+  attendant les enregistrements CC0 (liste dans assets/sounds/CREDITS.txt), un son proche (les miaous de Brioche, les
+  cris de l'écureuil).
+- Tests réussis en local : brioche_celeste (nouveau, 42 vérifications), brioche, animaux, combat, crafting, carnet,
+  inventory, inventory_more, feu, detecteur, sons, sons_prets, animations, hands_eat, modeles_gardes, prototype,
+  history_resume ; juridiques.
+- À tester : voir la liste « À tester » de la version.
 
 ## 0.0.9.9 — Détecteur d'objets
 Publiée. #335 détecteur d'objets, et les infos des bois et des outils mieux faites.

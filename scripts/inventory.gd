@@ -228,6 +228,9 @@ const ITEMS := {
 	"feu_camp": {"nom": "Feu de camp", "forme": "feu", "poids": 3000.0, "couleur": Color("#7d7a75"), "mains": true},
 	"torche": {"nom": "Torche", "forme": "bois", "couleur": Color("#7a5634")},
 	"torche_forte": {"nom": "Torche forte", "forme": "bois", "couleur": Color("#5e3a22")},
+	# 0.0.9.10 (#329, idée de l'utilisateur du 13.12) : la pelote de fibres de Brioche, attachée par une ficelle au bout
+	# d'un bâton (pelote.gd) : agitée devant Brioche, il joue (sa confiance monte).
+	"pelote": {"nom": "Pelote de fibres", "forme": "pelote", "poids": 150.0, "couleur": Color("#c7a866")},
 	# 0.0.8.83 (demande de l'utilisateur : une première arme, de la préhistoire) : épieu (une longue branche droite, la
 	# pointe taillée à l'éclat ; durcie au feu, elle dure plus) et gourdin (une branche épaisse, la poignée écorcée).
 	# Pas encore de dégâts : on les tient, on frappe dans le vide ; l'épieu se lance (0.0.8.84).
@@ -243,6 +246,7 @@ const LEAFY_NAMES := ["Rameau de pommier", "Tige de noisetier", "Rameau de pin",
 const LEAF_NAMES := ["Feuilles de pommier", "Feuilles de noisetier", "Aiguilles de pin", "Feuilles de tilleul"]
 const LEAF_PILE := 20
 const LEAF_VOLUME := 0.025
+const PELOTE_VOLUME := 0.35
 # 0.0.7.18 : bois du Créatif : tronc (gros bout, petit bout) puis branche (cm), 1 m de long.
 const CATALOG_WOOD := [20.0, 18.0, 4.0, 3.4]
 const ESSENCE_NAMES := ["pommier", "noisetier", "pin", "tilleul"]
@@ -270,7 +274,7 @@ const CATEGORIES := [
 	# 0.0.8.26 (demande de l'utilisateur) : équipement : le sac en filet, la navette.
 	# 0.0.8.37 (demandes de l'utilisateur) : l'orbe de retour ; la navette passe dans Outils.
 	# 0.0.8.44 : archet à feu, feu de camp, torches.
-	{"id": "equipment", "nom": "Équipement", "objets": ["sac_filet", "orbe_retour", "archet", "feu_camp", "torche", "torche_forte", "torche:allumee", "torche_forte:allumee"]},
+	{"id": "equipment", "nom": "Équipement", "objets": ["sac_filet", "orbe_retour", "archet", "feu_camp", "torche", "torche_forte", "torche:allumee", "torche_forte:allumee", "pelote"]},
 ]
 # Pour l'instant une seule version par objet : cailloux de taille 4, pomme rouge de taille 2.
 const CATALOG_MODELS := {"epieu": {"essence": 1, "age": 3, "souplesse": 3, "epaisseur": 3.0, "fin": 2.4, "longueur": 1.6, "poids": 640.0}, "gourdin": {"essence": 0, "age": 4, "epaisseur": 8.0, "fin": 4.4, "longueur": 0.6, "poids": 1400.0}, "archet": {"essence": 1, "age": 3, "souplesse": 4, "epaisseur": 2.0, "fin": 1.6, "longueur": 0.7, "poids": 250.0}, "torche": {"essence": 1, "epaisseur": 3.0, "fin": 2.6, "longueur": 0.55, "poids": 260.0}, "torche_forte": {"essence": 1, "epaisseur": 3.4, "fin": 2.8, "longueur": 0.55, "poids": 300.0}, "feu_camp": {"brule": 120.0}, "eclat_silex": {"poids": 40.0}, "eclat_pierre": {"poids": 40.0}, "sac_filet": {"lien": 1, "rangees": 10, "bretelle": 0, "poids": 90.0}, "navette": {"essence": 1, "age": 3, "souplesse": 3, "epaisseur": 1.8, "fin": 1.5, "longueur": 0.3, "poids": 60.0}, "caillou": {"taille": 4}, "caillou_calcaire": {"taille": 4}, "caillou_silex": {"taille": 4}, "pomme": {"taille": 2, "couleur": 1}, "tete_hache": {"pierre": 1, "taille": 5, "poids": 420.0}, "tete_pioche": {"pierre": 1, "taille": 5, "poids": 420.0}, "hache_pierre": {"pierre": 1, "taille": 5, "essence": 1, "age": 3, "souplesse": 3, "epaisseur": 3.5, "longueur": 0.6, "lien": 1, "tours": 8, "poids": 700.0}, "pioche_pierre": {"pierre": 1, "taille": 5, "essence": 1, "age": 3, "souplesse": 3, "epaisseur": 3.5, "longueur": 0.6, "lien": 1, "tours": 8, "poids": 700.0}}
@@ -441,7 +445,7 @@ static func hand_place(area: String, index: int) -> bool:
 static func one_at_a_time(id: String) -> bool:
 	# 0.0.8.44 : archet, feu de camp et torches aussi (chacun son état : allumé, ce qu'il lui reste à brûler).
 	# 0.0.8.83 : les armes aussi.
-	return is_tool(id) or ITEMS.get(id, {}).get("forme", "") in ["sac", "feu", "animal"] or id in ["archet", "torche", "torche_forte"] or is_weapon(id)
+	return is_tool(id) or ITEMS.get(id, {}).get("forme", "") in ["sac", "feu", "animal", "pelote"] or id in ["archet", "torche", "torche_forte"] or is_weapon(id)
 
 # 0.0.8.83 : épieu et gourdin.
 static func is_weapon(id: String) -> bool:
@@ -707,6 +711,9 @@ static func instance_volume(id: String, instance: Dictionary) -> float:
 		# 0.0.8.6 : une liane enroulée (environ 3 m) : 0,4 L.
 		"liane":
 			return LIANE_VOLUME
+		# 0.0.9.10 (#329) : la pelote et son bâton de 60 cm (comme un bâton fin).
+		"pelote":
+			return PELOTE_VOLUME
 		"fibre":
 			return FIBER_VOLUME
 		# 0.0.8.23 : une feuille (un tas de 20 : 0,5 L).
@@ -2007,6 +2014,9 @@ static func detail_lines(value: Dictionary) -> Array:
 			lines.append("Souplesse : %s (%d sur 5)" % [SUPPLE_NAMES[clampi(int(value.souplesse), 1, 5) - 1], int(value.souplesse)])
 		if value.has("age"):
 			lines.append("Âge : %s (%d sur 5)" % [AGE_NAMES[clampi(int(value.age), 1, 5) - 1], int(value.age)])
+	# 0.0.9.10 (#329) : la pelote : à quoi elle sert.
+	elif id == "pelote":
+		lines.append("En main, agitez-la devant Brioche : il joue")
 	# 0.0.8.5 (#211) : tête taillée : sa taille (petite, moyenne, grande : moins bonne à meilleure).
 	elif ITEMS.get(id, {}).get("forme", "") == "tete" and value.has("taille"):
 		lines.append("Taille : %s" % HEAD_SIZE_NAMES.get(int(value.taille), "moyenne"))

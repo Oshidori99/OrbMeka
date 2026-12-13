@@ -196,7 +196,8 @@ func _run() -> void:
 	jump_to(squirrel_family.home + Vector2(4.0, 0.0))
 	run(0.5)
 	var squirrel = squirrel_family.members[0]
-	check(w.hit_animal(squirrel, squirrel_family, 15, w.player.global_position) == "celeste" and squirrel.dying <= 0.0 and squirrel.angry <= 0.0, "a celestial animal cannot be hit")
+	# 0.0.9.10 (#60) : une petite tape : il râle, jamais blessé.
+	check(w.hit_animal(squirrel, squirrel_family, 15, w.player.global_position) == "tape" and squirrel.dying <= 0.0 and squirrel.angry <= 0.0 and squirrel.health >= float(squirrel_family.info.get("health", squirrel.health)), "a celestial animal cannot be hurt: a small tap, it grumbles")
 	check(w.get_world_info_text(1).contains("Animaux : "), "F3 still has its line about the animals")
 
 	w.queue_free()

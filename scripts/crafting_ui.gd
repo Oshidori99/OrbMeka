@@ -69,7 +69,7 @@ func _impact() -> void:
 const IMPACT_SOUNDS := {"tailler": ["tailler", 0.0], "fendre": ["fendre", 0.0], "ecorcer": ["ecorcer", -2.0],
 	"ficeler": ["serrer_lien", -3.0], "relier": ["serrer_lien", -3.0], "nouer": ["serrer_lien", -3.0],
 	"tresser": ["tresser", -4.0], "detresser": ["tresser", -4.0], "assembler": ["assembler", 0.0], "torche": ["assembler", 0.0],
-	"archet": ["assembler", 0.0], "feu": ["assembler", 0.0], "defaire": ["assembler", -2.0],
+	"archet": ["assembler", 0.0], "pelote": ["serrer_lien", -3.0], "feu": ["assembler", 0.0], "defaire": ["assembler", -2.0],
 	"epieu": ["ecorcer", -1.0], "gourdin": ["ecorcer", -1.0]}
 
 static func impact_sound(name: String, cracking: bool = false) -> Array:
@@ -496,7 +496,7 @@ func choose_head(next: String) -> void:
 	hits = 0
 	refresh()
 
-const ROLES := {"tresser": ["fibres"], "tailler": ["pierre", "percuteur"], "fendre": ["manche", "eclat"], "assembler": ["fendu", "tete"], "ficeler": ["a_ficeler", "lien"], "nouer": ["filet", "bretelle"], "detresser": ["tresse"], "defaire": ["outil_fait"], "relier": ["outil_use", "lien"], "ecorcer": ["bois", "eclat"], "torche": ["baton_torche", "meche"], "archet": ["arc", "corde_arc"], "feu": ["pierres", "bois_feu", "amadou"], "epieu": ["hampe", "eclat"], "gourdin": ["massue", "eclat"]}
+const ROLES := {"tresser": ["fibres"], "tailler": ["pierre", "percuteur"], "fendre": ["manche", "eclat"], "assembler": ["fendu", "tete"], "ficeler": ["a_ficeler", "lien"], "nouer": ["filet", "bretelle"], "detresser": ["tresse"], "defaire": ["outil_fait"], "relier": ["outil_use", "lien"], "ecorcer": ["bois", "eclat"], "torche": ["baton_torche", "meche"], "archet": ["arc", "corde_arc"], "feu": ["pierres", "bois_feu", "amadou"], "epieu": ["hampe", "eclat"], "gourdin": ["massue", "eclat"], "pelote": ["baton_pelote", "boule_pelote", "fil_pelote"]}
 # 0.0.8.21 (#207) : tresser 3 ficelles donne une cordelette ; Nouer : le sac en filet.
 const ROLE_TITLES := {"fibres": "3 fibres (une ficelle) ou 3 ficelles (une cordelette), du même type", "percuteur": "Main droite : percuteur (un caillou)", "pierre": "Main gauche : pierre à tailler (silex ou calcaire, taille 3 à 5)",
 	"filet": "Main gauche : 3 cordelettes du même type (les mailles)", "bretelle": "Main droite : 1 cordelette ou 1 liane (la bretelle)",
@@ -507,6 +507,7 @@ const ROLE_TITLES := {"fibres": "3 fibres (une ficelle) ou 3 ficelles (une corde
 	"outil_use": "Main gauche : hache ou pioche en pierre (usée)", "bois": "Main gauche : bâton ou bûche à écorcer, noisette à décortiquer ou pomme à éplucher", "casse": "Main droite : un caillou (il casse la coque)",
 	"baton_torche": "Main gauche : un bâton (2 à 5 cm, 30 cm à 1,2 m)", "meche": "Main droite : 3 fibres du même type (la mèche)",
 	"arc": "Main gauche : une branche souple (1 à 3 cm, 40 cm à 1,2 m)", "corde_arc": "Main droite : une cordelette",
+	"baton_pelote": "Main gauche : un bâton fin (1 à 3 cm, 40 cm à 1,2 m)", "boule_pelote": "3 fibres du même type (la pelote)", "fil_pelote": "Main droite : une ficelle (elle attache la pelote au bâton)",
 	"pierres": "4 cailloux (le cercle du feu)", "bois_feu": "Un bâton ou une bûche", "amadou": "De l'amadou : 3 fibres ou un morceau d'écorce",
 	"hampe": "Main gauche : une longue branche droite (2 à 4,5 cm, 90 cm à 2,5 m)", "massue": "Main gauche : une branche ou une bûche épaisse (4 à 10 cm, 40 cm à 1 m)"}
 const HOLD_ACTIONS := ["tresser", "fendre", "ficeler", "nouer", "detresser", "relier", "ecorcer", "epieu", "gourdin"]
@@ -519,7 +520,7 @@ const ROLE_SHORT := {"fibres": "3 fibres ou 3 ficelles", "percuteur": "Percuteur
 	"filet": "3 cordelettes", "bretelle": "Bretelle", "manche": "Branche", "eclat": "Éclat tranchant",
 	"fendu": "Branche fendue", "tete": "Tête", "a_ficeler": "Outil à ficeler", "lien": "Lien",
 	"tresse": "Ficelle ou cordelette", "outil_fait": "Outil", "outil_use": "Outil usé", "bois": "À écorcer ou éplucher",
-	"casse": "Caillou", "baton_torche": "Bâton", "meche": "Mèche", "arc": "Branche souple", "corde_arc": "Cordelette",
+	"casse": "Caillou", "baton_torche": "Bâton", "meche": "Mèche", "arc": "Branche souple", "corde_arc": "Cordelette", "baton_pelote": "Bâton fin", "boule_pelote": "3 fibres", "fil_pelote": "Ficelle",
 	"pierres": "4 cailloux", "bois_feu": "Bois", "amadou": "Amadou", "hampe": "Longue branche", "massue": "Branche épaisse"}
 const OPTIONAL_SHORT := {"eclat_aide": "+ éclat (facultatif)", "navette_aide": "+ navette (facultatif)", "resine_aide": "+ écorce de pin (facultatif)"}
 const TILE_SIZE := Vector2(64, 78)
@@ -628,7 +629,7 @@ func _list(role: String) -> Array:
 	if role == "pierre" and head == "eclat":
 		return Rules.choices(inventory, "pierre_eclat")
 	# 0.0.8.44 : la mèche (3 fibres) ; les cailloux et l'amadou du feu.
-	if role == "meche":
+	if role == "meche" or role == "boule_pelote":
 		return Rules.wick_choices(inventory)
 	if role in ["pierres", "amadou"]:
 		return Rules.fire_choices(inventory, role)
@@ -717,6 +718,8 @@ func _hint() -> String:
 			text = "Cliquez dans la scène : une torche (10 h de lumière), ou une torche forte avec l'écorce de pin (2 fois plus de lumière, 5 h). Elle s'allume à un feu de camp."
 		"archet":
 			text = "Cliquez dans la scène : l'archet à feu (pour allumer un feu de camp)."
+		"pelote":
+			text = "Cliquez dans la scène : la pelote de fibres, au bout de sa ficelle. En main, agitez-la devant Brioche : il joue."
 		"feu":
 			text = "Cliquez dans la scène : un feu de camp (2 h de bois), à poser au sol et à allumer à l'archet à feu."
 		"defaire":
@@ -854,6 +857,8 @@ func _scene_input(event: InputEvent) -> void:
 			make_torch()
 		elif action == "archet":
 			make_bow()
+		elif action == "pelote":
+			make_pelote()
 		elif action == "feu":
 			make_fire()
 		elif action == "defaire":
@@ -994,6 +999,39 @@ func make_torch() -> bool:
 	refresh()
 	_made(made)
 	status.text = "%s prête : allumez-la à un feu de camp (clic droit maintenu en le visant)." % Inventory.ITEMS[made.objet].nom
+	return true
+
+# 0.0.9.10 (#329) : Faire une pelote (un clic) : le bâton, 3 fibres (la pelote), la ficelle qui l'attache.
+func make_pelote() -> bool:
+	var stick: Dictionary = picks.get("baton_pelote", {})
+	var ball: Dictionary = picks.get("boule_pelote", {})
+	var cord: Dictionary = picks.get("fil_pelote", {})
+	if stick.is_empty() or ball.is_empty() or cord.is_empty() or not Rules.still_there(inventory, stick) or not Rules.still_there(inventory, cord):
+		status.text = "Le bâton, les fibres ou la ficelle ne sont plus là."
+		picks = {}
+		refresh()
+		return false
+	if not Rules.take_fibres(inventory, ball):
+		status.text = "Il faut 3 fibres du même type pour la pelote."
+		picks.erase("boule_pelote")
+		refresh()
+		return false
+	Rules.take_choice(inventory, cord)
+	var found := Rules.more_choices(inventory, "baton_pelote").filter(func(other): return other.value == stick.value)
+	if not stick.get("creative", false) and (found.is_empty() or not Rules.take_choice(inventory, found[0])):
+		status.text = "Le bâton n'est plus là."
+		picks = {}
+		refresh()
+		return false
+	var made := Rules.pelote_result(stick.value, str(ball.get("fibres", "")), cord.value)
+	world.give_crafted(made)
+	_finish_motion()
+	if world.has_method("notebook_mark"):
+		world.notebook_mark("pelote")
+	picks = {}
+	refresh()
+	_made(made)
+	status.text = "Pelote de fibres prête : prenez-la en main et agitez-la devant Brioche."
 	return true
 
 func make_bow() -> bool:

@@ -59,6 +59,13 @@ static func texture(id: String) -> Texture2D:
 				image = _campfire()
 			"orbe":
 				image = _orb(spec.couleur)
+			# 0.0.9.10 (#329) : la pelote de fibres : son image faite dans Blender (menu_images.gd), sinon une boule de fibres.
+			"pelote":
+				var ball := MenuImages.texture(id)
+				if ball != null:
+					_cache[id] = ball
+					return ball
+				image = _pile(id, spec.couleur)
 			# 0.0.8.21 (#207) : sac en filet : image faite dans Blender (menu_images.gd), sinon la silhouette de sac.
 			"sac":
 				var drawn := MenuImages.texture(id)

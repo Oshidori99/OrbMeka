@@ -130,6 +130,13 @@ const MADE := {
 	# 0.0.9.8 (#60) : Brioche (enregistrements CC0 brioche_miaou_<n>.ogg et brioche_feule_<n>.ogg ; ceux-ci en secours).
 	"brioche_miaou": {"s": 0.5, "montee": 0.04, "chute": 6.0, "grave": 500.0, "aigu": 2500.0, "glisse": [700.0, 520.0, 0.4], "force": 0.3},
 	"brioche_feule": {"s": 0.7, "montee": 0.03, "chute": 5.0, "grave": 2200.0, "aigu": 8000.0, "force": 0.35},
+	# 0.0.9.10 (#60) : Brioche céleste (fabriqués ici, aucun fichier) : la couronne qui scintille, le bâton qui frappe le sol,
+	# l'aura qui monte, l'éclair (un claquement clair, puis un grondement doux, pas effrayant) et son départ.
+	"celeste_couronne": {"s": 0.6, "montee": 0.02, "chute": 6.0, "grave": 2500.0, "aigu": 9000.0, "grains": 6, "glisse": [1760.0, 2640.0, 0.3], "force": 0.3},
+	"celeste_baton": {"s": 0.35, "montee": 0.001, "chute": 16.0, "grave": 200.0, "aigu": 2400.0, "choc": [90.0, 0.8], "note": [880.0, 0.25], "force": 0.65},
+	"celeste_aura": {"s": 1.0, "montee": 0.3, "chute": 3.0, "grave": 600.0, "aigu": 5000.0, "glisse": [440.0, 880.0, 0.35], "force": 0.35},
+	"celeste_eclair": {"s": 0.9, "montee": 0.001, "chute": 4.0, "grave": 150.0, "aigu": 7000.0, "choc": [55.0, 0.8], "grains": 18, "force": 0.7},
+	"celeste_depart": {"s": 0.6, "montee": 0.05, "chute": 5.0, "grave": 1500.0, "aigu": 8000.0, "glisse": [1320.0, 2640.0, 0.3], "force": 0.3},
 }
 # 0.0.8.70 : sons en boucle (bus « Ambiance »), fabriqués quand il n'y a pas de fichier <nom>.ogg : durée (s), bruit
 # gardé entre « grave » et « aigu » (Hz), houle (variations lentes du volume : [nombre par boucle, part]), pétillements
