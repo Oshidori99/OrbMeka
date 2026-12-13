@@ -3,6 +3,9 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Animaux » (0.0.9) ===
 
+0.0.9.8 — Brioche : un seul par monde, dans son coin près de la Ronronnelle (génération 35) ; il décide si on peut approcher, se frotte, ronronne, sursaute puis feule si on le frappe, jamais blessé ; épieu à 90 cm ; feu de camp seulement dans les mains ; rejets de noisetier bien visés ; images de la torche et de l'archet
+  Modèle, squelette et 9 animations faits dans Blender ; ronron et grognements CC0 (BigSoundBank). Créatif : un sac ou un outil par case.
+
 0.0.9.7 — Nature vivante : Ronronnelle au bord des feuillus (génération 35), oiseaux le jour, chouette et rossignol la nuit, grillons (vrais sons) ; bâtons plus simples pour l'épieu et le gourdin ; rats démons plus petits, plus lents, plus faciles à croiser ; viandes plus grosses
   Oiseaux et chouette faits dans Blender, dessinés en série ; sons CC0 de BigSoundBank. Brioche ne mangera que la Ronronnelle.
 

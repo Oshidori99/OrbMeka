@@ -1,0 +1,699 @@
+# OrbMeka 0.0.9.8 (#60 « Brioche », 1re partie, demande de l'utilisateur) : Brioche du monde, chat céleste unique.
+# Le personnage « Brioche » du menu (assets/characters/brioche.glb, chat « mochi » couché : 16 200 triangles, 13 matières ;
+# jamais modifié ici) reçoit un squelette et ses animations. Un seul Brioche par monde : il garde tout son détail.
+# - assets/animals/brioche.glb : deux pièces à squelette, couleurs des matières mises dans les sommets (COLOR_0,
+#   linéaires), une seule matière « Animal » (comme les autres animaux) :
+#   « Brioche » (le chat, avec deux petits crocs blancs ajoutés sous le nez, cachés sauf quand il feule) et
+#   « Couronne » (sa couronne et ses orbes : cachée par le jeu ; Brioche céleste la portera, 0.0.9.9).
+#   Chaque morceau du personnage (pièce détachée du maillage) suit un seul os, choisi d'après sa matière et sa place.
+#   Os (tous verticaux, axes alignés sur ceux du modèle) : Racine (au sol) → Corps → Tete → Oeil.G/D → Reflets.G/D,
+#   Oreille.G/D, Crocs ; Corps → Queue1 → Queue2 → Queue3 → Queue4 ; Racine → PatteAv.G/D, PatteAr.G/D (pattes posées
+#   au sol, indépendantes du corps). G : gauche de l'animal, à +X ; le visage regarde -Y dans Blender (+Z dans Godot).
+#   Origine : au sol, entre les quatre pattes ; taille du personnage gardée (0,60 m jusqu'au bout des oreilles : le jeu
+#   met à l'échelle).
+#   Animations (30 images/s, sur place, en boucle) : couche (6 s, son repos), assis (4 s, aux aguets), marche (0,5 s),
+#   trot (0,45 s, petits bonds de « mochi »), mange (2,5 s, la Ronronnelle), dort (5 s, yeux fermés), frotte (2 s, il
+#   se frotte, yeux fermés : il accepte), sursaut (0,8 s, un coup), feule (1,5 s, deux coups : dos rond, oreilles
+#   plaquées, crocs, il tremble de colère).
+# - assets/animals/brioche_loin.glb : deux pièces figées, allégées (« Assis » : couché ; « Court » : en plein bond), pour
+#   le dessin en série au-delà des animaux animés.
+# - ..\Blender\brioche.blend (hors du dépôt) : la scène, pour l'ouvrir.
+# Lancer, sans fenêtre :
+#   & "C:\Program Files\Blender Foundation\Blender 5.2\blender.exe" --background --factory-startup --python sources_blender\animaux\brioche.py
+# Variables : ORBMEKA_GAME=<dossier du jeu>, ORBMEKA_SANS_EXPORT=1 (rien écrire), ORBMEKA_APERCUS=<dossier> (planches
+# d'aperçu : une par animation), ORBMEKA_BLEND_BRIOCHE=<fichier>. Fait pour Blender 5.2.
+import math, os, sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import bpy, bmesh
+import numpy as np
+from mathutils import Matrix, Quaternion, Vector
+
+import ecureuil as E
+from ecureuil import T, rx, ry, rz, doux, paliers
+
+SOURCE = os.path.join(E.GAME, "assets", "characters", "brioche.glb")
+BLEND = os.environ.get("ORBMEKA_BLEND_BRIOCHE", os.path.join(os.path.dirname(E.GAME), "Blender", "brioche.blend"))
+FPS = 30
+# Le personnage est décalé dans son fichier : ce point (milieu, entre les pattes, au sol) devient l'origine.
+CENTRE = Vector((1.2, 0.08, -0.255))
+COURONNE = {"B_Couronne", "B_CouronneBande", "B_Orbes"}
+CROCS_COULEUR = (0.97, 0.96, 0.93)
+
+# Os : nom → (tête, parent). Parents avant enfants.
+OS = [
+    ("Racine", (0.0, 0.0, 0.0), None),
+    ("Corps", (0.0, 0.15, 0.2), "Racine"),
+    ("Tete", (0.0, -0.02, 0.18), "Corps"),
+    ("Oeil.G", (0.1, -0.372, 0.24), "Tete"),
+    ("Reflets.G", (0.1, -0.372, 0.24), "Oeil.G"),
+    ("Oeil.D", (-0.1, -0.372, 0.24), "Tete"),
+    ("Reflets.D", (-0.1, -0.372, 0.24), "Oeil.D"),
+    ("Oreille.G", (0.19, -0.06, 0.40), "Tete"),
+    ("Oreille.D", (-0.19, -0.06, 0.40), "Tete"),
+    ("Crocs", (0.0, -0.385, 0.18), "Tete"),
+    ("Queue1", (0.093, 0.14, 0.065), "Corps"),
+    ("Queue2", (0.326, 0.235, 0.15), "Queue1"),
+    ("Queue3", (0.457, 0.33, 0.185), "Queue2"),
+    ("Queue4", (0.393, 0.425, 0.15), "Queue3"),
+    ("PatteAv.G", (0.17, -0.26, 0.06), "Racine"),
+    ("PatteAv.D", (-0.17, -0.26, 0.06), "Racine"),
+    ("PatteAr.G", (0.28, 0.25, 0.08), "Racine"),
+    ("PatteAr.D", (-0.28, 0.25, 0.08), "Racine"),
+]
+NOMS = [name for name, _, _ in OS]
+TETES = {name: Vector(head) for name, head, _ in OS}
+PARENTS = {name: parent for name, _, parent in OS}
+
+
+# --- Lecture du personnage et classement de ses morceaux ------------------------------------------------------------
+
+def morceaux(mesh):
+    """Les pièces détachées du maillage : [(indices des sommets, matières, centre, taille)], coordonnées recentrées."""
+    bm = bmesh.new()
+    bm.from_mesh(mesh)
+    bm.verts.ensure_lookup_table()
+    seen = np.zeros(len(bm.verts), dtype=bool)
+    found = []
+    for start in bm.verts:
+        if seen[start.index]:
+            continue
+        stack = [start]
+        seen[start.index] = True
+        group = []
+        mats = set()
+        while stack:
+            v = stack.pop()
+            group.append(v.index)
+            for face in v.link_faces:
+                mats.add(mesh.materials[face.material_index].name)
+            for edge in v.link_edges:
+                other = edge.other_vert(v)
+                if not seen[other.index]:
+                    seen[other.index] = True
+                    stack.append(other)
+        points = np.array([tuple(bm.verts[i].co) for i in group])
+        low, high = points.min(axis=0), points.max(axis=0)
+        found.append((group, mats, Vector((low + high) / 2.0), Vector(high - low)))
+    bm.free()
+    return found
+
+
+def os_du_morceau(mats, c, s, count):
+    """L'os que suit un morceau (c : centre, s : taille, déjà recentrés ; x > 0 : la gauche de l'animal)."""
+    side = "G" if c.x > 0.0 else "D"
+    if mats & COURONNE:
+        return "Tete"
+    if "B_Yeux" in mats:
+        return "Oeil." + side if s.x > 0.05 else "Tete"
+    if "B_Reflet" in mats:
+        return "Reflets." + side
+    if mats & {"B_Nez", "B_Langue", "B_Joues", "B_TraitsJoues"}:
+        return "Tete"
+    if "B_OreilleInt" in mats:
+        return "Oreille." + side
+    if "B_Fourrure" in mats:
+        if count > 600:
+            return "Tete"
+        if c.z > 0.38:
+            return "Oreille." + side
+        if c.y < -0.15:
+            return "PatteAv." + side
+        return "PatteAr." + side
+    # B_Dos, B_Ombre : le corps et sa tache d'ombre, les cuisses, les traits entre les doigts, les anneaux et les
+    # touffes de la queue.
+    if c.z > 0.3 or (count > 150 and s.x > 0.3):
+        return "Corps"
+    if c.y < -0.2:
+        return "PatteAv." + side
+    if count >= 150 and s.x > 0.15:
+        return "PatteAr." + side
+    return "queue"
+
+
+# La queue va de la base (au milieu, derrière) vers l'arrière gauche : chaque morceau suit l'os de sa tranche (y).
+TRANCHES_QUEUE = (0.21, 0.305, 0.4)
+
+
+def os_de_queue(c):
+    return "Queue%d" % (1 + sum(1 for limit in TRANCHES_QUEUE if c.y >= limit))
+
+
+def lire_personnage(scene):
+    bpy.ops.import_scene.gltf(filepath=SOURCE)
+    source = next(o for o in scene.objects if o.type == "MESH")
+    source.data.transform(source.matrix_world)
+    source.matrix_world = Matrix.Identity(4)
+    source.data.transform(T(-CENTRE))
+    return source
+
+
+# --- Pièces du monde : couleurs dans les sommets, couronne à part, crocs --------------------------------------------
+
+def couleurs(mesh):
+    """Couleur de chaque coin de face : celle de sa matière (déjà linéaire dans Blender)."""
+    base = []
+    for mat in mesh.materials:
+        bsdf = next(n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+        base.append(tuple(bsdf.inputs["Base Color"].default_value)[:3])
+    layer = mesh.color_attributes.new("Couleur", "FLOAT_COLOR", "CORNER")
+    flat = np.zeros(len(mesh.loops) * 4)
+    for poly in mesh.polygons:
+        color = base[poly.material_index]
+        for loop in range(poly.loop_start, poly.loop_start + poly.loop_total):
+            flat[loop * 4:loop * 4 + 4] = (*color, 1.0)
+    layer.data.foreach_set("color", flat)
+    mesh.color_attributes.active_color = layer
+    mesh.color_attributes.render_color_index = 0
+
+
+def garder_faces(obj, keep):
+    """Ne garde que les faces dont la matière est dans `keep` (ou hors de `keep` si négatif)."""
+    names = [m.name for m in obj.data.materials]
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    gone = [f for f in bm.faces if not keep(names[f.material_index])]
+    bmesh.ops.delete(bm, geom=gone, context="FACES")
+    loose = [v for v in bm.verts if not v.link_faces]
+    bmesh.ops.delete(bm, geom=loose, context="VERTS")
+    bm.to_mesh(obj.data)
+    bm.free()
+
+
+def ajouter_crocs(obj):
+    """Deux petits crocs blancs sous le nez (cônes pointe en bas), dans le groupe de l'os « Crocs »."""
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    start = len(bm.verts)
+    for side in (-1.0, 1.0):
+        made = bmesh.ops.create_cone(bm, cap_ends=True, cap_tris=True, segments=10, radius1=0.0, radius2=0.012, depth=0.034,
+                                     matrix=T((side * 0.028, -0.392, 0.158)))
+        for v in made["verts"]:
+            v.co.y -= 0.0
+    bm.verts.ensure_lookup_table()
+    added = [v.index for v in bm.verts if v.index >= start]
+    bm.to_mesh(obj.data)
+    bm.free()
+    mesh = obj.data
+    layer = mesh.color_attributes["Couleur"]
+    color = tuple(E.lineaire(CROCS_COULEUR))
+    added_set = set(added)
+    for poly in mesh.polygons:
+        if poly.vertices[0] in added_set:
+            for loop in range(poly.loop_start, poly.loop_start + poly.loop_total):
+                layer.data[loop].color = (*color, 1.0)
+            poly.use_smooth = True
+    return added
+
+
+# --- Squelette -------------------------------------------------------------------------------------------------------
+
+def squelette(scene):
+    data = bpy.data.armatures.new("Brioche_os")
+    rig = bpy.data.objects.new("Brioche_squelette", data)
+    scene.collection.objects.link(rig)
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.object.mode_set(mode="EDIT")
+    for name, head, parent in OS:
+        bone = data.edit_bones.new(name)
+        bone.head = Vector(head)
+        bone.tail = Vector(head) + Vector((0.0, 0.0, 0.05))
+        bone.align_roll(Vector((0.0, -1.0, 0.0)))
+        if parent:
+            bone.parent = data.edit_bones[parent]
+            bone.use_connect = False
+    bpy.ops.object.mode_set(mode="OBJECT")
+    for pb in rig.pose.bones:
+        pb.rotation_mode = "QUATERNION"
+    return rig
+
+
+def lier(obj, rig, groups):
+    """Poids : chaque sommet suit un seul os (groups : os → indices des sommets)."""
+    for name in NOMS:
+        group = obj.vertex_groups.new(name=name)
+        if groups.get(name):
+            group.add(groups[name], 1.0, "REPLACE")
+    obj.parent = rig
+    modifier = obj.modifiers.new("Squelette", "ARMATURE")
+    modifier.object = rig
+
+
+# --- Poses -----------------------------------------------------------------------------------------------------------
+# Une pose : os → (déplacement, rotation, échelle), dans les axes du modèle, autour de la tête de l'os, par rapport à son
+# parent (déjà posé). Rien : la pose de repos (couché, comme le personnage).
+
+UN = Vector((1.0, 1.0, 1.0))
+
+
+class Pose:
+    def __init__(self):
+        self.os = {}
+
+    def mettre(self, name, t=(0.0, 0.0, 0.0), q=None, s=None):
+        old = self.os.get(name, (Vector(), Quaternion(), UN.copy()))
+        self.os[name] = (old[0] + Vector(t), (q if q is not None else Quaternion()) @ old[1], Vector(s) if s is not None else old[2])
+
+    def monde(self):
+        """Matrice de chaque os : ce qu'elle fait à un point du modèle au repos."""
+        made = {}
+        for name in NOMS:
+            t, q, s = self.os.get(name, (Vector(), Quaternion(), UN))
+            head = TETES[name]
+            local = T(head + t) @ q.to_matrix().to_4x4() @ Matrix.Diagonal((*s, 1.0)) @ T(-head)
+            made[name] = (made[PARENTS[name]] @ local) if PARENTS[name] else local
+        return made
+
+
+def yeux(pose, ouverts):
+    """Yeux ouverts (1), mi-clos (0,5), fermés (0,1 : un trait, sans reflet), grands ouverts (1,15)."""
+    for side in ("G", "D"):
+        pose.mettre("Oeil." + side, s=(1.0 if ouverts <= 1.0 else ouverts, 1.0, ouverts))
+        if ouverts < 0.3:
+            pose.mettre("Reflets." + side, s=(0.01, 0.01, 0.01))
+
+
+def oreilles(pose, arriere=0.0, dehors=0.0, bas=0.0):
+    """Oreilles : penchées en arrière (degrés), vers l'extérieur (degrés), un peu descendues (m)."""
+    pose.mettre("Oreille.G", t=(0.0, 0.0, -bas), q=ry(dehors) @ rx(-arriere))
+    pose.mettre("Oreille.D", t=(0.0, 0.0, -bas), q=ry(-dehors) @ rx(-arriere))
+
+
+def queue(pose, t, vitesse=1.0, force=1.0, gonflee=1.0, levee=0.0):
+    """La queue ondule (vague qui part de la base), gonflée (échelle) et levée (degrés) si on veut."""
+    for index in range(4):
+        wave = math.sin(t * vitesse * math.tau - index * 0.9) * (3.0 + 3.0 * index) * force
+        scale = (gonflee, gonflee, gonflee) if index == 0 else (1.0, 1.0, 1.0)
+        pose.mettre("Queue%d" % (index + 1), q=rz(wave) @ (ry(-levee * 0.5) if index == 0 else Quaternion()), s=scale)
+
+
+def sans_crocs(pose):
+    pose.mettre("Crocs", s=(0.01, 0.01, 0.01))
+
+
+def respire(pose, t, periode, force=1.0):
+    breath = math.sin(t / periode * math.tau) * force
+    pose.mettre("Corps", s=(1.0 + 0.012 * breath, 1.0, 1.0 + 0.02 * breath))
+
+
+def pose_couche(t, _):
+    """Couché en boule (« pain » de chat), il respire, une oreille frémit, il cligne des yeux, la queue bat doucement."""
+    pose = Pose()
+    sans_crocs(pose)
+    pose.mettre("Corps", t=(0.0, 0.0, -0.012))
+    respire(pose, t, 3.0)
+    pose.mettre("Tete", t=(0.0, 0.0, -0.008), q=rz(4.0 * math.sin(t / 6.0 * math.tau)) @ ry(2.5 * math.sin(t / 3.0 * math.tau)))
+    twitch = paliers(t, [(0.0, 0.0), (2.1, 0.0), (2.18, 1.0), (2.3, 0.0), (2.38, 0.7), (2.5, 0.0)], 6.0)
+    oreilles(pose, arriere=4.0, dehors=3.0)
+    pose.mettre("Oreille.G", q=rx(-18.0 * twitch) @ ry(10.0 * twitch))
+    blink = paliers(t, [(0.0, 1.0), (4.4, 1.0), (4.52, 0.1), (4.7, 0.1), (4.85, 1.0)], 6.0)
+    yeux(pose, blink)
+    queue(pose, t, vitesse=1.0 / 3.0, force=0.8)
+    return pose
+
+
+def pose_assis(t, _):
+    """Assis aux aguets : l'avant se lève, il regarde autour de lui, oreilles dressées."""
+    pose = Pose()
+    sans_crocs(pose)
+    pose.mettre("Corps", t=(0.0, 0.0, 0.03), q=rx(-10.0))
+    respire(pose, t, 2.0, 0.7)
+    look = paliers(t, [(0.0, 0.0), (0.4, 0.0), (0.8, 22.0), (1.8, 22.0), (2.3, -18.0), (3.2, -18.0), (3.7, 0.0)], 4.0)
+    tilt = paliers(t, [(0.0, 0.0), (1.0, 0.0), (1.3, 8.0), (1.7, 8.0), (2.0, 0.0)], 4.0)
+    pose.mettre("Tete", t=(0.0, -0.01, 0.04), q=rz(look) @ ry(tilt) @ rx(6.0))
+    oreilles(pose, arriere=-8.0, dehors=-4.0)
+    blink = paliers(t, [(0.0, 1.0), (2.9, 1.0), (3.0, 0.1), (3.08, 0.1), (3.2, 1.0)], 4.0)
+    yeux(pose, blink)
+    queue(pose, t, vitesse=0.5, force=1.2)
+    return pose
+
+
+def patte(u, longueur, levee, appui=0.6):
+    """Une patte au cours d'un pas (u : 0 à 1) : (avance, hauteur) ; en appui elle recule sous le corps, puis se lève et
+    revient devant."""
+    u %= 1.0
+    if u < appui:
+        return (-0.5 + u / appui) * longueur, 0.0
+    v = (u - appui) / (1.0 - appui)
+    return (0.5 - doux(v)) * longueur, math.sin(v * math.pi) * levee
+
+
+def pose_marche(t, _):
+    """Il marche à petits pas pressés de « mochi » : pattes en diagonale, le corps se balance et dodeline."""
+    period = 0.5
+    u = t / period
+    pose = Pose()
+    sans_crocs(pose)
+    bob = abs(math.sin(u * math.tau)) * 0.012
+    pose.mettre("Corps", t=(0.0, 0.0, 0.018 + bob), q=ry(3.0 * math.sin(u * math.tau)))
+    pose.mettre("Tete", t=(0.0, 0.0, 0.01), q=ry(-2.5 * math.sin(u * math.tau)) @ rz(2.0 * math.sin(u * math.tau)))
+    for name, phase in (("PatteAv.G", 0.0), ("PatteAr.D", 0.0), ("PatteAv.D", 0.5), ("PatteAr.G", 0.5)):
+        step, lift = patte(u + phase, 0.16, 0.045)
+        pose.mettre(name, t=(0.0, step, lift))
+    oreilles(pose, arriere=-4.0)
+    yeux(pose, 1.0)
+    queue(pose, t, vitesse=2.0, force=1.0, levee=10.0)
+    return pose
+
+
+def pose_trot(t, _):
+    """En petits bonds : tout le chat saute, s'écrase un peu en touchant le sol, rebondit."""
+    period = 0.45
+    u = (t / period) % 1.0
+    pose = Pose()
+    sans_crocs(pose)
+    # 0 à 0,25 : au sol (écrasé) ; 0,25 à 1 : en l'air.
+    if u < 0.25:
+        squash = math.sin(u / 0.25 * math.pi)
+        height = 0.0
+    else:
+        squash = 0.0
+        height = math.sin((u - 0.25) / 0.75 * math.pi) * 0.09
+    pose.mettre("Racine", t=(0.0, 0.0, height), s=(1.0 + 0.06 * squash, 1.0 + 0.03 * squash, 1.0 - 0.1 * squash))
+    pose.mettre("Corps", t=(0.0, 0.0, 0.015), q=rx(6.0 * math.sin(u * math.tau)))
+    pose.mettre("Tete", q=rx(-4.0 * math.sin(u * math.tau)))
+    stretch = math.sin(max(u - 0.25, 0.0) / 0.75 * math.pi)
+    for side in ("G", "D"):
+        pose.mettre("PatteAv." + side, t=(0.0, -0.04 * stretch, 0.0))
+        pose.mettre("PatteAr." + side, t=(0.0, 0.05 * stretch, 0.0))
+    oreilles(pose, arriere=12.0 * stretch)
+    yeux(pose, 1.0)
+    queue(pose, t, vitesse=1.0 / period, force=1.5, levee=15.0)
+    return pose
+
+
+def pose_mange(t, _):
+    """Il grignote la Ronronnelle : tête baissée, petits coups de mâchoire, yeux mi-clos de plaisir."""
+    pose = Pose()
+    sans_crocs(pose)
+    respire(pose, t, 2.5, 0.6)
+    chew = math.sin(t * 5.0 * math.tau)
+    dip = paliers(t, [(0.0, 1.0), (1.6, 1.0), (1.9, 0.6), (2.2, 1.0)], 2.5)
+    pose.mettre("Tete", t=(0.0, -0.025 * dip, -0.03 * dip), q=rx(14.0 * dip + 3.0 * chew))
+    oreilles(pose, arriere=6.0, dehors=8.0)
+    yeux(pose, 0.45)
+    queue(pose, t, vitesse=0.8, force=1.0)
+    return pose
+
+
+def pose_dort(t, _):
+    """Il dort : plus bas, yeux fermés, tête un peu penchée, grande respiration lente, queue immobile."""
+    pose = Pose()
+    sans_crocs(pose)
+    pose.mettre("Corps", t=(0.0, 0.0, -0.025))
+    respire(pose, t, 2.5, 1.6)
+    pose.mettre("Tete", t=(0.0, 0.0, -0.02), q=ry(9.0) @ rx(4.0 + 1.5 * math.sin(t / 2.5 * math.tau)))
+    oreilles(pose, arriere=10.0, dehors=14.0, bas=0.01)
+    yeux(pose, 0.1)
+    for index in range(4):
+        pose.mettre("Queue%d" % (index + 1), q=rz(-4.0))
+    return pose
+
+
+def pose_frotte(t, _):
+    """Il accepte : il se frotte contre le joueur, la tête se tourne et glisse d'un côté à l'autre, yeux fermés."""
+    period = 2.0
+    u = t / period
+    side = math.sin(u * math.tau)
+    pose = Pose()
+    sans_crocs(pose)
+    pose.mettre("Corps", t=(0.025 * side, -0.01, 0.015), q=ry(9.0 * side) @ rz(6.0 * side))
+    pose.mettre("Tete", t=(0.0, -0.01, 0.01), q=rz(16.0 * side) @ ry(12.0 * side) @ rx(-4.0))
+    oreilles(pose, arriere=14.0, dehors=10.0)
+    yeux(pose, 0.1)
+    queue(pose, t, vitesse=1.0, force=1.6, levee=25.0)
+    return pose
+
+
+def pose_sursaut(t, _):
+    """Un coup : il sursaute (bond sur place, grands yeux, oreilles en arrière, queue gonflée), puis fixe le joueur."""
+    u = (t / 0.8) % 1.0
+    jump = math.sin(min(u / 0.5, 1.0) * math.pi) if u < 0.5 else 0.0
+    pose = Pose()
+    sans_crocs(pose)
+    pose.mettre("Racine", t=(0.0, 0.03 * jump, 0.11 * jump), s=(1.0 - 0.04 * jump, 1.0, 1.0 + 0.1 * jump))
+    pose.mettre("Corps", t=(0.0, 0.0, 0.02), q=rx(-8.0 * jump))
+    pose.mettre("Tete", t=(0.0, 0.0, 0.02))
+    oreilles(pose, arriere=35.0, dehors=20.0)
+    yeux(pose, 1.15)
+    queue(pose, t, vitesse=3.0, force=0.6, gonflee=1.25, levee=30.0)
+    return pose
+
+
+def pose_feule(t, _):
+    """Deux coups : il se fâche pour de bon : dos rond et gonflé, tête basse en avant, oreilles plaquées, crocs, yeux
+    plissés, queue gonflée ; il tremble de colère."""
+    pose = Pose()
+    shake = math.sin(t * 14.0 * math.tau) * 0.004
+    pulse = 0.5 + 0.5 * math.sin(t / 1.5 * math.tau)
+    pose.mettre("Racine", t=(shake, 0.0, 0.0))
+    pose.mettre("Corps", t=(0.0, 0.01, 0.06), q=rx(4.0), s=(1.04, 1.0, 1.12 + 0.03 * pulse))
+    pose.mettre("Tete", t=(0.0, -0.035, -0.045), q=rx(10.0 + 3.0 * pulse), s=(1.0 / 1.04, 1.0, 1.0 / (1.12 + 0.03 * pulse)))
+    oreilles(pose, arriere=32.0, dehors=42.0)
+    yeux(pose, 0.55)
+    pose.mettre("Crocs", s=(1.0, 1.0, 1.0 + 0.15 * pulse))
+    queue(pose, t, vitesse=2.5, force=0.5, gonflee=1.25, levee=30.0)
+    return pose
+
+
+ANIMATIONS = [("couche", 6.0, pose_couche), ("assis", 4.0, pose_assis), ("marche", 0.5, pose_marche),
+              ("trot", 0.45, pose_trot), ("mange", 2.5, pose_mange), ("dort", 5.0, pose_dort),
+              ("frotte", 2.0, pose_frotte), ("sursaut", 0.8, pose_sursaut), ("feule", 1.5, pose_feule)]
+
+
+def canaux(rig, pose):
+    """Pose → canaux Blender de chaque os (déplacement, rotation, échelle dans l'espace de l'os)."""
+    monde = pose.monde()
+    made = {}
+    for name in NOMS:
+        rest = rig.data.bones[name].matrix_local
+        parent = PARENTS[name]
+        relative = (monde[parent].inverted() @ monde[name]) if parent else monde[name]
+        local = rest.inverted() @ relative @ rest
+        loc, rot, scale = local.decompose()
+        made[name] = (loc, rot, scale)
+    return made
+
+
+def creer_actions(rig):
+    rig.animation_data_create()
+    actions = {}
+    for name, seconds, func in ANIMATIONS:
+        count = int(round(seconds * FPS))
+        frames = [canaux(rig, func(index / FPS, None)) for index in range(count)]
+        frames.append(frames[0])
+        action = bpy.data.actions.new(name)
+        slot = action.slots.new(id_type="OBJECT", name=rig.name)
+        bag = action.layers.new("Couche").strips.new(type="KEYFRAME").channelbag(slot, ensure=True)
+        for bone in NOMS:
+            turns = []
+            previous = None
+            for frame in frames:
+                turn = frame[bone][1].copy()
+                if previous is not None and turn.dot(previous) < 0.0:
+                    turn.negate()
+                turns.append(turn)
+                previous = turn
+            turns[-1] = turns[0].copy()
+            for path, size, values in (("location", 3, [f[bone][0] for f in frames]), ("rotation_quaternion", 4, turns),
+                                       ("scale", 3, [f[bone][2] for f in frames])):
+                for index in range(size):
+                    curve = bag.fcurves.new('pose.bones["%s"].%s' % (bone, path), index=index, group_name=bone)
+                    curve.keyframe_points.add(len(frames))
+                    flat = []
+                    for at, value in enumerate(values):
+                        flat.extend((float(at), float(value[index])))
+                    curve.keyframe_points.foreach_set("co", flat)
+                    for point in curve.keyframe_points:
+                        point.interpolation = "LINEAR"
+                    curve.update()
+        track = rig.animation_data.nla_tracks.new()
+        track.name = name
+        track.strips.new(name, 0, action)
+        actions[name] = action
+    return actions
+
+
+def jouer(rig, action):
+    data = rig.animation_data
+    for track in data.nla_tracks:
+        track.mute = True
+    data.action = action
+    if action is not None:
+        data.action_slot = action.slots[0]
+    else:
+        for pb in rig.pose.bones:
+            pb.location = (0.0, 0.0, 0.0)
+            pb.rotation_quaternion = (1.0, 0.0, 0.0, 0.0)
+            pb.scale = (1.0, 1.0, 1.0)
+
+
+def verifier(rig, body, rest_points, groups_of):
+    """Blender pose-t-il comme le calcul ? Quelques images de chaque animation, sommets comparés."""
+    scene = bpy.context.scene
+    worst = 0.0
+    for name, seconds, func in ANIMATIONS:
+        jouer(rig, bpy.data.actions[name])
+        for frame in (0, int(seconds * FPS) // 3):
+            scene.frame_set(frame)
+            evaluated = body.evaluated_get(bpy.context.evaluated_depsgraph_get())
+            mesh = evaluated.to_mesh()
+            got = np.empty(len(mesh.vertices) * 3)
+            mesh.vertices.foreach_get("co", got)
+            evaluated.to_mesh_clear()
+            got = got.reshape(-1, 3)
+            monde = func(frame / FPS, None).monde()
+            for bone, indices in groups_of.items():
+                if not indices:
+                    continue
+                m = np.array(monde[bone])
+                pts = rest_points[indices]
+                expected = pts @ m[:3, :3].T + m[:3, 3]
+                worst = max(worst, float(np.abs(got[indices] - expected).max()))
+    jouer(rig, None)
+    print("VERIF poses : écart le plus grand entre Blender et le calcul : %.6f m" % worst)
+    if worst > 1e-3:
+        raise SystemExit("brioche.py : les poses de Blender ne suivent pas le calcul")
+
+
+# --- Modèle lointain : deux poses figées, allégées -------------------------------------------------------------------
+
+def pose_figee(name, rig, body, action, frame, collection, ratio):
+    jouer(rig, action)
+    bpy.context.scene.frame_set(frame)
+    evaluated = body.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    mesh = bpy.data.meshes.new_from_object(evaluated)
+    jouer(rig, None)
+    obj = bpy.data.objects.new(name, mesh)
+    collection.objects.link(obj)
+    obj.vertex_groups.clear()
+    decimate = obj.modifiers.new("Alleger", "DECIMATE")
+    decimate.ratio = ratio
+    bpy.context.view_layer.objects.active = obj
+    for other in bpy.context.scene.objects:
+        other.select_set(other == obj)
+    bpy.ops.object.modifier_apply(modifier=decimate.name)
+    return obj
+
+
+# --- Aperçus ---------------------------------------------------------------------------------------------------------
+
+def apercus(rig, objects, folder):
+    os.makedirs(folder, exist_ok=True)
+    scene = bpy.context.scene
+    scene.render.engine = "BLENDER_WORKBENCH"
+    scene.display.shading.light = "STUDIO"
+    scene.display.shading.color_type = "VERTEX"
+    scene.render.resolution_x = scene.render.resolution_y = 220
+    scene.render.film_transparent = False
+    world = bpy.data.worlds.new("Fond")
+    scene.world = world
+    camera = bpy.data.objects.new("Camera", bpy.data.cameras.new("Camera"))
+    scene.collection.objects.link(camera)
+    scene.camera = camera
+    camera.data.type = "ORTHO"
+    camera.data.ortho_scale = 1.45
+    target = Vector((0.06, 0.08, 0.3))
+    for obj in bpy.data.objects:
+        if obj.type == "MESH" and obj not in objects:
+            obj.hide_render = True
+    for name, seconds, _ in ANIMATIONS:
+        action = bpy.data.actions[name]
+        jouer(rig, action)
+        tiles = []
+        for view, (azimut, hauteur) in enumerate(((30.0, 14.0), (95.0, 6.0))):
+            a, e = math.radians(azimut), math.radians(hauteur)
+            direction = Vector((math.sin(a) * math.cos(e), -math.cos(a) * math.cos(e), math.sin(e)))
+            camera.location = target + direction * 3.0
+            camera.rotation_euler = (-direction).to_track_quat("-Z", "Y").to_euler()
+            row = []
+            for k in range(6):
+                frame = int(round(seconds * FPS * k / 6.0))
+                scene.frame_set(frame)
+                path = os.path.join(folder, "_tmp.png")
+                scene.render.filepath = path
+                bpy.ops.render.render(write_still=True)
+                image = bpy.data.images.load(path)
+                pixels = np.array(image.pixels[:]).reshape(image.size[1], image.size[0], 4)[::-1, :, :3]
+                bpy.data.images.remove(image)
+                row.append(pixels)
+            tiles.append(np.concatenate(row, axis=1))
+        sheet = np.concatenate(tiles, axis=0)
+        E.ecrire_png(os.path.join(folder, "brioche_%s.png" % name), (np.clip(sheet, 0.0, 1.0) * 255).astype(np.uint8))
+    os.remove(os.path.join(folder, "_tmp.png"))
+    jouer(rig, None)
+
+
+# --- Tout ------------------------------------------------------------------------------------------------------------
+
+def executer():
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    scene = bpy.context.scene
+    scene.render.fps = FPS
+    body = lire_personnage(scene)
+    body.name = "Brioche"
+    body.data.name = "Brioche"
+    couleurs(body.data)
+    # La couronne : une pièce à part (même os que la tête), cachée par le jeu jusqu'à Brioche céleste.
+    crown = body.copy()
+    crown.data = body.data.copy()
+    crown.name = crown.data.name = "Couronne"
+    scene.collection.objects.link(crown)
+    garder_faces(crown, lambda m: m in COURONNE)
+    garder_faces(body, lambda m: m not in COURONNE)
+    fangs = ajouter_crocs(body)
+    # Os de chaque sommet, d'après son morceau.
+    groups = {name: [] for name in NOMS}
+    for indices, mats, centre, size in morceaux(body.data):
+        if set(indices) <= set(fangs):
+            groups["Crocs"].extend(indices)
+            continue
+        bone = os_du_morceau(mats, centre, size, len(indices))
+        if bone == "queue":
+            bone = os_de_queue(centre)
+        if os.environ.get("ORBMEKA_DETAIL"):
+            print("PIECE %-10s %4d %s c=(%.3f %.3f %.3f) s=(%.3f %.3f %.3f)" % (bone, len(indices), sorted(mats), *centre, *size))
+        groups[bone].extend(indices)
+    counted = sum(len(v) for v in groups.values())
+    print("MORCEAUX : %d sommets répartis sur %d (%s)" % (counted, len(body.data.vertices),
+                                                       ", ".join("%s %d" % (k, len(v)) for k, v in groups.items() if v)))
+    if counted != len(body.data.vertices):
+        raise SystemExit("brioche.py : des sommets sans os")
+    # Une seule matière : la couleur des sommets.
+    mat = E.matiere()
+    for obj in (body, crown):
+        obj.data.materials.clear()
+        obj.data.materials.append(mat)
+    rig = squelette(scene)
+    lier(body, rig, groups)
+    lier(crown, rig, {"Tete": list(range(len(crown.data.vertices)))})
+    actions = creer_actions(rig)
+    rest = np.empty(len(body.data.vertices) * 3)
+    body.data.vertices.foreach_get("co", rest)
+    verifier(rig, body, rest.reshape(-1, 3), groups)
+    triangles = sum(len(p.vertices) - 2 for p in body.data.polygons)
+    print("MODELE : Brioche %d triangles, couronne %d triangles, %d os, %d animations"
+          % (triangles, sum(len(p.vertices) - 2 for p in crown.data.polygons), len(NOMS), len(actions)))
+    far = bpy.data.collections.new("Loin")
+    scene.collection.children.link(far)
+    sitting = pose_figee("Assis", rig, body, actions["couche"], 0, far, 0.18)
+    running = pose_figee("Court", rig, body, actions["trot"], int(0.45 * FPS * 0.62), far, 0.18)
+    for obj in (sitting, running):
+        print("LOIN : %s %d triangles" % (obj.name, sum(len(p.vertices) - 2 for p in obj.data.polygons)))
+    if E.APERCUS:
+        apercus(rig, [body], E.APERCUS)
+    if E.EXPORTER:
+        out = os.path.join(E.GAME, "assets", "animals")
+        jouer(rig, None)
+        for track in rig.animation_data.nla_tracks:
+            track.mute = False
+        scene.frame_set(0)
+        E.exporter(os.path.join(out, "brioche.glb"), [rig, body, crown], True)
+        E.exporter(os.path.join(out, "brioche_loin.glb"), [sitting, running], False)
+        E.relire(os.path.join(out, "brioche.glb"))
+        E.relire(os.path.join(out, "brioche_loin.glb"))
+        os.makedirs(os.path.dirname(BLEND), exist_ok=True)
+        bpy.ops.wm.save_as_mainfile(filepath=BLEND, compress=True)
+
+
+executer()

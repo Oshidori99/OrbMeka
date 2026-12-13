@@ -324,6 +324,14 @@ cut("oiseau_envol", "bsb_2891/2891.ogg", 1, 0.05, 1.0, 1.0, 0.14, 0.2)
 cut("rat_cri", "bsb_1073/1073.ogg", 3, 0.05, 0.8, 2.0, 0.14, 0.15)
 cut("rat_couine", "bsb_1073/1073.ogg", 3, 0.05, 0.6, 2.0, 0.12, 0.15, skip_loudest=3)
 
+# --- 0.0.9.8 (#60 « Brioche ») : enregistrements BigSoundBank (CC0) : son ronron (un chat de 8 mois, n° 436), en boucle
+# sans couture, et ses grognements quand il se fâche (n° 1887 et 1885 : pas de vrai feulement de chat en CC0 trouvé). ---
+SECTION = "brioche"
+loop("brioche_ronron", "bsb_0436/0436.ogg", 0.5, 6.0, 0.06, 0.6)
+part("brioche_feule", 1, "bsb_1887/1887.ogg", 0.2, 2.2, 0.2, 0.3)
+part("brioche_feule", 2, "bsb_1887/1887.ogg", 2.9, 1.5, 0.2, 0.3)
+save("brioche_feule", 3, trim(load("bsb_1885/1885.ogg"), 1.8), 0.2, 0.15)
+
 total = 0
 last = ""
 for name, index, seconds, size in made:

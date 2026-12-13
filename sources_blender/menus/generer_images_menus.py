@@ -1380,6 +1380,56 @@ def img_torche(skin=None):
     torch.matrix_world = stick_frame(40.0, 90.0) @ Matrix.Translation((0.0, 0.0, -0.3))
 
 
+def img_torche_forte(skin=None):
+    """0.0.9.8 (#339) : la torche forte de l'inventaire : sa tête plus grosse (fibres et écorce de pin résineuse)."""
+    torch = import_model("torche_forte")
+    torch.matrix_world = stick_frame(40.0, 90.0) @ Matrix.Translation((0.0, 0.0, -0.3))
+
+
+def _flamme(torch, grande):
+    """0.0.9.8 (#339) : une flamme au bout d'une torche (deux gouttes lumineuses : orange dehors, jaune au cœur), dans le
+    repère de la torche, tournée vers le haut de l'image comme une vraie flamme."""
+    top = max(v.co.z for v in torch.data.vertices)
+    tip = torch.matrix_world @ Vector((0.0, 0.0, top - 0.03))
+    size = 1.35 if grande else 1.0
+    right, up, forward = view_axes()
+    for name, radius, height, color, strength, front in (("Flamme", 0.042, 0.15, (1.0, 0.3, 0.03), 0.9, 0.0), ("Coeur", 0.022, 0.08, (1.0, 0.7, 0.15), 1.4, 0.03)):
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=12, radius=1.0)
+        flame = bpy.context.object
+        flame.name = name
+        bpy.ops.object.shade_smooth()
+        for v in flame.data.vertices:
+            # Goutte : ronde en bas, pointue en haut.
+            z = v.co.z
+            narrow = 1.0 - 0.75 * max(z, 0.0) ** 1.5
+            v.co.x *= narrow
+            v.co.y *= narrow
+        mat = principled(name + "_matiere", color, roughness=0.5)
+        bsdf = next(n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+        if "Emission Color" in bsdf.inputs:
+            bsdf.inputs["Emission Color"].default_value = color + (1.0,)
+        _set(bsdf, emission=strength)
+        assign(flame, mat)
+        turn = up.normalized().to_track_quat("Z", "Y").to_matrix().to_4x4()
+        # Le cœur un peu devant (vers la caméra) et plus bas : on le voit dans la flamme.
+        flame.matrix_world = Matrix.Translation(tip + up * height * size * 0.32 - forward.normalized() * front * size) @ turn @ Matrix.Diagonal((radius * size, radius * size, height * size * 0.5, 1.0))
+        subject(flame)
+
+
+def img_torche_allumee(skin=None):
+    """0.0.9.8 (#339) : la torche allumée de l'inventaire : une flamme au bout."""
+    torch = import_model("torche")
+    torch.matrix_world = stick_frame(40.0, 90.0) @ Matrix.Translation((0.0, 0.0, -0.3))
+    _flamme(torch, False)
+
+
+def img_torche_forte_allumee(skin=None):
+    """0.0.9.8 (#339) : la torche forte allumée : une flamme plus grande."""
+    torch = import_model("torche_forte")
+    torch.matrix_world = stick_frame(40.0, 90.0) @ Matrix.Translation((0.0, 0.0, -0.3))
+    _flamme(torch, True)
+
+
 def img_archet(skin=None):
     """Fabrication « Faire un archet » : l'archet à feu du jeu : la branche souple courbée, la cordelette tendue et nouée
     aux deux bouts."""
@@ -1849,6 +1899,9 @@ IMAGES = {
     "sac_filet": img_sac_filet,
     "feu": img_feu,
     "torche": img_torche,
+    "torche_forte": img_torche_forte,
+    "torche_allumee": img_torche_allumee,
+    "torche_forte_allumee": img_torche_forte_allumee,
     "archet": img_archet,
     "ecorcer": img_ecorcer,
     "detresser": img_detresser,
@@ -1863,7 +1916,8 @@ IMAGES = {
     "filet_piranha_cuit": img_filet_piranha_cuit,
 }
 # Raccourcis de ORBMEKA_IMAGES (un nom = plusieurs images).
-GROUPES = {"viandes": ["viande_rat_demon", "viande_rat_demon_cuite", "filet_piranha", "filet_piranha_cuit"]}
+GROUPES = {"viandes": ["viande_rat_demon", "viande_rat_demon_cuite", "filet_piranha", "filet_piranha_cuit"],
+           "torches": ["torche", "torche_forte", "torche_allumee", "torche_forte_allumee"]}
 WITH_HAND = {"main", "recuperer_materiaux", "creuser", "casser_objets", "arracher", "tailler"}
 
 

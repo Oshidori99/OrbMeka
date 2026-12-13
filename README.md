@@ -1,4 +1,4 @@
-# OrbMeka™ 0.0.9.7
+# OrbMeka™ 0.0.9.8
 
 Jeu de construction et d'exploration en 3D, fait avec Godot 4.7.2 (GDScript).
 Monde au terrain lisse qu'on peut creuser et sculpter, généré à partir d'une graine.
@@ -74,6 +74,8 @@ Objectif : aucun risque juridique, ni en droit suisse ou européen, ni vis-à-vi
     (BigSoundBank). Détails : assets/sounds/CREDITS.txt.
   - Nature vivante (0.0.9.7 : oiseaux, chouette, rossignol, grillons, cri du rat démon), CC0 1.0 : onze
     enregistrements de Joseph Sardin (BigSoundBank). Détails : assets/sounds/CREDITS.txt.
+  - Brioche (0.0.9.8 : ronron, grognements), CC0 1.0 : trois enregistrements de Joseph Sardin (BigSoundBank) :
+    « Cat Purr » n° 436, « Growling cat » n° 1885 et 1887. Détails : assets/sounds/CREDITS.txt.
   - Musique (0.0.8.71), CC0 1.0, quatre morceaux d'OpenGameArt : « A Small Fire Will Do (Calming Loop) »
     (Trex0n), « Meadow Thoughts » (Écrivain), « Forest Whisper Theme » (Cleyton Kauffman), « Lonely Echoes »
     (Tsorthan Grove) ; convertis en OGG. Détails : assets/sounds/CREDITS.txt.

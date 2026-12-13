@@ -4,6 +4,7 @@ extends SceneTree
 const Generation = preload("res://scripts/world_generation.gd")
 const SmoothTerrain = preload("res://scripts/smooth_terrain.gd")
 const Inventory = preload("res://scripts/inventory.gd")
+const Trees = preload("res://scripts/trees.gd")
 var checks := 0
 var failures := 0
 
@@ -119,6 +120,28 @@ func _run() -> void:
 	if not shoots.is_empty():
 		var shoot: Node3D = shoots[0]
 		var shoot_id: String = shoot.get_meta("shoot").id
+		# 0.0.9.8 (#340, signalé par l'utilisateur) : un rejet tout près du pied, en partie dans le cylindre du tronc :
+		# visé, c'est lui (son nom au viseur, lui qui casse), pas le tronc.
+		var hazel: Node3D = null
+		for tree: Node in get_nodes_in_group("trees"):
+			if tree is Node3D and int(tree.get_meta("kind", -1)) == 1 and (hazel == null or (tree as Node3D).global_position.distance_to(shoot.global_position) < hazel.global_position.distance_to(shoot.global_position)):
+				hazel = tree
+		check(hazel != null, "a hazel near the shoot")
+		if hazel != null:
+			var radius: float = Trees.trunk(1, int(hazel.get_meta("size", 3))).x
+			var centre := hazel.global_position
+			var side := Vector3(shoot.global_position.x - centre.x, 0.0, shoot.global_position.z - centre.z)
+			side = side.normalized() if side.length() > 0.01 else Vector3.RIGHT
+			var saved_place: Transform3D = shoot.global_transform
+			shoot.global_transform = Transform3D(Basis.IDENTITY, centre + side * (radius - 0.1))
+			var middle := shoot.global_position + Vector3.UP * 0.4
+			var eye: Vector3 = world.player.camera.global_position - world.player.global_position
+			world.player.global_position = middle + side * 1.5 - eye
+			world.player.camera.look_at(middle)
+			var aim_hit: Dictionary = world.player.get_target()
+			var trunk_first: bool = not aim_hit.is_empty() and aim_hit.collider == hazel
+			check(trunk_first and world.aimed_shoot(aim_hit) == shoot and world.looked_text(aim_hit) == "Rejet de noisetier", "a shoot partly inside the hazel trunk: aimed, it is the shoot, not the trunk (#340)")
+			shoot.global_transform = saved_place
 		var before: int = world.ground.entries.size()
 		var done := false
 		for step in range(200):

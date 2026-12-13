@@ -179,6 +179,31 @@ const SPAWN_TO_WEB := 10
 const JUMP := 32.0
 # Plus vite que ça (m/s) : le joueur a été déplacé d'un coup, il ne court pas.
 const TELEPORT_SPEED := 40.0
+# 0.0.9.8 (#60) : Brioche. Coups : rancune d'un sursaut, d'un feulement, au plus ; toute la rancune oubliée en
+# GRUDGE_FORGET s (moins d'une journée de jeu de 24 min) ; coups oubliés après HITS_FORGET s (deux coups plus espacés :
+# deux sursauts). Sursaut (s) ; feulement (s), prolongé tant que le joueur reste à moins de HISS_REACH m, un grognement
+# toutes les GROWL_EVERY s. Humeur du jour (poids : un jour généreux, il accepte même sans rien). Caresse : confiance
+# gagnée (une fois par PET_EVERY s au plus) ; il se frotte RUB_TIME s, à RUB_DISTANCE m du joueur, de lui-même toutes
+# les RUB_EVERY s environ. Très grande confiance : il suit le joueur (à FOLLOW_KEEP m), sans s'éloigner de plus de
+# FOLLOW_REACH m de son coin.
+const GRUDGE_STARTLE := 0.15
+const GRUDGE_HISS := 0.35
+const GRUDGE_MAX := 0.6
+const GRUDGE_FORGET := 900.0
+const HITS_FORGET := 300.0
+const STARTLE_TIME := 0.8
+const HISS_TIME := 6.0
+const HISS_REACH := 3.0
+const GROWL_EVERY := 2.2
+const DAY_MOOD_WEIGHT := 0.3
+const PET_TRUST := 0.03
+const PET_EVERY := 60.0
+const RUB_TIME := 2.5
+const RUB_DISTANCE := 0.45
+const RUB_EVERY := Vector2(12.0, 25.0)
+const FOLLOW_TRUST := 0.85
+const FOLLOW_REACH := 40.0
+const FOLLOW_KEEP := 1.6
 
 class Animal:
 	var rank := 0
@@ -262,6 +287,15 @@ class Animal:
 	var leap_lift := -1.0
 	var target3 := Vector3.ZERO
 	var pitch := 0.0
+	# 0.0.9.8 (#60, Brioche) : rancune (retirée de son envie d'accepter, oubliée petit à petit ; pas enregistrée : une
+	# partie rouverte, tout est pardonné), coups reçus depuis peu et le dernier, attente avant le grognement suivant,
+	# dernière caresse comptée, prochain moment où il viendra se frotter de lui-même.
+	var grudge := 0.0
+	var hits := 0
+	var hit_at := -1000.0
+	var growl_wait := 0.0
+	var petted_at := -1000.0
+	var rub_at := 0.0
 
 class Family:
 	var id := 0
@@ -595,6 +629,7 @@ func _catch_up(family: Family, elapsed: float, night: bool) -> void:
 	for animal: Animal in family.members:
 		animal.time_left -= elapsed
 		_heal(animal, family, elapsed)
+		_forgive(animal, elapsed)
 		if animal.time_left > 0.0 and (animal.state == Species.SLEEP) == _sleeps(animal, family, night):
 			continue
 		_place_far(family, animal, night, true, reach)
@@ -730,6 +765,7 @@ func _update_far(delta: float, night: bool) -> void:
 		for animal: Animal in family.members:
 			animal.time_left -= passed
 			_heal(animal, family, passed)
+			_forgive(animal, passed)
 			if animal.time_left <= 0.0:
 				_place_far(family, animal, night, false)
 
@@ -749,9 +785,11 @@ func _step(animal: Animal, family: Family, delta: float, night: bool) -> void:
 		return
 	animal.bite_wait = maxf(animal.bite_wait - delta, 0.0)
 	animal.calm_left = maxf(animal.calm_left - delta, 0.0)
+	animal.growl_wait = maxf(animal.growl_wait - delta, 0.0)
 	if animal.angry > 0.0:
 		animal.angry = maxf(animal.angry - delta, 0.0)
 	_heal(animal, family, delta)
+	_forgive(animal, delta)
 	# 0.0.9.6 : un piranha nage (ni sol, ni chemin).
 	if Species.swims(family.info):
 		_fish_step(animal, family, delta)
@@ -780,6 +818,9 @@ func _think(animal: Animal, family: Family, night: bool) -> void:
 		return
 	# 0.0.9.5 : une sphère lancée sur le joueur : elle va jusqu'au bout (elle le touche en passant, _move).
 	if animal.charging and animal.state == Species.BOUND:
+		return
+	# 0.0.9.8 (#60) : Brioche sursaute, feule, se frotte : il va au bout de ce qu'il fait.
+	if _brioche_busy(animal, family, distance):
 		return
 	animal.charging = false
 	# Immobile : d'abord le sol sous lui (creusé : il tombe ; terre posée sur lui : il remonte dessus ; eau : il sort).
@@ -816,6 +857,9 @@ func _think(animal: Animal, family: Family, night: bool) -> void:
 			if calm_now and likes(family, observer_holds) and distance < float(info.flee_at) * BEG_REACH and distance > BEG_DISTANCE + 0.4:
 				if _greet(animal, family, distance):
 					return
+			# 0.0.9.8 (#60) : Brioche vient de lui-même se frotter au joueur qui reste tranquille près de lui.
+			if calm_now and bool(info.get("pet", false)) and animal.time_left <= 0.0 and _come_rub(animal, family, distance):
+				return
 			# 0.0.9.4 : ce qu'il aime, posé par terre devant lui : il va le manger.
 			if calm_now and animal.time_left <= 0.0 and not ground_food.is_empty() and _go_to_food(animal, family):
 				return
@@ -899,6 +943,9 @@ func _choose(animal: Animal, family: Family, night: bool) -> void:
 			_hemmed(animal, family, nest, night)
 		return
 	animal.tries = 0
+	# 0.0.9.8 (#60) : Brioche, en très grande confiance, suit le joueur (sans trop s'éloigner de son coin).
+	if bool(info.get("pet", false)) and _follow(animal, family):
+		return
 	# Trop loin des siens (après une fuite), ou tombé de haut : il revient, dès que le joueur s'est éloigné.
 	if from_home > territory(family) or animal.startled:
 		if not calm and not animal.startled:
@@ -931,6 +978,9 @@ func _choose(animal: Animal, family: Family, night: bool) -> void:
 		_idle(animal, Species.WATCH, rng.randf_range(2.0, 4.0))
 		animal.heading += rng.randf_range(-1.2, 1.2)
 	elif roll < 0.62:
+		# 0.0.9.8 (#60) : Brioche ne mange que la Ronronnelle : il va à sa touffe.
+		if bool(info.get("unique", false)) and _go_to_tuft(animal, family):
+			return
 		_idle(animal, Species.EAT, rng.randf_range(4.0, 9.0))
 		ate.emit(animal, family, false)
 	elif roll < 0.86:
@@ -1220,6 +1270,9 @@ static func can_be_struck(family: Family) -> bool:
 # Le joueur frappe cet animal (mains, arme, épieu lancé) : « celeste » (on ne frappe pas un céleste : rien ne se passe),
 # « abattu » (ses vies tombent à 0 : mort douce), « touche » (il se fâche et riposte), « " » (déjà en train de partir).
 func strike(animal: Animal, family: Family, damage: int, from: Vector3) -> String:
+	# 0.0.9.8 (#60) : Brioche n'est jamais blessé : il sursaute, puis il feule.
+	if bool(family.info.get("unique", false)) and family.members.has(animal):
+		return _brioche_struck(animal, family, from)
 	if not can_be_struck(family):
 		return "celeste"
 	if animal.dying > 0.0 or not family.members.has(animal):
@@ -1819,7 +1872,10 @@ func trust_score(animal: Animal, family: Family, item: String) -> float:
 		score -= RUSH_WEIGHT
 	# 0.0.9.5 : rassuré (il a vu un des siens nourri), un des leurs tranquille près du joueur.
 	score += CALM_WEIGHT * _calm(animal) + COMPANY_WEIGHT * _company(family)
-	return score
+	# 0.0.9.8 (#60) : Brioche : l'humeur du jour et la rancune des coups.
+	if bool(family.info.get("unique", false)):
+		score += DAY_MOOD_WEIGHT * day_mood(family)
+	return score - animal.grudge
 
 func accepts(animal: Animal, family: Family) -> bool:
 	return trust_score(animal, family, observer_holds) >= ACCEPT
@@ -1829,10 +1885,12 @@ func _notice(animal: Animal, family: Family, distance: float) -> void:
 	if not animal.met and distance < float(family.info.calm_at):
 		animal.met = true
 		dirty = true
+		# 0.0.9.8 (#60) : pour Brioche, la première impression compte double.
+		var weight := float(family.info.get("first_impression", 1.0))
 		if observer_speed > RUSH_SPEED:
-			animal.trust = maxf(animal.trust - BAD_IMPRESSION, 0.0)
+			animal.trust = maxf(animal.trust - BAD_IMPRESSION * weight, 0.0)
 		elif observer_quiet or likes(family, observer_holds):
-			animal.trust = minf(animal.trust + GOOD_IMPRESSION, 1.0)
+			animal.trust = minf(animal.trust + GOOD_IMPRESSION * weight, 1.0)
 	if not animal.seen and distance < SEE_DISTANCE:
 		var toward := animal.position + Vector3.UP * float(family.info.height) * 0.5 - observer
 		if observer_look == Vector3.ZERO or toward.normalized().dot(observer_look) > 0.5:
@@ -1975,6 +2033,180 @@ func _eat_ground_food(animal: Animal, family: Family) -> bool:
 		return true
 	return false
 
+# --- 0.0.9.8 (#60) : Brioche ---
+# Brioche crie (son cri joué par world.gd) : « sursaut » (un coup), « feule » (deux coups, puis tant qu'on reste près).
+signal voiced(animal: Animal, family: Family, sound: String)
+
+# Rancune oubliée petit à petit (toute en GRUDGE_FORGET s), aussi au loin.
+func _forgive(animal: Animal, seconds: float) -> void:
+	if animal.grudge > 0.0:
+		animal.grudge = maxf(animal.grudge - seconds * GRUDGE_MAX / GRUDGE_FORGET, 0.0)
+
+# Humeur du jour de Brioche (tirée de sa graine et du jour) : 1 un jour généreux (un sur trois : il accepte même sans
+# rien), -1 un jour grognon (un sur quatre), 0 sinon.
+func day_mood(family: Family) -> float:
+	var day: int = int(world.get("day_count")) if world != null else day_number
+	var roll := posmod(hash([family.seed, day, "jour de Brioche"]), 12)
+	if roll < 4:
+		return 1.0
+	if roll < 7:
+		return -1.0
+	return 0.0
+
+# Frappé : 1 coup (ou des coups espacés) : il sursaute, un peu de rancune ; 2 coups de suite : il feule (et fait peur),
+# beaucoup de rancune. Jamais blessé. Rend « sursaut » ou « feule ».
+func _brioche_struck(animal: Animal, family: Family, from: Vector3) -> String:
+	animal.met = true
+	animal.accepted = false
+	animal.food = Vector3.INF
+	family.touched = true
+	dirty = true
+	var entry := meeting_entry(family.species)
+	entry.combattus = int(entry.get("combattus", 0)) + 1
+	if clock - animal.hit_at > HITS_FORGET:
+		animal.hits = 0
+	animal.hits += 1
+	animal.hit_at = clock
+	animal.leaping = false
+	animal.airborne = false
+	animal.fall = 0.0
+	animal.heading = atan2(from.x - animal.position.x, from.z - animal.position.z)
+	if animal.hits >= 2:
+		animal.grudge = minf(animal.grudge + GRUDGE_HISS, GRUDGE_MAX)
+		_idle(animal, Species.HISS, HISS_TIME)
+		animal.growl_wait = GROWL_EVERY
+		voiced.emit(animal, family, "feule")
+		return "feule"
+	animal.grudge = minf(animal.grudge + GRUDGE_STARTLE, GRUDGE_MAX)
+	_idle(animal, Species.STARTLE, STARTLE_TIME)
+	voiced.emit(animal, family, "sursaut")
+	return "sursaut"
+
+# Il sursaute, feule ou se frotte : rien d'autre à décider (vrai). Le feulement dure tant que le joueur reste tout près
+# (un grognement de temps en temps) ; il arrête de se frotter si le joueur s'éloigne ou court.
+func _brioche_busy(animal: Animal, family: Family, distance: float) -> bool:
+	match animal.state:
+		Species.STARTLE:
+			return animal.time_left > 0.0
+		Species.HISS:
+			if animal.time_left <= 0.0:
+				return false
+			animal.heading = atan2(observer.x - animal.position.x, observer.z - animal.position.z)
+			if observer_active and distance < HISS_REACH:
+				animal.time_left = maxf(animal.time_left, 2.5)
+				if animal.growl_wait <= 0.0:
+					animal.growl_wait = GROWL_EVERY
+					voiced.emit(animal, family, "feule")
+			return true
+		Species.RUB:
+			if animal.time_left <= 0.0:
+				return false
+			if not observer_active or distance > RUB_DISTANCE + 1.0 or observer_speed > 1.5:
+				_idle(animal, Species.WATCH, rng.randf_range(0.8, 1.6))
+			return true
+	return false
+
+# Il accepte le joueur, tranquille tout près : il vient se frotter à lui (pas plus d'une fois par RUB_EVERY s).
+func _come_rub(animal: Animal, family: Family, distance: float) -> bool:
+	if clock < animal.rub_at or distance > 2.5 or observer_speed > 0.6 or picks >= PICKS_PER_FRAME:
+		return false
+	animal.rub_at = clock + rng.randf_range(RUB_EVERY.x, RUB_EVERY.y)
+	var me := Vector2(observer.x, observer.z)
+	var from := Vector2(animal.position.x, animal.position.z)
+	var to := me + (from - me).normalized() * RUB_DISTANCE if from.distance_to(me) > 0.01 else from
+	picks += 1
+	if not _path_ok(animal.position, to, family.info):
+		return false
+	_go(animal, to, Species.WALK, float(family.info.walk) * 1.6, Species.RUB, RUB_TIME)
+	return true
+
+# Très grande confiance : il suit le joueur (au pas, ou par bonds s'il est loin), sans quitter les environs de son coin.
+func _follow(animal: Animal, family: Family) -> bool:
+	if animal.trust < FOLLOW_TRUST or not observer_active or not accepts(animal, family):
+		return false
+	var me := Vector2(observer.x, observer.z)
+	if me.distance_to(family.home) > FOLLOW_REACH or absf(observer.y - animal.position.y) > 4.0:
+		return false
+	var here := Vector2(animal.position.x, animal.position.z)
+	var gap := here.distance_to(me)
+	if gap < 3.0 or gap > 25.0:
+		return false
+	var to := me + (here - me).normalized() * FOLLOW_KEEP
+	if not _try_path(animal, to, family.info):
+		return false
+	var hurry := gap > 6.0
+	_go(animal, to, Species.BOUND if hurry else Species.WALK, float(family.info.run) if hurry else float(family.info.walk) * 1.6, Species.WATCH, rng.randf_range(1.0, 2.5))
+	return true
+
+# Il a faim : il va à sa touffe de Ronronnelle (faux : il y est déjà, il mange là). Sans touffe (posé en Créatif dans un
+# monde sans Ronronnelle) ou sans chemin : il se repose (il ne mange rien d'autre).
+func _go_to_tuft(animal: Animal, family: Family) -> bool:
+	if not family.source.has("tuft"):
+		_idle(animal, Species.REST, rng.randf_range(3.0, 8.0))
+		return true
+	var tuft: Vector2 = family.source.tuft
+	var here := Vector2(animal.position.x, animal.position.z)
+	if here.distance_to(tuft) < 0.9:
+		animal.heading = atan2(tuft.x - here.x, tuft.y - here.y)
+		return false
+	var stop := tuft + (here - tuft).normalized() * 0.55
+	if not _try_path(animal, stop, family.info):
+		_idle(animal, Species.REST, rng.randf_range(2.0, 5.0))
+		return true
+	_go(animal, stop, Species.WALK, float(family.info.walk), Species.EAT, rng.randf_range(4.0, 8.0))
+	return true
+
+# Clic droit, main vide : une caresse. Il accepte : il se frotte, ferme les yeux et ronronne ; sa confiance monte un peu
+# (une fois par PET_EVERY s au plus). Sinon il s'éloigne (faux). Il feule ou sursaute : rien (faux).
+func pet(animal: Animal, family: Family) -> bool:
+	if not bool(family.info.get("pet", false)) or animal.airborne or animal.leaping or animal.state == Species.HISS or animal.state == Species.STARTLE:
+		return false
+	var away := Vector2(animal.position.x - observer.x, animal.position.z - observer.z)
+	animal.met = true
+	dirty = true
+	if trust_score(animal, family, "") < ACCEPT - 0.1:
+		animal.accepted = false
+		_flee(animal, family, away, maxf(away.length(), 0.01))
+		return false
+	animal.accepted = true
+	_idle(animal, Species.RUB, RUB_TIME + 0.5)
+	animal.heading = atan2(-away.x, -away.y)
+	if clock - animal.petted_at >= PET_EVERY:
+		animal.petted_at = clock
+		animal.trust = minf(animal.trust + PET_TRUST, 1.0)
+		var entry := meeting_entry(family.species)
+		entry.caresses = int(entry.get("caresses", 0)) + 1
+	return true
+
+# Un animal unique (Brioche) tiré de la graine : où il est (sinon son coin) ; INF s'il n'y en a pas dans ce monde.
+func unique_at(species: String) -> Vector3:
+	for family: Family in by_species.get(species, []):
+		if not family.members.is_empty():
+			return family.members[0].position
+		return Vector3(family.home.x, _floor(family.home.x, family.home.y), family.home.y)
+	return Vector3.INF
+
+# Où Brioche ronronne en ce moment (il se frotte) : au plus un endroit, pour le son en boucle (world.gd).
+func purr_spots() -> Array:
+	var result := []
+	for family: Family in near:
+		if bool(family.info.get("pet", false)):
+			for animal: Animal in family.members:
+				if animal.state == Species.RUB:
+					result.append(animal.position + Vector3.UP * float(family.info.height) * animal.size * 0.5)
+	return result
+
+# Le Brioche tiré de la graine (pas posé en Créatif) : ni retiré, ni déplacé.
+static func from_seed(family: Family) -> bool:
+	return bool(family.info.get("unique", false)) and not family.placed
+
+# Brioche du monde, s'il est près d'ici (sinon null) : [animal, famille] du premier membre.
+func brioche_near() -> Array:
+	for family: Family in near:
+		if bool(family.info.get("unique", false)) and not family.members.is_empty():
+			return [family.members[0], family]
+	return []
+
 # --- 0.0.9.3 : rencontres (joueur.json « animaux ») ---
 # Par espèce : premier_jour, premiere_heure (la première fois qu'on en a vu un), vus (animaux différents), approches,
 # nourris ; touches et caresses : prêts pour plus tard (à 0).
@@ -2031,6 +2263,24 @@ func place_animal(species: String, at: Vector3) -> bool:
 	var fish := Species.swims(info)
 	if fish and not _water_ok(spot):
 		return false
+	# 0.0.9.8 (#60) : un seul Brioche par monde. Celui de la graine ne se pose pas ailleurs (world.gd dit où il vit) ;
+	# dans un monde sans lui, un seul posé : le reposer le déplace.
+	if bool(info.get("unique", false)):
+		if not by_species.get(species, []).is_empty():
+			return false
+		for placed: Family in families:
+			if placed.placed and placed.species == species and not placed.members.is_empty():
+				var moved: Animal = placed.members[0]
+				if view != null:
+					view.release(moved)
+				placed.home = spot
+				moved.position = at
+				moved.heading = atan2(observer.x - at.x, observer.z - at.z)
+				_idle(moved, Species.WATCH, rng.randf_range(1.0, 2.0))
+				placed.touched = true
+				dirty = true
+				_update_levels()
+				return true
 	var family := Family.new()
 	family.species = species
 	family.info = info

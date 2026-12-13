@@ -812,12 +812,13 @@ static func bow_result(stick: Dictionary, cord: Dictionary) -> Dictionary:
 	return _pile(made)
 
 # --- 0.0.8.83 (demande de l'utilisateur : les premières armes, de la préhistoire) ---
-# Tailler un épieu : une longue branche droite (2 à 4,5 cm en moyenne, 1,2 à 2,5 m, pas tordue) et un éclat tranchant
+# Tailler un épieu : une longue branche droite (2 à 4,5 cm en moyenne, 90 cm à 2,5 m, pas tordue) et un éclat tranchant
 # (2 usages) : la pointe taillée en facettes ; on peut ensuite la durcir au feu (world.gd, HARDEN_SECONDS).
+# 0.0.9.8 (#341, demande de l'utilisateur) : 90 cm au moins (1,2 m avant : trop rare ; ainsi, environ un noisetier sur deux a un rejet qui convient).
 # Faire un gourdin : une branche ou une bûche épaisse et courte (4 à 10 cm, 40 cm à 1 m) et un éclat (1 usage) : la
 # poignée écorcée. Clic maintenu, comme Écorcer.
 const SPEAR_THICKNESS := Vector2(2.0, 4.5)
-const SPEAR_LENGTH := Vector2(1.2, 2.5)
+const SPEAR_LENGTH := Vector2(0.9, 2.5)
 const CLUB_THICKNESS := Vector2(4.0, 10.0)
 const CLUB_LENGTH := Vector2(0.4, 1.0)
 const SPEAR_SECONDS := 4.0

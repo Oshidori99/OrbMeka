@@ -1252,6 +1252,12 @@ func _say_refusal(value: Dictionary) -> void:
 
 func _refusal_text(value: Dictionary) -> String:
 	match inventory.last_refusal:
+		# 0.0.9.8 (#337) : le feu de camp, seulement dans les mains.
+		"mains":
+			return "%s : seulement dans les mains (les deux premières cases)." % Inventory.item_name(value)
+		# 0.0.9.8 (#338) : Créatif, un sac, un outil… : un par case.
+		"seul":
+			return "%s : un seul par case. Posez-le dans une case vide." % Inventory.item_name(value)
 		# 0.0.8.21 (#207) : terre, sable… et fibres passent entre les mailles du sac.
 		"mailles":
 			return "%s passe entre les mailles du sac : gardez-le en main ou en poche." % Inventory.item_name(value)

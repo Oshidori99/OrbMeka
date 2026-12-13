@@ -58,7 +58,7 @@ func _run() -> void:
 		var entry := Carnet.node(id)
 		check(not entry.is_empty() and CarnetUI.picture(entry.image) != null, "Carnet de route: %s, with its picture" % id)
 	# Fabrication.
-	check(Rules.fits_more("hampe", {"objet": "branche", "epaisseur": 3.0, "fin": 2.4, "longueur": 1.6}) and not Rules.fits_more("hampe", {"objet": "branche", "epaisseur": 3.0, "fin": 2.4, "longueur": 0.6}) and not Rules.fits_more("hampe", {"objet": "branche", "epaisseur": 8.0, "fin": 6.0, "longueur": 1.6}), "spear: a straight branch 2 to 4.5 cm thick, 1.2 to 2.5 m long")
+	check(Rules.fits_more("hampe", {"objet": "branche", "epaisseur": 3.0, "fin": 2.4, "longueur": 1.6}) and Rules.fits_more("hampe", {"objet": "branche", "epaisseur": 3.0, "fin": 2.4, "longueur": 1.0}) and not Rules.fits_more("hampe", {"objet": "branche", "epaisseur": 3.0, "fin": 2.4, "longueur": 0.8}) and not Rules.fits_more("hampe", {"objet": "branche", "epaisseur": 3.0, "fin": 2.4, "longueur": 0.6}) and not Rules.fits_more("hampe", {"objet": "branche", "epaisseur": 8.0, "fin": 6.0, "longueur": 1.6}), "spear: a straight branch 2 to 4.5 cm thick, 0.9 to 2.5 m long (#341)")
 	check(Rules.fits_more("massue", {"objet": "branche", "epaisseur": 7.0, "fin": 5.0, "longueur": 0.7}) and not Rules.fits_more("massue", {"objet": "branche", "epaisseur": 2.0, "fin": 1.5, "longueur": 0.7}), "club: thick wood, 4 to 10 cm, 40 cm to 1 m")
 	var world: Node3D = load("res://scenes/world.tscn").instantiate()
 	root.add_child(world)

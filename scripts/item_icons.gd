@@ -81,6 +81,13 @@ static func texture(id: String) -> Texture2D:
 			"feuilles":
 				image = _leaf_heap(0)
 			"bois":
+				# 0.0.9.8 (#339, signalé par l'utilisateur : elles ressemblaient à des bâtons) : torche, torche forte et
+				# archet à feu : leur image faite dans Blender (menu_images.gd), la même que dans la fabrication.
+				if id in ["torche", "torche_forte", "archet"]:
+					var made := MenuImages.texture(id)
+					if made != null:
+						_cache[id] = made
+						return made
 				image = _stick(spec.couleur, id == "tronc", id.hash())
 				if spec.get("feuilles", false):
 					_leaves(image)
@@ -118,6 +125,11 @@ static func for_value(value: Dictionary) -> Texture2D:
 			var lit_key := "%s/allumee" % id
 			if _cache.has(lit_key):
 				return _cache[lit_key]
+			# 0.0.9.8 (#339) : sa flamme faite dans Blender (sinon dessinée ici).
+			var lit_made := MenuImages.texture(id + "_allumee")
+			if lit_made != null:
+				_cache[lit_key] = lit_made
+				return lit_made
 			var base := texture(id)
 			if base != null:
 				return _keep(lit_key, _with_flame(_picture(base)))
