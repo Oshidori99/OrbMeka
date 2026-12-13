@@ -1,6 +1,22 @@
-# OrbMeka™ — prototype 0.0.9.17
+# OrbMeka™ — prototype 0.0.9.18
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
+
+## 0.0.9.18 — La queue de Brioche, comme un vrai chat
+Publiée. #355 rouverte (« quand elle bouge, elle va sur le côté ; comme un vrai chat, un peu en l'air »).
+- La queue du personnage (9 boules reliées par des tubes, enroulée sur le flanc) est **refaite** : remise en ligne,
+  **au milieu, derrière**, sortant du bas du dos ; un peu plus courte (elle montait à près d'1 m redressée, 0,65 m
+  maintenant pour un chat de 0,56 m) ; un os par boule (9 au lieu de 4) : elle se courbe en douceur.
+- Ses mouvements : **de haut en bas**, presque rien de côté (1 cm au plus, contrôlé à chaque image de chaque
+  animation dans sources_blender/animaux/brioche.py) ; elle ne suit plus le roulis du corps (il se frotte, se dandine :
+  la queue reste droite). Couché, assis, il mange, il dort : **posée derrière**, le bout un peu levé ; il marche ou
+  trotte : **levée et courbée vers le haut** ; il se frotte, une caresse, Brioche céleste : **dressée**, le bout
+  recourbé ; il sursaute ou feule : dressée et **gonflée** (plus épaisse, pas plus longue) ; il joue : basse, le bout
+  qui frétille ; il se roule : elle retombe vers le sol.
+- Aperçus Blender (de face, de côté, de derrière, de dessus) et captures dans Godot : vérifiés. Portrait refait.
+- Tests réussis (PC, sans fenêtre) : animaux, brioche, brioche_celeste, modeles_gardes, pics, difficulte, prototype,
+  history_resume, menu ; tous les tests sur GitHub ([tests]).
+- À tester en jouant : Brioche couché, qui marche vers vous, qui se frotte (caresse), qui feule (deux coups).
 
 ## 0.0.9.17 — La queue de Brioche
 Publiée. #355, remarque de l'utilisateur en jouant (« la queue est mal placée, comme sur le côté »).
