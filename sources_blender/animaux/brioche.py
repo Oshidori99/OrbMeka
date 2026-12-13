@@ -1,5 +1,6 @@
 # OrbMeka 0.0.9.8 (#60 « Brioche », 1re partie, demande de l'utilisateur) : Brioche du monde, chat céleste unique.
 # 0.0.9.10 (#60, 2e partie) : trois caresses, jouer à la pelote, Brioche céleste (et son bâton céleste).
+# 0.0.9.17 et 0.0.9.18 (#355) : la queue derrière, refaite (voir QUEUE_BASE).
 # Le personnage « Brioche » du menu (assets/characters/brioche.glb, chat « mochi » couché : 16 200 triangles, 13 matières ;
 # jamais modifié ici) reçoit un squelette et ses animations. Un seul Brioche par monde : il garde tout son détail.
 # - assets/animals/brioche.glb : trois pièces à squelette, couleurs des matières mises dans les sommets (COLOR_0,
@@ -10,7 +11,7 @@
 #   caché lui aussi, sauf pour Brioche céleste).
 #   Chaque morceau du personnage (pièce détachée du maillage) suit un seul os, choisi d'après sa matière et sa place.
 #   Os (tous verticaux, axes alignés sur ceux du modèle) : Racine (au sol) → Corps → Tete → Oeil.G/D → Reflets.G/D,
-#   Oreille.G/D, Crocs ; Corps → Queue1 → Queue2 → Queue3 → Queue4 ; Racine → PatteAv.G/D, PatteAr.G/D (pattes posées
+#   Oreille.G/D, Crocs ; Corps → Queue1 → … → Queue9 (une boule de la queue chacun, 0.0.9.18) ; Racine → PatteAv.G/D, PatteAr.G/D (pattes posées
 #   au sol, indépendantes du corps). G : gauche de l'animal, à +X ; le visage regarde -Y dans Blender (+Z dans Godot).
 #   Origine : au sol, entre les quatre pattes ; taille du personnage gardée (0,60 m jusqu'au bout des oreilles : le jeu
 #   met à l'échelle).
@@ -58,34 +59,41 @@ OS = [
     ("Oreille.G", (0.19, -0.06, 0.40), "Tete"),
     ("Oreille.D", (-0.19, -0.06, 0.40), "Tete"),
     ("Crocs", (0.0, -0.385, 0.18), "Tete"),
-    ("Queue1", (0.093, 0.14, 0.065), "Corps"),
-    ("Queue2", (0.326, 0.235, 0.15), "Queue1"),
-    ("Queue3", (0.457, 0.33, 0.185), "Queue2"),
-    ("Queue4", (0.393, 0.425, 0.15), "Queue3"),
     ("PatteAv.G", (0.17, -0.26, 0.06), "Racine"),
     ("PatteAv.D", (-0.17, -0.26, 0.06), "Racine"),
     ("PatteAr.G", (0.28, 0.25, 0.08), "Racine"),
     ("PatteAr.D", (-0.28, 0.25, 0.08), "Racine"),
 ]
 
-# 0.0.9.17 (#355, demande de l'utilisateur : « la queue est mal placée, comme sur le côté ») : la queue du personnage,
-# couchée en arc sur le flanc gauche, est tournée autour de sa base pour partir derrière (QUEUE_TOUR degrés, vers la
-# droite vue d'en haut) et levée un peu (QUEUE_LEVEE degrés), puis sa base posée au bas du dos (QUEUE_DECALAGE) : sommets
-# et têtes des os Queue1 à Queue4. Le personnage
-# du menu (assets/characters/brioche.glb) ne change pas.
-QUEUE_BASE = Vector((0.093, 0.14, 0.065))
-QUEUE_TOUR = float(os.environ.get("ORBMEKA_QUEUE_TOUR", "48"))
-QUEUE_LEVEE = float(os.environ.get("ORBMEKA_QUEUE_LEVEE", "8"))
-QUEUE_DECALAGE = Vector([float(v) for v in os.environ.get("ORBMEKA_QUEUE_DECALAGE", "-0.05,0.31,0.085").split(",")])
-
-
-def queue_redressee(point):
-    p = Vector(point) - QUEUE_BASE
-    p = Matrix.Rotation(math.radians(QUEUE_LEVEE), 3, "X") @ (Matrix.Rotation(math.radians(QUEUE_TOUR), 3, "Z") @ p)
-    return p + QUEUE_BASE + QUEUE_DECALAGE
-
-
-OS = [(name, tuple(queue_redressee(head)) if name.startswith("Queue") else head, parent) for name, head, parent in OS]
+# 0.0.9.18 (#355, demande de l'utilisateur : « quand elle bouge, elle va sur le côté, comme un vrai chat elle doit aller
+# un peu en l'air ») : la queue est refaite. Celle du personnage est une chaîne de 9 boules reliées par 8 tubes,
+# enroulée sur son flanc gauche (0.0.9.17 ne faisait que la tourner d'un bloc : le bout revenait sur le côté). Chaque
+# boule est reposée sur une ligne droite, au milieu, derrière le chat (QUEUE_BASE : à mi-hauteur du bas du dos, un peu
+# dans le corps ; QUEUE_REPOS degrés au-dessus de l'horizontale ; QUEUE_PAS entre deux boules), chaque tube entre ses
+# deux boules (allongé ou raccourci) ; un os par boule (Queue1 à Queue9 : la boule et le tube qui la suit), têtes au
+# centre des boules : en se pliant, la queue reste une chaîne continue, ses joints cachés dans les boules.
+# Les poses (queue()) donnent l'angle de chaque morceau, compté dans le monde : elle se lève et se courbe vers le haut,
+# ne suit ni le roulis ni le lacet du corps, et ne va presque pas de côté (verifier_queue() le contrôle à chaque image).
+# Le personnage du menu (assets/characters/brioche.glb) ne change pas.
+QUEUE_BOULES = 9
+QUEUE_OS = ["Queue%d" % (index + 1) for index in range(QUEUE_BOULES)]
+QUEUE_BASE = Vector((0.0, 0.505, 0.18))
+QUEUE_REPOS = 10.0
+QUEUE_PAS = 0.06
+QUEUE_DIR = Vector((0.0, math.cos(math.radians(QUEUE_REPOS)), math.sin(math.radians(QUEUE_REPOS))))
+# Axe du balancement de côté (au repos : perpendiculaire à la queue et à l'axe gauche-droite).
+QUEUE_COTE = QUEUE_DIR.cross(Vector((1.0, 0.0, 0.0))).normalized()
+QUEUE_POINTS = [QUEUE_BASE + QUEUE_DIR * (QUEUE_PAS * index) for index in range(QUEUE_BOULES)]
+# Rayon de chaque boule (mesuré sur le personnage : la queue s'épaissit vers le bout).
+QUEUE_RAYONS = (0.043, 0.044, 0.046, 0.047, 0.049, 0.050, 0.052, 0.053, 0.055)
+# Ce que verifier_queue() accepte : écart de côté (par rapport à la base), enfoncement dans le sol.
+QUEUE_COTE_MAX = 0.04
+QUEUE_SOL_MIN = -0.004
+# Le corps (ellipsoïde, dans les axes du corps au repos) : les boules 3 à 9 restent dehors.
+CORPS_CENTRE = Vector((0.03, 0.22, 0.235))
+CORPS_DEMI = Vector((0.32, 0.34, 0.16))
+for _index in range(QUEUE_BOULES):
+    OS.append((QUEUE_OS[_index], tuple(QUEUE_POINTS[_index]), QUEUE_OS[_index - 1] if _index else "Corps"))
 NOMS = [name for name, _, _ in OS]
 TETES = {name: Vector(head) for name, head, _ in OS}
 PARENTS = {name: parent for name, _, parent in OS}
@@ -156,13 +164,65 @@ def os_du_morceau(mats, c, s, count):
     return "queue"
 
 
-# La queue du personnage va de la base (au milieu, derrière) vers l'arrière gauche : chaque morceau suit l'os de sa tranche
-# (y, lue avant de la redresser : 0.0.9.17).
-TRANCHES_QUEUE = (0.21, 0.305, 0.4)
+def repere(tangente):
+    """Rotation qui mène l'axe Y sur `tangente`, en gardant le haut (Z) au plus près."""
+    along = tangente.normalized()
+    side = along.cross(Vector((0.0, 0.0, 1.0)))
+    if side.length < 1e-6:
+        side = Vector((1.0, 0.0, 0.0))
+    side.normalize()
+    up = side.cross(along).normalized()
+    return Matrix((side, along, up)).transposed()
 
 
-def os_de_queue(c):
-    return "Queue%d" % (1 + sum(1 for limit in TRANCHES_QUEUE if c.y >= limit))
+def ranger_queue(mesh, pieces):
+    """0.0.9.18 (#355) : la queue refaite (voir QUEUE_BASE). pieces : [(indices, nombre de sommets, centre)] des morceaux
+    de la queue : 9 boules (chacune en deux ou trois coques superposées, de 100 sommets) et 8 tubes (24 sommets) qui vont
+    du centre d'une boule au centre de la suivante. Chaque boule est déplacée en bloc à sa place sur la nouvelle ligne ;
+    chaque tube aussi, allongé ou raccourci pour aller d'une boule à l'autre. Rend {os : indices des sommets}."""
+    balls = []
+    tubes = []
+    for indices, count, centre in pieces:
+        if count == 24:
+            tubes.append(indices)
+            continue
+        for ball in balls:
+            if (ball[0] - centre).length < 1e-3:
+                ball[1].append(indices)
+                break
+        else:
+            balls.append((centre.copy(), [indices]))
+    balls.sort(key=lambda ball: ball[0].y)
+    if len(balls) != QUEUE_BOULES or len(tubes) != QUEUE_BOULES - 1:
+        raise SystemExit("brioche.py : la queue n'a pas %d boules et %d tubes (%d, %d)" % (QUEUE_BOULES, QUEUE_BOULES - 1, len(balls), len(tubes)))
+    old = [ball[0] for ball in balls]
+    count = len(old)
+    points = mesh.vertices
+    new_frame = repere(QUEUE_DIR)
+    groups = {name: [] for name in QUEUE_OS}
+    for index, (centre, parts) in enumerate(balls):
+        turn = new_frame @ repere(old[min(index + 1, count - 1)] - old[max(index - 1, 0)]).transposed()
+        for indices in parts:
+            for vertex in indices:
+                points[vertex].co = QUEUE_POINTS[index] + turn @ (points[vertex].co - centre)
+            groups[QUEUE_OS[index]].extend(indices)
+    used = set()
+    for indices in tubes:
+        centre = sum((points[vertex].co for vertex in indices), Vector()) / len(indices)
+        index = min(range(count - 1), key=lambda k: ((old[k] + old[k + 1]) / 2.0 - centre).length)
+        if index in used:
+            raise SystemExit("brioche.py : deux tubes de la queue au même endroit")
+        used.add(index)
+        axis = old[index + 1] - old[index]
+        frame = repere(axis)
+        stretch = frame @ Matrix.Diagonal((1.0, QUEUE_PAS / axis.length, 1.0)) @ frame.transposed()
+        turn = new_frame @ frame.transposed()
+        middle = (old[index] + old[index + 1]) / 2.0
+        target = (QUEUE_POINTS[index] + QUEUE_POINTS[index + 1]) / 2.0
+        for vertex in indices:
+            points[vertex].co = target + turn @ (stretch @ (points[vertex].co - middle))
+        groups[QUEUE_OS[index]].extend(indices)
+    return groups
 
 
 def lire_personnage(scene):
@@ -305,13 +365,36 @@ def oreilles(pose, arriere=0.0, dehors=0.0, bas=0.0):
     pose.mettre("Oreille.D", t=(0.0, 0.0, -bas), q=ry(-dehors) @ rx(-arriere))
 
 
-def queue(pose, t, vitesse=1.0, force=1.0, gonflee=1.0, levee=0.0):
-    """La queue ondule (vague qui part de la base), gonflée (échelle) et levée (degrés) si on veut. 0.0.9.17 (#355) :
-    elle part derrière (+Y) : levée autour de X."""
-    for index in range(4):
-        wave = math.sin(t * vitesse * math.tau - index * 0.9) * (3.0 + 3.0 * index) * force
-        scale = (gonflee, gonflee, gonflee) if index == 0 else (1.0, 1.0, 1.0)
-        pose.mettre("Queue%d" % (index + 1), q=rz(wave) @ (rx(levee * 0.5) if index == 0 else Quaternion()), s=scale)
+def queue(pose, t, base, bout, forme=1.0, crochet=0.0, ondule=0.0, cote=0.0, vitesse=1.0, gonflee=1.0):
+    """0.0.9.18 (#355) : la queue, comme un vrai chat. Angles en degrés au-dessus de l'horizontale, vers l'arrière, comptés
+    dans le monde (le roulis, le lacet et le tangage du corps sont annulés à la base) : 0 couchée derrière, 90 dressée,
+    plus de 90 : le bout revient vers la tête. Du premier morceau (base) au dernier (bout), l'angle change vite au début
+    si forme > 1 (elle descend vers le sol puis s'y pose), régulièrement si forme = 1 ; crochet : le bout se recourbe
+    encore (en point d'interrogation). ondule : vague de haut en bas qui part de la base (degrés, plus forte vers le
+    bout) ; cote : petit balancement de côté, seulement des trois derniers morceaux ; vitesse : tours par seconde (un
+    nombre entier de tours par animation) ; gonflee : plus épaisse (pas plus longue)."""
+    segments = QUEUE_BOULES - 1
+    corps = pose.monde()["Corps"].to_3x3().normalized().to_quaternion()
+    previous = QUEUE_REPOS
+    wave = t * vitesse * math.tau
+    for index, name in enumerate(QUEUE_OS):
+        u = index / (segments - 1)
+        if index < segments:
+            angle = base + (bout - base) * (1.0 - (1.0 - u) ** forme)
+            angle += crochet * max(0.0, (u - 0.5) / 0.5) ** 2
+            angle += ondule * math.sin(wave - index * 0.7) * (0.3 + 0.7 * u)
+            pitch = angle - previous
+            previous = angle
+        else:
+            pitch = 0.0
+        sway = cote * math.sin(wave - index * 0.8) if segments - 3 <= index < segments else 0.0
+        turn = rx(pitch) @ Quaternion(QUEUE_COTE, math.radians(sway))
+        if index == 0:
+            pose.mettre(name, q=corps.inverted() @ turn, s=(gonflee, gonflee, gonflee))
+        else:
+            # Gonflée : la base grossit tout ; chaque os revient d'autant vers le précédent (la queue ne s'allonge pas).
+            shift = (QUEUE_POINTS[index] - QUEUE_POINTS[index - 1]) * (1.0 / gonflee - 1.0)
+            pose.mettre(name, t=tuple(shift), q=turn)
 
 
 def sans_crocs(pose):
@@ -335,7 +418,7 @@ def pose_couche(t, _):
     pose.mettre("Oreille.G", q=rx(-18.0 * twitch) @ ry(10.0 * twitch))
     blink = paliers(t, [(0.0, 1.0), (4.4, 1.0), (4.52, 0.1), (4.7, 0.1), (4.85, 1.0)], 6.0)
     yeux(pose, blink)
-    queue(pose, t, vitesse=1.0 / 3.0, force=0.8)
+    queue(pose, t, base=-55.0, bout=30.0, forme=2.2, ondule=4.0, cote=2.0, vitesse=1.0 / 3.0)
     return pose
 
 
@@ -351,7 +434,7 @@ def pose_assis(t, _):
     oreilles(pose, arriere=-8.0, dehors=-4.0)
     blink = paliers(t, [(0.0, 1.0), (2.9, 1.0), (3.0, 0.1), (3.08, 0.1), (3.2, 1.0)], 4.0)
     yeux(pose, blink)
-    queue(pose, t, vitesse=0.5, force=1.2)
+    queue(pose, t, base=-50.0, bout=40.0, forme=2.0, ondule=5.0, cote=2.0, vitesse=0.5)
     return pose
 
 
@@ -379,7 +462,7 @@ def pose_marche(t, _):
         pose.mettre(name, t=(0.0, step, lift))
     oreilles(pose, arriere=-4.0)
     yeux(pose, 1.0)
-    queue(pose, t, vitesse=2.0, force=1.0, levee=10.0)
+    queue(pose, t, base=30.0, bout=75.0, crochet=12.0, ondule=4.0, cote=1.5, vitesse=2.0)
     return pose
 
 
@@ -405,7 +488,7 @@ def pose_trot(t, _):
         pose.mettre("PatteAr." + side, t=(0.0, 0.05 * stretch, 0.0))
     oreilles(pose, arriere=12.0 * stretch)
     yeux(pose, 1.0)
-    queue(pose, t, vitesse=1.0 / period, force=1.5, levee=15.0)
+    queue(pose, t, base=20.0, bout=60.0, crochet=8.0, ondule=6.0, cote=1.0, vitesse=1.0 / period)
     return pose
 
 
@@ -419,7 +502,7 @@ def pose_mange(t, _):
     pose.mettre("Tete", t=(0.0, -0.025 * dip, -0.03 * dip), q=rx(14.0 * dip + 3.0 * chew))
     oreilles(pose, arriere=6.0, dehors=8.0)
     yeux(pose, 0.45)
-    queue(pose, t, vitesse=0.8, force=1.0)
+    queue(pose, t, base=-55.0, bout=30.0, forme=2.2, ondule=4.0, cote=2.0, vitesse=0.8)
     return pose
 
 
@@ -432,8 +515,7 @@ def pose_dort(t, _):
     pose.mettre("Tete", t=(0.0, 0.0, -0.02), q=ry(9.0) @ rx(4.0 + 1.5 * math.sin(t / 2.5 * math.tau)))
     oreilles(pose, arriere=10.0, dehors=14.0, bas=0.01)
     yeux(pose, 0.1)
-    for index in range(4):
-        pose.mettre("Queue%d" % (index + 1), q=rz(-4.0))
+    queue(pose, t, base=-52.0, bout=5.0, forme=3.0)
     return pose
 
 
@@ -448,7 +530,7 @@ def pose_frotte(t, _):
     pose.mettre("Tete", t=(0.0, -0.01, 0.01), q=rz(16.0 * side) @ ry(12.0 * side) @ rx(-4.0))
     oreilles(pose, arriere=14.0, dehors=10.0)
     yeux(pose, 0.1)
-    queue(pose, t, vitesse=1.0, force=1.6, levee=25.0)
+    queue(pose, t, base=65.0, bout=95.0, crochet=8.0, ondule=3.0, cote=1.5, vitesse=1.0)
     return pose
 
 
@@ -463,7 +545,7 @@ def pose_sursaut(t, _):
     pose.mettre("Tete", t=(0.0, 0.0, 0.02))
     oreilles(pose, arriere=35.0, dehors=20.0)
     yeux(pose, 1.15)
-    queue(pose, t, vitesse=3.0, force=0.6, gonflee=1.25, levee=30.0)
+    queue(pose, t, base=55.0, bout=85.0, ondule=3.0, vitesse=2.5, gonflee=1.25)
     return pose
 
 
@@ -479,7 +561,7 @@ def pose_feule(t, _):
     oreilles(pose, arriere=32.0, dehors=42.0)
     yeux(pose, 0.55)
     pose.mettre("Crocs", s=(1.0, 1.0, 1.0 + 0.15 * pulse))
-    queue(pose, t, vitesse=2.5, force=0.5, gonflee=1.25, levee=30.0)
+    queue(pose, t, base=72.0, bout=95.0, ondule=2.0, vitesse=2.0, gonflee=1.25)
     return pose
 
 
@@ -507,7 +589,7 @@ def pose_caresse_1(t, _):
     for name, phase in (("PatteAv.G", 0.0), ("PatteAv.D", 0.5)):
         lift = max(0.0, math.sin((u + phase) * math.tau)) * 0.018
         pose.mettre(name, t=(0.0, 0.0, lift))
-    queue(pose, t, vitesse=1.0 / 0.8, force=1.4, levee=35.0)
+    queue(pose, t, base=55.0, bout=95.0, crochet=10.0, ondule=5.0, cote=2.0, vitesse=1.0 / 0.8)
     return pose
 
 
@@ -524,7 +606,7 @@ def pose_caresse_2(t, _):
         pose.mettre("PatteAr." + side, t=(0.0, 0.03 * reach, 0.0))
     yawn = paliers(t, [(0.0, 0.0), (0.9, 0.0), (1.1, 1.0), (1.6, 1.0), (1.8, 0.0)], 3.0)
     pose.mettre("Crocs", s=(1.0, 1.0, 0.01 + 0.99 * yawn))
-    queue(pose, t, vitesse=0.6, force=0.8, levee=40.0 * reach)
+    queue(pose, t, base=-40.0 + 95.0 * reach, bout=35.0 + 60.0 * reach, forme=1.6 - 0.6 * reach, ondule=3.0, cote=1.0, vitesse=2.0 / 3.0)
     return pose
 
 
@@ -542,7 +624,8 @@ def pose_caresse_3(t, _):
     for name, phase in (("PatteAv.G", 0.0), ("PatteAv.D", 0.3), ("PatteAr.G", 0.55), ("PatteAr.D", 0.8)):
         kick = math.sin((t / 0.7 + phase) * math.tau) * roll
         pose.mettre(name, t=(0.0, 0.02 * kick, 0.03 * roll + 0.012 * kick))
-    queue(pose, t, vitesse=1.2, force=1.6)
+    # Sur le côté, la base de la queue est plus haute : elle retombe vers le sol.
+    queue(pose, t, base=-40.0 - 30.0 * roll, bout=20.0 - 20.0 * roll, forme=2.0 - 0.5 * roll, ondule=4.0, cote=1.5, vitesse=1.0)
     return pose
 
 
@@ -564,7 +647,7 @@ def pose_joue(t, _):
     pose.mettre("PatteAv.D", t=(0.04 * swipe, -0.09 * swipe, 0.16 * swipe), q=rx(-35.0 * swipe))
     oreilles(pose, arriere=-12.0, dehors=-6.0)
     yeux(pose, 1.15)
-    queue(pose, t, vitesse=3.0, force=1.6, levee=20.0)
+    queue(pose, t, base=-45.0, bout=15.0, forme=1.8, ondule=6.0, cote=2.0, vitesse=3.0)
     return pose
 
 
@@ -581,7 +664,7 @@ def pose_celeste(t, _):
     pose.mettre("PatteAv.D", t=(0.0, -0.02, 0.12 + 0.16 * raise_))
     oreilles(pose, arriere=-10.0, dehors=-6.0)
     yeux(pose, 0.8)
-    queue(pose, t, vitesse=0.4, force=1.0, levee=20.0)
+    queue(pose, t, base=55.0, bout=85.0, crochet=5.0, ondule=3.0, cote=1.0, vitesse=0.4)
     return pose
 
 
@@ -726,6 +809,36 @@ def verifier(rig, body, rest_points, groups_of):
         raise SystemExit("brioche.py : les poses de Blender ne suivent pas le calcul")
 
 
+def verifier_queue():
+    """0.0.9.18 (#355) : à chaque image de chaque animation, la queue : écart de côté de chaque boule par rapport à la
+    base (QUEUE_COTE_MAX au plus), boules au-dessus du sol (QUEUE_SOL_MIN), boules 3 à 9 hors du corps. Arrête tout sinon."""
+    problems = []
+    for name, seconds, func in ANIMATIONS:
+        side = 0.0
+        ground = 1.0
+        inside = 1e9
+        top = 0.0
+        for frame in range(int(round(seconds * FPS))):
+            monde = func(frame / FPS, None).monde()
+            body = monde["Corps"].inverted()
+            base = monde[QUEUE_OS[0]] @ QUEUE_POINTS[0]
+            for index, bone in enumerate(QUEUE_OS):
+                matrix = monde[bone]
+                at = matrix @ QUEUE_POINTS[index]
+                radius = QUEUE_RAYONS[index] * matrix.to_3x3().col[1].length
+                side = max(side, abs(at.x - base.x))
+                ground = min(ground, at.z - radius)
+                top = max(top, at.z + radius)
+                if index >= 2:
+                    local = body @ at - CORPS_CENTRE
+                    inside = min(inside, sum((local[k] / CORPS_DEMI[k]) ** 2 for k in range(3)))
+        print("QUEUE %-9s côté %.1f cm, sol %+.1f cm, corps %.2f, haut %.2f m" % (name, side * 100.0, ground * 100.0, inside, top))
+        if side > QUEUE_COTE_MAX or ground < QUEUE_SOL_MIN or inside < 1.0:
+            problems.append(name)
+    if problems:
+        raise SystemExit("brioche.py : la queue va de côté, dans le sol ou dans le corps : %s" % ", ".join(problems))
+
+
 # --- Modèle lointain : deux poses figées, allégées -------------------------------------------------------------------
 
 def pose_figee(name, rig, body, action, frame, collection, ratio):
@@ -762,8 +875,8 @@ def apercus(rig, objects, folder):
     scene.collection.objects.link(camera)
     scene.camera = camera
     camera.data.type = "ORTHO"
-    camera.data.ortho_scale = 1.45
-    target = Vector((0.06, 0.08, 0.3))
+    camera.data.ortho_scale = 1.75
+    target = Vector((0.03, 0.22, 0.34))
     for obj in bpy.data.objects:
         if obj.type == "MESH" and obj not in objects:
             obj.hide_render = True
@@ -775,7 +888,8 @@ def apercus(rig, objects, folder):
         action = bpy.data.actions[name]
         jouer(rig, action)
         tiles = []
-        for view, (azimut, hauteur) in enumerate(((30.0, 14.0), (95.0, 6.0))):
+        # 0.0.9.18 (#355) : aussi vu de derrière et de dessus (la queue ne doit pas aller de côté).
+        for view, (azimut, hauteur) in enumerate(((30.0, 14.0), (95.0, 6.0), (180.0, 8.0), (180.0, 70.0))):
             a, e = math.radians(azimut), math.radians(hauteur)
             direction = Vector((math.sin(a) * math.cos(e), -math.cos(a) * math.cos(e), math.sin(e)))
             camera.location = target + direction * 3.0
@@ -817,22 +931,22 @@ def executer():
     garder_faces(body, lambda m: m not in COURONNE)
     fangs = ajouter_crocs(body)
     staff = baton(scene)
-    # Os de chaque sommet, d'après son morceau.
+    # Os de chaque sommet, d'après son morceau ; la queue à part (refaite, 0.0.9.18).
     groups = {name: [] for name in NOMS}
+    tail = []
     for indices, mats, centre, size in morceaux(body.data):
         if set(indices) <= set(fangs):
             groups["Crocs"].extend(indices)
             continue
         bone = os_du_morceau(mats, centre, size, len(indices))
-        if bone == "queue":
-            bone = os_de_queue(centre)
         if os.environ.get("ORBMEKA_DETAIL"):
             print("PIECE %-10s %4d %s c=(%.3f %.3f %.3f) s=(%.3f %.3f %.3f)" % (bone, len(indices), sorted(mats), *centre, *size))
+        if bone == "queue":
+            tail.append((indices, len(indices), centre))
+            continue
         groups[bone].extend(indices)
-    # 0.0.9.17 (#355) : la queue derrière, un peu levée (sommets des os Queue1 à Queue4).
-    for name in ("Queue1", "Queue2", "Queue3", "Queue4"):
-        for index in groups[name]:
-            body.data.vertices[index].co = queue_redressee(body.data.vertices[index].co)
+    for bone, indices in ranger_queue(body.data, tail).items():
+        groups[bone].extend(indices)
     counted = sum(len(v) for v in groups.values())
     print("MORCEAUX : %d sommets répartis sur %d (%s)" % (counted, len(body.data.vertices),
                                                        ", ".join("%s %d" % (k, len(v)) for k, v in groups.items() if v)))
@@ -851,6 +965,7 @@ def executer():
     rest = np.empty(len(body.data.vertices) * 3)
     body.data.vertices.foreach_get("co", rest)
     verifier(rig, body, rest.reshape(-1, 3), groups)
+    verifier_queue()
     triangles = sum(len(p.vertices) - 2 for p in body.data.polygons)
     print("MODELE : Brioche %d triangles, couronne %d triangles, %d os, %d animations"
           % (triangles, sum(len(p.vertices) - 2 for p in crown.data.polygons), len(NOMS), len(actions)))

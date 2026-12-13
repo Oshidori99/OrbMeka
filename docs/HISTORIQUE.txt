@@ -3,6 +3,9 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Animaux » (0.0.9) ===
 
+0.0.9.18 — Brioche : la queue refaite, comme un vrai chat : au milieu, derrière, couchée au repos, levée et courbée quand il marche, dressée quand il est content ou fâché ; jamais de côté
+  #355 ; Blender : 9 boules remises en ligne (un os chacune), angles comptés dans le monde ; contrôle à chaque image (1 cm de côté au plus) ; aussi Brioche céleste, Brioche lointain, portrait.
+
 0.0.9.17 — Brioche : la queue derrière, un peu levée (elle était couchée sur le côté) ; son portrait sans le bâton céleste
   #355 ; Blender (sources_blender/animaux/brioche.py) : queue tournée autour de sa base, posée au bas du dos ; aussi Brioche céleste et le Brioche lointain.
 
