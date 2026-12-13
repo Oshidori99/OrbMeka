@@ -1,6 +1,30 @@
-# OrbMeka™ — prototype 0.0.9.19
+# OrbMeka™ — prototype 0.0.9.20
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
+
+## 0.0.9.20 — Plus rapide (optimisation, 1re partie) ; Ronronnelle et « Casser / Arracher »
+Publiée. #327 (1re partie : D1, S5, S8, P2, F7, D3, mesures avec les animaux), #362 (Ronronnelle), #363 (Casser / Arracher).
+- **Mesures avec les animaux** (docs/mesures/0.0.9.20_*) : Radeon 610M en Équilibré, comparée au bilan de 0.0.8.99 : en
+  jeu 21,7 ips (21,7 avant les animaux), en marchant 28,3 (28,6) : les animaux ne coûtent presque rien (1 à 1,3 ms de
+  scripts). Carte rapide : RTX 4070, 60 ips en jeu, en marchant et près des animaux (premier menu 1,52 s). Une image de 250 ms à la 1re ouverture d'un monde (120 ms en 0.0.9.2) : déjà
+  là en 0.0.9.19, à regarder en 0.0.9.21.
+- **Démarrage (D1)** : le code du monde (1,4 s) est lu en arrière-plan après les premières images de l'accueil ;
+  première image 2,85 → 1,51 s sur la Radeon ; la mise en forme des menus faite une fois (deux avant).
+- **Fabrication et pause (S5)** : le fond flou fait dans la carte graphique (plus de relecture de l'écran) : ouvrir la
+  fabrication, image la plus longue 116 → 50 à 70 ms ; même flou (captures comparées).
+- **Sauvegarde automatique (S8)** : 12 → 4 ms. **Carte (F7)** : envoyée seulement si elle change (13 → 4 ms au plus).
+  **Joueur à l'arrêt (P2)** : ses squelettes une fois sur deux (même mouvement).
+- **Accueil figé (D3)**, en qualité Performance (et Ultra performance) et sur le Web seulement : le petit monde
+  derrière les menus est dessiné une fois, puis seule l'interface se redessine (Radeon, Performance : accueil au calme 30 à 40 ips → plus de 500 sans limite, la carte graphique ne fait presque plus rien). Ailleurs, il reste vivant.
+- **Ronronnelle (#362)** : en main, Brioche visible tout près mais pas à portée : elle ne se plante plus ; un mot à la
+  place (« Brioche a peur : accroupi, doucement, ou J pour la poser par terre »). Loin de lui : elle se plante.
+- **« Casser / Arracher » (#363)** : jamais un coup sur un animal (mains nues ou arme) ; le clic arrache l'herbe ou la
+  plante du sol visé, même sous lui. Carnet : une ligne.
+- Tests réussis (PC, sans fenêtre) : optimisation, menu, menu_style, appearance, pause, pause_settings, crafting,
+  carte, web_speed, web_save, world_save, catalog_restart, custom_world_menu, menu_sounds, prototype, fly,
+  action_menu, brioche, armes, carnet, animaux ; captures (flou, accueil vivant et figé).
+- À tester en jouant : le lancement du jeu (menu plus tôt) ; O + F et Échap (fond flou) ; qualité Performance à
+  l'accueil ; la Ronronnelle près de Brioche qui s'éloigne ; mode « Casser / Arracher » sur un animal dans l'herbe.
 
 ## 0.0.9.19 — Animaux qu'on voit, qu'on entend, et leur fiche
 Publiée. #351 (écureuils, pics, oiseaux, grillons), #354 (fiche d'un animal), #360 (Créatif : animaux comme des objets),

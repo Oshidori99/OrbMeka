@@ -606,8 +606,11 @@ func _break_once() -> bool:
 		return false
 	# 0.0.9.5 (combat) : un animal visé à portée : le coup est pour lui (à mains nues aussi), au moment de l'impact du
 	# geste ; il ne creuse ni ne casse rien d'autre.
-	var at_animal: bool = is_instance_valid(world) and world.has_method("animal_in_reach") and world.animal_in_reach()
-	if armed() or at_animal:
+	# 0.0.9.20 (#363, demande de l'utilisateur) : en mode « Casser / Arracher » (B + T, 4e case), jamais un coup sur un animal,
+	# ni à mains nues ni avec une arme : le clic fait l'action du mode sur le sol visé (le rayon passe à travers l'animal).
+	var gentle := left_mode == GENTLE_MODE
+	var at_animal: bool = not gentle and is_instance_valid(world) and world.has_method("animal_in_reach") and world.animal_in_reach()
+	if (armed() and not gentle) or at_animal:
 		var now := Time.get_ticks_msec() / 1000.0
 		if now < _weapon_ready_at:
 			return false
@@ -626,6 +629,8 @@ func _break_once() -> bool:
 		hand_view.strike(strike_clip(), actions.break_interval)
 	return world.break_target(get_target())
 
+# 0.0.9.20 (#363) : le mode « Casser / Arracher » (action_menu.gd, 4e case du clic gauche).
+const GENTLE_MODE := 3
 const Animations = preload("res://scripts/character_animations.gd")
 # Un coup d'arme suivant part quand le précédent est presque fini (part de sa durée).
 const WEAPON_REPEAT := 0.92
@@ -812,6 +817,15 @@ var _both_items := false
 # gestes et tient les objets. Le corps coupé au cou (body, première personne) marche seulement.
 func _update_rigs(delta: float) -> void:
 	var speed := Vector2(velocity.x, velocity.z).length() if not flying else 0.0
+	# 0.0.9.20 (#327, P2) : à l'arrêt et au calme (seule la respiration bouge) : une mise à jour sur deux, avec le temps des
+	# deux pas (le même mouvement, deux fois moins de calcul pour les deux squelettes).
+	_rig_wait += delta
+	if speed < 0.05 and not _rig_skipped and (body_rig == null or body_rig.quiet()) and (shadow_rig == null or shadow_rig.quiet()) and not (is_instance_valid(hand_view) and hand_view.eating):
+		_rig_skipped = true
+		return
+	_rig_skipped = false
+	delta = _rig_wait
+	_rig_wait = 0.0
 	# 0.0.8.59 (lot X2) : courir, se baisser (aussi les jambes du corps de la première personne) ; la fabrication (O + F)
 	# ouverte : le geste de son action.
 	for rig: RefCounted in [body_rig, shadow_rig]:
@@ -839,6 +853,9 @@ func _update_rigs(delta: float) -> void:
 			stepped.emit(running)
 	# 0.0.8.58 : la place du corps suit la hauteur des yeux (se baisser, réglage) et le champ de vision.
 	_place_first_person_body()
+
+var _rig_wait := 0.0
+var _rig_skipped := false
 
 # 0.0.8.59 : enjamber : une jambe puis l'autre, d'une fois à la suivante.
 var _step_side := "D"

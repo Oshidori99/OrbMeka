@@ -10,6 +10,7 @@ const SmoothTerrain = preload("res://scripts/smooth_terrain.gd")
 const TerrainWorkers = preload("res://scripts/terrain_workers.gd")
 const WorldScript = preload("res://scripts/world.gd")
 const Diagnostic = preload("res://scripts/diagnostic.gd")
+const FrozenShot = preload("res://scripts/frozen_shot.gd")
 var checks := 0
 var failures := 0
 
@@ -119,6 +120,32 @@ func _run() -> void:
 	check(app.settings.values.quality == "performance" and app.settings.values.shadow_size == "1024" and not paused and not hint.visible and WorldScript.shadow_atlas == 1024, "« Passer en Performance »: quality and shadow map 1024 applied, game resumed")
 	check(not hint.decide(10.0) and Settings.new(fixture).quality_hint_done, "never twice (also after a restart)")
 	app.return_to_worlds()
+	# 0.0.9.20 (#327, D3) : de retour à l'accueil en qualité Performance : l'image figée, la 3D et la vitrine arrêtées ;
+	# en Équilibré : de nouveau vivante.
+	app.showcase.finish_building()
+	for wait in range(app.HOME_FREEZE_WAIT + 3):
+		await process_frame
+	check(is_instance_valid(app.home_frozen) and app.home_frozen.texture is ViewportTexture and app.get_viewport().disable_3d and app.showcase.process_mode == Node.PROCESS_MODE_DISABLED, "D3: home in Performance: a frozen picture, 3D stopped")
+	app.settings.values.quality = "balanced"
+	await process_frame
+	check(app.home_frozen == null and not app.get_viewport().disable_3d and app.showcase.process_mode == Node.PROCESS_MODE_INHERIT, "D3: in Balanced: the live showcase again")
+	# 0.0.9.20 (#327, S5) : la photo floutée de la fabrication et de la pause, faite dans la carte graphique.
+	var blurred: Texture2D = FrozenShot.take(root, root.get_texture(), 8)
+	check(blurred is ViewportTexture and (blurred.get_meta("vue") as SubViewport).size == Vector2i(160, 90) and (blurred.get_meta("vue") as SubViewport).render_target_update_mode == SubViewport.UPDATE_ONCE, "S5: the blurred picture: an eighth of the screen, drawn once, never read back")
+	FrozenShot.drop(blurred)
+	check(not FileAccess.get_file_as_string("res://scripts/crafting_ui.gd").contains("get_image()") and not FileAccess.get_file_as_string("res://scripts/app.gd").contains("get_image()"), "S5: crafting and pause never read the screen back")
+	# 0.0.9.20 (#327, D1) : le premier menu n'attend plus le code du monde (lu en arrière-plan).
+	var early := true
+	for path in ["res://scripts/app_base.gd", "res://scripts/app.gd", "res://scripts/app_settings.gd", "res://scripts/app_controls.gd", "res://scripts/app_launcher.gd", "res://scripts/menu_showcase.gd"]:
+		var source := FileAccess.get_file_as_string(path)
+		if source.contains("preload(\"res://scenes/world.tscn\")") or source.contains("preload(\"res://scripts/world.gd\")"):
+			early = false
+	check(early and WorldScript.base_side() == Generation.half_zones() * 16 and WorldScript.sand_area() == roundi(PI * 2.6 * 2.6) and WorldScript.MAX_BUILD_HEIGHT == 25, "D1: no menu script preloads the world (world_basics.gd answers for it, same values)")
+	# 0.0.9.20 (#327, P2) : un squelette au calme (respiration seule) : mis à jour une fois sur deux par le joueur.
+	var rig: RefCounted = load("res://scripts/character_rig.gd").new()
+	var calm: bool = rig.quiet()
+	rig.gesture = "prendre"
+	check(calm and not rig.quiet(), "P2: a rig at rest is « quiet », not during a gesture")
 	for path in [fixture, fixture + ".worlds", old_fixture]:
 		if FileAccess.file_exists(path):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))

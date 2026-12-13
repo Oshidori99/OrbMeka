@@ -10,6 +10,7 @@ signal closed
 const Rules = preload("res://scripts/crafting_rules.gd")
 const Inventory = preload("res://scripts/inventory.gd")
 const FirstPersonHand = preload("res://scripts/first_person_hand.gd")
+const FrozenShot = preload("res://scripts/frozen_shot.gd")
 const Fire = preload("res://scripts/fire.gd")
 const StoneHeads = preload("res://scripts/stone_heads.gd")
 const ProgressRing = preload("res://scripts/progress_ring.gd")
@@ -291,9 +292,9 @@ func open() -> void:
 		await get_tree().process_frame
 		if not visible:
 			return
-	var shot: Image = get_viewport().get_texture().get_image() if get_viewport().get_texture() != null else null
-	if shot != null and not shot.is_empty():
-		background.texture = ImageTexture.create_from_image(soft_blur(shot))
+	# 0.0.9.20 (#327, S5) : la photo floutée faite dans la carte graphique (frozen_shot.gd), plus relue par le processeur.
+	FrozenShot.drop(background.texture)
+	background.texture = FrozenShot.take(self, get_viewport().get_texture(), 8)
 	get_viewport().disable_3d = true
 	root.visible = true
 	choose_action(action if not action.is_empty() else "tresser")
@@ -324,6 +325,7 @@ func prewarm(on: bool) -> void:
 func close() -> void:
 	visible = false
 	get_viewport().disable_3d = false
+	FrozenShot.drop(background.texture)
 	background.texture = null
 	holding = false
 	hold_time = 0.0

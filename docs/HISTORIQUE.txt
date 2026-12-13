@@ -3,6 +3,8 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Animaux » (0.0.9) ===
 
+0.0.9.20 — Plus rapide : premier menu plus tôt (1,5 s au lieu de 2,9 s), fabrication et pause sans à-coup, sauvegarde automatique plus légère, accueil figé en Performance et sur le Web ; la Ronronnelle ne se plante plus près de Brioche ; « Casser / Arracher » ne frappe jamais un animal
+
 0.0.9.19 — Animaux : la fiche d'un animal (O + A : confiance et pourquoi, vie, ce qu'il aime, où il vit), les écureuils qui grimpent aux troncs, oiseaux et grillons qu'on entend ; Créatif : les animaux comme des objets ; la loupe dit où trouver ; une vraie couronne pour Brioche céleste
 
 0.0.9.18 — Brioche : la queue refaite, comme un vrai chat : au milieu, derrière, couchée au repos, levée et courbée quand il marche, dressée quand il est content ou fâché ; jamais de côté

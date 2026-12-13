@@ -322,6 +322,11 @@ static func _envelope(u: float) -> float:
 
 # Une image : speed : vitesse de marche (m/s, 0 à l'arrêt) ; gestures : objets tenus, gestes et fabrication (sinon :
 # debout, marche, course, se baisser et enjamber seulement, par exemple pour la vitrine).
+# 0.0.9.20 (#327, P2) : rien ne bouge que la respiration (ni marche, ni pas, ni coup, ni geste, ni repas, ni fabrication) :
+# player.gd ne le met à jour qu'une fois sur deux (le temps passé est gardé : même mouvement, 30 fois par seconde).
+func quiet() -> bool:
+	return _walk <= 0.0 and _step_time < 0.0 and gesture == "" and strike_weight <= 0.001 and _eat <= 0.0 and _craft <= 0.0 and crafting == "" and (_crouch <= 0.0 or _crouch >= 1.0)
+
 func update(delta: float, speed: float, gestures: bool = true) -> void:
 	if skeleton == null:
 		return

@@ -28,7 +28,7 @@ const MAX_BLOCKS := 1200
 # 0.0.6 : monde de 64 × 64 zones de 8 m (512 m, génération version 15) ; 48 × 48 pour les mondes d'avant (384 m ; 20 × 20 en 0.0.5.18, 16 × 16 avant).
 # (Préparation des niveaux de détail, #128 : on ne charge que les zones autour du joueur.)
 var base_size := Vector3(384, 1, 384)
-const MAX_BUILD_HEIGHT := 25
+const MAX_BUILD_HEIGHT := 25 # (aussi dans world_basics.gd, pour l'accueil)
 # Construction permise jusqu'à 3 m du bord de la base (−253 à 253, ou −189 à 189 pour les mondes d'avant).
 var build_limit := 189
 
@@ -508,24 +508,20 @@ func _setup_inputs() -> void:
 # soleil × 0,75 (avant 0,48), lumière ambiante × 0,6 (avant 0,38).
 # 0.0.5.30 : PC et Web rapprochés, herbe entre les deux aspects d'avant : même tonemap filmique, lumière propre à chacun,
 # saturation 0,8 sur le Web (mesuré sur captures : herbe proche #6d8452 PC, #4a682f Web ; avant #97b06b et #344f21).
-const COMPAT_SUN := 0.65
-const PC_SUN := 0.42
-const COMPAT_AMBIENT := 1.3
-const PC_AMBIENT := 0.42
+# 0.0.9.20 (#327, D1) : la lumière, la carte des ombres et les tailles du monde sont dans world_basics.gd (lu au démarrage
+# sans tout le code du monde) ; mêmes noms ici.
+const WorldBasics = preload("res://scripts/world_basics.gd")
+const COMPAT_SUN := WorldBasics.COMPAT_SUN
+const PC_SUN := WorldBasics.PC_SUN
+const COMPAT_AMBIENT := WorldBasics.COMPAT_AMBIENT
+const PC_AMBIENT := WorldBasics.PC_AMBIENT
 const COMPAT_NIGHT_BOOST := 3.0
 
 static func apply_compat_light(environment: Environment, sun: DirectionalLight3D) -> void:
-	if not is_compat():
-		sun.light_energy *= PC_SUN
-		environment.ambient_light_energy *= PC_AMBIENT
-		return
-	sun.light_energy *= COMPAT_SUN
-	environment.ambient_light_energy *= COMPAT_AMBIENT
-	environment.adjustment_enabled = true
-	environment.adjustment_saturation = 0.68
+	WorldBasics.apply_compat_light(environment, sun)
 
 static func is_compat() -> bool:
-	return RenderingServer.get_current_rendering_method() == "gl_compatibility"
+	return WorldBasics.is_compat()
 
 var environment: Environment
 # 0.0.8.27 (#160) : jour et nuit (day_night.gd) : l'heure (minutes, 0 à 1440 ; 6 h 30 dans un nouveau monde depuis 0.0.9.6.3), sauvegardée
@@ -875,26 +871,19 @@ var sun_light: DirectionalLight3D
 # réglage Paramètres → Vidéo « Taille de la carte des ombres » (512 à 8192 ; Performance 1024, Équilibré 2048, Beauté 4096),
 # appliquée pour tout le jeu par app_base.apply_appearance. Le Web : 4096 au plus (8192 y est très lourd, et certaines
 # cartes le refusent). Mesuré sur une Radeon 610M (PC bon marché) : 2048 au lieu de 4096 = 12 à 23 ms de moins par image.
-const SHADOW_ATLAS_SIZES := [512, 1024, 2048, 4096, 8192]
-const SHADOW_ATLAS_WEB_MAX := 4096
-static var shadow_atlas := 0
+const SHADOW_ATLAS_SIZES := WorldBasics.SHADOW_ATLAS_SIZES
+const SHADOW_ATLAS_WEB_MAX := WorldBasics.SHADOW_ATLAS_WEB_MAX
+static var shadow_atlas: int:
+	get:
+		return WorldBasics.shadow_atlas
 
 static func shadow_atlas_size(size: int) -> int:
-	var chosen: int = size if size in SHADOW_ATLAS_SIZES else 2048
-	return mini(chosen, SHADOW_ATLAS_WEB_MAX) if OS.has_feature("web") else chosen
+	return WorldBasics.shadow_atlas_size(size)
 
 static func apply_shadow_atlas(size: int) -> void:
-	shadow_atlas = shadow_atlas_size(size)
-	if DisplayServer.get_name() == "headless":
-		return
-	RenderingServer.directional_shadow_atlas_set_size(shadow_atlas, ProjectSettings.get_setting("rendering/lights_and_shadows/directional_shadow/16_bits", true))
-	# 0.0.8.51 (lot Ombres) : carte des ombres des feux et des torches : de la même taille, 2048 au moins (la torche tenue
-	# couvre presque tout l'écran : en 1024, son ombre était trop floue), 4096 au plus.
-	var tree := Engine.get_main_loop() as SceneTree
-	if tree != null and tree.root != null:
-		tree.root.positional_shadow_atlas_size = clampi(shadow_atlas, POSITIONAL_ATLAS_MIN, 4096)
+	WorldBasics.apply_shadow_atlas(size)
 
-const POSITIONAL_ATLAS_MIN := 2048
+const POSITIONAL_ATLAS_MIN := WorldBasics.POSITIONAL_ATLAS_MIN
 
 func set_shadows(quality: String) -> void:
 	shadow_quality = quality if SHADOW_DISTANCES.has(quality) or quality == "off" else "medium"
@@ -7411,34 +7400,32 @@ func player_coordinates() -> Vector3i:
 
 # Bornes des cases (min, max) d'une étendue centrée sur 0, ex. base de 160 : −80 à 79.
 static func cell_range(size: int) -> Vector2i:
-	var low := -floori(size / 2.0)
-	return Vector2i(low, low + size - 1)
+	return WorldBasics.cell_range(size)
 
 # Textes communs (0.0.3.22) : mêmes repères que les coordonnées affichées, pour Comment jouer,
 # Informations du monde (F3) et Accueil → Informations.
-const COORDINATES_NOTE := "Coordonnées en blocs (1 bloc = 1 m) : X largeur, Y hauteur des pieds (Y 0 sur le sol plat), Z longueur."
+const COORDINATES_NOTE := WorldBasics.COORDINATES_NOTE
 
 static func base_side(half_zones: int = Generation.half_zones()) -> int:
-	return half_zones * 16
+	return WorldBasics.base_side(half_zones)
 
 static func base_range_text(half_zones: int = Generation.half_zones()) -> String:
-	var base := cell_range(base_side(half_zones))
-	return "X et Z de %d à %d" % [base.x, base.y]
+	return WorldBasics.base_range_text(half_zones)
 
 static func generation_range_text() -> String:
 	return "X et Z de %d à %d" % [TerrainGenerator.MIN_CELL, TerrainGenerator.MAX_CELL]
 
 static func build_range_text(half_zones: int = Generation.half_zones()) -> String:
-	return "X et Z de %d à %d" % [3 - base_side(half_zones) / 2, base_side(half_zones) / 2 - 3]
+	return WorldBasics.build_range_text(half_zones)
 
 # 0.0.5.5 : monde tout plat, sans bloc au départ (demande de l'utilisateur, le terrain deviendra lisse) ;
 # une plage de sable plate d'environ 21 m², au niveau de l'herbe, à une dizaine de mètres de l'apparition.
 # Peinte par la matière du sol (terrain_surface.gdshader), bord irrégulier ; pas d'herbe dessus.
-const SAND_CENTER := Vector2(11.0, 9.0)
-const SAND_RADIUS := 2.6
+const SAND_CENTER := WorldBasics.SAND_CENTER
+const SAND_RADIUS := WorldBasics.SAND_RADIUS
 
 static func sand_area() -> int:
-	return roundi(PI * SAND_RADIUS * SAND_RADIUS)
+	return WorldBasics.sand_area()
 
 func _create_blocks() -> void:
 	pass
@@ -9587,6 +9574,14 @@ func feed_aimed_animal() -> bool:
 		if not animals.play(seen.animal, seen.family, seen.animal.position + Vector3.UP * 0.2):
 			show_choice("Brioche n'a pas envie de jouer pour l'instant.")
 		return true
+	if seen.is_empty() and PLANT_ITEMS.has(held):
+		# 0.0.9.20 (#362, signalé par l'utilisateur : « il fuit et ça fait que la planter ») : une plante qu'aime un animal
+		# visible tout près (Brioche et la Ronronnelle), mais hors de portée : elle ne se plante pas, un mot à la place.
+		var shy := liking_animal_near(held)
+		if not shy.is_empty():
+			show_choice("%s a peur : accroupi, doucement, ou J pour la poser par terre." % str(shy.family.info.name))
+			play_ui("refus")
+			return true
 	if seen.is_empty() or not Animals.likes(seen.family, held):
 		return false
 	if animals.feed(seen.animal, seen.family, held):
@@ -9594,6 +9589,23 @@ func feed_aimed_animal() -> bool:
 		inventory_unsaved = true
 		# 0.0.9.4 : le grignotement et le petit cri viennent du signal « ate » (_on_animal_ate).
 	return true
+
+# 0.0.9.20 (#362) : un animal qui aime « item », visible devant soi (dans un cône de 60° de chaque côté) et à moins de
+# LIKING_NEAR m ; {"animal", "family"} ou {}.
+const LIKING_NEAR := 8.0
+func liking_animal_near(item: String) -> Dictionary:
+	if animals == null or not is_instance_valid(player) or player.camera == null:
+		return {}
+	var eye: Vector3 = player.camera.global_position
+	var ahead: Vector3 = -player.camera.global_transform.basis.z
+	for family in animals.near:
+		if not Animals.likes(family, item):
+			continue
+		for animal in family.members:
+			var offset: Vector3 = animal.position + Vector3.UP * 0.2 - eye
+			if offset.length() < LIKING_NEAR and offset.normalized().dot(ahead) > 0.5 and float(animal.dying) <= 0.0 and not animals.inside(animal, family):
+				return {"animal": animal, "family": family}
+	return {}
 
 # Une caresse (clic droit main vide ; 0.0.9.12, Céleste : aussi un coup) : il l'accepte ou non ; Brioche : la case du
 # carnet et peut-être un cadeau. Un céleste qui ne se caresse pas (le pic, trop haut) : rien.
@@ -11231,13 +11243,15 @@ func _impact_sound(at: Vector3) -> void:
 func _save_objects() -> bool:
 	if save_folder.is_empty() or not objects_dirty:
 		return true
-	var data := objects_data.duplicate(true)
+	# 0.0.9.20 (#327, S8) : plus de copies profondes (12 à 13 ms d'un coup à chaque sauvegarde automatique) : le fichier est
+	# écrit tout de suite, rien n'est changé dans les listes du jeu ; une copie de surface suffit pour les clés ajoutées.
+	var data := objects_data.duplicate()
 	if data.is_empty():
 		data = {"format": 1}
 	data.rochers_mines = mined_rocks.keys()
-	data.rochers_entames = carved_rocks.duplicate(true)
+	data.rochers_entames = carved_rocks
 	data.cailloux_casses = broken_pebbles.keys()
-	data.fruits_cueillis = picked_fruits.duplicate(true)
+	data.fruits_cueillis = picked_fruits
 	# 0.0.7.26 (#212) : branches mortes de la graine ramassées, rejets cassés.
 	data.branches_ramassees = picked_branches.keys()
 	data.rejets_casses = broken_shoots.keys()
@@ -11245,17 +11259,17 @@ func _save_objects() -> bool:
 	data.plantes_coupees = cut_plants.keys()
 	# 0.0.8.7 : morceaux de liane pris par arbre (avant : seulement les arbres, liane entière).
 	data.erase("lianes_coupees")
-	data.lianes_recoltees = cut_vines.duplicate()
+	data.lianes_recoltees = cut_vines
 	# 0.0.8.8 : herbe arrachée (cases de 50 cm).
 	data.herbe_arrachee = pulled_grass.keys().map(func(cell): return [cell.x, cell.y])
 	# 0.0.8.15 (#239) : plantes arrachées (de la graine), plantées par le joueur, leur repousse, gazon posé.
 	data.plantes_arrachees = removed_plants.keys()
-	data.plantes_plantees = planted_plants.duplicate(true)
-	data.plantes_repousse = plant_regrow.duplicate()
+	data.plantes_plantees = planted_plants
+	data.plantes_repousse = plant_regrow
 	data.gazon_pose = turf_cells.keys().map(func(cell): return [cell.x, cell.y])
-	data.arbres_tombes = fallen_trees.duplicate(true)
+	data.arbres_tombes = fallen_trees
 	data.arbres_coupes = cut_trees.keys()
-	data.arbres_branches = tree_cuts.duplicate(true)
+	data.arbres_branches = tree_cuts
 	data.appuis = terrain.supports.keys().map(func(point: Vector3i): return [point.x, point.y, point.z])
 	# 0.0.7.3 : objets posés au sol (ground_items.gd).
 	if is_instance_valid(ground):
