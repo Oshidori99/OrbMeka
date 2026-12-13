@@ -1,6 +1,31 @@
-# OrbMeka™ — prototype 0.0.9.20
+# OrbMeka™ — prototype 0.0.9.21
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
+
+## 0.0.9.21 — Plus rapide (optimisation, 2e partie) ; fin de la série Animaux
+Publiée. #327 (2e partie : D2, F3, F9, F4, S7, F6, F8) ; milestone 0.0.9 fermée.
+- **Rouvrir un monde (D2)** : l'état de la graine préparée (montagnes, lacs, rivières, crevasses, grottes) est gardé
+  dans un cache à part (user://cache/graines/, 1,7 Mo, 4 au plus, jamais dans le dossier du monde) et relu en 0,2 s au
+  lieu de 1,3 s. Radeon : rouvrir 3,52 → 2,04 s. Il ne remplace jamais la graine : même état au bit près, ignoré s'il
+  est abîmé ou d'une autre graine (tout recalculé). Reste : l'écran de chargement s'arrête environ 0,3 s en l'écrivant
+  ou en le relisant.
+- **Création du monde** : les familles d'animaux de tout le monde sont tirées pendant l'écran de chargement, une espèce
+  par image (avant : 160 ms d'un coup) : 0,26 → 0,13 s.
+- **Fermer un monde juste ouvert** : 0,7 → 0,05 s (la préparation des sons s'arrête au son en cours).
+- **En vol** : le gel de 630 ms de la 0.0.9.20 a disparu (40 ms au plus). En marchant : image la plus longue 64 → 53 ms
+  (objets reposés 1,5 ms par image au plus, cailloux et arbres plus légers, S7).
+- **Petits calculs gardés** (F3, F4, F6, F8, F9) : arbres et rochers d'une zone, hauteurs et « zone plate » par
+  colonne, surfaces par colonne, file du lointain, formes des arbres. Gains réels dans docs/idees/optimisation.md
+  (F6 et F9 : aucun gain mesurable).
+- **Mesures** : l'outil note maintenant chaque image gelée (plus de 150 ms) et les shaders préparés pendant elle
+  (« gel_N ») ; docs/mesures/0.0.9.21_radeon-610m_pc_balanced_bilan.txt.
+- Corrigé : la barre « Trouver » est aussi chronométrée (mesure_test).
+- Tests réussis (PC, sans fenêtre) : plan_graine (nouveau), loading_screen, workers, surface_job, trees, tree_fall,
+  world_consistency, smooth_terrain, forests, carte, fly, gravite, cliff_fall, optimisation, sticks, plants,
+  loaded_edge, animaux, settings_files, security_cleanup, world_save, mesure, rock_place, breaking, detecteur, sons,
+  sons_prets, musique ; tous les tests sur GitHub ([tests]).
+- À tester en jouant : rouvrir un monde déjà ouvert (plus rapide, même monde) ; voler loin (pas d'à-coup) ; fermer
+  un monde tout de suite après l'avoir ouvert.
 
 ## 0.0.9.20 — Plus rapide (optimisation, 1re partie) ; Ronronnelle et « Casser / Arracher »
 Publiée. #327 (1re partie : D1, S5, S8, P2, F7, D3, mesures avec les animaux), #362 (Ronronnelle), #363 (Casser / Arracher).

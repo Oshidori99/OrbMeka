@@ -1210,6 +1210,10 @@ func open_world(id: String, prepared: RefCounted = null, behind_loading := false
 	catalog.set_animals(id, animal_versions)
 	active_world.animal_versions = animal_versions
 	active_world.prepared_terrain = prepared
+	if prepared != null and prepared == _families_terrain:
+		active_world.prepared_families = _families_ready
+	_families_terrain = null
+	_families_ready = {}
 	# 0.0.8.13 : fils de calcul lancés par l'écran de chargement (seulement avec la graine préparée par lui).
 	if prepared != null and loading_workers != null:
 		active_world.terrain_workers = loading_workers
@@ -1254,6 +1258,9 @@ var loading_id := ""
 var loading_terrain: RefCounted
 var loading_workers: RefCounted
 var loading_ready := false
+var loading_families: Dictionary = {}
+var loading_species: Array = []
+var loading_seed := 0
 
 func open_world_loading(id: String) -> void:
 	var item: Dictionary = catalog.find_world(id)
@@ -1265,6 +1272,16 @@ func open_world_loading(id: String) -> void:
 	loading_id = id
 	loading_ready = false
 	loading_terrain = world_rules().prepare_terrain(item.seed, item.get("generation", {}).duplicate(true))
+	# 0.0.9.21 (#327, D2) : la graine déjà préparée une fois : son plan relu (0,2 s), sinon préparée par étapes.
+	loading_terrain.read_plan()
+	# 0.0.9.21 (#327) : les familles d'animaux de tout le monde tirées ici aussi, une espèce par image, après la graine
+	# (avant : 160 ms d'un coup à la création du monde).
+	loading_families = {}
+	loading_species = []
+	var versions: Dictionary = Catalog.AnimalSpecies.complete(item.get("animals", {}))
+	for species: String in versions:
+		loading_species.append([species, int(versions[species])])
+	loading_seed = int(item.seed)
 	# 0.0.8.13 : les fils de calcul du terrain préparent leur copie en même temps (autres cœurs).
 	if world_rules().TerrainWorkers.available():
 		loading_workers = world_rules().TerrainWorkers.new()
@@ -1302,6 +1319,12 @@ func _process_loading() -> void:
 	loading_bar.value = loading_terrain.prepare_progress() * LOADING_SEED_SHARE
 	loading_text.text = "%s…" % loading_terrain.prepare_stage_name()
 	if done:
+		loading_terrain.write_plan()
+		if not loading_species.is_empty():
+			var next: Array = loading_species.pop_front()
+			loading_families[next[0]] = Catalog.AnimalSpecies.families(loading_terrain, loading_seed, next[0], next[1])
+			loading_text.text = "Animaux…"
+			return
 		# Une image encore avant l'ouverture (environ 0,2 s sans image), le texte déjà changé.
 		loading_ready = true
 		loading_bar.value = LOADING_SEED_SHARE
@@ -1318,6 +1341,9 @@ var loading_opened_at := 0
 func _open_behind_loading() -> void:
 	var id := loading_id
 	var prepared: RefCounted = loading_terrain
+	_families_terrain = prepared
+	_families_ready = loading_families
+	loading_families = {}
 	loading_id = ""
 	loading_terrain = null
 	loading_ready = false
@@ -1325,6 +1351,10 @@ func _open_behind_loading() -> void:
 	loading_opening = is_instance_valid(active_world)
 	loading_opened_at = Time.get_ticks_msec()
 	_update_backdrop()
+
+# Familles tirées pendant le chargement, avec la graine qui les a tirées (données au monde ouvert avec elle).
+var _families_terrain: RefCounted
+var _families_ready: Dictionary = {}
 
 # Le monde prêt : l'écran de chargement s'efface, la partie commence.
 func reveal_world() -> void:
@@ -1347,6 +1377,7 @@ func finish_loading() -> void:
 		return
 	loading_terrain.prepare_step(1 << 40)
 	var id := loading_id
+	loading_terrain.write_plan()
 	var prepared: RefCounted = loading_terrain
 	loading_id = ""
 	loading_terrain = null

@@ -37,6 +37,15 @@ func frames(count: int) -> void:
 		await process_frame
 		await physics_frame
 
+# 0.0.9.21 (#327, S7) : les objets se posent par petites parts (SETTLE_BUDGET_USEC par image) : attendre la fin (2 s au
+# plus).
+func settled() -> void:
+	for index in range(120):
+		if w.object_settle.is_empty():
+			return
+		await process_frame
+		await physics_frame
+
 # Sol dessiné (terrain seulement) sous un point ; NAN sans mesure.
 func ground_y(x: float, z: float, top: float, with_rocks := false) -> float:
 	var space: PhysicsDirectSpaceState3D = w.get_world_3d().direct_space_state
@@ -230,6 +239,7 @@ func _run() -> void:
 	# --- B. Cailloux de la graine près du joueur : sur le sol, aucun sous un rocher. ---
 	await go_to(Vector3(0, 0, 0))
 	await frames(6)
+	await settled()
 	var measured := 0
 	var highest := -INF
 	var buried := 0
@@ -294,6 +304,7 @@ func _run() -> void:
 		tried += 1
 		dig(SmoothTerrain.point_of(start), 2, 3)
 		await frames(8)
+		await settled()
 		for other: Array in w.pebble_bodies.get(column, []):
 			if other[0] == id:
 				var at: Vector3 = other[4]

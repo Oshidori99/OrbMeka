@@ -663,6 +663,8 @@ static func triangles(made: Mesh) -> int:
 	return count
 
 # Arbre posé dans le monde : corps immobile (collision du tronc), modèle détaillé de près, simplifié au loin.
+static var _trunk_shapes: Dictionary = {}
+
 static func tree_body(kind: int, size: int, vine := false, form := 0, series := false) -> StaticBody3D:
 	var body := StaticBody3D.new()
 	body.name = "Arbre"
@@ -693,9 +695,14 @@ static func tree_body(kind: int, size: int, vine := false, form := 0, series := 
 		climb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		model.add_child(climb)
 	var foot := trunk(kind, size)
-	var shape := CylinderShape3D.new()
-	shape.radius = foot.x
-	shape.height = foot.y
+	# 0.0.9.21 (#327, F9) : une forme de tronc par espèce et taille, partagée (personne ne la change).
+	var shape_key := Vector2i(kind, clampi(size, 1, SIZES))
+	var shape: CylinderShape3D = _trunk_shapes.get(shape_key)
+	if shape == null:
+		shape = CylinderShape3D.new()
+		shape.radius = foot.x
+		shape.height = foot.y
+		_trunk_shapes[shape_key] = shape
 	var collision := CollisionShape3D.new()
 	collision.shape = shape
 	collision.position.y = foot.y / 2.0

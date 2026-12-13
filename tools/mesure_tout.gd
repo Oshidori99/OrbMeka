@@ -140,6 +140,26 @@ func _wait(count: int) -> void:
 	for index in range(count):
 		await _frame()
 
+# 0.0.9.21 : shaders préparés (pipelines) jusqu'ici, par sorte ; une image gelée (plus de 150 ms) dit combien elle en a
+# préparé (« gel_N ») : le gel vient-il d'une préparation de shader ?
+const FREEZE_MS := 150.0
+const PIPELINE_KINDS := {"dessin": Performance.PIPELINE_COMPILATIONS_DRAW, "modele": Performance.PIPELINE_COMPILATIONS_MESH, "surface": Performance.PIPELINE_COMPILATIONS_SURFACE, "variante": Performance.PIPELINE_COMPILATIONS_SPECIALIZATION, "interface": Performance.PIPELINE_COMPILATIONS_CANVAS}
+
+func _pipelines() -> Dictionary:
+	var counts := {}
+	for kind: String in PIPELINE_KINDS:
+		counts[kind] = int(Performance.get_monitor(PIPELINE_KINDS[kind]))
+	return counts
+
+func _pipeline_text(before: Dictionary) -> String:
+	var now := _pipelines()
+	var parts := []
+	for kind: String in now:
+		var made: int = now[kind] - int(before.get(kind, 0))
+		if made > 0:
+			parts.append("%s %d" % [kind, made])
+	return "shaders préparés : " + (", ".join(parts) if not parts.is_empty() else "aucun")
+
 # --- Mesures de base ---
 
 # « count » images : la durée de chacune, et en moyenne les scripts du jeu (à chaque image, et à chaque pas de physique), le
@@ -152,6 +172,8 @@ func sample(count: int, on_frame: Callable = Callable(), watch := false) -> Dict
 	var sums := {"scripts_ms": 0.0, "scripts_physique_ms": 0.0, "rendu_processeur_ms": 0.0, "carte_graphique_ms": 0.0, "dessins": 0.0, "triangles": 0.0, "objets_dessines": 0.0}
 	var slow := []
 	var before := {}
+	var freezes := []
+	var pipes := _pipelines()
 	script_usec = 0
 	physics_usec = 0
 	var last := Time.get_ticks_usec()
@@ -176,9 +198,12 @@ func sample(count: int, on_frame: Callable = Callable(), watch := false) -> Dict
 		sums.objets_dessines += Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)
 		if watch and ms > SLOW_MS:
 			slow.append([ms, index, _culprits(before)])
+		if ms > FREEZE_MS:
+			freezes.append([ms, index, _pipeline_text(pipes)])
+		pipes = _pipelines()
 	for key in sums:
 		sums[key] /= maxf(count, 1)
-	return {"times": times, "sums": sums, "slow": slow}
+	return {"times": times, "sums": sums, "slow": slow, "freezes": freezes}
 
 func stats(prefix: String, data: Dictionary) -> void:
 	var times: PackedFloat32Array = data.times
@@ -212,6 +237,9 @@ func stats(prefix: String, data: Dictionary) -> void:
 	slow.sort_custom(func(a, b): return a[0] > b[0])
 	for index in range(mini(slow.size(), 8)):
 		report("%s.image_lente_%d" % [prefix, index + 1], "%.1f ms, image %d : %s" % [slow[index][0], slow[index][1], slow[index][2]])
+	var freezes: Array = data.get("freezes", [])
+	for index in range(mini(freezes.size(), 6)):
+		report("%s.gel_%d" % [prefix, index + 1], "%.0f ms, image %d : %s" % freezes[index])
 
 # Temps total de chaque tâche du monde jusqu'ici (chronomètre du monde : world.gd _process_measured).
 func _totals() -> Dictionary:
@@ -496,6 +524,8 @@ func _opening() -> void:
 	var item: Dictionary = app.catalog.create_world("Mesure", seed_text, "default", false, Generation.defaults())
 	# Toujours le jour : la lumière (et les ombres) pareilles d'une mesure à l'autre, quelle que soit sa durée.
 	app.catalog.set_time_option(item.id, "day_cycle", "day")
+	# 0.0.9.21 (D2) : « à froid » = première ouverture : aucun plan de graine gardé ; « à chaud » le relit.
+	load("res://scripts/smooth_terrain.gd").forget_plans()
 	await _open_once("ouverture_a_froid", item.id)
 	if wanted.is_empty() or "ouverture" in wanted:
 		app.return_to_worlds()
@@ -512,10 +542,15 @@ func _open_once(prefix: String, id: String) -> void:
 	var world_made := 0
 	var worst := 0.0
 	var frozen := 0
+	var freezes := []
+	var pipes := _pipelines()
 	while (not is_instance_valid(app.active_world) or app.page != "playing") and Time.get_ticks_usec() - start < 90_000_000:
 		await _frame()
 		var now := Time.get_ticks_usec()
 		worst = maxf(worst, (now - last) / 1000.0)
+		if (now - last) / 1000.0 > FREEZE_MS:
+			freezes.append([(now - last) / 1000.0, freezes.size(), _pipeline_text(pipes)])
+		pipes = _pipelines()
 		# L'écran de chargement avance par étapes de 100 ms : gel au-delà de 250 ms.
 		frozen += 1 if now - last > 250000 else 0
 		last = now
@@ -536,6 +571,8 @@ func _open_once(prefix: String, id: String) -> void:
 	report(prefix + ".derriere_l_ecran_s", (shown - world_made) / 1_000_000.0)
 	report(prefix + ".image_la_plus_longue_ms", worst)
 	report(prefix + ".gels_plus_de_250_ms", frozen)
+	for index in range(mini(freezes.size(), 6)):
+		report("%s.gel_%d" % [prefix, index + 1], "%.0f ms, gel %d : %s" % freezes[index])
 	report(prefix + ".colonnes_construites", world.built_columns.size())
 	report(prefix + ".colonnes_affichees", world.shown_columns.size())
 	# Après l'affichage : le reste de la vue se construit en jouant (60 s au plus).
@@ -639,7 +676,10 @@ func _flight() -> void:
 	var unbuilt := 0
 	var unbuilt_most := 0
 	var bare := 0
+	var freezes := []
+	var pipes := _pipelines()
 	var start := Time.get_ticks_usec()
+	var before_tasks := _totals()
 	var last := start
 	while Time.get_ticks_usec() - start < 8_000_000:
 		var at: Vector2 = from + direction * 15.0 * ((Time.get_ticks_usec() - start) / 1_000_000.0)
@@ -647,6 +687,10 @@ func _flight() -> void:
 		await _frame()
 		var now := Time.get_ticks_usec()
 		times.append((now - last) / 1000.0)
+		if (now - last) / 1000.0 > FREEZE_MS:
+			freezes.append([(now - last) / 1000.0, times.size() - 1, _pipeline_text(pipes) + " ; " + _culprits(before_tasks)])
+		pipes = _pipelines()
+		before_tasks = _totals()
 		last = now
 		var near := _unbuilt_near()
 		unbuilt += 1 if near > 0 else 0
@@ -661,7 +705,7 @@ func _flight() -> void:
 					empty = true
 		bare += 1 if empty else 0
 	world.perf_on = false
-	stats("vol", {"times": times, "sums": {}, "slow": []})
+	stats("vol", {"times": times, "sums": {}, "slow": [], "freezes": freezes})
 	report("vol.images_avec_une_colonne_proche_pas_finie", unbuilt)
 	report("vol.colonnes_proches_pas_finies_au_plus", unbuilt_most)
 	report("vol.images_avec_du_vide", bare)

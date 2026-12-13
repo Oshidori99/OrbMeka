@@ -122,6 +122,10 @@ func setup(terrain_seed: int, flat_spots: Array = [], options: Dictionary = {}, 
 	_warp.frequency = 1.0 / 6.0
 	_flat_spots = flat_spots
 	_heights.clear()
+	_column_ground.clear()
+	_flat_ground.clear()
+	_tree_lists.clear()
+	_rock_lists.clear()
 	_zone_infos.clear()
 	_deserts.clear()
 	_soils.clear()
@@ -469,7 +473,22 @@ func load_entries(entries: Array) -> void:
 	flipped_columns.clear()
 
 # Plus haute et plus basse hauteur du sol sur les colonnes que lit une zone (bords compris).
+# 0.0.9.21 (#327, F4) : hauteurs plus basse et plus haute du sol de la graine, les mêmes pour toutes les zones d'une
+# colonne : gardées par colonne (avant : 361 hauteurs relues 2 à 3 fois par zone).
+var _column_ground: Dictionary = {}
+
 func zone_heights(zone: Vector3i) -> Vector2:
+	var key := Vector2i(zone.x, zone.z)
+	var kept: Variant = _column_ground.get(key)
+	if kept != null:
+		return kept
+	if _column_ground.size() > 4000:
+		_column_ground.clear()
+	var made := _zone_heights(zone)
+	_column_ground[key] = made
+	return made
+
+func _zone_heights(zone: Vector3i) -> Vector2:
 	var origin := zone * POINTS
 	var low := INF
 	var high := -INF
@@ -732,6 +751,20 @@ func is_flat(zone: Vector3i) -> bool:
 	if _noise == null:
 		return true
 	# 0.0.5.15 : plate seulement sans bosse (hauteur 0 partout) ni désert (sable à peindre).
+	# 0.0.9.21 (#327, F4) : gardé par colonne (le même pour toutes ses zones).
+	var key := Vector2i(zone.x, zone.z)
+	var kept: Variant = _flat_ground.get(key)
+	if kept != null:
+		return kept
+	if _flat_ground.size() > 4000:
+		_flat_ground.clear()
+	var flat := _ground_flat(zone)
+	_flat_ground[key] = flat
+	return flat
+
+var _flat_ground: Dictionary = {}
+
+func _ground_flat(zone: Vector3i) -> bool:
 	var heights := zone_heights(zone)
 	if heights.x != 0.0 or heights.y != 0.0:
 		return false
@@ -1776,6 +1809,17 @@ const ROCK_FOOTPRINTS := [Vector2(1.0, 1.0), Vector2(1.35, 1.1), Vector2(0.75, 0
 var _pebbles_clear_of_rocks := false
 var _rock_lists: Dictionary = {}
 
+# Rochers d'une zone, gardés (lecture seule).
+func _rocks_seen(zone: Vector2i) -> Array:
+	var kept: Variant = _rock_lists.get(zone)
+	if kept != null:
+		return kept
+	if _rock_lists.size() > 600:
+		_rock_lists.clear()
+	var made := rocks_in_zone(zone)
+	_rock_lists[zone] = made
+	return made
+
 # Vrai si ce point (avec une marge, m) est sous un rocher de la graine : sa zone et les zones voisines assez proches.
 func _under_rock(at: Vector2, margin: float) -> bool:
 	var area := Vector2i(floori(at.x / ZONE_METERS), floori(at.y / ZONE_METERS))
@@ -1785,11 +1829,7 @@ func _under_rock(at: Vector2, margin: float) -> bool:
 	for dx in range(-1 if inside.x < reach else 0, (1 if inside.x > ZONE_METERS - reach else 0) + 1):
 		for dz in range(-1 if inside.y < reach else 0, (1 if inside.y > ZONE_METERS - reach else 0) + 1):
 			var zone := area + Vector2i(dx, dz)
-			if not _rock_lists.has(zone):
-				if _rock_lists.size() > 600:
-					_rock_lists.clear()
-				_rock_lists[zone] = rocks_in_zone(zone)
-			for rock: Dictionary in _rock_lists[zone]:
+			for rock: Dictionary in _rocks_seen(zone):
 				var half: float = ROCK_DIAMETERS[int(rock.taille) - 1] * 0.5
 				var axes: Vector2 = ROCK_FOOTPRINTS[int(rock.forme) - 1] * half + Vector2(margin, margin)
 				var offset := (at - Vector2(float(rock.x), float(rock.z))).rotated(deg_to_rad(float(rock.get("rotation", 0.0))))
@@ -2266,6 +2306,106 @@ func rivers() -> Array:
 # 0.0.7.20 : avec setup(..., false), montagnes, choix des lacs, rivières, crevasses et grottes de la graine (environ 2 s) en petites
 # étapes (vitrine de l'accueil, une par image) ; même résultat que setup() d'un coup. Ne rien lire du terrain avant la
 # fin (prepare_step vrai) ; rivers() termine d'un coup ce qui reste, au besoin.
+# 0.0.9.21 (#327, D2) : plan de la graine gardé dans un cache (user://cache/graines/, au plus PLAN_KEEP fichiers, jamais
+# dans le dossier du monde : les mondes restent légers) : l'état exact de la préparation (montagnes, lacs, rivières,
+# crevasses, grottes et leurs calculs gardés), relu en 0,2 s au lieu de 1,3 s de calcul (PC). Il ne remplace jamais la
+# graine : sa clé est la graine, les endroits plats, les options de génération et la version du jeu ; s'il manque, est
+# abîmé ou ne correspond pas, tout est recalculé comme avant. Même état, au bit près (tests/plan_graine_test.gd).
+const PLAN_FOLDER := "user://cache/graines/"
+# Les tests en prennent un autre (res://.godot/essais/...), jamais celui du joueur.
+static var plan_folder := PLAN_FOLDER
+const PLAN_KEEP := 4
+const PLAN_MAGIC := "ORBG1"
+var from_plan := false
+var _plan_written := false
+const PLAN_SKIP := ["from_plan", "_plan_written"]
+
+func _plan_key() -> String:
+	return var_to_str([_seed, _flat_spots, generation_options, str(ProjectSettings.get_setting("application/config/version", ""))])
+
+func plan_path() -> String:
+	return plan_folder + "%08x.bin" % (hash(_plan_key()) & 0xffffffff)
+
+# Après setup(seed, spots, options, false) : l'état relu, vrai si le plan était là et bon (plus rien à préparer).
+func read_plan() -> bool:
+	if _noise == null or _prepare_stage < 0 or generation_options.is_empty():
+		return false
+	var file := FileAccess.open(plan_path(), FileAccess.READ)
+	if file == null:
+		return false
+	var magic := file.get_pascal_string()
+	var key := file.get_pascal_string()
+	var size := file.get_64()
+	if magic != PLAN_MAGIC or key != _plan_key() or size <= 0 or size > 256 * 1024 * 1024:
+		return false
+	var packed := file.get_buffer(file.get_length() - file.get_position())
+	file.close()
+	var bytes := packed.decompress(size, FileAccess.COMPRESSION_ZSTD)
+	if bytes.size() != size:
+		return false
+	var state: Variant = bytes_to_var(bytes)
+	if not state is Dictionary or int(state.get("_prepare_stage", 0)) != -1:
+		return false
+	for name: String in state:
+		set(name, state[name])
+	from_plan = true
+	return true
+
+# Après la préparation (prepare_step vrai) : l'état gardé pour la prochaine ouverture. Seulement ce que la préparation a
+# rempli ou changé (comparé à un terrain juste préparé par setup). L'écriture se fait à côté (fil de calcul s'il y en a).
+func write_plan(now := false) -> void:
+	if from_plan or _plan_written or _noise == null or _prepare_stage >= 0 or generation_options.is_empty():
+		return
+	_plan_written = true
+	var fresh: Object = (get_script() as GDScript).new()
+	fresh.setup(_seed, _flat_spots, generation_options, false)
+	var state := {}
+	for property: Dictionary in get_property_list():
+		if not property.usage & PROPERTY_USAGE_SCRIPT_VARIABLE or property.type == TYPE_OBJECT or PLAN_SKIP.has(property.name):
+			continue
+		var value: Variant = get(property.name)
+		var start: Variant = fresh.get(property.name)
+		if value is Dictionary or value is Array:
+			if not value.is_empty() or value.size() != start.size():
+				state[property.name] = value
+		elif typeof(value) != typeof(start) or value != start:
+			state[property.name] = value
+	var bytes := var_to_bytes(state)
+	var path := plan_path()
+	var key := _plan_key()
+	if OS.has_feature("threads") and not now:
+		WorkerThreadPool.add_task(_store_plan.bind(path, key, bytes), false, "Plan de la graine")
+	else:
+		_store_plan(path, key, bytes)
+
+static func _store_plan(path: String, key: String, bytes: PackedByteArray) -> void:
+	var folder := path.get_base_dir() + "/"
+	DirAccess.make_dir_recursive_absolute(folder)
+	var temporary := path + ".tmp"
+	var file := FileAccess.open(temporary, FileAccess.WRITE)
+	if file == null:
+		return
+	file.store_pascal_string(PLAN_MAGIC)
+	file.store_pascal_string(key)
+	file.store_64(bytes.size())
+	file.store_buffer(bytes.compress(FileAccess.COMPRESSION_ZSTD))
+	file.close()
+	DirAccess.remove_absolute(path)
+	DirAccess.rename_absolute(temporary, path)
+	# Les plus anciens effacés (PLAN_KEEP gardés).
+	var kept := []
+	for name: String in DirAccess.get_files_at(folder):
+		if name.ends_with(".bin"):
+			kept.append([FileAccess.get_modified_time(folder + name), name])
+	kept.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+	for index in range(PLAN_KEEP, kept.size()):
+		DirAccess.remove_absolute(folder + kept[index][1])
+
+# Mesures et tests : tous les plans effacés (ouverture « à froid »).
+static func forget_plans() -> void:
+	for name: String in DirAccess.get_files_at(plan_folder):
+		DirAccess.remove_absolute(plan_folder + name)
+
 var _prepare_stage := -1
 var _preparing := false
 var _river_lists: Array = []
@@ -2787,7 +2927,25 @@ func _tree_size(area: Vector2i, index: int) -> int:
 			return size + 1
 	return 3
 
+# 0.0.9.21 (#327, F3) : arbres d'une zone gardés une fois calculés (la carte en demande 16 par carré, chaque colonne 3
+# fois : arbres, branches mortes, rejets) ; trees_in_zone en donne une copie (le monde y écrit), trees_seen les donne
+# tels quels (lecture seule).
+var _tree_lists: Dictionary = {}
+
 func trees_in_zone(area: Vector2i) -> Array:
+	return trees_seen(area).duplicate(true)
+
+func trees_seen(area: Vector2i) -> Array:
+	var kept: Variant = _tree_lists.get(area)
+	if kept != null:
+		return kept
+	if _tree_lists.size() > 2000:
+		_tree_lists.clear()
+	var made := _make_trees_in_zone(area)
+	_tree_lists[area] = made
+	return made
+
+func _make_trees_in_zone(area: Vector2i) -> Array:
 	if not _trees_on or _noise == null:
 		return []
 	var result := _fruit_trees(area)
@@ -2871,7 +3029,8 @@ func _tree_spot_ok(at: Vector2, placed: Array, slope_limit := TREE_SLOPE, spacin
 	var slope := Vector2(ground_height(column + Vector2i(2, 0)) - ground_height(column - Vector2i(2, 0)), ground_height(column + Vector2i(0, 2)) - ground_height(column - Vector2i(0, 2))) / 2.0
 	if slope.length() > slope_limit:
 		return false
-	for rock in rocks_in_zone(Vector2i(floori(at.x / ZONE_METERS), floori(at.y / ZONE_METERS))):
+	# 0.0.9.21 (#327, F3) : rochers de la zone gardés (avant : recalculés à chaque essai d'arbre).
+	for rock: Dictionary in _rocks_seen(Vector2i(floori(at.x / ZONE_METERS), floori(at.y / ZONE_METERS))):
 		if at.distance_to(Vector2(rock.x, rock.z)) < 1.5 + 0.3 * float(rock.taille):
 			return false
 	return true
@@ -3133,7 +3292,7 @@ func dead_branches_in_zone(area: Vector2i) -> Array:
 		return []
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([_seed, area.x, area.y, "branches"])
-	var trees := trees_in_zone(area)
+	var trees := trees_seen(area)
 	var spots := []
 	var corner := Vector2(area) * ZONE_METERS
 	for index in range(rng.randi_range(FOREST_BRANCHES.x, FOREST_BRANCHES.y)):
@@ -3179,7 +3338,7 @@ func hazel_shoots_in_zone(area: Vector2i) -> Array:
 	rng.seed = hash([_seed, area.x, area.y, "rejets"])
 	var result := []
 	var number := 0
-	for tree: Dictionary in trees_in_zone(area):
+	for tree: Dictionary in trees_seen(area):
 		if int(tree.espece) != 1:
 			continue
 		var scale := float(tree.get("taille", 1.0))
