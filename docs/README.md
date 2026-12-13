@@ -1,6 +1,17 @@
-# OrbMeka™ — prototype 0.0.9.16
+# OrbMeka™ — prototype 0.0.9.17
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
+
+## 0.0.9.17 — La queue de Brioche
+Publiée. #355, remarque de l'utilisateur en jouant (« la queue est mal placée, comme sur le côté »).
+- La queue de Brioche (celle du personnage, couchée en arc sur son flanc gauche) part maintenant **derrière, un peu
+  levée** : tournée autour de sa base et posée au bas du dos, dans Blender (sources_blender/animaux/brioche.py) ; ses
+  mouvements (levée quand il marche, joue, feule) suivent. Aussi pour Brioche céleste et le Brioche vu de loin.
+- Son portrait (onglet Animaux, carnet) refait : sans le bâton céleste, qui s'y voyait depuis 0.0.9.10.
+- Le personnage Brioche du menu ne change pas.
+- Tests réussis (PC, sans fenêtre) : brioche, brioche_celeste, animaux, modeles_gardes ; aperçus Blender (couché,
+  marche) avant et après.
+- À tester en jouant : Brioche couché, qui marche, qui feule (queue derrière, un peu au-dessus).
 
 ## 0.0.9.16 — Animaux en objets
 Publiée. #352, demande de l'utilisateur (réponses du 13.12).

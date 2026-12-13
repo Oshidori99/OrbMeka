@@ -38,7 +38,7 @@ ANIMAUX = {
     "piranha": {"modele": os.path.join(GAME, "assets", "animals", "piranha.glb"), "azimut": 62.0, "hauteur": 10.0, "remplir": 0.84, "couleurs_des_sommets": True},
     # 0.0.9.8 (#60) : Brioche du monde (couleurs dans les sommets), assis aux aguets, sans sa couronne (Brioche céleste
     # la portera, 0.0.9.9).
-    "brioche": {"modele": os.path.join(GAME, "assets", "animals", "brioche.glb"), "azimut": 28.0, "hauteur": 14.0, "remplir": 0.86, "animation": "assis", "couleurs_des_sommets": True, "cacher": ["Couronne", "Icosphere"]},
+    "brioche": {"modele": os.path.join(GAME, "assets", "animals", "brioche.glb"), "azimut": 28.0, "hauteur": 14.0, "remplir": 0.86, "animation": "assis", "couleurs_des_sommets": True, "cacher": ["Couronne", "Icosphere", "Baton"]},
     # 0.0.9.11 (#189) : le pic (couleurs dans les sommets), tel qu'il se tient sur un tronc, vu un peu de face.
     "pic": {"modele": os.path.join(GAME, "assets", "animals", "pic.glb"), "azimut": 34.0, "hauteur": 8.0, "remplir": 0.8, "couleurs_des_sommets": True},
 }

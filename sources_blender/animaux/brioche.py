@@ -67,6 +67,25 @@ OS = [
     ("PatteAr.G", (0.28, 0.25, 0.08), "Racine"),
     ("PatteAr.D", (-0.28, 0.25, 0.08), "Racine"),
 ]
+
+# 0.0.9.17 (#355, demande de l'utilisateur : « la queue est mal placée, comme sur le côté ») : la queue du personnage,
+# couchée en arc sur le flanc gauche, est tournée autour de sa base pour partir derrière (QUEUE_TOUR degrés, vers la
+# droite vue d'en haut) et levée un peu (QUEUE_LEVEE degrés), puis sa base posée au bas du dos (QUEUE_DECALAGE) : sommets
+# et têtes des os Queue1 à Queue4. Le personnage
+# du menu (assets/characters/brioche.glb) ne change pas.
+QUEUE_BASE = Vector((0.093, 0.14, 0.065))
+QUEUE_TOUR = float(os.environ.get("ORBMEKA_QUEUE_TOUR", "48"))
+QUEUE_LEVEE = float(os.environ.get("ORBMEKA_QUEUE_LEVEE", "8"))
+QUEUE_DECALAGE = Vector([float(v) for v in os.environ.get("ORBMEKA_QUEUE_DECALAGE", "-0.05,0.31,0.085").split(",")])
+
+
+def queue_redressee(point):
+    p = Vector(point) - QUEUE_BASE
+    p = Matrix.Rotation(math.radians(QUEUE_LEVEE), 3, "X") @ (Matrix.Rotation(math.radians(QUEUE_TOUR), 3, "Z") @ p)
+    return p + QUEUE_BASE + QUEUE_DECALAGE
+
+
+OS = [(name, tuple(queue_redressee(head)) if name.startswith("Queue") else head, parent) for name, head, parent in OS]
 NOMS = [name for name, _, _ in OS]
 TETES = {name: Vector(head) for name, head, _ in OS}
 PARENTS = {name: parent for name, _, parent in OS}
@@ -137,7 +156,8 @@ def os_du_morceau(mats, c, s, count):
     return "queue"
 
 
-# La queue va de la base (au milieu, derrière) vers l'arrière gauche : chaque morceau suit l'os de sa tranche (y).
+# La queue du personnage va de la base (au milieu, derrière) vers l'arrière gauche : chaque morceau suit l'os de sa tranche
+# (y, lue avant de la redresser : 0.0.9.17).
 TRANCHES_QUEUE = (0.21, 0.305, 0.4)
 
 
@@ -286,11 +306,12 @@ def oreilles(pose, arriere=0.0, dehors=0.0, bas=0.0):
 
 
 def queue(pose, t, vitesse=1.0, force=1.0, gonflee=1.0, levee=0.0):
-    """La queue ondule (vague qui part de la base), gonflée (échelle) et levée (degrés) si on veut."""
+    """La queue ondule (vague qui part de la base), gonflée (échelle) et levée (degrés) si on veut. 0.0.9.17 (#355) :
+    elle part derrière (+Y) : levée autour de X."""
     for index in range(4):
         wave = math.sin(t * vitesse * math.tau - index * 0.9) * (3.0 + 3.0 * index) * force
         scale = (gonflee, gonflee, gonflee) if index == 0 else (1.0, 1.0, 1.0)
-        pose.mettre("Queue%d" % (index + 1), q=rz(wave) @ (ry(-levee * 0.5) if index == 0 else Quaternion()), s=scale)
+        pose.mettre("Queue%d" % (index + 1), q=rz(wave) @ (rx(levee * 0.5) if index == 0 else Quaternion()), s=scale)
 
 
 def sans_crocs(pose):
@@ -808,6 +829,10 @@ def executer():
         if os.environ.get("ORBMEKA_DETAIL"):
             print("PIECE %-10s %4d %s c=(%.3f %.3f %.3f) s=(%.3f %.3f %.3f)" % (bone, len(indices), sorted(mats), *centre, *size))
         groups[bone].extend(indices)
+    # 0.0.9.17 (#355) : la queue derrière, un peu levée (sommets des os Queue1 à Queue4).
+    for name in ("Queue1", "Queue2", "Queue3", "Queue4"):
+        for index in groups[name]:
+            body.data.vertices[index].co = queue_redressee(body.data.vertices[index].co)
     counted = sum(len(v) for v in groups.values())
     print("MORCEAUX : %d sommets répartis sur %d (%s)" % (counted, len(body.data.vertices),
                                                        ", ".join("%s %d" % (k, len(v)) for k, v in groups.items() if v)))
