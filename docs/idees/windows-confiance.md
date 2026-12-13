@@ -5,8 +5,7 @@ inconnus venus d'internet.
 
 ## Fait
 - Icône OrbMeka dans le programme (déjà le cas, vérifié sur 0.0.9.21).
-- Éditeur « Oshidori99 », description et copyright dans l'export Windows (export_presets.cfg) : visibles dès la
-  prochaine version (clic droit sur OrbMeka.exe → Propriétés → Détails).
+- Éditeur « Oshidori99 », description et copyright dans l'export Windows (export_presets.cfg) : vérifiés dans le programme de 0.0.9.22 (clic droit sur OrbMeka.exe → Propriétés → Détails).
 
 ## Signaler une version à Microsoft (gratuit, par l'utilisateur, à chaque version)
 1. Ouvrir https://www.microsoft.com/en-us/wdsi/filesubmission et se connecter (compte Microsoft).
@@ -20,9 +19,9 @@ inconnus venus d'internet.
    > https://github.com/Oshidori99/OrbMeka and published on its Releases page and on itch.io. It is not signed
    > yet. Friends cannot run it because SmartScreen blocks it. Please review it and remove the block.
 
-Empreintes de 0.0.9.21 (pour vérifier le bon fichier) :
-- OrbMeka-0.0.9.21-windows.zip : SHA256 5A47BF8C6CD264977A69B32FF2CE063703ED7380BAB82A68474FD9B54428C292
-- OrbMeka.exe : SHA256 240A15244DA37892F1CAB565679118E5CCB64A265B6BA1E1F3DE6771A091B7F9
+Empreintes de 0.0.9.22 (pour vérifier le bon fichier) :
+- OrbMeka-0.0.9.22-windows.zip : SHA256 8E12C362E1D5BC534846838B3490F35A66311A8FFDBBAE13C368CE29030CD424
+- OrbMeka.exe : SHA256 F3BB85EDD2E76D4898359B98AEEC1A4B84220872AE7A9DB9518A7B03B7A6B970
 
 ## Signer (la vraie solution, payante) : vérifié le 13.12
 - Service de signature de Microsoft (« Artifact Signing », ex-Trusted Signing, environ 10 $ par mois) :
