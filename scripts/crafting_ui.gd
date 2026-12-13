@@ -17,6 +17,7 @@ const InventoryUI = preload("res://scripts/inventory_ui.gd")
 const Fibers = preload("res://scripts/fibers.gd")
 const CraftingIcons = preload("res://scripts/crafting_icons.gd")
 const ItemIcons = preload("res://scripts/item_icons.gd")
+const ObjectDetector = preload("res://scripts/object_detector.gd")
 const MenuImages = preload("res://scripts/menu_images.gd")
 const SLOT := 46.0
 const PANEL_WIDTH := 380.0
@@ -525,7 +526,19 @@ const ROLE_SHORT := {"fibres": "3 fibres ou 3 ficelles", "percuteur": "Percuteur
 const OPTIONAL_SHORT := {"eclat_aide": "+ éclat (facultatif)", "navette_aide": "+ navette (facultatif)", "resine_aide": "+ écorce de pin (facultatif)"}
 const TILE_SIZE := Vector2(64, 78)
 
-func _role_title(text: String, short: String) -> void:
+# 0.0.9.15 (#353, demande de l'utilisateur) : la ligne d'un rôle dit ce qu'il faut, avec ses détails (épaisseur, longueur…)
+# au lieu du seul mot court ; « role » : un objet qui manque (rien ne convient) : un petit bouton loupe « Trouver cet objet »
+# allume le détecteur pour lui seul (world.gd find_role).
+static func role_detail(text: String) -> String:
+	var detail := text
+	for prefix in ["Main gauche : ", "Main droite : "]:
+		if detail.begins_with(prefix):
+			detail = detail.substr(prefix.length())
+	return detail.left(1).to_upper() + detail.substr(1)
+
+var find_buttons: Dictionary = {}
+
+func _role_title(text: String, short: String, role: String = "", missing: bool = false) -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", roundi(6 * text_scale))
 	row.tooltip_text = text
@@ -544,13 +557,38 @@ func _role_title(text: String, short: String) -> void:
 		picture.flip_h = side == "droite"
 		picture.tooltip_text = text
 		row.add_child(picture)
-	var label := _label(short, 15, Color(0.6, 0.85, 0.82))
+	var label := _label(role_detail(text) if not role.is_empty() else short, 15, Color(0.6, 0.85, 0.82))
 	label.tooltip_text = text
 	label.mouse_filter = Control.MOUSE_FILTER_PASS
 	label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(label)
+	if missing and ObjectDetector.ROLES.get(action, []).has(role):
+		var find := FindButton.new()
+		find.name = "Trouver_" + role
+		find.custom_minimum_size = Vector2(30, 30) * text_scale
+		find.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		find.tooltip_text = "Trouver cet objet : le détecteur le cherche pour vous (%s)" % short.to_lower()
+		find.pressed.connect(func() -> void:
+			if world != null and world.has_method("find_role"):
+				world.find_role(action, head, role))
+		row.add_child(find)
+		find_buttons[role] = find
 	choice_box.add_child(row)
+
+# 0.0.9.15 (#353) : le petit bouton « Trouver » : une loupe dessinée (pas de texte).
+class FindButton extends Button:
+	func _init() -> void:
+		focus_mode = Control.FOCUS_NONE
+		flat = false
+
+	func _draw() -> void:
+		var center := size * Vector2(0.42, 0.42)
+		var radius := minf(size.x, size.y) * 0.22
+		var color := Color(1.0, 0.86, 0.45) if is_hovered() else Color(0.95, 0.92, 0.8)
+		draw_arc(center, radius, 0.0, TAU, 24, color, maxf(2.0, size.x * 0.07), true)
+		var from := center + Vector2(radius, radius) * 0.72
+		draw_line(from, size * Vector2(0.8, 0.8), color, maxf(2.5, size.x * 0.1), true)
 
 func _tile_row() -> HFlowContainer:
 	var row := HFlowContainer.new()
@@ -639,17 +677,18 @@ func _list(role: String) -> Array:
 
 func refresh() -> void:
 	shown_turns = -1
+	find_buttons = {}
 	for child in choice_box.get_children():
 		child.queue_free()
 	_add_group_choices()
 	var roles: Array = _roles()
 	for role in roles:
-		_role_title(ROLE_TITLES[role], ROLE_SHORT.get(role, ROLE_TITLES[role]))
 		var list := _list(role)
 		# Un même objet n'est jamais dans les deux mains.
 		for other in roles:
 			if other != role:
 				list = list.filter(func(choice): return not _same(choice, picks.get(other, {})))
+		_role_title(ROLE_TITLES[role], ROLE_SHORT.get(role, ROLE_TITLES[role]), role, list.is_empty())
 		if list.is_empty():
 			choice_box.add_child(_label("Rien qui convienne en main ou en poche." if inventory.mode == Inventory.SURVIVAL else "Rien qui convienne.", 14, Color(0.8, 0.8, 0.8)))
 			# 0.0.8.64 (demande de l'utilisateur) : pourquoi le bois qu'on a ne convient pas (3 au plus).

@@ -51,13 +51,16 @@ static func fits(role: String, value: Dictionary, head: String = "") -> bool:
 	return Rules.fits_more(role, value)
 
 # Jugement : {} si le détecteur n'a rien à dire sur cet objet ; sinon {"ok": vrai ou faux, "raison": texte court}.
-static func judge(action: String, head: String, value: Dictionary) -> Dictionary:
+# 0.0.9.15 (#353) : « only » : un seul objet de la fabrication cherché (bouton « Trouver » de O + F) ; vide : tous.
+static func judge(action: String, head: String, value: Dictionary, only: String = "") -> Dictionary:
 	if value.is_empty() or not ROLES.has(action):
 		return {}
 	var id: String = value.get("objet", "")
 	var list := roles(action)
 	# Tailler : n'importe quel caillou frappe ; un silex ou un calcaire se juge comme la pierre à tailler.
-	if action == "tailler" and Rules.KNAP_STONES.has(id):
+	if not only.is_empty() and list.has(only):
+		list = [only]
+	elif action == "tailler" and Rules.KNAP_STONES.has(id):
 		list = ["pierre"]
 	for role in list:
 		if fits(role, value, head):
@@ -72,6 +75,9 @@ static func judge(action: String, head: String, value: Dictionary) -> Dictionary
 			return {"ok": false, "raison": "pas fendu : d'abord O + F → Fendre"}
 		if list.any(func(role): return role in ["bois_feu", "bois"]):
 			return {"ok": false, "raison": _state_reason(value, "déjà écorcé" if "bois" in list else "ne convient pas")}
+		# 0.0.9.15 (#353) : un seul objet cherché, qui n'est pas du bois (l'éclat de l'épieu) : rien à dire sur un bois.
+		if not only.is_empty():
+			return {}
 		return {"ok": false, "raison": "pas de bois pour %s" % action_name(action, head).to_lower()}
 	if id in Rules.PEBBLE_IDS and list.any(func(role): return role in STONE_ROLES):
 		return {"ok": false, "raison": stone_reason(head, value)}

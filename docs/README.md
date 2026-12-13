@@ -1,6 +1,18 @@
-# OrbMeka™ — prototype 0.0.9.14
+# OrbMeka™ — prototype 0.0.9.15
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
+
+## 0.0.9.15 — Détecteur : trouver l'objet qui manque
+Publiée. #353, demande de l'utilisateur.
+- Dans O + F, sous chaque **objet qui manque** (rien ne convient), une petite **loupe « Trouver »** : un clic ferme la
+  fabrication et allume le détecteur **pour cet objet-là seulement** (ex. la longue branche droite de l'épieu : coche
+  verte ou croix rouge avec la raison, « trop court : 50 cm, il faut 90 cm »). Le message dit ce qu'il cherche
+  (« Détecteur : Épieu : longue branche ») ; choisir une autre fabrication : il juge de nouveau tous ses objets.
+- Chaque ligne de O + F dit maintenant **ce qu'il faut, avec les détails** (« Une longue branche droite (2 à 4,5 cm, 90 cm
+  à 2,5 m) ») au lieu du seul mot court. Enregistré (joueur.json « detecteur » « role »). Carnet de route : Détecteur.
+- Tests réussis (PC, sans fenêtre) : detecteur, crafting, carnet, prototype, history_resume ; capture (fenêtre hors
+  écran) : O + F, l'épieu sans rien en main.
+- À tester en jouant : O + F → Tailler → Épieu sans branche : la loupe, puis viser des branches et des rejets.
 
 ## 0.0.9.14 — Créatif comme la Survie, cadeaux au choix, Brioche qu'on entend
 Publiée. Trois demandes de l'utilisateur (#356 à #358).

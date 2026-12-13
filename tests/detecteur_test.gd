@@ -117,9 +117,26 @@ func _run() -> void:
 		var branch: Dictionary = world._aimed_wood_value({"tree": standing, "piece": number, "t": 0.0})
 		check(branch.get("objet", "") in ["branche", "tronc"] and float(branch.get("longueur", 0.0)) > 0.0 and float(branch.get("epaisseur", 0.0)) > 0.0 and branch.has("souplesse") and branch.has("age"), "a tree branch: length, thickness, suppleness and age of the wood it would give (%s)" % Detector.wood_info(branch))
 		check(world._aimed_wood_value({"tree": standing, "piece": number, "t": 0.0}) == branch, "same aim, same wood (kept)")
+	# 0.0.9.15 (#353, demande de l'utilisateur) : sous chaque objet qui manque dans O + F, un bouton « Trouver » : le détecteur
+	# cherche cet objet-là ; la ligne dit les détails de ce qu'il faut.
+	var stick := {"objet": "branche", "essence": 1, "epaisseur": 3.0, "fin": 2.6, "longueur": 1.4}
+	check(Detector.judge("epieu", "", stick, "hampe").get("ok", false) and Detector.judge("epieu", "", stick, "eclat").is_empty() and Detector.judge("epieu", "", {"objet": "branche", "epaisseur": 3.0, "fin": 2.6, "longueur": 0.5}, "hampe").get("raison", "").contains("trop court"), "one item searched (the spear's long branch): judged for it alone")
+	for place in world.inventory.carried_places():
+		world.inventory.put(place[0], place[1], {})
+	world.set_game_mode("survival")
+	world.open_crafting()
+	world.crafting_ui.action = "epieu"
+	world.crafting_ui.refresh()
+	check(world.crafting_ui.find_buttons.has("hampe") and world.crafting_ui.find_buttons.has("eclat"), "O + F, spear, nothing in hand: a « Trouver » button under each missing item")
+	var shown_lines: Array = world.crafting_ui.choice_box.find_children("*", "Label", true, false).map(func(label: Label) -> String: return label.text)
+	check(shown_lines.any(func(text: String) -> bool: return text.contains("2 à 4,5 cm") and text.contains("90 cm")), "the line says what is needed (thickness, length)")
+	world.crafting_ui.find_buttons.hampe.pressed.emit()
+	check(world.detector_on and world.detector_action == "epieu" and world.detector_role == "hampe" and not world.crafting_open and world.detector_name().contains("longue branche"), "« Trouver » : the detector looks for the long branch, O + F closed (%s)" % world.detector_name())
 	world.save_now()
 	var saved: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(folder.path_join("joueur.json")))
-	check(saved.get("detecteur", {}).get("action", "") == "epieu" and saved.detecteur.get("allume", false), "saved in joueur.json")
+	check(saved.get("detecteur", {}).get("action", "") == "epieu" and saved.detecteur.get("allume", false) and saved.detecteur.get("role", "") == "hampe", "saved in joueur.json (with the item searched)")
+	world.remember_crafting("gourdin", "")
+	check(world.detector_role.is_empty(), "another crafting chosen: the detector judges all its items again")
 	world.toggle_detector()
 	check(not world.detector_on, "O + D again: off")
 	root.remove_child(world)

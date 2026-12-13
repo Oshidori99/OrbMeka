@@ -65,4 +65,13 @@ func _run() -> void:
 	w.gift_ui.set_amount(12)
 	await shot(folder, "cadeau_combien")
 	w.close_gift()
+	# 0.0.9.15 (#353) : O + F, l'épieu sans rien en main : la loupe « Trouver » sous chaque objet qui manque.
+	w.set_game_mode(Inventory.SURVIVAL)
+	for place in inv.carried_places():
+		inv.put(place[0], place[1], {})
+	w.open_crafting()
+	w.crafting_ui.action = "epieu"
+	w.crafting_ui.refresh()
+	await shot(folder, "fabrication_trouver")
+	w.close_crafting(false)
 	quit(0)
