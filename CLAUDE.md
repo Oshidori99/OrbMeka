@@ -17,9 +17,12 @@ Suivi du travail : GitHub Project https://github.com/users/Oshidori99/projects/1
   liste de versions avec l'effort en note : l'utilisateur règle l'effort de Claude avant chaque lot et enchaîne les tâches
   du même effort.
 - Toujours dire ce qu'est une issue à côté de son numéro (ex. « #291 vie : ortie et recul »), jamais le numéro seul.
-- **Modèle et effort** (12.12) : l'utilisateur ne peut pas changer de modèle en cours de route (ça arrête tout) :
-  **un seul modèle par chat**. Choix de l'utilisateur : **Fable pour les lots en effort max**, **Opus pour tout le reste** ;
-  passer de l'un à l'autre = **nouveau chat**. Dans un plan, regrouper les lots par effort et dire où changer de chat.
+- **Modèle et effort** (12.12, revu le 13.12) : l'utilisateur ne peut pas changer de modèle en cours de route (ça arrête tout) :
+  **un seul modèle par chat** ; changer de modèle = **nouveau chat**. Claude **conseille** le modèle et l'effort de chaque
+  lot (l'utilisateur suit le conseil). **Opus** par défaut (moyen, élevé, extra, et **Opus max** quand c'est nécessaire) ;
+  **Fable** seulement pour un lot vraiment difficile, et alors avec **un effort plus bas** (Fable élevé ou extra vaut déjà
+  plus qu'Opus max). **Ne jamais proposer Fable en effort max** (trop de quota et de temps). Dans un plan, regrouper les
+  lots par effort et dire où changer de chat.
 - **À chaque fin de travail** : rappeler la version où l'on est (dernière publiée, et celle en cours) et donner une
   courte liste **« À tester »**, version par version, concrète (touche, objet, où regarder ou écouter).
 
@@ -169,11 +172,15 @@ L'utilisateur peut lancer Claude Code dans le cloud depuis son téléphone, sur 
 - **Optimisation** : chantier fini (0.0.8.90 à 0.0.8.99). Pour la passe de fin de 0.0.9 : outil `.\tools\mesurer.ps1`
   (`-Carte 1` = Radeon 610M, le « PC bon marché » ; résultats dans docs/mesures/) et tableau docs/idees/optimisation.md
   (idées restantes et non retenues comprises).
-- **0.0.9 — Animaux** : 0.0.9.17 publiée (0.0.9.14 Créatif comme la Survie et Brioche, 0.0.9.15 #353, 0.0.9.16 #352, 0.0.9.17 #355) ; plan confirmé le 13.12, effort élevé, Opus,
-  dans un seul chat : 0.0.9.10 (#60 Brioche 2e partie, #329 pelote) et 0.0.9.11 (#189), 0.0.9.12 (#333) faites, puis
-  #327 optimisation de fin de 0.0.9. Restent, effort élevé : #351 (écureuils, pics, oiseaux et grillons) et #354 (fiche d'un animal, O + A), avant #327 ; prochaine avec [tests] : 0.0.9.18. #336 (détecteur gratuit les premiers
-  jours) : plus tard.
-  Plan et décisions dans docs/idees/0.0.9-animaux.md (versions, réglages, combat, nombre d'animaux,
+- **0.0.9 — Animaux** : 0.0.9.18 publiée (0.0.9.14 Créatif comme la Survie et Brioche, 0.0.9.15 #353, 0.0.9.16 #352,
+  0.0.9.17 et 0.0.9.18 #355 queue de Brioche ; tous les tests GitHub verts). Plan de fin de série confirmé le 13.12,
+  **effort élevé, Opus, un seul chat** : 0.0.9.19 = #351 (écureuils qui grimpent et qu'on croise, pics et leur loge,
+  oiseaux et grillons qu'on entend, animal qui traverse la terre), #354 (fiche d'un animal, O + A), #360 (Créatif :
+  onglet Animaux comme des objets, onglet Plantes en fleur de lin), #361 (loupe « Trouver » : texte en bas, O + D pour
+  arrêter), fermer #324 ; 0.0.9.20 = #327 1re partie (mesures avec les animaux, alléger les animaux, D1, S5, S8, P2, F7,
+  D3 image figée de l'accueil en Performance et Web seulement) ; 0.0.9.21 [tests] = #327 2e partie (D2, F3, F9, F4, S7,
+  F6, F8), puis fermer la milestone. S9 (creuser plus vite) : en 0.1.5. #336 (détecteur gratuit les premiers jours) :
+  plus tard. Plan et décisions dans docs/idees/0.0.9-animaux.md (versions, réglages, combat, nombre d'animaux,
   Brioche, modèles Blender, points ouverts) ; issues de la milestone, commentaires du 12.12 ; ne pas coder avant « vas-y ».
 - **0.1.1 — Paramètres 3** : plan validé dans docs/idees/0.1.1-aide-et-info.md, issues #285 à #289 ; ne pas coder avant « vas-y ».
 
