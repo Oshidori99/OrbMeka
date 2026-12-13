@@ -3,6 +3,9 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Animaux » (0.0.9) ===
 
+0.0.9.10 — Brioche céleste et pelote : clic droit main vide, on caresse les célestes (Brioche se dandine, s'étire ou se roule ; l'écureuil penche la tête) ; une petite tape les fait râler et, à la 3e, Brioche céleste arrive avec couronne et bâton et vous frappe de son éclair ; cadeaux de Brioche ; pelote de fibres pour jouer avec lui
+  Animations faites dans Blender (caresses, râler, jouer, céleste, bâton céleste) ; image de la pelote ; sons de Brioche céleste fabriqués par le jeu.
+
 0.0.9.9 — Détecteur d'objets (O + D) : coche verte ou croix rouge avec sa raison sur le bâton, le rejet ou la branche qu'on vise, selon la dernière fabrication choisie ; infos complètes d'un bois visé (longueur, épaisseur, souplesse, âge, état) ; « Bon pour » dans les détails
   Les armes, la torche, l'archet et la navette disent leur bois. Carnet : case Détecteur.
 

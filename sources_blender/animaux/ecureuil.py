@@ -12,7 +12,8 @@
 #   mêmes places), Gland (enfant de Bras.G). G : gauche de l'animal, à +X ; le visage regarde -Y dans Blender (+Z
 #   dans Godot). Origine : au sol, sous le milieu du corps ; taille du personnage gardée (0,82 m : le jeu met à l'échelle).
 #   Animations (30 images/s, sur place, en boucle) : repos (4 s), guet (2 s), marche (0,5 s), saut (0,4 s), mange (2 s),
-#   grimpe (0,6 s, 0.0.9.5),
+#   grimpe (0,6 s, 0.0.9.5), caresse (2 s, 0.0.9.10 : il penche la tête contre la main), rale (1,2 s, 0.0.9.10 : une
+#   petite tape : il tape du pied et râle),
 #   dort (4 s). Chacune pose tous les os à chaque image ; le gland ne se voit que dans « mange » : ailleurs il est caché
 #   (os Gland à l'échelle 0,001).
 # - assets/animals/ecureuil_loin.glb : deux pièces figées, sans squelette, environ 500 triangles chacune, pour le dessin
@@ -1161,8 +1162,49 @@ def pose_grimpe(t, m):
     return pose.finir()
 
 
+def pose_caresse(t, m):
+    """0.0.9.10 (#60) : une caresse : assis, il penche la tête contre la main (d'un côté, puis de l'autre), les mains
+    serrées sur la poitrine, se dandine de plaisir ; la queue se rapproche un peu de son dos et frémit."""
+    pose = Pose(m)
+    lean = math.sin(math.tau * t / 2.0)
+    sway = math.sin(math.tau * t / 1.0)
+    pose.local("Corps", ry(5.0 * lean) @ rx(-2.0 + 1.0 * sway), (0.0, 0.0, 0.006 * abs(sway)))
+    pose.local("Tete", ry(13.0 * lean) @ rz(-6.0 * lean) @ rx(5.0), (0.0, 0.0, 0.004))
+    for cote, sign in (("G", 1.0), ("D", -1.0)):
+        pose.local("Bras." + cote, None, (-sign * 0.02, -0.04, 0.03 + 0.004 * sway))
+    _cacher_gland(pose)
+    quiver = math.sin(math.tau * 5.0 * t)
+    pose.local("Queue1", rx(3.0))
+    pose.local("Queue2", rz(3.0 * lean) @ rx(5.0 + 1.5 * quiver))
+    pose.local("Queue3", rz(4.0 * quiver) @ rx(9.0))
+    return pose.finir()
+
+
+def pose_rale(t, m):
+    """0.0.9.10 (#60) : une petite tape : il se dresse, tape du pied deux fois et râle, la tête en avant, les mains
+    serrées en poings ; la queue fouette l'air par saccades."""
+    pose = Pose(m)
+    stamp = max(0.0, math.sin(math.tau * t / 0.4)) if t < 0.8 else 0.0
+    pose.local("Corps", rx(-6.0 + 3.0 * stamp), (0.0, 0.0, 0.07))
+    for cote, sign in (("G", 1.0), ("D", -1.0)):
+        foot = m.r["pied." + cote]
+        lift = 0.05 * stamp if cote == "D" else 0.0
+        pose.placer("Patte." + cote, foot, foot + Vector((0.0, 0.03, 0.02)), rx(18.0))
+        pose.au_sol("Patte." + cote, lift)
+        pose.local("Bras." + cote, None, (-sign * 0.008, -0.05, 0.06))
+    scold = math.sin(math.tau * 6.0 * t)
+    pose.local("Tete", rx(-10.0 + 3.0 * scold), (0.0, -0.012, 0.02))
+    _cacher_gland(pose)
+    flick = math.sin(math.tau * 3.0 * t)
+    pose.local("Queue1", rx(-4.0))
+    pose.local("Queue2", rz(10.0 * flick) @ rx(-10.0))
+    pose.local("Queue3", rz(16.0 * flick) @ rx(-18.0))
+    return pose.finir()
+
+
 ANIMATIONS = [("repos", 4.0, pose_repos), ("guet", 2.0, pose_guet), ("marche", 0.5, pose_marche), ("saut", 0.4, pose_saut),
-              ("mange", 2.0, pose_mange), ("dort", 4.0, pose_dort), ("grimpe", 0.6, pose_grimpe)]
+              ("mange", 2.0, pose_mange), ("dort", 4.0, pose_dort), ("grimpe", 0.6, pose_grimpe),
+              ("caresse", 2.0, pose_caresse), ("rale", 1.2, pose_rale)]
 
 
 def calculer_animations(m):
@@ -1580,7 +1622,8 @@ def sauver_planche(sheet, path):
 # Les instants montrés de chaque animation (en parts de sa durée).
 INSTANTS = {"repos": (0.0, 0.2, 0.4, 0.6, 0.78, 0.9), "guet": (0.0, 0.25, 0.45, 0.6, 0.75, 0.9), "marche": tuple(i / 8.0 for i in range(8)),
             "saut": tuple(i / 8.0 for i in range(8)), "mange": (0.0, 0.1, 0.3, 0.48, 0.7, 0.9), "dort": (0.0, 0.25, 0.5, 0.75),
-            "grimpe": (0.0, 0.17, 0.33, 0.5, 0.67, 0.83)}
+            "grimpe": (0.0, 0.17, 0.33, 0.5, 0.67, 0.83), "caresse": (0.0, 0.17, 0.33, 0.5, 0.67, 0.83),
+            "rale": (0.0, 0.1, 0.2, 0.35, 0.6, 0.85)}
 VUES = (("trois quarts", 38.0, 16.0), ("profil", 90.0, 5.0))
 # Une rangée de gros plans en plus : animation → (repère, os qui le porte, demi-taille du cadre en m).
 GROS_PLANS = {"mange": ("gland", "Gland", 0.075)}

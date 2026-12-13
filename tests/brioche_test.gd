@@ -83,7 +83,7 @@ func _run() -> void:
 	check(int(info.kind) == Species.CELESTIAL and bool(info.unique) and int(info.version) == 1 and Species.current_versions().get("brioche") == 1, "Brioche is celestial, one per world, appearance version 1")
 	check(info.likes == ["ronronnelle"] and not info.has("meat") and not info.has("health") and not info.has("attack"), "he only eats Ronronnelle ; no health, no attack, no meat")
 	var states_ok := Species.clip_of(info, Species.REST) == "couche" and Species.clip_of(info, Species.WATCH) == "assis" and Species.clip_of(info, Species.BOUND) == "trot" and Species.clip_of(info, Species.RUB) == "frotte" and Species.clip_of(info, Species.STARTLE) == "sursaut" and Species.clip_of(info, Species.HISS) == "feule"
-	check(states_ok and Species.STATE_CLIPS.size() == 11, "his states: lying, sitting, trotting, rubbing, startled, hissing")
+	check(states_ok and Species.STATE_CLIPS.size() == 13, "his states: lying, sitting, trotting, rubbing, startled, hissing (0.0.9.10 : caresses, play)")
 	var scene: PackedScene = load(str(info.model))
 	var probe: Node = scene.instantiate()
 	var player: AnimationPlayer = probe.find_child("AnimationPlayer", true, false)
@@ -162,11 +162,11 @@ func _run() -> void:
 	cat.state = Species.WATCH
 	cat.time_left = 0.0
 	var before: int = int(manager.meeting_entry("brioche").get("caresses", 0))
-	check(manager.pet(cat, family) and cat.state == Species.RUB and is_equal_approx(cat.trust, 0.95 + Animals.PET_TRUST) and int(manager.meeting_entry("brioche").get("caresses", 0)) == before + 1, "a caress: he rubs against the player, his trust grows a little")
-	check(manager.purr_spots().size() == 1, "he purrs while rubbing (looping sound)")
+	check(manager.pet(cat, family) and cat.state == Species.CARESS and is_equal_approx(cat.trust, 0.95 + Animals.PET_TRUST) and int(manager.meeting_entry("brioche").get("caresses", 0)) == before + 1, "a caress (0.0.9.10 : one of his three caresses): his trust grows a little")
+	check(manager.purr_spots().size() == 1, "he purrs while being caressed (looping sound)")
 	check(manager.pet(cat, family) and is_equal_approx(cat.trust, 0.95 + Animals.PET_TRUST), "a second caress at once: no more trust")
 	run(4.0)
-	check(cat.state != Species.RUB and manager.purr_spots().is_empty(), "then he stops rubbing")
+	check(cat.state != Species.CARESS and cat.state != Species.RUB and manager.purr_spots().is_empty(), "then the caress ends")
 	cat.trust = 0.0
 	cat.grudge = Animals.GRUDGE_MAX
 	check(not manager.pet(cat, family) and not cat.accepted, "he does not accept: no caress, he walks away")

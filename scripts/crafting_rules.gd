@@ -24,9 +24,9 @@ const Inventory = preload("res://scripts/inventory.gd")
 # 0.0.8.40 (#255 à #258, demandes de l'utilisateur : les actions qu'on devrait déjà pouvoir faire) : Détresser,
 # Défaire un outil, Refaire le lien, Écorcer.
 # 0.0.8.83 (demande de l'utilisateur : les premières armes) : Tailler un épieu, Faire un gourdin.
-const ACTIONS := ["tresser", "tailler", "fendre", "assembler", "ficeler", "nouer", "detresser", "defaire", "relier", "ecorcer", "torche", "archet", "feu", "epieu", "gourdin"]
-const ACTION_NAMES := {"tresser": "Tresser", "tailler": "Tailler", "fendre": "Fendre", "assembler": "Assembler", "ficeler": "Ficeler", "nouer": "Nouer", "detresser": "Détresser", "defaire": "Défaire un outil", "relier": "Refaire le lien", "ecorcer": "Écorcer / Éplucher", "torche": "Faire une torche", "archet": "Faire un archet à feu", "feu": "Monter un feu", "epieu": "Tailler un épieu", "gourdin": "Faire un gourdin"}
-const READY := ["tresser", "tailler", "fendre", "assembler", "ficeler", "nouer", "detresser", "defaire", "relier", "ecorcer", "torche", "archet", "feu", "epieu", "gourdin"]
+const ACTIONS := ["tresser", "tailler", "fendre", "assembler", "ficeler", "nouer", "detresser", "defaire", "relier", "ecorcer", "torche", "archet", "feu", "epieu", "gourdin", "pelote"]
+const ACTION_NAMES := {"tresser": "Tresser", "tailler": "Tailler", "fendre": "Fendre", "assembler": "Assembler", "ficeler": "Ficeler", "nouer": "Nouer", "detresser": "Détresser", "defaire": "Défaire un outil", "relier": "Refaire le lien", "ecorcer": "Écorcer / Éplucher", "torche": "Faire une torche", "archet": "Faire un archet à feu", "feu": "Monter un feu", "epieu": "Tailler un épieu", "gourdin": "Faire un gourdin", "pelote": "Faire une pelote"}
+const READY := ["tresser", "tailler", "fendre", "assembler", "ficeler", "nouer", "detresser", "defaire", "relier", "ecorcer", "torche", "archet", "feu", "epieu", "gourdin", "pelote"]
 const BRAID_FIBERS := 3
 # 0.0.8.66 : tresser, fendre, écorcer, refaire le lien : un peu plus vite (avant 3, 4, 3 et 4 s).
 const BRAID_SECONDS := 2.0
@@ -76,10 +76,11 @@ static func braid_seconds(with_flake: bool) -> float:
 # choix de « Assembler » (avec la hache ou la pioche). « Monter un feu » reste à part. SHOWN_ACTIONS : les boutons
 # du haut ; GROUP_OF : l'action interne et son bouton ; GROUP_CHOICES : les choix de chaque groupe ([id, action, tête]).
 const SHOWN_ACTIONS := ["tresser", "tailler", "fendre", "assembler", "ficeler", "nouer", "detresser", "defaire", "relier", "ecorcer", "feu"]
-const GROUP_OF := {"epieu": "tailler", "gourdin": "tailler", "torche": "assembler", "archet": "assembler"}
+# 0.0.9.10 (#329) : la pelote de fibres, un choix de « Assembler ».
+const GROUP_OF := {"epieu": "tailler", "gourdin": "tailler", "torche": "assembler", "archet": "assembler", "pelote": "assembler"}
 const GROUP_CHOICES := {"tailler": [["eclat", "tailler", "eclat"], ["hache", "tailler", "hache"], ["pioche", "tailler", "pioche"], ["epieu", "epieu", ""], ["gourdin", "gourdin", ""]],
-	"assembler": [["outil", "assembler", ""], ["torche", "torche", ""], ["archet", "archet", ""]]}
-const CHOICE_NAMES := {"eclat": "Éclat", "hache": "Tête de hache", "pioche": "Tête de pioche", "epieu": "Épieu", "gourdin": "Gourdin", "outil": "Hache ou pioche", "torche": "Torche", "archet": "Archet à feu"}
+	"assembler": [["outil", "assembler", ""], ["torche", "torche", ""], ["archet", "archet", ""], ["pelote", "pelote", ""]]}
+const CHOICE_NAMES := {"eclat": "Éclat", "hache": "Tête de hache", "pioche": "Tête de pioche", "epieu": "Épieu", "gourdin": "Gourdin", "outil": "Hache ou pioche", "torche": "Torche", "archet": "Archet à feu", "pelote": "Pelote de fibres"}
 
 static func group_of(action: String) -> String:
 	return GROUP_OF.get(action, action)
@@ -205,7 +206,7 @@ static func result_id(action: String, picks: Dictionary, head: String) -> String
 			return picks.get("outil_use", {}).get("value", {}).get("objet", "")
 		"nouer":
 			return Inventory.BAG_ID
-		"epieu", "gourdin":
+		"epieu", "gourdin", "pelote":
 			return action
 	return ""
 
@@ -319,6 +320,11 @@ static func fits_more(role: String, value: Dictionary) -> bool:
 			return _wood_size(value, CLUB_THICKNESS, CLUB_LENGTH)
 		"corde_arc":
 			return id.begins_with("cordelette_")
+		# 0.0.9.10 (#329) : le bâton de la pelote (une branche fine, comme l'archet) et la ficelle qui la tient.
+		"baton_pelote":
+			return _wood_size(value, PELOTE_THICKNESS, PELOTE_LENGTH)
+		"fil_pelote":
+			return id.begins_with("ficelle_")
 		"bois_feu":
 			return id in ["branche", "tronc"] and int(value.get("brulee", 0)) == 0
 		"resine":
@@ -594,6 +600,11 @@ static func more_choices(inventory: Inventory, role: String) -> Array:
 					model.epaisseur = 2.0
 			"corde_arc":
 				model = {"objet": "cordelette_lin", "longueur": CORD_LENGTH}
+			"baton_pelote":
+				model = CREATIVE_HANDLE.duplicate()
+				model.merge({"epaisseur": 2.0, "longueur": 0.6, "poids": 150.0}, true)
+			"fil_pelote":
+				model = {"objet": "ficelle_lin", "longueur": CORD_LENGTH}
 			"resine":
 				model = {"objet": "ecorce_pin"}
 			"bois":
@@ -802,6 +813,15 @@ static func torch_result(stick: Dictionary, strong: bool) -> Dictionary:
 			made[key] = stick[key]
 	made.poids = snappedf(float(stick.get("poids", 200.0)) + 3.0 * Inventory.instance_weight("fibre_lin", {}) + (Inventory.instance_weight("ecorce_pin", {}) if strong else 0.0), 1.0)
 	return _pile(made)
+
+# 0.0.9.10 (#329, idée de l'utilisateur du 13.12) : la pelote de fibres : un bâton fin (1 à 3 cm, 40 cm à 1,2 m), 3 fibres
+# du même type (la pelote) et une ficelle qui l'attache au bout du bâton. Son poids : les trois.
+const PELOTE_THICKNESS := Vector2(1.0, 3.0)
+const PELOTE_LENGTH := Vector2(0.4, 1.2)
+
+static func pelote_result(stick: Dictionary, fibre_id: String, cord: Dictionary) -> Dictionary:
+	var weight := float(stick.get("poids", 150.0)) + BRAID_FIBERS * Inventory.instance_weight(fibre_id if not fibre_id.is_empty() else "fibre_lin", {}) + Inventory.instance_weight(cord.get("objet", "ficelle_lin"), cord)
+	return _pile({"objet": "pelote", "poids": snappedf(weight, 1.0)})
 
 static func bow_result(stick: Dictionary, cord: Dictionary) -> Dictionary:
 	var made := {"objet": "archet"}

@@ -289,6 +289,9 @@ func _choose() -> void:
 				if distance <= limit and fish_drawn.size() < FISH_ROOM:
 					fish_drawn.append([animal, family])
 				continue
+			# 0.0.9.10 (#60) : Brioche parti en Brioche céleste (le temps de l'éclair) : pas dessiné ici.
+			if animal.away > 0.0:
+				continue
 			if distance <= limit:
 				# Déjà animé : gardé tant qu'un autre n'est pas nettement plus près. 0.0.9.6 : celui qu'on vient de frapper
 				# passe devant (on voit son éclat et son recul).
@@ -335,6 +338,7 @@ func _place_animated() -> void:
 			size *= lerpf(0.55, 1.0, left)
 			at.y -= (1.0 - left) * 0.06
 		var node: Node3D = slot.node
+		node.visible = animal.away <= 0.0
 		node.transform = Transform3D(Basis(Vector3.UP, animal.heading).scaled(Vector3(size, size, size)), at)
 		# 0.0.9.6 : frappé : éclairé de rouge le temps de l'éclat.
 		var kept: Dictionary = slot.models[slot.species]
@@ -347,7 +351,7 @@ func _place_animated() -> void:
 		if player == null:
 			continue
 		var state: int = animal.state
-		var clip: String = Species.clip_of(info, state)
+		var clip: String = Species.clip_of(info, state, animal.variant)
 		var rate := 1.0
 		if state == Species.WALK:
 			rate = minf(animal.speed / float(info.walk), RATE_MAX * 1.6)
@@ -391,7 +395,7 @@ func _place_series() -> void:
 		var size: float = float(info.height) * animal.size / float(models[family.species].top)
 		var at: Vector3 = animal.position
 		# 0.0.9.5 : le renard trotte (pas de bonds) ; l'écureuil bondit.
-		if animal.state == Species.BOUND and not info.has("clips"):
+		if animal.state == Species.BOUND and not info.get("clips", {}).has("saut"):
 			at.y += absf(sin(animal.hop / HOP_LENGTH * PI)) * HOP_HEIGHT * float(info.height) / 0.35
 		var placed := Transform3D(Basis(Vector3.UP, animal.heading).scaled(Vector3(size, size, size)), at) * (target.offset as Transform3D)
 		(target.multi as MultiMesh).set_instance_transform(int(target.used), placed)

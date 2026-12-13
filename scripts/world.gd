@@ -183,6 +183,7 @@ func _ready() -> void:
 		detector_action = saved_action if ObjectDetector.ROLES.has(saved_action) else ""
 		detector_head = str(detector.get("tete", "hache"))
 		detector_on = bool(detector.get("allume", false)) and not detector_action.is_empty()
+	brioche_load(saved_player.get("brioche", {}))
 	# 0.0.8.27 (#160) : l'heure relue (ancien monde ou nouveau : 6 h 30 depuis 0.0.9.6.3, 8 h avant).
 	# 0.0.9.6.3 : un nouveau monde a un premier jour plus long (DayNight.first_day_sun) ; les mondes déjà commencés non.
 	long_first_day = bool(saved_player.get("premier_jour_long", saved_player.is_empty()))
@@ -2453,8 +2454,15 @@ static func strike_sound(clip: String, matter: String) -> String:
 const GameSounds = preload("res://scripts/game_sounds.gd")
 var sounds: Node
 
+# 0.0.9.10 (#60) : sons attendus (enregistrements CC0 à trouver, liste dans assets/sounds/CREDITS.txt) : en attendant, un
+# son proche qui existe déjà (les vrais miaous de Brioche, les cris de l'écureuil).
+const SOUND_FALLBACKS := {"brioche_mrrp": "brioche_miaou", "brioche_baille": "brioche_miaou", "brioche_miaou_doux": "brioche_miaou",
+	"brioche_joue": "brioche_miaou", "ecureuil_caresse": "ecureuil_content", "ecureuil_rale": "ecureuil_cri"}
+
 func play_sound(sound: String, at: Vector3, volume_db: float = 0.0, delay: float = 0.0) -> void:
 	if is_instance_valid(sounds):
+		if SOUND_FALLBACKS.has(sound) and not GameSounds.has(sound):
+			sound = SOUND_FALLBACKS[sound]
 		sounds.play(sound, at, volume_db, delay)
 
 # --- 0.0.8.77 (demande de l'utilisateur) : les sons de la nage et sous l'eau ---
@@ -2582,7 +2590,7 @@ static func item_sound(value: Dictionary) -> Array:
 		return ["poser_pierre", -2.0]
 	if form in ["bois", "outil_brut", "feu"] or id in ["archet", "torche", "torche_forte"]:
 		return ["branche_tombe", -6.0]
-	if form in ["fibre", "ficelle", "feuilles", "plante", "liane", "gazon", "sac"]:
+	if form in ["fibre", "ficelle", "feuilles", "plante", "liane", "gazon", "sac", "pelote"]:
 		return ["feuilles", -10.0]
 	return ["poser_terre", -6.0]
 
@@ -7255,6 +7263,8 @@ func player_data() -> Dictionary:
 		"carnet": notebook.to_array(), "carnet_vu": notebook_seen, "carnet_ouvert": notebook_opened,
 		# 0.0.9.9 (#335) : le détecteur d'objets et la dernière fabrication choisie (O + F).
 		"detecteur": {"action": detector_action, "tete": detector_head, "allume": detector_on},
+		# 0.0.9.10 (#60) : petites tapes sur les célestes, éclairs de Brioche céleste, dernier cadeau de Brioche.
+		"brioche": brioche_save(),
 		# 0.0.8.27 (#160) : l'heure du jour (minutes).
 		"heure": snappedf(day_time, 0.1),
 		# 0.0.8.43 : jours passés (la lune).
@@ -7411,6 +7421,8 @@ const DEATH_MESSAGES := {
 	# 0.0.9.6 (#326) : les hostiles.
 	"rat_demon": "Les rats démons étaient trop nombreux.",
 	"piranha": "Les piranhas de ce lac ont eu raison de vous.",
+	# 0.0.9.10 (#60) : on ne tape pas les célestes.
+	"brioche_celeste": "L'éclair de Brioche céleste : on ne tape pas les célestes.",
 }
 
 static func death_message(cause: String) -> String:
@@ -8890,7 +8902,8 @@ func _on_animal_ate(animal, family, given: bool) -> void:
 
 # 0.0.9.5 : sons des animaux (game_sounds.gd ; fabriqués par le jeu s'il n'y a pas d'enregistrement).
 const ANIMAL_SOUNDS := {
-	"ecureuil": {"content": "ecureuil_content", "mange": "grignoter", "mange_donne": "grignoter", "coup": "coup_animal", "cri": "", "riposte": ""},
+	# 0.0.9.10 (#60, 2e partie) : « caresse » (il penche la tête contre la main), « rale » (une petite tape : il tape du pied).
+	"ecureuil": {"content": "ecureuil_content", "mange": "grignoter", "mange_donne": "grignoter", "coup": "coup_animal", "cri": "", "riposte": "", "caresse": "ecureuil_caresse", "rale": "ecureuil_rale"},
 	"renard": {"content": "renard_content", "mange": "renifler", "mange_donne": "croquer", "coup": "coup_animal", "cri": "renard_glapit", "riposte": "morsure"},
 	"sphere": {"content": "sphere_content", "mange": "", "mange_donne": "croquer", "coup": "sphere_choc", "cri": "", "riposte": "sphere_choc"},
 	# 0.0.9.6 (#326) : « voit » : le cri d'un hostile qui a vu le joueur ; « battu » : à la fin de sa mort douce.
@@ -8898,12 +8911,15 @@ const ANIMAL_SOUNDS := {
 	"piranha": {"content": "", "mange": "", "mange_donne": "", "coup": "coup_animal", "cri": "", "riposte": "piranha_morsure", "voit": "", "battu": "piranha_battu"},
 	# 0.0.9.8 (#60) : Brioche : un miaou content (Ronronnelle donnée, caresse) ou surpris (un coup), ses grognements (deux
 	# coups), son ronron en boucle quand il se frotte (_update_ambience). Enregistrements CC0 (assets/sounds/CREDITS.txt).
-	"brioche": {"content": "brioche_miaou", "mange": "grignoter", "mange_donne": "grignoter", "coup": "", "cri": "", "riposte": "", "sursaut": "brioche_miaou", "feule": "brioche_feule"},
+	# 0.0.9.10 (#60, 2e partie) : une caresse : son petit « mrrp » (il se dandine), un bâillement (il s'étire) ou un miaou
+	# doux (il se roule) : BRIOCHE_CARESSES, selon la caresse ; « joue » : la pelote.
+	"brioche": {"content": "brioche_miaou", "mange": "grignoter", "mange_donne": "grignoter", "coup": "", "cri": "", "riposte": "", "sursaut": "brioche_miaou", "feule": "brioche_feule", "caresse": "brioche_mrrp", "joue": "brioche_joue"},
 }
 
 # --- 0.0.9.5 : combat ---
 # Coup du joueur sur l'animal visé : mains 5, gourdin et épieu 10, épieu durci au feu 15 (lancé : pareil). Un céleste ne
 # se frappe pas : rien ne se passe (Brioche céleste viendra en 0.0.9.8). Le coup part au moment de l'impact du geste.
+const BRIOCHE_CARESSES := ["brioche_mrrp", "brioche_baille", "brioche_miaou_doux"]
 const DAMAGE_HANDS := 5
 const DAMAGE_WEAPON := 10
 const DAMAGE_HARD_SPEAR := 15
@@ -8940,14 +8956,18 @@ func _strike_aimed_animal() -> void:
 # Les dégâts arrivent sur l'animal : un son (rien pour un céleste : on ne le frappe pas), son nom et ce qu'il lui reste.
 func hit_animal(animal, family, damage: int, from: Vector3) -> String:
 	var result: String = animals.strike(animal, family, damage, from)
-	# 0.0.9.7 (#249) : l'écureuil (céleste) qu'on essaie de frapper n'a rien, mais il râle (son cri, enregistré ou fabriqué).
-	if result == "celeste" and family.species == "ecureuil":
-		play_sound("ecureuil_cri", animal.position + Vector3.UP * float(family.info.height) * 0.6, -4.0)
 	if result.is_empty() or result == "celeste":
+		return result
+	# 0.0.9.10 (#60, 2e partie) : une petite tape sur un céleste : il n'a jamais mal, il râle (son : signal « voiced ») ;
+	# trop de tapes : Brioche céleste (celestial_tap).
+	if result == "tape":
+		show_choice("%s râle : il n'aime pas ça !" % str(family.info.name))
+		celestial_tap()
 		return result
 	# 0.0.9.8 (#60) : Brioche n'est jamais blessé (son cri vient du signal « voiced »).
 	if result == "sursaut" or result == "feule":
 		show_choice("Brioche sursaute !" if result == "sursaut" else "Brioche feule : laissez-le tranquille !")
+		celestial_tap()
 		return result
 	var at: Vector3 = animal.position + Vector3.UP * float(family.info.height) * 0.5
 	var sounds_of: Dictionary = ANIMAL_SOUNDS.get(family.species, ANIMAL_SOUNDS.ecureuil)
@@ -8995,8 +9015,11 @@ func _on_animal_defeated(animal, family) -> void:
 # 0.0.9.8 (#60) : Brioche crie : surpris (un coup), il grogne (deux coups, puis tant qu'on reste tout près).
 func _on_animal_voiced(animal, family, sound: String) -> void:
 	var cry := str(ANIMAL_SOUNDS.get(family.species, {}).get(sound, ""))
+	# 0.0.9.10 : Brioche : un son par caresse (se dandine, s'étire, se roule).
+	if sound == "caresse" and family.species == "brioche":
+		cry = BRIOCHE_CARESSES[posmod(int(animal.variant), BRIOCHE_CARESSES.size())]
 	if not cry.is_empty():
-		play_sound(cry, animal.position + Vector3.UP * float(family.info.height) * 0.6, -2.0 if sound == "feule" else -5.0)
+		play_sound(cry, animal.position + Vector3.UP * float(family.info.height) * 0.6, -2.0 if sound == "feule" else (-7.0 if sound == "caresse" else -5.0))
 
 # 0.0.9.6 : un hostile a vu le joueur : son cri (une fois par groupe).
 func _on_animal_roused(animal, family) -> void:
@@ -9204,12 +9227,20 @@ func feed_aimed_animal() -> bool:
 	var held := str(inventory.held().get("objet", ""))
 	var seen := aimed_animal(player.get_target())
 	# 0.0.9.8 (#60) : main vide, sur Brioche : une caresse (il se frotte et ronronne, ou il s'éloigne).
+	# 0.0.9.10 (#60, 2e partie) : tous les célestes (l'écureuil aussi) ; le son vient du signal « voiced ». Brioche, très
+	# en confiance : un cadeau, une fois par journée de jeu (_try_gift).
 	if not seen.is_empty() and held.is_empty() and bool(seen.family.info.get("pet", false)):
 		if animals.pet(seen.animal, seen.family):
-			notebook_mark("brioche")
-			play_sound(str(ANIMAL_SOUNDS.brioche.content), seen.animal.position + Vector3.UP * 0.3, -9.0, 0.3)
+			if seen.family.species == "brioche":
+				notebook_mark("brioche")
+				_try_gift(seen.animal)
 		else:
-			show_choice("Brioche ne veut pas de caresse pour l'instant.")
+			show_choice("%s ne veut pas de caresse pour l'instant." % str(seen.family.info.name))
+		return true
+	# 0.0.9.10 (#329) : la pelote en main, clic droit sur Brioche : il joue (ou s'en va s'il n'en a pas envie).
+	if not seen.is_empty() and held == "pelote" and bool(seen.family.info.get("purrs", false)):
+		if not animals.play(seen.animal, seen.family, seen.animal.position + Vector3.UP * 0.2):
+			show_choice("Brioche n'a pas envie de jouer pour l'instant.")
 		return true
 	if seen.is_empty() or not Animals.likes(seen.family, held):
 		return false
@@ -9218,6 +9249,189 @@ func feed_aimed_animal() -> bool:
 		inventory_unsaved = true
 		# 0.0.9.4 : le grignotement et le petit cri viennent du signal « ate » (_on_animal_ate).
 	return true
+
+# --- 0.0.9.10 (#60, 2e partie, décisions de l'utilisateur du 11 au 13.12) : petites tapes, Brioche céleste, cadeaux ---
+# Une petite tape (clic gauche) sur un céleste (l'écureuil, Brioche) : il n'a jamais mal, mais à la 3e tape d'une journée
+# de jeu (la 4e si Brioche a bien confiance en nous), Brioche céleste arrive (brioche_celeste.gd) : couronne, bâton,
+# éclair. Le premier éclair d'une journée de jeu enlève CELESTE_DAMAGE points de vie, les suivants sont fatals ; en
+# Créatif : rien. Brioche (le vrai) part avec lui un moment et nous fait un peu moins confiance. Le compte des tapes et
+# des éclairs s'oublie après une journée de jeu (CELESTE_FORGET) ; gardé dans joueur.json « brioche ».
+const BriocheCeleste = preload("res://scripts/brioche_celeste.gd")
+const GiftUI = preload("res://scripts/gift_ui.gd")
+const Pelote = preload("res://scripts/pelote.gd")
+const CELESTE_TAPS := 3
+const CELESTE_TAPS_TRUSTED := 4
+const CELESTE_TRUSTED := 0.7
+const CELESTE_FORGET := 1440.0
+const CELESTE_DAMAGE := 70
+const CELESTE_AWAY := 20.0
+const CELESTE_TRUST_LOST := 0.15
+const CELESTE_DISTANCE := 1.8
+var celeste_taps := 0
+var celeste_tap_at := -100000.0
+var celeste_bolts := 0
+var celeste_bolt_at := -100000.0
+var celeste_node: Node3D
+
+# Le temps de jeu en minutes depuis le début du monde (jours passés et heure du jour).
+func game_minutes() -> float:
+	return float(day_count) * DayNight.DAY + day_time
+
+func celestial_tap() -> void:
+	var now := game_minutes()
+	if now - celeste_tap_at > CELESTE_FORGET:
+		celeste_taps = 0
+	celeste_tap_at = now
+	celeste_taps += 1
+	inventory_unsaved = true
+	var needed := CELESTE_TAPS_TRUSTED if animals != null and animals.brioche_trust() >= CELESTE_TRUSTED else CELESTE_TAPS
+	if celeste_taps >= needed and not is_instance_valid(celeste_node):
+		celeste_taps = 0
+		summon_celeste()
+
+# Brioche céleste apparaît devant le joueur, tourné vers lui.
+func summon_celeste() -> void:
+	if not is_instance_valid(player) or is_instance_valid(celeste_node):
+		return
+	var forward := -player.global_transform.basis.z
+	forward.y = 0.0
+	forward = forward.normalized() if forward.length() > 0.01 else Vector3.FORWARD
+	var spot: Vector3 = player.global_position + forward * CELESTE_DISTANCE
+	spot.y = _rest_height(spot)
+	celeste_node = BriocheCeleste.new()
+	add_child(celeste_node)
+	celeste_node.start(self, spot, player.global_position, player)
+	celeste_node.struck.connect(_on_celeste_struck)
+	if animals != null:
+		animals.brioche_leaves(BriocheCeleste.END + CELESTE_AWAY, CELESTE_TRUST_LOST)
+	show_choice("Brioche céleste !")
+
+func _on_celeste_struck() -> void:
+	var now := game_minutes()
+	if now - celeste_bolt_at > CELESTE_FORGET:
+		celeste_bolts = 0
+	celeste_bolt_at = now
+	celeste_bolts += 1
+	inventory_unsaved = true
+	if not survival():
+		show_choice("L'éclair de Brioche céleste : on ne tape pas les célestes (rien en Créatif).")
+		return
+	hurt(CELESTE_DAMAGE if celeste_bolts == 1 else Health.MAX * 2, "brioche_celeste")
+	if not death_open:
+		show_choice("L'éclair de Brioche céleste ! La prochaine fois, il sera fatal.")
+
+# Cadeau de Brioche : une caresse, s'il a très confiance (GIFT_TRUST), une fois par journée de jeu : on choisit une sorte
+# d'objet (gift_ui.gd), on en reçoit jusqu'à GIFT_MAX (ce qui tient dans l'inventaire, GIFT_GROUND de plus au sol au
+# pire). Fermé sans choisir : il reste prêt.
+const GIFT_TRUST := 0.75
+const GIFT_EVERY := 1440.0
+const GIFT_MAX := 50
+const GIFT_GROUND := 3
+var gift_at := -100000.0
+var gift_open := false
+var gift_ui: CanvasLayer
+
+func gift_ready(trust: float) -> bool:
+	return trust >= GIFT_TRUST and game_minutes() - gift_at >= GIFT_EVERY
+
+func _try_gift(animal) -> void:
+	if gift_ready(float(animal.trust)) and not death_open:
+		get_tree().create_timer(1.2).timeout.connect(open_gift)
+
+func open_gift() -> void:
+	if gift_open or death_open or not is_instance_valid(player):
+		return
+	if inventory_open:
+		close_inventory(false)
+	if crafting_open:
+		close_crafting(false)
+	if notebook_open:
+		close_notebook(false)
+	if not is_instance_valid(gift_ui):
+		gift_ui = GiftUI.new()
+		gift_ui.setup(text_scale)
+		add_child(gift_ui)
+		gift_ui.picked.connect(func(id: String) -> void:
+			receive_gift(id)
+			close_gift())
+		gift_ui.closed.connect(close_gift)
+	gift_open = true
+	if player.has_method("release_controls"):
+		player.release_controls()
+	_show_aim(false)
+	gift_ui.open()
+	play_sound("brioche_mrrp", player.global_position, -8.0)
+
+func close_gift() -> void:
+	if not gift_open:
+		return
+	gift_open = false
+	if is_instance_valid(gift_ui):
+		gift_ui.close()
+	_show_aim(true)
+	if DisplayServer.get_name() != "headless":
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+# Le cadeau choisi : jusqu'à GIFT_MAX, rangés où ils tiennent ; GIFT_GROUND de plus au sol au plus. Rend le nombre reçu.
+func receive_gift(id: String) -> int:
+	var model := Inventory.catalog_item(id)
+	if not Inventory.ITEMS.has(str(model.get("objet", ""))):
+		return 0
+	var value := {"objet": model.objet}
+	if Inventory.is_object(model):
+		var pile := []
+		for unit in range(GIFT_MAX):
+			pile.append(Inventory.traits(model))
+		value.pile = pile
+	else:
+		value.nombre = GIFT_MAX
+	var added := inventory.add(value)
+	var dropped := 0
+	if is_instance_valid(ground) and is_instance_valid(player):
+		var near := player.global_position - player.global_transform.basis.z * 0.8
+		for unit in Inventory.units(value).slice(added, added + GIFT_GROUND):
+			ground.drop(unit, player.camera.global_position - player.global_transform.basis.z * 0.3, near, _rest_height, 0.15)
+			dropped += 1
+		objects_dirty = objects_dirty or dropped > 0
+	gift_at = game_minutes()
+	inventory_unsaved = true
+	inventory.changed.emit()
+	if is_instance_valid(player):
+		_glimmers(player.global_position + Vector3.UP * 1.0, Color(1.0, 0.82, 0.38), 0.8)
+	show_choice("Cadeau de Brioche : %d × %s%s" % [added + dropped, Inventory.item_name(model), " (%d au sol)" % dropped if dropped > 0 else ""])
+	return added + dropped
+
+# Sauvegarde (joueur.json « brioche ») : tapes, éclairs, dernier cadeau (minutes de jeu).
+func brioche_save() -> Dictionary:
+	return {"tapes": celeste_taps, "tapes_a": celeste_tap_at, "eclairs": celeste_bolts, "eclair_a": celeste_bolt_at, "cadeau_a": gift_at}
+
+func brioche_load(saved: Variant) -> void:
+	if not saved is Dictionary:
+		return
+	celeste_taps = int(saved.get("tapes", 0))
+	celeste_tap_at = float(saved.get("tapes_a", -100000.0))
+	celeste_bolts = int(saved.get("eclairs", 0))
+	celeste_bolt_at = float(saved.get("eclair_a", -100000.0))
+	gift_at = float(saved.get("cadeau_a", -100000.0))
+
+# --- 0.0.9.10 (#329) : la pelote agitée devant Brioche ---
+# La pelote en main (pelote.gd Dangle dit où elle est et à quelle vitesse elle bouge) : agitée (PELOTE_SPEED) à moins de
+# PLAY_REACH de Brioche, il joue (animals.gd play). Vérifié toutes les PELOTE_EVERY s (léger).
+const PELOTE_SPEED := 0.9
+const PELOTE_EVERY := 0.3
+var _pelote_wait := 0.0
+
+func _update_pelote(delta: float) -> void:
+	_pelote_wait -= delta
+	if _pelote_wait > 0.0:
+		return
+	_pelote_wait = PELOTE_EVERY
+	if animals == null or Pelote.ball_at == Vector3.INF or Pelote.ball_speed < PELOTE_SPEED or str(inventory.held().get("objet", "")) != "pelote":
+		return
+	var found: Array = animals.brioche_near()
+	if found.is_empty() or found[0].position.distance_to(Pelote.ball_at) > Animals.PLAY_REACH:
+		return
+	animals.play(found[0], found[1], Pelote.ball_at)
 
 # Animal visé (son nom s'affiche) : devant ce que touche le regard, à portée de main ; {} sinon.
 func aimed_animal(hit: Dictionary) -> Dictionary:
@@ -9258,6 +9472,7 @@ func _process(delta: float) -> void:
 	_update_underwater()
 	_update_water(delta)
 	_update_animals(delta)
+	_update_pelote(delta)
 	# Sauvegarde régulière (petits fichiers, seulement les zones modifiées : pas de saccade).
 	played_since_save += delta
 	_step_regrow(delta)

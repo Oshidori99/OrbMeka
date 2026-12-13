@@ -915,7 +915,7 @@ func _run() -> void:
 	check(int(met.get("vus", 0)) >= 1 and int(met.get("approches", 0)) >= 1 and met.has("premier_jour") and met.has("premiere_heure") and int(met.get("touches", -1)) == 0 and int(met.get("caresses", -1)) == 0, "meetings counted by species: seen (%d), approached (%d), fed (%d) ; touched and petted ready for later" % [int(met.get("vus", 0)), int(met.get("approches", 0)), int(met.get("nourris", 0))])
 	var reread := Animals.new()
 	reread.meetings_from({"ecureuil": {"vus": 3.0, "nourris": "x", "approches": -2}, "dragon": {"vus": 1}, "renard": 4})
-	check(reread.meetings == {"ecureuil": {"premier_jour": 0, "premiere_heure": 0, "vus": 3, "approches": 0, "nourris": 0, "touches": 0, "caresses": 0, "combattus": 0, "battus": 0}}, "meetings read back: known species and numbers only")
+	check(reread.meetings == {"ecureuil": {"premier_jour": 0, "premiere_heure": 0, "vus": 3, "approches": 0, "nourris": 0, "touches": 0, "caresses": 0, "combattus": 0, "battus": 0, "jeux": 0}}, "meetings read back: known species and numbers only")
 	reread.free()
 	# Créatif : le portrait choisi (onglet Animaux), clic droit sur le sol : un écureuil apparaît ; clic gauche : retiré.
 	check(ResourceLoader.exists(str(info.portrait)) and w.animal_portrait("ecureuil") != null, "the squirrel has its portrait (made in Blender)")

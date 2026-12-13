@@ -37,7 +37,7 @@ static func survival() -> Inventory:
 
 func _run() -> void:
 	check(Controls.ACTIONS.crafting.default.key == KEY_O and Controls.ACTIONS.crafting.default.second.key == KEY_F and Controls.GROUPS.Inventaire.has("crafting"), "O + F: Fabrication, in Contrôles → Inventaire")
-	check(Rules.READY == Rules.ACTIONS and Rules.ACTIONS.size() == 15, "0.0.8.6: the actions are ready (0.0.8.21 : six, with Nouer ; 0.0.8.40 : ten ; 0.0.8.44 : thirteen ; 0.0.8.83 : fifteen, with the spear and the club)")
+	check(Rules.READY == Rules.ACTIONS and Rules.ACTIONS.size() == 16, "0.0.8.6: the actions are ready (0.0.8.21 : six, with Nouer ; 0.0.8.40 : ten ; 0.0.8.44 : thirteen ; 0.0.8.83 : fifteen, with the spear and the club ; 0.0.9.10 : sixteen, with the fibre ball)")
 	# 0.0.8.25 : une branche fine et courte fendue devient une navette ; avec elle, on ficelle deux fois plus vite.
 	var thin := {"objet": "branche", "essence": 1, "epaisseur": 1.8, "fin": 1.5, "longueur": 0.3}
 	var handle := {"objet": "branche", "essence": 1, "epaisseur": 3.5, "fin": 3.0, "longueur": 0.6}
@@ -259,7 +259,7 @@ func _run() -> void:
 	if not world.crafting_open:
 		world.toggle_crafting()
 	await process_frame
-	check(Rules.ACTIONS.size() == 15 and ui.action_buttons.has("detresser") and ui.action_buttons.has("ecorcer"), "15 actions in O + F, among them Détresser, Écorcer, the spear and the club")
+	check(Rules.ACTIONS.size() == 16 and ui.action_buttons.has("detresser") and ui.action_buttons.has("ecorcer"), "16 actions in O + F, among them Détresser, Écorcer, the spear, the club (0.0.9.10 : and the fibre ball)")
 	# 0.0.8.86 (demande de l'utilisateur) : 11 boutons ; épieu et gourdin sont des choix de Tailler, torche et archet de
 	# Assembler (Monter un feu reste à part), chacun avec son image sous son nom.
 	check(ui.action_buttons.size() == 11 and not ui.action_buttons.has("epieu") and not ui.action_buttons.has("torche") and not ui.action_buttons.has("archet") and ui.action_buttons.has("feu"), "11 action buttons: spear and club under Tailler, torch and bow drill under Assembler, the fire apart")
@@ -270,7 +270,7 @@ func _run() -> void:
 	ui.group_buttons.pioche.pressed.emit()
 	check(ui.action == "tailler" and ui.head == "pioche" and ui.group_buttons.pioche.button_pressed, "back to a stone shape: the pickaxe head")
 	ui.choose_action("assembler")
-	check(ui.group_buttons.keys() == ["outil", "torche", "archet"] and ui.group_buttons.outil.button_pressed, "Assembler: axe or pickaxe, torch, bow drill")
+	check(ui.group_buttons.keys() == ["outil", "torche", "archet", "pelote"] and ui.group_buttons.outil.button_pressed, "Assembler: axe or pickaxe, torch, bow drill, fibre ball (0.0.9.10)")
 	ui.group_buttons.torche.pressed.emit()
 	check(ui.action == "torche" and ui.action_buttons.assembler.button_pressed and ui.group_buttons.torche.button_pressed, "choosing Torche: the torch work, Assembler stays lit")
 	ui.choose_action("feu")

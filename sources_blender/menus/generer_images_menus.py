@@ -1461,6 +1461,36 @@ def img_gourdin(skin=None):
     club.matrix_world = stick_frame(42.0, 90.0) @ Matrix.Translation((0.0, 0.0, -0.3))
 
 
+def img_pelote(skin=None):
+    """0.0.9.10 (#329) : la pelote de fibres de Brioche : un bâton en diagonale, une ficelle qui pend de son bout et la
+    pelote ronde et duveteuse au bout de la ficelle (des tours de fibres croisés)."""
+    tip = Vector((0.26, 0.0, 0.40))
+    stick("Baton_pelote", (-0.34, 0.0, 0.02), tip, 0.016, 0.012)
+    ball_c = Vector((0.20, 0.0, 0.07))
+    straw = noisy("Pelote", lin((0.66, 0.52, 0.27)), lin((0.86, 0.74, 0.46)), scale=30.0, roughness=0.95, bump=0.35)
+    cord = principled("Ficelle_pelote", lin((0.72, 0.62, 0.40)), roughness=0.9)
+    # La ficelle : une courbe douce du bout du bâton au haut de la pelote.
+    top = ball_c + Vector((0.0, 0.0, 0.07))
+    previous = tip
+    for step in range(1, 9):
+        u = step / 8.0
+        point = tip.lerp(top, u) + Vector((0.035 * math.sin(u * math.pi), 0.0, 0.0))
+        piece = stick("Ficelle_%d" % step, previous, point, 0.0045, 0.0045, sides=8)
+        assign(piece, cord)
+        previous = point
+    ball = blob("Pelote", 0.075, 11, rough=0.08, subdiv=3)
+    place(ball, location=ball_c)
+    assign(ball, straw)
+    # Les tours de fibres : des anneaux fins tout autour, dans tous les sens.
+    rng = random.Random(29)
+    for index in range(9):
+        bm = bmesh.new()
+        bmesh.ops.create_cone(bm, cap_ends=False, segments=40, radius1=0.077, radius2=0.077, depth=0.006)
+        ring = mesh_object("Tour_%d" % index, bm)
+        place(ring, location=ball_c, rotation=(rng.uniform(0, 180), rng.uniform(0, 180), rng.uniform(0, 180)))
+        assign(ring, cord)
+
+
 def half_shell(name, radius, squash, mat):
     """Moitié de coque de noisette : une demi-sphère creuse (épaisseur par Solidify), ouverte vers +Z."""
     bm = bmesh.new()
@@ -1914,6 +1944,7 @@ IMAGES = {
     "viande_rat_demon_cuite": img_viande_rat_demon_cuite,
     "filet_piranha": img_filet_piranha,
     "filet_piranha_cuit": img_filet_piranha_cuit,
+    "pelote": img_pelote,
 }
 # Raccourcis de ORBMEKA_IMAGES (un nom = plusieurs images).
 GROUPES = {"viandes": ["viande_rat_demon", "viande_rat_demon_cuite", "filet_piranha", "filet_piranha_cuit"],
