@@ -3,6 +3,8 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Animaux » (0.0.9) ===
 
+0.0.9.22 — Windows : le programme porte le nom de son auteur (Oshidori99), une description et un copyright ; note pour le faire accepter par Windows (signalement à Microsoft)
+
 0.0.9.21 — Plus rapide, fin de la série Animaux : rouvrir un monde en 2 s au lieu de 3,5 (la graine gardée à part), plus de gel en volant ni à la création du monde, fermer un monde juste ouvert sans attendre ; marcher plus fluide
 
 0.0.9.20 — Plus rapide : premier menu plus tôt (1,5 s au lieu de 2,9 s), fabrication et pause sans à-coup, sauvegarde automatique plus légère, accueil figé en Performance et sur le Web ; la Ronronnelle ne se plante plus près de Brioche ; « Casser / Arracher » ne frappe jamais un animal

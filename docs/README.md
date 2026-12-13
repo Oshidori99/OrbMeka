@@ -1,6 +1,17 @@
-# OrbMeka™ — prototype 0.0.9.21
+# OrbMeka™ — prototype 0.0.9.22
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
+
+## 0.0.9.22 — Windows : nom de l'auteur dans le programme
+Publiée. Demande de l'utilisateur (un ami ne pouvait pas lancer le jeu).
+- **Programme Windows** : éditeur « Oshidori99 », description et copyright (export_presets.cfg) ; l'icône OrbMeka y
+  était déjà. Windows peut encore bloquer le jeu : seule une signature l'évite.
+- **Faire accepter le jeu** : docs/idees/windows-confiance.md (signalement gratuit à Microsoft à chaque version ;
+  signature Microsoft impossible pour un particulier en Suisse ; certificat classique payant).
+- **Web** : le message « Cross-Origin Isolation / SharedArrayBuffer » vient d'une page sans l'option itch.io, d'un
+  index.html ouvert sur le PC ou de Safari : jouer sur la page itch.io avec Chrome, Edge ou Firefox.
+- Tests réussis : prototype, history_resume, menu, web_fixes.
+- À tester : clic droit sur OrbMeka.exe → Propriétés → Détails (« Oshidori99 », copyright).
 
 ## 0.0.9.21 — Plus rapide (optimisation, 2e partie) ; fin de la série Animaux
 Publiée. #327 (2e partie : D2, F3, F9, F4, S7, F6, F8) ; milestone 0.0.9 fermée.
