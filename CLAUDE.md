@@ -177,7 +177,7 @@ L'utilisateur peut lancer Claude Code dans le cloud depuis son téléphone, sur 
 - **0.0.9 — Animaux** : série finie, 0.0.9.21 publiée (13.12). Notées pour plus tard : #364 (caresses animées, effort
   extra ou max), #366 (barre « Amour » et petits), #367 (mieux voir Brioche de près), #368 (vraie couronne en or :
   **rappeler à l'utilisateur de régler Opus max** ; mère de Brioche « Mère Neko-chan », déesse, qui se passe la couronne
-  avec lui ; l'utilisateur la voulait encore dans la 0.0.9 : lui demander s'il veut une 0.0.9.22 pour elle), #336
+  avec lui ; pas de 0.0.9.22 pour elle, choix de l'utilisateur le 13.12 : plus tard), #336
   (détecteur gratuit les premiers jours), #359 (terrain). Milestone 0.1.4 au-delà de 12 issues (14) : à couper.
 - **0.1.1 — Paramètres 3** : plan validé dans docs/idees/0.1.1-aide-et-info.md, issues #285 à #289 ; ne pas coder avant « vas-y ».
 
