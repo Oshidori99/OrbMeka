@@ -12,9 +12,9 @@ extends Node3D
 # 2 ou 3, choisis parmi les nouveautés : liste NEWS_RUNNERS ([id, peau], peau vide pour un animal).
 # Chacun prend son modèle Blender, sinon une forme simple (character_model.gd, partagé avec le jeu).
 # Le reste du fichier (sol, gazon, plage, ciel, caméra) ne change pas d'une version à l'autre.
-const NEWS_VERSION := "0.0.9.7"
-const NEWS_TEXT := "Nouveau : Ronronnelle, oiseaux,
-chouette, rossignol et grillons"
+const NEWS_VERSION := "0.0.9.8"
+const NEWS_TEXT := "Nouveau : Brioche, dans son coin
+près de la Ronronnelle"
 
 # 0.0.3.25 : les nouveautés en aller-retour sur l'herbe libre, devant la place de sable et pierre (sous le panneau des
 # menus, vers la droite), chacune sur sa rangée.
@@ -25,12 +25,17 @@ chouette, rossignol et grillons"
 # 0.0.9.5 : le renard (il revient dans le monde, neutre) et l'écureuil.
 # 0.0.9.6 : le renard (plus lent) et un rat démon (modèle du monde : un chemin « res:// » au lieu d'un personnage,
 # agrandi à RAT_SHOWN m, qui joue son animation « course »).
-const NEWS_RUNNERS := [["fox", ""], ["res://assets/animals/rat_demon.glb", ""]]
+# 0.0.9.8 : Brioche (modèle du monde, sa couronne cachée comme dans le monde), au trot, et le renard.
+const NEWS_RUNNERS := [["fox", ""], ["res://assets/animals/brioche.glb", ""]]
 const RAT_SHOWN := 0.75
+# 0.0.9.8 : hauteur montrée de chaque animal du monde (RAT_SHOWN sinon), et son animation de course (la première trouvée).
+const ANIMAL_SHOWN := {"res://assets/animals/brioche.glb": 0.6}
+const ANIMAL_RUNS := ["course", "trot", "marche"]
+const ANIMAL_HIDDEN := ["Couronne"]
 const NEWS_Z := [6.3, 7.1]
 const RUN_FROM := 5.4
 const RUN_TO := 9.2
-const RUN_SPEEDS := [3.0, 2.2]
+const RUN_SPEEDS := [3.0, 1.6]
 # 0.0.4.2 et suivantes : le renard (première rangée) accélère peu à peu jusqu'à FOX_TOP puis ralentit,
 # comme ↑ puis ↓ maintenus ; cycle de FOX_CYCLE secondes.
 const FOX_TOP := 7.5
@@ -76,13 +81,18 @@ func _animal_runner(path: String) -> Node3D:
 	holder.add_child(model)
 	var top := 0.0
 	for found: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		if found.name in ANIMAL_HIDDEN:
+			found.visible = false
+			continue
 		var box: AABB = found.mesh.get_aabb()
 		top = maxf(top, box.position.y + box.size.y)
-	model.scale = Vector3.ONE * (RAT_SHOWN / maxf(top, 0.01))
+	model.scale = Vector3.ONE * (float(ANIMAL_SHOWN.get(path, RAT_SHOWN)) / maxf(top, 0.01))
 	var player: AnimationPlayer = model.find_child("AnimationPlayer", true, false)
-	if player != null and player.has_animation("course"):
-		player.get_animation("course").loop_mode = Animation.LOOP_LINEAR
-		player.play("course")
+	for run in ANIMAL_RUNS:
+		if player != null and player.has_animation(run):
+			player.get_animation(run).loop_mode = Animation.LOOP_LINEAR
+			player.play(run)
+			break
 	return holder
 
 # 0.0.7.20 : forêt de pins en fond (pins du jeu, trees.gd), seulement du côté que regarde la caméra, sur l'herbe.

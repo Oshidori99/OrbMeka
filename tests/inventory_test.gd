@@ -78,7 +78,7 @@ func _run() -> void:
 	var wood: Array = ui.catalog_slots.filter(func(slot): return slot.visible).map(func(slot): return slot.item)
 	check(wood.size() == 8 and wood.map(func(item): return item.objet) == ["tronc", "branche", "tronc", "branche", "tronc", "branche", "tronc", "branche"] and wood.map(func(item): return int(item.essence)) == [0, 0, 1, 1, 2, 2, 3, 3], "Bois: a trunk and a branch for each tree")
 	check(wood.all(func(item): return float(item.longueur) == 1.0 and float(item.epaisseur) == (20.0 if item.objet == "tronc" else 4.0)) and Inventory.catalog_item("tronc:2") == Inventory.catalog_item("tronc:2"), "trunks 20 cm, branches 4 cm, 1 m long, always the same")
-	check(Inventory.item_name(wood[2]) == ("Bâton de noisetier" if float(Inventory.flat(wood[2].objet, wood[2].pile[-1] if wood[2].has("pile") else wood[2]).get("epaisseur", 99.0)) < 8.0 else "Tronc de noisetier") and Inventory.item_name(wood[7]) == "Branche de tilleul" and ItemIcons.tab("wood", 34) != null, "named after their tree, with a tab picture")
+	check(Inventory.item_name(wood[2]) == "Tronc de noisetier" and Inventory.item_name(wood[7]) == "Branche de tilleul" and ItemIcons.tab("wood", 34) != null, "named after their tree, with a tab picture")
 	# 0.0.8.15 : l'onglet Plantes montre ses objets (avant : la grille, par erreur), la grille est le dernier onglet.
 	ui.show_category(5)
 	check(ui.catalog.visible and not ui.grid_box.visible and ui.catalog_slots.filter(func(slot): return slot.visible).map(func(slot): return slot.item.objet).has("fibre_lin"), "Plantes tab: its items, not the grid")
@@ -104,6 +104,19 @@ func _run() -> void:
 	check(world.inventory.item("bar", 1).objet == "pioche_pierre", "right click on Outils: the stone pickaxe in the first free slot (0.0.8.24: no more basic pickaxe)")
 	# 0.0.8.24 (demandes de l'utilisateur) : en Créatif, un objet du catalogue compte 99 (et le reste) ; un outil, un seul.
 	check(Inventory.shown_count(world.inventory.item("bar", 0)) == 99 and Inventory.shown_count(world.inventory.item("bar", 1)) == 1 and not Inventory.CATEGORIES[3].objets.has("pioche"), "creative: 99 of a catalog item, one tool, no basic pickaxe in Outils")
+	# 0.0.9.8 (#338, signalé par l'utilisateur) : un sac (objet pris un par un) posé sur un sac : il ne s'empile pas.
+	ui.show_category(7)
+	var bag_at: int = Inventory.CATEGORIES[7].objets.find("sac_filet")
+	ui._on_catalog(MOUSE_BUTTON_LEFT, bag_at)
+	ui._on_slot(MOUSE_BUTTON_LEFT, "bar", 6)
+	ui._on_catalog(MOUSE_BUTTON_LEFT, bag_at)
+	ui._on_slot(MOUSE_BUTTON_LEFT, "bar", 6)
+	check(Inventory.CATEGORIES[7].id == "equipment" and world.inventory.item("bar", 6).get("objet") == "sac_filet" and Inventory.count(world.inventory.item("bar", 6)) == 1 and ui.cursor_item.get("objet") == "sac_filet" and Inventory.count(ui.cursor_item) == 1, "creative: a bag on a bag does not stack, one per slot (#338)")
+	ui._on_slot(MOUSE_BUTTON_LEFT, "bar", 7)
+	check(Inventory.count(world.inventory.item("bar", 7)) == 1 and ui.cursor_item.is_empty(), "put in an empty slot: one there too")
+	world.inventory.take("bar", 6)
+	world.inventory.take("bar", 7)
+	ui.show_category(3)
 	# 0.0.8.85 (signalé par l'utilisateur) : clic droit sur une branche du catalogue : une de plus (pas 99 à chaque fois).
 	var wood_tab := -1
 	for tab in range(Inventory.CATEGORIES.size()):
@@ -388,8 +401,8 @@ func _data_checks() -> void:
 	check(bag.put("bar", 4, {"objet": "silex", "nombre": 1}) == {"objet": "silex", "nombre": 1}, "a 650 g stone does not fit in the 425 g left in the pockets")
 	bag.select(0)
 	check(bag.use_held(3) and Inventory.count(bag.held()) == 9 and bag.held_kind() == 2, "placing uses handfuls")
-	# 0.0.8.21 : le sac en filet : son image faite dans Blender (plus grande, avec mipmaps) ; 0.0.8.83 : les armes aussi ; 0.0.9.6 : les viandes.
-	var icons := Inventory.ITEMS.keys().all(func(id): return ItemIcons.texture(id) != null and (ItemIcons.texture(id).get_width() == ItemIcons.SIZE or Inventory.ITEMS[id].get("forme", "") in ["sac", "animal", "viande"] or Inventory.ITEMS[id].get("arme", false)))
+	# 0.0.8.21 : le sac en filet : son image faite dans Blender (plus grande, avec mipmaps) ; 0.0.8.83 : les armes aussi ; 0.0.9.6 : les viandes ; 0.0.9.8 : torches et archet (#339).
+	var icons := Inventory.ITEMS.keys().all(func(id): return ItemIcons.texture(id) != null and (ItemIcons.texture(id).get_width() == ItemIcons.SIZE or Inventory.ITEMS[id].get("forme", "") in ["sac", "animal", "viande"] or Inventory.ITEMS[id].get("arme", false) or id in ["torche", "torche_forte", "archet"]))
 	check(icons and ItemIcons.hand() != null and ItemIcons.pocket() != null and ItemIcons.natural_tab(34) != null and ItemIcons.texture("sable") == ItemIcons.texture("sable"), "an icon for every item, hand and pocket pictures, made once")
 	var weights := [[0.0, "0,000 g"], [0.5, "500,0 mg"], [1.0, "1,000 g"], [12.5, "12,50 g"], [150.0, "150,0 g"], [999.96, "1,000 kg"], [1000.0, "1,000 kg"], [12345.0, "12,35 kg"], [999999.0, "1,000 Mg"], [2500000.0, "2,500 Mg"]]
 	check(weights.all(func(pair): return Inventory.format_weight(pair[0]) == pair[1]), "weights always with 4 digits: " + str(weights.map(func(pair): return Inventory.format_weight(pair[0]))))

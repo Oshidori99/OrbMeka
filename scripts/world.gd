@@ -2676,6 +2676,8 @@ func _update_ambience(delta: float) -> void:
 	sounds.set_loop("torche_boucle", torches.slice(0, 2), -14.0, 14.0)
 	sounds.set_loop("eau_riviere", river_spot(ear), -5.0, RIVER_HEAR + 4.0)
 	sounds.set_loop("eau_lac", lake_spot(ear), -10.0, 24.0)
+	# 0.0.9.8 (#60) : Brioche ronronne quand il se frotte (un son doux, entendu de près).
+	sounds.set_loop("brioche_ronron", animals.purr_spots() if animals != null else [], -6.0, 7.0)
 
 # Là où coule la rivière la plus proche de l'oreille ([] : aucune à portée).
 func river_spot(ear: Vector3) -> Array:
@@ -2740,6 +2742,11 @@ func step_chop(delta: float, holding: bool) -> bool:
 	# 0.0.7.26 (#212) : rejet de noisetier visé : cassé en maintenant.
 	if not hit.is_empty() and is_instance_valid(hit.get("collider")) and hit.collider.is_in_group("shoots") and player.camera.global_position.distance_to(hit.position) <= player.break_reach + 0.01:
 		return _step_break_shoot(delta, hit.collider)
+	# 0.0.9.8 (#340, signalé par l'utilisateur : viser un rejet cassait le tronc) : un rejet planté tout près du pied est
+	# en partie dans le cylindre du tronc ; un rejet sur la ligne de visée, juste derrière ce qu'on touche, passe avant.
+	var shoot_body := aimed_shoot(hit)
+	if shoot_body != null:
+		return _step_break_shoot(delta, shoot_body)
 	var tree: Node3D = null
 	if not hit.is_empty() and is_instance_valid(hit.get("collider")) and hit.collider.is_in_group("trees") and player.camera.global_position.distance_to(hit.position) <= player.break_reach + 0.01:
 		# 0.0.7.9 : la tige de visée d'un morceau coupé renvoie à son arbre.
@@ -2871,6 +2878,36 @@ static func dead_branch_item(branch: Dictionary) -> Dictionary:
 	if rotten:
 		item.pourrie = 1
 	return item
+
+# 0.0.9.8 (#340) : rejet sur la ligne de visée, à portée, au plus SHOOT_BEHIND m derrière le premier obstacle touché
+# (tronc ou branche d'un arbre, pas un rocher ni le sol) ; null sinon. Rayon sur la couche 2 seulement (rejets, objets).
+const SHOOT_BEHIND := 0.6
+
+func aimed_shoot(hit: Dictionary) -> Node3D:
+	if hit.is_empty() or not is_instance_valid(player) or player.camera == null or not is_instance_valid(hit.get("collider")) or not hit.collider.is_in_group("trees"):
+		return null
+	var from: Vector3 = player.camera.global_position
+	var first := from.distance_to(hit.position)
+	var reach := minf(player.break_reach, first + SHOOT_BEHIND)
+	var query := PhysicsRayQueryParameters3D.create(from, from - player.camera.global_transform.basis.z * reach, 2)
+	var excluded: Array[RID] = [player.get_rid()]
+	for attempt in range(4):
+		query.exclude = excluded
+		var found := get_world_3d().direct_space_state.intersect_ray(query)
+		if found.is_empty() or not is_instance_valid(found.get("collider")):
+			return null
+		if found.collider.is_in_group("shoots"):
+			return found.collider
+		excluded.append(found.rid)
+	return null
+
+# Rejet visé, à portée : touché en premier, ou juste derrière le tronc (aimed_shoot) ; null sinon.
+func shoot_in_aim(hit: Dictionary) -> Node3D:
+	if hit.is_empty() or not is_instance_valid(hit.get("collider")) or not is_instance_valid(player):
+		return null
+	if hit.collider.is_in_group("shoots"):
+		return hit.collider if player.camera.global_position.distance_to(hit.position) <= player.break_reach + 0.01 else null
+	return aimed_shoot(hit)
 
 # Rejets debout d'une colonne : un dessin pour tous (écorce de noisetier) et une petite collision chacun pour les viser
 # (couche 2 : le joueur passe au travers).
@@ -5391,6 +5428,9 @@ func _refused_message(reason: String, value: Dictionary) -> String:
 		# 0.0.8.21 (#207) : ce qui passe entre les mailles du sac.
 		"mailles":
 			return "%s passe entre les mailles du sac : gardez-le en main ou en poche." % Inventory.item_name(value)
+		# 0.0.9.8 (#337) : le feu de camp, seulement dans les mains.
+		"mains":
+			return "%s : seulement dans les mains, et elles sont prises." % Inventory.item_name(value)
 	return "Inventaire plein." if game_mode == Inventory.CREATIVE else ("Mains, poches et sacs pleins." if inventory.bag_worn(0) else "Mains et poches pleines.")
 
 # --- 0.0.7.5 : cueillir (demande de l'utilisateur : il faut vraiment viser la pomme ou la noisette) ---
@@ -5529,6 +5569,9 @@ func looked_text(hit: Dictionary) -> String:
 	var seen := aimed_animal(hit)
 	if not seen.is_empty():
 		return str(seen.name)
+	# 0.0.9.8 (#340) : un rejet visé (même tout près du tronc) : son nom, pas celui du noisetier.
+	if shoot_in_aim(hit) != null:
+		return "Rejet de noisetier"
 	var wood := aimed_wood(hit)
 	if not wood.is_empty():
 		var tree: Node3D = wood.tree
@@ -5565,6 +5608,8 @@ func looked_item(hit: Dictionary) -> String:
 	# 0.0.9.2 : un animal visé n'est pas un objet (0.0.9.3 : son portrait, _update_looked).
 	if not aimed_animal(hit).is_empty():
 		return ""
+	if shoot_in_aim(hit) != null:
+		return "branche"
 	var wood := aimed_wood(hit)
 	if not wood.is_empty():
 		var tree: Node3D = wood.tree
@@ -8641,6 +8686,7 @@ func _create_animals() -> void:
 	animals.attacked.connect(_on_animal_attacked)
 	animals.defeated.connect(_on_animal_defeated)
 	animals.roused.connect(_on_animal_roused)
+	animals.voiced.connect(_on_animal_voiced)
 	animals.catch_up = catch_up_time
 	add_child(animals)
 	var problem: String = animals.load_from(save_folder)
@@ -8696,6 +8742,9 @@ const ANIMAL_SOUNDS := {
 	# 0.0.9.6 (#326) : « voit » : le cri d'un hostile qui a vu le joueur ; « battu » : à la fin de sa mort douce.
 	"rat_demon": {"content": "", "mange": "renifler", "mange_donne": "croquer", "coup": "coup_animal", "cri": "rat_couine", "riposte": "morsure", "voit": "rat_cri", "battu": "rat_couine"},
 	"piranha": {"content": "", "mange": "", "mange_donne": "", "coup": "coup_animal", "cri": "", "riposte": "piranha_morsure", "voit": "", "battu": "piranha_battu"},
+	# 0.0.9.8 (#60) : Brioche : un miaou content (Ronronnelle donnée, caresse) ou surpris (un coup), ses grognements (deux
+	# coups), son ronron en boucle quand il se frotte (_update_ambience). Enregistrements CC0 (assets/sounds/CREDITS.txt).
+	"brioche": {"content": "brioche_miaou", "mange": "grignoter", "mange_donne": "grignoter", "coup": "", "cri": "", "riposte": "", "sursaut": "brioche_miaou", "feule": "brioche_feule"},
 }
 
 # --- 0.0.9.5 : combat ---
@@ -8742,6 +8791,10 @@ func hit_animal(animal, family, damage: int, from: Vector3) -> String:
 		play_sound("ecureuil_cri", animal.position + Vector3.UP * float(family.info.height) * 0.6, -4.0)
 	if result.is_empty() or result == "celeste":
 		return result
+	# 0.0.9.8 (#60) : Brioche n'est jamais blessé (son cri vient du signal « voiced »).
+	if result == "sursaut" or result == "feule":
+		show_choice("Brioche sursaute !" if result == "sursaut" else "Brioche feule : laissez-le tranquille !")
+		return result
 	var at: Vector3 = animal.position + Vector3.UP * float(family.info.height) * 0.5
 	var sounds_of: Dictionary = ANIMAL_SOUNDS.get(family.species, ANIMAL_SOUNDS.ecureuil)
 	play_sound(str(sounds_of.coup), at, -3.0)
@@ -8784,6 +8837,12 @@ func _on_animal_defeated(animal, family) -> void:
 		else:
 			ground.drop(piece, at, Vector3(at.x, at.y, at.z), _rest_height, 0.1)
 		objects_dirty = true
+
+# 0.0.9.8 (#60) : Brioche crie : surpris (un coup), il grogne (deux coups, puis tant qu'on reste tout près).
+func _on_animal_voiced(animal, family, sound: String) -> void:
+	var cry := str(ANIMAL_SOUNDS.get(family.species, {}).get(sound, ""))
+	if not cry.is_empty():
+		play_sound(cry, animal.position + Vector3.UP * float(family.info.height) * 0.6, -2.0 if sound == "feule" else -5.0)
 
 # 0.0.9.6 : un hostile a vu le joueur : son cri (une fois par groupe).
 func _on_animal_roused(animal, family) -> void:
@@ -8927,6 +8986,10 @@ func place_animal_brush(hit: Dictionary) -> bool:
 	var normal: Vector3 = hit.get("normal", Vector3.UP)
 	if normal.y < 0.5 or not animals.place_animal(animal_brush, hit.position):
 		play_ui("refus")
+		# 0.0.9.8 (#60) : Brioche vit déjà dans ce monde : il reste chez lui (on dit où).
+		var home: Vector3 = animals.unique_at(animal_brush) if bool(AnimalSpecies.SPECIES.get(animal_brush, {}).get("unique", false)) else Vector3.INF
+		if home.is_finite():
+			_notify("%s vit déjà dans ce monde, près de %d, %d." % [str(AnimalSpecies.SPECIES[animal_brush].name), roundi(home.x), roundi(home.z)])
 		return true
 	play_sound("objet_poser", hit.position)
 	return true
@@ -8937,6 +9000,11 @@ func animal_brush_break() -> bool:
 		return false
 	var seen := aimed_animal(player.get_target())
 	if seen.is_empty():
+		return true
+	# 0.0.9.8 (#60) : le Brioche du monde ne s'en va pas.
+	if Animals.from_seed(seen.family):
+		play_ui("refus")
+		show_choice("Brioche est chez lui : il reste.")
 		return true
 	var at: Vector3 = seen.animal.position
 	animals.remove_animal(seen.animal, seen.family)
@@ -8981,6 +9049,14 @@ func feed_aimed_animal() -> bool:
 		return false
 	var held := str(inventory.held().get("objet", ""))
 	var seen := aimed_animal(player.get_target())
+	# 0.0.9.8 (#60) : main vide, sur Brioche : une caresse (il se frotte et ronronne, ou il s'éloigne).
+	if not seen.is_empty() and held.is_empty() and bool(seen.family.info.get("pet", false)):
+		if animals.pet(seen.animal, seen.family):
+			notebook_mark("brioche")
+			play_sound(str(ANIMAL_SOUNDS.brioche.content), seen.animal.position + Vector3.UP * 0.3, -9.0, 0.3)
+		else:
+			show_choice("Brioche ne veut pas de caresse pour l'instant.")
+		return true
 	if seen.is_empty() or not Animals.likes(seen.family, held):
 		return false
 	if animals.feed(seen.animal, seen.family, held):

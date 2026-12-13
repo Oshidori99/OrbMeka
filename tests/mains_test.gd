@@ -98,6 +98,30 @@ func _run() -> void:
 	world.apply_held()
 	await frames(3)
 	check(not world.both_hands_held() and world.right_hand_item().get("objet") == "tronc" and world.left_hand_item().get("objet") == "noisette" and not player.hand_view.both, "the hazelnut chosen: the right hand carries the log, the left one takes the hazelnut")
+	# 0.0.9.8 (#337, demande de l'utilisateur) : le feu de camp, seulement dans les mains (jamais en poche ni dans un sac,
+	# ni dans la grille du Créatif) ; on le voit à la première personne.
+	var log_kept: Dictionary = inv.take("bar", 0)
+	var kit := {"objet": "feu_camp", "pile": [{"brule": 120.0}]}
+	var pocket := -1
+	for index in Inventory.POCKETS:
+		if pocket < 0 and inv.usable("bar", index) and inv.item("bar", index).is_empty():
+			pocket = index
+	var refused: Dictionary = inv.put("bar", pocket, kit.duplicate(true)) if pocket >= 0 else {}
+	check(pocket >= 0 and not refused.is_empty() and inv.item("bar", pocket).is_empty() and inv.last_refusal == "mains" and inv.fit_count("bar", pocket, kit) == 0 and Inventory.hands_only("feu_camp"), "a campfire never goes in a pocket or a bag (#337)")
+	check(inv.put("bar", 0, kit.duplicate(true)).is_empty() and inv.item("bar", 0).get("objet") == "feu_camp", "it goes in the hands")
+	inv.select(2)
+	world.apply_held()
+	await frames(3)
+	check(world.right_hand_item().get("objet") == "feu_camp" and shown(player.right_hand_view), "another item chosen: the right hand carries the campfire, seen in first person")
+	inv.select(0)
+	world.apply_held()
+	await frames(3)
+	check(world.left_hand_item().get("objet") == "feu_camp" and shown(player.hand_view), "the campfire chosen: held, seen in first person")
+	inv.take("bar", 0)
+	inv.put("bar", 0, log_kept)
+	inv.select(2)
+	world.apply_held()
+	await frames(3)
 	# Les gestes sont faits par la main gauche, aussi par le corps (vu de dos, ombre).
 	# 0.0.8.67 : creuser est un coup (élan, impact, retour) que le corps suit au même instant ; la main droite porte le
 	# tronc : le geste se fait d'une seule main.
@@ -111,6 +135,8 @@ func _run() -> void:
 	world.apply_held()
 	await frames(3)
 	check(world.left_hand_item().get("objet") == "terre" and world.right_hand_item().is_empty() and shown(player.hand_view) and not shown(player.right_hand_view), "creative: the chosen item in the left hand, the right one empty")
+	inv._store().bar[1] = {}
+	check(inv.fit_count("grid", 0, {"objet": "feu_camp", "pile": [{}]}) == 0 and inv.fit_count("bar", 5, {"objet": "feu_camp", "pile": [{}]}) == 0 and inv.fit_count("bar", 1, {"objet": "feu_camp", "pile": [{}]}) == 1, "creative too: the campfire only in the two hand slots (#337)")
 	app.return_to_worlds()
 	for path in [fixture, fixture + ".worlds"]:
 		if FileAccess.file_exists(path):

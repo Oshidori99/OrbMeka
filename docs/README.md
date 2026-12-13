@@ -1,7 +1,33 @@
-# OrbMeka™ — prototype 0.0.9.7
+# OrbMeka™ — prototype 0.0.9.8
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
 
+## 0.0.9.8 — Brioche
+Publiée. #60 Brioche (1re partie), et les corrections demandées par l'utilisateur en jouant la 0.0.9.7 (#337 à #341).
+- **Brioche** (#60) : petit chat céleste, **un seul par monde**, dans son coin à côté de la première touffe de
+  Ronronnelle (génération 35 ; les mondes plus anciens n'en ont pas). Modèle Blender avec squelette et 9 animations
+  (couché, assis, marche, trot, mange, dort, se frotte, sursaute, feule), version légère au loin, portrait. Il ne mange
+  que la Ronronnelle (il va à sa touffe). **C'est lui qui décide** si on peut approcher : sa confiance (la première
+  rencontre compte double), son **humeur du jour** (certains jours généreux, d'autres grognons), la Ronronnelle en main
+  (clic droit : la lui donner). S'il accepte : il vient **se frotter** à vous et **ronronne** ; clic droit main vide :
+  une **caresse** (sa confiance monte un peu) ; très en confiance, il vous **suit** un peu autour de chez lui. Frappé :
+  1 coup, il **sursaute** ; 2 coups, il **feule** (dos rond, crocs) tant qu'on reste près ; **jamais blessé** ; il en
+  veut un moment (oublié en moins d'une journée). Sa couronne est déjà dans le modèle, cachée (Brioche céleste : 0.0.9.10).
+  Créatif : onglet Animaux ; celui du monde ne se déplace ni ne se retire ; dans un monde sans lui, un seul posé.
+  Carnet de route : case « Brioche » sous la Ronronnelle. Sons CC0 : ronron et grognements (BigSoundBank).
+- **Épieu** (#341) : une branche droite de **90 cm** suffit (au lieu de 1,2 m) ; le carnet dit où la trouver (un rejet
+  de noisetier long et épais : environ un noisetier sur deux en a un). Les bâtons des armes sont revenus comme avant la
+  0.0.9.7 (épieu : branche droite de 2 à 4,5 cm ; gourdin : 4 à 10 cm, 40 cm à 1 m).
+- **Rejets de noisetier** (#340) : un rejet visé tout près du pied est bien celui qui casse (avant : le tronc) ; son
+  nom s'affiche au viseur.
+- **Feu de camp** (#337) : seulement dans les mains (jamais en poche, dans un sac ni dans la grille du Créatif) ; on le
+  voit maintenant à la première personne.
+- **Créatif** (#338) : un sac, un outil, une arme, une torche… : un seul par case (un nouveau clic ne s'empile plus).
+- **Images** (#339) : torche, torche forte (et allumées, avec leur flamme) et archet à feu : leurs images Blender dans
+  l'inventaire, au lieu d'un bâton.
+- Tests réussis en local : brioche (nouveau, 35 vérifications), sticks, mains, inventory, nourriture_bois, armes,
+  animaux, et les autres touchés ; juridiques. Tous les tests sur GitHub ([tests]).
+- À tester : voir la liste « À tester » de la version.
 ## 0.0.9.7 — Nature vivante
 Publiée. #328 Ronronnelle, #249 nature vivante, et des corrections demandées par l'utilisateur en jouant.
 - **Ronronnelle** (génération 35, nouveaux mondes seulement) : 30 touffes de 3 à 5 plantes au bord des forêts de

@@ -127,12 +127,16 @@ const MADE := {
 	"piqure": {"s": 0.15, "montee": 0.002, "chute": 26.0, "grave": 2500.0, "aigu": 7000.0, "grains": 8, "force": 0.35},
 	"outil_casse": {"s": 0.3, "montee": 0.001, "chute": 16.0, "grave": 700.0, "aigu": 4000.0, "grains": 5, "note": [330.0, 0.25], "force": 0.7},
 	"sac_casse": {"s": 0.3, "montee": 0.01, "chute": 12.0, "grave": 1500.0, "aigu": 6000.0, "grains": 12, "force": 0.4},
+	# 0.0.9.8 (#60) : Brioche (enregistrements CC0 brioche_miaou_<n>.ogg et brioche_feule_<n>.ogg ; ceux-ci en secours).
+	"brioche_miaou": {"s": 0.5, "montee": 0.04, "chute": 6.0, "grave": 500.0, "aigu": 2500.0, "glisse": [700.0, 520.0, 0.4], "force": 0.3},
+	"brioche_feule": {"s": 0.7, "montee": 0.03, "chute": 5.0, "grave": 2200.0, "aigu": 8000.0, "force": 0.35},
 }
 # 0.0.8.70 : sons en boucle (bus « Ambiance »), fabriqués quand il n'y a pas de fichier <nom>.ogg : durée (s), bruit
 # gardé entre « grave » et « aigu » (Hz), houle (variations lentes du volume : [nombre par boucle, part]), pétillements
 # par seconde (feu) ou clapotis par seconde (eau), force.
 # 0.0.9.7 : chants entiers (quelques secondes), plus longs que les autres clips.
-const LONG_CALLS := ["oiseau_chant", "chouette", "rossignol"]
+# 0.0.9.8 : le grognement de Brioche (1,5 à 2,2 s).
+const LONG_CALLS := ["oiseau_chant", "chouette", "rossignol", "brioche_feule"]
 
 const MADE_LOOPS := {
 	"feu_boucle": {"s": 5.0, "grave": 60.0, "aigu": 700.0, "houle": [7, 0.35], "petille": 9.0, "force": 0.55},
@@ -144,6 +148,8 @@ const MADE_LOOPS := {
 	"grotte": {"s": 8.0, "grave": 50.0, "aigu": 500.0, "houle": [2, 0.5], "force": 0.35},
 	# 0.0.9.7 (#249) : grillons la nuit (secours : un bruissement aigu qui pulse ; l'enregistrement CC0 passe avant).
 	"grillons_nuit": {"s": 6.0, "grave": 3800.0, "aigu": 6500.0, "houle": [30, 0.6], "force": 0.25},
+	# 0.0.9.8 (#60) : le ronron de Brioche (secours : un grondement grave qui va et vient ; l'enregistrement CC0 passe avant).
+	"brioche_ronron": {"s": 4.0, "grave": 30.0, "aigu": 260.0, "houle": [8, 0.6], "force": 0.35},
 }
 const LOOP_VOICES := 3
 static var _streams := {}

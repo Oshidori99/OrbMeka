@@ -58,15 +58,8 @@ func _run() -> void:
 		var entry := Carnet.node(id)
 		check(not entry.is_empty() and CarnetUI.picture(entry.image) != null, "Carnet de route: %s, with its picture" % id)
 	# Fabrication.
-	check(Rules.fits_more("hampe", {"objet": "branche", "epaisseur": 3.0, "fin": 2.4, "longueur": 1.6}) and not Rules.fits_more("hampe", {"objet": "branche", "epaisseur": 3.0, "fin": 2.4, "longueur": 0.6}) and not Rules.fits_more("hampe", {"objet": "branche", "epaisseur": 8.0, "fin": 6.0, "longueur": 1.6}), "spear: a branch 1.5 to 6 cm thick, 1 m long at least")
-	check(Rules.fits_more("massue", {"objet": "branche", "epaisseur": 7.0, "fin": 5.0, "longueur": 0.7}) and not Rules.fits_more("massue", {"objet": "branche", "epaisseur": 2.0, "fin": 1.5, "longueur": 0.7}), "club: thick wood, 3 to 12 cm, 30 cm long at least")
-	# 0.0.9.7 (signalé : jamais le bon bâton) : tordue, bûche ou trop longue : accepté ; le gros bout devient l arme, le reste est rendu.
-	var long_hazel := {"objet": "tronc", "essence": 1, "epaisseur": 4.6, "fin": 1.0, "longueur": 3.2, "tordue": 1, "poids": 2000.0}
-	var cut: Array = Rules.weapon_wood("hampe", long_hazel)
-	check(Rules.fits_more("hampe", long_hazel) and is_equal_approx(float(cut[0].longueur), 2.0) and is_equal_approx(float(cut[1].longueur), 1.2) and float(cut[0].poids) + float(cut[1].poids) <= 2001.0 and float(cut[1].epaisseur) == float(cut[0].fin), "spear: a long bent hazel log is cut to 2 m, the thin end given back")
-	var log := {"objet": "tronc", "essence": 0, "epaisseur": 9.0, "fin": 7.0, "longueur": 1.6, "poids": 6000.0}
-	check(Rules.fits_more("massue", log) and is_equal_approx(float(Rules.weapon_wood("massue", log)[0].longueur), 0.8) and Rules.weapon_wood("massue", {"objet": "branche", "epaisseur": 6.0, "longueur": 0.9})[1].is_empty(), "club: a long log is cut to 80 cm (a few cm more: kept whole)")
-	check(Rules.wood_refusal("hampe", {"objet": "branche", "epaisseur": 3.0, "longueur": 0.6}).contains("trop courte") and Rules.wood_refusal("massue", {"objet": "branche", "epaisseur": 1.0, "longueur": 0.6}).contains("trop fine"), "refusals say why (too short, too thin)")
+	check(Rules.fits_more("hampe", {"objet": "branche", "epaisseur": 3.0, "fin": 2.4, "longueur": 1.6}) and Rules.fits_more("hampe", {"objet": "branche", "epaisseur": 3.0, "fin": 2.4, "longueur": 1.0}) and not Rules.fits_more("hampe", {"objet": "branche", "epaisseur": 3.0, "fin": 2.4, "longueur": 0.8}) and not Rules.fits_more("hampe", {"objet": "branche", "epaisseur": 3.0, "fin": 2.4, "longueur": 0.6}) and not Rules.fits_more("hampe", {"objet": "branche", "epaisseur": 8.0, "fin": 6.0, "longueur": 1.6}), "spear: a straight branch 2 to 4.5 cm thick, 0.9 to 2.5 m long (#341)")
+	check(Rules.fits_more("massue", {"objet": "branche", "epaisseur": 7.0, "fin": 5.0, "longueur": 0.7}) and not Rules.fits_more("massue", {"objet": "branche", "epaisseur": 2.0, "fin": 1.5, "longueur": 0.7}), "club: thick wood, 4 to 10 cm, 40 cm to 1 m")
 	var world: Node3D = load("res://scenes/world.tscn").instantiate()
 	root.add_child(world)
 	await frames(10)

@@ -26,6 +26,8 @@ const PALM := Vector3(0.0, 0.014, -0.045)
 const MAX_ITEM := 0.15
 # 0.0.8.77 : un caillou s'enfonce un peu dans le creux de la main (part de sa hauteur) : les doigts se referment dessus.
 const PALM_SINK := 0.18
+# 0.0.9.8 (#337) : largeur du feu de camp porté, vu à la première personne (m).
+const FIRE_IN_HAND := 0.3
 const Plants = preload("res://scripts/plants.gd")
 const GroundItems = preload("res://scripts/ground_items.gd")
 
@@ -185,6 +187,14 @@ func show_item(value: Dictionary) -> void:
 				size = StoneHeads.scale_for("hache" if id == "tete_hache" else "pioche", int(shown.get("taille", 4)))
 				made.scale = Vector3.ONE * size
 				made.position.y = size * 0.2
+			# 0.0.9.8 (#337, signalé par l'utilisateur : on ne le voyait pas à la première personne) : le feu de camp (son
+			# modèle du sol, éteint ou en braises), porté réduit sur la paume (30 cm de large) pour ne pas cacher le jeu.
+			"feu":
+				made.mesh = load("res://scripts/fire.gd").campfire_mesh(int(shown.get("allume", 0)) == 1)
+				var fire_box: AABB = made.mesh.get_aabb()
+				size = FIRE_IN_HAND / maxf(maxf(fire_box.size.x, fire_box.size.z), 0.01)
+				made.scale = Vector3.ONE * size
+				made.position.y = -fire_box.position.y * size
 			# 0.0.8.2 (#231) : orbe de retour, posée dans la paume.
 			"orbe":
 				made.mesh = ReturnOrb.mesh()
@@ -414,7 +424,7 @@ static func _hold_pose_for(spec: Dictionary) -> Array:
 			return ["prise", 0.55]
 		"fibre", "ficelle", "plante":
 			return ["pince", 0.7]
-		"liane", "gazon", "feuilles":
+		"liane", "gazon", "feuilles", "feu":
 			return ["prise", 0.35]
 		"outil_brut", "outil_pierre", "bois":
 			return ["prise", 0.9]

@@ -165,6 +165,8 @@ const ITEMS := {
 	# Nourriture du Créatif) ; le filet flotte. Poids : un morceau ; cuit, il a perdu un peu d'eau.
 	"animal_rat_demon": {"nom": "Rat démon", "forme": "animal", "espece": "rat_demon", "poids": 1.0, "couleur": Color("#8a4fc9")},
 	"animal_piranha": {"nom": "Piranha", "forme": "animal", "espece": "piranha", "poids": 1.0, "couleur": Color("#c8582e")},
+	# 0.0.9.8 (#60) : Brioche (un seul par monde : le poser déplace celui qu'on a posé ; celui du monde reste chez lui).
+	"animal_brioche": {"nom": "Brioche", "forme": "animal", "espece": "brioche", "poids": 1.0, "couleur": Color("#f2efe9")},
 	"viande_rat_demon": {"nom": "Viande de rat démon", "forme": "viande", "poids": 220.0, "couleur": Color("#a8455c")},
 	"viande_rat_demon_cuite": {"nom": "Viande de rat démon cuite", "forme": "viande", "poids": 170.0, "couleur": Color("#7a4225")},
 	"filet_piranha": {"nom": "Filet de piranha", "forme": "viande", "poids": 110.0, "couleur": Color("#eda58a")},
@@ -222,7 +224,8 @@ const ITEMS := {
 	"ecorce": {"nom": "Écorce", "forme": "eclat", "poids": 30.0, "couleur": Color("#6b4f37")},
 	"ecorce_pin": {"nom": "Écorce de pin", "forme": "eclat", "poids": 30.0, "couleur": Color("#8a4b2a")},
 	"archet": {"nom": "Archet à feu", "forme": "bois", "poids": 250.0, "couleur": Color("#8a6440")},
-	"feu_camp": {"nom": "Feu de camp", "forme": "feu", "poids": 3000.0, "couleur": Color("#7d7a75")},
+	# 0.0.9.8 (#337, demande de l'utilisateur) : « mains » : se porte seulement dans les mains (hands_only).
+	"feu_camp": {"nom": "Feu de camp", "forme": "feu", "poids": 3000.0, "couleur": Color("#7d7a75"), "mains": true},
 	"torche": {"nom": "Torche", "forme": "bois", "couleur": Color("#7a5634")},
 	"torche_forte": {"nom": "Torche forte", "forme": "bois", "couleur": Color("#5e3a22")},
 	# 0.0.8.83 (demande de l'utilisateur : une première arme, de la préhistoire) : épieu (une longue branche droite, la
@@ -426,6 +429,14 @@ static func unlimited(value: Dictionary) -> bool:
 const CREATIVE_STACK := 99
 static var current_mode := CREATIVE
 
+# 0.0.9.8 (#337, demande de l'utilisateur) : objet qui se porte seulement dans les mains (les deux premières cases de la
+# barre), jamais en poche, dans un sac ni dans la grille du Créatif : le feu de camp.
+static func hands_only(id: String) -> bool:
+	return bool(ITEMS.get(id, {}).get("mains", false))
+
+static func hand_place(area: String, index: int) -> bool:
+	return area == "bar" and index in HANDS
+
 # 0.0.8.37 (demande de l'utilisateur) : en Créatif, un sac se pose un par un, comme un outil (pas de pile de 99).
 static func one_at_a_time(id: String) -> bool:
 	# 0.0.8.44 : archet, feu de camp et torches aussi (chacun son état : allumé, ce qu'il lui reste à brûler).
@@ -519,6 +530,10 @@ func destination_refusal_text() -> String:
 			return "elle en tient déjà assez (%s)" % name
 		"occupee":
 			return "elle tient déjà autre chose"
+		"mains":
+			return "%s se porte seulement dans les mains" % item_name(destination_item).to_lower()
+		"seul":
+			return "un seul par case (%s)" % item_name(destination_item).to_lower()
 	return "elle est pleine"
 
 func destination() -> Array:
@@ -1176,6 +1191,16 @@ func fit_count(area: String, index: int, value: Dictionary) -> int:
 	var there := item(area, index)
 	if not there.is_empty() and not same_kind(there, value):
 		return 0
+	if hands_only(str(value.get("objet", ""))) and not hand_place(area, index):
+		last_refusal = "mains"
+		heavy_at = []
+		return 0
+	# 0.0.9.8 (#338, signalé par l'utilisateur : chaque clic sur un sac en ajoutait un dans la case) : en Créatif, un objet
+	# qui se prend un par un (sac, outil, arme, torche, feu de camp…) ne s'empile pas : un par case.
+	if mode == CREATIVE and not there.is_empty() and one_at_a_time(str(value.get("objet", ""))):
+		last_refusal = "seul"
+		heavy_at = []
+		return 0
 	if unlimited(value):
 		return 1 if there.is_empty() else 0
 	if mode == CREATIVE:
@@ -1295,6 +1320,9 @@ func put(area: String, index: int, value: Dictionary) -> Dictionary:
 	if there.is_empty() or (same_kind(there, value) and not unlimited(value)):
 		return _merge_into(area, index, value)
 	# Échange : l'objet doit tenir seul dans la case.
+	if hands_only(str(value.get("objet", ""))) and not hand_place(area, index):
+		last_refusal = "mains"
+		return value
 	if mode == SURVIVAL and stack_weight(value) > room(area, index) + 0.001:
 		last_refusal = "lourd"
 		heavy_at = [area, index, true]
@@ -2019,10 +2047,6 @@ static func _base_name(id: String, value: Dictionary) -> String:
 	# 0.0.8.5 (#211) : tête taillée nommée selon sa pierre (« Tête de hache en silex »).
 	if id in ["tete_hache", "tete_pioche"] and value.has("pierre"):
 		return "%s en %s" % [ITEMS[id].nom, HEAD_STONES[clampi(int(value.pierre), 0, 1)]]
-	# 0.0.9.7 (signalé par l'utilisateur : « un tronc alors que c'était censé être un bâton ») : le noisetier n'a que des
-	# tiges ; un bout sans feuilles de moins de 8 cm s'appelle « Bâton de noisetier » (épieu, gourdin, manche).
-	if id == "tronc" and int(value.get("essence", -1)) == 1 and float(value.get("epaisseur", 0.0)) < 8.0:
-		return "Bâton de noisetier"
 	# 0.0.7.18 : tronc et branche nommés selon leur arbre (« Tronc de pin », « Branche de noisetier »).
 	# 0.0.8.6 (#211) : branche fendue (prête à recevoir une tête).
 	if id == "branche" and int(value.get("fendue", 0)) == 1 and value.has("essence"):

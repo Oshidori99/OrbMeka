@@ -1,0 +1,224 @@
+extends SceneTree
+# 0.0.9.8 (#60 Brioche, 1re partie) : Brioche, chat céleste, un seul par monde.
+# - Espèce : céleste, unique, ne mange que la Ronronnelle ; ses animations (couché, assis, marche, trot, mange, dort, se
+#   frotte, sursaute, feule) ; sa couronne cachée (Brioche céleste, 0.0.9.9) ; modèle lointain ; portrait.
+# - Graine : une seule famille, d'un seul, dans son coin (à côté de la première touffe de Ronronnelle) ; aucune avant la
+#   génération 35 ; même graine, même coin.
+# - Dans le monde : un coup : il sursaute ; deux : il feule ; jamais blessé ; rancune oubliée en moins d'une journée de
+#   jeu. Caresse (il accepte) : il se frotte, ronronne, confiance un peu plus haute (une fois par minute au plus) ; sinon
+#   il s'éloigne. Humeur du jour. Il va manger à sa touffe. Créatif : celui du monde ne se pose ni ne se retire ; dans un
+#   monde sans lui, un seul posé (le reposer le déplace). Sauvegarde : sa confiance reprise.
+# - Partout : objet du Créatif, case du carnet, sons (miaou, grognements, ronron en boucle).
+const Generation = preload("res://scripts/world_generation.gd")
+const SmoothTerrain = preload("res://scripts/smooth_terrain.gd")
+const Species = preload("res://scripts/animal_species.gd")
+const Animals = preload("res://scripts/animals.gd")
+const AnimalView = preload("res://scripts/animal_view.gd")
+const Store = preload("res://scripts/world_store.gd")
+const Inventory = preload("res://scripts/inventory.gd")
+const Carnet = preload("res://scripts/carnet.gd")
+const GameSounds = preload("res://scripts/game_sounds.gd")
+const WorldScene = preload("res://scenes/world.tscn")
+const FOLDER := "res://.godot/brioche-test-monde"
+# Graine du test des plantes : des forêts de feuillus et une trentaine de touffes de Ronronnelle.
+const SEED := 2114718997
+const DT := 1.0 / 30.0
+const CLIPS := ["couche", "assis", "marche", "trot", "mange", "dort", "frotte", "sursaut", "feule"]
+var checks := 0
+var failures := 0
+var w: Node3D
+
+func _initialize() -> void:
+	call_deferred("_run")
+
+func check(ok: bool, label: String) -> void:
+	checks += 1
+	if ok:
+		print("PASS: " + label)
+	else:
+		failures += 1
+		push_error("FAIL: " + label)
+
+func frames(count: int) -> void:
+	for index in range(count):
+		await process_frame
+		await physics_frame
+
+func go_to(spot: Vector2) -> void:
+	w.player.global_position = Vector3(spot.x, w.terrain.height_at(spot.x, spot.y) + 0.05, spot.y)
+	await frames(30)
+	w.finish_terrain()
+	await frames(6)
+
+func run(seconds: float) -> void:
+	for index in range(roundi(seconds / DT)):
+		w.animals.update(DT)
+
+func terrain_for(version: int) -> RefCounted:
+	var options := Generation.defaults()
+	options.version = version
+	var terrain := SmoothTerrain.new()
+	terrain.setup(SEED, [[Vector2(0.5, 0.5), 9.0]], options)
+	return terrain
+
+func open_world(version: int) -> void:
+	Store.delete_folder(FOLDER)
+	w = WorldScene.instantiate()
+	w.terrain_seed = SEED
+	w.generation_options = Generation.defaults()
+	w.generation_options.version = version
+	w.save_folder = FOLDER
+	w.load_distance = 4
+	root.add_child(w)
+	await frames(5)
+	w.player.set_physics_process(false)
+
+func close_world() -> void:
+	root.remove_child(w)
+	w.free()
+
+func _run() -> void:
+	# --- A. L'espèce. ---
+	var info: Dictionary = Species.SPECIES.brioche
+	check(int(info.kind) == Species.CELESTIAL and bool(info.unique) and int(info.version) == 1 and Species.current_versions().get("brioche") == 1, "Brioche is celestial, one per world, appearance version 1")
+	check(info.likes == ["ronronnelle"] and not info.has("meat") and not info.has("health") and not info.has("attack"), "he only eats Ronronnelle ; no health, no attack, no meat")
+	var states_ok := Species.clip_of(info, Species.REST) == "couche" and Species.clip_of(info, Species.WATCH) == "assis" and Species.clip_of(info, Species.BOUND) == "trot" and Species.clip_of(info, Species.RUB) == "frotte" and Species.clip_of(info, Species.STARTLE) == "sursaut" and Species.clip_of(info, Species.HISS) == "feule"
+	check(states_ok and Species.STATE_CLIPS.size() == 11, "his states: lying, sitting, trotting, rubbing, startled, hissing")
+	var scene: PackedScene = load(str(info.model))
+	var probe: Node = scene.instantiate()
+	var player: AnimationPlayer = probe.find_child("AnimationPlayer", true, false)
+	var clips_ok := player != null
+	for clip: String in CLIPS:
+		clips_ok = clips_ok and player.has_animation(clip) and player.get_animation(clip).length >= 0.4
+	var crown: Node = probe.find_child("Couronne", true, false)
+	check(clips_ok and crown is MeshInstance3D, "model: skeleton with %d animations (%s), crown kept for Brioche céleste" % [CLIPS.size(), ", ".join(CLIPS)])
+	probe.free()
+	var view := AnimalView.new()
+	var entry: Dictionary = view.model("brioche")
+	check(entry.scene != null and float(entry.top) > 0.4 and float(entry.top) < 0.6 and entry.poses.has("Assis") and entry.poses.has("Court"), "drawn: height from the body without the crown (%.2f m in the model), far model sitting and running" % float(entry.top))
+	view.free()
+	var portrait: Texture2D = load(str(info.portrait))
+	check(portrait != null and portrait.get_width() == 256, "portrait made in Blender (Créatif, carnet)")
+
+	# --- B. Son coin, tiré de la graine. ---
+	var terrain := terrain_for(Generation.VERSION)
+	var found: Array = Species.families(terrain, SEED, "brioche", 1)
+	var home: Vector2 = terrain.brioche_home()
+	var tuft: Vector2 = terrain.ronronnelle_tufts()[0].center
+	check(found.size() == 1 and int(found[0].count) == 1 and found[0].home == home and found[0].tuft == tuft and home.distance_to(tuft) < 3.0, "one family of one, in his corner by the first Ronronnelle tuft (%.0f, %.0f)" % [home.x, home.y])
+	var again: Array = Species.families(terrain_for(Generation.VERSION), SEED, "brioche", 1)
+	check(again.size() == 1 and again[0].home == home and again[0].seed == found[0].seed, "same seed, same corner")
+	check(Species.families(terrain_for(34), SEED, "brioche", 1).is_empty(), "generation 34 worlds (no Ronronnelle): no Brioche")
+
+	# --- C. Dans le monde. ---
+	await open_world(Generation.VERSION)
+	var manager = w.animals
+	check(manager != null and manager.by_species.get("brioche", []).size() == 1, "the world has its Brioche")
+	await go_to(home + Vector2(5.0, 0.0))
+	run(1.0)
+	var family = manager.by_species.brioche[0]
+	check(family.born and family.members.size() == 1 and manager.near.has(family) and not family.members[0].young, "near the player he is simulated (one adult)")
+	var cat = family.members[0]
+	var ground_y: float = w.terrain.height_at(cat.position.x, cat.position.z)
+	check(Vector2(cat.position.x, cat.position.z).distance_to(home) < float(family.radius) + 2.0 and absf(cat.position.y - ground_y) < 0.6, "he is on the ground, in his corner")
+	check(Animals.from_seed(family) and manager.unique_at("brioche").distance_to(cat.position) < 0.01, "the Brioche of the seed (Créatif: he cannot be removed nor moved)")
+	# Coups : un sursaut, puis il feule ; jamais blessé.
+	cat.grudge = 0.0
+	cat.hits = 0
+	var cries := []
+	manager.voiced.connect(func(_animal, _family, sound: String) -> void: cries.append(sound))
+	var first: String = w.hit_animal(cat, family, 10, w.player.global_position)
+	var after_one: float = cat.grudge
+	check(first == "sursaut" and cat.state == Species.STARTLE and after_one > 0.0 and cat.dying <= 0.0 and cries == ["sursaut"], "one hit: he startles (and cries), a little grudge, never hurt")
+	var second: String = w.hit_animal(cat, family, 15, w.player.global_position)
+	check(second == "feule" and cat.state == Species.HISS and cat.grudge > after_one and cat.grudge <= Animals.GRUDGE_MAX and cat.dying <= 0.0 and cries.has("feule"), "two hits: he hisses (growls), more grudge")
+	check(not manager.pet(cat, family), "while hissing, no caress")
+	# Le joueur reste tout près : il feule encore (un grognement de temps en temps) ; loin : il se calme.
+	w.player.global_position = cat.position + Vector3(1.2, 0.3, 0.0)
+	var growls := cries.size()
+	run(5.0)
+	check(cat.state == Species.HISS and cries.size() > growls, "the player stays close: he keeps hissing, growling now and then")
+	await go_to(home + Vector2(20.0, 0.0))
+	run(12.0)
+	check(cat.state != Species.HISS and cat.state != Species.STARTLE, "the player goes away: he calms down")
+	var grudge: float = cat.grudge
+	manager._forgive(cat, Animals.GRUDGE_FORGET * 0.5)
+	var half: float = cat.grudge
+	manager._forgive(cat, Animals.GRUDGE_FORGET)
+	check(half < grudge and cat.grudge == 0.0 and Animals.GRUDGE_FORGET < 24.0 * 60.0, "the grudge fades away within a game day")
+	# Humeur du jour : certains jours généreux, d'autres grognons.
+	var moods := {}
+	var mood_ok := true
+	for day in range(40):
+		w.day_count = day
+		var mood: float = manager.day_mood(family)
+		moods[mood] = true
+		mood_ok = mood_ok and mood == manager.day_mood(family)
+	check(moods.has(1.0) and moods.has(-1.0) and moods.has(0.0) and mood_ok, "his mood of the day: generous, grumpy or neither, the same all day")
+	# Caresse : il accepte, il se frotte et ronronne, sa confiance monte un peu (une fois par minute au plus).
+	await go_to(Vector2(cat.position.x, cat.position.z) + Vector2(1.0, 0.0))
+	cat.trust = 0.95
+	cat.grudge = 0.0
+	cat.state = Species.WATCH
+	cat.time_left = 0.0
+	var before: int = int(manager.meeting_entry("brioche").get("caresses", 0))
+	check(manager.pet(cat, family) and cat.state == Species.RUB and is_equal_approx(cat.trust, 0.95 + Animals.PET_TRUST) and int(manager.meeting_entry("brioche").get("caresses", 0)) == before + 1, "a caress: he rubs against the player, his trust grows a little")
+	check(manager.purr_spots().size() == 1, "he purrs while rubbing (looping sound)")
+	check(manager.pet(cat, family) and is_equal_approx(cat.trust, 0.95 + Animals.PET_TRUST), "a second caress at once: no more trust")
+	run(4.0)
+	check(cat.state != Species.RUB and manager.purr_spots().is_empty(), "then he stops rubbing")
+	cat.trust = 0.0
+	cat.grudge = Animals.GRUDGE_MAX
+	check(not manager.pet(cat, family) and not cat.accepted, "he does not accept: no caress, he walks away")
+	cat.grudge = 0.0
+	# Il a faim : il va manger à sa touffe de Ronronnelle (rien d'autre).
+	check(Animals.likes(family, "ronronnelle") and not Animals.likes(family, "pomme") and not Animals.likes(family, "noisette"), "he only likes Ronronnelle")
+	cat.trust = 0.2
+	await go_to(home + Vector2(30.0, 0.0))
+	run(1.0)
+	cat.state = Species.WATCH
+	cat.time_left = 0.0
+	manager.picks = 0
+	var went: bool = manager._go_to_tuft(cat, family)
+	var walk_ok: bool = went and (cat.state == Species.WALK or cat.state == Species.REST)
+	var ate := false
+	for step in range(roundi(40.0 / DT)):
+		w.animals.update(DT)
+		if cat.state == Species.EAT:
+			ate = Vector2(cat.position.x, cat.position.z).distance_to(tuft) < 1.5
+			break
+	check(walk_ok and ate, "hungry, he walks to his Ronronnelle tuft and eats there")
+	# Créatif : celui du monde ne se pose pas ailleurs.
+	check(not manager.place_animal("brioche", w.player.global_position) and manager.by_species.brioche.size() == 1 and manager.placed_count() == 0, "Créatif: placing Brioche in a world that has him: refused (he stays at home)")
+	# Sauvegarde : sa confiance reprise.
+	cat.trust = 0.77
+	family.touched = true
+	var data: Dictionary = manager.to_data()
+	var record: PackedByteArray = data.especes.brioche.familles[0]
+	family.saved = record
+	var decoded = manager._decode(family)
+	check(decoded is Array and decoded.size() == 1 and absf(float(decoded[0].trust) - 0.77) < 0.01, "saved: his trust is kept")
+	close_world()
+
+	# --- D. Monde sans Brioche (génération 34) : un seul posé en Créatif. ---
+	await open_world(34)
+	manager = w.animals
+	check(manager != null and manager.by_species.get("brioche", []).is_empty(), "generation 34 world: no Brioche")
+	var spot := Vector2(3.0, 3.0)
+	await go_to(spot)
+	var at_a := Vector3(spot.x + 2.0, w.terrain.height_at(spot.x + 2.0, spot.y), spot.y)
+	var at_b := Vector3(spot.x - 2.0, w.terrain.height_at(spot.x - 2.0, spot.y), spot.y + 1.0)
+	var placed_a: bool = manager.place_animal("brioche", at_a)
+	var placed_b: bool = manager.place_animal("brioche", at_b)
+	var placed: Array = manager.families.filter(func(other) -> bool: return other.placed and other.species == "brioche")
+	check(placed_a and placed_b and placed.size() == 1 and placed[0].members.size() == 1 and placed[0].members[0].position.distance_to(at_b) < 0.01, "Créatif in a world without him: one Brioche placed ; placing him again moves him")
+	check(not Animals.from_seed(placed[0]), "the placed one can be removed")
+	close_world()
+	Store.delete_folder(FOLDER)
+
+	# --- E. Partout. ---
+	check(Inventory.ITEMS.has("animal_brioche") and Inventory.animal_of({"objet": "animal_brioche"}) == "brioche", "Créatif: Brioche in the Animals tab")
+	check(Carnet.NODES.any(func(node: Dictionary) -> bool: return node.id == "brioche" and node.parent == "ronronnelle"), "carnet: a Brioche case under the Ronronnelle")
+	check(GameSounds.variants("brioche_miaou").size() >= 1 and GameSounds.variants("brioche_feule").size() == 3 and GameSounds.has_loop("brioche_ronron"), "sounds: meow, three growls, a looping purr (CC0 recordings)")
+	print("RESULT: %d brioche checks, %d failures" % [checks, failures])
+	quit(0 if failures == 0 else 1)

@@ -105,7 +105,9 @@ func model(species: String) -> Dictionary:
 	if ResourceLoader.exists(str(info.model)):
 		var scene: PackedScene = load(str(info.model))
 		var probe: Node = scene.instantiate()
-		var found := probe.find_children("*", "MeshInstance3D", true, false)
+		# 0.0.9.8 (#60) : les pièces cachées (la couronne de Brioche, pour Brioche céleste) ne comptent pas.
+		var hidden: Array = info.get("hidden", [])
+		var found := probe.find_children("*", "MeshInstance3D", true, false).filter(func(part: Node) -> bool: return not hidden.has(str(part.name)))
 		if not found.is_empty():
 			var first: MeshInstance3D = found[0]
 			var box: AABB = _to_root(first, probe) * first.mesh.get_aabb()
@@ -180,6 +182,12 @@ func _slot_model(slot: Dictionary, species: String) -> bool:
 		var node: Node3D = (entry.scene as PackedScene).instantiate()
 		node.name = "Animal_%s" % species
 		var parts: Array = node.find_children("*", "MeshInstance3D", true, false)
+		# 0.0.9.8 (#60) : pièces cachées (la couronne de Brioche) : pas dessinées.
+		var hidden: Array = Species.SPECIES[species].get("hidden", [])
+		for part: MeshInstance3D in parts.duplicate():
+			if hidden.has(str(part.name)):
+				part.visible = false
+				parts.erase(part)
 		for part: MeshInstance3D in parts:
 			part.material_override = material()
 		add_child(node)

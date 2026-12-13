@@ -36,6 +36,9 @@ ANIMAUX = {
     # (pose « repos »), vu un peu plus de face (sa longue queue part derrière lui) ; le piranha presque de profil.
     "rat_demon": {"modele": os.path.join(GAME, "assets", "animals", "rat_demon.glb"), "azimut": 30.0, "hauteur": 14.0, "remplir": 1.22, "animation": "repos", "couleurs_des_sommets": True, "cacher": ["Icosphere"]},
     "piranha": {"modele": os.path.join(GAME, "assets", "animals", "piranha.glb"), "azimut": 62.0, "hauteur": 10.0, "remplir": 0.84, "couleurs_des_sommets": True},
+    # 0.0.9.8 (#60) : Brioche du monde (couleurs dans les sommets), assis aux aguets, sans sa couronne (Brioche céleste
+    # la portera, 0.0.9.9).
+    "brioche": {"modele": os.path.join(GAME, "assets", "animals", "brioche.glb"), "azimut": 28.0, "hauteur": 14.0, "remplir": 0.86, "animation": "assis", "couleurs_des_sommets": True, "cacher": ["Couronne", "Icosphere"]},
 }
 
 # Cadre (en part du rayon de l'image) et couleurs d'écran (0 à 1).

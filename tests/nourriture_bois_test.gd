@@ -65,6 +65,15 @@ func _run() -> void:
 	for id in ["torche", "torche_forte"]:
 		var lit := Inventory.catalog_item(id + ":allumee")
 		check(Inventory.CATEGORIES.filter(func(tab): return tab.objets.has(id) and tab.objets.has(id + ":allumee")).size() == 1 and Fire.is_lit(lit) and not Fire.is_lit(Inventory.catalog_item(id)) and is_equal_approx(float(lit.brule), Fire.TORCH_MINUTES[id]) and ItemIcons.for_value(lit) != ItemIcons.for_value(Inventory.catalog_item(id)), "Creative: %s unlit and lit, apart, the lit one with a flame" % id)
+	# 0.0.9.8 (#339, signalé par l'utilisateur : elles ressemblaient à des bâtons) : torche, torche forte, archet : leur
+	# image faite dans Blender (celle de la fabrication) ; allumées : leur flamme faite dans Blender.
+	var MenuImages = load("res://scripts/menu_images.gd")
+	var pictures_ok := true
+	for id in ["torche", "torche_forte", "archet"]:
+		pictures_ok = pictures_ok and MenuImages.texture(id) != null and ItemIcons.texture(id) == MenuImages.texture(id)
+	for id in ["torche", "torche_forte"]:
+		pictures_ok = pictures_ok and MenuImages.texture(id + "_allumee") != null and ItemIcons.for_value(Inventory.catalog_item(id + ":allumee")) == MenuImages.texture(id + "_allumee")
+	check(pictures_ok, "torch, strong torch, fire bow: their Blender pictures, lit ones with a Blender flame (#339)")
 	# Dans le monde.
 	var world: Node3D = load("res://scenes/world.tscn").instantiate()
 	root.add_child(world)

@@ -29,7 +29,11 @@ const SLEEP := 5
 # 0.0.9.5 : mordre (le renard frappé), grimper (l'écureuil en fuite, accroché à un tronc).
 const BITE := 6
 const CLIMB := 7
-const STATE_CLIPS := ["repos", "guet", "marche", "saut", "mange", "dort", "mord", "grimpe"]
+# 0.0.9.8 (#60) : Brioche se frotte (il accepte le joueur), sursaute (un coup), feule (deux coups).
+const RUB := 8
+const STARTLE := 9
+const HISS := 10
+const STATE_CLIPS := ["repos", "guet", "marche", "saut", "mange", "dort", "mord", "grimpe", "frotte", "sursaut", "feule"]
 
 # Nom de l'animation d'un état pour cette espèce (« clips » : ses noms à elle, ex. le renard trotte au lieu de bondir).
 static func clip_of(info: Dictionary, state: int) -> String:
@@ -166,6 +170,30 @@ const SPECIES := {
 		"anger": 12.0, "aggro": 9.0, "chase": 30.0, "hit_radius": 0.16,
 		"meat": "filet_piranha",
 	},
+	# 0.0.9.8 (#60, décisions de l'utilisateur du 11 au 13.12) : Brioche, chat céleste, Dieu du jeu : un seul par monde
+	# (« unique »), dans son coin à côté de la première touffe de Ronronnelle (SmoothTerrain.brioche_home ; avant la
+	# génération 35 : pas de Brioche). Il ne mange que la Ronronnelle. C'est lui qui décide si on peut approcher : sa
+	# confiance (la première impression compte double), l'humeur du jour (certains jours, généreux, il accepte même sans
+	# rien ; d'autres jours, non), la Ronronnelle en main. Il accepte : il se frotte au joueur, ronronne, ferme les yeux ;
+	# caressé (clic droit, main vide) : sa confiance monte un peu ; très haute : il suit le joueur. Un coup : il sursaute
+	# et recule ; deux : il feule et fait peur ; jamais blessé ; rancune oubliée en moins d'une journée de jeu
+	# (animals.gd). Modèle : sources_blender/animaux/brioche.py (sa couronne est cachée : Brioche céleste, 0.0.9.9).
+	#   unique : un seul par monde (Créatif : le poser le déplace) ; first_impression : poids de la première rencontre ;
+	#   pet : se laisse caresser ; hidden : pièces du modèle pas dessinées (sa couronne).
+	"brioche": {
+		"name": "Brioche", "young_name": "Brioche", "kind": CELESTIAL, "version": 1,
+		"likes": ["ronronnelle"], "trust": 0.2, "shy": 0.0,
+		"portrait": "res://assets/ui/animaux/brioche.png",
+		"height": 0.42, "young_size": [1.0, 1.0], "adult_size": [1.0, 1.0],
+		"habitat": "brioche", "family_area": 0.0, "lowest": 1, "highest": 1,
+		"group": [1, 1], "territory": [9.0, 9.0], "spacing": 0.0,
+		"walk": 0.25, "run": 1.6, "flee": 1.6, "flee_at": 3.0, "flee_crouched": 2.0, "calm_at": 10.0,
+		"step_up": 0.35, "drop": 1.2, "slope": 0.8, "wade": 0.08,
+		"model": "res://assets/animals/brioche.glb", "far_model": "res://assets/animals/brioche_loin.glb",
+		"clips": {"repos": "couche", "guet": "assis", "saut": "trot"},
+		"active": "jour", "nest_spread": 0.0, "unique": true, "first_impression": 2.0, "pet": true,
+		"hidden": ["Couronne"], "hit_along": [0.12, -0.1],
+	},
 }
 
 # 0.0.9.6 : profondeur d'eau où vit un poisson (m) ; un banc dans un lac au moins de ce rayon et de cette profondeur.
@@ -267,6 +295,8 @@ static func families(terrain: SmoothTerrain, world_seed: int, species: String, v
 			homes = _pine_homes(terrain, world_seed, species, version, info)
 		"lacs":
 			return _lake_families(terrain, world_seed, species, version, info)
+		"brioche":
+			return _brioche_family(terrain, world_seed, species, version, info)
 	if homes.is_empty():
 		homes = _meadow_homes(terrain, world_seed, species, version, info)
 	var result := []
@@ -468,6 +498,17 @@ static func _lake_families(terrain: SmoothTerrain, world_seed: int, species: Str
 		var radius: float = float(lake.radius) * 0.8 + lake.start.distance_to(lake.end) * 0.5
 		result.append({"id": result.size(), "species": species, "home": center, "radius": radius, "seed": int(rng.randi()), "count": rng.randi_range(int(group[0]), int(group[1])), "lake": lake})
 	return result
+
+# 0.0.9.8 (#60) : Brioche : une famille d'un seul, dans son coin (à côté de la première touffe de Ronronnelle, qu'il
+# garde : « tuft ») ; aucune sans Ronronnelle (avant la génération 35, plantes ou forêts de feuillus absentes).
+static func _brioche_family(terrain: SmoothTerrain, world_seed: int, species: String, version: int, info: Dictionary) -> Array:
+	var home: Vector2 = terrain.brioche_home()
+	if not home.is_finite():
+		return []
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([world_seed, "famille", species, version, 0])
+	var territory: Array = info.territory
+	return [{"id": 0, "species": species, "home": home, "radius": float(territory[0]), "seed": int(rng.randi()), "count": 1, "tuft": terrain.ronronnelle_tufts()[0].center}]
 
 # 0.0.9.6 : assez d'eau ici pour un poisson (d'après la graine).
 static func fish_spot_ok(terrain: SmoothTerrain, at: Vector2) -> bool:
