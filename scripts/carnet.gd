@@ -43,6 +43,9 @@ const NODES := [
 		"details": "R + I maintenus en visant le sol (ou le mode « Récupérer des matériaux » du clic gauche) : une poignée de terre, de sable, d'argile, de boue ou de gravier. Sur l'herbe : d'abord une motte de gazon.\nPoser (clic droit) utilise ce qu'on tient : une poignée par petit cube."},
 	{"id": "planter", "nom": "Plantes", "branche": "haut", "rang": 5, "parent": "recuperer", "image": "objet:plante_lin", "touches": "clic gauche maintenu · clic droit",
 		"details": "Une plante s'arrache entière (clic gauche maintenu, modes « Casser / Arracher » ou « Casser / Récupérer des objets ») et se replante avec le clic droit, dans la terre ou l'herbe ; coupée, elle repousse après 10 minutes de jeu.\nUne motte de gazon posée sur la terre : l'herbe y repousse."},
+	# 0.0.9.7 (#328) : la Ronronnelle (génération 35), plante préférée de Brioche.
+	{"id": "ronronnelle", "nom": "Ronronnelle", "branche": "haut", "dessous": true, "parent": "planter", "image": "objet:ronronnelle", "touches": "R · clic gauche maintenu", "objets": ["ronronnelle"],
+		"details": "La Ronronnelle pousse en petites touffes au bord des forêts de feuillus, au soleil, et elle est rare : ses boules dorées et rosées frémissent comme un ronron. Cueillez-la (R maintenu) ou arrachez-la (clic gauche maintenu) ; elle se replante (clic droit).\nC'est la plante préférée de Brioche : une touffe pousse toujours près de chez lui."},
 	# --- À droite : fabriquer ---
 	{"id": "tresser", "nom": "Ficelle", "branche": "droite", "rang": 1, "parent": "depart", "image": "menu:tresser", "touches": "O + F → Tresser", "objets": ["ficelle_ortie", "ficelle_lin", "ficelle_herbe"],
 		"details": "Tresser une ficelle : 3 fibres du même type (O + F → Tresser, clic gauche maintenu). Les fibres de lin donnent la ficelle la plus solide. Tresser des fibres d'ortie pique un peu."},
@@ -104,12 +107,12 @@ Les coquilles et les épluchures ne servent pas encore : jetez-les (J) ou posez-
 		"details": "Défaire une hache ou une pioche (O + F → Défaire un outil, un clic) : on récupère la tête, le manche (branche fendue) et une ficelle usée (rien pour une liane)."},
 	# 0.0.8.83 (demande de l'utilisateur : les premières armes) : épieu, durcir au feu, gourdin ; à côté du feu de camp.
 	{"id": "epieu", "nom": "Épieu", "branche": "droite", "rang": 4, "decalage": -1.0, "parent": "feu_monte", "image": "objet:epieu", "touches": "O + F → Tailler → Épieu · clic gauche", "objets": ["epieu"],
-		"details": "Tailler un épieu (O + F → Tailler → Épieu) : une branche droite (2 à 4,5 cm d'épaisseur, 1,2 à 2,5 m) et un éclat tranchant, clic gauche maintenu 4 s ; l'éclat taille la pointe en facettes (il perd 2 usages).
+		"details": "Tailler un épieu (O + F → Tailler → Épieu) : une longue branche ou une bûche fine (1,5 à 6 cm d'épaisseur, 1 m au moins ; plus longue, elle est raccourcie à 2 m et le reste est rendu) et un éclat tranchant, clic gauche maintenu 4 s ; l'éclat taille la pointe en facettes (il perd 2 usages).
 En main, clic gauche : un coup d'estoc (pas encore de dégâts : les entités viendront plus tard). Il se porte en main ou se range comme un long bâton."},
 	{"id": "durcir", "nom": "Durcir au feu", "branche": "droite", "rang": 5, "decalage": -1.0, "parent": "epieu", "image": "menu:epieu_durci", "touches": "clic droit maintenu sur le feu (épieu en main)",
 		"details": "L'épieu en main, visez un feu de camp allumé et maintenez le clic droit 5 s : la pointe sèche et noircit au-dessus des braises. Un épieu durci au feu dure deux fois plus longtemps."},
 	{"id": "gourdin", "nom": "Gourdin", "branche": "droite", "rang": 4, "decalage": -2.0, "parent": "epieu", "image": "objet:gourdin", "touches": "O + F → Tailler → Gourdin · clic gauche", "objets": ["gourdin"],
-		"details": "Faire un gourdin (O + F → Tailler → Gourdin) : une branche épaisse ou une petite bûche (4 à 10 cm, 40 cm à 1 m) et un éclat tranchant, clic gauche maintenu 3 s : l'éclat écorce la poignée (il perd 1 usage).
+		"details": "Faire un gourdin (O + F → Tailler → Gourdin) : une branche épaisse ou une petite bûche (3 à 12 cm, 30 cm au moins ; plus longue, elle est raccourcie à 80 cm et le reste est rendu) et un éclat tranchant, clic gauche maintenu 3 s : l'éclat écorce la poignée (il perd 1 usage).
 En main, clic gauche : un grand coup par-dessus l'épaule (pas encore de dégâts)."},
 	# 0.0.8.84 (demande de l'utilisateur) : lancer l'épieu.
 	{"id": "lancer", "nom": "Lancer l'épieu", "branche": "droite", "rang": 5, "decalage": -2.0, "parent": "epieu", "image": "objet:epieu", "touches": "clic droit maintenu puis relâché (épieu en main)",

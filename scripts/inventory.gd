@@ -184,6 +184,8 @@ const ITEMS := {
 	"plante_ortie": {"nom": "Plant d'ortie", "forme": "plante", "plante": 0, "poids": 120.0, "couleur": Color("#5f7a34")},
 	"plante_lin": {"nom": "Plant de lin", "forme": "plante", "plante": 1, "poids": 60.0, "couleur": Color("#8fa05a")},
 	"plante_herbe": {"nom": "Plant d'herbes longues", "forme": "plante", "plante": 2, "poids": 90.0, "couleur": Color("#7d9a45")},
+	# 0.0.9.7 (#328) : la Ronronnelle (génération 35), plante préférée de Brioche : se cueille ou s'arrache entière, se replante.
+	"ronronnelle": {"nom": "Ronronnelle", "forme": "plante", "plante": 3, "poids": 50.0, "couleur": Color("#e8b878")},
 	"gazon": {"nom": "Motte de gazon", "forme": "gazon", "poids": 450.0, "couleur": Color("#5e8a2f")},
 	# 0.0.8.5 (#213, #211) : ficelle tressée (3 fibres du même type, 33 cm ; elle garde son type) ; têtes taillées dans un
 	# silex ou un calcaire (crafting_rules.gd).
@@ -260,7 +262,7 @@ const CATEGORIES := [
 	# 0.0.8.15 (#239) : plantes entières et motte de gazon, à planter ou poser.
 	# 0.0.8.26 (demande de l'utilisateur) : ficelles et cordelettes aussi.
 	# 0.0.8.37 (demande de l'utilisateur) : ficelles et cordelettes dans « Objets transformés ».
-	{"id": "plants", "nom": "Plantes", "objets": ["plante_ortie", "plante_lin", "plante_herbe", "gazon", "fibre_ortie", "fibre_lin", "fibre_herbe", "liane"]},
+	{"id": "plants", "nom": "Plantes", "objets": ["plante_ortie", "plante_lin", "plante_herbe", "ronronnelle", "gazon", "fibre_ortie", "fibre_lin", "fibre_herbe", "liane"]},
 	{"id": "made", "nom": "Objets transformés", "objets": ["ficelle_ortie", "ficelle_lin", "ficelle_herbe", "cordelette_ortie", "cordelette_lin", "cordelette_herbe", "ecorce", "ecorce_pin"]},
 	# 0.0.8.26 (demande de l'utilisateur) : équipement : le sac en filet, la navette.
 	# 0.0.8.37 (demandes de l'utilisateur) : l'orbe de retour ; la navette passe dans Outils.
@@ -2017,6 +2019,10 @@ static func _base_name(id: String, value: Dictionary) -> String:
 	# 0.0.8.5 (#211) : tête taillée nommée selon sa pierre (« Tête de hache en silex »).
 	if id in ["tete_hache", "tete_pioche"] and value.has("pierre"):
 		return "%s en %s" % [ITEMS[id].nom, HEAD_STONES[clampi(int(value.pierre), 0, 1)]]
+	# 0.0.9.7 (signalé par l'utilisateur : « un tronc alors que c'était censé être un bâton ») : le noisetier n'a que des
+	# tiges ; un bout sans feuilles de moins de 8 cm s'appelle « Bâton de noisetier » (épieu, gourdin, manche).
+	if id == "tronc" and int(value.get("essence", -1)) == 1 and float(value.get("epaisseur", 0.0)) < 8.0:
+		return "Bâton de noisetier"
 	# 0.0.7.18 : tronc et branche nommés selon leur arbre (« Tronc de pin », « Branche de noisetier »).
 	# 0.0.8.6 (#211) : branche fendue (prête à recevoir une tête).
 	if id == "branche" and int(value.get("fendue", 0)) == 1 and value.has("essence"):

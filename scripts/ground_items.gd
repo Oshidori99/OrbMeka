@@ -329,7 +329,7 @@ static func size_of(value: Dictionary) -> float:
 			return ReturnOrb.SIZE
 		# 0.0.8.15 (#239) : plante : son modèle (Plants.SIZES m) mis à PLANT_SIZE de haut ; motte : modèle à sa taille.
 		"plante":
-			return PLANT_SIZE / Plants.SIZES[clampi(int(Inventory.ITEMS.get(value.get("objet", ""), {}).get("plante", 0)), 0, 2)]
+			return PLANT_SIZE / Plants.SIZES[Plants.kind_of(Inventory.ITEMS.get(value.get("objet", ""), {}).get("plante", 0))]
 		"gazon":
 			return 1.0
 		# 0.0.7.8 : bâton ou tronc : son épaisseur (la longueur est à part).
@@ -441,7 +441,7 @@ func _mesh(value: Dictionary) -> Mesh:
 		return NetBag.mesh()
 	# 0.0.8.15 (#239) : plante arrachée : la plante du monde, petite (PLANT_SIZE) ; motte de gazon.
 	if _kind(value) == "plante":
-		return Plants.mesh(int(Inventory.ITEMS.get(value.get("objet", ""), {}).get("plante", 0)))
+		return Plants.mesh(Plants.kind_of(Inventory.ITEMS.get(value.get("objet", ""), {}).get("plante", 0)))
 	if _kind(value) == "gazon":
 		return turf_mesh()
 	if _kind(value) == "feuilles":

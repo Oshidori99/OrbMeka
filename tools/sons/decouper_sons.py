@@ -295,6 +295,35 @@ if not skipped():
         print("   ecureuil_content_%d : pris à %.2f s de bsb_0672/0672.ogg" % (index, at))
         save("ecureuil_content", index, soft_chirp(clip), 0.09, 0.06)
 
+# --- 0.0.9.7 (#249 « Nature vivante ») : enregistrements BigSoundBank (CC0) : chants d'oiseaux (rouge-gorge n° 1670,
+# merle n° 3486, fauvette à tête noire n° 3466), chouette hulotte (n° 1763, 1764), rossignol
+# (n° 3086, 3088), grillons la nuit en boucle (n° 3185), grillon des champs le jour (n° 1020), envol (n° 2891), et le
+# cri du rat démon (un lérot, n° 1073). ---
+SECTION = "nature"
+
+
+def part(name, index, path, start, seconds, target, fade_out=0.3):
+    """Un passage choisi à la main (« start » secondes, « seconds » de long)."""
+    if skipped():
+        return
+    mono = load(path)
+    save(name, index, mono[int(RATE * start):int(RATE * (start + seconds))], target, fade_out)
+
+
+whole("oiseau_chant", ["bsb_1670/1670.ogg", "bsb_3486/3486.ogg", "bsb_3466/3466.ogg"], 6.0, 0.1, 0.4)
+part("oiseau_chant", 4, "bsb_3486/3486.ogg", 0.2, 1.3, 0.1)
+part("chouette", 1, "bsb_1763/1763.ogg", 0.1, 1.1, 0.12, 0.35)
+part("chouette", 2, "bsb_1763/1763.ogg", 5.0, 1.8, 0.12, 0.5)
+part("chouette", 3, "bsb_1764/1764.ogg", 0.1, 1.0, 0.12, 0.35)
+part("chouette", 4, "bsb_1764/1764.ogg", 5.4, 1.3, 0.12, 0.5)
+whole("rossignol", ["bsb_3086/3086.ogg", "bsb_3088/3088.ogg"], 7.5, 0.1, 0.4)
+loop("grillons_nuit", "bsb_3185/3185.ogg", 0.5, 10.0, 0.08, 0.8)
+for index, start in enumerate((11.85, 16.9, 20.0, 28.13), 1):
+    part("grillon", index, "bsb_1020/1020.ogg", start, 1.25, 0.08, 0.2)
+cut("oiseau_envol", "bsb_2891/2891.ogg", 1, 0.05, 1.0, 1.0, 0.14, 0.2)
+cut("rat_cri", "bsb_1073/1073.ogg", 3, 0.05, 0.8, 2.0, 0.14, 0.15)
+cut("rat_couine", "bsb_1073/1073.ogg", 3, 0.05, 0.6, 2.0, 0.12, 0.15, skip_loudest=3)
+
 total = 0
 last = ""
 for name, index, seconds, size in made:

@@ -6006,6 +6006,9 @@ func _wear_flake() -> void:
 func harvest(target: Dictionary) -> bool:
 	if target.kind == "herbe":
 		return pull_grass(target.point)
+	# 0.0.9.7 (#328) : la Ronronnelle se cueille entière (pas de fibres) : dans la main, comme arrachée.
+	if target.kind == "plante" and int(target.plant.plante) == Plants.RONRONNELLE:
+		return pull_plant(target, true)
 	_wear_flake()
 	var value := {}
 	if target.kind == "plante":
@@ -6079,7 +6082,7 @@ func _refresh_column_plants(column: Vector2i) -> void:
 # disparaît là) ; posée (clic droit), l'herbe repousse autour, même sur un sol creusé. Tout est enregistré (objets.json).
 const PULL_PLANT_SECONDS := 1.2
 const PLANT_REGROW_SECONDS := 600.0
-const PLANT_ITEMS := ["plante_ortie", "plante_lin", "plante_herbe"]
+const PLANT_ITEMS := ["plante_ortie", "plante_lin", "plante_herbe", "ronronnelle"]
 const TURF_ITEM := "gazon"
 const PLANT_GROUNDS := [-1, SmoothTerrain.DIRT, SmoothTerrain.NEEDLES, SmoothTerrain.CLAY, SmoothTerrain.MUD]
 var removed_plants: Dictionary = {}
@@ -6110,7 +6113,7 @@ func _replant_column(column: Vector2i) -> void:
 func pull_plant(target: Dictionary, collect: bool) -> bool:
 	var plant: Dictionary = target.plant
 	var id: String = target.id
-	var value := {"objet": PLANT_ITEMS[clampi(int(plant.plante), 0, 2)], "pile": [{}]}
+	var value := {"objet": PLANT_ITEMS[Plants.kind_of(plant.plante)], "pile": [{}]}
 	if plant.has("id"):
 		planted_plants = planted_plants.filter(func(other: Dictionary): return str(other.id) != id)
 		plant_regrow.erase(id)
@@ -6157,7 +6160,7 @@ func plant_held(hit: Dictionary) -> bool:
 	var at: Vector3 = hit.position
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([roundi(at.x * 100.0), roundi(at.z * 100.0), "plantee"])
-	var plant := {"id": "p%d:%d" % [roundi(at.x * 100.0), roundi(at.z * 100.0)], "plante": clampi(int(Inventory.ITEMS.get(one.objet, {}).get("plante", 0)), 0, 2), "x": at.x, "z": at.z, "taille": rng.randf_range(0.85, 1.1), "rotation": rng.randf_range(0.0, 360.0)}
+	var plant := {"id": "p%d:%d" % [roundi(at.x * 100.0), roundi(at.z * 100.0)], "plante": Plants.kind_of(Inventory.ITEMS.get(one.objet, {}).get("plante", 0)), "x": at.x, "z": at.z, "taille": rng.randf_range(0.85, 1.1), "rotation": rng.randf_range(0.0, 360.0)}
 	planted_plants = planted_plants.filter(func(other: Dictionary): return str(other.id) != plant.id)
 	planted_plants.append(plant)
 	cut_plants.erase(plant.id)
@@ -8595,7 +8598,30 @@ const AnimalSpecies = preload("res://scripts/animal_species.gd")
 # 0.0.9.6 (#326) : les viandes (laissées par les hostiles, cuites au feu).
 const Meat = preload("res://scripts/meat.gd")
 var animals: Node3D
+const NatureLife = preload("res://scripts/nature_life.gd")
+var nature: Node3D
 var animal_versions: Dictionary = {}
+
+# 0.0.9.7 (#249) : les arbres debout autour de « at » (pour les oiseaux et la chouette) : pied (« at »), rayon du tronc,
+# hauteur où partent les branches, rayon de la couronne. Une requête physique (les arbres proches ont leur corps).
+func standing_trees_near(at: Vector3, reach: float) -> Array:
+	var found: Array = []
+	var space := get_world_3d().direct_space_state if is_inside_tree() else null
+	if space == null:
+		return found
+	var query := PhysicsShapeQueryParameters3D.new()
+	var ball := SphereShape3D.new()
+	ball.radius = reach
+	query.shape = ball
+	query.transform = Transform3D(Basis.IDENTITY, at)
+	query.collide_with_areas = false
+	for hit: Dictionary in space.intersect_shape(query, 48):
+		var tree := hit.collider as Node3D
+		if tree == null or not tree.is_in_group("trees") or not tree.has_meta("kind") or tree.has_meta("falling") or _tree_is_lying(tree):
+			continue
+		var crown := _tree_hit(tree, tree.global_position, Vector3.FORWARD, 0.0)
+		found.append({"at": tree.global_position, "trunk": float(crown.diameter), "branches": float(crown.crown_from), "crown": float(crown.crown_radius)})
+	return found
 # Réglage du monde « Rattraper le temps » (#159 ; création du monde et Paramètres → Monde) : au retour dans un endroit
 # quitté, ce qui vit a continué sa vie (vrai, par défaut) ou est retrouvé tel quel.
 var catch_up_time := true
@@ -8627,6 +8653,13 @@ func _create_animals() -> void:
 func _update_animals(delta: float) -> void:
 	if animals != null:
 		animals.update(delta)
+	# 0.0.9.7 (#249) : oiseaux, chouette et grillons d'ambiance (scripts/nature_life.gd), seulement autour du joueur.
+	if nature == null and relief and terrain != null and is_inside_tree():
+		nature = NatureLife.new()
+		nature.setup(self, is_compat())
+		add_child(nature)
+	if nature != null and not behind_loading:
+		nature.update(delta)
 	# 0.0.9.4 (demande de l'utilisateur) : l'animal du Créatif est un objet de la barre : celui qu'on tient (pas en Survie).
 	animal_brush = "" if survival() else Inventory.animal_of(inventory.held())
 
@@ -8704,6 +8737,9 @@ func _strike_aimed_animal() -> void:
 # Les dégâts arrivent sur l'animal : un son (rien pour un céleste : on ne le frappe pas), son nom et ce qu'il lui reste.
 func hit_animal(animal, family, damage: int, from: Vector3) -> String:
 	var result: String = animals.strike(animal, family, damage, from)
+	# 0.0.9.7 (#249) : l'écureuil (céleste) qu'on essaie de frapper n'a rien, mais il râle (son cri, enregistré ou fabriqué).
+	if result == "celeste" and family.species == "ecureuil":
+		play_sound("ecureuil_cri", animal.position + Vector3.UP * float(family.info.height) * 0.6, -4.0)
 	if result.is_empty() or result == "celeste":
 		return result
 	var at: Vector3 = animal.position + Vector3.UP * float(family.info.height) * 0.5
@@ -8724,7 +8760,8 @@ func _on_animal_attacked(animal, family, damage: int, push: Vector3) -> void:
 	if not is_instance_valid(player):
 		return
 	var flat := Vector3(push.x, 0.0, push.z)
-	var lost := hurt(damage, family.species, flat.normalized() * 0.7 if flat.length() > 0.001 else Vector3.ZERO)
+	# 0.0.9.7 (signalé : les rats poussent trop) : recul propre à l'espèce (« push », 70 cm sinon).
+	var lost := hurt(damage, family.species, flat.normalized() * float(family.info.get("push", 0.7)) if flat.length() > 0.001 else Vector3.ZERO)
 	var riposte := str(ANIMAL_SOUNDS.get(family.species, ANIMAL_SOUNDS.ecureuil).riposte)
 	if lost > 0 and not riposte.is_empty():
 		play_sound(riposte, animal.position + Vector3.UP * 0.3, -2.0)
@@ -9472,7 +9509,7 @@ func _read_carved(data: Dictionary) -> void:
 		removed_plants[str(id)] = true
 	for plant in data.get("plantes_plantees", []):
 		if plant is Dictionary and plant.has("id") and plant.has("x") and plant.has("z"):
-			planted_plants.append({"id": str(plant.id), "plante": clampi(int(plant.get("plante", 0)), 0, 2), "x": float(plant.x), "z": float(plant.z), "taille": float(plant.get("taille", 1.0)), "rotation": float(plant.get("rotation", 0.0))})
+			planted_plants.append({"id": str(plant.id), "plante": Plants.kind_of(plant.get("plante", 0)), "x": float(plant.x), "z": float(plant.z), "taille": float(plant.get("taille", 1.0)), "rotation": float(plant.get("rotation", 0.0))})
 	var regrow: Variant = data.get("plantes_repousse", {})
 	if regrow is Dictionary:
 		for id in regrow:

@@ -4,14 +4,21 @@
 # Herbes longues : touffe de longues feuilles arquées et d'épis plumeux beiges.
 # Liane fine : tige en zigzag et petites feuilles en cœur (bande verticale qui se répète, enroulée sur les troncs).
 # Chaque plante est rendue de face sur fond transparent : assets/plants/<nom>.png (plaques croisées dans le jeu).
-# Le fichier Blender est rangé dans ../Archives OrbMeka/Blender/plantes.blend (hors du dépôt).
+# Le fichier Blender est rangé dans ../Blender/plantes.blend (hors du dépôt ; « Archives OrbMeka » avant le 11.12).
+# 0.0.9.7 (#328) : la Ronronnelle, plante inventée pour OrbMeka (plante préférée de Brioche) : tiges souples arquées,
+# rosette de feuilles rondes et douces, boules duveteuses dorées et rosées au bout des tiges. Pour ne refaire qu'elle (sans
+# toucher aux autres images ni à plantes.blend) :
+#   & "C:\Program Files\Blender Foundation\Blender 5.2\blender.exe" --background --factory-startup --python sources_blender\plantes\generer_plantes.py -- ronronnelle
+# (son fichier Blender : ../Blender/ronronnelle.blend).
 import bpy, math, random
 from mathutils import Vector
 from pathlib import Path
 HERE=Path(__file__).resolve().parent
 ROOT=HERE.parents[1]
 OUT=ROOT/'assets'/'plants';OUT.mkdir(parents=True,exist_ok=True)
-BLEND=ROOT.parent/'Archives OrbMeka'/'Blender'/'plantes.blend'
+import sys
+ONLY=sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
+BLEND=ROOT.parent/'Blender'/('ronronnelle.blend' if ONLY==['ronronnelle'] else 'plantes.blend')
 
 old=bpy.data.scenes.get('OrbMeka_Plantes_Atelier')
 if old:
@@ -23,7 +30,7 @@ scene.render.image_settings.file_format='PNG';scene.render.image_settings.color_
 scene.view_settings.view_transform='Standard'
 if hasattr(scene,'eevee') and hasattr(scene.eevee,'taa_render_samples'):scene.eevee.taa_render_samples=32
 scene.world=bpy.data.worlds.new('Plantes_Ciel');scene.world.use_nodes=True
-bg=next(n for n in scene.world.node_tree.nodes if n.type=='BACKGROUND');bg.inputs['Color'].default_value=(.75,.8,.85,1);bg.inputs['Strength'].default_value=.9
+bg=next(n for n in scene.world.node_tree.nodes if n.type=='BACKGROUND');bg.inputs['Color'].default_value=(.75,.8,.85,1);bg.inputs['Strength'].default_value=(.72 if ONLY==['ronronnelle'] else .9)
 sun=bpy.data.lights.new('Soleil','SUN');sun.energy=3.0;sun.angle=.3
 sun_ob=bpy.data.objects.new('Soleil',sun);scene.collection.objects.link(sun_ob);sun_ob.rotation_euler=(.7,-.3,.4)
 
@@ -36,6 +43,8 @@ def mat(name,color,rough=.8):
  return m
 STEM=mat('Tige',(.10,.20,.05));NETTLE=mat('Feuille_Ortie',(.05,.17,.03));CATKIN=mat('Chaton_Ortie',(.18,.24,.08))
 FLAX=mat('Feuille_Lin',(.13,.26,.09));FLAX_FLOWER=mat('Fleur_Lin',(.18,.38,.85),.6);FLAX_HEART=mat('Coeur_Lin',(.85,.75,.25))
+RON_STEM=mat('Tige_Ronronnelle',(.22,.30,.10));RON_LEAF=mat('Feuille_Ronronnelle',(.16,.30,.09),.9)
+RON_GOLD=mat('Duvet_Dore',(.88,.52,.10),.95);RON_PINK=mat('Duvet_Rose',(.86,.34,.46),.95);RON_CREAM=mat('Duvet_Creme',(.98,.80,.55),.95)
 GRASS=mat('Herbe_Longue',(.17,.30,.07));SEED=mat('Epi',(.55,.47,.30));VINE=mat('Liane',(.07,.19,.04));VINE_STEM=mat('Tige_Liane',(.18,.14,.08))
 
 class Mesh:
@@ -152,6 +161,28 @@ def vine(rng):
   if rng.random()<.6:g.leaf(at,(side*.3,0,.9),.04,.8,0,rng,cordate=True,droop=.08,plane=(0,1,0))
  return g.obj('Liane',[VINE,VINE_STEM])
 
+# Ronronnelle : 6 à 8 tiges souples qui s'arquent, une rosette de feuilles rondes au pied ; au bout de chaque tige, une
+# boule duveteuse (cœur et petits brins en étoile terminés par un point clair), dorée ou rosée.
+def ronronnelle(rng):
+ g=Mesh()
+ for k in range(9):
+  a=k*math.tau/9+rng.uniform(-.2,.2)
+  g.leaf(Vector((0,0,.01)),(math.cos(a),math.sin(a),.25),rng.uniform(.09,.13),.75,1,rng,cordate=True,droop=.30)
+ for s in range(rng.randint(6,8)):
+  a=rng.random()*math.tau;foot=Vector((math.cos(a),math.sin(a),0))*rng.uniform(0,.05)
+  h=rng.uniform(.32,.55);pts=curve(foot,h,rng.uniform(.06,.16),rng)
+  g.tube(pts,.004,.0025,0,5)
+  for b in range(rng.randint(1,2)):
+   top=pts[-1] if b==0 else pts[7]+Vector((rng.uniform(-.05,.05),rng.uniform(-.05,.05),.03))
+   if b:g.tube([pts[7],top],.0025,.002,0,4)
+   r=rng.uniform(.034,.048)*(1 if b==0 else .7);color=2 if rng.random()<.55 else 3
+   g.ball(top,r*.9,color,12,8)
+   for f in range(160):
+    u=rng.uniform(-1,1);t=rng.random()*math.tau;d=Vector((math.sqrt(1-u*u)*math.cos(t),math.sqrt(1-u*u)*math.sin(t),u))
+    g.tube([top+d*r*.8,top+d*r*rng.uniform(1.0,1.12)],.0022,.0012,color,3)
+    if f%5==0:g.ball(top+d*r*1.05,.004,4,4,3)
+ return g.obj('Ronronnelle',[RON_STEM,RON_LEAF,RON_GOLD,RON_PINK,RON_CREAM])
+
 def render(ob,name,width,height,pixels=(512,512),view=Vector((0,-1,.35))):
  for other in scene.objects:
   if other.type=='MESH':other.hide_render=other!=ob
@@ -164,6 +195,12 @@ def render(ob,name,width,height,pixels=(512,512),view=Vector((0,-1,.35))):
  scene.camera=cam;scene.render.resolution_x,scene.render.resolution_y=pixels;scene.render.resolution_percentage=100
  scene.render.filepath=str(OUT/(name+'.png'));bpy.ops.render.render(write_still=True)
 
+if ONLY==['ronronnelle']:
+ ob=ronronnelle(random.Random(3281));render(ob,'ronronnelle',.8,.8)
+ BLEND.parent.mkdir(parents=True,exist_ok=True)
+ bpy.ops.wm.save_as_mainfile(filepath=str(BLEND))
+ print('RONRONNELLE_OK',len(ob.data.polygons))
+ raise SystemExit(0)
 rng=random.Random(1601)
 plants=[(nettle(rng),'ortie',1.1,1.1),(flax(rng),'lin',.8,.8),(tall_grass(rng),'herbe_longue',1.3,1.3)]
 for i,(ob,name,w,h) in enumerate(plants):

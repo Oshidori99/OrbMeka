@@ -96,6 +96,8 @@ func setup(terrain_seed: int, flat_spots: Array = [], options: Dictionary = {}, 
 	_branches_on = int(generation_options.get("version", 0)) >= 33
 	# 0.0.8.29 (version 34) : aucun caillou placé sous un rocher.
 	_pebbles_clear_of_rocks = int(generation_options.get("version", 0)) >= 34
+	# 0.0.9.7 (version 35, #328) : Ronronnelle au bord des forêts de feuillus.
+	_ronronnelle_on = int(generation_options.get("version", 0)) >= 35
 	# 0.0.6.21 (version 29, #177) : trois formes d'arbres ; la troisième des arbres à vrai tronc a un trou.
 	_tree_forms_on = int(generation_options.get("version", 0)) >= 29
 	# Version 25 : crêtes moins marquées sur les montagnes (pentes plus régulières, plus faciles à monter).
@@ -3104,6 +3106,18 @@ func needle_floor(column: Vector2i) -> bool:
 const NETTLE := 0
 const FLAX := 1
 const TALL_GRASS := 2
+# 0.0.9.7 (version 35, #328, demande de l'utilisateur) : la Ronronnelle, plante préférée de Brioche : RONRON_TUFTS touffes de
+# 3 à 5 par monde, en lisière des forêts de feuillus (au soleil : juste en dedans de l'orée, forest_depth de 0 à
+# RONRON_EDGE), une forêt après l'autre dans un ordre tiré de la graine ; la première touffe est celle du coin de Brioche
+# (brioche_home : il s'y installera en 0.0.9.8). Calculées une fois, sur le fil principal (plants_in_zone n'est appelé que
+# par world.gd) ; tirage à part (les autres plantes ne changent pas).
+const RONRONNELLE := 3
+const RONRON_TUFTS := 30
+const RONRON_EDGE := 0.15
+const RONRON_SPACING := 12.0
+var _ronronnelle_on := false
+var _ronron_tufts: Array = []
+var _ronron_ready := false
 var _plants_on := false
 var _branches_on := false
 
@@ -3219,7 +3233,72 @@ func plants_in_zone(area: Vector2i) -> Array:
 				continue
 			if _plant_spot_ok(at):
 				result.append(entry)
+	if _ronronnelle_on:
+		for tuft: Dictionary in ronronnelle_tufts():
+			if tuft.zone == area:
+				for plant: Dictionary in tuft.plants:
+					result.append(plant.duplicate())
 	return result
+
+# Touffes de Ronronnelle du monde ({"center", "zone", "plants"}), la première au coin de Brioche ; vide avant la version 35
+# ou sans forêt de feuillus.
+func ronronnelle_tufts() -> Array:
+	if _ron_ready_or_off():
+		return _ronron_tufts
+	_ronron_ready = true
+	var woods: Array = forests().filter(func(forest: Dictionary) -> bool: return int(forest.kind) == FOREST_BROADLEAF)
+	if woods.is_empty():
+		return _ronron_tufts
+	var order: Array = []
+	for forest: Dictionary in woods:
+		order.append([hash([_seed, "ronronnelle", int(forest.index)]), int(forest.index)])
+	order.sort()
+	var centers: Array = []
+	for round_index in range(6):
+		for entry: Array in order:
+			if centers.size() >= RONRON_TUFTS:
+				break
+			var forest: Dictionary = _forests[entry[1]]
+			var rng := RandomNumberGenerator.new()
+			rng.seed = hash([entry[0], round_index])
+			for attempt in range(10):
+				var at: Vector2 = forest.center + Vector2.from_angle(rng.randf() * TAU) * float(forest.radius) * rng.randf_range(0.8, 1.05)
+				var depth := forest_depth(at, forest)
+				if depth < 0.0 or depth > RONRON_EDGE or not _plant_spot_ok(at):
+					continue
+				if centers.any(func(other: Vector2) -> bool: return other.distance_to(at) < RONRON_SPACING):
+					continue
+				centers.append(at)
+				break
+	for index in range(centers.size()):
+		var center: Vector2 = centers[index]
+		var rng := RandomNumberGenerator.new()
+		rng.seed = hash([_seed, "ronronnelle", index])
+		var plants: Array = []
+		for count in range(rng.randi_range(3, 5)):
+			var at := center + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(0.0, 0.9)
+			var entry := {"x": at.x, "z": at.y, "plante": RONRONNELLE, "rotation": rng.randf_range(0.0, 360.0), "taille": rng.randf_range(0.85, 1.15)}
+			if count == 0 or _plant_spot_ok(at):
+				plants.append(entry)
+		_ronron_tufts.append({"center": center, "zone": Vector2i(floori(center.x / ZONE_METERS), floori(center.y / ZONE_METERS)), "plants": plants})
+	return _ronron_tufts
+
+func _ron_ready_or_off() -> bool:
+	return _ronron_ready or not _ronronnelle_on or not _plants_on
+
+# Le coin de Brioche (0.0.9.8 : il y vivra) : à côté de la première touffe de Ronronnelle, à BRIOCHE_FROM_TUFT m ;
+# Vector2.INF sans Ronronnelle (avant la version 35, ou sans forêt de feuillus).
+const BRIOCHE_FROM_TUFT := 2.5
+func brioche_home() -> Vector2:
+	var tufts := ronronnelle_tufts()
+	if tufts.is_empty():
+		return Vector2.INF
+	var center: Vector2 = tufts[0].center
+	for step in range(8):
+		var at := center + Vector2.from_angle(step * TAU / 8.0 + float(absi(_seed) % 8)) * BRIOCHE_FROM_TUFT
+		if _plant_spot_ok(at):
+			return at
+	return center
 
 func _plant_spot_ok(at: Vector2) -> bool:
 	var limit := half_zones * ZONE_METERS - 2.0

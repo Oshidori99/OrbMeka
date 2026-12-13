@@ -10,6 +10,7 @@ extends RefCounted
 # Performances (PC et Web) : chaque image est faite une seule fois, en SIZE pixels, puis gardée (_cache) ; rien par image.
 const Inventory = preload("res://scripts/inventory.gd")
 const MenuImages = preload("res://scripts/menu_images.gd")
+const Plants = preload("res://scripts/plants.gd")
 const AnimalSpecies = preload("res://scripts/animal_species.gd")
 const SIZE := 48
 static var _cache := {}
@@ -183,8 +184,7 @@ static func tools_tab(height: int) -> Texture2D:
 
 # 0.0.8.15 (#239) : l'image de la plante du monde (ortie, lin, herbes longues), réduite, posée sur une petite ombre.
 static func _plant_picture(kind: int) -> Image:
-	var names := ["ortie", "lin", "herbe_longue"]
-	var source: Texture2D = load("res://assets/plants/%s.png" % names[clampi(kind, 0, 2)])
+	var source: Texture2D = load("res://assets/plants/%s.png" % Plants.NAMES[Plants.kind_of(kind)])
 	var image := _blank()
 	if source == null:
 		return image

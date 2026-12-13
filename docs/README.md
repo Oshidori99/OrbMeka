@@ -1,7 +1,29 @@
-# OrbMeka™ — prototype 0.0.9.6.3
+# OrbMeka™ — prototype 0.0.9.7
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
 
+## 0.0.9.7 — Nature vivante
+Publiée. #328 Ronronnelle, #249 nature vivante, et des corrections demandées par l'utilisateur en jouant.
+- **Ronronnelle** (génération 35, nouveaux mondes seulement) : 30 touffes de 3 à 5 plantes au bord des forêts de
+  feuillus, au soleil ; boules dorées et rosées qui frémissent (image Blender). Se cueille entière (R), se replante ;
+  Créatif (onglet Plantes), carnet de route. La première touffe marque le coin de Brioche (pour 0.0.9.8). Brioche ne
+  mange **que** la Ronronnelle (pas de viande : décision du 13.12, #60).
+- **Oiseaux** (modèle Blender, 10 au plus, 6 sur le Web) : le jour près des arbres, surtout le matin ; ils sautillent,
+  chantent et s'envolent quand on approche (moins vite si on est accroupi). **Chouette** une nuit sur deux, posée là où
+  partent les branches, la tête tournée vers le joueur ; elle s'envole si on vient trop près. **Rossignol** la nuit.
+  **Grillons** surtout la nuit dans l'herbe (quelques-uns sautent près de soi), un peu le jour dans les prairies. Rien
+  sous terre ni sous l'eau. Sons : vrais enregistrements CC0 (BigSoundBank). L'écureuil râle quand on essaie de le frapper.
+- **Bâtons pour les armes plus simples** : épieu : branche ou bûche de 1,5 à 6 cm, 1 m au moins, droite ou tordue ;
+  gourdin : 3 à 12 cm, 30 cm au moins. Plus long : le gros bout devient l'arme (2 m, 80 cm), le reste est rendu.
+  Un bout de noisetier sans feuilles de moins de 8 cm s'appelle « Bâton de noisetier » (et non plus « Tronc »).
+- **Rats démons** : 35 cm au lieu de 55, course 2,8 m/s au lieu de 4 (on les distance en marchant), ils tournent moins
+  autour (au pas, puis attendent 1,5 à 3 s), recul de 15 cm par morsure au lieu de 70 ; la nuit, ils s'éloignent bien
+  plus de leur nid (3,5 fois leur territoire) : plus faciles à croiser. Dégâts inchangés.
+- **Viandes plus grosses** : 20 cm (rat), 22 cm (piranha), au lieu de 13 et 15 ; poids et vie rendue inchangés.
+- Tests réussis en local : nature (nouveau, 15 vérifications), plants (16), armes (3 nouvelles), plantes_inventaire,
+  custom_generation, workers, animaux, hostiles, combat, crafting, bois, sticks, carnet, inventory, sons, sons_prets,
+  feu, jour_nuit, prototype, history_resume ; juridiques.
+- À tester : voir la liste « À tester » de la version.
 ## 0.0.9.6.3 — Premier jour plus long
 Publiée. Demande de l'utilisateur (avoir le temps de tout faire le premier jour).
 - Un nouveau monde commence à **6 h 30** (avant 8 h), au lever du soleil.

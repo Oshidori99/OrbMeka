@@ -39,7 +39,7 @@ func _run() -> void:
 	var terrain := terrain_for(options)
 	var plants := plants_of(terrain)
 	check(plants == plants_of(terrain_for(options)), "same seed, same plants (%d)" % plants.size())
-	var kinds := [0, 0, 0]
+	var kinds := [0, 0, 0, 0]
 	var place_ok := true
 	var nettle_spot := true
 	var flax_spot := true
@@ -103,5 +103,34 @@ func _run() -> void:
 	old_options.version = 26
 	var old := terrain_for(old_options)
 	check(plants_of(old).is_empty() and old.trees_in_zone(Vector2i(0, 0)).all(func(tree): return not tree.has("liane")), "generation 26 worlds get no plants nor vines")
+	# 0.0.9.7 (#328, génération 35) : la Ronronnelle, en touffes de 3 à 5 au bord des forêts de feuillus, environ 30 par
+	# monde, la première au coin de Brioche ; même graine = mêmes touffes ; la génération 34 n'en a pas et garde ses plantes.
+	check(Generation.VERSION >= 35 and Generation.describe(options).contains("Ronronnelle"), "generation 35: Ronronnelle, described in the world information")
+	var tufts: Array = terrain.ronronnelle_tufts()
+	var tufts_ok := true
+	var plant_count := 0
+	for tuft: Dictionary in tufts:
+		var found: Dictionary = terrain.forest_at(tuft.center)
+		tufts_ok = tufts_ok and not found.is_empty() and int(found.forest.kind) == SmoothTerrain.FOREST_BROADLEAF and float(found.depth) <= SmoothTerrain.RONRON_EDGE + 0.01
+		tufts_ok = tufts_ok and tuft.plants.size() >= 1 and tuft.plants.size() <= 5 and tuft.plants.all(func(plant: Dictionary) -> bool: return int(plant.plante) == Plants.RONRONNELLE)
+		plant_count += tuft.plants.size()
+	check(tufts.size() >= 20 and tufts.size() <= SmoothTerrain.RONRON_TUFTS and tufts_ok, "%d Ronronnelle tufts (%d plants), all at the sunny edge of broadleaf woods" % [tufts.size(), plant_count])
+	var again: Array = terrain_for(options).ronronnelle_tufts()
+	check(again.size() == tufts.size() and again[0].center == tufts[0].center and again[-1].plants == tufts[-1].plants, "same seed, same Ronronnelle tufts")
+	var home: Vector2 = terrain.brioche_home()
+	var tuft_zone: Vector2i = tufts[0].zone
+	check(home.is_finite() and home.distance_to(tufts[0].center) < 3.0 and terrain.plants_in_zone(tuft_zone).any(func(plant: Dictionary) -> bool: return int(plant.plante) == Plants.RONRONNELLE), "a tuft always grows by Brioche's home (%.0f, %.0f)" % [home.x, home.y])
+	var v34_options := options.duplicate()
+	v34_options.version = 34
+	var v34 := terrain_for(v34_options)
+	var v34_plants := plants_of(v34)
+	var without_purr := plants.filter(func(plant: Dictionary) -> bool: return int(plant.plante) != Plants.RONRONNELLE)
+	check(v34.ronronnelle_tufts().is_empty() and not v34.brioche_home().is_finite() and v34.plants_in_zone(tuft_zone).all(func(plant: Dictionary) -> bool: return int(plant.plante) != Plants.RONRONNELLE) and v34_plants == without_purr, "generation 34 worlds: no Ronronnelle, the same other plants")
+	var purr_mesh: ArrayMesh = Plants.mesh(Plants.RONRONNELLE)
+	var purr_material: Material = purr_mesh.surface_get_material(0)
+	var purr_nodes: Array = Plants.column_nodes(tufts[0].plants, func(x, z): return 0.0)
+	check(purr_material is ShaderMaterial and purr_material.get_shader_parameter("picture") != null and purr_nodes.size() == 1, "Ronronnelle drawn in series, its top purring on the graphics card")
+	for node in purr_nodes:
+		node.free()
 	print("RESULT: %d plant checks, %d failures" % [checks, failures])
 	quit(failures)

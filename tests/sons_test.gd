@@ -77,12 +77,13 @@ func _run() -> void:
 		var parts := file.get_basename().rsplit("_", true, 1)
 		if parts[-1].is_valid_int():
 			# Un clip (<nom>_<n>.ogg) : court, d'un son connu.
-			files_ok = files_ok and stream != null and stream.get_length() > 0.04 and stream.get_length() < 1.6 and GameSounds.MADE.has(parts[0])
+			files_ok = files_ok and stream != null and stream.get_length() > 0.04 and stream.get_length() < (8.0 if GameSounds.LONG_CALLS.has(parts[0]) else 1.6) and GameSounds.MADE.has(parts[0])
 		else:
 			# Une boucle (<nom>.ogg, 0.0.8.70) : quelques secondes, d'une boucle connue.
 			files_ok = files_ok and stream != null and stream.get_length() >= 4.0 and stream.get_length() <= 10.0 and GameSounds.MADE_LOOPS.has(file.get_basename())
 	check(recorded.size() >= 17 and ["pas_herbe", "pas_pierre", "pas_eau", "coup_hache", "coup_pioche", "creuser_terre", "casser_pierre"].all(func(sound: String) -> bool: return recorded.has(sound)) and made_here.has("saut"), "%d sounds come from recordings, %d are made by the game (%s)" % [recorded.size(), made_here.size(), ", ".join(made_here)])
-	check(files_ok and files_count >= 80 and files_bytes < 2000000, "%d sound files (short clips and a few loops), light (%d KB in all)" % [files_count, files_bytes / 1024])
+	# 0.0.9.7 : 3 Mo au plus (avant 2 Mo ; + 0,5 Mo pour la nature vivante : oiseaux, chouette, rossignol, grillons).
+	check(files_ok and files_count >= 80 and files_bytes < 3000000, "%d sound files (short clips and a few loops), light (%d KB in all)" % [files_count, files_bytes / 1024])
 	# --- Les pas au rythme des jambes ---
 	var model := CharacterModel.build("boy14", "light")
 	root.add_child(model)
