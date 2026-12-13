@@ -1,7 +1,25 @@
-# OrbMeka™ — prototype 0.0.9.8
+# OrbMeka™ — prototype 0.0.9.9
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
 
+## 0.0.9.9 — Détecteur d'objets
+Publiée. #335 détecteur d'objets, et les infos des bois et des outils mieux faites.
+- **Détecteur d'objets** (#335) : **O + D** l'allume ou l'éteint (Contrôles → Inventaire, modifiable). Il juge selon la
+  **dernière fabrication choisie dans O + F** (retenue après la fermeture et dans la sauvegarde) ; sans fabrication
+  choisie : « Choisissez d'abord une fabrication (O + F) ». En visant un **bâton au sol**, un **rejet de noisetier** ou
+  une **branche d'arbre** (le bois qu'on aurait en la cassant là où l'on vise) : une **petite coche verte** ou une
+  **croix rouge**, dessinée juste à gauche du nom, et la raison courte de la croix (« trop court : 70 cm, il faut
+  90 cm », « tordu : il faut une branche droite », « pourri »…). Il juge aussi les cailloux (pierre à tailler : taille
+  3 à 5, ou 2 à 5 pour un éclat) et les fibres (mèche de la torche). Mêmes règles que la fabrication (crafting_rules.gd).
+- **Infos de ce qu'on vise** (en haut à droite) : sous le nom d'un bois, sa **longueur, son épaisseur, sa souplesse,
+  son âge et son état** (« 120 cm · 4 → 1,2 cm · très souple · adulte · vert »), même sans le détecteur.
+- **Détails (D + T)** : un bois dit ce qu'il peut faire (« Bon pour : épieu, torche ») ; l'épieu, le gourdin, la torche,
+  l'archet et la navette disent leur bois, sa souplesse et son âge (comme les outils).
+- Carnet de route : case « Détecteur » sous la Fabrication.
+- Test inventory : un pas de côté si quelque chose cache le sol sous les pieds (échec sur l'Action GitHub de la 0.0.9.8).
+- Tests réussis en local : detecteur (nouveau, 30 vérifications), inventory, inventory_more, crafting, controls,
+  controls_groups, key_combos, carnet, window_resize, sticks, interface_info ; juridiques. Tous les tests sur GitHub ([tests]).
+- À tester : voir la liste « À tester » de la version.
 ## 0.0.9.8 — Brioche
 Publiée. #60 Brioche (1re partie), et les corrections demandées par l'utilisateur en jouant la 0.0.9.7 (#337 à #341).
 - **Brioche** (#60) : petit chat céleste, **un seul par monde**, dans son coin à côté de la première touffe de

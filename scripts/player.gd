@@ -305,6 +305,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("open_bag") and is_instance_valid(world) and world.has_method("open_aimed_bag"):
 		if not world.open_aimed_bag(get_target()):
 			world._notify("Visez un sac en filet posé au sol pour l'ouvrir (O + V).")
+	# 0.0.9.9 (#335) : O + D : le détecteur d'objets allumé ou éteint.
+	if event.is_action_pressed("detector") and is_instance_valid(world) and world.has_method("toggle_detector"):
+		world.toggle_detector()
 	if event.is_action_pressed("waypoint") and is_instance_valid(world) and world.has_method("add_waypoint_here"):
 		world.add_waypoint_here()
 	# 0.0.8.62 (demande de l'utilisateur) : S + E puis la molette : la case où vont les objets récupérés.

@@ -55,6 +55,16 @@ var coordinates_label: Label
 var looked_label: Label
 var looked_box: HBoxContainer
 var looked_icon: TextureRect
+# 0.0.9.9 (#335) : sous le nom, les infos d'un bois (longueur, épaisseur, souplesse, âge, état) ; à gauche du nom, la
+# marque du détecteur d'objets (coche ou croix), et sous les infos la raison d'une croix.
+var looked_info: Label
+var looked_reason: Label
+var looked_mark: Control
+const ObjectDetector = preload("res://scripts/object_detector.gd")
+# Détecteur d'objets (O + D) : allumé ou non, et la fabrication qu'il juge (la dernière choisie dans O + F).
+var detector_on := false
+var detector_action := ""
+var detector_head := "hache"
 # Écart entre le texte de ce qu'on vise et la mini-carte (ni collé ni loin).
 const LOOKED_GAP := 16.0
 var _looked_wait := 0.0
@@ -166,6 +176,13 @@ func _ready() -> void:
 	notebook_opened = bool(saved_player.get("carnet_ouvert", not saved_player.is_empty()))
 	if is_instance_valid(notebook_reminder):
 		notebook_reminder.visible = not notebook_opened
+	# 0.0.9.9 (#335) : le détecteur d'objets (allumé ou non) et la dernière fabrication choisie.
+	var detector: Variant = saved_player.get("detecteur", {})
+	if detector is Dictionary:
+		var saved_action := str(detector.get("action", ""))
+		detector_action = saved_action if ObjectDetector.ROLES.has(saved_action) else ""
+		detector_head = str(detector.get("tete", "hache"))
+		detector_on = bool(detector.get("allume", false)) and not detector_action.is_empty()
 	# 0.0.8.27 (#160) : l'heure relue (ancien monde ou nouveau : 6 h 30 depuis 0.0.9.6.3, 8 h avant).
 	# 0.0.9.6.3 : un nouveau monde a un premier jour plus long (DayNight.first_day_sun) ; les mondes déjà commencés non.
 	long_first_day = bool(saved_player.get("premier_jour_long", saved_player.is_empty()))
@@ -2229,7 +2246,30 @@ func _prepare_crafting() -> void:
 		crafting_ui.closed.connect(close_crafting)
 		# 0.0.8.76 : chaque moment d'un geste de fabrication a son son.
 		crafting_ui.gesture_impact.connect(_on_craft_impact)
+		# 0.0.9.9 (#335) : la dernière fabrication choisie (même dans une partie d'avant) s'ouvre d'abord.
+		if not detector_action.is_empty():
+			crafting_ui.action = detector_action
+			crafting_ui.head = detector_head
 		add_child(crafting_ui)
+
+# 0.0.9.9 (#335) : une fabrication choisie dans O + F (un clic sur une action ou un choix) : le détecteur la juge.
+func remember_crafting(action: String, head: String) -> void:
+	if not ObjectDetector.ROLES.has(action):
+		return
+	detector_action = action
+	detector_head = head
+	_looked_wait = 0.0
+
+# O + D : le détecteur d'objets allumé ou éteint ; sans fabrication choisie, un petit message.
+func toggle_detector() -> void:
+	if detector_action.is_empty():
+		_notify("Choisissez d'abord une fabrication (O + F).")
+		return
+	detector_on = not detector_on
+	notebook_mark("detecteur")
+	show_choice(("Détecteur : %s" % ObjectDetector.action_name(detector_action, detector_head)) if detector_on else "Détecteur éteint")
+	play_ui("inventaire_ouvrir" if detector_on else "inventaire_fermer")
+	_looked_wait = 0.0
 
 # 0.0.8.11 (rapport Web : 104 ms à la première ouverture de l'inventaire, 196 ms pour la fabrication) : derrière l'écran de
 # chargement, une fois la vue construite, l'inventaire et la fabrication (créée d'avance) sont dessinés UI_PREWARM_FRAMES
@@ -5561,6 +5601,84 @@ func _update_looked(delta: float) -> void:
 			if not seen.is_empty():
 				looked_icon.texture = animal_portrait(seen.family.species)
 		looked_icon.visible = looked_icon.texture != null
+	# 0.0.9.9 (#335) : infos du bois visé et marque du détecteur.
+	var value: Dictionary = {} if looked_label.text.is_empty() else looked_value(target)
+	if is_instance_valid(looked_info):
+		looked_info.text = ObjectDetector.wood_info(value)
+		looked_info.visible = not looked_info.text.is_empty()
+	var verdict: Dictionary = ObjectDetector.judge(detector_action, detector_head, value) if detector_on else {}
+	if is_instance_valid(looked_mark):
+		looked_mark.visible = not verdict.is_empty()
+		if not verdict.is_empty():
+			looked_mark.set_ok(bool(verdict.ok))
+	if is_instance_valid(looked_reason):
+		looked_reason.text = "" if verdict.is_empty() or verdict.ok else str(verdict.raison)
+		looked_reason.visible = not looked_reason.text.is_empty()
+
+# 0.0.9.9 (#335) : l'objet que donnerait ce qu'on vise (à plat) : un objet au sol tel qu'il est, un caillou, un rejet
+# debout (comme cassé), une branche d'arbre (le bois qu'on aurait en la cassant là où l'on vise ; couchée : sa pièce
+# entière) ; {} sinon (animal, sol, plante…). Une branche d'arbre est gardée en mémoire (même visée : même bois).
+var _looked_wood_cache: Dictionary = {}
+
+func looked_value(hit: Dictionary) -> Dictionary:
+	if not is_instance_valid(player) or not aimed_animal(hit).is_empty():
+		return {}
+	var shoot := shoot_in_aim(hit)
+	if shoot != null:
+		return shoot_item(shoot.get_meta("shoot"))
+	var wood := aimed_wood(hit)
+	if not wood.is_empty():
+		return _aimed_wood_value(wood)
+	if hit.is_empty() or not is_instance_valid(hit.get("collider")):
+		return {}
+	if player.camera.global_position.distance_to(hit.position) > player.break_reach + 0.01:
+		return {}
+	var collider: Node = hit.collider
+	if collider.is_in_group("ground_items"):
+		var index: int = ground.index_of(collider)
+		if index < 0:
+			return {}
+		var item: Dictionary = ground.entries[index].item
+		return Inventory.flat(str(item.get("objet", "")), item.pile[-1]) if item.has("pile") and item.pile is Array and not item.pile.is_empty() else item
+	if collider.is_in_group("pebbles") and collider.has_meta("pebble"):
+		return {"objet": PEBBLE_ITEMS[clampi(int(collider.get_meta("look", 0)), 0, 2)], "taille": int(collider.get_meta("pebble").x)}
+	return {}
+
+func _aimed_wood_value(aim: Dictionary) -> Dictionary:
+	var tree: Node3D = aim.tree
+	var part := int(tree.get_meta("part", 0))
+	var key := "%s/%d/%d/%d/%d" % [str(tree.get_meta("id", "")), part, int(aim.piece), roundi(float(aim.t) * 20.0), _cuts_of(tree).size()]
+	if _looked_wood_cache.has(key):
+		return _looked_wood_cache[key]
+	var kind := int(tree.get_meta("kind", 0))
+	var size := int(tree.get_meta("size", 3))
+	var form := int(tree.get_meta("form", 0))
+	var value := {}
+	if _tree_is_lying(tree):
+		for each: Array in _part_wood_items(tree, part):
+			if int(each[2]) == int(aim.piece):
+				value = each[0]
+	else:
+		var piece: Dictionary = TreeParts.skeleton(kind, size, form).pieces[int(aim.piece)]
+		var spans: Dictionary = TreeParts.assignment(kind, size, form, _cuts_of(tree)).ranges[part]
+		var span: Vector2 = spans.get(int(aim.piece), Vector2(0.0, float(piece.length)))
+		var low := clampf(float(aim.t), span.x, span.y)
+		var scale := tree.scale.x
+		var length := (span.y - low) * scale
+		if length >= MIN_WOOD_PIECE:
+			var ends := wood_ends(piece, low, span.y)
+			var big := ends.x * scale
+			var small := ends.y * scale
+			var thickness := maxf(big, small)
+			var rng := RandomNumberGenerator.new()
+			rng.seed = 1
+			value = Inventory.wood_piece("tronc" if thickness >= 0.04 else "branche", kind, (big + small) * 50.0, length, rng, Inventory.tree_wood(str(tree.get_meta("id", "")), kind))
+			value.epaisseur = snappedf(thickness * 100.0, 0.1)
+			value.fin = snappedf(maxf(minf(big, small) * 100.0, WOOD_TIP_CM), 0.1)
+	if _looked_wood_cache.size() > 64:
+		_looked_wood_cache.clear()
+	_looked_wood_cache[key] = value
+	return value
 
 func looked_text(hit: Dictionary) -> String:
 	if not is_instance_valid(player):
@@ -7135,6 +7253,8 @@ func player_data() -> Dictionary:
 		"orbes_depart": start_orbs_given,
 		# 0.0.8.16 (#208) : Carnet de route : cases et étapes cochées, message du début déjà montré.
 		"carnet": notebook.to_array(), "carnet_vu": notebook_seen, "carnet_ouvert": notebook_opened,
+		# 0.0.9.9 (#335) : le détecteur d'objets et la dernière fabrication choisie (O + F).
+		"detecteur": {"action": detector_action, "tete": detector_head, "allume": detector_on},
 		# 0.0.8.27 (#160) : l'heure du jour (minutes).
 		"heure": snappedf(day_time, 0.1),
 		# 0.0.8.43 : jours passés (la lune).
@@ -8533,6 +8653,19 @@ func _create_hud() -> void:
 	looked_box.add_theme_constant_override("separation", roundi(8 * text_scale))
 	looked_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(looked_box)
+	# 0.0.9.9 (#335) : la marque du détecteur (petite, dessinée), juste à gauche du nom.
+	looked_mark = ObjectDetector.Mark.new()
+	looked_mark.name = "Detecteur"
+	looked_mark.custom_minimum_size = Vector2.ONE * roundi(18 * text_scale)
+	looked_mark.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	looked_mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	looked_mark.visible = false
+	looked_box.add_child(looked_mark)
+	var looked_lines := VBoxContainer.new()
+	looked_lines.name = "RegardLignes"
+	looked_lines.add_theme_constant_override("separation", 0)
+	looked_lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	looked_box.add_child(looked_lines)
 	looked_label = Label.new()
 	looked_label.name = "Regard"
 	looked_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -8541,7 +8674,27 @@ func _create_hud() -> void:
 	looked_label.add_theme_color_override("font_shadow_color", Color.BLACK)
 	looked_label.add_theme_constant_override("shadow_outline_size", 3)
 	looked_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	looked_box.add_child(looked_label)
+	looked_lines.add_child(looked_label)
+	looked_info = Label.new()
+	looked_info.name = "RegardInfos"
+	looked_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	looked_info.add_theme_font_size_override("font_size", roundi(13 * text_scale))
+	looked_info.add_theme_color_override("font_color", Color(0.88, 0.9, 0.84))
+	looked_info.add_theme_color_override("font_shadow_color", Color.BLACK)
+	looked_info.add_theme_constant_override("shadow_outline_size", 3)
+	looked_info.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	looked_info.visible = false
+	looked_lines.add_child(looked_info)
+	looked_reason = Label.new()
+	looked_reason.name = "RegardRaison"
+	looked_reason.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	looked_reason.add_theme_font_size_override("font_size", roundi(13 * text_scale))
+	looked_reason.add_theme_color_override("font_color", Color(1.0, 0.62, 0.55))
+	looked_reason.add_theme_color_override("font_shadow_color", Color.BLACK)
+	looked_reason.add_theme_constant_override("shadow_outline_size", 3)
+	looked_reason.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	looked_reason.visible = false
+	looked_lines.add_child(looked_reason)
 	looked_icon = TextureRect.new()
 	looked_icon.name = "RegardImage"
 	looked_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -8549,6 +8702,7 @@ func _create_hud() -> void:
 	# 0.0.9.3 : le portrait d'un animal (256 points) réduit proprement.
 	looked_icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	looked_icon.custom_minimum_size = Vector2.ONE * roundi(30 * text_scale)
+	looked_icon.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	looked_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	looked_box.add_child(looked_icon)
 	# 0.0.8.35 (demande de l'utilisateur) : dans un nouveau monde, « O + C : carnet de route » en bas, bien visible,

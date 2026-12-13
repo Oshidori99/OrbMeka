@@ -201,7 +201,8 @@ func _build_panel(row: HBoxContainer) -> void:
 		var button := CraftingIcons.new(each, roundf(66 * text_scale))
 		button.tooltip_text = Rules.ACTION_NAMES[each] + ("" if Rules.is_ready(each) else " (bientôt)")
 		button.disabled = not Rules.is_ready(each)
-		button.pressed.connect(func(): choose_action(each))
+		# 0.0.9.9 (#335) : le choix est retenu (détecteur d'objets, O + D).
+		button.pressed.connect(func(): choose_action(each); _remember())
 		actions.add_child(button)
 		action_buttons[each] = button
 	action_name = _label("", 17, Color(1.0, 0.95, 0.8))
@@ -470,7 +471,7 @@ func _add_group_choices() -> void:
 		button.focus_mode = Control.FOCUS_NONE
 		button.toggle_mode = true
 		button.set_pressed_no_signal(action == each[1] and (each[2] == "" or each[2] == head))
-		button.pressed.connect(func(): choose_in_group(each[1], each[2]))
+		button.pressed.connect(func(): choose_in_group(each[1], each[2]); _remember())
 		row.add_child(button)
 		group_buttons[each[0]] = button
 
@@ -483,6 +484,11 @@ func choose_in_group(next: String, shape: String = "") -> void:
 		choose_head(shape)
 	else:
 		refresh()
+
+# 0.0.9.9 (#335) : la fabrication choisie à la main, retenue par le monde (le détecteur d'objets la juge).
+func _remember() -> void:
+	if is_instance_valid(world) and world.has_method("remember_crafting"):
+		world.remember_crafting(action, head)
 
 func choose_head(next: String) -> void:
 	head = next

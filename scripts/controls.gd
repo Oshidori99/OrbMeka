@@ -57,6 +57,8 @@ const ACTIONS := {
 	"inventory": {"label": "Inventaire", "default": {"key": KEY_O, "second": {"key": KEY_I}}, "by_letter": true, "fixed": []},
 	# 0.0.8.5 (#211, demande de l'utilisateur) : O + F (« Open Fabrication ») : ouvrir ou fermer la fabrication.
 	"crafting": {"label": "Fabrication", "default": {"key": KEY_O, "second": {"key": KEY_F}}, "by_letter": true, "fixed": []},
+	# 0.0.9.9 (#335, demande de l'utilisateur) : O + D (« Open Detector ») : le détecteur d'objets allumé ou éteint.
+	"detector": {"label": "Détecteur d'objets", "default": {"key": KEY_O, "second": {"key": KEY_D}}, "by_letter": true, "fixed": []},
 	# 0.0.8.16 (#208, demande de l'utilisateur) : O + C : ouvrir ou fermer le Carnet de route.
 	"notebook": {"label": "Carnet de route", "default": {"key": KEY_O, "second": {"key": KEY_C}}, "by_letter": true, "fixed": []},
 	# 0.0.8.28 (#154, demande de l'utilisateur) : O + M (« Map ») : ouvrir ou fermer la grande carte.
@@ -551,7 +553,7 @@ const GROUPS := {
 	"Mouvements": ["move_forward", "move_back", "move_left", "move_right", "jump", "crouch", "sprint", "fly"],
 	"Blocs": ["break_block", "place_block", "brush_next", "size_up", "size_down"],
 	# 0.0.7.2 : nouvelle partie : l'inventaire et le choix de la case de la barre d'objets.
-	"Inventaire": ["inventory", "crafting", "notebook", "map", "waypoint", "open_bag", "block_previous", "block_next", "pick_up", "choose_destination", "choose_bar_container", "pick_aimed", "gather", "throw", "delete_item", "show_details"],
+	"Inventaire": ["inventory", "crafting", "detector", "notebook", "map", "waypoint", "open_bag", "block_previous", "block_next", "pick_up", "choose_destination", "choose_bar_container", "pick_aimed", "gather", "throw", "delete_item", "show_details"],
 	"Vitesses": ["speed_up", "speed_down", "walk_up", "walk_down", "run_up", "run_down", "break_up", "break_down", "place_up", "place_down"],
 	"Vitesses — réinitialiser": ["move_reset", "walk_reset", "run_reset", "break_reset", "place_reset", "speed_reset_all"],
 	"Raccourcis": ["worlds_menu", "world_info_page", "change_view", "go_home"],
