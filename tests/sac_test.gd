@@ -152,39 +152,47 @@ func _run() -> void:
 	for index in range(Inventory.GRID_SIZE):
 		in_creative += Inventory.count(both.item("grid", index))
 	check(back.is_empty() and in_creative == kept, "and back to creative: everything carried comes along")
-	# 0.0.8.61 (#266, choix de l'utilisateur) : Survie → Créatif → Survie : exactement l'inventaire de Survie (sac, son
-	# contenu, son usure, mains), plus ce qu'on a pris en Créatif là où il y a la place ; seul ce surplus tombe.
+	# 0.0.9.13 (#349, choix confirmé par l'utilisateur : un seul inventaire) : Survie → Créatif → Survie → Créatif, avec
+	# jeter et prendre entre les deux : le même contenu partout, rien qui disparaît ni qui apparaît.
 	var trip := Inventory.new()
 	trip.set_mode(Inventory.SURVIVAL)
 	trip.wear_bag({"objet": "sac_filet", "lien": 1, "rangees": 10, "bretelle": 0, "poids": 90.0, "solidite": 63.0})
 	trip.put("bar", Inventory.BAG[0], pile("pomme", [{"taille": 2, "couleur": 1}]))
 	trip.put("bar", 0, pile("caillou", [{"taille": 3}]))
 	var survival_before := str(trip._store())
-	check(trip.carry_to(Inventory.CREATIVE).is_empty() and trip.mode == Inventory.CREATIVE and not trip.shown_bag(0).is_empty() and trip.shown_bag_contents(0)[0].get("objet") == "pomme", "survival to creative: the bag stays worn (seen, with its apple), nothing falls")
-	var creative_has := func(id: String) -> bool:
-		for area in ["bar", "grid"]:
-			for index in range(trip.size_of(area)):
-				if trip.item(area, index).get("objet", "") == id:
-					return true
-		return false
-	check(not creative_has.call("sac_filet") and not creative_has.call("pomme") and creative_has.call("caillou"), "the bag and its content do not change the creative inventory; the pebble in hand is there too")
-	trip.wear_bags(30.0)
-	trip.put("bar", 9, {"objet": "silex"})
+	var dbg_left := trip.carry_to(Inventory.CREATIVE)
+	check(dbg_left.is_empty() and trip.mode == Inventory.CREATIVE and trip.bag_worn(0) and trip.shown_bag_contents(0)[0].get("objet") == "pomme" and trip.item("bar", 0).get("objet") == "caillou" and str(trip._store()) == survival_before, "survival to creative: exactly the same inventory (bag worn with its apple, the pebble in hand) (#349)")
+	var count_of := func(inv: Inventory, id: String) -> int:
+		var total := 0
+		for area in ["bar", "grid", "sac"]:
+			for index in range(inv.size_of(area)):
+				if inv.item(area, index).get("objet", "") == id:
+					total += Inventory.count(inv.item(area, index))
+		return total
+	# En Créatif : on jette le caillou, on prend 99 silex.
+	trip.remove("bar", 0, true)
+	trip.put("grid", 5, {"objet": "silex", "nombre": 99})
 	var surplus: Array = trip.carry_to(Inventory.SURVIVAL)
-	var flint := 0
-	for place in trip.carried_places():
-		if trip.item(place[0], place[1]).get("objet", "") == "silex":
-			flint += Inventory.count(trip.item(place[0], place[1]))
 	var fallen := 0
 	for each in surplus:
 		fallen += Inventory.count(each[0]) - int(each[1])
-	check(trip.mode == Inventory.SURVIVAL and is_equal_approx(Inventory.bag_solidity(trip.bag(0)), 63.0) and trip.item("bar", Inventory.BAG[0]).get("objet") == "pomme" and trip.item("bar", 0).get("objet") == "caillou", "back to survival: the same bag (63 %, no wear in creative), its apple, the pebble in hand")
-	check(flint > 0 and flint + fallen == 99 and surplus.size() == 1, "the flint taken in creative comes along where it fits (%d), only the surplus falls (%d)" % [flint, fallen])
+	var flint: int = count_of.call(trip, "silex")
+	check(trip.mode == Inventory.SURVIVAL and is_equal_approx(Inventory.bag_solidity(trip.bag(0)), 63.0) and trip.item("bar", Inventory.BAG[0]).get("objet") == "pomme" and count_of.call(trip, "caillou") == 0, "back to survival: the same bag (63 %), its apple, the thrown pebble does not come back (#349)")
+	check(flint > 0 and flint + fallen == 99, "the flint taken in creative comes along where it fits (%d), only the surplus falls (%d)" % [flint, fallen])
 	trip.carry_to(Inventory.CREATIVE)
+	check(count_of.call(trip, "silex") == flint and count_of.call(trip, "caillou") == 0 and count_of.call(trip, "pomme") == 1, "and back to creative: the same items, nothing extra (#349)")
+	# 0.0.9.13 (#345, demande de l'utilisateur) : en Créatif, on porte ses sacs et on range dedans ; en Survie, on les retrouve.
+	var dressed := Inventory.new()
+	dressed.set_mode(Inventory.CREATIVE)
+	check(dressed.wear_bag(pile("sac_filet", [{"lien": 1, "rangees": 10, "bretelle": 0, "poids": 90.0}])) == 0 and dressed.wear_bag(pile("sac_filet", [{"lien": 1, "rangees": 10, "bretelle": 0, "poids": 90.0}])) == 1 and dressed.usable("sac", 0), "creative: two bags worn, the second bag's slots usable (#345)")
+	dressed.put("bar", Inventory.BAG[1], pile("pomme", [{"taille": 2, "couleur": 1}]))
+	dressed.put("sac", 2, pile("pomme", [{"taille": 2, "couleur": 0}]))
 	var reloaded := Inventory.new()
-	reloaded.from_dict(trip.to_dict())
+	reloaded.from_dict(dressed.to_dict())
 	reloaded.mode = Inventory.CREATIVE
-	check(reloaded.survival_kept and not reloaded.creative_entry.is_empty() and reloaded.carry_to(Inventory.SURVIVAL).is_empty() and reloaded.item("bar", Inventory.BAG[0]).get("objet") == "pomme", "saved and reopened in creative: back to survival, nothing new taken, nothing falls")
+	reloaded.set_mode(Inventory.CREATIVE)
+	check(reloaded.bag_worn(0) and reloaded.bag_worn(1), "saved and reopened in creative: the bags are still worn")
+	check(reloaded.carry_to(Inventory.SURVIVAL).is_empty() and reloaded.bag_worn(0) and reloaded.bag_worn(1) and reloaded.item("bar", Inventory.BAG[1]).get("objet") == "pomme" and reloaded.item("sac", 2).get("objet") == "pomme", "to survival: the bags worn, their apples where they were put (#345)")
 	# --- En partie (Survie) : cordelettes, Nouer, porter ---
 	root.size = Vector2i(1280, 720)
 	var fixture := "res://.godot/sac-%d.json" % Time.get_ticks_usec()

@@ -12,9 +12,9 @@ extends Node3D
 # 2 ou 3, choisis parmi les nouveautés : liste NEWS_RUNNERS ([id, peau], peau vide pour un animal).
 # Chacun prend son modèle Blender, sinon une forme simple (character_model.gd, partagé avec le jeu).
 # Le reste du fichier (sol, gazon, plage, ciel, caméra) ne change pas d'une version à l'autre.
-const NEWS_VERSION := "0.0.9.12"
-const NEWS_TEXT := "Nouveau : difficulté du monde, de Céleste à Difficile ;
-en Céleste, un coup sur un céleste devient une caresse"
+const NEWS_VERSION := "0.0.9.13"
+const NEWS_TEXT := "Nouveau : un seul inventaire Créatif et Survie, sacs en Créatif ;
+soleil rond, ciel plus bleu ; Brioche couronné d'or"
 
 # 0.0.3.25 : les nouveautés en aller-retour sur l'herbe libre, devant la place de sable et pierre (sous le panneau des
 # menus, vers la droite), chacune sur sa rangée.
@@ -25,13 +25,14 @@ en Céleste, un coup sur un céleste devient une caresse"
 # 0.0.9.5 : le renard (il revient dans le monde, neutre) et l'écureuil.
 # 0.0.9.6 : le renard (plus lent) et un rat démon (modèle du monde : un chemin « res:// » au lieu d'un personnage,
 # agrandi à RAT_SHOWN m, qui joue son animation « course »).
-# 0.0.9.8 : Brioche (modèle du monde, sa couronne cachée comme dans le monde), au trot, et le renard. 0.0.9.9 : les mêmes. 0.0.9.10 : les mêmes (son bâton céleste caché aussi). 0.0.9.11 : les mêmes. 0.0.9.12 : les mêmes.
+# 0.0.9.8 : Brioche (modèle du monde, sa couronne cachée comme dans le monde), au trot, et le renard. 0.0.9.9 : les mêmes. 0.0.9.10 : les mêmes (son bâton céleste caché aussi). 0.0.9.11 : les mêmes. 0.0.9.12 : les mêmes. 0.0.9.13 : les mêmes (le renard du monde plus grand).
 const NEWS_RUNNERS := [["fox", ""], ["res://assets/animals/brioche.glb", ""]]
 const RAT_SHOWN := 0.75
 # 0.0.9.8 : hauteur montrée de chaque animal du monde (RAT_SHOWN sinon), et son animation de course (la première trouvée).
 const ANIMAL_SHOWN := {"res://assets/animals/brioche.glb": 0.6}
 const ANIMAL_RUNS := ["course", "trot", "marche"]
-const ANIMAL_HIDDEN := ["Couronne", "Baton"]
+# 0.0.9.13 : la couronne de Brioche se voit (toujours sur sa tête, comme dans le monde).
+const ANIMAL_HIDDEN := ["Baton"]
 const NEWS_Z := [6.3, 7.1]
 const RUN_FROM := 5.4
 const RUN_TO := 9.2

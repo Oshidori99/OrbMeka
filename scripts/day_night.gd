@@ -27,8 +27,9 @@ const NIGHT_SUN_FULL := 0.18
 const NIGHT_AMBIENT_FULL := 0.1
 const MOON_CURVE := 2.5
 # Couleurs : jour (celles d'avant 0.0.8.27), crépuscule, nuit.
-const DAY_TOP := Color("#428de0")
-const DAY_HORIZON := Color("#b9e2fa")
+# 0.0.9.13 (#348, demande de l'utilisateur : un ciel plus bleu) : avant #428de0 et #b9e2fa.
+const DAY_TOP := Color("#2e78e2")
+const DAY_HORIZON := Color("#a6d3f6")
 const DUSK_TOP := Color("#5a6fae")
 const DUSK_HORIZON := Color("#f0a46a")
 # 0.0.8.80 (#279) : le ciel de nuit noir par nouvelle lune, bleu nuit seulement par pleine lune (avant toujours #04081a).

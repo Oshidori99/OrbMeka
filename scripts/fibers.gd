@@ -18,8 +18,9 @@ const NETTLE_WALK := 1
 const NETTLE_TICK := 0.5
 # 0.0.8.8 (demande de l'utilisateur) : arracher l'herbe du sol : R maintenu GRASS_SECONDS ; l'herbe disparaît dans un
 # rayon de GRASS_RADIUS m (enregistré) et l'herbe arrachée reste au sol, ramassable (sans usage pour l'instant).
-const GRASS_SECONDS := 0.6
-const GRASS_RADIUS := 0.45
+# 0.0.9.13 (#346, demande de l'utilisateur : désherber bien plus facile) : 0,6 s → 0,35 s, rayon 45 → 80 cm.
+const GRASS_SECONDS := 0.35
+const GRASS_RADIUS := 0.8
 const GRASS_ITEM := "herbe_arrachee"
 const HARVEST_SECONDS_CREATIVE := 0.3
 # 0.0.8.7 (demande de l'utilisateur) : une liane de tilleul se récolte en 3 morceaux.

@@ -71,5 +71,16 @@ func _run() -> void:
 		if not known.has(point) and float(terrain.changes[point]) > 0.0:
 			thrown.append(terrain.materials.get(point, -1))
 	check(done and not thrown.is_empty() and thrown.all(func(kind): return kind == SmoothTerrain.SAND), "Survival: digging there throws sand behind (%s)" % str(thrown))
+	# 0.0.9.13 (#342, signalé par l'utilisateur) : la petite plage dessinée près de l'apparition (SAND_CENTER) : du sable
+	# partout (visée, pas de motte de gazon), comme son dessin, même sans sable dans la graine.
+	world.set_game_mode(Inventory.CREATIVE)
+	var beach := Vector3(world.SAND_CENTER.x, 0.0, world.SAND_CENTER.y)
+	beach.y = terrain.height_at(beach.x, beach.z)
+	check(world.on_beach(beach) and world.seen_kind(beach + Vector3.DOWN * 0.1) == SmoothTerrain.SAND, "the drawn beach is seen as sand (#342)")
+	player.camera.global_position = beach + Vector3(0.0, 1.5, 0.3)
+	var beach_hit := {"collider": hit.collider, "position": beach, "normal": Vector3.UP}
+	check(world.aimed_grass(beach_hit).is_empty() and world.seen_kind_for(world.dig_center(beach_hit), world.seen_kind(beach + Vector3.DOWN * 0.1)) == SmoothTerrain.SAND, "aiming at the beach: sand, never a grass turf (#342)")
+	var lawn_far := Vector3(world.SAND_CENTER.x + world.SAND_RADIUS + 3.0, 0.0, world.SAND_CENTER.y)
+	check(not world.on_beach(lawn_far), "outside the beach: the usual ground")
 	print("RESULT: %d sable_vu checks, %d failures" % [checks, failures])
 	quit(0 if failures == 0 else 1)

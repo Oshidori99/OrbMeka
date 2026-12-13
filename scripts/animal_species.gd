@@ -132,7 +132,8 @@ const SPECIES := {
 		"name": "Renard", "young_name": "Renardeau", "kind": NEUTRAL, "version": 1,
 		"likes": ["pomme"], "trust": 0.05, "shy": 0.08,
 		"portrait": "res://assets/ui/animaux/renard.png",
-		"height": 0.42, "young_size": [0.62, 0.74], "adult_size": [0.94, 1.06],
+		# 0.0.9.13 (demande de l'utilisateur : un peu trop petit) : 0,42 → 0,55 m (dessin seulement, même tirage).
+		"height": 0.55, "young_size": [0.62, 0.74], "adult_size": [0.94, 1.06],
 		"habitat": "lisieres", "family_area": 6500.0, "lowest": 6, "highest": 10,
 		"group": [2, 4], "territory": [18.0, 26.0], "spacing": 70.0,
 		# 0.0.9.6 (demande de l'utilisateur : il allait trop vite) : marche 0,9 → 0,7, trot 4,2 → 3,2, fuite 6 → 4,5 m/s.
@@ -224,12 +225,14 @@ const SPECIES := {
 		"height": 0.42, "young_size": [1.0, 1.0], "adult_size": [1.0, 1.0],
 		"habitat": "brioche", "family_area": 0.0, "lowest": 1, "highest": 1,
 		"group": [1, 1], "territory": [9.0, 9.0], "spacing": 0.0,
-		"walk": 0.25, "run": 1.6, "flee": 1.6, "flee_at": 3.0, "flee_crouched": 2.0, "calm_at": 10.0,
+		# 0.0.9.13 (demande de l'utilisateur : plus rapide quand il nous suit, pas pour fuir) : follow_speed ×2 en suivant.
+		"walk": 0.25, "run": 1.6, "flee": 1.6, "flee_at": 3.0, "flee_crouched": 2.0, "calm_at": 10.0, "follow_speed": 2.0,
 		"step_up": 0.35, "drop": 1.2, "slope": 0.8, "wade": 0.08,
 		"model": "res://assets/animals/brioche.glb", "far_model": "res://assets/animals/brioche_loin.glb",
 		"clips": {"repos": "couche", "guet": "assis", "saut": "trot"},
 		"active": "jour", "nest_spread": 0.0, "unique": true, "first_impression": 2.0, "pet": true,
-		"hidden": ["Couronne", "Baton"], "hit_along": [0.12, -0.1], "caresses": 3, "purrs": true,
+		# 0.0.9.13 (demande de l'utilisateur) : sa couronne toujours sur la tête, en or (« gold » : pièces dorées, brillantes).
+		"hidden": ["Baton"], "gold": ["Couronne"], "hit_along": [0.12, -0.1], "caresses": 3, "purrs": true,
 	},
 }
 

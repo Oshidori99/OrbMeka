@@ -1,7 +1,47 @@
-# OrbMeka™ — prototype 0.0.9.12
+# OrbMeka™ — prototype 0.0.9.13
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
 
+## 0.0.9.13 — Corrections après la 0.0.9.8
+Publiée. Lot de corrections notées en jouant (#338 à #350), plus le renard plus grand.
+- **Un seul inventaire** (#349, choix de l'utilisateur) : Créatif et Survie partagent le même inventaire (avant : une
+  copie par mode, d'où des objets qui disparaissaient ou apparaissaient après avoir jeté et ramassé). Vers la Survie,
+  chaque objet reste à sa place si les règles l'y acceptent, sinon il va ailleurs ; seul ce qui ne tient nulle part tombe
+  au sol, avec un message. Les mondes enregistrés en plein aller-retour gardent leur retour d'avant, une fois.
+- **Sacs en Créatif** (#345) : sous la barre du Créatif, les deux places des sacs (posez-y un sac tenu par la souris) et
+  les 4 cases du 2e sac ; le 1er sac : cases 7 à 10. En passant en Survie, on les retrouve portés, pleins.
+- **Créatif : chaque clic en ajoute un** (#338) : sacs, outils, armes, torches… ; les objets **neufs** s'empilent ; dès
+  qu'un objet a servi (barre d'usure, sac usé ou plein, feu ou torche allumé ou éteint), il prend sa propre case.
+- **Feu et torches qui ont servi** (#344) : « Feu de camp éteint », « Torche éteinte », « Torche forte éteinte », avec leur
+  image (Blender). Une torche allumée rangée (poche, sac, grille) s'éteint et garde ce qu'il lui reste à brûler ; elle se
+  rallume au feu. L'**archet à feu s'use** (20 feux, barre d'usure ; à la fin il casse).
+- **Cuire la viande** (#350) : clic droit maintenu sur un feu allumé : elle cuit (avant : elle était mangée, l'action
+  « cuire » manquait au clic maintenu) ; feu éteint : « Allumez d'abord le feu pour cuire », rien n'est mangé.
+- **Feu de camp en main** (#343) : moitié plus petit (16 cm) et plus bas.
+- **Branche cassée** (#347) : quand la visée ne tombait sur aucune pièce précise, tout le bois partait au sol sous le tas
+  de feuilles (on ne le voyait plus) : la pièce principale vient maintenant en main ; mains pleines ou trop lourd : elle
+  reste au sol avec un message. Carnet (Épieu) : comment avoir la branche, pas à pas.
+- **Désherber** (#346) : en « Casser / Arracher » ou « Casser / Récupérer », viser le bas d'une tige de noisetier (sous
+  60 cm) arrache l'herbe derrière, la tige ne casse plus ; désherber plus vite (0,35 s) et plus large (80 cm).
+- **Plage de sable** (#342) : la petite plage dessinée près de l'apparition (depuis 0.0.5.5) se vise maintenant « Sable »
+  (avant : « Motte de gazon ») ; creusée, elle donne du sable. Rien ne change dans la génération (mondes existants justes).
+- **Ciel** (#348) : un **soleil rond et net**, blanc et un peu éblouissant le jour, plus chaud bas sur l'horizon, avec un
+  halo serré (avant : sa taille suivait le réglage des ombres, souvent sans disque, seulement une grande tache floue) ;
+  **ciel plus bleu**. Même réglage sur PC et Web. Le grand ciel reste #269.
+- **Renard** un peu plus grand (0,42 → 0,55 m), demande de l'utilisateur.
+- **Prendre dans l'inventaire** (signalé en jouant) : poser un objet puis recliquer vite sur la même case faisait un double
+  clic (« rassembler ») : rien n'était pris. Juste après une pose, ce clic reprend l'objet.
+- **Brioche** (demandes de l'utilisateur) : sa **couronne d'or** toujours sur la tête (or poli, brillant) ; **deux fois
+  plus rapide** quand il nous suit ou vient vers la Ronronnelle (sa fuite ne change pas). Créatif : prendre son portrait
+  quand il vit déjà ici dit où il est et propose d'y aller : **clic droit encore dans les 6 s** : on y est ; sinon rien.
+- Notés pour plus tard : #351 (écureuils et pics qu'on ne voit pas, oiseaux et grillons muets), #352 (animaux en
+  objets, aussi en Survie), #353 (bouton « Trouver » du détecteur sous chaque objet manquant), #354 (fiche d'un animal), #355 (queue de Brioche).
+- Tests réussis (PC, sans fenêtre) : inventory, inventory_more, sac, barre_sacs, hostiles, feu, mains, fibers, herbe,
+  sable_vu, jour_nuit, nourriture_bois, animaux, brioche, brioche_celeste, pics, combat, difficulte, armes, carnet,
+  detecteur, crafting, menu, prototype, history_resume, modeles_gardes… ; tous sur GitHub ([tests]).
+- À tester en jouant : aller-retour Créatif ↔ Survie avec un sac et des objets ; sacs sous la barre du Créatif ; viande
+  sur feu allumé / éteint ; torche rangée ; soleil et ciel (PC et Web) ; couronne de Brioche ; Brioche qui suit ;
+  clic droit deux fois avec son portrait.
 ## 0.0.9.12 — Difficulté du monde
 Publiée. #333 difficulté : Céleste, Paix, Facile, Moyen, Difficile.
 - **Réglage du monde** : choisi à la création (**Moyen** par défaut, mondes d'avant compris), modifiable dans

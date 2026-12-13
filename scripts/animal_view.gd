@@ -86,6 +86,18 @@ func material() -> StandardMaterial3D:
 		_material.metallic_specular = 0.25
 	return _material
 
+# 0.0.9.13 : or brillant (couronne de Brioche) : ses couleurs gardées, métal poli.
+var _gold_material: StandardMaterial3D
+func gold_material() -> StandardMaterial3D:
+	if _gold_material == null:
+		_gold_material = StandardMaterial3D.new()
+		_gold_material.vertex_color_use_as_albedo = true
+		_gold_material.albedo_color = Color(1.0, 0.86, 0.45)
+		_gold_material.metallic = 0.9
+		_gold_material.roughness = 0.22
+		_gold_material.metallic_specular = 0.8
+	return _gold_material
+
 # 0.0.9.6 : la même, éclairée de rouge : l'animal qui vient d'être frappé.
 func hit_material() -> StandardMaterial3D:
 	if _hit_material == null:
@@ -107,7 +119,8 @@ func model(species: String) -> Dictionary:
 		var probe: Node = scene.instantiate()
 		# 0.0.9.8 (#60) : les pièces cachées (la couronne de Brioche, pour Brioche céleste) ne comptent pas.
 		var hidden: Array = info.get("hidden", [])
-		var found := probe.find_children("*", "MeshInstance3D", true, false).filter(func(part: Node) -> bool: return not hidden.has(str(part.name)))
+		var golden: Array = info.get("gold", [])
+		var found := probe.find_children("*", "MeshInstance3D", true, false).filter(func(part: Node) -> bool: return not hidden.has(str(part.name)) and not golden.has(str(part.name)))
 		if not found.is_empty():
 			var first: MeshInstance3D = found[0]
 			var box: AABB = _to_root(first, probe) * first.mesh.get_aabb()
@@ -187,6 +200,12 @@ func _slot_model(slot: Dictionary, species: String) -> bool:
 		for part: MeshInstance3D in parts.duplicate():
 			if hidden.has(str(part.name)):
 				part.visible = false
+				parts.erase(part)
+		# 0.0.9.13 (demande de l'utilisateur) : pièces en or (la couronne de Brioche) : brillantes, toujours dorées.
+		var golden: Array = Species.SPECIES[species].get("gold", [])
+		for part: MeshInstance3D in parts.duplicate():
+			if golden.has(str(part.name)):
+				part.material_override = gold_material()
 				parts.erase(part)
 		for part: MeshInstance3D in parts:
 			part.material_override = material()

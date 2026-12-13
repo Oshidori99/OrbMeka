@@ -72,7 +72,7 @@ func _run() -> void:
 	check(bool(squirrel_info.get("pet", false)) and Species.clip_of(squirrel_info, Species.CARESS) == "caresse" and Species.clip_of(squirrel_info, Species.STARTLE) == "rale", "the squirrel can be caressed (caresse) and grumbles when tapped (rale)")
 	var variants := [Species.clip_of(cat_info, Species.CARESS, 0), Species.clip_of(cat_info, Species.CARESS, 1), Species.clip_of(cat_info, Species.CARESS, 2)]
 	check(variants == ["caresse_1", "caresse_2", "caresse_3"] and Species.clip_of(cat_info, Species.PLAY) == "joue" and bool(cat_info.get("purrs", false)), "Brioche: three caresses (waddles, stretches, rolls over) and play")
-	check(Array(cat_info.hidden).has("Couronne") and Array(cat_info.hidden).has("Baton"), "his crown and his staff are hidden (only Brioche céleste shows them)")
+	check(not Array(cat_info.hidden).has("Couronne") and Array(cat_info.get("gold", [])).has("Couronne") and Array(cat_info.hidden).has("Baton"), "0.0.9.13: his golden crown is always worn; his staff hidden (only Brioche céleste holds it)")
 	var cat_model: Node = load(str(cat_info.model)).instantiate()
 	var cat_anim: AnimationPlayer = cat_model.find_child("AnimationPlayer", true, false)
 	var cat_clips_ok := cat_anim != null

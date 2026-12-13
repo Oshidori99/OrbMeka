@@ -117,6 +117,8 @@ func _run() -> void:
 	world.apply_held()
 	await frames(3)
 	check(world.left_hand_item().get("objet") == "feu_camp" and shown(player.hand_view), "the campfire chosen: held, seen in first person")
+	# 0.0.9.13 (#343) : moitié plus petit en main (il cachait la moitié de l'écran), plus bas.
+	check(load("res://scripts/first_person_hand.gd").FIRE_IN_HAND <= 0.18 and load("res://scripts/first_person_hand.gd").FIRE_LOWER > 0.0, "the campfire in hand is small (16 cm) and lower (#343)")
 	inv.take("bar", 0)
 	inv.put("bar", 0, log_kept)
 	inv.select(2)

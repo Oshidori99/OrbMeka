@@ -673,7 +673,7 @@ func _build_screen() -> void:
 		# 0.0.7.9 : le nom sous chaque objet (demande de l'utilisateur).
 		var slot := Slot.new(side, true, _text_px())
 		slot.set_one_line()
-		slot.clicked.connect(_on_slot.bind("grid", index))
+		slot.clicked.connect(_on_slot_click.bind("grid", index))
 		slot.double_clicked.connect(_on_double.bind("grid", index))
 		slot.more_clicked.connect(_toggle_more.bind(slot))
 		grid_box.add_child(slot)
@@ -689,11 +689,35 @@ func _build_screen() -> void:
 	var creative_slots := {}
 	for index in range(Inventory.BAR_SIZE):
 		var slot := Slot.new(side, true, _text_px())
-		slot.clicked.connect(_on_slot.bind("bar", index))
+		slot.clicked.connect(_on_slot_click.bind("bar", index))
 		slot.double_clicked.connect(_on_double.bind("bar", index))
 		slot.more_clicked.connect(_toggle_more.bind(slot))
 		creative_bar.add_child(slot)
 		creative_slots[index] = slot
+	# 0.0.9.13 (#345, demande de l'utilisateur) : en Créatif aussi, les deux places des sacs (sac tenu par la souris : on
+	# le porte ; clic sur un sac porté vide : on l'enlève) et les 4 cases du 2e sac ; le 1er sac : cases 7 à 10 de la
+	# barre. On les retrouve portés, avec ce qu'ils contiennent, en passant en Survie.
+	creative_bags = HBoxContainer.new()
+	creative_bags.name = "SacsCreatif"
+	creative_bags.add_theme_constant_override("separation", GAP)
+	column.add_child(creative_bags)
+	for which in range(2):
+		var place := Slot.new(side)
+		place.picture = ItemIcons.equipment("sac")
+		place.name = "SacCreatif_%d" % which
+		place.clicked.connect(_on_equipment.bind(which))
+		creative_bags.add_child(place)
+		creative_bag_places.append(place)
+	var bag_gap := Control.new()
+	bag_gap.custom_minimum_size = Vector2(16, 0)
+	creative_bags.add_child(bag_gap)
+	for index in range(Inventory.BAG_SLOTS):
+		var slot := Slot.new(side, true, _text_px())
+		slot.clicked.connect(_on_slot_click.bind("sac", index))
+		slot.double_clicked.connect(_on_double.bind("sac", index))
+		slot.more_clicked.connect(_toggle_more.bind(slot))
+		creative_bags.add_child(slot)
+		creative_sac_slots[index] = slot
 	# 0.0.8.37 (demande de l'utilisateur) : sous « Jeter » (au sol), « Supprimer » (il disparaît) : Créatif seulement.
 	var throw_column := VBoxContainer.new()
 	throw_column.add_theme_constant_override("separation", 4)
@@ -712,7 +736,7 @@ func _build_screen() -> void:
 	ground_bag_row.add_child(bag_picture)
 	for index in range(Inventory.BAG_SLOTS):
 		var slot := Slot.new(side, true, _text_px())
-		slot.clicked.connect(_on_slot.bind("sol", index))
+		slot.clicked.connect(_on_slot_click.bind("sol", index))
 		slot.double_clicked.connect(_on_double.bind("sol", index))
 		slot.more_clicked.connect(_toggle_more.bind(slot))
 		ground_bag_row.add_child(slot)
@@ -806,10 +830,11 @@ func _build_equipment(parent: Node, side: float) -> void:
 				bag_equipment.append(slot)
 
 var bag_equipment: Array = []
+var creative_bags: HBoxContainer
+var creative_bag_places: Array = []
+var creative_sac_slots := {}
 
 func _on_equipment(_button: int, which: int) -> void:
-	if inventory.mode != Inventory.SURVIVAL:
-		return
 	if not cursor_item.is_empty():
 		if not Inventory.is_bag(cursor_item):
 			_say("Ici, seulement un sac.")
@@ -834,6 +859,7 @@ func _on_equipment(_button: int, which: int) -> void:
 		_say("Videz d'abord le sac pour l'enlever.")
 		return
 	cursor_item = Inventory.single(taken)
+	cursor_catalog = false
 	cursor_from = []
 	_show_cursor()
 	_say("Sac enlevé%s : posez-le dans une main, ou au sol (J). Au sol, O + V l'ouvre." % (" avec ses objets" if taken.has("sac_id") else ""))
@@ -871,7 +897,7 @@ func _survival_row(picture: Texture2D, indexes: Array, side: float, slots: Dicti
 	row.add_child(shift)
 	for index in indexes:
 		var slot := Slot.new(side, true, _text_px())
-		slot.clicked.connect(_on_slot.bind(area, index))
+		slot.clicked.connect(_on_slot_click.bind(area, index))
 		slot.double_clicked.connect(_on_double.bind(area, index))
 		slot.more_clicked.connect(_toggle_more.bind(slot))
 		row.add_child(slot)
@@ -1035,6 +1061,15 @@ func refresh() -> void:
 		var place: Slot = bag_equipment[which]
 		place.show_item(inventory.bag(which) if worn[which] else {})
 		place.tooltip_text = ("Sac en filet porté (clic : l'enlever, s'il est vide)\n" + "\n".join(Inventory.bag_lines(inventory.bag(which)))) if worn[which] else "Sac : prenez un sac en filet avec la souris et posez-le ici"
+	# 0.0.9.13 (#345) : les sacs du Créatif.
+	creative_bags.visible = creative
+	for which in range(creative_bag_places.size()):
+		var worn_here: bool = inventory.bag_worn(which)
+		creative_bag_places[which].show_item(inventory.bag(which) if worn_here else {})
+		creative_bag_places[which].tooltip_text = ("Sac porté (clic : l'enlever, s'il est vide) ; ses cases : %s" % ("7 à 10 de la barre" if which == 0 else "à droite")) if worn_here else "Sac : prenez un sac en filet avec la souris et posez-le ici (vous le retrouverez porté en Survie)"
+	for index in creative_sac_slots:
+		creative_sac_slots[index].visible = inventory.bag_worn(1)
+		creative_sac_slots[index].show_item(inventory.item("sac", index))
 	for pair in [["Sac", 0, "sac"], ["Sac 2", 1, "sac2"]]:
 		if not worn[pair[1]]:
 			continue
@@ -1215,8 +1250,26 @@ func _slot_click(button: int, area: String, index: int) -> void:
 
 # 0.0.8.37 (demande de l'utilisateur) : double clic : l'objet pris au premier clic revient dans sa case, puis les objets
 # pareils de l'inventaire s'y rassemblent (jusqu'à 99).
+var _last_put: Array = []
+var _last_put_at := 0
+
+# 0.0.9.13 : un clic sur une case ; retient une pose (l'objet tenu posé dans cette case) pour le double clic qui suit.
+func _on_slot_click(button: int, area: String, index: int) -> void:
+	var had := not cursor_item.is_empty()
+	_on_slot(button, area, index)
+	if had and cursor_item.is_empty() and button == MOUSE_BUTTON_LEFT:
+		_last_put = [area, index]
+		_last_put_at = Time.get_ticks_msec()
+
 func _on_double(area: String, index: int) -> void:
 	if not inventory.usable(area, index):
+		return
+	# 0.0.9.13 (signalé par l'utilisateur : un clic gauche pour prendre un objet ne le prenait pas, parfois) : poser un
+	# objet puis recliquer vite sur la même case faisait un double clic (« rassembler ») : rien n'était pris. Juste après
+	# une pose dans cette case, le double clic la reprend, comme un clic.
+	if cursor_item.is_empty() and _last_put == [area, index] and Time.get_ticks_msec() - _last_put_at < 800:
+		_last_put = []
+		_on_slot(MOUSE_BUTTON_LEFT, area, index)
 		return
 	if not cursor_item.is_empty() and not cursor_catalog and (inventory.item(area, index).is_empty() or Inventory.same_kind(inventory.item(area, index), cursor_item)):
 		_put_cursor(area, index)
@@ -1256,8 +1309,6 @@ func _refusal_text(value: Dictionary) -> String:
 		"mains":
 			return "%s : seulement dans les mains (les deux premières cases)." % Inventory.item_name(value)
 		# 0.0.9.8 (#338) : Créatif, un sac, un outil… : un par case.
-		"seul":
-			return "%s : un seul par case. Posez-le dans une case vide." % Inventory.item_name(value)
 		# 0.0.8.21 (#207) : terre, sable… et fibres passent entre les mailles du sac.
 		"mailles":
 			return "%s passe entre les mailles du sac : gardez-le en main ou en poche." % Inventory.item_name(value)
@@ -1434,6 +1485,12 @@ func _on_catalog(button: int, index: int) -> void:
 		else:
 			sounded.emit("objet_poser")
 		return
+	# 0.0.9.13 (#338, demande de l'utilisateur) : un objet pris un par un (sac, outil, arme, torche…) : chaque clic en
+	# ajoute un à ceux qu'on tient (1, 2, 3…), neufs, empilés.
+	if cursor_catalog and not cursor_item.is_empty() and cursor_from.is_empty() and Inventory.one_at_a_time(str(value.get("objet", ""))) and Inventory.same_kind(cursor_item, value):
+		var more: Dictionary = cursor_item.duplicate(true)
+		more.pile.append_array(value.pile)
+		value = more
 	cursor_item = value
 	sounded.emit("objet_prendre")
 	cursor_from = []

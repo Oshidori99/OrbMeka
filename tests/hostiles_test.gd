@@ -249,7 +249,9 @@ func _run() -> void:
 	var unlit: Dictionary = w.ground.entries[fire_index].item.duplicate()
 	unlit.allume = 0
 	w.inventory.put("bar", w.inventory.selected(), {"objet": "filet_piranha", "nombre": 1})
-	check(w.fire_use_for(unlit) == "" and w.fire_use_for(w.ground.entries[fire_index].item) == "cuire", "only a lit fire cooks")
+	check(w.fire_use_for(unlit) == "cuire_eteint" and w.fire_use_for(w.ground.entries[fire_index].item) == "cuire", "only a lit fire cooks; an unlit one says so (#350)")
+	# 0.0.9.13 (#350) : le clic droit maintenu sur un feu allumé cuit (avant : il mangeait la viande crue).
+	check("cuire" in w.FIRE_HOLD_USES and not "manger" in w.FIRE_HOLD_USES, "holding right click on a lit fire cooks, never eats (#350)")
 
 	w.queue_free()
 	await frames(2)
