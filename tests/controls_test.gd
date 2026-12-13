@@ -78,13 +78,22 @@ func _run() -> void:
 	# 0.0.5.10 : F1 n'est plus réservée (seul Échap l'est) : elle peut être choisie.
 	app.control_buttons.jump.pressed.emit()
 	press_key(KEY_F1)
+	app.confirm_control_steal()
 	check(settings.controls.jump == Controls.normalize({"key": KEY_F1}), "F1 can be chosen (0.0.5.10)")
 	app.control_buttons.jump.pressed.emit()
 	# Boutons de souris : clic molette, molette, clic gauche.
 	press_mouse(MOUSE_BUTTON_MIDDLE)
+	app.confirm_control_steal()
 	check(settings.controls.jump == Controls.normalize({"mouse": MOUSE_BUTTON_MIDDLE}) and has_mouse("jump", MOUSE_BUTTON_MIDDLE), "middle click can be chosen")
+	# 0.0.9.6.2 : une touche prise ailleurs : d'abord une question ; Annuler ne change rien.
 	app.control_buttons.place_block.pressed.emit()
 	press_mouse(MOUSE_BUTTON_WHEEL_UP)
+	check(app.control_steal_dialog != null and app.control_steal_dialog.visible and app.control_steal_dialog.dialog_text.contains("Case précédente (barre)") and settings.controls.block_previous == Controls.normalize({"mouse": MOUSE_BUTTON_WHEEL_UP}), "a key used elsewhere: asked first, nothing taken yet")
+	app.cancel_control_steal()
+	check(settings.controls.block_previous == Controls.normalize({"mouse": MOUSE_BUTTON_WHEEL_UP}) and app.settings_message.text.begins_with("Annulé"), "Annuler: nothing taken")
+	app.control_buttons.place_block.pressed.emit()
+	press_mouse(MOUSE_BUTTON_WHEEL_UP)
+	app.confirm_control_steal()
 	check(settings.controls.place_block == Controls.normalize({"mouse": MOUSE_BUTTON_WHEEL_UP}) and settings.controls.block_previous == Controls.normalize({}), "wheel can be chosen; taken from its previous action")
 	check(app.settings_message.text.contains("retirée de Case précédente (barre)"), "message says where the key was taken from")
 	# ↻ par action et pour tout.
@@ -95,6 +104,7 @@ func _run() -> void:
 	# Fichier controles.json : enregistré, relu, jamais dans les autres fichiers.
 	app.control_buttons.move_left.pressed.emit()
 	press_key(KEY_J)
+	app.confirm_control_steal()
 	var reloaded := Settings.new(fixture)
 	check(reloaded.controls.move_left == Controls.normalize({"key": KEY_J}) and FileAccess.file_exists(settings.controls_path()), "controls saved in controles.json and reloaded")
 	var damaged := settings.controls_path() + ".bad.json"

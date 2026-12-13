@@ -166,6 +166,7 @@ func _run() -> void:
 	push_key(KEY_K)
 	app.control_more_buttons.crouch.get_popup().id_pressed.emit(0)
 	push_key(KEY_K)
+	app.confirm_control_steal()
 	check(Controls.singles(settings.controls.crouch).has({"key": KEY_K}) and settings.controls.jump == {"options": []} and app.settings_message.text.contains("retirée de Sauter"), "same key on two actions: taken away")
 	app.controls_reset_all_button.pressed.emit()
 	app.control_more_buttons.jump.get_popup().id_pressed.emit(1)
