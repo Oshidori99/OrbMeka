@@ -5,11 +5,29 @@ extends Control
 
 const Catalog = preload("res://scripts/world_catalog.gd")
 const WorldShelves = preload("res://scripts/world_shelves.gd")
+const FrozenShot = preload("res://scripts/frozen_shot.gd")
 const VersionNews = preload("res://scripts/version_news.gd")
 const GameSounds = preload("res://scripts/game_sounds.gd")
 const GameMusic = preload("res://scripts/game_music.gd")
-const WorldScene = preload("res://scenes/world.tscn")
-const WorldRules = preload("res://scripts/world.gd")
+# 0.0.9.20 (#327, D1) : le code du monde (world.tscn, world.gd et leurs scripts : 1,4 s sur les 1,8 s du démarrage) n'est
+# plus lu avant le premier menu : demandé en arrière-plan après la première image (read_world_ahead), pris quand il faut.
+const WorldBasics = preload("res://scripts/world_basics.gd")
+const WORLD_SCENE_PATH := "res://scenes/world.tscn"
+
+static func read_world_ahead() -> void:
+	if ResourceLoader.load_threaded_get_status(WORLD_SCENE_PATH) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE and not ResourceLoader.has_cached(WORLD_SCENE_PATH):
+		ResourceLoader.load_threaded_request(WORLD_SCENE_PATH)
+
+static func world_scene() -> PackedScene:
+	if ResourceLoader.load_threaded_get_status(WORLD_SCENE_PATH) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+		var scene: PackedScene = ResourceLoader.load_threaded_get(WORLD_SCENE_PATH)
+		if scene != null:
+			return scene
+	return load(WORLD_SCENE_PATH)
+
+static func world_rules() -> GDScript:
+	world_scene()
+	return load("res://scripts/world.gd")
 const UserSettings = preload("res://scripts/user_settings.gd")
 const Terrain = preload("res://scripts/terrain_generator.gd")
 const UiTheme = preload("res://scripts/ui_theme.gd")
@@ -22,7 +40,7 @@ const BackdropShader = preload("res://scripts/menu_backdrop.gdshader")
 const VeilShader = preload("res://scripts/menu_veil.gdshader")
 const FrozenShader = preload("res://scripts/menu_frozen.gdshader")
 # 0.0.7.24 : image du jeu figée pendant la pause (menu_frozen.gdshader).
-var frozen_texture: ImageTexture
+var frozen_texture: Texture2D
 const Licences = preload("res://scripts/licences.gd")
 const MenuSounds = preload("res://scripts/menu_sounds.gd")
 const CharacterVoices = preload("res://scripts/character_voices.gd")
@@ -421,7 +439,7 @@ func apply_appearance() -> void:
 	# 0.0.8.97 (#308, G4) : rendu réduit agrandi lisse (comme avant) ou net (FSR : moins flou, même coût mesuré).
 	get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if settings.values.get("resolution_mode", "smooth") == "sharp" and not OS.has_feature("web") else Viewport.SCALING_3D_MODE_BILINEAR
 	# 0.0.8.14 : taille de la carte des ombres (Paramètres → Vidéo), pour tout le jeu, accueil compris.
-	WorldRules.apply_shadow_atlas(int(settings.values.get("shadow_size", "2048")))
+	WorldBasics.apply_shadow_atlas(int(settings.values.get("shadow_size", "2048")))
 	menu_root.theme = _build_theme()
 	for control in scaled_sizes:
 		control.custom_minimum_size = scaled_sizes[control] * _element_scale()

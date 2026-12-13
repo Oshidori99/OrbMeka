@@ -123,6 +123,14 @@ func _run() -> void:
 	var again: float = world.player._weapon_ready_at
 	world.player._break_once()
 	check(is_equal_approx(world.player._weapon_ready_at, again), "one strike at a time")
+	# 0.0.9.20 (#363, demande de l'utilisateur) : en mode « Casser / Arracher », jamais un coup, même avec une arme : le clic
+	# fait l'action du mode sur le sol visé.
+	var mode_before: int = world.player.left_mode
+	world.player.left_mode = world.player.GENTLE_MODE
+	world.player._weapon_ready_at = 0.0
+	world.player._break_once()
+	check(world.player._weapon_ready_at == 0.0 and world.player.GENTLE_MODE == 3, "#363: « Casser / Arracher » mode: no strike with the weapon (nor on an animal)")
+	world.player.left_mode = mode_before
 	# Durcir au feu.
 	var spot: Vector3 = world.player.global_position + Vector3(1.6, 0.0, 0.0)
 	spot.y = world._rest_height(spot)

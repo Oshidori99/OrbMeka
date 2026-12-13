@@ -228,6 +228,27 @@ func _run() -> void:
 	cat.trust = 0.3
 	check(purr_rest and manager.purr_spots().is_empty(), "resting by us: he purrs if he trusts us a lot, not otherwise")
 	check(w.PURR_DB > -6.0 and is_equal_approx(w.PURR_HEAR, 10.0) and w.BRIOCHE_NIBBLE_EVERY <= 1.5, "the purr louder, heard at 10 m; a nibble every 1.5 s")
+	# 0.0.9.20 (#362, signalé par l'utilisateur : « il fuit et ça fait que la planter ») : la Ronronnelle en main, Brioche
+	# visible tout près mais pas visé (trop loin pour la prendre) : elle ne se plante pas, un mot à la place ; loin de lui,
+	# elle se plante comme avant.
+	var eye: Vector3 = w.player.camera.global_position
+	var ahead: Vector3 = -w.player.camera.global_transform.basis.z
+	var side_dir := Vector3(ahead.x, 0.0, ahead.z).normalized().rotated(Vector3.UP, deg_to_rad(25.0))
+	var near_spot := Vector2(eye.x, eye.z) + Vector2(side_dir.x, side_dir.z) * 4.0
+	cat.position = Vector3(near_spot.x, eye.y - 1.4, near_spot.y)
+	cat.state = Species.WATCH
+	var hand_at: int = w.inventory.selected()
+	var hand_before: Dictionary = w.inventory.held().duplicate(true)
+	w.inventory.put("bar", hand_at, {})
+	w.inventory.put("bar", hand_at, {"objet": "ronronnelle", "pile": [{}]})
+	w.notice = ""
+	var refused: bool = w.aimed_animal(w.player.get_target()).is_empty() and w.feed_aimed_animal() and w.notice.contains("a peur") and w.inventory.held().get("objet", "") == "ronronnelle"
+	var far_spot := Vector2(eye.x, eye.z) + Vector2(side_dir.x, side_dir.z) * 20.0
+	cat.position = Vector3(far_spot.x, eye.y - 1.4, far_spot.y)
+	check(refused and not w.feed_aimed_animal() and w.liking_animal_near("ronronnelle").is_empty(), "#362: Ronronnelle in hand, Brioche near but out of reach: not planted, a short word (%s) ; far from him: planted as before" % w.notice)
+	w.inventory.put("bar", hand_at, {})
+	if not hand_before.is_empty():
+		w.inventory.put("bar", hand_at, hand_before)
 	# Créatif : celui du monde ne se pose pas ailleurs.
 	check(not manager.place_animal("brioche", w.player.global_position) and manager.by_species.brioche.size() == 1 and manager.placed_count() == 0, "Créatif: placing Brioche in a world that has him: refused (he stays at home)")
 	# Sauvegarde : sa confiance reprise.

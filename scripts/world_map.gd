@@ -31,6 +31,10 @@ var _row := 0
 var _heights := PackedFloat32Array()
 var _colors := PackedColorArray()
 var _dirty := false
+# 0.0.9.20 (#327, F7) : chaque image envoyée à la carte graphique seulement si elle a changé (avant : les deux à chaque
+# fois, 2 × 590 Ko pour 384 × 384 points ; la carte entière change seule quand un carré pas encore exploré est dessiné).
+var _full_dirty := false
+var _seen_dirty := false
 var _upload_wait := 0.0
 var all_wanted := false
 
@@ -100,8 +104,12 @@ func step(delta: float, budget: int) -> void:
 	if _dirty and _upload_wait <= 0.0:
 		_upload_wait = UPLOAD_EVERY
 		_dirty = false
-		full_texture.update(full)
-		seen_texture.update(seen)
+		if _full_dirty:
+			full_texture.update(full)
+		if _seen_dirty:
+			seen_texture.update(seen)
+		_full_dirty = false
+		_seen_dirty = false
 
 func _draw_row(tile: Vector2i) -> void:
 	var side := TILE_PIXELS + 1
@@ -151,11 +159,13 @@ func _finish_tile(tile: Vector2i) -> void:
 	if explored.has(tile):
 		_copy_to_seen(tile)
 	_dirty = true
+	_full_dirty = true
 
 func _copy_to_seen(tile: Vector2i) -> void:
 	var origin := Vector2i(roundi((tile.x * TILE + half_meters) / METERS_PER_PIXEL), roundi((tile.y * TILE + half_meters) / METERS_PER_PIXEL))
 	seen.blit_rect(full, Rect2i(origin, Vector2i(TILE_PIXELS, TILE_PIXELS)), origin)
 	_dirty = true
+	_seen_dirty = true
 
 # Sauvegarde : les carrés explorés [[x, z], …] ; relus : redessinés peu à peu.
 func to_array() -> Array:

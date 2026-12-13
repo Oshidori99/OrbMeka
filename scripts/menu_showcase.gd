@@ -12,9 +12,9 @@ extends Node3D
 # 2 ou 3, choisis parmi les nouveautés : liste NEWS_RUNNERS ([id, peau], peau vide pour un animal).
 # Chacun prend son modèle Blender, sinon une forme simple (character_model.gd, partagé avec le jeu).
 # Le reste du fichier (sol, gazon, plage, ciel, caméra) ne change pas d'une version à l'autre.
-const NEWS_VERSION := "0.0.9.19"
-const NEWS_TEXT := "Nouveau : la fiche d'un animal (O + A), les écureuils qui grimpent, oiseaux et grillons
-qu'on entend ; une vraie couronne pour Brioche céleste"
+const NEWS_VERSION := "0.0.9.20"
+const NEWS_TEXT := "Nouveau : le jeu démarre plus vite, fabrication et pause sans à-coup ;
+la fiche d'un animal (O + A), les écureuils qui grimpent, une vraie couronne pour Brioche"
 
 # 0.0.3.25 : les nouveautés en aller-retour sur l'herbe libre, devant la place de sable et pierre (sous le panneau des
 # menus, vers la droite), chacune sur sa rangée.
@@ -180,7 +180,10 @@ func _animate_news(delta: float) -> void:
 const CharacterPreview = preload("res://scripts/character_preview.gd")
 
 const TerrainMaterials = preload("res://scripts/terrain_materials.gd")
-const WorldRules = preload("res://scripts/world.gd")
+# 0.0.9.20 (#327, D1) : plus de world.gd ici (lu en arrière-plan après la première image, app.gd) : la lumière vient de
+# world_basics.gd ; l'eau des lacs attend que le code du monde soit lu.
+const WorldBasics = preload("res://scripts/world_basics.gd")
+const WORLD_SCENE_PATH := "res://scenes/world.tscn"
 # 0.0.6.5 : graine du monde d'essai de la version (T35, T36 en 0.0.6.6, T37 en 0.0.6.7, T38 en 0.0.6.8, T39 en 0.0.6.9, T40 en 0.0.6.10, T41 en 0.0.6.11, T42 en 0.0.6.12, T43 en 0.0.6.13, T44 en 0.0.6.14, T45 en 0.0.6.15, T46 en 0.0.6.16, T47 en 0.0.6.17, T48 en 0.0.6.18, T49 en 0.0.6.19, T50 en 0.0.6.20, T51 en 0.0.6.21, T52 en 0.0.6.22, T53 en 0.0.6.23, T54 en 0.0.6.24 : monde standard créé dans la liste du joueur), vue depuis une hauteur.
 const SCENE_SEED := 3652994865
 # Point de vue : en hauteur (0.0.5.37), pour voir la crevasse ; à hauteur d'homme, le relief la cache.
@@ -263,7 +266,7 @@ func _setup_environment() -> void:
 	sun.light_energy = 1.2
 	sun.shadow_enabled = true
 	# 0.0.4.17 : version Web (rendu Compatibility) : lumière baissée, comme en partie.
-	WorldRules.apply_compat_light(environment, sun)
+	WorldBasics.apply_compat_light(environment, sun)
 	add_child(sun)
 
 # 0.0.5.18 : sol de la vitrine comme en partie : terrain lisse de la génération standard (collines douces,
@@ -423,9 +426,13 @@ func _build_far_tile(tile: Vector2i, near: Rect2) -> void:
 	add_child(piece)
 
 func _build_water(zone: Vector2i) -> void:
+	if ResourceLoader.load_threaded_get_status(WORLD_SCENE_PATH) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		build_queue.append(_build_water.bind(zone))
+		return
+	var rules: GDScript = load("res://scripts/world.gd")
 	for lake in terrain.lakes_in_zone(zone):
 		var water := MeshInstance3D.new()
-		water.mesh = WorldRules.lake_water_mesh(terrain, lake)
+		water.mesh = rules.lake_water_mesh(terrain, lake)
 		water.material_override = water_material
 		water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		water.position = Vector3(lake.center.x, lake.level, lake.center.y)

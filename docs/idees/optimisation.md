@@ -158,9 +158,9 @@ Sur la carte rapide il n'y a rien à gagner ici (déjà 60 ips). Ensemble (estim
 | [ ] | **S9** ★ | Creuser et poser : ne refaire que le morceau de zone touché (suite de S3) | les 8 ms de surfaces | environ 4 ms par geste | | pure | élevé : cœur du terrain | Fable, max |
 | [x] | **S6** ★★★ | Sons prêts d'avance : 10 sons sont encore fabriqués par le jeu la première fois qu'ils jouent (saut, refus, ranger, tailler, creuser le sable ou le gravier…) | 69 à 82 ms mesurés (creuser le sable) ; 10 à 70 ms pour les autres, selon leur durée (estimé) ; un son en fichiers : 5 ms | plus d'arrêt | | pure (mêmes sons) | faible | Opus, faible |
 | [x] | **S4** ★★ | (0.0.8.99) Carnet de route et inventaire prêts d'avance, derrière l'écran de chargement | carnet, 1re ouverture : 61 ms (rapide), 71 à 106 ms (Radeon) ; inventaire, 1re : + 19 à + 34 ms | comme les ouvertures suivantes (5 ms) | | pure | faible | Opus, faible |
-| [ ] | **S5** ★★ | Fabrication et pause : le fond flou sans relire l'écran | à chaque ouverture : + 23 ms (rapide), + 49 à + 80 ms (Radeon) | plus d'image ratée | | pure si le flou reste le même (à comparer) | faible | Opus, moyen |
+| [x] | **S5** ★★ | Fabrication et pause : le fond flou sans relire l'écran | à chaque ouverture : + 23 ms (rapide), + 49 à + 80 ms (Radeon) | plus d'image ratée | **0.0.9.20** (Radeon, Équilibré) : ouvrir la fabrication, image la plus longue 116 → 70 ms la 1re fois, 117 → 50 ms ensuite ; plus aucune relecture de l'écran (photo floutée dans la carte graphique, frozen_shot.gd ; même flou à la capture) ; pause : pareil | pure si le flou reste le même (à comparer) | faible | Opus, moyen |
 | [ ] | **S7** ★★ | Changer de colonne (tous les 8 m) : étaler ce qui se fait d'un coup | carte rapide : 44 images sur 2 279 dépassent 17 ms (la pire : 31 ms) ; tâches de 4 à 11 ms d'un coup | plus d'image ratée en marchant | | pure | moyen | Fable, moyen |
-| [ ] | **S8** | Sauvegarde automatique | 12 à 13 ms d'un coup | 2 à 3 ms | | pure | faible | Opus, moyen |
+| [x] | **S8** | Sauvegarde automatique | 12 à 13 ms d'un coup | 2 à 3 ms | **0.0.9.20** (Radeon) : 12,0 → 4,2 ms (plus de copies profondes avant l'écriture) | pure | faible | Opus, moyen |
 
 ### C. Travail de fond (processeur) : compte surtout sur un PC lent, et à l'ouverture d'un monde
 
@@ -172,7 +172,7 @@ Sur la carte rapide il n'y a rien à gagner ici (déjà 60 ips). Ensemble (estim
 | [ ] | **F9** ★ | Arbres : formes de collision partagées | jusqu'à 7 ms d'un coup ; 0,2 s à l'ouverture (0,35 s en Beauté) | 2 fois moins | | pure | faible | Fable, moyen |
 | [ ] | **F4** ★ | Terrain : hauteurs et petits calculs refaits plusieurs fois | environ 0,3 s à l'ouverture (pas mesuré à part) | à mesurer | | pure | moyen | Fable, moyen |
 | [ ] | **F5** ★ | Carte graphique lente : donner au travail de fond le temps où le processeur attend | paysage construit en 10,9 s (Radeon, Équilibré) contre 6,1 s (carte rapide), même processeur | environ 7 s | | pure | moyen : ne pas ralentir un PC au processeur lent | Fable, moyen |
-| [ ] | **F7** | Carte | 0,13 ms par image ; 0,26 s à l'ouverture (0,85 s en Beauté) | 2 fois moins (avec F3) | | pure | faible | Opus, moyen |
+| [x] | **F7** | Carte | 0,13 ms par image ; 0,26 s à l'ouverture (0,85 s en Beauté) | 2 fois moins (avec F3) | **0.0.9.20** (Radeon) : chaque image de la carte envoyée seulement si elle a changé : tâche la plus longue 13,3 → 4,0 ms, total à l'ouverture 241 → 208 ms ; par image 0,85 → 0,73 ms | pure | faible | Opus, moyen |
 | [ ] | **F6** | Cacher ce qui sort de la vue | 0,1 ms par image (0,3 en vol) | 2 fois moins | | pure | faible | Fable, faible |
 | [ ] | **F8** | Lointain : seulement le facile (le reste : issue #191 « Terrain au loin », série 0.1.5) | 0,2 ms par image (0,6 en vol) ; jusqu'à 6,5 ms d'un coup | petit | | pure | faible | Fable, faible |
 
@@ -180,9 +180,9 @@ Sur la carte rapide il n'y a rien à gagner ici (déjà 60 ips). Ensemble (estim
 
 | Choix | N° | Idée | Coût mesuré | Gain espéré | Gain réel | Type | Risque | Modèle, effort |
 |---|---|---|---|---|---|---|---|---|
-| [ ] | **D1** ★★ | Démarrage : le premier menu plus tôt | 2,4 à 2,6 s avant la première image (lire le code 1,3 à 1,4 s, construire tous les menus 0,85 à 0,9 s) | environ 1 s | | pure | moyen : ordre de chargement | Opus, élevé |
+| [x] | **D1** ★★ | Démarrage : le premier menu plus tôt | 2,4 à 2,6 s avant la première image (lire le code 1,3 à 1,4 s, construire tous les menus 0,85 à 0,9 s) | environ 1 s | **0.0.9.20** (Radeon, comparé à la 0.0.9.19) : première image 2,85 → 1,51 s (code lu 1,68 → 0,49 s : le monde lu en arrière-plan, world_basics.gd ; une seule préparation de l'apparence) ; pages construites à leur 1re ouverture : pas fait (gain restant 0,3 à 0,5 s) | pure | moyen : ordre de chargement | Opus, élevé |
 | [ ] | **D2** ★★ | Rouvrir un monde : garder le plan de la graine dans un fichier | ouverture 3,1 s, dont 1,7 s pour la graine | environ 1,5 s à la réouverture | | pure | moyen : fichier périmé, poids du monde | Fable, élevé |
-| [ ] | **D3** ★ | Vitrine de l'accueil plus légère en qualité Performance | Radeon, Performance : 28 ips à l'accueil, contre 42 dans le jeu (la vitrine ne suit pas la qualité choisie : 553 000 triangles) | 40 ips et plus | | sacrifice : moins de pins et d'herbe derrière le menu | faible | Opus, moyen |
+| [x] | **D3** ★ | Vitrine de l'accueil plus légère en qualité Performance | Radeon, Performance : 28 ips à l'accueil, contre 42 dans le jeu (la vitrine ne suit pas la qualité choisie : 553 000 triangles) | 40 ips et plus | **0.0.9.20** : choix de l'utilisateur : image figée (pas moins de pins), en Performance et sur le Web seulement ; la 3D ne se dessine plus à l'accueil (seuls les menus) ; Radeon, Performance : accueil au calme 30 à 40 ips → plus de 500 (sans limite) | sacrifice : moins de pins et d'herbe derrière le menu | faible | Opus, moyen |
 
 ### E. Petites choses faites à chaque image
 
@@ -191,7 +191,7 @@ Peu à gagner : à l'arrêt, tout le calcul du jeu fait 0,5 à 1,4 ms par image.
 | Choix | N° | Idée | Coût mesuré | Gain espéré | Gain réel | Type | Risque | Modèle, effort |
 |---|---|---|---|---|---|---|---|---|
 | [x] | **P1** | (0.0.8.99) Jour et nuit : seulement quand quelque chose change | 0,12 à 0,22 ms | − 0,1 ms | | pure | faible | Opus, faible |
-| [ ] | **P2** | Joueur à l'arrêt (squelettes, mains) | 0,3 à 0,7 ms | − 0,1 à − 0,3 ms | | pure | faible | Opus, moyen |
+| [x] | **P2** | Joueur à l'arrêt (squelettes, mains) | 0,3 à 0,7 ms | − 0,1 à − 0,3 ms | **0.0.9.20** (Radeon) : à l'arrêt, squelettes une fois sur deux : le joueur sort de la liste des scripts coûteux (0,61 ms avant) | pure | faible | Opus, moyen |
 | [~] | **P3** | Ménage (visée, carte, textes, boucles jamais éteintes, 305 nœuds orphelins) — 0.0.8.99 : carte, coordonnées et conseil de qualité faits ; restent la visée, les boucles de musique et de sons, les nœuds orphelins (passe de fin de 0.0.9) | moins de 0,2 ms | − 0,1 ms | | pure | faible | Opus, faible |
 
 ### Mesuré : rien à gagner (on n'y touche pas)

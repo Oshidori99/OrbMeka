@@ -1107,8 +1107,9 @@ func _run() -> void:
 	run(1.0)
 	var saved_places := []
 	for animal in family.members:
+		var was_up: bool = animal.state == Species.CLIMB or animal.climb_phase != 0
 		hold(animal)
-		saved_places.append([animal.position, animal.heading, animal.size, animal.young, animal.trust, animal.met, animal.seen, animal.fed])
+		saved_places.append([animal.position, animal.heading, animal.size, animal.young, animal.trust, animal.met, animal.seen, animal.fed, was_up])
 	check(w.save_now(), "the world is saved")
 	var path := FOLDER.path_join(Animals.FILE)
 	var size := FileAccess.get_file_as_bytes(path).size() if FileAccess.file_exists(path) else 0
@@ -1171,7 +1172,8 @@ func _run() -> void:
 		var animal = reopened.members[index]
 		var place: Array = saved_places[index]
 		worst_place = maxf(worst_place, flat(animal.position).distance_to(flat(place[0])))
-		same_places = same_places and flat(animal.position).distance_to(flat(place[0])) <= 0.011 and absf(animal.position.y - place[0].y) <= 0.05 and absf(angle_difference(animal.heading, place[1])) <= 0.03 and absf(animal.size - place[2]) <= 0.006 and animal.young == place[3]
+		# 0.0.9.19 (#351) : un écureuil gardé en train de grimper revient au pied de son arbre (même place, au sol).
+		same_places = same_places and flat(animal.position).distance_to(flat(place[0])) <= 0.011 and (absf(animal.position.y - place[0].y) <= 0.05 or place[8]) and absf(angle_difference(animal.heading, place[1])) <= 0.03 and absf(animal.size - place[2]) <= 0.006 and animal.young == place[3]
 	check(same_places, "every animal is back at its place, to the centimetre (%.1f cm at most), same heading and size" % (worst_place * 100.0))
 	var same_character: bool = reopened.members.size() == saved_places.size()
 	for index in range(mini(reopened.members.size(), saved_places.size())):

@@ -22,6 +22,7 @@ func _ready() -> void:
 	add_child(showcase)
 	_build_interface()
 	get_viewport().size_changed.connect(fit_menus_to_window)
+	get_viewport().size_changed.connect(_home_window_resized)
 	fit_menus_to_window()
 	show_page("home")
 	# 0.0.8.14 : qualité Performance proposée une fois si le jeu est trop lent sur ce PC (quality_hint.gd).
@@ -280,7 +281,7 @@ func _build_interface() -> void:
 	var information_page := _page(stack, "Informations")
 	pages.information = _page_root(information_page)
 	# 0.0.5.5 : en herbe, avec une plage de sable ; 0.0.5.14 : petites collines selon la graine.
-	var sizes := [WorldRules.base_side(), WorldRules.base_side(), WorldRules.MAX_BUILD_HEIGHT, WorldRules.sand_area()]
+	var sizes := [WorldBasics.base_side(), WorldBasics.base_side(), WorldBasics.MAX_BUILD_HEIGHT, WorldBasics.sand_area()]
 	_explanation(information_page, [
 		"Base %d × %d, hauteur maximale %d. Constructions sauvegardées." % [sizes[0], sizes[1], sizes[2]],
 		"Base plate en herbe : %d × %d blocs.
@@ -294,7 +295,7 @@ Relief selon la graine : collines jusqu'à 3 m, bosses, crêtes et trous rares, 
 Graine choisie à la création, ou aléatoire si le champ est vide.
 Nom, graine, mode, constructions et position sauvegardés (dossier du monde).
 Seules les différences avec le terrain de la graine sont enregistrées.
-F1 : revenir à la liste des mondes depuis la partie." % [sizes[0], sizes[1], WorldRules.base_range_text(), sizes[2], sizes[2], WorldRules.build_range_text(), sizes[3], WorldRules.COORDINATES_NOTE],
+F1 : revenir à la liste des mondes depuis la partie." % [sizes[0], sizes[1], WorldBasics.base_range_text(), sizes[2], sizes[2], WorldBasics.build_range_text(), sizes[3], WorldBasics.COORDINATES_NOTE],
 	])
 	generation_info = information_page.get_child(-1)
 	_explanation(information_page, "Génération du monde")
@@ -644,7 +645,7 @@ F4 : Changer de vue"
 	click_hint.add_theme_constant_override("shadow_outline_size", 5)
 	click_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	click_hint.visible = false
-	apply_appearance()
+	# 0.0.9.20 (#327, D1) : une seule fois (elle était faite deux fois de suite, environ 0,15 s chacune).
 	apply_appearance()
 
 func _update_backdrop() -> void:
@@ -1169,10 +1170,12 @@ func open_world(id: String, prepared: RefCounted = null, behind_loading := false
 		menu_root.hide()
 		page = "playing"
 	current_world_id = id
+	# 0.0.9.20 (#327, D3) : l'accueil figé redevient vivant (la 3D revient pour le monde).
+	unfreeze_home()
 	# Le fond 3D de l'accueil laisse la place au monde (une seule caméra, un seul ciel).
 	if showcase.is_inside_tree():
 		remove_child(showcase)
-	active_world = WorldScene.instantiate()
+	active_world = world_scene().instantiate()
 	active_world.process_mode = Node.PROCESS_MODE_PAUSABLE
 	active_world.generation_options = item.get("generation", {}).duplicate(true)
 	active_world.terrain_seed = item.seed
@@ -1261,11 +1264,12 @@ func open_world_loading(id: String) -> void:
 		focus.release_focus()
 	loading_id = id
 	loading_ready = false
-	loading_terrain = WorldRules.prepare_terrain(item.seed, item.get("generation", {}).duplicate(true))
+	loading_terrain = world_rules().prepare_terrain(item.seed, item.get("generation", {}).duplicate(true))
 	# 0.0.8.13 : les fils de calcul du terrain préparent leur copie en même temps (autres cœurs).
-	if WorldRules.TerrainWorkers.available():
-		loading_workers = WorldRules.TerrainWorkers.new()
-		loading_workers.start(int(item.seed), WorldRules.flat_spots(), item.get("generation", {}).duplicate(true))
+	if world_rules().TerrainWorkers.available():
+		loading_workers = world_rules().TerrainWorkers.new()
+		loading_workers.start(int(item.seed), world_rules().flat_spots(), item.get("generation", {}).duplicate(true))
+	unfreeze_home()
 	if showcase.is_inside_tree():
 		remove_child(showcase)
 	loading_bar.value = 0.0
@@ -1281,7 +1285,7 @@ func _process_loading() -> void:
 			return
 		# 0.0.7.34 (demande de l'utilisateur) : sur PC, montré dès que les colonnes proches (9 × 9) sont prêtes ; le reste de la
 		# vue se construit en jouant (le Web garde toute la vue, mesures 0.0.7.25 : saccades sinon).
-		var ready: float = active_world.opening_progress(not WorldRules.is_compat())
+		var ready: float = active_world.opening_progress(not WorldBasics.is_compat())
 		# 0.0.7.25 : jamais en arrière (des colonnes entrent dans la vue pendant la préparation).
 		loading_bar.value = maxf(loading_bar.value, LOADING_SEED_SHARE + (100.0 - LOADING_SEED_SHARE) * ready)
 		if ready >= 1.0 or Time.get_ticks_msec() - loading_opened_at > LOADING_OPENING_MAX_MS:
@@ -1294,7 +1298,7 @@ func _process_loading() -> void:
 	if loading_ready:
 		_open_behind_loading()
 		return
-	var done: bool = loading_terrain.prepare_step(LOADING_STEP_USEC if WorldRules.is_compat() else LOADING_STEP_PC_USEC)
+	var done: bool = loading_terrain.prepare_step(LOADING_STEP_USEC if WorldBasics.is_compat() else LOADING_STEP_PC_USEC)
 	loading_bar.value = loading_terrain.prepare_progress() * LOADING_SEED_SHARE
 	loading_text.text = "%s…" % loading_terrain.prepare_stage_name()
 	if done:
@@ -1401,19 +1405,17 @@ func _watch_web_page() -> void:
 # 0.0.7.24 : pause : la dernière image du jeu photographiée une fois (floutée par menu_frozen.gdshader) et la 3D plus
 # dessinée tant que la pause dure (mesures Web : le flou de l'écran vivant coûtait 24 ms par image).
 func _freeze_world() -> void:
-	var texture := get_viewport().get_texture()
-	var image: Image = texture.get_image() if texture != null else null
-	if image == null or image.is_empty():
+	# 0.0.7.25 : floutée une fois pour toutes : réduite au sixième (comme le flou d'avant).
+	# 0.0.9.20 (#327, S5) : dans la carte graphique (frozen_shot.gd) : plus de relecture de l'écran (49 à 80 ms sur la
+	# Radeon 610M à chaque pause).
+	FrozenShot.drop(frozen_texture)
+	frozen_texture = FrozenShot.take(self, get_viewport().get_texture(), 6)
+	if frozen_texture == null:
 		return
-	# 0.0.7.25 : floutée une fois pour toutes : réduite au sixième (comme le flou d'avant), deux fois pour adoucir.
-	var width := maxi(image.get_width() / 6, 8)
-	var height := maxi(image.get_height() / 6, 8)
-	image.resize(maxi(width * 2, 8), maxi(height * 2, 8), Image.INTERPOLATE_BILINEAR)
-	image.resize(width, height, Image.INTERPOLATE_BILINEAR)
-	frozen_texture = ImageTexture.create_from_image(image)
 	get_viewport().disable_3d = true
 
 func _unfreeze_world() -> void:
+	FrozenShot.drop(frozen_texture)
 	frozen_texture = null
 	get_viewport().disable_3d = false
 func pause_game() -> void:
@@ -1441,6 +1443,11 @@ var was_captured := false
 
 func _process(_delta: float) -> void:
 	_process_loading()
+	# 0.0.9.20 (#327, D1) : le code du monde lu en arrière-plan, une fois les premières images affichées.
+	if not _world_asked and Engine.get_process_frames() > 2:
+		_world_asked = true
+		read_world_ahead()
+	_update_home_freeze()
 	_watch_capture()
 	# 0.0.7.20 : Paramètres ouverts une fois : les modèles des personnages lus en arrière-plan, un par image,
 	# celui du joueur d'abord (avant : tous lus au démarrage de l'accueil).
@@ -1759,3 +1766,87 @@ func reset_custom_option(key: String) -> void:
 			custom_draft[key] = spec.default
 			_sync_custom_option(key)
 			return
+
+# --- 0.0.9.20 (#327, idée D3 du chantier d'optimisation) : l'accueil en image figée, en qualité Performance (et Ultra
+# performance) et sur le Web seulement. Le petit monde derrière les menus (553 000 triangles, quelle que soit la qualité :
+# 28 images par seconde à l'accueil sur la Radeon 610M en Performance, contre 42 en jeu) est dessiné une fois, fini, dans
+# une vue à part (même monde, même ciel, même caméra), puis la 3D s'arrête : seuls les menus sont redessinés. Ailleurs,
+# la vitrine reste vivante. Rouverte vivante si la fenêtre change de taille, refigée ensuite.
+var _world_asked := false
+const HOME_FREEZE_WAIT := 12
+var home_frozen: TextureRect
+var _home_freeze_view: SubViewport
+var _home_built_frames := 0
+
+func home_freeze_wanted() -> bool:
+	if is_instance_valid(active_world) or not is_instance_valid(showcase) or not showcase.is_inside_tree():
+		return false
+	return OS.has_feature("web") or str(settings.values.get("quality", "")) in ["ultra", "performance"]
+
+func _update_home_freeze() -> void:
+	if not home_freeze_wanted():
+		_home_built_frames = 0
+		if is_instance_valid(home_frozen):
+			unfreeze_home()
+		return
+	if is_instance_valid(home_frozen) or not showcase.build_queue.is_empty():
+		return
+	_home_built_frames += 1
+	if _home_built_frames >= HOME_FREEZE_WAIT:
+		freeze_home()
+
+func freeze_home() -> void:
+	if is_instance_valid(home_frozen) or showcase.camera == null:
+		return
+	var screen := get_viewport()
+	var view := SubViewport.new()
+	view.name = "AccueilFige"
+	view.size = Vector2i(screen.get_visible_rect().size)
+	view.world_3d = screen.find_world_3d()
+	view.render_target_update_mode = SubViewport.UPDATE_ONCE
+	view.msaa_3d = screen.msaa_3d
+	view.screen_space_aa = screen.screen_space_aa
+	view.use_taa = screen.use_taa
+	view.scaling_3d_mode = screen.scaling_3d_mode
+	view.scaling_3d_scale = screen.scaling_3d_scale
+	view.positional_shadow_atlas_size = screen.positional_shadow_atlas_size
+	var eye := Camera3D.new()
+	eye.fov = showcase.camera.fov
+	eye.near = showcase.camera.near
+	eye.far = showcase.camera.far
+	eye.transform = showcase.camera.global_transform
+	eye.attributes = showcase.camera.attributes
+	eye.environment = showcase.camera.environment
+	view.add_child(eye)
+	add_child(view)
+	eye.make_current()
+	_home_freeze_view = view
+	home_frozen = TextureRect.new()
+	home_frozen.name = "AccueilImage"
+	home_frozen.texture = view.get_texture()
+	home_frozen.stretch_mode = TextureRect.STRETCH_SCALE
+	home_frozen.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	home_frozen.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	home_frozen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(home_frozen)
+	move_child(home_frozen, 0)
+	# La vue est dessinée à l'image suivante (avant l'écran) : la 3D de l'écran s'arrête dans la même image.
+	screen.disable_3d = true
+	showcase.process_mode = Node.PROCESS_MODE_DISABLED
+
+func unfreeze_home() -> void:
+	if is_instance_valid(home_frozen):
+		home_frozen.queue_free()
+	if is_instance_valid(_home_freeze_view):
+		_home_freeze_view.queue_free()
+	home_frozen = null
+	_home_freeze_view = null
+	_home_built_frames = 0
+	if is_instance_valid(showcase):
+		showcase.process_mode = Node.PROCESS_MODE_INHERIT
+	if not is_instance_valid(active_world) or not get_tree().paused:
+		get_viewport().disable_3d = false
+
+func _home_window_resized() -> void:
+	if is_instance_valid(home_frozen):
+		unfreeze_home()
