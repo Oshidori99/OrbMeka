@@ -19,7 +19,9 @@ Publiée. #327 (2e partie : D2, F3, F9, F4, S7, F6, F8) ; milestone 0.0.9 fermé
   (F6 et F9 : aucun gain mesurable).
 - **Mesures** : l'outil note maintenant chaque image gelée (plus de 150 ms) et les shaders préparés pendant elle
   (« gel_N ») ; docs/mesures/0.0.9.21_radeon-610m_pc_balanced_bilan.txt.
-- Corrigé : la barre « Trouver » est aussi chronométrée (mesure_test).
+- Corrigé : la barre « Trouver » est aussi chronométrée (mesure_test). Corrigé aussi (tests GitHub) : un écureuil qui grimpe se
+  pose au sol au pied du tronc (il redescendait jusqu'à 21 cm au-dessus sur une pente) ; le corps montre le geste de la
+  main dès sa première image (0.0.9.20, joueur à l'arrêt).
 - Tests réussis (PC, sans fenêtre) : plan_graine (nouveau), loading_screen, workers, surface_job, trees, tree_fall,
   world_consistency, smooth_terrain, forests, carte, fly, gravite, cliff_fall, optimisation, sticks, plants,
   loaded_edge, animaux, settings_files, security_cleanup, world_save, mesure, rock_place, breaking, detecteur, sons,

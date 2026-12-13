@@ -1245,6 +1245,9 @@ func _arrive(animal: Animal, family: Family) -> void:
 			var foot := animal.trunk + side * (_trunk_radius(animal.tree) + 0.08)
 			animal.position.x = foot.x
 			animal.position.z = foot.y
+			# 0.0.9.21 : posé au sol du pied du tronc (sur une pente, la hauteur d'avant le bond le faisait redescendre jusqu'à
+			# 21 cm au-dessus du sol, tests GitHub).
+			animal.position.y = _floor(foot.x, foot.y)
 			animal.climb_base = animal.position.y
 			animal.heading = atan2(animal.trunk.x - animal.position.x, animal.trunk.y - animal.position.z)
 			animal.time_left = 30.0

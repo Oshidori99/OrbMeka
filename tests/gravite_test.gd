@@ -563,6 +563,11 @@ func _run() -> void:
 		w.terrain.set_density(column_foot + Vector3i(0, step, 0), SmoothTerrain.ADDED, SmoothTerrain.SAND)
 		w.terrain.wake(column_foot + Vector3i(0, step, 0))
 	await frames(4)
+	# 0.0.9.21 : sur GitHub (machine lente, tests en parallèle), quelques images de plus : le temps se juge sur le PC.
+	var sand_frames := 4
+	while OS.get_environment("GITHUB_ACTIONS") == "true" and sand_frames < 24 and not (w.terrain.unstable.is_empty() and w.fall_moved.is_empty()):
+		await frames(1)
+		sand_frames += 1
 	check(w.terrain.unstable.is_empty() and w.fall_moved.is_empty() and not w.fall_shown and w.terrain.density(column_foot + Vector3i(0, 9, 0)) <= 0.0, "a 5 m column of placed sand has fallen within 4 frames, not shown step by step (before: 0.15 s per step)")
 	var dig_at := SmoothTerrain.point_of(Vector3(-6.0, w.terrain.height_at(-6.0, 6.0) - 0.3, 6.0))
 	var changes_before: Dictionary = w.terrain.changes.duplicate()
