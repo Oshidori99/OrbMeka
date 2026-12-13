@@ -9847,6 +9847,8 @@ func _process_measured(delta: float) -> void:
 	at = _perf_next("eau", at)
 	_update_animals(delta)
 	at = _perf_next("animaux", at)
+	_update_pelote(delta)
+	at = _perf_next("animaux", at)
 	played_since_save += delta
 	_step_regrow(delta)
 	at = _perf_next("repousse", at)

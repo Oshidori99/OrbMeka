@@ -128,8 +128,10 @@ Ce qui ne peut être vérifié qu'en jouant (aspect, souris) est signalé comme 
 Fenêtre du jeu ouverte par Claude (captures, mesures) : **la plus discrète possible** : petite (480 × 270), sans bord,
 tout dans le coin en bas à droite de l'écran (ou hors écran), sans prendre le clavier (WINDOW_FLAG_NO_FOCUS) et
 **sans jamais capturer la souris** de l'utilisateur ; fermée dès la capture faite. Sinon, tester sans fenêtre (--headless).
-**Pendant que l'utilisateur joue** : ne lancer ni capture ni mesure, et prévenir avant des tests (même carte graphique,
-une Radeon 610M intégrée : ses FPS s'effondrent). Toujours vérifier avec **son** personnage
+**Même quand l'utilisateur joue** (choix de l'utilisateur, 13.12) : toujours faire les tests utiles, et ouvrir une fenêtre
+du jeu (captures) quand c'est pertinent pour un test important ; pas de fenêtre si elle n'apporte rien. Se limiter
+seulement selon la mémoire : dès 80 % moins de tests à la fois, à 85 % vraiment limité (comme run_all.ps1) ; en dessous,
+aller vite. Toujours vérifier avec **son** personnage
 (user://parametres/personnage.json) et sa sauvegarde : tools/capture_porte.gd.
 Web : ne pas mesurer dans le navigateur intégré de Claude (environ 1 FPS) ni y ouvrir itch.io (vérification anti-robot impossible) ; mesurer l'export Web autrement ou demander à l'utilisateur.
 
