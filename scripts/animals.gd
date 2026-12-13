@@ -440,6 +440,7 @@ func update(delta: float) -> void:
 	# Réflexions par image : THINKS_PER_FRAME, davantage seulement si l'image est longue (240 par seconde au plus).
 	_think_limit = maxi(THINKS_PER_FRAME, ceili(delta * 240.0))
 	var night := is_night()
+	_night_now = night
 	# La première famille servie change à chaque image (aucune n'attend toujours derrière les autres).
 	var count := near.size()
 	for index in range(count):
@@ -487,6 +488,12 @@ func _read_observer() -> void:
 	observer_holds = str(inventory.held().get("objet", "")) if inventory is Object and inventory.has_method("held") else ""
 	_space = world.get_world_3d().direct_space_state if _rays and world.is_inside_tree() else null
 
+# 0.0.9.7 (signalé par l'utilisateur : aucun rat vu de toute une nuit) : la nuit, un animal qui vit la nuit (night_roam)
+# s'éloigne bien plus de son nid (les rats démons : jusqu'à 3,5 fois leur territoire, 30 à 50 m), sans changer les familles.
+var _night_now := false
+
+func territory(family: Family) -> float:
+	return family.radius * (float(family.info.get("night_roam", 1.0)) if _night_now else 1.0)
 func is_night() -> bool:
 	# 0.0.9.6.3 : l'heure du soleil (premier jour plus long d'un nouveau monde).
 	var minutes: float = (float(world.call("sun_time")) if world.has_method("sun_time") else float(world.get("day_time"))) if world != null else day_time
@@ -694,10 +701,10 @@ func _place_far(family: Family, animal: Animal, night: bool, always: bool, reach
 	animal.time_left = rng.randf_range(4.0, 14.0)
 	# Une fois sur deux il reste où il est, sauf hors de son territoire (resté là après une fuite).
 	var here := Vector2(animal.position.x, animal.position.z)
-	var inside_territory := here.distance_to(family.home) <= family.radius
+	var inside_territory := here.distance_to(family.home) <= territory(family)
 	if not always and inside_territory and rng.randf() < 0.5:
 		return
-	var spread := family.radius * 0.8
+	var spread := territory(family) * 0.8
 	for attempt in range(4 if always else 2):
 		var at := family.home + Vector2.from_angle(rng.randf() * TAU) * sqrt(rng.randf()) * spread
 		if reach < spread * 2.0 and inside_territory:
@@ -893,10 +900,10 @@ func _choose(animal: Animal, family: Family, night: bool) -> void:
 		return
 	animal.tries = 0
 	# Trop loin des siens (après une fuite), ou tombé de haut : il revient, dès que le joueur s'est éloigné.
-	if from_home > family.radius or animal.startled:
+	if from_home > territory(family) or animal.startled:
 		if not calm and not animal.startled:
 			_idle(animal, Species.WATCH, rng.randf_range(1.5, 3.5))
-		elif _pick(animal, family, family.home, 0.0, family.radius * 0.5, true):
+		elif _pick(animal, family, family.home, 0.0, territory(family) * 0.5, true):
 			animal.hemmed = 0
 			animal.startled = false
 		else:
@@ -930,7 +937,7 @@ func _choose(animal: Animal, family: Family, night: bool) -> void:
 		# Quelques pas autour de lui (sans effet sur « hemmed » : seuls les grands déplacements comptent).
 		if not _pick(animal, family, here, 1.0, 4.0, false):
 			_idle(animal, Species.REST, rng.randf_range(0.5, 1.5))
-	elif _pick(animal, family, family.home, 0.0, family.radius * 0.9, true):
+	elif _pick(animal, family, family.home, 0.0, territory(family) * 0.9, true):
 		animal.hemmed = 0
 	else:
 		_hemmed(animal, family, family.home, night)
@@ -1335,13 +1342,14 @@ func _attack(animal: Animal, family: Family, away: Vector2, distance: float) -> 
 	# 0.0.9.6 (#326) : max_biters mordent déjà : il tourne autour du joueur, à un pas, et prendra la première place
 	# libre (celui qu'on bat, ou qui s'éloigne, la laisse).
 	if not _biters.has(animal) and _biters.size() >= max_biters and distance < reach + 3.0:
-		if animal.state == Species.WALK and animal.time_left > 0.0:
+		if animal.state in [Species.WALK, Species.WATCH] and animal.time_left > 0.0:
 			return true
 		var ring := here + (away / maxf(distance, 0.01)).rotated(rng.randf_range(-1.0, 1.0)) * (reach + rng.randf_range(0.7, 1.3))
 		if _path_ok(animal.position, ring, info):
-			_go(animal, ring, Species.WALK, float(info.walk) * 2.0, Species.WATCH, rng.randf_range(0.3, 0.7))
+			# 0.0.9.7 (signalé : ils tournent trop vite autour de nous) : au pas, et ils attendent un moment sur place.
+			_go(animal, ring, Species.WALK, float(info.walk), Species.WATCH, rng.randf_range(1.5, 3.0))
 		else:
-			_idle(animal, Species.WATCH, rng.randf_range(0.3, 0.6))
+			_idle(animal, Species.WATCH, rng.randf_range(1.5, 3.0))
 			animal.heading = atan2(toward.x, toward.y)
 		return true
 	if distance > reach + 0.15:
@@ -1427,7 +1435,7 @@ func _rest_height(family: Family, at: Vector2) -> float:
 
 # Le joueur nage-t-il dans les eaux de cette famille (son lac, son territoire) ?
 func _in_its_water(family: Family) -> bool:
-	if not observer_active or Vector2(observer.x, observer.z).distance_to(family.home) > family.radius + 3.0:
+	if not observer_active or Vector2(observer.x, observer.z).distance_to(family.home) > territory(family) + 3.0:
 		return false
 	return observer.y < _surface(observer.x, observer.z) - 0.25
 
@@ -1503,7 +1511,7 @@ func _fish_wander(animal: Animal, family: Family) -> void:
 	for attempt in range(4):
 		var tried: Vector2
 		if leader == animal:
-			tried = family.home + Vector2.from_angle(rng.randf() * TAU) * sqrt(rng.randf()) * family.radius
+			tried = family.home + Vector2.from_angle(rng.randf() * TAU) * sqrt(rng.randf()) * territory(family)
 		else:
 			tried = Vector2(leader.position.x, leader.position.z) + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(0.4, 1.6)
 		if _water_ok(tried):
@@ -1555,7 +1563,7 @@ func _place_fish(family: Family, animal: Animal) -> void:
 	animal.state = Species.REST
 	animal.time_left = rng.randf_range(2.0, 8.0)
 	for attempt in range(4):
-		var at := family.home + Vector2.from_angle(rng.randf() * TAU) * sqrt(rng.randf()) * family.radius * 0.7
+		var at := family.home + Vector2.from_angle(rng.randf() * TAU) * sqrt(rng.randf()) * territory(family) * 0.7
 		if Species.fish_spot_ok(terrain, at):
 			animal.position = Vector3(at.x, _rest_height(family, at), at.y)
 			animal.heading = rng.randf() * TAU
@@ -1595,7 +1603,7 @@ func _return_one(family: Family) -> void:
 	var info := family.info
 	var at := family.home
 	for attempt in range(6):
-		var tried := family.home + Vector2.from_angle(rng.randf() * TAU) * sqrt(rng.randf()) * family.radius * 0.6
+		var tried := family.home + Vector2.from_angle(rng.randf() * TAU) * sqrt(rng.randf()) * territory(family) * 0.6
 		if Species.fish_spot_ok(terrain, tried) if Species.swims(info) else Species.spot_ok(terrain, tried, info):
 			at = tried
 			break

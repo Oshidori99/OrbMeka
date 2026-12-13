@@ -232,3 +232,22 @@ vient d'un autre jeu.
 Joseph Sardin, BigSoundBank (https://bigsoundbank.com), extraits de :
   grignoter_1 à 4        « Rat nibbling » (n° 185, un rat qui grignote des céréales)   https://bigsoundbank.com/detail-0185-rat-nibbling.html
   ecureuil_content_1 à 4 « Chick that chirp » (n° 672, un poussin qui piaille)        https://bigsoundbank.com/detail-0672-chick-that-chirp.html
+
+NATURE VIVANTE : OISEAUX, CHOUETTE, ROSSIGNOL, GRILLONS, CRI DU RAT DÉMON — origine et licences (0.0.9.7)
+CC0 1.0 (domaine public, https://creativecommons.org/publicdomain/zero/1.0/), licence lue sur la page de chaque son le
+13.12.2026 (BigSoundBank : « CC0 (public domain): Free and royalty-free »). Mêmes modifications que ci-dessus (clips
+courts ou boucle, mono, 32 kHz, fondus, volume, OGG Vorbis ; tools/sons/decouper_sons.py, lot « nature »). Aucun de ces
+sons ne vient d'un autre jeu.
+
+Joseph Sardin, BigSoundBank (https://bigsoundbank.com), extraits de :
+  oiseau_chant_1         « Robin #4 » (n° 1670)                     https://bigsoundbank.com/sound-1670.html
+  oiseau_chant_2 et 4    « Common Blackbird #13 » (n° 3486)         https://bigsoundbank.com/sound-3486.html
+  oiseau_chant_3         « Eurasian blackcap #1 » (n° 3466)         https://bigsoundbank.com/sound-3466.html
+  chouette_1 et 2        « Tawny Owl #1 » (n° 1763)                 https://bigsoundbank.com/sound-1763.html
+  chouette_3 et 4        « Tawny Owl #2 » (n° 1764)                 https://bigsoundbank.com/sound-1764.html
+  rossignol_1            « Common nightingale #1 » (n° 3086)        https://bigsoundbank.com/sound-3086.html
+  rossignol_2            « Common nightingale #3 » (n° 3088)        https://bigsoundbank.com/sound-3088.html
+  grillons_nuit (boucle) « Insect song #2 » (n° 3185)               https://bigsoundbank.com/sound-3185.html
+  grillon_1 à 4          « Field cricket » (n° 1020)                https://bigsoundbank.com/sound-1020.html
+  oiseau_envol_1         « Flight Bird #1 » (n° 2891)               https://bigsoundbank.com/sound-2891.html
+  rat_cri_1 à 3, rat_couine_1 à 3  « Garden dormouse » (n° 1073, un lérot)  https://bigsoundbank.com/sound-1073.html

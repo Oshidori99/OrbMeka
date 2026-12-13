@@ -18,7 +18,8 @@ const LOOKS := {
 	"filet_piranha_cuit": [Color("#d39550"), Color("#8f8a80"), Color("#ffffff")],
 }
 # Longueur au sol (m).
-const SIZES := {"viande_rat_demon": 0.13, "viande_rat_demon_cuite": 0.12, "filet_piranha": 0.15, "filet_piranha_cuit": 0.14}
+# 0.0.9.7 (signalé par l'utilisateur : morceaux trop petits) : 13 → 20 cm, 15 → 22 cm (poids et vie rendue inchangés).
+const SIZES := {"viande_rat_demon": 0.2, "viande_rat_demon_cuite": 0.18, "filet_piranha": 0.22, "filet_piranha_cuit": 0.2}
 static var _meshes := {}
 static var _material: StandardMaterial3D
 

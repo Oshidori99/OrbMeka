@@ -313,10 +313,10 @@ static func fits_more(role: String, value: Dictionary) -> bool:
 		"arc":
 			return _wood_size(value, BOW_THICKNESS, BOW_LENGTH)
 		# 0.0.8.83 : la hampe d'un épieu (une longue branche droite), le bois d'un gourdin (une branche épaisse et courte).
-		"hampe":
-			return id == "branche" and _wood_size(value, SPEAR_THICKNESS, SPEAR_LENGTH) and int(value.get("tordue", 0)) == 0
-		"massue":
-			return _wood_size(value, CLUB_THICKNESS, CLUB_LENGTH)
+		# 0.0.9.7 (signalé par l'utilisateur : trop dur d'avoir le bon bâton) : branche ou bûche, droite ou un peu tordue,
+		# assez longue ; trop longue, elle est raccourcie toute seule (weapon_wood), le reste rendu.
+		"hampe", "massue":
+			return weapon_refusal(role, value).is_empty()
 		"corde_arc":
 			return id.begins_with("cordelette_")
 		"bois_feu":
@@ -463,6 +463,8 @@ static func good_handle(value: Dictionary) -> bool:
 const WOOD_ROLES := {"manche": [HANDLE_THICKNESS, HANDLE_LENGTH], "arc": [BOW_THICKNESS, BOW_LENGTH], "baton_torche": [TORCH_THICKNESS, TORCH_LENGTH], "hampe": [SPEAR_THICKNESS, SPEAR_LENGTH], "massue": [CLUB_THICKNESS, CLUB_LENGTH]}
 
 static func wood_refusal(role: String, value: Dictionary) -> String:
+	if role in ["hampe", "massue"]:
+		return weapon_refusal(role, value) if value.get("objet", "") in ["branche", "tronc"] else ""
 	if not WOOD_ROLES.has(role) or not value.get("objet", "") in ["branche", "tronc"] or fits_more(role, value):
 		return ""
 	var sizes: Array = WOOD_ROLES[role]
@@ -474,11 +476,6 @@ static func wood_refusal(role: String, value: Dictionary) -> String:
 		return "fendue"
 	if int(value.get("brulee", 0)) == 1:
 		return "brûlée"
-	# 0.0.8.83 : un épieu se taille dans une branche droite (une branche, pas une bûche).
-	if role == "hampe" and int(value.get("tordue", 0)) == 1:
-		return "tordue (il faut une branche droite)"
-	if role == "hampe" and value.get("objet", "") != "branche":
-		return "une bûche (il faut une longue branche)"
 	var thick := mean_thickness(value)
 	var centimetres := roundi(float(value.get("longueur", 0.0)) * 100.0)
 	var number := func(x: float) -> String: return str(snappedf(x, 0.1)).trim_suffix(".0").replace(".", ",")
@@ -812,14 +809,73 @@ static func bow_result(stick: Dictionary, cord: Dictionary) -> Dictionary:
 	return _pile(made)
 
 # --- 0.0.8.83 (demande de l'utilisateur : les premières armes, de la préhistoire) ---
-# Tailler un épieu : une longue branche droite (2 à 4,5 cm en moyenne, 1,2 à 2,5 m, pas tordue) et un éclat tranchant
-# (2 usages) : la pointe taillée en facettes ; on peut ensuite la durcir au feu (world.gd, HARDEN_SECONDS).
-# Faire un gourdin : une branche ou une bûche épaisse et courte (4 à 10 cm, 40 cm à 1 m) et un éclat (1 usage) : la
-# poignée écorcée. Clic maintenu, comme Écorcer.
-const SPEAR_THICKNESS := Vector2(2.0, 4.5)
-const SPEAR_LENGTH := Vector2(1.2, 2.5)
-const CLUB_THICKNESS := Vector2(4.0, 10.0)
-const CLUB_LENGTH := Vector2(0.4, 1.0)
+# Tailler un épieu : une longue branche (et un éclat tranchant, 2 usages) : la pointe taillée en facettes ; on peut
+# ensuite la durcir au feu (world.gd, HARDEN_SECONDS). Faire un gourdin : une branche ou une bûche épaisse (et un éclat,
+# 1 usage) : la poignée écorcée. Clic maintenu, comme Écorcer.
+# 0.0.9.7 (signalé par l'utilisateur : « jamais ce qu'il faut ») : plus simple. Branche ou bûche, droite ou tordue ;
+# épieu : 1,5 à 6 cm (une tige de noisetier), 1 m au moins ; gourdin : 3 à 12 cm, 30 cm au moins. Plus long que l'arme (épieu 2 m, gourdin
+# 80 cm) : le gros bout devient l'arme, le reste est rendu (weapon_wood) ; l'épaisseur se juge sur ce gros bout.
+const SPEAR_THICKNESS := Vector2(1.5, 6.0)
+const SPEAR_LENGTH := Vector2(1.0, 2.0)
+const CLUB_THICKNESS := Vector2(3.0, 12.0)
+const CLUB_LENGTH := Vector2(0.3, 0.8)
+# Un reste plus court que ça reste avec l'arme (elle est un peu plus longue).
+const WEAPON_REST_MIN := 0.15
+
+# [l'arme à faire (le gros bout), le reste rendu ({} s'il n'y en a pas)].
+static func weapon_wood(role: String, value: Dictionary) -> Array:
+	var longest: float = (SPEAR_LENGTH if role == "hampe" else CLUB_LENGTH).y
+	var length := float(value.get("longueur", 0.0))
+	if length <= longest + WEAPON_REST_MIN:
+		return [value, {}]
+	var thick := float(value.get("epaisseur", 3.0))
+	var thin := float(value.get("fin", thick))
+	var share := longest / length
+	var volume := func(a: float, b: float, l: float) -> float: return l * (a * a + a * b + b * b)
+	var whole: float = volume.call(thick, thin, length)
+	var halves := []
+	for side in range(2):
+		var piece := value.duplicate(true)
+		var from := 0.0 if side == 0 else share
+		var to := share if side == 0 else 1.0
+		piece.longueur = snappedf((to - from) * length, 0.01)
+		piece.epaisseur = snappedf(lerpf(thick, thin, from), 0.1)
+		piece.fin = snappedf(lerpf(thick, thin, to), 0.1)
+		piece.poids = maxf(snappedf(float(value.get("poids", Inventory.instance_weight(value.get("objet", "branche"), value))) * volume.call(piece.epaisseur, piece.fin, piece.longueur) / maxf(whole, 0.000001), 1.0), 1.0)
+		piece.taille = Inventory.WOOD_SIZES.size()
+		for size in range(Inventory.WOOD_SIZES.size()):
+			if (piece.epaisseur + piece.fin) * 0.5 <= Inventory.WOOD_SIZES[size]:
+				piece.taille = size + 1
+				break
+		piece.objet = "tronc" if piece.epaisseur >= 4.0 else "branche"
+		piece.erase("pile")
+		halves.append(piece)
+	return halves
+
+# Pourquoi ce bois ne fait pas l'arme (« » : il convient).
+static func weapon_refusal(role: String, value: Dictionary) -> String:
+	if not value.get("objet", "") in ["branche", "tronc"]:
+		return "ne convient pas"
+	if int(value.get("pourrie", 0)) == 1:
+		return "pourrie"
+	if int(value.get("fendue", 0)) == 1:
+		return "fendue"
+	if int(value.get("brulee", 0)) == 1:
+		return "brûlée"
+	var sizes: Array = WOOD_ROLES[role]
+	var thickness: Vector2 = sizes[0]
+	var lengths: Vector2 = sizes[1]
+	var centimetres := roundi(float(value.get("longueur", 0.0)) * 100.0)
+	if centimetres < roundi(lengths.x * 100.0):
+		return "%d cm de long, trop courte (%d cm au moins)" % [centimetres, roundi(lengths.x * 100.0)]
+	var kept: Dictionary = weapon_wood(role, value)[0]
+	var thick := mean_thickness(kept)
+	var number := func(x: float) -> String: return str(snappedf(x, 0.1)).trim_suffix(".0").replace(".", ",")
+	if thick > thickness.y + 0.001:
+		return "%s cm d'épaisseur, trop épaisse (%s à %s cm)" % [number.call(thick), number.call(thickness.x), number.call(thickness.y)]
+	if thick < thickness.x - 0.001:
+		return "%s cm d'épaisseur, trop fine (%s à %s cm)" % [number.call(thick), number.call(thickness.x), number.call(thickness.y)]
+	return ""
 const SPEAR_SECONDS := 4.0
 const CLUB_SECONDS := 3.0
 const SPEAR_WEAR := 2

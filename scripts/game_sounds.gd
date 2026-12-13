@@ -68,6 +68,14 @@ const MADE := {
 	# 0.0.9.4 (demande de l'utilisateur) : un écureuil qui grignote, et son petit cri content quand on lui donne ce qu'il aime
 	# (recettes de secours : les enregistrements CC0 grignoter_<n>.ogg et ecureuil_content_<n>.ogg passent avant).
 	"grignoter": {"s": 0.32, "montee": 0.004, "chute": 12.0, "grave": 1800.0, "aigu": 7500.0, "grains": 16, "force": 0.4},
+	# 0.0.9.7 (#249) : l'écureuil râle (petits cris secs en rafale) ; remplacé par un enregistrement s'il y en a un.
+	"ecureuil_cri": {"s": 0.45, "montee": 0.004, "chute": 7.0, "grave": 2200.0, "aigu": 7000.0, "grains": 9, "glisse": [3000.0, 2400.0, 0.5], "force": 0.35},
+	# 0.0.9.7 (#249) : nature vivante (enregistrements CC0 de BigSoundBank ; ces recettes : secours seulement).
+	"oiseau_chant": {"s": 0.5, "montee": 0.01, "chute": 6.0, "grave": 2500.0, "aigu": 7000.0, "glisse": [3200.0, 4200.0, 0.3], "force": 0.25},
+	"chouette": {"s": 0.8, "montee": 0.05, "chute": 3.0, "grave": 300.0, "aigu": 1200.0, "glisse": [520.0, 470.0, 0.5], "force": 0.3},
+	"rossignol": {"s": 0.6, "montee": 0.01, "chute": 5.0, "grave": 2000.0, "aigu": 6500.0, "glisse": [2600.0, 3600.0, 0.25], "force": 0.25},
+	"grillon": {"s": 0.3, "montee": 0.005, "chute": 10.0, "grave": 3800.0, "aigu": 6000.0, "grains": 6, "force": 0.2},
+	"oiseau_envol": {"s": 0.5, "montee": 0.01, "chute": 7.0, "grave": 300.0, "aigu": 3000.0, "grains": 10, "force": 0.35},
 	"ecureuil_content": {"s": 0.16, "montee": 0.01, "chute": 18.0, "grave": 2500.0, "aigu": 6000.0, "glisse": [2600.0, 3500.0, 0.5], "force": 0.35},
 	# 0.0.9.5 : combat (un coup sourd, sans rien de gore), renard et sphères.
 	"coup_animal": {"s": 0.16, "montee": 0.002, "chute": 30.0, "grave": 150.0, "aigu": 1500.0, "choc": [95.0, 0.7], "force": 0.6},
@@ -123,6 +131,9 @@ const MADE := {
 # 0.0.8.70 : sons en boucle (bus « Ambiance »), fabriqués quand il n'y a pas de fichier <nom>.ogg : durée (s), bruit
 # gardé entre « grave » et « aigu » (Hz), houle (variations lentes du volume : [nombre par boucle, part]), pétillements
 # par seconde (feu) ou clapotis par seconde (eau), force.
+# 0.0.9.7 : chants entiers (quelques secondes), plus longs que les autres clips.
+const LONG_CALLS := ["oiseau_chant", "chouette", "rossignol"]
+
 const MADE_LOOPS := {
 	"feu_boucle": {"s": 5.0, "grave": 60.0, "aigu": 700.0, "houle": [7, 0.35], "petille": 9.0, "force": 0.55},
 	"torche_boucle": {"s": 4.0, "grave": 120.0, "aigu": 1100.0, "houle": [36, 0.3], "petille": 2.0, "force": 0.4},
@@ -131,6 +142,8 @@ const MADE_LOOPS := {
 	# 0.0.8.77 : autour de soi (set_bed) : sous l'eau (grondement sourd) et dans une grotte (souffle sourd).
 	"sous_eau": {"s": 6.0, "grave": 40.0, "aigu": 400.0, "houle": [3, 0.4], "clapote": 0.5, "force": 0.5},
 	"grotte": {"s": 8.0, "grave": 50.0, "aigu": 500.0, "houle": [2, 0.5], "force": 0.35},
+	# 0.0.9.7 (#249) : grillons la nuit (secours : un bruissement aigu qui pulse ; l'enregistrement CC0 passe avant).
+	"grillons_nuit": {"s": 6.0, "grave": 3800.0, "aigu": 6500.0, "houle": [30, 0.6], "force": 0.25},
 }
 const LOOP_VOICES := 3
 static var _streams := {}

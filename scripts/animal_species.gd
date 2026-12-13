@@ -133,18 +133,19 @@ const SPECIES := {
 		"name": "Rat démon", "young_name": "Jeune rat démon", "kind": HOSTILE, "version": 1,
 		"likes": [], "trust": 0.0, "shy": 0.0,
 		"portrait": "res://assets/ui/animaux/rat_demon.png",
-		"height": 0.55, "young_size": [0.74, 0.86], "adult_size": [0.92, 1.08],
+		"height": 0.35, "young_size": [0.74, 0.86], "adult_size": [0.92, 1.08],
 		"habitat": "pinedes", "family_area": 5200.0, "lowest": 16, "highest": 24,
 		"group": [4, 7], "territory": [9.0, 14.0], "spacing": 40.0,
-		"walk": 0.8, "run": 4.0, "flee": 4.5, "flee_at": 0.0, "flee_crouched": 0.0, "calm_at": 6.0,
+		"walk": 0.6, "run": 2.8, "flee": 3.2, "flee_at": 0.0, "flee_crouched": 0.0, "calm_at": 6.0, "night_roam": 3.5, "push": 0.15,
 		"step_up": 0.4, "drop": 1.4, "slope": 0.9, "wade": 0.08,
 		"model": "res://assets/animals/rat_demon.glb", "far_model": "res://assets/animals/rat_demon_loin.glb",
 		"clips": {"saut": "course"},
 		"active": "nuit", "awake_by_day": 0.12, "nest_spread": 0.55,
-		# Modèle (Blender) : 55 cm aux oreilles, museau à 0,78 m du centre, arrière-train à 0,55 m : il mord à 1,15 m du
+		# 0.0.9.7 (signalé : trop gros, trop rapides, poussent trop) : 35 cm (au lieu de 55), plus lents, recul de 15 cm.
+		# Modèle (Blender) mis à 35 cm aux oreilles : museau à 0,5 m du centre, arrière-train à 0,35 m : il mord à 0,9 m du
 		# joueur (museau contre lui) ; on le touche sur trois boules le long du corps (hit_along, m devant le centre).
-		"health": 15, "returns": true, "attack": "mord", "bites": [999, 999], "bite": [1, 2], "bite_every": 1.5, "reach": 1.15,
-		"anger": 20.0, "aggro": 8.0, "aggro_crouched": 5.0, "aggro_asleep": 3.0, "chase": 25.0, "hit_radius": 0.3, "hit_along": [0.45, 0.0, -0.3],
+		"health": 15, "returns": true, "attack": "mord", "bites": [999, 999], "bite": [1, 2], "bite_every": 1.5, "reach": 0.9,
+		"anger": 20.0, "aggro": 8.0, "aggro_crouched": 5.0, "aggro_asleep": 3.0, "chase": 25.0, "hit_radius": 0.2, "hit_along": [0.29, 0.0, -0.19],
 		"meat": "viande_rat_demon",
 	},
 	# Le piranha : ressemble au vrai ; bancs de 8 à 12 dans un lac sur quatre environ (une dizaine de bancs par monde) ;

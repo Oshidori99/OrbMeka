@@ -28,7 +28,7 @@ func ground_hit(world: Node3D, x: float, z: float) -> Dictionary:
 
 func _run() -> void:
 	var plants_tab: Dictionary = Inventory.CATEGORIES.filter(func(category): return category.id == "plants")[0]
-	check(plants_tab.objets.slice(0, 4) == ["plante_ortie", "plante_lin", "plante_herbe", "gazon"], "Créatif, Plantes tab: three whole plants and turf first")
+	check(plants_tab.objets.slice(0, 5) == ["plante_ortie", "plante_lin", "plante_herbe", "ronronnelle", "gazon"], "Créatif, Plantes tab: four whole plants (Ronronnelle since 0.0.9.7) and turf first")
 	check(["plante_ortie", "plante_lin", "plante_herbe", "gazon"].all(func(id): return ItemIcons.texture(id) != null and float(Inventory.ITEMS[id].poids) > 0.0), "icons and weights")
 	check(Controls.ACTIONS.has("pick_aimed") and Controls.ACTIONS.pick_aimed.default.mouse == MOUSE_BUTTON_MIDDLE, "middle click: take the aimed object (modifiable)")
 	root.size = Vector2i(1280, 720)

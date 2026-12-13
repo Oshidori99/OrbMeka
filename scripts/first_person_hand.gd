@@ -245,8 +245,8 @@ func show_item(value: Dictionary) -> void:
 					held.add_child(flame)
 			# 0.0.8.15 (#239) : plante arrachée (debout, petite) et motte de gazon, dans la paume.
 			"plante":
-				made.mesh = Plants.mesh(clampi(int(spec.get("plante", 0)), 0, 2))
-				size = 0.22 / Plants.SIZES[clampi(int(spec.get("plante", 0)), 0, 2)]
+				made.mesh = Plants.mesh(Plants.kind_of(spec.get("plante", 0)))
+				size = 0.22 / Plants.SIZES[Plants.kind_of(spec.get("plante", 0))]
 				made.scale = Vector3.ONE * size
 			"gazon":
 				made.mesh = GroundItems.turf_mesh()

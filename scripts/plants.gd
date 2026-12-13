@@ -6,9 +6,18 @@ extends RefCounted
 const NETTLE := 0
 const FLAX := 1
 const TALL_GRASS := 2
-const NAMES := ["ortie", "lin", "herbe_longue"]
+# 0.0.9.7 (#328) : la Ronronnelle (génération 35), plante préférée de Brioche : image faite dans Blender
+# (sources_blender/plantes/generer_plantes.py), dessinée en série comme les autres ; son haut frémit comme un ronron
+# (shaders/ronronnelle.gdshader, par la carte graphique).
+const RONRONNELLE := 3
+const NAMES := ["ortie", "lin", "herbe_longue", "ronronnelle"]
 # Taille de l'image (m) : largeur = hauteur (rendu carré de Blender, pied en bas).
-const SIZES := [1.5, 1.0, 1.5]
+const SIZES := [1.5, 1.0, 1.5, 0.8]
+const PURR_SHADER := preload("res://shaders/ronronnelle.gdshader")
+
+# Sorte de plante sûre (0 à la dernière) pour un nombre lu d'une sauvegarde ou d'un objet.
+static func kind_of(value: Variant) -> int:
+	return clampi(int(value), 0, NAMES.size() - 1)
 const VIEW_END := 45.0
 const CUT_HEIGHT := 0.2
 const FOLDER := "res://assets/plants/"
@@ -16,7 +25,14 @@ const TINT := Color(1.08, 1.12, 0.85)
 static var _meshes: Dictionary = {}
 static var _materials: Dictionary = {}
 
-static func material(name: String) -> StandardMaterial3D:
+static func material(name: String) -> Material:
+	if not _materials.has(name) and name == NAMES[RONRONNELLE]:
+		var purr := ShaderMaterial.new()
+		purr.shader = PURR_SHADER
+		purr.set_shader_parameter("picture", load(FOLDER + name + ".png"))
+		var shade := 0.8 if RenderingServer.get_current_rendering_method() == "gl_compatibility" else 1.0
+		purr.set_shader_parameter("tint", Vector3(TINT.r, TINT.g, TINT.b) * shade)
+		_materials[name] = purr
 	if not _materials.has(name):
 		var made := StandardMaterial3D.new()
 		made.albedo_texture = load(FOLDER + name + ".png")
