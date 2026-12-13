@@ -141,6 +141,11 @@ func _run() -> void:
 	world.add_block(Vector3i(40, 0, 40), 2)
 	player.set_physics_process(true)
 	await frames(60)
+	# 0.0.9.21 : sur une machine lente (GitHub), le sol peut être prêt plus tard : attendre d'être posé (5 s au plus).
+	for wait in range(240):
+		if player.is_on_floor():
+			break
+		await frames(1)
 	player.set_physics_process(false)
 	player.actions.cancel()
 	player.step_movement(1.0 / 60.0, Vector2.ZERO, false)

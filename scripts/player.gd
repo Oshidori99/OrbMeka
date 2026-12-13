@@ -820,7 +820,7 @@ func _update_rigs(delta: float) -> void:
 	# 0.0.9.20 (#327, P2) : à l'arrêt et au calme (seule la respiration bouge) : une mise à jour sur deux, avec le temps des
 	# deux pas (le même mouvement, deux fois moins de calcul pour les deux squelettes).
 	_rig_wait += delta
-	if speed < 0.05 and not _rig_skipped and (body_rig == null or body_rig.quiet()) and (shadow_rig == null or shadow_rig.quiet()) and not (is_instance_valid(hand_view) and hand_view.eating):
+	if speed < 0.05 and not _rig_skipped and (body_rig == null or body_rig.quiet()) and (shadow_rig == null or shadow_rig.quiet()) and not (is_instance_valid(hand_view) and (hand_view.eating or hand_view.clock.active())):
 		_rig_skipped = true
 		return
 	_rig_skipped = false

@@ -176,6 +176,8 @@ func _is_stopping() -> bool:
 func _run(terrain_seed: int, flat_spots: Array, options: Dictionary) -> void:
 	var terrain := SmoothTerrain.new()
 	terrain.setup(terrain_seed, flat_spots, options, false)
+	# 0.0.9.21 (#327, D2) : le plan de la graine, s'il est déjà gardé (sinon préparée ici, comme avant).
+	terrain.read_plan()
 	# Préparation par tranches : un monde fermé tout de suite n'attend pas toute la préparation.
 	while not terrain.prepare_step(PREPARE_SLICE_USEC):
 		if _is_stopping():

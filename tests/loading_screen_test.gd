@@ -65,6 +65,18 @@ func _run() -> void:
 	var whole = load("res://scripts/smooth_terrain.gd").new()
 	whole.setup(int(item.seed), app.active_world.flat_spots(), Generation.defaults())
 	check(str(app.active_world.terrain.rivers()) == str(whole.rivers()) and app.active_world.terrain.height_at(37.5, -120.0) == whole.height_at(37.5, -120.0), "the same world as opened at once (rivers, heights)")
+	# 0.0.9.21 (#327) : familles d'animaux tirées pendant le chargement : les mêmes que tirées d'un coup avec la graine.
+	var Species = load("res://scripts/animal_species.gd")
+	var same_families: bool = app.active_world.animals != null and not app.active_world.animals.families.is_empty()
+	var compared := 0
+	for species: String in app.active_world.animal_versions:
+		var fresh: Array = Species.families(whole, int(item.seed), species, int(app.active_world.animal_versions[species]))
+		var kept: Array = app.active_world.animals.by_species.get(species, [])
+		same_families = same_families and fresh.size() == kept.size()
+		for index in range(mini(fresh.size(), kept.size())):
+			same_families = same_families and kept[index].home == fresh[index].home and kept[index].seed == int(fresh[index].seed) and kept[index].count == int(fresh[index].count)
+			compared += 1
+	check(same_families and compared > 10 and app.active_world.prepared_families.is_empty() and app._families_ready.is_empty(), "0.0.9.21: animal families drawn during the loading screen are the same as drawn at once (%d compared)" % compared)
 	app.return_to_worlds()
 	print("RESULT: %d loading checks, %d failures" % [checks, failures])
 	quit(0 if failures == 0 else 1)

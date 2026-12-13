@@ -78,6 +78,7 @@ Suivi du travail : GitHub Project https://github.com/users/Oshidori99/projects/1
   - mondes en sécurité (scripts/world_shelves.gd) : mondes-securises.json + mondes-securises/, mondes-versions.json
     + mondes-versions/ (jamais lus par les anciennes versions) ; sous-dossiers et exceptions dans mondes-dossiers.json ;
   - launcher : launcher/.
+  - cache : cache/graines/ (0.0.9.21, plan de la graine, au plus 4 fichiers, effaçable : jamais une donnée du monde).
 
 ## Le monde aujourd'hui
 - Terrain lisse sculptable (scripts/smooth_terrain.gd) : zones de 8 × 8 × 8 m (scripts/world_zones.gd) ; chaque bloc de 1 m est
@@ -169,19 +170,15 @@ L'utilisateur peut lancer Claude Code dans le cloud depuis son téléphone, sur 
   rattraper ce qui est noté « À faire sur PC », puis supprimer la note.
 
 ## À faire
-- **Optimisation** : chantier fini (0.0.8.90 à 0.0.8.99). Pour la passe de fin de 0.0.9 : outil `.\tools\mesurer.ps1`
-  (`-Carte 1` = Radeon 610M, le « PC bon marché » ; résultats dans docs/mesures/) et tableau docs/idees/optimisation.md
-  (idées restantes et non retenues comprises).
-- **0.0.9 — Animaux** : 0.0.9.18 publiée (0.0.9.14 Créatif comme la Survie et Brioche, 0.0.9.15 #353, 0.0.9.16 #352,
-  0.0.9.17 et 0.0.9.18 #355 queue de Brioche ; tous les tests GitHub verts). Plan de fin de série confirmé le 13.12,
-  **effort élevé, Opus, un seul chat** : 0.0.9.19 = #351 (écureuils qui grimpent et qu'on croise, pics et leur loge,
-  oiseaux et grillons qu'on entend, animal qui traverse la terre), #354 (fiche d'un animal, O + A), #360 (Créatif :
-  onglet Animaux comme des objets, onglet Plantes en fleur de lin), #361 (loupe « Trouver » : texte en bas, O + D pour
-  arrêter), fermer #324 ; 0.0.9.20 = #327 1re partie (mesures avec les animaux, alléger les animaux, D1, S5, S8, P2, F7,
-  D3 image figée de l'accueil en Performance et Web seulement) ; 0.0.9.21 [tests] = #327 2e partie (D2, F3, F9, F4, S7,
-  F6, F8), puis fermer la milestone. S9 (creuser plus vite) : en 0.1.5. #336 (détecteur gratuit les premiers jours) :
-  plus tard. Plan et décisions dans docs/idees/0.0.9-animaux.md (versions, réglages, combat, nombre d'animaux,
-  Brioche, modèles Blender, points ouverts) ; issues de la milestone, commentaires du 12.12 ; ne pas coder avant « vas-y ».
+- **Optimisation** : chantiers finis (0.0.8.90 à 0.0.8.99, puis 0.0.9.20 et 0.0.9.21 avec les animaux). Outil
+  `.\tools\mesurer.ps1` (`-Carte 1` = Radeon 610M, le « PC bon marché » ; résultats dans docs/mesures/ ; il note les
+  images gelées et les shaders préparés, « gel_N ») et tableau docs/idees/optimisation.md (idées restantes et non
+  retenues comprises ; S9 en 0.1.5).
+- **0.0.9 — Animaux** : série finie, 0.0.9.21 publiée (13.12). Notées pour plus tard : #364 (caresses animées, effort
+  extra ou max), #366 (barre « Amour » et petits), #367 (mieux voir Brioche de près), #368 (vraie couronne en or :
+  **rappeler à l'utilisateur de régler Opus max** ; mère de Brioche « Mère Neko-chan », déesse, qui se passe la couronne
+  avec lui ; l'utilisateur la voulait encore dans la 0.0.9 : lui demander s'il veut une 0.0.9.22 pour elle), #336
+  (détecteur gratuit les premiers jours), #359 (terrain). Milestone 0.1.4 au-delà de 12 issues (14) : à couper.
 - **0.1.1 — Paramètres 3** : plan validé dans docs/idees/0.1.1-aide-et-info.md, issues #285 à #289 ; ne pas coder avant « vas-y ».
 
 ## Nouvelle version

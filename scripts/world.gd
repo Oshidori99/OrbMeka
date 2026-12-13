@@ -966,6 +966,8 @@ func _create_ground() -> void:
 # 0.0.7.23 : écran de chargement (app.gd) : la graine du monde (montagnes, lacs, rivières, crevasses, grottes : 1 à 2 s sur
 # PC, bien plus sur le Web) préparée en petites étapes avant d'ouvrir le monde, la barre de progression avance.
 var prepared_terrain: SmoothTerrain = null
+# 0.0.9.21 (#327) : familles d'animaux tirées pendant l'écran de chargement (app.gd), avec cette graine ; sinon tirées ici.
+var prepared_families: Dictionary = {}
 
 static func flat_spots() -> Array:
 	return [[Vector2(0.5, 0.5), 9.0], [SAND_CENTER, SAND_RADIUS + 2.0]]
@@ -1194,9 +1196,11 @@ func _hide_column(column: Vector2i) -> void:
 	if worker_columns.has(column) and terrain_workers != null:
 		terrain_workers.cancel_column(column)
 	worker_columns.erase(column)
-	for zone: Vector3i in worker_surfaces.keys():
-		if zone.x == column.x and zone.z == column.y:
-			worker_surfaces.erase(zone)
+	# 0.0.9.21 (#327, F6) : les surfaces reçues des fils retrouvées par colonne (avant : toutes parcourues pour chaque
+	# colonne cachée) ; les calculs commencés sont peu nombreux (un ou deux).
+	for zone: Vector3i in worker_surface_zones.get(column, []):
+		worker_surfaces.erase(zone)
+	worker_surface_zones.erase(column)
 	for zone: Vector3i in surface_jobs.keys():
 		if zone.x == column.x and zone.z == column.y:
 			surface_jobs.erase(zone)
@@ -1443,6 +1447,8 @@ var worker_columns: Dictionary = {}
 # Colonne dont les hauteurs viennent d'un fil de calcul (ses surfaces dans worker_surfaces), jusqu'à ce qu'elle soit finie.
 var worker_done: Dictionary = {}
 var worker_surfaces: Dictionary = {}
+# 0.0.9.21 (#327, F6) : zones de worker_surfaces par colonne.
+var worker_surface_zones: Dictionary = {}
 # Carré du lointain envoyé (clé de far_surveys) → résultat attendu.
 var worker_far: Dictionary = {}
 # Zones montées avec une surface d'un fil de calcul (mesures, tests).
@@ -1534,6 +1540,8 @@ func _collect_worker_results() -> void:
 		var surfaces: Dictionary = result.surfaces
 		for zone: Vector3i in surfaces:
 			worker_surfaces[zone] = surfaces[zone]
+		var indexed: Array = worker_surface_zones.get_or_add(column, [])
+		indexed.append_array(surfaces.keys())
 
 # Surface d'une zone reçue d'un fil de calcul (et toujours valable : rien changé autour depuis), sinon [] ; retirée.
 func _take_worker_surface(zone: Vector3i) -> Array:
@@ -9118,7 +9126,8 @@ func _create_animals() -> void:
 	if not relief or terrain == null or generation_options.is_empty():
 		return
 	animals = Animals.new()
-	animals.setup(self, terrain, terrain_seed, animal_versions, is_compat())
+	animals.setup(self, terrain, terrain_seed, animal_versions, is_compat(), true, prepared_families)
+	prepared_families = {}
 	animals.ate.connect(_on_animal_ate)
 	animals.attacked.connect(_on_animal_attacked)
 	animals.defeated.connect(_on_animal_defeated)
@@ -10103,6 +10112,9 @@ func _process_measured(delta: float) -> void:
 	var wood_hint := ground_wood_hint(hit)
 	hint.text = notice if notice_time > 0.0 else (wood_hint if captured else "")
 	at = _perf_next("indice_bois", at)
+	# 0.0.9.21 : la barre « Trouver » (0.0.9.19, #361) aussi.
+	_update_find_bar()
+	at = _perf_next("trouver", at)
 	_update_coordinates()
 	_perf("coordonnees", at)
 
@@ -10632,15 +10644,20 @@ const BRANCH_COLLISION_TOP := 2.2
 const BRANCH_COLLISION_RADIUS := 0.05
 const STEM_COLLISION_LENGTH := 2.5
 
-func _add_stem_collisions(tree: Node3D) -> void:
-	var model: Node3D = tree.get_node_or_null("Modele")
-	if model == null:
-		return
-	var pieces: Array = TreeParts.skeleton(int(tree.get_meta("kind")), int(tree.get_meta("size")), int(tree.get_meta("form"))).pieces.duplicate()
+# 0.0.9.21 (#327, F9) : tiges et formes de collision gardées par modèle (espèce, taille, forme) et partagées par tous
+# les arbres pareils (avant : squelette copié et trié, une forme neuve par tige pour chaque arbre). Personne ne change
+# ces formes : un arbre coupé ou couché en reçoit de neuves (_tree_collision).
+static var _stem_models: Dictionary = {}
+
+static func _stem_model(kind: int, size: int, form: int) -> Array:
+	var key := Vector3i(kind, size, form)
+	if _stem_models.has(key):
+		return _stem_models[key]
+	var pieces: Array = TreeParts.skeleton(kind, size, form).pieces.duplicate()
 	pieces.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return (a.root and a.tip.y > 0.5) and not (b.root and b.tip.y > 0.5))
-	var added := 0
+	var stems := []
 	for piece: Dictionary in pieces:
-		if added >= STEM_COLLISIONS_MAX:
+		if stems.size() >= STEM_COLLISIONS_MAX:
 			break
 		var radius: float = maxf(piece.profile[0], piece.profile[1])
 		var stem: bool = piece.root and piece.tip.y > 0.5
@@ -10652,13 +10669,21 @@ func _add_stem_collisions(tree: Node3D) -> void:
 		var shape := CylinderShape3D.new()
 		shape.radius = maxf(radius, 0.03)
 		shape.height = length
+		var basis := Basis(Quaternion(Vector3.UP, direction.normalized())) if absf(direction.normalized().dot(Vector3.UP)) < 0.9999 else Basis.IDENTITY
+		stems.append([shape, Transform3D(basis, piece.start + direction * length * 0.5)])
+	_stem_models[key] = stems
+	return stems
+
+func _add_stem_collisions(tree: Node3D) -> void:
+	var model: Node3D = tree.get_node_or_null("Modele")
+	if model == null:
+		return
+	for stem: Array in _stem_model(int(tree.get_meta("kind")), int(tree.get_meta("size")), int(tree.get_meta("form"))):
 		var collision := CollisionShape3D.new()
 		collision.name = "Tige"
-		collision.shape = shape
-		var basis := Basis(Quaternion(Vector3.UP, direction.normalized())) if absf(direction.normalized().dot(Vector3.UP)) < 0.9999 else Basis.IDENTITY
-		collision.transform = model.transform * Transform3D(basis, piece.start + direction * length * 0.5)
+		collision.shape = stem[0]
+		collision.transform = model.transform * stem[1]
 		tree.add_child(collision)
-		added += 1
 # 0.0.7.21 : arbres intacts dessinés en série, par colonne et par modèle (espèce, taille, forme) : un dessin par modèle
 # au lieu d'un par arbre (en forêt : bien moins de dessins par image, surtout sur le Web). Colonne → ses nœuds.
 var column_series: Dictionary = {}
@@ -10809,6 +10834,8 @@ func _show_column_pebbles(column: Vector2i) -> void:
 		_build_pebble_bodies(column)
 
 # Petites collisions rondes des cailloux d'une colonne (pour la pioche ; les deux plus gros arrêtent le joueur).
+static var _pebble_spheres: Dictionary = {}
+
 func _build_pebble_bodies(column: Vector2i) -> void:
 	if column_pebbles.has(column) or not pebble_bodies.has(column):
 		return
@@ -10827,8 +10854,13 @@ func _build_pebble_bodies(column: Vector2i) -> void:
 		body.collision_layer = 3 if size >= 6 else 2
 		body.collision_mask = 0
 		var collision := CollisionShape3D.new()
-		var sphere := SphereShape3D.new()
-		sphere.radius = maxf(float(spec[3]) * 0.42, 0.04)
+		# 0.0.9.21 (#327, S7) : une boule par rayon, partagée (les tailles des cailloux sont peu nombreuses).
+		var radius := maxf(float(spec[3]) * 0.42, 0.04)
+		var sphere: SphereShape3D = _pebble_spheres.get(radius)
+		if sphere == null:
+			sphere = SphereShape3D.new()
+			sphere.radius = radius
+			_pebble_spheres[radius] = sphere
 		collision.shape = sphere
 		body.add_child(collision)
 		body.position = spec[4]
@@ -11321,12 +11353,18 @@ func _update_far(center: Vector2i, area: Rect2) -> void:
 				far_tiles.erase(tile)
 			far_cells.erase(tile)
 	far_queue = far_queue.filter(func(tile: Vector2i): return wanted.has(tile))
+	# 0.0.9.21 (#327, F8) : les carrés déjà en file retrouvés dans un dictionnaire (avant : toute la file parcourue pour
+	# chacun des 169 × 169 carrés voulus).
+	var queued := {}
+	for tile: Vector2i in far_queue:
+		queued[tile] = true
 	for tile: Vector2i in wanted:
 		# Nouveau carré ou finesse changée (2 m près du joueur, 4 m, puis 8 m au loin) : à refaire (0.0.5.25 : sinon,
 		# rien à faire ; le trou suit les colonnes affichées, _far_follow_column).
 		var changed: bool = far_cells.has(tile) and far_cells[tile] != _far_cell(tile)
-		if (not far_cells.has(tile) or changed) and not tile in far_queue:
+		if (not far_cells.has(tile) or changed) and not queued.has(tile):
 			far_queue.append(tile)
+			queued[tile] = true
 	var center_tile := FarTerrain.tile_of(center)
 	far_queue.sort_custom(func(a: Vector2i, b: Vector2i): return maxi(absi(a.x - center_tile.x), absi(a.y - center_tile.y)) < maxi(absi(b.x - center_tile.x), absi(b.y - center_tile.y)))
 
@@ -11461,6 +11499,7 @@ func _rock_drop(x: float, z: float, size: int) -> float:
 # c'est demandé (les collisions refaites ne se voient qu'une image plus tard).
 var object_settle: Dictionary = {}
 const SETTLE_WAIT_FRAMES := 2
+const SETTLE_BUDGET_USEC := 1500
 
 # Le terrain vient de changer en ces points : cailloux replacés (calcul), rochers descendus, objets à reposer.
 func _objects_follow(points: Array) -> void:
@@ -11540,6 +11579,7 @@ func _settle_objects() -> void:
 	if object_settle.is_empty():
 		return
 	var frame := Engine.get_physics_frames()
+	var started := Time.get_ticks_usec()
 	for column: Vector2i in object_settle.keys():
 		if frame < int(object_settle[column]) + SETTLE_WAIT_FRAMES:
 			continue
@@ -11547,6 +11587,10 @@ func _settle_objects() -> void:
 		_snap_pebbles(column)
 		_rest_items_again(column)
 		_rest_trees_again(column)
+		# 0.0.9.21 (#327, S7) : SETTLE_BUDGET_USEC par image (au moins une colonne) : avant, toutes les colonnes d'un
+		# changement de colonne d'un coup.
+		if Time.get_ticks_usec() - started > SETTLE_BUDGET_USEC:
+			return
 
 # Sol dessiné (collision du terrain seulement) sous un point, entre « above » au-dessus et « below » au-dessous d'une
 # hauteur attendue ; NAN sans mesure.
@@ -11607,7 +11651,8 @@ func _rest_trees_again(column: Vector2i) -> void:
 	var center := Vector2((column.x + 0.5) * SmoothTerrain.ZONE_SIZE, (column.y + 0.5) * SmoothTerrain.ZONE_SIZE)
 	for node: Node in get_tree().get_nodes_in_group("trees"):
 		var tree := node as Node3D
-		if tree == null or tree.get_node_or_null("Modele") == null or tree.has_meta("falling") or not _tree_is_lying(tree):
+		# 0.0.9.21 (#327, S7) : debout (presque tous) : écarté d'abord, sans chercher son modèle.
+		if tree == null or not _tree_is_lying(tree) or tree.get_node_or_null("Modele") == null or tree.has_meta("falling"):
 			continue
 		# Le long de l'arbre couché (du pied vers la cime) : touche-t-il cette colonne ?
 		var foot := Vector2(tree.global_position.x, tree.global_position.z)

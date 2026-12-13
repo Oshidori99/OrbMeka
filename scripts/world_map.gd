@@ -145,11 +145,11 @@ func _finish_tile(tile: Vector2i) -> void:
 			if pixel.x >= 0 and pixel.y >= 0 and pixel.x < pixels and pixel.y < pixels:
 				full.set_pixelv(pixel, color)
 	# Les arbres de ses zones : un point vert (ceux qu'on a coupés : non).
-	if terrain.has_method("trees_in_zone"):
+	if terrain.has_method("trees_seen"):
 		var zones := int(TILE / 8.0)
 		for dx in range(zones):
 			for dz in range(zones):
-				for tree: Dictionary in terrain.trees_in_zone(Vector2i(tile.x * zones + dx, tile.y * zones + dz)):
+				for tree: Dictionary in terrain.trees_seen(Vector2i(tile.x * zones + dx, tile.y * zones + dz)):
 					if cut_trees.has(str(tree.get("id", ""))):
 						continue
 					var at := Vector2i(roundi((float(tree.x) + half_meters) / METERS_PER_PIXEL), roundi((float(tree.z) + half_meters) / METERS_PER_PIXEL))

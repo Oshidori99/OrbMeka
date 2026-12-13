@@ -411,7 +411,7 @@ var _rays := true
 
 # world_node : le monde (peut manquer dans un test : alors ni rayons ni eau qui coule) ; land : le terrain de la
 # graine ; apparition : versions d'apparition du monde (monde.json), déjà complétées.
-func setup(world_node: Node3D, land: SmoothTerrain, seed_value: int, apparition: Dictionary, web: bool, with_view := true) -> void:
+func setup(world_node: Node3D, land: SmoothTerrain, seed_value: int, apparition: Dictionary, web: bool, with_view := true, drawn: Dictionary = {}) -> void:
 	var started := Time.get_ticks_usec()
 	name = "Animaux"
 	world = world_node
@@ -432,7 +432,9 @@ func setup(world_node: Node3D, land: SmoothTerrain, seed_value: int, apparition:
 		if not Species.SPECIES.has(species):
 			continue
 		var list: Array[Family] = []
-		for entry: Dictionary in Species.families(terrain, world_seed, species, int(versions[species])):
+		# 0.0.9.21 : familles déjà tirées pendant l'écran de chargement (drawn), sinon maintenant.
+		var entries: Array = drawn[species] if drawn.has(species) else Species.families(terrain, world_seed, species, int(versions[species]))
+		for entry: Dictionary in entries:
 			var family := Family.new()
 			family.id = int(entry.id)
 			family.species = species
@@ -1243,6 +1245,9 @@ func _arrive(animal: Animal, family: Family) -> void:
 			var foot := animal.trunk + side * (_trunk_radius(animal.tree) + 0.08)
 			animal.position.x = foot.x
 			animal.position.z = foot.y
+			# 0.0.9.21 : posé au sol du pied du tronc (sur une pente, la hauteur d'avant le bond le faisait redescendre jusqu'à
+			# 21 cm au-dessus du sol, tests GitHub).
+			animal.position.y = _floor(foot.x, foot.y)
 			animal.climb_base = animal.position.y
 			animal.heading = atan2(animal.trunk.x - animal.position.x, animal.trunk.y - animal.position.z)
 			animal.time_left = 30.0

@@ -23,7 +23,8 @@ func _run() -> void:
 	check(load("res://scripts/user_settings.gd").default_of("far_extra", true) == 7.0 and load("res://scripts/user_settings.gd").default_of("view_distance", true) == 5.0 and load("res://scripts/user_settings.gd").default_of("far_extra", false) == 16.0, "web: shorter distances by default")
 	check(not WorldRules.is_compat() or RenderingServer.get_current_rendering_method() == "gl_compatibility", "compatibility renderer detected by its name")
 	var showcase := FileAccess.get_file_as_string("res://scripts/menu_showcase.gd")
-	check(showcase.contains("WorldRules.apply_compat_light(environment, sun)"), "home showcase uses the same correction")
+	# 0.0.9.20 (D1) : la vitrine prend la correction dans world_basics.gd (sans lire tout le code du monde).
+	check(showcase.contains("WorldBasics.apply_compat_light(environment, sun)"), "home showcase uses the same correction")
 	# Souris.
 	var world: Node3D = load("res://scenes/world.tscn").instantiate()
 	root.add_child(world)

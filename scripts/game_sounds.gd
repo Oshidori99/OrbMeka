@@ -262,11 +262,37 @@ static func prepare() -> void:
 static func _prepare_all() -> void:
 	# Sans lire _streams (tenu par le jeu) : un son déjà fait est fabriqué une 2e fois pour rien, sans effet.
 	for sound: String in MADE:
+		if _prepare_stopping():
+			return
 		if not from_files(sound):
 			_prepare_one(sound)
 	for sound: String in MADE_LOOPS:
+		if _prepare_stopping():
+			return
 		if not ResourceLoader.exists(FOLDER + sound + ".ogg"):
 			_prepare_one("@" + sound)
+
+# 0.0.9.21 : un monde fermé tout de suite après l'ouverture n'attend plus la préparation de tous les sons (0,7 s) :
+# elle s'arrête au son en cours ; le monde suivant refait ce qui manque.
+static var _prepare_stop := false
+
+static func _prepare_stopping() -> bool:
+	_prepare_lock.lock()
+	var stopping := _prepare_stop
+	_prepare_lock.unlock()
+	return stopping
+
+static func stop_preparing() -> void:
+	if _prepare_task < 0:
+		return
+	_prepare_lock.lock()
+	_prepare_stop = true
+	_prepare_lock.unlock()
+	WorkerThreadPool.wait_for_task_completion(_prepare_task)
+	_prepare_task = -1
+	_prepare_lock.lock()
+	_prepare_stop = false
+	_prepare_lock.unlock()
 
 static func _prepare_one(name: String) -> void:
 	if name.contains("|"):
@@ -606,7 +632,7 @@ func play_ui(sound: String, volume_db: float = 0.0) -> void:
 	voice.play()
 
 func _exit_tree() -> void:
-	wait_prepared()
+	stop_preparing()
 
 func _ready() -> void:
 	name = "Sons"
