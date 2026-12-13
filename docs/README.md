@@ -1,6 +1,15 @@
-# OrbMeka™ — prototype 0.0.9.6.2
+# OrbMeka™ — prototype 0.0.9.6.3
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
+
+## 0.0.9.6.3 — Premier jour plus long
+Publiée. Demande de l'utilisateur (avoir le temps de tout faire le premier jour).
+- Un nouveau monde commence à **6 h 30** (avant 8 h), au lever du soleil.
+- **Premier jour seulement** : la nuit commence à tomber à **minuit** (coucher 0 h 45, nuit noire vers 1 h 30), puis lever
+  normal à 6 h 30 ; les jours suivants, comme d'habitude (21 h 15). Lumière, ciel, lune, musique et animaux suivent.
+  Les mondes déjà commencés ne changent pas (« premier_jour_long » dans joueur.json). Après une mort, l'heure ne change pas.
+- Tests réussis en local : jour_nuit (5 nouvelles vérifications), musique, animaux, feu, combat, prototype ; juridiques.
+- À tester : nouveau monde : horloge à 06h30 ; vers 23 h encore grand jour ; nuit vers 1 h ; jour 2 : nuit vers 21 h 15.
 
 ## 0.0.9.6.2 — Contrôles : prévenir avant de retirer une touche
 Publiée. Demande de l'utilisateur (des actions « perdaient » leur touche sans qu'on le voie).
