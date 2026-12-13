@@ -29,7 +29,9 @@ const DEATH_ITEMS := {DEATH_DROP: "Tombent sur place", DEATH_KEEP: "Gardés"}
 const TIME_OPTIONS := {"day_cycle": {"label": "Jour et nuit", "options": {"cycle": "Jour et nuit", "day": "Toujours le jour"}, "default": "cycle"},
 	"day_length": {"label": "Durée d'une journée", "options": {"12": "12 min", "24": "24 min", "48": "48 min"}, "default": "24"},
 	"moon_cycle": {"label": "Pleine lune", "options": {"28": "Tous les 28 jours", "8": "Tous les 8 jours"}, "default": "28"},
-	"catch_up": {"label": "Rattraper le temps", "options": {"yes": "Oui", "no": "Non"}, "default": "yes"}}
+	"catch_up": {"label": "Rattraper le temps", "options": {"yes": "Oui", "no": "Non"}, "default": "yes"},
+	# 0.0.9.12 (#333, décisions de l'utilisateur du 12.12) : difficulté du monde (Moyen par défaut ; world.gd).
+	"difficulty": {"label": "Difficulté", "options": {"celeste": "Céleste", "paix": "Paix", "facile": "Facile", "moyen": "Moyen", "difficile": "Difficile"}, "default": "moyen"}}
 var worlds: Array[Dictionary] = []
 var last_error := ""
 var load_error := ""

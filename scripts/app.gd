@@ -445,6 +445,24 @@ Nom, graine, mode, constructions et position sauvegardés." % Catalog.MAX_NAME_L
 		catch_button.button_group = catch_group
 		_min_size(catch_button, Vector2(52, 0))
 		create_catch_up_buttons[choice] = catch_button
+	# 0.0.9.12 (#333) : difficulté (Moyen par défaut), modifiable ensuite dans les réglages du monde.
+	var level_row := HBoxContainer.new()
+	_sep(level_row, 6)
+	form.add_child(level_row)
+	var level_label := _text_label()
+	level_label.text = Catalog.TIME_OPTIONS.difficulty.label
+	level_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	level_label.tooltip_text = DIFFICULTY_TIP
+	level_label.mouse_filter = Control.MOUSE_FILTER_PASS
+	level_row.add_child(level_label)
+	var level_group := ButtonGroup.new()
+	for choice in Catalog.TIME_OPTIONS.difficulty.options:
+		var level_button := _button(Catalog.TIME_OPTIONS.difficulty.options[choice], level_row, func(): set_create_difficulty(choice))
+		level_button.theme_type_variation = "OrbTab"
+		level_button.toggle_mode = true
+		level_button.button_group = level_group
+		level_button.tooltip_text = DIFFICULTY_TIPS.get(choice, "")
+		create_difficulty_buttons[choice] = level_button
 	# Deux boutons exclusifs : Par défaut à gauche, Mode développeur à droite.
 	var mode_row := HBoxContainer.new()
 	_sep(mode_row, 10)
@@ -709,6 +727,7 @@ func show_page(next_page: String) -> void:
 			set_create_game_mode(Catalog.GAME_SURVIVAL)
 			set_create_death_items(settings.values.get("death_items", Catalog.DEATH_DROP))
 			set_create_catch_up(Catalog.TIME_OPTIONS.catch_up.default)
+			set_create_difficulty(Catalog.TIME_OPTIONS.difficulty.default)
 		name_field.placeholder_text = catalog.next_auto_name() + " (nom automatique)"
 		form_error.text = ""
 		custom_status.text = "Génération standard" if custom_generation.is_empty() else "Génération personnalisée enregistrée pour ce monde"
@@ -905,6 +924,21 @@ func set_create_death_items(choice: String) -> void:
 	for each in create_death_buttons:
 		create_death_buttons[each].set_pressed_no_signal(each == create_death_items)
 
+# 0.0.9.12 (#333) : ce que fait chaque difficulté (bulle d'aide).
+const DIFFICULTY_TIP := "Céleste et Paix : personne ne vous attaque. Facile, Moyen, Difficile : dégâts reçus ×0,5, ×1, ×1,5."
+const DIFFICULTY_TIPS := {"celeste": "Personne ne vous attaque ; un coup sur un céleste devient une caresse ; les célestes vous font toujours confiance.",
+	"paix": "Personne ne vous attaque (vous pouvez toujours attaquer).",
+	"facile": "Dégâts reçus ×0,5 ; 2 animaux mordent en même temps au plus.",
+	"moyen": "Dégâts reçus ×1 ; 3 animaux mordent en même temps au plus.",
+	"difficile": "Dégâts reçus ×1,5 ; 4 animaux mordent en même temps au plus ; l'éclair de Brioche céleste est fatal."}
+var create_difficulty := "moyen"
+var create_difficulty_buttons: Dictionary = {}
+
+func set_create_difficulty(choice: String) -> void:
+	create_difficulty = choice if Catalog.TIME_OPTIONS.difficulty.options.has(choice) else Catalog.TIME_OPTIONS.difficulty.default
+	for each in create_difficulty_buttons:
+		create_difficulty_buttons[each].set_pressed_no_signal(each == create_difficulty)
+
 func set_create_catch_up(choice: String) -> void:
 	create_catch_up = choice if Catalog.TIME_OPTIONS.catch_up.options.has(choice) else Catalog.TIME_OPTIONS.catch_up.default
 	for each in create_catch_up_buttons:
@@ -1084,6 +1118,7 @@ func create_named_world() -> void:
 	catalog.set_death_items(item.id, create_death_items)
 	# 0.0.9.2 (#159) : rattraper le temps, comme choisi (Oui par défaut).
 	catalog.set_time_option(item.id, "catch_up", create_catch_up)
+	catalog.set_time_option(item.id, "difficulty", create_difficulty)
 	# 0.0.8.101 : ses attributs (toujours enregistrés, même au défaut) ; 0.0.8.102 : partis des Paramètres de base.
 	catalog.set_attributes(item.id, create_world_attributes())
 	if not folder.is_empty() and shelves_on():
@@ -1164,6 +1199,8 @@ func open_world(id: String, prepared: RefCounted = null, behind_loading := false
 	active_world.set_world_time_options(item.get("day_cycle", "cycle"), int(item.get("day_length", "24")), int(item.get("moon_cycle", "28")))
 	# 0.0.9.2 (#159) : rattraper le temps passé loin d'un endroit (Oui par défaut).
 	active_world.set_world_catch_up(item.get("catch_up", "yes") == "yes")
+	# 0.0.9.12 (#333) : difficulté du monde (Moyen par défaut, et pour les mondes d'avant).
+	active_world.set_world_difficulty(str(item.get("difficulty", "moyen")))
 	# 0.0.9.2 (#324) : version d'apparition de chaque espèce d'animal : notée une fois pour toutes dans le monde (un monde
 	# d'avant 0.0.9.2, ou d'avant une espèce : la version actuelle, à sa première ouverture).
 	var animal_versions: Dictionary = Catalog.AnimalSpecies.complete(item.get("animals", {}))

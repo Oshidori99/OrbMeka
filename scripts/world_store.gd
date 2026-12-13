@@ -66,6 +66,8 @@ static func base_data(item: Dictionary) -> Dictionary:
 		"jour_et_nuit": item.get("day_cycle", "cycle"), "duree_jour": item.get("day_length", "24"), "cycle_lune": item.get("moon_cycle", "28"),
 		# 0.0.9.2 (#159) : rattraper le temps passé loin d'un endroit : « yes » (par défaut) ou « no ».
 		"rattraper_le_temps": item.get("catch_up", "yes"),
+		# 0.0.9.12 (#333) : difficulté : « celeste », « paix », « facile », « moyen » (par défaut) ou « difficile ».
+		"difficulte": item.get("difficulty", "moyen"),
 		# 0.0.8.101 : attributs du monde (seulement ceux qui ne sont pas au défaut).
 		"attributs": item.get("attributes", {}).duplicate(),
 		# 0.0.9.2 (#324) : version d'apparition de chaque espèce d'animal dans ce monde (scripts/animal_species.gd) :

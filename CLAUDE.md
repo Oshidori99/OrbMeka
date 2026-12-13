@@ -167,9 +167,9 @@ L'utilisateur peut lancer Claude Code dans le cloud depuis son téléphone, sur 
 - **Optimisation** : chantier fini (0.0.8.90 à 0.0.8.99). Pour la passe de fin de 0.0.9 : outil `.\tools\mesurer.ps1`
   (`-Carte 1` = Radeon 610M, le « PC bon marché » ; résultats dans docs/mesures/) et tableau docs/idees/optimisation.md
   (idées restantes et non retenues comprises).
-- **0.0.9 — Animaux** : 0.0.9.11 publiée (#189 pics et écureuils : loges, nids, cachettes) ; plan confirmé le 13.12, effort élevé, Opus,
-  dans un seul chat : 0.0.9.10 (#60 Brioche 2e partie, #329 pelote) et 0.0.9.11 (#189) faites, puis
-  #333 difficulté (0.0.9.12 et suivantes) et #327 optimisation de fin de 0.0.9. #336 (détecteur gratuit les premiers
+- **0.0.9 — Animaux** : 0.0.9.12 publiée (#333 difficulté du monde) ; plan confirmé le 13.12, effort élevé, Opus,
+  dans un seul chat : 0.0.9.10 (#60 Brioche 2e partie, #329 pelote) et 0.0.9.11 (#189), 0.0.9.12 (#333) faites, puis
+  #327 optimisation de fin de 0.0.9. #336 (détecteur gratuit les premiers
   jours) : plus tard.
   Plan et décisions dans docs/idees/0.0.9-animaux.md (versions, réglages, combat, nombre d'animaux,
   Brioche, modèles Blender, points ouverts) ; issues de la milestone, commentaires du 12.12 ; ne pas coder avant « vas-y ».

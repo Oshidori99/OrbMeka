@@ -538,7 +538,7 @@ func _read_observer() -> void:
 		if _exclude.is_empty() and player is CollisionObject3D:
 			_exclude = [(player as CollisionObject3D).get_rid()]
 	# 0.0.9.5 : en Créatif, un animal fâché ne riposte pas.
-	observer_vulnerable = not world.has_method("survival") or world.survival()
+	observer_vulnerable = (not world.has_method("survival") or world.survival()) and not peaceful
 	var inventory: Variant = world.get("inventory")
 	observer_holds = str(inventory.held().get("objet", "")) if inventory is Object and inventory.has_method("held") else ""
 	_space = world.get_world_3d().direct_space_state if _rays and world.is_inside_tree() else null
@@ -900,6 +900,9 @@ func _think(animal: Animal, family: Family, night: bool) -> void:
 		animal.accepted = distance < float(info.calm_at) and accepts(animal, family)
 		_notice(animal, family, distance)
 		var limit: float = float(info.flee_crouched) if observer_quiet else float(info.flee_at)
+		# 0.0.9.12 (#333) : Céleste : les célestes ne fuient jamais le joueur.
+		if trusts_always(family):
+			limit = 0.0
 		if animal.state == Species.SLEEP:
 			limit *= 0.6
 		# 0.0.9.5 : rassuré (il a vu un des siens nourri) : il laisse approcher plus près.
@@ -1367,13 +1370,14 @@ func strike(animal: Animal, family: Family, damage: int, from: Vector3) -> Strin
 		_biters.erase(animal)
 		entry.battus = int(entry.get("battus", 0)) + 1
 		return "abattu"
-	animal.angry = float(family.info.get("anger", 12.0))
+	# 0.0.9.12 (#333) : Paix et Céleste : il ne se fâche pas (personne n'attaque le joueur).
+	animal.angry = 0.0 if peaceful else float(family.info.get("anger", 12.0))
 	animal.bite_wait = 0.5
 	animal.think = 0.0
 	var bites: Array = family.info.get("bites", [99, 99])
 	animal.bites_left = rng.randi_range(int(bites[0]), int(bites[1]))
 	# 0.0.9.6 : un hostile frappé (même en Créatif, où il ne mord pas) : toute sa famille se fâche.
-	if int(family.info.kind) == Species.HOSTILE:
+	if int(family.info.kind) == Species.HOSTILE and not peaceful:
 		_rouse(animal, family, false)
 	knock_back(animal, family, from)
 	return "touche"
@@ -1478,6 +1482,14 @@ func _attack(animal: Animal, family: Family, away: Vector2, distance: float) -> 
 # Mordeurs en ce moment (animal → famille), max_biters au plus (#333 : 2, 3 ou 4 selon la difficulté).
 var _biters: Dictionary = {}
 var max_biters := MAX_BITERS
+# 0.0.9.12 (#333, difficulté du monde, world.gd) : Paix et Céleste : personne n'attaque le joueur (les hostiles ne le
+# voient plus comme une proie, un neutre frappé ne se fâche pas) ; Céleste : en plus, les célestes acceptent toujours le
+# joueur (confiance au plus haut : ni fuite, ni refus de caresse).
+var peaceful := false
+var celestial_mode := false
+
+func trusts_always(family: Family) -> bool:
+	return celestial_mode and int(family.info.kind) == Species.CELESTIAL
 # Un hostile a vu le joueur : sa famille se fâche (son cri : world.gd).
 signal roused(animal: Animal, family: Family)
 
@@ -1930,6 +1942,8 @@ func trust_score(animal: Animal, family: Family, item: String) -> float:
 	return score - animal.grudge
 
 func accepts(animal: Animal, family: Family) -> bool:
+	if trusts_always(family):
+		return true
 	return trust_score(animal, family, observer_holds) >= ACCEPT
 
 # Le joueur près de lui : première rencontre (la première impression compte), « vu », « approché ».
@@ -2223,7 +2237,7 @@ func pet(animal: Animal, family: Family) -> bool:
 	var away := Vector2(animal.position.x - observer.x, animal.position.z - observer.z)
 	animal.met = true
 	dirty = true
-	if trust_score(animal, family, "") < ACCEPT - 0.1:
+	if not trusts_always(family) and trust_score(animal, family, "") < ACCEPT - 0.1:
 		animal.accepted = false
 		_flee(animal, family, away, maxf(away.length(), 0.01))
 		return false
@@ -2837,7 +2851,7 @@ func _pic_step(animal: Animal, family: Family, delta: float, night: bool) -> voi
 			_pic_leave(animal, family, away)
 			return
 		# Le joueur tout près (en Survie comme en Créatif) : il s'envole un peu plus loin (pas endormi dans sa loge).
-		var limit: float = float(family.info.flee_crouched) if observer_quiet else float(family.info.flee_at)
+		var limit: float = 0.0 if trusts_always(family) else (float(family.info.flee_crouched) if observer_quiet else float(family.info.flee_at))
 		if observer_active and animal.distance < limit and absf(animal.position.y - observer.y) < 3.0 and not inside(animal, family):
 			_pic_leave(animal, family, away)
 			return

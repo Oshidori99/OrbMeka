@@ -1,6 +1,23 @@
-# OrbMeka™ — prototype 0.0.9.11
+# OrbMeka™ — prototype 0.0.9.12
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
+
+## 0.0.9.12 — Difficulté du monde
+Publiée. #333 difficulté : Céleste, Paix, Facile, Moyen, Difficile.
+- **Réglage du monde** : choisi à la création (**Moyen** par défaut, mondes d'avant compris), modifiable dans
+  Paramètres → Monde ; gardé avec le monde (monde.json « difficulte »). Bulle d'aide sur chaque bouton.
+- **Facile / Moyen / Difficile** : **tous les dégâts reçus** ×0,5 / ×1 / ×1,5 (chute, arbre, ortie, animaux…) ; animaux
+  qui mordent en même temps : 2 / 3 / 4 ; éclair de Brioche céleste : 50 puis la mort / 70 puis la mort / la mort tout de suite.
+- **Paix** : personne ne vous attaque (les rats démons, piranhas et sphères vous laissent tranquille, un renard frappé ne
+  riposte pas) ; vous pouvez toujours attaquer.
+- **Céleste** : comme Paix, et **un coup sur un céleste devient une caresse** ; les célestes vous font **toujours
+  confiance** (ils ne fuient plus, acceptent toujours la caresse ; cadeau de Brioche une fois par journée de jeu).
+- Choix de Claude, à confirmer : en Paix et Céleste, les dégâts restants (chute, arbre, ortie) sont ×0,5 comme en Facile,
+  et l'éclair de Brioche céleste tombe à côté. Créatif : rien ne change (aucun dégât).
+- Tests réussis : difficulte (20 vérifications : réglage, menus, dégâts, mordeurs, éclair, Paix, Céleste, Créatif) et
+  ceux des animaux, de la vie et des mondes.
+- À tester en jouant : les boutons à la création et dans Paramètres → Monde ; en Paix, la nuit près des rats démons ; en
+  Céleste, frapper Brioche ou un écureuil (caresse) ; en Difficile, une chute (plus de dégâts).
 
 ## 0.0.9.11 — Pics et écureuils qui changent le monde
 Publiée. #189 animaux qui modifient le monde : pics et écureuils.
