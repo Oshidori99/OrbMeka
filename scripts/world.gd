@@ -7369,9 +7369,12 @@ func _on_landed(height: float, water: float) -> void:
 const NETTLE_KNOCK := 0.3
 const TREE_KNOCK := 0.6
 const KNOCK_DROP := 0.8
-func hurt(points: int, cause: String = "", push: Vector3 = Vector3.ZERO) -> int:
+func hurt(points: int, cause: String = "", push: Vector3 = Vector3.ZERO, exact := false) -> int:
 	if not survival() or points <= 0:
 		return 0
+	# 0.0.9.12 (#333) : selon la difficulté du monde (« exact » : déjà décidé, l'éclair de Brioche céleste).
+	if not exact:
+		points = scaled_damage(points)
 	var lost := health.damage(points)
 	if lost > 0:
 		last_hurt_cause = cause
@@ -8850,6 +8853,37 @@ func set_world_catch_up(on: bool) -> void:
 	if animals != null:
 		animals.catch_up = on
 
+# --- 0.0.9.12 (#333, décisions de l'utilisateur du 12.12) : difficulté du monde ---
+# Réglage du monde (création du monde et Paramètres → Monde ; Moyen par défaut ; monde.json « difficulte »).
+# Facile / Moyen / Difficile : tous les dégâts reçus ×0,5 / ×1 / ×1,5 (hurt : chute, arbre, ortie, animaux…) ; animaux
+# qui mordent en même temps 2 / 3 / 4 ; éclair de Brioche céleste 50 puis la mort / 70 puis la mort / la mort tout de suite.
+# Paix : personne n'attaque le joueur (on peut toujours attaquer). Céleste : comme Paix, et un coup sur un céleste devient
+# une caresse ; les célestes acceptent toujours le joueur (cadeaux de Brioche : toujours, une fois par journée de jeu).
+# Paix et Céleste : dégâts ×0,5 (comme Facile) et l'éclair de Brioche céleste tombe à côté (choix de Claude, à confirmer).
+# En Créatif : rien ne change (aucun dégât).
+const DIFFICULTIES := ["celeste", "paix", "facile", "moyen", "difficile"]
+const DIFFICULTY_DAMAGE := {"celeste": 0.5, "paix": 0.5, "facile": 0.5, "moyen": 1.0, "difficile": 1.5}
+const DIFFICULTY_BITERS := {"facile": 2, "moyen": 3, "difficile": 4}
+const DIFFICULTY_BOLT := {"facile": 50, "moyen": 70}
+var difficulty := "moyen"
+
+func set_world_difficulty(level: String) -> void:
+	difficulty = level if level in DIFFICULTIES else "moyen"
+	_apply_difficulty()
+
+func _apply_difficulty() -> void:
+	if animals == null:
+		return
+	animals.peaceful = difficulty == "paix" or difficulty == "celeste"
+	animals.celestial_mode = difficulty == "celeste"
+	animals.max_biters = int(DIFFICULTY_BITERS.get(difficulty, Animals.MAX_BITERS))
+
+# Les dégâts reçus selon la difficulté (au moins 1 point).
+func scaled_damage(points: int) -> int:
+	if points <= 0:
+		return points
+	return maxi(roundi(points * float(DIFFICULTY_DAMAGE.get(difficulty, 1.0))), 1)
+
 func _create_animals() -> void:
 	animal_versions = AnimalSpecies.complete(animal_versions)
 	if not relief or terrain == null or generation_options.is_empty():
@@ -8862,6 +8896,7 @@ func _create_animals() -> void:
 	animals.roused.connect(_on_animal_roused)
 	animals.voiced.connect(_on_animal_voiced)
 	animals.catch_up = catch_up_time
+	_apply_difficulty()
 	add_child(animals)
 	var problem: String = animals.load_from(save_folder)
 	if not problem.is_empty():
@@ -8965,6 +9000,10 @@ func _strike_aimed_animal() -> void:
 
 # Les dégâts arrivent sur l'animal : un son (rien pour un céleste : on ne le frappe pas), son nom et ce qu'il lui reste.
 func hit_animal(animal, family, damage: int, from: Vector3) -> String:
+	# 0.0.9.12 (#333) : Céleste : un coup sur un céleste devient une caresse.
+	if difficulty == "celeste" and int(family.info.kind) == AnimalSpecies.CELESTIAL:
+		caress_animal(animal, family)
+		return "caresse"
 	var result: String = animals.strike(animal, family, damage, from)
 	if result.is_empty() or result == "celeste":
 		return result
@@ -9241,12 +9280,7 @@ func feed_aimed_animal() -> bool:
 	# 0.0.9.10 (#60, 2e partie) : tous les célestes (l'écureuil aussi) ; le son vient du signal « voiced ». Brioche, très
 	# en confiance : un cadeau, une fois par journée de jeu (_try_gift).
 	if not seen.is_empty() and held.is_empty() and bool(seen.family.info.get("pet", false)):
-		if animals.pet(seen.animal, seen.family):
-			if seen.family.species == "brioche":
-				notebook_mark("brioche")
-				_try_gift(seen.animal)
-		else:
-			show_choice("%s ne veut pas de caresse pour l'instant." % str(seen.family.info.name))
+		caress_animal(seen.animal, seen.family)
 		return true
 	# 0.0.9.10 (#329) : la pelote en main, clic droit sur Brioche : il joue (ou s'en va s'il n'en a pas envie).
 	if not seen.is_empty() and held == "pelote" and bool(seen.family.info.get("purrs", false)):
@@ -9260,6 +9294,19 @@ func feed_aimed_animal() -> bool:
 		inventory_unsaved = true
 		# 0.0.9.4 : le grignotement et le petit cri viennent du signal « ate » (_on_animal_ate).
 	return true
+
+# Une caresse (clic droit main vide ; 0.0.9.12, Céleste : aussi un coup) : il l'accepte ou non ; Brioche : la case du
+# carnet et peut-être un cadeau. Un céleste qui ne se caresse pas (le pic, trop haut) : rien.
+func caress_animal(animal, family) -> bool:
+	if not bool(family.info.get("pet", false)):
+		return false
+	if animals.pet(animal, family):
+		if family.species == "brioche":
+			notebook_mark("brioche")
+			_try_gift(animal)
+		return true
+	show_choice("%s ne veut pas de caresse pour l'instant." % str(family.info.name))
+	return false
 
 # --- 0.0.9.10 (#60, 2e partie, décisions de l'utilisateur du 11 au 13.12) : petites tapes, Brioche céleste, cadeaux ---
 # Une petite tape (clic gauche) sur un céleste (l'écureuil, Brioche) : il n'a jamais mal, mais à la 3e tape d'une journée
@@ -9327,7 +9374,12 @@ func _on_celeste_struck() -> void:
 	if not survival():
 		show_choice("L'éclair de Brioche céleste : on ne tape pas les célestes (rien en Créatif).")
 		return
-	hurt(CELESTE_DAMAGE if celeste_bolts == 1 else Health.MAX * 2, "brioche_celeste")
+	# 0.0.9.12 (#333) : Facile 50, Moyen 70 (CELESTE_DAMAGE), puis la mort ; Difficile : la mort tout de suite ; Paix : à côté.
+	if difficulty == "paix" or difficulty == "celeste":
+		show_choice("L'éclair de Brioche céleste tombe à côté de vous : c'est la paix, mais ne tapez plus les célestes !")
+		return
+	var first := int(DIFFICULTY_BOLT.get(difficulty, 0)) if difficulty != "moyen" else CELESTE_DAMAGE
+	hurt(first if celeste_bolts == 1 and first > 0 else Health.MAX * 2, "brioche_celeste", Vector3.ZERO, true)
 	if not death_open:
 		show_choice("L'éclair de Brioche céleste ! La prochaine fois, il sera fatal.")
 
@@ -9343,6 +9395,9 @@ var gift_open := false
 var gift_ui: CanvasLayer
 
 func gift_ready(trust: float) -> bool:
+	# 0.0.9.12 (#333) : Céleste : la confiance de Brioche est toujours au plus haut.
+	if difficulty == "celeste":
+		trust = 1.0
 	return trust >= GIFT_TRUST and game_minutes() - gift_at >= GIFT_EVERY
 
 func _try_gift(animal) -> void:
