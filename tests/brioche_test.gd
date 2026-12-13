@@ -136,6 +136,22 @@ func _run() -> void:
 	check(offered and w.unique_offer.is_empty() and Vector2(arrived.x, arrived.z).distance_to(Vector2(cat.position.x, cat.position.z)) < 3.0, "Brioche already lives here: asked, then a second right click takes us to him")
 	w.animal_brush = ""
 	w.player.position = before_tp
+	# 0.0.9.16 (#352, choix de l'utilisateur) : en Survie, l'objet Brioche dit où il vit et propose d'y aller ; il est utilisé
+	# dès qu'on a vu où il vit ; clic droit encore à temps : on y est (quoi qu'on tienne).
+	w.set_game_mode(Inventory.SURVIVAL)
+	w.inventory.select(Inventory.HANDS[0])
+	w.inventory.put("bar", Inventory.HANDS[0], {})
+	w.inventory.put("bar", Inventory.HANDS[0], {"objet": "animal_brioche", "pile": [{}]})
+	w.animal_brush = "brioche"
+	var families_before: int = manager.families.size()
+	w.place_animal_brush(aim)
+	var told: bool = not w.unique_offer.is_empty() and w.inventory.held().is_empty() and w.notice.contains("%d" % roundi(cat.position.x))
+	w.animal_brush = ""
+	w.place_animal_brush(aim)
+	arrived = w.player.position
+	check(told and manager.families.size() == families_before and w.unique_offer.is_empty() and Vector2(arrived.x, arrived.z).distance_to(Vector2(cat.position.x, cat.position.z)) < 3.0, "Survie: the Brioche item tells where he lives (used once), a second right click takes us to him, no second Brioche")
+	w.set_game_mode(Inventory.CREATIVE)
+	w.player.position = before_tp
 	# Coups : un sursaut, puis il feule ; jamais blessé.
 	cat.grudge = 0.0
 	cat.hits = 0

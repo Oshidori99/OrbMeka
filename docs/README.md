@@ -1,6 +1,21 @@
-# OrbMeka™ — prototype 0.0.9.15
+# OrbMeka™ — prototype 0.0.9.16
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
+
+## 0.0.9.16 — Animaux en objets
+Publiée. #352, demande de l'utilisateur (réponses du 13.12).
+- Les animaux de l'onglet Animaux du Créatif sont de **vrais objets** : ils s'**empilent** (chaque clic sur un portrait en
+  ajoute un : 1, 2, 3…), pèsent **1 kg** chacun (et 1 L), passent en **Survie** comme tout objet.
+- En main, **clic droit sur le sol** : l'animal apparaît ; en Survie, la pile baisse de 1 (en Créatif, elle reste).
+  **Jeté** (J, ou hors de l'inventaire) : il est **lâché vivant** à côté de nous, jamais posé comme un objet ; s'il ne
+  peut pas vivre là (piranha hors de l'eau…), il revient dans l'inventaire.
+- **Brioche** (un seul par monde) : en Survie, son objet **dit où il vit** et propose d'y aller : **clic droit encore
+  dans les 6 s** : on y est ; l'objet est utilisé dès qu'on a vu où il vit. En Créatif, comme avant.
+- Carnet de route (Brioche) : tout cela, en quelques lignes.
+- Tests réussis (PC, sans fenêtre) : animaux, brioche, brioche_celeste, inventory, inventory_more, sac, game_mode,
+  hostiles, carnet, prototype, history_resume.
+- À tester en jouant : prendre 3 écureuils en Créatif, passer en Survie, les poser un par un ; jeter un renard (J) ;
+  l'objet Brioche en Survie (clic droit, puis encore).
 
 ## 0.0.9.15 — Détecteur : trouver l'objet qui manque
 Publiée. #353, demande de l'utilisateur.

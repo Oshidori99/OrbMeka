@@ -907,7 +907,7 @@ func _run() -> void:
 		for index in range(20):
 			if carried.usable(area, index) and not carried.item(area, index).is_empty():
 				kept_items.append(str(carried.item(area, index).objet))
-	check(not kept_items.has("animal_ecureuil") and kept_items.has("noisette"), "0.0.9.4: a squirrel of the Créatif does not go into Survie (%s)" % str(kept_items))
+	check(kept_items.has("animal_ecureuil") and kept_items.has("noisette"), "0.0.9.16 (#352): a squirrel of the Créatif goes into Survie too, like any item (%s)" % str(kept_items))
 	var shy = family.members[1]
 	stage(family, shy, fresh_spots[1])
 	shy.trust = 0.0
@@ -960,6 +960,31 @@ func _run() -> void:
 	w.inventory.select(hand_slot)
 	w._update_animals(DT)
 	check(brush_gone and w.animal_brush == "ecureuil", "another slot of the bar: no squirrel in hand ; back to its slot: in hand again")
+	# 0.0.9.16 (#352, demande de l'utilisateur) : de vrais objets, empilables (1, 2, 3…), 1 kg chacun, utilisés aussi en
+	# Survie : chaque animal posé en enlève un ; jeté (J) : il est lâché vivant à côté de nous.
+	ui.animal_buttons.ecureuil.pressed.emit()
+	check(Inventory.count(w.inventory.held()) == 2 and Inventory.unit_weight(w.inventory.held()) == 1000.0 and not Inventory.one_at_a_time("animal_ecureuil"), "the portrait again: two squirrels in the same slot (1 kg each)")
+	w.set_game_mode(Inventory.SURVIVAL)
+	w.inventory.select(Inventory.HANDS[0])
+	w.inventory.put("bar", Inventory.HANDS[0], {})
+	w.inventory.put("bar", Inventory.HANDS[0], {"objet": "animal_ecureuil", "pile": [{}]})
+	w.inventory.put("bar", Inventory.HANDS[1], {})
+	w.inventory.put("bar", Inventory.HANDS[1], {"objet": "animal_ecureuil", "pile": [{}]})
+	w._update_animals(DT)
+	var survival_families: int = manager.families.size()
+	w.place_animal_brush({"position": ground_point, "normal": Vector3.UP})
+	check(w.animal_brush == "ecureuil" and manager.families.size() == survival_families + 1 and w.inventory.held().is_empty(), "Survie: a squirrel in hand, right click on the ground: it appears, one less in hand")
+	w.inventory.select(Inventory.HANDS[1])
+	w._update_animals(DT)
+	check(w.throw_held(false) and manager.families.size() == survival_families + 2 and w.inventory.held().is_empty() and w.ground.entries.size() == entries_before, "J: the squirrel is let go, alive (never an item on the ground)")
+	for extra in range(2):
+		var last_family = manager.families[manager.families.size() - 1]
+		manager.remove_animal(last_family.members[0], last_family)
+	w.set_game_mode(Inventory.CREATIVE)
+	w.inventory.select(hand_slot)
+	w.inventory.put("bar", hand_slot, {})
+	ui.animal_buttons.ecureuil.pressed.emit()
+	w._update_animals(DT)
 	var placed_animal = placed.members[0]
 	manager.view._choose()
 	manager.remove_animal(placed_animal, placed)
