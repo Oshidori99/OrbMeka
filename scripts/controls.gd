@@ -142,6 +142,11 @@ static func default_for(action: String) -> Dictionary:
 
 # 0.0.9.1 (#332) : la touche Courir et ses réglages de vitesse (↑, ↓, ⌫ + Courir) : Ctrl sur PC, Maj sur le Web.
 const RUN_KEY_ACTIONS := ["sprint", "run_up", "run_down", "run_reset"]
+# 0.0.9.7 : controles.json porte sa version : les anciens défauts (FORMER_DEFAULTS) ne sont convertis qu'une fois.
+const FILE_VERSION_KEY := "version"
+const FILE_VERSION := 2
+# 0.0.9.7 (demande de l'utilisateur) : actions qui peuvent avoir la même touche (choisir l'une ne la retire pas à l'autre).
+const SHARED_KEYS := [["sprint", "pick_up"]]
 
 static func _replace_key(binding: Dictionary, from: int, to: int) -> Dictionary:
 	var result := binding.duplicate(true)
