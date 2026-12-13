@@ -74,6 +74,7 @@ const Species = preload("res://scripts/animal_species.gd")
 const SmoothTerrain = preload("res://scripts/smooth_terrain.gd")
 const DayNight = preload("res://scripts/day_night.gd")
 const AnimalView = preload("res://scripts/animal_view.gd")
+const Trees = preload("res://scripts/trees.gd")
 
 const NEAR := 0
 const FAR := 1
@@ -301,6 +302,14 @@ class Animal:
 	var variant := 0
 	var away := 0.0
 	var played_at := -1000.0
+	# 0.0.9.11 (#189) : le pic : l'arbre où il est accroché (son id ; vide : nulle part, au sol), son vol (départ, arrivée,
+	# avancement de 0 à 1, durée, direction à l'arrivée : face au tronc).
+	var perch_id := ""
+	var fly_from := Vector3.ZERO
+	var fly_to := Vector3.ZERO
+	var fly_t := 0.0
+	var fly_time := 1.0
+	var fly_heading := 0.0
 
 class Family:
 	var id := 0
@@ -324,6 +333,13 @@ class Family:
 	# 0.0.9.5 : membres battus qui reviendront (un par jour de jeu) ; jour du dernier retour.
 	var beaten := 0
 	var return_day := -1
+	# 0.0.9.11 (#189) : arbres de son territoire (relus de temps en temps : arbres coupés) ; travaux : l'arbre de la loge
+	# (pic) ou du nid (écureuil), depuis quand (minutes de jeu ; < 0 : pas commencé), cachettes déjà prises (rang → vrai).
+	var trees: Array = []
+	var trees_at := -1000.0
+	var work_tree := ""
+	var work_from := -1.0e9
+	var caches_taken: Dictionary = {}
 
 var world: Node3D
 var terrain: SmoothTerrain
@@ -585,6 +601,10 @@ func _change_level(family: Family, level: int) -> void:
 	if level != NEAR and before == NEAR:
 		# Plus de simulation proche : plus de marche ni de chute, chacun posé là où il est.
 		for animal: Animal in family.members:
+			# 0.0.9.11 (#189) : un pic en vol se pose tout de suite sur un arbre.
+			if bool(family.info.get("perches", false)):
+				_place_pic(family, animal, is_night())
+				continue
 			if animal.state == Species.WALK or animal.state == Species.BOUND or animal.state == Species.CLIMB or animal.state == Species.BITE:
 				animal.state = Species.REST
 				animal.time_left = rng.randf_range(1.0, 5.0)
@@ -676,8 +696,23 @@ func _born(family: Family) -> void:
 	# 0.0.9.5 : le renard, de jour : endormi devant son terrier.
 	if from_seed and Species.sleeps_now(family.info, is_night()):
 		_scatter(family, is_night())
+	# 0.0.9.11 (#189) : les pics, accrochés à leurs arbres (leur hauteur n'est pas enregistrée) ; les travaux commencent.
+	if bool(family.info.get("perches", false)):
+		for animal: Animal in family.members:
+			_place_pic(family, animal, is_night())
+	if not family.placed and (bool(family.info.get("loge", false)) or bool(family.info.get("nest", false))):
+		_work_tree(family)
 
 func _nest(family: Family, animal: Animal) -> Vector2:
+	# 0.0.9.11 (#189) : un écureuil dont le nid (ou la loge d'un pic) est prêt y dort : il va au pied de son arbre (puis
+	# il n'est plus dessiné : dans son nid, inside).
+	if bool(family.info.get("nest", false)) and not family.placed:
+		var den := squirrel_home(family)
+		if not den.is_empty() and float(den.progress) >= 1.0:
+			var foot: Vector3 = den.tree.foot
+			var out := Vector2(den.at.x - foot.x, den.at.z - foot.z)
+			out = out.normalized() if out.length() > 0.01 else Vector2.RIGHT
+			return Vector2(foot.x, foot.z) + out.rotated((animal.rank - 1) * 0.5) * (float(den.tree.radius) + 0.35)
 	# 0.0.9.5 (#330) : devant le terrier, en boule les uns à côté des autres (le trou est au centre du territoire).
 	if bool(family.info.get("den", false)):
 		var front := Vector2.from_angle(den_facing(family))
@@ -730,6 +765,10 @@ func _place_far(family: Family, animal: Animal, night: bool, always: bool, reach
 	# 0.0.9.6 : un piranha : une autre place dans l'eau de son lac.
 	if Species.swims(info):
 		_place_fish(family, animal)
+		return
+	# 0.0.9.11 (#189) : un pic : sur un autre arbre (la nuit : à sa loge).
+	if bool(info.get("perches", false)):
+		_place_pic(family, animal, night)
 		return
 	if _sleeps(animal, family, night):
 		var nest := _nest(family, animal)
@@ -802,6 +841,10 @@ func _step(animal: Animal, family: Family, delta: float, night: bool) -> void:
 	# 0.0.9.6 : un piranha nage (ni sol, ni chemin).
 	if Species.swims(family.info):
 		_fish_step(animal, family, delta)
+		return
+	# 0.0.9.11 (#189) : un pic vit sur les troncs (ni sol, ni chemin).
+	if bool(family.info.get("perches", false)):
+		_pic_step(animal, family, delta, night)
 		return
 	if animal.think <= 0.0 and thinks < _think_limit:
 		thinks += 1
@@ -2214,6 +2257,18 @@ const GRUMBLE_TIME := 1.2
 func _celestial_tapped(animal: Animal, family: Family, from: Vector3) -> String:
 	if animal.dying > 0.0 or animal.airborne or animal.leaping or animal.state == Species.CLIMB:
 		return "tape"
+	# 0.0.9.11 (#189) : un pic tapé s'envole sur un arbre plus loin (il râle en partant).
+	if bool(family.info.get("perches", false)):
+		if animal.state != Species.FLY:
+			animal.trust = maxf(animal.trust - TAP_TRUST, 0.0)
+			animal.met = true
+			family.touched = true
+			dirty = true
+			var entry := meeting_entry(family.species)
+			entry.combattus = int(entry.get("combattus", 0)) + 1
+			_pic_leave(animal, family, Vector2(animal.position.x - from.x, animal.position.z - from.z))
+			voiced.emit(animal, family, "rale")
+		return "tape"
 	animal.met = true
 	animal.accepted = false
 	animal.food = Vector3.INF
@@ -2438,6 +2493,394 @@ func remove_animal(animal: Animal, family: Family) -> void:
 		near.erase(family)
 		far.erase(family)
 
+# --- 0.0.9.11 (#189) : le pic, et les animaux qui modifient le monde ---
+# Le pic vit accroché aux troncs des arbres de son territoire (ceux de la graine, sauf ceux qu'on a coupés ou abattus) :
+# posé, il frappe l'écorce par rafales (PECK, son « tambour ») ou regarde autour de lui (REST), puis s'envole vers un
+# autre arbre (FLY : un arc). Le jour, une fois sur deux vers l'arbre de sa loge : il la creuse ; la nuit, il y dort
+# (loge finie : dedans, plus dessiné). Le joueur tout près, ou une petite tape : il s'envole plus loin. Simulation
+# légère : ni sol, ni chemin, ni collisions ; au loin et au retour (rattrapage), il est posé d'un coup sur un arbre.
+const PIC_TREES_EVERY := 20.0
+const PIC_LOW := 1.1
+const PIC_HIGH := 3.4
+const PIC_STAY := Vector2(5.0, 16.0)
+const PIC_ARC := 0.8
+const PIC_BARK := 0.035
+const PIC_SPEED := 3.2
+const PIC_DRUM_REACH := 32.0
+# Travaux (#189) : une loge de pic se creuse en LOGE_DAYS jours de jeu, un nid d'écureuil se fait en NEST_DAYS jours ; les
+# écureuils font une cachette de noisettes par jour de jeu (CACHE_KEEP au plus : les plus vieilles, ils les mangent
+# eux-mêmes) ; une cachette sur trois dans le tronc, s'ils vivent dans une loge. Tout se compte en minutes de jeu depuis
+# le début du travail (work_from, enregistré) : loin du joueur, le travail avance aussi (rattrapage). L'arbre coupé ou
+# abattu : le travail recommence sur un autre arbre.
+const LOGE_DAYS := 3.0
+const NEST_DAYS := 2.0
+const CACHE_KEEP := 6
+const CACHE_NUTS := Vector2i(2, 5)
+const LOGE_SHARE := 3.0
+# Arbres d'une zone (graine seule : ils ne changent jamais) gardés ; ZONE_TREES_KEEP zones au plus.
+const ZONE_TREES_KEEP := 400
+var _zone_trees: Dictionary = {}
+# Essais (sans monde) : arbres retirés (id → vrai).
+var gone_trees: Dictionary = {}
+
+# Minutes de jeu (jour × 1 440 + heure) : celles du monde, sinon celles des essais.
+func minutes_now() -> float:
+	if world != null and world.has_method("game_minutes"):
+		return float(world.game_minutes())
+	return float(day_number) * DayNight.DAY + day_time
+
+func _tree_gone(id: String) -> bool:
+	if gone_trees.has(id):
+		return true
+	if world == null:
+		return false
+	var cut: Variant = world.get("cut_trees")
+	if cut is Dictionary and (cut as Dictionary).has(id):
+		return true
+	var fallen: Variant = world.get("fallen_trees")
+	if fallen is Dictionary and (fallen as Dictionary).has(id):
+		return true
+	var cuts: Variant = world.get("tree_cuts")
+	if cuts is Dictionary and (cuts as Dictionary).get(id) is Dictionary:
+		var made: Variant = (cuts[id] as Dictionary).get("coupes", [])
+		return made is Array and not (made as Array).is_empty()
+	return false
+
+func _trees_of_zone(zone: Vector2i) -> Array:
+	if _zone_trees.has(zone):
+		return _zone_trees[zone]
+	if _zone_trees.size() >= ZONE_TREES_KEEP:
+		_zone_trees.clear()
+	var list: Array = []
+	for tree: Dictionary in terrain.trees_in_zone(zone):
+		var kind := int(tree.espece)
+		var size := int(tree.get("classe", 3))
+		if size < 2:
+			continue
+		var shape: Vector2 = Trees.trunk(kind, size) * float(tree.get("taille", 1.0))
+		var at := Vector2(float(tree.x), float(tree.z))
+		list.append({"id": str(tree.id), "kind": kind, "size": size, "at": at, "radius": shape.x, "trunk": shape.y})
+	_zone_trees[zone] = list
+	return list
+
+# Arbres debout du territoire d'une famille : [{"id", "kind", "size", "foot" (Vector3), "radius", "trunk" (hauteur du
+# tronc)}], relus toutes les PIC_TREES_EVERY s. Le pic : pas les noisetiers (des touffes) ; l'écureuil : tous.
+func territory_trees(family: Family) -> Array:
+	if family.trees_at > -1000.0 and clock - family.trees_at < PIC_TREES_EVERY:
+		return family.trees
+	family.trees_at = clock
+	family.trees = []
+	if terrain == null:
+		return family.trees
+	var reach := family.radius + 2.0
+	var hazels := bool(family.info.get("nest", false))
+	for zx in range(floori((family.home.x - reach) / ZONE), floori((family.home.x + reach) / ZONE) + 1):
+		for zz in range(floori((family.home.y - reach) / ZONE), floori((family.home.y + reach) / ZONE) + 1):
+			for tree: Dictionary in _trees_of_zone(Vector2i(zx, zz)):
+				if (int(tree.kind) == Trees.HAZEL and not hazels) or (tree.at as Vector2).distance_to(family.home) > reach or _tree_gone(str(tree.id)):
+					continue
+				var foot := Vector3(tree.at.x, terrain.height_at(tree.at.x, tree.at.y) - 0.05, tree.at.y)
+				family.trees.append({"id": tree.id, "kind": tree.kind, "size": tree.size, "foot": foot, "radius": tree.radius, "trunk": tree.trunk})
+	return family.trees
+
+static func _tree_point(tree: Dictionary, angle: float, height: float, out: float) -> Vector3:
+	return (tree.foot as Vector3) + Vector3(cos(angle), 0.0, sin(angle)) * (float(tree.radius) + out) + Vector3.UP * height
+
+# Direction (heading) face au tronc, pour un point à « angle » autour de lui.
+static func _facing(angle: float) -> float:
+	return atan2(-cos(angle), -sin(angle))
+
+func _tree_by_id(family: Family, id: String) -> Dictionary:
+	if id.is_empty():
+		return {}
+	for tree: Dictionary in territory_trees(family):
+		if tree.id == id:
+			return tree
+	return {}
+
+# Arbre des travaux de la famille (loge, nid) : celui qu'elle a déjà, sinon un nouveau (le travail commence). {} : aucun.
+# Pic : le plus gros arbre du territoire ; écureuil : le plus proche du centre.
+func _work_tree(family: Family) -> Dictionary:
+	if family.placed:
+		return {}
+	var kept := _tree_by_id(family, family.work_tree)
+	if not kept.is_empty():
+		if not work_started(family):
+			family.work_from = minutes_now()
+			dirty = true
+		return kept
+	var trees := territory_trees(family)
+	if trees.is_empty():
+		return {}
+	var best: Dictionary = {}
+	var best_score := -INF
+	for tree: Dictionary in trees:
+		var score: float
+		if bool(family.info.get("loge", false)):
+			score = float(tree.size) * 10.0 + float(tree.radius) - (2.0 if int(tree.kind) == Trees.PINE else 0.0)
+		else:
+			score = -Vector2(tree.foot.x, tree.foot.z).distance_to(family.home)
+		score += posmod(hash([family.seed, tree.id]), 100) * 0.0001
+		if score > best_score:
+			best_score = score
+			best = tree
+	family.work_tree = str(best.id)
+	family.work_from = minutes_now()
+	family.caches_taken.clear()
+	family.touched = true
+	dirty = true
+	return best
+
+# Travail commencé ? (work_from : minutes de jeu, négatives seulement dans les essais ; -1e9 : pas commencé.)
+static func work_started(family: Family) -> bool:
+	return family.work_from > -1.0e8
+
+func work_progress(family: Family, days: float) -> float:
+	if not work_started(family):
+		return 0.0
+	return clampf((minutes_now() - family.work_from) / (days * DayNight.DAY), 0.0, 1.0)
+
+# La loge d'un couple de pics : {"tree", "angle", "height", "at" (le trou, sur l'écorce), "progress" (0 à 1)} ; {}.
+func pic_loge(family: Family) -> Dictionary:
+	if not bool(family.info.get("loge", false)) or family.placed:
+		return {}
+	var tree := _work_tree(family)
+	if tree.is_empty():
+		return {}
+	var angle := posmod(hash([family.seed, tree.id, "loge"]), 628) * 0.01
+	var top := float(tree.trunk) - 0.25
+	var height := clampf(1.5 + posmod(hash([family.seed, "hauteur de la loge"]), 100) * 0.01, minf(1.0, top), maxf(top, 1.0))
+	return {"tree": tree, "angle": angle, "height": height, "at": _tree_point(tree, angle, height, 0.0), "progress": work_progress(family, LOGE_DAYS)}
+
+# Où vit une famille d'écureuils : dans la loge finie d'un pic toute proche (« loge »), sinon dans son nid de feuilles
+# (« nid », dans la couronne de son arbre) : {"kind", "tree", "at", "progress"} ; {}.
+func squirrel_home(family: Family) -> Dictionary:
+	if not bool(family.info.get("nest", false)) or family.placed:
+		return {}
+	for pics: Family in by_species.get("pic", []):
+		if pics.home.distance_to(family.home) > pics.radius + family.radius + 4.0:
+			continue
+		var loge := pic_loge(pics)
+		if not loge.is_empty() and float(loge.progress) >= 1.0 and Vector2(loge.at.x, loge.at.z).distance_to(family.home) <= family.radius + 3.0:
+			return {"kind": "loge", "tree": loge.tree, "at": loge.at, "angle": loge.angle, "progress": 1.0}
+	var tree := _work_tree(family)
+	if tree.is_empty():
+		return {}
+	var angle := posmod(hash([family.seed, tree.id, "nid"]), 628) * 0.01
+	var hazel := int(tree.kind) == Trees.HAZEL
+	var height := float(tree.trunk) * (0.85 if hazel else 1.0) + (0.0 if hazel else 0.25)
+	return {"kind": "nid", "tree": tree, "at": _tree_point(tree, angle, height, 0.15 if hazel else 0.1), "angle": angle, "progress": work_progress(family, NEST_DAYS)}
+
+# Dans sa loge ou son nid (endormi) : pas dessiné, pas visé.
+func inside(animal: Animal, family: Family) -> bool:
+	if animal.state != Species.SLEEP or family.placed:
+		return false
+	if bool(family.info.get("perches", false)):
+		return animal.perch_id == family.work_tree and not family.work_tree.is_empty() and work_progress(family, LOGE_DAYS) >= 1.0
+	if bool(family.info.get("nest", false)):
+		var den := squirrel_home(family)
+		return not den.is_empty() and float(den.progress) >= 1.0 and Vector2(animal.position.x, animal.position.z).distance_to(Vector2(den.tree.foot.x, den.tree.foot.z)) < float(den.tree.radius) + 1.2
+	return false
+
+# Cachettes de noisettes d'une famille d'écureuils, encore là : [{"family", "index", "at" (Vector3), "nuts", "trunk"}].
+func squirrel_caches(family: Family) -> Array:
+	var found: Array = []
+	if not bool(family.info.get("caches", false)) or family.placed or not work_started(family):
+		return found
+	var made := floori((minutes_now() - family.work_from) / DayNight.DAY + 0.5)
+	if made <= 0:
+		return found
+	var den := squirrel_home(family)
+	for index in range(maxi(made - CACHE_KEEP, 0), made):
+		if family.caches_taken.has(index):
+			continue
+		var nuts := CACHE_NUTS.x + posmod(hash([family.seed, index, "noisettes"]), CACHE_NUTS.y - CACHE_NUTS.x + 1)
+		if not den.is_empty() and den.kind == "loge" and index % int(LOGE_SHARE) == int(LOGE_SHARE) - 1:
+			found.append({"family": family, "index": index, "at": den.at, "nuts": nuts, "trunk": true})
+			continue
+		for attempt in range(4):
+			var pick := hash([family.seed, index, attempt, "cachette"])
+			var angle := posmod(pick, 628) * 0.01
+			var distance := sqrt(posmod(pick >> 10, 1000) / 1000.0) * family.radius * 0.6 + 0.6
+			var at := family.home + Vector2.from_angle(angle) * distance
+			if Species.spot_ok(terrain, at, family.info):
+				found.append({"family": family, "index": index, "at": Vector3(at.x, _floor(at.x, at.y), at.y), "nuts": nuts, "trunk": false})
+				break
+	return found
+
+# Cachettes visées (rayon, comme pour un animal) : la plus proche ; {}.
+const CACHE_AIM := 0.2
+
+func cache_on_ray(from: Vector3, direction: Vector3, reach: float) -> Dictionary:
+	var best := {}
+	var best_along := reach
+	for family: Family in near:
+		if not bool(family.info.get("caches", false)) or Vector2(from.x, from.z).distance_to(family.home) > family.radius + reach + 4.0:
+			continue
+		for cache: Dictionary in squirrel_caches(family):
+			var offset: Vector3 = (cache.at as Vector3) + Vector3.UP * (0.0 if cache.trunk else 0.04) - from
+			var along := offset.dot(direction)
+			if along < 0.0 or along > best_along:
+				continue
+			if (offset - direction * along).length() <= CACHE_AIM:
+				best_along = along
+				best = cache.duplicate()
+				best.distance = along
+	return best
+
+# Le joueur prend une cachette : ses noisettes (le monde les met dans l'inventaire) ; 0 si elle n'est plus là.
+func take_cache(cache: Dictionary) -> int:
+	var family: Family = cache.get("family")
+	if family == null or family.caches_taken.has(int(cache.index)):
+		return 0
+	family.caches_taken[int(cache.index)] = true
+	# Les vieilles cachettes (mangées par les écureuils) : plus besoin de les noter.
+	var made := floori((minutes_now() - family.work_from) / DayNight.DAY + 0.5)
+	for index: int in family.caches_taken.keys():
+		if index < made - CACHE_KEEP:
+			family.caches_taken.erase(index)
+	family.touched = true
+	dirty = true
+	return int(cache.nuts)
+
+# Un pic posé d'un coup (au loin, rattrapage, naissance) : la nuit à sa loge, sinon sur un arbre de son territoire.
+func _place_pic(family: Family, animal: Animal, night: bool) -> void:
+	animal.fleeing = false
+	animal.airborne = false
+	animal.speed = 0.0
+	var trees := territory_trees(family)
+	if trees.is_empty():
+		animal.perch_id = ""
+		animal.position.y = _floor(animal.position.x, animal.position.z)
+		animal.state = Species.REST
+		animal.time_left = rng.randf_range(PIC_STAY.x, PIC_STAY.y)
+		return
+	var loge := pic_loge(family)
+	if _sleeps(animal, family, night) and not loge.is_empty():
+		var spot := _loge_seat(loge, animal, true)
+		animal.position = spot[0]
+		animal.heading = spot[1]
+		animal.perch_id = str(loge.tree.id)
+		animal.state = Species.SLEEP
+		animal.time_left = rng.randf_range(20.0, 40.0)
+		return
+	var tree: Dictionary = trees[rng.randi() % trees.size()]
+	var angle := rng.randf() * TAU
+	animal.position = _tree_point(tree, angle, _perch_height(tree), PIC_BARK)
+	animal.heading = _facing(angle)
+	animal.perch_id = str(tree.id)
+	animal.state = Species.SLEEP if _sleeps(animal, family, night) else (Species.PECK if rng.randf() < 0.5 else Species.REST)
+	animal.time_left = rng.randf_range(PIC_STAY.x, PIC_STAY.y)
+
+func _perch_height(tree: Dictionary) -> float:
+	var top := minf(PIC_HIGH, float(tree.trunk) * 0.95)
+	return rng.randf_range(minf(PIC_LOW, top * 0.8), maxf(top, PIC_LOW))
+
+# Place à la loge : [point, heading]. Le premier du couple au trou (inside : dans le trou), l'autre juste à côté.
+func _loge_seat(loge: Dictionary, animal: Animal, sleeping: bool) -> Array:
+	var angle: float = float(loge.angle) + (0.0 if animal.rank == 0 or sleeping else 0.6)
+	var height: float = float(loge.height) - (0.12 if animal.rank == 0 or sleeping else 0.0)
+	return [_tree_point(loge.tree, angle, height, PIC_BARK), _facing(angle)]
+
+func _pic_fly(animal: Animal, to: Vector3, heading: float, tree_id: String, then: int, then_time: float) -> void:
+	animal.perch_id = tree_id
+	animal.fly_from = animal.position
+	animal.fly_to = to
+	animal.fly_t = 0.0
+	animal.fly_time = clampf(animal.position.distance_to(to) / PIC_SPEED, 0.4, 6.0)
+	animal.fly_heading = heading
+	var flat := Vector2(to.x - animal.position.x, to.z - animal.position.z)
+	if flat.length() > 0.05:
+		animal.heading = atan2(flat.x, flat.y)
+	animal.state = Species.FLY
+	animal.then = then
+	animal.then_time = then_time
+	animal.time_left = animal.fly_time + then_time
+
+# S'envoler loin de « away » (le joueur) : l'arbre du territoire le plus dans cette direction (pas le sien).
+func _pic_leave(animal: Animal, family: Family, away: Vector2) -> void:
+	var trees := territory_trees(family)
+	var best: Dictionary = {}
+	var best_score := -INF
+	var flat := Vector2(animal.position.x, animal.position.z)
+	var direction := away.normalized() if away.length() > 0.01 else Vector2.from_angle(rng.randf() * TAU)
+	for tree: Dictionary in trees:
+		if tree.id == animal.perch_id:
+			continue
+		var offset := Vector2(tree.foot.x, tree.foot.z) - flat
+		var score := offset.normalized().dot(direction) * 4.0 + minf(offset.length(), 8.0) * 0.3
+		if score > best_score:
+			best_score = score
+			best = tree
+	if best.is_empty():
+		return
+	var angle := Vector2(flat - Vector2(best.foot.x, best.foot.z)).angle() + rng.randf_range(-0.8, 0.8)
+	_pic_fly(animal, _tree_point(best, angle, _perch_height(best), PIC_BARK), _facing(angle), str(best.id), Species.REST, rng.randf_range(4.0, 8.0))
+
+func _pic_step(animal: Animal, family: Family, delta: float, night: bool) -> void:
+	if animal.state == Species.FLY:
+		animal.fly_t = minf(animal.fly_t + delta / maxf(animal.fly_time, 0.05), 1.0)
+		var lift := sin(animal.fly_t * PI) * minf(PIC_ARC, animal.fly_from.distance_to(animal.fly_to) * 0.3)
+		animal.position = animal.fly_from.lerp(animal.fly_to, animal.fly_t) + Vector3.UP * lift
+		if animal.fly_t >= 1.0:
+			animal.position = animal.fly_to
+			animal.heading = animal.fly_heading
+			_idle(animal, animal.then, animal.then_time)
+		return
+	if animal.think <= 0.0:
+		var away := Vector2(animal.position.x - observer.x, animal.position.z - observer.z)
+		animal.distance = away.length()
+		animal.think = (THINK_NEAR if animal.distance < 24.0 else THINK_FAR) * rng.randf_range(0.85, 1.15)
+		animal.stride = 1 if animal.distance < STRIDE_4 else 2
+		# Son arbre coupé ou abattu : il s'envole.
+		if not animal.perch_id.is_empty() and _tree_gone(animal.perch_id):
+			_pic_leave(animal, family, away)
+			return
+		# Le joueur tout près (en Survie comme en Créatif) : il s'envole un peu plus loin (pas endormi dans sa loge).
+		var limit: float = float(family.info.flee_crouched) if observer_quiet else float(family.info.flee_at)
+		if observer_active and animal.distance < limit and absf(animal.position.y - observer.y) < 3.0 and not inside(animal, family):
+			_pic_leave(animal, family, away)
+			return
+		# Il frappe : une rafale de temps en temps, qu'on entend de loin.
+		if animal.state == Species.PECK and animal.distance < PIC_DRUM_REACH and rng.randf() < 0.12:
+			voiced.emit(animal, family, "tambour")
+	if animal.time_left <= 0.0:
+		_pic_choose(animal, family, night)
+
+func _pic_choose(animal: Animal, family: Family, night: bool) -> void:
+	var trees := territory_trees(family)
+	var loge := pic_loge(family)
+	if _sleeps(animal, family, night):
+		if not loge.is_empty():
+			var seat := _loge_seat(loge, animal, true)
+			if animal.state == Species.SLEEP or animal.position.distance_to(seat[0]) < 0.05:
+				_idle(animal, Species.SLEEP, rng.randf_range(20.0, 40.0))
+				animal.position = seat[0]
+				animal.heading = seat[1]
+				return
+			_pic_fly(animal, seat[0], seat[1], str(loge.tree.id), Species.SLEEP, rng.randf_range(20.0, 40.0))
+			return
+		_idle(animal, Species.SLEEP, rng.randf_range(20.0, 40.0))
+		return
+	var stay := rng.randf_range(PIC_STAY.x, PIC_STAY.y)
+	if trees.is_empty():
+		_idle(animal, Species.PECK if animal.state != Species.PECK and rng.randf() < 0.5 else Species.REST, stay)
+		return
+	var here := _tree_by_id(family, animal.perch_id)
+	if not here.is_empty() and animal.state != Species.SLEEP and rng.randf() < 0.4:
+		_idle(animal, Species.REST if animal.state == Species.PECK else Species.PECK, stay)
+		return
+	# Le jour, une fois sur deux : à la loge, il creuse (le second du couple, juste à côté).
+	if not loge.is_empty() and float(loge.progress) < 1.0 and rng.randf() < 0.5:
+		var seat := _loge_seat(loge, animal, false)
+		_pic_fly(animal, seat[0], seat[1], str(loge.tree.id), Species.PECK, stay)
+		return
+	var tree: Dictionary = trees[rng.randi() % trees.size()]
+	if tree.id == animal.perch_id and trees.size() > 1:
+		tree = trees[(trees.find(tree) + 1) % trees.size()]
+	var angle := rng.randf() * TAU
+	_pic_fly(animal, _tree_point(tree, angle, _perch_height(tree), PIC_BARK), _facing(angle), str(tree.id), Species.PECK if rng.randf() < 0.6 else Species.REST, stay)
+
 # --- Le sol ---
 
 # Sol réel sous ce point, près de la hauteur y : avec les collisions (close), le premier appui sous l'animal ; sinon,
@@ -2631,7 +3074,13 @@ func to_data() -> Dictionary:
 	for family: Family in families:
 		if family.placed:
 			placed_data.append({"espece": family.species, "centre": [family.home.x, family.home.y], "graine": family.seed, "famille": _encode(family) if family.born else family.saved})
-	return {"format": FORMAT, "temps": clock, "especes": species_data, "posees": placed_data}
+	# 0.0.9.11 (#189) : travaux des familles de la graine (loges, nids, cachettes prises) : [espèce, rang, arbre, depuis,
+	# cachettes prises]. Une clé de plus, dans le même format (les versions d'avant ne la lisent pas).
+	var works: Array = []
+	for family: Family in families:
+		if not family.placed and work_started(family):
+			works.append([family.species, family.id, family.work_tree, family.work_from, family.caches_taken.keys()])
+	return {"format": FORMAT, "temps": clock, "especes": species_data, "posees": placed_data, "travaux": works}
 
 static func valid_data(data: Variant) -> bool:
 	return data is Dictionary and data.get("format") is int and int(data.format) >= 1 and data.get("especes") is Dictionary
@@ -2658,6 +3107,26 @@ func from_data(data: Dictionary) -> void:
 				list[id].touched = true
 				# Depuis ce moment, plus de simulation : à rattraper quand la famille reviendra.
 				list[id].left_at = minf(float(record.decode_u32(4)), clock)
+	# 0.0.9.11 (#189) : travaux (seulement pour une espèce relue : même version d'apparition).
+	var works: Variant = data.get("travaux", [])
+	if works is Array:
+		for work: Variant in works:
+			if not work is Array or (work as Array).size() < 5 or not by_species.has(str(work[0])):
+				continue
+			var entry: Variant = data.especes.get(str(work[0]))
+			if not entry is Dictionary or int(entry.get("apparition", 0)) != int(versions.get(str(work[0]), 0)):
+				continue
+			var list: Array = by_species[str(work[0])]
+			var id := int(work[1])
+			if id < 0 or id >= list.size() or not (work[3] is float or work[3] is int):
+				continue
+			var family: Family = list[id]
+			family.work_tree = str(work[2])
+			family.work_from = float(work[3])
+			if work[4] is Array:
+				for taken: Variant in work[4]:
+					if taken is int or taken is float:
+						family.caches_taken[int(taken)] = true
 	# 0.0.9.3 : animaux posés en Créatif (une espèce inconnue de cette version : laissée de côté).
 	var placed_data: Variant = data.get("posees", [])
 	if not placed_data is Array:
@@ -2789,7 +3258,7 @@ func animal_on_ray(from: Vector3, direction: Vector3, reach: float) -> Dictionar
 		if Vector2(from.x, from.z).distance_to(family.home) > family.radius + reach + 16.0:
 			continue
 		for animal: Animal in family.members:
-			if animal.dying > 0.0:
+			if animal.dying > 0.0 or inside(animal, family):
 				continue
 			var radius: float = float(family.info.height) * animal.size * 0.5
 			var offset := animal.position + Vector3.UP * radius - from

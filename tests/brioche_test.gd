@@ -83,7 +83,7 @@ func _run() -> void:
 	check(int(info.kind) == Species.CELESTIAL and bool(info.unique) and int(info.version) == 1 and Species.current_versions().get("brioche") == 1, "Brioche is celestial, one per world, appearance version 1")
 	check(info.likes == ["ronronnelle"] and not info.has("meat") and not info.has("health") and not info.has("attack"), "he only eats Ronronnelle ; no health, no attack, no meat")
 	var states_ok := Species.clip_of(info, Species.REST) == "couche" and Species.clip_of(info, Species.WATCH) == "assis" and Species.clip_of(info, Species.BOUND) == "trot" and Species.clip_of(info, Species.RUB) == "frotte" and Species.clip_of(info, Species.STARTLE) == "sursaut" and Species.clip_of(info, Species.HISS) == "feule"
-	check(states_ok and Species.STATE_CLIPS.size() == 13, "his states: lying, sitting, trotting, rubbing, startled, hissing (0.0.9.10 : caresses, play)")
+	check(states_ok and Species.STATE_CLIPS.size() == 15, "his states: lying, sitting, trotting, rubbing, startled, hissing (0.0.9.10 : caresses, play ; 0.0.9.11 : peck, fly)")
 	var scene: PackedScene = load(str(info.model))
 	var probe: Node = scene.instantiate()
 	var player: AnimationPlayer = probe.find_child("AnimationPlayer", true, false)

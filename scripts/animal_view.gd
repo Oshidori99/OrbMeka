@@ -225,6 +225,9 @@ func release(animal) -> void:
 	for index in range(fish_drawn.size() - 1, -1, -1):
 		if fish_drawn[index][0] == animal:
 			fish_drawn.remove_at(index)
+	for index in range(pic_drawn.size() - 1, -1, -1):
+		if pic_drawn[index][0] == animal:
+			pic_drawn.remove_at(index)
 
 # 0.0.9.3 (Paramètres → Vidéo, « Animation des animaux ») : nombre d'animaux animés au plus. Les places en trop sont
 # libérées (leurs modèles gardés, cachés) ; il en faut plus : ajoutées.
@@ -250,18 +253,21 @@ func animated_count() -> int:
 	return total
 
 func series_count() -> int:
-	return far_drawn.size() + sphere_drawn.size() + fish_drawn.size()
+	return far_drawn.size() + sphere_drawn.size() + fish_drawn.size() + pic_drawn.size()
 
 func update(delta: float) -> void:
 	_wait -= delta
 	if _wait <= 0.0:
 		_wait = PICK_EVERY
 		_choose()
+		_choose_works(_eye(), draw_distance * draw_distance)
+		_place_works()
 	_place_animated()
 	_place_series()
 	_place_spheres()
 	_place_dens()
 	_place_fish()
+	_place_pics()
 
 func _eye() -> Vector3:
 	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
@@ -275,6 +281,7 @@ func _choose() -> void:
 	sphere_drawn.clear()
 	fish_drawn.clear()
 	dens_drawn.clear()
+	pic_drawn.clear()
 	for family in animals.near:
 		if bool(family.info.get("den", false)) and dens_drawn.size() < DEN_ROOM and eye.distance_squared_to(Vector3(family.home.x, eye.y, family.home.y)) <= limit:
 			dens_drawn.append(family)
@@ -288,6 +295,13 @@ func _choose() -> void:
 			if drawn == "fish":
 				if distance <= limit and fish_drawn.size() < FISH_ROOM:
 					fish_drawn.append([animal, family])
+				continue
+			# 0.0.9.11 (#189) : les pics, en série ; dans sa loge ou son nid (endormi) : pas dessiné.
+			if animals.inside(animal, family):
+				continue
+			if drawn == "pic":
+				if distance <= limit and pic_drawn.size() < PIC_ROOM:
+					pic_drawn.append([animal, family])
 				continue
 			# 0.0.9.10 (#60) : Brioche parti en Brioche céleste (le temps de l'éclair) : pas dessiné ici.
 			if animal.away > 0.0:
@@ -680,6 +694,21 @@ func warm_copies() -> Array:
 	var rolling := MultiMeshInstance3D.new()
 	rolling.multimesh = ball
 	copies.append(rolling)
+	# 0.0.9.11 (#189) : le pic (sa matière), les loges, nids et cachettes.
+	if pic_mesh() != null:
+		var pecking := MultiMesh.new()
+		pecking.transform_format = MultiMesh.TRANSFORM_3D
+		pecking.use_custom_data = true
+		pecking.mesh = pic_mesh()
+		pecking.instance_count = 1
+		var perched := MultiMeshInstance3D.new()
+		perched.multimesh = pecking
+		perched.material_override = pic_material()
+		copies.append(perched)
+	for kind: String in works_drawn:
+		var shown := MeshInstance3D.new()
+		shown.mesh = work_mesh(kind, material())
+		copies.append(shown)
 	for species: String in Species.SPECIES:
 		if not Species.SPECIES[species].has("model"):
 			continue
@@ -703,3 +732,233 @@ func warm_copies() -> Array:
 			lying.material_override = material()
 			copies.append(lying)
 	return copies
+
+# --- 0.0.9.11 (#189) : les pics, et ce que font les animaux au monde ---
+# Les pics (assets/animals/pic.glb, sans squelette, fait par sources_blender/animaux/pic.py) : tous dessinés en série, hors
+# de la limite des animés. Dans la carte graphique (PIC_SHADER) : la tête (sommets plus haut que head_from) frappe le
+# tronc par rafales ; les ailes (plus loin que wing_from du milieu) se replient sur le dos quand il est posé et battent
+# quand il vole (penché en avant). Données d'instance : r : vol (0 ou 1), g : décalage du rythme, b : il frappe, a : éclat.
+const PIC_SHADER := """
+shader_type spatial;
+render_mode cull_back;
+uniform float wing_from = 0.034;
+uniform float head_from = 0.146;
+varying float flash;
+void vertex() {
+	flash = INSTANCE_CUSTOM.a;
+	float flying = INSTANCE_CUSTOM.r;
+	float phase = INSTANCE_CUSTOM.g * 6.2831853;
+	if (VERTEX.y > head_from) {
+		float burst = step(0.35, sin(TIME * 1.7 + phase));
+		float angle = INSTANCE_CUSTOM.b * burst * max(sin(TIME * 30.0 + phase), 0.0) * 0.45;
+		float c = cos(angle);
+		float s = sin(angle);
+		vec2 neck = vec2(VERTEX.y - head_from, VERTEX.z);
+		VERTEX.y = head_from + neck.x * c - neck.y * s;
+		VERTEX.z = neck.x * s + neck.y * c;
+	} else if (abs(VERTEX.x) > wing_from) {
+		float side = sign(VERTEX.x);
+		float reach = abs(VERTEX.x) - wing_from;
+		float beat = 0.95 * sin(TIME * 26.0 + phase);
+		float c = cos(beat);
+		float s = sin(beat);
+		float folded = wing_from * 0.85 + reach * 0.18;
+		float open = wing_from + reach * c;
+		VERTEX.x = side * mix(folded, open, flying);
+		VERTEX.z = mix(VERTEX.z - 0.012, VERTEX.z - reach * s, flying);
+	}
+}
+void fragment() {
+	ALBEDO = mix(COLOR.rgb, vec3(1.0, 0.78, 0.74), flash * 0.6);
+	ROUGHNESS = 0.7;
+	EMISSION = vec3(1.0, 0.28, 0.22) * flash * 0.8;
+}
+"""
+const PIC_ROOM := 64
+const PIC_FLY_TILT := 1.15
+static var _pic_mesh: Mesh
+static var _pic_material: ShaderMaterial
+static var _pic_loaded := false
+var pic_drawn: Array = []
+var _pics: MultiMeshInstance3D
+
+static func pic_mesh() -> Mesh:
+	if _pic_loaded:
+		return _pic_mesh
+	_pic_loaded = true
+	var path := str(Species.SPECIES.pic.get("bird_model", ""))
+	if not ResourceLoader.exists(path):
+		push_error("Modèle du pic introuvable : %s" % path)
+		return null
+	var probe: Node = (load(path) as PackedScene).instantiate()
+	var found := probe.find_children("*", "MeshInstance3D", true, false)
+	if not found.is_empty():
+		_pic_mesh = (found[0] as MeshInstance3D).mesh
+	probe.free()
+	return _pic_mesh
+
+static func pic_material() -> ShaderMaterial:
+	if _pic_material == null:
+		var shader := Shader.new()
+		shader.code = PIC_SHADER
+		_pic_material = ShaderMaterial.new()
+		_pic_material.shader = shader
+	return _pic_material
+
+func _place_pics() -> void:
+	if pic_drawn.is_empty() and _pics == null:
+		return
+	if _pics == null:
+		var mesh := pic_mesh()
+		if mesh == null:
+			return
+		var multi := MultiMesh.new()
+		multi.transform_format = MultiMesh.TRANSFORM_3D
+		multi.use_custom_data = true
+		multi.mesh = mesh
+		multi.instance_count = PIC_ROOM
+		multi.visible_instance_count = 0
+		_pics = MultiMeshInstance3D.new()
+		_pics.name = "Pics"
+		_pics.multimesh = multi
+		_pics.material_override = pic_material()
+		add_child(_pics)
+	var multi := _pics.multimesh
+	var used := 0
+	for entry: Array in pic_drawn:
+		var animal = entry[0]
+		var family = entry[1]
+		if used >= PIC_ROOM:
+			break
+		var size: float = animal.size
+		var flying: bool = animal.state == Species.FLY
+		var basis := Basis(Vector3.UP, animal.heading)
+		if flying:
+			basis = basis * Basis(Vector3.RIGHT, PIC_FLY_TILT)
+		multi.set_instance_transform(used, Transform3D(basis.scaled(Vector3(size, size, size)), animal.position))
+		var phase := float(posmod(int(family.seed) + animal.rank * 37, 100)) / 100.0
+		multi.set_instance_custom_data(used, Color(1.0 if flying else 0.0, phase, 1.0 if animal.state == Species.PECK else 0.0, clampf(animal.flash / 0.32, 0.0, 1.0)))
+		used += 1
+	multi.visible_instance_count = used
+	var eye: Vector3 = animals.observer
+	_pics.custom_aabb = AABB(eye - Vector3(draw_distance + 8.0, 80.0, draw_distance + 8.0), Vector3(draw_distance + 8.0, 80.0, draw_distance + 8.0) * 2.0)
+
+# Loges (trou sombre ovale cerclé de bois clair, sur l'écorce, face à +Z), nids d'écureuils (boule de feuilles et de
+# brindilles) et cachettes (petit monticule de terre remuée, deux noisettes qui dépassent) : trois modèles faits ici, en
+# série, replacés 4 fois par seconde (ils ne bougent pas). Une loge ou un nid grandit avec le travail (progress).
+const WORKS_ROOM := 48
+static var _work_meshes: Dictionary = {}
+var _works: Dictionary = {}
+var works_drawn: Dictionary = {"loge": [], "nid": [], "cachette": []}
+
+static func _compose(parts: Array, look: Material) -> ArrayMesh:
+	var made := ArrayMesh.new()
+	for part: Array in parts:
+		var arrays: Array = _painted((part[0] as PrimitiveMesh).get_mesh_arrays(), part[1])
+		var form: Transform3D = part[2]
+		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+		for index in range(points.size()):
+			points[index] = form * points[index]
+			normals[index] = (form.basis.inverse().transposed() * normals[index]).normalized()
+		arrays[Mesh.ARRAY_VERTEX] = points
+		arrays[Mesh.ARRAY_NORMAL] = normals
+		arrays[Mesh.ARRAY_TANGENT] = null
+		made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		made.surface_set_material(made.get_surface_count() - 1, look)
+	return made
+
+static func _ball(segments: int, rings: int) -> SphereMesh:
+	var ball := SphereMesh.new()
+	ball.radius = 0.5
+	ball.height = 1.0
+	ball.radial_segments = segments
+	ball.rings = rings
+	return ball
+
+static func work_mesh(kind: String, look: Material) -> ArrayMesh:
+	if _work_meshes.has(kind):
+		return _work_meshes[kind]
+	var parts: Array = []
+	match kind:
+		"loge":
+			parts = [[_ball(12, 4), Color(0.56, 0.44, 0.31), Transform3D(Basis.from_scale(Vector3(0.15, 0.19, 0.03)), Vector3.ZERO)],
+				[_ball(12, 4), Color(0.035, 0.025, 0.02), Transform3D(Basis.from_scale(Vector3(0.105, 0.145, 0.034)), Vector3(0.0, 0.0, 0.006))]]
+		"nid":
+			parts = [[_ball(10, 6), Color(0.40, 0.31, 0.19), Transform3D(Basis.from_scale(Vector3(0.38, 0.28, 0.34)), Vector3.ZERO)],
+				[_ball(8, 5), Color(0.33, 0.38, 0.18), Transform3D(Basis.from_scale(Vector3(0.28, 0.2, 0.26)), Vector3(0.06, 0.08, 0.03))],
+				[_ball(8, 5), Color(0.47, 0.36, 0.2), Transform3D(Basis.from_scale(Vector3(0.22, 0.16, 0.22)), Vector3(-0.08, 0.06, -0.06))]]
+			for index in range(4):
+				var twig := CylinderMesh.new()
+				twig.top_radius = 0.008
+				twig.bottom_radius = 0.008
+				twig.height = 0.42
+				twig.radial_segments = 4
+				twig.rings = 1
+				var turn := Basis(Vector3.UP, index * 1.3) * Basis(Vector3.RIGHT, 1.2 + index * 0.15)
+				parts.append([twig, Color(0.30, 0.22, 0.14), Transform3D(turn, Vector3(0.0, 0.02 * index, 0.0))])
+		"cachette":
+			var mound := SphereMesh.new()
+			mound.radius = 0.5
+			mound.height = 0.5
+			mound.is_hemisphere = true
+			mound.radial_segments = 10
+			mound.rings = 3
+			parts = [[mound, Color(0.27, 0.18, 0.11), Transform3D(Basis.from_scale(Vector3(0.3, 0.12, 0.24)), Vector3.ZERO)],
+				[_ball(6, 4), Color(0.55, 0.36, 0.17), Transform3D(Basis.from_scale(Vector3(0.032, 0.028, 0.032)), Vector3(0.04, 0.045, 0.02))],
+				[_ball(6, 4), Color(0.50, 0.33, 0.15), Transform3D(Basis.from_scale(Vector3(0.03, 0.026, 0.03)), Vector3(-0.05, 0.035, -0.03))]]
+	var made := _compose(parts, look)
+	_work_meshes[kind] = made
+	return made
+
+# Ce que les familles proches ont fait (choisi 4 fois par seconde, avec les animaux).
+func _choose_works(eye: Vector3, limit: float) -> void:
+	for kind: String in works_drawn:
+		works_drawn[kind].clear()
+	for family in animals.near:
+		if family.placed or eye.distance_squared_to(Vector3(family.home.x, eye.y, family.home.y)) > limit:
+			continue
+		var info: Dictionary = family.info
+		if bool(info.get("loge", false)):
+			var loge: Dictionary = animals.pic_loge(family)
+			if not loge.is_empty() and float(loge.progress) > 0.08:
+				var grown := lerpf(0.3, 1.0, float(loge.progress))
+				works_drawn.loge.append(Transform3D(Basis(Vector3.UP, animals._facing(float(loge.angle)) + PI).scaled(Vector3(grown, grown, 1.0)), loge.at))
+		if bool(info.get("nest", false)):
+			var den: Dictionary = animals.squirrel_home(family)
+			if not den.is_empty() and den.kind == "nid" and float(den.progress) > 0.05:
+				var grown := lerpf(0.35, 1.0, float(den.progress))
+				works_drawn.nid.append(Transform3D(Basis(Vector3.UP, float(den.angle)).scaled(Vector3(grown, grown, grown)), den.at))
+		if bool(info.get("caches", false)):
+			for cache: Dictionary in animals.squirrel_caches(family):
+				if not cache.trunk:
+					works_drawn.cachette.append(Transform3D(Basis(Vector3.UP, float(cache.index) * 2.1), (cache.at as Vector3) - Vector3.UP * 0.02))
+
+func _place_works() -> void:
+	var eye: Vector3 = animals.observer
+	var box := AABB(eye - Vector3(draw_distance + 8.0, 80.0, draw_distance + 8.0), Vector3(draw_distance + 8.0, 80.0, draw_distance + 8.0) * 2.0)
+	for kind: String in works_drawn:
+		var list: Array = works_drawn[kind]
+		if list.is_empty() and not _works.has(kind):
+			continue
+		if not _works.has(kind):
+			var multi := MultiMesh.new()
+			multi.transform_format = MultiMesh.TRANSFORM_3D
+			multi.mesh = work_mesh(kind, material())
+			multi.instance_count = WORKS_ROOM
+			multi.visible_instance_count = 0
+			var node := MultiMeshInstance3D.new()
+			node.name = {"loge": "Loges", "nid": "Nids", "cachette": "Cachettes"}[kind]
+			node.multimesh = multi
+			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if kind != "nid" else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			add_child(node)
+			_works[kind] = node
+		var node: MultiMeshInstance3D = _works[kind]
+		var used := 0
+		for placed: Transform3D in list:
+			if used >= WORKS_ROOM:
+				break
+			node.multimesh.set_instance_transform(used, placed)
+			used += 1
+		node.multimesh.visible_instance_count = used
+		node.custom_aabb = box

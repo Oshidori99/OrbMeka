@@ -1,6 +1,28 @@
-# OrbMeka™ — prototype 0.0.9.10
+# OrbMeka™ — prototype 0.0.9.11
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
+
+## 0.0.9.11 — Pics et écureuils qui changent le monde
+Publiée. #189 animaux qui modifient le monde : pics et écureuils.
+- **Le pic** (céleste, nouveau) : environ 10 à 18 couples par monde, dans les forêts de feuillus et les vergers. Petit et
+  rond (21 cm), dos noir, ventre crème, **calotte rouge**, grands yeux. Il vit **accroché aux troncs**, **frappe l'écorce**
+  par rafales (on entend son tambour de loin) et **vole d'arbre en arbre**. Le joueur tout près, ou une petite tape : il
+  s'envole plus loin (la tape compte pour Brioche céleste). Dessiné en série (frappe et ailes par la carte graphique).
+  Partout : Créatif (Animaux), portrait (Blender), nom visé.
+- **Sa loge** : chaque couple la creuse dans le **plus gros arbre** de son territoire, en **trois jours de jeu** (un trou
+  sombre ovale qui grandit sur l'écorce) ; la nuit, ils y dorment (finie : dedans).
+- **L'écureuil** fait son **nid de feuilles et de brindilles** dans un arbre près de chez lui (deux jours de jeu), ou
+  s'installe dans la **loge finie d'un pic** tout proche ; la nuit, il dort dedans. Il **cache des noisettes** : une
+  cachette par jour de jeu (un petit monticule de terre remuée, 2 à 5 noisettes ; dans le tronc s'il vit dans une loge),
+  six au plus. **R** sur une cachette : ses noisettes (ce qui ne tient pas tombe au sol).
+- Tout avance **même loin du joueur** (le temps de jeu compte) ; un arbre coupé ou abattu : loge ou nid perdu, le travail
+  recommence ailleurs. Gardé dans animaux.bin (même format, une clé de plus). Les cachettes ne creusent pas le terrain
+  (les petits cubes de 50 cm sont trop gros pour elles) : un monticule dessiné.
+- Carnet : case « Cachettes » (sous la pelote). Sons du pic (tambour, petit cri) fabriqués par le jeu, en attendant des
+  enregistrements CC0.
+- Tests réussis en local : pics (nouveau, 38 vérifications), animaux, brioche, brioche_celeste, carnet, combat,
+  hostiles, modeles_gardes, sons, sons_prets, inventory, armes, carte, prototype, history_resume ; juridiques.
+- À tester : voir la liste « À tester » de la version.
 
 ## 0.0.9.10 — Brioche céleste et pelote
 Publiée. #60 Brioche (2e partie) et #329 pelote de fibres.

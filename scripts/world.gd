@@ -5695,6 +5695,10 @@ func looked_text(hit: Dictionary) -> String:
 	var seen := aimed_animal(hit)
 	if not seen.is_empty():
 		return str(seen.name)
+	# 0.0.9.11 (#189) : une cachette d'écureuil.
+	var cache := aimed_cache(hit)
+	if not cache.is_empty():
+		return "Cachette d'écureuil%s (%d noisettes)" % [" dans le tronc" if cache.trunk else "", int(cache.nuts)]
 	# 0.0.9.8 (#340) : un rejet visé (même tout près du tronc) : son nom, pas celui du noisetier.
 	if shoot_in_aim(hit) != null:
 		return "Rejet de noisetier"
@@ -5843,6 +5847,10 @@ func _pick_lying_wood(hit: Dictionary) -> bool:
 	return true
 
 func pick_up(hit: Dictionary) -> bool:
+	# 0.0.9.11 (#189) : une cachette d'écureuil (au sol ou dans le tronc) : ses noisettes.
+	var cache := aimed_cache(hit)
+	if not cache.is_empty():
+		return _take_cache(cache)
 	var fruit := aimed_fruit(hit)
 	if not fruit.is_empty():
 		return _pick_fruit(fruit)
@@ -8913,6 +8921,8 @@ const ANIMAL_SOUNDS := {
 	# coups), son ronron en boucle quand il se frotte (_update_ambience). Enregistrements CC0 (assets/sounds/CREDITS.txt).
 	# 0.0.9.10 (#60, 2e partie) : une caresse : son petit « mrrp » (il se dandine), un bâillement (il s'étire) ou un miaou
 	# doux (il se roule) : BRIOCHE_CARESSES, selon la caresse ; « joue » : la pelote.
+	# 0.0.9.11 (#189) : le pic : son tambour (une rafale de coups sur l'écorce), son petit cri s'il est tapé.
+	"pic": {"content": "", "mange": "", "mange_donne": "", "coup": "", "cri": "", "riposte": "", "rale": "pic_cri", "tambour": "pic_tambour"},
 	"brioche": {"content": "brioche_miaou", "mange": "grignoter", "mange_donne": "grignoter", "coup": "", "cri": "", "riposte": "", "sursaut": "brioche_miaou", "feule": "brioche_feule", "caresse": "brioche_mrrp", "joue": "brioche_joue"},
 }
 
@@ -8961,7 +8971,8 @@ func hit_animal(animal, family, damage: int, from: Vector3) -> String:
 	# 0.0.9.10 (#60, 2e partie) : une petite tape sur un céleste : il n'a jamais mal, il râle (son : signal « voiced ») ;
 	# trop de tapes : Brioche céleste (celestial_tap).
 	if result == "tape":
-		show_choice("%s râle : il n'aime pas ça !" % str(family.info.name))
+		# 0.0.9.11 (#189) : le pic s'envole sur un arbre plus loin.
+		show_choice("Le pic s'envole plus loin : il n'aime pas ça !" if bool(family.info.get("perches", false)) else "%s râle : il n'aime pas ça !" % str(family.info.name))
 		celestial_tap()
 		return result
 	# 0.0.9.8 (#60) : Brioche n'est jamais blessé (son cri vient du signal « voiced »).
@@ -9019,7 +9030,7 @@ func _on_animal_voiced(animal, family, sound: String) -> void:
 	if sound == "caresse" and family.species == "brioche":
 		cry = BRIOCHE_CARESSES[posmod(int(animal.variant), BRIOCHE_CARESSES.size())]
 	if not cry.is_empty():
-		play_sound(cry, animal.position + Vector3.UP * float(family.info.height) * 0.6, -2.0 if sound == "feule" else (-7.0 if sound == "caresse" else -5.0))
+		play_sound(cry, animal.position + Vector3.UP * float(family.info.height) * 0.6, -2.0 if sound == "feule" else (-7.0 if sound == "caresse" or sound == "tambour" else -5.0))
 
 # 0.0.9.6 : un hostile a vu le joueur : son cri (une fois par groupe).
 func _on_animal_roused(animal, family) -> void:
@@ -9432,6 +9443,41 @@ func _update_pelote(delta: float) -> void:
 	if found.is_empty() or found[0].position.distance_to(Pelote.ball_at) > Animals.PLAY_REACH:
 		return
 	animals.play(found[0], found[1], Pelote.ball_at)
+
+# --- 0.0.9.11 (#189) : les cachettes des écureuils ---
+# Une cachette visée (au sol : un petit monticule de terre remuée ; dans le tronc : la loge où ils vivent), à portée de
+# main ; {} sinon. R (ou la molette) : ses noisettes ; ce qui ne tient pas dans les mains et les poches tombe au sol.
+func aimed_cache(hit: Dictionary) -> Dictionary:
+	if animals == null or not is_instance_valid(player) or player.camera == null:
+		return {}
+	var from: Vector3 = player.camera.global_position
+	var reach: float = player.break_reach
+	if not hit.is_empty() and hit.get("position") is Vector3:
+		reach = minf(reach, from.distance_to(hit.position) + 0.25)
+	return animals.cache_on_ray(from, -player.camera.global_transform.basis.z, reach)
+
+func _take_cache(cache: Dictionary) -> bool:
+	var nuts := int(cache.nuts)
+	var pile: Array = []
+	for unit in range(nuts):
+		pile.append(Inventory.traits({"objet": "noisette"}))
+	var value := {"objet": "noisette", "pile": pile}
+	var result := inventory.add_to_selected(value)
+	var added := int(result.added)
+	var dropped := 0
+	if added < nuts and is_instance_valid(ground):
+		var at: Vector3 = (cache.at as Vector3) + Vector3.UP * 0.15
+		for unit in Inventory.units(value).slice(added):
+			ground.drop(unit, at, at + Vector3(randf_range(-0.2, 0.2), 0.0, randf_range(-0.2, 0.2)), _rest_height, 0.1)
+			dropped += 1
+		objects_dirty = objects_dirty or dropped > 0
+	animals.take_cache(cache)
+	inventory_unsaved = true
+	inventory.changed.emit()
+	notebook_mark("cachette")
+	show_choice("Cachette d'écureuil : %d noisettes%s" % [nuts, " (%d au sol)" % dropped if dropped > 0 else ""])
+	_grab_gesture({"objet": "feuilles"}, cache.at)
+	return true
 
 # Animal visé (son nom s'affiche) : devant ce que touche le regard, à portée de main ; {} sinon.
 func aimed_animal(hit: Dictionary) -> Dictionary:

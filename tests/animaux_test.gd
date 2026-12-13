@@ -170,7 +170,7 @@ func flat(position: Vector3) -> Vector2:
 func _run() -> void:
 	var info: Dictionary = Species.SPECIES.ecureuil
 	# --- A. Versions d'apparition (monde.json). ---
-	check(Species.current_versions() == {"ecureuil": 2, "renard": 1, "sphere": 1, "rat_demon": 1, "piranha": 1, "brioche": 1} and Species.complete({}) == Species.current_versions() and Species.complete(null) == Species.current_versions(), "a world from before the animals takes the current appearance versions")
+	check(Species.current_versions() == {"ecureuil": 2, "renard": 1, "sphere": 1, "rat_demon": 1, "piranha": 1, "brioche": 1, "pic": 1} and Species.complete({}) == Species.current_versions() and Species.complete(null) == Species.current_versions(), "a world from before the animals takes the current appearance versions")
 	check(Species.complete({"ecureuil": 1}, {"ecureuil": 3, "renard": 1}) == {"ecureuil": 1, "renard": 1}, "a noted version never changes ; a species added later takes its current version")
 	check(Species.complete({"ecureuil": "x", "dragon": 2, "renard": 0, 7: 1}, {"ecureuil": 2, "renard": 4}) == {"ecureuil": 2, "renard": 4}, "anything that is not « known species → whole number ≥ 1 » is set aside")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(CATALOG_PATH))
@@ -179,7 +179,7 @@ func _run() -> void:
 	var made: Dictionary = catalog.create_world("Animaux essai", "4242")
 	var base_path: String = catalog.world_folder(made.id).path_join(Store.BASE_FILE)
 	var base: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(base_path))
-	check(made.get("animals") == {"ecureuil": 2, "renard": 1, "sphere": 1, "rat_demon": 1, "piranha": 1, "brioche": 1} and base.get("animaux") == {"ecureuil": 2.0, "renard": 1.0, "sphere": 1.0, "rat_demon": 1.0, "piranha": 1.0, "brioche": 1.0}, "a new world notes the appearance versions in monde.json at once")
+	check(made.get("animals") == {"ecureuil": 2, "renard": 1, "sphere": 1, "rat_demon": 1, "piranha": 1, "brioche": 1, "pic": 1} and base.get("animaux") == {"ecureuil": 2.0, "renard": 1.0, "sphere": 1.0, "rat_demon": 1.0, "piranha": 1.0, "brioche": 1.0, "pic": 1.0}, "a new world notes the appearance versions in monde.json at once")
 	# #159 : « Rattraper le temps », réglage du monde : Oui par défaut, enregistré dans la liste et dans monde.json.
 	check(Catalog.TIME_OPTIONS.catch_up.default == "yes" and Catalog.TIME_OPTIONS.catch_up.options.keys() == ["yes", "no"] and made.get("catch_up", "yes") == "yes" and base.get("rattraper_le_temps") == "yes", "« Rattraper le temps » is a setting of the world, Oui by default")
 	check(catalog.set_time_option(made.id, "catch_up", "no") and Catalog.new(CATALOG_PATH).find_world(made.id).catch_up == "no" and JSON.parse_string(FileAccess.get_file_as_string(base_path)).get("rattraper_le_temps") == "no" and not catalog.set_time_option(made.id, "catch_up", "peut-etre"), "it is saved with the world (list of worlds and monde.json)")
@@ -230,7 +230,7 @@ func _run() -> void:
 	catalog._write_base_for(made.id)
 	var old_catalog := Catalog.new(CATALOG_PATH)
 	check(not old_catalog.find_world(made.id).has("animals") and JSON.parse_string(FileAccess.get_file_as_string(base_path)).get("animaux") == {}, "a world from before 0.0.9.2 has nothing noted")
-	check(old_catalog.set_animals(made.id, Species.complete(old_catalog.find_world(made.id).get("animals", {}))) and Catalog.new(CATALOG_PATH).find_world(made.id).get("animals") == Species.current_versions() and JSON.parse_string(FileAccess.get_file_as_string(base_path)).get("animaux") == {"ecureuil": 2.0, "renard": 1.0, "sphere": 1.0, "rat_demon": 1.0, "piranha": 1.0, "brioche": 1.0}, "first opening: the versions are written in the list of worlds and in monde.json")
+	check(old_catalog.set_animals(made.id, Species.complete(old_catalog.find_world(made.id).get("animals", {}))) and Catalog.new(CATALOG_PATH).find_world(made.id).get("animals") == Species.current_versions() and JSON.parse_string(FileAccess.get_file_as_string(base_path)).get("animaux") == {"ecureuil": 2.0, "renard": 1.0, "sphere": 1.0, "rat_demon": 1.0, "piranha": 1.0, "brioche": 1.0, "pic": 1.0}, "first opening: the versions are written in the list of worlds and in monde.json")
 	check(old_catalog.set_animals(made.id, {"ecureuil": 9, "renard": 5, "sphere": 4}) and old_catalog.find_world(made.id).animals == Species.current_versions(), "a noted version is kept for ever")
 	# monde.json fait foi si la liste des mondes a perdu la note.
 	old_catalog.worlds[0].erase("animals")
@@ -405,6 +405,9 @@ func _run() -> void:
 		manager.update(DT)
 		life_usec += Time.get_ticks_usec() - update_started
 		for near_family in manager.near:
+			# 0.0.9.11 (#189) : les pics vivent sur les troncs et volent (pics_test.gd).
+			if bool(near_family.info.get("perches", false)):
+				continue
 			for animal in near_family.members:
 				states_seen[animal.state] = true
 				if last.has(animal):
@@ -415,6 +418,8 @@ func _run() -> void:
 				last[animal] = [animal.position, animal.airborne]
 		if step % 15 == 0:
 			for near_family in manager.near:
+				if bool(near_family.info.get("perches", false)):
+					continue
 				for animal in near_family.members:
 					worst_far = maxf(worst_far, flat(animal.position).distance_to(near_family.home) - near_family.radius)
 					if animal.airborne:
@@ -616,6 +621,9 @@ func _run() -> void:
 	var far_late := 0.0
 	for far_family in manager.far:
 		far_late = maxf(far_late, manager.clock - far_family.far_time)
+		# 0.0.9.11 (#189) : un pic au loin : posé sur un tronc de son territoire (pics_test.gd).
+		if bool(far_family.info.get("perches", false)):
+			continue
 		for animal in far_family.members:
 			if far_before.has(animal) and animal.position.distance_to(far_before[animal]) > 0.5:
 				far_moved += 1

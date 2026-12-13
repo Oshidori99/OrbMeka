@@ -37,7 +37,10 @@ const HISS := 10
 # il joue à la pelote (Brioche).
 const CARESS := 11
 const PLAY := 12
-const STATE_CLIPS := ["repos", "guet", "marche", "saut", "mange", "dort", "mord", "grimpe", "frotte", "sursaut", "feule", "caresse", "joue"]
+# 0.0.9.11 (#189) : le pic frappe le tronc (il creuse sa loge, ou cherche à manger) et vole d'un arbre à l'autre.
+const PECK := 13
+const FLY := 14
+const STATE_CLIPS := ["repos", "guet", "marche", "saut", "mange", "dort", "mord", "grimpe", "frotte", "sursaut", "feule", "caresse", "joue", "frappe", "vol"]
 
 # Nom de l'animation d'un état pour cette espèce (« clips » : ses noms à elle, ex. le renard trotte au lieu de bondir).
 # 0.0.9.10 : une caresse de Brioche : sa variante (caresse_1 à caresse_3).
@@ -82,6 +85,12 @@ static func sleeps_now(info: Dictionary, night: bool) -> bool:
 #   climbs       : grimpe aux arbres en fuite (écureuil) ; drawn : « sphere » (dessinée par le code, en série, roule)
 #   habitat      : « feuillus », « noisetiers » (écureuils, version d'apparition 2 : près des noisetiers des forêts et
 #                  vergers), « lisieres » (bord des forêts : renard), « pres » (prairies et lisières : sphères)
+#   0.0.9.11 (#189, animaux qui modifient le monde) : perches : vit accroché aux troncs des arbres de son territoire et
+#   vole de l'un à l'autre (le pic ; drawn « pic » : dessiné en série, il frappe et bat des ailes par la carte
+#   graphique) ; loge : creuse une loge dans le plus gros arbre de son territoire (LOGE_DAYS jours de jeu) ; nest : fait
+#   un nid de feuilles et de brindilles dans un arbre (NEST_DAYS jours), ou s'installe dans une loge de pic finie toute
+#   proche ; caches : cache des noisettes dans le sol (une cachette par jour de jeu), et dans le tronc s'il vit dans une
+#   loge (animals.gd, « Travaux des animaux »).
 const SPECIES := {
 	"ecureuil": {
 		"name": "Écureuil", "young_name": "Jeune écureuil", "kind": CELESTIAL, "version": 2,
@@ -96,6 +105,24 @@ const SPECIES := {
 		"active": "jour", "climbs": true,
 		# 0.0.9.10 (#60) : il se laisse caresser (clic droit, main vide, s'il nous accepte) ; une petite tape : il râle.
 		"pet": true, "clips": {"sursaut": "rale"},
+		# 0.0.9.11 (#189) : son nid, ses cachettes (sans changer le tirage des familles : même version d'apparition).
+		"nest": true, "caches": true,
+	},
+	# 0.0.9.11 (#189) : le pic, céleste (petit, rond, calotte rouge, grands yeux), environ 15 couples par monde dans les
+	# forêts de feuillus et les vergers. Il vit accroché aux troncs, frappe l'écorce par rafales et vole d'arbre en arbre ;
+	# chaque couple creuse sa loge dans le plus gros arbre de son territoire (trois jours de jeu) et y dort la nuit. Trop
+	# haut pour une caresse ; une petite tape : il s'envole plus loin. Modèle : sources_blender/animaux/pic.py.
+	"pic": {
+		"name": "Pic", "young_name": "Jeune pic", "kind": CELESTIAL, "version": 1,
+		"likes": [], "trust": 0.3, "shy": 0.0,
+		"portrait": "res://assets/ui/animaux/pic.png",
+		"height": 0.23, "young_size": [0.85, 0.9], "adult_size": [0.95, 1.05],
+		"habitat": "feuillus", "family_area": 2400.0, "lowest": 10, "highest": 18,
+		"group": [2, 2], "territory": [10.0, 14.0], "spacing": 24.0,
+		"walk": 0.3, "run": 3.2, "flee": 3.2, "flee_at": 1.6, "flee_crouched": 0.9, "calm_at": 4.0,
+		"step_up": 0.0, "drop": 99.0, "slope": 1.2, "wade": 0.06,
+		"bird_model": "res://assets/animals/pic.glb", "drawn": "pic", "perches": true, "free": true,
+		"active": "jour", "hit_radius": 0.13, "loge": true,
 	},
 	# #330 : le renard, neutre (choix final de l'utilisateur, 12.12 ; son modèle du monde est un peu moins mignon que le
 	# personnage) et farouche. Environ 8 familles de 3, au bord des forêts ; le jour il dort en boule devant son terrier

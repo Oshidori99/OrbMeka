@@ -273,3 +273,8 @@ En attendant, le jeu joue un son proche (world.gd SOUND_FALLBACKS) : les miaous 
   ecureuil_rale_1 à 3       écureuil qui râle (cris secs, en rafale)
 Brioche céleste (celeste_couronne, celeste_baton, celeste_aura, celeste_eclair, celeste_depart) : sons fabriqués par le
 jeu (scripts/game_sounds.gd), aucun fichier.
+
+SONS ATTENDUS (0.0.9.11, #189 pics et écureuils) — pas encore de fichier
+En attendant, le jeu les fabrique (scripts/game_sounds.gd) :
+  pic_tambour_1 à 3         pic qui tambourine sur un tronc (rafale rapide de coups secs)
+  pic_cri_1 à 3             petit cri de pic, aigu et bref

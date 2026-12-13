@@ -136,6 +136,9 @@ const MADE := {
 	"celeste_baton": {"s": 0.35, "montee": 0.001, "chute": 16.0, "grave": 200.0, "aigu": 2400.0, "choc": [90.0, 0.8], "note": [880.0, 0.25], "force": 0.65},
 	"celeste_aura": {"s": 1.0, "montee": 0.3, "chute": 3.0, "grave": 600.0, "aigu": 5000.0, "glisse": [440.0, 880.0, 0.35], "force": 0.35},
 	"celeste_eclair": {"s": 0.9, "montee": 0.001, "chute": 4.0, "grave": 150.0, "aigu": 7000.0, "choc": [55.0, 0.8], "grains": 18, "force": 0.7},
+	# 0.0.9.11 (#189) : le pic : son tambour (une rafale rapide de petits coups secs sur l'écorce) et son petit cri.
+	"pic_tambour": {"s": 0.75, "montee": 0.001, "chute": 2.5, "grave": 500.0, "aigu": 3200.0, "grains": 16, "choc": [420.0, 0.5], "force": 0.45},
+	"pic_cri": {"s": 0.22, "montee": 0.004, "chute": 14.0, "grave": 2400.0, "aigu": 7000.0, "glisse": [3600.0, 2900.0, 0.4], "force": 0.3},
 	"celeste_depart": {"s": 0.6, "montee": 0.05, "chute": 5.0, "grave": 1500.0, "aigu": 8000.0, "glisse": [1320.0, 2640.0, 0.3], "force": 0.3},
 }
 # 0.0.8.70 : sons en boucle (bus « Ambiance »), fabriqués quand il n'y a pas de fichier <nom>.ogg : durée (s), bruit
