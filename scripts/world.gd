@@ -65,6 +65,8 @@ const ObjectDetector = preload("res://scripts/object_detector.gd")
 var detector_on := false
 var detector_action := ""
 var detector_head := "hache"
+# 0.0.9.15 (#353) : l'objet cherché seul (un rôle de la fabrication, bouton « Trouver » de O + F) ; vide : tous.
+var detector_role := ""
 # Écart entre le texte de ce qu'on vise et la mini-carte (ni collé ni loin).
 const LOOKED_GAP := 16.0
 var _looked_wait := 0.0
@@ -182,6 +184,9 @@ func _ready() -> void:
 		var saved_action := str(detector.get("action", ""))
 		detector_action = saved_action if ObjectDetector.ROLES.has(saved_action) else ""
 		detector_head = str(detector.get("tete", "hache"))
+		detector_role = str(detector.get("role", ""))
+		if not ObjectDetector.roles(detector_action).has(detector_role):
+			detector_role = ""
 		detector_on = bool(detector.get("allume", false)) and not detector_action.is_empty()
 	brioche_load(saved_player.get("brioche", {}))
 	# 0.0.8.27 (#160) : l'heure relue (ancien monde ou nouveau : 6 h 30 depuis 0.0.9.6.3, 8 h avant).
@@ -2261,6 +2266,8 @@ func _prepare_crafting() -> void:
 func remember_crafting(action: String, head: String) -> void:
 	if not ObjectDetector.ROLES.has(action):
 		return
+	if action != detector_action or head != detector_head:
+		detector_role = ""
 	detector_action = action
 	detector_head = head
 	_looked_wait = 0.0
@@ -2272,10 +2279,32 @@ func toggle_detector() -> void:
 		return
 	detector_on = not detector_on
 	notebook_mark("detecteur")
-	show_choice(("Détecteur : %s" % ObjectDetector.action_name(detector_action, detector_head)) if detector_on else "Détecteur éteint")
+	show_choice(("Détecteur : %s" % detector_name()) if detector_on else "Détecteur éteint")
 	play_ui("inventaire_ouvrir" if detector_on else "inventaire_fermer")
 	_looked_wait = 0.0
 
+# 0.0.9.15 (#353, demande de l'utilisateur) : le bouton « Trouver » sous un objet qui manque (O + F) : le détecteur
+# cherche cet objet-là (ex. la longue branche droite de l'épieu) ; O + F se ferme pour aller le chercher.
+func find_role(action: String, head: String, role: String) -> void:
+	if not ObjectDetector.roles(action).has(role):
+		return
+	detector_action = action
+	detector_head = head
+	detector_role = role
+	detector_on = true
+	notebook_mark("detecteur")
+	if crafting_open:
+		close_crafting()
+	show_choice("Détecteur : %s" % detector_name())
+	play_ui("inventaire_ouvrir")
+	_looked_wait = 0.0
+
+# Nom de ce que cherche le détecteur : la fabrication, ou l'objet cherché seul (« Épieu : longue branche »).
+func detector_name() -> String:
+	var name := ObjectDetector.action_name(detector_action, detector_head)
+	if detector_role.is_empty():
+		return name
+	return "%s : %s" % [name, str(CraftingUI.ROLE_SHORT.get(detector_role, detector_role)).to_lower()]
 # 0.0.8.11 (rapport Web : 104 ms à la première ouverture de l'inventaire, 196 ms pour la fabrication) : derrière l'écran de
 # chargement, une fois la vue construite, l'inventaire et la fabrication (créée d'avance) sont dessinés UI_PREWARM_FRAMES
 # images, presque transparents, puis cachés. -1 : pas encore ; 0 : fait.
@@ -5642,7 +5671,7 @@ func _update_looked(delta: float) -> void:
 	if is_instance_valid(looked_info):
 		looked_info.text = ObjectDetector.wood_info(value)
 		looked_info.visible = not looked_info.text.is_empty()
-	var verdict: Dictionary = ObjectDetector.judge(detector_action, detector_head, value) if detector_on else {}
+	var verdict: Dictionary = ObjectDetector.judge(detector_action, detector_head, value, detector_role) if detector_on else {}
 	if is_instance_valid(looked_mark):
 		looked_mark.visible = not verdict.is_empty()
 		if not verdict.is_empty():
@@ -7357,7 +7386,7 @@ func player_data() -> Dictionary:
 		# 0.0.8.16 (#208) : Carnet de route : cases et étapes cochées, message du début déjà montré.
 		"carnet": notebook.to_array(), "carnet_vu": notebook_seen, "carnet_ouvert": notebook_opened,
 		# 0.0.9.9 (#335) : le détecteur d'objets et la dernière fabrication choisie (O + F).
-		"detecteur": {"action": detector_action, "tete": detector_head, "allume": detector_on},
+		"detecteur": {"action": detector_action, "tete": detector_head, "role": detector_role, "allume": detector_on},
 		# 0.0.9.10 (#60) : petites tapes sur les célestes, éclairs de Brioche céleste, dernier cadeau de Brioche.
 		"brioche": brioche_save(),
 		# 0.0.8.27 (#160) : l'heure du jour (minutes).

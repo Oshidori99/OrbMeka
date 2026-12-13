@@ -3,6 +3,9 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Animaux » (0.0.9) ===
 
+0.0.9.15 — Détecteur : la loupe « Trouver » sous chaque objet qui manque dans la fabrication (O + F) cherche cet objet-là ; chaque ligne dit ce qu'il faut (épaisseur, longueur)
+  #353 ; le détecteur dit ce qu'il cherche (« Épieu : longue branche ») ; enregistré dans joueur.json ; Carnet de route (Détecteur).
+
 0.0.9.14 — Créatif rangé comme la Survie (deux mains, poches, sacs portés) avec une grille de 5 × 10 au-dessus ; cadeaux de Brioche : on choisit combien, de 1 à 50 ; on entend Brioche manger et ronronner
   #356 #357 #358 ; ronron plus fort, entendu à 10 m ; mondes d'avant : les cases 7 à 10 du Créatif passent dans la grille.
 
