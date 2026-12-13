@@ -201,6 +201,30 @@ func _run() -> void:
 	check(w.gift_ready(0.9), "the next game day, a new gift is possible")
 	w.open_gift()
 	check(w.gift_open and is_instance_valid(w.gift_ui) and w.gift_ui.tiles.size() == offered.size(), "the picker opens with all the pictures")
+	# 0.0.9.14 (#357, demande de l'utilisateur) : après l'objet, combien (1 à 50, 50 au départ) ; − et + ; ✔ le donne.
+	w.set_game_mode(Inventory.CREATIVE)
+	var ui_gift: CanvasLayer = w.gift_ui
+	ui_gift.choose("noisette")
+	check(ui_gift.amount_box.visible and not ui_gift.choice_scroll.visible and ui_gift.amount == 50 and ui_gift.amount_label.text == "50" and ui_gift.more_button.disabled and ui_gift.chosen_picture.texture != null, "an item chosen: how many, 50 at first, its picture, the number under it (#357)")
+	ui_gift.more_button.pressed.emit()
+	ui_gift.less_button.pressed.emit()
+	ui_gift.less_button.pressed.emit()
+	ui_gift.set_amount(0)
+	check(ui_gift.amount == 1 and ui_gift.less_button.disabled and ui_gift.slider.value == 1.0, "− and +: from 1 to 50, never less than 1")
+	ui_gift.set_amount(7)
+	var nuts_before := 0
+	for place: Array in w.inventory._places():
+		if w.inventory.item(place[0], place[1]).get("objet", "") == "noisette":
+			nuts_before += Inventory.count(w.inventory.item(place[0], place[1]))
+	w.gift_at = -100000.0
+	ui_gift.confirm()
+	var nuts_after := 0
+	for place: Array in w.inventory._places():
+		if w.inventory.item(place[0], place[1]).get("objet", "") == "noisette":
+			nuts_after += Inventory.count(w.inventory.item(place[0], place[1]))
+	check(not w.gift_open and nuts_after - nuts_before == 7, "✔: exactly the number chosen is given (7 hazelnuts: %d)" % (nuts_after - nuts_before))
+	w.open_gift()
+	check(ui_gift.choice_scroll.visible and not ui_gift.amount_box.visible, "opened again: back to the pictures")
 	w.close_gift()
 	check(not w.gift_open, "Échap or ✕: closed, the gift stays ready")
 	w.set_game_mode(Inventory.CREATIVE)

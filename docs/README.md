@@ -1,6 +1,25 @@
-# OrbMeka™ — prototype 0.0.9.13
+# OrbMeka™ — prototype 0.0.9.14
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
+
+## 0.0.9.14 — Créatif comme la Survie, cadeaux au choix, Brioche qu'on entend
+Publiée. Trois demandes de l'utilisateur (#356 à #358).
+- **Créatif rangé comme la Survie** (#356) : les mêmes cases qu'en Survie (deux mains, poches, cases des sacs seulement
+  avec un sac porté), sans limite de poids ; en plus, une **grille de 5 × 10** toujours visible, juste au-dessus des mains
+  et des poches (cases un peu plus petites, le nom au survol). Plus d'onglet « Inventaire » ni de barre de 10 cases ;
+  l'équipement du Créatif : seulement les deux places des sacs ; « Jeter » et « Supprimer » côte à côte. En passant en
+  Survie, seuls les objets de la grille cherchent une autre place. Mondes d'avant : ce qui était dans les cases 7 à 10 du
+  Créatif sans sac passe dans la grille (rien ne se perd).
+- **Cadeau de Brioche : combien** (#357) : après l'objet, son image entre − et +, le nombre dessous (50 au départ, de 1 à
+  50), une glissière ; ✔ (ou Entrée) le donne, ← revient aux objets ; flèches et − / + du clavier aussi.
+- **Sons de Brioche** (#358) : il **grignote** sa Ronronnelle (à l'arrivée, puis toutes les 1,5 s tant qu'il mange près
+  de nous, plus fort qu'avant) ; il **ronronne** aussi en mangeant et au repos près de nous quand il a très confiance ;
+  ronron plus fort, entendu à 10 m (avant : 7 m).
+- Tests réussis (PC, sans fenêtre) : inventory, inventory_more, sac, barre_sacs, game_mode, mains, brioche,
+  brioche_celeste, animaux et les autres tests qui utilisent l'inventaire ; captures (fenêtre hors écran, 1280 × 720) :
+  inventaire du Créatif, choix du cadeau, combien.
+- À tester en jouant : ranger en Créatif (mains, poches, grille), porter un sac en Créatif, passer en Survie ; un cadeau
+  de Brioche avec un petit nombre ; l'entendre manger et ronronner (au repos près de vous).
 
 ## 0.0.9.13 — Corrections après la 0.0.9.8
 Publiée. Lot de corrections notées en jouant (#338 à #350), plus le renard plus grand.

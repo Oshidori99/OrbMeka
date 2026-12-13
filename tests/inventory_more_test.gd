@@ -142,11 +142,11 @@ func _run() -> void:
 	inv.put("bar", 1, {})
 	inv.put("bar", 1, {"objet": "caillou", "pile": [{"taille": 2}, {"taille": 5}]})
 	await process_frame
-	var owned: Object = ui._creative_bar_slots[1]
+	var owned: Object = ui._survival_bar_slots[1]
 	ui._toggle_more(owned)
 	await process_frame
 	var owned_cards: Array = ui.more_nodes[0].get_children() if not ui.more_nodes.is_empty() else []
-	check(owned.more and owned_cards.size() == 2 and owned_cards.all(func(card): return card is PanelContainer) and ui.more_nodes[0].get_parent() == owned.get_parent().get_parent() and ui.screen.find_children("MoreScroll", "", true, false).is_empty(), "creative, an owned stack: one details card per object, under the bar, no variants")
+	check(owned.more and owned_cards.size() == 2 and owned_cards.all(func(card): return card is PanelContainer) and ui.screen.find_children("MoreScroll", "", true, false).is_empty(), "creative, an owned stack: one details card per object, no variants")
 	ui._close_more()
 	# D + T (0.0.7.31) : toujours l'objet en main ; D seul ne fait rien ; D + T de nouveau referme.
 	inv.select(1)
@@ -182,24 +182,25 @@ func _run() -> void:
 	ui._drag_over(["bar", 3])
 	ui._drag_over(["bar", 4])
 	ui._drag_over(["bar", 5])
-	check(ui.drag_places.size() == 3 and ui._creative_bar_slots[3].dragged and ui._creative_bar_slots[3].drag_mark == "+2", "left drag: 3 slots chosen (not the start), « +2 » shown")
+	check(ui.drag_places.size() == 3 and ui._survival_bar_slots[3].dragged and ui._survival_bar_slots[3].drag_mark == "+2", "left drag: 3 slots chosen (not the start), « +2 » shown")
 	ui._end_drag()
-	check(Inventory.count(inv.item("bar", 3)) == 2 and Inventory.count(inv.item("bar", 4)) == 2 and Inventory.count(inv.item("bar", 5)) == 2 and Inventory.count(ui.cursor_item) == 1 and not ui._creative_bar_slots[3].dragged, "left drag: 7 shared in 2 + 2 + 2, 1 left in hand")
+	check(Inventory.count(inv.item("bar", 3)) == 2 and Inventory.count(inv.item("bar", 4)) == 2 and Inventory.count(inv.item("bar", 5)) == 2 and Inventory.count(ui.cursor_item) == 1 and not ui._survival_bar_slots[3].dragged, "left drag: 7 shared in 2 + 2 + 2, 1 left in hand")
 	ui._start_drag(MOUSE_BUTTON_RIGHT, [])
-	ui._drag_over(["bar", 6])
-	check(Inventory.count(inv.item("bar", 6)) == 1 and ui.cursor_item.is_empty(), "right drag: one object per slot")
+	ui._drag_over(["grid", 6])
+	check(Inventory.count(inv.item("grid", 6)) == 1 and ui.cursor_item.is_empty(), "right drag: one object per slot")
 	ui._end_drag()
-	inv.put("bar", 7, Inventory.single({"objet": "pomme", "taille": 2}))
-	check(not inv.item("bar", 7).is_empty(), "an apple in the bar")
+	inv.put("grid", 7, Inventory.single({"objet": "pomme", "taille": 2}))
+	check(not inv.item("grid", 7).is_empty(), "an apple in the grid")
 	ui._on_slot(MOUSE_BUTTON_LEFT, "bar", 3)
 	ui._start_drag(MOUSE_BUTTON_LEFT, [])
-	ui._drag_over(["bar", 7])
+	ui._drag_over(["grid", 7])
 	check(ui.drag_places.is_empty(), "left drag: a slot with another kind of object is skipped")
 	ui._end_drag()
 	ui._drop_cursor()
 	for index in [3, 4, 5, 6, 7]:
 		inv.put("bar", index, {})
-	inv.put("grid", 0, {})
+	for index in [0, 6, 7]:
+		inv.put("grid", index, {})
 	inv.put("bar", 1, {"objet": "caillou", "pile": [{"taille": 2}, {"taille": 5}]})
 	# Touche J dans l'inventaire : l'objet tenu (un seul, ou tout avec Ctrl) au sol, en Créatif aussi.
 	ui._on_slot(MOUSE_BUTTON_LEFT, "bar", 1)
@@ -239,7 +240,7 @@ func _run() -> void:
 	# D + T en jeu : l'inventaire s'ouvre sur les détails de l'objet en main.
 	inv.put("bar", 0, {"objet": "caillou", "pile": [{"taille": 2}]})
 	world.show_held_details()
-	check(ui.is_open() and ui.more_slot == ui._creative_bar_slots[0], "D + T in game: the inventory opens on the details of the object in hand")
+	check(ui.is_open() and ui.more_slot == ui._survival_bar_slots[0], "D + T in game: the inventory opens on the details of the object in hand")
 	world.close_inventory(false)
 	# Survie : Ctrl + J : tout le tas au sol.
 	app.set_world_game_mode(Catalog.GAME_SURVIVAL)

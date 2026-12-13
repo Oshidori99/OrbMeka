@@ -851,7 +851,8 @@ func _run() -> void:
 	var listen := func(animal, _family, given: bool) -> void: heard.append([animal, given])
 	manager.ate.connect(listen)
 	var hand_before: int = w.inventory.selected()
-	w.inventory.select(9)
+	# 0.0.9.14 (#356) : une case vide (en Créatif, sans sac : mains et poches seulement).
+	w.inventory.select(w.inventory.bar_slots().filter(func(index): return w.inventory.item("bar", index).is_empty())[-1])
 	friend.time_left = 0.0
 	friend.state = Species.REST
 	var toward_player: Vector2 = (flat(w.player.global_position) - flat(friend.position)).normalized()

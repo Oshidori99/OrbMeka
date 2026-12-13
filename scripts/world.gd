@@ -2728,8 +2728,25 @@ func _update_ambience(delta: float) -> void:
 	sounds.set_loop("torche_boucle", torches.slice(0, 2), -14.0, 14.0)
 	sounds.set_loop("eau_riviere", river_spot(ear), -5.0, RIVER_HEAR + 4.0)
 	sounds.set_loop("eau_lac", lake_spot(ear), -10.0, 24.0)
-	# 0.0.9.8 (#60) : Brioche ronronne quand il se frotte (un son doux, entendu de près).
-	sounds.set_loop("brioche_ronron", animals.purr_spots() if animals != null else [], -6.0, 7.0)
+	# 0.0.9.8 (#60) : Brioche ronronne quand il se frotte (un son doux, entendu de près). 0.0.9.14 (#358, demande de
+	# l'utilisateur) : aussi en mangeant et au repos près de nous en grande confiance ; plus fort, entendu à 10 m.
+	sounds.set_loop("brioche_ronron", animals.purr_spots() if animals != null else [], PURR_DB, PURR_HEAR)
+	# 0.0.9.14 (#358) : Brioche qui mange près de nous : il grignote à l'arrivée, puis toutes les BRIOCHE_NIBBLE_EVERY s.
+	_brioche_nibble_wait -= AMBIENCE_EVERY
+	var eating: Array = animals.brioche_eating() if animals != null else []
+	if eating.is_empty():
+		_brioche_nibble_wait = 0.0
+	elif _brioche_nibble_wait <= 0.0 and (eating[0] as Vector3).distance_to(ear) <= EAT_SOUND_REACH:
+		_brioche_nibble_wait = BRIOCHE_NIBBLE_EVERY
+		var at: Vector3 = (eating[0] as Vector3) + Vector3.UP * 0.12
+		play_sound("grignoter", at, BRIOCHE_NIBBLE_DB)
+		play_sound("grignoter", at, BRIOCHE_NIBBLE_DB - 2.0, 0.6)
+
+const PURR_DB := -1.0
+const PURR_HEAR := 10.0
+const BRIOCHE_NIBBLE_EVERY := 1.5
+const BRIOCHE_NIBBLE_DB := -3.0
+var _brioche_nibble_wait := 0.0
 
 # Là où coule la rivière la plus proche de l'oreille ([] : aucune à portée).
 func river_spot(ear: Vector3) -> Array:
@@ -9005,6 +9022,9 @@ var _eat_sound_at := -10.0
 func _on_animal_ate(animal, family, given: bool) -> void:
 	if not is_instance_valid(player) or animal.position.distance_to(player.global_position) > EAT_SOUND_REACH:
 		return
+	# 0.0.9.14 (#358) : Brioche grignote tout le temps qu'il mange (_update_ambience), pas une fois de plus ici.
+	if family.species == "brioche" and not given:
+		return
 	var now := Time.get_ticks_msec() / 1000.0
 	var at: Vector3 = animal.position + Vector3.UP * 0.12
 	# 0.0.9.5 : chacun son son : l'écureuil grignote, le renard renifle puis croque la pomme qu'on lui donne, la sphère
@@ -9521,8 +9541,8 @@ func open_gift() -> void:
 		gift_ui = GiftUI.new()
 		gift_ui.setup(text_scale)
 		add_child(gift_ui)
-		gift_ui.picked.connect(func(id: String) -> void:
-			receive_gift(id)
+		gift_ui.picked.connect(func(id: String, amount: int) -> void:
+			receive_gift(id, amount)
 			close_gift())
 		gift_ui.closed.connect(close_gift)
 	gift_open = true
@@ -9542,19 +9562,21 @@ func close_gift() -> void:
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
-# Le cadeau choisi : jusqu'à GIFT_MAX, rangés où ils tiennent ; GIFT_GROUND de plus au sol au plus. Rend le nombre reçu.
-func receive_gift(id: String) -> int:
+# Le cadeau choisi : « amount » (0.0.9.14, #357 : choisi de 1 à GIFT_MAX ; avant : toujours GIFT_MAX), rangés où ils
+# tiennent ; GIFT_GROUND de plus au sol au plus. Rend le nombre reçu.
+func receive_gift(id: String, amount: int = GIFT_MAX) -> int:
+	amount = clampi(amount, 1, GIFT_MAX)
 	var model := Inventory.catalog_item(id)
 	if not Inventory.ITEMS.has(str(model.get("objet", ""))):
 		return 0
 	var value := {"objet": model.objet}
 	if Inventory.is_object(model):
 		var pile := []
-		for unit in range(GIFT_MAX):
+		for unit in range(amount):
 			pile.append(Inventory.traits(model))
 		value.pile = pile
 	else:
-		value.nombre = GIFT_MAX
+		value.nombre = amount
 	var added := inventory.add(value)
 	var dropped := 0
 	if is_instance_valid(ground) and is_instance_valid(player):

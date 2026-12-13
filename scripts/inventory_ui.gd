@@ -4,7 +4,7 @@ extends CanvasLayer
 # Écran d'inventaire (O + I, modifiable ; Échap ou O + I pour fermer) : un panneau un peu transparent au centre,
 # le monde reste visible autour.
 # - Créatif : onglets en images en haut (0.0.7.4 : cinq petits tas pour Matériaux naturels, la pioche pour Outils),
-#   la grille de 5 × 10 et, plus bas, la barre de 10.
+#   la grille de 5 × 10 et, plus bas (0.0.9.14), les mêmes mains, poches et sacs qu'en Survie.
 # - Survie (0.0.7.4) : une ligne pour les mains (image de main, les deux cases, « 100,0 g / 1,000 kg » à droite) et,
 #   dessous, une ligne pour les poches (image de poche, les quatre cases, leur poids à droite).
 # Sous chaque case : le nom de l'objet, puis, juste dessous, son poids (Survie ; rien sous une case vide).
@@ -21,6 +21,8 @@ const PANEL_SLOT := 58.0
 const GAP := 10
 # 0.0.8.88 (#298) : entre deux lignes de la grille du Créatif (sous le nom d'une ligne) : 19 px de vide en tout (avant 51).
 const GRID_ROW_GAP := 4
+# 0.0.9.14 (#356) : taille des cases de la grille du Créatif (par rapport aux autres).
+const GRID_SCALE := 0.85
 # 0.0.8.8 : fond des cases (gris moyen un peu bleuté : objets sombres et clairs bien visibles).
 const SLOT_BACK := Color(0.4, 0.44, 0.52, 0.92)
 
@@ -367,7 +369,8 @@ var panel: PanelContainer
 var mode_label: Label
 var creative_box: VBoxContainer
 var grid_box: GridContainer
-var creative_bar: HBoxContainer
+var survival_throw: Control
+var weight_boxes := {}
 var survival_box: VBoxContainer
 var hands_weight: Label
 var pockets_weight: Label
@@ -389,7 +392,6 @@ var category := 0
 # 0.0.9.3 (#324) : onglet Animaux (après les onglets d'objets, avant Inventaire) : les portraits des animaux ; un clic sur
 # l'un d'eux le choisit (animal_chosen), puis clic droit sur le sol pour le poser (world.gd).
 static var ANIMALS_TAB: int = Inventory.CATEGORIES.size()
-static var INVENTORY_TAB: int = Inventory.CATEGORIES.size() + 1
 const CATALOG_ROWS := 2
 const AnimalSpecies = preload("res://scripts/animal_species.gd")
 signal animal_chosen(species: String)
@@ -591,11 +593,8 @@ func _build_screen() -> void:
 	var tab_px := roundi(side * 0.72)
 	# 0.0.7.5 : onglets Matériaux naturels, Cailloux, Fruits, Outils, puis, tout à droite, Inventaire (la grille).
 	# 0.0.9.3 : puis Animaux (le portrait de l'écureuil), avant Inventaire.
-	for index in range(INVENTORY_TAB + 1):
-		if index == INVENTORY_TAB:
-			var push := Control.new()
-			push.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			tabs.add_child(push)
+	# 0.0.9.14 (#356) : plus d'onglet Inventaire : la grille est toujours là, au-dessus des mains et des poches.
+	for index in range(ANIMALS_TAB + 1):
 		var tab := Button.new()
 		if index == ANIMALS_TAB:
 			# Le portrait (256 points) réduit à la taille des autres onglets par le bouton lui-même.
@@ -665,14 +664,16 @@ func _build_screen() -> void:
 	var separator := HSeparator.new()
 	separator.add_theme_constant_override("separation", 6)
 	creative_box.add_child(separator)
-	# Grille de 5 lignes × 10 colonnes (Créatif).
+	# Grille de 5 lignes × 10 colonnes (Créatif). 0.0.9.14 (#356, choix de l'utilisateur) : toujours visible, juste
+	# au-dessus des mains et des poches (avant : dans l'onglet Inventaire, la barre de 10 cases dessous).
 	grid_box = _row(Inventory.COLUMNS)
+	grid_box.name = "GrilleCreatif"
 	grid_box.add_theme_constant_override("v_separation", GRID_ROW_GAP)
-	scroll_body.add_child(grid_box)
+	column.add_child(grid_box)
 	for index in range(Inventory.GRID_SIZE):
-		# 0.0.7.9 : le nom sous chaque objet (demande de l'utilisateur).
-		var slot := Slot.new(side, true, _text_px())
-		slot.set_one_line()
+		# 0.0.7.9 : le nom sous chaque objet (demande de l'utilisateur). 0.0.9.14 (#356) : la grille toujours là, avec les
+		# mains et les poches dessous : cases un peu plus petites, le nom au survol (le nombre reste sur l'image).
+		var slot := Slot.new(roundf(side * GRID_SCALE))
 		slot.clicked.connect(_on_slot_click.bind("grid", index))
 		slot.double_clicked.connect(_on_double.bind("grid", index))
 		slot.more_clicked.connect(_toggle_more.bind(slot))
@@ -681,47 +682,11 @@ func _build_screen() -> void:
 	panel_gap = Control.new()
 	panel_gap.custom_minimum_size = Vector2(0, 10)
 	column.add_child(panel_gap)
-	# Barre de 10 cases (Créatif), séparée et plus bas.
-	creative_bar = HBoxContainer.new()
-	creative_bar.add_theme_constant_override("separation", GAP)
-	column.add_child(creative_bar)
 	bar_slots.resize(Inventory.BAR_SIZE)
-	var creative_slots := {}
-	for index in range(Inventory.BAR_SIZE):
-		var slot := Slot.new(side, true, _text_px())
-		slot.clicked.connect(_on_slot_click.bind("bar", index))
-		slot.double_clicked.connect(_on_double.bind("bar", index))
-		slot.more_clicked.connect(_toggle_more.bind(slot))
-		creative_bar.add_child(slot)
-		creative_slots[index] = slot
-	# 0.0.9.13 (#345, demande de l'utilisateur) : en Créatif aussi, les deux places des sacs (sac tenu par la souris : on
-	# le porte ; clic sur un sac porté vide : on l'enlève) et les 4 cases du 2e sac ; le 1er sac : cases 7 à 10 de la
-	# barre. On les retrouve portés, avec ce qu'ils contiennent, en passant en Survie.
-	creative_bags = HBoxContainer.new()
-	creative_bags.name = "SacsCreatif"
-	creative_bags.add_theme_constant_override("separation", GAP)
-	column.add_child(creative_bags)
-	for which in range(2):
-		var place := Slot.new(side)
-		place.picture = ItemIcons.equipment("sac")
-		place.name = "SacCreatif_%d" % which
-		place.clicked.connect(_on_equipment.bind(which))
-		creative_bags.add_child(place)
-		creative_bag_places.append(place)
-	var bag_gap := Control.new()
-	bag_gap.custom_minimum_size = Vector2(16, 0)
-	creative_bags.add_child(bag_gap)
-	for index in range(Inventory.BAG_SLOTS):
-		var slot := Slot.new(side, true, _text_px())
-		slot.clicked.connect(_on_slot_click.bind("sac", index))
-		slot.double_clicked.connect(_on_double.bind("sac", index))
-		slot.more_clicked.connect(_toggle_more.bind(slot))
-		creative_bags.add_child(slot)
-		creative_sac_slots[index] = slot
 	# 0.0.8.37 (demande de l'utilisateur) : sous « Jeter » (au sol), « Supprimer » (il disparaît) : Créatif seulement.
-	var throw_column := VBoxContainer.new()
-	throw_column.add_theme_constant_override("separation", 4)
-	column.add_child(throw_column)
+	# 0.0.9.14 : placés sous les lignes des mains, poches et sacs (ajoutés plus bas).
+	var throw_column := HBoxContainer.new()
+	throw_column.add_theme_constant_override("separation", 24)
 	creative_throw = throw_column
 	_throw_row(throw_column)
 	var delete_row := _throw_row(throw_column, "Supprimer")
@@ -779,9 +744,15 @@ func _build_screen() -> void:
 	hands_weight = _survival_row(ItemIcons.hand(), Inventory.HANDS, side, survival_slots, "Mains", "bar", hands_and_pockets)
 	pockets_weight = _survival_row(ItemIcons.pocket(), Inventory.POCKETS, side, survival_slots, "Poches", "bar", hands_and_pockets)
 	bag_weights["Sac"] = _survival_row(ItemIcons.texture(Inventory.BAG_ID), Inventory.BAG, side, survival_slots, "Sac")
-	_throw_row(survival_box)
-	_creative_bar_slots = creative_slots
+	survival_throw = _throw_row(survival_box)
 	_survival_bar_slots = survival_slots
+	# 0.0.9.14 (#356) : Créatif : la grille juste au-dessus de ces lignes (mains, poches, sacs : les mêmes qu'en Survie),
+	# « Jeter » et « Supprimer » dessous.
+	for moved: Control in [grid_box, panel_gap]:
+		column.remove_child(moved)
+		column.add_child(moved)
+		column.move_child(moved, survival_area.get_index())
+	column.add_child(creative_throw)
 	message = _label("", 14)
 	message.add_theme_color_override("font_color", Color(0.9, 0.9, 0.85, 0.85))
 	message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -830,9 +801,6 @@ func _build_equipment(parent: Node, side: float) -> void:
 				bag_equipment.append(slot)
 
 var bag_equipment: Array = []
-var creative_bags: HBoxContainer
-var creative_bag_places: Array = []
-var creative_sac_slots := {}
 
 func _on_equipment(_button: int, which: int) -> void:
 	if not cursor_item.is_empty():
@@ -864,7 +832,6 @@ func _on_equipment(_button: int, which: int) -> void:
 	_show_cursor()
 	_say("Sac enlevé%s : posez-le dans une main, ou au sol (J). Au sol, O + V l'ouvre." % (" avec ses objets" if taken.has("sac_id") else ""))
 
-var _creative_bar_slots := {}
 var _survival_bar_slots := {}
 
 # Une ligne de Survie : image (non cliquable), les cases un peu décalées à droite, et le poids tout à droite.
@@ -913,6 +880,7 @@ func _survival_row(picture: Texture2D, indexes: Array, side: float, slots: Dicti
 	box.custom_minimum_size = Vector2(0, side)
 	box.add_theme_constant_override("separation", 3)
 	row.add_child(box)
+	weight_boxes[what] = box
 	var weight := _label("", 13)
 	weight.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(weight)
@@ -1016,9 +984,9 @@ func refresh() -> void:
 		chosen = chosen or (heavy == index and inventory.selected() in Inventory.HANDS)
 		hud_slots[index].show_item(value, busy, chosen, _note(index))
 		_set_double(hud_slots[index], index == heavy)
-		var panel_slot: Slot = _creative_bar_slots[index] if creative or not _survival_bar_slots.has(index) else _survival_bar_slots[index]
+		var panel_slot: Slot = _survival_bar_slots[index]
 		bar_slots.append(panel_slot)
-		for slot in [_creative_bar_slots.get(index), _survival_bar_slots.get(index)]:
+		for slot in [_survival_bar_slots.get(index)]:
 			if slot != null:
 				slot.show_item(value, busy, chosen, _note(index))
 				_set_double(slot, index == heavy)
@@ -1040,36 +1008,28 @@ func refresh() -> void:
 	if hud_auto != null:
 		hud_auto.active = target.is_empty()
 	for index in range(Inventory.BAR_SIZE):
-		for slot in [hud_slots[index], _creative_bar_slots.get(index), _survival_bar_slots.get(index)]:
+		for slot in [hud_slots[index], _survival_bar_slots.get(index)]:
 			if slot != null:
 				slot.target = target == ["bar", index]
 	for index in range(Inventory.GRID_SIZE):
 		grid_slots[index].target = target == ["grid", index]
 	for index in sac_slots:
 		sac_slots[index].target = target == ["sac", index]
-	# 0.0.8.21 (#207) : sacs portés : leurs lignes, leurs cases, leurs places dans l'équipement.
-	var worn := [not creative and inventory.bag_worn(0), not creative and inventory.bag_worn(1)]
+	# 0.0.8.21 (#207) : sacs portés : leurs lignes, leurs cases, leurs places dans l'équipement. 0.0.9.14 (#356) : Créatif
+	# aussi (les mêmes lignes qu'en Survie, sans poids ni volume).
+	var worn := [inventory.bag_worn(0), inventory.bag_worn(1)]
 	for index in sac_slots:
 		var value: Dictionary = inventory.item("sac", index)
-		sac_slots[index].show_item(value, false, false, "" if value.is_empty() else Inventory.format_weight(Inventory.stack_weight(value)))
+		sac_slots[index].show_item(value, false, false, "" if value.is_empty() or creative else Inventory.format_weight(Inventory.stack_weight(value)))
 	if survival_rows.has("Sac"):
 		survival_rows["Sac"].visible = worn[0]
 		survival_rows["Sac 2"].visible = worn[1]
-	hud_rows["sac"].visible = worn[0]
+	hud_rows["sac"].visible = worn[0] and not creative
 	hud_bag_gap.visible = worn[0]
 	for which in range(bag_equipment.size()):
 		var place: Slot = bag_equipment[which]
 		place.show_item(inventory.bag(which) if worn[which] else {})
 		place.tooltip_text = ("Sac en filet porté (clic : l'enlever, s'il est vide)\n" + "\n".join(Inventory.bag_lines(inventory.bag(which)))) if worn[which] else "Sac : prenez un sac en filet avec la souris et posez-le ici"
-	# 0.0.9.13 (#345) : les sacs du Créatif.
-	creative_bags.visible = creative
-	for which in range(creative_bag_places.size()):
-		var worn_here: bool = inventory.bag_worn(which)
-		creative_bag_places[which].show_item(inventory.bag(which) if worn_here else {})
-		creative_bag_places[which].tooltip_text = ("Sac porté (clic : l'enlever, s'il est vide) ; ses cases : %s" % ("7 à 10 de la barre" if which == 0 else "à droite")) if worn_here else "Sac : prenez un sac en filet avec la souris et posez-le ici (vous le retrouverez porté en Survie)"
-	for index in creative_sac_slots:
-		creative_sac_slots[index].visible = inventory.bag_worn(1)
-		creative_sac_slots[index].show_item(inventory.item("sac", index))
 	for pair in [["Sac", 0, "sac"], ["Sac 2", 1, "sac2"]]:
 		if not worn[pair[1]]:
 			continue
@@ -1084,16 +1044,22 @@ func refresh() -> void:
 			var heavier: bool = share.poids >= share.volume
 			in_game[0].set_share(share.poids if heavier else share.volume, "kg" if heavier else "L")
 			in_game[1].text = bag_weights[pair[0]].text
-	hud_gap.visible = not creative
-	# 0.0.7.5 : en Créatif, la grille seulement dans l'onglet Inventaire ; sinon les objets de l'onglet et la barre.
-	grid_box.visible = creative and category == INVENTORY_TAB
+	hud_gap.visible = true
+	# 0.0.9.14 (#356) : en Créatif, les objets de l'onglet (ou les animaux), la grille de 5 × 10, puis les mains, les
+	# poches et les sacs comme en Survie, sans poids ni volume (pas de limite en Créatif).
+	grid_box.visible = creative
 	catalog.visible = category < ANIMALS_TAB
 	animal_row.visible = creative and category == ANIMALS_TAB
-	panel_gap.visible = creative
+	panel_gap.visible = false
 	creative_box.visible = creative
-	creative_bar.visible = creative
-	survival_box.visible = not creative
-	survival_area.visible = not creative
+	survival_box.visible = true
+	survival_area.visible = true
+	survival_throw.visible = not creative
+	# Équipement : en Créatif, seulement les deux places des sacs (le reste, à venir, prend de la place pour rien).
+	for slot: Slot in equipment_slots:
+		slot.visible = not creative or slot in bag_equipment
+	for what in weight_boxes:
+		weight_boxes[what].visible = not creative
 	weights_label.visible = not creative
 	# 0.0.7.19 : poids et volume, barres (inventaire : les deux ; jeu : la limite la plus proche).
 	for what in ["mains", "poches"]:
@@ -1152,10 +1118,10 @@ func refresh() -> void:
 		_open_more(more_slot, more_sticky)
 	_fit_scroll.call_deferred()
 
-# index : un onglet d'objets (0 à CATEGORIES.size() - 1) ou INVENTORY_TAB (la grille de 5 × 10, tout à droite).
+# index : un onglet d'objets (0 à CATEGORIES.size() - 1) ou ANIMALS_TAB (les portraits des animaux, tout à droite).
 func show_category(index: int) -> void:
 	_close_more()
-	category = clampi(index, 0, INVENTORY_TAB)
+	category = clampi(index, 0, ANIMALS_TAB)
 	tab_buttons[category].set_pressed_no_signal(true)
 	var objects: Array = Inventory.CATEGORIES[category].objets if category < ANIMALS_TAB else []
 	for slot_index in range(catalog_slots.size()):
@@ -1462,7 +1428,7 @@ func _slot_for(place: Array) -> Slot:
 		return ground_bag_slots.get(place[1])
 	if place[0] == "sac":
 		return sac_slots.get(place[1])
-	var slots: Dictionary = _creative_bar_slots if inventory.mode == Inventory.CREATIVE else _survival_bar_slots
+	var slots: Dictionary = _survival_bar_slots
 	return slots.get(place[1])
 
 func _on_catalog(button: int, index: int) -> void:
@@ -1590,7 +1556,11 @@ func _fit_scroll() -> void:
 	if creative_scroll == null or scroll_body == null or not is_inside_tree():
 		return
 	var body := scroll_body.get_combined_minimum_size()
-	var limit := maxf(get_viewport().get_visible_rect().size.y * 0.5, 160.0)
+	var screen_height := get_viewport().get_visible_rect().size.y
+	# 0.0.9.14 (#356) : la grille du Créatif et les lignes des mains et des poches sous la zone : elle prend seulement ce
+	# qui reste de la hauteur de l'écran (au moins une ligne d'objets).
+	var others := panel.get_combined_minimum_size().y - creative_scroll.custom_minimum_size.y if panel != null else 0.0
+	var limit := maxf(minf(screen_height * 0.5, screen_height * 0.95 - others), 100.0)
 	creative_scroll.custom_minimum_size = Vector2(body.x + 18.0, minf(body.y, limit))
 
 # Ligne « Jeter » : la zone à droite, sous la barre.
@@ -1695,7 +1665,7 @@ func _place_under_mouse(any: bool = false) -> Array:
 	var places := []
 	for index in range(grid_slots.size()):
 		places.append([grid_slots[index], "grid", index])
-	for slots in [_creative_bar_slots, _survival_bar_slots]:
+	for slots in [_survival_bar_slots]:
 		for index in slots:
 			places.append([slots[index], "bar", index])
 	for index in sac_slots:
@@ -1709,7 +1679,6 @@ func _place_under_mouse(any: bool = false) -> Array:
 # Cases de l'écran d'inventaire (pas celles de la barre du jeu).
 func _panel_slots() -> Array:
 	var slots: Array = catalog_slots + grid_slots
-	slots.append_array(_creative_bar_slots.values())
 	slots.append_array(_survival_bar_slots.values())
 	slots.append_array(sac_slots.values())
 	return slots

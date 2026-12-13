@@ -307,9 +307,25 @@ func set_mode(new_mode: String) -> void:
 	mode = new_mode if new_mode in [SURVIVAL, CREATIVE] else CREATIVE
 	current_mode = mode
 	var store := _store()
+	if mode == CREATIVE:
+		_tidy_creative()
 	if not usable("bar", store.selected):
 		store.selected = 0
 	changed.emit()
+
+# 0.0.9.14 (#356) : en Créatif, une case de la barre qui n'existe plus (cases du sac sans sac porté ; monde d'avant, où
+# toute la barre servait) : son objet va dans la grille (première case libre), rien ne se perd.
+func _tidy_creative() -> void:
+	var store := _store()
+	for index in range(BAR_SIZE):
+		var value: Dictionary = store.bar[index]
+		if value.is_empty() or usable("bar", index):
+			continue
+		var free: int = store.grid.find({})
+		if free < 0:
+			return
+		store.grid[free] = value
+		store.bar[index] = {}
 
 # area : « grid » (grille de 5 × 10), « bar » (barre d'objets) ou « sac » (deuxième sac, 0.0.8.21).
 func size_of(area: String) -> int:
@@ -324,7 +340,8 @@ func item(area: String, index: int) -> Dictionary:
 		return {}
 	return _store()[area][index]
 
-# Survie : seulement les mains, les poches et les sacs portés (pas de grille).
+# Survie : seulement les mains, les poches et les sacs portés (pas de grille). 0.0.9.14 (#356, demande de l'utilisateur) :
+# le Créatif rangé pareil (mains, poches, cases des sacs seulement avec un sac porté), plus sa grille de 5 × 10.
 func usable(area: String, index: int) -> bool:
 	if index < 0 or index >= size_of(area):
 		return false
@@ -333,11 +350,11 @@ func usable(area: String, index: int) -> bool:
 	if area == "sac":
 		# 0.0.9.13 (#345) : le 2e sac porté en Créatif aussi.
 		return bag_worn(1) or bag2_in_bar()
-	if mode == CREATIVE:
+	if mode == CREATIVE and area == "grid":
 		return true
 	return area == "bar" and (index in HANDS or (index in POCKETS and (not bag2_in_bar() or bag_worn(1))) or (index in BAG and bag_worn(0)))
 
-# Cases de la barre montrées : toutes en Créatif ; en Survie, les mains et les poches. 0.0.7.10 : objet lourd porté à
+# Cases de la barre montrées : les mains, les poches et le sac porté (0.0.9.14 : Créatif aussi). 0.0.7.10 : objet lourd porté à
 # deux mains : une seule case pour les deux mains (l'autre main n'est plus une case : une de moins dans la barre).
 func bar_slots() -> Array:
 	var heavy := two_handed()
@@ -1424,7 +1441,8 @@ static func units(value: Dictionary) -> Array:
 func _places() -> Array:
 	if mode == SURVIVAL:
 		return carried_places()
-	return bar_slots().map(func(index): return ["bar", index]) + range(GRID_SIZE).map(func(index): return ["grid", index])
+	# 0.0.9.14 (#356) : Créatif : comme la Survie (mains, poches, sacs portés), puis la grille.
+	return carried_places() + range(GRID_SIZE).map(func(index): return ["grid", index])
 
 # 0.0.8.21 : ce qu'on porte en Survie : mains, poches, puis les cases des sacs portés ([zone, numéro]).
 func carried_places() -> Array:
