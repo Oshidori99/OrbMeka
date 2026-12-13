@@ -3,6 +3,9 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Animaux » (0.0.9) ===
 
+0.0.9.11 — Pics et écureuils qui changent le monde : le pic, céleste, vit sur les troncs, frappe l'écorce et vole d'arbre en arbre ; chaque couple creuse sa loge en trois jours de jeu ; l'écureuil fait son nid ou s'installe dans une loge, et cache des noisettes (R pour les prendre)
+  Modèle et portrait du pic faits dans Blender ; loges, nids et cachettes dessinés en série ; travaux gardés dans animaux.bin, même loin du joueur.
+
 0.0.9.10 — Brioche céleste et pelote : clic droit main vide, on caresse les célestes (Brioche se dandine, s'étire ou se roule ; l'écureuil penche la tête) ; une petite tape les fait râler et, à la 3e, Brioche céleste arrive avec couronne et bâton et vous frappe de son éclair ; cadeaux de Brioche ; pelote de fibres pour jouer avec lui
   Animations faites dans Blender (caresses, râler, jouer, céleste, bâton céleste) ; image de la pelote ; sons de Brioche céleste fabriqués par le jeu.
 

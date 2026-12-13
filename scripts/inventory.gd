@@ -167,6 +167,8 @@ const ITEMS := {
 	"animal_piranha": {"nom": "Piranha", "forme": "animal", "espece": "piranha", "poids": 1.0, "couleur": Color("#c8582e")},
 	# 0.0.9.8 (#60) : Brioche (un seul par monde : le poser déplace celui qu'on a posé ; celui du monde reste chez lui).
 	"animal_brioche": {"nom": "Brioche", "forme": "animal", "espece": "brioche", "poids": 1.0, "couleur": Color("#f2efe9")},
+	# 0.0.9.11 (#189) : le pic (posé au sol, il s'envole sur un arbre proche).
+	"animal_pic": {"nom": "Pic", "forme": "animal", "espece": "pic", "poids": 1.0, "couleur": Color("#d8262a")},
 	"viande_rat_demon": {"nom": "Viande de rat démon", "forme": "viande", "poids": 220.0, "couleur": Color("#a8455c")},
 	"viande_rat_demon_cuite": {"nom": "Viande de rat démon cuite", "forme": "viande", "poids": 170.0, "couleur": Color("#7a4225")},
 	"filet_piranha": {"nom": "Filet de piranha", "forme": "viande", "poids": 110.0, "couleur": Color("#eda58a")},
