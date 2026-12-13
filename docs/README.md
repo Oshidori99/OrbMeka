@@ -1,7 +1,17 @@
-# OrbMeka™ — prototype 0.0.9.6
+# OrbMeka™ — prototype 0.0.9.6.1
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
 
+## 0.0.9.6.1 — Correction des touches
+Publiée. Bug signalé par l'utilisateur : avec Courir sur R, R ne ramassait plus rien.
+- **Courir et Ramasser peuvent partager une touche** : donner R à Courir ne la retire plus à Ramasser (d'habitude, une
+  touche donnée à une action est retirée de celle qui l'avait).
+- **Le choix du joueur reste** : la conversion de la 0.0.9.1 (Courir de R vers Ctrl) ne se fait plus qu'une fois ;
+  controles.json porte maintenant sa version (« version » : 2).
+- Ramasser sans aucune touche reprend R à l'ouverture.
+- Tests réussis en local : run (3 nouvelles vérifications), run_mode, controls, controls_groups, key_combos,
+  settings_files, crouch_mode, speed_change, fly, inventory ; juridiques.
+- À tester : R sur un objet au sol (il se ramasse) ; Contrôles → mettre Courir sur R : Ramasser garde R ; rouvrir le jeu.
 ## 0.0.9.6 — Premiers hostiles
 Publiée. Génération inchangée (version 34), menus version 20 ; animaux : rat démon version 1, piranha 1 (ils apparaissent
 aussi dans les mondes existants). Issue #326 (rats démons et piranhas, viandes, cuisson).

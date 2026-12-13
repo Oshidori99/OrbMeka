@@ -413,10 +413,16 @@ func _read_controls() -> void:
 			continue
 		if Controls.is_valid(data[action]):
 			controls[action] = Controls.clean(data[action])
-			if Controls.FORMER_DEFAULTS.has(action) and Controls.normalize(Controls.FORMER_DEFAULTS[action]) == controls[action]:
+			# 0.0.9.7 (bug signalé par l'utilisateur : Courir remis sur Ctrl à chaque ouverture) : la conversion des anciens
+			# défauts ne se fait qu'une fois, pour un fichier d'avant 0.0.9.7 (sans « version ») ; ensuite le choix du joueur reste,
+			# même s'il est égal à un ancien défaut (Courir sur R).
+			if not data.has(Controls.FILE_VERSION_KEY) and Controls.FORMER_DEFAULTS.has(action) and Controls.normalize(Controls.FORMER_DEFAULTS[action]) == controls[action]:
 				controls[action] = Controls.default_for(action)
 		else:
 			load_notice = "Certains contrôles invalides ont repris leur touche par défaut."
+	# 0.0.9.7 : Ramasser sans aucune touche (R retiré en le donnant à Courir, avant 0.0.9.7) : R revient.
+	if Controls.options(controls.get("pick_up", {"options": []})).is_empty():
+		controls["pick_up"] = Controls.default_for("pick_up")
 	for option in Controls.OPTIONS:
 		if not data.has(option):
 			continue
@@ -428,6 +434,7 @@ func _read_controls() -> void:
 func _write_controls(bindings: Dictionary, options: Dictionary) -> bool:
 	var data := bindings.duplicate(true)
 	data.merge(options, true)
+	data[Controls.FILE_VERSION_KEY] = Controls.FILE_VERSION
 	return _write(controls_path(), data)
 
 # Nouvelle liaison d'une action (toutes ses options, 0.0.4.20 ; ancienne écriture acceptée) ; une même
@@ -446,6 +453,10 @@ func set_controls(changes: Dictionary, options: Dictionary = {}) -> String:
 	var freed := ""
 	for other in candidate:
 		if bindings.has(other):
+			continue
+		# 0.0.9.7 (demande de l'utilisateur) : Courir et Ramasser peuvent garder la même touche (R pour les deux, comme avant
+		# 0.0.9.1) : R ramasse toujours.
+		if bindings.keys().any(func(mine: String) -> bool: return Controls.SHARED_KEYS.has([mine, other]) or Controls.SHARED_KEYS.has([other, mine])):
 			continue
 		var kept := []
 		for combo in Controls.options(candidate[other]):

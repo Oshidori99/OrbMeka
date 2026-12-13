@@ -91,6 +91,13 @@ func _run() -> void:
 	var legacy := Settings.new(old_fixture)
 	check(legacy.controls.sprint == Controls.default_for("sprint") and legacy.controls.run_up == Controls.default_for("run_up") and legacy.controls.run_reset == Controls.default_for("run_reset"), "old default R becomes Ctrl")
 	check(legacy.controls.run_down == Controls.normalize({"key": KEY_DOWN, "second": {"key": KEY_T}}) and legacy.load_notice.is_empty(), "a key chosen by the player is kept")
+	# 0.0.9.7 (bug signalé par l'utilisateur) : Courir remis sur R par le joueur reste sur R (fichier de version 2) ;
+	# le donner à Courir ne retire pas R à Ramasser ; Ramasser vide reprend R.
+	check(legacy.set_control("sprint", {"key": KEY_R}) == "" and legacy.controls.pick_up == Controls.default_for("pick_up"), "R for Courir: Ramasser keeps R")
+	var again := Settings.new(old_fixture)
+	check(again.controls.sprint == Controls.normalize({"key": KEY_R}), "Courir chosen on R stays on R when the game opens again")
+	again.set_control("pick_up", {"options": []})
+	check(Settings.new(old_fixture).controls.pick_up == Controls.default_for("pick_up"), "Ramasser without any key gets R back")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(blank.controls_path()))
 	root.remove_child(app)
 	app.queue_free()
