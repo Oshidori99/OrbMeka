@@ -1953,6 +1953,16 @@ static func tool_report(value: Dictionary) -> Dictionary:
 		tips.append("Rien à améliorer : c'est le meilleur outil possible.")
 	return {"etapes": steps, "conseils": tips, "resume": summary}
 
+# 0.0.9.9 (#335) : objets faits d'un bois, qui en gardent l'essence, la souplesse et l'âge.
+const WOODEN_MADE := ["epieu", "gourdin", "torche", "torche_forte", "archet", "navette"]
+static var _detector_script = null
+
+# Le détecteur d'objets (chargé à la première fois : il se sert lui-même de ce script).
+static func _detector():
+	if _detector_script == null:
+		_detector_script = load("res://scripts/object_detector.gd")
+	return _detector_script
+
 static func detail_lines(value: Dictionary) -> Array:
 	var id: String = value.get("objet", "")
 	var lines := [item_name(value)]
@@ -1986,6 +1996,17 @@ static func detail_lines(value: Dictionary) -> Array:
 		var quality := handle_quality(value)
 		if quality >= 0:
 			lines.append("Manche : %s" % HANDLE_NAMES[quality])
+		# 0.0.9.9 (#335) : ce que ce bois peut faire (mêmes règles que la fabrication et le détecteur d'objets, O + D).
+		var uses: String = _detector().uses_line(value)
+		if not uses.is_empty():
+			lines.append(uses)
+	# 0.0.9.9 (#335) : une arme, une torche, un archet, une navette : le bois dont ils sont faits (comme les outils).
+	elif id in WOODEN_MADE and value.has("essence"):
+		lines.append("Bois : %s%s" % [ESSENCE_NAMES[clampi(int(value.essence), 0, ESSENCE_NAMES.size() - 1)], ", mort" if int(value.get("morte", 0)) == 1 else ""])
+		if value.has("souplesse"):
+			lines.append("Souplesse : %s (%d sur 5)" % [SUPPLE_NAMES[clampi(int(value.souplesse), 1, 5) - 1], int(value.souplesse)])
+		if value.has("age"):
+			lines.append("Âge : %s (%d sur 5)" % [AGE_NAMES[clampi(int(value.age), 1, 5) - 1], int(value.age)])
 	# 0.0.8.5 (#211) : tête taillée : sa taille (petite, moyenne, grande : moins bonne à meilleure).
 	elif ITEMS.get(id, {}).get("forme", "") == "tete" and value.has("taille"):
 		lines.append("Taille : %s" % HEAD_SIZE_NAMES.get(int(value.taille), "moyenne"))

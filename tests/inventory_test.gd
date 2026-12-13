@@ -47,7 +47,7 @@ func _run() -> void:
 	current_scene = app
 	await process_frame
 	# Contrôles : O + I, nouvelle partie Inventaire avec la molette.
-	check(Controls.GROUPS.has("Inventaire") and Controls.GROUPS.Inventaire == ["inventory", "crafting", "notebook", "map", "waypoint", "open_bag", "block_previous", "block_next", "pick_up", "choose_destination", "choose_bar_container", "pick_aimed", "gather", "throw", "delete_item", "show_details"] and not "block_next" in Controls.GROUPS.Blocs, "Contrôles: Inventaire part with O + I, O + F (0.0.8.5), the wheel and its click (0.0.8.15), O + M (0.0.8.28), M + R (0.0.8.35), O + V (0.0.8.41)")
+	check(Controls.GROUPS.has("Inventaire") and Controls.GROUPS.Inventaire == ["inventory", "crafting", "detector", "notebook", "map", "waypoint", "open_bag", "block_previous", "block_next", "pick_up", "choose_destination", "choose_bar_container", "pick_aimed", "gather", "throw", "delete_item", "show_details"] and not "block_next" in Controls.GROUPS.Blocs, "Contrôles: Inventaire part with O + I, O + F (0.0.8.5), the wheel and its click (0.0.8.15), O + M (0.0.8.28), M + R (0.0.8.35), O + V (0.0.8.41)")
 	check(Controls.combo_kind(Controls.options(Controls.default_for("inventory"))[0]) == "chord" and Controls.ACTIONS.inventory.label == "Inventaire", "Inventaire: O and I at the same time")
 	app.open_world(item.id)
 	await process_frame
@@ -297,7 +297,11 @@ func _run() -> void:
 		aimed = world.player.get_target()
 		if index >= 40 and not aimed.is_empty() and aimed.collider.is_in_group("ground"):
 			break
-	check(not aimed.is_empty() and aimed.collider.is_in_group("ground"), "player aims at the ground")
+		# 0.0.9.9 (échec sur l'Action GitHub de la 0.0.9.8) : quelque chose devant les pieds (caillou, bâton, plante, l'objet
+		# posé juste avant) : un pas de côté.
+		if index >= 40 and index % 60 == 0 and not aimed.is_empty() and not aimed.collider.is_in_group("ground"):
+			world.player.global_position += world.player.global_transform.basis.x * 1.5
+	check(not aimed.is_empty() and aimed.collider.is_in_group("ground"), "player aims at the ground (%s)" % ("nothing" if aimed.is_empty() else str(aimed.collider.name) + " " + str(aimed.collider.get_groups())))
 	check(not world.step_gather(0.6, true), "not yet after 0,6 s")
 	var gathered: bool = world.step_gather(0.6, true)
 	var aim_point: Vector3i = world.SmoothTerrain.point_of(aimed.position - aimed.normal * 0.3)

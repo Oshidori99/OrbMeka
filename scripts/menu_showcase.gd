@@ -12,9 +12,9 @@ extends Node3D
 # 2 ou 3, choisis parmi les nouveautés : liste NEWS_RUNNERS ([id, peau], peau vide pour un animal).
 # Chacun prend son modèle Blender, sinon une forme simple (character_model.gd, partagé avec le jeu).
 # Le reste du fichier (sol, gazon, plage, ciel, caméra) ne change pas d'une version à l'autre.
-const NEWS_VERSION := "0.0.9.8"
-const NEWS_TEXT := "Nouveau : Brioche, dans son coin
-près de la Ronronnelle"
+const NEWS_VERSION := "0.0.9.9"
+const NEWS_TEXT := "Nouveau : le détecteur d'objets (O + D),
+le bon bâton du premier coup"
 
 # 0.0.3.25 : les nouveautés en aller-retour sur l'herbe libre, devant la place de sable et pierre (sous le panneau des
 # menus, vers la droite), chacune sur sa rangée.
@@ -25,7 +25,7 @@ près de la Ronronnelle"
 # 0.0.9.5 : le renard (il revient dans le monde, neutre) et l'écureuil.
 # 0.0.9.6 : le renard (plus lent) et un rat démon (modèle du monde : un chemin « res:// » au lieu d'un personnage,
 # agrandi à RAT_SHOWN m, qui joue son animation « course »).
-# 0.0.9.8 : Brioche (modèle du monde, sa couronne cachée comme dans le monde), au trot, et le renard.
+# 0.0.9.8 : Brioche (modèle du monde, sa couronne cachée comme dans le monde), au trot, et le renard. 0.0.9.9 : les mêmes.
 const NEWS_RUNNERS := [["fox", ""], ["res://assets/animals/brioche.glb", ""]]
 const RAT_SHOWN := 0.75
 # 0.0.9.8 : hauteur montrée de chaque animal du monde (RAT_SHOWN sinon), et son animation de course (la première trouvée).
