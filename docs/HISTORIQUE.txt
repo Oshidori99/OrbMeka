@@ -3,6 +3,8 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Animaux » (0.0.9) ===
 
+0.0.9.6.2 — Contrôles : une touche déjà utilisée par une autre action demande d'abord (Retirer ou Annuler) au lieu d'être retirée sans prévenir
+
 0.0.9.6.1 — Correction des touches : R ramasse toujours, même s'il sert aussi à courir ; la touche choisie pour Courir n'est plus remise sur Ctrl à chaque ouverture ; Ramasser sans touche reprend R
 
 0.0.9.6 — Premiers hostiles : rats démons des pinèdes et des grottes (en groupe la nuit, 3 mordeurs au plus) et piranhas des lacs ; viande de rat et filet de piranha (qui flotte), crus 25, cuits au feu 40 (6 s) ; onglet Nourriture ; coups visibles (éclat rouge et recul) ; renards ralentis

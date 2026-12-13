@@ -1,6 +1,14 @@
-# OrbMeka™ — prototype 0.0.9.6.1
+# OrbMeka™ — prototype 0.0.9.6.2
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
+
+## 0.0.9.6.2 — Contrôles : prévenir avant de retirer une touche
+Publiée. Demande de l'utilisateur (des actions « perdaient » leur touche sans qu'on le voie).
+- Choisir une touche déjà prise par une autre action ouvre une question : « … sert déjà à … La retirer pour la donner
+  à … ? » (Retirer / Annuler). Annuler ne change rien. Courir et Ramasser peuvent toujours partager R sans question.
+- Tests réussis en local : controls (2 nouvelles vérifications), key_combos, controls_groups, run, settings_files,
+  crouch_mode, speed_change, prototype, history_resume ; juridiques.
+- À tester : Paramètres → Contrôles, donner à Sauter la touche W : la question apparaît ; Annuler, puis Retirer.
 
 ## 0.0.9.6.1 — Correction des touches
 Publiée. Bug signalé par l'utilisateur : avec Courir sur R, R ne ramassait plus rien.

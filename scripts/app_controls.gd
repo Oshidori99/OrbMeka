@@ -453,7 +453,65 @@ func _capture_control(event: InputEvent) -> void:
 	if binding.options.is_empty():
 		binding.options.append({"steps": [[{}]]})
 	binding.options[capturing_slot[0]].steps[capturing_slot[1]][capturing_slot[2]] = part
-	set_control(capturing_action, _tidy_binding(binding))
+	_ask_then_set(capturing_action, _tidy_binding(binding))
+
+# 0.0.9.6.2 (demande de l'utilisateur : des actions « perdaient » leur touche sans qu'on le voie) : une touche déjà prise
+# par une autre action : on demande d'abord (Retirer / Annuler) ; Courir et Ramasser peuvent la partager (SHARED_KEYS).
+var control_steal_dialog: ConfirmationDialog
+var _control_steal := []
+
+func control_losers(action: String, binding: Dictionary) -> Array:
+	var losers := []
+	for other in Controls.ACTIONS:
+		if other == action or Controls.SHARED_KEYS.has([action, other]) or Controls.SHARED_KEYS.has([other, action]):
+			continue
+		for combo in Controls.options(settings.controls.get(other, {"options": []})):
+			if binding.options.any(func(mine): return Controls.same_combo(mine, combo)):
+				losers.append([other, combo])
+	return losers
+
+func _ask_then_set(action: String, binding: Dictionary) -> void:
+	var losers := control_losers(action, binding)
+	if losers.is_empty():
+		set_control(action, binding)
+		return
+	capturing_action = ""
+	capturing_slot = []
+	_control_steal = [action, binding]
+	if control_steal_dialog == null:
+		control_steal_dialog = ConfirmationDialog.new()
+		control_steal_dialog.title = "Touche déjà utilisée"
+		control_steal_dialog.ok_button_text = "Retirer"
+		control_steal_dialog.cancel_button_text = "Annuler"
+		control_steal_dialog.confirmed.connect(confirm_control_steal)
+		control_steal_dialog.canceled.connect(cancel_control_steal)
+		add_child(control_steal_dialog)
+	var lines := []
+	for loser: Array in losers:
+		lines.append("« %s » sert déjà à %s." % [Controls.combo_label(loser[1]), Controls.ACTIONS[loser[0]].label])
+	control_steal_dialog.dialog_text = "%s\nLa retirer pour la donner à %s ?" % ["\n".join(lines), Controls.ACTIONS[action].label]
+	settings_message.text = "\n".join(lines)
+	control_steal_dialog.popup_centered()
+
+func confirm_control_steal() -> void:
+	if control_steal_dialog != null:
+		control_steal_dialog.hide()
+	if _control_steal.is_empty():
+		return
+	var chosen: Array = _control_steal
+	_control_steal = []
+	set_control(chosen[0], chosen[1])
+
+func cancel_control_steal() -> void:
+	if control_steal_dialog != null:
+		control_steal_dialog.hide()
+	if _control_steal.is_empty():
+		return
+	var action: String = _control_steal[0]
+	_control_steal = []
+	control_pending.erase(action)
+	_build_control_action(action)
+	settings_message.text = "Annulé : touches inchangées."
 
 func _waiting_slot_rect() -> Rect2:
 	for entry in control_slot_buttons.get(capturing_action, []):
