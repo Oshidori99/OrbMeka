@@ -174,6 +174,9 @@ static func tab(id: String, height: int) -> Texture2D:
 		"inventory":
 			var key := "#sac%d" % height
 			return _cache[key] if _cache.has(key) else _keep(key, _svg(BAG_SVG, maxi(height, 12)))
+		"plants":
+			var flax_key := "#fleur_lin%d" % height
+			return _cache[flax_key] if _cache.has(flax_key) else _keep(flax_key, _svg(FLAX_SVG, maxi(height, 12)))
 	var source: Texture2D = texture("caillou" if id == "pebbles" else ("tronc" if id == "wood" else ("fibre_lin" if id == "plants" else ("cordelette_lin" if id == "made" else ("sac_filet" if id == "equipment" else "pomme")))))
 	var image := _picture(source)
 	# 0.0.8.26 : une image faite dans Blender (le sac) peut être compressée.
@@ -942,6 +945,27 @@ const BAG_SVG := "<svg xmlns='http://www.w3.org/2000/svg' width='64' height='64'
 <path d='M14 24 H50 V31 H14 Z' fill='#8c5b2c' stroke='#3a2414' stroke-width='2.4' stroke-linejoin='round'/>
 <rect x='28' y='27' width='8' height='9' rx='2' fill='#e1b54c' stroke='#5a3d10' stroke-width='1.6'/>
 <path d='M20 38 Q19 50 23 54' fill='none' stroke='#d9a46a' stroke-width='2' stroke-linecap='round'/>
+</svg>"
+
+# 0.0.9.19 (#360, demande de l'utilisateur) : onglet Plantes du Créatif : une fleur de lin bleue, vue de face (cinq pétales
+# veinés, cœur clair), sa tige et un bouton ; dessinée ici (reconnaissable en petit, la plante entière ne l'était pas).
+const FLAX_SVG := "<svg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'>
+<path d='M30 62 Q31 46 33 34' fill='none' stroke='#2f5a2a' stroke-width='3.4' stroke-linecap='round'/>
+<path d='M31 50 Q20 46 14 52 Q22 54 31 50 Z' fill='#4f8a3c' stroke='#2f5a2a' stroke-width='1.4'/>
+<path d='M32 44 Q44 40 50 32' fill='none' stroke='#2f5a2a' stroke-width='2.2' stroke-linecap='round'/>
+<ellipse cx='51' cy='29' rx='3.6' ry='5' transform='rotate(35 51 29)' fill='#5d86cf' stroke='#2c467e' stroke-width='1.4'/>
+<g transform='translate(32 24)' stroke='#2c467e' stroke-width='1.6' stroke-linejoin='round'>
+<path id='p' d='M0 0 Q-10 -9 -6 -20 Q0 -24 6 -20 Q10 -9 0 0 Z' fill='#6f9be6'/>
+<path d='M0 0 Q-10 -9 -6 -20 Q0 -24 6 -20 Q10 -9 0 0 Z' fill='#6f9be6' transform='rotate(72)'/>
+<path d='M0 0 Q-10 -9 -6 -20 Q0 -24 6 -20 Q10 -9 0 0 Z' fill='#6f9be6' transform='rotate(144)'/>
+<path d='M0 0 Q-10 -9 -6 -20 Q0 -24 6 -20 Q10 -9 0 0 Z' fill='#6f9be6' transform='rotate(216)'/>
+<path d='M0 0 Q-10 -9 -6 -20 Q0 -24 6 -20 Q10 -9 0 0 Z' fill='#6f9be6' transform='rotate(288)'/>
+</g>
+<g transform='translate(32 24)' stroke='#3d5fa8' stroke-width='1' fill='none' stroke-linecap='round'>
+<path d='M0 -4 L0 -17'/><path d='M0 -4 L0 -17' transform='rotate(72)'/><path d='M0 -4 L0 -17' transform='rotate(144)'/>
+<path d='M0 -4 L0 -17' transform='rotate(216)'/><path d='M0 -4 L0 -17' transform='rotate(288)'/>
+</g>
+<circle cx='32' cy='24' r='4.2' fill='#f2eaa0' stroke='#8a7d2c' stroke-width='1.4'/>
 </svg>"
 
 const PICKAXE_SVG := "<svg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'>

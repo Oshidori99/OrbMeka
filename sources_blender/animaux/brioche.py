@@ -6,7 +6,7 @@
 # - assets/animals/brioche.glb : trois pièces à squelette, couleurs des matières mises dans les sommets (COLOR_0,
 #   linéaires), une seule matière « Animal » (comme les autres animaux) :
 #   « Brioche » (le chat, avec deux petits crocs blancs ajoutés sous le nez, cachés sauf quand il feule) et
-#   « Couronne » (sa couronne et ses orbes : cachée par le jeu ; Brioche céleste la porte, 0.0.9.10) et « Baton » (son
+#   « Couronne » (sa couronne d'or, refaite en 0.0.9.19 : couronne_neuve), « Coussin » (son velours rouge) et « Baton » (son
 #   bâton céleste, 0.0.9.10 : manche de bois, anneau doré, orbe bleu ciel ; tenu par la patte avant droite, PatteAv.D ;
 #   caché lui aussi, sauf pour Brioche céleste).
 #   Chaque morceau du personnage (pièce détachée du maillage) suit un seul os, choisi d'après sa matière et sa place.
@@ -290,6 +290,161 @@ def ajouter_crocs(obj):
                 layer.data[loop].color = (*color, 1.0)
             poly.use_smooth = True
     return added
+
+
+# --- 0.0.9.19 : la couronne refaite (demande de l'utilisateur : « elle fait trop lune ») ----------------------------
+# Une vraie couronne ronde, droite, posée au milieu du haut de la tête : un bandeau d'or (bords roulés, huit pierres :
+# turquoise et rouges), huit fleurons (quatre grands, quatre petits) surmontés de perles, deux arceaux d'or croisés
+# au-dessus d'un coussin de velours rouge, et un petit globe d'or avec sa croix au sommet. Plus grosse et plus haute que
+# celle du personnage (0,24 m de large, 0,18 m de haut ; l'ancienne : 0,19 et 0,18 m de travers, sur le côté).
+# « Couronne » : l'or et les pierres (le jeu la dessine en or poli) ; « Coussin » : le velours (matière normale).
+COURONNE_BASE = Vector((0.0, -0.05, 0.486))
+COURONNE_R = 0.112
+COURONNE_HAUT = 0.050
+OR = (1.0, 0.80, 0.30)
+OR_SOMBRE = (0.86, 0.60, 0.16)
+PERLE = (0.96, 0.94, 0.88)
+TURQUOISE = (0.22, 0.86, 0.84)
+RUBIS = (0.86, 0.08, 0.14)
+VELOURS = (0.66, 0.04, 0.10)
+
+
+def _peindre(bm, faces, color, couleurs_faces):
+    for f in faces:
+        couleurs_faces[f] = color
+
+
+def _tube(bm, points, radius, sides=8, closed=False):
+    """Un tube le long de `points` (Vector) ; ses faces."""
+    rings = []
+    count = len(points)
+    for i, p in enumerate(points):
+        a = points[(i - 1) % count] if (closed or i > 0) else p
+        b = points[(i + 1) % count] if (closed or i < count - 1) else p
+        along = (b - a).normalized()
+        side = along.cross(Vector((0.0, 0.0, 1.0)))
+        if side.length < 1e-4:
+            side = along.cross(Vector((1.0, 0.0, 0.0)))
+        side.normalize()
+        up = side.cross(along).normalized()
+        rings.append([bm.verts.new(p + (side * math.cos(t) + up * math.sin(t)) * radius)
+                      for t in (2.0 * math.pi * k / sides for k in range(sides))])
+    faces = []
+    last = count if closed else count - 1
+    for i in range(last):
+        r0, r1 = rings[i], rings[(i + 1) % count]
+        for k in range(sides):
+            faces.append(bm.faces.new((r0[k], r0[(k + 1) % sides], r1[(k + 1) % sides], r1[k])))
+    return faces
+
+
+def _bandeau(bm, base, r0, r1, height, segments=48):
+    """Le bandeau : un tronc de cône ouvert (un peu évasé vers le haut), faces vers l'extérieur."""
+    low = [bm.verts.new(base + Vector((math.cos(a) * r0, math.sin(a) * r0, 0.0)))
+           for a in (2.0 * math.pi * k / segments for k in range(segments))]
+    high = [bm.verts.new(base + Vector((math.cos(a) * r1, math.sin(a) * r1, height)))
+            for a in (2.0 * math.pi * k / segments for k in range(segments))]
+    faces = []
+    for k in range(segments):
+        faces.append(bm.faces.new((low[k], low[(k + 1) % segments], high[(k + 1) % segments], high[k])))
+    return faces
+
+
+def _sphere(bm, center, radius, scale=(1.0, 1.0, 1.0), rot=None, u=12, v=8):
+    matrix = T(center) @ (rot.to_4x4() if rot is not None else Matrix.Identity(4)) @ Matrix.Diagonal((*scale, 1.0))
+    made = bmesh.ops.create_uvsphere(bm, u_segments=u, v_segments=v, radius=radius, matrix=matrix)
+    return list({f for vert in made["verts"] for f in vert.link_faces})
+
+
+def _fleuron(bm, base, angle, height, width):
+    """Une pointe (pyramide aplatie, tournée vers l'extérieur) posée sur le bandeau."""
+    rot = Matrix.Rotation(angle - math.pi * 0.5, 4, "Z")
+    matrix = T(base) @ rot @ Matrix.Diagonal((1.0, 0.35, 1.0, 1.0)) @ T((0.0, 0.0, height * 0.5)) @ Matrix.Rotation(math.pi * 0.25, 4, "Z")
+    made = bmesh.ops.create_cone(bm, cap_ends=True, cap_tris=True, segments=4, radius1=width, radius2=0.0, depth=height, matrix=matrix)
+    return list({f for vert in made["verts"] for f in vert.link_faces})
+
+
+def _objet_couleurs(name, bm, couleurs_faces, scene):
+    for f in bm.faces:
+        f.smooth = True
+    bm.normal_update()
+    order = list(bm.faces)
+    mesh = bpy.data.meshes.new(name)
+    bm.to_mesh(mesh)
+    layer = mesh.color_attributes.new("Couleur", "FLOAT_COLOR", "CORNER")
+    for poly, face in zip(mesh.polygons, order):
+        color = (*E.lineaire(couleurs_faces.get(face, OR)), 1.0)
+        for loop in range(poly.loop_start, poly.loop_start + poly.loop_total):
+            layer.data[loop].color = color
+    mesh.color_attributes.active_color = layer
+    mesh.color_attributes.render_color_index = 0
+    obj = bpy.data.objects.new(name, mesh)
+    scene.collection.objects.link(obj)
+    return obj
+
+
+def couronne_neuve(scene):
+    """La couronne (or et pierres) et son coussin de velours : deux objets, à la place de la couronne du personnage."""
+    base = COURONNE_BASE
+    r0, r1, h = COURONNE_R, COURONNE_R * 1.07, COURONNE_HAUT
+    gold = bmesh.new()
+    colors = {}
+    _peindre(gold, _bandeau(gold, base, r0, r1, h), OR, colors)
+    # Bords roulés, en bas et en haut.
+    for z, r, thick in ((0.002, r0 + 0.002, 0.0055), (h, r1 + 0.001, 0.0048)):
+        ring = [base + Vector((math.cos(a) * r, math.sin(a) * r, z)) for a in (2.0 * math.pi * k / 48 for k in range(48))]
+        _peindre(gold, _tube(gold, ring, thick, 8, True), OR_SOMBRE, colors)
+    # Huit pierres sur le bandeau, à mi-hauteur : turquoise devant et derrière, rubis entre.
+    for k in range(8):
+        a = math.pi * 0.5 + 2.0 * math.pi * k / 8.0
+        rr = (r0 + r1) * 0.5 + 0.004
+        at = base + Vector((math.cos(a) * rr, math.sin(a) * rr, h * 0.5))
+        rot = Matrix.Rotation(a, 3, "Z")
+        big = k % 2 == 0
+        _peindre(gold, _sphere(gold, at, 0.0118 if big else 0.0095, (0.45, 1.0, 1.25 if big else 1.0), rot, 12, 8),
+                 TURQUOISE if big else RUBIS, colors)
+    # Huit fleurons : les grands au-dessus des turquoises, les petits entre ; une perle au bout de chacun.
+    for k in range(8):
+        a = math.pi * 0.5 + 2.0 * math.pi * k / 8.0
+        big = k % 2 == 0
+        height = 0.058 if big else 0.036
+        foot = base + Vector((math.cos(a) * r1, math.sin(a) * r1, h - 0.003))
+        _peindre(gold, _fleuron(gold, foot, a, height, 0.020 if big else 0.015), OR, colors)
+        _peindre(gold, _sphere(gold, foot + Vector((math.cos(a) * 0.004, math.sin(a) * 0.004, height + 0.006)), 0.0085 if big else 0.007, u=10, v=6), PERLE, colors)
+    # Deux arceaux croisés, des grands fleurons (devant-derrière, gauche-droite) jusqu'au sommet, un peu creusés au milieu.
+    top = base.z + 0.138
+    for a in (math.pi * 0.5, 0.0):
+        points = []
+        for i in range(25):
+            t = -1.0 + 2.0 * i / 24.0
+            reach = r1 * 0.98 * math.sin(t * math.pi * 0.5)
+            lift = math.cos(t * math.pi * 0.5)
+            z = base.z + h + 0.012 + (top - base.z - h - 0.012) * (lift ** 0.6) - 0.010 * (lift ** 8)
+            points.append(Vector((base.x + math.cos(a) * reach, base.y + math.sin(a) * reach, z)))
+        _peindre(gold, _tube(gold, points, 0.0055, 8), OR, colors)
+        # Perles le long de l'arceau.
+        for i in (4, 8, 16, 20):
+            _peindre(gold, _sphere(gold, points[i], 0.0052, u=8, v=5), PERLE, colors)
+    # Le globe et sa croix au sommet.
+    orb = Vector((base.x, base.y, top + 0.012))
+    _peindre(gold, _sphere(gold, orb, 0.018, u=16, v=10), OR, colors)
+    _peindre(gold, _tube(gold, [orb + Vector((0, 0, 0.012)), orb + Vector((0, 0, 0.040))], 0.0042, 8), OR, colors)
+    _peindre(gold, _tube(gold, [orb + Vector((-0.011, 0, 0.029)), orb + Vector((0.011, 0, 0.029))], 0.0042, 8), OR, colors)
+    crown = _objet_couleurs("Couronne", gold, colors, scene)
+    gold.free()
+    # Le coussin de velours rouge : un dôme dans le bandeau, qui monte entre les arceaux.
+    soft = bmesh.new()
+    cushion_colors = {}
+    dome = _sphere(soft, base + Vector((0.0, 0.0, 0.012)), 1.0, (r0 * 0.97, r0 * 0.97, 0.112), None, 24, 14)
+    # Seulement la moitié du haut.
+    under = [f for f in soft.faces if f.calc_center_median().z < base.z + 0.010]
+    bmesh.ops.delete(soft, geom=under, context="FACES")
+    loose = [v for v in soft.verts if not v.link_faces]
+    bmesh.ops.delete(soft, geom=loose, context="VERTS")
+    _peindre(soft, list(soft.faces), VELOURS, cushion_colors)
+    cushion = _objet_couleurs("Coussin", soft, cushion_colors, scene)
+    soft.free()
+    return crown, cushion
 
 
 # --- Squelette -------------------------------------------------------------------------------------------------------
@@ -875,8 +1030,10 @@ def apercus(rig, objects, folder):
     scene.collection.objects.link(camera)
     scene.camera = camera
     camera.data.type = "ORTHO"
-    camera.data.ortho_scale = 1.75
-    target = Vector((0.03, 0.22, 0.34))
+    # 0.0.9.19 : ORBMEKA_ZOOM=1 : de plus près, sur la tête et la couronne.
+    zoom = os.environ.get("ORBMEKA_ZOOM") == "1"
+    camera.data.ortho_scale = 0.75 if zoom else 1.75
+    target = Vector((0.0, -0.05, 0.5)) if zoom else Vector((0.03, 0.22, 0.34))
     for obj in bpy.data.objects:
         if obj.type == "MESH" and obj not in objects:
             obj.hide_render = True
@@ -922,12 +1079,9 @@ def executer():
     body.name = "Brioche"
     body.data.name = "Brioche"
     couleurs(body.data)
-    # La couronne : une pièce à part (même os que la tête), cachée par le jeu jusqu'à Brioche céleste.
-    crown = body.copy()
-    crown.data = body.data.copy()
-    crown.name = crown.data.name = "Couronne"
-    scene.collection.objects.link(crown)
-    garder_faces(crown, lambda m: m in COURONNE)
+    # La couronne : une pièce à part (même os que la tête). 0.0.9.19 : refaite (couronne_neuve), avec son coussin ; celle
+    # du personnage est retirée du chat.
+    crown, cushion = couronne_neuve(scene)
     garder_faces(body, lambda m: m not in COURONNE)
     fangs = ajouter_crocs(body)
     staff = baton(scene)
@@ -954,12 +1108,13 @@ def executer():
         raise SystemExit("brioche.py : des sommets sans os")
     # Une seule matière : la couleur des sommets.
     mat = E.matiere()
-    for obj in (body, crown, staff):
+    for obj in (body, crown, cushion, staff):
         obj.data.materials.clear()
         obj.data.materials.append(mat)
     rig = squelette(scene)
     lier(body, rig, groups)
     lier(crown, rig, {"Tete": list(range(len(crown.data.vertices)))})
+    lier(cushion, rig, {"Tete": list(range(len(cushion.data.vertices)))})
     lier(staff, rig, {"PatteAv.D": list(range(len(staff.data.vertices)))})
     actions = creer_actions(rig)
     rest = np.empty(len(body.data.vertices) * 3)
@@ -976,14 +1131,14 @@ def executer():
     for obj in (sitting, running):
         print("LOIN : %s %d triangles" % (obj.name, sum(len(p.vertices) - 2 for p in obj.data.polygons)))
     if E.APERCUS:
-        apercus(rig, [body, crown, staff], E.APERCUS)
+        apercus(rig, [body, crown, cushion, staff], E.APERCUS)
     if E.EXPORTER:
         out = os.path.join(E.GAME, "assets", "animals")
         jouer(rig, None)
         for track in rig.animation_data.nla_tracks:
             track.mute = False
         scene.frame_set(0)
-        E.exporter(os.path.join(out, "brioche.glb"), [rig, body, crown, staff], True)
+        E.exporter(os.path.join(out, "brioche.glb"), [rig, body, crown, cushion, staff], True)
         E.exporter(os.path.join(out, "brioche_loin.glb"), [sitting, running], False)
         E.relire(os.path.join(out, "brioche.glb"))
         E.relire(os.path.join(out, "brioche_loin.glb"))

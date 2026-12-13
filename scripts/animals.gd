@@ -150,6 +150,11 @@ const CLIMB_SEARCH := 5.0
 const CLIMB_SPEED := 1.4
 const CLIMB_HEIGHT := Vector2(1.6, 3.2)
 const CLIMB_WAIT := Vector2(5.0, 10.0)
+# 0.0.9.19 (#351) : un tour de lui-même sur un tronc (sans danger) : part des choix, durée là-haut.
+const CLIMB_CALM_SHARE := 0.12
+const CLIMB_WAIT_CALM := Vector2(8.0, 20.0)
+# 0.0.9.19 (#351) : à moins de CLIMB_REACH de l'écorce, il bondit contre le tronc et grimpe.
+const CLIMB_REACH := 0.9
 # 0.0.9.3 : caractère. Il accepte le joueur au-delà de ACCEPT (confiance + humeur + ce qu'il voit) ; ce qui fait monter ou
 # baisser la confiance ; distance où il remarque le joueur (première rencontre) ou le voit (« vu ») ; approché : à moins
 # de APPROACH_DISTANCE, compté une fois par APPROACH_EVERY secondes de vie au plus.
@@ -310,6 +315,9 @@ class Animal:
 	var fly_t := 0.0
 	var fly_time := 1.0
 	var fly_heading := 0.0
+	# 0.0.9.19 (#354) : sa fiche : ce que le joueur a fait avec lui (« caresses », « coups », « jeux » : nombres ; « repas » :
+	# objet → nombre ; « confiance » : cause → ce qu'elle a changé). Vide tant que rien ne s'est passé (rien à enregistrer).
+	var notes: Dictionary = {}
 
 class Family:
 	var id := 0
@@ -691,6 +699,11 @@ func _born(family: Family) -> void:
 		# 0.0.9.5 : vies relues (format 3), sinon pleines.
 		if family.info.has("health"):
 			animal.health = float(family.info.health) * float(entry.get("health", 1.0))
+		# 0.0.9.19 (#354) : sa fiche relue (animaux.bin, « fiches »).
+		var key := note_key(family, index)
+		if _saved_notes.has(key):
+			animal.notes = _saved_notes[key]
+			_saved_notes.erase(key)
 		family.members.append(animal)
 	# À sa première apparition, une famille se tient comme il convient à l'heure (endormie la nuit).
 	# 0.0.9.5 : le renard, de jour : endormi devant son terrier.
@@ -925,7 +938,7 @@ func _think(animal: Animal, family: Family, night: bool) -> void:
 		elif distance < limit and not (animal.fleeing and moving) and not animal.leaping:
 			# Le joueur lui fonce dessus : un peu moins de confiance.
 			if observer_speed > RUSH_SPEED and not animal.fleeing:
-				animal.trust = maxf(animal.trust - SCARE_TRUST, 0.0)
+				_trust_by(animal, family, "peur", -SCARE_TRUST)
 				dirty = true
 			_flee(animal, family, away, distance)
 			return
@@ -1027,6 +1040,12 @@ func _choose(animal: Animal, family: Family, night: bool) -> void:
 		var apart := here.distance_to(beside)
 		if apart > 2.0 and _pick(animal, family, beside, 0.5, 1.4, apart > 4.0):
 			return
+	# 0.0.9.19 (#351, l'utilisateur ne les voyait jamais grimper) : de jour, un écureuil va parfois de lui-même faire un
+	# tour sur un tronc tout proche (seulement près du joueur : là où sont les collisions des arbres).
+	if bool(info.get("climbs", false)) and animal.close and roll > 1.0 - CLIMB_CALM_SHARE:
+		if not _go_climb(animal, family, Vector2(animal.position.x - observer.x, animal.position.z - observer.z), true):
+			_idle(animal, Species.WATCH, rng.randf_range(1.0, 2.5))
+		return
 	if roll < 0.3:
 		_idle(animal, Species.REST, rng.randf_range(2.0, 6.0))
 	elif roll < 0.42:
@@ -1215,9 +1234,15 @@ func _arrive(animal: Animal, family: Family) -> void:
 	_idle(animal, animal.then, animal.then_time)
 	# 0.0.9.5 (#150) : arrivé au pied de son arbre : il grimpe (arrêté ailleurs en chemin : il oublie l'arbre).
 	if animal.tree != null and animal.climb_phase == 1:
-		var at_foot := is_instance_valid(animal.tree) and Vector2(animal.position.x, animal.position.z).distance_to(animal.trunk) < _trunk_radius(animal.tree) + 0.5
+		var at_foot := is_instance_valid(animal.tree) and Vector2(animal.position.x, animal.position.z).distance_to(animal.trunk) < _trunk_radius(animal.tree) + CLIMB_REACH + 0.15
 		if at_foot and _tree_standing(animal.tree):
 			animal.state = Species.CLIMB
+			# 0.0.9.19 (#351) : un petit bond contre l'écorce (les tiges et branches basses l'arrêtaient avant le pied).
+			var side := Vector2(animal.position.x, animal.position.z) - animal.trunk
+			side = side.normalized() if side.length() > 0.01 else Vector2.from_angle(rng.randf() * TAU)
+			var foot := animal.trunk + side * (_trunk_radius(animal.tree) + 0.08)
+			animal.position.x = foot.x
+			animal.position.z = foot.y
 			animal.climb_base = animal.position.y
 			animal.heading = atan2(animal.trunk.x - animal.position.x, animal.trunk.y - animal.position.z)
 			animal.time_left = 30.0
@@ -1266,6 +1291,10 @@ func _move(animal: Animal, family: Family, delta: float) -> void:
 	var nx := animal.position.x + dx / distance * step
 	var nz := animal.position.z + dz / distance * step
 	animal.heading = lerp_angle(animal.heading, atan2(dx, dz), minf(delta * TURN, 1.0))
+	# 0.0.9.19 (#351) : au pied de son arbre (le tronc touché) : il y grimpe tout de suite.
+	if animal.tree != null and animal.climb_phase == 1 and is_instance_valid(animal.tree) and Vector2(nx, nz).distance_to(animal.trunk) < _trunk_radius(animal.tree) + CLIMB_REACH:
+		_arrive(animal, family)
+		return
 	var ground := _ground(nx, nz, animal.position.y, animal.close)
 	var rise := ground - animal.position.y
 	if not _tree_hit:
@@ -1335,7 +1364,8 @@ func strike(animal: Animal, family: Family, damage: int, from: Vector3) -> Strin
 	animal.health -= float(damage)
 	animal.hurt_at = clock
 	animal.flash = KNOCK_FLASH
-	animal.trust = maxf(animal.trust - HIT_TRUST, 0.0)
+	_trust_by(animal, family, "coups", -HIT_TRUST)
+	_count(animal, family, "coups")
 	animal.accepted = false
 	animal.food = Vector3.INF
 	animal.met = true
@@ -1786,7 +1816,7 @@ func _reassure(fed: Animal, fed_family: Family) -> void:
 		for other: Animal in family.members:
 			if other == fed or other.state == Species.SLEEP or other.dying > 0.0 or other.position.distance_to(fed.position) > REASSURE_REACH:
 				continue
-			other.trust = minf(other.trust + REASSURE_TRUST * power, 1.0)
+			_trust_by(other, family, "rassure", REASSURE_TRUST * power)
 			if power >= _calm(other):
 				other.calm_power = power
 				other.calm_left = REASSURE_TIME
@@ -1800,7 +1830,8 @@ func _tree_standing(tree: Node3D) -> bool:
 	return not (world != null and world.has_method("_tree_is_lying") and world._tree_is_lying(tree))
 
 # Un tronc debout à moins de CLIMB_SEARCH, pas du côté du joueur : il y court (puis y grimpe, _arrive). Faux sinon.
-func _go_climb(animal: Animal, family: Family, away: Vector2) -> bool:
+# 0.0.9.19 (#351) : « calm » : sans danger, il va de lui-même faire un tour sur un tronc (au trot), et y reste plus longtemps.
+func _go_climb(animal: Animal, family: Family, away: Vector2, calm := false) -> bool:
 	if _space == null or not animal.close or animal.airborne or animal.leaping or picks >= PICKS_PER_FRAME:
 		return false
 	picks += 1
@@ -1841,13 +1872,17 @@ func _go_climb(animal: Animal, family: Family, away: Vector2) -> bool:
 	animal.climb_phase = 1
 	# Pas plus haut que la moitié de l'arbre environ (3 m pour un petit noisetier, 9,6 m pour un grand pommier).
 	animal.climb_top = minf(rng.randf_range(CLIMB_HEIGHT.x, CLIMB_HEIGHT.y), 0.45 * (2.4 + 1.3 * int(best.get_meta("size", 3))))
-	animal.climb_wait = rng.randf_range(CLIMB_WAIT.x, CLIMB_WAIT.y)
-	_go(animal, foot, Species.BOUND, float(family.info.flee), Species.WATCH, 0.2)
-	animal.fleeing = true
+	animal.climb_wait = rng.randf_range(CLIMB_WAIT_CALM.x, CLIMB_WAIT_CALM.y) if calm else rng.randf_range(CLIMB_WAIT.x, CLIMB_WAIT.y)
+	_go(animal, foot, Species.BOUND, float(family.info.run) if calm else float(family.info.flee), Species.WATCH, 0.2)
+	animal.fleeing = not calm
 	return true
 
 # Rayon du tronc (sa forme de collision : un cylindre ou une capsule), 0,2 m sinon.
 static func _trunk_radius(tree: Node3D) -> float:
+	# 0.0.9.19 (#351) : près du joueur, un arbre a aussi ses tiges et ses branches basses (« Tige ») : le tronc vient de
+	# son espèce et de sa taille, pas de la première forme trouvée.
+	if tree.has_meta("kind"):
+		return Trees.trunk(int(tree.get_meta("kind")), int(tree.get_meta("size", 3))).x * absf(tree.scale.x)
 	for child in tree.get_children():
 		if child is CollisionShape3D:
 			var shape: Shape3D = (child as CollisionShape3D).shape
@@ -1954,9 +1989,9 @@ func _notice(animal: Animal, family: Family, distance: float) -> void:
 		# 0.0.9.8 (#60) : pour Brioche, la première impression compte double.
 		var weight := float(family.info.get("first_impression", 1.0))
 		if observer_speed > RUSH_SPEED:
-			animal.trust = maxf(animal.trust - BAD_IMPRESSION * weight, 0.0)
+			_trust_by(animal, family, "rencontre", -BAD_IMPRESSION * weight)
 		elif observer_quiet or likes(family, observer_holds):
-			animal.trust = minf(animal.trust + GOOD_IMPRESSION * weight, 1.0)
+			_trust_by(animal, family, "rencontre", GOOD_IMPRESSION * weight)
 	if not animal.seen and distance < SEE_DISTANCE:
 		var toward := animal.position + Vector3.UP * float(family.info.height) * 0.5 - observer
 		if observer_look == Vector3.ZERO or toward.normalized().dot(observer_look) > 0.5:
@@ -1993,13 +2028,14 @@ func feed(animal: Animal, family: Family, item: String) -> bool:
 	if trust_score(animal, family, item) < ACCEPT - 0.1:
 		_flee(animal, family, away, away.length())
 		return false
-	_fed_by_player(animal, family)
+	_fed_by_player(animal, family, item)
 	animal.heading = atan2(-away.x, -away.y)
 	return true
 
 # Il mange ce que le joueur lui a donné (dans la main ou posé par terre) : sa confiance monte (la première fois, plus).
-func _fed_by_player(animal: Animal, family: Family) -> void:
-	animal.trust = minf(animal.trust + (FEED_TRUST if animal.fed else FIRST_FEED_TRUST), 1.0)
+func _fed_by_player(animal: Animal, family: Family, item := "") -> void:
+	_trust_by(animal, family, "repas", FEED_TRUST if animal.fed else FIRST_FEED_TRUST)
+	_count(animal, family, "repas", item)
 	animal.fed = true
 	animal.met = true
 	animal.accepted = true
@@ -2096,7 +2132,7 @@ func _eat_ground_food(animal: Animal, family: Family) -> bool:
 			if (spot[0] as Vector3).distance_to(at) < 0.01:
 				ground_food.erase(spot)
 				break
-		_fed_by_player(animal, family)
+		_fed_by_player(animal, family, animal.food_item)
 		animal.heading = atan2(entry.position.x - animal.position.x, entry.position.z - animal.position.z)
 		return true
 	return false
@@ -2125,6 +2161,7 @@ func day_mood(family: Family) -> float:
 # beaucoup de rancune. Jamais blessé. Rend « sursaut » ou « feule ».
 func _brioche_struck(animal: Animal, family: Family, from: Vector3) -> String:
 	animal.met = true
+	_count(animal, family, "coups")
 	animal.accepted = false
 	animal.food = Vector3.INF
 	family.touched = true
@@ -2254,9 +2291,10 @@ func pet(animal: Animal, family: Family) -> bool:
 	animal.heading = atan2(-away.x, -away.y)
 	if clock - animal.petted_at >= PET_EVERY:
 		animal.petted_at = clock
-		animal.trust = minf(animal.trust + PET_TRUST, 1.0)
+		_trust_by(animal, family, "caresses", PET_TRUST)
 		var entry := meeting_entry(family.species)
 		entry.caresses = int(entry.get("caresses", 0)) + 1
+	_count(animal, family, "caresses")
 	voiced.emit(animal, family, "caresse")
 	return true
 
@@ -2277,7 +2315,8 @@ func _celestial_tapped(animal: Animal, family: Family, from: Vector3) -> String:
 	# 0.0.9.11 (#189) : un pic tapé s'envole sur un arbre plus loin (il râle en partant).
 	if bool(family.info.get("perches", false)):
 		if animal.state != Species.FLY:
-			animal.trust = maxf(animal.trust - TAP_TRUST, 0.0)
+			_trust_by(animal, family, "coups", -TAP_TRUST)
+			_count(animal, family, "coups")
 			animal.met = true
 			family.touched = true
 			dirty = true
@@ -2289,7 +2328,8 @@ func _celestial_tapped(animal: Animal, family: Family, from: Vector3) -> String:
 	animal.met = true
 	animal.accepted = false
 	animal.food = Vector3.INF
-	animal.trust = maxf(animal.trust - TAP_TRUST, 0.0)
+	_trust_by(animal, family, "coups", -TAP_TRUST)
+	_count(animal, family, "coups")
 	family.touched = true
 	dirty = true
 	var entry := meeting_entry(family.species)
@@ -2318,7 +2358,7 @@ func brioche_leaves(seconds: float, lost: float) -> void:
 		return
 	var animal: Animal = found[0]
 	animal.away = seconds
-	animal.trust = maxf(animal.trust - lost, 0.0)
+	_trust_by(animal, found[1], "celeste", -lost)
 	animal.grudge = minf(animal.grudge + GRUDGE_STARTLE, GRUDGE_MAX)
 	animal.hits = 0
 	animal.accepted = false
@@ -2354,10 +2394,11 @@ func play(animal: Animal, family: Family, toy: Vector3) -> bool:
 	animal.heading = atan2(toy.x - animal.position.x, toy.z - animal.position.z)
 	if clock - animal.played_at >= PLAY_EVERY:
 		animal.played_at = clock
-		animal.trust = minf(animal.trust + PLAY_TRUST, 1.0)
+		_trust_by(animal, family, "jeux", PLAY_TRUST)
 		var entry := meeting_entry(family.species)
 		entry.jeux = int(entry.get("jeux", 0)) + 1
 	if not was:
+		_count(animal, family, "jeux")
 		voiced.emit(animal, family, "joue")
 	return true
 
@@ -2959,6 +3000,9 @@ func _obstacle_ahead(animal: Animal, family: Family) -> bool:
 	if hit.is_empty():
 		return false
 	var body: Object = hit.collider
+	# 0.0.9.19 (#351) : le tronc où il court grimper n'est pas un obstacle (il s'arrêtait devant, sans jamais monter).
+	if body == animal.tree and animal.climb_phase == 1:
+		return false
 	if body is Node and body.is_in_group("trees"):
 		return true
 	# Pente du sol ou petit rocher qu'il monte d'un bond : pas un obstacle.
@@ -3116,7 +3160,7 @@ func to_data() -> Dictionary:
 	for family: Family in families:
 		if not family.placed and work_started(family):
 			works.append([family.species, family.id, family.work_tree, family.work_from, family.caches_taken.keys()])
-	return {"format": FORMAT, "temps": clock, "especes": species_data, "posees": placed_data, "travaux": works}
+	return {"format": FORMAT, "temps": clock, "especes": species_data, "posees": placed_data, "travaux": works, "fiches": notes_to_data()}
 
 static func valid_data(data: Variant) -> bool:
 	return data is Dictionary and data.get("format") is int and int(data.format) >= 1 and data.get("especes") is Dictionary
@@ -3143,6 +3187,8 @@ func from_data(data: Dictionary) -> void:
 				list[id].touched = true
 				# Depuis ce moment, plus de simulation : à rattraper quand la famille reviendra.
 				list[id].left_at = minf(float(record.decode_u32(4)), clock)
+	# 0.0.9.19 (#354) : fiches des animaux (clé absente avant : rien à relire).
+	notes_from(data.get("fiches"), data.especes)
 	# 0.0.9.11 (#189) : travaux (seulement pour une espèce relue : même version d'apparition).
 	var works: Variant = data.get("travaux", [])
 	if works is Array:
@@ -3226,6 +3272,133 @@ func save(folder: String) -> bool:
 		return false
 	dirty = false
 	return true
+
+# --- 0.0.9.19 (#354) : fiche d'un animal ---
+# Ce que le joueur a fait avec chaque animal (caresses, repas et quoi, coups, jeux) et ce que chaque chose a changé à sa
+# confiance, gardé sur l'animal (notes) et enregistré dans animaux.bin (clé « fiches » : {"version", "liste" : clé de
+# l'animal → notes}) : seulement les animaux avec qui il s'est passé quelque chose (sauvegarde légère). Une clé de plus
+# dans le même format 3 : les versions d'avant ne la lisent pas, les anciennes sauvegardes s'ouvrent comme avant.
+const NOTES_VERSION := 1
+# Causes, dans l'ordre de la fiche.
+const NOTE_CAUSES := ["rencontre", "caresses", "repas", "jeux", "rassure", "coups", "peur", "celeste"]
+const NOTE_COUNTS := ["caresses", "coups", "jeux"]
+# Fiches lues, pas encore données à leur animal (sa famille n'est pas encore née dans cette partie).
+var _saved_notes: Dictionary = {}
+
+# Clé d'un animal : espèce, famille, rang (posé en Créatif : la graine de sa famille).
+static func note_key(family: Family, rank: int) -> String:
+	return ("posee/%d/%d" % [family.seed, rank]) if family.placed else ("%s/%d/%d" % [family.species, family.id, rank])
+
+# Sa confiance change (bornée de 0 à 1) ; ce qui a vraiment changé est noté sous sa cause.
+func _trust_by(animal: Animal, family: Family, cause: String, change: float) -> void:
+	var before := animal.trust
+	animal.trust = clampf(animal.trust + change, 0.0, 1.0)
+	var done := animal.trust - before
+	dirty = true
+	if absf(done) < 0.00001:
+		return
+	var given: Dictionary = animal.notes.get_or_add("confiance", {})
+	given[cause] = float(given.get(cause, 0.0)) + done
+	family.touched = true
+
+# Une caresse, un coup, un jeu, un repas (et quoi) de plus.
+func _count(animal: Animal, family: Family, what: String, item := "") -> void:
+	if what == "repas":
+		var meals: Dictionary = animal.notes.get_or_add("repas", {})
+		var key := item if not item.is_empty() else "?"
+		meals[key] = int(meals.get(key, 0)) + 1
+	else:
+		animal.notes[what] = int(animal.notes.get(what, 0)) + 1
+	family.touched = true
+	dirty = true
+
+# Notes relues : seulement des nombres connus (un fichier abîmé ou d'une version plus récente ne casse rien).
+static func clean_notes(data: Variant) -> Dictionary:
+	var notes := {}
+	if not data is Dictionary:
+		return notes
+	for what: String in NOTE_COUNTS:
+		var value: Variant = data.get(what)
+		if (value is int or value is float) and int(value) > 0:
+			notes[what] = int(value)
+	var meals: Variant = data.get("repas")
+	if meals is Dictionary:
+		var kept := {}
+		for item: Variant in meals:
+			if item is String and (meals[item] is int or meals[item] is float) and int(meals[item]) > 0:
+				kept[item] = int(meals[item])
+		if not kept.is_empty():
+			notes.repas = kept
+	var given: Variant = data.get("confiance")
+	if given is Dictionary:
+		var kept := {}
+		for cause: Variant in given:
+			if cause is String and NOTE_CAUSES.has(cause) and (given[cause] is float or given[cause] is int) and is_finite(float(given[cause])):
+				kept[cause] = clampf(float(given[cause]), -1.0, 1.0)
+		if not kept.is_empty():
+			notes.confiance = kept
+	return notes
+
+func notes_to_data() -> Dictionary:
+	var notes := _saved_notes.duplicate(true)
+	for family: Family in families:
+		if not family.born:
+			continue
+		for animal: Animal in family.members:
+			if not animal.notes.is_empty():
+				notes[note_key(family, animal.rank)] = animal.notes.duplicate(true)
+	return {"version": NOTES_VERSION, "liste": notes}
+
+func notes_from(data: Variant, species_data: Dictionary) -> void:
+	if not data is Dictionary or not (data.get("version") is int or data.get("version") is float) or int(data.version) < 1 or not data.get("liste") is Dictionary:
+		return
+	for key: Variant in data.liste:
+		if not key is String:
+			continue
+		var parts: PackedStringArray = (key as String).split("/")
+		if parts.size() != 3:
+			continue
+		# Une espèce dont la version d'apparition a changé : ses familles ne sont plus les mêmes.
+		if parts[0] != "posee":
+			var entry: Variant = species_data.get(parts[0])
+			if not by_species.has(parts[0]) or not entry is Dictionary or int(entry.get("apparition", 0)) != int(versions.get(parts[0], 0)):
+				continue
+		var notes := clean_notes(data.liste[key])
+		if not notes.is_empty():
+			_saved_notes[key] = notes
+
+# Tout ce que montre la fiche (O + A) : espèce, famille, âge, vie, confiance et pourquoi, ce qu'il aime, où il vit.
+func card_of(animal: Animal, family: Family) -> Dictionary:
+	var info := family.info
+	var start := first_trust(family, animal.rank)
+	var given: Dictionary = animal.notes.get("confiance", {})
+	var explained := 0.0
+	for cause: String in given:
+		explained += float(given[cause])
+	var home := {}
+	if bool(info.get("loge", false)) and not family.placed:
+		var loge := pic_loge(family)
+		if not loge.is_empty():
+			home = {"kind": "loge", "at": loge.at, "progress": float(loge.progress)}
+	elif bool(info.get("nest", false)) and not family.placed:
+		var den := squirrel_home(family)
+		if not den.is_empty():
+			home = {"kind": str(den.kind), "at": den.at, "progress": float(den.progress)}
+	elif bool(info.get("den", false)):
+		home = {"kind": "terrier", "at": Vector3(family.home.x, terrain.height_at(family.home.x, family.home.y) if terrain != null else animal.position.y, family.home.y), "progress": 1.0}
+	if home.is_empty():
+		home = {"kind": "lac" if Species.swims(info) else "territoire", "at": Vector3(family.home.x, animal.position.y, family.home.y), "progress": 1.0}
+	var most := float(info.get("health", 0.0))
+	return {
+		"species": family.species, "name": str(info.young_name if animal.young else info.name), "kind": int(info.kind),
+		"young": animal.young, "placed": family.placed, "portrait": str(info.get("portrait", "")),
+		"health": animal.health, "health_max": most,
+		"trust": animal.trust, "start_trust": start, "trust_other": animal.trust - start - explained,
+		"always": trusts_always(family), "likes": (info.get("likes", []) as Array).duplicate(),
+		"caresses": int(animal.notes.get("caresses", 0)), "coups": int(animal.notes.get("coups", 0)), "jeux": int(animal.notes.get("jeux", 0)),
+		"repas": (animal.notes.get("repas", {}) as Dictionary).duplicate(), "confiance": given.duplicate(),
+		"home": home, "members": family.members.size(), "active": str(info.get("active", "jour")),
+	}
 
 # --- Informations ---
 

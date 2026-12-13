@@ -1,6 +1,36 @@
-# OrbMeka™ — prototype 0.0.9.18
+# OrbMeka™ — prototype 0.0.9.19
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
+
+## 0.0.9.19 — Animaux qu'on voit, qu'on entend, et leur fiche
+Publiée. #351 (écureuils, pics, oiseaux, grillons), #354 (fiche d'un animal), #360 (Créatif : animaux comme des objets),
+#361 (loupe « Trouver »), #324 fermée ; couronne de Brioche céleste (demande de l'utilisateur).
+- **Fiche d'un animal (O + A)** en visant un animal (jusqu'à 25 m) : portrait, nom, céleste / neutre / hostile, jeune
+  ou adulte, vie, **confiance** (barre) et **pourquoi** en images : départ, première rencontre, caresses, repas (et
+  quoi), jeux, coups, peur, Brioche céleste, avec combien de fois et ce que chaque chose a changé (+ vert, - rouge) ;
+  ce qu'il aime ; où il vit (nid, loge, terrier…), à combien de mètres et dans quelle direction. Se ferme seule s'il
+  s'en va (30 m). Chaque animal garde ses souvenirs dans animaux.bin (partie « fiches », versionnée ; les anciennes
+  sauvegardes s'ouvrent). Carnet : case « Fiche d'animal » sous les cachettes ; Contrôles : O + A.
+- **Écureuils qui grimpent** : ils s'arrêtaient au pied du tronc (le tronc comptait comme obstacle) ; maintenant ils y
+  montent quand on les poursuit, et parfois d'eux-mêmes, calmes (une fois sur huit environ de leurs choix, près de
+  vous). Sonde : poursuivi, montée de 1,5 m ; calme, 3 familles sur 4 grimpent en 90 s.
+- **Oiseaux et grillons qu'on entend** : chants plus forts (de -9 à -3 dB) et portés plus loin (14 m sans baisse),
+  arbres écoutés jusqu'à 60 m (36 avant : chez vous, les chants venaient de 32 m, trop bas) ; grillons la nuit plus
+  forts dans l'herbe.
+- Familles d'écureuils et de pics près du joueur : vérifiées dans votre monde (T78, copie) : ils existent, mais les
+  écureuils sont rares autour de votre base (le plus proche à 41 m, pic à 20 m). Le sol creusé ou la terre posée :
+  les animaux suivent le vrai sol (test animaux) ; le petit monticule d'une cachette est une image, pas du terrain.
+- **Créatif, onglet Animaux** comme les objets : clic gauche, l'animal à la souris (un de plus à chaque clic) ;
+  clic droit, un de plus dans l'inventaire ; l'inventaire reste ouvert. Onglet Plantes : une fleur de lin bleue.
+- **Loupe « Trouver »** : de retour en jeu, un court texte en bas tant que dure la recherche (où le trouver ou comment
+  le faire, « O + D : arrêter ») ; O + D l'arrête.
+- **Couronne de Brioche céleste** refaite dans Blender : ronde, droite, au milieu de la tête, plus grosse et plus
+  haute ; bandeau d'or aux bords roulés, pierres turquoise et rouges, huit fleurons à perles, deux arceaux, globe et
+  croix, **coussin de velours rouge**.
+- Tests réussis (PC, sans fenêtre) : animaux, nature, pics, inventory, carnet, controls, key_combos, detecteur,
+  brioche, brioche_celeste, menu, prototype, history_resume ; captures (fiche, aperçus Blender de la couronne).
+- À tester en jouant : O + A sur un animal ; un écureuil poursuivi ; chants le matin, grillons la nuit ; onglet
+  Animaux (clics gauche et droit) ; la loupe et O + D ; Brioche céleste (couronne).
 
 ## 0.0.9.18 — La queue de Brioche, comme un vrai chat
 Publiée. #355 rouverte (« quand elle bouge, elle va sur le côté ; comme un vrai chat, un peu en l'air »).

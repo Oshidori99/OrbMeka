@@ -226,7 +226,12 @@ func _run() -> void:
 	for conflict in conflicts:
 		involved.append_array(conflict.actions)
 	check(involved.has("sprint") and involved.has("run_up") and involved.has("jump") and involved.has("fly"), "defaults: Ctrl inside ↑ + Ctrl, Espace inside Espace → Espace")
-	check(not involved.has("move_left") and not involved.has("break_block"), "already handled by the game: not a conflict (A with ↑, click with ↑)")
+	# 0.0.9.19 (#354) : O + A (fiche de l'animal) touche A comme O + D touche D (accepté) ; A avec ↑ reste géré par le jeu.
+	var left_with := []
+	for conflict in conflicts:
+		if conflict.actions.has("move_left"):
+			left_with.append_array(conflict.actions)
+	check(left_with.filter(func(action): return not action in ["move_left", "animal_card"]).is_empty() and not involved.has("break_block"), "already handled by the game: not a conflict (A with ↑, click with ↑)")
 	app.controls_conflicts_button.button_pressed = true
 	app._filter_controls()
 	check(not app.controls_conflicts_text.visible and visible_actions(app).has("sprint") and visible_actions(app).has("fly") and not visible_actions(app).has("move_forward"), "Conflits shows only the rows in conflict")

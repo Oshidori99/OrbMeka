@@ -29,7 +29,9 @@ const BIRD_GONE := 40.0
 # Moineau, merle, mésange, pinson, rouge-gorge : la couleur multiplie celle du modèle (brun).
 const BIRD_TINTS := [Color(1.0, 1.0, 1.0), Color(0.28, 0.27, 0.30), Color(0.85, 1.05, 0.75), Color(1.1, 0.9, 0.85), Color(1.25, 0.95, 0.8)]
 const TREES_EVERY := 3.0
-const TREES_REACH := 36.0
+# 0.0.9.19 (#351, « jamais entendu d'oiseau ») : les chants viennent des arbres jusqu'à 60 m (36 avant : souvent un ou deux
+# arbres seulement, loin) ; les oiseaux posés, eux, restent entre BIRD_REACH.
+const TREES_REACH := 60.0
 const OWL_REACH := Vector2(10.0, 26.0)
 const OWL_FLEE := 6.0
 const CRICKETS_MAX := 8
@@ -41,7 +43,15 @@ const OWL_EVERY := Vector2(14.0, 38.0)
 const NIGHTINGALE_EVERY := Vector2(35.0, 110.0)
 const CRICKET_EVERY_DAY := Vector2(5.0, 16.0)
 const CRICKET_BED := "grillons_nuit"
-const CRICKET_BED_GAIN := 0.55
+# 0.0.9.19 (#351) : plus fort (0,55 avant, et proportionnel à l'herbe : à peine audible), et volumes des chants relevés :
+# avant, un chant d'un arbre à 30 m arrivait vers -28 dB (rien sous la musique). SONG_REACH : distance (m) où un chant
+# garde tout son volume (GameSounds.play, « reach »).
+const CRICKET_BED_GAIN := 0.9
+const SONG_DB := Vector2(-9.0, -3.0)
+const SONG_REACH := 14.0
+const OWL_DB := -5.0
+const NIGHTINGALE_DB := -7.0
+const CRICKET_DB := -10.0
 const GRASS_EVERY := 1.5
 
 var world: Node3D
@@ -343,7 +353,7 @@ func _grass_around(ear: Vector3) -> float:
 
 func _update_crickets(delta: float, ear: Vector3, light: float, outside: float) -> void:
 	var night := 1.0 - light
-	cricket_gain = CRICKET_BED_GAIN * night * grass_share * outside
+	cricket_gain = CRICKET_BED_GAIN * night * sqrt(grass_share) * outside
 	var sounds: Variant = world.get("sounds")
 	if sounds is Object and is_instance_valid(sounds):
 		sounds.set_bed(CRICKET_BED, cricket_gain)
@@ -396,27 +406,27 @@ func _update_calls(delta: float, ear: Vector3, minutes: float, light: float, out
 		var every: Vector2 = SONG_EVERY_MORNING if t < 600.0 else SONG_EVERY_DAY
 		_song_wait = rng.randf_range(every.x, every.y) / clampf(trees.size() / 5.0, 0.4, 1.0)
 		var tree: Dictionary = trees[rng.randi() % trees.size()]
-		_play("oiseau_chant", (tree.at as Vector3) + Vector3.UP * (float(tree.branches) + 1.0), rng.randf_range(-16.0, -9.0))
+		_play("oiseau_chant", (tree.at as Vector3) + Vector3.UP * (float(tree.branches) + 1.0), rng.randf_range(SONG_DB.x, SONG_DB.y), SONG_REACH)
 	var night := light < 0.15
 	_owl_wait -= delta
 	if night and _owl_wait <= 0.0:
 		_owl_wait = rng.randf_range(OWL_EVERY.x, OWL_EVERY.y)
 		var from: Vector3 = owl.at if not owl.is_empty() else _far_tree_spot(ear)
 		if is_finite(from.x):
-			_play("chouette", from, -10.0)
+			_play("chouette", from, OWL_DB, SONG_REACH)
 	_nightingale_wait -= delta
 	if night and _nightingale_wait <= 0.0:
 		_nightingale_wait = rng.randf_range(NIGHTINGALE_EVERY.x, NIGHTINGALE_EVERY.y)
 		var from := _far_tree_spot(ear)
 		if is_finite(from.x) and rng.randf() < 0.6:
-			_play("rossignol", from, -13.0)
+			_play("rossignol", from, NIGHTINGALE_DB, SONG_REACH)
 	_cricket_wait -= delta
 	if light > 0.5 and _cricket_wait <= 0.0:
 		_cricket_wait = rng.randf_range(CRICKET_EVERY_DAY.x, CRICKET_EVERY_DAY.y)
 		# Le jour : surtout dans les prairies (beaucoup d'herbe, peu d'arbres).
 		if grass_share > 0.6 and trees.size() < 4 and rng.randf() < 0.7:
 			var spot := ear + Vector3.FORWARD.rotated(Vector3.UP, rng.randf() * TAU) * rng.randf_range(3.0, 10.0)
-			_play("grillon", spot, -16.0)
+			_play("grillon", spot, CRICKET_DB)
 
 func _far_tree_spot(ear: Vector3) -> Vector3:
 	if trees.is_empty():
@@ -424,10 +434,10 @@ func _far_tree_spot(ear: Vector3) -> Vector3:
 	var tree: Dictionary = trees[rng.randi() % trees.size()]
 	return (tree.at as Vector3) + Vector3.UP * (float(tree.branches) + 1.5)
 
-func _play(sound: String, at: Vector3, volume_db: float) -> void:
+func _play(sound: String, at: Vector3, volume_db: float, reach := 0.0) -> void:
 	heard.append(sound)
 	if heard.size() > 30:
 		heard.pop_front()
 	var sounds: Variant = world.get("sounds")
 	if sounds is Object and is_instance_valid(sounds):
-		sounds.play(sound, at, volume_db, 0.0, "Ambiance")
+		sounds.play(sound, at, volume_db, 0.0, "Ambiance", reach)
