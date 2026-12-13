@@ -3,6 +3,9 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Animaux » (0.0.9) ===
 
+0.0.9.13 — Corrections : un seul inventaire Créatif et Survie (rien ne disparaît ni n'apparaît), sacs portés en Créatif, objets neufs empilés, feu et torches éteints, archet qui s'use, viande qui cuit, soleil rond et ciel plus bleu, désherber au pied des noisetiers, plage de sable juste, renard plus grand ; Brioche couronné d'or, plus rapide pour nous suivre, et on peut aller chez lui ; le clic pour prendre un objet ne rate plus
+  #338 #342 #343 #344 #345 #346 #347 #348 #349 #350 ; feu de camp en main moitié plus petit ; le bois d'une branche cassée vient en main ou reste au sol avec un message.
+
 0.0.9.12 — Difficulté du monde : Céleste, Paix, Facile, Moyen, Difficile, choisie à la création et dans Paramètres → Monde ; dégâts reçus ×0,5 à ×1,5, 2 à 4 animaux qui mordent, éclair de Brioche céleste ; en Paix personne n'attaque ; en Céleste un coup sur un céleste devient une caresse
   Moyen par défaut, mondes d'avant compris ; sans effet en Créatif.
 

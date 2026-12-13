@@ -161,6 +161,16 @@ normalement : 07h30, jour 1", "60 seconds = one hour")
 	world.day_time = 720.0
 	world._update_day(0.0)
 	check(not world.moon_disc.visible, "not by day")
+	# 0.0.9.13 (#348) : le jour, un disque du soleil rond et net dans le ciel (lumière du ciel seulement), quel que soit le
+	# réglage des ombres ; un halo serré ; la nuit, pas de soleil.
+	world._update_moon()
+	check(is_instance_valid(world.sky_sun) and world.sky_sun.visible and world.sky_sun.sky_mode == DirectionalLight3D.SKY_MODE_SKY_ONLY and world.sky_sun.light_angular_distance >= 1.0 and world.sun_light.sky_mode == DirectionalLight3D.SKY_MODE_LIGHT_ONLY and world.sky_material.sun_angle_max <= 10.0, "by day: a round sun disc in the sky, tight halo (#348)")
+	check(world.sky_sun.global_basis.z.is_equal_approx(world.sun_light.global_basis.z) and world.sky_sun.light_color.b > 0.85, "the disc follows the sun, white at noon")
+	check(DayNight.DAY_TOP.b > DayNight.DAY_TOP.r * 3.0, "a bluer day sky (#348)")
+	world.day_time = 0.0
+	world._update_day(0.0)
+	world._update_moon()
+	check(not world.sky_sun.visible, "no sun disc at night")
 	world.queue_free()
 	await frames(2)
 	print("RESULT: %d day and night checks, %d failures" % [checks, failures])

@@ -756,11 +756,14 @@ func _setup_environment() -> void:
 	environment.background_mode = Environment.BG_SKY
 	var sky := Sky.new()
 	sky_material = ProceduralSkyMaterial.new()
-	sky_material.sky_top_color = Color("#428de0")
-	sky_material.sky_horizon_color = Color("#b9e2fa")
-	sky_material.ground_horizon_color = Color("#b9e2fa")
+	sky_material.sky_top_color = DayNight.DAY_TOP
+	sky_material.sky_horizon_color = DayNight.DAY_HORIZON
+	# 0.0.9.13 (#348) : halo du soleil serré autour de son disque (avant : 30°, une grande tache floue).
+	sky_material.sun_angle_max = SUN_HALO_ANGLE
+	sky_material.sun_curve = SUN_HALO_CURVE
+	sky_material.ground_horizon_color = DayNight.DAY_HORIZON
 	# 0.0.5.17 : sous l'horizon, au-delà du terrain affiché : même teinte que la brume (plus de bande noire).
-	sky_material.ground_bottom_color = Color("#b9e2fa")
+	sky_material.ground_bottom_color = DayNight.DAY_HORIZON
 	sky.sky_material = sky_material
 	# 0.0.8.27 : le ciel change avec l'heure (toutes les SKY_EVERY s) : recalculé par petits morceaux, sur plusieurs images.
 	sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
@@ -793,6 +796,7 @@ func _setup_environment() -> void:
 	# 0.0.8.27 : la lumière du jour (midi) ; l'heure la fait varier (apply_day_light).
 	sun_base_energy = sun.light_energy
 	_make_moon()
+	_make_sky_sun()
 	ambient_base_energy = environment.ambient_light_energy
 	add_child(sun)
 
@@ -2790,6 +2794,12 @@ func step_chop(delta: float, holding: bool) -> bool:
 	# 0.0.7.26 (#212) : rejet de noisetier visé : cassé en maintenant.
 	if not hit.is_empty() and is_instance_valid(hit.get("collider")) and hit.collider.is_in_group("shoots") and player.camera.global_position.distance_to(hit.position) <= player.break_reach + 0.01:
 		return _step_break_shoot(delta, hit.collider)
+	# 0.0.9.13 (#346) : « Casser / Arracher » et « Casser / Récupérer des objets » : le bas d'une tige visé avec de l'herbe
+	# derrière : on désherbe (step_weed), la tige ne casse pas.
+	if player.left_mode in [1, 3] and not aimed_grass(hit).is_empty():
+		chop_target = null
+		chop_time = 0.0
+		return false
 	# 0.0.9.8 (#340, signalé par l'utilisateur : viser un rejet cassait le tronc) : un rejet planté tout près du pied est
 	# en partie dans le cylindre du tronc ; un rejet sur la ligne de visée, juste derrière ce qu'on touche, passe avant.
 	var shoot_body := aimed_shoot(hit)
@@ -3923,7 +3933,8 @@ func _part_to_wood(tree: Node3D, part: int, keep := -1, own_node := true) -> Arr
 	if not _part_stripped(id, part):
 		_drop_leaves(tree, part)
 	for each in items:
-		if int(each[2]) == keep and kept.is_empty():
+		# 0.0.9.13 (#347) : keep -2 : la pièce principale (la première).
+		if (int(each[2]) == keep or keep == -2) and kept.is_empty():
 			kept = [each[0], each[1]]
 			continue
 		ground.drop(each[0], each[1], each[1], _ground_at.bind(tree), 0.0)
@@ -5830,7 +5841,10 @@ func _pick_lying_wood(hit: Dictionary) -> bool:
 	# Un arbre abattu jamais coupé : noté, pour qu'il soit bien fini une fois tout en bois (_all_wood).
 	if not tree_cuts.has(id):
 		tree_cuts[id] = {"coupes": [], "morceaux": {}, "v": 2}
-	var kept := _part_to_wood(node, part, int(aimed.get("piece", -1)))
+	# 0.0.9.13 (#347, signalé par l'utilisateur : le bâton disparaissait) : aucune pièce visée de près : la pièce
+	# principale vient quand même (avant : tout restait au sol, caché sous le tas de feuilles).
+	var aimed_piece := int(aimed.get("piece", -1))
+	var kept := _part_to_wood(node, part, aimed_piece if aimed_piece >= 0 else -2)
 	_all_wood(id)
 	if kept.is_empty():
 		show_choice("Bois au sol : à ramasser avec R")
@@ -5839,7 +5853,9 @@ func _pick_lying_wood(hit: Dictionary) -> bool:
 	var result := inventory.add_to_selected(value)
 	if result.added == 0:
 		ground.drop(kept[0], kept[1], kept[1], _ground_at, 0.0)
-		_notify(_refused_message(result.reason, value))
+		# 0.0.9.13 (#347) : il reste au sol, et on le dit (mains pleines, trop lourd…).
+		_notify("%s reste au sol : %s" % [Inventory.item_name(value), _refused_message(result.reason, value)])
+		notice_time = 5.0
 		return true
 	show_choice("%s (%s)" % [Inventory.item_name(value), Inventory.format_weight(Inventory.unit_weight(value))])
 	notebook_mark("ramasser")
@@ -6015,6 +6031,13 @@ func aimed_grass(hit: Dictionary) -> Dictionary:
 	if hit.is_empty() or not is_instance_valid(hit.get("collider")) or not is_instance_valid(player):
 		return {}
 	var collider: Node = hit.collider
+	# 0.0.9.13 (#346, signalé par l'utilisateur : impossible de désherber au pied d'un noisetier, ses tiges cassaient) : le
+	# bas d'un tronc ou d'une tige debout (sous GRASS_UNDER_TREE m), visé : l'herbe du sol juste derrière passe avant.
+	if collider.is_in_group("trees"):
+		hit = _ground_behind_trunk(hit)
+		if hit.is_empty():
+			return {}
+		collider = hit.collider
 	if collider.is_in_group("trees") or collider.is_in_group("ground_items") or collider.is_in_group("pebbles") or collider.is_in_group("rocks"):
 		return {}
 	var at: Vector3 = hit.position
@@ -6025,6 +6048,35 @@ func aimed_grass(hit: Dictionary) -> Dictionary:
 		return {}
 	var cell := Vector2i(roundi(at.x / SmoothTerrain.STEP), roundi(at.z / SmoothTerrain.STEP))
 	return {"kind": "herbe", "key": "herbe/%d:%d" % [cell.x, cell.y], "point": at, "distance": player.camera.global_position.distance_to(at)}
+
+# 0.0.9.13 (#346) : sous cette hauteur au-dessus du sol, viser une tige debout de noisetier vise l'herbe juste derrière.
+const GRASS_UNDER_TREE := 0.6
+
+# Le sol juste derrière le bas d'un tronc ou d'une tige debout visé (1,5 m au plus derrière) ; {} sinon.
+func _ground_behind_trunk(hit: Dictionary) -> Dictionary:
+	if not is_instance_valid(player) or player.camera == null or not is_instance_valid(terrain):
+		return {}
+	var tree: Node = hit.collider.get_meta("arbre", hit.collider)
+	# Seulement les tiges du noisetier (un arbre se coupe au pied, comme avant).
+	if not is_instance_valid(tree) or int(tree.get_meta("kind", -1)) != Trees.HAZEL or (tree is Node3D and _tree_is_lying(tree)) or tree.get_meta("liane", false) == true:
+		return {}
+	var at: Vector3 = hit.position
+	if at.y - terrain.height_at(at.x, at.z) > GRASS_UNDER_TREE:
+		return {}
+	var from: Vector3 = player.camera.global_position
+	var query := PhysicsRayQueryParameters3D.create(from, at + (at - from).normalized() * 1.5)
+	var excluded: Array[RID] = [player.get_rid(), hit.get("rid", RID())]
+	for attempt in range(6):
+		query.exclude = excluded
+		var found := get_world_3d().direct_space_state.intersect_ray(query)
+		if found.is_empty() or not is_instance_valid(found.get("collider")):
+			return {}
+		if found.collider.is_in_group("ground"):
+			return found
+		if not (found.collider.is_in_group("trees") or found.collider.is_in_group("shoots")):
+			return {}
+		excluded.append(found.rid)
+	return {}
 
 const FLAKE_TIP := "Conseil : avec un éclat tranchant en main, on récolte deux fois plus vite (O + F → Tailler → Éclat tranchant)."
 const FLAKE_TIP_EVERY_MS := 60000
@@ -6682,7 +6734,25 @@ func seen_kind(at: Vector3) -> int:
 		if counts[kind] > best_count or (counts[kind] == best_count and best == SmoothTerrain.DIRT):
 			best = kind
 			best_count = counts[kind]
+	# 0.0.9.13 (#342, signalé par l'utilisateur : une plaque de sable visée « Motte de gazon », près de l'apparition) : la
+	# petite plage de 0.0.5.5 (SAND_CENTER) est peinte en sable par le sol (terrain_surface.gdshader) sans matière sable
+	# derrière ; sa terre de la graine se voit et compte donc comme du sable (visée, poignée, son, matière rejetée).
+	# Les mondes existants sont justes aussi (rien ne change dans la génération).
+	if best == SmoothTerrain.DIRT and on_beach(at) and not _placed_around(low):
+		return SmoothTerrain.SAND
 	return best
+
+# Dans la petite plage dessinée (un peu en deçà de son bord irrégulier).
+static func on_beach(at: Vector3) -> bool:
+	return Vector2(at.x, at.z).distance_to(SAND_CENTER) < SAND_RADIUS - 0.15
+
+func _placed_around(low: Vector3i) -> bool:
+	for dx in 2:
+		for dy in 2:
+			for dz in 2:
+				if terrain.materials.has(low + Vector3i(dx, dy, dz)):
+					return true
+	return false
 
 # Matière d'un point du sol d'origine telle qu'elle se voit à l'endroit visé : la terre de la graine (-1) prend la matière
 # meuble qui se voit (sable, gravier, boue, argile, neige, aiguilles) ; une matière posée ou la pierre ne change pas.
@@ -7731,6 +7801,11 @@ func eat_press() -> bool:
 		return true
 	eat_chain = false
 	_press_use = hold_use()
+	if _press_use == "cuire_eteint":
+		_notify("Allumez d'abord le feu pour cuire.")
+		play_ui("refus")
+		eat_time = -1.0
+		return true
 	if _press_use.is_empty():
 		if is_instance_valid(player) and player.brush == EAT_BRUSH:
 			_notify("Rien à manger en main." if survival() else "On mange seulement en Survie.")
@@ -7759,6 +7834,8 @@ func eat_release(hit: Dictionary) -> void:
 		else:
 			place_target(hit, player.selected_type)
 
+# Actions du feu au clic droit maintenu (leur durée : fire_seconds) ; jamais « manger ».
+const FIRE_HOLD_USES := ["allumer", "allumer_torche", "nourrir", "durcir", "cuire"]
 func step_eat(delta: float, holding: bool) -> bool:
 	# 0.0.8.17 (#224) : la main revient quand on ne mange plus.
 	if eat_time < 0.0 or not holding:
@@ -7785,7 +7862,8 @@ func step_eat(delta: float, holding: bool) -> bool:
 		_notify("Vie pleine : pas besoin de manger.")
 		return false
 	# 0.0.8.3 : chaque fruit sa durée (noisette plus rapide).
-	if use in ["allumer", "allumer_torche", "nourrir", "durcir"]:
+	# 0.0.9.13 (#350, signalé par l'utilisateur : la viande crue était mangée au lieu de cuire) : « cuire » aussi.
+	if use in FIRE_HOLD_USES:
 		var needed := fire_seconds(use)
 		show_ring(eat_time / needed if needed > 0.0 else 1.0)
 		if eat_time < needed:
@@ -9203,10 +9281,33 @@ func _free_slot(skip: int) -> Array:
 			if (area != "bar" or index != skip) and inventory.usable(area, index) and inventory.item(area, index).is_empty():
 				return [area, index]
 	return []
+# 0.0.9.13 : proposition d'aller chez un animal unique (Brioche) : {"species", "at", "until"} ; {} sinon.
+const UNIQUE_OFFER_MS := 6000
+var unique_offer := {}
+
+# Emmène le joueur tout près de « at » (2 m à côté, posé sur le sol), le monde construit autour aussitôt.
+func go_near(at: Vector3) -> void:
+	if not is_instance_valid(player):
+		return
+	player.actions.cancel()
+	var spot := at + Vector3(2.0, 0.0, 0.0)
+	spot.y = terrain.height_at(spot.x, spot.z) + 0.1 if is_instance_valid(terrain) else at.y + 0.5
+	player.position = spot
+	player.velocity = Vector3.ZERO
+	player.airborne = false
+	_build_around_now()
+
 # Clic droit avec un portrait choisi : l'animal apparaît là où l'on vise (au sol, à portée de pose).
 func place_animal_brush(hit: Dictionary) -> bool:
 	if animal_brush.is_empty() or animals == null:
 		return false
+	# 0.0.9.13 (demande de l'utilisateur) : la proposition d'aller chez Brioche acceptée (clic droit encore à temps) : on y va.
+	if not unique_offer.is_empty() and Time.get_ticks_msec() < int(unique_offer.until) and str(unique_offer.species) == animal_brush:
+		var there: Vector3 = unique_offer.at
+		unique_offer = {}
+		go_near(there)
+		_notify("Vous voici chez %s." % str(AnimalSpecies.SPECIES[animal_brush].name))
+		return true
 	if hit.is_empty() or not hit.get("position") is Vector3 or player.camera.global_position.distance_to(hit.position) > player.place_reach + 0.01:
 		play_ui("refus")
 		return true
@@ -9216,7 +9317,10 @@ func place_animal_brush(hit: Dictionary) -> bool:
 		# 0.0.9.8 (#60) : Brioche vit déjà dans ce monde : il reste chez lui (on dit où).
 		var home: Vector3 = animals.unique_at(animal_brush) if bool(AnimalSpecies.SPECIES.get(animal_brush, {}).get("unique", false)) else Vector3.INF
 		if home.is_finite():
-			_notify("%s vit déjà dans ce monde, près de %d, %d." % [str(AnimalSpecies.SPECIES[animal_brush].name), roundi(home.x), roundi(home.z)])
+			# 0.0.9.13 (demande de l'utilisateur) : on propose d'y aller : clic droit encore (UNIQUE_OFFER_MS) : oui ; sinon non.
+			unique_offer = {"species": animal_brush, "at": home, "until": Time.get_ticks_msec() + UNIQUE_OFFER_MS}
+			_notify("%s vit déjà dans ce monde, près de %d, %d. Y aller ? Clic droit encore (6 s) : oui ; sinon, rien ne change." % [str(AnimalSpecies.SPECIES[animal_brush].name), roundi(home.x), roundi(home.z)])
+			notice_time = 6.0
 		return true
 	play_sound("objet_poser", hit.position)
 	return true
@@ -11593,13 +11697,46 @@ func _make_moon() -> void:
 	moon_disc.visible = false
 	add_child(moon_disc)
 
+# 0.0.9.13 (#348, signalé par l'utilisateur : soleil bizarre, pas réaliste) : le disque du soleil dans le ciel, rond et
+# net, un peu blanc et éblouissant le jour, plus chaud bas sur l'horizon. Avant, il venait de la lumière du soleil, dont
+# la taille suit les ombres douces (0 : aucun disque, seulement un grand halo flou). Une lumière qui n'éclaire que le ciel
+# (rien à calculer pour le sol), dans la direction du soleil ; le jour seulement. Même chose sur PC et sur le Web.
+const SUN_DISC_ANGLE := 1.5
+const SUN_DISC_ENERGY := 2.2
+const SUN_HALO_ANGLE := 8.0
+const SUN_HALO_CURVE := 0.06
+var sky_sun: DirectionalLight3D
+
+func _make_sky_sun() -> void:
+	sky_sun = DirectionalLight3D.new()
+	sky_sun.name = "SoleilDuCiel"
+	sky_sun.sky_mode = DirectionalLight3D.SKY_MODE_SKY_ONLY
+	sky_sun.shadow_enabled = false
+	sky_sun.light_angular_distance = SUN_DISC_ANGLE
+	sky_sun.light_energy = SUN_DISC_ENERGY
+	add_child(sky_sun)
+
+func _update_sky_sun() -> void:
+	if not is_instance_valid(sky_sun):
+		return
+	var minutes := sun_time()
+	sky_sun.visible = DayNight.is_day(minutes)
+	if not sky_sun.visible:
+		return
+	sky_sun.global_basis = sun_light.global_basis
+	var day := DayNight.daylight(minutes)
+	sky_sun.light_color = DayNight.light_color(minutes).lerp(Color.WHITE, 0.6 * day)
+	sky_sun.light_energy = SUN_DISC_ENERGY * lerpf(0.6, 1.0, day)
+
 func _update_moon() -> void:
 	if not is_instance_valid(moon_disc) or not is_instance_valid(player) or sun_light == null:
 		return
 	var night := 1.0 - DayNight.daylight(sun_time())
 	moon_disc.visible = night > 0.02 and not DayNight.is_day(sun_time())
-	# La lumière (lune la nuit) : elle seule, sans le disque du ciel procédural (le disque de la lune la remplace).
-	sun_light.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY if not DayNight.is_day(sun_time()) else DirectionalLight3D.SKY_MODE_LIGHT_AND_SKY
+	# La lumière (lune la nuit) : elle seule ; le disque de la lune la remplace la nuit.
+	# 0.0.9.13 (#348) : la lumière ne dessine plus rien dans le ciel ; le disque du soleil vient de sky_sun (ciel seulement).
+	sun_light.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
+	_update_sky_sun()
 	if not moon_disc.visible:
 		return
 	var toward: Vector3 = sun_light.global_basis.z.normalized()
@@ -11653,6 +11790,9 @@ func fire_use_for(fire: Dictionary) -> String:
 	# 0.0.9.6 (#326) : une viande crue au-dessus d'un feu allumé : elle cuit (un morceau à la fois).
 	if not Meat.cooked_of(id).is_empty() and Fire.is_lit(fire):
 		return "cuire"
+	# 0.0.9.13 (#350) : feu éteint : on ne mange pas la viande, on dit d'allumer le feu.
+	if not Meat.cooked_of(id).is_empty():
+		return "cuire_eteint"
 	return ""
 
 func fire_seconds(use: String) -> float:
@@ -11685,15 +11825,25 @@ func do_fire_use_at(use: String, index: int) -> bool:
 				_notify("Le feu n'a plus rien à brûler : ajoutez du bois ou du charbon (clic droit maintenu).")
 				return false
 			fire.allume = 1
+			# 0.0.9.13 (#344) : il a servi (éteint plus tard : « Feu de camp éteint »).
+			fire.servi = 1
 			ground.set_item(index, fire)
 			play_sound("feu_allume", ground.entries[index].position + Vector3.UP * 0.3)
 			notebook_mark("feu")
 			_notify("Le feu prend ! Il brûle encore %s." % Inventory.burn_text(float(fire.brule)))
+			# 0.0.9.13 (#344) : l'archet s'use à chaque feu allumé (Survie), sa barre d'usure le montre.
+			var bow := inventory.held()
+			if survival() and bow.get("objet", "") == "archet" and bow.has("pile"):
+				if inventory.wear_helper("bar", inventory.selected(), bow.pile.size() - 1, 1).is_empty():
+					_notify("Le feu prend ! L'archet à feu s'est usé jusqu'au bout : il casse.")
 		"allumer_torche":
 			var held := inventory.held()
 			var torch: Dictionary = Inventory.flat(held.objet, held.pile[-1]) if held.has("pile") else held.duplicate(true)
 			torch.allume = 1
-			torch.brule = float(Fire.TORCH_MINUTES.get(torch.objet, 600.0))
+			# 0.0.9.13 (#344) : une torche éteinte qui avait déjà brûlé repart avec ce qu'il lui restait.
+			var rest := float(torch.get("brule", 0.0)) if int(torch.get("servi", 0)) == 1 else 0.0
+			torch.servi = 1
+			torch.brule = rest if rest > 0.0 else float(Fire.TORCH_MINUTES.get(torch.objet, 600.0))
 			inventory.pop_held()
 			inventory.add_to_selected(Inventory.single(torch))
 			play_sound("feu_allume", ground.entries[index].position + Vector3.UP * 0.6, -6.0)
@@ -11916,6 +12066,17 @@ func _update_fire(delta: float) -> void:
 					continue
 				var unit: Dictionary = Inventory.flat(value.objet, value.pile[0])
 				if not Fire.is_lit(unit):
+					continue
+				# 0.0.9.13 (#344) : une torche allumée rangée (poche, sac, grille) s'éteint : « Torche éteinte », elle garde
+				# ce qu'il lui reste à brûler et se rallume au feu.
+				if area != "bar" or (survival() and not index in Inventory.HANDS):
+					unit.allume = 0
+					unit.servi = 1
+					inventory._store()[area][index] = Inventory.single(unit)
+					changed = true
+					_notify("%s rangée : elle s'éteint (elle se rallume à un feu)." % Inventory.ITEMS[unit.objet].nom)
+					if is_instance_valid(player):
+						play_sound("feu_eteint", player.global_position + Vector3.UP * 1.2, -8.0)
 					continue
 				var burnt := Fire.burn(unit, minutes)
 				inventory._store()[area][index] = Inventory.single(burnt)

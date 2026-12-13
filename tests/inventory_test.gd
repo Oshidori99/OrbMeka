@@ -104,18 +104,35 @@ func _run() -> void:
 	check(world.inventory.item("bar", 1).objet == "pioche_pierre", "right click on Outils: the stone pickaxe in the first free slot (0.0.8.24: no more basic pickaxe)")
 	# 0.0.8.24 (demandes de l'utilisateur) : en Créatif, un objet du catalogue compte 99 (et le reste) ; un outil, un seul.
 	check(Inventory.shown_count(world.inventory.item("bar", 0)) == 99 and Inventory.shown_count(world.inventory.item("bar", 1)) == 1 and not Inventory.CATEGORIES[3].objets.has("pioche"), "creative: 99 of a catalog item, one tool, no basic pickaxe in Outils")
-	# 0.0.9.8 (#338, signalé par l'utilisateur) : un sac (objet pris un par un) posé sur un sac : il ne s'empile pas.
+	# 0.0.9.13 (#338, demande de l'utilisateur) : en Créatif, chaque clic sur un sac (objet pris un par un) en ajoute un à
+	# ceux qu'on tient ; les sacs neufs s'empilent ; un sac qui a servi (usé) prend sa propre case.
 	ui.show_category(7)
 	var bag_at: int = Inventory.CATEGORIES[7].objets.find("sac_filet")
 	ui._on_catalog(MOUSE_BUTTON_LEFT, bag_at)
+	ui._on_catalog(MOUSE_BUTTON_LEFT, bag_at)
+	ui._on_catalog(MOUSE_BUTTON_LEFT, bag_at)
+	check(Inventory.CATEGORIES[7].id == "equipment" and ui.cursor_item.get("objet") == "sac_filet" and Inventory.count(ui.cursor_item) == 3, "creative: each click on a bag adds one (3 clicks: 3 bags held) (#338)")
 	ui._on_slot(MOUSE_BUTTON_LEFT, "bar", 6)
 	ui._on_catalog(MOUSE_BUTTON_LEFT, bag_at)
 	ui._on_slot(MOUSE_BUTTON_LEFT, "bar", 6)
-	check(Inventory.CATEGORIES[7].id == "equipment" and world.inventory.item("bar", 6).get("objet") == "sac_filet" and Inventory.count(world.inventory.item("bar", 6)) == 1 and ui.cursor_item.get("objet") == "sac_filet" and Inventory.count(ui.cursor_item) == 1, "creative: a bag on a bag does not stack, one per slot (#338)")
-	ui._on_slot(MOUSE_BUTTON_LEFT, "bar", 7)
-	check(Inventory.count(world.inventory.item("bar", 7)) == 1 and ui.cursor_item.is_empty(), "put in an empty slot: one there too")
+	check(Inventory.count(world.inventory.item("bar", 6)) == 4 and ui.cursor_item.is_empty(), "new bags stack in one slot (4)")
+	var used_bag := {"objet": "sac_filet", "pile": [{"lien": 1, "rangees": 10, "bretelle": 0, "poids": 90.0, "solidite": 60.0}]}
+	check(not Inventory.same_kind(world.inventory.item("bar", 6), used_bag) and world.inventory.put("bar", 6, used_bag).get("objet") == "sac_filet", "a used bag does not stack with new ones")
+	var used_axe := {"objet": "hache_pierre", "pile": [{"pierre": 1, "taille": 5, "usure": 10}]}
+	var new_axe := {"objet": "hache_pierre", "pile": [{"pierre": 1, "taille": 5}]}
+	check(Inventory.same_kind(new_axe, new_axe) and not Inventory.same_kind(new_axe, used_axe), "tools: new ones stack, a worn one apart (#338)")
+	# 0.0.9.13 (signalé par l'utilisateur : un clic pour prendre ne prenait pas, parfois) : poser puis recliquer vite sur la
+	# même case (double clic) reprend l'objet.
+	ui.cursor_item = {"objet": "terre", "nombre": 5}
+	ui.cursor_catalog = false
+	ui.cursor_from = []
+	ui._on_slot_click(MOUSE_BUTTON_LEFT, "bar", 8)
+	var put_ok: bool = world.inventory.item("bar", 8).get("objet", "") == "terre" and ui.cursor_item.is_empty()
+	ui._on_double("bar", 8)
+	check(put_ok and ui.cursor_item.get("objet", "") == "terre" and world.inventory.item("bar", 8).is_empty(), "put then a quick second click on the same slot: it is taken again")
+	ui._on_slot(MOUSE_BUTTON_LEFT, "bar", 8)
+	world.inventory.take("bar", 8)
 	world.inventory.take("bar", 6)
-	world.inventory.take("bar", 7)
 	ui.show_category(3)
 	# 0.0.8.85 (signalé par l'utilisateur) : clic droit sur une branche du catalogue : une de plus (pas 99 à chaque fois).
 	var wood_tab := -1

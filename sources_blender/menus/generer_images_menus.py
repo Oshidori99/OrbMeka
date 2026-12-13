@@ -1430,6 +1430,60 @@ def img_torche_forte_allumee(skin=None):
     _flamme(torch, True)
 
 
+def _tete_noircie(torch, grande):
+    """0.0.9.13 (#344) : la tête d'une torche éteinte : noircie et charbonneuse, un peu de cendre grise au bout."""
+    top = max(v.co.z for v in torch.data.vertices)
+    tip = torch.matrix_world @ Vector((0.0, 0.0, top - 0.055))
+    size = 1.3 if grande else 1.0
+    char = blob("Tete_noircie", 0.036 * size, 344, squash=(1.0, 1.0, 1.6), rough=0.45, subdiv=3)
+    char.location = tip
+    assign(char, principled("Charbon", (0.06, 0.05, 0.045), roughness=0.95))
+    subject(char)
+    ash = blob("Cendre", 0.02 * size, 345, squash=(1.0, 1.0, 0.6), rough=0.4, subdiv=2)
+    ash.location = tip + Vector((0.004, -0.004, 0.05 * size))
+    assign(ash, principled("Cendre_grise", (0.32, 0.31, 0.3), roughness=1.0))
+    subject(ash)
+
+
+def img_torche_eteinte(skin=None):
+    """0.0.9.13 (#344) : torche qui a brûlé puis a été éteinte : la tête noircie."""
+    torch = import_model("torche")
+    torch.matrix_world = stick_frame(40.0, 90.0) @ Matrix.Translation((0.0, 0.0, -0.3))
+    _tete_noircie(torch, False)
+
+
+def img_torche_forte_eteinte(skin=None):
+    """0.0.9.13 (#344) : torche forte éteinte : sa grosse tête noircie."""
+    torch = import_model("torche_forte")
+    torch.matrix_world = stick_frame(40.0, 90.0) @ Matrix.Translation((0.0, 0.0, -0.3))
+    _tete_noircie(torch, True)
+
+
+def img_feu_camp_eteint(skin=None):
+    """0.0.9.13 (#344) : feu de camp qui a brûlé : le modèle du feu allumé du jeu (bûches noircies), braises froides
+    (gris cendre, sans lueur)."""
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=os.path.join(GAME, "assets", "items", "feu_camp_braise.glb"))
+    made = [obj for obj in bpy.data.objects if obj not in before]
+    meshes = [obj for obj in made if obj.type == "MESH"]
+    for obj in meshes:
+        matrix = obj.matrix_world.copy()
+        obj.parent = None
+        obj.matrix_world = matrix
+    for obj in made:
+        if obj.type != "MESH":
+            bpy.data.objects.remove(obj, do_unlink=True)
+    fire = meshes[0]
+    fire.name = "feu_camp_eteint"
+    fire.data.transform(fire.matrix_world)
+    fire.matrix_world = Matrix.Identity(4)
+    for slot in fire.material_slots:
+        if slot.material is not None and "braise" in slot.material.name.lower():
+            slot.material = principled("Braise_froide", (0.16, 0.15, 0.145), roughness=1.0)
+    subject(fire)
+    fire.rotation_euler = Euler((0.0, 0.0, math.radians(18.0)))
+
+
 def img_archet(skin=None):
     """Fabrication « Faire un archet » : l'archet à feu du jeu : la branche souple courbée, la cordelette tendue et nouée
     aux deux bouts."""
@@ -1932,6 +1986,9 @@ IMAGES = {
     "torche_forte": img_torche_forte,
     "torche_allumee": img_torche_allumee,
     "torche_forte_allumee": img_torche_forte_allumee,
+    "torche_eteinte": img_torche_eteinte,
+    "torche_forte_eteinte": img_torche_forte_eteinte,
+    "feu_camp_eteint": img_feu_camp_eteint,
     "archet": img_archet,
     "ecorcer": img_ecorcer,
     "detresser": img_detresser,
@@ -1948,7 +2005,8 @@ IMAGES = {
 }
 # Raccourcis de ORBMEKA_IMAGES (un nom = plusieurs images).
 GROUPES = {"viandes": ["viande_rat_demon", "viande_rat_demon_cuite", "filet_piranha", "filet_piranha_cuit"],
-           "torches": ["torche", "torche_forte", "torche_allumee", "torche_forte_allumee"]}
+           "torches": ["torche", "torche_forte", "torche_allumee", "torche_forte_allumee"],
+           "eteints": ["torche_eteinte", "torche_forte_eteinte", "feu_camp_eteint"]}
 WITH_HAND = {"main", "recuperer_materiaux", "creuser", "casser_objets", "arracher", "tailler"}
 
 

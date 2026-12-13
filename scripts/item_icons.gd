@@ -125,6 +125,15 @@ static func for_value(value: Dictionary) -> Texture2D:
 		var essence := clampi(int(shown_leaf.get("essence", 0)), 0, 3)
 		var leaf_key := "feuilles/%d" % essence
 		return _cache[leaf_key] if _cache.has(leaf_key) else _keep(leaf_key, _leaf_heap(essence))
+	# 0.0.9.13 (#344, demande de l'utilisateur) : feu de camp et torches éteints après avoir brûlé (images faites dans Blender).
+	if Inventory.spent_fire(value):
+		var spent_key := "%s/eteint" % id
+		if _cache.has(spent_key):
+			return _cache[spent_key]
+		var spent_made := MenuImages.texture(id + ("_eteint" if id == "feu_camp" else "_eteinte"))
+		if spent_made != null:
+			_cache[spent_key] = spent_made
+			return spent_made
 	# 0.0.8.65 (demande de l'utilisateur) : torche allumée : son image avec une flamme au bout (en haut à droite).
 	if id in ["torche", "torche_forte"]:
 		var shown_torch: Dictionary = value.pile[-1] if value.has("pile") and not value.pile.is_empty() else value

@@ -27,7 +27,9 @@ const MAX_ITEM := 0.15
 # 0.0.8.77 : un caillou s'enfonce un peu dans le creux de la main (part de sa hauteur) : les doigts se referment dessus.
 const PALM_SINK := 0.18
 # 0.0.9.8 (#337) : largeur du feu de camp porté, vu à la première personne (m).
-const FIRE_IN_HAND := 0.3
+# 0.0.9.13 (#343, signalé par l'utilisateur : il cachait la moitié de l'écran) : moitié plus petit (avant 30 cm), et plus bas.
+const FIRE_IN_HAND := 0.16
+const FIRE_LOWER := 0.08
 const Plants = preload("res://scripts/plants.gd")
 const GroundItems = preload("res://scripts/ground_items.gd")
 
@@ -194,7 +196,7 @@ func show_item(value: Dictionary) -> void:
 				var fire_box: AABB = made.mesh.get_aabb()
 				size = FIRE_IN_HAND / maxf(maxf(fire_box.size.x, fire_box.size.z), 0.01)
 				made.scale = Vector3.ONE * size
-				made.position.y = -fire_box.position.y * size
+				made.position.y = -fire_box.position.y * size - FIRE_LOWER
 			# 0.0.9.10 (#329) : la pelote de fibres : le bâton tenu vers l'avant et un peu vers le haut (sa vraie taille, 60 cm),
 			# la ficelle et la pelote qui pendent du bout et se balancent quand on bouge (pelote.gd Dangle).
 			"pelote":

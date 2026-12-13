@@ -1979,7 +1979,9 @@ func _greet(animal: Animal, family: Family, distance: float) -> bool:
 	picks += 1
 	if not _path_ok(animal.position, to, family.info):
 		return false
-	_go(animal, to, Species.WALK, float(family.info.walk) * 1.6, Species.REST, rng.randf_range(3.0, 5.0))
+	# 0.0.9.13 (demande de l'utilisateur) : Brioche vient plus vite vers qui tient sa Ronronnelle (follow_speed).
+	var fast := float(family.info.get("follow_speed", 1.0))
+	_go(animal, to, Species.BOUND if fast > 1.0 and distance > 3.0 else Species.WALK, float(family.info.walk) * 1.6 * fast, Species.REST, rng.randf_range(3.0, 5.0))
 	return true
 
 # Clic droit avec « item » en main : il le prend et le mange (vrai), ou il refuse et s'en va (faux).
@@ -2208,7 +2210,8 @@ func _follow(animal: Animal, family: Family) -> bool:
 	if not _try_path(animal, to, family.info):
 		return false
 	var hurry := gap > 6.0
-	_go(animal, to, Species.BOUND if hurry else Species.WALK, float(family.info.run) if hurry else float(family.info.walk) * 1.6, Species.WATCH, rng.randf_range(1.0, 2.5))
+	var fast := float(family.info.get("follow_speed", 1.0))
+	_go(animal, to, Species.BOUND if hurry else Species.WALK, (float(family.info.run) if hurry else float(family.info.walk) * 1.6) * fast, Species.WATCH, rng.randf_range(1.0, 2.5))
 	return true
 
 # Il a faim : il va à sa touffe de Ronronnelle (faux : il y est déjà, il mange là). Sans touffe (posé en Créatif dans un

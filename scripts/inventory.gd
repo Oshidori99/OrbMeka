@@ -116,6 +116,8 @@ const INSTANCE_FIELDS := {"taille": TYPE_INT, "poids": TYPE_FLOAT, "forme": TYPE
 	"plantee": TYPE_INT, "penche": TYPE_FLOAT,
 	# 0.0.8.44 : torche ou feu allumé (1), minutes de jeu qu'il brûle encore ; bâton brûlé (une torche finie).
 	"allume": TYPE_INT, "brule": TYPE_FLOAT, "brulee": TYPE_INT,
+	# 0.0.9.13 (#344) : feu de camp ou torche qui a déjà brûlé (1) : éteint, il devient « Feu de camp éteint », « Torche éteinte ».
+	"servi": TYPE_INT,
 	# 0.0.8.48 : solidité d'un sac porté, en % (absent : neuf, 100).
 	"solidite": TYPE_FLOAT}
 # Matières : valeurs de smooth_terrain.gd (SAND 0, STONE 1, DIRT 2, CLAY 4, MUD 5, DARK_STONE 6, GRAVEL 8, LIMESTONE 9,
@@ -329,7 +331,8 @@ func usable(area: String, index: int) -> bool:
 	if area == "sol":
 		return not ground_bag.is_empty() and _store().has("sol")
 	if area == "sac":
-		return mode == SURVIVAL and (bag_worn(1) or bag2_in_bar())
+		# 0.0.9.13 (#345) : le 2e sac porté en Créatif aussi.
+		return bag_worn(1) or bag2_in_bar()
 	if mode == CREATIVE:
 		return true
 	return area == "bar" and (index in HANDS or (index in POCKETS and (not bag2_in_bar() or bag_worn(1))) or (index in BAG and bag_worn(0)))
@@ -351,6 +354,7 @@ static func catalog_item(id: String) -> Dictionary:
 	if id.ends_with(":allumee"):
 		var lit := catalog_item(id.get_slice(":", 0))
 		lit.allume = 1
+		lit.servi = 1
 		lit.brule = 300.0 if lit.objet == "torche_forte" else 600.0
 		return lit
 	# 0.0.8.83 : épieu durci au feu (« epieu:durci »).
@@ -486,23 +490,42 @@ static func real_stack(value: Dictionary) -> Dictionary:
 func carry_to(new_mode: String) -> Array:
 	if not new_mode in [SURVIVAL, CREATIVE] or new_mode == mode:
 		return []
-	# 0.0.8.61 (#266, choix de l'utilisateur) : aller-retour Survie → Créatif → Survie.
-	if mode == SURVIVAL and new_mode == CREATIVE:
-		return _to_creative_keeping_survival()
+	# 0.0.9.13 (#349, choix confirmé par l'utilisateur : un seul inventaire ; des objets disparaissaient ou apparaissaient,
+	# surtout après avoir jeté et ramassé, car chaque mode gardait sa copie) : le même inventaire passe d'un mode à
+	# l'autre, rien n'est copié. Vers le Créatif : tout reste à sa place (sacs portés compris, #345). Vers la Survie :
+	# chaque objet reste à sa place si les règles de la Survie l'y acceptent, sinon il va ailleurs (un sac : sur l'épaule
+	# s'il reste une place) ; seul ce qui ne tient nulle part est rendu (posé au sol).
+	# Monde enregistré avant 0.0.9.13 au milieu d'un aller-retour Survie → Créatif (#266) : son retour d'avant, une fois.
 	if mode == CREATIVE and new_mode == SURVIVAL and survival_kept:
 		return _back_to_survival()
-	var old: Dictionary = _store()
-	var values := []
-	for area in ["bar", "grid", "sac"]:
-		for value in old.get(area, []):
-			# 0.0.9.4 : un animal du Créatif ne passe pas en Survie.
-			if not value.is_empty() and not (new_mode == SURVIVAL and not animal_of(value).is_empty()):
-				values.append(real_stack(value))
-	for worn in old.get("sacs", []):
-		if not worn.is_empty():
-			values.append(single(worn))
+	var store: Dictionary = _store()
+	_stores[new_mode] = store
 	_stores[mode] = _empty_store()
+	survival_kept = false
+	creative_entry = {}
 	set_mode(new_mode)
+	if new_mode == CREATIVE:
+		changed.emit()
+		return []
+	var values := []
+	for area in ["bar", "sac", "grid"]:
+		for index in range(store[area].size()):
+			var value: Dictionary = store[area][index]
+			if value.is_empty():
+				continue
+			store[area][index] = {}
+			# 0.0.9.4 : un animal du Créatif ne passe pas en Survie.
+			if not animal_of(value).is_empty():
+				continue
+			value = real_stack(value)
+			var fits := fit_count(area, index, value)
+			if fits >= count(value):
+				store[area][index] = value
+				continue
+			var parts := _split(value, fits)
+			if fits > 0:
+				store[area][index] = parts[0]
+			values.append(parts[1])
 	var left := []
 	for value in values:
 		if wear_bag(value) >= 0:
@@ -538,8 +561,6 @@ func destination_refusal_text() -> String:
 			return "elle tient déjà autre chose"
 		"mains":
 			return "%s se porte seulement dans les mains" % item_name(destination_item).to_lower()
-		"seul":
-			return "un seul par case (%s)" % item_name(destination_item).to_lower()
 	return "elle est pleine"
 
 func destination() -> Array:
@@ -597,41 +618,10 @@ func destination_name() -> String:
 	var which := bag_of(area, index)
 	return ("sac, case %d" if which == 0 else "2e sac, case %d") % (places_of_bag(maxi(which, 0)).find([area, index]) + 1)
 
-# 0.0.8.61 (#266, demande et choix de l'utilisateur : « je veux pouvoir me giver en Créatif ») : en passant de la Survie
-# au Créatif, l'inventaire de Survie est gardé tel quel (sacs, leur contenu, leur usure, mains, poches) ; le sac reste
-# porté (visible) sans rien changer à l'inventaire du Créatif ; ce qu'on avait en main et en poche y est aussi (comme en
-# 0.0.8.25), pas le sac ni son contenu. En revenant en Survie : exactement l'inventaire d'avant, plus ce qu'on a pris en
-# Créatif (ses cases changées depuis l'entrée, « creative_entry ») là où il y a la place ; seul ce surplus tombe au sol.
-# Un monde commencé en Créatif (rien de gardé) : la règle de 0.0.8.25.
+# 0.0.8.61 (#266) : aller-retour Survie → Créatif → Survie, chaque mode avec sa copie (« survival_kept », « creative_entry ») ;
+# remplacé en 0.0.9.13 par un seul inventaire (#349). Gardé seulement pour relire un monde enregistré en Créatif avant.
 var survival_kept := false
 var creative_entry := {}
-
-func _to_creative_keeping_survival() -> Array:
-	var old: Dictionary = _store()
-	# Les sacs (et leur contenu) restent en Survie ; 0.0.8.64 : où qu'ils soient dans la barre (S + H).
-	var values := []
-	for place in carried_places() + range(GRID_SIZE).map(func(index): return ["grid", index]):
-		var value: Dictionary = old[place[0]][place[1]]
-		if value.is_empty() or bag_of(place[0], place[1]) >= 0:
-			continue
-		values.append(real_stack(value))
-	set_mode(CREATIVE)
-	var store: Dictionary = _store()
-	for value in values:
-		if not _holds_same(store, value):
-			add(value)
-	survival_kept = true
-	creative_entry = {"bar": store.bar.duplicate(true), "grid": store.grid.duplicate(true)}
-	changed.emit()
-	return []
-
-# Déjà dans l'inventaire du Créatif (même objet, même modèle) : pas de doublon à chaque aller-retour.
-func _holds_same(store: Dictionary, value: Dictionary) -> bool:
-	for area in ["bar", "grid"]:
-		for there: Dictionary in store[area]:
-			if not there.is_empty() and there.get("objet") == value.get("objet") and (str(there) == str(value) or unlimited(there)):
-				return true
-	return false
 
 func _back_to_survival() -> Array:
 	var store: Dictionary = _store()
@@ -645,6 +635,7 @@ func _back_to_survival() -> Array:
 			if index < before.size() and str(before[index]) == str(value):
 				continue
 			taken.append(real_stack(value))
+	_stores[CREATIVE] = _empty_store()
 	set_mode(SURVIVAL)
 	survival_kept = false
 	creative_entry = {}
@@ -658,12 +649,11 @@ func _back_to_survival() -> Array:
 	changed.emit()
 	return left
 
-# Sacs à montrer sur le personnage : ceux de la Survie (aussi en Créatif après un passage de la Survie, 0.0.8.61).
+# Sacs à montrer sur le personnage : ceux qu'on porte (0.0.9.13, #345 : en Créatif aussi) ; un monde enregistré avant
+# en Créatif après un passage de la Survie : ceux de la Survie.
 func shown_bag(which: int) -> Dictionary:
-	if mode == SURVIVAL:
+	if mode == SURVIVAL or not bag(which).is_empty() or not survival_kept:
 		return bag(which)
-	if not survival_kept:
-		return {}
 	var bags: Array = _stores[SURVIVAL].get("sacs", [{}, {}])
 	return bags[which] if which < bags.size() else {}
 
@@ -671,7 +661,7 @@ func shown_bag(which: int) -> Dictionary:
 func shown_bag_contents(which: int) -> Array:
 	if shown_bag(which).is_empty():
 		return []
-	var store: Dictionary = _stores[SURVIVAL]
+	var store: Dictionary = _stores[SURVIVAL] if mode == CREATIVE and bag(which).is_empty() else _store()
 	var places: Array = bag_places(which)
 	if which == 1 and bool(store.get("sac2_barre", false)):
 		places = POCKETS.map(func(index): return ["bar", index])
@@ -796,7 +786,25 @@ static func format_volume(liters: float) -> String:
 static func same_kind(a: Dictionary, b: Dictionary) -> bool:
 	if a.is_empty() or b.is_empty() or a.get("objet") != b.get("objet") or unlimited(a) != unlimited(b):
 		return false
-	return not unlimited(a) or traits(a) == traits(b)
+	if unlimited(a):
+		return traits(a) == traits(b)
+	# 0.0.9.13 (#338, #344, demandes de l'utilisateur) : sacs, outils, armes, torches, feu de camp… neufs s'empilent ;
+	# dès qu'un a servi (barre d'usure, sac usé ou plein, feu ou torche allumé ou éteint), il prend sa propre case.
+	if one_at_a_time(str(a.get("objet", ""))):
+		return units(a).all(is_fresh) and units(b).all(is_fresh)
+	return true
+
+# 0.0.9.13 (#338) : un objet pris un par un encore neuf (jamais servi).
+static func is_fresh(unit: Dictionary) -> bool:
+	for field in ["usure", "solidite", "sac_id", "servi", "coups"]:
+		if unit.has(field):
+			return false
+	return int(unit.get("allume", 0)) == 0
+
+# 0.0.9.13 (#344) : feu de camp ou torche qui a brûlé, puis s'est éteint.
+static func spent_fire(value: Dictionary) -> bool:
+	var unit: Dictionary = value.pile[-1] if value.has("pile") and value.pile is Array and not value.pile.is_empty() else value
+	return value.get("objet", "") in ["feu_camp", "torche", "torche_forte"] and int(unit.get("servi", 0)) == 1 and int(unit.get("allume", 0)) == 0
 
 func _weight_of(indexes: Array, except: int) -> float:
 	var total := 0.0
@@ -1058,7 +1066,8 @@ func _bag_holds(which: int, index: int, id: String, weight: float, volume: float
 # Met un sac sur l'épaule (Survie) : la première place libre (ou seulement « place ») ; rend la place (0, 1) ou -1.
 # value : une case (un seul sac) ou à plat.
 func wear_bag(value: Dictionary, place: int = -1) -> int:
-	if mode != SURVIVAL or not is_bag(value) or (value.has("pile") and value.pile.size() != 1) or value.has("nombre"):
+	# 0.0.9.13 (#345, demande de l'utilisateur) : aussi en Créatif, pour retrouver ses sacs en passant en Survie.
+	if not is_bag(value) or (value.has("pile") and value.pile.size() != 1) or value.has("nombre"):
 		return -1
 	var flat_value: Dictionary = flat(value.objet, value.pile[0]) if value.has("pile") else value.duplicate(true)
 	for which in ([place] if place in [0, 1] else [0, 1]):
@@ -1202,12 +1211,6 @@ func fit_count(area: String, index: int, value: Dictionary) -> int:
 		return 0
 	if hands_only(str(value.get("objet", ""))) and not hand_place(area, index):
 		last_refusal = "mains"
-		heavy_at = []
-		return 0
-	# 0.0.9.8 (#338, signalé par l'utilisateur : chaque clic sur un sac en ajoutait un dans la case) : en Créatif, un objet
-	# qui se prend un par un (sac, outil, arme, torche, feu de camp…) ne s'empile pas : un par case.
-	if mode == CREATIVE and not there.is_empty() and one_at_a_time(str(value.get("objet", ""))):
-		last_refusal = "seul"
 		heavy_at = []
 		return 0
 	if unlimited(value):
@@ -1454,7 +1457,7 @@ func add_to_selected(value: Dictionary) -> Dictionary:
 	if not valid_item(value) or unlimited(value):
 		return {"added": 0, "reason": "plein"}
 	# 0.0.8.21 (#207) : un sac en filet ramassé va sur l'épaule s'il reste une place.
-	if wear_bag(value) >= 0:
+	if mode == SURVIVAL and wear_bag(value) >= 0:
 		return {"added": 1, "reason": ""}
 	var rest := value
 	# 0.0.8.82 (demande de l'utilisateur) : d'abord la case choisie dans la barre (molette) ; la case S + E seulement si
@@ -1778,7 +1781,8 @@ static func tool_left(value: Dictionary) -> int:
 # casse et l'éclat s'émousse (il ne coupe plus : on le jette). « usure » : usages restants (« Usure » en haut des détails,
 # barre sur l'image comme pour les outils).
 # 0.0.8.83 : l'épieu s'use (un usage par lancer, 0.0.8.84) ; durci au feu : deux fois plus (EPIEU_HARD).
-const HELPER_USES := {"epieu": 30, "navette": 48, "eclat_silex": 40, "eclat_calcaire": 20, "eclat_pierre_sombre": 14, "eclat_pierre": 12}
+# 0.0.9.13 (#344) : l'archet à feu aussi : 20 feux allumés.
+const HELPER_USES := {"archet": 20, "epieu": 30, "navette": 48, "eclat_silex": 40, "eclat_calcaire": 20, "eclat_pierre_sombre": 14, "eclat_pierre": 12}
 
 static func wears_out(value: Dictionary) -> bool:
 	return HELPER_USES.has(value.get("objet", ""))
@@ -2061,6 +2065,9 @@ static func _base_name(id: String, value: Dictionary) -> String:
 	# 0.0.8.44 : torche ou feu allumé, et combien de temps encore ; bâton brûlé.
 	if id in ["torche", "torche_forte", "feu_camp"] and int(value.get("allume", 0)) == 1:
 		return "%s allumé%s (%s)" % [ITEMS[id].nom, "e" if id != "feu_camp" else "", burn_text(float(value.get("brule", 0.0)))]
+	# 0.0.9.13 (#344, demande de l'utilisateur) : un feu ou une torche qui a brûlé puis s'est éteint.
+	if id in ["torche", "torche_forte", "feu_camp"] and int(value.get("servi", 0)) == 1 and int(value.get("allume", 0)) == 0:
+		return "%s éteint%s" % [ITEMS[id].nom, "e" if id != "feu_camp" else ""]
 	if id == "branche" and int(value.get("brulee", 0)) == 1:
 		return "Bâton brûlé"
 	# 0.0.8.83 : « Épieu durci au feu », « Gourdin de pommier ».
@@ -2207,9 +2214,9 @@ func from_dict(data: Variant) -> void:
 			if not saved is Dictionary:
 				continue
 			var store: Dictionary = _stores[key]
-			# 0.0.8.21 : les sacs d'abord (leurs cases n'existent que s'ils sont portés) ; Survie seulement.
+			# 0.0.8.21 : les sacs d'abord (leurs cases n'existent que s'ils sont portés) ; 0.0.9.13 (#345) : Créatif aussi.
 			var worn: Variant = saved.get("sacs")
-			if key == SURVIVAL and worn is Array:
+			if worn is Array:
 				for which in range(mini(worn.size(), 2)):
 					var one := _read(worn[which])
 					if is_bag(one) and not one.has("pile") and not one.has("nombre"):

@@ -92,6 +92,8 @@ func _run() -> void:
 		clips_ok = clips_ok and player.has_animation(clip) and player.get_animation(clip).length >= 0.4
 	var crown: Node = probe.find_child("Couronne", true, false)
 	check(clips_ok and crown is MeshInstance3D, "model: skeleton with %d animations (%s), crown kept for Brioche céleste" % [CLIPS.size(), ", ".join(CLIPS)])
+	# 0.0.9.13 (demandes de l'utilisateur) : sa couronne d'or toujours sur la tête ; plus rapide quand il nous suit, pas pour fuir.
+	check(Array(info.get("gold", [])).has("Couronne") and float(info.get("follow_speed", 1.0)) >= 2.0 and float(info.flee) <= 1.6, "golden crown worn; twice as fast when following, flees as before")
 	probe.free()
 	var view := AnimalView.new()
 	var entry: Dictionary = view.model("brioche")
@@ -122,6 +124,18 @@ func _run() -> void:
 	var ground_y: float = w.terrain.height_at(cat.position.x, cat.position.z)
 	check(Vector2(cat.position.x, cat.position.z).distance_to(home) < float(family.radius) + 2.0 and absf(cat.position.y - ground_y) < 0.6, "he is on the ground, in his corner")
 	check(Animals.from_seed(family) and manager.unique_at("brioche").distance_to(cat.position) < 0.01, "the Brioche of the seed (Créatif: he cannot be removed nor moved)")
+	# 0.0.9.13 (demande de l'utilisateur) : prendre Brioche dans le Créatif : il vit déjà ici ; on propose d'y aller ; clic
+	# droit encore à temps : on y est.
+	var before_tp: Vector3 = w.player.global_position
+	w.animal_brush = "brioche"
+	var aim := {"position": w.player.camera.global_position + Vector3(0.0, -1.5, -1.0), "normal": Vector3.UP}
+	w.place_animal_brush(aim)
+	var offered: bool = not w.unique_offer.is_empty()
+	w.place_animal_brush(aim)
+	var arrived: Vector3 = w.player.position
+	check(offered and w.unique_offer.is_empty() and Vector2(arrived.x, arrived.z).distance_to(Vector2(cat.position.x, cat.position.z)) < 3.0, "Brioche already lives here: asked, then a second right click takes us to him")
+	w.animal_brush = ""
+	w.player.position = before_tp
 	# Coups : un sursaut, puis il feule ; jamais blessé.
 	cat.grudge = 0.0
 	cat.hits = 0
