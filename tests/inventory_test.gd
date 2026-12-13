@@ -64,11 +64,11 @@ func _run() -> void:
 	var panel_style: StyleBoxFlat = ui.panel.get_theme_stylebox("panel")
 	check(panel_style.bg_color.a < 1.0 and panel_style.bg_color.a > 0.5, "panel slightly transparent")
 	var tab_names: Array = ui.tab_buttons.map(func(tab): return tab.tooltip_text)
-	check(ui.creative_box.visible and tab_names == ["Matériaux naturels", "Cailloux", "Nourriture", "Outils", "Bois", "Plantes", "Objets transformés", "Équipement", "Animaux", "Inventaire"] and ui.tab_buttons.all(func(tab): return tab.text == "" and tab.icon != null), "creative: picture tabs (0.0.8.4 : Plantes ; 0.0.8.26 : Équipement ; 0.0.8.37 : Objets transformés ; 0.0.9.3 : Animaux ; 0.0.9.6 : Fruits devient Nourriture), Inventaire at the right (0.0.7.5)")
-	check(ui.tab_buttons[9].get_index() == ui.tab_buttons[8].get_index() + 2, "Inventaire tab pushed to the right")
+	check(ui.creative_box.visible and tab_names == ["Matériaux naturels", "Cailloux", "Nourriture", "Outils", "Bois", "Plantes", "Objets transformés", "Équipement", "Animaux"] and ui.tab_buttons.all(func(tab): return tab.text == "" and tab.icon != null), "creative: picture tabs (0.0.8.4 : Plantes ; 0.0.8.26 : Équipement ; 0.0.8.37 : Objets transformés ; 0.0.9.3 : Animaux ; 0.0.9.6 : Fruits devient Nourriture); 0.0.9.14 : no Inventaire tab, the grid is always there")
+	check(ui.tab_buttons.size() == ui.ANIMALS_TAB + 1, "Animaux is the last tab (0.0.9.14)")
 	var natural: Array = ui.catalog_slots.filter(func(slot): return slot.visible).map(func(slot): return slot.item.objet)
 	check(natural == ["sable", "terre", "argile", "boue", "gravier", "pierre", "calcaire", "pierre_sombre", "silex"], "natural materials listed (gravier 0.0.7.3)")
-	check(ui.catalog.visible and not ui.grid_box.visible and ui.creative_bar.visible, "creative: the items of the tab and only the bar")
+	check(ui.catalog.visible and ui.grid_box.visible and ui.survival_area.visible and ui.grid_box.get_index() < ui.survival_area.get_index() and not ui.survival_throw.visible and ui.creative_throw.visible and not ui.weight_boxes.Mains.visible, "creative (0.0.9.14, #356): the items of the tab, the 5 × 10 grid just above the hands and pockets rows (as in Survival), no weights")
 	ui.show_category(1)
 	check(ui.catalog_slots.filter(func(slot): return slot.visible).map(func(slot): return slot.item) == [{"objet": "caillou", "taille": 4}, {"objet": "caillou_calcaire", "taille": 4}, {"objet": "caillou_silex", "taille": 4}], "Cailloux: stone, limestone, flint, size 4")
 	ui.show_category(2)
@@ -81,16 +81,15 @@ func _run() -> void:
 	check(Inventory.item_name(wood[2]) == "Tronc de noisetier" and Inventory.item_name(wood[7]) == "Branche de tilleul" and ItemIcons.tab("wood", 34) != null, "named after their tree, with a tab picture")
 	# 0.0.8.15 : l'onglet Plantes montre ses objets (avant : la grille, par erreur), la grille est le dernier onglet.
 	ui.show_category(5)
-	check(ui.catalog.visible and not ui.grid_box.visible and ui.catalog_slots.filter(func(slot): return slot.visible).map(func(slot): return slot.item.objet).has("fibre_lin"), "Plantes tab: its items, not the grid")
-	ui.show_category(ui.INVENTORY_TAB)
-	check(ui.INVENTORY_TAB == Inventory.CATEGORIES.size() + 1 and not ui.catalog.visible and ui.grid_box.visible and ui.creative_bar.visible, "Inventaire tab (last): the grid of 5 rows and the bar")
+	check(ui.catalog.visible and ui.catalog_slots.filter(func(slot): return slot.visible).map(func(slot): return slot.item.objet).has("fibre_lin"), "Plantes tab: its items")
 	# 0.0.8.88 (#298, demande de l'utilisateur) : les 5 lignes bien moins espacées (avant 51 px de vide sous une case).
 	var row_slot: Control = ui.grid_slots[0]
 	var empty_under: float = row_slot.custom_minimum_size.y - row_slot.side + ui.grid_box.get_theme_constant("v_separation")
 	var gap_before: float = 3.0 * (row_slot.font_px + 3.0) + 2.0 + ui.GAP
-	check(empty_under <= gap_before / 2.5 and empty_under >= gap_before / 3.0 and row_slot.one_line, "Créatif grid: rows 2.5 to 3 times closer (%.0f px between two rows, before %.0f)" % [empty_under, gap_before])
+	# 0.0.9.14 (#356) : la grille toujours là : cases un peu plus petites, le nom au survol, presque collées.
+	check(empty_under <= gap_before / 2.5 and not row_slot.with_text and row_slot.side < ui.catalog_slots[0].side, "Créatif grid: rows close together (%.0f px between two rows, before %.0f), smaller slots, the name when hovering" % [empty_under, gap_before])
 	ui.show_category(0)
-	check(ui.grid_slots.all(func(slot): return not slot.locked) and ui.bar_slots.all(func(slot): return not slot.locked and slot.visible), "creative: nothing greyed, 10 bar slots")
+	check(ui.grid_slots.all(func(slot): return not slot.locked) and world.inventory.bar_slots() == [0, 1, 2, 3, 4, 5] and not world.inventory.usable("bar", 6) and world.inventory.usable("grid", 49), "creative (0.0.9.14, #356): hands and pockets like Survival (no bag: no slot 7 to 10), the grid usable")
 	# Prendre dans une catégorie, poser dans la barre.
 	ui._on_catalog(MOUSE_BUTTON_LEFT, 1)
 	check(ui.cursor.visible and ui.cursor_item.objet == "terre", "click on a category item takes it")
@@ -112,12 +111,12 @@ func _run() -> void:
 	ui._on_catalog(MOUSE_BUTTON_LEFT, bag_at)
 	ui._on_catalog(MOUSE_BUTTON_LEFT, bag_at)
 	check(Inventory.CATEGORIES[7].id == "equipment" and ui.cursor_item.get("objet") == "sac_filet" and Inventory.count(ui.cursor_item) == 3, "creative: each click on a bag adds one (3 clicks: 3 bags held) (#338)")
-	ui._on_slot(MOUSE_BUTTON_LEFT, "bar", 6)
+	ui._on_slot(MOUSE_BUTTON_LEFT, "grid", 30)
 	ui._on_catalog(MOUSE_BUTTON_LEFT, bag_at)
-	ui._on_slot(MOUSE_BUTTON_LEFT, "bar", 6)
-	check(Inventory.count(world.inventory.item("bar", 6)) == 4 and ui.cursor_item.is_empty(), "new bags stack in one slot (4)")
+	ui._on_slot(MOUSE_BUTTON_LEFT, "grid", 30)
+	check(Inventory.count(world.inventory.item("grid", 30)) == 4 and ui.cursor_item.is_empty(), "new bags stack in one slot (4)")
 	var used_bag := {"objet": "sac_filet", "pile": [{"lien": 1, "rangees": 10, "bretelle": 0, "poids": 90.0, "solidite": 60.0}]}
-	check(not Inventory.same_kind(world.inventory.item("bar", 6), used_bag) and world.inventory.put("bar", 6, used_bag).get("objet") == "sac_filet", "a used bag does not stack with new ones")
+	check(not Inventory.same_kind(world.inventory.item("grid", 30), used_bag) and world.inventory.put("grid", 30, used_bag).get("objet") == "sac_filet", "a used bag does not stack with new ones")
 	var used_axe := {"objet": "hache_pierre", "pile": [{"pierre": 1, "taille": 5, "usure": 10}]}
 	var new_axe := {"objet": "hache_pierre", "pile": [{"pierre": 1, "taille": 5}]}
 	check(Inventory.same_kind(new_axe, new_axe) and not Inventory.same_kind(new_axe, used_axe), "tools: new ones stack, a worn one apart (#338)")
@@ -126,13 +125,13 @@ func _run() -> void:
 	ui.cursor_item = {"objet": "terre", "nombre": 5}
 	ui.cursor_catalog = false
 	ui.cursor_from = []
-	ui._on_slot_click(MOUSE_BUTTON_LEFT, "bar", 8)
-	var put_ok: bool = world.inventory.item("bar", 8).get("objet", "") == "terre" and ui.cursor_item.is_empty()
-	ui._on_double("bar", 8)
-	check(put_ok and ui.cursor_item.get("objet", "") == "terre" and world.inventory.item("bar", 8).is_empty(), "put then a quick second click on the same slot: it is taken again")
-	ui._on_slot(MOUSE_BUTTON_LEFT, "bar", 8)
-	world.inventory.take("bar", 8)
-	world.inventory.take("bar", 6)
+	ui._on_slot_click(MOUSE_BUTTON_LEFT, "grid", 31)
+	var put_ok: bool = world.inventory.item("grid", 31).get("objet", "") == "terre" and ui.cursor_item.is_empty()
+	ui._on_double("grid", 31)
+	check(put_ok and ui.cursor_item.get("objet", "") == "terre" and world.inventory.item("grid", 31).is_empty(), "put then a quick second click on the same slot: it is taken again")
+	ui._on_slot(MOUSE_BUTTON_LEFT, "grid", 31)
+	world.inventory.take("grid", 31)
+	world.inventory.take("grid", 30)
 	ui.show_category(3)
 	# 0.0.8.85 (signalé par l'utilisateur) : clic droit sur une branche du catalogue : une de plus (pas 99 à chaque fois).
 	var wood_tab := -1
@@ -172,8 +171,8 @@ func _run() -> void:
 	check(world.inventory.selected() == 1 and world.player.selected_type == 1 and world.notice == "Pierre", "key 2: stone in hand")
 	key(world, KEY_3)
 	check(world.inventory.held().get("objet") == "pioche_pierre", "key 3: pickaxe in hand")
-	key(world, KEY_0)
-	check(world.inventory.selected() == 9 and world.player.selected_type == -1, "key 0: tenth slot, empty hand")
+	key(world, KEY_6)
+	check(world.inventory.selected() == 5 and world.player.selected_type == -1, "key 6: sixth slot (the last pocket: no bag worn in creative, 0.0.9.14), empty hand")
 	world.player.cycle_block(1)
 	check(world.inventory.selected() == 0, "wheel wraps to the first slot")
 	check(ui.hud_slots[0].chosen and ui.hud_slots[0].item.objet == "terre", "bar shows the chosen slot and its item")

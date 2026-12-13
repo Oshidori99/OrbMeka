@@ -193,6 +193,28 @@ func _run() -> void:
 	reloaded.set_mode(Inventory.CREATIVE)
 	check(reloaded.bag_worn(0) and reloaded.bag_worn(1), "saved and reopened in creative: the bags are still worn")
 	check(reloaded.carry_to(Inventory.SURVIVAL).is_empty() and reloaded.bag_worn(0) and reloaded.bag_worn(1) and reloaded.item("bar", Inventory.BAG[1]).get("objet") == "pomme" and reloaded.item("sac", 2).get("objet") == "pomme", "to survival: the bags worn, their apples where they were put (#345)")
+	# 0.0.9.14 (#356, demande de l'utilisateur) : le Créatif rangé comme la Survie (mains, poches, cases des sacs seulement
+	# avec un sac porté) plus une grille de 5 × 10 ; pas de limite de poids ; vers la Survie, seule la grille cherche une
+	# autre place.
+	var tidy := Inventory.new()
+	tidy.set_mode(Inventory.CREATIVE)
+	check(tidy.bar_slots() == [0, 1, 2, 3, 4, 5] and not tidy.usable("bar", 6) and tidy.usable("grid", 0) and tidy.usable("grid", 49), "creative: hands and pockets (no bag: no slot 7 to 10) and the 5 × 10 grid (#356)")
+	check(tidy.put("bar", 2, pile("caillou", [{"taille": 7}, {"taille": 7}])).is_empty() and Inventory.count(tidy.item("bar", 2)) == 2, "creative: no weight limit (two 5 kg stones in a pocket)")
+	tidy.wear_bag(pile("sac_filet", [{"lien": 1, "rangees": 10, "bretelle": 0, "poids": 90.0}]))
+	check(tidy.bar_slots() == range(10) and tidy.usable("bar", 9), "creative with a bag worn: its slots 7 to 10")
+	var old_creative := Inventory.new()
+	var old_bar := []
+	for index in range(Inventory.BAR_SIZE):
+		old_bar.append({"objet": "terre", "nombre": 1 + index})
+	old_creative.from_dict({"format": 4, "creatif": {"barre": old_bar}})
+	old_creative.set_mode(Inventory.CREATIVE)
+	var moved_to_grid: Array = range(4).map(func(index): return Inventory.count(old_creative.item("grid", index)))
+	check(moved_to_grid == [7, 8, 9, 10] and old_creative.item("bar", 6).is_empty() and Inventory.count(old_creative.item("bar", 5)) == 6, "a creative world from before: slots 7 to 10 go into the grid, nothing lost")
+	var to_survival := Inventory.new()
+	to_survival.set_mode(Inventory.CREATIVE)
+	to_survival.put("bar", 0, pile("caillou", [{"taille": 3}]))
+	to_survival.put("grid", 20, pile("pomme", [{"taille": 2, "couleur": 1}]))
+	check(to_survival.carry_to(Inventory.SURVIVAL).is_empty() and to_survival.item("bar", 0).get("objet") == "caillou" and to_survival.item("grid", 20).is_empty() and to_survival.carried_places().any(func(place): return to_survival.item(place[0], place[1]).get("objet", "") == "pomme"), "to survival: the hand keeps its pebble, the grid's apple finds a place")
 	# --- En partie (Survie) : cordelettes, Nouer, porter ---
 	root.size = Vector2i(1280, 720)
 	var fixture := "res://.godot/sac-%d.json" % Time.get_ticks_usec()

@@ -180,7 +180,7 @@ func _run() -> void:
 	check(manager.purr_spots().size() == 1, "he purrs while being caressed (looping sound)")
 	check(manager.pet(cat, family) and is_equal_approx(cat.trust, 0.95 + Animals.PET_TRUST), "a second caress at once: no more trust")
 	run(4.0)
-	check(cat.state != Species.CARESS and cat.state != Species.RUB and manager.purr_spots().is_empty(), "then the caress ends")
+	check(cat.state != Species.CARESS and cat.state != Species.RUB and (manager.purr_spots().is_empty() or cat.state in [Species.REST, Species.EAT]), "then the caress ends (0.0.9.14 : he may purr on, resting by us or eating)")
 	cat.trust = 0.0
 	cat.grudge = Animals.GRUDGE_MAX
 	check(not manager.pet(cat, family) and not cat.accepted, "he does not accept: no caress, he walks away")
@@ -202,6 +202,16 @@ func _run() -> void:
 			ate = Vector2(cat.position.x, cat.position.z).distance_to(tuft) < 1.5
 			break
 	check(walk_ok and ate, "hungry, he walks to his Ronronnelle tuft and eats there")
+	# 0.0.9.14 (#358, demande de l'utilisateur) : on l'entend : il ronronne en mangeant sa Ronronnelle, il grignote ; au
+	# repos près de nous, en grande confiance, il ronronne aussi ; le ronron plus fort, entendu à 10 m.
+	check(ate and manager.purr_spots().size() == 1 and manager.brioche_eating().size() == 1, "eating his Ronronnelle: he purrs, and is heard nibbling (#358)")
+	cat.state = Species.REST
+	cat.position = Vector3(manager.observer.x + 1.0, manager.observer.y - 1.5, manager.observer.z)
+	cat.trust = 0.9
+	var purr_rest: bool = manager.purr_spots().size() == 1 and manager.brioche_eating().is_empty()
+	cat.trust = 0.3
+	check(purr_rest and manager.purr_spots().is_empty(), "resting by us: he purrs if he trusts us a lot, not otherwise")
+	check(w.PURR_DB > -6.0 and is_equal_approx(w.PURR_HEAR, 10.0) and w.BRIOCHE_NIBBLE_EVERY <= 1.5, "the purr louder, heard at 10 m; a nibble every 1.5 s")
 	# Créatif : celui du monde ne se pose pas ailleurs.
 	check(not manager.place_animal("brioche", w.player.global_position) and manager.by_species.brioche.size() == 1 and manager.placed_count() == 0, "Créatif: placing Brioche in a world that has him: refused (he stays at home)")
 	# Sauvegarde : sa confiance reprise.

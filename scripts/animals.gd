@@ -2370,14 +2370,33 @@ func unique_at(species: String) -> Vector3:
 	return Vector3.INF
 
 # Où Brioche ronronne en ce moment (il se frotte) : au plus un endroit, pour le son en boucle (world.gd).
+# 0.0.9.14 (#358, demande de l'utilisateur : on ne l'entendait presque jamais) : aussi en mangeant sa Ronronnelle, et au
+# repos près du joueur quand il a très confiance (PURR_REST_TRUST, à moins de PURR_REST_REACH).
+const PURR_REST_TRUST := 0.75
+const PURR_REST_REACH := 4.0
+
 func purr_spots() -> Array:
 	var result := []
 	for family: Family in near:
 		if bool(family.info.get("purrs", false)):
 			for animal: Animal in family.members:
-				if (animal.state == Species.RUB or animal.state == Species.CARESS) and animal.away <= 0.0:
+				if animal.away > 0.0:
+					continue
+				var purring := animal.state in [Species.RUB, Species.CARESS, Species.EAT]
+				if not purring and animal.state == Species.REST and observer_active:
+					var trust := 1.0 if trusts_always(family) else animal.trust
+					var gap := Vector2(animal.position.x - observer.x, animal.position.z - observer.z).length()
+					purring = trust >= PURR_REST_TRUST and gap <= PURR_REST_REACH and absf(animal.position.y - observer.y) < 4.0
+				if purring:
 					result.append(animal.position + Vector3.UP * float(family.info.height) * animal.size * 0.5)
 	return result
+
+# 0.0.9.14 (#358) : Brioche qui mange, où il est ([] : il ne mange pas) ; world.gd le fait grignoter de près.
+func brioche_eating() -> Array:
+	var found := brioche_near()
+	if found.is_empty() or found[0].state != Species.EAT or found[0].away > 0.0:
+		return []
+	return [found[0].position]
 
 # Le Brioche tiré de la graine (pas posé en Créatif) : ni retiré, ni déplacé.
 static func from_seed(family: Family) -> bool:

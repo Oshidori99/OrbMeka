@@ -3,6 +3,9 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Animaux » (0.0.9) ===
 
+0.0.9.14 — Créatif rangé comme la Survie (deux mains, poches, sacs portés) avec une grille de 5 × 10 au-dessus ; cadeaux de Brioche : on choisit combien, de 1 à 50 ; on entend Brioche manger et ronronner
+  #356 #357 #358 ; ronron plus fort, entendu à 10 m ; mondes d'avant : les cases 7 à 10 du Créatif passent dans la grille.
+
 0.0.9.13 — Corrections : un seul inventaire Créatif et Survie (rien ne disparaît ni n'apparaît), sacs portés en Créatif, objets neufs empilés, feu et torches éteints, archet qui s'use, viande qui cuit, soleil rond et ciel plus bleu, désherber au pied des noisetiers, plage de sable juste, renard plus grand ; Brioche couronné d'or, plus rapide pour nous suivre, et on peut aller chez lui ; le clic pour prendre un objet ne rate plus
   #338 #342 #343 #344 #345 #346 #347 #348 #349 #350 ; feu de camp en main moitié plus petit ; le bois d'une branche cassée vient en main ou reste au sol avec un message.
 
