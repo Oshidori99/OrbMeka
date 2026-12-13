@@ -24,8 +24,8 @@ class FakeTerrain extends RefCounted:
 class FakeSounds extends Node:
 	var played: Array = []
 	var beds := {}
-	func play(sound: String, at: Vector3, volume_db: float = 0.0, _delay: float = 0.0, bus: String = "Effets") -> void:
-		played.append([sound, at, volume_db, bus])
+	func play(sound: String, at: Vector3, volume_db: float = 0.0, _delay: float = 0.0, bus: String = "Effets", reach: float = 0.0) -> void:
+		played.append([sound, at, volume_db, bus, reach])
 	func set_bed(sound: String, gain: float) -> void:
 		beds[sound] = gain
 
@@ -87,6 +87,9 @@ func _run() -> void:
 	var near_trees := settled.all(func(bird: Dictionary) -> bool: return world.trees.any(func(tree: Dictionary) -> bool: return Vector2((bird.at as Vector3).x - (tree.at as Vector3).x, (bird.at as Vector3).z - (tree.at as Vector3).z).length() < 5.0))
 	check(settled.size() >= 4 and nature._bird_multi.visible_instance_count == nature.birds.size() and near_trees and settled.all(func(bird: Dictionary) -> bool: return absf((bird.at as Vector3).y) < 0.05), "morning: %d birds landed on the ground near the trees" % settled.size())
 	check(heard(world, "oiseau_chant") >= 5 and world.sounds.played.all(func(entry: Array) -> bool: return entry[3] == "Ambiance"), "morning: birdsong from the trees (%d), on the « Ambiance » volume" % heard(world, "oiseau_chant"))
+	# 0.0.9.19 (#351) : on les entend vraiment (avant : vers -28 dB pour un arbre à 30 m).
+	var songs: Array = world.sounds.played.filter(func(entry: Array) -> bool: return entry[0] == "oiseau_chant")
+	check(songs.all(func(entry: Array) -> bool: return float(entry[2]) >= -9.0 and float(entry[4]) >= 12.0), "0.0.9.19 (#351): birdsong loud enough to be heard from 30 m (-9 to -3 dB, full volume up to 14 m)")
 	# On s'approche : il s'envole, loin du joueur et vers le haut, puis disparaît.
 	var bird: Dictionary = settled[0]
 	world.player.global_position = (bird.at as Vector3) + Vector3(1.5, 0.0, 0.0)
@@ -105,7 +108,7 @@ func _run() -> void:
 	world.sounds.played.clear()
 	run(nature, 240.0)
 	check(nature.birds.is_empty() and heard(world, "oiseau_chant") == 0, "night: the birds are gone and silent")
-	check(nature.cricket_gain > 0.4 and absf(float(world.sounds.beds.get(NatureLife.CRICKET_BED, 0.0)) - nature.cricket_gain) < 0.001 and nature._cricket_multi.visible_instance_count > 0, "night: crickets all around in the grass (%.2f), a few hopping close by" % nature.cricket_gain)
+	check(nature.cricket_gain > 0.8 and absf(float(world.sounds.beds.get(NatureLife.CRICKET_BED, 0.0)) - nature.cricket_gain) < 0.001 and nature._cricket_multi.visible_instance_count > 0, "night: crickets all around in the grass (%.2f), a few hopping close by" % nature.cricket_gain)
 	check(heard(world, "chouette") >= 4 and heard(world, "rossignol") >= 1, "night: the owl hoots (%d), the nightingale sometimes (%d)" % [heard(world, "chouette"), heard(world, "rossignol")])
 	# Une nuit sur deux, une chouette visible là où partent les branches d'un arbre, la tête tournée vers le joueur.
 	var seen := 0

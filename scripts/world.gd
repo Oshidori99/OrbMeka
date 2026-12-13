@@ -61,6 +61,7 @@ var looked_info: Label
 var looked_reason: Label
 var looked_mark: Control
 const ObjectDetector = preload("res://scripts/object_detector.gd")
+const AnimalCard = preload("res://scripts/animal_card.gd")
 # Détecteur d'objets (O + D) : allumé ou non, et la fabrication qu'il juge (la dernière choisie dans O + F).
 var detector_on := false
 var detector_action := ""
@@ -2298,6 +2299,67 @@ func find_role(action: String, head: String, role: String) -> void:
 	show_choice("Détecteur : %s" % detector_name())
 	play_ui("inventaire_ouvrir")
 	_looked_wait = 0.0
+
+# 0.0.9.19 (#361) : le texte de la recherche de la loupe (vide : pas de recherche d'un objet en cours).
+var find_bar: PanelContainer
+var find_label: Label
+
+func find_hint_text() -> String:
+	if not detector_on or detector_role.is_empty():
+		return ""
+	var wanted := str(CraftingUI.ROLE_SHORT.get(detector_role, detector_role))
+	var where := ObjectDetector.find_hint(detector_role)
+	return "%s%s   ·   O + D : arrêter" % [wanted, (" : " + where) if not where.is_empty() else ""]
+
+func _update_find_bar() -> void:
+	if not is_instance_valid(find_bar):
+		return
+	var text := find_hint_text()
+	var shown := not text.is_empty() and not inventory_open and not crafting_open and not notebook_open and not death_open
+	if find_label.text != text:
+		find_label.text = text
+		find_bar.reset_size()
+	find_bar.visible = shown
+	if is_instance_valid(animal_card):
+		animal_card.visible = not inventory_open and not crafting_open and not notebook_open and not death_open
+
+# 0.0.9.19 (#354, demande de l'utilisateur) : O + A : la fiche de l'animal visé (jusqu'à 25 m, pas à travers le sol ni les
+# arbres) ; encore O + A : fermée. Elle se ferme seule quand l'animal part (animal_card.gd).
+const ANIMAL_CARD_REACH := 25.0
+var animal_card: Control
+
+func aimed_animal_far() -> Dictionary:
+	if animals == null or not is_instance_valid(player) or player.camera == null:
+		return {}
+	var from: Vector3 = player.camera.global_position
+	var direction: Vector3 = -player.camera.global_transform.basis.z
+	var reach := ANIMAL_CARD_REACH
+	var query := PhysicsRayQueryParameters3D.create(from, from + direction * reach)
+	query.exclude = [player.get_rid()]
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	if not hit.is_empty():
+		reach = from.distance_to(hit.position) + 0.3
+	return animals.animal_on_ray(from, direction, reach)
+
+func toggle_animal_card() -> void:
+	if is_instance_valid(animal_card):
+		close_animal_card()
+		return
+	var found := aimed_animal_far()
+	if found.is_empty():
+		_notify("Visez un animal pour voir sa fiche (O + A).")
+		return
+	animal_card = AnimalCard.new()
+	animal_card.setup(animals, found.animal, found.family, text_scale)
+	hud_layer.add_child(animal_card)
+	notebook_mark("fiche_animal")
+	play_ui("inventaire_ouvrir")
+
+func close_animal_card() -> void:
+	if is_instance_valid(animal_card):
+		animal_card.queue_free()
+		play_ui("inventaire_fermer")
+	animal_card = null
 
 # Nom de ce que cherche le détecteur : la fabrication, ou l'objet cherché seul (« Épieu : longue branche »).
 func detector_name() -> String:
@@ -8774,6 +8836,42 @@ func _create_hud() -> void:
 	hint.add_theme_color_override("font_shadow_color", Color.BLACK)
 	hint.add_theme_constant_override("shadow_outline_size", 4)
 	layer.add_child(hint)
+	# 0.0.9.19 (#361) : la recherche lancée par la loupe « Trouver » (O + F) : juste au-dessus, une loupe, l'objet cherché,
+	# où le trouver ou comment le faire, et la touche pour arrêter (O + D) ; tant que la recherche dure.
+	find_bar = PanelContainer.new()
+	find_bar.name = "Recherche"
+	var find_style := StyleBoxFlat.new()
+	find_style.bg_color = Color(0.08, 0.07, 0.16, 0.72)
+	find_style.set_corner_radius_all(8)
+	find_style.set_content_margin_all(roundf(6 * text_scale))
+	find_style.content_margin_left = roundf(10 * text_scale)
+	find_style.content_margin_right = roundf(12 * text_scale)
+	find_bar.add_theme_stylebox_override("panel", find_style)
+	find_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	find_bar.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	find_bar.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	find_bar.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	find_bar.offset_bottom = hint.offset_top - 2
+	find_bar.offset_top = find_bar.offset_bottom
+	find_bar.visible = false
+	layer.add_child(find_bar)
+	var find_row := HBoxContainer.new()
+	find_row.add_theme_constant_override("separation", roundi(8 * text_scale))
+	find_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	find_bar.add_child(find_row)
+	var lens := CraftingUI.FindButton.new()
+	lens.flat = true
+	lens.disabled = true
+	lens.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lens.custom_minimum_size = Vector2(24, 24) * text_scale
+	find_row.add_child(lens)
+	find_label = Label.new()
+	find_label.name = "Texte"
+	find_label.add_theme_font_size_override("font_size", roundi(15 * text_scale))
+	find_label.add_theme_color_override("font_shadow_color", Color.BLACK)
+	find_label.add_theme_constant_override("shadow_outline_size", 3)
+	find_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	find_row.add_child(find_label)
 	# Coordonnées (0.0.3.14) : en haut à droite, sous les rappels F1 à F3, si activées dans Vidéo.
 	coordinates_label = Label.new()
 	coordinates_label.name = "Coordinates"
@@ -9806,6 +9904,7 @@ func _process(delta: float) -> void:
 	if terrain_queue.is_empty() and far_queue.is_empty() and tree_queue.is_empty():
 		Trees.warm_next()
 	hint.text = notice if notice_time > 0.0 else (ground_wood_hint(hit) if captured else "")
+	_update_find_bar()
 	_update_coordinates()
 
 

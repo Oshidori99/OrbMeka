@@ -308,6 +308,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	# 0.0.9.9 (#335) : O + D : le détecteur d'objets allumé ou éteint.
 	if event.is_action_pressed("detector") and is_instance_valid(world) and world.has_method("toggle_detector"):
 		world.toggle_detector()
+	# 0.0.9.19 (#354) : O + A : la fiche de l'animal visé.
+	if event.is_action_pressed("animal_card") and is_instance_valid(world) and world.has_method("toggle_animal_card"):
+		world.toggle_animal_card()
 	if event.is_action_pressed("waypoint") and is_instance_valid(world) and world.has_method("add_waypoint_here"):
 		world.add_waypoint_here()
 	# 0.0.8.62 (demande de l'utilisateur) : S + E puis la molette : la case où vont les objets récupérés.

@@ -132,6 +132,11 @@ func _run() -> void:
 	check(shown_lines.any(func(text: String) -> bool: return text.contains("2 à 4,5 cm") and text.contains("90 cm")), "the line says what is needed (thickness, length)")
 	world.crafting_ui.find_buttons.hampe.pressed.emit()
 	check(world.detector_on and world.detector_action == "epieu" and world.detector_role == "hampe" and not world.crafting_open and world.detector_name().contains("longue branche"), "« Trouver » : the detector looks for the long branch, O + F closed (%s)" % world.detector_name())
+	# 0.0.9.19 (#361, demande de l'utilisateur) : de retour en jeu, un court texte en bas tant que dure la recherche (où le
+	# trouver, comment le faire) avec « O + D : arrêter » ; O + D l'arrête, le texte disparaît.
+	world._update_find_bar()
+	check(world.find_bar.visible and world.find_label.text.contains("O + D : arrêter") and world.find_label.text.length() > 30 and Detector.FIND_HINTS.has("hampe"), "the search text at the bottom: %s" % world.find_label.text)
+	check(Detector.ROLES.values().all(func(list: Array) -> bool: return list.all(func(role) -> bool: return Detector.FIND_HINTS.has(role))), "each searched item (every crafting) has its short hint")
 	world.save_now()
 	var saved: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(folder.path_join("joueur.json")))
 	check(saved.get("detecteur", {}).get("action", "") == "epieu" and saved.detecteur.get("allume", false) and saved.detecteur.get("role", "") == "hampe", "saved in joueur.json (with the item searched)")
@@ -139,6 +144,8 @@ func _run() -> void:
 	check(world.detector_role.is_empty(), "another crafting chosen: the detector judges all its items again")
 	world.toggle_detector()
 	check(not world.detector_on, "O + D again: off")
+	world._update_find_bar()
+	check(not world.find_bar.visible and world.find_hint_text().is_empty(), "O + D: the search text is gone")
 	root.remove_child(world)
 	world.free()
 	_remove(ProjectSettings.globalize_path(folder))

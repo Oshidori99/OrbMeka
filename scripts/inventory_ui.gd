@@ -390,7 +390,8 @@ var category := 0
 # 0.0.8.15 (demande de l'utilisateur : l'onglet Plantes montrait la grille) : la grille vient après tous les onglets
 # d'objets (avant : 5 écrit à la main, devenu faux quand l'onglet Plantes est arrivé en 0.0.8.4).
 # 0.0.9.3 (#324) : onglet Animaux (après les onglets d'objets, avant Inventaire) : les portraits des animaux ; un clic sur
-# l'un d'eux le choisit (animal_chosen), puis clic droit sur le sol pour le poser (world.gd).
+# l'un d'eux le choisit (animal_chosen), puis clic droit sur le sol pour le poser (world.gd). 0.0.9.19 (#360) : comme un objet
+# du catalogue (_on_animal_portrait) ; animal_chosen n'est plus envoyé par les portraits.
 static var ANIMALS_TAB: int = Inventory.CATEGORIES.size()
 const CATALOG_ROWS := 2
 const AnimalSpecies = preload("res://scripts/animal_species.gd")
@@ -655,9 +656,12 @@ func _build_screen() -> void:
 		button.focus_mode = Control.FOCUS_NONE
 		button.mouse_entered.connect(func(): button.modulate = Color(1.15, 1.15, 1.15))
 		button.mouse_exited.connect(func(): button.modulate = Color.WHITE)
-		button.pressed.connect(func():
-			sounded.emit("objet_prendre")
-			animal_chosen.emit(species))
+		# 0.0.9.19 (#360, demande de l'utilisateur) : comme un objet du catalogue : clic gauche, l'animal à la souris (chaque
+		# clic en ajoute un : 1, 2, 3…) ; clic droit, un de plus dans l'inventaire ; l'inventaire reste ouvert.
+		button.pressed.connect(_on_animal_portrait.bind(MOUSE_BUTTON_LEFT, species))
+		button.gui_input.connect(func(event: InputEvent) -> void:
+			if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT:
+				_on_animal_portrait(MOUSE_BUTTON_RIGHT, species))
 		animal_row.add_child(button)
 		animal_buttons[species] = button
 	animal_row.visible = false
@@ -1454,6 +1458,28 @@ func _on_catalog(button: int, index: int) -> void:
 	# 0.0.9.13 (#338, demande de l'utilisateur) : un objet pris un par un (sac, outil, arme, torche…) : chaque clic en
 	# ajoute un à ceux qu'on tient (1, 2, 3…), neufs, empilés.
 	if cursor_catalog and not cursor_item.is_empty() and cursor_from.is_empty() and Inventory.one_at_a_time(str(value.get("objet", ""))) and Inventory.same_kind(cursor_item, value):
+		var more: Dictionary = cursor_item.duplicate(true)
+		more.pile.append_array(value.pile)
+		value = more
+	cursor_item = value
+	sounded.emit("objet_prendre")
+	cursor_from = []
+	_show_cursor()
+
+# 0.0.9.19 (#360) : un portrait de l'onglet Animaux (Créatif), comme un objet du catalogue (_on_catalog).
+func _on_animal_portrait(button: int, species: String) -> void:
+	var value := Inventory.animal_item(species)
+	if value.is_empty():
+		return
+	if button == MOUSE_BUTTON_RIGHT:
+		if inventory.add(value) <= 0:
+			_say("Plus de case libre.")
+			sounded.emit("refus")
+		else:
+			sounded.emit("objet_poser")
+		return
+	cursor_catalog = true
+	if not cursor_item.is_empty() and cursor_from.is_empty() and Inventory.same_kind(cursor_item, value):
 		var more: Dictionary = cursor_item.duplicate(true)
 		more.pile.append_array(value.pile)
 		value = more

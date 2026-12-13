@@ -119,7 +119,7 @@ func model(species: String) -> Dictionary:
 		var probe: Node = scene.instantiate()
 		# 0.0.9.8 (#60) : les pièces cachées (la couronne de Brioche, pour Brioche céleste) ne comptent pas.
 		var hidden: Array = info.get("hidden", [])
-		var golden: Array = info.get("gold", [])
+		var golden: Array = info.get("gold", []) + info.get("extra", [])
 		var found := probe.find_children("*", "MeshInstance3D", true, false).filter(func(part: Node) -> bool: return not hidden.has(str(part.name)) and not golden.has(str(part.name)))
 		if not found.is_empty():
 			var first: MeshInstance3D = found[0]

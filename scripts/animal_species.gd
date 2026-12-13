@@ -232,7 +232,9 @@ const SPECIES := {
 		"clips": {"repos": "couche", "guet": "assis", "saut": "trot"},
 		"active": "jour", "nest_spread": 0.0, "unique": true, "first_impression": 2.0, "pet": true,
 		# 0.0.9.13 (demande de l'utilisateur) : sa couronne toujours sur la tête, en or (« gold » : pièces dorées, brillantes).
-		"hidden": ["Baton"], "gold": ["Couronne"], "hit_along": [0.12, -0.1], "caresses": 3, "purrs": true,
+		# 0.0.9.19 (demande de l'utilisateur) : la couronne refaite, ronde, avec son coussin de velours rouge (« extra » : une pièce
+		# de plus, pas comptée pour sa taille).
+		"hidden": ["Baton"], "gold": ["Couronne"], "extra": ["Coussin"], "hit_along": [0.12, -0.1], "caresses": 3, "purrs": true,
 	},
 }
 

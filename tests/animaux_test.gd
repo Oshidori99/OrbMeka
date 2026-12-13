@@ -19,6 +19,7 @@ const Generation = preload("res://scripts/world_generation.gd")
 const SmoothTerrain = preload("res://scripts/smooth_terrain.gd")
 const Species = preload("res://scripts/animal_species.gd")
 const Animals = preload("res://scripts/animals.gd")
+const AnimalCard = preload("res://scripts/animal_card.gd")
 const AnimalView = preload("res://scripts/animal_view.gd")
 const Catalog = preload("res://scripts/world_catalog.gd")
 const Store = preload("res://scripts/world_store.gd")
@@ -413,16 +414,17 @@ func _run() -> void:
 				if last.has(animal):
 					var before: Array = last[animal]
 					travelled += flat(animal.position).distance_to(flat(before[0]))
-					if not animal.airborne and not before[1]:
+					if not animal.airborne and not before[1] and animal.state != Species.CLIMB and not before[2]:
 						worst_jump = maxf(worst_jump, absf(animal.position.y - before[0].y))
-				last[animal] = [animal.position, animal.airborne]
+				last[animal] = [animal.position, animal.airborne, animal.state == Species.CLIMB]
 		if step % 15 == 0:
 			for near_family in manager.near:
 				if bool(near_family.info.get("perches", false)):
 					continue
 				for animal in near_family.members:
 					worst_far = maxf(worst_far, flat(animal.position).distance_to(near_family.home) - near_family.radius)
-					if animal.airborne:
+					# 0.0.9.19 (#351) : un écureuil sur son tronc (il grimpe enfin) n'est pas « en l'air ».
+					if animal.airborne or animal.state == Species.CLIMB:
 						continue
 					var ground := ground_y(animal.position.x, animal.position.z, animal.position.y + 3.0) if animal.close else NAN
 					if is_nan(ground):
@@ -926,6 +928,47 @@ func _run() -> void:
 	reread.meetings_from({"ecureuil": {"vus": 3.0, "nourris": "x", "approches": -2}, "dragon": {"vus": 1}, "renard": 4})
 	check(reread.meetings == {"ecureuil": {"premier_jour": 0, "premiere_heure": 0, "vus": 3, "approches": 0, "nourris": 0, "touches": 0, "caresses": 0, "combattus": 0, "battus": 0, "jeux": 0}}, "meetings read back: known species and numbers only")
 	reread.free()
+	# 0.0.9.19 (#354, demande de l'utilisateur) : la fiche d'un animal (O + A) : ce qu'on a fait avec lui, compté, et ce que
+	# cela a changé à sa confiance (bornée : ce qui a vraiment changé) ; gardé dans animaux.bin (« fiches »).
+	var noted = family.members[0]
+	var notes_before: Dictionary = noted.notes.duplicate(true)
+	var noted_trust: float = noted.trust
+	var given_before: Dictionary = notes_before.get("confiance", {})
+	noted.trust = 0.5
+	manager._trust_by(noted, family, "caresses", 0.1)
+	manager._count(noted, family, "caresses")
+	manager._count(noted, family, "repas", "noisette")
+	manager._trust_by(noted, family, "coups", -0.7)
+	var card: Dictionary = manager.card_of(noted, family)
+	check(int(card.caresses) == int(notes_before.get("caresses", 0)) + 1 and int(card.repas.get("noisette", 0)) == int((notes_before.get("repas", {}) as Dictionary).get("noisette", 0)) + 1 and is_equal_approx(float(card.confiance.caresses) - float(given_before.get("caresses", 0.0)), 0.1) and is_equal_approx(float(card.confiance.coups) - float(given_before.get("coups", 0.0)), -0.6) and float(card.trust) == 0.0, "0.0.9.19 (#354): the card counts caresses and meals (and what), and what each changed (a hit: only what was left, -0.6)")
+	check(str(card.name) == str(info.young_name if noted.young else info.name) and int(card.kind) == int(info.kind) and ResourceLoader.exists(str(card.portrait)) and str(card.home.kind) in ["nid", "loge", "territoire"] and card.home.at is Vector3 and (card.likes as Array).has("noisette"), "the card: name, family, portrait, likes, where it lives (%s)" % str(card.home.kind))
+	# L'écran de la fiche (O + A) : portrait, nom, confiance et ses raisons en images.
+	var observer_was: Vector3 = manager.observer
+	manager.observer = noted.position + Vector3(2.0, 0.0, 0.0)
+	var sheet = AnimalCard.new()
+	sheet.setup(manager, noted, family, 1.0)
+	w.hud_layer.add_child(sheet)
+	var sheet_texts: Array = sheet.find_children("*", "Label", true, false).map(func(label: Label) -> String: return label.text)
+	var reasons: Node = sheet.find_child("Pourquoi", true, false)
+	check(sheet_texts.has(str(card.name)) and sheet_texts.has("Confiance") and reasons != null and reasons.get_child_count() >= 4 and sheet_texts.any(func(text: String) -> bool: return text == "-60" or text.ends_with("-60")) and sheet.find_children("*", "TextureRect", true, false).size() >= 4, "the card on screen: name, trust, its reasons in pictures (%d), the hit: -60" % (reasons.get_child_count() if reasons != null else 0))
+	manager.observer = noted.position + Vector3(40.0, 0.0, 0.0)
+	check(not sheet.still_there(), "far from it (more than 30 m): the card closes by itself")
+	sheet.queue_free()
+	manager.observer = observer_was
+	var saved: Dictionary = manager.to_data()
+	var note_key: String = Animals.note_key(family, noted.rank)
+	check(saved.has("fiches") and int(saved.fiches.version) == 1 and saved.fiches.liste.has(note_key) and int(saved.fiches.liste[note_key].caresses) == int(card.caresses), "saved in animaux.bin (format 3, a « fiches » part, versioned)")
+	var kept_notes: Dictionary = manager._saved_notes.duplicate(true)
+	manager._saved_notes = {}
+	manager.notes_from(saved.fiches, saved.especes)
+	var read_back: bool = manager._saved_notes.has(note_key) and int(manager._saved_notes[note_key].repas.noisette) == int(card.repas.noisette)
+	manager._saved_notes = {}
+	manager.notes_from(null, saved.especes)
+	manager.notes_from({"version": 1, "liste": {"x": 3, "ecureuil/0": {}, 4: {}, "dragon/1/2": {"caresses": 9}}}, saved.especes)
+	check(read_back and manager._saved_notes.is_empty(), "read back ; an old save without cards, or a broken one: nothing, no error")
+	manager._saved_notes = kept_notes
+	noted.notes = notes_before
+	noted.trust = noted_trust
 	# Créatif : le portrait choisi (onglet Animaux), clic droit sur le sol : un écureuil apparaît ; clic gauche : retiré.
 	check(ResourceLoader.exists(str(info.portrait)) and w.animal_portrait("ecureuil") != null, "the squirrel has its portrait (made in Blender)")
 	var ui = w.inventory_ui
@@ -934,14 +977,28 @@ func _run() -> void:
 	# 0.0.9.4 (demande de l'utilisateur) : l'animal va dans la case de la main ; ce qu'elle tenait part dans une case libre.
 	var hand_slot: int = w.inventory.selected()
 	var nuts_before: Dictionary = w.inventory.held().duplicate(true)
+	# 0.0.9.19 (#360, demande de l'utilisateur) : les portraits comme les objets du Créatif : clic gauche, l'animal à la
+	# souris (un de plus à chaque clic) ; clic droit, un de plus dans l'inventaire ; l'inventaire reste ouvert.
 	ui.animal_buttons.ecureuil.pressed.emit()
+	ui.animal_buttons.ecureuil.pressed.emit()
+	check(ui.cursor_item.get("objet", "") == "animal_ecureuil" and Inventory.count(ui.cursor_item) == 2 and ui.cursor_catalog and w.inventory.held() == nuts_before, "0.0.9.19 (#360): left click on a portrait: the squirrel at the mouse, one more each click (the hand keeps its hazelnuts)")
+	ui._drop_cursor()
+	var found_added: Array = []
+	ui._on_animal_portrait(MOUSE_BUTTON_RIGHT, "ecureuil")
+	for area: String in ["bar", "grid"]:
+		for index in range(Inventory.BAR_SIZE if area == "bar" else Inventory.COLUMNS * Inventory.ROWS):
+			if w.inventory.item(area, index).get("objet", "") == "animal_ecureuil":
+				found_added = [area, index]
+	check(ui.cursor_item.is_empty() and not found_added.is_empty(), "0.0.9.19 (#360): right click on a portrait: one squirrel into the inventory")
+	w.inventory.remove(found_added[0], found_added[1], true)
+	w.choose_animal_brush("ecureuil")
 	w._update_animals(DT)
 	var nuts_moved := false
 	for area: String in ["bar", "grid"]:
 		for index in range(Inventory.BAR_SIZE if area == "bar" else Inventory.COLUMNS * Inventory.ROWS):
 			if not (area == "bar" and index == hand_slot) and w.inventory.item(area, index) == nuts_before:
 				nuts_moved = true
-	check(str(nuts_before.get("objet", "")) == "noisette" and w.inventory.held().get("objet", "") == "animal_ecureuil" and Inventory.animal_of(w.inventory.held()) == "ecureuil" and nuts_moved and w.animal_brush == "ecureuil" and not w.inventory_open, "0.0.9.4: a portrait chosen: the squirrel goes in the slot of the hand, the hazelnuts it held go to a free slot")
+	check(str(nuts_before.get("objet", "")) == "noisette" and w.inventory.held().get("objet", "") == "animal_ecureuil" and Inventory.animal_of(w.inventory.held()) == "ecureuil" and nuts_moved and w.animal_brush == "ecureuil" and not w.inventory_open, "0.0.9.4: an animal chosen (choose_animal_brush): the squirrel goes in the slot of the hand, the hazelnuts it held go to a free slot")
 	check(ItemIcons.texture("animal_ecureuil") == w.animal_portrait("ecureuil") and Inventory.item_name(w.inventory.held()) == "Écureuil" and not Inventory.CATEGORIES.any(func(tab: Dictionary) -> bool: return tab.objets.has("animal_ecureuil")), "its picture in the slot: the portrait ; its name ; in no other tab")
 	var entries_before: int = w.ground.entries.size()
 	check(w.ground.drop(w.inventory.held(), w.player.global_position + Vector3.UP, w.player.global_position, w._rest_height) == -1 and w.ground.entries.size() == entries_before, "it never falls on the ground like an item")
@@ -962,8 +1019,8 @@ func _run() -> void:
 	check(brush_gone and w.animal_brush == "ecureuil", "another slot of the bar: no squirrel in hand ; back to its slot: in hand again")
 	# 0.0.9.16 (#352, demande de l'utilisateur) : de vrais objets, empilables (1, 2, 3…), 1 kg chacun, utilisés aussi en
 	# Survie : chaque animal posé en enlève un ; jeté (J) : il est lâché vivant à côté de nous.
-	ui.animal_buttons.ecureuil.pressed.emit()
-	check(Inventory.count(w.inventory.held()) == 2 and Inventory.unit_weight(w.inventory.held()) == 1000.0 and not Inventory.one_at_a_time("animal_ecureuil"), "the portrait again: two squirrels in the same slot (1 kg each)")
+	w.choose_animal_brush("ecureuil")
+	check(Inventory.count(w.inventory.held()) == 2 and Inventory.unit_weight(w.inventory.held()) == 1000.0 and not Inventory.one_at_a_time("animal_ecureuil"), "chosen again: two squirrels in the same slot (1 kg each)")
 	w.set_game_mode(Inventory.SURVIVAL)
 	w.inventory.select(Inventory.HANDS[0])
 	w.inventory.put("bar", Inventory.HANDS[0], {})
@@ -983,7 +1040,7 @@ func _run() -> void:
 	w.set_game_mode(Inventory.CREATIVE)
 	w.inventory.select(hand_slot)
 	w.inventory.put("bar", hand_slot, {})
-	ui.animal_buttons.ecureuil.pressed.emit()
+	w.choose_animal_brush("ecureuil")
 	w._update_animals(DT)
 	var placed_animal = placed.members[0]
 	manager.view._choose()

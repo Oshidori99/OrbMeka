@@ -656,18 +656,19 @@ func play_near(sound: String, volume_db: float = 0.0) -> void:
 # Joue un son là (at), un peu plus fort ou plus faible (volume_db), tout de suite ou après un délai (s) : un coup déclenché
 # par un clic s'entend au moment où l'outil touche.
 # 0.0.8.77 : bus « Ambiance » pour les sons d'ambiance (gouttes des grottes).
-func play(sound: String, at: Vector3, volume_db: float = 0.0, delay: float = 0.0, bus: String = "Effets") -> void:
+# 0.0.9.19 (#351) : « reach » : distance (m) où le son garde tout son volume (5 m sinon) : un chant d'oiseau porte loin.
+func play(sound: String, at: Vector3, volume_db: float = 0.0, delay: float = 0.0, bus: String = "Effets", reach: float = 0.0) -> void:
 	if not has(sound):
 		return
 	played.append(sound)
 	if played.size() > 60:
 		played.pop_front()
 	if delay > 0.0 and is_inside_tree():
-		get_tree().create_timer(delay).timeout.connect(_play_now.bind(sound, at, volume_db, bus))
+		get_tree().create_timer(delay).timeout.connect(_play_now.bind(sound, at, volume_db, bus, reach))
 	else:
-		_play_now(sound, at, volume_db, bus)
+		_play_now(sound, at, volume_db, bus, reach)
 
-func _play_now(sound: String, at: Vector3, volume_db: float, bus: String = "Effets") -> void:
+func _play_now(sound: String, at: Vector3, volume_db: float, bus: String = "Effets", reach: float = 0.0) -> void:
 	var list := variants(sound)
 	if list.is_empty() or _voices.is_empty() or not is_inside_tree():
 		return
@@ -686,5 +687,7 @@ func _play_now(sound: String, at: Vector3, volume_db: float, bus: String = "Effe
 	voice.pitch_scale = randf_range(0.93, 1.08)
 	voice.volume_db = volume_db
 	voice.bus = bus
+	voice.unit_size = reach if reach > 0.0 else 5.0
+	voice.max_distance = maxf(45.0, reach * 8.0)
 	voice.global_position = at
 	voice.play()

@@ -12,9 +12,9 @@ extends Node3D
 # 2 ou 3, choisis parmi les nouveautés : liste NEWS_RUNNERS ([id, peau], peau vide pour un animal).
 # Chacun prend son modèle Blender, sinon une forme simple (character_model.gd, partagé avec le jeu).
 # Le reste du fichier (sol, gazon, plage, ciel, caméra) ne change pas d'une version à l'autre.
-const NEWS_VERSION := "0.0.9.18"
-const NEWS_TEXT := "Nouveau : la queue de Brioche, comme un vrai chat (levée, jamais de côté) ;
-les animaux en objets, aussi en Survie ; la loupe « Trouver » de la fabrication"
+const NEWS_VERSION := "0.0.9.19"
+const NEWS_TEXT := "Nouveau : la fiche d'un animal (O + A), les écureuils qui grimpent, oiseaux et grillons
+qu'on entend ; une vraie couronne pour Brioche céleste"
 
 # 0.0.3.25 : les nouveautés en aller-retour sur l'herbe libre, devant la place de sable et pierre (sous le panneau des
 # menus, vers la droite), chacune sur sa rangée.
@@ -84,6 +84,9 @@ func _animal_runner(path: String) -> Node3D:
 	for found: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 		if found.name in ANIMAL_HIDDEN:
 			found.visible = false
+			continue
+		# 0.0.9.19 : la couronne de Brioche (refaite, plus haute) ne change pas sa taille dans la vitrine.
+		if found.name in ["Couronne", "Coussin"]:
 			continue
 		var box: AABB = found.mesh.get_aabb()
 		top = maxf(top, box.position.y + box.size.y)
