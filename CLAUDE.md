@@ -175,7 +175,7 @@ L'utilisateur peut lancer Claude Code dans le cloud depuis son téléphone, sur 
   images gelées et les shaders préparés, « gel_N ») et tableau docs/idees/optimisation.md (idées restantes et non
   retenues comprises ; S9 en 0.1.5).
 - **0.0.9 — Animaux** : 0.0.9.22 publiée (13.12). **Restent dans cette série** (choix de l'utilisateur, 17.12, nouveau
-  chat) : #364 (caresses animées, effort extra ou max) et #367 (mieux voir Brioche de près) ; l'utilisateur teste le
+  chat) : #364 (caresses animées, effort extra ou max) et #367 (mieux voir Brioche de près), #371 (écureuils : entrer dans le trou, y porter les noisettes, y dormir) ; l'utilisateur teste le
   jeu avant. Plus tard : #366 (barre « Amour » et petits), #368 (vraie couronne en or :
   **rappeler à l'utilisateur de régler Opus max** ; mère de Brioche « Mère Neko-chan », déesse, qui se passe la couronne
   avec lui ; pas de 0.0.9.22 pour elle, choix de l'utilisateur le 13.12 : plus tard), #336
