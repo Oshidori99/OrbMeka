@@ -1,6 +1,17 @@
-# OrbMeka™ — prototype 0.0.9.24
+# OrbMeka™ — prototype 0.0.9.25
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
+
+## 0.0.9.25 — Mieux voir Brioche de près
+Publiée. #367 (mieux voir Brioche).
+- **Se baisser encore (#367)** : baissé, Maj + Y + ↓ descend les yeux jusqu'à 75 cm de plus (0,8 m par seconde),
+  Maj + Y + ↑ les remonte ; en se relevant, c'est oublié. Deux nouvelles actions dans Paramètres → Contrôles →
+  Mouvements (« Baissé : descendre encore », « Baissé : remonter »), Y par lettre comme « Se baisser ».
+- Pas encore : le corps vu de dos ne s'assied pas (les animations viendront avec #364).
+- Tests réussis : crouch_mode, key_combos, controls, controls_groups, run, crouch, speed_change, views, et les tests qui
+  lisent la liste des touches. launcher et layout_lines : tous leurs contrôles passent, mais une erreur de shader
+  s'affiche en fermant le test (le monde chargé en arrière-plan coupé à la sortie ; pas lié à cette version).
+- À tester : près de Brioche, Y (baissé) puis Maj + Y + ↓ maintenu, puis Maj + Y + ↑ ; relâcher Y : debout.
 
 ## 0.0.9.24 — Fiche d'un animal entière à l'écran
 Publiée. #372 (fiche O + A coupée).

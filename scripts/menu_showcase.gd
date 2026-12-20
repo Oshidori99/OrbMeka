@@ -12,8 +12,8 @@ extends Node3D
 # 2 ou 3, choisis parmi les nouveautés : liste NEWS_RUNNERS ([id, peau], peau vide pour un animal).
 # Chacun prend son modèle Blender, sinon une forme simple (character_model.gd, partagé avec le jeu).
 # Le reste du fichier (sol, gazon, plage, ciel, caméra) ne change pas d'une version à l'autre.
-const NEWS_VERSION := "0.0.9.24"
-const NEWS_TEXT := "Nouveau : les animaux prennent le temps de manger, et on les entend grignoter ;
+const NEWS_VERSION := "0.0.9.25"
+const NEWS_TEXT := "Nouveau : baissé, Maj + Y + ↓ pour voir Brioche de tout près ; les animaux prennent le temps de manger, et on les entend grignoter ;
 la pelote ne tombe plus par terre, Brioche joue plus facilement ; la fiche d'un animal (O + A) toujours entière"
 
 # 0.0.3.25 : les nouveautés en aller-retour sur l'herbe libre, devant la place de sable et pierre (sous le panneau des
