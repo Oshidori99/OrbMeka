@@ -307,6 +307,8 @@ class Animal:
 	var variant := 0
 	var away := 0.0
 	var played_at := -1000.0
+	# 0.0.9.23 (#381) : il mange ce qu'on lui a donné jusqu'à cette heure (horloge « clock ») : pas de 2e bouchée avant.
+	var fed_until := -1000.0
 	# 0.0.9.11 (#189) : le pic : l'arbre où il est accroché (son id ; vide : nulle part, au sol), son vol (départ, arrivée,
 	# avancement de 0 à 1, durée, direction à l'arrivée : face au tronc).
 	var perch_id := ""
@@ -2037,6 +2039,13 @@ func feed(animal: Animal, family: Family, item: String) -> bool:
 	animal.heading = atan2(-away.x, -away.y)
 	return true
 
+# 0.0.9.23 (#381, demande de l'utilisateur) : le temps qu'il mange ce qu'on lui donne (secondes ; « eat_time » de
+# l'espèce, sinon EAT_TIME) ; pendant ce temps, on ne peut pas lui redonner (still_eating, world.gd feed_aimed_animal).
+const EAT_TIME := [3.5, 5.0]
+
+func still_eating(animal: Animal) -> bool:
+	return animal.state == Species.EAT and animal.time_left > 0.0 and clock < animal.fed_until
+
 # Il mange ce que le joueur lui a donné (dans la main ou posé par terre) : sa confiance monte (la première fois, plus).
 func _fed_by_player(animal: Animal, family: Family, item := "") -> void:
 	_trust_by(animal, family, "repas", FEED_TRUST if animal.fed else FIRST_FEED_TRUST)
@@ -2045,7 +2054,10 @@ func _fed_by_player(animal: Animal, family: Family, item := "") -> void:
 	animal.met = true
 	animal.accepted = true
 	animal.food = Vector3.INF
-	_idle(animal, Species.EAT, rng.randf_range(3.5, 5.0))
+	var eat_time: Array = family.info.get("eat_time", EAT_TIME)
+	var meal := rng.randf_range(float(eat_time[0]), float(eat_time[1]))
+	_idle(animal, Species.EAT, meal)
+	animal.fed_until = clock + meal
 	animal.think = 0.5
 	var entry := meeting_entry(family.species)
 	entry.nourris = int(entry.nourris) + 1
@@ -2443,6 +2455,18 @@ func brioche_eating() -> Array:
 	if found.is_empty() or found[0].state != Species.EAT or found[0].away > 0.0:
 		return []
 	return [found[0].position]
+
+# 0.0.9.23 (#371, l'utilisateur : « on ne les entend pas manger ») : les animaux proches qui mangent en ce moment, à moins
+# de « reach » m de « ear » : [[animal, famille], …], les plus proches d'abord, « most » au plus. world.gd les fait
+# grignoter par petites rafales tant qu'ils mangent.
+func eating_near(ear: Vector3, reach: float, most: int) -> Array:
+	var found := []
+	for family: Family in near:
+		for animal: Animal in family.members:
+			if animal.state == Species.EAT and animal.away <= 0.0 and float(animal.dying) <= 0.0 and animal.position.distance_squared_to(ear) <= reach * reach:
+				found.append([animal, family])
+	found.sort_custom(func(a: Array, b: Array) -> bool: return a[0].position.distance_squared_to(ear) < b[0].position.distance_squared_to(ear))
+	return found.slice(0, most)
 
 # Le Brioche tiré de la graine (pas posé en Créatif) : ni retiré, ni déplacé.
 static func from_seed(family: Family) -> bool:

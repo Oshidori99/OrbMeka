@@ -1,6 +1,18 @@
-# OrbMeka™ — prototype 0.0.9.22
+# OrbMeka™ — prototype 0.0.9.23
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
+
+## 0.0.9.23 — Animaux : le temps de manger ; la pelote
+Publiée. #381 (temps entre deux bouchées), #380 (1re partie : la pelote), #371 (grignotement en rafales).
+- **Nourrir (#381)** : l'animal mange ce qu'on lui donne pendant 3,5 à 5 s (réglable par espèce, « eat_time ») ; un
+  clic droit avec sa nourriture pendant ce temps ne donne rien et ne pose rien : « Écureuil mange encore. »
+- **Grignoter (#371)** : tous les animaux qui ont un son « mange » (écureuil, Brioche, renard, rat démon) grignotent
+  par petites rafales tant qu'ils mangent (les 2 plus proches, à moins de 9 m), plus seulement une fois au début.
+- **Pelote (#380)** : en main, un clic droit ne la pose plus jamais (poser : J) ; Brioche est visé largement (devant
+  soi, à moins de 3,5 m) ; sans lui : « Agitez la pelote devant Brioche ».
+- Tests réussis : animaux, brioche, brioche_celeste, prototype, history_resume.
+- À tester : donner une noisette à un écureuil puis cliquer de nouveau tout de suite ; écouter un animal qui mange ;
+  pelote en main, clic droit à côté de Brioche ou sur le sol.
 
 ## 0.0.9.22 — Windows : nom de l'auteur dans le programme
 Publiée. Demande de l'utilisateur (un ami ne pouvait pas lancer le jeu).
