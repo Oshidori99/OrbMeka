@@ -3,6 +3,8 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Animaux » (0.0.9) ===
 
+0.0.9.24 — Fiche d'un animal (O + A) : toujours entière à l'écran, placée dans ses bords et réduite s'il le faut
+
 0.0.9.23 — Animaux : un petit temps entre deux bouchées (« il mange encore »), on les entend grignoter tant qu'ils mangent ; la pelote ne se pose plus au clic droit et Brioche se vise plus facilement
 
 0.0.9.22 — Windows : le programme porte le nom de son auteur (Oshidori99), une description et un copyright ; note pour le faire accepter par Windows (signalement à Microsoft)

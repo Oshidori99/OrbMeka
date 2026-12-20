@@ -80,14 +80,22 @@ func refresh() -> void:
 
 # À droite, au milieu de la hauteur (sous la petite carte), à sa taille (revue une image plus tard : les textes neufs
 # n'ont leur taille qu'alors).
+# 0.0.9.23 (#372, signalé par l'utilisateur : fiche coupée) : toujours entière dans l'écran : placée dans ses bords, et
+# réduite (scale) si elle est plus grande que lui (grand texte, petite fenêtre).
 func _place() -> void:
 	if not is_inside_tree():
 		return
+	set_anchors_preset(Control.PRESET_TOP_LEFT)
 	reset_size()
-	set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT, Control.PRESET_MODE_MINSIZE, roundi(18 * text_scale))
-	# Un peu plus bas : sous l'heure.
-	offset_top += roundf(40 * text_scale)
-	offset_bottom += roundf(40 * text_scale)
+	var view: Vector2 = get_viewport_rect().size
+	var margin := roundf(18 * text_scale)
+	var room := view - Vector2.ONE * margin * 2.0
+	var shrink := minf(1.0, minf(room.x / maxf(size.x, 1.0), room.y / maxf(size.y, 1.0)))
+	scale = Vector2.ONE * shrink
+	var shown := size * shrink
+	# À droite ; au milieu de la hauteur, un peu plus bas (sous l'heure), sans sortir de l'écran.
+	var top := clampf((view.y - shown.y) * 0.5 + roundf(40 * text_scale), margin, maxf(margin, view.y - margin - shown.y))
+	position = Vector2(maxf(margin, view.x - margin - shown.x), top)
 
 func _label(text: String, size: int, color := Color(0.92, 0.92, 0.98)) -> Label:
 	var label := Label.new()
