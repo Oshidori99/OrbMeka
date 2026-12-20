@@ -255,6 +255,11 @@ func _run() -> void:
 	hand.show_item({})
 	await frames(2)
 	check(Pelote.ball_at == Vector3.INF, "put away: nothing hangs any more")
+	# 0.0.9.23 (#380) : la pelote en main, un clic droit ne la pose jamais (même sans Brioche devant) : un petit mot.
+	w.inventory.put("bar", w.inventory.selected(), {"objet": "pelote", "nombre": 1})
+	w.notice = ""
+	var kept: bool = w.feed_aimed_animal() and str(w.inventory.held().get("objet", "")) == "pelote"
+	check(kept and (w.notice.contains("Agitez") or w.notice.contains("envie")), "#380: right click with the fibre ball: never put down (%s)" % w.notice)
 
 	# --- F. Sons. ---
 	var sounds_ok := true

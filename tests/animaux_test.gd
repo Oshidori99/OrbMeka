@@ -846,6 +846,11 @@ func _run() -> void:
 	var trust_before: float = friend.trust
 	var fed_ok: bool = w.feed_aimed_animal()
 	check(fed_ok and friend.state == Species.EAT and friend.fed and is_equal_approx(friend.trust, minf(trust_before + Animals.FIRST_FEED_TRUST, 1.0)) and int(manager.meetings.ecureuil.nourris) == 1, "right click with the hazelnut, aiming at it: it takes it and eats it, its trust grows (%.2f → %.2f)" % [trust_before, friend.trust])
+	# 0.0.9.23 (#381) : tout de suite après : il mange encore, on ne peut pas lui redonner (ni poser la noisette).
+	var nuts_left := int(w.inventory.held().get("nombre", 1))
+	var trust_fed: float = friend.trust
+	var refed: bool = w.feed_aimed_animal()
+	check(refed and manager.still_eating(friend) and w.notice.contains("mange encore") and int(w.inventory.held().get("nombre", 1)) == nuts_left and is_equal_approx(friend.trust, trust_fed),"#381: right after, it is still eating: nothing given, nothing put down (%s)" % w.notice)
 	var second: bool = manager.feed(friend, family, "noisette")
 	check(second and is_equal_approx(friend.trust, minf(trust_before + Animals.FIRST_FEED_TRUST + Animals.FEED_TRUST, 1.0)) and int(manager.meetings.ecureuil.nourris) == 2, "the next ones count less (%.2f)" % friend.trust)
 	# 0.0.9.4 (demande de l'utilisateur) : une noisette posée par terre devant lui : il va la manger (comptée « nourri »).

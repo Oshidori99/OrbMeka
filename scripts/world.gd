@@ -2820,21 +2820,40 @@ func _update_ambience(delta: float) -> void:
 	# l'utilisateur) : aussi en mangeant et au repos près de nous en grande confiance ; plus fort, entendu à 10 m.
 	sounds.set_loop("brioche_ronron", animals.purr_spots() if animals != null else [], PURR_DB, PURR_HEAR)
 	# 0.0.9.14 (#358) : Brioche qui mange près de nous : il grignote à l'arrivée, puis toutes les BRIOCHE_NIBBLE_EVERY s.
-	_brioche_nibble_wait -= AMBIENCE_EVERY
-	var eating: Array = animals.brioche_eating() if animals != null else []
-	if eating.is_empty():
-		_brioche_nibble_wait = 0.0
-	elif _brioche_nibble_wait <= 0.0 and (eating[0] as Vector3).distance_to(ear) <= EAT_SOUND_REACH:
-		_brioche_nibble_wait = BRIOCHE_NIBBLE_EVERY
-		var at: Vector3 = (eating[0] as Vector3) + Vector3.UP * 0.12
-		play_sound("grignoter", at, BRIOCHE_NIBBLE_DB)
-		play_sound("grignoter", at, BRIOCHE_NIBBLE_DB - 2.0, 0.6)
+	# 0.0.9.23 (#371, l'utilisateur : « on ne les entend pas manger ») : tous les animaux qui ont un son « mange »
+	# grignotent ainsi par petites rafales tant qu'ils mangent (NIBBLE_MOST à la fois au plus, les plus proches).
+	_update_nibbles(ear)
 
 const PURR_DB := -1.0
 const PURR_HEAR := 10.0
 const BRIOCHE_NIBBLE_EVERY := 1.5
 const BRIOCHE_NIBBLE_DB := -3.0
-var _brioche_nibble_wait := 0.0
+const NIBBLE_MOST := 2
+const NIBBLE_DB := -8.0
+# Pour chaque animal qui mange (son id) : secondes avant sa prochaine rafale.
+var _nibble_wait := {}
+
+func _update_nibbles(ear: Vector3) -> void:
+	var eating: Array = animals.eating_near(ear, EAT_SOUND_REACH, NIBBLE_MOST) if animals != null else []
+	var still := {}
+	for pair: Array in eating:
+		var animal = pair[0]
+		var family = pair[1]
+		var sound := str(ANIMAL_SOUNDS.get(family.species, {}).get("mange", ""))
+		if sound.is_empty():
+			continue
+		var key: int = animal.get_instance_id()
+		var brioche: bool = family.species == "brioche"
+		# Le premier grignotement vient du signal « ate » (_on_animal_ate), sauf pour Brioche.
+		var wait: float = float(_nibble_wait.get(key, 0.0 if brioche else BRIOCHE_NIBBLE_EVERY)) - AMBIENCE_EVERY
+		if wait <= 0.0:
+			wait = BRIOCHE_NIBBLE_EVERY * randf_range(0.8, 1.3)
+			var at: Vector3 = animal.position + Vector3.UP * 0.12
+			var db: float = BRIOCHE_NIBBLE_DB if brioche else NIBBLE_DB
+			play_sound(sound, at, db)
+			play_sound(sound, at, db - 2.0, randf_range(0.45, 0.7))
+		still[key] = wait
+	_nibble_wait = still
 
 # Là où coule la rivière la plus proche de l'oreille ([] : aucune à portée).
 func river_spot(ear: Vector3) -> Array:
@@ -9579,9 +9598,21 @@ func feed_aimed_animal() -> bool:
 		caress_animal(seen.animal, seen.family)
 		return true
 	# 0.0.9.10 (#329) : la pelote en main, clic droit sur Brioche : il joue (ou s'en va s'il n'en a pas envie).
-	if not seen.is_empty() and held == "pelote" and bool(seen.family.info.get("purrs", false)):
-		if not animals.play(seen.animal, seen.family, seen.animal.position + Vector3.UP * 0.2):
+	# 0.0.9.23 (#380, choix de l'utilisateur) : la pelote en main, un clic droit ne la pose jamais (poser : J) ; Brioche
+	# est visé plus largement (il est petit) : devant soi, à portée de pelote ; sinon un petit mot.
+	if held == "pelote":
+		var player_cat := seen if not seen.is_empty() and bool(seen.family.info.get("purrs", false)) else pelote_animal_near()
+		if player_cat.is_empty():
+			show_choice("Agitez la pelote devant Brioche (J : la poser par terre).")
+			play_ui("refus")
+		elif not animals.play(player_cat.animal, player_cat.family, player_cat.animal.position + Vector3.UP * 0.2):
 			show_choice("Brioche n'a pas envie de jouer pour l'instant.")
+		return true
+	# 0.0.9.23 (#381, demande de l'utilisateur) : il mange encore ce qu'on vient de lui donner : rien de plus pour l'instant
+	# (et ce qu'on tient n'est pas posé non plus).
+	if not seen.is_empty() and Animals.likes(seen.family, held) and animals.still_eating(seen.animal):
+		show_choice("%s mange encore." % str(seen.family.info.name))
+		play_ui("refus")
 		return true
 	if seen.is_empty() and PLANT_ITEMS.has(held):
 		# 0.0.9.20 (#362, signalé par l'utilisateur : « il fuit et ça fait que la planter ») : une plante qu'aime un animal
@@ -9598,6 +9629,26 @@ func feed_aimed_animal() -> bool:
 		inventory_unsaved = true
 		# 0.0.9.4 : le grignotement et le petit cri viennent du signal « ate » (_on_animal_ate).
 	return true
+
+# 0.0.9.23 (#380) : un animal qui joue à la pelote (Brioche), devant soi (cône de 35° de chaque côté) et à portée de
+# pelote (Animals.PLAY_REACH) ; {"animal", "family"} ou {} : il est petit, le viser tout juste n'est pas nécessaire.
+func pelote_animal_near() -> Dictionary:
+	if animals == null or not is_instance_valid(player) or player.camera == null:
+		return {}
+	var eye: Vector3 = player.camera.global_position
+	var ahead: Vector3 = -player.camera.global_transform.basis.z
+	var best := {}
+	var best_gap := INF
+	for family in animals.near:
+		if not bool(family.info.get("purrs", false)):
+			continue
+		for animal in family.members:
+			var offset: Vector3 = animal.position + Vector3.UP * 0.2 - eye
+			var gap := offset.length()
+			if gap < Animals.PLAY_REACH + 0.5 and gap < best_gap and offset.normalized().dot(ahead) > 0.82 and float(animal.dying) <= 0.0 and animal.away <= 0.0 and not animals.inside(animal, family):
+				best = {"animal": animal, "family": family}
+				best_gap = gap
+	return best
 
 # 0.0.9.20 (#362) : un animal qui aime « item », visible devant soi (dans un cône de 60° de chaque côté) et à moins de
 # LIKING_NEAR m ; {"animal", "family"} ou {}.
