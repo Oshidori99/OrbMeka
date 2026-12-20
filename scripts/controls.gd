@@ -23,6 +23,10 @@ const ACTIONS := {
 	# 0.0.3.24 : maintenir pour courir (plus rapide) ; défaut par lettre : R. 0.0.9.1 (#332, demande de l'utilisateur) :
 	# Ctrl par défaut ; sur le Web, Maj (Ctrl + W y ferme l'onglet du navigateur, impossible à bloquer) : default_for().
 	"sprint": {"label": "Courir", "default": {"key": KEY_CTRL}, "fixed": []},
+	# 0.0.9.25 (#367, choix de l'utilisateur) : baissé, Maj + Y + ↓ descend encore (pour bien voir Brioche), Maj + Y + ↑
+	# remonte ; Y par lettre, comme « Se baisser ».
+	"crouch_lower": {"label": "Baissé : descendre encore", "default": {"options": [{"steps": [[{"key": KEY_SHIFT}, {"key": KEY_Y}, {"key": KEY_DOWN}]]}]}, "by_letter": true, "fixed": []},
+	"crouch_higher": {"label": "Baissé : remonter", "default": {"options": [{"steps": [[{"key": KEY_SHIFT}, {"key": KEY_Y}, {"key": KEY_UP}]]}]}, "by_letter": true, "fixed": []},
 	# 0.0.4.3 : changer la vitesse de marche et de course (← → seules restent pour se déplacer).
 	# 0.0.4.7 : tout le déplacement avec ↑ / ↓ + A (avant : la flèche seule) ; ⌫ + A le remet par défaut.
 	# Une touche de déplacement tenue avec ↑, ↓ ou ⌫ ne fait pas bouger (A ne va pas à gauche).
@@ -552,7 +556,7 @@ const FORMER_DEFAULTS := {"speed_up": {"key": KEY_UP}, "speed_down": {"key": KEY
 # 0.0.4.8 : parties du menu Contrôles, dans l'ordre d'affichage ; chaque action dans une seule.
 # 0.0.4.20 : les remises par défaut (⌫) dans leur propre partie.
 const GROUPS := {
-	"Mouvements": ["move_forward", "move_back", "move_left", "move_right", "jump", "crouch", "sprint", "fly"],
+	"Mouvements": ["move_forward", "move_back", "move_left", "move_right", "jump", "crouch", "sprint", "fly", "crouch_lower", "crouch_higher"],
 	"Blocs": ["break_block", "place_block", "brush_next", "size_up", "size_down"],
 	# 0.0.7.2 : nouvelle partie : l'inventaire et le choix de la case de la barre d'objets.
 	"Inventaire": ["inventory", "crafting", "detector", "animal_card", "notebook", "map", "waypoint", "open_bag", "block_previous", "block_next", "pick_up", "choose_destination", "choose_bar_container", "pick_aimed", "gather", "throw", "delete_item", "show_details"],

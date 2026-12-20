@@ -40,6 +40,11 @@ const CROUCH_SPEED := 1.5
 const CROUCH_GRAVITY := 28.0
 const EYE_HEIGHT := 1.62
 const CROUCH_DROP := 0.32
+# 0.0.9.25 (#367, choix de l'utilisateur) : baissé, Maj + Y + ↓ descend encore les yeux (jusqu'à CROUCH_EXTRA_MAX de
+# plus, CROUCH_EXTRA_SPEED m/s), Maj + Y + ↑ les remonte : pour bien voir Brioche de près. Oublié en se relevant.
+const CROUCH_EXTRA_MAX := 0.75
+const CROUCH_EXTRA_SPEED := 0.8
+var crouch_extra := 0.0
 # Hauteur des yeux réglable (Attributs → Vue, 0.0.3.17) ; baissé : un peu plus bas.
 var eye_height := EYE_HEIGHT
 var crouching := false
@@ -745,6 +750,11 @@ func _physics_process(delta: float) -> void:
 		airborne = false
 	else:
 		update_crouch(active, Input.is_action_pressed("crouch"), Input.is_action_just_pressed("crouch"))
+		var lower := active and Input.is_action_pressed("crouch_lower")
+		var higher := active and Input.is_action_pressed("crouch_higher")
+		if lower or higher:
+			crouching = true
+		update_crouch_extra(lower, higher, delta)
 	# En vol, Espace monte : ce n'est pas un saut qui arrête la course (Maintenir conditionnel).
 	# 0.0.7.3 : R + I maintenus (Récupérer une poignée) : la touche Courir ne fait pas courir pendant ce temps (même touche avant 0.0.9.1).
 	var breaking_held := active and Input.is_action_pressed("break_block") and not click_modified()
@@ -1201,6 +1211,14 @@ func _copy_standard(base: Material, material: ShaderMaterial) -> void:
 
 # Se baisser (0.0.3.18) : Maintenir = tant que la touche est enfoncée ;
 # Basculer = chaque appui change l'état, gardé même touche relâchée.
+# 0.0.9.25 (#367) : descendre ou remonter encore, baissé (rien debout : oublié en se relevant).
+func update_crouch_extra(lower: bool, higher: bool, delta: float) -> void:
+	if not crouching:
+		crouch_extra = 0.0
+		return
+	var room := maxf(0.0, minf(CROUCH_EXTRA_MAX, eye_height - CROUCH_DROP - 0.2))
+	crouch_extra = clampf(crouch_extra + (float(lower) - float(higher)) * CROUCH_EXTRA_SPEED * delta, 0.0, room)
+
 func update_crouch(active: bool, held: bool, just_pressed: bool) -> void:
 	if not active:
 		crouching = crouch_latched if crouch_toggle else false
@@ -1472,7 +1490,7 @@ func step_movement(delta: float, direction: Vector2, jump_requested: bool) -> vo
 	# 0.0.6.8 : dans l'eau peu profonde, on avance moins vite.
 	var local := Vector3(step.x * side, 0.0, step.y * (forward if step.y < 0.0 else back)) * wade * carry_slow
 	# Caméra un peu plus basse quand on est baissé.
-	var eye := maxf(0.2, eye_height - CROUCH_DROP) if crouching else eye_height
+	var eye := maxf(0.2, eye_height - CROUCH_DROP - crouch_extra) if crouching else eye_height
 	camera.position.y = move_toward(camera.position.y, eye, 4.0 * delta)
 	var movement := global_transform.basis * local
 	# 0.0.7.7 : en montée sur une pente raide, on marche moins vite (jusqu'à moitié moins près de la pente maximale).

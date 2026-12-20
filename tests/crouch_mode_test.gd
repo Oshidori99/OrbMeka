@@ -57,6 +57,20 @@ func _run() -> void:
 	check(player.crouching, "Maintenir: crouching while held")
 	player.update_crouch(true, false, false)
 	check(not player.crouching, "Maintenir: standing when released")
+	# 0.0.9.25 (#367) : baissé, Maj + Y + ↓ descend encore les yeux, Maj + Y + ↑ les remonte ; oublié en se relevant.
+	var lower_keys: Array = Controls.default_for("crouch_lower").options[0].steps[0].map(func(part): return int(part.key))
+	check(lower_keys.size() == 3 and lower_keys.has(KEY_SHIFT) and lower_keys.has(KEY_DOWN) and lower_keys.has(KEY_Y) and Controls.default_for("crouch_higher").options[0].steps[0].any(func(part): return int(part.key) == KEY_UP), "#367: Maj + Y + ↓ (lower), Maj + Y + ↑ (higher) by default")
+	player.update_crouch(true, true, true)
+	player.update_crouch_extra(true, false, 0.5)
+	var half: float = player.crouch_extra
+	player.update_crouch_extra(true, false, 5.0)
+	var deepest: float = player.crouch_extra
+	player.update_crouch_extra(false, true, 0.5)
+	var back_up: float = player.crouch_extra
+	check(is_equal_approx(half, 0.4) and is_equal_approx(deepest, player.CROUCH_EXTRA_MAX) and is_equal_approx(back_up, player.CROUCH_EXTRA_MAX - 0.4), "#367: crouched, the eyes go down further (%.2f, at most %.2f m) and back up (%.2f)" % [half, deepest, back_up])
+	player.update_crouch(true, false, false)
+	player.update_crouch_extra(false, false, 0.1)
+	check(not player.crouching and player.crouch_extra == 0.0, "#367: standing up forgets it")
 	app.control_option_buttons.crouch_mode.toggle.pressed.emit()
 	app.controls_reset_all_button.pressed.emit()
 	check(settings.control_options.crouch_mode == "hold", "↻ Tout réinitialiser restores Maintenir")
