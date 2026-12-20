@@ -956,6 +956,14 @@ func _run() -> void:
 	var sheet_texts: Array = sheet.find_children("*", "Label", true, false).map(func(label: Label) -> String: return label.text)
 	var reasons: Node = sheet.find_child("Pourquoi", true, false)
 	check(sheet_texts.has(str(card.name)) and sheet_texts.has("Confiance") and reasons != null and reasons.get_child_count() >= 4 and sheet_texts.any(func(text: String) -> bool: return text == "-60" or text.ends_with("-60")) and sheet.find_children("*", "TextureRect", true, false).size() >= 4, "the card on screen: name, trust, its reasons in pictures (%d), the hit: -60" % (reasons.get_child_count() if reasons != null else 0))
+	# 0.0.9.23 (#372) : entière dans l'écran, même avec un très grand texte (réduite s'il le faut).
+	var sheet_inside := true
+	for big in [1.0, 3.0]:
+		sheet.text_scale = big
+		sheet.refresh()
+		sheet._place()
+		sheet_inside = sheet_inside and Rect2(Vector2.ZERO, sheet.get_viewport_rect().size).encloses(Rect2(sheet.position, sheet.size * sheet.scale))
+	check(sheet_inside, "#372: the card always fits on screen (normal and very big text)")
 	manager.observer = noted.position + Vector3(40.0, 0.0, 0.0)
 	check(not sheet.still_there(), "far from it (more than 30 m): the card closes by itself")
 	sheet.queue_free()

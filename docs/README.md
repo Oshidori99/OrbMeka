@@ -1,6 +1,16 @@
-# OrbMeka™ — prototype 0.0.9.23
+# OrbMeka™ — prototype 0.0.9.24
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
+
+## 0.0.9.24 — Fiche d'un animal entière à l'écran
+Publiée. #372 (fiche O + A coupée).
+- **Fiche (#372)** : placée à droite, dans les bords de l'écran (plus jamais dehors), et réduite si elle est plus
+  grande que lui (grand texte, petite fenêtre). Mesurée sans fenêtre en 1280 × 720 et en 1280 × 800 (un écran de
+  2000 × 1250 donne 1280 × 800 dans le jeu), texte de 1 à 3 fois : toujours entière.
+- Pas fait : les sons du pic (#376) et de la ficelle (#382) : aucun son libre (CC0) trouvé sur BigSoundBank ;
+  OpenGameArt refuse les robots, Wikimedia surchargé : à chercher autrement.
+- Tests réussis : animaux (nouveau contrôle : fiche entière), prototype, history_resume.
+- À tester : O + A sur un animal, en plein écran et dans une petite fenêtre : la fiche se voit en entier.
 
 ## 0.0.9.23 — Animaux : le temps de manger ; la pelote
 Publiée. #381 (temps entre deux bouchées), #380 (1re partie : la pelote), #371 (grignotement en rafales).
