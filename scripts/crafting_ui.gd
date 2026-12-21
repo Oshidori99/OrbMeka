@@ -67,11 +67,13 @@ func _impact() -> void:
 	impacts += 1
 	gesture_impact.emit(action)
 
+# 0.0.9.26 (#382, l'utilisateur : « des bruits de garage ») : ficeler, relier, nouer et la pelote : une fine ficelle
+# qu'on noue (« ficelle »), plus les grosses cordes (« serrer_lien »).
 # 0.0.8.76 : le son de chaque moment, selon l'action (cracking : décortiquer, la coque sous le caillou) et son volume.
 const IMPACT_SOUNDS := {"tailler": ["tailler", 0.0], "fendre": ["fendre", 0.0], "ecorcer": ["ecorcer", -2.0],
-	"ficeler": ["serrer_lien", -3.0], "relier": ["serrer_lien", -3.0], "nouer": ["serrer_lien", -3.0],
+	"ficeler": ["ficelle", -2.0], "relier": ["ficelle", -2.0], "nouer": ["ficelle", -2.0],
 	"tresser": ["tresser", -4.0], "detresser": ["tresser", -4.0], "assembler": ["assembler", 0.0], "torche": ["assembler", 0.0],
-	"archet": ["assembler", 0.0], "pelote": ["serrer_lien", -3.0], "feu": ["assembler", 0.0], "defaire": ["assembler", -2.0],
+	"archet": ["assembler", 0.0], "pelote": ["ficelle", -2.0], "feu": ["assembler", 0.0], "defaire": ["assembler", -2.0],
 	"epieu": ["ecorcer", -1.0], "gourdin": ["ecorcer", -1.0]}
 
 static func impact_sound(name: String, cracking: bool = false) -> Array:

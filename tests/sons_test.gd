@@ -230,8 +230,8 @@ func _run() -> void:
 	world.play_ui("objet_prendre")
 	check(silent and is_equal_approx(GameSounds.ui_gain, 0.6) and world.sounds._ui_voices.any(func(voice: AudioStreamPlayer) -> bool: return voice.stream != null), "they follow the menu volume (0: silent)")
 	# --- 0.0.8.76 : les sons des gestes ---
-	var gestures := ["croquer", "ranger", "tailler", "fendre", "ecorcer", "casser_coque", "serrer_lien", "tresser", "assembler"]
-	check(gestures.all(func(sound: String) -> bool: return GameSounds.has(sound) and not GameSounds.variants(sound).is_empty()) and gestures.filter(func(sound: String) -> bool: return GameSounds.from_files(sound)).size() == 7 and not GameSounds.from_files("tailler"), "gestures have their sounds (%d, 7 recorded, knapping made by the game)" % gestures.size())
+	var gestures := ["croquer", "ranger", "tailler", "fendre", "ecorcer", "casser_coque", "serrer_lien", "ficelle", "tresser", "assembler"]
+	check(gestures.all(func(sound: String) -> bool: return GameSounds.has(sound) and not GameSounds.variants(sound).is_empty()) and gestures.filter(func(sound: String) -> bool: return GameSounds.from_files(sound)).size() == 8 and not GameSounds.from_files("tailler"), "gestures have their sounds (%d, 8 recorded, knapping made by the game)" % gestures.size())
 	var every_action: bool = Rules.ACTIONS.all(func(name: String) -> bool: return not CraftingUI.impact_sound(name).is_empty() and GameSounds.has(str(CraftingUI.impact_sound(name)[0])))
 	check(every_action and CraftingUI.impact_sound("ecorcer", true)[0] == "casser_coque" and CraftingUI.impact_sound("ecorcer")[0] == "ecorcer" and CraftingUI.impact_sound("tailler")[0] == "tailler", "every crafting action has a sound (shelling: the shell cracks)")
 	world._prepare_crafting()
@@ -239,7 +239,7 @@ func _run() -> void:
 	for name: String in ["tailler", "fendre", "ficeler", "tresser"]:
 		world.crafting_ui.action = name
 		world.crafting_ui.gesture_impact.emit(name)
-	check(heard == ["tailler", "fendre", "serrer_lien", "tresser"] and world.sounds._near_voices.size() == GameSounds.NEAR_VOICES, "crafting: each noted moment is heard, close by (%s)" % str(heard))
+	check(heard == ["tailler", "fendre", "ficelle", "tresser"] and world.sounds._near_voices.size() == GameSounds.NEAR_VOICES, "crafting: each noted moment is heard, close by (%s)" % str(heard))
 	world.crafting_ui.action = ""
 	heard.clear()
 	world.player.gesture_impact.emit("manger", "G")

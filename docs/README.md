@@ -1,6 +1,16 @@
-# OrbMeka™ — prototype 0.0.9.25
+# OrbMeka™ — prototype 0.0.9.26
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
+
+## 0.0.9.26 — Vrais sons du pic et de la ficelle
+Publiée. #376 (sons du pic), #382 (son de fabrication du sac). Sons CC0 de Freesound, téléchargés par l'utilisateur.
+- **Pic (#376)** : 3 rafales de tambour (oiseaux du fond et grondement retirés) et 3 cris (grand pic) ; avant : fabriqués
+  par le jeu.
+- **Ficelle (#382)** : une fine ficelle qu'on noue (« ficelle_1 à 3 ») pour Ficeler, Relier, Nouer et la pelote, à la
+  place des grosses cordes (« serrer_lien », gardé pour rien d'autre aujourd'hui).
+- Crédits : assets/sounds/CREDITS.txt ; découpe : tools/sons/decouper_sons.py, lot « pic_ficelle ».
+- Tests réussis : sons, sons_prets, pics, crafting, brioche_celeste ; tous les tests sur GitHub ([tests]).
+- À écouter : près d'un pic (forêt, le jour) ; un pic tapé (son cri) ; O + F → Nouer (sac en filet), Ficeler, la pelote.
 
 ## 0.0.9.25 — Mieux voir Brioche de près
 Publiée. #367 (mieux voir Brioche).
