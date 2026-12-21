@@ -4,7 +4,7 @@ extends SceneTree
 # peu à peu, entre une vitesse minimale et une maximale (Attributs → Changer de vitesse).
 # ↑ ↓ ne font plus avancer ni reculer ; les touches R + T, R + F, R + G de 0.0.4.2 sont retirées.
 # 0.0.4.4 : la marche baissée suit aussi ↑ ↓. 0.0.4.6 : R + ↓ remplacé par ⌫ deux fois (tout par défaut) ;
-# ce test se joue dans un monde en mode développeur (limites des Attributs).
+# ce test se joue dans un monde en mode développeur (toute la barre). 0.0.9.31 (#384) : ↑ ↓ changent les barres d'Attributs.
 const Settings = preload("res://scripts/user_settings.gd")
 const Controls = preload("res://scripts/controls.gd")
 const DELTA := 1.0 / 60.0
@@ -65,11 +65,12 @@ func _run() -> void:
 	check(combos.feed(erase, 150) == [["speed_reset_all", true]], "⌫ twice triggers Tout par défaut")
 	check(not has_key("speed_up", KEY_UP) and not has_key("speed_down", KEY_DOWN) and not has_key("move_forward", KEY_UP) and not has_key("move_back", KEY_DOWN), "game input: arrows alone do nothing (0.0.4.7)")
 	# Attributs.
-	for key in ["speed_max", "speed_min", "speed_up_rate", "speed_down_rate"]:
+	for key in ["speed_up_rate", "speed_down_rate"]:
 		check(key in Settings.ATTRIBUTE_KEYS, "attribute: " + key)
-	for key in ["run_max", "run_accel", "run_decel"]:
-		check(not Settings.SPECS.has(key), "0.0.4.2 attribute removed: " + key)
-	check(Settings.SPECS.speed_max.default == 200.0 and Settings.SPECS.speed_min.default == 50.0 and Settings.SPECS.speed_up_rate.default == 40.0 and Settings.SPECS.speed_down_rate.default == 40.0, "defaults 200 %, 50 %, 40 %/s")
+	# 0.0.9.31 (#384) : plus de vitesse minimale ni maximale à part : les touches changent les barres elles-mêmes.
+	for key in ["run_max", "run_accel", "run_decel", "speed_max", "speed_min", "current_speed", "current_walk"]:
+		check(not Settings.SPECS.has(key) and not key in Settings.ATTRIBUTE_KEYS, "old attribute removed: " + key)
+	check(Settings.SPECS.speed_up_rate.default == 40.0 and Settings.SPECS.speed_down_rate.default == 40.0, "defaults 40 %/s")
 	var world: Node3D = load("res://scenes/world.tscn").instantiate()
 	root.add_child(world)
 	await process_frame
@@ -77,62 +78,56 @@ func _run() -> void:
 	var player: CharacterBody3D = world.player
 	player.set_physics_process(false)
 	player.apply_settings(Settings.default_values())
-	check(player.speed_scale == 1.0, "normal speed at start")
-	# Accélération progressive, maximum.
+	check(player.walk_forward == 5.5, "normal speed at start")
+	# Accélération progressive (40 % du défaut par seconde), jusqu'au bout de chaque barre (mode développeur).
 	hold(player, 30, true, false)
-	check(absf(player.speed_scale - 1.2) < 0.01, "half a second of ↑: 120 %% (%.2f)" % player.speed_scale)
+	check(absf(player.walk_forward - 6.6) < 0.02 and absf(player.run_forward - 10.2) < 0.02, "half a second of ↑: Avancer 6,6, en courant 10,2 (%.2f)" % player.walk_forward)
 	hold(player, 30, true, false)
-	check(absf(player.speed_scale - 1.4) < 0.01, "one second of ↑: 140 %")
+	check(absf(player.walk_forward - 7.7) < 0.02, "one second of ↑: 7,7 m/s")
 	hold(player, 300, true, false)
-	check(player.speed_scale == 2.0, "capped at the maximum, 200 %")
+	check(player.walk_forward == 12.0 and player.run_forward == 20.0 and player.fly_forward == 30.0, "each bar stops at its end: 12, 20, 30 m/s")
 	var walked: float = await walk(player, 30)
-	check(absf(walked - 11.0) < 0.4, "walking at 200 %%: 11 m/s (%.2f)" % walked)
+	check(absf(walked - 12.0) < 0.4, "walking at the end of the bar: 12 m/s (%.2f)" % walked)
 	player.running = true
 	var ran: float = await walk(player, 20)
-	check(absf(ran - 17.0) < 0.6 and ran > walked, "running at 200 %%: 17 m/s, still faster than walking (%.2f)" % ran)
+	check(absf(ran - 20.0) < 0.7 and ran > walked, "running: 20 m/s, still faster than walking (%.2f)" % ran)
 	player.running = false
 	# La vitesse reste : touche relâchée, saut, pause.
 	hold(player, 60, false, false)
 	player.release_controls()
 	hold(player, 60, true, false, false)
-	check(player.speed_scale == 2.0, "speed kept after release and pause; nothing while paused")
-	# Ralentir jusqu'au minimum.
+	check(player.walk_forward == 12.0, "speed kept after release and pause; nothing while paused")
+	# Ralentir jusqu'au début de la barre.
 	hold(player, 60, false, true)
-	check(absf(player.speed_scale - 1.6) < 0.01, "one second of ↓: 160 %")
+	check(absf(player.walk_forward - 9.8) < 0.02, "one second of ↓: 9,8 m/s")
 	hold(player, 600, false, true)
-	check(player.speed_scale == 0.5, "never below the minimum, 50 %")
+	check(player.walk_forward == 1.0 and player.crouch_forward == 0.5, "never below the start of the bar (1 and 0,5 m/s)")
 	var slow: float = await walk(player, 30)
-	check(absf(slow - 2.75) < 0.2, "walking at 50 %%: 2,75 m/s (%.2f)" % slow)
+	check(absf(slow - 1.0) < 0.15, "walking at 1 m/s (%.2f)" % slow)
 	player.crouching = true
 	var crouched: float = await walk(player, 30)
-	check(absf(crouched - 0.75) < 0.1, "crouching follows too: 0,75 m/s at 50 %% (%.2f)" % crouched)
+	check(absf(crouched - 0.5) < 0.1, "crouching follows too: 0,5 m/s (%.2f)" % crouched)
 	player.crouching = false
 	hold(player, 60, true, true)
-	check(player.speed_scale == 0.5, "↑ and ↓ together cancel out")
+	check(player.walk_forward == 1.0, "↑ and ↓ together cancel out")
 	# ⌫ deux fois : tout par défaut, même avec ↓ tenue ; rien en pause.
 	player.update_speed(DELTA, false, false, true, true)
-	check(player.speed_scale == 0.5, "⌫ ⌫ does nothing while paused")
+	check(player.walk_forward == 1.0, "⌫ ⌫ does nothing while paused")
 	player.update_speed(DELTA, true, false, true, true)
-	check(player.speed_scale == 1.0, "⌫ ⌫ goes back to 100 %, even with ↓ held")
+	check(player.walk_forward == 5.5 and player.run_forward == 8.5 and player.crouch_forward == 1.5, "⌫ ⌫ goes back to the defaults, even with ↓ held")
 	hold(player, 60, true, false)
 	player.update_speed(DELTA, true, true, false, true)
-	check(player.speed_scale == 1.0, "⌫ ⌫ also cancels a faster speed")
+	check(player.walk_forward == 5.5, "⌫ ⌫ also cancels a faster speed")
 	player.crouching = true
 	var crouch_normal: float = await walk(player, 30)
 	check(absf(crouch_normal - 1.5) < 0.15, "crouching back to 1,5 m/s (%.2f)" % crouch_normal)
 	player.crouching = false
-	# Attributs appliqués.
+	# Rapidité des Attributs.
 	var values := Settings.default_values()
-	values.speed_max = 150.0
 	values.speed_up_rate = 300.0
 	player.apply_settings(values)
 	hold(player, 30, true, false)
-	check(player.speed_scale == 1.5, "maximum and rapidity follow the attributes")
-	values.speed_min = 100.0
-	values.speed_down_rate = 300.0
-	player.apply_settings(values)
-	hold(player, 30, false, true)
-	check(player.speed_scale == 1.0, "minimum 100 %: never slower than normal")
+	check(player.walk_forward == 12.0, "rapidity follows the attributes (300 %/s: at the end in half a second)")
 	root.remove_child(world)
 	world.queue_free()
 	# Anciens fichiers (0.0.4.2) : attributs.json et controles.json avec les touches retirées.
@@ -145,7 +140,7 @@ func _run() -> void:
 	file.store_string('{"sprint": {"key": %d}, "run_faster": {"key": %d, "second": {"key": %d}}, "move_forward": {"key": %d}, "run_mode": "toggle"}' % [KEY_E, KEY_R, KEY_T, KEY_W])
 	file.close()
 	var legacy := Settings.new(fixture)
-	check(legacy.values.run_forward == 9.0 and legacy.values.speed_max == 200.0 and not legacy.values.has("run_max") and legacy.load_notice.is_empty(), "old attributs.json: new attributes by default, old ones ignored, no warning")
+	check(legacy.values.run_forward == 9.0 and not legacy.values.has("speed_max") and not legacy.values.has("run_max") and legacy.load_notice.is_empty(), "old attributs.json: new attributes by default, old ones ignored, no warning")
 	check(legacy.controls.sprint == Controls.normalize({"key": KEY_E}) and legacy.controls.speed_up == Controls.default_for("speed_up") and not legacy.controls.has("run_faster") and legacy.control_options.run_mode == "toggle" and legacy.load_notice.is_empty(), "old controles.json: ↑ ↓ by default, R + T ignored, no warning")
 	# Menus : Contrôles, Attributs, Comment jouer.
 	var settings := Settings.new(fixture + ".app")
@@ -156,9 +151,9 @@ func _run() -> void:
 	await process_frame
 	check(app.control_buttons.has("speed_up") and app.control_buttons.speed_up.text == "↑" and app.control_slot_texts("speed_up") == ["↑", "A"], "Tout plus vite in Contrôles (↑ + A)")
 	var categories: Array = app.ATTRIBUTE_CATEGORIES.keys()
-	check(categories.find("Changer de vitesse") == categories.find("Voler") + 1 and app.setting_fields.has("speed_max") and app.setting_sliders.has("speed_down_rate"), "Changer de vitesse under Voler, with fields and sliders")
+	check(categories.find("Changer de vitesse") == categories.find("Voler") + 1 and app.setting_fields.has("speed_up_rate") and not app.setting_fields.has("speed_max") and app.setting_sliders.has("speed_down_rate"), "Changer de vitesse under Voler, with fields and sliders")
 	var help: String = load("res://scripts/world.gd").get_help_text(2)
-	check(help.contains("↑ + A maintenus") and help.contains("⌫ deux fois") and not help.contains("R + T") and not help.contains("flèches : marcher"), "Comment jouer explains ↑ ↓")
+	check(help.contains("↑ + A maintenus") and help.contains("barres de Paramètres → Attributs") and help.contains("⌫ deux fois") and not help.contains("R + T") and not help.contains("flèches : marcher"), "Comment jouer explains ↑ ↓")
 	root.remove_child(app)
 	app.queue_free()
 	await process_frame

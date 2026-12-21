@@ -59,10 +59,12 @@ func _run() -> void:
 	var fast_back: float = await fly(player, Vector2(0, 1), 30)
 	var fast_side: float = await fly(player, Vector2(1, 0), 30)
 	check(absf(normal - 10.0) < 0.3 and absf(fast - 15.0) < 0.4 and absf(fast_back - 15.0) < 0.4 and absf(fast_side - 15.0) < 0.4, "running while flying: 15 m/s in every direction (%.2f, %.2f, %.2f)" % [fast, fast_back, fast_side])
-	player.run_scale = 1.2
+	world.developer_mode = true
+	player.update_speed(0.5, true, false, false, false, {"run": 1.0})
 	var boosted: float = await fly(player, Vector2(0, -1), 30)
-	check(absf(boosted - 18.0) < 0.5, "↑ + R counts while flying fast (%.2f)" % boosted)
-	player.run_scale = 1.0
+	check(absf(boosted - 18.0) < 0.5, "↑ + Ctrl changes the flying-fast bars too (%.2f)" % boosted)
+	player.update_speed(1.0 / 60.0, true, false, false, true)
+	world.developer_mode = false
 	var values := Settings.default_values()
 	values.fly_run_forward = 25.0
 	player.apply_settings(values)

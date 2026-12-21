@@ -72,8 +72,7 @@ Première action immédiate ; un délai plus court accélère la répétition."]
 	"Courir": {"keys": ["run_forward", "run_side", "run_back"], "help": ["", "Vitesse quand on court.", "En courant (touche de Contrôles maintenue, R par défaut) : vitesse au sol dans chaque direction (1 bloc = 1 m). Se baisser l'emporte sur courir."]},
 	"Se baisser": {"keys": ["crouch_forward", "crouch_side", "crouch_back", "crouch_gravity"], "help": ["", "Vitesses et chute quand on se baisse.", "En se baissant (touche de Contrôles) : vitesse dans chaque direction, et gravité de chute, plus forte pour tomber plus vite."]},
 	"Voler": {"keys": ["fly_forward", "fly_side", "fly_back", "fly_run_forward", "fly_run_side", "fly_run_back", "fly_up", "fly_down"], "groups": {"Normal": ["fly_forward", "fly_side", "fly_back"], "Rapide": ["fly_run_forward", "fly_run_side", "fly_run_back"], "Monter et descendre": ["fly_up", "fly_down"]}, "help": ["", "Vitesses en vol, et en volant vite.", "En vol (touche de Contrôles, Espace deux fois par défaut) : vitesse dans chaque direction, en volant vite (touche Courir, Ctrl par défaut (Maj sur le Web), avec son mode), et pour monter (touche Sauter) ou descendre (touche Se baisser). Pas de gravité en vol."]},
-	"Changer de vitesse": {"keys": ["speed_max", "speed_min", "speed_up_rate", "speed_down_rate"], "help": ["", "↑ ↓ + touche : vitesses ; ⌫ : par défaut. Limites et rapidité.", "↑ ou ↓ maintenue avec A : tout le déplacement (marche, course, baissé, vol) plus ou moins vite, peu à peu, en % de la vitesse normale ; avec W : la marche seule ; avec Ctrl : la course seule ; avec clic gauche ou droit : la casse ou la pose (mode développeur seulement). ⌫ + la même touche : cette valeur par défaut ; ⌫ deux fois : tout par défaut. Vitesse maximale et minimale : limites en mode développeur (la vitesse réelle va au plus au bout de sa barre ; monde par défaut : elle s'arrête au bord du rouge de sa barre). Rapidités : % gagnés ou perdus par seconde."]},
-	"Vitesses actuelles": {"keys": ["current_speed", "current_walk", "current_run", "current_break", "current_place"], "help": ["", "Où en sont les vitesses, en direct.", "Position actuelle des vitesses réglées en jeu avec ↑ ↓ (+ A : déplacement, + W : marche, + Ctrl : course, + clic : casse ou pose), en % de la normale. Les barres bougent en direct ; on peut aussi les régler ici. Gardées dans les limites de Changer de vitesse."]},
+	"Changer de vitesse": {"keys": ["speed_up_rate", "speed_down_rate"], "help": ["", "↑ ↓ + touche : les barres ci-dessus bougent ; ⌫ : par défaut.", "↑ ou ↓ maintenue avec A (ou seule) : toutes les barres de déplacement (marche, course, baissé, vol) ; avec W : Marche et Se baisser ; avec Ctrl : Courir et voler vite ; avec clic gauche ou droit : les intervalles de casse ou de pose (mode développeur seulement). Les barres bougent en direct et restent comme ça. Chacune s'arrête au bord du rouge dans un monde par défaut, au bout en mode développeur. ⌫ + la même touche : ces barres par défaut ; ⌫ deux fois : toutes. Rapidités : % de la valeur par défaut gagnés ou perdus par seconde."]},
 	"Vue": {"keys": ["eye_height"], "help": ["", "Hauteur de la vue, en blocs.", "Hauteur des yeux au-dessus des pieds, en blocs : 1 = vue à un bloc du sol, 2 = à deux blocs. Deux décimales possibles (ex. 1,9 ou 2,15)."]},
 }
 # Réglages généraux (tous les mondes, quel que soit leur mode), par section du menu latéral.
@@ -354,8 +353,8 @@ func _voices() -> Node:
 		add_child(character_voices)
 	return character_voices
 
-# 0.0.4.15 : en mode développeur, les vitesses changées en jeu (↑ ↓, ⌫) s'affichent tout de suite dans
-# Attributs → Vitesses actuelles (champ et barre) ; enregistrées peu après le dernier changement.
+# 0.0.4.15 : les vitesses changées en jeu (↑ ↓, ⌫) s'affichent tout de suite dans Attributs (0.0.9.31 : leurs barres
+# elles-mêmes, champ et curseur, dans tous les modes) ; enregistrées avec le monde peu après le dernier changement.
 const SPEED_SAVE_DELAY := 0.6
 var speed_save_timer: Timer
 

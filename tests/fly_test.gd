@@ -79,11 +79,13 @@ func _run() -> void:
 	check(absf(up.y - 7.0) < 0.2 and absf(down.y + 7.0) < 0.2, "up and down 7 m/s (%.2f, %.2f)" % [up.y, down.y])
 	var climb: Vector3 = await fly(player, Vector2(0, -1), 1.0, 30)
 	check(absf(climb.y - 7.0) < 0.2 and absf(Vector2(climb.x, climb.z).length() - 10.0) < 0.3, "forward and up together")
-	# ↑ ↓ comptent aussi en vol.
-	player.speed_scale = 2.0
+	# ↑ ↓ comptent aussi en vol (0.0.9.31 : elles changent les barres Voler, réglables en mode développeur).
+	world.developer_mode = true
+	player.update_speed(2.5, true, true, false)
 	var fast: Vector3 = await fly(player, Vector2(0, -1), 1.0, 30)
 	check(absf(fast.z + 20.0) < 0.6 and absf(fast.y - 14.0) < 0.4, "↑ ↓ speed also counts in the air (%.2f, %.2f)" % [fast.z, fast.y])
-	player.speed_scale = 1.0
+	player.update_speed(1.0 / 60.0, true, false, false, true)
+	world.developer_mode = false
 	# Attributs appliqués.
 	var values := Settings.default_values()
 	values.fly_forward = 20.0
@@ -138,13 +140,13 @@ func _run() -> void:
 	var fixture := "res://.godot/fly-%d.json" % Time.get_ticks_usec()
 	var blank := Settings.new(fixture)
 	var file := FileAccess.open(blank.file_path("attributes"), FileAccess.WRITE)
-	file.store_string('{"run_forward": 9.0, "speed_max": 300.0}')
+	file.store_string('{"run_forward": 9.0, "fly_up": 8.0}')
 	file.close()
 	file = FileAccess.open(blank.controls_path(), FileAccess.WRITE)
 	file.store_string('{"jump": {"key": %d}, "run_mode": "toggle"}' % KEY_SPACE)
 	file.close()
 	var legacy := Settings.new(fixture)
-	check(legacy.values.fly_forward == 10.0 and legacy.values.speed_max == 300.0 and legacy.load_notice.is_empty(), "old attributs.json: flight by default, no warning")
+	check(legacy.values.fly_forward == 10.0 and legacy.values.fly_up == 8.0 and legacy.load_notice.is_empty(), "old attributs.json: flight by default, no warning")
 	check(legacy.controls.fly == Controls.default_for("fly") and legacy.controls.jump == Controls.normalize({"key": KEY_SPACE}) and legacy.load_notice.is_empty(), "old controles.json: Voler by default, no warning")
 	# Menus.
 	var settings := Settings.new(fixture + ".app")
