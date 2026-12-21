@@ -340,7 +340,18 @@ func _run() -> void:
 	world.cut_wood(apple, branch, 0.05, world._model_of(apple) * (piece_branch.start + piece_branch.direction * 0.05))
 	await frames(120)
 	var lost: int = world.health.MAX - world.health.value
-	check(lost > 0 and lost <= 80, "a branch falling on the player hurts (−%d)" % lost)
+	# 0.0.9.30 (#390) : une branche fine (moins de 15 cm) tombe à côté du joueur, sans le blesser ; une grosse le blesse.
+	# Épaisseur comptée comme le jeu (world._drop_branch) : au milieu de la pièce principale de la branche tombée.
+	var fallen: Array = nodes_of(world, "bois-blesse").filter(func(node): return int(node.get_meta("part", 0)) == 1)
+	var branch_thick: float = TreeParts.true_thickness(piece_branch, 0.5) * apple.scale.x
+	if not fallen.is_empty():
+		var main: Array = TreeParts.main_span(Trees.APPLE, 3, 0, world._cuts_of(fallen[0]), 1)
+		if not main.is_empty():
+			branch_thick = TreeParts.true_thickness(crown.pieces[int(main[0])], (float(main[1]) + float(main[2])) * 0.5) * apple.scale.x
+	if branch_thick < world.BRANCH_ASIDE_MAX:
+		check(lost == 0, "#390: a thin branch (%.1f cm) cut above the player falls beside him (−%d)" % [branch_thick * 100.0, lost])
+	else:
+		check(lost > 0 and lost <= 80, "a big branch (%.1f cm) falling on the player hurts (−%d)" % [branch_thick * 100.0, lost])
 	world.health.value = world.health.MAX
 	clear(world, "bois-blesse")
 	world.queue_free()

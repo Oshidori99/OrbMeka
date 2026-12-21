@@ -524,6 +524,7 @@ func update(delta: float) -> void:
 				_step(animal, family, delta, night)
 	most_thinks = maxi(most_thinks, thinks)
 	most_picks = maxi(most_picks, picks)
+	_keep_out()
 	if not _biters.is_empty():
 		_update_biters()
 	# 0.0.9.5 : mort douce finie : retirés après le passage (pas pendant).
@@ -535,6 +536,43 @@ func update(delta: float) -> void:
 	_update_far(delta, night)
 	if view != null:
 		view.update(delta)
+
+# 0.0.9.32 (#383) : une grosse sphère (« keep_out ») ne se traverse plus : le joueur qui entre dedans est repoussé à son
+# bord (move_and_collide : jamais dans un mur), à KEEP_OUT_GAP de sa surface (le corps du joueur). Pas pendant sa charge
+# (elle nous roule dessus : c'est son attaque), ni mourante ou rentrée.
+const KEEP_OUT_GAP := 0.35
+const KEEP_OUT_TALL := 1.7
+
+func _keep_out() -> void:
+	if world == null or not observer_active:
+		return
+	var player: Variant = world.get("player")
+	if not (player is CharacterBody3D) or not (player as Node).is_inside_tree():
+		return
+	var here := Vector2(observer.x, observer.z)
+	for family: Family in near:
+		if not bool(family.info.get("keep_out", false)) or here.distance_to(family.home) > family.radius + 24.0:
+			continue
+		for animal: Animal in family.members:
+			if animal.dying > 0.0 or animal.charging or inside(animal, family):
+				continue
+			var radius: float = float(family.info.height) * animal.size * 0.5
+			if observer.y > animal.position.y + radius * 2.0 or observer.y + KEEP_OUT_TALL < animal.position.y:
+				continue
+			var flat := Vector2(observer.x - animal.position.x, observer.z - animal.position.z)
+			var room := radius + KEEP_OUT_GAP
+			var distance := flat.length()
+			if distance >= room:
+				continue
+			var away := flat / distance if distance > 0.01 else Vector2.from_angle(animal.heading)
+			var push := away * (room - distance)
+			var body := player as CharacterBody3D
+			var hit := body.move_and_collide(Vector3(push.x, 0.0, push.y))
+			# Contre une pente ou un mur : il glisse le long (comme en marchant).
+			if hit != null:
+				body.move_and_collide(hit.get_remainder().slide(hit.get_normal()))
+			observer = (player as Node3D).global_position
+			here = Vector2(observer.x, observer.z)
 
 func _read_observer() -> void:
 	if world == null:

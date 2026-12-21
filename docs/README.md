@@ -1,6 +1,19 @@
-# OrbMeka™ — prototype 0.0.9.31
+# OrbMeka™ — prototype 0.0.9.32
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
+
+## 0.0.9.32 — Grandes sphères
+Publiée. #383 (sphères bien plus grosses et plus nombreuses). Tous les tests sur GitHub ([tests]).
+- **Taille (choix de l'utilisateur)** : 1,5 m de haut (3 fois plus ; les petites à proportion), dans tous les mondes
+  (dessin et taille seulement : mêmes familles). Visée, portée de « roule » (comptée depuis son bord), marches, chute et
+  fuite suivent la taille.
+- **On ne la traverse plus** : calme, une sphère repousse le joueur à son bord (glisse contre les pentes et les murs) ;
+  fâchée, sa charge nous roule toujours dessus.
+- **Nombre** : 2,5 fois plus de familles, plus serrées, seulement dans les nouveaux mondes (sphere version 2) ; les mondes
+  existants gardent leurs sphères.
+- Tests réussis : combat, animaux, contour_visee, detecteur_animaux, perf_guard, puis tous sur GitHub.
+- À tester : nouveau monde (Créatif), onglet Animaux, poser un œuf de sphère : elle fait 1,5 m, lisible et pas effrayante ;
+  marcher dedans : on est repoussé ; Survie, la frapper : elle fonce et roule sur nous ; dans un pré, plusieurs sphères.
 
 ## 0.0.9.31 — Touches et barres d'Attributs
 Publiée. #384 (touches de vitesse et zone rouge), refait à la demande de l'utilisateur (« vraiment lié »).
