@@ -82,6 +82,14 @@ func _run() -> void:
 	for entry: Dictionary in spheres:
 		open += 1 if float(terrain.forest_at(entry.home).get("depth", 0.0)) <= 0.1 else 0
 	check(spheres.size() >= 26 and spheres.size() <= 34 and open == spheres.size(), "spheres: %d families, all out of the forests" % spheres.size())
+	# 0.0.9.32 (#383) : 1,5 m, plus nombreuses dans les nouveaux mondes seulement (version 2) ; la version 1 garde son tirage.
+	var spheres_2: Array = Species.families(terrain, SEED, "sphere", 2)
+	var open_2 := 0
+	for entry: Dictionary in spheres_2:
+		open_2 += 1 if float(terrain.forest_at(entry.home).get("depth", 0.0)) <= 0.1 else 0
+	check(spheres_2.size() > spheres.size() * 2 and open_2 == spheres_2.size(), "#383: spheres version 2: %d families (version 1: %d), all out of the forests" % [spheres_2.size(), spheres.size()])
+	check(Species.SPECIES.sphere.version == 2 and Species.density_info("sphere", 1) == Species.SPECIES.sphere and Species.families(terrain, SEED, "sphere", 1) == spheres, "#383: existing worlds (version 1) keep their sphere families")
+	check(Species.SPECIES.sphere.height == 1.5 and Species.SPECIES.sphere.step_up > 0.5, "#383: spheres 1,5 m high, climbing higher steps")
 	check(Species.sphere_color(SEED, 0) == Species.sphere_color(SEED, 0) and Species.sphere_color(SEED, 0) != Species.sphere_color(SEED + 1, 0), "sphere colours come from the seed")
 	check(int(Species.SPECIES.renard.kind) == Species.NEUTRAL and int(Species.SPECIES.sphere.kind) == Species.NEUTRAL and int(Species.SPECIES.ecureuil.kind) == Species.CELESTIAL, "fox and sphere neutral, squirrel celestial")
 	check(Inventory.ITEMS.has("animal_renard") and Inventory.ITEMS.has("animal_sphere"), "fox and sphere in the Creative animals tab")
@@ -140,6 +148,20 @@ func _run() -> void:
 		if hits[0] > 0:
 			break
 	check(hits[0] > 0, "in Survival the angry sphere rolls over the player")
+	# 0.0.9.32 (#383) : calme, une grosse sphère ne se traverse pas : le joueur est repoussé à son bord.
+	sphere.angry = 0.0
+	sphere.charging = false
+	sphere.state = Species.WATCH
+	sphere.time_left = 5.0
+	var ground_here: float = w.terrain.height_at(from.x + 0.3, from.z)
+	sphere.position = Vector3(from.x + 0.3, ground_here, from.z)
+	w.player.global_position = Vector3(from.x, ground_here + 0.05, from.z)
+	manager._read_observer()
+	manager._keep_out()
+	var gap := Vector2(w.player.global_position.x - sphere.position.x, w.player.global_position.z - sphere.position.z).length()
+	var room: float = float(sphere_family.info.height) * sphere.size * 0.5 + Animals.KEEP_OUT_GAP
+	check(gap > room - 0.05, "#383: walking into a calm sphere: pushed to its edge (%.2f m from its centre, %.2f wanted)" % [gap, room])
+	w.player.global_position = from
 	# Vies qui remontent (pas tout de suite après le coup).
 	sphere.angry = 0.0
 	sphere.charging = false

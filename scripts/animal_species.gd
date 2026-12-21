@@ -152,17 +152,22 @@ const SPECIES := {
 	# #59 : les sphères, neutres : environ 40 boules lumineuses de 50 cm qui roulent dans les prairies et aux lisières ;
 	# frappées, elles foncent et nous roulent dessus ; détruites, elles s'éteignent en petites lueurs (rien à ramasser) ;
 	# elles reviennent, une par jour de jeu. Elles aiment les noisettes (trait drôle).
+	# 0.0.9.32 (#383, choix de l'utilisateur du 20.12) : 1,5 m de haut (3 fois plus ; les petites à proportion), dans tous
+	# les mondes (dessin et taille seulement, comme le renard en 0.0.9.13 : même tirage). Plus nombreuses seulement dans les
+	# nouveaux mondes : version d'apparition 2 (denser_from : 2,5 fois plus de familles, plus serrées). Pour un corps 3 fois
+	# plus gros : marche et chute plus hautes, fuite un peu plus tôt, portée de « roule » comptée depuis son bord (reach :
+	# 0,4 m au-delà de sa surface, comme avant à peu près), et on ne la traverse plus (animals.gd, keep_out).
 	"sphere": {
-		"name": "Sphère", "young_name": "Petite sphère", "kind": NEUTRAL, "version": 1,
+		"name": "Sphère", "young_name": "Petite sphère", "kind": NEUTRAL, "version": 2, "denser_from": 2,
 		"likes": ["noisette", "noisette_decortiquee"], "trust": 0.3, "shy": 0.15,
 		"portrait": "res://assets/ui/animaux/sphere.png",
-		"height": 0.5, "young_size": [0.55, 0.7], "adult_size": [0.9, 1.1],
+		"height": 1.5, "young_size": [0.55, 0.7], "adult_size": [0.9, 1.1],
 		"habitat": "pres", "family_area": 0.0, "lowest": 26, "highest": 34,
 		"group": [1, 2], "territory": [10.0, 16.0], "spacing": 24.0,
-		"walk": 0.8, "run": 3.0, "flee": 3.5, "flee_at": 3.0, "flee_crouched": 2.0, "calm_at": 8.0,
-		"step_up": 0.3, "drop": 1.0, "slope": 0.6, "wade": 0.1,
-		"drawn": "sphere", "active": "toujours",
-		"health": 20, "returns": true, "attack": "roule", "bite": 2, "bite_every": 1.8, "reach": 0.7, "charge": 6.0,
+		"walk": 0.8, "run": 3.0, "flee": 3.5, "flee_at": 3.8, "flee_crouched": 2.8, "calm_at": 9.0,
+		"step_up": 0.55, "drop": 1.5, "slope": 0.6, "wade": 0.1,
+		"drawn": "sphere", "active": "toujours", "keep_out": true,
+		"health": 20, "returns": true, "attack": "roule", "bite": 2, "bite_every": 1.8, "reach": 0.4, "charge": 6.0,
 		"anger": 14.0,
 	},
 	# 0.0.9.6 (#326, décisions de l'utilisateur du 12.12) : les premiers hostiles. Le rat démon : une vraie forme de rat,
