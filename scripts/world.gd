@@ -18,6 +18,7 @@ const Water = preload("res://scripts/water.gd")
 const Inventory = preload("res://scripts/inventory.gd")
 const InventoryUI = preload("res://scripts/inventory_ui.gd")
 const ReturnOrb = preload("res://scripts/return_orb.gd")
+const AnimalDetector = preload("res://scripts/animal_detector.gd")
 const Fibers = preload("res://scripts/fibers.gd")
 const ToolModels = preload("res://scripts/tool_models.gd")
 const StoneHeads = preload("res://scripts/stone_heads.gd")
@@ -3313,8 +3314,24 @@ func _step_chop_parts(delta: float, hit: Dictionary) -> bool:
 	chop_time = 0.0
 	chop_aim = {}
 	use_tool("bois", seconds)
+	hand_pain(chop_thickness)
 	cut_wood(aim.tree, aim.piece, aim.t, aim.point)
 	return true
+
+# 0.0.9.30 (#390, choix de l'utilisateur : « si on essaie de casser un gros morceau de bois à la main, ça fait mal ») : en
+# Survie, sans hache, casser un bois d'au moins HAND_PAIN_FROM fait un peu mal aux mains : 1 point, jusqu'à HAND_PAIN_MAX au
+# plus gros cassable à mains nues (MAX_HAND_THICKNESS), sans recul ; en plus des dégâts d'une chute de bois. Rend les points perdus.
+const HAND_PAIN_FROM := 0.15
+const HAND_PAIN_MAX := 3
+
+func hand_pain(thickness: float) -> int:
+	if not survival() or tool_speed("bois") > 1.0 or thickness < HAND_PAIN_FROM:
+		return 0
+	var share := clampf((thickness - HAND_PAIN_FROM) / (MAX_HAND_THICKNESS - HAND_PAIN_FROM), 0.0, 1.0)
+	var lost := hurt(1 + roundi(share * float(HAND_PAIN_MAX - 1)), "mains")
+	if lost > 0 and not death_open:
+		_notify("Gros bois à mains nues : vos mains ont un peu mal (−%d)." % lost)
+	return lost
 
 # --- 0.0.7.14 (demande de l'utilisateur) : recasser le bois au sol en deux, là où on vise ---
 # Bois au sol visé (numéro de l'objet au sol), à portée, ou -1.
@@ -3364,6 +3381,7 @@ func _step_chop_ground(delta: float, index: int, point: Vector3) -> bool:
 	chop_time = 0.0
 	chop_aim = {}
 	use_tool("bois", seconds)
+	hand_pain(chop_thickness)
 	return split_wood(index, point)
 
 # 0.0.7.26 (#212) : durée pour recasser un bois au sol (Survie) : comme une branche (CHOP_SECONDS par 10 cm d'épaisseur),
@@ -3692,6 +3710,16 @@ func _drop_branch(tree: Node3D, part: int, number: int, t: float) -> void:
 	var turn := Quaternion(along, flat) if along.dot(flat) > -0.999 else Quaternion(Vector3.UP, PI)
 	var radius := TreeParts.true_thickness(piece, middle_t) * tree.scale.x * 0.5
 	var end_center := Vector3(center.x, _ground_at(center, made) + radius, center.z)
+	# 0.0.9.30 (#390, choix de l'utilisateur) : une petite branche (moins de BRANCH_ASIDE_MAX) tombe à côté du joueur,
+	# jamais sur lui (on s'écarte, on la tire de côté) ; les grosses branches, les arbres entiers et les tiges tombent
+	# toujours comme avant et peuvent blesser.
+	var small := radius * 2.0 < BRANCH_ASIDE_MAX
+	if small and is_instance_valid(player):
+		var half := (float(main[2]) - float(main[1])) * 0.5 * tree.scale.x if not main.is_empty() else 0.5
+		var aside := branch_aside(end_center, flat, half, player.global_position)
+		if aside != Vector3.ZERO:
+			end_center += aside
+			end_center.y = _ground_at(end_center, made) + radius
 	var drop_height := maxf(center.y - end_center.y, 0.05)
 	var seconds := clampf(sqrt(2.0 * drop_height / 9.8), BRANCH_FALL_MIN, BRANCH_FALL_MAX)
 	var start_basis := made.global_basis
@@ -3713,7 +3741,8 @@ func _drop_branch(tree: Node3D, part: int, number: int, t: float) -> void:
 		# 0.0.8.70 : la branche ou le tronc coupé touche le sol.
 		play_sound("tronc_tombe" if drop_height > 1.5 else "branche_tombe", made.global_position, clampf(-8.0 + drop_height * 2.0, -8.0, 0.0))
 		_save_part(made)
-		_branch_hurts(made, part, drop_height)
+		if not small:
+			_branch_hurts(made, part, drop_height)
 	var motion := create_tween()
 	motion.tween_method(fall, 0.0, 1.0, seconds)
 	motion.tween_callback(landed)
@@ -3726,6 +3755,25 @@ func _drop_branch(tree: Node3D, part: int, number: int, t: float) -> void:
 # presque au sol), tout dès BRANCH_FULL_DROP.
 const BRANCH_SAFE_DROP := 0.3
 const BRANCH_FULL_DROP := 1.5
+# 0.0.9.30 (#390) : petite branche (diamètre sous 15 cm) : elle se pose à côté du joueur, à BRANCH_ASIDE_GAP au moins de
+# lui (mesuré à plat jusqu'à la branche couchée, centre « middle », direction « along », demi-longueur « half »).
+const BRANCH_ASIDE_MAX := 0.15
+const BRANCH_ASIDE_GAP := 0.9
+
+# Le déplacement (à plat) qui met la branche couchée à BRANCH_ASIDE_GAP du joueur ; zéro si elle y est déjà.
+static func branch_aside(middle: Vector3, along: Vector3, half: float, at: Vector3) -> Vector3:
+	var axis := Vector3(along.x, 0.0, along.z)
+	axis = axis.normalized() if axis.length() > 0.001 else Vector3.FORWARD
+	var from := Vector3(at.x, 0.0, at.z)
+	var mid := Vector3(middle.x, 0.0, middle.z)
+	var closest := mid + axis * clampf((from - mid).dot(axis), -half, half)
+	var away := closest - from
+	var distance := away.length()
+	if distance >= BRANCH_ASIDE_GAP:
+		return Vector3.ZERO
+	if distance < 0.01:
+		away = Vector3(-axis.z, 0.0, axis.x)
+	return away.normalized() * (BRANCH_ASIDE_GAP - distance)
 
 func _branch_hurts(made: Node3D, part: int, drop := BRANCH_FULL_DROP) -> int:
 	var height_share := clampf((drop - BRANCH_SAFE_DROP) / (BRANCH_FULL_DROP - BRANCH_SAFE_DROP), 0.0, 1.0)
@@ -7640,12 +7688,14 @@ const DEATH_MESSAGES := {
 	"chute": "Une chute de trop haut.",
 	"arbre": "Un arbre vous est tombé dessus.",
 	"ortie": "Trop d'orties.",
+	# 0.0.9.30 (#390) : gros bois cassé à mains nues.
+	"mains": "Trop de gros bois cassé à mains nues.",
 	"sphere": "Une sphère vous a roulé dessus.",
 	# 0.0.9.6 (#326) : les hostiles.
 	"rat_demon": "Les rats démons étaient trop nombreux.",
 	"piranha": "Les piranhas de ce lac ont eu raison de vous.",
 	# 0.0.9.10 (#60) : on ne tape pas les célestes.
-	"brioche_celeste": "L'éclair de Brioche céleste : on ne tape pas les célestes.",
+	"brioche_celeste": "L'éclair de Nekoshi céleste : on ne tape pas les célestes.",
 }
 
 static func death_message(cause: String) -> String:
@@ -9165,6 +9215,7 @@ func _create_animals() -> void:
 func _update_animals(delta: float) -> void:
 	if animals != null:
 		animals.update(delta)
+	_update_detector(delta)
 	# 0.0.9.7 (#249) : oiseaux, chouette et grillons d'ambiance (scripts/nature_life.gd), seulement autour du joueur.
 	if nature == null and relief and terrain != null and is_inside_tree():
 		nature = NatureLife.new()
@@ -9277,7 +9328,7 @@ func hit_animal(animal, family, damage: int, from: Vector3) -> String:
 		return result
 	# 0.0.9.8 (#60) : Brioche n'est jamais blessé (son cri vient du signal « voiced »).
 	if result == "sursaut" or result == "feule":
-		show_choice("Brioche sursaute !" if result == "sursaut" else "Brioche feule : laissez-le tranquille !")
+		show_choice("Nekoshi sursaute !" if result == "sursaut" else "Nekoshi feule : laissez-le tranquille !")
 		celestial_tap()
 		return result
 	var at: Vector3 = animal.position + Vector3.UP * float(family.info.height) * 0.5
@@ -9546,7 +9597,7 @@ func animal_brush_break() -> bool:
 	# 0.0.9.8 (#60) : le Brioche du monde ne s'en va pas.
 	if Animals.from_seed(seen.family):
 		play_ui("refus")
-		show_choice("Brioche est chez lui : il reste.")
+		show_choice("Nekoshi est chez lui : il reste.")
 		return true
 	var at: Vector3 = seen.animal.position
 	animals.remove_animal(seen.animal, seen.family)
@@ -9585,10 +9636,65 @@ func _puff(at: Vector3) -> void:
 	puff.emitting = true
 	get_tree().create_timer(1.0).timeout.connect(puff.queue_free)
 
+# 0.0.9.29 (#377) : le détecteur d'animaux (scripts/animal_detector.gd) : la boussole en haut de l'écran tant qu'on le
+# tient ; la recherche REFRESH fois par seconde, la flèche suit le regard à chaque image.
+var detector_hud: Control
+var detector_species := ""
+var detector_ranked: Array = []
+var _detector_wait := 0.0
+
+func _update_detector(delta: float) -> void:
+	var on := animals != null and is_instance_valid(player) and player.camera != null and is_instance_valid(hud_layer) and AnimalDetector.is_detector(inventory.held())
+	if not on:
+		if is_instance_valid(detector_hud):
+			detector_hud.visible = false
+		_detector_wait = 0.0
+		return
+	if not is_instance_valid(detector_hud):
+		detector_hud = AnimalDetector.Compass.new()
+		hud_layer.add_child(detector_hud)
+		detector_hud.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+		detector_hud.grow_horizontal = Control.GROW_DIRECTION_BOTH
+		detector_hud.position.y = 14.0
+	detector_hud.visible = true
+	_detector_wait -= delta
+	if _detector_wait <= 0.0:
+		_detector_wait = AnimalDetector.REFRESH
+		detector_ranked = AnimalDetector.ranking(animals, player.global_position)
+	var entry := AnimalDetector.shown(detector_ranked, detector_species)
+	detector_hud.show_entry(entry, detector_angle(entry[2]) if not entry.is_empty() else 0.0)
+
+# Direction d'un endroit par rapport au regard : 0 devant, positif à droite (radians).
+func detector_angle(place: Vector3) -> float:
+	var forward: Vector3 = -player.camera.global_basis.z
+	forward.y = 0.0
+	var toward: Vector3 = place - player.global_position
+	toward.y = 0.0
+	if forward.length_squared() < 0.0001 or toward.length_squared() < 0.0001:
+		return 0.0
+	forward = forward.normalized()
+	var right := Vector3(-forward.z, 0.0, forward.x)
+	return atan2(toward.dot(right), toward.dot(forward))
+
+# Clic droit, détecteur en main : l'espèce suivante, de la plus proche à la plus lointaine, puis la plus proche.
+func detector_next() -> void:
+	detector_ranked = AnimalDetector.ranking(animals, player.global_position) if animals != null and is_instance_valid(player) else []
+	if detector_ranked.is_empty():
+		show_choice("Aucun animal dans ce monde.")
+		play_ui("refus")
+		return
+	var current := AnimalDetector.shown(detector_ranked, detector_species)
+	detector_species = AnimalDetector.next_species(detector_ranked, str(current[1]))
+	_detector_wait = AnimalDetector.REFRESH
+
 # Clic droit sur un animal avec ce qu'il aime en main : on le lui tend ; il le prend (et le mange) ou s'en va.
 func feed_aimed_animal() -> bool:
 	if animals == null or not is_instance_valid(player):
 		return false
+	# 0.0.9.29 (#377) : le détecteur en main : clic droit, l'espèce suivante (jamais posé).
+	if str(inventory.held().get("objet", "")) == AnimalDetector.ID:
+		detector_next()
+		return true
 	var held := str(inventory.held().get("objet", ""))
 	var seen := aimed_animal(player.get_target())
 	# 0.0.9.8 (#60) : main vide, sur Brioche : une caresse (il se frotte et ronronne, ou il s'éloigne).
@@ -9603,10 +9709,10 @@ func feed_aimed_animal() -> bool:
 	if held == "pelote":
 		var player_cat := seen if not seen.is_empty() and bool(seen.family.info.get("purrs", false)) else pelote_animal_near()
 		if player_cat.is_empty():
-			show_choice("Agitez la pelote devant Brioche (J : la poser par terre).")
+			show_choice("Agitez la pelote devant Nekoshi (J : la poser par terre).")
 			play_ui("refus")
 		elif not animals.play(player_cat.animal, player_cat.family, player_cat.animal.position + Vector3.UP * 0.2):
-			show_choice("Brioche n'a pas envie de jouer pour l'instant.")
+			show_choice("Nekoshi n'a pas envie de jouer pour l'instant.")
 		return true
 	# 0.0.9.23 (#381, demande de l'utilisateur) : il mange encore ce qu'on vient de lui donner : rien de plus pour l'instant
 	# (et ce qu'on tient n'est pas posé non plus).
@@ -9734,7 +9840,7 @@ func summon_celeste() -> void:
 	celeste_node.struck.connect(_on_celeste_struck)
 	if animals != null:
 		animals.brioche_leaves(BriocheCeleste.END + CELESTE_AWAY, CELESTE_TRUST_LOST)
-	show_choice("Brioche céleste !")
+	show_choice("Nekoshi céleste !")
 
 func _on_celeste_struck() -> void:
 	var now := game_minutes()
@@ -9744,16 +9850,16 @@ func _on_celeste_struck() -> void:
 	celeste_bolts += 1
 	inventory_unsaved = true
 	if not survival():
-		show_choice("L'éclair de Brioche céleste : on ne tape pas les célestes (rien en Créatif).")
+		show_choice("L'éclair de Nekoshi céleste : on ne tape pas les célestes (rien en Créatif).")
 		return
 	# 0.0.9.12 (#333) : Facile 50, Moyen 70 (CELESTE_DAMAGE), puis la mort ; Difficile : la mort tout de suite ; Paix : à côté.
 	if difficulty == "paix" or difficulty == "celeste":
-		show_choice("L'éclair de Brioche céleste tombe à côté de vous : c'est la paix, mais ne tapez plus les célestes !")
+		show_choice("L'éclair de Nekoshi céleste tombe à côté de vous : c'est la paix, mais ne tapez plus les célestes !")
 		return
 	var first := int(DIFFICULTY_BOLT.get(difficulty, 0)) if difficulty != "moyen" else CELESTE_DAMAGE
 	hurt(first if celeste_bolts == 1 and first > 0 else Health.MAX * 2, "brioche_celeste", Vector3.ZERO, true)
 	if not death_open:
-		show_choice("L'éclair de Brioche céleste ! La prochaine fois, il sera fatal.")
+		show_choice("L'éclair de Nekoshi céleste ! La prochaine fois, il sera fatal.")
 
 # Cadeau de Brioche : une caresse, s'il a très confiance (GIFT_TRUST), une fois par journée de jeu : on choisit une sorte
 # d'objet (gift_ui.gd), on en reçoit jusqu'à GIFT_MAX (ce qui tient dans l'inventaire, GIFT_GROUND de plus au sol au
@@ -9838,7 +9944,7 @@ func receive_gift(id: String, amount: int = GIFT_MAX) -> int:
 	inventory.changed.emit()
 	if is_instance_valid(player):
 		_glimmers(player.global_position + Vector3.UP * 1.0, Color(1.0, 0.82, 0.38), 0.8)
-	show_choice("Cadeau de Brioche : %d × %s%s" % [added + dropped, Inventory.item_name(model), " (%d au sol)" % dropped if dropped > 0 else ""])
+	show_choice("Cadeau de Nekoshi : %d × %s%s" % [added + dropped, Inventory.item_name(model), " (%d au sol)" % dropped if dropped > 0 else ""])
 	return added + dropped
 
 # Sauvegarde (joueur.json « brioche ») : tapes, éclairs, dernier cadeau (minutes de jeu).
@@ -10195,7 +10301,8 @@ sauter, se baisser ou la pause l'arrêtent, puis il faut réappuyer sur Ctrl).
 ↑ + A maintenus : tout le déplacement (marche, course, baissé, vol) de plus en plus rapide ;
 ↓ + A : de plus en plus lent. ↑ ou ↓ avec W : la marche seule ; avec Ctrl : la course seule ;
 avec clic gauche ou droit : rien pour l'instant (un clic = un geste sur le terrain).
-Limites : 75 à 150 %% dans un monde par défaut, Attributs en mode développeur.
+Limites : la vitesse réelle s'arrête au bord du rouge de sa barre (Paramètres → Attributs) dans un monde par défaut,
+au bout de la barre en mode développeur.
 La vitesse choisie reste. A ou W tenus avec ↑, ↓ ou ⌫ ne font pas bouger.
 ⌫ + la même touche (A, W, R, clic) : cette valeur par défaut ;
 ⌫ deux fois : tout par défaut.

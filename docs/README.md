@@ -1,6 +1,66 @@
-# OrbMeka™ — prototype 0.0.9.26
+# OrbMeka™ — prototype 0.0.9.30
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
+
+## 0.0.9.30 — Vitesses et gros bois
+Publiée. #384 (touches de vitesse et zone rouge), #390 (grande branche cassée à la main).
+- **Vitesses (#384, demande de l'utilisateur)** : les touches de vitesse (↑ ↓ + A, W, Ctrl) sont reliées aux barres de
+  Paramètres → Attributs : la vitesse réelle (attribut × réglages des touches) s'arrête au bord du rouge de sa barre
+  (±10 % du défaut) hors mode développeur, au bout de la barre en mode développeur. Baissé et en vol : bornés de même
+  (en vol, hors mode développeur : la vitesse par défaut). En partie, en mode développeur : plus de rouge sur les barres.
+- **Gros bois à mains nues (#390, choix de l'utilisateur)** : en Survie, sans hache, casser un bois de 15 cm ou plus fait
+  un peu mal aux mains (1 à 3 points, petit mot), en plus des dégâts d'une chute de bois.
+- **Petite branche (#390)** : une branche de moins de 15 cm qu'on coupe se pose à côté du joueur (0,9 m au moins), jamais
+  sur lui ; les grosses branches, les arbres entiers et les tiges de noisetier tombent toujours comme avant.
+- Tests réussis : speed_targets, speed_change, current_speeds, web_speed, tools, tree_fall, attributes,
+  attributs_mondes, controls.
+- À tester : monde par défaut, ↑ + A, puis ↑ + W et ↑ + Ctrl tenus longtemps : la vitesse plafonne vite (Paramètres →
+  Attributs : jamais au-delà du blanc) ; mode développeur : barres sans rouge, on va beaucoup plus vite. Survie, mains
+  vides : couper une branche de 15 à 40 cm (petit mot, un peu de vie en moins) ; une fine branche au-dessus de soi : elle
+  tombe à côté.
+
+## 0.0.9.29 — Détecteur d'animaux
+Publiée. #377 (détecteur d'animaux).
+- **Détecteur (#377, choix de l'utilisateur)** : un orbe ambre au bout de l'onglet Animaux du Créatif, après les œufs
+  (même forme que l'orbe de retour). En main : une boussole en haut de l'écran, avec l'image de l'espèce la plus
+  proche (nom au survol), une flèche qui suit le regard et la distance en mètres. Clic droit : l'espèce suivante, un
+  peu plus loin, autant de fois qu'on veut, puis on revient à la plus proche ; jamais posé (J : le poser).
+- Léger : la recherche 4 fois par seconde (animaux déjà simulés à leur vraie place, sinon le centre de leur
+  territoire), seule la flèche tourne à chaque image (scripts/animal_detector.gd).
+- Aussi : détails de l'objet, case du carnet sous la fiche d'animal, en main et au sol.
+- Tests réussis : detecteur_animaux (nouveau), detecteur, animaux, inventory, inventory_more, carnet, mains,
+  return_orb, menu_style.
+- À tester : Créatif → onglet Animaux → l'orbe ambre au bout ; en main, tourner sur soi (la flèche suit) ; clic droit
+  plusieurs fois (image et distance changent) ; le poser (J) et le ramasser.
+
+## 0.0.9.28 — Plus d'animaux
+Publiée. #378 (animaux 2 à 3 fois plus nombreux).
+- **Nouvelles versions d'apparition** (seulement les nouveaux mondes ; les mondes existants gardent leurs animaux) :
+  écureuil 3, pic 2, renard 2, rat démon 2, piranha 2. Version légère : 2,5 fois plus de familles (surface par famille
+  ÷ 2,5, bornes par monde × 2,5), écart entre deux familles ÷ 1,6, groupes inchangés (animal_species.gd,
+  density_info). Sphères : plus tard, avec leur nouvelle taille (lot élevé) ; Nekoshi : toujours un seul.
+- Mesuré sur 3 graines : écureuils × 1,85 à 2,25 (les noisetiers limitent), pics et renards × 2,5, rats démons × 2,5 à
+  2,6, piranhas × 1,9 à 2,7 (les lacs limitent). Simulation proche : 0,23 ms par image (10 familles, 31 animaux) ;
+  tirage à l'ouverture : 0,16 s ; animaux.bin : environ 46 octets par famille simulée.
+- Tests réussis : animaux, pics, combat, brioche, brioche_celeste, difficulte, world_mode, web_save.
+- À tester : créer un **nouveau** monde et se promener en forêt, au bord des forêts, dans les pinèdes et près des lacs ;
+  un ancien monde : autant d'animaux qu'avant. Images par seconde sur le PC bon marché : à mesurer.
+
+## 0.0.9.27 — Nekoshi, les œufs, le gland et les vitesses
+Publiée. #388 (le nom), #389 (gland), #384 (attributs) ; aussi les tests GitHub de 0.0.9.26 corrigés.
+- **Nekoshi (#388)** : Brioche s'appelle Nekoshi dans tous les textes du jeu (« Nekoshi céleste » compris). Le nom
+  interne `brioche` reste (code, sauvegardes, sons, modèle) : rien ne change dans les mondes. Son apparence : plus tard.
+- **Œufs (choix de l'utilisateur, 21.12)** : les animaux de l'onglet Animaux du Créatif s'appellent « Œuf de … »
+  (même dessin rond) ; ceux des célestes (écureuil, pic, Nekoshi) ont un anneau et une lueur dorés
+  (sources_blender/animaux/portraits.py).
+- **Gland (#389)** : vert dessous, cupule brune, dans l'œuf de l'écureuil et sur le personnage Écureuil (jeu et menu).
+- **Vitesses (#384)** : hors mode développeur, « Tout plus vite » × « Marche / Course plus vite » reste à 150 % au
+  plus (avant : jusqu'à 225 %) ; en quittant le mode développeur, tout revient aussitôt dans 75 à 150 %.
+- Test des animaux : chaque espèce comparée à sa propre marche (le renard monte 45 cm) ; il échouait parfois sur GitHub.
+- Tests réussis : animaux, speed_targets, current_speeds, speed_change, brioche, brioche_celeste, character,
+  inventory, menu_style.
+- À tester : Créatif → onglet Animaux (noms « Œuf de … », anneaux dorés, gland vert) ; près de Nekoshi (messages) ;
+  ↑ + A puis ↑ + W tenus longtemps : on ne va pas plus vite qu'avant ↑ + W seul.
 
 ## 0.0.9.26 — Vrais sons du pic et de la ficelle
 Publiée. #376 (sons du pic), #382 (son de fabrication du sac). Sons CC0 de Freesound, téléchargés par l'utilisateur.

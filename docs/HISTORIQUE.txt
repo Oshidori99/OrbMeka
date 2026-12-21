@@ -3,6 +3,14 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Animaux » (0.0.9) ===
 
+0.0.9.30 — Vitesses et gros bois : les touches de vitesse s'arrêtent au bord du rouge des barres d'Attributs (au bout, sans rouge, en mode développeur) ; gros bois cassé à mains nues : un peu mal aux mains ; une petite branche tombe à côté du joueur
+
+0.0.9.29 — Détecteur d'animaux : un orbe ambre du Créatif, sa boussole montre l'animal le plus proche (image, distance) ; clic droit : un autre, un peu plus loin
+
+0.0.9.28 — Animaux 2 à 3 fois plus nombreux dans les nouveaux mondes (écureuils, pics, renards, rats démons, piranhas) ; les mondes existants gardent les leurs
+
+0.0.9.27 — Brioche devient Nekoshi ; les animaux du Créatif deviennent des œufs (dorés pour les célestes) ; gland de l'écureuil vert et brun ; vitesses bornées hors mode développeur
+
 0.0.9.26 — Vrais sons : le pic tambourine et crie (enregistrements), une fine ficelle qu'on noue pour ficeler, nouer et la pelote
 
 0.0.9.25 — Mieux voir Brioche : baissé, Maj + Y + ↓ descend encore les yeux (jusqu'à 75 cm de plus), Maj + Y + ↑ les remonte

@@ -91,7 +91,10 @@ func _run() -> void:
 	app.attributes_gate_confirm.pressed.emit()
 	app.setting_sliders.crouch_forward.value = 4.0
 	check(player.crouch_forward == 4.0, "developer world: the red is allowed")
+	# 0.0.9.30 (#384) : en mode développeur, plus de rouge sur les barres ; il revient en mode par défaut.
+	check(app.setting_sliders.crouch_forward.get_meta("no_red", false), "#384: developer world: no red on the bars")
 	app.attributes_default_button.pressed.emit()
+	check(not app.setting_sliders.crouch_forward.get_meta("no_red", false), "#384: default mode: the red is back")
 	check(is_equal_approx(player.crouch_forward, 1.6) and is_equal_approx(float(app.catalog.find_world(fresh.id).attributes.crouch_forward), 1.6), "back to default mode: right at the acceptable edge")
 	app.return_to_worlds()
 	check(settings.values.walk_forward == 9.0, "out of the world: attributs.json values again")

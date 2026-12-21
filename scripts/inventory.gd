@@ -159,18 +159,21 @@ const ITEMS := {
 	# 0.0.9.4 (demande de l'utilisateur) : un animal choisi dans l'onglet Animaux du Créatif, dans une case de la barre :
 	# en main, clic droit sur le sol pour le poser, clic gauche sur un animal pour le retirer (world.gd). 0.0.9.16 (#352) :
 	# aussi en Survie (1 kg chacun) ; jamais au sol (jeté : l'animal est lâché). Image : le portrait de l'espèce (« espece »).
-	"animal_ecureuil": {"nom": "Écureuil", "forme": "animal", "espece": "ecureuil", "poids": 1000.0, "couleur": Color("#b0643a")},
+	# 0.0.9.27 (choix de l'utilisateur, 21.12) : ils s'appellent « œufs » (même dessin rond ; dorés pour les célestes).
+	"animal_ecureuil": {"nom": "Œuf d'écureuil", "forme": "animal", "espece": "ecureuil", "poids": 1000.0, "couleur": Color("#b0643a")},
 	# 0.0.9.5 (#330, #59) : le renard et la sphère.
-	"animal_renard": {"nom": "Renard", "forme": "animal", "espece": "renard", "poids": 1000.0, "couleur": Color("#de6a1a")},
-	"animal_sphere": {"nom": "Sphère", "forme": "animal", "espece": "sphere", "poids": 1000.0, "couleur": Color("#b48cff")},
+	"animal_renard": {"nom": "Œuf de renard", "forme": "animal", "espece": "renard", "poids": 1000.0, "couleur": Color("#de6a1a")},
+	"animal_sphere": {"nom": "Œuf de sphère", "forme": "animal", "espece": "sphere", "poids": 1000.0, "couleur": Color("#b48cff")},
 	# 0.0.9.6 (#326) : les premiers hostiles, et leurs viandes (scripts/meat.gd) : crues ou cuites au feu (onglet
 	# Nourriture du Créatif) ; le filet flotte. Poids : un morceau ; cuit, il a perdu un peu d'eau.
-	"animal_rat_demon": {"nom": "Rat démon", "forme": "animal", "espece": "rat_demon", "poids": 1000.0, "couleur": Color("#8a4fc9")},
-	"animal_piranha": {"nom": "Piranha", "forme": "animal", "espece": "piranha", "poids": 1000.0, "couleur": Color("#c8582e")},
+	"animal_rat_demon": {"nom": "Œuf de rat démon", "forme": "animal", "espece": "rat_demon", "poids": 1000.0, "couleur": Color("#8a4fc9")},
+	"animal_piranha": {"nom": "Œuf de piranha", "forme": "animal", "espece": "piranha", "poids": 1000.0, "couleur": Color("#c8582e")},
 	# 0.0.9.8 (#60) : Brioche (un seul par monde : le poser déplace celui qu'on a posé ; celui du monde reste chez lui).
-	"animal_brioche": {"nom": "Brioche", "forme": "animal", "espece": "brioche", "poids": 1000.0, "couleur": Color("#f2efe9")},
+	"animal_brioche": {"nom": "Œuf de Nekoshi", "forme": "animal", "espece": "brioche", "poids": 1000.0, "couleur": Color("#f2efe9")},
 	# 0.0.9.11 (#189) : le pic (posé au sol, il s'envole sur un arbre proche).
-	"animal_pic": {"nom": "Pic", "forme": "animal", "espece": "pic", "poids": 1000.0, "couleur": Color("#d8262a")},
+	"animal_pic": {"nom": "Œuf de pic", "forme": "animal", "espece": "pic", "poids": 1000.0, "couleur": Color("#d8262a")},
+	# 0.0.9.29 (#377) : le détecteur d'animaux (scripts/animal_detector.gd), un orbe ambre, au bout de l'onglet Animaux du Créatif.
+	"detecteur_animaux": {"nom": "Détecteur d'animaux", "forme": "orbe", "poids": 200.0, "couleur": Color("#f2a93b")},
 	"viande_rat_demon": {"nom": "Viande de rat démon", "forme": "viande", "poids": 220.0, "couleur": Color("#a8455c")},
 	"viande_rat_demon_cuite": {"nom": "Viande de rat démon cuite", "forme": "viande", "poids": 170.0, "couleur": Color("#7a4225")},
 	"filet_piranha": {"nom": "Filet de piranha", "forme": "viande", "poids": 110.0, "couleur": Color("#eda58a")},
@@ -2041,7 +2044,11 @@ static func detail_lines(value: Dictionary) -> Array:
 			lines.append("Âge : %s (%d sur 5)" % [AGE_NAMES[clampi(int(value.age), 1, 5) - 1], int(value.age)])
 	# 0.0.9.10 (#329) : la pelote : à quoi elle sert.
 	elif id == "pelote":
-		lines.append("En main, agitez-la devant Brioche : il joue")
+		lines.append("En main, agitez-la devant Nekoshi : il joue")
+	# 0.0.9.29 (#377) : le détecteur d'animaux : à quoi il sert.
+	elif id == "detecteur_animaux":
+		lines.append("En main : la boussole vers l'animal le plus proche")
+		lines.append("Clic droit : un autre animal, un peu plus loin")
 	# 0.0.8.5 (#211) : tête taillée : sa taille (petite, moyenne, grande : moins bonne à meilleure).
 	elif ITEMS.get(id, {}).get("forme", "") == "tete" and value.has("taille"):
 		lines.append("Taille : %s" % HEAD_SIZE_NAMES.get(int(value.taille), "moyenne"))

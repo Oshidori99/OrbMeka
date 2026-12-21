@@ -18,7 +18,7 @@ const KIND_COLORS := [Color(0.55, 0.85, 1.0), Color(1.0, 0.8, 0.4), Color(1.0, 0
 const CAUSES := {
 	"rencontre": ["", "Première rencontre"], "caresses": ["menu:main", "Caresses"], "repas": ["menu:manger", "Repas donnés"],
 	"jeux": ["menu:pelote", "Jeux"], "rassure": ["", "Rassuré (un des siens nourri)"], "coups": ["menu:gourdin", "Coups reçus"],
-	"peur": ["", "Peur (couru sur lui)"], "celeste": ["", "Brioche céleste"],
+	"peur": ["", "Peur (couru sur lui)"], "celeste": ["", "Nekoshi céleste"],
 }
 const CAUSE_WORDS := {"rencontre": "1re", "rassure": "calme", "peur": "peur", "celeste": "éclair"}
 const HOME_NAMES := {"nid": "Nid", "loge": "Loge", "terrier": "Terrier", "territoire": "Territoire", "lac": "Lac"}

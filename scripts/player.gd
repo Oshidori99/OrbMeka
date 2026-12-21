@@ -696,6 +696,8 @@ func apply_settings(values: Dictionary) -> void:
 	for scale in SCALES:
 		var current: float = float(values.get("current_" + scale, 100.0)) / 100.0 if developer() else get(scale + "_scale")
 		set(scale + "_scale", clampf(current, scale_min(), scale_max()))
+	# 0.0.9.30 (#384) : et la vitesse réelle hors du rouge (attributs changés, mode changé).
+	bound_scales()
 	_apply_intervals()
 	character = str(values.get("character", "boy14"))
 	skin = str(values.get("skin", "light"))
@@ -1269,6 +1271,9 @@ func update_run(active: bool, held: bool, just_pressed: bool, moving: bool, jump
 func update_speed(delta: float, active: bool, up: bool, down: bool, reset_all: bool = false, changes: Dictionary = {}, resets: Array = []) -> void:
 	if not active:
 		return
+	if bound_scales():
+		_apply_intervals()
+		speeds_changed.emit()
 	if reset_all:
 		for scale in SCALES:
 			set(scale + "_scale", 1.0)
@@ -1283,10 +1288,92 @@ func update_speed(delta: float, active: bool, up: bool, down: bool, reset_all: b
 		if target in ["break", "place"] and not developer():
 			continue
 		var rate := speed_up_rate if changes[target] > 0.0 else speed_down_rate
-		set(target + "_scale", clampf(get(target + "_scale") + changes[target] * rate * delta, scale_min(), scale_max()))
+		var current: float = get(target + "_scale")
+		var room := _scale_room(target)
+		var wanted: float = current + changes[target] * rate * delta
+		# 0.0.9.30 (#384) : arrêt au bord ; une valeur déjà au-delà ne s'en éloigne pas.
+		wanted = clampf(wanted, minf(room.x, current), maxf(room.y, current)) if room.x <= room.y else current
+		set(target + "_scale", wanted)
+	bound_scales()
 	_apply_intervals()
 	if not changes.is_empty() or not resets.is_empty():
 		speeds_changed.emit()
+
+# 0.0.9.27 (#384) : hors mode développeur, chaque réglage reste entre DEFAULT_MIN et DEFAULT_MAX (aussi une valeur montée
+# en mode développeur, puis le mode quitté).
+# 0.0.9.30 (#384, demande de l'utilisateur) : les touches sont reliées aux barres de Paramètres → Attributs : la vitesse
+# réelle (attribut × « Tout plus vite » × « Marche / Course plus vite ») s'arrête au bord de la zone rouge de sa barre hors
+# mode développeur (±10 % du défaut : UserSettings.normal_range), au bout de la barre en mode développeur. Marcher et
+# courir : les touches s'arrêtent là (_scale_room) ; baissé et voler : bornés à l'usage (scaled_factor), pour ne pas
+# brider la marche (une barre sans partie réglable, comme voler hors mode développeur, garde sa vitesse par défaut).
+# Vrai si une valeur a changé.
+const UserSettings = preload("res://scripts/user_settings.gd")
+const WALK_KEYS := ["walk_forward", "walk_side", "walk_back"]
+const RUN_KEYS := ["run_forward", "run_side", "run_back"]
+const CROUCH_KEYS := ["crouch_forward", "crouch_side", "crouch_back"]
+const FLY_KEYS := ["fly_forward", "fly_side", "fly_back"]
+const FLY_RUN_KEYS := ["fly_run_forward", "fly_run_side", "fly_run_back"]
+const FLY_VERTICAL_KEYS := ["fly_up", "fly_down"]
+
+func bound_scales() -> bool:
+	var before := [speed_scale, walk_scale, run_scale, break_scale, place_scale]
+	if not developer():
+		for scale in SCALES:
+			set(scale + "_scale", clampf(get(scale + "_scale"), DEFAULT_MIN, DEFAULT_MAX))
+	speed_scale = clampf(speed_scale, scale_min(), scale_max())
+	walk_scale = _fit_scale(walk_scale, product_range(WALK_KEYS))
+	run_scale = _fit_scale(run_scale, product_range(RUN_KEYS))
+	return before != [speed_scale, walk_scale, run_scale, break_scale, place_scale]
+
+# Bornes d'un attribut pour sa vitesse réelle : le bord du rouge (mode par défaut), le bout de la barre (développeur).
+func attribute_bounds(key: String) -> Vector2:
+	if developer():
+		return Vector2(UserSettings.SPECS[key].min, UserSettings.SPECS[key].max)
+	if key in UserSettings.NORMAL_KEYS:
+		return UserSettings.normal_range(key)
+	var middle := UserSettings.default_of(key)
+	return Vector2(middle, middle)
+
+# Multiplicateur permis (produit des réglages des touches) pour que chaque attribut de keys reste dans ses bornes.
+func product_range(keys: Array) -> Vector2:
+	var low := 0.0
+	var high := INF
+	for key in keys:
+		var value := float(get(key))
+		if value <= 0.0:
+			continue
+		var bounds := attribute_bounds(key)
+		low = maxf(low, bounds.x / value)
+		high = minf(high, bounds.y / value)
+	return Vector2(low, maxf(low, high))
+
+# Réglage de la marche ou de la course, avec « Tout plus vite » : dans ses limites et dans le produit permis (le produit
+# l'emporte si les deux ne vont pas ensemble, par exemple juste après avoir quitté le mode développeur).
+func _fit_scale(value: float, product: Vector2) -> float:
+	var low := product.x / speed_scale
+	var high := product.y / speed_scale
+	var room := Vector2(maxf(scale_min(), low), minf(scale_max(), high))
+	if room.x > room.y:
+		return clampf(value, low, high)
+	return clampf(value, room.x, room.y)
+
+# Place d'un réglage qu'on change avec les touches, les autres restant tels quels : il s'arrête au bord.
+func _scale_room(target: String) -> Vector2:
+	var room := Vector2(scale_min(), scale_max())
+	match target:
+		"speed":
+			for pair in [[WALK_KEYS, walk_scale], [RUN_KEYS, run_scale]]:
+				var product := product_range(pair[0])
+				room = Vector2(maxf(room.x, product.x / pair[1]), minf(room.y, product.y / pair[1]))
+		"walk", "run":
+			var product := product_range(WALK_KEYS if target == "walk" else RUN_KEYS)
+			room = Vector2(maxf(room.x, product.x / speed_scale), minf(room.y, product.y / speed_scale))
+	return room
+
+# Multiplicateur réellement appliqué (baissé, voler) : borné à l'usage, sans toucher aux réglages des touches.
+func scaled_factor(factor: float, keys: Array) -> float:
+	var product := product_range(keys)
+	return clampf(factor, product.x, product.y)
 
 func developer() -> bool:
 	return is_instance_valid(world) and world.get("developer_mode") == true
@@ -1333,10 +1420,13 @@ func step_flight(delta: float, direction: Vector2, vertical: float) -> void:
 	var side := fly_run_side if running else fly_side
 	var forward := fly_run_forward if running else fly_forward
 	var back := fly_run_back if running else fly_back
-	var local := Vector3(step.x * side, 0.0, step.y * (forward if step.y < 0.0 else back)) * speed_scale * (run_scale if running else 1.0)
+	# 0.0.9.30 (#384) : en vol aussi, la vitesse réelle reste hors du rouge des barres Voler (hors mode développeur, leur
+	# partie normale n'est que le défaut : ↑ ↓ n'y changent rien).
+	var factor := scaled_factor(speed_scale * (run_scale if running else 1.0), FLY_RUN_KEYS if running else FLY_KEYS)
+	var local := Vector3(step.x * side, 0.0, step.y * (forward if step.y < 0.0 else back)) * factor
 	camera.position.y = move_toward(camera.position.y, eye_height, 4.0 * delta)
 	var movement := global_transform.basis * local
-	velocity = Vector3(movement.x, (fly_up if vertical > 0.0 else fly_down) * vertical * speed_scale, movement.z)
+	velocity = Vector3(movement.x, (fly_up if vertical > 0.0 else fly_down) * vertical * scaled_factor(speed_scale, FLY_VERTICAL_KEYS), movement.z)
 	_stay_on_loaded_ground(delta)
 	move_and_slide()
 	if fly_stop_on_ground:
@@ -1484,9 +1574,11 @@ func step_movement(delta: float, direction: Vector2, jump_requested: bool) -> vo
 	# Plus vite / Moins vite : marche, course et baissé (0.0.4.4) ensemble ; leurs écarts restent.
 	# 0.0.4.6 : la course suit aussi run_scale, la marche (et la marche baissée) walk_scale.
 	var own := run_scale if running and not crouching else walk_scale
-	var side := (crouch_side if crouching else (run_side if running else walk_side)) * speed_scale * own
-	var forward := (crouch_forward if crouching else (run_forward if running else walk_forward)) * speed_scale * own
-	var back := (crouch_back if crouching else (run_back if running else walk_back)) * speed_scale * own
+	# 0.0.9.30 (#384) : baissé, la vitesse réelle reste aussi hors du rouge de ses barres.
+	var factor := scaled_factor(speed_scale * own, CROUCH_KEYS) if crouching else speed_scale * own
+	var side := (crouch_side if crouching else (run_side if running else walk_side)) * factor
+	var forward := (crouch_forward if crouching else (run_forward if running else walk_forward)) * factor
+	var back := (crouch_back if crouching else (run_back if running else walk_back)) * factor
 	# 0.0.6.8 : dans l'eau peu profonde, on avance moins vite.
 	var local := Vector3(step.x * side, 0.0, step.y * (forward if step.y < 0.0 else back)) * wade * carry_slow
 	# Caméra un peu plus basse quand on est baissé.

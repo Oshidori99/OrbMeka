@@ -18,7 +18,7 @@ const CHARACTERS := {
 	# 0.0.3.20 : Brioche, chat « mochi » blanc couché, création originale d'OrbMeka :
 	# yeux noirs brillants, joues pêche sous les yeux, bouche en « ㅅ », oreilles lavande,
 	# couronne dorée à trois pointes surmontées d'orbes turquoise.
-	"brioche": {"name": "Brioche", "age": "peluche", "height": 0.5, "fur": Color("#fbf8f2"), "shade": Color("#e7e1ee"), "inner": Color("#c9b3e6"), "cheeks": Color("#ffc9a8"), "eyes": Color("#241a2c"), "crown": Color("#f1c75b"), "crown_dark": Color("#c99a2e"), "orbs": Color("#7fd6c8"), "back": Color("#ebe7f0"), "outline": Color("#c9c1d6"), "lying": true},
+	"brioche": {"name": "Nekoshi", "age": "peluche", "height": 0.5, "fur": Color("#fbf8f2"), "shade": Color("#e7e1ee"), "inner": Color("#c9b3e6"), "cheeks": Color("#ffc9a8"), "eyes": Color("#241a2c"), "crown": Color("#f1c75b"), "crown_dark": Color("#c99a2e"), "orbs": Color("#7fd6c8"), "back": Color("#ebe7f0"), "outline": Color("#c9c1d6"), "lying": true},
 	# 0.0.3.23 : animaux originaux d'OrbMeka, modélisés dans Blender, chacun avec sa touche de l'Orbe :
 	# écureuil au gland-orbe turquoise, renard au foulard turquoise, tortue à carapace lavande et orbe dorée,
 	# lapin bleu aux oreilles tombantes et médaillon doré. « height » : taille dans la vitrine.
@@ -54,6 +54,23 @@ static func model_scene(id: String) -> PackedScene:
 	if not _scenes.has(id):
 		_scenes[id] = load(MODELS[id])
 	return _scenes[id]
+
+# 0.0.9.27 (#389) : le gland de l'écureuil n'est plus turquoise : fruit vert dessous, cupule brune dessus (matière
+# « Ec_Gland » du modèle, une seule matière partagée, faite une fois).
+const ACORN_GREEN := Color(0.45, 0.6, 0.25)
+static var _acorn_material: StandardMaterial3D
+
+static func fix_acorn(scene: Node) -> void:
+	for node in scene.find_children("*", "MeshInstance3D", true, false):
+		var mesh_instance := node as MeshInstance3D
+		for surface in range(mesh_instance.mesh.get_surface_count()):
+			var material := mesh_instance.mesh.surface_get_material(surface)
+			if material and material.resource_name.get_slice(".", 0) == "Ec_Gland":
+				if _acorn_material == null:
+					_acorn_material = StandardMaterial3D.new()
+					_acorn_material.albedo_color = ACORN_GREEN
+					_acorn_material.roughness = 0.55
+				mesh_instance.set_surface_override_material(surface, _acorn_material)
 
 static func model_loaded(id: String) -> bool:
 	return _scenes.has(id)
@@ -176,6 +193,7 @@ func _sync_model() -> void:
 		camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 		viewport.add_child(camera)
 	model = model_scene(character).instantiate()
+	fix_acorn(model)
 	# Légèrement de trois quarts, comme les prototypes.
 	model.rotation.y = -0.4
 	viewport.add_child(model)

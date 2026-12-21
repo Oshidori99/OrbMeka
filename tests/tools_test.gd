@@ -57,12 +57,25 @@ func _run() -> void:
 		world.inventory.put("bar", index, {})
 	world.inventory.select(0)
 	check(world.tool_speed("bois") == 1.0 and is_equal_approx(world.max_chop_thickness(), 0.4), "bare hands: normal speed, 40 cm at most")
+	# 0.0.9.30 (#390) : gros bois cassé à mains nues : un peu mal (1 à 3 points avant la difficulté), rien sous 15 cm.
+	var life: int = world.health.value
+	check(world.hand_pain(0.10) == 0 and world.health.value == life, "#390: a thin branch by hand does not hurt")
+	var small_pain: int = world.hand_pain(0.16)
+	var big_pain: int = world.hand_pain(0.40)
+	check(small_pain >= 1 and big_pain >= small_pain and big_pain <= 6 and world.health.value == life - small_pain - big_pain, "#390: big wood by hand hurts a little (%d, %d)" % [small_pain, big_pain])
+	check(world.death_message("mains") != "", "#390: its line under « À bout de forces… »")
+	world.health.reset()
+	# 0.0.9.30 (#390) : une petite branche se pose à côté du joueur (au moins 0,9 m de lui), jamais sur lui.
+	var aside: Vector3 = world.branch_aside(Vector3(0, 0, 0), Vector3.RIGHT, 1.0, Vector3(0.2, 1.7, 0.1))
+	check(aside.y == 0.0 and absf(aside.x) < 0.001 and is_equal_approx(aside.length(), world.BRANCH_ASIDE_GAP - 0.1), "#390: a small branch lands beside the player (%s)" % aside)
+	check(world.branch_aside(Vector3(0, 0, 3), Vector3.RIGHT, 1.0, Vector3.ZERO) == Vector3.ZERO, "#390: already beside: it falls where it is")
 	var axe: Dictionary = best.duplicate()
 	axe.erase("objet")
 	axe.usure = 3
 	world.inventory.put("bar", 0, {})
 	world.inventory.put("bar", 0, {"objet": "hache_pierre", "pile": [axe.duplicate()]})
 	check(world.tool_speed("bois") > 3.0 and is_equal_approx(world.max_chop_thickness(), 0.8), "an axe in hand: wood 3 times faster, trunks up to 80 cm (0.0.8.47)")
+	check(world.hand_pain(0.40) == 0, "#390: with an axe, big wood does not hurt the hands")
 	check(is_equal_approx(world.big_wood_factor(0.3), 1.0) and is_equal_approx(world.big_wood_factor(0.8), 2.0), "beyond 40 cm the time grows faster (80 cm: twice)")
 	axe.usure = 100
 	world.inventory.put("bar", 0, {})
