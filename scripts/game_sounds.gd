@@ -98,6 +98,8 @@ const MADE := {
 	"fendre": {"s": 0.3, "montee": 0.002, "chute": 14.0, "grave": 500.0, "aigu": 4500.0, "choc": [140.0, 0.6], "grains": 14, "force": 0.65},
 	"ecorcer": {"s": 0.35, "montee": 0.06, "chute": 8.0, "grave": 900.0, "aigu": 5500.0, "grains": 10, "force": 0.4},
 	"casser_coque": {"s": 0.12, "montee": 0.001, "chute": 40.0, "grave": 900.0, "aigu": 5500.0, "choc": [300.0, 0.5], "grains": 5, "force": 0.55},
+	# 0.0.9.26 (#382) : une fine ficelle qu'on noue (enregistrée : ficelle_1 à 3 ; ceci en secours).
+	"ficelle": {"s": 0.18, "montee": 0.02, "chute": 16.0, "grave": 1800.0, "aigu": 6500.0, "grains": 10, "force": 0.25},
 	"serrer_lien": {"s": 0.2, "montee": 0.03, "chute": 14.0, "grave": 700.0, "aigu": 3500.0, "glisse": [300.0, 420.0, 0.15], "force": 0.35},
 	"tresser": {"s": 0.25, "montee": 0.04, "chute": 12.0, "grave": 1200.0, "aigu": 5000.0, "grains": 6, "force": 0.3},
 	"assembler": {"s": 0.12, "montee": 0.001, "chute": 34.0, "grave": 500.0, "aigu": 4000.0, "choc": [220.0, 0.4], "note": [700.0, 0.2], "force": 0.5},
@@ -146,7 +148,8 @@ const MADE := {
 # par seconde (feu) ou clapotis par seconde (eau), force.
 # 0.0.9.7 : chants entiers (quelques secondes), plus longs que les autres clips.
 # 0.0.9.8 : le grognement de Brioche (1,5 à 2,2 s).
-const LONG_CALLS := ["oiseau_chant", "chouette", "rossignol", "brioche_feule"]
+# 0.0.9.26 (#376) : la rafale de tambour du pic (1,3 à 2,1 s) et son cri entier (1,75 s).
+const LONG_CALLS := ["oiseau_chant", "chouette", "rossignol", "brioche_feule", "pic_tambour", "pic_cri"]
 
 const MADE_LOOPS := {
 	"feu_boucle": {"s": 5.0, "grave": 60.0, "aigu": 700.0, "houle": [7, 0.35], "petille": 9.0, "force": 0.55},

@@ -274,7 +274,14 @@ En attendant, le jeu joue un son proche (world.gd SOUND_FALLBACKS) : les miaous 
 Brioche céleste (celeste_couronne, celeste_baton, celeste_aura, celeste_eclair, celeste_depart) : sons fabriqués par le
 jeu (scripts/game_sounds.gd), aucun fichier.
 
-SONS ATTENDUS (0.0.9.11, #189 pics et écureuils) — pas encore de fichier
-En attendant, le jeu les fabrique (scripts/game_sounds.gd) :
-  pic_tambour_1 à 3         pic qui tambourine sur un tronc (rafale rapide de coups secs)
-  pic_cri_1 à 3             petit cri de pic, aigu et bref
+PIC ET FICELLE — origine et licences (0.0.9.26, #376 et #382)
+CC0 1.0 (domaine public, https://creativecommons.org/publicdomain/zero/1.0/), licence lue sur la page de chaque son le
+21.12.2026 (Freesound : « Creative Commons 0 ») ; sons téléchargés par l'utilisateur. Modifications : passages choisis,
+oiseaux du fond et grondement retirés (tambour), mono, 32 kHz, fondus, volume, OGG Vorbis ; tools/sons/decouper_sons.py,
+lot « pic_ficelle ». Aucun de ces sons ne vient d'un autre jeu.
+
+Freesound (https://freesound.org), extraits de :
+  pic_tambour_1 et 2   « Woodpecker drumming in morning March 6 2026 » de kvgarlic (n° 847353)   https://freesound.org/people/kvgarlic/sounds/847353/
+  pic_tambour_3        « Woodpecker drumming in a pine forest » de zachrau (n° 867542)           https://freesound.org/people/zachrau/sounds/867542/
+  pic_cri_1 à 3        « Woodpeckers - Pileated Woodpecker, Medium to Distant Perspective » de TheKingOfGeeks360 (n° 855982)   https://freesound.org/people/thekingofgeeks360/sounds/855982/
+  ficelle_1 à 3        « knot-tieing.aif » de toefur (n° 288932, une ficelle qu'on noue)           https://freesound.org/people/toefur/sounds/288932/

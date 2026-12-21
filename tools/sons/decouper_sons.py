@@ -332,6 +332,34 @@ part("brioche_feule", 1, "bsb_1887/1887.ogg", 0.2, 2.2, 0.2, 0.3)
 part("brioche_feule", 2, "bsb_1887/1887.ogg", 2.9, 1.5, 0.2, 0.3)
 save("brioche_feule", 3, trim(load("bsb_1885/1885.ogg"), 1.8), 0.2, 0.15)
 
+# --- 0.0.9.26 (#376, #382, demandes de l'utilisateur) : enregistrements Freesound (CC0, téléchargés par l'utilisateur,
+# chacun dans fs_<numéro>/<numéro>.<ext>) : le pic qui tambourine (n° 847353 de kvgarlic, n° 867542 de zachrau), son cri
+# (grand pic, n° 855982 de TheKingOfGeeks360), une fine ficelle qu'on noue (n° 288932 de toefur). Les oiseaux du fond
+# (aigus) et le grondement (graves) des prises du tambour sont retirés. ---
+SECTION = "pic_ficelle"
+
+
+def band(clip, low, high):
+    from scipy.signal import butter, sosfiltfilt
+    return sosfiltfilt(butter(4, [low, high], btype="band", fs=RATE, output="sos"), clip)
+
+
+def drum(index, path, start, seconds, target=0.12):
+    """Une rafale de tambour choisie à la main, sans les oiseaux du fond."""
+    if skipped():
+        return
+    mono = load(path)
+    save("pic_tambour", index, band(mono[int(RATE * start):int(RATE * (start + seconds))], 150.0, 5000.0), target, 0.25)
+
+
+drum(1, "fs_847353/847353.wav", 33.1, 1.6)
+drum(2, "fs_847353/847353.wav", 263.3, 2.1)
+drum(3, "fs_867542/867542.wav", 1.42, 1.3)
+part("pic_cri", 1, "fs_855982/855982.wav", 0.6, 1.75, 0.1, 0.25)
+part("pic_cri", 2, "fs_855982/855982.wav", 0.6, 0.85, 0.1, 0.12)
+part("pic_cri", 3, "fs_855982/855982.wav", 1.45, 0.9, 0.1, 0.15)
+cut("ficelle", "fs_288932/288932.aiff", 3, 0.12, 0.8, 2.0, 0.14, 0.12, low_part=0.02)
+
 total = 0
 last = ""
 for name, index, seconds, size in made:
