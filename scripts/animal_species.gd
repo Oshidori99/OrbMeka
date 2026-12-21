@@ -91,9 +91,13 @@ static func sleeps_now(info: Dictionary, night: bool) -> bool:
 #   un nid de feuilles et de brindilles dans un arbre (NEST_DAYS jours), ou s'installe dans une loge de pic finie toute
 #   proche ; caches : cache des noisettes dans le sol (une cachette par jour de jeu), et dans le tronc s'il vit dans une
 #   loge (animals.gd, « Travaux des animaux »).
+#   0.0.9.28 (#378, choix de l'utilisateur : 2 à 3 fois plus d'animaux, seulement dans les nouveaux mondes) :
+#   denser_from  : à partir de cette version d'apparition, DENSER fois plus de familles (surface par famille ÷ DENSER,
+#                  bornes par monde × DENSER, une forêt sur deux × DENSER pour les lisières, un lac sur lake_share ÷ DENSER)
+#                  et l'écart entre deux familles ÷ DENSER_SPACING ; groupes inchangés (version légère). Voir density_info().
 const SPECIES := {
 	"ecureuil": {
-		"name": "Écureuil", "young_name": "Jeune écureuil", "kind": CELESTIAL, "version": 2,
+		"name": "Écureuil", "young_name": "Jeune écureuil", "kind": CELESTIAL, "version": 3, "denser_from": 3,
 		"likes": ["noisette", "noisette_decortiquee"], "trust": 0.15, "shy": 0.1,
 		"portrait": "res://assets/ui/animaux/ecureuil.png",
 		"height": 0.35, "young_size": [0.6, 0.72], "adult_size": [0.94, 1.06],
@@ -113,7 +117,7 @@ const SPECIES := {
 	# chaque couple creuse sa loge dans le plus gros arbre de son territoire (trois jours de jeu) et y dort la nuit. Trop
 	# haut pour une caresse ; une petite tape : il s'envole plus loin. Modèle : sources_blender/animaux/pic.py.
 	"pic": {
-		"name": "Pic", "young_name": "Jeune pic", "kind": CELESTIAL, "version": 1,
+		"name": "Pic", "young_name": "Jeune pic", "kind": CELESTIAL, "version": 2, "denser_from": 2,
 		"likes": [], "trust": 0.3, "shy": 0.0,
 		"portrait": "res://assets/ui/animaux/pic.png",
 		"height": 0.23, "young_size": [0.85, 0.9], "adult_size": [0.95, 1.05],
@@ -129,7 +133,7 @@ const SPECIES := {
 	# (quelques-uns restent éveillés, plus calmes) ; il aime les pommes. Frappé, il se défend (une ou deux morsures, puis
 	# il s'éloigne) ; coincé tout près, il mord une fois ; il ne meurt jamais : à bout de forces, il s'enfuit au terrier.
 	"renard": {
-		"name": "Renard", "young_name": "Renardeau", "kind": NEUTRAL, "version": 1,
+		"name": "Renard", "young_name": "Renardeau", "kind": NEUTRAL, "version": 2, "denser_from": 2,
 		"likes": ["pomme"], "trust": 0.05, "shy": 0.08,
 		"portrait": "res://assets/ui/animaux/renard.png",
 		# 0.0.9.13 (demande de l'utilisateur : un peu trop petit) : 0,42 → 0,55 m (dessin seulement, même tirage).
@@ -171,7 +175,7 @@ const SPECIES := {
 	#   distance où il abandonne ; bite : dégâts (nombre, ou [plus petit, plus grand]) ; hit_radius : boule visée ;
 	#   meat : objet laissé à sa mort ; swims : vit dans l'eau (piranha) ; free : hors de la limite des animaux animés.
 	"rat_demon": {
-		"name": "Rat démon", "young_name": "Jeune rat démon", "kind": HOSTILE, "version": 1,
+		"name": "Rat démon", "young_name": "Jeune rat démon", "kind": HOSTILE, "version": 2, "denser_from": 2,
 		"likes": [], "trust": 0.0, "shy": 0.0,
 		"portrait": "res://assets/ui/animaux/rat_demon.png",
 		"height": 0.35, "young_size": [0.74, 0.86], "adult_size": [0.92, 1.08],
@@ -193,7 +197,7 @@ const SPECIES := {
 	# il mord le joueur qui nage dans son lac : 2 dégâts par seconde, 3 au plus en même temps ; 10 vies ; battu, son filet
 	# remonte et flotte. Dessinés en série, nage faite par la carte graphique (animal_view.gd) : hors de la limite des 16.
 	"piranha": {
-		"name": "Piranha", "young_name": "Jeune piranha", "kind": HOSTILE, "version": 1,
+		"name": "Piranha", "young_name": "Jeune piranha", "kind": HOSTILE, "version": 2, "denser_from": 2,
 		"likes": [], "trust": 0.0, "shy": 0.0,
 		"portrait": "res://assets/ui/animaux/piranha.png",
 		"height": 0.13, "length": 0.32, "young_size": [0.72, 0.86], "adult_size": [0.92, 1.1],
@@ -318,12 +322,31 @@ static func home_ok(terrain: SmoothTerrain, at: Vector2, info: Dictionary) -> bo
 			free += 1
 	return free >= 3
 
+# 0.0.9.28 (#378) : 2,5 fois plus de familles à partir de « denser_from » (entre les 2 à 3 fois voulus), écart ÷ 1,6.
+const DENSER := 2.5
+const DENSER_SPACING := 1.6
+
+# Réglages d'une espèce pour sa version d'apparition : ceux de SPECIES, plus denses dès « denser_from ».
+static func density_info(species: String, version: int) -> Dictionary:
+	var info: Dictionary = SPECIES[species]
+	if version < int(info.get("denser_from", 1 << 30)):
+		return info
+	var dense := info.duplicate()
+	if float(info.family_area) > 0.0:
+		dense.family_area = float(info.family_area) / DENSER
+	dense.lowest = roundi(int(info.lowest) * DENSER)
+	dense.highest = roundi(int(info.highest) * DENSER)
+	dense.spacing = float(info.spacing) / DENSER_SPACING
+	dense.edge_share = 0.5 * DENSER
+	dense.lake_share = maxi(roundi(int(info.get("lake_share", 4)) / DENSER), 1)
+	return dense
+
 # Familles d'une espèce dans ce monde : [{"id", "species", "home" (Vector2), "radius", "seed", "count"}], dans un ordre
 # fixe (id = rang). world_seed : la graine du monde ; version : la version d'apparition de l'espèce dans ce monde.
 static func families(terrain: SmoothTerrain, world_seed: int, species: String, version: int) -> Array:
 	if not SPECIES.has(species) or terrain == null or terrain.generation_options.is_empty():
 		return []
-	var info: Dictionary = SPECIES[species]
+	var info: Dictionary = density_info(species, version)
 	var homes: Array = []
 	# 0.0.9.5 : l'habitat d'une ancienne version d'apparition (« habitat_1 » : celui de la version 1) reste le sien.
 	match str(info.get("habitat_%d" % version, info.habitat)):
@@ -448,7 +471,7 @@ static func _edge_homes(terrain: SmoothTerrain, world_seed: int, species: String
 	if woods.is_empty():
 		return []
 	var share := _world_share(terrain)
-	var wanted := clampi(roundi(woods.size() * 0.5), maxi(roundi(int(info.lowest) * share), 1), maxi(roundi(int(info.highest) * share), 1))
+	var wanted := clampi(roundi(woods.size() * float(info.get("edge_share", 0.5))), maxi(roundi(int(info.lowest) * share), 1), maxi(roundi(int(info.highest) * share), 1))
 	var order: Array = []
 	for forest: Dictionary in woods:
 		order.append([hash([world_seed, "lisiere", species, version, int(forest.index)]), int(forest.index)])
