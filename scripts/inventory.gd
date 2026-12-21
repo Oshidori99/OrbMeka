@@ -172,6 +172,8 @@ const ITEMS := {
 	"animal_brioche": {"nom": "Œuf de Nekoshi", "forme": "animal", "espece": "brioche", "poids": 1000.0, "couleur": Color("#f2efe9")},
 	# 0.0.9.11 (#189) : le pic (posé au sol, il s'envole sur un arbre proche).
 	"animal_pic": {"nom": "Œuf de pic", "forme": "animal", "espece": "pic", "poids": 1000.0, "couleur": Color("#d8262a")},
+	# 0.0.9.29 (#377) : le détecteur d'animaux (scripts/animal_detector.gd), un orbe ambre, au bout de l'onglet Animaux du Créatif.
+	"detecteur_animaux": {"nom": "Détecteur d'animaux", "forme": "orbe", "poids": 200.0, "couleur": Color("#f2a93b")},
 	"viande_rat_demon": {"nom": "Viande de rat démon", "forme": "viande", "poids": 220.0, "couleur": Color("#a8455c")},
 	"viande_rat_demon_cuite": {"nom": "Viande de rat démon cuite", "forme": "viande", "poids": 170.0, "couleur": Color("#7a4225")},
 	"filet_piranha": {"nom": "Filet de piranha", "forme": "viande", "poids": 110.0, "couleur": Color("#eda58a")},
@@ -2043,6 +2045,10 @@ static func detail_lines(value: Dictionary) -> Array:
 	# 0.0.9.10 (#329) : la pelote : à quoi elle sert.
 	elif id == "pelote":
 		lines.append("En main, agitez-la devant Nekoshi : il joue")
+	# 0.0.9.29 (#377) : le détecteur d'animaux : à quoi il sert.
+	elif id == "detecteur_animaux":
+		lines.append("En main : la boussole vers l'animal le plus proche")
+		lines.append("Clic droit : un autre animal, un peu plus loin")
 	# 0.0.8.5 (#211) : tête taillée : sa taille (petite, moyenne, grande : moins bonne à meilleure).
 	elif ITEMS.get(id, {}).get("forme", "") == "tete" and value.has("taille"):
 		lines.append("Taille : %s" % HEAD_SIZE_NAMES.get(int(value.taille), "moyenne"))

@@ -12,6 +12,7 @@ const Inventory = preload("res://scripts/inventory.gd")
 const Rocks = preload("res://scripts/rocks.gd")
 const Trees = preload("res://scripts/trees.gd")
 const ReturnOrb = preload("res://scripts/return_orb.gd")
+const AnimalDetector = preload("res://scripts/animal_detector.gd")
 const Fibers = preload("res://scripts/fibers.gd")
 const Plants = preload("res://scripts/plants.gd")
 const StoneHeads = preload("res://scripts/stone_heads.gd")
@@ -438,7 +439,7 @@ func _mesh(value: Dictionary) -> Mesh:
 	if _kind(value) == "feu":
 		return Fire.campfire_mesh(Fire.is_lit(value))
 	if _kind(value) == "orbe":
-		return ReturnOrb.mesh()
+		return AnimalDetector.mesh() if AnimalDetector.is_detector(value) else ReturnOrb.mesh()
 	if _kind(value) == "pelote":
 		return load("res://scripts/pelote.gd").ground_mesh()
 	# 0.0.8.21 (#207) : sac en filet posé à plat (modèle fait dans Blender).
