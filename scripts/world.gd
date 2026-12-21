@@ -7645,7 +7645,7 @@ const DEATH_MESSAGES := {
 	"rat_demon": "Les rats démons étaient trop nombreux.",
 	"piranha": "Les piranhas de ce lac ont eu raison de vous.",
 	# 0.0.9.10 (#60) : on ne tape pas les célestes.
-	"brioche_celeste": "L'éclair de Brioche céleste : on ne tape pas les célestes.",
+	"brioche_celeste": "L'éclair de Nekoshi céleste : on ne tape pas les célestes.",
 }
 
 static func death_message(cause: String) -> String:
@@ -9277,7 +9277,7 @@ func hit_animal(animal, family, damage: int, from: Vector3) -> String:
 		return result
 	# 0.0.9.8 (#60) : Brioche n'est jamais blessé (son cri vient du signal « voiced »).
 	if result == "sursaut" or result == "feule":
-		show_choice("Brioche sursaute !" if result == "sursaut" else "Brioche feule : laissez-le tranquille !")
+		show_choice("Nekoshi sursaute !" if result == "sursaut" else "Nekoshi feule : laissez-le tranquille !")
 		celestial_tap()
 		return result
 	var at: Vector3 = animal.position + Vector3.UP * float(family.info.height) * 0.5
@@ -9546,7 +9546,7 @@ func animal_brush_break() -> bool:
 	# 0.0.9.8 (#60) : le Brioche du monde ne s'en va pas.
 	if Animals.from_seed(seen.family):
 		play_ui("refus")
-		show_choice("Brioche est chez lui : il reste.")
+		show_choice("Nekoshi est chez lui : il reste.")
 		return true
 	var at: Vector3 = seen.animal.position
 	animals.remove_animal(seen.animal, seen.family)
@@ -9603,10 +9603,10 @@ func feed_aimed_animal() -> bool:
 	if held == "pelote":
 		var player_cat := seen if not seen.is_empty() and bool(seen.family.info.get("purrs", false)) else pelote_animal_near()
 		if player_cat.is_empty():
-			show_choice("Agitez la pelote devant Brioche (J : la poser par terre).")
+			show_choice("Agitez la pelote devant Nekoshi (J : la poser par terre).")
 			play_ui("refus")
 		elif not animals.play(player_cat.animal, player_cat.family, player_cat.animal.position + Vector3.UP * 0.2):
-			show_choice("Brioche n'a pas envie de jouer pour l'instant.")
+			show_choice("Nekoshi n'a pas envie de jouer pour l'instant.")
 		return true
 	# 0.0.9.23 (#381, demande de l'utilisateur) : il mange encore ce qu'on vient de lui donner : rien de plus pour l'instant
 	# (et ce qu'on tient n'est pas posé non plus).
@@ -9734,7 +9734,7 @@ func summon_celeste() -> void:
 	celeste_node.struck.connect(_on_celeste_struck)
 	if animals != null:
 		animals.brioche_leaves(BriocheCeleste.END + CELESTE_AWAY, CELESTE_TRUST_LOST)
-	show_choice("Brioche céleste !")
+	show_choice("Nekoshi céleste !")
 
 func _on_celeste_struck() -> void:
 	var now := game_minutes()
@@ -9744,16 +9744,16 @@ func _on_celeste_struck() -> void:
 	celeste_bolts += 1
 	inventory_unsaved = true
 	if not survival():
-		show_choice("L'éclair de Brioche céleste : on ne tape pas les célestes (rien en Créatif).")
+		show_choice("L'éclair de Nekoshi céleste : on ne tape pas les célestes (rien en Créatif).")
 		return
 	# 0.0.9.12 (#333) : Facile 50, Moyen 70 (CELESTE_DAMAGE), puis la mort ; Difficile : la mort tout de suite ; Paix : à côté.
 	if difficulty == "paix" or difficulty == "celeste":
-		show_choice("L'éclair de Brioche céleste tombe à côté de vous : c'est la paix, mais ne tapez plus les célestes !")
+		show_choice("L'éclair de Nekoshi céleste tombe à côté de vous : c'est la paix, mais ne tapez plus les célestes !")
 		return
 	var first := int(DIFFICULTY_BOLT.get(difficulty, 0)) if difficulty != "moyen" else CELESTE_DAMAGE
 	hurt(first if celeste_bolts == 1 and first > 0 else Health.MAX * 2, "brioche_celeste", Vector3.ZERO, true)
 	if not death_open:
-		show_choice("L'éclair de Brioche céleste ! La prochaine fois, il sera fatal.")
+		show_choice("L'éclair de Nekoshi céleste ! La prochaine fois, il sera fatal.")
 
 # Cadeau de Brioche : une caresse, s'il a très confiance (GIFT_TRUST), une fois par journée de jeu : on choisit une sorte
 # d'objet (gift_ui.gd), on en reçoit jusqu'à GIFT_MAX (ce qui tient dans l'inventaire, GIFT_GROUND de plus au sol au
@@ -9838,7 +9838,7 @@ func receive_gift(id: String, amount: int = GIFT_MAX) -> int:
 	inventory.changed.emit()
 	if is_instance_valid(player):
 		_glimmers(player.global_position + Vector3.UP * 1.0, Color(1.0, 0.82, 0.38), 0.8)
-	show_choice("Cadeau de Brioche : %d × %s%s" % [added + dropped, Inventory.item_name(model), " (%d au sol)" % dropped if dropped > 0 else ""])
+	show_choice("Cadeau de Nekoshi : %d × %s%s" % [added + dropped, Inventory.item_name(model), " (%d au sol)" % dropped if dropped > 0 else ""])
 	return added + dropped
 
 # Sauvegarde (joueur.json « brioche ») : tapes, éclairs, dernier cadeau (minutes de jeu).

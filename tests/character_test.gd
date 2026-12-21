@@ -60,7 +60,7 @@ func _run() -> void:
 	expected.append_array(["cat", "brioche", "squirrel", "fox", "turtle", "rabbit"])
 	check(app.settings_sections.character.visible and cards.keys() == expected and app.character_previews.size() == 24, "24 cards: three skins, then the animals")
 	var humans := ["Garçon 9 ans", "Fille 9 ans", "Garçon 14 ans", "Fille 14 ans", "Homme", "Femme"]
-	check(cards.values().map(func(button): return button.text) == humans + humans + humans + ["Chat", "Brioche", "Écureuil", "Renard", "Tortue", "Lapin bleu"], "character names")
+	check(cards.values().map(func(button): return button.text) == humans + humans + humans + ["Chat", "Nekoshi", "Écureuil", "Renard", "Tortue", "Lapin bleu"], "character names")
 	var row_y := func(card_id: String) -> float: return cards[card_id].get_global_rect().position.y
 	check(row_y.call("boy9:light") < row_y.call("boy9:brown") and row_y.call("boy9:brown") < row_y.call("woman:dark") and row_y.call("woman:dark") < row_y.call("cat") and is_equal_approx(row_y.call("cat"), row_y.call("rabbit")), "light skin on top, brown in the middle, dark below, animals at the bottom")
 	check(app.character_previews["girl9:dark"].skin == "dark" and app.character_previews["girl9:light"].skin == "light", "previews drawn with their skin")

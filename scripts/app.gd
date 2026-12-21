@@ -931,7 +931,7 @@ const DIFFICULTY_TIPS := {"celeste": "Personne ne vous attaque ; un coup sur un 
 	"paix": "Personne ne vous attaque (vous pouvez toujours attaquer).",
 	"facile": "Dégâts reçus ×0,5 ; 2 animaux mordent en même temps au plus.",
 	"moyen": "Dégâts reçus ×1 ; 3 animaux mordent en même temps au plus.",
-	"difficile": "Dégâts reçus ×1,5 ; 4 animaux mordent en même temps au plus ; l'éclair de Brioche céleste est fatal."}
+	"difficile": "Dégâts reçus ×1,5 ; 4 animaux mordent en même temps au plus ; l'éclair de Nekoshi céleste est fatal."}
 var create_difficulty := "moyen"
 var create_difficulty_buttons: Dictionary = {}
 

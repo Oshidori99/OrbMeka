@@ -56,12 +56,14 @@ Suivi du travail : GitHub Project https://github.com/users/Oshidori99/projects/1
 
 ## Règles de l'utilisateur pour le jeu
 - Animaux en trois familles (choix de l'utilisateur, 11 et 12.12) : **célestes** (très mignons) : impossible de les attaquer
-  (qui essaie voit Brioche céleste apparaître, avec couronne, bâton et éclair, #60) ; **neutres** : on peut les attaquer,
+  (qui essaie voit Nekoshi céleste apparaître, avec couronne, bâton et éclair, #60) ; **neutres** : on peut les attaquer,
   ils ripostent, mais n'attaquent jamais si on ne les attaque pas ; **hostiles** : ils attaquent, on peut les attaquer et
   ils peuvent mourir, mais rien de gore et ils ne font pas trop peur. Les Meka (robots) ne sont ni forcément méchants, ni forcément gentils.
 - Qui mange qui (choix de l'utilisateur, 12.12) : **aucun animal ne mange jamais un céleste** ; les neutres peuvent manger
   d'autres neutres (rare). Un animal qu'on peut attaquer ne doit pas être trop mignon (le renard neutre : modèle du monde
   un peu moins mignon que le personnage, 12.12).
+- Le chat céleste s'appelle **Nekoshi** (depuis 0.0.9.27, plus jamais « Brioche » à l'écran ; nom interne `brioche` gardé).
+  Les animaux de l'onglet Animaux du Créatif s'appellent **« œufs »** (dessin rond gardé ; dorés pour les célestes).
 - Tout doit rester original : mécaniques, interface et noms propres à OrbMeka.
 - Qualité d'abord : sur PC, 5 à 5,5 Go de mémoire au plus (environ 3 Go aujourd'hui, acceptable) ; enlever seulement le gaspillage. Sur le Web, réglages plus légers.
 
@@ -175,9 +177,9 @@ L'utilisateur peut lancer Claude Code dans le cloud depuis son téléphone, sur 
   images gelées et les shaders préparés, « gel_N ») et tableau docs/idees/optimisation.md (idées restantes et non
   retenues comprises ; S9 en 0.1.5).
 - **0.0.9 — Animaux** : 0.0.9.22 publiée (13.12). **Restent dans cette série** (choix de l'utilisateur, 17.12, nouveau
-  chat) : #364 (caresses animées, effort extra ou max) et #367 (mieux voir Brioche de près), #371 (écureuils : entrer dans le trou, y porter les noisettes, y dormir) ; l'utilisateur teste le
+  chat) : #364 (caresses animées, effort extra ou max) et #367 (mieux voir Nekoshi de près), #371 (écureuils : entrer dans le trou, y porter les noisettes, y dormir) ; l'utilisateur teste le
   jeu avant. Plus tard : #366 (barre « Amour » et petits), #368 (vraie couronne en or :
-  **rappeler à l'utilisateur de régler Opus max** ; mère de Brioche « Mère Neko-chan », déesse, qui se passe la couronne
+  **rappeler à l'utilisateur de régler Opus max** ; mère de Nekoshi « Mère Neko-chan », déesse, qui se passe la couronne
   avec lui ; pas de 0.0.9.22 pour elle, choix de l'utilisateur le 13.12 : plus tard), #336
   (détecteur gratuit les premiers jours), #359 (terrain). Milestone 0.1.4 au-delà de 12 issues (14) : à couper.
 - **0.1.1 — Paramètres 3** : plan validé dans docs/idees/0.1.1-aide-et-info.md, issues #285 à #289 ; ne pas coder avant « vas-y ».

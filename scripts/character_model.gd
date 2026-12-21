@@ -32,6 +32,8 @@ static func _blender_model(id: String, skin: String, first_person: bool = false)
 		packed = CharacterPreview.model_scene(id) if CharacterPreview.MODELS.has(id) else load(MODELS[id])
 	var scene: Node3D = packed.instantiate()
 	model.add_child(scene)
+	if id == "squirrel":
+		CharacterPreview.fix_acorn(scene)
 	if not CharacterPreview.is_human(id):
 		model.scale = Vector3.ONE * CAT_SCALE
 	var skin_material := _material(CharacterPreview.tone_color(skin), 0.6)

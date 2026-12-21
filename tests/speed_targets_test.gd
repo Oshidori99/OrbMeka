@@ -101,6 +101,10 @@ func _run() -> void:
 	check(player.speed_scale == 1.5 and player.walk_scale == 1.0, "↑ alone: all movement, also limited to 150 %")
 	player.update_speed(DELTA, true, true, false, false, {"walk": -1.0})
 	check(player.speed_scale == 1.5 and player.walk_scale < 1.0, "↑ with W held: the arrow alone does not count")
+	# 0.0.9.27 (#384) : « Tout plus vite » × « Marche / Course plus vite » : 150 % au plus ensemble (avant : 225 %).
+	hold(player, 600, {"walk": 1.0, "run": 1.0})
+	check(player.speed_scale * player.walk_scale <= 1.5001 and player.speed_scale * player.run_scale <= 1.5001, "#384: all movement × walk or run: 150 %% at most together (%.2f, %.2f)" % [player.speed_scale * player.walk_scale, player.speed_scale * player.run_scale])
+	player.update_speed(DELTA, true, false, false, true)
 	# Mode développeur : limites des Attributs, casse et pose réglables.
 	world.developer_mode = true
 	player.apply_settings(Settings.default_values())
@@ -117,6 +121,14 @@ func _run() -> void:
 	world.developer_mode = false
 	player.apply_settings(Settings.default_values())
 	check(player.walk_scale == 1.5, "limits applied again in a default world")
+	# 0.0.9.27 (#384) : mode développeur quitté en jeu : la prochaine image ramène tout dans 75 à 150 %.
+	world.developer_mode = true
+	hold(player, 600, {"walk": 1.0, "break": 1.0})
+	player.update_speed(DELTA * 600, true, true, false)
+	world.developer_mode = false
+	player.update_speed(DELTA, true, false, false)
+	check(player.speed_scale == 1.5 and player.speed_scale * player.walk_scale <= 1.5001 and player.break_scale == 1.5, "#384: developer mode left: back within the limits at once (%.2f × %.2f, break %.2f)" % [player.speed_scale, player.walk_scale, player.break_scale])
+	player.update_speed(DELTA, true, false, false, true)
 	# Un clic avec ↑ ou ⌫ ne casse ni ne pose.
 	Input.parse_input_event(key(KEY_UP, true))
 	Input.flush_buffered_events()

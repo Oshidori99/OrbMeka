@@ -219,7 +219,7 @@ const SPECIES := {
 	#   pet : se laisse caresser ; hidden : pièces du modèle pas dessinées (sa couronne ; 0.0.9.10 : et son bâton céleste) ;
 	#   caresses : nombre de variantes de « caresse » (0.0.9.10) ; purrs : ronronne quand on le caresse.
 	"brioche": {
-		"name": "Brioche", "young_name": "Brioche", "kind": CELESTIAL, "version": 1,
+		"name": "Nekoshi", "young_name": "Nekoshi", "kind": CELESTIAL, "version": 1,
 		"likes": ["ronronnelle"], "trust": 0.2, "shy": 0.0,
 		"portrait": "res://assets/ui/animaux/brioche.png",
 		"height": 0.42, "young_size": [1.0, 1.0], "adult_size": [1.0, 1.0],

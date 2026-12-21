@@ -51,6 +51,12 @@ FOND_BAS = (0.13, 0.33, 0.36)
 LUEUR = (0.36, 0.85, 0.8)
 ANNEAU_COULEUR = (0.3, 0.86, 0.8)
 ANNEAU_BORD = (0.05, 0.16, 0.18)
+# 0.0.9.27 (choix de l'utilisateur, 21.12) : les « œufs » des animaux célestes sont un peu dorés : anneau doré, lueur
+# dorée derrière l'animal (même fond, même reflet). Les espèces célestes de animal_species.gd.
+CELESTES = {"ecureuil", "pic", "brioche"}
+ANNEAU_DORE = (0.96, 0.76, 0.3)
+ANNEAU_DORE_BORD = (0.24, 0.15, 0.04)
+LUEUR_DOREE = (0.98, 0.8, 0.42)
 
 # Lumières : [nom, force, flou (degrés), couleur, sens où va la lumière (repère de la caméra : x droite, y haut, z vers
 # l'arrière)].
@@ -160,8 +166,9 @@ def camera_et_lumieres(scene, low, high, spec):
         objet.rotation_euler = va.to_track_quat("-Z", "Y").to_euler()
 
 
-def cadre(animal):
+def cadre(animal, celeste=False):
     """animal : image RGBA (couleurs d'écran, 0 à 1), RENDER × RENDER, rangées du bas vers le haut (Blender)."""
+    anneau_couleur, anneau_bord, lueur_couleur = (ANNEAU_DORE, ANNEAU_DORE_BORD, LUEUR_DOREE) if celeste else (ANNEAU_COULEUR, ANNEAU_BORD, LUEUR)
     n = RENDER
     ys, xs = np.mgrid[0:n, 0:n].astype(np.float32)
     # Repère : centre 0, rayon de l'image 1, y vers le haut (rangées de Blender : du bas vers le haut).
@@ -174,7 +181,7 @@ def cadre(animal):
     t = np.clip((1.0 - v) / 2.0, 0.0, 1.0)[..., None]
     fond = np.array(FOND_HAUT) * (1.0 - t) + np.array(FOND_BAS) * t
     lueur = np.exp(-((u / 0.55) ** 2 + ((v + 0.25) / 0.45) ** 2))[..., None]
-    fond = fond + np.array(LUEUR) * lueur * 0.28
+    fond = fond + np.array(lueur_couleur) * lueur * (0.36 if celeste else 0.28)
     # Bord intérieur un peu assombri (profondeur de l'orbe).
     fond = fond * (1.0 - 0.35 * np.clip((r - DISQUE * 0.7) / (DISQUE * 0.3), 0.0, 1.0) ** 2)[..., None]
     interieur = np.clip((DISQUE - r) / px + 0.5, 0.0, 1.0)
@@ -196,9 +203,9 @@ def cadre(animal):
     angle = np.arctan2(v, u)
     clair = 0.75 + 0.35 * np.cos(angle - math.radians(135.0))
     profil = 1.0 - np.abs(r - milieu) / (ANNEAU * 0.5)
-    couleur = np.array(ANNEAU_COULEUR)[None, None, :] * (clair * (0.55 + 0.45 * np.clip(profil, 0.0, 1.0)))[..., None]
+    couleur = np.array(anneau_couleur)[None, None, :] * (clair * (0.55 + 0.45 * np.clip(profil, 0.0, 1.0)))[..., None]
     bord = np.clip(1.0 - np.abs(np.abs(r - milieu) - ANNEAU * 0.5) / (px * 2.5), 0.0, 1.0)
-    couleur = couleur * (1.0 - bord[..., None]) + np.array(ANNEAU_BORD) * bord[..., None]
+    couleur = couleur * (1.0 - bord[..., None]) + np.array(anneau_bord) * bord[..., None]
     da = dans_anneau[..., None]
     out[..., :3] = couleur * da + out[..., :3] * (1.0 - da)
     out[..., 3] = np.maximum(out[..., 3], dans_anneau)
@@ -210,7 +217,7 @@ def cadre(animal):
     # Halo turquoise très léger juste à l'extérieur de l'anneau.
     halo = np.clip(1.0 - (r - (DISQUE + ANNEAU)) / 0.04, 0.0, 1.0) * (r > DISQUE + ANNEAU) * 0.35
     vide = out[..., 3] < 0.999
-    out[..., :3] = np.where(vide[..., None] & (halo[..., None] > out[..., 3:4]), np.array(ANNEAU_COULEUR), out[..., :3])
+    out[..., :3] = np.where(vide[..., None] & (halo[..., None] > out[..., 3:4]), np.array(anneau_couleur), out[..., :3])
     out[..., 3] = np.maximum(out[..., 3], halo)
     return out
 
@@ -314,6 +321,16 @@ def portrait(espece, spec):
             couleurs_des_sommets(objets)
         if spec.get("animation"):
             jouer(objets, spec["animation"])
+        # 0.0.9.27 (#389) : le gland de l'écureuil : fruit vert (plus turquoise), la cupule reste brune.
+        for o in objets:
+            for slot in getattr(o, "material_slots", []):
+                m = slot.material
+                if m and m.name.split(".")[0] == "Ec_Gland" and m.use_nodes:
+                    for node in m.node_tree.nodes:
+                        if node.type == "BSDF_PRINCIPLED":
+                            node.inputs["Base Color"].default_value = (0.17, 0.32, 0.05, 1.0)
+                            if "Emission Strength" in node.inputs:
+                                node.inputs["Emission Strength"].default_value = 0.0
     for o in list(objets):
         if o.name in spec.get("cacher", []):
             objets.remove(o)
@@ -328,7 +345,7 @@ def portrait(espece, spec):
     bpy.data.images.remove(rendu)
     os.remove(temp)
     # Image 8 bits relue telle quelle : déjà en couleurs d'écran (comme le PNG enregistré ensuite).
-    image = reduire(cadre(pixels), SIZE)
+    image = reduire(cadre(pixels, espece in CELESTES), SIZE)
     os.makedirs(OUT, exist_ok=True)
     chemin = os.path.join(OUT, espece + ".png")
     enregistrer(image, chemin)
