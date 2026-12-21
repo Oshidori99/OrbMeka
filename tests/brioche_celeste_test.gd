@@ -160,7 +160,7 @@ func _run() -> void:
 	check(w.health.value == Health.MAX - w.CELESTE_DAMAGE and w.last_hurt_cause == "brioche_celeste", "Survival: the first lightning of the day takes %d points" % w.CELESTE_DAMAGE)
 	w.health.value = Health.MAX
 	w._on_celeste_struck()
-	check(w.health.dead() and w.death_open and w.death_message("brioche_celeste").contains("Brioche céleste"), "the next one is fatal (a gentle death message)")
+	check(w.health.dead() and w.death_open and w.death_message("brioche_celeste").contains("Nekoshi céleste"), "the next one is fatal (a gentle death message)")
 	# Le lendemain : tout est oublié.
 	w.day_count += 2
 	check(w.game_minutes() - w.celeste_bolt_at > w.CELESTE_FORGET, "a game day later, the taps and the lightnings are forgotten")
@@ -240,7 +240,7 @@ func _run() -> void:
 	check(not manager.play(cat, family, cat.position), "no mood to play: he goes away")
 	check(Inventory.ITEMS.has("pelote") and Inventory.CATEGORIES.any(func(tab) -> bool: return tab.id == "equipment" and tab.objets.has("pelote")), "Créatif: the fibre ball in the Equipment tab")
 	check(ItemIcons.texture("pelote") != null and Carnet.NODES.any(func(node) -> bool: return node.id == "pelote" and node.parent == "brioche"), "its picture (Blender) and its case in the carnet, under Brioche")
-	check(Inventory.detail_lines(Inventory.catalog_item("pelote")).any(func(line) -> bool: return str(line).contains("Brioche")), "its details say what it is for")
+	check(Inventory.detail_lines(Inventory.catalog_item("pelote")).any(func(line) -> bool: return str(line).contains("Nekoshi")), "its details say what it is for")
 	check(Rules.group_of("pelote") == "assembler" and ObjectDetector.ROLES.pelote == ["baton_pelote", "boule_pelote", "fil_pelote"], "crafting: O + F → Assembler → Pelote de fibres (stick, 3 fibres, string)")
 	var stick := {"objet": "branche", "essence": 1, "epaisseur": 2.0, "fin": 1.8, "longueur": 0.6}
 	check(Rules.fits_more("baton_pelote", stick) and not Rules.fits_more("baton_pelote", {"objet": "branche", "epaisseur": 6.0, "fin": 5.0, "longueur": 0.6}) and Rules.fits_more("fil_pelote", {"objet": "ficelle_lin"}), "a thin stick and a string fit, a thick branch does not")

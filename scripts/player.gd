@@ -1269,6 +1269,9 @@ func update_run(active: bool, held: bool, just_pressed: bool, moving: bool, jump
 func update_speed(delta: float, active: bool, up: bool, down: bool, reset_all: bool = false, changes: Dictionary = {}, resets: Array = []) -> void:
 	if not active:
 		return
+	if bound_scales():
+		_apply_intervals()
+		speeds_changed.emit()
 	if reset_all:
 		for scale in SCALES:
 			set(scale + "_scale", 1.0)
@@ -1284,9 +1287,23 @@ func update_speed(delta: float, active: bool, up: bool, down: bool, reset_all: b
 			continue
 		var rate := speed_up_rate if changes[target] > 0.0 else speed_down_rate
 		set(target + "_scale", clampf(get(target + "_scale") + changes[target] * rate * delta, scale_min(), scale_max()))
+	bound_scales()
 	_apply_intervals()
 	if not changes.is_empty() or not resets.is_empty():
 		speeds_changed.emit()
+
+# 0.0.9.27 (#384) : hors mode développeur, chaque réglage reste entre DEFAULT_MIN et DEFAULT_MAX (aussi une valeur montée
+# en mode développeur, puis le mode quitté), et « Tout plus vite » × « Marche / Course plus vite » aussi (avant : jusqu'à
+# 1,5 × 1,5 = 2,25). Vrai si une valeur a changé.
+func bound_scales() -> bool:
+	if developer():
+		return false
+	var before := [speed_scale, walk_scale, run_scale, break_scale, place_scale]
+	for scale in SCALES:
+		set(scale + "_scale", clampf(get(scale + "_scale"), DEFAULT_MIN, DEFAULT_MAX))
+	walk_scale = clampf(walk_scale, DEFAULT_MIN / speed_scale, DEFAULT_MAX / speed_scale)
+	run_scale = clampf(run_scale, DEFAULT_MIN / speed_scale, DEFAULT_MAX / speed_scale)
+	return before != [speed_scale, walk_scale, run_scale, break_scale, place_scale]
 
 func developer() -> bool:
 	return is_instance_valid(world) and world.get("developer_mode") == true

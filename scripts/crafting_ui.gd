@@ -762,7 +762,7 @@ func _hint() -> String:
 		"archet":
 			text = "Cliquez dans la scène : l'archet à feu (pour allumer un feu de camp)."
 		"pelote":
-			text = "Cliquez dans la scène : la pelote de fibres, au bout de sa ficelle. En main, agitez-la devant Brioche : il joue."
+			text = "Cliquez dans la scène : la pelote de fibres, au bout de sa ficelle. En main, agitez-la devant Nekoshi : il joue."
 		"feu":
 			text = "Cliquez dans la scène : un feu de camp (2 h de bois), à poser au sol et à allumer à l'archet à feu."
 		"defaire":
@@ -1074,7 +1074,7 @@ func make_pelote() -> bool:
 	picks = {}
 	refresh()
 	_made(made)
-	status.text = "Pelote de fibres prête : prenez-la en main et agitez-la devant Brioche."
+	status.text = "Pelote de fibres prête : prenez-la en main et agitez-la devant Nekoshi."
 	return true
 
 func make_bow() -> bool:

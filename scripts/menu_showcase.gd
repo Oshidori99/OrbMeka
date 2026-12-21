@@ -12,9 +12,9 @@ extends Node3D
 # 2 ou 3, choisis parmi les nouveautés : liste NEWS_RUNNERS ([id, peau], peau vide pour un animal).
 # Chacun prend son modèle Blender, sinon une forme simple (character_model.gd, partagé avec le jeu).
 # Le reste du fichier (sol, gazon, plage, ciel, caméra) ne change pas d'une version à l'autre.
-const NEWS_VERSION := "0.0.9.26"
-const NEWS_TEXT := "Nouveau : les vrais sons du pic et de la ficelle ; baissé, Maj + Y + ↓ pour voir Brioche de tout près ; les animaux prennent le temps de manger, et on les entend grignoter ;
-la pelote ne tombe plus par terre, Brioche joue plus facilement ; la fiche d'un animal (O + A) toujours entière"
+const NEWS_VERSION := "0.0.9.27"
+const NEWS_TEXT := "Nouveau : Brioche s'appelle maintenant Nekoshi ; les animaux du Créatif deviennent des œufs (dorés pour les célestes) ;
+le gland de l'écureuil vert et brun ; les vitesses restent dans leurs limites hors mode développeur"
 
 # 0.0.3.25 : les nouveautés en aller-retour sur l'herbe libre, devant la place de sable et pierre (sous le panneau des
 # menus, vers la droite), chacune sur sa rangée.
@@ -26,7 +26,8 @@ la pelote ne tombe plus par terre, Brioche joue plus facilement ; la fiche d'un 
 # 0.0.9.6 : le renard (plus lent) et un rat démon (modèle du monde : un chemin « res:// » au lieu d'un personnage,
 # agrandi à RAT_SHOWN m, qui joue son animation « course »).
 # 0.0.9.8 : Brioche (modèle du monde, sa couronne cachée comme dans le monde), au trot, et le renard. 0.0.9.9 : les mêmes. 0.0.9.10 : les mêmes (son bâton céleste caché aussi). 0.0.9.11 : les mêmes. 0.0.9.12 : les mêmes. 0.0.9.13 : les mêmes (le renard du monde plus grand). 0.0.9.14 : les mêmes. 0.0.9.15 : les mêmes. 0.0.9.16 : les mêmes. 0.0.9.17 : les mêmes. 0.0.9.18 : les mêmes.
-const NEWS_RUNNERS := [["fox", ""], ["res://assets/animals/brioche.glb", ""]]
+# 0.0.9.27 : l'écureuil (son gland vert et brun, #389) et Nekoshi (Brioche renommé, #388).
+const NEWS_RUNNERS := [["squirrel", ""], ["res://assets/animals/brioche.glb", ""]]
 const RAT_SHOWN := 0.75
 # 0.0.9.8 : hauteur montrée de chaque animal du monde (RAT_SHOWN sinon), et son animation de course (la première trouvée).
 const ANIMAL_SHOWN := {"res://assets/animals/brioche.glb": 0.6}

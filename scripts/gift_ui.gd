@@ -17,7 +17,7 @@ var panel: PanelContainer
 var tiles: Array[Button] = []
 # 0.0.9.14 (#357) : le nombre choisi (1 à MAX).
 const MAX := 50
-const TITLE := "Un cadeau de Brioche : une sorte d'objet"
+const TITLE := "Un cadeau de Nekoshi : une sorte d'objet"
 var title: Label
 var choice_scroll: ScrollContainer
 var amount_box: VBoxContainer

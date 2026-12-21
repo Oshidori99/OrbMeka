@@ -415,7 +415,10 @@ func _run() -> void:
 					var before: Array = last[animal]
 					travelled += flat(animal.position).distance_to(flat(before[0]))
 					if not animal.airborne and not before[1] and animal.state != Species.CLIMB and not before[2]:
-						worst_jump = maxf(worst_jump, absf(animal.position.y - before[0].y))
+						# 0.0.9.27 : chaque espèce à sa propre marche (le renard monte 45 cm, l'écureuil 32) : on
+						# mesure le dépassement de la marche de l'animal, ramené à celle de l'écureuil.
+						var own_step := float(near_family.info.get("step_up", info.step_up))
+						worst_jump = maxf(worst_jump, absf(animal.position.y - before[0].y) - own_step + float(info.step_up))
 				last[animal] = [animal.position, animal.airborne, animal.state == Species.CLIMB]
 		if step % 15 == 0:
 			for near_family in manager.near:
@@ -432,7 +435,7 @@ func _run() -> void:
 					measured += 1
 					worst_under = maxf(worst_under, ground - animal.position.y)
 					worst_over = maxf(worst_over, animal.position.y - ground)
-					worst_wet = maxf(worst_wet, w.water_surface(flat(animal.position)) - ground)
+					worst_wet = maxf(worst_wet, w.water_surface(flat(animal.position)) - ground - float(near_family.info.get("wade", info.wade)) + float(info.wade))
 	print("MESURE: 40 s de vie, %d familles proches, %d mesures : au plus %.1f cm sous le sol, %.1f cm au-dessus, saut de hauteur %.1f cm, %.1f m hors du territoire ; %.0f m parcourus ; réflexions par image %d au plus, choix de chemin %d" % [manager.near.size(), measured, worst_under * 100.0, worst_over * 100.0, worst_jump * 100.0, worst_far, travelled, manager.most_thinks, manager.most_picks])
 	var near_animals := 0
 	for near_family in manager.near:
@@ -1012,7 +1015,7 @@ func _run() -> void:
 			if not (area == "bar" and index == hand_slot) and w.inventory.item(area, index) == nuts_before:
 				nuts_moved = true
 	check(str(nuts_before.get("objet", "")) == "noisette" and w.inventory.held().get("objet", "") == "animal_ecureuil" and Inventory.animal_of(w.inventory.held()) == "ecureuil" and nuts_moved and w.animal_brush == "ecureuil" and not w.inventory_open, "0.0.9.4: an animal chosen (choose_animal_brush): the squirrel goes in the slot of the hand, the hazelnuts it held go to a free slot")
-	check(ItemIcons.texture("animal_ecureuil") == w.animal_portrait("ecureuil") and Inventory.item_name(w.inventory.held()) == "Écureuil" and not Inventory.CATEGORIES.any(func(tab: Dictionary) -> bool: return tab.objets.has("animal_ecureuil")), "its picture in the slot: the portrait ; its name ; in no other tab")
+	check(ItemIcons.texture("animal_ecureuil") == w.animal_portrait("ecureuil") and Inventory.item_name(w.inventory.held()) == "Œuf d'écureuil" and not Inventory.CATEGORIES.any(func(tab: Dictionary) -> bool: return tab.objets.has("animal_ecureuil")), "its picture in the slot: the portrait ; its name ; in no other tab")
 	var entries_before: int = w.ground.entries.size()
 	check(w.ground.drop(w.inventory.held(), w.player.global_position + Vector3.UP, w.player.global_position, w._rest_height) == -1 and w.ground.entries.size() == entries_before, "it never falls on the ground like an item")
 	var ground_spot: Vector2 = flat(w.player.global_position) + Vector2(1.5, 0.0)

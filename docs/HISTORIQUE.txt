@@ -3,6 +3,8 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Animaux » (0.0.9) ===
 
+0.0.9.27 — Brioche devient Nekoshi ; les animaux du Créatif deviennent des œufs (dorés pour les célestes) ; gland de l'écureuil vert et brun ; vitesses bornées hors mode développeur
+
 0.0.9.26 — Vrais sons : le pic tambourine et crie (enregistrements), une fine ficelle qu'on noue pour ficeler, nouer et la pelote
 
 0.0.9.25 — Mieux voir Brioche : baissé, Maj + Y + ↓ descend encore les yeux (jusqu'à 75 cm de plus), Maj + Y + ↑ les remonte

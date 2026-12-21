@@ -1,6 +1,22 @@
-# OrbMeka™ — prototype 0.0.9.26
+# OrbMeka™ — prototype 0.0.9.27
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
+
+## 0.0.9.27 — Nekoshi, les œufs, le gland et les vitesses
+Publiée. #388 (le nom), #389 (gland), #384 (attributs) ; aussi les tests GitHub de 0.0.9.26 corrigés.
+- **Nekoshi (#388)** : Brioche s'appelle Nekoshi dans tous les textes du jeu (« Nekoshi céleste » compris). Le nom
+  interne `brioche` reste (code, sauvegardes, sons, modèle) : rien ne change dans les mondes. Son apparence : plus tard.
+- **Œufs (choix de l'utilisateur, 21.12)** : les animaux de l'onglet Animaux du Créatif s'appellent « Œuf de … »
+  (même dessin rond) ; ceux des célestes (écureuil, pic, Nekoshi) ont un anneau et une lueur dorés
+  (sources_blender/animaux/portraits.py).
+- **Gland (#389)** : vert dessous, cupule brune, dans l'œuf de l'écureuil et sur le personnage Écureuil (jeu et menu).
+- **Vitesses (#384)** : hors mode développeur, « Tout plus vite » × « Marche / Course plus vite » reste à 150 % au
+  plus (avant : jusqu'à 225 %) ; en quittant le mode développeur, tout revient aussitôt dans 75 à 150 %.
+- Test des animaux : chaque espèce comparée à sa propre marche (le renard monte 45 cm) ; il échouait parfois sur GitHub.
+- Tests réussis : animaux, speed_targets, current_speeds, speed_change, brioche, brioche_celeste, character,
+  inventory, menu_style.
+- À tester : Créatif → onglet Animaux (noms « Œuf de … », anneaux dorés, gland vert) ; près de Nekoshi (messages) ;
+  ↑ + A puis ↑ + W tenus longtemps : on ne va pas plus vite qu'avant ↑ + W seul.
 
 ## 0.0.9.26 — Vrais sons du pic et de la ficelle
 Publiée. #376 (sons du pic), #382 (son de fabrication du sac). Sons CC0 de Freesound, téléchargés par l'utilisateur.

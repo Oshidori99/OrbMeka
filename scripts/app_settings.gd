@@ -760,7 +760,7 @@ func _build_world_section(parent: Node) -> void:
 			button.button_group = time_group
 			_min_size(button, Vector2(52, 0))
 			time_buttons[key][choice] = button
-	_explanation(box, ["", "Propre à ce monde.", "Propre à ce monde, enregistré avec lui. Jour et nuit : la durée d'une journée et la pleine lune (0.0.8.43). Objets à la mort (Survie) : ils tombent sur place, à récupérer (ils restent au sol), ou on les garde. Rattraper le temps (0.0.9.2) : au retour dans un endroit quitté, les animaux ont continué leur vie (Oui) ou sont retrouvés tels quels (Non). Difficulté (0.0.9.12) : Céleste et Paix, personne ne vous attaque (Céleste : un coup sur un céleste devient une caresse, ils vous font toujours confiance) ; Facile, Moyen, Difficile : dégâts reçus ×0,5, ×1, ×1,5, 2, 3 ou 4 animaux qui mordent en même temps, éclair de Brioche céleste 50, 70 ou fatal."])
+	_explanation(box, ["", "Propre à ce monde.", "Propre à ce monde, enregistré avec lui. Jour et nuit : la durée d'une journée et la pleine lune (0.0.8.43). Objets à la mort (Survie) : ils tombent sur place, à récupérer (ils restent au sol), ou on les garde. Rattraper le temps (0.0.9.2) : au retour dans un endroit quitté, les animaux ont continué leur vie (Oui) ou sont retrouvés tels quels (Non). Difficulté (0.0.9.12) : Céleste et Paix, personne ne vous attaque (Céleste : un coup sur un céleste devient une caresse, ils vous font toujours confiance) ; Facile, Moyen, Difficile : dégâts reçus ×0,5, ×1, ×1,5, 2, 3 ou 4 animaux qui mordent en même temps, éclair de Nekoshi céleste 50, 70 ou fatal."])
 	box.get_child(-1).theme_type_variation = "OrbNote"
 
 var death_items_buttons: Dictionary = {}

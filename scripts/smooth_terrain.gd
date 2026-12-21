@@ -3399,7 +3399,7 @@ func plants_in_zone(area: Vector2i) -> Array:
 					result.append(plant.duplicate())
 	return result
 
-# Touffes de Ronronnelle du monde ({"center", "zone", "plants"}), la première au coin de Brioche ; vide avant la version 35
+# Touffes de Ronronnelle du monde ({"center", "zone", "plants"}), la première au coin de Nekoshi ; vide avant la version 35
 # ou sans forêt de feuillus.
 func ronronnelle_tufts() -> Array:
 	if _ron_ready_or_off():
