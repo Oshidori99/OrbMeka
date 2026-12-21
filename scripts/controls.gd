@@ -23,10 +23,6 @@ const ACTIONS := {
 	# 0.0.3.24 : maintenir pour courir (plus rapide) ; défaut par lettre : R. 0.0.9.1 (#332, demande de l'utilisateur) :
 	# Ctrl par défaut ; sur le Web, Maj (Ctrl + W y ferme l'onglet du navigateur, impossible à bloquer) : default_for().
 	"sprint": {"label": "Courir", "default": {"key": KEY_CTRL}, "fixed": []},
-	# 0.0.9.25 (#367, choix de l'utilisateur) : baissé, Maj + Y + ↓ descend encore (pour bien voir Brioche), Maj + Y + ↑
-	# remonte ; Y par lettre, comme « Se baisser ».
-	"crouch_lower": {"label": "Baissé : descendre encore", "default": {"options": [{"steps": [[{"key": KEY_SHIFT}, {"key": KEY_Y}, {"key": KEY_DOWN}]]}]}, "by_letter": true, "fixed": []},
-	"crouch_higher": {"label": "Baissé : remonter", "default": {"options": [{"steps": [[{"key": KEY_SHIFT}, {"key": KEY_Y}, {"key": KEY_UP}]]}]}, "by_letter": true, "fixed": []},
 	# 0.0.4.3 : changer la vitesse de marche et de course (← → seules restent pour se déplacer).
 	# 0.0.4.7 : tout le déplacement avec ↑ / ↓ + A (avant : la flèche seule) ; ⌫ + A le remet par défaut.
 	# Une touche de déplacement tenue avec ↑, ↓ ou ⌫ ne fait pas bouger (A ne va pas à gauche).
@@ -52,6 +48,10 @@ const ACTIONS := {
 	# 0.0.4.5 : Espace deux fois (choix de l'utilisateur) pour voler, encore deux fois pour arrêter ;
 	# le premier appui fait sauter. En vol, Sauter monte et Se baisser descend.
 	"fly": {"label": "Voler", "default": {"key": KEY_SPACE, "second": {"key": KEY_SPACE}}, "fixed": []},
+	# 0.0.9.25 (#367, choix de l'utilisateur) : baissé, Maj + Y + ↓ descend encore (pour bien voir Brioche), Maj + Y + ↑
+	# remonte ; Y par lettre, comme « Se baisser ».
+	"crouch_lower": {"label": "Baissé : descendre encore", "default": {"options": [{"steps": [[{"key": KEY_SHIFT}, {"key": KEY_Y}, {"key": KEY_DOWN}]]}]}, "by_letter": true, "fixed": []},
+	"crouch_higher": {"label": "Baissé : remonter", "default": {"options": [{"steps": [[{"key": KEY_SHIFT}, {"key": KEY_Y}, {"key": KEY_UP}]]}]}, "by_letter": true, "fixed": []},
 	"break_block": {"label": "Casser", "default": {"mouse": MOUSE_BUTTON_LEFT}, "fixed": []},
 	"place_block": {"label": "Poser", "default": {"mouse": MOUSE_BUTTON_RIGHT}, "fixed": []},
 	# 0.0.7.2 : la molette change de case dans la barre d'objets (avant : de matière) ; mêmes noms d'actions.
