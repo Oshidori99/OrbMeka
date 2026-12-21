@@ -395,6 +395,7 @@ var category := 0
 static var ANIMALS_TAB: int = Inventory.CATEGORIES.size()
 const CATALOG_ROWS := 2
 const AnimalSpecies = preload("res://scripts/animal_species.gd")
+const AnimalDetector = preload("res://scripts/animal_detector.gd")
 signal animal_chosen(species: String)
 var animal_row: HBoxContainer
 var animal_buttons: Dictionary = {}
@@ -664,6 +665,23 @@ func _build_screen() -> void:
 				_on_animal_portrait(MOUSE_BUTTON_RIGHT, species))
 		animal_row.add_child(button)
 		animal_buttons[species] = button
+	# 0.0.9.29 (#377, choix de l'utilisateur) : le détecteur d'animaux, au bout des œufs (même clics qu'eux).
+	var detector := TextureButton.new()
+	detector.name = AnimalDetector.ID
+	detector.texture_normal = ItemIcons.texture(AnimalDetector.ID)
+	detector.ignore_texture_size = true
+	detector.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
+	detector.custom_minimum_size = Vector2.ONE * roundi(side * 1.5)
+	detector.tooltip_text = Inventory.item_name({"objet": AnimalDetector.ID})
+	detector.focus_mode = Control.FOCUS_NONE
+	detector.mouse_entered.connect(func(): detector.modulate = Color(1.15, 1.15, 1.15))
+	detector.mouse_exited.connect(func(): detector.modulate = Color.WHITE)
+	detector.pressed.connect(_on_animal_portrait.bind(MOUSE_BUTTON_LEFT, AnimalDetector.ID))
+	detector.gui_input.connect(func(event: InputEvent) -> void:
+		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT:
+			_on_animal_portrait(MOUSE_BUTTON_RIGHT, AnimalDetector.ID))
+	animal_row.add_child(detector)
+	animal_buttons[AnimalDetector.ID] = detector
 	animal_row.visible = false
 	var separator := HSeparator.new()
 	separator.add_theme_constant_override("separation", 6)
@@ -1468,7 +1486,7 @@ func _on_catalog(button: int, index: int) -> void:
 
 # 0.0.9.19 (#360) : un portrait de l'onglet Animaux (Créatif), comme un objet du catalogue (_on_catalog).
 func _on_animal_portrait(button: int, species: String) -> void:
-	var value := Inventory.animal_item(species)
+	var value := Inventory.catalog_item(species) if species == AnimalDetector.ID else Inventory.animal_item(species)
 	if value.is_empty():
 		return
 	if button == MOUSE_BUTTON_RIGHT:

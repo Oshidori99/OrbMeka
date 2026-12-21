@@ -18,6 +18,7 @@ const Water = preload("res://scripts/water.gd")
 const Inventory = preload("res://scripts/inventory.gd")
 const InventoryUI = preload("res://scripts/inventory_ui.gd")
 const ReturnOrb = preload("res://scripts/return_orb.gd")
+const AnimalDetector = preload("res://scripts/animal_detector.gd")
 const Fibers = preload("res://scripts/fibers.gd")
 const ToolModels = preload("res://scripts/tool_models.gd")
 const StoneHeads = preload("res://scripts/stone_heads.gd")
@@ -9165,6 +9166,7 @@ func _create_animals() -> void:
 func _update_animals(delta: float) -> void:
 	if animals != null:
 		animals.update(delta)
+	_update_detector(delta)
 	# 0.0.9.7 (#249) : oiseaux, chouette et grillons d'ambiance (scripts/nature_life.gd), seulement autour du joueur.
 	if nature == null and relief and terrain != null and is_inside_tree():
 		nature = NatureLife.new()
@@ -9585,10 +9587,65 @@ func _puff(at: Vector3) -> void:
 	puff.emitting = true
 	get_tree().create_timer(1.0).timeout.connect(puff.queue_free)
 
+# 0.0.9.29 (#377) : le détecteur d'animaux (scripts/animal_detector.gd) : la boussole en haut de l'écran tant qu'on le
+# tient ; la recherche REFRESH fois par seconde, la flèche suit le regard à chaque image.
+var detector_hud: Control
+var detector_species := ""
+var detector_ranked: Array = []
+var _detector_wait := 0.0
+
+func _update_detector(delta: float) -> void:
+	var on := animals != null and is_instance_valid(player) and player.camera != null and is_instance_valid(hud_layer) and AnimalDetector.is_detector(inventory.held())
+	if not on:
+		if is_instance_valid(detector_hud):
+			detector_hud.visible = false
+		_detector_wait = 0.0
+		return
+	if not is_instance_valid(detector_hud):
+		detector_hud = AnimalDetector.Compass.new()
+		hud_layer.add_child(detector_hud)
+		detector_hud.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+		detector_hud.grow_horizontal = Control.GROW_DIRECTION_BOTH
+		detector_hud.position.y = 14.0
+	detector_hud.visible = true
+	_detector_wait -= delta
+	if _detector_wait <= 0.0:
+		_detector_wait = AnimalDetector.REFRESH
+		detector_ranked = AnimalDetector.ranking(animals, player.global_position)
+	var entry := AnimalDetector.shown(detector_ranked, detector_species)
+	detector_hud.show_entry(entry, detector_angle(entry[2]) if not entry.is_empty() else 0.0)
+
+# Direction d'un endroit par rapport au regard : 0 devant, positif à droite (radians).
+func detector_angle(place: Vector3) -> float:
+	var forward: Vector3 = -player.camera.global_basis.z
+	forward.y = 0.0
+	var toward: Vector3 = place - player.global_position
+	toward.y = 0.0
+	if forward.length_squared() < 0.0001 or toward.length_squared() < 0.0001:
+		return 0.0
+	forward = forward.normalized()
+	var right := Vector3(-forward.z, 0.0, forward.x)
+	return atan2(toward.dot(right), toward.dot(forward))
+
+# Clic droit, détecteur en main : l'espèce suivante, de la plus proche à la plus lointaine, puis la plus proche.
+func detector_next() -> void:
+	detector_ranked = AnimalDetector.ranking(animals, player.global_position) if animals != null and is_instance_valid(player) else []
+	if detector_ranked.is_empty():
+		show_choice("Aucun animal dans ce monde.")
+		play_ui("refus")
+		return
+	var current := AnimalDetector.shown(detector_ranked, detector_species)
+	detector_species = AnimalDetector.next_species(detector_ranked, str(current[1]))
+	_detector_wait = AnimalDetector.REFRESH
+
 # Clic droit sur un animal avec ce qu'il aime en main : on le lui tend ; il le prend (et le mange) ou s'en va.
 func feed_aimed_animal() -> bool:
 	if animals == null or not is_instance_valid(player):
 		return false
+	# 0.0.9.29 (#377) : le détecteur en main : clic droit, l'espèce suivante (jamais posé).
+	if str(inventory.held().get("objet", "")) == AnimalDetector.ID:
+		detector_next()
+		return true
 	var held := str(inventory.held().get("objet", ""))
 	var seen := aimed_animal(player.get_target())
 	# 0.0.9.8 (#60) : main vide, sur Brioche : une caresse (il se frotte et ronronne, ou il s'éloigne).

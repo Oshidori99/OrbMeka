@@ -11,6 +11,7 @@ const Inventory = preload("res://scripts/inventory.gd")
 const Rocks = preload("res://scripts/rocks.gd")
 const Trees = preload("res://scripts/trees.gd")
 const ReturnOrb = preload("res://scripts/return_orb.gd")
+const AnimalDetector = preload("res://scripts/animal_detector.gd")
 const Fibers = preload("res://scripts/fibers.gd")
 const StoneHeads = preload("res://scripts/stone_heads.gd")
 const ToolModels = preload("res://scripts/tool_models.gd")
@@ -213,7 +214,7 @@ func show_item(value: Dictionary) -> void:
 				held.add_child(dangle)
 			# 0.0.8.2 (#231) : orbe de retour, posée dans la paume.
 			"orbe":
-				made.mesh = ReturnOrb.mesh()
+				made.mesh = AnimalDetector.mesh() if id == AnimalDetector.ID else ReturnOrb.mesh()
 				size = minf(ReturnOrb.SIZE, _max_item())
 				made.scale = Vector3.ONE * size
 				made.position.y = size * 0.5

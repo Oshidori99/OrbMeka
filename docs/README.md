@@ -1,6 +1,20 @@
-# OrbMeka™ — prototype 0.0.9.28
+# OrbMeka™ — prototype 0.0.9.29
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
+
+## 0.0.9.29 — Détecteur d'animaux
+Publiée. #377 (détecteur d'animaux).
+- **Détecteur (#377, choix de l'utilisateur)** : un orbe ambre au bout de l'onglet Animaux du Créatif, après les œufs
+  (même forme que l'orbe de retour). En main : une boussole en haut de l'écran, avec l'image de l'espèce la plus
+  proche (nom au survol), une flèche qui suit le regard et la distance en mètres. Clic droit : l'espèce suivante, un
+  peu plus loin, autant de fois qu'on veut, puis on revient à la plus proche ; jamais posé (J : le poser).
+- Léger : la recherche 4 fois par seconde (animaux déjà simulés à leur vraie place, sinon le centre de leur
+  territoire), seule la flèche tourne à chaque image (scripts/animal_detector.gd).
+- Aussi : détails de l'objet, case du carnet sous la fiche d'animal, en main et au sol.
+- Tests réussis : detecteur_animaux (nouveau), detecteur, animaux, inventory, inventory_more, carnet, mains,
+  return_orb, menu_style.
+- À tester : Créatif → onglet Animaux → l'orbe ambre au bout ; en main, tourner sur soi (la flèche suit) ; clic droit
+  plusieurs fois (image et distance changent) ; le poser (J) et le ramasser.
 
 ## 0.0.9.28 — Plus d'animaux
 Publiée. #378 (animaux 2 à 3 fois plus nombreux).
