@@ -171,7 +171,11 @@ func flat(position: Vector3) -> Vector2:
 func _run() -> void:
 	var info: Dictionary = Species.SPECIES.ecureuil
 	# --- A. Versions d'apparition (monde.json). ---
-	check(Species.current_versions() == {"ecureuil": 2, "renard": 1, "sphere": 1, "rat_demon": 1, "piranha": 1, "brioche": 1, "pic": 1} and Species.complete({}) == Species.current_versions() and Species.complete(null) == Species.current_versions(), "a world from before the animals takes the current appearance versions")
+	check(Species.current_versions() == {"ecureuil": 3, "renard": 2, "sphere": 1, "rat_demon": 2, "piranha": 2, "brioche": 1, "pic": 2} and Species.complete({}) == Species.current_versions() and Species.complete(null) == Species.current_versions(), "a world from before the animals takes the current appearance versions")
+	# 0.0.9.28 (#378) : 2,5 fois plus de familles dans les nouveaux mondes ; les anciennes versions ne changent pas.
+	var dense_fox: Dictionary = Species.density_info("renard", 2)
+	check(Species.density_info("ecureuil", 2) == Species.SPECIES.ecureuil and Species.density_info("renard", 1) == Species.SPECIES.renard and Species.density_info("sphere", 1) == Species.SPECIES.sphere and Species.density_info("brioche", 1) == Species.SPECIES.brioche, "#378: older appearance versions keep their settings (same families)")
+	check(int(dense_fox.highest) == 25 and int(dense_fox.lowest) == 15 and is_equal_approx(float(dense_fox.spacing), 70.0 / 1.6) and dense_fox.group == Species.SPECIES.renard.group, "#378: new versions: 2.5 times more families, spacing ÷ 1.6, groups unchanged")
 	check(Species.complete({"ecureuil": 1}, {"ecureuil": 3, "renard": 1}) == {"ecureuil": 1, "renard": 1}, "a noted version never changes ; a species added later takes its current version")
 	check(Species.complete({"ecureuil": "x", "dragon": 2, "renard": 0, 7: 1}, {"ecureuil": 2, "renard": 4}) == {"ecureuil": 2, "renard": 4}, "anything that is not « known species → whole number ≥ 1 » is set aside")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(CATALOG_PATH))
@@ -180,7 +184,7 @@ func _run() -> void:
 	var made: Dictionary = catalog.create_world("Animaux essai", "4242")
 	var base_path: String = catalog.world_folder(made.id).path_join(Store.BASE_FILE)
 	var base: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(base_path))
-	check(made.get("animals") == {"ecureuil": 2, "renard": 1, "sphere": 1, "rat_demon": 1, "piranha": 1, "brioche": 1, "pic": 1} and base.get("animaux") == {"ecureuil": 2.0, "renard": 1.0, "sphere": 1.0, "rat_demon": 1.0, "piranha": 1.0, "brioche": 1.0, "pic": 1.0}, "a new world notes the appearance versions in monde.json at once")
+	check(made.get("animals") == {"ecureuil": 3, "renard": 2, "sphere": 1, "rat_demon": 2, "piranha": 2, "brioche": 1, "pic": 2} and base.get("animaux") == {"ecureuil": 3.0, "renard": 2.0, "sphere": 1.0, "rat_demon": 2.0, "piranha": 2.0, "brioche": 1.0, "pic": 2.0}, "a new world notes the appearance versions in monde.json at once")
 	# #159 : « Rattraper le temps », réglage du monde : Oui par défaut, enregistré dans la liste et dans monde.json.
 	check(Catalog.TIME_OPTIONS.catch_up.default == "yes" and Catalog.TIME_OPTIONS.catch_up.options.keys() == ["yes", "no"] and made.get("catch_up", "yes") == "yes" and base.get("rattraper_le_temps") == "yes", "« Rattraper le temps » is a setting of the world, Oui by default")
 	check(catalog.set_time_option(made.id, "catch_up", "no") and Catalog.new(CATALOG_PATH).find_world(made.id).catch_up == "no" and JSON.parse_string(FileAccess.get_file_as_string(base_path)).get("rattraper_le_temps") == "no" and not catalog.set_time_option(made.id, "catch_up", "peut-etre"), "it is saved with the world (list of worlds and monde.json)")
@@ -231,7 +235,7 @@ func _run() -> void:
 	catalog._write_base_for(made.id)
 	var old_catalog := Catalog.new(CATALOG_PATH)
 	check(not old_catalog.find_world(made.id).has("animals") and JSON.parse_string(FileAccess.get_file_as_string(base_path)).get("animaux") == {}, "a world from before 0.0.9.2 has nothing noted")
-	check(old_catalog.set_animals(made.id, Species.complete(old_catalog.find_world(made.id).get("animals", {}))) and Catalog.new(CATALOG_PATH).find_world(made.id).get("animals") == Species.current_versions() and JSON.parse_string(FileAccess.get_file_as_string(base_path)).get("animaux") == {"ecureuil": 2.0, "renard": 1.0, "sphere": 1.0, "rat_demon": 1.0, "piranha": 1.0, "brioche": 1.0, "pic": 1.0}, "first opening: the versions are written in the list of worlds and in monde.json")
+	check(old_catalog.set_animals(made.id, Species.complete(old_catalog.find_world(made.id).get("animals", {}))) and Catalog.new(CATALOG_PATH).find_world(made.id).get("animals") == Species.current_versions() and JSON.parse_string(FileAccess.get_file_as_string(base_path)).get("animaux") == {"ecureuil": 3.0, "renard": 2.0, "sphere": 1.0, "rat_demon": 2.0, "piranha": 2.0, "brioche": 1.0, "pic": 2.0}, "first opening: the versions are written in the list of worlds and in monde.json")
 	check(old_catalog.set_animals(made.id, {"ecureuil": 9, "renard": 5, "sphere": 4}) and old_catalog.find_world(made.id).animals == Species.current_versions(), "a noted version is kept for ever")
 	# monde.json fait foi si la liste des mondes a perdu la note.
 	old_catalog.worlds[0].erase("animals")
@@ -626,8 +630,9 @@ func _run() -> void:
 	var far_late := 0.0
 	for far_family in manager.far:
 		far_late = maxf(far_late, manager.clock - far_family.far_time)
+		# 0.0.9.28 : un poisson au loin nage dans son lac, au-dessus du fond (plus de bancs depuis #378).
 		# 0.0.9.11 (#189) : un pic au loin : posé sur un tronc de son territoire (pics_test.gd).
-		if bool(far_family.info.get("perches", false)):
+		if bool(far_family.info.get("perches", false)) or Species.swims(far_family.info):
 			continue
 		for animal in far_family.members:
 			if far_before.has(animal) and animal.position.distance_to(far_before[animal]) > 0.5:
@@ -1134,7 +1139,7 @@ func _run() -> void:
 		if other.touched and not other.placed:
 			touched += 1
 	print("MESURE: animaux.bin : %d octets pour %d familles simulées sur %d (%.0f octets par famille)" % [size, touched, manager.families.size(), float(size) / maxf(touched, 1.0)])
-	check(size > 0 and size < 4096 and touched > 0 and touched < manager.families.size(), "animaux.bin: only the families already simulated (%d of %d), %d bytes" % [touched, manager.families.size(), size])
+	check(size > 0 and size < 8192 and touched > 0 and touched < manager.families.size(), "animaux.bin: only the families already simulated (%d of %d), %d bytes" % [touched, manager.families.size(), size])
 	check(not manager.dirty and w.save_now() and FileAccess.get_file_as_bytes(path).size() == size, "nothing moved: nothing written again")
 	var data: Dictionary = manager.to_data()
 	var saved_families := 0

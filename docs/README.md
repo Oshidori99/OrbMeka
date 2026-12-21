@@ -1,6 +1,19 @@
-# OrbMeka™ — prototype 0.0.9.27
+# OrbMeka™ — prototype 0.0.9.28
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
+
+## 0.0.9.28 — Plus d'animaux
+Publiée. #378 (animaux 2 à 3 fois plus nombreux).
+- **Nouvelles versions d'apparition** (seulement les nouveaux mondes ; les mondes existants gardent leurs animaux) :
+  écureuil 3, pic 2, renard 2, rat démon 2, piranha 2. Version légère : 2,5 fois plus de familles (surface par famille
+  ÷ 2,5, bornes par monde × 2,5), écart entre deux familles ÷ 1,6, groupes inchangés (animal_species.gd,
+  density_info). Sphères : plus tard, avec leur nouvelle taille (lot élevé) ; Nekoshi : toujours un seul.
+- Mesuré sur 3 graines : écureuils × 1,85 à 2,25 (les noisetiers limitent), pics et renards × 2,5, rats démons × 2,5 à
+  2,6, piranhas × 1,9 à 2,7 (les lacs limitent). Simulation proche : 0,23 ms par image (10 familles, 31 animaux) ;
+  tirage à l'ouverture : 0,16 s ; animaux.bin : environ 46 octets par famille simulée.
+- Tests réussis : animaux, pics, combat, brioche, brioche_celeste, difficulte, world_mode, web_save.
+- À tester : créer un **nouveau** monde et se promener en forêt, au bord des forêts, dans les pinèdes et près des lacs ;
+  un ancien monde : autant d'animaux qu'avant. Images par seconde sur le PC bon marché : à mesurer.
 
 ## 0.0.9.27 — Nekoshi, les œufs, le gland et les vitesses
 Publiée. #388 (le nom), #389 (gland), #384 (attributs) ; aussi les tests GitHub de 0.0.9.26 corrigés.
