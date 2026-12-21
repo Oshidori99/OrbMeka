@@ -3,6 +3,8 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Animaux » (0.0.9) ===
 
+0.0.9.31 — Touches et barres d'Attributs : ↑ ↓ + A, W ou Ctrl font bouger les barres de Paramètres → Attributs elles-mêmes (en direct, enregistrées avec le monde), arrêt net au bord du rouge (au bout en mode développeur) ; plus de « Vitesses actuelles » à part
+
 0.0.9.30 — Vitesses et gros bois : les touches de vitesse s'arrêtent au bord du rouge des barres d'Attributs (au bout, sans rouge, en mode développeur) ; gros bois cassé à mains nues : un peu mal aux mains ; une petite branche tombe à côté du joueur
 
 0.0.9.29 — Détecteur d'animaux : un orbe ambre du Créatif, sa boussole montre l'animal le plus proche (image, distance) ; clic droit : un autre, un peu plus loin

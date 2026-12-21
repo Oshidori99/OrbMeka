@@ -1,6 +1,20 @@
-# OrbMeka™ — prototype 0.0.9.30
+# OrbMeka™ — prototype 0.0.9.31
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
+
+## 0.0.9.31 — Touches et barres d'Attributs
+Publiée. #384 (touches de vitesse et zone rouge), refait à la demande de l'utilisateur (« vraiment lié »).
+- **Une seule valeur** : ↑ ↓ + A (ou seules) font bouger toutes les barres de déplacement de Paramètres → Attributs
+  (Marche, Courir, Se baisser, Voler) ; + W : Marche et Se baisser ; + Ctrl : Courir et voler vite ; + clic : intervalles
+  de casse et de pose (mode développeur). Champ et curseur bougent en direct ; enregistrées avec le monde.
+- **Limites** : chaque barre s'arrête net au bord du rouge dans un monde par défaut (Voler n'y bouge pas : pas de partie
+  blanche), au bout de la barre en mode développeur. ⌫ + touche : ces barres par défaut ; ⌫ deux fois : toutes.
+- Plus de multiplicateurs à part : « Vitesses actuelles », « Vitesse maximale » et « Vitesse minimale » enlevées (anciennes
+  valeurs ignorées ; un monde développeur qui avait des vitesses actuelles repart des barres). La nage suit la barre Avancer.
+- Tests réussis : speed_change, speed_targets, current_speeds, fly, controls_groups, eye_height, settings_walk,
+  attributes, attributs_mondes, web_speed, swim, settings_files, controls.
+- À tester : monde par défaut, Échap → Paramètres → Attributs ouvert, puis en jeu ↑ + W tenu : la barre Avancer monte
+  et s'arrête net au bord du rouge ; ↓ + Ctrl : Courir descend jusqu'à l'autre bord ; ⌫ deux fois : tout revient.
 
 ## 0.0.9.30 — Vitesses et gros bois
 Publiée. #384 (touches de vitesse et zone rouge), #390 (grande branche cassée à la main).

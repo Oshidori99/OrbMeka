@@ -10301,9 +10301,9 @@ sauter, se baisser ou la pause l'arrêtent, puis il faut réappuyer sur Ctrl).
 ↑ + A maintenus : tout le déplacement (marche, course, baissé, vol) de plus en plus rapide ;
 ↓ + A : de plus en plus lent. ↑ ou ↓ avec W : la marche seule ; avec Ctrl : la course seule ;
 avec clic gauche ou droit : rien pour l'instant (un clic = un geste sur le terrain).
-Limites : la vitesse réelle s'arrête au bord du rouge de sa barre (Paramètres → Attributs) dans un monde par défaut,
-au bout de la barre en mode développeur.
-La vitesse choisie reste. A ou W tenus avec ↑, ↓ ou ⌫ ne font pas bouger.
+Ces touches font bouger les barres de Paramètres → Attributs elles-mêmes : chacune s'arrête au bord du rouge
+dans un monde par défaut, au bout de la barre en mode développeur.
+Les barres restent comme ça (enregistrées avec le monde). A ou W tenus avec ↑, ↓ ou ⌫ ne font pas bouger.
 ⌫ + la même touche (A, W, R, clic) : cette valeur par défaut ;
 ⌫ deux fois : tout par défaut.
 Voler : Espace deux fois (rapidement) ; en vol, pas de gravité, Espace maintenu monte,

@@ -1,22 +1,24 @@
 extends "res://scripts/app_launcher.gd"
 # Menus du jeu, partie 4 sur 5 : Paramètres (réglages, Personnage, Attributs, enregistrement automatique).
 
+# 0.0.9.31 (#384) : ↑ ↓ (+ touche) et ⌫ ont changé des barres d'Attributs (dans tous les modes) : leurs valeurs, champs et
+# curseurs suivent en direct, puis s'enregistrent avec le monde.
 func _on_player_speeds() -> void:
-	if not is_instance_valid(active_world) or not active_world.developer_mode:
+	if not is_instance_valid(active_world):
 		return
-	var player: Node = active_world.player
-	for scale in player.SCALES:
-		var key: String = "current_" + scale
-		var percent := snappedf(float(player.get(scale + "_scale")) * 100.0, 0.1)
-		settings.values[key] = percent
-		setting_fields[key].text = UserSettings.number_text(percent)
-		_sync_slider(key)
+	var speeds: Dictionary = active_world.player.speed_values()
+	for key in speeds:
+		var value := snappedf(float(speeds[key]), 0.001)
+		if is_equal_approx(value, float(settings.values.get(key, value))):
+			continue
+		settings.values[key] = value
+		if setting_fields.has(key):
+			setting_fields[key].text = UserSettings.number_text(value)
+			_sync_slider(key)
 	if speed_save_timer == null:
 		speed_save_timer = Timer.new()
 		speed_save_timer.one_shot = true
-		speed_save_timer.timeout.connect(func():
-			settings.save_values()
-			_store_world_attributes())
+		speed_save_timer.timeout.connect(_store_world_attributes)
 		add_child(speed_save_timer)
 	speed_save_timer.start(SPEED_SAVE_DELAY)
 
