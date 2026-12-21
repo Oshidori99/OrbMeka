@@ -1,6 +1,23 @@
-# OrbMeka™ — prototype 0.0.9.29
+# OrbMeka™ — prototype 0.0.9.30
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
+
+## 0.0.9.30 — Vitesses et gros bois
+Publiée. #384 (touches de vitesse et zone rouge), #390 (grande branche cassée à la main).
+- **Vitesses (#384, demande de l'utilisateur)** : les touches de vitesse (↑ ↓ + A, W, Ctrl) sont reliées aux barres de
+  Paramètres → Attributs : la vitesse réelle (attribut × réglages des touches) s'arrête au bord du rouge de sa barre
+  (±10 % du défaut) hors mode développeur, au bout de la barre en mode développeur. Baissé et en vol : bornés de même
+  (en vol, hors mode développeur : la vitesse par défaut). En partie, en mode développeur : plus de rouge sur les barres.
+- **Gros bois à mains nues (#390, choix de l'utilisateur)** : en Survie, sans hache, casser un bois de 15 cm ou plus fait
+  un peu mal aux mains (1 à 3 points, petit mot), en plus des dégâts d'une chute de bois.
+- **Petite branche (#390)** : une branche de moins de 15 cm qu'on coupe se pose à côté du joueur (0,9 m au moins), jamais
+  sur lui ; les grosses branches, les arbres entiers et les tiges de noisetier tombent toujours comme avant.
+- Tests réussis : speed_targets, speed_change, current_speeds, web_speed, tools, tree_fall, attributes,
+  attributs_mondes, controls.
+- À tester : monde par défaut, ↑ + A, puis ↑ + W et ↑ + Ctrl tenus longtemps : la vitesse plafonne vite (Paramètres →
+  Attributs : jamais au-delà du blanc) ; mode développeur : barres sans rouge, on va beaucoup plus vite. Survie, mains
+  vides : couper une branche de 15 à 40 cm (petit mot, un peu de vie en moins) ; une fine branche au-dessus de soi : elle
+  tombe à côté.
 
 ## 0.0.9.29 — Détecteur d'animaux
 Publiée. #377 (détecteur d'animaux).

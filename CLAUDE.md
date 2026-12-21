@@ -176,13 +176,11 @@ L'utilisateur peut lancer Claude Code dans le cloud depuis son téléphone, sur 
   `.\tools\mesurer.ps1` (`-Carte 1` = Radeon 610M, le « PC bon marché » ; résultats dans docs/mesures/ ; il note les
   images gelées et les shaders préparés, « gel_N ») et tableau docs/idees/optimisation.md (idées restantes et non
   retenues comprises ; S9 en 0.1.5).
-- **0.0.9 — Animaux** : 0.0.9.29 publiée (21.12 ; 0.0.9.27 à 0.0.9.29 en effort moyen : Nekoshi, œufs, gland,
-  plus d'animaux, détecteur d'animaux). **Restent** (plan validé le 21.12, nouveau chat, Opus) : **effort élevé** : #384
-  (touches de vitesse reliées aux barres d'Attributs : arrêt à la zone rouge hors mode développeur, plus de rouge en mode
-  développeur), #390 (grande branche cassée à la main : un peu mal, voulu ou pas ? à demander), #383 (sphères de 1,5 m,
-  plus nombreuses, sphere version 2), #388 (apparence de Nekoshi : vraies pattes, moins ressembler à la peluche, choix
-  avec l'utilisateur), #380 (balle de fibres lancée, écureuils et renard jouent) ; **effort extra** : #371 (écureuils au
-  trou), #364 (vraies animations, tous les gestes). Prochaine version avec [tests] : 0.0.9.32. Plus tard : #366 (barre « Amour » et petits), #368 (vraie couronne en or :
+- **0.0.9 — Animaux** : 0.0.9.30 publiée (21.12, effort élevé : vitesses à la zone rouge #384, gros bois à mains nues
+  #390). **Restent** (plan validé le 21.12, Opus) : **effort élevé** : #383 (sphères de 1,5 m, plus nombreuses, sphere
+  version 2) ; **effort extra** (l'utilisateur préfère du bon travail, 21.12) : #380 (balle de fibres lancée, écureuils et
+  renard jouent), #388 (apparence de Nekoshi : piste B « petit céleste » choisie, yeux ambre, vraies pattes, coussinets
+  dessous, taches brune et grise), #391 (détecteur d'animaux en vraie boussole, plus tard), #371 (écureuils au trou), #364 (vraies animations, tous les gestes). Prochaine version avec [tests] : 0.0.9.32. Plus tard : #366 (barre « Amour » et petits), #368 (vraie couronne en or :
   **rappeler à l'utilisateur de régler Opus max** ; mère de Nekoshi « Mère Neko-chan », déesse, qui se passe la couronne
   avec lui ; pas de 0.0.9.22 pour elle, choix de l'utilisateur le 13.12 : plus tard), #336
   (détecteur gratuit les premiers jours), #359 (terrain). Milestone 0.1.4 au-delà de 12 issues (14) : à couper.

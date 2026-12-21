@@ -3,6 +3,8 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Animaux » (0.0.9) ===
 
+0.0.9.30 — Vitesses et gros bois : les touches de vitesse s'arrêtent au bord du rouge des barres d'Attributs (au bout, sans rouge, en mode développeur) ; gros bois cassé à mains nues : un peu mal aux mains ; une petite branche tombe à côté du joueur
+
 0.0.9.29 — Détecteur d'animaux : un orbe ambre du Créatif, sa boussole montre l'animal le plus proche (image, distance) ; clic droit : un autre, un peu plus loin
 
 0.0.9.28 — Animaux 2 à 3 fois plus nombreux dans les nouveaux mondes (écureuils, pics, renards, rats démons, piranhas) ; les mondes existants gardent les leurs

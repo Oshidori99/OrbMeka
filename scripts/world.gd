@@ -3314,8 +3314,24 @@ func _step_chop_parts(delta: float, hit: Dictionary) -> bool:
 	chop_time = 0.0
 	chop_aim = {}
 	use_tool("bois", seconds)
+	hand_pain(chop_thickness)
 	cut_wood(aim.tree, aim.piece, aim.t, aim.point)
 	return true
+
+# 0.0.9.30 (#390, choix de l'utilisateur : « si on essaie de casser un gros morceau de bois à la main, ça fait mal ») : en
+# Survie, sans hache, casser un bois d'au moins HAND_PAIN_FROM fait un peu mal aux mains : 1 point, jusqu'à HAND_PAIN_MAX au
+# plus gros cassable à mains nues (MAX_HAND_THICKNESS), sans recul ; en plus des dégâts d'une chute de bois. Rend les points perdus.
+const HAND_PAIN_FROM := 0.15
+const HAND_PAIN_MAX := 3
+
+func hand_pain(thickness: float) -> int:
+	if not survival() or tool_speed("bois") > 1.0 or thickness < HAND_PAIN_FROM:
+		return 0
+	var share := clampf((thickness - HAND_PAIN_FROM) / (MAX_HAND_THICKNESS - HAND_PAIN_FROM), 0.0, 1.0)
+	var lost := hurt(1 + roundi(share * float(HAND_PAIN_MAX - 1)), "mains")
+	if lost > 0 and not death_open:
+		_notify("Gros bois à mains nues : vos mains ont un peu mal (−%d)." % lost)
+	return lost
 
 # --- 0.0.7.14 (demande de l'utilisateur) : recasser le bois au sol en deux, là où on vise ---
 # Bois au sol visé (numéro de l'objet au sol), à portée, ou -1.
@@ -3365,6 +3381,7 @@ func _step_chop_ground(delta: float, index: int, point: Vector3) -> bool:
 	chop_time = 0.0
 	chop_aim = {}
 	use_tool("bois", seconds)
+	hand_pain(chop_thickness)
 	return split_wood(index, point)
 
 # 0.0.7.26 (#212) : durée pour recasser un bois au sol (Survie) : comme une branche (CHOP_SECONDS par 10 cm d'épaisseur),
@@ -3693,6 +3710,16 @@ func _drop_branch(tree: Node3D, part: int, number: int, t: float) -> void:
 	var turn := Quaternion(along, flat) if along.dot(flat) > -0.999 else Quaternion(Vector3.UP, PI)
 	var radius := TreeParts.true_thickness(piece, middle_t) * tree.scale.x * 0.5
 	var end_center := Vector3(center.x, _ground_at(center, made) + radius, center.z)
+	# 0.0.9.30 (#390, choix de l'utilisateur) : une petite branche (moins de BRANCH_ASIDE_MAX) tombe à côté du joueur,
+	# jamais sur lui (on s'écarte, on la tire de côté) ; les grosses branches, les arbres entiers et les tiges tombent
+	# toujours comme avant et peuvent blesser.
+	var small := radius * 2.0 < BRANCH_ASIDE_MAX
+	if small and is_instance_valid(player):
+		var half := (float(main[2]) - float(main[1])) * 0.5 * tree.scale.x if not main.is_empty() else 0.5
+		var aside := branch_aside(end_center, flat, half, player.global_position)
+		if aside != Vector3.ZERO:
+			end_center += aside
+			end_center.y = _ground_at(end_center, made) + radius
 	var drop_height := maxf(center.y - end_center.y, 0.05)
 	var seconds := clampf(sqrt(2.0 * drop_height / 9.8), BRANCH_FALL_MIN, BRANCH_FALL_MAX)
 	var start_basis := made.global_basis
@@ -3714,7 +3741,8 @@ func _drop_branch(tree: Node3D, part: int, number: int, t: float) -> void:
 		# 0.0.8.70 : la branche ou le tronc coupé touche le sol.
 		play_sound("tronc_tombe" if drop_height > 1.5 else "branche_tombe", made.global_position, clampf(-8.0 + drop_height * 2.0, -8.0, 0.0))
 		_save_part(made)
-		_branch_hurts(made, part, drop_height)
+		if not small:
+			_branch_hurts(made, part, drop_height)
 	var motion := create_tween()
 	motion.tween_method(fall, 0.0, 1.0, seconds)
 	motion.tween_callback(landed)
@@ -3727,6 +3755,25 @@ func _drop_branch(tree: Node3D, part: int, number: int, t: float) -> void:
 # presque au sol), tout dès BRANCH_FULL_DROP.
 const BRANCH_SAFE_DROP := 0.3
 const BRANCH_FULL_DROP := 1.5
+# 0.0.9.30 (#390) : petite branche (diamètre sous 15 cm) : elle se pose à côté du joueur, à BRANCH_ASIDE_GAP au moins de
+# lui (mesuré à plat jusqu'à la branche couchée, centre « middle », direction « along », demi-longueur « half »).
+const BRANCH_ASIDE_MAX := 0.15
+const BRANCH_ASIDE_GAP := 0.9
+
+# Le déplacement (à plat) qui met la branche couchée à BRANCH_ASIDE_GAP du joueur ; zéro si elle y est déjà.
+static func branch_aside(middle: Vector3, along: Vector3, half: float, at: Vector3) -> Vector3:
+	var axis := Vector3(along.x, 0.0, along.z)
+	axis = axis.normalized() if axis.length() > 0.001 else Vector3.FORWARD
+	var from := Vector3(at.x, 0.0, at.z)
+	var mid := Vector3(middle.x, 0.0, middle.z)
+	var closest := mid + axis * clampf((from - mid).dot(axis), -half, half)
+	var away := closest - from
+	var distance := away.length()
+	if distance >= BRANCH_ASIDE_GAP:
+		return Vector3.ZERO
+	if distance < 0.01:
+		away = Vector3(-axis.z, 0.0, axis.x)
+	return away.normalized() * (BRANCH_ASIDE_GAP - distance)
 
 func _branch_hurts(made: Node3D, part: int, drop := BRANCH_FULL_DROP) -> int:
 	var height_share := clampf((drop - BRANCH_SAFE_DROP) / (BRANCH_FULL_DROP - BRANCH_SAFE_DROP), 0.0, 1.0)
@@ -7641,6 +7688,8 @@ const DEATH_MESSAGES := {
 	"chute": "Une chute de trop haut.",
 	"arbre": "Un arbre vous est tombé dessus.",
 	"ortie": "Trop d'orties.",
+	# 0.0.9.30 (#390) : gros bois cassé à mains nues.
+	"mains": "Trop de gros bois cassé à mains nues.",
 	"sphere": "Une sphère vous a roulé dessus.",
 	# 0.0.9.6 (#326) : les hostiles.
 	"rat_demon": "Les rats démons étaient trop nombreux.",
@@ -10252,7 +10301,8 @@ sauter, se baisser ou la pause l'arrêtent, puis il faut réappuyer sur Ctrl).
 ↑ + A maintenus : tout le déplacement (marche, course, baissé, vol) de plus en plus rapide ;
 ↓ + A : de plus en plus lent. ↑ ou ↓ avec W : la marche seule ; avec Ctrl : la course seule ;
 avec clic gauche ou droit : rien pour l'instant (un clic = un geste sur le terrain).
-Limites : 75 à 150 %% dans un monde par défaut, Attributs en mode développeur.
+Limites : la vitesse réelle s'arrête au bord du rouge de sa barre (Paramètres → Attributs) dans un monde par défaut,
+au bout de la barre en mode développeur.
 La vitesse choisie reste. A ou W tenus avec ↑, ↓ ou ⌫ ne font pas bouger.
 ⌫ + la même touche (A, W, R, clic) : cette valeur par défaut ;
 ⌫ deux fois : tout par défaut.

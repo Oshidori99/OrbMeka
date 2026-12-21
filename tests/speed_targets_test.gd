@@ -78,32 +78,37 @@ func _run() -> void:
 	var player: CharacterBody3D = world.player
 	player.set_physics_process(false)
 	player.apply_settings(Settings.default_values())
+	# 0.0.9.30 (#384) : la vitesse réelle (attribut × touches) s'arrête au bord du rouge de sa barre (±10 % du défaut).
+	var walk_top: float = Settings.normal_range("walk_forward").y / Settings.default_of("walk_forward")
+	var run_top: float = Settings.normal_range("run_forward").y / Settings.default_of("run_forward")
+	var run_low: float = Settings.normal_range("run_forward").x / Settings.default_of("run_forward")
+	var crouch_top: float = Settings.normal_range("crouch_forward").y / Settings.default_of("crouch_forward")
 	hold(player, 60, {"walk": 1.0})
-	check(absf(player.walk_scale - 1.4) < 0.01 and player.speed_scale == 1.0 and player.run_scale == 1.0, "↑ + W: only the walk, +40 %%/s (%.2f)" % player.walk_scale)
-	hold(player, 300, {"walk": 1.0})
-	check(player.walk_scale == 1.5, "default world: at most 150 %")
+	check(absf(player.walk_scale - walk_top) < 0.001 and player.speed_scale == 1.0 and player.run_scale == 1.0, "#384: ↑ + W: only the walk, stops at the edge of the red (%.3f)" % player.walk_scale)
 	var walked: float = await walk(player, 30)
-	check(absf(walked - 8.25) < 0.3, "walking at 150 %%: 8,25 m/s (%.2f)" % walked)
+	check(absf(walked - Settings.normal_range("walk_forward").y) < 0.3, "walking at the edge of the red (%.2f m/s)" % walked)
 	player.running = true
 	var ran: float = await walk(player, 20)
 	check(absf(ran - 8.5) < 0.3, "running unchanged by the walk (%.2f)" % ran)
 	hold(player, 60, {"run": 1.0})
 	var ran_fast: float = await walk(player, 20)
-	check(absf(player.run_scale - 1.4) < 0.01 and absf(ran_fast - 8.5 * 1.4) < 0.4, "↑ + Ctrl: only the run (%.2f)" % ran_fast)
+	check(absf(player.run_scale - run_top) < 0.001 and absf(ran_fast - 8.5 * run_top) < 0.4, "#384: ↑ + Ctrl: only the run, stops at the edge of the red (%.2f)" % ran_fast)
 	player.running = false
 	hold(player, 600, {"run": -1.0})
-	check(player.run_scale == 0.75, "default world: at least 75 %")
+	check(absf(player.run_scale - run_low) < 0.001, "#384: ↓ + Ctrl: stops at the other edge of the red (%.3f)" % player.run_scale)
 	hold(player, 60, {"break": 1.0, "place": -1.0})
 	check(player.break_scale == 1.0 and player.place_scale == 1.0 and is_equal_approx(player.actions.break_interval, 0.3), "default world: breaking and placing unchanged")
 	hold(player, 1, {}, ["walk"])
-	check(player.walk_scale == 1.0 and player.run_scale == 0.75, "⌫ + W: walk back to 100 %, run kept")
+	check(player.walk_scale == 1.0 and absf(player.run_scale - run_low) < 0.001, "⌫ + W: walk back to 100 %, run kept")
 	player.update_speed(DELTA * 300, true, true, false)
-	check(player.speed_scale == 1.5 and player.walk_scale == 1.0, "↑ alone: all movement, also limited to 150 %")
+	check(absf(player.speed_scale - walk_top) < 0.001 and player.walk_scale == 1.0, "#384: ↑ alone: all movement, stops when the walk reaches the red (%.3f)" % player.speed_scale)
 	player.update_speed(DELTA, true, true, false, false, {"walk": -1.0})
-	check(player.speed_scale == 1.5 and player.walk_scale < 1.0, "↑ with W held: the arrow alone does not count")
-	# 0.0.9.27 (#384) : « Tout plus vite » × « Marche / Course plus vite » : 150 % au plus ensemble (avant : 225 %).
+	check(absf(player.speed_scale - walk_top) < 0.001 and player.walk_scale < 1.0, "↑ with W held: the arrow alone does not count")
 	hold(player, 600, {"walk": 1.0, "run": 1.0})
-	check(player.speed_scale * player.walk_scale <= 1.5001 and player.speed_scale * player.run_scale <= 1.5001, "#384: all movement × walk or run: 150 %% at most together (%.2f, %.2f)" % [player.speed_scale * player.walk_scale, player.speed_scale * player.run_scale])
+	check(player.speed_scale * player.walk_scale <= walk_top + 0.0001 and player.speed_scale * player.run_scale <= run_top + 0.0001, "#384: all movement × walk or run: never in the red (%.3f, %.3f)" % [player.speed_scale * player.walk_scale, player.speed_scale * player.run_scale])
+	# Baissé et voler : bornés à l'usage (voler hors mode développeur : sa barre n'a que le défaut).
+	check(absf(player.scaled_factor(1.3, player.CROUCH_KEYS) - crouch_top) < 0.001, "#384: crouching: never in the red (%.3f)" % player.scaled_factor(1.3, player.CROUCH_KEYS))
+	check(is_equal_approx(player.scaled_factor(1.3, player.FLY_KEYS), 1.0) and is_equal_approx(player.scaled_factor(0.8, player.FLY_RUN_KEYS), 1.0), "#384: flying in a default world: default speeds only")
 	player.update_speed(DELTA, true, false, false, true)
 	# Mode développeur : limites des Attributs, casse et pose réglables.
 	world.developer_mode = true
@@ -112,6 +117,10 @@ func _run() -> void:
 	hold(player, 600, {"place": -1.0})
 	check(player.walk_scale == 2.0 and player.break_scale == 2.0 and player.place_scale == 0.5, "developer world: limits of the attributes (50 to 200 %)")
 	check(is_equal_approx(player.actions.break_interval, 0.15) and is_equal_approx(player.actions.place_interval, 0.6), "breaking twice as fast, placing half as fast")
+	check(is_equal_approx(player.scaled_factor(1.5, player.FLY_KEYS), 1.5), "#384: developer world: flying faster too")
+	player.update_speed(DELTA * 600, true, true, false)
+	check(player.speed_scale > 1.0 and player.speed_scale * player.walk_scale <= 12.0 / Settings.default_of("walk_forward") + 0.0001, "#384: developer world: up to the end of the bar (%.2f m/s)" % (player.speed_scale * player.walk_scale * Settings.default_of("walk_forward")))
+	player.speed_scale = 1.0
 	hold(player, 1, {}, ["break"])
 	check(player.break_scale == 1.0 and is_equal_approx(player.actions.break_interval, 0.3) and player.place_scale == 0.5, "⌫ + left click: breaking back to normal only")
 	player.update_speed(DELTA, true, false, false, true)
@@ -120,14 +129,14 @@ func _run() -> void:
 	hold(player, 600, {"walk": 1.0})
 	world.developer_mode = false
 	player.apply_settings(Settings.default_values())
-	check(player.walk_scale == 1.5, "limits applied again in a default world")
+	check(absf(player.walk_scale - walk_top) < 0.001, "#384: limits applied again in a default world (%.3f)" % player.walk_scale)
 	# 0.0.9.27 (#384) : mode développeur quitté en jeu : la prochaine image ramène tout dans 75 à 150 %.
 	world.developer_mode = true
 	hold(player, 600, {"walk": 1.0, "break": 1.0})
 	player.update_speed(DELTA * 600, true, true, false)
 	world.developer_mode = false
 	player.update_speed(DELTA, true, false, false)
-	check(player.speed_scale == 1.5 and player.speed_scale * player.walk_scale <= 1.5001 and player.break_scale == 1.5, "#384: developer mode left: back within the limits at once (%.2f × %.2f, break %.2f)" % [player.speed_scale, player.walk_scale, player.break_scale])
+	check(player.speed_scale <= 1.5 and player.speed_scale * player.walk_scale <= walk_top + 0.0001 and player.break_scale == 1.5, "#384: developer mode left: back within the limits at once (%.2f × %.2f, break %.2f)" % [player.speed_scale, player.walk_scale, player.break_scale])
 	player.update_speed(DELTA, true, false, false, true)
 	# Un clic avec ↑ ou ⌫ ne casse ni ne pose.
 	Input.parse_input_event(key(KEY_UP, true))
@@ -175,7 +184,7 @@ func _run() -> void:
 	await process_frame
 	check(app.control_buttons.walk_up.text == "↑" and app.control_slot_texts("walk_up")[1] == "W" and app.control_slot_texts("break_up")[1] == "Clic gauche" and app.control_buttons.speed_reset_all.text == "⌫", "new actions in Contrôles")
 	var help: String = load("res://scripts/world.gd").get_help_text(2)
-	check(help.contains("avec W : la marche seule") and help.contains("⌫ deux fois") and help.contains("75 à 150 % dans") and help.contains("Portée : 5 blocs"), "Comment jouer explains the combinations")
+	check(help.contains("avec W : la marche seule") and help.contains("⌫ deux fois") and help.contains("bord du rouge de sa barre") and help.contains("Portée : 5 blocs"), "Comment jouer explains the combinations")
 	root.remove_child(app)
 	app.queue_free()
 	await process_frame

@@ -301,8 +301,12 @@ static func _draw_attribute_track(track: Control, slider: HSlider, key: String) 
 	var marks := attribute_track_marks(slider, key)
 	var y := (slider.size.y - ATTRIBUTE_TRACK_HEIGHT) / 2.0
 	var dim := 1.0 if slider.editable else 0.45
-	var red := Color(ATTRIBUTE_RED, dim)
 	var white := Color(ATTRIBUTE_WHITE, dim)
+	# 0.0.9.30 (#384, demande de l'utilisateur) : en partie, en mode développeur, plus de rouge (toute la barre est permise).
+	if slider.get_meta("no_red", false):
+		track.draw_rect(Rect2(0.0, y, slider.size.x, ATTRIBUTE_TRACK_HEIGHT), white)
+		return
+	var red := Color(ATTRIBUTE_RED, dim)
 	track.draw_rect(Rect2(0.0, y, marks.x, ATTRIBUTE_TRACK_HEIGHT), red)
 	track.draw_rect(Rect2(marks.y, y, slider.size.x - marks.y, ATTRIBUTE_TRACK_HEIGHT), red)
 	# Partie normale : au moins 2 pixels (un attribut fixe en mode par défaut n'a que son défaut).
@@ -319,6 +323,7 @@ func _refresh_attribute_limits() -> void:
 		setting_fields[key].editable = not locked
 		if setting_resets.has(key):
 			setting_resets[key].disabled = locked
+		setting_sliders[key].set_meta("no_red", is_instance_valid(active_world) and active_world.developer_mode)
 		_redraw_attribute_track(setting_sliders[key])
 
 # En partie : les attributs vont avec le monde (jamais dans attributs.json).
