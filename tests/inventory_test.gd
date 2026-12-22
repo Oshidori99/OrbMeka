@@ -381,7 +381,9 @@ func _run() -> void:
 	world.save_now()
 	var saved := Store.read_json(app.catalog.world_folder(item.id).path_join(Store.PLAYER_FILE), Store.valid_player)
 	var bag: Dictionary = saved.get("data", {}).get("inventaire", {})
-	check(bag.get("creatif", {}).get("barre", [])[0] == {"objet": "terre"} and bag.has("survie"), "inventory saved in joueur.json")
+	# 0.0.9.38 : « illimitée » avant, une vraie pile de 99 depuis l'ouverture de l'inventaire (Inventory.make_real).
+	var saved_earth: Dictionary = bag.get("creatif", {}).get("barre", [{}])[0]
+	check(saved_earth.get("objet", "") == "terre" and int(saved_earth.get("nombre", 0)) == 99 and bag.has("survie"), "inventory saved in joueur.json (%s)" % str(saved_earth))
 	var objects := Store.read_json(app.catalog.world_folder(item.id).path_join(Store.OBJECTS_FILE), func(_data): return true)
 	check(objects.get("data", {}).get("objets_au_sol", []).size() == 1, "objects on the ground saved in objets.json")
 	app.return_to_worlds()

@@ -132,9 +132,11 @@ func _run() -> void:
 	check(ui.creative_scroll.custom_minimum_size.y <= root.size.y * 0.5 + 1.0 and ui.creative_scroll.get_v_scroll_bar().custom_minimum_size.x >= 12, "a visible scroll bar, the list at most half the screen")
 	var variant: Object = ui.more_nodes.filter(func(node): return node.get("variant") == true)[0]
 	ui._on_variant(MOUSE_BUTTON_LEFT, variant.item)
-	check(ui.cursor_item.get("epaisseur") == 2.0 and int(ui.cursor_item.get("age")) == 1, "a variant taken with the mouse (2 cm, young)")
+	check(ui.cursor_item.pile[0].get("epaisseur") == 2.0 and int(ui.cursor_item.pile[0].get("age")) == 1, "a variant taken with the mouse (2 cm, young)")
+	var fallen: int = world.ground.entries.size()
 	ui._on_background(_click())
-	check(ui.cursor_item.is_empty() and ui.message.text.ends_with("jeté au sol."), "released outside the window: on the ground (Créatif too)")
+	check(ui.cursor_item.is_empty() and ui.message.text.ends_with("jeté au sol.") and world.ground.entries.size() == fallen + 1, "released outside the window: one on the ground (Créatif too)")
+	_creative_clicks(ui, world.inventory, variant)
 	press(ui, KEY_ESCAPE)
 	check(ui.more_slot == null and ui.is_open(), "Échap closes the variants first, the inventory stays open")
 	# Créatif, objet qu'on a (barre) : seulement ses cartes de détails (une par objet du tas), pas les variantes.
@@ -324,3 +326,42 @@ func send_action(ui: CanvasLayer, action: String) -> void:
 	event.action = action
 	event.pressed = true
 	ui._input(event)
+
+# 0.0.9.38 (signalé par l'utilisateur) : Créatif, de vrais clics sur les cases : un objet pris (catalogue ou « + ») ne
+# montre pas de nombre ; clic droit : un seul posé, à chaque fois ; clic gauche : 99.
+func _press_slot(slot: Object, button: int) -> void:
+	var event := InputEventMouseButton.new()
+	event.button_index = button
+	event.pressed = true
+	event.position = Vector2(4.0, slot.side - 4.0)
+	slot._gui_input(event)
+
+func _creative_clicks(ui: CanvasLayer, inv: RefCounted, variant: Object) -> void:
+	var count := func(index: int) -> int: return Inventory.shown_count(inv.item("grid", index))
+	for source in [["catalogue", ui.catalog_slots[0]], ["« + »", variant]]:
+		for index in [20, 21, 22]:
+			inv.put("grid", index, {})
+		_press_slot(source[1], MOUSE_BUTTON_LEFT)
+		check(ui.cursor.visible and ui.cursor.in_catalog and Inventory.count(ui.cursor_item) == 99, "Créatif, %s: taken, no number shown" % source[0])
+		_press_slot(ui.grid_slots[20], MOUSE_BUTTON_RIGHT)
+		check(count.call(20) == 1 and count.call(21) == 0, "Créatif, %s: right click puts only one (%d)" % [source[0], count.call(20)])
+		_press_slot(ui.grid_slots[20], MOUSE_BUTTON_RIGHT)
+		_press_slot(ui.grid_slots[21], MOUSE_BUTTON_RIGHT)
+		check(count.call(20) == 2 and count.call(21) == 1 and ui.cursor.in_catalog, "Créatif, %s: one more at each right click, still no number" % source[0])
+		_press_slot(ui.grid_slots[22], MOUSE_BUTTON_LEFT)
+		check(count.call(22) == 99 and ui.cursor_item.is_empty(), "Créatif, %s: left click puts the 99 (%d)" % [source[0], count.call(22)])
+		_press_slot(ui.grid_slots[22], MOUSE_BUTTON_LEFT)
+		check(not ui.cursor.in_catalog and Inventory.count(ui.cursor_item) == 99, "Créatif, %s: taken back from a slot, its number shows" % source[0])
+		_press_slot(ui.grid_slots[22], MOUSE_BUTTON_LEFT)
+	# Clic droit sur une sorte du « + » : un seul de plus dans l'inventaire.
+	var total := func() -> int: return inv._places().reduce(func(sum: int, place: Array) -> int: return sum + Inventory.shown_count(inv.item(place[0], place[1])), 0)
+	var before: int = total.call()
+	_press_slot(variant, MOUSE_BUTTON_RIGHT)
+	check(total.call() == before + 1, "Créatif, « + »: right click on a variant adds one (%d)" % (total.call() - before))
+	# Un ancien objet « illimité » déjà dans une case devient une vraie pile à l'ouverture.
+	inv.put("grid", 21, {})
+	inv.put("grid", 21, variant.item.duplicate(true))
+	inv.make_real()
+	check(not Inventory.unlimited(inv.item("grid", 21)) and count.call(21) == 99, "Créatif: an old unlimited object becomes a real stack of 99")
+	for place: Array in inv._places():
+		inv.put(place[0], place[1], {})

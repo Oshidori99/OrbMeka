@@ -1156,6 +1156,7 @@ func show_category(index: int) -> void:
 func open() -> void:
 	message.remove_meta("said")
 	message.text = _hint()
+	inventory.make_real()
 	refresh()
 	screen.visible = true
 	hud_bar.visible = false
@@ -1285,6 +1286,8 @@ func _put_cursor(area: String, index: int) -> void:
 		cursor_from = []
 	elif not Inventory.same_kind(rest, before):
 		cursor_from = [area, index]
+		# Échangé : ce qu'on tient vient maintenant de cette case, plus du catalogue.
+		cursor_catalog = false
 	_show_cursor()
 
 # 0.0.7.19 : dit pourquoi (poids, volume ou nombre). 0.0.8.66 : le texte seul (aussi pour une partie refusée).
@@ -1405,10 +1408,16 @@ func _put_one(place: Array) -> void:
 		sounded.emit("refus")
 	else:
 		sounded.emit("objet_poser")
-	cursor_item = _join(parts[0], rest)
+	# 0.0.9.38 : pris dans le catalogue, le tas ne s'épuise pas : un clic gauche en pose toujours 99 ensuite.
+	if not _endless():
+		cursor_item = _join(parts[0], rest)
 	if cursor_item.is_empty():
 		cursor_from = []
 	_show_cursor()
+
+# 0.0.9.38 : on tient un tas entier du catalogue (Créatif) : sans fin, et sans nombre affiché.
+func _endless() -> bool:
+	return cursor_catalog and Inventory.count(cursor_item) >= Inventory.CREATIVE_STACK
 
 # Deux tas du même genre réunis (ce qui reste en main).
 static func _join(a: Dictionary, b: Dictionary) -> Dictionary:
@@ -1461,7 +1470,11 @@ func _on_catalog(button: int, index: int) -> void:
 		return
 	# 0.0.8.26 (demande de l'utilisateur) : une vraie pile de 99 (un outil : 1), qui se partage en glissant et se pose une à
 	# une au clic droit.
-	var value := Inventory.real_stack(Inventory.catalog_item(objects[index]))
+	_take_new(button, Inventory.catalog_item(objects[index]))
+
+# Un objet du catalogue ou une de ses sortes (« + ») : clic gauche, on le tient ; clic droit, un de plus dans l'inventaire.
+func _take_new(button: int, from_catalog: Dictionary) -> void:
+	var value := Inventory.real_stack(from_catalog)
 	cursor_catalog = button != MOUSE_BUTTON_RIGHT
 	# 0.0.8.85 (signalé par l'utilisateur : chaque clic droit remettait 99 branches) : le clic droit en ajoute UN à
 	# l'inventaire (sur une pile pareille, sinon dans une case libre).
@@ -1549,6 +1562,8 @@ func _drop_cursor() -> void:
 	_show_cursor()
 
 func _show_cursor() -> void:
+	# 0.0.9.38 (demande de l'utilisateur) : un objet du catalogue sous la souris : pas de « 99 ».
+	cursor.in_catalog = _endless()
 	cursor.show_item(cursor_item)
 	cursor.visible = not cursor_item.is_empty()
 	_follow_mouse()
@@ -1627,9 +1642,11 @@ func throw_cursor() -> void:
 	if cursor_item.is_empty():
 		_say("Prenez d'abord un objet, puis cliquez sur Jeter (ou lâchez-le hors de la fenêtre).")
 		return
-	var thrown := cursor_item
+	# 0.0.9.38 : un tas du catalogue : un seul tombe (avant : les 99), le reste disparaît.
+	var thrown: Dictionary = Inventory._split(cursor_item, Inventory.count(cursor_item) - 1)[1] if _endless() else cursor_item
 	cursor_item = {}
 	cursor_from = []
+	cursor_catalog = false
 	_discard(thrown)
 	_show_cursor()
 
@@ -2084,17 +2101,10 @@ func close_tool_card() -> void:
 	tool_card = null
 	tool_card_value = {}
 
+# 0.0.9.38 (signalé par l'utilisateur) : comme un objet du catalogue. Avant, un objet « illimité » : le clic droit en posait
+# 99 dans la case au lieu d'un seul (la vraie pile de 0.0.8.26 n'avait été faite que pour le catalogue).
 func _on_variant(button: int, value: Dictionary) -> void:
-	if button == MOUSE_BUTTON_RIGHT:
-		var free: Array = inventory.first_free()
-		if free.is_empty():
-			_say("Plus de case libre.")
-		else:
-			inventory.put(free[0], free[1], value.duplicate(true))
-		return
-	cursor_item = value.duplicate(true)
-	cursor_from = []
-	_show_cursor()
+	_take_new(button, value)
 
 # Sous-possibilités ouvertes au « + » : fermées dès que la souris quitte la case et ses lignes.
 func _watch_more() -> void:

@@ -176,7 +176,7 @@ L'utilisateur peut lancer Claude Code dans le cloud depuis son téléphone, sur 
   `.\tools\mesurer.ps1` (`-Carte 1` = Radeon 610M, le « PC bon marché » ; résultats dans docs/mesures/ ; il note les
   images gelées et les shaders préparés, « gel_N ») et tableau docs/idees/optimisation.md (idées restantes et non
   retenues comprises ; S9 en 0.1.5).
-- **0.0.9 — Animaux** : 0.0.9.37 publiée (22.12 : écureuils au trou, #371 ; 0.0.9.36 : vrais gestes avec les animaux, #364 ; 0.0.9.35 : Nekoshi tout refait, #388 ; 0.0.9.34 : balle de fibres, #380 ; cadeau de Nekoshi toutes les 12 h réelles ; 0.0.9.33 : sphères, 6 points par choc mais plus rares ; 0.0.9.32 : sphères de 1,5 m, #383 ; 0.0.9.31 : ↑ ↓ font bouger les barres d'Attributs, #384 ; 0.0.9.30 : gros bois à mains nues
+- **0.0.9 — Animaux** : 0.0.9.38 publiée (22.12 : Créatif, clic droit = un seul objet, aussi pour les sortes du « + » ; 0.0.9.37 : écureuils au trou, #371 ; 0.0.9.36 : vrais gestes avec les animaux, #364 ; 0.0.9.35 : Nekoshi tout refait, #388 ; 0.0.9.34 : balle de fibres, #380 ; cadeau de Nekoshi toutes les 12 h réelles ; 0.0.9.33 : sphères, 6 points par choc mais plus rares ; 0.0.9.32 : sphères de 1,5 m, #383 ; 0.0.9.31 : ↑ ↓ font bouger les barres d'Attributs, #384 ; 0.0.9.30 : gros bois à mains nues
   #390). **Restent** (plan validé le 21.12, Opus ; effort élevé fini) :
   **effort extra** (l'utilisateur préfère du bon travail, 21.12) : #391 (détecteur d'animaux en vraie boussole, plus tard). Prochaine version avec [tests] : 0.0.9.42. Plus tard : #366 (barre « Amour » et petits), #368 (vraie couronne en or :
   **rappeler à l'utilisateur de régler Opus max** ; mère de Nekoshi « Mère Neko-chan », déesse, qui se passe la couronne
