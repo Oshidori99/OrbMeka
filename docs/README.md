@@ -1,8 +1,20 @@
-# OrbMeka™ — prototype 0.0.9.43
+# OrbMeka™ — prototype 0.0.9.44
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
 
 D'abord la série en cours, version par version ; puis le guide (« Lancer et choisir un monde »). Séries d'avant : [0.0.8](anciennes-versions/0.0.8.md) · [0.0.7](anciennes-versions/0.0.7.md) · [0.0.6](anciennes-versions/0.0.6.md) · [0.0.5](anciennes-versions/0.0.5.md) · [0.0.4](anciennes-versions/0.0.4.md) · [0.0.3](anciennes-versions/0.0.3.md) · [0.0.2](anciennes-versions/0.0.2.md). En deux lignes par version : [HISTORIQUE.txt](HISTORIQUE.txt).
+
+## 0.0.9.44 — Anciens mondes rangés
+Publiée. #396 (« Versions sécurisées » regarde aussi les animaux ; règle de l'utilisateur, 22.12).
+- **Un monde est ancien** si son terrain **ou une de ses espèces d'animaux** est d'une version plus ancienne que celle du jeu.
+  Une espèce absente ne compte pas : elle prend la version actuelle à l'ouverture.
+- Tout suit : rangement dans « Versions sécurisées », « ! » jaune, « Cacher les anciens mondes », et le message à l'ouverture,
+  qui dit maintenant ce qui est ancien (le terrain, ou quels animaux).
+- **Un ancien monde ramené dans « Par défaut » y reste visible**, même avec « Cacher les anciens mondes » (avant : caché).
+- Rien ne change dans les mondes : seul leur dossier est déplacé.
+- Tests réussis : listes de mondes, gestion des mondes, menus, réglages, sauvegarde, version.
+- À tester : Mes mondes (T75 à T77 et T79 à T85 partent dans « Versions sécurisées », T86 à T88 restent) ; ouvrir T84 et lire le
+  message ; le ramener dans « Par défaut » : il y reste.
 
 ## 0.0.9.43 — Dossiers rangés
 Publiée. #392, seconde moitié (finie). **Rien ne change dans le jeu.**

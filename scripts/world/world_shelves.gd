@@ -1,19 +1,20 @@
 extends RefCounted
 # 0.0.6 : trois listes de mondes (Paramètres généraux → Mondes) : « Par défaut » (worlds.json, user://mondes),
-# « Sécurisés » (choisis par le joueur) et « Versions sécurisées » (anciennes générations). Chaque liste a son
+# « Sécurisés » (choisis par le joueur) et « Versions sécurisées » (ancien terrain ou anciens animaux). Chaque liste a son
 # propre index et son propre dossier : les anciennes versions du jeu ne lisent que worlds.json, elles ne voient
 # donc jamais les mondes mis en sécurité et ne peuvent pas les abîmer. Sous-dossiers (un seul niveau) et
 # exceptions dans mondes-dossiers.json, que les anciennes versions ignorent aussi.
 const Catalog = preload("res://scripts/world/world_catalog.gd")
 const Store = preload("res://scripts/world/world_store.gd")
 const Generation = preload("res://scripts/terrain/world_generation.gd")
+const AnimalSpecies = preload("res://scripts/animals/animal_species.gd")
 const LISTS := ["default", "secure", "versions"]
 const NAMES := {"default": "Par défaut", "secure": "Sécurisés", "versions": "Versions sécurisées"}
 const ICONS := {"default": "🌍", "secure": "🔒", "versions": "🕰️"}
 const HELP := {
 	"default": "Mondes visibles par toutes les versions du jeu.",
 	"secure": "Mondes mis à l'abri : seules les versions qui connaissent ces dossiers les voient, aucune ancienne version ne peut les modifier.",
-	"versions": "Mondes d'une ancienne génération, mis à l'abri de la même façon ; les ramener dans « Par défaut » en fait une exception.",
+	"versions": "Mondes dont le terrain ou les animaux sont d'une ancienne version, mis à l'abri de la même façon ; les ramener dans « Par défaut » en fait une exception.",
 }
 const MAX_FOLDER_NAME := 32
 var catalogs := {}
@@ -35,8 +36,30 @@ func _init(default_catalog: Catalog) -> void:
 		catalogs[list].siblings = LISTS.filter(func(other): return other != list).map(func(other): return catalogs[other])
 	_read()
 
+# Règle (22.12, #396) : une nouveauté réservée aux nouveaux mondes a toujours un numéro regardé ici.
 static func is_old(item: Dictionary) -> bool:
-	return not item.is_empty() and int(item.get("generation", {}).get("version", 0)) < Generation.VERSION
+	return not item.is_empty() and (old_terrain(item) or not old_animals(item).is_empty())
+
+static func old_terrain(item: Dictionary) -> bool:
+	return int(item.get("generation", {}).get("version", 0)) < Generation.VERSION
+
+# 0.0.9.44 (#396) : espèces dont ce monde garde une ancienne version d'apparition. Une espèce absente ne compte pas :
+# elle prend la version actuelle à l'ouverture ; une espèce inconnue vient d'une version plus récente du jeu.
+static func old_animals(item: Dictionary) -> Array:
+	var saved: Variant = item.get("animals")
+	if not saved is Dictionary:
+		return []
+	return AnimalSpecies.SPECIES.keys().filter(func(species): return int(saved.get(species, AnimalSpecies.SPECIES[species].version)) < int(AnimalSpecies.SPECIES[species].version))
+
+# Ce qui est ancien, pour le message à l'ouverture.
+static func old_text(item: Dictionary) -> String:
+	var lines: Array = []
+	if old_terrain(item):
+		lines.append("Terrain : génération version %d ; cette version du jeu utilise la version %d." % [int(item.get("generation", {}).get("version", 0)), Generation.VERSION])
+	var animals := old_animals(item)
+	if not animals.is_empty():
+		lines.append("Animaux d'une version plus ancienne : %s." % ", ".join(animals.map(func(species): return str(AnimalSpecies.SPECIES[species].name).to_lower())))
+	return "\n".join(lines)
 
 func list_of(id: String) -> String:
 	for list in LISTS:

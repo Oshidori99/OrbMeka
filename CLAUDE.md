@@ -100,6 +100,9 @@ Suivi du travail : GitHub Project https://github.com/users/Oshidori99/projects/1
   simulation, proche, lointaine, loin avec rattrapage du temps (scripts/animals/animals.gd), leur dessin (scripts/animals/animal_view.gd).
   **Un tirage d'espèce qui change = une nouvelle version d'apparition** (SPECIES.<espèce>.version, gardée par monde dans
   monde.json) : les familles des mondes existants ne changent jamais.
+- **Nouveauté réservée aux nouveaux mondes** (règle de l'utilisateur, 22.12, #396) : toujours un numéro gardé par monde et regardé par
+  `is_old` (scripts/world/world_shelves.gd : génération du terrain, versions des animaux) ; les anciens mondes vont alors dans
+  « Versions sécurisées ». Un nouveau genre de numéro : l'ajouter à `is_old` et à `old_text`.
 - Lointain simplifié (scripts/terrain/far_terrain.gd), eau qui coule (scripts/terrain/water.gd), arbres (scripts/nature/trees.gd), plantes (scripts/nature/plants.gd),
   rochers et cailloux (scripts/nature/rocks.gd).
 - Règles : même graine = même monde ; mondes légers (seulement les changements, compressés) ; mesurer les performances sur PC et sur le Web.
@@ -182,9 +185,9 @@ L'utilisateur peut lancer Claude Code dans le cloud depuis son téléphone, sur 
   `.\tools\mesurer.ps1` (`-Carte 1` = Radeon 610M, le « PC bon marché » ; résultats dans docs/mesures/ ; il note les
   images gelées et les shaders préparés, « gel_N ») et tableau docs/idees/optimisation.md (idées restantes et non
   retenues comprises ; S9 en 0.1.5).
-- **0.0.9 — Animaux** : 0.0.9.43 publiée (22.12 : scripts, sons et guide rangés, #392 finie ; 0.0.9.42 : world.gd découpé en huit fichiers, #392 première moitié ; 0.0.9.41 : taches noires dans les arbres au loin, #393 ; 0.0.9.40 : boussoles des animaux, #391 ; 0.0.9.39 : œuf de Nekoshi : arrivée à 12 m, Ronronnelle vue à 7 m, #394 ; 0.0.9.38 : Créatif, clic droit = un seul objet, aussi pour les sortes du « + » ; 0.0.9.37 : écureuils au trou, #371 ; 0.0.9.36 : vrais gestes avec les animaux, #364 ; 0.0.9.35 : Nekoshi tout refait, #388 ; 0.0.9.34 : balle de fibres, #380 ; cadeau de Nekoshi toutes les 12 h réelles ; 0.0.9.33 : sphères, 6 points par choc mais plus rares ; 0.0.9.32 : sphères de 1,5 m, #383 ; 0.0.9.31 : ↑ ↓ font bouger les barres d'Attributs, #384 ; 0.0.9.30 : gros bois à mains nues
+- **0.0.9 — Animaux** : 0.0.9.44 publiée (22.12 : anciens mondes rangés aussi selon leurs animaux, #396 ; 0.0.9.43 : scripts, sons et guide rangés, #392 finie ; 0.0.9.42 : world.gd découpé en huit fichiers, #392 première moitié ; 0.0.9.41 : taches noires dans les arbres au loin, #393 ; 0.0.9.40 : boussoles des animaux, #391 ; 0.0.9.39 : œuf de Nekoshi : arrivée à 12 m, Ronronnelle vue à 7 m, #394 ; 0.0.9.38 : Créatif, clic droit = un seul objet, aussi pour les sortes du « + » ; 0.0.9.37 : écureuils au trou, #371 ; 0.0.9.36 : vrais gestes avec les animaux, #364 ; 0.0.9.35 : Nekoshi tout refait, #388 ; 0.0.9.34 : balle de fibres, #380 ; cadeau de Nekoshi toutes les 12 h réelles ; 0.0.9.33 : sphères, 6 points par choc mais plus rares ; 0.0.9.32 : sphères de 1,5 m, #383 ; 0.0.9.31 : ↑ ↓ font bouger les barres d'Attributs, #384 ; 0.0.9.30 : gros bois à mains nues
   #390). **Restent** (plan validé le 21.12, Opus ; effort élevé fini) :
-  **effort extra**, dans l'ordre (22.12) : #392 finie (0.0.9.42 et 0.0.9.43). Attend son « vas-y » : #395 (la nuit, écureuil et pic hors de leur nid). Prochaine version avec [tests] : 0.0.9.48. Plus tard : #366 (barre « Amour » et petits), #368 (vraie couronne en or :
+  **effort extra**, dans l'ordre (22.12) : #392 finie (0.0.9.42 et 0.0.9.43). « Vas-y » reçu le 22.12 : 0.0.9.45 (#395, la nuit, écureuil et pic hors de leur nid), 0.0.9.46 (#397, rats démons plus faciles). Prochaine version avec [tests] : 0.0.9.48. Plus tard : #366 (barre « Amour » et petits), #368 (vraie couronne en or :
   **rappeler à l'utilisateur de régler Opus max** ; mère de Nekoshi « Mère Neko-chan », déesse, qui se passe la couronne
   avec lui ; pas de 0.0.9.22 pour elle, choix de l'utilisateur le 13.12 : plus tard), #336
   (détecteur gratuit les premiers jours), #359 (terrain). Milestone 0.1.4 au-delà de 12 issues (14) : à couper.

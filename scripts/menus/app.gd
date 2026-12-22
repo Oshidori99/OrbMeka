@@ -783,12 +783,13 @@ func refresh_world_list(preferred_id: String = "") -> void:
 	for item in catalog.worlds:
 		if on and shelf.folder_of(item.id) != world_subfolder:
 			continue
-		if world_list_name == "default" and settings.values.get("hide_old_worlds", "off") == "on" and is_old_world(item):
+		# 0.0.9.44 (#396) : un ancien monde ramené ici par le joueur (exception) reste visible.
+		if world_list_name == "default" and settings.values.get("hide_old_worlds", "off") == "on" and is_old_world(item) and not (on and item.id in shelf.exceptions):
 			hidden += 1
 			continue
 		_add_list_entry(item.name, item.id)
 	if hidden > 0:
-		notes.append("%d monde(s) d'anciennes générations caché(s) (Paramètres → Mondes)." % hidden)
+		notes.append("%d ancien(s) monde(s) caché(s) (Paramètres → Mondes)." % hidden)
 	var secured: int = shelf.catalogs.secure.worlds.size() + shelf.catalogs.versions.worlds.size()
 	if not on and secured > 0:
 		notes.append("%d monde(s) en sécurité, visibles avec Paramètres → Mondes → Dossiers sécurisés." % secured)
@@ -1140,11 +1141,10 @@ func open_selected_world() -> void:
 		open_world_loading(id)
 		return
 	pending_old_world = id
-	old_world_message.text = "« %s » a été créé avec la génération version %d ; cette version du jeu utilise la version %d.
-Le monde reste tel qu'il a été créé : les nouveautés du monde n'y apparaîtront pas." % [item.name, int(item.get("generation", {}).get("version", 0)), Generation.VERSION]
+	old_world_message.text = "« %s » est un ancien monde.\n%s\nIl reste tel qu'il a été créé : ces nouveautés n'y apparaîtront pas." % [item.name, WorldShelves.old_text(item)]
 	show_page("old_world_confirm")
 
-# 0.0.6 : monde créé avec une génération plus ancienne que celle de cette version du jeu.
+# 0.0.6 : monde créé avec une génération plus ancienne que celle de cette version du jeu ; 0.0.9.44 : ou d'anciens animaux.
 # Dans une ancienne version du jeu, les mondes de sa propre génération ne sont donc pas signalés.
 func is_old_world(item: Dictionary) -> bool:
 	return WorldShelves.is_old(item)
