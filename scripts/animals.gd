@@ -291,6 +291,24 @@ class Animal:
 	var climb_top := 0.0
 	var climb_phase := 0
 	var climb_wait := 0.0
+	# 0.0.9.37 (#371, squirrel_life.gd) : l'écureuil et son trou : où il en est (0 : rien), pourquoi il y va, le trou (animals.gd,
+	# squirrel_home), avancement, attente, côté du tronc, taille ; se cache-t-il ; la tête en bas (0 à 1) ; sa noisette, dans
+	# la gueule ou non ; la poursuite : bonds qui restent, avec qui, est-ce lui qui poursuit.
+	var den := 0
+	var den_why := ""
+	var den_home: Dictionary = {}
+	var den_t := 0.0
+	var den_wait := 0.0
+	var den_angle := 0.0
+	var den_from := Vector3.ZERO
+	var den_size := 1.0
+	var den_hide := false
+	var flip := 0.0
+	var nut := 0
+	var carry := false
+	var chase_left := 0
+	var chase_rank := -1
+	var chaser := false
 	# 0.0.9.6 : hauteur de l'arc d'un bond (-1 : celle du grand bond) ; piranha : but en trois dimensions, tangage.
 	var leap_lift := -1.0
 	var target3 := Vector3.ZERO
@@ -361,7 +379,11 @@ class Family:
 	var work_tree := ""
 	var work_from := -1.0e9
 	var caches_taken: Dictionary = {}
+	# 0.0.9.37 (#371) : quand l'un d'eux a prévenu les autres pour la dernière fois (« clock »).
+	var warned_at := -1000.0
 
+const SquirrelLife = preload("res://scripts/squirrel_life.gd")
+var squirrels := SquirrelLife.new()
 var world: Node3D
 var terrain: SmoothTerrain
 var world_seed := 0
@@ -428,6 +450,7 @@ func setup(world_node: Node3D, land: SmoothTerrain, seed_value: int, apparition:
 	var started := Time.get_ticks_usec()
 	name = "Animaux"
 	world = world_node
+	squirrels.animals = self
 	terrain = land
 	world_seed = seed_value
 	versions = apparition.duplicate()
@@ -827,6 +850,7 @@ func _place_far(family: Family, animal: Animal, night: bool, always: bool, reach
 	animal.startled = false
 	animal.tree = null
 	animal.climb_phase = 0
+	squirrels.forget(animal)
 	animal.angry = 0.0
 	animal.charging = false
 	# 0.0.9.6 : un piranha : une autre place dans l'eau de son lac.
@@ -917,7 +941,12 @@ func _step(animal: Animal, family: Family, delta: float, night: bool) -> void:
 	if animal.think <= 0.0 and thinks < _think_limit:
 		thinks += 1
 		_think(animal, family, night)
-	if animal.state == Species.CLIMB:
+	if animal.flip > 0.0 and animal.state != Species.CLIMB:
+		animal.flip = maxf(animal.flip - delta / 0.3, 0.0)
+	if animal.den >= SquirrelLife.MONTE:
+		if animal.state == Species.CLIMB:
+			squirrels.step(animal, family, delta)
+	elif animal.state == Species.CLIMB:
 		_climb_step(animal, family, delta)
 	elif animal.state == Species.WALK or animal.state == Species.BOUND:
 		_move(animal, family, delta)
@@ -932,6 +961,9 @@ func _think(animal: Animal, family: Family, night: bool) -> void:
 	animal.think = (THINK_NEAR if distance < 24.0 else THINK_FAR) * rng.randf_range(0.85, 1.15)
 	animal.stride = 1 if distance < STRIDE_2 else (2 if distance < STRIDE_4 else 4)
 	animal.close = _space != null and distance < RAY_REACH
+	# 0.0.9.37 (#371) : un écureuil dans son arbre (il monte à son trou, y dort, en sort).
+	if bool(info.get("tricks", false)) and squirrels.think(animal, family, distance, night):
+		return
 	# 0.0.9.5 (#150) : accroché à un tronc : il y reste (rien d'autre), redescend, ou saute si l'arbre n'est plus là.
 	if animal.state == Species.CLIMB:
 		_climb_think(animal, family, distance)
@@ -1009,6 +1041,11 @@ func _think(animal: Animal, family: Family, night: bool) -> void:
 				dirty = true
 			_flee(animal, family, away, distance)
 			return
+		# 0.0.9.37 (#371) : quelqu'un approche : l'un d'eux prévient les siens.
+		elif bool(info.get("tricks", false)) and not moving and squirrels.warn(animal, family, distance, limit):
+			return
+	if animal.chase_left > 0 and squirrels.follow(animal, family):
+		return
 	if animal.toy > TOY_NONE and _ball_think(animal, family, distance):
 		return
 	if moving:
@@ -1062,6 +1099,9 @@ func _choose(animal: Animal, family: Family, night: bool) -> void:
 	# La nuit, un animal de jour rentre dormir au nid, serré contre les siens (0.0.9.5 : le renard, le jour, devant son
 	# terrier).
 	if _sleeps(animal, family, night):
+		# 0.0.9.37 (#371) : l'écureuil monte dormir dans son trou.
+		if bool(info.get("tricks", false)) and squirrels.go(animal, family, "dort"):
+			return
 		var nest := _nest(family, animal)
 		var to_nest := here.distance_to(nest)
 		if to_nest < 0.3 or (animal.tries >= 6 and from_home <= family.radius):
@@ -1080,6 +1120,9 @@ func _choose(animal: Animal, family: Family, night: bool) -> void:
 			_hemmed(animal, family, nest, night)
 		return
 	animal.tries = 0
+	# 0.0.9.37 (#371) : un écureuil finit ce qu'il a commencé (une noisette, une poursuite).
+	if bool(info.get("tricks", false)) and squirrels.carry_on(animal, family):
+		return
 	# 0.0.9.8 (#60) : Brioche, en très grande confiance, suit le joueur (sans trop s'éloigner de son coin).
 	if bool(info.get("pet", false)) and not info.has("pet_from") and _follow(animal, family):
 		return
@@ -1109,6 +1152,9 @@ func _choose(animal: Animal, family: Family, night: bool) -> void:
 		var apart := here.distance_to(beside)
 		if apart > 2.0 and _pick(animal, family, beside, 0.5, 1.4, apart > 4.0):
 			return
+	# 0.0.9.37 (#371) : les autres gestes des écureuils (toilette, noisettes, poursuites…).
+	if bool(info.get("tricks", false)) and squirrels.fancy(animal, family):
+		return
 	# 0.0.9.19 (#351, l'utilisateur ne les voyait jamais grimper) : de jour, un écureuil va parfois de lui-même faire un
 	# tour sur un tronc tout proche (seulement près du joueur : là où sont les collisions des arbres).
 	if bool(info.get("climbs", false)) and animal.close and roll > 1.0 - CLIMB_CALM_SHARE:
@@ -1203,6 +1249,8 @@ func _idle(animal: Animal, state: int, seconds: float) -> void:
 	animal.time_left = seconds
 	animal.speed = 0.0
 	animal.fleeing = false
+	if animal.den == SquirrelLife.VA:
+		animal.den = SquirrelLife.RIEN
 
 # Part vers « to », pour prendre l'état « then » à l'arrivée.
 func _go(animal: Animal, to: Vector2, state: int, speed: float, then: int, then_time: float) -> void:
@@ -1212,6 +1260,8 @@ func _go(animal: Animal, to: Vector2, state: int, speed: float, then: int, then_
 	animal.then = then
 	animal.then_time = then_time
 	animal.fleeing = false
+	if animal.den == SquirrelLife.VA:
+		animal.den = SquirrelLife.RIEN
 	animal.time_left = Vector2(animal.position.x, animal.position.z).distance_to(to) / maxf(speed, 0.05)
 
 # Part vers un but praticable autour de « center » (entre low et high mètres), chemin compris, par bonds (hurry) ou
@@ -1261,7 +1311,9 @@ func _flee(animal: Animal, family: Family, away: Vector2, distance: float) -> vo
 	animal.food = Vector3.INF
 	animal.toy = TOY_NONE
 	# 0.0.9.5 (#150) : un écureuil file vers le tronc le plus proche et y grimpe.
-	if bool(info.get("climbs", false)) and _go_climb(animal, family, away):
+	# 0.0.9.37 (#371) : à son trou, s'il est tout près.
+	animal.chase_left = 0
+	if bool(info.get("climbs", false)) and (squirrels.flee_home(animal, family, away) or _go_climb(animal, family, away)):
 		_alert_family(animal, family)
 		return
 	var direction := away / distance if distance > 0.01 else Vector2.from_angle(rng.randf() * TAU)
@@ -1294,12 +1346,16 @@ func _flee(animal: Animal, family: Family, away: Vector2, distance: float) -> vo
 func _alert_family(animal: Animal, family: Family) -> void:
 	for other: Animal in family.members:
 		# 0.0.9.36 (#364) : pas celui que le joueur caresse ou nourrit : la main le rassure.
-		if other != animal and other.called <= clock and other.state != Species.WALK and other.state != Species.BOUND and other.state != Species.CLIMB and not other.airborne and other.dying <= 0.0:
+		if other != animal and other.called <= clock and other.den < SquirrelLife.MONTE and other.state != Species.WALK and other.state != Species.BOUND and other.state != Species.CLIMB and not other.airborne and other.dying <= 0.0:
 			other.state = Species.WATCH
 			other.time_left = rng.randf_range(1.0, 2.5)
 			other.heading = atan2(observer.x - other.position.x, observer.z - other.position.z)
 
 func _arrive(animal: Animal, family: Family) -> void:
+	# 0.0.9.37 (#371) : au pied de son arbre : il monte à son trou.
+	if animal.den == SquirrelLife.VA and squirrels.at_trunk(animal, Vector2(animal.position.x, animal.position.z)):
+		squirrels.start_climb(animal)
+		return
 	var was_fleeing := animal.fleeing
 	animal.charging = false
 	_idle(animal, animal.then, animal.then_time)
@@ -1368,6 +1424,9 @@ func _move(animal: Animal, family: Family, delta: float) -> void:
 	# 0.0.9.19 (#351) : au pied de son arbre (le tronc touché) : il y grimpe tout de suite.
 	if animal.tree != null and animal.climb_phase == 1 and is_instance_valid(animal.tree) and Vector2(nx, nz).distance_to(animal.trunk) < _trunk_radius(animal.tree) + CLIMB_REACH:
 		_arrive(animal, family)
+		return
+	if animal.den == SquirrelLife.VA and squirrels.at_trunk(animal, Vector2(nx, nz)):
+		squirrels.start_climb(animal)
 		return
 	var ground := _ground(nx, nz, animal.position.y, animal.close)
 	var rise := ground - animal.position.y
@@ -2020,6 +2079,8 @@ func _climb_step(animal: Animal, family: Family, delta: float) -> void:
 		-1:
 			animal.position.y -= CLIMB_SPEED * delta
 			animal.hop += CLIMB_SPEED * delta
+			# 0.0.9.37 (#371) : il se retourne et descend la tête en bas.
+			animal.flip = minf(animal.flip + delta / SquirrelLife.FLIP_TIME, 1.0)
 			if animal.position.y <= animal.climb_base:
 				animal.position.y = animal.climb_base
 				animal.tree = null
@@ -2141,11 +2202,11 @@ func call_over(animal: Animal, family: Family, to: Vector2, seconds: float) -> b
 
 # Va-t-il accepter ce qu'on lui tend ? (le geste le montre avant l'effet)
 func feed_ok(animal: Animal, family: Family, item: String) -> bool:
-	return likes(family, item) and animal.state != Species.SLEEP and not animal.airborne and not animal.leaping and trust_score(animal, family, item) >= ACCEPT - 0.1
+	return likes(family, item) and animal.state != Species.SLEEP and animal.den < SquirrelLife.MONTE and not animal.airborne and not animal.leaping and trust_score(animal, family, item) >= ACCEPT - 0.1
 
 # Clic droit avec « item » en main : il le prend et le mange (vrai), ou il refuse et s'en va (faux).
 func feed(animal: Animal, family: Family, item: String) -> bool:
-	if not likes(family, item) or animal.state == Species.SLEEP or animal.airborne or animal.leaping:
+	if not likes(family, item) or animal.state == Species.SLEEP or animal.den >= SquirrelLife.MONTE or animal.airborne or animal.leaping:
 		return false
 	var away := Vector2(animal.position.x - observer.x, animal.position.z - observer.z)
 	# Ce qu'on lui tend vraiment : un peu plus facile que de le voir de loin.
@@ -3214,6 +3275,8 @@ func squirrel_home(family: Family) -> Dictionary:
 
 # Dans sa loge ou son nid (endormi) : pas dessiné, pas visé.
 func inside(animal: Animal, family: Family) -> bool:
+	if animal.den == SquirrelLife.DEDANS:
+		return true
 	if animal.state != Species.SLEEP or family.placed:
 		return false
 	if bool(family.info.get("perches", false)):

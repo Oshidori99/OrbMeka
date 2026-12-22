@@ -1,6 +1,23 @@
-# OrbMeka™ — prototype 0.0.9.36
+# OrbMeka™ — prototype 0.0.9.37
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
+
+## 0.0.9.37 — Les écureuils dans leur arbre
+Publiée. #371 (écureuils au trou), avec d'autres animations (choix de l'utilisateur du 22.12).
+- **Leur trou** (la loge finie d'un pic, ou leur nid de feuilles) : le soir, ils grimpent en tournant autour du tronc
+  jusqu'au bon côté et à la bonne hauteur, y entrent et y dorment. Le matin : la tête sort, puis ils redescendent la tête en
+  bas et s'étirent. Aucun arbre n'est creusé.
+- **En fuite** : dans leur trou s'il est à moins de 11 m ; ils sortent la tête pour regarder, et redescendent quand on
+  s'éloigne. Un arbre coupé : ils en tombent, sans mal.
+- **Noisettes** : ils grattent la terre, en trouvent une, la portent dans la gueule et la rentrent, ou l'enterrent plus loin.
+- **Autres gestes** : toilette du museau, étirement, se poursuivre à deux puis jouer, la queue qui fouette (avec un cri) pour
+  prévenir les autres quand on approche. Pour descendre d'un arbre, ils ont toujours la tête en bas.
+- Rien de tout cela n'est enregistré ; les mondes et les familles ne changent pas.
+- Tests réussis : ecureuils (nouveau, 27, avec six tirages différents), animaux, pics, brioche, brioche_celeste, balle,
+  gestes, difficulte, hostiles, detecteur_animaux, modeles_gardes, sons, optimisation, menu, prototype, history_resume,
+  public_launcher ; tous les tests sur GitHub (cette version). Images regardées : trou, nid, noisette, gestes.
+- À tester : le soir, près d'un arbre à écureuils (nid ou trou de pic) ; le matin au même endroit ; s'approcher vite d'eux
+  près de leur arbre ; les regarder de loin le jour (noisettes, poursuites) ; couper leur arbre.
 
 ## 0.0.9.36 — Vrais gestes avec les animaux
 Publiée. #364 (vraies animations, tous les gestes), choix de l'utilisateur du 21 et du 22.12.

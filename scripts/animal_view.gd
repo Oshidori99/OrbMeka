@@ -276,6 +276,7 @@ func update(delta: float) -> void:
 		_choose_works(_eye(), draw_distance * draw_distance)
 		_place_works()
 	_place_animated()
+	_place_nuts()
 	_place_series()
 	_place_spheres()
 	_place_dens()
@@ -370,7 +371,16 @@ func _place_animated() -> void:
 			size *= clampf(0.15 + 0.85 * grown + sin(grown * PI) * 0.18, 0.05, 1.2)
 		var node: Node3D = slot.node
 		node.visible = animal.away <= 0.0
-		node.transform = Transform3D(Basis(Vector3.UP, animal.heading).scaled(Vector3(size, size, size)), at)
+		# 0.0.9.37 (#371) : dans son trou, il se fait petit ; la tête en bas : retourné sur le tronc (autour de son ventre),
+		# ou basculé en avant (il sort de son trou, il se pose au sol).
+		size *= animal.den_size
+		var turned := Basis(Vector3.UP, animal.heading)
+		if animal.flip > 0.0:
+			var middle: float = float(info.height) * animal.size * animal.den_size * 0.5
+			var over: float = PI * smoothstep(0.0, 1.0, animal.flip)
+			turned = turned * (Basis(Vector3.BACK, over) if animal.state == Species.CLIMB and animal.den != SquirrelLife.SORT and animal.den != SquirrelLife.GUETTE else Basis(Vector3.RIGHT, over))
+			at += Vector3.UP * middle - turned * (Vector3.UP * middle)
+		node.transform = Transform3D(turned.scaled(Vector3(size, size, size)), at)
 		# 0.0.9.6 : frappé : éclairé de rouge le temps de l'éclat.
 		var kept: Dictionary = slot.models[slot.species]
 		var lit: bool = animal.flash > 0.0
@@ -391,6 +401,9 @@ func _place_animated() -> void:
 		elif state == Species.CLIMB:
 			# Accroché au tronc sans bouger : la pose de la grimpe, presque figée.
 			rate = 1.0 if animal.climb_phase != 0 else 0.12
+			if animal.den == SquirrelLife.GUETTE:
+				clip = Species.clip_of(info, Species.WATCH)
+				rate = 1.0
 		elif animal.airborne:
 			clip = Species.clip_of(info, Species.BOUND)
 		if animal.dying > 0.0:
@@ -454,6 +467,34 @@ func back_of(animal, family) -> Array:
 			side = (on_bone(animal, str(stop[0]), (stop[1] as Vector3) + (stop[3] as Vector3)) - at).normalized()
 		path.append([at, float(stop[2]) * size, side])
 	return path
+
+# 0.0.9.37 (#371) : la noisette qu'un écureuil porte dans la gueule (dessinée seulement), en série ; quand il l'enterre, elle
+# disparaît sous la terre à la moitié de son geste.
+const SquirrelLife = preload("res://scripts/squirrel_life.gd")
+const NUT_ROOM := 6
+var _nuts: MultiMeshInstance3D
+var nuts_drawn := 0
+
+func _place_nuts() -> void:
+	nuts_drawn = 0
+	for slot: Dictionary in slots:
+		var animal = slot.animal
+		if animal == null or not animal.carry or nuts_drawn >= NUT_ROOM or (animal.state == Species.DIG and animal.time_left < SquirrelLife.DIG_TIME * 0.5):
+			continue
+		if _nuts == null:
+			var multi := MultiMesh.new()
+			multi.transform_format = MultiMesh.TRANSFORM_3D
+			multi.mesh = work_mesh("noisette", material())
+			multi.instance_count = NUT_ROOM
+			_nuts = MultiMeshInstance3D.new()
+			_nuts.name = "Noisettes portées"
+			_nuts.multimesh = multi
+			_nuts.custom_aabb = AABB(Vector3(-4096.0, -512.0, -4096.0), Vector3(8192.0, 1024.0, 8192.0))
+			add_child(_nuts)
+		_nuts.multimesh.set_instance_transform(nuts_drawn, Transform3D(Basis(Vector3.UP, animal.heading).scaled(Vector3.ONE * animal.den_size * animal.size), mouth_of(animal, slot.family) - Vector3.UP * 0.012 * animal.size))
+		nuts_drawn += 1
+	if _nuts != null:
+		_nuts.multimesh.visible_instance_count = nuts_drawn
 
 func _place_series() -> void:
 	for species: String in series:
@@ -964,6 +1005,9 @@ static func work_mesh(kind: String, look: Material) -> ArrayMesh:
 				twig.rings = 1
 				var turn := Basis(Vector3.UP, index * 1.3) * Basis(Vector3.RIGHT, 1.2 + index * 0.15)
 				parts.append([twig, Color(0.30, 0.22, 0.14), Transform3D(turn, Vector3(0.0, 0.02 * index, 0.0))])
+		"noisette":
+			parts = [[_ball(8, 5), Color(0.36, 0.18, 0.06), Transform3D(Basis.from_scale(Vector3(0.032, 0.030, 0.034)), Vector3.ZERO)],
+				[_ball(8, 4), Color(0.55, 0.40, 0.22), Transform3D(Basis.from_scale(Vector3(0.025, 0.024, 0.014)), Vector3(0.0, 0.0, -0.011))]]
 		"cachette":
 			var mound := SphereMesh.new()
 			mound.radius = 0.5

@@ -1302,9 +1302,112 @@ def pose_joue(t, m):
     return pose.finir()
 
 
+def pose_toilette(t, m):
+    """0.0.9.37 (#371) : il fait sa toilette : assis, les deux mains descendent des joues au museau, trois fois, les yeux
+    fermés ; puis il se lèche les mains, la tête penchée d'un côté."""
+    pose = Pose(m)
+    lick = doux((t - 1.65) / 0.15) * (1.0 - doux((t - 2.2) / 0.18))
+    rub = doux(t / 0.15) * (1.0 - doux((t - 1.6) / 0.12))
+    turn = (t / 0.52) % 1.0
+    down = doux(turn / 0.62) * (1.0 - doux((turn - 0.68) / 0.32))
+    pose.local("Corps", rx(5.0 + 2.0 * rub * down))
+    pose.local("Tete", ry(-9.0 * lick) @ rz(5.0 * lick) @ rx(7.0 + 9.0 * rub * down + 5.0 * lick + 1.6 * lick * math.sin(math.tau * 5.0 * t)))
+    mouth = pose.monde["Tete"] @ m.r["bouche"]
+    body = pose.monde["Corps"]
+    chest = body @ m.r["poitrine"]
+    for cote, sign in (("G", 1.0), ("D", -1.0)):
+        rest = chest + Vector((sign * 0.045, -0.12, -0.03))
+        cheek = mouth + Vector((sign * 0.098, 0.015, 0.075))
+        nose = mouth + Vector((sign * 0.036, -0.03, -0.012))
+        hand = rest.lerp(cheek.lerp(nose, down), rub).lerp(mouth + Vector((sign * 0.03, -0.028, -0.03)), lick)
+        _bras_vers(pose, cote, hand)
+    _cacher_gland(pose)
+    _yeux(pose, not (0.12 < t < 1.62))
+    pose.local("Queue2", rz(2.0 * math.sin(math.tau * t / 2.4)) @ rx(3.0))
+    pose.local("Queue3", rz(4.0 * math.sin(math.tau * t / 2.4 - 0.8)) @ rx(6.0))
+    return pose.finir()
+
+
+def pose_etire(t, m):
+    """0.0.9.37 (#371) : il s'étire (au réveil, sorti de son trou) : les mains glissent loin devant, la poitrine descend, les
+    fesses et la queue montent, les yeux fermés ; un frisson, puis il se rassied."""
+    pose = Pose(m)
+    e = doux(t / 0.55) * (1.0 - doux((t - 1.55) / 0.5))
+    shiver = math.sin(math.tau * 9.0 * t) * doux((t - 0.9) / 0.15) * (1.0 - doux((t - 1.35) / 0.15))
+    pose.local("Corps", rz(0.8 * shiver) @ rx(84.0 * e))
+    _corps_au_dessus(pose, 0.012 * e)
+    body = pose.monde["Corps"]
+    chest = body @ m.r["poitrine"]
+    natural = body @ m.r["tete"]
+    pose.placer("Tete", m.r["tete"], natural.lerp(Vector((0.0, chest.y - 0.08, chest.z + 0.055)), e), rz(1.0 * shiver) @ rx(-14.0 * e))
+    pose.au_sol("Tete", 0.0, seulement_dessous=True)
+    for cote, sign in (("G", 1.0), ("D", -1.0)):
+        rest = chest + Vector((sign * 0.05, -0.125, -0.05))
+        _bras_vers(pose, cote, rest.lerp(Vector((sign * 0.095, chest.y - 0.2, 0.05)), e))
+        pose.au_sol("Bras." + cote, 0.0, seulement_dessous=True)
+        foot = m.r["pied." + cote]
+        pose.placer("Patte." + cote, foot, Vector((foot.x + sign * 0.012 * e, foot.y + 0.1 * e, foot.z)), rx(10.0 * e))
+        pose.au_sol("Patte." + cote)
+    _cacher_gland(pose)
+    _yeux(pose, not (0.25 < t < 1.6))
+    pose.tourner("Queue1", rx(-20.0 * e))
+    pose.tourner("Queue2", rx(-26.0 * e + 1.5 * shiver))
+    pose.tourner("Queue3", rz(3.0 * shiver) @ rx(-46.0 * e))
+    return pose.finir()
+
+
+def pose_gratte(t, m):
+    """0.0.9.37 (#371) : il gratte la terre pour y cacher (ou y retrouver) une noisette : penché en avant, le museau au ras du
+    sol, les deux mains creusent l'une après l'autre, très vite ; il s'arrête un instant et regarde autour."""
+    pose = Pose(m)
+    look = doux((t - 1.35) / 0.1) * (1.0 - doux((t - 1.85) / 0.12))
+    dig = 1.0 - look
+    a = math.tau * t / 0.25
+    pose.local("Corps", rz(1.6 * dig * math.sin(a)) @ rx(58.0 - 10.0 * look))
+    _corps_au_dessus(pose, 0.02)
+    body = pose.monde["Corps"]
+    chest = body @ m.r["poitrine"]
+    pose.placer("Tete", m.r["tete"], Vector((0.0, chest.y - 0.085, chest.z + 0.03 + 0.055 * look + 0.004 * dig * math.sin(2.0 * a))),
+                rz(20.0 * look * math.sin(math.tau * (t - 1.35) / 0.5)) @ rx(26.0 * dig - 6.0 * look))
+    pose.au_sol("Tete", 0.03, seulement_dessous=True)
+    for cote, sign, phase in (("G", 1.0, 0.0), ("D", -1.0, 0.5)):
+        v = (t / 0.25 + phase) % 1.0
+        back = doux(v / 0.55) if v < 0.55 else 1.0 - doux((v - 0.55) / 0.45)
+        lift = 0.05 * math.sin(math.pi * (v - 0.55) / 0.45) if v >= 0.55 else 0.0
+        _bras_vers(pose, cote, Vector((sign * 0.05, chest.y - 0.17 + 0.12 * back * dig, 0.05)), hauteur=lift * dig)
+        foot = m.r["pied." + cote]
+        pose.placer("Patte." + cote, foot, Vector((foot.x + sign * 0.02, foot.y + 0.03, 0.05)), rx(2.0))
+        pose.au_sol("Patte." + cote)
+    _cacher_gland(pose)
+    for index, lean in enumerate((-22.0, -24.0, -58.0)):
+        pose.tourner("Queue%d" % (index + 1), rz((2.0 + 2.5 * index) * math.sin(math.tau * t / 1.0 - 0.7 * index)) @ rx(lean + 2.0 * dig * math.sin(a - index)))
+    return pose.finir()
+
+
+def pose_alerte(t, m):
+    """0.0.9.37 (#371) : il prévient les siens : dressé, tourné vers le danger, la queue fouette par saccades vers l'avant
+    (trois fois, puis une pause), tout le corps tressaute à chaque coup. Inquiet, jamais fâché."""
+    pose = Pose(m)
+    k = (t / 0.24) % 1.0
+    flick = (doux(k / 0.3) * (1.0 - doux((k - 0.3) / 0.7))) if t < 0.72 else 0.0
+    pose.local("Corps", rx(-3.0 + 3.0 * flick), (0.0, 0.0, 0.085 - 0.012 * flick))
+    for cote, sign in (("G", 1.0), ("D", -1.0)):
+        foot = m.r["pied." + cote]
+        pose.placer("Patte." + cote, foot, foot + Vector((0.0, 0.033, 0.026)), rx(21.0))
+        pose.au_sol("Patte." + cote)
+        pose.local("Bras." + cote, None, (-sign * 0.016, -0.03, 0.08))
+    pose.local("Tete", rx(-5.0 + 4.0 * flick), (0.0, -0.004 * flick, 0.018))
+    _cacher_gland(pose)
+    pose.local("Queue1", rx(-4.0 + 9.0 * flick))
+    pose.local("Queue2", rz(4.0 * flick) @ rx(-10.0 + 17.0 * flick))
+    pose.local("Queue3", rz(8.0 * flick) @ rx(-22.0 + 30.0 * flick))
+    return pose.finir()
+
+
 ANIMATIONS = [("repos", 4.0, pose_repos), ("guet", 2.0, pose_guet), ("marche", 0.5, pose_marche), ("saut", 0.4, pose_saut),
               ("mange", 2.0, pose_mange), ("dort", 4.0, pose_dort), ("grimpe", 0.6, pose_grimpe),
-              ("caresse", 2.0, pose_caresse), ("rale", 1.2, pose_rale), ("joue", 2.0, pose_joue)]
+              ("caresse", 2.0, pose_caresse), ("rale", 1.2, pose_rale), ("joue", 2.0, pose_joue),
+              ("toilette", 2.4, pose_toilette), ("etire", 2.2, pose_etire), ("gratte", 2.0, pose_gratte), ("alerte", 1.2, pose_alerte)]
 
 
 def calculer_animations(m):
@@ -1730,7 +1833,9 @@ def sauver_planche(sheet, path):
 INSTANTS = {"repos": (0.0, 0.2, 0.4, 0.6, 0.78, 0.9), "guet": (0.0, 0.25, 0.45, 0.6, 0.75, 0.9), "marche": tuple(i / 8.0 for i in range(8)),
             "saut": tuple(i / 8.0 for i in range(8)), "mange": (0.0, 0.1, 0.3, 0.48, 0.7, 0.9), "dort": (0.0, 0.25, 0.5, 0.75),
             "grimpe": (0.0, 0.17, 0.33, 0.5, 0.67, 0.83), "caresse": (0.0, 0.17, 0.33, 0.5, 0.67, 0.83),
-            "rale": (0.0, 0.1, 0.2, 0.35, 0.6, 0.85), "joue": (0.0, 0.11, 0.22, 0.6, 0.68, 0.87)}
+            "rale": (0.0, 0.1, 0.2, 0.35, 0.6, 0.85), "joue": (0.0, 0.11, 0.22, 0.6, 0.68, 0.87),
+            "toilette": (0.0, 0.07, 0.15, 0.3, 0.5, 0.8), "etire": (0.0, 0.1, 0.25, 0.5, 0.75, 0.88),
+            "gratte": (0.0, 0.03, 0.06, 0.095, 0.72, 0.85), "alerte": (0.0, 0.05, 0.08, 0.13, 0.25, 0.8)}
 VUES = (("trois quarts", 38.0, 16.0), ("profil", 90.0, 5.0))
 # Une rangée de gros plans en plus : animation → (repère, os qui le porte, demi-taille du cadre en m).
 GROS_PLANS = {"mange": ("gland", "Gland", 0.075), "caresse": ("tete", "Tete", 0.16)}
