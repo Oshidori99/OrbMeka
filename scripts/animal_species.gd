@@ -73,6 +73,7 @@ static func sleeps_now(info: Dictionary, night: bool) -> bool:
 #   group        : membres par famille (2 parents, le reste : des jeunes)
 #   territory    : rayon du territoire ; spacing : écart entre deux familles
 #   walk, run, flee : vitesses ; flee_at : distance où l'animal fuit le joueur (flee_crouched : joueur accroupi)
+#   0.0.9.39 (#394) : beg_at : distance où il voit venir le joueur qui tient ce qu'il aime (sinon flee_at × 1,6)
 #   step_up      : marche qu'il monte d'un bond ; drop : chute qu'il accepte ; slope : pente au plus (hauteur par mètre)
 #   wade         : profondeur d'eau au plus
 #   0.0.9.3 (#324 suite : caractère) : likes : ce qu'il aime (objets de l'inventaire) ; avec l'un d'eux en main, il peut
@@ -266,6 +267,8 @@ const SPECIES := {
 		"group": [1, 1], "territory": [9.0, 9.0], "spacing": 0.0,
 		# 0.0.9.13 (demande de l'utilisateur : plus rapide quand il nous suit, pas pour fuir) : follow_speed ×2 en suivant.
 		"walk": 0.25, "run": 1.6, "flee": 1.6, "flee_at": 3.0, "flee_crouched": 2.0, "calm_at": 10.0, "follow_speed": 2.0,
+		# 0.0.9.39 (#394, choix de l'utilisateur) : il voit la Ronronnelle à 7 m (avant : 4,8 m, presque là où il fuit).
+		"beg_at": 7.0,
 		"step_up": 0.35, "drop": 1.2, "slope": 0.8, "wade": 0.08,
 		"model": "res://assets/animals/brioche.glb", "far_model": "res://assets/animals/brioche_loin.glb",
 		"clips": {"repos": "couche", "guet": "assis", "saut": "trot"},

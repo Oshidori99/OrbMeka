@@ -9530,17 +9530,96 @@ func _free_slot(skip: int) -> Array:
 const UNIQUE_OFFER_MS := 6000
 var unique_offer := {}
 
-# Emmène le joueur tout près de « at » (2 m à côté, posé sur le sol), le monde construit autour aussitôt.
+# Emmène le joueur près de « at » (à ARRIVAL m, sur une place libre, le regard vers lui), le monde construit autour aussitôt.
+# 0.0.9.39 (#394, signalé par l'utilisateur) : avant, à 2 m : Nekoshi fuyait aussitôt (il fuit à 3 m) et sa première
+# rencontre, comptée à moins de 10 m, était gâchée. À 12 m, on a le temps de s'accroupir ou de prendre la Ronronnelle.
+const ARRIVAL := 12.0
+const ARRIVAL_TURNS := 24
+const ARRIVAL_SLOPE := 0.6
+const ARRIVAL_ROOM := 1.6
+
 func go_near(at: Vector3) -> void:
 	if not is_instance_valid(player):
 		return
 	player.actions.cancel()
-	var spot := at + Vector3(2.0, 0.0, 0.0)
-	spot.y = terrain.height_at(spot.x, spot.z) + 0.1 if is_instance_valid(terrain) else at.y + 0.5
+	var spot := arrival_near(at)
 	player.position = spot
+	var toward := at + Vector3.UP * 0.2 - (spot + Vector3.UP * float(player.eye_height))
+	player.rotation.y = atan2(-toward.x, -toward.z)
+	player.camera.rotation.x = clampf(atan2(toward.y, Vector2(toward.x, toward.z).length()), deg_to_rad(-89.0), deg_to_rad(89.0))
 	player.velocity = Vector3.ZERO
 	player.airborne = false
 	_build_around_now()
+
+# Où arriver près de « at » : jamais à moins d'ARRIVAL m ; hors de l'eau, des trous, des rochers, des arbres, des blocs et
+# des pentes raides ; de préférence à sa hauteur, d'où on le voit. Calculé sans collisions : rien n'est encore construit là-bas.
+func arrival_near(at: Vector3) -> Vector3:
+	var best := Vector3.INF
+	var lowest := INF
+	for further: float in [0.0, 1.5, 3.0, 5.0]:
+		for turn in range(ARRIVAL_TURNS):
+			var flat := Vector2(at.x, at.z) + Vector2.from_angle(TAU * turn / ARRIVAL_TURNS) * (ARRIVAL + further)
+			if not _arrival_free(flat):
+				continue
+			var spot := Vector3(flat.x, _arrival_ground(flat), flat.y)
+			var cost := absf(spot.y - at.y) + (0.0 if _arrival_sees(spot, at) else 6.0)
+			if cost < lowest:
+				lowest = cost
+				best = spot
+		if lowest < 3.0:
+			break
+	if not best.is_finite():
+		var aside := Vector2(at.x + ARRIVAL, at.z)
+		best = Vector3(aside.x, maxf(_arrival_ground(aside), water_surface(aside)), aside.y)
+	return best + Vector3.UP * 0.1
+
+# Le sol réel (creusé ou posé compris).
+func _arrival_ground(flat: Vector2) -> float:
+	return animals._floor(flat.x, flat.y) if animals != null else terrain.height_at(flat.x, flat.y)
+
+func _arrival_free(flat: Vector2) -> bool:
+	var limit: float = terrain.half_zones * SmoothTerrain.ZONE_SIZE - 4.0
+	if absf(flat.x) > limit or absf(flat.y) > limit:
+		return false
+	var floor_at := _arrival_ground(flat)
+	if water_surface(flat) > floor_at - 0.05:
+		return false
+	if terrain.cave_open(Vector2i(roundi(flat.x / SmoothTerrain.STEP), roundi(flat.y / SmoothTerrain.STEP))) or terrain.in_crevasse(flat) or terrain._under_rock(flat, 0.6):
+		return false
+	for side: Vector2 in [Vector2.RIGHT, Vector2.LEFT, Vector2.DOWN, Vector2.UP]:
+		if absf(_arrival_ground(flat + side * 0.75) - floor_at) > ARRIVAL_SLOPE * 0.75:
+			return false
+	if not _trees_beside(flat, flat, ARRIVAL_ROOM).is_empty():
+		return false
+	for x in range(floori(flat.x - 0.35), floori(flat.x + 0.35) + 1):
+		for z in range(floori(flat.y - 0.35), floori(flat.y + 0.35) + 1):
+			for y in range(floori(floor_at), floori(floor_at + 1.9) + 1):
+				if blocks.has(Vector3i(x, y, z)):
+					return false
+	return true
+
+# Le voit-on de là ? Ni le relief, ni un tronc entre les yeux et lui.
+func _arrival_sees(spot: Vector3, at: Vector3) -> bool:
+	var eye := spot + Vector3.UP * float(player.eye_height)
+	var target := at + Vector3.UP * 0.3
+	for step in range(1, 12):
+		var point := eye.lerp(target, step / 12.0)
+		if _arrival_ground(Vector2(point.x, point.z)) > point.y:
+			return false
+	return _trees_beside(Vector2(spot.x, spot.z), Vector2(at.x, at.z), 0.6).is_empty()
+
+# Arbres de la graine à moins de « reach » m du trait de « from » à « to ».
+func _trees_beside(from: Vector2, to: Vector2, reach: float) -> Array:
+	var found := []
+	var low := from.min(to) - Vector2.ONE * reach
+	var high := from.max(to) + Vector2.ONE * reach
+	for zone_x in range(floori(low.x / SmoothTerrain.ZONE_SIZE), floori(high.x / SmoothTerrain.ZONE_SIZE) + 1):
+		for zone_z in range(floori(low.y / SmoothTerrain.ZONE_SIZE), floori(high.y / SmoothTerrain.ZONE_SIZE) + 1):
+			for tree: Dictionary in terrain.trees_seen(Vector2i(zone_x, zone_z)):
+				var foot := Vector2(float(tree.x), float(tree.z))
+				if Geometry2D.get_closest_point_to_segment(foot, from, to).distance_to(foot) < reach:
+					found.append(tree)
+	return found
 
 # Clic droit avec un portrait choisi : l'animal apparaît là où l'on vise (au sol, à portée de pose).
 # 0.0.9.16 (#352, demande de l'utilisateur) : en Survie aussi ; chaque animal posé en enlève un de la pile. Brioche (un
@@ -9596,8 +9675,10 @@ func take_unique_offer() -> bool:
 	var there: Vector3 = unique_offer.at
 	var species := str(unique_offer.species)
 	unique_offer = {}
-	go_near(there)
-	_notify("Vous voici chez %s." % str(AnimalSpecies.SPECIES[species].name))
+	# 0.0.9.39 (#394) : là où il est maintenant (il a pu bouger depuis la proposition).
+	var now: Vector3 = animals.wake_unique(species) if animals != null else Vector3.INF
+	go_near(now if now.is_finite() else there)
+	_notify("%s est devant vous, à une douzaine de mètres : approchez doucement, accroupi." % str(AnimalSpecies.SPECIES[species].name))
 	return true
 
 # Clic gauche avec un portrait choisi : l'animal visé disparaît (vrai : le clic ne casse rien d'autre).

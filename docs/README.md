@@ -1,6 +1,18 @@
-# OrbMeka™ — prototype 0.0.9.38
+# OrbMeka™ — prototype 0.0.9.39
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
+
+## 0.0.9.39 — Arriver chez Nekoshi
+Publiée. #394 (l'œuf de Nekoshi nous déposait trop près), signalé par l'utilisateur le 22.12.
+- **L'œuf de Nekoshi** (clic droit, puis clic droit encore) nous dépose à **12 m** de lui, le regard vers lui. Avant : 2 m, alors
+  qu'il fuit à 3 m ; sa première rencontre, comptée une seule fois à moins de 10 m, était gâchée (20 % au lieu de 50 %).
+- **Une place libre** : ni dans l'eau, ni dans un trou, un rocher, un arbre ou un bloc, ni en pente raide ; de préférence d'où on
+  le voit. Sinon un peu plus loin (17 m au plus), jamais plus près. C'est sa vraie place du moment, même s'il était très loin.
+- **La Ronronnelle** : il la voit à **7 m** (avant 4,8 m), et vient s'il nous accepte (certains jours, non).
+- Les mondes où la rencontre est déjà faite restent tels quels (choix de l'utilisateur).
+- Tests réussis : brioche (54, dont l'arrivée, la rencontre et les 7 m), et ceux des animaux.
+- À tester : Créatif, œuf de Nekoshi dans un nouveau monde, deux clics droits ; s'accroupir et avancer (O + A : 50 %), puis
+  prendre la Ronronnelle et attendre à 6 ou 7 m.
 
 ## 0.0.9.38 — Créatif : le clic droit pose un seul objet
 Publiée. Signalé par l'utilisateur le 22.12.

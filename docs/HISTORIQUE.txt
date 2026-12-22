@@ -3,6 +3,8 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Animaux » (0.0.9) ===
 
+0.0.9.39 — Nekoshi : son œuf nous dépose à 12 m de lui (avant 2 m, il fuyait aussitôt), sur une place libre et en le regardant ; la première rencontre n'est plus gâchée ; il voit la Ronronnelle à 7 m (avant 4,8 m)
+
 0.0.9.38 — Créatif : le clic droit pose un seul objet, aussi pour les sortes du « + » (bois, cailloux, pommes) ; plus de « 99 » sur un objet pris dans le catalogue, un clic gauche en pose 99 ; lâché hors de la fenêtre, un seul tombe.
 
 0.0.9.37 — Les écureuils dans leur arbre : ils montent vraiment à leur trou ou à leur nid pour dormir, se cacher ou rentrer une noisette, sortent la tête, redescendent la tête en bas ; toilette, étirement au réveil, noisettes enterrées, poursuites à deux, et l'un d'eux prévient les autres quand on approche

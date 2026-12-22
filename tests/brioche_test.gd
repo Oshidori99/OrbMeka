@@ -54,6 +54,74 @@ func run(seconds: float) -> void:
 	for index in range(roundi(seconds / DT)):
 		w.animals.update(DT)
 
+# 0.0.9.39 (#394) : où l'on arrive : à 12 m au moins (18 au plus), sur une place libre, le regard vers lui.
+func check_arrival(cat, family, label: String) -> void:
+	var here: Vector3 = w.player.position
+	var gap := Vector2(here.x - cat.position.x, here.z - cat.position.z).length()
+	var ahead: Vector3 = -w.player.camera.global_transform.basis.z
+	var toward: Vector3 = (cat.position + Vector3.UP * 0.2 - w.player.camera.global_position).normalized()
+	check(gap >= w.ARRIVAL - 0.05 and gap <= w.ARRIVAL + 6.0 and w._arrival_free(Vector2(here.x, here.z)) and ahead.dot(toward) > 0.99, "%s: we arrive %.1f m from him, on a free spot, looking at him" % [label, gap])
+	await frames(12)
+	w.finish_terrain()
+	await frames(6)
+	var shape := PhysicsShapeQueryParameters3D.new()
+	var body := CapsuleShape3D.new()
+	body.radius = 0.3
+	body.height = 1.5
+	shape.shape = body
+	shape.transform = Transform3D(Basis.IDENTITY, here + Vector3.UP * 1.1)
+	shape.exclude = [w.player.get_rid()]
+	check(w.get_world_3d().direct_space_state.intersect_shape(shape, 4).is_empty(), "%s: nothing in the way there (real collisions)" % label)
+
+# 0.0.9.39 (#394) : la première rencontre n'est plus gâchée en arrivant ; elle se joue à moins de 10 m : accroupi, ou la
+# Ronronnelle en main : 20 % → 50 % ; debout, rien. Il voit la Ronronnelle à 7 m, pas à 8.
+func check_first_meeting(cat, family) -> void:
+	var kept := [cat.met, cat.trust, cat.grudge]
+	var from: Vector3 = w.player.position
+	var place: Vector3 = cat.position
+	var side := Vector3(from.x - place.x, 0.0, from.z - place.z).normalized()
+	cat.met = false
+	cat.trust = 0.2
+	cat.grudge = 0.0
+	run(3.0)
+	check(not cat.met and not cat.fleeing and is_equal_approx(cat.trust, 0.2), "arrived at 12 m, standing: he stays, the first meeting is still to come")
+	var results := []
+	for way in ["debout", "accroupi", "ronronnelle"]:
+		cat.met = false
+		cat.trust = 0.2
+		cat.position = place
+		cat.state = Species.WATCH
+		cat.time_left = 5.0
+		w.player.crouching = way == "accroupi"
+		w.inventory.put("bar", Inventory.HANDS[0], {"objet": "ronronnelle", "pile": [{}]} if way == "ronronnelle" else {})
+		w.player.position = place + side * 12.0
+		run(0.3)
+		w.player.position = place + side * 9.0
+		run(0.3)
+		results.append(snappedf(cat.trust, 0.01) if cat.met else -1.0)
+	check(results == [0.2, 0.5, 0.5], "first meeting at 9 m: standing 20 %%, crouching 50 %%, Ronronnelle in hand 50 %% (%s)" % str(results))
+	w.player.crouching = false
+	# Il l'aperçoit à 7 m : il vient ; à 8 m, il reste où il est.
+	var came := []
+	for gap: float in [8.0, 6.5]:
+		cat.trust = 0.9
+		cat.position = place
+		cat.state = Species.WATCH
+		cat.time_left = 5.0
+		cat.airborne = false
+		cat.fleeing = false
+		w.player.position = place + side * gap
+		run(1.2)
+		came.append(cat.state == Species.WALK or cat.state == Species.BOUND or Vector2(cat.position.x - place.x, cat.position.z - place.z).length() > 0.3)
+	check(came == [false, true] and float(family.info.beg_at) > float(family.info.flee_at) and float(family.info.beg_at) < float(family.info.calm_at), "he sees the Ronronnelle at 7 m, not at 8 (%s)" % str(came))
+	w.inventory.put("bar", Inventory.HANDS[0], {})
+	cat.position = place
+	cat.state = Species.REST
+	cat.met = kept[0]
+	cat.trust = kept[1]
+	cat.grudge = kept[2]
+	w.player.position = from
+
 func terrain_for(version: int) -> RefCounted:
 	var options := Generation.defaults()
 	options.version = version
@@ -160,7 +228,8 @@ func _run() -> void:
 	var offered: bool = not w.unique_offer.is_empty()
 	w.place_animal_brush(aim)
 	var arrived: Vector3 = w.player.position
-	check(offered and w.unique_offer.is_empty() and Vector2(arrived.x, arrived.z).distance_to(Vector2(cat.position.x, cat.position.z)) < 3.0, "Brioche already lives here: asked, then a second right click takes us to him")
+	check(offered and w.unique_offer.is_empty() and Vector2(arrived.x, arrived.z).distance_to(Vector2(cat.position.x, cat.position.z)) >= w.ARRIVAL - 0.05, "Brioche already lives here: asked, then a second right click takes us near him")
+	await check_arrival(cat, family, "Créatif")
 	w.animal_brush = ""
 	w.player.position = before_tp
 	# 0.0.9.16 (#352, choix de l'utilisateur) : en Survie, l'objet Brioche dit où il vit et propose d'y aller ; il est utilisé
@@ -176,9 +245,26 @@ func _run() -> void:
 	w.animal_brush = ""
 	w.place_animal_brush(aim)
 	arrived = w.player.position
-	check(told and manager.families.size() == families_before and w.unique_offer.is_empty() and Vector2(arrived.x, arrived.z).distance_to(Vector2(cat.position.x, cat.position.z)) < 3.0, "Survie: the Brioche item tells where he lives (used once), a second right click takes us to him, no second Brioche")
+	check(told and manager.families.size() == families_before and w.unique_offer.is_empty() and Vector2(arrived.x, arrived.z).distance_to(Vector2(cat.position.x, cat.position.z)) >= w.ARRIVAL - 0.05, "Survie: the Brioche item tells where he lives (used once), a second right click takes us near him, no second Brioche")
+	await check_first_meeting(cat, family)
 	w.set_game_mode(Inventory.CREATIVE)
 	w.player.position = before_tp
+	# 0.0.9.39 (#394) : de très loin (sa famille pas simulée), on arrive aussi à 12 m de sa vraie place.
+	var far_from: Vector3 = w.player.position
+	var gaps := []
+	for turn in range(6):
+		await go_to(home + Vector2.from_angle(turn) * 230.0)
+		run(2.0)
+		w.day_time = [720.0, 60.0][turn % 2]
+		w.unique_offer = {"species": "brioche", "at": manager.unique_at("brioche"), "until": Time.get_ticks_msec() + 5000}
+		w.take_unique_offer()
+		run(0.2)
+		gaps.append(snappedf(Vector2(w.player.position.x - cat.position.x, w.player.position.z - cat.position.z).length() if family.members.has(cat) else -1.0, 0.1))
+	check(gaps.all(func(gap: float) -> bool: return gap > 11.5 and gap < 18.5), "from far away, day and night: 12 m or a little more every time (%s)" % str(gaps))
+	await check_arrival(cat, family, "from far away")
+	w.player.position = far_from
+	await go_to(Vector2(far_from.x, far_from.z))
+	run(1.0)
 	# Coups : un sursaut, puis il feule ; jamais blessé.
 	cat.grudge = 0.0
 	cat.hits = 0
