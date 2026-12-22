@@ -1,6 +1,17 @@
-# OrbMeka™ — prototype 0.0.9.37
+# OrbMeka™ — prototype 0.0.9.38
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
+
+## 0.0.9.38 — Créatif : le clic droit pose un seul objet
+Publiée. Signalé par l'utilisateur le 22.12.
+- **Un objet pris dans une sorte du « + »** (bois, cailloux, pommes) : le clic droit en posait 99. Il en pose **un seul**, comme les
+  autres objets du catalogue ; clic droit directement sur une sorte : un de plus dans l'inventaire (avant : 99).
+- **Pas de « 99 »** sur un objet pris dans le catalogue. Il ne s'épuise pas : après des clics droits, un clic gauche pose
+  toujours 99. Un tas repris dans une case de l'inventaire montre son nombre, comme avant.
+- **Lâché hors de la fenêtre** : un seul tombe au sol (avant : les 99).
+- Les anciens objets « illimités » déjà rangés deviennent de vraies piles de 99 à l'ouverture de l'inventaire.
+- Tests réussis : inventory_more (de vrais clics sur les cases, catalogue et « + »), inventory, et ceux qui touchent à l'inventaire.
+- À tester : Créatif, onglet Bois, « + » d'une branche, prendre une sorte, clics droits puis clic gauche dans la grille.
 
 ## 0.0.9.37 — Les écureuils dans leur arbre
 Publiée. #371 (écureuils au trou), avec d'autres animations (choix de l'utilisateur du 22.12).

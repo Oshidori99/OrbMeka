@@ -512,6 +512,18 @@ static func real_stack(value: Dictionary) -> Dictionary:
 		return {"objet": value.objet, "pile": pile}
 	return {"objet": value.objet, "nombre": amount}
 
+# 0.0.9.38 : objets « illimités » restés dans les cases du Créatif (pris au « + » avant 0.0.9.38) : de vraies piles de 99.
+func make_real() -> void:
+	if mode != CREATIVE:
+		return
+	var made := false
+	for place: Array in _places():
+		if unlimited(item(place[0], place[1])):
+			_store()[place[0]][place[1]] = real_stack(item(place[0], place[1]))
+			made = true
+	if made:
+		changed.emit()
+
 # 0.0.8.25 (choix de l'utilisateur) : changer de mode en jouant garde le même inventaire : tout ce qu'on a (cases, sacs
 # portés) passe dans l'autre mode, rangé selon ses règles (Survie : mains, poches, sacs ; poids, volume, nombre). Une case
 # du Créatif devient une vraie pile (real_stack : 99). Rend ce qui ne tient pas : [[objet, nombre déjà rangé], …] (à
@@ -1603,13 +1615,6 @@ func take_unit(area: String, index: int, unit: int = -1) -> Dictionary:
 		return flat(there.objet, instance)
 	remove(area, index)
 	return {"objet": there.objet}
-
-func first_free() -> Array:
-	for area in ["bar", "grid"]:
-		for index in range(size_of(area)):
-			if usable(area, index) and item(area, index).is_empty():
-				return [area, index]
-	return []
 
 # --- Objet en main ---
 

@@ -3,6 +3,8 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Animaux » (0.0.9) ===
 
+0.0.9.38 — Créatif : le clic droit pose un seul objet, aussi pour les sortes du « + » (bois, cailloux, pommes) ; plus de « 99 » sur un objet pris dans le catalogue, un clic gauche en pose 99 ; lâché hors de la fenêtre, un seul tombe.
+
 0.0.9.37 — Les écureuils dans leur arbre : ils montent vraiment à leur trou ou à leur nid pour dormir, se cacher ou rentrer une noisette, sortent la tête, redescendent la tête en bas ; toilette, étirement au réveil, noisettes enterrées, poursuites à deux, et l'un d'eux prévient les autres quand on approche
 
 0.0.9.36 — Vrais gestes avec les animaux : la main se tend, l'animal vient, elle suit vraiment son dos et notre vue se baisse un peu ; nourriture prise dans la paume, pelote agitée, animal posé à deux mains ; le renard : la main essaie toujours, il part s'il a peu confiance, il reste en très grande confiance
