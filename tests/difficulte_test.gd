@@ -6,7 +6,7 @@ extends SceneTree
 #   Brioche céleste 50 puis la mort / 70 puis la mort / la mort tout de suite.
 # - Paix : personne n'attaque (rats qui voient le joueur : rien ; un neutre frappé ne se fâche pas) ; on peut attaquer.
 # - Céleste : comme Paix ; un coup sur un céleste devient une caresse (pas de tape comptée) ; les célestes acceptent
-#   toujours (ni fuite, ni refus) ; cadeau de Brioche toujours possible (une fois par journée de jeu).
+#   toujours (ni fuite, ni refus) ; cadeau de Brioche toujours possible (toutes les 12 heures réelles).
 # - Créatif : aucun dégât, quelle que soit la difficulté.
 const Generation = preload("res://scripts/world_generation.gd")
 const Species = preload("res://scripts/animal_species.gd")
@@ -189,7 +189,7 @@ func _run() -> void:
 	var result: String = w.hit_animal(squirrel, squirrels, 5, w.player.global_position)
 	check(result == "caresse" and squirrel.state == Species.CARESS and w.celeste_taps == taps_before, "Céleste: a blow on a celestial becomes a caress (no tap counted)")
 	check(manager.accepts(squirrel, squirrels) and manager.trusts_always(squirrels) and not manager.trusts_always(family_of("renard")), "Céleste: celestials always accept the player (even with no trust)")
-	check(w.gift_ready(0.0) == (w.game_minutes() - w.gift_at >= w.GIFT_EVERY), "Céleste: Brioche's gift is always possible (once per game day)")
+	check(w.gift_ready(0.0) == (absf(Time.get_unix_time_from_system() - w.gift_at) >= w.GIFT_EVERY), "Céleste: Brioche's gift is always possible (every 12 real hours)")
 	check(manager.peaceful and not manager.observer_vulnerable, "Céleste: nobody attacks either")
 	w.set_world_difficulty("moyen")
 	check(not manager.peaceful and not manager.celestial_mode and not manager.accepts(squirrel, squirrels), "back on Moyen: as before")

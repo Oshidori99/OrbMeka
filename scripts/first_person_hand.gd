@@ -212,6 +212,12 @@ func show_item(value: Dictionary) -> void:
 				var dangle: Node3D = Pelote.Dangle.new()
 				dangle.anchor = made
 				held.add_child(dangle)
+			# 0.0.9.34 (#380) : la balle de fibres, dans la paume (sa vraie taille, 11 cm).
+			"balle":
+				var toy: GDScript = load("res://scripts/pelote.gd")
+				made.mesh = toy.toy_mesh()
+				made.material_override = toy.material()
+				made.position.y = toy.TOY * 0.8
 			# 0.0.8.2 (#231) : orbe de retour, posée dans la paume.
 			"orbe":
 				made.mesh = AnimalDetector.mesh() if id == AnimalDetector.ID else ReturnOrb.mesh()

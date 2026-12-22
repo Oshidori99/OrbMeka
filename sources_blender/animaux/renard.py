@@ -393,12 +393,45 @@ def pose_mord(t, m):
     return pose.finir()
 
 
+def pose_joue(t, m):
+    """0.0.9.34 (#380) : il joue avec la pelote ou la balle de fibres, jamais l'air fâché : l'avant baissé et l'arrière en
+    l'air, la queue qui bat (l'invitation au jeu), puis un petit bond des pattes avant pour l'attraper, et la tête penchée,
+    curieux."""
+    pose = E.Pose(m)
+    bow = 1.0 - doux((t - 1.15) / 0.12) + doux((t - 2.2) / 0.2)
+    leap = max(0.0, math.sin(math.pi * (t - 1.2) / 0.4)) if 1.2 < t < 1.6 else 0.0
+    tilt = doux((t - 1.65) / 0.12) * (1.0 - doux((t - 2.12) / 0.12))
+    wag = math.sin(math.tau * t / 0.4)
+    wiggle = bow * math.sin(math.tau * t / 0.4 + 0.8)
+    pose.local("Corps", rz(4.0 * wiggle) @ rx(64.0 + 24.0 * bow - 26.0 * leap))
+    E._corps_au_dessus(pose, 0.05 + 0.02 * (1.0 - bow) + 0.03 * leap)
+    body = pose.monde["Corps"]
+    chest = body @ m.r["poitrine"]
+    pose.placer("Tete", m.r["tete"], Vector((0.0, chest.y - 0.1, chest.z + 0.1 + 0.02 * bow)),
+                ry(6.0 * wiggle + 17.0 * tilt) @ rx(-6.0 * bow - 10.0 * leap + 12.0 * tilt))
+    tap = tilt * max(0.0, math.sin(math.tau * (t - 1.7) / 0.24))
+    for cote, sign in (("G", 1.0), ("D", -1.0)):
+        lift = 0.14 * leap + (0.05 * tap if cote == "D" else 0.0)
+        E._bras_vers(pose, cote, Vector((sign * (0.075 + 0.02 * bow), -0.42 - 0.07 * bow - 0.05 * leap - 0.03 * tap, 0.05)), hauteur=lift)
+        foot = m.r["pied." + cote]
+        pose.placer("Patte." + cote, foot, Vector((foot.x, -0.1, 0.05)), rx(4.0))
+        pose.au_sol("Patte." + cote, 0.0)
+    E._cacher_gland(pose)
+    # La queue relevée, qui bat de gauche à droite.
+    rest = (m.tete["Queue3"] - m.tete["Queue1"]).normalized()
+    pose.tourner("Queue1", rest.rotation_difference(Vector((0.3 * wag, 1.0, 0.75)).normalized()))
+    pose.local("Queue2", rz(12.0 * math.sin(math.tau * t / 0.4 - 0.7)))
+    pose.local("Queue3", rz(14.0 * math.sin(math.tau * t / 0.4 - 1.4)))
+    return pose.finir()
+
+
 ANIMATIONS = [("repos", 4.0, pose_repos), ("guet", 2.0, pose_guet), ("marche", 0.6, pose_marche), ("trot", 0.4, pose_trot),
-              ("renifle", 2.0, pose_renifle), ("dort", 4.0, pose_dort), ("mord", 0.6, pose_mord)]
+              ("renifle", 2.0, pose_renifle), ("dort", 4.0, pose_dort), ("mord", 0.6, pose_mord),
+              ("joue", 2.4, pose_joue)]
 E.ANIMATIONS = ANIMATIONS
 E.INSTANTS = {"repos": (0.0, 0.3, 0.5, 0.7), "guet": (0.0, 0.25, 0.5, 0.75), "marche": tuple(i / 6.0 for i in range(6)),
               "trot": tuple(i / 6.0 for i in range(6)), "renifle": (0.0, 0.2, 0.4, 0.6), "dort": (0.0, 0.5),
-              "mord": (0.0, 0.2, 0.35, 0.5, 0.7, 0.9)}
+              "mord": (0.0, 0.2, 0.35, 0.5, 0.7, 0.9), "joue": (0.0, 0.12, 0.3, 0.58, 0.75, 0.82)}
 E.GROS_PLANS = {}
 
 

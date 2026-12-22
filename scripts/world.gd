@@ -2683,7 +2683,7 @@ static func item_sound(value: Dictionary) -> Array:
 		return ["poser_pierre", -2.0]
 	if form in ["bois", "outil_brut", "feu"] or id in ["archet", "torche", "torche_forte"]:
 		return ["branche_tombe", -6.0]
-	if form in ["fibre", "ficelle", "feuilles", "plante", "liane", "gazon", "sac", "pelote"]:
+	if form in ["fibre", "ficelle", "feuilles", "plante", "liane", "gazon", "sac", "pelote", "balle"]:
 		return ["feuilles", -10.0]
 	return ["poser_terre", -6.0]
 
@@ -8016,9 +8016,14 @@ func eat_release(hit: Dictionary) -> void:
 	eat_time = -1.0
 	eat_chain = false
 	# 0.0.8.84 : l'épieu chargé (clic droit maintenu) part au relâchement ; un clic court le pose, comme avant.
-	if not quick and _press_use == "lancer" and throw_ready():
-		throw_spear(throw_power(charged))
-		return
+	# 0.0.9.34 (#380) : la balle de fibres part toujours : un clic court, tout près ; maintenu, plus loin (jamais posée : J).
+	if _press_use == "lancer" and throw_ready():
+		if holds_ball():
+			throw_ball(throw_power(charged))
+			return
+		if not quick:
+			throw_spear(throw_power(charged))
+			return
 	if quick:
 		# Clic court : l'action du mode (Poser : l'objet est posé ; Aplanir, Lisser : le geste).
 		if player.brush == 0:
@@ -9164,7 +9169,7 @@ func set_world_catch_up(on: bool) -> void:
 # Facile / Moyen / Difficile : tous les dégâts reçus ×0,5 / ×1 / ×1,5 (hurt : chute, arbre, ortie, animaux…) ; animaux
 # qui mordent en même temps 2 / 3 / 4 ; éclair de Brioche céleste 50 puis la mort / 70 puis la mort / la mort tout de suite.
 # Paix : personne n'attaque le joueur (on peut toujours attaquer). Céleste : comme Paix, et un coup sur un céleste devient
-# une caresse ; les célestes acceptent toujours le joueur (cadeaux de Brioche : toujours, une fois par journée de jeu).
+# une caresse ; les célestes acceptent toujours le joueur (cadeaux de Brioche : toujours, toutes les 12 heures réelles).
 # Paix et Céleste : dégâts ×0,5 (comme Facile) et l'éclair de Brioche céleste tombe à côté (choix de Claude, à confirmer).
 # En Créatif : rien ne change (aucun dégât).
 const DIFFICULTIES := ["celeste", "paix", "facile", "moyen", "difficile"]
@@ -9202,6 +9207,9 @@ func _create_animals() -> void:
 	animals.defeated.connect(_on_animal_defeated)
 	animals.roused.connect(_on_animal_roused)
 	animals.voiced.connect(_on_animal_voiced)
+	animals.ball_take = animal_takes_ball
+	animals.ball_drop = animal_drops_ball
+	animals.ball_brought.connect(_on_ball_brought)
 	animals.catch_up = catch_up_time
 	_apply_difficulty()
 	add_child(animals)
@@ -9258,8 +9266,8 @@ func _on_animal_ate(animal, family, given: bool) -> void:
 # 0.0.9.5 : sons des animaux (game_sounds.gd ; fabriqués par le jeu s'il n'y a pas d'enregistrement).
 const ANIMAL_SOUNDS := {
 	# 0.0.9.10 (#60, 2e partie) : « caresse » (il penche la tête contre la main), « rale » (une petite tape : il tape du pied).
-	"ecureuil": {"content": "ecureuil_content", "mange": "grignoter", "mange_donne": "grignoter", "coup": "coup_animal", "cri": "", "riposte": "", "caresse": "ecureuil_caresse", "rale": "ecureuil_rale"},
-	"renard": {"content": "renard_content", "mange": "renifler", "mange_donne": "croquer", "coup": "coup_animal", "cri": "renard_glapit", "riposte": "morsure"},
+	"ecureuil": {"content": "ecureuil_content", "mange": "grignoter", "mange_donne": "grignoter", "coup": "coup_animal", "cri": "", "riposte": "", "caresse": "ecureuil_caresse", "rale": "ecureuil_rale", "joue": "ecureuil_content"},
+	"renard": {"content": "renard_content", "mange": "renifler", "mange_donne": "croquer", "coup": "coup_animal", "cri": "renard_glapit", "riposte": "morsure", "joue": "renard_content", "rapporte": "renard_content"},
 	"sphere": {"content": "sphere_content", "mange": "", "mange_donne": "croquer", "coup": "sphere_choc", "cri": "", "riposte": "sphere_choc"},
 	# 0.0.9.6 (#326) : « voit » : le cri d'un hostile qui a vu le joueur ; « battu » : à la fin de sa mort douce.
 	"rat_demon": {"content": "", "mange": "renifler", "mange_donne": "croquer", "coup": "coup_animal", "cri": "rat_couine", "riposte": "morsure", "voit": "rat_cri", "battu": "rat_couine"},
@@ -9270,7 +9278,7 @@ const ANIMAL_SOUNDS := {
 	# doux (il se roule) : BRIOCHE_CARESSES, selon la caresse ; « joue » : la pelote.
 	# 0.0.9.11 (#189) : le pic : son tambour (une rafale de coups sur l'écorce), son petit cri s'il est tapé.
 	"pic": {"content": "", "mange": "", "mange_donne": "", "coup": "", "cri": "", "riposte": "", "rale": "pic_cri", "tambour": "pic_tambour"},
-	"brioche": {"content": "brioche_miaou", "mange": "grignoter", "mange_donne": "grignoter", "coup": "", "cri": "", "riposte": "", "sursaut": "brioche_miaou", "feule": "brioche_feule", "caresse": "brioche_mrrp", "joue": "brioche_joue"},
+	"brioche": {"content": "brioche_miaou", "mange": "grignoter", "mange_donne": "grignoter", "coup": "", "cri": "", "riposte": "", "sursaut": "brioche_miaou", "feule": "brioche_feule", "caresse": "brioche_mrrp", "joue": "brioche_joue", "rapporte": "brioche_mrrp"},
 }
 
 # --- 0.0.9.5 : combat ---
@@ -9699,7 +9707,7 @@ func feed_aimed_animal() -> bool:
 	var seen := aimed_animal(player.get_target())
 	# 0.0.9.8 (#60) : main vide, sur Brioche : une caresse (il se frotte et ronronne, ou il s'éloigne).
 	# 0.0.9.10 (#60, 2e partie) : tous les célestes (l'écureuil aussi) ; le son vient du signal « voiced ». Brioche, très
-	# en confiance : un cadeau, une fois par journée de jeu (_try_gift).
+	# en confiance : un cadeau, toutes les 12 heures réelles au plus (_try_gift).
 	if not seen.is_empty() and held.is_empty() and bool(seen.family.info.get("pet", false)):
 		caress_animal(seen.animal, seen.family)
 		return true
@@ -9707,12 +9715,12 @@ func feed_aimed_animal() -> bool:
 	# 0.0.9.23 (#380, choix de l'utilisateur) : la pelote en main, un clic droit ne la pose jamais (poser : J) ; Brioche
 	# est visé plus largement (il est petit) : devant soi, à portée de pelote ; sinon un petit mot.
 	if held == "pelote":
-		var player_cat := seen if not seen.is_empty() and bool(seen.family.info.get("purrs", false)) else pelote_animal_near()
+		var player_cat := seen if not seen.is_empty() and seen.family.info.has("plays") else pelote_animal_near()
 		if player_cat.is_empty():
-			show_choice("Agitez la pelote devant Nekoshi (J : la poser par terre).")
+			show_choice("Agitez la pelote devant Nekoshi, un écureuil ou un renard (J : la poser par terre).")
 			play_ui("refus")
 		elif not animals.play(player_cat.animal, player_cat.family, player_cat.animal.position + Vector3.UP * 0.2):
-			show_choice("Nekoshi n'a pas envie de jouer pour l'instant.")
+			show_choice("%s n'a pas envie de jouer pour l'instant." % str(player_cat.family.info.name))
 		return true
 	# 0.0.9.23 (#381, demande de l'utilisateur) : il mange encore ce qu'on vient de lui donner : rien de plus pour l'instant
 	# (et ce qu'on tient n'est pas posé non plus).
@@ -9746,7 +9754,7 @@ func pelote_animal_near() -> Dictionary:
 	var best := {}
 	var best_gap := INF
 	for family in animals.near:
-		if not bool(family.info.get("purrs", false)):
+		if not family.info.has("plays"):
 			continue
 		for animal in family.members:
 			var offset: Vector3 = animal.position + Vector3.UP * 0.2 - eye
@@ -9861,14 +9869,16 @@ func _on_celeste_struck() -> void:
 	if not death_open:
 		show_choice("L'éclair de Nekoshi céleste ! La prochaine fois, il sera fatal.")
 
-# Cadeau de Brioche : une caresse, s'il a très confiance (GIFT_TRUST), une fois par journée de jeu : on choisit une sorte
+# Cadeau de Brioche : une caresse, s'il a très confiance (GIFT_TRUST), toutes les 12 heures réelles au plus, donc deux par
+# vrai jour (0.0.9.34, choix de l'utilisateur ; avant : une fois par journée de jeu de 24 min) : on choisit une sorte
 # d'objet (gift_ui.gd), on en reçoit jusqu'à GIFT_MAX (ce qui tient dans l'inventaire, GIFT_GROUND de plus au sol au
 # pire). Fermé sans choisir : il reste prêt.
 const GIFT_TRUST := 0.75
-const GIFT_EVERY := 1440.0
+const GIFT_EVERY := 12.0 * 3600.0
 const GIFT_MAX := 50
 const GIFT_GROUND := 3
-var gift_at := -100000.0
+# Heure réelle du dernier cadeau (secondes, horloge du PC ; 0 : jamais).
+var gift_at := 0.0
 var gift_open := false
 var gift_ui: CanvasLayer
 
@@ -9876,7 +9886,8 @@ func gift_ready(trust: float) -> bool:
 	# 0.0.9.12 (#333) : Céleste : la confiance de Brioche est toujours au plus haut.
 	if difficulty == "celeste":
 		trust = 1.0
-	return trust >= GIFT_TRUST and game_minutes() - gift_at >= GIFT_EVERY
+	# absf : l'horloge du PC reculée ne bloque pas les cadeaux pour toujours.
+	return trust >= GIFT_TRUST and absf(Time.get_unix_time_from_system() - gift_at) >= GIFT_EVERY
 
 func _try_gift(animal) -> void:
 	if gift_ready(float(animal.trust)) and not death_open:
@@ -9939,7 +9950,7 @@ func receive_gift(id: String, amount: int = GIFT_MAX) -> int:
 			ground.drop(unit, player.camera.global_position - player.global_transform.basis.z * 0.3, near, _rest_height, 0.15)
 			dropped += 1
 		objects_dirty = objects_dirty or dropped > 0
-	gift_at = game_minutes()
+	gift_at = Time.get_unix_time_from_system()
 	inventory_unsaved = true
 	inventory.changed.emit()
 	if is_instance_valid(player):
@@ -9947,9 +9958,10 @@ func receive_gift(id: String, amount: int = GIFT_MAX) -> int:
 	show_choice("Cadeau de Nekoshi : %d × %s%s" % [added + dropped, Inventory.item_name(model), " (%d au sol)" % dropped if dropped > 0 else ""])
 	return added + dropped
 
-# Sauvegarde (joueur.json « brioche ») : tapes, éclairs, dernier cadeau (minutes de jeu).
+# Sauvegarde (joueur.json « brioche ») : tapes, éclairs, dernier cadeau (« cadeau_reel » : heure réelle, 0.0.9.34 ; avant :
+# « cadeau_a », en minutes de jeu, plus lu).
 func brioche_save() -> Dictionary:
-	return {"tapes": celeste_taps, "tapes_a": celeste_tap_at, "eclairs": celeste_bolts, "eclair_a": celeste_bolt_at, "cadeau_a": gift_at}
+	return {"tapes": celeste_taps, "tapes_a": celeste_tap_at, "eclairs": celeste_bolts, "eclair_a": celeste_bolt_at, "cadeau_reel": gift_at}
 
 func brioche_load(saved: Variant) -> void:
 	if not saved is Dictionary:
@@ -9958,7 +9970,7 @@ func brioche_load(saved: Variant) -> void:
 	celeste_tap_at = float(saved.get("tapes_a", -100000.0))
 	celeste_bolts = int(saved.get("eclairs", 0))
 	celeste_bolt_at = float(saved.get("eclair_a", -100000.0))
-	gift_at = float(saved.get("cadeau_a", -100000.0))
+	gift_at = float(saved.get("cadeau_reel", 0.0))
 
 # --- 0.0.9.10 (#329) : la pelote agitée devant Brioche ---
 # La pelote en main (pelote.gd Dangle dit où elle est et à quelle vitesse elle bouge) : agitée (PELOTE_SPEED) à moins de
@@ -9974,10 +9986,202 @@ func _update_pelote(delta: float) -> void:
 	_pelote_wait = PELOTE_EVERY
 	if animals == null or Pelote.ball_at == Vector3.INF or Pelote.ball_speed < PELOTE_SPEED or str(inventory.held().get("objet", "")) != "pelote":
 		return
-	var found: Array = animals.brioche_near()
-	if found.is_empty() or found[0].position.distance_to(Pelote.ball_at) > Animals.PLAY_REACH:
+	# 0.0.9.34 (#380) : le plus proche de ceux qui jouent (Nekoshi, un écureuil, un renard).
+	var found: Array = animals.player_near(Pelote.ball_at, Animals.PLAY_REACH)
+	if found.is_empty():
 		return
 	animals.play(found[0], found[1], Pelote.ball_at)
+
+# --- 0.0.9.34 (#380, choix de l'utilisateur) : la balle de fibres lancée ---
+# En main (mode Poser), clic droit : elle part ; maintenu, l'anneau se remplit et elle va plus loin (au plus fort en
+# BALL_FULL s). Elle vole, rebondit, roule (thrown_ball.gd), puis redevient un objet posé (R : la ramasser). Les animaux qui
+# jouent courent après (animals.gd, « La balle de fibres ») : la dernière lancée est « en jeu » ; celle qu'un animal tient
+# est dessinée dans sa gueule ou entre ses pattes. Une balle en l'air ou tenue est toujours enregistrée, posée là où elle est.
+const ThrownBall = preload("res://scripts/thrown_ball.gd")
+const BALL_ITEM := "balle_fibres"
+const BALL_FULL := 6.0
+const BALL_SPEED_MIN := 3.5
+const BALL_SPEED_MAX := 15.0
+# Un peu vers le haut : lancée droit devant, elle fait un arc.
+const BALL_LIFT := 0.22
+const BALL_CHECK := 0.3
+var flying_balls: Array = []
+# La balle qu'un animal tient : {"value", "animal", "family", "node", "offset"} ; {} : aucune.
+var carried_ball := {}
+# La balle en l'air avec laquelle les animaux jouent (la dernière lancée).
+var _ball_in_play: Node3D
+var _ball_check := 0.0
+
+func holds_ball() -> bool:
+	return str(inventory.held().get("objet", "")) == BALL_ITEM
+
+func throw_ball(power: float) -> bool:
+	if not is_instance_valid(player) or not is_instance_valid(ground):
+		return false
+	var ball := inventory.pop_held()
+	if ball.get("objet", "") != BALL_ITEM:
+		return false
+	inventory_unsaved = true
+	var basis: Basis = player.camera.global_basis
+	var forward := -basis.z
+	var eye: Vector3 = player.camera.global_position
+	var start := eye + forward * 0.45 + basis.x * 0.16 - basis.y * 0.06
+	# Un mur tout contre soi : elle part de l'œil, pas de l'autre côté.
+	var query := PhysicsRayQueryParameters3D.create(eye, start + forward * ThrownBall.RADIUS)
+	query.exclude = [player.get_rid()]
+	if not get_world_3d().direct_space_state.intersect_ray(query).is_empty():
+		start = eye
+	var way := (forward + Vector3.UP * BALL_LIFT).normalized()
+	var flight := _launch_ball(ball, start, way * lerpf(BALL_SPEED_MIN, BALL_SPEED_MAX, power) + player.velocity * 0.5)
+	if animals != null:
+		animals.ball_thrown(flight.at)
+	_ball_in_play = flight
+	if is_instance_valid(player.hand_view):
+		player.hand_view.clock.let_go()
+		player.hand_view.strike("lancer_epieu", 0.0)
+	play_sound("lancer", start, -10.0 + 5.0 * power)
+	notebook_mark("balle")
+	return true
+
+func _launch_ball(value: Dictionary, from: Vector3, speed: Vector3) -> Node3D:
+	var flight: Node3D = ThrownBall.new()
+	flight.name = "BalleLancee"
+	add_child(flight)
+	flight.water_at = water_surface
+	flight.floor_of = ball_floor
+	flight.launch(value, from, speed, [player.get_rid()] if is_instance_valid(player) else [])
+	flight.landed.connect(_ball_landed)
+	flight.bounced.connect(_ball_bounced)
+	flying_balls.append(flight)
+	objects_dirty = true
+	return flight
+
+func _ball_bounced(at: Vector3, strength: float) -> void:
+	if strength > 0.6:
+		play_sound("feuilles", at, clampf(-22.0 + strength * 3.0, -20.0, -8.0))
+
+# La hauteur du sol là où il n'a pas (encore) de collision ; -INF : il en a une.
+func ball_floor(spot: Vector2) -> float:
+	var column := Vector2i(floori(spot.x / SmoothTerrain.ZONE_SIZE), floori(spot.y / SmoothTerrain.ZONE_SIZE))
+	var zones: Dictionary = column_zones.get(column, {})
+	if zones.is_empty() or zones.keys().any(func(zone: Vector3i) -> bool: return pending_collisions.has(zone)):
+		return terrain.floor_at(spot.x, spot.y)
+	return -INF
+
+func _ball_landed(flight: Node3D, value: Dictionary, at: Vector3, floating: bool) -> void:
+	flying_balls.erase(flight)
+	if not is_instance_valid(ground):
+		return
+	if floating or flight.rolling:
+		ground.add_at(value, at)
+	else:
+		# Encore en l'air au bout du temps : posée au sol dessous.
+		at = ground.entries[ground.drop(value, at, at, _float_height, 0.0)].position
+	objects_dirty = true
+	if flight == _ball_in_play:
+		_ball_in_play = null
+		if animals != null and animals.ball_at != Vector3.INF:
+			animals.ball_at = at
+			animals.ball_moving = false
+
+# La balle posée la plus proche de « at » (à moins de 40 cm) : son rang dans les objets au sol, ou -1.
+func _ball_lying_at(at: Vector3) -> int:
+	var best := -1
+	var best_gap := 0.4
+	for index in range(ground.entries.size()):
+		if str(ground.entries[index].item.get("objet", "")) == BALL_ITEM:
+			var gap: float = (ground.entries[index].position as Vector3).distance_to(at)
+			if gap < best_gap:
+				best = index
+				best_gap = gap
+	return best
+
+# Un animal attrape la balle : au sol, ou encore en train de rouler ; faux si elle n'est plus là.
+func animal_takes_ball(animal, family) -> bool:
+	if not is_instance_valid(ground) or not carried_ball.is_empty():
+		return false
+	var value := {}
+	var at: Vector3 = animals.ball_at
+	if is_instance_valid(_ball_in_play) and not _ball_in_play.done:
+		value = _ball_in_play.value
+		_ball_in_play.done = true
+		flying_balls.erase(_ball_in_play)
+		_ball_in_play.queue_free()
+		_ball_in_play = null
+	else:
+		var index := _ball_lying_at(at)
+		if index < 0:
+			return false
+		value = (ground.entries[index].item as Dictionary).duplicate(true)
+		ground.remove(index)
+	var node := MeshInstance3D.new()
+	node.name = "BalleTenue"
+	node.mesh = Pelote.toy_mesh()
+	node.material_override = Pelote.material()
+	add_child(node)
+	node.global_position = at
+	carried_ball = {"value": value, "animal": animal, "family": family, "node": node, "offset": at - animal.position}
+	objects_dirty = true
+	return true
+
+# Il la lâche (push nul : posée devant lui) ou la pousse d'un coup de patte.
+func animal_drops_ball(_animal, _family, at: Vector3, push: Vector3) -> void:
+	if carried_ball.is_empty():
+		return
+	var value: Dictionary = carried_ball.value
+	if is_instance_valid(carried_ball.node):
+		at = at.lerp(carried_ball.node.global_position, 0.5) if push == Vector3.ZERO else at
+		carried_ball.node.queue_free()
+	carried_ball = {}
+	if push == Vector3.ZERO:
+		var index: int = ground.drop(value, at, at, _float_height, 0.0) if is_instance_valid(ground) else -1
+		if index >= 0 and animals != null and animals.ball_at != Vector3.INF:
+			animals.ball_at = ground.entries[index].position
+		objects_dirty = true
+		return
+	_ball_in_play = _launch_ball(value, at, push)
+
+func _on_ball_brought(_animal, family) -> void:
+	show_choice("%s vous rapporte la balle !" % str(family.info.name))
+
+# À chaque image : la balle tenue suit l'animal ; celle qui vole dit aux animaux où elle est ; posée, y est-elle encore ?
+func _update_ball(delta: float) -> void:
+	if animals == null:
+		return
+	if not carried_ball.is_empty() and is_instance_valid(carried_ball.node):
+		var animal = carried_ball.animal
+		var want: Vector3
+		if animal.state == AnimalSpecies.PLAY:
+			want = animals.paws_of(animal, carried_ball.family) + Vector3.UP * ThrownBall.RADIUS
+		elif animals.view != null:
+			want = animals.view.mouth_of(animal, carried_ball.family)
+		else:
+			want = animals.paws_of(animal, carried_ball.family) + Vector3.UP * 0.15
+		var offset: Vector3 = (carried_ball.offset as Vector3).lerp(want - animal.position, minf(delta * 12.0, 1.0))
+		carried_ball.offset = offset
+		carried_ball.node.global_position = animal.position + offset
+		return
+	if animals.ball_at == Vector3.INF:
+		return
+	if is_instance_valid(_ball_in_play) and not _ball_in_play.done:
+		animals.ball_at = _ball_in_play.at
+		animals.ball_moving = true
+		return
+	_ball_check -= delta
+	if _ball_check <= 0.0:
+		_ball_check = BALL_CHECK
+		if is_instance_valid(ground) and _ball_lying_at(animals.ball_at) < 0:
+			animals.ball_lost()
+
+# Les balles en l'air ou tenues par un animal, enregistrées comme si elles étaient posées là (objets.json).
+func balls_to_array() -> Array:
+	var kept := []
+	for flight: Node3D in flying_balls:
+		if is_instance_valid(flight) and not flight.done:
+			kept.append([flight.value, flight.at])
+	if not carried_ball.is_empty():
+		kept.append([carried_ball.value, carried_ball.animal.position + Vector3.UP * ThrownBall.RADIUS])
+	return kept.map(func(entry: Array) -> Dictionary: return {"objet": Inventory._saved(entry[0]), "position": [entry[1].x, entry[1].y, entry[1].z]})
 
 # --- 0.0.9.11 (#189) : les cachettes des écureuils ---
 # Une cachette visée (au sol : un petit monticule de terre remuée ; dans le tronc : la loge où ils vivent), à portée de
@@ -10054,6 +10258,7 @@ func _process(delta: float) -> void:
 	_update_water(delta)
 	_update_animals(delta)
 	_update_pelote(delta)
+	_update_ball(delta)
 	# Sauvegarde régulière (petits fichiers, seulement les zones modifiées : pas de saccade).
 	played_since_save += delta
 	_step_regrow(delta)
@@ -10225,6 +10430,7 @@ func _process_measured(delta: float) -> void:
 	_update_animals(delta)
 	at = _perf_next("animaux", at)
 	_update_pelote(delta)
+	_update_ball(delta)
 	at = _perf_next("animaux", at)
 	played_since_save += delta
 	_step_regrow(delta)
@@ -11463,7 +11669,7 @@ func _save_objects() -> bool:
 	data.appuis = terrain.supports.keys().map(func(point: Vector3i): return [point.x, point.y, point.z])
 	# 0.0.7.3 : objets posés au sol (ground_items.gd).
 	if is_instance_valid(ground):
-		data.objets_au_sol = ground.to_array()
+		data.objets_au_sol = ground.to_array() + balls_to_array()
 	# 0.0.8.41 : contenu des sacs posés pleins.
 	data.sacs_contenus = {}
 	for id in Inventory.stored_bags:
@@ -11843,7 +12049,7 @@ func _rest_items_again(column: Vector2i) -> void:
 		if entry.has("hidden") or floori(at.x / SmoothTerrain.ZONE_SIZE) != column.x or floori(at.z / SmoothTerrain.ZONE_SIZE) != column.y:
 			continue
 		# 0.0.9.6 : ce qui flotte reste à la surface de l'eau.
-		ground.rest_again(index, _float_height(at) if Meat.floats(str(entry.item.get("objet", ""))) else _rest_height(at))
+		ground.rest_again(index, _float_height(at) if Meat.floats(str(entry.item.get("objet", ""))) or str(entry.item.get("objet", "")) == BALL_ITEM else _rest_height(at))
 
 # --- 0.0.8.41 (#210, demandes de l'utilisateur) : un sac en filet posé au sol avec ses objets ; O + V (en le visant)
 # l'ouvre : ses 4 cases apparaissent dans l'inventaire (« Sac au sol ») ; R le reprend (avec son contenu et son poids).
@@ -12329,11 +12535,11 @@ var _stuck_wait := 0.0
 var flying_spears: Array = []
 
 func throw_ready() -> bool:
-	return is_instance_valid(player) and player.brush == 0 and inventory.held().get("objet", "") == "epieu"
+	return is_instance_valid(player) and player.brush == 0 and inventory.held().get("objet", "") in ["epieu", BALL_ITEM]
 
 # Force du lancer (0 à 1) selon le temps du clic droit maintenu.
 func throw_power(held_time: float) -> float:
-	return clampf((held_time - EAT_TAP) / THROW_FULL, 0.0, 1.0)
+	return clampf((held_time - EAT_TAP) / (BALL_FULL if holds_ball() else THROW_FULL), 0.0, 1.0)
 
 func throw_spear(power: float) -> bool:
 	if not is_instance_valid(player):

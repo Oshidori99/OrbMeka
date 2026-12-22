@@ -12,9 +12,9 @@ extends Node3D
 # 2 ou 3, choisis parmi les nouveautés : liste NEWS_RUNNERS ([id, peau], peau vide pour un animal).
 # Chacun prend son modèle Blender, sinon une forme simple (character_model.gd, partagé avec le jeu).
 # Le reste du fichier (sol, gazon, plage, ciel, caméra) ne change pas d'une version à l'autre.
-const NEWS_VERSION := "0.0.9.33"
-const NEWS_TEXT := "Nouveau : une sphère fâchée frappe plus fort, mais moins souvent ;
-elle prend de l'élan, fonce, nous dépasse et revient de plus loin"
+const NEWS_VERSION := "0.0.9.34"
+const NEWS_TEXT := "Nouveau : la balle de fibres, à lancer (clic droit maintenu : plus loin) ;
+Nekoshi, les écureuils et les renards courent après et jouent avec"
 
 # 0.0.3.25 : les nouveautés en aller-retour sur l'herbe libre, devant la place de sable et pierre (sous le panneau des
 # menus, vers la droite), chacune sur sa rangée.
@@ -27,6 +27,7 @@ elle prend de l'élan, fonce, nous dépasse et revient de plus loin"
 # agrandi à RAT_SHOWN m, qui joue son animation « course »).
 # 0.0.9.8 : Brioche (modèle du monde, sa couronne cachée comme dans le monde), au trot, et le renard. 0.0.9.9 : les mêmes. 0.0.9.10 : les mêmes (son bâton céleste caché aussi). 0.0.9.11 : les mêmes. 0.0.9.12 : les mêmes. 0.0.9.13 : les mêmes (le renard du monde plus grand). 0.0.9.14 : les mêmes. 0.0.9.15 : les mêmes. 0.0.9.16 : les mêmes. 0.0.9.17 : les mêmes. 0.0.9.18 : les mêmes.
 # 0.0.9.27 : l'écureuil (son gland vert et brun, #389) et Nekoshi (Brioche renommé, #388). 0.0.9.28 : les mêmes. 0.0.9.29 : les mêmes. 0.0.9.30 : les mêmes. 0.0.9.31 : les mêmes. 0.0.9.32 : les mêmes. 0.0.9.33 : les mêmes.
+# 0.0.9.34 : les mêmes (ils jouent tous les deux avec la balle).
 const NEWS_RUNNERS := [["squirrel", ""], ["res://assets/animals/brioche.glb", ""]]
 const RAT_SHOWN := 0.75
 # 0.0.9.8 : hauteur montrée de chaque animal du monde (RAT_SHOWN sinon), et son animation de course (la première trouvée).

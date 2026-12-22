@@ -1,6 +1,25 @@
-# OrbMeka™ — prototype 0.0.9.33
+# OrbMeka™ — prototype 0.0.9.34
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
+
+## 0.0.9.34 — Balle de fibres
+Publiée. #380 (balle de fibres lancée ; écureuils et renard jouent), choix de l'utilisateur du 21 et du 22.12.
+- **Fabriquer** : O + F → Assembler → Balle de fibres : 5 fibres du même type et 1 ficelle (Créatif : onglet Équipement ;
+  carnet de route : case « Balle », à côté de la pelote).
+- **Lancer** : en main, clic droit : un clic court, 5 m ; maintenu, l'anneau se remplit et elle va plus loin, au plus fort en
+  6 s (environ 25 m sur du plat). Elle vole, rebondit, roule dans l'herbe et s'arrête ; dans l'eau, elle flotte. R : la
+  ramasser ; J : la poser sans la lancer.
+- **Nekoshi** court après, l'attrape, joue avec, la pousse et recourt après, ou la rapporte aux pieds de qui il aime bien.
+- **Écureuils et renards** jouent aussi, avec la balle et devant la pelote agitée, jamais l'air fâché (nouvelles
+  animations). Sans confiance, ils n'osent venir que si la balle est loin du joueur. Un renard très en confiance la
+  rapporte aussi. Trois animaux au plus à la fois ; pas les sphères, le pic, ni les hostiles.
+- **Cadeau de Nekoshi** (demande de l'utilisateur) : toutes les 12 heures réelles au plus, donc deux par vrai jour (avant :
+  un par journée de jeu, toutes les 24 minutes) ; toujours très grande confiance et 50 objets au plus.
+- Code : scripts/thrown_ball.gd (vol calculé, un seul objet dessiné), « La balle de fibres » dans animals.gd et world.gd ;
+  rien de nouveau dans les sauvegardes (la balle est un objet au sol, même en l'air ou tenue par un animal).
+- Tests réussis : balle (nouveau), animaux, animations, armes, brioche, brioche_celeste, carnet, crafting, detecteur,
+  detecteur_animaux, difficulte, history_resume, hostiles, inventory, mains, modeles_gardes, pics, prototype, sons, squelette.
+- À tester : lancer court puis 6 s ; Nekoshi qui la rapporte ; un écureuil et un renard ; la balle dans l'eau.
 
 ## 0.0.9.33 — Sphères plus fortes, chocs plus rares
 Publiée. Suite de #383 (sphères), demande de l'utilisateur du 22.12.

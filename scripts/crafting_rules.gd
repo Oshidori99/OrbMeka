@@ -24,10 +24,12 @@ const Inventory = preload("res://scripts/inventory.gd")
 # 0.0.8.40 (#255 à #258, demandes de l'utilisateur : les actions qu'on devrait déjà pouvoir faire) : Détresser,
 # Défaire un outil, Refaire le lien, Écorcer.
 # 0.0.8.83 (demande de l'utilisateur : les premières armes) : Tailler un épieu, Faire un gourdin.
-const ACTIONS := ["tresser", "tailler", "fendre", "assembler", "ficeler", "nouer", "detresser", "defaire", "relier", "ecorcer", "torche", "archet", "feu", "epieu", "gourdin", "pelote"]
-const ACTION_NAMES := {"tresser": "Tresser", "tailler": "Tailler", "fendre": "Fendre", "assembler": "Assembler", "ficeler": "Ficeler", "nouer": "Nouer", "detresser": "Détresser", "defaire": "Défaire un outil", "relier": "Refaire le lien", "ecorcer": "Écorcer / Éplucher", "torche": "Faire une torche", "archet": "Faire un archet à feu", "feu": "Monter un feu", "epieu": "Tailler un épieu", "gourdin": "Faire un gourdin", "pelote": "Faire une pelote"}
-const READY := ["tresser", "tailler", "fendre", "assembler", "ficeler", "nouer", "detresser", "defaire", "relier", "ecorcer", "torche", "archet", "feu", "epieu", "gourdin", "pelote"]
+const ACTIONS := ["tresser", "tailler", "fendre", "assembler", "ficeler", "nouer", "detresser", "defaire", "relier", "ecorcer", "torche", "archet", "feu", "epieu", "gourdin", "pelote", "balle_fibres"]
+const ACTION_NAMES := {"tresser": "Tresser", "tailler": "Tailler", "fendre": "Fendre", "assembler": "Assembler", "ficeler": "Ficeler", "nouer": "Nouer", "detresser": "Détresser", "defaire": "Défaire un outil", "relier": "Refaire le lien", "ecorcer": "Écorcer / Éplucher", "torche": "Faire une torche", "archet": "Faire un archet à feu", "feu": "Monter un feu", "epieu": "Tailler un épieu", "gourdin": "Faire un gourdin", "pelote": "Faire une pelote", "balle_fibres": "Faire une balle"}
+const READY := ["tresser", "tailler", "fendre", "assembler", "ficeler", "nouer", "detresser", "defaire", "relier", "ecorcer", "torche", "archet", "feu", "epieu", "gourdin", "pelote", "balle_fibres"]
 const BRAID_FIBERS := 3
+# 0.0.9.34 (#380, choix de l'utilisateur) : la balle de fibres : 5 fibres du même type et une ficelle, sans bâton.
+const BALL_FIBERS := 5
 # 0.0.8.66 : tresser, fendre, écorcer, refaire le lien : un peu plus vite (avant 3, 4, 3 et 4 s).
 const BRAID_SECONDS := 2.0
 const CORD_LENGTH := 0.33
@@ -77,10 +79,10 @@ static func braid_seconds(with_flake: bool) -> float:
 # du haut ; GROUP_OF : l'action interne et son bouton ; GROUP_CHOICES : les choix de chaque groupe ([id, action, tête]).
 const SHOWN_ACTIONS := ["tresser", "tailler", "fendre", "assembler", "ficeler", "nouer", "detresser", "defaire", "relier", "ecorcer", "feu"]
 # 0.0.9.10 (#329) : la pelote de fibres, un choix de « Assembler ».
-const GROUP_OF := {"epieu": "tailler", "gourdin": "tailler", "torche": "assembler", "archet": "assembler", "pelote": "assembler"}
+const GROUP_OF := {"epieu": "tailler", "gourdin": "tailler", "torche": "assembler", "archet": "assembler", "pelote": "assembler", "balle_fibres": "assembler"}
 const GROUP_CHOICES := {"tailler": [["eclat", "tailler", "eclat"], ["hache", "tailler", "hache"], ["pioche", "tailler", "pioche"], ["epieu", "epieu", ""], ["gourdin", "gourdin", ""]],
-	"assembler": [["outil", "assembler", ""], ["torche", "torche", ""], ["archet", "archet", ""], ["pelote", "pelote", ""]]}
-const CHOICE_NAMES := {"eclat": "Éclat", "hache": "Tête de hache", "pioche": "Tête de pioche", "epieu": "Épieu", "gourdin": "Gourdin", "outil": "Hache ou pioche", "torche": "Torche", "archet": "Archet à feu", "pelote": "Pelote de fibres"}
+	"assembler": [["outil", "assembler", ""], ["torche", "torche", ""], ["archet", "archet", ""], ["pelote", "pelote", ""], ["balle_fibres", "balle_fibres", ""]]}
+const CHOICE_NAMES := {"eclat": "Éclat", "hache": "Tête de hache", "pioche": "Tête de pioche", "epieu": "Épieu", "gourdin": "Gourdin", "outil": "Hache ou pioche", "torche": "Torche", "archet": "Archet à feu", "pelote": "Pelote de fibres", "balle_fibres": "Balle de fibres"}
 
 static func group_of(action: String) -> String:
 	return GROUP_OF.get(action, action)
@@ -119,7 +121,7 @@ static func choices(inventory: Inventory, role: String) -> Array:
 	if role == "fibres":
 		for id in CORDS:
 			if int(fibre_totals.get(id, 0)) >= BRAID_FIBERS:
-				result.append({"label": "%s × %d" % [Inventory.ITEMS[id].nom, int(fibre_totals[id])], "value": {"objet": id}, "area": "", "index": -1, "unit": -1, "fibres": id})
+				result.append({"label": "%s × %d" % [Inventory.ITEMS[id].nom, int(fibre_totals[id])], "value": {"objet": id}, "area": "", "index": -1, "unit": -1, "fibres": id, "total": int(fibre_totals[id])})
 	if inventory.mode == Inventory.CREATIVE:
 		result.append_array(_catalog(role))
 	return result
@@ -206,7 +208,7 @@ static func result_id(action: String, picks: Dictionary, head: String) -> String
 			return picks.get("outil_use", {}).get("value", {}).get("objet", "")
 		"nouer":
 			return Inventory.BAG_ID
-		"epieu", "gourdin", "pelote":
+		"epieu", "gourdin", "pelote", "balle_fibres":
 			return action
 	return ""
 
@@ -227,9 +229,9 @@ static func owned(inventory: Inventory, id: String) -> int:
 			total += Inventory.count(there)
 	return total
 
-# Prend 3 fibres du type choisi dans les cases (de la dernière case vers la première) ; Créatif : rien n'est pris.
+# Prend 3 fibres (0.0.9.34 : ou « count » : 5 pour la balle) du type choisi dans les cases (de la dernière case vers la première) ; Créatif : rien n'est pris.
 # Rend vrai si elles y étaient.
-static func take_fibres(inventory: Inventory, choice: Dictionary) -> bool:
+static func take_fibres(inventory: Inventory, choice: Dictionary, count: int = BRAID_FIBERS) -> bool:
 	if choice.get("creative", false):
 		return true
 	var id: String = choice.get("fibres", "")
@@ -238,9 +240,9 @@ static func take_fibres(inventory: Inventory, choice: Dictionary) -> bool:
 		var there := inventory.item(place[0], place[1])
 		if there.get("objet", "") == id:
 			found += Inventory.count(there)
-	if found < BRAID_FIBERS:
+	if found < count:
 		return false
-	var left := BRAID_FIBERS
+	var left := count
 	var list := places(inventory)
 	list.reverse()
 	for place in list:
@@ -323,7 +325,7 @@ static func fits_more(role: String, value: Dictionary) -> bool:
 		# 0.0.9.10 (#329) : le bâton de la pelote (une branche fine, comme l'archet) et la ficelle qui la tient.
 		"baton_pelote":
 			return _wood_size(value, PELOTE_THICKNESS, PELOTE_LENGTH)
-		"fil_pelote":
+		"fil_pelote", "fil_balle":
 			return id.begins_with("ficelle_")
 		"bois_feu":
 			return id in ["branche", "tronc"] and int(value.get("brulee", 0)) == 0
@@ -603,7 +605,7 @@ static func more_choices(inventory: Inventory, role: String) -> Array:
 			"baton_pelote":
 				model = CREATIVE_HANDLE.duplicate()
 				model.merge({"epaisseur": 2.0, "longueur": 0.6, "poids": 150.0}, true)
-			"fil_pelote":
+			"fil_pelote", "fil_balle":
 				model = {"objet": "ficelle_lin", "longueur": CORD_LENGTH}
 			"resine":
 				model = {"objet": "ecorce_pin"}
@@ -762,6 +764,10 @@ static func _wood_size(value: Dictionary, thick: Vector2, long: Vector2) -> bool
 static func wick_choices(inventory: Inventory) -> Array:
 	return choices(inventory, "fibres").filter(func(choice): return str(choice.get("fibres", "")).begins_with("fibre_"))
 
+# 0.0.9.34 (#380) : les fibres d'une balle : 5 du même type.
+static func ball_choices(inventory: Inventory) -> Array:
+	return wick_choices(inventory).filter(func(choice): return choice.get("creative", false) or int(choice.get("total", 0)) >= BALL_FIBERS)
+
 # Feu de camp : les cailloux (4, de n'importe quelle sorte) ; l'amadou (3 fibres, ou un morceau d'écorce).
 static func fire_choices(inventory: Inventory, role: String) -> Array:
 	var result := []
@@ -822,6 +828,12 @@ const PELOTE_LENGTH := Vector2(0.4, 1.2)
 static func pelote_result(stick: Dictionary, fibre_id: String, cord: Dictionary) -> Dictionary:
 	var weight := float(stick.get("poids", 150.0)) + BRAID_FIBERS * Inventory.instance_weight(fibre_id if not fibre_id.is_empty() else "fibre_lin", {}) + Inventory.instance_weight(cord.get("objet", "ficelle_lin"), cord)
 	return _pile({"objet": "pelote", "poids": snappedf(weight, 1.0)})
+
+# 0.0.9.34 (#380) : la balle de fibres : 5 fibres du même type roulées en boule, une ficelle enroulée autour. Son poids : les
+# deux.
+static func ball_result(fibre_id: String, cord: Dictionary) -> Dictionary:
+	var weight := BALL_FIBERS * Inventory.instance_weight(fibre_id if not fibre_id.is_empty() else "fibre_lin", {}) + Inventory.instance_weight(cord.get("objet", "ficelle_lin"), cord)
+	return _pile({"objet": "balle_fibres", "poids": snappedf(maxf(weight, 1.0), 1.0)})
 
 static func bow_result(stick: Dictionary, cord: Dictionary) -> Dictionary:
 	var made := {"objet": "archet"}

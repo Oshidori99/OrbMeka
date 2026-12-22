@@ -329,7 +329,7 @@ static func size_of(value: Dictionary) -> float:
 		"orbe":
 			return ReturnOrb.SIZE
 		# 0.0.9.10 (#329) : pelote de fibres : son modèle est déjà à sa taille (pelote.gd).
-		"pelote":
+		"pelote", "balle":
 			return 1.0
 		# 0.0.8.15 (#239) : plante : son modèle (Plants.SIZES m) mis à PLANT_SIZE de haut ; motte : modèle à sa taille.
 		"plante":
@@ -358,6 +358,9 @@ static func lift(value: Dictionary) -> float:
 		return 0.012
 	if _kind(value) in ["plante", "sac", "feuilles", "feu", "pelote"]:
 		return 0.0
+	# 0.0.9.34 (#380) : la balle de fibres : posée sur le sol, un peu enfoncée dans l'herbe.
+	if _kind(value) == "balle":
+		return load("res://scripts/pelote.gd").TOY * 0.95
 	if _kind(value) == "gazon":
 		return TURF_HEIGHT * 0.5
 	if _kind(value) == "viande":
@@ -442,6 +445,8 @@ func _mesh(value: Dictionary) -> Mesh:
 		return AnimalDetector.mesh() if AnimalDetector.is_detector(value) else ReturnOrb.mesh()
 	if _kind(value) == "pelote":
 		return load("res://scripts/pelote.gd").ground_mesh()
+	if _kind(value) == "balle":
+		return load("res://scripts/pelote.gd").toy_mesh()
 	# 0.0.8.21 (#207) : sac en filet posé à plat (modèle fait dans Blender).
 	if _kind(value) == "sac":
 		return NetBag.mesh()
@@ -602,7 +607,7 @@ func _plain_material(value: Dictionary) -> Material:
 	# 0.0.8.2 : orbe de retour : les matières de son modèle (boule lumineuse, anneau doré).
 	if _kind(value) == "orbe":
 		return null
-	if _kind(value) == "pelote":
+	if _kind(value) in ["pelote", "balle"]:
 		return load("res://scripts/pelote.gd").material()
 	# 0.0.8.15 : plante (image du monde) et motte (terre, herbe) : les matières de leur modèle ; 0.0.8.21 : sac aussi.
 	if _kind(value) in ["plante", "gazon", "sac", "feu"]:
@@ -759,6 +764,11 @@ func _add_body(index: int) -> void:
 		shape.shape = toy
 		shape.position = Vector3(0.05, 0.05, 0.08)
 		body.rotation.y = float(entry.item.get("rotation", 0.0))
+	elif _kind(entry.item) == "balle":
+		# 0.0.9.34 (#380) : la balle : un peu plus large qu'elle (facile à viser).
+		var round := SphereShape3D.new()
+		round.radius = load("res://scripts/pelote.gd").TOY * 1.5
+		shape.shape = round
 	elif _kind(entry.item) == "sac":
 		# 0.0.8.21 : sac à plat, environ 35 × 30 cm. 0.0.8.87 : sac 1,4 fois plus grand (generer_sac.py) : 50 × 42 cm.
 		var lying := BoxShape3D.new()
