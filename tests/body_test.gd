@@ -74,7 +74,9 @@ func _run() -> void:
 			check(box.position.z >= below - 0.005 and shadow.position.is_equal_approx(body.position), "looking straight down, the top of the shoulders stays out of view (front %.2f m behind, needs %.2f m), its shadow copy with it: %s" % [box.position.z, below, id])
 			check(is_instance_valid(shadow) and shadow.find_children("*", "GeometryInstance3D", true, false).all(func(mesh): return mesh.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY), "whole body still casts its shadow: " + id)
 		else:
-			check(box.end.y < eye - 0.3 and player.body_shadow == null and meshes.all(func(mesh): return mesh.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF), "animal whole under the camera, with its shadow: " + id)
+			# 0.0.9.35 : les poils de Nekoshi (« Poils ») ne font pas d'ombre : son corps, dessous, la fait déjà.
+			var casting := meshes.filter(func(mesh): return mesh.name != "Poils")
+			check(box.end.y < eye - 0.3 and player.body_shadow == null and not casting.is_empty() and casting.all(func(mesh): return mesh.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF), "animal whole under the camera, with its shadow: " + id)
 	# Changer de peau reconstruit le corps ; mêmes réglages : rien n'est refait.
 	values.character = "boy14"
 	values.skin = "light"
