@@ -465,6 +465,7 @@ func _process(delta: float) -> void:
 	clock.tick(delta)
 	_apply_strike()
 	_follow()
+	_apply_reach()
 	if _fetch_left > 0.0:
 		_fetch_left -= delta
 		if _fetch_left <= 0.0:
@@ -638,6 +639,145 @@ func _follow() -> void:
 	position = rest.lerp(grip, weight)
 	basis = turned * _rest_basis
 	_go_pose("prise", 0.9 * weight)
+
+# --- 0.0.9.36 (#364, demande de l'utilisateur : la main suit vraiment le dos) : la main va à un point du monde ---
+# animal_gesture.gd donne à chaque image le point touché, la direction des doigts et celle de la paume (monde), et le
+# poids (0 : la place de repos). La main prend sa vraie taille, tourne toujours du même côté (le pouce passe par le
+# dedans) ; un vrai bras (assets/hands/bras.glb : avant-bras et bras, sans ombre) la relie à l'épaule, le poignet se plie
+# (forme « poignet »). L'autre main descend, hors du chemin.
+const ARM_MODEL := "res://assets/hands/bras.glb"
+const CONTACT := Vector3(0.0, 0.012, -0.055)
+const FOREARM := 0.25
+const UPPER_ARM := 0.28
+const WRIST_BEND := deg_to_rad(40.0)
+const ELBOW_SIDE := Vector3(-0.62, -0.72, 0.3)
+const LOWERED := Vector3(0.05, -0.2, 0.06)
+const ARM_STRETCH := 1.6
+var reach_weight := 0.0
+var reach_point := Vector3.ZERO
+var reach_fingers := Vector3.FORWARD
+var reach_palm := Vector3.DOWN
+var reach_open := -1.0
+var reach_shoulder := Vector3.ZERO
+var arm: Node3D
+var forearm: MeshInstance3D
+var upper_arm: MeshInstance3D
+var _reaching := false
+
+# open : doigts détendus (0 à 1) ; -1 : la main garde ce qu'elle tient.
+func reach(weight: float, point: Vector3, fingers: Vector3, palm: Vector3, open: float, shoulder: Vector3) -> void:
+	reach_weight = weight
+	reach_point = point
+	reach_fingers = fingers
+	reach_palm = palm
+	reach_open = open
+	reach_shoulder = shoulder
+
+func _make_arm() -> void:
+	arm = (load(ARM_MODEL) as PackedScene).instantiate()
+	arm.name = "Bras"
+	get_parent().add_child(arm)
+	forearm = arm.find_child("AvantBras", true, false)
+	upper_arm = arm.find_child("Bras", true, false)
+	for part: MeshInstance3D in [forearm, upper_arm]:
+		part.material_override = skin_material
+		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+func _apply_reach() -> void:
+	# L'autre main (libre ou non) s'écarte pendant le geste.
+	if leader != null and is_instance_valid(leader) and not _following:
+		if leader.reach_weight > 0.0 or _reaching:
+			_reaching = leader.reach_weight > 0.0
+			position = rest + _side(LOWERED) * leader.reach_weight
+		return
+	if reach_weight <= 0.0:
+		if _reaching:
+			_reaching = false
+			held.visible = true
+			if not _striking:
+				position = rest
+				basis = _rest_basis
+			_go_pose(hold_pose[0], hold_pose[1])
+			_bend_wrist(0.0)
+			if arm != null:
+				arm.visible = false
+		return
+	_reaching = true
+	if _tween != null:
+		_tween.kill()
+		_tween = null
+	var camera: Node3D = get_parent()
+	var into := camera.global_transform.affine_inverse()
+	var w := reach_weight
+	var f0 := -_rest_basis.z.normalized()
+	var p0 := _rest_basis.y.normalized()
+	var f1 := (into.basis * reach_fingers).normalized()
+	var p1 := (into.basis * reach_palm).normalized()
+	var f := f0.slerp(f1, w).normalized()
+	p0 = (p0 - f * p0.dot(f)).normalized()
+	p1 = (p1 - f * p1.dot(f)).normalized()
+	# La paume se retourne toujours du même côté (pas de saut quand elle est presque à l'opposé).
+	var roll := p0.signed_angle_to(p1, f) * (1.0 if left else -1.0)
+	if roll < -PI * 0.5:
+		roll += TAU
+	var p := p0.rotated(f, roll * w * (1.0 if left else -1.0))
+	var size := lerpf(SCALE, 1.0, w)
+	var x := f.cross(p) * (-1.0 if left else 1.0)
+	basis = Basis(x * size, p * size, -f * size)
+	var goal := into * reach_point - basis * CONTACT
+	position = rest.lerp(goal, w)
+	if reach_open >= 0.0:
+		_go_pose("ouverte", reach_open * w)
+		held.visible = false
+	else:
+		held.visible = true
+	_place_arm(into, f, p, size, w)
+
+# L'avant-bras part du poignet, le coude vers le dehors et le bas ; trop loin, le bras s'allonge un peu (ARM_STRETCH au
+# plus, il reste droit : ça ne se voit pas), puis l'épaule suit.
+func _place_arm(into: Transform3D, f: Vector3, p: Vector3, size: float, w: float) -> void:
+	if arm == null:
+		if not ResourceLoader.exists(ARM_MODEL):
+			return
+		_make_arm()
+	arm.visible = visible and w > 0.02
+	var shoulder := into * reach_shoulder
+	var wrist := position
+	var line := wrist - shoulder
+	var longer := clampf(line.length() / ((UPPER_ARM + FOREARM) * size * 0.985), 1.0, ARM_STRETCH)
+	var a := UPPER_ARM * size * longer
+	var b := FOREARM * size * longer
+	var most := (a + b) * 0.985
+	if line.length() > most:
+		shoulder = wrist - line.normalized() * most
+		line = wrist - shoulder
+	var gap := maxf(line.length(), absf(a - b) + 0.02)
+	var along := line.normalized()
+	var side := into.basis * (camera_turn() * Vector3(ELBOW_SIDE.x if left else -ELBOW_SIDE.x, ELBOW_SIDE.y, ELBOW_SIDE.z))
+	side = (side - along * side.dot(along)).normalized()
+	var reach_a := (a * a - b * b + gap * gap) / (2.0 * gap)
+	var elbow := shoulder + along * reach_a + side * sqrt(maxf(a * a - reach_a * reach_a, 0.0))
+	var back := (elbow - wrist).normalized()
+	forearm.transform = Transform3D(_along(back, p, size, longer), wrist)
+	upper_arm.transform = Transform3D(_along((shoulder - elbow).normalized(), p, size, longer), elbow)
+	_bend_wrist(atan2(back.dot(-p), maxf(back.dot(-f), 0.05)) / WRIST_BEND * w)
+
+func camera_turn() -> Basis:
+	var camera: Node3D = get_parent()
+	var ahead := -camera.global_transform.basis.z
+	return Basis(Vector3.UP, atan2(-ahead.x, -ahead.z))
+
+static func _along(back: Vector3, up: Vector3, size: float, longer: float) -> Basis:
+	var y := up - back * up.dot(back)
+	y = y.normalized() if y.length() > 0.01 else back.cross(Vector3.RIGHT).normalized()
+	return Basis(y.cross(back) * size, y * size, back * size * longer)
+
+func _bend_wrist(amount: float) -> void:
+	if pose_mesh == null or pose_mesh.mesh == null:
+		return
+	var index := pose_mesh.find_blend_shape_by_name("poignet")
+	if index >= 0:
+		pose_mesh.set_blend_shape_value(index, clampf(amount, -1.0, 1.5))
 
 # Poser : la main s'ouvre et pousse vers l'avant.
 # 0.0.8.74 : un vrai geste (élan, la main touche, retour : clip « poser »), que le corps suit au même instant ;

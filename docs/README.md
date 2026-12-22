@@ -1,6 +1,26 @@
-# OrbMeka™ — prototype 0.0.9.35
+# OrbMeka™ — prototype 0.0.9.36
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
+
+## 0.0.9.36 — Vrais gestes avec les animaux
+Publiée. #364 (vraies animations, tous les gestes), choix de l'utilisateur du 21 et du 22.12.
+- **Caresser** (clic droit, main vide) : la main se tend, l'animal vient s'y mettre de profil, elle se pose sur sa tête et
+  suit vraiment son dos, plusieurs fois ; il ferme les yeux. La vue se baisse un peu, doucement, puis revient ; elle suit
+  l'animal, sauf si la souris bouge. Marcher ou regarder ailleurs arrête le geste. Vu de dos : le corps se penche, le bras
+  va au même endroit, la vue passe un peu sur le côté.
+- **Le renard** : on voit toujours la main essayer. Peu en confiance, il la regarde venir et s'en va ; en très grande
+  confiance (70 %), il reste et se laisse caresser (nouvelle animation).
+- **Donner à manger** : la nourriture dans la paume, tendue ; il vient la prendre dans la main (avant : elle disparaissait).
+- **Agiter la pelote** : le bras l'agite vraiment ; **poser un animal** (Créatif) : les deux mains s'ouvrent, il grandit.
+- L'effet (confiance, son, repas) tombe quand la main le touche ; un cadeau de Nekoshi s'ouvre après la caresse. Un animal
+  caressé n'est plus dérangé quand un autre de sa famille s'enfuit.
+- Première personne : un vrai bras (avant-bras et bras), le poignet plie. Écureuil et renard : de vraies paupières (ils
+  clignent des yeux).
+- Tests réussis : gestes (nouveau), animations, animaux, armes, balle, bras, brioche, brioche_celeste,
+  detecteur_animaux, difficulte, fixes_089, history_resume, hostiles, mains, menu, modeles_gardes, pics, prototype,
+  public_launcher, sac, squelette, views.
+- À tester : clic droit, main vide, sur Nekoshi, un écureuil, un renard (peu, puis très en confiance), en première personne
+  et de dos ; tendre une noisette, une pomme, la Ronronnelle ; agiter la pelote ; poser un animal du Créatif.
 
 ## 0.0.9.35 — Nekoshi tout refait
 Publiée. #388 (apparence de Nekoshi), piste 1 choisie par l'utilisateur le 22.12 (docs/idees/animaux/nekoshi-3-pistes.png).

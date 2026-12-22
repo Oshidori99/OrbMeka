@@ -342,8 +342,30 @@ func _unhandled_input(event: InputEvent) -> void:
 # pointeur, écrans à haute densité) : la vue tournait encore trop vite. Réduits pour le Web seulement.
 const WEB_MOUSE_FACTOR := 0.4
 
+# 0.0.9.36 (#364, demande de l'utilisateur) : un geste avec un animal (animal_gesture.gd) : la vue se baisse un peu
+# (gesture_drop, m) et s'avance (gesture_lean) ; elle suit doucement l'animal, sauf si la souris bouge.
+const EYES_DEAD := deg_to_rad(5.0)
+const EYES_MOUSE_WAIT := 600
+var gesture_drop := 0.0
+var gesture_lean := 0.0
+var _mouse_at := -100000
+
+func eyes_follow(at: Vector3, delta: float) -> void:
+	if Time.get_ticks_msec() - _mouse_at < EYES_MOUSE_WAIT:
+		return
+	var gap := at - camera.global_position
+	var flat := Vector2(gap.x, gap.z).length()
+	if flat < 0.12:
+		return
+	var turn := angle_difference(rotation.y, atan2(-gap.x, -gap.z))
+	var lift := clampf(atan2(gap.y, flat), deg_to_rad(-62.0), deg_to_rad(20.0)) - camera.rotation.x
+	var share := 1.0 - exp(-4.5 * delta)
+	rotate_y(signf(turn) * maxf(absf(turn) - EYES_DEAD, 0.0) * share)
+	camera.rotation.x += signf(lift) * maxf(absf(lift) - EYES_DEAD, 0.0) * share
+
 # Rotation de la vue par un déplacement de souris (en pixels de l'écran).
 func turn_view(motion: Vector2) -> void:
+	_mouse_at = Time.get_ticks_msec()
 	rotate_y(-motion.x * sensitivity)
 	camera.rotation.x = clampf(camera.rotation.x - motion.y * sensitivity, deg_to_rad(-89.0), deg_to_rad(89.0))
 
@@ -1023,6 +1045,14 @@ func update_view() -> void:
 	if not hit.is_empty():
 		distance = maxf(0.3, origin.distance_to(hit.position) - 0.2)
 	view_camera.position = Vector3(0.0, 0.0, side * distance)
+	# 0.0.9.36 (#364) : un geste avec un animal, vu de dos : la vue passe un peu sur le côté gauche (la main, l'animal
+	# devant nous), en douceur.
+	if view == "back" and gesture_lean > 0.0:
+		var aside := gesture_lean * 5.0
+		var turned := deg_to_rad(-38.0) * aside
+		var pivot := Vector3(0.0, -0.25, -0.35) * aside
+		view_camera.position = pivot + Basis(Vector3.UP, turned) * Vector3(0.0, 0.0, distance * lerpf(1.0, 0.72, aside))
+		view_camera.rotation = Vector3(0.0, turned, 0.0)
 
 # Hors première personne : le corps entier (la copie pour l'ombre est montrée), sans la tête coupée.
 func _sync_body_view() -> void:
@@ -1516,7 +1546,9 @@ func step_movement(delta: float, direction: Vector2, jump_requested: bool) -> vo
 	var local := Vector3(step.x * side, 0.0, step.y * (forward if step.y < 0.0 else back)) * wade * carry_slow
 	# Caméra un peu plus basse quand on est baissé.
 	var eye := maxf(0.2, eye_height - CROUCH_DROP - crouch_extra) if crouching else eye_height
+	eye = minf(eye, maxf(eye_height - gesture_drop, 0.4))
 	camera.position.y = move_toward(camera.position.y, eye, 4.0 * delta)
+	camera.position.z = move_toward(camera.position.z, -gesture_lean if view == "first" else 0.0, delta)
 	var movement := global_transform.basis * local
 	# 0.0.7.7 : en montée sur une pente raide, on marche moins vite (jusqu'à moitié moins près de la pente maximale).
 	if is_on_floor():

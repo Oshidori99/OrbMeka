@@ -53,7 +53,9 @@ PLANCHES = [n for n in os.environ.get("ORBMEKA_PLANCHES", "").split(",") if n]
 EXPORTER = os.environ.get("ORBMEKA_SANS_EXPORT") != "1"
 FPS = 30
 # Os, parents avant enfants (ordre des calculs et des numéros d'os dans les poids).
-ORDRE = ["Corps", "Tete", "Bras.G", "Gland", "Bras.D", "Patte.G", "Patte.D", "Queue1", "Queue2", "Queue3"]
+# 0.0.9.36 (#364) : « Paupieres » (enfant de Tete) : deux paupières à la couleur du poil et le trait des yeux fermés ;
+# cachées dans la tête (échelle 0,001) quand il a les yeux ouverts, à leur taille quand il les ferme (_yeux).
+ORDRE = ["Corps", "Tete", "Paupieres", "Bras.G", "Gland", "Bras.D", "Patte.G", "Patte.D", "Queue1", "Queue2", "Queue3"]
 # Un bras : sa longueur, du milieu de la main à son bout caché dans le corps, et ses rayons (à la main, au bout), en m
 # à la taille du modèle.
 BRAS = 0.25
@@ -663,6 +665,47 @@ def bouche(maille, morceaux, museau, levee):
         maille.face(a[0], b[1], b[0], color)
 
 
+def paupieres(maille, yeux, tete, trait, reflets=()):
+    """0.0.9.36 (#364) : les yeux fermés : sur chaque œil, une paupière (l'œil un peu plus gros, à la couleur de la tête) et
+    un fin trait en arc ; elle est assez bombée pour couvrir les reflets. Tout est porté par l'os « Paupieres »."""
+    poids = {"Paupieres": 1.0}
+    for eye in yeux:
+        e = eye["e"]
+        out = tete["e"].normale(e.centre)
+        up = (Vector((0.0, 0.0, 1.0)) - out * out.z).normalized()
+        side = up.cross(out).normalized()
+
+        def etendue(piece, axis):
+            return math.sqrt(sum((piece.demi[i] * piece.axes[i].dot(axis)) ** 2 for i in range(3)))
+
+        wide, high = etendue(e, side), etendue(e, up)
+        thick = etendue(e, out) * 1.08
+        for glint in reflets:
+            g = glint["e"]
+            offset = g.centre - e.centre
+            if offset.length > 1.5 * max(e.demi):
+                continue
+            away = min((offset.dot(side) / (wide * 1.12)) ** 2 + (offset.dot(up) / (high * 1.12)) ** 2, 0.6)
+            thick = max(thick, (offset.dot(out) + etendue(g, out) + 0.0035) / math.sqrt(1.0 - away))
+        lid = Ellipsoide(e.centre, [side, up, out], Vector((wide * 1.12, high * 1.12, thick)))
+        calotte(maille, lid, tete["e"], 16, 4, tete["couleur"], poids, 0.0, 0.003)
+        points = []
+        for index in range(9):
+            a = -1.0 + index / 4.0
+            start = e.centre + side * (0.80 * wide * a) + up * (high * (-0.34 + 0.34 * a * a))
+            points.append(start + out * lid.sortie(start, out))
+        pairs = []
+        for index, p in enumerate(points):
+            normal = lid.normale(p)
+            along = (points[min(index + 1, 8)] - points[max(index - 1, 0)]).normalized()
+            across = normal.cross(along).normalized()
+            half = 0.10 * high * (0.35 if index in (0, 8) else 1.0)
+            pairs.append([maille.sommet(p + normal * 0.0018 + across * sign * half, normal, poids) for sign in (1.0, -1.0)])
+        for a, b in zip(pairs, pairs[1:]):
+            maille.face(a[0], a[1], b[1], trait)
+            maille.face(a[0], b[1], b[0], trait)
+
+
 def gland(maille, centre, cotes, fruit, cupule, tige):
     """Le gland qu'il tient en mangeant : la silhouette du gland du personnage (ses trois pièces mesurées : `fruit`
     ovale, `cupule` qui en couvre le tiers du haut, petite queue `tige` un peu penchée), en petit et en brun. Il tient
@@ -808,6 +851,10 @@ def construire(pieces, tetes_os, niveau):
     cap("nez", "museau", 0.0015)
     if detail["bouche"]:
         bouche(maille, all_("bouche"), one("museau")["e"], 0.0015)
+    eyes = [p["e"].centre for p in all_("oeil")]
+    marks["paupieres"] = Vector((0.0, eyes[0].y, eyes[0].z))
+    if detail["bouche"]:
+        paupieres(maille, all_("oeil"), one("tete"), all_("bouche")[0]["couleur"], all_("reflet") + all_("petit_reflet"))
     # Le gland : entre les deux mains, juste devant elles (là où le personnage tient le sien).
     hand = next(p for p in all_("main") if p["cote"] == "G")["e"]
     marks["gland"] = Vector((0.0, hand.centre.y - hand.demi[1] - 0.012, hand.centre.z))
@@ -921,6 +968,9 @@ class Pose:
         self.monde[name] = T((0.0, 0.0, hauteur - low)) @ self.monde[name]
 
     def finir(self):
+        # 0.0.9.36 : les yeux ouverts, sauf si la pose les ferme (_yeux).
+        if "Gland" in ORDRE and "Paupieres" not in self.monde:
+            _yeux(self, True)
         for name in ORDRE:
             if name not in self.monde:
                 self.monde[name] = self._parent(name)
@@ -943,6 +993,16 @@ class Pose:
 
 def _cacher_gland(pose):
     pose.local("Gland", echelle=0.001)
+
+
+def _yeux(pose, ouverts):
+    """0.0.9.36 : les yeux ouverts (paupières cachées dans la tête) ou fermés."""
+    pose.local("Paupieres", echelle=0.001 if ouverts else 1.0)
+
+
+def _cligne(t, *moments):
+    """Vrai le temps d'un clignement (0,1 s) à chacun de ces moments (s)."""
+    return any(a <= t < a + 0.1 for a in moments)
 
 
 def _bras_vers(pose, cote, main, ancre=None, hauteur=None):
@@ -985,6 +1045,7 @@ def pose_repos(t, m):
     burst = 0.3 + 0.7 * max(0.0, math.sin(math.tau * (t - 0.3) / 2.0)) ** 2
     pose.local("Queue2", rz(1.5 * math.sin(math.tau * t / 4.0)) @ rx(0.8 * breath))
     pose.local("Queue3", rz(3.6 * burst * math.sin(math.tau * 6.0 * t)) @ rx(1.6 * burst * math.sin(math.tau * 6.0 * t + 1.0)))
+    _yeux(pose, not _cligne(t, 0.62, 2.0, 3.45))
     return pose.finir()
 
 
@@ -1045,6 +1106,7 @@ def pose_dort(t, m):
         pose.placer("Patte." + cote, thigh, Vector((sign * 0.145, -0.1, 0.07)), rx(8.0))
         pose.au_sol("Patte." + cote)
     _cacher_gland(pose)
+    _yeux(pose, False)
     pose.local("Queue1", ry(-16.0) @ rx(18.0 - 2.0 * breath))
     pose.local("Queue2", rx(14.0 - 1.0 * breath))
     pose.local("Queue3", rx(16.0))
@@ -1173,6 +1235,8 @@ def pose_caresse(t, m):
     for cote, sign in (("G", 1.0), ("D", -1.0)):
         pose.local("Bras." + cote, None, (-sign * 0.02, -0.04, 0.03 + 0.004 * sway))
     _cacher_gland(pose)
+    # 0.0.9.36 (#364) : il ferme les yeux de plaisir.
+    _yeux(pose, False)
     quiver = math.sin(math.tau * 5.0 * t)
     pose.local("Queue1", rx(3.0))
     pose.local("Queue2", rz(3.0 * lean) @ rx(5.0 + 1.5 * quiver))
@@ -1255,8 +1319,9 @@ def calculer_animations(m):
 
 # --- Dans Blender : squelette, pièce, matière, animations -----------------------------------------------------------
 
-def preparer_squelette(rig, offset, gland_at):
-    """Le squelette du personnage (os aux mêmes places), décalé avec le modèle, plus l'os Gland (enfant de Bras.G)."""
+def preparer_squelette(rig, offset, gland_at, paupieres_at):
+    """Le squelette du personnage (os aux mêmes places), décalé avec le modèle, plus l'os Gland (enfant de Bras.G) et l'os
+    Paupieres (enfant de Tete)."""
     rig.name = "Ecureuil_squelette"
     rig.data.name = "Ecureuil_os"
     rig.data.transform(T(offset))
@@ -1268,6 +1333,12 @@ def preparer_squelette(rig, offset, gland_at):
     made.align_roll(Vector((0.0, -1.0, 0.0)))
     made.parent = rig.data.edit_bones["Bras.G"]
     made.use_connect = False
+    lids = rig.data.edit_bones.new("Paupieres")
+    lids.head = paupieres_at
+    lids.tail = paupieres_at + Vector((0.0, 0.0, 0.05))
+    lids.align_roll(Vector((0.0, -1.0, 0.0)))
+    lids.parent = rig.data.edit_bones["Tete"]
+    lids.use_connect = False
     bpy.ops.object.mode_set(mode="OBJECT")
     for pb in rig.pose.bones:
         pb.rotation_mode = "QUATERNION"
@@ -1662,7 +1733,7 @@ INSTANTS = {"repos": (0.0, 0.2, 0.4, 0.6, 0.78, 0.9), "guet": (0.0, 0.25, 0.45, 
             "rale": (0.0, 0.1, 0.2, 0.35, 0.6, 0.85), "joue": (0.0, 0.11, 0.22, 0.6, 0.68, 0.87)}
 VUES = (("trois quarts", 38.0, 16.0), ("profil", 90.0, 5.0))
 # Une rangée de gros plans en plus : animation → (repère, os qui le porte, demi-taille du cadre en m).
-GROS_PLANS = {"mange": ("gland", "Gland", 0.075)}
+GROS_PLANS = {"mange": ("gland", "Gland", 0.075), "caresse": ("tete", "Tete", 0.16)}
 SOL = np.array([[x, y, 0.0] for x in (-0.25, 0.25) for y in (-0.3, 0.3)])
 
 
@@ -1815,7 +1886,7 @@ def preparer():
     maille, marks = construire(pieces, squelette["tete"], "proche")
     # L'origine : au sol (le point le plus bas du modèle léger), sous le milieu du corps (l'os Corps).
     offset = Vector((0.0, -squelette["tete"]["Corps"].y, -min(p.z for p in maille.points)))
-    preparer_squelette(rig, offset, marks["gland"] + offset)
+    preparer_squelette(rig, offset, marks["gland"] + offset, marks["paupieres"] + offset)
     squelette = lire_squelette(rig)
     squelette["tete"] = {name: head - offset for name, head in squelette["tete"].items()}
     squelette["repos"] = {name: T(-offset) @ rest for name, rest in squelette["repos"].items()}

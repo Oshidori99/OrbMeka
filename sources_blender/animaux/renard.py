@@ -209,6 +209,11 @@ def construire(pieces, tetes_os, niveau):
     hand = next(p for p in all_("main") if p["cote"] == "G")["e"]
     # L'os Gland de l'écureuil reste (même squelette), toujours caché : le renard ne tient rien.
     marks["gland"] = Vector((0.0, hand.centre.y - 0.05, hand.centre.z + 0.1))
+    # 0.0.9.36 (#364) : ses paupières (il ferme les yeux quand il dort, quand on le caresse, et il cligne).
+    eyes = [p["e"].centre for p in all_("oeil")]
+    marks["paupieres"] = Vector((0.0, eyes[0].y, eyes[0].z))
+    if detail["bouche"]:
+        E.paupieres(maille, all_("oeil"), one("tete"), all_("bouche")[0]["couleur"], all_("reflet"))
     for role in ("corps", "ventre", "tete", "museau"):
         marks[role] = one(role)["e"].centre.copy()
     for role in ("main", "cuisse", "pied"):
@@ -262,6 +267,7 @@ def pose_repos(t, m):
     E._cacher_gland(pose)
     pose.local("Queue2", rz(4.0 * math.sin(math.tau * t / 4.0)))
     pose.local("Queue3", rz(7.0 * math.sin(math.tau * t / 4.0 - 0.8)))
+    E._yeux(pose, not E._cligne(t, 1.05, 2.05, 3.2))
     return pose.finir()
 
 
@@ -367,6 +373,7 @@ def pose_dort(t, m):
         pose.placer("Patte." + cote, thigh, Vector((sign * 0.14, -0.06, 0.08)), rx(10.0))
         pose.au_sol("Patte." + cote)
     E._cacher_gland(pose)
+    E._yeux(pose, False)
     # La queue couchée derrière lui, ramenée sur le côté.
     rest = (m.tete["Queue3"] - m.tete["Queue1"]).normalized()
     pose.tourner("Queue1", rest.rotation_difference(Vector((0.5, 1.0, -0.9)).normalized()))
@@ -390,6 +397,25 @@ def pose_mord(t, m):
     E._cacher_gland(pose)
     pose.local("Queue1", rx(-10.0 * lunge))
     pose.local("Queue2", rz(6.0 * math.sin(math.tau * u)))
+    return pose.finir()
+
+
+def pose_caresse(t, m):
+    """0.0.9.36 (#364, choix de l'utilisateur) : très en confiance, il se laisse caresser : assis, les yeux fermés, il lève le
+    menton, pousse la tête contre la main d'un côté puis de l'autre, le corps suit ; la queue balaie doucement le sol."""
+    pose = E.Pose(m)
+    a = math.tau * t / 2.4
+    lean = math.sin(a)
+    push = 0.5 + 0.5 * math.sin(2.0 * a - 0.6)
+    pose.local("Corps", ry(4.5 * lean) @ rx(-3.0 + 2.0 * push), (0.0, 0.0, 0.006 * push))
+    pose.local("Tete", ry(13.0 * lean) @ rz(-8.0 * lean) @ rx(-13.0 + 6.0 * push), (0.0, 0.0, 0.008 * push))
+    _pattes_avant(pose)
+    _pattes_arriere_au_sol(pose)
+    E._cacher_gland(pose)
+    E._yeux(pose, False)
+    pose.local("Queue1", rz(4.0 * lean))
+    pose.local("Queue2", rz(8.0 * math.sin(a - 0.7)))
+    pose.local("Queue3", rz(12.0 * math.sin(a - 1.5)))
     return pose.finir()
 
 
@@ -427,12 +453,12 @@ def pose_joue(t, m):
 
 ANIMATIONS = [("repos", 4.0, pose_repos), ("guet", 2.0, pose_guet), ("marche", 0.6, pose_marche), ("trot", 0.4, pose_trot),
               ("renifle", 2.0, pose_renifle), ("dort", 4.0, pose_dort), ("mord", 0.6, pose_mord),
-              ("joue", 2.4, pose_joue)]
+              ("joue", 2.4, pose_joue), ("caresse", 2.4, pose_caresse)]
 E.ANIMATIONS = ANIMATIONS
 E.INSTANTS = {"repos": (0.0, 0.3, 0.5, 0.7), "guet": (0.0, 0.25, 0.5, 0.75), "marche": tuple(i / 6.0 for i in range(6)),
               "trot": tuple(i / 6.0 for i in range(6)), "renifle": (0.0, 0.2, 0.4, 0.6), "dort": (0.0, 0.5),
-              "mord": (0.0, 0.2, 0.35, 0.5, 0.7, 0.9), "joue": (0.0, 0.12, 0.3, 0.58, 0.75, 0.82)}
-E.GROS_PLANS = {}
+              "mord": (0.0, 0.2, 0.35, 0.5, 0.7, 0.9), "joue": (0.0, 0.12, 0.3, 0.58, 0.75, 0.82), "caresse": (0.0, 0.25, 0.5, 0.75)}
+E.GROS_PLANS = {"caresse": ("tete", "Tete", 0.16)}
 
 
 # --- Tout faire ------------------------------------------------------------------------------------------------------
@@ -452,7 +478,7 @@ def preparer():
     squelette = E.lire_squelette(rig)
     maille, marks = construire(pieces, squelette["tete"], "proche")
     offset = Vector((0.0, -squelette["tete"]["Corps"].y, -min(p.z for p in maille.points)))
-    E.preparer_squelette(rig, offset, marks["gland"] + offset)
+    E.preparer_squelette(rig, offset, marks["gland"] + offset, marks["paupieres"] + offset)
     rig.name = "Renard_squelette"
     rig.data.name = "Renard_os"
     squelette = E.lire_squelette(rig)

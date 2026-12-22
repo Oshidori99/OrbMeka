@@ -9207,6 +9207,7 @@ func _create_animals() -> void:
 	animals.defeated.connect(_on_animal_defeated)
 	animals.roused.connect(_on_animal_roused)
 	animals.voiced.connect(_on_animal_voiced)
+	animal_gesture.world = self
 	animals.ball_take = animal_takes_ball
 	animals.ball_drop = animal_drops_ball
 	animals.ball_brought.connect(_on_ball_brought)
@@ -9267,7 +9268,7 @@ func _on_animal_ate(animal, family, given: bool) -> void:
 const ANIMAL_SOUNDS := {
 	# 0.0.9.10 (#60, 2e partie) : « caresse » (il penche la tête contre la main), « rale » (une petite tape : il tape du pied).
 	"ecureuil": {"content": "ecureuil_content", "mange": "grignoter", "mange_donne": "grignoter", "coup": "coup_animal", "cri": "", "riposte": "", "caresse": "ecureuil_caresse", "rale": "ecureuil_rale", "joue": "ecureuil_content"},
-	"renard": {"content": "renard_content", "mange": "renifler", "mange_donne": "croquer", "coup": "coup_animal", "cri": "renard_glapit", "riposte": "morsure", "joue": "renard_content", "rapporte": "renard_content"},
+	"renard": {"content": "renard_content", "mange": "renifler", "mange_donne": "croquer", "coup": "coup_animal", "cri": "renard_glapit", "riposte": "morsure", "joue": "renard_content", "rapporte": "renard_content", "caresse": "renard_content"},
 	"sphere": {"content": "sphere_content", "mange": "", "mange_donne": "croquer", "coup": "sphere_choc", "cri": "", "riposte": "sphere_choc"},
 	# 0.0.9.6 (#326) : « voit » : le cri d'un hostile qui a vu le joueur ; « battu » : à la fin de sa mort douce.
 	"rat_demon": {"content": "", "mange": "renifler", "mange_donne": "croquer", "coup": "coup_animal", "cri": "rat_couine", "riposte": "morsure", "voit": "rat_cri", "battu": "rat_couine"},
@@ -9322,7 +9323,8 @@ func _strike_aimed_animal() -> void:
 func hit_animal(animal, family, damage: int, from: Vector3) -> String:
 	# 0.0.9.12 (#333) : Céleste : un coup sur un céleste devient une caresse.
 	if difficulty == "celeste" and int(family.info.kind) == AnimalSpecies.CELESTIAL:
-		caress_animal(animal, family)
+		if caress_animal(animal, family):
+			animal_gesture.already(animal, family)
 		return "caresse"
 	var result: String = animals.strike(animal, family, damage, from)
 	if result.is_empty() or result == "celeste":
@@ -9571,6 +9573,9 @@ func place_animal_brush(hit: Dictionary) -> bool:
 			_offer_unique(animal_brush, home)
 		return true
 	play_sound("objet_poser", hit.position)
+	# 0.0.9.36 (#364) : les deux mains le posent et s'ouvrent.
+	if is_instance_valid(player.hand_view):
+		player.hand_view.strike("lacher")
 	if survival():
 		inventory.use_held(1)
 	return true
@@ -9709,7 +9714,7 @@ func feed_aimed_animal() -> bool:
 	# 0.0.9.10 (#60, 2e partie) : tous les célestes (l'écureuil aussi) ; le son vient du signal « voiced ». Brioche, très
 	# en confiance : un cadeau, toutes les 12 heures réelles au plus (_try_gift).
 	if not seen.is_empty() and held.is_empty() and bool(seen.family.info.get("pet", false)):
-		caress_animal(seen.animal, seen.family)
+		start_caress(seen.animal, seen.family)
 		return true
 	# 0.0.9.10 (#329) : la pelote en main, clic droit sur Brioche : il joue (ou s'en va s'il n'en a pas envie).
 	# 0.0.9.23 (#380, choix de l'utilisateur) : la pelote en main, un clic droit ne la pose jamais (poser : J) ; Brioche
@@ -9719,7 +9724,11 @@ func feed_aimed_animal() -> bool:
 		if player_cat.is_empty():
 			show_choice("Agitez la pelote devant Nekoshi, un écureuil ou un renard (J : la poser par terre).")
 			play_ui("refus")
-		elif not animals.play(player_cat.animal, player_cat.family, player_cat.animal.position + Vector3.UP * 0.2):
+			return true
+		# 0.0.9.36 (#364) : le bras agite la pelote devant lui, tant qu'on continue.
+		if is_instance_valid(player.hand_view):
+			player.hand_view.clock.loop("agiter", PELOTE_WAVE)
+		if not animals.play(player_cat.animal, player_cat.family, player_cat.animal.position + Vector3.UP * 0.2):
 			show_choice("%s n'a pas envie de jouer pour l'instant." % str(player_cat.family.info.name))
 		return true
 	# 0.0.9.23 (#381, demande de l'utilisateur) : il mange encore ce qu'on vient de lui donner : rien de plus pour l'instant
@@ -9738,11 +9747,36 @@ func feed_aimed_animal() -> bool:
 			return true
 	if seen.is_empty() or not Animals.likes(seen.family, held):
 		return false
-	if animals.feed(seen.animal, seen.family, held):
-		inventory.pop_held()
-		inventory_unsaved = true
-		# 0.0.9.4 : le grignotement et le petit cri viennent du signal « ate » (_on_animal_ate).
+	# 0.0.9.36 (#364) : la main se tend, la nourriture dans la paume : il vient la prendre dedans (give_food), ou s'en va.
+	var guest: RefCounted = seen.animal
+	var group: RefCounted = seen.family
+	animal_gesture.start("tendre", guest, group, animals.feed_ok(guest, group, held), give_food.bind(guest, group, held), held)
 	return true
+
+# Il prend ce qu'on lui tend (si on le tient toujours).
+func give_food(animal, family, item: String) -> bool:
+	if str(inventory.held().get("objet", "")) != item or not animals.feed(animal, family, item):
+		return false
+	inventory.pop_held()
+	inventory_unsaved = true
+	# 0.0.9.4 : le grignotement et le petit cri viennent du signal « ate » (_on_animal_ate).
+	return true
+
+# 0.0.9.36 (#364, demande de l'utilisateur : de vraies animations) : le geste en cours avec un animal (caresser, tendre à
+# manger) : scripts/animal_gesture.gd. La caresse a son effet quand la main le touche.
+const AnimalGesture = preload("res://scripts/animal_gesture.gd")
+const PELOTE_WAVE := 1.6
+var animal_gesture := AnimalGesture.new()
+
+func start_caress(animal, family) -> void:
+	# Un clic de plus pendant la caresse : une autre à la suite.
+	if animal_gesture.active() and animal_gesture.animal == animal and animal_gesture.kind == "caresse":
+		if animal_gesture.phase == AnimalGesture.TOUCHE and animal_gesture.touched and animal.state == AnimalSpecies.CARESS and animal.time_left < 1.2:
+			caress_animal(animal, family)
+			return
+		if animal_gesture.phase != AnimalGesture.FIN:
+			return
+	animal_gesture.start("caresse", animal, family, animals.pet_ok(animal, family), caress_animal.bind(animal, family))
 
 # 0.0.9.23 (#380) : un animal qui joue à la pelote (Brioche), devant soi (cône de 35° de chaque côté) et à portée de
 # pelote (Animals.PLAY_REACH) ; {"animal", "family"} ou {} : il est petit, le viser tout juste n'est pas nécessaire.
@@ -9786,7 +9820,7 @@ func liking_animal_near(item: String) -> Dictionary:
 func caress_animal(animal, family) -> bool:
 	if not bool(family.info.get("pet", false)):
 		return false
-	if animals.pet(animal, family):
+	if animals.pet(animal, family, not animal_gesture.holds(animal)):
 		if family.species == "brioche":
 			notebook_mark("brioche")
 			_try_gift(animal)
@@ -9891,7 +9925,14 @@ func gift_ready(trust: float) -> bool:
 
 func _try_gift(animal) -> void:
 	if gift_ready(float(animal.trust)) and not death_open:
-		get_tree().create_timer(1.2).timeout.connect(open_gift)
+		get_tree().create_timer(1.2).timeout.connect(_gift_when_free)
+
+# 0.0.9.36 (#364) : le cadeau attend la fin de la caresse (la main revenue).
+func _gift_when_free() -> void:
+	if animal_gesture.active():
+		get_tree().create_timer(0.25).timeout.connect(_gift_when_free)
+	else:
+		open_gift()
 
 func open_gift() -> void:
 	if gift_open or death_open or not is_instance_valid(player):
@@ -10257,6 +10298,7 @@ func _process(delta: float) -> void:
 	_update_underwater()
 	_update_water(delta)
 	_update_animals(delta)
+	animal_gesture.update(delta)
 	_update_pelote(delta)
 	_update_ball(delta)
 	# Sauvegarde régulière (petits fichiers, seulement les zones modifiées : pas de saccade).
@@ -10428,6 +10470,7 @@ func _process_measured(delta: float) -> void:
 	_update_water(delta)
 	at = _perf_next("eau", at)
 	_update_animals(delta)
+	animal_gesture.update(delta)
 	at = _perf_next("animaux", at)
 	_update_pelote(delta)
 	_update_ball(delta)

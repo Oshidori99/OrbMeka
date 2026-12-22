@@ -856,6 +856,8 @@ func _run() -> void:
 	w.player.camera.rotation.x = asin(toward.normalized().y)
 	var trust_before: float = friend.trust
 	var fed_ok: bool = w.feed_aimed_animal()
+	# 0.0.9.36 (#364) : la main se tend avant ; ici, il la prend tout de suite.
+	w.animal_gesture.settle()
 	check(fed_ok and friend.state == Species.EAT and friend.fed and is_equal_approx(friend.trust, minf(trust_before + Animals.FIRST_FEED_TRUST, 1.0)) and int(manager.meetings.ecureuil.nourris) == 1, "right click with the hazelnut, aiming at it: it takes it and eats it, its trust grows (%.2f → %.2f)" % [trust_before, friend.trust])
 	# 0.0.9.23 (#381) : tout de suite après : il mange encore, on ne peut pas lui redonner (ni poser la noisette).
 	var nuts_left := int(w.inventory.held().get("nombre", 1))

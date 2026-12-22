@@ -148,6 +148,122 @@ static func find_skeleton(node: Node) -> Skeleton3D:
 			return found
 	return null
 
+# --- 0.0.9.36 (#364) : un geste avec un animal (animal_gesture.gd) : le corps s'accroupit (clip « caresser » ou
+# « tendre »), puis le bras gauche va vraiment au point touché (monde) : épaule et coude pliés pour que la paume y soit. ---
+var reach_clip := ""
+var reach_u := 0.0
+var reach_weight := 0.0
+# 1 : un petit animal, on se baisse vers lui ; 0 : un grand (le renard), on tourne l'épaule, la tête reste à côté de la sienne.
+var reach_low := 1.0
+var reach_point := Vector3.ZERO
+var reach_fingers := Vector3.FORWARD
+var reach_normal := Vector3.UP
+# Du poignet à la paume (m, bras d'un adulte : avant-bras de 25 cm), le long de la main et vers sa paume.
+const PALM_ALONG := 0.075
+const PALM_DEPTH := 0.022
+const ELBOW_OUT := Vector3(0.55, -0.65, -0.5)
+
+func reach(clip_name: String, at: float, weight: float, point: Vector3, fingers: Vector3, normal: Vector3, tall := 0.35) -> void:
+	reach_low = clampf(remap(tall, 0.42, 0.6, 1.0, 0.0), 0.0, 1.0)
+	reach_clip = clip_name
+	reach_u = at
+	reach_weight = weight
+	reach_point = point
+	reach_fingers = fingers
+	reach_normal = normal
+
+func _turn_bone(bone: int, rotation: Quaternion) -> void:
+	var parent := skeleton.get_bone_parent(bone)
+	var above := skeleton.get_bone_global_pose(parent).basis.get_rotation_quaternion() if parent >= 0 else Quaternion.IDENTITY
+	skeleton.set_bone_pose_rotation(bone, above.inverse() * rotation)
+
+func _swing_bone(bone: int, from: Vector3, to: Vector3) -> void:
+	if from.length() < 0.001 or to.length() < 0.001:
+		return
+	var now := skeleton.get_bone_global_pose(bone).basis.get_rotation_quaternion()
+	_turn_bone(bone, Quaternion(from.normalized(), to.normalized()) * now)
+
+# Où doit aller le poignet gauche (repère du squelette) pour que la paume touche le point.
+func _reach_wrist(size: float) -> Vector3:
+	var into := skeleton.global_transform.affine_inverse()
+	var y := (into.basis * reach_fingers).normalized()
+	var z := (into.basis * reach_normal).normalized()
+	z = (z - y * z.dot(y)).normalized()
+	return into * reach_point - y * PALM_ALONG * size + z * PALM_DEPTH * size
+
+# [de l'épaule au poignet voulu, longueur du bras, taille du bras] ; [] : pas de bras.
+func _reach_span() -> Array:
+	if not _ids.has("Bras.G") or not _ids.has("AvantBras.G") or not _ids.has("Main.G") or not skeleton.is_inside_tree():
+		return []
+	var shoulder := skeleton.get_bone_global_pose(_ids["Bras.G"]).origin
+	var elbow := skeleton.get_bone_global_pose(_ids["AvantBras.G"]).origin
+	var b := elbow.distance_to(skeleton.get_bone_global_pose(_ids["Main.G"]).origin)
+	return [_reach_wrist(b / 0.25) - shoulder, (shoulder.distance_to(elbow) + b) * 0.97]
+
+# Un petit personnage a les bras courts : il se penche davantage (LEAN_MORE au plus), puis avance un peu vers l'animal.
+const LEAN_MORE := deg_to_rad(46.0)
+const LEAN_SPAN := 0.3
+const STEP_MORE := 0.5
+const TWIST_MORE := deg_to_rad(42.0)
+
+func _reach_body(pose: Dictionary, root: Vector3) -> void:
+	var span := _reach_span()
+	if span.is_empty():
+		return
+	var missing := (span[0] as Vector3).length() - float(span[1])
+	if missing <= 0.0:
+		return
+	var lean := LEAN_MORE * minf(missing / LEAN_SPAN, 1.0) * reach_weight * lerpf(0.15, 1.0, reach_low)
+	var twist := TWIST_MORE * minf(missing / 0.15, 1.0) * reach_weight * lerpf(1.0, 0.45, reach_low) * -signf(skeleton.get_bone_global_pose(_ids["Bras.G"]).origin.x)
+	for share: Array in [["Dos", 0.5], ["Poitrine", 0.5], ["Cou", -0.4], ["Tete", -0.4]]:
+		pose[share[0]] = Quaternion(Vector3.UP, twist * float(share[1])) * (pose.get(share[0], Quaternion.IDENTITY) as Quaternion)
+	_pitch(pose, "Dos", lean * 0.6)
+	_pitch(pose, "Poitrine", lean * 0.4)
+	_pitch(pose, "Cou", -lean * 0.35)
+	_apply(pose, root)
+	span = _reach_span()
+	var gap: Vector3 = span[0]
+	var room := float(span[1]) * float(span[1]) - gap.x * gap.x - gap.y * gap.y
+	var ahead := gap.z - (sqrt(room) if room > 0.0 else 0.0)
+	if ahead > 0.0:
+		root.z += minf(ahead, STEP_MORE * lerpf(0.45, 1.0, reach_low)) / _leg_scale * reach_weight
+		_apply(pose, root)
+
+func _reach_arm(weight: float) -> void:
+	if not _ids.has("Bras.G") or not _ids.has("AvantBras.G") or not _ids.has("Main.G") or not skeleton.is_inside_tree():
+		return
+	var upper: int = _ids["Bras.G"]
+	var fore: int = _ids["AvantBras.G"]
+	var hand: int = _ids["Main.G"]
+	var into := skeleton.global_transform.affine_inverse()
+	var shoulder := skeleton.get_bone_global_pose(upper).origin
+	var elbow := skeleton.get_bone_global_pose(fore).origin
+	var hand_pose := skeleton.get_bone_global_pose(hand)
+	var a := shoulder.distance_to(elbow)
+	var b := elbow.distance_to(hand_pose.origin)
+	if a < 0.01 or b < 0.01:
+		return
+	var size := b / 0.25
+	var y := (into.basis * reach_fingers).normalized()
+	var z := (into.basis * reach_normal).normalized()
+	z = (z - y * z.dot(y)).normalized()
+	var wanted := Basis(y.cross(z), y, z).get_rotation_quaternion()
+	var wrist := hand_pose.origin.lerp(_reach_wrist(size), weight)
+	var line := wrist - shoulder
+	var gap := clampf(line.length(), absf(a - b) + 0.01, (a + b) * 0.995)
+	var along := line.normalized()
+	wrist = shoulder + along * gap
+	var side := (elbow - shoulder).normalized().lerp(ELBOW_OUT.normalized(), weight)
+	side = side - along * side.dot(along)
+	side = side.normalized() if side.length() > 0.01 else Vector3.DOWN
+	var reach_a := (a * a - b * b + gap * gap) / (2.0 * gap)
+	var bent := shoulder + along * reach_a + side * sqrt(maxf(a * a - reach_a * reach_a, 0.0))
+	_swing_bone(upper, elbow - shoulder, bent - shoulder)
+	var moved := skeleton.get_bone_global_pose(hand).origin
+	var joint := skeleton.get_bone_global_pose(fore).origin
+	_swing_bone(fore, moved - joint, wrist - joint)
+	_turn_bone(hand, hand_pose.basis.get_rotation_quaternion().slerp(wanted, weight))
+
 # Prépare le squelette d'un modèle (rend faux s'il n'en a pas : modèle simple, animal sans squelette).
 func setup(model: Node) -> bool:
 	skeleton = find_skeleton(model)
@@ -209,6 +325,10 @@ func _update_own(speed: float) -> void:
 	elif speed > 0.1:
 		wanted = "marche"
 		rate = clampf(speed / OWN_WALK, 0.6, 1.8)
+	# 0.0.9.36 (#364) : Nekoshi caresse un ami : il se frotte à lui.
+	elif reach_weight > 0.3 and player.has_animation("frotte"):
+		wanted = "frotte"
+		player.get_animation("frotte").loop_mode = Animation.LOOP_LINEAR
 	if wanted != _own_clip:
 		_own_clip = wanted
 		player.play(wanted, 0.18)
@@ -232,6 +352,10 @@ func update_animal(delta: float, speed: float) -> void:
 		var walk := pose_at(clip("animal_marche"), _phase / TAU)
 		_mix(pose, walk[0], _walk)
 		root += walk[1] * _walk
+	# 0.0.9.36 (#364) : il se penche et tend la patte vers l'animal.
+	if reach_weight > 0.001:
+		_pitch(pose, "Corps", 0.22 * reach_weight)
+		_pitch(pose, "Bras.G", (-1.15 + 0.2 * sin(reach_u * TAU)) * reach_weight)
 	_apply(pose, root)
 
 func has_bone(bone_name: String) -> bool:
@@ -362,7 +486,7 @@ static func _envelope(u: float) -> float:
 # 0.0.9.20 (#327, P2) : rien ne bouge que la respiration (ni marche, ni pas, ni coup, ni geste, ni repas, ni fabrication) :
 # player.gd ne le met à jour qu'une fois sur deux (le temps passé est gardé : même mouvement, 30 fois par seconde).
 func quiet() -> bool:
-	return _walk <= 0.0 and _step_time < 0.0 and gesture == "" and strike_weight <= 0.001 and _eat <= 0.0 and _craft <= 0.0 and crafting == "" and (_crouch <= 0.0 or _crouch >= 1.0)
+	return _walk <= 0.0 and reach_weight <= 0.0 and _step_time < 0.0 and gesture == "" and strike_weight <= 0.001 and _eat <= 0.0 and _craft <= 0.0 and crafting == "" and (_crouch <= 0.0 or _crouch >= 1.0)
 
 func update(delta: float, speed: float, gestures: bool = true) -> void:
 	if skeleton == null:
@@ -495,6 +619,17 @@ func update(delta: float, speed: float, gestures: bool = true) -> void:
 			var moved := pose_at(made, u)
 			_mix(pose, moved[0], _envelope(u), true, true)
 			root += moved[1] * _envelope(u)
+	# 0.0.9.36 (#364) : un geste avec un animal : le corps s'accroupit devant lui, la main sur lui.
+	if reach_weight > 0.001 and Animations.CLIPS.has(reach_clip):
+		var held_pose := pose_at(clip(reach_clip), reach_u)
+		var bent := reach_weight * lerpf(0.55, 1.0, reach_low)
+		_mix(pose, held_pose[0], bent, true, upper)
+		root = root.lerp(held_pose[1], bent)
+		_apply(pose, root)
+		if upper:
+			_reach_body(pose, root)
+			_reach_arm(reach_weight)
+		return
 	_apply(pose, root)
 
 func _apply(pose: Dictionary, root: Vector3) -> void:

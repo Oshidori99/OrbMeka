@@ -30,7 +30,7 @@ func _run() -> void:
 	for index in range(mesh.get_blend_shape_count()):
 		names.append(str(mesh.get_blend_shape_name(index)))
 	model.free()
-	check(names == ["prise", "griffe", "ouverte", "pince"], "the hand model has its four poses (%s)" % str(names))
+	check(names == ["prise", "griffe", "ouverte", "pince", "poignet"], "the hand model has its four poses, and its bent wrist (0.0.9.36) (%s)" % str(names))
 	root.size = Vector2i(1280, 720)
 	var fixture := "res://.godot/bras-%d.json" % Time.get_ticks_usec()
 	var app: Control = load("res://scenes/main.tscn").instantiate()

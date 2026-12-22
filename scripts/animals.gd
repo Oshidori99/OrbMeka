@@ -298,6 +298,10 @@ class Animal:
 	# 0.0.9.8 (#60, Brioche) : rancune (retirée de son envie d'accepter, oubliée petit à petit ; pas enregistrée : une
 	# partie rouverte, tout est pardonné), coups reçus depuis peu et le dernier, attente avant le grognement suivant,
 	# dernière caresse comptée, prochain moment où il viendra se frotter de lui-même.
+	# 0.0.9.36 (#364) : called : jusqu'à cette heure (« clock »), un geste du joueur le garde (animal_gesture.gd) : il vient à
+	# sa main ou s'y laisse faire, il ne décide rien d'autre ; appear : il vient d'être posé (Créatif) : il grandit (s).
+	var called := 0.0
+	var appear := 0.0
 	var grudge := 0.0
 	var hits := 0
 	var hit_at := -1000.0
@@ -886,6 +890,7 @@ func _step(animal: Animal, family: Family, delta: float, night: bool) -> void:
 	animal.time_left -= delta
 	animal.think -= delta
 	animal.flash = maxf(animal.flash - delta, 0.0)
+	animal.appear = maxf(animal.appear - delta, 0.0)
 	# 0.0.9.5 : mort douce en cours : il ne fait plus rien ; fini, il est retiré après ce passage.
 	if animal.dying > 0.0:
 		animal.dying -= delta
@@ -936,6 +941,15 @@ func _think(animal: Animal, family: Family, night: bool) -> void:
 		return
 	# 0.0.9.8 (#60) : Brioche sursaute, feule, se frotte : il va au bout de ce qu'il fait.
 	if _brioche_busy(animal, family, distance):
+		return
+	# 0.0.9.36 (#364) : la main du joueur l'appelle ou le touche : il ne pense à rien d'autre.
+	if animal.called > clock and animal.angry <= 0.0 and not animal.airborne:
+		animal.accepted = true
+		if animal.state == Species.WALK or animal.state == Species.BOUND:
+			if animal.close and not animal.inside and _obstacle_ahead(animal, family):
+				_idle(animal, Species.WATCH, 1.0)
+		elif animal.time_left <= 0.0:
+			_idle(animal, Species.REST, 1.0)
 		return
 	animal.charging = false
 	# Immobile : d'abord le sol sous lui (creusé : il tombe ; terre posée sur lui : il remonte dessus ; eau : il sort).
@@ -1067,7 +1081,7 @@ func _choose(animal: Animal, family: Family, night: bool) -> void:
 		return
 	animal.tries = 0
 	# 0.0.9.8 (#60) : Brioche, en très grande confiance, suit le joueur (sans trop s'éloigner de son coin).
-	if bool(info.get("pet", false)) and _follow(animal, family):
+	if bool(info.get("pet", false)) and not info.has("pet_from") and _follow(animal, family):
 		return
 	# Trop loin des siens (après une fuite), ou tombé de haut : il revient, dès que le joueur s'est éloigné.
 	if from_home > territory(family) or animal.startled:
@@ -1279,7 +1293,8 @@ func _flee(animal: Animal, family: Family, away: Vector2, distance: float) -> vo
 # Les siens se dressent et regardent d'où vient le danger.
 func _alert_family(animal: Animal, family: Family) -> void:
 	for other: Animal in family.members:
-		if other != animal and other.state != Species.WALK and other.state != Species.BOUND and other.state != Species.CLIMB and not other.airborne and other.dying <= 0.0:
+		# 0.0.9.36 (#364) : pas celui que le joueur caresse ou nourrit : la main le rassure.
+		if other != animal and other.called <= clock and other.state != Species.WALK and other.state != Species.BOUND and other.state != Species.CLIMB and not other.airborne and other.dying <= 0.0:
 			other.state = Species.WATCH
 			other.time_left = rng.randf_range(1.0, 2.5)
 			other.heading = atan2(observer.x - other.position.x, observer.z - other.position.z)
@@ -2109,6 +2124,25 @@ func _greet(animal: Animal, family: Family, distance: float) -> bool:
 	_go(animal, to, Species.BOUND if fast > 1.0 and distance > 3.0 else Species.WALK, float(family.info.walk) * 1.6 * fast, Species.REST, rng.randf_range(3.0, 5.0))
 	return true
 
+# 0.0.9.36 (#364) : la main tendue : il vient à « to » (x, z), au trot s'il est loin ; faux : pas de chemin, ou pas libre.
+func call_over(animal: Animal, family: Family, to: Vector2, seconds: float) -> bool:
+	if animal.airborne or animal.leaping or animal.tree != null or animal.angry > 0.0 or animal.state in [Species.HISS, Species.STARTLE, Species.CLIMB, Species.BITE]:
+		return false
+	if not _path_ok(animal.position, to, family.info):
+		return false
+	var gap := Vector2(animal.position.x, animal.position.z).distance_to(to)
+	animal.toy = TOY_NONE
+	animal.food = Vector3.INF
+	animal.called = clock + 0.5
+	animal.accepted = true
+	var hurry := gap > 1.4
+	_go(animal, to, Species.BOUND if hurry else Species.WALK, maxf(float(family.info.run) if hurry else float(family.info.walk) * 2.2, gap / maxf(seconds - 1.0, 0.5)), Species.REST, 2.0)
+	return true
+
+# Va-t-il accepter ce qu'on lui tend ? (le geste le montre avant l'effet)
+func feed_ok(animal: Animal, family: Family, item: String) -> bool:
+	return likes(family, item) and animal.state != Species.SLEEP and not animal.airborne and not animal.leaping and trust_score(animal, family, item) >= ACCEPT - 0.1
+
 # Clic droit avec « item » en main : il le prend et le mange (vrai), ou il refuse et s'en va (faux).
 func feed(animal: Animal, family: Family, item: String) -> bool:
 	if not likes(family, item) or animal.state == Species.SLEEP or animal.airborne or animal.leaping:
@@ -2373,15 +2407,26 @@ func _go_to_tuft(animal: Animal, family: Family) -> bool:
 
 # Clic droit, main vide : une caresse. Il accepte : il se frotte, ferme les yeux et ronronne ; sa confiance monte un peu
 # (une fois par PET_EVERY s au plus). Sinon il s'éloigne (faux). Il feule ou sursaute : rien (faux).
-func pet(animal: Animal, family: Family) -> bool:
+# 0.0.9.36 (#364, choix de l'utilisateur) : le renard aussi, mais seulement en très grande confiance (« pet_from ») ; turn :
+# faux quand la main le touche déjà de profil (animal_gesture.gd le tourne).
+func pet_ok(animal: Animal, family: Family) -> bool:
+	if animal.airborne or animal.leaping or animal.angry > 0.0 or animal.state in [Species.HISS, Species.STARTLE, Species.BITE, Species.CLIMB]:
+		return false
+	if animal.trust < float(family.info.get("pet_from", 0.0)):
+		return false
+	return trusts_always(family) or trust_score(animal, family, "") >= ACCEPT - 0.1
+
+func pet(animal: Animal, family: Family, turn := true) -> bool:
 	if not bool(family.info.get("pet", false)) or animal.airborne or animal.leaping or animal.state == Species.HISS or animal.state == Species.STARTLE:
 		return false
 	var away := Vector2(animal.position.x - observer.x, animal.position.z - observer.z)
 	animal.met = true
 	dirty = true
-	if not trusts_always(family) and trust_score(animal, family, "") < ACCEPT - 0.1:
+	if not pet_ok(animal, family):
 		animal.accepted = false
-		_flee(animal, family, away, maxf(away.length(), 0.01))
+		animal.called = 0.0
+		if animal.angry <= 0.0 and animal.state != Species.CLIMB:
+			_flee(animal, family, away, maxf(away.length(), 0.01))
 		return false
 	animal.accepted = true
 	# 0.0.9.10 (#60, 2e partie) : une caresse « trop choupi » : Brioche se dandine, s'étire ou se roule (une autre que la
@@ -2390,8 +2435,9 @@ func pet(animal: Animal, family: Family) -> bool:
 	if kinds > 1:
 		animal.variant = posmod(animal.variant + rng.randi_range(1, kinds - 1), kinds)
 	animal.toy = TOY_NONE
-	_idle(animal, Species.CARESS, CARESS_TIMES[animal.variant] if kinds > 1 else CARESS_TIME)
-	animal.heading = atan2(-away.x, -away.y)
+	_idle(animal, Species.CARESS, CARESS_TIMES[animal.variant] if kinds > 1 else float(family.info.get("caress_time", CARESS_TIME)))
+	if turn:
+		animal.heading = atan2(-away.x, -away.y)
 	if clock - animal.petted_at >= PET_EVERY:
 		animal.petted_at = clock
 		_trust_by(animal, family, "caresses", PET_TRUST)
@@ -2909,6 +2955,9 @@ func placed_count() -> int:
 
 # Pose un animal adulte de cette espèce ici (au sol) : une nouvelle famille d'un seul, son territoire autour. Faux si
 # l'espèce est inconnue, l'endroit impraticable (eau, pente…) ou s'il y en a déjà PLACED_MAX.
+# 0.0.9.36 (#364) : posé, il sort des mains : il grandit en ce temps (s).
+const APPEAR := 0.4
+
 func place_animal(species: String, at: Vector3) -> bool:
 	if not Species.SPECIES.has(species) or placed_count() >= PLACED_MAX:
 		return false
@@ -2955,6 +3004,7 @@ func place_animal(species: String, at: Vector3) -> bool:
 	var sizes: Array = info.adult_size
 	animal.size = rng.randf_range(float(sizes[0]), float(sizes[1]))
 	animal.position = Vector3(at.x, _rest_height(family, spot), at.z) if fish else at
+	animal.appear = APPEAR
 	animal.heading = atan2(observer.x - at.x, observer.z - at.z)
 	animal.state = Species.REST if fish else Species.WATCH
 	animal.time_left = rng.randf_range(1.0, 2.0)

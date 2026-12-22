@@ -285,6 +285,13 @@ Nekoshi (0.0.9.35, #388) : assets/animals/brioche.glb (pièces Brioche, Poils, C
   sources_blender/animaux/nekoshi.py et son dossier nekoshi/ (formes, modele, squelette, animations, fourrure, couronne,
   assemblage, apercu ; ..\Blender\nekoshi.blend) ; portrait : portraits.py. Matières partagées (peau, fourrure, or) :
   scripts/animal_fur.gd. Captures et mesure : tools/capture_nekoshi.gd. Tests : brioche_test, brioche_celeste_test.
+Gestes avec les animaux (0.0.9.36, #364) : scripts/animal_gesture.gd (le geste en cours : l'animal vient, la main le
+  touche, suit son dos, revient ; l'effet tombe au contact) ; la main et le bras de la première personne :
+  first_person_hand.gd (reach) et assets/hands/bras.glb (sources_blender/main/generer_main.py) ; le corps vu de dos :
+  character_rig.gd (reach), clips caresser, tendre, agiter, lacher (sources_blender/personnages/animer_personnages.py) ;
+  points du dos et de la gueule : animal_view.gd (back_of, mouth_of), animal_species.gd (« back », « pet_from » : la
+  confiance qu'il faut). Captures : tools/capture_gestes.gd. Tests : gestes_test.
+
 O + F regroupé (0.0.8.86) : crafting_rules.gd SHOWN_ACTIONS (11 boutons), GROUP_OF, GROUP_CHOICES, CHOICE_NAMES ;
   crafting_ui.gd _add_group_choices (rangée « Quoi », image sous le nom), choose_in_group. Sons des armes : fichiers
   souffle_arme, lancer, epieu_plante, epieu_pierre (tools/sons/decouper_sons.py, lot « armes »).

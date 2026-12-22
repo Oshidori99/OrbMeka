@@ -17,7 +17,7 @@ extends RefCounted
 signal impact(clip: String)
 
 const Animations = preload("res://scripts/character_animations.gd")
-enum {IDLE, ENTREE, FRAPPE, RETOUR, RELANCE, TENUE, FONDU}
+enum {IDLE, ENTREE, FRAPPE, RETOUR, RELANCE, TENUE, FONDU, BOUCLE}
 # Coup déclenché par un clic : l'impact arrive après ce temps (s).
 const LEAD := 0.07
 # Fondu quand le geste saute d'un instant à un autre (s), et quand il est abandonné (retour à la pose normale).
@@ -127,6 +127,19 @@ func strike(name: String, interval: float = 0.0) -> void:
 	_rate = (float(made.impact) - float(made.arme)) / LEAD
 	_repeat = maxf(interval, 0.0)
 
+# 0.0.9.36 (#364) : un geste sans coup, en boucle (la pelote qu'on agite) pendant « seconds » s (relancé : prolongé).
+func loop(name: String, seconds: float) -> void:
+	if driven() or not bool(Animations.CLIPS.get(name, {}).get("boucle", false)):
+		return
+	if phase != BOUCLE or clip != name:
+		_cut()
+		clip = name
+		part = name
+		u = 0.0
+	phase = BOUCLE
+	_rate = 1.0 / float(Animations.CLIPS[name].secondes)
+	_hold = seconds
+
 # Le clic est relâché : pas de coup suivant.
 func release() -> void:
 	_repeat = 0.0
@@ -222,6 +235,13 @@ func tick(delta: float) -> void:
 			weight = move_toward(weight, 1.0, delta / WEIGHT_IN)
 		return
 	if phase == IDLE:
+		return
+	if phase == BOUCLE or (phase == FONDU and spec(clip).is_empty() and Animations.CLIPS.has(clip)):
+		u = fposmod(u + _rate * delta, 1.0)
+		_hold -= delta
+		weight = move_toward(weight, 1.0 if _hold > 0.0 else 0.0, delta / FADE)
+		if _hold <= 0.0 and weight <= 0.0:
+			_stop()
 		return
 	var made := spec(clip)
 	if made.is_empty():
