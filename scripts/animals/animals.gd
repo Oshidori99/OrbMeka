@@ -271,6 +271,8 @@ class Animal:
 	var hurt_at := -1000.0
 	var angry := 0.0
 	var bite_wait := 0.0
+	# 0.0.9.46 (#397) : jusqu'à quand (clock) il souffle, sans avancer ni mordre (« breather » : rat démon).
+	var rests_until := -1.0
 	var charging := false
 	var hit_ready := false
 	# 0.0.9.33 : une sphère trop près du joueur a reculé pour prendre son élan (une fois par charge).
@@ -1543,6 +1545,7 @@ func strike(animal: Animal, family: Family, damage: int, from: Vector3) -> Strin
 		animal.backing = false
 	animal.angry = 0.0 if peaceful else float(family.info.get("anger", 12.0))
 	animal.bite_wait = 0.5
+	animal.rests_until = clock + KNOCK_TIME + float(family.info.breather) if family.info.has("breather") else -1.0
 	animal.think = 0.0
 	var bites: Array = family.info.get("bites", [99, 99])
 	animal.bites_left = rng.randi_range(int(bites[0]), int(bites[1]))
@@ -1646,6 +1649,13 @@ func _attack(animal: Animal, family: Family, away: Vector2, distance: float) -> 
 		animal.angry = 0.0
 		_biters.erase(animal)
 		return false
+	# 0.0.9.46 (#397) : il vient de mordre ou d'être frappé : il souffle, face au joueur.
+	if animal.rests_until > clock:
+		if animal.state == Species.BITE and animal.time_left > 0.0:
+			return true
+		_idle(animal, Species.WATCH, animal.rests_until - clock)
+		animal.heading = atan2(toward.x, toward.y)
+		return true
 	var reach := float(info.get("reach", 0.8))
 	# 0.0.9.6 (#326) : max_biters mordent déjà : il tourne autour du joueur, à un pas, et prendra la première place
 	# libre (celui qu'on bat, ou qui s'éloigne, la laisse).
@@ -1671,6 +1681,8 @@ func _attack(animal: Animal, family: Family, away: Vector2, distance: float) -> 
 		_biters[animal] = family
 		_idle(animal, Species.BITE, 0.5)
 		animal.bite_wait = float(info.get("bite_every", 1.5))
+		if info.has("breather"):
+			animal.rests_until = clock + 0.5 + float(info.breather)
 		animal.bites_left -= 1
 		attacked.emit(animal, family, Species.bite_damage(info, rng), Vector3(toward.x, 0.0, toward.y))
 		return true
