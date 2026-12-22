@@ -434,7 +434,8 @@ func _run() -> void:
 				for animal in near_family.members:
 					worst_far = maxf(worst_far, flat(animal.position).distance_to(near_family.home) - near_family.radius)
 					# 0.0.9.19 (#351) : un écureuil sur son tronc (il grimpe enfin) n'est pas « en l'air ».
-					if animal.airborne or animal.state == Species.CLIMB:
+					# 0.0.9.37 : ni un animal en plein bond (il sort d'un endroit où il est coincé, arc de 35 cm).
+					if animal.airborne or animal.leaping or animal.state == Species.CLIMB:
 						continue
 					var ground := ground_y(animal.position.x, animal.position.z, animal.position.y + 3.0) if animal.close else NAN
 					if is_nan(ground):
