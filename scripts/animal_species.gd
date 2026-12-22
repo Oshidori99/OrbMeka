@@ -115,6 +115,9 @@ const SPECIES := {
 		"pet": true, "clips": {"sursaut": "rale"},
 		# 0.0.9.11 (#189) : son nid, ses cachettes (sans changer le tirage des familles : même version d'apparition).
 		"nest": true, "caches": true,
+		# 0.0.9.36 (#364) : la main va de son front à sa nuque (sa queue est juste derrière) ; où est sa gueule.
+		"pet_turn": 48.0, "mouth": ["Tete", Vector3(0.0, 0.42, 0.25)],
+		"back": [["Tete", Vector3(0.0, 0.557, 0.1), 0.215], ["Tete", Vector3(0.0, 0.557, -0.03), 0.225]],
 		# 0.0.9.34 (#380) : il joue (pelote agitée, balle lancée) : il la tapote et la fait rouler, ne la rapporte pas (trop grosse).
 		"plays": {"reach": 12.0, "shy": 0.65, "share": 0.85, "touch": 0.17, "time": 2.0, "pushes": 3, "push": 0.8, "fetch": 0.0, "keep": 0.8, "speed": 2.9},
 	},
@@ -158,6 +161,12 @@ const SPECIES := {
 		# il la rapporte et la pose à un pas. mouth : sa gueule (modèle debout, m) et l'os qui la porte.
 		"plays": {"reach": 18.0, "shy": 0.65, "share": 0.75, "touch": 0.42, "time": 2.4, "pushes": 2, "push": 0.45, "fetch": 0.6, "keep": 1.5, "speed": 3.4},
 		"mouth": ["Tete", Vector3(0.0, 0.43, 0.32)],
+		# 0.0.9.36 (#364, choix de l'utilisateur) : on essaie toujours de le caresser ; il ne reste qu'en très grande confiance
+		# (pet_from). back : où passe la main (os, centre au repos, rayon ; de la tête à la croupe) ; pet_turn : de combien il
+		# se tourne vers nous pendant la caresse (degrés ; 0 : de profil) ; caress_time : durée (s). Assis, son dos est derrière
+		# lui (4e valeur de back : le côté touché).
+		"pet": true, "pet_from": 0.7, "caress_time": 4.8, "pet_turn": 38.0,
+		"back": [["Tete", Vector3(0.0, 0.6, 0.08), 0.225], ["Tete", Vector3(0.0, 0.58, -0.09), 0.2], ["Corps", Vector3(0.0, 0.28, -0.03), 0.15, Vector3(0.0, 0.5, -1.0)], ["Corps", Vector3(0.0, 0.2, -0.02), 0.165, Vector3(0.0, 0.2, -1.0)]],
 	},
 	# #59 : les sphères, neutres : environ 40 boules lumineuses de 50 cm qui roulent dans les prairies et aux lisières ;
 	# frappées, elles foncent et nous roulent dessus ; détruites, elles s'éteignent en petites lueurs (rien à ramasser) ;
@@ -261,6 +270,8 @@ const SPECIES := {
 		# 0.0.9.34 (#380) : il court après la balle, joue avec, la pousse et recourt après, ou la rapporte à qui il aime bien.
 		"plays": {"reach": 16.0, "shy": 0.5, "share": 1.0, "touch": 0.25, "time": 3.2, "pushes": 2, "push": 0.45, "fetch": 0.7, "keep": 0.75, "speed": 3.0},
 		"mouth": ["Tete", Vector3(0.0, 0.265, 0.375)],
+		# 0.0.9.36 (#364) : la main : de la nuque (derrière la couronne) au dos, puis à la croupe.
+		"back": [["Tete", Vector3(0.0, 0.36, 0.03), 0.16], ["Poitrine", Vector3(0.0, 0.19, 0.03), 0.108], ["Corps", Vector3(0.0, 0.18, -0.08), 0.108], ["Corps", Vector3(0.0, 0.175, -0.15), 0.1]],
 	},
 }
 

@@ -7,6 +7,10 @@
 # 0.0.8.17 (#224, demande de l'utilisateur : animations des bras) : la même main dans d'autres poses, en formes de
 # mélange (« shape keys », mêmes sommets) : prise (serrer un objet), griffe (creuser), ouverte (poser), pince (pouce et
 # index). Le jeu passe de l'une à l'autre en douceur (first_person_hand.gd).
+# 0.0.9.36 (#364, demande de l'utilisateur : de vraies animations pour caresser) : la forme « poignet »
+# (l'avant-bras plié vers le dos de la main de 40° ; -1 : vers la paume ; les doigts d'une caresse : « ouverte » à moitié)
+# et un vrai bras (assets/hands/bras.glb : AvantBras, du poignet au coude ; Bras, du coude à
+# l'épaule, tous deux le long de -Y), dessiné seulement quand la main s'éloigne de sa place (first_person_hand.gd).
 # Exporte assets/hands/main_droite.glb (sans matériau : le jeu met la couleur de peau du personnage).
 # Lancer dans Blender : exec(open(r"<dossier du jeu>/sources_blender/main/generer_main.py").read())
 import bpy, bmesh, math, os
@@ -159,11 +163,58 @@ for pose in ["prise", "griffe", "ouverte", "pince"]:
         key.data[index].co = point
 bpy.data.meshes.remove(palm)
 
+# « poignet » : l'avant-bras de la main tourne autour du poignet, vers le dos de la main (40°), sans pli sec.
+WRIST_BEND = math.radians(40.0)
+key = hand.shape_key_add(name="poignet")
+for index, vertex in enumerate(hand_mesh.vertices):
+    p = vertex.co
+    t = max(0.0, min(1.0, (0.012 - p.y) / 0.05))
+    t = t * t * (3.0 - 2.0 * t)
+    turned = Matrix.Rotation(WRIST_BEND * t, 3, "X") @ (p - Vector((0.0, 0.0, -0.004))) + Vector((0.0, 0.0, -0.004))
+    key.data[index].co = turned
+
 os.makedirs(os.path.dirname(OUT), exist_ok=True)
 bpy.ops.object.select_all(action="DESELECT")
 hand.select_set(True)
 bpy.context.view_layer.objects.active = hand
 bpy.ops.export_scene.gltf(filepath=OUT, use_selection=True, use_active_scene=True, export_materials="NONE", export_apply=False, export_morph=True,
                           export_morph_normal=True)
+
+# --- 0.0.9.36 : le bras (sans matériau non plus) : un tube aux bouts arrondis, le long de -Y ----------------------------
+def tube(name, rings, sides=14):
+    """rings : (distance le long de -Y, demi-largeur, demi-épaisseur, décalage en Z) du poignet vers l'épaule."""
+    bm = bmesh.new()
+    rows = []
+    for along, half_x, half_z, lift in rings:
+        rows.append([bm.verts.new((half_x * math.cos(math.tau * i / sides), -along, lift + half_z * math.sin(math.tau * i / sides))) for i in range(sides)])
+    for a, b in zip(rows, rows[1:]):
+        for i in range(sides):
+            bm.faces.new((a[i], a[(i + 1) % sides], b[(i + 1) % sides], b[i]))
+    bm.faces.new(rows[0][::-1])
+    bm.faces.new(rows[-1])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    mesh = bpy.data.meshes.new(name)
+    bm.to_mesh(mesh)
+    bm.free()
+    for poly in mesh.polygons:
+        poly.use_smooth = True
+    made = bpy.data.objects.new(name, mesh)
+    scene.collection.objects.link(made)
+    return made
+
+
+FOREARM = 0.25
+UPPER = 0.28
+forearm = tube("AvantBras", [(-0.004, 0.022, 0.014, -0.004), (0.004, 0.0275, 0.0185, -0.004), (0.03, 0.0285, 0.0205, -0.005), (0.07, 0.0325, 0.0265, -0.007), (0.12, 0.037, 0.0325, -0.009),
+                             (0.17, 0.0395, 0.036, -0.010), (0.21, 0.0385, 0.0365, -0.008), (FOREARM, 0.036, 0.036, -0.004), (FOREARM + 0.018, 0.030, 0.030, -0.002), (FOREARM + 0.030, 0.016, 0.016, 0.0)])
+upper = tube("Bras", [(-0.030, 0.016, 0.016, 0.0), (-0.018, 0.030, 0.030, 0.0), (0.0, 0.0365, 0.0365, 0.0), (0.05, 0.039, 0.040, 0.0), (0.12, 0.044, 0.046, 0.002),
+                      (0.19, 0.047, 0.049, 0.002), (UPPER, 0.050, 0.050, 0.0), (UPPER + 0.03, 0.040, 0.040, 0.0), (UPPER + 0.048, 0.018, 0.018, 0.0)])
+bpy.ops.object.select_all(action="DESELECT")
+for each in (forearm, upper):
+    each.select_set(True)
+bpy.context.view_layer.objects.active = forearm
+ARM_OUT = os.path.join(GAME, "assets", "hands", "bras.glb")
+bpy.ops.export_scene.gltf(filepath=ARM_OUT, use_selection=True, use_active_scene=True, export_materials="NONE", export_apply=True)
+print("Bras :", len(forearm.data.polygons) + len(upper.data.polygons), "faces ->", ARM_OUT)
 print("Main_Droite :", len(hand.data.polygons), "faces ;", len(hand.data.shape_keys.key_blocks) - 1, "poses ;",
       "dimensions", tuple(round(d, 3) for d in hand.dimensions), "->", OUT)

@@ -364,6 +364,10 @@ func _place_animated() -> void:
 			var left := clampf(animal.dying / DEFEAT_TIME, 0.0, 1.0)
 			size *= lerpf(0.55, 1.0, left)
 			at.y -= (1.0 - left) * 0.06
+		# 0.0.9.36 (#364) : tout juste posé (Créatif) : il grandit d'un petit bond.
+		if animal.appear > 0.0:
+			var grown: float = 1.0 - animal.appear / animals.APPEAR
+			size *= clampf(0.15 + 0.85 * grown + sin(grown * PI) * 0.18, 0.05, 1.2)
 		var node: Node3D = slot.node
 		node.visible = animal.away <= 0.0
 		node.transform = Transform3D(Basis(Vector3.UP, animal.heading).scaled(Vector3(size, size, size)), at)
@@ -407,18 +411,49 @@ func mouth_of(animal, family) -> Vector3:
 	var info: Dictionary = family.info
 	var tall: float = float(info.height) * animal.size
 	var ahead := Vector3(sin(animal.heading), 0.0, cos(animal.heading))
-	if info.has("mouth") and animal.slot >= 0 and animal.slot < slots.size() and slots[animal.slot].animal == animal:
-		var slot: Dictionary = slots[animal.slot]
-		var kept: Dictionary = slot.models[slot.species]
-		if not kept.has("skeleton"):
-			var found: Array = (kept.node as Node).find_children("*", "Skeleton3D", true, false)
-			kept.skeleton = found[0] if not found.is_empty() else null
-			kept.bone = found[0].find_bone(str(info.mouth[0])) if not found.is_empty() else -1
-		if kept.skeleton != null and int(kept.bone) >= 0:
-			var bones: Skeleton3D = kept.skeleton
-			var bone: int = kept.bone
-			return bones.global_transform * (bones.get_bone_global_pose(bone) * (bones.get_bone_global_rest(bone).affine_inverse() * (info.mouth[1] as Vector3)))
+	if info.has("mouth"):
+		var found := on_bone(animal, str(info.mouth[0]), info.mouth[1])
+		if found.is_finite():
+			return found
 	return animal.position + ahead * tall * 0.6 + Vector3.UP * tall * 0.45
+
+# 0.0.9.36 (#364) : un point du modèle au repos, porté par un os, là où il est en ce moment (monde) ; INF : pas animé.
+func on_bone(animal, bone_name: String, point: Vector3) -> Vector3:
+	if animal.slot < 0 or animal.slot >= slots.size() or slots[animal.slot].animal != animal:
+		return Vector3.INF
+	var slot: Dictionary = slots[animal.slot]
+	var kept: Dictionary = slot.models[slot.species]
+	if not kept.has("skeleton"):
+		var found: Array = (kept.node as Node).find_children("*", "Skeleton3D", true, false)
+		kept.skeleton = found[0] if not found.is_empty() else null
+		kept.bones = {}
+	if kept.skeleton == null:
+		return Vector3.INF
+	var bones: Skeleton3D = kept.skeleton
+	if not kept.bones.has(bone_name):
+		kept.bones[bone_name] = bones.find_bone(bone_name)
+	var bone: int = kept.bones[bone_name]
+	if bone < 0:
+		return Vector3.INF
+	return bones.global_transform * (bones.get_bone_global_pose(bone) * (bones.get_bone_global_rest(bone).affine_inverse() * point))
+
+# Le chemin de la main qui le caresse (« back » de l'espèce) : [[centre (monde), rayon (m), côté touché (monde)], …], de la
+# tête à la croupe ; côté : vers le haut, sinon celui de l'os (4e valeur : le dos d'un renard assis) ; [] : pas animé.
+func back_of(animal, family) -> Array:
+	var info: Dictionary = family.info
+	var path := []
+	if not info.has("back") or animal.slot < 0:
+		return path
+	var size: float = float(info.height) * animal.size / float(model(family.species).top)
+	for stop: Array in info.back:
+		var at := on_bone(animal, str(stop[0]), stop[1])
+		if not at.is_finite():
+			return []
+		var side := Vector3.UP
+		if stop.size() > 3:
+			side = (on_bone(animal, str(stop[0]), (stop[1] as Vector3) + (stop[3] as Vector3)) - at).normalized()
+		path.append([at, float(stop[2]) * size, side])
+	return path
 
 func _place_series() -> void:
 	for species: String in series:

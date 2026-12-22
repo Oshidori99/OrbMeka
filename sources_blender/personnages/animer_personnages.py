@@ -730,6 +730,68 @@ def _clip_relance(name):
     return lambda u: spec["corps"](etat_relance(spec["etats"], u))
 
 
+# --- 0.0.9.36 (#364, demande de l'utilisateur : de vraies animations pour les gestes avec les animaux) ----------------
+# « caresser », « tendre » et « agiter » sont des boucles : le jeu les mêle à la pose du corps tant que le geste dure
+# (animal_gesture.gd). Pour caresser et tendre, le jeu mène ensuite la main gauche pile sur l'animal (son dos, sa gueule) :
+# ici, le corps qui se baisse et suit, l'autre main, la tête, et une main posée là où l'animal est d'habitude.
+def _accroupi(e, autre_main):
+    """Le corps d'un geste près du sol : corps_main, puis la main droite posée sur le genou (ou là où on lui dit)."""
+    pose, racine = corps_main(e)
+    bras_vers(pose, racine, "D", Vector(autre_main), (-0.9, 0.3, -0.1))
+    pose["Main.D"] = poignet(-28.0)
+    return pose, racine
+
+
+def caresser(u):
+    """Accroupi devant l'animal : la main gauche va de sa tête (à droite) à sa croupe (à gauche), se lève et revient ; le
+    buste accompagne la main, la tête penchée regarde l'animal."""
+    glisse = doux(min(u / 0.64, 1.0)) if u < 0.64 else 1.0 - doux((u - 0.64) / 0.36)
+    leve = math.sin(math.pi * max(0.0, (u - 0.64) / 0.36)) if u > 0.64 else 0.0
+    suit = glisse * 2.0 - 1.0
+    e = etat_main((-0.10 + 0.34 * glisse, -0.55, 0.34 + 0.07 * leve), 24.0, dos_a=31.0 + 1.5 * leve, dos_t=5.0 * suit, poi_a=13.0, poi_t=4.0 * suit, genoux=70.0)
+    pose, racine = _accroupi(e, (-0.17, -0.32, 0.40))
+    pose["Cou"] = buste(4.0, 4.0 * suit, -3.0 * suit)
+    pose["Tete"] = buste(9.0, 6.0, 5.0 * suit)
+    return pose, racine
+
+
+def tendre(u):
+    """Accroupi, la main gauche tendue devant, paume vers le haut (de quoi manger dedans, ou vide : « viens »), qui avance
+    et recule doucement ; l'autre main sur le genou."""
+    w = 2.0 * math.pi * u
+    e = etat_main((0.10, -0.55 - 0.018 * math.sin(w), 0.42 + 0.010 * math.sin(w + 0.8)), -12.0, dos_a=25.0, dos_t=-5.0, poi_a=10.0, poi_t=-6.0, genoux=66.0)
+    pose, racine = _accroupi(e, (-0.17, -0.30, 0.42))
+    # La paume vers le haut : l'avant-bras puis la main tournent vers le dehors.
+    pose["AvantBras.G"] = pose["AvantBras.G"] @ q("z", 42.0)
+    pose["Main.G"] = poignet(-12.0) @ q("z", 40.0)
+    pose["Cou"] = buste(4.0)
+    pose["Tete"] = buste(8.0, 7.0 + 2.0 * math.sin(w))
+    return pose, racine
+
+
+def agiter(u):
+    """La pelote au bout de son bâton : le bras levé devant, le poignet qui la balance d'un côté à l'autre, avec un petit
+    sursaut en haut (la pelote saute) ; le corps se penche un peu et danse avec."""
+    w = 2.0 * math.pi * u
+    s = math.sin(w)
+    e = etat_main((0.13 - 0.10 * s, -0.42, 0.98 + 0.05 * math.cos(2.0 * w)), 6.0 + 10.0 * math.cos(2.0 * w), dos_a=12.0, dos_t=-4.0 * s, poi_a=6.0, poi_t=-5.0 * s, genoux=22.0 + 4.0 * math.cos(2.0 * w))
+    pose, racine = corps_main(e)
+    pose["Main.G"] = poignet(6.0 + 10.0 * math.cos(2.0 * w)) @ q("y", 22.0 * s)
+    pose["Tete"] = buste(10.0, 5.0 * s, -4.0 * s)
+    return pose, racine
+
+
+# Poser un animal du Créatif, le lâcher : les deux mains le tiennent devant soi, descendent tout près du sol, s'ouvrent
+# (il est là : l'impact), puis reviennent.
+LACHER = {
+    "repos": _repos_main(),
+    "arme": etat_main((0.10, -0.34, 0.96), -20.0, dos_a=6.0, poi_a=3.0, genoux=8.0, autre=1.0),
+    "impact": etat_main((0.13, -0.50, 0.40), -8.0, dos_a=30.0, poi_a=13.0, genoux=52.0, autre=1.0),
+    "recul": etat_main((0.22, -0.46, 0.46), 6.0, dos_a=27.0, poi_a=11.0, genoux=46.0, autre=1.0),
+}
+COUPS["lacher"] = {"vise": -64.0, "secondes": 0.9, "images": 54, "arme": 14, "impact": 23, "relance": 30, "etats": LACHER, "corps": corps_main, "autre": "miroir"}
+
+
 # --- 0.0.8.67 : les mêmes coups vus à la première personne ------------------------------------------------------------
 # La main du jeu (first_person_hand.gd) devant la caméra : pour chaque instant, son déplacement depuis sa place de repos
 # (m, axes de la caméra : x vers la droite, y vers le haut, z vers soi), sa rotation (degrés : x penche vers soi, y
@@ -806,7 +868,25 @@ VUES = {
         "recul": etat_vue((0.15, 0.05, -0.25), (-20.0, -6.0, 0.0), ouverte=0.9),
     },
 }
+# 0.0.9.36 (#364) : lâcher un animal : les mains en coupe se rapprochent, descendent devant soi et s'ouvrent.
+VUES["lacher"] = {
+    "repos": VUE_REPOS,
+    "arme": etat_vue((0.21, 0.03, -0.04), (4.0, -12.0, 0.0), prise=0.35, autre=1.0),
+    "impact": etat_vue((0.20, -0.09, -0.22), (-26.0, -14.0, 0.0), ouverte=0.7, autre=1.0),
+    "recul": etat_vue((0.12, -0.07, -0.20), (-20.0, 4.0, 0.0), ouverte=1.0, autre=1.0),
+}
 VUE_COLONNES = ("prise", "griffe", "ouverte", "pince", "pose", "autre")
+
+
+def vue_agiter(u):
+    """La pelote balancée devant soi, vue à la première personne (boucle, comme « agiter »)."""
+    w = 2.0 * math.pi * u
+    s = math.sin(w)
+    return etat_vue((0.13 + 0.11 * s, 0.05 + 0.04 * math.cos(2.0 * w), -0.10), (-8.0 + 9.0 * math.cos(2.0 * w), -5.0 - 12.0 * s, -16.0 * s), prise=0.9)
+
+
+# Les gestes en boucle vus à la première personne (« caresser » et « tendre » : le jeu mène la main sur l'animal).
+VUES_BOUCLES = {"agiter": vue_agiter}
 
 
 def images_vue(name, relance=False):
@@ -884,6 +964,10 @@ CLIPS = {
     "ecorcer": (ecorcer, 0.7, True, None),
     "animal_repos": (animal_repos, 4.0, True, 40),
     "animal_marche": (animal_marche, 1.0, True, 24),
+    # 0.0.9.36 (#364) : les gestes avec les animaux.
+    "caresser": (caresser, 1.4, True, None),
+    "tendre": (tendre, 1.8, True, 28),
+    "agiter": (agiter, 1.0, True, None),
 }
 # 0.0.8.75 : le moment de chaque geste de la main et de fabrication (part de sa durée), écrit dans son clip (« impacts ») :
 # la main arrive à la poche, au sac ou à l'autre main ; le fruit touche la bouche ; le percuteur ou l'éclat frappe ;
@@ -1019,6 +1103,14 @@ def write_game_file(path=OUTPUT):
             for image in images_vue(name, relance):
                 lines.append("\t\t[" + ", ".join(number(v) for v in image) + "],")
             lines.append("\t]},")
+    # 0.0.9.36 : les boucles (la dernière image est égale à la première).
+    for name, func in VUES_BOUCLES.items():
+        count = len(frame_times(*CLIPS[name][1:]))
+        lines.append('\t"%s": {"secondes": %s, "boucle": true, "autre": "", "images": [' % (name, number(CLIPS[name][1])))
+        for index in range(count + 1):
+            e = func(index / count)
+            lines.append("\t\t[" + ", ".join(number(v) for v in list(e["p"]) + list(e["r"]) + [e[key] for key in VUE_COLONNES]) + "],")
+        lines.append("\t]},")
     lines.append("}")
     with open(path, "w", encoding="utf-8", newline="\n") as handle:
         handle.write("\n".join(lines) + "\n")
