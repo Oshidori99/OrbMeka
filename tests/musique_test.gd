@@ -7,11 +7,11 @@ extends SceneTree
 # - les menus demandent « accueil », la partie demande son moment ; de retour aux menus : « accueil ».
 # 0.0.8.112 (#318) : le jour, la musique du lieu (eau, pinède, feuillus) ; priorité grotte > nuit > eau > forêt > jour ;
 # entre deux lieux du jour, pas de coupure (le morceau va au bout, le silence aussi) ; lieu sans morceau : le jour.
-const GameMusic = preload("res://scripts/game_music.gd")
-const GameSounds = preload("res://scripts/game_sounds.gd")
-const DayNight = preload("res://scripts/day_night.gd")
-const Settings = preload("res://scripts/user_settings.gd")
-const Catalog = preload("res://scripts/world_catalog.gd")
+const GameMusic = preload("res://scripts/sounds/game_music.gd")
+const GameSounds = preload("res://scripts/sounds/game_sounds.gd")
+const DayNight = preload("res://scripts/nature/day_night.gd")
+const Settings = preload("res://scripts/menus/user_settings.gd")
+const Catalog = preload("res://scripts/world/world_catalog.gd")
 var checks := 0
 var failures := 0
 
@@ -137,7 +137,7 @@ func _run() -> void:
 	# Un monde généré (graine des tests de forêts), le temps de ces vérifications.
 	var kept_terrain = world.terrain
 	var terrain = world.SmoothTerrain.new()
-	terrain.setup(1755064997, [[Vector2(0.5, 0.5), 9.0]], load("res://scripts/world_generation.gd").defaults())
+	terrain.setup(1755064997, [[Vector2(0.5, 0.5), 9.0]], load("res://scripts/terrain/world_generation.gd").defaults())
 	world.terrain = terrain
 	var pine := Vector2.INF
 	var broad := Vector2.INF

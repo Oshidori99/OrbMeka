@@ -5,11 +5,11 @@ extends SceneTree
 # - torche, torche forte : un bâton à l'écorce de son essence et la tête de son modèle ; archet : son modèle, sa branche à
 #   l'écorce de son essence ; les autres bois : pas de modèle à part ;
 # - chaque action de la fabrication a son image (plus d'image empruntée à une autre).
-const Fire = preload("res://scripts/fire.gd")
-const Trees = preload("res://scripts/trees.gd")
-const CraftingUI = preload("res://scripts/crafting_ui.gd")
-const CraftingIcons = preload("res://scripts/crafting_icons.gd")
-const MenuImages = preload("res://scripts/menu_images.gd")
+const Fire = preload("res://scripts/items/fire.gd")
+const Trees = preload("res://scripts/nature/trees.gd")
+const CraftingUI = preload("res://scripts/items/crafting_ui.gd")
+const CraftingIcons = preload("res://scripts/items/crafting_icons.gd")
+const MenuImages = preload("res://scripts/menus/menu_images.gd")
 var checks := 0
 var failures := 0
 

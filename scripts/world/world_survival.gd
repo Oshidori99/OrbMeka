@@ -185,7 +185,7 @@ func _on_jump() -> void:
 # --- 0.0.8.71 (demande de l'utilisateur) : la musique de la partie (game_music.gd) ---
 # Le moment : « grotte » quand on est enfermé sous terre (peu de ciel visible), sinon « jour » ou « nuit ». Il doit durer
 # quelques secondes avant de compter (passer sous un surplomb ne change pas la musique). Un morceau, puis un silence.
-const GameMusic = preload("res://scripts/game_music.gd")
+const GameMusic = preload("res://scripts/sounds/game_music.gd")
 const MUSIC_STABLE := 5.0
 const MUSIC_CAVE_BELOW := 0.3
 var music: Node
@@ -363,7 +363,7 @@ func _terrain_sound(add: bool, kind: int, at: Vector3) -> void:
 		if clock.phase == GestureClock.FRAPPE and not clock.driven():
 			delay = GestureClock.LEAD
 	play_sound(sound, at, 0.0, delay)
-const HealthBar = preload("res://scripts/health_bar.gd")
+const HealthBar = preload("res://scripts/player/health_bar.gd")
 const HURT_SECONDS := 0.5
 const SHAKE := 0.05
 var eat_chain := false
@@ -1111,7 +1111,7 @@ func do_fire_use_at(use: String, index: int) -> bool:
 # l'épieu part (thrown_spear.gd), tombe avec la gravité et se plante dans la terre, le sable, l'herbe ou un tronc debout ;
 # sur la pierre, un rocher ou s'il arrive trop à plat, il tombe. On le reprend avec R. Chaque lancer l'use d'un usage
 # (Survie) ; usé, sa pointe casse : il reste une branche. Enregistré (objets.json : plantee 1 au sol, 2 dans un tronc).
-const ThrownSpear = preload("res://scripts/thrown_spear.gd")
+const ThrownSpear = preload("res://scripts/items/thrown_spear.gd")
 const THROW_FULL := 1.0
 const THROW_SPEED_MIN := 8.0
 const THROW_SPEED_MAX := 22.0

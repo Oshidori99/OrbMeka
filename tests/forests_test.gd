@@ -2,9 +2,9 @@ extends SceneTree
 # 0.0.6.13 (#138, génération 24) : forêts. Pinèdes au pied des montagnes, feuillus en plaine ; moyennement grandes et
 # nombreuses (environ un cinquième du sol) ; arbres serrés au cœur, plus rares et plus petits en lisière, arbres fruitiers
 # et noisetiers en lisière des feuillus ; clairières dans les grandes ; arbres isolés hors des forêts ; mondes anciens inchangés.
-const SmoothTerrain = preload("res://scripts/smooth_terrain.gd")
-const Generation = preload("res://scripts/world_generation.gd")
-const Trees = preload("res://scripts/trees.gd")
+const SmoothTerrain = preload("res://scripts/terrain/smooth_terrain.gd")
+const Generation = preload("res://scripts/terrain/world_generation.gd")
+const Trees = preload("res://scripts/nature/trees.gd")
 const SEED := 1755064997
 var checks := 0
 var failures := 0

@@ -1,8 +1,8 @@
 extends SceneTree
 # 0.0.4.11 (#96) : sons des menus fabriqués par le code ; survol, clic, retour ; volume dans
 # Paramètres généraux → Son (0 = muet), enregistré dans parametres-generaux.json.
-const Settings = preload("res://scripts/user_settings.gd")
-const MenuSounds = preload("res://scripts/menu_sounds.gd")
+const Settings = preload("res://scripts/menus/user_settings.gd")
+const MenuSounds = preload("res://scripts/menus/menu_sounds.gd")
 var checks := 0
 var failures := 0
 
@@ -42,7 +42,7 @@ func _run() -> void:
 	var settings := Settings.new(fixture + ".app")
 	var app: Control = load("res://scenes/main.tscn").instantiate()
 	app.settings = settings
-	app.catalog = load("res://scripts/world_catalog.gd").new(fixture + ".worlds")
+	app.catalog = load("res://scripts/world/world_catalog.gd").new(fixture + ".worlds")
 	root.add_child(app)
 	current_scene = app
 	await process_frame

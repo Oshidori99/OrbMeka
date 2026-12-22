@@ -1,6 +1,6 @@
 extends SceneTree
 # 0.0.3.13 : portées de casse et de pose réglables (Attributs → Blocs).
-const Settings = preload("res://scripts/user_settings.gd")
+const Settings = preload("res://scripts/menus/user_settings.gd")
 var checks := 0
 var failures := 0
 
@@ -63,7 +63,7 @@ func _run() -> void:
 	var settings := Settings.new(fixture)
 	var app: Control = load("res://scenes/main.tscn").instantiate()
 	app.settings = settings
-	app.catalog = load("res://scripts/world_catalog.gd").new(fixture + ".worlds")
+	app.catalog = load("res://scripts/world/world_catalog.gd").new(fixture + ".worlds")
 	var normal: Dictionary = app.catalog.create_world("Portée normale", "2")
 	var dev: Dictionary = app.catalog.create_world("Portée dev", "2", "developer")
 	root.add_child(app)

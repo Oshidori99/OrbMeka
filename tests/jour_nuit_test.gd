@@ -1,9 +1,9 @@
 extends SceneTree
 # 0.0.8.27 (#160, demandes de l'utilisateur) : jour et nuit : 24 minutes par jour (1 s = 1 min), nouveau monde à 8 h,
 # lever à 6 h 30, coucher à 22 h ; la nuit sombre mais pas noire ; l'heure affichée et sauvegardée.
-const Settings = preload("res://scripts/user_settings.gd")
-const Catalog = preload("res://scripts/world_catalog.gd")
-const DayNight = preload("res://scripts/day_night.gd")
+const Settings = preload("res://scripts/menus/user_settings.gd")
+const Catalog = preload("res://scripts/world/world_catalog.gd")
+const DayNight = preload("res://scripts/nature/day_night.gd")
 var checks := 0
 var failures := 0
 

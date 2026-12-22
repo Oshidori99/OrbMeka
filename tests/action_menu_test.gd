@@ -2,7 +2,7 @@ extends SceneTree
 # 0.0.7.17 : menu des actions (B + T) : deux lignes de cases (clic gauche en haut, clic droit en bas), molette pour
 # choisir, T pour changer de ligne, fermé par un clic, Échap, Entrée ou un moment sans rien ; cases assez larges pour
 # leur texte ; ce que fait le clic gauche dans chaque mode (creuser ou jamais).
-const SmoothTerrain = preload("res://scripts/smooth_terrain.gd")
+const SmoothTerrain = preload("res://scripts/terrain/smooth_terrain.gd")
 var checks := 0
 var failures := 0
 

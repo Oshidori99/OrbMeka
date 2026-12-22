@@ -2,10 +2,10 @@ extends SceneTree
 # 0.0.7.29 (demandes de l'utilisateur) : mode de jeu choisi à la création (Survie par défaut), zone « Jeter » avec une
 # croix et lâcher hors de la fenêtre, touche J (Survie), bouton « + » des cases (variantes en Créatif, détails en Survie,
 # dans un ordre fixe), ligne ajoutée sous la case, touche D + T et Échap, zone qui défile.
-const Settings = preload("res://scripts/user_settings.gd")
-const Catalog = preload("res://scripts/world_catalog.gd")
-const Controls = preload("res://scripts/controls.gd")
-const Inventory = preload("res://scripts/inventory.gd")
+const Settings = preload("res://scripts/menus/user_settings.gd")
+const Catalog = preload("res://scripts/world/world_catalog.gd")
+const Controls = preload("res://scripts/menus/controls.gd")
+const Inventory = preload("res://scripts/items/inventory.gd")
 var checks := 0
 var failures := 0
 

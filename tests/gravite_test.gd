@@ -8,14 +8,14 @@ extends SceneTree
 # - 0.0.8.33 : arbres abattus sur une pente et sur un gros rocher, branche tombée sur un rocher : jamais de bois dedans.
 # - Creuser sous un caillou, sous un rocher, sous un objet posé : ils redescendent sur le nouveau sol (avant : 1,4 à
 #   2,8 m en l'air) ; un trou plus petit que le rocher ne le fait pas descendre ; un rocher descendu se taille encore.
-const Store = preload("res://scripts/world_store.gd")
-const SmoothTerrain = preload("res://scripts/smooth_terrain.gd")
+const Store = preload("res://scripts/world/world_store.gd")
+const SmoothTerrain = preload("res://scripts/terrain/smooth_terrain.gd")
 const WorldScene = preload("res://scenes/world.tscn")
-const Inventory = preload("res://scripts/inventory.gd")
-const Rocks = preload("res://scripts/rocks.gd")
-const GroundItems = preload("res://scripts/ground_items.gd")
-const Trees = preload("res://scripts/trees.gd")
-const TreeParts = preload("res://scripts/tree_parts.gd")
+const Inventory = preload("res://scripts/items/inventory.gd")
+const Rocks = preload("res://scripts/nature/rocks.gd")
+const GroundItems = preload("res://scripts/items/ground_items.gd")
+const Trees = preload("res://scripts/nature/trees.gd")
+const TreeParts = preload("res://scripts/nature/tree_parts.gd")
 const FOLDER := "res://.godot/gravite-test-monde"
 var checks := 0
 var failures := 0
@@ -155,7 +155,7 @@ func _run() -> void:
 	Store.delete_folder(FOLDER)
 	w = WorldScene.instantiate()
 	w.terrain_seed = 70621
-	w.generation_options = load("res://scripts/world_generation.gd").defaults()
+	w.generation_options = load("res://scripts/terrain/world_generation.gd").defaults()
 	w.save_folder = FOLDER
 	w.load_distance = 4
 	w.game_mode = Inventory.CREATIVE

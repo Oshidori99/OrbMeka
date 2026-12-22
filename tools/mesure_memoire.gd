@@ -7,8 +7,8 @@ extends SceneTree
 # Ouvre un monde neuf (graine 3463503054) par l'écran de chargement, puis vole en carré autour du monde (près des bords), et
 # imprime toutes les 10 s : mémoire de Godot, mémoire vidéo, objets (et objets orphelins : fuites), puis à la fin la taille de
 # chaque mémoire du monde et du terrain (dictionnaires et listes), pour voir ce qui grossit sans jamais être libéré.
-const Generation = preload("res://scripts/world_generation.gd")
-const UserSettings = preload("res://scripts/user_settings.gd")
+const Generation = preload("res://scripts/terrain/world_generation.gd")
+const UserSettings = preload("res://scripts/menus/user_settings.gd")
 const Essais = preload("res://tools/essais.gd")
 
 func _initialize() -> void:
@@ -54,7 +54,7 @@ func _run() -> void:
 	app.settings = UserSettings.new(fixture)
 	# Mesure : jamais le message « qualité conseillée » (il met le jeu en pause sur un PC lent).
 	app.settings.quality_hint_done = true
-	app.catalog = load("res://scripts/world_catalog.gd").new(fixture + ".worlds")
+	app.catalog = load("res://scripts/world/world_catalog.gd").new(fixture + ".worlds")
 	var quality := OS.get_environment("QUALITE") if not OS.get_environment("QUALITE").is_empty() else "balanced"
 	app.settings.values.merge(UserSettings.preset_values(quality, RenderingServer.get_current_rendering_method() == "gl_compatibility"), true)
 	app.settings.values.quality = quality

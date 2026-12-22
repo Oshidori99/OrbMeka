@@ -2,10 +2,10 @@ extends SceneTree
 # 0.0.8.66 (demandes de l'utilisateur) : rééquilibrage (sac en filet : 4 cordelettes, 36 fibres ; 2 à 4 fibres par plante ;
 # actions plus courtes) ; l'inventaire dit pourquoi un objet ne va pas dans une case (partie refusée, case pas
 # disponible, plus de place : posé au sol).
-const Inventory = preload("res://scripts/inventory.gd")
-const Rules = preload("res://scripts/crafting_rules.gd")
-const Fibers = preload("res://scripts/fibers.gd")
-const Fire = preload("res://scripts/fire.gd")
+const Inventory = preload("res://scripts/items/inventory.gd")
+const Rules = preload("res://scripts/items/crafting_rules.gd")
+const Fibers = preload("res://scripts/items/fibers.gd")
+const Fire = preload("res://scripts/items/fire.gd")
 var checks := 0
 var failures := 0
 

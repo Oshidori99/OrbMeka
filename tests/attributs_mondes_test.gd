@@ -2,8 +2,8 @@ extends SceneTree
 # 0.0.8.101 (demande de l'utilisateur) : attributs pour tous les mondes. Chaque monde garde ses attributs ; en mode par défaut,
 # marcher, courir, se baisser et la hauteur des yeux se règlent à ±10 % du défaut (le centre), jamais dans le rouge ; en
 # mode développeur, toute la barre ; repasser en mode par défaut ramène une valeur au bord ; un nouveau monde est au défaut.
-const Settings = preload("res://scripts/user_settings.gd")
-const Catalog = preload("res://scripts/world_catalog.gd")
+const Settings = preload("res://scripts/menus/user_settings.gd")
+const Catalog = preload("res://scripts/world/world_catalog.gd")
 var checks := 0
 var failures := 0
 

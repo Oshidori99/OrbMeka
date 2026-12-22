@@ -1,10 +1,10 @@
 extends SceneTree
 # 0.0.7.26 (#212) : branches mortes au sol (génération 33) et rejets de noisetier : placés selon la graine, ramassés ou
 # cassés, enregistrés ; qualités du bâton et note de manche.
-const Generation = preload("res://scripts/world_generation.gd")
-const SmoothTerrain = preload("res://scripts/smooth_terrain.gd")
-const Inventory = preload("res://scripts/inventory.gd")
-const Trees = preload("res://scripts/trees.gd")
+const Generation = preload("res://scripts/terrain/world_generation.gd")
+const SmoothTerrain = preload("res://scripts/terrain/smooth_terrain.gd")
+const Inventory = preload("res://scripts/items/inventory.gd")
+const Trees = preload("res://scripts/nature/trees.gd")
 var checks := 0
 var failures := 0
 

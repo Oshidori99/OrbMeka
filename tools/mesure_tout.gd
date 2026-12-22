@@ -21,14 +21,14 @@ extends SceneTree
 # Le jour est figé (lumière toujours pareille), le son coupé, la souris et le clavier jamais pris. Une étape qui plante ou
 # dure trop est notée « echec » et la mesure continue. Les anciens outils (mesure_perf, mesure_ouverture, mesure_gpu,
 # mesure_memoire, mesure_coupe, mesure_physique) restent pour creuser un point précis.
-const Generation = preload("res://scripts/world_generation.gd")
-const UserSettings = preload("res://scripts/user_settings.gd")
+const Generation = preload("res://scripts/terrain/world_generation.gd")
+const UserSettings = preload("res://scripts/menus/user_settings.gd")
 const Essais = preload("res://tools/essais.gd")
-const Diagnostic = preload("res://scripts/diagnostic.gd")
-const TreeParts = preload("res://scripts/tree_parts.gd")
-const Trees = preload("res://scripts/trees.gd")
+const Diagnostic = preload("res://scripts/diagnostic/diagnostic.gd")
+const TreeParts = preload("res://scripts/nature/tree_parts.gd")
+const Trees = preload("res://scripts/nature/trees.gd")
 
-# Réglages plus légers essayés à chaque endroit (scripts/diagnostic.gd).
+# Réglages plus légers essayés à chaque endroit (scripts/diagnostic/diagnostic.gd).
 const VARIANTS := ["ciel_fixe", "ombres_2048", "ombres_1024", "ombres_1_niveau", "sans_anticrenelage", "anticrenelage_leger", "resolution_75", "resolution_75_nette", "sol_uni", "arbres_28m", "ombres_arbres_proches", "ombres_sans_arbres"]
 # Image lente : plus de deux images à 60 par seconde.
 const SLOW_MS := 33.4
@@ -496,7 +496,7 @@ func _home() -> void:
 	app.settings = UserSettings.new(fixture)
 	# Jamais le message « qualité conseillée » (il met le jeu en pause sur un PC lent).
 	app.settings.quality_hint_done = true
-	app.catalog = load("res://scripts/world_catalog.gd").new(fixture + ".worlds")
+	app.catalog = load("res://scripts/world/world_catalog.gd").new(fixture + ".worlds")
 	app.settings.values.merge(UserSettings.preset_values(quality, _compat()), true)
 	app.settings.values.quality = quality
 	# Essai (mesurer.ps1 -OmbreSousTerre) : un autre niveau d'« Ombre sous terre » que celui de la qualité.
@@ -525,7 +525,7 @@ func _opening() -> void:
 	# Toujours le jour : la lumière (et les ombres) pareilles d'une mesure à l'autre, quelle que soit sa durée.
 	app.catalog.set_time_option(item.id, "day_cycle", "day")
 	# 0.0.9.21 (D2) : « à froid » = première ouverture : aucun plan de graine gardé ; « à chaud » le relit.
-	load("res://scripts/smooth_terrain.gd").forget_plans()
+	load("res://scripts/terrain/smooth_terrain.gd").forget_plans()
 	await _open_once("ouverture_a_froid", item.id)
 	if wanted.is_empty() or "ouverture" in wanted:
 		app.return_to_worlds()

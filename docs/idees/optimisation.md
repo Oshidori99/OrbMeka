@@ -307,7 +307,7 @@ les deux couleurs (avec `>=`, quelques centaines de points changeaient). Sur le 
 
 **G2 — Sol : le grain lu dans une image.** Même shader : `hash3` (un calcul) remplacé par une petite image de bruit qui
 se répète : une lecture au lieu de 8 calculs par bruit. Le dessin exact du grain change, pas les couleurs ni la taille
-des taches. Commencer par un essai derrière un réglage de `scripts/diagnostic.gd`, le mesurer (`endroits`) et le montrer
+des taches. Commencer par un essai derrière un réglage de `scripts/diagnostic/diagnostic.gd`, le mesurer (`endroits`) et le montrer
 (`images`) avant de toucher au jeu. Plafond du gain : `gain_sol_uni` (le sol d'une seule couleur, sans aucun calcul).
 Le rendu Web lit les images de bruit autrement (précision, filtrage) : comparer aussi une capture Web.
 
@@ -355,7 +355,7 @@ servir partout ; pour un morceau plié (`_bend_into_ground`), garder ses points 
 à mesurer avec l'outil (le jeu est à 1,6 Go sur 5 à 5,5 permis). Ne pas toucher à `generate_lods` des arbres (il
 réordonne les triangles et casse les coupes enregistrées).
 
-**Fait en 0.0.8.91 (#302).** `scripts/mesh_arrays.gd` : `keep` (à la fabrication) et `of` (lu une fois), tableaux rangés sur le
+**Fait en 0.0.8.91 (#302).** `scripts/terrain/mesh_arrays.gd` : `keep` (à la fabrication) et `of` (lu une fois), tableaux rangés sur le
 modèle. Plus aucune relecture dans `scripts/` sauf la lecture du fichier d'un arbre (`trees.gd` `_load`, une fois par
 modèle) ; `tests/modeles_gardes_test.gd` le garde. Rochers : `MeshArrays.Points` (un modèle côté processeur) donné à
 `create_convex_shape` : mêmes points qu'avant. Outils : `commit_to_arrays` (un outil neuf faisait 5 relectures, à chaque

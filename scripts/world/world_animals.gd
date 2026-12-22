@@ -60,14 +60,14 @@ func release_animal(unit: Dictionary, near: Vector3) -> bool:
 		_notify("%s ne peut pas vivre ici : gardé dans l'inventaire." % Inventory.item_name(unit))
 	return true
 
-# --- 0.0.9.2 (#324 animaux : la base, #159 monde vivant) : les animaux (scripts/animals.gd) ---
-# Familles tirées de la graine pour tout le monde (scripts/animal_species.gd), simulées autour du joueur (proche :
+# --- 0.0.9.2 (#324 animaux : la base, #159 monde vivant) : les animaux (scripts/animals/animals.gd) ---
+# Familles tirées de la graine pour tout le monde (scripts/animals/animal_species.gd), simulées autour du joueur (proche :
 # chaque image ; lointaine : une fois par seconde ; loin : rien, rattrapé au retour), dessinées par
-# scripts/animal_view.gd, enregistrées dans animaux.bin.
+# scripts/animals/animal_view.gd, enregistrées dans animaux.bin.
 # animal_versions : version d'apparition de chaque espèce dans ce monde (monde.json, donnée par app.gd) ; une espèce
 # absente (monde d'avant elle) prend la version actuelle.
-const Animals = preload("res://scripts/animals.gd")
-const NatureLife = preload("res://scripts/nature_life.gd")
+const Animals = preload("res://scripts/animals/animals.gd")
+const NatureLife = preload("res://scripts/nature/nature_life.gd")
 var nature: Node3D
 var animal_versions: Dictionary = {}
 # Réglage du monde « Rattraper le temps » (#159 ; création du monde et Paramètres → Monde) : au retour dans un endroit
@@ -140,7 +140,7 @@ func _update_animals(delta: float) -> void:
 	if animals != null:
 		animals.update(delta)
 	_update_detector(delta)
-	# 0.0.9.7 (#249) : oiseaux, chouette et grillons d'ambiance (scripts/nature_life.gd), seulement autour du joueur.
+	# 0.0.9.7 (#249) : oiseaux, chouette et grillons d'ambiance (scripts/nature/nature_life.gd), seulement autour du joueur.
 	if nature == null and relief and terrain != null and is_inside_tree():
 		nature = NatureLife.new()
 		nature.setup(self, is_compat())
@@ -364,7 +364,7 @@ func spear_hits_animal(from: Vector3, to: Vector3, spear: Dictionary) -> Vector3
 	return from + (to - from).normalized() * float(seen.distance)
 
 # --- 0.0.9.3 (#324 suite) : réglages, caractère, Créatif ---
-const AnimalView = preload("res://scripts/animal_view.gd")
+const AnimalView = preload("res://scripts/animals/animal_view.gd")
 # Rencontres relues de joueur.json (données aux animaux à leur création).
 var _saved_meetings: Variant = {}
 # Paramètres → Vidéo (app.gd, app_settings.gd) : simulation proche et lointaine, apparition, animation des animaux.
@@ -639,10 +639,10 @@ func _puff(at: Vector3) -> void:
 	puff.emitting = true
 	get_tree().create_timer(1.0).timeout.connect(puff.queue_free)
 
-# 0.0.9.29 (#377), refait en 0.0.9.40 (#391) : les boussoles des animaux (scripts/animal_detector.gd) : la boussole en haut
+# 0.0.9.29 (#377), refait en 0.0.9.40 (#391) : les boussoles des animaux (scripts/animals/animal_detector.gd) : la boussole en haut
 # de l'écran (animal_compass.gd) tant qu'on en tient une ; la recherche REFRESH fois par seconde, l'aiguille suit le regard
 # à chaque image, à l'écran et en main. detector_species : l'animal choisi ("" : tous).
-const AnimalCompass = preload("res://scripts/animal_compass.gd")
+const AnimalCompass = preload("res://scripts/animals/animal_compass.gd")
 var detector_hud: Control
 var detector_species := ""
 var detector_ranked: Array = []
@@ -785,8 +785,8 @@ func give_food(animal, family, item: String) -> bool:
 	return true
 
 # 0.0.9.36 (#364, demande de l'utilisateur : de vraies animations) : le geste en cours avec un animal (caresser, tendre à
-# manger) : scripts/animal_gesture.gd. La caresse a son effet quand la main le touche.
-const AnimalGesture = preload("res://scripts/animal_gesture.gd")
+# manger) : scripts/animals/animal_gesture.gd. La caresse a son effet quand la main le touche.
+const AnimalGesture = preload("res://scripts/animals/animal_gesture.gd")
 const PELOTE_WAVE := 1.6
 var animal_gesture := AnimalGesture.new()
 
@@ -856,9 +856,9 @@ func caress_animal(animal, family) -> bool:
 # éclair. Le premier éclair d'une journée de jeu enlève CELESTE_DAMAGE points de vie, les suivants sont fatals ; en
 # Créatif : rien. Brioche (le vrai) part avec lui un moment et nous fait un peu moins confiance. Le compte des tapes et
 # des éclairs s'oublie après une journée de jeu (CELESTE_FORGET) ; gardé dans joueur.json « brioche ».
-const BriocheCeleste = preload("res://scripts/brioche_celeste.gd")
-const GiftUI = preload("res://scripts/gift_ui.gd")
-const Pelote = preload("res://scripts/pelote.gd")
+const BriocheCeleste = preload("res://scripts/animals/brioche_celeste.gd")
+const GiftUI = preload("res://scripts/animals/gift_ui.gd")
+const Pelote = preload("res://scripts/animals/pelote.gd")
 const CELESTE_TAPS := 3
 const CELESTE_TAPS_TRUSTED := 4
 const CELESTE_TRUSTED := 0.7
@@ -1060,7 +1060,7 @@ func _update_pelote(delta: float) -> void:
 # BALL_FULL s). Elle vole, rebondit, roule (thrown_ball.gd), puis redevient un objet posé (R : la ramasser). Les animaux qui
 # jouent courent après (animals.gd, « La balle de fibres ») : la dernière lancée est « en jeu » ; celle qu'un animal tient
 # est dessinée dans sa gueule ou entre ses pattes. Une balle en l'air ou tenue est toujours enregistrée, posée là où elle est.
-const ThrownBall = preload("res://scripts/thrown_ball.gd")
+const ThrownBall = preload("res://scripts/animals/thrown_ball.gd")
 const BALL_SPEED_MIN := 3.5
 const BALL_SPEED_MAX := 15.0
 # Un peu vers le haut : lancée droit devant, elle fait un arc.

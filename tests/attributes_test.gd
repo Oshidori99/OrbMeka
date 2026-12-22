@@ -1,5 +1,5 @@
 extends SceneTree
-const Settings = preload("res://scripts/user_settings.gd")
+const Settings = preload("res://scripts/menus/user_settings.gd")
 var checks := 0
 var failures := 0
 var fixture := ""
@@ -84,7 +84,7 @@ func _run() -> void:
 	check(Settings.new(bad).values == defaults, "invalid persisted values restore safe defaults")
 	var app: Control = load("res://scenes/main.tscn").instantiate()
 	app.settings = settings
-	app.catalog = load("res://scripts/world_catalog.gd").new(fixture+".worlds")
+	app.catalog = load("res://scripts/world/world_catalog.gd").new(fixture+".worlds")
 	var item: Dictionary = app.catalog.create_world("Réglages isolés","123","developer")
 	var world_file_before := FileAccess.get_file_as_bytes(fixture+".worlds")
 	root.add_child(app)

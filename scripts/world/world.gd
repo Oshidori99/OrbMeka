@@ -362,8 +362,8 @@ func opening_progress(near_only: bool = false) -> float:
 
 const NEAR_REVEAL_ZONES := 4
 const NEAR_FAR_LEFT := 8
-const MapUI = preload("res://scripts/map_ui.gd")
-const ItemIcons = preload("res://scripts/item_icons.gd")
+const MapUI = preload("res://scripts/world/map_ui.gd")
+const ItemIcons = preload("res://scripts/items/item_icons.gd")
 var tree_detail_end := Trees.DETAIL_END
 # 0.0.8.11 (rapport Web : 10 à 15 s pour ouvrir un monde) : 80 ms par image sur le Web aussi (avant 40) : la caméra n'y
 # dessine plus le monde derrière l'écran (préchauffage), chaque image en moins est du temps gagné ; la barre avance
@@ -402,7 +402,7 @@ const NOTEBOOK_REMINDER := "O + C : carnet de route"
 
 
 # --- 0.0.7.8 : anneau de chargement, abattre et couper les arbres (demande de l'utilisateur) ---
-const ProgressRing = preload("res://scripts/progress_ring.gd")
+const ProgressRing = preload("res://scripts/items/progress_ring.gd")
 
 # Message quand rien n'a pu être pris (inventory.add_to_selected).
 func _refused_message(reason: String, value: Dictionary) -> String:

@@ -6,14 +6,14 @@ extends SceneTree
 # - Clic gauche : un coup à vide (il ne casse ni ne creuse rien), un seul à la fois ; carnet de route.
 # - 0.0.8.84 : lancer l'épieu (clic droit maintenu puis relâché) : il vole, se plante dans la terre (penché, enregistré),
 #   tombe sur la pierre ; repris avec R ; un usage par lancer ; planté dans un tronc qui n'est plus là : il tombe.
-const Inventory = preload("res://scripts/inventory.gd")
-const Rules = preload("res://scripts/crafting_rules.gd")
-const Fire = preload("res://scripts/fire.gd")
-const ItemIcons = preload("res://scripts/item_icons.gd")
-const Carnet = preload("res://scripts/carnet.gd")
-const CarnetUI = preload("res://scripts/carnet_ui.gd")
-const Animations = preload("res://scripts/character_animations.gd")
-const SmoothTerrain = preload("res://scripts/smooth_terrain.gd")
+const Inventory = preload("res://scripts/items/inventory.gd")
+const Rules = preload("res://scripts/items/crafting_rules.gd")
+const Fire = preload("res://scripts/items/fire.gd")
+const ItemIcons = preload("res://scripts/items/item_icons.gd")
+const Carnet = preload("res://scripts/items/carnet.gd")
+const CarnetUI = preload("res://scripts/items/carnet_ui.gd")
+const Animations = preload("res://scripts/player/character_animations.gd")
+const SmoothTerrain = preload("res://scripts/terrain/smooth_terrain.gd")
 var checks := 0
 var failures := 0
 
@@ -212,7 +212,7 @@ func _run() -> void:
 	# Usé : la pointe casse, il reste une branche.
 	var tired := Inventory.catalog_item("epieu")
 	tired.usure = 0
-	var flight: Node3D = load("res://scripts/thrown_spear.gd").new()
+	var flight: Node3D = load("res://scripts/items/thrown_spear.gd").new()
 	world.add_child(flight)
 	flight.launch(tired, air, Vector3.DOWN, [])
 	var branches_before: int = world.ground.entries.filter(func(entry): return entry.item.get("objet") == "branche").size()

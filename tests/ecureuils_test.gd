@@ -1,16 +1,16 @@
 extends SceneTree
-# 0.0.9.37 (#371) : la vie des écureuils (scripts/squirrel_life.gd).
+# 0.0.9.37 (#371) : la vie des écureuils (scripts/animals/squirrel_life.gd).
 # - La nuit : ils montent à leur trou (nid ou loge), en tournant autour du tronc, y entrent, y dorment (plus dessinés).
 # - Le matin : la tête sort, puis ils redescendent la tête en bas et s'étirent.
 # - En fuite : dans leur trou s'il est tout près ; ils ressortent quand on s'éloigne.
 # - Une noisette dans la gueule, rentrée dans le trou ou enterrée ; se poursuivre ; prévenir les siens.
 # - L'arbre coupé : ils tombent à côté, au sol ; rien de tout cela n'est enregistré.
-const Generation = preload("res://scripts/world_generation.gd")
-const Species = preload("res://scripts/animal_species.gd")
-const Animals = preload("res://scripts/animals.gd")
-const Life = preload("res://scripts/squirrel_life.gd")
-const Store = preload("res://scripts/world_store.gd")
-const DayNight = preload("res://scripts/day_night.gd")
+const Generation = preload("res://scripts/terrain/world_generation.gd")
+const Species = preload("res://scripts/animals/animal_species.gd")
+const Animals = preload("res://scripts/animals/animals.gd")
+const Life = preload("res://scripts/animals/squirrel_life.gd")
+const Store = preload("res://scripts/world/world_store.gd")
+const DayNight = preload("res://scripts/nature/day_night.gd")
 const WorldScene = preload("res://scenes/world.tscn")
 const FOLDER := "res://.godot/ecureuils-test-monde"
 const SEED := 2114718997

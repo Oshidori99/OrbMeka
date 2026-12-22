@@ -1,7 +1,7 @@
 extends SceneTree
 # 0.0.3.14 : apparition en X 0, Z 0 (Y 0 au sol depuis 0.0.3.22, Y 1 avant) ; coordonnées en jeu (Vidéo → Afficher les
 # coordonnées) et « Votre position actuelle » dans Informations du monde.
-const Settings = preload("res://scripts/user_settings.gd")
+const Settings = preload("res://scripts/menus/user_settings.gd")
 var checks := 0
 var failures := 0
 
@@ -25,7 +25,7 @@ func _run() -> void:
 	settings.values.show_coords = "off"
 	var app: Control = load("res://scenes/main.tscn").instantiate()
 	app.settings = settings
-	app.catalog = load("res://scripts/world_catalog.gd").new(fixture + ".worlds")
+	app.catalog = load("res://scripts/world/world_catalog.gd").new(fixture + ".worlds")
 	var item: Dictionary = app.catalog.create_world("Origine", "11")
 	root.add_child(app)
 	current_scene = app

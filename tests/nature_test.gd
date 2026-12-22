@@ -1,9 +1,9 @@
 extends SceneTree
 # 0.0.9.7 (#249 « Nature vivante ») : oiseaux de jour (surtout le matin) près des arbres, qui s'envolent quand on approche ;
 # chouette (entendue, parfois visible) et rossignol la nuit ; grillons surtout la nuit dans l'herbe ; plus rien sous terre
-# ni loin des arbres et de l'herbe. Avec un petit monde d'essai (rien à charger) : scripts/nature_life.gd seul.
-const NatureLife = preload("res://scripts/nature_life.gd")
-const SmoothTerrain = preload("res://scripts/smooth_terrain.gd")
+# ni loin des arbres et de l'herbe. Avec un petit monde d'essai (rien à charger) : scripts/nature/nature_life.gd seul.
+const NatureLife = preload("res://scripts/nature/nature_life.gd")
+const SmoothTerrain = preload("res://scripts/terrain/smooth_terrain.gd")
 const DT := 1.0 / 20.0
 var checks := 0
 var failures := 0

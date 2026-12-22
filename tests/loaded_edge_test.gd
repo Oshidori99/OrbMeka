@@ -1,7 +1,7 @@
 extends SceneTree
 # 0.0.7.22 (demande de l'utilisateur) : sol pas encore construit devant : on s'arrête au bord, sans tomber ; la colonne
 # passe en tête de la file ; on repart dès qu'elle est prête.
-const Generation = preload("res://scripts/world_generation.gd")
+const Generation = preload("res://scripts/terrain/world_generation.gd")
 var checks := 0
 var failures := 0
 

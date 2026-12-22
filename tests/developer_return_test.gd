@@ -1,8 +1,8 @@
 extends SceneTree
 # 0.0.4.10 : retour au mode par défaut après le mode développeur (Paramètres du monde, ou Attributs
 # en partie) ; les Informations du monde disent alors « Mode développeur utilisé au moins une fois ».
-const Settings = preload("res://scripts/user_settings.gd")
-const Catalog = preload("res://scripts/world_catalog.gd")
+const Settings = preload("res://scripts/menus/user_settings.gd")
+const Catalog = preload("res://scripts/world/world_catalog.gd")
 var checks := 0
 var failures := 0
 

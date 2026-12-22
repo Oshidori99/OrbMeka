@@ -1,8 +1,8 @@
 extends SceneTree
 # 0.0.3.24 : courir (touche R par défaut, maintenue) : plus rapide dans chaque direction ;
 # vitesses réglables dans Attributs → Courir ; se baisser l'emporte sur courir.
-const Settings = preload("res://scripts/user_settings.gd")
-const Controls = preload("res://scripts/controls.gd")
+const Settings = preload("res://scripts/menus/user_settings.gd")
+const Controls = preload("res://scripts/menus/controls.gd")
 var checks := 0
 var failures := 0
 
@@ -75,7 +75,7 @@ func _run() -> void:
 	var settings := Settings.new(fixture)
 	var app: Control = load("res://scenes/main.tscn").instantiate()
 	app.settings = settings
-	app.catalog = load("res://scripts/world_catalog.gd").new(fixture + ".worlds")
+	app.catalog = load("res://scripts/world/world_catalog.gd").new(fixture + ".worlds")
 	root.add_child(app)
 	await process_frame
 	var categories: Array = app.ATTRIBUTE_CATEGORIES.keys()

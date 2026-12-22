@@ -2,9 +2,9 @@ extends SceneTree
 # 0.0.8.18 (#246, demande de l'utilisateur) : fiche de fabrication d'un outil (et d'une tête taillée) : chaque étape notée
 # (bien, moyen, à améliorer) avec son effet, des conseils pour un meilleur outil ; bouton « Fiche de fabrication » sur
 # les détails de l'outil (« + » ou D + T).
-const Settings = preload("res://scripts/user_settings.gd")
-const Catalog = preload("res://scripts/world_catalog.gd")
-const Inventory = preload("res://scripts/inventory.gd")
+const Settings = preload("res://scripts/menus/user_settings.gd")
+const Catalog = preload("res://scripts/world/world_catalog.gd")
+const Inventory = preload("res://scripts/items/inventory.gd")
 var checks := 0
 var failures := 0
 

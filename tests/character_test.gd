@@ -2,8 +2,8 @@ extends SceneTree
 # 0.0.3.16 : Paramètres → Personnage (entre Contrôles et Attributs) ; 0.0.3.22 : trois peaux
 # (claire, brune, foncée) pour les humains, animaux en bas ; choix dans personnage.json, repris en partie.
 # 0.0.3.23 : enfants de 9 et 14 ans (à la place de « boy » et « girl ») et quatre animaux, en 3D.
-const Settings = preload("res://scripts/user_settings.gd")
-const CharacterPreview = preload("res://scripts/character_preview.gd")
+const Settings = preload("res://scripts/menus/user_settings.gd")
+const CharacterPreview = preload("res://scripts/player/character_preview.gd")
 var checks := 0
 var failures := 0
 
@@ -32,7 +32,7 @@ func _run() -> void:
 	check(settings.values.character == "boy14", "Garçon 14 ans by default")
 	var app: Control = load("res://scenes/main.tscn").instantiate()
 	app.settings = settings
-	app.catalog = load("res://scripts/world_catalog.gd").new(fixture + ".worlds")
+	app.catalog = load("res://scripts/world/world_catalog.gd").new(fixture + ".worlds")
 	var item: Dictionary = app.catalog.create_world("Moi", "4")
 	root.add_child(app)
 	current_scene = app

@@ -5,8 +5,8 @@ extends SceneTree
 # Variables : QUALITE (performance, balanced, beauty ; défaut performance, valeurs du Web), GRAINE (défaut 3463503054),
 # MODE (survie ou creatif, défaut creatif), FOIS (ouvertures du même monde, défaut 2 : neuf puis existant).
 # Imprime des lignes « MESURE clé = valeur » : durée de chaque étape, images lentes, temps par tâche du monde.
-const Generation = preload("res://scripts/world_generation.gd")
-const UserSettings = preload("res://scripts/user_settings.gd")
+const Generation = preload("res://scripts/terrain/world_generation.gd")
+const UserSettings = preload("res://scripts/menus/user_settings.gd")
 const Essais = preload("res://tools/essais.gd")
 
 func _initialize() -> void:
@@ -31,7 +31,7 @@ func _run() -> void:
 	app.settings = UserSettings.new(fixture)
 	# Mesure : jamais le message « qualité conseillée » (il met le jeu en pause sur un PC lent).
 	app.settings.quality_hint_done = true
-	app.catalog = load("res://scripts/world_catalog.gd").new(fixture + ".worlds")
+	app.catalog = load("res://scripts/world/world_catalog.gd").new(fixture + ".worlds")
 	var quality := OS.get_environment("QUALITE") if not OS.get_environment("QUALITE").is_empty() else "performance"
 	app.settings.values.merge(UserSettings.preset_values(quality, true), true)
 	app.settings.values.quality = quality

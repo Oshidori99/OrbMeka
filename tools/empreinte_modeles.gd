@@ -10,13 +10,13 @@ const Essais = preload("res://tools/essais.gd")
 # ses normales (comparées à part : la carte graphique les arrondit à 0,0001 près à chaque relecture).
 # N'utilise que des fonctions publiques du jeu : le même outil tourne sur l'ancien code et sur le nouveau.
 
-const Trees = preload("res://scripts/trees.gd")
-const TreeParts = preload("res://scripts/tree_parts.gd")
-const Rocks = preload("res://scripts/rocks.gd")
-const ToolModels = preload("res://scripts/tool_models.gd")
-const StoneHeads = preload("res://scripts/stone_heads.gd")
-const Fire = preload("res://scripts/fire.gd")
-const ItemIcons = preload("res://scripts/item_icons.gd")
+const Trees = preload("res://scripts/nature/trees.gd")
+const TreeParts = preload("res://scripts/nature/tree_parts.gd")
+const Rocks = preload("res://scripts/nature/rocks.gd")
+const ToolModels = preload("res://scripts/items/tool_models.gd")
+const StoneHeads = preload("res://scripts/items/stone_heads.gd")
+const Fire = preload("res://scripts/items/fire.gd")
+const ItemIcons = preload("res://scripts/items/item_icons.gd")
 
 var found := {}
 

@@ -3,8 +3,8 @@ extends SceneTree
 # 0.0.9.31 (#384, demande de l'utilisateur) : plus de « Vitesses actuelles » à part : les touches font bouger les barres
 # d'Attributs elles-mêmes (Marche, Courir, Se baisser, Voler, Blocs), champ et curseur, dans tous les modes ; chaque
 # barre s'arrête au bord du rouge (monde par défaut) ou au bout (mode développeur) ; enregistrées avec le monde.
-const Settings = preload("res://scripts/user_settings.gd")
-const Catalog = preload("res://scripts/world_catalog.gd")
+const Settings = preload("res://scripts/menus/user_settings.gd")
+const Catalog = preload("res://scripts/world/world_catalog.gd")
 const DELTA := 1.0 / 60.0
 var checks := 0
 var failures := 0

@@ -5,7 +5,7 @@ const Essais = preload("res://tools/essais.gd")
 # orange des contenants de la barre ; puis le 2e sac mis dans la barre (S + H). Fenêtre hors écran, petite, sans clavier
 # ni souris (jamais capturée) :
 #   & '<Godot console>' --path . --position 20000,20000 --resolution 960x540 --script res://tools/capture_inventaire.gd -- <dossier>
-const Inventory = preload("res://scripts/inventory.gd")
+const Inventory = preload("res://scripts/items/inventory.gd")
 
 var w: Node3D
 

@@ -3,11 +3,11 @@ extends SceneTree
 # départ » (vie pleine). Objets à la mort : réglage du monde (création, Paramètres → Monde), défaut dans Paramètres →
 # Survie : ils tombent sur place, éparpillés, et restent (objets.json), ou on les garde. Créatif : revenir au point de
 # départ (touche H par défaut, bouton de la pause, Créatif seulement).
-const Settings = preload("res://scripts/user_settings.gd")
-const Catalog = preload("res://scripts/world_catalog.gd")
-const Inventory = preload("res://scripts/inventory.gd")
-const Controls = preload("res://scripts/controls.gd")
-const Store = preload("res://scripts/world_store.gd")
+const Settings = preload("res://scripts/menus/user_settings.gd")
+const Catalog = preload("res://scripts/world/world_catalog.gd")
+const Inventory = preload("res://scripts/items/inventory.gd")
+const Controls = preload("res://scripts/menus/controls.gd")
+const Store = preload("res://scripts/world/world_store.gd")
 var checks := 0
 var failures := 0
 

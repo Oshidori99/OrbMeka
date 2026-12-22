@@ -3,9 +3,9 @@ extends SceneTree
 # celle calculée d'un coup, quel que soit le découpage, terrain creusé, posé et grottes compris ; aucune étape ne dure
 # plus de quelques millisecondes (avant : 27 à 100 ms d'un bloc, les à-coups en forêt). Vérifié au sommet près contre
 # l'ancien calcul lors de sa mise en place (243 zones identiques).
-const SmoothTerrain = preload("res://scripts/smooth_terrain.gd")
-const Generation = preload("res://scripts/world_generation.gd")
-const SurfaceJob = preload("res://scripts/surface_job.gd")
+const SmoothTerrain = preload("res://scripts/terrain/smooth_terrain.gd")
+const Generation = preload("res://scripts/terrain/world_generation.gd")
+const SurfaceJob = preload("res://scripts/terrain/surface_job.gd")
 var checks := 0
 var failures := 0
 

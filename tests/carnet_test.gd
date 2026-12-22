@@ -4,12 +4,12 @@ extends SceneTree
 # plus facile au plus difficile, de plus en plus loin du centre ; cases reliées par des lignes, un clic : les détails ;
 # coches (actions faites, objets sur soi), cases pas encore possibles plus pâles, « Réinitialiser », message la première
 # fois, enregistré par monde ; vue déplaçable et molette.
-const Settings = preload("res://scripts/user_settings.gd")
-const Catalog = preload("res://scripts/world_catalog.gd")
-const Inventory = preload("res://scripts/inventory.gd")
-const Controls = preload("res://scripts/controls.gd")
-const Carnet = preload("res://scripts/carnet.gd")
-const CarnetUI = preload("res://scripts/carnet_ui.gd")
+const Settings = preload("res://scripts/menus/user_settings.gd")
+const Catalog = preload("res://scripts/world/world_catalog.gd")
+const Inventory = preload("res://scripts/items/inventory.gd")
+const Controls = preload("res://scripts/menus/controls.gd")
+const Carnet = preload("res://scripts/items/carnet.gd")
+const CarnetUI = preload("res://scripts/items/carnet_ui.gd")
 var checks := 0
 var failures := 0
 
@@ -126,7 +126,7 @@ func _run() -> void:
 		if FileAccess.file_exists(path):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	# 0.0.8.36 : « Revenir au centre ».
-	var book_ui = load("res://scripts/carnet_ui.gd").new()
+	var book_ui = load("res://scripts/items/carnet_ui.gd").new()
 	book_ui.setup(Carnet.new(), 1.0)
 	root.add_child(book_ui)
 	book_ui.open()

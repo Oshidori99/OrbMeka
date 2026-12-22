@@ -1,17 +1,17 @@
 extends SceneTree
 # 0.0.8.91 (chantier d'optimisation, idée S1, #302) : les points des modèles sont gardés du côté du processeur
-# (scripts/mesh_arrays.gd) : le jeu ne relit plus un modèle dans la carte graphique (une image entière d'attente sur un PC
+# (scripts/terrain/mesh_arrays.gd) : le jeu ne relit plus un modèle dans la carte graphique (une image entière d'attente sur un PC
 # bon marché). Vérifié ici : les points gardés sont exactement ceux du modèle ; s'en servir n'abîme jamais le modèle
 # d'origine ; la forme de collision d'un rocher est la même qu'avant ; plus aucune relecture ailleurs dans le code.
 # La preuve complète (541 modèles, avant / après) : tools/empreinte_modeles.gd.
-const MeshArrays = preload("res://scripts/mesh_arrays.gd")
-const Trees = preload("res://scripts/trees.gd")
-const TreeParts = preload("res://scripts/tree_parts.gd")
-const Rocks = preload("res://scripts/rocks.gd")
-const ToolModels = preload("res://scripts/tool_models.gd")
-const StoneHeads = preload("res://scripts/stone_heads.gd")
-const Fire = preload("res://scripts/fire.gd")
-const ItemIcons = preload("res://scripts/item_icons.gd")
+const MeshArrays = preload("res://scripts/terrain/mesh_arrays.gd")
+const Trees = preload("res://scripts/nature/trees.gd")
+const TreeParts = preload("res://scripts/nature/tree_parts.gd")
+const Rocks = preload("res://scripts/nature/rocks.gd")
+const ToolModels = preload("res://scripts/items/tool_models.gd")
+const StoneHeads = preload("res://scripts/items/stone_heads.gd")
+const Fire = preload("res://scripts/items/fire.gd")
+const ItemIcons = preload("res://scripts/items/item_icons.gd")
 var checks := 0
 var failures := 0
 

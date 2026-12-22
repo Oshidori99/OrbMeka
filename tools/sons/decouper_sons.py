@@ -1,5 +1,6 @@
 # OrbMeka 0.0.8.69 : découpe les sons téléchargés (CC0) en clips courts, mono, 32 kHz, OGG Vorbis.
 # Usage : py -I tools/sons/decouper_sons.py <dossier des téléchargements> <dossier de sortie>
+# Ensuite, chaque fichier va dans son thème : assets/sounds/effets/<thème>/ (liste : FOLDERS de scripts/sounds/game_sounds.gd).
 # Sources (toutes en CC0, voir assets/sounds/CREDITS.txt), chacune dans son dossier : kenney/x (Impact Sounds),
 # oga_fantozzi/x (Fantozzi's Footsteps, fichiers .flac), bsb_<numéro>/<numéro>.ogg (BigSoundBank).
 # Modules : numpy, scipy, soundfile.

@@ -10,8 +10,8 @@ extends SceneTree
 # Fenêtre hors écran, sans clavier ni souris (jamais capturée) ; le film commence après le chargement (écran noir) :
 # la ligne « FILM_DEBUT <image> » dit où couper.
 #   & '<Godot>' --path . --position 20000,20000 --resolution 960x540 --fixed-fps 30 --write-movie <film>.avi --script res://tools/filmer_animaux.gd -- [monde.json]
-const Species = preload("res://scripts/animal_species.gd")
-const DayNight = preload("res://scripts/day_night.gd")
+const Species = preload("res://scripts/animals/animal_species.gd")
+const DayNight = preload("res://scripts/nature/day_night.gd")
 const FPS := 30.0
 
 var w: Node3D

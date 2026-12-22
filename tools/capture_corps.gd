@@ -4,7 +4,7 @@ const Essais = preload("res://tools/essais.gd")
 # 0.0.8.58 : le corps vu à la première personne, tête baissée (89° et 72°), pour chaque personnage humain ; puis baissé
 # (se baisser) et vu de dos (le corps entier). Fenêtre hors écran, petite, sans clavier ni souris (jamais capturée) :
 #   & '<Godot console>' --path . --position 20000,20000 --resolution 480x270 --script res://tools/capture_corps.gd -- <dossier> [personnages]
-const Inventory = preload("res://scripts/inventory.gd")
+const Inventory = preload("res://scripts/items/inventory.gd")
 
 var w: Node3D
 

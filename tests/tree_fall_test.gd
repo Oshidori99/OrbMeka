@@ -4,10 +4,10 @@ extends SceneTree
 # 0.0.7.12 : couper SEULEMENT la pièce visée (tree_parts.gd) : tronc couché coupé en deux (pied nu = bûche à sa taille,
 # le haut écarté et tourné), une branche cassée = un bâton à sa taille (les autres restent), une seule tige de noisetier
 # tombe, abattre plus haut laisse une souche ; tailles justes ; rouvert ; ramassé avec R.
-const GestureClock = preload("res://scripts/gesture_clock.gd")
-const Trees = preload("res://scripts/trees.gd")
-const TreeParts = preload("res://scripts/tree_parts.gd")
-const Inventory = preload("res://scripts/inventory.gd")
+const GestureClock = preload("res://scripts/player/gesture_clock.gd")
+const Trees = preload("res://scripts/nature/trees.gd")
+const TreeParts = preload("res://scripts/nature/tree_parts.gd")
+const Inventory = preload("res://scripts/items/inventory.gd")
 var checks := 0
 var failures := 0
 
@@ -321,7 +321,7 @@ func _run() -> void:
 	# 0.0.8.91 (chantier d'optimisation, S1) : les points des modèles sont gardés et partagés. Après toutes ces coupes,
 	# chutes et morceaux pliés dans le sol, les modèles d'origine n'ont pas bougé d'un point, et chaque morceau couché
 	# connaît ses propres points (ceux de son modèle plié).
-	var MeshArrays = load("res://scripts/mesh_arrays.gd")
+	var MeshArrays = load("res://scripts/terrain/mesh_arrays.gd")
 	var intact := 0
 	var models := 0
 	for spec in [[Trees.APPLE, 1], [Trees.APPLE, 3], [Trees.HAZEL, 3], [Trees.PINE, 3], [Trees.LINDEN, 5]]:

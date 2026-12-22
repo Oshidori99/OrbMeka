@@ -2,8 +2,8 @@ extends SceneTree
 # 0.0.3.1 : Vidéo (taille des panneaux, menu de gauche) et sensibilité de la souris.
 # 0.0.3.2 : taille du texte, textes sélectionnables, menu de gauche à 150 px par défaut.
 # 0.0.3.3 : taille du texte en px (7 à 27), menu de gauche 80 à 250 px (120 par défaut).
-const Settings = preload("res://scripts/user_settings.gd")
-const Player = preload("res://scripts/player.gd")
+const Settings = preload("res://scripts/menus/user_settings.gd")
+const Player = preload("res://scripts/player/player.gd")
 var checks := 0
 var failures := 0
 
@@ -42,7 +42,7 @@ func _run() -> void:
 	check(settings.values.mouse_sensitivity == 100 and settings.values.panel_size == 72 and settings.values.nav_percent == 15 and settings.values.text_px == 13, "defaults keep previous look and feel")
 	var app: Control = load("res://scenes/main.tscn").instantiate()
 	app.settings = settings
-	app.catalog = load("res://scripts/world_catalog.gd").new(fixture + ".worlds")
+	app.catalog = load("res://scripts/world/world_catalog.gd").new(fixture + ".worlds")
 	var item: Dictionary = app.catalog.create_world("Souris", "9")
 	root.add_child(app)
 	current_scene = app

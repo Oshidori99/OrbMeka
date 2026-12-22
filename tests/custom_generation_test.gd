@@ -1,8 +1,8 @@
 extends SceneTree
-const Generation = preload("res://scripts/world_generation.gd")
-const Terrain = preload("res://scripts/smooth_terrain.gd")
-const Catalog = preload("res://scripts/world_catalog.gd")
-const Store = preload("res://scripts/world_store.gd")
+const Generation = preload("res://scripts/terrain/world_generation.gd")
+const Terrain = preload("res://scripts/terrain/smooth_terrain.gd")
+const Catalog = preload("res://scripts/world/world_catalog.gd")
+const Store = preload("res://scripts/world/world_store.gd")
 var checks := 0
 var failures := 0
 func check(ok: bool, label: String) -> void:
@@ -13,7 +13,7 @@ func check(ok: bool, label: String) -> void:
 func _initialize() -> void:
 	call_deferred("_run")
 func _run() -> void:
-	for source in ["res://scripts/world_generation.gd.uid","res://tests/custom_generation_test.gd.uid","res://tests/custom_world_menu_test.gd.uid"]:
+	for source in ["res://scripts/terrain/world_generation.gd.uid","res://tests/custom_generation_test.gd.uid","res://tests/custom_world_menu_test.gd.uid"]:
 		check(ResourceUID.text_to_id(FileAccess.get_file_as_string(source).strip_edges()) > 0, "new script UID is valid")
 	var options := Generation.defaults()
 	check(options.version == 35 and options.forests == 230 and options.fruit_trees == 14 and options.other_trees == 16 and options.cave_entrances == 24 and options.cave_systems == 20 and options.crevasses == 30 and options.mountain_chains == 2200 and options.smooth_holes == 30 and options.steep_holes == 45 and options.mud_pits == 40 and options.sand_mountains == 15 and not options.has("small_deserts") and not options.has("lakes_2") and not options.has("lakes_4") and options.large_deserts == 340 and options.lakes_small == 900 and options.lakes_medium == 40 and options.lakes_large == 90 and options.mountains == 1700 and options.steep_mountains == 2800 and options.mud_regions == 70, "standard (version 33): fruit trees, big deserts, small, medium and large lakes, climbable and steep mountains")

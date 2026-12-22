@@ -3,9 +3,9 @@ extends SceneTree
 # l'onglet Animaux du Créatif avec le « + » ouvert. Fenêtre hors écran, sans clavier ni souris (jamais capturée) :
 #   & '<Godot>' --path . --position 20000,20000 --resolution 960x540 --script res://tools/capture_boussole.gd -- <dossier>
 const Essais = preload("res://tools/essais.gd")
-const Inventory = preload("res://scripts/inventory.gd")
-const Detector = preload("res://scripts/animal_detector.gd")
-const Generation = preload("res://scripts/world_generation.gd")
+const Inventory = preload("res://scripts/items/inventory.gd")
+const Detector = preload("res://scripts/animals/animal_detector.gd")
+const Generation = preload("res://scripts/terrain/world_generation.gd")
 
 var w: Node3D
 var folder := ""

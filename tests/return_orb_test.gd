@@ -3,12 +3,12 @@ extends SceneTree
 # retour au point de départ, elle disparaît ; clic court : posée) ; au début en Survie : une en poche, une au sol près
 # du départ ; une fois par monde, aussi pour les anciens mondes de Survie ; jamais pour un monde ouvert en Créatif.
 # Arbre qui tombe : 15 à 80 points selon sa taille, tout pile dessous, très peu en étant frôlé, dégradé entre les deux.
-const Settings = preload("res://scripts/user_settings.gd")
-const Catalog = preload("res://scripts/world_catalog.gd")
-const Inventory = preload("res://scripts/inventory.gd")
-const Health = preload("res://scripts/health.gd")
-const ReturnOrb = preload("res://scripts/return_orb.gd")
-const ItemIcons = preload("res://scripts/item_icons.gd")
+const Settings = preload("res://scripts/menus/user_settings.gd")
+const Catalog = preload("res://scripts/world/world_catalog.gd")
+const Inventory = preload("res://scripts/items/inventory.gd")
+const Health = preload("res://scripts/player/health.gd")
+const ReturnOrb = preload("res://scripts/items/return_orb.gd")
+const ItemIcons = preload("res://scripts/items/item_icons.gd")
 var checks := 0
 var failures := 0
 

@@ -3,13 +3,13 @@ extends SceneTree
 # coquilles et épluchures) ; bois écorcé en 1 à 5 fois selon son épaisseur (nom, détails, barre) ; feu nourri selon le
 # poids du bois, charbon 4 h, 24 h au plus ; feuilles tombées à côté du bois ; torche plantée debout, reprise allumée,
 # qui éclaire dans l'une ou l'autre main ; grottes : obscurité peu à peu, écho, gouttes.
-const Inventory = preload("res://scripts/inventory.gd")
-const Rules = preload("res://scripts/crafting_rules.gd")
-const Health = preload("res://scripts/health.gd")
-const Fire = preload("res://scripts/fire.gd")
-const GroundItems = preload("res://scripts/ground_items.gd")
-const ItemIcons = preload("res://scripts/item_icons.gd")
-const MenuImages = preload("res://scripts/menu_images.gd")
+const Inventory = preload("res://scripts/items/inventory.gd")
+const Rules = preload("res://scripts/items/crafting_rules.gd")
+const Health = preload("res://scripts/player/health.gd")
+const Fire = preload("res://scripts/items/fire.gd")
+const GroundItems = preload("res://scripts/items/ground_items.gd")
+const ItemIcons = preload("res://scripts/items/item_icons.gd")
+const MenuImages = preload("res://scripts/menus/menu_images.gd")
 var checks := 0
 var failures := 0
 
@@ -67,7 +67,7 @@ func _run() -> void:
 		check(Inventory.CATEGORIES.filter(func(tab): return tab.objets.has(id) and tab.objets.has(id + ":allumee")).size() == 1 and Fire.is_lit(lit) and not Fire.is_lit(Inventory.catalog_item(id)) and is_equal_approx(float(lit.brule), Fire.TORCH_MINUTES[id]) and ItemIcons.for_value(lit) != ItemIcons.for_value(Inventory.catalog_item(id)), "Creative: %s unlit and lit, apart, the lit one with a flame" % id)
 	# 0.0.9.8 (#339, signalé par l'utilisateur : elles ressemblaient à des bâtons) : torche, torche forte, archet : leur
 	# image faite dans Blender (celle de la fabrication) ; allumées : leur flamme faite dans Blender.
-	var MenuImages = load("res://scripts/menu_images.gd")
+	var MenuImages = load("res://scripts/menus/menu_images.gd")
 	var pictures_ok := true
 	for id in ["torche", "torche_forte", "archet"]:
 		pictures_ok = pictures_ok and MenuImages.texture(id) != null and ItemIcons.texture(id) == MenuImages.texture(id)

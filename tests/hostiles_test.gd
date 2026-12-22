@@ -8,17 +8,17 @@ extends SceneTree
 # - Frappé : un éclat (flash) et un recul ; battu : sa viande au sol. Un piranha reste dans l'eau, son filet flotte.
 # - Viandes : objets complets (catalogue Nourriture, icône, poids, nourriture crue 25 / cuite 40, carnet) ; cuisson au
 #   feu en 6 s.
-const Generation = preload("res://scripts/world_generation.gd")
-const SmoothTerrain = preload("res://scripts/smooth_terrain.gd")
-const Species = preload("res://scripts/animal_species.gd")
-const Animals = preload("res://scripts/animals.gd")
-const Inventory = preload("res://scripts/inventory.gd")
-const Health = preload("res://scripts/health.gd")
-const Meat = preload("res://scripts/meat.gd")
-const Carnet = preload("res://scripts/carnet.gd")
-const ItemIcons = preload("res://scripts/item_icons.gd")
-const GroundItems = preload("res://scripts/ground_items.gd")
-const Store = preload("res://scripts/world_store.gd")
+const Generation = preload("res://scripts/terrain/world_generation.gd")
+const SmoothTerrain = preload("res://scripts/terrain/smooth_terrain.gd")
+const Species = preload("res://scripts/animals/animal_species.gd")
+const Animals = preload("res://scripts/animals/animals.gd")
+const Inventory = preload("res://scripts/items/inventory.gd")
+const Health = preload("res://scripts/player/health.gd")
+const Meat = preload("res://scripts/items/meat.gd")
+const Carnet = preload("res://scripts/items/carnet.gd")
+const ItemIcons = preload("res://scripts/items/item_icons.gd")
+const GroundItems = preload("res://scripts/items/ground_items.gd")
+const Store = preload("res://scripts/world/world_store.gd")
 const WorldScript = preload("res://scripts/world/world.gd")
 const WorldScene = preload("res://scenes/world.tscn")
 const FOLDER := "res://.godot/hostiles-test-monde"

@@ -1,8 +1,8 @@
 extends SceneTree
 # Mode du monde (0.0.3) : Par défaut / Mode développeur, F3. 0.0.4.10 : retour au mode par défaut possible
 # (voir developer_return_test.gd) ; la mention « utilisé » reste.
-const Catalog = preload("res://scripts/world_catalog.gd")
-const Settings = preload("res://scripts/user_settings.gd")
+const Catalog = preload("res://scripts/world/world_catalog.gd")
+const Settings = preload("res://scripts/menus/user_settings.gd")
 var checks := 0
 var failures := 0
 

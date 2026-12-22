@@ -68,7 +68,9 @@ Suivi du travail : GitHub Project https://github.com/users/Oshidori99/projects/1
 - Qualité d'abord : sur PC, 5 à 5,5 Go de mémoire au plus (environ 3 Go aujourd'hui, acceptable) ; enlever seulement le gaspillage. Sur le Web, réglages plus légers.
 
 ## Structure
-- scenes/ : main.tscn (menus), world.tscn (partie). scripts/ : code. tests/ : tests sans fenêtre.
+- scenes/ : main.tscn (menus), world.tscn (partie). tests/ : tests sans fenêtre. scripts/ : code, **un sous-dossier par
+  thème** (0.0.9.43) : menus, player, animals, items, terrain, nature, world, sounds, diagnostic ; un nouveau script va dans le
+  sien. Sons : assets/sounds/effets/<thème>/, et leur nom dans FOLDERS de scripts/sounds/game_sounds.gd.
 - **La partie est en huit fichiers** (0.0.9.42, #392) : scripts/world/ : world_base → world_terrain → world_rocks → world_trees →
   world_items → world_animals → world_survival → world.gd (chacun s'appuie sur le précédent ; thèmes : docs/ORGANISATION.txt).
   Lire seulement la partie utile. Une fonction appelée par une partie d'avant a un « relais » à la fin de world_base.gd
@@ -81,28 +83,28 @@ Suivi du travail : GitHub Project https://github.com/users/Oshidori99/projects/1
   - mondes : worlds.json (index) et un dossier par monde mondes/<nom du monde>/ : monde.json (nom, **graine**, mode, génération, réglages du temps dont « rattraper_le_temps », versions d'apparition des « animaux »),
     objets.json (rochers, cailloux cassés, objets au sol, fruits cueillis, arbres tombés et coupés, branches et tiges coupées), joueur.json (position, regard, inventaire, heure du jour, carrés de la carte explorés), statistiques.json (version de création, ouvertures, temps de jeu), zones/zone_X_Y_Z.bin (seulement les changements, format versionné),
     eau/ (lacs.json et cases.json, seulement si l'eau a bougé), animaux.bin (seulement les familles d'animaux déjà simulées) ;
-  - mondes en sécurité (scripts/world_shelves.gd) : mondes-securises.json + mondes-securises/, mondes-versions.json
+  - mondes en sécurité (scripts/world/world_shelves.gd) : mondes-securises.json + mondes-securises/, mondes-versions.json
     + mondes-versions/ (jamais lus par les anciennes versions) ; sous-dossiers et exceptions dans mondes-dossiers.json ;
   - launcher : launcher/.
   - cache : cache/graines/ (0.0.9.21, plan de la graine, au plus 4 fichiers, effaçable : jamais une donnée du monde).
 
 ## Le monde aujourd'hui
-- Terrain lisse sculptable (scripts/smooth_terrain.gd) : zones de 8 × 8 × 8 m (scripts/world_zones.gd) ; chaque bloc de 1 m est
+- Terrain lisse sculptable (scripts/terrain/smooth_terrain.gd) : zones de 8 × 8 × 8 m (scripts/terrain/world_zones.gd) ; chaque bloc de 1 m est
   divisé en 2 × 2 × 2 = 8 sous-cellules de 50 cm (1/8 du bloc) ; une zone = 16 × 16 × 16 sous-cellules. Sauvegarde de l'état
   des zones modifiées point par point (pas geste par geste).
-- Génération par graine, numérotée (scripts/world_generation.gd, VERSION, aujourd'hui 34). **Une génération qui change = un nouveau
+- Génération par graine, numérotée (scripts/terrain/world_generation.gd, VERSION, aujourd'hui 34). **Une génération qui change = un nouveau
   numéro** : les mondes existants ne changent jamais. Le détail de chaque version est dans docs/HISTORIQUE.txt et en commentaire dans le code.
 - Monde de 96 × 96 zones (768 m, Generation.half_zones) ; sous-sol : 5 m de terre, 20 m de pierre, 20 m de pierre sombre, puis la
   « Roche-mère » incassable à 45 m (ne pas reprendre le nom anglais courant d'un autre jeu).
-- Animaux (0.0.9.2) : espèces et familles tirées de la graine (scripts/animal_species.gd), leur vie en trois niveaux de
-  simulation, proche, lointaine, loin avec rattrapage du temps (scripts/animals.gd), leur dessin (scripts/animal_view.gd).
+- Animaux (0.0.9.2) : espèces et familles tirées de la graine (scripts/animals/animal_species.gd), leur vie en trois niveaux de
+  simulation, proche, lointaine, loin avec rattrapage du temps (scripts/animals/animals.gd), leur dessin (scripts/animals/animal_view.gd).
   **Un tirage d'espèce qui change = une nouvelle version d'apparition** (SPECIES.<espèce>.version, gardée par monde dans
   monde.json) : les familles des mondes existants ne changent jamais.
-- Lointain simplifié (scripts/far_terrain.gd), eau qui coule (scripts/water.gd), arbres (scripts/trees.gd), plantes (scripts/plants.gd),
-  rochers et cailloux (scripts/rocks.gd).
+- Lointain simplifié (scripts/terrain/far_terrain.gd), eau qui coule (scripts/terrain/water.gd), arbres (scripts/nature/trees.gd), plantes (scripts/nature/plants.gd),
+  rochers et cailloux (scripts/nature/rocks.gd).
 - Règles : même graine = même monde ; mondes légers (seulement les changements, compressés) ; mesurer les performances sur PC et sur le Web.
 - Ne jamais relire un modèle ou une image dans la carte graphique pendant le jeu (surface_get_arrays, create_convex_shape,
-  get_faces, get_image : une image entière d'attente sur un PC bon marché) : scripts/mesh_arrays.gd garde les points
+  get_faces, get_image : une image entière d'attente sur un PC bon marché) : scripts/terrain/mesh_arrays.gd garde les points
   (tests/modeles_gardes_test.gd le vérifie).
 - Gravité (tests/gravite_test.gd et cliff_fall_test.gd) : rien ne reste en l'air sans appui (rochers taillés,
   cailloux, objets, bois, arbres couchés : posés sur le sol réel, rochers compris) ; le sol d'origine ne tombe que si le joueur
@@ -180,9 +182,9 @@ L'utilisateur peut lancer Claude Code dans le cloud depuis son téléphone, sur 
   `.\tools\mesurer.ps1` (`-Carte 1` = Radeon 610M, le « PC bon marché » ; résultats dans docs/mesures/ ; il note les
   images gelées et les shaders préparés, « gel_N ») et tableau docs/idees/optimisation.md (idées restantes et non
   retenues comprises ; S9 en 0.1.5).
-- **0.0.9 — Animaux** : 0.0.9.42 publiée (22.12 : world.gd découpé en huit fichiers, #392 première moitié ; 0.0.9.41 : taches noires dans les arbres au loin, #393 ; 0.0.9.40 : boussoles des animaux, #391 ; 0.0.9.39 : œuf de Nekoshi : arrivée à 12 m, Ronronnelle vue à 7 m, #394 ; 0.0.9.38 : Créatif, clic droit = un seul objet, aussi pour les sortes du « + » ; 0.0.9.37 : écureuils au trou, #371 ; 0.0.9.36 : vrais gestes avec les animaux, #364 ; 0.0.9.35 : Nekoshi tout refait, #388 ; 0.0.9.34 : balle de fibres, #380 ; cadeau de Nekoshi toutes les 12 h réelles ; 0.0.9.33 : sphères, 6 points par choc mais plus rares ; 0.0.9.32 : sphères de 1,5 m, #383 ; 0.0.9.31 : ↑ ↓ font bouger les barres d'Attributs, #384 ; 0.0.9.30 : gros bois à mains nues
+- **0.0.9 — Animaux** : 0.0.9.43 publiée (22.12 : scripts, sons et guide rangés, #392 finie ; 0.0.9.42 : world.gd découpé en huit fichiers, #392 première moitié ; 0.0.9.41 : taches noires dans les arbres au loin, #393 ; 0.0.9.40 : boussoles des animaux, #391 ; 0.0.9.39 : œuf de Nekoshi : arrivée à 12 m, Ronronnelle vue à 7 m, #394 ; 0.0.9.38 : Créatif, clic droit = un seul objet, aussi pour les sortes du « + » ; 0.0.9.37 : écureuils au trou, #371 ; 0.0.9.36 : vrais gestes avec les animaux, #364 ; 0.0.9.35 : Nekoshi tout refait, #388 ; 0.0.9.34 : balle de fibres, #380 ; cadeau de Nekoshi toutes les 12 h réelles ; 0.0.9.33 : sphères, 6 points par choc mais plus rares ; 0.0.9.32 : sphères de 1,5 m, #383 ; 0.0.9.31 : ↑ ↓ font bouger les barres d'Attributs, #384 ; 0.0.9.30 : gros bois à mains nues
   #390). **Restent** (plan validé le 21.12, Opus ; effort élevé fini) :
-  **effort extra**, dans l'ordre (22.12) : #392 : ranger sons, scripts et doc (0.0.9.43, avec [tests] ; world.gd découpé en 0.0.9.42). Attend son « vas-y » : #395 (la nuit, écureuil et pic hors de leur nid). Plus tard : #366 (barre « Amour » et petits), #368 (vraie couronne en or :
+  **effort extra**, dans l'ordre (22.12) : #392 finie (0.0.9.42 et 0.0.9.43). Attend son « vas-y » : #395 (la nuit, écureuil et pic hors de leur nid). Prochaine version avec [tests] : 0.0.9.48. Plus tard : #366 (barre « Amour » et petits), #368 (vraie couronne en or :
   **rappeler à l'utilisateur de régler Opus max** ; mère de Nekoshi « Mère Neko-chan », déesse, qui se passe la couronne
   avec lui ; pas de 0.0.9.22 pour elle, choix de l'utilisateur le 13.12 : plus tard), #336
   (détecteur gratuit les premiers jours), #359 (terrain). Milestone 0.1.4 au-delà de 12 issues (14) : à couper.
@@ -191,9 +193,10 @@ L'utilisateur peut lancer Claude Code dans le cloud depuis son téléphone, sur 
 ## Nouvelle version
 0. Travailler et committer sur `dev`.
 1. Numéro dans project.godot (config/version) et en tête de docs/README.md et README.md.
-   Mettre à jour la vitrine de l'accueil (section VITRINE de scripts/menu_showcase.gd).
+   Mettre à jour la vitrine de l'accueil (section VITRINE de scripts/menus/menu_showcase.gd).
 2. Entrée en haut de docs/HISTORIQUE.txt : « X.Y.Z — Titre » + 1 à 2 lignes courtes.
-3. Section dans docs/README.md : ce qui change, tests réussis, ce qui reste à tester.
+3. Section dans docs/README.md : ce qui change, tests réussis, ce qui reste à tester. À la fin d'une série, ses sections vont
+   dans docs/anciennes-versions/<série>.md (docs/README.md garde la série en cours et le guide).
 4. Item dans le GitHub Project (Done une fois fini).
 5. Commit sur `dev`, puis fusionner dans `main` (`git checkout main`, `git merge dev`),
    créer le tag (`git tag vX.Y.Z`), pousser (`git push origin main dev vX.Y.Z`), revenir sur `dev`.

@@ -8,12 +8,12 @@ extends SceneTree
 #   de forces : il s'enfuit) ; en Créatif, un fâché ne riposte pas ; en Survie, la sphère fâchée roule sur le joueur.
 # - Vies qui remontent peu à peu ; sauvegarde (format 3 : vies, battus) ; l'épieu lancé touche un animal ;
 #   messages de mort ; dessin : sphères en série, terriers devant les familles de renards.
-const Generation = preload("res://scripts/world_generation.gd")
-const SmoothTerrain = preload("res://scripts/smooth_terrain.gd")
-const Species = preload("res://scripts/animal_species.gd")
-const Animals = preload("res://scripts/animals.gd")
-const Inventory = preload("res://scripts/inventory.gd")
-const Store = preload("res://scripts/world_store.gd")
+const Generation = preload("res://scripts/terrain/world_generation.gd")
+const SmoothTerrain = preload("res://scripts/terrain/smooth_terrain.gd")
+const Species = preload("res://scripts/animals/animal_species.gd")
+const Animals = preload("res://scripts/animals/animals.gd")
+const Inventory = preload("res://scripts/items/inventory.gd")
+const Store = preload("res://scripts/world/world_store.gd")
 const WorldScript = preload("res://scripts/world/world.gd")
 const WorldScene = preload("res://scenes/world.tscn")
 const FOLDER := "res://.godot/combat-test-monde"

@@ -1,4 +1,4 @@
-// 0.0.9.7 (#249) : oiseaux d'ambiance, dessinés en série (scripts/nature_life.gd). Modèle de Blender
+// 0.0.9.7 (#249) : oiseaux d'ambiance, dessinés en série (scripts/nature/nature_life.gd). Modèle de Blender
 // (sources_blender/animaux/oiseaux.py) : ses ailes à demi ouvertes commencent à « wing_from » m du milieu. Ici, par la
 // carte graphique : posé, l'oiseau replie ses ailes le long du corps ; en vol, elles battent vite. Les couleurs du modèle
 // (couleurs des sommets) sont multipliées par celle de chaque oiseau (moineau, merle, mésange…).

@@ -1,6 +1,6 @@
 extends SceneTree
 # 0.0.3.7 : une barre par réglage chiffré (liée au champ), interrupteur on/off pour Oui / Non.
-const Settings = preload("res://scripts/user_settings.gd")
+const Settings = preload("res://scripts/menus/user_settings.gd")
 var checks := 0
 var failures := 0
 
@@ -21,7 +21,10 @@ func _run() -> void:
 	var settings := Settings.new(fixture)
 	var app: Control = load("res://scenes/main.tscn").instantiate()
 	app.settings = settings
-	app.catalog = load("res://scripts/world_catalog.gd").new(fixture + ".worlds")
+	app.catalog = load("res://scripts/world/world_catalog.gd").new(fixture + ".worlds")
+	# 0.0.9.43 : ce test n'ouvre aucun monde : pas de lecture du monde en arrière-plan (app.gd _process). Fermés pendant qu'elle
+	# finissait, les menus faisaient échouer la fermeture du moteur (erreur, blocage), surtout sur la machine lente de GitHub.
+	app._world_asked = true
 	root.add_child(app)
 	current_scene = app
 	app.show_page("settings")
@@ -107,6 +110,4 @@ func _run() -> void:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(settings.file_path(menu)))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(fixture + ".worlds"))
 	print("RESULT: %d slider/switch checks, %d failures" % [checks, failures])
-	# 0.0.9.42 : le monde se lit encore en arrière-plan (app_base.gd) : attendre la fin, sinon la fermeture la coupe (erreurs).
-	load("res://scripts/app_base.gd").world_scene()
 	quit(0 if failures == 0 else 1)

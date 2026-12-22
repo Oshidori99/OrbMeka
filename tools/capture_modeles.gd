@@ -5,7 +5,7 @@ const Essais = preload("res://tools/essais.gd")
 # (éteinte, allumée, forte), archet à feu, posés au sol en plein jour ; puis la même chose la nuit ; puis une torche en
 # main. Fenêtre hors écran, sans clavier ni souris (jamais capturée) :
 #   & '<Godot console>' --path . --position 20000,20000 --resolution 960x540 --script res://tools/capture_modeles.gd -- <dossier>
-const Inventory = preload("res://scripts/inventory.gd")
+const Inventory = preload("res://scripts/items/inventory.gd")
 
 var w: Node3D
 

@@ -1,6 +1,6 @@
 extends SceneTree
 # 0.0.3.17 : Attributs → Vue : hauteur des yeux en blocs, deux décimales.
-const Settings = preload("res://scripts/user_settings.gd")
+const Settings = preload("res://scripts/menus/user_settings.gd")
 var checks := 0
 var failures := 0
 
@@ -23,7 +23,7 @@ func _run() -> void:
 	var settings := Settings.new(fixture)
 	var app: Control = load("res://scenes/main.tscn").instantiate()
 	app.settings = settings
-	app.catalog = load("res://scripts/world_catalog.gd").new(fixture + ".worlds")
+	app.catalog = load("res://scripts/world/world_catalog.gd").new(fixture + ".worlds")
 	var dev: Dictionary = app.catalog.create_world("Vue haute", "7", "developer")
 	var normal: Dictionary = app.catalog.create_world("Vue normale", "7")
 	root.add_child(app)

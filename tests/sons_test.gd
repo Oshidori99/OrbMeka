@@ -5,14 +5,14 @@ extends SceneTree
 # - les pas selon le sol (herbe ou terre, sable, pierre, neige, gravier, aiguilles), au rythme des jambes ;
 # - saut, atterrissage (plouf dans l'eau), terrain creusé, cassé ou posé selon la matière ;
 # - coups de hache et de pioche au moment de l'impact (world._on_strike).
-const Inventory = preload("res://scripts/inventory.gd")
-const GameSounds = preload("res://scripts/game_sounds.gd")
-const SmoothTerrain = preload("res://scripts/smooth_terrain.gd")
-const CharacterModel = preload("res://scripts/character_model.gd")
-const CharacterRig = preload("res://scripts/character_rig.gd")
-const Settings = preload("res://scripts/user_settings.gd")
-const CraftingUI = preload("res://scripts/crafting_ui.gd")
-const Rules = preload("res://scripts/crafting_rules.gd")
+const Inventory = preload("res://scripts/items/inventory.gd")
+const GameSounds = preload("res://scripts/sounds/game_sounds.gd")
+const SmoothTerrain = preload("res://scripts/terrain/smooth_terrain.gd")
+const CharacterModel = preload("res://scripts/player/character_model.gd")
+const CharacterRig = preload("res://scripts/player/character_rig.gd")
+const Settings = preload("res://scripts/menus/user_settings.gd")
+const CraftingUI = preload("res://scripts/items/crafting_ui.gd")
+const Rules = preload("res://scripts/items/crafting_rules.gd")
 var checks := 0
 var failures := 0
 
@@ -68,12 +68,23 @@ func _run() -> void:
 	var files_ok := true
 	var files_bytes := 0
 	var files_count := 0
-	for file in DirAccess.get_files_at(GameSounds.FOLDER):
-		if not file.ends_with(".ogg"):
-			continue
+	# 0.0.9.43 : rangés par thème ; un fichier dans le mauvais dossier (ou oublié dans FOLDERS) ne serait jamais joué.
+	var paths := []
+	var misplaced := Array(DirAccess.get_files_at(GameSounds.FOLDER))
+	for folder in DirAccess.get_directories_at(GameSounds.FOLDER):
+		for file in DirAccess.get_files_at(GameSounds.FOLDER + folder):
+			if file.ends_with(".ogg"):
+				paths.append(GameSounds.FOLDER + folder + "/" + file)
+	for path: String in paths:
+		var parts := path.get_file().get_basename().rsplit("_", true, 1)
+		if GameSounds.path_of(parts[0] if parts[-1].is_valid_int() else path.get_file().get_basename()) + ("_" + parts[-1] if parts[-1].is_valid_int() else "") + ".ogg" != path:
+			misplaced.append(path)
+	check(misplaced.is_empty(), "every sound file in its folder, known by the game (%s)" % str(misplaced))
+	for path: String in paths:
+		var file := path.get_file()
 		files_count += 1
-		files_bytes += FileAccess.get_file_as_bytes(GameSounds.FOLDER + file).size()
-		var stream: AudioStreamOggVorbis = load(GameSounds.FOLDER + file)
+		files_bytes += FileAccess.get_file_as_bytes(path).size()
+		var stream: AudioStreamOggVorbis = load(path)
 		var parts := file.get_basename().rsplit("_", true, 1)
 		if parts[-1].is_valid_int():
 			# Un clip (<nom>_<n>.ogg) : court, d'un son connu.
@@ -304,7 +315,7 @@ func _run() -> void:
 	world._pulled_sound()
 	world._pulled_sound(true)
 	check(heard == ["tirer_tiges", "arracher", "arracher_liane"], "harvest: stems rustle at each tug, then a pull (a vine: longer) (%s)" % str(heard))
-	var Trees = load("res://scripts/trees.gd")
+	var Trees = load("res://scripts/nature/trees.gd")
 	var tree: StaticBody3D = Trees.tree_body(0, 4)
 	world.add_child(tree)
 	var spot: Vector3 = world.player.global_position + Vector3(30.0, 0.0, 30.0)

@@ -4,9 +4,9 @@ extends SceneTree
 # Monde par défaut : bord du rouge des barres, casse et pose fixes ; mode développeur : toute la barre. 0.0.9.31 (#384) : les barres elles-mêmes.
 # 0.0.4.7 : tout le déplacement avec ↑ / ↓ + A ; ⌫ + A le remet par défaut ; A ou W tenus avec ↑, ↓ ou ⌫
 # ne font pas bouger.
-const Settings = preload("res://scripts/user_settings.gd")
-const Controls = preload("res://scripts/controls.gd")
-const KeyCombos = preload("res://scripts/key_combos.gd")
+const Settings = preload("res://scripts/menus/user_settings.gd")
+const Controls = preload("res://scripts/menus/controls.gd")
+const KeyCombos = preload("res://scripts/menus/key_combos.gd")
 const DELTA := 1.0 / 60.0
 var checks := 0
 var failures := 0
@@ -157,7 +157,7 @@ func _run() -> void:
 	var settings := Settings.new(fixture + ".app")
 	var app: Control = load("res://scenes/main.tscn").instantiate()
 	app.settings = settings
-	app.catalog = load("res://scripts/world_catalog.gd").new(fixture + ".worlds")
+	app.catalog = load("res://scripts/world/world_catalog.gd").new(fixture + ".worlds")
 	root.add_child(app)
 	await process_frame
 	check(app.control_buttons.walk_up.text == "↑" and app.control_slot_texts("walk_up")[1] == "W" and app.control_slot_texts("break_up")[1] == "Clic gauche" and app.control_buttons.speed_reset_all.text == "⌫", "new actions in Contrôles")

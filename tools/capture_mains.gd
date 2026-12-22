@@ -5,7 +5,7 @@ const Essais = preload("res://tools/essais.gd")
 # porte les cases « main » ; un objet lourd tenu à deux mains ; le Créatif. Fenêtre hors écran, petite, sans clavier ni
 # souris (jamais capturée) :
 #   & '<Godot console>' --path . --position 20000,20000 --resolution 480x270 --script res://tools/capture_mains.gd -- <dossier>
-const Inventory = preload("res://scripts/inventory.gd")
+const Inventory = preload("res://scripts/items/inventory.gd")
 
 var w: Node3D
 

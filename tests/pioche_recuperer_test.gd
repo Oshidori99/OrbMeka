@@ -2,8 +2,8 @@ extends SceneTree
 # 0.0.8.107 (signalés par l'utilisateur) : 1) jeu figé en reprenant un objet lâché (le corps effacé visé dans la même
 # image) ; 2) une pioche en main, « Récupérer des matériaux » casse la pierre à la taille du geste, avec ses morceaux ;
 # 3) pas le bon mode : le jeu dit lequel choisir ; 4) « Toujours le jour » : le ciel suit la lumière dans la même image.
-const Inventory = preload("res://scripts/inventory.gd")
-const SmoothTerrain = preload("res://scripts/smooth_terrain.gd")
+const Inventory = preload("res://scripts/items/inventory.gd")
+const SmoothTerrain = preload("res://scripts/terrain/smooth_terrain.gd")
 var checks := 0
 var failures := 0
 

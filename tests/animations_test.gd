@@ -8,11 +8,11 @@ extends SceneTree
 #   un travail du monde donne les impacts à ses moments ;
 # - dans le jeu : la main bouge et revient, la main droite libre vient sur le manche de la hache (pas si elle porte
 #   quelque chose), le corps lève le bras, le monde compte les coups et l'anneau avance par crans.
-const Inventory = preload("res://scripts/inventory.gd")
-const Animations = preload("res://scripts/character_animations.gd")
-const GestureClock = preload("res://scripts/gesture_clock.gd")
-const CharacterModel = preload("res://scripts/character_model.gd")
-const CharacterRig = preload("res://scripts/character_rig.gd")
+const Inventory = preload("res://scripts/items/inventory.gd")
+const Animations = preload("res://scripts/player/character_animations.gd")
+const GestureClock = preload("res://scripts/player/gesture_clock.gd")
+const CharacterModel = preload("res://scripts/player/character_model.gd")
+const CharacterRig = preload("res://scripts/player/character_rig.gd")
 # 0.0.8.74 : poser et ramasser sont des gestes du même genre (élan, la main touche, retour).
 const STRIKES := ["coup_hache", "coup_pioche", "creuser_main", "casser_main", "poser", "ramasser"]
 var checks := 0

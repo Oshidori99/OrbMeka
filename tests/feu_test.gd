@@ -6,13 +6,13 @@ extends SceneTree
 # - Le feu posé, allumé à l'archet (clic droit maintenu 10 s), nourri au charbon ; la torche allumée au feu : sa lumière
 #   en main ; elle brûle 10 h (forte : 5 h, 2 fois plus de lumière et de portée), puis devient un bâton brûlé ; un feu
 #   sans bois s'éteint. Enregistré.
-const Inventory = preload("res://scripts/inventory.gd")
-const Rules = preload("res://scripts/crafting_rules.gd")
-const Fire = preload("res://scripts/fire.gd")
-const Trees = preload("res://scripts/trees.gd")
-const ItemIcons = preload("res://scripts/item_icons.gd")
-const DayNight = preload("res://scripts/day_night.gd")
-const SmoothTerrain = preload("res://scripts/smooth_terrain.gd")
+const Inventory = preload("res://scripts/items/inventory.gd")
+const Rules = preload("res://scripts/items/crafting_rules.gd")
+const Fire = preload("res://scripts/items/fire.gd")
+const Trees = preload("res://scripts/nature/trees.gd")
+const ItemIcons = preload("res://scripts/items/item_icons.gd")
+const DayNight = preload("res://scripts/nature/day_night.gd")
+const SmoothTerrain = preload("res://scripts/terrain/smooth_terrain.gd")
 var checks := 0
 var failures := 0
 

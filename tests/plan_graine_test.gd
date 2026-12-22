@@ -4,8 +4,8 @@ extends SceneTree
 # graine : l'état relu est exactement celui calculé (chaque variable, au bit près, et les surfaces) ; un plan d'une autre
 # graine, d'autres options ou abîmé est ignoré (tout recalculé) ; au plus PLAN_KEEP plans gardés. Dossier d'essai à part
 # (jamais le cache du joueur), effacé à la fin.
-const SmoothTerrain = preload("res://scripts/smooth_terrain.gd")
-const Generation = preload("res://scripts/world_generation.gd")
+const SmoothTerrain = preload("res://scripts/terrain/smooth_terrain.gd")
+const Generation = preload("res://scripts/terrain/world_generation.gd")
 const FOLDER := "res://.godot/essais/plan_graine/"
 var checks := 0
 var failures := 0

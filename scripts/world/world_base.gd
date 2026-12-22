@@ -4,28 +4,28 @@ extends Node3D
 # jour et nuit, ciel, brouillard, carte et mini-carte.
 # Suite : world_terrain.gd, world_rocks.gd, world_trees.gd, world_items.gd, world_animals.gd, world_survival.gd, world.gd.
 
-const PlayerScript = preload("res://scripts/player.gd")
-const TerrainGenerator = preload("res://scripts/terrain_generator.gd")
-const Controls = preload("res://scripts/controls.gd")
-const CharacterPreview = preload("res://scripts/character_preview.gd")
-const Store = preload("res://scripts/world_store.gd")
-const Zones = preload("res://scripts/world_zones.gd")
-const TerrainMaterials = preload("res://scripts/terrain_materials.gd")
-const WorldMetadata = preload("res://scripts/world_metadata.gd")
-const SmoothTerrain = preload("res://scripts/smooth_terrain.gd")
-const Generation = preload("res://scripts/world_generation.gd")
-const FarTerrain = preload("res://scripts/far_terrain.gd")
-const Rocks = preload("res://scripts/rocks.gd")
-const Trees = preload("res://scripts/trees.gd")
-const Plants = preload("res://scripts/plants.gd")
-const Water = preload("res://scripts/water.gd")
-const Inventory = preload("res://scripts/inventory.gd")
-const InventoryUI = preload("res://scripts/inventory_ui.gd")
-const ReturnOrb = preload("res://scripts/return_orb.gd")
-const AnimalDetector = preload("res://scripts/animal_detector.gd")
-const Fibers = preload("res://scripts/fibers.gd")
-const ToolModels = preload("res://scripts/tool_models.gd")
-const StoneHeads = preload("res://scripts/stone_heads.gd")
+const PlayerScript = preload("res://scripts/player/player.gd")
+const TerrainGenerator = preload("res://scripts/terrain/terrain_generator.gd")
+const Controls = preload("res://scripts/menus/controls.gd")
+const CharacterPreview = preload("res://scripts/player/character_preview.gd")
+const Store = preload("res://scripts/world/world_store.gd")
+const Zones = preload("res://scripts/terrain/world_zones.gd")
+const TerrainMaterials = preload("res://scripts/terrain/terrain_materials.gd")
+const WorldMetadata = preload("res://scripts/world/world_metadata.gd")
+const SmoothTerrain = preload("res://scripts/terrain/smooth_terrain.gd")
+const Generation = preload("res://scripts/terrain/world_generation.gd")
+const FarTerrain = preload("res://scripts/terrain/far_terrain.gd")
+const Rocks = preload("res://scripts/nature/rocks.gd")
+const Trees = preload("res://scripts/nature/trees.gd")
+const Plants = preload("res://scripts/nature/plants.gd")
+const Water = preload("res://scripts/terrain/water.gd")
+const Inventory = preload("res://scripts/items/inventory.gd")
+const InventoryUI = preload("res://scripts/items/inventory_ui.gd")
+const ReturnOrb = preload("res://scripts/items/return_orb.gd")
+const AnimalDetector = preload("res://scripts/animals/animal_detector.gd")
+const Fibers = preload("res://scripts/items/fibers.gd")
+const ToolModels = preload("res://scripts/items/tool_models.gd")
+const StoneHeads = preload("res://scripts/items/stone_heads.gd")
 const DIRT := 2
 const BLOCK_COLORS := [Color("#d8c291"), Color("#888b90"), Color("#855332")]
 const BLOCK_NAMES := ["Sable", "Pierre", "Terre"]
@@ -65,8 +65,8 @@ var looked_icon: TextureRect
 var looked_info: Label
 var looked_reason: Label
 var looked_mark: Control
-const ObjectDetector = preload("res://scripts/object_detector.gd")
-const AnimalCard = preload("res://scripts/animal_card.gd")
+const ObjectDetector = preload("res://scripts/items/object_detector.gd")
+const AnimalCard = preload("res://scripts/animals/animal_card.gd")
 # Détecteur d'objets (O + D) : allumé ou non, et la fabrication qu'il juge (la dernière choisie dans O + F).
 var detector_on := false
 var detector_action := ""
@@ -140,7 +140,7 @@ func _setup_inputs() -> void:
 # saturation 0,8 sur le Web (mesuré sur captures : herbe proche #6d8452 PC, #4a682f Web ; avant #97b06b et #344f21).
 # 0.0.9.20 (#327, D1) : la lumière, la carte des ombres et les tailles du monde sont dans world_basics.gd (lu au démarrage
 # sans tout le code du monde) ; mêmes noms ici.
-const WorldBasics = preload("res://scripts/world_basics.gd")
+const WorldBasics = preload("res://scripts/world/world_basics.gd")
 const COMPAT_SUN := WorldBasics.COMPAT_SUN
 const PC_SUN := WorldBasics.PC_SUN
 const COMPAT_AMBIENT := WorldBasics.COMPAT_AMBIENT
@@ -156,7 +156,7 @@ static func is_compat() -> bool:
 var environment: Environment
 # 0.0.8.27 (#160) : jour et nuit (day_night.gd) : l'heure (minutes, 0 à 1440 ; 6 h 30 dans un nouveau monde depuis 0.0.9.6.3), sauvegardée
 # avec le joueur ; lumière et ciel suivent l'heure.
-const DayNight = preload("res://scripts/day_night.gd")
+const DayNight = preload("res://scripts/nature/day_night.gd")
 # Le ciel et la brume ne changent que toutes les SKY_EVERY s (recalculer le ciel coûte ; le changement est lent).
 const SKY_EVERY := 2.0
 var day_time := DayNight.START
@@ -174,8 +174,8 @@ var clock_label: Label
 # --- 0.0.8.28 (#154, demandes de l'utilisateur) : la carte ---
 # world_map.gd (la carte, dessinée peu à peu), map_ui.gd (mini-carte en haut à droite), big_map_ui.gd (grande carte,
 # O + M). Réglages : Paramètres → Vidéo → Carte (map_show, map_size, map_zoom, map_north).
-const WorldMap = preload("res://scripts/world_map.gd")
-const BigMapUI = preload("res://scripts/big_map_ui.gd")
+const WorldMap = preload("res://scripts/world/world_map.gd")
+const BigMapUI = preload("res://scripts/world/big_map_ui.gd")
 # Temps de dessin de la carte par image (µs) : petit en jeu, plus grand la grande carte ouverte (le jeu est derrière).
 const MAP_BUDGET := 1500
 const MAP_OPEN_BUDGET := 6000
@@ -615,7 +615,7 @@ var destination_time := 0.0
 # --- 0.0.8.16 (#208, demande de l'utilisateur) : Carnet de route (O + C, ou le menu Échap ; carnet.gd, carnet_ui.gd) ---
 # Les cases (commandes) se cochent quand on les fait ; les étapes du chemin (Survie) quand on a l'objet sur soi. La première
 # fois qu'on entre dans un monde, un message dit comment l'ouvrir.
-const Carnet = preload("res://scripts/carnet.gd")
+const Carnet = preload("res://scripts/items/carnet.gd")
 var notebook := Carnet.new()
 var notebook_open := false
 
@@ -660,11 +660,11 @@ var sliding_trees: Array = []
 # sa frappe et son impact. L'anneau avance d'un cran à chaque impact, des éclats volent, et le travail est fait au
 # dernier impact. before, now : le temps du travail avant et après cette image ; wood : du bois (sinon le sol, la
 # pierre) ; at : le point visé. Rend [fini, part de l'anneau].
-const GestureClock = preload("res://scripts/gesture_clock.gd")
+const GestureClock = preload("res://scripts/player/gesture_clock.gd")
 const CHIP_WOOD := Color("#c9a36b")
 
 # --- 0.0.8.69 (demande de l'utilisateur) : les sons du jeu (game_sounds.gd) ---
-const GameSounds = preload("res://scripts/game_sounds.gd")
+const GameSounds = preload("res://scripts/sounds/game_sounds.gd")
 var sounds: Node
 
 # 0.0.9.10 (#60) : sons attendus (enregistrements CC0 à trouver, liste dans assets/sounds/CREDITS.txt) : en attendant, un
@@ -707,11 +707,11 @@ var broken_shoots: Dictionary = {}
 # - le tronc d'un arbre couché : coupé en deux, le bout détaché écarté de CUT_GAP et tourné de CUT_TURN.
 # Un morceau couché presque sans feuilles devient du bois au sol (la souche reste) : voir _lying_bare (0.0.8.22).
 # Sauvegarde : tree_cuts[id] = {"coupes": [[pièce, t], …], "morceaux": {"k": {"etat": "couche" ou "bois", place}}}.
-const TreeParts = preload("res://scripts/tree_parts.gd")
+const TreeParts = preload("res://scripts/nature/tree_parts.gd")
 var tree_cuts: Dictionary = {}
 
 # --- 0.0.7.3 : objets au sol, ramasser (R), récupérer une poignée (R + I), terre rejetée derrière soi (Survie) ---
-const GroundItems = preload("res://scripts/ground_items.gd")
+const GroundItems = preload("res://scripts/items/ground_items.gd")
 var ground: Node3D
 # Sous-cellules du dernier geste (poser : autant de poignées utilisées).
 var last_gesture_points := 0
@@ -762,7 +762,7 @@ static func sand_area() -> int:
 # Barre en bas à gauche (health_bar.gd), dégâts de chute (player.gd, signal landed), régénération lente (health.gd).
 # Un dégât : le bord de l'écran rougit un court instant, la vue tremble un peu, la barre clignote (pas de sang).
 # Manger : un fruit en main, clic droit maintenu (anneau ; 0.0.8.3 : Health.eat_seconds, et on continue en restant appuyé) ; un clic court le pose comme avant.
-const Health = preload("res://scripts/health.gd")
+const Health = preload("res://scripts/player/health.gd")
 # 0.0.8.3 : durée de chaque fruit : Health.eat_seconds (pomme 1 s, noisette 0,5 s).
 const EAT_BRUSH := 3
 var health := Health.new()
@@ -790,7 +790,7 @@ func _changed(cell: Vector3i) -> void:
 # Clic gauche : 0 Creuser / Casser (creuse le terrain, coupe le bois visé), 1 Casser / Récupérer des objets (ne creuse
 # jamais : clic maintenu casse, clic court ramasse), 2 Récupérer des matériaux (clic maintenu : une poignée de terre,
 # de sable…). Clic droit : le pinceau (Poser, Aplanir, Lisser). R reste le raccourci pour ramasser.
-const ActionMenu = preload("res://scripts/action_menu.gd")
+const ActionMenu = preload("res://scripts/items/action_menu.gd")
 
 # 0.0.8.5 : calque de l'interface du jeu (caché pendant la fabrication).
 var hud_layer: CanvasLayer
@@ -1052,7 +1052,7 @@ func _update_moon() -> void:
 # --- 0.0.8.44 (#214, #209, demandes de l'utilisateur) : feu de camp, archet à feu, torches (fire.gd) ---
 # Clic droit maintenu en visant un feu posé au sol : avec l'archet à feu, l'allumer (FIRE_LIGHT_SECONDS) ; avec une torche
 # éteinte, l'allumer au feu ; avec du bois ou du charbon, le nourrir. Clic court : l'objet est posé, comme avant.
-const Fire = preload("res://scripts/fire.gd")
+const Fire = preload("res://scripts/items/fire.gd")
 var hand_light: OmniLight3D
 
 # 0.0.8.51 (lot Ombres) : la torche tenue fait des ombres (réglage Ombres de Vidéo : toutes sauf « Aucune ») ; sa lumière,

@@ -5,10 +5,10 @@ extends SceneTree
 #   & '<Godot>' --path . --position 20000,20000 --resolution 480x360 --script res://tools/capture_nekoshi.gd -- [dossier] [clips]
 # Web : ajouter --rendering-method gl_compatibility.
 const Essais = preload("res://tools/essais.gd")
-const Generation = preload("res://scripts/world_generation.gd")
-const Species = preload("res://scripts/animal_species.gd")
-const Inventory = preload("res://scripts/inventory.gd")
-const CharacterPreview = preload("res://scripts/character_preview.gd")
+const Generation = preload("res://scripts/terrain/world_generation.gd")
+const Species = preload("res://scripts/animals/animal_species.gd")
+const Inventory = preload("res://scripts/items/inventory.gd")
+const CharacterPreview = preload("res://scripts/player/character_preview.gd")
 const SEED := 2114718997
 const DT := 1.0 / 60.0
 var w: Node3D

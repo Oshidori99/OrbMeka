@@ -2,10 +2,10 @@ extends SceneTree
 # 0.0.8.28 (#154, demandes de l'utilisateur) : la carte : mini-carte en haut à droite (l'heure et les coordonnées
 # dessous), les zones chargées (explorées, sauvegardées), en 2D avec relief, l'eau en bleu, les arbres en points verts ;
 # grande carte O + M avec « Tout voir » ; menu Carte dans les Paramètres ; léger (dessinée peu à peu).
-const ItemIcons = preload("res://scripts/item_icons.gd")
-const WorldMap = preload("res://scripts/world_map.gd")
-const Controls = preload("res://scripts/controls.gd")
-const UserSettings = preload("res://scripts/user_settings.gd")
+const ItemIcons = preload("res://scripts/items/item_icons.gd")
+const WorldMap = preload("res://scripts/world/world_map.gd")
+const Controls = preload("res://scripts/menus/controls.gd")
+const UserSettings = preload("res://scripts/menus/user_settings.gd")
 var checks := 0
 var failures := 0
 

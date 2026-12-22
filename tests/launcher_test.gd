@@ -2,7 +2,7 @@ extends SceneTree
 # 0.0.4 : « Aller au launcher » puis « Quitter le jeu » tout en bas de l'accueil ;
 # page Launcher : Dernière version, versions groupées par 0.0.x avec leur nom.
 # Sans GitHub ni téléchargement : la liste est donnée par le test.
-const Launcher = preload("res://scripts/launcher.gd")
+const Launcher = preload("res://scripts/menus/launcher.gd")
 var checks := 0
 var failures := 0
 
@@ -38,9 +38,12 @@ func _run() -> void:
 	check(Launcher.executable("0.0.2.6").ends_with("/OrbMeka.exe"), "installed version found in its own folder")
 	# Accueil : launcher puis Quitter, tout en bas.
 	var app: Control = load("res://scenes/main.tscn").instantiate()
-	app.catalog = load("res://scripts/world_catalog.gd").new(fixture + ".worlds")
-	app.settings = load("res://scripts/user_settings.gd").new(fixture + ".json")
+	app.catalog = load("res://scripts/world/world_catalog.gd").new(fixture + ".worlds")
+	app.settings = load("res://scripts/menus/user_settings.gd").new(fixture + ".json")
 	app.launcher_online = false
+	# 0.0.9.43 : ce test n'ouvre aucun monde : pas de lecture du monde en arrière-plan (app.gd _process). Fermés pendant qu'elle
+	# finissait, les menus faisaient échouer la fermeture du moteur (erreur, blocage), surtout sur la machine lente de GitHub.
+	app._world_asked = true
 	root.add_child(app)
 	current_scene = app
 	await process_frame
@@ -116,6 +119,4 @@ func _run() -> void:
 	for path in [Launcher.played_path(), Launcher.folder("0.0.2.6").path_join("OrbMeka.exe"), Launcher.folder("0.0.2.6").path_join("OrbMeka_console.exe"), Launcher.folder("0.0.2.6"), fixture, fixture + ".worlds"]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	print("RESULT: %d launcher checks, %d failures" % [checks, failures])
-	# 0.0.9.42 : le monde se lit encore en arrière-plan (app_base.gd) : attendre la fin, sinon la fermeture la coupe (erreurs).
-	load("res://scripts/app_base.gd").world_scene()
 	quit(0 if failures == 0 else 1)

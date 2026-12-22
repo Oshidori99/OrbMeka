@@ -2,10 +2,10 @@ extends SceneTree
 # 0.0.6.16 (#182, génération 27) : plantes à fibres et lianes. Orties en lisière et au bord de l'eau, lin et herbes longues
 # dans les prairies, jamais dans l'eau, le sable ou sous les pins ; lianes sur des tilleuls des forêts de feuillus ;
 # images faites dans Blender ; dessinées en peu de dessins ; même graine = mêmes plantes ; mondes anciens sans plantes.
-const SmoothTerrain = preload("res://scripts/smooth_terrain.gd")
-const Generation = preload("res://scripts/world_generation.gd")
-const Plants = preload("res://scripts/plants.gd")
-const Trees = preload("res://scripts/trees.gd")
+const SmoothTerrain = preload("res://scripts/terrain/smooth_terrain.gd")
+const Generation = preload("res://scripts/terrain/world_generation.gd")
+const Plants = preload("res://scripts/nature/plants.gd")
+const Trees = preload("res://scripts/nature/trees.gd")
 const SEED := 2114718997
 var checks := 0
 var failures := 0

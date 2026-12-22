@@ -15,19 +15,19 @@ extends SceneTree
 # - Sauvegarde : animaux.bin, seulement les familles simulées, petit ; rouvert : chacun à sa place, le temps de vie et
 #   le moment où chaque famille a été quittée repris ; fichier illisible mis de côté.
 # - Dessin : 16 animés au plus (12 sur le Web), les autres en série ; modèles et animations attendus présents.
-const Generation = preload("res://scripts/world_generation.gd")
-const SmoothTerrain = preload("res://scripts/smooth_terrain.gd")
-const Species = preload("res://scripts/animal_species.gd")
-const Animals = preload("res://scripts/animals.gd")
-const AnimalCard = preload("res://scripts/animal_card.gd")
-const AnimalView = preload("res://scripts/animal_view.gd")
-const Catalog = preload("res://scripts/world_catalog.gd")
-const Store = preload("res://scripts/world_store.gd")
-const DayNight = preload("res://scripts/day_night.gd")
-const Settings = preload("res://scripts/user_settings.gd")
-const Inventory = preload("res://scripts/inventory.gd")
-const ItemIcons = preload("res://scripts/item_icons.gd")
-const GroundItems = preload("res://scripts/ground_items.gd")
+const Generation = preload("res://scripts/terrain/world_generation.gd")
+const SmoothTerrain = preload("res://scripts/terrain/smooth_terrain.gd")
+const Species = preload("res://scripts/animals/animal_species.gd")
+const Animals = preload("res://scripts/animals/animals.gd")
+const AnimalCard = preload("res://scripts/animals/animal_card.gd")
+const AnimalView = preload("res://scripts/animals/animal_view.gd")
+const Catalog = preload("res://scripts/world/world_catalog.gd")
+const Store = preload("res://scripts/world/world_store.gd")
+const DayNight = preload("res://scripts/nature/day_night.gd")
+const Settings = preload("res://scripts/menus/user_settings.gd")
+const Inventory = preload("res://scripts/items/inventory.gd")
+const ItemIcons = preload("res://scripts/items/item_icons.gd")
+const GroundItems = preload("res://scripts/items/ground_items.gd")
 const WorldScene = preload("res://scenes/world.tscn")
 const FOLDER := "res://.godot/animaux-test-monde"
 const CATALOG_PATH := "res://.godot/animaux-test-mondes.json"
@@ -195,7 +195,7 @@ func _run() -> void:
 	check(catalog.set_time_option(made.id, "catch_up", "yes"), "and can be changed back")
 	# Proposé à la création d'un monde et dans Paramètres → Monde.
 	var app: Control = load("res://scenes/main.tscn").instantiate()
-	app.settings = load("res://scripts/user_settings.gd").new("res://.godot/animaux-test-reglages.json")
+	app.settings = load("res://scripts/menus/user_settings.gd").new("res://.godot/animaux-test-reglages.json")
 	app.catalog = catalog
 	root.add_child(app)
 	await process_frame

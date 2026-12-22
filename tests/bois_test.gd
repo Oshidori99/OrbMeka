@@ -9,10 +9,10 @@ extends SceneTree
 # - l'utilisateur, sur un noisetier : « j'ai recassé un petit bout de la branche et le reste, toutes les feuilles ont
 #   disparu, et il s'est rapetissé » : une tige ou une branche couchée recoupée garde ses feuilles et sa taille (seul le
 #   bout coupé change) ; coupée au milieu, ses deux moitiés aussi ; une tige maigre reste couchée avec ses feuilles.
-const Trees = preload("res://scripts/trees.gd")
-const TreeParts = preload("res://scripts/tree_parts.gd")
-const Inventory = preload("res://scripts/inventory.gd")
-const GroundItems = preload("res://scripts/ground_items.gd")
+const Trees = preload("res://scripts/nature/trees.gd")
+const TreeParts = preload("res://scripts/nature/tree_parts.gd")
+const Inventory = preload("res://scripts/items/inventory.gd")
+const GroundItems = preload("res://scripts/items/ground_items.gd")
 var checks := 0
 var failures := 0
 

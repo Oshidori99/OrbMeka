@@ -1,7 +1,7 @@
 extends SceneTree
 # 0.0.7.23 : sur le Web, la partie est enregistrée 2 s après un changement (le navigateur recopie ses fichiers un peu
 # après coup ; à la fermeture de l'onglet seulement, le dernier changement pouvait être perdu).
-const Generation = preload("res://scripts/world_generation.gd")
+const Generation = preload("res://scripts/terrain/world_generation.gd")
 var checks := 0
 var failures := 0
 

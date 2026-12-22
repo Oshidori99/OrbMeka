@@ -3,12 +3,12 @@ extends SceneTree
 # estompées au loin, terrain et petits objets sans ombre projetée, collisions de toutes les tiges des noisetiers, retour au
 # point de départ construit tout de suite, fabrication et inventaire préparés d'avance, fond de la fabrication, plantes
 # avec mipmaps, chargement à 80 ms par image.
-const Settings = preload("res://scripts/user_settings.gd")
-const Catalog = preload("res://scripts/world_catalog.gd")
-const ReturnOrb = preload("res://scripts/return_orb.gd")
-const CraftingUI = preload("res://scripts/crafting_ui.gd")
-const TreeParts = preload("res://scripts/tree_parts.gd")
-const Trees = preload("res://scripts/trees.gd")
+const Settings = preload("res://scripts/menus/user_settings.gd")
+const Catalog = preload("res://scripts/world/world_catalog.gd")
+const ReturnOrb = preload("res://scripts/items/return_orb.gd")
+const CraftingUI = preload("res://scripts/items/crafting_ui.gd")
+const TreeParts = preload("res://scripts/nature/tree_parts.gd")
+const Trees = preload("res://scripts/nature/trees.gd")
 var checks := 0
 var failures := 0
 
@@ -112,7 +112,7 @@ func _run() -> void:
 		mipmaps = mipmaps and FileAccess.get_file_as_string("res://assets/plants/%s.png.import" % name).contains("mipmaps/generate=true")
 	check(mipmaps, "plant images have mipmaps")
 	# Résolution 3D : sans effet sous 100 % sur le Web (dans le code ; le test tourne sur PC).
-	check(FileAccess.get_file_as_string("res://scripts/app_base.gd").contains("scaling_3d_scale = 1.0 if OS.has_feature(\"web\")"), "Web: 3D resolution always 100 %")
+	check(FileAccess.get_file_as_string("res://scripts/menus/app_base.gd").contains("scaling_3d_scale = 1.0 if OS.has_feature(\"web\")"), "Web: 3D resolution always 100 %")
 	app.return_to_worlds()
 	for path in [fixture, fixture + ".worlds"]:
 		if FileAccess.file_exists(path):

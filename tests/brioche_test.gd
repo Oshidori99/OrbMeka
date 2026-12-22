@@ -9,15 +9,15 @@ extends SceneTree
 #   il s'éloigne. Humeur du jour. Il va manger à sa touffe. Créatif : celui du monde ne se pose ni ne se retire ; dans un
 #   monde sans lui, un seul posé (le reposer le déplace). Sauvegarde : sa confiance reprise.
 # - Partout : objet du Créatif, case du carnet, sons (miaou, grognements, ronron en boucle).
-const Generation = preload("res://scripts/world_generation.gd")
-const SmoothTerrain = preload("res://scripts/smooth_terrain.gd")
-const Species = preload("res://scripts/animal_species.gd")
-const Animals = preload("res://scripts/animals.gd")
-const AnimalView = preload("res://scripts/animal_view.gd")
-const Store = preload("res://scripts/world_store.gd")
-const Inventory = preload("res://scripts/inventory.gd")
-const Carnet = preload("res://scripts/carnet.gd")
-const GameSounds = preload("res://scripts/game_sounds.gd")
+const Generation = preload("res://scripts/terrain/world_generation.gd")
+const SmoothTerrain = preload("res://scripts/terrain/smooth_terrain.gd")
+const Species = preload("res://scripts/animals/animal_species.gd")
+const Animals = preload("res://scripts/animals/animals.gd")
+const AnimalView = preload("res://scripts/animals/animal_view.gd")
+const Store = preload("res://scripts/world/world_store.gd")
+const Inventory = preload("res://scripts/items/inventory.gd")
+const Carnet = preload("res://scripts/items/carnet.gd")
+const GameSounds = preload("res://scripts/sounds/game_sounds.gd")
 const WorldScene = preload("res://scenes/world.tscn")
 const FOLDER := "res://.godot/brioche-test-monde"
 # Graine du test des plantes : des forêts de feuillus et une trentaine de touffes de Ronronnelle.
@@ -164,7 +164,7 @@ func _run() -> void:
 	check(Array(info.get("gold", [])).has("Couronne") and float(info.get("follow_speed", 1.0)) >= 2.0 and float(info.flee) <= 1.6, "golden crown worn; twice as fast when following, flees as before")
 	# 0.0.9.35 (#388) : refait : fourrure en coques (vers 80 000 triangles en tout), une matière coupée net, de près seulement ;
 	# au loin deux modèles simples ; le même modèle pour le personnage jouable.
-	const AnimalFur = preload("res://scripts/animal_fur.gd")
+	const AnimalFur = preload("res://scripts/animals/animal_fur.gd")
 	var triangles := {}
 	for part: MeshInstance3D in probe.find_children("*", "MeshInstance3D", true, false):
 		triangles[str(part.name)] = part.mesh.surface_get_array_index_len(0) / 3
@@ -178,10 +178,10 @@ func _run() -> void:
 	var far_probe: Node = (load(str(info.far_model)) as PackedScene).instantiate()
 	check(far_probe.find_children("*", "MeshInstance3D", true, false).all(func(part) -> bool: return part.mesh.surface_get_array_index_len(0) / 3 < 5000), "far away: two light still models, crown included")
 	far_probe.free()
-	const CharacterModel = preload("res://scripts/character_model.gd")
+	const CharacterModel = preload("res://scripts/player/character_model.gd")
 	var played: Node3D = CharacterModel.build("brioche", "")
 	root.add_child(played)
-	var rig: RefCounted = load("res://scripts/character_rig.gd").new()
+	var rig: RefCounted = load("res://scripts/player/character_rig.gd").new()
 	var moves: Array = []
 	if rig.setup(played):
 		for step: Array in [[0.0, false], [1.0, false], [4.5, false], [0.0, true]]:

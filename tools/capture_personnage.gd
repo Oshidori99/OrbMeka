@@ -4,7 +4,7 @@ const Essais = preload("res://tools/essais.gd")
 # 0.0.8.54 (lot C1, #224, #225, #230) : le personnage vu de dos et de face (squelette, character_rig.gd) : un outil en
 # main, un geste (frapper), la marche. Fenêtre hors écran, sans clavier ni souris (jamais capturée) :
 #   & '<Godot console>' --path . --position 20000,20000 --resolution 960x540 --script res://tools/capture_personnage.gd -- <dossier> [objet] [personnage]
-const Inventory = preload("res://scripts/inventory.gd")
+const Inventory = preload("res://scripts/items/inventory.gd")
 
 var w: Node3D
 
@@ -55,7 +55,7 @@ func _run() -> void:
 	w.inventory.select(0)
 	w.inventory.changed.emit()
 	await frames(5)
-	print("SQUELETTE ", w.player.character, " ", w.player.body_shadow, " ", w.player.shadow_rig != null, " ", load("res://scripts/character_rig.gd").find_skeleton(w.player.body_shadow) if is_instance_valid(w.player.body_shadow) else null)
+	print("SQUELETTE ", w.player.character, " ", w.player.body_shadow, " ", w.player.shadow_rig != null, " ", load("res://scripts/player/character_rig.gd").find_skeleton(w.player.body_shadow) if is_instance_valid(w.player.body_shadow) else null)
 	w.player.set_view("back")
 	w.player.view_camera.position = Vector3(0.0, -0.4, 1.7)
 	await walk(0.3, 0.0)

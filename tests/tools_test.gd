@@ -3,11 +3,11 @@ extends SceneTree
 # jusqu'à 80 cm (0.0.8.47 ; avant 1 m) ; pioche en pierre : la pierre 4 fois plus vite (avec des éclats), la terre 2 fois ; selon la qualité.
 # Usure : 50 à 300 coups selon la fabrication ; à 0, l'outil casse (tête et manche au sol) ; barre verte → rouge ;
 # détails : « Usure : N coups restants sur M ».
-const Settings = preload("res://scripts/user_settings.gd")
-const Catalog = preload("res://scripts/world_catalog.gd")
-const Inventory = preload("res://scripts/inventory.gd")
-const Rules = preload("res://scripts/crafting_rules.gd")
-const InventoryUI = preload("res://scripts/inventory_ui.gd")
+const Settings = preload("res://scripts/menus/user_settings.gd")
+const Catalog = preload("res://scripts/world/world_catalog.gd")
+const Inventory = preload("res://scripts/items/inventory.gd")
+const Rules = preload("res://scripts/items/crafting_rules.gd")
+const InventoryUI = preload("res://scripts/items/inventory_ui.gd")
 var checks := 0
 var failures := 0
 

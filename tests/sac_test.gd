@@ -3,12 +3,12 @@ extends SceneTree
 # les mailles, 1 cordelette ou 1 liane pour la bretelle, 6 à 10 rangées) ; le sac va sur l'épaule : cases 7 à 10 de la
 # barre ; un deuxième sac : 4 cases dans l'inventaire ; charge de 3,45 à 5 kg (0.0.8.24 ; avant 2,5 à 3,5 kg) et 10 L ; terre, sable et fibres passent
 # entre les mailles ; un sac s'enlève vide ; sauvegarde ; à la mort, tout tombe ; fiche de fabrication ; Carnet de route.
-const Settings = preload("res://scripts/user_settings.gd")
-const Catalog = preload("res://scripts/world_catalog.gd")
-const Inventory = preload("res://scripts/inventory.gd")
-const Rules = preload("res://scripts/crafting_rules.gd")
-const Carnet = preload("res://scripts/carnet.gd")
-const Controls = preload("res://scripts/controls.gd")
+const Settings = preload("res://scripts/menus/user_settings.gd")
+const Catalog = preload("res://scripts/world/world_catalog.gd")
+const Inventory = preload("res://scripts/items/inventory.gd")
+const Rules = preload("res://scripts/items/crafting_rules.gd")
+const Carnet = preload("res://scripts/items/carnet.gd")
+const Controls = preload("res://scripts/menus/controls.gd")
 var checks := 0
 var failures := 0
 

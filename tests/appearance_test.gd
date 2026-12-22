@@ -1,8 +1,8 @@
 extends SceneTree
 # 0.0.3.4 : synthèse des textes (− / Par défaut / +) et thème (sombre / par défaut / clair).
 # 0.0.3.5 : profondeur des menus (oui / non).
-const Settings = preload("res://scripts/user_settings.gd")
-const UiTheme = preload("res://scripts/ui_theme.gd")
+const Settings = preload("res://scripts/menus/user_settings.gd")
+const UiTheme = preload("res://scripts/menus/ui_theme.gd")
 var checks := 0
 var failures := 0
 
@@ -35,7 +35,7 @@ func _run() -> void:
 	check(Settings.SPECS.text_px.unit == "px" and Settings.SPECS.text_px.default == 13 and Settings.SPECS.text_px.min <= 18 * 0.4 + 0.5, "text size in px, 13 by default, minimum about 40 %")
 	var app: Control = load("res://scenes/main.tscn").instantiate()
 	app.settings = settings
-	app.catalog = load("res://scripts/world_catalog.gd").new(fixture + ".worlds")
+	app.catalog = load("res://scripts/world/world_catalog.gd").new(fixture + ".worlds")
 	var item: Dictionary = app.catalog.create_world("Apparence", "5")
 	root.add_child(app)
 	current_scene = app

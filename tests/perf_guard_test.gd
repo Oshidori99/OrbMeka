@@ -4,7 +4,7 @@ extends SceneTree
 # (terrain, arbres, lointain) reste dans son budget par image, aucune tâche ne bloque une image, et le monde suit
 # (colonnes proches construites). Image bloquée : plus de 100 ms (le premier modèle d'arbre lu du disque prend parfois 70 ms).
 # Sur l'Action GitHub (machine partagée, tests en parallèle), les temps sont seulement affichés.
-const Generation = preload("res://scripts/world_generation.gd")
+const Generation = preload("res://scripts/terrain/world_generation.gd")
 var checks := 0
 var failures := 0
 

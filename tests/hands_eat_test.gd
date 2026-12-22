@@ -3,11 +3,11 @@ extends SceneTree
 # deux mains ; 5 noisettes par main, 10 à deux mains ; poches : 15 noisettes au plus par poche. Manger : noisette 0,5 s,
 # pomme 1 s ; en restant appuyé, on mange le suivant ; « Manger » au bout de la ligne du clic droit (B + T) : il mange
 # seulement, ne pose jamais. Barre en jeu : plus de nom sous les cases ; le nom s'affiche au-dessus quand on prend en main.
-const Settings = preload("res://scripts/user_settings.gd")
-const Catalog = preload("res://scripts/world_catalog.gd")
-const Inventory = preload("res://scripts/inventory.gd")
-const Health = preload("res://scripts/health.gd")
-const ActionMenu = preload("res://scripts/action_menu.gd")
+const Settings = preload("res://scripts/menus/user_settings.gd")
+const Catalog = preload("res://scripts/world/world_catalog.gd")
+const Inventory = preload("res://scripts/items/inventory.gd")
+const Health = preload("res://scripts/player/health.gd")
+const ActionMenu = preload("res://scripts/items/action_menu.gd")
 var checks := 0
 var failures := 0
 
@@ -135,7 +135,7 @@ func _run() -> void:
 	check(not world.aiming_surface() and world.hold_use() == "manger", "aiming at the sky: right click eats")
 	world.player.camera.rotation.x = pitch
 	check(Inventory.POCKETS_LIMIT == 1000.0 and Inventory.PEBBLE_WEIGHTS == [125.0, 300.0, 625.0, 1000.0, 1750.0, 2750.0, 5000.0], "0.0.8.7: pockets 1 kg, pebbles 2.5 times heavier")
-	var StoneHeads = load("res://scripts/stone_heads.gd")
+	var StoneHeads = load("res://scripts/items/stone_heads.gd")
 	check(is_equal_approx(StoneHeads.scale_for("hache", 4) * 1.3, 0.18) and is_equal_approx(StoneHeads.scale_for("pioche", 5) * 1.8, 0.26), "#245: axe heads 15 to 22 cm, pickaxe heads 18 to 26 cm long")
 	# Correction 0.0.8.3 : on mange aussi en Aplanir et en Lisser.
 	world.inventory.put("bar", 1, shelled(3))

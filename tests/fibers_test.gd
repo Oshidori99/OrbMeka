@@ -2,13 +2,13 @@ extends SceneTree
 # 0.0.8.4 (#213, #228, demandes de l'utilisateur) : R maintenu 1 s sur une ortie, du lin ou des herbes longues : 1 à 3
 # fibres (même graine : même nombre), la plante reste coupée (tige basse, objets.json) ; sur un tilleul à liane : une
 # liane, qui disparaît du tronc. Bois : âge et souplesse propres à chaque arbre (noisetier souple, pin raide).
-const Settings = preload("res://scripts/user_settings.gd")
-const Catalog = preload("res://scripts/world_catalog.gd")
-const Inventory = preload("res://scripts/inventory.gd")
-const Fibers = preload("res://scripts/fibers.gd")
-const Plants = preload("res://scripts/plants.gd")
-const Trees = preload("res://scripts/trees.gd")
-const ItemIcons = preload("res://scripts/item_icons.gd")
+const Settings = preload("res://scripts/menus/user_settings.gd")
+const Catalog = preload("res://scripts/world/world_catalog.gd")
+const Inventory = preload("res://scripts/items/inventory.gd")
+const Fibers = preload("res://scripts/items/fibers.gd")
+const Plants = preload("res://scripts/nature/plants.gd")
+const Trees = preload("res://scripts/nature/trees.gd")
+const ItemIcons = preload("res://scripts/items/item_icons.gd")
 var checks := 0
 var failures := 0
 

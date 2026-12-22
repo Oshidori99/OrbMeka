@@ -1,8 +1,8 @@
 extends SceneTree
 # 0.0.4.17 : mentions de licence obligatoires (Godot, licence MIT, et ses composants) et sons CC0 :
 # Paramètres → Licences (dernier onglet), polices de secours pour le Web, et docs/LICENCES.txt, copié à côté du jeu dans les zips et sur itch.io.
-const Licences = preload("res://scripts/licences.gd")
-const UiTheme = preload("res://scripts/ui_theme.gd")
+const Licences = preload("res://scripts/menus/licences.gd")
+const UiTheme = preload("res://scripts/menus/ui_theme.gd")
 var checks := 0
 var failures := 0
 
@@ -25,7 +25,11 @@ func _run() -> void:
 	# 0.0.8.69 : les sons du jeu (pas, terrain, coups) : chaque fichier de assets/sounds/effets/ a sa source dans CREDITS.txt.
 	var credits := FileAccess.get_file_as_string("res://assets/sounds/CREDITS.txt")
 	var uncredited := []
-	for file in DirAccess.get_files_at("res://assets/sounds/effets/"):
+	var sound_files := []
+	for folder in DirAccess.get_directories_at("res://assets/sounds/effets/"):
+		sound_files.append_array(Array(DirAccess.get_files_at("res://assets/sounds/effets/" + folder)))
+	check(sound_files.size() > 200, "game sounds found in their folders (%d files)" % sound_files.size())
+	for file: String in sound_files:
 		# Un clip : <nom>_<n>.ogg (son nom suivi de « _ » dans les crédits) ; une boucle : <nom>.ogg (son nom entier).
 		var sound_name := file.get_basename()
 		if sound_name.rsplit("_", true, 1)[-1].is_valid_int():
@@ -41,7 +45,7 @@ func _run() -> void:
 	check(music_missing.is_empty() and summary.contains("Meadow Thoughts") and summary.contains("Cleyton Kauffman") and credits.contains("opengameart.org/content/lonely-echoes"), "music credited, all CC0 (%s)" % str(music_missing))
 	check(not credits.to_lower().contains("by-nc") and not credits.to_lower().contains("by-sa") and not credits.to_lower().contains("noncommercial"), "no NC or SA sound")
 	check(summary.contains("FreeType") and summary.count("\n· ") >= 20, "Godot components listed")
-	# Le fichier livré avec le jeu doit suivre le texte du jeu : sinon, le refaire (voir scripts/licences.gd).
+	# Le fichier livré avec le jeu doit suivre le texte du jeu : sinon, le refaire (voir scripts/menus/licences.gd).
 	var file_text := FileAccess.get_file_as_string("res://docs/LICENCES.txt")
 	check(file_text == Licences.full_text(), "docs/LICENCES.txt up to date with this Godot version")
 	check(file_text.contains("=== TEXTES DES LICENCES ===") and file_text.contains("--- Expat ---") and file_text.contains("--- FTL ---"), "full license texts included")
@@ -50,8 +54,8 @@ func _run() -> void:
 	check(build.contains("LICENCES.txt") and dev.contains("cp docs/LICENCES.txt out/web/"), "LICENCES.txt put next to the game in zips and on itch.io")
 	var fixture := "res://.godot/licences-%d.json" % Time.get_ticks_usec()
 	var app: Control = load("res://scenes/main.tscn").instantiate()
-	app.settings = load("res://scripts/user_settings.gd").new(fixture)
-	app.catalog = load("res://scripts/world_catalog.gd").new(fixture + ".worlds")
+	app.settings = load("res://scripts/menus/user_settings.gd").new(fixture)
+	app.catalog = load("res://scripts/world/world_catalog.gd").new(fixture + ".worlds")
 	root.add_child(app)
 	current_scene = app
 	await process_frame

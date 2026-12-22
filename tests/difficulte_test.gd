@@ -8,13 +8,13 @@ extends SceneTree
 # - Céleste : comme Paix ; un coup sur un céleste devient une caresse (pas de tape comptée) ; les célestes acceptent
 #   toujours (ni fuite, ni refus) ; cadeau de Brioche toujours possible (toutes les 12 heures réelles).
 # - Créatif : aucun dégât, quelle que soit la difficulté.
-const Generation = preload("res://scripts/world_generation.gd")
-const Species = preload("res://scripts/animal_species.gd")
-const Animals = preload("res://scripts/animals.gd")
-const Catalog = preload("res://scripts/world_catalog.gd")
-const Store = preload("res://scripts/world_store.gd")
-const Inventory = preload("res://scripts/inventory.gd")
-const Health = preload("res://scripts/health.gd")
+const Generation = preload("res://scripts/terrain/world_generation.gd")
+const Species = preload("res://scripts/animals/animal_species.gd")
+const Animals = preload("res://scripts/animals/animals.gd")
+const Catalog = preload("res://scripts/world/world_catalog.gd")
+const Store = preload("res://scripts/world/world_store.gd")
+const Inventory = preload("res://scripts/items/inventory.gd")
+const Health = preload("res://scripts/player/health.gd")
 const WorldScene = preload("res://scenes/world.tscn")
 const FOLDER := "res://.godot/difficulte-test-monde"
 const CATALOG_PATH := "res://.godot/difficulte-test-mondes.json"
@@ -75,7 +75,7 @@ func _run() -> void:
 	check(catalog.set_time_option(made.id, "difficulty", "difficile") and Catalog.new(CATALOG_PATH).find_world(made.id).difficulty == "difficile" and JSON.parse_string(FileAccess.get_file_as_string(base_path)).get("difficulte") == "difficile" and not catalog.set_time_option(made.id, "difficulty", "extreme"), "it is saved with the world")
 	# Création du monde et Paramètres → Monde.
 	var app: Control = load("res://scenes/main.tscn").instantiate()
-	app.settings = load("res://scripts/user_settings.gd").new("res://.godot/difficulte-test-reglages.json")
+	app.settings = load("res://scripts/menus/user_settings.gd").new("res://.godot/difficulte-test-reglages.json")
 	app.catalog = catalog
 	root.add_child(app)
 	await process_frame

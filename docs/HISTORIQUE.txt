@@ -3,6 +3,8 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Animaux » (0.0.9) ===
 
+0.0.9.43 — Dossiers rangés : scripts en neuf sous-dossiers, sons en dix, le guide allégé (les anciennes séries à part) ; rien ne change dans le jeu
+
 0.0.9.42 — Code du monde découpé : world.gd (12 976 lignes) devient huit fichiers par thème dans scripts/world/ (base, terrain, rochers, arbres, objets, animaux, survie, partie) ; rien ne change dans le jeu : mêmes mondes, mêmes sauvegardes, même vitesse
 
 0.0.9.41 — Ombres au loin : plus de taches noires et floues dans le feuillage des arbres (surtout en marchant) ; les coins et le pied des objets restent assombris de près

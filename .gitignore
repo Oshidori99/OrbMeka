@@ -20,6 +20,9 @@ docs/mesures/images/
 # Réglages locaux de Claude Code
 .claude/
 
+# Cache de Python (scripts Blender et outils)
+__pycache__/
+
 # Fichiers Blender : rangés hors du dépôt, dans ..\Archives OrbMeka\Blender (09.11.2026)
 *.blend
 *.blend1
