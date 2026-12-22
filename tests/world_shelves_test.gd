@@ -46,6 +46,26 @@ func _run() -> void:
 	check(shelves.auto_secure() == 1 and shelves.list_of(old.id) == "versions" and shelves.list_of(fresh.id) == "default", "old worlds go to secured versions, current ones stay")
 	check(shelves.move_world(old.id, "default") and old.id in shelves.exceptions, "bringing an old world back makes it an exception")
 	check(shelves.auto_secure() == 0 and shelves.list_of(old.id) == "default", "an exception is never moved again")
+	# 0.0.9.44 (#396) : anciens animaux, espèce absente, espèce inconnue.
+	var AnimalSpecies = Shelves.AnimalSpecies
+	var now: Dictionary = AnimalSpecies.current_versions()
+	check(not Shelves.is_old(fresh) and Shelves.old_animals(fresh).is_empty(), "a new world has current animals")
+	var absent := fresh.duplicate(true)
+	absent.animals.erase("sphere")
+	absent.animals["licorne"] = 1
+	check(not Shelves.is_old(absent), "a missing or unknown species does not make a world old")
+	absent.erase("animals")
+	check(not Shelves.is_old(absent), "a world never opened since the animals is not old because of them")
+	var wild: Dictionary = catalog.create_world("Faune", "5")
+	var index: int = catalog.worlds.find_custom(func(item): return item.id == wild.id)
+	catalog.worlds[index].animals["sphere"] = int(now.sphere) - 1
+	catalog._save_worlds()
+	wild = catalog.find_world(wild.id)
+	check(Shelves.is_old(wild) and Shelves.old_animals(wild) == ["sphere"] and Shelves.old_text(wild).contains("sphère") and not Shelves.old_text(wild).contains("Terrain"), "one older species makes a world old, and the message names it")
+	check(Shelves.old_text(old).contains("Terrain") and not Shelves.old_text(old).contains("Animaux"), "an old terrain is named as such")
+	check(shelves.auto_secure() == 1 and shelves.list_of(wild.id) == "versions" and shelves.catalogs.versions.find_world(wild.id).animals.sphere == int(now.sphere) - 1, "it goes to secured versions, unchanged")
+	check(shelves.move_world(wild.id, "default") and shelves.auto_secure() == 0 and shelves.list_of(wild.id) == "default", "brought back, it stays")
+	check(shelves.move_world(wild.id, "versions") and shelves.catalogs.versions.delete_world(wild.id), "old animals fixture removed")
 	# Sous-dossiers : un seul niveau, seulement vides à la suppression.
 	check(shelves.create_folder("default", "Essais") and not shelves.create_folder("default", "essais") and not shelves.create_folder("default", " "), "subfolders need a new, non-empty name")
 	check(shelves.put_in_folder(fresh.id, "Essais") and shelves.folder_of(fresh.id) == "Essais" and shelves.worlds_in("default", "").size() == 1, "a world goes into a subfolder")
@@ -71,6 +91,11 @@ func _run() -> void:
 	app.refresh_world_list()
 	check(app.list_tabs_row.visible and app.list_tabs.size() == 3 and app.list_tabs.default.button_pressed and app.new_folder_button.visible, "the option shows three list tabs and the + for subfolders")
 	check(app.world_list.get_item_text(0).begins_with("📁 Essais (1)") and app.world_list.get_item_text(1) == "Ancien", "subfolders come first, their worlds stay inside")
+	app.settings.values.hide_old_worlds = "on"
+	app.refresh_world_list()
+	check(app.world_list.item_count == 2 and app.world_list.get_item_text(1) == "Ancien", "an old world brought back stays visible even when old worlds are hidden")
+	app.settings.values.hide_old_worlds = "off"
+	app.refresh_world_list()
 	app.world_list.select(0)
 	app._update_world_actions()
 	app.open_selected_world()

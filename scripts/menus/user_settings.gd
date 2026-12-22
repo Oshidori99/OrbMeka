@@ -264,7 +264,7 @@ const CHOICES := {
 	# 0.0.3.22 : ton de peau des humains, même fichier ; absent (ancien fichier) : ton d'avant du personnage.
 	"skin": {"label": "Couleur de peau", "options": {"light": "Peau claire", "brown": "Peau brune", "dark": "Peau foncée"}, "default": "light"},
 	# 0.0.6 : liste des mondes : cacher les anciennes générations, listes sécurisées (world_shelves.gd), rangement automatique.
-	"hide_old_worlds": {"label": "Cacher les mondes d'anciennes générations", "options": {"on": "Oui", "off": "Non"}, "default": "off"},
+	"hide_old_worlds": {"label": "Cacher les anciens mondes", "options": {"on": "Oui", "off": "Non"}, "default": "off"},
 	"world_shelves": {"label": "Dossiers sécurisés", "options": {"on": "Oui", "off": "Non"}, "default": "on"},
 	"auto_secure_old": {"label": "Ranger les anciens mondes dans « Versions sécurisées »", "options": {"on": "Oui", "off": "Non"}, "default": "off"},
 	# 0.0.8.1 (#205, demande de l'utilisateur) : objets à la mort, choix proposé pour les nouveaux mondes (chaque monde garde
