@@ -1,32 +1,111 @@
 extends RefCounted
-# 0.0.9.29 (#377, choix de l'utilisateur, 20 et 21.12) : le détecteur d'animaux, un orbe ambre de l'onglet Animaux du
-# Créatif (aussi en Survie s'il est dans l'inventaire). Tenu en main : une boussole en haut de l'écran pointe vers
-# l'animal le plus proche, avec l'image de son espèce (nom au survol) et sa distance en mètres. Clic droit : l'espèce
-# suivante, de la plus proche à la plus lointaine (ex. renards à 10 m, puis rats démons à 20 m, puis piranhas à 200 m),
-# autant de fois qu'on veut, puis on revient à la plus proche.
-# Léger : la recherche se fait REFRESH fois par seconde (pas à chaque image) ; seule la flèche tourne à chaque image.
+# 0.0.9.29 (#377), refait en 0.0.9.40 (#391, choix de l'utilisateur, 22.12) : les boussoles des animaux, « bois et ambre »
+# (boîtier de bois ficelé, verre ambre, cercle et aiguille en laiton ; modèle et images faits dans Blender :
+# sources_blender/boussole/generer_boussole.py). Onglet Animaux du Créatif (une seule case, les autres dans son « + ») ;
+# aussi en Survie si l'une est dans l'inventaire. À l'écran : scripts/animal_compass.gd.
+# - La boussole des animaux (ID, l'ancien détecteur : les mondes gardent le leur) : une patte au centre ; elle montre
+#   toutes les espèces en même temps, une aiguille chacune (la plus proche de chaque espèce). Tab : « tous » (la patte), puis
+#   chaque espèce, pris en compte aussitôt : les autres restent visibles, celle qu'on a choisie passe devant quand deux
+#   aiguilles sont au même endroit (choix de l'utilisateur). Clic droit : la liste reste ouverte (molette ou Tab, comme B + T).
+# - Une boussole par espèce (PREFIX + espèce) : elle ne pointe que vers cette espèce, son image au centre.
+# Léger : la recherche se fait REFRESH fois par seconde (pas à chaque image) ; seule l'aiguille tourne à chaque image. Un
+# seul modèle 3D pour les huit : seule l'image du centre change.
 # Animaux connus du monde entier : les membres des familles déjà simulées (leur vraie place), sinon le centre du
-# territoire de la famille (tiré de la graine). Dessin propre à OrbMeka (une boule et son anneau, comme l'orbe de retour).
+# territoire de la famille (tiré de la graine).
+const AnimalSpecies = preload("res://scripts/animal_species.gd")
 const ID := "detecteur_animaux"
+const PREFIX := "boussole_"
 const COLOR := Color("#f2a93b")
 const REFRESH := 0.25
+const MODEL := "res://assets/items/boussole_animaux.glb"
+const PAW := "res://assets/ui/animaux/patte.png"
 
-static var _mesh: ArrayMesh
+# --- L'objet ---
 
-# Même forme que l'orbe de retour (boule cerclée d'un anneau doré), en ambre.
-static func mesh() -> ArrayMesh:
-	if _mesh != null:
-		return _mesh
-	var base: ArrayMesh = load("res://scripts/return_orb.gd").mesh()
-	_mesh = base.duplicate()
-	var ball: StandardMaterial3D = base.surface_get_material(0).duplicate()
-	ball.albedo_color = COLOR
-	ball.emission = COLOR
-	_mesh.surface_set_material(0, ball)
-	return _mesh
+# L'espèce d'une boussole (« boussole_renard » : « renard ») ; "" : tout autre objet, et la boussole de tous les animaux.
+static func species_of(value: Dictionary) -> String:
+	var id := str(value.get("objet", ""))
+	return id.trim_prefix(PREFIX) if id.begins_with(PREFIX) else ""
 
 static func is_detector(value: Dictionary) -> bool:
-	return value.get("objet", "") == ID
+	return value.get("objet", "") == ID or not species_of(value).is_empty()
+
+# Les huit boussoles, celle de tous les animaux d'abord.
+static func ids() -> Array:
+	return [ID] + AnimalSpecies.names().map(func(species: String) -> String: return PREFIX + species)
+
+# L'image au centre : la patte ("") ou le portrait de l'espèce.
+static func centre(species: String) -> Texture2D:
+	var path := PAW if species.is_empty() else str(AnimalSpecies.SPECIES.get(species, {}).get("portrait", ""))
+	return load(path) if not path.is_empty() and ResourceLoader.exists(path) else null
+
+# --- Le modèle 3D (vraie taille : 9 cm, base à y = 0, l'aiguille vers l'avant) ---
+
+static var _meshes := {}
+static var _materials := {}
+
+# part : « Complet » (au sol), « Boitier », « Aiguille » et « Pointe » (en main : elles tournent). Chaque espèce a sa copie,
+# lue du fichier (jamais relue dans la carte graphique), faite la première fois qu'on la voit.
+static func mesh(species: String = "", part: String = "Complet") -> Mesh:
+	var key := part + "/" + (species if part in ["Complet", "Boitier"] else "")
+	if _meshes.has(key):
+		return _meshes[key]
+	var found: Mesh = null
+	if ResourceLoader.exists(MODEL):
+		var scene := ResourceLoader.load(MODEL, "PackedScene", ResourceLoader.CACHE_MODE_IGNORE) as PackedScene
+		if scene != null:
+			var root := scene.instantiate()
+			for node in root.find_children(part, "MeshInstance3D", true, false):
+				found = (node as MeshInstance3D).mesh
+			root.free()
+	if found == null:
+		var plain := CylinderMesh.new()
+		plain.top_radius = 0.045
+		plain.bottom_radius = 0.045
+		plain.height = 0.018
+		found = plain
+	for surface in range(found.get_surface_count()):
+		var original := found.surface_get_material(surface)
+		found.surface_set_material(surface, _material(original.resource_name if original != null else "Bois", species))
+	_meshes[key] = found
+	return found
+
+# Les matières du modèle (mêmes noms que dans Blender) ; seule « Centre » dépend de l'espèce.
+static func _material(kind: String, species: String) -> StandardMaterial3D:
+	var key := kind + ("/" + species if kind == "Centre" else "")
+	if _materials.has(key):
+		return _materials[key]
+	var made := StandardMaterial3D.new()
+	made.resource_name = kind
+	match kind:
+		"Ambre":
+			# Un verre poli, qui garde un peu de lumière (on le retrouve dans l'herbe et la nuit).
+			made.albedo_color = Color("#ea9526")
+			made.roughness = 0.12
+			made.metallic_specular = 0.7
+			made.clearcoat_enabled = true
+			made.emission_enabled = true
+			made.emission = COLOR
+			made.emission_energy_multiplier = 0.18
+		"Laiton":
+			made.vertex_color_use_as_albedo = true
+			made.metallic = 0.55
+			made.roughness = 0.32
+		"Centre":
+			made.albedo_texture = centre(species)
+			made.roughness = 0.6
+			made.metallic_specular = 0.2
+			made.emission_enabled = true
+			made.emission_texture = made.albedo_texture
+			made.emission_energy_multiplier = 0.25
+			made.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		_:
+			made.vertex_color_use_as_albedo = true
+			made.roughness = 0.82
+	_materials[key] = made
+	return made
+
+# --- La recherche ---
 
 # Espèces présentes, de la plus proche à la plus lointaine : [[distance, espèce, place (Vector3)]].
 static func ranking(manager: Object, from: Vector3) -> Array:
@@ -49,86 +128,26 @@ static func ranking(manager: Object, from: Vector3) -> Array:
 	result.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0] if a[0] != b[0] else str(a[1]) < str(b[1]))
 	return result
 
-# Après « current » dans le classement : l'espèce suivante (la plus proche après la fin du classement).
-static func next_species(ranked: Array, current: String) -> String:
-	if ranked.is_empty():
-		return ""
-	var index := -1
-	for position in range(ranked.size()):
-		if str(ranked[position][1]) == current:
-			index = position
-	return str(ranked[(index + 1) % ranked.size()][1])
+# La liste de la boussole des animaux, toujours dans le même ordre : "" (la patte : tous), puis les espèces.
+static func choices() -> Array:
+	return [""] + AnimalSpecies.names()
 
-# Ce que montre la boussole : l'espèce choisie, sinon la plus proche ([] : aucun animal).
-static func shown(ranked: Array, chosen: String) -> Array:
+# Le choix d'après (step 1) ou d'avant (-1) ; les espèces absentes de ce monde sont passées.
+static func next_choice(ranked: Array, current: String, step: int = 1) -> String:
+	var present := ranked.map(func(entry: Array) -> String: return str(entry[1]))
+	var list := choices()
+	var index := maxi(list.find(current), 0)
+	for tries in range(list.size()):
+		index = wrapi(index + step, 0, list.size())
+		if str(list[index]).is_empty() or present.has(list[index]):
+			return str(list[index])
+	return ""
+
+# Ce dont la boussole donne la distance : l'espèce voulue, sinon ("" : tous) la plus proche ; [] : il n'y en a pas.
+static func shown(ranked: Array, wanted: String) -> Array:
+	if wanted.is_empty():
+		return ranked[0] if not ranked.is_empty() else []
 	for entry: Array in ranked:
-		if str(entry[1]) == chosen:
+		if str(entry[1]) == wanted:
 			return entry
-	return ranked[0] if not ranked.is_empty() else []
-
-# La boussole : image de l'espèce (nom au survol), flèche qui tourne avec le regard, distance dessous.
-class Compass extends PanelContainer:
-	var portrait := TextureRect.new()
-	var arrow := Arrow.new()
-	var distance := Label.new()
-
-	func _init() -> void:
-		name = "DetecteurAnimaux"
-		mouse_filter = Control.MOUSE_FILTER_PASS
-		var style := StyleBoxFlat.new()
-		style.bg_color = Color(0.06, 0.05, 0.1, 0.72)
-		style.border_color = COLOR
-		style.set_border_width_all(2)
-		style.set_corner_radius_all(14)
-		style.set_content_margin_all(6)
-		add_theme_stylebox_override("panel", style)
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 6)
-		add_child(row)
-		portrait.custom_minimum_size = Vector2(52, 52)
-		portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		portrait.mouse_filter = Control.MOUSE_FILTER_STOP
-		row.add_child(portrait)
-		var column := VBoxContainer.new()
-		column.add_theme_constant_override("separation", 0)
-		row.add_child(column)
-		arrow.custom_minimum_size = Vector2(52, 34)
-		column.add_child(arrow)
-		distance.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		distance.add_theme_font_size_override("font_size", 15)
-		distance.add_theme_color_override("font_color", Color(1, 0.94, 0.8))
-		column.add_child(distance)
-
-	# angle : direction de l'animal par rapport au regard (0 : devant, positif : à droite).
-	func show_entry(entry: Array, angle: float) -> void:
-		if entry.is_empty():
-			portrait.texture = null
-			portrait.tooltip_text = ""
-			distance.text = "—"
-			arrow.visible = false
-			return
-		var info: Dictionary = load("res://scripts/animal_species.gd").SPECIES.get(str(entry[1]), {})
-		var path := str(info.get("portrait", ""))
-		portrait.texture = load(path) if not path.is_empty() and ResourceLoader.exists(path) else null
-		portrait.tooltip_text = "%s (clic droit : un autre animal)" % str(info.get("name", ""))
-		distance.text = "%d m" % roundi(float(entry[0]))
-		arrow.visible = true
-		arrow.turn(angle)
-
-class Arrow extends Control:
-	var angle := 0.0
-
-	func turn(value: float) -> void:
-		if not is_equal_approx(value, angle):
-			angle = value
-			queue_redraw()
-
-	func _draw() -> void:
-		var middle := size * 0.5
-		var reach := minf(size.x, size.y) * 0.46
-		draw_arc(middle, reach, 0.0, TAU, 28, Color(COLOR, 0.45), 1.5, true)
-		var tip := middle + Vector2.UP.rotated(angle) * reach
-		var back := middle - Vector2.UP.rotated(angle) * reach * 0.45
-		var side := Vector2.RIGHT.rotated(angle) * reach * 0.38
-		draw_colored_polygon(PackedVector2Array([tip, middle + side * 0.9 - Vector2.UP.rotated(angle) * reach * 0.15, back, middle - side * 0.9 - Vector2.UP.rotated(angle) * reach * 0.15]), COLOR)
+	return []

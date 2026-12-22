@@ -1,6 +1,23 @@
-# OrbMeka™ — prototype 0.0.9.39
+# OrbMeka™ — prototype 0.0.9.40
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
+
+## 0.0.9.40 — Boussoles des animaux
+Publiée. #391 (boussoles des animaux, aspect « bois et ambre », cercle et aiguille en laiton : choix de l'utilisateur, 22.12).
+- **La boussole des animaux** remplace le détecteur (les mondes gardent le leur, il change seulement d'aspect et de nom). En main,
+  elle s'affiche en haut de l'écran et montre **tous les animaux en même temps** (demande de l'utilisateur) : une aiguille par
+  espèce, vers le plus proche de chacune, sa petite image au bout ; les aiguilles tournent aussi dans la main.
+- **Tab : tous (la patte), ou un animal**, pris en compte aussitôt : son image au centre, sa distance dessous. Les autres restent
+  visibles ; si deux aiguilles sont au même endroit, celui qu'on a choisi passe devant (tous : le plus proche devant).
+  La liste en images se montre 2,5 s, avec les distances ; en gris : absent de ce monde. **Clic droit** : elle reste ouverte,
+  molette ou Tab, un clic la ferme. Touche modifiable dans Contrôles ; le choix est gardé avec le monde.
+- **Une boussole pour chaque animal** (sept), qui ne montre que lui. Créatif, onglet Animaux : une seule case ; son « + » met
+  les sept boussoles à la place des œufs.
+- Partout : images, détails, carnet, en main, au sol, à ramasser. Un seul modèle 3D pour les huit (3 000 triangles, fait dans
+  Blender : sources_blender/boussole/), seule l'image du centre change. En Survie : plus tard, en laiton (0.1.5).
+- Tests réussis : detecteur_animaux (41), inventaire, carnet, contrôles, mains, animaux, menus.
+- À tester : Créatif, onglet Animaux, la boussole au bout ; tourner sur soi ; Tab plusieurs fois ; clic droit puis molette ;
+  le « + ».
 
 ## 0.0.9.39 — Arriver chez Nekoshi
 Publiée. #394 (l'œuf de Nekoshi nous déposait trop près), signalé par l'utilisateur le 22.12.

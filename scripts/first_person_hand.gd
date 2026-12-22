@@ -101,9 +101,38 @@ func set_skin(skin_id: String) -> void:
 			(node as MeshInstance3D).material_override = skin_material
 			(node as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
+# 0.0.9.40 (#391) : la boussole en main : penchée vers les yeux (radians), sa place par rapport à la paume (vue de la
+# caméra, m) et ses aiguilles (0 devant, positif à droite, comme à l'écran) : la grande pour l'espèce choisie, une petite
+# pointe pour chacune des autres (main "" : tous, seulement des petites).
+const COMPASS_TILT := 0.75
+const COMPASS_AT := Vector3(0.0, 0.012, 0.0)
+var needle: MeshInstance3D
+var needle_points: Array = []
+
+func turn_needles(angles: Dictionary, main: String) -> void:
+	if not is_instance_valid(needle):
+		return
+	needle.visible = angles.has(main)
+	if needle.visible:
+		needle.rotation.y = -float(angles[main])
+	var others: Array = angles.keys().filter(func(kind: String) -> bool: return kind != main)
+	while needle_points.size() < others.size():
+		var point := MeshInstance3D.new()
+		point.name = "Pointe"
+		point.mesh = AnimalDetector.mesh("", "Pointe")
+		point.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		needle.get_parent().add_child(point)
+		needle_points.append(point)
+	for index in range(needle_points.size()):
+		needle_points[index].visible = index < others.size()
+		if index < others.size():
+			needle_points[index].rotation.y = -float(angles[others[index]])
+
 # L'objet en main (case choisie de la barre) ; {} : main vide.
 func show_item(value: Dictionary) -> void:
 	var grip := Vector3.ZERO
+	needle = null
+	needle_points = []
 	_tool = false
 	for child in held.get_children():
 		child.queue_free()
@@ -220,10 +249,23 @@ func show_item(value: Dictionary) -> void:
 				made.position.y = toy.TOY * 0.8
 			# 0.0.8.2 (#231) : orbe de retour, posée dans la paume.
 			"orbe":
-				made.mesh = AnimalDetector.mesh() if id == AnimalDetector.ID else ReturnOrb.mesh()
+				made.mesh = ReturnOrb.mesh()
 				size = minf(ReturnOrb.SIZE, _max_item())
 				made.scale = Vector3.ONE * size
 				made.position.y = size * 0.5
+			# 0.0.9.40 (#391) : une boussole des animaux : le cadran penché vers les yeux, l'aiguille à part (elle tourne vers
+			# l'animal, turn_needles).
+			"boussole":
+				var species := AnimalDetector.species_of(value)
+				made.mesh = AnimalDetector.mesh(species, "Boitier")
+				var turn_c := _rest_basis.inverse() * Basis(Vector3.RIGHT, COMPASS_TILT)
+				made.basis = turn_c
+				grip = _rest_basis.inverse() * COMPASS_AT
+				needle = MeshInstance3D.new()
+				needle.name = "Aiguille"
+				needle.mesh = AnimalDetector.mesh(species, "Aiguille")
+				needle.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				made.add_child(needle)
 			# 0.0.7.8 : bâton ou tronc en travers de la paume (raccourci pour ne pas cacher le jeu).
 			# 0.0.8.83 (demande de l'utilisateur : les premières armes) : l'épieu tenu pointe devant (vers le milieu de l'écran,
 			# un peu vers le haut), la main au premier tiers ; le gourdin dressé comme un outil, la main sur la poignée. Leur
@@ -445,6 +487,8 @@ static func _hold_pose_for(spec: Dictionary) -> Array:
 	match spec.get("forme", ""):
 		"caillou", "eclat", "fruit", "tete", "orbe", "viande":
 			return ["prise", 0.55]
+		"boussole":
+			return ["prise", 0.4]
 		"fibre", "ficelle", "plante":
 			return ["pince", 0.7]
 		"liane", "gazon", "feuilles", "feu":

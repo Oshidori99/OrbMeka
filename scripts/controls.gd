@@ -65,6 +65,8 @@ const ACTIONS := {
 	"detector": {"label": "Détecteur d'objets", "default": {"key": KEY_O, "second": {"key": KEY_D}}, "by_letter": true, "fixed": []},
 	# 0.0.9.19 (#354, demande de l'utilisateur) : O + A (« Animal ») : la fiche de l'animal visé (sa confiance et pourquoi).
 	"animal_card": {"label": "Fiche de l'animal visé", "default": {"key": KEY_O, "second": {"key": KEY_A}}, "by_letter": true, "fixed": []},
+	# 0.0.9.40 (#391, demande de l'utilisateur) : Tab, la boussole des animaux en main : tous, ou l'animal suivant de la liste.
+	"compass_next": {"label": "Boussole : animal suivant", "default": {"key": KEY_TAB}, "fixed": []},
 	# 0.0.8.16 (#208, demande de l'utilisateur) : O + C : ouvrir ou fermer le Carnet de route.
 	"notebook": {"label": "Carnet de route", "default": {"key": KEY_O, "second": {"key": KEY_C}}, "by_letter": true, "fixed": []},
 	# 0.0.8.28 (#154, demande de l'utilisateur) : O + M (« Map ») : ouvrir ou fermer la grande carte.
@@ -559,7 +561,7 @@ const GROUPS := {
 	"Mouvements": ["move_forward", "move_back", "move_left", "move_right", "jump", "crouch", "sprint", "fly", "crouch_lower", "crouch_higher"],
 	"Blocs": ["break_block", "place_block", "brush_next", "size_up", "size_down"],
 	# 0.0.7.2 : nouvelle partie : l'inventaire et le choix de la case de la barre d'objets.
-	"Inventaire": ["inventory", "crafting", "detector", "animal_card", "notebook", "map", "waypoint", "open_bag", "block_previous", "block_next", "pick_up", "choose_destination", "choose_bar_container", "pick_aimed", "gather", "throw", "delete_item", "show_details"],
+	"Inventaire": ["inventory", "crafting", "detector", "animal_card", "compass_next", "notebook", "map", "waypoint", "open_bag", "block_previous", "block_next", "pick_up", "choose_destination", "choose_bar_container", "pick_aimed", "gather", "throw", "delete_item", "show_details"],
 	"Vitesses": ["speed_up", "speed_down", "walk_up", "walk_down", "run_up", "run_down", "break_up", "break_down", "place_up", "place_down"],
 	"Vitesses — réinitialiser": ["move_reset", "walk_reset", "run_reset", "break_reset", "place_reset", "speed_reset_all"],
 	"Raccourcis": ["worlds_menu", "world_info_page", "change_view", "go_home"],

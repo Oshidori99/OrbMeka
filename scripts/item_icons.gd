@@ -60,7 +60,8 @@ static func texture(id: String) -> Texture2D:
 			"orbe":
 				image = _orb(spec.couleur)
 			# 0.0.9.10 (#329) : la pelote de fibres : son image faite dans Blender (menu_images.gd), sinon une boule de fibres.
-			"pelote", "balle":
+			# 0.0.9.40 (#391) : les boussoles des animaux aussi.
+			"pelote", "balle", "boussole":
 				var ball := MenuImages.texture(id)
 				if ball != null:
 					_cache[id] = ball

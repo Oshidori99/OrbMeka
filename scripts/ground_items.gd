@@ -331,6 +331,9 @@ static func size_of(value: Dictionary) -> float:
 		# 0.0.9.10 (#329) : pelote de fibres : son modèle est déjà à sa taille (pelote.gd).
 		"pelote", "balle":
 			return 1.0
+		# 0.0.9.40 (#391) : une boussole : son modèle est à sa taille (9 cm) ; au sol, 11 cm comme l'orbe, pour la voir dans l'herbe.
+		"boussole":
+			return 1.25
 		# 0.0.8.15 (#239) : plante : son modèle (Plants.SIZES m) mis à PLANT_SIZE de haut ; motte : modèle à sa taille.
 		"plante":
 			return PLANT_SIZE / Plants.SIZES[Plants.kind_of(Inventory.ITEMS.get(value.get("objet", ""), {}).get("plante", 0))]
@@ -358,6 +361,9 @@ static func lift(value: Dictionary) -> float:
 		return 0.012
 	if _kind(value) in ["plante", "sac", "feuilles", "feu", "pelote"]:
 		return 0.0
+	# 0.0.9.40 (#391) : une boussole : à plat, un peu au-dessus du sol (l'herbe rase ne la cache pas).
+	if _kind(value) == "boussole":
+		return 0.012
 	# 0.0.9.34 (#380) : la balle de fibres : posée sur le sol, un peu enfoncée dans l'herbe.
 	if _kind(value) == "balle":
 		return load("res://scripts/pelote.gd").TOY * 0.95
@@ -442,7 +448,9 @@ func _mesh(value: Dictionary) -> Mesh:
 	if _kind(value) == "feu":
 		return Fire.campfire_mesh(Fire.is_lit(value))
 	if _kind(value) == "orbe":
-		return AnimalDetector.mesh() if AnimalDetector.is_detector(value) else ReturnOrb.mesh()
+		return ReturnOrb.mesh()
+	if _kind(value) == "boussole":
+		return AnimalDetector.mesh(AnimalDetector.species_of(value))
 	if _kind(value) == "pelote":
 		return load("res://scripts/pelote.gd").ground_mesh()
 	if _kind(value) == "balle":
@@ -605,7 +613,7 @@ func _plain_material(value: Dictionary) -> Material:
 	if _kind(value) == "tete":
 		return StoneHeads.material(int(value.get("pierre", 1)))
 	# 0.0.8.2 : orbe de retour : les matières de son modèle (boule lumineuse, anneau doré).
-	if _kind(value) == "orbe":
+	if _kind(value) in ["orbe", "boussole"]:
 		return null
 	if _kind(value) in ["pelote", "balle"]:
 		return load("res://scripts/pelote.gd").material()
@@ -764,6 +772,11 @@ func _add_body(index: int) -> void:
 		shape.shape = toy
 		shape.position = Vector3(0.05, 0.05, 0.08)
 		body.rotation.y = float(entry.item.get("rotation", 0.0))
+	elif _kind(entry.item) == "boussole":
+		# 0.0.9.40 (#391) : une boussole : à plat, un peu plus large qu'elle (facile à viser).
+		var disc := BoxShape3D.new()
+		disc.size = Vector3(0.14, 0.06, 0.14)
+		shape.shape = disc
 	elif _kind(entry.item) == "balle":
 		# 0.0.9.34 (#380) : la balle : un peu plus large qu'elle (facile à viser).
 		var round := SphereShape3D.new()
