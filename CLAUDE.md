@@ -69,6 +69,10 @@ Suivi du travail : GitHub Project https://github.com/users/Oshidori99/projects/1
 
 ## Structure
 - scenes/ : main.tscn (menus), world.tscn (partie). scripts/ : code. tests/ : tests sans fenêtre.
+- **La partie est en huit fichiers** (0.0.9.42, #392) : scripts/world/ : world_base → world_terrain → world_rocks → world_trees →
+  world_items → world_animals → world_survival → world.gd (chacun s'appuie sur le précédent ; thèmes : docs/ORGANISATION.txt).
+  Lire seulement la partie utile. Une fonction appelée par une partie d'avant a un « relais » à la fin de world_base.gd
+  (mêmes arguments, même type rendu), une constante ou une variable partagée va dans world_base.gd (tests/monde_parties_test.gd).
 - Garder les .gd.uid avec leurs scripts. Ne pas toucher à .godot/ (cache). L'ancien dossier « Archives OrbMeka » est devenu « ..\Blender » (11.12).
   Plus de nouvelle archive par série : chaque tag et sa Release gardent la version (code source et exports). Les fichiers Blender (.blend, hors du dépôt, dans « ..\Blender » : personnages, arbres_detail, plantes et animaux) sont sauvegardés par
   l'utilisateur lui-même.
@@ -176,9 +180,9 @@ L'utilisateur peut lancer Claude Code dans le cloud depuis son téléphone, sur 
   `.\tools\mesurer.ps1` (`-Carte 1` = Radeon 610M, le « PC bon marché » ; résultats dans docs/mesures/ ; il note les
   images gelées et les shaders préparés, « gel_N ») et tableau docs/idees/optimisation.md (idées restantes et non
   retenues comprises ; S9 en 0.1.5).
-- **0.0.9 — Animaux** : 0.0.9.41 publiée (22.12 : taches noires dans les arbres au loin, #393 ; 0.0.9.40 : boussoles des animaux, #391 ; 0.0.9.39 : œuf de Nekoshi : arrivée à 12 m, Ronronnelle vue à 7 m, #394 ; 0.0.9.38 : Créatif, clic droit = un seul objet, aussi pour les sortes du « + » ; 0.0.9.37 : écureuils au trou, #371 ; 0.0.9.36 : vrais gestes avec les animaux, #364 ; 0.0.9.35 : Nekoshi tout refait, #388 ; 0.0.9.34 : balle de fibres, #380 ; cadeau de Nekoshi toutes les 12 h réelles ; 0.0.9.33 : sphères, 6 points par choc mais plus rares ; 0.0.9.32 : sphères de 1,5 m, #383 ; 0.0.9.31 : ↑ ↓ font bouger les barres d'Attributs, #384 ; 0.0.9.30 : gros bois à mains nues
+- **0.0.9 — Animaux** : 0.0.9.42 publiée (22.12 : world.gd découpé en huit fichiers, #392 première moitié ; 0.0.9.41 : taches noires dans les arbres au loin, #393 ; 0.0.9.40 : boussoles des animaux, #391 ; 0.0.9.39 : œuf de Nekoshi : arrivée à 12 m, Ronronnelle vue à 7 m, #394 ; 0.0.9.38 : Créatif, clic droit = un seul objet, aussi pour les sortes du « + » ; 0.0.9.37 : écureuils au trou, #371 ; 0.0.9.36 : vrais gestes avec les animaux, #364 ; 0.0.9.35 : Nekoshi tout refait, #388 ; 0.0.9.34 : balle de fibres, #380 ; cadeau de Nekoshi toutes les 12 h réelles ; 0.0.9.33 : sphères, 6 points par choc mais plus rares ; 0.0.9.32 : sphères de 1,5 m, #383 ; 0.0.9.31 : ↑ ↓ font bouger les barres d'Attributs, #384 ; 0.0.9.30 : gros bois à mains nues
   #390). **Restent** (plan validé le 21.12, Opus ; effort élevé fini) :
-  **effort extra**, dans l'ordre (22.12) : #392 (découper world.gd, ranger sons et scripts : attend son « vas-y »). Prochaine version avec [tests] : 0.0.9.42. Plus tard : #366 (barre « Amour » et petits), #368 (vraie couronne en or :
+  **effort extra**, dans l'ordre (22.12) : #392 : ranger sons, scripts et doc (0.0.9.43, avec [tests] ; world.gd découpé en 0.0.9.42). Attend son « vas-y » : #395 (la nuit, écureuil et pic hors de leur nid). Plus tard : #366 (barre « Amour » et petits), #368 (vraie couronne en or :
   **rappeler à l'utilisateur de régler Opus max** ; mère de Nekoshi « Mère Neko-chan », déesse, qui se passe la couronne
   avec lui ; pas de 0.0.9.22 pour elle, choix de l'utilisateur le 13.12 : plus tard), #336
   (détecteur gratuit les premiers jours), #359 (terrain). Milestone 0.1.4 au-delà de 12 issues (14) : à couper.

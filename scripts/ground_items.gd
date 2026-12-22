@@ -195,7 +195,7 @@ func rest_again(index: int, ground_y: float) -> bool:
 	if index < 0 or index >= entries.size() or index >= bodies.size():
 		return false
 	var entry: Dictionary = entries[index]
-	# 0.0.8.84 : un épieu planté dans un tronc tient au tronc, pas au sol (world.gd _step_stuck_spears).
+	# 0.0.8.84 : un épieu planté dans un tronc tient au tronc, pas au sol (world_survival.gd _step_stuck_spears).
 	if int(entry.item.get("plantee", 0)) == 2:
 		return false
 	var height := ground_y + lift(entry.item)
@@ -990,7 +990,7 @@ func from_array(data: Variant) -> void:
 const Fire = preload("res://scripts/fire.gd")
 var _glows: Array = []
 # 0.0.8.51 (lot Ombres) : nombre de feux et torches posés (les plus proches) dont la lumière fait des ombres (réglage
-# Ombres de Vidéo, world.gd set_shadows) ; revu chaque seconde (le joueur bouge : les plus proches changent).
+# Ombres de Vidéo, world_base.gd set_shadows) ; revu chaque seconde (le joueur bouge : les plus proches changent).
 var shadow_lights := 0
 
 func set_shadow_lights(count: int) -> void:

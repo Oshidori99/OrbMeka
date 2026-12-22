@@ -116,4 +116,6 @@ func _run() -> void:
 	for path in [Launcher.played_path(), Launcher.folder("0.0.2.6").path_join("OrbMeka.exe"), Launcher.folder("0.0.2.6").path_join("OrbMeka_console.exe"), Launcher.folder("0.0.2.6"), fixture, fixture + ".worlds"]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	print("RESULT: %d launcher checks, %d failures" % [checks, failures])
+	# 0.0.9.42 : le monde se lit encore en arrière-plan (app_base.gd) : attendre la fin, sinon la fermeture la coupe (erreurs).
+	load("res://scripts/app_base.gd").world_scene()
 	quit(0 if failures == 0 else 1)

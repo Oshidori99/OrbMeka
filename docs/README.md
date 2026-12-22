@@ -1,6 +1,19 @@
-# OrbMeka™ — prototype 0.0.9.41
+# OrbMeka™ — prototype 0.0.9.42
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
+
+## 0.0.9.42 — Le code du monde découpé
+Publiée. #392, première moitié. **Rien ne change dans le jeu** : mêmes mondes, mêmes sauvegardes, même génération.
+- `scripts/world.gd` (12 976 lignes, 613 fonctions) devient huit fichiers par thème dans `scripts/world/` : base et lumière,
+  terrain et eau, rochers et décor, arbres et bois, objets, animaux, survie (vie, feu, armes, sons), partie (écran, viser,
+  sauvegarde). Chacun s'appuie sur le précédent, comme les menus (app.gd) ; détail dans ORGANISATION.txt.
+- Vérifié par un outil : les 1 314 morceaux de l'ancien fichier (fonctions, constantes, variables) et tous les commentaires y
+  sont, mot pour mot ; seuls s'ajoutent 62 « relais » (une partie d'avant qui appelle une partie d'après).
+- Vitesse mesurée avant et après (trajet et jeu, PC et réglages Web) : les mêmes (60 images par seconde aux
+  deux passages sur la RTX 4070 ; ouverture en réglages Web : 0,99 s de travail avant, 1,01 s après, en moyenne de trois).
+- Tests : les 144 tests ; un nouveau (monde_parties) surveille les relais ; trois tests des menus ne se ferment plus pendant
+  que le monde se lit en arrière-plan ; le test des animaux ne rate plus par hasard (un écureuil saisi en plein saut).
+- À tester : jouer normalement quelques minutes (creuser, couper un arbre, ramasser, animaux, feu, sauvegarder et rouvrir).
 
 ## 0.0.9.41 — Ombres au loin
 Publiée. #393 (taches noires et floues dans le feuillage, surtout en marchant, avec les ombres « Loin » et « Très loin »).
@@ -3547,7 +3560,7 @@ ou génération infinie dans cette version.
 ## Organisation
 - scenes/main.tscn / scripts/app.gd : accueil, navigation, liste, création, retour de partie.
 - scripts/world_catalog.gd : liste des mondes (worlds.json) ; scripts/world_store.gd : dossier de chaque monde.
-- scenes/world.tscn / scripts/world.gd : scène de jeu, blocs, base, ciel, aide et interactions.
+- scenes/world.tscn / scripts/world/ : scène de jeu, en huit parties (détail : ORGANISATION.txt).
 - scripts/terrain_generator.gd : profils et cellules déterministes, séparés de l'affichage.
 - scripts/player.gd : caméra, déplacements, collisions et commandes.
 - scripts/action_timing.gd : délais de casse/pose et tolérances de saut.

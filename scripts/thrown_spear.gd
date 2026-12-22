@@ -1,5 +1,5 @@
 extends Node3D
-# 0.0.8.84 (demande de l'utilisateur) : l'épieu lancé (world.gd throw_spear) : il vole tout droit sous la gravité, la
+# 0.0.8.84 (demande de l'utilisateur) : l'épieu lancé (world_survival.gd throw_spear) : il vole tout droit sous la gravité, la
 # pointe dans le sens de sa course ; à chaque image physique, un rayon de sa pointe à sa place suivante trouve ce qu'il
 # touche (les plantes ne l'arrêtent pas). Arrivé (ou perdu au bout de MAX_SECONDS) : le signal « landed », le monde le
 # plante ou le pose (spear_landed). Un seul objet dessiné, rien d'autre : léger sur PC et sur le Web.

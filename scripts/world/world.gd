@@ -1,0 +1,2069 @@
+extends "res://scripts/world/world_survival.gd"
+# Le monde, partie 8 sur 8 (la première, world_base.gd, les présente) :
+# partie : ouverture, écran de jeu, viser et poser, zones et blocs, sauvegarde, une image de jeu (_process).
+
+func _ready() -> void:
+	# 0.0.6 : taille du monde selon sa version de génération.
+	Trees.detail_end = tree_detail_end
+	base_size = Vector3(base_side(_half_zones()), 1, base_side(_half_zones()))
+	build_limit = base_side(_half_zones()) / 2 - 3
+	base_zones_low = Vector2i(-_half_zones(), -_half_zones())
+	base_zones_high = Vector2i(_half_zones() - 1, _half_zones() - 1)
+	_read_creation_date()
+	_setup_inputs()
+	_setup_environment()
+	# 0.0.5.1 : une seule matière pour tous les blocs, couleur portée par les sommets de chaque section.
+	TerrainMaterials.density = grass_density
+	TerrainMaterials.simple = simple_ground
+	TerrainMaterials.grass_range = grass_distance
+	block_material = TerrainMaterials.surface()
+	block_box = BoxShape3D.new()
+	_create_ground()
+	# 0.0.6.18 (#175) : modèles d'arbres lus d'avance (en arrière-plan sur PC) pendant que le terrain se prépare.
+	if relief and int(generation_options.get("version", 0)) >= 21:
+		Trees.read_ahead(Trees.FORMS if int(generation_options.get("version", 0)) >= 29 else 1)
+	var saved_player := _read_saved_player()
+	var start_at := Vector3.ZERO
+	if not saved_player.is_empty():
+		start_at = Vector3(float(saved_player.position[0]), 0.0, float(saved_player.position[2]))
+	_create_terrain(start_at)
+	_load_objects()
+	_create_ground_items()
+	_create_blocks()
+	_migrate_step1()
+	# Ouverture : zones autour du point d'arrivée chargées tout de suite (ensuite, étalées sur les images).
+	var arrival := Vector3i(0, 0, 0)
+	if not saved_player.is_empty():
+		arrival = Vector3i(floori(saved_player.position[0]), floori(saved_player.position[1]), floori(saved_player.position[2]))
+	update_zones(arrival, true)
+	player = PlayerScript.new()
+	player.name = "Player"
+	player.position = spawn_position()
+	add_child(player)
+	_apply_saved_player(saved_player)
+	# 0.0.8 (#171) : vie relue (ancien monde : pleine), dégâts de chute.
+	health.load_value(saved_player.get("vie"))
+	player.landed.connect(_on_landed)
+	# 0.0.8.69 : les sons du jeu : pas (au rythme des jambes), saut, atterrissage, terrain, coups.
+	sounds = GameSounds.new()
+	add_child(sounds)
+	player.stepped.connect(_on_step)
+	player.jump_started.connect(_on_jump)
+	# 0.0.8.76 : manger (chaque bouchée), prendre ou ranger dans une poche ou le sac.
+	player.gesture_impact.connect(_on_hand_impact)
+	saved_at = player.position
+	# 0.0.7.2 : inventaire relu (ancien monde : vide, sans erreur), dans le mode de jeu du monde.
+	inventory.mode = game_mode
+	Inventory.current_mode = game_mode
+	inventory.from_dict(saved_player.get("inventaire"))
+	# 0.0.8.16 (#208) : Carnet de route relu (ancien monde : rien de coché, message du début à montrer).
+	notebook.from_array(saved_player.get("carnet", []))
+	notebook_seen = bool(saved_player.get("carnet_vu", false))
+	# 0.0.8.35 : un monde déjà commencé compte comme ouvert (le rappel n'est que pour les nouveaux mondes).
+	notebook_opened = bool(saved_player.get("carnet_ouvert", not saved_player.is_empty()))
+	if is_instance_valid(notebook_reminder):
+		notebook_reminder.visible = not notebook_opened
+	# 0.0.9.9 (#335) : le détecteur d'objets (allumé ou non) et la dernière fabrication choisie.
+	var detector: Variant = saved_player.get("detecteur", {})
+	if detector is Dictionary:
+		var saved_action := str(detector.get("action", ""))
+		detector_action = saved_action if ObjectDetector.ROLES.has(saved_action) else ""
+		detector_head = str(detector.get("tete", "hache"))
+		detector_role = str(detector.get("role", ""))
+		if not ObjectDetector.roles(detector_action).has(detector_role):
+			detector_role = ""
+		detector_on = bool(detector.get("allume", false)) and not detector_action.is_empty()
+		# 0.0.9.40 (#391) : l'animal choisi sur la boussole des animaux ("" : tous).
+		var followed := str(detector.get("boussole", ""))
+		detector_species = followed if AnimalDetector.choices().has(followed) else ""
+	brioche_load(saved_player.get("brioche", {}))
+	# 0.0.8.27 (#160) : l'heure relue (ancien monde ou nouveau : 6 h 30 depuis 0.0.9.6.3, 8 h avant).
+	# 0.0.9.6.3 : un nouveau monde a un premier jour plus long (DayNight.first_day_sun) ; les mondes déjà commencés non.
+	long_first_day = bool(saved_player.get("premier_jour_long", saved_player.is_empty()))
+	var saved_time: Variant = saved_player.get("heure", DayNight.START)
+	day_time = DayNight.day_wrap(float(saved_time)) if saved_time is float or saved_time is int else DayNight.START
+	# 0.0.8.43 : jours passés (la lune).
+	var saved_days: Variant = saved_player.get("jour", 0)
+	day_count = maxi(int(saved_days), 0) if saved_days is float or saved_days is int else 0
+	# 0.0.8.85 : l'heure normale d'un jour figé (ancien monde : celle de l'horloge).
+	var saved_normal: Variant = saved_player.get("heure_normale", day_time)
+	normal_time = DayNight.day_wrap(float(saved_normal)) if saved_normal is float or saved_normal is int else day_time
+	var saved_normal_day: Variant = saved_player.get("jour_normal", day_count)
+	normal_day = maxi(int(saved_normal_day), 0) if saved_normal_day is float or saved_normal_day is int else day_count
+	_was_frozen = bool(saved_player.get("jour_fige", false))
+	apply_day_light()
+	apply_day_sky()
+	# 0.0.8.28 (#154) : la carte (world_map.gd) ; les carrés déjà explorés, relus (redessinés peu à peu).
+	world_map = WorldMap.new()
+	world_map.setup(terrain, _half_zones() * 8.0)
+	world_map.cut_trees = cut_trees
+	world_map.from_array(saved_player.get("carte", []))
+	# 0.0.8.35 (#252) : les points de repère.
+	world_map.waypoints_from_array(saved_player.get("reperes", []))
+	inventory.changed.connect(_on_notebook_inventory)
+	# 0.0.8.41 : le contenu des sacs posés pleins est enregistré avec les objets du monde.
+	inventory.changed.connect(func(): if not Inventory.stored_bags.is_empty(): objects_dirty = true)
+	inventory.changed.connect(apply_held)
+	inventory.changed.connect(func(): inventory_unsaved = true)
+	_create_selection()
+	_create_hud()
+	# 0.0.8.2 (#231) : orbes de retour du début (Survie, une fois par monde ; ouvert en Créatif : jamais).
+	start_orbs_given = saved_player.get("orbes_depart", false) == true or game_mode != Inventory.SURVIVAL
+	give_start_orbs()
+	# 0.0.8.57 (2,5 kg par case de main, 5 kg à deux) : dans une partie d'avant, ce qui ne tient plus dans les mains est
+	# posé aux pieds du joueur (rien n'est perdu).
+	var spilled := inventory.hands_overflow()
+	for value in spilled:
+		_drop_units(value, 0)
+	if not spilled.is_empty():
+		inventory_unsaved = true
+		_notify("Mains : 2,5 kg par case, 5 kg à deux. Ce qui était trop lourd est posé à vos pieds.")
+		notice_time = 6.0
+	apply_held()
+	# 0.0.9.2 (#324) : les animaux du monde (familles tirées de la graine, relues de animaux.bin).
+	# 0.0.9.3 : les rencontres d'animaux du joueur (joueur.json « animaux »), relues avec les animaux.
+	_saved_meetings = saved_player.get("animaux", {})
+	_create_animals()
+	_warm_shaders()
+	# 0.0.7.26 : branches mortes et rejets des colonnes déjà construites (les objets au sol n'existaient pas encore).
+	_refresh_sticks()
+
+
+# 0.0.7.20 : shaders compilés pendant l'ouverture (surtout sur le Web, qui les compile au premier affichage : à-coup en
+# découvrant de l'eau, un rocher ou un arbre d'une autre espèce) : une copie minuscule de chaque sorte de modèle
+# (terrain, herbe, eau, rivière, lointain, rochers, plantes, arbres de chaque espèce, faces coupées), collée devant la
+# caméra pendant WARM_FRAMES images, puis retirée. Invisible (plus petite qu'un pixel).
+const WARM_FRAMES := 3
+var warm_node: Node3D
+
+func _warm_shaders() -> void:
+	# Seulement en rendu Compatibility (Web, vieux PC) : sur PC (Forward+), Godot prépare déjà les shaders d'avance
+	# (mesuré : ici, une image de 0,7 s de plus à l'ouverture, sans rien gagner ensuite).
+	if not is_compat() or not is_instance_valid(player) or player.camera == null:
+		return
+	warm_node = Node3D.new()
+	warm_node.name = "Prechauffage"
+	warm_node.position = Vector3(0.0, 0.0, -0.5)
+	warm_node.scale = Vector3.ONE * 0.0005
+	player.camera.add_child(warm_node)
+	_warm_collect()
+	# Ce qui n'est pas encore autour : arbres de chaque espèce (de près et de loin), faces coupées, eau, rivière.
+	if relief and int(generation_options.get("version", 0)) >= 21:
+		for kind in range(Trees.FILES.size()):
+			for far in [false, true]:
+				var tree := MeshInstance3D.new()
+				tree.mesh = Trees.mesh(kind, 1, far)
+				warm_pending.append(tree)
+	var plane := QuadMesh.new()
+	for material: Material in [Trees.cut_material(), _water_or_new(), _river_or_new(), FarTerrain.material()]:
+		var flat := MeshInstance3D.new()
+		flat.mesh = plane
+		flat.material_override = material
+		warm_pending.append(flat)
+	# 0.0.8.11 (rapport Web : gels de 4,5 à 5 s à la première ouverture) : les objets de la série 0.0.8, en main (modèle
+	# seul) et au sol (en série) : orbe, fibres, liane, ficelle, têtes, outils ficelés, et une matière simple (mains).
+	var simple := StandardMaterial3D.new()
+	simple.roughness = 0.7
+	var ball := SphereMesh.new()
+	ball.material = simple
+	for mesh: Mesh in [ball, ReturnOrb.mesh(), Fibers.bundle_mesh(), Fibers.coil_mesh(), Fibers.cord_mesh(), StoneHeads.mesh("hache", 1.0), ToolModels.mesh({"objet": "hache_pierre", "lien": 3, "tours": 4}), ToolModels.mesh({"objet": "pioche_pierre", "lien": 0, "tours": 4})]:
+		var held := MeshInstance3D.new()
+		held.mesh = mesh
+		warm_pending.append(held)
+		var series := MultiMesh.new()
+		series.transform_format = MultiMesh.TRANSFORM_3D
+		series.use_colors = true
+		series.mesh = mesh
+		series.instance_count = 1
+		var lying := MultiMeshInstance3D.new()
+		lying.multimesh = series
+		warm_pending.append(lying)
+	# 0.0.9.2 : les modèles des animaux (animé et en série) : aucun n'est encore là à l'ouverture.
+	if animals != null and animals.view != null:
+		warm_pending.append_array(animals.view.warm_copies())
+	# Lueur des orbes posées (Survie : une près du départ) : chaque matière éclairée par une petite lumière se dessine une
+	# fois de plus, avec son propre shader (rendu Compatibility).
+	if survival() or not ground_orb_lights().is_empty():
+		var glow := OmniLight3D.new()
+		glow.name = "LumierePrechauffage"
+		glow.omni_range = 0.3
+		glow.layers = WARM_LAYER
+		glow.position = Vector3(0.0, 0.0, -0.4)
+		player.camera.add_child(glow)
+		warm_light = glow
+	warm_left = WARM_FRAMES
+	# 0.0.8.11 (rapport Web : 10 à 15 s pour ouvrir un monde) : derrière l'écran de chargement, la caméra ne dessine que les
+	# copies (WARM_LAYER) : plus de monde dessiné pour rien à chaque image (le rendu prenait une bonne part de l'image sur
+	# une petite carte graphique), et chaque shader se prépare à son tour au lieu de tous d'un coup à la première image.
+	# Le reste (terrain, herbe, plantes, rochers, objets construits entre-temps) : second passage quand la vue est construite.
+	if behind_loading:
+		warm_waiting_late = true
+		loading_cull = true
+		player.camera.cull_mask = WARM_LAYER
+		if sun_light != null:
+			sun_light.layers |= WARM_LAYER
+
+# Couche des copies du préchauffage (seule dessinée derrière l'écran de chargement, rendu Compatibility).
+const WARM_LAYER := 1 << 19
+var warm_seen := {}
+var warm_waiting_late := false
+var loading_cull := false
+var warm_light: OmniLight3D
+
+func ground_orb_lights() -> Array:
+	return ground._orb_lights if is_instance_valid(ground) else []
+
+# Une copie de chaque sorte de modèle du monde pas encore vue (le joueur et ses mains : même cachés).
+func _warm_collect() -> void:
+	var own: Array = player.find_children("*", "GeometryInstance3D", true, false) if is_instance_valid(player) else []
+	for node in find_children("*", "GeometryInstance3D", true, false):
+		if is_instance_valid(warm_node) and warm_node.is_ancestor_of(node):
+			continue
+		var key := _warm_key(node, own.has(node))
+		if key.is_empty() or warm_seen.has(key):
+			continue
+		warm_seen[key] = true
+		var copy: GeometryInstance3D = null
+		if node is MultiMeshInstance3D and node.multimesh != null and node.multimesh.mesh != null:
+			var series := MultiMesh.new()
+			series.transform_format = node.multimesh.transform_format
+			series.use_colors = node.multimesh.use_colors
+			series.use_custom_data = node.multimesh.use_custom_data
+			series.mesh = node.multimesh.mesh
+			series.instance_count = 1
+			copy = MultiMeshInstance3D.new()
+			copy.multimesh = series
+		elif node is MeshInstance3D and node.mesh != null:
+			copy = MeshInstance3D.new()
+			copy.mesh = node.mesh
+			for surface in range(node.get_surface_override_material_count()):
+				copy.set_surface_override_material(surface, node.get_surface_override_material(surface))
+		if copy == null:
+			continue
+		copy.material_override = node.material_override
+		copy.cast_shadow = node.cast_shadow
+		warm_pending.append(copy)
+
+# Sorte de modèle : format de ses sommets et matières (une copie suffit pour chaque sorte).
+func _warm_key(node: GeometryInstance3D, even_hidden := false) -> String:
+	var mesh: Mesh = null
+	if node is MultiMeshInstance3D and node.multimesh != null:
+		mesh = node.multimesh.mesh
+	elif node is MeshInstance3D:
+		mesh = node.mesh
+	if mesh == null or not (even_hidden or node.is_visible_in_tree()):
+		return ""
+	var parts := [node.get_class(), node.material_override.get_instance_id() if node.material_override != null else 0]
+	for surface in range(mesh.get_surface_count()):
+		var material: Material = node.get_surface_override_material(surface) if node is MeshInstance3D and surface < node.get_surface_override_material_count() else null
+		if material == null:
+			material = mesh.surface_get_material(surface)
+		var format: int = mesh.surface_get_format(surface) if mesh is ArrayMesh else 0
+		parts.append([format, material.get_instance_id() if material != null else 0])
+	return str(parts)
+
+func _end_warm() -> void:
+	# Monde montré : la caméra dessine de nouveau tout.
+	if loading_cull and not behind_loading:
+		loading_cull = false
+		if is_instance_valid(player) and player.camera != null:
+			player.camera.cull_mask = ALL_LAYERS
+		if sun_light != null:
+			sun_light.layers &= ~WARM_LAYER
+		_restore_warm_shadows()
+	# 0.0.7.24 : quelques copies par image (WARM_PER_FRAME) : la compilation des shaders étalée (mesures Web : 11 et 8 s
+	# figées d'un coup à la première ouverture).
+	if not warm_pending.is_empty():
+		if not is_instance_valid(warm_node):
+			warm_pending.clear()
+			return
+		var count := 1 if get_process_delta_time() > WARM_SLOW_FRAME else WARM_PER_FRAME
+		for index in range(mini(count, warm_pending.size())):
+			var copy: GeometryInstance3D = warm_pending.pop_front()
+			copy.layers = WARM_LAYER
+			warm_node.add_child(copy)
+		return
+	# 0.0.8.11 : second passage, quand les colonnes, leurs arbres et leurs détails sont construits (ou le monde déjà montré).
+	if warm_waiting_late:
+		if behind_loading and not (terrain_queue.is_empty() and tree_queue.is_empty() and detail_queue.is_empty()):
+			return
+		warm_waiting_late = false
+		if is_instance_valid(warm_node):
+			_warm_collect()
+			warm_left = WARM_FRAMES
+		return
+	if warm_left <= 0:
+		return
+	warm_left -= 1
+	if warm_left == 0:
+		# 0.0.8.11 (rapport Web : gels de 4 à 20 s) : toutes les copies encore une fois, ombres du soleil dans l'autre état
+		# (activées si elles sont coupées, coupées sinon) : changer les ombres en jeu ne prépare plus rien d'un coup. Seulement
+		# derrière l'écran de chargement (rien ne se voit).
+		if not warm_flipped and loading_cull and sun_light != null and is_instance_valid(warm_node):
+			warm_flipped = true
+			warm_shadows_changed = true
+			if shadow_quality == "off":
+				sun_light.shadow_enabled = true
+				sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+				sun_light.directional_shadow_max_distance = SHADOW_DISTANCES.near
+			else:
+				sun_light.shadow_enabled = false
+			for child in warm_node.get_children():
+				warm_node.remove_child(child)
+				warm_pending.append(child)
+			warm_left = WARM_FRAMES
+			return
+		_restore_warm_shadows()
+		if is_instance_valid(warm_node):
+			warm_node.queue_free()
+		warm_node = null
+		if is_instance_valid(warm_light):
+			warm_light.queue_free()
+		warm_light = null
+
+var warm_flipped := false
+var warm_shadows_changed := false
+
+func _restore_warm_shadows() -> void:
+	if warm_shadows_changed:
+		warm_shadows_changed = false
+		set_shadows(shadow_quality)
+
+const WARM_PER_FRAME := 4
+# 0.0.8.11 : après une image lente (un shader préparé pour la première fois : jusqu'à plusieurs secondes sur le Web), une
+# seule copie à la fois.
+const WARM_SLOW_FRAME := 0.2
+var warm_pending: Array = []
+
+# Ouverture prête (écran de chargement, app.gd) : shaders préparés, colonnes autour construites, arbres créés.
+func opening_progress(near_only: bool = false) -> float:
+	# 0.0.7.25 : toute la vue proche construite (mesures Web : 10 à 15 s saccadées juste après l'arrivée quand l'écran se
+	# retirait à 3 × 3 colonnes), arbres, herbe et plantes faits, shaders préparés, lointain fait.
+	# 0.0.7.34 (demande de l'utilisateur : le chargement était long après 81 %) : near_only (PC) : seulement les colonnes à
+	# NEAR_REVEAL_ZONES zones au plus (9 × 9), leurs arbres, herbe et plantes, et les shaders ; le reste se construit en jouant.
+	var built := 0
+	var wanted := 0
+	for column: Vector2i in shown_columns:
+		if near_only and _ring(column) > NEAR_REVEAL_ZONES:
+			continue
+		wanted += 1
+		if built_columns.has(column):
+			built += 1
+	var columns := built / float(maxi(wanted, 1))
+	var warm := 1.0 if warm_pending.is_empty() and warm_left <= 0 and not warm_waiting_late else (0.5 if warm_pending.is_empty() else 0.0)
+	var details_left := tree_queue.size() + detail_queue.size()
+	if near_only:
+		details_left = tree_queue.filter(func(entry): return _ring(entry[0]) <= NEAR_REVEAL_ZONES).size() + detail_queue.filter(func(column): return _ring(column) <= NEAR_REVEAL_ZONES).size()
+	var details := 1.0 if details_left == 0 else 0.5
+	# Le lointain (horizon) prêt avant de montrer le monde ; near_only : quelques pièces de plus arrivent avec chaque colonne
+	# construite (mesuré : 0 à 6), on n'attend pas les dernières.
+	var far := 1.0 if far_queue.size() <= (NEAR_FAR_LEFT if near_only else 0) else 0.5
+	return columns * 0.6 + warm * 0.15 + details * 0.15 + far * 0.1
+
+const NEAR_REVEAL_ZONES := 4
+const NEAR_FAR_LEFT := 8
+const MapUI = preload("res://scripts/map_ui.gd")
+const ItemIcons = preload("res://scripts/item_icons.gd")
+var tree_detail_end := Trees.DETAIL_END
+# 0.0.8.11 (rapport Web : 10 à 15 s pour ouvrir un monde) : 80 ms par image sur le Web aussi (avant 40) : la caméra n'y
+# dessine plus le monde derrière l'écran (préchauffage), chaque image en moins est du temps gagné ; la barre avance
+# encore une dizaine de fois par seconde.
+const LOADING_WORK_USEC := 80000
+# 0.0.7.34 (demande de l'utilisateur) : sur PC, deux fois plus de travail par image derrière l'écran de chargement (moins
+# d'images à dessiner pour rien).
+const LOADING_WORK_PC_USEC := 80000
+# Gestes de terrain (0.0.5.8, pinceaux en 0.0.5.9). Clic gauche : creuser ; clic droit : le pinceau
+# choisi avec B + T (poser, aplanir, lisser). Taille (B + molette) : 1/8, 1/4 ou 1/2 bloc, soit 1, 2 ou
+# 4 sous-cellules de 50 cm ; aplanir et lisser agissent autour, sur 50 cm, 1 m ou 1,5 m.
+# 0.0.8.3 (demande de l'utilisateur) : « Manger » au bout de la ligne du clic droit (EAT_BRUSH).
+const BRUSH_NAMES := ["Poser", "Aplanir", "Lisser", "Manger"]
+# Matières qu'on peut poser. 0.0.7.2 : plus pierre, calcaire, pierre sombre et silex (inventaire, Matériaux naturels) ;
+# 0.0.7.6 : plus le gravier (oublié en 0.0.7.3) : toutes les matières de l'inventaire se posent.
+const PLACEABLE := [0, 2, SmoothTerrain.CLAY, SmoothTerrain.MUD, SmoothTerrain.STONE, SmoothTerrain.LIMESTONE, SmoothTerrain.DARK_STONE, SmoothTerrain.FLINT, SmoothTerrain.GRAVEL]
+
+func begin_destination() -> void:
+	destination_time = DESTINATION_SECONDS
+	show_choice("Objets récupérés : %s (molette pour changer ; la croix : automatique)" % inventory.destination_name())
+	if is_instance_valid(inventory_ui):
+		inventory_ui.show_destination_choice(true)
+
+func _step_destination(delta: float) -> void:
+	if destination_time > 0.0:
+		destination_time -= delta
+		if destination_time <= 0.0:
+			show_choice("Objets récupérés : %s" % inventory.destination_name())
+			if is_instance_valid(inventory_ui):
+				inventory_ui.show_destination_choice(false)
+	if inventory.destination_missed:
+		inventory.destination_missed = false
+		if not inventory.destination().is_empty():
+			_notify("Case choisie pour les objets récupérés (%s) : %s. Rangé ailleurs." % [inventory.destination_name(), inventory.destination_refusal_text()])
+const NOTEBOOK_REMINDER := "O + C : carnet de route"
+
+
+# --- 0.0.7.8 : anneau de chargement, abattre et couper les arbres (demande de l'utilisateur) ---
+const ProgressRing = preload("res://scripts/progress_ring.gd")
+
+# Message quand rien n'a pu être pris (inventory.add_to_selected).
+func _refused_message(reason: String, value: Dictionary) -> String:
+	match reason:
+		"occupee":
+			return "Case choisie occupée : choisissez une case vide (molette ou chiffres)."
+		"lourd":
+			# 0.0.8.78 (demande de l'utilisateur) : de combien c'est trop lourd, et ce que porte l'endroit. Plus lourd que
+			# les deux mains : la règle des mains (aucun endroit ne le prendrait) ; sinon, le dernier endroit essayé.
+			if Inventory.stack_weight(value) > Inventory.HANDS_LIMIT + 0.001:
+				return Inventory.weight_text(value, 0.0, Inventory.HANDS_LIMIT, "Les mains portent %s au plus à deux (plus lourd : à couper)")
+			var precise: String = inventory.heavy_text(value)
+			if not precise.is_empty():
+				return precise
+			return "Trop lourd (%s) : 2,5 kg par case de main, 5 kg à deux (plus lourd : à couper), 1 kg dans les poches." % Inventory.format_weight(Inventory.unit_weight(value))
+		# 0.0.7.19 : volume et nombre.
+		"encombrant":
+			var first: Dictionary = value.pile[-1] if value.has("pile") and not value.pile.is_empty() else value
+			return "Trop encombrant (%s) : 1,5 L par main, 3 L à deux mains, 0,5 L dans les poches." % Inventory.format_volume(Inventory.instance_volume(value.get("objet", ""), first))
+		"nombre":
+			return Inventory.count_rule(value)
+		# 0.0.8.21 (#207) : ce qui passe entre les mailles du sac.
+		"mailles":
+			return "%s passe entre les mailles du sac : gardez-le en main ou en poche." % Inventory.item_name(value)
+		# 0.0.9.8 (#337) : le feu de camp, seulement dans les mains.
+		"mains":
+			return "%s : seulement dans les mains, et elles sont prises." % Inventory.item_name(value)
+	return "Inventaire plein." if game_mode == Inventory.CREATIVE else ("Mains, poches et sacs pleins." if inventory.bag_worn(0) else "Mains et poches pleines.")
+
+# 0.0.8.19 : en Créatif, ce que vise la molette dans le monde (objet du catalogue, illimité) ; {} si rien.
+# --- 0.0.8.25 (#140) : affichage de ce qu'on regarde ---
+# En haut au centre, le nom de ce qu'on vise à portée : arbre (et sa pièce, couché, sans feuilles), objet au sol (tas de
+# feuilles : combien), caillou, rocher, plante, matière du sol. Recalculé LOOKED_EVERY s (léger : une visée par fois).
+const LOOKED_EVERY := 0.15
+
+func _update_looked(delta: float) -> void:
+	if not is_instance_valid(looked_label):
+		return
+	_looked_wait -= delta
+	if _looked_wait > 0.0:
+		return
+	_looked_wait = LOOKED_EVERY
+	var busy: bool = inventory_open or crafting_open or notebook_open or death_open or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED
+	var target: Dictionary = {} if busy else player.get_target()
+	looked_label.text = "" if busy else looked_text(target)
+	if is_instance_valid(looked_icon):
+		var id := "" if looked_label.text.is_empty() else looked_item(target)
+		looked_icon.texture = ItemIcons.texture(id) if not id.is_empty() else null
+		# 0.0.9.3 : un animal visé : son portrait.
+		if not looked_label.text.is_empty() and id.is_empty():
+			var seen := aimed_animal(target)
+			if not seen.is_empty():
+				looked_icon.texture = animal_portrait(seen.family.species)
+		looked_icon.visible = looked_icon.texture != null
+	# 0.0.9.9 (#335) : infos du bois visé et marque du détecteur.
+	var value: Dictionary = {} if looked_label.text.is_empty() else looked_value(target)
+	if is_instance_valid(looked_info):
+		looked_info.text = ObjectDetector.wood_info(value)
+		looked_info.visible = not looked_info.text.is_empty()
+	var verdict: Dictionary = ObjectDetector.judge(detector_action, detector_head, value, detector_role) if detector_on else {}
+	if is_instance_valid(looked_mark):
+		looked_mark.visible = not verdict.is_empty()
+		if not verdict.is_empty():
+			looked_mark.set_ok(bool(verdict.ok))
+	if is_instance_valid(looked_reason):
+		looked_reason.text = "" if verdict.is_empty() or verdict.ok else str(verdict.raison)
+		looked_reason.visible = not looked_reason.text.is_empty()
+
+# 0.0.9.9 (#335) : l'objet que donnerait ce qu'on vise (à plat) : un objet au sol tel qu'il est, un caillou, un rejet
+# debout (comme cassé), une branche d'arbre (le bois qu'on aurait en la cassant là où l'on vise ; couchée : sa pièce
+# entière) ; {} sinon (animal, sol, plante…). Une branche d'arbre est gardée en mémoire (même visée : même bois).
+var _looked_wood_cache: Dictionary = {}
+
+func looked_value(hit: Dictionary) -> Dictionary:
+	if not is_instance_valid(player) or not aimed_animal(hit).is_empty():
+		return {}
+	var shoot := shoot_in_aim(hit)
+	if shoot != null:
+		return shoot_item(shoot.get_meta("shoot"))
+	var wood := aimed_wood(hit)
+	if not wood.is_empty():
+		return _aimed_wood_value(wood)
+	if hit.is_empty() or not is_instance_valid(hit.get("collider")):
+		return {}
+	if player.camera.global_position.distance_to(hit.position) > player.break_reach + 0.01:
+		return {}
+	var collider: Node = hit.collider
+	if collider.is_in_group("ground_items"):
+		var index: int = ground.index_of(collider)
+		if index < 0:
+			return {}
+		var item: Dictionary = ground.entries[index].item
+		return Inventory.flat(str(item.get("objet", "")), item.pile[-1]) if item.has("pile") and item.pile is Array and not item.pile.is_empty() else item
+	if collider.is_in_group("pebbles") and collider.has_meta("pebble"):
+		return {"objet": PEBBLE_ITEMS[clampi(int(collider.get_meta("look", 0)), 0, 2)], "taille": int(collider.get_meta("pebble").x)}
+	return {}
+
+func _aimed_wood_value(aim: Dictionary) -> Dictionary:
+	var tree: Node3D = aim.tree
+	var part := int(tree.get_meta("part", 0))
+	var key := "%s/%d/%d/%d/%d" % [str(tree.get_meta("id", "")), part, int(aim.piece), roundi(float(aim.t) * 20.0), _cuts_of(tree).size()]
+	if _looked_wood_cache.has(key):
+		return _looked_wood_cache[key]
+	var kind := int(tree.get_meta("kind", 0))
+	var size := int(tree.get_meta("size", 3))
+	var form := int(tree.get_meta("form", 0))
+	var value := {}
+	if _tree_is_lying(tree):
+		for each: Array in _part_wood_items(tree, part):
+			if int(each[2]) == int(aim.piece):
+				value = each[0]
+	else:
+		var piece: Dictionary = TreeParts.skeleton(kind, size, form).pieces[int(aim.piece)]
+		var spans: Dictionary = TreeParts.assignment(kind, size, form, _cuts_of(tree)).ranges[part]
+		var span: Vector2 = spans.get(int(aim.piece), Vector2(0.0, float(piece.length)))
+		var low := clampf(float(aim.t), span.x, span.y)
+		var scale := tree.scale.x
+		var length := (span.y - low) * scale
+		if length >= MIN_WOOD_PIECE:
+			var ends := wood_ends(piece, low, span.y)
+			var big := ends.x * scale
+			var small := ends.y * scale
+			var thickness := maxf(big, small)
+			var rng := RandomNumberGenerator.new()
+			rng.seed = 1
+			value = Inventory.wood_piece("tronc" if thickness >= 0.04 else "branche", kind, (big + small) * 50.0, length, rng, Inventory.tree_wood(str(tree.get_meta("id", "")), kind))
+			value.epaisseur = snappedf(thickness * 100.0, 0.1)
+			value.fin = snappedf(maxf(minf(big, small) * 100.0, WOOD_TIP_CM), 0.1)
+	if _looked_wood_cache.size() > 64:
+		_looked_wood_cache.clear()
+	_looked_wood_cache[key] = value
+	return value
+
+func looked_text(hit: Dictionary) -> String:
+	if not is_instance_valid(player):
+		return ""
+	# 0.0.9.2 : un animal devant ce qu'on vise : son nom.
+	var seen := aimed_animal(hit)
+	if not seen.is_empty():
+		return str(seen.name)
+	# 0.0.9.11 (#189) : une cachette d'écureuil.
+	var cache := aimed_cache(hit)
+	if not cache.is_empty():
+		return "Cachette d'écureuil%s (%d noisettes)" % [" dans le tronc" if cache.trunk else "", int(cache.nuts)]
+	# 0.0.9.8 (#340) : un rejet visé (même tout près du tronc) : son nom, pas celui du noisetier.
+	if shoot_in_aim(hit) != null:
+		return "Rejet de noisetier"
+	var wood := aimed_wood(hit)
+	if not wood.is_empty():
+		var tree: Node3D = wood.tree
+		var kind := int(tree.get_meta("kind", 0))
+		var piece: Dictionary = TreeParts.skeleton(kind, int(tree.get_meta("size", 3)), int(tree.get_meta("form", 0))).pieces[int(wood.piece)]
+		var name: String = Trees.KIND_NAMES[clampi(kind, 0, 3)].capitalize()
+		var what := ("tige" if kind == Trees.HAZEL else "tronc") if piece.root else "branche"
+		var state := ""
+		if _tree_is_lying(tree):
+			state = ", couché" + (", sans feuilles" if _stripped(tree) else "")
+		return "%s (%s%s)" % [name, what, state]
+	if hit.is_empty() or not is_instance_valid(hit.get("collider")):
+		return ""
+	if player.camera.global_position.distance_to(hit.position) > player.break_reach + 0.01:
+		return ""
+	var collider: Node = hit.collider
+	if collider.is_in_group("ground_items"):
+		var index: int = ground.index_of(collider)
+		if index < 0:
+			return ""
+		var item: Dictionary = ground.entries[index].item
+		if item.get("objet", "") == "feuilles":
+			return "%s (%d)" % [Inventory.item_name(item), int(item.get("tas", 1))]
+		return Inventory.item_name(item)
+	if collider.is_in_group("pebbles"):
+		return "Caillou"
+	if collider.is_in_group("rocks"):
+		return "Rocher"
+	var copy := aimed_copy(hit)
+	return Inventory.item_name(copy) if not copy.is_empty() else ""
+
+# 0.0.8.35 : l'objet dont on montre l'image à côté du nom de ce qu'on vise (ItemIcons) ; "" sans image.
+func looked_item(hit: Dictionary) -> String:
+	# 0.0.9.2 : un animal visé n'est pas un objet (0.0.9.3 : son portrait, _update_looked).
+	if not aimed_animal(hit).is_empty():
+		return ""
+	if shoot_in_aim(hit) != null:
+		return "branche"
+	var wood := aimed_wood(hit)
+	if not wood.is_empty():
+		var tree: Node3D = wood.tree
+		var piece: Dictionary = TreeParts.skeleton(int(tree.get_meta("kind", 0)), int(tree.get_meta("size", 3)), int(tree.get_meta("form", 0))).pieces[int(wood.piece)]
+		return "tronc" if piece.root else "branche"
+	if hit.is_empty() or not is_instance_valid(hit.get("collider")):
+		return ""
+	var collider: Node = hit.collider
+	if collider.is_in_group("ground_items"):
+		var index: int = ground.index_of(collider)
+		return str(ground.entries[index].item.get("objet", "")) if index >= 0 else ""
+	if collider.is_in_group("pebbles"):
+		return PEBBLE_ITEMS[clampi(int(collider.get_meta("look", 0)), 0, 2)]
+	return str(aimed_copy(hit).get("objet", ""))
+
+func aimed_copy(hit: Dictionary) -> Dictionary:
+	if hit.is_empty() or not is_instance_valid(hit.get("collider")) or not is_instance_valid(player):
+		return {}
+	if player.camera.global_position.distance_to(hit.position) > player.break_reach + 0.01:
+		return {}
+	var plant := aimed_plant(hit)
+	if not plant.is_empty():
+		return Inventory.catalog_item(PLANT_ITEMS[clampi(int(plant.plant.plante), 0, 2)])
+	var collider: Node = hit.collider
+	if collider.is_in_group("trees") and collider.has_meta("kind"):
+		return Inventory.catalog_item("tronc:%d" % clampi(int(collider.get_meta("kind")), 0, 3))
+	if collider.is_in_group("rocks"):
+		return Inventory.catalog_item("pierre")
+	if not collider.is_in_group("ground"):
+		return {}
+	if not aimed_grass(hit).is_empty():
+		return Inventory.catalog_item(TURF_ITEM)
+	var point := dig_center(hit)
+	var kind: int = seen_kind_for(point, seen_kind(hit.position - hit.normal * 0.1))
+	var id: String = {SmoothTerrain.SAND: "sable", SmoothTerrain.DIRT: "terre", SmoothTerrain.CLAY: "argile", SmoothTerrain.MUD: "boue", SmoothTerrain.GRAVEL: "gravier", SmoothTerrain.NEEDLES: "terre", SmoothTerrain.STONE: "pierre", SmoothTerrain.LIMESTONE: "calcaire", SmoothTerrain.DARK_STONE: "pierre_sombre", SmoothTerrain.FLINT: "silex"}.get(kind if kind >= 0 else SmoothTerrain.DIRT, "")
+	return Inventory.catalog_item(id) if not id.is_empty() else {}
+
+
+func spawn_position() -> Vector3:
+	# Apparition en X 0, Y 0, Z 0 (Y 1 avant 0.0.3.22) : pieds posés sur le sol plat, au centre de la case 0, 0.
+	# Les blocs posés depuis comptent aussi : on réapparaît dessus, sans chevauchement.
+	var top := 0
+	for cell: Vector3i in blocks:
+		if cell.x == 0 and cell.z == 0:
+			top = maxi(top, cell.y + 1)
+	return Vector3(0.5, top + 0.01, 0.5)
+
+# Coordonnées affichées : case des pieds, en blocs. Y = hauteur des pieds au-dessus du sol plat
+# (0.0.3.22 ; Y 1 au sol avant) : Y 0 au sol, Y 2 sur 2 blocs empilés.
+func player_coordinates() -> Vector3i:
+	var feet: Vector3 = player.position
+	return Vector3i(floori(feet.x), floori(feet.y + 0.001), floori(feet.z))
+
+# Textes communs (0.0.3.22) : mêmes repères que les coordonnées affichées, pour Comment jouer,
+# Informations du monde (F3) et Accueil → Informations.
+const COORDINATES_NOTE := WorldBasics.COORDINATES_NOTE
+
+func _create_blocks() -> void:
+	pass
+
+# Blocs de départ (aucun depuis 0.0.5.5), rangés par zone.
+# Il ne change pas avec le découpage : même graine, même monde. Seules les différences sont enregistrées.
+func _generate_block(cell: Vector3i, kind: int) -> void:
+	if generated.has(cell) or generated.size() >= MAX_BLOCKS:
+		return
+	generated[cell] = kind
+	var zone := Zones.zone_of(cell)
+	if not generated_by_zone.has(zone):
+		generated_by_zone[zone] = []
+	generated_by_zone[zone].append(cell)
+
+func player_data() -> Dictionary:
+	# 0.0.8.1 (#205) : enregistré pendant l'écran de mort (on quitte, on met en pause) : déjà réapparu, au départ, vie pleine.
+	var at: Vector3 = spawn_position() if death_open else player.position
+	return {"format": Store.FORMAT, "position": [at.x, at.y, at.z],
+		"regard_horizontal": player.rotation.y, "regard_vertical": player.camera.rotation.x,
+		# 0.0.7.2 : inventaire (Survie et Créatif), barre d'objets et case en main.
+		"inventaire": inventory.to_dict(),
+		# 0.0.8 (#171) : points de vie (Survie).
+		"vie": Health.MAX if death_open else health.value,
+		# 0.0.8.2 (#231) : orbes de retour du début déjà données (ou monde ouvert en Créatif : jamais).
+		"orbes_depart": start_orbs_given,
+		# 0.0.8.16 (#208) : Carnet de route : cases et étapes cochées, message du début déjà montré.
+		"carnet": notebook.to_array(), "carnet_vu": notebook_seen, "carnet_ouvert": notebook_opened,
+		# 0.0.9.9 (#335) : le détecteur d'objets et la dernière fabrication choisie (O + F).
+		"detecteur": {"action": detector_action, "tete": detector_head, "role": detector_role, "allume": detector_on, "boussole": detector_species},
+		# 0.0.9.10 (#60) : petites tapes sur les célestes, éclairs de Brioche céleste, dernier cadeau de Brioche.
+		"brioche": brioche_save(),
+		# 0.0.8.27 (#160) : l'heure du jour (minutes).
+		"heure": snappedf(day_time, 0.1),
+		# 0.0.8.43 : jours passés (la lune).
+		"jour": day_count,
+		# 0.0.9.6.3 : premier jour plus long (nouveaux mondes seulement).
+		"premier_jour_long": long_first_day,
+		# 0.0.8.85 : jour figé : l'heure et le jour normaux (repris quand le temps repart).
+		"heure_normale": snappedf(normal_time, 0.1), "jour_normal": normal_day, "jour_fige": day_cycle == "day",
+		# 0.0.8.28 (#154) : les carrés de la carte explorés.
+		"carte": world_map.to_array() if world_map != null else [],
+		# 0.0.8.35 (#252) : les points de repère.
+		"reperes": world_map.waypoints_to_array() if world_map != null else [],
+		# 0.0.9.3 (#324) : les animaux rencontrés, par espèce (vus, approchés, nourris ; touchés, caressés : plus tard).
+		"animaux": animals.meetings_to_data() if animals != null else (_saved_meetings.duplicate(true) if _saved_meetings is Dictionary else {})}
+
+func _read_saved_player() -> Dictionary:
+	if save_folder.is_empty():
+		return {}
+	var saved := Store.read_json(save_folder.path_join(Store.PLAYER_FILE), Store.valid_player)
+	if saved.has("error"):
+		_notify(saved.error)
+		notice_time = 8.0
+	return saved.get("data", {})
+
+func _go_to_start() -> void:
+	player.actions.cancel()
+	player.position = spawn_position()
+	player.velocity = Vector3.ZERO
+	player.airborne = false
+	_build_around_now()
+
+# 0.0.8.11 (rapport Web : après « Revenir au point de départ », quelques secondes de relief simplifié seul, sans arbres ni
+# rochers) : la vue suit tout de suite, et les 3 × 3 colonnes autour du joueur sont construites aussitôt, avec leurs
+# arbres, leur herbe et leurs plantes ; le reste par la file, comme en marchant.
+func _build_around_now() -> void:
+	if not is_inside_tree() or not is_instance_valid(player):
+		return
+	var center := Vector2i(floori(player.position.x / SmoothTerrain.ZONE_SIZE), floori(player.position.z / SmoothTerrain.ZONE_SIZE))
+	update_terrain_view(false, center)
+	var near := {}
+	for dx in [-1, 0, 1]:
+		for dz in [-1, 0, 1]:
+			var column := center + Vector2i(dx, dz)
+			near[column] = true
+			if shown_columns.has(column) and not built_columns.has(column):
+				terrain_queue.erase(column)
+				column_height_rows.erase(column)
+				_show_column(column)
+	var others: Array = []
+	for entry: Array in tree_queue:
+		if near.has(entry[0]) and built_columns.has(entry[0]):
+			_make_column_tree(entry[0], entry[1])
+		else:
+			others.append(entry)
+	tree_queue = others
+	_rebuild_dirty_series()
+	for column: Vector2i in near:
+		if detail_queue.has(column):
+			detail_queue.erase(column)
+			_rebuild_lawn_tile(column)
+			_show_column_plants(column)
+
+# 0.0.8.1 (#188) : Créatif : revenir au point de départ (touche H par défaut, ou bouton de la pause).
+func go_home() -> bool:
+	if game_mode != Inventory.CREATIVE:
+		_notify("En Survie, pas de retour direct au point de départ.")
+		return false
+	_go_to_start()
+	_notify("Retour au point de départ.")
+	return true
+
+func _apply_saved_player(data: Dictionary) -> void:
+	if data.is_empty():
+		return
+	player.position = Vector3(float(data.position[0]), float(data.position[1]), float(data.position[2]))
+	player.rotation.y = float(data.regard_horizontal)
+	player.camera.rotation.x = clampf(float(data.regard_vertical), deg_to_rad(-89.0), deg_to_rad(89.0))
+
+# Migration de l'étape 1 (0.0.5) : zones/modifications.json réparti en fichiers de zone ;
+# l'ancien fichier est gardé (renommé) une fois toutes les zones écrites.
+func _migrate_step1() -> void:
+	if save_folder.is_empty() or not FileAccess.file_exists(save_folder.path_join(Store.CHANGES_FILE)):
+		return
+	var old := Store.read_json(save_folder.path_join(Store.CHANGES_FILE), Store.valid_changes)
+	if old.has("error"):
+		_notify(old.error)
+		notice_time = 8.0
+		return
+	var by_zone := {}
+	for entry in old.data.poses + old.data.casses:
+		var cell := Vector3i(int(entry[0]), int(entry[1]), int(entry[2]))
+		var zone := Zones.zone_of(cell)
+		if not by_zone.has(zone):
+			by_zone[zone] = [[], []]
+		if entry.size() == 4:
+			by_zone[zone][0].append([cell.x, cell.y, cell.z, int(entry[3])])
+		else:
+			by_zone[zone][1].append([cell.x, cell.y, cell.z])
+	for zone: Vector3i in by_zone:
+		if not Zones.write_zone(save_folder.path_join(Zones.zone_file(zone)), Zones.zone_data(zone, by_zone[zone][0], by_zone[zone][1])):
+			_notify("Conversion en zones impossible : l'ancien fichier est gardé.")
+			return
+		zone_files[zone] = true
+	DirAccess.rename_absolute(ProjectSettings.globalize_path(save_folder.path_join(Store.CHANGES_FILE)), ProjectSettings.globalize_path(save_folder.path_join(Zones.STEP1_KEPT)))
+
+# Zones voulues autour d'une case : distance de chargement en zones, dans les limites de construction.
+func wanted_zones(center: Vector3i) -> Dictionary:
+	var result := {}
+	var here := Zones.zone_of(center)
+	var low := Zones.zone_of(Vector3i(-build_limit, 0, -build_limit))
+	var high := Zones.zone_of(Vector3i(build_limit, MAX_BUILD_HEIGHT - 1, build_limit))
+	for x in range(maxi(low.x, here.x - load_distance), mini(high.x, here.x + load_distance) + 1):
+		for y in range(maxi(low.y, here.y - load_distance), mini(high.y, here.y + load_distance) + 1):
+			for z in range(maxi(low.z, here.z - load_distance), mini(high.z, here.z + load_distance) + 1):
+				result[Vector3i(x, y, z)] = true
+	return result
+
+# Met en file les zones à charger (les plus proches d'abord) et à décharger ; now : tout de suite.
+func update_zones(center: Vector3i, now: bool = false) -> void:
+	zone_center = Zones.zone_of(center)
+	# 0.0.6.18 (#175) : mêmes zones que wanted_zones, comparées à leurs bornes (avant : un dictionnaire de 1 500 zones refait
+	# et filtré à chaque zone traversée, plus de 3 ms en vol).
+	var here := Zones.zone_of(center)
+	var limit_low := Zones.zone_of(Vector3i(-build_limit, 0, -build_limit))
+	var limit_high := Zones.zone_of(Vector3i(build_limit, MAX_BUILD_HEIGHT - 1, build_limit))
+	var low := Vector3i(maxi(limit_low.x, here.x - load_distance), maxi(limit_low.y, here.y - load_distance), maxi(limit_low.z, here.z - load_distance))
+	var high := Vector3i(mini(limit_high.x, here.x + load_distance), mini(limit_high.y, here.y + load_distance), mini(limit_high.z, here.z + load_distance))
+	zone_queue = zone_queue.filter(func(item: Array): return item[0] == "section")
+	for zone: Vector3i in loaded_zones:
+		if zone.x < low.x or zone.y < low.y or zone.z < low.z or zone.x > high.x or zone.y > high.y or zone.z > high.z:
+			zone_queue.append(["unload", zone])
+	var missing: Array = []
+	for x in range(low.x, high.x + 1):
+		for y in range(low.y, high.y + 1):
+			for z in range(low.z, high.z + 1):
+				var zone := Vector3i(x, y, z)
+				if not loaded_zones.has(zone):
+					missing.append(zone)
+	missing.sort_custom(func(a: Vector3i, b: Vector3i): return (a - zone_center).length_squared() < (b - zone_center).length_squared())
+	for zone in missing:
+		zone_queue.append(["load", zone])
+	if now:
+		while not zone_queue.is_empty():
+			_run_queue_item(zone_queue.pop_front())
+
+# Travail étalé : quelques zones ou sections par image, dans un budget de temps.
+func process_zone_queue(budget_usec: int = 3000, max_items: int = -1) -> void:
+	var started := Time.get_ticks_usec()
+	var done := 0
+	while not zone_queue.is_empty() and Time.get_ticks_usec() - started < budget_usec and done != max_items:
+		done += 1
+		_run_queue_item(zone_queue.pop_front())
+
+func _run_queue_item(item: Array) -> void:
+	if item[0] == "load":
+		load_zone(item[1])
+	elif item[0] == "unload":
+		unload_zone(item[1])
+	elif loaded_zones.has(Zones.zone_of(item[1] * Zones.SECTION_SIZE)):
+		rebuild_section(item[1])
+
+func load_zone(zone: Vector3i) -> void:
+	if loaded_zones.has(zone):
+		return
+	var started := Time.get_ticks_usec()
+	for cell: Vector3i in generated_by_zone.get(zone, []):
+		blocks[cell] = generated[cell]
+	# 0.0.6.18 (#175) : fichiers de zone connus depuis l'ouverture (avant : deux vérifications sur le disque par zone chargée).
+	if zone_files.has(zone):
+		var saved := Zones.read_zone(save_folder.path_join(Zones.zone_file(zone)))
+		if saved.has("data"):
+			for entry in saved.data.casses:
+				blocks.erase(Vector3i(entry[0], entry[1], entry[2]))
+			for entry in saved.data.poses:
+				blocks[Vector3i(entry[0], entry[1], entry[2])] = entry[3]
+		elif saved.has("error"):
+			_notify(saved.error)
+			notice_time = 8.0
+	loaded_zones[zone] = true
+	# Zone vide (ni terrain ni fichier) : rien à afficher, le cas le plus courant en hauteur.
+	if generated_by_zone.has(zone) or zone_files.has(zone):
+		for section in Zones.zone_sections(zone):
+			rebuild_section(section)
+	last_zone_load_ms = (Time.get_ticks_usec() - started) / 1000.0
+
+func unload_zone(zone: Vector3i) -> void:
+	if not loaded_zones.has(zone):
+		return
+	if dirty_zones.has(zone):
+		_save_zone(zone)
+	for cell: Vector3i in blocks.keys():
+		if Zones.zone_of(cell) == zone:
+			blocks.erase(cell)
+	loaded_zones.erase(zone)
+	for section in Zones.zone_sections(zone):
+		if sections.has(section):
+			sections[section].free()
+			sections.erase(section)
+	# Les faces des zones voisines cachées par celle-ci réapparaissent (0.0.6.18 : rien à refaire sans aucun bloc).
+	for face in Zones.FACES if not blocks.is_empty() else []:
+		if loaded_zones.has(zone + face[0]):
+			for section in Zones.zone_sections(zone + face[0]):
+				zone_queue.append(["section", section])
+
+func rebuild_section(section: Vector3i) -> void:
+	var started := Time.get_ticks_usec()
+	if sections.has(section):
+		sections[section].free()
+		sections.erase(section)
+	var body := Zones.build_section(blocks, section, BLOCK_COLORS, block_material, block_box)
+	if body != null:
+		add_child(body)
+		sections[section] = body
+	last_section_ms = (Time.get_ticks_usec() - started) / 1000.0
+
+func section_body(cell: Vector3i) -> StaticBody3D:
+	return sections.get(Zones.section_of(cell))
+
+func _zone_changes(zone: Vector3i) -> Array:
+	var placed: Array = []
+	var removed: Array = []
+	for cell: Vector3i in blocks:
+		if Zones.zone_of(cell) == zone and generated.get(cell, -1) != blocks[cell]:
+			placed.append([cell.x, cell.y, cell.z, blocks[cell]])
+	for cell: Vector3i in generated_by_zone.get(zone, []):
+		if not blocks.has(cell):
+			removed.append([cell.x, cell.y, cell.z])
+	return [placed, removed]
+
+# Une zone revenue au terrain de la graine n'a plus de fichier.
+func _save_zone(zone: Vector3i) -> bool:
+	if save_folder.is_empty():
+		dirty_zones.erase(zone)
+		return true
+	var path := save_folder.path_join(Zones.zone_file(zone))
+	# 0.0.5.8 : même fichier pour les blocs et le terrain ; zone de blocs pas chargée : ses blocs sont relus.
+	var changes := [[], []]
+	if loaded_zones.has(zone):
+		changes = _zone_changes(zone)
+	elif FileAccess.file_exists(path):
+		var saved: Dictionary = Zones.read_zone(path).get("data", {})
+		changes = [saved.get("poses", []), saved.get("casses", [])]
+	var dense := terrain.zone_entries(zone)
+	var ok := true
+	if changes[0].is_empty() and changes[1].is_empty() and dense.is_empty():
+		if FileAccess.file_exists(path):
+			ok = DirAccess.remove_absolute(ProjectSettings.globalize_path(path)) == OK
+		if ok:
+			zone_files.erase(zone)
+	else:
+		ok = Zones.write_zone(path, Zones.zone_data(zone, changes[0], changes[1], dense))
+		if ok:
+			zone_files[zone] = true
+	if ok:
+		dirty_zones.erase(zone)
+		terrain_dirty.erase(zone)
+	return ok
+
+# Au retour aux mondes, à la pause, à la fermeture et toutes les 45 s : joueur et zones modifiées.
+
+# 0.0.7.23 : sur le Web, aussi WEB_SAVE_DELAY s après un changement (arbre coupé, terrain, objet, inventaire), une fois
+# que plus rien ne tombe : le navigateur recopie ses fichiers dans son stockage un peu après coup ; enregistré seulement en
+# fermant l'onglet, le dernier changement pouvait être perdu (mesures Web du 17.11.2026 : un arbre coupé revenu debout).
+const WEB_SAVE_DELAY := 0.5
+const WEB_MOVE_SAVE := 8.0
+var saved_at := Vector3.ZERO
+var unsaved_time := 0.0
+
+func _save_due(delta: float) -> bool:
+	if autosave_time >= AUTOSAVE_SECONDS:
+		return true
+	if not OS.has_feature("web") and not web_save_test:
+		return false
+	# 0.0.7.25 (mesures Web) : aussi le terrain creusé ou posé (terrain_dirty, oublié avant : un trou perdu même 10 s après),
+	# et la place du joueur dès qu'il a bougé de WEB_MOVE_SAVE mètres.
+	var moved: bool = is_instance_valid(player) and player.global_position.distance_to(saved_at) > WEB_MOVE_SAVE
+	if objects_dirty or not dirty_zones.is_empty() or not terrain_dirty.is_empty() or inventory_unsaved or moved:
+		unsaved_time += delta
+		# 0.0.7.24 : 0,5 s (avant 2 s : une coupe perdue en rechargeant tout de suite, mesures Web) ; un arbre qui tombe
+		# n'attend plus (il est enregistré couché) ; le sable qui coule, si (l'enregistrement le poserait d'un coup).
+		return unsaved_time >= WEB_SAVE_DELAY and terrain.unstable.is_empty()
+	unsaved_time = 0.0
+	return false
+
+# Tests : comme sur le Web.
+var web_save_test := false
+func save_now() -> bool:
+	autosave_time = 0.0
+	unsaved_time = 0.0
+	inventory_unsaved = false
+	if save_folder.is_empty() or not is_instance_valid(player):
+		return true
+	saved_at = player.global_position
+	# 0.0.5.11 : ce qui tombe encore est posé à sa place avant d'enregistrer.
+	settle_all()
+	var ok := Store.write_json(save_folder.path_join(Store.PLAYER_FILE), player_data())
+	world_stats.temps_de_jeu = float(world_stats.get("temps_de_jeu", 0.0)) + played_since_save
+	played_since_save = 0.0
+	ok = WorldMetadata.write_stats(save_folder, world_stats) and ok
+	# 0.0.5.19 : rochers minés.
+	ok = _save_objects() and ok
+	# 0.0.6.6 : eau (niveaux des lacs, eau libre), seulement si elle a bougé.
+	if flowing != null:
+		ok = flowing.save(save_folder) and ok
+	# 0.0.9.2 : animaux (seulement les familles déjà simulées, si elles ont bougé).
+	if animals != null:
+		ok = animals.save(save_folder) and ok
+	for zone: Vector3i in dirty_zones.keys():
+		if loaded_zones.has(zone) and not _save_zone(zone):
+			ok = false
+	for zone: Vector3i in terrain_dirty.keys():
+		if not _save_zone(zone):
+			ok = false
+	save_error = "" if ok else "Sauvegarde impossible : vérifiez l'espace disque."
+	if not ok:
+		_notify(save_error)
+	return ok
+
+func add_block(cell: Vector3i, kind: int) -> bool:
+	if blocks.has(cell) or blocks.size() >= MAX_BLOCKS:
+		return false
+	if kind < 0 or kind >= BLOCK_COLORS.size():
+		return false
+	blocks[cell] = kind
+	for section in Zones.touched_sections(cell):
+		rebuild_section(section)
+	return true
+
+# 0.0.5.8 : clic gauche : creuser le terrain lisse (les blocs posés avant restent, sans casse ni pose).
+func break_target(hit: Dictionary) -> bool:
+	# 0.0.8.9 : modes « arracher » et « récupérer des objets » : l'herbe visée s'arrache (step_weed), on ne creuse pas.
+	if is_instance_valid(player) and player.left_mode in [1, 3] and not aimed_grass(hit).is_empty():
+		return false
+	# 0.0.6.9 : les arbres ne se coupent pas (série 0.0.6).
+	if not hit.is_empty() and is_instance_valid(hit.get("collider")) and hit.collider.is_in_group("trees"):
+		return false
+	# 0.0.7.14 (l'utilisateur : « quand j'essaie de casser des troncs, parfois ça creuse ») : bois au sol visé, ou branche
+	# devant le sol visé : on casse (step_chop), on ne creuse jamais.
+	if _ground_wood(hit) >= 0 or not aimed_wood(hit).is_empty():
+		return false
+	# 0.0.7.17 : « Récupérer des matériaux » ne casse rien (step_gather).
+	if player.left_mode == 2:
+		return false
+	# 0.0.5.19 : un rocher se mine à la pioche (sinon un message).
+	# 0.0.6.3 : un caillou se casse à la pioche, en 1 à 3 coups selon sa taille.
+	if not hit.is_empty() and is_instance_valid(hit.get("collider")) and hit.collider.is_in_group("pebbles"):
+		if not _valid_hit(hit, player.break_reach):
+			return false
+		# 0.0.7.27 (#217) : en Créatif, à mains nues aussi.
+		# 0.0.7.28 : en Survie à mains nues, en maintenant le clic (step_dig, sans rien récupérer).
+		if player.selected_type != PICKAXE and game_mode != Inventory.CREATIVE:
+			_wrong_mode_stone()
+			return false
+		return strike_pebble(hit.collider)
+	if not hit.is_empty() and is_instance_valid(hit.get("collider")) and hit.collider.is_in_group("rocks"):
+		if not _valid_hit(hit, player.break_reach):
+			return false
+		if player.selected_type != PICKAXE and game_mode != Inventory.CREATIVE:
+			_wrong_mode_stone()
+			return false
+		return mine_rock(hit.collider, hit)
+	# 0.0.8.107 : un objet au sol (pas du bois) ne se casse pas : il se ramasse.
+	if not hit.is_empty() and is_instance_valid(hit.get("collider")) and hit.collider.is_in_group("ground_items"):
+		if player.left_mode == 1:
+			if _click_held_long():
+				_notify("Un objet se ramasse d'un clic court (ou R).")
+		else:
+			_notify("Un objet se ramasse avec R, ou d'un clic court en « %s » (B + T)." % ActionMenu.ROWS[0][1])
+		return false
+	# 0.0.7.17 : « Casser / Récupérer des objets » ne creuse jamais le terrain.
+	if player.left_mode == 1:
+		# 0.0.8.107 : clic maintenu sur le sol : on dit quel mode choisir (le clic court ramasse : pas de message).
+		if _click_held_long() and not hit.is_empty() and is_instance_valid(hit.get("collider")) and hit.collider.is_in_group("ground"):
+			_notify(ground_mode_hint())
+		return false
+	# 0.0.8.107 : « Casser / Arracher » (Survie) ne creuse pas non plus.
+	if player.left_mode == 3 and game_mode == Inventory.SURVIVAL:
+		if _valid_hit(hit, player.break_reach) and hit.collider.is_in_group("ground"):
+			_notify(ground_mode_hint())
+		return false
+	# 0.0.7.27 (#217) : en Survie à mains nues, le sol se creuse en maintenant le clic (step_dig, durée selon la matière) ;
+	# le clic seul dit seulement pourquoi rien ne se passe.
+	if game_mode == Inventory.SURVIVAL and player.selected_type != PICKAXE:
+		if not _aimed_ground(hit, player.break_reach):
+			return false
+		var plan := dig_plan(hit)
+		if plan.is_empty():
+			var aimed := dig_center(hit)
+			_notify("Roche-mère : incassable." if aimed.y <= terrain.mother_rock_top else "Rien à creuser ici.")
+		return false
+	# 0.0.7.27 (#217) : en Créatif, les mains cassent la pierre comme la pioche.
+	var pickaxe: bool = player.selected_type == PICKAXE or game_mode == Inventory.CREATIVE
+	# 0.0.6 : pierre à la pioche : une sous-cellule de 50 cm par coup, là où l'on vise ; pierre sombre : 2 coups.
+	if pickaxe and _aimed_ground(hit, player.break_reach):
+		var aimed := dig_center(hit)
+		if terrain.is_stone(aimed) and _in_terrain_limits(aimed):
+			return _strike_stone(aimed, hit.position, hit.normal)
+	var stone := not hit.is_empty() and terrain.is_stone(dig_center(hit))
+	var done := sculpt(hit, false, -1, SIZE_CELLS[player.brush_size], pickaxe)
+	if done:
+		_debris(hit.position, Color("#6f6b66") if stone else Color("#6b4a2e"))
+	return done
+
+# Legacy domain operation for saved-data/constraint regression tests; not player input.
+func _edit_break_target(hit: Dictionary) -> bool:
+	if not _valid_hit(hit, player.break_reach):
+		return false
+	var collider: Node = hit.collider
+	if not collider.is_in_group("blocks"):
+		_notify("Le sol est indestructible. Visez un bloc.")
+		return false
+	var cell := hit_cell(hit)
+	if not blocks.has(cell):
+		return false
+	blocks.erase(cell)
+	_changed(cell)
+	return true
+
+# Case du bloc visé : juste derrière la face touchée (ou « cell » donné par une visée simulée).
+static func hit_cell(hit: Dictionary) -> Vector3i:
+	if hit.has("cell"):
+		return hit.cell
+	var point: Vector3 = hit.position - hit.normal * 0.02
+	return Vector3i(floori(point.x), floori(point.y), floori(point.z))
+
+# Clic droit : le pinceau choisi (B + T), avec la matière choisie (sable ou terre) et la taille (B + molette).
+func place_target(hit: Dictionary, kind: int) -> bool:
+	if not hit.is_empty() and is_instance_valid(hit.get("collider")) and hit.collider.is_in_group("trees"):
+		return false
+	# 0.0.8.3 : clic droit « Manger » : il ne pose jamais rien.
+	if player.brush == EAT_BRUSH:
+		return false
+	# 0.0.8.15 (#239) : une plante en main se plante, une motte de gazon se pose (l'herbe repousse).
+	var held_form: String = Inventory.ITEMS.get(inventory.held().get("objet", ""), {}).get("forme", "")
+	if player.brush == 0 and held_form == "plante":
+		return plant_held(hit)
+	if player.brush == 0 and held_form == "gazon":
+		return lay_turf(hit)
+	# 0.0.7.4 : un objet en main (caillou, éclat…) se pose au sol là où l'on vise.
+	if player.brush == 0 and Inventory.is_object(inventory.held()):
+		return put_down_held(hit)
+	# 0.0.7.2 : poser seulement ce qu'on a en main (barre d'objets) ; aplanir et lisser n'ajoutent pas de matière.
+	if player.brush == 0 and not kind in PLACEABLE:
+		_notify("Rien à poser : prenez une matière en main (inventaire : O + I)." if game_mode == Inventory.CREATIVE else "Rien à poser en main.")
+		return false
+	var cells: int = SIZE_CELLS[player.brush_size]
+	match player.brush:
+		1:
+			return flatten(hit, cells)
+		2:
+			return smooth(hit, cells)
+	# 0.0.7.3 : en Survie, poser utilise ce qu'on tient (une poignée par sous-cellule) ; en Créatif, illimité.
+	var limit := -1
+	if game_mode == Inventory.SURVIVAL:
+		limit = Inventory.count(inventory.held())
+		cells = mini(cells, limit)
+		if cells <= 0:
+			_notify("Rien à poser en main.")
+			return false
+	# 0.0.7.32 : les joints sous la terre posée sur un rocher comptent aussi (une poignée chacun).
+	var done := sculpt(hit, true, kind, cells, false, limit)
+	if done and game_mode == Inventory.SURVIVAL:
+		inventory.use_held(last_gesture_points)
+	return done
+
+func _edit_place_target(hit: Dictionary, kind: int) -> bool:
+	if not _valid_hit(hit, player.place_reach):
+		return false
+	var point: Vector3 = hit.position + hit.normal * 0.02
+	var cell := Vector3i(floori(point.x), floori(point.y), floori(point.z))
+	if cell.y < 0 or cell.y >= MAX_BUILD_HEIGHT or absi(cell.x) > build_limit or absi(cell.z) > build_limit:
+		_notify("Limite de construction atteinte.")
+		return false
+	if player.overlaps_cell(cell):
+		_notify("Reculez un peu pour poser ce bloc.")
+		return false
+	if blocks.size() >= MAX_BLOCKS:
+		_notify("Limite de 1200 blocs atteinte : cassez-en quelques-uns.")
+		return false
+	if not add_block(cell, kind):
+		return false
+	dirty_zones[Zones.zone_of(cell)] = true
+	return true
+
+# --- 0.0.8.100 (#311, demande de l'utilisateur) : contour de visée ---
+# Ce que le geste va toucher (creuser, récupérer, poser), à la taille du geste (B + molette) : un trait blanc fin et un fond
+# translucide teinté selon le geste (orange : creuser ou casser, vert : récupérer, bleu : poser). Version légère : un seul
+# contour réutilisé (un cube de 1 m mis à l'échelle, deux matériaux), refait seulement quand la visée, la taille ou le geste
+# changent (aim_key) ; vu à travers le sol (ce qu'on creuse est dessous).
+# 0.0.8.101 (l'utilisateur : « trop visible ») : fond à 10 %, trait à moitié transparent.
+# 0.0.8.103 : part de la teinte sur la surface visée (l'utilisateur : « plus transparent »).
+const AIM_COLORS := {"creuser": Color(1.0, 0.55, 0.2, 0.16), "recuperer": Color(0.35, 0.9, 0.4, 0.16), "poser": Color(0.35, 0.65, 1.0, 0.16)}
+var aim_key := ""
+# Dernier contour montré (pour les tests) : {"gesture", "aabb"} ou {}.
+var aim_shown: Dictionary = {}
+
+func _create_selection() -> void:
+	selection = MeshInstance3D.new()
+	var mesh := ImmediateMesh.new()
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.no_depth_test = true
+	material.render_priority = 1
+	# 0.0.8.103 : seulement pour les objets (cailloux, rochers, objets au sol) : traits très pâles, sans fond.
+	material.albedo_color = Color(1.0, 1.0, 1.0, 0.28)
+	mesh.surface_begin(Mesh.PRIMITIVE_LINES, material)
+	for axis in range(3):
+		for a in [-1.0, 1.0]:
+			for b in [-1.0, 1.0]:
+				var start := Vector3.ZERO
+				var finish := Vector3.ZERO
+				start[axis] = -0.5
+				finish[axis] = 0.5
+				start[(axis + 1) % 3] = a * 0.5
+				finish[(axis + 1) % 3] = a * 0.5
+				start[(axis + 2) % 3] = b * 0.5
+				finish[(axis + 2) % 3] = b * 0.5
+				mesh.surface_add_vertex(start)
+				mesh.surface_add_vertex(finish)
+	mesh.surface_end()
+	selection.mesh = mesh
+	selection.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	selection.visible = false
+	add_child(selection)
+
+func _update_aim_box(hit: Dictionary, captured: bool) -> void:
+	var key := _aim_key(hit, captured)
+	if key == aim_key:
+		return
+	aim_key = key
+	aim_shown = {} if key.is_empty() else aim_box(hit)
+	# 0.0.8.103 (demande de l'utilisateur) : le sol visé se teinte lui-même (seulement sa surface visible, shaders
+	# aim_contour.gdshaderinc) ; le cube ne sert plus qu'aux objets (cailloux, rochers, objets au sol), très pâle.
+	var on_ground: bool = aim_shown.has("cells")
+	_set_aim_surface(aim_shown if on_ground else {})
+	# 0.0.8.114 (demande de l'utilisateur : « on voit un carré blanc » sur les rochers) : plus de cube sur un rocher visé ;
+	# les cailloux et les objets au sol le gardent.
+	var on_rock: bool = not aim_shown.is_empty() and is_instance_valid(hit.get("collider")) and (hit.collider as Node).is_in_group("rocks")
+	selection.visible = not aim_shown.is_empty() and not on_ground and not on_rock
+	if not selection.visible:
+		return
+	var box: AABB = aim_shown.aabb
+	selection.global_position = box.get_center()
+	selection.scale = box.size + Vector3.ONE * 0.02
+
+# Axe le plus proche d'une normale, avec son sens (comme gesture_points et _free_beyond).
+static func _axis_of(normal: Vector3) -> Vector3:
+	var axis := Vector3.ZERO
+	var index := normal.abs().max_axis_index()
+	axis[index] = 1.0 if normal[index] >= 0.0 else -1.0
+	return axis
+
+# Contour du sol : jusqu'à 4 sous-cellules (centre en mètres). La sous-cellule creusée est celle 30 cm sous la surface
+# visée (arrondie) : la surface est 5 à 55 cm au-dessus de son point. La zone va donc de -26 cm à +65 cm sur l'axe visé,
+# vers l'extérieur (« out » : la normale pour creuser, vers le sol pour poser) ; sur cet axe, pas de trait (aim_half.w).
+const AIM_CELL_NAMES := ["aim_cell_a", "aim_cell_b", "aim_cell_c", "aim_cell_d"]
+const AIM_SIDE := 0.26
+const AIM_REACH := 0.65
+
+var aim_surface: Dictionary = {}
+
+func _set_aim_surface(shown: Dictionary) -> void:
+	aim_surface = shown
+	var cells: Array = shown.get("cells", [])
+	var out: Vector3 = shown.get("out", Vector3.UP)
+	var shift := out * ((AIM_REACH - AIM_SIDE) * 0.5)
+	for index in AIM_CELL_NAMES.size():
+		var value := Vector4.ZERO
+		if index < cells.size():
+			var center := Vector3(cells[index]) * SmoothTerrain.STEP + shift
+			value = Vector4(center.x, center.y, center.z, 1.0)
+		RenderingServer.global_shader_parameter_set(AIM_CELL_NAMES[index], value)
+	var half := Vector3.ONE * AIM_SIDE + out.abs() * ((AIM_REACH + AIM_SIDE) * 0.5 - AIM_SIDE)
+	# w : 0 aucun contour, sinon 1 + l'axe visé (1 x, 2 y, 3 z).
+	var axis := float(out.abs().max_axis_index() + 1)
+	RenderingServer.global_shader_parameter_set("aim_half", Vector4(half.x, half.y, half.z, axis if not cells.is_empty() else 0.0))
+	var tint: Color = AIM_COLORS.get(shown.get("gesture", "creuser"), AIM_COLORS.creuser)
+	RenderingServer.global_shader_parameter_set("aim_tint", Vector4(tint.r, tint.g, tint.b, tint.a))
+
+# Clic droit « Poser » avec une matière en main : le contour montre la pose ; sinon, le geste du clic gauche.
+func _aim_places() -> bool:
+	return player.brush == 0 and player.selected_type in PLACEABLE
+
+# Ce qui décide du contour, sans rien calculer de lourd : vide si rien à montrer.
+func _aim_key(hit: Dictionary, captured: bool) -> String:
+	if not captured or inventory_open or crafting_open or notebook_open or death_open:
+		return ""
+	if hit.is_empty() or not is_instance_valid(hit.get("collider")):
+		return ""
+	var place := _aim_places()
+	if player.camera.global_position.distance_to(hit.position) > (player.place_reach if place else player.break_reach) + 0.01:
+		return ""
+	var body: Object = hit.collider
+	var held: String = inventory.held().get("objet", "")
+	if body.is_in_group("ground") or (place and (body.is_in_group("rocks") or body.is_in_group("pebbles") or body.is_in_group("blocks"))):
+		# 0.0.8.101 : la vraie sous-cellule visée (dig_center), et terrain_edits : tout changement du sol refait le contour.
+		var center := SmoothTerrain.point_of(hit.position + hit.normal * 0.15) if place else dig_center(hit)
+		var normal: Vector3 = hit.normal
+		# 0.0.8.101 (signalé par l'utilisateur : jeu figé après avoir ramassé un caillou) : str() d'une liste, jamais « %d »
+		# (une valeur qui n'est pas un nombre faisait une erreur à chaque image).
+		return "t" + str([center, terrain_edits, normal.abs().max_axis_index(), player.left_mode, player.brush, player.brush_size, player.selected_type, held, game_mode])
+	return "o" + str([body.get_instance_id(), player.left_mode, player.selected_type, held])
+
+# Le contour du geste visé : {"gesture": creuser, recuperer ou poser, "aabb": la boîte} ; {} si rien à montrer.
+func aim_box(hit: Dictionary) -> Dictionary:
+	if hit.is_empty() or not is_instance_valid(hit.get("collider")):
+		return {}
+	var body: Object = hit.collider
+	# Le bois (arbre, branche, bois au sol) se coupe pièce par pièce : pas de contour.
+	if body.is_in_group("trees") or _ground_wood(hit) >= 0 or not aimed_wood(hit).is_empty():
+		return {}
+	var place := _aim_places()
+	if body.is_in_group("ground") or (place and (body.is_in_group("rocks") or body.is_in_group("pebbles") or body.is_in_group("blocks"))):
+		var cells: int = SIZE_CELLS[player.brush_size]
+		if place:
+			var spot := SmoothTerrain.point_of(hit.position + hit.normal * 0.15)
+			if terrain.density(spot) > 0.0:
+				spot = _free_beyond(spot, hit.normal)
+			var limit := -1
+			if game_mode == Inventory.SURVIVAL:
+				limit = Inventory.count(inventory.held())
+				cells = mini(cells, limit)
+			if cells <= 0:
+				return {}
+			# 0.0.8.101 : seulement les sous-cellules que le geste remplira vraiment (vides, pas dans le joueur), comme sculpt.
+			var free := gesture_points(spot, hit.normal, cells).filter(func(point: Vector3i) -> bool: return _in_terrain_limits(point) and terrain.density(point) <= 0.0 and not _inside_player(point))
+			if limit >= 0:
+				free = free.slice(0, limit)
+			return {} if free.is_empty() else {"gesture": "poser", "aabb": points_box(free), "cells": free, "out": -_axis_of(hit.normal)}
+		var center := dig_center(hit)
+		if not _in_terrain_limits(center) or terrain.density(center) <= 0.0:
+			return {}
+		match player.left_mode:
+			0:
+				# 0.0.8.101 (l'utilisateur : « elle vise du vide parfois ») : seulement les sous-cellules pleines, celles qui se creusent.
+				# 0.0.8.103 (#317) : en Survie, seulement la matière visée.
+				var aimed := aimed_matter(hit)
+				var full := gesture_points(center, hit.normal, cells).filter(func(point: Vector3i) -> bool: return _in_terrain_limits(point) and terrain.density(point) > 0.0 and same_matter(point, aimed))
+				return {"gesture": "creuser", "aabb": points_box(full), "cells": full, "out": _axis_of(hit.normal)}
+			2:
+				# Récupérer des matériaux : une poignée, la sous-cellule visée (Survie).
+				# 0.0.8.107 : une pioche en main : la pierre que le geste cassera (comme Casser, seulement la matière visée).
+				if game_mode == Inventory.SURVIVAL and terrain.is_stone(center) and tool_speed("pierre") > 1.0:
+					var aimed_stone := aimed_matter(hit)
+					var stone := gesture_points(center, hit.normal, cells).filter(func(point: Vector3i) -> bool: return _in_terrain_limits(point) and terrain.density(point) > 0.0 and same_matter(point, aimed_stone))
+					return {"gesture": "recuperer", "aabb": points_box(stone), "cells": stone, "out": _axis_of(hit.normal)}
+				if game_mode == Inventory.SURVIVAL and not terrain.is_stone(center):
+					# 0.0.8.106 : toutes les sous-cellules que le geste prendra (une seule pour une motte de gazon).
+					var taken: Array = [center] if not aimed_grass(hit).is_empty() else gather_points(hit, center)
+					return {"gesture": "recuperer", "aabb": points_box(taken), "cells": taken, "out": _axis_of(hit.normal)}
+		return {}
+	if body is Node and (body.is_in_group("pebbles") or body.is_in_group("rocks") or body.is_in_group("ground_items")):
+		# 0.0.8.107 : un objet ramassé dans cette image (corps pas encore effacé) : plus de contour.
+		if body.is_in_group("ground_items") and ground.index_of(body) < 0:
+			return {}
+		var box := shape_box(body)
+		if box.size.length() < 0.01:
+			return {}
+		# 0.0.8.107 : « Récupérer des matériaux » : seulement un rocher ou un caillou, une pioche en main (Survie).
+		if player.left_mode == 2:
+			if game_mode != Inventory.SURVIVAL or body.is_in_group("ground_items") or tool_speed("pierre") <= 1.0:
+				return {}
+			return {"gesture": "recuperer", "aabb": box}
+		return {"gesture": "recuperer" if player.left_mode == 1 else "creuser", "aabb": box}
+	return {}
+
+# Boîte de sous-cellules de 50 cm (centre de chacune : son point × STEP).
+static func points_box(points: Array) -> AABB:
+	var half := Vector3.ONE * SmoothTerrain.STEP * 0.5
+	var box := AABB(Vector3(points[0]) * SmoothTerrain.STEP - half, half * 2.0)
+	for point: Vector3i in points:
+		box = box.merge(AABB(Vector3(point) * SmoothTerrain.STEP - half, half * 2.0))
+	return box
+
+# Boîte d'un objet (caillou, rocher, objet au sol), d'après sa forme de collision (gardée en mémoire, jamais relue dans la
+# carte graphique) ; vide si sa forme n'est pas connue.
+static func shape_box(body: Node) -> AABB:
+	for child in body.get_children():
+		if not child is CollisionShape3D or child.shape == null or child.disabled:
+			continue
+		var shape: Shape3D = child.shape
+		var form: Transform3D = child.global_transform
+		if shape is ConvexPolygonShape3D:
+			var points: PackedVector3Array = shape.points
+			if points.is_empty():
+				continue
+			var box := AABB(form * points[0], Vector3.ZERO)
+			for point in points:
+				box = box.expand(form * point)
+			return box
+		var half := Vector3.ZERO
+		if shape is BoxShape3D:
+			half = shape.size * 0.5
+		elif shape is SphereShape3D:
+			half = Vector3.ONE * shape.radius
+		elif shape is CapsuleShape3D or shape is CylinderShape3D:
+			half = Vector3(shape.radius, shape.height * 0.5, shape.radius)
+		else:
+			continue
+		var b := form.basis
+		var reach := Vector3(absf(b.x.x) * half.x + absf(b.y.x) * half.y + absf(b.z.x) * half.z,
+			absf(b.x.y) * half.x + absf(b.y.y) * half.y + absf(b.z.y) * half.z,
+			absf(b.x.z) * half.x + absf(b.y.z) * half.y + absf(b.z.z) * half.z)
+		return AABB(form.origin - reach, reach * 2.0)
+	return AABB()
+# 0.0.8.9 (demande de l'utilisateur) : « casser / arracher » (3) : arrache les mauvaises herbes, qui restent au sol ;
+# « casser / récupérer des objets » (1) arrache aussi l'herbe, et la ramasse.
+const LEFT_MODES := ["creuser / casser", "casser / récupérer des objets", "récupérer des matériaux", "casser / arracher"]
+var action_menu: Control
+
+static func action_hint(left_mode: int, brush: int) -> String:
+	return "Clic gauche : %s · clic droit : %s · changer : B + T · taille : B + molette · inventaire : O + I" % [LEFT_MODES[clampi(left_mode, 0, LEFT_MODES.size() - 1)], BRUSH_NAMES[clampi(brush, 0, BRUSH_NAMES.size() - 1)].to_lower()]
+
+func open_action_menu() -> void:
+	notebook_mark("actions")
+	if is_instance_valid(action_menu) and is_instance_valid(player):
+		action_menu.open(player.left_mode, player.brush)
+
+func _on_action_chosen(row: int, index: int) -> void:
+	if row == 0:
+		player.left_mode = index
+		show_choice("Clic gauche : " + ActionMenu.ROWS[0][index])
+	else:
+		player.brush = index
+		show_choice("Clic droit : " + ActionMenu.ROWS[1][index])
+	var exploration: Label = find_child("ExplorationNotice", true, false)
+	if exploration != null:
+		exploration.text = action_hint(player.left_mode, player.brush)
+func _create_hud() -> void:
+	var layer := CanvasLayer.new()
+	hud_layer = layer
+	add_child(layer)
+	var left := VBoxContainer.new()
+	left.name = "LeftHUD"
+	left.position = Vector2(18,18)
+	left.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	left.add_theme_constant_override("separation",roundi(5 * text_scale))
+	layer.add_child(left)
+	# 0.0.7.2 : plus de « Bloc sélectionné » en haut à gauche : l'objet en main se voit dans la barre d'objets.
+	var exploration := Label.new()
+	exploration.name = "ExplorationNotice"
+	exploration.text = action_hint(0, 0)
+	exploration.add_theme_font_size_override("font_size",roundi(14 * text_scale))
+	exploration.add_theme_color_override("font_shadow_color",Color.BLACK)
+	exploration.add_theme_constant_override("shadow_outline_size",3)
+	exploration.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# 0.0.8.35 (demande de l'utilisateur) : l'aide (clic gauche, clic droit, B + T…) n'est plus affichée : elle est dans le
+	# carnet de route (O + C). Gardée cachée (le texte suit encore le choix du menu d'actions).
+	exploration.visible = false
+	left.add_child(exploration)
+	fps_label = Label.new()
+	fps_label.name = "FPS"
+	fps_label.text = "FPS : —"
+	fps_label.add_theme_font_size_override("font_size",roundi(20 * text_scale))
+	fps_label.add_theme_color_override("font_color",Color(1,1,1,1))
+	fps_label.add_theme_color_override("font_shadow_color",Color.BLACK)
+	fps_label.add_theme_constant_override("shadow_outline_size",4)
+	fps_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	left.add_child(fps_label)
+	var crosshair := Label.new()
+	crosshair.text = "+"
+	crosshair.add_theme_font_size_override("font_size", 30)
+	crosshair.add_theme_color_override("font_shadow_color", Color.BLACK)
+	crosshair.add_theme_constant_override("shadow_outline_size", 3)
+	crosshair.name = "Crosshair"
+	crosshair.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	crosshair.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	crosshair.set_anchors_preset(Control.PRESET_CENTER)
+	crosshair.offset_left = -20
+	crosshair.offset_right = 20
+	crosshair.offset_top = -24
+	crosshair.offset_bottom = 24
+	crosshair.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(crosshair)
+	# 0.0.7.8 : anneau de chargement autour de la croix (abattre, couper, récupérer).
+	ring = ProgressRing.new()
+	layer.add_child(ring)
+	# 0.0.7.2 : barre d'objets en bas au centre, écran d'inventaire (inventory_ui.gd) ; les messages juste au-dessus.
+	inventory_ui = InventoryUI.new()
+	add_child(inventory_ui)
+	inventory_ui.setup(inventory, text_scale)
+	inventory_ui.overflow.connect(drop_items)
+	# 0.0.8.72 : les sons de l'inventaire (ouvrir, fermer, prendre, poser, jeter, refus), au volume des menus.
+	inventory_ui.sounded.connect(play_ui)
+	# 0.0.9.3 (#324) : onglet Animaux du Créatif : le portrait choisi, puis clic droit sur le sol pour poser l'animal.
+	inventory_ui.animal_chosen.connect(choose_animal_brush)
+	# 0.0.7.17 : menu des actions (B + T), au-dessus des messages.
+	action_menu = ActionMenu.new()
+	action_menu.text_scale = text_scale
+	action_menu.bottom_margin = inventory_ui.hud_height() + 56.0
+	layer.add_child(action_menu)
+	action_menu.chosen.connect(_on_action_chosen)
+	hint = Label.new()
+	hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	hint.offset_bottom = -inventory_ui.hud_height() - 8
+	hint.offset_top = hint.offset_bottom - 40
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint.add_theme_font_size_override("font_size", roundi(19 * text_scale))
+	hint.add_theme_color_override("font_shadow_color", Color.BLACK)
+	hint.add_theme_constant_override("shadow_outline_size", 4)
+	layer.add_child(hint)
+	# 0.0.9.19 (#361) : la recherche lancée par la loupe « Trouver » (O + F) : juste au-dessus, une loupe, l'objet cherché,
+	# où le trouver ou comment le faire, et la touche pour arrêter (O + D) ; tant que la recherche dure.
+	find_bar = PanelContainer.new()
+	find_bar.name = "Recherche"
+	var find_style := StyleBoxFlat.new()
+	find_style.bg_color = Color(0.08, 0.07, 0.16, 0.72)
+	find_style.set_corner_radius_all(8)
+	find_style.set_content_margin_all(roundf(6 * text_scale))
+	find_style.content_margin_left = roundf(10 * text_scale)
+	find_style.content_margin_right = roundf(12 * text_scale)
+	find_bar.add_theme_stylebox_override("panel", find_style)
+	find_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	find_bar.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	find_bar.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	find_bar.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	find_bar.offset_bottom = hint.offset_top - 2
+	find_bar.offset_top = find_bar.offset_bottom
+	find_bar.visible = false
+	layer.add_child(find_bar)
+	var find_row := HBoxContainer.new()
+	find_row.add_theme_constant_override("separation", roundi(8 * text_scale))
+	find_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	find_bar.add_child(find_row)
+	var lens := CraftingUI.FindButton.new()
+	lens.flat = true
+	lens.disabled = true
+	lens.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lens.custom_minimum_size = Vector2(24, 24) * text_scale
+	find_row.add_child(lens)
+	find_label = Label.new()
+	find_label.name = "Texte"
+	find_label.add_theme_font_size_override("font_size", roundi(15 * text_scale))
+	find_label.add_theme_color_override("font_shadow_color", Color.BLACK)
+	find_label.add_theme_constant_override("shadow_outline_size", 3)
+	find_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	find_row.add_child(find_label)
+	# Coordonnées (0.0.3.14) : en haut à droite, sous les rappels F1 à F3, si activées dans Vidéo.
+	coordinates_label = Label.new()
+	coordinates_label.name = "Coordinates"
+	coordinates_label.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	coordinates_label.offset_left = -280
+	coordinates_label.offset_right = -18
+	coordinates_label.offset_top = 18 + roundi(80 * text_scale)
+	coordinates_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	coordinates_label.add_theme_font_size_override("font_size", roundi(16 * text_scale))
+	coordinates_label.add_theme_color_override("font_shadow_color", Color.BLACK)
+	coordinates_label.add_theme_constant_override("shadow_outline_size", 3)
+	coordinates_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	coordinates_label.visible = false
+	layer.add_child(coordinates_label)
+	# 0.0.8.28 (#154) : la mini-carte, en haut à droite ; l'heure et les coordonnées dessous (_place_under_map).
+	minimap = MapUI.new()
+	minimap.name = "MiniCarte"
+	minimap.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	minimap.setup(world_map, player)
+	minimap.set_options("medium", "2", "fixed")
+	layer.add_child(minimap)
+	# 0.0.8.27 (#160) : l'heure, en haut à droite sous les coordonnées (0.0.8.28 : sous la mini-carte).
+	clock_label = Label.new()
+	clock_label.name = "Heure"
+	clock_label.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	clock_label.offset_left = -280
+	clock_label.offset_right = -18
+	clock_label.offset_top = 18 + roundi(104 * text_scale)
+	clock_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	clock_label.add_theme_font_size_override("font_size", roundi(18 * text_scale))
+	clock_label.add_theme_color_override("font_shadow_color", Color.BLACK)
+	clock_label.add_theme_constant_override("shadow_outline_size", 3)
+	clock_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	clock_label.text = clock_text()
+	layer.add_child(clock_label)
+	_place_under_map()
+	# 0.0.8.25 (#140) : ce qu'on regarde (à portée). 0.0.8.35 (demande de l'utilisateur) : en haut à droite, un peu à
+	# gauche de la mini-carte, avec à droite du texte une petite image de ce que c'est (_place_under_map).
+	looked_box = HBoxContainer.new()
+	looked_box.name = "RegardCadre"
+	looked_box.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	looked_box.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	looked_box.alignment = BoxContainer.ALIGNMENT_END
+	looked_box.add_theme_constant_override("separation", roundi(8 * text_scale))
+	looked_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(looked_box)
+	# 0.0.9.9 (#335) : la marque du détecteur (petite, dessinée), juste à gauche du nom.
+	looked_mark = ObjectDetector.Mark.new()
+	looked_mark.name = "Detecteur"
+	looked_mark.custom_minimum_size = Vector2.ONE * roundi(18 * text_scale)
+	looked_mark.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	looked_mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	looked_mark.visible = false
+	looked_box.add_child(looked_mark)
+	var looked_lines := VBoxContainer.new()
+	looked_lines.name = "RegardLignes"
+	looked_lines.add_theme_constant_override("separation", 0)
+	looked_lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	looked_box.add_child(looked_lines)
+	looked_label = Label.new()
+	looked_label.name = "Regard"
+	looked_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	looked_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	looked_label.add_theme_font_size_override("font_size", roundi(17 * text_scale))
+	looked_label.add_theme_color_override("font_shadow_color", Color.BLACK)
+	looked_label.add_theme_constant_override("shadow_outline_size", 3)
+	looked_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	looked_lines.add_child(looked_label)
+	looked_info = Label.new()
+	looked_info.name = "RegardInfos"
+	looked_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	looked_info.add_theme_font_size_override("font_size", roundi(13 * text_scale))
+	looked_info.add_theme_color_override("font_color", Color(0.88, 0.9, 0.84))
+	looked_info.add_theme_color_override("font_shadow_color", Color.BLACK)
+	looked_info.add_theme_constant_override("shadow_outline_size", 3)
+	looked_info.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	looked_info.visible = false
+	looked_lines.add_child(looked_info)
+	looked_reason = Label.new()
+	looked_reason.name = "RegardRaison"
+	looked_reason.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	looked_reason.add_theme_font_size_override("font_size", roundi(13 * text_scale))
+	looked_reason.add_theme_color_override("font_color", Color(1.0, 0.62, 0.55))
+	looked_reason.add_theme_color_override("font_shadow_color", Color.BLACK)
+	looked_reason.add_theme_constant_override("shadow_outline_size", 3)
+	looked_reason.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	looked_reason.visible = false
+	looked_lines.add_child(looked_reason)
+	looked_icon = TextureRect.new()
+	looked_icon.name = "RegardImage"
+	looked_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	looked_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	# 0.0.9.3 : le portrait d'un animal (256 points) réduit proprement.
+	looked_icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	looked_icon.custom_minimum_size = Vector2.ONE * roundi(30 * text_scale)
+	looked_icon.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	looked_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	looked_box.add_child(looked_icon)
+	# 0.0.8.35 (demande de l'utilisateur) : dans un nouveau monde, « O + C : carnet de route » en bas, bien visible,
+	# jusqu'à la première ouverture du carnet dans ce monde (notebook_opened, joueur.json « carnet_ouvert »).
+	notebook_reminder = Label.new()
+	notebook_reminder.name = "RappelCarnet"
+	notebook_reminder.text = NOTEBOOK_REMINDER
+	notebook_reminder.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	notebook_reminder.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	notebook_reminder.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	notebook_reminder.offset_bottom = -roundi(118 * text_scale)
+	notebook_reminder.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	notebook_reminder.add_theme_font_size_override("font_size", roundi(24 * text_scale))
+	notebook_reminder.add_theme_color_override("font_color", Color("#ffe08a"))
+	notebook_reminder.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.85))
+	notebook_reminder.add_theme_constant_override("outline_size", roundi(6 * text_scale))
+	notebook_reminder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	notebook_reminder.visible = not notebook_opened
+	layer.add_child(notebook_reminder)
+	_place_under_map()
+	_create_health_hud(layer)
+
+func set_coordinates_visible(on: bool) -> void:
+	coordinates_label.visible = on
+	_update_coordinates()
+
+func coordinates_text() -> String:
+	var at := player_coordinates()
+	return "X %d · Y %d · Z %d" % [at.x, at.y, at.z]
+
+# 0.0.8.99 (P3) : le texte seulement quand le bloc change (avant : refait à chaque image).
+var _shown_coordinates := Vector3i(999999, 0, 0)
+
+func _update_coordinates() -> void:
+	if is_instance_valid(coordinates_label) and coordinates_label.visible and is_instance_valid(player):
+		var at := player_coordinates()
+		if at != _shown_coordinates:
+			_shown_coordinates = at
+			coordinates_label.text = coordinates_text()
+
+# Taille du texte changée en pause (Paramètres, 0.0.3.9) : textes du jeu mis à jour aussitôt.
+func apply_text_scale(scale: float) -> void:
+	# 0.0.8.99 (S4) : carnet fait d'avance mais encore jamais ouvert : refait à la prochaine ouverture, à la nouvelle taille
+	# (comme avant, où il était fait à la première ouverture).
+	if is_instance_valid(notebook_ui) and not notebook_open and not is_equal_approx(scale, text_scale):
+		notebook_ui.queue_free()
+		notebook_ui = null
+	text_scale = scale
+	if is_instance_valid(hint):
+		hint.add_theme_font_size_override("font_size", roundi(19 * text_scale))
+		coordinates_label.add_theme_font_size_override("font_size", roundi(16 * text_scale))
+		coordinates_label.offset_top = 18 + roundi(80 * text_scale)
+		var exploration: Label = find_child("ExplorationNotice",true,false)
+		exploration.add_theme_font_size_override("font_size",roundi(14 * text_scale))
+		fps_label.add_theme_font_size_override("font_size",roundi(20 * text_scale))
+		fps_label.get_parent().add_theme_constant_override("separation",roundi(5 * text_scale))
+		if is_instance_valid(action_menu):
+			action_menu.text_scale = text_scale
+			action_menu.queue_redraw()
+
+func _process(delta: float) -> void:
+	if not is_instance_valid(player):
+		return
+	# 0.0.7.24 : sans le travail de fond de l'image d'avant (sinon le budget, un quart de l'image, se nourrissait de lui-même :
+	# 90 à 110 ms par image mesurées sur le Web).
+	frame_usec = lerpf(frame_usec, maxf(delta * 1_000_000.0 - last_work_usec, 1000.0), 0.1)
+	_step_destination(delta)
+	_end_warm()
+	_step_ui_prewarm()
+	if perf_on:
+		_process_measured(delta)
+		return
+	_update_fps(delta)
+	_update_ring()
+	_update_day(delta)
+	_update_fire(delta)
+	_update_bags(delta)
+	_update_map(delta)
+	_update_looked(delta)
+	_update_health(delta)
+	if not sliding_trees.is_empty():
+		_update_slides(delta)
+	_update_collisions()
+	_update_underwater()
+	_update_water(delta)
+	_update_animals(delta)
+	animal_gesture.update(delta)
+	_update_pelote(delta)
+	_update_ball(delta)
+	# Sauvegarde régulière (petits fichiers, seulement les zones modifiées : pas de saccade).
+	played_since_save += delta
+	_step_regrow(delta)
+	_step_stuck_spears(delta)
+	_step_notebook()
+	autosave_time += delta
+	if _save_due(delta):
+		save_now()
+	notice_time = maxf(0.0, notice_time - delta)
+	var captured := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+	var hit: Dictionary = player.get_target()
+	_update_aim_box(hit, captured)
+	# Zones autour du joueur : file mise à jour en changeant de zone, travail étalé sur les images.
+	var here := player_coordinates()
+	if Zones.zone_of(here) != zone_center:
+		update_zones(here)
+	process_zone_queue()
+	_settle_terrain(delta)
+	_process_hide_queue()
+	update_terrain_view(false, Vector2i(floori(player.position.x / SmoothTerrain.ZONE_SIZE), floori(player.position.z / SmoothTerrain.ZONE_SIZE)))
+	var work_at := Time.get_ticks_usec()
+	_process_background_work()
+	last_work_usec = Time.get_ticks_usec() - work_at
+	_update_pebble_blocks()
+	# Image calme (rien à construire) : un modèle d'arbre de plus préparé d'avance.
+	if terrain_queue.is_empty() and far_queue.is_empty() and tree_queue.is_empty():
+		Trees.warm_next()
+	hint.text = notice if notice_time > 0.0 else (ground_wood_hint(hit) if captured else "")
+	_update_find_bar()
+	_update_coordinates()
+
+
+# 0.0.7.21 : travail de fond (terrain, arbres, lointain) dans un seul budget par image, selon la limite d'images par
+# seconde : l'image garde le temps du rendu et du jeu (FRAME_BASE_USEC). Avant : chaque file avait le sien (jusqu'à
+# 15 ms en tout : images sous 100 par seconde en marchant). Terrain la moitié, arbres jusqu'aux trois quarts, lointain
+# le reste ; s'il reste du temps, encore du terrain. Ouverture du monde : le plus grand budget.
+const FRAME_BASE_USEC := 5000
+const WORK_MIN_USEC := 1500
+const WORK_MAX_USEC := 8000
+const SLOW_WORK_MAX_USEC := 30000
+# Durée moyenne d'une image (µs), pour le budget à petit nombre d'images.
+var frame_usec := 16_000.0
+var last_work_usec := 0.0
+# 0.0.7.24 : plafond du budget à petit nombre d'images sur le Web (rendu Compatibility).
+const SLOW_WORK_MAX_WEB_USEC := 15000
+
+func work_budget() -> int:
+	if behind_loading:
+		return LOADING_WORK_USEC if is_compat() else LOADING_WORK_PC_USEC
+	if opening_columns:
+		return WORK_MAX_USEC
+	var fps: int = Engine.max_fps if Engine.max_fps > 0 else 144
+	var budget := int(1_000_000.0 / fps) - FRAME_BASE_USEC
+	# 0.0.7.23 : sous 30 images par seconde (PC bon marché, Web : 8 à 13 mesurées), un quart de la durée réelle de l'image,
+	# au plus SLOW_WORK_MAX_USEC : à 8 images par seconde, le monde se construisait 6 à 7 fois moins vite qu'à 60.
+	if frame_usec > 33_000.0:
+		budget = maxi(budget, mini(int(frame_usec * 0.25), SLOW_WORK_MAX_WEB_USEC if is_compat() else SLOW_WORK_MAX_USEC))
+		return budget
+	# Web (rendu Compatibility) : le rendu y prend bien plus de l'image.
+	if is_compat():
+		budget = mini(budget, 4000)
+	return clampi(budget, WORK_MIN_USEC, WORK_MAX_USEC)
+
+
+# 0.0.7.22 (demande de l'utilisateur) : sol de cette place construit ? Colonne affichée mais pas encore construite : non,
+# et elle passe en tête de la file (le joueur attend au bord, player._stay_on_loaded_ground). Hors de la vue ou du
+# monde : oui (rien à attendre).
+func ground_ready(at: Vector3) -> bool:
+	var column := Vector2i(floori(at.x / SmoothTerrain.ZONE_SIZE), floori(at.z / SmoothTerrain.ZONE_SIZE))
+	if built_columns.has(column) or not shown_columns.has(column):
+		return true
+	var index := terrain_queue.find(column)
+	if index > 0:
+		terrain_queue.remove_at(index)
+		terrain_queue.push_front(column)
+	elif index < 0:
+		terrain_queue.push_front(column)
+	return false
+
+func _process_background_work() -> void:
+	var budget := work_budget()
+	var start := Time.get_ticks_usec()
+	var at := start
+	# Une colonne à 2 zones ou moins attend (la file va des plus proches aux plus loin) : surtout le terrain.
+	if not terrain_queue.is_empty():
+		var first: Vector2i = terrain_queue[0]
+		var ring := maxi(absi(first.x - view_center.x), absi(first.y - view_center.y))
+		# 0.0.7.34 : derrière l'écran de chargement sur PC, les colonnes proches (9 × 9) d'abord, presque tout le budget ;
+		# leurs arbres, herbe et plantes avec le reste ; le lointain ensuite (avant : partagé, 22 colonnes par seconde).
+		if behind_loading and not is_compat() and ring <= NEAR_REVEAL_ZONES:
+			_process_terrain_queue(budget * 7 / 8)
+			_process_tree_queue(maxi(start + budget * 15 / 16 - Time.get_ticks_usec(), 300))
+			_process_detail_queue(maxi(start + budget - Time.get_ticks_usec(), 300))
+			if perf_on:
+				_perf("terrain_file", at)
+			return
+		# Colonnes proches faites : leurs détails et l'horizon avant les colonnes plus loin (faites en jouant).
+		if behind_loading and not is_compat():
+			_process_tree_queue(maxi(budget / 4, 300))
+			_process_detail_queue(maxi(start + budget * 5 / 8 - Time.get_ticks_usec(), 300))
+			_process_far_queue(maxi(start + budget - Time.get_ticks_usec(), FAR_MIN_USEC))
+			return
+		if ring <= 2:
+			# Juste à côté du joueur : trois quarts du budget pour le terrain, le reste pour le lointain (0.0.7.24 : avant,
+			# tout pour le terrain ; en vol rapide, il y a toujours une colonne proche en attente, le lointain n'avançait
+			# plus et le paysage disparaissait, mesures Web). Les arbres attendent.
+			_process_terrain_queue(budget * 3 / 4)
+			if perf_on:
+				_perf("terrain_file", at)
+				at = Time.get_ticks_usec()
+			_process_far_queue(maxi(start + budget - Time.get_ticks_usec(), FAR_MIN_USEC))
+			if perf_on:
+				_perf("lointain", at)
+			return
+	_process_terrain_queue(budget / 2)
+	if perf_on:
+		_perf("terrain_file", at)
+		at = Time.get_ticks_usec()
+	_process_tree_queue(maxi(start + budget * 5 / 8 - Time.get_ticks_usec(), 300))
+	_process_detail_queue(maxi(start + budget * 3 / 4 - Time.get_ticks_usec(), 300))
+	if perf_on:
+		_perf("arbres_file", at)
+		at = Time.get_ticks_usec()
+	_process_far_queue(maxi(start + budget - Time.get_ticks_usec(), FAR_MIN_USEC))
+	if perf_on:
+		_perf("lointain", at)
+		at = Time.get_ticks_usec()
+	var left := start + budget - Time.get_ticks_usec()
+	if left > 500 and not terrain_queue.is_empty():
+		_process_terrain_queue(left)
+		if perf_on:
+			_perf("terrain_file", at)
+
+# Même chose que _process, chaque tâche chronométrée à part (mesures seulement : tools/mesure_tout.gd, mesure_perf.gd).
+# Chantier d'optimisation (après 0.0.8.89) : une ligne par tâche (avant : sept tâches comptées ensemble, et _update_looked
+# et _step_stuck_spears, ajoutées depuis, manquaient) ; tests/mesure_test.gd vérifie que les deux fonctions font les mêmes
+# appels. Une tâche ajoutée à _process s'ajoute ici aussi.
+func _process_measured(delta: float) -> void:
+	var at := Time.get_ticks_usec()
+	_update_fps(delta)
+	at = _perf_next("compteur_images", at)
+	_update_ring()
+	at = _perf_next("anneau", at)
+	_update_day(delta)
+	at = _perf_next("jour_nuit", at)
+	_update_fire(delta)
+	at = _perf_next("feu", at)
+	_update_bags(delta)
+	at = _perf_next("sacs", at)
+	_update_map(delta)
+	at = _perf_next("carte", at)
+	_update_looked(delta)
+	at = _perf_next("regard", at)
+	_update_health(delta)
+	at = _perf_next("vie", at)
+	if not sliding_trees.is_empty():
+		_update_slides(delta)
+		at = _perf_next("arbres_qui_glissent", at)
+	_update_collisions()
+	at = _perf_next("collisions", at)
+	_update_underwater()
+	at = _perf_next("sous_l_eau", at)
+	_update_water(delta)
+	at = _perf_next("eau", at)
+	_update_animals(delta)
+	animal_gesture.update(delta)
+	at = _perf_next("animaux", at)
+	_update_pelote(delta)
+	_update_ball(delta)
+	at = _perf_next("animaux", at)
+	played_since_save += delta
+	_step_regrow(delta)
+	at = _perf_next("repousse", at)
+	_step_stuck_spears(delta)
+	at = _perf_next("epieux_plantes", at)
+	_step_notebook()
+	at = _perf_next("carnet", at)
+	autosave_time += delta
+	if _save_due(delta):
+		at = Time.get_ticks_usec()
+		save_now()
+		at = _perf_next("sauvegarde", at)
+	notice_time = maxf(0.0, notice_time - delta)
+	var captured := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+	var hit: Dictionary = player.get_target()
+	_update_aim_box(hit, captured)
+	at = _perf_next("visee", at)
+	var here := player_coordinates()
+	if Zones.zone_of(here) != zone_center:
+		update_zones(here)
+	at = _perf_next("zones_liste", at)
+	process_zone_queue()
+	at = _perf_next("zones_file", at)
+	_settle_terrain(delta)
+	at = _perf_next("gravite", at)
+	_process_hide_queue()
+	at = _perf_next("cacher", at)
+	update_terrain_view(false, Vector2i(floori(player.position.x / SmoothTerrain.ZONE_SIZE), floori(player.position.z / SmoothTerrain.ZONE_SIZE)))
+	at = _perf_next("terrain_vue", at)
+	var work_at := Time.get_ticks_usec()
+	_process_background_work()
+	last_work_usec = Time.get_ticks_usec() - work_at
+	at = _perf_next("travail_de_fond", at)
+	_update_pebble_blocks()
+	at = _perf_next("cailloux", at)
+	if terrain_queue.is_empty() and far_queue.is_empty() and tree_queue.is_empty():
+		Trees.warm_next()
+		at = _perf_next("arbres_avance", at)
+	# Le texte du bois visé : en jeu, calculé seulement souris capturée. La fenêtre de mesure ne la capture jamais : ici il
+	# est toujours calculé (pour être compté), et affiché comme en jeu.
+	var wood_hint := ground_wood_hint(hit)
+	hint.text = notice if notice_time > 0.0 else (wood_hint if captured else "")
+	at = _perf_next("indice_bois", at)
+	# 0.0.9.21 : la barre « Trouver » (0.0.9.19, #361) aussi.
+	_update_find_bar()
+	at = _perf_next("trouver", at)
+	_update_coordinates()
+	_perf("coordonnees", at)
+
+# level : 0 = −, 1 = Par défaut, 2 = + (textes complets d'avant 0.0.3.3), selon Synthèse des textes.
+# 0.0.5.11 : plus affiché (page Comment jouer retirée) ; gardé comme résumé des commandes, vérifié par les tests.
+static func get_help_text(level: int = 2) -> String:
+	if level == 0:
+		return "ZQSD : marcher. ↑ ↓ + A : vitesse (⌫ ⌫ : défaut). Espace : sauter ; deux fois : voler. Clic gauche : creuser ; droit : poser, aplanir ou lisser (B + T).
+Molette ou 1 à 0 : barre d'objets ; O + I : inventaire ; B + molette : taille. Échap : pause. F1 : mondes. F4 : vue."
+	if level == 1:
+		return "ZQSD / WASD : marcher (← → : de côté). Souris : regarder. Espace : sauter.
+Y : se baisser. Ctrl : courir, Maj sur le Web (mode dans Contrôles).
+↑ ↓ + A : tout le déplacement plus ou moins vite ; + W : marche, + Ctrl : course,
+⌫ + touche : par défaut ; ⌫ deux fois : tout.
+Espace deux fois : voler (Espace monte, Y descend) ; encore deux fois : arrêter.
+Menu des actions (B + T, molette pour choisir, T pour l'autre ligne) : clic gauche creuser / casser, casser / récupérer des objets ou récupérer des matériaux ; clic droit poser, aplanir ou lisser.
+B + molette : taille du geste (1/8, 1/4, 1/2 bloc). Molette ou 1 à 0 : barre d'objets. O + I : inventaire.
+Échap : pause. F1 : liste des mondes. F3 : Informations.
+F4 : vue (première personne, de derrière, de devant).
+Portée : %d blocs. Maximum : %d blocs, hauteur %d (Y 0 sur le sol plat).
+Constructions et position sauvegardées (pause, retour, fermeture, toutes les 45 s).
+Touches modifiables : Paramètres → Contrôles." % [int(PlayerScript.REACH), MAX_BLOCKS, MAX_BUILD_HEIGHT]
+	return "ZQSD / WASD : marcher ; ← → : aller de côté. Souris : regarder. Espace : sauter.
+Y : se baisser. Ctrl : courir (Maj sur le Web). Modes dans Contrôles : Maintenir, Basculer,
+et pour courir Maintenir conditionnel (un appui lance la course ; s'arrêter,
+sauter, se baisser ou la pause l'arrêtent, puis il faut réappuyer sur Ctrl).
+↑ + A maintenus : tout le déplacement (marche, course, baissé, vol) de plus en plus rapide ;
+↓ + A : de plus en plus lent. ↑ ou ↓ avec W : la marche seule ; avec Ctrl : la course seule ;
+avec clic gauche ou droit : rien pour l'instant (un clic = un geste sur le terrain).
+Ces touches font bouger les barres de Paramètres → Attributs elles-mêmes : chacune s'arrête au bord du rouge
+dans un monde par défaut, au bout de la barre en mode développeur.
+Les barres restent comme ça (enregistrées avec le monde). A ou W tenus avec ↑, ↓ ou ⌫ ne font pas bouger.
+⌫ + la même touche (A, W, R, clic) : cette valeur par défaut ;
+⌫ deux fois : tout par défaut.
+Voler : Espace deux fois (rapidement) ; en vol, pas de gravité, Espace maintenu monte,
+Y maintenu descend ; Espace deux fois à nouveau : on retombe. Vitesses dans Attributs → Voler,
+↑ ↓ comptent aussi en vol. R en vol : voler vite.
+Nager : dans l'eau profonde, on flotte ; Espace maintenu monte, Y maintenu plonge (ou avancer en regardant en bas) ;
+R : nager vite ; Espace contre la rive : sortir de l'eau. Les rivières emportent doucement vers l'aval.
+
+Terrain lisse (sous-cellules de 50 cm, 8 par bloc de 1 m) : clic gauche creuse ; clic droit utilise le pinceau
+choisi avec B + T : Poser (la matière en main), Aplanir (sol mis à la hauteur visée)
+ou Lisser (formes adoucies). B + molette : taille du geste, 1/8, 1/4 ou 1/2 bloc (1, 2 ou 4 sous-cellules).
+Le choix s'affiche en bas quand on le change. Poser : jusqu'à 40 blocs de haut.
+Sous le gazon : 5 m de terre qu'on peut creuser, 10 m de pierre et 10 m de pierre sombre (à la pioche), puis la Roche-mère, incassable.
+Les blocs posés avant sont conservés ; plus de casse ni de pose de blocs pour l'instant.
+
+Barre d'objets (molette ou 1 à 0) : l'objet en main. O + I : inventaire (Créatif : Matériaux naturels, Outils ; Survie : 4 cases). Avec la pioche, le clic gauche casse aussi la pierre.
+Le sable reste immobile, même sans support.
+
+Échap : pause et souris libre. Reprendre / Échap : retour direct au jeu.
+Le clic de capture ne casse ni ne pose. F1 : liste des mondes.
+F3 : Informations du monde (jeu en pause).
+F4 : changer de vue, première personne, de derrière, puis de devant (on voit son personnage).
+
+Portée : %d blocs. Base protégée. Maximum : %d blocs présents.
+Hauteur maximale : %d blocs au-dessus du sol plat (sommet à Y %d).
+Construction : %s.
+%s
+
+Nom, graine, mode, constructions et position sauvegardés : pause, retour aux mondes, fermeture, toutes les 45 s.
+Touches modifiables (clavier, clics, molette) : Paramètres → Contrôles, aussi depuis la pause." % [int(PlayerScript.REACH), MAX_BLOCKS, MAX_BUILD_HEIGHT, MAX_BUILD_HEIGHT, build_range_text(), COORDINATES_NOTE]
+
+func get_world_info_text(level: int = 2) -> String:
+	# Position du joueur (0.0.3.14), en tête, à tous les niveaux de détail.
+	var who: String = CharacterPreview.CHARACTERS.get(player.character, CharacterPreview.CHARACTERS.boy14).name
+	if CharacterPreview.is_human(player.character):
+		who += ", " + CharacterPreview.SKINS.get(player.skin, CharacterPreview.SKINS.light).name.to_lower()
+	return "Votre position actuelle : %s
+Personnage : %s
+%s
+%s
+%s
+%s" % [coordinates_text(), who, WorldMetadata.stats_text(creation_text, world_stats, float(world_stats.get("temps_de_jeu", 0.0)) + played_since_save), zones_text(), animals_text(), _world_info_body(level)]
+
+# 0.0.5.1 : mesures en direct (aussi dans le navigateur) : zones, temps de chargement et de recalcul, images/s.
+func zones_text() -> String:
+	return "Zones de %d m chargées : %d (distance %d) · zone : %.1f ms · recalcul : %.1f ms · %d images/s" % [Zones.ZONE_SIZE, loaded_zones.size(), load_distance, last_zone_load_ms, last_section_ms, Engine.get_frames_per_second()]
+
+# Ligne ajoutée au mode quand le mode développeur a déjà servi (vide sinon).
+func _used_note() -> String:
+	return "
+" + DEVELOPER_USED_NOTE if developer_used else ""
+
+# Le compteur ne refait son texte que deux fois par seconde pendant le jeu.
+func _update_fps(delta: float) -> void:
+	fps_elapsed += delta
+	if fps_elapsed < FPS_INTERVAL:
+		return
+	fps_elapsed = fmod(fps_elapsed,FPS_INTERVAL)
+	fps_label.text = "FPS : %d" % Engine.get_frames_per_second()
+
+func _notification(what: int) -> void:
+	# 0.0.8.13 : monde fermé : les fils de calcul du terrain s'arrêtent.
+	if what == NOTIFICATION_PREDELETE and terrain_workers != null:
+		terrain_workers.stop()
+		terrain_workers = null
+	if is_instance_valid(fps_label) and what in [NOTIFICATION_PAUSED,NOTIFICATION_UNPAUSED]:
+		fps_label.visible = what == NOTIFICATION_UNPAUSED
+		fps_elapsed = 0.0
+
+func _read_creation_date() -> void:
+	creation_text = WorldMetadata.read_creation(save_folder)
+	world_stats = WorldMetadata.opened(save_folder)
+
+static func format_creation_date(value: Variant) -> String:
+	return WorldMetadata.format_creation_date(value)
+
+func _world_info_body(level: int) -> String:
+	if level == 0:
+		return "Monde : %s · Graine : %d
+Mode : %s" % [world_name, terrain_seed, world_mode_text] + _used_note()
+	if level == 1:
+		return "Monde : %s
+Graine : %d
+Mode : %s
+Base %d × %d, plage de sable d'environ %d m².
+Constructions sauvegardées." % [world_name, terrain_seed, world_mode_text, int(base_size.x), int(base_size.z), sand_area()] + _used_note()
+	var mode_line := "Mode : %s — %s" % [world_mode_text, "attributs de Paramètres → Attributs" if developer_mode else "attributs par défaut, non modifiables"]
+	mode_line += _used_note()
+	return "Monde : %s
+Graine : %d
+%s
+
+Relief selon la graine : collines jusqu'à 3 m, petites bosses, parfois une crête abrupte ou un trou,
+petits et grands déserts de sable ; plat autour de l'apparition ; en herbe ;
+une plage de sable d'environ %d m² à une dizaine de mètres de l'apparition.
+Sous-sol : %s (à casser à la pioche), puis la Roche-mère incassable.
+
+Base plate : largeur %d × longueur %d blocs (%s), sol à Y 0
+Construction : hauteur maximale %d blocs au-dessus du sol plat (sommet à Y %d), %s.
+%s
+
+Nom, graine, mode, constructions et position sauvegardés." % [world_name, terrain_seed, mode_line, sand_area(), ("5 m de terre, 20 m de pierre et 20 m de pierre sombre" if int(generation_options.get("version", 0)) >= 19 else "5 m de terre, 10 m de pierre et 10 m de pierre sombre"), int(base_size.x), int(base_size.z), base_range_text(_half_zones()), MAX_BUILD_HEIGHT, MAX_BUILD_HEIGHT, build_range_text(_half_zones()), COORDINATES_NOTE]
+# 0.0.7.24 : le lointain avance toujours un peu à chaque image (jamais affamé par le terrain).
+const FAR_MIN_USEC := 800
+
+func _set_hud_visible(on: bool) -> void:
+	if is_instance_valid(hud_layer):
+		hud_layer.visible = on
+	if is_instance_valid(inventory_ui):
+		inventory_ui.visible = on
+
+func _exit_tree() -> void:
+	GameSounds.set_muffle(0.0)
+	if _cave_reverb != null:
+		for bus_name: String in CAVE_ECHO_BUSES:
+			var bus := AudioServer.get_bus_index(bus_name)
+			for index in range(AudioServer.get_bus_effect_count(bus) - 1, -1, -1):
+				if AudioServer.get_bus_effect(bus, index) == _cave_reverb:
+					AudioServer.remove_bus_effect(bus, index)
+		_cave_reverb = null

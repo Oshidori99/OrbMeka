@@ -161,7 +161,7 @@ func _run() -> void:
 	root.add_child(app)
 	await process_frame
 	check(app.control_buttons.walk_up.text == "↑" and app.control_slot_texts("walk_up")[1] == "W" and app.control_slot_texts("break_up")[1] == "Clic gauche" and app.control_buttons.speed_reset_all.text == "⌫", "new actions in Contrôles")
-	var help: String = load("res://scripts/world.gd").get_help_text(2)
+	var help: String = load("res://scripts/world/world.gd").get_help_text(2)
 	check(help.contains("avec W : la marche seule") and help.contains("⌫ deux fois") and help.contains("barres de Paramètres → Attributs elles-mêmes") and help.contains("bord du rouge") and help.contains("Portée : 5 blocs"), "Comment jouer explains the combinations")
 	root.remove_child(app)
 	app.queue_free()

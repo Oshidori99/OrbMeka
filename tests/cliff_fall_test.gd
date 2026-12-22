@@ -66,7 +66,7 @@ func _run() -> void:
 			break
 	check(spread > 0 and flat.density(base + Vector3i(0, 3, 0)) <= 0.0, "a placed pile of sand still spreads (%d moves)" % spread)
 	# Le monde refait les zones d'une chute ensemble : moins de recalculs qu'à chaque cran.
-	var world_script: Script = load("res://scripts/world.gd")
+	var world_script: Script = load("res://scripts/world/world.gd")
 	check(world_script.FALL_REFRESH_SECONDS >= 3.0 * world_script.FALL_SECONDS, "zones of a fall rebuilt together, at most every %.2f s (each step: %.2f s)" % [world_script.FALL_REFRESH_SECONDS, world_script.FALL_SECONDS])
 	# --- 0.0.8.34 (demandes de l'utilisateur : une crevasse ou une grotte ne s'effondre jamais d'un coup ; choix « près du
 	# geste ») : le sol d'origine ne tombe que si le joueur creuse tout près (1 m), jamais en chaîne ; sable à 34° ; la

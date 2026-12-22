@@ -18,7 +18,7 @@ const PAUSE := Vector2(60.0, 120.0)
 const FIRST_WAIT := 8.0
 const CHANGE_WAIT := 4.0
 # 0.0.8.112 (#318, demande de l'utilisateur) : la musique selon le lieu, le jour (pinède, feuillus, près de l'eau ; la
-# grotte et la nuit passent avant, world.gd music_moment). Entre ces moments calmes du jour, pas de coupure : le morceau
+# grotte et la nuit passent avant, world_survival.gd music_moment). Entre ces moments calmes du jour, pas de coupure : le morceau
 # en cours va jusqu'au bout, le nouveau lieu choisit seulement le prochain (après le silence). Un lieu sans morceau
 # (fichier absent) joue la musique du jour : le code peut arriver avant les morceaux.
 const PLACES := ["jour", "pinede", "feuillus", "eau"]

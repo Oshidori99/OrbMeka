@@ -10,14 +10,26 @@ LES DOSSIERS
 scenes/ contient main.tscn (accueil et menus) et world.tscn (partie).
 scripts/ contient le code GDScript : app pour les menus (0.0.4.21 : en cinq parties empilées,
 app_base → app_controls → app_launcher → app_settings → app ; constantes et variables dans
-app_base), world pour les blocs
-et le monde, player pour le joueur, terrain_generator pour les collines,
+app_base), player pour le joueur, terrain_generator pour les collines,
 world_catalog pour les noms/graines, action_timing pour les délais,
 controls et key_combos pour les touches (options, en même temps, après depuis 0.0.4.20),
 launcher pour télécharger et lancer les versions (0.0.4, user://launcher/,
 versions jouées dans user://launcher/versions-jouees.json depuis 0.0.4.1),
 ui_theme pour le thème des menus et menu_showcase pour le fond 3D de l'accueil
 (vitrine de la nouveauté, à mettre à jour à chaque version).
+scripts/world/ : la partie (0.0.9.42, #392 : world.gd et ses 12 976 lignes découpés), huit fichiers empilés comme app :
+  world_base     constantes et variables partagées, lumière, ombres, jour et nuit, ciel, brouillard, carte ; à la fin, les
+                 « relais » : fonctions d'une partie suivante appelées par une partie d'avant (vides ici, jamais utilisées)
+  world_terrain  sol, fils de calcul, grottes, eau, herbe, terrain au loin ; creuser, aplanir, adoucir, poser
+  world_rocks    rochers, cailloux, plantes affichées, ce qui suit le sol qui bouge, objets.json
+  world_trees    arbres, bâtons au sol, couper, faire tomber, coucher, morceaux de bois
+  world_items    mains et barre, inventaire, carnet, fabrication, détecteur d'objets, ramasser, cueillir, semer, sacs
+  world_animals  œufs du Créatif, frapper, nourrir, caresser, cadeaux, Nekoshi, boussoles, balle de fibres
+  world_survival vie, mort, manger, feux et torches, lancer une arme, sons et musique du monde
+  world          (celui de world.tscn) ouverture, écran de jeu, viser et poser, zones et blocs, sauvegarde, _process
+  Une nouvelle fonction va dans la partie de son thème. Si une partie d'avant doit l'appeler, ajouter son relais (mêmes
+  arguments, même type rendu) à la fin de world_base ; une constante ou une variable partagée va dans world_base.
+  tests/monde_parties_test.gd vérifie les relais.
 tests/ contient les vérifications automatiques, lancées sans fenêtre.
 docs/ contient le guide détaillé README.md et cette note.
 docs/idees/ garde des images d'idées pas encore dans le jeu (pour plus tard).
@@ -96,15 +108,15 @@ scripts/surface_job.gd (0.0.7.20) : le même calcul de surface d'une zone, déco
 lacs, rivières, crevasses, grottes) pour la vitrine de l'accueil. Résultats identiques (tests/surface_job_test.gd).
 Geste de terrain (0.0.8.93) : une zone creusée ou bâtie n'examine que la bande où passe le sol, élargie autour des
 points changés (surface_job.gd _tables) ; l'herbe n'est refaite qu'autour des colonnes qui changent d'état
-(smooth_terrain.flipped_columns) ; en Survie, zones et herbe refaites une seule fois par geste (world.gd
+(smooth_terrain.flipped_columns) ; en Survie, zones et herbe refaites une seule fois par geste (world_terrain.gd
 _refresh_held, _release_refresh). Gardes : tests/surface_job_test.gd, tests/geste_terrain_test.gd.
 Herbe (0.0.8.94) : smooth_terrain.grass_checks dit, par dalle de 8 m, quelles questions (désert, grotte, crevasse,
-boue, pierre, neige, aiguilles) peuvent avoir « oui » pour réponse ; grass_blocked ne pose que celles-là ; world.gd
+boue, pierre, neige, aiguilles) peuvent avoir « oui » pour réponse ; grass_blocked ne pose que celles-là ; world_terrain.gd
 _lawn_skip (plus « sol changé »). Garde : tests/herbe_test.gd (mêmes réponses que is_desert, muddy, needle_floor).
 scripts/terrain_workers.gd (0.0.8.13) : fils de calcul du terrain (2 au plus), chacun avec sa copie du terrain (même graine) :
 hauteurs et surfaces des colonnes sans changement du joueur autour, relevés du lointain ; le fil principal monte les morceaux.
-Depuis 0.0.8.95 : aussi les zones de grotte, colonne par colonne (add_caves ; world.gd _caves_by_workers ; sans fil ou
-colonne changée par le joueur : world.gd _cave_step, comme avant).
+Depuis 0.0.8.95 : aussi les zones de grotte, colonne par colonne (add_caves ; world_terrain.gd _caves_by_workers ; sans fil ou
+colonne changée par le joueur : world_terrain.gd _cave_step, comme avant).
 Mêmes nombres que le fil principal (tests/workers_test.gd). MULTICOEUR=0 les coupe, COEURS=n en impose le nombre (mesures).
 tools/mesure_perf.gd (0.0.7.20) : mesures sur PC (accueil, ouverture, marche en forêt), fenêtre hors écran.
 tools/mesure_ouverture.gd (0.0.8.11) : ouverture d'un monde comme sur le Web (écran de chargement, rendu Compatibility), durées, images lentes, tâches.
@@ -135,7 +147,7 @@ tools/empreinte_modeles.gd (SORTIE : l'empreinte de 541 modèles ; AVANT et APRE
 code puis sur le nouveau.
 Preuve « mêmes poses » (0.0.8.92) : tools/empreinte_poses.gd, de la même façon, avec --fixed-fps 60 (98 gestes : abattre,
 couper, recouper, casser des branches ; place de chaque morceau, modèle plié, collision, fruits, bois au sol).
-Grille du sol sous un arbre couché (world.gd _ground_grid) : chaque hauteur n'est mesurée qu'à la demande (_grid_value).
+Grille du sol sous un arbre couché (world_trees.gd _ground_grid) : chaque hauteur n'est mesurée qu'à la demande (_grid_value).
 Jamais pendant que le jeu tourne ni pendant les tests (même verrou que tests/run_all.ps1). Le chronomètre du monde
 (world.gd _process_measured, une ligne par tâche, et des parts plus fines : grottes, herbe, geste_…, coupe_…, pose_…) doit
 suivre _process : tests/mesure_test.gd le vérifie.
@@ -147,17 +159,17 @@ tools/squelettes.gd (0.0.7.21) : calcule d'avance les branches de chaque modèle
 tests/inventory_more_test.gd (0.0.7.29) : mode choisi à la création, Jeter (zone, hors de la fenêtre, J), bouton « + » (variantes, détails), D et Échap.
 tests/lawn_ring_test.gd (0.0.7.28) : herbe et plantes sur toutes les colonnes construites, pas seulement les 9 du milieu.
 tests/sticks_test.gd (0.0.7.26) : branches mortes au sol et rejets de noisetier (génération 33), ramassés, recassés, enregistrés.
-tests/gravite_test.gd (0.0.8.29) : gravité des rochers et des cailloux : bout de rocher en l'air qui tombe (world.gd mine_rock,
+tests/gravite_test.gd (0.0.8.29) : gravité des rochers et des cailloux : bout de rocher en l'air qui tombe (world_rocks.gd mine_rock,
 _floating_rock_cubes), cailloux posés sur le sol dessiné (_snap_pebbles), cailloux, rochers et objets qui suivent le sol creusé
-(smooth_terrain.gd floor_at, world.gd _objects_follow, _rock_drop, ground_items.gd rest_again), génération 34 (aucun caillou
+(smooth_terrain.gd floor_at, world_rocks.gd _objects_follow, _rock_drop, ground_items.gd rest_again), génération 34 (aucun caillou
 sous un rocher, smooth_terrain.gd _under_rock). 0.0.8.31 : bois au sol posé sur ses appuis (ground_items.gd _wood_pose), reste
-d'une recoupe qui garde sa pose (world.gd _rest_rigid, keep_if_held). 0.0.8.33 : arbre abattu posé sur toute sa longueur
+d'une recoupe qui garde sa pose (world_trees.gd _rest_rigid, keep_if_held). 0.0.8.33 : arbre abattu posé sur toute sa longueur
 (_lay_down, _rest_rigid), sol cherché depuis le dessus du morceau (_ground_grid), bords vifs (_grid_top). Mesures :
 scripts/fire.gd (0.0.8.44, #214, #209) : feu de camp et torches (modèles simples, lumières, durées) ; tests/feu_test.gd.
-tools/mesure_physique.gd (sans fenêtre). 0.0.8.34 : gravité du terrain (smooth_terrain.gd dug, loosened, fall_target ; world.gd
+tools/mesure_physique.gd (sans fenêtre). 0.0.8.34 : gravité du terrain (smooth_terrain.gd dug, loosened, fall_target ; world_terrain.gd
 _settle_terrain : chute d'un coup, montrée peu à peu au-delà de BIG_FALL), tests/cliff_fall_test.gd.
 tests/perf_guard_test.gd (0.0.7.21) : garde-fou de vitesse (travail de fond dans son budget par image).
-Écran de chargement (0.0.7.23) : app.gd open_world_loading (graine préparée par étapes, world.gd prepare_terrain) ;
+Écran de chargement (0.0.7.23) : app.gd open_world_loading (graine préparée par étapes, world_terrain.gd prepare_terrain) ;
 open_world reste d'un coup (tests). Sol simplifié : terrain_surface.gdshader simple_look (qualité Performance).
 Contour de visée (0.0.8.103) : shaders/aim_contour.gdshaderinc (inclus par terrain_surface et grass_blades), variables globales aim_* de project.godot, réglées par world.gd _set_aim_surface.
 
@@ -181,22 +193,22 @@ les modèles et couleurs du jeu sortis par tools/modeles_menus.gd (sources_blend
 lancer tools/modeles_menus.gd (si un modèle a changé), puis le script dans Blender (ORBMEKA_IMAGES=nom : une seule).
 scripts/first_person_hand.gd (0.0.7.6) : main droite vue à la première personne (assets/hands/main_droite.glb, faite par
 sources_blender/main/generer_main.py dans Blender), qui tient l'objet choisi dans la barre.
-Bois des arbres coupés (0.0.8.22) : world.gd wood_ends (épaisseurs d'une pièce, sur ses propres triangles, tous les 10 %),
+Bois des arbres coupés (0.0.8.22) : world_trees.gd wood_ends (épaisseurs d'une pièce, sur ses propres triangles, tous les 10 %),
 _part_wood_items (un bois par pièce du morceau, racines exceptées), _drop_branch (branche coupée qui tombe telle qu'elle
 est) ; test : tests/bois_test.gd.
 Coupes rapides (0.0.8.22) : tree_parts.gd _index, cut_size, _plan, _fast_part (mêmes morceaux qu'avant : _part_of, slow_sizes
-pour les tests) ; repos d'un morceau couché : world.gd _rest_rigid ; mesure : tools/mesure_coupe.gd (fenêtre discrète).
-Feuilles (0.0.8.23) : world.gd _strip_leaves (R : les feuilles d'un morceau couché tombent, il reste nu, tree_cuts[id].nus),
+pour les tests) ; repos d'un morceau couché : world_trees.gd _rest_rigid ; mesure : tools/mesure_coupe.gd (fenêtre discrète).
+Feuilles (0.0.8.23) : world_trees.gd _strip_leaves (R : les feuilles d'un morceau couché tombent, il reste nu, tree_cuts[id].nus),
 _drop_leaves (en tas de Inventory.LEAF_PILE, là où elles étaient), _pick_leaf_pile ; ground_items.gd leaf_pile_mesh (plaques
 du feuillage à la taille de l'arbre, Trees.leaf_plate), _top_up_pile, MAX_LEAF_PILES ; test : tests/feuilles_test.gd.
 scripts/net_bag.gd (0.0.8.21, #207) : modèle du sac en filet (assets/items/sac_filet.glb posé, sac_filet_porte.glb porté),
 fait par sources_blender/sac/generer_sac.py dans Blender. Règles des sacs : inventory.gd (BAG, wear_bag, bag_capacity) ;
 Nouer et cordelette : crafting_rules.gd.
-Plantes et gazon (0.0.8.15, #239) : world.gd (pull_plant, plant_held, lay_turf, column_plants : plantes de la graine sans
+Plantes et gazon (0.0.8.15, #239) : world_items.gd (pull_plant, plant_held, lay_turf, column_plants : plantes de la graine sans
 les arrachées, plus les plantées ; repousse des plantées) ; objets plante_ortie, plante_lin, plante_herbe, gazon
-(inventory.gd). Clic de la molette (#238) : world.gd pick_aimed. Test : tests/plantes_inventaire_test.gd.
+(inventory.gd). Clic de la molette (#238) : world_items.gd pick_aimed. Test : tests/plantes_inventaire_test.gd.
 Carnet de route (0.0.8.16, #208 ; en arbre depuis 0.0.8.19) : scripts/carnet.gd (NODES : Départ, branches gauche, haut, droite ; coches), scripts/carnet_ui.gd
-(écran, O + C ou menu Échap) ; world.gd notebook_mark (cases), _on_notebook_inventory (étapes : objets sur soi), joueur.json
+(écran, O + C ou menu Échap) ; world_base.gd notebook_mark (cases), _on_notebook_inventory (étapes : objets sur soi), joueur.json
 « carnet » et « carnet_vu ». Test : tests/carnet_test.gd.
 Mains animées (0.0.8.17, #224) : assets/hands/main_droite.glb a 4 poses (formes de mélange : prise, griffe, ouverte, pince ;
 sources_blender/main/generer_main.py) ; scripts/first_person_hand.gd : pose au repos selon l'objet tenu, gestes (dig, place,
@@ -235,30 +247,30 @@ Origine et licences : assets/sounds/CREDITS.txt (tout en CC0) ; découpe : tools
 soundfile ; les fichiers téléchargés ne sont pas dans le dépôt). Tests : tests/sons_test.gd, tests/licences_test.gd.
 Sons fabriqués prêts d'avance (0.0.8.96) : game_sounds.gd prepare (fil de calcul à l'ouverture, sinon prepare_step, une variante
 par image) ; test : tests/sons_prets_test.gd.
-0.0.8.70 : arbres (world.gd fell_tree et les chutes de morceaux : arbre_craque, arbre_tombe, tronc_tombe, branche_tombe ;
+0.0.8.70 : arbres (world_trees.gd fell_tree et les chutes de morceaux : arbre_craque, arbre_tombe, tronc_tombe, branche_tombe ;
 _strip_leaves : feuilles), feu (do_fire_use : feu_allume, feu_nourrir ; _update_fire : feu_eteint, d'après ground_items.gd
 burnt_out) et sons en boucle (game_sounds.gd set_loop, loop_stream ; fichiers <nom>.ogg sans numéro, sinon MADE_LOOPS) :
-world.gd _update_ambience (deux fois par seconde : feux et torches allumés proches, d'après ground_items.gd lit_spots ;
+world_survival.gd _update_ambience (deux fois par seconde : feux et torches allumés proches, d'après ground_items.gd lit_spots ;
 river_spot ; lake_spot).
 Musique (0.0.8.71) : scripts/game_music.gd (un seul lecteur : of ; ask(morceau, en boucle) ; accueil en boucle, en partie un
 morceau puis 1 à 2 min de silence, fondus) ; fichiers assets/sounds/musique/<nom>.ogg (accueil, jour, nuit, grotte ; CC0,
 convertis par tools/sons/convertir_musiques.py). Les menus demandent « accueil » (app_base.gd apply_appearance, app.gd
-return_to_worlds) ; la partie demande son moment (world.gd music_moment, _update_music). Test : tests/musique_test.gd. 0.0.8.73 :
+return_to_worlds) ; la partie demande son moment (world_survival.gd music_moment, _update_music). Test : tests/musique_test.gd. 0.0.8.73 :
 plusieurs morceaux par moment (<nom>_2.ogg… : game_music.gd pieces, _next_piece), ils se relaient.
 Inventaire, carnet et barre d'objets (0.0.8.72) : game_sounds.gd play_ui (sans position, volume des menus : set_ui_volume) ;
-inventory_ui.gd et carnet_ui.gd envoient « sounded » (ouvrir, fermer, prendre, poser, jeter, refus, page), world.gd play_ui
+inventory_ui.gd et carnet_ui.gd envoient « sounded » (ouvrir, fermer, prendre, poser, jeter, refus, page), world_base.gd play_ui
 les joue ; select_slot et cycle_slot : le tic de la barre.
 Fiche d'un outil (0.0.8.18, #246) : Inventory.tool_report (étapes notées, conseils, résumé), inventory_ui.gd open_tool_card
 (bouton « Fiche de fabrication » sur la carte de détails). Test : tests/fiche_outil_test.gd.
 scripts/progress_ring.gd (0.0.7.8) : anneau de chargement autour de la croix de visée (abattre, couper, récupérer).
 
-Nage, sous l'eau, grottes (0.0.8.77) : world.gd _update_water_sounds (brasses, bulles, sortir de l'eau, fond « sous_eau »,
+Nage, sous l'eau, grottes (0.0.8.77) : world_survival.gd _update_water_sounds (brasses, bulles, sortir de l'eau, fond « sous_eau »,
 étouffement GameSounds.set_muffle), _update_underwater (plonger, émerger), _update_cave_sound (fond « grotte », gouttes
 enregistrées) ; game_sounds.gd set_bed (sons tout autour, bus Ambiance), set_muffle (filtre passe-bas sur Effets et
 Ambiance). Main : first_person_hand.gd PALM_SINK (le caillou repose dans la paume).
-Feu, nage, usure (0.0.8.79) : Fire.FIRE_LIGHT_SECONDS 3,5 s, world.gd fire_seconds rend 0 en Créatif ; player.gd SUBMERGED_HOLD
+Feu, nage, usure (0.0.8.79) : Fire.FIRE_LIGHT_SECONDS 3,5 s, world_survival.gd fire_seconds rend 0 en Créatif ; player.gd SUBMERGED_HOLD
 (entre deux eaux) et SWIM_LOOK_PITCH ; Inventory.HELPER_USES, helper_left, wear_helper (navette, éclats) ;
-crafting_rules wear_helper, crafting_ui _wear ; écho des grottes sur les bus Effets et Ambiance (world.gd CAVE_ECHO_BUSES).
+crafting_rules wear_helper, crafting_ui _wear ; écho des grottes sur les bus Effets et Ambiance (world_survival.gd CAVE_ECHO_BUSES).
 Animaux (0.0.9.2, #324 la base et #159 monde vivant) : scripts/animal_species.gd (espèces : SPECIES ; version
   d'apparition : current_versions, complete ; tirage par la graine : families, members ; sol praticable : spot_ok,
   home_ok) ; scripts/animals.gd (classes Animal et Family ; niveaux : _update_levels, _change_level ; rattrapage du
@@ -279,7 +291,7 @@ Balle de fibres (0.0.9.34) : scripts/thrown_ball.gd (le vol : gravité, rebonds,
   world.gd « la balle de fibres lancée » (throw_ball, ball_floor, animal_takes_ball, animal_drops_ball, balls_to_array) ;
   animals.gd « La balle de fibres » (ball_thrown, _update_ball, _wants_ball, _ball_think ; Animal.toy) ; « plays » et
   « mouth » dans animal_species.gd ; animal_view.gd mouth_of ; pelote.gd toy_mesh ; test : tests/balle_test.gd ; captures :
-  tools/capture_jeux.gd. Cadeau de Nekoshi : world.gd GIFT_EVERY (heures réelles, joueur.json « cadeau_reel »).
+  tools/capture_jeux.gd. Cadeau de Nekoshi : world_animals.gd GIFT_EVERY (heures réelles, joueur.json « cadeau_reel »).
 Nekoshi (0.0.9.35, #388) : assets/animals/brioche.glb (pièces Brioche, Poils, Couronne, Coussin, Baton ; aussi le
   personnage jouable), brioche_loin.glb (« Assis », « Court »), poils.png (l'image des brins) ; faits par
   sources_blender/animaux/nekoshi.py et son dossier nekoshi/ (formes, modele, squelette, animations, fourrure, couronne,
@@ -301,19 +313,19 @@ O + F regroupé (0.0.8.86) : crafting_rules.gd SHOWN_ACTIONS (11 boutons), GROUP
   souffle_arme, lancer, epieu_plante, epieu_pierre (tools/sons/decouper_sons.py, lot « armes »).
 Armes visibles, jour figé (0.0.8.85) : player.gd _place_in_hand (HAND_FORWARD, WEAPON_OUT : armes penchées hors du
   corps), _fill_bag (BAG_TOOL_BOTTOM : outil debout dans le sac) ; inventory_ui.gd _on_catalog (clic droit : un seul) ;
-  world.gd normal_time, normal_day, clock_text, time_day_text (« jour figé » : heure normale enregistrée, reprise).
-Lancer l'épieu (0.0.8.84) : world.gd throw_ready, throw_power, throw_spear, spear_landed, _step_stuck_spears ;
+  world_base.gd normal_time, normal_day, clock_text, time_day_text (« jour figé » : heure normale enregistrée, reprise).
+Lancer l'épieu (0.0.8.84) : world_survival.gd throw_ready, throw_power, throw_spear, spear_landed, _step_stuck_spears ;
   scripts/thrown_spear.gd (le vol) ; ground_items.gd add_at, « plantee » 1 (sol) ou 2 (tronc) et « penche » ;
   gesture_clock.gd let_go (l'élan mené par le monde, puis le coup).
 Armes (0.0.8.83) : sources_blender/armes/generer_armes.py (assets/items/epieu*.glb, gourdin.glb) ; Inventory.is_weapon,
   « durci », HELPER_USES.epieu ; Fire.WEAPON_MODELS, HARDEN_SECONDS ; crafting_rules weapon_result (rôles hampe, massue) ;
-  crafting_ui carve ; world.gd fire_use « durcir », weapon_swing ; player.gd armed, _break_once (un coup à la fois).
+  crafting_ui carve ; world_survival.gd fire_use « durcir », weapon_swing ; player.gd armed, _break_once (un coup à la fois).
 Objets récupérés (0.0.8.82) : inventory.gd add_to_selected (case en main, puis case S + E, l'autre main, puis _places) ;
   inventory_ui.gd AutoCell (hud_auto, show_destination_choice), appelé par world.gd begin_destination / _step_destination.
-Éclat usé en récoltant (0.0.8.81) : world.gd _wear_flake (appelé par harvest pour une plante ou une liane).
+Éclat usé en récoltant (0.0.8.81) : world_items.gd _wear_flake (appelé par harvest pour une plante ou une liane).
 Nuit, feuillage, récolte (0.0.8.80) : day_night.gd moon_strength (MOON_CURVE), ciel de nuit selon la lune (sky_top,
-sky_horizon) ; world.gd COMPAT_NIGHT_BOOST (Web), foliage_at et _update_foliage_sounds (couronne d'un arbre debout),
+sky_horizon) ; world_base.gd COMPAT_NIGHT_BOOST (Web), foliage_at et _update_foliage_sounds (couronne d'un arbre debout),
 _tug_sound et _pulled_sound (récolte) ; tools/capture_nuit.gd (captures du sol à la lune).
-Sons des gestes (0.0.8.76) : world.gd _on_craft_impact (crafting_ui.gd impact_sound : un son par action), _on_hand_impact
+Sons des gestes (0.0.8.76) : world_survival.gd _on_craft_impact (crafting_ui.gd impact_sound : un son par action), _on_hand_impact
 (manger : croquer ; prendre : ranger), item_sound et _grab_gesture (poser, ramasser : selon l'objet, au moment où la main
 touche) ; game_sounds.gd play_near (tout près, sans position, bus Effets). Fichiers : tools/sons/decouper_sons.py.

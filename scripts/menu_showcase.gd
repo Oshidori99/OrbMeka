@@ -12,7 +12,7 @@ extends Node3D
 # 2 ou 3, choisis parmi les nouveautés : liste NEWS_RUNNERS ([id, peau], peau vide pour un animal).
 # Chacun prend son modèle Blender, sinon une forme simple (character_model.gd, partagé avec le jeu).
 # Le reste du fichier (sol, gazon, plage, ciel, caméra) ne change pas d'une version à l'autre.
-const NEWS_VERSION := "0.0.9.41"
+const NEWS_VERSION := "0.0.9.42"
 const NEWS_TEXT := "Plus de taches noires dans les arbres au loin.
 Et la boussole des animaux : tous à la fois ; Tab : en choisir un"
 
@@ -29,7 +29,7 @@ Et la boussole des animaux : tous à la fois ; Tab : en choisir un"
 # 0.0.9.27 : l'écureuil (son gland vert et brun, #389) et Nekoshi (Brioche renommé, #388). 0.0.9.28 : les mêmes. 0.0.9.29 : les mêmes. 0.0.9.30 : les mêmes. 0.0.9.31 : les mêmes. 0.0.9.32 : les mêmes. 0.0.9.33 : les mêmes.
 # 0.0.9.34 : les mêmes (ils jouent tous les deux avec la balle). 0.0.9.35 : les mêmes (Nekoshi refait, #388).
 # 0.0.9.36 : les mêmes (Nekoshi et le renard se laissent caresser, #364).
-# 0.0.9.37 : les mêmes (les écureuils au trou, #371). 0.0.9.38 : les mêmes. 0.0.9.39 : les mêmes. 0.0.9.40 : les mêmes. 0.0.9.41 : les mêmes.
+# 0.0.9.37 : les mêmes (les écureuils au trou, #371). 0.0.9.38 : les mêmes. 0.0.9.39 : les mêmes. 0.0.9.40 : les mêmes. 0.0.9.41 : les mêmes. 0.0.9.42 : les mêmes.
 const NEWS_RUNNERS := [["squirrel", ""], ["res://assets/animals/brioche.glb", ""]]
 const RAT_SHOWN := 0.75
 # 0.0.9.8 : hauteur montrée de chaque animal du monde (RAT_SHOWN sinon), et son animation de course (la première trouvée).
@@ -441,7 +441,7 @@ func _build_water(zone: Vector2i) -> void:
 	if ResourceLoader.load_threaded_get_status(WORLD_SCENE_PATH) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 		build_queue.append(_build_water.bind(zone))
 		return
-	var rules: GDScript = load("res://scripts/world.gd")
+	var rules: GDScript = load("res://scripts/world/world.gd")
 	for lake in terrain.lakes_in_zone(zone):
 		var water := MeshInstance3D.new()
 		water.mesh = rules.lake_water_mesh(terrain, lake)

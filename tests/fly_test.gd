@@ -159,8 +159,8 @@ func _run() -> void:
 	check(app.control_slot_texts("jump").size() == 1 and app.control_slot_texts("sprint").size() == 1, "one key: one box (0.0.4.20, no second-key column)")
 	var categories: Array = app.ATTRIBUTE_CATEGORIES.keys()
 	check(categories.find("Voler") == categories.find("Se baisser") + 1 and app.setting_fields.has("fly_up") and app.setting_sliders.has("fly_down"), "Voler category under Se baisser, with fields and sliders")
-	var help: String = load("res://scripts/world.gd").get_help_text(2)
-	check(help.contains("Voler : Espace deux fois") and load("res://scripts/world.gd").get_help_text(0).contains("voler"), "Comment jouer explains flying")
+	var help: String = load("res://scripts/world/world.gd").get_help_text(2)
+	check(help.contains("Voler : Espace deux fois") and load("res://scripts/world/world.gd").get_help_text(0).contains("voler"), "Comment jouer explains flying")
 	root.remove_child(app)
 	app.queue_free()
 	await process_frame

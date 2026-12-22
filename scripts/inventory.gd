@@ -75,7 +75,7 @@ const HEAD_SIZE_NAMES := {3: "petite (moins bonne)", 4: "moyenne", 5: "grande (l
 const HAZELNUT_VOLUME := 4.0 / 3.0 * PI * 0.01 * 0.01 * 0.01 * 1000.0
 const HANDFUL_VOLUME := 0.25
 const WOOD_LITERS_PER_METER := 1.0
-# Valeur d'outil de la pioche (même valeur que world.gd PICKAXE) ; -1 : main vide ou objet sans usage.
+# Valeur d'outil de la pioche (même valeur que world_base.gd PICKAXE) ; -1 : main vide ou objet sans usage.
 const PICKAXE := 3
 # Poids d'un caillou selon sa taille (1 à 7, comme rocks.gd), en grammes. 0.0.7.6 : la taille 6 (1,1 kg) se ramasse ; la 7, non.
 # 0.0.8.7 (demande de l'utilisateur) : 2,5 fois plus lourds (avant 50 g à 2 kg), plus proches de leur taille.

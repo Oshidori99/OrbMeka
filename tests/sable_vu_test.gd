@@ -2,7 +2,7 @@ extends SceneTree
 # 0.0.8.98 (#310, bug signalé par l'utilisateur) : un petit bout de sable au milieu de la terre se voyait en sable, mais
 # la visée disait « Motte de gazon » et la matière creusée rejetée derrière soi était de la terre. La couleur du sol
 # mélange les points pleins autour de chaque sommet ; la visée, la poignée, la durée, le son et la matière rejetée
-# prennent maintenant la matière qui se voit (world.gd seen_kind, seen_kind_for).
+# prennent maintenant la matière qui se voit (world_terrain.gd seen_kind, seen_kind_for).
 const SmoothTerrain = preload("res://scripts/smooth_terrain.gd")
 const Inventory = preload("res://scripts/inventory.gd")
 var checks := 0

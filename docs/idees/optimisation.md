@@ -320,7 +320,7 @@ deviendrait un choix à trois valeurs (Aucun, Léger, Net) ; le Web reste sans (
 `resolution_75` (flou), `resolution_75_nette`. PC seulement (sur le Web, 75 % était plus lent que 100 % : 0.0.7.25).
 Le joueur garde le réglage en main (remettre 100 % dans Vidéo).
 
-**G5 — Ciel.** `world.gd` `_setup_environment()` : `ProceduralSkyMaterial`, lumière ambiante déjà d'une seule couleur ;
+**G5 — Ciel.** `world_base.gd` `_setup_environment()` : `ProceduralSkyMaterial`, lumière ambiante déjà d'une seule couleur ;
 les reflets viennent du ciel (réglage par défaut). `apply_day_sky()` change ses couleurs toutes les 2 s (`SKY_EVERY`) :
 la carte des reflets est alors recalculée par morceaux. Pendant la mesure le jour est figé : ce recalcul en jeu
 normal n'est pas mesuré (`gain_ciel_fixe` ne dit rien). Pistes, à mesurer une par une avec un réglage d'essai : carte
@@ -346,7 +346,7 @@ seule la première relecture d'une image attend, les suivantes dans la même ima
 - `rocks.gd` `rock_body()` : `create_convex_shape` la première fois pour chaque (taille, forme), 49 en tout ; les points
   sont déjà connus (`rock_mesh()` les calcule) : faire la forme à partir d'eux (`objets_rochers` : la plus longue) ;
 - `trees.gd` `_load()` et `mesh_range` et voisins ; `tree_parts.gd` `part_mesh()`, `_bark`, `_leaf_centers`, `_index` ;
-  `world.gd` `_branch_supports`, `_bend_into_ground`, `_strip_leaves` ; `fire.gd` ; `tool_models.gd` ;
+  `world_trees.gd` `_branch_supports`, `_bend_into_ground`, `_strip_leaves` ; `fire.gd` ; `tool_models.gd` ;
 - images : `item_icons.gd` (icônes fabriquées à partir d'une image relue), `crafting_ui.gd` `open()` et `app.gd`
   `_freeze_world()` (photo de l'écran : voir S5).
 
@@ -401,7 +401,7 @@ comprises) ; gardes dans `tests/tree_stress_test.gd`. Non fait (pas nécessaire 
 réutilisée (un rayon : 5 µs), premier profil d'épaisseur de chaque modèle préparé d'avance (7 ms, une fois par modèle
 de noisetier). La recoupe d'un tronc couché n'est pas mesurée par `mesurer.ps1` (chiffres sans fenêtre).
 
-**S3 — Creuser et poser.** `world.gd` `sculpt()` → `_apply_terrain()` → `_refresh_terrain()`. Par geste (1 à 4 points) :
+**S3 — Creuser et poser.** `world_terrain.gd` `sculpt()` → `_apply_terrain()` → `_refresh_terrain()`. Par geste (1 à 4 points) :
 `terrain.dug()` écrit 125 cases par point dans deux dictionnaires ; chaque zone qui lit un point changé (1 à 8) est
 refaite en entier tout de suite (`rebuild_terrain_piece` → `zone_surface` : 16 × 16 × 16 sous-cellules, collision
 comprise) ; les dalles d'herbe autour sont refaites en entier (1 à 4) ; les cailloux de la colonne recalculés depuis la
@@ -442,7 +442,7 @@ Un geste ne change que 125 cases par point : refaire seulement les sous-cellules
 de garder la surface par tranche ou par bloc (mémoire, raccords sans trou entre morceaux, collision par morceau). C'est
 le cœur du terrain : preuve par comparaison point par point de la surface avant / après sur un monde creusé.
 
-**S4 — Carnet de route.** `world.gd` `open_notebook()` crée `CarnetUI` à la première ouverture ; `_step_ui_prewarm()` ne
+**S4 — Carnet de route.** `world_items.gd` `open_notebook()` crée `CarnetUI` à la première ouverture ; `_step_ui_prewarm()` ne
 prépare que l'inventaire et la fabrication derrière l'écran de chargement. L'y ajouter, et fabriquer ses icônes
 (`item_icons.gd`) une par image. Même traitement pour la première ouverture de l'inventaire.
 
@@ -476,7 +476,7 @@ ce qui a changé, étaler la préparation.
 
 ### Travail de fond
 
-**F1 — Grottes.** `world.gd` `_process_terrain_queue()` : une étape de 1,5 ms par image (`SURFACE_STEP_USEC`) sur le fil
+**F1 — Grottes.** `world_terrain.gd` `_process_terrain_queue()` : une étape de 1,5 ms par image (`SURFACE_STEP_USEC`) sur le fil
 principal tant que `cave_queue` n'est pas vide ; `_update_caves()` la remplit à chaque passage de zone (25 colonnes en
 surface, 81 sous terre) : en marchant elle ne se vide jamais (`trajet.file_grottes_a_la_fin`). `surface_job.gd`
 `_occlusion_prepare()` (une étape d'un seul bloc) : pour chaque boule de grotte, tous les points de son cube sont
@@ -489,7 +489,7 @@ n'a été creusé autour (`zone_column_changed`), annulé si la zone sort de la 
 **Fait en 0.0.8.95 (#306).** Mesuré d'abord (sans fenêtre, 411 zones de grotte) : une zone = 8,3 ms, dont 4,4 pour les
 coins sombres (préparation 1,9, sommes 1,4, sommets 1,0), sous-cellules 1,7, boules 0,7, faces 0,8, hauteurs 0,5.
 (b) `terrain_workers.gd` : travail « grotte » = les zones de grotte d'une colonne, toutes d'un coup (`add_caves`,
-`cancel_caves`, `caves_first` sous terre ; ordre : colonnes, grottes, lointain) ; `world.gd` `_caves_by_workers()` :
+`cancel_caves`, `caves_first` sous terre ; ordre : colonnes, grottes, lointain) ; `world_terrain.gd` `_caves_by_workers()` :
 une surface reçue montée par image, zone en tête faite ici si la colonne est changée (`zone_column_changed`) ou attend
 plus de `WORKER_PATIENCE_MSEC`, envoi des prochaines colonnes (2 par fil prêt, parmi les 16 premières zones de la
 file) ; `_update_caves()` retire ce qui n'est plus voulu. Sans fil de calcul : `_cave_step()`, le calcul d'avant.
@@ -501,7 +501,7 @@ mesuré : en marchant, la file du terrain est vide presque à chaque image). Vu 
 reste dans la file en fin de trajet) ; pas touché (changerait ce qui est affiché). Pistes restantes : les sommes des
 coins sombres sur toute la grille (1,4 ms par zone), dans les fils désormais.
 
-**F2 — Herbe.** `world.gd` `_rebuild_lawn_tile()` → `terrain_materials.gd` `lawn_points()` puis `grass_instance()` : pour
+**F2 — Herbe.** `world_terrain.gd` `_rebuild_lawn_tile()` → `terrain_materials.gd` `lawn_points()` puis `grass_instance()` : pour
 une dalle de 8 × 8 m, 256 points ; pour chacun : sable, désert, boue, aiguilles, hauteur du sol, creusé ou non
 (`_grass_skipped`), puis 3 tirages au hasard et 16 écritures. Tout sauf « creusé », « herbe arrachée » et « mottes » ne
 dépend que de la graine. Appelé une fois par colonne construite, et à chaque geste de terrain pour 1 à 4 dalles.
@@ -514,7 +514,7 @@ L'ordre des points doit rester le même (le hasard des brins en dépend).
 hauteurs, 16 les places des carrés ; le dessin en série ne coûte presque rien. D'où : `SmoothTerrain.grass_checks(dalle)`
 dit quelles questions peuvent avoir « oui » dans la dalle (listes par zone que ces questions lisent, puis distance de
 la dalle à chaque montagne, lac, tache et trou de boue, pinède, boule de grotte ; les bruits qui déforment les bords
-sont comptés jusqu'à 1,5 fois leur maximum) ; `grass_blocked` ne pose que celles-là ; `world.gd` `_lawn_skip` ajoute
+sont comptés jusqu'à 1,5 fois leur maximum) ; `grass_blocked` ne pose que celles-là ; `world_terrain.gd` `_lawn_skip` ajoute
 « sol changé » (`zone_column_changed`) et ne donne aucun tri si rien n'est à demander ; `GRASS_NONE` : dalle en plein
 désert. `lawn_points` : plage triée seulement près d'elle, boucles sur place. `_soil` : régions lues une fois, lac
 lointain écarté avant le bruit (5,4 → 4,7 µs par colonne à froid ; sert aussi aux fils de calcul). Preuve :
@@ -545,11 +545,11 @@ durée de l'image (30 ms au plus) ; sinon 8 ms au plus. Sur la Radeon en Équili
 grottes : 1,5 ms par image quelle que soit sa durée. Remède pur : mesurer l'attente réelle du processeur et lui en
 donner la moitié. Risque : sur un vrai PC bon marché le processeur est lent aussi ; ne rien prendre s'il n'attend pas.
 
-**F6 — Colonnes cachées.** `world.gd` `_hide_column()` parcourt toutes les clés de `worker_surfaces` et `surface_jobs`
+**F6 — Colonnes cachées.** `world_terrain.gd` `_hide_column()` parcourt toutes les clés de `worker_surfaces` et `surface_jobs`
 pour chaque colonne cachée ; `_hide_column_objects()` filtre toute la file des arbres ; `forget_column()` efface 2 400
 cases. Mesuré : `cacher`. Remède pur : un index par colonne.
 
-**F7 — Carte.** `world.gd` `_update_map()` → `world_map.gd` `step()` (1,5 ms par image au plus) et `explore()` au
+**F7 — Carte.** `world_base.gd` `_update_map()` → `world_map.gd` `step()` (1,5 ms par image au plus) et `explore()` au
 changement de carré ; `_finish_tile` recalcule les arbres de 16 zones par carré (voir F3). Mesuré : `carte`.
 
 **F8 — Lointain.** Refait dans la série 0.1.5 (issue #191 « Terrain au loin : plus de détails, plus loin ») : ici
@@ -558,7 +558,7 @@ comparaisons par passage de zone) puis trie : un dictionnaire des carrés en fil
 Pour #191 : les triangles du terrain proche restent de 50 cm jusqu'au bout de la vue (48 à 128 m) ; au loin ils font
 moins d'un point d'écran de haut, ce qui multiplie le travail de la carte graphique : à mesurer à ce moment-là.
 
-**F9 — Arbres créés.** `world.gd` `_make_column_tree()` → `Trees.tree_body()` + `_add_stem_collisions()` : pour chaque
+**F9 — Arbres créés.** `world_trees.gd` `_make_column_tree()` → `Trees.tree_body()` + `_add_stem_collisions()` : pour chaque
 arbre, le squelette est copié et trié, une forme de collision neuve par tige (12 au plus) alors qu'elles ne dépendent
 que du modèle (espèce, taille, forme). Mesuré : `arbres_creer`. Remède pur : tiges et formes gardées par modèle.
 (Les séries d'arbres refaites à chaque image, soupçonnées à la relecture, ne coûtent rien : `arbres_series`.)
@@ -585,7 +585,7 @@ Performance, 217 000 à 671 000 en Équilibré). Sur la Radeon en Performance : 
 
 ### À chaque image
 
-**P1 — Jour et nuit.** `world.gd` `_update_day()` : ciel ouvert, sons de grotte, d'eau, de feuillage, musique, lune,
+**P1 — Jour et nuit.** `world_base.gd` `_update_day()` : ciel ouvert, sons de grotte, d'eau, de feuillage, musique, lune,
 lumière (`apply_day_light`) et texte de l'horloge, à chaque image, même quand le jour est figé. Mesuré : `jour_nuit`.
 Remède : la lumière et l'horloge quand la minute change, les sons 5 à 10 fois par seconde.
 

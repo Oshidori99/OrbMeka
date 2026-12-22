@@ -2,7 +2,7 @@ extends CanvasLayer
 # 0.0.9.10 (#60, 2e partie, décision de l'utilisateur du 12.12) : le cadeau de Brioche.
 # Toutes les 12 heures réelles au plus (0.0.9.34 ; avant : une fois par journée de jeu), si Brioche a assez confiance, une caresse lui fait offrir un cadeau : on choisit une sorte
 # d'objet parmi tous ceux du jeu (ceux du catalogue du Créatif, en images, nom au survol), puis combien (0.0.9.14 : 1 à 50) ;
-# (world.gd receive_gift : ce qui tient dans l'inventaire, 3 de plus au sol au pire). Échap ou la croix : pas de cadeau
+# (world_animals.gd receive_gift : ce qui tient dans l'inventaire, 3 de plus au sol au pire). Échap ou la croix : pas de cadeau
 # cette fois (il reste prêt). Des images partout, le moins de texte possible.
 signal picked(id: String, amount: int)
 signal closed

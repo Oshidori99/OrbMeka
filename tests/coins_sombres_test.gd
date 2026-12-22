@@ -7,7 +7,7 @@ extends SceneTree
 # - l'occlusion à l'écran (SSAO) seulement avec les ombres « Loin » (Beauté) sur PC.
 const Generation = preload("res://scripts/world_generation.gd")
 const SmoothTerrain = preload("res://scripts/smooth_terrain.gd")
-const WorldScript = preload("res://scripts/world.gd")
+const WorldScript = preload("res://scripts/world/world.gd")
 var checks := 0
 var failures := 0
 

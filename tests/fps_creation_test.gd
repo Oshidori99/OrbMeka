@@ -1,5 +1,5 @@
 extends SceneTree
-const World = preload("res://scripts/world.gd")
+const World = preload("res://scripts/world/world.gd")
 const Catalog = preload("res://scripts/world_catalog.gd")
 const Store = preload("res://scripts/world_store.gd")
 var failures := 0

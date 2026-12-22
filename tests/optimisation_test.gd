@@ -8,7 +8,7 @@ const Catalog = preload("res://scripts/world_catalog.gd")
 const Generation = preload("res://scripts/world_generation.gd")
 const SmoothTerrain = preload("res://scripts/smooth_terrain.gd")
 const TerrainWorkers = preload("res://scripts/terrain_workers.gd")
-const WorldScript = preload("res://scripts/world.gd")
+const WorldScript = preload("res://scripts/world/world.gd")
 const Diagnostic = preload("res://scripts/diagnostic.gd")
 const FrozenShot = preload("res://scripts/frozen_shot.gd")
 var checks := 0
@@ -138,7 +138,7 @@ func _run() -> void:
 	var early := true
 	for path in ["res://scripts/app_base.gd", "res://scripts/app.gd", "res://scripts/app_settings.gd", "res://scripts/app_controls.gd", "res://scripts/app_launcher.gd", "res://scripts/menu_showcase.gd"]:
 		var source := FileAccess.get_file_as_string(path)
-		if source.contains("preload(\"res://scenes/world.tscn\")") or source.contains("preload(\"res://scripts/world.gd\")"):
+		if source.contains("preload(\"res://scenes/world.tscn\")") or source.contains("preload(\"res://scripts/world/world.gd\")"):
 			early = false
 	check(early and WorldScript.base_side() == Generation.half_zones() * 16 and WorldScript.sand_area() == roundi(PI * 2.6 * 2.6) and WorldScript.MAX_BUILD_HEIGHT == 25, "D1: no menu script preloads the world (world_basics.gd answers for it, same values)")
 	# 0.0.9.20 (#327, P2) : un squelette au calme (respiration seule) : mis à jour une fois sur deux par le joueur.
