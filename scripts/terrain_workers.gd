@@ -49,7 +49,7 @@ var _threads: Array[Thread] = []
 var _lock := Mutex.new()
 var _wake := Semaphore.new()
 # Travaux en attente : les colonnes d'abord (le sol sous les pieds), puis les grottes, puis le lointain ; sous terre
-# (caves_first), les grottes d'abord, comme dans le monde (world.gd _process_terrain_queue).
+# (caves_first), les grottes d'abord, comme dans le monde (world_terrain.gd _process_terrain_queue).
 var _columns: Array = []
 var _caves: Array = []
 var _caves_first := false

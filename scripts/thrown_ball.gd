@@ -1,5 +1,5 @@
 extends Node3D
-# 0.0.9.34 (#380, choix de l'utilisateur) : la balle de fibres lancée (world.gd throw_ball), ou poussée par un animal qui
+# 0.0.9.34 (#380, choix de l'utilisateur) : la balle de fibres lancée (world_animals.gd throw_ball), ou poussée par un animal qui
 # joue : elle vole sous la gravité, rebondit (de moins en moins haut), roule et s'arrête dans l'herbe ; dans l'eau, elle
 # flotte. Tout est calculé ici, sans la physique du moteur : un rayon par image en vol, deux quand elle roule (les
 # plantes ne l'arrêtent pas, un tronc ou un rocher la renvoie). Arrêtée : le signal « landed », le monde en refait un
@@ -34,9 +34,9 @@ var rolling := false
 var floating := 0.0
 var done := false
 var model: MeshInstance3D
-# Hauteur de l'eau à un endroit (world.gd water_surface ; -INF : pas d'eau).
+# Hauteur de l'eau à un endroit (world_terrain.gd water_surface ; -INF : pas d'eau).
 var water_at: Callable
-# Le sol là où il n'est pas encore solide (loin du joueur : world.gd ball_floor ; -INF : il l'est, le rayon suffit).
+# Le sol là où il n'est pas encore solide (loin du joueur : world_animals.gd ball_floor ; -INF : il l'est, le rayon suffit).
 var floor_of: Callable
 
 func launch(ball: Dictionary, from: Vector3, start_velocity: Vector3, skip: Array) -> void:

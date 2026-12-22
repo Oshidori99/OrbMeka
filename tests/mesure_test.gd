@@ -39,7 +39,7 @@ func calls_in(code: String) -> Dictionary:
 	return found
 
 func _run() -> void:
-	var source := FileAccess.get_file_as_string("res://scripts/world.gd")
+	var source := FileAccess.get_file_as_string("res://scripts/world/world.gd")
 	var played := body_of(source, "_process")
 	var measured := body_of(source, "_process_measured")
 	check(not played.is_empty() and not measured.is_empty() and played.contains("_process_measured(delta)"), "world.gd: _process hands over to _process_measured when the stopwatch is on")

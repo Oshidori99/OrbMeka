@@ -46,7 +46,7 @@ extends Node3D
 # 0.0.9.5 (combat et animaux neutres) :
 # - Combat (strike) : un céleste ne se frappe pas (rien ne se passe) ; un neutre perd des vies, se fâche (anger) et
 #   riposte (attack : « roule », la sphère fonce et nous roule dessus, signal attacked ; « mord » : prêt pour les
-#   hostiles de la 0.0.9.6) ; en Créatif la riposte ne fait rien (world.gd hurt). Ses vies remontent petit à petit
+#   hostiles de la 0.0.9.6) ; en Créatif la riposte ne fait rien (world_survival.gd hurt). Ses vies remontent petit à petit
 #   (REGEN_EVERY), aussi au loin. À 0 : mort douce (il se couche, s'éteint : DEFEAT_TIME, signal defeated), sa famille
 #   le retrouve un jour de jeu plus tard, un par jour (posés en Créatif : non).
 # - Renard (#330) : céleste farouche, actif la nuit (active « nuit ») : le jour il dort en boule devant son terrier
@@ -2222,7 +2222,7 @@ func feed(animal: Animal, family: Family, item: String) -> bool:
 	return true
 
 # 0.0.9.23 (#381, demande de l'utilisateur) : le temps qu'il mange ce qu'on lui donne (secondes ; « eat_time » de
-# l'espèce, sinon EAT_TIME) ; pendant ce temps, on ne peut pas lui redonner (still_eating, world.gd feed_aimed_animal).
+# l'espèce, sinon EAT_TIME) ; pendant ce temps, on ne peut pas lui redonner (still_eating, world_animals.gd feed_aimed_animal).
 const EAT_TIME := [3.5, 5.0]
 
 func still_eating(animal: Animal) -> bool:
@@ -2518,7 +2518,7 @@ const CARESS_TIME := 4.0
 # --- 0.0.9.10 (#60, 2e partie) : petites tapes sur les célestes, Brioche céleste ---
 # Clic gauche sur un céleste : une petite tape. Il n'a jamais mal. L'écureuil râle (il tape du pied), un peu moins de
 # confiance ; Brioche sursaute, puis feule (_brioche_struck). Rend « tape ». Le compte des tapes (pour Brioche céleste) :
-# world.gd (celestial_tap).
+# world_animals.gd (celestial_tap).
 const TAP_TRUST := 0.05
 const GRUMBLE_TIME := 1.2
 
@@ -2627,7 +2627,7 @@ func player_near(at: Vector3, reach: float) -> Array:
 	return best
 
 # --- 0.0.9.34 (#380, choix de l'utilisateur) : la balle de fibres ---
-# Une balle lancée (world.gd throw_ball) : ceux qui jouent (« plays » : Nekoshi, les écureuils, les renards) et qui sont
+# Une balle lancée (world_animals.gd throw_ball) : ceux qui jouent (« plays » : Nekoshi, les écureuils, les renards) et qui sont
 # assez près courent après, BALL_FANS au plus. Le premier arrivé l'attrape et joue avec (état PLAY, chacun son animation),
 # la pousse et recourt après, ou la rapporte au joueur s'il l'aime bien (fetch) ; les autres le regardent. Un animal qui
 # n'accepte pas le joueur n'ose venir que si la balle est loin de lui. Le monde fait voler et dessine la balle : il donne

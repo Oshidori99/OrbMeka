@@ -4,7 +4,7 @@ extends SceneTree
 # hauteur et zone de construction, Y 0 sur le sol plat.
 const Settings = preload("res://scripts/user_settings.gd")
 const Terrain = preload("res://scripts/terrain_generator.gd")
-const WorldRules = preload("res://scripts/world.gd")
+const WorldRules = preload("res://scripts/world/world.gd")
 var checks := 0
 var failures := 0
 

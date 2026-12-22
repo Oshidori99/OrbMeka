@@ -93,4 +93,6 @@ func _run() -> void:
 	await process_frame
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(fixture + ".worlds"))
 	print("RESULT: %d layout checks, %d failures" % [checks, failures])
+	# 0.0.9.42 : le monde se lit encore en arrière-plan (app_base.gd) : attendre la fin, sinon la fermeture la coupe (erreurs).
+	load("res://scripts/app_base.gd").world_scene()
 	quit(0 if failures == 0 else 1)

@@ -332,7 +332,7 @@ func open() -> void:
 	fit.call_deferred()
 
 # 0.0.8.99 (optimisation S4 : 61 ms à la première ouverture sur un PC rapide, 71 à 106 ms sur un PC bon marché) : montré
-# presque invisible quelques images derrière l'écran de chargement (world.gd _step_ui_prewarm) : la première ouverture est
+# presque invisible quelques images derrière l'écran de chargement (world_items.gd _step_ui_prewarm) : la première ouverture est
 # aussi rapide que les suivantes.
 func prewarm(on: bool) -> void:
 	if on:

@@ -11,7 +11,7 @@ const Generation = preload("res://scripts/world_generation.gd")
 const SmoothTerrain = preload("res://scripts/smooth_terrain.gd")
 const FarTerrain = preload("res://scripts/far_terrain.gd")
 const TerrainWorkers = preload("res://scripts/terrain_workers.gd")
-const WorldScript = preload("res://scripts/world.gd")
+const WorldScript = preload("res://scripts/world/world.gd")
 var checks := 0
 var failures := 0
 

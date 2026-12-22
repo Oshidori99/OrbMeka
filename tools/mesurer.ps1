@@ -30,6 +30,8 @@ param(
  [string]$Godot = 'C:\Users\Dev\Desktop\Godot_v4.7.2-stable_win64.exe'
 )
 $ErrorActionPreference = 'Stop'
+# Sans guillemets, PowerShell remplace la virgule de « trajet,jeu » par une espace : remise ici (0.0.9.42).
+$Etapes = ($Etapes -split "[ ,]+") -join ","
 $root = Split-Path -Parent $PSScriptRoot
 $folder = Join-Path $root 'docs\mesures'
 

@@ -94,8 +94,8 @@ func _run() -> void:
 	await process_frame
 	check(app.control_buttons.has("change_view") and not app.control_buttons.change_view.disabled, "Contrôles → Raccourcis: F4 editable (0.0.5.10)")
 	check(app.shortcut_hints.text.contains("F4 : Changer de vue"), "shortcut reminder shows F4")
-	var help: String = load("res://scripts/world.gd").get_help_text(2)
-	check(help.contains("F4 : changer de vue") and load("res://scripts/world.gd").get_help_text(0).contains("F4"), "Comment jouer explains F4")
+	var help: String = load("res://scripts/world/world.gd").get_help_text(2)
+	check(help.contains("F4 : changer de vue") and load("res://scripts/world/world.gd").get_help_text(0).contains("F4"), "Comment jouer explains F4")
 	root.remove_child(app)
 	app.queue_free()
 	await process_frame

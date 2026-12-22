@@ -8,7 +8,7 @@ extends Node
 #   assets/sounds/CREDITS.txt) quand ils existent ; sinon le son est fabriqué ici (bruit filtré, petit choc sourd,
 #   grains), sans aucun fichier : rien d'un autre jeu.
 # Les pas : selon le sol (herbe, terre, sable, pierre, neige, gravier, aiguilles, eau). Les coups de hache et de pioche :
-# joués au moment exact de l'impact du geste (world.gd _on_strike, gesture_clock.gd).
+# joués au moment exact de l'impact du geste (world_survival.gd _on_strike, gesture_clock.gd).
 const FOLDER := "res://assets/sounds/effets/"
 const BUSES := ["Musique", "Effets", "Ambiance"]
 const RATE := 22050

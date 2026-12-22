@@ -1,7 +1,7 @@
 extends RefCounted
 # 0.0.9.6 (#326, décisions de l'utilisateur du 12.12) : les premières viandes du jeu, laissées par les hostiles battus :
 # « Viande de rat démon » et « Filet de piranha », crues ou cuites au feu (clic droit maintenu sur un feu allumé, la
-# viande en main, COOK_SECONDS par morceau : world.gd fire_use). Cuites, elles nourrissent bien plus (health.gd FOOD :
+# viande en main, COOK_SECONDS par morceau : world_survival.gd fire_use). Cuites, elles nourrissent bien plus (health.gd FOOD :
 # crue 25, cuite 40 ; une pomme 15). Le filet flotte (il remonte quand le piranha est battu).
 #
 # Modèle au sol et en main : fait ici, une fois par sorte (léger : une boule aplatie, un petit os pour la viande de rat,

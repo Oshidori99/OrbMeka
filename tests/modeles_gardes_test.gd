@@ -100,13 +100,24 @@ func _run() -> void:
 	# --- Garde-fou : plus aucune relecture dans le code du jeu ---
 	var allowed := {"mesh_arrays.gd": 2, "trees.gd": 1, "rocks.gd": 1}
 	var surprises := []
-	for file in DirAccess.get_files_at("res://scripts"):
-		if not file.ends_with(".gd") or file == "diagnostic.gd":
+	for path: String in scripts_in("res://scripts"):
+		var file := path.get_file()
+		if file == "diagnostic.gd":
 			continue
-		var text := FileAccess.get_file_as_string("res://scripts/" + file)
+		var text := FileAccess.get_file_as_string(path)
 		var count := text.count("surface_get_arrays(") + text.count("create_convex_shape(") + text.count("create_trimesh_shape(") + text.count(".get_faces(")
 		if count != int(allowed.get(file, 0)):
 			surprises.append("%s : %d" % [file, count])
 	check(surprises.is_empty(), "no script reads a model back from the graphics card any more (use mesh_arrays.gd) %s" % str(surprises))
 	print("RESULT: %d kept model checks, %d failures" % [checks, failures])
 	quit(0 if failures == 0 else 1)
+
+# Tous les scripts du jeu, sous-dossiers compris (0.0.9.42).
+func scripts_in(folder: String) -> Array:
+	var found := []
+	for file in DirAccess.get_files_at(folder):
+		if file.ends_with(".gd"):
+			found.append(folder.path_join(file))
+	for sub in DirAccess.get_directories_at(folder):
+		found.append_array(scripts_in(folder.path_join(sub)))
+	return found

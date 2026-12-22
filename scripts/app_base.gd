@@ -27,7 +27,7 @@ static func world_scene() -> PackedScene:
 
 static func world_rules() -> GDScript:
 	world_scene()
-	return load("res://scripts/world.gd")
+	return load("res://scripts/world/world.gd")
 const UserSettings = preload("res://scripts/user_settings.gd")
 const Terrain = preload("res://scripts/terrain_generator.gd")
 const UiTheme = preload("res://scripts/ui_theme.gd")

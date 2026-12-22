@@ -1142,6 +1142,8 @@ func _run() -> void:
 	var saved_places := []
 	for animal in family.members:
 		var was_up: bool = animal.state == Species.CLIMB or animal.climb_phase != 0
+		# 0.0.9.42 : saisi en plein saut, ou debout sur un caillou, il revient posé au sol (même place) : 1 fois sur 100 environ.
+		was_up = was_up or absf(animal.position.y - manager._rest_height(family, flat(animal.position))) > 0.05
 		hold(animal)
 		saved_places.append([animal.position, animal.heading, animal.size, animal.young, animal.trust, animal.met, animal.seen, animal.fed, was_up])
 	check(w.save_now(), "the world is saved")

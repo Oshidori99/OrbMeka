@@ -1,6 +1,6 @@
 extends Node3D
 # 0.0.9.10 (#60, 2e partie, décisions de l'utilisateur du 11 au 13.12) : Brioche céleste.
-# Qui tape trop un céleste (world.gd celestial_tap : la 3e tape d'une journée de jeu, la 4e si Brioche a bien confiance)
+# Qui tape trop un céleste (world_animals.gd celestial_tap : la 3e tape d'une journée de jeu, la 4e si Brioche a bien confiance)
 # voit Brioche apparaître devant lui, sa couronne sur la tête et son bâton céleste à la patte (les pièces « Couronne » et
 # « Baton » de assets/animals/brioche.glb, cachées le reste du temps). Il lève le bâton et frappe le sol (animation
 # « celeste », sources_blender/animaux/nekoshi.py) : une aura dorée monte autour du joueur, puis l'éclair tombe sur lui

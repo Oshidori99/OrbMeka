@@ -152,7 +152,7 @@ func _run() -> void:
 	check(app.control_buttons.has("speed_up") and app.control_buttons.speed_up.text == "↑" and app.control_slot_texts("speed_up") == ["↑", "A"], "Tout plus vite in Contrôles (↑ + A)")
 	var categories: Array = app.ATTRIBUTE_CATEGORIES.keys()
 	check(categories.find("Changer de vitesse") == categories.find("Voler") + 1 and app.setting_fields.has("speed_up_rate") and not app.setting_fields.has("speed_max") and app.setting_sliders.has("speed_down_rate"), "Changer de vitesse under Voler, with fields and sliders")
-	var help: String = load("res://scripts/world.gd").get_help_text(2)
+	var help: String = load("res://scripts/world/world.gd").get_help_text(2)
 	check(help.contains("↑ + A maintenus") and help.contains("barres de Paramètres → Attributs") and help.contains("⌫ deux fois") and not help.contains("R + T") and not help.contains("flèches : marcher"), "Comment jouer explains ↑ ↓")
 	root.remove_child(app)
 	app.queue_free()

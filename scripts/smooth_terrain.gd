@@ -434,7 +434,7 @@ func set_density(point: Vector3i, value: float, kind: int = -1) -> void:
 		flipped_columns[column] = true
 
 # 0.0.8.93 (optimisation S3) : colonnes de 50 cm passées de « jamais changée » à « changée » (ou revenues tout entières
-# au sol de la graine) depuis que le monde les a lues (world.gd _refresh_terrain : l'herbe n'est refaite que pour elles).
+# au sol de la graine) depuis que le monde les a lues (world_terrain.gd _refresh_terrain : l'herbe n'est refaite que pour elles).
 var flipped_columns: Dictionary = {}
 
 # 0.0.8.13 (fils de calcul) : points changés par colonne de zones (8 m), et cette colonne ou une voisine changée (une zone lit

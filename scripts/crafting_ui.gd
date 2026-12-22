@@ -533,7 +533,7 @@ const TILE_SIZE := Vector2(64, 78)
 
 # 0.0.9.15 (#353, demande de l'utilisateur) : la ligne d'un rôle dit ce qu'il faut, avec ses détails (épaisseur, longueur…)
 # au lieu du seul mot court ; « role » : un objet qui manque (rien ne convient) : un petit bouton loupe « Trouver cet objet »
-# allume le détecteur pour lui seul (world.gd find_role).
+# allume le détecteur pour lui seul (world_items.gd find_role).
 static func role_detail(text: String) -> String:
 	var detail := text
 	for prefix in ["Main gauche : ", "Main droite : "]:
@@ -1493,7 +1493,7 @@ func _strike_motion() -> void:
 
 # Le percuteur touche : le son, les éclats, la main gauche encaisse le coup.
 func _strike_hit(color: Color) -> void:
-	# 0.0.8.76 : le son vient du moment annoncé (world.gd _on_craft_impact).
+	# 0.0.8.76 : le son vient du moment annoncé (world_survival.gd _on_craft_impact).
 	_impact()
 	var jolt := create_tween()
 	jolt.tween_property(hands[0], "position", hands[0].rest + Vector3(-0.006, -0.012, 0.0), 0.04)

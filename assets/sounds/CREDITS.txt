@@ -263,7 +263,7 @@ Joseph Sardin, BigSoundBank (https://bigsoundbank.com), extraits de :
   brioche_feule_3           « Growling cat #1 » (n° 1885)             https://bigsoundbank.com/growling-cat-1-s1885.html
 
 SONS ATTENDUS (0.0.9.10, #60 Brioche 2e partie) — pas encore de fichier
-En attendant, le jeu joue un son proche (world.gd SOUND_FALLBACKS) : les miaous de Brioche, les cris de l'écureuil.
+En attendant, le jeu joue un son proche (world_base.gd SOUND_FALLBACKS) : les miaous de Brioche, les cris de l'écureuil.
 À chercher en CC0 (jamais un son fait pour un autre jeu), puis découper avec tools/sons/decouper_sons.py :
   brioche_mrrp_1 à 3        petit « mrrp » de chat content (caresse : il se dandine)
   brioche_baille_1 à 2      bâillement de chat (caresse : il s'étire)

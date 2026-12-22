@@ -80,7 +80,7 @@ func lying_parts(world: Node3D, id: String) -> Array:
 	return nodes_of(world, id).filter(func(node): return int(node.get_meta("part", 0)) != 0)
 
 func _run() -> void:
-	var World = load("res://scripts/world.gd")
+	var World = load("res://scripts/world/world.gd")
 	# --- Mesure : le bois suit sa pièce, toutes espèces, tailles et formes ---
 	var worst := 0.0
 	var worst_label := ""

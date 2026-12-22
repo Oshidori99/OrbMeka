@@ -1,7 +1,7 @@
 extends SceneTree
 # 0.0.8.94 (chantier d'optimisation, idée F2 : l'herbe, sans rien changer) : le tri « herbe ou pas » d'une dalle de 8 m
 # ne pose plus que les questions qui peuvent avoir « oui » pour réponse dans cette dalle (SmoothTerrain.grass_checks,
-# grass_blocked ; world.gd _lawn_skip). Vérifié ici, carré d'herbe par carré d'herbe :
+# grass_blocked ; world_terrain.gd _lawn_skip). Vérifié ici, carré d'herbe par carré d'herbe :
 # - sur des milliers de dalles, plusieurs graines et d'anciennes versions de génération (déserts, lacs, rivières,
 #   montagnes, neige, grottes, crevasses, pinèdes) : même réponse que les questions d'avant, posées à chaque carré ;
 # - dans un monde (terrain sculpté, herbe arrachée, mottes posées, plage) : les mêmes carrés d'herbe, aux mêmes

@@ -2,7 +2,7 @@ extends SceneTree
 # 0.0.4.17 : corrections de la version Web. Couleurs : lumière baissée dans le rendu Compatibility
 # (celui du navigateur) ; souris : mouvement réel (screen_relative), pas agrandi selon l'affichage ;
 # symboles et emojis : polices de secours (voir licences_test.gd).
-const WorldRules = preload("res://scripts/world.gd")
+const WorldRules = preload("res://scripts/world/world.gd")
 var checks := 0
 var failures := 0
 
