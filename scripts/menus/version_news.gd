@@ -3,8 +3,9 @@ extends RefCounted
 # Les versions de la génération sont celles enregistrées avec chaque monde (world_generation.gd) ; la version des menus
 # compte les changements des menus depuis 0.0.6 (1 : menus de 0.0.5.37 et avant). À compléter à chaque version.
 const Generation = preload("res://scripts/terrain/world_generation.gd")
-const MENUS_VERSION := 21
+const MENUS_VERSION := 22
 const MENUS := [
+	{"menu": "Menu des actions", "version": "0.0.9.47", "text": "B + T, clic gauche : « Frapper » : seulement des coups sur les animaux, rien ne se casse"},
 	{"menu": "Mes mondes", "version": "0.0.9.44", "text": "anciens mondes : aussi ceux dont les animaux sont d'une ancienne version ; le message à l'ouverture dit ce qui est ancien ; un monde ramené dans « Par défaut » reste visible"},
 	{"menu": "Inventaire", "version": "0.0.9.4", "text": "Créatif : l'animal choisi dans l'onglet Animaux va dans la case de la main (ce qu'elle tenait part dans une case libre)"},
 	{"menu": "Paramètres", "version": "0.0.9.3", "text": "Vidéo → Animaux : simulation proche et lointaine (barres à deux poignées), animation des animaux ; distance d'apparition en mode développeur"},

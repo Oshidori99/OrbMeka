@@ -323,6 +323,18 @@ def mat_white():
     return mat
 
 
+def mat_glow(name, color):
+    """Couleur vive et lumineuse (éclat d'impact)."""
+    if name in _materials:
+        return _materials[name]
+    mat = principled(name, color, roughness=0.5)
+    bsdf = next(n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    if "Emission Color" in bsdf.inputs:
+        bsdf.inputs["Emission Color"].default_value = (*color, 1.0)
+        _set(bsdf, emission=0.6)
+    return mat
+
+
 def assign(obj, mat):
     obj.data.materials.clear()
     obj.data.materials.append(mat)
@@ -561,6 +573,9 @@ POSES = {
     # Prise (tenir un caillou, une touffe) : doigts bien repliés autour.
     "prise": {"doigts": [(42, 62, 44), (40, 60, 42), (44, 62, 44), (48, 64, 46)],
               "pouce": [(0.022, 0.012, -0.004), (0.044, 0.036, 0.018), (0.046, 0.06, 0.04), (0.036, 0.074, 0.054)]},
+    # Poing fermé (frapper, 0.0.9.47) : doigts repliés dans la paume, le pouce par-dessus.
+    "poing": {"doigts": [(84, 98, 62), (84, 98, 62), (84, 98, 62), (86, 98, 62)],
+              "pouce": [(0.022, 0.012, 0.0), (0.043, 0.036, 0.018), (0.036, 0.062, 0.042), (0.012, 0.07, 0.05)]},
 }
 
 
@@ -1111,6 +1126,39 @@ def img_arracher(skin):
         root.location = base + Vector((0.0, 0.0, -0.008))
     obj = hand("Main", skin, "prise", arm=0.4)
     orient(obj, (-0.75, 0.15, -0.35), (-0.2, -0.95, 0.25), (0.11, -0.0, 0.11))
+
+
+def star(name, center, facing, outer, inner, points=9, depth=0.006, seed=3):
+    """Éclat d'impact : une étoile plate et irrégulière, tournée vers « facing », jaune clair."""
+    rng = random.Random(seed)
+    bm = bmesh.new()
+    ring = []
+    for index in range(points * 2):
+        r = outer * rng.uniform(0.82, 1.12) if index % 2 == 0 else inner
+        a = math.pi * index / points
+        ring.append((math.cos(a) * r, math.sin(a) * r))
+    front = [bm.verts.new((x, y, depth * 0.5)) for x, y in ring]
+    back = [bm.verts.new((x, y, -depth * 0.5)) for x, y in ring]
+    bm.faces.new(front)
+    bm.faces.new(list(reversed(back)))
+    for index in range(len(ring)):
+        after = (index + 1) % len(ring)
+        bm.faces.new((back[index], back[after], front[after], front[index]))
+    obj = mesh_object(name, bm)
+    obj.matrix_world = Matrix.Translation(Vector(center)) @ Vector(facing).normalized().to_track_quat("Z", "Y").to_matrix().to_4x4()
+    return obj
+
+
+def img_frapper(skin):
+    """0.0.9.47, clic gauche « Frapper » : le poing fermé qui arrive, un éclat jaune derrière les phalanges ; pas de sol :
+    ce geste ne casse rien."""
+    right, up, forward = view_axes()
+    view = -forward
+    obj = hand("Main", skin, "poing", arm=0.13)
+    orient(obj, right * 0.9 + up * 0.18 + view * 0.35, -up * 0.75 + view * 0.55, (0.0, 0.0, 0.0))
+    front = in_hand(obj, (0.0, 0.1, 0.0))
+    assign(star("Eclat", front - view * 0.05, view, 0.085, 0.042), mat_glow("Eclat", (1.0, 0.72, 0.12)))
+    assign(star("Eclat_clair", front - view * 0.04, view, 0.055, 0.028, seed=5), mat_glow("Eclat_clair", (1.0, 0.95, 0.62)))
 
 
 def img_poser(skin=None):
@@ -1997,6 +2045,7 @@ IMAGES = {
     "casser_objets": img_casser_objets,
     "recuperer_materiaux": img_recuperer_materiaux,
     "arracher": img_arracher,
+    "frapper": img_frapper,
     "poser": img_poser,
     "aplanir": img_aplanir,
     "lisser": img_lisser,
@@ -2035,7 +2084,7 @@ IMAGES = {
 GROUPES = {"viandes": ["viande_rat_demon", "viande_rat_demon_cuite", "filet_piranha", "filet_piranha_cuit"],
            "torches": ["torche", "torche_forte", "torche_allumee", "torche_forte_allumee"],
            "eteints": ["torche_eteinte", "torche_forte_eteinte", "feu_camp_eteint"]}
-WITH_HAND = {"main", "recuperer_materiaux", "creuser", "casser_objets", "arracher", "tailler"}
+WITH_HAND = {"main", "recuperer_materiaux", "creuser", "casser_objets", "arracher", "tailler", "frapper"}
 
 
 def run():

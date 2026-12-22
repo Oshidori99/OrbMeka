@@ -660,7 +660,8 @@ func _update_levels() -> void:
 	for family: Family in families:
 		var distance := here.distance_to(family.home)
 		var level := AWAY
-		if (distance <= near_limit or (family.level == NEAR and distance <= near_limit + LEVEL_MARGIN)) and distance >= near_start:
+		# 0.0.9.47 : une famille qui poursuit le joueur loin de chez elle reste simulée de près (et se laisse viser).
+		if (distance <= near_limit or (family.level == NEAR and (distance <= near_limit + LEVEL_MARGIN or _hunting(family)))) and distance >= near_start:
 			level = NEAR
 		elif (distance <= far_limit or (family.level != AWAY and distance <= far_limit + LEVEL_MARGIN)) and (distance >= far_start or family.level == FAR):
 			level = FAR
@@ -685,6 +686,9 @@ func _update_levels() -> void:
 			_return_one(family)
 	_opening = false
 	_update_company()
+
+func _hunting(family: Family) -> bool:
+	return int(family.info.kind) == Species.HOSTILE and family.members.any(func(animal: Animal) -> bool: return animal.angry > 0.0 and animal.dying <= 0.0)
 
 func _change_level(family: Family, level: int) -> void:
 	var before := family.level
@@ -4055,14 +4059,16 @@ func info_text() -> String:
 	return "Animaux : %s. Simulation proche : %d familles, lointaine : %d%s.%s" % [", ".join(parts), near.size(), far.size(), drawn, where]
 
 # Animal visé : le premier dont la boule (centre à mi-corps) coupe ce rayon avant « reach » mètres ; {} sinon.
+const AIM_ROOM := 2.5
+
 func animal_on_ray(from: Vector3, direction: Vector3, reach: float) -> Dictionary:
 	var best := {}
 	var best_along := reach
 	for family: Family in near:
-		if Vector2(from.x, from.z).distance_to(family.home) > family.radius + reach + 16.0:
-			continue
 		for animal: Animal in family.members:
-			if animal.dying > 0.0 or inside(animal, family):
+			# 0.0.9.47 (signalé par l'utilisateur : impossible de frapper les rats) : la distance de l'animal lui-même, plus celle
+			# du centre de sa famille : des rats qui nous ont poursuivis à plus de 30 m de chez eux n'étaient plus visés du tout.
+			if animal.dying > 0.0 or animal.position.distance_squared_to(from) > (reach + AIM_ROOM) * (reach + AIM_ROOM) or inside(animal, family):
 				continue
 			var radius: float = float(family.info.height) * animal.size * 0.5
 			var offset := animal.position + Vector3.UP * radius - from

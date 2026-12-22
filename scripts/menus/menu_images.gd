@@ -5,10 +5,10 @@ extends RefCounted
 # style (angle, lumière, contour) ; 192 × 192, avec mipmaps (nettes en petit comme en grand). Celles où l'on voit la main
 # existent dans les trois couleurs de peau du jeu : on prend celle du personnage joué (player.gd la donne).
 const FOLDER := "res://assets/ui/menus/"
-const WITH_HAND := ["main", "creuser", "casser_objets", "recuperer_materiaux", "arracher", "tailler"]
+const WITH_HAND := ["main", "creuser", "casser_objets", "recuperer_materiaux", "arracher", "tailler", "frapper"]
 const SKINS := ["light", "brown", "dark"]
 # Menu des actions : [ligne du clic gauche, ligne du clic droit], dans l'ordre de action_menu.gd.
-const ACTIONS := [["creuser", "casser_objets", "recuperer_materiaux", "arracher"], ["poser", "aplanir", "lisser", "manger"]]
+const ACTIONS := [["creuser", "casser_objets", "recuperer_materiaux", "arracher", "frapper"], ["poser", "aplanir", "lisser", "manger"]]
 
 # Peau du personnage joué : les images avec la main la prennent.
 static var skin := "light"
