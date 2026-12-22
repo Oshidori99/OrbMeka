@@ -272,6 +272,8 @@ class Animal:
 	var bite_wait := 0.0
 	var charging := false
 	var hit_ready := false
+	# 0.0.9.33 : une sphère trop près du joueur a reculé pour prendre son élan (une fois par charge).
+	var backing := false
 	# Morsures qu'il donnera encore avant de s'éloigner (le renard : une ou deux).
 	var bites_left := 0
 	var dying := 0.0
@@ -1446,6 +1448,8 @@ func strike(animal: Animal, family: Family, damage: int, from: Vector3) -> Strin
 		entry.battus = int(entry.get("battus", 0)) + 1
 		return "abattu"
 	# 0.0.9.12 (#333) : Paix et Céleste : il ne se fâche pas (personne n'attaque le joueur).
+	if animal.angry <= 0.0:
+		animal.backing = false
 	animal.angry = 0.0 if peaceful else float(family.info.get("anger", 12.0))
 	animal.bite_wait = 0.5
 	animal.think = 0.0
@@ -1499,6 +1503,25 @@ func knock_back(animal: Animal, family: Family, from: Vector3) -> void:
 		animal.heading = atan2(-back.x, -back.y)
 		return
 
+# 0.0.9.33 (demande de l'utilisateur) : l'élan d'une sphère : à moins de « run_up » mètres du joueur, elle roule d'abord en
+# arrière (droit, ou un peu de côté), marque un temps, puis charge. Faux : assez loin, ou pas de place derrière elle.
+const CHARGE_PAST := 3.0
+const RUN_UP_PAUSE := 0.6
+
+func _back_up(animal: Animal, info: Dictionary, back: Vector2, distance: float) -> bool:
+	var missing := float(info.get("run_up", 0.0)) - distance
+	if missing < 1.5:
+		return false
+	var from := Vector2(animal.position.x, animal.position.z)
+	for side: float in [0.0, 0.5, -0.5]:
+		var to := from + back.rotated(side) * missing
+		if _path_ok(animal.position, to, info):
+			_go(animal, to, Species.BOUND, float(info.run), Species.WATCH, RUN_UP_PAUSE)
+			animal.backing = true
+			animal.bite_wait = missing / float(info.run) + RUN_UP_PAUSE
+			return true
+	return false
+
 # Riposte d'un animal fâché. Vrai : il s'en occupe (rien d'autre à décider maintenant).
 func _attack(animal: Animal, family: Family, away: Vector2, distance: float) -> bool:
 	var info := family.info
@@ -1506,11 +1529,21 @@ func _attack(animal: Animal, family: Family, away: Vector2, distance: float) -> 
 	var here := Vector2(observer.x, observer.z)
 	if str(info.get("attack", "")) == "roule":
 		# La sphère prend son élan puis fonce droit sur le joueur, le dépasse de quelques mètres, revient.
+		# 0.0.9.33 : elle recule pour prendre son élan : jusqu'au bout.
+		if animal.backing and animal.state == Species.BOUND:
+			return true
 		if animal.bite_wait > 0.0:
 			_idle(animal, Species.WATCH, animal.bite_wait)
 			animal.heading = atan2(toward.x, toward.y)
 			return true
-		var to := here + toward * 3.0
+		if not animal.backing and _back_up(animal, info, -toward, distance):
+			return true
+		animal.backing = false
+		# Elle le dépasse de « past » mètres, moins si le terrain ne s'y prête pas (eau, trou, rocher, pente).
+		var past := float(info.get("past", CHARGE_PAST))
+		while past > CHARGE_PAST and not _path_ok(animal.position, here + toward * past, info):
+			past = maxf(past - 2.0, CHARGE_PAST)
+		var to := here + toward * past
 		_go(animal, to, Species.BOUND, float(info.get("charge", info.run)), Species.WATCH, 0.6)
 		animal.charging = true
 		animal.hit_ready = observer_vulnerable

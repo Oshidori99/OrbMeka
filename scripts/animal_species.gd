@@ -80,7 +80,7 @@ static func sleeps_now(info: Dictionary, night: bool) -> bool:
 #   health       : vies (neutres et hostiles ; un céleste ne se frappe pas) ; immortal : à bout de forces il s'enfuit au
 #                  terrier au lieu de mourir (le renard) ; returns : battu, il revient (un par jour de jeu)
 #   attack       : « mord » (approche et morsures : bites, bite, bite_every, reach) ou « roule » (fonce sur le joueur et
-#                  lui roule dessus) ; anger : durée de la colère (s) ; corner_bite : coincé tout près, il mord une fois
+#                  lui roule dessus ; past : mètres dont elle le dépasse ; run_up : élan voulu, en mètres) ; anger : durée de la colère (s) ; corner_bite : coincé tout près, il mord une fois
 #   den          : terrier dessiné devant lequel il dort ; nest_spread : écart entre les dormeurs
 #   climbs       : grimpe aux arbres en fuite (écureuil) ; drawn : « sphere » (dessinée par le code, en série, roule)
 #   habitat      : « feuillus », « noisetiers » (écureuils, version d'apparition 2 : près des noisetiers des forêts et
@@ -157,6 +157,9 @@ const SPECIES := {
 	# nouveaux mondes : version d'apparition 2 (denser_from : 2,5 fois plus de familles, plus serrées). Pour un corps 3 fois
 	# plus gros : marche et chute plus hautes, fuite un peu plus tôt, portée de « roule » comptée depuis son bord (reach :
 	# 0,4 m au-delà de sa surface, comme avant à peu près), et on ne la traverse plus (animals.gd, keep_out).
+	# 0.0.9.33 (demande de l'utilisateur, 22.12) : chocs plus forts (6 points au lieu de 2, selon la difficulté) mais environ
+	# deux fois plus rares (toutes les 3,5 s au lieu de 1,8) : elle dépasse le joueur de 7 m (au lieu de 3) et revient avec
+	# plus d'élan ; trop près au départ, elle roule d'abord en arrière.
 	"sphere": {
 		"name": "Sphère", "young_name": "Petite sphère", "kind": NEUTRAL, "version": 2, "denser_from": 2,
 		"likes": ["noisette", "noisette_decortiquee"], "trust": 0.3, "shy": 0.15,
@@ -167,7 +170,7 @@ const SPECIES := {
 		"walk": 0.8, "run": 3.0, "flee": 3.5, "flee_at": 3.8, "flee_crouched": 2.8, "calm_at": 9.0,
 		"step_up": 0.55, "drop": 1.5, "slope": 0.6, "wade": 0.1,
 		"drawn": "sphere", "active": "toujours", "keep_out": true,
-		"health": 20, "returns": true, "attack": "roule", "bite": 2, "bite_every": 1.8, "reach": 0.4, "charge": 6.0,
+		"health": 20, "returns": true, "attack": "roule", "bite": 6, "bite_every": 3.5, "reach": 0.4, "charge": 7.0, "past": 7.0, "run_up": 6.0,
 		"anger": 14.0,
 	},
 	# 0.0.9.6 (#326, décisions de l'utilisateur du 12.12) : les premiers hostiles. Le rat démon : une vraie forme de rat,

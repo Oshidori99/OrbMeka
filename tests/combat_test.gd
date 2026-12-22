@@ -130,7 +130,10 @@ func _run() -> void:
 	# Créatif : fâchée, elle ne riposte pas.
 	w.set_game_mode(Inventory.CREATIVE)
 	var hits := [0]
-	manager.attacked.connect(func(_a, _f, _d, _p): hits[0] += 1)
+	var strongest := [0]
+	manager.attacked.connect(func(_a, _f, d, _p):
+		hits[0] += 1
+		strongest[0] = maxi(strongest[0], d))
 	sphere.position = Vector3(from.x + 1.5, from.y, from.z)
 	run(4.0)
 	check(hits[0] == 0, "in Creative an angry sphere never hurts")
@@ -148,6 +151,29 @@ func _run() -> void:
 		if hits[0] > 0:
 			break
 	check(hits[0] > 0, "in Survival the angry sphere rolls over the player")
+	# 0.0.9.33 : 6 points par choc, plus rares (3,5 s environ entre deux), avec plus d'élan (elle part de plus loin).
+	check(strongest[0] == 6, "a sphere's hit: %d damage" % strongest[0])
+	check(w.scaled_damage(6) == roundi(6.0 * float(WorldScript.DIFFICULTY_DAMAGE[w.difficulty])), "its damage follows the difficulty")
+	var hit_times: Array = []
+	var starts: Array = []
+	var was_charging: bool = sphere.charging
+	var known: int = hits[0]
+	for step in range(900):
+		sphere.angry = 14.0
+		w.player.global_position = from
+		manager.update(DT)
+		if sphere.charging and not was_charging:
+			starts.append(Vector2(sphere.position.x - from.x, sphere.position.z - from.z).length())
+		was_charging = sphere.charging
+		if hits[0] > known:
+			known = hits[0]
+			hit_times.append(step * DT)
+	var shortest := INF
+	for index in range(1, hit_times.size()):
+		shortest = minf(shortest, hit_times[index] - hit_times[index - 1])
+	print("MESURE: sphère fâchée 30 s, joueur immobile : %d chocs, %.1f s au moins entre deux, départs à %s m" % [hit_times.size(), shortest, starts.map(func(far): return snappedf(far, 0.1))])
+	check(hit_times.size() >= 3 and hit_times.size() <= 10 and shortest >= 2.5, "rarer hits: %d in 30 s, %.1f s apart at least" % [hit_times.size(), shortest])
+	check(not starts.is_empty() and starts.max() >= 6.0, "the sphere charges from farther away (%.1f m at most)" % (0.0 if starts.is_empty() else starts.max()))
 	# 0.0.9.32 (#383) : calme, une grosse sphère ne se traverse pas : le joueur est repoussé à son bord.
 	sphere.angry = 0.0
 	sphere.charging = false
