@@ -1545,6 +1545,33 @@ def img_pelote(skin=None):
         assign(ring, cord)
 
 
+def img_balle_fibres(skin=None):
+    """0.0.9.34 (#380) : la balle de fibres : une grosse boule duveteuse de fibres croisées, une ficelle claire enroulée
+    autour, dont un petit bout dépasse."""
+    center = Vector((0.0, 0.0, 0.18))
+    straw = noisy("Balle", lin((0.62, 0.48, 0.24)), lin((0.86, 0.74, 0.46)), scale=26.0, roughness=0.95, bump=0.4)
+    fibre = principled("Tours_balle", lin((0.80, 0.67, 0.42)), roughness=0.9)
+    sombre = principled("Tours_sombres", lin((0.58, 0.45, 0.24)), roughness=0.95)
+    cord = principled("Ficelle_balle", lin((0.93, 0.87, 0.70)), roughness=0.85)
+    ball = blob("Balle", 0.17, 11, rough=0.06, subdiv=4)
+    place(ball, location=center)
+    assign(ball, straw)
+    rng = random.Random(34)
+    # Les fibres : des brins ronds enroulés dans tous les sens (la moitié plus claire), qui se recouvrent.
+    for index in range(44):
+        turn = Matrix.Rotation(rng.uniform(0, math.tau), 4, "Z") @ Matrix.Rotation(rng.uniform(0.15, math.pi - 0.15), 4, "X")
+        radius = 0.17 + rng.uniform(0.0, 0.006)
+        strand = [center + turn @ Vector((radius * math.cos(a), radius * math.sin(a), 0.0)) for a in [math.tau * i / 48.0 for i in range(49)]]
+        assign(tube("Brin_%d" % index, strand, 0.0062, sides=8, caps=False), fibre if index % 3 else sombre)
+    # La ficelle : trois tours bien visibles (des tubes fermés), et son bout qui dépasse.
+    for index, (tilt, turn) in enumerate(((66.0, 28.0), (76.0, 40.0), (62.0, 104.0))):
+        matrix = Matrix.Rotation(math.radians(turn), 4, "Z") @ Matrix.Rotation(math.radians(tilt), 4, "X")
+        points = [center + matrix @ Vector((0.181 * math.cos(a), 0.181 * math.sin(a), 0.0)) for a in [math.tau * i / 48.0 for i in range(49)]]
+        assign(tube("Ficelle_%d" % index, points, 0.0085, sides=10, caps=False), cord)
+    end = [center + Vector((0.10 + 0.13 * u, -0.12 - 0.05 * u, -0.10 - 0.075 * math.sin(u * 1.5))) for u in [i / 8.0 for i in range(9)]]
+    assign(tube("Bout_ficelle", end, 0.0085, 0.006, sides=10), cord)
+
+
 def half_shell(name, radius, squash, mat):
     """Moitié de coque de noisette : une demi-sphère creuse (épaisseur par Solidify), ouverte vers +Z."""
     bm = bmesh.new()
@@ -2002,6 +2029,7 @@ IMAGES = {
     "filet_piranha": img_filet_piranha,
     "filet_piranha_cuit": img_filet_piranha_cuit,
     "pelote": img_pelote,
+    "balle_fibres": img_balle_fibres,
 }
 # Raccourcis de ORBMEKA_IMAGES (un nom = plusieurs images).
 GROUPES = {"viandes": ["viande_rat_demon", "viande_rat_demon_cuite", "filet_piranha", "filet_piranha_cuit"],

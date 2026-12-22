@@ -309,6 +309,11 @@ class Animal:
 	var variant := 0
 	var away := 0.0
 	var played_at := -1000.0
+	# 0.0.9.34 (#380) : la balle de fibres : ce qu'il en fait (TOY_CHASE, TOY_HOLD, TOY_BRING ; 0 : rien), coups de patte qu'il
+	# lui donnera encore, essais de chemin manqués.
+	var toy := 0
+	var toy_left := 0
+	var toy_tries := 0
 	# 0.0.9.23 (#381) : il mange ce qu'on lui a donné jusqu'à cette heure (horloge « clock ») : pas de 2e bouchée avant.
 	var fed_until := -1000.0
 	# 0.0.9.11 (#189) : le pic : l'arbre où il est accroché (son id ; vide : nulle part, au sol), son vol (départ, arrivée,
@@ -527,6 +532,7 @@ func update(delta: float) -> void:
 	most_thinks = maxi(most_thinks, thinks)
 	most_picks = maxi(most_picks, picks)
 	_keep_out()
+	_update_ball(delta)
 	if not _biters.is_empty():
 		_update_biters()
 	# 0.0.9.5 : mort douce finie : retirés après le passage (pas pendant).
@@ -964,7 +970,10 @@ func _think(animal: Animal, family: Family, night: bool) -> void:
 			limit *= 0.6
 		# 0.0.9.5 : rassuré (il a vu un des siens nourri) : il laisse approcher plus près.
 		limit *= 1.0 - 0.4 * _calm(animal)
-		if animal.accepted:
+		# 0.0.9.34 (#380) : il joue avec la balle : rien ne l'en détourne, sauf le joueur trop près s'il ne l'accepte pas.
+		if animal.toy > TOY_NONE and (animal.accepted or distance >= limit or _friend(animal, family)):
+			pass
+		elif animal.accepted:
 			var calm_now: bool = not moving and not animal.airborne and not animal.leaping and animal.state != Species.SLEEP and animal.state != Species.EAT
 			if calm_now and likes(family, observer_holds) and distance < float(info.flee_at) * BEG_REACH and distance > BEG_DISTANCE + 0.4:
 				if _greet(animal, family, distance):
@@ -986,6 +995,8 @@ func _think(animal: Animal, family: Family, night: bool) -> void:
 				dirty = true
 			_flee(animal, family, away, distance)
 			return
+	if animal.toy > TOY_NONE and _ball_think(animal, family, distance):
+		return
 	if moving:
 		if animal.close and not animal.inside and not animal.leaping and _obstacle_ahead(animal, family):
 			_blocked(animal, family)
@@ -1234,6 +1245,7 @@ func _path_ok(from: Vector3, to: Vector2, info: Dictionary) -> bool:
 func _flee(animal: Animal, family: Family, away: Vector2, distance: float) -> void:
 	var info := family.info
 	animal.food = Vector3.INF
+	animal.toy = TOY_NONE
 	# 0.0.9.5 (#150) : un écureuil file vers le tronc le plus proche et y grimpe.
 	if bool(info.get("climbs", false)) and _go_climb(animal, family, away):
 		_alert_family(animal, family)
@@ -2106,6 +2118,7 @@ func feed(animal: Animal, family: Family, item: String) -> bool:
 	if trust_score(animal, family, item) < ACCEPT - 0.1:
 		_flee(animal, family, away, away.length())
 		return false
+	animal.toy = TOY_NONE
 	_fed_by_player(animal, family, item)
 	animal.heading = atan2(-away.x, -away.y)
 	return true
@@ -2299,7 +2312,8 @@ func _brioche_busy(animal: Animal, family: Family, distance: float) -> bool:
 			return true
 		# 0.0.9.10 : caressé, il joue : jusqu'au bout, sauf si le joueur s'en va ou court.
 		Species.CARESS, Species.PLAY:
-			if animal.time_left <= 0.0:
+			# 0.0.9.34 (#380) : la balle entre les pattes : _ball_think décide (le joueur peut être loin).
+			if animal.time_left <= 0.0 or animal.toy > TOY_NONE:
 				return false
 			if not observer_active or distance > 3.5 or observer_speed > 2.5:
 				_idle(animal, Species.WATCH, rng.randf_range(0.8, 1.6))
@@ -2375,6 +2389,7 @@ func pet(animal: Animal, family: Family) -> bool:
 	var kinds := int(family.info.get("caresses", 1))
 	if kinds > 1:
 		animal.variant = posmod(animal.variant + rng.randi_range(1, kinds - 1), kinds)
+	animal.toy = TOY_NONE
 	_idle(animal, Species.CARESS, CARESS_TIMES[animal.variant] if kinds > 1 else CARESS_TIME)
 	animal.heading = atan2(-away.x, -away.y)
 	if clock - animal.petted_at >= PET_EVERY:
@@ -2458,13 +2473,14 @@ func brioche_leaves(seconds: float, lost: float) -> void:
 # On agite la pelote (au bout de son bâton) devant Brioche : s'il en a envie (sa confiance et son humeur du jour), il
 # joue : tapi, il bondit et la tape (2 s, prolongé tant qu'on continue) ; sa confiance monte (une fois par PLAY_EVERY s).
 # Faux : il n'a pas envie (il s'en va), ou il est fâché.
+# 0.0.9.34 (#380, choix de l'utilisateur) : les écureuils et les renards aussi (« plays »), chacun à sa façon.
 const PLAY_TRUST := 0.04
 const PLAY_EVERY := 60.0
 const PLAY_TIME := 2.0
 const PLAY_REACH := 3.0
 
 func play(animal: Animal, family: Family, toy: Vector3) -> bool:
-	if not bool(family.info.get("purrs", false)) or animal.airborne or animal.leaping or animal.away > 0.0 or animal.state in [Species.HISS, Species.STARTLE, Species.SLEEP]:
+	if not family.info.has("plays") or animal.airborne or animal.leaping or animal.away > 0.0 or animal.dying > 0.0 or animal.angry > 0.0 or animal.toy > TOY_NONE or animal.tree != null or animal.state in [Species.HISS, Species.STARTLE, Species.SLEEP, Species.BITE, Species.CLIMB]:
 		return false
 	animal.met = true
 	dirty = true
@@ -2476,19 +2492,317 @@ func play(animal: Animal, family: Family, toy: Vector3) -> bool:
 	var was := animal.state == Species.PLAY and animal.time_left > 0.0
 	animal.accepted = true
 	if not was:
-		_idle(animal, Species.PLAY, PLAY_TIME)
+		_idle(animal, Species.PLAY, maxf(PLAY_TIME, float(family.info.plays.time)))
 	else:
 		animal.time_left = maxf(animal.time_left, PLAY_TIME * 0.5)
 	animal.heading = atan2(toy.x - animal.position.x, toy.z - animal.position.z)
+	_played(animal, family)
+	if not was:
+		_count(animal, family, "jeux")
+		voiced.emit(animal, family, "joue")
+	return true
+
+# Celui qui joue (« plays ») le plus près de « at », à moins de « reach » m : [animal, famille] ou [].
+func player_near(at: Vector3, reach: float) -> Array:
+	var best := []
+	var best_gap := reach * reach
+	for family: Family in near:
+		if not family.info.has("plays"):
+			continue
+		for animal: Animal in family.members:
+			var gap := animal.position.distance_squared_to(at)
+			if gap < best_gap and animal.dying <= 0.0 and animal.away <= 0.0 and animal.state != Species.SLEEP and animal.state != Species.CLIMB:
+				best = [animal, family]
+				best_gap = gap
+	return best
+
+# --- 0.0.9.34 (#380, choix de l'utilisateur) : la balle de fibres ---
+# Une balle lancée (world.gd throw_ball) : ceux qui jouent (« plays » : Nekoshi, les écureuils, les renards) et qui sont
+# assez près courent après, BALL_FANS au plus. Le premier arrivé l'attrape et joue avec (état PLAY, chacun son animation),
+# la pousse et recourt après, ou la rapporte au joueur s'il l'aime bien (fetch) ; les autres le regardent. Un animal qui
+# n'accepte pas le joueur n'ose venir que si la balle est loin de lui. Le monde fait voler et dessine la balle : il donne
+# sa place (ball_at), la fait prendre (ball_take) et relâcher (ball_drop). Chacun y joue une fois par lancer ; tout
+# s'arrête après BALL_GAME s. Rien n'est enregistré (la balle, elle, l'est toujours : world.gd).
+const TOY_NONE := 0
+const TOY_CHASE := 1
+const TOY_HOLD := 2
+const TOY_BRING := 3
+const BALL_GAME := 50.0
+const BALL_FANS := 3
+const BALL_EVERY := 0.3
+# Il hésite ou part un instant après le lancer (s) ; essais de chemin avant d'abandonner ; distance où il rapporte encore.
+const BALL_REACTION := 0.35
+const BALL_TRIES := 8
+const BRING_REACH := 40.0
+signal ball_brought(animal: Animal, family: Family)
+var ball_at := Vector3.INF
+var ball_moving := false
+var ball_until := -1.0
+var ball_holder: Animal
+var ball_take: Callable
+var ball_drop: Callable
+var _ball_family: Family
+var _ball_wait := 0.0
+var _ball_done: Dictionary = {}
+
+# Le joueur vient de lancer une balle : une nouvelle partie (celui qui tenait l'ancienne la lâche).
+func ball_thrown(at: Vector3) -> void:
+	if ball_holder != null:
+		_let_go(ball_holder, _ball_family, Vector3.ZERO)
+	for family: Family in near:
+		for animal: Animal in family.members:
+			animal.toy = TOY_NONE
+	_ball_done.clear()
+	ball_at = at
+	ball_moving = true
+	ball_until = clock + BALL_GAME
+	_ball_wait = BALL_REACTION
+
+# La balle n'est plus là (ramassée par le joueur, disparue) : ceux qui couraient s'arrêtent et le regardent.
+func ball_lost() -> void:
+	ball_at = Vector3.INF
+	ball_moving = false
+	for family: Family in near:
+		for animal: Animal in family.members:
+			if animal.toy == TOY_CHASE:
+				_toy_end(animal)
+				if animal.state in [Species.WALK, Species.BOUND] and not animal.airborne and not animal.leaping:
+					_idle(animal, Species.WATCH, rng.randf_range(1.0, 2.5))
+					animal.heading = atan2(observer.x - animal.position.x, observer.z - animal.position.z)
+
+# Où il tient la balle quand il joue : devant lui, entre ses pattes.
+func paws_of(animal: Animal, family: Family) -> Vector3:
+	var ahead := float(family.info.get("plays", {}).get("touch", 0.25)) * animal.size
+	return animal.position + Vector3(sin(animal.heading), 0.0, cos(animal.heading)) * ahead
+
+func _toy_end(animal: Animal) -> void:
+	animal.toy = TOY_NONE
+	animal.toy_tries = 0
+	_ball_done[animal] = true
+
+# Il lâche la balle : posée devant lui (push nul), ou poussée d'un coup de patte.
+func _let_go(animal: Animal, family: Family, push: Vector3) -> void:
+	ball_holder = null
+	_ball_family = null
+	ball_at = paws_of(animal, family) + Vector3.UP * 0.06
+	ball_moving = push != Vector3.ZERO and ball_drop.is_valid()
+	if ball_drop.is_valid():
+		ball_drop.call(animal, family, ball_at, push)
+
+func _update_ball(delta: float) -> void:
+	if ball_holder != null:
+		# Il a eu peur, il s'endort, il est parti ou retiré : la balle reste là.
+		var holder := ball_holder
+		if holder.toy < TOY_HOLD or holder.dying > 0.0 or holder.away > 0.0 or holder.angry > 0.0 or holder.state in [Species.HISS, Species.STARTLE, Species.SLEEP, Species.BITE, Species.CLIMB] or not near.has(_ball_family) or not _ball_family.members.has(holder):
+			holder.toy = TOY_NONE
+			_ball_done[holder] = true
+			_let_go(holder, _ball_family, Vector3.ZERO)
+		return
+	if ball_at == Vector3.INF:
+		return
+	if clock > ball_until:
+		ball_lost()
+		return
+	_ball_wait -= delta
+	if _ball_wait > 0.0:
+		return
+	_ball_wait = BALL_EVERY
+	var fans := 0
+	var willing := []
+	for family: Family in near:
+		if not family.info.has("plays"):
+			continue
+		for animal: Animal in family.members:
+			if animal.toy == TOY_CHASE:
+				fans += 1
+			elif animal.toy == TOY_NONE and _wants_ball(animal, family):
+				willing.append([animal.position.distance_squared_to(ball_at), animal, family])
+	if fans >= BALL_FANS or willing.is_empty():
+		return
+	willing.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	for entry: Array in willing.slice(0, BALL_FANS - fans):
+		var animal: Animal = entry[1]
+		var plays: Dictionary = entry[2].info.plays
+		# Pas envie cette fois (une seule fois par lancer).
+		if rng.randf() > float(plays.get("share", 1.0)):
+			_ball_done[animal] = true
+			continue
+		animal.toy = TOY_CHASE
+		animal.toy_tries = 0
+		animal.toy_left = int(plays.get("pushes", 1))
+		animal.food = Vector3.INF
+		animal.detour = false
+		_idle(animal, Species.WATCH, 0.3)
+		animal.heading = atan2(ball_at.x - animal.position.x, ball_at.z - animal.position.z)
+		animal.think = rng.randf_range(0.05, 0.25)
+
+# Envie de courir après la balle ? Réveillé, tranquille, assez près ; s'il n'accepte pas le joueur : la balle et lui assez
+# loin du joueur, et pas trop fâché ou méfiant (« shy » : ce que sa curiosité ajoute à sa confiance).
+func _wants_ball(animal: Animal, family: Family) -> bool:
+	if _ball_done.has(animal) or animal.dying > 0.0 or animal.away > 0.0 or animal.airborne or animal.leaping or animal.fleeing or animal.angry > 0.0 or animal.tree != null or still_eating(animal):
+		return false
+	if not animal.state in [Species.REST, Species.WATCH, Species.WALK, Species.EAT, Species.RUB]:
+		return false
+	var plays: Dictionary = family.info.plays
+	if absf(ball_at.y - animal.position.y) > 3.0 or Vector2(ball_at.x - animal.position.x, ball_at.z - animal.position.z).length() > float(plays.reach):
+		return false
+	if _friend(animal, family):
+		return true
+	if trust_score(animal, family, "") < ACCEPT - float(plays.shy):
+		return false
+	var limit := float(family.info.flee_crouched) if observer_quiet else float(family.info.flee_at)
+	return not observer_active or (Vector2(ball_at.x - observer.x, ball_at.z - observer.z).length() > limit + 0.5 and Vector2(animal.position.x - observer.x, animal.position.z - observer.z).length() > limit)
+
+# Il accepte le joueur (un peu plus facilement pendant qu'ils jouent).
+func _friend(animal: Animal, family: Family) -> bool:
+	return trusts_always(family) or trust_score(animal, family, observer_holds) >= ACCEPT - 0.1
+
+# Ce qu'il fait avec la balle (vrai : rien d'autre à décider pour l'instant). Appelé seulement si « toy » > 0.
+func _ball_think(animal: Animal, family: Family, distance: float) -> bool:
+	if animal.airborne or animal.leaping:
+		return false
+	match animal.toy:
+		TOY_CHASE:
+			return _ball_chase(animal, family)
+		TOY_HOLD:
+			return _ball_hold(animal, family, distance)
+		TOY_BRING:
+			return _ball_bring(animal, family, distance)
+	return false
+
+func _ball_chase(animal: Animal, family: Family) -> bool:
+	var plays: Dictionary = family.info.plays
+	if ball_at == Vector3.INF or clock > ball_until:
+		_toy_end(animal)
+		return false
+	var here := Vector2(animal.position.x, animal.position.z)
+	var goal := Vector2(ball_at.x, ball_at.z)
+	var gap := here.distance_to(goal)
+	var moving := animal.state == Species.WALK or animal.state == Species.BOUND
+	if absf(ball_at.y - animal.position.y) > 3.0 or gap > float(plays.reach) + 10.0:
+		_toy_end(animal)
+		return false
+	# Un autre l'a prise : il s'arrête à côté et le regarde jouer ; il repart si la balle file de nouveau.
+	if ball_holder != null:
+		if gap < 1.6 or not moving:
+			if moving:
+				_idle(animal, Species.WATCH, 1.0)
+			animal.time_left = maxf(animal.time_left, 0.5)
+			animal.heading = atan2(goal.x - here.x, goal.y - here.y)
+			if gap > 5.0:
+				_toy_end(animal)
+			return true
+		return false
+	var touch := float(plays.touch) * animal.size
+	if gap <= touch + 0.14 and absf(ball_at.y - animal.position.y) < 0.6:
+		animal.heading = atan2(goal.x - here.x, goal.y - here.y)
+		_catch_ball(animal, family)
+		return true
+	# Un obstacle l'a arrêté : un pas de côté, puis il repart.
+	if animal.detour:
+		animal.detour = false
+		animal.toy_tries += 2
+		if animal.toy_tries <= BALL_TRIES and _pick(animal, family, here, 0.7, 1.8, true):
+			return true
+	var stop := goal + (here - goal).normalized() * touch if gap > 0.01 else goal
+	if moving and animal.target.distance_to(stop) < 0.35:
+		return false
+	if picks >= PICKS_PER_FRAME:
+		return true
+	if _try_path(animal, stop, family.info):
+		animal.toy_tries = maxi(animal.toy_tries - 1, 0) if ball_moving else animal.toy_tries
+		_go(animal, stop, Species.BOUND, float(plays.speed), Species.WATCH, 0.3)
+		return true
+	animal.toy_tries += 1
+	if animal.toy_tries > BALL_TRIES:
+		_toy_end(animal)
+	if not moving or animal.toy == TOY_NONE:
+		_idle(animal, Species.WATCH, rng.randf_range(0.4, 0.8))
+		animal.heading = atan2(goal.x - here.x, goal.y - here.y)
+	return true
+
+func _catch_ball(animal: Animal, family: Family) -> void:
+	if ball_take.is_valid() and not ball_take.call(animal, family):
+		ball_lost()
+		return
+	ball_holder = animal
+	_ball_family = family
+	ball_moving = false
+	animal.toy = TOY_HOLD
+	animal.toy_tries = 0
+	_idle(animal, Species.PLAY, float(family.info.plays.time))
+	_played(animal, family)
+	_count(animal, family, "jeux")
+	voiced.emit(animal, family, "joue")
+
+func _ball_hold(animal: Animal, family: Family, distance: float) -> bool:
+	if animal.state == Species.PLAY and animal.time_left > 0.0:
+		return true
+	var plays: Dictionary = family.info.plays
+	# Un coup de patte : elle roule devant lui, il recourt après.
+	if animal.toy_left > 0 and rng.randf() < float(plays.get("push", 0.5)):
+		animal.toy_left -= 1
+		var way := animal.heading + rng.randf_range(-0.8, 0.8)
+		_let_go(animal, family, Vector3(sin(way), 0.55, cos(way)) * rng.randf_range(1.6, 2.6))
+		animal.toy = TOY_CHASE
+		_idle(animal, Species.WATCH, 0.3)
+		return true
+	if rng.randf() < float(plays.get("fetch", 0.0)) and observer_active and distance > float(plays.keep) + 0.6 and distance < BRING_REACH and _friend(animal, family):
+		animal.toy = TOY_BRING
+		return _ball_bring(animal, family, distance)
+	_let_go(animal, family, Vector3.ZERO)
+	_toy_end(animal)
+	_idle(animal, Species.WATCH, rng.randf_range(1.0, 2.0))
+	return true
+
+func _ball_bring(animal: Animal, family: Family, distance: float) -> bool:
+	var plays: Dictionary = family.info.plays
+	var keep := float(plays.keep)
+	var me := Vector2(observer.x, observer.z)
+	var here := Vector2(animal.position.x, animal.position.z)
+	var moving := animal.state == Species.WALK or animal.state == Species.BOUND
+	if not observer_active or distance > BRING_REACH or not _friend(animal, family) or animal.toy_tries > BALL_TRIES:
+		_let_go(animal, family, Vector3.ZERO)
+		_toy_end(animal)
+		_idle(animal, Species.WATCH, rng.randf_range(1.0, 2.0))
+		return true
+	# Arrivé devant le joueur : il la pose à ses pieds et le regarde (la partie est finie : à relancer).
+	if distance <= keep + 0.35:
+		animal.heading = atan2(me.x - here.x, me.y - here.y)
+		_let_go(animal, family, Vector3.ZERO)
+		_toy_end(animal)
+		ball_until = clock
+		_idle(animal, Species.WATCH, rng.randf_range(3.0, 5.0))
+		voiced.emit(animal, family, "rapporte")
+		ball_brought.emit(animal, family)
+		return true
+	if animal.detour:
+		animal.detour = false
+		animal.toy_tries += 2
+		if _pick(animal, family, here, 0.7, 1.8, true):
+			return true
+	var to := me + (here - me).normalized() * keep
+	if moving and animal.target.distance_to(to) < 0.9:
+		return false
+	if picks >= PICKS_PER_FRAME:
+		return true
+	if _try_path(animal, to, family.info):
+		_go(animal, to, Species.BOUND if distance > 2.5 else Species.WALK, float(plays.speed) * 0.85 if distance > 2.5 else float(family.info.walk) * 2.0, Species.WATCH, 0.3)
+		return true
+	animal.toy_tries += 1
+	if not moving:
+		_idle(animal, Species.WATCH, rng.randf_range(0.3, 0.6))
+	return true
+
+# Il a joué avec le joueur (pelote ou balle) : sa confiance monte, une fois par PLAY_EVERY s.
+func _played(animal: Animal, family: Family) -> void:
+	animal.met = true
+	dirty = true
 	if clock - animal.played_at >= PLAY_EVERY:
 		animal.played_at = clock
 		_trust_by(animal, family, "jeux", PLAY_TRUST)
 		var entry := meeting_entry(family.species)
 		entry.jeux = int(entry.get("jeux", 0)) + 1
-	if not was:
-		_count(animal, family, "jeux")
-		voiced.emit(animal, family, "joue")
-	return true
 
 # Un animal unique (Brioche) tiré de la graine : où il est (sinon son coin) ; INF s'il n'y en a pas dans ce monde.
 func unique_at(species: String) -> Vector3:

@@ -10,10 +10,10 @@ const Rules = preload("res://scripts/crafting_rules.gd")
 const Inventory = preload("res://scripts/inventory.gd")
 
 # Rôles de chaque fabrication (les mêmes que l'écran O + F, crafting_ui.gd ROLES).
-const ROLES := {"tresser": ["fibres"], "tailler": ["pierre", "percuteur"], "fendre": ["manche", "eclat"], "assembler": ["fendu", "tete"], "ficeler": ["a_ficeler", "lien"], "nouer": ["filet", "bretelle"], "detresser": ["tresse"], "defaire": ["outil_fait"], "relier": ["outil_use", "lien"], "ecorcer": ["bois", "eclat"], "torche": ["baton_torche", "meche"], "archet": ["arc", "corde_arc"], "feu": ["pierres", "bois_feu", "amadou"], "epieu": ["hampe", "eclat"], "gourdin": ["massue", "eclat"], "pelote": ["baton_pelote", "boule_pelote", "fil_pelote"]}
+const ROLES := {"tresser": ["fibres"], "tailler": ["pierre", "percuteur"], "fendre": ["manche", "eclat"], "assembler": ["fendu", "tete"], "ficeler": ["a_ficeler", "lien"], "nouer": ["filet", "bretelle"], "detresser": ["tresse"], "defaire": ["outil_fait"], "relier": ["outil_use", "lien"], "ecorcer": ["bois", "eclat"], "torche": ["baton_torche", "meche"], "archet": ["arc", "corde_arc"], "feu": ["pierres", "bois_feu", "amadou"], "epieu": ["hampe", "eclat"], "gourdin": ["massue", "eclat"], "pelote": ["baton_pelote", "boule_pelote", "fil_pelote"], "balle_fibres": ["boule_balle", "fil_balle"]}
 const WOOD_IDS := ["branche", "tronc"]
 const STONE_ROLES := ["pierre", "percuteur", "pierres", "casse"]
-const FIBRE_ROLES := ["fibres", "meche", "amadou", "boule_pelote", "fil_pelote"]
+const FIBRE_ROLES := ["fibres", "meche", "amadou", "boule_pelote", "fil_pelote", "boule_balle", "fil_balle"]
 # Ce que dit « Bon pour » (détails) : rôle de bois → nom court de la fabrication.
 const USES := [["hampe", "épieu"], ["massue", "gourdin"], ["manche", "manche d'outil"], ["baton_torche", "torche"], ["arc", "archet"]]
 
@@ -48,6 +48,8 @@ const FIND_HINTS := {
 	"baton_pelote": "Bâton fin de 1 à 3 cm : au sol ou sur un arbre",
 	"boule_pelote": "3 fibres du même type : R maintenu sur une plante",
 	"fil_pelote": "Une ficelle : O + F → Tresser 3 fibres",
+	"boule_balle": "5 fibres du même type : R maintenu sur une plante",
+	"fil_balle": "Une ficelle : O + F → Tresser 3 fibres",
 }
 
 static func find_hint(role: String) -> String:
@@ -74,7 +76,7 @@ static func fits(role: String, value: Dictionary, head: String = "") -> bool:
 			return Rules._fits("percuteur", value)
 		"fibres":
 			return Rules.CORDS.has(id)
-		"meche", "boule_pelote":
+		"meche", "boule_pelote", "boule_balle":
 			return id.begins_with("fibre_")
 		"amadou":
 			return id.begins_with("fibre_") or id in ["ecorce", "ecorce_pin"]

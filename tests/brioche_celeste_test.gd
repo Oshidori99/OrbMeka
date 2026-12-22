@@ -185,20 +185,26 @@ func _run() -> void:
 	w.gift_at = 123.0
 	var saved: Dictionary = w.player_data().get("brioche", {})
 	w.celeste_taps = 0
-	w.gift_at = -100000.0
+	w.gift_at = 0.0
 	w.brioche_load(saved)
 	check(w.celeste_taps == 2 and is_equal_approx(w.gift_at, 123.0), "saved in joueur.json (taps, lightnings, last gift)")
 
 	# --- D. Cadeau de Brioche. ---
-	w.gift_at = -100000.0
+	w.gift_at = 0.0
 	check(not w.gift_ready(0.5) and w.gift_ready(0.8), "a gift only when Brioche trusts us a lot")
 	var offered := GiftUI.offered()
 	check(offered.size() > 40 and offered.has("pelote") and offered.has("caillou") and offered.all(func(id) -> bool: return ItemIcons.for_value(Inventory.catalog_item(id)) != null), "the gift picker: every item of the game, each with its picture")
 	w.set_game_mode(Inventory.SURVIVAL)
 	var got: int = w.receive_gift("caillou")
-	check(got > 0 and got <= w.GIFT_MAX and not w.gift_ready(0.9), "the gift: up to 50 pebbles (%d received, what fits plus 3 on the ground at most), then not again today" % got)
+	check(got > 0 and got <= w.GIFT_MAX and not w.gift_ready(0.9), "the gift: up to 50 pebbles (%d received, what fits plus 3 on the ground at most), then not again right away" % got)
+	# 0.0.9.34 (choix de l'utilisateur) : toutes les 12 heures réelles, plus une fois par journée de jeu.
 	w.day_count += 2
-	check(w.gift_ready(0.9), "the next game day, a new gift is possible")
+	check(not w.gift_ready(0.9) and is_equal_approx(w.GIFT_EVERY, 43200.0), "two game days later: still no new gift (12 real hours)")
+	w.gift_at -= 43201.0
+	check(w.gift_ready(0.9), "12 real hours later, a new gift is possible")
+	w.gift_at = Time.get_unix_time_from_system() + 90000.0
+	check(w.gift_ready(0.9), "the PC clock set back: never blocked for good")
+	w.gift_at -= 200000.0
 	w.open_gift()
 	check(w.gift_open and is_instance_valid(w.gift_ui) and w.gift_ui.tiles.size() == offered.size(), "the picker opens with all the pictures")
 	# 0.0.9.14 (#357, demande de l'utilisateur) : après l'objet, combien (1 à 50, 50 au départ) ; − et + ; ✔ le donne.
@@ -216,7 +222,7 @@ func _run() -> void:
 	for place: Array in w.inventory._places():
 		if w.inventory.item(place[0], place[1]).get("objet", "") == "noisette":
 			nuts_before += Inventory.count(w.inventory.item(place[0], place[1]))
-	w.gift_at = -100000.0
+	w.gift_at = 0.0
 	ui_gift.confirm()
 	var nuts_after := 0
 	for place: Array in w.inventory._places():

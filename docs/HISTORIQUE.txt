@@ -3,6 +3,8 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Animaux » (0.0.9) ===
 
+0.0.9.34 — Balle de fibres : à fabriquer (O + F, Assembler : 5 fibres et 1 ficelle) et à lancer (clic droit, maintenu jusqu'à 6 s : plus loin) ; Nekoshi court après, joue et la rapporte, les écureuils et les renards jouent aussi (balle et pelote) ; cadeau de Nekoshi : toutes les 12 heures réelles au plus
+
 0.0.9.33 — Sphères plus fortes, chocs plus rares : 6 points par choc au lieu de 2 (selon la difficulté), environ deux fois moins souvent ; une sphère fâchée prend de l'élan, nous dépasse de 7 m et revient
 
 0.0.9.32 — Grandes sphères : les sphères mesurent 1,5 m (3 fois plus) et on ne les traverse plus ; environ 2 fois plus nombreuses dans les nouveaux mondes (sphere version 2)

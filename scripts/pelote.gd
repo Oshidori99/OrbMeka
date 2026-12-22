@@ -11,14 +11,18 @@ const STICK_RADIUS := 0.011
 const CORD := 0.34
 const CORD_RADIUS := 0.0035
 const BALL := 0.042
+# 0.0.9.34 (#380) : la balle de fibres lancée (sans bâton) : son rayon (m), et la ficelle enroulée autour.
+const TOY := 0.055
 const WOOD := Color(0.42, 0.29, 0.17)
 const STRAW := Color(0.78, 0.66, 0.40)
 const STRAW_DARK := Color(0.62, 0.50, 0.28)
+const CORD_PALE := Color(0.90, 0.84, 0.66)
 
 static var _ground: ArrayMesh
 static var _stick: ArrayMesh
 static var _ball: ArrayMesh
 static var _cord: ArrayMesh
+static var _toy: ArrayMesh
 static var _material: StandardMaterial3D
 # Où est la pelote tenue en ce moment (Dangle), et à quelle vitesse elle bouge (m/s) ; INF : personne ne la tient.
 static var ball_at := Vector3.INF
@@ -82,6 +86,39 @@ static func ball_mesh() -> ArrayMesh:
 		_add(tool, _sphere(BALL), Transform3D.IDENTITY, STRAW, true)
 		_ball = tool.commit()
 	return _ball
+
+# 0.0.9.34 (#380) : la balle de fibres : une boule sombre, des brins enroulés dans tous les sens (TOY_STRANDS, de trois
+# teintes de paille, toujours les mêmes), et trois tours de ficelle claire autour. Environ 2 500 triangles, un seul dessin.
+const TOY_STRANDS := 24
+static func toy_mesh() -> ArrayMesh:
+	if _toy == null:
+		var tool := SurfaceTool.new()
+		tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var shades := [Color(0.80, 0.64, 0.34).srgb_to_linear(), Color(0.70, 0.54, 0.27).srgb_to_linear(), Color(0.60, 0.45, 0.21).srgb_to_linear()]
+		_add(tool, _sphere(TOY * 0.93), Transform3D.IDENTITY, Color(0.46, 0.34, 0.16).srgb_to_linear())
+		var dice := RandomNumberGenerator.new()
+		dice.seed = 380
+		for strand in range(TOY_STRANDS):
+			var thread := TorusMesh.new()
+			var thick := dice.randf_range(0.055, 0.08)
+			thread.inner_radius = TOY * (1.0 - thick * 1.6)
+			thread.outer_radius = TOY * (1.0 + thick * 0.4)
+			thread.rings = 18
+			thread.ring_segments = 4
+			# Tous les sens, bien répartis : l'axe suit une spirale sur la demi-sphère.
+			var high := 1.0 - (strand + 0.5) / TOY_STRANDS
+			var angle := strand * 2.399963
+			var axis := Vector3(cos(angle) * sqrt(1.0 - high * high), high, sin(angle) * sqrt(1.0 - high * high))
+			_add(tool, thread, Transform3D(Basis(Quaternion(Vector3.UP, axis)), axis * TOY * dice.randf_range(-0.12, 0.12)), shades[strand % 3])
+		for turn: Basis in [Basis.IDENTITY.rotated(Vector3.RIGHT, 0.35), Basis(Vector3.RIGHT, PI * 0.5).rotated(Vector3.UP, 0.6), Basis(Vector3.BACK, PI * 0.5).rotated(Vector3.UP, 0.3)]:
+			var ring := TorusMesh.new()
+			ring.inner_radius = TOY * 0.96
+			ring.outer_radius = TOY * 1.09
+			ring.rings = 18
+			ring.ring_segments = 4
+			_add(tool, ring, Transform3D(turn, Vector3.ZERO), CORD_PALE.srgb_to_linear())
+		_toy = tool.commit()
+	return _toy
 
 # La ficelle : un cylindre de 1 m vers le bas (de 0 à -1 en Y), mis à la bonne longueur par l'échelle.
 static func cord_mesh() -> ArrayMesh:

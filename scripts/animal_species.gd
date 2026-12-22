@@ -91,6 +91,10 @@ static func sleeps_now(info: Dictionary, night: bool) -> bool:
 #   un nid de feuilles et de brindilles dans un arbre (NEST_DAYS jours), ou s'installe dans une loge de pic finie toute
 #   proche ; caches : cache des noisettes dans le sol (une cachette par jour de jeu), et dans le tronc s'il vit dans une
 #   loge (animals.gd, « Travaux des animaux »).
+#   0.0.9.34 (#380) : plays : joue avec la pelote agitée et la balle lancée (animals.gd, « La balle de fibres ») : reach :
+#   distance (m) où il la voit ; shy : ce que sa curiosité ajoute à sa confiance ; share : part des fois où il en a envie ;
+#   touch : la balle devant lui (m) ; time : durée d'un jeu (son animation « joue ») ; pushes, push : coups de patte au plus
+#   et leur chance ; fetch : chance de la rapporter ; keep : où il la pose, devant le joueur (m) ; speed : course (m/s).
 #   0.0.9.28 (#378, choix de l'utilisateur : 2 à 3 fois plus d'animaux, seulement dans les nouveaux mondes) :
 #   denser_from  : à partir de cette version d'apparition, DENSER fois plus de familles (surface par famille ÷ DENSER,
 #                  bornes par monde × DENSER, une forêt sur deux × DENSER pour les lisières, un lac sur lake_share ÷ DENSER)
@@ -111,6 +115,8 @@ const SPECIES := {
 		"pet": true, "clips": {"sursaut": "rale"},
 		# 0.0.9.11 (#189) : son nid, ses cachettes (sans changer le tirage des familles : même version d'apparition).
 		"nest": true, "caches": true,
+		# 0.0.9.34 (#380) : il joue (pelote agitée, balle lancée) : il la tapote et la fait rouler, ne la rapporte pas (trop grosse).
+		"plays": {"reach": 12.0, "shy": 0.65, "share": 0.85, "touch": 0.17, "time": 2.0, "pushes": 3, "push": 0.8, "fetch": 0.0, "keep": 0.8, "speed": 2.9},
 	},
 	# 0.0.9.11 (#189) : le pic, céleste (petit, rond, calotte rouge, grands yeux), environ 15 couples par monde dans les
 	# forêts de feuillus et les vergers. Il vit accroché aux troncs, frappe l'écorce par rafales et vole d'arbre en arbre ;
@@ -148,6 +154,10 @@ const SPECIES := {
 		"active": "nuit", "awake_by_day": 0.25, "den": true, "nest_spread": 0.75,
 		"health": 20, "immortal": true, "attack": "mord", "bites": [1, 2], "bite": 2, "bite_every": 1.3, "reach": 0.8,
 		"anger": 16.0, "corner_bite": true,
+		# 0.0.9.34 (#380) : il joue, jamais l'air fâché : l'avant baissé, la queue qui bat, un bond sur la balle ; très en confiance,
+		# il la rapporte et la pose à un pas. mouth : sa gueule (modèle debout, m) et l'os qui la porte.
+		"plays": {"reach": 18.0, "shy": 0.65, "share": 0.75, "touch": 0.42, "time": 2.4, "pushes": 2, "push": 0.45, "fetch": 0.6, "keep": 1.5, "speed": 3.4},
+		"mouth": ["Tete", Vector3(0.0, 0.43, 0.32)],
 	},
 	# #59 : les sphères, neutres : environ 40 boules lumineuses de 50 cm qui roulent dans les prairies et aux lisières ;
 	# frappées, elles foncent et nous roulent dessus ; détruites, elles s'éteignent en petites lueurs (rien à ramasser) ;
@@ -247,6 +257,9 @@ const SPECIES := {
 		# 0.0.9.19 (demande de l'utilisateur) : la couronne refaite, ronde, avec son coussin de velours rouge (« extra » : une pièce
 		# de plus, pas comptée pour sa taille).
 		"hidden": ["Baton"], "gold": ["Couronne"], "extra": ["Coussin"], "hit_along": [0.12, -0.1], "caresses": 3, "purrs": true,
+		# 0.0.9.34 (#380) : il court après la balle, joue avec, la pousse et recourt après, ou la rapporte à qui il aime bien.
+		"plays": {"reach": 16.0, "shy": 0.5, "share": 1.0, "touch": 0.36, "time": 2.6, "pushes": 2, "push": 0.45, "fetch": 0.7, "keep": 0.75, "speed": 3.0},
+		"mouth": ["Tete", Vector3(0.0, 0.15, 0.43)],
 	},
 }
 

@@ -407,6 +407,25 @@ func _place_animated() -> void:
 			slot.rate = rate
 			player.speed_scale = rate
 
+# 0.0.9.34 (#380) : où est sa gueule en ce moment (« mouth » de l'espèce : os et point du modèle au repos), pour dessiner
+# ce qu'il porte. Pas animé (dessiné en série, ou pas dessiné) : à peu près, devant lui à mi-hauteur.
+func mouth_of(animal, family) -> Vector3:
+	var info: Dictionary = family.info
+	var tall: float = float(info.height) * animal.size
+	var ahead := Vector3(sin(animal.heading), 0.0, cos(animal.heading))
+	if info.has("mouth") and animal.slot >= 0 and animal.slot < slots.size() and slots[animal.slot].animal == animal:
+		var slot: Dictionary = slots[animal.slot]
+		var kept: Dictionary = slot.models[slot.species]
+		if not kept.has("skeleton"):
+			var found: Array = (kept.node as Node).find_children("*", "Skeleton3D", true, false)
+			kept.skeleton = found[0] if not found.is_empty() else null
+			kept.bone = found[0].find_bone(str(info.mouth[0])) if not found.is_empty() else -1
+		if kept.skeleton != null and int(kept.bone) >= 0:
+			var bones: Skeleton3D = kept.skeleton
+			var bone: int = kept.bone
+			return bones.global_transform * (bones.get_bone_global_pose(bone) * (bones.get_bone_global_rest(bone).affine_inverse() * (info.mouth[1] as Vector3)))
+	return animal.position + ahead * tall * 0.6 + Vector3.UP * tall * 0.45
+
 func _place_series() -> void:
 	for species: String in series:
 		for pose: String in series[species]:

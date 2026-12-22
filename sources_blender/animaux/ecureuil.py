@@ -1202,9 +1202,45 @@ def pose_rale(t, m):
     return pose.finir()
 
 
+def pose_joue(t, m):
+    """0.0.9.34 (#380) : il joue avec la pelote ou la balle de fibres : penché vers elle, il la tapote d'une main puis de
+    l'autre, fait un petit bond de joie (les mains en l'air), retombe et penche la tête ; la queue danse. Jamais fâché."""
+    pose = Pose(m)
+    pats = doux(t / 0.12) * (1.0 - doux((t - 0.95) / 0.12))
+    jump = max(0.0, math.sin(math.pi * (t - 1.1) / 0.36)) if 1.1 < t < 1.46 else 0.0
+    gather = doux((t - 0.95) / 0.12) * (1.0 - doux((t - 1.08) / 0.08)) + doux((t - 1.44) / 0.05) * (1.0 - doux((t - 1.52) / 0.12))
+    tilt = doux((t - 1.6) / 0.1) * (1.0 - doux((t - 1.88) / 0.1))
+    beat = math.sin(math.tau * t / 0.44)
+    pose.local("Corps", rz(3.0 * pats * beat) @ rx(16.0 * pats + 7.0 * gather - 8.0 * jump + 3.0 * tilt), (0.0, 0.0, 0.13 * jump))
+    if jump <= 0.0:
+        _corps_au_dessus(pose, 0.0)
+    pose.local("Tete", ry(5.0 * pats * beat + 15.0 * tilt) @ rx(9.0 * pats - 12.0 * jump + 4.0 * tilt))
+    body = pose.monde["Corps"]
+    chest = body @ m.r["poitrine"]
+    for cote, sign in (("G", 1.0), ("D", -1.0)):
+        foot = m.r["pied." + cote]
+        rest = chest + Vector((sign * 0.05, -0.125, -0.05))
+        pat = max(0.0, sign * beat)
+        reach = Vector((sign * 0.04, foot.y - 0.13, 0.15 - 0.075 * pat))
+        cheer = chest + Vector((sign * 0.17, -0.1, 0.0))
+        hand = rest.lerp(reach, pats).lerp(cheer, min(1.0, 1.4 * jump))
+        _bras_vers(pose, cote, hand)
+        if jump > 0.0:
+            pose.local("Patte." + cote, rx(22.0 * jump))
+        else:
+            pose.placer("Patte." + cote, foot, foot)
+            pose.au_sol("Patte." + cote)
+    _cacher_gland(pose)
+    dance = math.sin(math.tau * t / 0.5)
+    pose.local("Queue1", rx(-3.0 * pats + 4.0 * jump))
+    pose.local("Queue2", rz(7.0 * dance) @ rx(-5.0 * jump))
+    pose.local("Queue3", rz(11.0 * math.sin(math.tau * t / 0.5 - 0.9)) @ rx(-9.0 * jump))
+    return pose.finir()
+
+
 ANIMATIONS = [("repos", 4.0, pose_repos), ("guet", 2.0, pose_guet), ("marche", 0.5, pose_marche), ("saut", 0.4, pose_saut),
               ("mange", 2.0, pose_mange), ("dort", 4.0, pose_dort), ("grimpe", 0.6, pose_grimpe),
-              ("caresse", 2.0, pose_caresse), ("rale", 1.2, pose_rale)]
+              ("caresse", 2.0, pose_caresse), ("rale", 1.2, pose_rale), ("joue", 2.0, pose_joue)]
 
 
 def calculer_animations(m):
@@ -1623,7 +1659,7 @@ def sauver_planche(sheet, path):
 INSTANTS = {"repos": (0.0, 0.2, 0.4, 0.6, 0.78, 0.9), "guet": (0.0, 0.25, 0.45, 0.6, 0.75, 0.9), "marche": tuple(i / 8.0 for i in range(8)),
             "saut": tuple(i / 8.0 for i in range(8)), "mange": (0.0, 0.1, 0.3, 0.48, 0.7, 0.9), "dort": (0.0, 0.25, 0.5, 0.75),
             "grimpe": (0.0, 0.17, 0.33, 0.5, 0.67, 0.83), "caresse": (0.0, 0.17, 0.33, 0.5, 0.67, 0.83),
-            "rale": (0.0, 0.1, 0.2, 0.35, 0.6, 0.85)}
+            "rale": (0.0, 0.1, 0.2, 0.35, 0.6, 0.85), "joue": (0.0, 0.11, 0.22, 0.6, 0.68, 0.87)}
 VUES = (("trois quarts", 38.0, 16.0), ("profil", 90.0, 5.0))
 # Une rangée de gros plans en plus : animation → (repère, os qui le porte, demi-taille du cadre en m).
 GROS_PLANS = {"mange": ("gland", "Gland", 0.075)}
