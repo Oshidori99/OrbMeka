@@ -168,6 +168,9 @@ func setup(model: Node) -> bool:
 	# 0.0.8.56 (lot C2) : un animal (os Corps, Tete) : il se dandine en marchant (update_animal).
 	# 0.0.8.60 : les animaux ont maintenant des « Bras » (leurs mains) : un animal, c'est un corps sans bassin.
 	animal = _ids.has("Corps") and not _ids.has("Bassin")
+	player = _own_player(model) if animal else null
+	if player != null:
+		_update_own(0.0)
 	# L'os qui porte le déplacement : le bassin (humains), le corps (animaux).
 	_root_bone = "Bassin" if _ids.has("Bassin") else ("Corps" if _ids.has("Corps") else "")
 	if not _root_bone.is_empty():
@@ -180,11 +183,45 @@ func setup(model: Node) -> bool:
 	return animal or (_ids.has("Bras.G") and _ids.has("Bras.D"))
 
 var animal := false
+# 0.0.9.35 (#388) : un personnage qui a ses propres animations (Nekoshi : le modèle du monde) : elles remplacent le
+# dandinement ; à l'arrêt debout, couché s'il se baisse ; il marche, puis court en petits bonds.
+var player: AnimationPlayer
+const OWN_CLIPS := ["debout", "couche", "marche", "trot"]
+const OWN_TROT_FROM := 2.2
+const OWN_WALK := 0.9
+const OWN_TROT := 3.6
+var _own_clip := ""
+
+func _own_player(model: Node) -> AnimationPlayer:
+	var found: AnimationPlayer = model.find_child("AnimationPlayer", true, false)
+	if found == null or not OWN_CLIPS.all(func(clip_name: String) -> bool: return found.has_animation(clip_name)):
+		return null
+	for clip_name: String in OWN_CLIPS:
+		found.get_animation(clip_name).loop_mode = Animation.LOOP_LINEAR
+	return found
+
+func _update_own(speed: float) -> void:
+	var wanted := "couche" if crouching else "debout"
+	var rate := 1.0
+	if speed > OWN_TROT_FROM:
+		wanted = "trot"
+		rate = clampf(speed / OWN_TROT, 0.8, 1.7)
+	elif speed > 0.1:
+		wanted = "marche"
+		rate = clampf(speed / OWN_WALK, 0.6, 1.8)
+	if wanted != _own_clip:
+		_own_clip = wanted
+		player.play(wanted, 0.18)
+	player.speed_scale = rate
 
 # Animal (0.0.8.56 ; 0.0.8.60, lot X3 : animations de Blender, comme les humains) : à l'arrêt, il tourne la tête et la
 # queue se balance ; en marchant, il se dandine, sautille, hoche la tête, ses pattes se lèvent l'une après l'autre (en
 # diagonale à quatre pattes), ses mains se balancent et la queue remue (ses os en chaîne : les tranches restent jointes).
 func update_animal(delta: float, speed: float) -> void:
+	if player != null:
+		_walk = move_toward(_walk, clampf(speed / 3.0, 0.0, 1.0), delta * 4.0)
+		_update_own(speed)
+		return
 	_walk = move_toward(_walk, clampf(speed / 3.0, 0.0, 1.0), delta * 4.0)
 	_phase = fmod(_phase + delta * TAU * 2.2 * maxf(_walk, 0.0001), TAU)
 	_idle = fmod(_idle + delta, 4.0)

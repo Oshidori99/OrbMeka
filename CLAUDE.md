@@ -176,11 +176,9 @@ L'utilisateur peut lancer Claude Code dans le cloud depuis son téléphone, sur 
   `.\tools\mesurer.ps1` (`-Carte 1` = Radeon 610M, le « PC bon marché » ; résultats dans docs/mesures/ ; il note les
   images gelées et les shaders préparés, « gel_N ») et tableau docs/idees/optimisation.md (idées restantes et non
   retenues comprises ; S9 en 0.1.5).
-- **0.0.9 — Animaux** : 0.0.9.34 publiée (22.12 : balle de fibres, #380 ; cadeau de Nekoshi toutes les 12 h réelles ; 0.0.9.33 : sphères, 6 points par choc mais plus rares ; 0.0.9.32 : sphères de 1,5 m, #383 ; 0.0.9.31 : ↑ ↓ font bouger les barres d'Attributs, #384 ; 0.0.9.30 : gros bois à mains nues
+- **0.0.9 — Animaux** : 0.0.9.35 publiée (22.12 : Nekoshi tout refait, #388 ; 0.0.9.34 : balle de fibres, #380 ; cadeau de Nekoshi toutes les 12 h réelles ; 0.0.9.33 : sphères, 6 points par choc mais plus rares ; 0.0.9.32 : sphères de 1,5 m, #383 ; 0.0.9.31 : ↑ ↓ font bouger les barres d'Attributs, #384 ; 0.0.9.30 : gros bois à mains nues
   #390). **Restent** (plan validé le 21.12, Opus ; effort élevé fini) :
-  **effort extra** (l'utilisateur préfère du bon travail, 21.12) : #388 (apparence de Nekoshi : piste 1 « blanc, petites touffes aux joues » choisie le 22.12, image
-  docs/idees/animaux/nekoshi-3-pistes.png ; fourrure, environ 80 000 triangles, plus léger au loin et sur le Web ; aussi le
-  personnage jouable), #391 (détecteur d'animaux en vraie boussole, plus tard), #371 (écureuils au trou), #364 (vraies animations, tous les gestes). Prochaine version avec [tests] : 0.0.9.37. Plus tard : #366 (barre « Amour » et petits), #368 (vraie couronne en or :
+  **effort extra** (l'utilisateur préfère du bon travail, 21.12) : #391 (détecteur d'animaux en vraie boussole, plus tard), #371 (écureuils au trou), #364 (vraies animations, tous les gestes). Prochaine version avec [tests] : 0.0.9.37. Plus tard : #366 (barre « Amour » et petits), #368 (vraie couronne en or :
   **rappeler à l'utilisateur de régler Opus max** ; mère de Nekoshi « Mère Neko-chan », déesse, qui se passe la couronne
   avec lui ; pas de 0.0.9.22 pour elle, choix de l'utilisateur le 13.12 : plus tard), #336
   (détecteur gratuit les premiers jours), #359 (terrain). Milestone 0.1.4 au-delà de 12 issues (14) : à couper.

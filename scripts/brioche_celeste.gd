@@ -3,7 +3,7 @@ extends Node3D
 # Qui tape trop un céleste (world.gd celestial_tap : la 3e tape d'une journée de jeu, la 4e si Brioche a bien confiance)
 # voit Brioche apparaître devant lui, sa couronne sur la tête et son bâton céleste à la patte (les pièces « Couronne » et
 # « Baton » de assets/animals/brioche.glb, cachées le reste du temps). Il lève le bâton et frappe le sol (animation
-# « celeste », sources_blender/animaux/brioche.py) : une aura dorée monte autour du joueur, puis l'éclair tombe sur lui
+# « celeste », sources_blender/animaux/nekoshi.py) : une aura dorée monte autour du joueur, puis l'éclair tombe sur lui
 # (signal struck : world.gd fait les dégâts, en Survie seulement), et Brioche repart d'où il venait dans des lueurs.
 # Rien de gore ni de trop effrayant : un éclair bleu-blanc bref, un petit éclat de lumière, pas d'écran blanc.
 # Tout est fait ici, par le code (aura, éclair, lumière) ; les sons par world.play_sound (fichiers ou recettes de
@@ -12,8 +12,9 @@ signal struck
 signal finished
 
 const MODEL := "res://assets/animals/brioche.glb"
-# Un peu plus grand que d'habitude (0,42 m) : c'est le Dieu du jeu.
-const HEIGHT := 0.55
+const AnimalFur = preload("res://scripts/animal_fur.gd")
+# Un peu plus grand que d'habitude (0,46 m) : c'est le Dieu du jeu.
+const HEIGHT := 0.6
 # Le temps de la scène (s) : il apparaît, l'animation « celeste » commence (le bâton frappe le sol à 1,25 s de
 # l'animation), l'éclair tombe, il repart.
 const APPEAR := 0.5
@@ -66,10 +67,16 @@ func start(world_node: Node, at: Vector3, face: Vector3, player_node: Node3D) ->
 		look.emission_enabled = true
 		look.emission = GOLD
 		look.emission_energy_multiplier = 0.12
-		var top := 0.56
+		# 0.0.9.35 (#388) : sa fourrure et sa couronne en or, avec le même éclat.
+		var looks := {AnimalFur.PIECE: AnimalFur.fur().duplicate(), AnimalFur.CROWN: AnimalFur.gold().duplicate()}
+		for made: StandardMaterial3D in looks.values():
+			made.emission_enabled = true
+			made.emission = GOLD
+			made.emission_energy_multiplier = 0.12
+		var top := 0.61
 		for part: MeshInstance3D in cat.find_children("*", "MeshInstance3D", true, false):
 			part.visible = true
-			part.material_override = look
+			part.material_override = looks.get(str(part.name), look)
 			part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			if str(part.name) == "Brioche" and part.mesh != null:
 				var box := part.mesh.get_aabb()

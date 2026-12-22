@@ -72,7 +72,8 @@ F3 : "), "menus share one theme; in-game shortcuts F1, F3 are plain text (no F2 
 	check(showcase.camera.position.is_equal_approx(start_position), "showcase viewpoint stays in place (no flying)")
 	var feet: float = showcase.camera.position.y - showcase.EYE_HEIGHT
 	check(is_equal_approx(feet, showcase.TOWER_HEIGHT), "viewpoint high enough to show the crevasse (0.0.5.37)")
-	check(showcase.find_children("*", "MeshInstance3D", true, false).filter(func(mesh): return mesh.material_override is BaseMaterial3D and mesh.material_override.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED).is_empty(), "showcase shows no glass (not in the game yet)")
+	# 0.0.9.35 : une matière coupée net (la fourrure de Nekoshi) n'est pas du verre.
+	check(showcase.find_children("*", "MeshInstance3D", true, false).filter(func(mesh): return mesh.material_override is BaseMaterial3D and not mesh.material_override.transparency in [BaseMaterial3D.TRANSPARENCY_DISABLED, BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR]).is_empty(), "showcase shows no glass (not in the game yet)")
 	# Boutons-icônes de Mes mondes.
 	for button in [app.new_world_button, app.rename_button, app.duplicate_button, app.world_settings_button, app.delete_button]:
 		check(button.text.length() <= 2 and not button.tooltip_text.is_empty(), "icon button with tooltip: " + button.tooltip_text)

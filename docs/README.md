@@ -1,6 +1,26 @@
-# OrbMeka™ — prototype 0.0.9.34
+# OrbMeka™ — prototype 0.0.9.35
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
+
+## 0.0.9.35 — Nekoshi tout refait
+Publiée. #388 (apparence de Nekoshi), piste 1 choisie par l'utilisateur le 22.12 (docs/idees/animaux/nekoshi-3-pistes.png).
+- **Son allure** : petit céleste blanc à grosse tête, petites touffes aux joues, grands yeux ambre, étoile d'or au front,
+  petit corps rond, vraies pattes courtes avec leurs coussinets, touffes grises au bout des oreilles, bout de queue gris, une
+  tache brune et une grise. Environ 46 cm au bout des oreilles.
+- **Fourrure** : de vrais poils courts, en quatre couches (85 000 triangles en tout, choix de l'utilisateur : vers 80 000), de
+  près seulement (9 m ; Web : 5 m) ; au loin, un modèle simple de 3 500 triangles, couronne comprise.
+- **Couronne** : la même, plus large, plus d'or (bandeau plus haut, bords, arceaux et fleurons plus épais). La vraie : #368.
+- **15 animations refaites** : couché, assis, debout, marche, course, manger, dormir, se frotter, sursauter, feuler, trois
+  caresses (il pétrit le sol, s'étire en bâillant, roule sur le côté), jouer (il se tapit, bondit, tapote la balle, roule :
+  tout content, jamais fâché) et le bâton céleste.
+- **Personnage jouable** : le même Nekoshi (avant : un vieux modèle couché, sans animation, et un dessin dans le menu) : il
+  se tient debout, marche, court en petits bonds, se couche quand on se baisse. Un fichier de moins.
+- Mesuré (Radeon 610M, tout près) : 0,35 ms de plus par image avec la fourrure, PC et Web. Web : le blanc est un peu adouci (le
+  soleil l'y brûlait).
+- Tests réussis : animaux, animations, balle, brioche, brioche_celeste, carnet, character, character_voices, history_resume,
+  mains, menu, menu_style, modeles_gardes, optimisation, prototype, squelette.
+- À tester : aller voir Nekoshi de près (fourrure, yeux, couronne) ; le caresser trois fois ; lui lancer la balle ; le regarder
+  dormir la nuit ; Paramètres → Personnage → Nekoshi, puis vue de dos (marcher, courir, se baisser) ; l'accueil.
 
 ## 0.0.9.34 — Balle de fibres
 Publiée. #380 (balle de fibres lancée ; écureuils et renard jouent), choix de l'utilisateur du 21 et du 22.12.

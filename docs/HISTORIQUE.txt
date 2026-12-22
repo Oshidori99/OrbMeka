@@ -3,6 +3,8 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Animaux » (0.0.9) ===
 
+0.0.9.35 — Nekoshi tout refait : blanc, petites touffes aux joues, grands yeux ambre, étoile d'or au front, vraies pattes et coussinets, vraie fourrure de poils courts, couronne plus large et plus d'or ; 15 animations refaites (il joue tout content) ; le même dans le menu Personnage
+
 0.0.9.34 — Balle de fibres : à fabriquer (O + F, Assembler : 5 fibres et 1 ficelle) et à lancer (clic droit, maintenu jusqu'à 6 s : plus loin) ; Nekoshi court après, joue et la rapporte, les écureuils et les renards jouent aussi (balle et pelote) ; cadeau de Nekoshi : toutes les 12 heures réelles au plus
 
 0.0.9.33 — Sphères plus fortes, chocs plus rares : 6 points par choc au lieu de 2 (selon la difficulté), environ deux fois moins souvent ; une sphère fâchée prend de l'élan, nous dépasse de 7 m et revient

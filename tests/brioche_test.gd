@@ -94,10 +94,37 @@ func _run() -> void:
 	check(clips_ok and crown is MeshInstance3D, "model: skeleton with %d animations (%s), crown kept for Brioche céleste" % [CLIPS.size(), ", ".join(CLIPS)])
 	# 0.0.9.13 (demandes de l'utilisateur) : sa couronne d'or toujours sur la tête ; plus rapide quand il nous suit, pas pour fuir.
 	check(Array(info.get("gold", [])).has("Couronne") and float(info.get("follow_speed", 1.0)) >= 2.0 and float(info.flee) <= 1.6, "golden crown worn; twice as fast when following, flees as before")
+	# 0.0.9.35 (#388) : refait : fourrure en coques (vers 80 000 triangles en tout), une matière coupée net, de près seulement ;
+	# au loin deux modèles simples ; le même modèle pour le personnage jouable.
+	const AnimalFur = preload("res://scripts/animal_fur.gd")
+	var triangles := {}
+	for part: MeshInstance3D in probe.find_children("*", "MeshInstance3D", true, false):
+		triangles[str(part.name)] = part.mesh.surface_get_array_index_len(0) / 3
+	var total: int = int(triangles.get("Brioche", 0)) + int(triangles.get("Poils", 0)) + int(triangles.get("Couronne", 0)) + int(triangles.get("Coussin", 0))
+	check(total > 70000 and total < 90000 and int(triangles.get("Poils", 0)) > 50000, "Nekoshi's new model: %d triangles with his fur" % total)
+	var furry: MeshInstance3D = probe.find_child("Poils", true, false)
+	AnimalFur.dress(furry, AnimalFur.reach())
+	var fur: StandardMaterial3D = furry.material_override
+	check(fur.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR and fur.albedo_texture != null and fur.albedo_texture.get_image().has_mipmaps() and furry.visibility_range_end <= 9.0 and furry.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "his fur: cut out (never sorted), near only, no shadow of its own")
 	probe.free()
+	var far_probe: Node = (load(str(info.far_model)) as PackedScene).instantiate()
+	check(far_probe.find_children("*", "MeshInstance3D", true, false).all(func(part) -> bool: return part.mesh.surface_get_array_index_len(0) / 3 < 5000), "far away: two light still models, crown included")
+	far_probe.free()
+	const CharacterModel = preload("res://scripts/character_model.gd")
+	var played: Node3D = CharacterModel.build("brioche", "")
+	root.add_child(played)
+	var rig: RefCounted = load("res://scripts/character_rig.gd").new()
+	var moves: Array = []
+	if rig.setup(played):
+		for step: Array in [[0.0, false], [1.0, false], [4.5, false], [0.0, true]]:
+			rig.crouching = step[1]
+			rig.update(0.05, step[0], false)
+			moves.append(str(rig.player.current_animation) if rig.player != null else "")
+	check(moves == ["debout", "marche", "trot", "couche"] and played.find_child("Baton", true, false) == null and played.find_child("Poils", true, false).material_override == AnimalFur.fur(), "playable Nekoshi: the same cat (fur, crown, no staff): stands, walks, trots, lies down when crouching")
+	played.free()
 	var view := AnimalView.new()
 	var entry: Dictionary = view.model("brioche")
-	check(entry.scene != null and float(entry.top) > 0.4 and float(entry.top) < 0.6 and entry.poses.has("Assis") and entry.poses.has("Court"), "drawn: height from the body without the crown (%.2f m in the model), far model sitting and running" % float(entry.top))
+	check(entry.scene != null and float(entry.top) > 0.55 and float(entry.top) < 0.65 and entry.poses.has("Assis") and entry.poses.has("Court"), "drawn: height from the body without the crown (%.2f m in the model), far model sitting and running" % float(entry.top))
 	view.free()
 	var portrait: Texture2D = load(str(info.portrait))
 	check(portrait != null and portrait.get_width() == 256, "portrait made in Blender (Créatif, carnet)")
