@@ -83,6 +83,8 @@ func _run() -> void:
 		await process_frame
 	world.set_shadows("far")
 	var beauty: bool = world.environment.ssao_enabled
+	# 0.0.9.41 (#393) : effacée avant les arbres au loin (taches noires dans les feuillages).
+	check(world.SSAO_FADE.y <= 25.0 and world.SSAO_RADIUS <= 0.6 and (world.is_compat() or is_equal_approx(world.environment.ssao_radius, world.SSAO_RADIUS)), "screen occlusion only near (no dark blotches in far leaves)")
 	world.set_shadows("medium")
 	check(beauty != world.is_compat() and not world.environment.ssao_enabled, "screen occlusion (SSAO) only with « Loin » shadows (Beauté), not on the Web")
 	world.queue_free()
