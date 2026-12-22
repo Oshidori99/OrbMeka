@@ -103,6 +103,10 @@ func pile(base: Vector3i, reach: int, up: int, kind: int = SmoothTerrain.DIRT) -
 	w._refresh_terrain(added)
 
 func hold(animal, seconds := 1000.0) -> void:
+	# 0.0.9.37 (#371) : ni noisette, ni poursuite, ni trou en cours.
+	w.animals.squirrels.forget(animal)
+	animal.tree = null
+	animal.climb_phase = 0
 	animal.state = Species.REST
 	animal.time_left = seconds
 	animal.speed = 0.0
@@ -434,7 +438,8 @@ func _run() -> void:
 				for animal in near_family.members:
 					worst_far = maxf(worst_far, flat(animal.position).distance_to(near_family.home) - near_family.radius)
 					# 0.0.9.19 (#351) : un écureuil sur son tronc (il grimpe enfin) n'est pas « en l'air ».
-					if animal.airborne or animal.state == Species.CLIMB:
+					# 0.0.9.37 : ni un animal en plein bond (il sort d'un endroit où il est coincé, arc de 35 cm).
+					if animal.airborne or animal.leaping or animal.state == Species.CLIMB:
 						continue
 					var ground := ground_y(animal.position.x, animal.position.z, animal.position.y + 3.0) if animal.close else NAN
 					if is_nan(ground):
@@ -489,7 +494,8 @@ func _run() -> void:
 			watchers += 1
 	run(4.0)
 	var after_distance: float = flat(runner.position).distance_to(flat(w.player.global_position))
-	check(fled and after_distance >= float(info.flee_at) + 3.0, "a standing player at 4 m: it bounds away (%.1f m away after 4 s)" % after_distance)
+	# 0.0.9.37 (#371) : ou à l'abri dans son arbre.
+	check(fled and (after_distance >= float(info.flee_at) + 3.0 or runner.state == Species.CLIMB), "a standing player at 4 m: it bounds away (%.1f m away after 4 s)" % after_distance)
 	check(watchers == family.members.size() - 1, "the rest of the family stands up and watches")
 	# Acculé (perché sur un pilier de pierre de 4 m : aucun chemin, trop haut pour sauter) : il reste aux aguets, face au
 	# joueur. La pierre posée sur lui : il est d'abord remonté dessus.
@@ -873,8 +879,10 @@ func _run() -> void:
 	var hand_before: int = w.inventory.selected()
 	# 0.0.9.14 (#356) : une case vide (en Créatif, sans sac : mains et poches seulement).
 	w.inventory.select(w.inventory.bar_slots().filter(func(index): return w.inventory.item("bar", index).is_empty())[-1])
+	# 0.0.9.37 : les autres restent tranquilles (l'un d'eux la mangeait parfois avant lui).
+	for other in family.members:
+		hold(other)
 	friend.time_left = 0.0
-	friend.state = Species.REST
 	var toward_player: Vector2 = (flat(w.player.global_position) - flat(friend.position)).normalized()
 	var nut_spot: Vector2 = flat(friend.position) + toward_player * 1.2
 	var nut_at := Vector3(nut_spot.x, w.terrain.height_at(nut_spot.x, nut_spot.y), nut_spot.y)

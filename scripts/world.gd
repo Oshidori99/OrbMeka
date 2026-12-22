@@ -9267,7 +9267,7 @@ func _on_animal_ate(animal, family, given: bool) -> void:
 # 0.0.9.5 : sons des animaux (game_sounds.gd ; fabriqués par le jeu s'il n'y a pas d'enregistrement).
 const ANIMAL_SOUNDS := {
 	# 0.0.9.10 (#60, 2e partie) : « caresse » (il penche la tête contre la main), « rale » (une petite tape : il tape du pied).
-	"ecureuil": {"content": "ecureuil_content", "mange": "grignoter", "mange_donne": "grignoter", "coup": "coup_animal", "cri": "", "riposte": "", "caresse": "ecureuil_caresse", "rale": "ecureuil_rale", "joue": "ecureuil_content"},
+	"ecureuil": {"content": "ecureuil_content", "mange": "grignoter", "mange_donne": "grignoter", "coup": "coup_animal", "cri": "", "riposte": "", "caresse": "ecureuil_caresse", "rale": "ecureuil_rale", "joue": "ecureuil_content", "noisette": "grignoter", "alerte": "ecureuil_rale", "gratte": "feuilles"},
 	"renard": {"content": "renard_content", "mange": "renifler", "mange_donne": "croquer", "coup": "coup_animal", "cri": "renard_glapit", "riposte": "morsure", "joue": "renard_content", "rapporte": "renard_content", "caresse": "renard_content"},
 	"sphere": {"content": "sphere_content", "mange": "", "mange_donne": "croquer", "coup": "sphere_choc", "cri": "", "riposte": "sphere_choc"},
 	# 0.0.9.6 (#326) : « voit » : le cri d'un hostile qui a vu le joueur ; « battu » : à la fin de sa mort douce.
@@ -9391,7 +9391,7 @@ func _on_animal_voiced(animal, family, sound: String) -> void:
 	if sound == "caresse" and family.species == "brioche":
 		cry = BRIOCHE_CARESSES[posmod(int(animal.variant), BRIOCHE_CARESSES.size())]
 	if not cry.is_empty():
-		play_sound(cry, animal.position + Vector3.UP * float(family.info.height) * 0.6, -2.0 if sound == "feule" else (-7.0 if sound == "caresse" or sound == "tambour" else -5.0))
+		play_sound(cry, animal.position + Vector3.UP * float(family.info.height) * 0.6, -2.0 if sound == "feule" else (-7.0 if sound == "caresse" or sound == "tambour" else (-13.0 if sound == "gratte" else -5.0)))
 
 # 0.0.9.6 : un hostile a vu le joueur : son cri (une fois par groupe).
 func _on_animal_roused(animal, family) -> void:

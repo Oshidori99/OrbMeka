@@ -40,7 +40,12 @@ const PLAY := 12
 # 0.0.9.11 (#189) : le pic frappe le tronc (il creuse sa loge, ou cherche à manger) et vole d'un arbre à l'autre.
 const PECK := 13
 const FLY := 14
-const STATE_CLIPS := ["repos", "guet", "marche", "saut", "mange", "dort", "mord", "grimpe", "frotte", "sursaut", "feule", "caresse", "joue", "frappe", "vol"]
+# 0.0.9.37 (#371) : les écureuils : toilette du museau, s'étirer, gratter la terre, prévenir les siens (la queue fouette).
+const GROOM := 15
+const STRETCH := 16
+const DIG := 17
+const FLAG := 18
+const STATE_CLIPS := ["repos", "guet", "marche", "saut", "mange", "dort", "mord", "grimpe", "frotte", "sursaut", "feule", "caresse", "joue", "frappe", "vol", "toilette", "etire", "gratte", "alerte"]
 
 # Nom de l'animation d'un état pour cette espèce (« clips » : ses noms à elle, ex. le renard trotte au lieu de bondir).
 # 0.0.9.10 : une caresse de Brioche : sa variante (caresse_1 à caresse_3).
@@ -115,6 +120,8 @@ const SPECIES := {
 		"pet": true, "clips": {"sursaut": "rale"},
 		# 0.0.9.11 (#189) : son nid, ses cachettes (sans changer le tirage des familles : même version d'apparition).
 		"nest": true, "caches": true,
+		# 0.0.9.37 (#371) : ses autres gestes, sa vie dans son trou (scripts/squirrel_life.gd).
+		"tricks": true,
 		# 0.0.9.36 (#364) : la main va de son front à sa nuque (sa queue est juste derrière) ; où est sa gueule.
 		"pet_turn": 48.0, "mouth": ["Tete", Vector3(0.0, 0.42, 0.25)],
 		"back": [["Tete", Vector3(0.0, 0.557, 0.1), 0.215], ["Tete", Vector3(0.0, 0.557, -0.03), 0.225]],

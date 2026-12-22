@@ -67,7 +67,7 @@ func _run() -> void:
 	var info: Dictionary = Species.SPECIES.pic
 	check(int(info.kind) == Species.CELESTIAL and int(info.version) == 2 and Species.current_versions().get("pic") == 2 and str(info.habitat) == "feuillus", "the woodpecker is celestial, appearance version 2 (0.0.9.28: more of them), in broadleaf forests")
 	check(bool(info.perches) and bool(info.loge) and str(info.drawn) == "pic" and not info.has("health") and info.likes.is_empty(), "it lives on trunks, digs a nest hole, drawn in series ; no health")
-	check(Species.STATE_CLIPS.size() == 15 and Species.STATE_CLIPS[Species.PECK] == "frappe" and Species.STATE_CLIPS[Species.FLY] == "vol", "new states: peck, fly")
+	check(Species.STATE_CLIPS.size() == 19 and Species.STATE_CLIPS[Species.PECK] == "frappe" and Species.STATE_CLIPS[Species.FLY] == "vol", "new states: peck, fly")
 	check(bool(Species.SPECIES.ecureuil.get("nest", false)) and bool(Species.SPECIES.ecureuil.get("caches", false)) and int(Species.SPECIES.ecureuil.version) == 3, "squirrels make nests and caches (appearance version 3 since 0.0.9.28: more of them)")
 	var mesh := AnimalView.pic_mesh()
 	var box := mesh.get_aabb() if mesh != null else AABB()

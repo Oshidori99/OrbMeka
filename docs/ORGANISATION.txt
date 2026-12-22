@@ -291,6 +291,10 @@ Gestes avec les animaux (0.0.9.36, #364) : scripts/animal_gesture.gd (le geste e
   character_rig.gd (reach), clips caresser, tendre, agiter, lacher (sources_blender/personnages/animer_personnages.py) ;
   points du dos et de la gueule : animal_view.gd (back_of, mouth_of), animal_species.gd (« back », « pet_from » : la
   confiance qu'il faut). Captures : tools/capture_gestes.gd. Tests : gestes_test.
+Vie des écureuils (0.0.9.37, #371) : scripts/squirrel_life.gd (monter au trou, y entrer, y dormir, en ressortir, noisette
+  dans la gueule, poursuites, prévenir les siens), appelé par animals.gd (« tricks » de l'espèce) ; le trou lui-même (loge
+  de pic ou nid) : animals.gd (squirrel_home) ; la tête en bas et la noisette portée : animal_view.gd. Rien d'enregistré.
+  Animations : sources_blender/animaux/ecureuil.py. Captures : tools/capture_trou.gd. Tests : ecureuils_test, pics_test.
 
 O + F regroupé (0.0.8.86) : crafting_rules.gd SHOWN_ACTIONS (11 boutons), GROUP_OF, GROUP_CHOICES, CHOICE_NAMES ;
   crafting_ui.gd _add_group_choices (rangée « Quoi », image sous le nom), choose_in_group. Sons des armes : fichiers
