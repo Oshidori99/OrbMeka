@@ -206,7 +206,7 @@ func _run() -> void:
 	manager.voiced.connect(func(_animal, _family, sound: String) -> void: cries.append(sound))
 	put(one, foot + away * 3.0)
 	one.nut = Life.DETERRE
-	run(0.4)
+	run(3.0, func() -> bool: return one.carry)
 	check(one.carry and one.nut in [Life.PORTE, Life.ENTERRE] and cries.has("noisette"), "a hazelnut dug up: in its mouth")
 	put(one, foot + away * 3.0)
 	one.nut = Life.PORTE
@@ -229,6 +229,8 @@ func _run() -> void:
 	var moved := 0.0
 	var last: Vector3 = two.position
 	var chase := 0.0
+	# Une alerte de la famille peut couper leur jeu : il suffit de l'avoir vu.
+	var played := false
 	while chase < 30.0 and (one.chase_left > 0 or two.chase_left > 0):
 		for other in family.members:
 			if other != one and other != two:
@@ -239,8 +241,21 @@ func _run() -> void:
 		far = maxf(far, one.position.distance_to(two.position))
 		moved += last.distance_to(two.position)
 		last = two.position
+		played = played or one.state == Species.PLAY
 	check(chase < 30.0 and moved > 3.0 and far < 9.0, "the second one follows (%.1f m run, never more than %.1f m behind, %.1f s)" % [moved, far, chase])
-	check(one.state == Species.PLAY and cries.has("joue"), "then they play")
+	check(played and cries.has("joue"), "then they play")
+	# Tombé dans un trou en pleine poursuite : il arrête de poursuivre (il doit d'abord en ressortir).
+	put(one, family.home)
+	put(two, family.home + Vector2(1.5, 0.0))
+	manager.squirrels.start_chase(one, family)
+	two.startled = true
+	var forgets: bool = not manager.squirrels.follow(two, family) and two.chase_left == 0
+	two.chase_left = 3
+	two.chaser = false
+	two.nut = Life.DETERRE
+	forgets = forgets and not manager.squirrels.carry_on(two, family) and two.chase_left == 0 and two.nut == Life.AUCUNE
+	two.startled = false
+	check(forgets, "fallen into a hole: it stops playing to get out first")
 
 	# --- H. Prévenir les siens. ---
 	for index in range(family.members.size()):
@@ -257,7 +272,20 @@ func _run() -> void:
 		manager.update(DT)
 		for other in family.members:
 			seen = seen or other.state == Species.FLAG
-	check(seen and cries.has("alerte") and cries.count("alerte") == 1, "we approach: one of them warns the others, its tail flicking")
+	check(seen and cries.count("alerte") == 1, "we approach: one of them warns the others, its tail flicking (%d)" % cries.count("alerte"))
+	# Accroupi : aucune alerte.
+	for other in family.members:
+		put(other, family.home + Vector2(0.8 * other.rank, 0.0), Species.WATCH)
+		other.time_left = 5.0
+	family.warned_at = -1000.0
+	cries.clear()
+	w.player.crouching = true
+	watcher(family.home + Vector2(9.5, 0.0))
+	for index in range(40):
+		w.player.global_position.x -= 2.0 * DT
+		manager.update(DT)
+	w.player.crouching = false
+	check(not cries.has("alerte"), "crouching, we do not alarm them")
 
 	# --- I. Rien d'enregistré ; une journée entière. ---
 	put(one, foot + away * 2.0)

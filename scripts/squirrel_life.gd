@@ -35,7 +35,7 @@ const PEEK_LEAN := 0.33
 const FLEE_REACH := 11.0
 # Il prévient les siens : au plus une fois toutes les tant de secondes, le joueur entre la distance de fuite et tant de fois elle.
 const WARN_EVERY := 25.0
-const WARN_REACH := 1.9
+const WARN_REACH := 1.6
 const WARN_TIME := 2.4
 const DIG_TIME := 2.0
 const GROOM_TIME := 2.4
@@ -69,9 +69,11 @@ func go(animal, family, why: String) -> bool:
 	side = side.normalized() if side.length() > 0.05 else Vector2.from_angle(float(home.angle))
 	var to := foot + side * (float(home.tree.radius) + 0.3)
 	if here.distance_to(foot) > float(home.tree.radius) + animals.CLIMB_REACH:
-		if animals.picks >= animals.PICKS_PER_FRAME:
-			return false
-		animals.picks += 1
+		# En fuite : tout de suite (rare), sans attendre son tour.
+		if why != "fuite":
+			if animals.picks >= animals.PICKS_PER_FRAME:
+				return false
+			animals.picks += 1
 		if not animals._path_ok(animal.position, to, family.info):
 			return false
 	var speed: float = float(family.info.flee) if why == "fuite" else float(family.info.run)
@@ -354,6 +356,11 @@ func think(animal, family, distance: float, night: bool) -> bool:
 
 # Ce qu'il avait commencé (une noisette, une poursuite) ; faux : rien en cours.
 func carry_on(animal, family) -> bool:
+	# Tombé de haut (un trou creusé sous lui) : d'abord en ressortir ; il garde sa noisette, le jeu est fini.
+	if animal.startled:
+		animal.chase_left = 0
+		animal.nut = PORTE if animal.carry else AUCUNE
+		return false
 	if animal.chase_left > 0 and not animal.chaser:
 		return _lead(animal, family)
 	match animal.nut:
@@ -381,9 +388,16 @@ func _dig(animal, family) -> void:
 	animals._idle(animal, Species.DIG, DIG_TIME)
 	animals.voiced.emit(animal, family, "gratte")
 
+# Quelques bonds autour de lui, sans sortir du territoire : trop près du bord, vers les siens.
+func _roam(animal, family, low: float, high: float) -> bool:
+	var here := _flat(animal.position)
+	if here.distance_to(family.home) + high > family.radius:
+		return animals._pick(animal, family, family.home, 0.0, family.radius * 0.6, true)
+	return animals._pick(animal, family, here, low, high, true)
+
 func _bury(animal, family) -> bool:
 	animal.nut = ENTERRE
-	if not animals._pick(animal, family, _flat(animal.position), 2.5, 6.0, true):
+	if not _roam(animal, family, 2.5, 6.0):
 		_dig(animal, family)
 	return true
 
@@ -453,7 +467,7 @@ func _lead(animal, family) -> bool:
 	if animal.chase_left <= 0 or other == null or other.chase_left <= 0:
 		_end_chase(animal, family)
 		return true
-	if animals._pick(animal, family, _flat(animal.position), 2.0, 4.5, true):
+	if _roam(animal, family, 2.0, 4.5):
 		animal.speed *= 1.2
 		animal.then = Species.WATCH
 		animal.then_time = animals.rng.randf_range(0.05, 0.4)
@@ -465,6 +479,16 @@ func _lead(animal, family) -> bool:
 func follow(animal, family) -> bool:
 	if animal.chase_left <= 0 or not animal.chaser:
 		return false
+	if animal.startled:
+		animal.chase_left = 0
+		return false
+	# De la nourriture posée par terre : c'est plus intéressant.
+	var moving: bool = animal.state == Species.WALK or animal.state == Species.BOUND
+	if not animals.ground_food.is_empty() and (not moving or animal.food.is_finite()):
+		var going: bool = animal.food.is_finite()
+		if going or animals._go_to_food(animal, family):
+			animal.chase_left = 0
+			return not going
 	var other := _partner(animal, family)
 	if other == null or other.chase_left <= 0 or other.den != RIEN:
 		_end_chase(animal, family)
@@ -475,7 +499,6 @@ func follow(animal, family) -> bool:
 	if gap > CHASE_KEEP:
 		_end_chase(animal, family)
 		return true
-	var moving: bool = animal.state == Species.WALK or animal.state == Species.BOUND
 	if moving and animal.close and not animal.inside and animals._obstacle_ahead(animal, family):
 		animals._idle(animal, Species.WATCH, 0.25)
 		return true
@@ -488,13 +511,17 @@ func follow(animal, family) -> bool:
 		animals.picks += 1
 		if animals._path_ok(animal.position, to, family.info):
 			animals._go(animal, to, Species.BOUND, float(family.info.run) * 1.15, Species.WATCH, 0.2)
+		else:
+			# Pas de chemin : il s'en lasse vite.
+			animal.chase_left -= 1
 	return true
 
 # --- Prévenir les siens ---
 
 # Le joueur approche, pas encore trop près : l'un d'eux se dresse, sa queue fouette ; les autres regardent.
 func warn(animal, family, distance: float, limit: float) -> bool:
-	if limit <= 0.0 or distance > limit * WARN_REACH or animals.observer_speed < 0.4 or animals.clock - family.warned_at < WARN_EVERY:
+	# Accroupi, on ne les alerte pas.
+	if animals.observer_quiet or limit <= 0.0 or distance > limit * WARN_REACH or animals.observer_speed < 0.4 or animals.clock - family.warned_at < WARN_EVERY:
 		return false
 	if animal.young or animal.airborne or animal.leaping or not animal.state in [Species.REST, Species.WATCH, Species.EAT, Species.GROOM, Species.DIG]:
 		return false

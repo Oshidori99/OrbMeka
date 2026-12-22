@@ -1099,6 +1099,7 @@ func _choose(animal: Animal, family: Family, night: bool) -> void:
 	# La nuit, un animal de jour rentre dormir au nid, serré contre les siens (0.0.9.5 : le renard, le jour, devant son
 	# terrier).
 	if _sleeps(animal, family, night):
+		animal.chase_left = 0
 		# 0.0.9.37 (#371) : l'écureuil monte dormir dans son trou.
 		if bool(info.get("tricks", false)) and squirrels.go(animal, family, "dort"):
 			return
@@ -1120,9 +1121,6 @@ func _choose(animal: Animal, family: Family, night: bool) -> void:
 			_hemmed(animal, family, nest, night)
 		return
 	animal.tries = 0
-	# 0.0.9.37 (#371) : un écureuil finit ce qu'il a commencé (une noisette, une poursuite).
-	if bool(info.get("tricks", false)) and squirrels.carry_on(animal, family):
-		return
 	# 0.0.9.8 (#60) : Brioche, en très grande confiance, suit le joueur (sans trop s'éloigner de son coin).
 	if bool(info.get("pet", false)) and not info.has("pet_from") and _follow(animal, family):
 		return
@@ -1139,6 +1137,9 @@ func _choose(animal: Animal, family: Family, night: bool) -> void:
 	# 0.0.9.4 (demande de l'utilisateur) : ce qu'il aime, posé par terre près de son territoire : il va le manger, s'il
 	# fait assez confiance au joueur (comme pour le prendre dans sa main).
 	if not ground_food.is_empty() and _go_to_food(animal, family):
+		return
+	# 0.0.9.37 (#371) : un écureuil finit ce qu'il a commencé (une noisette, une poursuite).
+	if bool(info.get("tricks", false)) and squirrels.carry_on(animal, family):
 		return
 	var roll := rng.randf()
 	# 0.0.9.5 (#330) : un renard éveillé le jour, quand les siens dorment : il reste surtout assis ou couché.
@@ -1988,7 +1989,8 @@ func _reassure(fed: Animal, fed_family: Family) -> void:
 
 # --- 0.0.9.5 (#150) : grimper aux arbres ---
 
-func _tree_standing(tree: Node3D) -> bool:
+# « tree » sans type : l'arbre a pu être déchargé (0.0.9.37 : l'écureuil accroché restait bloqué, avec une erreur).
+func _tree_standing(tree: Variant) -> bool:
 	if not is_instance_valid(tree) or not tree.is_inside_tree():
 		return false
 	return not (world != null and world.has_method("_tree_is_lying") and world._tree_is_lying(tree))
