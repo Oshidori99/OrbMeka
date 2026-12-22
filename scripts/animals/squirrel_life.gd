@@ -48,10 +48,10 @@ var animals: Node
 # --- Son trou ---
 
 func _ready_home(family) -> Dictionary:
-	if family.placed or not bool(family.info.get("nest", false)):
+	if not bool(family.info.get("nest", false)):
 		return {}
 	var home: Dictionary = animals.squirrel_home(family)
-	return home if not home.is_empty() and float(home.progress) >= 1.0 else {}
+	return home if animals.home_ready(home) else {}
 
 static func _flat(at: Vector3) -> Vector2:
 	return Vector2(at.x, at.z)

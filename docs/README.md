@@ -1,8 +1,22 @@
-# OrbMeka™ — prototype 0.0.9.44
+# OrbMeka™ — prototype 0.0.9.45
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
 
 D'abord la série en cours, version par version ; puis le guide (« Lancer et choisir un monde »). Séries d'avant : [0.0.8](anciennes-versions/0.0.8.md) · [0.0.7](anciennes-versions/0.0.7.md) · [0.0.6](anciennes-versions/0.0.6.md) · [0.0.5](anciennes-versions/0.0.5.md) · [0.0.4](anciennes-versions/0.0.4.md) · [0.0.3](anciennes-versions/0.0.3.md) · [0.0.2](anciennes-versions/0.0.2.md). En deux lignes par version : [HISTORIQUE.txt](HISTORIQUE.txt).
+
+## 0.0.9.45 — Au lit dans leur nid
+Publiée. #395 (la nuit, l'écureuil et le pic restaient accrochés au tronc, dehors).
+- **Cause** (reproduite dans un test) : ils n'entraient que dans un trou **fini** (3 jours de jeu pour la loge du pic, 2 pour le nid
+  de l'écureuil), et le travail ne commençait qu'à notre première visite.
+- **Maintenant** : ils y dorment dès que le trou ou le nid se voit ; le reste du travail l'agrandit. À la première rencontre, il
+  est déjà commencé : même en arrivant en pleine nuit dans un coin nouveau, ils sont dedans.
+- **Animaux posés avec un œuf** : eux aussi, s'il y a un arbre à moins de 8 m ; plusieurs au même endroit partagent le même nid.
+  Gardé avec le monde.
+- L'arbre du nid coupé : ils le refont ailleurs depuis le début (dehors en attendant qu'il se voie).
+- Le trou et le nid commencent plus grands (l'animal y tient). Tous les mondes en profitent, mêmes familles.
+- Tests réussis : nids_nuit (nouveau), pics, écureuils, animaux, fiche, sauvegarde, version.
+- À tester : T87, la nuit, au gros tilleul (X 130, Z 320) ; un coin jamais visité, la nuit ; un œuf d'écureuil et un de pic posés
+  le jour près d'un arbre, puis attendre la nuit.
 
 ## 0.0.9.44 — Anciens mondes rangés
 Publiée. #396 (« Versions sécurisées » regarde aussi les animaux ; règle de l'utilisateur, 22.12).

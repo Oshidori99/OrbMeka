@@ -1027,18 +1027,20 @@ func _choose_works(eye: Vector3, limit: float) -> void:
 	for kind: String in works_drawn:
 		works_drawn[kind].clear()
 	for family in animals.near:
-		if family.placed or eye.distance_squared_to(Vector3(family.home.x, eye.y, family.home.y)) > limit:
+		# 0.0.9.45 (#395) : un animal posé avec un œuf a aussi son nid ; partagé : dessiné une seule fois.
+		if eye.distance_squared_to(Vector3(family.home.x, eye.y, family.home.y)) > limit or animals.home_owner(family) != family:
 			continue
 		var info: Dictionary = family.info
 		if bool(info.get("loge", false)):
 			var loge: Dictionary = animals.pic_loge(family)
-			if not loge.is_empty() and float(loge.progress) > 0.08:
-				var grown := lerpf(0.3, 1.0, float(loge.progress))
+			if animals.home_ready(loge):
+				# 0.0.9.45 : plus grand dès le début (0,3 et 0,35 avant) : il y dort déjà.
+				var grown := lerpf(0.6, 1.0, float(loge.progress))
 				works_drawn.loge.append(Transform3D(Basis(Vector3.UP, animals._facing(float(loge.angle)) + PI).scaled(Vector3(grown, grown, 1.0)), loge.at))
 		if bool(info.get("nest", false)):
 			var den: Dictionary = animals.squirrel_home(family)
-			if not den.is_empty() and den.kind == "nid" and float(den.progress) > 0.05:
-				var grown := lerpf(0.35, 1.0, float(den.progress))
+			if animals.home_ready(den) and den.kind == "nid":
+				var grown := lerpf(0.65, 1.0, float(den.progress))
 				works_drawn.nid.append(Transform3D(Basis(Vector3.UP, float(den.angle)).scaled(Vector3(grown, grown, grown)), den.at))
 		if bool(info.get("caches", false)):
 			for cache: Dictionary in animals.squirrel_caches(family):

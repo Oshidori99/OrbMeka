@@ -154,7 +154,7 @@ func _run() -> void:
 	var biggest := 0
 	for tree: Dictionary in manager.territory_trees(family):
 		biggest = maxi(biggest, int(tree.size))
-	check(not loge.is_empty() and int(loge.tree.size) == biggest and float(loge.progress) < 0.05 and Animals.work_started(family), "the nest hole is started in the biggest tree of the territory")
+	check(not loge.is_empty() and int(loge.tree.size) == biggest and absf(float(loge.progress) - Animals.HEAD_START) < 0.03 and Animals.work_started(family), "the nest hole is started in the biggest tree of the territory")
 	var now: float = manager.minutes_now()
 	family.work_from = now - 1.5 * DayNight.DAY
 	check(absf(float(manager.pic_loge(family).progress) - 0.5) < 0.02, "dug in three game days (half after a day and a half)")
