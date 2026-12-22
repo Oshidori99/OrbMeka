@@ -190,6 +190,9 @@ func _ready() -> void:
 		if not ObjectDetector.roles(detector_action).has(detector_role):
 			detector_role = ""
 		detector_on = bool(detector.get("allume", false)) and not detector_action.is_empty()
+		# 0.0.9.40 (#391) : l'animal choisi sur la boussole des animaux ("" : tous).
+		var followed := str(detector.get("boussole", ""))
+		detector_species = followed if AnimalDetector.choices().has(followed) else ""
 	brioche_load(saved_player.get("brioche", {}))
 	# 0.0.8.27 (#160) : l'heure relue (ancien monde ou nouveau : 6 h 30 depuis 0.0.9.6.3, 8 h avant).
 	# 0.0.9.6.3 : un nouveau monde a un premier jour plus long (DayNight.first_day_sun) ; les mondes déjà commencés non.
@@ -2681,7 +2684,7 @@ static func item_sound(value: Dictionary) -> Array:
 	var form := str(Inventory.ITEMS.get(id, {}).get("forme", ""))
 	if form in ["caillou", "eclat", "tete", "outil_pierre"]:
 		return ["poser_pierre", -2.0]
-	if form in ["bois", "outil_brut", "feu"] or id in ["archet", "torche", "torche_forte"]:
+	if form in ["bois", "outil_brut", "feu", "boussole"] or id in ["archet", "torche", "torche_forte"]:
 		return ["branche_tombe", -6.0]
 	if form in ["fibre", "ficelle", "feuilles", "plante", "liane", "gazon", "sac", "pelote", "balle"]:
 		return ["feuilles", -10.0]
@@ -7530,7 +7533,7 @@ func player_data() -> Dictionary:
 		# 0.0.8.16 (#208) : Carnet de route : cases et étapes cochées, message du début déjà montré.
 		"carnet": notebook.to_array(), "carnet_vu": notebook_seen, "carnet_ouvert": notebook_opened,
 		# 0.0.9.9 (#335) : le détecteur d'objets et la dernière fabrication choisie (O + F).
-		"detecteur": {"action": detector_action, "tete": detector_head, "role": detector_role, "allume": detector_on},
+		"detecteur": {"action": detector_action, "tete": detector_head, "role": detector_role, "allume": detector_on, "boussole": detector_species},
 		# 0.0.9.10 (#60) : petites tapes sur les célestes, éclairs de Brioche céleste, dernier cadeau de Brioche.
 		"brioche": brioche_save(),
 		# 0.0.8.27 (#160) : l'heure du jour (minutes).
@@ -9730,8 +9733,10 @@ func _puff(at: Vector3) -> void:
 	puff.emitting = true
 	get_tree().create_timer(1.0).timeout.connect(puff.queue_free)
 
-# 0.0.9.29 (#377) : le détecteur d'animaux (scripts/animal_detector.gd) : la boussole en haut de l'écran tant qu'on le
-# tient ; la recherche REFRESH fois par seconde, la flèche suit le regard à chaque image.
+# 0.0.9.29 (#377), refait en 0.0.9.40 (#391) : les boussoles des animaux (scripts/animal_detector.gd) : la boussole en haut
+# de l'écran (animal_compass.gd) tant qu'on en tient une ; la recherche REFRESH fois par seconde, l'aiguille suit le regard
+# à chaque image, à l'écran et en main. detector_species : l'animal choisi ("" : tous).
+const AnimalCompass = preload("res://scripts/animal_compass.gd")
 var detector_hud: Control
 var detector_species := ""
 var detector_ranked: Array = []
@@ -9745,18 +9750,31 @@ func _update_detector(delta: float) -> void:
 		_detector_wait = 0.0
 		return
 	if not is_instance_valid(detector_hud):
-		detector_hud = AnimalDetector.Compass.new()
+		detector_hud = AnimalCompass.new()
+		detector_hud.moved.connect(func(step: int) -> void: compass_next(step))
 		hud_layer.add_child(detector_hud)
-		detector_hud.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-		detector_hud.grow_horizontal = Control.GROW_DIRECTION_BOTH
-		detector_hud.position.y = 14.0
+	if not detector_hud.visible or detector_hud.text_scale != text_scale:
+		detector_hud.resize_to(text_scale)
 	detector_hud.visible = true
 	_detector_wait -= delta
 	if _detector_wait <= 0.0:
 		_detector_wait = AnimalDetector.REFRESH
 		detector_ranked = AnimalDetector.ranking(animals, player.global_position)
-	var entry := AnimalDetector.shown(detector_ranked, detector_species)
-	detector_hud.show_entry(entry, detector_angle(entry[2]) if not entry.is_empty() else 0.0)
+		if detector_hud.list.visible:
+			detector_hud.list.show_choices(detector_ranked, detector_species)
+	var own := AnimalDetector.species_of(inventory.held())
+	if not own.is_empty() and detector_hud.list.visible:
+		detector_hud.close_list()
+	var wanted := own if not own.is_empty() else detector_species
+	# Boussole d'une espèce : elle seule ; de tous les animaux : toutes, en même temps.
+	var toward := {}
+	for entry: Array in detector_ranked:
+		if own.is_empty() or str(entry[1]) == own:
+			toward[str(entry[1])] = detector_angle(entry[2])
+	detector_hud.show_animals(detector_ranked, wanted, not own.is_empty(), toward, delta)
+	detector_hud.position = Vector2(roundf((detector_hud.get_viewport_rect().size.x - detector_hud.size.x) * 0.5), roundf(14.0 + detector_hud.margin()))
+	if is_instance_valid(player.hand_view):
+		player.hand_view.turn_needles(detector_hud.angles, wanted)
 
 # Direction d'un endroit par rapport au regard : 0 devant, positif à droite (radians).
 func detector_angle(place: Vector3) -> float:
@@ -9770,24 +9788,41 @@ func detector_angle(place: Vector3) -> float:
 	var right := Vector3(-forward.z, 0.0, forward.x)
 	return atan2(toward.dot(right), toward.dot(forward))
 
-# Clic droit, détecteur en main : l'espèce suivante, de la plus proche à la plus lointaine, puis la plus proche.
-func detector_next() -> void:
-	detector_ranked = AnimalDetector.ranking(animals, player.global_position) if animals != null and is_instance_valid(player) else []
+# 0.0.9.40 (#391, demande de l'utilisateur) : Tab, la boussole des animaux en main : l'animal suivant de la liste, pris en
+# compte aussitôt (la liste se montre un moment) ; step -1 : celui d'avant (molette, liste ouverte). choose : la liste
+# seulement ouverte (clic droit) : la molette y choisit, un clic la ferme. Vrai si une boussole est en main.
+func compass_next(step: int = 1, choose: bool = false) -> bool:
+	if animals == null or not is_instance_valid(player) or not AnimalDetector.is_detector(inventory.held()):
+		return false
+	var own := AnimalDetector.species_of(inventory.held())
+	if not own.is_empty():
+		# Une boussole d'une seule espèce : rien à choisir.
+		show_choice("%s : elle ne montre que lui." % Inventory.item_name(inventory.held()))
+		play_ui("refus")
+		return true
+	detector_ranked = AnimalDetector.ranking(animals, player.global_position)
 	if detector_ranked.is_empty():
 		show_choice("Aucun animal dans ce monde.")
 		play_ui("refus")
-		return
-	var current := AnimalDetector.shown(detector_ranked, detector_species)
-	detector_species = AnimalDetector.next_species(detector_ranked, str(current[1]))
-	_detector_wait = AnimalDetector.REFRESH
+		return true
+	_update_detector(0.0)
+	if step != 0:
+		detector_species = AnimalDetector.next_choice(detector_ranked, detector_species, step)
+		inventory_unsaved = true
+		play_ui("barre", -4.0)
+	detector_hud.show_list(detector_ranked, detector_species, choose or detector_hud.choosing)
+	_update_detector(0.0)
+	return true
+
 
 # Clic droit sur un animal avec ce qu'il aime en main : on le lui tend ; il le prend (et le mange) ou s'en va.
 func feed_aimed_animal() -> bool:
 	if animals == null or not is_instance_valid(player):
 		return false
-	# 0.0.9.29 (#377) : le détecteur en main : clic droit, l'espèce suivante (jamais posé).
-	if str(inventory.held().get("objet", "")) == AnimalDetector.ID:
-		detector_next()
+	# 0.0.9.29 (#377), 0.0.9.40 (#391) : une boussole des animaux en main (jamais posée au clic droit : J) : la liste des
+	# animaux s'ouvre (molette ou Tab ; un clic ou Échap la ferme).
+	if AnimalDetector.is_detector(inventory.held()):
+		compass_next(0, true)
 		return true
 	var held := str(inventory.held().get("objet", ""))
 	var seen := aimed_animal(player.get_target())

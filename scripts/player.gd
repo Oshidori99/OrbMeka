@@ -304,6 +304,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	# 0.0.9.19 (#354) : O + A : la fiche de l'animal visé.
 	if event.is_action_pressed("animal_card") and is_instance_valid(world) and world.has_method("toggle_animal_card"):
 		world.toggle_animal_card()
+	# 0.0.9.40 (#391) : Tab : la boussole des animaux en main montre l'animal suivant (Alt + Tab change de fenêtre : rien).
+	if event.is_action_pressed("compass_next") and not Input.is_key_pressed(KEY_ALT) and is_instance_valid(world) and world.has_method("compass_next"):
+		world.compass_next()
 	if event.is_action_pressed("waypoint") and is_instance_valid(world) and world.has_method("add_waypoint_here"):
 		world.add_waypoint_here()
 	# 0.0.8.62 (demande de l'utilisateur) : S + E puis la molette : la case où vont les objets récupérés.

@@ -172,8 +172,16 @@ const ITEMS := {
 	"animal_brioche": {"nom": "Œuf de Nekoshi", "forme": "animal", "espece": "brioche", "poids": 1000.0, "couleur": Color("#f2efe9")},
 	# 0.0.9.11 (#189) : le pic (posé au sol, il s'envole sur un arbre proche).
 	"animal_pic": {"nom": "Œuf de pic", "forme": "animal", "espece": "pic", "poids": 1000.0, "couleur": Color("#d8262a")},
-	# 0.0.9.29 (#377) : le détecteur d'animaux (scripts/animal_detector.gd), un orbe ambre, au bout de l'onglet Animaux du Créatif.
-	"detecteur_animaux": {"nom": "Détecteur d'animaux", "forme": "orbe", "poids": 200.0, "couleur": Color("#f2a93b")},
+	# 0.0.9.29 (#377), 0.0.9.40 (#391) : les boussoles des animaux (scripts/animal_detector.gd), au bout de l'onglet Animaux du
+	# Créatif : celle de tous les animaux (l'ancien détecteur), et une par espèce (dans son « + »).
+	"detecteur_animaux": {"nom": "Boussole des animaux", "forme": "boussole", "poids": 200.0, "couleur": Color("#f2a93b")},
+	"boussole_ecureuil": {"nom": "Boussole à écureuils", "forme": "boussole", "poids": 200.0, "couleur": Color("#f2a93b")},
+	"boussole_pic": {"nom": "Boussole à pics", "forme": "boussole", "poids": 200.0, "couleur": Color("#f2a93b")},
+	"boussole_renard": {"nom": "Boussole à renards", "forme": "boussole", "poids": 200.0, "couleur": Color("#f2a93b")},
+	"boussole_brioche": {"nom": "Boussole de Nekoshi", "forme": "boussole", "poids": 200.0, "couleur": Color("#f2a93b")},
+	"boussole_sphere": {"nom": "Boussole à sphères", "forme": "boussole", "poids": 200.0, "couleur": Color("#f2a93b")},
+	"boussole_piranha": {"nom": "Boussole à piranhas", "forme": "boussole", "poids": 200.0, "couleur": Color("#f2a93b")},
+	"boussole_rat_demon": {"nom": "Boussole à rats démons", "forme": "boussole", "poids": 200.0, "couleur": Color("#f2a93b")},
 	"viande_rat_demon": {"nom": "Viande de rat démon", "forme": "viande", "poids": 220.0, "couleur": Color("#a8455c")},
 	"viande_rat_demon_cuite": {"nom": "Viande de rat démon cuite", "forme": "viande", "poids": 170.0, "couleur": Color("#7a4225")},
 	"filet_piranha": {"nom": "Filet de piranha", "forme": "viande", "poids": 110.0, "couleur": Color("#eda58a")},
@@ -476,7 +484,7 @@ static func hand_place(area: String, index: int) -> bool:
 static func one_at_a_time(id: String) -> bool:
 	# 0.0.8.44 : archet, feu de camp et torches aussi (chacun son état : allumé, ce qu'il lui reste à brûler).
 	# 0.0.8.83 : les armes aussi.
-	return is_tool(id) or ITEMS.get(id, {}).get("forme", "") in ["sac", "feu", "pelote", "balle"] or id in ["archet", "torche", "torche_forte"] or is_weapon(id)
+	return is_tool(id) or ITEMS.get(id, {}).get("forme", "") in ["sac", "feu", "pelote", "balle", "boussole"] or id in ["archet", "torche", "torche_forte"] or is_weapon(id)
 
 # 0.0.8.83 : épieu et gourdin.
 static func is_weapon(id: String) -> bool:
@@ -1755,6 +1763,11 @@ static func variants(value: Dictionary) -> Array:
 		for size in range(1, APPLE_WEIGHTS.size() + 1):
 			for color in range(APPLE_COLORS.size()):
 				result.append({"objet": id, "taille": size, "couleur": color})
+	# 0.0.9.40 (#391) : la boussole des animaux : une boussole par espèce, dans l'ordre des portraits.
+	elif id == "detecteur_animaux":
+		for other: String in ITEMS:
+			if other.begins_with("boussole_"):
+				result.append({"objet": other})
 	return result
 
 # Deux lignes courtes sous une variante (taille, puis état).
@@ -2061,10 +2074,12 @@ static func detail_lines(value: Dictionary) -> Array:
 	elif id == "balle_fibres":
 		lines.append("Clic droit : la lancer (maintenu, jusqu'à 6 s : plus loin)")
 		lines.append("Nekoshi, les écureuils et les renards jouent avec")
-	# 0.0.9.29 (#377) : le détecteur d'animaux : à quoi il sert.
+	# 0.0.9.29 (#377), 0.0.9.40 (#391) : les boussoles des animaux : à quoi elles servent.
 	elif id == "detecteur_animaux":
-		lines.append("En main : la boussole vers l'animal le plus proche")
-		lines.append("Clic droit : un autre animal, un peu plus loin")
+		lines.append("En main : une aiguille pour chaque animal")
+		lines.append("Tab : tous, ou un animal ; clic droit : la liste")
+	elif ITEMS.get(id, {}).get("forme", "") == "boussole":
+		lines.append("En main : l'aiguille ne montre que cet animal")
 	# 0.0.8.5 (#211) : tête taillée : sa taille (petite, moyenne, grande : moins bonne à meilleure).
 	elif ITEMS.get(id, {}).get("forme", "") == "tete" and value.has("taille"):
 		lines.append("Taille : %s" % HEAD_SIZE_NAMES.get(int(value.taille), "moyenne"))

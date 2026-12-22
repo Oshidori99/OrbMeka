@@ -399,6 +399,11 @@ const AnimalDetector = preload("res://scripts/animal_detector.gd")
 signal animal_chosen(species: String)
 var animal_row: HBoxContainer
 var animal_buttons: Dictionary = {}
+var compass_slot: Slot
+
+# Une case du haut (ce qui existe : catalogue, boussoles), pas une case de ce qu'on a.
+func _is_top(slot: Slot) -> bool:
+	return slot in catalog_slots or slot == compass_slot
 
 static func animal_portrait(species: String) -> Texture2D:
 	var path := str(AnimalSpecies.SPECIES.get(species, {}).get("portrait", ""))
@@ -665,23 +670,19 @@ func _build_screen() -> void:
 				_on_animal_portrait(MOUSE_BUTTON_RIGHT, species))
 		animal_row.add_child(button)
 		animal_buttons[species] = button
-	# 0.0.9.29 (#377, choix de l'utilisateur) : le détecteur d'animaux, au bout des œufs (même clics qu'eux).
-	var detector := TextureButton.new()
-	detector.name = AnimalDetector.ID
-	detector.texture_normal = ItemIcons.texture(AnimalDetector.ID)
-	detector.ignore_texture_size = true
-	detector.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
-	detector.custom_minimum_size = Vector2.ONE * roundi(side * 1.5)
-	detector.tooltip_text = Inventory.item_name({"objet": AnimalDetector.ID})
-	detector.focus_mode = Control.FOCUS_NONE
-	detector.mouse_entered.connect(func(): detector.modulate = Color(1.15, 1.15, 1.15))
-	detector.mouse_exited.connect(func(): detector.modulate = Color.WHITE)
-	detector.pressed.connect(_on_animal_portrait.bind(MOUSE_BUTTON_LEFT, AnimalDetector.ID))
-	detector.gui_input.connect(func(event: InputEvent) -> void:
-		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT:
-			_on_animal_portrait(MOUSE_BUTTON_RIGHT, AnimalDetector.ID))
-	animal_row.add_child(detector)
-	animal_buttons[AnimalDetector.ID] = detector
+	# 0.0.9.29 (#377, choix de l'utilisateur) : le détecteur d'animaux, au bout des œufs. 0.0.9.40 (#391) : la boussole des
+	# animaux : une seule case, comme celles du catalogue ; dans son « + », une boussole par espèce.
+	compass_slot = Slot.new(roundf(side * 1.5))
+	compass_slot.name = AnimalDetector.ID
+	compass_slot.plain = true
+	compass_slot.in_catalog = true
+	compass_slot.show_item(Inventory.catalog_item(AnimalDetector.ID))
+	compass_slot.mouse_entered.connect(func(): compass_slot.modulate = Color(1.15, 1.15, 1.15))
+	compass_slot.mouse_exited.connect(func(): compass_slot.modulate = Color.WHITE)
+	compass_slot.clicked.connect(func(button: int) -> void: _take_new(button, Inventory.catalog_item(AnimalDetector.ID)))
+	compass_slot.more_clicked.connect(_toggle_more.bind(compass_slot))
+	animal_row.add_child(compass_slot)
+	animal_buttons[AnimalDetector.ID] = compass_slot
 	animal_row.visible = false
 	var separator := HSeparator.new()
 	separator.add_theme_constant_override("separation", 6)
@@ -1132,7 +1133,7 @@ func refresh() -> void:
 	creative_throw.visible = creative
 	# 0.0.7.29 : « + » sur les cases de l'inventaire qui ont des sous-possibilités (jamais sur la barre du jeu).
 	for slot in _panel_slots():
-		slot.more = _has_more(slot.item, slot in catalog_slots)
+		slot.more = _has_more(slot.item, _is_top(slot))
 		slot.queue_redraw()
 	# Survie : détails ouverts refaits (ce qu'on porte a changé) ; 0.0.7.30 : Créatif, si l'objet de la case a changé.
 	# 0.0.7.31 : pas les détails de l'objet tenu par la souris (D + T).
@@ -1499,7 +1500,7 @@ func _take_new(button: int, from_catalog: Dictionary) -> void:
 
 # 0.0.9.19 (#360) : un portrait de l'onglet Animaux (Créatif), comme un objet du catalogue (_on_catalog).
 func _on_animal_portrait(button: int, species: String) -> void:
-	var value := Inventory.catalog_item(species) if species == AnimalDetector.ID else Inventory.animal_item(species)
+	var value := Inventory.animal_item(species)
 	if value.is_empty():
 		return
 	if button == MOUSE_BUTTON_RIGHT:
@@ -1739,7 +1740,7 @@ func _place_under_mouse(any: bool = false) -> Array:
 
 # Cases de l'écran d'inventaire (pas celles de la barre du jeu).
 func _panel_slots() -> Array:
-	var slots: Array = catalog_slots + grid_slots
+	var slots: Array = catalog_slots + [compass_slot] + grid_slots
 	slots.append_array(_survival_bar_slots.values())
 	slots.append_array(sac_slots.values())
 	return slots
@@ -1760,6 +1761,8 @@ func _toggle_more(slot: Slot, sticky := false) -> void:
 		_open_more(slot, sticky)
 
 func _close_more() -> void:
+	if compass_slot != null and more_slot == compass_slot:
+		_show_eggs(true)
 	for node in more_nodes:
 		if is_instance_valid(node):
 			if node.get_parent() != null:
@@ -1782,8 +1785,11 @@ func _open_more(slot: Slot, sticky := false, value: Dictionary = {}) -> void:
 	_close_more()
 	if not is_instance_valid(slot):
 		return
+	if slot == compass_slot and value.is_empty():
+		_open_compasses(sticky)
+		return
 	var creative: bool = inventory.mode == Inventory.CREATIVE
-	var top: bool = slot in catalog_slots
+	var top: bool = _is_top(slot)
 	if value.is_empty() and not _has_more(slot.item, top):
 		return
 	var subject: Dictionary = value if not value.is_empty() else slot.item
@@ -1868,6 +1874,36 @@ func _open_more(slot: Slot, sticky := false, value: Dictionary = {}) -> void:
 		container.move_child(holder, row.get_index() + 1)
 		more_nodes = [holder]
 	_fit_scroll.call_deferred()
+
+# 0.0.9.40 (#391) : le « + » de la boussole des animaux : les boussoles de chaque espèce prennent la place des œufs, à la
+# même taille (sous la ligne, elles étaient coupées : la zone du haut n'a qu'une ligne) ; refermé, les œufs reviennent.
+func _open_compasses(sticky: bool) -> void:
+	more_slot = compass_slot
+	more_item = compass_slot.item
+	more_value = {}
+	more_sticky = sticky
+	more_frame = Engine.get_process_frames()
+	compass_slot.opened = true
+	compass_slot.queue_redraw()
+	_show_eggs(false)
+	for variant in Inventory.variants(compass_slot.item):
+		var slot := Slot.new(compass_slot.side)
+		slot.plain = true
+		slot.variant = true
+		slot.in_catalog = true
+		slot.show_item(variant)
+		slot.mouse_entered.connect(func(): slot.modulate = Color(1.15, 1.15, 1.15))
+		slot.mouse_exited.connect(func(): slot.modulate = Color.WHITE)
+		slot.clicked.connect(_on_variant.bind(variant))
+		animal_row.add_child(slot)
+		animal_row.move_child(slot, compass_slot.get_index())
+		more_nodes.append(slot)
+	_fit_scroll.call_deferred()
+
+func _show_eggs(on: bool) -> void:
+	for species: String in animal_buttons:
+		if animal_buttons[species] != compass_slot:
+			animal_buttons[species].visible = on
 
 # 0.0.7.30 : cartes côte à côte, à la ligne quand la place manque.
 func _cards_flow(cards: Array) -> HFlowContainer:
