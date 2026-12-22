@@ -236,7 +236,7 @@ const SPECIES := {
 	# rien ; d'autres jours, non), la Ronronnelle en main. Il accepte : il se frotte au joueur, ronronne, ferme les yeux ;
 	# caressé (clic droit, main vide) : sa confiance monte un peu ; très haute : il suit le joueur. Un coup : il sursaute
 	# et recule ; deux : il feule et fait peur ; jamais blessé ; rancune oubliée en moins d'une journée de jeu
-	# (animals.gd). Modèle : sources_blender/animaux/brioche.py (sa couronne est cachée : Brioche céleste, 0.0.9.9).
+	# (animals.gd). Modèle : sources_blender/animaux/nekoshi.py (0.0.9.35, #388 : refait en entier).
 	#   unique : un seul par monde (Créatif : le poser le déplace) ; first_impression : poids de la première rencontre ;
 	#   pet : se laisse caresser ; hidden : pièces du modèle pas dessinées (sa couronne ; 0.0.9.10 : et son bâton céleste) ;
 	#   caresses : nombre de variantes de « caresse » (0.0.9.10) ; purrs : ronronne quand on le caresse.
@@ -244,7 +244,8 @@ const SPECIES := {
 		"name": "Nekoshi", "young_name": "Nekoshi", "kind": CELESTIAL, "version": 1,
 		"likes": ["ronronnelle"], "trust": 0.2, "shy": 0.0,
 		"portrait": "res://assets/ui/animaux/brioche.png",
-		"height": 0.42, "young_size": [1.0, 1.0], "adult_size": [1.0, 1.0],
+		# 0.0.9.35 (#388) : haut des oreilles, debout (avant : 0,42, couché).
+		"height": 0.46, "young_size": [1.0, 1.0], "adult_size": [1.0, 1.0],
 		"habitat": "brioche", "family_area": 0.0, "lowest": 1, "highest": 1,
 		"group": [1, 1], "territory": [9.0, 9.0], "spacing": 0.0,
 		# 0.0.9.13 (demande de l'utilisateur : plus rapide quand il nous suit, pas pour fuir) : follow_speed ×2 en suivant.
@@ -256,10 +257,10 @@ const SPECIES := {
 		# 0.0.9.13 (demande de l'utilisateur) : sa couronne toujours sur la tête, en or (« gold » : pièces dorées, brillantes).
 		# 0.0.9.19 (demande de l'utilisateur) : la couronne refaite, ronde, avec son coussin de velours rouge (« extra » : une pièce
 		# de plus, pas comptée pour sa taille).
-		"hidden": ["Baton"], "gold": ["Couronne"], "extra": ["Coussin"], "hit_along": [0.12, -0.1], "caresses": 3, "purrs": true,
+		"hidden": ["Baton"], "gold": ["Couronne"], "extra": ["Coussin"], "fur": ["Poils"], "hit_along": [0.12, -0.1], "caresses": 3, "purrs": true,
 		# 0.0.9.34 (#380) : il court après la balle, joue avec, la pousse et recourt après, ou la rapporte à qui il aime bien.
-		"plays": {"reach": 16.0, "shy": 0.5, "share": 1.0, "touch": 0.36, "time": 2.6, "pushes": 2, "push": 0.45, "fetch": 0.7, "keep": 0.75, "speed": 3.0},
-		"mouth": ["Tete", Vector3(0.0, 0.15, 0.43)],
+		"plays": {"reach": 16.0, "shy": 0.5, "share": 1.0, "touch": 0.25, "time": 3.2, "pushes": 2, "push": 0.45, "fetch": 0.7, "keep": 0.75, "speed": 3.0},
+		"mouth": ["Tete", Vector3(0.0, 0.265, 0.375)],
 	},
 }
 

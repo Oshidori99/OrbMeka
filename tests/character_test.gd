@@ -23,7 +23,7 @@ func _run() -> void:
 	check(CharacterPreview.CHARACTERS.keys() == ["boy9", "girl9", "boy14", "girl14", "man", "woman", "cat", "brioche", "squirrel", "fox", "turtle", "rabbit"], "twelve characters: four children, two adults, six animals")
 	check(CharacterPreview.CHARACTERS.keys().all(func(id): return Settings.CHOICES.character.options[id] == CharacterPreview.CHARACTERS[id].name), "same names in the menu and the save file")
 	# 0.0.8.87 : l'Homme et la Femme aussi (avant : des volumes simples, sans squelette).
-	check(CharacterPreview.MODELS.keys() == ["boy9", "girl9", "boy14", "girl14", "man", "woman", "squirrel", "fox", "turtle", "rabbit"], "new characters modelled in Blender, adults included")
+	check(CharacterPreview.MODELS.keys() == ["boy9", "girl9", "boy14", "girl14", "man", "woman", "brioche", "squirrel", "fox", "turtle", "rabbit"], "new characters modelled in Blender, adults and Nekoshi (0.0.9.35) included")
 	var tall := func(id: String) -> float: return CharacterPreview.CHARACTERS[id].height
 	check(tall.call("boy9") < tall.call("boy14") and tall.call("boy14") < tall.call("man") and tall.call("girl9") < tall.call("girl14") and tall.call("girl14") < tall.call("woman"), "9-year-olds smaller than 14-year-olds, smaller than adults")
 	check(Settings.new().file_path("character") == "user://parametres/personnage.json", "player file named after the menu")
@@ -145,7 +145,7 @@ func _run() -> void:
 	app.pause_settings_button.pressed.emit()
 	app.settings_tabs.character.pressed.emit()
 	cards["brioche"].pressed.emit()
-	check(app.active_world.player.character == "brioche" and settings.values.character == "brioche", "Brioche, the lying mochi cat, can be chosen")
+	check(app.active_world.player.character == "brioche" and settings.values.character == "brioche", "Nekoshi can be chosen")
 	app.return_to_worlds()
 	# Fichier invalide : défaut, sans plantage.
 	var bad := fixture + ".bad.json"

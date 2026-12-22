@@ -280,6 +280,11 @@ Balle de fibres (0.0.9.34) : scripts/thrown_ball.gd (le vol : gravité, rebonds,
   animals.gd « La balle de fibres » (ball_thrown, _update_ball, _wants_ball, _ball_think ; Animal.toy) ; « plays » et
   « mouth » dans animal_species.gd ; animal_view.gd mouth_of ; pelote.gd toy_mesh ; test : tests/balle_test.gd ; captures :
   tools/capture_jeux.gd. Cadeau de Nekoshi : world.gd GIFT_EVERY (heures réelles, joueur.json « cadeau_reel »).
+Nekoshi (0.0.9.35, #388) : assets/animals/brioche.glb (pièces Brioche, Poils, Couronne, Coussin, Baton ; aussi le
+  personnage jouable), brioche_loin.glb (« Assis », « Court »), poils.png (l'image des brins) ; faits par
+  sources_blender/animaux/nekoshi.py et son dossier nekoshi/ (formes, modele, squelette, animations, fourrure, couronne,
+  assemblage, apercu ; ..\Blender\nekoshi.blend) ; portrait : portraits.py. Matières partagées (peau, fourrure, or) :
+  scripts/animal_fur.gd. Captures et mesure : tools/capture_nekoshi.gd. Tests : brioche_test, brioche_celeste_test.
 O + F regroupé (0.0.8.86) : crafting_rules.gd SHOWN_ACTIONS (11 boutons), GROUP_OF, GROUP_CHOICES, CHOICE_NAMES ;
   crafting_ui.gd _add_group_choices (rangée « Quoi », image sous le nom), choose_in_group. Sons des armes : fichiers
   souffle_arme, lancer, epieu_plante, epieu_pierre (tools/sons/decouper_sons.py, lot « armes »).

@@ -5,14 +5,13 @@ extends RefCounted
 
 const CharacterPreview = preload("res://scripts/character_preview.gd")
 const CAT_SCALE := 1.4
+const AnimalFur = preload("res://scripts/animal_fur.gd")
 
 # first_person (0.0.8.58) : le corps vu à la première personne (CharacterPreview.first_person_scene), s'il existe.
 static func build(id: String, skin: String, first_person: bool = false) -> Node3D:
 	var data: Dictionary = CharacterPreview.CHARACTERS[id]
 	if CharacterPreview.MODELS.has(id) or MODELS.has(id):
 		return _blender_model(id, skin if not skin.is_empty() else "light", first_person)
-	if data.get("lying", false):
-		return _brioche_model()
 	if data.get("plush", false):
 		return _cat_model()
 	return _human_model(id, skin if not skin.is_empty() else "light")
@@ -20,7 +19,6 @@ static func build(id: String, skin: String, first_person: bool = false) -> Node3
 # Modèles détaillés faits dans Blender (personnages.blend, rangé hors du dépôt dans ../Archives OrbMeka/Blender), exportés en .glb.
 # Les autres personnages gardent leurs volumes simples ci-dessous.
 const MODELS := {
-	"brioche": "res://assets/characters/brioche.glb",
 	"cat": "res://assets/characters/cat.glb",
 }
 
@@ -34,6 +32,8 @@ static func _blender_model(id: String, skin: String, first_person: bool = false)
 	model.add_child(scene)
 	if id == "squirrel":
 		CharacterPreview.fix_acorn(scene)
+	if id == "brioche":
+		AnimalFur.dress_all(scene, AnimalFur.reach())
 	if not CharacterPreview.is_human(id):
 		model.scale = Vector3.ONE * CAT_SCALE
 	var skin_material := _material(CharacterPreview.tone_color(skin), 0.6)
@@ -88,39 +88,6 @@ static func _human_model(id: String, skin: String) -> Node3D:
 		_part(model, _box(Vector3(head * 2.1, head * 2.0, head * 0.7)), data.hair, Vector3(0, head_y - head * 0.5, -head * 0.6))
 	for side in [-1.0, 1.0]:
 		_part(model, _ball(head * 0.13), Color("#1d1430"), Vector3(side * head * 0.35, head_y, head * 0.95))
-	return model
-
-# Brioche (character_preview.gd) : chat blanc couché, grosse tête « mochi », dos rond, oreilles
-# lavande, joues pêche, couronne dorée avec orbes turquoise.
-static func _brioche_model() -> Node3D:
-	var data: Dictionary = CharacterPreview.CHARACTERS.brioche
-	var model := Node3D.new()
-	model.scale = Vector3.ONE * CAT_SCALE
-	_part(model, _ball(1.0), data.back, Vector3(0.04, 0.2, -0.28), Vector3(0.3, 0.2, 0.32))
-	_part(model, _ball(1.0), data.fur, Vector3(0, 0.25, 0.04), Vector3(0.4, 0.25, 0.32))
-	for side in [-1.0, 1.0]:
-		var ear := CylinderMesh.new()
-		ear.top_radius = 0.0
-		ear.bottom_radius = 0.1
-		ear.height = 0.2
-		var outer := _part(model, ear, data.fur, Vector3(side * 0.24, 0.5, 0.02))
-		outer.rotation.z = -side * 0.35
-		var inner := _part(model, ear, data.inner, Vector3(side * 0.235, 0.49, 0.06), Vector3(0.6, 0.7, 0.6))
-		inner.rotation.z = -side * 0.35
-		_part(model, _ball(1.0), data.eyes, Vector3(side * 0.1, 0.27, 0.34), Vector3(0.04, 0.055, 0.03))
-		_part(model, _ball(1.0), data.cheeks, Vector3(side * 0.19, 0.2, 0.3), Vector3(0.05, 0.028, 0.03))
-		_part(model, _ball(1.0), data.fur, Vector3(side * 0.16, 0.04, 0.3), Vector3(0.07, 0.04, 0.06))
-	_part(model, _ball(0.018), Color("#f4a3b5"), Vector3(0, 0.22, 0.36))
-	# Couronne inclinée : anneau doré, trois orbes turquoise.
-	var ring := CylinderMesh.new()
-	ring.top_radius = 0.09
-	ring.bottom_radius = 0.08
-	ring.height = 0.08
-	var crown := _part(model, ring, data.crown, Vector3(-0.08, 0.51, 0.02))
-	crown.rotation.z = 0.22
-	for index in range(3):
-		var angle := TAU * index / 3.0 + 0.5
-		_part(model, _ball(0.022), data.orbs, Vector3(-0.08 + cos(angle) * 0.07, 0.57 - cos(angle) * 0.015, 0.02 + sin(angle) * 0.07))
 	return model
 
 # Chat peluche (character_preview.gd) : assis, grosse tête ronde, ventre clair, rayures sur le front,

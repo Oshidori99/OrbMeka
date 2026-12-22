@@ -58,7 +58,6 @@ var dens_drawn: Array = []
 var _spheres: MultiMeshInstance3D
 var _dens: MultiMeshInstance3D
 var _wait := 0.0
-var _material: StandardMaterial3D
 var _hit_material: StandardMaterial3D
 # 0.0.9.6 : piranhas dessinés ([animal, famille]).
 var fish_drawn: Array = []
@@ -79,24 +78,12 @@ func setup(manager: Node3D, web: bool) -> void:
 
 # Une seule matière pour tous les animaux : la couleur vient des sommets (peinte dans Blender).
 func material() -> StandardMaterial3D:
-	if _material == null:
-		_material = StandardMaterial3D.new()
-		_material.vertex_color_use_as_albedo = true
-		_material.roughness = 0.85
-		_material.metallic_specular = 0.25
-	return _material
+	return AnimalFur.skin()
 
-# 0.0.9.13 : or brillant (couronne de Brioche) : ses couleurs gardées, métal poli.
-var _gold_material: StandardMaterial3D
+# 0.0.9.13 : or brillant (couronne de Nekoshi) ; 0.0.9.35 : partagé avec le personnage (animal_fur.gd), comme la fourrure.
+const AnimalFur = preload("res://scripts/animal_fur.gd")
 func gold_material() -> StandardMaterial3D:
-	if _gold_material == null:
-		_gold_material = StandardMaterial3D.new()
-		_gold_material.vertex_color_use_as_albedo = true
-		_gold_material.albedo_color = Color(1.0, 0.86, 0.45)
-		_gold_material.metallic = 0.9
-		_gold_material.roughness = 0.22
-		_gold_material.metallic_specular = 0.8
-	return _gold_material
+	return AnimalFur.gold()
 
 # 0.0.9.6 : la même, éclairée de rouge : l'animal qui vient d'être frappé.
 func hit_material() -> StandardMaterial3D:
@@ -119,7 +106,7 @@ func model(species: String) -> Dictionary:
 		var probe: Node = scene.instantiate()
 		# 0.0.9.8 (#60) : les pièces cachées (la couronne de Brioche, pour Brioche céleste) ne comptent pas.
 		var hidden: Array = info.get("hidden", [])
-		var golden: Array = info.get("gold", []) + info.get("extra", [])
+		var golden: Array = info.get("gold", []) + info.get("extra", []) + info.get("fur", [])
 		var found := probe.find_children("*", "MeshInstance3D", true, false).filter(func(part: Node) -> bool: return not hidden.has(str(part.name)) and not golden.has(str(part.name)))
 		if not found.is_empty():
 			var first: MeshInstance3D = found[0]
@@ -175,7 +162,7 @@ func _series_for(species: String) -> Dictionary:
 		var instance := MultiMeshInstance3D.new()
 		instance.name = "%s_%s" % [species, pose]
 		instance.multimesh = multi
-		instance.material_override = material()
+		instance.material_override = AnimalFur.under_fur() if Species.SPECIES[species].has("fur") else material()
 		instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(instance)
 		entry[pose] = {"multi": multi, "node": instance, "offset": poses[pose].offset, "used": 0}
@@ -207,10 +194,17 @@ func _slot_model(slot: Dictionary, species: String) -> bool:
 			if golden.has(str(part.name)):
 				part.material_override = gold_material()
 				parts.erase(part)
+		# 0.0.9.35 (#388) : sa fourrure (« fur »), de près seulement.
+		var furry: Array = Species.SPECIES[species].get("fur", [])
+		for part: MeshInstance3D in parts.duplicate():
+			if furry.has(str(part.name)):
+				AnimalFur.dress(part, AnimalFur.reach())
+				parts.erase(part)
+		var look: Material = AnimalFur.under_fur() if not furry.is_empty() else material()
 		for part: MeshInstance3D in parts:
-			part.material_override = material()
+			part.material_override = look
 		add_child(node)
-		slot.models[species] = {"node": node, "player": node.find_child("AnimationPlayer", true, false), "parts": parts, "lit": false}
+		slot.models[species] = {"node": node, "player": node.find_child("AnimationPlayer", true, false), "parts": parts, "lit": false, "look": look}
 	slot.species = species
 	slot.node = slot.models[species].node
 	slot.player = slot.models[species].player
@@ -379,7 +373,7 @@ func _place_animated() -> void:
 		if lit != bool(kept.get("lit", false)):
 			kept.lit = lit
 			for part: MeshInstance3D in kept.get("parts", []):
-				part.material_override = hit_material() if lit else material()
+				part.material_override = hit_material() if lit else kept.look
 		var player: AnimationPlayer = slot.player
 		if player == null:
 			continue

@@ -12,9 +12,9 @@ extends Node3D
 # 2 ou 3, choisis parmi les nouveautés : liste NEWS_RUNNERS ([id, peau], peau vide pour un animal).
 # Chacun prend son modèle Blender, sinon une forme simple (character_model.gd, partagé avec le jeu).
 # Le reste du fichier (sol, gazon, plage, ciel, caméra) ne change pas d'une version à l'autre.
-const NEWS_VERSION := "0.0.9.34"
-const NEWS_TEXT := "Nouveau : la balle de fibres, à lancer (clic droit maintenu : plus loin) ;
-Nekoshi, les écureuils et les renards courent après et jouent avec"
+const NEWS_VERSION := "0.0.9.35"
+const NEWS_TEXT := "Nouveau : Nekoshi tout refait, avec une vraie fourrure, de vraies pattes
+et une couronne plus large ; aussi dans le menu Personnage"
 
 # 0.0.3.25 : les nouveautés en aller-retour sur l'herbe libre, devant la place de sable et pierre (sous le panneau des
 # menus, vers la droite), chacune sur sa rangée.
@@ -27,7 +27,7 @@ Nekoshi, les écureuils et les renards courent après et jouent avec"
 # agrandi à RAT_SHOWN m, qui joue son animation « course »).
 # 0.0.9.8 : Brioche (modèle du monde, sa couronne cachée comme dans le monde), au trot, et le renard. 0.0.9.9 : les mêmes. 0.0.9.10 : les mêmes (son bâton céleste caché aussi). 0.0.9.11 : les mêmes. 0.0.9.12 : les mêmes. 0.0.9.13 : les mêmes (le renard du monde plus grand). 0.0.9.14 : les mêmes. 0.0.9.15 : les mêmes. 0.0.9.16 : les mêmes. 0.0.9.17 : les mêmes. 0.0.9.18 : les mêmes.
 # 0.0.9.27 : l'écureuil (son gland vert et brun, #389) et Nekoshi (Brioche renommé, #388). 0.0.9.28 : les mêmes. 0.0.9.29 : les mêmes. 0.0.9.30 : les mêmes. 0.0.9.31 : les mêmes. 0.0.9.32 : les mêmes. 0.0.9.33 : les mêmes.
-# 0.0.9.34 : les mêmes (ils jouent tous les deux avec la balle).
+# 0.0.9.34 : les mêmes (ils jouent tous les deux avec la balle). 0.0.9.35 : les mêmes (Nekoshi refait, #388).
 const NEWS_RUNNERS := [["squirrel", ""], ["res://assets/animals/brioche.glb", ""]]
 const RAT_SHOWN := 0.75
 # 0.0.9.8 : hauteur montrée de chaque animal du monde (RAT_SHOWN sinon), et son animation de course (la première trouvée).
@@ -47,6 +47,7 @@ var travelled_by := [3.1, 6.2]
 const NEWS_HEIGHT := 1
 const Trees = preload("res://scripts/trees.gd")
 const CharacterModel = preload("res://scripts/character_model.gd")
+const AnimalFur = preload("res://scripts/animal_fur.gd")
 var runners: Array[Node3D] = []
 var runner_ids: Array[String] = []
 var runner_ground: Array[float] = []
@@ -87,8 +88,15 @@ func _animal_runner(path: String) -> Node3D:
 		if found.name in ANIMAL_HIDDEN:
 			found.visible = false
 			continue
-		# 0.0.9.19 : la couronne de Brioche (refaite, plus haute) ne change pas sa taille dans la vitrine.
-		if found.name in ["Couronne", "Coussin"]:
+		# 0.0.9.19 : la couronne de Nekoshi ne change pas sa taille dans la vitrine ; 0.0.9.35 : sa fourrure non plus.
+		if found.name == AnimalFur.CROWN:
+			found.material_override = AnimalFur.gold()
+			continue
+		if found.name == AnimalFur.PIECE:
+			AnimalFur.dress(found, 0.0)
+			continue
+		if found.name == "Coussin":
+			found.material_override = AnimalFur.skin()
 			continue
 		var box: AABB = found.mesh.get_aabb()
 		top = maxf(top, box.position.y + box.size.y)
