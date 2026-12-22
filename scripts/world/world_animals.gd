@@ -217,17 +217,40 @@ static func strike_damage(item: Dictionary) -> int:
 func animal_in_reach() -> bool:
 	return animals != null and is_instance_valid(player) and not aimed_animal(player.get_target()).is_empty()
 
-# Le coup part : l'animal visé à l'impact (delay s plus tard) est frappé avec ce qu'on tient à ce moment-là.
+# Le coup part : à l'impact (delay s plus tard), il touche avec ce qu'on tient à ce moment-là. 0.0.9.46 (#397) : l'animal
+# visé au clic, s'il est encore devant et à portée, même s'il a bougé ; sinon, celui qu'on vise à l'impact.
 func strike_animal_later(delay: float) -> void:
+	if animals == null or not is_instance_valid(player):
+		return
+	var aimed := aimed_animal(player.get_target())
 	if delay <= 0.0:
-		_strike_aimed_animal()
+		_strike_aimed_animal(aimed)
 	else:
-		get_tree().create_timer(delay).timeout.connect(_strike_aimed_animal)
+		get_tree().create_timer(delay).timeout.connect(_strike_aimed_animal.bind(aimed))
 
-func _strike_aimed_animal() -> void:
+# Encore touchable : vivant, à portée (son corps compris), à moins de 60° du regard, et rien de solide devant lui.
+const STRIKE_CONE := 0.5
+const STRIKE_MARGIN := 0.4
+
+func still_in_reach(aimed: Dictionary) -> bool:
+	if aimed.is_empty() or player.camera == null or aimed.animal.dying > 0.0 or not aimed.family.members.has(aimed.animal) or animals.inside(aimed.animal, aimed.family):
+		return false
+	var from: Vector3 = player.camera.global_position
+	var body: Vector3 = aimed.animal.position + (Vector3.ZERO if AnimalSpecies.swims(aimed.family.info) else Vector3.UP * float(aimed.family.info.height) * aimed.animal.size * 0.5)
+	var distance := from.distance_to(body)
+	if distance > player.break_reach + STRIKE_MARGIN:
+		return false
+	if distance > 0.05 and (body - from).dot(-player.camera.global_transform.basis.z) < STRIKE_CONE * distance:
+		return false
+	var query := PhysicsRayQueryParameters3D.create(from, body)
+	query.exclude = [player.get_rid()]
+	var wall := get_world_3d().direct_space_state.intersect_ray(query)
+	return wall.is_empty() or from.distance_to(wall.position) > distance - STRIKE_MARGIN
+
+func _strike_aimed_animal(aimed: Dictionary = {}) -> void:
 	if animals == null or not is_instance_valid(player) or death_open:
 		return
-	var seen := aimed_animal(player.get_target())
+	var seen := aimed if still_in_reach(aimed) else aimed_animal(player.get_target())
 	if seen.is_empty():
 		return
 	hit_animal(seen.animal, seen.family, strike_damage(inventory.held()), player.global_position)

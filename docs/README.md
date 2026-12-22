@@ -1,8 +1,19 @@
-# OrbMeka™ — prototype 0.0.9.45
+# OrbMeka™ — prototype 0.0.9.46
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
 
 D'abord la série en cours, version par version ; puis le guide (« Lancer et choisir un monde »). Séries d'avant : [0.0.8](anciennes-versions/0.0.8.md) · [0.0.7](anciennes-versions/0.0.7.md) · [0.0.6](anciennes-versions/0.0.6.md) · [0.0.5](anciennes-versions/0.0.5.md) · [0.0.4](anciennes-versions/0.0.4.md) · [0.0.3](anciennes-versions/0.0.3.md) · [0.0.2](anciennes-versions/0.0.2.md). En deux lignes par version : [HISTORIQUE.txt](HISTORIQUE.txt).
+
+## 0.0.9.46 — Rats démons plus faciles
+Publiée. #397 (trop rapides, trop sautillants, durs à viser : de premiers ennemis, faciles à battre).
+- **Le coup touche l'animal visé au moment du clic**, même s'il a bougé pendant le geste (0,37 à 0,52 s), s'il est encore à
+  portée, devant nous et sans rien de solide entre les deux ; sinon, celui qu'on vise à l'impact, comme avant. Pour tous les
+  animaux qu'on peut frapper (pas l'épieu lancé, qui vole vraiment).
+- **Rats** : 2 m/s en chasse (avant : 3,1), environ 1,6 bond par seconde (avant : 2,75), une pause d'une seconde après une morsure
+  ou un coup reçu, zone à viser de 27 cm (avant : 20).
+- Vies (15), dégâts (1 ou 2) et nombre de mordeurs inchangés. Tous les mondes en profitent, mêmes familles.
+- Tests réussis : hostiles (10 nouveaux points), combat, armes, animaux, gestes, difficulté, version.
+- À tester : un groupe de rats la nuit dans une pinède, à mains nues, au gourdin, à l'épieu ; leur galop (les pattes glissent-elles ?).
 
 ## 0.0.9.45 — Au lit dans leur nid
 Publiée. #395 (la nuit, l'écureuil et le pic restaient accrochés au tronc, dehors).

@@ -397,7 +397,7 @@ func _place_animated() -> void:
 		if state == Species.WALK:
 			rate = minf(animal.speed / float(info.walk), RATE_MAX * 1.6)
 		elif state == Species.BOUND:
-			rate = minf(animal.speed / float(info.run), RATE_MAX)
+			rate = minf(animal.speed / float(info.get("gait", info.run)), RATE_MAX)
 		elif state == Species.CLIMB:
 			# Accroché au tronc sans bouger : la pose de la grimpe, presque figée.
 			rate = 1.0 if animal.climb_phase != 0 else 0.12

@@ -3,6 +3,8 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Animaux » (0.0.9) ===
 
+0.0.9.46 — Rats démons plus faciles : le coup touche l'animal visé au clic même s'il a bougé (tous les animaux qu'on peut frapper) ; les rats courent et bondissent moins vite, s'arrêtent une seconde après une morsure ou un coup reçu, et se visent mieux ; mêmes vies, mêmes dégâts
+
 0.0.9.45 — Au lit dans leur nid : la nuit, l'écureuil et le pic dorment dedans dès que le trou ou le nid se voit (avant : seulement une fois fini, 2 ou 3 jours) ; déjà commencé à la première rencontre ; les animaux posés avec un œuf ont aussi leur nid
 
 0.0.9.44 — Anciens mondes rangés : ceux dont les animaux sont d'une ancienne version vont aussi dans « Versions sécurisées » (avant : seulement l'ancien terrain) ; le message à l'ouverture dit ce qui est ancien ; un monde ramené dans « Par défaut » y reste visible

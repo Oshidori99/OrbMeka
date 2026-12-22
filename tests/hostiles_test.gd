@@ -193,6 +193,81 @@ func _run() -> void:
 		meat_found = meat_found or w.ground.entries[index].item.get("objet", "") == "viande_rat_demon"
 	check(defeats[0] >= 1 and meat_found, "a beaten rat leaves its meat on the ground")
 
+	# 0.0.9.46 (#397) : plus faciles : plus lents, une pause après chaque morsure ou coup reçu, et le coup touche celui qu'on
+	# visait au clic.
+	var info: Dictionary = Species.SPECIES.rat_demon
+	var hunt: float = float(info.run) * 1.1
+	check(hunt <= 2.1 and hunt / float(info.gait) / 0.4 <= 1.7, "rats: %.1f m/s in pursuit, %.1f hops a second" % [hunt, hunt / float(info.gait) / 0.4])
+	check(int(info.health) == 15 and info.bite == [1, 2] and float(info.bite_every) == 1.5, "their health and bites have not changed")
+	rat = rat_family.members[1]
+	for other in rat_family.members:
+		if other != rat:
+			other.position = Vector3(rat_family.home.x - 40.0, 0.0, rat_family.home.y)
+	jump_to(rat_family.home)
+	w.player.rotation = Vector3.ZERO
+	from = w.player.global_position
+	await frames(3)
+	w.player.global_position = from
+	w.player.camera.global_transform = Transform3D(Basis.IDENTITY, from + Vector3.UP * 1.5)
+	var eye: Vector3 = w.player.camera.global_position
+	# Posé par rapport au regard : devant (z négatif), de côté (x).
+	var put := func(x: float, z: float) -> void:
+		rat.leaping = false
+		rat.airborne = false
+		rat.position = Vector3(from.x + x, w.terrain.height_at(from.x + x, from.z + z), from.z + z)
+		rat.health = 15.0
+		rat.heading = 0.0
+	put.call(0.0, -1.6)
+	w.player.camera.look_at(rat.position + Vector3.UP * 0.17)
+	var aimed: Dictionary = w.aimed_animal({})
+	check(not aimed.is_empty() and aimed.animal == rat, "the rat is aimed at when we click")
+	put.call(1.0, -1.6)
+	check(w.aimed_animal({}).is_empty(), "it has moved a metre aside: no longer under the cross")
+	w._strike_aimed_animal(aimed)
+	check(rat.health == 10.0, "it is hit all the same")
+	put.call(0.0, 1.5)
+	w._strike_aimed_animal(aimed)
+	check(rat.health == 15.0, "gone behind us: missed")
+	put.call(0.0, -w.player.break_reach - 1.5)
+	w._strike_aimed_animal(aimed)
+	check(rat.health == 15.0, "out of reach: missed")
+	put.call(0.0, -1.6)
+	w.strike_animal_later(0.2)
+	put.call(0.8, -1.6)
+	await create_timer(0.4).timeout
+	check(rat.health == 10.0, "the same through the real strike, 0.2 s later")
+	# Frappé : il souffle une seconde avant de revenir.
+	put.call(0.0, -1.6)
+	w.hit_animal(rat, rat_family, 5, from)
+	run(0.35)
+	var stopped: Vector3 = rat.position
+	var still := 0.0
+	while still < 3.0 and rat.position.distance_to(stopped) < 0.02:
+		run(DT)
+		w.player.global_position = from
+		still += DT
+	check(still > 0.6 and still < 1.5, "hit: it stops for a moment (%.1f s) then comes back" % still)
+	# Il mord, puis s'arrête : même si on recule.
+	put.call(0.0, -0.9)
+	rat.health = 15.0
+	rat.rests_until = -1.0
+	rat.bite_wait = 0.0
+	rat.think = 0.0
+	rat.angry = 20.0
+	hits[0] = 0
+	var waited := 0.0
+	while waited < 3.0 and hits[0] == 0:
+		run(DT)
+		w.player.global_position = from
+		waited += DT
+	stopped = rat.position
+	w.player.global_position = from + Vector3(0.0, 0.0, 3.0)
+	still = 0.0
+	while still < 4.0 and rat.position.distance_to(stopped) < 0.02:
+		run(DT)
+		still += DT
+	check(hits[0] == 1 and still > 1.2 and still < 2.0, "after a bite it stops too (%.1f s, bite included), then follows us" % still)
+
 	# Piranhas : toujours dans l'eau ; le joueur qui nage dans leur lac est mordu ; battu : le filet flotte.
 	var shoal = family_of("piranha")
 	jump_to(shoal.home + Vector2(40.0, 0.0))
