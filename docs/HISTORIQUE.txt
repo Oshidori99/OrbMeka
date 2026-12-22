@@ -3,6 +3,8 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Animaux » (0.0.9) ===
 
+0.0.9.41 — Ombres au loin : plus de taches noires et floues dans le feuillage des arbres (surtout en marchant) ; les coins et le pied des objets restent assombris de près
+
 0.0.9.40 — Boussoles des animaux (l'ancien détecteur) : bois ficelé, verre ambre et laiton ; tous les animaux en même temps, une aiguille chacun ; Tab : en choisir un (il passe devant) ; clic droit : la liste en images ; et une boussole pour chaque animal (« + » du Créatif)
 
 0.0.9.39 — Nekoshi : son œuf nous dépose à 12 m de lui (avant 2 m, il fuyait aussitôt), sur une place libre et en le regardant ; la première rencontre n'est plus gâchée ; il voit la Ronronnelle à 7 m (avant 4,8 m)

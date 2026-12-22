@@ -1,6 +1,17 @@
-# OrbMeka™ — prototype 0.0.9.40
+# OrbMeka™ — prototype 0.0.9.41
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
+
+## 0.0.9.41 — Ombres au loin
+Publiée. #393 (taches noires et floues dans le feuillage, surtout en marchant, avec les ombres « Loin » et « Très loin »).
+- **Cause** : l'assombrissement des coins (occlusion à l'écran) prenait les couches de feuilles superposées pour des creux
+  profonds et les noircissait ; calculé d'après l'image, il changeait à chaque pas. Les ombres du soleil n'y étaient pour rien.
+- **Correction** : il s'efface maintenant de 8 à 25 m (avant : de 50 à 300 m), avec un rayon et une force plus petits. De près,
+  les coins, les galeries, le pied des arbres et des rochers restent assombris (comparé : presque pareil).
+- Mesuré au même endroit que la capture de l'utilisateur, sur 14 pas : 0,37 % de l'image noircie avant, 0,02 % après
+  (tools/capture_feuillages.gd).
+- Tests réussis : coins sombres, menus, version.
+- À tester : marcher vers une forêt, à la même heure (20h39), en regardant les arbres à gauche et à droite.
 
 ## 0.0.9.40 — Boussoles des animaux
 Publiée. #391 (boussoles des animaux, aspect « bois et ambre », cercle et aiguille en laiton : choix de l'utilisateur, 22.12).

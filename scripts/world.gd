@@ -832,10 +832,14 @@ func _apply_light_shadows() -> void:
 # objet posé, le pied des arbres et des rochers un peu assombris, aussi à la lumière d'une torche (part SSAO_LIGHT).
 # Mesuré sur une petite carte graphique (Radeon 610M, 720p) : 8,5 ms de plus par image même au plus bas : seulement en
 # Beauté. Pas sur le Web (le rendu Compatibility ne l'a pas).
-const SSAO_RADIUS := 1.2
-const SSAO_INTENSITY := 2.2
-const SSAO_POWER := 1.5
+# 0.0.9.41 (#393) : les couches de feuilles superposées passaient pour des creux profonds : grosses taches noires et floues
+# dans les arbres, qui bougeaient avec le joueur. Rayon et force réduits (avant 1,2 m, 2,2 et 1,5) et, surtout, l'effet
+# s'efface de 8 à 25 m (SSAO_FADE ; réglage d'origine de Godot : 50 à 300 m). Vérifié en marchant : tools/capture_feuillages.gd.
+const SSAO_RADIUS := 0.6
+const SSAO_INTENSITY := 1.6
+const SSAO_POWER := 1.2
 const SSAO_LIGHT := 0.35
+const SSAO_FADE := Vector2(8.0, 25.0)
 
 func _apply_screen_occlusion() -> void:
 	if not is_instance_valid(environment):
@@ -847,6 +851,9 @@ func _apply_screen_occlusion() -> void:
 		environment.ssao_intensity = SSAO_INTENSITY
 		environment.ssao_power = SSAO_POWER
 		environment.ssao_light_affect = SSAO_LIGHT
+		# Les autres valeurs : celles du projet (l'effacement avec la distance ne se règle qu'ici, avec elles).
+		var at := "rendering/environment/ssao/"
+		RenderingServer.environment_set_ssao_quality(ProjectSettings.get_setting(at + "quality"), ProjectSettings.get_setting(at + "half_size"), ProjectSettings.get_setting(at + "adaptive_target"), ProjectSettings.get_setting(at + "blur_passes"), SSAO_FADE.x, SSAO_FADE.y)
 
 # 0.0.7.21 : ombres du soleil : Loin (64 m, deux niveaux : comme avant), Moyennes (48 m), Proches (32 m, un seul niveau).
 # Rendu Compatibility (Web) : toujours un seul niveau, 40 m au plus (0.0.6.19).
