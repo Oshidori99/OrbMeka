@@ -380,6 +380,9 @@ class Family:
 	var work_tree := ""
 	var work_from := -1.0e9
 	var caches_taken: Dictionary = {}
+	# 0.0.9.45 (#395) : posé avec un œuf : la famille voisine dont il partage le nid ou la loge (home_owner), relue comme les arbres.
+	var host: Family = null
+	var host_at := -1000.0
 	# 0.0.9.37 (#371) : quand l'un d'eux a prévenu les autres pour la dernière fois (« clock »).
 	var warned_at := -1000.0
 
@@ -797,9 +800,9 @@ func _born(family: Family) -> void:
 func _nest(family: Family, animal: Animal) -> Vector2:
 	# 0.0.9.11 (#189) : un écureuil dont le nid (ou la loge d'un pic) est prêt y dort : il va au pied de son arbre (puis
 	# il n'est plus dessiné : dans son nid, inside).
-	if bool(family.info.get("nest", false)) and not family.placed:
+	if bool(family.info.get("nest", false)):
 		var den := squirrel_home(family)
-		if not den.is_empty() and float(den.progress) >= 1.0:
+		if home_ready(den):
 			var foot: Vector3 = den.tree.foot
 			var out := Vector2(den.at.x - foot.x, den.at.z - foot.z)
 			out = out.normalized() if out.length() > 0.01 else Vector2.RIGHT
@@ -3105,6 +3108,10 @@ func remove_animal(animal: Animal, family: Family) -> void:
 	family.touched = true
 	dirty = true
 	if family.placed and family.members.is_empty():
+		for other: Family in families:
+			if other.host == family:
+				other.host = null
+				other.host_at = -1000.0
 		families.erase(family)
 		near.erase(family)
 		far.erase(family)
@@ -3113,7 +3120,7 @@ func remove_animal(animal: Animal, family: Family) -> void:
 # Le pic vit accroché aux troncs des arbres de son territoire (ceux de la graine, sauf ceux qu'on a coupés ou abattus) :
 # posé, il frappe l'écorce par rafales (PECK, son « tambour ») ou regarde autour de lui (REST), puis s'envole vers un
 # autre arbre (FLY : un arc). Le jour, une fois sur deux vers l'arbre de sa loge : il la creuse ; la nuit, il y dort
-# (loge finie : dedans, plus dessiné). Le joueur tout près, ou une petite tape : il s'envole plus loin. Simulation
+# (dès qu'elle se voit : dedans, plus dessiné). Le joueur tout près, ou une petite tape : il s'envole plus loin. Simulation
 # légère : ni sol, ni chemin, ni collisions ; au loin et au retour (rattrapage), il est posé d'un coup sur un arbre.
 const PIC_TREES_EVERY := 20.0
 const PIC_LOW := 1.1
@@ -3130,6 +3137,11 @@ const PIC_DRUM_REACH := 32.0
 # abattu : le travail recommence sur un autre arbre.
 const LOGE_DAYS := 3.0
 const NEST_DAYS := 2.0
+# 0.0.9.45 (#395) : dès que le trou ou le nid se voit (cette part du travail), on y dort ; le reste l'agrandit. À la
+# première rencontre, il est déjà commencé (HEAD_START : assez pour y dormir, pas assez pour une cachette de plus) ;
+# l'arbre coupé, il se refait depuis le début.
+const HOME_SEEN := 0.08
+const HEAD_START := 0.24
 const CACHE_KEEP := 6
 const CACHE_NUTS := Vector2i(2, 5)
 const LOGE_SHARE := 3.0
@@ -3217,12 +3229,10 @@ func _tree_by_id(family: Family, id: String) -> Dictionary:
 # Arbre des travaux de la famille (loge, nid) : celui qu'elle a déjà, sinon un nouveau (le travail commence). {} : aucun.
 # Pic : le plus gros arbre du territoire ; écureuil : le plus proche du centre.
 func _work_tree(family: Family) -> Dictionary:
-	if family.placed:
-		return {}
 	var kept := _tree_by_id(family, family.work_tree)
 	if not kept.is_empty():
 		if not work_started(family):
-			family.work_from = minutes_now()
+			family.work_from = _first_work(family)
 			dirty = true
 		return kept
 	var trees := territory_trees(family)
@@ -3241,11 +3251,33 @@ func _work_tree(family: Family) -> Dictionary:
 			best_score = score
 			best = tree
 	family.work_tree = str(best.id)
-	family.work_from = minutes_now()
+	family.work_from = minutes_now() if work_started(family) else _first_work(family)
 	family.caches_taken.clear()
 	family.touched = true
 	dirty = true
 	return best
+
+func _first_work(family: Family) -> float:
+	return minutes_now() - HEAD_START * (LOGE_DAYS if bool(family.info.get("loge", false)) else NEST_DAYS) * DayNight.DAY
+
+# Assez avancé pour y dormir (loge, nid) ; {} : non.
+static func home_ready(home: Dictionary) -> bool:
+	return not home.is_empty() and float(home.progress) > HOME_SEEN
+
+# 0.0.9.45 (#395) : la famille dont le nid ou la loge sert à celle-ci : elle-même, ou, pour un animal posé avec un œuf qui n'a
+# pas encore le sien, une famille de son espèce déjà installée dans un arbre de son territoire (dix œufs posés au même
+# endroit : un seul nid).
+func home_owner(family: Family) -> Family:
+	if not family.placed or work_started(family):
+		return family
+	if family.host_at <= -1000.0 or clock - family.host_at >= PIC_TREES_EVERY:
+		family.host_at = clock
+		family.host = null
+		for other: Family in families:
+			if other != family and other.species == family.species and work_started(other) and other.home.distance_to(family.home) < family.radius + other.radius + 4.0 and not _tree_by_id(family, other.work_tree).is_empty():
+				family.host = other
+				break
+	return family.host if family.host != null else family
 
 # Travail commencé ? (work_from : minutes de jeu, négatives seulement dans les essais ; -1e9 : pas commencé.)
 static func work_started(family: Family) -> bool:
@@ -3258,8 +3290,9 @@ func work_progress(family: Family, days: float) -> float:
 
 # La loge d'un couple de pics : {"tree", "angle", "height", "at" (le trou, sur l'écorce), "progress" (0 à 1)} ; {}.
 func pic_loge(family: Family) -> Dictionary:
-	if not bool(family.info.get("loge", false)) or family.placed:
+	if not bool(family.info.get("loge", false)):
 		return {}
+	family = home_owner(family)
 	var tree := _work_tree(family)
 	if tree.is_empty():
 		return {}
@@ -3271,8 +3304,9 @@ func pic_loge(family: Family) -> Dictionary:
 # Où vit une famille d'écureuils : dans la loge finie d'un pic toute proche (« loge »), sinon dans son nid de feuilles
 # (« nid », dans la couronne de son arbre) : {"kind", "tree", "at", "progress"} ; {}.
 func squirrel_home(family: Family) -> Dictionary:
-	if not bool(family.info.get("nest", false)) or family.placed:
+	if not bool(family.info.get("nest", false)):
 		return {}
+	family = home_owner(family)
 	for pics: Family in by_species.get("pic", []):
 		if pics.home.distance_to(family.home) > pics.radius + family.radius + 4.0:
 			continue
@@ -3291,13 +3325,14 @@ func squirrel_home(family: Family) -> Dictionary:
 func inside(animal: Animal, family: Family) -> bool:
 	if animal.den == SquirrelLife.DEDANS:
 		return true
-	if animal.state != Species.SLEEP or family.placed:
+	if animal.state != Species.SLEEP:
 		return false
 	if bool(family.info.get("perches", false)):
-		return animal.perch_id == family.work_tree and not family.work_tree.is_empty() and work_progress(family, LOGE_DAYS) >= 1.0
+		var owner := home_owner(family)
+		return animal.perch_id == owner.work_tree and not owner.work_tree.is_empty() and work_progress(owner, LOGE_DAYS) > HOME_SEEN
 	if bool(family.info.get("nest", false)):
 		var den := squirrel_home(family)
-		return not den.is_empty() and float(den.progress) >= 1.0 and Vector2(animal.position.x, animal.position.z).distance_to(Vector2(den.tree.foot.x, den.tree.foot.z)) < float(den.tree.radius) + 1.2
+		return home_ready(den) and Vector2(animal.position.x, animal.position.z).distance_to(Vector2(den.tree.foot.x, den.tree.foot.z)) < float(den.tree.radius) + 1.2
 	return false
 
 # Cachettes de noisettes d'une famille d'écureuils, encore là : [{"family", "index", "at" (Vector3), "nuts", "trunk"}].
@@ -3695,6 +3730,9 @@ func to_data() -> Dictionary:
 	for family: Family in families:
 		if family.placed:
 			placed_data.append({"espece": family.species, "centre": [family.home.x, family.home.y], "graine": family.seed, "famille": _encode(family) if family.born else family.saved})
+			# 0.0.9.45 (#395) : son nid ou sa loge [arbre, depuis] : une clé de plus (les versions d'avant ne la lisent pas).
+			if work_started(family):
+				placed_data[-1]["travaux"] = [family.work_tree, family.work_from]
 	# 0.0.9.11 (#189) : travaux des familles de la graine (loges, nids, cachettes prises) : [espèce, rang, arbre, depuis,
 	# cachettes prises]. Une clé de plus, dans le même format (les versions d'avant ne la lisent pas).
 	var works: Array = []
@@ -3772,6 +3810,10 @@ func from_data(data: Dictionary) -> void:
 		family.touched = true
 		family.saved = record
 		family.left_at = minf(float(record.decode_u32(4)), clock)
+		var made: Variant = entry.get("travaux")
+		if made is Array and (made as Array).size() >= 2 and made[0] is String and (made[1] is float or made[1] is int):
+			family.work_tree = made[0]
+			family.work_from = float(made[1])
 		families.append(family)
 
 func load_from(folder: String) -> String:
@@ -3917,11 +3959,11 @@ func card_of(animal: Animal, family: Family) -> Dictionary:
 	for cause: String in given:
 		explained += float(given[cause])
 	var home := {}
-	if bool(info.get("loge", false)) and not family.placed:
+	if bool(info.get("loge", false)):
 		var loge := pic_loge(family)
 		if not loge.is_empty():
 			home = {"kind": "loge", "at": loge.at, "progress": float(loge.progress)}
-	elif bool(info.get("nest", false)) and not family.placed:
+	elif bool(info.get("nest", false)):
 		var den := squirrel_home(family)
 		if not den.is_empty():
 			home = {"kind": str(den.kind), "at": den.at, "progress": float(den.progress)}

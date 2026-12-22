@@ -612,7 +612,7 @@ func _run() -> void:
 	for animal in family.members:
 		if animal.state == Species.SLEEP:
 			asleep += 1
-		at_nest = at_nest and flat(animal.position).distance_to(family.home) <= 1.0
+		at_nest = at_nest and manager.inside(animal, family) # 0.0.9.45 (#395) : dans leur nid, dès la première nuit
 	check(asleep == family.members.size() and at_nest, "at night the whole family sleeps at the nest (%d of %d)" % [asleep, family.members.size()])
 	w.day_time = 720.0
 	run(45.0)
@@ -698,7 +698,7 @@ func _run() -> void:
 	jump_to(far_spot)
 	var night_nest := true
 	for animal in family.members:
-		night_nest = night_nest and animal.state == Species.SLEEP and flat(animal.position).distance_to(family.home) <= 0.5
+		night_nest = night_nest and animal.state == Species.SLEEP and manager.inside(animal, family)
 	jump_to(away_spot)
 	manager.clock += 600.0
 	w.day_time = 720.0
