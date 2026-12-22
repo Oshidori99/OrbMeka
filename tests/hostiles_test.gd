@@ -268,6 +268,62 @@ func _run() -> void:
 		still += DT
 	check(hits[0] == 1 and still > 1.2 and still < 2.0, "after a bite it stops too (%.1f s, bite included), then follows us" % still)
 
+	# 0.0.9.47 : ils nous ont suivis à 50 m de chez eux : toujours visés et frappés (avant : plus rien au-delà de 30 m).
+	rat = rat_family.members[1]
+	rat.angry = 20.0
+	var trail: Vector2 = rat_family.home - rat_family.home.normalized() * 50.0
+	jump_to(trail)
+	from = w.player.global_position
+	w.player.rotation = Vector3.ZERO
+	w.player.camera.global_transform = Transform3D(Basis.IDENTITY, from + Vector3.UP * 1.5)
+	rat.position = Vector3(from.x, w.terrain.height_at(from.x, from.z - 1.6), from.z - 1.6)
+	rat.health = 15.0
+	rat.heading = 0.0
+	w.player.camera.look_at(rat.position + Vector3.UP * 0.17)
+	aimed = w.aimed_animal({})
+	check(not aimed.is_empty() and aimed.animal == rat, "a rat that followed us 50 m from home can still be aimed at")
+	w._strike_aimed_animal(aimed)
+	check(rat.health == 10.0, "and hit")
+	# Une famille en chasse reste simulée de près, même au-delà de sa distance ; calmée, elle ne l'est plus.
+	rat.angry = 20.0
+	w.player.global_position = Vector3(rat_family.home.x + manager.near_zones * Animals.ZONE + Animals.LEVEL_MARGIN + 20.0, from.y, rat_family.home.y)
+	manager._read_observer()
+	rat_family.level = Animals.NEAR
+	manager._update_levels()
+	check(rat_family.level == Animals.NEAR, "a hunting family stays simulated near the player")
+	for other in rat_family.members:
+		other.angry = 0.0
+	manager._update_levels()
+	check(rat_family.level != Animals.NEAR, "calm again: simulated from afar as before")
+	# Mode « Frapper » (B + T) : un vrai clic frappe le rat, à mains nues et armé, en Survie et en Créatif ; dans le vide aussi,
+	# le bras part, et rien ne se casse.
+	jump_to(rat_family.home)
+	from = w.player.global_position
+	w.player.left_mode = w.player.STRIKE_MODE
+	for mode in [Inventory.SURVIVAL, Inventory.CREATIVE]:
+		w.set_game_mode(mode)
+		for held in ["", "gourdin"]:
+			w.inventory.put("bar", w.inventory.selected(), {} if held == "" else {"objet": held})
+			w.apply_held()
+			w.player.global_position = from
+			w.player.camera.global_transform = Transform3D(Basis.IDENTITY, from + Vector3.UP * 1.5)
+			put.call(0.0, -1.6)
+			w.player.camera.look_at(rat.position + Vector3.UP * 0.17)
+			w.player._weapon_ready_at = 0.0
+			var ground_before: int = w.terrain_edits
+			w.player._break_once()
+			await create_timer(0.8).timeout
+			check(rat.health < 15.0 and w.terrain_edits == ground_before, "Frapper, %s, %s: the rat is hit, the ground intact" % [mode, held if held != "" else "bare hands"])
+			rat.position = Vector3(from.x - 40.0, 0.0, from.z)
+			w.player.camera.global_transform = Transform3D(Basis.IDENTITY, from + Vector3.UP * 1.5)
+			w.player.camera.look_at(from + Vector3(0.3, 0.0, -0.6))
+			w.player._weapon_ready_at = 0.0
+			check(not w.player._break_once() and w.player._weapon_ready_at > 0.0 and w.terrain_edits == ground_before, "Frapper, %s, %s: aiming at the ground, a strike in the air, nothing dug" % [mode, held if held != "" else "bare hands"])
+	w.player.left_mode = 0
+	w.inventory.put("bar", w.inventory.selected(), {})
+	w.apply_held()
+	w.set_game_mode(Inventory.SURVIVAL)
+
 	# Piranhas : toujours dans l'eau ; le joueur qui nage dans leur lac est mordu ; battu : le filet flotte.
 	var shoal = family_of("piranha")
 	jump_to(shoal.home + Vector2(40.0, 0.0))

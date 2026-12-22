@@ -1,8 +1,21 @@
-# OrbMeka™ — prototype 0.0.9.46
+# OrbMeka™ — prototype 0.0.9.47
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
 
 D'abord la série en cours, version par version ; puis le guide (« Lancer et choisir un monde »). Séries d'avant : [0.0.8](anciennes-versions/0.0.8.md) · [0.0.7](anciennes-versions/0.0.7.md) · [0.0.6](anciennes-versions/0.0.6.md) · [0.0.5](anciennes-versions/0.0.5.md) · [0.0.4](anciennes-versions/0.0.4.md) · [0.0.3](anciennes-versions/0.0.3.md) · [0.0.2](anciennes-versions/0.0.2.md). En deux lignes par version : [HISTORIQUE.txt](HISTORIQUE.txt).
+
+## 0.0.9.47 — Frapper les rats partout
+Publiée. #398 (impossible de frapper des rats démons, en Survie comme en Créatif) et le mode « Frapper » (B + T).
+- **Cause** (retrouvée dans le monde de l'utilisateur) : un animal n'était visé que si **sa famille** habitait à moins de 30 m
+  environ. Les rats nous suivent bien plus loin (là, à 50 m de chez eux) : le clic creusait au lieu de frapper. Maintenant,
+  seule compte la distance de l'animal lui-même.
+- Une famille en chasse reste simulée de près tant qu'elle poursuit le joueur (avant : elle pouvait se figer très loin de chez elle).
+- **Mode « Frapper »** : 5e case du clic gauche dans B + T, avec son image. À mains nues ou avec ce qu'on tient : seulement des
+  coups sur les animaux ; rien ne se creuse, ne se casse, ne se coupe ni ne s'arrache. En Survie et en Créatif.
+- Tous les mondes en profitent.
+- Tests réussis : hostiles (12 nouveaux points), menu des actions, combat, armes, contour de visée, animaux, version.
+- À tester : B + T → Frapper (l'image, les cinq cases) ; attirer des rats loin de chez eux et les frapper, à mains nues et au
+  gourdin ; en « Frapper », cliquer sur le sol, un arbre, l'herbe : rien ne bouge.
 
 ## 0.0.9.46 — Rats démons plus faciles
 Publiée. #397 (trop rapides, trop sautillants, durs à viser : de premiers ennemis, faciles à battre).

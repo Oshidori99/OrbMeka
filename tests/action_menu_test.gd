@@ -51,7 +51,7 @@ func _run() -> void:
 	# assez large pour son texte, sans chevauchement.
 	var top: Array = menu.tiles(0)
 	var bottom: Array = menu.tiles(1)
-	check(top.size() == 4 and bottom.size() == 4, "four left-click modes (0.0.8.9 : Casser / Arracher), three right-click brushes and Manger (0.0.8.3)")
+	check(top.size() == 5 and bottom.size() == 4, "five left-click modes (0.0.8.9 : Casser / Arracher, 0.0.9.47 : Frapper), three right-click brushes and Manger (0.0.8.3)")
 	check((top[0][0] as Rect2).end.y < (bottom[0][0] as Rect2).position.y, "the left-click row is above the right-click row")
 	check((bottom[0][0] as Rect2).end.y <= menu.get_viewport_rect().size.y - world.inventory_ui.hud_height() and (top[0][0] as Rect2).position.y > 0.0, "both rows stay above the item bar")
 	var fits := true
@@ -73,10 +73,13 @@ func _run() -> void:
 	wheel(menu, true)
 	wheel(menu, true)
 	wheel(menu, true)
+	check(player.left_mode == player.STRIKE_MODE and world.notice == "Clic gauche : Frapper", "0.0.9.47: the last left-click mode: Frapper")
+	wheel(menu, true)
 	check(player.left_mode == 0, "the wheel loops back to Creuser / Casser")
 	wheel(menu, false)
 	wheel(menu, false)
-	check(player.left_mode == 2, "wheel up twice: Récupérer des matériaux (after Casser / Arracher, 0.0.8.9)")
+	wheel(menu, false)
+	check(player.left_mode == 2, "wheel up three times: Récupérer des matériaux (after Frapper and Casser / Arracher)")
 	# T : l'autre ligne.
 	key(menu, KEY_T)
 	check(menu.row == 1, "T switches to the right-click row")
@@ -112,7 +115,7 @@ func _run() -> void:
 	var hit: Dictionary = player.get_target()
 	check(not hit.is_empty() and hit.collider.is_in_group("ground"), "aiming at the ground")
 	player.brush_size = 0
-	for mode in [2, 1]:
+	for mode in [2, 1, player.STRIKE_MODE]:
 		player.left_mode = mode
 		var before: int = world.terrain.changes.size()
 		check(not world.break_target(hit) and world.terrain.changes.size() == before, "left click mode %d never digs" % mode)

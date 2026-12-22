@@ -12,7 +12,8 @@ signal chosen(row: int, index: int)
 
 const ROWS := [
 	# 0.0.8.9 (demande de l'utilisateur) : « Casser / Arracher » : arrache les mauvaises herbes, qui restent au sol.
-	["Creuser / Casser", "Casser / Récupérer des objets", "Récupérer des matériaux", "Casser / Arracher"],
+	# 0.0.9.47 (demande de l'utilisateur) : « Frapper » : seulement des coups sur les animaux, rien ne se casse.
+	["Creuser / Casser", "Casser / Récupérer des objets", "Récupérer des matériaux", "Casser / Arracher", "Frapper"],
 	["Poser", "Aplanir", "Lisser", "Manger"],
 ]
 const ROW_NAMES := ["Clic gauche", "Clic droit"]

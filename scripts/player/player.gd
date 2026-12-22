@@ -620,7 +620,10 @@ func _break_once() -> bool:
 	# 0.0.8.83 : une arme : un coup entier à la fois (clic maintenu : un autre dès que le bras est revenu), un souffle
 	# dans l'air ; rien n'est touché (pas encore de dégâts).
 	# 0.0.9.3 (#324) : Créatif, un portrait d'animal choisi : le clic gauche retire l'animal visé, et rien d'autre.
-	if is_instance_valid(world) and world.has_method("animal_brush_break") and world.animal_brush_break():
+	# 0.0.9.47 (demande de l'utilisateur) : en mode « Frapper » (5e case), le clic ne fait que frapper, quoi qu'on tienne et quoi
+	# qu'on vise : rien ne se creuse, ne se casse, ne se coupe ni ne s'arrache.
+	var striking := left_mode == STRIKE_MODE
+	if not striking and is_instance_valid(world) and world.has_method("animal_brush_break") and world.animal_brush_break():
 		return false
 	# 0.0.9.5 (combat) : un animal visé à portée : le coup est pour lui (à mains nues aussi), au moment de l'impact du
 	# geste ; il ne creuse ni ne casse rien d'autre.
@@ -628,7 +631,7 @@ func _break_once() -> bool:
 	# ni à mains nues ni avec une arme : le clic fait l'action du mode sur le sol visé (le rayon passe à travers l'animal).
 	var gentle := left_mode == GENTLE_MODE
 	var at_animal: bool = not gentle and is_instance_valid(world) and world.has_method("animal_in_reach") and world.animal_in_reach()
-	if (armed() and not gentle) or at_animal:
+	if (armed() and not gentle) or at_animal or striking:
 		var now := Time.get_ticks_msec() / 1000.0
 		if now < _weapon_ready_at:
 			return false
@@ -638,7 +641,7 @@ func _break_once() -> bool:
 		if is_instance_valid(hand_view):
 			hand_view.strike(clip, 0.0)
 		var impact := seconds * float(Animations.PREMIERE.get(clip, {}).get("impacts", [0.5])[0])
-		if armed() and is_instance_valid(world) and world.has_method("weapon_swing"):
+		if (armed() or striking) and is_instance_valid(world) and world.has_method("weapon_swing"):
 			world.weapon_swing(clip, impact)
 		if is_instance_valid(world) and world.has_method("strike_animal_later"):
 			world.strike_animal_later(impact)
@@ -649,6 +652,8 @@ func _break_once() -> bool:
 
 # 0.0.9.20 (#363) : le mode « Casser / Arracher » (action_menu.gd, 4e case du clic gauche).
 const GENTLE_MODE := 3
+# 0.0.9.47 : le mode « Frapper » (5e case).
+const STRIKE_MODE := 4
 const Animations = preload("res://scripts/player/character_animations.gd")
 # Un coup d'arme suivant part quand le précédent est presque fini (part de sa durée).
 const WEAPON_REPEAT := 0.92
@@ -776,7 +781,7 @@ func _physics_process(delta: float) -> void:
 	# 0.0.7.8 : clic gauche maintenu sur un arbre : l'abattre, puis le couper (anneau de chargement).
 	if is_instance_valid(world) and world.has_method("step_chop"):
 		# 0.0.8.63 : « Casser / Récupérer des objets » sur une plante à fibres ou une liane : on récolte, on ne coupe pas.
-		world.step_chop(delta, working_held and left_mode != 2 and not harvesting_by_click)
+		world.step_chop(delta, working_held and not left_mode in [2, STRIKE_MODE] and not harvesting_by_click)
 	# 0.0.7.27 (#217) : Survie : creuser en maintenant, durée selon la matière.
 	if is_instance_valid(world) and world.has_method("step_dig"):
 		world.step_dig(delta, working_held)

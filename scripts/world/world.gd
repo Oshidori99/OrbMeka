@@ -1016,8 +1016,8 @@ func break_target(hit: Dictionary) -> bool:
 	# devant le sol visé : on casse (step_chop), on ne creuse jamais.
 	if _ground_wood(hit) >= 0 or not aimed_wood(hit).is_empty():
 		return false
-	# 0.0.7.17 : « Récupérer des matériaux » ne casse rien (step_gather).
-	if player.left_mode == 2:
+	# 0.0.7.17 : « Récupérer des matériaux » ne casse rien (step_gather). 0.0.9.47 : « Frapper » non plus.
+	if player.left_mode in [2, player.STRIKE_MODE]:
 		return false
 	# 0.0.5.19 : un rocher se mine à la pioche (sinon un message).
 	# 0.0.6.3 : un caillou se casse à la pioche, en 1 à 3 coups selon sa taille.
@@ -1289,6 +1289,9 @@ func aim_box(hit: Dictionary) -> Dictionary:
 	if body.is_in_group("trees") or _ground_wood(hit) >= 0 or not aimed_wood(hit).is_empty():
 		return {}
 	var place := _aim_places()
+	# 0.0.9.47 : « Frapper » ne touche à rien : pas de contour.
+	if player.left_mode == player.STRIKE_MODE and not place:
+		return {}
 	if body.is_in_group("ground") or (place and (body.is_in_group("rocks") or body.is_in_group("pebbles") or body.is_in_group("blocks"))):
 		var cells: int = SIZE_CELLS[player.brush_size]
 		if place:
@@ -1384,7 +1387,7 @@ static func shape_box(body: Node) -> AABB:
 	return AABB()
 # 0.0.8.9 (demande de l'utilisateur) : « casser / arracher » (3) : arrache les mauvaises herbes, qui restent au sol ;
 # « casser / récupérer des objets » (1) arrache aussi l'herbe, et la ramasse.
-const LEFT_MODES := ["creuser / casser", "casser / récupérer des objets", "récupérer des matériaux", "casser / arracher"]
+const LEFT_MODES := ["creuser / casser", "casser / récupérer des objets", "récupérer des matériaux", "casser / arracher", "frapper"]
 var action_menu: Control
 
 static func action_hint(left_mode: int, brush: int) -> String:
