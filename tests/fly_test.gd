@@ -2,9 +2,9 @@ extends SceneTree
 # 0.0.4.5 : voler. Espace deux fois (touche Voler, modifiable) pour commencer ou arrêter ;
 # en vol, sans gravité, Sauter monte et Se baisser descend ; vitesses dans Attributs → Voler,
 # un peu plus rapides que courir ; ↑ ↓ comptent aussi. Contrôles : « Aucune » sans 2e touche.
-const Settings = preload("res://scripts/user_settings.gd")
-const Controls = preload("res://scripts/controls.gd")
-const KeyCombos = preload("res://scripts/key_combos.gd")
+const Settings = preload("res://scripts/menus/user_settings.gd")
+const Controls = preload("res://scripts/menus/controls.gd")
+const KeyCombos = preload("res://scripts/menus/key_combos.gd")
 const DELTA := 1.0 / 60.0
 var checks := 0
 var failures := 0
@@ -152,7 +152,7 @@ func _run() -> void:
 	var settings := Settings.new(fixture + ".app")
 	var app: Control = load("res://scenes/main.tscn").instantiate()
 	app.settings = settings
-	app.catalog = load("res://scripts/world_catalog.gd").new(fixture + ".worlds")
+	app.catalog = load("res://scripts/world/world_catalog.gd").new(fixture + ".worlds")
 	root.add_child(app)
 	await process_frame
 	check(app.control_buttons.fly.text == "Espace" and app.control_slot_texts("fly") == ["Espace", "Espace"] and app.control_labels.fly.text == "Voler", "Voler shown as Espace → Espace")

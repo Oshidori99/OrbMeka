@@ -1,6 +1,6 @@
 extends SceneTree
 # 0.0.7.23 : écran de chargement d'un monde (graine préparée par étapes, barre), puis le monde, le même qu'ouvert d'un coup.
-const Generation = preload("res://scripts/world_generation.gd")
+const Generation = preload("res://scripts/terrain/world_generation.gd")
 var checks := 0
 var failures := 0
 
@@ -18,8 +18,8 @@ func check(ok: bool, label: String) -> void:
 func _run() -> void:
 	var fixture := "res://.godot/loading-test-%d.json" % Time.get_ticks_usec()
 	var app: Control = load("res://scenes/main.tscn").instantiate()
-	app.settings = load("res://scripts/user_settings.gd").new(fixture)
-	app.catalog = load("res://scripts/world_catalog.gd").new(fixture + ".worlds")
+	app.settings = load("res://scripts/menus/user_settings.gd").new(fixture)
+	app.catalog = load("res://scripts/world/world_catalog.gd").new(fixture + ".worlds")
 	root.add_child(app)
 	await process_frame
 	var item: Dictionary = app.catalog.create_world("Chargement", "1864659616", "default", false, Generation.defaults())
@@ -62,11 +62,11 @@ func _run() -> void:
 	for index in range(1, values.size()):
 		growing = growing and values[index] >= values[index - 1]
 	check(growing and values.max() >= 100.0 and values.filter(func(value): return value > 0.0 and value < 100.0).size() >= 3, "the bar moves forward to 100 %")
-	var whole = load("res://scripts/smooth_terrain.gd").new()
+	var whole = load("res://scripts/terrain/smooth_terrain.gd").new()
 	whole.setup(int(item.seed), app.active_world.flat_spots(), Generation.defaults())
 	check(str(app.active_world.terrain.rivers()) == str(whole.rivers()) and app.active_world.terrain.height_at(37.5, -120.0) == whole.height_at(37.5, -120.0), "the same world as opened at once (rivers, heights)")
 	# 0.0.9.21 (#327) : familles d'animaux tirées pendant le chargement : les mêmes que tirées d'un coup avec la graine.
-	var Species = load("res://scripts/animal_species.gd")
+	var Species = load("res://scripts/animals/animal_species.gd")
 	var same_families: bool = app.active_world.animals != null and not app.active_world.animals.families.is_empty()
 	var compared := 0
 	for species: String in app.active_world.animal_versions:

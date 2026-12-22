@@ -1,5 +1,5 @@
 extends SceneTree
-const Catalog = preload("res://scripts/world_catalog.gd")
+const Catalog = preload("res://scripts/world/world_catalog.gd")
 const PATH := "res://.godot/world-management-test.json"
 var checks := 0
 var failures := 0
@@ -30,7 +30,7 @@ func _run() -> void:
 	var second: Dictionary = catalog.create_world("À supprimer")
 	var app: Control = load("res://scenes/main.tscn").instantiate()
 	# Réglages par défaut isolés : jamais ceux du joueur (user://settings.json).
-	app.settings = load("res://scripts/user_settings.gd").new("res://.godot/test-default-settings.json")
+	app.settings = load("res://scripts/menus/user_settings.gd").new("res://.godot/test-default-settings.json")
 	app.catalog = catalog
 	root.add_child(app)
 	current_scene = app
@@ -50,7 +50,7 @@ func _run() -> void:
 	check(catalog.find_world(first.id).seed == first.seed and catalog.find_world(first.id).id == first.id, "rename preserves identity and seed")
 	check(Catalog.new(PATH).find_world(first.id).name == "Mon monde renommé", "rename is written to disk")
 	# 0.0.6 : monde d'une ancienne génération : « ! » jaune et avertissement avant d'entrer.
-	var Generation = load("res://scripts/world_generation.gd")
+	var Generation = load("res://scripts/terrain/world_generation.gd")
 	var old_options: Dictionary = Generation.defaults()
 	old_options.version = Generation.VERSION - 1
 	var old: Dictionary = catalog.create_world("Ancien monde", "7", Catalog.MODE_DEFAULT, false, old_options)

@@ -1,8 +1,8 @@
 extends SceneTree
 # 0.0.7.7 : pentes raides plus lentes en montée ; petits obstacles enjambés en avançant (sans sauter), hauts : bloqués.
-const PlayerScript = preload("res://scripts/player.gd")
-const SmoothTerrain = preload("res://scripts/smooth_terrain.gd")
-const Inventory = preload("res://scripts/inventory.gd")
+const PlayerScript = preload("res://scripts/player/player.gd")
+const SmoothTerrain = preload("res://scripts/terrain/smooth_terrain.gd")
+const Inventory = preload("res://scripts/items/inventory.gd")
 const DELTA := 1.0 / 60.0
 var checks := 0
 var failures := 0

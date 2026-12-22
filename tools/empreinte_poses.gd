@@ -8,9 +8,9 @@ const Essais = preload("res://tools/essais.gd")
 # Sans fenêtre, deux usages (comme tools/empreinte_modeles.gd) :
 #   $env:SORTIE = "C:\…\avant.bin" ; Godot --headless --fixed-fps 60 --path . --script res://tools/empreinte_poses.gd   (une empreinte)
 #   $env:AVANT = "…\avant.bin" ; $env:APRES = "…\apres.bin" ; même commande                                  (les comparer)
-const Trees = preload("res://scripts/trees.gd")
-const TreeParts = preload("res://scripts/tree_parts.gd")
-const Inventory = preload("res://scripts/inventory.gd")
+const Trees = preload("res://scripts/nature/trees.gd")
+const TreeParts = preload("res://scripts/nature/tree_parts.gd")
+const Inventory = preload("res://scripts/items/inventory.gd")
 
 var found := {}
 var rng := RandomNumberGenerator.new()

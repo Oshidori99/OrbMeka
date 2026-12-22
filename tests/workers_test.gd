@@ -5,12 +5,12 @@ extends SceneTree
 # colonne changée par le joueur est faite ici ; fils arrêtés quand le monde se ferme.
 # 0.0.8.95 (optimisation F1) : les zones de grotte aussi (mêmes surfaces qu'ici, anciennes générations comprises ; dans le
 # monde, elles viennent des fils, sauf celles d'une colonne changée par le joueur).
-const Settings = preload("res://scripts/user_settings.gd")
-const Catalog = preload("res://scripts/world_catalog.gd")
-const Generation = preload("res://scripts/world_generation.gd")
-const SmoothTerrain = preload("res://scripts/smooth_terrain.gd")
-const FarTerrain = preload("res://scripts/far_terrain.gd")
-const TerrainWorkers = preload("res://scripts/terrain_workers.gd")
+const Settings = preload("res://scripts/menus/user_settings.gd")
+const Catalog = preload("res://scripts/world/world_catalog.gd")
+const Generation = preload("res://scripts/terrain/world_generation.gd")
+const SmoothTerrain = preload("res://scripts/terrain/smooth_terrain.gd")
+const FarTerrain = preload("res://scripts/terrain/far_terrain.gd")
+const TerrainWorkers = preload("res://scripts/terrain/terrain_workers.gd")
 const WorldScript = preload("res://scripts/world/world.gd")
 var checks := 0
 var failures := 0

@@ -2,8 +2,8 @@ extends SceneTree
 # 0.0.3.26 : corps du personnage visible en première personne (surtout en regardant en bas).
 # La caméra garde la hauteur des yeux réglée pour tous ; la tête d'un humain est cachée à l'œil,
 # mais son ombre reste entière ; animaux et Brioche entiers sous la caméra.
-const Settings = preload("res://scripts/user_settings.gd")
-const CharacterPreview = preload("res://scripts/character_preview.gd")
+const Settings = preload("res://scripts/menus/user_settings.gd")
+const CharacterPreview = preload("res://scripts/player/character_preview.gd")
 var checks := 0
 var failures := 0
 

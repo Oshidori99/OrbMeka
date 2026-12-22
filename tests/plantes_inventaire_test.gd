@@ -1,12 +1,12 @@
 extends SceneTree
 # 0.0.8.15 (#239, #238, demandes de l'utilisateur) : plantes entières et gazon dans l'inventaire (arracher, planter,
 # repousse, motte de gazon, enregistrés) ; onglet Plantes du Créatif ; molette : prendre l'objet visé en main.
-const Settings = preload("res://scripts/user_settings.gd")
-const Catalog = preload("res://scripts/world_catalog.gd")
-const Inventory = preload("res://scripts/inventory.gd")
-const Fibers = preload("res://scripts/fibers.gd")
-const ItemIcons = preload("res://scripts/item_icons.gd")
-const Controls = preload("res://scripts/controls.gd")
+const Settings = preload("res://scripts/menus/user_settings.gd")
+const Catalog = preload("res://scripts/world/world_catalog.gd")
+const Inventory = preload("res://scripts/items/inventory.gd")
+const Fibers = preload("res://scripts/items/fibers.gd")
+const ItemIcons = preload("res://scripts/items/item_icons.gd")
+const Controls = preload("res://scripts/menus/controls.gd")
 var checks := 0
 var failures := 0
 

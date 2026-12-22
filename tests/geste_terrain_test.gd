@@ -7,9 +7,9 @@ extends SceneTree
 # - chaque dalle d'herbe a autant de carrés d'herbe que si on la refaisait (l'herbe n'est plus refaite que si une
 #   colonne passe de « jamais changée » à « changée », ou l'inverse) ;
 # - en Survie, les zones et l'herbe ne sont refaites qu'une fois par geste, et rien ne reste en attente.
-const SmoothTerrain = preload("res://scripts/smooth_terrain.gd")
-const TerrainMaterials = preload("res://scripts/terrain_materials.gd")
-const Inventory = preload("res://scripts/inventory.gd")
+const SmoothTerrain = preload("res://scripts/terrain/smooth_terrain.gd")
+const TerrainMaterials = preload("res://scripts/terrain/terrain_materials.gd")
+const Inventory = preload("res://scripts/items/inventory.gd")
 var checks := 0
 var failures := 0
 var rng := RandomNumberGenerator.new()

@@ -5,7 +5,7 @@ const Essais = preload("res://tools/essais.gd")
 # marcher, courir, se baisser, enjamber, tenir un outil, frapper, prendre dans le sac, tailler (O + F).
 # Fenêtre hors écran, petite, sans clavier ni souris (jamais capturée) :
 #   & '<Godot console>' --path . --position 20000,20000 --resolution 480x270 --script res://tools/capture_animations.gd -- <dossier> [personnage]
-const Inventory = preload("res://scripts/inventory.gd")
+const Inventory = preload("res://scripts/items/inventory.gd")
 
 var w: Node3D
 

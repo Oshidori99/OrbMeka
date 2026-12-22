@@ -4,14 +4,14 @@ extends SceneTree
 # Parties : cailloux, pioche, arbres, branches, tailles, terrain. Lignes « MESURE … ».
 # Le sol est mesuré ici par des rayons sur les collisions (terrain et rochers), sans passer par les fonctions de pose
 # du jeu : la mesure ne partage pas leurs erreurs.
-const Store = preload("res://scripts/world_store.gd")
-const SmoothTerrain = preload("res://scripts/smooth_terrain.gd")
+const Store = preload("res://scripts/world/world_store.gd")
+const SmoothTerrain = preload("res://scripts/terrain/smooth_terrain.gd")
 const WorldScene = preload("res://scenes/world.tscn")
-const Inventory = preload("res://scripts/inventory.gd")
-const Rocks = preload("res://scripts/rocks.gd")
-const Trees = preload("res://scripts/trees.gd")
-const TreeParts = preload("res://scripts/tree_parts.gd")
-const GroundItems = preload("res://scripts/ground_items.gd")
+const Inventory = preload("res://scripts/items/inventory.gd")
+const Rocks = preload("res://scripts/nature/rocks.gd")
+const Trees = preload("res://scripts/nature/trees.gd")
+const TreeParts = preload("res://scripts/nature/tree_parts.gd")
+const GroundItems = preload("res://scripts/items/ground_items.gd")
 const FOLDER := "res://.godot/mesure-physique-monde"
 const KIND_NAMES := ["pommier", "noisetier", "pin", "tilleul"]
 var w: Node3D
@@ -117,7 +117,7 @@ func _run() -> void:
 	Store.delete_folder(FOLDER)
 	w = WorldScene.instantiate()
 	w.terrain_seed = seed_value
-	w.generation_options = load("res://scripts/world_generation.gd").defaults()
+	w.generation_options = load("res://scripts/terrain/world_generation.gd").defaults()
 	w.save_folder = FOLDER
 	w.load_distance = 4
 	w.game_mode = Inventory.CREATIVE
@@ -1210,7 +1210,7 @@ func part_hazel() -> void:
 		var item: Dictionary = w.ground.entries[index].item
 		var key := str(item.get("objet", "?"))
 		counts[key] = int(counts.get(key, 0)) + 1
-		if load("res://scripts/crafting_rules.gd").good_handle(item):
+		if load("res://scripts/items/crafting_rules.gd").good_handle(item):
 			handles += 1
 	out("noisetiers (tailles 3 et 5), tiges coupées, recoupées et défaites : objets au sol %s ; bons manches possibles : %d" % [str(counts), handles])
 

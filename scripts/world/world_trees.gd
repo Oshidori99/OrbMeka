@@ -297,7 +297,7 @@ static func shoot_item(shoot: Dictionary) -> Dictionary:
 			size = index + 1
 			break
 	return {"objet": "branche", "taille": size, "epaisseur": snappedf(thickness, 0.1), "fin": snappedf(thickness * 0.55, 0.1), "longueur": length, "essence": Trees.HAZEL, "age": 2, "souplesse": 4, "poids": maxf(snappedf(PI * radius * radius * length * 750000.0 * 0.9, 1.0), 1.0), "forme": 1 + absi(hash(shoot.id)) % 7, "rejet": 1}
-const MeshArrays = preload("res://scripts/mesh_arrays.gd")
+const MeshArrays = preload("res://scripts/terrain/mesh_arrays.gd")
 const ROOT_CUT_HEIGHT := 0.5
 const MIN_CUT_GAP := 0.05
 var chop_aim: Dictionary = {}
@@ -2541,9 +2541,9 @@ func _pick_lying_wood(hit: Dictionary) -> bool:
 	_grab_gesture(value, hit.position)
 	return true
 const TREE_KNOCK := 0.6
-const AnimalSpecies = preload("res://scripts/animal_species.gd")
+const AnimalSpecies = preload("res://scripts/animals/animal_species.gd")
 # 0.0.9.6 (#326) : les viandes (laissées par les hostiles, cuites au feu).
-const Meat = preload("res://scripts/meat.gd")
+const Meat = preload("res://scripts/items/meat.gd")
 
 # 0.0.9.7 (#249) : les arbres debout autour de « at » (pour les oiseaux et la chouette) : pied (« at »), rayon du tronc,
 # hauteur où partent les branches, rayon de la couronne. Une requête physique (les arbres proches ont leur corps).

@@ -1,7 +1,7 @@
 extends SceneTree
 # 0.0.3.6 : un fichier par menu de Paramètres et champ de vision (FOV).
 # 0.0.3.10 : taille des zones et boutons (marges, espaces), sans le texte ni la largeur des menus.
-const Settings = preload("res://scripts/user_settings.gd")
+const Settings = preload("res://scripts/menus/user_settings.gd")
 var checks := 0
 var failures := 0
 
@@ -91,7 +91,7 @@ func _run() -> void:
 	# Échelle des menus et FOV dans le jeu.
 	var app: Control = load("res://scenes/main.tscn").instantiate()
 	app.settings = Settings.new(fixture + ".app.json")
-	app.catalog = load("res://scripts/world_catalog.gd").new(fixture + ".worlds")
+	app.catalog = load("res://scripts/world/world_catalog.gd").new(fixture + ".worlds")
 	var item: Dictionary = app.catalog.create_world("Vue", "8")
 	root.add_child(app)
 	current_scene = app

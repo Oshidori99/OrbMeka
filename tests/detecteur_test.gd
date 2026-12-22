@@ -1,13 +1,13 @@
 extends SceneTree
 # 0.0.9.9 (#335) : le détecteur d'objets (O + D) : coche verte ou croix rouge (avec sa raison) selon la dernière
 # fabrication choisie (O + F), infos complètes d'un bois visé, « Bon pour » des détails, touche, carnet, sauvegarde.
-const Generation = preload("res://scripts/world_generation.gd")
-const SmoothTerrain = preload("res://scripts/smooth_terrain.gd")
-const Inventory = preload("res://scripts/inventory.gd")
-const Detector = preload("res://scripts/object_detector.gd")
-const CraftingUI = preload("res://scripts/crafting_ui.gd")
-const Controls = preload("res://scripts/controls.gd")
-const Carnet = preload("res://scripts/carnet.gd")
+const Generation = preload("res://scripts/terrain/world_generation.gd")
+const SmoothTerrain = preload("res://scripts/terrain/smooth_terrain.gd")
+const Inventory = preload("res://scripts/items/inventory.gd")
+const Detector = preload("res://scripts/items/object_detector.gd")
+const CraftingUI = preload("res://scripts/items/crafting_ui.gd")
+const Controls = preload("res://scripts/menus/controls.gd")
+const Carnet = preload("res://scripts/items/carnet.gd")
 var checks := 0
 var failures := 0
 
@@ -111,7 +111,7 @@ func _run() -> void:
 			break
 	check(standing != null, "a standing tree near the player")
 	if standing != null:
-		var Parts = load("res://scripts/tree_parts.gd")
+		var Parts = load("res://scripts/nature/tree_parts.gd")
 		var pieces: Array = Parts.skeleton(int(standing.get_meta("kind")), int(standing.get_meta("size", 3)), int(standing.get_meta("form", 0))).pieces
 		var number := pieces.size() - 1
 		var branch: Dictionary = world._aimed_wood_value({"tree": standing, "piece": number, "t": 0.0})

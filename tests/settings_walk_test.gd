@@ -1,9 +1,9 @@
 extends SceneTree
 # 0.0.2.14 : historique lu depuis docs/, menu latéral de Paramètres,
 # réinitialisations par catégorie et totale, catégorie Marche utilisée par le joueur.
-const Settings = preload("res://scripts/user_settings.gd")
-const App = preload("res://scripts/app.gd")
-const Player = preload("res://scripts/player.gd")
+const Settings = preload("res://scripts/menus/user_settings.gd")
+const App = preload("res://scripts/menus/app.gd")
+const Player = preload("res://scripts/player/player.gd")
 const HistoryExporter = preload("res://addons/history_export/history_exporter.gd")
 const WALK_KEYS := ["walk_forward", "walk_side", "walk_back"]
 var checks := 0
@@ -52,7 +52,7 @@ func _run() -> void:
 	var settings := Settings.new(fixture)
 	var app: Control = load("res://scenes/main.tscn").instantiate()
 	app.settings = settings
-	app.catalog = load("res://scripts/world_catalog.gd").new(fixture + ".worlds")
+	app.catalog = load("res://scripts/world/world_catalog.gd").new(fixture + ".worlds")
 	var item: Dictionary = app.catalog.create_world("Marche", "77", "developer")
 	root.add_child(app)
 	current_scene = app

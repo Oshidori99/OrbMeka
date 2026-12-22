@@ -3,15 +3,15 @@ extends SceneTree
 # gauche maintenu 3 s : 1 ficelle de 33 cm de ce type. Tailler : un caillou percuteur, un silex ou un calcaire de taille 3,
 # 4 ou 5 ; 5, 6 ou 8 coups ; tête de hache ou de pioche (pierre et taille gardées) et un éclat tranchant ; le percuteur
 # reste. Fendre, Assembler, Ficeler : grisées (« bientôt »). Créatif : aussi, avec le catalogue.
-const Settings = preload("res://scripts/user_settings.gd")
-const Catalog = preload("res://scripts/world_catalog.gd")
-const Inventory = preload("res://scripts/inventory.gd")
-const Rules = preload("res://scripts/crafting_rules.gd")
-const Controls = preload("res://scripts/controls.gd")
-const StoneHeads = preload("res://scripts/stone_heads.gd")
-const ItemIcons = preload("res://scripts/item_icons.gd")
-const ToolModels = preload("res://scripts/tool_models.gd")
-const Fibers = preload("res://scripts/fibers.gd")
+const Settings = preload("res://scripts/menus/user_settings.gd")
+const Catalog = preload("res://scripts/world/world_catalog.gd")
+const Inventory = preload("res://scripts/items/inventory.gd")
+const Rules = preload("res://scripts/items/crafting_rules.gd")
+const Controls = preload("res://scripts/menus/controls.gd")
+const StoneHeads = preload("res://scripts/items/stone_heads.gd")
+const ItemIcons = preload("res://scripts/items/item_icons.gd")
+const ToolModels = preload("res://scripts/items/tool_models.gd")
+const Fibers = preload("res://scripts/items/fibers.gd")
 var checks := 0
 var failures := 0
 

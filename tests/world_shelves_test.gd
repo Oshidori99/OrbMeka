@@ -1,9 +1,9 @@
 extends SceneTree
 # 0.0.6 : listes de mondes sécurisées, sous-dossiers, anciens mondes cachés ou rangés automatiquement.
-const Catalog = preload("res://scripts/world_catalog.gd")
-const Shelves = preload("res://scripts/world_shelves.gd")
-const Store = preload("res://scripts/world_store.gd")
-const Generation = preload("res://scripts/world_generation.gd")
+const Catalog = preload("res://scripts/world/world_catalog.gd")
+const Shelves = preload("res://scripts/world/world_shelves.gd")
+const Store = preload("res://scripts/world/world_store.gd")
+const Generation = preload("res://scripts/terrain/world_generation.gd")
 const PATH := "res://.godot/world-shelves-test.json"
 var failures := 0
 var checks := 0
@@ -54,7 +54,7 @@ func _run() -> void:
 	check(reread.folder_of(fresh.id) == "Essais" and old.id in reread.exceptions and reread.list_of(precious.id) == "secure", "folders, places and exceptions are saved")
 	# Menus.
 	var app: Control = load("res://scenes/main.tscn").instantiate()
-	app.settings = load("res://scripts/user_settings.gd").new("res://.godot/world-shelves-settings.json")
+	app.settings = load("res://scripts/menus/user_settings.gd").new("res://.godot/world-shelves-settings.json")
 	# 0.0.8.45 : « Dossiers sécurisés » est activé par défaut ; ici, d'abord sans.
 	app.settings.values.world_shelves = "off"
 	app.catalog = Catalog.new(PATH)

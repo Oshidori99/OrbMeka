@@ -143,7 +143,7 @@ func close_inventory(recapture: bool = true) -> void:
 	_show_aim(true)
 	if recapture and DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-const CarnetUI = preload("res://scripts/carnet_ui.gd")
+const CarnetUI = preload("res://scripts/items/carnet_ui.gd")
 const NOTEBOOK_HINT := "Pour ouvrir le Carnet de route (commandes et premiers outils), appuyez sur O + C (aussi dans le menu Échap)."
 const NOTEBOOK_WALK := 4.0
 var notebook_ui: CanvasLayer
@@ -221,7 +221,7 @@ func _step_notebook() -> void:
 			notebook_mark("deplacer")
 
 # --- 0.0.8.5 (#211, demandes de l'utilisateur) : fabrication à la main (O + F, crafting_ui.gd), créée à la première ouverture ---
-const CraftingUI = preload("res://scripts/crafting_ui.gd")
+const CraftingUI = preload("res://scripts/items/crafting_ui.gd")
 var crafting_ui: CanvasLayer
 
 func toggle_crafting() -> void:

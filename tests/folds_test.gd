@@ -2,8 +2,8 @@ extends SceneTree
 # 0.0.4.14 : dans Paramètres, chaque titre (catégories, parties de Contrôles, modes) se réduit et se
 # développe d'un clic ; en haut : Tout réduire, Tout développer, et ce qu'on voit à l'ouverture
 # (comme la dernière fois, tout développé, tout réduit). Enregistré dans menus.json.
-const Settings = preload("res://scripts/user_settings.gd")
-const Controls = preload("res://scripts/controls.gd")
+const Settings = preload("res://scripts/menus/user_settings.gd")
+const Controls = preload("res://scripts/menus/controls.gd")
 var checks := 0
 var failures := 0
 
@@ -27,7 +27,7 @@ func click(label: Control) -> void:
 func open_app(fixture: String) -> Control:
 	var app: Control = load("res://scenes/main.tscn").instantiate()
 	app.settings = Settings.new(fixture)
-	app.catalog = load("res://scripts/world_catalog.gd").new(fixture + ".worlds")
+	app.catalog = load("res://scripts/world/world_catalog.gd").new(fixture + ".worlds")
 	root.add_child(app)
 	current_scene = app
 	return app

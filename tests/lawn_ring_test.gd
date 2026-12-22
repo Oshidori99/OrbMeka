@@ -2,7 +2,7 @@ extends SceneTree
 # 0.0.7.28 : l'herbe et les plantes viennent sur toutes les colonnes construites en se déplaçant ou après l'ouverture
 # (en 0.0.7.25 à 0.0.7.27, la file des détails était vidée par _show_column_objects : herbe seulement sur les 9 colonnes
 # du milieu ; signalé par l'utilisateur).
-const Settings = preload("res://scripts/user_settings.gd")
+const Settings = preload("res://scripts/menus/user_settings.gd")
 var checks := 0
 var failures := 0
 
@@ -25,7 +25,7 @@ func _run() -> void:
 	var settings := Settings.new(fixture)
 	var app: Control = load("res://scenes/main.tscn").instantiate()
 	app.settings = settings
-	app.catalog = load("res://scripts/world_catalog.gd").new(fixture + ".worlds")
+	app.catalog = load("res://scripts/world/world_catalog.gd").new(fixture + ".worlds")
 	root.add_child(app)
 	current_scene = app
 	await process_frame

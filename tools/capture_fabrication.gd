@@ -4,8 +4,8 @@ const Essais = preload("res://tools/essais.gd")
 # 0.0.8.75 : les gestes de la fabrication (O + F), en planches d'images : les deux mains de la scène, action par action,
 # à huit moments du geste. Fenêtre hors écran, petite, sans clavier ni souris (jamais capturée) :
 #   & '<Godot console>' --path . --position 20000,20000 --resolution 480x270 --script res://tools/capture_fabrication.gd -- <dossier> [action]
-const Inventory = preload("res://scripts/inventory.gd")
-const Rules = preload("res://scripts/crafting_rules.gd")
+const Inventory = preload("res://scripts/items/inventory.gd")
+const Rules = preload("res://scripts/items/crafting_rules.gd")
 const SIZE := Vector2i(440, 380)
 # Clic maintenu : huit instants (secondes) ; les autres : un clic, puis une image toutes les CLICK_FRAMES images.
 const HOLD_TIMES := [0.0, 0.12, 0.24, 0.36, 0.48, 0.6, 0.72, 0.84]

@@ -1,12 +1,12 @@
 extends SceneTree
 # 0.0.5.8 : terrain lisse (étape 3, #120) : sous-cellules de 50 cm, sol plat lisse par zone, gestes
 # creuser / ajouter, herbe retirée là où on sculpte, sauvegarde des seuls points changés.
-const Store = preload("res://scripts/world_store.gd")
-const Zones = preload("res://scripts/world_zones.gd")
-const SmoothTerrain = preload("res://scripts/smooth_terrain.gd")
-const Inventory = preload("res://scripts/inventory.gd")
+const Store = preload("res://scripts/world/world_store.gd")
+const Zones = preload("res://scripts/terrain/world_zones.gd")
+const SmoothTerrain = preload("res://scripts/terrain/smooth_terrain.gd")
+const Inventory = preload("res://scripts/items/inventory.gd")
 const WorldScene = preload("res://scenes/world.tscn")
-const FarTerrain = preload("res://scripts/far_terrain.gd")
+const FarTerrain = preload("res://scripts/terrain/far_terrain.gd")
 const FOLDER := "res://.godot/terrain-lisse-test-monde"
 var checks := 0
 var failures := 0
@@ -86,7 +86,7 @@ func _run() -> void:
 	check(SmoothTerrain.LOW_POINT * SmoothTerrain.STEP == -3.5 and SmoothTerrain.STONE_TOP * SmoothTerrain.STEP == -4.0 and SmoothTerrain.MOTHER_ROCK_TOP * SmoothTerrain.STEP == -8.0, "layers: 4 m of dirt, then 4 m of stone, then Roche-mère")
 	# 0.0.5.26 (version 9) : 5 m de terre, 10 m de pierre, 10 m de pierre sombre, puis seulement la Roche-mère.
 	var deep_land := SmoothTerrain.new()
-	var options_18: Dictionary = load("res://scripts/world_generation.gd").defaults()
+	var options_18: Dictionary = load("res://scripts/terrain/world_generation.gd").defaults()
 	options_18.version = 18
 	# 0.0.6.14 : réglages des montagnes d'avant la version 25.
 	if options_18.has("mountains"): options_18.mountains = 850
@@ -98,7 +98,7 @@ func _run() -> void:
 	deep_land.setup(7, [], options_18)
 	# 0.0.6.5 (version 19) : 5 m de terre, 20 m de pierre, 20 m de pierre sombre, Roche-mère à 45 m.
 	var deeper := SmoothTerrain.new()
-	deeper.setup(7, [], load("res://scripts/world_generation.gd").defaults())
+	deeper.setup(7, [], load("res://scripts/terrain/world_generation.gd").defaults())
 	var light := [SmoothTerrain.STONE, SmoothTerrain.LIMESTONE, SmoothTerrain.COAL, SmoothTerrain.FLINT]
 	var dark := [SmoothTerrain.DARK_STONE, SmoothTerrain.COAL]
 	check(deeper.stone_top == -10 and deeper.deep_top == -50 and deeper.mother_rock_top == -90 and deeper.natural_kind(Vector3i(0, -10, 0)) in light and deeper.natural_kind(Vector3i(0, -49, 0)) in light and deeper.natural_kind(Vector3i(0, -50, 0)) in dark and deeper.natural_kind(Vector3i(0, -89, 0)) in dark and deeper.natural_kind(Vector3i(0, -90, 0)) == SmoothTerrain.MOTHER_ROCK, "version 19: 5 m of dirt, 20 m of stone, 20 m of dark stone, Roche-mère at 45 m")
@@ -213,7 +213,7 @@ func _run() -> void:
 		mother_rock_seen = mother_rock_seen or (color.r < 0.5 and color.g < 0.5)
 	check(mother_rock_seen and to_mother_rock.natural_kind(Vector3i(0, SmoothTerrain.MOTHER_ROCK_TOP, 0)) == SmoothTerrain.MOTHER_ROCK, "Roche-mère painted black-red at the bottom of a shaft")
 	# 0.0.5.18 : rochers, 7 tailles × 7 formes ; monde d'essai TestTailleRocher.
-	var Rocks = load("res://scripts/rocks.gd")
+	var Rocks = load("res://scripts/nature/rocks.gd")
 	var grid: Dictionary = Rocks.size_shape_grid()
 	check(grid.rochers.size() == 49 and Rocks.SIZES.size() == 7 and Rocks.SHAPES.size() == 7 and Rocks.SIZE_NAMES[0] == "minuscule" and Rocks.SIZE_NAMES[6] == "énorme", "7 sizes (minuscule to énorme) × 7 shapes")
 	var growing := true
@@ -428,7 +428,7 @@ func _run() -> void:
 	check(hilly.player_coordinates().y == 0 and not hilly.terrain_queue.is_empty(), "spawn on flat ground at Y 0; far hills built a few at a time")
 	hilly.finish_terrain()
 	var grass_up := false
-	var TerrainMaterials = load("res://scripts/terrain_materials.gd")
+	var TerrainMaterials = load("res://scripts/terrain/terrain_materials.gd")
 	for tile_x in range(-8, 8):
 		for tile_z in range(-8, 8, 4):
 			for patch_at in TerrainMaterials.lawn_points(Vector2i(tile_x, tile_z), {}, 4321, Vector2.ZERO, 0.0, Callable(), hilly.terrain.height_at):
@@ -436,7 +436,7 @@ func _run() -> void:
 	check(hilly.terrain_queue.is_empty() and grass_up, "grass grows on the hills")
 	close(hilly)
 	# 0.0.5.14 : B + molette haut = geste plus grand.
-	var Controls = load("res://scripts/controls.gd")
+	var Controls = load("res://scripts/menus/controls.gd")
 	check(Controls.ACTIONS.size_up.default.second.mouse == MOUSE_BUTTON_WHEEL_UP and Controls.ACTIONS.size_down.default.second.mouse == MOUSE_BUTTON_WHEEL_DOWN, "B + wheel up makes the gesture bigger")
 	# 0.0.5.17 : distance d'affichage comptée à l'horizontale (8 zones par défaut).
 	var viewer: Node3D = WorldScene.instantiate()
@@ -459,7 +459,7 @@ func _run() -> void:
 	Store.delete_folder(FOLDER)
 	var rock_world: Node3D = WorldScene.instantiate()
 	rock_world.terrain_seed = 70621
-	rock_world.generation_options = load("res://scripts/world_generation.gd").defaults()
+	rock_world.generation_options = load("res://scripts/terrain/world_generation.gd").defaults()
 	rock_world.save_folder = FOLDER
 	rock_world.load_distance = 6
 	root.add_child(rock_world)
@@ -554,7 +554,7 @@ func _run() -> void:
 	close(rock_world)
 	var rock_world_again: Node3D = WorldScene.instantiate()
 	rock_world_again.terrain_seed = 70621
-	rock_world_again.generation_options = load("res://scripts/world_generation.gd").defaults()
+	rock_world_again.generation_options = load("res://scripts/terrain/world_generation.gd").defaults()
 	rock_world_again.save_folder = FOLDER
 	rock_world_again.load_distance = 6
 	root.add_child(rock_world_again)
@@ -572,7 +572,7 @@ func _run() -> void:
 	close(rock_world_again)
 	Store.delete_folder(FOLDER)
 	var older_terrain := SmoothTerrain.new()
-	var v3_options: Dictionary = load("res://scripts/world_generation.gd").defaults()
+	var v3_options: Dictionary = load("res://scripts/terrain/world_generation.gd").defaults()
 	v3_options.erase("rocks")
 	v3_options.erase("lakes")
 	v3_options.version = 3
@@ -591,7 +591,7 @@ func _run() -> void:
 	# 0.0.5.20 : lacs de 1 zone et de 1 × 2 zones, boue au bord et au fond, argile dessous et en poches.
 	var wet_land := SmoothTerrain.new()
 	# 0.0.6.14 : ce monde d'essai garde les montagnes d'avant la version 25 (mêmes lacs et sommets).
-	var wet_options: Dictionary = load("res://scripts/world_generation.gd").defaults()
+	var wet_options: Dictionary = load("res://scripts/terrain/world_generation.gd").defaults()
 	wet_options.version = 24
 	wet_options.mountains = 850
 	wet_options.mountain_chains = 1400
@@ -652,7 +652,7 @@ func _run() -> void:
 	check(dried.fall_target(Vector3i(0, 3, 0)) == Vector3i(0, 2, 0) or dried.fall_target(Vector3i(0, 3, 0)) != Vector3i(0, 3, 0), "mud slides like sand")
 	# 0.0.5.22 (#128) : niveaux de détail : relief simplifié au-delà de la distance d'affichage, jusqu'à la distance lointaine.
 	var far_world: Node3D = WorldScene.instantiate()
-	far_world.generation_options = load("res://scripts/world_generation.gd").defaults()
+	far_world.generation_options = load("res://scripts/terrain/world_generation.gd").defaults()
 	far_world.load_distance = 3
 	far_world.far_distance = 16
 	root.add_child(far_world)
@@ -705,7 +705,7 @@ func _run() -> void:
 		if not dune.is_empty():
 			break
 		dune_land = SmoothTerrain.new()
-		dune_land.setup(dune_seed, [], load("res://scripts/world_generation.gd").defaults())
+		dune_land.setup(dune_seed, [], load("res://scripts/terrain/world_generation.gd").defaults())
 		for found in dune_land._all_mountains():
 			if found.get("sand", false):
 				dune = found
@@ -734,7 +734,7 @@ func _run() -> void:
 	check(slope_lakes > 0 and slope_ok and flat_shelf, "mountain lakes: on a flat shelf, water never spilling down the slope")
 	# 0.0.5.37 (version 14) : grottes : du vide sous terre, des entrées, la Roche-mère jamais creusée.
 	var cave_land := SmoothTerrain.new()
-	cave_land.setup(70621, [[Vector2(0.5, 0.5), 9.0]], load("res://scripts/world_generation.gd").defaults())
+	cave_land.setup(70621, [[Vector2(0.5, 0.5), 9.0]], load("res://scripts/terrain/world_generation.gd").defaults())
 	cave_land.caves_in_zone(Vector3i.ZERO)
 	var a_node: Dictionary = {}
 	var reaches_floor := false
@@ -766,7 +766,7 @@ func _run() -> void:
 	check(cave_land.surface_zones(deep_area, deep_area).has(Vector3i(deep_area.x, floori(cave_land.ground_height(deep_column) / 8.0), deep_area.y)), "low zones of a crevasse are drawn")
 	# Plus de retour au départ dans une grotte : seulement sous le monde.
 	var deep_world: Node3D = WorldScene.instantiate()
-	deep_world.generation_options = load("res://scripts/world_generation.gd").defaults()
+	deep_world.generation_options = load("res://scripts/terrain/world_generation.gd").defaults()
 	root.add_child(deep_world)
 	deep_world.player.set_physics_process(false)
 	deep_world.player.global_position = Vector3(40, -20, 40)
@@ -822,7 +822,7 @@ func _run() -> void:
 	check(on_dirt < 0.05 and on_clay > 0.2 and on_mud > on_clay and on_mud < 8.0, "standing on a slope: mud slides a little, clay less, dirt not at all")
 	far_world.player.set_physics_process(true)
 	# 0.0.5.25 : relevé en plusieurs fois, identique à d'un coup ; gardé ; eau jamais au-dessus de la rive.
-	var far_terrain_script = load("res://scripts/far_terrain.gd")
+	var far_terrain_script = load("res://scripts/terrain/far_terrain.gd")
 	var cut_survey: Dictionary = far_terrain_script.new_survey(Vector2i(2, -3), 4.0)
 	var whole_survey: Dictionary = far_terrain_script.new_survey(Vector2i(2, -3), 4.0)
 	var steps := 0
@@ -859,7 +859,7 @@ func _run() -> void:
 	var gravel_found := false
 	for seed_value in [42, 70621, 1040304241]:
 		var cold := SmoothTerrain.new()
-		cold.setup(seed_value, [], load("res://scripts/world_generation.gd").defaults())
+		cold.setup(seed_value, [], load("res://scripts/terrain/world_generation.gd").defaults())
 		for found in cold._all_mountains():
 			if found.get("sand", false):
 				continue
@@ -881,7 +881,7 @@ func _run() -> void:
 	check(rocky_count > 10 and snowy_count > 0 and snowy_count < rocky_count * 0.45 and snow_ok, "snow on about 1 mountain in 4, on the upper slopes only (%d of %d)" % [snowy_count, rocky_count])
 	check(gravel_found, "gravel scree at the foot of mountains")
 	var older := SmoothTerrain.new()
-	var options_15: Dictionary = load("res://scripts/world_generation.gd").defaults()
+	var options_15: Dictionary = load("res://scripts/terrain/world_generation.gd").defaults()
 	options_15.version = 15
 	# 0.0.6.14 : réglages des montagnes d'avant la version 25.
 	if options_15.has("mountains"): options_15.mountains = 850
@@ -900,7 +900,7 @@ func _run() -> void:
 	var lakes_17 := 0
 	for seed_value in [42, 5, 1040304241]:
 		var tidy := SmoothTerrain.new()
-		tidy.setup(seed_value, [], load("res://scripts/world_generation.gd").defaults())
+		tidy.setup(seed_value, [], load("res://scripts/terrain/world_generation.gd").defaults())
 		tidy._mountain_lakes_of(Vector2i.ZERO)
 		for zone in tidy._mountain_lake_zones:
 			for lake in tidy._mountain_lake_zones[zone]:
@@ -919,7 +919,7 @@ func _run() -> void:
 	var river_samples := 0
 	for seed_value in [3463503054, 308661615]:
 		var flowing := SmoothTerrain.new()
-		flowing.setup(seed_value, [[Vector2(0.5, 0.5), 9.0]], load("res://scripts/world_generation.gd").defaults())
+		flowing.setup(seed_value, [[Vector2(0.5, 0.5), 9.0]], load("res://scripts/terrain/world_generation.gd").defaults())
 		for river in flowing.rivers():
 			river_count += 1
 			var start: Vector2 = river.points[0]
@@ -939,7 +939,7 @@ func _run() -> void:
 					river_floating += 1 if flowing.height_at(edge.x, edge.y) < river.beds[index] + SmoothTerrain.RIVER_WATER - 0.1 and flowing.lake_at(edge).is_empty() and flowing.river_level_at(edge) == -INF else 0
 	# 0.0.6.24 (version 32) : lacs en cuvette à pentes douces, plages de sable, cailloux dans l'eau peu profonde.
 	var bowl := SmoothTerrain.new()
-	bowl.setup(3463503054, [[Vector2(0.5, 0.5), 9.0]], load("res://scripts/world_generation.gd").defaults())
+	bowl.setup(3463503054, [[Vector2(0.5, 0.5), 9.0]], load("res://scripts/terrain/world_generation.gd").defaults())
 	var shore_samples := 0
 	var shore_steep := 0
 	var beaches := 0
@@ -977,7 +977,7 @@ func _run() -> void:
 	var below_lake := 0
 	for seed_value in [3463503054]:
 		var ending := SmoothTerrain.new()
-		ending.setup(seed_value, [[Vector2(0.5, 0.5), 9.0]], load("res://scripts/world_generation.gd").defaults())
+		ending.setup(seed_value, [[Vector2(0.5, 0.5), 9.0]], load("res://scripts/terrain/world_generation.gd").defaults())
 		for river in ending.rivers():
 			var end_lake: Dictionary = ending.lake_at(river.points[river.points.size() - 1] + (river.points[river.points.size() - 1] - river.points[river.points.size() - 2]).normalized() * 1.5)
 			if end_lake.is_empty() or end_lake.has("on_mountain"):
@@ -985,7 +985,7 @@ func _run() -> void:
 			for bed: float in river.beds:
 				below_lake += 1 if bed + SmoothTerrain.RIVER_WATER < ending.lake_level(end_lake) - 0.03 else 0
 	check(river_count >= 6 and from_lakes and below_lake == 0 and river_floating * 50 <= river_samples, "generation 31: %d rivers, all leaving a mountain lake at its level, never below the lake they reach; water past the bank at %d of %d points" % [river_count, river_floating, river_samples])
-	var options_16: Dictionary = load("res://scripts/world_generation.gd").defaults()
+	var options_16: Dictionary = load("res://scripts/terrain/world_generation.gd").defaults()
 	options_16.version = 16
 	# 0.0.6.14 : réglages des montagnes d'avant la version 25.
 	if options_16.has("mountains"): options_16.mountains = 850
@@ -1005,8 +1005,8 @@ func _run() -> void:
 	check(Rocks.PEBBLE_SIZES.size() == 7 and Rocks.PEBBLE_SIZES[6] <= Rocks.SIZES[0] and Rocks.PEBBLE_SIZES[0] < Rocks.PEBBLE_SIZES[6], "7 pebble sizes, the biggest no larger than the smallest rock")
 	var pebbles_a := SmoothTerrain.new()
 	var pebbles_b := SmoothTerrain.new()
-	pebbles_a.setup(42, [], load("res://scripts/world_generation.gd").defaults())
-	pebbles_b.setup(42, [], load("res://scripts/world_generation.gd").defaults())
+	pebbles_a.setup(42, [], load("res://scripts/terrain/world_generation.gd").defaults())
+	pebbles_b.setup(42, [], load("res://scripts/terrain/world_generation.gd").defaults())
 	var same_pebbles := true
 	var pebble_total := 0
 	var on_gravel := 0
@@ -1044,7 +1044,7 @@ func _run() -> void:
 	# Minerais sous terre, comptés sur des zones entières (comme si toute la zone était de la pierre claire ou sombre).
 	var ore_land := SmoothTerrain.new()
 	# 0.0.6.14 : montagnes d'avant la version 25, pour comparer au même relief que la version 17.
-	var ore_options: Dictionary = load("res://scripts/world_generation.gd").defaults()
+	var ore_options: Dictionary = load("res://scripts/terrain/world_generation.gd").defaults()
 	ore_options.version = 24
 	ore_options.mountains = 850
 	ore_options.mountain_chains = 1400
@@ -1094,7 +1094,7 @@ func _run() -> void:
 		for x in range(0, 48):
 			dark_kinds[ore_land.natural_kind(Vector3i(x, y, 5))] = true
 	check(deep_kinds.keys() == [SmoothTerrain.MOTHER_ROCK] and not dark_kinds.has(SmoothTerrain.LIMESTONE) and not dark_kinds.has(SmoothTerrain.FLINT) and dark_kinds.has(SmoothTerrain.COAL), "never limestone or flint in the dark stone, nothing in the bedrock")
-	var options_17: Dictionary = load("res://scripts/world_generation.gd").defaults()
+	var options_17: Dictionary = load("res://scripts/terrain/world_generation.gd").defaults()
 	options_17.version = 17
 	# 0.0.6.14 : réglages des montagnes d'avant la version 25.
 	if options_17.has("mountains"): options_17.mountains = 850
@@ -1140,7 +1140,7 @@ func _run() -> void:
 	var pebble_folder := FOLDER + "-cailloux"
 	Store.delete_folder(pebble_folder)
 	var pebble_world: Node3D = WorldScene.instantiate()
-	pebble_world.generation_options = load("res://scripts/world_generation.gd").defaults()
+	pebble_world.generation_options = load("res://scripts/terrain/world_generation.gd").defaults()
 	pebble_world.terrain_seed = 42
 	pebble_world.save_folder = pebble_folder
 	pebble_world.load_distance = 4
@@ -1199,7 +1199,7 @@ func _run() -> void:
 	check(pebble_world.save_now() and FileAccess.get_file_as_string(pebble_folder.path_join(Store.OBJECTS_FILE)).contains(small_id), "broken pebbles saved in objets.json")
 	close(pebble_world)
 	var pebble_again: Node3D = WorldScene.instantiate()
-	pebble_again.generation_options = load("res://scripts/world_generation.gd").defaults()
+	pebble_again.generation_options = load("res://scripts/terrain/world_generation.gd").defaults()
 	pebble_again.terrain_seed = 42
 	pebble_again.save_folder = pebble_folder
 	pebble_again.load_distance = 4
@@ -1215,7 +1215,7 @@ func _run() -> void:
 	# les berges, fond en gravier, jamais de rocher dedans ; même graine, mêmes rivières ; rien en version 19.
 	var river_land := SmoothTerrain.new()
 	# 0.0.6.14 : monde d'essai des rivières avec les montagnes d'avant la version 25.
-	var river_options: Dictionary = load("res://scripts/world_generation.gd").defaults()
+	var river_options: Dictionary = load("res://scripts/terrain/world_generation.gd").defaults()
 	river_options.version = 24
 	river_options.mountains = 850
 	river_options.mountain_chains = 1400
@@ -1245,7 +1245,7 @@ func _run() -> void:
 			for rock in river_land.rocks_in_zone(Vector2i(x, z)):
 				in_river = in_river and river_land.river_level_at(Vector2(rock.x, rock.z)) == -INF
 	check(river_land.surface_kind(Vector2i(roundi(bed_point.x / 0.5), roundi(bed_point.y / 0.5))) == SmoothTerrain.GRAVEL and in_river, "river beds are gravel, no rock in a river")
-	var options_19: Dictionary = load("res://scripts/world_generation.gd").defaults()
+	var options_19: Dictionary = load("res://scripts/terrain/world_generation.gd").defaults()
 	options_19.version = 19
 	# 0.0.6.14 : réglages des montagnes d'avant la version 25.
 	if options_19.has("mountains"): options_19.mountains = 850
@@ -1259,7 +1259,7 @@ func _run() -> void:
 	check(no_river.rivers().is_empty() and no_river.ground_height(Vector2i(roundi(bed_point.x / 0.5), roundi(bed_point.y / 0.5))) > river_land.ground_height(Vector2i(roundi(bed_point.x / 0.5), roundi(bed_point.y / 0.5))), "version 19 worlds keep their ground, without rivers")
 	# 0.0.6 : sous l'eau : brume bleu-vert proche et voile ; en sortant, la brume normale revient.
 	var lake_world: Node3D = WorldScene.instantiate()
-	lake_world.generation_options = load("res://scripts/world_generation.gd").defaults()
+	lake_world.generation_options = load("res://scripts/terrain/world_generation.gd").defaults()
 	lake_world.terrain_seed = 42
 	root.add_child(lake_world)
 	lake_world.player.set_physics_process(false)

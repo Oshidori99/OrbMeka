@@ -1,15 +1,15 @@
 extends SceneTree
 # 0.0.8.14 (rapport d'optimisation) : ce que coûte chaque sorte de chose à la carte graphique, à 4 endroits (départ, forêt,
-# bord du lac, rivière) : temps de la carte graphique avec tout, puis sans chaque sorte (scripts/diagnostic.gd) et sans
+# bord du lac, rivière) : temps de la carte graphique avec tout, puis sans chaque sorte (scripts/diagnostic/diagnostic.gd) et sans
 # chaque effet. À lancer AVEC fenêtre, hors de l'écran, en rendu du Web de préférence :
 #   & '<Godot console>' --path . --position 20000,20000 --resolution 2560x1440 --rendering-method gl_compatibility --script res://tools/mesure_gpu.gd
 # Variables : QUALITE (performance, balanced, beauty ; défaut balanced, valeurs du Web en rendu Compatibility), IMAGES (images
 # mesurées par essai, défaut 120). SORTES, EFFETS : seulement ceux-là (listes séparées par des virgules) ; ECHELLE :
 # échelle du rendu 3D (défaut 2). Une grande fenêtre grossit les coûts par point d'écran (la carte du PC est très rapide).
-const Generation = preload("res://scripts/world_generation.gd")
-const UserSettings = preload("res://scripts/user_settings.gd")
+const Generation = preload("res://scripts/terrain/world_generation.gd")
+const UserSettings = preload("res://scripts/menus/user_settings.gd")
 const Essais = preload("res://tools/essais.gd")
-const Diagnostic = preload("res://scripts/diagnostic.gd")
+const Diagnostic = preload("res://scripts/diagnostic/diagnostic.gd")
 
 var frames := 120
 
@@ -119,7 +119,7 @@ func _run() -> void:
 	app.settings = UserSettings.new(fixture)
 	# Mesure : jamais le message « qualité conseillée » (il met le jeu en pause sur un PC lent).
 	app.settings.quality_hint_done = true
-	app.catalog = load("res://scripts/world_catalog.gd").new(fixture + ".worlds")
+	app.catalog = load("res://scripts/world/world_catalog.gd").new(fixture + ".worlds")
 	var quality := OS.get_environment("QUALITE") if not OS.get_environment("QUALITE").is_empty() else "balanced"
 	app.settings.values.merge(UserSettings.preset_values(quality, compat), true)
 	app.settings.values.quality = quality
@@ -138,7 +138,7 @@ func _run() -> void:
 	root.scaling_3d_scale = float(OS.get_environment("ECHELLE")) if not OS.get_environment("ECHELLE").is_empty() else 2.0
 	report("rendu", "%s, qualité %s, fenêtre %s, échelle 3D %.1f" % [RenderingServer.get_current_rendering_method(), quality, str(root.size), root.scaling_3d_scale])
 	await _wait_built(world)
-	# Endroits de mesure : départ (vers le lac), forêt, bord du lac, rivière (scripts/diagnostic.gd).
+	# Endroits de mesure : départ (vers le lac), forêt, bord du lac, rivière (scripts/diagnostic/diagnostic.gd).
 	for spot in Diagnostic.SPOTS:
 		if not Diagnostic.go_to_spot(world, spot):
 			continue

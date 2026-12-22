@@ -4,12 +4,12 @@ extends SceneTree
 # Les images sont ensuite faites dans Blender par sources_blender/menus/generer_images_menus.py (mêmes formes et mêmes
 # couleurs que dans le jeu). À relancer quand un de ces modèles ou une de ces couleurs change :
 #   & '<Godot console>' --path . --position 20000,20000 --resolution 320x240 --script res://tools/modeles_menus.gd
-const Inventory = preload("res://scripts/inventory.gd")
-const Rocks = preload("res://scripts/rocks.gd")
-const StoneHeads = preload("res://scripts/stone_heads.gd")
-const ToolModels = preload("res://scripts/tool_models.gd")
-const Trees = preload("res://scripts/trees.gd")
-const CharacterPreview = preload("res://scripts/character_preview.gd")
+const Inventory = preload("res://scripts/items/inventory.gd")
+const Rocks = preload("res://scripts/nature/rocks.gd")
+const StoneHeads = preload("res://scripts/items/stone_heads.gd")
+const ToolModels = preload("res://scripts/items/tool_models.gd")
+const Trees = preload("res://scripts/nature/trees.gd")
+const CharacterPreview = preload("res://scripts/player/character_preview.gd")
 
 const OUT := "res://sources_blender/menus/modeles/"
 

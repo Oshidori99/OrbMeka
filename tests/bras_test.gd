@@ -2,9 +2,9 @@ extends SceneTree
 # 0.0.8.17 (#224, demande de l'utilisateur) : bras et mains à la première personne animés : la main a ses poses (formes de
 # mélange : prise, griffe, ouverte, pince), serre ce qu'elle tient, creuse en griffe, s'ouvre pour poser, attrape en
 # ramassant, serre en tirant (récolter, arracher), porte le fruit à la bouche.
-const Settings = preload("res://scripts/user_settings.gd")
-const Catalog = preload("res://scripts/world_catalog.gd")
-const FirstPersonHand = preload("res://scripts/first_person_hand.gd")
+const Settings = preload("res://scripts/menus/user_settings.gd")
+const Catalog = preload("res://scripts/world/world_catalog.gd")
+const FirstPersonHand = preload("res://scripts/player/first_person_hand.gd")
 var checks := 0
 var failures := 0
 

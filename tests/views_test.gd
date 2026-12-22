@@ -2,8 +2,8 @@ extends SceneTree
 # 0.0.4.9 (#85) : trois vues avec F4 : première personne, de derrière, de devant.
 # La visée reste celle des yeux ; corps entier visible hors première personne ; caméra rapprochée
 # devant un bloc. F4 réservée, montrée dans Contrôles → Menus, Comment jouer et les rappels.
-const Settings = preload("res://scripts/user_settings.gd")
-const Controls = preload("res://scripts/controls.gd")
+const Settings = preload("res://scripts/menus/user_settings.gd")
+const Controls = preload("res://scripts/menus/controls.gd")
 var checks := 0
 var failures := 0
 
@@ -89,7 +89,7 @@ func _run() -> void:
 	var settings := Settings.new(fixture)
 	var app: Control = load("res://scenes/main.tscn").instantiate()
 	app.settings = settings
-	app.catalog = load("res://scripts/world_catalog.gd").new(fixture + ".worlds")
+	app.catalog = load("res://scripts/world/world_catalog.gd").new(fixture + ".worlds")
 	root.add_child(app)
 	await process_frame
 	check(app.control_buttons.has("change_view") and not app.control_buttons.change_view.disabled, "Contrôles → Raccourcis: F4 editable (0.0.5.10)")

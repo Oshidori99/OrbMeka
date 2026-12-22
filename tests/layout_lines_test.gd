@@ -2,8 +2,8 @@ extends SceneTree
 # 0.0.4.16 : launcher sur toute la hauteur, Jouer tout en bas, liste ▼ au-dessus (6 versions au plus,
 # rien de coupé, même en ouvrant et fermant souvent) ; traits fins entre les lignes des menus ;
 # Voler en sous-catégories repliables ; moins d'espace entre lignes, plus entre catégories.
-const Settings = preload("res://scripts/user_settings.gd")
-const Launcher = preload("res://scripts/launcher.gd")
+const Settings = preload("res://scripts/menus/user_settings.gd")
+const Launcher = preload("res://scripts/menus/launcher.gd")
 var checks := 0
 var failures := 0
 
@@ -27,8 +27,11 @@ func _run() -> void:
 	var fixture := "res://.godot/layout-lines-%d.json" % Time.get_ticks_usec()
 	var app: Control = load("res://scenes/main.tscn").instantiate()
 	app.settings = Settings.new(fixture)
-	app.catalog = load("res://scripts/world_catalog.gd").new(fixture + ".worlds")
+	app.catalog = load("res://scripts/world/world_catalog.gd").new(fixture + ".worlds")
 	app.launcher_online = false
+	# 0.0.9.43 : ce test n'ouvre aucun monde : pas de lecture du monde en arrière-plan (app.gd _process). Fermés pendant qu'elle
+	# finissait, les menus faisaient échouer la fermeture du moteur (erreur, blocage), surtout sur la machine lente de GitHub.
+	app._world_asked = true
 	root.add_child(app)
 	current_scene = app
 	await process_frame
@@ -93,6 +96,4 @@ func _run() -> void:
 	await process_frame
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(fixture + ".worlds"))
 	print("RESULT: %d layout checks, %d failures" % [checks, failures])
-	# 0.0.9.42 : le monde se lit encore en arrière-plan (app_base.gd) : attendre la fin, sinon la fermeture la coupe (erreurs).
-	load("res://scripts/app_base.gd").world_scene()
 	quit(0 if failures == 0 else 1)

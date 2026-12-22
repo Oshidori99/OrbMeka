@@ -8,9 +8,9 @@ extends SceneTree
 # - aucun morceau vide, aucun morceau couché qui flotte (un point touche le sol), un arbre lourd posé sur son tronc ;
 # - une coupe au même endroit est refusée.
 # Et un noisetier tombé sur un obstacle reste penché : un bout porté, l'autre au sol.
-const Trees = preload("res://scripts/trees.gd")
-const TreeParts = preload("res://scripts/tree_parts.gd")
-const Inventory = preload("res://scripts/inventory.gd")
+const Trees = preload("res://scripts/nature/trees.gd")
+const TreeParts = preload("res://scripts/nature/tree_parts.gd")
+const Inventory = preload("res://scripts/items/inventory.gd")
 var checks := 0
 var failures := 0
 var rng := RandomNumberGenerator.new()

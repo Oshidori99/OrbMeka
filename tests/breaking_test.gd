@@ -1,5 +1,5 @@
 extends SceneTree
-const Timing = preload("res://scripts/action_timing.gd")
+const Timing = preload("res://scripts/player/action_timing.gd")
 var checks := 0
 var failures := 0
 

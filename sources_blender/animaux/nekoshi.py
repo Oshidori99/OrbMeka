@@ -204,7 +204,7 @@ def exporter(path, objects, animated):
 
 
 def matiere_export():
-    """« Poils » dans le fichier : couleur et alpha des sommets (le jeu met sa matière : scripts/animal_fur.gd)."""
+    """« Poils » dans le fichier : couleur et alpha des sommets (le jeu met sa matière : scripts/animals/animal_fur.gd)."""
     mat = bpy.data.materials.new("Poils")
     tree = E.arbre(mat)
     bsdf = next(n for n in tree.nodes if n.type == "BSDF_PRINCIPLED")

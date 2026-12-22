@@ -1,7 +1,7 @@
 extends SceneTree
 # 0.0.6.6 (#124) : eau qui coule. Un fossé creusé depuis la rive d'un lac se remplit, le lac baisse (même volume),
 # l'eau ne bouge pas sans changement, tout est gardé dans eau/lacs.json et eau/cases.json et relu.
-const Store = preload("res://scripts/world_store.gd")
+const Store = preload("res://scripts/world/world_store.gd")
 const FOLDER := "res://.godot/eau-test-monde"
 var checks := 0
 var failures := 0
@@ -19,7 +19,7 @@ func _initialize() -> void:
 
 func _open() -> Node3D:
 	var world: Node3D = load("res://scenes/world.tscn").instantiate()
-	world.generation_options = load("res://scripts/world_generation.gd").defaults()
+	world.generation_options = load("res://scripts/terrain/world_generation.gd").defaults()
 	# 0.0.6.14 : même monde d'essai qu'avant les grandes montagnes (génération 24), pour garder le même lac.
 	world.generation_options.version = 24
 	world.generation_options.mountains = 850

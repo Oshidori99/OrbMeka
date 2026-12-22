@@ -10,16 +10,17 @@ rabbit_stamp.wav  Lapin     « Bunny hutch » (son n° 1376), Joseph Sardin, Big
                             https://bigsoundbank.com/bunny-hutch-s1376.html
                             extrait de 0,45 s (vers 32,7 s : bruit de patte), mono, fondus, volume normalisé.
 
-Renard, écureuil et tortue : cris fabriqués par le jeu (scripts/character_voices.gd).
+Renard, écureuil et tortue : cris fabriqués par le jeu (scripts/player/character_voices.gd).
 
 
 SONS DU JEU : PAS, TERRAIN ET COUPS — origine et licences (0.0.8.69)
 Tous en CC0 1.0 (domaine public, https://creativecommons.org/publicdomain/zero/1.0/) :
 utilisation libre, même commerciale, sans obligation de citer. Les auteurs sont cités par politesse.
 Licence lue sur la page de chaque source le 29.11.2026 (et dans License.txt pour le pack Kenney).
-Dossier : assets/sounds/effets/<nom>_<n>.ogg. Modifications, pour tous : découpe en clips courts, mono, 32 kHz,
+Dossier : assets/sounds/effets/<thème>/<nom>_<n>.ogg (thèmes : pas, terrain, bois, eau, feu, nature, animaux, objets,
+combat, corps). Modifications, pour tous : découpe en clips courts, mono, 32 kHz,
 fondus au début et à la fin, volume mis au même niveau, OGG Vorbis (script : tools/sons/decouper_sons.py).
-Un son sans fichier est fabriqué par le jeu (scripts/game_sounds.gd) : saut, creuser le sable, le gravier et la neige,
+Un son sans fichier est fabriqué par le jeu (scripts/sounds/game_sounds.gd) : saut, creuser le sable, le gravier et la neige,
 poser le sable, gratter la terre.
 
 « Impact Sounds » (1.0, 2019), Kenney, https://kenney.nl/assets/impact-sounds
@@ -100,7 +101,7 @@ tools/sons/convertir_musiques.py). Aucun de ces morceaux n'a été fait pour un 
 SONS DE L'INVENTAIRE ET DU CARNET — origine et licences (0.0.8.72)
 CC0 1.0 (domaine public, https://creativecommons.org/publicdomain/zero/1.0/), licence lue sur la page OpenGameArt
 le 29.11.2026 et dans le license.txt du pack. Mêmes modifications que ci-dessus (clips courts, mono, 32 kHz, fondus,
-volume, OGG Vorbis). Fabriqués par le jeu (scripts/game_sounds.gd) : le refus (refus) et le tic de la barre (barre).
+volume, OGG Vorbis). Fabriqués par le jeu (scripts/sounds/game_sounds.gd) : le refus (refus) et le tic de la barre (barre).
 
 « RPG sounds » (RPG Audio, 2014), Kenney (www.kenney.nl), pris sur OpenGameArt (« 50 RPG sound effects ») :
 https://opengameart.org/content/50-rpg-sound-effects
@@ -136,7 +137,7 @@ SONS DES GESTES ET DE LA FABRICATION — origine et licences (0.0.8.76)
 CC0 1.0 (domaine public, https://creativecommons.org/publicdomain/zero/1.0/), licence lue sur la page de chaque son le
 03.12.2026 (BigSoundBank : « CC0 (public domain): Free and royalty-free ») et dans le license.txt du pack Kenney. Mêmes
 modifications que ci-dessus (clips courts, mono, 32 kHz, fondus, volume, OGG Vorbis ; tools/sons/decouper_sons.py).
-Fabriqués par le jeu (scripts/game_sounds.gd) : tailler (pierre contre pierre) et ranger (la main à la poche ou au sac).
+Fabriqués par le jeu (scripts/sounds/game_sounds.gd) : tailler (pierre contre pierre) et ranger (la main à la poche ou au sac).
 
 Joseph Sardin, BigSoundBank (https://bigsoundbank.com), extraits de :
   croquer_1              « Apple crunched #1 » (n° 1113)         https://bigsoundbank.com/apple-crunched-1-s1113.html
@@ -272,7 +273,7 @@ En attendant, le jeu joue un son proche (world_base.gd SOUND_FALLBACKS) : les mi
   ecureuil_caresse_1 à 3    petits couinements doux d'écureuil
   ecureuil_rale_1 à 3       écureuil qui râle (cris secs, en rafale)
 Brioche céleste (celeste_couronne, celeste_baton, celeste_aura, celeste_eclair, celeste_depart) : sons fabriqués par le
-jeu (scripts/game_sounds.gd), aucun fichier.
+jeu (scripts/sounds/game_sounds.gd), aucun fichier.
 
 PIC ET FICELLE — origine et licences (0.0.9.26, #376 et #382)
 CC0 1.0 (domaine public, https://creativecommons.org/publicdomain/zero/1.0/), licence lue sur la page de chaque son le

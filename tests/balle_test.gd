@@ -6,19 +6,19 @@ extends SceneTree
 #   s'arrête au sol (jamais en l'air) ; dans l'eau, elle flotte ; enregistrée même en l'air ou tenue par un animal.
 # - Nekoshi court après, joue, la rapporte ; un écureuil et un renard jouent aussi, jamais fâchés ; pas les sphères, le pic,
 #   les hostiles ; un animal qui a peur la lâche ; ramassée, ils s'arrêtent ; la pelote agitée marche pour les trois.
-const Generation = preload("res://scripts/world_generation.gd")
-const Species = preload("res://scripts/animal_species.gd")
-const Animals = preload("res://scripts/animals.gd")
-const Store = preload("res://scripts/world_store.gd")
-const Inventory = preload("res://scripts/inventory.gd")
-const Rules = preload("res://scripts/crafting_rules.gd")
-const Carnet = preload("res://scripts/carnet.gd")
-const ItemIcons = preload("res://scripts/item_icons.gd")
-const GameSounds = preload("res://scripts/game_sounds.gd")
-const GroundItems = preload("res://scripts/ground_items.gd")
-const ObjectDetector = preload("res://scripts/object_detector.gd")
-const Pelote = preload("res://scripts/pelote.gd")
-const ThrownBall = preload("res://scripts/thrown_ball.gd")
+const Generation = preload("res://scripts/terrain/world_generation.gd")
+const Species = preload("res://scripts/animals/animal_species.gd")
+const Animals = preload("res://scripts/animals/animals.gd")
+const Store = preload("res://scripts/world/world_store.gd")
+const Inventory = preload("res://scripts/items/inventory.gd")
+const Rules = preload("res://scripts/items/crafting_rules.gd")
+const Carnet = preload("res://scripts/items/carnet.gd")
+const ItemIcons = preload("res://scripts/items/item_icons.gd")
+const GameSounds = preload("res://scripts/sounds/game_sounds.gd")
+const GroundItems = preload("res://scripts/items/ground_items.gd")
+const ObjectDetector = preload("res://scripts/items/object_detector.gd")
+const Pelote = preload("res://scripts/animals/pelote.gd")
+const ThrownBall = preload("res://scripts/animals/thrown_ball.gd")
 const WorldScene = preload("res://scenes/world.tscn")
 const FOLDER := "res://.godot/balle-test-monde"
 const SEED := 2114718997

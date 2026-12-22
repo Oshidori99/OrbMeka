@@ -1,8 +1,8 @@
 extends SceneTree
 # 0.0.4.8 : Contrôles rangés en Mouvements, Blocs, Vitesses et Menus (touches réservées, non
 # modifiables) ; courir en volant (Attributs → Voler : Avancer, De côté, Reculer en volant vite).
-const Settings = preload("res://scripts/user_settings.gd")
-const Controls = preload("res://scripts/controls.gd")
+const Settings = preload("res://scripts/menus/user_settings.gd")
+const Controls = preload("res://scripts/menus/controls.gd")
 const DELTA := 1.0 / 60.0
 var checks := 0
 var failures := 0
@@ -86,7 +86,7 @@ func _run() -> void:
 	var settings := Settings.new(fixture + ".app")
 	var app: Control = load("res://scenes/main.tscn").instantiate()
 	app.settings = settings
-	app.catalog = load("res://scripts/world_catalog.gd").new(fixture + ".worlds")
+	app.catalog = load("res://scripts/world/world_catalog.gd").new(fixture + ".worlds")
 	root.add_child(app)
 	await process_frame
 	var titles: Array = ["Mouvements", "Blocs", "Inventaire", "Vitesses", "Vitesses — réinitialiser", "Raccourcis", "Menus"]

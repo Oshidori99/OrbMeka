@@ -9,11 +9,11 @@ const Essais = preload("res://tools/essais.gd")
 # Fenêtre hors écran, sans clavier ni souris (jamais capturée) :
 #   & '<Godot console>' --path . --position 20000,20000 --resolution 640x360 --script res://tools/capture_ombres.gd -- <dossier> <étiquette>
 # Rendu du Web : ajouter --rendering-method gl_compatibility. Variable QUALITE : performance, balanced (défaut) ou beauty.
-const DayNight = preload("res://scripts/day_night.gd")
-const Inventory = preload("res://scripts/inventory.gd")
-const Trees = preload("res://scripts/trees.gd")
-const SmoothTerrain = preload("res://scripts/smooth_terrain.gd")
-const UserSettings = preload("res://scripts/user_settings.gd")
+const DayNight = preload("res://scripts/nature/day_night.gd")
+const Inventory = preload("res://scripts/items/inventory.gd")
+const Trees = preload("res://scripts/nature/trees.gd")
+const SmoothTerrain = preload("res://scripts/terrain/smooth_terrain.gd")
+const UserSettings = preload("res://scripts/menus/user_settings.gd")
 
 var w: Node3D
 

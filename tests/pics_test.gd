@@ -9,16 +9,16 @@ extends SceneTree
 #   ses cachettes de noisettes (une par jour de jeu, six au plus ; une sur trois dans le tronc s'il vit dans une loge) ;
 #   R : les noisettes, la cachette ne revient pas.
 # - Sauvegarde : travaux et cachettes prises repris ; partout : objet du Créatif, case du carnet, sons.
-const Generation = preload("res://scripts/world_generation.gd")
-const Species = preload("res://scripts/animal_species.gd")
-const Animals = preload("res://scripts/animals.gd")
-const AnimalView = preload("res://scripts/animal_view.gd")
-const Store = preload("res://scripts/world_store.gd")
-const Inventory = preload("res://scripts/inventory.gd")
-const Carnet = preload("res://scripts/carnet.gd")
-const GameSounds = preload("res://scripts/game_sounds.gd")
-const Trees = preload("res://scripts/trees.gd")
-const DayNight = preload("res://scripts/day_night.gd")
+const Generation = preload("res://scripts/terrain/world_generation.gd")
+const Species = preload("res://scripts/animals/animal_species.gd")
+const Animals = preload("res://scripts/animals/animals.gd")
+const AnimalView = preload("res://scripts/animals/animal_view.gd")
+const Store = preload("res://scripts/world/world_store.gd")
+const Inventory = preload("res://scripts/items/inventory.gd")
+const Carnet = preload("res://scripts/items/carnet.gd")
+const GameSounds = preload("res://scripts/sounds/game_sounds.gd")
+const Trees = preload("res://scripts/nature/trees.gd")
+const DayNight = preload("res://scripts/nature/day_night.gd")
 const WorldScene = preload("res://scenes/world.tscn")
 const FOLDER := "res://.godot/pics-test-monde"
 # Graine du test de Brioche : des forêts de feuillus.

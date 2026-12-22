@@ -1,12 +1,12 @@
 extends SceneTree
 # 0.0.7.2 : inventaire (5 × 10 et barre de 10), objet en main, Créatif (catégories, tout ouvert) et Survie
 # (seulement les 4 cases de droite de la barre), touche O + I, Échap, sauvegarde dans joueur.json.
-const Settings = preload("res://scripts/user_settings.gd")
-const Catalog = preload("res://scripts/world_catalog.gd")
-const Store = preload("res://scripts/world_store.gd")
-const Controls = preload("res://scripts/controls.gd")
-const Inventory = preload("res://scripts/inventory.gd")
-const ItemIcons = preload("res://scripts/item_icons.gd")
+const Settings = preload("res://scripts/menus/user_settings.gd")
+const Catalog = preload("res://scripts/world/world_catalog.gd")
+const Store = preload("res://scripts/world/world_store.gd")
+const Controls = preload("res://scripts/menus/controls.gd")
+const Inventory = preload("res://scripts/items/inventory.gd")
+const ItemIcons = preload("res://scripts/items/item_icons.gd")
 var checks := 0
 var failures := 0
 
@@ -282,7 +282,7 @@ func _run() -> void:
 	var kept_hands: Array = [world.inventory.item("bar", 0).duplicate(true), world.inventory.item("bar", 1).duplicate(true)]
 	world.inventory.put("bar", 0, {})
 	world.inventory.put("bar", 1, {})
-	world.stone_harvest(preload("res://scripts/smooth_terrain.gd").LIMESTONE, 1, world.player.global_position + Vector3.UP)
+	world.stone_harvest(preload("res://scripts/terrain/smooth_terrain.gd").LIMESTONE, 1, world.player.global_position + Vector3.UP)
 	check(world.inventory.item("bar", 0).get("objet") == "calcaire" and Inventory.count(world.inventory.item("bar", 0)) == 1, "limestone broken with a pickaxe: a handful of limestone in hand (0.0.8.50)")
 	for index in range(world.ground.entries.size() - 1, -1, -1):
 		world.ground.remove(index)

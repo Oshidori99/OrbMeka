@@ -1,7 +1,7 @@
 # OrbMeka 0.0.9.40 (#391, choix de l'utilisateur, 22.12 : aspect « bois et ambre », cercle et aiguille en laiton) :
 # la boussole des animaux, faite ici dans Blender (tout original). Un boîtier de bois ficelé, un cadran de verre ambre
 # cerclé de laiton, une aiguille de laiton ; au centre, une patte (boussole de tous les animaux) ou l'image d'une espèce.
-# Un seul modèle pour les huit boussoles : le jeu change seulement l'image du centre (scripts/animal_detector.gd).
+# Un seul modèle pour les huit boussoles : le jeu change seulement l'image du centre (scripts/animals/animal_detector.gd).
 # Résultats :
 # - assets/items/boussole_animaux.glb : « Complet » (au sol), « Boitier », « Aiguille » et « Pointe » (en main : elles
 #   tournent ; une petite pointe par espèce sur la boussole de tous les animaux) ;

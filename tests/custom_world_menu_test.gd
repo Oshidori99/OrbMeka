@@ -1,7 +1,7 @@
 extends SceneTree
-const Settings = preload("res://scripts/user_settings.gd")
-const Catalog = preload("res://scripts/world_catalog.gd")
-const Store = preload("res://scripts/world_store.gd")
+const Settings = preload("res://scripts/menus/user_settings.gd")
+const Catalog = preload("res://scripts/world/world_catalog.gd")
+const Store = preload("res://scripts/world/world_store.gd")
 var checks := 0
 var failures := 0
 func check(ok: bool, label: String) -> void:

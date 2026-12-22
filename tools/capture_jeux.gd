@@ -4,9 +4,9 @@ extends SceneTree
 # capturée), fermée dès la fin ; images dans res://.godot/essais/captures/ sans dossier donné :
 #   & '<Godot>' --path . --position 20000,20000 --resolution 640x360 --script res://tools/capture_jeux.gd -- [dossier]
 const Essais = preload("res://tools/essais.gd")
-const Generation = preload("res://scripts/world_generation.gd")
-const Species = preload("res://scripts/animal_species.gd")
-const Inventory = preload("res://scripts/inventory.gd")
+const Generation = preload("res://scripts/terrain/world_generation.gd")
+const Species = preload("res://scripts/animals/animal_species.gd")
+const Inventory = preload("res://scripts/items/inventory.gd")
 const SEED := 2114718997
 const DT := 1.0 / 60.0
 var w: Node3D

@@ -24,8 +24,8 @@ func key(code: int, echo := false) -> void:
 func _run() -> void:
 	var app: Control = load("res://scenes/main.tscn").instantiate()
 	# Réglages par défaut isolés : jamais ceux du joueur (user://settings.json).
-	app.settings = load("res://scripts/user_settings.gd").new("res://.godot/test-default-settings.json")
-	app.catalog = load("res://scripts/world_catalog.gd").new("res://.godot/shortcuts-unused.json")
+	app.settings = load("res://scripts/menus/user_settings.gd").new("res://.godot/test-default-settings.json")
+	app.catalog = load("res://scripts/world/world_catalog.gd").new("res://.godot/shortcuts-unused.json")
 	app.catalog.worlds.append({"id": "test", "name": "Raccourcis", "seed": 456})
 	root.add_child(app)
 	current_scene = app

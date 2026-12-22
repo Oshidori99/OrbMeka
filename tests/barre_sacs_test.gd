@@ -3,9 +3,9 @@ extends SceneTree
 # suivent : poids, mailles, ce qu'on porte, la case d'une main ou d'une poche) ; la vraie raison quand la case choisie
 # pour les objets récupérés refuse (les fibres passent entre les mailles du sac) ; la fabrication : épaisseur moyenne
 # d'une branche, raison d'un refus, objet de même sorte qui ne bouge plus.
-const Inventory = preload("res://scripts/inventory.gd")
-const Rules = preload("res://scripts/crafting_rules.gd")
-const Controls = preload("res://scripts/controls.gd")
+const Inventory = preload("res://scripts/items/inventory.gd")
+const Rules = preload("res://scripts/items/crafting_rules.gd")
+const Controls = preload("res://scripts/menus/controls.gd")
 var checks := 0
 var failures := 0
 

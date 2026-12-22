@@ -1,7 +1,7 @@
 extends SceneTree
 # 0.0.4.18 : dépôt public. Launcher par Internet (API GitHub, sans compte), GitHub CLI en secours ;
 # pas de launcher dans la version Web ; fichier LICENSE (tous droits réservés) ; aucun autre jeu cité.
-const Launcher = preload("res://scripts/launcher.gd")
+const Launcher = preload("res://scripts/menus/launcher.gd")
 var checks := 0
 var failures := 0
 
@@ -36,10 +36,10 @@ func _run() -> void:
 	check(Launcher.split_url("https://api.github.com/repos/a/b?x=1") == ["api.github.com", "/repos/a/b?x=1"] and Launcher.split_url("https://github.com") == ["github.com", "/"], "URL split into host and path")
 	check(Launcher.split_url("http://example.com/x").is_empty() and Launcher.http_get("http://example.com/").code == 0, "https only")
 	check(Launcher.ZIP_URL % [Launcher.REPO, "0.0.4.18", "0.0.4.18"] == "https://github.com/Oshidori99/OrbMeka/releases/download/v0.0.4.18/OrbMeka-0.0.4.18-windows.zip", "Windows zip address of a version")
-	var source := FileAccess.get_file_as_string("res://scripts/launcher.gd")
+	var source := FileAccess.get_file_as_string("res://scripts/menus/launcher.gd")
 	check(source.contains("if refresh_online():") and source.contains("_run([\"release\", \"list\""), "Internet first, GitHub CLI as a fallback")
 	# Version Web à part.
-	var app_source := FileAccess.get_file_as_string("res://scripts/app.gd")
+	var app_source := FileAccess.get_file_as_string("res://scripts/menus/app.gd")
 	check(app_source.contains("launcher_button.visible = not OS.has_feature(\"web\")") and app_source.contains("quit_button.visible = not OS.has_feature(\"web\")"), "no launcher nor Quitter in the Web version")
 	# LICENSE.
 	var license := FileAccess.get_file_as_string("res://LICENSE")

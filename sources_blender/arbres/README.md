@@ -26,7 +26,7 @@ Deux versions : la **détaillée** (fichier Blender, taille standard) et la **l�
   branches à peu de facettes, feuillage en plaques croisées avec une image de grappe de feuilles dessinée en code,
   fruits simples. Exporte dans `assets/trees/` : `pommier_jeu.glb`, `pommier_loin.glb`, `noisetier_jeu.glb`,
   `noisetier_loin.glb` (sans images) et les images `feuilles_*.png`, `ecorce_*.png`. Mesures : `mesures_jeu.json`.
-  Le jeu met ses propres matériaux (scripts/trees.gd).
+  Le jeu met ses propres matériaux (scripts/nature/trees.gd).
 - `apercu_ensemble.png` : rendu des deux arbres. `detail_noisetier.png` : détail du noisetier.
 - `mesures.json` : mesures écrites par le générateur.
 

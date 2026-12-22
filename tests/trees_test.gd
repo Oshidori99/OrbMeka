@@ -2,9 +2,9 @@ extends SceneTree
 # 0.0.6.9 (#149, #138) : premiers arbres fruitiers (génération 21). Même graine = mêmes arbres ; quelques-uns seulement,
 # seuls ou par 2 à 3 ; jamais dans l'eau, le sable, la boue ni sur une pente raide ; anciens mondes inchangés ;
 # modèle détaillé de près, simplifié au loin, rien au-delà ; collision du tronc ; pas de coupe. 0.0.6.10 : modèles Blender.
-const SmoothTerrain = preload("res://scripts/smooth_terrain.gd")
-const Generation = preload("res://scripts/world_generation.gd")
-const Trees = preload("res://scripts/trees.gd")
+const SmoothTerrain = preload("res://scripts/terrain/smooth_terrain.gd")
+const Generation = preload("res://scripts/terrain/world_generation.gd")
+const Trees = preload("res://scripts/nature/trees.gd")
 const SEED := 397857267
 var checks := 0
 var failures := 0
@@ -222,7 +222,7 @@ func _run() -> void:
 		holes_ok = holes_ok and has_hole == (kind != Trees.HAZEL)
 	check(files_ok and holes_ok, "Blender models for the three forms of every size; trunk hole on the third form of apple, pine and linden, not hazel")
 	# 0.0.7.21 : squelettes calculés d'avance (tools/squelettes.gd) : les mêmes que calculés, relus vite, pour les 60 modèles.
-	const TreeParts = preload("res://scripts/tree_parts.gd")
+	const TreeParts = preload("res://scripts/nature/tree_parts.gd")
 	var stored_ok := true
 	for kind in range(4):
 		for size in range(1, 6):

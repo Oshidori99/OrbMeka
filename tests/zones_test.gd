@@ -1,9 +1,9 @@
 extends SceneTree
 # 0.0.5.1 : découpage en zones de 8 m, chargement et déchargement autour du joueur, sauvegarde par zone,
 # migration de l'étape 1, même monde pour une même graine, recalcul limité à la section touchée.
-const Store = preload("res://scripts/world_store.gd")
-const Zones = preload("res://scripts/world_zones.gd")
-const TerrainGenerator = preload("res://scripts/terrain_generator.gd")
+const Store = preload("res://scripts/world/world_store.gd")
+const Zones = preload("res://scripts/terrain/world_zones.gd")
+const TerrainGenerator = preload("res://scripts/terrain/terrain_generator.gd")
 const WorldScene = preload("res://scenes/world.tscn")
 const FOLDER := "res://.godot/zones-test-monde"
 var checks := 0

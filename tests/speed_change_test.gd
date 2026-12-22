@@ -5,8 +5,8 @@ extends SceneTree
 # ↑ ↓ ne font plus avancer ni reculer ; les touches R + T, R + F, R + G de 0.0.4.2 sont retirées.
 # 0.0.4.4 : la marche baissée suit aussi ↑ ↓. 0.0.4.6 : R + ↓ remplacé par ⌫ deux fois (tout par défaut) ;
 # ce test se joue dans un monde en mode développeur (toute la barre). 0.0.9.31 (#384) : ↑ ↓ changent les barres d'Attributs.
-const Settings = preload("res://scripts/user_settings.gd")
-const Controls = preload("res://scripts/controls.gd")
+const Settings = preload("res://scripts/menus/user_settings.gd")
+const Controls = preload("res://scripts/menus/controls.gd")
 const DELTA := 1.0 / 60.0
 var checks := 0
 var failures := 0
@@ -53,7 +53,7 @@ func _run() -> void:
 	check(not names.has("run_faster") and not names.has("run_slower") and not names.has("run_normal"), "R + T, R + F, R + G removed")
 	check(Controls.ACTIONS.move_forward.fixed.is_empty() and Controls.ACTIONS.move_back.fixed.is_empty() and Controls.ACTIONS.move_left.fixed == [KEY_LEFT] and Controls.ACTIONS.move_right.fixed == [KEY_RIGHT], "↑ ↓ no longer walk, ← → still do")
 	Controls.apply(Controls.defaults())
-	var combos: RefCounted = load("res://scripts/key_combos.gd").new()
+	var combos: RefCounted = load("res://scripts/menus/key_combos.gd").new()
 	combos.set_bindings(Controls.defaults())
 	var erase := InputEventKey.new()
 	erase.physical_keycode = KEY_BACKSPACE
@@ -146,7 +146,7 @@ func _run() -> void:
 	var settings := Settings.new(fixture + ".app")
 	var app: Control = load("res://scenes/main.tscn").instantiate()
 	app.settings = settings
-	app.catalog = load("res://scripts/world_catalog.gd").new(fixture + ".worlds")
+	app.catalog = load("res://scripts/world/world_catalog.gd").new(fixture + ".worlds")
 	root.add_child(app)
 	await process_frame
 	check(app.control_buttons.has("speed_up") and app.control_buttons.speed_up.text == "↑" and app.control_slot_texts("speed_up") == ["↑", "A"], "Tout plus vite in Contrôles (↑ + A)")

@@ -2,7 +2,7 @@
 # Pic (assets/animals/pic.glb) : 21 cm, accroché à un tronc comme il s'y tient d'habitude : le corps debout, le ventre et
 # les pattes contre l'écorce, la queue raide appuyée dessous ; dos noir, ventre crème, joues blanches, calotte rouge, grands
 # yeux noirs qui brillent, bec gris tourné vers le tronc ; ailes à demi ouvertes, noires tachées de blanc.
-# Le jeu le dessine en série et fait tout par la carte graphique (scripts/animal_view.gd, PIC_SHADER) : la tête
+# Le jeu le dessine en série et fait tout par la carte graphique (scripts/animals/animal_view.gd, PIC_SHADER) : la tête
 # (sommets plus haut que TETE_DEPUIS) frappe le tronc par rafales ; les ailes (sommets plus loin que AILE_DEPUIS du milieu)
 # se replient le long du dos quand il est posé et battent quand il vole (le jeu le penche alors en avant).
 # Origine : entre les pattes, contre l'écorce. Tailles en mètres (le jeu ne les change pas).
@@ -21,7 +21,7 @@ from mathutils import Matrix, Vector
 import ecureuil as E
 from ecureuil import lineaire, Ellipsoide
 
-# Doivent rester les mêmes que dans scripts/animal_view.gd (PIC_SHADER : wing_from, wing_pivot_z, head_from).
+# Doivent rester les mêmes que dans scripts/animals/animal_view.gd (PIC_SHADER : wing_from, wing_pivot_z, head_from).
 AILE_DEPUIS = 0.034
 AILE_PIVOT_Z = -0.024
 TETE_DEPUIS = 0.146

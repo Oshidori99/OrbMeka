@@ -2,8 +2,8 @@ extends SceneTree
 # 0.0.7.21 : calcule d'avance le squelette (branches et tiges, tree_parts.gd) des 60 modèles d'arbres et l'enregistre dans
 # assets/trees/squelettes/ (à relancer si un modèle d'arbre change ; sinon le jeu recalcule, empreinte différente).
 # Lancer : <Godot console> --headless --path . --script res://tools/squelettes.gd
-const TreeParts = preload("res://scripts/tree_parts.gd")
-const Trees = preload("res://scripts/trees.gd")
+const TreeParts = preload("res://scripts/nature/tree_parts.gd")
+const Trees = preload("res://scripts/nature/trees.gd")
 
 func _initialize() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(TreeParts.STORED_FOLDER))

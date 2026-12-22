@@ -4,8 +4,8 @@ const Essais = preload("res://tools/essais.gd")
 # 0.0.8.44 : capture de nuit (nouvelle lune) : un feu de camp allumé devant soi, une torche forte allumée en main ; puis
 # images par seconde avec et sans le feu. Fenêtre hors écran, sans clavier ni souris :
 #   & '<Godot console>' --path . --position 20000,20000 --resolution 640x360 --script res://tools/capture_feu.gd -- <dossier>
-const DayNight = preload("res://scripts/day_night.gd")
-const Inventory = preload("res://scripts/inventory.gd")
+const DayNight = preload("res://scripts/nature/day_night.gd")
+const Inventory = preload("res://scripts/items/inventory.gd")
 
 func _initialize() -> void:
 	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_NO_FOCUS, true)

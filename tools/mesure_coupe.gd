@@ -6,9 +6,9 @@ extends SceneTree
 #   & '<Godot console>' --path . --resolution 480x270 --script res://tools/mesure_coupe.gd
 # Imprime des lignes « MESURE clé = valeur » : images par seconde, temps (jeu, physique, rendu), dessins, objets,
 # triangles, et le temps de la visée du bois (aimed_wood) à chaque image.
-const Trees = preload("res://scripts/trees.gd")
-const TreeParts = preload("res://scripts/tree_parts.gd")
-const Inventory = preload("res://scripts/inventory.gd")
+const Trees = preload("res://scripts/nature/trees.gd")
+const TreeParts = preload("res://scripts/nature/tree_parts.gd")
+const Inventory = preload("res://scripts/items/inventory.gd")
 const SIZE := Vector2i(480, 270)
 
 func _initialize() -> void:

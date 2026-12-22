@@ -1,6 +1,6 @@
 extends SceneTree
-const Catalog = preload("res://scripts/world_catalog.gd")
-const Terrain = preload("res://scripts/terrain_generator.gd")
+const Catalog = preload("res://scripts/world/world_catalog.gd")
+const Terrain = preload("res://scripts/terrain/terrain_generator.gd")
 var checks := 0
 var failures := 0
 var test_path := ""
@@ -31,7 +31,7 @@ func _run() -> void:
 	check(not second.is_empty() and first.seed != second.seed, "new worlds receive different automatic seeds")
 	check(FileAccess.file_exists(test_path), "creating a world persists the metadata")
 	var saved: Variant = JSON.parse_string(FileAccess.get_file_as_string(test_path))
-	check(saved.worlds[0].keys().size() == 9 and saved.worlds[0].get("animals", {}).has("ecureuil") and saved.worlds[0].folder == saved.worlds[0].name and load("res://scripts/world_generation.gd").normalized(saved.worlds[0].generation) == load("res://scripts/world_generation.gd").defaults() and saved.worlds[0].has("created") and saved.worlds[0].mode == "default" and saved.worlds[0].developer_used == false and not saved.worlds[0].has("blocks"), "saved world contains only metadata, with its standard generation settings (0.0.5.17) and the version of its animals (0.0.9.2), no blocks")
+	check(saved.worlds[0].keys().size() == 9 and saved.worlds[0].get("animals", {}).has("ecureuil") and saved.worlds[0].folder == saved.worlds[0].name and load("res://scripts/terrain/world_generation.gd").normalized(saved.worlds[0].generation) == load("res://scripts/terrain/world_generation.gd").defaults() and saved.worlds[0].has("created") and saved.worlds[0].mode == "default" and saved.worlds[0].developer_used == false and not saved.worlds[0].has("blocks"), "saved world contains only metadata, with its standard generation settings (0.0.5.17) and the version of its animals (0.0.9.2), no blocks")
 	var reloaded := Catalog.new(test_path)
 	check(reloaded.worlds.size() == 2 and reloaded.find_world(first.id).seed == first.seed, "new catalog reloads the world and exact seed")
 	check(reloaded.find_world(second.id).name == "Collines été", "Unicode world name survives reload")
@@ -51,7 +51,7 @@ func _run() -> void:
 	# Verify actual page/button signals and worlds, without OS keyboard/mouse.
 	var app: Control = load("res://scenes/main.tscn").instantiate()
 	# Réglages par défaut isolés : jamais ceux du joueur (user://settings.json).
-	app.settings = load("res://scripts/user_settings.gd").new("res://.godot/test-default-settings.json")
+	app.settings = load("res://scripts/menus/user_settings.gd").new("res://.godot/test-default-settings.json")
 	app.catalog = reloaded
 	root.add_child(app)
 	current_scene = app

@@ -3,9 +3,9 @@ extends SceneTree
 # l'image noircie par l'occlusion à l'écran (taches dans les feuillages). Fenêtre hors écran :
 #   & '<Godot>' --path . --position 20000,20000 --resolution 1280x720 --script res://tools/capture_feuillages.gd -- <dossier> <graine> <x> <z> <heure en minutes> <cap en degrés> [pas]
 const Essais = preload("res://tools/essais.gd")
-const Generation = preload("res://scripts/world_generation.gd")
-const WorldBasics = preload("res://scripts/world_basics.gd")
-const Inventory = preload("res://scripts/inventory.gd")
+const Generation = preload("res://scripts/terrain/world_generation.gd")
+const WorldBasics = preload("res://scripts/world/world_basics.gd")
+const Inventory = preload("res://scripts/items/inventory.gd")
 
 var w: Node3D
 var folder := ""

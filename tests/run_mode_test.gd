@@ -2,8 +2,8 @@ extends SceneTree
 # 0.0.3.25 : Contrôles → Courir : Maintenir, Maintenir conditionnel ou Basculer.
 # Maintenir conditionnel : un appui lance la course ; s'arrêter, sauter, se baisser,
 # la pause, un menu ou la perte de focus l'arrêtent ; il faut alors réappuyer sur R.
-const Settings = preload("res://scripts/user_settings.gd")
-const Controls = preload("res://scripts/controls.gd")
+const Settings = preload("res://scripts/menus/user_settings.gd")
+const Controls = preload("res://scripts/menus/controls.gd")
 var checks := 0
 var failures := 0
 
@@ -43,7 +43,7 @@ func _run() -> void:
 	var settings := Settings.new(fixture)
 	var app: Control = load("res://scenes/main.tscn").instantiate()
 	app.settings = settings
-	app.catalog = load("res://scripts/world_catalog.gd").new(fixture + ".worlds")
+	app.catalog = load("res://scripts/world/world_catalog.gd").new(fixture + ".worlds")
 	var item: Dictionary = app.catalog.create_world("Courir", "9")
 	root.add_child(app)
 	current_scene = app

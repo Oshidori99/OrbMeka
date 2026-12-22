@@ -1,8 +1,8 @@
 extends SceneTree
 # 0.0.3.12 : onglet Contrôles (entre Vidéo et Attributs), touches et boutons de souris
 # modifiables (clic gauche, droit, molette), Échap = aucune, ↻, fichier controles.json.
-const Settings = preload("res://scripts/user_settings.gd")
-const Controls = preload("res://scripts/controls.gd")
+const Settings = preload("res://scripts/menus/user_settings.gd")
+const Controls = preload("res://scripts/menus/controls.gd")
 var checks := 0
 var failures := 0
 
@@ -46,7 +46,7 @@ func _run() -> void:
 	check(settings.controls == Controls.defaults(), "default controls")
 	var app: Control = load("res://scenes/main.tscn").instantiate()
 	app.settings = settings
-	app.catalog = load("res://scripts/world_catalog.gd").new(fixture + ".worlds")
+	app.catalog = load("res://scripts/world/world_catalog.gd").new(fixture + ".worlds")
 	var item: Dictionary = app.catalog.create_world("Touches", "6")
 	root.add_child(app)
 	current_scene = app

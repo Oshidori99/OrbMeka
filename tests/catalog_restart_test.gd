@@ -1,5 +1,5 @@
 extends SceneTree
-const Catalog = preload("res://scripts/world_catalog.gd")
+const Catalog = preload("res://scripts/world/world_catalog.gd")
 const PATH := "res://.godot/catalog-restart-test.json"
 
 func _initialize() -> void:

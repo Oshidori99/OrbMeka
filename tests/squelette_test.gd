@@ -4,10 +4,10 @@ extends SceneTree
 # - les 4 personnages humains ont leurs 19 os ; les animaux (0.0.8.56) : corps et tête, ils se dandinent en marchant ;
 # - objet tenu : l'avant-bras se lève ; geste « frapper » : le bras monte haut ; en marchant, les jambes se balancent ;
 # - le joueur : le corps entier (vu de dos ou de face) tient l'objet choisi, ombre seule à la première personne.
-const CharacterModel = preload("res://scripts/character_model.gd")
-const CharacterRig = preload("res://scripts/character_rig.gd")
-const Animations = preload("res://scripts/character_animations.gd")
-const Inventory = preload("res://scripts/inventory.gd")
+const CharacterModel = preload("res://scripts/player/character_model.gd")
+const CharacterRig = preload("res://scripts/player/character_rig.gd")
+const Animations = preload("res://scripts/player/character_animations.gd")
+const Inventory = preload("res://scripts/items/inventory.gd")
 const BONES := ["Bassin", "Dos", "Poitrine", "Cou", "Tete", "Epaule.G", "Bras.G", "AvantBras.G", "Main.G", "Epaule.D", "Bras.D", "AvantBras.D", "Main.D", "Cuisse.G", "Jambe.G", "Pied.G", "Cuisse.D", "Jambe.D", "Pied.D"]
 var checks := 0
 var failures := 0

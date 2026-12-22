@@ -437,7 +437,7 @@ var terrain_step_usec := 2000.0
 # étape : la surface, qui les relit, ne prend plus que quelques millisecondes au lieu de 20 à 75.
 const HEIGHT_ROWS := 3
 var column_height_rows: Dictionary = {}
-const SurfaceJob = preload("res://scripts/surface_job.gd")
+const SurfaceJob = preload("res://scripts/terrain/surface_job.gd")
 const SURFACE_STEP_USEC := 1500
 var surface_jobs: Dictionary = {}
 var surface_job_edits := 0
@@ -518,7 +518,7 @@ func _terrain_step(index: int = 0) -> void:
 # principal reçoit les nombres, ne monte plus que les morceaux (maillage, collision), l'herbe et les objets. Les colonnes
 # changées par le joueur, celles d'à côté et les tout premiers instants de l'ouverture restent faits ici (les grottes
 # aussi jusqu'à la 0.0.8.94 ; depuis : _caves_by_workers).
-const TerrainWorkers = preload("res://scripts/terrain_workers.gd")
+const TerrainWorkers = preload("res://scripts/terrain/terrain_workers.gd")
 # Colonnes envoyées par fil de calcul prêt, au plus (les plus proches du joueur d'abord, comme la file).
 const WORKER_AHEAD := 6
 # Carrés du lointain envoyés par fil de calcul prêt, au plus.

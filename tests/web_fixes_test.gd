@@ -20,9 +20,9 @@ func check(ok: bool, label: String) -> void:
 func _run() -> void:
 	root.size = Vector2i(1280, 720)
 	check(WorldRules.COMPAT_SUN == 0.65 and WorldRules.COMPAT_AMBIENT == 1.3 and WorldRules.PC_SUN == 0.42 and WorldRules.PC_AMBIENT == 0.42, "web renderer: sun and ambient light corrected (0.0.6.17 values, measured on captures)")
-	check(load("res://scripts/user_settings.gd").default_of("far_extra", true) == 7.0 and load("res://scripts/user_settings.gd").default_of("view_distance", true) == 5.0 and load("res://scripts/user_settings.gd").default_of("far_extra", false) == 16.0, "web: shorter distances by default")
+	check(load("res://scripts/menus/user_settings.gd").default_of("far_extra", true) == 7.0 and load("res://scripts/menus/user_settings.gd").default_of("view_distance", true) == 5.0 and load("res://scripts/menus/user_settings.gd").default_of("far_extra", false) == 16.0, "web: shorter distances by default")
 	check(not WorldRules.is_compat() or RenderingServer.get_current_rendering_method() == "gl_compatibility", "compatibility renderer detected by its name")
-	var showcase := FileAccess.get_file_as_string("res://scripts/menu_showcase.gd")
+	var showcase := FileAccess.get_file_as_string("res://scripts/menus/menu_showcase.gd")
 	# 0.0.9.20 (D1) : la vitrine prend la correction dans world_basics.gd (sans lire tout le code du monde).
 	check(showcase.contains("WorldBasics.apply_compat_light(environment, sun)"), "home showcase uses the same correction")
 	# Souris.
@@ -34,7 +34,7 @@ func _run() -> void:
 	player.camera.rotation.x = 0.0
 	player.turn_view(Vector2(100, 40))
 	check(is_equal_approx(player.rotation.y, -100.0 * player.sensitivity) and is_equal_approx(player.camera.rotation.x, -40.0 * player.sensitivity), "view turns by the mouse movement times the sensitivity")
-	var source := FileAccess.get_file_as_string("res://scripts/player.gd")
+	var source := FileAccess.get_file_as_string("res://scripts/player/player.gd")
 	check(source.contains("turn_view(event.screen_relative * (WEB_MOUSE_FACTOR if OS.has_feature(\"web\") else 1.0))") and not source.contains("event.relative.x") and player.WEB_MOUSE_FACTOR < 1.0, "real mouse movement, slowed down in the Web version only")
 	root.remove_child(world)
 	world.queue_free()

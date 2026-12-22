@@ -3,12 +3,12 @@ extends SceneTree
 # de points ; dégâts de chute au-delà de 4 m (8 par mètre, 75 % sur le sable, rien dans l'eau) ; régénération : 1 point
 # toutes les 3 s après 6 s sans dégât ; manger (clic droit maintenu) : pomme 15, vieille pomme brune 5, noisette 3 ;
 # clic court : le fruit est posé comme avant. Vie enregistrée dans joueur.json. Pomme brune : icône sans feuille.
-const Settings = preload("res://scripts/user_settings.gd")
-const Catalog = preload("res://scripts/world_catalog.gd")
-const Inventory = preload("res://scripts/inventory.gd")
-const Health = preload("res://scripts/health.gd")
-const ItemIcons = preload("res://scripts/item_icons.gd")
-const Store = preload("res://scripts/world_store.gd")
+const Settings = preload("res://scripts/menus/user_settings.gd")
+const Catalog = preload("res://scripts/world/world_catalog.gd")
+const Inventory = preload("res://scripts/items/inventory.gd")
+const Health = preload("res://scripts/player/health.gd")
+const ItemIcons = preload("res://scripts/items/item_icons.gd")
+const Store = preload("res://scripts/world/world_store.gd")
 var checks := 0
 var failures := 0
 

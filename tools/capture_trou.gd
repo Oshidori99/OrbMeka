@@ -1,13 +1,13 @@
 extends SceneTree
-# 0.0.9.37 (#371) : les écureuils et leur trou, vus de près (scripts/squirrel_life.gd) : monter avec une noisette et entrer,
+# 0.0.9.37 (#371) : les écureuils et leur trou, vus de près (scripts/animals/squirrel_life.gd) : monter avec une noisette et entrer,
 # sortir la tête, redescendre la tête en bas, s'étirer ; les autres gestes ; se poursuivre. Une planche de 8 images par scène.
 #   & '<Godot>' --path . --position 20000,20000 --resolution 480x300 --script res://tools/capture_trou.gd -- <dossier> <nid|loge> [scènes]
 # Fenêtre petite, hors écran, sans clavier ni souris. Rien n'est enregistré. Sans dossier : res://.godot/essais/captures/.
 const Essais = preload("res://tools/essais.gd")
-const Generation = preload("res://scripts/world_generation.gd")
-const Species = preload("res://scripts/animal_species.gd")
-const Life = preload("res://scripts/squirrel_life.gd")
-const DayNight = preload("res://scripts/day_night.gd")
+const Generation = preload("res://scripts/terrain/world_generation.gd")
+const Species = preload("res://scripts/animals/animal_species.gd")
+const Life = preload("res://scripts/animals/squirrel_life.gd")
+const DayNight = preload("res://scripts/nature/day_night.gd")
 const SEED := 2114718997
 var w: Node3D
 var camera: Camera3D

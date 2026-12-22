@@ -1,8 +1,8 @@
 extends SceneTree
 # 0.0.8.100 (#311) : contour de visée. Un seul contour (world.selection), à la taille du geste (B + molette), teinté selon
 # le geste (creuser, récupérer, poser), refait seulement quand la visée, la taille ou le geste changent.
-const SmoothTerrain = preload("res://scripts/smooth_terrain.gd")
-const Inventory = preload("res://scripts/inventory.gd")
+const SmoothTerrain = preload("res://scripts/terrain/smooth_terrain.gd")
+const Inventory = preload("res://scripts/items/inventory.gd")
 var checks := 0
 var failures := 0
 

@@ -2,8 +2,8 @@ extends SceneTree
 # 0.0.8.96 (#307, S6) : les sons fabriqués par le jeu sont prêts d'avance (fil de calcul, ou une variante par image
 # sans fils) ; mêmes sons au point près que fabriqués à la demande ; le premier son ne fait plus attendre.
 # Aussi : « Images par seconde au plus » va jusqu'à « ∞ » (sans limite).
-const GameSounds = preload("res://scripts/game_sounds.gd")
-const Settings = preload("res://scripts/user_settings.gd")
+const GameSounds = preload("res://scripts/sounds/game_sounds.gd")
+const Settings = preload("res://scripts/menus/user_settings.gd")
 var checks := 0
 var failures := 0
 

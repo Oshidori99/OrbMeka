@@ -17,10 +17,10 @@ func _run() -> void:
 	root.size = Vector2i(1280, 720)
 	var app: Control = load("res://scenes/main.tscn").instantiate()
 	# Réglages par défaut isolés : jamais ceux du joueur (user://settings.json).
-	app.settings = load("res://scripts/user_settings.gd").new("res://.godot/test-default-settings.json")
+	app.settings = load("res://scripts/menus/user_settings.gd").new("res://.godot/test-default-settings.json")
 	# Textes complets (Synthèse des textes : +) : ce test vérifie tout leur contenu.
 	app.settings.values.text_detail = "plus"
-	app.catalog = load("res://scripts/world_catalog.gd").new("res://.godot/pause-test-unused.json")
+	app.catalog = load("res://scripts/world/world_catalog.gd").new("res://.godot/pause-test-unused.json")
 	app.catalog.worlds.append({"id": "pause-test", "name": "Mon monde", "seed": 123})
 	root.add_child(app)
 	current_scene = app

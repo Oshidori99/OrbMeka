@@ -3,10 +3,10 @@ extends SceneTree
 # des rochers, gestes de 1 et 4 sous-cellules : le dessous de la terre touche le rocher (3 cm de vide au plus ; avant :
 # jusqu'à 1 m mesuré) ; ce qui dépasse du bord n'a pas d'appui et tombe ; en Survie, les joints comptent ; le sol lisse
 # ne change pas.
-const Store = preload("res://scripts/world_store.gd")
-const SmoothTerrain = preload("res://scripts/smooth_terrain.gd")
+const Store = preload("res://scripts/world/world_store.gd")
+const SmoothTerrain = preload("res://scripts/terrain/smooth_terrain.gd")
 const WorldScene = preload("res://scenes/world.tscn")
-const Inventory = preload("res://scripts/inventory.gd")
+const Inventory = preload("res://scripts/items/inventory.gd")
 const FOLDER := "res://.godot/rocher-pose-test-monde"
 var checks := 0
 var failures := 0
@@ -33,7 +33,7 @@ func _run() -> void:
 	Store.delete_folder(FOLDER)
 	w = WorldScene.instantiate()
 	w.terrain_seed = 70621
-	w.generation_options = load("res://scripts/world_generation.gd").defaults()
+	w.generation_options = load("res://scripts/terrain/world_generation.gd").defaults()
 	w.save_folder = FOLDER
 	w.load_distance = 4
 	root.add_child(w)

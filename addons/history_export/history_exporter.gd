@@ -1,7 +1,7 @@
 @tool
 extends EditorExportPlugin
 
-# Même chemin que HISTORY_PATH dans scripts/app.gd.
+# Même chemin que HISTORY_PATH dans scripts/menus/app.gd.
 const HISTORY_PATH := "res://docs/HISTORIQUE.txt"
 
 func _get_name() -> String:

@@ -6,9 +6,9 @@ extends SceneTree
 #   montagnes, neige, grottes, crevasses, pinèdes) : même réponse que les questions d'avant, posées à chaque carré ;
 # - dans un monde (terrain sculpté, herbe arrachée, mottes posées, plage) : les mêmes carrés d'herbe, aux mêmes
 #   places, que le tri d'avant (_grass_skipped), dans le même ordre (le hasard des brins en dépend).
-const SmoothTerrain = preload("res://scripts/smooth_terrain.gd")
-const Generation = preload("res://scripts/world_generation.gd")
-const TerrainMaterials = preload("res://scripts/terrain_materials.gd")
+const SmoothTerrain = preload("res://scripts/terrain/smooth_terrain.gd")
+const Generation = preload("res://scripts/terrain/world_generation.gd")
+const TerrainMaterials = preload("res://scripts/terrain/terrain_materials.gd")
 var checks := 0
 var failures := 0
 var rng := RandomNumberGenerator.new()

@@ -2,8 +2,8 @@ extends SceneTree
 # 0.0.3.22 : les textes (Accueil → Informations, F3, Comment jouer) annoncent les mêmes
 # valeurs que le monde et que les coordonnées affichées : base, zone générée, collines,
 # hauteur et zone de construction, Y 0 sur le sol plat.
-const Settings = preload("res://scripts/user_settings.gd")
-const Terrain = preload("res://scripts/terrain_generator.gd")
+const Settings = preload("res://scripts/menus/user_settings.gd")
+const Terrain = preload("res://scripts/terrain/terrain_generator.gd")
 const WorldRules = preload("res://scripts/world/world.gd")
 var checks := 0
 var failures := 0
@@ -30,7 +30,7 @@ func _run() -> void:
 	settings.values.text_detail = "plus"
 	var app: Control = load("res://scenes/main.tscn").instantiate()
 	app.settings = settings
-	app.catalog = load("res://scripts/world_catalog.gd").new(fixture + ".worlds")
+	app.catalog = load("res://scripts/world/world_catalog.gd").new(fixture + ".worlds")
 	var item: Dictionary = app.catalog.create_world("Mesures", "11")
 	root.add_child(app)
 	current_scene = app

@@ -5,7 +5,7 @@ const Essais = preload("res://tools/essais.gd")
 # l'objet choisi en main, les sacs et ce qu'ils contiennent ; vu à la première personne, de dos et de face.
 # Fenêtre hors écran, sans clavier ni souris (jamais capturée) :
 #   & '<Godot console>' --path . --position 20000,20000 --resolution 960x540 --script res://tools/capture_porte.gd -- <dossier> [joueur.json] [personnage] [case]
-const Inventory = preload("res://scripts/inventory.gd")
+const Inventory = preload("res://scripts/items/inventory.gd")
 
 var w: Node3D
 

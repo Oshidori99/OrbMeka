@@ -4,9 +4,9 @@ extends SceneTree
 # Variables : MESURE=accueil|monde (défaut : les deux, l'un après l'autre), GRAINE (défaut 1864659616).
 # Imprime des lignes « MESURE clé = valeur » : temps (ms), images par seconde, images lentes (> 50 ms), dessins par image,
 # objets dessinés, mémoire. Synchronisation verticale coupée pour mesurer le vrai temps de calcul.
-const Generation = preload("res://scripts/world_generation.gd")
-const TreeParts = preload("res://scripts/tree_parts.gd")
-const Inventory = preload("res://scripts/inventory.gd")
+const Generation = preload("res://scripts/terrain/world_generation.gd")
+const TreeParts = preload("res://scripts/nature/tree_parts.gd")
+const Inventory = preload("res://scripts/items/inventory.gd")
 
 func _initialize() -> void:
 	# 0.0.8.14 : jamais la souris de l'utilisateur capturée (un monde ouvert la capture) : rendue libre à chaque image.

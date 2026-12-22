@@ -1,7 +1,7 @@
 extends SceneTree
 # 0.0.7.21 : Paramètres → Vidéo → Qualité d'affichage : Performance, Équilibré (défaut sur PC), Beauté (l'affichage d'avant),
 # Personnalisé dès qu'un réglage ne correspond plus ; ombres et anticrénelage appliqués au jeu.
-const Settings = preload("res://scripts/user_settings.gd")
+const Settings = preload("res://scripts/menus/user_settings.gd")
 var checks := 0
 var failures := 0
 
@@ -29,7 +29,7 @@ func _run() -> void:
 	check(Settings.PRESETS.beauty.grass_density == "medium" and Settings.PRESETS.beauty.shadows == "far" and Settings.PRESETS.beauty.view_distance == 16.0 and Settings.PRESETS.beauty.far_extra == 24.0, "Beauté: the look of before (medium grass, shadows to 64 m), 16 zones and +24 since 0.0.7.22")
 	var app: Control = load("res://scenes/main.tscn").instantiate()
 	app.settings = settings
-	app.catalog = load("res://scripts/world_catalog.gd").new(fixture + ".worlds")
+	app.catalog = load("res://scripts/world/world_catalog.gd").new(fixture + ".worlds")
 	root.add_child(app)
 	current_scene = app
 	await process_frame

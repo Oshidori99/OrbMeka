@@ -3,8 +3,8 @@ extends SceneTree
 # glisser, lent et lourd) : le sol d'origine ne glisse plus en talus ; seul ce qui est posé ou déplacé glisse, et ce qui
 # n'a plus rien dessous tombe toujours. Un tas de sable posé s'étale encore. Les zones touchées par une chute sont refaites
 # ensemble, moins souvent.
-const SmoothTerrain = preload("res://scripts/smooth_terrain.gd")
-const Generation = preload("res://scripts/world_generation.gd")
+const SmoothTerrain = preload("res://scripts/terrain/smooth_terrain.gd")
+const Generation = preload("res://scripts/terrain/world_generation.gd")
 var checks := 0
 var failures := 0
 

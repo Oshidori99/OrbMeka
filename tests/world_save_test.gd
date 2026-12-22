@@ -1,9 +1,9 @@
 extends SceneTree
 # 0.0.5 : dossier du monde, sauvegarde des différences, rechargement (deux processus), migration,
 # duplication, suppression, fichiers illisibles.
-const Catalog = preload("res://scripts/world_catalog.gd")
-const Store = preload("res://scripts/world_store.gd")
-const Zones = preload("res://scripts/world_zones.gd")
+const Catalog = preload("res://scripts/world/world_catalog.gd")
+const Store = preload("res://scripts/world/world_store.gd")
+const Zones = preload("res://scripts/terrain/world_zones.gd")
 const WorldScene = preload("res://scenes/world.tscn")
 const PATH := "res://.godot/world-save-test.json"
 const OLD_PATH := "res://.godot/world-save-old-test.json"

@@ -4,10 +4,10 @@ extends SceneTree
 # les pentes ; R et clic gauche (« casser / arracher » : au sol ; « casser / récupérer des objets » : ramassée)
 # arrachent l'herbe (sol herbeux d'origine reconnu) ; effet de dégât selon sa force (#242) ; ficelage en croix sur la
 # tête ; outil tenu le manche dressé.
-const Settings = preload("res://scripts/user_settings.gd")
-const Catalog = preload("res://scripts/world_catalog.gd")
-const Inventory = preload("res://scripts/inventory.gd")
-const ToolModels = preload("res://scripts/tool_models.gd")
+const Settings = preload("res://scripts/menus/user_settings.gd")
+const Catalog = preload("res://scripts/world/world_catalog.gd")
+const Inventory = preload("res://scripts/items/inventory.gd")
+const ToolModels = preload("res://scripts/items/tool_models.gd")
 var checks := 0
 var failures := 0
 

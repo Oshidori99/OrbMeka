@@ -2,8 +2,8 @@ extends SceneTree
 # 0.0.8.62 (demande de l'utilisateur ; le mode « Récupérer des objets » du clic gauche a été retiré en 0.0.8.63) :
 # la case où vont les objets récupérés : S + E puis la molette (ou S + E sur une case
 # de l'inventaire), entourée en turquoise ; pleine : ailleurs, avec un message ; enregistrée.
-const Inventory = preload("res://scripts/inventory.gd")
-const Controls = preload("res://scripts/controls.gd")
+const Inventory = preload("res://scripts/items/inventory.gd")
+const Controls = preload("res://scripts/menus/controls.gd")
 var checks := 0
 var failures := 0
 

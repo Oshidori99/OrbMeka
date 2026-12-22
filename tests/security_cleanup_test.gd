@@ -2,7 +2,7 @@ extends SceneTree
 # 0.0.4.21 : sécurité du launcher (numéros de version simples, serveurs de GitHub seulement, zip vérifié
 # par son empreinte SHA-256) et place dans AppData (seules les versions jouées récemment restent
 # installées, bouton Supprimer) ; restes du premier commit retirés, prototypes rangés.
-const Launcher = preload("res://scripts/launcher.gd")
+const Launcher = preload("res://scripts/menus/launcher.gd")
 var checks := 0
 var failures := 0
 
@@ -46,7 +46,7 @@ func _run() -> void:
 	file.close()
 	var digest := "sha256:" + FileAccess.get_sha256(sample)
 	check(Launcher.digest_matches(sample, digest) and not Launcher.digest_matches(sample, "sha256:" + "0".repeat(64)) and not Launcher.digest_matches(sample, "md5:x"), "file checked against its SHA-256")
-	var source := FileAccess.get_file_as_string("res://scripts/launcher.gd")
+	var source := FileAccess.get_file_as_string("res://scripts/menus/launcher.gd")
 	check(source.contains("not digest_matches(dir.path_join(file), digests[version])") and source.contains("DirAccess.remove_absolute(dir.path_join(file))"), "a wrong digest: zip deleted, never opened")
 	# Place : versions jouées gardées, les autres supprimées.
 	var saved_root := Launcher.root
@@ -60,8 +60,8 @@ func _run() -> void:
 	check(Launcher.remove_version("0.0.4.1") and not Launcher.installed().has("0.0.4.1") and not Launcher.remove_version("0.0.9.9"), "one version removed on demand")
 	# Bouton Supprimer dans le launcher.
 	var app: Control = load("res://scenes/main.tscn").instantiate()
-	app.settings = load("res://scripts/user_settings.gd").new(fixture + ".json")
-	app.catalog = load("res://scripts/world_catalog.gd").new(fixture + ".worlds")
+	app.settings = load("res://scripts/menus/user_settings.gd").new(fixture + ".json")
+	app.catalog = load("res://scripts/world/world_catalog.gd").new(fixture + ".worlds")
 	app.launcher_online = false
 	root.add_child(app)
 	current_scene = app

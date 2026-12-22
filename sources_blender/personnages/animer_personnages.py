@@ -7,7 +7,7 @@
 # bassin, son déplacement (se baisser, rebond de la course). Les gestes de la main sont faits par le bras gauche (règle de
 # 0.0.8.57 : la main gauche prend l'objet choisi) ; le jeu les retourne pour le bras droit si besoin.
 # Le script peut poser le squelette d'un personnage (aperçu : poser_clip, images rendues), et écrit les clips pour le jeu
-# dans scripts/character_animations.gd (données seules, lues par character_rig.gd), en axes du jeu (Godot : Y vers le
+# dans scripts/player/character_animations.gd (données seules, lues par character_rig.gd), en axes du jeu (Godot : Y vers le
 # haut) : rotation (x, y, z, w) de Blender → (x, z, -y, w) ; déplacement (x, y, z) → (x, z, -y).
 # Lancer dans Blender : exec(open(r"<dossier du jeu>/sources_blender/personnages/animer_personnages.py").read())
 # Variables : ORBMEKA_SANS_EXPORT=1 (ne rien écrire). Scène d'aperçu : OrbMeka_Animations.
@@ -30,7 +30,7 @@ except ImportError:
 
 GAME = os.environ.get("ORBMEKA_GAME", r"C:\Users\Dev\Desktop\Godot\orb-meka")
 FOLDER = os.path.join(GAME, "assets", "characters")
-OUTPUT = os.path.join(GAME, "scripts", "character_animations.gd")
+OUTPUT = os.path.join(GAME, "scripts", "player", "character_animations.gd")
 SCENE = "OrbMeka_Animations"
 REFERENCE = "boy14"
 FPS = 30

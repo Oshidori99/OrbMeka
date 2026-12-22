@@ -5,8 +5,8 @@ extends SceneTree
 # - deux zones voisines donnent la même valeur à leurs sommets communs (pas de couture) ;
 # - une zone lit les points de son coin − 3 à son coin + 18 (zones_using) ;
 # - l'occlusion à l'écran (SSAO) seulement avec les ombres « Loin » (Beauté) sur PC.
-const Generation = preload("res://scripts/world_generation.gd")
-const SmoothTerrain = preload("res://scripts/smooth_terrain.gd")
+const Generation = preload("res://scripts/terrain/world_generation.gd")
+const SmoothTerrain = preload("res://scripts/terrain/smooth_terrain.gd")
 const WorldScript = preload("res://scripts/world/world.gd")
 var checks := 0
 var failures := 0

@@ -9,10 +9,10 @@ extends SceneTree
 # - un tas pas plein est complété d'abord ; les tas ont leur propre limite ;
 # - un arbre abattu : R fait tomber ses feuilles, puis le défait en bûches ;
 # - aucune feuille ne disparaît : un morceau qui devient du bois laisse tomber les siennes (un rameau garde les siennes).
-const Trees = preload("res://scripts/trees.gd")
-const TreeParts = preload("res://scripts/tree_parts.gd")
-const Inventory = preload("res://scripts/inventory.gd")
-const GroundItems = preload("res://scripts/ground_items.gd")
+const Trees = preload("res://scripts/nature/trees.gd")
+const TreeParts = preload("res://scripts/nature/tree_parts.gd")
+const Inventory = preload("res://scripts/items/inventory.gd")
+const GroundItems = preload("res://scripts/items/ground_items.gd")
 var checks := 0
 var failures := 0
 

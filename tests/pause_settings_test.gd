@@ -1,8 +1,8 @@
 extends SceneTree
 # 0.0.3.9 : Paramètres dans la pause (2e bouton), réglages appliqués en direct,
 # Attributs proposant le mode développeur dans un monde par défaut.
-const Settings = preload("res://scripts/user_settings.gd")
-const Catalog = preload("res://scripts/world_catalog.gd")
+const Settings = preload("res://scripts/menus/user_settings.gd")
+const Catalog = preload("res://scripts/world/world_catalog.gd")
 var checks := 0
 var failures := 0
 

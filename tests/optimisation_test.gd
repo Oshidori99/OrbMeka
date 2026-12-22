@@ -3,14 +3,14 @@ extends SceneTree
 # leurs colonnes, relevés du lointain limités, détails fins du sol au loin, mipmaps des feuilles et de l'écorce, taille de la
 # carte des ombres (réglage, préréglages, anciens fichiers), qualité Performance proposée une fois sur un PC lent, module de
 # diagnostic (sortes, effets, réglages à essayer) et console de mesure du Web.
-const Settings = preload("res://scripts/user_settings.gd")
-const Catalog = preload("res://scripts/world_catalog.gd")
-const Generation = preload("res://scripts/world_generation.gd")
-const SmoothTerrain = preload("res://scripts/smooth_terrain.gd")
-const TerrainWorkers = preload("res://scripts/terrain_workers.gd")
+const Settings = preload("res://scripts/menus/user_settings.gd")
+const Catalog = preload("res://scripts/world/world_catalog.gd")
+const Generation = preload("res://scripts/terrain/world_generation.gd")
+const SmoothTerrain = preload("res://scripts/terrain/smooth_terrain.gd")
+const TerrainWorkers = preload("res://scripts/terrain/terrain_workers.gd")
 const WorldScript = preload("res://scripts/world/world.gd")
-const Diagnostic = preload("res://scripts/diagnostic.gd")
-const FrozenShot = preload("res://scripts/frozen_shot.gd")
+const Diagnostic = preload("res://scripts/diagnostic/diagnostic.gd")
+const FrozenShot = preload("res://scripts/menus/frozen_shot.gd")
 var checks := 0
 var failures := 0
 
@@ -106,7 +106,7 @@ func _run() -> void:
 	check(hidden_ok and effects_ok and Diagnostic.sorted(world).terrain.filter(func(node): return node.visible).size() == shown_terrain and world.environment.fog_enabled and not world.TerrainMaterials.simple, "diagnostic: hide, switch off, then everything back as before")
 	check(Diagnostic.spot_target(world, "depart").size() == 2 and Diagnostic.spot_target(world, "foret").size() == 2 and Diagnostic.go_to_spot(world, "lac"), "diagnostic: measuring spots found (start, forest, lake)")
 	# Console du Web : le script se charge et a ses commandes.
-	var console: Script = load("res://scripts/web_diagnostic.gd")
+	var console: Script = load("res://scripts/diagnostic/web_diagnostic.gd")
 	var methods := console.get_script_method_list().map(func(method): return method.name)
 	check(["_help", "_go", "_hide", "_show", "_all", "_measure", "_state"].all(func(name): return name in methods), "Web measuring console: commands present")
 	# --- Qualité conseillée sur un PC lent ---
@@ -133,16 +133,16 @@ func _run() -> void:
 	var blurred: Texture2D = FrozenShot.take(root, root.get_texture(), 8)
 	check(blurred is ViewportTexture and (blurred.get_meta("vue") as SubViewport).size == Vector2i(160, 90) and (blurred.get_meta("vue") as SubViewport).render_target_update_mode == SubViewport.UPDATE_ONCE, "S5: the blurred picture: an eighth of the screen, drawn once, never read back")
 	FrozenShot.drop(blurred)
-	check(not FileAccess.get_file_as_string("res://scripts/crafting_ui.gd").contains("get_image()") and not FileAccess.get_file_as_string("res://scripts/app.gd").contains("get_image()"), "S5: crafting and pause never read the screen back")
+	check(not FileAccess.get_file_as_string("res://scripts/items/crafting_ui.gd").contains("get_image()") and not FileAccess.get_file_as_string("res://scripts/menus/app.gd").contains("get_image()"), "S5: crafting and pause never read the screen back")
 	# 0.0.9.20 (#327, D1) : le premier menu n'attend plus le code du monde (lu en arrière-plan).
 	var early := true
-	for path in ["res://scripts/app_base.gd", "res://scripts/app.gd", "res://scripts/app_settings.gd", "res://scripts/app_controls.gd", "res://scripts/app_launcher.gd", "res://scripts/menu_showcase.gd"]:
+	for path in ["res://scripts/menus/app_base.gd", "res://scripts/menus/app.gd", "res://scripts/menus/app_settings.gd", "res://scripts/menus/app_controls.gd", "res://scripts/menus/app_launcher.gd", "res://scripts/menus/menu_showcase.gd"]:
 		var source := FileAccess.get_file_as_string(path)
 		if source.contains("preload(\"res://scenes/world.tscn\")") or source.contains("preload(\"res://scripts/world/world.gd\")"):
 			early = false
 	check(early and WorldScript.base_side() == Generation.half_zones() * 16 and WorldScript.sand_area() == roundi(PI * 2.6 * 2.6) and WorldScript.MAX_BUILD_HEIGHT == 25, "D1: no menu script preloads the world (world_basics.gd answers for it, same values)")
 	# 0.0.9.20 (#327, P2) : un squelette au calme (respiration seule) : mis à jour une fois sur deux par le joueur.
-	var rig: RefCounted = load("res://scripts/character_rig.gd").new()
+	var rig: RefCounted = load("res://scripts/player/character_rig.gd").new()
 	var calm: bool = rig.quiet()
 	rig.gesture = "prendre"
 	check(calm and not rig.quiet(), "P2: a rig at rest is « quiet », not during a gesture")

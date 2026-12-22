@@ -2,8 +2,8 @@ extends SceneTree
 # 0.0.6.8 : nager. Dans un lac profond, le joueur remonte et flotte les yeux hors de l'eau ; Se baisser plonge,
 # Sauter remonte, on avance plus lentement qu'à pied ; hors de l'eau, on ne nage pas ; une rivière pousse vers l'aval.
 # 0.0.6.8 aussi : aucune zone de terrain oubliée (on voyait à travers les montagnes là où un sommet manquait).
-const SmoothTerrain = preload("res://scripts/smooth_terrain.gd")
-const Settings = preload("res://scripts/user_settings.gd")
+const SmoothTerrain = preload("res://scripts/terrain/smooth_terrain.gd")
+const Settings = preload("res://scripts/menus/user_settings.gd")
 const DELTA := 1.0 / 60.0
 var checks := 0
 var failures := 0
@@ -26,7 +26,7 @@ func swim(player: CharacterBody3D, direction: Vector2, stroke: float, frames: in
 
 func _run() -> void:
 	var world: Node3D = load("res://scenes/world.tscn").instantiate()
-	world.generation_options = load("res://scripts/world_generation.gd").defaults()
+	world.generation_options = load("res://scripts/terrain/world_generation.gd").defaults()
 	world.terrain_seed = 42
 	root.add_child(world)
 	await process_frame

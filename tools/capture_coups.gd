@@ -5,9 +5,9 @@ const Essais = preload("res://tools/essais.gd")
 # relance), vus à la première personne puis de côté (le corps), en planches d'images : une par coup et par vue.
 # Fenêtre hors écran, petite, sans clavier ni souris (jamais capturée) :
 #   & '<Godot console>' --path . --position 20000,20000 --resolution 480x270 --script res://tools/capture_coups.gd -- <dossier> [coup]
-const Inventory = preload("res://scripts/inventory.gd")
-const GestureClock = preload("res://scripts/gesture_clock.gd")
-const Animations = preload("res://scripts/character_animations.gd")
+const Inventory = preload("res://scripts/items/inventory.gd")
+const GestureClock = preload("res://scripts/player/gesture_clock.gd")
+const Animations = preload("res://scripts/player/character_animations.gd")
 
 var w: Node3D
 

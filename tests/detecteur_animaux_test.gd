@@ -1,21 +1,21 @@
 extends SceneTree
-# 0.0.9.29 (#377), refait en 0.0.9.40 (#391) : les boussoles des animaux (scripts/animal_detector.gd, animal_compass.gd).
+# 0.0.9.29 (#377), refait en 0.0.9.40 (#391) : les boussoles des animaux (scripts/animals/animal_detector.gd, animal_compass.gd).
 # - Classement : chaque espèce à la distance de son animal le plus proche (membres simulés, sinon centre du territoire) ;
 #   Tab : l'animal suivant de la liste (le plus proche d'abord), les absents passés ; clic droit : la liste ouverte.
 # - Huit objets partout : onglet Animaux du Créatif (une case et son « + »), image, détails, carnet, en main et au sol.
 # - Dans un monde : la boussole en haut de l'écran tant qu'on en tient une, l'image de l'animal et sa distance ; l'aiguille
 #   suit le regard, à l'écran et en main ; une boussole d'une espèce ne montre qu'elle ; le choix gardé avec le monde.
-const Generation = preload("res://scripts/world_generation.gd")
-const Detector = preload("res://scripts/animal_detector.gd")
-const Inventory = preload("res://scripts/inventory.gd")
-const ItemIcons = preload("res://scripts/item_icons.gd")
-const Carnet = preload("res://scripts/carnet.gd")
-const ReturnOrb = preload("res://scripts/return_orb.gd")
-const Controls = preload("res://scripts/controls.gd")
-const GroundItems = preload("res://scripts/ground_items.gd")
-const MeshArrays = preload("res://scripts/mesh_arrays.gd")
-const AnimalSpecies = preload("res://scripts/animal_species.gd")
-const Store = preload("res://scripts/world_store.gd")
+const Generation = preload("res://scripts/terrain/world_generation.gd")
+const Detector = preload("res://scripts/animals/animal_detector.gd")
+const Inventory = preload("res://scripts/items/inventory.gd")
+const ItemIcons = preload("res://scripts/items/item_icons.gd")
+const Carnet = preload("res://scripts/items/carnet.gd")
+const ReturnOrb = preload("res://scripts/items/return_orb.gd")
+const Controls = preload("res://scripts/menus/controls.gd")
+const GroundItems = preload("res://scripts/items/ground_items.gd")
+const MeshArrays = preload("res://scripts/terrain/mesh_arrays.gd")
+const AnimalSpecies = preload("res://scripts/animals/animal_species.gd")
+const Store = preload("res://scripts/world/world_store.gd")
 const WorldScene = preload("res://scenes/world.tscn")
 const FOLDER := "res://.godot/detecteur-test-monde"
 const SEED := 2114718997
@@ -167,7 +167,7 @@ func _run() -> void:
 	check(not hud.list.visible, "the list goes away by itself")
 	# Deux animaux au même endroit : celui qu'on a choisi devant, même plus loin ; « tous » : le plus proche.
 	var pair := [[10.0, "renard", Vector3.ZERO], [80.0, "pic", Vector3.ZERO]]
-	var fake = load("res://scripts/animal_compass.gd").new()
+	var fake = load("res://scripts/animals/animal_compass.gd").new()
 	fake.show_animals(pair, "pic", false, {"renard": 1.0, "pic": 1.0}, 0.0)
 	var chosen_front: bool = fake.order == ["renard", "pic"] and fake.distance == "80 m"
 	fake.show_animals(pair, "", false, {"renard": 1.0, "pic": 1.0}, 0.0)

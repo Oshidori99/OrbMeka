@@ -2,9 +2,9 @@ extends SceneTree
 # 0.0.4.12 : choisir un personnage le fait parler (humains : synthèse vocale du système, plus aiguë
 # pour les jeunes, phrases selon l'âge) ou crier (animaux : cris fabriqués par le jeu).
 # Volume : Paramètres généraux → Son → Volume des personnages.
-const Settings = preload("res://scripts/user_settings.gd")
-const CharacterPreview = preload("res://scripts/character_preview.gd")
-const Voices = preload("res://scripts/character_voices.gd")
+const Settings = preload("res://scripts/menus/user_settings.gd")
+const CharacterPreview = preload("res://scripts/player/character_preview.gd")
+const Voices = preload("res://scripts/player/character_voices.gd")
 var checks := 0
 var failures := 0
 
@@ -50,7 +50,7 @@ func _run() -> void:
 	var settings := Settings.new(fixture)
 	var app: Control = load("res://scenes/main.tscn").instantiate()
 	app.settings = settings
-	app.catalog = load("res://scripts/world_catalog.gd").new(fixture + ".worlds")
+	app.catalog = load("res://scripts/world/world_catalog.gd").new(fixture + ".worlds")
 	root.add_child(app)
 	current_scene = app
 	await process_frame
