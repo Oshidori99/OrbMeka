@@ -172,7 +172,8 @@ const SCARE_TRUST := 0.02
 const SEE_DISTANCE := 20.0
 const APPROACH_DISTANCE := 2.0
 const APPROACH_EVERY := 120.0
-# Il vient attendre à cette distance devant le joueur qui tient ce qu'il aime ; il le voit venir de flee_at × BEG_REACH.
+# Il vient attendre à cette distance devant le joueur qui tient ce qu'il aime ; il le voit venir de flee_at × BEG_REACH
+# (0.0.9.39, #394 : ou de « beg_at » de son espèce : Nekoshi, 7 m).
 const BEG_DISTANCE := 0.6
 const BEG_REACH := 1.6
 # Créatif : animaux posés (une famille d'un seul, territoire de PLACED_RADIUS m), PLACED_MAX au plus par monde.
@@ -1021,7 +1022,7 @@ func _think(animal: Animal, family: Family, night: bool) -> void:
 			pass
 		elif animal.accepted:
 			var calm_now: bool = not moving and not animal.airborne and not animal.leaping and animal.state != Species.SLEEP and animal.state != Species.EAT
-			if calm_now and likes(family, observer_holds) and distance < float(info.flee_at) * BEG_REACH and distance > BEG_DISTANCE + 0.4:
+			if calm_now and likes(family, observer_holds) and distance < float(info.get("beg_at", float(info.flee_at) * BEG_REACH)) and distance > BEG_DISTANCE + 0.4:
 				if _greet(animal, family, distance):
 					return
 			# 0.0.9.8 (#60) : Brioche vient de lui-même se frotter au joueur qui reste tranquille près de lui.
@@ -2920,6 +2921,17 @@ func unique_at(species: String) -> Vector3:
 			return family.members[0].position
 		return Vector3(family.home.x, _floor(family.home.x, family.home.y), family.home.y)
 	return Vector3.INF
+
+# 0.0.9.39 (#394) : le joueur va y être emmené : la famille apparaît tout de suite (ou rattrape le temps passé au loin),
+# pour connaître sa vraie place : sans cela, il pouvait se retrouver plus près que prévu une fois le joueur arrivé.
+func wake_unique(species: String) -> Vector3:
+	for family: Family in by_species.get(species, []):
+		if family.level != NEAR:
+			_change_level(family, NEAR)
+			far.erase(family)
+			near.append(family)
+		break
+	return unique_at(species)
 
 # Où Brioche ronronne en ce moment (il se frotte) : au plus un endroit, pour le son en boucle (world.gd).
 # 0.0.9.14 (#358, demande de l'utilisateur : on ne l'entendait presque jamais) : aussi en mangeant sa Ronronnelle, et au
