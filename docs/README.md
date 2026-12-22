@@ -4296,7 +4296,7 @@ Résultat : 30 tests, 0 échec.
   couché, tout mignon : grosse tête douce, grands yeux noirs brillants,
   joues pêche avec petits traits, nez en cœur, sourire, oreilles lavande,
   petite queue, et une **couronne dorée** à orbes turquoise, inclinée.
-- Création originale d'OrbMeka, dans l'esprit des peluches mochi, sans
+- Création originale d'OrbMeka, sans
   reprendre de personnage existant (ni visage, ni couleurs, ni nom).
 - Aperçu de référence : docs/idees/brioche-0.0.3.20.png.
 
