@@ -1,6 +1,17 @@
-# OrbMeka™ — prototype 0.0.9.32
+# OrbMeka™ — prototype 0.0.9.33
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
+
+## 0.0.9.33 — Sphères plus fortes, chocs plus rares
+Publiée. Suite de #383 (sphères), demande de l'utilisateur du 22.12.
+- **Dégâts** : 6 points par choc au lieu de 2 (3 en facile, 9 en difficile ; en paix et céleste, elle ne se fâche pas).
+- **Moins souvent** : une charge toutes les 3,5 s environ au lieu de 1,8 s. Elle dépasse le joueur de 7 m au lieu de 3
+  (moins si l'eau, un trou, un rocher ou une pente l'en empêche) et roule un peu plus vite (7 m/s au lieu de 6).
+- **Élan** : frappée de tout près, elle roule d'abord en arrière (6 m du joueur), marque un temps, puis charge.
+- Mêmes familles, mêmes mondes : seul le combat change.
+- Tests réussis : combat, animaux, detecteur_animaux, prototype, history_resume.
+- À tester : Survie, frapper une sphère : elle recule, s'arrête, fonce ; un pas de côté suffit à l'éviter ; touché : 6
+  points de vie en moins (difficulté moyenne) et elle continue loin derrière nous avant de revenir.
 
 ## 0.0.9.32 — Grandes sphères
 Publiée. #383 (sphères bien plus grosses et plus nombreuses). Tous les tests sur GitHub ([tests]).
@@ -9,7 +20,7 @@ Publiée. #383 (sphères bien plus grosses et plus nombreuses). Tous les tests s
   fuite suivent la taille.
 - **On ne la traverse plus** : calme, une sphère repousse le joueur à son bord (glisse contre les pentes et les murs) ;
   fâchée, sa charge nous roule toujours dessus.
-- **Nombre** : 2,5 fois plus de familles, plus serrées, seulement dans les nouveaux mondes (sphere version 2) ; les mondes
+- **Nombre** : environ 2 fois plus de familles (63 au lieu de 30 dans le monde d'essai), plus serrées, seulement dans les nouveaux mondes (sphere version 2) ; les mondes
   existants gardent leurs sphères.
 - Tests réussis : combat, animaux, contour_visee, detecteur_animaux, perf_guard, puis tous sur GitHub.
 - À tester : nouveau monde (Créatif), onglet Animaux, poser un œuf de sphère : elle fait 1,5 m, lisible et pas effrayante ;

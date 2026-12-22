@@ -176,7 +176,7 @@ L'utilisateur peut lancer Claude Code dans le cloud depuis son téléphone, sur 
   `.\tools\mesurer.ps1` (`-Carte 1` = Radeon 610M, le « PC bon marché » ; résultats dans docs/mesures/ ; il note les
   images gelées et les shaders préparés, « gel_N ») et tableau docs/idees/optimisation.md (idées restantes et non
   retenues comprises ; S9 en 0.1.5).
-- **0.0.9 — Animaux** : 0.0.9.32 publiée (21.12 : sphères de 1,5 m, #383 ; 0.0.9.31 : ↑ ↓ font bouger les barres d'Attributs, #384 ; 0.0.9.30 : gros bois à mains nues
+- **0.0.9 — Animaux** : 0.0.9.33 publiée (22.12 : sphères, 6 points par choc mais plus rares ; 0.0.9.32 : sphères de 1,5 m, #383 ; 0.0.9.31 : ↑ ↓ font bouger les barres d'Attributs, #384 ; 0.0.9.30 : gros bois à mains nues
   #390). **Restent** (plan validé le 21.12, Opus ; effort élevé fini) :
   **effort extra** (l'utilisateur préfère du bon travail, 21.12) : #380 (balle de fibres lancée, écureuils et
   renard jouent), #388 (apparence de Nekoshi : piste B « petit céleste » choisie, yeux ambre, vraies pattes, coussinets
