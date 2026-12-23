@@ -209,6 +209,7 @@ static func set_effect(world: Node3D, effect: String, on: bool) -> bool:
 				var textures: Dictionary = _effects.get(effect, {})
 				for kind in textures:
 					Trees.material(kind, "leaves").albedo_texture = textures[kind]
+					Trees.material(kind, "leaves_far").albedo_texture = textures[kind]
 			else:
 				var textures := {}
 				for kind in range(Trees.FILES.size()):
@@ -222,6 +223,7 @@ static func set_effect(world: Node3D, effect: String, on: bool) -> bool:
 						image.decompress()
 					image.generate_mipmaps()
 					material.albedo_texture = ImageTexture.create_from_image(image)
+					Trees.material(kind, "leaves_far").albedo_texture = material.albedo_texture
 				_effects[effect] = textures
 		# Ombres des arbres : seulement celles des arbres proches (modèles simplifiés du lointain sans ombre).
 		"ombres_arbres_proches", "ombres_sans_arbres":

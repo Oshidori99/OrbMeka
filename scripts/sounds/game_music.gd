@@ -47,8 +47,14 @@ static func of(node: Node) -> Node:
 	node.add_child(made)
 	return made
 
+# 0.0.9.52 (optimisation) : la réponse est gardée : la partie la demande à chaque image (ask), et chaque recherche de
+# fichier coûtait à elle seule plus que tout le reste de la musique ; les fichiers du jeu ne changent pas en jouant.
+static var _known := {}
+
 static func has(track: String) -> bool:
-	return ResourceLoader.exists(FOLDER + track + ".ogg")
+	if not _known.has(track):
+		_known[track] = ResourceLoader.exists(FOLDER + track + ".ogg")
+	return _known[track]
 
 func _ready() -> void:
 	# La musique continue pendant la pause (menu Échap).

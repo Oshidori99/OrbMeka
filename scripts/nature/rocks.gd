@@ -77,6 +77,7 @@ static func pebble_mesh(shape: int) -> ArrayMesh:
 		for index in [face[0], face[2], face[1]]:
 			tool.add_vertex(points[index])
 	tool.generate_normals()
+	_share(tool, spec)
 	_pebble_meshes[shape] = tool.commit()
 	return _pebble_meshes[shape]
 
@@ -118,9 +119,16 @@ static func rock_mesh(size: int, shape: int) -> ArrayMesh:
 			tool.add_vertex(points[index])
 			corners.append(points[index])
 	tool.generate_normals()
+	_share(tool, spec)
 	_meshes[key] = tool.commit()
 	_corners[key] = corners
 	return _meshes[key]
+
+# 0.0.9.52 (optimisation) : les sommets pareils calculés une seule fois par la carte graphique (un caillou : 42 au lieu de 240, un
+# rocher : 162 au lieu de 960) ; mêmes triangles, dans le même ordre. Rien à partager pour la forme à facettes nettes.
+static func _share(tool: SurfaceTool, spec: Dictionary) -> void:
+	if not spec.get("facets", false):
+		tool.index()
 
 static func _noise_for(size: int, shape: int) -> FastNoiseLite:
 	var noise := FastNoiseLite.new()

@@ -3,6 +3,8 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Animaux » (0.0.9) ===
 
+0.0.9.52 — Arbres au loin et rochers plus légers : un calcul inutile enlevé des feuilles au loin et des ombres, sommets des rochers et des cailloux calculés une seule fois (environ 1 ms de moins par image en forêt sur un PC bon marché) ; musique et branches mortes au sol plus légères aussi ; même image, même jeu
+
 0.0.9.51 — Animaux sans à-coups : leurs modèles et leurs familles sont préparés d'avance, un peu à chaque image, au lieu de tout faire d'un coup quand un nouvel animal arrive (à-coup le plus long en marchant : 12 → 5 à 7 ms sur un PC bon marché) ; mêmes animaux, même comportement
 
 0.0.9.50 — Ciel plus léger sur un PC bon marché : ses reflets (sur l'eau et tout ce qui brille) étaient refaits à chaque image tant que le soleil avançait ; maintenant seulement quand il a assez bougé ; même image, 6 à 8 % d'images par seconde en plus le jour
