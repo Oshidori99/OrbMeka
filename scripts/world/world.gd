@@ -21,7 +21,7 @@ func _ready() -> void:
 	_create_ground()
 	# 0.0.6.18 (#175) : modèles d'arbres lus d'avance (en arrière-plan sur PC) pendant que le terrain se prépare.
 	if relief and int(generation_options.get("version", 0)) >= 21:
-		Trees.read_ahead(Trees.FORMS if int(generation_options.get("version", 0)) >= 29 else 1)
+		TreeParts.read_ahead(Trees.FORMS if int(generation_options.get("version", 0)) >= 29 else 1)
 	# 0.0.9.51 (optimisation) : ceux des animaux de ce monde aussi (animal_view.gd).
 	if relief and not generation_options.is_empty():
 		Animals.AnimalView.read_ahead(AnimalSpecies.complete(animal_versions))
@@ -362,9 +362,10 @@ func opening_progress(near_only: bool = false) -> float:
 	# Le lointain (horizon) prêt avant de montrer le monde ; near_only : quelques pièces de plus arrivent avec chaque colonne
 	# construite (mesuré : 0 à 6), on n'attend pas les dernières.
 	var far := 1.0 if far_queue.size() <= (NEAR_FAR_LEFT if near_only else 0) else 0.5
-	return columns * 0.6 + warm * 0.15 + details * 0.15 + far * 0.1
+	# 0.0.9.54 (optimisation) : et l'inventaire, la fabrication et le carnet préparés d'avance (world_items.gd _step_ui_prewarm).
+	var screens := 1.0 if ui_prewarm_left == 0 else 0.9
+	return (columns * 0.6 + warm * 0.15 + details * 0.15 + far * 0.1) * screens
 
-const NEAR_REVEAL_ZONES := 4
 const NEAR_FAR_LEFT := 8
 const MapUI = preload("res://scripts/world/map_ui.gd")
 const ItemIcons = preload("res://scripts/items/item_icons.gd")
@@ -1736,11 +1737,12 @@ func _process(delta: float) -> void:
 	_update_coordinates()
 
 
-# Un modèle de plus préparé d'avance. Image calme (rien à construire) : d'abord les arbres, puis les animaux. 0.0.9.51 :
-# ceux des animaux aussi derrière l'écran de chargement, à chaque image (le premier d'une sorte peut coûter 30 ms).
+# Un modèle de plus préparé d'avance. Image calme (rien à construire) : d'abord les arbres (0.0.9.54 : avec leurs squelettes et
+# les plantes), puis les animaux. 0.0.9.51 : ceux des animaux aussi derrière l'écran de chargement, à chaque image (le premier
+# d'une sorte peut coûter 30 ms).
 func _warm_models() -> void:
 	var calm := terrain_queue.is_empty() and far_queue.is_empty() and tree_queue.is_empty()
-	if calm and Trees.warm_next():
+	if calm and TreeParts.warm_next():
 		return
 	if (calm or behind_loading) and animals != null and animals.view != null:
 		animals.view.warm_next()

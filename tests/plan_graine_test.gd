@@ -50,6 +50,25 @@ func _initialize() -> void:
 		if var_to_bytes(computed.get(property.name)) != var_to_bytes(read.get(property.name)):
 			different.append(property.name)
 	check(different.is_empty(), "every value of the prepared seed is the same, read or computed (different: %s)" % str(different))
+	# 0.0.9.54 (optimisation) : reliefs et sols autour d'une zone : pas gardés, refaits à la demande, les mêmes.
+	var around: Array = computed._regions_near.keys()
+	var same_around := func(zone: Vector2i) -> bool: return var_to_bytes(read._landforms_near(zone)) == var_to_bytes(computed._forms_near[zone]) and var_to_bytes(read._soil_regions_near(zone)) == var_to_bytes(computed._regions_near[zone])
+	check(around.size() > 1000 and around.all(same_around), "landforms and soils around a zone: not kept, made again on demand, the same (%d zones)" % around.size())
+	# 0.0.9.54 (optimisation) : les objets communs à plusieurs zones le restent (avant : une copie par zone, 120 Mo de plus par
+	# copie du terrain) : une boule de grotte de la liste de deux zones voisines est relue une seule fois.
+	var common := 0
+	var copied := 0
+	for zone: Vector3i in computed._cave_zones:
+		for side: Vector3i in [Vector3i.RIGHT, Vector3i.UP, Vector3i.BACK]:
+			var here: Array = computed._cave_zones[zone]
+			var there: Array = computed._cave_zones.get(zone + side, [])
+			for index in range(here.size()):
+				for other in range(there.size()):
+					if is_same(here[index], there[other]):
+						common += 1
+						if not is_same(read._cave_zones[zone][index], read._cave_zones[zone + side][other]):
+							copied += 1
+	check(common > 1000 and copied == 0, "cave balls shared by neighbour zones are shared once read too (%d shared, %d copied)" % [common, copied])
 	var same_world := str(read.rivers()) == str(computed.rivers()) and read.cave_entrances() == computed.cave_entrances()
 	for zone: Vector3i in [Vector3i(0, 0, 0), Vector3i(5, 0, -7), Vector3i(-20, -1, 13), Vector3i(31, 0, 30), Vector3i(-3, -3, 2)]:
 		same_world = same_world and read.zone_surface(zone) == computed.zone_surface(zone) and read.caves_in_zone(zone) == computed.caves_in_zone(zone)

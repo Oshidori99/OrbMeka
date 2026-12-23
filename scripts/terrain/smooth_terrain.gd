@@ -2323,10 +2323,16 @@ const PLAN_FOLDER := "user://cache/graines/"
 # Les tests en prennent un autre (res://.godot/essais/...), jamais celui du joueur.
 static var plan_folder := PLAN_FOLDER
 const PLAN_KEEP := 4
-const PLAN_MAGIC := "ORBG1"
+const PLAN_MAGIC := "ORBG2"
+# 0.0.9.54 (optimisation : un monde rouvert prenait 370 Mo de plus qu'un monde neuf) : dans ces listes par zone, le même objet
+# revient souvent (une boule de grotte est dans la liste de chaque zone qu'elle touche). var_to_bytes en écrivait une copie
+# par zone, et la relecture en créait autant, pour chaque copie du terrain. Chaque objet est écrit une seule fois ; les listes
+# gardent son numéro et, relues, se partagent les mêmes objets, comme dans l'état calculé.
+const PLAN_SHARED := ["_cave_zones", "_crevasse_zones", "_lake_cache", "_lakes_chosen", "_near_cache", "_mountain_lake_zones", "_mountains_near_cache"]
 var from_plan := false
 var _plan_written := false
-const PLAN_SKIP := ["from_plan", "_plan_written"]
+# Pas gardés non plus : les reliefs et les sols autour d'une zone, refaits à la demande à partir de _zone_infos (13 µs).
+const PLAN_SKIP := ["from_plan", "_plan_written", "_forms_near", "_regions_near"]
 
 func _plan_key() -> String:
 	return var_to_str([_seed, _flat_spots, generation_options, str(ProjectSettings.get_setting("application/config/version", ""))])
@@ -2351,11 +2357,13 @@ func read_plan() -> bool:
 	var bytes := packed.decompress(size, FileAccess.COMPRESSION_ZSTD)
 	if bytes.size() != size:
 		return false
-	var state: Variant = bytes_to_var(bytes)
-	if not state is Dictionary or int(state.get("_prepare_stage", 0)) != -1:
+	var plan: Variant = bytes_to_var(bytes)
+	if not plan is Dictionary or not plan.has_all(["vars", "objects", "lists"]) or int(plan.vars.get("_prepare_stage", 0)) != -1:
 		return false
-	for name: String in state:
-		set(name, state[name])
+	for name: String in plan.vars:
+		set(name, plan.vars[name])
+	for name: String in plan.lists:
+		set(name, _unpack_lists(plan.lists[name], plan.objects))
 	from_plan = true
 	return true
 
@@ -2378,13 +2386,52 @@ func write_plan(now := false) -> void:
 				state[property.name] = value
 		elif typeof(value) != typeof(start) or value != start:
 			state[property.name] = value
-	var bytes := var_to_bytes(state)
+	var objects := []
+	var known := {}
+	var lists := {}
+	for name: String in PLAN_SHARED:
+		if state.has(name):
+			lists[name] = _pack_lists(state[name], objects, known)
+			state.erase(name)
+	var bytes := var_to_bytes({"vars": state, "objects": objects, "lists": lists})
 	var path := plan_path()
 	var key := _plan_key()
 	if OS.has_feature("threads") and not now:
 		WorkerThreadPool.add_task(_store_plan.bind(path, key, bytes), false, "Plan de la graine")
 	else:
 		_store_plan(path, key, bytes)
+
+# {zone: [objets]} → [zones, nombre d'objets de chacune, numéros de tous ces objets à la suite]. Un objet pas encore connu
+# s'ajoute à objects : son numéro est sa place.
+static func _pack_lists(zones: Dictionary, objects: Array, known: Dictionary) -> Array:
+	var counts := PackedInt32Array()
+	var numbers := PackedInt32Array()
+	for list: Array in zones.values():
+		counts.append(list.size())
+		for item: Dictionary in list:
+			var number: int = known.get(item, -1)
+			if number < 0:
+				number = objects.size()
+				known[item] = number
+				objects.append(item)
+			numbers.append(number)
+	return [zones.keys(), counts, numbers]
+
+# L'inverse : tous les objets à la suite, puis une tranche par zone.
+static func _unpack_lists(packed: Array, objects: Array) -> Dictionary:
+	var keys: Array = packed[0]
+	var counts: PackedInt32Array = packed[1]
+	var numbers: PackedInt32Array = packed[2]
+	var items := []
+	items.resize(numbers.size())
+	for index in range(numbers.size()):
+		items[index] = objects[numbers[index]]
+	var zones := {}
+	var at := 0
+	for index in range(counts.size()):
+		zones[keys[index]] = items.slice(at, at + counts[index])
+		at += counts[index]
+	return zones
 
 static func _store_plan(path: String, key: String, bytes: PackedByteArray) -> void:
 	var folder := path.get_base_dir() + "/"

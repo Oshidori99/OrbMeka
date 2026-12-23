@@ -828,7 +828,7 @@ func part_sizes() -> void:
 				var arrays := full.surface_get_arrays(surface)
 				var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 				var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
-				var owners: Array = info.owner
+				var owners: PackedInt32Array = info.owner
 				for triangle in range(owners.size()):
 					var owner: int = owners[triangle]
 					if owner < 0:

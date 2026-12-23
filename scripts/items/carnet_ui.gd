@@ -89,7 +89,10 @@ func setup(book: Carnet, scale: float) -> void:
 	space.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	footer.add_child(space)
 	_button("Fermer (Échap ou O + C)", footer, func(): closed.emit())
-	notebook.changed.connect(func(_id): refresh())
+	# 0.0.9.54 (optimisation) : caché, il ne se refait plus à chaque case cochée en jeu (5 à 9 ms) ; open() le refait.
+	notebook.changed.connect(func(_id):
+		if visible:
+			refresh())
 	visible = false
 
 func _box(color: Color, border: Color, radius: int, padding: float, width: int = 2) -> StyleBoxFlat:

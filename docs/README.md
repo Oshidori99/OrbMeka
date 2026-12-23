@@ -1,8 +1,22 @@
-# OrbMeka™ — prototype 0.0.9.53
+# OrbMeka™ — prototype 0.0.9.54
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
 
 D'abord la série en cours, version par version ; puis le guide (« Lancer et choisir un monde »). Séries d'avant : [0.0.8](anciennes-versions/0.0.8.md) · [0.0.7](anciennes-versions/0.0.7.md) · [0.0.6](anciennes-versions/0.0.6.md) · [0.0.5](anciennes-versions/0.0.5.md) · [0.0.4](anciennes-versions/0.0.4.md) · [0.0.3](anciennes-versions/0.0.3.md) · [0.0.2](anciennes-versions/0.0.2.md). En deux lignes par version : [HISTORIQUE.txt](HISTORIQUE.txt).
+
+## 0.0.9.54 — Mémoire et premières ouvertures
+#405. Optimisation « sans compromis » : même monde, même image, mêmes sauvegardes. Mesures sur la carte rapide, avant → après.
+- **Mémoire** : un monde rouvert prenait 370 Mo de trop (le plan de la graine, relu sur le disque, recopiait plusieurs fois les mêmes
+  objets) : 1 071 → **703 Mo** ; après avoir joué, 1 132 → **747 Mo**. À l'accueil : + 15 Mo (modèles lus d'avance).
+- **Première ouverture** (image la plus longue) : carnet 135 → **19 ms**, fabrication 97 → **23 ms**, inventaire 43 → **17 ms** ; premier arbre
+  coupé 180 → **21 ms**. Tout est préparé derrière l'écran de chargement ou en arrière-plan ; les premières plantes et les premiers sons
+  aussi.
+- **Écran de chargement** : son plus long arrêt passe de 335 à **151 ms** (314 à 143 en rouvrant) ; il dure à peine moins (3,6 → 3,4 s).
+- **Même monde** : plans de 4 graines et 1 440 surfaces de zones comparés à l'ancien code : 0 différence. 120 modèles d'arbres dessinés
+  avec l'ancien et le nouveau code : 0 point différent. La première ouverture de chaque monde après la mise à jour refait son plan une
+  fois (comme pour un monde neuf).
+- **À tester** : ouvrir un monde, revenir au menu, le rouvrir ; dès l'arrivée, ouvrir le carnet, l'inventaire et la fabrication (aucun
+  à-coup, rien de transparent ne reste à l'écran) ; couper un arbre ; pas, hache, eau et feu : mêmes sons ; quitter pendant un chargement.
 
 ## 0.0.9.53 — Herbe et cailloux en arrière-plan
 #404. Optimisation « sans compromis » : même herbe, mêmes cailloux, même image, mêmes mondes.

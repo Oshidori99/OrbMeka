@@ -235,27 +235,46 @@ static func variants(sound: String) -> Array:
 	if _streams.has(sound):
 		return _streams[sound]
 	var early := _take_prepared(sound)
+	if early.is_empty():
+		early = _take_files(sound)
 	if not early.is_empty():
 		_streams[sound] = early
 		return early
-	var made := []
-	for index in range(1, 9):
-		var path := "%s_%d.ogg" % [path_of(sound), index]
-		if not ResourceLoader.exists(path):
-			break
-		made.append(load(path))
+	var made := _read_files(sound)
 	if made.is_empty() and MADE.has(sound):
 		for index in range(VARIANTS):
 			made.append(make(MADE[sound], hash(sound) + index * 7919))
 	_streams[sound] = made
 	return made
 
+static func _read_files(sound: String) -> Array:
+	var made := []
+	for index in range(1, 9):
+		var path := "%s_%d.ogg" % [path_of(sound), index]
+		if not ResourceLoader.exists(path):
+			break
+		made.append(load(path))
+	return made
+
+# La boucle d'un son, si elle a un fichier.
+static func _read_loop(sound: String) -> AudioStream:
+	var path := path_of(sound) + ".ogg"
+	if not ResourceLoader.exists(path):
+		return null
+	var stream: AudioStream = load(path)
+	if stream is AudioStreamOggVorbis:
+		(stream as AudioStreamOggVorbis).loop = true
+	return stream
+
 # --- 0.0.8.96 (#307, S6) : sons fabriqués prêts d'avance ---
 # Fabriquer un son prend 5 à 80 ms (69 à 82 ms mesurés pour « creuser_sable » sur un PC bon marché) : à l'ouverture d'un
 # monde, tous les sons sans fichier (et les boucles) sont fabriqués par un fil de calcul (un autre cœur). Mêmes sons au
 # point près (même graine). Pas encore prêt quand il faut le jouer : fabriqué ici comme avant. Sans fils de calcul (Web
 # sans « threads ») : un son par image (prepare_step).
+# 0.0.9.54 (optimisation : le premier son en fichiers de chaque sorte se lisait en plein jeu, 5 à 26 ms) : le même fil lit ensuite
+# les fichiers (_prepared_files : à part, leur nombre de variantes change d'un son à l'autre) et leurs boucles.
 static var _prepared := {}
+static var _prepared_files := {}
 static var _prepared_loops := {}
 static var _prepare_lock := Mutex.new()
 static var _prepare_task := -1
@@ -300,6 +319,11 @@ static func _prepare_all() -> void:
 			return
 		if not ResourceLoader.exists(path_of(sound) + ".ogg"):
 			_prepare_one("@" + sound)
+	for folder: String in FOLDERS:
+		for sound: String in FOLDERS[folder]:
+			if _prepare_stopping():
+				return
+			_prepare_files(sound)
 
 # 0.0.9.21 : un monde fermé tout de suite après l'ouverture n'attend plus la préparation de tous les sons (0,7 s) :
 # elle s'arrête au son en cours ; le monde suivant refait ce qui manque.
@@ -346,6 +370,23 @@ static func _prepare_one(name: String) -> void:
 	_prepare_lock.lock()
 	_prepared[name] = made
 	_prepare_lock.unlock()
+
+static func _prepare_files(sound: String) -> void:
+	var made := _read_files(sound)
+	var loop := _read_loop(sound)
+	_prepare_lock.lock()
+	if not made.is_empty():
+		_prepared_files[sound] = made
+	if loop != null:
+		_prepared_loops[sound] = loop
+	_prepare_lock.unlock()
+
+static func _take_files(sound: String) -> Array:
+	_prepare_lock.lock()
+	var list: Array = _prepared_files.get(sound, [])
+	_prepared_files.erase(sound)
+	_prepare_lock.unlock()
+	return list
 
 # Web sans fils de calcul : un son de plus à chaque image (appelé par _process).
 static func prepare_step() -> void:
@@ -451,12 +492,8 @@ static func loop_stream(sound: String) -> AudioStream:
 	if stream != null:
 		_loop_streams[sound] = stream
 		return stream
-	var path := path_of(sound) + ".ogg"
-	if ResourceLoader.exists(path):
-		stream = load(path)
-		if stream is AudioStreamOggVorbis:
-			(stream as AudioStreamOggVorbis).loop = true
-	elif MADE_LOOPS.has(sound):
+	stream = _read_loop(sound)
+	if stream == null and MADE_LOOPS.has(sound):
 		stream = make_loop(MADE_LOOPS[sound], hash(sound))
 	_loop_streams[sound] = stream
 	return stream

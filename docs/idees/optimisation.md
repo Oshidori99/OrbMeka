@@ -675,6 +675,13 @@ est repris (11,4 → 2,8 ms). Trous du lointain trouvés par rangées (0,25 → 
 fond 1,15 → 0,5 ms par image, images de plus de 17 ms 53 → 36 et 66 → 22 sur 2 279. Tout comparé à l'ancien code : 0 différence. Défaut
 corrigé en passant : des rangées de deux carrés mélangées sur la carte.
 
+**0.0.9.54 (#405) — Mémoire et premières ouvertures.** Le plan de la graine relu sur le disque recopiait plusieurs fois les mêmes objets :
+un monde rouvert prenait 370 Mo de trop (1 071 → 703 Mo ; après avoir joué, 1 132 → 747 Mo). Le plan est lu et écrit par un fil : plus
+long arrêt de l'écran de chargement 335 → 151 ms (314 → 143 en rouvrant). Inventaire, fabrication et carnet préparés derrière cet écran,
+squelettes d'arbres, plantes et sons lus d'avance : premier carnet 135 → 19 ms, première fabrication 97 → 23, premier inventaire 43 → 17,
+premier arbre coupé 180 → 21. En échange, + 15 Mo à l'accueil. Couleurs et tangentes des arbres, jamais lues, plus gardées. La durée
+d'ouverture baisse peu (3,6 → 3,4 s ; 1,8 → 1,7 en rouvrant).
+
 ### 8.2 Essayé, pas gardé
 
 Mesuré et retiré : pas de gain, ou une image qui change.

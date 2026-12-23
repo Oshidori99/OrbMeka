@@ -62,11 +62,14 @@ var _stopping := false
 var _ready := 0
 var _busy := 0
 
-func start(terrain_seed: int, flat_spots: Array, options: Dictionary, count: int = worker_count()) -> void:
+# keep_plan (0.0.9.54, optimisation) : le premier fil garde aussi le plan de la graine pour la prochaine ouverture
+# (smooth_terrain.gd, write_plan), au lieu du fil principal. Seulement demandé par l'écran de chargement : un monde ouvert
+# directement (tests) n'écrit rien.
+func start(terrain_seed: int, flat_spots: Array, options: Dictionary, count: int = worker_count(), keep_plan := false) -> void:
 	for index in range(count):
 		var thread := Thread.new()
 		# Priorité basse : le fil principal (images, jeu) passe toujours avant, même sur un PC à 2 ou 4 cœurs.
-		thread.start(_run.bind(terrain_seed, flat_spots.duplicate(true), options.duplicate(true)), Thread.PRIORITY_LOW)
+		thread.start(_run.bind(terrain_seed, flat_spots.duplicate(true), options.duplicate(true), keep_plan and index == 0), Thread.PRIORITY_LOW)
 		_threads.append(thread)
 
 # Copies préparées (prêtes à calculer).
@@ -176,7 +179,7 @@ func _is_stopping() -> bool:
 	_lock.unlock()
 	return stopping
 
-func _run(terrain_seed: int, flat_spots: Array, options: Dictionary) -> void:
+func _run(terrain_seed: int, flat_spots: Array, options: Dictionary, keep_plan: bool) -> void:
 	var terrain := SmoothTerrain.new()
 	terrain.setup(terrain_seed, flat_spots, options, false)
 	# 0.0.9.21 (#327, D2) : le plan de la graine, s'il est déjà gardé (sinon préparée ici, comme avant).
@@ -185,6 +188,9 @@ func _run(terrain_seed: int, flat_spots: Array, options: Dictionary) -> void:
 	while not terrain.prepare_step(PREPARE_SLICE_USEC):
 		if _is_stopping():
 			return
+	# Avant de calculer quoi que ce soit : le plan est l'état juste préparé (rien à écrire s'il vient d'être relu).
+	if keep_plan and not _is_stopping():
+		terrain.write_plan(true)
 	_lock.lock()
 	_ready += 1
 	_lock.unlock()

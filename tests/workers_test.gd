@@ -202,6 +202,24 @@ func _run() -> void:
 	check(caves_same and caves_count > 20 and caves_shown > 10, "worker cave surfaces equal the main thread's (%d zones in %d columns, %d with a surface)" % [caves_count, cave_columns.size(), caves_shown])
 	workers.stop()
 	check(workers.pending_count() == 0, "workers stop")
+	# 0.0.9.54 (optimisation) : le plan de la graine est écrit par le premier fil, seulement si l'écran de chargement le demande
+	# (un monde ouvert directement, comme ici, n'écrit jamais rien). Dossier d'essai, effacé.
+	SmoothTerrain.plan_folder = "res://.godot/essais/workers_plan/"
+	DirAccess.make_dir_recursive_absolute(SmoothTerrain.plan_folder)
+	SmoothTerrain.forget_plans()
+	var plans := []
+	for keep: bool in [false, true]:
+		var keeping := TerrainWorkers.new()
+		keeping.start(seed, WorldScript.flat_spots(), options, 2, keep)
+		await _wait_ready(keeping, 2)
+		keeping.stop()
+		plans.append(DirAccess.get_files_at(SmoothTerrain.plan_folder).size())
+	var reread := SmoothTerrain.new()
+	reread.setup(seed, WorldScript.flat_spots(), options, false)
+	check(plans == [0, 1] and reread.read_plan() and reread.prepare_step(1) and reread.zone_surface(Vector3i(-12, 0, 9)) == main.zone_surface(Vector3i(-12, 0, 9)) and reread.cave_entrances() == main.cave_entrances(), "the seed's plan is written by a worker, only when asked for (plans: %s), and gives the same world" % str(plans))
+	SmoothTerrain.forget_plans()
+	DirAccess.remove_absolute(SmoothTerrain.plan_folder)
+	SmoothTerrain.plan_folder = SmoothTerrain.PLAN_FOLDER
 	# Grottes plus voulues avant d'être commencées : retirées des travaux (ici sans fil : rien ne commence).
 	var idle := TerrainWorkers.new()
 	idle.start(seed, WorldScript.flat_spots(), options, 0)
