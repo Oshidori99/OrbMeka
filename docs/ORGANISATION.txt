@@ -184,6 +184,9 @@ tests/perf_guard_test.gd (0.0.7.21) : garde-fou de vitesse (travail de fond dans
 Écran de chargement (0.0.7.23) : app.gd open_world_loading (graine préparée par étapes, world_terrain.gd prepare_terrain) ;
 open_world reste d'un coup (tests). Sol simplifié : terrain_surface.gdshader simple_look (qualité Performance).
 Contour de visée (0.0.8.103) : shaders/aim_contour.gdshaderinc (inclus par terrain_surface et grass_blades), variables globales aim_* de project.godot, réglées par world.gd _set_aim_surface.
+Ciel (0.0.9.50) : shaders/sky.gdshader et scripts/nature/sky.gd ; soleil visible par les variables globales sky_sun_toward et sky_sun_light
+(project.godot), à chaque image ; reflets refaits par world_base.gd apply_day_sky (tous les SKY_STEP degrés du soleil, sky_pause).
+Jamais une lumière DirectionalLight3D visible du ciel (sky_mode) : la bouger referait tous les reflets à chaque image.
 
 MONDES PERSONNALISÉS (0.0.5.16)
 scripts/terrain/world_generation.gd définit les dix fréquences et l'algorithme personnalisé version 1.

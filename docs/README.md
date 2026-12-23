@@ -1,8 +1,23 @@
-# OrbMeka™ — prototype 0.0.9.49
+# OrbMeka™ — prototype 0.0.9.50
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
 
 D'abord la série en cours, version par version ; puis le guide (« Lancer et choisir un monde »). Séries d'avant : [0.0.8](anciennes-versions/0.0.8.md) · [0.0.7](anciennes-versions/0.0.7.md) · [0.0.6](anciennes-versions/0.0.6.md) · [0.0.5](anciennes-versions/0.0.5.md) · [0.0.4](anciennes-versions/0.0.4.md) · [0.0.3](anciennes-versions/0.0.3.md) · [0.0.2](anciennes-versions/0.0.2.md). En deux lignes par version : [HISTORIQUE.txt](HISTORIQUE.txt).
+
+## 0.0.9.50 — Ciel plus léger
+#401. Optimisation « sans compromis » : même image, même jeu, mêmes mondes.
+- **Trouvé** : le jour, tant que l'heure avance, Godot refaisait sans fin la carte des reflets du ciel (environ 4 ms par image sur
+  la Radeon 610M), parce que le soleil dessiné dans le ciel était une lumière. Aucune mesure ne l'avait vu : elles figent toutes le jour.
+- **Maintenant** : notre propre ciel (`shaders/sky.gdshader`, `scripts/nature/sky.gd` ; mêmes formules que celui de Godot).
+  Le soleil qu'on voit avance toujours à chaque image ; ses reflets sont refaits chaque fois qu'il a avancé de 0,3 degré (toutes les
+  secondes au lever, toutes les 3 s à midi), tout de suite au lever et au coucher, jamais quand le jour est figé.
+- **Radeon 610M, qualité Équilibré, l'heure qui avance** : lac 24,4 → **26,3 images par seconde** (39,9 → 37,2 ms), forêt 22,7 → **24,1**
+  (43,2 → 40,5 ms). La nuit et en « Toujours le jour » : pas de changement notable.
+- **Même image** : à la même heure, au plus 1 point sur 4 000 change (presque tous d'un niveau sur 255), PC et Web, au bord du lac face
+  au soleil. Quand l'heure avance, l'image est aussi proche de l'image exacte qu'avant, et plus proche au lever et au coucher.
+- `mesurer.ps1` mesure aussi chaque endroit avec le jour qui avance (`endroit.<nom>.jour_qui_avance`).
+- **À tester** : au bord d'un lac vers 7 h, à midi et vers 21 h 30 : le soleil et son reflet dans l'eau, comme avant ; sous l'eau,
+  regarder vers le haut.
 
 ## 0.0.9.49 — Sol dessiné plus vite
 #400. Première version d'optimisation « sans compromis » : **exactement la même image**, le même jeu, les mêmes mondes.

@@ -164,13 +164,58 @@ normalement : 07h30, jour 1", "60 seconds = one hour")
 	# 0.0.9.13 (#348) : le jour, un disque du soleil rond et net dans le ciel (lumière du ciel seulement), quel que soit le
 	# réglage des ombres ; un halo serré ; la nuit, pas de soleil.
 	world._update_moon()
-	check(is_instance_valid(world.sky_sun) and world.sky_sun.visible and world.sky_sun.sky_mode == DirectionalLight3D.SKY_MODE_SKY_ONLY and world.sky_sun.light_angular_distance >= 1.0 and world.sun_light.sky_mode == DirectionalLight3D.SKY_MODE_LIGHT_ONLY and world.sky_material.sun_angle_max <= 10.0, "by day: a round sun disc in the sky, tight halo (#348)")
-	check(world.sky_sun.global_basis.z.is_equal_approx(world.sun_light.global_basis.z) and world.sky_sun.light_color.b > 0.85, "the disc follows the sun, white at noon")
+	var sky: ShaderMaterial = world.sky_material
+	check(sky.shown_light.w > 1.0 and sky.shown_toward.w >= tan(deg_to_rad(1.0)) and world.sun_light.sky_mode == DirectionalLight3D.SKY_MODE_LIGHT_ONLY and sky.shader.code.contains("uniform float sun_angle_max = 0.99026805"), "by day: a round sun disc in the sky, tight halo (#348)")
+	check(Vector3(sky.shown_toward.x, sky.shown_toward.y, sky.shown_toward.z).is_equal_approx(world.sun_light.global_basis.z) and sky.shown_light.z > Color(0.0, 0.0, 0.85).srgb_to_linear().b, "the disc follows the sun, white at noon")
+	# 0.0.9.50 (optimisation) : les reflets du ciel (4 ms par image sur un PC bon marché) ne sont plus refaits à chaque image :
+	# chaque fois que le soleil a avancé de 0,3 degré, jamais quand le jour est figé, tout de suite au lever et au coucher.
+	var no_sky_light := true
+	for light in world.find_children("*", "DirectionalLight3D", true, false):
+		no_sky_light = no_sky_light and light.sky_mode == DirectionalLight3D.SKY_MODE_LIGHT_ONLY
+	check(no_sky_light and not sky.shader.code.contains("LIGHT0"), "no light is read by the sky: a moving sun does not redo its reflections")
+	check(not sky.shader.code.contains("disable_fog"), "under water, the sky still takes the color of the water (fog on the sky)")
+	var made := 0
+	for hour in [420.0, 720.0]:
+		world.day_cycle = "cycle"
+		world._was_frozen = false
+		world.day_time = hour
+		world._sky_wait = 0.0
+		world._update_day(0.0)
+		made = sky.refreshes
+		var steps := 0
+		var worst := 0.0
+		for index in range(180):
+			var was: Vector4 = sky.shown_toward
+			world._update_day(1.0 / 30.0)
+			steps += 1 if sky.shown_toward != was else 0
+			var reflected: Vector4 = sky.get_shader_parameter("reflected_sun")
+			worst = maxf(worst, rad_to_deg(Vector3(reflected.x, reflected.y, reflected.z).angle_to(world.sun_light.global_basis.z)))
+		var redone: int = sky.refreshes - made
+		check(steps >= 178 and redone >= 1 and redone <= (6 if hour == 420.0 else 3), "6 seconds from %d h: the sun moves %d times, its reflections are redone %d times" % [int(hour) / 60, steps, redone])
+		check(worst < 0.18, "the reflected sun stays close to the real one (%.2f degrees at most)" % worst)
+	world.day_cycle = "day"
+	world._update_day(0.0)
+	world._sky_wait = 0.0
+	world._update_day(0.0)
+	made = sky.refreshes
+	for index in range(200):
+		world._update_day(1.0 / 30.0)
+	check(sky.refreshes == made, "always day: nothing moves, the reflections are never redone")
+	world.day_cycle = "cycle"
+	world.normal_time = DayNight.SUNRISE - 0.01
+	world.long_first_day = false
+	world._update_day(0.0)
+	world._sky_wait = world.SKY_EVERY
+	made = sky.refreshes
+	var dark: bool = sky.shown_light.w == 0.0
+	world._update_day(0.05)
+	world._update_day(0.0)
+	check(dark and sky.shown_light.w > 0.0 and sky.refreshes > made, "sunrise: the sun and its reflections appear at once")
 	check(DayNight.DAY_TOP.b > DayNight.DAY_TOP.r * 3.0, "a bluer day sky (#348)")
 	world.day_time = 0.0
 	world._update_day(0.0)
 	world._update_moon()
-	check(not world.sky_sun.visible, "no sun disc at night")
+	check(sky.shown_light.w == 0.0 and (sky.get_shader_parameter("reflected_light") as Vector4).w == 0.0, "no sun disc at night")
 	world.queue_free()
 	await frames(2)
 	print("RESULT: %d day and night checks, %d failures" % [checks, failures])

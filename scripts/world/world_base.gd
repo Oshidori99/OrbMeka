@@ -157,10 +157,14 @@ var environment: Environment
 # 0.0.8.27 (#160) : jour et nuit (day_night.gd) : l'heure (minutes, 0 à 1440 ; 6 h 30 dans un nouveau monde depuis 0.0.9.6.3), sauvegardée
 # avec le joueur ; lumière et ciel suivent l'heure.
 const DayNight = preload("res://scripts/nature/day_night.gd")
-# Le ciel et la brume ne changent que toutes les SKY_EVERY s (recalculer le ciel coûte ; le changement est lent).
-const SKY_EVERY := 2.0
+# Le ciel, sa brume et ses reflets ne changent que de temps en temps (refaire les reflets coûte ; le changement est lent).
+# 0.0.9.50 : chaque fois que le soleil a avancé de SKY_STEP degrés (1 s au lever, 3 à midi : voir sky_pause), au plus tard
+# après SKY_EVERY s.
+const SKY_STEP := 0.3
+const SKY_EVERY := 3.0
 var day_time := DayNight.START
-var sky_material: ProceduralSkyMaterial
+const WorldSky = preload("res://scripts/nature/sky.gd")
+var sky_material: WorldSky
 var sun_base_energy := 1.0
 var ambient_base_energy := 0.7
 var _sky_wait := 0.0
@@ -332,7 +336,7 @@ func _update_day(delta: float) -> void:
 	_sky_wait -= delta
 	var jump := absf(day_time - _sky_time)
 	if _sky_wait <= 0.0 or minf(jump, DayNight.DAY - jump) > SKY_JUMP_MINUTES:
-		_sky_wait = SKY_EVERY
+		_sky_wait = sky_pause()
 		_sky_time = day_time
 		apply_day_sky()
 	var clock_key := [int(day_time), day_count, int(normal_time), normal_day]
@@ -374,26 +378,36 @@ func apply_day_light() -> void:
 func apply_day_sky() -> void:
 	if sky_material == null:
 		return
-	var horizon := DayNight.sky_horizon(sun_time(), moon_lit())
-	sky_material.sky_top_color = DayNight.sky_top(sun_time(), moon_lit())
-	sky_material.sky_horizon_color = horizon
-	sky_material.ground_horizon_color = horizon
-	sky_material.ground_bottom_color = horizon
+	# 0.0.9.50 : les reflets du ciel ne sont refaits qu'ici, et seulement si quelque chose a changé (avant : à chaque image tant
+	# que le soleil avançait). Leur soleil est mis là où il sera à mi-chemin du prochain passage : jamais plus de la moitié de
+	# SKY_STEP d'écart avec le vrai, pas plus qu'avant sur un PC bon marché (reflets toujours en retard d'une demi-seconde).
+	var sun := sun_time()
+	var ahead := sun
+	if day_cycle != "day":
+		ahead = sun_time_of(day_time + sky_pause() * 0.5 * minutes_per_second())
+		if DayNight.is_day(ahead) != DayNight.is_day(sun):
+			ahead = sun
+	sky_material.paint(DayNight.sky_top(sun, moon_lit()), DayNight.sky_horizon(sun, moon_lit()), WorldSky.toward_of(sun_toward(ahead), SUN_DISC_ANGLE), sky_sun_light(ahead))
 	_update_fog()
+
+# Vers le soleil (ou la lune, la nuit) à cette heure : la direction de sun_light.
+static func sun_toward(minutes: float) -> Vector3:
+	var turned := DayNight.light_rotation(minutes)
+	return Basis.from_euler(Vector3(deg_to_rad(turned.x), deg_to_rad(turned.y), 0.0)).z
+
+# Secondes jusqu'au prochain passage : le temps que le soleil avance de SKY_STEP degrés dans le ciel.
+func sky_pause() -> float:
+	var step := rad_to_deg(sun_toward(sun_time()).angle_to(sun_toward(sun_time_of(day_time + 1.0))))
+	return clampf(SKY_STEP / maxf(step * minutes_per_second(), 0.001), 0.25, SKY_EVERY)
 
 func _setup_environment() -> void:
 	environment = Environment.new()
 	environment.background_mode = Environment.BG_SKY
 	var sky := Sky.new()
-	sky_material = ProceduralSkyMaterial.new()
-	sky_material.sky_top_color = DayNight.DAY_TOP
-	sky_material.sky_horizon_color = DayNight.DAY_HORIZON
-	# 0.0.9.13 (#348) : halo du soleil serré autour de son disque (avant : 30°, une grande tache floue).
-	sky_material.sun_angle_max = SUN_HALO_ANGLE
-	sky_material.sun_curve = SUN_HALO_CURVE
-	sky_material.ground_horizon_color = DayNight.DAY_HORIZON
+	# 0.0.9.50 : notre ciel (scripts/nature/sky.gd), même image que celui de Godot, reflets refaits seulement s'il le faut.
 	# 0.0.5.17 : sous l'horizon, au-delà du terrain affiché : même teinte que la brume (plus de bande noire).
-	sky_material.ground_bottom_color = DayNight.DAY_HORIZON
+	sky_material = WorldSky.new()
+	sky_material.paint(DayNight.DAY_TOP, DayNight.DAY_HORIZON, WorldSky.NONE, WorldSky.NONE)
 	sky.sky_material = sky_material
 	# 0.0.8.27 : le ciel change avec l'heure (toutes les SKY_EVERY s) : recalculé par petits morceaux, sur plusieurs images.
 	sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
@@ -426,7 +440,6 @@ func _setup_environment() -> void:
 	# 0.0.8.27 : la lumière du jour (midi) ; l'heure la fait varier (apply_day_light).
 	sun_base_energy = sun.light_energy
 	_make_moon()
-	_make_sky_sun()
 	ambient_base_energy = environment.ambient_light_energy
 	add_child(sun)
 
@@ -857,7 +870,11 @@ var _was_frozen := false
 var long_first_day := false
 
 func sun_time() -> float:
-	return DayNight.first_day_sun(day_time, day_count) if long_first_day else day_time
+	return sun_time_of(day_time)
+
+func sun_time_of(minutes: float) -> float:
+	# minutes : l'heure du jour en cours ; au-delà de minuit, le jour suivant.
+	return DayNight.first_day_sun(minutes, day_count + floori(minutes / DayNight.DAY)) if long_first_day else DayNight.day_wrap(minutes)
 # Réglages du monde (Paramètres → Monde) : « cycle » (jour et nuit) ou « day » (toujours le jour) ; durée d'une journée
 # (minutes réelles) ; cycle de la lune (jours de jeu).
 var day_cycle := "cycle"
@@ -1001,34 +1018,27 @@ func _make_moon() -> void:
 
 # 0.0.9.13 (#348, signalé par l'utilisateur : soleil bizarre, pas réaliste) : le disque du soleil dans le ciel, rond et
 # net, un peu blanc et éblouissant le jour, plus chaud bas sur l'horizon. Avant, il venait de la lumière du soleil, dont
-# la taille suit les ombres douces (0 : aucun disque, seulement un grand halo flou). Une lumière qui n'éclaire que le ciel
-# (rien à calculer pour le sol), dans la direction du soleil ; le jour seulement. Même chose sur PC et sur le Web.
+# la taille suit les ombres douces (0 : aucun disque, seulement un grand halo flou). Le jour seulement, dans la direction du
+# soleil. Même chose sur PC et sur le Web.
+# 0.0.9.50 : dessiné par notre ciel (scripts/nature/sky.gd, shaders/sky.gdshader ; halo de 8° serré autour du disque) : avant,
+# une lumière « du ciel seulement », dont chaque pas faisait refaire toute la carte des reflets.
 const SUN_DISC_ANGLE := 1.5
 const SUN_DISC_ENERGY := 2.2
-const SUN_HALO_ANGLE := 8.0
-const SUN_HALO_CURVE := 0.06
-var sky_sun: DirectionalLight3D
 
-func _make_sky_sun() -> void:
-	sky_sun = DirectionalLight3D.new()
-	sky_sun.name = "SoleilDuCiel"
-	sky_sun.sky_mode = DirectionalLight3D.SKY_MODE_SKY_ONLY
-	sky_sun.shadow_enabled = false
-	sky_sun.light_angular_distance = SUN_DISC_ANGLE
-	sky_sun.light_energy = SUN_DISC_ENERGY
-	add_child(sky_sun)
+func sky_sun_light(minutes: float) -> Vector4:
+	if not DayNight.is_day(minutes):
+		return WorldSky.NONE
+	var day := DayNight.daylight(minutes)
+	return WorldSky.light_of(DayNight.light_color(minutes).lerp(Color.WHITE, 0.6 * day), SUN_DISC_ENERGY * lerpf(0.6, 1.0, day), is_compat())
 
 func _update_sky_sun() -> void:
-	if not is_instance_valid(sky_sun):
+	if sky_material == null:
 		return
-	var minutes := sun_time()
-	sky_sun.visible = DayNight.is_day(minutes)
-	if not sky_sun.visible:
-		return
-	sky_sun.global_basis = sun_light.global_basis
-	var day := DayNight.daylight(minutes)
-	sky_sun.light_color = DayNight.light_color(minutes).lerp(Color.WHITE, 0.6 * day)
-	sky_sun.light_energy = SUN_DISC_ENERGY * lerpf(0.6, 1.0, day)
+	var light := sky_sun_light(sun_time())
+	# Il se lève ou se couche : ses reflets tout de suite, sans attendre le prochain passage.
+	if (light.w > 0.0) != (sky_material.shown_light.w > 0.0):
+		_sky_wait = 0.0
+	sky_material.show_sun(WorldSky.toward_of(sun_light.global_basis.z, SUN_DISC_ANGLE), light)
 
 func _update_moon() -> void:
 	if not is_instance_valid(moon_disc) or not is_instance_valid(player) or sun_light == null:
@@ -1036,7 +1046,7 @@ func _update_moon() -> void:
 	var night := 1.0 - DayNight.daylight(sun_time())
 	moon_disc.visible = night > 0.02 and not DayNight.is_day(sun_time())
 	# La lumière (lune la nuit) : elle seule ; le disque de la lune la remplace la nuit.
-	# 0.0.9.13 (#348) : la lumière ne dessine plus rien dans le ciel ; le disque du soleil vient de sky_sun (ciel seulement).
+	# 0.0.9.13 (#348) : la lumière ne dessine plus rien dans le ciel ; le disque du soleil vient du ciel (_update_sky_sun).
 	sun_light.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
 	_update_sky_sun()
 	if not moon_disc.visible:

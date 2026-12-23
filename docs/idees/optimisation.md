@@ -633,3 +633,23 @@ Familles d'animaux proches : 25 (13 en 0.0.9.21), lointaines 38 (15).
 2. **Les animaux** : environ deux fois plus de calcul qu'en 0.0.9.21 ; compte surtout avec un processeur lent (la Radeon est limitée
    par sa carte graphique).
 3. **P3** (ménage) : petit gain.
+
+## 8. Optimisations sans compromis (0.0.9.49 et suivantes, décembre 2026)
+
+Demande de l'utilisateur (23.12) : regarder **tous** les coûts, puis faire seulement ce qui ne change ni l'image, ni le jeu, ni les
+mondes, ni les sauvegardes. Ce qui demande un choix n'est pas fait : voir 8.3, avec le gain et un conseil.
+
+**Façon de mesurer.** La Radeon change de vitesse d'elle-même (jusqu'à 1,5 fois d'une heure à l'autre) : l'ancien et le nouveau code
+sont toujours mesurés dans la même partie, à tour de rôle, et leurs images comparées point par point (écart sur 255).
+
+### 8.1 Faits
+
+**0.0.9.49 (#400) — Sol.** Calculés seulement là où ils comptent : bord de la plage du départ, cases du gravier, argile et boue,
+taches de l'herbe, petits détails des seuils. En marchant : 28,9 → 31,5 images par seconde. Par endroit : départ −9 %, forêt −10 %,
+lac −17 %, montagne −7 %, rivière −4 % (temps de la carte graphique).
+
+**0.0.9.50 (#401) — Ciel.** Godot refait la carte des reflets du ciel (une image du ciel, puis sept couches de plus en plus floues, une par
+image) dès qu'une lumière lue par le ciel ou un réglage de sa matière change. Le soleil du ciel était une lumière, déplacée à chaque
+image : tout le jour, chaque image payait 4 ms (passe « Setup Sky » : 3,8 à 4,0 ms). Jamais vu, car toutes les mesures figent le
+jour ; elles en montraient pourtant la trace : une image sur dix à +4 ms (les couleurs du ciel réécrites toutes les 2 s, même
+pareilles). Lac 24,4 → 26,3 images par seconde, forêt 22,7 → 24,1, l'heure qui avance.
