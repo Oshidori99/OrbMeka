@@ -653,3 +653,52 @@ image) dès qu'une lumière lue par le ciel ou un réglage de sa matière change
 image : tout le jour, chaque image payait 4 ms (passe « Setup Sky » : 3,8 à 4,0 ms). Jamais vu, car toutes les mesures figent le
 jour ; elles en montraient pourtant la trace : une image sur dix à +4 ms (les couleurs du ciel réécrites toutes les 2 s, même
 pareilles). Lac 24,4 → 26,3 images par seconde, forêt 22,7 → 24,1, l'heure qui avance.
+
+**0.0.9.51 (#402) — Animaux.** Leurs fichiers sont lus en arrière-plan dès l'ouverture du monde, puis leurs matières, dessins en série et
+modèles animés sont préparés un par image, derrière l'écran de chargement et aux images calmes ; le territoire des familles proches est
+lu un peu à chaque image avant leur naissance. Un animal posé ne fait plus que compter son temps. À-coup le plus long des animaux en
+marchant : 12 → 5 à 7 ms (Radeon), 20 → 6 ms (carte rapide) ; calcul par image : 0,80 → 0,70 à 0,72 ms en marchant, −11 à −13 % au bord
+des lacs. Ouvrir un monde : pas plus long (3,7 s ; au tout premier lancement, shaders à préparer : 5,6 → 5,1 s). Après un très long saut (téléportation), quelques images coûtent 0,1 ms de plus : les familles s'y préparent. Comparé image par
+image avec l'ancien code (`mesurer.ps1 -Animaux`) : 0 écart sur 3 830 images. Seule chose qui peut différer : un modèle déjà prêt, repris
+par un autre animal, peut commencer son geste un instant plus tôt ou plus tard.
+
+### 8.2 Essayé, pas gardé
+
+Mesuré et retiré : pas de gain, ou une image qui change.
+
+- **Sol** : comparer des distances au carré, bruit des cailloux et de la pierre séparés, saut par rangée de cases : 0 ms. Sans le test
+  des cases proches : +3,8 ms. Produits du bruit partagés : 0,65 ms, mais 2,8 % des points changent.
+- **Carte graphique** : les ombres d'arbres trop lointaines, le cœur de silex caché dans son rocher, les feuilles dessinées en dernier :
+  moins de 0,3 ms attendu, pas fait. L'eau, l'herbe, la brume, le lointain, l'interface : rien à gagner.
+- **Animaux** : lire deux fois moins souvent la vue, l'ordre des places, la pente et la lumière : moins de 0,1 ms chacun, pas fait.
+- **Pilote Vulkan** au lieu de Direct3D 12 (réglage de Godot) : même vitesse en marchant (30,7 contre 31,3 ms), rien changé.
+
+### 8.3 À choisir (rien n'est fait)
+
+Gains sur la Radeon 610M en qualité Équilibré. ★ : conseillé.
+
+| | Idée | Ce qui change | Gain | Conseil |
+|---|---|---|---|---|
+| ★ | **Grain du sol lu dans une petite image** (1 Mo) au lieu d'être calculé | Même aspect, mais chaque petit grain et chaque caillou plat est dessiné autrement (images plus bas) ; les mondes ne changent pas | Forêt 36,5 → 30,3 ms (−17 %), départ −7 %, lac −5 % (mesuré) | Oui : le plus gros gain qui reste |
+| ★ | **Accueil figé** sur une carte graphique lente, aussi en Équilibré (déjà le cas en Ultra, Performance et sur le Web) | La vitrine de l'accueil ne bouge plus | 33 → 1 ms à l'accueil, rien en partie (mesuré en Performance) | Oui |
+| ★ | **Terrain au loin avec moins de triangles** (#191, déjà dans la 0.1.6) | Relief un peu plus simple au loin | à mesurer | Oui, en 0.1.6 |
+| | Reflets du ciel seulement sur l'eau | Sol, arbres et rochers un peu moins brillants (2 à 8 niveaux sur 255) | 0,5 à 1,5 ms (estimé) | À voir en images d'abord |
+| | Animaux simulés de près jusqu'à 70 m et leur territoire, au lieu de 96 m | Rien à l'écran, mais les animaux ne sont plus aux mêmes endroits | 0,06 à 0,09 ms de calcul (estimé) | Non : trop peu |
+| ★ | **Shaders préparés à l'export** (« Shader Baker » de Godot) | Rien à l'écran ; l'export doit se faire sous Windows, avec une fenêtre (aujourd'hui sur GitHub, sous Linux) | Premier lancement plus court et, sans doute, plus d'arrêt brutal (8.4) | À essayer dans une version à part |
+| | Garder 10 mondes préparés (`cache/graines`) au lieu de 4 | Un peu de disque en plus | Ouverture plus rapide pour qui a plus de 4 mondes | Oui, si tu en ouvres souvent plus de 4 |
+| | Ombres en un seul niveau, carte des ombres deux fois plus petite, bords durs, reflets de l'eau plus petits | Ombres ou reflets nettement moins beaux | 0,2 à 2,5 ms | Non |
+
+Le grain du sol, forêt puis départ (en haut, aujourd'hui ; en bas, avec l'idée) :
+
+![Forêt : aujourd'hui en haut, grain lu dans une image en bas](images/optimisation/equilibre_foret_grain_dans_une_image.jpg)
+
+![Départ : aujourd'hui en haut, grain lu dans une image en bas](images/optimisation/equilibre_depart_grain_dans_une_image.jpg)
+
+### 8.4 Vu en passant : arrêts brutaux de Godot
+
+Windows note de temps en temps un arrêt brutal (code `c0000374`) : 3 fois le jeu lui-même (0.0.7.20 et 0.0.7.21, le 17.11, juste après leur
+téléchargement ; aucun depuis), 11 fois Godot pendant des essais. Cinq traces du 23.12 relues : toujours au même endroit, dans la partie
+de Godot qui prépare les shaders (glslang), sur les deux cartes graphiques, quand un shader est préparé pour la toute première fois.
+Ce n'est pas le code du jeu, et relancer suffit. C'est un défaut connu de Godot sous Windows (rapport public godotengine/godot#124928,
+ouvert) : plusieurs fils lisent en même temps les nombres à virgule des shaders, avec une fonction de Windows qui ne le supporte pas.
+Aucun arrêt quand les shaders sont déjà préparés. Parade à essayer : les préparer à l'export (8.3).
