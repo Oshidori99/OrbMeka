@@ -3,6 +3,8 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Animaux » (0.0.9) ===
 
+0.0.9.48 — Fin de la série Animaux : tous les tests passent et la vitesse est mesurée sur un PC bon marché (mêmes images par seconde qu'en 0.0.9.21, avec deux fois plus d'animaux) ; rien ne change dans le jeu
+
 0.0.9.47 — Frapper les rats partout : des rats démons qui nous suivent loin de chez eux se laissent de nouveau viser et frapper (avant : plus rien au-delà de 30 m) ; nouveau mode « Frapper » (B + T, clic gauche) : seulement des coups sur les animaux, à mains nues ou avec une arme, rien ne se casse
 
 0.0.9.46 — Rats démons plus faciles : le coup touche l'animal visé au clic même s'il a bougé (tous les animaux qu'on peut frapper) ; les rats courent et bondissent moins vite, s'arrêtent une seconde après une morsure ou un coup reçu, et se visent mieux ; mêmes vies, mêmes dégâts
