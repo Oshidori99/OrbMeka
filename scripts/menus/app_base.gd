@@ -298,6 +298,11 @@ var launcher_online := true
 var launcher_window_mode := Window.MODE_WINDOWED
 var history_back_button: Button
 var history_text: RichTextLabel
+# 0.0.9.57 (#409) : l'historique en morceaux (app.gd open_history) : le texte lu, les morceaux affichés, ceux qui restent.
+var history_box: VBoxContainer
+var history_source := ""
+var history_labels: Array[RichTextLabel] = []
+var history_left: Array[String] = []
 var history_scroll: ScrollContainer
 var settings_back_button: Button
 var information_back_button: Button

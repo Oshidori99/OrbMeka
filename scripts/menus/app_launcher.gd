@@ -48,23 +48,37 @@ func fill_launcher() -> void:
 	else:
 		var latest: Dictionary = launcher.versions[0]
 		launcher_latest_button.text = "▶ Jouer — " + latest.version + (" · " + latest.name if not latest.name.is_empty() else "")
-	# Toutes les versions (▼), de la plus ancienne à la dernière, tout en bas ; groupes 0.0.x espacés.
-	var group := ""
-	for index in range(launcher.versions.size() - 1, -1, -1):
-		var item: Dictionary = launcher.versions[index]
-		if Launcher.group_of(item.version) != group:
-			group = Launcher.group_of(item.version)
+	# Toutes les versions (▼), de la plus ancienne à la dernière, tout en bas ; groupes 0.0.x espacés. 0.0.9.57 (#409) : une
+	# longue liste (350 versions : 0,6 s d'un coup) se remplit peu à peu tant qu'elle est repliée et que le joueur ne fait
+	# rien (app.gd _process) ; dépliée avant la fin, le reste est fait tout de suite.
+	launcher_group = ""
+	launcher_rows_left = launcher.versions.duplicate()
+	if launcher_scroll.visible or launcher_rows_left.size() <= LAUNCHER_ROWS_AT_ONCE:
+		_add_launcher_rows()
+	if launcher_scroll.visible:
+		_scroll_launcher_to_latest()
+
+const LAUNCHER_ROWS_AT_ONCE := 20
+var launcher_rows_left: Array = []
+var launcher_group := ""
+
+# Les lignes qui restent (budget en µs ; 0 : toutes).
+func _add_launcher_rows(budget := 0) -> void:
+	var start := Time.get_ticks_usec()
+	var busy := launcher_thread != null or launcher_child != -1
+	while not launcher_rows_left.is_empty() and (budget == 0 or Time.get_ticks_usec() - start < budget):
+		var item: Dictionary = launcher_rows_left.pop_back()
+		if Launcher.group_of(item.version) != launcher_group:
+			launcher_group = Launcher.group_of(item.version)
 			if launcher_list.get_child_count() > 0:
 				var gap := Control.new()
 				_min_size(gap, Vector2(0, CATEGORY_GAP))
 				launcher_list.add_child(gap)
 			var heading := _text_label()
-			heading.text = group
+			heading.text = launcher_group
 			heading.theme_type_variation = "OrbSection"
 			launcher_list.add_child(heading)
 		launcher_play_buttons[item.version] = _launcher_row(launcher_list, item.version, item.name, busy)
-	if launcher_scroll.visible:
-		_scroll_launcher_to_latest()
 
 # Ligne « 0.0.3.27 — Nom » et son bouton (Ouverte, Jouer ou Installer et jouer).
 func _launcher_row(parent: Node, version: String, version_name: String, busy: bool) -> Button:
@@ -106,6 +120,8 @@ func _clear_launcher_rows(container: Node) -> void:
 func show_all_versions(open: bool) -> void:
 	launcher_arrow_button.set_pressed_no_signal(open)
 	launcher_scroll.visible = open
+	if open:
+		_add_launcher_rows()
 	_queue_fit()
 	if open:
 		_scroll_launcher_to_latest()

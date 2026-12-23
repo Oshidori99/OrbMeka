@@ -25,6 +25,8 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_home_window_resized)
 	fit_menus_to_window()
 	show_page("home")
+	# Le premier affichage n'est pas une action : le petit monde se construit tout de suite.
+	_last_action = -QUIET_MS
 	# 0.0.8.14 : qualité Performance proposée une fois si le jeu est trop lent sur ce PC (quality_hint.gd).
 	quality_hint = preload("res://scripts/menus/quality_hint.gd").new()
 	quality_hint.app = self
@@ -152,11 +154,11 @@ func _build_interface() -> void:
 	history_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	history_scroll.focus_mode = Control.FOCUS_ALL
 	history_page.add_child(history_scroll)
-	history_text = _text_label()
-	history_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	history_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_font_size(history_text, 17)
-	history_scroll.add_child(history_text)
+	history_box = VBoxContainer.new()
+	history_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_sep(history_box, 24)
+	history_scroll.add_child(history_box)
+	history_text = _history_label()
 	history_back_button = _button("Retour", history_page, func(): show_page("home"))
 	var settings_page := _page(stack, "Paramètres")
 	_sep(settings_page, 10)
@@ -676,6 +678,8 @@ func _update_backdrop() -> void:
 
 func show_page(next_page: String) -> void:
 	var previous_page := page
+	if next_page != page:
+		note_action()
 	# 0.0.4.14 : en entrant dans Paramètres, titres réduits ou développés selon le choix d'ouverture.
 	if next_page == "settings" and page != "settings":
 		characters_reading = true
@@ -1500,14 +1504,71 @@ func open_history() -> void:
 	if is_instance_valid(active_world):
 		return
 	var file := FileAccess.open(HISTORY_PATH, FileAccess.READ)
-	history_text.text = file.get_as_text() if file != null else "L'historique des versions est indisponible."
+	_fill_history(file.get_as_text() if file != null else "L'historique des versions est indisponible.")
 	history_scroll.scroll_vertical = 0
 	show_page("history")
+
+# 0.0.9.57 (#409) : la page s'ouvrait en 1,6 s : Godot mettait en forme les 350 versions d'un coup. Seules les plus récentes
+# sont affichées à l'ouverture (HISTORY_PART lettres environ, coupées entre deux versions) ; la suite s'ajoute dessous, un
+# morceau par image, quand le défilement s'en approche. Déjà lu : rien n'est refait.
+const HISTORY_PART := 4000
+
+func _history_label() -> RichTextLabel:
+	var label := _text_label()
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_font_size(label, 17)
+	history_box.add_child(label)
+	history_labels.append(label)
+	return label
+
+func _fill_history(text: String) -> void:
+	if text == history_source:
+		return
+	history_source = text
+	history_left.clear()
+	var part := ""
+	for block in text.split("\n\n"):
+		if part.length() >= HISTORY_PART:
+			history_left.append(part)
+			part = ""
+		part = block if part.is_empty() else part + "\n\n" + block
+	history_left.append(part)
+	for label: RichTextLabel in history_labels.slice(1):
+		font_sizes.erase(label)
+		label.queue_free()
+	history_labels.resize(1)
+	history_text.text = history_left.pop_front()
+
+func _continue_history() -> void:
+	if page != "history" or history_left.is_empty():
+		return
+	var bar := history_scroll.get_v_scroll_bar()
+	if bar.value + bar.page * 3.0 >= bar.max_value:
+		_history_label().text = history_left.pop_front()
 
 var click_hint: Label
 var was_captured := false
 
+# 0.0.9.57 (#409, demande de l'utilisateur : « le chargement en arrière-plan se fait seulement si on ne fait rien ») : une seule
+# garde pour tout ce que les menus préparent d'avance (petit monde de l'accueil, modèles d'arbres, plantes et personnages) :
+# à l'arrêt dès un clic, une touche, la molette ou une page qui s'ouvre, reprise après QUIET_MS sans rien. Rien n'est perdu :
+# ce qui manque est préparé au moment où on en a besoin. En jeu, le monde autour du joueur continue de se construire.
+const QUIET_MS := 1000
+var _last_action := -QUIET_MS
+
+func note_action() -> void:
+	_last_action = Time.get_ticks_msec()
+
+func quiet() -> bool:
+	return Time.get_ticks_msec() - _last_action >= QUIET_MS
+
 func _process(_delta: float) -> void:
+	var calm := quiet()
+	showcase.build_paused = not calm
+	_continue_history()
+	if calm and page == "launcher":
+		_add_launcher_rows(4000)
 	_process_loading()
 	# 0.0.9.20 (#327, D1) : le code du monde lu en arrière-plan, une fois les premières images affichées.
 	if not _world_asked and Engine.get_process_frames() > 2:
@@ -1517,11 +1578,11 @@ func _process(_delta: float) -> void:
 	_watch_capture()
 	# 0.0.7.20 : Paramètres ouverts une fois : les modèles des personnages lus en arrière-plan, un par image,
 	# celui du joueur d'abord (avant : tous lus au démarrage de l'accueil).
-	if characters_reading and not CharacterPreview.load_next_model(choice_values.get("character", "")):
+	if calm and characters_reading and not CharacterPreview.load_next_model(choice_values.get("character", "")):
 		characters_reading = false
 	# 0.0.7.20 : accueil calme (petit monde fini, pas de partie) : modèles d'arbres préparés d'avance, un par image (PC ;
 	# rendu Compatibility : rien, un modèle y prend 50 à 100 ms). Ouvrir un monde arrête tout de suite.
-	if not is_instance_valid(active_world) and showcase.is_inside_tree() and showcase.build_queue.is_empty():
+	if calm and not is_instance_valid(active_world) and showcase.is_inside_tree() and showcase.build_queue.is_empty():
 		if not trees_read:
 			trees_read = true
 			TreeParts.read_ahead(Trees.FORMS)
@@ -1627,6 +1688,8 @@ func _menu_shortcut(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 func _input(event: InputEvent) -> void:
+	if event is InputEventMouseButton or event is InputEventKey:
+		note_action()
 	# Choix d'une touche (Contrôles) : le prochain appui, clavier ou souris, est pris en entier.
 	if not capturing_action.is_empty():
 		_capture_control(event)

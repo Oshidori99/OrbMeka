@@ -12,9 +12,9 @@ extends Node3D
 # 2 ou 3, choisis parmi les nouveautés : liste NEWS_RUNNERS ([id, peau], peau vide pour un animal).
 # Chacun prend son modèle Blender, sinon une forme simple (character_model.gd, partagé avec le jeu).
 # Le reste du fichier (sol, gazon, plage, ciel, caméra) ne change pas d'une version à l'autre.
-const NEWS_VERSION := "0.0.9.56"
-const NEWS_TEXT := "Petit PC : l'accueil ne fatigue plus la carte
-graphique, et le sol est dessiné plus vite"
+const NEWS_VERSION := "0.0.9.57"
+const NEWS_TEXT := "Les menus s'ouvrent tout de suite, même
+l'historique ; petit PC : sol plus rapide"
 
 # 0.0.3.25 : les nouveautés en aller-retour sur l'herbe libre, devant la place de sable et pierre (sous le panneau des
 # menus, vers la droite), chacune sur sa rangée.
@@ -232,7 +232,8 @@ func _process(delta: float) -> void:
 	_place_camera()
 	orb.position.y = NEWS_HEIGHT + 1.6 + sin(elapsed * 1.3) * 0.25
 	_animate_news(delta)
-	_continue_building()
+	if not build_paused:
+		_continue_building()
 
 func _place_camera() -> void:
 	camera.position = Vector3(TOWER_CELL.x + 1.5, TOWER_HEIGHT + EYE_HEIGHT, TOWER_CELL.y + 1.5)
@@ -296,6 +297,8 @@ var frame_usec := 16_000.0
 const STEP_USEC := 3000
 const SurfaceJob = preload("res://scripts/terrain/surface_job.gd")
 var build_queue: Array[Callable] = []
+# 0.0.9.57 (#409) : le joueur fait quelque chose dans les menus : la construction attend (app.gd quiet).
+var build_paused := false
 var ground_material: ShaderMaterial
 var water_material: ShaderMaterial
 
