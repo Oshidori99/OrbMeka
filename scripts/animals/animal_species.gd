@@ -197,7 +197,9 @@ const SPECIES := {
 		"walk": 0.8, "run": 3.0, "flee": 3.5, "flee_at": 3.8, "flee_crouched": 2.8, "calm_at": 9.0,
 		"step_up": 0.55, "drop": 1.5, "slope": 0.6, "wade": 0.1,
 		"drawn": "sphere", "active": "toujours", "keep_out": true,
-		"health": 20, "returns": true, "attack": "roule", "bite": 6, "bite_every": 3.5, "reach": 0.4, "charge": 7.0, "past": 7.0, "run_up": 6.0,
+		# 0.0.9.59 (choix de l'utilisateur : trop faciles) : 40 vies au lieu de 20 (4 coups de gourdin), un peu plus rapide (7 → 8,5 m/s),
+		# et « leads » : elle vise là où le joueur va (animals.gd _lead). Ses chocs : toujours 6 points, aussi rares.
+		"health": 40, "returns": true, "attack": "roule", "bite": 6, "bite_every": 3.5, "reach": 0.4, "charge": 8.5, "leads": true, "past": 7.0, "run_up": 6.0,
 		"anger": 14.0,
 	},
 	# 0.0.9.6 (#326, décisions de l'utilisateur du 12.12) : les premiers hostiles. Le rat démon : une vraie forme de rat,
@@ -230,6 +232,8 @@ const SPECIES := {
 		"health": 15, "returns": true, "attack": "mord", "bites": [999, 999], "bite": [1, 2], "bite_every": 1.5, "reach": 0.9,
 		"anger": 20.0, "aggro": 8.0, "aggro_crouched": 5.0, "aggro_asleep": 3.0, "chase": 25.0, "hit_radius": 0.27, "hit_along": [0.29, 0.0, -0.19],
 		"meat": "viande_rat_demon",
+		# 0.0.9.59 (demande de l'utilisateur) : il n'approche pas d'un feu de camp allumé, et contourne les torches posées (animals.gd).
+		"fears_fire": true,
 	},
 	# Le piranha : ressemble au vrai ; bancs de 8 à 12 dans un lac sur quatre environ (une dizaine de bancs par monde) ;
 	# il mord le joueur qui nage dans son lac : 2 dégâts par seconde, 3 au plus en même temps ; 10 vies ; battu, son filet

@@ -1091,9 +1091,14 @@ func set_item(index: int, value: Dictionary) -> void:
 # et torches allumés les plus proches ([place, feu de camp ?]), pour leur son en boucle.
 var burnt_out: Array = []
 var lit_spots: Array = []
+# 0.0.9.59 : la place de tous les feux de camp allumés, et de toutes les torches allumées posées (remis à jour par burn_all).
+var campfires: Array = []
+var placed_torches: Array = []
 
 func burn_all(minutes: float) -> bool:
 	var changed_state := false
+	campfires.clear()
+	placed_torches.clear()
 	for index in range(entries.size()):
 		var item: Dictionary = entries[index].item
 		if not Fire.is_lit(item):
@@ -1103,6 +1108,8 @@ func burn_all(minutes: float) -> bool:
 		# 0.0.8.70 : un feu ou une torche qui vient de s'éteindre (pour le son : world.gd).
 		if not Fire.is_lit(burnt):
 			burnt_out.append(entries[index].position)
+		else:
+			(campfires if Fire.is_fire(burnt) else placed_torches).append(entries[index].position)
 		if Fire.is_lit(burnt) != true or burnt.get("objet") != item.get("objet"):
 			changed_state = true
 	if changed_state:

@@ -37,7 +37,7 @@ Reste, sans gravité :
 - Une coupe sur 410 a donné un morceau vide (monde 62, arbre déjà couché) : à revoir si ça se voit en jeu.
 - 97 points de vie perdus une seule fois contre des sphères : pas reproduit, cause inconnue.
 
-Choix de l'utilisateur à faire (rien n'est changé) :
+Choix de l'utilisateur (23.12) : 7, 9 et 11 restent ainsi ; 35, 36 et 37 sont changés en 0.0.9.59.
 
 35. **Le feu ne fait pas peur aux rats** : avec ou sans feu, même résultat à la seconde près. À décider : les éloigner un peu ?
 36. **Debout dans un feu allumé : aucun dégât.**

@@ -1,8 +1,22 @@
-# OrbMeka™ — prototype 0.0.9.58
+# OrbMeka™ — prototype 0.0.9.59
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
 
 D'abord la série en cours, version par version ; puis le guide (« Lancer et choisir un monde »). Séries d'avant : [0.0.8](anciennes-versions/0.0.8.md) · [0.0.7](anciennes-versions/0.0.7.md) · [0.0.6](anciennes-versions/0.0.6.md) · [0.0.5](anciennes-versions/0.0.5.md) · [0.0.4](anciennes-versions/0.0.4.md) · [0.0.3](anciennes-versions/0.0.3.md) · [0.0.2](anciennes-versions/0.0.2.md). En deux lignes par version : [HISTORIQUE.txt](HISTORIQUE.txt).
+
+## 0.0.9.59 — Feu et sphères
+Choix de l'utilisateur (23.12) après le grand test : le feu et les sphères changent ; crevasses, première hache, gourdin et épieu restent.
+- **Feu de camp allumé** : les rats démons n'approchent pas à moins de 4 m. Le joueur près du feu, ils attendent autour, à plus de 3 m de lui ;
+  il en sort, ou le feu s'éteint : ils attaquent. Un feu allumé près d'un rat calme le fait partir.
+- **Torches** (en main ou posées) : elles ne les éloignent pas ; posées, ils les contournent au lieu de foncer dessus.
+- **Brûlure** (Survie) : dans un feu allumé, 3 points par seconde (selon la difficulté) et un petit recul ; rien en Créatif.
+- **Sphères** : 40 vies au lieu de 20 (4 coups de gourdin), 8,5 m/s au lieu de 7, elles visent là où le joueur va. Chocs : toujours 6 points,
+  aussi rares.
+- **Mesuré** (robot au rythme d'un joueur, monde 31, 5 à 6 familles) : un combat de sphères dure 12 s au lieu de 5 et coûte 12 points de vie au
+  lieu de 2. Près du feu : 7 familles de rats dans 4 mondes, aucune morsure en 25 s ; il s'éteint : ils mordent en général 1 à 3 s après.
+- **Tests** réussis : nouveau feu_rats, et ceux des animaux, des combats, du feu, du carnet et des menus ; les deux tests juridiques.
+- **À tester** : la nuit dans une pinède, rester près d'un feu puis le laisser s'éteindre ; une torche posée entre un rat et vous ; marcher dans
+  le feu ; frapper une sphère, courir tout droit, puis changer de direction.
 
 ## 0.0.9.58 — Corrections après un grand test
 Demande de l'utilisateur (23.12) : des robots ont joué (docs/idees/test-du-jeu-0.0.9.57.md), puis « tu peux corriger tout ça ».
