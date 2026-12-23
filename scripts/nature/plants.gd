@@ -24,18 +24,48 @@ const FOLDER := "res://assets/plants/"
 const TINT := Color(1.08, 1.12, 0.85)
 static var _meshes: Dictionary = {}
 static var _materials: Dictionary = {}
+# 0.0.9.54 (optimisation : 6 à 25 ms dans une image à la première plante de chaque sorte) : comme les arbres (trees.gd), les
+# images lues d'avance en arrière-plan, puis une plante préparée par image calme (warm_next).
+static var _requested: Dictionary = {}
+static var _warm_list: Array = []
+
+# Rendu Web et sans fenêtre (tests) : rien d'avance, comme les arbres.
+static func read_ahead() -> void:
+	if not _warm_list.is_empty() or RenderingServer.get_current_rendering_method() == "gl_compatibility" or DisplayServer.get_name() == "headless":
+		return
+	for name: String in NAMES + ["liane"]:
+		var path := FOLDER + name + ".png"
+		if not _materials.has(name) and not _requested.has(path) and ResourceLoader.load_threaded_request(path) == OK:
+			_requested[path] = true
+			_warm_list.append(name)
+
+# Prépare la prochaine plante pas encore prête ; faux quand toutes le sont.
+static func warm_next() -> bool:
+	while not _warm_list.is_empty():
+		var name: String = _warm_list.pop_front()
+		if not _materials.has(name):
+			if NAMES.has(name):
+				mesh(NAMES.find(name))
+			else:
+				material(name)
+			return true
+	return false
+
+static func _picture(name: String) -> Texture2D:
+	var path := FOLDER + name + ".png"
+	return ResourceLoader.load_threaded_get(path) if _requested.erase(path) else load(path)
 
 static func material(name: String) -> Material:
 	if not _materials.has(name) and name == NAMES[RONRONNELLE]:
 		var purr := ShaderMaterial.new()
 		purr.shader = PURR_SHADER
-		purr.set_shader_parameter("picture", load(FOLDER + name + ".png"))
+		purr.set_shader_parameter("picture", _picture(name))
 		var shade := 0.8 if RenderingServer.get_current_rendering_method() == "gl_compatibility" else 1.0
 		purr.set_shader_parameter("tint", Vector3(TINT.r, TINT.g, TINT.b) * shade)
 		_materials[name] = purr
 	if not _materials.has(name):
 		var made := StandardMaterial3D.new()
-		made.albedo_texture = load(FOLDER + name + ".png")
+		made.albedo_texture = _picture(name)
 		made.albedo_color = TINT
 		if RenderingServer.get_current_rendering_method() == "gl_compatibility":
 			made.albedo_color = Color(TINT.r * 0.8, TINT.g * 0.8, TINT.b * 0.8)

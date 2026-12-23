@@ -1261,6 +1261,8 @@ var loading_ready := false
 var loading_families: Dictionary = {}
 var loading_species: Array = []
 var loading_seed := 0
+# 0.0.9.54 (optimisation) : plan de la graine en cours de lecture dans un fil de calcul (-1 : aucun).
+var loading_plan_task := -1
 
 func open_world_loading(id: String) -> void:
 	var item: Dictionary = catalog.find_world(id)
@@ -1273,7 +1275,12 @@ func open_world_loading(id: String) -> void:
 	loading_ready = false
 	loading_terrain = world_rules().prepare_terrain(item.seed, item.get("generation", {}).duplicate(true))
 	# 0.0.9.21 (#327, D2) : la graine déjà préparée une fois : son plan relu (0,2 s), sinon préparée par étapes.
-	loading_terrain.read_plan()
+	# 0.0.9.54 (optimisation) : relu dans un fil de calcul : l'écran de chargement s'affiche tout de suite. D'ici la fin de la
+	# lecture (_plan_read), rien d'autre ne touche à loading_terrain.
+	if world_rules().TerrainWorkers.available():
+		loading_plan_task = WorkerThreadPool.add_task(loading_terrain.read_plan, true, "Plan de la graine relu")
+	else:
+		loading_terrain.read_plan()
 	# 0.0.9.21 (#327) : les familles d'animaux de tout le monde tirées ici aussi, une espèce par image, après la graine
 	# (avant : 160 ms d'un coup à la création du monde).
 	loading_families = {}
@@ -1285,13 +1292,33 @@ func open_world_loading(id: String) -> void:
 	# 0.0.8.13 : les fils de calcul du terrain préparent leur copie en même temps (autres cœurs).
 	if world_rules().TerrainWorkers.available():
 		loading_workers = world_rules().TerrainWorkers.new()
-		loading_workers.start(int(item.seed), world_rules().flat_spots(), item.get("generation", {}).duplicate(true))
+		loading_workers.start(int(item.seed), world_rules().flat_spots(), item.get("generation", {}).duplicate(true), world_rules().TerrainWorkers.worker_count(), _keeps_plans())
 	unfreeze_home()
 	if showcase.is_inside_tree():
 		remove_child(showcase)
 	loading_bar.value = 0.0
 	loading_text.text = "« %s » : préparation…" % item.name
 	show_page("loading")
+
+# Le plan de la graine n'est plus en cours de lecture (wait : attend sa fin, au plus 0,2 s).
+func _plan_read(wait := false) -> bool:
+	if loading_plan_task < 0:
+		return true
+	if not wait and not WorkerThreadPool.is_task_completed(loading_plan_task):
+		return false
+	WorkerThreadPool.wait_for_task_completion(loading_plan_task)
+	loading_plan_task = -1
+	return true
+
+# Le plan est gardé pour la prochaine ouverture ; jamais sans fenêtre (tests : rien d'écrit dans le dossier du joueur).
+func _keeps_plans() -> bool:
+	return DisplayServer.get_name() != "headless"
+
+# 0.0.9.54 (optimisation) : écrit par le premier fil de calcul, avec sa copie de la graine (terrain_workers.gd) ; ici seulement
+# s'il n'y a pas de fils (avant : toujours ici, dans une image).
+func _keep_plan() -> void:
+	if loading_workers == null and _keeps_plans():
+		loading_terrain.write_plan()
 
 func _process_loading() -> void:
 	# 0.0.7.24 : deuxième temps : le monde ouvert derrière l'écran de chargement prépare ses colonnes autour, ses arbres et
@@ -1315,14 +1342,21 @@ func _process_loading() -> void:
 	if loading_ready:
 		_open_behind_loading()
 		return
-	var done: bool = loading_terrain.prepare_step(LOADING_STEP_USEC if WorldBasics.is_compat() else LOADING_STEP_PC_USEC)
+	if not _plan_read():
+		return
+	var budget := LOADING_STEP_USEC if WorldBasics.is_compat() else LOADING_STEP_PC_USEC
+	var started := Time.get_ticks_usec()
+	var done: bool = loading_terrain.prepare_step(budget)
 	loading_bar.value = loading_terrain.prepare_progress() * LOADING_SEED_SHARE
 	loading_text.text = "%s…" % loading_terrain.prepare_stage_name()
 	if done:
-		loading_terrain.write_plan()
-		if not loading_species.is_empty():
+		_keep_plan()
+		# 0.0.9.54 (optimisation) : plusieurs espèces par image, tant qu'elle reste sous la durée d'une étape (avant : une par
+		# image, donc une image à dessiner et à attendre par espèce) ; même ordre, mêmes familles.
+		while not loading_species.is_empty() and Time.get_ticks_usec() - started < budget:
 			var next: Array = loading_species.pop_front()
 			loading_families[next[0]] = Catalog.AnimalSpecies.families(loading_terrain, loading_seed, next[0], next[1])
+		if not loading_species.is_empty():
 			loading_text.text = "Animaux…"
 			return
 		# Une image encore avant l'ouverture (environ 0,2 s sans image), le texte déjà changé.
@@ -1375,9 +1409,10 @@ func finish_loading() -> void:
 		return
 	if loading_id.is_empty():
 		return
+	_plan_read(true)
 	loading_terrain.prepare_step(1 << 40)
 	var id := loading_id
-	loading_terrain.write_plan()
+	_keep_plan()
 	var prepared: RefCounted = loading_terrain
 	loading_id = ""
 	loading_terrain = null
@@ -1489,14 +1524,26 @@ func _process(_delta: float) -> void:
 	if not is_instance_valid(active_world) and showcase.is_inside_tree() and showcase.build_queue.is_empty():
 		if not trees_read:
 			trees_read = true
-			Trees.read_ahead(Trees.FORMS)
-		Trees.warm_next()
+			TreeParts.read_ahead(Trees.FORMS)
+		if not TreeParts.warm_next():
+			_warm_plant_icons()
 	if launcher_child != -1 and not OS.is_process_running(launcher_child):
 		launcher_child = -1
 		get_window().mode = launcher_window_mode
 		get_window().grab_focus()
 		launcher_status.text = ""
 		fill_launcher()
+
+# 0.0.9.54 (optimisation) : à l'accueil calme, les images d'objets faites à partir de l'image d'une plante, une par image : elles
+# relisent cette image dans la carte graphique (une image entière d'attente, environ 50 ms sur un PC bon marché). Avant : à la
+# première ouverture du carnet et de l'onglet Plantes. Gardées toute la session (item_icons.gd). Seulement une fois le code du
+# monde lu (read_world_ahead) : le premier menu n'attend rien.
+var plant_icons_left := ["plante_lin", "ronronnelle", "plante_ortie", "plante_herbe"]
+
+func _warm_plant_icons() -> void:
+	if plant_icons_left.is_empty() or not world_ready():
+		return
+	load("res://scripts/items/item_icons.gd").texture(plant_icons_left.pop_front())
 
 func open_world_info() -> void:
 	if page != "pause" or not is_instance_valid(active_world):
@@ -1670,6 +1717,9 @@ func _cancel_page() -> void:
 
 func _notification(what: int) -> void:
 	# 0.0.8.13 : jeu fermé pendant l'écran de chargement : les fils de calcul du terrain s'arrêtent d'abord.
+	# 0.0.9.54 : pareil pour la lecture du plan de la graine (le terrain qu'elle remplit reste vivant jusqu'à sa fin).
+	if what == NOTIFICATION_PREDELETE:
+		_plan_read(true)
 	if what == NOTIFICATION_PREDELETE and loading_workers != null:
 		loading_workers.stop()
 		loading_workers = null

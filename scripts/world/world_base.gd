@@ -505,6 +505,9 @@ const MAGNIFICENT_TREE_DETAIL := 64.0
 var simple_ground := false
 # 0.0.7.24 : ouvert derrière l'écran de chargement (app.gd) : colonnes autour par la file, grand budget de fond.
 var behind_loading := false
+# 0.0.7.34 : sur PC, le monde se montre dès que les colonnes à ce nombre de zones au plus (9 × 9) sont prêtes (world.gd
+# opening_progress) ; 0.0.9.54 : ses écrans se préparent à ce moment-là (world_items.gd _step_ui_prewarm).
+const NEAR_REVEAL_ZONES := 4
 var sun_light: DirectionalLight3D
 
 # 0.0.8.14 (rapport d'optimisation, demandes de l'utilisateur) : taille de la carte des ombres du soleil (points de côté),

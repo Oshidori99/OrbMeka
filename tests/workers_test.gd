@@ -202,6 +202,24 @@ func _run() -> void:
 	check(caves_same and caves_count > 20 and caves_shown > 10, "worker cave surfaces equal the main thread's (%d zones in %d columns, %d with a surface)" % [caves_count, cave_columns.size(), caves_shown])
 	workers.stop()
 	check(workers.pending_count() == 0, "workers stop")
+	# 0.0.9.54 (optimisation) : le plan de la graine est écrit par le premier fil, seulement si l'écran de chargement le demande
+	# (un monde ouvert directement, comme ici, n'écrit jamais rien). Dossier d'essai, effacé.
+	SmoothTerrain.plan_folder = "res://.godot/essais/workers_plan/"
+	DirAccess.make_dir_recursive_absolute(SmoothTerrain.plan_folder)
+	SmoothTerrain.forget_plans()
+	var plans := []
+	for keep: bool in [false, true]:
+		var keeping := TerrainWorkers.new()
+		keeping.start(seed, WorldScript.flat_spots(), options, 2, keep)
+		await _wait_ready(keeping, 2)
+		keeping.stop()
+		plans.append(DirAccess.get_files_at(SmoothTerrain.plan_folder).size())
+	var reread := SmoothTerrain.new()
+	reread.setup(seed, WorldScript.flat_spots(), options, false)
+	check(plans == [0, 1] and reread.read_plan() and reread.prepare_step(1) and reread.zone_surface(Vector3i(-12, 0, 9)) == main.zone_surface(Vector3i(-12, 0, 9)) and reread.cave_entrances() == main.cave_entrances(), "the seed's plan is written by a worker, only when asked for (plans: %s), and gives the same world" % str(plans))
+	SmoothTerrain.forget_plans()
+	DirAccess.remove_absolute(SmoothTerrain.plan_folder)
+	SmoothTerrain.plan_folder = SmoothTerrain.PLAN_FOLDER
 	# Grottes plus voulues avant d'être commencées : retirées des travaux (ici sans fil : rien ne commence).
 	var idle := TerrainWorkers.new()
 	idle.start(seed, WorldScript.flat_spots(), options, 0)
@@ -238,6 +256,27 @@ func _run() -> void:
 				old_same = old_same and result.lawn == _seed_lawn(here_terrain, result.column, seed) and result.pebbles == here_terrain.pebbles_in_zone(result.column)
 		old_workers.stop()
 		check(old_same, "generation %d: worker results equal the main thread's (%d zones, caves of %d columns)" % [version, old_zones, old_caves.size()])
+	# 0.0.9.54 (défaut corrigé) : les tout premiers mondes (sans réglages de génération) gardent leur herbe d'avant : au bord de
+	# leurs déserts, elle dépend de l'ordre des calculs ; le fil principal la fait, jamais un fil de calcul. Le sol reste le même.
+	var first_terrain := SmoothTerrain.new()
+	first_terrain.setup(seed, WorldScript.flat_spots(), {})
+	var first_workers := TerrainWorkers.new()
+	first_workers.start(seed, WorldScript.flat_spots(), {}, 1)
+	await _wait_ready(first_workers, 1)
+	for column in [Vector2i(0, 0), Vector2i(-6, 4), Vector2i(9, -7)]:
+		first_workers.add_column(column)
+	var first_results := await _wait_results(first_workers, 3)
+	first_workers.stop()
+	var first_same := first_results.size() == 3
+	var first_zones := 0
+	for result: Dictionary in first_results:
+		first_same = first_same and not result.has("lawn")
+		for point: Vector2i in result.heights:
+			first_same = first_same and first_terrain.ground_height(point) == result.heights[point]
+		for zone: Vector3i in result.surfaces:
+			first_zones += 1
+			first_same = first_same and first_terrain.zone_surface(zone) == result.surfaces[zone]
+	check(first_same and first_zones > 0, "the very first worlds: same ground from a worker, their grass left to the main thread (%d zones)" % first_zones)
 	# Dans le monde : les colonnes découvertes viennent des fils de calcul.
 	var fixture := "res://.godot/workers-%d.json" % Time.get_ticks_usec()
 	var app: Control = load("res://scenes/main.tscn").instantiate()

@@ -83,6 +83,11 @@ func check_first_meeting(cat, family) -> void:
 	cat.met = false
 	cat.trust = 0.2
 	cat.grudge = 0.0
+	# 0.0.9.54 : assis, comme à chaque essai plus bas : une fois sur vingt, il marchait déjà vers nous en arrivant (passé sous
+	# 10 m : rencontré), ou fuyait encore l'endroit d'avant.
+	cat.state = Species.WATCH
+	cat.time_left = 5.0
+	cat.fleeing = false
 	run(3.0)
 	check(not cat.met and not cat.fleeing and is_equal_approx(cat.trust, 0.2), "arrived at 12 m, standing: he stays, the first meeting is still to come")
 	var results := []

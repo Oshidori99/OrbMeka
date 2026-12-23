@@ -18,6 +18,10 @@ static func read_world_ahead() -> void:
 	if ResourceLoader.load_threaded_get_status(WORLD_SCENE_PATH) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE and not ResourceLoader.has_cached(WORLD_SCENE_PATH):
 		ResourceLoader.load_threaded_request(WORLD_SCENE_PATH)
 
+# La scène du monde (et tout son code) est lue : la demander n'attend plus rien.
+static func world_ready() -> bool:
+	return ResourceLoader.load_threaded_get_status(WORLD_SCENE_PATH) == ResourceLoader.THREAD_LOAD_LOADED or ResourceLoader.has_cached(WORLD_SCENE_PATH)
+
 static func world_scene() -> PackedScene:
 	if ResourceLoader.load_threaded_get_status(WORLD_SCENE_PATH) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
 		var scene: PackedScene = ResourceLoader.load_threaded_get(WORLD_SCENE_PATH)
@@ -45,6 +49,7 @@ const Licences = preload("res://scripts/menus/licences.gd")
 const MenuSounds = preload("res://scripts/menus/menu_sounds.gd")
 const CharacterVoices = preload("res://scripts/player/character_voices.gd")
 const Trees = preload("res://scripts/nature/trees.gd")
+const TreeParts = preload("res://scripts/nature/tree_parts.gd")
 const MIN_WINDOW_SIZE := Vector2i(800, 450)
 const MENU_BASE_SIZE := Vector2(1280, 720)
 const MENU_BASE_WIDTH := 560.0

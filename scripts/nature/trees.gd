@@ -148,6 +148,11 @@ static func _load(kind: int, size: int, far: bool, form := 0) -> ArrayMesh:
 		var arrays := source.surface_get_arrays(surface)
 		var name := str(source.surface_get_material(surface).resource_name) if source.surface_get_material(surface) else ""
 		var role := "bark" if name.contains("Ecorce") else ("leaves" if name.contains("Feuille") else ("hole" if name.contains("Trou") else "fruit"))
+		# 0.0.9.54 (optimisation) : couleurs et tangentes des fichiers : aucune de nos matières d'écorce, de feuillage ou de trou
+		# ne les lit (material) ; pas gardées, ni ici, ni dans la carte graphique, ni dans les morceaux coupés.
+		if role != "fruit":
+			arrays[Mesh.ARRAY_COLOR] = null
+			arrays[Mesh.ARRAY_TANGENT] = null
 		if role == "leaves":
 			# Feuillage éclairé comme une boule (normales vers l'extérieur de la couronne) : plus doux que des plaques à plat.
 			var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]

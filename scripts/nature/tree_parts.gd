@@ -8,6 +8,7 @@ extends RefCounted
 # Les morceaux d'un arbre : 0 = ce qui reste en place ; k = détaché par la coupe k (sans ce que les coupes suivantes ont
 # détaché de lui). Calculé une fois par modèle (sauf les morceaux, par liste de coupes).
 const Trees = preload("res://scripts/nature/trees.gd")
+const Plants = preload("res://scripts/nature/plants.gd")
 const MeshArrays = preload("res://scripts/terrain/mesh_arrays.gd")
 
 const ROOT_HEIGHT := 0.12
@@ -47,11 +48,44 @@ static func fingerprint(kind: int, size: int, form: int) -> String:
 		parts.append("%d/%d" % [full.surface_get_array_len(surface), full.surface_get_array_index_len(surface)])
 	return ",".join(parts)
 
+# 0.0.9.54 (optimisation : 14 à 26 ms d'un coup au premier arbre de chaque modèle, 0,2 s en tout à l'ouverture) : les fichiers
+# des squelettes lus d'avance en arrière-plan, puis un squelette par image calme. Avec les arbres et les plantes : une seule
+# demande (read_ahead) et une seule suite (warm_next) pour toute la végétation.
+static var _requested: Dictionary = {}
+static var _warm_list: Array = []
+
+static func read_ahead(forms := 1) -> void:
+	Trees.read_ahead(forms)
+	Plants.read_ahead()
+	# Rendu Web : rien (_stored y préparerait l'arbre entier : 50 à 100 ms) ; sans fenêtre (tests) : rien non plus.
+	if not _warm_list.is_empty() or RenderingServer.get_current_rendering_method() == "gl_compatibility" or DisplayServer.get_name() == "headless":
+		return
+	for form in range(forms):
+		for kind in range(Trees.FILES.size()):
+			for size in range(1, Trees.SIZES + 1):
+				var path := stored_path(kind, size, form)
+				if _skeletons.has(_key(kind, size, form)) or _requested.has(path):
+					continue
+				if ResourceLoader.exists(path) and ResourceLoader.load_threaded_request(path) == OK:
+					_requested[path] = true
+					_warm_list.append([kind, size, form])
+
+# Prépare le prochain modèle d'arbre, la prochaine plante, puis le prochain squelette ; faux quand tout est prêt.
+static func warm_next() -> bool:
+	if Trees.warm_next() or Plants.warm_next():
+		return true
+	while not _warm_list.is_empty():
+		var next: Array = _warm_list.pop_front()
+		if not _skeletons.has(_key(next[0], next[1], next[2])):
+			skeleton(next[0], next[1], next[2])
+			return true
+	return false
+
 static func _stored(kind: int, size: int, form: int) -> Dictionary:
 	var path := stored_path(kind, size, form)
 	if not ResourceLoader.exists(path):
 		return {}
-	var holder: Resource = load(path)
+	var holder: Resource = ResourceLoader.load_threaded_get(path) if _requested.erase(path) else load(path)
 	if holder == null or str(holder.get_meta("empreinte", "")) != fingerprint(kind, size, form):
 		return {}
 	return holder.get_meta("squelette", {})
@@ -146,6 +180,13 @@ static func compute_skeleton(kind: int, size: int, form: int) -> Dictionary:
 	for spot in Trees.fruit_spots(kind, size, form):
 		var number := _nearest(pieces, grid, spot[0])
 		fruits.append([number, along(pieces[number], spot[0]) if number >= 0 else 0.0])
+	# 0.0.9.54 (optimisation) : une fois remplies, les listes par triangle sont rangées serré (4 et 8 octets par nombre au lieu
+	# de 24 ; en 64 bits : exactement les mêmes nombres), en mémoire comme dans les fichiers (tools/squelettes.gd).
+	for info: Dictionary in surfaces:
+		info.owner = PackedInt32Array(info.owner)
+		info.param = PackedFloat64Array(info.param)
+	for piece: Dictionary in pieces:
+		piece.triangles = PackedInt32Array(piece.triangles)
 	var made := {"pieces": pieces, "surfaces": surfaces, "leaves": leaves, "fruits": fruits}
 	_skeletons[key] = made
 	return made
@@ -727,7 +768,7 @@ static func part_mesh(kind: int, size: int, form: int, cuts: Array, part: int, w
 		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 		var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
 		var of: PackedInt32Array = parts[surface]
-		var owners: Array = made_skeleton.surfaces[surface].owner
+		var owners: PackedInt32Array = made_skeleton.surfaces[surface].owner
 		var bark: bool = made_skeleton.surfaces[surface].bark
 		var kept := PackedInt32Array()
 		var clamped := {}

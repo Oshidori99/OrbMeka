@@ -61,6 +61,26 @@ func _run() -> void:
 			check(false, "même son au point près : " + name)
 	check(same == list.size(), "%d sons sur %d identiques au point près" % [same, list.size()])
 	check(GameSounds.to_prepare().is_empty(), "plus rien à préparer")
+	# 0.0.9.54 (optimisation) : les sons en fichiers aussi, dans l'ordre de leurs numéros, et leurs boucles.
+	var files_ok := true
+	var slowest_file := 0.0
+	var names := []
+	for folder: String in GameSounds.FOLDERS:
+		for sound: String in GameSounds.FOLDERS[folder]:
+			var expected := []
+			while ResourceLoader.exists("%s_%d.ogg" % [GameSounds.path_of(sound), expected.size() + 1]):
+				expected.append("%s_%d.ogg" % [GameSounds.path_of(sound), expected.size() + 1])
+			var looped := ResourceLoader.exists(GameSounds.path_of(sound) + ".ogg")
+			files_ok = files_ok and (expected.is_empty() or GameSounds._prepared_files.has(sound)) and (not looped or GameSounds._prepared_loops.has(sound))
+			var asked := Time.get_ticks_usec()
+			if not expected.is_empty():
+				names.append(sound)
+				files_ok = files_ok and GameSounds.variants(sound).map(func(stream: AudioStream) -> String: return stream.resource_path) == expected
+			if looped:
+				var loop: AudioStream = GameSounds.loop_stream(sound)
+				files_ok = files_ok and loop.resource_path == GameSounds.path_of(sound) + ".ogg" and (loop as AudioStreamOggVorbis).loop
+			slowest_file = maxf(slowest_file, (Time.get_ticks_usec() - asked) / 1000.0)
+	check(files_ok and names.size() > 40, "les sons en fichiers sont lus d'avance, mêmes variantes, même ordre (%d sons, au plus %.2f ms)" % [names.size(), slowest_file])
 	# Sans fils de calcul : une variante par image, mêmes sons.
 	GameSounds._streams.clear()
 	GameSounds._loop_streams.clear()

@@ -325,21 +325,36 @@ func detector_name() -> String:
 # 0.0.8.11 (rapport Web : 104 ms à la première ouverture de l'inventaire, 196 ms pour la fabrication) : derrière l'écran de
 # chargement, une fois la vue construite, l'inventaire et la fabrication (créée d'avance) sont dessinés UI_PREWARM_FRAMES
 # images, presque transparents, puis cachés. -1 : pas encore ; 0 : fait.
+# 0.0.9.54 (optimisation) : sur PC aussi. Avant : jamais (le monde s'y montre avec des colonnes lointaines encore à construire,
+# et cette préparation attendait qu'il n'en reste aucune) : la première ouverture du carnet figeait le jeu 90 à 170 ms. Un
+# écran par image.
 const UI_PREWARM_FRAMES := 3
 var ui_prewarm_left := -1
+var ui_prewarm_step := 0
 
 func _step_ui_prewarm() -> void:
 	if ui_prewarm_left == 0:
 		return
 	if ui_prewarm_left < 0:
-		if not behind_loading or not terrain_queue.is_empty() or not is_instance_valid(inventory_ui):
-			return
-		_prepare_crafting()
-		inventory_ui.prewarm(true)
-		crafting_ui.prewarm(true)
-		_make_notebook_ui()
-		notebook_ui.prewarm(true)
-		ui_prewarm_left = UI_PREWARM_FRAMES
+		# Une fois commencé, jusqu'au bout, même si le monde est montré entre-temps (délai dépassé) : un écran resterait sinon
+		# affiché, presque transparent, par-dessus le jeu.
+		if ui_prewarm_step == 0:
+			if not behind_loading or not is_instance_valid(inventory_ui):
+				return
+			# La file va des colonnes les plus proches aux plus loin : la première dit s'il en reste des proches.
+			if not terrain_queue.is_empty() and (is_compat() or _ring(terrain_queue[0]) <= NEAR_REVEAL_ZONES):
+				return
+		ui_prewarm_step += 1
+		match ui_prewarm_step:
+			1:
+				inventory_ui.prewarm(true)
+			2:
+				_prepare_crafting()
+				crafting_ui.prewarm(true)
+			_:
+				_make_notebook_ui()
+				notebook_ui.prewarm(true)
+				ui_prewarm_left = UI_PREWARM_FRAMES
 		return
 	ui_prewarm_left -= 1
 	if ui_prewarm_left == 0:

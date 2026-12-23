@@ -632,7 +632,9 @@ func _collect_worker_results() -> void:
 			worker_surfaces[zone] = surfaces[zone]
 		var indexed: Array = worker_surface_zones.get_or_add(column, [])
 		indexed.append_array(surfaces.keys())
-		worker_lawns[column] = result.lawn
+		# Absente pour les tout premiers mondes (terrain_workers.gd _column) : faite ici, comme avant.
+		if result.has("lawn"):
+			worker_lawns[column] = result.lawn
 		worker_pebbles[column] = result.pebbles
 
 # Surface d'une zone reçue d'un fil de calcul (et toujours valable : rien changé autour depuis), sinon [] ; retirée.
