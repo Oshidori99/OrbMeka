@@ -553,7 +553,10 @@ func _show_column_pebbles(column: Vector2i) -> void:
 	# par forme et par colonne, près de 2 000 dessins par image, les trois quarts de tous) ; collisions seulement près du joueur.
 	var by_shape := {}
 	var bodies := []
-	for pebble in terrain.pebbles_in_zone(column):
+	# 0.0.9.53 (optimisation) : les cailloux reçus d'un fil de calcul avec la colonne (les mêmes : la graine seule en décide).
+	var pebbles: Array = worker_pebbles[column] if worker_pebbles.has(column) else terrain.pebbles_in_zone(column)
+	worker_pebbles.erase(column)
+	for pebble in pebbles:
 		if broken_pebbles.has(pebble.id):
 			continue
 		var size: int = pebble.taille

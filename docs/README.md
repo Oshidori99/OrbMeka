@@ -1,8 +1,25 @@
-# OrbMeka™ — prototype 0.0.9.52
+# OrbMeka™ — prototype 0.0.9.53
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
 
 D'abord la série en cours, version par version ; puis le guide (« Lancer et choisir un monde »). Séries d'avant : [0.0.8](anciennes-versions/0.0.8.md) · [0.0.7](anciennes-versions/0.0.7.md) · [0.0.6](anciennes-versions/0.0.6.md) · [0.0.5](anciennes-versions/0.0.5.md) · [0.0.4](anciennes-versions/0.0.4.md) · [0.0.3](anciennes-versions/0.0.3.md) · [0.0.2](anciennes-versions/0.0.2.md). En deux lignes par version : [HISTORIQUE.txt](HISTORIQUE.txt).
+
+## 0.0.9.53 — Herbe et cailloux en arrière-plan
+#404. Optimisation « sans compromis » : même herbe, mêmes cailloux, même image, mêmes mondes.
+- **Herbe et cailloux** : calculés par les fils de calcul (les autres cœurs du processeur) avec le terrain de la zone, au lieu de l'image en
+  cours : 2,64 → **0,03 ms** par zone de 8 m. Tout ce que le joueur a changé (creusé, posé, herbe arrachée, gazon) est refait comme avant.
+  Version Web sans fils : comme avant. Tri des cailloux : 0,55 → 0,29 ms par zone.
+- **Même monde** : 2 313 colonnes de 7 mondes comparées à l'ancien code (241 268 carrés d'herbe, 19 380 cailloux) : 0 différence.
+- **Objets au sol** (branches, cailloux, fruits…) : à chaque zone traversée en forêt, tout leur dessin était recalculé jusqu'à 8 fois ; il est
+  maintenant gardé avec chaque objet : 7 à 8 → **0,6 à 0,7 ms** à chaque fois (environ 700 objets).
+- **Carte et terrain au loin** : un carré de la carte déjà relevé pour le lointain est repris (11,4 → 2,8 ms par carré) ; les trous du
+  lointain sous le terrain proche sont trouvés plus vite (0,25 → 0,03 ms par morceau). Mêmes images, octet par octet.
+- **En marchant** (carte rapide, deux paires de mesures) : travail de fond 1,15 → **0,5 ms** par image ; images de plus de 17 ms : 53 → 36 et
+  66 → 22 sur 2 279. Ouvrir un monde dure pareil.
+- **Corrigé** : quand on arrivait dans une nouvelle zone pendant que la carte se dessinait, un carré pouvait garder pour toujours quelques
+  rangées d'un autre (fines bandes fausses). Les carrés déjà faux se corrigent en rouvrant le monde.
+- **À tester** : marcher vite tout droit dans un nouvel endroit (herbe et cailloux bien là, à leur place) ; arracher de l'herbe, creuser, poser
+  un bloc, s'éloigner et revenir ; ouvrir la carte (O + M) après une longue marche.
 
 ## 0.0.9.52 — Arbres au loin et rochers plus légers
 #403. Optimisation « sans compromis » : même image, même jeu, mêmes mondes. Mesures : Radeon 610M, qualité Équilibré.
@@ -11,7 +28,8 @@ D'abord la série en cours, version par version ; puis le guide (« Lancer et ch
   aucun point de l'image ne change.
 - **Rochers et cailloux** : chaque sommet est calculé une fois, au lieu de 5 à 6 fois. Forêt −0,6 ms, rivière −0,4 ms ; au plus 3 points sur
   2 millions changent de plus d'un niveau (sur 255).
-- **Musique** : ses fichiers étaient cherchés à chaque image (0,1 à 0,3 ms) ; maintenant une seule fois.
+- **Musique** : ses fichiers étaient cherchés sur le disque à chaque image (0,1 ms près de l'eau, jusqu'à 0,3 ms avant qu'un morceau
+  commence) ; maintenant une seule fois.
 - **Branches mortes au sol** : celles des zones qui s'éloignent sont retirées en un seul passage (à chaque zone de 8 m traversée :
   1,6 à 1,9 → 0,3 à 0,4 ms).
 - **À tester** : en forêt, les arbres de près puis de loin et leurs ombres ; casser un rocher, ramasser un caillou ; marcher et ramasser des

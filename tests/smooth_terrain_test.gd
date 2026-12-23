@@ -830,6 +830,28 @@ func _run() -> void:
 		steps += 1
 	far_terrain_script.advance(far_world.terrain, whole_survey, far_world.FAR_NO_LIMIT)
 	check(steps > 3 and cut_survey.heights == whole_survey.heights, "far survey spread over several frames gives the same relief")
+	# 0.0.9.53 : triangles d'un carré du lointain, repris de la liste du carré entier : les mêmes, dans le même ordre, que case
+	# par case (les trois finesses ; colonnes montrées au hasard, un carré de colonnes, aucune, toutes).
+	var hole_draws := RandomNumberGenerator.new()
+	hole_draws.seed = 9
+	var holes_wrong := 0
+	var holes_part := 0
+	for fineness: float in [2.0, 4.0, 8.0]:
+		var hole_survey: Dictionary = far_terrain_script.new_survey(Vector2i(-2, 3), fineness)
+		far_terrain_script._prepare(hole_survey)
+		var all_cells := int(32.0 / fineness) * int(32.0 / fineness) * 6 + int(32.0 / fineness) * 48
+		for round_index in range(60):
+			var shown_here := {}
+			var square_low := Vector2i(hole_draws.randi_range(-14, -2), hole_draws.randi_range(4, 18))
+			var share: float = [0.0, 0.3, 0.8, 0.95, 1.0, -1.0][round_index % 6]
+			for x in range(-10, -2):
+				for z in range(10, 19):
+					if hole_draws.randf() < share or (share < 0.0 and Rect2i(square_low, Vector2i(9, 9)).has_point(Vector2i(x, z))):
+						shown_here[Vector2i(x, z)] = true
+			var taken_whole: PackedInt32Array = far_terrain_script._open_indices(hole_survey, shown_here)
+			holes_wrong += 0 if taken_whole == far_terrain_script._indices_around(hole_survey, Rect2(), shown_here) else 1
+			holes_part += 1 if not taken_whole.is_empty() and taken_whole.size() < all_cells else 0
+	check(holes_wrong == 0 and holes_part > 60, "far terrain: the same triangles as looked up cell by cell (%d tiles with a hole, %d wrong)" % [holes_part, holes_wrong])
 	var kept: int = far_world.far_surveys.size()
 	far_world.update_terrain_view(true)
 	far_world.finish_terrain()

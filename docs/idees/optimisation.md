@@ -665,8 +665,15 @@ par un autre animal, peut commencer son geste un instant plus tôt ou plus tard.
 **0.0.9.52 (#403) — Arbres au loin, rochers, musique, branches mortes.** L'effacement des feuilles collées à la caméra était calculé pour chaque
 point de feuille, même à 150 m et dans les ombres : gardé de près seulement (forêt −0,6 ms, rivière −0,4 ms, aucun point changé). Les
 rochers et cailloux ne partageaient aucun sommet : 960 → 162 et 240 → 42 (forêt −0,6 ms, rivière −0,4 ms, au plus 3 points sur 2 millions
-changés de plus d'un niveau). La musique cherchait ses fichiers à chaque image (0,1 à 0,3 ms → 0). Les branches mortes des zones qui
+changés de plus d'un niveau). La musique cherchait ses fichiers à chaque image (0,1 ms près de l'eau, jusqu'à 0,3 ms avant un morceau → 0). Les branches mortes des zones qui
 s'éloignent sont retirées en un seul passage (1,6 à 1,9 → 0,3 à 0,4 ms par zone traversée).
+
+**0.0.9.53 (#404) — Herbe, cailloux, objets au sol, carte, lointain.** L'herbe et les cailloux d'une colonne sont calculés par le fil qui
+calcule déjà son terrain (2,64 → 0,03 ms par colonne ; ce que le joueur a changé est refait comme avant). Le dessin des objets au sol est
+gardé avec chaque objet (6,9 à 8,1 → 0,6 à 0,7 ms, jusqu'à 8 fois par zone en forêt). Un carré de la carte déjà relevé pour le lointain
+est repris (11,4 → 2,8 ms). Trous du lointain trouvés par rangées (0,25 → 0,03 ms par morceau). En marchant (carte rapide) : travail de
+fond 1,15 → 0,5 ms par image, images de plus de 17 ms 53 → 36 et 66 → 22 sur 2 279. Tout comparé à l'ancien code : 0 différence. Défaut
+corrigé en passant : des rangées de deux carrés mélangées sur la carte.
 
 ### 8.2 Essayé, pas gardé
 

@@ -4,6 +4,7 @@ extends SceneTree
 # grande carte O + M avec « Tout voir » ; menu Carte dans les Paramètres ; léger (dessinée peu à peu).
 const ItemIcons = preload("res://scripts/items/item_icons.gd")
 const WorldMap = preload("res://scripts/world/world_map.gd")
+const FarTerrain = preload("res://scripts/terrain/far_terrain.gd")
 const Controls = preload("res://scripts/menus/controls.gd")
 const UserSettings = preload("res://scripts/menus/user_settings.gd")
 var checks := 0
@@ -69,6 +70,38 @@ func _run() -> void:
 				if near(map.seen.get_pixelv(origin + Vector2i(x, y)), WorldMap.TREE_COLOR):
 					green += 1
 	check(trees == 0 or green > 0, "trees as green dots (%d dots for %d trees)" % [green, trees])
+	# 0.0.9.53 (défaut corrigé) : un carré à moitié dessiné quand d'autres, explorés ensuite, passent devant : la même carte que
+	# sans interruption (avant : le nouveau carré gardait les premières rangées de l'autre).
+	var calm := WorldMap.new()
+	var hurried := WorldMap.new()
+	for one: WorldMap in [calm, hurried]:
+		one.setup(world.terrain, map.half_meters)
+		one.explore(Vector3(-60.0, 0.0, 40.0), 20.0)
+	for row in range(5):
+		hurried._draw_row(hurried._queue[0])
+	for one: WorldMap in [calm, hurried]:
+		one.explore(Vector3(90.0, 0.0, -120.0), 20.0)
+		while one.busy():
+			one._draw_row(one._queue[0])
+	check(calm.drawn.size() == 18 and hurried.drawn.size() == 18 and calm.seen.get_data() == hurried.seen.get_data(), "a square half drawn when others come first: the same map as without interruption (%d squares)" % hurried.drawn.size())
+	# 0.0.9.53 : un carré relevé jusqu'au bout pour le terrain au loin est repris tel quel (ici deux sur trois ; les autres
+	# relevés sont à peine commencés) : la même carte, sans rien recalculer pour lui.
+	var helped := WorldMap.new()
+	helped.setup(world.terrain, map.half_meters)
+	helped.far_surveys = {}
+	for tile: Vector2i in calm.drawn:
+		var survey := FarTerrain.new_survey(tile, 2.0)
+		FarTerrain.advance(world.terrain, survey, 0 if helped.far_surveys.size() % 3 == 0 else 1 << 62)
+		helped.far_surveys[Vector3i(tile.x, tile.y, 2)] = survey
+	helped.explore(Vector3(-60.0, 0.0, 40.0), 20.0)
+	helped.explore(Vector3(90.0, 0.0, -120.0), 20.0)
+	var taken := 0
+	while helped.busy():
+		if helped._take_survey(helped._queue[0]):
+			taken += 1
+		else:
+			helped._draw_row(helped._queue[0])
+	check(is_same(map.far_surveys, world.far_surveys) and taken == 12 and helped.seen.get_data() == calm.seen.get_data(), "squares already surveyed for the far terrain are taken from it: the same map (%d of %d)" % [taken, helped.drawn.size()])
 	# L'eau en bleu (couleur du terrain lointain).
 	check(WorldMap.UNKNOWN.b < 0.2, "water drawn in blue (terrain colors)")
 	# Mini-carte en haut à droite, l'heure dessous.

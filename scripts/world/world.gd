@@ -100,6 +100,7 @@ func _ready() -> void:
 	world_map = WorldMap.new()
 	world_map.setup(terrain, _half_zones() * 8.0)
 	world_map.cut_trees = cut_trees
+	world_map.far_surveys = far_surveys
 	world_map.from_array(saved_player.get("carte", []))
 	# 0.0.8.35 (#252) : les points de repère.
 	world_map.waypoints_from_array(saved_player.get("reperes", []))

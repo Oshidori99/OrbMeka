@@ -1703,20 +1703,27 @@ func pebbles_in_zone(area: Vector2i) -> Array:
 		var shape := rng.randi_range(1, 7)
 		var turn := rng.randf_range(0.0, 360.0)
 		var column := Vector2i(roundi(at.x / STEP), roundi(at.y / STEP))
-		var chance := 0.06
-		if surface_kind(column) == GRAVEL:
-			chance = 0.6
-		else:
+		# Chance d'être gardé : 0,6 sur le gravier, 0,4 au bord d'un lac, 0,35 au pied d'une montagne, 0,06 ailleurs.
+		# 0.0.9.53 (optimisation, mêmes cailloux) : le tirage d'abord, puis seulement ce qui peut encore le garder, le moins
+		# long en premier (avant : la matière du sol, les montagnes et les lacs regardés pour les 24 essais).
+		if roll >= 0.6:
+			continue
+		var kept := roll < 0.06
+		if not kept and roll < 0.4:
+			for lake in _lakes_near(at):
+				var distance := _lake_distance(at, lake)
+				if distance > lake.radius and distance < lake.radius + lake.get("bank", 0.0) + 4.0:
+					kept = true
+					break
+		if not kept and roll < 0.35:
 			for found in _mountains_near(at):
 				if not found.get("sand", false):
 					var ratio := _mountain_ratio(at, found)
 					if ratio > 0.55 and ratio < 1.1:
-						chance = maxf(chance, 0.35)
-			for lake in _lakes_near(at):
-				var distance := _lake_distance(at, lake)
-				if distance > lake.radius and distance < lake.radius + lake.get("bank", 0.0) + 4.0:
-					chance = maxf(chance, 0.4)
-		if roll >= chance:
+						kept = true
+						break
+		# Le gravier en surface vient toujours de la couche du dessus du sol (_soil, « top ») : sans elle, rien d'autre à lire.
+		if not kept and not (_soil(column).get("top", -1) == GRAVEL and surface_kind(column) == GRAVEL):
 			continue
 		var under := water_level_at(at) - ground_height(column)
 		# 0.0.6.24 (version 32) : quelques cailloux aussi dans l'eau peu profonde des lacs (moins de 80 cm).

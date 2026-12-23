@@ -142,6 +142,81 @@ static func _covered(at: Vector2, shown: Dictionary) -> bool:
 static func mesh_of(survey: Dictionary, hole: Rect2, shown: Dictionary = {}) -> ArrayMesh:
 	if not survey.has("vertices"):
 		_prepare(survey)
+	var indices := _open_indices(survey, shown) if not hole.has_area() else _indices_around(survey, hole, shown)
+	if indices.is_empty():
+		return null
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = survey.vertices
+	arrays[Mesh.ARRAY_NORMAL] = survey.normals
+	arrays[Mesh.ARRAY_COLOR] = survey.all_colors
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
+
+# 0.0.9.53 (optimisation) : les triangles d'un carré dont les colonnes « shown » sont couvertes, comme _indices_around, mais
+# chaque zone n'est cherchée qu'une fois (avant : 9 recherches pour chacune des 256 cases). Une case touche 2 zones au plus
+# dans chaque sens (son milieu ± 2 m) ; les cases à la suite d'une rangée sont reprises d'un coup de la liste du carré entier,
+# la même pour tous les carrés de cette finesse. Fil principal seulement (listes gardées).
+static func _open_indices(survey: Dictionary, shown: Dictionary) -> PackedInt32Array:
+	var side: int = survey.side
+	if not _full_squares.has(side):
+		_full_squares[side] = _full_square(survey)
+	var full: Dictionary = _full_squares[side]
+	if shown.is_empty():
+		return full.indices
+	# Zones couvertes, du bord d'avant (−1) au bord d'après (4) : un bit par zone, une rangée de zones par nombre.
+	var corner := Vector2i((survey.origin / (TILE_METERS / TILE_ZONES)).round()) - Vector2i.ONE
+	var rows := PackedInt32Array()
+	var any := 0
+	for x in range(ZONES_AROUND):
+		var row := 0
+		for z in range(ZONES_AROUND):
+			if shown.has(corner + Vector2i(x, z)):
+				row |= 1 << z
+		rows.append(row)
+		any |= row
+	if any == 0:
+		return full.indices
+	var touched: PackedInt32Array = full.touched
+	var starts: PackedInt32Array = full.starts
+	var indices := PackedInt32Array()
+	var count := side - 1
+	for i in range(count):
+		var covered := rows[touched[i] & 7] & rows[touched[i] >> 3]
+		var from := -1
+		for j in range(count):
+			var needed := 1 << (touched[j] & 7) | 1 << (touched[j] >> 3)
+			if covered & needed != needed:
+				if from < 0:
+					from = j
+			elif from >= 0:
+				indices.append_array(full.indices.slice(starts[i * count + from], starts[i * count + j]))
+				from = -1
+		if from >= 0:
+			indices.append_array(full.indices.slice(starts[i * count + from], starts[i * count + count]))
+	return indices
+
+const ZONES_AROUND := TILE_ZONES + 2
+# Nombre de points par côté → liste entière d'un carré : « indices », « starts » (début de chaque case dans la liste), et
+# « touched » (par case d'une rangée : première zone touchée + 8 × dernière, comptées depuis la zone juste avant le carré).
+static var _full_squares: Dictionary = {}
+
+static func _full_square(survey: Dictionary) -> Dictionary:
+	var side: int = survey.side
+	var starts := PackedInt32Array()
+	var indices := _indices_around(survey, Rect2(), {}, starts)
+	starts.append(indices.size())
+	var touched := PackedInt32Array()
+	var zone_meters := TILE_METERS / TILE_ZONES
+	for i in range(side - 1):
+		var middle: float = (i + 0.5) * float(survey.cell)
+		touched.append(floori((middle - 2.0) / zone_meters) + 1 + 8 * (floori((middle + 2.0) / zone_meters) + 1))
+	return {"indices": indices, "starts": starts, "touched": touched}
+
+# Triangles et jupes des cases ni dans « hole », ni couvertes par « shown » ; « starts » : début de chaque case gardée.
+static func _indices_around(survey: Dictionary, hole: Rect2, shown: Dictionary, starts := PackedInt32Array()) -> PackedInt32Array:
 	var side: int = survey.side
 	var cell: float = survey.cell
 	var origin: Vector2 = survey.origin
@@ -152,6 +227,7 @@ static func mesh_of(survey: Dictionary, hole: Rect2, shown: Dictionary = {}) -> 
 			var middle := origin + (Vector2(i, j) + Vector2(0.5, 0.5)) * cell
 			if hole.has_point(middle) or (not shown.is_empty() and _covered(middle, shown)):
 				continue
+			starts.append(indices.size())
 			var a := i * side + j
 			var b := (i + 1) * side + j
 			var c := (i + 1) * side + j + 1
@@ -167,17 +243,7 @@ static func mesh_of(survey: Dictionary, hole: Rect2, shown: Dictionary = {}) -> 
 				_skirt(indices, c, d, lower)
 			if i == 0:
 				_skirt(indices, d, a, lower)
-	if indices.is_empty():
-		return null
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = survey.vertices
-	arrays[Mesh.ARRAY_NORMAL] = survey.normals
-	arrays[Mesh.ARRAY_COLOR] = survey.all_colors
-	arrays[Mesh.ARRAY_INDEX] = indices
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	return mesh
+	return indices
 
 static func _skirt(indices: PackedInt32Array, a: int, b: int, lower: PackedInt32Array) -> void:
 	indices.append_array([a, b, lower[b], a, lower[b], lower[a], a, lower[b], b, a, lower[a], lower[b]])

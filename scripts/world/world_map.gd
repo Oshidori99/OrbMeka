@@ -20,6 +20,8 @@ var half_meters := 384.0
 var pixels := 384
 var terrain
 var cut_trees: Dictionary = {}
+# 0.0.9.53 (optimisation) : les relevés du terrain au loin (world_terrain.gd far_surveys, partagés ; vide : sans eux).
+var far_surveys: Dictionary = {}
 var explored: Dictionary = {}
 var drawn: Dictionary = {}
 var full: Image
@@ -76,6 +78,9 @@ func explore(at: Vector3, radius: float) -> void:
 				_copy_to_seen(tile)
 			else:
 				_queue.push_front(tile)
+				# 0.0.9.53 (défaut corrigé) : un carré à moitié dessiné reprendra du début ; sans cela, le nouveau, passé devant,
+				# commençait à sa rangée et gardait les premières rangées de l'autre.
+				_row = 0
 
 # « Tout voir » : tous les carrés du monde dans la file (après ceux déjà demandés).
 func want_all() -> void:
@@ -99,7 +104,8 @@ func busy() -> bool:
 func step(delta: float, budget: int) -> void:
 	var stop := Time.get_ticks_usec() + budget
 	while not _queue.is_empty() and Time.get_ticks_usec() < stop:
-		_draw_row(_queue[0])
+		if not _take_survey(_queue[0]):
+			_draw_row(_queue[0])
 	_upload_wait -= delta
 	if _dirty and _upload_wait <= 0.0:
 		_upload_wait = UPLOAD_EVERY
@@ -110,6 +116,27 @@ func step(delta: float, budget: int) -> void:
 			seen_texture.update(seen)
 		_full_dirty = false
 		_seen_dirty = false
+
+# 0.0.9.53 (optimisation) : le terrain au loin a déjà relevé ce carré aux mêmes points (tous les 2 m, FarTerrain._sample ; le
+# plus souvent par un fil de calcul) : le carré est fini tout de suite, sans recalculer ses 289 points. Pas de relevé fini à
+# 2 m : dessiné ici, sans attendre. Un relevé est rangé par x puis z, la carte par z (rangées) puis x.
+func _take_survey(tile: Vector2i) -> bool:
+	var side := TILE_PIXELS + 1
+	var survey: Dictionary = far_surveys.get(Vector3i(tile.x, tile.y, int(METERS_PER_PIXEL)), {})
+	if survey.is_empty() or survey.next < side:
+		return false
+	var heights: PackedFloat32Array = survey.heights
+	var colors: PackedColorArray = survey.colors
+	_heights.resize(side * side)
+	_colors.resize(side * side)
+	for row in range(side):
+		for column in range(side):
+			_heights[row * side + column] = heights[column * side + row]
+			_colors[row * side + column] = colors[column * side + row]
+	_row = 0
+	_queue.pop_front()
+	_finish_tile(tile)
+	return true
 
 func _draw_row(tile: Vector2i) -> void:
 	var side := TILE_PIXELS + 1

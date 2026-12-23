@@ -67,20 +67,15 @@ static func grass_mesh(far := false) -> ArrayMesh:
 	return _patches[key]
 
 static func grass_instance(points: Array[Vector3], terrain_seed: int) -> MultiMeshInstance3D:
-	if points.is_empty():
-		return null
-	var node := MultiMeshInstance3D.new()
-	node.name = "GrassDetail"
-	var multi := MultiMesh.new()
-	multi.transform_format = MultiMesh.TRANSFORM_3D
-	multi.use_colors = true
-	multi.mesh = grass_mesh()
-	multi.instance_count = points.size()
+	return grass_node(grass_buffer(points, terrain_seed)) if not points.is_empty() else null
+
+# 0.0.6.2 : toutes les données d'un coup (une seule copie vers la carte graphique, au lieu de deux appels par carré
+# d'herbe puis d'une relecture) : bien plus rapide. Mêmes tirages, même herbe. Par carré : 3 lignes de 4 nombres
+# (rotation et taille, puis position), puis la couleur.
+# 0.0.9.53 (optimisation) : séparé des nœuds, pour être calculé aussi par un fil de calcul (terrain_workers.gd _lawn).
+static func grass_buffer(points: Array[Vector3], terrain_seed: int) -> PackedFloat32Array:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = terrain_seed
-	# 0.0.6.2 : toutes les données d'un coup (une seule copie vers la carte graphique, au lieu de deux appels par carré
-	# d'herbe puis d'une relecture) : bien plus rapide. Mêmes tirages, même herbe. Par carré : 3 lignes de 4 nombres
-	# (rotation et taille, puis position), puis la couleur.
 	var buffer := PackedFloat32Array()
 	buffer.resize(points.size() * 16)
 	for index in range(points.size()):
@@ -105,6 +100,18 @@ static func grass_instance(points: Array[Vector3], terrain_seed: int) -> MultiMe
 		buffer[base + 13] = tint
 		buffer[base + 14] = tint
 		buffer[base + 15] = 1.0
+	return buffer
+
+# Les brins d'herbe de ces carrés (grass_buffer, jamais vide).
+static func grass_node(buffer: PackedFloat32Array) -> MultiMeshInstance3D:
+	var count := buffer.size() / 16
+	var node := MultiMeshInstance3D.new()
+	node.name = "GrassDetail"
+	var multi := MultiMesh.new()
+	multi.transform_format = MultiMesh.TRANSFORM_3D
+	multi.use_colors = true
+	multi.mesh = grass_mesh()
+	multi.instance_count = count
 	multi.buffer = buffer
 	if _blade_material == null:
 		_blade_material = ShaderMaterial.new()
@@ -114,7 +121,7 @@ static func grass_instance(points: Array[Vector3], terrain_seed: int) -> MultiMe
 	far_multi.transform_format = MultiMesh.TRANSFORM_3D
 	far_multi.use_colors = true
 	far_multi.mesh = grass_mesh(true)
-	far_multi.instance_count = points.size()
+	far_multi.instance_count = count
 	far_multi.buffer = buffer
 	node.multimesh = far_multi
 	node.material_override = _blade_material
@@ -170,9 +177,17 @@ static func ground_grass(blocks: Dictionary, terrain_seed: int, sand_center := V
 	return lawn
 
 static func lawn_tile(tile: Vector2i, blocks: Dictionary, terrain_seed: int, sand_center := Vector2.ZERO, sand_radius := 0.0, skip := Callable(), height := Callable()) -> MultiMeshInstance3D:
-	var node := grass_instance(lawn_points(tile, blocks, terrain_seed, sand_center, sand_radius, skip, height), terrain_seed + tile.x * 31 + tile.y)
-	if node != null:
-		node.set_meta("tile", tile)
+	return lawn_node(tile, lawn_buffer(tile, blocks, terrain_seed, sand_center, sand_radius, skip, height))
+
+# Les nombres d'une dalle (sans aucun nœud), puis ses brins (null : aucune herbe).
+static func lawn_buffer(tile: Vector2i, blocks: Dictionary, terrain_seed: int, sand_center := Vector2.ZERO, sand_radius := 0.0, skip := Callable(), height := Callable()) -> PackedFloat32Array:
+	return grass_buffer(lawn_points(tile, blocks, terrain_seed, sand_center, sand_radius, skip, height), terrain_seed + tile.x * 31 + tile.y)
+
+static func lawn_node(tile: Vector2i, buffer: PackedFloat32Array) -> MultiMeshInstance3D:
+	if buffer.is_empty():
+		return null
+	var node := grass_node(buffer)
+	node.set_meta("tile", tile)
 	return node
 
 # Emplacements des carrés d'herbe d'un carré de 8 m (séparés pour les tests : sans fenêtre, Godot ne garde pas les brins).

@@ -149,6 +149,32 @@ func _run() -> void:
 			if done:
 				break
 		check(done and world.broken_shoots.has(shoot_id) and world.ground.entries.size() == before + 1 and world.ground.entries[-1].item.get("rejet", 0) == 1, "a shoot breaks after about 2 s held, falls to the ground (Rejet de noisetier)")
+	# 0.0.9.53 (optimisation) : le dessin gardé avec chaque objet au sol (_drawing) est toujours celui qu'on referait, même
+	# une fois l'objet reposé plus bas ou remplacé.
+	var ground: Node3D = world.ground
+	ground._redraw()
+	# Un objet qui tombe encore (caché) n'est pas dessiné ; un tas de feuilles n'est jamais gardé.
+	var shown: Array = ground.entries.filter(func(entry): return not entry.get("hidden", false) and ground._kind(entry.item) == "bois")
+	var low: int = ground.entries.find(shown[-1])
+	var before_row: PackedFloat32Array = ground.entries[low].dessin[3].duplicate()
+	# Le sol baisse d'un mètre sous elle (un bois est posé sur le sol mesuré, ground_at).
+	var real_ground: Callable = ground.ground_at
+	ground.ground_at = func(at: Vector3) -> float: return float(real_ground.call(at + Vector3.UP)) - 1.0
+	check(ground.rest_again(low, ground.entries[low].position.y - 1.0), "a stick rests lower when the ground goes down")
+	var thicker: Dictionary = shown[0].item.duplicate(true)
+	thicker.epaisseur = float(thicker.get("epaisseur", 2.0)) * 1.5
+	ground.set_item(ground.entries.find(shown[0]), thicker)
+	ground._redraw()
+	var stale := 0
+	for entry: Dictionary in shown:
+		var fresh := entry.duplicate()
+		fresh.erase("dessin")
+		if ground._drawing(fresh).slice(1) != entry.dessin.slice(1):
+			stale += 1
+	check(shown.size() > 5 and stale == 0, "the drawing kept with each stick on the ground is the one made again (%d sticks, %d stale)" % [shown.size(), stale])
+	ground.ground_at = real_ground
+	check(absf(ground.entries[low].dessin[3][7] - (before_row[7] - 1.0)) < 0.01, "a stick resting 1 m lower is drawn 1 m lower")
+	check(is_same(shown[0].dessin[0], thicker), "a replaced stick is drawn again")
 	root.remove_child(world)
 	world.free()
 	print("RESULT: %d sticks checks, %d failures" % [checks, failures])
