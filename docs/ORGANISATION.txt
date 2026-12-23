@@ -147,6 +147,8 @@ quelques étapes seulement : résultat rangé à part (« _partiel »), jamais �
 -Etapes preuve (0.0.8.90) : le sol seul, sans perte (.png), aux 4 endroits et devant un tas de chaque matière ; lancée
 avant puis après un changement du shader du sol (DOSSIER_IMAGES : un dossier pour chaque), tools/compare_images.gd compare
 les deux dossiers point par point (AVANT, APRES) : « même image » se prouve.
+-Sol essai.gdshader (0.0.9.49, tools/mesure_sol.gd) : le shader du sol du jeu contre un essai, dans la même partie, à tour de
+rôle : vitesse à 6 endroits, et même image ou non, point par point, avec un témoin (environ 1 minute par version d'essai).
 Points des modèles gardés (0.0.8.91, idée S1) : scripts/terrain/mesh_arrays.gd. Relire un modèle dans la carte graphique
 (surface_get_arrays, create_convex_shape, get_faces) fait attendre une image entière sur un PC bon marché : un modèle
 fabriqué par le jeu garde ses tableaux dès sa fabrication (keep), un modèle venu d'un fichier est lu une seule fois (of) ;
