@@ -1,8 +1,33 @@
-# OrbMeka™ — prototype 0.0.9.57
+# OrbMeka™ — prototype 0.0.9.58
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
 
 D'abord la série en cours, version par version ; puis le guide (« Lancer et choisir un monde »). Séries d'avant : [0.0.8](anciennes-versions/0.0.8.md) · [0.0.7](anciennes-versions/0.0.7.md) · [0.0.6](anciennes-versions/0.0.6.md) · [0.0.5](anciennes-versions/0.0.5.md) · [0.0.4](anciennes-versions/0.0.4.md) · [0.0.3](anciennes-versions/0.0.3.md) · [0.0.2](anciennes-versions/0.0.2.md). En deux lignes par version : [HISTORIQUE.txt](HISTORIQUE.txt).
+
+## 0.0.9.58 — Corrections après un grand test
+Demande de l'utilisateur (23.12) : des robots ont joué (docs/idees/test-du-jeu-0.0.9.57.md), puis « tu peux corriger tout ça ».
+- **Rats** : arrêtés par un tronc, ils en font le tour au lieu de pousser contre lui (tous les animaux fâchés).
+- **Hache** : coupe refusée (trop près d'une coupe ou du bout) : dit tout de suite, aucun coup donné, aucune usure. Aussi au sol.
+- **Arbre** : il tombe toujours vers le joueur ; des éclats sautent à la coupe et des feuilles se détachent quand il part. Pas de message
+  (choix de l'utilisateur). Le coup donné de côté et l'arbre qui tombe du côté de l'entaille : 0.1.4, #411.
+- **Mains prises** : ce message quand l'objet tiendrait dans une main vide (avant : « Trop encombrant »).
+- **Épieu** : un bâton de 4 à 4,5 cm convient aussi.
+- **Vol** (Créatif) : gardé dans la sauvegarde.
+- **Fabrication** : ce qui est tombé à vos pieds est redit en fermant l'écran.
+- **Textes** : dégâts des armes, orbe de retour, carte, vue, repousse des plantes, sac, archet, manche, générations 29 à 35.
+- **Détails** des objets : vie rendue, dégâts. **Créatif** : charbon, éclats, outils à ficeler, herbe, feuilles, sac cassé.
+- **Feu** : l'herbe arrachée, les feuilles et un sac cassé le nourrissent un peu (ils ne servaient à rien).
+- **Feu de camp** pris avec R : il s'éteint (avant : allumé en main, il ne brûlait plus). **Sac plein** : se prend à deux mains, son vrai poids
+  est affiché.
+- **3 000 objets au sol** : les débris de pierre disparaissent d'abord, ce que le joueur a fabriqué en dernier.
+- **Rats et arbres** : 24 combats rejoués dans 12 mondes, 23 finis en 7 à 14 s ; un seul reste bloqué, par une marche de roche de 1 m.
+- **Animal battu** : quitter pendant qu'il s'éteint ne le ressuscite plus, sa viande est gardée. **Œuf** jeté au mauvais endroit : bon message.
+- **Pas changé** (choix à faire) : crevasses près du départ, première hache très rapide, gourdin et épieu aux mêmes dégâts, feu qui
+  n'éloigne pas les rats et ne brûle pas, sphères faciles.
+- **Tests** réussis : nouveau essai_du_jeu, et ceux de tout ce qui a changé (rats, animaux, combat, arbres, bois, feu, inventaire, sacs, carnet,
+  fabrication, détecteurs, sauvegardes PC et Web, menus, gravité), avec les deux tests juridiques. Tous les tests : sur GitHub (Action Dev).
+- **À tester** : rats avec un arbre entre vous ; éclats, feuilles et craquement quand l'arbre part ; hache trop près du bout d'un arbre ;
+  feu de camp pris avec R puis reposé ; sac plein pris à deux mains ; quitter en vol en Créatif, puis rouvrir.
 
 ## 0.0.9.57 — Menus immédiats
 #409 (chaque page s'ouvre tout de suite, la préparation en arrière-plan attend). Demande de l'utilisateur (23.12).
@@ -1029,111 +1054,40 @@ Publiée. Génération inchangée (version 34). Issue #332 (demande de l'utilisa
   Courir affiche « Ctrl » ; Ctrl + J à l'arrêt : tout le tas, en courant : un seul objet ; sur le Web : Maj pour courir.
 
 ## Lancer et choisir un monde
-1. Dans Godot, arrêtez l'ancienne partie si nécessaire, puis appuyez sur **F5**.
-2. L'accueil affiche **Jouer**, **Paramètres**, **Informations**, dans cet ordre.
-   Jouer ouvre Mes mondes. Paramètres : Paramètres généraux (souris, synthèse), Vidéo (panneaux, zones et boutons, texte, thème, profondeur, FOV), Contrôles, Personnage, Attributs.
-   Informations explique la génération des mondes, sans désigner de monde particulier.
-3. Choisissez **Créer un monde**, saisissez son nom et, si souhaité, une graine, puis **Créer**.
-   La création ouvre directement la partie.
-4. Pour un monde existant, sélectionnez son nom puis **Ouvrir**.
-   Un double-clic ou Entrée sur la liste permet aussi de l'ouvrir.
-   **Renommer** modifie uniquement le nom, en conservant identité et graine.
-   **Supprimer** demande confirmation avec le nom du monde ; **Annuler**
-   est sélectionné par défaut. Le dossier du monde choisi est supprimé.
-5. Le monde se lance avec la souris directement capturée. **Échap** ouvre la pause et la libère.
-6. Pour quitter la partie : **F1**, ou Échap puis **Retour aux mondes** dans la pause.
-   **F8** arrête une partie lancée par l'éditeur.
+1. Dans Godot : **F5** (scenes/main.tscn). En jeu exporté : OrbMeka.exe, ou le launcher.
+2. L'accueil : **Jouer** (Mes mondes), **Paramètres** (généraux, vidéo, contrôles, personnage, attributs), **Informations**,
+   **Historique des versions**, **Launcher** (Windows).
+3. **Créer un monde** : son nom, une graine si l'on veut (sinon au hasard), Survie ou Créatif, la difficulté, puis **Créer**.
+4. Un monde existant : double-clic, Entrée ou **Ouvrir**. On peut le renommer, le copier, le supprimer (confirmation demandée).
+5. En jeu, la souris est prise ; **Échap** ouvre la pause et la libère ; **F1** ou « Retour aux mondes » quitte la partie.
 
-Les menus acceptent Tab / Maj+Tab, flèches, Entrée et Espace selon le contrôle
-sélectionné. Échap revient du formulaire à la liste, puis de la liste à l'accueil.
-La souris reste libre dans les menus ; lancer un monde la capture automatiquement.
-Le clic qui capture la souris ne casse ni ne pose de bloc.
+Les menus marchent aussi au clavier : Tab, flèches, Entrée, Espace ; Échap revient en arrière.
 
-## Mondes sauvegardés (dossier par monde, 0.0.5)
-Chaque nouveau monde reçoit la graine saisie à la création, ou une graine aléatoire si le champ est vide.
-Nom, graine, mode, **blocs posés et cassés, position et regard** sont sauvegardés.
-La liste est enregistrée localement dans le dossier de données Godot du jeu,
-fichier **user://worlds.json**. La graine est facultative à la création.
+## Mondes sauvegardés
+Un dossier par monde : user://mondes/<nom du monde>/ (détail des fichiers : CLAUDE.md, « Données joueur »). Seulement les
+changements par rapport à la graine. Sauvegarde : pause, retour aux mondes, fermeture (navigateur compris) et toutes les 45 s.
+Un nom : 48 caractères au plus, jamais deux fois le même. Un fichier illisible est gardé, jamais remplacé par du vide.
+Les mondes d'une ancienne génération vont dans « Versions sécurisées » : ils s'ouvrent toujours et ne changent jamais.
 
-## Mode du monde (depuis 0.0.3)
-Dans Créer un monde, section **Options du monde** : **Par défaut** (à gauche,
-choisi d'office) ou **Mode développeur** (à droite).
-- Par défaut : Saut, Blocs et Marche gardent leurs valeurs par défaut dans ce
-  monde ; les réglages de Paramètres → Attributs y sont ignorés.
-- Mode développeur : le monde utilise les réglages de Paramètres → Attributs.
-Mes mondes → ⚙️ Paramètres du monde permet de **passer** en mode développeur,
-après une confirmation (Annuler sélectionné), puis d'y **revenir** (0.0.4.10).
-La mention « Mode développeur utilisé au moins une fois » reste alors,
-**définitive**, dans Informations du monde (F3), où s'affiche aussi le mode. Une copie garde le mode de l'original.
-Les mondes créés avant 0.0.3 sont en mode Par défaut.
-
-Réouvrir un monde recalcule le terrain avec sa graine, puis applique les changements enregistrés.
-Sauvegarde : pause, retour aux mondes, fermeture (navigateur compris) et toutes les 45 s.
-Dossier actuel : user://mondes/<identifiant>/ (monde.json, joueur.json, zones/zone_X_Y_Z.bin).
-Depuis 0.0.5.1, les changements sont compressés par zone ; l'ancien zones/modifications.json
-est converti puis conservé sous zones/modifications-etape1.json.
-
-Le nom est obligatoire, limité à 48 caractères. Les espaces aux extrémités
-sont retirés et un doublon de nom est refusé, sans distinction de majuscules.
-Un problème de lecture ou d'enregistrement est affiché ; un fichier de liste
-illisible est conservé sans être remplacé par une liste vide.
+## Mode du monde
+- **Survie** ou **Créatif** : choisi à la création, on peut en changer dans la pause.
+- **Options du monde** : « Par défaut », ou « Mode développeur » (les réglages de Paramètres → Attributs s'appliquent). Une fois
+  utilisé, la mention reste dans Informations du monde (F3).
 
 ## Terrain
-Chaque graine produit **3 ou 4 petites collines de terre brune**,
-jusqu'à **3 blocs de hauteur** (sommet à Y 3), dans une zone finie de 41 × 41 cellules (X et Z de -20 à 20).
-Deux mondes aux graines différentes varient par le nombre et le profil des collines.
-Le terrain reste reproductible pour une même graine dans cette version.
-
-La base plate de 128 × 128 blocs (1 bloc = 1 m ; X et Z de -64 à 63) est protégée. Les collines sont cassables.
-L'aire de départ reste dégagée et les 74 blocs de démonstration en sable et pierre
-sont conservés. L'apparition tient compte des blocs présents.
-
-## Plan confirmé — terrain lisse (première version livrée en 0.0.5.8)
-Les zones restent de **8 × 8 × 8 mètres**. Chaque bloc de 1 m de côté sera découpé en
-**2 divisions sur chaque axe**, donc **2 × 2 × 2 = 8 sous-cellules au total**.
-Chaque sous-cellule mesurera **50 cm de côté** et représentera **1/8 du volume**
-du bloc. Une zone contiendra **16 subdivisions par axe**, soit **16 × 16 × 16
-sous-cellules de 50 cm**. Si la densité est portée par les sommets, les deux
-bords inclus demandent **17 sommets par axe** ; ce ne sont pas 16 points.
-Depuis 0.0.5.8, le sol est ce terrain lisse (scripts/terrain/smooth_terrain.gd) : on y creuse et on y ajoute
-50 cm par clic ; depuis 0.0.5.9, aussi aplanir et lisser (B + T), sable ou terre, trois tailles.
+Monde de 96 × 96 zones de 8 m (768 m de côté), fait à partir de la graine : même graine, même monde. Terrain lisse, creusé et posé par
+morceaux de 50 cm (1/8 de bloc). Sous-sol : 5 m de terre, 20 m de pierre, 20 m de pierre sombre, puis la Roche-mère incassable.
+Génération actuelle : 35 (détail : scripts/terrain/world_generation.gd).
 
 ## Commandes en partie
-- ZQSD / WASD : marcher ; ← → : aller de côté ; souris : regarder.
-- Espace : sauter, un appui par saut.
-- Y : se baisser ; R : courir. Mode de chaque touche dans Contrôles :
-  Maintenir ou Basculer, et pour courir **Maintenir conditionnel** (0.0.3.25).
-- ↑ ↓ maintenues : marcher, courir, se baisser plus ou moins vite (0.0.4.3) ;
-  ↑ ↓ + A : tout le déplacement (0.0.4.7) ; + W : marche, + R : course,
-  + clic : casse ou pose ; ⌫ + touche : par défaut ; ⌫ deux fois : tout.
-- Espace deux fois : voler ; en vol, Espace monte, Y descend (0.0.4.5) ;
-  R en vol : voler vite (0.0.4.8).
-- F4 : changer de vue, première personne, de derrière, de devant (0.0.4.9).
-- Contrôles : deuxième touche facultative par action, double appui ou
-  en même temps (0.0.3.27).
-- Clic gauche : casse immédiate ; maintenir pour répéter selon les paramètres (**300 ms par défaut**).
-- Clic droit : pose immédiate ; maintenir pour répéter selon les paramètres (**300 ms par défaut**).
-- 1 : sable beige ; 2 : pierre grise ; 3 : terre brune ; molette : parcourir les blocs.
-- Échap : ouvrir la pause et libérer la souris ; Reprendre ou Échap depuis la pause rend directement le contrôle du jeu.
-- F1 : retourner à la liste des mondes.
-- F2 : Comment jouer ; F3 : Informations du monde (ouvrent la pause).
-
-Les répétitions s'arrêtent au relâchement, à Échap, à la pause et à la perte
-de focus. Elles ne reprennent pas sans nouvel appui et ne rattrapent pas un
-ralentissement par une rafale. Le sable reste immobile sans support.
-
-Saut par défaut : hauteur cible de 2,52 m, vitesse initiale de 8,4 m/s,
-gravité de descente de 14 m/s² ; environ 1,217 seconde en l'air à 60 Hz.
-Tolérance de 100 ms après un bord et mémoire de 120 ms avant l'atterrissage,
-sans double saut ni saut automatique au maintien.
-
-## Limites
-Portée de 5 mètres, aucune pose dans le personnage ou dans une cellule occupée.
-Stock illimité, maximum 1200 blocs présents, terrain inclus.
-**Hauteur maximale : 25 blocs au-dessus du sol plat, collines comprises.**
-L'écran Pause → Comment jouer rappelle cette limite.
-Pas de textures, plein écran, terrain lisse, biomes, machines, multijoueur
-ou génération infinie dans cette version.
+Toutes se changent dans Paramètres → Contrôles ; l'aide complète est dans le jeu : **Carnet de route (O + C)**.
+- **Bouger** : Z Q S D ; Espace : sauter ; Ctrl : courir (Maj sur le Web) ; Y : se baisser ; Espace deux fois : voler (Créatif).
+- **Agir** : clic gauche : creuser, casser, couper, frapper ; clic droit : poser, manger, utiliser ; B + T : menu des actions ;
+  B + molette : taille du geste ; R : ramasser (maintenu : récolter) ; R + I : prendre une poignée de terre, de sable… ; J : jeter.
+- **Ouvrir** : O + I : inventaire ; O + F : fabrication ; O + D : détecteur ; O + A : fiche de l'animal visé ; O + C : carnet ;
+  O + M : carte ; M + R : point de repère ; O + V : sac posé au sol.
+- **Autres** : molette ou 1 à 0 : barre d'objets ; F1 : mondes ; F3 : informations du monde ; F4 : changer de vue ;
+  H : retour au départ (Créatif ; en Survie : l'orbe de retour).
 
 ## Organisation
 - scenes/main.tscn / scripts/menus/app.gd : accueil, navigation, liste, création, retour de partie.

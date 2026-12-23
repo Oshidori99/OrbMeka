@@ -45,6 +45,13 @@ const MENUS := [
 ]
 # Version de génération → version du jeu qui l'a apportée, et ce qu'elle change.
 const GENERATIONS := [
+	[35, "0.0.9.7", "Ronronnelle au bord des forêts de feuillus"],
+	[34, "0.0.8.29", "plus aucun caillou caché sous un rocher"],
+	[33, "0.0.7.26", "branches mortes au sol, rejets au pied des noisetiers"],
+	[32, "0.0.6.24", "lacs en cuvette à pentes douces, plages de sable"],
+	[31, "0.0.6.23", "rivières raccordées aux lacs, toujours en descente"],
+	[30, "0.0.6.22", "rivières qui partent des lacs de montagne"],
+	[29, "0.0.6.21", "arbres de trois formes, certains avec un trou"],
 	[28, "0.0.6.17", "monde plus grand : 96 × 96 zones (768 m)"],
 	[27, "0.0.6.16", "plantes à fibres et lianes"],
 	[26, "0.0.6.15", "sol d'aiguilles sous les pinèdes, vergers sauvages"],

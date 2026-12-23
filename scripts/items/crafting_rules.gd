@@ -317,7 +317,8 @@ static func fits_more(role: String, value: Dictionary) -> bool:
 			return _wood_size(value, BOW_THICKNESS, BOW_LENGTH)
 		# 0.0.8.83 : la hampe d'un épieu (une longue branche droite), le bois d'un gourdin (une branche épaisse et courte).
 		"hampe":
-			return id == "branche" and _wood_size(value, SPEAR_THICKNESS, SPEAR_LENGTH) and int(value.get("tordue", 0)) == 0
+			# 0.0.9.58 : un bâton de 4 à 4,5 cm aussi (le jeu l'appelle « tronc » dès 4 cm ; avant : refusé).
+			return _wood_size(value, SPEAR_THICKNESS, SPEAR_LENGTH) and int(value.get("tordue", 0)) == 0
 		"massue":
 			return _wood_size(value, CLUB_THICKNESS, CLUB_LENGTH)
 		"corde_arc":
@@ -482,11 +483,9 @@ static func wood_refusal(role: String, value: Dictionary) -> String:
 		return "fendue"
 	if int(value.get("brulee", 0)) == 1:
 		return "brûlée"
-	# 0.0.8.83 : un épieu se taille dans une branche droite (une branche, pas une bûche).
+	# 0.0.8.83 : un épieu se taille dans une branche droite.
 	if role == "hampe" and int(value.get("tordue", 0)) == 1:
 		return "tordue (il faut une branche droite)"
-	if role == "hampe" and value.get("objet", "") != "branche":
-		return "une bûche (il faut une longue branche)"
 	var thick := mean_thickness(value)
 	var centimetres := roundi(float(value.get("longueur", 0.0)) * 100.0)
 	var number := func(x: float) -> String: return str(snappedf(x, 0.1)).trim_suffix(".0").replace(".", ",")
@@ -716,7 +715,7 @@ static func net_choices(inventory: Inventory, role: String) -> Array:
 	for id in BAG_CORDS:
 		var have := int(totals.get(id, 0))
 		if role == "filet" and have >= NET_CORDS:
-			result.append({"label": "%s × %d (4 pour les mailles)" % [Inventory.ITEMS[id].nom, have], "value": {"objet": id}, "area": "", "index": -1, "unit": -1, "cordes": id})
+			result.append({"label": "%s × %d (%d pour les mailles)" % [Inventory.ITEMS[id].nom, have, NET_CORDS], "value": {"objet": id}, "area": "", "index": -1, "unit": -1, "cordes": id})
 		elif role == "bretelle" and have >= 1:
 			result.append({"label": "%s × %d (1 pour la bretelle)" % [Inventory.ITEMS[id].nom, have], "value": {"objet": id}, "area": "", "index": -1, "unit": -1, "bretelle": id})
 	if inventory.mode == Inventory.CREATIVE:

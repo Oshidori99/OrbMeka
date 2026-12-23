@@ -21,6 +21,31 @@ const NetBag = preload("res://scripts/items/net_bag.gd")
 const Meat = preload("res://scripts/items/meat.gd")
 # Au-delà, les plus anciens disparaissent (seulement s'ils sont très nombreux).
 const MAX_ITEMS := 3000
+# 0.0.9.58 (test du jeu : cinq puits creusés en Créatif suffisaient à faire disparaître un sac ou un feu posés avant) :
+# d'abord le plus ancien débris de pierre, sinon le plus ancien objet ordinaire ; ce que le joueur a fait, en tout dernier.
+const DEBRIS_FORMS := ["eclat", "caillou"]
+const MADE_FORMS := ["outil_brut", "outil_pierre", "tete", "sac", "feu", "pelote", "balle", "ficelle", "boussole"]
+const MADE_IDS := ["torche", "torche_forte", "archet", "navette", "orbe_retour", "detecteur_animaux", "viande_rat_demon_cuite", "filet_piranha_cuit"]
+
+static func _worth(item: Dictionary) -> int:
+	var spec: Dictionary = Inventory.ITEMS.get(item.get("objet", ""), {})
+	var form := str(spec.get("forme", ""))
+	if form in DEBRIS_FORMS and item.objet != "charbon":
+		return 0
+	return 2 if form in MADE_FORMS or spec.get("arme", false) or item.get("objet", "") in MADE_IDS else 1
+
+func _first_to_go() -> int:
+	var oldest := {}
+	for at in range(entries.size()):
+		var item: Dictionary = entries[at].item
+		if item.has("graine") or _kind(item) == "feuilles":
+			continue
+		var worth := _worth(item)
+		if worth == 0:
+			return at
+		if not oldest.has(worth):
+			oldest[worth] = at
+	return oldest.get(1, oldest.get(2, 0))
 # 0.0.8.23 : tas de feuilles : comptés à part (ils ne font jamais disparaître les autres objets) ; au-delà, le plus
 # ancien tas disparaît. Des feuilles qui tombent à moins de LEAF_MERGE d'un tas pas plein le complètent d'abord.
 const MAX_LEAF_PILES := 600
@@ -136,10 +161,7 @@ func drop(value: Dictionary, from: Vector3, near: Vector3, rest_height: Callable
 	elif entries.size() > MAX_ITEMS:
 		var placed := entries.filter(func(other): return not other.item.has("graine") and _kind(other.item) != "feuilles").size()
 		while placed > MAX_ITEMS:
-			for at in range(entries.size()):
-				if not entries[at].item.has("graine") and _kind(entries[at].item) != "feuilles":
-					remove(at)
-					break
+			remove(_first_to_go())
 			placed -= 1
 	var index := entries.size() - 1
 	_add_body(index)

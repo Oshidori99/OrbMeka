@@ -1164,6 +1164,9 @@ func _rest_items_again(_column: Vector2i) -> void:
 	pass
 
 # De world_animals.gd :
+# 0.0.9.58 : œufs jetés là où l'animal ne peut pas vivre, gardés dans l'inventaire (compté par release_animal).
+var animals_kept := 0
+
 func release_animal(_unit: Dictionary, _near: Vector3) -> bool:
 	return false
 func balls_to_array() -> Array:

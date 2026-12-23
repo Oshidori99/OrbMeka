@@ -431,6 +431,8 @@ func _refused_message(reason: String, value: Dictionary) -> String:
 		"encombrant":
 			var first: Dictionary = value.pile[-1] if value.has("pile") and not value.pile.is_empty() else value
 			return "Trop encombrant (%s) : 1,5 L par main, 3 L à deux mains, 0,5 L dans les poches." % Inventory.format_volume(Inventory.instance_volume(value.get("objet", ""), first))
+		"prises":
+			return "Mains prises (%s) : posez ou rangez ce que tient l'une d'elles." % Inventory.item_name(value)
 		"nombre":
 			return Inventory.count_rule(value)
 		# 0.0.8.21 (#207) : ce qui passe entre les mailles du sac.
@@ -687,6 +689,8 @@ func player_data() -> Dictionary:
 		"brioche": brioche_save(),
 		# 0.0.8.27 (#160) : l'heure du jour (minutes).
 		"heure": snappedf(day_time, 0.1),
+		# 0.0.9.58 : quitté en plein vol (Créatif) : on y revient.
+		"vole": player.flying and game_mode == Inventory.CREATIVE and not death_open,
 		# 0.0.8.43 : jours passés (la lune).
 		"jour": day_count,
 		# 0.0.9.6.3 : premier jour plus long (nouveaux mondes seulement).
@@ -750,7 +754,7 @@ func _build_around_now() -> void:
 # 0.0.8.1 (#188) : Créatif : revenir au point de départ (touche H par défaut, ou bouton de la pause).
 func go_home() -> bool:
 	if game_mode != Inventory.CREATIVE:
-		_notify("En Survie, pas de retour direct au point de départ.")
+		_notify("En Survie : l'orbe de retour en main, clic droit maintenu 1 seconde.")
 		return false
 	_go_to_start()
 	_notify("Retour au point de départ.")
@@ -762,6 +766,7 @@ func _apply_saved_player(data: Dictionary) -> void:
 	player.position = Vector3(float(data.position[0]), float(data.position[1]), float(data.position[2]))
 	player.rotation.y = float(data.regard_horizontal)
 	player.camera.rotation.x = clampf(float(data.regard_vertical), deg_to_rad(-89.0), deg_to_rad(89.0))
+	player.flying = data.get("vole", false) == true and game_mode == Inventory.CREATIVE
 
 # Migration de l'étape 1 (0.0.5) : zones/modifications.json réparti en fichiers de zone ;
 # l'ancien fichier est gardé (renommé) une fois toutes les zones écrites.
@@ -954,8 +959,9 @@ var saved_at := Vector3.ZERO
 var unsaved_time := 0.0
 
 func _save_due(delta: float) -> bool:
+	# 0.0.9.58 : un animal battu finit de s'éteindre (1,6 s) avant l'enregistrement automatique.
 	if autosave_time >= AUTOSAVE_SECONDS:
-		return true
+		return animals == null or not animals.fading()
 	if not OS.has_feature("web") and not web_save_test:
 		return false
 	# 0.0.7.25 (mesures Web) : aussi le terrain creusé ou posé (terrain_dirty, oublié avant : un trou perdu même 10 s après),
@@ -965,7 +971,7 @@ func _save_due(delta: float) -> bool:
 		unsaved_time += delta
 		# 0.0.7.24 : 0,5 s (avant 2 s : une coupe perdue en rechargeant tout de suite, mesures Web) ; un arbre qui tombe
 		# n'attend plus (il est enregistré couché) ; le sable qui coule, si (l'enregistrement le poserait d'un coup).
-		return unsaved_time >= WEB_SAVE_DELAY and terrain.unstable.is_empty()
+		return unsaved_time >= WEB_SAVE_DELAY and terrain.unstable.is_empty() and (animals == null or not animals.fading())
 	unsaved_time = 0.0
 	return false
 
@@ -980,6 +986,8 @@ func save_now() -> bool:
 	saved_at = player.global_position
 	# 0.0.5.11 : ce qui tombe encore est posé à sa place avant d'enregistrer.
 	settle_all()
+	if animals != null:
+		animals.finish_defeated()
 	var ok := Store.write_json(save_folder.path_join(Store.PLAYER_FILE), player_data())
 	world_stats.temps_de_jeu = float(world_stats.get("temps_de_jeu", 0.0)) + played_since_save
 	played_since_save = 0.0

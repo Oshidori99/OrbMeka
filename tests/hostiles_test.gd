@@ -188,6 +188,13 @@ func _run() -> void:
 	var items_before: int = w.ground.entries.size()
 	check(w.hit_animal(rat, rat_family, 15, from) == "abattu", "beaten (15 health)")
 	run(Animals.DEFEAT_TIME + 0.3)
+	# 0.0.9.58 : enregistrer pendant qu'un battu s'éteint : il part tout de suite, sa viande tombe.
+	var fading = rat_family.members[-1]
+	var meats: int = w.ground.entries.size()
+	var before_save: int = rat_family.members.size()
+	w.hit_animal(fading, rat_family, 99, from)
+	manager.finish_defeated()
+	check(not rat_family.members.has(fading) and rat_family.members.size() == before_save - 1 and w.ground.entries.size() == meats + 1, "saved while a beaten rat fades: it is gone, its meat is on the ground")
 	var meat_found := false
 	for index in range(items_before, w.ground.entries.size()):
 		meat_found = meat_found or w.ground.entries[index].item.get("objet", "") == "viande_rat_demon"
@@ -383,6 +390,44 @@ func _run() -> void:
 	check(w.fire_use_for(unlit) == "cuire_eteint" and w.fire_use_for(w.ground.entries[fire_index].item) == "cuire", "only a lit fire cooks; an unlit one says so (#350)")
 	# 0.0.9.13 (#350) : le clic droit maintenu sur un feu allumé cuit (avant : il mangeait la viande crue).
 	check("cuire" in w.FIRE_HOLD_USES and not "manger" in w.FIRE_HOLD_USES, "holding right click on a lit fire cooks, never eats (#350)")
+
+	# 0.0.9.58 (test du jeu : un rat poussait sans fin contre le tronc qui le séparait du joueur) : il en fait le tour.
+	jump_to(rat_family.home)
+	from = w.player.global_position
+	for radius: float in [0.25, 0.5, 0.9]:
+		var trunk := StaticBody3D.new()
+		trunk.add_to_group("trees")
+		var column := CollisionShape3D.new()
+		column.shape = CylinderShape3D.new()
+		column.shape.radius = radius
+		column.shape.height = 8.0
+		trunk.add_child(column)
+		w.add_child(trunk)
+		trunk.global_position = from + Vector3(1.2 + radius, 0.0, 0.0)
+		await frames(3)
+		var around = rat_family.members[2]
+		var start := Vector2(from.x + 2.6 + radius * 2.0, from.z)
+		around.position = Vector3(start.x, w.terrain.height_at(start.x, start.y), start.y)
+		around.state = Species.WATCH
+		around.time_left = 0.0
+		around.airborne = false
+		around.leaping = false
+		around.angry = 30.0
+		for other in rat_family.members:
+			if other != around:
+				other.position = Vector3(rat_family.home.x - 40.0, 0.0, rat_family.home.y)
+		var closest := 99.0
+		var took := 0.0
+		for step in range(roundi(12.0 / DT)):
+			manager._read_observer()
+			w.player.global_position = from
+			manager.update(DT)
+			closest = minf(closest, Vector2(around.position.x - from.x, around.position.z - from.z).length())
+			if closest < 1.15:
+				took = step * DT
+				break
+		check(closest < 1.15, "a trunk of %d cm between them: the rat walks around it (%.1f m from the player, %.1f s)" % [roundi(radius * 200.0), closest, took])
+		trunk.free()
 
 	w.queue_free()
 	await frames(2)

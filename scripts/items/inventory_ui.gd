@@ -969,8 +969,8 @@ class FillBar extends Control:
 var panel_bars := {}
 
 func _hint() -> String:
-	# 0.0.8.16 (#208, demande de l'utilisateur) : l'aide complète est dans le Carnet de route (case « Ouvrir l'inventaire »).
-	return "Toute l'aide : Carnet de route (O + C) → Ouvrir l'inventaire · Échap : fermer"
+	# 0.0.8.16 (#208, demande de l'utilisateur) : l'aide complète est dans le Carnet de route (case « Inventaire »).
+	return "Toute l'aide : Carnet de route (O + C) → Inventaire · Échap : fermer"
 
 func _full_hint() -> String:
 	if inventory.mode == Inventory.CREATIVE:

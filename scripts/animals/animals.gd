@@ -241,6 +241,10 @@ class Animal:
 	var wait := 0.0
 	# Arrêté par un obstacle : un pas de côté avant de réessayer. tries : essais pour rejoindre le nid cette nuit.
 	var detour := false
+	# 0.0.9.58 : fâché, un tronc l'a arrêté : il le contourne (around : son côté, 1 ou -1, gardé ; skirting : en train).
+	var around := 0.0
+	var skirting := false
+	var rounds := 0
 	var tries := 0
 	# Déplacements voulus restés sans chemin (au troisième : un grand bond pour se dégager) ; startled : il vient de
 	# tomber de haut, il cherche à repartir tout de suite.
@@ -1708,11 +1712,62 @@ func _back_up(animal: Animal, info: Dictionary, back: Vector2, distance: float) 
 			return true
 	return false
 
+# 0.0.9.58 (test du jeu : un rat poussait sans fin contre le tronc qui le séparait du joueur) : quelques pas de côté, là où
+# le tronc ne le touche pas (de plus en plus en arrière), puis il repart droit sur le joueur ; encore arrêté : encore, du
+# même côté ; après GO_AROUND_TRIES essais, de l'autre. Faux : pas de place, des deux côtés.
+const GO_AROUND_TURNS := [60.0, 90.0, 125.0, 160.0]
+const GO_AROUND := [1.3, 0.7]
+const GO_AROUND_TRIES := 6
+const GO_AROUND_STEP := 0.2
+
+func _go_around(animal: Animal, info: Dictionary, toward: Vector2) -> bool:
+	if animal.around == 0.0:
+		animal.around = 1.0 if animal.rank % 2 == 0 else -1.0
+	animal.rounds += 1
+	if animal.rounds > GO_AROUND_TRIES:
+		animal.rounds = 0
+		animal.around = -animal.around
+	var from := Vector2(animal.position.x, animal.position.z)
+	for side: float in [animal.around, -animal.around]:
+		for turn: float in GO_AROUND_TURNS:
+			for far: float in GO_AROUND:
+				var to := from + toward.rotated(side * deg_to_rad(turn)) * far
+				if _path_ok(animal.position, to, info) and not _trunk_between(animal, to):
+					animal.around = side
+					animal.skirting = true
+					_go(animal, to, Species.BOUND, float(info.run) * 1.1, Species.WATCH, 0.0)
+					return true
+	return false
+
+# Un tronc touché sur ce petit trajet (par ses collisions, dès le premier pas, puis tous les GO_AROUND_STEP m).
+func _trunk_between(animal: Animal, to: Vector2) -> bool:
+	if not animal.close or _space == null:
+		return false
+	var from := Vector2(animal.position.x, animal.position.z)
+	var length := from.distance_to(to)
+	var steps := ceili(length / GO_AROUND_STEP)
+	for index in range(steps + 1):
+		var at := from.lerp(to, float(index) / steps if index > 0 else 0.03 / length)
+		_tree_hit = false
+		_ray_ground(at.x, animal.position.y, at.y)
+		if _tree_hit:
+			return true
+	return false
+
 # Riposte d'un animal fâché. Vrai : il s'en occupe (rien d'autre à décider maintenant).
 func _attack(animal: Animal, family: Family, away: Vector2, distance: float) -> bool:
 	var info := family.info
 	var toward := -away / distance if distance > 0.01 else Vector2.from_angle(rng.randf() * TAU)
 	var here := Vector2(observer.x, observer.z)
+	if animal.detour:
+		animal.detour = false
+		animal.skirting = false
+		if _go_around(animal, info, toward):
+			return true
+	if animal.skirting:
+		if animal.state == Species.BOUND and animal.time_left > 0.0:
+			return true
+		animal.skirting = false
 	if str(info.get("attack", "")) == "roule":
 		# La sphère prend son élan puis fonce droit sur le joueur, le dépasse de quelques mètres, revient.
 		# 0.0.9.33 : elle recule pour prendre son élan : jusqu'au bout.
@@ -2013,6 +2068,18 @@ func _remove_defeated(animal: Animal, family: Family) -> void:
 	if not family.placed and bool(family.info.get("returns", true)):
 		family.beaten += 1
 		family.return_day = int(world.get("day_count")) if world != null else day_number
+
+# 0.0.9.58 : avant d'enregistrer : ceux qui s'éteignent encore partent tout de suite (avant : quitter à ce moment-là les
+# ressuscitait, et leur viande était perdue).
+func fading() -> bool:
+	return near.any(func(family: Family) -> bool: return family.members.any(func(animal: Animal) -> bool: return animal.dying > 0.0))
+
+func finish_defeated() -> void:
+	for family: Family in families:
+		for animal: Animal in family.members.duplicate():
+			if animal.dying > 0.0:
+				_remove_defeated(animal, family)
+	_defeated.clear()
 
 # Un battu revient : un adulte, sur son territoire, au plus un par jour de jeu.
 func _return_one(family: Family) -> void:

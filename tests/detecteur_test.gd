@@ -38,7 +38,8 @@ func _run() -> void:
 	rotten.pourrie = 1
 	check(Detector.judge("epieu", "", rotten).raison == "pourri", "rotten: refused")
 	var log := {"objet": "tronc", "essence": 0, "epaisseur": 6.0, "fin": 4.5, "longueur": 0.6}
-	check(Detector.judge("epieu", "", log).raison.begins_with("une bûche") and Detector.judge("gourdin", "", log).ok, "a log: not a spear, a club")
+	check(Detector.judge("epieu", "", log).raison.begins_with("trop court") and Detector.judge("gourdin", "", log).ok, "a short log: not a spear, a club")
+	check(Detector.judge("epieu", "", {"objet": "tronc", "essence": 1, "epaisseur": 4.4, "fin": 4.2, "longueur": 1.5}).ok, "a long straight stick of 4.4 cm: a spear (0.0.9.58)")
 	check(Detector.judge("epieu", "", {"objet": "pomme"}).is_empty(), "an apple: nothing to say for the spear")
 	check(Detector.judge("tailler", "hache", {"objet": "caillou_silex", "taille": 4}).ok and Detector.judge("tailler", "hache", {"objet": "caillou_silex", "taille": 2}).raison == "taille 2 : il faut 3 à 5" and Detector.judge("tailler", "eclat", {"objet": "caillou_silex", "taille": 2}).ok, "stones: knapping sizes (head 3 to 5, flake 2 to 5)")
 	check(Detector.judge("tailler", "hache", {"objet": "caillou", "taille": 2}).ok, "any pebble strikes")

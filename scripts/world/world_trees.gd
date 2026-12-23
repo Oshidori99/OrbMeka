@@ -415,6 +415,11 @@ func _step_chop_parts(delta: float, hit: Dictionary) -> bool:
 	if game_mode == Inventory.SURVIVAL and chop_thickness > max_chop_thickness() + 0.001:
 		_notify(_too_thick_message())
 		return false
+	# 0.0.9.58 : coupe impossible là : dit tout de suite, sans coup donné (avant : la hache s'usait pour rien).
+	if _cut_refused(aim.tree, aim.piece, aim.t):
+		_notify("Trop près d'une coupe ou du bout pour couper là.")
+		chop_time = 0.0
+		return false
 	var seconds := CHOP_SECONDS_CREATIVE if game_mode == Inventory.CREATIVE else chop_seconds / tool_speed("bois")
 	chop_time += delta
 	var strikes := _strike_progress(chop_time - delta, chop_time, seconds, true, aim.point)
@@ -483,6 +488,11 @@ func _step_chop_ground(delta: float, index: int, point: Vector3) -> bool:
 	if game_mode == Inventory.SURVIVAL and chop_thickness > max_chop_thickness() + 0.001:
 		_notify(_too_thick_message())
 		return false
+	# 0.0.9.58 : comme sur un arbre : trop près du bout, aucun coup n'est donné et la hache ne s'use pas.
+	if _split_refused(item, share):
+		_notify("Trop près du bout pour être coupé là.")
+		chop_time = 0.0
+		return false
 	var seconds := CHOP_SECONDS_CREATIVE if game_mode == Inventory.CREATIVE else chop_seconds / tool_speed("bois")
 	chop_time += delta
 	var strikes := _strike_progress(chop_time - delta, chop_time, seconds, true, point)
@@ -532,12 +542,16 @@ func ground_wood_hint(hit: Dictionary) -> String:
 # bout), son essence, son âge, sa souplesse ; poids selon son volume. Un rameau garde ses feuilles sur la moitié fine.
 const MIN_WOOD_PIECE := 0.05
 
+static func _split_refused(item: Dictionary, share: float) -> bool:
+	var length := float(item.get("longueur", 1.0))
+	return share * length < MIN_WOOD_PIECE or (1.0 - share) * length < MIN_WOOD_PIECE
+
 func split_wood(index: int, point: Vector3) -> bool:
 	var entry: Dictionary = ground.entries[index]
 	var item: Dictionary = entry.item
 	var length := float(item.get("longueur", 1.0))
 	var share := _wood_share(entry, point)
-	if share * length < MIN_WOOD_PIECE or (1.0 - share) * length < MIN_WOOD_PIECE:
+	if _split_refused(item, share):
 		_notify("Trop près du bout pour être coupé là.")
 		return false
 	var thick := float(item.get("epaisseur", 3.0))
@@ -573,6 +587,24 @@ func split_wood(index: int, point: Vector3) -> bool:
 	show_choice("Coupé en deux : %s et %s" % [Inventory.item_name(halves[0][0]), Inventory.item_name(halves[1][0])])
 	return true
 
+# 0.0.7.15 (monde T56 : une coupe enregistrée deux fois, morceau vide) : pas deux coupes à moins de MIN_CUT_GAP sur la même
+# pièce, ni tout au bout d'une pièce (rien à détacher).
+static func _too_close(cuts: Array, piece: Dictionary, number: int, t: float) -> bool:
+	return t > float(piece.length) - MIN_CUT_GAP or cuts.any(func(other): return int(other[0]) == number and absf(float(other[1]) - t) < MIN_CUT_GAP)
+
+# 0.0.9.58 : ce que cut_wood refuserait (rien ne serait coupé), su avant le premier coup.
+func _cut_refused(tree: Node3D, number: int, t: float) -> bool:
+	var pieces: Array = TreeParts.skeleton(int(tree.get_meta("kind", 0)), int(tree.get_meta("size", 3)), int(tree.get_meta("form", 0))).pieces
+	var piece: Dictionary = pieces[number]
+	if piece.root and not _tree_is_lying(tree):
+		var stems := pieces.filter(func(other): return other.root and other.tip.y > 0.5)
+		if stems.size() <= 1 and (piece.tip.y <= 0.5 or (piece.start + piece.direction * t).y < ROOT_CUT_HEIGHT):
+			return false
+		if piece.tip.y <= 0.5:
+			return true
+		t = maxf(t, 0.03)
+	return _too_close(tree_cuts.get(str(tree.get_meta("id", "")), {}).get("coupes", []), piece, number, t)
+
 func cut_wood(tree: Node3D, number: int, t: float, point: Vector3) -> void:
 	var id := str(tree.get_meta("id", ""))
 	var kind := int(tree.get_meta("kind", 0))
@@ -594,9 +626,7 @@ func cut_wood(tree: Node3D, number: int, t: float, point: Vector3) -> void:
 		t = maxf(t, 0.03)
 	var entry: Dictionary = tree_cuts.get(id, {"coupes": [], "morceaux": {}, "v": 2})
 	var cuts: Array = entry.coupes
-	# 0.0.7.15 (monde T56 : une coupe enregistrée deux fois, morceau vide) : pas deux coupes à moins de MIN_CUT_GAP sur
-	# la même pièce, ni tout au bout d'une pièce (rien à détacher).
-	if t > float(piece.length) - MIN_CUT_GAP or cuts.any(func(other): return int(other[0]) == number and absf(float(other[1]) - t) < MIN_CUT_GAP):
+	if _too_close(cuts, piece, number, t):
 		_notify("Trop près d'une coupe ou du bout pour couper là.")
 		return
 	cuts.append([number, snappedf(t, 0.001)])
@@ -949,6 +979,9 @@ func _fall_part(tree: Node3D, part: int, number: int, t: float) -> void:
 			made.global_position = start.lerp(end, s * s) - turned * local
 	# 0.0.8.70 : le morceau craque en partant, puis s'écrase (plus sourd et plus fort pour un gros bois).
 	play_sound("arbre_craque", start + Vector3.UP, clampf(-10.0 + radius * 60.0, -10.0, 0.0))
+	# 0.0.9.58 : une branche, ou un haut de tronc nu : des éclats seulement, pas de feuilles.
+	var leafy: bool = piece.root and not Trees.is_bare_wood(int(tree.get_meta("kind", 0)), int(tree.get_meta("size", 3)), int(tree.get_meta("form", 0)), at.y, 1000.0)
+	_tree_goes(start, start + Vector3.UP * hit.length * 0.5, hit.crown_radius, int(tree.get_meta("kind", 0)), leafy)
 	var landed := func() -> void:
 		_tree_hurts(hit)
 		play_sound("arbre_tombe" if radius > 0.06 else "branche_tombe", end, clampf(-8.0 + radius * 60.0, -8.0, 2.0))
@@ -1458,7 +1491,46 @@ func fell_tree(tree: Node3D) -> void:
 	fall.tween_method(tilt, 0.0, 1.0, TREE_FALL_SECONDS).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	fall.tween_callback(landed)
 	_impact_sound(base)
-	play_sound("arbre_craque", base + Vector3.UP * 1.5, loud - 2.0)
+	play_sound("arbre_craque", base + Vector3.UP * 1.5, loud)
+	_tree_goes(base + Vector3.UP * 0.4, base + Vector3.UP * (hit.length + hit.crown_from) * 0.5, hit.crown_radius, int(tree.get_meta("kind", 0)))
+
+# 0.0.9.58 (demande de l'utilisateur : qu'on voie l'arbre partir, sans message ; au joueur de se décaler) : des éclats sautent
+# à la coupe et des feuilles se détachent de la couronne pendant toute la chute.
+const FALLING_LEAVES := 36
+const LeafColors = preload("res://scripts/items/item_icons.gd")
+
+func _tree_goes(cut: Vector3, crown: Vector3, radius: float, kind: int, leafy: bool = true) -> void:
+	_debris(cut, CHIP_WOOD, 20)
+	if not leafy:
+		return
+	var leaves := CPUParticles3D.new()
+	leaves.name = "FeuillesQuiTombent"
+	leaves.one_shot = true
+	leaves.amount = FALLING_LEAVES
+	leaves.lifetime = 2.4
+	leaves.explosiveness = 0.35
+	leaves.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	leaves.emission_sphere_radius = maxf(radius, 0.4)
+	leaves.direction = Vector3.DOWN
+	leaves.spread = 60.0
+	leaves.gravity = Vector3(0.0, -2.2, 0.0)
+	leaves.initial_velocity_min = 0.2
+	leaves.initial_velocity_max = 0.9
+	leaves.angular_velocity_min = -200.0
+	leaves.angular_velocity_max = 200.0
+	leaves.scale_amount_min = 0.7
+	leaves.scale_amount_max = 1.3
+	var leaf := BoxMesh.new()
+	leaf.size = Vector3(0.025, 0.01, 0.16) if kind == 2 else Vector3(0.11, 0.01, 0.13)
+	var material := StandardMaterial3D.new()
+	material.albedo_color = LeafColors.LEAF_HEAP_COLORS[clampi(kind, 0, 3)]
+	material.roughness = 0.9
+	leaf.material = material
+	leaves.mesh = leaf
+	leaves.position = crown
+	add_child(leaves)
+	leaves.emitting = true
+	leaves.finished.connect(leaves.queue_free)
 
 # 0.0.8.2 (#229, demandes de l'utilisateur) : ce qui tombe blesse en Survie celui qui est dessous à la fin de la chute
 # (Health.tree_damage : taille du tronc et endroit touché). cut : hauteur de la coupe (0 : tout l'arbre).

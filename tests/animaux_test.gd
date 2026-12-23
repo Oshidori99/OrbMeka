@@ -1265,7 +1265,8 @@ func _run() -> void:
 	await frames(3)
 	w.player.set_physics_process(false)
 	run(1.0)
-	check(w.save_now() and FileAccess.get_file_as_bytes(path).size() >= size - 8, "saved again: the families not met this time are kept in the file")
+	# 0.0.9.58 : la taille compressée varie d'elle-même de −7 à +8 octets (animaux qui bougent) ; une famille perdue : environ 40.
+	check(w.save_now() and FileAccess.get_file_as_bytes(path).size() >= size - 24, "saved again: the families not met this time are kept in the file")
 	# Une autre version d'apparition, un format plus récent : rien n'est relu, sans erreur.
 	var strict := Animals.new()
 	strict.setup(null, w.terrain, SEED, {"ecureuil": 2}, false, false)
