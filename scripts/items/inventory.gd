@@ -47,6 +47,7 @@ const BAG_ROWS := Vector2i(6, 10)
 # 2,5 kg par case ; un objet de plus de 2,5 kg prend les deux cases, 5 kg au plus (avant : 4 kg par main, 8 kg à deux) ;
 # au-delà, il faut le couper. L'objet choisi (molette, touches), où qu'il soit, est pris dans la main gauche (world.gd).
 const HANDS_LIMIT := 5000.0
+const BAG_TARE := 150.0
 const TWO_HANDS := 2500.0
 # 0.0.8.57 : porter ralentit toujours un peu, selon le poids des deux cases des mains : 6 % par kg (30 % à 5 kg).
 const CARRY_SLOW_PER_KG := 0.06
@@ -274,14 +275,15 @@ const ESSENCE_NAMES := ["pommier", "noisetier", "pin", "tilleul"]
 # tout à droite, est dans inventory_ui.gd). Objets illimités : identifiant, avec leur modèle (CATALOG_MODELS).
 const CATEGORIES := [
 	{"id": "natural", "nom": "Matériaux naturels", "objets": ["sable", "terre", "argile", "boue", "gravier", "pierre", "calcaire", "pierre_sombre", "silex"]},
-	{"id": "pebbles", "nom": "Cailloux", "objets": ["caillou", "caillou_calcaire", "caillou_silex"]},
+	{"id": "pebbles", "nom": "Cailloux", "objets": ["caillou", "caillou_calcaire", "caillou_silex", "charbon"]},
 	# 0.0.9.6 (#326, choix de l'utilisateur) : l'onglet Fruits devient Nourriture, avec les viandes crues et cuites.
 	{"id": "fruits", "nom": "Nourriture", "objets": ["pomme", "noisette", "pomme_epluchee", "noisette_decortiquee", "epluchures_pomme", "coquilles_noisette", "viande_rat_demon", "viande_rat_demon_cuite", "filet_piranha", "filet_piranha_cuit"]},
+	# 0.0.9.58 : charbon, éclats de calcaire et de pierre sombre, outils à ficeler, herbe et feuilles : ils y manquaient.
 	# 0.0.8.5 : têtes de hache et de pioche taillées (silex, grandes).
 	# 0.0.8.26 (demande de l'utilisateur) : les éclats tranchants aussi.
 	# 0.0.8.37 (demande de l'utilisateur) : la navette aussi.
 	# 0.0.8.83 (demande de l'utilisateur) : épieu (et durci au feu) et gourdin.
-	{"id": "tools", "nom": "Outils", "objets": ["tete_hache", "tete_pioche", "hache_pierre", "pioche_pierre", "eclat_silex", "eclat_pierre", "navette", "epieu", "epieu:durci", "gourdin"]},
+	{"id": "tools", "nom": "Outils", "objets": ["tete_hache", "tete_pioche", "hache_a_ficeler", "pioche_a_ficeler", "hache_pierre", "pioche_pierre", "eclat_silex", "eclat_calcaire", "eclat_pierre", "eclat_pierre_sombre", "navette", "epieu", "epieu:durci", "gourdin"]},
 	# 0.0.7.18 (demande de l'utilisateur) : pour chaque espèce, un tronc (20 cm × 1 m) et une branche (4 cm × 1 m),
 	# séparés ; « objet:essence » (catalog_item).
 	{"id": "wood", "nom": "Bois", "objets": ["tronc:0", "branche:0", "tronc:1", "branche:1", "tronc:2", "branche:2", "tronc:3", "branche:3"]},
@@ -289,15 +291,15 @@ const CATEGORIES := [
 	# 0.0.8.15 (#239) : plantes entières et motte de gazon, à planter ou poser.
 	# 0.0.8.26 (demande de l'utilisateur) : ficelles et cordelettes aussi.
 	# 0.0.8.37 (demande de l'utilisateur) : ficelles et cordelettes dans « Objets transformés ».
-	{"id": "plants", "nom": "Plantes", "objets": ["plante_ortie", "plante_lin", "plante_herbe", "ronronnelle", "gazon", "fibre_ortie", "fibre_lin", "fibre_herbe", "liane"]},
-	{"id": "made", "nom": "Objets transformés", "objets": ["ficelle_ortie", "ficelle_lin", "ficelle_herbe", "cordelette_ortie", "cordelette_lin", "cordelette_herbe", "ecorce", "ecorce_pin"]},
+	{"id": "plants", "nom": "Plantes", "objets": ["plante_ortie", "plante_lin", "plante_herbe", "ronronnelle", "gazon", "fibre_ortie", "fibre_lin", "fibre_herbe", "liane", "herbe_arrachee", "feuilles"]},
+	{"id": "made", "nom": "Objets transformés", "objets": ["ficelle_ortie", "ficelle_lin", "ficelle_herbe", "cordelette_ortie", "cordelette_lin", "cordelette_herbe", "ecorce", "ecorce_pin", "sac_casse"]},
 	# 0.0.8.26 (demande de l'utilisateur) : équipement : le sac en filet, la navette.
 	# 0.0.8.37 (demandes de l'utilisateur) : l'orbe de retour ; la navette passe dans Outils.
 	# 0.0.8.44 : archet à feu, feu de camp, torches.
 	{"id": "equipment", "nom": "Équipement", "objets": ["sac_filet", "orbe_retour", "archet", "feu_camp", "torche", "torche_forte", "torche:allumee", "torche_forte:allumee", "pelote", "balle_fibres"]},
 ]
 # Pour l'instant une seule version par objet : cailloux de taille 4, pomme rouge de taille 2.
-const CATALOG_MODELS := {"epieu": {"essence": 1, "age": 3, "souplesse": 3, "epaisseur": 3.0, "fin": 2.4, "longueur": 1.6, "poids": 640.0}, "gourdin": {"essence": 0, "age": 4, "epaisseur": 8.0, "fin": 4.4, "longueur": 0.6, "poids": 1400.0}, "archet": {"essence": 1, "age": 3, "souplesse": 4, "epaisseur": 2.0, "fin": 1.6, "longueur": 0.7, "poids": 250.0}, "torche": {"essence": 1, "epaisseur": 3.0, "fin": 2.6, "longueur": 0.55, "poids": 260.0}, "torche_forte": {"essence": 1, "epaisseur": 3.4, "fin": 2.8, "longueur": 0.55, "poids": 300.0}, "feu_camp": {"brule": 120.0}, "eclat_silex": {"poids": 40.0}, "eclat_pierre": {"poids": 40.0}, "sac_filet": {"lien": 1, "rangees": 10, "bretelle": 0, "poids": 90.0}, "navette": {"essence": 1, "age": 3, "souplesse": 3, "epaisseur": 1.8, "fin": 1.5, "longueur": 0.3, "poids": 60.0}, "caillou": {"taille": 4}, "caillou_calcaire": {"taille": 4}, "caillou_silex": {"taille": 4}, "pomme": {"taille": 2, "couleur": 1}, "tete_hache": {"pierre": 1, "taille": 5, "poids": 420.0}, "tete_pioche": {"pierre": 1, "taille": 5, "poids": 420.0}, "hache_pierre": {"pierre": 1, "taille": 5, "essence": 1, "age": 3, "souplesse": 3, "epaisseur": 3.5, "longueur": 0.6, "lien": 1, "tours": 8, "poids": 700.0}, "pioche_pierre": {"pierre": 1, "taille": 5, "essence": 1, "age": 3, "souplesse": 3, "epaisseur": 3.5, "longueur": 0.6, "lien": 1, "tours": 8, "poids": 700.0}}
+const CATALOG_MODELS := {"epieu": {"essence": 1, "age": 3, "souplesse": 3, "epaisseur": 3.0, "fin": 2.4, "longueur": 1.6, "poids": 640.0}, "gourdin": {"essence": 0, "age": 4, "epaisseur": 8.0, "fin": 4.4, "longueur": 0.6, "poids": 1400.0}, "archet": {"essence": 1, "age": 3, "souplesse": 4, "epaisseur": 2.0, "fin": 1.6, "longueur": 0.7, "poids": 250.0}, "torche": {"essence": 1, "epaisseur": 3.0, "fin": 2.6, "longueur": 0.55, "poids": 260.0}, "torche_forte": {"essence": 1, "epaisseur": 3.4, "fin": 2.8, "longueur": 0.55, "poids": 300.0}, "feu_camp": {"brule": 120.0}, "eclat_silex": {"poids": 40.0}, "eclat_pierre": {"poids": 40.0}, "sac_filet": {"lien": 1, "rangees": 10, "bretelle": 0, "poids": 90.0}, "navette": {"essence": 1, "age": 3, "souplesse": 3, "epaisseur": 1.8, "fin": 1.5, "longueur": 0.3, "poids": 60.0}, "caillou": {"taille": 4}, "caillou_calcaire": {"taille": 4}, "caillou_silex": {"taille": 4}, "pomme": {"taille": 2, "couleur": 1}, "tete_hache": {"pierre": 1, "taille": 5, "poids": 420.0}, "tete_pioche": {"pierre": 1, "taille": 5, "poids": 420.0}, "eclat_calcaire": {"poids": 40.0}, "eclat_pierre_sombre": {"poids": 40.0}, "charbon": {"poids": 150.0}, "feuilles": {"essence": 0, "tas": 20}, "hache_a_ficeler": {"pierre": 1, "taille": 5, "essence": 1, "age": 3, "souplesse": 3, "epaisseur": 3.5, "longueur": 0.6, "poids": 690.0}, "pioche_a_ficeler": {"pierre": 1, "taille": 5, "essence": 1, "age": 3, "souplesse": 3, "epaisseur": 3.5, "longueur": 0.6, "poids": 690.0}, "hache_pierre": {"pierre": 1, "taille": 5, "essence": 1, "age": 3, "souplesse": 3, "epaisseur": 3.5, "longueur": 0.6, "lien": 1, "tours": 8, "poids": 700.0}, "pioche_pierre": {"pierre": 1, "taille": 5, "essence": 1, "age": 3, "souplesse": 3, "epaisseur": 3.5, "longueur": 0.6, "lien": 1, "tours": 8, "poids": 700.0}}
 
 signal changed
 
@@ -912,13 +914,22 @@ func _hand_holds(index: int, id: String, weight: float, volume: float, amount: i
 			return "encombrant"
 		return ""
 	# Les deux mains libres : une main, ou les deux pour un seul objet (ou une seule pile).
-	if weight > HANDS_LIMIT + 0.001:
+	# 0.0.9.58 : un sac en filet plein (5 kg) se prend à deux mains : son propre poids (72 g et plus) ne compte pas.
+	if weight > HANDS_LIMIT + (BAG_TARE if id == BAG_ID else 0.0) + 0.001:
 		return "lourd"
 	if limit > 0:
 		return "nombre" if amount > both_hands_count(id) else ""
-	if volume > HANDS_VOLUME + 0.0001:
+	# 0.0.9.58 : un sac plein se porte par sa bretelle : ses litres ne comptent pas (il en porte 10).
+	if volume > HANDS_VOLUME + 0.0001 and id != BAG_ID:
 		return "encombrant"
 	return ""
+
+# 0.0.9.58 : les deux mains sont prises, et un de ces objets tiendrait dans l'une d'elles, vide.
+func _fits_free_hand(value: Dictionary) -> bool:
+	if mode != SURVIVAL or HANDS.any(func(index): return item("bar", index).is_empty()):
+		return false
+	var first: Dictionary = value.pile[-1] if value.has("pile") and not value.pile.is_empty() else value
+	return instance_weight(value.objet, first) <= TWO_HANDS and instance_volume(value.objet, first) <= HAND_VOLUME
 
 # Poids encore permis pour une case entière (Survie) : ce que laissent les autres cases du même groupe ;
 # sans limite en Créatif.
@@ -928,7 +939,7 @@ func room(area: String, index: int) -> float:
 	if area == "sol":
 		return bag_capacity(ground_bag) - _ground_load(index)
 	if area == "bar" and index in HANDS:
-		return HANDS_LIMIT - hands_weight(index)
+		return maxf(HANDS_LIMIT - hands_weight(index), 0.0)
 	if is_pocket(area, index):
 		return POCKETS_LIMIT - pockets_weight(index)
 	var which := bag_of(area, index)
@@ -1558,6 +1569,9 @@ func add_to_selected(value: Dictionary) -> Dictionary:
 		elif other:
 			# Case en main prise par autre chose : la raison des autres places (trop lourd…), sinon tout est plein.
 			reason = last_refusal if last_refusal in ["lourd", "encombrant", "nombre"] else "plein"
+			# 0.0.9.58 : il tiendrait dans une main vide : c'est qu'elles sont prises (les poches, trop petites, n'y sont pour rien).
+			if reason in ["encombrant", "lourd"] and _fits_free_hand(value):
+				reason = "prises"
 		else:
 			reason = held_refusal if not held_refusal.is_empty() else (last_refusal if not last_refusal.is_empty() else "lourd")
 	return {"added": added, "reason": reason}
@@ -1673,6 +1687,9 @@ static func handle_quality(value: Dictionary) -> int:
 	var thickness := float(value.get("epaisseur", 0.0))
 	if length < 0.4 or length > 0.7 or thickness < 2.0 or thickness > 4.0:
 		return 0 if length < 0.25 or thickness < 1.2 or thickness > 6.0 else 1
+	# 0.0.9.58 : bois mort : l'outil dure un quart de moins (tool_durability) : jamais mieux que moyen (avant : « excellent »).
+	if int(value.get("morte", 0)) == 1:
+		return 1
 	var essence := int(value.get("essence", 0))
 	if int(value.get("rejet", 0)) == 1 or essence == 1:
 		return 3
@@ -1904,9 +1921,7 @@ static func handle_report(value: Dictionary) -> Dictionary:
 	var tips := []
 	var essence := clampi(int(value.get("essence", 0)), 0, ESSENCE_NAMES.size() - 1)
 	var good_wood := essence == 1 or int(value.get("rejet", 0)) == 1
-	steps.append(["Essence", ESSENCE_NAMES[essence], "bien" if good_wood else ("moyen" if essence == 0 else "à améliorer"), "le noisetier fait les meilleurs manches"])
-	if not good_wood:
-		tips.append("Une branche de noisetier (ou un rejet de noisetier) : le meilleur manche.")
+	steps.append(["Essence", ESSENCE_NAMES[essence], "bien" if good_wood else "moyen", "ne change rien à l'outil ; le noisetier donne des branches bien droites"])
 	if int(value.get("morte", 0)) == 1:
 		steps.append(["Bois", "mort", "à améliorer", "-8 % de vitesse, -25 % de coups"])
 		tips.append("Couper une branche vivante sur un arbre plutôt qu'une branche morte ramassée.")
@@ -1921,9 +1936,7 @@ static func handle_report(value: Dictionary) -> Dictionary:
 	var length := float(value.get("longueur", 0.0))
 	var thick := float(value.get("epaisseur", 0.0))
 	var fits := length >= 0.4 and length <= 0.7 and thick >= 2.0 and thick <= 4.0
-	steps.append(["Mesures", "%d cm × %s cm" % [roundi(length * 100.0), _number(thick)], "bien" if fits else "moyen", "idéal : 40 à 70 cm, 2 à 4 cm d'épaisseur"])
-	if not fits:
-		tips.append("Une branche de 40 à 70 cm de long et de 2 à 4 cm d'épaisseur.")
+	steps.append(["Mesures", "%d cm × %s cm" % [roundi(length * 100.0), _number(thick)], "bien" if fits else "moyen", "ne change rien à l'outil ; plus court et plus fin : moins lourd"])
 	if tips.is_empty():
 		tips.append("Rien à améliorer : c'est la meilleure branche possible pour un manche.")
 	var quality := handle_quality(value)
@@ -2094,6 +2107,14 @@ static func detail_lines(value: Dictionary) -> Array:
 		lines.append("Diamètre : %s cm" % _number(float(value.diametre) * 100.0))
 	if int(value.get("coups", 0)) > 0:
 		lines.append("Entamé : %d coup%s" % [int(value.coups), "s" if int(value.coups) > 1 else ""])
+	# 0.0.9.58 : la vie qu'il rend, la force de ses coups, à quoi sert l'orbe.
+	if Health.FOOD.has(id):
+		var food: int = Health.food_points(value)
+		lines.append("Mangé : %s%d de vie" % ["+" if food >= 0 else "−", absi(food)])
+	if ITEMS.get(id, {}).get("arme", false):
+		lines.append("Dégâts : %s" % ("%d (durci au feu)" % DAMAGE_HARD_SPEAR if int(value.get("durci", 0)) == 1 else str(DAMAGE_WEAPON)))
+	if id == "orbe_retour":
+		lines.append("Clic droit maintenu 1 s : retour au départ (une fois)")
 	# 0.0.8.65 : ce qu'il ajoute au feu.
 	if fuel_minutes(value) > 0.0:
 		lines.append("Au feu : %s" % burn_text(fuel_minutes(value)))
@@ -2390,10 +2411,16 @@ func _ground_load(except: int) -> float:
 	return total
 
 
+# 0.0.9.5 : dégâts d'une arme (épieu, gourdin ; épieu durci au feu) : world_animals.gd s'en sert, les détails les disent.
+const DAMAGE_WEAPON := 10
+const DAMAGE_HARD_SPEAR := 15
+const Health = preload("res://scripts/player/health.gd")
+
 # 0.0.8.65 (demande de l'utilisateur) : ce qu'un morceau ajoute au feu (minutes de jeu) : le bois selon son poids
 # (1 h pour 500 g), le bois mort (sec) un quart de plus, le bois pourri un peu moins de la moitié ; charbon 4 h ;
 # écorce 15 min, écorce de pin 20 min. 0 : ne brûle pas.
-const FUEL_FIXED := {"charbon": 240.0, "ecorce": 15.0, "ecorce_pin": 20.0}
+# 0.0.9.58 : herbe arrachée, feuilles et sac cassé ne servaient à rien : ils nourrissent un peu le feu.
+const FUEL_FIXED := {"charbon": 240.0, "ecorce": 15.0, "ecorce_pin": 20.0, "sac_casse": 10.0, "herbe_arrachee": 2.0, "feuilles": 1.0}
 const FUEL_PER_GRAM := 60.0 / 500.0
 const FUEL_DEAD := 1.25
 const FUEL_ROTTEN := 0.6

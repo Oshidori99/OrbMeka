@@ -56,6 +56,7 @@ func release_animal(unit: Dictionary, near: Vector3) -> bool:
 		if animals.place_animal(species, at):
 			play_sound("objet_poser", at)
 			return true
+	animals_kept += 1
 	if inventory.add({"objet": unit.objet, "pile": [{}]}) > 0:
 		_notify("%s ne peut pas vivre ici : gardé dans l'inventaire." % Inventory.item_name(unit))
 	return true
@@ -202,8 +203,8 @@ const ANIMAL_SOUNDS := {
 # se frappe pas : rien ne se passe (Brioche céleste viendra en 0.0.9.8). Le coup part au moment de l'impact du geste.
 const BRIOCHE_CARESSES := ["brioche_mrrp", "brioche_baille", "brioche_miaou_doux"]
 const DAMAGE_HANDS := 5
-const DAMAGE_WEAPON := 10
-const DAMAGE_HARD_SPEAR := 15
+const DAMAGE_WEAPON := Inventory.DAMAGE_WEAPON
+const DAMAGE_HARD_SPEAR := Inventory.DAMAGE_HARD_SPEAR
 
 static func strike_damage(item: Dictionary) -> int:
 	match str(item.get("objet", "")):

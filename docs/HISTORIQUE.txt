@@ -3,6 +3,8 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Animaux » (0.0.9) ===
 
+0.0.9.58 — Corrections après un grand test : les rats contournent les arbres au lieu de rester bloqués derrière ; la hache ne s'use plus quand la coupe est refusée ; on voit l'arbre partir (éclats, feuilles) avant qu'il tombe ; un feu de camp ramassé s'éteint ; un sac plein se prend à deux mains ; un animal battu ne revient plus si on quitte aussitôt ; « Mains prises » dit la vraie raison ; épieu possible jusqu'à 4,5 cm ; en Créatif, on se retrouve en vol si on a quitté en vol ; carnet, détails des objets et guides remis à jour ; objets ajoutés au Créatif ; les mondes ne changent pas
+
 0.0.9.57 — Menus immédiats : l'historique des versions s'ouvre en 0,1 s au lieu de 1,6 s (la suite s'ajoute en descendant) ; plus d'arrêt d'une demi-seconde après l'ouverture du launcher ; ce que les menus préparent en arrière-plan attend que tu ne fasses plus rien pendant une seconde
 
 0.0.9.56 — Accueil au repos sur un petit PC : en qualité Équilibré, si la carte graphique est lente, le petit monde derrière les menus devient une image fixe une fois construit (33 → 1 ms par image) ; sur les autres PC, il bouge toujours ; cette image fixe est aussi plus nette qu'avant

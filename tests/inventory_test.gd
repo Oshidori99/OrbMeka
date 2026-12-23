@@ -70,7 +70,7 @@ func _run() -> void:
 	check(natural == ["sable", "terre", "argile", "boue", "gravier", "pierre", "calcaire", "pierre_sombre", "silex"], "natural materials listed (gravier 0.0.7.3)")
 	check(ui.catalog.visible and ui.grid_box.visible and ui.survival_area.visible and ui.grid_box.get_index() < ui.survival_area.get_index() and not ui.survival_throw.visible and ui.creative_throw.visible and not ui.weight_boxes.Mains.visible, "creative (0.0.9.14, #356): the items of the tab, the 5 × 10 grid just above the hands and pockets rows (as in Survival), no weights")
 	ui.show_category(1)
-	check(ui.catalog_slots.filter(func(slot): return slot.visible).map(func(slot): return slot.item) == [{"objet": "caillou", "taille": 4}, {"objet": "caillou_calcaire", "taille": 4}, {"objet": "caillou_silex", "taille": 4}], "Cailloux: stone, limestone, flint, size 4")
+	check(ui.catalog_slots.filter(func(slot): return slot.visible).map(func(slot): return slot.item) == [{"objet": "caillou", "taille": 4}, {"objet": "caillou_calcaire", "taille": 4}, {"objet": "caillou_silex", "taille": 4}, {"objet": "charbon", "poids": 150.0}], "Cailloux: stone, limestone, flint, size 4, and coal (0.0.9.58)")
 	ui.show_category(2)
 	check(ui.catalog_slots.filter(func(slot): return slot.visible).map(func(slot): return slot.item) == [{"objet": "pomme", "taille": 2, "couleur": 1}, {"objet": "noisette"}, {"objet": "pomme_epluchee"}, {"objet": "noisette_decortiquee"}, {"objet": "epluchures_pomme"}, {"objet": "coquilles_noisette"}, {"objet": "viande_rat_demon"}, {"objet": "viande_rat_demon_cuite"}, {"objet": "filet_piranha"}, {"objet": "filet_piranha_cuit"}], "Food: a red apple of size 2, a hazelnut, peeled and shelled, peelings and shells (0.0.9.6 : meats raw and cooked)")
 	# 0.0.7.18 : Bois : pour chaque espèce, un tronc et une branche séparés, 1 m, toujours les mêmes.
@@ -99,7 +99,7 @@ func _run() -> void:
 	ui._on_slot(MOUSE_BUTTON_LEFT, "grid", 12)
 	check(world.inventory.item("grid", 12).objet == "pierre", "and in the grid")
 	ui.show_category(3)
-	ui._on_catalog(MOUSE_BUTTON_RIGHT, 3)
+	ui._on_catalog(MOUSE_BUTTON_RIGHT, Inventory.CATEGORIES[3].objets.find("pioche_pierre"))
 	check(world.inventory.item("bar", 1).objet == "pioche_pierre", "right click on Outils: the stone pickaxe in the first free slot (0.0.8.24: no more basic pickaxe)")
 	# 0.0.8.24 (demandes de l'utilisateur) : en Créatif, un objet du catalogue compte 99 (et le reste) ; un outil, un seul.
 	check(Inventory.shown_count(world.inventory.item("bar", 0)) == 99 and Inventory.shown_count(world.inventory.item("bar", 1)) == 1 and not Inventory.CATEGORIES[3].objets.has("pioche"), "creative: 99 of a catalog item, one tool, no basic pickaxe in Outils")

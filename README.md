@@ -1,4 +1,4 @@
-# OrbMeka™ 0.0.9.57
+# OrbMeka™ 0.0.9.58
 
 Jeu de construction et d'exploration en 3D, fait avec Godot 4.7.2 (GDScript).
 Monde au terrain lisse qu'on peut creuser et sculpter, généré à partir d'une graine.
@@ -7,7 +7,7 @@ Monde au terrain lisse qu'on peut creuser et sculpter, généré à partir d'une
 - **Windows** : télécharger le zip de la dernière version dans les [Releases](../../releases), puis lancer OrbMeka.exe.
 - **Navigateur** : version Web sur itch.io.
 
-## Ce que contient le jeu (0.0.8.19)
+## Ce que contient le jeu
 - **Monde** de 96 × 96 zones (768 m de côté), découpé en zones de 8 m chargées autour du joueur ;
   même graine = même monde ; calculé sur plusieurs cœurs (PC et Web).
 - **Terrain lisse** : creuser, poser, aplanir et lisser, par morceaux de 50 cm ; terre et sable tombent s'ils
@@ -22,23 +22,27 @@ Monde au terrain lisse qu'on peut creuser et sculpter, généré à partir d'une
 - **Récolter** : ramasser cailloux, branches et fruits, couper et abattre les arbres, récolter des fibres et des
   lianes, arracher et replanter les plantes, prendre de la terre, du sable ou une motte de gazon.
 - **Fabriquer à la main** (O + F) : tresser une ficelle, tailler une pierre (tête de hache ou de pioche, éclat
-  tranchant), fendre une branche, assembler, ficeler : une hache et une pioche en pierre, qui s'usent ; chaque outil
-  a sa fiche de fabrication, avec des conseils.
+  tranchant), fendre une branche, assembler, ficeler : une hache et une pioche en pierre, qui s'usent ; un sac en
+  filet ; chaque outil a sa fiche de fabrication, avec des conseils. Un détecteur (O + D) montre le bon bâton.
+- **Feu** : feu de camp allumé à l'archet, torches, cuisson de la viande ; jour et nuit.
+- **Armes** : épieu (à durcir au feu, à lancer) et gourdin.
 - **Carnet de route** (O + C) : les commandes, ce qu'on récupère et ce qu'on fabrique, du plus facile au plus
   difficile, coché au fur et à mesure.
 - **Mains animées** : elles serrent ce qu'elles tiennent, creusent, attrapent, mangent, fabriquent.
 - **Personnages** : enfants, adultes et animaux (chats, renard, écureuil, tortue, lapin bleu), trois couleurs de peau.
-- **Animaux** (0.0.9.2, 0.0.9.3) : des familles d'écureuils vivent dans les forêts de feuillus et les vergers ; ils se
-  reposent, guettent, bondissent, mangent un gland, fuient si l'on s'approche debout et dorment au nid la nuit. Chacun
-  a son caractère : avec de la patience et des noisettes, ils viennent tout près. En Créatif, on peut en poser.
+- **Animaux** : célestes (Nekoshi, petit chat qu'on ne peut pas blesser ; écureuils et pics), neutres (renards, sphères :
+  ils ripostent seulement si on les frappe) et hostiles (rats démons, piranhas). Chacun a son caractère et ses souvenirs :
+  avec de la patience et ce qu'il aime, on l'apprivoise. Fiche de l'animal visé (O + A), boussoles, jouets.
+- **Carte** (O + M) et points de repère (M + R).
 - **Déplacements** : marcher, courir (plusieurs vitesses), se baisser, sauter, voler, nager, trois vues.
 - **Menus** : mondes enregistrés et sécurisés, paramètres (qualité d'affichage, ombres, son, contrôles
   modifiables), launcher Windows.
 
 ## Suite prévue
-- **0.0.8 — Fabrication et survie** (en cours) : sac en filet, jour et nuit, torche, bras des personnages animés.
-- **0.0.9 — Animaux**, puis **0.1 — Enfin un jeu**, puis les paramètres : **0.1.1 — Aide et clavier**, **0.1.2 — Menus et sauvegarde**, **0.1.3 — Launcher et PC** ; ensuite **Monde 3**.
-- Plus tard : climat et météo, monde vivant (animaux qui construisent), métaux, cultures.
+- **0.1 — Enfin un jeu (presque)** : d'abord les paramètres (**0.1.1 — Aide et clavier**, **0.1.2 — Menus et sauvegarde**,
+  **0.1.3 — Launcher et PC**), puis **0.1.4 — Manger et survivre**, **0.1.5 — Outils et construire** ; ensuite le monde
+  (terrain et forêts, eau, ciel et climat).
+- Plus tard : métaux, cultures.
 
 Détails et suivi : [GitHub Project](https://github.com/users/Oshidori99/projects/10).
 

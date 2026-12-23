@@ -373,6 +373,10 @@ func close_crafting(recapture: bool = true) -> void:
 	crafting_ui.close()
 	_set_hud_visible(true)
 	_show_aim(true)
+	if not crafting_ui.fallen_text.is_empty():
+		_notify(crafting_ui.fallen_text + " R : ramasser.")
+		notice_time = 6.0
+		crafting_ui.fallen_text = ""
 	apply_held()
 	if recapture and DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -535,10 +539,14 @@ func throw_held(all: bool = false) -> bool:
 	if thrown.is_empty():
 		return false
 	var near := player.global_position - player.global_transform.basis.z * 0.9
+	animals_kept = 0
 	for unit in Inventory.units(thrown):
 		if not release_animal(unit, near):
 			ground.drop(unit, player.camera.global_position - player.global_transform.basis.z * 0.3, near, _rest_height, 0.15)
-	show_choice("%s jeté au sol" % _thrown_name(thrown))
+	# 0.0.9.58 : l'œuf est revenu en main : « ne peut pas vivre ici » reste affiché (avant : « jeté au sol » le remplaçait).
+	if animals_kept > 0:
+		return false
+	show_choice("Au sol : %s" % _thrown_name(thrown))
 	notebook_mark("jeter")
 	return true
 
@@ -760,6 +768,8 @@ func pick_up(hit: Dictionary) -> bool:
 		_notify("Trop loin : %s m au plus." % str(snappedf(player.break_reach, 0.1)).replace(".", ","))
 		return true
 	var value := {}
+	var picked_weight := 0.0
+	var extra_text := ""
 	if collider.is_in_group("ground_items"):
 		var index: int = ground.index_of(collider)
 		if index < 0:
@@ -783,12 +793,21 @@ func pick_up(hit: Dictionary) -> bool:
 			twig = twig.duplicate(true)
 			twig.erase("plantee")
 			twig.erase("penche")
+		# 0.0.9.58 : un feu de camp allumé qu'on prend s'éteint (avant : en main, allumé, il ne brûlait plus : un feu éternel).
+		var put_out: bool = twig.get("objet", "") == "feu_camp" and Fire.is_lit(twig)
+		if put_out:
+			twig = twig.duplicate(true)
+			twig.allume = 0
 		value = Inventory.single(twig)
 		value.erase("graine")
+		# 0.0.9.58 : pesé avant d'être pris : un sac plein pèse aussi ce qu'il porte.
+		picked_weight = Inventory.unit_weight(value)
 		var result := inventory.add_to_selected(value)
 		if result.added == 0:
 			_notify(_refused_message(result.reason, value))
 			return true
+		if put_out:
+			extra_text = " · à rallumer à l'archet"
 		ground.remove(index)
 		if twig_spot != Vector3.INF:
 			ground.drop({"objet": "feuilles", "essence": clampi(int(twig.get("essence", 0)), 0, 3), "tas": OLD_TWIG_LEAVES}, twig_spot, twig_spot, _rest_height, 0.0)
@@ -812,7 +831,7 @@ func pick_up(hit: Dictionary) -> bool:
 		objects_dirty = true
 		_show_column_pebbles(column)
 		_build_pebble_bodies(column)
-	show_choice("%s (%s)" % [Inventory.item_name(value), Inventory.format_weight(Inventory.unit_weight(value))])
+	show_choice("%s (%s)%s" % [Inventory.item_name(value), Inventory.format_weight(picked_weight if picked_weight > 0.0 else Inventory.unit_weight(value)), extra_text])
 	notebook_mark("ramasser")
 	# 0.0.8.17 (#224) : la main s'avance et attrape. 0.0.8.76 : avec le son de ce qu'elle prend.
 	_grab_gesture(value, hit.get("position", player.global_position))

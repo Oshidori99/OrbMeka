@@ -1092,7 +1092,7 @@ func _rock_follows(rock: Node3D) -> void:
 	_shift_rock_supports(rock, drop - old)
 	# Sa place d'arrivée (une chute déjà en cours est reprise de là où elle allait).
 	var target: float = float(rock.get_meta("fall_to", rock.global_position.y)) - (drop - old)
-	var running: Variant = rock.get_meta("fall", null)
+	var running: Variant = rock.get_meta("fall") if rock.has_meta("fall") else null
 	if running is Tween and running.is_valid():
 		running.kill()
 	rock.set_meta("fall_to", target)

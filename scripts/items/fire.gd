@@ -16,7 +16,7 @@ const FIRE_ENERGY := 3.0
 # Ce qu'un feu neuf a à brûler (le bois de sa fabrication), puis ce qu'ajoute chaque morceau (minutes de jeu).
 const FIRE_START := 120.0
 # 0.0.8.65 : ce qui nourrit le feu ; ce que chaque morceau ajoute : Inventory.fuel_minutes (selon son poids).
-const FUEL := {"branche": true, "tronc": true, "charbon": true, "ecorce": true, "ecorce_pin": true}
+const FUEL := {"branche": true, "tronc": true, "charbon": true, "ecorce": true, "ecorce_pin": true, "sac_casse": true, "herbe_arrachee": true, "feuilles": true}
 # 0.0.8.65 (demande de l'utilisateur) : un feu peut avoir 24 h de bois au plus (avant 12 h).
 const FIRE_MAX := 1440.0
 # 0.0.8.66 : le feu prend en 7 s à l'archet (avant 10 s).

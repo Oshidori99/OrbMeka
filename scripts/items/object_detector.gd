@@ -39,7 +39,7 @@ const FIND_HINTS := {
 	"bois": "Un bâton, une bûche ou un fruit à éplucher",
 	"baton_torche": "Bâton de 2 à 5 cm, 30 cm à 1,2 m : au sol ou sur un arbre",
 	"meche": "3 fibres du même type : R maintenu sur une plante",
-	"arc": "Branche souple de 1 à 3 cm : sur un arbre (clic gauche maintenu)",
+	"arc": "Branche fine de 1 à 3 cm : sur un arbre (clic gauche maintenu)",
 	"corde_arc": "Une cordelette : O + F → Tresser 3 ficelles",
 	"bois_feu": "Un bâton ou une bûche : au sol, ou R sur une branche couchée",
 	"amadou": "3 fibres ou un morceau d'écorce",
@@ -145,8 +145,6 @@ static func wood_reason(role: String, value: Dictionary) -> String:
 		return state
 	if role == "hampe" and int(value.get("tordue", 0)) == 1:
 		return "tordu : il faut une branche droite"
-	if role == "hampe" and value.get("objet", "") != "branche":
-		return "une bûche : il faut une branche (moins de 4 cm)"
 	var thick := Rules.mean_thickness(value)
 	var centimetres := roundi(float(value.get("longueur", 0.0)) * 100.0)
 	if centimetres < roundi(lengths.x * 100.0):

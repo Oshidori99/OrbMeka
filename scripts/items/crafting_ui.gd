@@ -376,6 +376,9 @@ func pick(role: String, choice: Dictionary) -> void:
 		picks.erase("casse" if Rules.peel_tool_role(choice.value) == "eclat" else "eclat")
 	refresh()
 
+# Ce qui est tombé pendant la fabrication (« » : rien), dit par world_items.gd (close_crafting).
+var fallen_text := ""
+
 # Met un objet choisi (une unité précise) dans la case d'une main ; rend le choix à sa nouvelle place.
 func _to_hand(choice: Dictionary, slot: int) -> Dictionary:
 	if choice.get("creative", false) or choice.get("area", "") == "" or int(choice.get("unit", -1)) < 0:
@@ -413,10 +416,10 @@ func _to_hand(choice: Dictionary, slot: int) -> Dictionary:
 			# 0.0.8.64 : ce qui ne trouve pas de place tombe à vos pieds, et on le dit.
 			var fallen: int = Inventory.count(kept) - placed
 			if fallen > 0:
-				var text := "Pas de place : %d %s posé%s à vos pieds." % [fallen, Inventory.plural_name(kept) if fallen > 1 else Inventory.item_name(kept).to_lower(), "s" if fallen > 1 else ""]
+				var text := "Pas de place, au sol à vos pieds : %s." % (("%d %s" % [fallen, Inventory.plural_name(kept)]) if fallen > 1 else Inventory.item_name(kept).to_lower())
 				status.text = text
-				if world.has_method("_notify"):
-					world._notify(text)
+				# 0.0.9.58 (la tête de hache tombait sans qu'on le voie) : redit en fermant la fabrication.
+				fallen_text = text
 	inventory.changed.emit()
 	return {"label": choice.label, "value": choice.value, "area": "bar", "index": slot, "unit": 0}
 
@@ -511,7 +514,7 @@ const ROLE_TITLES := {"fibres": "3 fibres (une ficelle) ou 3 ficelles (une corde
 	"tresse": "Une ficelle (3 fibres) ou une cordelette (3 ficelles)", "outil_fait": "Une hache ou une pioche (finie ou à ficeler)",
 	"outil_use": "Main gauche : hache ou pioche en pierre (usée)", "bois": "Main gauche : bâton ou bûche à écorcer, noisette à décortiquer ou pomme à éplucher", "casse": "Main droite : un caillou (il casse la coque)",
 	"baton_torche": "Main gauche : un bâton (2 à 5 cm, 30 cm à 1,2 m)", "meche": "Main droite : 3 fibres du même type (la mèche)",
-	"arc": "Main gauche : une branche souple (1 à 3 cm, 40 cm à 1,2 m)", "corde_arc": "Main droite : une cordelette",
+	"arc": "Main gauche : une branche fine (1 à 3 cm, 40 cm à 1,2 m)", "corde_arc": "Main droite : une cordelette",
 	"baton_pelote": "Main gauche : un bâton fin (1 à 3 cm, 40 cm à 1,2 m)", "boule_pelote": "3 fibres du même type (la pelote)", "fil_pelote": "Main droite : une ficelle (elle attache la pelote au bâton)",
 	"boule_balle": "Main gauche : 5 fibres du même type (la balle)", "fil_balle": "Main droite : une ficelle (enroulée autour de la balle)",
 	"pierres": "4 cailloux (le cercle du feu)", "bois_feu": "Un bâton ou une bûche", "amadou": "De l'amadou : 3 fibres ou un morceau d'écorce",
@@ -1238,7 +1241,7 @@ func carve() -> bool:
 	if action == "epieu":
 		status.text = "Épieu taillé : tenez sa pointe au-dessus d'un feu allumé (clic droit maintenu en visant le feu, %d s) pour la durcir. Clic gauche : un coup d'estoc." % roundi(Fire.HARDEN_SECONDS)
 	else:
-		status.text = "Gourdin prêt : clic gauche pour frapper (pas encore de dégâts)."
+		status.text = "Gourdin prêt : clic gauche pour frapper."
 	status.text += worn
 	return true
 
