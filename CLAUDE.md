@@ -195,7 +195,7 @@ L'utilisateur peut lancer Claude Code dans le cloud depuis son téléphone, sur 
   - 0.1.4 : #368 (vraie couronne en or : **rappeler à l'utilisateur de régler Opus max** ; mère de Nekoshi « Mère Neko-chan », déesse, qui se
     passe la couronne avec lui) avec #374 (arrivée de Nekoshi), #366 (barre « Amour » et petits), #399 (fibres), #240 (faim), #312 (torche plus
     solide), #187 (herbes et fleurs), #414 (petites suites des animaux).
-  - 0.1.5 : #336 (détecteur gratuit les premiers jours). 0.1.7 : #359 (terrain), #195 (cascades).
+  - 0.1.5 : #336 (détecteur gratuit les premiers jours). 0.1.7 : #359 (terrain). 0.1.8 : #195 (cascades, avec l'eau réaliste #124).
   - Après les trois séries de gameplay, vers la 0.2 : #334 (célestes enfermés).
   - Toujours garder ouvertes, comme rappel : #43 (optimisation) et #44 (sécurité). La 0.1 est un repère, pas une série.
 - **0.1.1 — Paramètres 3** : plan validé dans docs/idees/0.1.1-aide-et-info.md, issues #285 à #289 ; ne pas coder avant « vas-y ».
