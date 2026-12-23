@@ -474,6 +474,7 @@ const DEATH_MESSAGES := {
 	"chute": "Une chute de trop haut.",
 	"arbre": "Un arbre vous est tombé dessus.",
 	"ortie": "Trop d'orties.",
+	"feu": "Resté trop longtemps dans le feu.",
 	# 0.0.9.30 (#390) : gros bois cassé à mains nues.
 	"mains": "Trop de gros bois cassé à mains nues.",
 	"sphere": "Une sphère vous a roulé dessus.",
@@ -607,6 +608,31 @@ func _step_nettles(delta: float) -> void:
 		if hurt(Fibers.NETTLE_WALK, "ortie", _away_from_plant(nettle_here) * NETTLE_KNOCK) > 0 and notice_time <= 0.0:
 			_notify("Les orties piquent !")
 
+# 0.0.9.59 (demande de l'utilisateur) : debout dans un feu de camp allumé, il brûle (Survie) : FIRE_BURN points tout de suite,
+# puis chaque FIRE_BURN_TICK s tant qu'on y reste, plus ou moins selon la difficulté, avec un petit recul comme les orties.
+const FIRE_BURN := 3
+const FIRE_BURN_TICK := 1.0
+const FIRE_BURN_RADIUS := 0.55
+var fire_burn_wait := 0.0
+
+func _step_campfire(delta: float) -> void:
+	fire_burn_wait = maxf(fire_burn_wait - delta, 0.0)
+	if fire_burn_wait > 0.0 or not is_instance_valid(ground) or not is_instance_valid(player) or player.flying or player.swimming:
+		return
+	var feet: Vector3 = player.global_position
+	for spot: Vector3 in ground.campfires:
+		var away := Vector3(feet.x - spot.x, 0.0, feet.z - spot.z)
+		if away.length() > FIRE_BURN_RADIUS or feet.y < spot.y - 0.4 or feet.y > spot.y + 0.9:
+			continue
+		fire_burn_wait = FIRE_BURN_TICK
+		if away.length() < 0.05:
+			away = player.global_transform.basis.z
+		if hurt(FIRE_BURN, "feu", away.normalized() * NETTLE_KNOCK) > 0:
+			play_sound("feu_nourrir", spot + Vector3.UP * 0.3, -4.0)
+			if notice_time <= 0.0:
+				_notify("Le feu brûle !")
+		return
+
 # 0.0.8.11 (rapport Web) : plantes de la graine d'une colonne, gardées (avant : refaites pour 9 colonnes toutes les 0,5 s
 # dans les orties, et à chaque image en visant une plante). En lecture seule ; au plus PLANT_CACHE_MAX colonnes gardées.
 const PLANT_CACHE_MAX := 64
@@ -652,6 +678,7 @@ func _update_health(delta: float) -> void:
 		health.step(delta)
 		if not death_open:
 			_step_nettles(delta)
+			_step_campfire(delta)
 	if is_instance_valid(health_bar):
 		health_bar.visible = on
 		health_bar.value = health.value
@@ -1270,6 +1297,10 @@ func _update_fire(delta: float) -> void:
 			inventory_unsaved = true
 		if is_instance_valid(ground) and ground.burn_all(minutes):
 			objects_dirty = true
+		# 0.0.9.59 : les rats démons gardent leurs distances avec les feux, et contournent les torches posées.
+		if is_instance_valid(ground) and animals != null:
+			animals.fires = ground.campfires
+			animals.torches = ground.placed_torches
 		# 0.0.8.70 : un feu ou une torche posée vient de s'éteindre.
 		if is_instance_valid(ground):
 			for spot: Vector3 in ground.burnt_out:

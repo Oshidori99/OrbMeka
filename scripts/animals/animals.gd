@@ -471,6 +471,8 @@ var _last_observer := Vector3.INF
 var observer_holds := ""
 var observer_look := Vector3.ZERO
 var observer_speed := 0.0
+# 0.0.9.59 : sa vitesse avec sa direction (à plat, m/s), pour les sphères qui visent là où il va.
+var observer_motion := Vector2.ZERO
 # Rencontres (joueur.json « animaux ») : espèce → compteurs (meeting_entry).
 var meetings: Dictionary = {}
 var view: Node3D
@@ -584,10 +586,13 @@ func update(delta: float) -> void:
 			_opening = true
 			_level_wait = 0.0
 			observer_speed = 0.0
+			observer_motion = Vector2.ZERO
 		elif moved / delta > TELEPORT_SPEED:
 			# Impossible en courant : déplacé d'un coup (réapparition, essai), pas une course vers l'animal.
 			observer_speed = 0.0
+			observer_motion = Vector2.ZERO
 		else:
+			observer_motion = observer_motion.lerp(Vector2(observer.x - _last_observer.x, observer.z - _last_observer.z) / delta, minf(delta * 8.0, 1.0))
 			observer_speed = lerpf(observer_speed, moved / delta, minf(delta * 8.0, 1.0))
 	_last_observer = observer
 	_level_wait -= delta
@@ -1104,6 +1109,9 @@ func _think(animal: Animal, family: Family, night: bool) -> void:
 			return
 	if animal.state == Species.BITE and animal.time_left > 0.0:
 		return
+	# 0.0.9.59 : un feu de camp s'allume près de lui : il s'en écarte, même endormi.
+	if info.has("fears_fire") and not fires.is_empty() and not animal.airborne and not animal.leaping and _leave_fire(animal, info):
+		return
 	# Le joueur trop près (moins près s'il est accroupi ; un dormeur se laisse approcher un peu plus) : fuir.
 	# 0.0.9.3 : sauf s'il accepte le joueur (caractère) : il reste, le regarde, et vient tout près s'il tient ce qu'il aime.
 	animal.accepted = false
@@ -1392,6 +1400,9 @@ func _path_ok(from: Vector3, to: Vector2, info: Dictionary) -> bool:
 	var length := start.distance_to(to)
 	var limit: float = terrain.half_zones * ZONE - 8.0
 	if absf(to.x) > limit or absf(to.y) > limit:
+		return false
+	# 0.0.9.59 : jamais vers un feu de camp allumé, ni droit sur une torche posée.
+	if info.has("fears_fire") and (_flame_on_way(from, to, fires, FIRE_FEAR) != Vector2.INF or _flame_on_way(from, to, torches, TORCH_GAP) != Vector2.INF):
 		return false
 	var steps := maxi(ceili(length / PATH_STEP), 1)
 	var spacing := length / steps
@@ -1754,6 +1765,133 @@ func _trunk_between(animal: Animal, to: Vector2) -> bool:
 			return true
 	return false
 
+# --- 0.0.9.59 (demandes de l'utilisateur) : le feu et les rats démons ---
+# Un feu de camp allumé les tient à FIRE_FEAR m : le joueur près du feu, ils attendent autour (assez loin de lui pour ne pas
+# être frappés sans risque) et reviennent dès qu'il en sort ou que le feu s'éteint ; le feu entre eux et lui : ils en font le
+# tour. Une torche (tenue ou posée) ne les éloigne pas ; posée, ils la contournent au lieu de foncer dessus.
+# Feux de camp et torches allumés posés (world_survival.gd, chaque seconde).
+var fires: Array = []
+var torches: Array = []
+const FIRE_FEAR := 4.0
+const FIRE_WAIT := 0.5
+const FIRE_SPACE := 3.2
+const TORCH_GAP := 0.8
+# Plus haut ou plus bas que cela, un feu ne compte pas (une grotte) ; assez pour une pente raide.
+const FLAME_HEIGHT := 5.0
+
+# La première flamme de « spots » dont ce trajet s'approche à moins de « gap » m (s'en éloigner est permis) ; INF : aucune.
+func _flame_on_way(from: Vector3, to: Vector2, spots: Array, gap: float) -> Vector2:
+	var start := Vector2(from.x, from.z)
+	var found := Vector2.INF
+	var nearest := INF
+	for spot: Vector3 in spots:
+		if absf(spot.y - from.y) > FLAME_HEIGHT:
+			continue
+		var at := Vector2(spot.x, spot.z)
+		var begin := start.distance_to(at)
+		var least := at.distance_to(Geometry2D.get_closest_point_to_segment(at, start, to))
+		if least < gap and least < begin - 0.05 and begin < nearest:
+			nearest = begin
+			found = at
+	return found
+
+# Le feu dont ce point est trop près ; INF : aucun.
+func _fire_over(at: Vector2, height: float) -> Vector2:
+	for spot: Vector3 in fires:
+		if absf(spot.y - height) <= FLAME_HEIGHT and at.distance_to(Vector2(spot.x, spot.z)) < FIRE_FEAR:
+			return Vector2(spot.x, spot.z)
+	return Vector2.INF
+
+# Fâché : vrai si un feu ou une torche change ce qu'il fait (il attend, ou fait le tour).
+func _minds_flames(animal: Animal, info: Dictionary, here: Vector2, away: Vector2, distance: float, reach: float) -> bool:
+	var from := Vector2(animal.position.x, animal.position.z)
+	var fire := _fire_over(here, observer.y)
+	if fire != Vector2.INF:
+		_wait_by_fire(animal, info, here, fire)
+		return true
+	var gap := FIRE_FEAR
+	fire = _flame_on_way(animal.position, here, fires, gap)
+	if fire == Vector2.INF:
+		if distance <= reach + 0.15:
+			return false
+		gap = TORCH_GAP
+		fire = _flame_on_way(animal.position, here + away / maxf(distance, 0.01) * reach, torches, gap)
+		# Le joueur contre la torche : elle ne le protège pas.
+		if fire == Vector2.INF or here.distance_to(fire) < gap + reach:
+			return false
+	var out := from - fire
+	out = out.normalized() if out.length() > 0.05 else -toward_player(from, here)
+	var turn := out.angle_to(here - fire)
+	# Presque en face : toujours du même côté.
+	if absf(turn) > 2.4:
+		if animal.around == 0.0:
+			animal.around = 1.0 if animal.rank % 2 == 0 else -1.0
+		turn = absf(turn) * animal.around
+	_biters.erase(animal)
+	_go(animal, fire + out.rotated(clampf(turn, -0.7, 0.7)) * (gap * 1.08 + 0.15), Species.BOUND, float(info.run) * 1.1, Species.WATCH, 0.0)
+	return true
+
+func toward_player(from: Vector2, here: Vector2) -> Vector2:
+	return (here - from).normalized() if from.distance_to(here) > 0.05 else Vector2.RIGHT
+
+# Le joueur est près du feu : attendre au bord de la lumière, face à lui, en faisant parfois quelques pas.
+func _wait_by_fire(animal: Animal, info: Dictionary, here: Vector2, fire: Vector2) -> void:
+	_biters.erase(animal)
+	var from := Vector2(animal.position.x, animal.position.z)
+	var out := from - fire
+	var gap := FIRE_FEAR + FIRE_WAIT + float(animal.rank % 3) * 0.4
+	var calm := out.length() >= FIRE_FEAR and out.length() <= gap + 1.5 and from.distance_to(here) >= FIRE_SPACE
+	if animal.time_left > 0.0:
+		if calm and animal.state in [Species.WALK, Species.WATCH]:
+			return
+		if animal.state == Species.BOUND and animal.target.distance_to(fire) >= FIRE_FEAR and animal.target.distance_to(here) >= FIRE_SPACE:
+			return
+	if calm and rng.randf() < 0.5:
+		_wait_facing(animal, here, rng.randf_range(1.0, 2.5))
+		return
+	out = out.normalized() if out.length() > 0.05 else -toward_player(from, here)
+	var side := 0.4 if rng.randf() < 0.5 else -0.4
+	for turn: float in ([side, -side] if calm else [0.0, 0.5, -0.5, 1.0, -1.0]):
+		var to := fire + out.rotated(turn) * gap
+		if to.distance_to(here) < FIRE_SPACE:
+			to = here + toward_player(here, to) * (FIRE_SPACE + 0.3)
+		if _path_ok(animal.position, to, info):
+			_go(animal, to, Species.WALK if calm else Species.BOUND, float(info.walk) if calm else float(info.run) * 1.1, Species.WATCH, rng.randf_range(1.0, 2.5))
+			return
+	_wait_facing(animal, here, 0.6)
+
+func _wait_facing(animal: Animal, here: Vector2, seconds: float) -> void:
+	_idle(animal, Species.WATCH, seconds)
+	animal.heading = atan2(here.x - animal.position.x, here.y - animal.position.z)
+
+# Pas fâché, mais un feu brûle trop près : il s'en éloigne tout droit (ou de côté). Faux : pas de feu, ou pas de place.
+func _leave_fire(animal: Animal, info: Dictionary) -> bool:
+	var from := Vector2(animal.position.x, animal.position.z)
+	var fire := _fire_over(from, animal.position.y)
+	if fire == Vector2.INF:
+		return false
+	if animal.state == Species.BOUND and animal.time_left > 0.0 and animal.target.distance_to(fire) >= FIRE_FEAR:
+		return true
+	var out := (from - fire).normalized() if from.distance_to(fire) > 0.05 else Vector2.from_angle(rng.randf() * TAU)
+	for turn: float in [0.0, 0.5, -0.5, 1.0, -1.0]:
+		var to := fire + out.rotated(turn) * (FIRE_FEAR + 1.0)
+		if _path_ok(animal.position, to, info):
+			_go(animal, to, Species.BOUND, float(info.run) * 1.1, Species.WATCH, rng.randf_range(1.0, 3.0))
+			return true
+	return false
+
+# 0.0.9.59 : là où sera le joueur quand la sphère l'atteindra, s'il continue tout droit (LEAD_MOST m d'avance au plus) : un
+# changement de direction suffit à l'éviter.
+const LEAD_MOST := 5.0
+
+func _lead(from: Vector2, here: Vector2, speed: float) -> Vector2:
+	if observer_motion.length() < 0.5:
+		return here
+	var aim := here
+	for turn in range(2):
+		aim = here + (observer_motion * from.distance_to(aim) / speed).limit_length(LEAD_MOST)
+	return aim
+
 # Riposte d'un animal fâché. Vrai : il s'en occupe (rien d'autre à décider maintenant).
 func _attack(animal: Animal, family: Family, away: Vector2, distance: float) -> bool:
 	var info := family.info
@@ -1780,6 +1918,13 @@ func _attack(animal: Animal, family: Family, away: Vector2, distance: float) -> 
 		if not animal.backing and _back_up(animal, info, -toward, distance):
 			return true
 		animal.backing = false
+		# 0.0.9.59 : elle vise là où il va (s'il a la place d'y aller).
+		if info.has("leads"):
+			var from := Vector2(animal.position.x, animal.position.z)
+			var aim := _lead(from, here, float(info.charge))
+			if aim.distance_to(from) > 0.5 and _path_ok(animal.position, aim, info):
+				here = aim
+				toward = (aim - from).normalized()
 		# Elle le dépasse de « past » mètres, moins si le terrain ne s'y prête pas (eau, trou, rocher, pente).
 		var past := float(info.get("past", CHARGE_PAST))
 		while past > CHARGE_PAST and not _path_ok(animal.position, here + toward * past, info):
@@ -1804,6 +1949,9 @@ func _attack(animal: Animal, family: Family, away: Vector2, distance: float) -> 
 		animal.heading = atan2(toward.x, toward.y)
 		return true
 	var reach := float(info.get("reach", 0.8))
+	# 0.0.9.59 : un feu de camp le tient à distance, une torche posée se contourne.
+	if info.has("fears_fire") and not (fires.is_empty() and torches.is_empty()) and _minds_flames(animal, info, here, away, distance, reach):
+		return true
 	# 0.0.9.6 (#326) : max_biters mordent déjà : il tourne autour du joueur, à un pas, et prendra la première place
 	# libre (celui qu'on bat, ou qui s'éloigne, la laisse).
 	if not _biters.has(animal) and _biters.size() >= max_biters and distance < reach + 3.0:

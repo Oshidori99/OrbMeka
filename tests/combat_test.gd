@@ -119,14 +119,14 @@ func _run() -> void:
 	run(0.5)
 	check(sphere_family.level == Animals.NEAR and sphere_family.born, "the sphere family is simulated near the player")
 	var sphere = sphere_family.members[0]
-	check(is_equal_approx(sphere.health, 20.0), "a sphere has 20 health")
+	check(is_equal_approx(sphere.health, 40.0), "a sphere has 40 health")
 	manager.view.update(0.5)
 	var drawn := false
 	for entry: Array in manager.view.sphere_drawn:
 		drawn = drawn or entry[0] == sphere
 	check(drawn and sphere.slot < 0, "spheres are drawn in series (no skeleton)")
 	var from: Vector3 = w.player.global_position
-	check(w.hit_animal(sphere, sphere_family, 5, from) == "touche" and is_equal_approx(sphere.health, 15.0) and sphere.angry > 0.0, "a punch: 5 damage, the sphere gets angry")
+	check(w.hit_animal(sphere, sphere_family, 5, from) == "touche" and is_equal_approx(sphere.health, 35.0) and sphere.angry > 0.0, "a punch: 5 damage, the sphere gets angry")
 	# Créatif : fâchée, elle ne riposte pas.
 	w.set_game_mode(Inventory.CREATIVE)
 	var hits := [0]
@@ -197,13 +197,13 @@ func _run() -> void:
 	check(is_equal_approx(sphere.health, 10.0), "no healing right after a hit")
 	manager.clock += Animals.REGEN_AFTER + 1.0
 	manager._heal(sphere, sphere_family, 40.0)
-	check(sphere.health > 10.0 and sphere.health <= 20.0, "health comes back slowly")
+	check(sphere.health > 10.0 and sphere.health <= 40.0, "health comes back slowly")
 	# Sauvegarde : format 3 (vies, battus).
 	sphere_family.beaten = 2
 	sphere_family.return_day = 7
 	sphere_family.saved = manager._encode(sphere_family)
 	var decoded: Variant = manager._decode(sphere_family)
-	check(decoded is Array and absf(float(decoded[0].health) - sphere.health / 20.0) < 0.01 and sphere_family.beaten == 2 and sphere_family.return_day == 7, "saved: health and beaten animals (format 3)")
+	check(decoded is Array and absf(float(decoded[0].health) - sphere.health / 40.0) < 0.01 and sphere_family.beaten == 2 and sphere_family.return_day == 7, "saved: health and beaten animals (format 3)")
 	sphere_family.beaten = 0
 	sphere_family.return_day = -1
 	sphere_family.saved = PackedByteArray()

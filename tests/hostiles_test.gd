@@ -392,6 +392,10 @@ func _run() -> void:
 	check("cuire" in w.FIRE_HOLD_USES and not "manger" in w.FIRE_HOLD_USES, "holding right click on a lit fire cooks, never eats (#350)")
 
 	# 0.0.9.58 (test du jeu : un rat poussait sans fin contre le tronc qui le séparait du joueur) : il en fait le tour.
+	# 0.0.9.59 : sans le feu allumé plus haut (il les tient à distance : feu_rats_test.gd).
+	w.ground.remove(fire_index)
+	w._burn_wait = 0.0
+	w._update_fire(0.01)
 	jump_to(rat_family.home)
 	from = w.player.global_position
 	for radius: float in [0.25, 0.5, 0.9]:
