@@ -186,7 +186,7 @@ L'utilisateur peut lancer Claude Code dans le cloud depuis son téléphone, sur 
   images gelées et les shaders préparés, « gel_N ») et tableau docs/idees/optimisation.md (idées restantes et non
   retenues comprises ; S9 en 0.1.5 ; pistes pas commencées : partie 8.5).
 - **0.0.9 — Animaux** : finie (0.0.9.57), puis 0.0.9.58 (corrections du grand test), 0.0.9.59 (feu et sphères), 0.0.9.60 (feu et torche
-  bien tenus, #412). Détail de chaque version : docs/HISTORIQUE.txt. Pistes d'optimisation : docs/idees/optimisation.md, parties 7 et 8.5.
+  bien tenus, #412), 0.0.9.61 (F2 change de vue, #416 ; torches qui brûlent). Détail de chaque version : docs/HISTORIQUE.txt. Pistes d'optimisation : docs/idees/optimisation.md, parties 7 et 8.5.
 - **Rangé dans les séries** (relecture de toutes les issues avec l'utilisateur, 23.12 ; il ne veut **ni fermer ni fusionner** #42, #139, #157,
   #94, #165, #176) :
   - 0.1.1 : #415 (option : le jeu continue pendant la pause) ; #369 : le pinceau passe à Alt + B, B seul est gardé pour #385 (tête à l'envers).
@@ -195,7 +195,7 @@ L'utilisateur peut lancer Claude Code dans le cloud depuis son téléphone, sur 
   - 0.1.4 : #368 (vraie couronne en or : **rappeler à l'utilisateur de régler Opus max** ; mère de Nekoshi « Mère Neko-chan », déesse, qui se
     passe la couronne avec lui) avec #374 (arrivée de Nekoshi), #366 (barre « Amour » et petits), #399 (fibres), #240 (faim), #312 (torche plus
     solide), #187 (herbes et fleurs), #414 (petites suites des animaux).
-  - 0.1.5 : #336 (détecteur gratuit les premiers jours). 0.1.7 : #359 (terrain), #195 (cascades).
+  - 0.1.5 : #336 (détecteur gratuit les premiers jours). 0.1.7 : #359 (terrain). 0.1.8 : #195 (cascades, avec l'eau réaliste #124).
   - Après les trois séries de gameplay, vers la 0.2 : #334 (célestes enfermés).
   - Toujours garder ouvertes, comme rappel : #43 (optimisation) et #44 (sécurité). La 0.1 est un repère, pas une série.
 - **0.1.1 — Paramètres 3** : plan validé dans docs/idees/0.1.1-aide-et-info.md, issues #285 à #289 ; ne pas coder avant « vas-y ».

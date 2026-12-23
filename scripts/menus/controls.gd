@@ -8,7 +8,7 @@ extends RefCounted
 # la même = deux fois de suite, une autre = en même temps), convertie par normalize(), comme les
 # anciens controles.json (0.0.3.12 à 0.0.4.19).
 # Touches gardées pour le jeu, jamais attribuables : Échap (pause, « aucune » pendant
-# le choix d'une touche). Depuis 0.0.5.10, F1, F3, F4 sont des actions modifiables (Raccourcis).
+# le choix d'une touche). Depuis 0.0.5.10, F1, F3, F2 sont des actions modifiables (Raccourcis).
 
 const ACTIONS := {
 	"move_forward": {"label": "Avancer", "default": {"key": KEY_W}, "fixed": []},
@@ -101,7 +101,7 @@ const ACTIONS := {
 	# 0.0.5.10 : F1 à F4 modifiables aussi (seul Échap reste réservé).
 	"worlds_menu": {"label": "Retour aux mondes", "default": {"key": KEY_F1}, "fixed": []},
 	"world_info_page": {"label": "Informations du monde", "default": {"key": KEY_F3}, "fixed": []},
-	"change_view": {"label": "Changer de vue", "default": {"key": KEY_F4}, "fixed": []},
+	"change_view": {"label": "Changer de vue", "default": {"key": KEY_F2}, "fixed": []},
 	# 0.0.8.1 (#188) : en Créatif, revenir au point de départ (en Survie : l'orbe de retour, #231).
 	"go_home": {"label": "Revenir au point de départ (Créatif)", "default": {"key": KEY_H}, "by_letter": true, "fixed": []},
 }
@@ -154,7 +154,7 @@ static func default_for(action: String) -> Dictionary:
 const RUN_KEY_ACTIONS := ["sprint", "run_up", "run_down", "run_reset"]
 # 0.0.9.7 : controles.json porte sa version : les anciens défauts (FORMER_DEFAULTS) ne sont convertis qu'une fois.
 const FILE_VERSION_KEY := "version"
-const FILE_VERSION := 2
+const FILE_VERSION := 3
 # 0.0.9.7 (demande de l'utilisateur) : actions qui peuvent avoir la même touche (choisir l'une ne la retire pas à l'autre).
 const SHARED_KEYS := [["sprint", "pick_up"]]
 
@@ -554,6 +554,8 @@ const FORMER_DEFAULTS := {"speed_up": {"key": KEY_UP}, "speed_down": {"key": KEY
 	# 0.0.9.1 (#332) : Courir sur R, et ↑ ↓ ⌫ + R, deviennent Ctrl (Maj sur le Web) si le joueur ne les avait pas changés.
 	"sprint": {"key": KEY_R}, "run_up": {"key": KEY_UP, "second": {"key": KEY_R}}, "run_down": {"key": KEY_DOWN, "second": {"key": KEY_R}},
 	"run_reset": {"key": KEY_BACKSPACE, "second": {"key": KEY_R}}}
+# 0.0.9.61 (#416, demande de l'utilisateur) : Changer de vue passe de F4 à F2, une seule fois (fichier d'avant la version 3).
+const FORMER_DEFAULTS_3 := {"change_view": {"key": KEY_F4}}
 
 # 0.0.4.8 : parties du menu Contrôles, dans l'ordre d'affichage ; chaque action dans une seule.
 # 0.0.4.20 : les remises par défaut (⌫) dans leur propre partie.

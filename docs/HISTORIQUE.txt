@@ -3,6 +3,8 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Animaux » (0.0.9) ===
 
+0.0.9.61 — F2 et torches qui brûlent : F2 change de vue (avant : F4 ; une touche déjà choisie par le joueur reste la sienne) ; toucher la flamme d'une torche allumée, plantée ou au sol, brûle un peu (Survie) ; les mondes ne changent pas
+
 0.0.9.60 — Feu et torche bien tenus : le feu de camp est posé sur les deux mains (avant : on le voyait dessous), à la bonne taille en vue F4 ; la torche est tenue debout, on voit sa flamme ; feu et torches éteints sont noircis, en main et au sol ; difficulté Céleste : plus aucun dégât (Paix : toujours la moitié) ; textes corrigés ; les mondes ne changent pas
 
 0.0.9.59 — Feu et sphères : un feu de camp allumé éloigne les rats démons (4 m), ils attendent autour ; une torche ne les éloigne pas, mais ils la contournent quand elle est posée ; debout dans un feu allumé, on se brûle (Survie) ; sphères plus difficiles : 4 coups de gourdin au lieu de 2, plus rapides, elles visent là où on va ; les mondes ne changent pas

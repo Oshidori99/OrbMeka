@@ -1,8 +1,17 @@
-# OrbMeka™ — prototype 0.0.9.60
+# OrbMeka™ — prototype 0.0.9.61
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
 
 D'abord la série en cours, version par version ; puis le guide (« Lancer et choisir un monde »). Séries d'avant : [0.0.8](anciennes-versions/0.0.8.md) · [0.0.7](anciennes-versions/0.0.7.md) · [0.0.6](anciennes-versions/0.0.6.md) · [0.0.5](anciennes-versions/0.0.5.md) · [0.0.4](anciennes-versions/0.0.4.md) · [0.0.3](anciennes-versions/0.0.3.md) · [0.0.2](anciennes-versions/0.0.2.md). En deux lignes par version : [HISTORIQUE.txt](HISTORIQUE.txt).
+
+## 0.0.9.61 — F2 et torches qui brûlent
+Demandes de l'utilisateur (23.12).
+- **F2 change de vue** (#416) : première personne, de dos, de face (avant : F4). L'ancien F4 enregistré passe à F2 une seule fois ; une autre
+  touche choisie par le joueur reste, et rien ne bouge si F2 sert déjà à autre chose.
+- **Torche allumée**, plantée ou au sol : toucher sa flamme brûle (Survie) : 1 point par seconde (feu de camp : 3), selon la difficulté, avec
+  un petit recul. Éteinte ou tenue en main : rien ; en Créatif et en Céleste : rien.
+- **Tests** réussis : vues, touches, menus, carnet, feu, rats et feu, mains ; les deux tests juridiques.
+- **À tester** : F2 trois fois de suite ; planter une torche allumée en Survie et marcher dessus.
 
 ## 0.0.9.60 — Feu et torche bien tenus
 Signalé par l'utilisateur (23.12) : on voyait le feu sous la main (#412). Et ses choix après la relecture de toutes les issues.
@@ -1113,7 +1122,7 @@ Toutes se changent dans Paramètres → Contrôles ; l'aide complète est dans l
   B + molette : taille du geste ; R : ramasser (maintenu : récolter) ; R + I : prendre une poignée de terre, de sable… ; J : jeter.
 - **Ouvrir** : O + I : inventaire ; O + F : fabrication ; O + D : détecteur ; O + A : fiche de l'animal visé ; O + C : carnet ;
   O + M : carte ; M + R : point de repère ; O + V : sac posé au sol.
-- **Autres** : molette ou 1 à 0 : barre d'objets ; F1 : mondes ; F3 : informations du monde ; F4 : changer de vue ;
+- **Autres** : molette ou 1 à 0 : barre d'objets ; F1 : mondes ; F2 : changer de vue ; F3 : informations du monde ;
   H : retour au départ (Créatif ; en Survie : l'orbe de retour).
 
 ## Organisation

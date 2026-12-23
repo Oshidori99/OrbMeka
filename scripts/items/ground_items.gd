@@ -1096,11 +1096,19 @@ var lit_spots: Array = []
 # 0.0.9.59 : la place de tous les feux de camp allumés, et de toutes les torches allumées posées (remis à jour par burn_all).
 var campfires: Array = []
 var placed_torches: Array = []
+# 0.0.9.61 : la flamme de chacune (le bout du bâton) : elle brûle le joueur qui la touche.
+var torch_flames: Array = []
+
+# Le bout d'une torche posée (couchée ou plantée).
+func torch_tip(entry: Dictionary) -> Vector3:
+	var place := place_of(entry, _basis(entry.item))
+	return place.origin + place.basis.y * 0.5
 
 func burn_all(minutes: float) -> bool:
 	var changed_state := false
 	campfires.clear()
 	placed_torches.clear()
+	torch_flames.clear()
 	for index in range(entries.size()):
 		var item: Dictionary = entries[index].item
 		if not Fire.is_lit(item):
@@ -1112,6 +1120,8 @@ func burn_all(minutes: float) -> bool:
 			burnt_out.append(entries[index].position)
 		else:
 			(campfires if Fire.is_fire(burnt) else placed_torches).append(entries[index].position)
+			if Fire.is_torch(burnt):
+				torch_flames.append(torch_tip(entries[index]))
 		if Fire.is_lit(burnt) != true or burnt.get("objet") != item.get("objet"):
 			changed_state = true
 	if changed_state:
@@ -1160,8 +1170,7 @@ func _update_glows(among: Array = entries) -> void:
 			flame.visible = false
 		else:
 			# Torche posée : la flamme et la lumière au bout du bâton.
-			var place := place_of(entry, _basis(entry.item))
-			var tip: Vector3 = place.origin + place.basis.y * 0.5
+			var tip := torch_tip(entry)
 			light.position = tip + Vector3.UP * 0.15
 			flame.position = tip
 			flame.visible = true

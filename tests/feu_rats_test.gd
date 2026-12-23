@@ -169,6 +169,34 @@ func _run() -> void:
 	w._update_fire(0.01)
 	check(life.call(2.5) == 0, "nothing in a fire that is out")
 	check(not WorldScript.death_message("feu").is_empty(), "a message for this death")
+	# 0.0.9.61 : la flamme d'une torche allumée, plantée ou couchée, brûle un peu ; éteinte, ou un pas à côté : rien.
+	for planted in [1, 0]:
+		for index in range(w.ground.entries.size() - 1, -1, -1):
+			w.ground.remove(index)
+		drop("torche", spot)
+		if planted == 1:
+			w.ground.entries[0].item.plantee = 1
+			w.ground.entries[0].position.y = w.terrain.height_at(spot.x, spot.y) + w.ground.lift(w.ground.entries[0].item)
+		w._burn_wait = 0.0
+		w._update_fire(0.01)
+		var tip: Vector3 = w.ground.torch_flames[0]
+		var at := Vector2(tip.x, tip.z)
+		var where := "planted" if planted == 1 else "lying"
+		var touch := func(place: Vector2) -> int:
+			stand(place)
+			w.health.reset()
+			w.fire_burn_wait = 0.0
+			for index in range(roundi(2.5 / DT)):
+				w.player.global_position = Vector3(place.x, w.player.global_position.y, place.y)
+				w._step_campfire(DT)
+			return 100 - w.health.value
+		var hurt_by: int = touch.call(at)
+		check(hurt_by == 3, "touching the flame of a %s lit torch: %d life lost in 2.5 s, less than a fire" % [where, hurt_by])
+		check(touch.call(at + Vector2(0.7, 0.0)) == 0, "one step away from a %s torch: nothing" % where)
+		w.ground.entries[0].item.allume = 0
+		w._burn_wait = 0.0
+		w._update_fire(0.01)
+		check(touch.call(at) == 0, "a %s torch that is out: nothing" % where)
 
 	# --- Les sphères. ---
 	var info: Dictionary = Species.SPECIES.sphere

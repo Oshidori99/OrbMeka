@@ -45,7 +45,7 @@ func _run() -> void:
 	var thick := log.merged({"epaisseur": 6.0, "fin": 5.5}, true)
 	check(not Rules.fits_more("hampe", thick) and Rules.wood_refusal("hampe", thick).contains("trop épaisse"), "too thick: says so")
 	var texts := "\n".join(Carnet.NODES.map(func(entry): return entry.details))
-	check(not texts.contains("pas encore de dégâts") and texts.contains("ORBE DE RETOUR") and texts.contains("O + M") and texts.contains("F4") and not texts.contains("génération"), "the notebook: true damage, the orb, the map, the view")
+	check(not texts.contains("pas encore de dégâts") and texts.contains("ORBE DE RETOUR") and texts.contains("O + M") and texts.contains("F2") and not texts.contains("génération"), "the notebook: true damage, the orb, the map, the view")
 	check(int(News.GENERATIONS[0][0]) == Generation.VERSION and range(News.GENERATIONS.size() - 1).all(func(at): return int(News.GENERATIONS[at][0]) == int(News.GENERATIONS[at + 1][0]) + 1), "every world generation is listed in the news")
 	check(lines_of({"objet": "epieu"}).contains("Dégâts : 10") and lines_of({"objet": "epieu", "durci": 1}).contains("Dégâts : 15"), "a weapon says its damage")
 	check(lines_of({"objet": "pomme", "taille": 2, "couleur": 1}).contains("+15 de vie") and lines_of({"objet": "noisette"}).contains("−2 de vie"), "food says the life it gives")

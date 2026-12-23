@@ -1,5 +1,5 @@
 extends RefCounted
-# 0.0.8.21 (#207, demandes de l'utilisateur) : modèle 3D du sac en filet (posé au sol, porté à l'épaule en vue F4), fait
+# 0.0.8.21 (#207, demandes de l'utilisateur) : modèle 3D du sac en filet (posé au sol, porté à l'épaule en vue F2), fait
 # dans Blender par script (sources_blender/sac/generer_sac.py) : mailles nouées en cordelette, bretelle. À sa vraie taille
 # (environ 35 cm de haut une fois plein, à plat au sol : base à y = 0). Le modèle porté (WORN) pend, bretelle en haut.
 # Sans le fichier (tests sans fenêtre), une forme simple de remplacement.

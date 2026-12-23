@@ -413,6 +413,12 @@ func _read_controls() -> void:
 				controls[action] = Controls.default_for(action)
 		else:
 			load_notice = "Certains contrôles invalides ont repris leur touche par défaut."
+	# 0.0.9.61 (#416) : l'ancien défaut F4 devient F2, sauf si le joueur a déjà donné F2 à une autre action.
+	if int(data.get(Controls.FILE_VERSION_KEY, 0)) < 3:
+		for action: String in Controls.FORMER_DEFAULTS_3:
+			var wanted: Dictionary = Controls.default_for(action)
+			if controls.get(action) == Controls.normalize(Controls.FORMER_DEFAULTS_3[action]) and not JSON.stringify(controls.values()).contains(str(wanted.options[0].steps[0][0].key)):
+				controls[action] = wanted
 	# 0.0.9.7 : Ramasser sans aucune touche (R retiré en le donnant à Courir, avant 0.0.9.7) : R revient.
 	if Controls.options(controls.get("pick_up", {"options": []})).is_empty():
 		controls["pick_up"] = Controls.default_for("pick_up")

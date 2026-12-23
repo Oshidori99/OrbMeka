@@ -620,7 +620,7 @@ La graine et le terrain initial sont conservés." % Catalog.MAX_NAME_LENGTH])
 	shortcut_hints.name = "ShortcutHints"
 	shortcut_hints.text = "F1 : Retour aux mondes
 F3 : Informations du monde
-F4 : Changer de vue"
+F2 : Changer de vue"
 	layer.add_child(shortcut_hints)
 	shortcut_hints.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	shortcut_hints.offset_left = -280
@@ -1227,7 +1227,7 @@ func open_world(id: String, prepared: RefCounted = null, behind_loading := false
 	active_world.behind_loading = behind_loading
 	add_child(active_world)
 	if not behind_loading:
-		pass # 0.0.8.35 : rappels F1 / F3 / F4 plus affichés en jeu (Paramètres > Contrôles)
+		pass # 0.0.8.35 : rappels F1 / F3 / F2 plus affichés en jeu (Paramètres > Contrôles)
 	# 0.0.8.101 : les attributs de ce monde, dans la plage de son mode ; monde d'avant 0.0.8.101 en mode développeur :
 	# ceux d'attributs.json (enregistrés alors avec lui, une fois pour toutes).
 	settings.enter_world_attributes(item.get("attributes", {}), developer, developer and not item.has("attributes"))
@@ -1403,7 +1403,7 @@ func reveal_world() -> void:
 	menu_root.hide()
 	page = "playing"
 	_update_backdrop()
-	pass # 0.0.8.35 : rappels F1 / F3 / F4 plus affichés en jeu (Paramètres > Contrôles)
+	pass # 0.0.8.35 : rappels F1 / F3 / F2 plus affichés en jeu (Paramètres > Contrôles)
 	active_world.player.resume_controls()
 
 # Tout de suite (tests).
@@ -1624,7 +1624,7 @@ func resume_game() -> void:
 	menu_root.hide()
 	page = "playing"
 	get_tree().paused = false
-	pass # 0.0.8.35 : rappels F1 / F3 / F4 plus affichés en jeu (Paramètres > Contrôles)
+	pass # 0.0.8.35 : rappels F1 / F3 / F2 plus affichés en jeu (Paramètres > Contrôles)
 	active_world.player.resume_controls()
 
 var notebook_button: Button

@@ -615,6 +615,11 @@ func _step_nettles(delta: float) -> void:
 const FIRE_BURN := 3
 const FIRE_BURN_TICK := 1.0
 const FIRE_BURN_RADIUS := 0.55
+# 0.0.9.61 (signalé par l'utilisateur) : la flamme d'une torche allumée posée brûle aussi, moins fort et seulement tout près
+# (une torche éteinte ou tenue en main : rien).
+const TORCH_BURN := 1
+const TORCH_BURN_RADIUS := 0.35
+const TORCH_BURN_HEIGHT := 1.2
 var fire_burn_wait := 0.0
 
 func _step_campfire(delta: float) -> void:
@@ -626,14 +631,22 @@ func _step_campfire(delta: float) -> void:
 		var away := Vector3(feet.x - spot.x, 0.0, feet.z - spot.z)
 		if away.length() > FIRE_BURN_RADIUS or feet.y < spot.y - 0.4 or feet.y > spot.y + 0.9:
 			continue
-		fire_burn_wait = FIRE_BURN_TICK
-		if away.length() < 0.05:
-			away = player.global_transform.basis.z
-		if hurt(FIRE_BURN, "feu", away.normalized() * NETTLE_KNOCK) > 0:
-			play_sound("feu_nourrir", spot + Vector3.UP * 0.3, -4.0)
-			if notice_time <= 0.0:
-				_notify("Le feu brûle !")
+		_burn_player(FIRE_BURN, away, spot + Vector3.UP * 0.3, "Le feu brûle !")
 		return
+	for tip: Vector3 in ground.torch_flames:
+		var away := Vector3(feet.x - tip.x, 0.0, feet.z - tip.z)
+		if away.length() <= TORCH_BURN_RADIUS and tip.y > feet.y - 0.3 and tip.y < feet.y + TORCH_BURN_HEIGHT:
+			_burn_player(TORCH_BURN, away, tip, "La torche brûle !")
+			return
+
+func _burn_player(points: int, away: Vector3, flame: Vector3, message: String) -> void:
+	fire_burn_wait = FIRE_BURN_TICK
+	if away.length() < 0.05:
+		away = player.global_transform.basis.z
+	if hurt(points, "feu", away.normalized() * NETTLE_KNOCK) > 0:
+		play_sound("feu_nourrir", flame, -4.0)
+		if notice_time <= 0.0:
+			_notify(message)
 
 # 0.0.8.11 (rapport Web) : plantes de la graine d'une colonne, gardées (avant : refaites pour 9 colonnes toutes les 0,5 s
 # dans les orties, et à chaque image en visant une plante). En lecture seule ; au plus PLANT_CACHE_MAX colonnes gardées.
