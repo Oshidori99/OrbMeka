@@ -184,16 +184,17 @@ L'utilisateur peut lancer Claude Code dans le cloud depuis son téléphone, sur 
 - **Optimisation** : chantiers finis (0.0.8.90 à 0.0.8.99, puis 0.0.9.20 et 0.0.9.21 avec les animaux). Outil
   `.\tools\mesurer.ps1` (`-Carte 1` = Radeon 610M, le « PC bon marché » ; résultats dans docs/mesures/ ; il note les
   images gelées et les shaders préparés, « gel_N ») et tableau docs/idees/optimisation.md (idées restantes et non
-  retenues comprises ; S9 en 0.1.5).
-- **0.0.9 — Animaux** : 0.0.9.48 (23.12 : mesures et tous les tests, rien ne change dans le jeu ; pistes d'optimisation : docs/idees/optimisation.md, partie 7 : le sol d'abord, puis les animaux ; 0.0.9.47, 22.12 : rats frappés même loin de chez eux, mode « Frapper » en B + T, #398 ; 0.0.9.46 : rats démons plus faciles, le coup touche l'animal visé au clic, #397 ; 0.0.9.45 : écureuil et pic dans leur nid la nuit, #395 ; 0.0.9.44 : anciens mondes rangés aussi selon leurs animaux, #396 ; 0.0.9.43 : scripts, sons et guide rangés, #392 finie ; 0.0.9.42 : world.gd découpé en huit fichiers, #392 première moitié ; 0.0.9.41 : taches noires dans les arbres au loin, #393 ; 0.0.9.40 : boussoles des animaux, #391 ; 0.0.9.39 : œuf de Nekoshi : arrivée à 12 m, Ronronnelle vue à 7 m, #394 ; 0.0.9.38 : Créatif, clic droit = un seul objet, aussi pour les sortes du « + » ; 0.0.9.37 : écureuils au trou, #371 ; 0.0.9.36 : vrais gestes avec les animaux, #364 ; 0.0.9.35 : Nekoshi tout refait, #388 ; 0.0.9.34 : balle de fibres, #380 ; cadeau de Nekoshi toutes les 12 h réelles ; 0.0.9.33 : sphères, 6 points par choc mais plus rares ; 0.0.9.32 : sphères de 1,5 m, #383 ; 0.0.9.31 : ↑ ↓ font bouger les barres d'Attributs, #384 ; 0.0.9.30 : gros bois à mains nues
-  #390). **Restent** (plan validé le 21.12, Opus ; effort élevé fini) :
-  **effort extra**, dans l'ordre (22.12) : #392 finie (0.0.9.42 et 0.0.9.43). **Ensuite** (choix de l'utilisateur, 23.12) : #399 (nombre de fibres selon l'outil), puis des versions d'optimisation
-  (il choisira l'effort ; ne rien optimiser avant).
-  **Rangé dans les séries** (23.12) : 0.1.4 (prochaine gameplay) : #368 (vraie couronne en or :
+  retenues comprises ; S9 en 0.1.5 ; pistes pas commencées : partie 8.5).
+- **0.0.9 — Animaux** : **tout est publié** (0.0.9.57, 23.12 ; aucune issue ouverte). 0.0.9.49 à 0.0.9.54 : optimisation sans rien changer à l'écran,
+  #400 à #405 ; 0.0.9.55 : sol plus rapide sur un petit PC, #406 ; 0.0.9.56 : accueil figé si la carte graphique est lente, #407 ;
+  0.0.9.57 : menus immédiats, #409. Avant : 0.0.9.48 (23.12 : mesures et tous les tests, rien ne change dans le jeu ; pistes d'optimisation : docs/idees/optimisation.md, partie 7 : le sol d'abord, puis les animaux ; 0.0.9.47, 22.12 : rats frappés même loin de chez eux, mode « Frapper » en B + T, #398 ; 0.0.9.46 : rats démons plus faciles, le coup touche l'animal visé au clic, #397 ; 0.0.9.45 : écureuil et pic dans leur nid la nuit, #395 ; 0.0.9.44 : anciens mondes rangés aussi selon leurs animaux, #396 ; 0.0.9.43 : scripts, sons et guide rangés, #392 finie ; 0.0.9.42 : world.gd découpé en huit fichiers, #392 première moitié ; 0.0.9.41 : taches noires dans les arbres au loin, #393 ; 0.0.9.40 : boussoles des animaux, #391 ; 0.0.9.39 : œuf de Nekoshi : arrivée à 12 m, Ronronnelle vue à 7 m, #394 ; 0.0.9.38 : Créatif, clic droit = un seul objet, aussi pour les sortes du « + » ; 0.0.9.37 : écureuils au trou, #371 ; 0.0.9.36 : vrais gestes avec les animaux, #364 ; 0.0.9.35 : Nekoshi tout refait, #388 ; 0.0.9.34 : balle de fibres, #380 ; cadeau de Nekoshi toutes les 12 h réelles ; 0.0.9.33 : sphères, 6 points par choc mais plus rares ; 0.0.9.32 : sphères de 1,5 m, #383 ; 0.0.9.31 : ↑ ↓ font bouger les barres d'Attributs, #384 ; 0.0.9.30 : gros bois à mains nues
+  #390).
+  **Rangé dans les séries** (23.12) : 0.1.4 (prochaine gameplay) : #399 (nombre de fibres selon l'outil ; choix de l'utilisateur, 23.12), #368 (vraie couronne en or :
   **rappeler à l'utilisateur de régler Opus max** ; mère de Nekoshi « Mère Neko-chan », déesse, qui se passe la couronne
   avec lui) avec #374 (arrivée de Nekoshi), et #366 (barre « Amour » et petits) ; 0.1.5 : #336 (détecteur gratuit les premiers
-  jours) ; 0.1.2 : #373 (chargement : monde figé jusqu'à la fin de la barre) ; 0.1.6 : #359 (terrain). La 0.1 est un repère, pas une
-  série. Milestone 0.1.4 à 17 issues ouvertes (12 au plus) : à couper avec l'utilisateur.
+  jours) ; 0.1.2 : #373 (chargement : monde figé jusqu'à la fin de la barre) et #408 (barre de chargement régulière) ;
+  0.1.3 : #410 (effets préparés à l'export : **seulement quand l'utilisateur n'est pas devant son PC**, l'éditeur s'ouvre en grand) ; 0.1.6 : #359 (terrain). La 0.1 est un repère, pas une
+  série. Milestones 0.1.4 (18 issues ouvertes) et 0.1.2 (13), 12 au plus : à couper avec l'utilisateur.
 - **0.1.1 — Paramètres 3** : plan validé dans docs/idees/0.1.1-aide-et-info.md, issues #285 à #289 ; ne pas coder avant « vas-y ».
 
 ## Nouvelle version
