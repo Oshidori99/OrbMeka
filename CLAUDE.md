@@ -194,7 +194,7 @@ L'utilisateur peut lancer Claude Code dans le cloud depuis son téléphone, sur 
   avec lui) avec #374 (arrivée de Nekoshi), et #366 (barre « Amour » et petits) ; 0.1.5 : #336 (détecteur gratuit les premiers
   jours) ; 0.1.2 : #373 (chargement : monde figé jusqu'à la fin de la barre) et #408 (barre de chargement régulière) ;
   0.1.3 : #410 (effets préparés à l'export : **seulement quand l'utilisateur n'est pas devant son PC**, l'éditeur s'ouvre en grand) ; 0.1.6 : #359 (terrain). La 0.1 est un repère, pas une
-  série. Milestones 0.1.4 (18 issues ouvertes) et 0.1.2 (13), 12 au plus : à couper avec l'utilisateur.
+  série. Milestone 0.1.4 à 18 issues ouvertes (12 au plus) : à couper avec l'utilisateur **avant de commencer la 0.1.1** ; la 0.1.2 (13) reste comme elle est (son choix, 23.12).
 - **0.1.1 — Paramètres 3** : plan validé dans docs/idees/0.1.1-aide-et-info.md, issues #285 à #289 ; ne pas coder avant « vas-y ».
 
 ## Nouvelle version
