@@ -1,8 +1,23 @@
-# OrbMeka™ — prototype 0.0.9.54
+# OrbMeka™ — prototype 0.0.9.55
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
 
 D'abord la série en cours, version par version ; puis le guide (« Lancer et choisir un monde »). Séries d'avant : [0.0.8](anciennes-versions/0.0.8.md) · [0.0.7](anciennes-versions/0.0.7.md) · [0.0.6](anciennes-versions/0.0.6.md) · [0.0.5](anciennes-versions/0.0.5.md) · [0.0.4](anciennes-versions/0.0.4.md) · [0.0.3](anciennes-versions/0.0.3.md) · [0.0.2](anciennes-versions/0.0.2.md). En deux lignes par version : [HISTORIQUE.txt](HISTORIQUE.txt).
+
+## 0.0.9.55 — Sol encore plus rapide sur un petit PC
+#406 (sol plus rapide : le grain lu dans une petite image). Choix de l'utilisateur (23.12) : l'aspect du sol change un peu.
+- **Petits grains et cailloux plats du gravier** : lus dans deux petites images de hasard (1 Mo en tout, faites une fois à l'accueil) au lieu
+  d'être calculés pour chaque point de l'écran. Même style, mêmes couleurs, autre dessin de chaque grain. Les grandes taches, les mondes et
+  les sauvegardes ne changent pas.
+- **Gain** (Radeon 610M, Équilibré, ancien et nouveau sol à tour de rôle dans la même partie, deux passages) : forêt 61,2 → **54,9** et
+  41,2 → **35,4 ms** par image (−10 et −14 %) ; départ −12 et −2 % ; tas de toutes les matières −8 et −7 %. Un seul passage : lac
+  −8 %, montagne −7 %, rivière −4 %.
+- **Répétitions** : aucune vue de haut. De très près, les grains sombres du sable revenaient tous les 34 cm : l'image est maintenant lue de
+  biais pour eux ; ils sont un peu moins nombreux qu'avant sur le sable tout plat.
+- **PC et Web** : comparés en captures (départ, forêt, toutes les matières) : même changement des deux côtés.
+- **Tests** réussis : optimisation, contour_visee, mesure, smooth_terrain, menu_style et les deux tests juridiques.
+- **À tester** : marcher en forêt et sur du gravier, regarder le sable, la terre et un rocher de près, puis de haut (voler) : rien qui se
+  répète ni qui scintille.
 
 ## 0.0.9.54 — Mémoire et premières ouvertures
 #405. Optimisation « sans compromis » : même monde, même image, mêmes sauvegardes. Mesures sur la carte rapide, avant → après.

@@ -17,12 +17,38 @@ static func set_simple(value: bool) -> void:
 			alive.append(ref)
 	_made = alive
 
+# 0.0.9.55 (#406) : les deux petites images de hasard du sol (terrain_surface.gdshader) : grains (32 × 32 × 32, un nombre par
+# case) et cailloux plats du gravier (64 × 64 × 64 : place et taille de chacun) ; 1 Mo en tout. Toujours les mêmes (graine
+# fixe), faites une seule fois, à la première matière du sol (l'accueil).
+static var _grain: ImageTexture3D
+static var _pebbles: ImageTexture3D
+
+static func random_image(side: int, format: Image.Format, seed_number: int) -> ImageTexture3D:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_number
+	var slice_bytes := side * side * (4 if format == Image.FORMAT_RGBA8 else 1)
+	var slices: Array[Image] = []
+	for z in range(side):
+		var numbers := PackedInt32Array()
+		numbers.resize(slice_bytes / 4)
+		for at in range(numbers.size()):
+			numbers[at] = rng.randi()
+		slices.append(Image.create_from_data(side, side, false, format, numbers.to_byte_array()))
+	var made := ImageTexture3D.new()
+	made.create(format, side, side, side, false, slices)
+	return made
+
 static func surface(ground := false, dirt := false) -> ShaderMaterial:
+	if _grain == null:
+		_grain = random_image(32, Image.FORMAT_R8, 7)
+		_pebbles = random_image(64, Image.FORMAT_RGBA8, 11)
 	var material := ShaderMaterial.new()
 	material.shader = SURFACE
 	material.set_shader_parameter("ground_surface",ground)
 	material.set_shader_parameter("dirt_surface",dirt)
 	material.set_shader_parameter("simple_look", simple)
+	material.set_shader_parameter("grain_noise", _grain)
+	material.set_shader_parameter("pebble_table", _pebbles)
 	_made.append(weakref(material))
 	return material
 
