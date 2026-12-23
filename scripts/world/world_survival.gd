@@ -422,6 +422,8 @@ func hurt(points: int, cause: String = "", push: Vector3 = Vector3.ZERO, exact :
 	# 0.0.9.12 (#333) : selon la difficulté du monde (« exact » : déjà décidé, l'éclair de Brioche céleste).
 	if not exact:
 		points = scaled_damage(points)
+		if points <= 0:
+			return 0
 	var lost := health.damage(points)
 	if lost > 0:
 		last_hurt_cause = cause
@@ -903,8 +905,9 @@ func eat_held() -> int:
 	var what: String = ("Vieille pomme" + (" épluchée" if eaten.get("objet") == "pomme_epluchee" else "")) if old else str(Inventory.ITEMS.get(eaten.get("objet", ""), {}).get("nom", "Fruit"))
 	# 0.0.8.65 : une noisette avec sa coque fait perdre de la vie (à décortiquer avec un caillou : O + F, Écorcer / Éplucher).
 	if points < 0:
-		var lost := health.damage(-points)
-		_notify("%s croquée avec sa coque : -%d de vie. Décortiquez-la avec un caillou (O + F)." % [what, lost])
+		# 0.0.9.60 : aucun dégât en Céleste.
+		var lost := health.damage(-points) if difficulty != "celeste" else 0
+		_notify("%s croquée avec sa coque%s. Décortiquez-la avec un caillou (O + F)." % [what, " : -%d de vie" % lost if lost > 0 else ""])
 		inventory_unsaved = true
 		notebook_mark("manger")
 		return -lost

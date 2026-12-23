@@ -12,9 +12,9 @@ extends Node3D
 # 2 ou 3, choisis parmi les nouveautés : liste NEWS_RUNNERS ([id, peau], peau vide pour un animal).
 # Chacun prend son modèle Blender, sinon une forme simple (character_model.gd, partagé avec le jeu).
 # Le reste du fichier (sol, gazon, plage, ciel, caméra) ne change pas d'une version à l'autre.
-const NEWS_VERSION := "0.0.9.59"
-const NEWS_TEXT := "Le feu éloigne les rats démons, mais il brûle !
-Sphères plus difficiles"
+const NEWS_VERSION := "0.0.9.60"
+const NEWS_TEXT := "Feu de camp et torche bien tenus en main
+Difficulté Céleste : plus aucun dégât"
 
 # 0.0.3.25 : les nouveautés en aller-retour sur l'herbe libre, devant la place de sable et pierre (sous le panneau des
 # menus, vers la droite), chacune sur sa rangée.

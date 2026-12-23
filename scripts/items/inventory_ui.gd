@@ -1671,10 +1671,10 @@ func _discard(thrown: Dictionary, delete: bool = false) -> void:
 	var amount := Inventory.count(thrown)
 	var label := Inventory.item_name(thrown) + (" × %d" % amount if amount > 1 else "")
 	if delete:
-		_say("%s supprimé." % label)
+		_say("Supprimé : %s." % label)
 	else:
 		overflow.emit(thrown)
-		_say("%s jeté au sol." % label)
+		_say("Au sol : %s." % label)
 
 # 0.0.7.30 (demandes de l'utilisateur) : touches Jeter (J, au sol, Survie et Créatif) et Supprimer (D + E, Créatif) dans
 # l'inventaire : l'objet tenu par la souris s'il y en a un, sinon celui de la case sous la souris ; rien sinon. Un seul

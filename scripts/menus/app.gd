@@ -931,9 +931,9 @@ func set_create_death_items(choice: String) -> void:
 		create_death_buttons[each].set_pressed_no_signal(each == create_death_items)
 
 # 0.0.9.12 (#333) : ce que fait chaque difficulté (bulle d'aide).
-const DIFFICULTY_TIP := "Céleste et Paix : personne ne vous attaque. Facile, Moyen, Difficile : dégâts reçus ×0,5, ×1, ×1,5."
-const DIFFICULTY_TIPS := {"celeste": "Personne ne vous attaque ; un coup sur un céleste devient une caresse ; les célestes vous font toujours confiance.",
-	"paix": "Personne ne vous attaque (vous pouvez toujours attaquer).",
+const DIFFICULTY_TIP := "Céleste et Paix : personne ne vous attaque. Dégâts reçus (chute, orties…) : aucun en Céleste, ×0,5 en Paix et Facile, ×1 en Moyen, ×1,5 en Difficile."
+const DIFFICULTY_TIPS := {"celeste": "Personne ne vous attaque, aucun dégât (ni chute, ni orties) ; un coup sur un céleste devient une caresse ; les célestes vous font toujours confiance.",
+	"paix": "Personne ne vous attaque (vous pouvez toujours attaquer) ; chutes et orties : dégâts ×0,5.",
 	"facile": "Dégâts reçus ×0,5 ; 2 animaux mordent en même temps au plus.",
 	"moyen": "Dégâts reçus ×1 ; 3 animaux mordent en même temps au plus.",
 	"difficile": "Dégâts reçus ×1,5 ; 4 animaux mordent en même temps au plus ; l'éclair de Nekoshi céleste est fatal."}

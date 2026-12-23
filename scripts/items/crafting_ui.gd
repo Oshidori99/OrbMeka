@@ -529,7 +529,7 @@ const ROLE_SHORT := {"fibres": "3 fibres ou 3 ficelles", "percuteur": "Percuteur
 	"filet": "3 cordelettes", "bretelle": "Bretelle", "manche": "Branche", "eclat": "Éclat tranchant",
 	"fendu": "Branche fendue", "tete": "Tête", "a_ficeler": "Outil à ficeler", "lien": "Lien",
 	"tresse": "Ficelle ou cordelette", "outil_fait": "Outil", "outil_use": "Outil usé", "bois": "À écorcer ou éplucher",
-	"casse": "Caillou", "baton_torche": "Bâton", "meche": "Mèche", "arc": "Branche souple", "corde_arc": "Cordelette", "baton_pelote": "Bâton fin", "boule_pelote": "3 fibres", "fil_pelote": "Ficelle", "boule_balle": "5 fibres", "fil_balle": "Ficelle",
+	"casse": "Caillou", "baton_torche": "Bâton", "meche": "Mèche", "arc": "Branche fine", "corde_arc": "Cordelette", "baton_pelote": "Bâton fin", "boule_pelote": "3 fibres", "fil_pelote": "Ficelle", "boule_balle": "5 fibres", "fil_balle": "Ficelle",
 	"pierres": "4 cailloux", "bois_feu": "Bois", "amadou": "Amadou", "hampe": "Longue branche", "massue": "Branche épaisse"}
 const OPTIONAL_SHORT := {"eclat_aide": "+ éclat (facultatif)", "navette_aide": "+ navette (facultatif)", "resine_aide": "+ écorce de pin (facultatif)"}
 const TILE_SIZE := Vector2(64, 78)

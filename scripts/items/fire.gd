@@ -169,13 +169,22 @@ static func _first_mesh(node: Node) -> Mesh:
 	return null
 
 # Copie les surfaces d'un modèle (avec leurs matières) dans « made » ; « wood » : matière à la place de BOW_WOOD.
-static func _copy_surfaces(made: ArrayMesh, model: Mesh, wood: Material = null) -> void:
+# 0.0.9.60 : « burnt » : les matières de BURNT éteintes et noircies (feu ou torche qui a brûlé puis s'est éteint).
+const BURNT := {"Feu_braise": Color("#2b2826"), "Torche_fibres": Color("#26211d"), "Torche_ecorce_pin": Color("#1d1a18"), "Torche_resine": Color("#17130f"), "Torche_lien": Color("#3a3029")}
+
+static func _copy_surfaces(made: ArrayMesh, model: Mesh, wood: Material = null, burnt := false) -> void:
 	for surface in range(model.get_surface_count()):
 		made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, MeshArrays.of(model, surface))
 		var paint: Material = model.surface_get_material(surface)
 		if wood != null and paint != null and paint.resource_name == BOW_WOOD:
 			paint = wood
+		if burnt and paint != null and BURNT.has(paint.resource_name):
+			paint = _material("brule/" + paint.resource_name, BURNT[paint.resource_name], false)
 		made.surface_set_material(made.get_surface_count() - 1, paint)
+
+# Éteint après avoir brûlé (« servi », #344).
+static func is_spent(value: Dictionary) -> bool:
+	return int(value.get("servi", 0)) == 1 and not is_lit(value)
 
 # 0.0.8.83 (demande de l'utilisateur : les premières armes) : épieu (pointe taillée ; durci au feu : pointe brun sombre)
 # et gourdin (poignée écorcée, tête renflée), faits dans Blender (sources_blender/armes/generer_armes.py), même repère.
@@ -190,7 +199,8 @@ static func wood_model(value: Dictionary) -> Mesh:
 		return null
 	var essence := clampi(int(value.get("essence", 1)), 0, 3)
 	var model_id := "epieu/durci" if id == "epieu" and int(value.get("durci", 0)) == 1 else id
-	var key := "bois/%s/%d" % [model_id, essence]
+	var burnt := TORCH_HEADS.has(id) and is_spent(value)
+	var key := "bois/%s/%d%s" % [model_id, essence, "/eteinte" if burnt else ""]
 	if _meshes.has(key):
 		return _meshes[key]
 	var bark: Material = load("res://scripts/nature/trees.gd").material(essence, "bark")
@@ -222,19 +232,21 @@ static func wood_model(value: Dictionary) -> Mesh:
 			stick.rings = 1
 			made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, stick.get_mesh_arrays())
 			made.surface_set_material(0, bark)
-			_copy_surfaces(made, head)
+			_copy_surfaces(made, head, null, burnt)
 	_meshes[key] = made
 	return made
 
-# Feu de camp : un cercle de pierres, trois bûches croisées ; allumé : des flammes au milieu.
-static func campfire_mesh(lit: bool) -> ArrayMesh:
-	var key := "feu/%d" % int(lit)
+# Feu de camp : un cercle de pierres, trois bûches croisées ; allumé : des flammes au milieu ; éteint après avoir brûlé
+# (spent, 0.0.9.60) : ses bûches noircies, sans braises ni flammes.
+static func campfire_mesh(lit: bool, spent := false) -> ArrayMesh:
+	spent = spent and not lit
+	var key := "feu/%d%s" % [int(lit), "/eteint" if spent else ""]
 	if _meshes.has(key):
 		return _meshes[key]
-	var model := _model_mesh(CAMPFIRE_MODELS[lit])
+	var model := _model_mesh(CAMPFIRE_MODELS[lit or spent])
 	if model != null:
 		var built := ArrayMesh.new()
-		_copy_surfaces(built, model)
+		_copy_surfaces(built, model, null, spent)
 		if lit:
 			_add_flame(built, Vector3(0.0, 0.08, 0.0), 0.34)
 		_meshes[key] = built
@@ -267,7 +279,7 @@ static func campfire_mesh(lit: bool) -> ArrayMesh:
 	logs.generate_normals()
 	logs.commit(made)
 	made.surface_set_material(0, _material("pierre", Color("#7d7a75"), false))
-	made.surface_set_material(1, _material("bois_brule" if lit else "bois", Color("#3b2a1e") if lit else Color("#6b4a2e"), false))
+	made.surface_set_material(1, _material("bois_brule" if lit or spent else "bois", Color("#3b2a1e") if lit or spent else Color("#6b4a2e"), false))
 	if lit:
 		_add_flame(made, Vector3(0.0, 0.08, 0.0), 0.34)
 	_meshes[key] = made

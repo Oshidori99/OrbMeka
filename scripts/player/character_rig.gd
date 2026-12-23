@@ -380,6 +380,26 @@ func held_node(tag: String) -> Node3D:
 		return null
 	return hand.get_child(hand.get_child_count() - 1)
 
+# 0.0.9.60 (le feu de camp porté était grand comme le corps et debout comme un bouclier) : un objet « droit » (meta) reste à
+# plat quel que soit le geste, à LEVEL_SCALE, posé sur la main, ou entre les deux (objet porté à deux mains).
+const LEVEL_SCALE := 0.45
+const LEVEL_PALM := Vector3(0.0, 0.06, -0.03)
+const LEVEL_LIFT := 0.02
+
+func level_held() -> void:
+	if skeleton == null:
+		return
+	for tag: String in _hands:
+		var item := held_node(tag)
+		if item == null or item.is_queued_for_deletion() or not item.has_meta("droit"):
+			continue
+		var hand := skeleton.get_bone_global_pose(_ids["Main." + tag])
+		var spot := hand * LEVEL_PALM
+		var other := "D" if tag == "G" else "G"
+		if both_hands and _ids.has("Main." + other):
+			spot = (spot + skeleton.get_bone_global_pose(_ids["Main." + other]) * LEVEL_PALM) * 0.5
+		item.transform = hand.affine_inverse() * Transform3D(Basis.from_scale(Vector3.ONE * LEVEL_SCALE), spot + Vector3.UP * LEVEL_LIFT)
+
 # Un geste de la main (GESTURE_CLIPS, ou un nom de clip) avec le bras « side » ; remplace celui en cours (et la queue).
 func play(name: String, side: String = "D") -> void:
 	var clip: String = GESTURE_CLIPS.get(name, name)

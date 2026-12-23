@@ -562,7 +562,7 @@ func delete_held() -> bool:
 	var gone := inventory.remove("bar", _held_index(), true)
 	if gone.is_empty():
 		return false
-	show_choice("%s supprimé" % _thrown_name(gone))
+	show_choice("Supprimé : %s" % _thrown_name(gone))
 	return true
 
 # 0.0.7.31 (demande de l'utilisateur) : Détails (D + T) en jeu : l'inventaire s'ouvre sur les détails de l'objet en main.
