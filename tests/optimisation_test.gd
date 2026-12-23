@@ -57,6 +57,26 @@ func _run() -> void:
 	# terre sous une herbe entière, herbe sur la terre nue, taches de Roche-mère ailleurs. Égalités strictes (à 0 ou à 1) :
 	# avec l'anticrénelage, une part peut dépasser 1 au bord d'un triangle, et l'image doit rester la même au point près.
 	check(shader_text.contains("if (earth && !hidden) {") and shader_text.contains("beach == 1.0") and shader_text.contains("if (cover != 1.0) {") and shader_text.contains("if (cover != 0.0) {") and shader_text.contains("if (mother_rock > 0.0) {") and shader_text.contains("if (stone < 1.0) {"), "ground shader skips what cannot be seen, with strict tests")
+	# 0.0.9.49 : le bord de la plage seulement près d'elle, les cases de gravier trop loin sautées, les petites octaves des
+	# seuils seulement si elles comptent ; mêmes cailloux et mêmes seuils que l'ancienne formule (vérifié ici par le calcul,
+	# et point par point sur l'image par tools/mesure_sol.gd).
+	check(shader_text.contains("if (from_center < sand_radius + 0.71) {") and shader_text.contains("float reach = best * 0.851;") and shader_text.contains("reach = best * size * 1.001;") and shader_text.contains("vec3(hash3(c), hash3(c + 13.1), hash3(c + 27.7))") and shader_text.contains("if (sum + 0.4301 <= low) { return 0.0; }"), "ground shader: beach edge, far gravel cells and small octaves only where they count (0.0.9.49)")
+	var draws := RandomNumberGenerator.new()
+	draws.seed = 49
+	var pebbles_same := true
+	var steps_same := true
+	var cells_read := 0
+	for index in range(1500):
+		var at := Vector3(draws.randf_range(-4000.0, 4000.0), draws.randf_range(-400.0, 400.0), draws.randf_range(-4000.0, 4000.0))
+		var all_cells := _pebble_all(at)
+		var near_first := _pebble_near(at)
+		pebbles_same = pebbles_same and (is_equal_approx(all_cells[0], near_first[0]) and all_cells[1] == near_first[1] if all_cells[0] < 1.0 else near_first[0] == 1.0)
+		cells_read += near_first[2]
+		var spot := at * 0.05
+		for limits: Vector2 in [Vector2(0.63, 0.81), Vector2(0.55, 0.8), Vector2(0.62, 0.85), Vector2(0.6, 0.7)]:
+			steps_same = steps_same and absf(smoothstep(limits.x, limits.y, _fbm(spot)) - _fbm_step(limits.x, limits.y, spot)) < 0.000001
+	check(pebbles_same and cells_read < 1500 * 12, "same pebbles as before on 1500 points, %.1f cells read out of 27" % (cells_read / 1500.0))
+	check(steps_same, "same thresholds as before without the small octaves")
 	# --- Fils de calcul : colonne oubliée une fois calculée ---
 	var terrain := SmoothTerrain.new()
 	terrain.setup(78, WorldScript.flat_spots(), Generation.defaults(), false)
@@ -151,3 +171,69 @@ func _run() -> void:
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	print("RESULT: %d optimisation checks, %d failures" % [checks, failures])
 	quit(0 if failures == 0 else 1)
+
+# --- Formules du shader du sol, avant et depuis la 0.0.9.49 ---
+func _hash3(p: Vector3) -> float:
+	p = Vector3(fposmod(p.x * 0.1031, 1.0), fposmod(p.y * 0.1031, 1.0), fposmod(p.z * 0.1031, 1.0))
+	p += Vector3.ONE * p.dot(Vector3(p.y, p.z, p.x) + Vector3.ONE * 33.33)
+	return fposmod((p.x + p.y) * p.z, 1.0)
+
+func _noise3(p: Vector3) -> float:
+	var i := p.floor()
+	var f := p - i
+	f = f * f * (Vector3.ONE * 3.0 - f * 2.0)
+	var rows := []
+	for corner in range(4):
+		var base := i + Vector3(0.0, corner % 2, corner / 2)
+		rows.append(lerpf(_hash3(base), _hash3(base + Vector3.RIGHT), f.x))
+	return lerpf(lerpf(rows[0], rows[1], f.y), lerpf(rows[2], rows[3], f.y), f.z)
+
+func _fbm(p: Vector3) -> float:
+	return _noise3(p) * 0.57 + _noise3(p * 2.03 + Vector3.ONE * 11.7) * 0.28 + _noise3(p * 4.17 + Vector3.ONE * 31.2) * 0.15
+
+func _fbm_step(low: float, high: float, p: Vector3) -> float:
+	var sum := _noise3(p) * 0.57
+	if sum + 0.4301 <= low:
+		return 0.0
+	sum += _noise3(p * 2.03 + Vector3.ONE * 11.7) * 0.28
+	if sum + 0.1501 <= low:
+		return 0.0
+	if sum >= high:
+		return 1.0
+	return smoothstep(low, high, sum + _noise3(p * 4.17 + Vector3.ONE * 31.2) * 0.15)
+
+func _pebble(q: Vector3, c: Vector3) -> float:
+	var centre := c + Vector3(_hash3(c), _hash3(c + Vector3.ONE * 13.1), _hash3(c + Vector3.ONE * 27.7))
+	return q.distance_to(centre) / (0.45 + _hash3(c + Vector3.ONE * 41.3) * 0.4)
+
+# Avant : les 27 cases voisines. [distance, case]
+func _pebble_all(q: Vector3) -> Array:
+	var best := [9.0, q.floor()]
+	for index in range(27):
+		var c := q.floor() + Vector3(index / 9 - 1, index / 3 % 3 - 1, index % 3 - 1)
+		var d := _pebble(q, c)
+		if d < best[0]:
+			best = [d, c]
+	return best
+
+# Depuis la 0.0.9.49 : les plus proches d'abord, les autres sautées. [distance, case, cases calculées]
+func _pebble_near(q: Vector3) -> Array:
+	var cell := q.floor()
+	var inside := q - cell
+	var near := Vector3(-1.0 if inside.x < 0.5 else 1.0, -1.0 if inside.y < 0.5 else 1.0, -1.0 if inside.z < 0.5 else 1.0)
+	var best := [1.0, cell, 0]
+	var order := [0.0, 1.0, -1.0]
+	for index in range(27):
+		var step_to := near * Vector3(order[index / 9], order[index / 3 % 3], order[index % 3])
+		var far := (step_to - inside).max(inside - step_to - Vector3.ONE).max(Vector3.ZERO)
+		if far.length() > best[0] * 0.851:
+			continue
+		var c := cell + step_to
+		if far.length() > best[0] * (0.45 + _hash3(c + Vector3.ONE * 41.3) * 0.4) * 1.001:
+			continue
+		best[2] += 1
+		var d := _pebble(q, c)
+		if d < best[0]:
+			best[0] = d
+			best[1] = c
+	return best

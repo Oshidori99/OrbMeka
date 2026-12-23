@@ -1,8 +1,23 @@
-# OrbMeka™ — prototype 0.0.9.48
+# OrbMeka™ — prototype 0.0.9.49
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
 
 D'abord la série en cours, version par version ; puis le guide (« Lancer et choisir un monde »). Séries d'avant : [0.0.8](anciennes-versions/0.0.8.md) · [0.0.7](anciennes-versions/0.0.7.md) · [0.0.6](anciennes-versions/0.0.6.md) · [0.0.5](anciennes-versions/0.0.5.md) · [0.0.4](anciennes-versions/0.0.4.md) · [0.0.3](anciennes-versions/0.0.3.md) · [0.0.2](anciennes-versions/0.0.2.md). En deux lignes par version : [HISTORIQUE.txt](HISTORIQUE.txt).
+
+## 0.0.9.49 — Sol dessiné plus vite
+#400. Première version d'optimisation « sans compromis » : **exactement la même image**, le même jeu, les mêmes mondes.
+- Le shader du sol (`shaders/terrain_surface.gdshader`) ne calcule plus : le bord de la petite plage du départ pour tout le
+  sol du monde, les cases de gravier trop loin pour compter, l'argile là où il n'y a que de la boue (et l'inverse), les taches
+  de l'herbe sur la pierre nue, ni les petits détails des seuils quand ils ne peuvent plus rien changer.
+- **En marchant** (trajet départ → forêt → lac, Radeon 610M, qualité Équilibré, deux mesures de chaque version en alternance) :
+  28,9 → **31,5 images par seconde** ; images de plus de 50 ms : 7 → 0.
+- **Temps d'une image** sur la Radeon 610M (le « PC bon marché »), qualité Équilibré : départ 25,9 → 23,6 ms (9 % de moins),
+  forêt 44,9 → 40,5 (10 %), lac 38,9 → 32,4 (17 %), montagne 36,6 → 34,0 (7 %), rivière 33,5 → 32,1 (4 %). Qualité
+  Performance : de 4 à 10 % de moins. Rendu Web : de 2 à 12 % de moins (mesuré sur une NVIDIA).
+- **Même image** prouvée point par point (24 vues, deux cartes graphiques) : 3 points sur 8 millions changent d'un niveau sur 255.
+- Nouvel outil : `.\tools\mesurer.ps1 -Sol essai.gdshader -Carte 1` compare deux versions du sol dans la même partie
+  (`tools/mesure_sol.gd`).
+- **À tester** : rien ne doit avoir changé ; regarder le gravier, un bord de lac et la plage du départ.
 
 ## 0.0.9.48 — Fin des Animaux : mesures et tests
 Clôture de la série (choix de l'utilisateur, 23.12) : **rien ne change dans le jeu**. Les optimisations viennent dans les versions suivantes.

@@ -4,6 +4,7 @@
 #   .\tools\mesurer.ps1 -Rendu web -Qualite performance
 #   .\tools\mesurer.ps1 -Etapes trajet,jeu -Nom essai   # quelques étapes seulement, résultat rangé à part
 #   .\tools\mesurer.ps1 -Comparer a.txt,b.txt        # deux résultats, ligne à ligne (écarts de 5 % et plus)
+#   .\tools\mesurer.ps1 -Sol essai.gdshader -Carte 1 -Nom essai   # le shader du sol du jeu contre un essai (tools/mesure_sol.gd)
 #   .\tools\mesurer.ps1 -OmbreSousTerre soft -Nom douce   # essai : un autre niveau d'« Ombre sous terre » que celui de la qualité
 # Fenêtre hors de l'écran, sans son, sans clavier ni souris. NE PAS JOUER pendant la mesure (elle prend la carte graphique,
 # et le jeu ouvert fausserait les nombres) : le lanceur refuse de partir si le jeu tourne, et jamais en même temps que les tests.
@@ -25,6 +26,8 @@ param(
  [string[]]$Comparer = @(),
  [ValidateRange(0,100)][double]$Ecart = 5,
  [switch]$MemeSiLeJeuTourne,
+ # 0.0.9.49 : fichier .gdshader d'essai comparé au shader du sol du jeu : même image ? plus vite ? (tools/mesure_sol.gd).
+ [string]$Sol = '',
  # Essai : un autre niveau d'« Ombre sous terre » que celui de la qualité (vide : celui de la qualité).
  [ValidateSet('','simple','soft','terrain','soft_shadows')][string]$OmbreSousTerre = '',
  [string]$Godot = 'C:\Users\Dev\Desktop\Godot_v4.7.2-stable_win64.exe'
@@ -113,7 +116,13 @@ try {
  $arguments = @('--path',('"'+$root+'"'),'--position','20000,20000','--resolution',$Resolution)
  if ($Rendu -eq 'web') { $arguments += @('--rendering-method','gl_compatibility') }
  elseif ($Carte -ge 0) { $arguments += @('--gpu-index',[string]$Carte) }
- $arguments += @('--script','res://tools/mesure_tout.gd')
+ if ($Sol) {
+  $settings.VARIANTES = (($Sol -split '[;,]') | ForEach-Object { (Resolve-Path -LiteralPath $_).Path }) -join ';'
+  $saved['VARIANTES'] = [Environment]::GetEnvironmentVariable('VARIANTES','Process')
+  [Environment]::SetEnvironmentVariable('VARIANTES',$settings.VARIANTES,'Process')
+  if (-not $Nom) { $Nom = 'sol' }
+  $arguments += @('--script','res://tools/mesure_sol.gd')
+ } else { $arguments += @('--script','res://tools/mesure_tout.gd') }
  $started = Get-Date
  # Pas de fenêtre cachée : la fenêtre du jeu doit vraiment être dessinée (elle est hors de l'écran, --position).
  $process = Start-Process -FilePath $Godot -ArgumentList $arguments -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
@@ -182,8 +191,10 @@ try {
  }
  # 0.0.8.115 (#315) : le monde d'essai de la mesure (res://.godot/essais/mesure-tout, tools/essais.gd), effacé même si
  # Godot s'est arrêté sur une erreur ou a été coupé. Seulement ce dossier, jamais les sauvegardes du joueur.
- $trial = Join-Path $root '.godot\essais\mesure-tout'
- if (Test-Path -LiteralPath $trial) { Remove-Item -LiteralPath $trial -Recurse -Force -ErrorAction SilentlyContinue }
+ foreach ($folderName in 'mesure-tout','mesure-sol') {
+  $trial = Join-Path $root ('.godot\essais\' + $folderName)
+  if (Test-Path -LiteralPath $trial) { Remove-Item -LiteralPath $trial -Recurse -Force -ErrorAction SilentlyContinue }
+ }
  if ($locked) { $mutex.ReleaseMutex() }
  $mutex.Dispose()
 }

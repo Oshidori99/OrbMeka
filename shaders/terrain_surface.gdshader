@@ -80,6 +80,17 @@ float fbm_fine(vec3 p, float fade) {
 	if (fade <= 0.0) { return large + 0.5*0.43; }
 	return large + mix(0.5, noise3(p*2.03+11.7), fade)*0.28 + mix(0.5, noise3(p*4.17+31.2), fade)*0.15;
 }
+// 0.0.9.49 : smoothstep(low, high, fbm(p)) sans calculer les petites octaves quand elles ne peuvent plus rien changer
+// (elles ajoutent de 0 à 0,43, puis de 0 à 0,15) : même résultat.
+float fbm_step(float low, float high, vec3 p) {
+	if (simple_look) { return smoothstep(low, high, noise3(p)); }
+	float sum = noise3(p)*0.57;
+	if (sum + 0.4301 <= low) { return 0.0; }
+	sum += noise3(p*2.03+11.7)*0.28;
+	if (sum + 0.1501 <= low) { return 0.0; }
+	if (sum >= high) { return 1.0; }
+	return smoothstep(low, high, sum + noise3(p*4.17+31.2)*0.15);
+}
 void vertex() {
 	world_position = (MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;
 	world_normal = normalize(MODEL_NORMAL_MATRIX*NORMAL);
@@ -112,9 +123,13 @@ void fragment() {
 		beach = smoothstep(0.35, 0.65, 1.0 - tint.a);
 	}
 	if (ground_surface && sand_radius > 0.0) {
-		float edge = length(p.xz - sand_center) + (fbm(vec3(p.x, 0.0, p.z) * 0.9) - 0.5) * 1.4;
-		// 0.0.5.10 : la terre posée (bleu à 0) reste de la terre, même sur la plage.
-		beach = max(beach, (1.0 - smoothstep(sand_radius - 0.3, sand_radius, edge)) * tint.b);
+		// 0.0.9.49 : le bord irrégulier (trois bruits) seulement près de la plage : avant, il était calculé pour tout le sol du monde.
+		float from_center = length(p.xz - sand_center);
+		if (from_center < sand_radius + 0.71) {
+			float edge = from_center + (fbm(vec3(p.x, 0.0, p.z) * 0.9) - 0.5) * 1.4;
+			// 0.0.5.10 : la terre posée (bleu à 0) reste de la terre, même sur la plage.
+			beach = max(beach, (1.0 - smoothstep(sand_radius - 0.3, sand_radius, edge)) * tint.b);
+		}
 	}
 	// 0.0.5.20 : argile (UV.x) et boue (UV.y) du terrain lisse. 0.0.6 : neige (UV2.x), gravier (UV2.y).
 	float clay = clamp(UV.x, 0.0, 1.0);
@@ -132,7 +147,6 @@ void fragment() {
 	bool hidden = (ground_surface && beach == 1.0) || clay >= 1.0 || mud >= 1.0 || (gravel >= 1.0 && (gravel_fade > 0.0 || simple_look))
 		|| (snow >= 1.0 && n.y >= 0.7) || ore.x >= 1.0 || ore.y >= 1.0 || ore.z >= 1.0 || litter >= 1.0;
 	if (earth && !hidden) {
-		float patches = fbm(p*0.31);
 		// 0.0.7.23 : qualité Performance : sans les grains, miettes et fibres (détails de quelques centimètres).
 		// 0.0.8.14 : au loin aussi (leur moyenne).
 		float grains = fine_noise(p*110.0, earth_fine);
@@ -151,6 +165,8 @@ void fragment() {
 		float stone = (ground_surface && tint.g < 0.99) ? smoothstep(0.3, 0.7, 1.0 - tint.g) : 0.0;
 		float detail_fade = 1.0-smoothstep(8.0,35.0,length(VERTEX));
 		if (stone < 1.0) {
+			// Grandes taches de la terre et de l'herbe (0.0.9.49 : ici seulement, la pierre ne s'en sert pas).
+			float patches = fbm(p*0.31);
 			// La terre : seulement là où l'herbe ne la couvre pas entièrement.
 			float clods = 0.0;
 			vec3 soil = vec3(0.0);
@@ -167,7 +183,7 @@ void fragment() {
 			if (cover != 0.0) {
 				fibers = (fine_noise(p*vec3(60.0,30.0,25.0), earth_fine)+fine_noise(p*vec3(23.0,30.0,65.0), earth_fine))*0.5;
 				grass = mix(vec3(0.075,0.125,0.028),vec3(0.27,0.33,0.09),patches);
-				grass = mix(grass,vec3(0.37,0.32,0.14),smoothstep(0.63,0.81,fbm(p*1.8))*0.42);
+				grass = mix(grass,vec3(0.37,0.32,0.14),fbm_step(0.63,0.81,p*1.8)*0.42);
 				grass *= 0.72 + fibers*0.48 + grains*0.12;
 				// 0.0.5.7 : sol plat plus clair (il paraissait noir sur le Web), proche de la couleur des brins.
 				if (ground_surface) { grass = mix(grass * 1.25, vec3(0.16,0.27,0.06), 0.35) * zone_shade(p.xz); }
@@ -177,7 +193,7 @@ void fragment() {
 		}
 		// 0.0.5.12 : roche grise, veines sombres, grain fin.
 		if (stone > 0.0) {
-			float veins = smoothstep(0.55, 0.8, fbm(p*vec3(2.5,6.0,2.5)));
+			float veins = fbm_step(0.55, 0.8, p*vec3(2.5,6.0,2.5));
 			vec3 rock = mix(vec3(0.17,0.165,0.16), vec3(0.36,0.345,0.32), fbm(p*1.4));
 			rock = mix(rock, vec3(0.11,0.105,0.10), veins*0.55);
 			rock *= 0.88 + fine_noise(p*40.0, fine_fade)*0.24;
@@ -240,22 +256,29 @@ void fragment() {
 	float puddle = 0.0;
 	float clay_wet = 0.0;
 	if (clay + mud > 0.01) {
-		// 0.0.5.22 : argile plus vraie : lisse et un peu humide (grain presque invisible), fines craquelures sombres.
-		vec3 clay_color = mix(vec3(0.19,0.19,0.18), vec3(0.28,0.275,0.26), fbm(p*1.1)) * (0.97 + fine_noise(p*55.0, fine_fade)*0.04);
-		float cracks = (1.0 - smoothstep(0.0, 0.035, abs(noise3(p*vec3(2.6,1.0,2.6)) - 0.5))) * smoothstep(0.6,0.9,n.y);
-		clay_color = mix(clay_color, vec3(0.1,0.1,0.095), cracks * 0.6);
-		clay_color = mix(clay_color, vec3(0.31,0.3,0.285), smoothstep(0.6,0.7,noise3(p*vec3(3.0,14.0,3.0)))*0.2);
-		clay_wet = clay;
-		vec3 mud_color = mix(vec3(0.075,0.052,0.035), vec3(0.15,0.105,0.065), fbm(p*2.3));
-		mud_color *= 0.85 + smoothstep(0.55,0.8,fbm(p*0.9))*0.25;
-		puddle = mud * smoothstep(0.6,0.7,fbm(p*0.55 + 7.0)) * smoothstep(0.75,0.95,n.y);
-		mud_color = mix(mud_color, vec3(0.05,0.045,0.04), puddle * 0.8);
-		albedo = mix(albedo, clay_color, clay);
-		albedo = mix(albedo, mud_color, mud);
+		// 0.0.9.49 : l'argile seulement là où il y en a, la boue de même (une part de 0 ne change rien au mélange).
+		if (clay > 0.0) {
+			// 0.0.5.22 : argile plus vraie : lisse et un peu humide (grain presque invisible), fines craquelures sombres.
+			vec3 clay_color = mix(vec3(0.19,0.19,0.18), vec3(0.28,0.275,0.26), fbm(p*1.1)) * (0.97 + fine_noise(p*55.0, fine_fade)*0.04);
+			float cracks = (1.0 - smoothstep(0.0, 0.035, abs(noise3(p*vec3(2.6,1.0,2.6)) - 0.5))) * smoothstep(0.6,0.9,n.y);
+			clay_color = mix(clay_color, vec3(0.1,0.1,0.095), cracks * 0.6);
+			clay_color = mix(clay_color, vec3(0.31,0.3,0.285), smoothstep(0.6,0.7,noise3(p*vec3(3.0,14.0,3.0)))*0.2);
+			clay_wet = clay;
+			albedo = mix(albedo, clay_color, clay);
+		}
+		if (mud > 0.0) {
+			vec3 mud_color = mix(vec3(0.075,0.052,0.035), vec3(0.15,0.105,0.065), fbm(p*2.3));
+			mud_color *= 0.85 + fbm_step(0.55,0.8,p*0.9)*0.25;
+			// Flaques : jamais sur une pente (rien à calculer).
+			float level_part = smoothstep(0.75,0.95,n.y);
+			if (level_part > 0.0) { puddle = mud * fbm_step(0.6,0.7,p*0.55 + 7.0) * level_part; }
+			mud_color = mix(mud_color, vec3(0.05,0.045,0.04), puddle * 0.8);
+			albedo = mix(albedo, mud_color, mud);
+		}
 		// Coulures lisses (boue molle), plates dans les flaques. 0.0.8.90 : pas en qualité Performance (sans relief fin).
 		if (!simple_look) {
-			height = mix(height, fbm(p*vec3(1.5,4.0,1.5))*0.012, mud) * (1.0 - puddle);
-			height = mix(height, fbm(p*0.8)*0.006, clay);
+			if (mud > 0.0) { height = mix(height, fbm(p*vec3(1.5,4.0,1.5))*0.012, mud) * (1.0 - puddle); }
+			if (clay > 0.0) { height = mix(height, fbm(p*0.8)*0.006, clay); }
 		}
 	}
 	// 0.0.6 : neige (UV2.x) : blanche un peu bleutée dans les creux, congères douces, quelques paillettes ;
@@ -269,14 +292,28 @@ void fragment() {
 		// Cailloux d'environ 6 à 12 cm, centres décalés au hasard, taille de chacun au hasard : bombés, joints sombres irréguliers.
 		vec3 q = p * 11.0 + (vec3(noise3(p * 3.0), noise3(p * 3.0 + 9.0), noise3(p * 3.0 + 21.0)) - 0.5) * 0.6;
 		vec3 cell = floor(q);
-		float best = 9.0;
+		// 0.0.9.49 (mesuré : ces 27 cases coûtaient 8 ms par image en forêt sur un PC bon marché) : les cases du côté le plus
+		// proche d'abord (0, ce côté, puis l'autre) : le bon caillou se trouve vite. Une case trop loin pour contenir un
+		// caillou plus proche que lui est sautée : d'abord avec la plus grande taille (0,85), puis avec la vraie.
+		// Au-delà de 1, pas de caillou (dome vaut 0) : inutile de chercher plus loin. Mêmes cailloux, prouvé point par
+		// point ; attention : écrire c ou ses tirages autrement (additions regroupées, calculs partagés entre les cases)
+		// change l'arrondi, et des cailloux avec.
+		vec3 inside = q - cell;
+		vec3 near = vec3(inside.x < 0.5 ? -1.0 : 1.0, inside.y < 0.5 ? -1.0 : 1.0, inside.z < 0.5 ? -1.0 : 1.0);
+		float best = 1.0;
 		vec3 pick = cell;
-		for (int i = -1; i <= 1; i++) {
-			for (int j = -1; j <= 1; j++) {
-				for (int k = -1; k <= 1; k++) {
-					vec3 c = cell + vec3(float(i), float(j), float(k));
-					vec3 centre = c + vec3(hash3(c), hash3(c + 13.1), hash3(c + 27.7));
+		for (int i = 0; i <= 2; i++) {
+			for (int j = 0; j <= 2; j++) {
+				for (int k = 0; k <= 2; k++) {
+					vec3 step_to = near * vec3(i == 2 ? -1.0 : float(i), j == 2 ? -1.0 : float(j), k == 2 ? -1.0 : float(k));
+					vec3 far = max(max(step_to - inside, inside - step_to - 1.0), vec3(0.0));
+					float reach = best * 0.851;
+					if (dot(far, far) > reach * reach) { continue; }
+					vec3 c = cell + step_to;
 					float size = 0.45 + hash3(c + 41.3) * 0.4;
+					reach = best * size * 1.001;
+					if (dot(far, far) > reach * reach) { continue; }
+					vec3 centre = c + vec3(hash3(c), hash3(c + 13.1), hash3(c + 27.7));
 					float d = length(q - centre) / size;
 					if (d < best) { best = d; pick = c; }
 				}
@@ -345,7 +382,7 @@ void fragment() {
 			streaks = mix(0.2203, max(streak_a, streak_b), fine_fade);
 		}
 		vec3 needles = mix(vec3(0.30, 0.19, 0.10), vec3(0.50, 0.33, 0.17), streaks);
-		needles = mix(needles, vec3(0.20, 0.14, 0.09), smoothstep(0.62, 0.85, fbm(p * 0.9)) * 0.6);
+		needles = mix(needles, vec3(0.20, 0.14, 0.09), fbm_step(0.62, 0.85, p * 0.9) * 0.6);
 		albedo = mix(albedo, needles, litter);
 		height = mix(height, streaks * 0.003, litter);
 	}
