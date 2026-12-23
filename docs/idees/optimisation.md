@@ -597,3 +597,39 @@ chaque pas même à l'arrêt ; `has_method(...)` 6 fois par pas ; `first_person_
 seconde sans changement ; `_update_coordinates` refait son texte à chaque image ; `find_child("Crosshair")` ; boucles
 `_process` jamais éteintes (`quality_hint.gd`, `game_music.gd`, `game_sounds.gd`) ; 305 nœuds orphelins en jeu
 (`memoire.fin_en_jeu.noeuds_orphelins`, nombre stable). Mesuré ensemble : `jeu.scripts_ms`.
+
+
+## 7. Fin de la 0.0.9 — Animaux (0.0.9.48, le 23.12.2026)
+
+Seulement des mesures, rien de changé dans le jeu. Radeon 610M, qualité Équilibré ; résultat complet :
+`docs/mesures/0.0.9.47_radeon-610m_pc_balanced_cloture.txt`.
+
+**Contre-épreuve.** Comparé au bilan du 13.12, tous les calculs semblaient 30 % plus lents, même ceux dont le code n'a pas
+changé. La 0.0.9.21 remesurée le 23.12, en alternance avec la 0.0.9.47 (fichiers `temoin-23-12`), est aussi lente : c'est le PC. Pour
+comparer une prochaine version, **toujours remesurer l'ancienne le même jour**.
+
+| | 0.0.9.21 (23.12) | 0.0.9.47 (23.12) |
+|---|---|---|
+| En marchant, images par seconde | 28,6 et 28,8 | 28,0 et 28,8 |
+| Ouverture à froid, tout construit | 9,9 et 10,9 s | 9,4 et 11,0 s |
+| Animaux, ms par image en marchant | 0,70 et 0,71 | 1,19 et 1,40 |
+
+Familles d'animaux proches : 25 (13 en 0.0.9.21), lointaines 38 (15).
+
+**Où va le temps de la carte graphique** (ms par image, à l'arrêt) :
+
+| | Départ | Forêt | Lac | Rivière |
+|---|---|---|---|---|
+| **L'image entière** | **26,6** | **45,5** | **39,7** | **34,9** |
+| Sol | 13,0 | 26,4 | 24,3 | 13,9 |
+| … dont ses détails fins | 4,3 | 17,0 | 9,2 | 6,8 |
+| Arbres | 4,7 | 3,2 | 2,9 | 4,2 |
+| Ombres | 1,6 | 5,0 | 3,9 | 3,7 |
+| Eau | 0,2 | 0,9 | 4,1 | 0,2 |
+
+**Pistes pour la suite**, dans l'ordre :
+
+1. **Le sol** : 40 à 61 % de l'image. C'est de loin le plus gros gain possible sur un PC bon marché.
+2. **Les animaux** : environ deux fois plus de calcul qu'en 0.0.9.21 ; compte surtout avec un processeur lent (la Radeon est limitée
+   par sa carte graphique).
+3. **P3** (ménage) : petit gain.

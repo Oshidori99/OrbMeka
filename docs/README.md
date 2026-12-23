@@ -1,8 +1,17 @@
-# OrbMeka™ — prototype 0.0.9.47
+# OrbMeka™ — prototype 0.0.9.48
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
 
 D'abord la série en cours, version par version ; puis le guide (« Lancer et choisir un monde »). Séries d'avant : [0.0.8](anciennes-versions/0.0.8.md) · [0.0.7](anciennes-versions/0.0.7.md) · [0.0.6](anciennes-versions/0.0.6.md) · [0.0.5](anciennes-versions/0.0.5.md) · [0.0.4](anciennes-versions/0.0.4.md) · [0.0.3](anciennes-versions/0.0.3.md) · [0.0.2](anciennes-versions/0.0.2.md). En deux lignes par version : [HISTORIQUE.txt](HISTORIQUE.txt).
+
+## 0.0.9.48 — Fin des Animaux : mesures et tests
+Clôture de la série (choix de l'utilisateur, 23.12) : **rien ne change dans le jeu**. Les optimisations viennent dans les versions suivantes.
+- **Tous les tests** passent sur GitHub.
+- **Vitesse sur la Radeon 610M** (le « PC bon marché »), qualité Équilibré : mêmes images par seconde qu'en 0.0.9.21 (28 en
+  marchant, 21 en jeu à l'arrêt), même mémoire (environ 1,2 Go en jeu). La carte graphique limite toujours, pas les calculs.
+- **Animaux** : 1,2 à 1,4 ms par image, contre 0,7 en 0.0.9.21, avec environ deux fois plus de familles proches (25 contre 13).
+- Le reste semblait 30 % plus lent que le 13.12 : la 0.0.9.21, remesurée le même jour, l'est tout autant. C'est le PC, pas le jeu.
+- Détail et pistes : [optimisation.md](idees/optimisation.md), partie 7.
 
 ## 0.0.9.47 — Frapper les rats partout
 Publiée. #398 (impossible de frapper des rats démons, en Survie comme en Créatif) et le mode « Frapper » (B + T).
