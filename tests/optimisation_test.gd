@@ -25,6 +25,46 @@ func check(ok: bool, label: String) -> void:
 		failures += 1
 		push_error("FAIL: " + label)
 
+# 0.0.9.53 : les cailloux ordinaires d'une zone (« c… ») avec la règle écrite en entier, sans raccourci : 0,6 sur le gravier,
+# 0,4 au bord d'un lac, 0,35 au pied d'une montagne, 0,06 ailleurs (référence de smooth_terrain.gd pebbles_in_zone).
+func _plain_pebbles(t: SmoothTerrain, area: Vector2i) -> Array:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([t._seed, area.x, area.y, "cailloux"])
+	var result := []
+	for index in range(SmoothTerrain.PEBBLE_TRIES):
+		var at := Vector2(area) * SmoothTerrain.ZONE_METERS + Vector2(rng.randf_range(0.1, 7.9), rng.randf_range(0.1, 7.9))
+		var roll := rng.randf()
+		var pick := rng.randi_range(1, SmoothTerrain.PEBBLE_SIZE_TOTAL)
+		var shape := rng.randi_range(1, 7)
+		var turn := rng.randf_range(0.0, 360.0)
+		var column := Vector2i(roundi(at.x / SmoothTerrain.STEP), roundi(at.y / SmoothTerrain.STEP))
+		var chance := 0.06
+		if t.surface_kind(column) == SmoothTerrain.GRAVEL:
+			chance = 0.6
+		else:
+			for found in t._mountains_near(at):
+				var ratio := t._mountain_ratio(at, found)
+				if not found.get("sand", false) and ratio > 0.55 and ratio < 1.1:
+					chance = maxf(chance, 0.35)
+			for lake in t._lakes_near(at):
+				var distance := t._lake_distance(at, lake)
+				if distance > lake.radius and distance < lake.radius + lake.get("bank", 0.0) + 4.0:
+					chance = maxf(chance, 0.4)
+		var under := t.water_level_at(at) - t.ground_height(column)
+		var shallow := t._lakes_v32 and under < 0.8 and t.river_level_at(at) == -INF
+		if roll >= chance or (under > -0.05 and not shallow) or t.in_crevasse(at) or t.cave_open(column):
+			continue
+		if t._flat_spots.any(func(spot: Array) -> bool: return at.distance_to(spot[0]) < spot[1] + 1.0):
+			continue
+		var size := 0
+		var weight := 0
+		while pick > weight:
+			weight += [30, 24, 18, 12, 8, 5, 3][size]
+			size += 1
+		if not t._under_rock(at, SmoothTerrain.PEBBLE_DIAMETERS[size - 1] * 0.5):
+			result.append({"id": "c%d_%d_%d" % [area.x, area.y, index], "x": at.x, "z": at.y, "taille": size, "forme": shape, "rotation": turn})
+	return result
+
 func _run() -> void:
 	root.size = Vector2i(1280, 720)
 	# --- Réglage « Taille de la carte des ombres » ---
@@ -85,6 +125,23 @@ func _run() -> void:
 	var result: Dictionary = TerrainWorkers._column(terrain, Vector2i(5, -3))
 	check(result.heights.size() == 18 * 18 and terrain._heights.size() <= before + 40 and not terrain._surface_ys.has(Vector2i(5, -3)), "a worker copy forgets a column once computed (%d heights kept → %d)" % [before, terrain._heights.size()])
 	check(TerrainWorkers.FORGET_AFTER == 40000, "worker copies empty their caches beyond 40 000 heights")
+	# --- Cailloux : le tri court (0.0.9.53) garde les mêmes que la règle entière ---
+	var stony := {}
+	for found: Dictionary in terrain._all_mountains().slice(0, 12):
+		for turn in range(5):
+			stony[Vector2i(((found.center + Vector2.from_angle(turn * TAU / 5.0) * found.radius * (0.6 + 0.1 * turn)) / 8.0).floor())] = true
+	for lake: Dictionary in terrain.all_lakes().slice(0, 12):
+		for turn in range(3):
+			stony[Vector2i(((lake.start + Vector2.from_angle(turn * TAU / 3.0) * (lake.radius + 2.0)) / 8.0).floor())] = true
+	for index in range(60):
+		stony[Vector2i(draws.randi_range(-48, 47), draws.randi_range(-48, 47))] = true
+	var stones := 0
+	var stones_wrong := 0
+	for area: Vector2i in stony:
+		var plain := _plain_pebbles(terrain, area)
+		stones += plain.size()
+		stones_wrong += 0 if terrain.pebbles_in_zone(area).filter(func(pebble: Dictionary) -> bool: return pebble.id.begins_with("c")) == plain else 1
+	check(stones_wrong == 0 and stones > 300, "pebbles: the short sorting keeps the same ones (%d zones, %d pebbles, %d zones wrong)" % [stony.size(), stones, stones_wrong])
 	# --- Dans le monde ---
 	var fixture := "res://.godot/optimisation-%d.json" % Time.get_ticks_usec()
 	var app: Control = load("res://scenes/main.tscn").instantiate()

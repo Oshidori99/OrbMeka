@@ -3,6 +3,8 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Animaux » (0.0.9) ===
 
+0.0.9.53 — Herbe, cailloux et lointain calculés en arrière-plan : en marchant, l'herbe et les cailloux de chaque nouvelle zone ne font plus attendre l'image (2,6 → 0,03 ms par zone) ; objets au sol redessinés 10 fois plus vite en forêt (7 → 0,7 ms) ; carte et terrain au loin aussi ; corrigé : de fines bandes mal dessinées sur la carte ; même monde, même image
+
 0.0.9.52 — Arbres au loin et rochers plus légers : un calcul inutile enlevé des feuilles au loin et des ombres, sommets des rochers et des cailloux calculés une seule fois (environ 1 ms de moins par image en forêt sur un PC bon marché) ; musique et branches mortes au sol plus légères aussi ; même image, même jeu
 
 0.0.9.51 — Animaux sans à-coups : leurs modèles et leurs familles sont préparés d'avance, un peu à chaque image, au lieu de tout faire d'un coup quand un nouvel animal arrive (à-coup le plus long en marchant : 12 → 5 à 7 ms sur un PC bon marché) ; mêmes animaux, même comportement

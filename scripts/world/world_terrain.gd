@@ -285,6 +285,8 @@ func _hide_column(column: Vector2i) -> void:
 	for zone: Vector3i in worker_surface_zones.get(column, []):
 		worker_surfaces.erase(zone)
 	worker_surface_zones.erase(column)
+	worker_lawns.erase(column)
+	worker_pebbles.erase(column)
 	for zone: Vector3i in surface_jobs.keys():
 		if zone.x == column.x and zone.z == column.y:
 			surface_jobs.erase(zone)
@@ -533,6 +535,10 @@ var worker_done: Dictionary = {}
 var worker_surfaces: Dictionary = {}
 # 0.0.9.21 (#327, F6) : zones de worker_surfaces par colonne.
 var worker_surface_zones: Dictionary = {}
+# 0.0.9.53 (optimisation) : herbe et cailloux de la graine, calculés avec la colonne par le même fil (avant : ici, juste
+# après) ; gardés jusqu'à ce que la colonne les prenne (une seule fois : ensuite, refaits ici) ou sorte de la vue.
+var worker_lawns: Dictionary = {}
+var worker_pebbles: Dictionary = {}
 # Carré du lointain envoyé (clé de far_surveys) → résultat attendu.
 var worker_far: Dictionary = {}
 # Zones montées avec une surface d'un fil de calcul (mesures, tests).
@@ -626,6 +632,8 @@ func _collect_worker_results() -> void:
 			worker_surfaces[zone] = surfaces[zone]
 		var indexed: Array = worker_surface_zones.get_or_add(column, [])
 		indexed.append_array(surfaces.keys())
+		worker_lawns[column] = result.lawn
+		worker_pebbles[column] = result.pebbles
 
 # Surface d'une zone reçue d'un fil de calcul (et toujours valable : rien changé autour depuis), sinon [] ; retirée.
 func _take_worker_surface(zone: Vector3i) -> Array:
@@ -965,14 +973,34 @@ func _rebuild_lawn_tile(tile: Vector2i) -> void:
 	if is_instance_valid(lawn_tiles.get(tile)):
 		lawn_tiles[tile].free()
 	lawn_tiles.erase(tile)
-	# 0.0.8.94 : dalle en plein désert, sans motte posée dans le monde : aucune herbe, rien à calculer.
-	var checks: int = terrain.grass_checks(tile)
-	if checks == SmoothTerrain.GRASS_NONE and turf_cells.is_empty():
-		return
-	var node := TerrainMaterials.lawn_tile(tile, generated, terrain_seed, SAND_CENTER, SAND_RADIUS, _lawn_skip(tile, checks), terrain.height_at)
+	var node: MultiMeshInstance3D = null
+	if _worker_lawn_fits(tile):
+		node = TerrainMaterials.lawn_node(tile, worker_lawns[tile])
+	else:
+		# 0.0.8.94 : dalle en plein désert, sans motte posée dans le monde : aucune herbe, rien à calculer.
+		var checks: int = terrain.grass_checks(tile)
+		if checks != SmoothTerrain.GRASS_NONE or not turf_cells.is_empty():
+			node = TerrainMaterials.lawn_tile(tile, generated, terrain_seed, SAND_CENTER, SAND_RADIUS, _lawn_skip(tile, checks), terrain.height_at)
+	worker_lawns.erase(tile)
 	if node != null:
 		lawn.add_child(node)
 		lawn_tiles[tile] = node
+
+# 0.0.9.53 (optimisation) : l'herbe reçue d'un fil de calcul est celle de la graine : bonne seulement si le joueur n'a rien
+# changé là, comme le regarde _lawn_skip : terrain creusé ou posé (la colonne et ses voisines), blocs, herbe arrachée ou
+# gazon posé (carrés d'herbe d'une dalle : colonnes de 50 cm de 16 × dalle à 16 × dalle + 16).
+func _worker_lawn_fits(tile: Vector2i) -> bool:
+	if not worker_lawns.has(tile) or terrain.zone_column_changed(tile) or not generated.is_empty():
+		return false
+	if pulled_grass.is_empty() and turf_cells.is_empty():
+		return true
+	var low := tile * SmoothTerrain.POINTS
+	for x in range(low.x, low.x + SmoothTerrain.POINTS + 1):
+		for z in range(low.y, low.y + SmoothTerrain.POINTS + 1):
+			var column := Vector2i(x, z)
+			if pulled_grass.has(column) or turf_cells.has(column):
+				return false
+	return true
 
 # 0.0.8.94 (optimisation F2 : 2 ms par dalle d'herbe, 0,5 s à l'ouverture d'un monde) : le tri « herbe ou pas » d'une
 # dalle ne pose plus, pour chacun de ses 256 carrés d'herbe, les questions dont la réponse est « non » pour toute la

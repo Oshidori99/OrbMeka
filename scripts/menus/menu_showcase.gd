@@ -12,9 +12,9 @@ extends Node3D
 # 2 ou 3, choisis parmi les nouveautés : liste NEWS_RUNNERS ([id, peau], peau vide pour un animal).
 # Chacun prend son modèle Blender, sinon une forme simple (character_model.gd, partagé avec le jeu).
 # Le reste du fichier (sol, gazon, plage, ciel, caméra) ne change pas d'une version à l'autre.
-const NEWS_VERSION := "0.0.9.52"
-const NEWS_TEXT := "Arbres au loin et rochers dessinés plus vite
-sur un PC bon marché ; même image, même jeu"
+const NEWS_VERSION := "0.0.9.53"
+const NEWS_TEXT := "En marchant, l'herbe et les cailloux des nouvelles
+zones se préparent en arrière-plan ; carte corrigée"
 
 # 0.0.3.25 : les nouveautés en aller-retour sur l'herbe libre, devant la place de sable et pierre (sous le panneau des
 # menus, vers la droite), chacune sur sa rangée.
@@ -29,7 +29,7 @@ sur un PC bon marché ; même image, même jeu"
 # 0.0.9.27 : l'écureuil (son gland vert et brun, #389) et Nekoshi (Brioche renommé, #388). 0.0.9.28 : les mêmes. 0.0.9.29 : les mêmes. 0.0.9.30 : les mêmes. 0.0.9.31 : les mêmes. 0.0.9.32 : les mêmes. 0.0.9.33 : les mêmes.
 # 0.0.9.34 : les mêmes (ils jouent tous les deux avec la balle). 0.0.9.35 : les mêmes (Nekoshi refait, #388).
 # 0.0.9.36 : les mêmes (Nekoshi et le renard se laissent caresser, #364).
-# 0.0.9.37 : les mêmes (les écureuils au trou, #371). 0.0.9.38 : les mêmes. 0.0.9.39 : les mêmes. 0.0.9.40 : les mêmes. 0.0.9.41 : les mêmes. 0.0.9.42 : les mêmes. 0.0.9.43 : les mêmes. 0.0.9.44 : les mêmes. 0.0.9.45 : les mêmes. 0.0.9.46 : les mêmes. 0.0.9.47 : les mêmes. 0.0.9.48 : les mêmes. 0.0.9.49 : les mêmes. 0.0.9.50 : les mêmes. 0.0.9.51 : les mêmes. 0.0.9.52 : les mêmes.
+# 0.0.9.37 : les mêmes (les écureuils au trou, #371). 0.0.9.38 : les mêmes. 0.0.9.39 : les mêmes. 0.0.9.40 : les mêmes. 0.0.9.41 : les mêmes. 0.0.9.42 : les mêmes. 0.0.9.43 : les mêmes. 0.0.9.44 : les mêmes. 0.0.9.45 : les mêmes. 0.0.9.46 : les mêmes. 0.0.9.47 : les mêmes. 0.0.9.48 : les mêmes. 0.0.9.49 : les mêmes. 0.0.9.50 : les mêmes. 0.0.9.51 : les mêmes. 0.0.9.52 : les mêmes. 0.0.9.53 : les mêmes.
 const NEWS_RUNNERS := [["squirrel", ""], ["res://assets/animals/brioche.glb", ""]]
 const RAT_SHOWN := 0.75
 # 0.0.9.8 : hauteur montrée de chaque animal du monde (RAT_SHOWN sinon), et son animation de course (la première trouvée).

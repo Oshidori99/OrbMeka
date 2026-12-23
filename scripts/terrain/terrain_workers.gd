@@ -5,12 +5,15 @@ extends RefCounted
 # au fur et à mesure, deux fils ne doivent jamais écrire dans les mêmes. Le fil principal (celui des nœuds de Godot) envoie
 # des travaux et reçoit des résultats (des nombres seulement : hauteurs, surfaces, relevés du lointain) ; il crée les
 # maillages et les nœuds lui-même.
-# Travaux : « colonne » (hauteurs du sol de la colonne et surfaces de ses zones qui ne sont pas plates ; seulement pour une
-# colonne sans changement du joueur autour, la copie ne connaît que la graine), « lointain » (relevé d'un carré du lointain),
+# Travaux : « colonne » (hauteurs du sol de la colonne, surfaces de ses zones qui ne sont pas plates, son herbe et ses
+# cailloux ; seulement pour une colonne sans changement du joueur autour, la copie ne connaît que la graine),
+# « lointain » (relevé d'un carré du lointain),
 # « grotte » (0.0.8.95 : surfaces des zones de grotte d'une colonne, sans changement du joueur autour elle aussi).
 # Même graine = même monde : mêmes fonctions, mêmes nombres (tests/workers_test.gd compare avec le fil principal).
 const SmoothTerrain = preload("res://scripts/terrain/smooth_terrain.gd")
 const FarTerrain = preload("res://scripts/terrain/far_terrain.gd")
+const TerrainMaterials = preload("res://scripts/terrain/terrain_materials.gd")
+const WorldBasics = preload("res://scripts/world/world_basics.gd")
 
 # Fils de calcul : sur PC, selon le nombre de cœurs (au moins 1, au plus 2 : il reste toujours le fil principal, le rendu et
 # le son) ; sur le Web (export avec fils), 2. Mesuré (PC, marche en forêt, temps du jeu par image) : sans fils 13,9 ms,
@@ -234,9 +237,25 @@ static func _column(terrain: SmoothTerrain, column: Vector2i) -> Dictionary:
 	for zone: Vector3i in zones:
 		if not terrain.is_flat(zone):
 			surfaces[zone] = terrain.zone_surface(zone)
+	# 0.0.9.53 (optimisation) : l'herbe et les cailloux de la graine aussi, avant d'oublier les hauteurs et les sols de la
+	# colonne (avant : le fil principal les recalculait tous juste après, seulement pour eux).
+	var lawn := _lawn(terrain, column)
+	var pebbles := terrain.pebbles_in_zone(column)
 	terrain.forget_column(column)
 	terrain._surface_ys.erase(column)
-	return {"kind": "colonne", "column": column, "heights": heights, "zones": zones, "surfaces": surfaces}
+	return {"kind": "colonne", "column": column, "heights": heights, "zones": zones, "surfaces": surfaces, "lawn": lawn, "pebbles": pebbles}
+
+# L'herbe de la graine sur cette colonne (TerrainMaterials.lawn_buffer ; vide : aucune) : celle de world_terrain.gd
+# _rebuild_lawn_tile là où le joueur n'a rien changé.
+static func _lawn(terrain: SmoothTerrain, column: Vector2i) -> PackedFloat32Array:
+	var checks: int = terrain.grass_checks(column)
+	if checks == SmoothTerrain.GRASS_NONE:
+		return PackedFloat32Array()
+	var skip := _no_grass.bind(terrain, checks) if checks != 0 else Callable()
+	return TerrainMaterials.lawn_buffer(column, {}, terrain._seed, WorldBasics.SAND_CENTER, WorldBasics.SAND_RADIUS, skip, terrain.height_at)
+
+static func _no_grass(at: Vector3, terrain: SmoothTerrain, checks: int) -> bool:
+	return terrain.grass_blocked(Vector2i(roundi(at.x / SmoothTerrain.STEP), roundi(at.z / SmoothTerrain.STEP)), Vector2(at.x, at.z), checks)
 
 # Surfaces des zones de grotte d'une colonne (le même calcul que la file des grottes du monde, surface_job.gd).
 static func _cave_surfaces(terrain: SmoothTerrain, column: Vector2i, zones: Array) -> Dictionary:

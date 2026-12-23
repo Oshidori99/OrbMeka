@@ -5,11 +5,14 @@ extends SceneTree
 # colonne changée par le joueur est faite ici ; fils arrêtés quand le monde se ferme.
 # 0.0.8.95 (optimisation F1) : les zones de grotte aussi (mêmes surfaces qu'ici, anciennes générations comprises ; dans le
 # monde, elles viennent des fils, sauf celles d'une colonne changée par le joueur).
+# 0.0.9.53 (optimisation) : l'herbe et les cailloux de la graine aussi (montagne, désert, pinède, rive…) ; dans le monde,
+# jamais l'herbe d'origine sur un sol creusé ou posé, sous un bloc, là où elle a été arrachée ou là où elle a repoussé.
 const Settings = preload("res://scripts/menus/user_settings.gd")
 const Catalog = preload("res://scripts/world/world_catalog.gd")
 const Generation = preload("res://scripts/terrain/world_generation.gd")
 const SmoothTerrain = preload("res://scripts/terrain/smooth_terrain.gd")
 const FarTerrain = preload("res://scripts/terrain/far_terrain.gd")
+const TerrainMaterials = preload("res://scripts/terrain/terrain_materials.gd")
 const TerrainWorkers = preload("res://scripts/terrain/terrain_workers.gd")
 const WorldScript = preload("res://scripts/world/world.gd")
 var checks := 0
@@ -51,6 +54,56 @@ func _caves_by_column(terrain: SmoothTerrain, center: Vector2i, reach: int) -> D
 			by_column[column].append(zone)
 	return by_column
 
+# L'herbe de la graine sur une colonne, calculée ici avec toutes les questions posées à chaque carré (_grass_skipped du
+# monde, sans changement du joueur).
+func _seed_lawn(terrain: SmoothTerrain, column: Vector2i, terrain_seed: int) -> PackedFloat32Array:
+	var skip := func(at: Vector3) -> bool:
+		var spot := Vector2i(roundi(at.x / SmoothTerrain.STEP), roundi(at.z / SmoothTerrain.STEP))
+		return terrain.is_desert(Vector2(at.x, at.z)) or terrain.muddy(spot) or terrain.needle_floor(spot)
+	return TerrainMaterials.lawn_buffer(column, {}, terrain_seed, WorldScript.SAND_CENTER, WorldScript.SAND_RADIUS, skip, terrain.height_at)
+
+# Colonnes où l'herbe et les cailloux changent le plus : pied et haut des montagnes, rives, rivières, pinèdes, bord des
+# déserts, plage du départ.
+func _varied_columns(terrain: SmoothTerrain) -> Array[Vector2i]:
+	var spots: Array[Vector2] = [WorldScript.SAND_CENTER]
+	for found: Dictionary in terrain._all_mountains().slice(0, 4):
+		for turn in range(4):
+			spots.append(found.center + Vector2.from_angle(turn * TAU / 4.0) * found.radius * [0.2, 0.75, 0.9, 1.05][turn])
+	for lake: Dictionary in terrain.all_lakes().slice(0, 6):
+		spots.append((lake.start + lake.end) / 2.0 + Vector2(0.0, float(lake.radius) + 2.0))
+	for river: Dictionary in terrain.rivers().slice(0, 3):
+		spots.append(river.points[river.points.size() / 2])
+	for forest: Dictionary in terrain.forests().slice(0, 8):
+		if forest.kind == SmoothTerrain.FOREST_PINE:
+			spots.append(forest.center + Vector2(forest.radius, 0.0))
+	var edges := 0
+	for x in range(-47, 47):
+		for z in range(-47, 47, 5):
+			var at := (Vector2(x, z) + Vector2(0.5, 0.5)) * 8.0
+			if edges < 5 and terrain.is_desert(at) != terrain.is_desert(at + Vector2(8.0, 0.0)):
+				edges += 1
+				spots.append(at + Vector2(4.0, 0.0))
+	var result: Array[Vector2i] = []
+	for spot in spots:
+		var column := Vector2i(floori(spot.x / 8.0), floori(spot.y / 8.0))
+		if not column in result:
+			result.append(column)
+	return result
+
+# Carrés d'herbe montrés sur une dalle, et ceux que le monde y mettrait en calculant tout ici.
+func _shown_grass(world: Node3D, tile: Vector2i) -> int:
+	var node: Variant = world.lawn_tiles.get(tile)
+	return node.multimesh.instance_count if is_instance_valid(node) else 0
+
+func _wanted_grass(world: Node3D, tile: Vector2i) -> int:
+	return TerrainMaterials.lawn_points(tile, world.generated, world.terrain_seed, world.SAND_CENTER, world.SAND_RADIUS, world._grass_skipped, world.terrain.height_at).size()
+
+# Une dalle refaite alors que l'herbe d'un fil de calcul vient d'arriver : comme calculée ici, et l'herbe reçue oubliée.
+func _lawn_after(world: Node3D, tile: Vector2i, received: PackedFloat32Array) -> bool:
+	world.worker_lawns[tile] = received
+	world._rebuild_lawn_tile(tile)
+	return _shown_grass(world, tile) == _wanted_grass(world, tile) and _shown_grass(world, tile) != received.size() / 16 and not world.worker_lawns.has(tile)
+
 func _run() -> void:
 	root.size = Vector2i(1280, 720)
 	var seed := 3463503054
@@ -83,6 +136,9 @@ func _run() -> void:
 	check(await _wait_ready(workers, 2), "two workers prepare their own copy of the terrain")
 	# Colonnes variées : départ, loin, collines, et toutes celles des montagnes ou lacs proches de ces points.
 	var columns: Array[Vector2i] = [Vector2i(0, 0), Vector2i(3, -2), Vector2i(-12, 9), Vector2i(20, 20), Vector2i(-30, -25), Vector2i(41, -7)]
+	for column in _varied_columns(main):
+		if not column in columns:
+			columns.append(column)
 	for column in columns:
 		workers.add_column(column)
 	var tiles := [Vector2i(2, 1), Vector2i(-3, 4)]
@@ -94,6 +150,11 @@ func _run() -> void:
 	var surfaces_same := true
 	var zones_same := true
 	var surfaces_count := 0
+	var lawns_same := true
+	var pebbles_same := true
+	var pebbles_count := 0
+	# Dalles pleines d'herbe, en partie (bord de quelque chose), sans herbe.
+	var lawns := [0, 0, 0]
 	var far_same := true
 	for result: Dictionary in results:
 		if result.kind == "lointain":
@@ -112,9 +173,15 @@ func _run() -> void:
 		for zone: Vector3i in result.surfaces:
 			surfaces_count += 1
 			surfaces_same = surfaces_same and main.zone_surface(zone) == result.surfaces[zone]
+		lawns_same = lawns_same and result.lawn == _seed_lawn(main, column, seed)
+		lawns[0 if result.lawn.size() == 256 * 16 else (2 if result.lawn.is_empty() else 1)] += 1
+		pebbles_same = pebbles_same and result.pebbles == main.pebbles_in_zone(column)
+		pebbles_count += result.pebbles.size()
 	check(heights_same, "worker heights equal the main thread's")
 	check(zones_same, "worker surface zones equal the main thread's")
 	check(surfaces_same and surfaces_count > 0, "worker zone surfaces equal the main thread's (%d zones)" % surfaces_count)
+	check(lawns_same and lawns.min() > 0, "worker grass equals the main thread's (%d columns: %d full of grass, %d in part, %d bare)" % [columns.size(), lawns[0], lawns[1], lawns[2]])
+	check(pebbles_same and pebbles_count > 100, "worker pebbles equal the main thread's (%d pebbles)" % pebbles_count)
 	check(far_same, "worker far surveys equal the main thread's")
 	# 0.0.8.95 : zones de grotte, colonne par colonne (autour de plusieurs endroits).
 	var cave_columns := {}
@@ -167,6 +234,8 @@ func _run() -> void:
 			for zone: Vector3i in result.surfaces:
 				old_zones += 1
 				old_same = old_same and here_terrain.zone_surface(zone) == result.surfaces[zone]
+			if result.kind == "colonne":
+				old_same = old_same and result.lawn == _seed_lawn(here_terrain, result.column, seed) and result.pebbles == here_terrain.pebbles_in_zone(result.column)
 		old_workers.stop()
 		check(old_same, "generation %d: worker results equal the main thread's (%d zones, caves of %d columns)" % [version, old_zones, old_caves.size()])
 	# Dans le monde : les colonnes découvertes viennent des fils de calcul.
@@ -189,6 +258,16 @@ func _run() -> void:
 	var point := SmoothTerrain.point_of(Vector3(away.x, world.terrain.height_at(away.x, away.z) - 0.4, away.z))
 	world.terrain.set_density(point, -1.0)
 	check(world.terrain.zone_column_changed(edit_column) and not world._worker_fits(edit_column), "a column changed by the player is not sent to the workers")
+	# 0.0.9.53 : et, un peu plus loin, de l'herbe arrachée (le sol ne bouge pas : la colonne vient d'un fil de calcul).
+	var pulled_tile := Vector2i(1 << 20, 0)
+	for x in range(2, 7):
+		for z in range(-6, 7):
+			if pulled_tile.x == 1 << 20 and _seed_lawn(world.terrain, edit_column + Vector2i(x, z), seed).size() == 256 * 16:
+				pulled_tile = edit_column + Vector2i(x, z)
+	for x in range(6):
+		for z in range(6):
+			world.pulled_grass[pulled_tile * SmoothTerrain.POINTS + Vector2i(5 + x, 5 + z)] = true
+	check(world._worker_fits(pulled_tile), "pulled grass does not keep a column from the workers")
 	world.player.position = Vector3(away.x, world.terrain.height_at(away.x, away.z) + 1.0, away.z)
 	var before: int = world.worker_built
 	var start := Time.get_ticks_msec()
@@ -216,6 +295,60 @@ func _run() -> void:
 		equal = equal and mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] == surface[0] and mesh.surface_get_arrays(0)[Mesh.ARRAY_INDEX] == surface[6]
 		compared += 1
 	check(equal and compared >= 6, "pieces in the world are the same as computed here (%d compared)" % compared)
+	# 0.0.9.53 : l'herbe, venue des fils ou faite ici, est partout celle du calcul complet, changements du joueur compris.
+	start = Time.get_ticks_msec()
+	while not world.detail_queue.is_empty() and Time.get_ticks_msec() - start < 30000:
+		await process_frame
+	var tiles_wrong := 0
+	var patches := 0
+	for tile: Vector2i in world.built_columns:
+		patches += _shown_grass(world, tile)
+		tiles_wrong += 0 if _shown_grass(world, tile) == _wanted_grass(world, tile) else 1
+	check(tiles_wrong == 0 and patches > 20000, "same grass in the world as computed here (%d tiles, %d squares of grass, %d tiles wrong)" % [world.built_columns.size(), patches, tiles_wrong])
+	check(world.built_columns.has(pulled_tile) and _shown_grass(world, pulled_tile) > 150 and _shown_grass(world, pulled_tile) < 256, "no grass from the workers where it was pulled (%s: %d squares left)" % [pulled_tile, _shown_grass(world, pulled_tile)])
+	check(world.worker_lawns.is_empty() and world.worker_pebbles.is_empty(), "no worker grass or pebbles left over")
+	# Et si le joueur change quelque chose entre l'arrivée de l'herbe et le moment de la montrer : une dalle pleine d'herbe.
+	var full_tile := Vector2i(1 << 20, 0)
+	for tile: Vector2i in world.built_columns:
+		if _shown_grass(world, tile) == 256 and not world.terrain.zone_column_changed(tile):
+			full_tile = tile
+			break
+	var grown := _seed_lawn(world.terrain, full_tile, seed)
+	world.worker_lawns[full_tile] = grown.slice(0, 16)
+	world._rebuild_lawn_tile(full_tile)
+	var taken := _shown_grass(world, full_tile)
+	world._rebuild_lawn_tile(full_tile)
+	check(taken == 1 and _shown_grass(world, full_tile) == 256, "nothing changed: the worker's grass is the one shown, once")
+	var corner := full_tile * SmoothTerrain.POINTS
+	for change: Array in [["dug ground", Vector2i(7, 9), -1.0], ["ground added next door", Vector2i(-1, 4), 1.0]]:
+		var spot: Vector2i = corner + change[1]
+		var changed := Vector3i(spot.x, floori(world.terrain.ground_height(spot) / SmoothTerrain.STEP) + (1 if change[2] > 0.0 else 0), spot.y)
+		world.terrain.set_density(changed, change[2], SmoothTerrain.DIRT if change[2] > 0.0 else -1)
+		check(_lawn_after(world, full_tile, grown), "%s: not the worker's grass (%d squares left)" % [change[0], _shown_grass(world, full_tile)])
+		world.terrain.set_density(changed, world.terrain.base_density(changed))
+	check(not world.terrain.zone_column_changed(full_tile), "the ground is back as the seed made it")
+	for z in range(SmoothTerrain.POINTS):
+		world.pulled_grass[corner + Vector2i(SmoothTerrain.POINTS, z)] = true
+	check(_lawn_after(world, full_tile, grown), "grass pulled at the very edge of the tile: not the worker's grass (%d squares left)" % _shown_grass(world, full_tile))
+	for z in range(SmoothTerrain.POINTS):
+		world.pulled_grass.erase(corner + Vector2i(SmoothTerrain.POINTS, z))
+	world._generate_block(Vector3i(full_tile.x * 8 + 3, 0, full_tile.y * 8 + 5), 2)
+	check(_lawn_after(world, full_tile, grown), "a block: not the worker's grass (%d squares left)" % _shown_grass(world, full_tile))
+	world.generated.clear()
+	world.generated_by_zone.clear()
+	world._rebuild_lawn_tile(full_tile)
+	# Gazon posé là où la graine n'a pas d'herbe.
+	var bare_tile := Vector2i(1 << 20, 0)
+	for tile in _varied_columns(world.terrain):
+		if _seed_lawn(world.terrain, tile, seed).is_empty():
+			bare_tile = tile
+			break
+	for x in range(6):
+		for z in range(6):
+			world.turf_cells[bare_tile * SmoothTerrain.POINTS + Vector2i(4 + x, 4 + z)] = true
+	check(_lawn_after(world, bare_tile, PackedFloat32Array()), "turf on bare ground: it grows, whatever the worker says (%d squares)" % _shown_grass(world, bare_tile))
+	world.turf_cells.clear()
+	world._rebuild_lawn_tile(bare_tile)
 	# 0.0.8.95 : les grottes aussi. Un endroit avec des grottes ; une zone de grotte changée par le joueur avant d'y aller
 	# (un point au milieu : creusé dans la roche, ou comblé dans le vide) : faite ici, avec son changement.
 	var cave_column := Vector2i(1 << 20, 0)

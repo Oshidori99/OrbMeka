@@ -85,6 +85,8 @@ var normal_at := Callable()
 var entries: Array = []
 var bodies: Array = []
 var _drawn: Dictionary = {}
+# 0.0.9.53 (optimisation) : les nombres donnés à chaque dessin (MultiMesh.buffer) : un dessin pareil n'est pas renvoyé.
+var _drawn_rows: Dictionary = {}
 var _materials: Dictionary = {}
 var _dirty := false
 var rng := RandomNumberGenerator.new()
@@ -203,11 +205,13 @@ func rest_again(index: int, ground_y: float) -> bool:
 	if lowered:
 		entry.position = Vector3(entry.position.x, height, entry.position.z)
 		entry.erase("normal")
+		entry.erase("dessin")
 	var moved := lowered
 	# 0.0.8.31 : un bois repose sur ses appuis tout du long : le sol a pu changer sous un bout seulement.
 	if _kind(entry.item) == "bois" and ground_at.is_valid():
 		var before: Variant = entry.get("pose")
 		entry.erase("pose")
+		entry.erase("dessin")
 		var now := _wood_pose(entry)
 		moved = moved or not (before is Vector2 and (before as Vector2).distance_to(now) < 0.02)
 	if not moved:
@@ -839,41 +843,76 @@ func _process(_delta: float) -> void:
 		_dirty = false
 		_redraw()
 
+# Ce que le dessin reçoit pour cet objet : [l'objet, vrai s'il peut éclairer ou contenir des objets, le nom de son dessin,
+# ses nombres (ordre de MultiMesh.buffer), puis le dessin et les nombres de son feuillage s'il en a un].
+# 0.0.9.53 (optimisation) : gardé avec lui (« dessin »), calculé une seule fois : un objet posé ne change plus. Oublié
+# s'il est reposé (rest_again) ; refait si son objet est remplacé (feu nourri, torche brûlée…). Jamais gardé pour un tas
+# de feuilles : le seul dont les nombres changent sur place.
+func _drawing(entry: Dictionary) -> Array:
+	var item: Dictionary = entry.item
+	var stone := _look(item) >= 0 and stone_material != null
+	var key: String = "pierre/%d" % int(item.get("forme", 1)) if stone else "%s/%d/%d/%d" % [item.objet, int(item.get("forme", 1)), int(item.get("couleur", -1)), int(item.get("essence", -1))]
+	if _kind(item) in ["outil_brut", "outil_pierre"]:
+		key = "outil/" + ToolModels.key_of(item)
+	if _kind(item) == "tete":
+		key += "/p%d" % int(item.get("pierre", 1))
+	if _kind(item) == "bois":
+		# 0.0.8.22 : un bois est toujours un cylindre (sa « forme » ne change rien au dessin) : groupé par objet, essence
+		# et pointe seulement (bien moins de séries : un arbre coupé donne maintenant un bois par pièce).
+		key = "bois/%s/%d/%d" % [item.objet, int(item.get("essence", -1)), taper_step(item)]
+	# 0.0.8.23 : tas de feuilles : par essence et grandeur (tous les tas semblables en un seul dessin).
+	if _kind(item) == "feu":
+		key = "feu/%d" % int(Fire.is_lit(item))
+	if _kind(item) == "feuilles":
+		key = "tas/%d/%d" % [int(item.get("essence", 0)), leaf_pile_step(item)]
+	var row := _row(place_of(entry, _basis(item)))
+	if stone:
+		# Pierres : comme les cailloux du monde, couleur blanche et aspect dans les données de chaque objet.
+		row.append_array([1.0, 1.0, 1.0, 1.0, float(_look(item)), 0.0, 0.0, 0.0])
+	elif _kind(item) == "fruit":
+		var tint: Color = Color.WHITE if _two_tone(item) or item.objet == "noisette" else _color(item)
+		row.append_array([tint.r, tint.g, tint.b, tint.a])
+	var made := [item, ReturnOrb.is_orb(item) or Inventory.is_bag(item) or item.has("allume"), key, row]
+	# 0.0.7.12 : rameau : son petit feuillage (le même pour tous, aux feuilles de son essence).
+	if Inventory.ITEMS.get(item.objet, {}).get("feuilles", false):
+		made.append_array(["feuilles/%d" % int(item.get("essence", 0)), _row(place_of(entry, leaf_basis(item)))])
+	if _kind(item) != "feuilles":
+		entry.dessin = made
+	return made
+
+# Une place dans l'ordre de MultiMesh.buffer (12 nombres).
+static func _row(place: Transform3D) -> PackedFloat32Array:
+	var b := place.basis
+	return PackedFloat32Array([b.x.x, b.y.x, b.z.x, place.origin.x, b.x.y, b.y.y, b.z.y, place.origin.y, b.x.z, b.y.z, b.z.z, place.origin.z])
+
 # Un dessin par type, forme et couleur : tous les objets semblables ensemble ; l'aspect des pierres par objet.
+# 0.0.9.53 (optimisation) : refait plusieurs fois à chaque zone traversée, il recalculait tout pour chaque objet (10 µs
+# chacun). Maintenant ce qui est gardé avec l'objet (_drawing) est mis bout à bout et donné d'un coup au dessin.
 func _redraw() -> void:
 	var groups := {}
+	var special := []
 	for entry: Dictionary in entries:
 		if entry.get("hidden", false):
 			continue
-		var item: Dictionary = entry.item
-		var stone := _look(item) >= 0 and stone_material != null
-		var key: String = "pierre/%d" % int(item.get("forme", 1)) if stone else "%s/%d/%d/%d" % [item.objet, int(item.get("forme", 1)), int(item.get("couleur", -1)), int(item.get("essence", -1))]
-		if _kind(item) in ["outil_brut", "outil_pierre"]:
-			key = "outil/" + ToolModels.key_of(item)
-		if _kind(item) == "tete":
-			key += "/p%d" % int(item.get("pierre", 1))
-		if _kind(item) == "bois":
-			# 0.0.8.22 : un bois est toujours un cylindre (sa « forme » ne change rien au dessin) : groupé par objet, essence
-			# et pointe seulement (bien moins de séries : un arbre coupé donne maintenant un bois par pièce).
-			key = "bois/%s/%d/%d" % [item.objet, int(item.get("essence", -1)), taper_step(item)]
-		# 0.0.8.23 : tas de feuilles : par essence et grandeur (tous les tas semblables en un seul dessin).
-		if _kind(item) == "feu":
-			key = "feu/%d" % int(Fire.is_lit(item))
-		if _kind(item) == "feuilles":
-			key = "tas/%d/%d" % [int(item.get("essence", 0)), leaf_pile_step(item)]
-		if not groups.has(key):
-			groups[key] = {"item": item, "stone": stone, "list": []}
-		groups[key].list.append(entry)
-		# 0.0.7.12 : rameau : son petit feuillage (le même pour tous, aux feuilles de son essence).
-		if Inventory.ITEMS.get(item.objet, {}).get("feuilles", false):
-			var leaves_key := "feuilles/%d" % int(item.get("essence", 0))
-			if not groups.has(leaves_key):
-				groups[leaves_key] = {"item": item, "stone": false, "leaves": true, "list": []}
-			groups[leaves_key].list.append(entry)
+		var made: Variant = entry.get("dessin")
+		if made == null or not is_same(made[0], entry.item):
+			made = _drawing(entry)
+		if made[1]:
+			special.append(entry)
+		var same: Variant = groups.get(made[2])
+		if same == null:
+			groups[made[2]] = {"item": entry.item, "rows": (made[3] as PackedFloat32Array).duplicate()}
+		else:
+			same.rows.append_array(made[3])
+		if made.size() > 4:
+			if not groups.has(made[4]):
+				groups[made[4]] = {"item": entry.item, "leaves": true, "rows": PackedFloat32Array()}
+			groups[made[4]].rows.append_array(made[5])
 	for key in _drawn.keys():
 		if not groups.has(key):
 			_drawn[key].queue_free()
 			_drawn.erase(key)
+			_drawn_rows.erase(key)
 	for key in groups:
 		var group: Dictionary = groups[key]
 		var drawn: MultiMeshInstance3D = _drawn.get(key)
@@ -882,9 +921,9 @@ func _redraw() -> void:
 			drawn.name = "Objets"
 			drawn.multimesh = MultiMesh.new()
 			drawn.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-			# Pierres : comme les cailloux du monde, couleur blanche et aspect dans les données de chaque objet.
-			drawn.multimesh.use_colors = group.stone or _kind(group.item) == "fruit"
-			drawn.multimesh.use_custom_data = group.stone
+			var stone := _look(group.item) >= 0 and stone_material != null
+			drawn.multimesh.use_colors = stone or _kind(group.item) == "fruit"
+			drawn.multimesh.use_custom_data = stone
 			drawn.multimesh.mesh = leaf_tuft() if group.get("leaves", false) else _mesh(group.item)
 			drawn.material_override = Trees.material(clampi(int(group.item.get("essence", 0)), 0, 3), "leaves") if group.get("leaves", false) else _plain_material(group.item)
 			# 0.0.8.11 (rapport Web : les ombres coûtaient 17 ms de GPU) : les petits objets au sol ne projettent plus d'ombre
@@ -892,22 +931,16 @@ func _redraw() -> void:
 			drawn.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(drawn)
 			_drawn[key] = drawn
+		var rows: PackedFloat32Array = group.rows
+		if _drawn_rows.get(key) == rows:
+			continue
+		_drawn_rows[key] = rows
 		var multi := drawn.multimesh
-		multi.instance_count = group.list.size()
-		for at in range(group.list.size()):
-			var entry: Dictionary = group.list[at]
-			if group.get("leaves", false):
-				multi.set_instance_transform(at, place_of(entry, leaf_basis(entry.item)))
-				continue
-			multi.set_instance_transform(at, place_of(entry, _basis(entry.item)))
-			if group.stone:
-				multi.set_instance_color(at, Color.WHITE)
-				multi.set_instance_custom_data(at, Color(float(_look(entry.item)), 0.0, 0.0, 0.0))
-			elif _kind(entry.item) == "fruit":
-				multi.set_instance_color(at, Color.WHITE if _two_tone(entry.item) or entry.item.objet == "noisette" else _color(entry.item))
-	_update_orb_lights()
-	_update_glows()
-	_update_bag_contents()
+		multi.instance_count = rows.size() / (12 + (4 if multi.use_colors else 0) + (4 if multi.use_custom_data else 0))
+		multi.buffer = rows
+	_update_orb_lights(special)
+	_update_glows(special)
+	_update_bag_contents(special)
 
 # 0.0.8.3 (demande de l'utilisateur) : chaque orbe de retour posée luit et éclaire un peu autour d'elle (au plus
 # MAX_ORB_LIGHTS, pour rester léger).
@@ -919,12 +952,12 @@ var _orb_lights: Array = []
 const BAG_GROUND_SPOTS := [Vector3(-0.07, 0.035, 0.02), Vector3(0.0, 0.04, -0.03), Vector3(0.07, 0.035, 0.015), Vector3(0.03, 0.06, 0.04)]
 var _bag_contents: Array = []
 
-func _update_bag_contents() -> void:
+func _update_bag_contents(among: Array = entries) -> void:
 	for node in _bag_contents:
 		if is_instance_valid(node):
 			node.queue_free()
 	_bag_contents.clear()
-	for entry: Dictionary in entries:
+	for entry: Dictionary in among:
 		if entry.get("hidden", false) or not Inventory.is_bag(entry.item) or not entry.item.has("sac_id"):
 			continue
 		var slots: Array = Inventory.stored_bags.get(int(entry.item.sac_id), [])
@@ -955,9 +988,9 @@ func _update_bag_contents() -> void:
 		add_child(holder)
 		_bag_contents.append(holder)
 
-func _update_orb_lights() -> void:
+func _update_orb_lights(among: Array = entries) -> void:
 	var spots: Array = []
-	for entry: Dictionary in entries:
+	for entry: Dictionary in among:
 		if not entry.get("hidden", false) and ReturnOrb.is_orb(entry.item) and spots.size() < MAX_ORB_LIGHTS:
 			spots.append(entry.position)
 	while _orb_lights.size() > spots.size():
@@ -1056,9 +1089,9 @@ func burn_all(minutes: float) -> bool:
 	return changed_state
 
 # Lumière (et flamme d'une torche) des feux et torches allumés posés : les MAX_LIGHTS plus proches de la caméra.
-func _update_glows() -> void:
+func _update_glows(among: Array = entries) -> void:
 	var lit: Array = []
-	for entry: Dictionary in entries:
+	for entry: Dictionary in among:
 		if not entry.get("hidden", false) and Fire.is_lit(entry.item):
 			lit.append(entry)
 	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
