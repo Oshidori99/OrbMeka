@@ -1,0 +1,17 @@
+version = 0.0.9.54
+carte = AMD Radeon(TM) 610M
+rendu = forward_plus
+qualite = balanced
+fenetre = 1920 x 1080
+depart.jeu_ms = 25.87
+depart.ancien_ms = 26.29  (gain -0.41 ms, -2 % ; de -1.78 à 2.23 selon les tours)
+foret.jeu_ms = 35.37
+foret.ancien_ms = 41.22  (gain -5.86 ms, -17 % ; de -5.94 à -5.81 selon les tours)
+matieres.jeu_ms = 28.09
+matieres.ancien_ms = 30.07  (gain -1.98 ms, -7 % ; de -2.12 à -1.82 selon les tours)
+duree_s = 57.837
+fini = 1
+processus.memoire_au_plus_mo = 1972.4
+processus.memoire_privee_au_plus_mo = 1985.5
+processus.duree_s = 60.6
+processus.erreurs_de_script = 0

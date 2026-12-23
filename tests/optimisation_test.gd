@@ -9,6 +9,7 @@ const Generation = preload("res://scripts/terrain/world_generation.gd")
 const SmoothTerrain = preload("res://scripts/terrain/smooth_terrain.gd")
 const TerrainWorkers = preload("res://scripts/terrain/terrain_workers.gd")
 const WorldScript = preload("res://scripts/world/world.gd")
+const TerrainMaterials = preload("res://scripts/terrain/terrain_materials.gd")
 const Diagnostic = preload("res://scripts/diagnostic/diagnostic.gd")
 const FrozenShot = preload("res://scripts/menus/frozen_shot.gd")
 var checks := 0
@@ -100,7 +101,15 @@ func _run() -> void:
 	# 0.0.9.49 : le bord de la plage seulement près d'elle, les cases de gravier trop loin sautées, les petites octaves des
 	# seuils seulement si elles comptent ; mêmes cailloux et mêmes seuils que l'ancienne formule (vérifié ici par le calcul,
 	# et point par point sur l'image par tools/mesure_sol.gd).
-	check(shader_text.contains("if (from_center < sand_radius + 0.71) {") and shader_text.contains("float reach = best * 0.851;") and shader_text.contains("reach = best * size * 1.001;") and shader_text.contains("vec3(hash3(c), hash3(c + 13.1), hash3(c + 27.7))") and shader_text.contains("if (sum + 0.4301 <= low) { return 0.0; }"), "ground shader: beach edge, far gravel cells and small octaves only where they count (0.0.9.49)")
+	check(shader_text.contains("if (from_center < sand_radius + 0.71) {") and shader_text.contains("float reach = best * 0.851;") and shader_text.contains("reach = best * size * 1.001;") and shader_text.contains("float d = length(q - c - drawn.rgb) / size;") and shader_text.contains("if (sum + 0.4301 <= low) { return 0.0; }"), "ground shader: beach edge, far gravel cells and small octaves only where they count (0.0.9.49)")
+	# 0.0.9.55 (#406) : grains et cailloux plats lus dans deux petites images de hasard, toujours les mêmes, dans chaque matière.
+	var ground: ShaderMaterial = TerrainMaterials.surface(true)
+	var rock: ShaderMaterial = TerrainMaterials.surface()
+	var grain: ImageTexture3D = ground.get_shader_parameter("grain_noise")
+	var table: ImageTexture3D = ground.get_shader_parameter("pebble_table")
+	check(grain != null and grain.get_width() == 32 and grain.get_depth() == 32 and table != null and table.get_width() == 64 and table.get_depth() == 64, "ground: the two small random images are there")
+	check(rock.get_shader_parameter("grain_noise") == grain and rock.get_shader_parameter("pebble_table") == table, "ground: one pair of images for every material")
+	check(shader_text.contains("return textureLod(grain_noise, (i + f + 0.5) / 32.0, 0.0).r;") and shader_text.contains("textureLod(pebble_table, (c + 0.5) / 64.0, 0.0)"), "ground shader reads its grain in the images")
 	var draws := RandomNumberGenerator.new()
 	draws.seed = 49
 	var pebbles_same := true

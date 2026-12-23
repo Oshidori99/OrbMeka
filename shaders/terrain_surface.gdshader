@@ -56,6 +56,20 @@ float noise3(vec3 p) {
 		mix(mix(hash3(i+vec3(0,0,1)),hash3(i+vec3(1,0,1)),f.x),
 		mix(hash3(i+vec3(0,1,1)),hash3(i+vec3(1,1,1)),f.x),f.y),f.z);
 }
+// 0.0.9.55 (#406) : les petits grains (quelques centimètres) et les cailloux plats du gravier sont lus dans deux petites images
+// de hasard (terrain_materials.gd) au lieu d'être calculés : une lecture remplace huit tirages. Les grandes taches gardent
+// noise3 : lues dans une image de 32 cases, elles se répéteraient à vue d'œil.
+uniform sampler3D grain_noise : filter_linear, repeat_enable, hint_default_white;
+uniform sampler3D pebble_table : filter_nearest, repeat_enable, hint_default_white;
+float grain3(vec3 p) {
+	vec3 i = floor(p);
+	vec3 f = fract(p);
+	f = f*f*(3.0-2.0*f);
+	return textureLod(grain_noise, (i + f + 0.5) / 32.0, 0.0).r;
+}
+// Points isolés (grains sombres du sable, miettes) : l'image est traversée de biais (une rotation), sinon les mêmes points
+// reviendraient tous les 34 cm sur un sol plat (vu sur captures).
+const mat3 GRAIN_TILT = mat3(vec3(0.36, 0.48, -0.8), vec3(-0.8, 0.6, 0.0), vec3(0.48, 0.64, 0.6));
 float fbm(vec3 p) {
 	if (simple_look) { return noise3(p); }
 	return noise3(p)*0.57 + noise3(p*2.03+11.7)*0.28 + noise3(p*4.17+31.2)*0.15;
@@ -67,18 +81,18 @@ float fbm(vec3 p) {
 const float FINE_NEAR = 14.0;
 const float FINE_FAR = 24.0;
 float fine_noise(vec3 p, float fade) {
-	return fade > 0.0 ? mix(0.5, noise3(p), fade) : 0.5;
+	return fade > 0.0 ? mix(0.5, grain3(p), fade) : 0.5;
 }
 // Seuil d'un bruit fin (taches, reflets) : moyenne « mean » au loin.
 float fine_step(float low, float high, vec3 p, float fade, float mean) {
-	return fade > 0.0 ? mix(mean, smoothstep(low, high, noise3(p)), fade) : mean;
+	return fade > 0.0 ? mix(mean, smoothstep(low, high, grain3(GRAIN_TILT * p)), fade) : mean;
 }
 // fbm dont les deux petites octaves sont fines (la grande reste).
 float fbm_fine(vec3 p, float fade) {
 	if (simple_look) { return noise3(p); }
 	float large = noise3(p)*0.57;
 	if (fade <= 0.0) { return large + 0.5*0.43; }
-	return large + mix(0.5, noise3(p*2.03+11.7), fade)*0.28 + mix(0.5, noise3(p*4.17+31.2), fade)*0.15;
+	return large + mix(0.5, grain3(p*2.03+11.7), fade)*0.28 + mix(0.5, grain3(p*4.17+31.2), fade)*0.15;
 }
 // 0.0.9.49 : smoothstep(low, high, fbm(p)) sans calculer les petites octaves quand elles ne peuvent plus rien changer
 // (elles ajoutent de 0 à 0,43, puis de 0 à 0,15) : même résultat.
@@ -290,7 +304,7 @@ void fragment() {
 	}
 	if (gravel > 0.01 && gravel_fade > 0.0) {
 		// Cailloux d'environ 6 à 12 cm, centres décalés au hasard, taille de chacun au hasard : bombés, joints sombres irréguliers.
-		vec3 q = p * 11.0 + (vec3(noise3(p * 3.0), noise3(p * 3.0 + 9.0), noise3(p * 3.0 + 21.0)) - 0.5) * 0.6;
+		vec3 q = p * 11.0 + (vec3(grain3(p * 3.0), grain3(p * 3.0 + 9.0), grain3(p * 3.0 + 21.0)) - 0.5) * 0.6;
 		vec3 cell = floor(q);
 		// 0.0.9.49 (mesuré : ces 27 cases coûtaient 8 ms par image en forêt sur un PC bon marché) : les cases du côté le plus
 		// proche d'abord (0, ce côté, puis l'autre) : le bon caillou se trouve vite. Une case trop loin pour contenir un
@@ -310,11 +324,12 @@ void fragment() {
 					float reach = best * 0.851;
 					if (dot(far, far) > reach * reach) { continue; }
 					vec3 c = cell + step_to;
-					float size = 0.45 + hash3(c + 41.3) * 0.4;
+					// Place (rgb) et taille (a) du caillou de cette case.
+					vec4 drawn = textureLod(pebble_table, (c + 0.5) / 64.0, 0.0);
+					float size = 0.45 + drawn.a * 0.4;
 					reach = best * size * 1.001;
 					if (dot(far, far) > reach * reach) { continue; }
-					vec3 centre = c + vec3(hash3(c), hash3(c + 13.1), hash3(c + 27.7));
-					float d = length(q - centre) / size;
+					float d = length(q - c - drawn.rgb) / size;
 					if (d < best) { best = d; pick = c; }
 				}
 			}
@@ -324,9 +339,9 @@ void fragment() {
 		vec3 pebble = mix(vec3(0.2,0.195,0.185), vec3(0.5,0.48,0.44), tone);
 		pebble = mix(pebble, vec3(0.4,0.31,0.22), step(0.78, hash3(pick + 5.0)) * 0.8);
 		pebble = mix(pebble, vec3(0.58,0.56,0.52), step(0.93, hash3(pick + 8.0)) * 0.7);
-		pebble *= 0.7 + dome * 0.38 + (noise3(p * 140.0) - 0.5) * 0.08;
+		pebble *= 0.7 + dome * 0.38 + (grain3(p * 140.0) - 0.5) * 0.08;
 		// Entre les cailloux : grains plus fins et terre sombre.
-		vec3 grit = mix(vec3(0.07,0.06,0.05), vec3(0.24,0.22,0.19), noise3(p * 70.0));
+		vec3 grit = mix(vec3(0.07,0.06,0.05), vec3(0.24,0.22,0.19), grain3(p * 70.0));
 		vec3 gravel_color = mix(grit, pebble, smoothstep(0.0, 0.25, dome));
 		albedo = mix(albedo, mix(vec3(0.29,0.27,0.24), gravel_color, gravel_fade), gravel);
 		height = mix(height, dome * 0.01 * gravel_fade, gravel);

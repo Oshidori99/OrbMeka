@@ -141,7 +141,7 @@ Sur la carte rapide il n'y a rien à gagner ici (déjà 60 ips). Ensemble (estim
 | Choix | N° | Idée | Coût mesuré | Gain espéré | Gain réel | Type | Risque | Modèle, effort |
 |---|---|---|---|---|---|---|---|---|
 | [x] | **G1** ★★★ | Sol : ne plus calculer ce qui ne se voit pas (la terre sous l'herbe, l'herbe sous la terre posée, les taches de Roche-mère ailleurs que sur elle) | Sol : 16 à 42 ms sur 40 à 61 (Équilibré), 7 à 19 sur 22 à 30 (Performance) | − 4 à − 10 ms (Équilibré), − 2 à − 5 ms (Performance) | **0.0.8.90** : − 2 à − 13,5 ms (Équilibré : 21 → 25 ips en marchant), 0 à − 4 ms (Performance : 42 → 46 ips) ; image identique au point près | pure | faible : images comparées point par point | Fable, élevé |
-| [ ] | **G2** ★★ | Sol : le grain lu dans une petite image, au lieu d'être calculé pour chaque point | comme G1 | − 6 à − 15 ms (Équilibré), − 3 à − 5 ms (Performance), en plus de G1 ; l'essai le dira | | sacrifice : le dessin du grain change un peu (mêmes couleurs) ; image à faire avec l'essai | moyen (aspect, Web) | Fable, élevé |
+| [x] | **G2** ★★ | Sol : le grain lu dans une petite image, au lieu d'être calculé pour chaque point | comme G1 | − 6 à − 15 ms (Équilibré), − 3 à − 5 ms (Performance), en plus de G1 ; l'essai le dira | **0.0.9.55** : forêt − 6 ms, ailleurs − 0,4 à − 5 ms (Équilibré) ; voir 8.1 | sacrifice : le dessin du grain change un peu (mêmes couleurs) ; image à faire avec l'essai | moyen (aspect, Web) | Fable, élevé |
 | [x] | **G3** ★★ | (0.0.8.97) Anticrénelage : un choix « Léger » en plus de Oui / Non ; la qualité Équilibré le prendrait | celui d'aujourd'hui : 4 à 10 ms (Équilibré) | − 2 à − 8 ms (mesuré) | | sacrifice : images 4.1 | faible | Opus, moyen |
 | [x] | **G4** ★★ | (0.0.8.97) Résolution 3D à 75 %, agrandie nette, pour la qualité Performance | — | − 4,5 à − 7 ms (mesuré) : 42 → environ 52 ips | | sacrifice : images 4.2 | faible | Opus, moyen |
 | [ ] | **G5** ★ | Ciel moins cher (mêmes couleurs) | 1 à 3 ms | − 1 à − 2 ms | | à étudier | moyen (lune, reflets de l'eau) | Fable, moyen |
@@ -250,7 +250,7 @@ Agrandie simplement (pour comparer : plus floue, mais 2 à 3 ms de moins encore)
 
 ### 4.3 Grain du sol (G2) et vitrine de l'accueil (D3)
 
-Pas encore d'image : elle se fait avec un essai, au début du lot. Rien n'entre dans le jeu avant ton accord sur l'image.
+Grain du sol : images en 8.3 (fait en 0.0.9.55).
 
 Les autres essais (sans ombres, ombres plus petites, sol simple, arbres à 28 m) et les autres endroits se refont avec
 `.\tools\mesurer.ps1 -Carte 0 -Etapes images -Nom images` (ajouter `-Qualite performance` au besoin) : une image par
@@ -749,6 +749,12 @@ par carré de 50 cm, avec la réponse du premier point demandé ; l'herbe calcul
 des trois quarts des dalles). Le fil principal la fait de nouveau, et leur carte ne reprend pas les relevés du lointain. Vérifié sur un monde de
 chaque génération : les 35 suivantes n'ont jamais été touchées.
 
+**0.0.9.55 (#406) — Grain du sol lu dans une petite image** (choisi par l'utilisateur le 23.12 : l'aspect change un peu). Petits bruits et
+cailloux plats du gravier lus dans deux images de hasard (32³ et 64³, 1 Mo) ; les grandes taches restent calculées. Ancien et nouveau
+shader à tour de rôle, deux passages sur la Radeon (`docs/mesures/0.0.9.55_*_grain-du-sol*.txt`) : forêt 61,2 → 54,9 puis 41,2 → 35,4 ms (−10 et
+−14 %), départ −12 et −2 %, toutes les matières −8 et −7 % ; un seul passage : lac −8 %, montagne −7 %, rivière −4 %. Les points isolés
+(grains sombres du sable, miettes) sont lus de biais dans l'image : sinon ils revenaient tous les 34 cm. Ajouté entre les deux passages.
+
 ### 8.2 Essayé, pas gardé
 
 Mesuré et retiré : pas de gain, ou une image qui change.
@@ -768,22 +774,20 @@ Gains sur la Radeon 610M en qualité Équilibré. ★ : conseillé.
 
 | | Idée | Ce qui change | Gain | Conseil |
 |---|---|---|---|---|
-| ★ | **Grain du sol lu dans une petite image** (1 Mo) au lieu d'être calculé | Même aspect, mais chaque petit grain et chaque caillou plat est dessiné autrement (images plus bas) ; les mondes ne changent pas | Forêt 36,5 → 30,3 ms (−17 %), départ −7 %, lac −5 % (mesuré) | Oui : le plus gros gain qui reste. **Choisi le 23.12 : en dernier dans la 0.1.1 (#406), effort moyen** |
 | ★ | **Accueil figé** sur une carte graphique lente, aussi en Équilibré (déjà le cas en Ultra, Performance et sur le Web) | La vitrine de l'accueil ne bouge plus | 33 → 1 ms à l'accueil, rien en partie (mesuré en Performance) | Oui |
 | ★ | **Shaders préparés à l'export** (« Shader Baker » de Godot) | Rien à l'écran ; l'export doit se faire sous Windows, avec une fenêtre (aujourd'hui sur GitHub, sous Linux) | Premier lancement plus court et, sans doute, plus d'arrêt brutal (8.4) | À essayer dans une version à part |
 | ★ | **Terrain au loin avec moins de triangles** (#191, déjà dans la 0.1.6) | Relief un peu plus simple au loin | à mesurer | Oui, en 0.1.6 |
 | | Garder 10 mondes préparés (`cache/graines`) au lieu de 4 | Un peu de disque en plus | Ouverture 2 fois plus rapide pour qui a plus de 4 mondes (1,7 s au lieu de 3,4) | Oui, si tu en ouvres souvent plus de 4 |
 | | Feuilles taillées dans les ombres des arbres seulement | Au plus 0,04 % des points, dans les ombres | Forêt −0,9 ms (2 %), presque rien ailleurs (mesuré) | Possible, sans rien voir ; petit gain |
-| | Tirages au hasard du gravier partagés entre cases voisines | 0,37 % des points, dans le gravier | Forêt −1,5 ms (mesuré) | Inutile si le grain du sol est choisi |
 | | Reflets du ciel seulement sur l'eau | Sol, arbres et rochers un peu moins brillants (2 à 8 niveaux sur 255) | 0,5 à 1,5 ms (estimé) | À voir en images d'abord |
 | | Animaux simulés de près jusqu'à 70 m et leur territoire, au lieu de 96 m | Rien à l'écran, mais les animaux ne sont plus aux mêmes endroits | 0,06 à 0,09 ms de calcul (estimé) | Non : trop peu |
 | | Ombres en un seul niveau, carte des ombres deux fois plus petite, bords durs, reflets de l'eau plus petits | Ombres ou reflets nettement moins beaux | 0,2 à 2,5 ms | Non |
 
-Le grain du sol, forêt puis départ (en haut, aujourd'hui ; en bas, avec l'idée) :
+Le grain du sol, **fait en 0.0.9.55** (8.1), forêt puis départ (en haut, avant ; en bas, après) :
 
-![Forêt : aujourd'hui en haut, grain lu dans une image en bas](images/optimisation/equilibre_foret_grain_dans_une_image.jpg)
+![Forêt : avant en haut, grain lu dans une image en bas](images/optimisation/equilibre_foret_grain_dans_une_image.jpg)
 
-![Départ : aujourd'hui en haut, grain lu dans une image en bas](images/optimisation/equilibre_depart_grain_dans_une_image.jpg)
+![Départ : avant en haut, grain lu dans une image en bas](images/optimisation/equilibre_depart_grain_dans_une_image.jpg)
 
 ### 8.4 Vu en passant : arrêts brutaux de Godot
 
