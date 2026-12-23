@@ -152,12 +152,16 @@ aller vite. Toujours vérifier avec **son** personnage
 Web : ne pas mesurer dans le navigateur intégré de Claude (environ 1 FPS) ni y ouvrir itch.io (vérification anti-robot impossible) ; mesurer l'export Web autrement ou demander à l'utilisateur.
 
 ## Rythme de publication
-**Publier chaque version** (« Nouvelle version » étapes 1 à 5 : push sur
-`dev`, fusion dans `main`, tag, Release, Project), titrée « X.Y.Z — Titre ».
-**Tous les tests sur GitHub une version sur 5** seulement : ajouter `[tests]` à la fin du titre du commit de cette version
-(l'Action Dev ne lance les tests que pour un commit marqué ainsi, ou lancée à la main) ; attendre son résultat et corriger
-aussitôt s'ils échouent. Les autres versions : tests de ce qui a changé, en local, avant le commit. Compteur dans la
-mémoire (publish-every-third.md).
+**Une Release sur 5 versions** (choix de l'utilisateur, 23.12, dès la 0.1.1.2 ; avant : à chaque version) :
+- **4 versions sur 5** : « Nouvelle version » étapes 0 à 4, tests de ce qui a changé en local, commit et push sur `dev` seulement
+  (« X.Y.Z — Titre ») : ni `main`, ni tag, ni Release (la page d'essais Web se met à jour toute seule).
+- **La 5e** : `[tests]` à la fin du titre du commit (l'Action Dev lance alors tous les tests ; aussi à la main), push sur `dev`,
+  attendre son résultat et corriger ; **une fois verte** : étape 5 (`main`, tag, Release, itch.io). Le texte de la Release
+  reprend les nouveautés de toutes les versions depuis la dernière Release.
+- **Deux exceptions**, publiées comme la 5e, sans attendre : la **dernière version d'une série**, et la correction d'un **bug grave**.
+  Le compteur repart de zéro après chaque Release (mémoire : publish-every-third.md ; dernière Release : 0.1.1.1).
+- Les versions sans Release n'apparaissent pas dans le launcher : le dire dans « À tester » (elles se testent dans Godot, F5).
+
 Toujours fermer les issues terminées (avec la version qui les a faites) et les passer en Done dans le Project.
 
 ## Branches et builds
@@ -212,9 +216,11 @@ L'utilisateur peut lancer Claude Code dans le cloud depuis son téléphone, sur 
 3. Section dans docs/README.md : ce qui change, tests réussis, ce qui reste à tester. À la fin d'une série, ses sections vont
    dans docs/anciennes-versions/<série>.md (docs/README.md garde la série en cours et le guide).
 4. Item dans le GitHub Project (Done une fois fini).
-5. Commit sur `dev`, puis fusionner dans `main` (`git checkout main`, `git merge dev`),
+5. **Seulement pour une version publiée** (une sur 5, voir « Rythme de publication » ; les autres : commit et push sur `dev`) :
+   commit sur `dev`, Action Dev verte, puis fusionner dans `main` (`git checkout main`, `git merge dev -m "X.Y.Z"`),
    créer le tag (`git tag vX.Y.Z`), pousser (`git push origin main dev vX.Y.Z`), revenir sur `dev`.
-   Vérifier que l'Action Build est verte et que la Release existe.
+   Vérifier que l'Action Build est verte et que la Release existe, puis y mettre les nouveautés de toutes les versions depuis la
+   dernière Release, prises dans HISTORIQUE.txt (`gh release edit vX.Y.Z --notes-file <fichier>`).
 6. Au début d'une nouvelle série, rappeler à l'utilisateur de sauvegarder lui-même les fichiers Blender (.blend).
 
 gh CLI : "C:\Program Files\GitHub CLI\gh.exe" (connecté en Oshidori99).
