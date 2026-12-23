@@ -1,6 +1,6 @@
 extends SceneTree
 # 0.0.8.106 (bug signalé par l'utilisateur : Récupérer ne prenait qu'une poignée, quelle que soit la taille du geste) :
-# R + I, ou B + T « Récupérer des matériaux » puis clic gauche : autant de poignées que la taille (1, 2, 4 sous-cellules),
+# R + I, ou Alt + B « Récupérer des matériaux » puis clic gauche : autant de poignées que la taille (1, 2, 4 sous-cellules),
 # seulement la matière visée, durée comme creuser (0,8 par groupe de 4), mains pleines : seulement ce qui rentre.
 const Inventory = preload("res://scripts/items/inventory.gd")
 const SmoothTerrain = preload("res://scripts/terrain/smooth_terrain.gd")
@@ -91,9 +91,9 @@ func _run() -> void:
 		check(taken.size() == cells and handfuls(world) == cells, "size %d: %d handfuls taken (%d)" % [size, cells, handfuls(world)])
 		check(taken.all(func(point: Vector3i) -> bool: return terrain.density(point) <= 0.0), "size %d: every handful leaves the ground" % size)
 		check(absf(seconds - expected_seconds[size]) < 0.11, "size %d: %.2f s (expected %.1f s)" % [size, seconds, expected_seconds[size]])
-	# B + T « Récupérer des matériaux » et clic gauche : le même geste (le joueur appelle step_gather dans les deux cas).
+	# Alt + B « Récupérer des matériaux » et clic gauche : le même geste (le joueur appelle step_gather dans les deux cas).
 	var player_code := FileAccess.get_file_as_string("res://scripts/player/player.gd")
-	check(player_code.contains("Input.is_action_pressed(\"gather\") or (left_mode == 2 and breaking_held)"), "R + I and the B + T gather mode with the left click use the same gesture")
+	check(player_code.contains("Input.is_action_pressed(\"gather\") or (left_mode == 2 and breaking_held)"), "R + I and the Alt + B gather mode with the left click use the same gesture")
 	# Matière mélangée : seulement la matière visée ; le sable à côté reste.
 	player.brush_size = 2
 	empty_inventory(world)

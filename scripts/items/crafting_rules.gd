@@ -79,10 +79,12 @@ static func braid_seconds(with_flake: bool) -> float:
 # du haut ; GROUP_OF : l'action interne et son bouton ; GROUP_CHOICES : les choix de chaque groupe ([id, action, tête]).
 const SHOWN_ACTIONS := ["tresser", "tailler", "fendre", "assembler", "ficeler", "nouer", "detresser", "defaire", "relier", "ecorcer", "feu"]
 # 0.0.9.10 (#329) : la pelote de fibres, un choix de « Assembler ».
-const GROUP_OF := {"epieu": "tailler", "gourdin": "tailler", "torche": "assembler", "archet": "assembler", "pelote": "assembler", "balle_fibres": "assembler"}
-const GROUP_CHOICES := {"tailler": [["eclat", "tailler", "eclat"], ["hache", "tailler", "hache"], ["pioche", "tailler", "pioche"], ["epieu", "epieu", ""], ["gourdin", "gourdin", ""]],
-	"assembler": [["outil", "assembler", ""], ["torche", "torche", ""], ["archet", "archet", ""], ["pelote", "pelote", ""], ["balle_fibres", "balle_fibres", ""]]}
-const CHOICE_NAMES := {"eclat": "Éclat", "hache": "Tête de hache", "pioche": "Tête de pioche", "epieu": "Épieu", "gourdin": "Gourdin", "outil": "Hache ou pioche", "torche": "Torche", "archet": "Archet à feu", "pelote": "Pelote de fibres", "balle_fibres": "Balle de fibres"}
+const GROUP_OF := {"epieu": "tailler", "gourdin": "tailler", "torche": "assembler", "archet": "assembler", "pelote": "assembler", "balle_fibres": "tresser"}
+# 0.1.1.1 (demande de l'utilisateur) : la balle de fibres est un choix de « Tresser », avec la ficelle (avant : « Assembler »).
+const GROUP_CHOICES := {"tresser": [["ficelle", "tresser", ""], ["balle_fibres", "balle_fibres", ""]],
+	"tailler": [["eclat", "tailler", "eclat"], ["hache", "tailler", "hache"], ["pioche", "tailler", "pioche"], ["epieu", "epieu", ""], ["gourdin", "gourdin", ""]],
+	"assembler": [["outil", "assembler", ""], ["torche", "torche", ""], ["archet", "archet", ""], ["pelote", "pelote", ""]]}
+const CHOICE_NAMES := {"ficelle": "Ficelle", "eclat": "Éclat", "hache": "Tête de hache", "pioche": "Tête de pioche", "epieu": "Épieu", "gourdin": "Gourdin", "outil": "Hache ou pioche", "torche": "Torche", "archet": "Archet à feu", "pelote": "Pelote de fibres", "balle_fibres": "Balle de fibres"}
 
 static func group_of(action: String) -> String:
 	return GROUP_OF.get(action, action)
@@ -309,7 +311,8 @@ static func fits_more(role: String, value: Dictionary) -> bool:
 		"outil_fait":
 			return BOUND.has(id) or BOUND.values().has(id)
 		"outil_use":
-			return BOUND.values().has(id)
+			# 0.1.1.1 (choix de l'utilisateur) : une seule fois par outil.
+			return BOUND.values().has(id) and int(value.get("relie", 0)) == 0
 		# 0.0.8.44 : torche, archet, feu de camp ; écorce de pin (torche forte).
 		"baton_torche":
 			return _wood_size(value, TORCH_THICKNESS, TORCH_LENGTH)
@@ -423,12 +426,21 @@ static func undo_results(tool: Dictionary) -> Array:
 	var stick_weight := _stick_weight(tool)
 	stick.poids = snappedf(stick_weight, 1.0)
 	var head_weight := maxf(float(tool.get("poids", 0.0)) - stick_weight - _tie_weight(tool), 60.0)
-	var result := [{"objet": head_id, "pile": [{"pierre": int(tool.get("pierre", 1)), "taille": int(tool.get("taille", 4)), "poids": snappedf(head_weight, 1.0)}]}, {"objet": "branche", "pile": [stick]}]
+	var head := {"pierre": int(tool.get("pierre", 1)), "taille": int(tool.get("taille", 4)), "poids": snappedf(head_weight, 1.0)}
+	# 0.1.1.1 : la tête garde l'usure de l'outil et son lien déjà refait (avant : défait puis remonté, il était neuf).
+	var left := int(tool.get("reste", 100))
+	if tool.has("usure"):
+		left = clampi(ceili(100.0 * Inventory.tool_left(tool) / Inventory.tool_durability(tool)), 1, 100)
+	if left < 100:
+		head.reste = left
+	if int(tool.get("relie", 0)) == 1:
+		head.relie = 1
+	var result := [{"objet": head_id, "pile": [head]}, {"objet": "branche", "pile": [stick]}]
 	if tool.has("lien") and int(tool.lien) < 3:
 		result.append({"objet": BIND_IDS[int(tool.lien)], "pile": [{"longueur": CORD_LENGTH}]})
 	return result
 
-# Refaire le lien : le nouveau lien, ses tours, et l'outil retrouve RELINK_SHARE de ses coups.
+# Refaire le lien : le nouveau lien, ses tours, et l'outil retrouve RELINK_SHARE de ses coups (une seule fois : « relie »).
 static func relink_result(tool: Dictionary, bind: String) -> Dictionary:
 	var made := tool.duplicate(true)
 	made.poids = snappedf(float(tool.get("poids", 0.0)) - _tie_weight(tool), 1.0)
@@ -437,6 +449,7 @@ static func relink_result(tool: Dictionary, bind: String) -> Dictionary:
 	made.poids = snappedf(float(made.poids) + _tie_weight(made), 1.0)
 	var full := Inventory.tool_durability(made)
 	made.usure = mini(full, Inventory.tool_left(tool) + roundi(full * RELINK_SHARE))
+	made.relie = 1
 	return _pile(made)
 
 # Écorcer : le même bois, écorcé, plus léger.
@@ -472,6 +485,9 @@ static func good_handle(value: Dictionary) -> bool:
 const WOOD_ROLES := {"manche": [HANDLE_THICKNESS, HANDLE_LENGTH], "arc": [BOW_THICKNESS, BOW_LENGTH], "baton_torche": [TORCH_THICKNESS, TORCH_LENGTH], "hampe": [SPEAR_THICKNESS, SPEAR_LENGTH], "massue": [CLUB_THICKNESS, CLUB_LENGTH]}
 
 static func wood_refusal(role: String, value: Dictionary) -> String:
+	# 0.1.1.1 : dire pourquoi l'outil n'est pas proposé.
+	if role == "outil_use" and BOUND.values().has(value.get("objet", "")) and int(value.get("relie", 0)) == 1:
+		return "lien déjà refait (une seule fois par outil)"
 	if not WOOD_ROLES.has(role) or not value.get("objet", "") in ["branche", "tronc"] or fits_more(role, value):
 		return ""
 	var sizes: Array = WOOD_ROLES[role]
@@ -679,6 +695,9 @@ static func split_result(stick: Dictionary) -> Dictionary:
 
 static func assemble_result(stick: Dictionary, head: Dictionary) -> Dictionary:
 	var made := {"objet": UNBOUND[head.objet], "pierre": int(head.get("pierre", 1)), "taille": int(head.get("taille", 4))}
+	for key in ["reste", "relie"]:
+		if head.has(key):
+			made[key] = int(head[key])
 	for key in WOOD_KEYS:
 		if stick.has(key):
 			made[key] = stick[key]
@@ -692,8 +711,9 @@ static func bind_result(tool: Dictionary, bind: String, turns: int) -> Dictionar
 	made.tours = clampi(turns, TURNS_MIN, TURNS_MAX)
 	var tie := Inventory.instance_weight(bind, {}) * (1 if bind == "liane" else CORDS_PER_TOOL)
 	made.poids = snappedf(float(tool.get("poids", 0.0)) + tie, 1.0)
-	# 0.0.8.10 : un outil neuf a tous ses coups.
-	made.usure = Inventory.tool_durability(made)
+	# 0.0.8.10 : un outil neuf a tous ses coups ; 0.1.1.1 : avec la tête d'un outil défait, ceux qu'il lui restait.
+	made.usure = maxi(roundi(Inventory.tool_durability(made) * int(made.get("reste", 100)) / 100.0), 1)
+	made.erase("reste")
 	return _pile(made)
 
 # --- 0.0.8.21 (#207) : Nouer un sac en filet ---

@@ -3,8 +3,13 @@ extends RefCounted
 # Les versions de la génération sont celles enregistrées avec chaque monde (world_generation.gd) ; la version des menus
 # compte les changements des menus depuis 0.0.6 (1 : menus de 0.0.5.37 et avant). À compléter à chaque version.
 const Generation = preload("res://scripts/terrain/world_generation.gd")
-const MENUS_VERSION := 22
+const MENUS_VERSION := 23
 const MENUS := [
+	{"menu": "Carnet de route", "version": "0.1.1.1", "text": "en onglets (Fabrication, Commandes, Récupérer, Animaux), de gauche à droite, textes plus courts"},
+	{"menu": "Carnet de route", "version": "0.1.1.1", "text": "page Animaux : souvenirs de chaque espèce (repas, caresses, balles, pelote, pire et meilleure confiance)"},
+	{"menu": "Fabrication", "version": "0.1.1.1", "text": "la balle de fibres est dans « Tresser », avec la ficelle ; « Refaire le lien » : une seule fois par outil"},
+	{"menu": "Contrôles", "version": "0.1.1.1", "text": "I : inventaire ; F : fabrication ; Alt + B : menu des actions ; boutons du pouce de la souris acceptés"},
+	{"menu": "Accueil", "version": "0.1.1.1", "text": "« 0.1 » dans le décor et frise des séries"},
 	{"menu": "Menu des actions", "version": "0.0.9.47", "text": "B + T, clic gauche : « Frapper » : seulement des coups sur les animaux, rien ne se casse"},
 	{"menu": "Mes mondes", "version": "0.0.9.44", "text": "anciens mondes : aussi ceux dont les animaux sont d'une ancienne version ; le message à l'ouverture dit ce qui est ancien ; un monde ramené dans « Par défaut » reste visible"},
 	{"menu": "Inventaire", "version": "0.0.9.4", "text": "Créatif : l'animal choisi dans l'onglet Animaux va dans la case de la main (ce qu'elle tenait part dans une case libre)"},

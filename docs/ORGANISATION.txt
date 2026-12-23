@@ -16,7 +16,8 @@ scripts/ contient le code GDScript, un sous-dossier par thème (0.0.9.43, #392) 
   player/      player, première personne, personnages (modèle, squelette, animations, voix), gestes (gesture_clock,
                action_timing), vie
   animals/     espèces, vie, dessin et fourrure des animaux, écureuils, Nekoshi (brioche_celeste), boussoles, balle de fibres
-  items/       inventaire, carnet, fabrication, outils, objets au sol, sacs, feu, épieu lancé, détecteur d'objets, menu d'action
+  items/       inventaire, carnet (et sa page Animaux), fabrication, outils, objets au sol, sacs, feu, épieu lancé, détecteur d'objets,
+               menu d'action
   terrain/     génération par graine, sol lisse, fils de calcul, zones, terrain au loin, eau
   nature/      arbres, plantes, rochers, petite vie (oiseaux, insectes), jour et nuit
   world/       la partie (ci-dessous), et les mondes : noms et graines (world_catalog), sauvegarde (world_store), mondes en
@@ -38,7 +39,7 @@ scripts/world/ : la partie (0.0.9.42, #392 : world.gd et ses 12 976 lignes déco
   tests/monde_parties_test.gd vérifie les relais.
 tests/ contient les vérifications automatiques, lancées sans fenêtre.
 docs/ contient le guide détaillé README.md (la série en cours et le guide) et cette note.
-docs/anciennes-versions/ (0.0.9.43) : le détail des séries d'avant, un fichier par série (0.0.2.md à 0.0.8.md), texte d'époque
+docs/anciennes-versions/ (0.0.9.43) : le détail des séries d'avant, un fichier par série (0.0.2.md à 0.0.9.md), texte d'époque
 (les chemins de fichiers cités sont ceux de l'époque).
 assets/sounds/effets/ : les sons, un sous-dossier par thème (0.0.9.43) : pas, terrain, bois, eau, feu, nature, animaux, objets,
 combat, corps ; la liste est dans FOLDERS de game_sounds.gd.
@@ -196,13 +197,13 @@ génération historique inchangée. Les réglages vidéo, dont la portée de l'h
 INVENTAIRE (0.0.7.2)
 scripts/items/inventory.gd : données de l'inventaire (grille de 5 × 10, barre de 10 cases, case en main), un inventaire par
 mode de jeu (Survie, Créatif), objets et catégories de Créatif ; sauvegardé dans joueur.json (« inventaire »).
-scripts/items/inventory_ui.gd : barre d'objets en jeu et écran d'inventaire (touche Inventaire, O + I par défaut).
+scripts/items/inventory_ui.gd : barre d'objets en jeu et écran d'inventaire (touche Inventaire, I par défaut).
 scripts/items/ground_items.gd (0.0.7.3) : objets posés au sol (morceaux de pierre, cailloux, poignées), chacun visible à sa place,
 dessinés ensemble par type (MultiMesh) ; sauvegardés dans objets.json (« objets_au_sol »).
 scripts/items/item_icons.gd (0.0.7.4) : icônes de l'inventaire faites dans le jeu (petits tas texturés, cailloux, éclats ; pioche en
 SVG écrit dans le script), une seule fois puis gardées.
 scripts/menus/menu_images.gd (0.0.8.14, #247) : images des menus, assets/ui/menus/*.png (192 × 192, mipmaps) : menu des actions
-(B + T), actions de la fabrication (O + F), main et poche de l'inventaire ; celles avec la main en 3 couleurs de peau
+(Alt + B), actions de la fabrication (F), main et poche de l'inventaire ; celles avec la main en 3 couleurs de peau
 (_light, _brown, _dark : celle du personnage). Faites dans Blender par sources_blender/menus/generer_images_menus.py, avec
 les modèles et couleurs du jeu sortis par tools/modeles_menus.gd (sources_blender/menus/modeles/). Pour les refaire :
 lancer tools/modeles_menus.gd (si un modèle a changé), puis le script dans Blender (ORBMEKA_IMAGES=nom : une seule).
@@ -222,9 +223,12 @@ Nouer et cordelette : crafting_rules.gd.
 Plantes et gazon (0.0.8.15, #239) : world_items.gd (pull_plant, plant_held, lay_turf, column_plants : plantes de la graine sans
 les arrachées, plus les plantées ; repousse des plantées) ; objets plante_ortie, plante_lin, plante_herbe, gazon
 (inventory.gd). Clic de la molette (#238) : world_items.gd pick_aimed. Test : tests/plantes_inventaire_test.gd.
-Carnet de route (0.0.8.16, #208 ; en arbre depuis 0.0.8.19) : scripts/items/carnet.gd (NODES : Départ, branches gauche, haut, droite ; coches), scripts/items/carnet_ui.gd
-(écran, O + C ou menu Échap) ; world_base.gd notebook_mark (cases), _on_notebook_inventory (étapes : objets sur soi), joueur.json
-« carnet » et « carnet_vu ». Test : tests/carnet_test.gd.
+Carnet de route (0.0.8.16, #208 ; en onglets depuis 0.1.1.1, #272) : scripts/items/carnet.gd (TABS : Fabrication, Commandes,
+Récupérer, Animaux ; NODES : les cases des trois premiers, un arbre de gauche à droite par onglet, places calculées par
+place_of et _shape ; coches), scripts/items/carnet_ui.gd (écran et onglets, choose_tab ; O + C ou menu Échap), scripts/items/carnet_animaux.gd
+(0.1.1.1, #325 : page Animaux, une carte par espèce et ses souvenirs, lus dans animals.gd meetings, joueur.json « animaux ») ;
+world_base.gd notebook_mark (cases), _on_notebook_inventory (étapes : objets sur soi), joueur.json « carnet » et « carnet_vu ».
+Test : tests/carnet_test.gd.
 Mains animées (0.0.8.17, #224) : assets/hands/main_droite.glb a 4 poses (formes de mélange : prise, griffe, ouverte, pince ;
 sources_blender/main/generer_main.py) ; scripts/player/first_person_hand.gd : pose au repos selon l'objet tenu, gestes (dig, place,
 grab, pull, eat) ; crafting_ui.gd : poses pendant les actions. Test : tests/bras_test.gd.
@@ -323,7 +327,7 @@ Vie des écureuils (0.0.9.37, #371) : scripts/animals/squirrel_life.gd (monter a
   de pic ou nid) : animals.gd (squirrel_home) ; la tête en bas et la noisette portée : animal_view.gd. Rien d'enregistré.
   Animations : sources_blender/animaux/ecureuil.py. Captures : tools/capture_trou.gd. Tests : ecureuils_test, pics_test.
 
-O + F regroupé (0.0.8.86) : crafting_rules.gd SHOWN_ACTIONS (11 boutons), GROUP_OF, GROUP_CHOICES, CHOICE_NAMES ;
+Fabrication regroupée (touche F, 0.0.8.86) : crafting_rules.gd SHOWN_ACTIONS (11 boutons), GROUP_OF, GROUP_CHOICES, CHOICE_NAMES ;
   crafting_ui.gd _add_group_choices (rangée « Quoi », image sous le nom), choose_in_group. Sons des armes : fichiers
   souffle_arme, lancer, epieu_plante, epieu_pierre (tools/sons/decouper_sons.py, lot « armes »).
 Armes visibles, jour figé (0.0.8.85) : player.gd _place_in_hand (HAND_FORWARD, WEAPON_OUT : armes penchées hors du

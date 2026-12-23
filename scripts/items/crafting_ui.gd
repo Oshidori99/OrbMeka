@@ -447,6 +447,8 @@ var group_buttons := {}
 
 func _choice_picture(id: String) -> Texture2D:
 	match id:
+		"ficelle":
+			return ItemIcons.texture("ficelle_lin")
 		"eclat":
 			return ItemIcons.texture("eclat_silex")
 		"hache":
@@ -512,7 +514,7 @@ const ROLE_TITLES := {"fibres": "3 fibres (une ficelle) ou 3 ficelles (une corde
 	"fendu": "Main gauche : branche fendue", "tete": "Main droite : tête de hache ou de pioche",
 	"a_ficeler": "Main gauche : hache ou pioche à ficeler", "lien": "Main droite : 3 ficelles du même type, ou 1 liane",
 	"tresse": "Une ficelle (3 fibres) ou une cordelette (3 ficelles)", "outil_fait": "Une hache ou une pioche (finie ou à ficeler)",
-	"outil_use": "Main gauche : hache ou pioche en pierre (usée)", "bois": "Main gauche : bâton ou bûche à écorcer, noisette à décortiquer ou pomme à éplucher", "casse": "Main droite : un caillou (il casse la coque)",
+	"outil_use": "Main gauche : hache ou pioche en pierre (usée ; une seule fois par outil)", "bois": "Main gauche : bâton ou bûche à écorcer, noisette à décortiquer ou pomme à éplucher", "casse": "Main droite : un caillou (il casse la coque)",
 	"baton_torche": "Main gauche : un bâton (2 à 5 cm, 30 cm à 1,2 m)", "meche": "Main droite : 3 fibres du même type (la mèche)",
 	"arc": "Main gauche : une branche fine (1 à 3 cm, 40 cm à 1,2 m)", "corde_arc": "Main droite : une cordelette",
 	"baton_pelote": "Main gauche : un bâton fin (1 à 3 cm, 40 cm à 1,2 m)", "boule_pelote": "3 fibres du même type (la pelote)", "fil_pelote": "Main droite : une ficelle (elle attache la pelote au bâton)",
@@ -776,7 +778,7 @@ func _hint() -> String:
 		"defaire":
 			text = "Cliquez dans la scène : la tête, le manche (branche fendue) et ce qui reste du lien."
 		"relier":
-			text = "Clic gauche maintenu dans la scène (%d s) : un lien neuf, l'outil retrouve des coups." % roundi(Rules.RELINK_SECONDS)
+			text = "Clic gauche maintenu dans la scène (%d s) : un lien neuf, l'outil retrouve des coups. Une seule fois par outil." % roundi(Rules.RELINK_SECONDS)
 		"ecorcer":
 			text = "Clic gauche maintenu dans la scène (%d s) : une écorce part (1 à 5 selon l'épaisseur), le bois est plus léger. Une noisette se décortique avec un caillou, une pomme s'épluche avec un éclat." % roundi(Rules.BARK_SECONDS)
 		"epieu":
@@ -1741,7 +1743,7 @@ func finish_knot(rows: int) -> bool:
 	refresh()
 	_made(made)
 	var flat := Inventory.flat(made.objet, made.pile[0])
-	var where: String = ["sur l'épaule : cases 7 à 10", "sur l'autre épaule : ses cases sont dans l'inventaire (O + I)"][worn] if worn >= 0 else "en main"
+	var where: String = ["sur l'épaule : cases 7 à 10", "sur l'autre épaule : ses cases sont dans l'inventaire (I)"][worn] if worn >= 0 else "en main"
 	status.text = "Sac en filet noué (%d rangées) : il porte %s. Il est %s." % [rows, Inventory.format_weight(Inventory.bag_capacity(flat)), where]
 	return true
 

@@ -1,7 +1,7 @@
 extends SceneTree
 # 0.0.8.3 (demandes de l'utilisateur) : mains : objets comptés en nombre (pas en litres) : 2 pommes par main, 3 pour les
 # deux mains ; 5 noisettes par main, 10 à deux mains ; poches : 15 noisettes au plus par poche. Manger : noisette 0,5 s,
-# pomme 1 s ; en restant appuyé, on mange le suivant ; « Manger » au bout de la ligne du clic droit (B + T) : il mange
+# pomme 1 s ; en restant appuyé, on mange le suivant ; « Manger » au bout de la ligne du clic droit (Alt + B) : il mange
 # seulement, ne pose jamais. Barre en jeu : plus de nom sous les cases ; le nom s'affiche au-dessus quand on prend en main.
 const Settings = preload("res://scripts/menus/user_settings.gd")
 const Catalog = preload("res://scripts/world/world_catalog.gd")
@@ -77,7 +77,7 @@ func _run() -> void:
 	check(Inventory.HAND_COUNTS.caillou == 4 and Inventory.both_hands_count("caillou") == 8, "pebbles unchanged: 4 per hand, 8 with both")
 	# Manger : durées.
 	check(Health.eat_seconds({"objet": "noisette"}) == 0.5 and Health.eat_seconds({"objet": "pomme"}) == 1.0, "hazelnut 0.5 s, apple 1 s")
-	check(ActionMenu.ROWS[1][-1] == "Manger", "B + T: Manger at the end of the right-click row")
+	check(ActionMenu.ROWS[1][-1] == "Manger", "Alt + B: Manger at the end of the right-click row")
 	# En partie.
 	root.size = Vector2i(1280, 720)
 	var fixture := "res://.godot/hands-eat-%d.json" % Time.get_ticks_usec()

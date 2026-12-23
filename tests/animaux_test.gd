@@ -997,7 +997,11 @@ func _run() -> void:
 	check(int(met.get("vus", 0)) >= 1 and int(met.get("approches", 0)) >= 1 and met.has("premier_jour") and met.has("premiere_heure") and int(met.get("touches", -1)) == 0 and int(met.get("caresses", -1)) == 0, "meetings counted by species: seen (%d), approached (%d), fed (%d) ; touched and petted ready for later" % [int(met.get("vus", 0)), int(met.get("approches", 0)), int(met.get("nourris", 0))])
 	var reread := Animals.new()
 	reread.meetings_from({"ecureuil": {"vus": 3.0, "nourris": "x", "approches": -2}, "dragon": {"vus": 1}, "renard": 4})
-	check(reread.meetings == {"ecureuil": {"premier_jour": 0, "premiere_heure": 0, "vus": 3, "approches": 0, "nourris": 0, "touches": 0, "caresses": 0, "combattus": 0, "battus": 0, "jeux": 0}}, "meetings read back: known species and numbers only")
+	check(reread.meetings == {"ecureuil": {"premier_jour": 0, "premiere_heure": 0, "vus": 3, "approches": 0, "nourris": 0, "touches": 0, "caresses": 0, "combattus": 0, "battus": 0, "jeux": 0, "balles": 0, "pelote": 0}}, "meetings read back: known species and numbers only")
+	# 0.1.1.1 (#325) : souvenirs : ce qu'il a mangé, la pire et la meilleure confiance.
+	check(int(met.get("repas", {}).get("noisette", 0)) == int(met.nourris) and float(met.confiance_max) >= float(met.confiance_min) and float(met.confiance_max) >= friend.trust - 0.001, "memories: hazelnuts given (%s), best trust %.2f, worst %.2f" % [met.get("repas"), float(met.confiance_max), float(met.confiance_min)])
+	reread.meetings_from({"renard": {"repas": {"pomme": 2.0, "pierre": -1, "x": "y"}, "confiance_min": 0.7, "confiance_max": 0.2, "balles": 3, "pelote": 1}})
+	check(reread.meetings.renard.repas == {"pomme": 2} and reread.meetings.renard.confiance_min == 0.2 and reread.meetings.renard.confiance_max == 0.7 and reread.meetings.renard.balles == 3 and reread.meetings.renard.pelote == 1, "memories read back, cleaned")
 	reread.free()
 	# 0.0.9.19 (#354, demande de l'utilisateur) : la fiche d'un animal (O + A) : ce qu'on a fait avec lui, compté, et ce que
 	# cela a changé à sa confiance (bornée : ce qui a vraiment changé) ; gardé dans animaux.bin (« fiches »).

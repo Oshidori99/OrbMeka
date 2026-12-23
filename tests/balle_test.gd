@@ -139,9 +139,9 @@ func play_ball(animal, at: Vector2, seconds: float, until: Callable) -> Dictiona
 func _run() -> void:
 	# --- A. L'objet, partout. ---
 	check(Inventory.ITEMS.has("balle_fibres") and Inventory.CATEGORIES.any(func(tab) -> bool: return tab.id == "equipment" and tab.objets.has("balle_fibres")), "Créatif: the fibre ball in the Equipment tab")
-	check(ItemIcons.texture("balle_fibres") != null and Carnet.NODES.any(func(node) -> bool: return node.id == "balle" and node.parent == "pelote"), "its picture (Blender) and its case in the carnet, next to the pelote")
+	check(ItemIcons.texture("balle_fibres") != null and Carnet.NODES.any(func(node) -> bool: return node.id == "balle" and node.parent == "tresser" and node.onglet == "fabrication"), "its picture (Blender) and its case in the carnet, under Ficelle")
 	check(Inventory.detail_lines(Inventory.catalog_item("balle_fibres")).any(func(line) -> bool: return str(line).contains("6 s")), "its details: hold the right click, up to 6 s")
-	check(Rules.group_of("balle_fibres") == "assembler" and ObjectDetector.ROLES.balle_fibres == ["boule_balle", "fil_balle"] and Rules.BALL_FIBERS == 5, "crafting: O + F, Assembler: 5 fibres and a string")
+	check(Rules.group_of("balle_fibres") == "tresser" and Rules.GROUP_CHOICES.tresser.map(func(choice: Array) -> String: return choice[0]) == ["ficelle", "balle_fibres"] and ObjectDetector.ROLES.balle_fibres == ["boule_balle", "fil_balle"] and Rules.BALL_FIBERS == 5, "crafting: F, Tresser: a string or the ball; the ball: 5 fibres and a string")
 	var made: Dictionary = Rules.ball_result("fibre_lin", {"objet": "ficelle_lin"})
 	check(made.objet == "balle_fibres" and Inventory.count(made) == 1 and Inventory.unit_weight(made) > 0.0, "the ball made (%s g)" % str(Inventory.unit_weight(made)))
 	for species in ["brioche", "ecureuil", "renard"]:

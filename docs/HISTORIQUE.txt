@@ -1,6 +1,10 @@
 ORBMEKA — HISTORIQUE DES VERSIONS
 Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
+=== Thème « Enfin un jeu (presque) — Paramètres 3 : Aide et clavier » (0.1.1) ===
+
+0.1.1.1 — Accueil 0.1, raccourcis et carnet : un grand « 0.1 » discret dans le décor de l'accueil, avec une frise des séries ; I ouvre l'inventaire, F la fabrication, Alt + B le menu des actions (une touche déjà choisie par le joueur reste la sienne) ; carnet de route en onglets, de gauche à droite, avec des textes presque deux fois plus courts ; la balle de fibres se fait dans « Tresser » ; « Refaire le lien » : une seule fois par outil (et la tête d'un outil défait garde son usure) ; nouvelle page Animaux : repas donnés, caresses, balles, pelote, coups, pire et meilleure confiance, espèce par espèce ; les mondes ne changent pas
+
 === Thème « Animaux » (0.0.9) ===
 
 0.0.9.61 — F2 et torches qui brûlent : F2 change de vue (avant : F4 ; une touche déjà choisie par le joueur reste la sienne) ; toucher la flamme d'une torche allumée, plantée ou au sol, brûle un peu (Survie) ; les mondes ne changent pas

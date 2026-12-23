@@ -419,6 +419,12 @@ func _read_controls() -> void:
 			var wanted: Dictionary = Controls.default_for(action)
 			if controls.get(action) == Controls.normalize(Controls.FORMER_DEFAULTS_3[action]) and not JSON.stringify(controls.values()).contains(str(wanted.options[0].steps[0][0].key)):
 				controls[action] = wanted
+	# 0.1.1.1 (#369) : O + I, O + F et B + T deviennent I, F et Alt + B, sauf si le joueur a donné cette touche à une autre action.
+	if int(data.get(Controls.FILE_VERSION_KEY, 0)) < 4:
+		for action: String in Controls.FORMER_DEFAULTS_4:
+			var wanted: Dictionary = Controls.default_for(action)
+			if controls.get(action) == Controls.former_default(action, Controls.FORMER_DEFAULTS_4[action]) and not controls.keys().any(func(other: String) -> bool: return other != action and Controls.same(controls[other], wanted)):
+				controls[action] = wanted
 	# 0.0.9.7 : Ramasser sans aucune touche (R retiré en le donnant à Courir, avant 0.0.9.7) : R revient.
 	if Controls.options(controls.get("pick_up", {"options": []})).is_empty():
 		controls["pick_up"] = Controls.default_for("pick_up")

@@ -129,7 +129,7 @@ func _run() -> void:
 	check(is_equal_approx(Rules.braid_seconds(false), 2.0), "braiding: 2 s without a flake (0.0.8.66)")
 	braid.put("bar", Inventory.POCKETS[0], pile("eclat_silex", [{"poids": 40.0}]))
 	check(is_equal_approx(Rules.braid_seconds(true), 1.0) and Rules.has_flake(braid), "with a sharp flake chosen (offered, 0.0.8.24): 1 s")
-	check(not Carnet.node("cordelette").is_empty() and Carnet.node("sac").parent == "cordelette" and Carnet.node("cordelette").parent == "eclat", "Carnet de route: Éclat → Cordelette → Sac en filet")
+	check(not Carnet.node("cordelette").is_empty() and Carnet.node("sac").parent == "cordelette" and Carnet.node("cordelette").parent == "tresser", "Carnet de route: Ficelle → Cordelette → Sac en filet")
 	# --- 0.0.8.25 (choix de l'utilisateur) : changer de mode garde le même inventaire, rangé selon les règles ---
 	var both := Inventory.new()
 	both.set_mode(Inventory.CREATIVE)

@@ -69,6 +69,11 @@ func _advance(index: int, step: int, now_ms: int, changes: Array) -> void:
 		entry.progress = step + 1
 		entry.at = now_ms
 
+# 0.1.1.1 (#369) : cette touche fait-elle partie d'une combinaison en cours (R tenu, puis I) ?
+func in_combo(event: InputEvent) -> bool:
+	var id := _event_id(event)
+	return active_entries.keys().any(func(index: int) -> bool: return entries[index].steps[-1].size() > 1 and id in entries[index].steps[-1])
+
 func _chord_held(chord: Array) -> bool:
 	return chord.all(func(id): return held.has(id))
 

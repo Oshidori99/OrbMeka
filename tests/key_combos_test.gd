@@ -115,8 +115,8 @@ func _run() -> void:
 	# Nouvelle option.
 	app.control_more_buttons.move_forward.get_popup().id_pressed.emit(0)
 	check(app.capturing_action == "move_forward" and app.capturing_slot == [1, 0, 0], "Nouvelle option waits for its key")
-	push_key(KEY_I)
-	check(settings.controls.move_forward == {"options": [combo([[k(KEY_W)]]), combo([[k(KEY_I)]])]} and InputMap.action_get_events("move_forward").size() == 2, "Avancer (2): a second way, both in the game")
+	push_key(KEY_U)
+	check(settings.controls.move_forward == {"options": [combo([[k(KEY_W)]]), combo([[k(KEY_U)]])]} and InputMap.action_get_events("move_forward").size() == 2, "Avancer (2): a second way, both in the game")
 	var rows: Array = app.control_action_boxes.move_forward.get_children()
 	check(rows.size() == 2 and rows[1].get_child(0).text == "Avancer (2)" and app.control_labels.move_forward.text == "▾ Avancer", "shown as Avancer (2) under Avancer")
 	app.toggle_control_options("move_forward")

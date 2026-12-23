@@ -48,7 +48,8 @@ func _run() -> void:
 	await process_frame
 	# Contrôles : O + I, nouvelle partie Inventaire avec la molette.
 	check(Controls.GROUPS.has("Inventaire") and Controls.GROUPS.Inventaire == ["inventory", "crafting", "detector", "animal_card", "compass_next", "notebook", "map", "waypoint", "open_bag", "block_previous", "block_next", "pick_up", "choose_destination", "choose_bar_container", "pick_aimed", "gather", "throw", "delete_item", "show_details"] and not "block_next" in Controls.GROUPS.Blocs, "Contrôles: Inventaire part with O + I, O + F (0.0.8.5), the wheel and its click (0.0.8.15), O + M (0.0.8.28), M + R (0.0.8.35), O + V (0.0.8.41)")
-	check(Controls.combo_kind(Controls.options(Controls.default_for("inventory"))[0]) == "chord" and Controls.ACTIONS.inventory.label == "Inventaire", "Inventaire: O and I at the same time")
+	check(Controls.label(Controls.default_for("inventory")) == "I" and Controls.label(Controls.default_for("brush_next")) == "Alt + B" and Controls.ACTIONS.inventory.label == "Inventaire", "Inventaire: I alone ; actions: Alt + B (0.1.1.1, #369)")
+	check(not Controls.overlaps(Controls.defaults(), "gather").has("Inventaire") and Controls.conflicts(Controls.defaults()).all(func(found: Dictionary) -> bool: return not found.actions.has("inventory")), "R + I is not a conflict with I")
 	app.open_world(item.id)
 	await process_frame
 	var world: Node3D = app.active_world
@@ -57,7 +58,31 @@ func _run() -> void:
 	check(ui.hud_slots.size() == 10 and ui.hud_bar.visible and not ui.is_open(), "bar of 10 slots at the bottom, inventory closed")
 	check(world.player.selected_type == -1 and world.held_text() == "Main vide", "new world: empty hand")
 	check(not world.place_target({}, world.player.selected_type) and world.notice.contains("Rien à poser"), "nothing in hand: nothing is placed")
-	# Ouvrir avec O + I.
+	# 0.1.1.1 (#369) : R tenu puis I : une poignée, l'inventaire reste fermé ; I seul (vraies touches) : ouvert, puis fermé.
+	var type := func(code: int, down: bool) -> void:
+		var event := InputEventKey.new()
+		event.keycode = code
+		event.physical_keycode = code
+		event.pressed = down
+		root.push_input(event)
+	type.call(KEY_R, true)
+	type.call(KEY_I, true)
+	check(not ui.is_open() and app.key_combos.active.has("gather"), "R held, then I: a handful, the inventory stays closed")
+	type.call(KEY_I, false)
+	type.call(KEY_R, false)
+	type.call(KEY_I, true)
+	type.call(KEY_I, false)
+	check(ui.is_open(), "I alone opens the inventory")
+	type.call(KEY_I, true)
+	type.call(KEY_I, false)
+	check(not ui.is_open(), "I again closes it")
+	type.call(KEY_F, true)
+	type.call(KEY_F, false)
+	check(world.crafting_open, "F alone opens the crafting screen")
+	type.call(KEY_F, true)
+	type.call(KEY_F, false)
+	check(not world.crafting_open, "F again closes it")
+	# Ouvrir avec I.
 	action(app, "inventory")
 	check(ui.is_open() and world.inventory_open and not ui.hud_bar.visible and app.page == "playing", "O + I opens the inventory, game not paused")
 	check(ui.grid_slots.size() == 50 and ui.bar_slots.size() == 10 and ui.panel.get_parent() == ui.screen, "grid of 5 × 10 and the bar of 10")

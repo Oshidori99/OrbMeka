@@ -1,7 +1,7 @@
 extends SceneTree
 # 0.0.8.44 (#214, #209, demandes de l'utilisateur) : écorce, archet à feu, feu de camp, torches.
 # - Écorcer un bâton de pin : de l'écorce de pin ; un pin debout (« Récupérer des matériaux », hache) : de l'écorce de pin.
-# - O + F : Monter un feu (4 cailloux, un bâton, de l'amadou), Faire un archet (branche souple + cordelette), Faire une
+# - F : Monter un feu (4 cailloux, un bâton, de l'amadou), Faire un archet (branche souple + cordelette), Faire une
 #   torche (bâton + 3 fibres ; + écorce de pin : torche forte).
 # - Le feu posé, allumé à l'archet (clic droit maintenu 10 s), nourri au charbon ; la torche allumée au feu : sa lumière
 #   en main ; elle brûle 10 h (forte : 5 h, 2 fois plus de lumière et de portée), puis devient un bâton brûlé ; un feu
@@ -49,7 +49,7 @@ func _run() -> void:
 		check(Inventory.ITEMS.has(id) and ItemIcons.texture(id) != null, "%s: an item with its picture" % id)
 	check(Fire.FIRE_RANGE > Fire.TORCH_RANGE.torche and Fire.FIRE_ENERGY > Fire.TORCH_ENERGY.torche and is_equal_approx(Fire.TORCH_MINUTES.torche, 600.0) and is_equal_approx(Fire.TORCH_MINUTES.torche_forte, 300.0) and is_equal_approx(Fire.TORCH_RANGE.torche_forte, 2.0 * Fire.TORCH_RANGE.torche) and is_equal_approx(Fire.TORCH_ENERGY.torche_forte, 2.0 * Fire.TORCH_ENERGY.torche), "torch: 10 h, 8 m ; strong torch: 5 h, twice the light and the reach ; the campfire lights more than a torch")
 	check(Rules.bark_piece({"objet": "branche", "essence": Trees.PINE}).objet == "ecorce_pin" and Rules.bark_piece({"objet": "branche", "essence": Trees.APPLE}).objet == "ecorce", "barking pine wood gives pine bark (resinous) ; other wood: bark")
-	# Fabrication dans O + F (Survie, avec ce qu'on porte).
+	# Fabrication dans F (Survie, avec ce qu'on porte).
 	world.toggle_crafting()
 	await frames(2)
 	var ui: CanvasLayer = world.crafting_ui

@@ -85,6 +85,12 @@ func _run() -> void:
 	press_mouse(MOUSE_BUTTON_MIDDLE)
 	app.confirm_control_steal()
 	check(settings.controls.jump == Controls.normalize({"mouse": MOUSE_BUTTON_MIDDLE}) and has_mouse("jump", MOUSE_BUTTON_MIDDLE), "middle click can be chosen")
+	# 0.1.1.1 (#139, choix de l'utilisateur) : les deux boutons du pouce sont acceptés, et aucun n'est réglé d'avance.
+	check(not JSON.stringify(Controls.defaults()).contains("\"mouse\":%d}" % MOUSE_BUTTON_XBUTTON1) and not JSON.stringify(Controls.defaults()).contains("\"mouse\":%d}" % MOUSE_BUTTON_XBUTTON2), "thumb buttons: nothing on them by default")
+	for thumb: Array in [[MOUSE_BUTTON_XBUTTON1, "Bouton souris 4"], [MOUSE_BUTTON_XBUTTON2, "Bouton souris 5"]]:
+		app.control_buttons.jump.pressed.emit()
+		press_mouse(thumb[0])
+		check(settings.controls.jump == Controls.normalize({"mouse": thumb[0]}) and has_mouse("jump", thumb[0]) and app.control_buttons.jump.text == thumb[1] and Settings.new(fixture).controls.jump == settings.controls.jump, "%s can be chosen, shown and saved" % thumb[1])
 	# 0.0.9.6.2 : une touche prise ailleurs : d'abord une question ; Annuler ne change rien.
 	app.control_buttons.place_block.pressed.emit()
 	press_mouse(MOUSE_BUTTON_WHEEL_UP)
