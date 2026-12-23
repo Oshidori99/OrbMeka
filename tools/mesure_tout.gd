@@ -15,6 +15,7 @@ extends SceneTree
 #   vol        8 s à 15 m/s : le monde suit-il ?
 #   endroits   départ, forêt, lac, rivière : ce que coûte chaque sorte de chose et chaque effet (carte graphique,
 #              processeur), en les cachant à tour de rôle, et ce que ferait gagner chaque réglage plus léger ;
+#              (0.0.9.50 : et la même vue avec l'heure qui avance, comme en jeu : « jour_qui_avance ») ;
 #   jeu        à l'arrêt en forêt : le calcul du jeu, tâche par tâche (monde) et script par script (coupés à tour de rôle) ;
 #   actions    inventaire, fabrication, carte, carnet, sauvegarde, creuser, poser, couper un arbre : le temps de l'appel
 #              et la plus longue image ensuite.
@@ -729,6 +730,13 @@ func _spots() -> void:
 		report(prefix + ".tout_construit", 1 if ready else 0)
 		var data: Dictionary = await sample(frames * 2)
 		stats(prefix, data)
+		# 0.0.9.50 : le même endroit avec l'heure qui avance, comme en jeu (partout ailleurs, le jour est figé à midi) : ce que
+		# coûte un soleil qui bouge (reflets du ciel, lumière, horloge).
+		world.normal_time = 720.0
+		world.day_cycle = "cycle"
+		stats(prefix + ".jour_qui_avance", await sample(frames * 2))
+		world.day_cycle = "day"
+		await _wait(20)
 		var counts: Dictionary = Diagnostic.counts(world)
 		for sort in counts:
 			report("%s.choses.%s" % [prefix, sort], int(counts[sort]))
