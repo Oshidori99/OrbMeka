@@ -28,9 +28,16 @@ const MAX_ITEM := 0.15
 # 0.0.8.77 : un caillou s'enfonce un peu dans le creux de la main (part de sa hauteur) : les doigts se referment dessus.
 const PALM_SINK := 0.18
 # 0.0.9.8 (#337) : largeur du feu de camp porté, vu à la première personne (m).
-# 0.0.9.13 (#343, signalé par l'utilisateur : il cachait la moitié de l'écran) : moitié plus petit (avant 30 cm), et plus bas.
-const FIRE_IN_HAND := 0.16
-const FIRE_LOWER := 0.08
+# 0.0.9.13 (#343, signalé par l'utilisateur : il cachait la moitié de l'écran) : bien plus petit (avant 30 cm).
+# 0.0.9.60 (signalé par l'utilisateur : on le voyait sous la main) : droit, posé sur les paumes (FIRE_ON_PALM, repère de la
+# caméra, m) ; à deux mains, elles se rapprochent (FIRE_APART) pour le porter.
+const FIRE_IN_HAND := 0.18
+const FIRE_ON_PALM := Vector3(0.0, 0.015, 0.045)
+const FIRE_APART := 0.72
+# 0.0.9.60 : une torche est tenue debout, la main vers le bas du bâton (part de sa longueur), un peu raccourcie : on voit
+# sa tête et sa flamme (avant : couchée en travers de la paume, la flamme hors de l'écran).
+const TORCH_GRIP := 0.2
+const TORCH_SHOWN := 0.75
 const Plants = preload("res://scripts/nature/plants.gd")
 const GroundItems = preload("res://scripts/items/ground_items.gd")
 
@@ -222,11 +229,11 @@ func show_item(value: Dictionary) -> void:
 			# 0.0.9.8 (#337, signalé par l'utilisateur : on ne le voyait pas à la première personne) : le feu de camp (son
 			# modèle du sol, éteint ou en braises), porté réduit sur la paume (30 cm de large) pour ne pas cacher le jeu.
 			"feu":
-				made.mesh = load("res://scripts/items/fire.gd").campfire_mesh(int(shown.get("allume", 0)) == 1)
+				made.mesh = load("res://scripts/items/fire.gd").campfire_mesh(int(shown.get("allume", 0)) == 1, Inventory.spent_fire(value))
 				var fire_box: AABB = made.mesh.get_aabb()
 				size = FIRE_IN_HAND / maxf(maxf(fire_box.size.x, fire_box.size.z), 0.01)
-				made.scale = Vector3.ONE * size
-				made.position.y = -fire_box.position.y * size - FIRE_LOWER
+				made.basis = _rest_basis.inverse() * Basis.from_scale(Vector3.ONE * size)
+				grip = _rest_basis.inverse() * (FIRE_ON_PALM + Vector3.UP * -fire_box.position.y * size)
 			# 0.0.9.10 (#329) : la pelote de fibres : le bâton tenu vers l'avant et un peu vers le haut (sa vraie taille, 60 cm),
 			# la ficelle et la pelote qui pendent du bout et se balancent quand on bouge (pelote.gd Dangle).
 			"pelote":
@@ -289,6 +296,29 @@ func show_item(value: Dictionary) -> void:
 				grip = -(turn_w * Vector3(0.0, (grip_share - 0.5) * long_w, 0.0)) + Vector3(0.0, 0.0001, 0.0)
 				_tool_want = want_w
 				_tool = true
+			"bois" when id in ["torche", "torche_forte"]:
+				var Fire: GDScript = load("res://scripts/items/fire.gd")
+				made.mesh = Fire.wood_model(Inventory.flat(id, shown))
+				if made.mesh == null:
+					made.mesh = CylinderMesh.new()
+					made.material_override = Trees.material(clampi(int(shown.get("essence", 0)), 0, 3), "bark")
+				var thick_t := float(shown.get("epaisseur", 3.0)) / 100.0
+				var long_t := float(shown.get("longueur", 0.55))
+				var side_t := -1.0 if left else 1.0
+				var want_t := (Basis(Vector3.BACK, 0.12 * side_t) * Basis(Vector3.RIGHT, -0.5)).scaled(Vector3.ONE * TORCH_SHOWN)
+				var turn_t := _rest_basis.inverse() * want_t
+				made.basis = turn_t * Basis.from_scale(Vector3(thick_t, long_t, thick_t))
+				grip = turn_t * Vector3(0.0, (0.5 - TORCH_GRIP) * long_t, 0.0)
+				# 0.0.8.44 : allumée : une flamme au bout (à sa vraie taille malgré l'échelle du bâton).
+				if int(shown.get("allume", 0)) == 1:
+					var flame := MeshInstance3D.new()
+					flame.name = "Flamme"
+					flame.mesh = Fire.torch_flame_mesh()
+					flame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+					var tall := 0.65 if id == "torche_forte" else 0.5
+					flame.scale = Vector3(tall / thick_t, tall / long_t, tall / thick_t)
+					flame.position = Vector3(0.0, 0.54, 0.0)
+					made.add_child(flame)
 			"bois":
 				var stick := CylinderMesh.new()
 				stick.top_radius = 0.42
@@ -299,25 +329,15 @@ func show_item(value: Dictionary) -> void:
 				# 0.0.8.7 (demande de l'utilisateur : le bois paraissait plus petit qu'en vrai) : jusqu'à 10 cm (20 cm à deux mains)
 				# d'épaisseur et 50 cm de long (avant 5 cm, 12 cm et 30 cm).
 				var thick := minf(float(shown.get("epaisseur", 3.0)) / 100.0, 0.1 if not both else 0.2)
-				# 0.0.8.53 : torche et archet : leur modèle (Blender), avec ses matières.
+				# 0.0.8.53 : archet : son modèle (Blender), avec ses matières.
 				var special: Mesh = load("res://scripts/items/fire.gd").wood_model({"objet": id, "essence": int(shown.get("essence", 1))})
 				if special != null:
 					made.mesh = special
 				else:
 					made.material_override = Trees.material(clampi(int(shown.get("essence", 0)), 0, 3), "bark")
 				made.scale = Vector3(thick, minf(float(shown.get("longueur", 1.0)), 0.5), thick)
-				# Le bout (tête d'une torche) à droite de la main, là où est sa flamme.
 				made.rotation.z = -PI * 0.5 if special != null else PI * 0.5
 				made.position.y = thick * 0.5
-				# 0.0.8.44 : torche allumée : une flamme au bout (le bout du bâton, à droite de la main).
-				if id in ["torche", "torche_forte"] and int(shown.get("allume", 0)) == 1:
-					var flame := MeshInstance3D.new()
-					flame.name = "Flamme"
-					flame.mesh = load("res://scripts/items/fire.gd").torch_flame_mesh()
-					flame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-					flame.scale = Vector3.ONE * (0.45 if id == "torche_forte" else 0.35)
-					flame.position = Vector3(minf(float(shown.get("longueur", 1.0)), 0.5) * 0.5, thick * 0.5, 0.0)
-					held.add_child(flame)
 			# 0.0.8.15 (#239) : plante arrachée (debout, petite) et motte de gazon, dans la paume.
 			"plante":
 				made.mesh = Plants.mesh(Plants.kind_of(spec.get("plante", 0)))
@@ -395,14 +415,16 @@ var both := false
 # 0.0.8.57 : la main qui prend l'objet choisi (la gauche) : c'est elle qui tient l'objet lourd, entre les deux mains.
 var active := false
 
-func set_both(value: bool) -> void:
-	if value == both:
+# 0.0.9.60 : l'écart des deux mains (1 : TWO_HANDS_REST ; le feu de camp : FIRE_APART).
+var apart := 1.0
+
+func set_both(value: bool, spread: float = 1.0) -> void:
+	if value == both and is_equal_approx(spread, apart):
 		return
 	both = value
+	apart = spread
 	rest = _rest_for(both)
-	# L'objet glisse au milieu, entre les deux mains (repère de la caméra ramené à celui de la main).
-	if is_instance_valid(held) and active:
-		held.position = PALM + (basis.inverse() * Vector3(TWO_HANDS_REST.x if left else -TWO_HANDS_REST.x, 0.03, 0.0) if both else Vector3.ZERO)
+	_center_held()
 	if not is_inside_tree():
 		position = rest
 		return
@@ -410,6 +432,11 @@ func set_both(value: bool) -> void:
 		_tween.kill()
 	_tween = create_tween()
 	_tween.tween_property(self, "position", rest, 0.2).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+
+# L'objet glisse au milieu, entre les deux mains (repère de la caméra ramené à celui de la main).
+func _center_held() -> void:
+	if is_instance_valid(held) and active:
+		held.position = PALM + (_rest_basis.inverse() * Vector3(-_rest_for(true).x, 0.03, 0.0) if both else Vector3.ZERO)
 
 # Objet tenu : petit dans une main ; plus grand (jusqu'à 16 cm) porté à deux mains, entre elles.
 func _max_item() -> float:
@@ -453,11 +480,12 @@ static func scale_for_fov(fov: float) -> float:
 
 func _rest_for(two: bool) -> Vector3:
 	var base := TWO_HANDS_REST if two else REST
-	return Vector3(base.x * (-1.0 if left else 1.0) * view_scale, base.y * view_scale, base.z)
+	return Vector3(base.x * (apart if two else 1.0) * (-1.0 if left else 1.0) * view_scale, base.y * view_scale, base.z)
 
 func set_view_scale(value: float) -> void:
 	view_scale = value
 	rest = _rest_for(both)
+	_center_held()
 	if not pulling:
 		position = rest
 

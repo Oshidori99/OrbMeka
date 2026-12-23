@@ -30,6 +30,17 @@ func _run() -> void:
 	var unlit := Fire.campfire_mesh(false)
 	var lit := Fire.campfire_mesh(true)
 	check(unlit.get_surface_count() >= 4 and lit.get_surface_count() == Fire._model_mesh(Fire.CAMPFIRE_MODELS[true]).get_surface_count() + 1, "campfire: the Blender model (stones, logs, ash) ; lit: embers, plus the game's flames (%d, %d surfaces)" % [unlit.get_surface_count(), lit.get_surface_count()])
+	# 0.0.9.60 : éteints après avoir brûlé : noircis, sans braises qui brillent ni flammes.
+	var spent := Fire.campfire_mesh(false, true)
+	var glowing := 0
+	for surface in range(spent.get_surface_count()):
+		var paint: Material = spent.surface_get_material(surface)
+		if paint is StandardMaterial3D and (paint as StandardMaterial3D).emission_enabled:
+			glowing += 1
+	check(spent != unlit and spent.get_surface_count() == lit.get_surface_count() - 1 and glowing == 0, "put out after burning: blackened logs, no ember, no flame")
+	for kind in ["torche", "torche_forte"]:
+		var burnt := Fire.wood_model({"objet": kind, "essence": 1, "servi": 1, "allume": 0})
+		check(burnt != Fire.wood_model({"objet": kind, "essence": 1}) and Fire.wood_model({"objet": kind, "essence": 1, "servi": 1, "allume": 1}) == Fire.wood_model({"objet": kind, "essence": 1}), "%s put out: its own blackened head" % kind)
 	var torch := Fire.wood_model({"objet": "torche", "essence": 2})
 	check(torch != null and torch.get_surface_count() >= 3 and torch.surface_get_material(0) == Trees.material(2, "bark"), "torch: a stick with its tree's bark, and its head (fibres, ties)")
 	var strong := Fire.wood_model({"objet": "torche_forte", "essence": 1})

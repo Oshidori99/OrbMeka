@@ -26,6 +26,28 @@ func frames(count: int) -> void:
 func shown(hand: Node3D) -> bool:
 	return hand.held.get_children().any(func(child: Node) -> bool: return not child.is_queued_for_deletion())
 
+func _fire_on_palms(player: CharacterBody3D) -> void:
+	var view: Node3D = player.hand_view
+	var other: Node3D = player.right_hand_view
+	# La main au repos (son geste de prise la penche encore un peu).
+	view.transform = Transform3D(view._rest_basis, view.rest)
+	other.position = other.rest
+	var to_camera: Transform3D = player.camera.global_transform.affine_inverse()
+	var fire: MeshInstance3D = view.held.get_child(view.held.get_child_count() - 1)
+	var place: Transform3D = to_camera * fire.global_transform
+	var bottom: float = (place * fire.mesh.get_aabb()).position.y
+	var palm: Vector3 = to_camera * (view.global_transform * view.PALM)
+	check(place.basis.y.normalized().y > 0.99, "first person: the campfire is upright")
+	check(bottom > palm.y and bottom < palm.y + 0.08, "its bottom is on the palms, not under them (%.3f, palm %.3f)" % [bottom, palm.y])
+	check(absf(place.origin.x) < 0.02, "between the two hands (%.3f)" % place.origin.x)
+	var rig: RefCounted = player.shadow_rig
+	if rig == null:
+		return
+	rig.level_held()
+	var item: Node3D = rig.held_node("G")
+	var body: Transform3D = rig.skeleton.get_bone_global_pose(rig._ids["Main.G"]) * item.transform
+	check(body.basis.y.normalized().y > 0.99 and absf(body.basis.get_scale().x - rig.LEVEL_SCALE) < 0.01, "on the body (F4): upright, smaller than on the ground")
+
 func _run() -> void:
 	# Règles seules (sans monde).
 	var rules := Inventory.new()
@@ -117,8 +139,10 @@ func _run() -> void:
 	world.apply_held()
 	await frames(3)
 	check(world.left_hand_item().get("objet") == "feu_camp" and shown(player.hand_view), "the campfire chosen: held, seen in first person")
-	# 0.0.9.13 (#343) : moitié plus petit en main (il cachait la moitié de l'écran), plus bas.
-	check(load("res://scripts/player/first_person_hand.gd").FIRE_IN_HAND <= 0.18 and load("res://scripts/player/first_person_hand.gd").FIRE_LOWER > 0.0, "the campfire in hand is small (16 cm) and lower (#343)")
+	# 0.0.9.13 (#343) : petit en main (il cachait la moitié de l'écran). 0.0.9.60 (signalé par l'utilisateur : on le voyait
+	# sous la main) : droit, posé sur les paumes, entre les deux mains rapprochées ; en F4, droit et à la taille des bras.
+	check(load("res://scripts/player/first_person_hand.gd").FIRE_IN_HAND <= 0.18, "the campfire in hand is small (18 cm, #343)")
+	_fire_on_palms(player)
 	inv.take("bar", 0)
 	inv.put("bar", 0, log_kept)
 	inv.select(2)

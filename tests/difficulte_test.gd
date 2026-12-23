@@ -109,6 +109,8 @@ func _run() -> void:
 	w.set_game_mode(Inventory.SURVIVAL)
 	check(w.difficulty == "moyen", "a world opens on Moyen (worlds from before too)")
 	check(lost_for("facile", 10) == 5 and lost_for("moyen", 10) == 10 and lost_for("difficile", 10) == 15 and lost_for("facile", 1) == 1, "all damage taken: ×0.5, ×1, ×1.5 (at least 1)")
+	# 0.0.9.60 (choix de l'utilisateur) : Paix ×0,5 ; Céleste : aucun dégât (chute, orties, feu, arbre).
+	check(lost_for("paix", 10) == 5 and lost_for("celeste", 10) == 0 and lost_for("celeste", 1) == 0 and lost_for("celeste", Health.MAX * 2) == 0 and not w.death_open, "Paix: ×0.5 ; Céleste: no damage at all")
 	w.set_world_difficulty("facile")
 	var biters := [w.animals.max_biters]
 	w.set_world_difficulty("moyen")

@@ -540,13 +540,15 @@ func show_hands(left_value: Dictionary, right_value: Dictionary, both_hands: boo
 	_left_item = left_value
 	_right_item = right_value
 	_both_items = both_hands
+	# 0.0.9.60 : les deux mains plus près l'une de l'autre sous un feu de camp.
+	var spread := FirstPersonHand.FIRE_APART if both_hands and left_value.get("objet", "") == "feu_camp" else 1.0
 	if is_instance_valid(right_hand_view):
 		right_hand_view.show_item(right_value)
-		right_hand_view.set_both(both_hands)
+		right_hand_view.set_both(both_hands, spread)
 		# 0.0.8.67 : libre, elle aide la main gauche pendant un coup (hache et pioche à deux mains).
 		right_hand_view.free_hand = two_hands_free()
 	if is_instance_valid(hand_view):
-		hand_view.set_both(both_hands)
+		hand_view.set_both(both_hands, spread)
 	show_held(left_value)
 	_refresh_body_items()
 
@@ -866,6 +868,7 @@ func _update_rigs(delta: float) -> void:
 			shadow_rig.aim_pitch = camera.rotation.x
 			shadow_rig.eating = hand_view.eating
 		shadow_rig.update(delta, speed, true)
+		shadow_rig.level_held()
 	# 0.0.8.69 : un pied vient de se poser (au rythme des jambes) : le son du pas, si on marche au sol.
 	var feet: RefCounted = shadow_rig if shadow_rig != null else body_rig
 	if feet != null and feet.footfalls != _footfalls:
@@ -920,7 +923,11 @@ func _refresh_body_items() -> void:
 			for child in item.get_children():
 				child.visible = view != "first"
 			_place_in_hand(item, side[1], side[0])
+			# 0.0.9.60 : un feu de camp reste droit, posé sur les mains (character_rig.gd, level_held).
+			if side[1].get("objet", "") == "feu_camp":
+				item.set_meta("droit", true)
 		shadow_rig.hold(side[0], item)
+	shadow_rig.level_held()
 
 # Un objet dans la main (repère de l'os de la main : y vers le bout des doigts, z vers le dos de la main ; avant-bras
 # levé devant, -z monte) : un bois ou un outil debout dans le poing (le manche tenu un peu au-dessus de son bout), les

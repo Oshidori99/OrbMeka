@@ -494,7 +494,7 @@ func _mesh(value: Dictionary) -> Mesh:
 		return StoneHeads.mesh("hache" if value.get("objet") == "tete_hache" else "pioche", 1.0)
 	# 0.0.8.44 : feu de camp (éteint ou allumé).
 	if _kind(value) == "feu":
-		return Fire.campfire_mesh(Fire.is_lit(value))
+		return Fire.campfire_mesh(Fire.is_lit(value), Fire.is_spent(value))
 	if _kind(value) == "orbe":
 		return ReturnOrb.mesh()
 	if _kind(value) == "boussole":
@@ -882,9 +882,11 @@ func _drawing(entry: Dictionary) -> Array:
 		# 0.0.8.22 : un bois est toujours un cylindre (sa « forme » ne change rien au dessin) : groupé par objet, essence
 		# et pointe seulement (bien moins de séries : un arbre coupé donne maintenant un bois par pièce).
 		key = "bois/%s/%d/%d" % [item.objet, int(item.get("essence", -1)), taper_step(item)]
+		if Fire.is_torch(item) and Fire.is_spent(item):
+			key += "/eteinte"
 	# 0.0.8.23 : tas de feuilles : par essence et grandeur (tous les tas semblables en un seul dessin).
 	if _kind(item) == "feu":
-		key = "feu/%d" % int(Fire.is_lit(item))
+		key = "feu/%d%s" % [int(Fire.is_lit(item)), "/eteint" if Fire.is_spent(item) else ""]
 	if _kind(item) == "feuilles":
 		key = "tas/%d/%d" % [int(item.get("essence", 0)), leaf_pile_step(item)]
 	var row := _row(place_of(entry, _basis(item)))

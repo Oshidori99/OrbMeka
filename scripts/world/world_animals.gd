@@ -86,10 +86,11 @@ func set_world_catch_up(on: bool) -> void:
 # qui mordent en même temps 2 / 3 / 4 ; éclair de Brioche céleste 50 puis la mort / 70 puis la mort / la mort tout de suite.
 # Paix : personne n'attaque le joueur (on peut toujours attaquer). Céleste : comme Paix, et un coup sur un céleste devient
 # une caresse ; les célestes acceptent toujours le joueur (cadeaux de Brioche : toujours, toutes les 12 heures réelles).
-# Paix et Céleste : dégâts ×0,5 (comme Facile) et l'éclair de Brioche céleste tombe à côté (choix de Claude, à confirmer).
+# Paix : dégâts ×0,5 (comme Facile) ; Céleste : aucun dégât (choix de l'utilisateur, 0.0.9.60 ; avant ×0,5 aussi). Dans les
+# deux, l'éclair de Brioche céleste tombe à côté.
 # En Créatif : rien ne change (aucun dégât).
 const DIFFICULTIES := ["celeste", "paix", "facile", "moyen", "difficile"]
-const DIFFICULTY_DAMAGE := {"celeste": 0.5, "paix": 0.5, "facile": 0.5, "moyen": 1.0, "difficile": 1.5}
+const DIFFICULTY_DAMAGE := {"celeste": 0.0, "paix": 0.5, "facile": 0.5, "moyen": 1.0, "difficile": 1.5}
 const DIFFICULTY_BITERS := {"facile": 2, "moyen": 3, "difficile": 4}
 const DIFFICULTY_BOLT := {"facile": 50, "moyen": 70}
 var difficulty := "moyen"
@@ -105,11 +106,12 @@ func _apply_difficulty() -> void:
 	animals.celestial_mode = difficulty == "celeste"
 	animals.max_biters = int(DIFFICULTY_BITERS.get(difficulty, Animals.MAX_BITERS))
 
-# Les dégâts reçus selon la difficulté (au moins 1 point).
+# Les dégâts reçus selon la difficulté (au moins 1 point ; aucun en Céleste).
 func scaled_damage(points: int) -> int:
-	if points <= 0:
-		return points
-	return maxi(roundi(points * float(DIFFICULTY_DAMAGE.get(difficulty, 1.0))), 1)
+	var share := float(DIFFICULTY_DAMAGE.get(difficulty, 1.0))
+	if points <= 0 or share <= 0.0:
+		return mini(points, 0)
+	return maxi(roundi(points * share), 1)
 
 func _create_animals() -> void:
 	animal_versions = AnimalSpecies.complete(animal_versions)
