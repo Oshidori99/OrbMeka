@@ -760,6 +760,12 @@ plus). Vitrine finie, `app.gd _measure_home` prend le temps de la carte graphiqu
 jusqu'à la fermeture du jeu. Radeon, avant, après, après, avant : 32,7 et 32,6 → 1,0 et 1,0 ms par image ; figé 2,3 s après la fin de la
 vitrine. Carte rapide (1,9 ms) : toujours vivant. L'image figée, dessinée en 1280 × 720 puis agrandie, a maintenant la taille de la fenêtre.
 
+**0.0.9.57 (#409) — Menus immédiats** (demande de l'utilisateur, 23.12). Sans fenêtre, processeur du PC rapide, un passage, du clic à la fin
+de l'image où la page est là : Historique 1 570 → 85 ms juste après le lancement, 365 → 25 ms ensuite (350 versions mises en forme d'un coup :
+maintenant par morceaux, en descendant) ; arrêt après l'ouverture du launcher 649 → 17 ms (350 lignes faites d'un coup dans une liste
+repliée). Les autres pages prenaient déjà 9 à 39 ms. Une seule garde (`app.gd quiet`) arrête ce qui est préparé d'avance dès que le joueur
+agit, pendant une seconde. Pas mesuré : la carte graphique et la Radeon (il faut une fenêtre).
+
 ### 8.2 Essayé, pas gardé
 
 Mesuré et retiré : pas de gain, ou une image qui change.
@@ -792,6 +798,11 @@ Le grain du sol, **fait en 0.0.9.55** (8.1), forêt puis départ (en haut, avant
 ![Forêt : avant en haut, grain lu dans une image en bas](images/optimisation/equilibre_foret_grain_dans_une_image.jpg)
 
 ![Départ : avant en haut, grain lu dans une image en bas](images/optimisation/equilibre_depart_grain_dans_une_image.jpg)
+
+**Shaders préparés à l'export : premier essai (23.12), pas fini.** Export Windows depuis le PC, avec une fenêtre de l'éditeur (Godot ne les
+prépare pas sans fenêtre) : le jeu passe de 46,7 à 59,7 Mo. Deux exports essayés, un réussi, un arrêté brutalement (code `c0000374`, voir
+8.4). Le gain au premier lancement n'est **pas mesuré** : il faut les modèles d'export Windows de Godot, absents du PC. L'éditeur s'ouvre en
+grand devant tout le reste : à refaire seulement quand l'utilisateur n'est pas devant son PC. `build.yml` n'a pas changé.
 
 ### 8.4 Vu en passant : arrêts brutaux de Godot
 

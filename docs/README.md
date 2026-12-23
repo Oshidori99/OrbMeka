@@ -1,8 +1,23 @@
-# OrbMeka™ — prototype 0.0.9.56
+# OrbMeka™ — prototype 0.0.9.57
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
 
 D'abord la série en cours, version par version ; puis le guide (« Lancer et choisir un monde »). Séries d'avant : [0.0.8](anciennes-versions/0.0.8.md) · [0.0.7](anciennes-versions/0.0.7.md) · [0.0.6](anciennes-versions/0.0.6.md) · [0.0.5](anciennes-versions/0.0.5.md) · [0.0.4](anciennes-versions/0.0.4.md) · [0.0.3](anciennes-versions/0.0.3.md) · [0.0.2](anciennes-versions/0.0.2.md). En deux lignes par version : [HISTORIQUE.txt](HISTORIQUE.txt).
+
+## 0.0.9.57 — Menus immédiats
+#409 (chaque page s'ouvre tout de suite, la préparation en arrière-plan attend). Demande de l'utilisateur (23.12).
+- **Historique des versions** : les plus récentes d'abord ; la suite s'ajoute dessous quand on descend. Avant, les 350 versions étaient mises
+  en forme d'un coup.
+- **Launcher** : la liste repliée de toutes les versions se remplit peu à peu ; dépliée (▼) avant la fin, le reste est fait tout de suite.
+- **Une seule garde** (`app.gd quiet`) pour ce que les menus préparent d'avance (petit monde de l'accueil, modèles d'arbres, plantes,
+  personnages, lignes du launcher) : arrêt dès un clic, une touche, la molette ou une page qui s'ouvre ; reprise après une seconde sans
+  rien. Ce qui manque est préparé quand on en a besoin. Le code du monde, lu par un fil à part, n'attend pas. En jeu, rien ne change.
+- **Gain** (PC rapide, calcul du processeur seulement, sans fenêtre, un passage) : du clic à la page, Historique 1 570 → **85 ms** juste après le
+  lancement, 365 → **25 ms** ensuite ; arrêt après le launcher 649 → **17 ms**. Jouer, Paramètres, Informations, Launcher et Nouveau monde
+  prenaient déjà 9 à 39 ms : 3 à 33 ms maintenant. Pas mesuré : la carte graphique et le petit PC.
+- **Tests** réussis : optimisation, history_resume, settings_walk, launcher, security_cleanup, layout_lines, mouse_settings, window_resize, display_settings, menu_style, menu et les deux tests juridiques (licences, public_launcher).
+- **À tester** : au lancement, cliquer aussitôt sur Jouer, Paramètres, Informations, Launcher ; Historique des versions jusqu'en bas (molette et
+  barre) ; launcher, ▼ tout de suite ; à l'accueil sans rien toucher, le petit monde finit bien de se construire.
 
 ## 0.0.9.56 — Accueil au repos sur un petit PC
 #407 (accueil figé en Équilibré, seulement sur une carte graphique lente). Choix de l'utilisateur (23.12).

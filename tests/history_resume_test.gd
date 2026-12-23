@@ -29,13 +29,13 @@ func _run() -> void:
 	root.add_child(app)
 	current_scene = app
 	app.history_button.pressed.emit()
-	check(app.page == "history" and app.history_text.text == FileAccess.get_file_as_string("res://docs/HISTORIQUE.txt"), "history displays current UTF-8 source file")
+	check(app.page == "history" and app.history_source == FileAccess.get_file_as_string("res://docs/HISTORIQUE.txt") and app.history_source.begins_with(app.history_text.text), "history displays current UTF-8 source file")
 	var titles: Array = []
-	for line in app.history_text.text.split("
+	for line in app.history_source.split("
 "):
 		if line.begins_with("0.0."):
 			titles.append(line)
-	check(titles.size() == 346 and titles[0].begins_with(str(ProjectSettings.get_setting("application/config/version")) + " ") and titles[-1].begins_with("0.0.1 "), "all three hundred and twenty-nine versions shown latest to earliest")
+	check(titles.size() == 349 and titles[0].begins_with(str(ProjectSettings.get_setting("application/config/version")) + " ") and titles[-1].begins_with("0.0.1 "), "all three hundred and twenty-nine versions shown latest to earliest")
 	check(titles.find("0.0.2.5.1 — Rappels de commandes") < titles.find("0.0.2.5 — Raccourcis et sélection"), "five-part patch number sorted correctly")
 	check(not is_instance_valid(app.active_world) and Input.mouse_mode == Input.MOUSE_MODE_VISIBLE, "history does not launch game or capture pointer")
 	await process_frame
@@ -43,11 +43,18 @@ func _run() -> void:
 	var panel: Control = app.menu_panel
 	check(panel.get_global_rect().position.y >= 0 and panel.get_global_rect().end.y <= 720, "history panel fits 1280 by 720")
 	check(app.history_scroll.get_v_scroll_bar().max_value > app.history_scroll.size.y, "long history scrolls")
+	# 0.0.9.57 (#409) : les versions récentes d'abord ; la suite s'ajoute quand on descend, jusqu'à la dernière, sans rien perdre.
+	check(app.history_text.text.length() < 9000 and app.history_left.size() > 10, "history opens with the latest versions only (%d letters, %d parts left)" % [app.history_text.text.length(), app.history_left.size()])
+	for frame in range(200):
+		app.history_scroll.scroll_vertical = int(app.history_scroll.get_v_scroll_bar().max_value)
+		await process_frame
+	var shown: Array = app.history_labels.map(func(label): return label.text)
+	check(app.history_left.is_empty() and "\n\n".join(shown) == app.history_source, "scrolling down shows the whole history, nothing lost")
 	app.history_back_button.pressed.emit()
 	check(app.page == "home", "Return exits history to home")
-	app.history_text.text = "stale"
+	app.history_source = "stale"
 	app.open_history()
-	check(app.history_text.text != "stale" and app.history_scroll.scroll_vertical == 0, "reopening reloads file and returns to top")
+	check(app.history_source != "stale" and app.history_labels.size() == 1 and app.history_scroll.scroll_vertical == 0, "reopening reloads a changed file and returns to top")
 	escape()
 	check(app.page == "home", "Escape exits history to home")
 	check(ProjectSettings.get_setting("editor_plugins/enabled").has("res://addons/history_export/plugin.cfg"), "history export inclusion plugin enabled")

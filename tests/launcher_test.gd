@@ -73,6 +73,21 @@ func _run() -> void:
 	var window_width: float = app.get_viewport().get_visible_rect().size.x
 	var arrow_rect: Rect2 = app.launcher_arrow_button.get_global_rect()
 	check(arrow_rect.end.x <= window_width + 0.5 and arrow_rect.position.x > app.launcher_latest_button.get_global_rect().position.x and app.launcher_latest_button.get_global_rect().end.x <= arrow_rect.position.x + 0.5, "a long version name wraps: ▼ stays visible on the right")
+	# 0.0.9.57 (#409) : une longue liste repliée se remplit peu à peu, au calme ; dépliée avant la fin, tout de suite.
+	var many: Array = []
+	for number in range(300, 0, -1):
+		many.append({"version": "9.9.8.%d" % number, "name": "Essai"})
+	app.launcher.versions = many
+	app.fill_launcher()
+	check(app.launcher_play_buttons.is_empty() and app.launcher_rows_left.size() == 300, "a long folded list is not built at once")
+	app._last_action = -app.QUIET_MS
+	await process_frame
+	await process_frame
+	check(not app.launcher_play_buttons.is_empty(), "calm: the folded list fills up")
+	app.show_all_versions(true)
+	var long_rows: Array = app.launcher_list.get_children().filter(func(node): return node is HBoxContainer)
+	check(app.launcher_rows_left.is_empty() and long_rows.size() == 300 and long_rows[-1].get_child(1) == app.launcher_play_buttons["9.9.8.300"] and long_rows[0].get_child(1) == app.launcher_play_buttons["9.9.8.1"], "unfolded early: every version at once, latest last")
+	app.show_all_versions(false)
 	app.launcher.versions = list
 	app.fill_launcher()
 	var page_items: Array = app.launcher_latest_button.get_parent().get_parent().get_children()

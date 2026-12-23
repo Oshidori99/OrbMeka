@@ -233,6 +233,28 @@ func _run() -> void:
 	app.settings.values.quality = "beauty"
 	await process_frame
 	check(app.home_frozen == null and not app.get_viewport().disable_3d, "home in Beauty: always alive")
+	# 0.0.9.57 (#409) : ce que les menus préparent d'avance attend que le joueur ne fasse plus rien (une seule garde).
+	var built := [0]
+	app._last_action = -app.QUIET_MS
+	app.show_page("information")
+	check(not app.quiet(), "opening a page: background work waits")
+	app._last_action = -app.QUIET_MS
+	var turn := InputEventMouseButton.new()
+	turn.button_index = MOUSE_BUTTON_WHEEL_DOWN
+	turn.pressed = true
+	root.push_input(turn)
+	check(not app.quiet(), "a click or the wheel: background work waits")
+	app.showcase.build_queue.append(func(): built[0] += 1)
+	for wait in range(5):
+		app.note_action()
+		await process_frame
+	check(built[0] == 0 and app.showcase.build_queue.size() == 1, "the home world is not built while the player acts")
+	app._last_action = -app.QUIET_MS
+	for wait in range(3):
+		await process_frame
+	check(app.quiet() and built[0] == 1 and app.showcase.build_queue.is_empty(), "calm again: the home world goes on, nothing lost")
+	app.show_page("home")
+	app._last_action = -app.QUIET_MS
 	app.settings.values.quality = "balanced"
 	app.home_slow = false
 	# 0.0.9.20 (#327, S5) : la photo floutée de la fabrication et de la pause, faite dans la carte graphique.

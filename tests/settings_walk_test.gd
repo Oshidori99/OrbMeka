@@ -57,7 +57,7 @@ func _run() -> void:
 	root.add_child(app)
 	current_scene = app
 	app.history_button.pressed.emit()
-	check(app.page == "history" and app.history_text.text == FileAccess.get_file_as_string(App.HISTORY_PATH) and not app.history_text.text.contains("indisponible"), "history screen shows the version history")
+	check(app.page == "history" and app.history_source == FileAccess.get_file_as_string(App.HISTORY_PATH) and not app.history_text.text.contains("indisponible"), "history screen shows the version history")
 	escape()
 	# Menu latéral.
 	app.settings_button.pressed.emit()
