@@ -1851,8 +1851,8 @@ func reset_custom_option(key: String) -> void:
 # --- 0.0.9.20 (#327, idée D3 du chantier d'optimisation) : l'accueil en image figée, en qualité Performance (et Ultra
 # performance) et sur le Web seulement. Le petit monde derrière les menus (553 000 triangles, quelle que soit la qualité :
 # 28 images par seconde à l'accueil sur la Radeon 610M en Performance, contre 42 en jeu) est dessiné une fois, fini, dans
-# une vue à part (même monde, même ciel, même caméra), puis la 3D s'arrête : seuls les menus sont redessinés. Ailleurs,
-# la vitrine reste vivante. Rouverte vivante si la fenêtre change de taille, refigée ensuite.
+# une vue à part (même monde, même ciel, même caméra), puis la 3D s'arrête : seuls les menus sont redessinés. En Équilibré,
+# seulement sur une carte graphique lente (_measure_home). Ailleurs, la vitrine reste vivante. Rouverte vivante si la fenêtre change de taille, refigée ensuite.
 var _world_asked := false
 const HOME_FREEZE_WAIT := 12
 var home_frozen: TextureRect
@@ -1862,9 +1862,55 @@ var _home_built_frames := 0
 func home_freeze_wanted() -> bool:
 	if is_instance_valid(active_world) or not is_instance_valid(showcase) or not showcase.is_inside_tree():
 		return false
-	return OS.has_feature("web") or str(settings.values.get("quality", "")) in ["ultra", "performance"]
+	var quality := str(settings.values.get("quality", ""))
+	return OS.has_feature("web") or quality in ["ultra", "performance"] or (quality == "balanced" and home_slow)
+
+# 0.0.9.56 (#407) : en Équilibré aussi, mais seulement si la carte graphique peine : une fois la vitrine finie, son temps
+# par image est mesuré HOME_MEASURES fois ; si la médiane dépasse HOME_SLOW_MS (moins de 50 images par seconde), l'accueil
+# est figé, et le reste jusqu'à la fermeture du jeu (jamais d'aller-retour). Carte assez rapide : mesurée de nouveau
+# seulement après un retour d'un monde ou une fenêtre changée de taille. C'est le temps de la carte graphique, pas le
+# nombre d'images par seconde : ni la limite d'images ni un processeur occupé ne trompent la mesure.
+const HOME_SLOW_MS := 20.0
+const HOME_MEASURES := 30
+var home_slow := false
+var _home_measuring := false
+var _home_judged := false
+var _home_times := PackedFloat32Array()
+
+func _measure_home() -> void:
+	if is_instance_valid(active_world) or not is_instance_valid(showcase) or not showcase.is_inside_tree():
+		_stop_home_measure()
+		_home_judged = false
+		return
+	if home_slow or _home_judged or OS.has_feature("web") or str(settings.values.get("quality", "")) != "balanced" or not showcase.build_queue.is_empty():
+		return
+	var screen := get_viewport().get_viewport_rid()
+	if not _home_measuring:
+		_home_measuring = true
+		_home_times.clear()
+		RenderingServer.viewport_set_measure_render_time(screen, true)
+		return
+	var time := RenderingServer.viewport_get_measured_render_time_gpu(screen)
+	# 0 : rien de dessiné (fenêtre réduite) ou pas encore de réponse de la carte graphique.
+	if time > 0.0:
+		_home_times.append(time)
+	if _home_times.size() >= HOME_FREEZE_WAIT + HOME_MEASURES:
+		_home_judged = true
+		home_slow = home_too_slow(_home_times.slice(HOME_FREEZE_WAIT))
+
+# La médiane : quelques images lentes (un shader préparé, un autre programme) ne décident de rien.
+static func home_too_slow(times: PackedFloat32Array) -> bool:
+	var sorted := times.duplicate()
+	sorted.sort()
+	return not sorted.is_empty() and sorted[sorted.size() / 2] > HOME_SLOW_MS
+
+func _stop_home_measure() -> void:
+	if _home_measuring:
+		_home_measuring = false
+		RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), false)
 
 func _update_home_freeze() -> void:
+	_measure_home()
 	if not home_freeze_wanted():
 		_home_built_frames = 0
 		if is_instance_valid(home_frozen):
@@ -1882,7 +1928,8 @@ func freeze_home() -> void:
 	var screen := get_viewport()
 	var view := SubViewport.new()
 	view.name = "AccueilFige"
-	view.size = Vector2i(screen.get_visible_rect().size)
+	# 0.0.9.56 : la vraie taille de la fenêtre, en points de l'écran (avant : celle des menus, 1280 × 720 agrandis : image floue).
+	view.size = get_window().size
 	view.world_3d = screen.find_world_3d()
 	view.render_target_update_mode = SubViewport.UPDATE_ONCE
 	view.msaa_3d = screen.msaa_3d
@@ -1929,5 +1976,7 @@ func unfreeze_home() -> void:
 		get_viewport().disable_3d = false
 
 func _home_window_resized() -> void:
+	_stop_home_measure()
+	_home_judged = false
 	if is_instance_valid(home_frozen):
 		unfreeze_home()

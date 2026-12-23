@@ -215,6 +215,26 @@ func _run() -> void:
 	app.settings.values.quality = "balanced"
 	await process_frame
 	check(app.home_frozen == null and not app.get_viewport().disable_3d and app.showcase.process_mode == Node.PROCESS_MODE_INHERIT, "D3: in Balanced: the live showcase again")
+	# 0.0.9.56 (#407) : en Équilibré, figé aussi si la carte graphique est lente (médiane au-delà de 20 ms), pour de bon.
+	check(app.home_too_slow(PackedFloat32Array([33.0, 31.0, 35.0, 8.0, 34.0])) and not app.home_too_slow(PackedFloat32Array([6.0, 7.0, 90.0, 80.0, 6.5])) and not app.home_too_slow(PackedFloat32Array()), "home: slow or not by the median (a few slow frames decide nothing)")
+	for wait in range(app.HOME_FREEZE_WAIT + app.HOME_MEASURES + 10):
+		await process_frame
+	check(app.home_frozen == null and not app.home_slow, "home in Balanced: alive as long as the graphics card has not proved slow")
+	app.home_slow = true
+	for wait in range(app.HOME_FREEZE_WAIT + 3):
+		await process_frame
+	check(is_instance_valid(app.home_frozen) and app.get_viewport().disable_3d, "home in Balanced on a slow graphics card: the frozen picture")
+	check(app._home_freeze_view.size == app.get_window().size, "home: the frozen picture has the real size of the window")
+	app._home_window_resized()
+	check(app.home_frozen == null and app.home_slow, "home: window resized: alive again, the card still known as slow")
+	for wait in range(app.HOME_FREEZE_WAIT + 3):
+		await process_frame
+	check(is_instance_valid(app.home_frozen), "home: frozen again at the new size, not measured again")
+	app.settings.values.quality = "beauty"
+	await process_frame
+	check(app.home_frozen == null and not app.get_viewport().disable_3d, "home in Beauty: always alive")
+	app.settings.values.quality = "balanced"
+	app.home_slow = false
 	# 0.0.9.20 (#327, S5) : la photo floutée de la fabrication et de la pause, faite dans la carte graphique.
 	var blurred: Texture2D = FrozenShot.take(root, root.get_texture(), 8)
 	check(blurred is ViewportTexture and (blurred.get_meta("vue") as SubViewport).size == Vector2i(160, 90) and (blurred.get_meta("vue") as SubViewport).render_target_update_mode == SubViewport.UPDATE_ONCE, "S5: the blurred picture: an eighth of the screen, drawn once, never read back")
