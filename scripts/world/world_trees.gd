@@ -104,9 +104,13 @@ func _in_stick_ring(column: Vector2i) -> bool:
 var stick_queue: Array = []
 
 func _refresh_sticks() -> void:
+	# 0.0.9.52 (optimisation) : les colonnes qui sortent toutes ensemble : la liste des objets au sol n'est parcourue et
+	# renumérotée qu'une fois par zone traversée (avant : une fois par colonne et une fois par branche retirée).
+	var gone := {}
 	for column: Vector2i in stick_columns.keys():
 		if not built_columns.has(column) or not _in_stick_ring(column):
-			_hide_column_sticks(column)
+			gone[column] = true
+	_hide_sticks(gone)
 	for dx in range(-STICK_RING, STICK_RING + 1):
 		for dz in range(-STICK_RING, STICK_RING + 1):
 			_queue_sticks(view_center + Vector2i(dx, dz))
@@ -146,12 +150,20 @@ func _show_column_sticks(column: Vector2i) -> void:
 	_build_shoots(column)
 
 func _hide_column_sticks(column: Vector2i) -> void:
-	stick_columns.erase(column)
-	if is_instance_valid(ground):
-		ground.remove_column_seeds(column)
-	if is_instance_valid(shoot_nodes.get(column)):
-		shoot_nodes[column].queue_free()
-	shoot_nodes.erase(column)
+	_hide_sticks({column: true})
+
+# Branches et rejets de ces colonnes retirés. 0.0.9.52 (optimisation) : les objets au sol ne sont regardés que si une de
+# ces colonnes montrait ses branches (avant : à chaque colonne affichée ou retirée, même loin du joueur).
+func _hide_sticks(columns: Dictionary) -> void:
+	var shown := {}
+	for column: Vector2i in columns:
+		if stick_columns.erase(column):
+			shown[column] = true
+		if is_instance_valid(shoot_nodes.get(column)):
+			shoot_nodes[column].queue_free()
+		shoot_nodes.erase(column)
+	if not shown.is_empty() and is_instance_valid(ground):
+		ground.remove_columns_seeds(shown)
 
 # Objet d'une branche morte : bois mort (léger, cassant), tordu ou droit, pourri ou sain ; l'épaisseur au gros bout.
 static func dead_branch_item(branch: Dictionary) -> Dictionary:

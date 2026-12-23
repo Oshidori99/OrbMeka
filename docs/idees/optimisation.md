@@ -658,9 +658,15 @@ pareilles). Lac 24,4 → 26,3 images par seconde, forêt 22,7 → 24,1, l'heure 
 modèles animés sont préparés un par image, derrière l'écran de chargement et aux images calmes ; le territoire des familles proches est
 lu un peu à chaque image avant leur naissance. Un animal posé ne fait plus que compter son temps. À-coup le plus long des animaux en
 marchant : 12 → 5 à 7 ms (Radeon), 20 → 6 ms (carte rapide) ; calcul par image : 0,80 → 0,70 à 0,72 ms en marchant, −11 à −13 % au bord
-des lacs. Ouvrir un monde : pas plus long (3,7 s ; au tout premier lancement, shaders à préparer : 5,6 → 5,1 s). Après un très long saut (téléportation), quelques images coûtent 0,1 ms de plus : les familles s'y préparent. Comparé image par
+des lacs. Ouvrir un monde dure pareil (3,7 s ; 5,1 à 5,6 s au tout premier lancement, quand les shaders sont à préparer). Après un très long saut (téléportation), quelques images coûtent 0,1 ms de plus : les familles s'y préparent. Comparé image par
 image avec l'ancien code (`mesurer.ps1 -Animaux`) : 0 écart sur 3 830 images. Seule chose qui peut différer : un modèle déjà prêt, repris
 par un autre animal, peut commencer son geste un instant plus tôt ou plus tard.
+
+**0.0.9.52 (#403) — Arbres au loin, rochers, musique, branches mortes.** L'effacement des feuilles collées à la caméra était calculé pour chaque
+point de feuille, même à 150 m et dans les ombres : gardé de près seulement (forêt −0,6 ms, rivière −0,4 ms, aucun point changé). Les
+rochers et cailloux ne partageaient aucun sommet : 960 → 162 et 240 → 42 (forêt −0,6 ms, rivière −0,4 ms, au plus 3 points sur 2 millions
+changés de plus d'un niveau). La musique cherchait ses fichiers à chaque image (0,1 à 0,3 ms → 0). Les branches mortes des zones qui
+s'éloignent sont retirées en un seul passage (1,6 à 1,9 → 0,3 à 0,4 ms par zone traversée).
 
 ### 8.2 Essayé, pas gardé
 
@@ -670,6 +676,8 @@ Mesuré et retiré : pas de gain, ou une image qui change.
   des cases proches : +3,8 ms. Produits du bruit partagés : 0,65 ms, mais 2,8 % des points changent.
 - **Carte graphique** : les ombres d'arbres trop lointaines, le cœur de silex caché dans son rocher, les feuilles dessinées en dernier :
   moins de 0,3 ms attendu, pas fait. L'eau, l'herbe, la brume, le lointain, l'interface : rien à gagner.
+- **Feuilles taillées** au contour de leur image, pour celles qu'on voit : pas de gain de plus que sur leurs ombres (8.3), et jusqu'à
+  1,7 % des points changent.
 - **Animaux** : lire deux fois moins souvent la vue, l'ordre des places, la pente et la lumière : moins de 0,1 ms chacun, pas fait.
 - **Pilote Vulkan** au lieu de Direct3D 12 (réglage de Godot) : même vitesse en marchant (30,7 contre 31,3 ms), rien changé.
 
@@ -682,6 +690,7 @@ Gains sur la Radeon 610M en qualité Équilibré. ★ : conseillé.
 | ★ | **Grain du sol lu dans une petite image** (1 Mo) au lieu d'être calculé | Même aspect, mais chaque petit grain et chaque caillou plat est dessiné autrement (images plus bas) ; les mondes ne changent pas | Forêt 36,5 → 30,3 ms (−17 %), départ −7 %, lac −5 % (mesuré) | Oui : le plus gros gain qui reste |
 | ★ | **Accueil figé** sur une carte graphique lente, aussi en Équilibré (déjà le cas en Ultra, Performance et sur le Web) | La vitrine de l'accueil ne bouge plus | 33 → 1 ms à l'accueil, rien en partie (mesuré en Performance) | Oui |
 | ★ | **Terrain au loin avec moins de triangles** (#191, déjà dans la 0.1.6) | Relief un peu plus simple au loin | à mesurer | Oui, en 0.1.6 |
+| | Feuilles taillées dans les ombres des arbres seulement | Au plus 0,04 % des points, dans les ombres | Forêt −0,9 ms (2 %), presque rien ailleurs (mesuré) | Possible, sans rien voir ; petit gain |
 | | Reflets du ciel seulement sur l'eau | Sol, arbres et rochers un peu moins brillants (2 à 8 niveaux sur 255) | 0,5 à 1,5 ms (estimé) | À voir en images d'abord |
 | | Animaux simulés de près jusqu'à 70 m et leur territoire, au lieu de 96 m | Rien à l'écran, mais les animaux ne sont plus aux mêmes endroits | 0,06 à 0,09 ms de calcul (estimé) | Non : trop peu |
 | ★ | **Shaders préparés à l'export** (« Shader Baker » de Godot) | Rien à l'écran ; l'export doit se faire sous Windows, avec une fenêtre (aujourd'hui sur GitHub, sous Linux) | Premier lancement plus court et, sans doute, plus d'arrêt brutal (8.4) | À essayer dans une version à part |

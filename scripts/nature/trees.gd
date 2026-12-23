@@ -52,7 +52,9 @@ static func material(kind: int, role: String) -> StandardMaterial3D:
 				# Écorce un peu éclaircie (l'image est sombre sous la lumière du jeu).
 				made.albedo_color = Color(1.7, 1.55, 1.4)
 				made.roughness = 0.95
-			"leaves":
+			# 0.0.9.52 (optimisation) : « leaves_far » : les mêmes, pour les modèles « Loin » et « Ombre », sans l'effacement tout près
+			# de la caméra : ils n'y sont jamais (28 m au moins), et il était calculé pour chaque point, ombres comprises.
+			"leaves", "leaves_far":
 				made.albedo_texture = load(FOLDER + "feuilles_%s.png" % FILES[kind])
 				made.albedo_color = LEAF_TINTS[kind]
 				# 0.0.6.17 : rendu Web : feuillage nettement plus clair qu'au PC (mesuré sur captures) : un peu assombri.
@@ -64,9 +66,10 @@ static func material(kind: int, role: String) -> StandardMaterial3D:
 				# s'effacent en douceur (tramage) : à moins de 12 cm, invisibles ; au-delà de 40 cm, entières (0.0.7.25 : avant 25 et
 				# 80 cm, la trame se voyait trop ; avant 0.0.7.24 : l'écran
 				# rempli de feuilles).
-				made.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
-				made.distance_fade_min_distance = 0.12
-				made.distance_fade_max_distance = 0.4
+				if role == "leaves":
+					made.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
+					made.distance_fade_min_distance = 0.12
+					made.distance_fade_max_distance = 0.4
 				made.cull_mode = BaseMaterial3D.CULL_DISABLED
 				made.roughness = 0.85
 			"hole":
@@ -166,7 +169,7 @@ static func _load(kind: int, size: int, far: bool, form := 0) -> ArrayMesh:
 		result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 		# 0.0.8.91 : gardés tels qu'ils viennent d'être lus (une seule lecture par modèle, ici).
 		MeshArrays.keep(result, arrays)
-		result.surface_set_material(result.get_surface_count() - 1, material(kind, role))
+		result.surface_set_material(result.get_surface_count() - 1, material(kind, "leaves_far" if far and role == "leaves" else role))
 	return result
 
 # --- 0.0.7.5 : fruits (pommes et noisettes) ---

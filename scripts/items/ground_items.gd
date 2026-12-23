@@ -222,10 +222,32 @@ func rest_again(index: int, ground_y: float) -> bool:
 		changed.emit()
 	return true
 
-func remove_column_seeds(column: Vector2i) -> void:
-	for index in range(entries.size() - 1, -1, -1):
-		if entries[index].get("colonne") == column and entries[index].item.has("graine"):
-			remove(index, false)
+# Objets de la graine de ces colonnes (clés de « columns ») retirés. 0.0.9.52 (optimisation) : en un seul passage, les
+# autres gardent leur ordre et chacun son nouveau numéro (avant : tous les suivants renumérotés à chaque objet retiré).
+func remove_columns_seeds(columns: Dictionary) -> void:
+	var kept := 0
+	for index in range(entries.size()):
+		var entry: Dictionary = entries[index]
+		var body: Node = bodies[index]
+		if columns.has(entry.get("colonne")) and entry.item.has("graine"):
+			if _kind(entry.item) == "feuilles":
+				_pile_count -= 1
+			if is_instance_valid(body):
+				# Comme dans remove : il ne désigne plus aucun objet jusqu'à la fin de l'image.
+				body.set_meta("ground_index", -1)
+				body.queue_free()
+			continue
+		if kept != index:
+			entries[kept] = entry
+			bodies[kept] = body
+			body.set_meta("ground_index", kept)
+		kept += 1
+	if kept == entries.size():
+		return
+	entries.resize(kept)
+	bodies.resize(kept)
+	_dirty = true
+
 func remove(index: int, taken := true) -> Dictionary:
 	if index < 0 or index >= entries.size():
 		return {}

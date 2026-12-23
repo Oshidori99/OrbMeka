@@ -1,8 +1,21 @@
-# OrbMeka™ — prototype 0.0.9.51
+# OrbMeka™ — prototype 0.0.9.52
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
 
 D'abord la série en cours, version par version ; puis le guide (« Lancer et choisir un monde »). Séries d'avant : [0.0.8](anciennes-versions/0.0.8.md) · [0.0.7](anciennes-versions/0.0.7.md) · [0.0.6](anciennes-versions/0.0.6.md) · [0.0.5](anciennes-versions/0.0.5.md) · [0.0.4](anciennes-versions/0.0.4.md) · [0.0.3](anciennes-versions/0.0.3.md) · [0.0.2](anciennes-versions/0.0.2.md). En deux lignes par version : [HISTORIQUE.txt](HISTORIQUE.txt).
+
+## 0.0.9.52 — Arbres au loin et rochers plus légers
+#403. Optimisation « sans compromis » : même image, même jeu, mêmes mondes. Mesures : Radeon 610M, qualité Équilibré.
+- **Feuilles au loin et ombres des arbres** : l'effacement des feuilles collées à la caméra (à moins de 40 cm) était calculé pour chaque
+  point de feuille, même à 150 m et dans la carte des ombres. Il ne reste que sur les arbres proches. Forêt −0,6 ms, rivière −0,4 ms ;
+  aucun point de l'image ne change.
+- **Rochers et cailloux** : chaque sommet est calculé une fois, au lieu de 5 à 6 fois. Forêt −0,6 ms, rivière −0,4 ms ; au plus 3 points sur
+  2 millions changent de plus d'un niveau (sur 255).
+- **Musique** : ses fichiers étaient cherchés à chaque image (0,1 à 0,3 ms) ; maintenant une seule fois.
+- **Branches mortes au sol** : celles des zones qui s'éloignent sont retirées en un seul passage (à chaque zone de 8 m traversée :
+  1,6 à 1,9 → 0,3 à 0,4 ms).
+- **À tester** : en forêt, les arbres de près puis de loin et leurs ombres ; casser un rocher, ramasser un caillou ; marcher et ramasser des
+  branches mortes ; la musique qui change selon le lieu.
 
 ## 0.0.9.51 — Animaux sans à-coups
 #402. Optimisation « sans compromis » : mêmes animaux, même comportement, mêmes mondes, mêmes sauvegardes.

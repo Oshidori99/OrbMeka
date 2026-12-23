@@ -77,10 +77,13 @@ func _run() -> void:
 	check(parts_ok and cuts.size() == 4, "a slice and every cut piece keep the points of their own model")
 	check(same_points(Trees.mesh(Trees.APPLE, 3, false, 0)), "cutting, measuring and slicing leave the tree model untouched")
 	check(Trees.triangles(Trees.mesh(Trees.PINE, 3, false, 0)) == Trees.mesh(Trees.PINE, 3, false, 0).surface_get_array_index_len(0) / 3 + Trees.mesh(Trees.PINE, 3, false, 0).surface_get_array_index_len(1) / 3 + Trees.mesh(Trees.PINE, 3, false, 0).surface_get_array_index_len(2) / 3, "triangles counted without reading the model back")
-	# --- Rochers : même forme de collision qu'avec la relecture ---
+	# --- Rochers : même forme de collision qu'avec la relecture (0.0.9.52 : sommets partagés, donc remis triangle par triangle) ---
 	var rocks_ok := true
 	for spec in [Vector2i(1, 1), Vector2i(3, 4), Vector2i(5, 7), Vector2i(7, 2), Vector2i(4, 6)]:
-		var old: ConvexPolygonShape3D = Rocks.rock_mesh(spec.x, spec.y).create_convex_shape(true, false)
+		var whole := SurfaceTool.new()
+		whole.create_from(Rocks.rock_mesh(spec.x, spec.y), 0)
+		whole.deindex()
+		var old: ConvexPolygonShape3D = whole.commit().create_convex_shape(true, false)
 		var body: StaticBody3D = Rocks.rock_body(spec.x, spec.y, null)
 		var shape: ConvexPolygonShape3D = (body.get_child(1) as CollisionShape3D).shape
 		rocks_ok = rocks_ok and shape.points == old.points and shape.points.size() > 8
