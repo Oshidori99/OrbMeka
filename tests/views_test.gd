@@ -42,6 +42,15 @@ func _old_f4() -> void:
 	check(read.call('{"version": 3, "change_view": {"key": %d}}' % KEY_F4).controls.change_view == f4, "F4 chosen again by the player: kept")
 	check(read.call('{"version": 2, "change_view": {"key": %d}}' % KEY_V).controls.change_view == Controls.normalize({"key": KEY_V}), "another key chosen: kept")
 	var taken: Settings = read.call('{"version": 2, "change_view": {"key": %d}, "map": {"key": %d}}' % [KEY_F4, KEY_F2])
+	# 0.1.1.1 (#369) : O + I, O + F et B + T deviennent I, F et Alt + B, une seule fois.
+	var pair := func(first: int, second: int) -> String: return '{"key": %d, "second": {"key": %d}}' % [first, second]
+	var before := '"inventory": %s, "crafting": %s, "brush_next": %s' % [pair.call(KEY_O, KEY_I), pair.call(KEY_O, KEY_F), pair.call(KEY_B, KEY_T)]
+	var moved: Settings = read.call('{"version": 3, %s}' % before)
+	check(["inventory", "crafting", "brush_next"].all(func(action: String) -> bool: return moved.controls[action] == Controls.default_for(action)) and Controls.label(moved.controls.inventory) == "I" and Controls.label(moved.controls.crafting) == "F" and Controls.label(moved.controls.brush_next) == "Alt + B", "old controles.json: I, F and Alt + B")
+	var again: Settings = read.call('{"version": 4, %s}' % before)
+	check(Controls.label(again.controls.inventory) == "O + I", "O + I chosen again by the player: kept")
+	var busy: Settings = read.call('{"version": 3, %s, "map": {"key": %d}}' % [before, KEY_I])
+	check(Controls.label(busy.controls.inventory) == "O + I" and Controls.label(busy.controls.crafting) == "F", "I already given to another action: the inventory keeps O + I")
 	check(taken.controls.change_view == f4 and taken.controls.map == Controls.normalize({"key": KEY_F2}), "F2 already given to another action: nothing moves")
 
 func _run() -> void:

@@ -1,4 +1,4 @@
-# OrbMeka™ 0.0.9.61
+# OrbMeka™ 0.1.1.1
 
 Jeu de construction et d'exploration en 3D, fait avec Godot 4.7.2 (GDScript).
 Monde au terrain lisse qu'on peut creuser et sculpter, généré à partir d'une graine.
@@ -21,13 +21,13 @@ Monde au terrain lisse qu'on peut creuser et sculpter, généré à partir d'une
   volume), la vie, manger des fruits, et une orbe de retour au point de départ.
 - **Récolter** : ramasser cailloux, branches et fruits, couper et abattre les arbres, récolter des fibres et des
   lianes, arracher et replanter les plantes, prendre de la terre, du sable ou une motte de gazon.
-- **Fabriquer à la main** (O + F) : tresser une ficelle, tailler une pierre (tête de hache ou de pioche, éclat
+- **Fabriquer à la main** (F) : tresser une ficelle, tailler une pierre (tête de hache ou de pioche, éclat
   tranchant), fendre une branche, assembler, ficeler : une hache et une pioche en pierre, qui s'usent ; un sac en
   filet ; chaque outil a sa fiche de fabrication, avec des conseils. Un détecteur (O + D) montre le bon bâton.
 - **Feu** : feu de camp allumé à l'archet, torches, cuisson de la viande ; jour et nuit.
 - **Armes** : épieu (à durcir au feu, à lancer) et gourdin.
-- **Carnet de route** (O + C) : les commandes, ce qu'on récupère et ce qu'on fabrique, du plus facile au plus
-  difficile, coché au fur et à mesure.
+- **Carnet de route** (O + C) : quatre onglets : ce qu'on fabrique, les commandes, ce qu'on récupère (du plus facile au plus
+  difficile, coché au fur et à mesure), et les animaux rencontrés, avec leurs souvenirs.
 - **Mains animées** : elles serrent ce qu'elles tiennent, creusent, attrapent, mangent, fabriquent.
 - **Personnages** : enfants, adultes et animaux (chats, renard, écureuil, tortue, lapin bleu), trois couleurs de peau.
 - **Animaux** : célestes (Nekoshi, petit chat qu'on ne peut pas blesser ; écureuils et pics), neutres (renards, sphères :

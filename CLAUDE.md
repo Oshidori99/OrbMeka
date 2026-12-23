@@ -33,6 +33,7 @@ Suivi du travail : GitHub Project https://github.com/users/Oshidori99/projects/1
   légère (dessin en série, tas regroupés, sauvegarde légère), chiffrer chaque option et dire laquelle est conseillée.
 - Interfaces : **des images partout, le moins de texte possible** (objets proposés en image, nom au survol, petit chiffre
   utile dessous). Images manquantes : faites dans Blender (sur le PC).
+- **Blender** (choix de l'utilisateur, 23.12) : s'en servir librement ; si on en a besoin et qu'il ne s'ouvre pas, le lui dire.
 - Tout nouvel objet marche partout : catalogue du Créatif (bon onglet), carnet de route (case, comment l'obtenir), icône,
   détails, en main, au sol, ramassable.
 - **Fichiers bien rangés** (demande de l'utilisateur, 10.12) : tout fichier créé par Claude, ses outils ou ses tests va dans
@@ -198,7 +199,10 @@ L'utilisateur peut lancer Claude Code dans le cloud depuis son téléphone, sur 
   - 0.1.5 : #336 (détecteur gratuit les premiers jours). 0.1.7 : #359 (terrain). 0.1.8 : #195 (cascades, avec l'eau réaliste #124).
   - Après les trois séries de gameplay, vers la 0.2 : #334 (célestes enfermés).
   - Toujours garder ouvertes, comme rappel : #43 (optimisation) et #44 (sécurité). La 0.1 est un repère, pas une série.
-- **0.1.1 — Paramètres 3** : plan validé dans docs/idees/0.1.1-aide-et-info.md, issues #285 à #289 ; ne pas coder avant « vas-y ».
+- **0.1.1 — Paramètres 3** : plan validé dans docs/idees/0.1.1-aide-et-info.md, en 3 versions. 0.1.1.1 (accueil 0.1, raccourcis, carnet en
+  onglets) ; puis, à chaque fois après « vas-y » : 0.1.1.2 (effort moyen : aide et info #285, problème clavier #286, détection #139, détecter
+  les problèmes #287, pause #415) et 0.1.1.3 (effort extra : monde de test #289, bouton « Tester le clavier et jouer » #288). Accueil de la
+  série suivante : SERIES_NAME et SERIES_RANK (scripts/menus/menu_showcase.gd). Carnet : les à-côtés d'une case directement sous elle.
 
 ## Nouvelle version
 0. Travailler et committer sur `dev`.

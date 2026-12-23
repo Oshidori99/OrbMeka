@@ -1,15 +1,16 @@
 extends CanvasLayer
 # 0.0.8.16 (#208, demande de l'utilisateur) : écran du Carnet de route (O + C ; Échap ou O + C pour fermer).
-# 0.0.8.19 (demande de l'utilisateur) : en arbre. Un plan (carnet.gd NODES) : la case « Départ » au centre, et trois branches
-# de cases (image, deux ou trois mots dessous) reliées par des lignes : à gauche les commandes, en haut ce qu'on récupère, à
-# droite ce qu'on fabrique ; plus c'est avancé, plus c'est loin du centre. Aspect propre à OrbMeka : bleu-violet, cases
-# arrondies, lignes douces, départ au centre. Les cases faites : bord vert et ✓ ; celles qu'on ne peut pas encore faire
+# 0.1.1.1 (#272, demande de l'utilisateur) : des onglets en haut (carnet.gd TABS) : Fabrication (d'abord), Commandes,
+# Récupérer : chacun un arbre de gauche à droite depuis « Départ », des cases (image, deux ou trois mots dessous) reliées par
+# des lignes ; et Animaux, une page à part (carnet_animaux.gd). Aspect propre à OrbMeka : bleu-violet, cases arrondies,
+# lignes douces. Les cases faites : bord vert et ✓ ; celles qu'on ne peut pas encore faire
 # (celle d'avant n'est pas faite) : plus pâles. Un clic sur une case : ses détails, à droite. On déplace la vue en glissant
 # avec la souris (n'importe quel bouton), la molette rapproche ou éloigne. En bas : « Réinitialiser » (deux clics) et
 # « Fermer ».
 const Carnet = preload("res://scripts/items/carnet.gd")
 const MenuImages = preload("res://scripts/menus/menu_images.gd")
 const ItemIcons = preload("res://scripts/items/item_icons.gd")
+const AnimalsPage = preload("res://scripts/items/carnet_animaux.gd")
 
 signal closed
 # 0.0.8.72 : un son du carnet à jouer (une autre case choisie : la page qui tourne) : world.gd le joue.
@@ -19,7 +20,7 @@ const DONE_COLOR := Color(0.55, 0.9, 0.5)
 const GOLD := Color(1.0, 0.86, 0.55)
 const LINE_COLOR := Color(0.62, 0.55, 1.0, 0.65)
 const TILE := 88.0
-const SPACING := Vector2(124.0, 116.0)
+const SPACING := Vector2(130.0, 134.0)
 # Assez grand pour lire les cases ; ce qui dépasse se voit en glissant.
 const ZOOM_MIN := 0.62
 const ZOOM_MAX := 1.4
@@ -29,6 +30,13 @@ var text_scale := 1.0
 var root: Control
 var view: Control
 var plan: Control
+var tab := "fabrication"
+var tab_buttons := {}
+var tree_page: HBoxContainer
+var animals_page: AnimalsPage
+# Donnés par le monde avant open() : souvenirs par espèce (animals.gd meetings), et si tous les animaux se voient (Créatif).
+var meetings := {}
+var creative := false
 var tiles := {}
 var marks := {}
 var detail_title: Label
@@ -69,22 +77,53 @@ func setup(book: Carnet, scale: float) -> void:
 	var page := VBoxContainer.new()
 	page.add_theme_constant_override("separation", roundi(10 * text_scale))
 	panel.add_child(page)
-	page.add_child(_label("Carnet de route", 28, GOLD))
-	page.add_child(_label("À gauche les commandes, en haut ce qu'on récupère, à droite ce qu'on fabrique : du plus facile (près du centre) au plus difficile. Un clic : les détails. Glisser : déplacer ; molette : rapprocher.", 14, Color(0.85, 0.84, 0.92)))
+	var header := HFlowContainer.new()
+	header.add_theme_constant_override("h_separation", roundi(10 * text_scale))
+	header.add_theme_constant_override("v_separation", roundi(6 * text_scale))
+	page.add_child(header)
+	var title := _label("Carnet de route", 28, GOLD)
+	title.autowrap_mode = TextServer.AUTOWRAP_OFF
+	header.add_child(title)
+	var gap := Control.new()
+	gap.custom_minimum_size.x = roundf(14 * text_scale)
+	header.add_child(gap)
+	for entry: Dictionary in Carnet.TABS:
+		var button := _button(entry.nom, header, choose_tab.bind(entry.id))
+		button.name = "Onglet_" + entry.id
+		button.icon = picture(entry.image)
+		button.expand_icon = true
+		button.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		button.add_theme_constant_override("icon_max_width", roundi(34 * text_scale))
+		button.custom_minimum_size = Vector2(150, 46) * text_scale
+		tab_buttons[entry.id] = button
+	# Petite fenêtre ou grand texte : le titre laisse sa place aux onglets.
+	header.resized.connect(func() -> void:
+		var wide := title.get_combined_minimum_size().x + gap.custom_minimum_size.x
+		for button: Button in tab_buttons.values():
+			wide += button.get_combined_minimum_size().x
+		wide += 10.0 * text_scale * (tab_buttons.size() + 1)
+		title.visible = wide <= header.size.x
+		gap.visible = title.visible)
 	var body := HBoxContainer.new()
+	tree_page = body
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.add_theme_constant_override("separation", roundi(14 * text_scale))
 	page.add_child(body)
 	_build_view(body)
 	_build_details(body)
+	animals_page = AnimalsPage.new()
+	animals_page.setup(text_scale)
+	animals_page.turned.connect(func() -> void: sounded.emit("carnet_page"))
+	animals_page.visible = false
+	page.add_child(animals_page)
 	var footer := HBoxContainer.new()
 	footer.add_theme_constant_override("separation", roundi(12 * text_scale))
 	page.add_child(footer)
 	reset_button = _button("Réinitialiser", footer, _on_reset)
 	reset_button.tooltip_text = "Tout décocher pour recommencer"
-	# 0.0.8.36 (demande de l'utilisateur) : « Revenir au centre » : le Départ au milieu de la vue, au même zoom.
-	center_button = _button("Revenir au centre", footer, center_on_start)
-	center_button.tooltip_text = "Remettre la case Départ au milieu"
+	# 0.0.8.36 (demande de l'utilisateur), 0.1.1.1 : « Revenir au début » : le Départ en haut à gauche.
+	center_button = _button("Revenir au début", footer, back_to_start)
+	center_button.tooltip_text = "Glisser : déplacer la vue ; molette : rapprocher"
 	var space := Control.new()
 	space.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	footer.add_child(space)
@@ -93,7 +132,37 @@ func setup(book: Carnet, scale: float) -> void:
 	notebook.changed.connect(func(_id):
 		if visible:
 			refresh())
+	_style_tabs()
 	visible = false
+
+func _style_tabs() -> void:
+	for id: String in tab_buttons:
+		for state in ["normal", "hover", "pressed", "focus"]:
+			var fill := Color(0.3, 0.24, 0.52, 0.97) if id == tab else Color(0.17, 0.14, 0.32, 0.9)
+			tab_buttons[id].add_theme_stylebox_override(state, _box(fill.lightened(0.08) if state == "hover" else fill, GOLD if id == tab else Color(0.62, 0.55, 1.0, 0.35), 10, 8))
+
+# Un autre onglet : son arbre depuis le début, ou la page des animaux.
+func choose_tab(id: String) -> void:
+	if id == tab or not tab_buttons.has(id):
+		return
+	tab = id
+	if visible:
+		sounded.emit("carnet_page")
+	_style_tabs()
+	var animals := tab == Carnet.ANIMALS_TAB
+	tree_page.visible = not animals
+	animals_page.visible = animals
+	reset_button.visible = not animals
+	center_button.visible = not animals
+	chosen = "depart"
+	refresh()
+	if not animals:
+		fit()
+		fit.call_deferred()
+
+# Les cases de l'onglet montré (« Départ » est dans les trois).
+func shown_nodes() -> Array:
+	return Carnet.NODES.filter(func(entry: Dictionary) -> bool: return entry.onglet == tab or entry.id == "depart")
 
 func _box(color: Color, border: Color, radius: int, padding: float, width: int = 2) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
@@ -145,15 +214,6 @@ func _build_view(body: HBoxContainer) -> void:
 	plan.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	plan.draw.connect(_draw_lines)
 	view.add_child(plan)
-	# Noms des branches, au-delà de leur première case.
-	for branch: String in Carnet.BRANCHES:
-		var label := _label(Carnet.BRANCH_NAMES[branch], 15, Color(0.6, 0.85, 0.82))
-		label.autowrap_mode = TextServer.AUTOWRAP_OFF
-		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var first: Vector2 = {"gauche": Vector2(-1, 0), "haut": Vector2(0, -1), "droite": Vector2(1, 0)}[branch] * SPACING * text_scale
-		var shift: Vector2 = {"gauche": Vector2(-40, -TILE * 0.5 - 34), "haut": Vector2(TILE * 0.5 + 10, -12), "droite": Vector2(-40, -TILE * 0.5 - 34)}[branch] * text_scale
-		label.position = first + shift
-		plan.add_child(label)
 	for entry: Dictionary in Carnet.NODES:
 		var tile := Button.new()
 		tile.name = "Case_" + entry.id
@@ -164,7 +224,9 @@ func _build_view(body: HBoxContainer) -> void:
 		tile.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		tile.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 		tile.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-		tile.add_theme_font_size_override("font_size", roundi(14 * text_scale))
+		# Un mot long (Fabrication, Ronronnelle) : un peu plus petit, jamais coupé.
+		var long_word := Array((entry.nom as String).split(" ")).any(func(word: String) -> bool: return word.length() > 10)
+		tile.add_theme_font_size_override("font_size", roundi((12 if long_word else 14) * text_scale))
 		# Toutes les cases de la même taille (le nom passe à la ligne s'il le faut).
 		tile.clip_text = true
 		tile.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -183,29 +245,54 @@ func _build_view(body: HBoxContainer) -> void:
 		tile.add_child(mark)
 		marks[entry.id] = mark
 
-# Lignes entre chaque case et celle d'avant (courbes pour les embranchements) ; vertes une fois les deux faites.
+# Lignes entre chaque case et celle d'avant (à droite, ou juste dessous) ; vertes une fois les deux faites,
+# dessinées après les autres.
 func _draw_lines() -> void:
-	for entry: Dictionary in Carnet.NODES:
-		var parent: String = entry.get("parent", "")
-		if parent.is_empty():
+	var nodes := shown_nodes()
+	nodes.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return not notebook.is_done(a.id) and notebook.is_done(b.id))
+	for entry: Dictionary in nodes:
+		if str(entry.get("parent", "")).is_empty() or entry.has("plus_bas"):
 			continue
-		var from := center_of(parent)
-		var to := center_of(entry.id)
-		var finished := notebook.is_done(entry.id) and notebook.is_done(parent)
+		# De bord à bord (une case pâle laisserait voir la ligne sous elle) : à droite, ou dessous.
+		var edge := Vector2(0.0, TILE + 18.0) if Carnet.is_below(entry) else Vector2(TILE, 0.0)
+		var from := center_of(Carnet.line_from(entry).id) + edge * 0.5 * text_scale
+		var to := center_of(entry.id) - edge * 0.5 * text_scale
+		var finished := notebook.is_done(entry.id) and notebook.is_done(Carnet.line_from(entry).id)
 		var color := Color(DONE_COLOR.r, DONE_COLOR.g, DONE_COLOR.b, 0.8) if finished else LINE_COLOR
-		var points := PackedVector2Array()
-		# Embranchement (la hache et la pioche, au bout à droite) : la ligne avance puis s'écarte.
-		var bend := Vector2((to.x + from.x) * 0.5, from.y) if absf(to.y - from.y) > 1.0 and absf(to.x - from.x) > 1.0 else (from + to) * 0.5
-		for step in range(17):
-			var t := step / 16.0
-			points.append(from.lerp(bend, t).lerp(bend.lerp(to, t), t))
-		plan.draw_polyline(points, color, 4.0 * text_scale, true)
+		plan.draw_line(from, to, color, 4.0 * text_scale, true)
+		if not Carnet.has_extra_line(entry):
+			continue
+		# La vraie case d'avant est ailleurs (Archet à feu → Allumer le feu) : un trait de plus, droit sur la même ligne, sinon il tourne juste avant la case.
+		var side := Vector2(TILE * 0.5 * text_scale, 0.0)
+		var first := center_of(entry.apres) + side
+		var last := center_of(entry.id) - side
+		var turn := center_of(entry.id).x - SPACING.x * 0.5 * text_scale
+		finished = notebook.is_done(entry.id) and notebook.is_done(entry.apres)
+		color = Color(DONE_COLOR.r, DONE_COLOR.g, DONE_COLOR.b, 0.8) if finished else LINE_COLOR
+		plan.draw_polyline(PackedVector2Array([first, Vector2(turn, first.y), Vector2(turn, last.y), last]), color, 4.0 * text_scale, true)
+	# Les détours en dernier, par-dessus le trait qu'ils croisent (un petit pont : le fond, puis le trait).
+	for entry: Dictionary in nodes.filter(func(other: Dictionary) -> bool: return other.has("plus_bas")):
+		var path := detour(entry)
+		var finished := notebook.is_done(entry.id) and notebook.is_done(entry.parent)
+		plan.draw_line(path[2].lerp(path[3], 0.3), path[2].lerp(path[3], 0.7), Color(0.09, 0.075, 0.18), 14.0 * text_scale)
+		plan.draw_polyline(path, Color(DONE_COLOR.r, DONE_COLOR.g, DONE_COLOR.b, 0.8) if finished else LINE_COLOR, 4.0 * text_scale, true)
+
+# Le trait d'une case mise « plus_bas » : il descend entre deux colonnes, à gauche des cases d'une autre suite (Gourdin,
+# sous la ligne de Cordelette).
+func detour(entry: Dictionary) -> PackedVector2Array:
+	var half := Vector2(0.0, (TILE + 18.0) * 0.5 * text_scale)
+	var first := center_of(Carnet.line_from(entry).id) + half
+	var last := center_of(entry.id) - half
+	var gap := Vector2(0.0, (SPACING.y - TILE - 18.0) * 0.5 * text_scale)
+	var side := Vector2(-SPACING.x * 0.5 * text_scale, 0.0)
+	return PackedVector2Array([first, first + gap, first + gap + side, last - gap + side, last - gap, last])
 
 func _build_details(body: HBoxContainer) -> void:
 	var card := PanelContainer.new()
 	card.add_theme_stylebox_override("panel", _box(Color(0.17, 0.14, 0.32, 0.9), Color(0.62, 0.55, 1.0, 0.0), 10, 16, 0))
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	card.size_flags_stretch_ratio = 1.0
+	card.custom_minimum_size.x = roundf(270 * text_scale)
 	body.add_child(card)
 	var inside := VBoxContainer.new()
 	inside.add_theme_constant_override("separation", roundi(8 * text_scale))
@@ -255,13 +342,16 @@ func choose(id: String) -> void:
 		detail_state.text = "À faire maintenant"
 		detail_state.add_theme_color_override("font_color", GOLD)
 	else:
-		detail_state.text = "Plus tard : d'abord « %s »" % Carnet.name_of(entry.parent)
+		detail_state.text = "Plus tard : d'abord « %s »" % Carnet.name_of(Carnet.before(entry))
 		detail_state.add_theme_color_override("font_color", Color(0.75, 0.72, 0.85))
 	_style_tiles()
 
 func _style_tiles() -> void:
-	for entry: Dictionary in Carnet.NODES:
+	for tile: Button in tiles.values():
+		tile.visible = false
+	for entry: Dictionary in shown_nodes():
 		var tile: Button = tiles[entry.id]
+		tile.visible = true
 		var finished := notebook.is_done(entry.id)
 		var border := GOLD if entry.id == chosen else (DONE_COLOR if finished else Color(0.62, 0.55, 1.0, 0.55))
 		var fill := Color(0.2, 0.17, 0.38, 0.97) if entry.id != "depart" else Color(0.26, 0.2, 0.44, 0.97)
@@ -274,27 +364,25 @@ func _style_tiles() -> void:
 	plan.queue_redraw()
 
 func refresh() -> void:
-	choose(chosen)
+	if tab == Carnet.ANIMALS_TAB:
+		animals_page.refresh(meetings, creative)
+	else:
+		choose(chosen)
 
-# Tout le plan dans la vue, centré sur le Départ (pas plus grand que 100 %).
+# Tout l'arbre dans la vue (pas plus grand que 100 %) ; trop grand même au plus petit zoom : le début, en haut à gauche.
 func fit() -> void:
 	if view == null or view.size.x <= 0.0:
 		return
-	var low := Vector2.ZERO
 	var high := Vector2.ZERO
-	for entry: Dictionary in Carnet.NODES:
-		low = low.min(center_of(entry.id))
+	for entry: Dictionary in shown_nodes():
 		high = high.max(center_of(entry.id))
-	var span := (high - low) + Vector2(TILE * 1.6, TILE * 2.0) * text_scale
+	var span := high + Vector2(TILE * 1.3, TILE * 1.5) * text_scale
 	zoom = clampf(minf(view.size.x / span.x, view.size.y / span.y), ZOOM_MIN, 1.0)
 	plan.scale = Vector2.ONE * zoom
-	# Le Départ au milieu de la largeur ; en hauteur, tout le plan (la branche du haut est longue).
-	plan.position = Vector2(view.size.x * 0.5, view.size.y * 0.5 - (low.y + high.y) * 0.5 * zoom)
+	plan.position = ((view.size - span * zoom) * 0.5).max(Vector2.ZERO) + Vector2(TILE * 0.65, TILE * 0.75) * text_scale * zoom
 
-func center_on_start() -> void:
-	if view == null:
-		return
-	plan.position = view.size * 0.5 - center_of("depart") * zoom
+func back_to_start() -> void:
+	fit()
 	choose("depart")
 
 func _on_view_input(event: InputEvent) -> void:

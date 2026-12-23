@@ -1,6 +1,6 @@
 extends SceneTree
 # 0.0.9.9 (#335) : le détecteur d'objets (O + D) : coche verte ou croix rouge (avec sa raison) selon la dernière
-# fabrication choisie (O + F), infos complètes d'un bois visé, « Bon pour » des détails, touche, carnet, sauvegarde.
+# fabrication choisie (F), infos complètes d'un bois visé, « Bon pour » des détails, touche, carnet, sauvegarde.
 const Generation = preload("res://scripts/terrain/world_generation.gd")
 const SmoothTerrain = preload("res://scripts/terrain/smooth_terrain.gd")
 const Inventory = preload("res://scripts/items/inventory.gd")
@@ -57,9 +57,9 @@ func _run() -> void:
 	check(weapon.has("Bois : noisetier") and weapon.any(func(line): return str(line).begins_with("Souplesse")) and weapon.any(func(line): return str(line).begins_with("Âge")), "spear details: its wood, suppleness and age (%s)" % " | ".join(weapon))
 	# Touche, carnet.
 	check(Controls.ACTIONS.detector.default.key == KEY_O and Controls.ACTIONS.detector.default.second.key == KEY_D and Controls.GROUPS.Inventaire.has("detector"), "O + D: the detector, in Contrôles → Inventaire")
-	check(Carnet.node("detecteur").get("touches", "") == "O + D" and Carnet.place_of(Carnet.node("detecteur")) == Carnet.place_of(Carnet.node("fabrication")) + Vector2(0.0, 1.0), "notebook: Détecteur under Fabrication")
+	check(Carnet.node("detecteur").get("touches", "") == "O + D" and Carnet.node("detecteur").parent == "fabrication" and Carnet.place_of(Carnet.node("detecteur")) == Carnet.place_of(Carnet.node("fabrication")) + Vector2(1.0, 0.0), "notebook: Détecteur right after Fabrication")
 	var own: Vector2 = Carnet.place_of(Carnet.node("detecteur"))
-	check(Carnet.NODES.filter(func(entry): return Carnet.place_of(entry) == own).size() == 1, "notebook: the Détecteur box has its own place")
+	check(Carnet.NODES.filter(func(entry): return entry.onglet in ["", Carnet.node("detecteur").onglet] and Carnet.place_of(entry) == own).size() == 1, "notebook: the Détecteur box has its own place in its tab")
 	# Dans le monde : un rejet visé, la marque et sa raison ; allumé et éteint, enregistré.
 	const SEED := 1864659616
 	var folder := "res://.godot/test-detecteur-%d" % Time.get_ticks_usec()
@@ -71,7 +71,7 @@ func _run() -> void:
 	root.add_child(world)
 	world.player.set_physics_process(false)
 	world.toggle_detector()
-	check(not world.detector_on and world.notice.contains("O + F"), "no crafting chosen yet: a short message (%s)" % world.notice)
+	check(not world.detector_on and world.notice.contains("(F)"), "no crafting chosen yet: a short message (%s)" % world.notice)
 	world.remember_crafting("epieu", "")
 	world.toggle_detector()
 	check(world.detector_on and world.notebook.is_done("detecteur"), "a crafting chosen: O + D turns it on, notebook ticked")
@@ -118,7 +118,7 @@ func _run() -> void:
 		var branch: Dictionary = world._aimed_wood_value({"tree": standing, "piece": number, "t": 0.0})
 		check(branch.get("objet", "") in ["branche", "tronc"] and float(branch.get("longueur", 0.0)) > 0.0 and float(branch.get("epaisseur", 0.0)) > 0.0 and branch.has("souplesse") and branch.has("age"), "a tree branch: length, thickness, suppleness and age of the wood it would give (%s)" % Detector.wood_info(branch))
 		check(world._aimed_wood_value({"tree": standing, "piece": number, "t": 0.0}) == branch, "same aim, same wood (kept)")
-	# 0.0.9.15 (#353, demande de l'utilisateur) : sous chaque objet qui manque dans O + F, un bouton « Trouver » : le détecteur
+	# 0.0.9.15 (#353, demande de l'utilisateur) : sous chaque objet qui manque dans F, un bouton « Trouver » : le détecteur
 	# cherche cet objet-là ; la ligne dit les détails de ce qu'il faut.
 	var stick := {"objet": "branche", "essence": 1, "epaisseur": 3.0, "fin": 2.6, "longueur": 1.4}
 	check(Detector.judge("epieu", "", stick, "hampe").get("ok", false) and Detector.judge("epieu", "", stick, "eclat").is_empty() and Detector.judge("epieu", "", {"objet": "branche", "epaisseur": 3.0, "fin": 2.6, "longueur": 0.5}, "hampe").get("raison", "").contains("trop court"), "one item searched (the spear's long branch): judged for it alone")
@@ -128,11 +128,11 @@ func _run() -> void:
 	world.open_crafting()
 	world.crafting_ui.action = "epieu"
 	world.crafting_ui.refresh()
-	check(world.crafting_ui.find_buttons.has("hampe") and world.crafting_ui.find_buttons.has("eclat"), "O + F, spear, nothing in hand: a « Trouver » button under each missing item")
+	check(world.crafting_ui.find_buttons.has("hampe") and world.crafting_ui.find_buttons.has("eclat"), "F, spear, nothing in hand: a « Trouver » button under each missing item")
 	var shown_lines: Array = world.crafting_ui.choice_box.find_children("*", "Label", true, false).map(func(label: Label) -> String: return label.text)
 	check(shown_lines.any(func(text: String) -> bool: return text.contains("2 à 4,5 cm") and text.contains("90 cm")), "the line says what is needed (thickness, length)")
 	world.crafting_ui.find_buttons.hampe.pressed.emit()
-	check(world.detector_on and world.detector_action == "epieu" and world.detector_role == "hampe" and not world.crafting_open and world.detector_name().contains("longue branche"), "« Trouver » : the detector looks for the long branch, O + F closed (%s)" % world.detector_name())
+	check(world.detector_on and world.detector_action == "epieu" and world.detector_role == "hampe" and not world.crafting_open and world.detector_name().contains("longue branche"), "« Trouver » : the detector looks for the long branch, F closed (%s)" % world.detector_name())
 	# 0.0.9.19 (#361, demande de l'utilisateur) : de retour en jeu, un court texte en bas tant que dure la recherche (où le
 	# trouver, comment le faire) avec « O + D : arrêter » ; O + D l'arrête, le texte disparaît.
 	world._update_find_bar()

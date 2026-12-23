@@ -1,5 +1,5 @@
 extends SceneTree
-# 0.0.7.17 : menu des actions (B + T) : deux lignes de cases (clic gauche en haut, clic droit en bas), molette pour
+# 0.0.7.17 : menu des actions (Alt + B) : deux lignes de cases (clic gauche en haut, clic droit en bas), molette pour
 # choisir, T pour changer de ligne, fermé par un clic, Échap, Entrée ou un moment sans rien ; cases assez larges pour
 # leur texte ; ce que fait le clic gauche dans chaque mode (creuser ou jamais).
 const SmoothTerrain = preload("res://scripts/terrain/smooth_terrain.gd")
@@ -46,7 +46,7 @@ func _run() -> void:
 	check(world.find_child("ExplorationNotice", true, false).text.begins_with("Clic gauche : creuser / casser · clic droit : poser"), "the help line shows both clicks")
 	world.open_action_menu()
 	await frames(2)
-	check(menu.is_open() and menu.row == 0, "B + T opens the menu on the left-click row")
+	check(menu.is_open() and menu.row == 0, "Alt + B opens the menu on the left-click row")
 	# Disposition : la ligne du clic gauche au-dessus de celle du clic droit, au-dessus de la barre d'objets ; chaque case
 	# assez large pour son texte, sans chevauchement.
 	var top: Array = menu.tiles(0)

@@ -634,6 +634,8 @@ var destination_time := 0.0
 const Carnet = preload("res://scripts/items/carnet.gd")
 var notebook := Carnet.new()
 var notebook_open := false
+# 0.0.9.3 : rencontres relues de joueur.json, avant que les animaux soient là (world_animals.gd) ; 0.1.1.1 : lues aussi par le carnet.
+var _saved_meetings: Variant = {}
 
 # Coche une case ou une étape (une fois) : un petit message.
 func notebook_mark(id: String) -> void:

@@ -177,6 +177,12 @@ func open_notebook() -> void:
 	_set_hud_visible(false)
 	player.release_controls()
 	_show_aim(false)
+	# 0.1.1.1 (#272, #325) : la page des animaux : souvenirs de ce monde ; en Créatif, tous les animaux se voient.
+	if animals != null:
+		notebook_ui.meetings = animals.meetings
+	elif _saved_meetings is Dictionary:
+		notebook_ui.meetings = _saved_meetings
+	notebook_ui.creative = game_mode == Inventory.CREATIVE
 	notebook_ui.open()
 
 # 0.0.8.99 (S4) : le carnet est fait derrière l'écran de chargement (_step_ui_prewarm), sinon à la première ouverture.
@@ -269,7 +275,7 @@ func remember_crafting(action: String, head: String) -> void:
 # O + D : le détecteur d'objets allumé ou éteint ; sans fabrication choisie, un petit message.
 func toggle_detector() -> void:
 	if detector_action.is_empty():
-		_notify("Choisissez d'abord une fabrication (O + F).")
+		_notify("Choisissez d'abord une fabrication (F).")
 		return
 	detector_on = not detector_on
 	notebook_mark("detecteur")
@@ -963,7 +969,7 @@ func _ground_behind_trunk(hit: Dictionary) -> Dictionary:
 		excluded.append(found.rid)
 	return {}
 
-const FLAKE_TIP := "Conseil : avec un éclat tranchant en main, on récolte deux fois plus vite (O + F → Tailler → Éclat tranchant)."
+const FLAKE_TIP := "Conseil : avec un éclat tranchant en main, on récolte deux fois plus vite (F → Tailler → Éclat tranchant)."
 const FLAKE_TIP_EVERY_MS := 60000
 var flake_tip_at := -FLAKE_TIP_EVERY_MS
 

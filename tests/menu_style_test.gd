@@ -78,7 +78,7 @@ F3 : "), "menus share one theme; in-game shortcuts F1, F3 are plain text (no F2 
 	for button in [app.new_world_button, app.rename_button, app.duplicate_button, app.world_settings_button, app.delete_button]:
 		check(button.text.length() <= 2 and not button.tooltip_text.is_empty(), "icon button with tooltip: " + button.tooltip_text)
 	check(app.delete_button.tooltip_text == "Supprimer" and app.rename_button.tooltip_text == "Renommer", "icons keep their action names")
-	# Vitrine : au sol sur l'herbe libre devant la place (0.0.7.20 : plus de vol), sans toucher place, colline ni tour, tournées vers où elles vont.
+	# Vitrine : au sol sur leur rangée devant la frise (0.1.1.1 ; à l'écran : accueil_serie_test), sans toucher place, colline ni tour, tournées vers où elles vont.
 	var in_lane := true
 	var turned := {}
 	var heights := []
@@ -88,7 +88,7 @@ F3 : "), "menus share one theme; in-game shortcuts F1, F3 are plain text (no F2 
 		for index in range(showcase.runners.size()):
 			var runner: Node3D = showcase.runners[index]
 			heights.append(runner.position.y)
-			in_lane = in_lane and absf(runner.position.y - showcase.terrain.height_at(runner.position.x, runner.position.z)) < 0.3 and runner.position.x >= 5.0 and runner.position.x <= 11.0 and runner.position.z > 5.0 and runner.position.z < 8.0
+			in_lane = in_lane and absf(runner.position.y - showcase.terrain.height_at(runner.position.x, runner.position.z)) < 0.3 and runner.position.x >= showcase.RUN_FROM - 0.01 and runner.position.x <= showcase.RUN_TO + 0.01
 			var moved: float = runner.position.x - before[index]
 			# Hors des demi-tours (une image peut aller au bout puis revenir).
 			var far_from_ends: bool = minf(runner.position.x, before[index]) > showcase.RUN_FROM + 0.25 and maxf(runner.position.x, before[index]) < showcase.RUN_TO - 0.25

@@ -302,7 +302,7 @@ func _run() -> void:
 		other.angry = 0.0
 	manager._update_levels()
 	check(rat_family.level != Animals.NEAR, "calm again: simulated from afar as before")
-	# Mode « Frapper » (B + T) : un vrai clic frappe le rat, à mains nues et armé, en Survie et en Créatif ; dans le vide aussi,
+	# Mode « Frapper » (Alt + B) : un vrai clic frappe le rat, à mains nues et armé, en Survie et en Créatif ; dans le vide aussi,
 	# le bras part, et rien ne se casse.
 	jump_to(rat_family.home)
 	from = w.player.global_position

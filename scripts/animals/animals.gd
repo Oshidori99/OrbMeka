@@ -2569,6 +2569,9 @@ func _fed_by_player(animal: Animal, family: Family, item := "") -> void:
 	animal.think = 0.5
 	var entry := meeting_entry(family.species)
 	entry.nourris = int(entry.nourris) + 1
+	if not item.is_empty():
+		var meals: Dictionary = entry.get_or_add("repas", {})
+		meals[item] = int(meals.get(item, 0)) + 1
 	dirty = true
 	ate.emit(animal, family, true)
 	# 0.0.9.5 (demande de l'utilisateur) : les célestes qui voient la scène sont rassurés.
@@ -2935,6 +2938,8 @@ func play(animal: Animal, family: Family, toy: Vector3) -> bool:
 	_played(animal, family)
 	if not was:
 		_count(animal, family, "jeux")
+		var entry := meeting_entry(family.species)
+		entry.pelote = int(entry.pelote) + 1
 		voiced.emit(animal, family, "joue")
 	return true
 
@@ -2980,6 +2985,8 @@ var ball_drop: Callable
 var _ball_family: Family
 var _ball_wait := 0.0
 var _ball_done: Dictionary = {}
+# 0.1.1.1 (#325) : espèces qui ont déjà couru après cette balle (un lancer compte une fois par espèce).
+var _ball_species: Dictionary = {}
 
 # Le joueur vient de lancer une balle : une nouvelle partie (celui qui tenait l'ancienne la lâche).
 func ball_thrown(at: Vector3) -> void:
@@ -2989,6 +2996,7 @@ func ball_thrown(at: Vector3) -> void:
 		for animal: Animal in family.members:
 			animal.toy = TOY_NONE
 	_ball_done.clear()
+	_ball_species.clear()
 	ball_at = at
 	ball_moving = true
 	ball_until = clock + BALL_GAME
@@ -3064,6 +3072,12 @@ func _update_ball(delta: float) -> void:
 			_ball_done[animal] = true
 			continue
 		animal.toy = TOY_CHASE
+		var species: String = entry[2].species
+		if not _ball_species.has(species):
+			_ball_species[species] = true
+			var met := meeting_entry(species)
+			met.balles = int(met.balles) + 1
+			dirty = true
 		animal.toy_tries = 0
 		animal.toy_left = int(plays.get("pushes", 1))
 		animal.food = Vector3.INF
@@ -3316,7 +3330,15 @@ func brioche_near() -> Array:
 # nourris ; touches et caresses : prêts pour plus tard (à 0).
 # 0.0.9.5 : combattus (coups donnés), battus (animaux battus).
 # 0.0.9.10 (#329) : jeux (parties de pelote).
-const MEETING_COUNTS := ["vus", "approches", "nourris", "touches", "caresses", "combattus", "battus", "jeux"]
+# 0.1.1.1 (#325, demande de l'utilisateur) : souvenirs de la page Animaux du carnet : balles (lancées, et il a couru après),
+# pelote (parties) ; et, seulement s'il y en a, repas (objet → combien), confiance_min et confiance_max (0 à 1).
+const MEETING_COUNTS := ["vus", "approches", "nourris", "touches", "caresses", "combattus", "battus", "jeux", "balles", "pelote"]
+
+# La plus basse et la plus haute confiance qu'un animal de cette espèce a eue après une chose faite par le joueur.
+func _note_trust(species: String, trust: float) -> void:
+	var entry := meeting_entry(species)
+	entry.confiance_min = snappedf(minf(float(entry.get("confiance_min", 1.0)), trust), 0.001)
+	entry.confiance_max = snappedf(maxf(float(entry.get("confiance_max", 0.0)), trust), 0.001)
 
 func meeting_entry(species: String) -> Dictionary:
 	if not meetings.has(species):
@@ -3343,6 +3365,18 @@ func meetings_from(data: Variant) -> void:
 		for key: String in ["premier_jour", "premiere_heure"] + MEETING_COUNTS:
 			var value: Variant = entry.get(key, 0)
 			clean[key] = maxi(int(value), 0) if (value is int or value is float) and is_finite(float(value)) else 0
+		var trusts := [entry.get("confiance_min"), entry.get("confiance_max")]
+		if trusts.all(func(value: Variant) -> bool: return (value is int or value is float) and is_finite(float(value))):
+			clean.confiance_min = clampf(minf(float(trusts[0]), float(trusts[1])), 0.0, 1.0)
+			clean.confiance_max = clampf(maxf(float(trusts[0]), float(trusts[1])), 0.0, 1.0)
+		if entry.get("repas") is Dictionary:
+			var meals := {}
+			for item: Variant in entry.repas:
+				var given: Variant = entry.repas[item]
+				if item is String and (given is int or given is float) and is_finite(float(given)) and int(given) > 0:
+					meals[item] = int(given)
+			if not meals.is_empty():
+				clean.repas = meals
 		meetings[species] = clean
 
 # --- 0.0.9.3 : Créatif ---
@@ -4202,6 +4236,9 @@ func _trust_by(animal: Animal, family: Family, cause: String, change: float) -> 
 	animal.trust = clampf(animal.trust + change, 0.0, 1.0)
 	var done := animal.trust - before
 	dirty = true
+	# 0.1.1.1 (#325) : un animal rassuré de loin, jamais rencontré, ne compte pas.
+	if cause != "rassure" or animal.met:
+		_note_trust(family.species, animal.trust)
 	if absf(done) < 0.00001:
 		return
 	var given: Dictionary = animal.notes.get_or_add("confiance", {})

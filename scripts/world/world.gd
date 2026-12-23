@@ -1060,7 +1060,7 @@ func break_target(hit: Dictionary) -> bool:
 			if _click_held_long():
 				_notify("Un objet se ramasse d'un clic court (ou R).")
 		else:
-			_notify("Un objet se ramasse avec R, ou d'un clic court en « %s » (B + T)." % ActionMenu.ROWS[0][1])
+			_notify("Un objet se ramasse avec R, ou d'un clic court en « %s » (Alt + B)." % ActionMenu.ROWS[0][1])
 		return false
 	# 0.0.7.17 : « Casser / Récupérer des objets » ne creuse jamais le terrain.
 	if player.left_mode == 1:
@@ -1136,7 +1136,7 @@ func place_target(hit: Dictionary, kind: int) -> bool:
 		return put_down_held(hit)
 	# 0.0.7.2 : poser seulement ce qu'on a en main (barre d'objets) ; aplanir et lisser n'ajoutent pas de matière.
 	if player.brush == 0 and not kind in PLACEABLE:
-		_notify("Rien à poser : prenez une matière en main (inventaire : O + I)." if game_mode == Inventory.CREATIVE else "Rien à poser en main.")
+		_notify("Rien à poser : prenez une matière en main (inventaire : I)." if game_mode == Inventory.CREATIVE else "Rien à poser en main.")
 		return false
 	var cells: int = SIZE_CELLS[player.brush_size]
 	match player.brush:
@@ -1408,7 +1408,7 @@ const LEFT_MODES := ["creuser / casser", "casser / récupérer des objets", "ré
 var action_menu: Control
 
 static func action_hint(left_mode: int, brush: int) -> String:
-	return "Clic gauche : %s · clic droit : %s · changer : B + T · taille : B + molette · inventaire : O + I" % [LEFT_MODES[clampi(left_mode, 0, LEFT_MODES.size() - 1)], BRUSH_NAMES[clampi(brush, 0, BRUSH_NAMES.size() - 1)].to_lower()]
+	return "Clic gauche : %s · clic droit : %s · changer : Alt + B · taille : B + molette · inventaire : I" % [LEFT_MODES[clampi(left_mode, 0, LEFT_MODES.size() - 1)], BRUSH_NAMES[clampi(brush, 0, BRUSH_NAMES.size() - 1)].to_lower()]
 
 func open_action_menu() -> void:
 	notebook_mark("actions")
@@ -1949,16 +1949,16 @@ func _process_measured(delta: float) -> void:
 # 0.0.5.11 : plus affiché (page Comment jouer retirée) ; gardé comme résumé des commandes, vérifié par les tests.
 static func get_help_text(level: int = 2) -> String:
 	if level == 0:
-		return "ZQSD : marcher. ↑ ↓ + A : vitesse (⌫ ⌫ : défaut). Espace : sauter ; deux fois : voler. Clic gauche : creuser ; droit : poser, aplanir ou lisser (B + T).
-Molette ou 1 à 0 : barre d'objets ; O + I : inventaire ; B + molette : taille. Échap : pause. F1 : mondes. F2 : vue."
+		return "ZQSD : marcher. ↑ ↓ + A : vitesse (⌫ ⌫ : défaut). Espace : sauter ; deux fois : voler. Clic gauche : creuser ; droit : poser, aplanir ou lisser (Alt + B).
+Molette ou 1 à 0 : barre d'objets ; I : inventaire ; B + molette : taille. Échap : pause. F1 : mondes. F2 : vue."
 	if level == 1:
 		return "ZQSD / WASD : marcher (← → : de côté). Souris : regarder. Espace : sauter.
 Y : se baisser. Ctrl : courir, Maj sur le Web (mode dans Contrôles).
 ↑ ↓ + A : tout le déplacement plus ou moins vite ; + W : marche, + Ctrl : course,
 ⌫ + touche : par défaut ; ⌫ deux fois : tout.
 Espace deux fois : voler (Espace monte, Y descend) ; encore deux fois : arrêter.
-Menu des actions (B + T, molette pour choisir, T pour l'autre ligne) : clic gauche creuser / casser, casser / récupérer des objets ou récupérer des matériaux ; clic droit poser, aplanir ou lisser.
-B + molette : taille du geste (1/8, 1/4, 1/2 bloc). Molette ou 1 à 0 : barre d'objets. O + I : inventaire.
+Menu des actions (Alt + B, molette pour choisir, T pour l'autre ligne) : clic gauche creuser / casser, casser / récupérer des objets ou récupérer des matériaux ; clic droit poser, aplanir ou lisser.
+B + molette : taille du geste (1/8, 1/4, 1/2 bloc). Molette ou 1 à 0 : barre d'objets. I : inventaire.
 Échap : pause. F1 : liste des mondes. F3 : Informations.
 F2 : vue (première personne, de derrière, de devant).
 Portée : %d blocs. Maximum : %d blocs, hauteur %d (Y 0 sur le sol plat).
@@ -1983,13 +1983,13 @@ Nager : dans l'eau profonde, on flotte ; Espace maintenu monte, Y maintenu plong
 R : nager vite ; Espace contre la rive : sortir de l'eau. Les rivières emportent doucement vers l'aval.
 
 Terrain lisse (sous-cellules de 50 cm, 8 par bloc de 1 m) : clic gauche creuse ; clic droit utilise le pinceau
-choisi avec B + T : Poser (la matière en main), Aplanir (sol mis à la hauteur visée)
+choisi avec Alt + B : Poser (la matière en main), Aplanir (sol mis à la hauteur visée)
 ou Lisser (formes adoucies). B + molette : taille du geste, 1/8, 1/4 ou 1/2 bloc (1, 2 ou 4 sous-cellules).
 Le choix s'affiche en bas quand on le change. Poser : jusqu'à 40 blocs de haut.
 Sous le gazon : 5 m de terre qu'on peut creuser, 10 m de pierre et 10 m de pierre sombre (à la pioche), puis la Roche-mère, incassable.
 Les blocs posés avant sont conservés ; plus de casse ni de pose de blocs pour l'instant.
 
-Barre d'objets (molette ou 1 à 0) : l'objet en main. O + I : inventaire (Créatif : Matériaux naturels, Outils ; Survie : 4 cases). Avec la pioche, le clic gauche casse aussi la pierre.
+Barre d'objets (molette ou 1 à 0) : l'objet en main. I : inventaire (Créatif : Matériaux naturels, Outils ; Survie : 4 cases). Avec la pioche, le clic gauche casse aussi la pierre.
 Le sable reste immobile, même sans support.
 
 Échap : pause et souris libre. Reprendre / Échap : retour direct au jeu.

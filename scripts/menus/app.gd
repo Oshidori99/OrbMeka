@@ -1655,7 +1655,10 @@ func _unhandled_input(event: InputEvent) -> void:
 func _menu_shortcut(event: InputEvent) -> void:
 	# Paramètres ouverts depuis la pause comptent comme une page de la partie (F1, F3).
 	var in_game_pages := ["playing", "pause", "world_info", "settings"] if is_instance_valid(active_world) else ["playing", "pause", "world_info"]
-	# 0.0.7.2 : Inventaire (O + I par défaut) : ouvre ou ferme l'inventaire pendant la partie.
+	# 0.1.1.1 (#369) : I ou F qui finit une combinaison (R tenu, puis I : une poignée) n'ouvre rien.
+	if event is InputEventKey and Controls.YIELDS_TO_COMBOS.any(func(action: String) -> bool: return event.is_action_pressed(action)) and key_combos.in_combo(event):
+		return
+	# 0.0.7.2 : Inventaire (I par défaut) : ouvre ou ferme l'inventaire pendant la partie.
 	if page == "playing" and is_instance_valid(active_world) and event.is_action_pressed("inventory"):
 		active_world.toggle_inventory()
 		get_viewport().set_input_as_handled()

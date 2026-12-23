@@ -391,8 +391,6 @@ func spear_hits_animal(from: Vector3, to: Vector3, spear: Dictionary) -> Vector3
 
 # --- 0.0.9.3 (#324 suite) : réglages, caractère, Créatif ---
 const AnimalView = preload("res://scripts/animals/animal_view.gd")
-# Rencontres relues de joueur.json (données aux animaux à leur création).
-var _saved_meetings: Variant = {}
 # Paramètres → Vidéo (app.gd, app_settings.gd) : simulation proche et lointaine, apparition, animation des animaux.
 var animal_options: Dictionary = {}
 # Créatif : espèce de l'animal tenu en main (clic droit : le poser ; clic gauche sur un animal : le retirer).

@@ -58,9 +58,11 @@ const ACTIONS := {
 	"block_previous": {"label": "Case précédente (barre)", "default": {"mouse": MOUSE_BUTTON_WHEEL_UP}, "fixed": []},
 	"block_next": {"label": "Case suivante (barre)", "default": {"mouse": MOUSE_BUTTON_WHEEL_DOWN}, "fixed": []},
 	# 0.0.7.2 : ouvrir ou fermer l'inventaire : O et I en même temps (choix de l'utilisateur, O pour « Open », I pour « Inventory »).
-	"inventory": {"label": "Inventaire", "default": {"key": KEY_O, "second": {"key": KEY_I}}, "by_letter": true, "fixed": []},
+	# 0.1.1.1 (#369, choix de l'utilisateur) : I seul (R tenu, R + I : récupérer une poignée, l'inventaire ne s'ouvre pas).
+	"inventory": {"label": "Inventaire", "default": {"key": KEY_I}, "by_letter": true, "fixed": []},
 	# 0.0.8.5 (#211, demande de l'utilisateur) : O + F (« Open Fabrication ») : ouvrir ou fermer la fabrication.
-	"crafting": {"label": "Fabrication", "default": {"key": KEY_O, "second": {"key": KEY_F}}, "by_letter": true, "fixed": []},
+	# 0.1.1.1 (#369) : F seul.
+	"crafting": {"label": "Fabrication", "default": {"key": KEY_F}, "by_letter": true, "fixed": []},
 	# 0.0.9.9 (#335, demande de l'utilisateur) : O + D (« Open Detector ») : le détecteur d'objets allumé ou éteint.
 	"detector": {"label": "Détecteur d'objets", "default": {"key": KEY_O, "second": {"key": KEY_D}}, "by_letter": true, "fixed": []},
 	# 0.0.9.19 (#354, demande de l'utilisateur) : O + A (« Animal ») : la fiche de l'animal visé (sa confiance et pourquoi).
@@ -94,7 +96,8 @@ const ACTIONS := {
 	"delete_item": {"label": "Supprimer le tas en main, Créatif", "default": {"key": KEY_D, "second": {"key": KEY_E}}, "by_letter": true, "fixed": []},
 	"show_details": {"label": "Détails et variantes de l'objet sous la souris (inventaire)", "default": {"key": KEY_D, "second": {"key": KEY_T}}, "by_letter": true, "fixed": []},
 	# 0.0.5.10 : pinceau du clic droit (Poser, Aplanir, Lisser) et taille du geste (1/8, 1/4, 1/2 bloc), modifiables.
-	"brush_next": {"label": "Pinceau suivant (clic droit)", "default": {"key": KEY_B, "second": {"key": KEY_T}}, "fixed": []},
+	# 0.1.1.1 (#369, choix de l'utilisateur) : Alt + B (avant : B + T ; B seul est gardé pour la tête à l'envers, #385).
+	"brush_next": {"label": "Menu des actions (pinceau)", "default": {"key": KEY_ALT, "second": {"key": KEY_B}}, "fixed": []},
 	# 0.0.5.14 : molette vers le haut = plus grand (inversé, demande de l'utilisateur).
 	"size_up": {"label": "Geste plus grand", "default": {"key": KEY_B, "second": {"mouse": MOUSE_BUTTON_WHEEL_UP}}, "fixed": []},
 	"size_down": {"label": "Geste plus petit", "default": {"key": KEY_B, "second": {"mouse": MOUSE_BUTTON_WHEEL_DOWN}}, "fixed": []},
@@ -154,9 +157,12 @@ static func default_for(action: String) -> Dictionary:
 const RUN_KEY_ACTIONS := ["sprint", "run_up", "run_down", "run_reset"]
 # 0.0.9.7 : controles.json porte sa version : les anciens défauts (FORMER_DEFAULTS) ne sont convertis qu'une fois.
 const FILE_VERSION_KEY := "version"
-const FILE_VERSION := 3
+const FILE_VERSION := 4
 # 0.0.9.7 (demande de l'utilisateur) : actions qui peuvent avoir la même touche (choisir l'une ne la retire pas à l'autre).
 const SHARED_KEYS := [["sprint", "pick_up"]]
+# 0.1.1.1 (#369) : actions d'une seule touche qui ne se déclenchent pas quand cette touche finit une combinaison (R tenu
+# puis I : seulement une poignée) : ce n'est donc pas un conflit. Le jeu le vérifie dans app.gd (_menu_shortcut).
+const YIELDS_TO_COMBOS := ["inventory", "crafting"]
 
 static func _replace_key(binding: Dictionary, from: int, to: int) -> Dictionary:
 	var result := binding.duplicate(true)
@@ -424,7 +430,7 @@ static func overlaps(bindings: Dictionary, action: String) -> Array:
 		if other == action:
 			continue
 		var theirs: Dictionary = bindings.get(other, {"options": []})
-		if not _overlap(mine, theirs).is_empty() or not _overlap(theirs, mine).is_empty():
+		if (not action in YIELDS_TO_COMBOS and not _overlap(mine, theirs).is_empty()) or (not other in YIELDS_TO_COMBOS and not _overlap(theirs, mine).is_empty()):
 			result.append(ACTIONS[other].label)
 	return result
 
@@ -461,7 +467,7 @@ static func conflicts(bindings: Dictionary) -> Array:
 			var lone := singles(binding_a)
 			for combo in _overlap(binding_a, binding_b):
 				var others: Array = combo_parts(combo).filter(func(part): return not part in lone)
-				var handled := false
+				var handled := a in YIELDS_TO_COMBOS
 				if blocked.has(a) and others.any(func(part): return part.has("key") and part.key in blocked[a]):
 					handled = true
 				if a in ["break_block", "place_block"] and others.any(func(part): return part.has("key") and part.key in clicks):
@@ -556,6 +562,20 @@ const FORMER_DEFAULTS := {"speed_up": {"key": KEY_UP}, "speed_down": {"key": KEY
 	"run_reset": {"key": KEY_BACKSPACE, "second": {"key": KEY_R}}}
 # 0.0.9.61 (#416, demande de l'utilisateur) : Changer de vue passe de F4 à F2, une seule fois (fichier d'avant la version 3).
 const FORMER_DEFAULTS_3 := {"change_view": {"key": KEY_F4}}
+# 0.1.1.1 (#369) : raccourcis simplifiés, une seule fois (fichier d'avant la version 4).
+const FORMER_DEFAULTS_4 := {"inventory": {"key": KEY_O, "second": {"key": KEY_I}}, "crafting": {"key": KEY_O, "second": {"key": KEY_F}},
+	"brush_next": {"key": KEY_B, "second": {"key": KEY_T}}}
+
+# Un ancien défaut, avec les touches du clavier du joueur (par lettre) comme default_for().
+static func former_default(action: String, raw: Dictionary) -> Dictionary:
+	var binding := normalize(raw)
+	if ACTIONS[action].get("by_letter", false):
+		for combo in binding.options:
+			for chord in combo.steps:
+				for part in chord:
+					if part.has("key"):
+						part.key = physical_for_letter(part.key)
+	return binding
 
 # 0.0.4.8 : parties du menu Contrôles, dans l'ordre d'affichage ; chaque action dans une seule.
 # 0.0.4.20 : les remises par défaut (⌫) dans leur propre partie.

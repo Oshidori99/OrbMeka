@@ -245,9 +245,9 @@ func _run() -> void:
 	cat.grudge = Animals.GRUDGE_MAX
 	check(not manager.play(cat, family, cat.position), "no mood to play: he goes away")
 	check(Inventory.ITEMS.has("pelote") and Inventory.CATEGORIES.any(func(tab) -> bool: return tab.id == "equipment" and tab.objets.has("pelote")), "Créatif: the fibre ball in the Equipment tab")
-	check(ItemIcons.texture("pelote") != null and Carnet.NODES.any(func(node) -> bool: return node.id == "pelote" and node.parent == "brioche"), "its picture (Blender) and its case in the carnet, under Brioche")
+	check(ItemIcons.texture("pelote") != null and Carnet.NODES.any(func(node) -> bool: return node.id == "pelote" and node.parent == "tresser" and node.onglet == "fabrication"), "its picture (Blender) and its case in the carnet, under Ficelle")
 	check(Inventory.detail_lines(Inventory.catalog_item("pelote")).any(func(line) -> bool: return str(line).contains("Nekoshi")), "its details say what it is for")
-	check(Rules.group_of("pelote") == "assembler" and ObjectDetector.ROLES.pelote == ["baton_pelote", "boule_pelote", "fil_pelote"], "crafting: O + F → Assembler → Pelote de fibres (stick, 3 fibres, string)")
+	check(Rules.group_of("pelote") == "assembler" and ObjectDetector.ROLES.pelote == ["baton_pelote", "boule_pelote", "fil_pelote"], "crafting: F → Assembler → Pelote de fibres (stick, 3 fibres, string)")
 	var stick := {"objet": "branche", "essence": 1, "epaisseur": 2.0, "fin": 1.8, "longueur": 0.6}
 	check(Rules.fits_more("baton_pelote", stick) and not Rules.fits_more("baton_pelote", {"objet": "branche", "epaisseur": 6.0, "fin": 5.0, "longueur": 0.6}) and Rules.fits_more("fil_pelote", {"objet": "ficelle_lin"}), "a thin stick and a string fit, a thick branch does not")
 	var made: Dictionary = Rules.pelote_result(stick, "fibre_lin", {"objet": "ficelle_lin"})

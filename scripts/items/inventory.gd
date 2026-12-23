@@ -108,6 +108,9 @@ const INSTANCE_FIELDS := {"taille": TYPE_INT, "poids": TYPE_FLOAT, "forme": TYPE
 	"tas": TYPE_INT,
 	# 0.0.8.10 : coups restants d'un outil (absent : neuf).
 	"usure": TYPE_INT, "ecorce": TYPE_INT,
+	# 0.1.1.1 (choix de l'utilisateur) : lien déjà refait (1), une seule fois par outil ; tête d'un outil défait : % de coups
+	# qu'il lui restait (absent : neuve).
+	"relie": TYPE_INT, "reste": TYPE_INT,
 	# 0.0.8.83 : épieu durci au feu (1).
 	"durci": TYPE_INT,
 	# 0.0.8.65 : écorces déjà enlevées d'un bois en partie écorcé (ecorce = 1 : toutes).
@@ -1900,6 +1903,15 @@ static func tool_lines(value: Dictionary) -> Array:
 			lines.append("Usure : %d coups restants sur %d" % [tool_left(value), tool_durability(value)])
 	else:
 		lines.append("Pas encore ficelée")
+	return lines + wear_lines(value)
+
+# 0.1.1.1 : ce qu'un outil, ou la tête d'un outil défait, garde de son passé.
+static func wear_lines(value: Dictionary) -> Array:
+	var lines := []
+	if value.has("reste"):
+		lines.append("Tête déjà servie : %d %% de ses coups" % int(value.reste))
+	if int(value.get("relie", 0)) == 1:
+		lines.append("Lien déjà refait (une seule fois par outil)")
 	return lines
 
 # --- 0.0.8.18 (#246, demande de l'utilisateur) : fiche de fabrication d'un outil (et d'une tête taillée) ---
@@ -1940,7 +1952,7 @@ static func handle_report(value: Dictionary) -> Dictionary:
 	if tips.is_empty():
 		tips.append("Rien à améliorer : c'est la meilleure branche possible pour un manche.")
 	var quality := handle_quality(value)
-	var summary := "Manche %s. Il reste à y glisser une tête (O + F → Assembler), puis à la ficeler." % (HANDLE_NAMES[quality] if quality >= 0 else "moyen")
+	var summary := "Manche %s. Il reste à y glisser une tête (F → Assembler), puis à la ficeler." % (HANDLE_NAMES[quality] if quality >= 0 else "moyen")
 	return {"etapes": steps, "conseils": tips, "resume": summary}
 
 # 0.0.8.21 (#207) : fiche du sac en filet : cordelettes, rangées de mailles, bretelle ; effets : bag_capacity.
@@ -2002,7 +2014,7 @@ static func tool_report(value: Dictionary) -> Dictionary:
 			tips.append("Un manche de souplesse 2 ou 3 (raide ou moyen) : ni trop souple, ni cassant.")
 		if not value.has("lien"):
 			steps.append(["Ficelage", "pas encore ficelé", "à améliorer", "l'outil ne sert pas encore"])
-			tips.append("Ficeler la tête (O + F → Ficeler) : 3 ficelles de lin et 8 tours, c'est le plus solide.")
+			tips.append("Ficeler la tête (F → Ficeler) : 3 ficelles de lin et 8 tours, c'est le plus solide.")
 		else:
 			var bind := clampi(int(value.lien), 0, BIND_NAMES.size() - 1)
 			var bind_effects := ["normal", "+20 % de coups", "-15 % de coups", "-25 % de coups (lien grossier)"]
@@ -2096,6 +2108,7 @@ static func detail_lines(value: Dictionary) -> Array:
 	# 0.0.8.5 (#211) : tête taillée : sa taille (petite, moyenne, grande : moins bonne à meilleure).
 	elif ITEMS.get(id, {}).get("forme", "") == "tete" and value.has("taille"):
 		lines.append("Taille : %s" % HEAD_SIZE_NAMES.get(int(value.taille), "moyenne"))
+		lines += wear_lines(value)
 	elif value.has("taille"):
 		if id == "pomme":
 			lines.append("Taille : %s" % APPLE_SIZE_NAMES[clampi(int(value.taille), 1, 3) - 1])

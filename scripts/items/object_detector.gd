@@ -26,12 +26,12 @@ const FIND_HINTS := {
 	"casse": "Un caillou au sol : R",
 	"pierres": "4 cailloux au sol : R",
 	"manche": "Branche de 2 à 5 cm : au sol, ou sur un arbre (clic gauche maintenu)",
-	"eclat": "O + F → Tailler : un caillou et un silex ou un calcaire",
-	"fendu": "O + F → Fendre : une branche et un éclat",
-	"tete": "O + F → Tailler : une tête de hache ou de pioche",
-	"a_ficeler": "O + F → Assembler : la tête dans la branche fendue",
-	"lien": "3 ficelles (O + F → Tresser) ou une liane (R sur un tilleul à liane)",
-	"filet": "3 cordelettes : O + F → Tresser 3 ficelles",
+	"eclat": "F → Tailler : un caillou et un silex ou un calcaire",
+	"fendu": "F → Fendre : une branche et un éclat",
+	"tete": "F → Tailler : une tête de hache ou de pioche",
+	"a_ficeler": "F → Assembler : la tête dans la branche fendue",
+	"lien": "3 ficelles (F → Tresser) ou une liane (R sur un tilleul à liane)",
+	"filet": "3 cordelettes : F → Tresser 3 ficelles",
 	"bretelle": "Une cordelette, ou une liane (R sur un tilleul à liane)",
 	"tresse": "Une ficelle ou une cordelette à défaire",
 	"outil_fait": "Une hache ou une pioche faite",
@@ -40,16 +40,16 @@ const FIND_HINTS := {
 	"baton_torche": "Bâton de 2 à 5 cm, 30 cm à 1,2 m : au sol ou sur un arbre",
 	"meche": "3 fibres du même type : R maintenu sur une plante",
 	"arc": "Branche fine de 1 à 3 cm : sur un arbre (clic gauche maintenu)",
-	"corde_arc": "Une cordelette : O + F → Tresser 3 ficelles",
+	"corde_arc": "Une cordelette : F → Tresser 3 ficelles",
 	"bois_feu": "Un bâton ou une bûche : au sol, ou R sur une branche couchée",
 	"amadou": "3 fibres ou un morceau d'écorce",
 	"hampe": "Un rejet droit au pied d'un noisetier (clic gauche maintenu)",
 	"massue": "Branche épaisse de 4 à 10 cm : sur un arbre, ou une petite bûche",
 	"baton_pelote": "Bâton fin de 1 à 3 cm : au sol ou sur un arbre",
 	"boule_pelote": "3 fibres du même type : R maintenu sur une plante",
-	"fil_pelote": "Une ficelle : O + F → Tresser 3 fibres",
+	"fil_pelote": "Une ficelle : F → Tresser 3 fibres",
 	"boule_balle": "5 fibres du même type : R maintenu sur une plante",
-	"fil_balle": "Une ficelle : O + F → Tresser 3 fibres",
+	"fil_balle": "Une ficelle : F → Tresser 3 fibres",
 }
 
 static func find_hint(role: String) -> String:
@@ -110,7 +110,7 @@ static func judge(action: String, head: String, value: Dictionary, only: String 
 			if Rules.WOOD_ROLES.has(role):
 				return {"ok": false, "raison": wood_reason(role, value)}
 		if "fendu" in list:
-			return {"ok": false, "raison": "pas fendu : d'abord O + F → Fendre"}
+			return {"ok": false, "raison": "pas fendu : d'abord F → Fendre"}
 		if list.any(func(role): return role in ["bois_feu", "bois"]):
 			return {"ok": false, "raison": _state_reason(value, "déjà écorcé" if "bois" in list else "ne convient pas")}
 		# 0.0.9.15 (#353) : un seul objet cherché, qui n'est pas du bois (l'éclat de l'épieu) : rien à dire sur un bois.

@@ -10,7 +10,7 @@ Tableau objet → actions → résultat (issue #254). Les touches sont celles pa
 | Sol (terre, sable, argile, boue, gravier) | Creuser (clic gauche, mode « Creuser / Casser ») | Le sol disparaît ; Survie : la matière rejetée derrière soi |
 | Sol | Récupérer des matériaux (R + I maintenus, ou mode du clic gauche) | Une poignée de la matière en main |
 | Herbe | Récupérer des matériaux | Une motte de gazon |
-| Sol | Poser (clic droit) ; Aplanir ; Lisser (menu B + T) | Matière posée, sol aplani ou lissé |
+| Sol | Poser (clic droit) ; Aplanir ; Lisser (menu Alt + B) | Matière posée, sol aplani ou lissé |
 | Pierre du sol | Casser (pioche ; Créatif : à mains nues) | Une poignée de sa matière (pierre, calcaire, pierre sombre, silex ; 0.0.8.50), parfois un éclat ; charbon : du charbon |
 | Rocher | Casser (pioche ; Survie à mains nues : maintenu) | Un caillou et un éclat par coup ; un bout qui ne tient plus tombe en cailloux |
 | Caillou au sol | Ramasser (R, clic de la molette) | Le caillou en main (taille 6 et 7 : trop gros) |
@@ -45,7 +45,7 @@ Tableau objet → actions → résultat (issue #254). Les touches sont celles pa
 | Sac en filet | Le porter (case Sac) | 4 cases de plus (ou 4 autres pour un 2e sac) |
 | Orbe de retour | L'utiliser | Retour au point de départ |
 
-## Fabrication à la main (O + F)
+## Fabrication à la main (F)
 
 | Objets | Action | Résultat |
 |---|---|---|
@@ -58,8 +58,8 @@ Tableau objet → actions → résultat (issue #254). Les touches sont celles pa
 | Une branche fendue + une tête | Assembler | Un outil à ficeler |
 | Un outil à ficeler + 3 ficelles (ou 1 liane) ; navette : 2 fois plus vite | Ficeler | Une hache ou une pioche en pierre |
 | Une ficelle ; une cordelette | Détresser (0.0.8.40) | Ses 3 fibres ; ses 3 ficelles |
-| Une hache, une pioche (ou à ficeler) | Défaire un outil (0.0.8.40) | La tête, le manche fendu, une ficelle usée |
-| Une hache ou une pioche usée + 3 ficelles (ou 1 liane) | Refaire le lien (0.0.8.40) | L'outil retrouve 60 % de ses coups |
+| Une hache, une pioche (ou à ficeler) | Défaire un outil (0.0.8.40) | La tête (elle garde son usure, 0.1.1.1), le manche fendu, une ficelle usée |
+| Une hache ou une pioche usée + 3 ficelles (ou 1 liane) | Refaire le lien (0.0.8.40) | L'outil retrouve 60 % de ses coups, une seule fois par outil (0.1.1.1) |
 | Un bâton ou une bûche + un éclat | Écorcer (0.0.8.40) | Le bois écorcé, plus léger |
 | Un caillou + un silex ou calcaire (taille 2 à 5) | Tailler → « Éclat tranchant » | Un éclat seul, en 8 coups |
 | 4 cordelettes + 1 cordelette ou liane | Nouer | Un sac en filet |
@@ -68,7 +68,7 @@ Tableau objet → actions → résultat (issue #254). Les touches sont celles pa
 
 Déjà couvert : depuis 0.0.8.30, une petite branche feuillue coupée donne un **bâton de sa longueur** et ses feuilles
 tombent à part (plus de « rameau » feuillu) ; depuis 0.0.8.23, **R** sur une branche couchée fait tomber ses feuilles,
-puis R encore donne son bois. Une action « Défeuiller » dans O + F n'est donc pas utile.
+puis R encore donne son bois. Une action « Défeuiller » dans F n'est donc pas utile.
 
 ## Ce qui manquait (fait en 0.0.8.40)
 

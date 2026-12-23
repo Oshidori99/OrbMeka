@@ -1,5 +1,5 @@
 extends SceneTree
-# 0.0.8.5 (#211, #213, demandes de l'utilisateur) : fabrication à la main, O + F. Tresser : 3 fibres du même type, clic
+# 0.0.8.5 (#211, #213, demandes de l'utilisateur) : fabrication à la main, F. Tresser : 3 fibres du même type, clic
 # gauche maintenu 3 s : 1 ficelle de 33 cm de ce type. Tailler : un caillou percuteur, un silex ou un calcaire de taille 3,
 # 4 ou 5 ; 5, 6 ou 8 coups ; tête de hache ou de pioche (pierre et taille gardées) et un éclat tranchant ; le percuteur
 # reste. Fendre, Assembler, Ficeler : grisées (« bientôt »). Créatif : aussi, avec le catalogue.
@@ -36,7 +36,7 @@ static func survival() -> Inventory:
 	return made
 
 func _run() -> void:
-	check(Controls.ACTIONS.crafting.default.key == KEY_O and Controls.ACTIONS.crafting.default.second.key == KEY_F and Controls.GROUPS.Inventaire.has("crafting"), "O + F: Fabrication, in Contrôles → Inventaire")
+	check(Controls.ACTIONS.crafting.default == {"key": KEY_F} and Controls.GROUPS.Inventaire.has("crafting"), "F: Fabrication, in Contrôles → Inventaire")
 	check(Rules.READY == Rules.ACTIONS and Rules.ACTIONS.size() == 17, "0.0.8.6: the actions are ready (0.0.8.21 : six, with Nouer ; 0.0.8.40 : ten ; 0.0.8.44 : thirteen ; 0.0.8.83 : fifteen, with the spear and the club ; 0.0.9.10 : sixteen, with the fibre ball)")
 	# 0.0.8.25 : une branche fine et courte fendue devient une navette ; avec elle, on ficelle deux fois plus vite.
 	var thin := {"objet": "branche", "essence": 1, "epaisseur": 1.8, "fin": 1.5, "longueur": 0.3}
@@ -121,7 +121,7 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 	var ui: CanvasLayer = world.crafting_ui
-	check(world.crafting_open and ui.visible and root.disable_3d and not world.hud_layer.visible and not world.inventory_ui.visible, "O + F: the crafting screen opens, the world frozen behind, the game HUD hidden")
+	check(world.crafting_open and ui.visible and root.disable_3d and not world.hud_layer.visible and not world.inventory_ui.visible, "F: the crafting screen opens, the world frozen behind, the game HUD hidden")
 	check(ui.slots.filter(func(s): return s.visible).size() == 6 and ui.slots[0].item.get("objet") == "fibre_ortie", "the usual slots (hands and pockets) shown under the scene")
 	world.open_inventory()
 	check(not world.inventory_open, "no inventory while crafting")
@@ -259,7 +259,7 @@ func _run() -> void:
 	if not world.crafting_open:
 		world.toggle_crafting()
 	await process_frame
-	check(Rules.ACTIONS.size() == 17 and ui.action_buttons.has("detresser") and ui.action_buttons.has("ecorcer"), "17 actions in O + F, among them Détresser, Écorcer, the spear, the club (0.0.9.10 : the pelote; 0.0.9.34 : the fibre ball)")
+	check(Rules.ACTIONS.size() == 17 and ui.action_buttons.has("detresser") and ui.action_buttons.has("ecorcer"), "17 actions in F, among them Détresser, Écorcer, the spear, the club (0.0.9.10 : the pelote; 0.0.9.34 : the fibre ball)")
 	# 0.0.8.86 (demande de l'utilisateur) : 11 boutons ; épieu et gourdin sont des choix de Tailler, torche et archet de
 	# Assembler (Monter un feu reste à part), chacun avec son image sous son nom.
 	check(ui.action_buttons.size() == 11 and not ui.action_buttons.has("epieu") and not ui.action_buttons.has("torche") and not ui.action_buttons.has("archet") and ui.action_buttons.has("feu"), "11 action buttons: spear and club under Tailler, torch and bow drill under Assembler, the fire apart")
@@ -270,9 +270,14 @@ func _run() -> void:
 	ui.group_buttons.pioche.pressed.emit()
 	check(ui.action == "tailler" and ui.head == "pioche" and ui.group_buttons.pioche.button_pressed, "back to a stone shape: the pickaxe head")
 	ui.choose_action("assembler")
-	check(ui.group_buttons.keys() == ["outil", "torche", "archet", "pelote", "balle_fibres"] and ui.group_buttons.outil.button_pressed, "Assembler: axe or pickaxe, torch, bow drill, fibre ball (0.0.9.10)")
+	check(ui.group_buttons.keys() == ["outil", "torche", "archet", "pelote"] and ui.group_buttons.outil.button_pressed, "Assembler: axe or pickaxe, torch, bow drill, fibre ball (0.0.9.10)")
 	ui.group_buttons.torche.pressed.emit()
 	check(ui.action == "torche" and ui.action_buttons.assembler.button_pressed and ui.group_buttons.torche.button_pressed, "choosing Torche: the torch work, Assembler stays lit")
+	# 0.1.1.1 (demande de l'utilisateur) : la balle de fibres avec la ficelle.
+	ui.choose_action("tresser")
+	check(ui.group_buttons.keys() == ["ficelle", "balle_fibres"] and ui.group_buttons.ficelle.button_pressed and ui.group_buttons.ficelle.icon != null, "Tresser: string, fibre ball")
+	ui.group_buttons.balle_fibres.pressed.emit()
+	check(ui.action == "balle_fibres" and ui.action_buttons.tresser.button_pressed and ui.action_name.text == "Tresser", "choosing Balle: Tresser stays lit")
 	ui.choose_action("feu")
 	check(ui.group_buttons.is_empty(), "Monter un feu: no choices row")
 	# Détresser une cordelette de lin : 3 ficelles de lin.
@@ -295,12 +300,23 @@ func _run() -> void:
 	ui.pick("outil_fait", Rules.more_choices(world.inventory, "outil_fait")[0])
 	var heads_before: int = Rules.owned(world.inventory, "tete_hache") + Rules.owned(world.inventory, "tete_pioche")
 	ui._scene_input(_click())
-	check(Rules.owned(world.inventory, "tete_hache") + Rules.owned(world.inventory, "tete_pioche") == heads_before + 1, "Défaire in O + F: one click, the head comes back")
+	check(Rules.owned(world.inventory, "tete_hache") + Rules.owned(world.inventory, "tete_pioche") == heads_before + 1, "Défaire in F: one click, the head comes back")
 	# Refaire le lien : l'outil usé retrouve des coups.
 	var worn := stone_axe.duplicate()
 	worn.usure = 10
 	var relinked: Dictionary = Inventory.flat("hache_pierre", Rules.relink_result(worn, "ficelle_herbe").pile[0])
 	check(relinked.lien == 2 and Inventory.tool_left(relinked) == mini(Inventory.tool_durability(relinked), 10 + roundi(Inventory.tool_durability(relinked) * Rules.RELINK_SHARE)), "Refaire le lien: a new string, the tool gets many hits back (%d of %d)" % [Inventory.tool_left(relinked), Inventory.tool_durability(relinked)])
+	# 0.1.1.1 : une seule fois par outil ; défait puis remonté, il garde son usure et son lien déjà refait ; enregistré.
+	check(Rules.fits_more("outil_use", worn) and relinked.relie == 1 and not Rules.fits_more("outil_use", relinked) and Rules.wood_refusal("outil_use", worn).is_empty() and not Rules.wood_refusal("outil_use", relinked).is_empty(), "Refaire le lien: only once per tool")
+	relinked.usure = roundi(Inventory.tool_durability(relinked) * 0.3)
+	var taken_apart := Rules.undo_results(relinked)
+	var old_head: Dictionary = Inventory.flat("tete_hache", Inventory._read(taken_apart[0]).pile[0])
+	check(absi(int(old_head.reste) - 30) <= 1 and old_head.relie == 1 and Inventory.wear_lines(old_head).size() == 2, "Défaire: the head keeps its wear and its string already redone, shown, saved")
+	var remade: Dictionary = Inventory.flat("hache_a_ficeler", Rules.assemble_result(Inventory.flat("branche", taken_apart[1].pile[0]), old_head).pile[0])
+	check(Rules.undo_results(remade)[0].pile[0].reste == old_head.reste, "taken apart before being bound: still worn")
+	remade = Inventory.flat("hache_pierre", Inventory._read(Rules.bind_result(remade, "ficelle_lin", 8)).pile[0])
+	check(absf(float(Inventory.tool_left(remade)) / Inventory.tool_durability(remade) - 0.3) < 0.03 and not remade.has("reste") and not Rules.fits_more("outil_use", remade), "put together again: not a new tool, and its string cannot be redone")
+	check(not Rules.undo_results(stone_axe)[0].pile[0].has("reste"), "a new tool taken apart: a new head")
 	# Écorcer : écorcé, plus léger, dans ses détails ; enregistré.
 	var barked: Dictionary = Inventory.flat("branche", Rules.bark_result({"objet": "branche", "epaisseur": 3.0, "longueur": 0.6, "poids": 300.0}).pile[0])
 	check(barked.ecorce == 1 and barked.poids == 276.0 and Inventory.wood_details(barked).contains("écorcé") and Inventory._read(Inventory.single(barked)).get("pile", [{}])[0].get("ecorce", 0) == 1, "Écorcer: barked, lighter, shown, saved")
@@ -308,7 +324,7 @@ func _run() -> void:
 	world.toggle_crafting()
 	await process_frame
 	await process_frame
-	check(not world.crafting_open, "O + F again: closed")
+	check(not world.crafting_open, "F again: closed")
 	app.return_to_worlds()
 	root.remove_child(app)
 	app.queue_free()

@@ -1,15 +1,26 @@
 extends SceneTree
-# 0.0.8.16 (#208) puis 0.0.8.19 (demande de l'utilisateur : en arbre) : Carnet de route (O + C, menu Échap) : la case
-# « Départ » au centre, à gauche les commandes, en haut ce qu'on récupère, à droite ce qu'on fabrique, chaque branche du
-# plus facile au plus difficile, de plus en plus loin du centre ; cases reliées par des lignes, un clic : les détails ;
-# coches (actions faites, objets sur soi), cases pas encore possibles plus pâles, « Réinitialiser », message la première
-# fois, enregistré par monde ; vue déplaçable et molette.
+# 0.0.8.16 (#208), refait en onglets en 0.1.1.1 (#272, #325, demandes de l'utilisateur) : Carnet de route (O + C, menu
+# Échap) :
+# - quatre onglets : Fabrication (d'abord), Commandes, Récupérer, Animaux ; les trois premiers : un arbre depuis « Départ » :
+#   la première suite d'une case à sa droite, sur la même ligne ; les autres (et « dessous ») sous elle, dans sa colonne ;
+#   deux cases jamais l'une sur l'autre ; aucune ligne sur une case, ni sur une autre ligne ;
+# - un clic : les détails ; coches (actions faites, objets sur soi), cases pas encore possibles plus pâles,
+#   « Réinitialiser » (deux clics), rappel la première fois, enregistré par monde ; vue déplaçable et molette, « Revenir au
+#   début » ;
+# - page Animaux : en Survie, une ombre et « ? » pour une espèce jamais rencontrée ; en Créatif, toutes ; souvenirs.
 const Settings = preload("res://scripts/menus/user_settings.gd")
 const Catalog = preload("res://scripts/world/world_catalog.gd")
 const Inventory = preload("res://scripts/items/inventory.gd")
 const Controls = preload("res://scripts/menus/controls.gd")
 const Carnet = preload("res://scripts/items/carnet.gd")
 const CarnetUI = preload("res://scripts/items/carnet_ui.gd")
+const AnimalsPage = preload("res://scripts/items/carnet_animaux.gd")
+const Animals = preload("res://scripts/animals/animals.gd")
+const Species = preload("res://scripts/animals/animal_species.gd")
+const Card = preload("res://scripts/animals/animal_card.gd")
+const TREES := ["fabrication", "commandes", "recuperer"]
+# Cases d'avant les onglets (0.0.9.61) : leurs coches sont dans les joueur.json des mondes existants.
+const OLD_IDS := ["deplacer", "inventaire", "actions", "fabrication", "detecteur", "manger", "jeter", "cailloux", "fibres", "branche", "recuperer", "planter", "ronronnelle", "brioche", "pelote", "balle", "cachette", "fiche_animal", "detecteur_animaux", "tresser", "eclat", "cordelette", "sac", "sac_sol", "tete", "fendre", "navette", "assembler", "hache", "pioche", "ecorce", "feu_monte", "archet", "feu", "torche", "defeuiller", "detresser", "ecorcer", "eplucher", "relier", "defaire", "epieu", "durcir", "gourdin", "lancer", "viande", "cuire"]
 var checks := 0
 var failures := 0
 
@@ -24,41 +35,157 @@ func check(ok: bool, label: String) -> void:
 		failures += 1
 		push_error("FAIL: " + label)
 
-func branch_ids(branch: String) -> Array:
-	return Carnet.NODES.filter(func(entry): return entry.branche == branch).map(func(entry): return entry.id)
+func frames(count: int) -> void:
+	for i in range(count):
+		await process_frame
+
+func place(id: String) -> Vector2:
+	return Carnet.place_of(Carnet.node(id))
+
+func tab_nodes(tab: String) -> Array:
+	return Carnet.NODES.filter(func(entry): return entry.onglet == tab)
+
+func tab_ids(tab: String) -> Array:
+	return ["depart"] + tab_nodes(tab).map(func(entry): return entry.id)
+
+func after(parent: String, tab: String) -> Array:
+	return tab_nodes(tab).filter(func(entry): return entry.parent == parent).map(func(entry): return entry.id)
+
+# Les suites qui vont sous leur case : toutes sauf la première, et la première aussi si elle est « dessous ».
+func below(parent: String, tab: String) -> Array:
+	var following := after(parent, tab)
+	return following.filter(func(id): return id != following[0] or Carnet.node(id).get("dessous", false))
+
+# La dernière case de la colonne qui dépend de celle-ci (elle-même si rien n'est dessous).
+func bottom(id: String, tab: String) -> String:
+	var under := below(id, tab)
+	return id if under.is_empty() else bottom(under[-1], tab)
+
+# Chaque case est la suite de celle d'avant dans la liste.
+func chain(ids: Array) -> bool:
+	for i in range(1, ids.size()):
+		if Carnet.node(ids[i]).get("parent", "") != ids[i - 1]:
+			return false
+	return true
+
+# Ces cases sont l'une sous l'autre, dans cet ordre.
+func column(ids: Array) -> bool:
+	for i in range(1, ids.size()):
+		if place(ids[i]).x != place(ids[0]).x or place(ids[i]).y <= place(ids[i - 1]).y:
+			return false
+	return true
+
+func on_right(id: String, of: String) -> bool:
+	return place(id) == place(of) + Vector2(1, 0)
 
 func _run() -> void:
-	# Données : un plan en arbre.
-	var ids: Array = Carnet.NODES.map(func(entry): return entry.id)
+	_data()
+	_places()
+	_book()
+	await _in_world()
+	await _screen()
+	print("RESULT: %d notebook checks, %d failures" % [checks, failures])
+	quit(0 if failures == 0 else 1)
+
+# --- Données : les onglets et leurs cases. ---
+func _data() -> void:
 	var unique := {}
-	for id in ids:
-		unique[id] = true
-	check(unique.size() == ids.size() and Carnet.place_of(Carnet.node("depart")) == Vector2.ZERO, "every case different; Départ in the centre")
-	check(Carnet.NODES.all(func(entry): return CarnetUI.picture(entry.image) != null and entry.nom.split(" ").size() <= 3), "every case: a picture and two or three words")
-	check(Carnet.NODES.all(func(entry): return entry.parent == "" or not Carnet.node(entry.parent).is_empty()), "every case linked to the one before")
-	check(branch_ids("gauche").slice(0, 4) == ["deplacer", "inventaire", "actions", "fabrication"], "left: the commands, easiest first")
-	check(branch_ids("haut").slice(0, 3) == ["cailloux", "fibres", "branche"], "up: what we gather, easiest first")
-	# 0.0.8.21 (#207) : après l'éclat, une branche vers le bas : cordelette puis sac en filet.
-	check(branch_ids("droite") == ["tresser", "eclat", "cordelette", "sac", "sac_sol", "tete", "fendre", "navette", "assembler", "hache", "pioche", "feu_monte", "archet", "feu", "torche", "detresser", "ecorcer", "eplucher", "relier", "defaire", "epieu", "durcir", "gourdin", "lancer", "viande", "cuire"], "right: what we make, up to the axe and the pickaxe (and the net bag ; 0.0.9.6 : meats, cooking)")
-	# 0.0.8.40 : toutes les actions dans le carnet (Défeuiller, Détresser, Écorcer, Refaire le lien, Défaire un outil).
-	check(not Carnet.node("defeuiller").is_empty() and Carnet.place_of(Carnet.node("detresser")) == Carnet.place_of(Carnet.node("tresser")) + Vector2(0, 1) and Carnet.place_of(Carnet.node("ecorcer")) == Carnet.place_of(Carnet.node("navette")) + Vector2(0, 1), "the new actions have their cases (Défeuiller, Détresser under Ficelle, Écorcer under Navette…)")
-	check(Carnet.place_of(Carnet.node("jeter")).x < Carnet.place_of(Carnet.node("deplacer")).x and Carnet.place_of(Carnet.node("planter")).y < Carnet.place_of(Carnet.node("cailloux")).y and Carnet.place_of(Carnet.node("assembler")).x > Carnet.place_of(Carnet.node("tresser")).x, "further = more advanced: left goes left, up goes up, right goes right")
-	check(Carnet.place_of(Carnet.node("hache")).y < 0.0 and Carnet.place_of(Carnet.node("pioche")).y > 0.0, "after Assembler, a fork: the axe a bit up, the pickaxe a bit down")
-	# 0.0.8.36 (demande de l'utilisateur) : les suites pile en dessous, même colonne ; la navette sous Fendre.
-	check(Carnet.place_of(Carnet.node("cordelette")) == Carnet.place_of(Carnet.node("eclat")) + Vector2(0, 1) and Carnet.place_of(Carnet.node("sac")) == Carnet.place_of(Carnet.node("eclat")) + Vector2(0, 2), "Éclat → Cordelette → Sac en filet: straight below, same column")
-	check(Carnet.place_of(Carnet.node("navette")) == Carnet.place_of(Carnet.node("fendre")) + Vector2(0, 1) and Carnet.node("navette").objets == ["navette"], "Navette: its own case, right under Fendre")
-	# 0.0.8.45 (demande de l'utilisateur) : la suite du feu empilée vers le haut, même colonne.
-	check(Carnet.place_of(Carnet.node("archet")) == Carnet.place_of(Carnet.node("feu_monte")) + Vector2(0, -1) and Carnet.place_of(Carnet.node("torche")) == Carnet.place_of(Carnet.node("feu_monte")) + Vector2(0, -3) and Carnet.node("feu_monte").details.contains("NOURRIR LE FEU"), "fire chain stacked upward ; how to feed the fire explained")
-	check(branch_ids("bas").is_empty(), "nothing below for now")
+	for entry: Dictionary in Carnet.NODES:
+		unique[entry.id] = true
+	check(unique.size() == Carnet.NODES.size(), "every case different")
+	check(Carnet.TABS.map(func(tab): return tab.id) == TREES + [Carnet.ANIMALS_TAB] and Carnet.TABS.map(func(tab): return tab.nom) == ["Fabrication", "Commandes", "Récupérer", "Animaux"], "four tabs, Fabrication first")
+	check(Carnet.TABS.all(func(tab): return CarnetUI.picture(tab.image) != null), "every tab: a picture")
+	check(Carnet.NODES.all(func(entry): return CarnetUI.picture(entry.image) != null and entry.nom.split(" ").size() <= 3 and not entry.touches.is_empty() and not entry.details.is_empty()), "every case: a picture, two or three words, its keys and details")
+	check(Carnet.NODES.all(func(entry): return TREES.has(entry.onglet) if entry.id != "depart" else entry.onglet == "" and entry.parent == ""), "every case in one of the three trees (Départ in all of them)")
+	var lost: Array = Carnet.NODES.filter(func(entry): return entry.id != "depart" and not tab_ids(entry.onglet).has(entry.parent)).map(func(entry): return entry.id)
+	check(lost.is_empty(), "every case linked to another one of the same tab (%s)" % str(lost))
+	# En faisant toujours ce qui est possible, on finit tout : aucune case n'attend l'impossible.
 	var book := Carnet.new()
-	check(book.is_done("depart") and not book.is_open("inventaire") and book.is_open("deplacer"), "Départ always done; a case is possible once the one before is done")
-	check(book.mark("deplacer") and not book.mark("deplacer") and not book.mark("inconnu") and book.is_open("inventaire"), "a case is ticked once; unknown ids ignored")
+	var going := true
+	while going:
+		going = false
+		for entry: Dictionary in Carnet.NODES:
+			if not book.is_done(entry.id) and book.is_open(entry.id):
+				going = book.mark(entry.id) or going
+	var stuck: Array = Carnet.NODES.filter(func(entry): return not book.is_done(entry.id)).map(func(entry): return entry.id)
+	check(stuck.is_empty(), "step by step, every case can be reached (%s)" % str(stuck))
+	check(chain(["depart", "tresser", "eclat", "tete", "fendre", "assembler", "hache", "relier"]) and chain(["assembler", "pioche", "defaire"]) and Carnet.node("tresser").onglet == "fabrication", "Fabrication: from the string to the axe and the pickaxe, easiest first")
+	check(chain(["tresser", "cordelette", "sac", "sac_sol"]) and Carnet.node("navette").parent == "fendre" and Carnet.node("navette").objets == ["navette"], "Ficelle → Cordelette → Sac en filet → Sac au sol; Navette after Fendre")
+	check(chain(["eclat", "feu_monte", "archet"]) and Carnet.before(Carnet.node("feu")) == "archet" and ["torche", "cuire", "durcir"].all(func(id): return Carnet.before(Carnet.node(id)) == "feu") and Carnet.node("feu_monte").details.contains("NOURRIR LE FEU"), "fire: camp fire, bow drill, lighting it, then torch, cooking, hardening; how to feed it explained")
+	check(["detresser", "pelote", "balle"].all(func(id): return Carnet.node(id).parent == "tresser" and Carnet.node(id).onglet == "fabrication"), "Détresser, Pelote and Balle after Ficelle")
+	check(chain(["depart", "deplacer", "inventaire", "actions"]) and chain(["inventaire", "fabrication", "detecteur"]) and Carnet.node("deplacer").onglet == "commandes", "Commandes: moving first, then the inventory, the actions, crafting and its detector")
+	check(chain(["depart", "cailloux", "fibres", "branche"]) and Carnet.node("cailloux").onglet == "recuperer" and Carnet.node("defeuiller").onglet == "recuperer", "Récupérer: pebbles, fibres, branch, easiest first")
+	# Les touches écrites sont celles des réglages de départ.
+	check(Controls.ACTIONS.notebook.default.key == KEY_O and Controls.ACTIONS.notebook.default.second.key == KEY_C, "O + C opens it (modifiable)")
+	check(Carnet.node("inventaire").touches == "I" and Controls.ACTIONS.inventory.default.key == KEY_I and not Controls.ACTIONS.inventory.default.has("second"), "Inventaire: « I », the true key")
+	check(Carnet.node("fabrication").touches == "F" and Controls.ACTIONS.crafting.default.key == KEY_F and not Controls.ACTIONS.crafting.default.has("second"), "Fabrication: « F », the true key")
+
+# --- Places. ---
+func _places() -> void:
+	check(place("depart") == Vector2.ZERO, "Départ at (0, 0)")
+	for tab: String in TREES:
+		var ids := tab_ids(tab)
+		# Dans une même colonne, au moins une ligne d'écart (une place peut être un nombre à virgule).
+		var close := []
+		for i in range(ids.size()):
+			for j in range(i):
+				if place(ids[i]).x == place(ids[j]).x and absf(place(ids[i]).y - place(ids[j]).y) < 0.999:
+					close.append([ids[i], ids[j]])
+		check(ids.size() > 1 and close.is_empty(), "%s: two cases of a column at least one line apart (%s)" % [tab, str(close)])
+		var wrong := []
+		var blocked := []
+		var uneven := []
+		for parent: String in ids:
+			var under := below(parent, tab)
+			for id: String in after(parent, tab):
+				if not under.has(id) and not on_right(id, parent):
+					wrong.append(id)
+			var above := parent
+			var gaps := []
+			for id: String in under:
+				var from := place(above)
+				var at := place(id)
+				if at.x != place(parent).x or at.y <= from.y:
+					wrong.append(id)
+				# Sa ligne verticale passe par là : aucune case entre deux.
+				# (« plus_bas » : il les contourne, vérifié avec les lignes.)
+				for other: String in ids:
+					if Carnet.node(id).has("plus_bas"):
+						break
+					if place(other).x == at.x and place(other).y > from.y + 0.001 and place(other).y < at.y - 0.001:
+						blocked.append([id, other])
+				# Jusqu'à une case qui a ses propres suites : le même écart pour toutes.
+				gaps.append(at.y - from.y - float(Carnet.node(id).get("plus_bas", 0)))
+				if not after(id, tab).is_empty():
+					if gaps.any(func(gap): return absf(gap - gaps[0]) > 0.001):
+						uneven.append([id, gaps.duplicate()])
+					gaps.clear()
+				above = bottom(id, tab)
+		check(wrong.is_empty(), "%s: the first one that follows is on the right, same line; the others below, same column, in order (%s)" % [tab, str(wrong)])
+		check(blocked.is_empty(), "%s: no other case between a case and the ones below it (%s)" % [tab, str(blocked)])
+		check(uneven.is_empty(), "%s: the cases above one that had to go down are evenly spread (%s)" % [tab, str(uneven)])
+	check(on_right("eclat", "tresser") and column(["tresser", "cordelette", "detresser", "pelote", "balle"]) and place("cordelette") == place("tresser") + Vector2(0, 1) and on_right("sac", "cordelette") and on_right("sac_sol", "sac") and place("gourdin") == place("eclat") + Vector2(0, 2), "Pierre et bois on the right of Ficelle; Cordelette just below it, its bags on the right; Gourdin one line lower")
+	check(column(["fendre", "navette"]) and column(["assembler", "hache", "relier", "feu", "pioche", "defaire"]) and Carnet.place_of(Carnet.node("archet")).y == Carnet.place_of(Carnet.node("feu")).y, "Navette below Fendre; below Assembler: Hache, Refaire le lien, Allumer le feu (same line as Archet à feu), Pioche, Défaire un outil")
+	check(on_right("torche", "feu") and on_right("cuire", "torche") and on_right("durcir", "cuire") and Carnet.before(Carnet.node("cuire")) == "feu" and Carnet.before(Carnet.node("durcir")) == "feu", "on the right of Allumer le feu: Torche, Cuire, Durcir; the last two only need the fire")
+
+# --- Coches (sans écran). ---
+func _book() -> void:
+	var book := Carnet.new()
+	check(book.is_done("depart") and not book.is_open("inventaire") and book.is_open("deplacer") and book.is_open("tresser") and book.is_open("cailloux"), "Départ always done; a case is possible once the one before is done")
+	check(book.mark("deplacer") and not book.mark("deplacer") and not book.mark("inconnu") and not book.mark("depart") and book.is_open("inventaire"), "a case is ticked once; unknown ids ignored")
+	book.mark("assembler")
+	var early := book.is_open("feu")
+	book.mark("archet")
+	check(not early and book.is_open("feu"), "« Allumer le feu » is possible after the bow drill, not after Assembler")
 	book.from_array(["tresser", "faux"])
 	check(book.to_array() == ["tresser"], "read back from joueur.json (unknown ids dropped)")
+	book.from_array(OLD_IDS)
+	check(book.to_array() == OLD_IDS, "every tick of an older world is kept")
 	book.reset()
 	check(book.to_array().is_empty(), "Réinitialiser: everything unticked")
-	check(Controls.ACTIONS.notebook.default.key == KEY_O and Controls.ACTIONS.notebook.default.second.key == KEY_C, "O + C opens it (modifiable)")
-	# En partie (Survie).
+
+# --- En partie (Survie), puis en Créatif. ---
+func _in_world() -> void:
 	root.size = Vector2i(1280, 720)
 	var fixture := "res://.godot/carnet-%d.json" % Time.get_ticks_usec()
 	var app: Control = load("res://scenes/main.tscn").instantiate()
@@ -70,8 +197,7 @@ func _run() -> void:
 	current_scene = app
 	await process_frame
 	app.open_world(made.id)
-	for i in range(5):
-		await process_frame
+	await frames(5)
 	var world: Node3D = app.active_world
 	# 0.0.8.35 : un rappel en bas, jusqu'à la première ouverture (avant : un message de 9 s).
 	check(world.notebook_seen and world.notebook_reminder.visible and world.notebook_reminder.text.contains("O + C"), "a new world: how to open it, at the bottom")
@@ -82,25 +208,20 @@ func _run() -> void:
 	check(world.held_text() == "Poche vide", "an empty pocket chosen: « Poche vide » (0.0.8.19)")
 	world.inventory.select(Inventory.HANDS[0])
 	world.open_notebook()
-	for i in range(3):
-		await process_frame
+	await frames(3)
 	var ui: CanvasLayer = world.notebook_ui
-	check(world.notebook_open and ui.visible and ui.tiles.size() == Carnet.NODES.size(), "opened: every case on the plan")
-	var left: Vector2 = ui.tiles.jeter.position
-	var right: Vector2 = ui.tiles.pioche.position
-	var up: Vector2 = ui.tiles.planter.position
-	var middle: Vector2 = ui.tiles.depart.position
-	check(left.x < middle.x and right.x > middle.x and up.y < middle.y, "on screen too: left, right and up from the centre")
+	check(world.notebook_open and ui.visible and ui.tiles.size() == Carnet.NODES.size(), "opened: every case has its tile")
+	check(not world.notebook_reminder.visible, "opened once: the reminder is gone")
+	check(ui.tab == "fabrication" and ui.tree_page.visible and not ui.animals_page.visible, "it opens on Fabrication")
+	check(ui.tiles.tresser.is_visible_in_tree() and not ui.tiles.deplacer.is_visible_in_tree() and not ui.tiles.cailloux.is_visible_in_tree(), "only the cases of this tab are shown")
+	ui.tiles.feu.pressed.emit()
+	check(ui.detail_state.text.contains("d'abord « Archet à feu »"), "« Allumer le feu »: the bow drill first (%s)" % ui.detail_state.text)
+	ui.tab_buttons.commandes.pressed.emit()
+	await frames(3)
+	check(ui.tab == "commandes" and ui.tiles.deplacer.is_visible_in_tree() and ui.tiles.depart.is_visible_in_tree() and not ui.tiles.tresser.is_visible_in_tree(), "a click on Commandes: its cases, Départ too")
 	check(ui.tiles.inventaire.modulate.a < 0.9 and ui.tiles.deplacer.modulate.a == 1.0, "not yet possible: paler")
-	ui.choose("inventaire")
-	check(ui.detail_title.text == "Inventaire" and ui.detail_text.text.contains("deux mains") and ui.detail_keys.text == "O + I" and ui.detail_state.text.contains("d'abord"), "a case clicked: its details (and what comes first)")
-	var before: float = ui.zoom
-	ui.zoom_at(ui.view.size * 0.5, 1.12)
-	var moved: Vector2 = ui.plan.position
-	ui._on_view_input(_press(Vector2(100, 100), true))
-	ui._on_view_input(_motion(Vector2(160, 130)))
-	ui._on_view_input(_press(Vector2(160, 130), false))
-	check(ui.zoom > before and ui.plan.position.is_equal_approx(moved + Vector2(60, 30)), "the wheel brings closer; dragging moves the view")
+	ui.tiles.inventaire.pressed.emit()
+	check(ui.detail_title.text == "Inventaire" and ui.detail_text.text.contains("deux mains") and ui.detail_keys.text == "I" and ui.detail_state.text.contains("d'abord") and ui.detail_image.texture != null, "a case clicked: its details (and what comes first)")
 	world.open_inventory()
 	check(not world.inventory_open, "the inventory does not open over it")
 	world.close_notebook(false)
@@ -108,41 +229,351 @@ func _run() -> void:
 	world.open_inventory()
 	await process_frame
 	check(world.notebook.is_done("inventaire") and world.inventory_ui.message.text.contains("Carnet de route"), "inventory opened: case ticked; its short line points to the notebook")
-	world.close_inventory(false)
+	world.open_notebook()
+	check(world.notebook_open and not world.inventory_open, "the notebook closes the inventory behind it")
+	world.close_notebook(false)
 	world.inventory.put("bar", Inventory.HANDS[0], {"objet": "ficelle_lin", "pile": [{}]})
 	check(world.notebook.is_done("tresser") and not world.notebook.is_done("hache"), "a cord in hand: « Ficelle » ticked")
 	world.open_notebook()
+	ui.choose_tab("fabrication")
 	await process_frame
-	check(ui.marks.tresser.visible and not ui.marks.hache.visible and ui.marks.inventaire.visible, "ticks shown on the cases")
-	ui._on_reset()
-	check(world.notebook.is_done("tresser"), "Réinitialiser asks first (one click: nothing yet)")
-	ui._on_reset()
-	check(world.notebook.to_array().is_empty() and not ui.marks.tresser.visible, "second click: everything unticked")
+	check(ui.marks.tresser.is_visible_in_tree() and not ui.marks.hache.visible, "ticks shown on the cases")
+	check(ui.tiles.eclat.modulate.a == 1.0 and ui.tiles.tete.modulate.a < 0.9, "Ficelle done: Pierre et bois is possible, Tête taillée not yet")
+	ui.choose_tab("commandes")
+	check(ui.marks.inventaire.is_visible_in_tree(), "ticks shown in the other tabs too")
+	ui.reset_button.pressed.emit()
+	check(world.notebook.is_done("tresser") and ui.reset_button.text != "Réinitialiser", "Réinitialiser asks first (one click: nothing yet)")
+	world.close_notebook(false)
+	world.open_notebook()
+	ui.reset_button.pressed.emit()
+	check(world.notebook.is_done("tresser"), "closed in between: it asks again")
+	ui.reset_button.pressed.emit()
+	check(world.notebook.to_array().is_empty() and not ui.marks.inventaire.visible and ui.reset_button.text == "Réinitialiser", "second click: everything unticked")
+	ui.choose_tab("fabrication")
+	check(not ui.marks.tresser.visible, "unticked in every tab")
 	world.close_notebook(false)
 	world.notebook_mark("manger")
 	check(world.player_data().carnet == ["manger"] and world.player_data().carnet_vu == true, "saved in joueur.json")
+	await _animals_in_world(world, ui)
 	app.return_to_worlds()
-	for path in [fixture, fixture + ".worlds"]:
-		if FileAccess.file_exists(path):
-			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
-	# 0.0.8.36 : « Revenir au centre ».
-	var book_ui = load("res://scripts/items/carnet_ui.gd").new()
-	book_ui.setup(Carnet.new(), 1.0)
-	root.add_child(book_ui)
-	book_ui.open()
-	await process_frame
-	await process_frame
-	book_ui.plan.position += Vector2(900, -700)
-	book_ui.center_on_start()
-	var start: Vector2 = book_ui.plan.position + book_ui.center_of("depart") * book_ui.zoom
-	check(is_instance_valid(book_ui.center_button) and book_ui.center_button.text == "Revenir au centre" and start.distance_to(book_ui.view.size * 0.5) < 1.0, "« Revenir au centre » brings Départ back to the middle")
-	book_ui.queue_free()
-	print("RESULT: %d notebook checks, %d failures" % [checks, failures])
-	quit(0 if failures == 0 else 1)
+	await frames(3)
+	app.queue_free()
+	await frames(3)
+	_clean(fixture.get_file().get_basename())
 
-func _press(at: Vector2, down: bool) -> InputEventMouseButton:
+# La page Animaux dans le monde : les vrais compteurs.
+func _animals_in_world(world: Node3D, ui: CanvasLayer) -> void:
+	for i in range(600):
+		if world.animals != null:
+			break
+		await process_frame
+	check(world.animals != null, "the animals of the world are there")
+	if world.animals == null:
+		return
+	world.animals.meetings.clear()
+	world.open_notebook()
+	ui.tab_buttons[Carnet.ANIMALS_TAB].pressed.emit()
+	await process_frame
+	var page: AnimalsPage = ui.animals_page
+	check(page.is_visible_in_tree() and not ui.tree_page.visible and not ui.reset_button.visible and not ui.center_button.visible, "Animaux: its own page, without the buttons of the trees")
+	check(is_same(page.meetings, world.animals.meetings) and not page.creative, "it receives the true counts of this world")
+	check(Species.SPECIES.keys().all(func(species): return not page.known(species)), "Survie, nobody met yet: every animal unknown")
+	world.close_notebook(false)
+	# Une rencontre notée par le jeu lui-même.
+	var entry: Dictionary = world.animals.meeting_entry("ecureuil")
+	entry.vus = int(entry.vus) + 1
+	world.open_notebook()
+	await process_frame
+	check(page.known("ecureuil") and page.chosen == "ecureuil" and not page.known("renard"), "a squirrel met: shown and chosen, the others still unknown")
+	check(texts(page.details).contains("jour %d," % (int(world.day_count) + 1)), "its first day is today's")
+	world.close_notebook(false)
+	world.set_game_mode(Inventory.CREATIVE)
+	world.open_notebook()
+	await process_frame
+	check(page.creative and Species.SPECIES.keys().all(func(species): return page.known(species)), "Créatif: every animal is shown")
+	world.close_notebook(false)
+	world.set_game_mode(Inventory.SURVIVAL)
+	world.open_notebook()
+	await process_frame
+	check(not page.creative and not page.known("renard") and page.known("ecureuil"), "back to Survie: unknown again, the squirrel kept")
+	world.close_notebook(false)
+
+# --- L'écran seul, à la taille de texte par défaut. ---
+func _screen() -> void:
+	var sizes: Dictionary = Settings.SPECS.text_px
+	var sounds := []
+	var ui: CanvasLayer = CarnetUI.new()
+	ui.setup(Carnet.new(), sizes.default / Settings.BASE_TEXT_PX)
+	ui.sounded.connect(func(sound): sounds.append(sound))
+	root.add_child(ui)
+	ui.open()
+	await frames(3)
+	check(ui.tab == "fabrication" and ui.chosen == "depart" and sounds.is_empty(), "first opening: Fabrication, on Départ")
+	for tab: String in TREES:
+		ui.choose_tab(tab)
+		await frames(3)
+		var shown: Array = ui.tiles.keys().filter(func(id): return ui.tiles[id].is_visible_in_tree())
+		var wanted := tab_ids(tab)
+		shown.sort()
+		wanted.sort()
+		check(shown == wanted, "%s: its cases and Départ, nothing else" % tab)
+		var seen := Rect2(Vector2.ZERO, ui.view.size)
+		var outside: Array = shown.filter(func(id): return not seen.encloses(Rect2(ui.plan.position + ui.tiles[id].position * ui.zoom, ui.tiles[id].size * ui.zoom)))
+		check(outside.is_empty(), "%s: the whole tree in the view when it opens (%s)" % [tab, str(outside)])
+		_lines(ui, tab)
+	check(sounds == ["carnet_page", "carnet_page"], "another tab: the sound of a page (%s)" % str(sounds))
+	ui.choose_tab("recuperer")
+	ui.choose_tab("inconnu")
+	check(ui.tab == "recuperer" and sounds.size() == 2, "the same tab or an unknown one: nothing")
+	ui.choose("fibres")
+	check(ui.chosen == "fibres" and sounds.size() == 3, "another case: the sound of a page")
+	ui.choose_tab("fabrication")
+	check(ui.chosen == "depart" and ui.detail_title.text == "Départ", "another tab starts on Départ")
+	await frames(3)
+	# Molette, glisser, « Revenir au début ».
+	var at_start: Vector2 = ui.plan.position
+	var fitted: float = ui.zoom
+	var point: Vector2 = ui.view.size * 0.5
+	var under: Vector2 = (point - ui.plan.position) / ui.zoom
+	ui._on_view_input(_press(point, true, MOUSE_BUTTON_WHEEL_UP))
+	check(ui.zoom > fitted and ((point - ui.plan.position) / ui.zoom).distance_to(under) < 0.1, "the wheel brings closer, around the mouse")
+	for i in range(40):
+		ui.zoom_at(point, 1.12)
+	var closest: float = ui.zoom
+	for i in range(40):
+		ui.zoom_at(point, 1.0 / 1.12)
+	check(is_equal_approx(closest, CarnetUI.ZOOM_MAX) and is_equal_approx(ui.zoom, CarnetUI.ZOOM_MIN), "neither too close nor too far")
+	var moved: Vector2 = ui.plan.position
+	ui._on_view_input(_press(Vector2(100, 100), true))
+	ui._on_view_input(_motion(Vector2(160, 130)))
+	ui._on_view_input(_press(Vector2(160, 130), false))
+	ui._on_view_input(_motion(Vector2(300, 300)))
+	check(ui.plan.position.is_equal_approx(moved + Vector2(60, 30)), "dragging moves the view, until the button is released")
+	# 0.0.8.36, 0.1.1.1 : « Revenir au début » : comme à l'ouverture, sur Départ.
+	ui.choose("hache")
+	ui.plan.position += Vector2(900, -700)
+	ui.center_button.pressed.emit()
+	check(ui.center_button.text == "Revenir au début" and ui.plan.position.is_equal_approx(at_start) and is_equal_approx(ui.zoom, fitted) and ui.chosen == "depart", "« Revenir au début »: the tree as when it opened, on Départ")
+	await _animals_page(ui)
+	ui.queue_free()
+	await process_frame
+	# Taille du texte (Paramètres) : le carnet tient toujours dans l'écran, et Départ se voit.
+	for pixels: float in [sizes.min, sizes.default, sizes.max]:
+		var sized: CanvasLayer = CarnetUI.new()
+		sized.setup(Carnet.new(), pixels / Settings.BASE_TEXT_PX)
+		root.add_child(sized)
+		sized.open()
+		await frames(4)
+		var screen: Rect2 = sized.root.get_global_rect().grow(1.0)
+		var parts: Array = sized.tab_buttons.values() + [sized.view, sized.detail_title, sized.reset_button, sized.center_button]
+		var out: Array = parts.filter(func(part): return not screen.encloses(part.get_global_rect())).map(func(part): return "%s %s" % [part.name, part.get_global_rect()])
+		check(out.is_empty(), "text of %d px: tabs, view, details and buttons inside the screen (%s)" % [int(pixels), str(out)])
+		check(sized.view.get_global_rect().encloses(sized.tiles.depart.get_global_rect()), "text of %d px: Départ in the view when it opens" % int(pixels))
+		sized.choose_tab(Carnet.ANIMALS_TAB)
+		await frames(3)
+		check(screen.encloses(sized.animals_page.get_global_rect()), "text of %d px: the animals page inside the screen (%s)" % [int(pixels), str(sized.animals_page.get_global_rect())])
+		sized.queue_free()
+		await process_frame
+
+# Les lignes (carnet_ui.gd _draw_lines), avec leur épaisseur : de bord à bord, vers la case de droite, ou depuis la case
+# juste au-dessus dans la colonne pour celles du dessous.
+func _lines(ui: CanvasLayer, tab: String) -> void:
+	var ids := tab_ids(tab)
+	var links := []
+	var detours := []
+	var starts := []
+	for parent: String in ids:
+		var above := parent
+		for id: String in after(parent, tab):
+			var down := below(parent, tab).has(id)
+			var from: String = above if down else parent
+			if down:
+				above = bottom(id, tab)
+			var a: Rect2 = ui.tiles[from].get_rect()
+			var b: Rect2 = ui.tiles[id].get_rect()
+			var line := Rect2(a.get_center().x, a.end.y, 0.0, b.position.y - a.end.y) if down else Rect2(a.end.x, a.get_center().y, b.position.x - a.end.x, 0.0)
+			if line.size.x < 0.0 or line.size.y < 0.0 or Carnet.line_from(Carnet.node(id)).id != from or Carnet.is_below(Carnet.node(id)) != down:
+				starts.append(id)
+			if Carnet.node(id).has("plus_bas"):
+				detours.append(id)
+				continue
+			links.append({"id": id, "from": from, "stroke": line.abs().grow(2.0 * ui.text_scale)})
+	check(links.size() + detours.size() == ids.size() - 1 and starts.is_empty(), "%s: every case has its line, from the case on its left or just above (%s)" % [tab, str(starts)])
+	var on_cases := []
+	var crossed := []
+	for i in range(links.size()):
+		for id: String in ids:
+			# Ses deux cases : la ligne touche leur bord, sans y entrer.
+			var tile: Rect2 = ui.tiles[id].get_rect().grow(-3.0 if id in [links[i].id, links[i].from] else 0.0)
+			if links[i].stroke.intersects(tile):
+				on_cases.append([links[i].id, id])
+		for j in range(i):
+			if links[i].stroke.intersects(links[j].stroke):
+				crossed.append([links[i].id, links[j].id])
+	check(on_cases.is_empty(), "%s: no line over a case (%s)" % [tab, str(on_cases)])
+	check(crossed.is_empty(), "%s: no line over another one (%s)" % [tab, str(crossed)])
+	# Le trait de plus vers la vraie case d'avant (Archet à feu → Allumer le feu) : droit, ou trois bouts.
+	var bent := []
+	# Une case « plus_bas » : son trait contourne les cases entre deux et ne croise qu'un seul autre trait.
+	for id: String in detours:
+		var path: PackedVector2Array = ui.detour(Carnet.node(id))
+		var crossing := {}
+		for index in range(path.size() - 1):
+			var stroke := Rect2(path[index], path[index + 1] - path[index]).abs().grow(2.0 * ui.text_scale)
+			for other: String in ids:
+				if stroke.intersects(ui.tiles[other].get_rect().grow(-3.0 if other in [id, Carnet.node(id).parent] else 0.0)):
+					bent.append([id, other])
+			for link: Dictionary in links:
+				if stroke.intersects(link.stroke):
+					crossing[link.id] = true
+		if crossing.size() > 1:
+			bent.append([id, "lines", crossing.keys()])
+	for id: String in ids:
+		var entry := Carnet.node(id)
+		if not Carnet.has_extra_line(entry):
+			continue
+		var a: Rect2 = ui.tiles[entry.apres].get_rect()
+		var b: Rect2 = ui.tiles[id].get_rect()
+		var turn: float = b.get_center().x - ui.SPACING.x * 0.5 * ui.text_scale
+		var points := [Vector2(a.end.x, a.get_center().y), Vector2(turn, a.get_center().y), Vector2(turn, b.get_center().y), Vector2(b.position.x, b.get_center().y)]
+		for index in range(3):
+			var stroke := Rect2(points[index], points[index + 1] - points[index]).abs().grow(2.0 * ui.text_scale)
+			for other: String in ids:
+				if stroke.intersects(ui.tiles[other].get_rect().grow(-3.0 if other in [id, entry.apres] else 0.0)):
+					bent.append([id, other])
+			for link: Dictionary in links:
+				if link.id != id and link.from != id and stroke.intersects(link.stroke):
+					bent.append([id, "line " + link.id])
+	check(bent.is_empty(), "%s: the extra line to the case really needed first passes over nothing (%s)" % [tab, str(bent)])
+	var over := []
+	for i in range(ids.size()):
+		for j in range(i):
+			if ui.tiles[ids[i]].get_rect().intersects(ui.tiles[ids[j]].get_rect()):
+				over.append([ids[i], ids[j]])
+	check(over.is_empty(), "%s: no case over another one (%s)" % [tab, str(over)])
+
+# --- Page Animaux, avec des souvenirs connus. ---
+func _animals_page(ui: CanvasLayer) -> void:
+	var page: AnimalsPage = ui.animals_page
+	ui.choose_tab(Carnet.ANIMALS_TAB)
+	await process_frame
+	check(page.is_visible_in_tree() and page.tiles.size() == Species.SPECIES.size() and page.tiles.values().all(func(tile): return tile.get_node("Portrait").texture != null), "Animaux: one card per species, with its portrait")
+	check(page.MEMORIES.all(func(memory): return Animals.MEETING_COUNTS.has(memory[0]) and (memory[1] == "patte" or Card.image_of(memory[1]) != null)), "every memory is really counted by the game, with its picture")
+	check(Species.SPECIES.values().all(func(info): return page.HOMES.has(info.habitat) and (not info.has("habitat_1") or page.HOMES.has(info.habitat_1)) and page.WHEN.has(info.get("active", "jour"))), "where and when every species lives: words, not internal names")
+	# Survie, personne de rencontré.
+	check(page.chosen == "" and page.memories == null and texts(page.details).contains("Aucun animal rencontré"), "nobody met: nothing chosen, one short line")
+	check(Species.SPECIES.keys().all(func(species): return _is_shadow(page, species)), "nobody met: shadows with « ? », without their names")
+	var told := []
+	for species: String in Species.SPECIES:
+		page.tiles[species].pressed.emit()
+		if page.chosen != species or _tells(page, species) or not _pictures(page).is_empty():
+			told.append(species)
+	check(told.is_empty(), "an unknown one clicked: its details say nothing about it (%s)" % str(told))
+	# Des souvenirs : l'écureuil (dont 2 repas d'avant la 0.1.1.1, sans savoir quoi) et le renard.
+	var nut := "Donné : " + Inventory.item_name({"objet": "noisette"})
+	var shelled := "Donné : " + Inventory.item_name({"objet": "noisette_decortiquee"})
+	var meetings := {
+		"ecureuil": {"premier_jour": 2, "premiere_heure": 605, "vus": 3, "approches": 2, "nourris": 6, "touches": 0, "caresses": 5, "combattus": 0, "battus": 0, "jeux": 3, "balles": 2, "pelote": 1,
+			"repas": {"noisette": 3, "noisette_decortiquee": 1}, "confiance_min": 0.12, "confiance_max": 0.87},
+		"renard": {"premier_jour": 0, "premiere_heure": 1265, "vus": 1, "approches": 0, "nourris": 0, "touches": 0, "caresses": 0, "combattus": 7, "battus": 0, "jeux": 0, "balles": 0, "pelote": 0},
+	}
+	ui.meetings = meetings
+	ui.refresh()
+	check(page.known("ecureuil") and page.known("renard") and not page.known("pic") and page.met(page.chosen), "met: known, one of them chosen")
+	check(not _is_shadow(page, "ecureuil") and page.tiles.ecureuil.tooltip_text == "Écureuil" and _is_shadow(page, "pic"), "a met one in full colour with its name; the others stay shadows")
+	page.tiles.ecureuil.pressed.emit()
+	var said := texts(page.details)
+	check(said.contains("Écureuil") and said.contains("Céleste") and said.contains("forêts à noisetiers"), "its name, its family, where it lives")
+	check(said.contains("jour 3,") and said.contains("10h05"), "first met: day 3 on screen for day 2 in the save, 10h05")
+	var kept := _memories(page)
+	check(kept.get(nut) == 3 and kept.get(shelled) == 1 and kept.get("Autres repas donnés") == 2, "meals: each food given, the older ones apart (%s)" % str(kept))
+	check(kept.get("Rencontrés") == 3 and kept.get("Caresses") == 5 and kept.get("Balles lancées (il a couru après)") == 2 and kept.get("Parties avec la pelote") == 1, "seen, strokes, balls and wool games counted")
+	check(not kept.has("Coups donnés") and not kept.has("Battus"), "no blow given: nothing about blows")
+	check(said.contains("la pire : 12 %") and said.contains("la meilleure : 87 %"), "the worst and the best trust")
+	meetings.ecureuil.nourris = 4
+	ui.refresh()
+	check(page.chosen == "ecureuil" and not _memories(page).has("Autres repas donnés"), "every meal known: no « Autres repas »; the same animal stays chosen")
+	page.tiles.renard.pressed.emit()
+	kept = _memories(page)
+	said = texts(page.details)
+	check(kept.get("Coups donnés") == 7 and kept.get("Rencontrés") == 1 and not kept.has(nut) and not kept.has("Autres repas donnés") and said.contains("jour 1,") and said.contains("21h05"), "the fox: its own memories (%s)" % str(kept))
+	check(not said.contains("la pire") and page.memories.get_children().all(func(chip): return (chip.modulate.a < 1.0) == chip.tooltip_text.ends_with(" : 0")), "no trust noted: no bar; what never happened is paler")
+	page.tiles.pic.pressed.emit()
+	check(page.chosen == "pic" and not _tells(page, "pic") and page.memories == null, "still nothing about one never met")
+	# Relus de joueur.json (des nombres à virgule) : les mêmes.
+	ui.meetings = JSON.parse_string(JSON.stringify(meetings))
+	ui.refresh()
+	page.choose("ecureuil")
+	check(_memories(page).get("Caresses") == 5 and _memories(page).get(nut) == 3 and texts(page.details).contains("jour 3,"), "the same once read back from the save")
+	# Créatif : tout se voit ; jamais rencontré : pas de souvenirs.
+	ui.creative = true
+	ui.refresh()
+	var hidden := []
+	for species: String in Species.SPECIES:
+		page.tiles[species].pressed.emit()
+		if _is_shadow(page, species) or not _tells(page, species) or _pictures(page).is_empty() or _pictures(page).any(func(picture): return picture.texture == null) or (page.memories != null) != meetings.has(species):
+			hidden.append(species)
+	check(hidden.is_empty(), "Créatif: every animal in full, memories only for those met (%s)" % str(hidden))
+	page.choose("pic")
+	ui.creative = false
+	ui.refresh()
+	check(page.met(page.chosen) and _is_shadow(page, "pic"), "back to Survie: the one never met is hidden and no longer chosen")
+	ui.choose_tab("commandes")
+	check(ui.tree_page.visible and not page.visible and ui.reset_button.visible and ui.center_button.visible, "back to a tree: its buttons are there again")
+
+# Une ombre : portrait presque noir, « ? », et rien qui dise son nom.
+func _is_shadow(page: AnimalsPage, species: String) -> bool:
+	var tile: Button = page.tiles[species]
+	return tile.get_node("Inconnu").visible and tile.get_node("Portrait").modulate.get_luminance() < 0.2 and not tile.tooltip_text.contains(Species.SPECIES[species].name) and tile.text.is_empty()
+
+# Les détails disent-ils quelque chose de cette espèce : nom, famille, lieu, ce qu'elle aime, souvenirs ?
+func _tells(page: AnimalsPage, species: String) -> bool:
+	var info: Dictionary = Species.SPECIES[species]
+	var secrets: Array = [info.name, Card.KIND_NAMES[int(info.kind)], page.HOMES[info.habitat], "Aime", "Vit", "Souvenirs", "Première rencontre"]
+	secrets.append_array(info.get("likes", []).map(func(item): return Inventory.item_name({"objet": item})))
+	var said := texts(page.details)
+	return secrets.any(func(secret): return said.contains(secret))
+
+func _pictures(page: AnimalsPage) -> Array:
+	return page.details.find_children("*", "TextureRect", true, false)
+
+# Tous les textes et noms au survol sous « from ».
+func texts(from: Control) -> String:
+	var found := []
+	for control: Control in from.find_children("*", "Control", true, false):
+		found.append(control.tooltip_text)
+		if control is Label:
+			found.append(control.text)
+	return "\n".join(found)
+
+# Souvenirs montrés : nom au survol → nombre écrit (« ×3 »).
+func _memories(page: AnimalsPage) -> Dictionary:
+	var found := {}
+	for chip: Control in page.memories.get_children():
+		var written: Label = chip.find_children("*", "Label", true, false)[0]
+		found[chip.tooltip_text.substr(0, chip.tooltip_text.rfind(" : "))] = int(written.text.trim_prefix("×"))
+	return found
+
+# Fichiers d'essai de ce test : réglages, liste des mondes et leur dossier.
+func _clean(prefix: String) -> void:
+	var base := ProjectSettings.globalize_path("res://.godot")
+	for file in DirAccess.get_files_at(base):
+		if file.begins_with(prefix):
+			DirAccess.remove_absolute(base.path_join(file))
+	for folder in DirAccess.get_directories_at(base):
+		if folder.begins_with(prefix):
+			_erase(base.path_join(folder))
+
+func _erase(folder: String) -> void:
+	for file in DirAccess.get_files_at(folder):
+		DirAccess.remove_absolute(folder.path_join(file))
+	for inside in DirAccess.get_directories_at(folder):
+		_erase(folder.path_join(inside))
+	DirAccess.remove_absolute(folder)
+
+func _press(at: Vector2, down: bool, button := MOUSE_BUTTON_LEFT) -> InputEventMouseButton:
 	var event := InputEventMouseButton.new()
-	event.button_index = MOUSE_BUTTON_LEFT
+	event.button_index = button
 	event.pressed = down
 	event.position = at
 	return event

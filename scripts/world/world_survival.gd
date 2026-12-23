@@ -920,7 +920,7 @@ func eat_held() -> int:
 	if points < 0:
 		# 0.0.9.60 : aucun dégât en Céleste.
 		var lost := health.damage(-points) if difficulty != "celeste" else 0
-		_notify("%s croquée avec sa coque%s. Décortiquez-la avec un caillou (O + F)." % [what, " : -%d de vie" % lost if lost > 0 else ""])
+		_notify("%s croquée avec sa coque%s. Décortiquez-la avec un caillou (F)." % [what, " : -%d de vie" % lost if lost > 0 else ""])
 		inventory_unsaved = true
 		notebook_mark("manger")
 		return -lost

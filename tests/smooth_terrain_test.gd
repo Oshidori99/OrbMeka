@@ -326,7 +326,7 @@ func _run() -> void:
 	player.brush_size = 0
 	check(world.BRUSH_NAMES == ["Poser", "Aplanir", "Lisser", "Manger"] and world.SIZE_CELLS == [1, 2, 4], "right click: three brushes and Manger (0.0.8.3), three sizes")
 	player.cycle_brush()
-	check(player.brush == 1 and world.notice == "Clic droit : Aplanir", "B + T shows the new brush at the bottom")
+	check(player.brush == 1 and world.notice == "Clic droit : Aplanir", "Alt + B shows the new brush at the bottom")
 	player.cycle_size(1)
 	check(player.brush_size == 1 and world.notice == "Taille du geste : 1/4 de bloc", "B + wheel shows the gesture size at the bottom")
 	player.brush = 0

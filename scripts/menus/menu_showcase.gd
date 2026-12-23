@@ -12,9 +12,9 @@ extends Node3D
 # 2 ou 3, choisis parmi les nouveautés : liste NEWS_RUNNERS ([id, peau], peau vide pour un animal).
 # Chacun prend son modèle Blender, sinon une forme simple (character_model.gd, partagé avec le jeu).
 # Le reste du fichier (sol, gazon, plage, ciel, caméra) ne change pas d'une version à l'autre.
-const NEWS_VERSION := "0.0.9.61"
-const NEWS_TEXT := "F2 : changer de vue
-Attention, les torches allumées brûlent !"
+const NEWS_VERSION := "0.1.1.1"
+const NEWS_TEXT := "I : inventaire, F : fabrication, Alt + B : actions
+Carnet de route en onglets, avec tes souvenirs des animaux"
 
 # 0.0.3.25 : les nouveautés en aller-retour sur l'herbe libre, devant la place de sable et pierre (sous le panneau des
 # menus, vers la droite), chacune sur sa rangée.
@@ -33,13 +33,15 @@ Attention, les torches allumées brûlent !"
 const NEWS_RUNNERS := [["squirrel", ""], ["res://assets/animals/brioche.glb", ""]]
 const RAT_SHOWN := 0.75
 # 0.0.9.8 : hauteur montrée de chaque animal du monde (RAT_SHOWN sinon), et son animation de course (la première trouvée).
-const ANIMAL_SHOWN := {"res://assets/animals/brioche.glb": 0.6}
+const ANIMAL_SHOWN := {"res://assets/animals/brioche.glb": 1.2}
 const ANIMAL_RUNS := ["course", "trot", "marche"]
 # 0.0.9.13 : la couronne de Brioche se voit (toujours sur sa tête, comme dans le monde).
 const ANIMAL_HIDDEN := ["Baton"]
-const NEWS_Z := [6.3, 7.1]
-const RUN_FROM := 5.4
-const RUN_TO := 9.2
+# 0.1.1.1 (#417) : de gauche à droite de l'écran, juste sous le panneau du menu et devant la frise (avant : ils couraient
+# sous le bord de l'écran, depuis la vue en hauteur de 0.0.5.37). RUN_FROM et RUN_TO : leur x ; RUN_AHEAD : mètres devant la caméra.
+const RUN_AHEAD := [12.4, 11.9]
+const RUN_FROM := -0.8
+const RUN_TO := 5.2
 const RUN_SPEEDS := [3.0, 1.6]
 # 0.0.4.2 et suivantes : le renard (première rangée) accélère peu à peu jusqu'à FOX_TOP puis ralentit,
 # comme ↑ puis ↓ maintenus ; cycle de FOX_CYCLE secondes.
@@ -52,7 +54,9 @@ const CharacterModel = preload("res://scripts/player/character_model.gd")
 const AnimalFur = preload("res://scripts/animals/animal_fur.gd")
 var runners: Array[Node3D] = []
 var runner_ids: Array[String] = []
-var runner_ground: Array[float] = []
+# Hauteur du sol le long de chaque rangée (RUN_STEPS + 1 points, lus une fois).
+const RUN_STEPS := 12
+var runner_ground: Array[PackedFloat32Array] = []
 # 0.0.8.54 (#225) : un personnage humain qui court balance les bras et les jambes (character_rig.gd) ; les animaux : plus tard.
 var runner_rigs: Array = []
 
@@ -65,7 +69,11 @@ func _build_news() -> void:
 		add_child(runner)
 		runners.append(runner)
 		runner_ids.append(id)
-		runner_ground.append(terrain.height_at((RUN_FROM + RUN_TO) * 0.5, NEWS_Z[index]))
+		var ground := PackedFloat32Array()
+		for step in range(RUN_STEPS + 1):
+			var at := _lane(index, lerpf(RUN_FROM, RUN_TO, float(step) / RUN_STEPS))
+			ground.append(terrain.height_at(at.x, at.y))
+		runner_ground.append(ground)
 		if id.begins_with("res://"):
 			runner_rigs.append(null)
 			continue
@@ -140,7 +148,7 @@ func _plan_pines() -> void:
 		var form: int = PINE_FORMS[rng.randi() % PINE_FORMS.size()]
 		var turn := rng.randf() * TAU
 		var grow := rng.randf_range(0.9, 1.1)
-		if (at - eye).normalized().dot(ahead) < 0.25 or at.distance_to(eye) < 9.0 or not _grass_at(at):
+		if (at - eye).normalized().dot(ahead) < 0.25 or at.distance_to(eye) < 9.0 or _hides_series(at) or not _grass_at(at):
 			continue
 		if placed.any(func(other: Vector2): return other.distance_to(at) < PINE_GAP):
 			continue
@@ -171,21 +179,251 @@ func _grass_at(at: Vector2) -> bool:
 	var column := Vector2i(roundi(at.x / 0.5), roundi(at.y / 0.5))
 	return at.distance_to(BEACH_CENTER) > BEACH_RADIUS + 1.5 and not terrain.is_desert(at) and terrain.surface_kind(column) in [-1, Terrain.DIRT] and not terrain.muddy(column) and terrain.lake_at(at).is_empty()
 
+# Point (x, z) de la rangée d'un animal, pour un x donné.
+func _lane(index: int, x: float) -> Vector2:
+	var middle := EYE + AHEAD * float(RUN_AHEAD[index])
+	return middle + RIGHT * ((x - middle.x) / RIGHT.x)
+
 func _animate_news(delta: float) -> void:
 	# Aller-retour décalé ; demi-tour net au bout de la place.
-	var length := RUN_TO - RUN_FROM
+	var length := (RUN_TO - RUN_FROM) / RIGHT.x
 	for index in range(runners.size()):
 		var speed: float = RUN_SPEEDS[index]
 		if index == 0:
 			speed = lerpf(speed, FOX_TOP, pingpong(elapsed * 2.0 / FOX_CYCLE, 1.0))
 		travelled_by[index] += delta * speed
 		var travelled: float = travelled_by[index]
-		var x := RUN_FROM + pingpong(travelled, length)
+		var along := pingpong(travelled, length)
+		var at := _lane(index, RUN_FROM + along * RIGHT.x)
+		var step := along / length * RUN_STEPS
+		var ground: PackedFloat32Array = runner_ground[index]
+		var height := lerpf(ground[mini(int(step), RUN_STEPS)], ground[mini(int(step) + 1, RUN_STEPS)], fmod(step, 1.0))
 		var forward := fmod(travelled, 2.0 * length) < length
-		runners[index].position = Vector3(x, runner_ground[index], NEWS_Z[index])
-		runners[index].rotation.y = PI / 2.0 if forward else -PI / 2.0
+		runners[index].position = Vector3(at.x, height, at.y)
+		runners[index].rotation.y = atan2(RIGHT.x, RIGHT.y) + (0.0 if forward else PI)
 		if index < runner_rigs.size() and runner_rigs[index] != null:
 			runner_rigs[index].update(delta, speed, false)
+
+# 0.1.1.1 (#417, choix de l'utilisateur) : la série en cours, en fond discret dans le petit monde : un grand « 0.1 » en pierre,
+# deux lignes pâles et une frise de 9 images (3 Paramètres, 3 Gameplay, 3 Monde).
+# SÉRIE SUIVANTE : changer seulement SERIES_NAME et SERIES_RANK (rang dans la frise, de 1 à 9 ; 0.1.2 = 2, 0.1.4 = 4…).
+const SERIES_NAME := "Paramètres 3 : Aide et clavier"
+const SERIES_RANK := 1
+const SERIES_NUMBER := "0.1"
+const SERIES_TITLE := "Enfin un jeu (presque)"
+# Les images de la frise, chacune pour 3 séries de suite (sources_blender/series/generer_images_series.py).
+const SERIES_IMAGES := ["res://assets/ui/series/parametres.png", "res://assets/ui/series/gameplay.png", "res://assets/ui/series/monde.png"]
+const SERIES_COUNT := 9
+# Places sur le sol, en mètres depuis la caméra : (vers la droite, devant).
+const NUMBER_AT := Vector2(-16.4, 19.6)
+const NUMBER_HEIGHT := 4.0
+const TITLE_AT := Vector2(-14.2, 14.8)
+const FRIEZE_AT := Vector2(0.0, 12.9)
+const FRIEZE_GAP := 1.75
+const FRIEZE_SIZE := 1.25
+const PALE := Color(1.0, 0.96, 0.88, 0.8)
+
+func _series_spot(at: Vector2, lift := 0.0) -> Vector3:
+	var spot := EYE + RIGHT * at.x + AHEAD * at.y
+	return Vector3(spot.x, terrain.height_at(spot.x, spot.y) + lift, spot.y)
+
+# Les signes en pierre taillée, faits par le code (la police du jeu, trop fine, se casse en l'épaississant) : contour vu de
+# face, hauteur 1, dans le sens inverse d'une montre ; un second contour est un trou (autant de points que le premier).
+const STONE_SIGNS := {
+	"0": [[Vector2(0.2, 0.0), Vector2(0.52, 0.0), Vector2(0.72, 0.2), Vector2(0.72, 0.8), Vector2(0.52, 1.0), Vector2(0.2, 1.0), Vector2(0.0, 0.8), Vector2(0.0, 0.2)],
+		[Vector2(0.3, 0.23), Vector2(0.42, 0.23), Vector2(0.48, 0.3), Vector2(0.48, 0.7), Vector2(0.42, 0.77), Vector2(0.3, 0.77), Vector2(0.24, 0.7), Vector2(0.24, 0.3)]],
+	"1": [[Vector2(0.0, 0.0), Vector2(0.62, 0.0), Vector2(0.62, 0.18), Vector2(0.44, 0.18), Vector2(0.44, 1.0), Vector2(0.24, 1.0), Vector2(0.0, 0.8), Vector2(0.0, 0.6), Vector2(0.2, 0.7), Vector2(0.2, 0.18), Vector2(0.0, 0.18)]],
+	"2": [[Vector2(0.0, 0.0), Vector2(0.64, 0.0), Vector2(0.64, 0.19), Vector2(0.3, 0.19), Vector2(0.64, 0.55), Vector2(0.64, 0.82), Vector2(0.46, 1.0), Vector2(0.18, 1.0), Vector2(0.0, 0.82), Vector2(0.0, 0.66), Vector2(0.22, 0.66), Vector2(0.24, 0.8), Vector2(0.4, 0.8), Vector2(0.42, 0.62), Vector2(0.0, 0.2)]],
+	".": [[Vector2(0.0, 0.0), Vector2(0.22, 0.0), Vector2(0.22, 0.22), Vector2(0.0, 0.22)]],
+}
+const STONE_GAP := 0.14
+const STONE_DEPTH := 0.24
+const STONE_BEVEL := 0.03
+
+var series_number: MeshInstance3D
+var series_texts: Array[Label3D] = []
+var series_images: Array[Sprite3D] = []
+
+func _build_series_number() -> void:
+	var number := MeshInstance3D.new()
+	number.name = "SerieNombre"
+	number.mesh = _stone_mesh(SERIES_NUMBER)
+	number.material_override = _stone()
+	add_child(number)
+	series_number = number
+	_place_series()
+	get_viewport().size_changed.connect(_place_series)
+
+func _enter_tree() -> void:
+	_place_series()
+
+# Le décor suit la forme de la fenêtre (le panneau du menu est aussi large que 44 % de l'écran) : plus au
+# bord sur un écran large, plus près et plus petits sur un écran étroit.
+func _place_series() -> void:
+	if series_number == null or not is_inside_tree():
+		return
+	var screen := get_viewport().get_visible_rect().size
+	var wide := clampf(screen.x / maxf(screen.y, 1.0) / (16.0 / 9.0), 0.6, 1.4)
+	var near := _nearer(NUMBER_AT, wide)
+	var at := Vector2(near.x, near.y)
+	var size := near.z
+	# Posé sur le point le plus bas du sol sous lui (rien en l'air), à peine enfoncé.
+	var spot := _series_spot(at)
+	var low := spot.y
+	for side in [-0.5, -0.25, 0.25, 0.5]:
+		low = minf(low, _series_spot(at + Vector2(series_number.mesh.get_aabb().size.x * size * side, 0.0)).y)
+	# Un peu tourné vers la caméra : le nombre reste droit, même sur le côté de l'écran.
+	series_number.basis = Basis(Vector3.UP, HOME_YAW - atan2(at.x, at.y) * 0.35).scaled(Vector3.ONE * size)
+	series_number.position = Vector3(spot.x, low - 0.12, spot.z)
+	var facing := _series_facing()
+	near = _nearer(Vector2(TITLE_AT.x * minf(1.0, 0.5 + wide * 0.5), TITLE_AT.y), wide)
+	size = near.z
+	var line := _series_spot(Vector2(near.x, near.y), 0.5)
+	for index in range(series_texts.size()):
+		series_texts[index].transform = Transform3D(facing.scaled(Vector3.ONE * size), line + facing.y * (0.95 * size if index == 0 else 0.0))
+	size = minf(wide, 1.0)
+	for index in range(series_images.size()):
+		# Un petit vide entre les trois groupes.
+		var side := (index - (SERIES_COUNT - 1) * 0.5) * FRIEZE_GAP + (index / 3 - 1) * 0.5
+		series_images[index].transform = Transform3D(facing.scaled(Vector3.ONE * size), _series_spot(FRIEZE_AT + Vector2(side * size, 0.0), 0.75 * size))
+
+# Place d'une chose du décor pour cette forme d'écran : (vers la droite, devant, taille). Écran étroit (16:10, 4:3) : un peu plus
+# bas à l'écran, sur l'herbe plate (derrière, la butte de la crevasse cacherait le pied du « 1 »), toujours aussi grand à voir.
+func _nearer(at: Vector2, wide: float) -> Vector3:
+	var ahead := at.y - minf(maxf(1.0 - wide, 0.0) * 26.0, 3.5)
+	var depth := cos(LOOK_DOWN)
+	var drop := (TOWER_HEIGHT + EYE_HEIGHT) * sin(LOOK_DOWN)
+	var ratio := (ahead * depth + drop) / (at.y * depth + drop)
+	return Vector3(at.x * wide * ratio, ahead, minf(wide, 1.0) * ratio)
+
+# Textes et images parallèles à l'écran quand la caméra regarde au milieu : jamais déformés.
+func _series_facing() -> Basis:
+	return Basis(Vector3.UP, HOME_YAW) * Basis(Vector3.RIGHT, -LOOK_DOWN)
+
+# Tout le nombre en un seul maillage, centré, posé à y = 0, haut de NUMBER_HEIGHT.
+func _stone_mesh(text: String) -> ArrayMesh:
+	var width := -STONE_GAP
+	for sign in text:
+		width += _sign_width(sign) + STONE_GAP
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	tool.set_smooth_group(-1)
+	var at := -width * 0.5
+	for sign in text:
+		var loops: Array = STONE_SIGNS[sign]
+		var faces: Array[PackedVector2Array] = []
+		for index in range(loops.size()):
+			var edge := PackedVector2Array(loops[index])
+			var face := _inset(edge, STONE_BEVEL if index == 0 else -STONE_BEVEL)
+			faces.append(face)
+			# Du dos à la face : le côté, puis le bord cassé. Le trou se parcourt à l'envers.
+			for point in range(edge.size()):
+				var next := (point + 1) % edge.size()
+				var a := point if index == 0 else next
+				var b := next if index == 0 else point
+				_stone_quad(tool, at, [edge[a], edge[b], edge[b], edge[a]], [-0.5, -0.5, 0.5, 0.5])
+				_stone_quad(tool, at, [edge[a], edge[b], face[b], face[a]], [0.5, 0.5, 0.62, 0.62])
+		if faces.size() > 1:
+			for point in range(faces[0].size()):
+				var next := (point + 1) % faces[0].size()
+				_stone_quad(tool, at, [faces[0][point], faces[0][next], faces[1][next], faces[1][point]], [0.62, 0.62, 0.62, 0.62])
+		else:
+			var order := Geometry2D.triangulate_polygon(faces[0])
+			for corner in range(0, order.size(), 3):
+				var three := [faces[0][order[corner]], faces[0][order[corner + 1]], faces[0][order[corner + 2]]]
+				if (three[1] - three[0]).cross(three[2] - three[0]) < 0.0:
+					three.reverse()
+				for point in [three[0], three[2], three[1]]:
+					tool.add_vertex(_stone_point(at, point, 0.62))
+		at += _sign_width(sign) + STONE_GAP
+	tool.generate_normals()
+	return tool.commit()
+
+func _sign_width(sign: String) -> float:
+	var width := 0.0
+	for point: Vector2 in STONE_SIGNS[sign][0]:
+		width = maxf(width, point.x)
+	return width
+
+func _stone_point(at: float, point: Vector2, depth: float) -> Vector3:
+	return Vector3(at + point.x, point.y, depth * STONE_DEPTH) * NUMBER_HEIGHT
+
+func _stone_quad(tool: SurfaceTool, at: float, points: Array, depths: Array) -> void:
+	for corner in [0, 2, 1, 0, 3, 2]:
+		tool.add_vertex(_stone_point(at, points[corner], depths[corner]))
+
+# Le même contour, rétréci de `by` (chaque point suit ses deux côtés).
+func _inset(loop: PackedVector2Array, by: float) -> PackedVector2Array:
+	var result := PackedVector2Array()
+	for index in range(loop.size()):
+		var before := (loop[index] - loop[index - 1]).normalized().orthogonal()
+		var after := (loop[(index + 1) % loop.size()] - loop[index]).normalized().orthogonal()
+		var middle := (before + after).normalized()
+		result.append(loop[index] - middle * by / maxf(middle.dot(before), 0.3))
+	return result
+
+# Pierre claire : une seule matière, un petit grain fait par le code.
+func _stone() -> StandardMaterial3D:
+	var material := _material(Color("#cfc8bb"), 0.95)
+	var noise := FastNoiseLite.new()
+	noise.seed = 11
+	noise.frequency = 0.03
+	noise.fractal_octaves = 4
+	var ramp := Gradient.new()
+	ramp.set_color(0, Color(0.62, 0.6, 0.58))
+	ramp.set_color(1, Color.WHITE)
+	var grain := NoiseTexture2D.new()
+	grain.width = 128
+	grain.height = 128
+	grain.seamless = true
+	grain.noise = noise
+	grain.color_ramp = ramp
+	material.albedo_texture = grain
+	# Le soleil est derrière lui : un peu de lumière à lui, sinon sa face est presque noire.
+	material.emission_enabled = true
+	material.emission = Color("#cfc8bb")
+	material.emission_texture = grain
+	material.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+	material.emission_energy_multiplier = 0.15 if WEB else 0.3
+	material.uv1_triplanar = true
+	material.uv1_scale = Vector3.ONE * 0.45
+	return material
+
+func _build_series_frieze() -> void:
+	for line in [[SERIES_TITLE, 0.62], [SERIES_NAME, 0.5]]:
+		var label := Label3D.new()
+		label.name = "SerieTexte"
+		label.text = line[0]
+		label.font_size = 64
+		label.pixel_size = float(line[1]) / 64.0
+		label.modulate = PALE
+		# Rien ne passe devant ces textes : pas coupés par les brins d'herbe.
+		label.no_depth_test = true
+		label.outline_size = 14
+		label.outline_modulate = Color(0.08, 0.06, 0.14, 0.45)
+		label.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		add_child(label, true)
+		series_texts.append(label)
+	for index in range(SERIES_COUNT):
+		var lit := index == SERIES_RANK - 1
+		var image := Sprite3D.new()
+		image.name = "Frise%d" % (index + 1)
+		image.texture = load(SERIES_IMAGES[index * SERIES_IMAGES.size() / SERIES_COUNT])
+		image.pixel_size = FRIEZE_SIZE * (1.25 if lit else 1.0) / image.texture.get_width()
+		image.modulate = Color.WHITE if lit else Color(1.0, 1.0, 1.0, 0.4 if WEB else 0.3)
+		image.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		add_child(image)
+		series_images.append(image)
+	_place_series()
+
+# Un pin ici cacherait le décor de la série ou la course des animaux.
+func _hides_series(at: Vector2) -> bool:
+	var from := at - EYE
+	var side := from.dot(RIGHT)
+	var ahead := from.dot(AHEAD)
+	if ahead < 1.0 or ahead > NUMBER_AT.y + 2.0:
+		return false
+	return (side / ahead > -1.7 and side / ahead < -0.4) or (ahead < FRIEZE_AT.y + 2.0 and absf(side) < 11.0)
 
 # ===== FIN DE LA VITRINE =====
 
@@ -207,9 +445,15 @@ const BEACH_CENTER := Vector2(6.5, 6.0)
 const BEACH_RADIUS := 3.2
 const EYE_HEIGHT := 1.62
 const SIDE_TURN := 0.42
-const PAN_RANGE := 0.15
+# 0.1.1.1 : moins large (avant : 0,15), pour que le décor de la série ne passe jamais derrière le panneau ni hors de l'écran.
+const PAN_RANGE := 0.05
 const PAN_SPEED := 0.12
 const LOOK_DOWN := 0.42
+# 0.1.1.1 : la caméra au milieu de son tour de tête, vue de dessus (x, z) : sa place, son angle, devant elle et à sa droite.
+const EYE := Vector2(TOWER_CELL.x + 1.5, TOWER_CELL.y + 1.5)
+static var HOME_YAW := atan2(EYE.x - 0.5, EYE.y + 0.5) + SIDE_TURN
+static var AHEAD := Vector2(-sin(HOME_YAW), -cos(HOME_YAW))
+static var RIGHT := Vector2(cos(HOME_YAW), -sin(HOME_YAW))
 
 var camera: Camera3D
 var orb: MeshInstance3D
@@ -336,6 +580,8 @@ func _plan_zones() -> void:
 	for column in columns:
 		build_queue.append(_plan_column.bind(column))
 	build_queue.append(_build_news)
+	build_queue.append(_build_series_number)
+	build_queue.append(_build_series_frieze)
 	build_queue.append(_plan_pines)
 	var near_area := Rect2(Vector2(near_low) * 8.0, Vector2(near_high - near_low + Vector2i.ONE) * 8.0)
 	var tiles: Array[Vector2i] = []

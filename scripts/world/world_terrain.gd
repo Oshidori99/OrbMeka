@@ -1031,7 +1031,7 @@ func _grass_skipped_in(at: Vector3, checks: int) -> bool:
 # Message quand une pioche manque (Survie seulement depuis 0.0.7.27 : en Créatif, les mains cassent tout).
 func _needs_pickaxe(subject: String) -> String:
 	# 0.0.8.10 : en Survie, la pioche en pierre (fabriquée : O + F).
-	return subject + (" avec la pioche (inventaire : O + I, onglet Outils)." if game_mode == Inventory.CREATIVE else " plus vite avec une pioche en pierre (fabrication : O + F).")
+	return subject + (" avec la pioche (inventaire : I, onglet Outils)." if game_mode == Inventory.CREATIVE else " plus vite avec une pioche en pierre (fabrication : F).")
 
 # R + I maintenus : prendre une poignée de matière en vrac (terre, sable, argile, boue, gravier) là où l'on vise,
 # après GATHER_SECONDS (plus long que creuser). Survie seulement ; dans la case choisie (0.0.7.5), comme ramasser.
@@ -1050,7 +1050,7 @@ func step_gather(delta: float, holding: bool) -> bool:
 		gather_point = Vector3i(999999, 0, 0)
 		return false
 	if game_mode == Inventory.CREATIVE:
-		_notify("En Créatif, les matières sont illimitées (inventaire : O + I).")
+		_notify("En Créatif, les matières sont illimitées (inventaire : I).")
 		return false
 	var hit: Dictionary = player.get_target()
 	# 0.0.8.44 (demande de l'utilisateur) : sur un pin debout, avec une hache (ou un éclat, deux fois plus lent) : de
@@ -1134,7 +1134,7 @@ var _gather_dig_frame := -1
 func mode_switch(mode: int) -> String:
 	if is_instance_valid(player) and player.left_mode == mode:
 		return "au clic gauche"
-	return "en « %s » (B + T)" % ActionMenu.ROWS[0][mode]
+	return "en « %s » (Alt + B)" % ActionMenu.ROWS[0][mode]
 
 func stone_mode_hint() -> String:
 	return "La pierre ne se prend pas à la main : une pioche en main, ou cassez-la %s." % mode_switch(0)
@@ -1151,14 +1151,14 @@ func gather_mode_hint(hit: Dictionary) -> String:
 	if body.is_in_group("trees") or not aimed_wood(hit).is_empty():
 		return "Le bois se coupe %s." % mode_switch(0)
 	if body.is_in_group("ground_items"):
-		return "Un objet se ramasse avec R, ou d'un clic court en « %s » (B + T)." % ActionMenu.ROWS[0][1]
+		return "Un objet se ramasse avec R, ou d'un clic court en « %s » (Alt + B)." % ActionMenu.ROWS[0][1]
 	if body.is_in_group("rocks") or body.is_in_group("pebbles"):
 		return stone_mode_hint()
 	return ""
 
 # Sol visé en « Casser / Récupérer des objets » ou « Casser / Arracher » : ils ne creusent pas.
 func ground_mode_hint() -> String:
-	return "Ce mode ne creuse pas : « %s » pour creuser, « %s » pour en prendre (B + T)." % [ActionMenu.ROWS[0][0], ActionMenu.ROWS[0][2]]
+	return "Ce mode ne creuse pas : « %s » pour creuser, « %s » pour en prendre (Alt + B)." % [ActionMenu.ROWS[0][0], ActionMenu.ROWS[0][2]]
 
 # Rocher ou caillou visé en mode 1 ou 3 (Survie) : la pierre se casse en « Creuser / Casser » (clic maintenu, step_dig).
 func _wrong_mode_stone() -> void:

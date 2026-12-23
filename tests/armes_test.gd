@@ -1,7 +1,7 @@
 extends SceneTree
 # 0.0.8.83 (demande de l'utilisateur : les premières armes, de la préhistoire) : épieu et gourdin.
 # - Objets : images (Blender), modèles, une arme à la fois par case, Créatif (Outils : épieu, épieu durci, gourdin).
-# - O + F : Tailler un épieu (branche droite + éclat, l'éclat perd 2 usages), Faire un gourdin (bois épais + éclat, 1).
+# - F : Tailler un épieu (branche droite + éclat, l'éclat perd 2 usages), Faire un gourdin (bois épais + éclat, 1).
 # - Durcir au feu : l'épieu en main, clic droit maintenu en visant un feu allumé (5 s) : durci, deux fois plus d'usages.
 # - Clic gauche : un coup à vide (il ne casse ni ne creuse rien), un seul à la fois ; carnet de route.
 # - 0.0.8.84 : lancer l'épieu (clic droit maintenu puis relâché) : il vole, se plante dans la terre (penché, enregistré),
