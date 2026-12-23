@@ -154,7 +154,7 @@ const FLY_RUN_SPEED := 15.0
 var fly_run_forward := FLY_RUN_SPEED
 var fly_run_side := FLY_RUN_SPEED
 var fly_run_back := FLY_RUN_SPEED
-# Vues (0.0.4.9, #85) : F4 passe de la première personne à la vue de derrière, puis de devant.
+# Vues (0.0.4.9, #85 ; F2 depuis 0.0.9.61, #416, avant F4) : F2 passe de la première personne à la vue de derrière, puis de devant.
 # La caméra des yeux (camera) vise toujours ; view_camera, rattachée aux yeux, montre les deux autres
 # vues à VIEW_DISTANCE, rapprochée si un bloc est entre les deux. Corps entier visible hors première personne.
 const VIEWS := ["first", "back", "front"]
@@ -439,7 +439,7 @@ func show_held(value: Dictionary) -> void:
 		right_hand_view.visible = view == "first"
 
 # 0.0.8.21 (#207) : sacs en filet portés : le premier pend à la hanche droite (bretelle sur l'épaule gauche), le
-# deuxième à la hanche gauche (0.0.8.57 : l'inverse). Modèle : net_bag.gd (Blender). Ils suivent le corps (vue F4, autres vues).
+# deuxième à la hanche gauche (0.0.8.57 : l'inverse). Modèle : net_bag.gd (Blender). Ils suivent le corps (vue F2, autres vues).
 const NetBag = preload("res://scripts/items/net_bag.gd")
 var bag_views: Array = []
 # 0.0.8.87 : taille du corps (m) pour laquelle le sac porté est montré à sa vraie taille (les 14 ans).
@@ -1027,7 +1027,7 @@ func step_swim(delta: float, direction: Vector2, stroke: float, depth: float, ju
 	position.x = clampf(position.x, -world.build_limit - 1.0, world.build_limit + 1.0)
 	position.z = clampf(position.z, -world.build_limit - 1.0, world.build_limit + 1.0)
 
-# Vues (0.0.4.9) : F4, dans l'ordre de VIEWS.
+# Vues (0.0.4.9) : F2, dans l'ordre de VIEWS.
 func cycle_view() -> void:
 	set_view(VIEWS[(VIEWS.find(view) + 1) % VIEWS.size()])
 

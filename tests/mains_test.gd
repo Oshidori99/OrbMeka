@@ -46,7 +46,7 @@ func _fire_on_palms(player: CharacterBody3D) -> void:
 	rig.level_held()
 	var item: Node3D = rig.held_node("G")
 	var body: Transform3D = rig.skeleton.get_bone_global_pose(rig._ids["Main.G"]) * item.transform
-	check(body.basis.y.normalized().y > 0.99 and absf(body.basis.get_scale().x - rig.LEVEL_SCALE) < 0.01, "on the body (F4): upright, smaller than on the ground")
+	check(body.basis.y.normalized().y > 0.99 and absf(body.basis.get_scale().x - rig.LEVEL_SCALE) < 0.01, "on the body (F2): upright, smaller than on the ground")
 
 func _run() -> void:
 	# Règles seules (sans monde).
@@ -140,7 +140,7 @@ func _run() -> void:
 	await frames(3)
 	check(world.left_hand_item().get("objet") == "feu_camp" and shown(player.hand_view), "the campfire chosen: held, seen in first person")
 	# 0.0.9.13 (#343) : petit en main (il cachait la moitié de l'écran). 0.0.9.60 (signalé par l'utilisateur : on le voyait
-	# sous la main) : droit, posé sur les paumes, entre les deux mains rapprochées ; en F4, droit et à la taille des bras.
+	# sous la main) : droit, posé sur les paumes, entre les deux mains rapprochées ; en F2, droit et à la taille des bras.
 	check(load("res://scripts/player/first_person_hand.gd").FIRE_IN_HAND <= 0.18, "the campfire in hand is small (18 cm, #343)")
 	_fire_on_palms(player)
 	inv.take("bar", 0)

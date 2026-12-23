@@ -1950,7 +1950,7 @@ func _process_measured(delta: float) -> void:
 static func get_help_text(level: int = 2) -> String:
 	if level == 0:
 		return "ZQSD : marcher. ↑ ↓ + A : vitesse (⌫ ⌫ : défaut). Espace : sauter ; deux fois : voler. Clic gauche : creuser ; droit : poser, aplanir ou lisser (B + T).
-Molette ou 1 à 0 : barre d'objets ; O + I : inventaire ; B + molette : taille. Échap : pause. F1 : mondes. F4 : vue."
+Molette ou 1 à 0 : barre d'objets ; O + I : inventaire ; B + molette : taille. Échap : pause. F1 : mondes. F2 : vue."
 	if level == 1:
 		return "ZQSD / WASD : marcher (← → : de côté). Souris : regarder. Espace : sauter.
 Y : se baisser. Ctrl : courir, Maj sur le Web (mode dans Contrôles).
@@ -1960,7 +1960,7 @@ Espace deux fois : voler (Espace monte, Y descend) ; encore deux fois : arrêter
 Menu des actions (B + T, molette pour choisir, T pour l'autre ligne) : clic gauche creuser / casser, casser / récupérer des objets ou récupérer des matériaux ; clic droit poser, aplanir ou lisser.
 B + molette : taille du geste (1/8, 1/4, 1/2 bloc). Molette ou 1 à 0 : barre d'objets. O + I : inventaire.
 Échap : pause. F1 : liste des mondes. F3 : Informations.
-F4 : vue (première personne, de derrière, de devant).
+F2 : vue (première personne, de derrière, de devant).
 Portée : %d blocs. Maximum : %d blocs, hauteur %d (Y 0 sur le sol plat).
 Constructions et position sauvegardées (pause, retour, fermeture, toutes les 45 s).
 Touches modifiables : Paramètres → Contrôles." % [int(PlayerScript.REACH), MAX_BLOCKS, MAX_BUILD_HEIGHT]
@@ -1995,7 +1995,7 @@ Le sable reste immobile, même sans support.
 Échap : pause et souris libre. Reprendre / Échap : retour direct au jeu.
 Le clic de capture ne casse ni ne pose. F1 : liste des mondes.
 F3 : Informations du monde (jeu en pause).
-F4 : changer de vue, première personne, de derrière, puis de devant (on voit son personnage).
+F2 : changer de vue, première personne, de derrière, puis de devant (on voit son personnage).
 
 Portée : %d blocs. Base protégée. Maximum : %d blocs présents.
 Hauteur maximale : %d blocs au-dessus du sol plat (sommet à Y %d).
