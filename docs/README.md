@@ -1,8 +1,22 @@
-# OrbMeka™ — prototype 0.0.9.50
+# OrbMeka™ — prototype 0.0.9.51
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
 
 D'abord la série en cours, version par version ; puis le guide (« Lancer et choisir un monde »). Séries d'avant : [0.0.8](anciennes-versions/0.0.8.md) · [0.0.7](anciennes-versions/0.0.7.md) · [0.0.6](anciennes-versions/0.0.6.md) · [0.0.5](anciennes-versions/0.0.5.md) · [0.0.4](anciennes-versions/0.0.4.md) · [0.0.3](anciennes-versions/0.0.3.md) · [0.0.2](anciennes-versions/0.0.2.md). En deux lignes par version : [HISTORIQUE.txt](HISTORIQUE.txt).
+
+## 0.0.9.51 — Animaux sans à-coups
+#402. Optimisation « sans compromis » : mêmes animaux, même comportement, mêmes mondes, mêmes sauvegardes.
+- **Trouvé** : la première fois qu'une sorte d'animal arrivait près du joueur, son fichier, ses matières et son modèle étaient tous
+  préparés dans la même image ; une famille d'écureuils ou de pics lisait tous les arbres de son territoire à sa naissance.
+- **Maintenant** : les fichiers sont lus en arrière-plan dès l'ouverture du monde, puis une chose est préparée par image, derrière
+  l'écran de chargement et quand rien d'autre ne se construit ; le territoire des familles proches est lu un peu à chaque image.
+  Un animal posé ne fait plus que compter son temps, et un modèle déjà prêt est repris au lieu d'en créer un autre.
+- **Radeon 610M, en marchant** : à-coup le plus long des animaux 12 → **5 à 7 ms**, calcul 0,80 → **0,70 à 0,72 ms** par image.
+- **Même comportement** : nouvel outil `.\tools\mesurer.ps1 -Animaux <ancien scripts\animals>` : l'ancien et le nouveau code vivent
+  dans le même monde, avec le même hasard ; marche, nuit, coups, sol creusé, longs sauts, bord des lacs : 3 830 images comparées
+  (place, but, vie, humeur… de chaque animal), 0 écart.
+- **À tester** : se promener en forêt puis près d'un lac, le jour et la nuit : écureuils, pics, renards, rats et piranhas comme avant ;
+  frapper un rat ; sortir du monde et y revenir.
 
 ## 0.0.9.50 — Ciel plus léger
 #401. Optimisation « sans compromis » : même image, même jeu, mêmes mondes.

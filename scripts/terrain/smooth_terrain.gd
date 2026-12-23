@@ -1814,7 +1814,8 @@ func _rocks_seen(zone: Vector2i) -> Array:
 	var kept: Variant = _rock_lists.get(zone)
 	if kept != null:
 		return kept
-	if _rock_lists.size() > 600:
+	# 0.0.9.51 (optimisation) : 4 000 zones (600 avant, à peine celles des animaux autour du joueur : tout était jeté puis relu).
+	if _rock_lists.size() > 4000:
 		_rock_lists.clear()
 	var made := rocks_in_zone(zone)
 	_rock_lists[zone] = made

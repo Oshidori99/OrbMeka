@@ -496,7 +496,7 @@ static func _hazel_homes(terrain: SmoothTerrain, world_seed: int, species: Strin
 		# noisetiers vraiment plantés (liste des arbres de leur zone, tirée de la graine).
 		var where: Vector2 = hazel[1]
 		var planted := false
-		for tree: Dictionary in terrain.trees_in_zone(Vector2i(floori(where.x / SmoothTerrain.ZONE_METERS), floori(where.y / SmoothTerrain.ZONE_METERS))):
+		for tree: Dictionary in terrain.trees_seen(Vector2i(floori(where.x / SmoothTerrain.ZONE_METERS), floori(where.y / SmoothTerrain.ZONE_METERS))):
 			planted = planted or (int(tree.espece) == 1 and Vector2(tree.x, tree.z).distance_squared_to(where) < 0.0001)
 		if not planted:
 			continue

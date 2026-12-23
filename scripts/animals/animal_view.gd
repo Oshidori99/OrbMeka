@@ -49,7 +49,8 @@ var max_animated := MAX_ANIMATED
 var draw_distance := DRAW_DISTANCE
 # Modèles animés : un par place, {"animal", "family", "species", "node", "player", "clip", "rate", "models"}.
 var slots: Array = []
-var models: Dictionary = {}
+# Modèles lus, par espèce ; 0.0.9.51 : gardés d'un monde à l'autre (relus à chaque ouverture avant).
+static var models: Dictionary = {}
 var series: Dictionary = {}
 var far_drawn: Array = []
 # 0.0.9.5 : sphères et terriers dessinés en ce moment ([animal, famille] ; familles).
@@ -58,7 +59,7 @@ var dens_drawn: Array = []
 var _spheres: MultiMeshInstance3D
 var _dens: MultiMeshInstance3D
 var _wait := 0.0
-var _hit_material: StandardMaterial3D
+static var _hit_material: StandardMaterial3D
 # 0.0.9.6 : piranhas dessinés ([animal, famille]).
 var fish_drawn: Array = []
 var _fish: MultiMeshInstance3D
@@ -86,23 +87,159 @@ func gold_material() -> StandardMaterial3D:
 	return AnimalFur.gold()
 
 # 0.0.9.6 : la même, éclairée de rouge : l'animal qui vient d'être frappé.
-func hit_material() -> StandardMaterial3D:
+static func hit_material() -> StandardMaterial3D:
 	if _hit_material == null:
-		_hit_material = material().duplicate()
+		_hit_material = AnimalFur.skin().duplicate()
 		_hit_material.albedo_color = Color(1.0, 0.72, 0.72)
 		_hit_material.emission_enabled = true
 		_hit_material.emission = Color(1.0, 0.28, 0.22)
 		_hit_material.emission_energy_multiplier = 0.9
 	return _hit_material
 
+# --- 0.0.9.51 (optimisation) : prêts d'avance ---
+# Ce qu'une sorte d'animal demande la première fois (fichier lu, matière, dessin en série, modèles animés) était créé à
+# l'image où elle apparaissait : jusqu'à 26 à 41 ms d'un coup, en marchant. Maintenant les fichiers se lisent en arrière-plan
+# dès l'ouverture du monde (read_ahead), et le reste se prépare une chose par image (warm_next) : derrière l'écran de
+# chargement, puis aux images calmes. Mêmes modèles, mêmes places : seulement plus tôt. Pas en rendu Compatibility (Web :
+# warm_copies s'en charge), ni sans fenêtre (les essais appellent warm_next eux-mêmes).
+static var _asked: Dictionary = {}
+
+static func _paths(species: String) -> Array:
+	var info: Dictionary = Species.SPECIES[species]
+	return ["model", "far_model", "fish_model", "bird_model"].map(func(key: String) -> String: return str(info.get(key, ""))).filter(func(path: String) -> bool: return not path.is_empty())
+
+static func _ready_ahead() -> bool:
+	return RenderingServer.get_current_rendering_method() != "gl_compatibility" and DisplayServer.get_name() != "headless"
+
+# versions : les espèces de ce monde (monde.json, « animaux »).
+static func read_ahead(versions: Dictionary) -> void:
+	if not _ready_ahead():
+		return
+	for species: String in versions:
+		if not Species.SPECIES.has(species) or models.has(species):
+			continue
+		for path: String in _paths(species):
+			if not _asked.has(path) and not ResourceLoader.has_cached(path) and ResourceLoader.exists(path) and ResourceLoader.load_threaded_request(path) == OK:
+				_asked[path] = true
+
+static func _read(path: String) -> PackedScene:
+	return ResourceLoader.load_threaded_get(path) if _asked.erase(path) else load(path)
+
+# Ses fichiers sont-ils encore en train d'être lus ? (les demander maintenant ferait attendre).
+static func _still_read(species: String) -> bool:
+	return _paths(species).any(func(path: String) -> bool: return _asked.has(path) and ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS)
+
+# null : liste pas encore faite.
+var _to_warm = null
+var _short_at := 0
+
+# Prépare la prochaine chose ; faux : tout est prêt.
+func warm_next() -> bool:
+	if _to_warm == null:
+		_to_warm = []
+		if not _ready_ahead():
+			return false
+		prepare_all()
+	if not _to_warm.is_empty():
+		var next: Array = _to_warm[0]
+		if _still_read(next[1]):
+			return true
+		_to_warm.pop_front()
+		_warm(next[0], next[1])
+		return true
+	return _ready_ahead() and _warm_missing()
+
+# Tout ce que les animaux de ce monde demanderont : une ligne par chose, dans l'ordre.
+func prepare_all() -> void:
+	_to_warm = []
+	for species: String in animals.by_species:
+		if (animals.by_species[species] as Array).is_empty():
+			continue
+		var info: Dictionary = Species.SPECIES[species]
+		match str(info.get("drawn", "")):
+			"":
+				_to_warm.append_array([["modele", species], ["serie", species], ["place", species]])
+			var kind:
+				_to_warm.append_array([["maillage", species], [kind, species]])
+		if bool(info.get("den", false)):
+			_to_warm.append(["terrier", species])
+		for work: String in ["loge", "nest", "caches"]:
+			if bool(info.get(work, false)):
+				_to_warm.append([{"loge": "loge", "nest": "nid", "caches": "cachette"}[work], species])
+		if bool(info.get("caches", false)):
+			_to_warm.append(["noisette", species])
+
+func _warm(what: String, species: String) -> void:
+	match what:
+		"modele":
+			model(species)
+		"serie":
+			_series_for(species)
+		"place":
+			_warm_slot(species)
+		"maillage":
+			match str(Species.SPECIES[species].drawn):
+				"sphere":
+					sphere_mesh()
+				"fish":
+					fish_mesh()
+					fish_material()
+				"pic":
+					pic_mesh()
+					pic_material()
+		"sphere":
+			_sphere_node()
+		"fish":
+			_fish_node()
+		"pic":
+			_pic_node()
+		"terrier":
+			_den_node()
+		"noisette":
+			_nut_node()
+		_:
+			_work_node(what)
+
+# Un modèle animé de plus pour cette espèce, caché, dans une place qui n'en a pas encore ; faux : elles en ont toutes.
+func _warm_slot(species: String) -> bool:
+	var best: Dictionary = {}
+	for slot: Dictionary in slots:
+		if not slot.models.has(species) and (best.is_empty() or (slot.animal == null and best.animal != null) or ((slot.animal == null) == (best.animal == null) and slot.models.size() < best.models.size())):
+			best = slot
+	if best.is_empty() or not _make_model(best, species):
+		return false
+	var made: Node3D = best.models[species].node
+	made.visible = false
+	made.process_mode = Node.PROCESS_MODE_DISABLED
+	return true
+
+# Une famille arrive (elle vit de près avant d'être dessinée) : ses modèles animés, un par image, avant qu'on la voie.
+# Avant : une bande de rats créait les siens dans la même image (0,5 à 2 ms chacun).
+func _warm_missing() -> bool:
+	if Time.get_ticks_msec() < _short_at:
+		return false
+	var wanted := {}
+	for family in animals.near:
+		if not family.info.has("drawn"):
+			wanted[family.species] = int(wanted.get(family.species, 0)) + family.members.size()
+	for species: String in wanted:
+		var made := 0
+		for slot: Dictionary in slots:
+			if slot.models.has(species):
+				made += 1
+		if made < mini(int(wanted[species]), slots.size()) and _warm_slot(species):
+			return true
+	_short_at = Time.get_ticks_msec() + 500
+	return false
+
 # Modèles d'une espèce, lus une fois : la scène animée, sa hauteur au repos, et les deux modèles figés.
-func model(species: String) -> Dictionary:
+static func model(species: String) -> Dictionary:
 	if models.has(species):
 		return models[species]
 	var info: Dictionary = Species.SPECIES[species]
 	var entry := {"scene": null, "top": 1.0, "mesh": null, "poses": {}}
 	if ResourceLoader.exists(str(info.model)):
-		var scene: PackedScene = load(str(info.model))
+		var scene := _read(str(info.model))
 		var probe: Node = scene.instantiate()
 		# 0.0.9.8 (#60) : les pièces cachées (la couronne de Brioche, pour Brioche céleste) ne comptent pas.
 		var hidden: Array = info.get("hidden", [])
@@ -123,7 +260,7 @@ func model(species: String) -> Dictionary:
 	else:
 		push_error("Modèle d'animal introuvable : %s" % str(info.model))
 	if ResourceLoader.exists(str(info.far_model)):
-		var far_scene: PackedScene = load(str(info.far_model))
+		var far_scene := _read(str(info.far_model))
 		var far_probe: Node = far_scene.instantiate()
 		for pose: String in ["Assis", "Court"]:
 			var node := far_probe.find_child(pose, true, false)
@@ -175,41 +312,47 @@ func _slot_model(slot: Dictionary, species: String) -> bool:
 		return true
 	if slot.node != null:
 		_rest_slot(slot)
-	if not slot.models.has(species):
-		var entry := model(species)
-		if entry.scene == null:
-			return false
-		var node: Node3D = (entry.scene as PackedScene).instantiate()
-		node.name = "Animal_%s" % species
-		var parts: Array = node.find_children("*", "MeshInstance3D", true, false)
-		# 0.0.9.8 (#60) : pièces cachées (la couronne de Brioche) : pas dessinées.
-		var hidden: Array = Species.SPECIES[species].get("hidden", [])
-		for part: MeshInstance3D in parts.duplicate():
-			if hidden.has(str(part.name)):
-				part.visible = false
-				parts.erase(part)
-		# 0.0.9.13 (demande de l'utilisateur) : pièces en or (la couronne de Brioche) : brillantes, toujours dorées.
-		var golden: Array = Species.SPECIES[species].get("gold", [])
-		for part: MeshInstance3D in parts.duplicate():
-			if golden.has(str(part.name)):
-				part.material_override = gold_material()
-				parts.erase(part)
-		# 0.0.9.35 (#388) : sa fourrure (« fur »), de près seulement.
-		var furry: Array = Species.SPECIES[species].get("fur", [])
-		for part: MeshInstance3D in parts.duplicate():
-			if furry.has(str(part.name)):
-				AnimalFur.dress(part, AnimalFur.reach())
-				parts.erase(part)
-		var look: Material = AnimalFur.under_fur() if not furry.is_empty() else material()
-		for part: MeshInstance3D in parts:
-			part.material_override = look
-		add_child(node)
-		slot.models[species] = {"node": node, "player": node.find_child("AnimationPlayer", true, false), "parts": parts, "lit": false, "look": look}
+	if not slot.models.has(species) and not _make_model(slot, species):
+		return false
 	slot.species = species
 	slot.node = slot.models[species].node
 	slot.player = slot.models[species].player
 	slot.clip = ""
-	slot.rate = 1.0
+	# 0.0.9.51 : la vitesse où ce modèle s'est arrêté (repris après une course ou une grimpe, il la gardait au repos).
+	slot.rate = slot.player.speed_scale if slot.player != null else 1.0
+	return true
+
+# Le modèle animé d'une espèce pour cette place, avec ses matières ; faux : pas de modèle.
+func _make_model(slot: Dictionary, species: String) -> bool:
+	var entry := model(species)
+	if entry.scene == null:
+		return false
+	var node: Node3D = (entry.scene as PackedScene).instantiate()
+	node.name = "Animal_%s" % species
+	var parts: Array = node.find_children("*", "MeshInstance3D", true, false)
+	# 0.0.9.8 (#60) : pièces cachées (la couronne de Brioche) : pas dessinées.
+	var hidden: Array = Species.SPECIES[species].get("hidden", [])
+	for part: MeshInstance3D in parts.duplicate():
+		if hidden.has(str(part.name)):
+			part.visible = false
+			parts.erase(part)
+	# 0.0.9.13 (demande de l'utilisateur) : pièces en or (la couronne de Brioche) : brillantes, toujours dorées.
+	var golden: Array = Species.SPECIES[species].get("gold", [])
+	for part: MeshInstance3D in parts.duplicate():
+		if golden.has(str(part.name)):
+			part.material_override = gold_material()
+			parts.erase(part)
+	# 0.0.9.35 (#388) : sa fourrure (« fur »), de près seulement.
+	var furry: Array = Species.SPECIES[species].get("fur", [])
+	for part: MeshInstance3D in parts.duplicate():
+		if furry.has(str(part.name)):
+			AnimalFur.dress(part, AnimalFur.reach())
+			parts.erase(part)
+	var look: Material = AnimalFur.under_fur() if not furry.is_empty() else material()
+	for part: MeshInstance3D in parts:
+		part.material_override = look
+	add_child(node)
+	slot.models[species] = {"node": node, "player": node.find_child("AnimationPlayer", true, false), "parts": parts, "lit": false, "look": look}
 	return true
 
 func _rest_slot(slot: Dictionary) -> void:
@@ -339,17 +482,30 @@ func _choose() -> void:
 			continue
 		if animal.slot >= 0:
 			continue
-		for index in range(slots.size()):
+		var index := _free_slot(entry[2].species)
+		if index >= 0 and _slot_model(slots[index], entry[2].species):
 			var slot: Dictionary = slots[index]
-			if slot.animal == null and _slot_model(slot, entry[2].species):
-				slot.animal = animal
-				slot.family = entry[2]
-				animal.slot = index
-				slot.node.process_mode = Node.PROCESS_MODE_INHERIT
-				slot.node.visible = true
-				break
-		if animal.slot < 0:
+			slot.animal = animal
+			slot.family = entry[2]
+			animal.slot = index
+			slot.node.process_mode = Node.PROCESS_MODE_INHERIT
+			slot.node.visible = true
+		else:
 			far_drawn.append([animal, entry[2]])
+
+# 0.0.9.51 (optimisation) : une place libre pour cette espèce : d'abord une qui a déjà son modèle. Avant, la première venue :
+# 39 modèles animés créés pour 16 places en marchant (0,5 à 2 ms chacun, à l'image où l'animal approche).
+func _free_slot(species: String) -> int:
+	var first := -1
+	for index in range(slots.size()):
+		var slot: Dictionary = slots[index]
+		if slot.animal != null:
+			continue
+		if slot.models.has(species):
+			return index
+		if first < 0:
+			first = index
+	return first
 
 func _place_animated() -> void:
 	for slot: Dictionary in slots:
@@ -475,23 +631,27 @@ const NUT_ROOM := 6
 var _nuts: MultiMeshInstance3D
 var nuts_drawn := 0
 
+func _nut_node() -> MultiMeshInstance3D:
+	if _nuts == null:
+		var multi := MultiMesh.new()
+		multi.transform_format = MultiMesh.TRANSFORM_3D
+		multi.mesh = work_mesh("noisette", material())
+		multi.instance_count = NUT_ROOM
+		multi.visible_instance_count = 0
+		_nuts = MultiMeshInstance3D.new()
+		_nuts.name = "Noisettes portées"
+		_nuts.multimesh = multi
+		_nuts.custom_aabb = AABB(Vector3(-4096.0, -512.0, -4096.0), Vector3(8192.0, 1024.0, 8192.0))
+		add_child(_nuts)
+	return _nuts
+
 func _place_nuts() -> void:
 	nuts_drawn = 0
 	for slot: Dictionary in slots:
 		var animal = slot.animal
 		if animal == null or not animal.carry or nuts_drawn >= NUT_ROOM or (animal.state == Species.DIG and animal.time_left < SquirrelLife.DIG_TIME * 0.5):
 			continue
-		if _nuts == null:
-			var multi := MultiMesh.new()
-			multi.transform_format = MultiMesh.TRANSFORM_3D
-			multi.mesh = work_mesh("noisette", material())
-			multi.instance_count = NUT_ROOM
-			_nuts = MultiMeshInstance3D.new()
-			_nuts.name = "Noisettes portées"
-			_nuts.multimesh = multi
-			_nuts.custom_aabb = AABB(Vector3(-4096.0, -512.0, -4096.0), Vector3(8192.0, 1024.0, 8192.0))
-			add_child(_nuts)
-		_nuts.multimesh.set_instance_transform(nuts_drawn, Transform3D(Basis(Vector3.UP, animal.heading).scaled(Vector3.ONE * animal.den_size * animal.size), mouth_of(animal, slot.family) - Vector3.UP * 0.012 * animal.size))
+		_nut_node().multimesh.set_instance_transform(nuts_drawn, Transform3D(Basis(Vector3.UP, animal.heading).scaled(Vector3.ONE * animal.den_size * animal.size), mouth_of(animal, slot.family) - Vector3.UP * 0.012 * animal.size))
 		nuts_drawn += 1
 	if _nuts != null:
 		_nuts.multimesh.visible_instance_count = nuts_drawn
@@ -668,9 +828,7 @@ static func den_mesh(look: Material) -> ArrayMesh:
 		_den_mesh.surface_set_material(_den_mesh.get_surface_count() - 1, look)
 	return _den_mesh
 
-func _place_dens() -> void:
-	if dens_drawn.is_empty() and _dens == null:
-		return
+func _den_node() -> MultiMeshInstance3D:
 	if _dens == null:
 		var multi := MultiMesh.new()
 		multi.transform_format = MultiMesh.TRANSFORM_3D
@@ -681,6 +839,12 @@ func _place_dens() -> void:
 		_dens.name = "Terriers"
 		_dens.multimesh = multi
 		add_child(_dens)
+	return _dens
+
+func _place_dens() -> void:
+	if dens_drawn.is_empty() and _dens == null:
+		return
+	_den_node()
 	var used := 0
 	for family in dens_drawn:
 		var facing: float = animals.den_facing(family)
@@ -723,7 +887,7 @@ static func fish_mesh() -> Mesh:
 	if not ResourceLoader.exists(path):
 		push_error("Modèle du piranha introuvable : %s" % path)
 		return null
-	var probe: Node = (load(path) as PackedScene).instantiate()
+	var probe: Node = _read(path).instantiate()
 	var found := probe.find_children("*", "MeshInstance3D", true, false)
 	if not found.is_empty():
 		var part: MeshInstance3D = found[0]
@@ -739,13 +903,11 @@ static func fish_material() -> ShaderMaterial:
 		_fish_material.shader = shader
 	return _fish_material
 
-func _place_fish() -> void:
-	if fish_drawn.is_empty() and _fish == null:
-		return
+func _fish_node() -> MultiMeshInstance3D:
 	if _fish == null:
 		var mesh := fish_mesh()
 		if mesh == null:
-			return
+			return null
 		var multi := MultiMesh.new()
 		multi.transform_format = MultiMesh.TRANSFORM_3D
 		multi.use_custom_data = true
@@ -758,6 +920,11 @@ func _place_fish() -> void:
 		_fish.material_override = fish_material()
 		_fish.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(_fish)
+	return _fish
+
+func _place_fish() -> void:
+	if (fish_drawn.is_empty() and _fish == null) or _fish_node() == null:
+		return
 	var multi := _fish.multimesh
 	var used := 0
 	for entry: Array in fish_drawn:
@@ -898,7 +1065,7 @@ static func pic_mesh() -> Mesh:
 	if not ResourceLoader.exists(path):
 		push_error("Modèle du pic introuvable : %s" % path)
 		return null
-	var probe: Node = (load(path) as PackedScene).instantiate()
+	var probe: Node = _read(path).instantiate()
 	var found := probe.find_children("*", "MeshInstance3D", true, false)
 	if not found.is_empty():
 		_pic_mesh = (found[0] as MeshInstance3D).mesh
@@ -913,13 +1080,11 @@ static func pic_material() -> ShaderMaterial:
 		_pic_material.shader = shader
 	return _pic_material
 
-func _place_pics() -> void:
-	if pic_drawn.is_empty() and _pics == null:
-		return
+func _pic_node() -> MultiMeshInstance3D:
 	if _pics == null:
 		var mesh := pic_mesh()
 		if mesh == null:
-			return
+			return null
 		var multi := MultiMesh.new()
 		multi.transform_format = MultiMesh.TRANSFORM_3D
 		multi.use_custom_data = true
@@ -931,6 +1096,11 @@ func _place_pics() -> void:
 		_pics.multimesh = multi
 		_pics.material_override = pic_material()
 		add_child(_pics)
+	return _pics
+
+func _place_pics() -> void:
+	if (pic_drawn.is_empty() and _pics == null) or _pic_node() == null:
+		return
 	var multi := _pics.multimesh
 	var used := 0
 	for entry: Array in pic_drawn:
@@ -1047,6 +1217,21 @@ func _choose_works(eye: Vector3, limit: float) -> void:
 				if not cache.trunk:
 					works_drawn.cachette.append(Transform3D(Basis(Vector3.UP, float(cache.index) * 2.1), (cache.at as Vector3) - Vector3.UP * 0.02))
 
+func _work_node(kind: String) -> MultiMeshInstance3D:
+	if not _works.has(kind):
+		var multi := MultiMesh.new()
+		multi.transform_format = MultiMesh.TRANSFORM_3D
+		multi.mesh = work_mesh(kind, material())
+		multi.instance_count = WORKS_ROOM
+		multi.visible_instance_count = 0
+		var node := MultiMeshInstance3D.new()
+		node.name = {"loge": "Loges", "nid": "Nids", "cachette": "Cachettes"}[kind]
+		node.multimesh = multi
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if kind != "nid" else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		add_child(node)
+		_works[kind] = node
+	return _works[kind]
+
 func _place_works() -> void:
 	var eye: Vector3 = animals.observer
 	var box := AABB(eye - Vector3(draw_distance + 8.0, 80.0, draw_distance + 8.0), Vector3(draw_distance + 8.0, 80.0, draw_distance + 8.0) * 2.0)
@@ -1054,19 +1239,7 @@ func _place_works() -> void:
 		var list: Array = works_drawn[kind]
 		if list.is_empty() and not _works.has(kind):
 			continue
-		if not _works.has(kind):
-			var multi := MultiMesh.new()
-			multi.transform_format = MultiMesh.TRANSFORM_3D
-			multi.mesh = work_mesh(kind, material())
-			multi.instance_count = WORKS_ROOM
-			multi.visible_instance_count = 0
-			var node := MultiMeshInstance3D.new()
-			node.name = {"loge": "Loges", "nid": "Nids", "cachette": "Cachettes"}[kind]
-			node.multimesh = multi
-			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if kind != "nid" else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-			add_child(node)
-			_works[kind] = node
-		var node: MultiMeshInstance3D = _works[kind]
+		var node := _work_node(kind)
 		var used := 0
 		for placed: Transform3D in list:
 			if used >= WORKS_ROOM:

@@ -22,6 +22,9 @@ func _ready() -> void:
 	# 0.0.6.18 (#175) : modèles d'arbres lus d'avance (en arrière-plan sur PC) pendant que le terrain se prépare.
 	if relief and int(generation_options.get("version", 0)) >= 21:
 		Trees.read_ahead(Trees.FORMS if int(generation_options.get("version", 0)) >= 29 else 1)
+	# 0.0.9.51 (optimisation) : ceux des animaux de ce monde aussi (animal_view.gd).
+	if relief and not generation_options.is_empty():
+		Animals.AnimalView.read_ahead(AnimalSpecies.complete(animal_versions))
 	var saved_player := _read_saved_player()
 	var start_at := Vector3.ZERO
 	if not saved_player.is_empty():
@@ -1726,13 +1729,20 @@ func _process(delta: float) -> void:
 	_process_background_work()
 	last_work_usec = Time.get_ticks_usec() - work_at
 	_update_pebble_blocks()
-	# Image calme (rien à construire) : un modèle d'arbre de plus préparé d'avance.
-	if terrain_queue.is_empty() and far_queue.is_empty() and tree_queue.is_empty():
-		Trees.warm_next()
+	_warm_models()
 	hint.text = notice if notice_time > 0.0 else (ground_wood_hint(hit) if captured else "")
 	_update_find_bar()
 	_update_coordinates()
 
+
+# Un modèle de plus préparé d'avance. Image calme (rien à construire) : d'abord les arbres, puis les animaux. 0.0.9.51 :
+# ceux des animaux aussi derrière l'écran de chargement, à chaque image (le premier d'une sorte peut coûter 30 ms).
+func _warm_models() -> void:
+	var calm := terrain_queue.is_empty() and far_queue.is_empty() and tree_queue.is_empty()
+	if calm and Trees.warm_next():
+		return
+	if (calm or behind_loading) and animals != null and animals.view != null:
+		animals.view.warm_next()
 
 # 0.0.7.21 : travail de fond (terrain, arbres, lointain) dans un seul budget par image, selon la limite d'images par
 # seconde : l'image garde le temps du rendu et du jeu (FRAME_BASE_USEC). Avant : chaque file avait le sien (jusqu'à
@@ -1907,9 +1917,8 @@ func _process_measured(delta: float) -> void:
 	at = _perf_next("travail_de_fond", at)
 	_update_pebble_blocks()
 	at = _perf_next("cailloux", at)
-	if terrain_queue.is_empty() and far_queue.is_empty() and tree_queue.is_empty():
-		Trees.warm_next()
-		at = _perf_next("arbres_avance", at)
+	_warm_models()
+	at = _perf_next("arbres_avance", at)
 	# Le texte du bois visé : en jeu, calculé seulement souris capturée. La fenêtre de mesure ne la capture jamais : ici il
 	# est toujours calculé (pour être compté), et affiché comme en jeu.
 	var wood_hint := ground_wood_hint(hit)

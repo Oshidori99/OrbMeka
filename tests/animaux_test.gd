@@ -15,6 +15,7 @@ extends SceneTree
 # - Sauvegarde : animaux.bin, seulement les familles simulées, petit ; rouvert : chacun à sa place, le temps de vie et
 #   le moment où chaque famille a été quittée repris ; fichier illisible mis de côté.
 # - Dessin : 16 animés au plus (12 sur le Web), les autres en série ; modèles et animations attendus présents.
+# - 0.0.9.51 : prêts d'avance (modèles, dessins en série, naissances) : rien de montré, rien de changé.
 const Generation = preload("res://scripts/terrain/world_generation.gd")
 const SmoothTerrain = preload("res://scripts/terrain/smooth_terrain.gd")
 const Species = preload("res://scripts/animals/animal_species.gd")
@@ -795,6 +796,50 @@ func _run() -> void:
 		var scale_seen: float = (slot.node as Node3D).transform.basis.get_scale().y * float(model.top) / moved_animals[0].size if not slot.is_empty() else 0.0
 		check(is_equal_approx(snappedf(scale_seen, 0.001), 0.35), "an adult squirrel is 35 cm tall in the world (%.3f m)" % scale_seen)
 	manager.near_zones = 12
+
+	# --- I bis. 0.0.9.51 (optimisation) : prêts d'avance : modèles, dessins en série et naissances. ---
+	var early := AnimalView.new()
+	early.setup(manager, false)
+	root.add_child(early)
+	early.prepare_all()
+	var steps := 0
+	while not early._to_warm.is_empty() and steps < 200:
+		early.warm_next()
+		steps += 1
+	var animated_ready := true
+	var hidden_ready := true
+	for species: String in manager.by_species:
+		if manager.by_species[species].is_empty() or Species.SPECIES[species].has("drawn"):
+			continue
+		animated_ready = animated_ready and early.series.has(species) and early.slots.any(func(slot: Dictionary) -> bool: return slot.models.has(species))
+	for child in early.get_children():
+		hidden_ready = hidden_ready and (child.multimesh.visible_instance_count == 0 if child is MultiMeshInstance3D else not child.visible and child.process_mode == Node.PROCESS_MODE_DISABLED)
+	check(steps >= 10 and animated_ready and hidden_ready and early.slots.all(func(slot: Dictionary) -> bool: return slot.animal == null and slot.node == null), "ready ahead: %d things made one by one (a model and a series per species), nothing shown yet" % steps)
+	early.queue_free()
+	# Une place qui a déjà le modèle de l'espèce est prise d'abord (pas un modèle de plus) ; sinon, la première libre.
+	var known := {}
+	for slot: Dictionary in manager.view.slots:
+		manager.view._rest_slot(slot)
+		for species: String in slot.models:
+			known[species] = true
+	var reused: bool = not known.is_empty() and manager.view._free_slot("aucune") == 0
+	for species: String in known:
+		reused = reused and manager.view.slots[manager.view._free_slot(species)].models.has(species)
+	manager.view._choose()
+	check(reused and manager.view.animated_count() > 0, "an animal takes a place that already has its model first (%d species)" % known.size())
+	# Naissance préparée d'avance : les mêmes membres que sans préparation, et rien pris au hasard commun.
+	var unborn := []
+	for any_family in manager.families:
+		if not any_family.born and any_family.saved.is_empty() and not any_family.source.is_empty() and unborn.size() < 12:
+			unborn.append(any_family)
+	var luck: int = manager.rng.state
+	var same_members := unborn.size() >= 5
+	for any_family in unborn:
+		var parts := 0
+		while manager._prepare_part(any_family) and parts < 100:
+			parts += 1
+		same_members = same_members and any_family.prepared and not any_family.born and any_family.members.is_empty() and str(any_family.ready) == str(Species.members(w.terrain, any_family.source))
+	check(same_members and manager.rng.state == luck, "births prepared ahead: the same members, the shared luck untouched (%d families)" % unborn.size())
 
 	# --- K. 0.0.9.3 (#324 suite) : caractère, nourrir, Créatif, réglages, rencontres. ---
 	await go_to(stand)

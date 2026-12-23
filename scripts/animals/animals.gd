@@ -212,6 +212,9 @@ const FOLLOW_TRUST := 0.85
 const FOLLOW_REACH := 40.0
 const FOLLOW_KEEP := 1.6
 
+# Animal.tick : rien à faire pour lui à cette image.
+const NOTHING := -1.0
+
 class Animal:
 	var rank := 0
 	var young := false
@@ -353,10 +356,60 @@ class Animal:
 	# objet → nombre ; « confiance » : cause → ce qu'elle a changé). Vide tant que rien ne s'est passé (rien à enregistrer).
 	var notes: Dictionary = {}
 
+	# 0.0.9.51 (optimisation) : le temps qui passe pour lui (l'appel à chaque image ; turn : à qui le tour, most : ses vies
+	# pleines). Écrit ici, dans l'objet : Godot y lit et écrit ses champs plusieurs fois plus vite que de l'extérieur. Rend le
+	# temps à vivre s'il a autre chose à faire que laisser passer le temps (penser, avancer, tomber, guérir… : _step), ou
+	# toujours (always : pics et piranhas) ; NOTHING : il est posé (le cas de presque tous).
+	func tick(delta: float, turn: int, most: float, always: bool) -> float:
+		# Au loin : une image sur 2 ou 4, chacun à son tour, avec le temps passé depuis.
+		if stride > 1:
+			wait += delta
+			if (turn + rank) % stride != 0:
+				return NOTHING
+			delta = wait
+			wait = 0.0
+		# 0.0.9.10 (#60) : Brioche est parti en Brioche céleste : il ne bouge pas d'ici le temps de l'éclair.
+		if away > 0.0:
+			away = maxf(away - delta, 0.0)
+			return NOTHING
+		time_left -= delta
+		think -= delta
+		if flash > 0.0:
+			flash = maxf(flash - delta, 0.0)
+		if appear > 0.0:
+			appear = maxf(appear - delta, 0.0)
+		if dying > 0.0:
+			return delta
+		if bite_wait > 0.0:
+			bite_wait = maxf(bite_wait - delta, 0.0)
+		if calm_left > 0.0:
+			calm_left = maxf(calm_left - delta, 0.0)
+		if growl_wait > 0.0:
+			growl_wait = maxf(growl_wait - delta, 0.0)
+		if angry > 0.0:
+			angry = maxf(angry - delta, 0.0)
+		if always or think <= 0.0 or state == Species.WALK or state == Species.BOUND or state == Species.CLIMB or airborne or flip > 0.0 or grudge > 0.0 or (health >= 0.0 and health < most):
+			return delta
+		return NOTHING
+
 class Family:
 	var id := 0
 	var species := ""
-	var info: Dictionary = {}
+	# 0.0.9.51 (optimisation) : ce qui est lu à chaque image, sorti une fois de sa fiche (espèce) : nage, vit sur les troncs,
+	# vies pleines.
+	var info: Dictionary = {}:
+		set(value):
+			info = value
+			swims = Species.swims(value)
+			perches = bool(value.get("perches", false))
+			most_health = float(value.get("health", 0.0))
+	var swims := false
+	var perches := false
+	var most_health := 0.0
+	# 0.0.9.51 (optimisation) : sa naissance préparée d'avance (_prepare_part) : zones d'arbres déjà lues, membres tirés.
+	var prepared := false
+	var zones_read := 0
+	var ready: Array = []
 	var home := Vector2.ZERO
 	var radius := 10.0
 	var seed := 0
@@ -537,6 +590,8 @@ func update(delta: float) -> void:
 	if _level_wait <= 0.0:
 		_level_wait = LEVEL_EVERY
 		_update_levels()
+	else:
+		_prepare_next()
 	# 0.0.9.4 : ce qu'ils aiment, posé par terre (une fois toutes les 2 s).
 	_food_wait -= delta
 	if _food_wait <= 0.0:
@@ -552,16 +607,13 @@ func update(delta: float) -> void:
 	var count := near.size()
 	for index in range(count):
 		var family: Family = near[(index + _frame) % count]
+		var turn := _frame + family.id
+		var most := family.most_health
+		var always := family.swims or family.perches
 		for animal: Animal in family.members:
-			# Au loin : une image sur 2 ou 4, chacun à son tour, avec le temps passé depuis.
-			if animal.stride > 1:
-				animal.wait += delta
-				if (_frame + animal.rank + family.id) % animal.stride != 0:
-					continue
-				_step(animal, family, animal.wait, night)
-				animal.wait = 0.0
-			else:
-				_step(animal, family, delta, night)
+			var passed := animal.tick(delta, turn, most, always)
+			if passed != NOTHING:
+				_step(animal, family, passed, night)
 	most_thinks = maxi(most_thinks, thinks)
 	most_picks = maxi(most_picks, picks)
 	_keep_out()
@@ -656,9 +708,17 @@ func _update_levels() -> void:
 	var far_start := (near_zones + far_from) * ZONE
 	near.clear()
 	far.clear()
+	# 0.0.9.51 : celles qui naîtront bientôt : d'abord celles qui attendent leur tour, puis celles qui approchent.
+	_ahead.clear()
+	var soon: Array[Family] = []
 	var births_left := BIRTHS_PER_PASS
 	for family: Family in families:
 		var distance := here.distance_to(family.home)
+		if not family.prepared and not family.born and distance <= far_limit + AHEAD_ZONE:
+			soon.append(family)
+		# 0.0.9.51 (optimisation) : loin et déjà « loin », comme presque toutes : rien ne peut changer pour elle à ce passage.
+		if distance > far_limit and family.level == AWAY and family.beaten == 0:
+			continue
 		var level := AWAY
 		# 0.0.9.47 : une famille qui poursuit le joueur loin de chez elle reste simulée de près (et se laisse viser).
 		if (distance <= near_limit or (family.level == NEAR and (distance <= near_limit + LEVEL_MARGIN or _hunting(family)))) and distance >= near_start:
@@ -673,6 +733,8 @@ func _update_levels() -> void:
 		if level == FAR and unborn:
 			if births_left <= 0:
 				level = AWAY
+				if not family.prepared:
+					_ahead.append(family)
 			else:
 				births_left -= 1
 		if level != family.level:
@@ -685,7 +747,44 @@ func _update_levels() -> void:
 		if family.beaten > 0 and family.born and (level != NEAR or distance > RETURN_UNSEEN):
 			_return_one(family)
 	_opening = false
+	_ahead.append_array(soon)
 	_update_company()
+
+# --- 0.0.9.51 (optimisation) : naissances préparées d'avance ---
+# Une famille d'écureuils ou de pics a besoin de tous les arbres de son territoire (9 à 25 zones de 8 m, jamais lues si loin
+# du joueur : jusqu'à 0,9 ms chacune) : à sa naissance, tout se lisait dans la même image (pointes de 4 à 9 ms en marchant).
+# Maintenant : lu un peu à chaque image, avant. Tout vient de la graine seule, et rien n'est tiré du hasard commun (rng) :
+# les mêmes familles naissent au même passage, avec les mêmes membres. Pas prête à temps : elle naît comme avant.
+const AHEAD_ZONE := 24.0
+const AHEAD_USEC := 500
+var _ahead: Array[Family] = []
+
+func _prepare_next() -> void:
+	if _ahead.is_empty():
+		return
+	var until := Time.get_ticks_usec() + AHEAD_USEC
+	while not _ahead.is_empty() and Time.get_ticks_usec() < until:
+		var family: Family = _ahead[0]
+		if family.born or family.prepared or not _prepare_part(family):
+			_ahead.remove_at(0)
+
+# Une zone d'arbres, puis les membres ; faux : plus rien à préparer.
+func _prepare_part(family: Family) -> bool:
+	if bool(family.info.get("nest", false)) or family.perches:
+		var reach := family.radius + 2.0
+		var low := Vector2i(floori((family.home.x - reach) / ZONE), floori((family.home.y - reach) / ZONE))
+		var wide := Vector2i(floori((family.home.x + reach) / ZONE), floori((family.home.y + reach) / ZONE)) - low + Vector2i.ONE
+		if family.zones_read < wide.x * wide.y:
+			var trees := _trees_of_zone(low + Vector2i(family.zones_read / wide.y, family.zones_read % wide.y))
+			family.zones_read += 1
+			for tree: Dictionary in trees:
+				if (tree.at as Vector2).distance_to(family.home) <= reach:
+					terrain.height_at(tree.at.x, tree.at.y)
+			return true
+	if family.saved.is_empty() and not family.source.is_empty():
+		family.ready = Species.members(terrain, family.source)
+	family.prepared = true
+	return false
 
 func _hunting(family: Family) -> bool:
 	return int(family.info.kind) == Species.HOSTILE and family.members.any(func(animal: Animal) -> bool: return animal.angry > 0.0 and animal.dying <= 0.0)
@@ -763,9 +862,10 @@ func _born(family: Family) -> void:
 	var from_seed := decoded == null
 	var read: Array = decoded if decoded != null else []
 	if from_seed:
-		read = Species.members(terrain, family.source) if not family.source.is_empty() else []
+		read = family.ready if not family.ready.is_empty() else (Species.members(terrain, family.source) if not family.source.is_empty() else [])
 		family.left_at = -1.0
 		births += 1
+	family.ready = []
 	family.saved = PackedByteArray()
 	for index in range(read.size()):
 		var entry: Dictionary = read[index]
@@ -916,15 +1016,8 @@ func _update_far(delta: float, night: bool) -> void:
 
 # --- Simulation proche ---
 
+# Ce qu'il a à faire à cette image (ses comptes à rebours sont déjà passés : Animal.tick).
 func _step(animal: Animal, family: Family, delta: float, night: bool) -> void:
-	# 0.0.9.10 (#60) : Brioche est parti en Brioche céleste : il ne bouge pas d'ici le temps de l'éclair.
-	if animal.away > 0.0:
-		animal.away = maxf(animal.away - delta, 0.0)
-		return
-	animal.time_left -= delta
-	animal.think -= delta
-	animal.flash = maxf(animal.flash - delta, 0.0)
-	animal.appear = maxf(animal.appear - delta, 0.0)
 	# 0.0.9.5 : mort douce en cours : il ne fait plus rien ; fini, il est retiré après ce passage.
 	if animal.dying > 0.0:
 		animal.dying -= delta
@@ -933,19 +1026,14 @@ func _step(animal: Animal, family: Family, delta: float, night: bool) -> void:
 			if not _defeated.any(func(gone: Array) -> bool: return gone[0] == animal):
 				_defeated.append([animal, family])
 		return
-	animal.bite_wait = maxf(animal.bite_wait - delta, 0.0)
-	animal.calm_left = maxf(animal.calm_left - delta, 0.0)
-	animal.growl_wait = maxf(animal.growl_wait - delta, 0.0)
-	if animal.angry > 0.0:
-		animal.angry = maxf(animal.angry - delta, 0.0)
 	_heal(animal, family, delta)
 	_forgive(animal, delta)
 	# 0.0.9.6 : un piranha nage (ni sol, ni chemin).
-	if Species.swims(family.info):
+	if family.swims:
 		_fish_step(animal, family, delta)
 		return
 	# 0.0.9.11 (#189) : un pic vit sur les troncs (ni sol, ni chemin).
-	if bool(family.info.get("perches", false)):
+	if family.perches:
 		_pic_step(animal, family, delta, night)
 		return
 	if animal.think <= 0.0 and thinks < _think_limit:
@@ -1872,13 +1960,17 @@ func _swim(animal: Animal, family: Family, delta: float) -> void:
 		else:
 			var step := minf(animal.speed * delta, distance)
 			var next := animal.position + offset / distance * step
-			if not _water_ok(Vector2(next.x, next.z)):
+			# 0.0.9.51 (optimisation) : le fond et la surface lus une seule fois (comme _water_ok, puis _in_water).
+			var ground := _floor(next.x, next.z)
+			var level := _surface(next.x, next.z)
+			if level - ground < Species.FISH_DEPTH:
 				animal.state = Species.REST
 				animal.speed = 0.0
 				animal.time_left = 0.3
 				animal.think = 0.0
 			else:
-				animal.position = _in_water(next)
+				var bottom := ground + FISH_FLOOR
+				animal.position = Vector3(next.x, clampf(next.y, bottom, maxf(level - FISH_TOP, bottom)), next.z)
 				var flat := Vector2(offset.x, offset.z).length()
 				if flat > 0.02:
 					animal.heading = lerp_angle(animal.heading, atan2(offset.x, offset.z), minf(delta * TURN * 0.6, 1.0))
@@ -3161,8 +3253,9 @@ const HEAD_START := 0.24
 const CACHE_KEEP := 6
 const CACHE_NUTS := Vector2i(2, 5)
 const LOGE_SHARE := 3.0
-# Arbres d'une zone (graine seule : ils ne changent jamais) gardés ; ZONE_TREES_KEEP zones au plus.
-const ZONE_TREES_KEEP := 400
+# Arbres d'une zone (graine seule : ils ne changent jamais) gardés ; ZONE_TREES_KEEP zones au plus (0.0.9.51 : 400 avant,
+# moins que les territoires autour du joueur : tout était jeté puis relu).
+const ZONE_TREES_KEEP := 2000
 var _zone_trees: Dictionary = {}
 # Essais (sans monde) : arbres retirés (id → vrai).
 var gone_trees: Dictionary = {}
@@ -3196,7 +3289,7 @@ func _trees_of_zone(zone: Vector2i) -> Array:
 	if _zone_trees.size() >= ZONE_TREES_KEEP:
 		_zone_trees.clear()
 	var list: Array = []
-	for tree: Dictionary in terrain.trees_in_zone(zone):
+	for tree: Dictionary in terrain.trees_seen(zone):
 		var kind := int(tree.espece)
 		var size := int(tree.get("classe", 3))
 		if size < 2:
