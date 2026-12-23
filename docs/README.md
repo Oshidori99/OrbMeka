@@ -18,7 +18,7 @@ D'abord la série en cours, version par version ; puis le guide (« Lancer et ch
   avec l'ancien et le nouveau code : 0 point différent. La première ouverture de chaque monde après la mise à jour refait son plan une
   fois (comme pour un monde neuf).
 - **Corrigé** : dans les tout premiers mondes (0.0.5.15 et avant), l'herbe près des déserts avait un peu bougé en 0.0.9.53. Elle est de
-  nouveau comme avant ; les 34 générations suivantes n'ont jamais été touchées (90 dalles de chacune comparées : 0 différence).
+  nouveau comme avant ; les 35 générations suivantes n'ont jamais été touchées (comparées une par une : 0 différence).
 - **Vrais mondes** : des copies de 22 mondes du joueur, ouvertes par la 0.0.9.48 et par la 0.0.9.54 : même terrain, mêmes arbres,
   rochers, herbe et eau, mêmes zones sauvegardées. Seuls bougent les oiseaux, les grillons et, de quelques centimètres, des branches
   mortes et des cailloux : autant qu'en ouvrant deux fois la même version.

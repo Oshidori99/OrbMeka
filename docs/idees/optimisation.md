@@ -747,7 +747,7 @@ d'ouverture baisse peu (3,6 → 3,4 s ; 1,8 → 1,7 en rouvrant).
 Défaut de la 0.0.9.53 corrigé : dans les tout premiers mondes (0.0.5.15 et avant, sans réglages de génération), le bord des déserts est gardé
 par carré de 50 cm, avec la réponse du premier point demandé ; l'herbe calculée par un fil, après le sol, n'était plus la même (plus
 des trois quarts des dalles). Le fil principal la fait de nouveau, et leur carte ne reprend pas les relevés du lointain. Vérifié sur un monde de
-chacune des 35 générations : les 34 autres n'ont jamais été touchées.
+chaque génération : les 35 suivantes n'ont jamais été touchées.
 
 ### 8.2 Essayé, pas gardé
 
