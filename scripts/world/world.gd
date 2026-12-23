@@ -100,7 +100,7 @@ func _ready() -> void:
 	world_map = WorldMap.new()
 	world_map.setup(terrain, _half_zones() * 8.0)
 	world_map.cut_trees = cut_trees
-	world_map.far_surveys = far_surveys
+	world_map.far_surveys = _map_surveys()
 	world_map.from_array(saved_player.get("carte", []))
 	# 0.0.8.35 (#252) : les points de repère.
 	world_map.waypoints_from_array(saved_player.get("reperes", []))
@@ -132,6 +132,10 @@ func _ready() -> void:
 	# 0.0.7.26 : branches mortes et rejets des colonnes déjà construites (les objets au sol n'existaient pas encore).
 	_refresh_sticks()
 
+# Relevés du terrain au loin que la carte peut reprendre : aucun dans les tout premiers mondes (sans réglages de génération), où
+# le bord des déserts dépend de l'ordre des calculs (terrain_workers.gd _column) : leur carte est calculée comme avant.
+func _map_surveys() -> Dictionary:
+	return {} if generation_options.is_empty() else far_surveys
 
 # 0.0.7.20 : shaders compilés pendant l'ouverture (surtout sur le Web, qui les compile au premier affichage : à-coup en
 # découvrant de l'eau, un rocher ou un arbre d'une autre espèce) : une copie minuscule de chaque sorte de modèle

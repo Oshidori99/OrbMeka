@@ -101,7 +101,12 @@ func _run() -> void:
 			taken += 1
 		else:
 			helped._draw_row(helped._queue[0])
-	check(is_same(map.far_surveys, world.far_surveys) and taken == 12 and helped.seen.get_data() == calm.seen.get_data(), "squares already surveyed for the far terrain are taken from it: the same map (%d of %d)" % [taken, helped.drawn.size()])
+	# La carte les partage, sauf dans les tout premiers mondes (comme celui-ci, sans réglages de génération).
+	var alone: bool = map.far_surveys.is_empty() and not is_same(map.far_surveys, world.far_surveys)
+	world.generation_options = {"version": 34}
+	check(alone and is_same(world._map_surveys(), world.far_surveys), "the map shares the far terrain's surveys, except in the very first worlds")
+	world.generation_options = {}
+	check(taken == 12 and helped.seen.get_data() == calm.seen.get_data(), "squares already surveyed for the far terrain are taken from it: the same map (%d of %d)" % [taken, helped.drawn.size()])
 	# L'eau en bleu (couleur du terrain lointain).
 	check(WorldMap.UNKNOWN.b < 0.2, "water drawn in blue (terrain colors)")
 	# Mini-carte en haut à droite, l'heure dessous.

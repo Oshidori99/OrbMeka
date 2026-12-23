@@ -13,8 +13,8 @@ extends Node3D
 # Chacun prend son modèle Blender, sinon une forme simple (character_model.gd, partagé avec le jeu).
 # Le reste du fichier (sol, gazon, plage, ciel, caméra) ne change pas d'une version à l'autre.
 const NEWS_VERSION := "0.0.9.54"
-const NEWS_TEXT := "Moins de mémoire en rouvrant un monde ; carnet et
-fabrication s'ouvrent sans à-coup la première fois"
+const NEWS_TEXT := "Moins de mémoire en rouvrant un monde ; le carnet
+s'ouvre sans à-coup, même la première fois"
 
 # 0.0.3.25 : les nouveautés en aller-retour sur l'herbe libre, devant la place de sable et pierre (sous le panneau des
 # menus, vers la droite), chacune sur sa rangée.

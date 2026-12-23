@@ -3,7 +3,7 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Animaux » (0.0.9) ===
 
-0.0.9.54 — Mémoire et premières ouvertures : 370 Mo de mémoire en moins quand on rouvre un monde ; le premier carnet, la première fabrication, le premier inventaire et le premier arbre coupé ne figent plus l'image (43 à 180 → 17 à 23 ms) ; écran de chargement moins figé ; même monde, même image
+0.0.9.54 — Mémoire et premières ouvertures : 370 Mo de mémoire en moins quand on rouvre un monde ; le premier carnet s'ouvre sans à-coup (environ 130 → 7 ms de calcul), l'inventaire et la fabrication sont préparés d'avance aussi ; écran de chargement moins figé ; corrigé : l'herbe des tout premiers mondes (0.0.5.15 et avant), un peu déplacée en 0.0.9.53 ; même monde, même image
 
 0.0.9.53 — Herbe, cailloux et lointain calculés en arrière-plan : en marchant, l'herbe et les cailloux de chaque nouvelle zone ne font plus attendre l'image (2,6 → 0,03 ms par zone) ; objets au sol redessinés 10 fois plus vite en forêt (7 → 0,7 ms) ; carte et terrain au loin aussi ; corrigé : de fines bandes mal dessinées sur la carte ; même monde, même image
 

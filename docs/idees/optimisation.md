@@ -642,6 +642,68 @@ mondes, ni les sauvegardes. Ce qui demande un choix n'est pas fait : voir 8.3, a
 **Façon de mesurer.** La Radeon change de vitesse d'elle-même (jusqu'à 1,5 fois d'une heure à l'autre) : l'ancien et le nouveau code
 sont toujours mesurés dans la même partie, à tour de rôle, et leurs images comparées point par point (écart sur 255).
 
+### 8.0 En bref : avant et après
+
+0.0.9.48 (avant) et 0.0.9.54 (après), le 23.12, deux passages de chaque dans l'ordre avant, après, après, avant ; moyennes. Fichiers :
+`docs/mesures/0.0.9.48_*_avant-optimisation*.txt` et `docs/mesures/0.0.9.54_*_apres-optimisation*.txt`.
+
+| PC bon marché (Radeon 610M, Équilibré, 1920 × 1080) | Avant | Après | |
+|---|---|---|---|
+| En marchant, images par seconde | 28,2 | **31,9** | +13 % |
+| … images trop lentes (plus de 33 ms), sur 2 279 | 1 290 | 841 | −35 % |
+| … calcul du processeur par image | 2,9 ms | 2,1 ms | −28 % |
+| Départ, l'heure qui avance, images par seconde | 31,4 | 39,4 | +25 % |
+| Forêt | 20,0 | 23,2 | +16 % |
+| Lac | 22,5 | 29,3 | +30 % |
+| Rivière | 25,7 | 28,5 | +11 % |
+| Accueil | 26,7 | 29,2 | +9 % |
+| Ouvrir un monde neuf | 3,8 s | 3,8 s | −1 % |
+| … tout le paysage construit | 8,7 s | 6,6 s | −25 % |
+| … plus long arrêt de l'écran de chargement | 326 ms | 170 ms | −48 % |
+| Premier carnet, image la plus longue | 164 ms | 46 ms | −72 % |
+
+Forêt, lac et rivière : l'heure qui avance aussi.
+
+| PC rapide (RTX 4070) : pendant les lots 0.0.9.53 et 0.0.9.54, code juste avant et juste après | Avant | Après |
+|---|---|---|
+| Mémoire, un monde rouvert | 1 071 Mo | **703 Mo** |
+| … après avoir joué | 1 132 Mo | 747 Mo |
+| Plus long arrêt de l'écran de chargement, monde neuf puis rouvert | 335 et 314 ms | 151 et 143 ms |
+| Premier carnet, image la plus longue | 135 ms | 19 ms |
+| En marchant, images de plus de 17 ms sur 2 279 (deux passages) | 53 et 66 | 36 et 22 |
+
+| Réglages du Web (même façon de dessiner que dans un navigateur, mesurée sur le PC, RTX 4070, un seul passage) | Avant | Après |
+|---|---|---|
+| En marchant, calcul du processeur par image | 2,24 ms | **1,35 ms** |
+| … images de plus de 17 ms, sur 2 279 | 27 | 11 |
+| Départ, carte graphique, l'heure qui avance | 0,71 ms | 0,60 ms |
+| Forêt, carte graphique, l'heure qui avance | 0,85 ms | 0,69 ms |
+| Lac, carte graphique, l'heure qui avance | 0,85 ms | 0,67 ms |
+| Rivière, carte graphique, l'heure qui avance | 0,83 ms | 0,76 ms |
+| Plus long arrêt de l'écran de chargement | 353 ms | 184 ms |
+
+**Où va le temps de la carte graphique maintenant** (Radeon, ms par image à l'arrêt, un seul passage ; entre parenthèses, la 0.0.9.47
+mesurée le matin, partie 7 : à comparer seulement à peu près) :
+
+| | Départ | Forêt | Lac | Rivière |
+|---|---|---|---|---|
+| **L'image entière** | **25,7** (26,6) | **40,0** (45,5) | **32,4** (39,7) | **32,2** (34,9) |
+| Sol | 11,3 (13,0) | 23,9 (26,4) | 19,0 (24,3) | 12,0 (13,9) |
+| … dont ses détails fins | 3,1 (4,3) | 13,9 (17,0) | 5,6 (9,2) | 6,3 (6,8) |
+| Arbres | 4,1 (4,7) | 2,3 (3,2) | 2,8 (2,9) | 3,4 (4,2) |
+| Ombres | 2,1 (1,6) | 4,0 (5,0) | 3,2 (3,9) | 3,2 (3,7) |
+| Eau | 0,2 (0,2) | 0 (0,9) | 4,9 (4,1) | 0,5 (0,2) |
+
+Le sol reste de loin le plus lourd (37 à 60 % de l'image) : c'est lui que vise la première idée de 8.3.
+
+**Preuves que rien n'a changé** (0.0.9.48 contre 0.0.9.54) :
+
+- Images : 5 vues de 2 millions de points ; 2 à 4 points changent, d'un seul niveau sur 255 (deux images de la même version : 0 à 143).
+- 22 vrais mondes du joueur (des copies), ouverts par les deux versions, chaque chose comparée (forme, place, collision) : même terrain, mêmes
+  arbres, rochers, herbe, eau ; mêmes zones sauvegardées. Seuls bougent les oiseaux, les grillons, l'heure et, de quelques
+  centimètres, des branches mortes et des cailloux (l'ordre de construction varie à chaque ouverture) : autant qu'en ouvrant deux fois la 0.0.9.48.
+- Cette comparaison a trouvé un défaut de la 0.0.9.53, corrigé dans la 0.0.9.54 : voir 8.1.
+
 ### 8.1 Faits
 
 **0.0.9.49 (#400) — Sol.** Calculés seulement là où ils comptent : bord de la plage du départ, cases du gravier, argile et boue,
@@ -677,10 +739,15 @@ corrigé en passant : des rangées de deux carrés mélangées sur la carte.
 
 **0.0.9.54 (#405) — Mémoire et premières ouvertures.** Le plan de la graine relu sur le disque recopiait plusieurs fois les mêmes objets :
 un monde rouvert prenait 370 Mo de trop (1 071 → 703 Mo ; après avoir joué, 1 132 → 747 Mo). Le plan est lu et écrit par un fil : plus
-long arrêt de l'écran de chargement 335 → 151 ms (314 → 143 en rouvrant). Inventaire, fabrication et carnet préparés derrière cet écran,
-squelettes d'arbres, plantes et sons lus d'avance : premier carnet 135 → 19 ms, première fabrication 97 → 23, premier inventaire 43 → 17,
-premier arbre coupé 180 → 21. En échange, + 15 Mo à l'accueil. Couleurs et tangentes des arbres, jamais lues, plus gardées. La durée
+long arrêt de l'écran de chargement 335 → 151 ms (314 → 143 en rouvrant). Inventaire, fabrication et carnet préparés derrière cet écran :
+premier carnet 117 à 139 → 7 ms de calcul (image la plus longue 164 → 46 ms sur la Radeon, 135 → 19 ms sur la carte rapide), première
+fabrication 8 à 12 → 2 ms, premier inventaire 5 à 21 → 3 ms. Squelettes d'arbres, plantes et sons lus d'avance. Le premier arbre coupé n'y
+gagne rien : son arrêt vient des programmes que la carte graphique prépare la toute première fois (8.5). En échange, + 15 Mo à l'accueil. Couleurs et tangentes des arbres, jamais lues, plus gardées. La durée
 d'ouverture baisse peu (3,6 → 3,4 s ; 1,8 → 1,7 en rouvrant).
+Défaut de la 0.0.9.53 corrigé : dans les tout premiers mondes (0.0.5.15 et avant, sans réglages de génération), le bord des déserts est gardé
+par carré de 50 cm, avec la réponse du premier point demandé ; l'herbe calculée par un fil, après le sol, n'était plus la même (plus
+des trois quarts des dalles). Le fil principal la fait de nouveau, et leur carte ne reprend pas les relevés du lointain. Vérifié sur un monde de
+chacune des 35 générations : les 34 autres n'ont jamais été touchées.
 
 ### 8.2 Essayé, pas gardé
 
@@ -703,12 +770,13 @@ Gains sur la Radeon 610M en qualité Équilibré. ★ : conseillé.
 |---|---|---|---|---|
 | ★ | **Grain du sol lu dans une petite image** (1 Mo) au lieu d'être calculé | Même aspect, mais chaque petit grain et chaque caillou plat est dessiné autrement (images plus bas) ; les mondes ne changent pas | Forêt 36,5 → 30,3 ms (−17 %), départ −7 %, lac −5 % (mesuré) | Oui : le plus gros gain qui reste |
 | ★ | **Accueil figé** sur une carte graphique lente, aussi en Équilibré (déjà le cas en Ultra, Performance et sur le Web) | La vitrine de l'accueil ne bouge plus | 33 → 1 ms à l'accueil, rien en partie (mesuré en Performance) | Oui |
+| ★ | **Shaders préparés à l'export** (« Shader Baker » de Godot) | Rien à l'écran ; l'export doit se faire sous Windows, avec une fenêtre (aujourd'hui sur GitHub, sous Linux) | Premier lancement plus court et, sans doute, plus d'arrêt brutal (8.4) | À essayer dans une version à part |
 | ★ | **Terrain au loin avec moins de triangles** (#191, déjà dans la 0.1.6) | Relief un peu plus simple au loin | à mesurer | Oui, en 0.1.6 |
+| | Garder 10 mondes préparés (`cache/graines`) au lieu de 4 | Un peu de disque en plus | Ouverture 2 fois plus rapide pour qui a plus de 4 mondes (1,7 s au lieu de 3,4) | Oui, si tu en ouvres souvent plus de 4 |
 | | Feuilles taillées dans les ombres des arbres seulement | Au plus 0,04 % des points, dans les ombres | Forêt −0,9 ms (2 %), presque rien ailleurs (mesuré) | Possible, sans rien voir ; petit gain |
+| | Tirages au hasard du gravier partagés entre cases voisines | 0,37 % des points, dans le gravier | Forêt −1,5 ms (mesuré) | Inutile si le grain du sol est choisi |
 | | Reflets du ciel seulement sur l'eau | Sol, arbres et rochers un peu moins brillants (2 à 8 niveaux sur 255) | 0,5 à 1,5 ms (estimé) | À voir en images d'abord |
 | | Animaux simulés de près jusqu'à 70 m et leur territoire, au lieu de 96 m | Rien à l'écran, mais les animaux ne sont plus aux mêmes endroits | 0,06 à 0,09 ms de calcul (estimé) | Non : trop peu |
-| ★ | **Shaders préparés à l'export** (« Shader Baker » de Godot) | Rien à l'écran ; l'export doit se faire sous Windows, avec une fenêtre (aujourd'hui sur GitHub, sous Linux) | Premier lancement plus court et, sans doute, plus d'arrêt brutal (8.4) | À essayer dans une version à part |
-| | Garder 10 mondes préparés (`cache/graines`) au lieu de 4 | Un peu de disque en plus | Ouverture plus rapide pour qui a plus de 4 mondes | Oui, si tu en ouvres souvent plus de 4 |
 | | Ombres en un seul niveau, carte des ombres deux fois plus petite, bords durs, reflets de l'eau plus petits | Ombres ou reflets nettement moins beaux | 0,2 à 2,5 ms | Non |
 
 Le grain du sol, forêt puis départ (en haut, aujourd'hui ; en bas, avec l'idée) :
@@ -720,8 +788,26 @@ Le grain du sol, forêt puis départ (en haut, aujourd'hui ; en bas, avec l'idé
 ### 8.4 Vu en passant : arrêts brutaux de Godot
 
 Windows note de temps en temps un arrêt brutal (code `c0000374`) : 3 fois le jeu lui-même (0.0.7.20 et 0.0.7.21, le 17.11, juste après leur
-téléchargement ; aucun depuis), 11 fois Godot pendant des essais. Cinq traces du 23.12 relues : toujours au même endroit, dans la partie
+téléchargement ; aucun depuis), 12 fois Godot pendant des essais. Cinq traces du 23.12 relues : toujours au même endroit, dans la partie
 de Godot qui prépare les shaders (glslang), sur les deux cartes graphiques, quand un shader est préparé pour la toute première fois.
 Ce n'est pas le code du jeu, et relancer suffit. C'est un défaut connu de Godot sous Windows (rapport public godotengine/godot#124928,
 ouvert) : plusieurs fils lisent en même temps les nombres à virgule des shaders, avec une fonction de Windows qui ne le supporte pas.
 Aucun arrêt quand les shaders sont déjà préparés. Parade à essayer : les préparer à l'export (8.3).
+
+### 8.5 Encore possible sans rien changer (pas commencé)
+
+L'utilisateur a choisi (23.12) de finir les lots commencés et de s'arrêter là. Ces pistes ne changent ni l'image, ni le jeu, ni les mondes ;
+gains **estimés**, à mesurer avant de coder.
+
+| Piste | Gain | Effort |
+|---|---|---|
+| **Plan de la graine gardé d'une version à l'autre** : sa clé contient le numéro du jeu ; y mettre l'empreinte du code du terrain (`smooth_terrain.gd _plan_key`) | Après chaque mise à jour, la première ouverture de chaque monde : 3,4 → 1,7 s | faible |
+| **Accueil** : graine de la vitrine préparée par un fil, puis oubliée (`menu_showcase.gd`) | Petit monde visible 2 à 5 s plus tôt ; 60 à 90 Mo de moins en jeu | moyen |
+| **Ce qu'on regarde** : le même objet visé est cherché 2 à 4 fois, 7 fois par seconde (`world.gd _update_looked`, `world_trees.gd aimed_wood`) | En forêt, 2 à 3 → moins de 1 ms à chaque fois ; jamais mesuré | moyen |
+| **Mains et corps du joueur** : réécrits à chaque image même sans bouger (`first_person_hand.gd`, `character_rig.gd`, `player.gd update_speed`) | Jamais mesuré | faible à moyen |
+| **Premier arbre coupé** : la toute première fois sur un PC, la carte graphique prépare les programmes du morceau qui tombe (`world.gd _warm_shaders` ne le fait d'avance que sur le Web) | Un arrêt de 155 à 175 ms (mesuré), une seule fois par PC et par version du pilote ; les shaders préparés à l'export (8.3) y aideraient sans doute aussi | moyen |
+| **Menus** : une page construite par image au démarrage (`app.gd _build_interface`) | 0,3 à 0,5 s avant la première image ; à faire avec la série des menus (0.1.2) | moyen |
+| Petites choses : sons fabriqués refaits à chaque ouverture ; inventaire caché refait à chaque objet pris ; croix de visée cherchée parmi tous les nœuds | 1 à 3 ms, au cas par cas | faible |
+
+**À ajouter à l'outil de mesure** : il ne voit pas la visée (souris jamais prise), le joueur qui marche vraiment (sa physique est coupée) ni la
+version exportée.

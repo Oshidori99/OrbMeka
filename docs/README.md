@@ -8,13 +8,24 @@ D'abord la série en cours, version par version ; puis le guide (« Lancer et ch
 #405. Optimisation « sans compromis » : même monde, même image, mêmes sauvegardes. Mesures sur la carte rapide, avant → après.
 - **Mémoire** : un monde rouvert prenait 370 Mo de trop (le plan de la graine, relu sur le disque, recopiait plusieurs fois les mêmes
   objets) : 1 071 → **703 Mo** ; après avoir joué, 1 132 → **747 Mo**. À l'accueil : + 15 Mo (modèles lus d'avance).
-- **Première ouverture** (image la plus longue) : carnet 135 → **19 ms**, fabrication 97 → **23 ms**, inventaire 43 → **17 ms** ; premier arbre
-  coupé 180 → **21 ms**. Tout est préparé derrière l'écran de chargement ou en arrière-plan ; les premières plantes et les premiers sons
-  aussi.
+- **Première ouverture**, calcul dans l'image en cours : carnet 117 à 139 → **7 ms** (image la plus longue : PC bon marché 164 → 46 ms,
+  PC rapide 135 → 19 ms), fabrication 8 à 12 → **2 ms**, inventaire 5 à 21 → **3 ms**. Tout est préparé derrière l'écran de chargement ou
+  en arrière-plan ; les premières plantes et les premiers sons aussi.
+- **Pas réglé** : la toute première fois sur un PC, la carte graphique prépare elle-même ses programmes : le premier arbre coupé fige encore
+  l'image environ 160 ms, une seule fois (piste notée dans docs/idees/optimisation.md, 8.5).
 - **Écran de chargement** : son plus long arrêt passe de 335 à **151 ms** (314 à 143 en rouvrant) ; il dure à peine moins (3,6 → 3,4 s).
 - **Même monde** : plans de 4 graines et 1 440 surfaces de zones comparés à l'ancien code : 0 différence. 120 modèles d'arbres dessinés
   avec l'ancien et le nouveau code : 0 point différent. La première ouverture de chaque monde après la mise à jour refait son plan une
   fois (comme pour un monde neuf).
+- **Corrigé** : dans les tout premiers mondes (0.0.5.15 et avant), l'herbe près des déserts avait un peu bougé en 0.0.9.53. Elle est de
+  nouveau comme avant ; les 34 générations suivantes n'ont jamais été touchées (90 dalles de chacune comparées : 0 différence).
+- **Vrais mondes** : des copies de 22 mondes du joueur, ouvertes par la 0.0.9.48 et par la 0.0.9.54 : même terrain, mêmes arbres,
+  rochers, herbe et eau, mêmes zones sauvegardées. Seuls bougent les oiseaux, les grillons et, de quelques centimètres, des branches
+  mortes et des cailloux : autant qu'en ouvrant deux fois la même version.
+- **Bilan des versions 0.0.9.49 à 0.0.9.54** sur un PC bon marché (Radeon 610M, Équilibré) : en marchant 28,2 → **31,9** images par
+  seconde, un tiers d'images trop lentes en moins (plus de 33 ms : 1 290 → 841) ; quand l'heure avance, départ
+  31 → **39**, lac 22 → **29**, forêt 20 → **23**, rivière 26 → **29**. Tableau complet et choix qui restent :
+  [optimisation.md](idees/optimisation.md), partie 8.
 - **À tester** : ouvrir un monde, revenir au menu, le rouvrir ; dès l'arrivée, ouvrir le carnet, l'inventaire et la fabrication (aucun
   à-coup, rien de transparent ne reste à l'écran) ; couper un arbre ; pas, hache, eau et feu : mêmes sons ; quitter pendant un chargement.
 
