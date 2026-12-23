@@ -768,7 +768,7 @@ Gains sur la Radeon 610M en qualité Équilibré. ★ : conseillé.
 
 | | Idée | Ce qui change | Gain | Conseil |
 |---|---|---|---|---|
-| ★ | **Grain du sol lu dans une petite image** (1 Mo) au lieu d'être calculé | Même aspect, mais chaque petit grain et chaque caillou plat est dessiné autrement (images plus bas) ; les mondes ne changent pas | Forêt 36,5 → 30,3 ms (−17 %), départ −7 %, lac −5 % (mesuré) | Oui : le plus gros gain qui reste |
+| ★ | **Grain du sol lu dans une petite image** (1 Mo) au lieu d'être calculé | Même aspect, mais chaque petit grain et chaque caillou plat est dessiné autrement (images plus bas) ; les mondes ne changent pas | Forêt 36,5 → 30,3 ms (−17 %), départ −7 %, lac −5 % (mesuré) | Oui : le plus gros gain qui reste. **Choisi le 23.12 : en dernier dans la 0.1.1 (#406), effort moyen** |
 | ★ | **Accueil figé** sur une carte graphique lente, aussi en Équilibré (déjà le cas en Ultra, Performance et sur le Web) | La vitrine de l'accueil ne bouge plus | 33 → 1 ms à l'accueil, rien en partie (mesuré en Performance) | Oui |
 | ★ | **Shaders préparés à l'export** (« Shader Baker » de Godot) | Rien à l'écran ; l'export doit se faire sous Windows, avec une fenêtre (aujourd'hui sur GitHub, sous Linux) | Premier lancement plus court et, sans doute, plus d'arrêt brutal (8.4) | À essayer dans une version à part |
 | ★ | **Terrain au loin avec moins de triangles** (#191, déjà dans la 0.1.6) | Relief un peu plus simple au loin | à mesurer | Oui, en 0.1.6 |
