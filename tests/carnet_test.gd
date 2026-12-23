@@ -119,6 +119,19 @@ func _data() -> void:
 	check(Controls.ACTIONS.notebook.default.key == KEY_O and Controls.ACTIONS.notebook.default.second.key == KEY_C, "O + C opens it (modifiable)")
 	check(Carnet.node("inventaire").touches == "I" and Controls.ACTIONS.inventory.default.key == KEY_I and not Controls.ACTIONS.inventory.default.has("second"), "Inventaire: « I », the true key")
 	check(Carnet.node("fabrication").touches == "F" and Controls.ACTIONS.crafting.default.key == KEY_F and not Controls.ACTIONS.crafting.default.has("second"), "Fabrication: « F », the true key")
+	# 0.1.1.1 : toutes les commandes du carnet, avec leurs vraies touches (aucune ancienne ne peut rester).
+	var stale := []
+	for pair in [["deplacer", "crouch"], ["deplacer", "change_view"], ["deplacer", "map"], ["deplacer", "waypoint"], ["deplacer", "worlds_menu"], ["deplacer", "world_info_page"], ["deplacer", "go_home"], ["depart", "notebook"],
+			["inventaire", "inventory"], ["inventaire", "show_details"], ["inventaire", "choose_destination"], ["inventaire", "choose_bar_container"], ["inventaire", "delete_item"], ["actions", "brush_next"],
+			["fabrication", "crafting"], ["detecteur", "detector"], ["jeter", "throw"], ["fiche_animal", "animal_card"], ["detecteur_animaux", "compass_next"], ["sac_sol", "open_bag"], ["cailloux", "pick_up"], ["recuperer", "gather"]]:
+		var keys: Dictionary = Controls.ACTIONS[pair[1]].default
+		var shown := OS.get_keycode_string(keys.key)
+		if keys.has("second"):
+			shown += " + " + OS.get_keycode_string(keys.second.key)
+		var words := RegEx.create_from_string("(^|[^\\w+] ?)%s($|[^\\w])" % shown.replace("+", "\\+"))
+		if words.search("%s\n%s" % [Carnet.node(pair[0]).touches, Carnet.node(pair[0]).details]) == null:
+			stale.append([pair[0], shown])
+	check(stale.is_empty(), "every key written in the notebook is the true one (%s)" % str(stale))
 
 # --- Places. ---
 func _places() -> void:
