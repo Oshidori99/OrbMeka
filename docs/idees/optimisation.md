@@ -755,6 +755,11 @@ shader à tour de rôle, deux passages sur la Radeon (`docs/mesures/0.0.9.55_*_g
 −14 %), départ −12 et −2 %, toutes les matières −8 et −7 % ; un seul passage : lac −8 %, montagne −7 %, rivière −4 %. Les points isolés
 (grains sombres du sable, miettes) sont lus de biais dans l'image : sinon ils revenaient tous les 34 cm. Ajouté entre les deux passages.
 
+**0.0.9.56 (#407) — Accueil figé en Équilibré sur une carte graphique lente** (choisi par l'utilisateur le 23.12 : la vitrine n'y bouge
+plus). Vitrine finie, `app.gd _measure_home` prend le temps de la carte graphique sur 30 images ; médiane au-delà de 20 ms : figé, sans retour
+jusqu'à la fermeture du jeu. Radeon, avant, après, après, avant : 32,7 et 32,6 → 1,0 et 1,0 ms par image ; figé 2,3 s après la fin de la
+vitrine. Carte rapide (1,9 ms) : toujours vivant. L'image figée, dessinée en 1280 × 720 puis agrandie, a maintenant la taille de la fenêtre.
+
 ### 8.2 Essayé, pas gardé
 
 Mesuré et retiré : pas de gain, ou une image qui change.
@@ -774,7 +779,6 @@ Gains sur la Radeon 610M en qualité Équilibré. ★ : conseillé.
 
 | | Idée | Ce qui change | Gain | Conseil |
 |---|---|---|---|---|
-| ★ | **Accueil figé** sur une carte graphique lente, aussi en Équilibré (déjà le cas en Ultra, Performance et sur le Web) | La vitrine de l'accueil ne bouge plus | 33 → 1 ms à l'accueil, rien en partie (mesuré en Performance) | Oui |
 | ★ | **Shaders préparés à l'export** (« Shader Baker » de Godot) | Rien à l'écran ; l'export doit se faire sous Windows, avec une fenêtre (aujourd'hui sur GitHub, sous Linux) | Premier lancement plus court et, sans doute, plus d'arrêt brutal (8.4) | À essayer dans une version à part |
 | ★ | **Terrain au loin avec moins de triangles** (#191, déjà dans la 0.1.6) | Relief un peu plus simple au loin | à mesurer | Oui, en 0.1.6 |
 | | Garder 10 mondes préparés (`cache/graines`) au lieu de 4 | Un peu de disque en plus | Ouverture 2 fois plus rapide pour qui a plus de 4 mondes (1,7 s au lieu de 3,4) | Oui, si tu en ouvres souvent plus de 4 |

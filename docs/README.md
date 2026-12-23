@@ -1,8 +1,21 @@
-# OrbMeka™ — prototype 0.0.9.55
+# OrbMeka™ — prototype 0.0.9.56
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
 
 D'abord la série en cours, version par version ; puis le guide (« Lancer et choisir un monde »). Séries d'avant : [0.0.8](anciennes-versions/0.0.8.md) · [0.0.7](anciennes-versions/0.0.7.md) · [0.0.6](anciennes-versions/0.0.6.md) · [0.0.5](anciennes-versions/0.0.5.md) · [0.0.4](anciennes-versions/0.0.4.md) · [0.0.3](anciennes-versions/0.0.3.md) · [0.0.2](anciennes-versions/0.0.2.md). En deux lignes par version : [HISTORIQUE.txt](HISTORIQUE.txt).
+
+## 0.0.9.56 — Accueil au repos sur un petit PC
+#407 (accueil figé en Équilibré, seulement sur une carte graphique lente). Choix de l'utilisateur (23.12).
+- **En Équilibré**, une fois le petit monde de l'accueil construit, le jeu mesure le temps de la carte graphique sur 30 images. Au-delà de
+  20 ms (moins de 50 images par seconde), l'accueil devient une image fixe, environ 2 s plus tard, et le reste jusqu'à la fermeture du jeu.
+  Déjà le cas en Ultra rapide, en Performance et sur le Web (0.0.9.20) ; Beauté, Magnifique et Personnalisé : toujours vivant.
+- **Gain** (Radeon 610M, ancien et nouveau code en alternance, deux passages de chaque) : carte graphique 32,7 et 32,6 → **1,0 ms** par image.
+  Rien ne change en jeu. Carte rapide (1,9 ms) : l'accueil reste vivant.
+- **Corrigé** : cette image fixe était dessinée en 1280 × 720 puis agrandie (un peu floue, aussi en Performance) ; elle a maintenant la taille
+  de la fenêtre.
+- **Tests** réussis : optimisation, menu_style, loading_screen, display_settings et les deux tests juridiques.
+- **À tester** : petit PC, qualité Équilibré : les personnages de l'accueil s'arrêtent après quelques secondes, sans clignoter ; changer la
+  taille de la fenêtre, entrer dans un monde et revenir. PC rapide : ils bougent toujours.
 
 ## 0.0.9.55 — Sol encore plus rapide sur un petit PC
 #406 (sol plus rapide : le grain lu dans une petite image). Choix de l'utilisateur (23.12) : l'aspect du sol change un peu.

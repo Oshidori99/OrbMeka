@@ -3,6 +3,8 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Animaux » (0.0.9) ===
 
+0.0.9.56 — Accueil au repos sur un petit PC : en qualité Équilibré, si la carte graphique est lente, le petit monde derrière les menus devient une image fixe une fois construit (33 → 1 ms par image) ; sur les autres PC, il bouge toujours ; cette image fixe est aussi plus nette qu'avant
+
 0.0.9.55 — Sol encore plus rapide sur un petit PC : ses petits grains et les cailloux plats du gravier sont lus dans une petite image au lieu d'être calculés (forêt : 10 à 14 % de temps en moins par image) ; même style et mêmes couleurs, mais chaque grain est dessiné un peu autrement ; les mondes ne changent pas
 
 0.0.9.54 — Mémoire et premières ouvertures : 370 Mo de mémoire en moins quand on rouvre un monde ; le premier carnet s'ouvre sans à-coup (environ 130 → 7 ms de calcul), l'inventaire et la fabrication sont préparés d'avance aussi ; écran de chargement moins figé ; corrigé : l'herbe des tout premiers mondes (0.0.5.15 et avant), un peu déplacée en 0.0.9.53 ; même monde, même image
