@@ -16,6 +16,9 @@ Suivi du travail : GitHub Project https://github.com/users/Oshidori99/projects/1
   Effort faible), et sous chaque titre ses tâches et ses versions ; les points à éclaircir à la fin. Jamais une simple
   liste de versions avec l'effort en note : l'utilisateur règle l'effort de Claude avant chaque lot et enchaîne les tâches
   du même effort.
+- **Plans pensés pour les agents en parallèle** (choix de l'utilisateur, 24.12) : dans chaque version, choisir des tâches qui touchent des
+  **fichiers différents**, et écrire à côté de chacune ses fichiers et son agent. Deux tâches sur le même fichier : le même agent, l'une après
+  l'autre, ou deux versions différentes. Un gros fichier que tout le monde touche (ex. scripts/menus/app.gd) : le découper d'abord, si ça en vaut la peine.
 - Toujours dire ce qu'est une issue à côté de son numéro (ex. « #291 vie : ortie et recul »), jamais le numéro seul.
 - **Modèle et effort** (12.12, revu le 13.12) : l'utilisateur ne peut pas changer de modèle en cours de route (ça arrête tout) :
   **un seul modèle par chat** ; changer de modèle = **nouveau chat**. Claude **conseille** le modèle et l'effort de chaque
