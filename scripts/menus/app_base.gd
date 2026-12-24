@@ -66,22 +66,30 @@ const COMPACT_MIN_WIDTH := 400.0
 const SCROLL_MIN_HEIGHT := 140.0
 # Lu à chaque ouverture de l'écran Historique ; inclus dans les exports par addons/history_export.
 const HISTORY_PATH := "res://docs/HISTORIQUE.txt"
+# 0.1.2.3 (#428) : lu à l'ouverture d'Aide et info → Organisation des versions ; dans les exports de la même façon.
+const VERSIONS_PATH := "res://docs/ORGANISATION-DES-VERSIONS.md"
 # Textes à trois niveaux de détail (Paramètres généraux → Synthèse des textes) :
 # [−, Par défaut, +] ; « + » garde les textes complets d'avant 0.0.3.3, « − » l'essentiel.
 const DETAIL_LEVELS := ["minus", "default", "plus"]
-# Menu latéral de Paramètres : sections dans l'ordre des boutons ; la première s'ouvre par défaut.
-# 0.0.7 : Monde (réglages du monde en cours, dont le mode de jeu) tout en haut, seulement en partie.
-const SETTINGS_SECTIONS := {"world": "Monde", "general": "Paramètres généraux", "video": "Vidéo", "controls": "Contrôles", "character": "Personnage", "attributes": "Attributs", "help": "Aide et info"}
 # 0.1.1.2 (#285) : « Aide et info » (avant : Licences) : une case en image par sujet, qui ouvre sa page. Un sujet de plus :
 # une ligne ici (nom, image de assets/ui/menus), et son contenu dans settings/settings_help.gd (_build_help_topic).
 const HELP_TOPICS := {
 	# 0.1.1.3 (#423) : l'ancienne page « Informations » de l'accueil.
 	"game_info": {"name": "Informations du jeu", "image": "infos_jeu"},
+	# 0.1.2.3 (#428) : remplis seulement à l'ouverture (settings/settings_help.gd).
+	"versions": {"name": "Organisation des versions", "image": "reglage_menus"},
+	"links": {"name": "Versions et projet", "image": "reglage_mondes"},
 	# 0.1.1.3 (#286, #287, #288) : le clavier (app_keyboard.gd). « keyboard_play » ouvre sa propre page.
 	"keyboard_play": {"name": "Tester le clavier et monde de test", "image": "clavier_jouer"},
 	"keyboard": {"name": "Problème clavier", "image": "clavier"},
 	"keyboard_check": {"name": "Détecter les problèmes", "image": "clavier_verifie"},
 	"licences": {"name": "Licences", "image": "licences"},
+}
+# 0.1.2.3 (#428) : les pages Internet du jeu (Aide et info → Versions et projet), un bouton chacune. Adresses écrites seulement ici.
+const PROJECT_LINKS := {
+	"github": {"name": "GitHub", "image": "reglage_generaux", "text": "La page du jeu, son code et les versions à télécharger.", "address": "https://github.com/Oshidori99/OrbMeka"},
+	"play": {"name": "Jouer", "image": "reglage_monde", "text": "Jouer dans le navigateur, sur itch.io.", "address": "https://oshidori.itch.io/orbmeka"},
+	"project": {"name": "Projet", "image": "reglage_carte", "text": "Ce qui est fait, en cours et prévu. Les idées peuvent changer.", "address": "https://github.com/users/Oshidori99/projects/10"},
 }
 # 0.0.4.16 : plus d'espace entre catégories, moins entre les lignes (séparées par un trait fin).
 const CATEGORY_GAP := 30.0
@@ -247,6 +255,7 @@ var help_buttons: Dictionary = {}
 var help_pages: Dictionary = {}
 var help_topic := ""
 var licences_text: RichTextLabel
+var link_buttons: Dictionary = {}
 # Launcher (0.0.4) : bouton de l'accueil, page des versions, travail en fond (gh), version ouverte.
 var launcher_button: Button
 var quit_button: Button

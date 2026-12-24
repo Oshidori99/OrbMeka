@@ -58,6 +58,7 @@ func _run() -> void:
 	await process_frame
 	app.show_page("settings")
 	check(app.is_folded("information:news") and not app.is_folded("information:generation"), "kept after restarting the game")
+	app.show_settings_section("sound")
 	check(app.setting_fields.music_volume.is_visible_in_tree(), "a category folded before 0.1.2.1 is shown")
 	app.show_settings_section("controls")
 	app.show_settings_page("Blocs")

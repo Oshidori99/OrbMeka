@@ -96,6 +96,16 @@ func _ready() -> void:
 	var saved_normal_day: Variant = saved_player.get("jour_normal", day_count)
 	normal_day = maxi(int(saved_normal_day), 0) if saved_normal_day is float or saved_normal_day is int else day_count
 	_was_frozen = bool(saved_player.get("jour_fige", false))
+	# 0.1.2.3 (#199) : l'écart avec le temps d'origine (heure ou jour réglés ; ancien monde : aucun), jamais avant le jour 1.
+	var saved_shift: Variant = saved_player.get("temps_decale", 0)
+	time_shift = int(saved_shift) if (saved_shift is float or saved_shift is int) and is_finite(float(saved_shift)) else 0
+	if _was_frozen:
+		time_shift = maxi(time_shift, -floori(normal_day * DayNight.DAY + normal_time))
+	else:
+		time_shift = mini(time_shift, floori(day_count * DayNight.DAY + day_time))
+	if time_shift != 0 and not _was_frozen:
+		normal_time = origin_time()
+		normal_day = origin_day()
 	apply_day_light()
 	apply_day_sky()
 	# 0.0.8.28 (#154) : la carte (world_map.gd) ; les carrés déjà explorés, relus (redessinés peu à peu).
@@ -409,7 +419,7 @@ func _step_destination(delta: float) -> void:
 		inventory.destination_missed = false
 		if not inventory.destination().is_empty():
 			_notify("Case choisie pour les objets récupérés (%s) : %s. Rangé ailleurs." % [inventory.destination_name(), inventory.destination_refusal_text()])
-const NOTEBOOK_REMINDER := "O + C : carnet de route"
+const NOTEBOOK_REMINDER := "C : carnet de route"
 
 
 # --- 0.0.7.8 : anneau de chargement, abattre et couper les arbres (demande de l'utilisateur) ---
@@ -711,6 +721,8 @@ func player_data() -> Dictionary:
 		"premier_jour_long": long_first_day,
 		# 0.0.8.85 : jour figé : l'heure et le jour normaux (repris quand le temps repart).
 		"heure_normale": snappedf(normal_time, 0.1), "jour_normal": normal_day, "jour_fige": day_cycle == "day",
+		# 0.1.2.3 (#199) : heure ou jour réglés : minutes d'écart avec le temps d'origine.
+		"temps_decale": time_shift,
 		# 0.0.8.28 (#154) : les carrés de la carte explorés.
 		"carte": world_map.to_array() if world_map != null else [],
 		# 0.0.8.35 (#252) : les points de repère.
@@ -1462,7 +1474,7 @@ func _create_hud() -> void:
 	exploration.add_theme_constant_override("shadow_outline_size",3)
 	exploration.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	# 0.0.8.35 (demande de l'utilisateur) : l'aide (clic gauche, clic droit, B + T…) n'est plus affichée : elle est dans le
-	# carnet de route (O + C). Gardée cachée (le texte suit encore le choix du menu d'actions).
+	# carnet de route (C). Gardée cachée (le texte suit encore le choix du menu d'actions).
 	exploration.visible = false
 	left.add_child(exploration)
 	fps_label = Label.new()
@@ -1650,7 +1662,7 @@ func _create_hud() -> void:
 	looked_icon.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	looked_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	looked_box.add_child(looked_icon)
-	# 0.0.8.35 (demande de l'utilisateur) : dans un nouveau monde, « O + C : carnet de route » en bas, bien visible,
+	# 0.0.8.35 (demande de l'utilisateur) : dans un nouveau monde, « C : carnet de route » en bas, bien visible,
 	# jusqu'à la première ouverture du carnet dans ce monde (notebook_opened, joueur.json « carnet_ouvert »).
 	notebook_reminder = Label.new()
 	notebook_reminder.name = "RappelCarnet"

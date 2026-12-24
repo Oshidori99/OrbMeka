@@ -308,7 +308,7 @@ func _pages() -> void:
 	root.add_child(app)
 	current_scene = app
 	await process_frame
-	check(app.HELP_TOPICS.keys() == ["game_info", "keyboard_play", "keyboard", "keyboard_check", "licences"] and app.HELP_TOPICS.values().all(func(topic: Dictionary) -> bool: return ResourceLoader.exists("res://assets/ui/menus/%s.png" % topic.image)), "Aide et info: five cards with their image")
+	check(app.HELP_TOPICS.keys() == ["game_info", "versions", "links", "keyboard_play", "keyboard", "keyboard_check", "licences"] and app.HELP_TOPICS.values().all(func(topic: Dictionary) -> bool: return ResourceLoader.exists("res://assets/ui/menus/%s.png" % topic.image)), "Aide et info: seven cards with their image")
 	# Problème clavier.
 	app.show_page("settings")
 	app.show_settings_section("help")

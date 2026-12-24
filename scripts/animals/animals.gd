@@ -2221,7 +2221,7 @@ func _remove_defeated(animal: Animal, family: Family) -> void:
 	remove_animal(animal, family)
 	if not family.placed and bool(family.info.get("returns", true)):
 		family.beaten += 1
-		family.return_day = int(world.get("day_count")) if world != null else day_number
+		family.return_day = origin_day()
 
 # 0.0.9.58 : avant d'enregistrer : ceux qui s'éteignent encore partent tout de suite (avant : quitter à ce moment-là les
 # ressuscitait, et leur viande était perdue).
@@ -2237,7 +2237,7 @@ func finish_defeated() -> void:
 
 # Un battu revient : un adulte, sur son territoire, au plus un par jour de jeu.
 func _return_one(family: Family) -> void:
-	var day: int = int(world.get("day_count")) if world != null else day_number
+	var day := origin_day()
 	if day <= family.return_day:
 		return
 	if family.return_day < 0:
@@ -2455,8 +2455,8 @@ static func likes(family: Family, item: String) -> bool:
 
 # Humeur (-1 à 1) : elle change au fil du jour, et d'un jour à l'autre, différente pour chacun (tirée de sa graine).
 func mood_of(animal: Animal, family: Family) -> float:
-	var minutes: float = float(world.get("day_time")) if world != null else day_time
-	var day: int = int(world.get("day_count")) if world != null else day_number
+	var minutes := origin_time()
+	var day := origin_day()
 	var personal := float(posmod(hash([family.seed, animal.rank, "humeur"]), 1000)) / 1000.0
 	var daily := float(posmod(hash([family.seed, animal.rank, day]), 1000)) / 1000.0 * 2.0 - 1.0
 	return clampf(0.6 * sin(TAU * (minutes / DayNight.DAY + personal)) + 0.4 * daily, -1.0, 1.0)
@@ -2683,7 +2683,7 @@ func _forgive(animal: Animal, seconds: float) -> void:
 # Humeur du jour de Brioche (tirée de sa graine et du jour) : 1 un jour généreux (un sur trois : il accepte même sans
 # rien), -1 un jour grognon (un sur quatre), 0 sinon.
 func day_mood(family: Family) -> float:
-	var day: int = int(world.get("day_count")) if world != null else day_number
+	var day := origin_day()
 	var roll := posmod(hash([family.seed, day, "jour de Brioche"]), 12)
 	if roll < 4:
 		return 1.0
@@ -3348,8 +3348,8 @@ func _note_trust(species: String, trust: float) -> void:
 
 func meeting_entry(species: String) -> Dictionary:
 	if not meetings.has(species):
-		var day: int = int(world.get("day_count")) if world != null else day_number
-		var minutes: float = float(world.get("day_time")) if world != null else day_time
+		var day := origin_day()
+		var minutes := origin_time()
 		meetings[species] = {"premier_jour": day, "premiere_heure": snappedf(minutes, 1.0)}
 		for key: String in MEETING_COUNTS:
 			meetings[species][key] = 0
@@ -3515,7 +3515,19 @@ var _zone_trees: Dictionary = {}
 # Essais (sans monde) : arbres retirés (id → vrai).
 var gone_trees: Dictionary = {}
 
-# Minutes de jeu (jour × 1 440 + heure) : celles du monde, sinon celles des essais.
+# 0.1.2.3 (#199) : le jour et l'heure d'origine du monde (world_base.gd), que régler le temps ne change pas : retours,
+# souvenirs et humeurs. Dormir (is_night, _sleeps) suit l'heure affichée, celle du ciel. Sans monde : ceux des essais.
+func origin_day() -> int:
+	if world == null:
+		return day_number
+	return int(world.call("origin_day")) if world.has_method("origin_day") else int(world.get("day_count"))
+
+func origin_time() -> float:
+	if world == null:
+		return day_time
+	return float(world.call("origin_time")) if world.has_method("origin_time") else float(world.get("day_time"))
+
+# Minutes de jeu (jour × 1 440 + heure) : celles du monde (temps d'origine), sinon celles des essais.
 func minutes_now() -> float:
 	if world != null and world.has_method("game_minutes"):
 		return float(world.game_minutes())

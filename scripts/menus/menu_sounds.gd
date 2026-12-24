@@ -1,7 +1,7 @@
 extends Node
 # Sons des menus (0.0.4.11, #96) : « hover » : petit toc léger au survol d'un bouton ; « click » : coup sec sur du bois ;
 # « back » : le même, plus grave (Retour, Annuler, Fermer). 0.1.2.2 (#293) : de vrais enregistrements CC0
-# (assets/sounds/effets/menus/, CREDITS.txt), avant : des bips fabriqués. Volume : Paramètres généraux → Son → Menus (0 = muet).
+# (assets/sounds/effets/menus/, CREDITS.txt), avant : des bips fabriqués. Volume : Paramètres → Son → Volumes (0 = muet).
 const GameSounds = preload("res://scripts/sounds/game_sounds.gd")
 const SOUNDS := {"hover": "menu_survol", "click": "menu_clic", "back": "menu_retour"}
 # Exemples de Paramètres → Son (0.1.2.2, #290) : un peu moins fort que tout près de soi.

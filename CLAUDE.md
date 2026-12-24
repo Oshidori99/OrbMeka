@@ -178,6 +178,9 @@ Web : ne pas mesurer dans le navigateur intégré de Claude (environ 1 FPS) ni y
 - **Notes de version** (#419) : première ligne « X.Y.Z — titre court » ; puis un point par nouveauté, **toutes**, en phrases précises :
   mot-clé, ce qui change, avant et maintenant, la touche ou l'objet. Rien de générique : l'utilisateur doit comprendre sans demander. Modèle : la 0.1.1.1, en commentaire de #419 ; avant de publier, relire tout le diff
   et les issues : chaque changement visible a son point.
+- **Organisation des versions** (#428) : à chaque changement d'organisation (numéros, séries, rythme des Releases, tests, pages Web), compléter
+  docs/ORGANISATION-DES-VERSIONS.md dans la même version, avec une partie « À partir de la X.Y.Z : … ». Ce texte est public et affiché dans le jeu
+  (Aide et info) : seulement des faits vérifiés, rien de privé ; Markdown simple (#, ##, -, **gras**).
 - Les versions sans Release n'apparaissent pas dans le launcher : le dire dans « À tester » (elles se testent dans Godot, F5).
 
 Toujours fermer les issues terminées (avec la version qui les a faites) et les passer en Done dans le Project.
@@ -213,7 +216,8 @@ L'utilisateur peut lancer Claude Code dans le cloud depuis son téléphone, sur 
 - **Rangé dans les séries** (relecture de toutes les issues avec l'utilisateur, 23.12 ; il ne veut **ni fermer ni fusionner** #42, #139, #157,
   #94, #165, #176) :
   - 0.1.1 : #415 (option : le jeu continue pendant la pause) ; #369 : le pinceau passe à Alt + B, B seul est gardé pour #385 (tête à l'envers).
-  - 0.1.2 : #424 (paramètres refaits, sous-menus dans la colonne de gauche) **en premier**, avant #290 (son), #275 (commandes) et #274 (durées) ;
+  - 0.1.2 : #424 (paramètres refaits, sous-menus dans la colonne de gauche) **en premier**, puis #290 (son), #199 (panneau de commandes) **avant**
+    #274 (durées, dans « Réglages du joueur ») et #275 (les touches en images) ;
     #425 (frise de l'accueil : 10 séries).
   - 0.1.3 : #373 et #408 (barre de chargement) ; #129 et #156 (distances) avec un texte dans Paramètres.
   - 0.1.4 : #410 (effets préparés à l'export : **seulement quand l'utilisateur n'est pas devant son PC**, l'éditeur s'ouvre en grand).

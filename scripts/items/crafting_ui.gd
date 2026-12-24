@@ -20,6 +20,7 @@ const CraftingIcons = preload("res://scripts/items/crafting_icons.gd")
 const ItemIcons = preload("res://scripts/items/item_icons.gd")
 const ObjectDetector = preload("res://scripts/items/object_detector.gd")
 const MenuImages = preload("res://scripts/menus/menu_images.gd")
+const UiTheme = preload("res://scripts/menus/ui_theme.gd")
 const SLOT := 46.0
 const PANEL_WIDTH := 380.0
 const PANEL_MARGIN := 14.0
@@ -125,6 +126,8 @@ func setup(world_node: Node, inventory_ref: Inventory, skin: String, stone_look:
 	layer = 4
 	root = Control.new()
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	# 0.1.2.3 (#375) : tous les boutons de l'écran : bien visibles, celui qu'on a choisi d'un coup d'œil.
+	root.theme = UiTheme.game_theme()
 	add_child(root)
 	background = TextureRect.new()
 	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

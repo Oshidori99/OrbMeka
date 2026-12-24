@@ -153,7 +153,7 @@ func _run() -> void:
 	await frames(2)
 	# --- 0.0.8.35 : l'écran de jeu : plus d'aide à gauche ; ce qu'on vise avec son image ; rappel du carnet. ---
 	check(not world.find_child("ExplorationNotice", true, false).visible, "no help on the left (it is in the notebook)")
-	check(world.notebook_reminder.visible and world.notebook_reminder.text == "O + C : carnet de route", "a new world: « O + C : carnet de route » at the bottom")
+	check(world.notebook_reminder.visible and world.notebook_reminder.text == "C : carnet de route", "a new world: « C : carnet de route » at the bottom")
 	world.open_notebook()
 	world.close_notebook()
 	check(not world.notebook_reminder.visible and world.player_data().carnet_ouvert, "once the notebook was opened: gone for good in this world")

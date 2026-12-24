@@ -1,6 +1,9 @@
 extends SceneTree
 # 0.0.2.12-0.0.2.13 : thème commun, fond 3D « vitrine » de l'accueil, pause semi-transparente,
 # point de vue posé sur une tour, boutons-icônes, menus larges.
+const UiTheme = preload("res://scripts/menus/ui_theme.gd")
+const CarnetUI = preload("res://scripts/items/carnet_ui.gd")
+const Carnet = preload("res://scripts/items/carnet.gd")
 const MenuShowcase = preload("res://scripts/menus/menu_showcase.gd")
 const CharacterPreview = preload("res://scripts/player/character_preview.gd")
 var checks := 0
@@ -20,8 +23,63 @@ func check(ok: bool, label: String) -> void:
 func _inside(rect: Rect2, view: Rect2) -> bool:
 	return view.grow(1).encloses(rect)
 
+# 0.1.2.3 (#375) : contrastes calculés des boutons (les plus petits de tous les cas donnés) ; « backs » : ce qu'il y a derrière.
+func _check_buttons(name: String, box: Callable, ink: Callable, backs: Array) -> void:
+	var normal: StyleBoxFlat = box.call("normal")
+	var hover: StyleBoxFlat = box.call("hover")
+	var chosen: StyleBoxFlat = box.call("pressed")
+	var chosen_hover: StyleBoxFlat = box.call("hover_pressed")
+	var disabled: StyleBoxFlat = box.call("disabled")
+	var edge := 99.0
+	var grey := 99.0
+	for back: Color in backs:
+		edge = minf(edge, UiTheme.contrast(normal.border_color, back))
+		grey = minf(grey, UiTheme.contrast(ink.call("font_disabled_color"), back.blend(disabled.bg_color)))
+	check(edge >= 3.0, "%s: the edge of a button shows on its panel (%.2f)" % [name, edge])
+	var picked := minf(UiTheme.contrast(chosen.border_color, normal.bg_color), UiTheme.contrast(chosen_hover.border_color, normal.bg_color))
+	check(picked >= 3.0 and chosen.border_width_top >= 3 and chosen_hover.border_width_top >= 3 and normal.border_width_top == 1 and hover.border_width_top == 1, "%s: chosen button, thick edge, %.2f against a normal one" % [name, picked])
+	# Ocre ou sable contre violet : le rouge dépasse le bleu, et l'inverse pour les autres.
+	check([chosen, chosen_hover].all(func(each): return each.bg_color.r > each.bg_color.b + 0.2) and [normal, hover].all(func(each): return each.bg_color.b > each.bg_color.r + 0.1) and hover.bg_color != normal.bg_color, "%s: chosen, another colour, even under the mouse" % name)
+	var text := 99.0
+	for pair in [["font_color", normal], ["font_hover_color", hover], ["font_focus_color", normal], ["font_pressed_color", chosen], ["font_hover_pressed_color", chosen_hover]]:
+		text = minf(text, UiTheme.contrast(ink.call(pair[0]), pair[1].bg_color))
+	check(text >= 4.5 and grey >= 4.5, "%s: texts readable (%.2f, greyed %.2f)" % [name, text, grey])
+	var margin: Vector2 = normal.get_minimum_size()
+	check([hover, chosen, chosen_hover, disabled].all(func(each): return each.get_minimum_size() == margin), "%s: nothing moves when chosen" % name)
+
+func _check_all_buttons() -> void:
+	for mode: String in UiTheme.MODES:
+		var theme := UiTheme.build(1.0, mode)
+		var colors := UiTheme.palette(mode)
+		# Le panneau devant un fond moyen, puis ses deux encadrés, l'un dans l'autre.
+		var panel := Color(0.4, 0.4, 0.4).blend(colors.panel)
+		var inset := panel.blend(colors.inset)
+		for type in ["Button", "OrbTab"]:
+			_check_buttons("%s, %s" % [mode, type], func(state): return theme.get_stylebox(state, type), func(color): return theme.get_color(color, type if theme.has_color(color, type) else "Button"), [inset, inset.blend(colors.inset)])
+		check(theme.get_stylebox("selected", "ItemList").border_width_top >= 3 and UiTheme.contrast(theme.get_color("font_selected_color", "ItemList"), theme.get_stylebox("selected", "ItemList").bg_color) >= 4.5, mode + ": the chosen world shows like a chosen button")
+	var game := UiTheme.game_theme()
+	_check_buttons("in the game", func(state): return game.get_stylebox(state, "Button"), func(color): return game.get_color(color, "Button"), [Color(0.13, 0.1, 0.25), Color(0.12, 0.1, 0.23)])
+	check(game == UiTheme.game_theme() and UiTheme.game_box("pressed") == game.get_stylebox("pressed", "Button"), "styles made once and shared")
+	check(game.get_stylebox("normal", "Button").get_minimum_size() == ThemeDB.get_default_theme().get_stylebox("normal", "Button").get_minimum_size(), "same margins as before: sizes unchanged")
+	# Le carnet : une seule case choisie, jamais pâle ; celles de plus tard restent lisibles.
+	var ui := CarnetUI.new()
+	ui.setup(Carnet.new(), 1.0)
+	root.add_child(ui)
+	ui.open()
+	ui.choose("hache")
+	var chosen: Array = ui.shown_nodes().filter(func(entry): return ui.tiles[entry.id].button_pressed)
+	check(chosen.size() == 1 and chosen[0].id == "hache" and ui.tiles.hache.modulate.a == 1.0 and ui.tiles.hache.get_theme_stylebox("pressed").border_width_top >= 3, "notebook: only the chosen square is marked, never pale")
+	ui.choose_tab("fabrication")
+	check(ui.tab_buttons.fabrication.button_pressed and not ui.tab_buttons.commandes.button_pressed, "notebook: the open tab stays marked when clicked again")
+	var page := Color(0.09, 0.075, 0.18)
+	var pale := page.blend(Color(UiTheme.BUTTON, CarnetUI.LATER_ALPHA))
+	var later := UiTheme.contrast(pale.blend(Color(ui.tiles.fendre.get_theme_color("font_color"), CarnetUI.LATER_ALPHA)), pale)
+	check(later >= 4.5, "notebook: what comes later is paler but readable (%.2f)" % later)
+	ui.queue_free()
+
 func _run() -> void:
 	root.size = Vector2i(1280, 720)
+	_check_all_buttons()
 	var app: Control = load("res://scenes/main.tscn").instantiate()
 	# Réglages par défaut isolés : jamais ceux du joueur (user://settings.json).
 	app.settings = load("res://scripts/menus/user_settings.gd").new("res://.godot/test-default-settings.json")

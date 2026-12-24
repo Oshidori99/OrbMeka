@@ -144,7 +144,7 @@ func close_inventory(recapture: bool = true) -> void:
 	if recapture:
 		take_mouse()
 const CarnetUI = preload("res://scripts/items/carnet_ui.gd")
-const NOTEBOOK_HINT := "Pour ouvrir le Carnet de route (commandes et premiers outils), appuyez sur O + C (aussi dans le menu Échap)."
+const NOTEBOOK_HINT := "Pour ouvrir le Carnet de route (commandes et premiers outils), appuyez sur C (aussi dans le menu Échap)."
 const NOTEBOOK_WALK := 4.0
 var notebook_ui: CanvasLayer
 var notebook_seen := false

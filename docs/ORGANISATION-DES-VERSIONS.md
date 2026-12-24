@@ -1,0 +1,53 @@
+# Organisation des versions
+
+Comment les versions d'OrbMeka sont numérotées, regroupées, testées et publiées, et ce qui a changé depuis le début. Les nouveautés du jeu, elles, sont dans l'historique des versions.
+
+## Au début (0.0.1 à 0.0.3.21)
+
+- **Numéros** : 0.0.1 est le premier prototype. Chaque ajout, même petit, donne une version : 0.0.1.1, 0.0.1.2… Une correction reçoit parfois un chiffre de plus, comme 0.0.2.11.2.
+- **Séries** : les versions 0.0.2 et 0.0.3 forment deux séries. L'historique marque seulement leur fin.
+- **Publication** : tout est fait à la main, sur une seule branche. Les versions d'avant 0.0.2.6 n'ont pas de téléchargement : elles sont seulement dans l'historique.
+
+## À partir de la 0.0.3.22 : des versions fabriquées toutes seules
+
+- **Deux branches** : le travail en cours est sur « dev » ; « main » ne reçoit que les versions validées.
+- **Releases** : pour chaque version validée, GitHub fabrique le jeu pour Windows et pour le Web, et les met à télécharger dans une Release. Les versions depuis 0.0.2.6 ont été refaites de la même façon.
+- **Tests** : GitHub lance tous les tests à chaque envoi du travail en cours.
+
+## À partir de la 0.0.4 : une série, un thème
+
+- **Séries** : chaque série a un thème, écrit dans l'historique : menus (0.0.4), monde (0.0.5 et 0.0.6), inventaire (0.0.7), fabrication et survie (0.0.8), animaux (0.0.9).
+- **Launcher** : sur Windows, il télécharge et ouvre les versions publiées, même anciennes.
+
+## À partir de la 0.0.4.18 : un projet public
+
+- **Code** : il peut être lu par tout le monde sur GitHub. Tous les droits restent réservés.
+- **Launcher** : il télécharge les versions sans compte GitHub.
+
+## À partir de la 0.0.5.36 : deux pages Web
+
+- **Page d'essais** : elle est privée et reçoit le travail en cours.
+- **Page du jeu** : elle ne reçoit que les versions publiées.
+
+## À partir de la 0.0.6.2 : une Release pour plusieurs versions
+
+- **Rythme** : une Release toutes les 4 versions environ. Les versions entre deux gardent leur numéro et leurs nouveautés dans l'historique, sans téléchargement.
+- **Tests** : pour chaque version, ceux de ce qui a changé ; tous les tests au moment de publier.
+
+## À partir de la 0.0.8.23 : chaque version publiée
+
+- **Rythme** : une Release par version, jusqu'à la 0.1.1.1.
+- **Tests** : ceux de ce qui a changé à chaque version, et tous les tests une version sur 5 environ.
+
+## À partir de la 0.1.1.1 : des numéros de série plus longs
+
+- **Numéros** : la 0.1 est une étape, « Enfin un jeu (presque) », faite de plusieurs séries : 0.1.1, 0.1.2, 0.1.3… Dans 0.1.2.1, la série est 0.1.2 et la version est la première de cette série.
+- **Séries** : chacune a son thème et sa liste de tâches dans le projet GitHub. Depuis la 0.1.2.1, une série a 20 tâches au plus (avant : 11 à 12) ; au-delà, elle est coupée.
+
+## À partir de la 0.1.1.2 : une Release toutes les 3 versions
+
+- **Taille** : une version contient en général 5 à 8 points, moins pour de petites corrections.
+- **Rythme** : une Release toutes les 3 versions en général. La dernière version d'une série et la correction d'un bug grave sont publiées sans attendre.
+- **Tests** : ceux de ce qui a changé à chaque version ; tous les tests doivent réussir avant une Release.
+- **Notes de version** : un point précis par nouveauté. Le texte d'une Release reprend toutes les versions depuis la précédente.
+- **Sans Release** : une version entre deux est dans l'historique, mais pas dans le launcher.

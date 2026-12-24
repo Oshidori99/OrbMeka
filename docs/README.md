@@ -1,8 +1,23 @@
-# OrbMeka™ — prototype 0.1.2.2
+# OrbMeka™ — prototype 0.1.2.3
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
 
 D'abord la série en cours, version par version ; puis le guide (« Lancer et choisir un monde »). Séries d'avant : [0.1.1](anciennes-versions/0.1.1.md) · [0.0.9](anciennes-versions/0.0.9.md) · [0.0.8](anciennes-versions/0.0.8.md) · [0.0.7](anciennes-versions/0.0.7.md) · [0.0.6](anciennes-versions/0.0.6.md) · [0.0.5](anciennes-versions/0.0.5.md) · [0.0.4](anciennes-versions/0.0.4.md) · [0.0.3](anciennes-versions/0.0.3.md) · [0.0.2](anciennes-versions/0.0.2.md). En deux lignes par version : [HISTORIQUE.txt](HISTORIQUE.txt).
+
+## 0.1.2.3 — Panneau de commandes et boutons bien visibles
+Demandes de l'utilisateur. Les mondes ne changent pas. Sur `dev` seulement, sans Release (elle n'est pas dans le launcher). Détail : HISTORIQUE.txt.
+- **Panneau de commandes** (#199, première partie) : scripts/menus/commands/ : command_panel.gd (dossiers, chemin, retour), un fichier par premier
+  dossier (folder_world, folder_player, folder_open), command_time.gd (heure et jour). « Réglages du joueur » reste caché tant qu'il est vide.
+- **Temps d'origine** : un seul nombre gardé, `time_shift` (world_base.gd ; `temps_decale` dans joueur.json). Ce qui se voit suit le temps affiché,
+  ce qui se compte en jours (retours, nids, souvenirs) suit le temps d'origine.
+- **Carnet sur C** : une seule conversion des anciens réglages (user_settings.gd).
+- **Boutons** (#375) : une seule règle, `_choice` dans scripts/menus/ui_theme.gd ; en partie : `game_theme()` et `game_box()`. Captures : tools/capture_boutons.gd.
+- **Trait du carnet** (#422), **dossier Son** (#429 : settings/settings_sound.gd).
+- **Aide et info** (#428) : docs/ORGANISATION-DES-VERSIONS.md, dans les exports aussi ; liens : `PROJECT_LINKS` (app_base.gd).
+- **Nouveaux tests** : commandes, temps_regle, aide_liens. **Tests réussis** : 77 en local (tout ce qui a changé) ; captures regardées en rendu PC et Web.
+- **Suite** : l'arbre complet du panneau est dans docs/idees/panneau-de-commandes/ (à choisir avec l'utilisateur) ; copie d'un monde incomplète : #431.
+- **À tester** : Alt + C → Attributs du monde → Temps ; Paramètres → Commandes, puis la flèche ; Aide et info → Versions et projet (les liens, aussi
+  sur la page Web).
 
 ## 0.1.2.2 — Son complet, FPS à tester et vieux défauts
 Les mondes ne changent pas. Détail point par point : HISTORIQUE.txt.
@@ -13,7 +28,7 @@ Les mondes ne changent pas. Détail point par point : HISTORIQUE.txt.
 - **Réglages gardés, cadeau et page quittée sur le Web** (#420, #427) : `_autosave` n'enregistre que ce que le joueur vient de changer.
 - **Vieux défauts** (#427) : point de départ, balle de fibres, caillou sur un rocher, morceau d'arbre, rappel du carnet, animal contre le mur.
 - **Nouveaux tests** : sound_menu, fps_trial, reglages_gardes, vieux_defauts.
-- **À tester** : Paramètres généraux → Son (haut-parleurs, exemples, à l'oreille) ; survol, clic et Retour dans les menus ; Vidéo → Images par
+- **À tester** : Paramètres → Son (haut-parleurs, exemples, à l'oreille) ; survol, clic et Retour dans les menus ; Vidéo → Images par
   seconde → « Tester » ; en Créatif, construire sur le départ puis H ; sur le Web, le cadeau de Nekoshi (la pause ne s'ouvre pas).
 
 ## 0.1.2.1 — Paramètres refaits, avec des sous-menus
@@ -63,11 +78,11 @@ morceaux de 50 cm (1/8 de bloc). Sous-sol : 5 m de terre, 20 m de pierre, 20 m d
 Génération actuelle : 35 (détail : scripts/terrain/world_generation.gd).
 
 ## Commandes en partie
-Toutes se changent dans Paramètres → Contrôles ; l'aide complète est dans le jeu : **Carnet de route (O + C)**.
+Toutes se changent dans Paramètres → Contrôles ; l'aide complète est dans le jeu : **Carnet de route (C)**.
 - **Bouger** : Z Q S D ; Espace : sauter ; Ctrl : courir (Maj sur le Web) ; Y : se baisser ; Espace deux fois : voler (Créatif).
 - **Agir** : clic gauche : creuser, casser, couper, frapper ; clic droit : poser, manger, utiliser ; Alt + B : menu des actions ;
   B + molette : taille du geste ; R : ramasser (maintenu : récolter) ; R + I : prendre une poignée de terre, de sable… ; J : jeter.
-- **Ouvrir** : I : inventaire ; F : fabrication ; O + D : détecteur ; O + A : fiche de l'animal visé ; O + C : carnet ;
+- **Ouvrir** : I : inventaire ; F : fabrication ; O + D : détecteur ; O + A : fiche de l'animal visé ; C : carnet ; Alt + C : panneau de commandes ;
   O + M : carte ; M + R : point de repère ; O + V : sac posé au sol.
 - **Autres** : molette ou 1 à 0 : barre d'objets ; F1 : mondes ; F2 : changer de vue ; F3 : informations du monde ;
   H : retour au départ (Créatif ; en Survie : l'orbe de retour).

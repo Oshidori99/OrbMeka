@@ -85,6 +85,11 @@ func _run() -> void:
 	app._cancel_page()
 	check(app.page == "home" and app.information_button.text == "Aide et info", "Escape again: home")
 	app.show_page("home")
+	# 0.1.2.3 (#428) : les textes lus par le jeu entrent dans les exports ; le texte public ne contient rien de privé.
+	var exported: Array = load("res://addons/history_export/history_exporter.gd").TEXTS
+	check(exported == [app.HISTORY_PATH, app.VERSIONS_PATH] and exported.all(func(path: String) -> bool: return FileAccess.file_exists(path)), "history and « Organisation des versions » added to the exports")
+	var public_text := FileAccess.get_file_as_string(app.VERSIONS_PATH)
+	check(public_text.length() > 1000 and not ["@", "http", "ITCH_TARGET", "C:", "Claude"].any(func(word: String) -> bool: return public_text.contains(word)), "« Organisation des versions »: no e-mail, address, secret nor PC folder")
 	check(summary.contains("DejaVu Sans") and summary.contains("Noto Emoji") and file_text.contains("--- Police Noto Emoji ---") and file_text.contains("SIL OPEN FONT LICENSE"), "fonts credited, licence texts included")
 	# Polices de secours : seulement dans un navigateur (ici forcées pour le test).
 	UiTheme.use_web_fonts(true)

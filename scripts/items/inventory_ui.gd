@@ -14,6 +14,7 @@ extends CanvasLayer
 const Inventory = preload("res://scripts/items/inventory.gd")
 const ItemIcons = preload("res://scripts/items/item_icons.gd")
 const Controls = preload("res://scripts/menus/controls.gd")
+const UiTheme = preload("res://scripts/menus/ui_theme.gd")
 # 0.0.8.7 (demandes de l'utilisateur) : cases plus grandes (barre 46 → 52, inventaire 48 → 58), un peu plus espacées
 # (#244), noms un peu plus petits.
 const HUD_SLOT := 52.0
@@ -531,13 +532,6 @@ func _row(columns: int) -> GridContainer:
 	grid.add_theme_constant_override("v_separation", GAP)
 	return grid
 
-func _tab_style(alpha: float) -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(1, 1, 1, alpha)
-	style.set_corner_radius_all(6)
-	style.set_content_margin_all(5)
-	return style
-
 func _picture(texture: Texture2D, side: float) -> TextureRect:
 	var picture := TextureRect.new()
 	picture.texture = texture
@@ -594,6 +588,8 @@ func _build_screen() -> void:
 	creative_box.add_theme_constant_override("separation", GAP)
 	column.add_child(creative_box)
 	var tabs := HBoxContainer.new()
+	# 0.1.2.3 (#375) : l'onglet ouvert se voit d'un coup d'œil, comme tout bouton choisi (ui_theme.gd).
+	tabs.theme = UiTheme.game_theme(5.0, 6)
 	tabs.add_theme_constant_override("separation", GAP)
 	creative_box.add_child(tabs)
 	var group := ButtonGroup.new()
@@ -617,10 +613,6 @@ func _build_screen() -> void:
 		tab.toggle_mode = true
 		tab.button_group = group
 		tab.focus_mode = Control.FOCUS_NONE
-		tab.add_theme_stylebox_override("normal", _tab_style(0.08))
-		tab.add_theme_stylebox_override("hover", _tab_style(0.16))
-		tab.add_theme_stylebox_override("pressed", _tab_style(0.3))
-		tab.add_theme_stylebox_override("hover_pressed", _tab_style(0.34))
 		tab.pressed.connect(show_category.bind(index))
 		tabs.add_child(tab)
 		tab_buttons.append(tab)
@@ -970,7 +962,7 @@ var panel_bars := {}
 
 func _hint() -> String:
 	# 0.0.8.16 (#208, demande de l'utilisateur) : l'aide complète est dans le Carnet de route (case « Inventaire »).
-	return "Toute l'aide : Carnet de route (O + C) → Inventaire · Échap : fermer"
+	return "Toute l'aide : Carnet de route (C) → Inventaire · Échap : fermer"
 
 func _full_hint() -> String:
 	if inventory.mode == Inventory.CREATIVE:
@@ -2049,6 +2041,7 @@ func _detail_card(value: Dictionary, amount: int, side: float) -> Control:
 		var open_card := Button.new()
 		open_card.name = "FicheButton"
 		open_card.text = "Fiche de fabrication"
+		open_card.theme = UiTheme.game_theme()
 		open_card.focus_mode = Control.FOCUS_NONE
 		open_card.add_theme_font_size_override("font_size", 11)
 		open_card.pressed.connect(open_tool_card.bind(value))
@@ -2126,6 +2119,7 @@ func open_tool_card(value: Dictionary) -> void:
 		tips.add_child(line)
 	var close := Button.new()
 	close.text = "Fermer"
+	close.theme = UiTheme.game_theme()
 	close.focus_mode = Control.FOCUS_NONE
 	close.size_flags_horizontal = Control.SIZE_SHRINK_END
 	close.pressed.connect(close_tool_card)

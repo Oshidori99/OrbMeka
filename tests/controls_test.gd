@@ -51,7 +51,7 @@ func _run() -> void:
 	root.add_child(app)
 	current_scene = app
 	await process_frame
-	check(app.settings_tabs.keys() == ["world", "general", "video", "controls", "character", "attributes", "help"], "Monde first (0.0.7), Contrôles tab after Vidéo (Aide et info last, 0.1.1.2)")
+	check(app.settings_tabs.keys() == ["world", "general", "video", "sound", "controls", "commands", "character", "attributes", "help"], "Monde first (0.0.7), Contrôles tab after Vidéo (Aide et info last, 0.1.1.2)")
 	check(has_key("move_forward", KEY_W) and not has_key("move_forward", KEY_UP) and has_key("move_left", KEY_LEFT) and has_mouse("break_block", MOUSE_BUTTON_LEFT) and has_mouse("place_block", MOUSE_BUTTON_RIGHT), "defaults applied to the game")
 	check(has_mouse("block_previous", MOUSE_BUTTON_WHEEL_UP) and has_mouse("block_next", MOUSE_BUTTON_WHEEL_DOWN), "mouse wheel changes the block by default")
 	app.show_page("settings")

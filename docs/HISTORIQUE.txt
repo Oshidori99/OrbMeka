@@ -3,6 +3,25 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Enfin un jeu (presque) — Paramètres 4 : Menus et réglages » (0.1.2) ===
 
+0.1.2.3 — Panneau de commandes et boutons bien visibles
+- Panneau de commandes (Alt + C, ou Paramètres → Commandes pendant une partie) : une fenêtre en dossiers, avec le chemin écrit en haut. C'est une première partie : d'autres réglages viendront.
+- « ← Retour », en haut à gauche du panneau : il remonte d'un dossier ; à la première page, il ramène d'où tu viens, au jeu ou aux Paramètres. Échap fait pareil.
+- Heure et jour (Attributs du monde → Temps) : règle-les avec + et −, la molette ou en tapant un chiffre. Le ciel, la lumière et la lune changent tout de suite, même en pause.
+- Temps d'origine : l'heure et le jour d'origine restent toujours écrits à côté et continuent d'avancer. Un bouton y revient, même après avoir fermé et rouvert le monde.
+- Animaux : ils dorment selon le ciel que tu vois, mais leurs retours, leurs nids et leurs souvenirs suivent le temps d'origine. Sauter 50 jours ne dérègle rien.
+- Ouvrir (panneau de commandes) : « Menus » ouvre un menu du jeu (inventaire, fabrication, carnet, grande carte…), « Sons » fait écouter tous les sons du jeu, rangés par thème.
+- En Survie, seul « Ouvrir » marche ; « Attributs du monde » est gris, avec un cadenas. En Créatif ou en mode développeur, tout est ouvert.
+- « Le jeu continue pendant la pause » se règle aussi en bas du panneau. C'est le même réglage que dans le menu Échap.
+- Carnet de route : il s'ouvre avec C (avant : O + C). Si tu avais choisi toi-même cette touche, ou donné C à autre chose, rien ne change.
+- Boutons bien visibles, dans la fabrication, l'inventaire, le carnet, le menu des actions, les Paramètres, les mondes, le cadeau, la grande carte et « Revenir au départ » : ils sont violets et se détachent du fond (avant : gris foncé sur du noir).
+- Bouton choisi : fond ocre et bord épais couleur sable, par exemple Tailler → Éclat (avant : presque pareil que les autres).
+- Boutons grisés : on lit maintenant ce qui est écrit dessus.
+- Carnet de route : le trait de « Tailler » à « Gourdin » se devine à peine (avant : gris bien visible).
+- Son : c'est maintenant un dossier de Paramètres, juste après Vidéo (avant : dans Paramètres généraux).
+- Organisation des versions (Aide et info) : un texte court explique les numéros, les séries, les tests et les Releases, et ce qui a changé depuis le début. Il se lit sans Internet.
+- Versions et projet (Aide et info) : trois boutons ouvrent dans ton navigateur la page GitHub, le jeu sur itch.io et le projet (fait, en cours, prévu).
+- Aide et info au clavier : ↑ ↓, Page, Début et Fin font défiler les longs textes, comme les Licences (avant : ↓ sautait tout de suite sur « Retour »).
+
 0.1.2.2 — Son complet, FPS à tester et vieux défauts
 - Paramètres généraux → Son : un volume général, puis un par type : Musique, Ambiance (nature, eau, feu, grottes), Actions (pas, terrain, coups, fabrication), Animaux, Personnages, Menus. Général et Animaux sont nouveaux.
 - Haut-parleur, devant chaque barre : un clic coupe ce son, un autre le remet exactement au volume d'avant. Coupé, il est barré en rouge. Bouger la barre le remet aussi.

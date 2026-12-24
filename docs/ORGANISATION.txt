@@ -10,7 +10,7 @@ LES DOSSIERS
 scenes/ contient main.tscn (accueil et menus) et world.tscn (partie).
 scripts/ contient le code GDScript, un sous-dossier par thème (0.0.9.43, #392) :
   menus/       app (en parties empilées : app_base → settings/settings_column → app_controls → app_launcher → app_settings →
-               settings/settings_world, _general, _video, _character, _attributes, _help → app_keyboard → app ; constantes et
+               settings/settings_world, _general, _sound, _video, _character, _attributes, _help → app_keyboard → app ; constantes et
                variables dans app_base ; Paramètres : un fichier par dossier dans settings/), ui_theme (thème), menu_showcase (fond 3D de l'accueil : vitrine de la
                nouveauté, à mettre à jour à chaque version), launcher (télécharger et lancer les versions, user://launcher/),
                controls et key_combos (touches), keyboard_… (clavier reconnu et testé), user_settings, licences, version_news
@@ -228,15 +228,22 @@ les arrachées, plus les plantées ; repousse des plantées) ; objets plante_ort
 (inventory.gd). Clic de la molette (#238) : world_items.gd pick_aimed. Test : tests/plantes_inventaire_test.gd.
 Carnet de route (0.0.8.16, #208 ; en onglets depuis 0.1.1.1, #272) : scripts/items/carnet.gd (TABS : Fabrication, Commandes,
 Récupérer, Animaux ; NODES : les cases des trois premiers, un arbre de gauche à droite par onglet, places calculées par
-place_of et _shape ; coches), scripts/items/carnet_ui.gd (écran et onglets, choose_tab ; O + C ou menu Échap), scripts/items/carnet_animaux.gd
+place_of et _shape ; coches), scripts/items/carnet_ui.gd (écran et onglets, choose_tab ; C ou menu Échap), scripts/items/carnet_animaux.gd
 (0.1.1.1, #325 : page Animaux, une carte par espèce et ses souvenirs, lus dans animals.gd meetings, joueur.json « animaux ») ;
 world_base.gd notebook_mark (cases), _on_notebook_inventory (étapes : objets sur soi), joueur.json « carnet » et « carnet_vu ».
 Test : tests/carnet_test.gd.
 Aide et info (0.1.1.2, #285) : dernier onglet de Paramètres : HELP_TOPICS (app_base.gd : une case en image par sujet), contenu dans settings/settings_help.gd
 _build_help_topic ; depuis l'accueil (0.1.1.3, #423) : open_help (settings/settings_help.gd), les cases seules ; images : sources_blender/menus/generer_images_aide.py. Test : tests/licences_test.gd.
 Paramètres (0.1.2.1, #424) : settings/settings_column.gd : la page, la colonne normale et les sous-menus (_settings_page), « ← Retour » fixe.
-Un sous-menu de plus : GENERAL_PAGES ou VIDEO_PAGES (nom → image, catégories), sinon _settings_page dans le fichier du dossier. Images
+Un sous-menu de plus : GENERAL_PAGES, SOUND_PAGES ou VIDEO_PAGES (nom → image, catégories), sinon _settings_page dans le fichier du dossier. Images
 reglage_*.png : sources_blender/menus/generer_images_reglages.py. Test : tests/settings_column_test.gd. Captures : tools/capture_parametres.gd.
+Organisation des versions et liens (0.1.2.3, #428) : docs/ORGANISATION-DES-VERSIONS.md (lu à l'ouverture, exporté par addons/history_export) et
+PROJECT_LINKS (app_base.gd) ; pages dans settings/settings_help.gd. Test : tests/aide_liens_test.gd.
+Boutons (0.1.2.3, #375) : une seule règle dans scripts/menus/ui_theme.gd (_choice) ; écrans de la partie : game_theme() et game_box().
+Tests : tests/menu_style_test.gd (contrastes). Captures : tools/capture_boutons.gd.
+Panneau de commandes (0.1.2.3, #199) : scripts/menus/commands/ : command_panel.gd (dossiers, chemin, retour), un fichier par premier dossier
+(folder_world, folder_player, folder_open), command_time.gd (heure et jour ; temps d'origine : time_shift dans world_base.gd).
+Tests : tests/commandes_test.gd, tests/temps_regle_test.gd.
 Clavier (0.1.1.3, #139, #286 à #288) : scripts/menus/keyboard_layout.gd (disposition de l'ordinateur, choisie et utilisée ; PC : le système ;
 Web : la place et la lettre de chaque appui, et getLayoutMap() s'il répond), keyboard_check.gd (test guidé et rapport, sans affichage),
 keyboard_view.gd (clavier dessiné), app_keyboard.gd (les pages ; BROWSERS_TRIED : la liste des navigateurs, à compléter après chaque essai).

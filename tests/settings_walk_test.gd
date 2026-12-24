@@ -47,7 +47,7 @@ func _run() -> void:
 	root.size = Vector2i(1280, 720)
 	var fixture := "res://.godot/settings-walk-test-%d.json" % Time.get_ticks_usec()
 	# Historique.
-	check(FileAccess.file_exists(App.HISTORY_PATH) and App.HISTORY_PATH == HistoryExporter.HISTORY_PATH, "game and export plugin read the same existing history file")
+	check(FileAccess.file_exists(App.HISTORY_PATH) and App.HISTORY_PATH in HistoryExporter.TEXTS, "game and export plugin read the same existing history file")
 	check(FileAccess.get_file_as_string(App.HISTORY_PATH).contains("0.0.2.14 — "), "history file lists this version")
 	var settings := Settings.new(fixture)
 	var app: Control = load("res://scenes/main.tscn").instantiate()
@@ -63,19 +63,19 @@ func _run() -> void:
 	app.settings_button.pressed.emit()
 	check(app.page == "settings" and app.pages.settings.get_child(0).text == "Paramètres", "home opens Paramètres")
 	# 0.0.7 : l'onglet Monde (tout en haut) n'apparaît qu'en partie.
-	check(not app.settings_tabs.world.visible, "no Monde tab outside a game")
+	check(not app.settings_tabs.world.visible and not app.settings_tabs.commands.visible, "no Monde nor Commandes tab outside a game")
 	var tabs: Array = app.settings_tabs.values().filter(func(tab): return tab.visible)
-	check(tabs.map(func(tab): return tab.text) == ["Paramètres généraux", "Vidéo", "Contrôles", "Personnage", "Attributs", "Aide et info"], "side menu lists Paramètres généraux, Vidéo, Contrôles, Personnage, Attributs, then Aide et info")
+	check(tabs.map(func(tab): return tab.text) == ["Paramètres généraux", "Vidéo", "Son", "Contrôles", "Personnage", "Attributs", "Aide et info"], "side menu lists Paramètres généraux, Vidéo, Son, Contrôles, Personnage, Attributs, then Aide et info")
 	check(tabs.all(func(tab): return tab.theme_type_variation == "OrbTab" and tab.toggle_mode and tab.button_group == tabs[0].button_group), "side buttons are rectangular toggle tabs in one group")
 	check(app.settings_nav.is_ancestor_of(tabs[0]) and app.settings_nav.get_index() == 0 and app.settings_nav.get_parent() is HBoxContainer, "side menu sits on the left")
 	check(app.settings_section == "general" and app.settings_sections.general.visible and not app.settings_sections.attributes.visible and tabs[0].button_pressed, "general settings open first")
 	check(app.settings_sections.controls.is_ancestor_of(app.setting_fields.mouse_sensitivity) and app.settings_sections.video.is_ancestor_of(app.setting_fields.panel_size) and app.settings_sections.video.is_ancestor_of(app.setting_fields.nav_percent), "mouse in Contrôles (0.0.7.35), panel sizes in Vidéo")
-	tabs[4].pressed.emit()
-	check(app.settings_section == "attributes" and app.settings_sections.attributes.visible and not app.settings_sections.general.visible and tabs[4].button_pressed and not tabs[0].button_pressed, "Attributs tab shows the attribute screen")
+	tabs[5].pressed.emit()
+	check(app.settings_section == "attributes" and app.settings_sections.attributes.visible and not app.settings_sections.general.visible and tabs[5].button_pressed and not tabs[0].button_pressed, "Attributs tab shows the attribute screen")
 	app.setting_fields.walk_forward.text = "9"
 	app.setting_fields.walk_forward.text_changed.emit("9")
 	tabs[0].pressed.emit()
-	tabs[4].pressed.emit()
+	tabs[5].pressed.emit()
 	check(app.setting_fields.walk_forward.text == Settings.number_text(9.0) and settings.values.walk_forward == 9.0, "switching sections keeps the typed value")
 	escape()
 	check(app.page == "settings" and app.settings_main.visible, "Escape in a sub-menu: back to the normal column (0.1.2.1)")
@@ -141,7 +141,7 @@ func _run() -> void:
 	# Mise en page à toutes les tailles.
 	for window_size in [Vector2i(800, 450), Vector2i(1280, 720), Vector2i(2560, 1080)]:
 		root.size = window_size
-		for section in ["general", "attributes"]:
+		for section in ["general", "sound", "attributes"]:
 			app.show_settings_section(section)
 			await process_frame
 			await process_frame
