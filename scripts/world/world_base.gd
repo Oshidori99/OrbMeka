@@ -14,6 +14,7 @@ const TerrainMaterials = preload("res://scripts/terrain/terrain_materials.gd")
 const WorldMetadata = preload("res://scripts/world/world_metadata.gd")
 const SmoothTerrain = preload("res://scripts/terrain/smooth_terrain.gd")
 const Generation = preload("res://scripts/terrain/world_generation.gd")
+const TestTerrain = preload("res://scripts/terrain/test_terrain.gd")
 const FarTerrain = preload("res://scripts/terrain/far_terrain.gd")
 const Rocks = preload("res://scripts/nature/rocks.gd")
 const Trees = preload("res://scripts/nature/trees.gd")
@@ -121,7 +122,20 @@ const AUTOSAVE_SECONDS := 45.0
 var save_error := ""
 
 func _half_zones() -> int:
-	return Generation.half_zones(int(generation_options.get("version", 0)))
+	return TestTerrain.half_zones_for(generation_options)
+
+# 0.1.1.3 (#289) : le monde de test (scripts/terrain/test_terrain.gd) : 64 × 64 m, moitié moins haut, entouré d'un mur invisible,
+# remis à zéro à chaque entrée (aucun dossier de monde : rien n'est enregistré).
+func is_test_world() -> bool:
+	return TestTerrain.is_test(generation_options)
+
+func build_height() -> int:
+	return TestTerrain.BUILD_HEIGHT if is_test_world() else MAX_BUILD_HEIGHT
+
+# Ramené en dedans du mur invisible (monde de test) ; ailleurs, tel quel.
+func inside_walls(at: Vector3) -> Vector3:
+	return Vector3(clampf(at.x, -terrain.walls, terrain.walls), at.y, clampf(at.z, -terrain.walls, terrain.walls))
+
 var warm_left := 0
 # 0.0.8.51 : couche du terrain : il fait des ombres pour les feux et les torches, pas pour le soleil ni la lune.
 const TERRAIN_SHADOW_LAYER := 1 << 17
@@ -286,8 +300,8 @@ func close_map(recapture: bool = true) -> void:
 		minimap.visible = map_shown
 	_set_hud_visible(true)
 	_show_aim(true)
-	if recapture and DisplayServer.get_name() != "headless":
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	if recapture:
+		take_mouse()
 
 var _lit_key := []
 var _clock_key := []
@@ -586,7 +600,10 @@ func _update_fog() -> void:
 	if underwater:
 		return
 	# 0.0.5.22 : jusqu'au bout du terrain lointain (niveaux de détail) s'il va plus loin.
-	var reach := float(maxi(load_distance, far_distance if relief else 0) * SmoothTerrain.ZONE_SIZE)
+	var reach := float(maxi(load_distance, far_distance if relief and not is_test_world() else 0) * SmoothTerrain.ZONE_SIZE)
+	# 0.1.1.3 (#289) : le monde de test se voit d'un bout à l'autre, sans brume (sauf si la vue est réglée plus courte).
+	if is_test_world() and load_distance >= TestTerrain.HALF_ZONES * 2:
+		reach = 400.0
 	environment.fog_enabled = true
 	environment.fog_mode = Environment.FOG_MODE_DEPTH
 	# 0.0.8.27 : la couleur de l'horizon selon l'heure (bleu le jour, orangée au crépuscule, sombre la nuit).
@@ -795,6 +812,23 @@ func survival() -> bool:
 # 60 cm dans le sens de la chute ; une chute : aucun. Jamais vers un vide de plus de KNOCK_DROP (ni à travers le terrain).
 const NETTLE_KNOCK := 0.3
 var death_open := false
+# 0.1.1.2 (demande de l'utilisateur) : écran « À bout de forces… » quitté : vers l'accueil, ou le jeu fermé (quit). app.gd s'en charge.
+signal death_left(quit: bool)
+# 0.1.1.2 (#415, demande de l'utilisateur) : une page du menu (Échap, Paramètres…) couvre la partie : posé par les menus
+# (app.gd). Si la partie continue derrière, tout vit (temps, eau, animaux, feux, dégâts), mais aucune touche, molette ni clic
+# n'arrive au jeu et la souris reste libre. Vraie pause : l'arbre est arrêté, comme avant.
+var menu_open := false:
+	set(value):
+		if value and not menu_open:
+			menu_open = true
+			_on_menu_opened()
+		menu_open = value
+
+# La souris revient au jeu (inventaire, carnet, carte, cadeau fermés, réapparition) : jamais sous un menu.
+func take_mouse() -> void:
+	if not menu_open and DisplayServer.get_name() != "headless":
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
 var _plant_cache := {}
 var inventory_unsaved := false
 
@@ -1201,6 +1235,8 @@ func _update_cave_sound(_delta: float) -> void:
 	pass
 
 # De world.gd :
+func _on_menu_opened() -> void:
+	pass
 func _refused_message(_reason: String, _value: Dictionary) -> String:
 	return ""
 func aimed_copy(_hit: Dictionary) -> Dictionary:

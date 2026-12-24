@@ -50,6 +50,12 @@ static func draw_arrow(canvas: CanvasItem, at: Vector2, direction: Vector2, leng
 	canvas.draw_colored_polygon(points, ARROW)
 	canvas.draw_polyline(points + PackedVector2Array([points[0]]), Color(0, 0, 0, 0.8), 1.5)
 
+# 0.1.1.3 : seulement la partie qui est dans la carte (avant : la couleur du bord du monde continuait au-delà).
+func _draw_map(place: Rect2, region: Rect2) -> void:
+	var inside := region.intersection(Rect2(0.0, 0.0, map.pixels, map.pixels))
+	if inside.has_area():
+		draw_texture_rect_region(map.seen_texture, Rect2(place.position + (inside.position - region.position) * zoom, inside.size * zoom), inside)
+
 func _draw() -> void:
 	var side := size.x
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.07, 0.08, 0.1, 0.85))
@@ -61,13 +67,13 @@ func _draw() -> void:
 	# Ce que la mini-carte montre (pixels de la carte) : son côté divisé par le zoom.
 	var shown := side / zoom
 	if north_fixed:
-		draw_texture_rect_region(map.seen_texture, Rect2(Vector2.ZERO, size), Rect2(at - Vector2(shown, shown) * 0.5, Vector2(shown, shown)))
+		_draw_map(Rect2(Vector2.ZERO, size), Rect2(at - Vector2(shown, shown) * 0.5, Vector2(shown, shown)))
 		draw_arrow(self, center, Vector2(-sin(yaw), -cos(yaw)), side * 0.07)
 	else:
 		# La carte tourne : le regard toujours vers le haut.
 		var reach := shown * 1.5
 		draw_set_transform(center, yaw, Vector2.ONE)
-		draw_texture_rect_region(map.seen_texture, Rect2(-Vector2(reach, reach) * zoom * 0.5, Vector2(reach, reach) * zoom), Rect2(at - Vector2(reach, reach) * 0.5, Vector2(reach, reach)))
+		_draw_map(Rect2(-Vector2(reach, reach) * zoom * 0.5, Vector2(reach, reach) * zoom), Rect2(at - Vector2(reach, reach) * 0.5, Vector2(reach, reach)))
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		draw_arrow(self, center, Vector2(0, -1), side * 0.07)
 	# 0.0.8.35 (#252) : les points de repère ; trop loin, au bord, dans leur direction.

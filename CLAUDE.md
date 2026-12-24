@@ -16,6 +16,9 @@ Suivi du travail : GitHub Project https://github.com/users/Oshidori99/projects/1
   Effort faible), et sous chaque titre ses tâches et ses versions ; les points à éclaircir à la fin. Jamais une simple
   liste de versions avec l'effort en note : l'utilisateur règle l'effort de Claude avant chaque lot et enchaîne les tâches
   du même effort.
+- **Plans pensés pour les agents en parallèle** (choix de l'utilisateur, 24.12) : dans chaque version, choisir des tâches qui touchent des
+  **fichiers différents**, et écrire à côté de chacune ses fichiers et son agent. Deux tâches sur le même fichier : le même agent, l'une après
+  l'autre, ou deux versions différentes. Un gros fichier que tout le monde touche (ex. scripts/menus/app.gd) : le découper d'abord, si ça en vaut la peine.
 - Toujours dire ce qu'est une issue à côté de son numéro (ex. « #291 vie : ortie et recul »), jamais le numéro seul.
 - **Modèle et effort** (12.12, revu le 13.12) : l'utilisateur ne peut pas changer de modèle en cours de route (ça arrête tout) :
   **un seul modèle par chat** ; changer de modèle = **nouveau chat**. Claude **conseille** le modèle et l'effort de chaque
@@ -117,19 +120,21 @@ Suivi du travail : GitHub Project https://github.com/users/Oshidori99/projects/1
 
 ## Ordre des séries
 0.0.7 — Inventaire (porter, ramasser, modes Créatif et Survie), 0.0.8 — Fabrication et survie (bâtons, fibres,
-fabrication à la main, outils, vie, nuit), chantier d'optimisation (0.0.8.90 à 0.0.8.99, fini), 0.0.9 — Animaux (puis une nouvelle passe d'optimisation à sa fin), 0.1 — Enfin un jeu (presque), puis 0.1.1 — Paramètres 3 : Aide et clavier, 0.1.2 — Paramètres 4 : Menus et sauvegarde,
-0.1.3 — Paramètres 5 : Launcher et PC ; ensuite 0.1.4 — Gameplay 3 : Nekoshi, faim et gestes, 0.1.5 — Gameplay 4 : Outils et construire, 0.1.6 — Gameplay 5 : Manger, boire et la nuit,
-0.1.7 — Monde 3 : Terrain, grottes et forêts (avec le terrain au loin, #191), 0.1.8 — Monde 4 : Eau, 0.1.9 — Monde 5 : Ciel et climat.
-Le contenu de chaque série est dans sa milestone GitHub. En général, une série par thème dans une 0.x ; plusieurs si une
+fabrication à la main, outils, vie, nuit), chantier d'optimisation (0.0.8.90 à 0.0.8.99, fini), 0.0.9 — Animaux (puis une nouvelle passe d'optimisation à sa fin), 0.1 — Enfin un jeu (presque), puis 0.1.1 — Paramètres 3 : Aide et clavier, 0.1.2 — Paramètres 4 : Menus et réglages,
+0.1.3 — Paramètres 5 : Sauvegarde et chargement, 0.1.4 — Paramètres 6 : Launcher et PC ; ensuite 0.1.5 — Gameplay 3 : Nekoshi, faim et gestes, 0.1.6 — Gameplay 4 : Outils et construire, 0.1.7 — Gameplay 5 : Manger, boire et la nuit,
+0.1.8 — Monde 3 : Terrain, grottes et forêts (avec le terrain au loin, #191), 0.1.9 — Monde 4 : Eau, 0.1.10 — Monde 5 : Ciel et climat.
+Le contenu de chaque série est dans sa milestone GitHub. **Noms des milestones avec deux chiffres** (0.1.01, 0.1.02… 0.1.10 ; 24.12) : GitHub
+trie comme du texte, sinon 0.1.10 passe avant 0.1.2. Les versions du jeu gardent leur numéro normal (0.1.2.1). En général, une série par thème dans une 0.x ; plusieurs si une
 série devient trop grosse ou mélange les sujets, avec des noms clairs (ex. Gameplay 3, Gameplay 4).
 **Une série = 11 à 12 issues au plus** (il s'en ajoute toujours en route) : au-delà, la couper en plusieurs séries.
-Découpage de toutes les séries revu avec l'utilisateur le 12.12 (avant 0.0.9), et le 23.12 (trois séries de gameplay).
+Découpage de toutes les séries revu avec l'utilisateur le 12.12 (avant 0.0.9), le 23.12 (trois séries de gameplay)
+et le 24.12 (0.1.2 coupée en deux : les séries suivantes avancent d'un numéro, jusqu'à 0.1.10).
 
 ## Tests
 Depuis PowerShell, à la racine du projet, en parallèle (6 à la fois, moins si le PC est chargé) :
 
     .\tests\run_all.ps1 -Only fly,controls   # chaque version : seulement les tests de ce qui a changé
-    .\tests\run_all.ps1                      # tous : seulement sur demande (une version sur 5, l'Action Dev les lance sur GitHub)
+    .\tests\run_all.ps1                      # tous : seulement sur demande (à chaque Release, l'Action Dev les lance sur GitHub)
 
 Les tests juridiques (licences, aucun autre jeu cité) passent **toujours**, même avec -Only.
 **Sécurité du PC** (il a déjà planté, mémoire à 99 %) : run_all.ps1 ne lance plus de test au-delà de 85 % de mémoire,
@@ -152,12 +157,29 @@ aller vite. Toujours vérifier avec **son** personnage
 Web : ne pas mesurer dans le navigateur intégré de Claude (environ 1 FPS) ni y ouvrir itch.io (vérification anti-robot impossible) ; mesurer l'export Web autrement ou demander à l'utilisateur.
 
 ## Rythme de publication
-**Publier chaque version** (« Nouvelle version » étapes 1 à 5 : push sur
-`dev`, fusion dans `main`, tag, Release, Project), titrée « X.Y.Z — Titre ».
-**Tous les tests sur GitHub une version sur 5** seulement : ajouter `[tests]` à la fin du titre du commit de cette version
-(l'Action Dev ne lance les tests que pour un commit marqué ainsi, ou lancée à la main) ; attendre son résultat et corriger
-aussitôt s'ils échouent. Les autres versions : tests de ce qui a changé, en local, avant le commit. Compteur dans la
-mémoire (publish-every-third.md).
+**Règle adoptée** par l'utilisateur le 24.12, après l'essai de la 0.1.1.2 (avant : une Release sur 5 versions).
+- **Une version = 5 à 8 points** ; 4 seulement pour de petits bugs ou des points compliqués.
+- **Une Release toutes les 3 versions, avec tous les tests GitHub.** Entre deux : « Nouvelle version » étapes 0 à 4, tests de ce qui a
+  changé en local, commit et push sur `dev` seulement (« X.Y.Z — Titre ») : ni `main`, ni tag, ni Release (la page d'essais Web se met
+  à jour toute seule).
+- **La 3e** : `[tests]` à la fin du titre du commit (l'Action Dev lance alors tous les tests ; aussi à la main), push sur `dev`, attendre
+  son résultat et corriger (un nouveau push arrête ces tests : préparer la suite sans rien envoyer) ; **une fois verte** : étape 5
+  (`main`, tag, Release, itch.io).
+- **Deux exceptions**, publiées comme la 3e, sans attendre : la **dernière version d'une série**, et la correction d'un **bug grave**.
+  Le compteur repart de zéro après chaque Release (mémoire : publish-every-third.md ; dernière Release : 0.1.1.1).
+- **Jusqu'à 6 agents en parallèle** (choix de l'utilisateur, 24.12 ; avant : 3 ou 4) tant que le travail reste léger et que la mémoire du PC
+  ne dépasse pas 80 % (la regarder avant d'en lancer d'autres), un groupe de fichiers chacun (jamais deux sur le même fichier) ; un agent peut tester chaque point dès
+  qu'il est fini, jamais du code à moitié écrit ; sous 80 % de mémoire, plusieurs agents peuvent tester en même temps (choix du 24.12),
+  mais run_all.ps1 (jusqu'à 6 tests ensemble, il surveille la mémoire) ne tourne qu'une fois à la fois ; Claude répond à l'utilisateur pendant ce temps.
+- **Un agent d'optimisation par version, sans perdre de temps** (choix de l'utilisateur, 24.12) : code fini, une seule passe, en parallèle
+  des notes et de la documentation (on ne l'attend pas pour autre chose que les derniers tests). Il relit seulement ce qui vient d'être
+  écrit et les fichiers touchés, simplifie et accélère sans rien changer de visible. Ancien code : seulement une lenteur mesurée et vite
+  corrigée ; sinon une ligne dans docs/idees/optimisation.md. Pas d'agent pour une petite version (petits bugs, textes).
+- **Notes de version** (#419) : première ligne « X.Y.Z — titre court » ; puis un point par nouveauté, **toutes**, en phrases précises :
+  mot-clé, ce qui change, avant et maintenant, la touche ou l'objet. Rien de générique : l'utilisateur doit comprendre sans demander. Modèle : la 0.1.1.1, en commentaire de #419 ; avant de publier, relire tout le diff
+  et les issues : chaque changement visible a son point.
+- Les versions sans Release n'apparaissent pas dans le launcher : le dire dans « À tester » (elles se testent dans Godot, F5).
+
 Toujours fermer les issues terminées (avec la version qui les a faites) et les passer en Done dans le Project.
 
 ## Branches et builds
@@ -185,36 +207,40 @@ L'utilisateur peut lancer Claude Code dans le cloud depuis son téléphone, sur 
 - **Optimisation** : chantiers finis (0.0.8.90 à 0.0.8.99, puis 0.0.9.20 et 0.0.9.21 avec les animaux). Outil
   `.\tools\mesurer.ps1` (`-Carte 1` = Radeon 610M, le « PC bon marché » ; résultats dans docs/mesures/ ; il note les
   images gelées et les shaders préparés, « gel_N ») et tableau docs/idees/optimisation.md (idées restantes et non
-  retenues comprises ; S9 en 0.1.5 ; pistes pas commencées : partie 8.5).
+  retenues comprises ; S9 en 0.1.8 ; pistes pas commencées : partie 8.5).
 - **0.0.9 — Animaux** : finie (0.0.9.57), puis 0.0.9.58 (corrections du grand test), 0.0.9.59 (feu et sphères), 0.0.9.60 (feu et torche
   bien tenus, #412), 0.0.9.61 (F2 change de vue, #416 ; torches qui brûlent). Détail de chaque version : docs/HISTORIQUE.txt. Pistes d'optimisation : docs/idees/optimisation.md, parties 7 et 8.5.
 - **Rangé dans les séries** (relecture de toutes les issues avec l'utilisateur, 23.12 ; il ne veut **ni fermer ni fusionner** #42, #139, #157,
   #94, #165, #176) :
   - 0.1.1 : #415 (option : le jeu continue pendant la pause) ; #369 : le pinceau passe à Alt + B, B seul est gardé pour #385 (tête à l'envers).
-  - 0.1.2 (13 issues, reste comme elle est) : #373 et #408 (barre de chargement) ; #129 et #156 (distances) avec un texte dans Paramètres.
-  - 0.1.3 : #410 (effets préparés à l'export : **seulement quand l'utilisateur n'est pas devant son PC**, l'éditeur s'ouvre en grand).
-  - 0.1.4 : #368 (vraie couronne en or : **rappeler à l'utilisateur de régler Opus max** ; mère de Nekoshi « Mère Neko-chan », déesse, qui se
+  - 0.1.2 : #424 (paramètres refaits, sous-menus dans la colonne de gauche) **en premier**, avant #290 (son), #275 (commandes) et #274 (durées) ;
+    #425 (frise de l'accueil : 10 séries).
+  - 0.1.3 : #373 et #408 (barre de chargement) ; #129 et #156 (distances) avec un texte dans Paramètres.
+  - 0.1.4 : #410 (effets préparés à l'export : **seulement quand l'utilisateur n'est pas devant son PC**, l'éditeur s'ouvre en grand).
+  - 0.1.5 : #368 (vraie couronne en or : **rappeler à l'utilisateur de régler Opus max** ; mère de Nekoshi « Mère Neko-chan », déesse, qui se
     passe la couronne avec lui) avec #374 (arrivée de Nekoshi), #366 (barre « Amour » et petits), #399 (fibres), #240 (faim), #312 (torche plus
     solide), #187 (herbes et fleurs), #414 (petites suites des animaux).
-  - 0.1.5 : #336 (détecteur gratuit les premiers jours). 0.1.7 : #359 (terrain). 0.1.8 : #195 (cascades, avec l'eau réaliste #124).
+  - 0.1.6 : #336 (détecteur gratuit les premiers jours). 0.1.8 : #359 (terrain). 0.1.9 : #195 (cascades, avec l'eau réaliste #124).
   - Après les trois séries de gameplay, vers la 0.2 : #334 (célestes enfermés).
   - Toujours garder ouvertes, comme rappel : #43 (optimisation) et #44 (sécurité). La 0.1 est un repère, pas une série.
-- **0.1.1 — Paramètres 3** : plan validé dans docs/idees/0.1.1-aide-et-info.md, en 3 versions. 0.1.1.1 (accueil 0.1, raccourcis, carnet en
-  onglets) ; puis, à chaque fois après « vas-y » : 0.1.1.2 (effort moyen : aide et info #285, problème clavier #286, détection #139, détecter
-  les problèmes #287, pause #415) et 0.1.1.3 (effort extra : monde de test #289, bouton « Tester le clavier et jouer » #288). Accueil de la
+- **0.1.1 — Paramètres 3** : finie avec la 0.1.1.3 (clavier #139, #286, #287, #288 et monde de test #289). Accueil de la
   série suivante : SERIES_NAME et SERIES_RANK (scripts/menus/menu_showcase.gd). Carnet : les à-côtés d'une case directement sous elle.
+- **Monde de test** : tout ce qui s'ajoute au jeu (arbre, plante, rocher, matière, animal) s'ajoute aussi à scripts/terrain/test_terrain.gd
+  (tests/barriere_test.gd le signale). Navigateurs du clavier : compléter BROWSERS_TRIED (scripts/menus/app_keyboard.gd) après un essai.
 
 ## Nouvelle version
 0. Travailler et committer sur `dev`.
 1. Numéro dans project.godot (config/version) et en tête de docs/README.md et README.md.
    Mettre à jour la vitrine de l'accueil (section VITRINE de scripts/menus/menu_showcase.gd).
-2. Entrée en haut de docs/HISTORIQUE.txt : « X.Y.Z — Titre » + 1 à 2 lignes courtes.
+2. Entrée en haut de docs/HISTORIQUE.txt : « X.Y.Z — Titre court », puis un point par nouveauté (« Rythme de publication »).
 3. Section dans docs/README.md : ce qui change, tests réussis, ce qui reste à tester. À la fin d'une série, ses sections vont
    dans docs/anciennes-versions/<série>.md (docs/README.md garde la série en cours et le guide).
 4. Item dans le GitHub Project (Done une fois fini).
-5. Commit sur `dev`, puis fusionner dans `main` (`git checkout main`, `git merge dev`),
+5. **Seulement pour une version publiée** (une sur 3, voir « Rythme de publication » ; les autres : commit et push sur `dev`) :
+   commit sur `dev`, Action Dev verte, puis fusionner dans `main` (`git checkout main`, `git merge dev -m "X.Y.Z"`),
    créer le tag (`git tag vX.Y.Z`), pousser (`git push origin main dev vX.Y.Z`), revenir sur `dev`.
-   Vérifier que l'Action Build est verte et que la Release existe.
+   Vérifier que l'Action Build est verte et que la Release existe, puis y mettre les nouveautés de toutes les versions depuis la
+   dernière Release, prises dans HISTORIQUE.txt (`gh release edit vX.Y.Z --notes-file <fichier>`).
 6. Au début d'une nouvelle série, rappeler à l'utilisateur de sauvegarder lui-même les fichiers Blender (.blend).
 
 gh CLI : "C:\Program Files\GitHub CLI\gh.exe" (connecté en Oshidori99).

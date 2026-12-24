@@ -583,6 +583,9 @@ func place_animal_brush(hit: Dictionary) -> bool:
 		var home: Vector3 = animals.unique_at(animal_brush) if unique else Vector3.INF
 		if home.is_finite():
 			_offer_unique(animal_brush, home)
+		# 0.1.1.3 (#289) : monde de test : les animaux restent à 8 m du bout du sol (animals.gd).
+		elif is_test_world() and maxf(absf(hit.position.x), absf(hit.position.z)) > terrain.half_zones * SmoothTerrain.ZONE_SIZE - 8.0:
+			_notify("Trop près du mur invisible : posez-le plus loin du bord.")
 		return true
 	play_sound("objet_poser", hit.position)
 	# 0.0.9.36 (#364) : les deux mains le posent et s'ouvrent.
@@ -973,9 +976,9 @@ func _try_gift(animal) -> void:
 	if gift_ready(float(animal.trust)) and not death_open:
 		get_tree().create_timer(1.2).timeout.connect(_gift_when_free)
 
-# 0.0.9.36 (#364) : le cadeau attend la fin de la caresse (la main revenue).
+# 0.0.9.36 (#364) : le cadeau attend la fin de la caresse (la main revenue). 0.1.1.2 (#415) : et que le menu soit fermé.
 func _gift_when_free() -> void:
-	if animal_gesture.active():
+	if menu_open or animal_gesture.active():
 		get_tree().create_timer(0.25).timeout.connect(_gift_when_free)
 	else:
 		open_gift()
@@ -1011,8 +1014,7 @@ func close_gift() -> void:
 	if is_instance_valid(gift_ui):
 		gift_ui.close()
 	_show_aim(true)
-	if DisplayServer.get_name() != "headless":
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	take_mouse()
 
 # Le cadeau choisi : « amount » (0.0.9.14, #357 : choisi de 1 à GIFT_MAX ; avant : toujours GIFT_MAX), rangés où ils
 # tiennent ; GIFT_GROUND de plus au sol au plus. Rend le nombre reçu.
@@ -1134,6 +1136,7 @@ func _launch_ball(value: Dictionary, from: Vector3, speed: Vector3) -> Node3D:
 	add_child(flight)
 	flight.water_at = water_surface
 	flight.floor_of = ball_floor
+	flight.walls = terrain.walls
 	flight.launch(value, from, speed, [player.get_rid()] if is_instance_valid(player) else [])
 	flight.landed.connect(_ball_landed)
 	flight.bounced.connect(_ball_bounced)

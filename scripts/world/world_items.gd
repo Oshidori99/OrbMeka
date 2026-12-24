@@ -141,8 +141,8 @@ func close_inventory(recapture: bool = true) -> void:
 	close_ground_bag()
 	inventory_ui.close()
 	_show_aim(true)
-	if recapture and DisplayServer.get_name() != "headless":
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	if recapture:
+		take_mouse()
 const CarnetUI = preload("res://scripts/items/carnet_ui.gd")
 const NOTEBOOK_HINT := "Pour ouvrir le Carnet de route (commandes et premiers outils), appuyez sur O + C (aussi dans le menu Échap)."
 const NOTEBOOK_WALK := 4.0
@@ -203,8 +203,8 @@ func close_notebook(recapture: bool = true) -> void:
 	notebook_ui.close()
 	_set_hud_visible(true)
 	_show_aim(true)
-	if recapture and DisplayServer.get_name() != "headless":
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	if recapture:
+		take_mouse()
 
 func _on_notebook_inventory() -> void:
 	if game_mode != Inventory.SURVIVAL:
@@ -384,8 +384,8 @@ func close_crafting(recapture: bool = true) -> void:
 		notice_time = 6.0
 		crafting_ui.fallen_text = ""
 	apply_held()
-	if recapture and DisplayServer.get_name() != "headless":
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	if recapture:
+		take_mouse()
 
 # Ce qui est fabriqué : rangé dans les mains et les poches (Survie) ou l'inventaire (Créatif) ; ce qui ne tient pas tombe
 # au sol devant soi. 0.0.8.8 (demande de l'utilisateur) : en Survie, dans la première main (case 1) ; ce qu'elle tenait
@@ -435,6 +435,7 @@ const OLD_TWIG_LEAVES := 4
 
 func _create_ground_items() -> void:
 	ground = GroundItems.new()
+	ground.walls = terrain.walls
 	# 0.0.7.5 : cailloux et éclats au sol avec la matière des cailloux du monde (même aspect une fois reposés).
 	ground.stone_material = _pebble_material()
 	# 0.0.8.9 : pente du sol sous chaque objet (posé à plat sur elle).

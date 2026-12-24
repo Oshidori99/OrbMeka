@@ -29,6 +29,8 @@ func _initialize() -> void:
 				# Le dossier des sauvegardes donné en entier (images, fichiers posés à sa racine).
 				if line.contains("get_user_data_dir()"):
 					bad.append("%s:%d" % [file, index + 1])
+				# Lister le dossier du joueur, sans rien y écrire (barriere_test : le monde de test n'y laisse rien).
+				line = line.replace("_files(\"user://\")", "")
 				# Un chemin user:// : seulement les fichiers du joueur lus pour vérifier leur nom (user://parametres/…).
 				var at := line.find("\"user://")
 				while at >= 0:

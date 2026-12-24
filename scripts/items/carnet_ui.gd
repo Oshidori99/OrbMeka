@@ -19,6 +19,8 @@ signal sounded(sound: String)
 const DONE_COLOR := Color(0.55, 0.9, 0.5)
 const GOLD := Color(1.0, 0.86, 0.55)
 const LINE_COLOR := Color(0.62, 0.55, 1.0, 0.65)
+# Un trait qui passe derrière une case d'une autre suite : gris, discret.
+const BEHIND_COLOR := Color(0.66, 0.66, 0.7, 0.45)
 const TILE := 88.0
 const SPACING := Vector2(130.0, 134.0)
 # Assez grand pour lire les cases ; ce qui dépasse se voit en glissant.
@@ -245,6 +247,12 @@ func _build_view(body: HBoxContainer) -> void:
 		tile.add_child(mark)
 		marks[entry.id] = mark
 
+# Un trait vert une fois ses deux cases faites ; celui d'une case « plus_bas » reste gris.
+func line_color(entry: Dictionary, from: String) -> Color:
+	if entry.has("plus_bas"):
+		return BEHIND_COLOR
+	return Color(DONE_COLOR.r, DONE_COLOR.g, DONE_COLOR.b, 0.8) if notebook.is_done(entry.id) and notebook.is_done(from) else LINE_COLOR
+
 # Lignes entre chaque case et celle d'avant (à droite, ou juste dessous) ; vertes une fois les deux faites,
 # dessinées après les autres.
 func _draw_lines() -> void:
@@ -257,8 +265,7 @@ func _draw_lines() -> void:
 		var edge := Vector2(0.0, TILE + 18.0) if Carnet.is_below(entry) else Vector2(TILE, 0.0)
 		var from := center_of(Carnet.line_from(entry).id) + edge * 0.5 * text_scale
 		var to := center_of(entry.id) - edge * 0.5 * text_scale
-		var finished := notebook.is_done(entry.id) and notebook.is_done(Carnet.line_from(entry).id)
-		var color := Color(DONE_COLOR.r, DONE_COLOR.g, DONE_COLOR.b, 0.8) if finished else LINE_COLOR
+		var color := line_color(entry, Carnet.line_from(entry).id)
 		plan.draw_line(from, to, color, 4.0 * text_scale, true)
 		if not Carnet.has_extra_line(entry):
 			continue
@@ -267,25 +274,31 @@ func _draw_lines() -> void:
 		var first := center_of(entry.apres) + side
 		var last := center_of(entry.id) - side
 		var turn := center_of(entry.id).x - SPACING.x * 0.5 * text_scale
-		finished = notebook.is_done(entry.id) and notebook.is_done(entry.apres)
-		color = Color(DONE_COLOR.r, DONE_COLOR.g, DONE_COLOR.b, 0.8) if finished else LINE_COLOR
+		color = line_color(entry, entry.apres)
 		plan.draw_polyline(PackedVector2Array([first, Vector2(turn, first.y), Vector2(turn, last.y), last]), color, 4.0 * text_scale, true)
-	# Les détours en dernier, par-dessus le trait qu'ils croisent (un petit pont : le fond, puis le trait).
+	# 0.1.1.2 (#418) : vers une case « plus_bas » (Gourdin) : toujours gris, même fait : rien à voir avec la case devant lui.
 	for entry: Dictionary in nodes.filter(func(other: Dictionary) -> bool: return other.has("plus_bas")):
-		var path := detour(entry)
-		var finished := notebook.is_done(entry.id) and notebook.is_done(entry.parent)
-		plan.draw_line(path[2].lerp(path[3], 0.3), path[2].lerp(path[3], 0.7), Color(0.09, 0.075, 0.18), 14.0 * text_scale)
-		plan.draw_polyline(path, Color(DONE_COLOR.r, DONE_COLOR.g, DONE_COLOR.b, 0.8) if finished else LINE_COLOR, 4.0 * text_scale, true)
+		for piece: PackedVector2Array in pieces_behind(entry):
+			plan.draw_line(piece[0], piece[1], line_color(entry, Carnet.line_from(entry).id), 4.0 * text_scale, true)
 
-# Le trait d'une case mise « plus_bas » : il descend entre deux colonnes, à gauche des cases d'une autre suite (Gourdin,
-# sous la ligne de Cordelette).
-func detour(entry: Dictionary) -> PackedVector2Array:
-	var half := Vector2(0.0, (TILE + 18.0) * 0.5 * text_scale)
-	var first := center_of(Carnet.line_from(entry).id) + half
-	var last := center_of(entry.id) - half
-	var gap := Vector2(0.0, (SPACING.y - TILE - 18.0) * 0.5 * text_scale)
-	var side := Vector2(-SPACING.x * 0.5 * text_scale, 0.0)
-	return PackedVector2Array([first, first + gap, first + gap + side, last - gap + side, last - gap, last])
+# Le trait d'une case mise « plus_bas » : tout droit depuis la case au-dessus, derrière celles d'une autre suite (Gourdin,
+# derrière Sac en filet). Seulement ses morceaux entre les cases : une case pâle le laisserait voir à travers elle.
+func pieces_behind(entry: Dictionary) -> Array[PackedVector2Array]:
+	var half := (TILE + 18.0) * 0.5 * text_scale
+	var first := center_of(Carnet.line_from(entry).id)
+	var last := center_of(entry.id)
+	var between := []
+	for other: Dictionary in shown_nodes():
+		var at := center_of(other.id)
+		if is_equal_approx(at.x, last.x) and at.y > first.y + 1.0 and at.y < last.y - 1.0:
+			between.append(at.y)
+	between.sort()
+	var pieces: Array[PackedVector2Array] = []
+	var from := first.y + half
+	for y: float in between + [last.y]:
+		pieces.append(PackedVector2Array([Vector2(last.x, from), Vector2(last.x, y - half)]))
+		from = y + half
+	return pieces
 
 func _build_details(body: HBoxContainer) -> void:
 	var card := PanelContainer.new()

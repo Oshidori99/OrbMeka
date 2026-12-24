@@ -826,6 +826,7 @@ gains **estimés**, à mesurer avant de coder.
 | **Mains et corps du joueur** : réécrits à chaque image même sans bouger (`first_person_hand.gd`, `character_rig.gd`, `player.gd update_speed`) | Jamais mesuré | faible à moyen |
 | **Premier arbre coupé** : la toute première fois sur un PC, la carte graphique prépare les programmes du morceau qui tombe (`world.gd _warm_shaders` ne le fait d'avance que sur le Web) | Un arrêt de 155 à 175 ms (mesuré), une seule fois par PC et par version du pilote ; les shaders préparés à l'export (8.3) y aideraient sans doute aussi | moyen |
 | **Menus** : une page construite par image au démarrage (`app.gd _build_interface`) | 0,3 à 0,5 s avant la première image ; à faire avec la série des menus (0.1.2) | moyen |
+| **Conflits de touches** : les options de chaque action recalculées pour chaque paire (`controls.gd conflicts`) ; les préparer une fois avant la double boucle | 57 ms par recherche (mesuré le 24.12) : bouton « Conflits » et premier rapport de « Détecter les problèmes » | faible |
 | Petites choses : sons fabriqués refaits à chaque ouverture ; inventaire caché refait à chaque objet pris ; croix de visée cherchée parmi tous les nœuds | 1 à 3 ms, au cas par cas | faible |
 
 **À ajouter à l'outil de mesure** : il ne voit pas la visée (souris jamais prise), le joueur qui marche vraiment (sa physique est coupée) ni la

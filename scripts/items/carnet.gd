@@ -23,14 +23,14 @@ const TABS := [
 
 # Cases : id, nom court (sous la case), onglet, parent (case d'avant), touches, image, détails ; « objets » : avoir l'un
 # d'eux sur soi la coche. L'ordre des suites d'une même case : la première à sa droite, les autres sous elle
-# (« dessous » : elle aussi sous elle ; « plus_bas » : autant de lignes laissées à d'autres cases, son trait les contourne). « apres » : la case à faire avant, si ce n'est pas « parent ».
+# (« dessous » : elle aussi sous elle ; « plus_bas » : autant de lignes laissées à d'autres cases, son trait, gris, passe tout droit derrière elles). « apres » : la case à faire avant, si ce n'est pas « parent ».
 const NODES := [
 	{"id": "depart", "nom": "Départ", "onglet": "", "parent": "", "image": "objet:orbe_retour", "touches": "O + C : ce carnet",
 		"details": "De gauche à droite : du plus facile au plus difficile. Un clic sur une case : ses détails ; elle se coche toute seule quand c'est fait.\n\nL'ORBE DE RETOUR (Survie) : une dans une poche dès le début. En main, clic droit maintenu 1 s : retour au point de départ, et elle disparaît. Gardez-la pour sortir d'une grotte."},
 	# --- Fabrication ---
 	{"id": "tresser", "nom": "Ficelle", "onglet": "fabrication", "parent": "depart", "image": "menu:tresser", "touches": "F → Tresser", "objets": ["ficelle_ortie", "ficelle_lin", "ficelle_herbe"],
 		"details": "Pour toute la fabrication : F, choisir l'action et ses objets, puis garder le clic gauche appuyé (Tailler et Assembler : des clics).\n\nLe lin donne la ficelle la plus solide. L'ortie pique un peu."},
-	{"id": "eclat", "nom": "Pierre et bois", "onglet": "fabrication", "parent": "tresser", "image": "menu:tailler", "touches": "F → Tailler", "objets": ["eclat_silex", "eclat_calcaire"],
+	{"id": "eclat", "nom": "Tailler", "onglet": "fabrication", "parent": "tresser", "image": "menu:tailler", "touches": "F → Tailler", "objets": ["eclat_silex", "eclat_calcaire"],
 		"details": "Tailler la pierre donne un éclat tranchant. Avec lui, on travaille aussi le bois : gourdin, épieu, écorcer, fendre.\nEn main, on récolte les fibres DEUX FOIS PLUS VITE et l'ortie pique moins.\nIl s'use : 40 usages en silex, 20 en calcaire."},
 	{"id": "tete", "nom": "Tête taillée", "onglet": "fabrication", "parent": "eclat", "image": "objet:tete_hache", "touches": "F → Tailler", "objets": ["tete_hache", "tete_pioche"],
 		"details": "Plus la pierre est grande (taille 5 au mieux), meilleure est la tête. Le silex est le plus dur."},

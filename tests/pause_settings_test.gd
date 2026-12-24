@@ -24,6 +24,81 @@ func key(code: int) -> void:
 	event.pressed = true
 	root.push_input(event)
 
+func wait(seconds: float) -> void:
+	await create_timer(seconds, true).timeout
+
+# 0.1.1.2 (#415) : « Le jeu continue pendant la pause ».
+func _pause_that_continues(app: Control, settings: Settings, id: String) -> void:
+	var switch: CheckButton = app.choice_switches.pause_continues
+	check(Settings.CHOICES.pause_continues.default == "off" and Settings.menu_of("pause_continues") == "general" and settings.values.pause_continues == "off", "the game stops in pause by default")
+	app.open_world(id)
+	var world: Node3D = app.active_world
+	world.set_game_mode("survival", true)
+	await wait(0.2)
+	check(not world.menu_open, "playing: no menu over the game")
+	# Vraie pause : rien ne bouge, aucun dégât possible.
+	app.pause_game()
+	check(switch.is_visible_in_tree() and not switch.button_pressed and app.pause_continues_note.text.contains("Vraie pause") and not app.setting_resets.pause_continues.visible, "the pause page has the switch, off, with one sentence")
+	check(paused and world.menu_open and not app.live_backdrop, "off: real pause, the menu covers the game")
+	var clock: float = world.day_time
+	var life: float = world.health.value
+	await wait(0.3)
+	check(world.day_time == clock and world.health.value == life and not world.can_process(), "real pause: the world and life do not change")
+	# Changé pendant le menu : effet immédiat, dans les deux sens.
+	switch.button_pressed = true
+	check(not paused and app.page == "pause" and world.menu_open and app.live_backdrop and app.pause_continues_note.text.contains("blessé"), "switched on in the menu: the world goes on at once, the menu stays")
+	var file: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(settings.file_path("general")))
+	check(file.pause_continues == "on" and Settings.new(settings.storage_path).values.pause_continues == "on", "the choice is kept in parametres-generaux.json")
+	await wait(0.3)
+	check(world.day_time != clock, "time goes on behind the menu")
+	check(not app.backdrop.material.shader.code.contains("hint_screen_texture") and app.frozen_texture == null and not app.get_viewport().disable_3d, "the world is seen live, without blur or copy of the screen")
+	switch.button_pressed = false
+	check(paused and app.page == "pause" and app.frozen_texture == null and not app.get_viewport().disable_3d, "switched off: stopped at once, without a photo of the menu")
+	clock = world.day_time
+	await wait(0.2)
+	check(world.day_time == clock, "the world is stopped again")
+	switch.button_pressed = true
+	app.resume_game()
+	check(app.page == "playing" and not paused and not world.menu_open and not app.live_backdrop, "resume: no menu over the game any more")
+	# Déjà activé en ouvrant le menu ; Paramètres et Informations depuis la pause ; blessé derrière.
+	app.pause_game()
+	check(app.page == "pause" and not paused and world.menu_open and app.live_backdrop and app.frozen_texture == null and Input.mouse_mode == Input.MOUSE_MODE_VISIBLE, "on: the menu opens, nothing stops, the mouse is free")
+	app.pause_settings_button.pressed.emit()
+	check(app.page == "settings" and not paused and world.menu_open, "Paramètres from the pause: the game goes on")
+	life = world.health.value
+	world.hurt(1, "chute", Vector3.ZERO, true)
+	await wait(0.1)
+	check(world.health.value < life and app.page == "settings" and app.menu_root.visible, "hurt behind the menu: the menu stays open")
+	app._choose("menu_depth", "on")
+	check(settings.values.pause_continues == "on", "another setting changed keeps the choice")
+	key(KEY_ESCAPE)
+	app.info_button.pressed.emit()
+	check(app.page == "world_info" and not paused and world.menu_open, "Informations du monde: the game goes on")
+	key(KEY_F3)
+	check(app.page == "world_info" and world.menu_open, "F3 in the menu: still the menu")
+	key(KEY_ESCAPE)
+	app.notebook_button.pressed.emit()
+	check(app.page == "playing" and world.notebook_open and not world.menu_open, "Carnet from the pause opens over the game")
+	key(KEY_ESCAPE)
+	# À bout de forces derrière Paramètres : le menu laisse la place.
+	app.pause_game()
+	app.pause_settings_button.pressed.emit()
+	world.hurt(100000, "chute", Vector3.ZERO, true)
+	check(world.death_open, "dead behind the menu")
+	await process_frame
+	await process_frame
+	check(app.page == "playing" and not app.menu_root.visible and not world.menu_open and not paused, "the menu leaves its place to the death screen")
+	check(Input.mouse_mode == Input.MOUSE_MODE_VISIBLE and world.death_button.is_visible_in_tree() and world.death_button.has_focus(), "mouse free, « Revenir au départ » ready")
+	key(KEY_ESCAPE)
+	check(app.page == "playing" and world.death_open, "Escape does nothing on the death screen")
+	world.death_button.pressed.emit()
+	check(not world.death_open and world.health.value > 0, "back at the start, alive")
+	app.pause_game()
+	check(app.page == "pause" and not paused, "the menu opens again afterwards")
+	key(KEY_F1)
+	check(app.page == "worlds" and not is_instance_valid(app.active_world) and not paused and not app.live_backdrop, "F1 from the live pause returns to the worlds")
+	settings.values.pause_continues = "off"
+
 func _run() -> void:
 	root.size = Vector2i(1280, 720)
 	var fixture := "res://.godot/pause-settings-%d.json" % Time.get_ticks_usec()
@@ -101,6 +176,7 @@ func _run() -> void:
 	app.resume_game()
 	check(app.page == "playing" and not paused, "resume after settings")
 	app.return_to_worlds()
+	await _pause_that_continues(app, settings, normal.id)
 	check(Input.mouse_mode == Input.MOUSE_MODE_VISIBLE, "verification never captures pointer")
 	root.remove_child(app)
 	app.queue_free()

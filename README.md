@@ -1,4 +1,4 @@
-# OrbMeka™ 0.1.1.1
+# OrbMeka™ 0.1.1.3
 
 Jeu de construction et d'exploration en 3D, fait avec Godot 4.7.2 (GDScript).
 Monde au terrain lisse qu'on peut creuser et sculpter, généré à partir d'une graine.
@@ -39,8 +39,9 @@ Monde au terrain lisse qu'on peut creuser et sculpter, généré à partir d'une
   modifiables), launcher Windows.
 
 ## Suite prévue
-- **0.1 — Enfin un jeu (presque)** : d'abord les paramètres (**0.1.1 — Aide et clavier**, **0.1.2 — Menus et sauvegarde**,
-  **0.1.3 — Launcher et PC**), puis **0.1.4 — Nekoshi, faim et gestes**, **0.1.5 — Outils et construire**, **0.1.6 — Manger, boire et la nuit** ; ensuite le monde
+- **0.1 — Enfin un jeu (presque)** : d'abord les paramètres (**0.1.1 — Aide et clavier**, **0.1.2 — Menus et réglages**,
+  **0.1.3 — Sauvegarde et chargement**, **0.1.4 — Launcher et PC**), puis **0.1.5 — Nekoshi, faim et gestes**, **0.1.6 — Outils et construire**,
+  **0.1.7 — Manger, boire et la nuit** ; ensuite le monde
   (terrain et forêts, eau, ciel et climat).
 - Plus tard : métaux, cultures.
 
@@ -92,7 +93,7 @@ Objectif : aucun risque juridique, ni en droit suisse ou européen, ni vis-à-vi
     Détails : assets/sounds/CREDITS.txt.
   - Polices de secours de la version Web (0.0.4.17) : DejaVu Sans (licence Bitstream Vera / Arev,
     libre) et Noto Emoji (SIL Open Font License 1.1) ; textes dans assets/fonts/ et LICENCES.txt.
-- Godot Engine (licence MIT) et ses composants : mentions dans Paramètres → Licences et dans
+- Godot Engine (licence MIT) et ses composants : mentions dans Paramètres → Aide et info → Licences et dans
   LICENCES.txt (docs/LICENCES.txt), livré à côté du jeu dans chaque zip et sur itch.io (0.0.4.17).
 - Nom « OrbMeka » : aucune marque trouvée dans TMview (UE, Suisse et autres offices, 24.10.2026) ;
   pas un registre officiel, à revérifier avant un lancement public. ™ permis, ® seulement si déposée.

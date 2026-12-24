@@ -11,6 +11,7 @@ extends RefCounted
 # « grotte » (0.0.8.95 : surfaces des zones de grotte d'une colonne, sans changement du joueur autour elle aussi).
 # Même graine = même monde : mêmes fonctions, mêmes nombres (tests/workers_test.gd compare avec le fil principal).
 const SmoothTerrain = preload("res://scripts/terrain/smooth_terrain.gd")
+const TestTerrain = preload("res://scripts/terrain/test_terrain.gd")
 const FarTerrain = preload("res://scripts/terrain/far_terrain.gd")
 const TerrainMaterials = preload("res://scripts/terrain/terrain_materials.gd")
 const WorldBasics = preload("res://scripts/world/world_basics.gd")
@@ -180,7 +181,7 @@ func _is_stopping() -> bool:
 	return stopping
 
 func _run(terrain_seed: int, flat_spots: Array, options: Dictionary, keep_plan: bool) -> void:
-	var terrain := SmoothTerrain.new()
+	var terrain: SmoothTerrain = TestTerrain.make(options)
 	terrain.setup(terrain_seed, flat_spots, options, false)
 	# 0.0.9.21 (#327, D2) : le plan de la graine, s'il est déjà gardé (sinon préparée ici, comme avant).
 	terrain.read_plan()

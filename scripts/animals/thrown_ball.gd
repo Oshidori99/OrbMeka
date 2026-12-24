@@ -38,6 +38,8 @@ var model: MeshInstance3D
 var water_at: Callable
 # Le sol là où il n'est pas encore solide (loin du joueur : world_animals.gd ball_floor ; -INF : il l'est, le rayon suffit).
 var floor_of: Callable
+# 0.1.1.3 (#289) : le mur invisible du monde de test (m) : elle rebondit dessus. INF : aucun mur.
+var walls := INF
 
 func launch(ball: Dictionary, from: Vector3, start_velocity: Vector3, skip: Array) -> void:
 	value = ball.duplicate(true)
@@ -67,6 +69,12 @@ func step(delta: float) -> void:
 		_fly(delta)
 	if done:
 		return
+	if absf(at.x) > walls:
+		at.x = clampf(at.x, -walls, walls)
+		velocity.x *= -BOUNCE
+	if absf(at.z) > walls:
+		at.z = clampf(at.z, -walls, walls)
+		velocity.z *= -BOUNCE
 	global_position = at
 	# Elle tourne sur elle-même dans le sens de sa course.
 	var moved := at - before

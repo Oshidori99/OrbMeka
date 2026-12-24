@@ -26,8 +26,11 @@ func apply(app: Control, values: Dictionary) -> void:
 func panels_fit(app: Control, tag: String) -> void:
 	var view: Vector2 = app.get_viewport().get_visible_rect().size
 	var ok := true
-	for page_name in ["home", "settings", "information", "history", "worlds", "create", "world_settings", "rename", "delete", "developer_confirm"]:
-		app.show_page(page_name)
+	for page_name in ["home", "settings", "game_info", "history", "worlds", "create", "world_settings", "rename", "delete", "developer_confirm"]:
+		app.show_page("settings" if page_name == "game_info" else page_name)
+		if page_name == "game_info":
+			app.open_help()
+			app.open_help_topic("game_info")
 		await process_frame
 		await process_frame
 		var rect: Rect2 = app.menu_panel.get_global_rect()

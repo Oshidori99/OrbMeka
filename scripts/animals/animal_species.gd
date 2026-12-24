@@ -397,6 +397,9 @@ static func families(terrain: SmoothTerrain, world_seed: int, species: String, v
 	if not SPECIES.has(species) or terrain == null or terrain.generation_options.is_empty():
 		return []
 	var info: Dictionary = density_info(species, version)
+	# 0.1.1.3 (#289) : le monde de test : une famille de chaque espèce, à une place fixe.
+	if terrain.has_method("test_family"):
+		return [terrain.test_family(species, info)]
 	var homes: Array = []
 	# 0.0.9.5 : l'habitat d'une ancienne version d'apparition (« habitat_1 » : celui de la version 1) reste le sien.
 	match str(info.get("habitat_%d" % version, info.habitat)):

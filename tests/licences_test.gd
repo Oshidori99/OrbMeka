@@ -59,20 +59,31 @@ func _run() -> void:
 	root.add_child(app)
 	current_scene = app
 	await process_frame
-	# Paramètres → Licences, dernier onglet (Windows et Web).
-	check(app.SETTINGS_SECTIONS.keys()[-1] == "licences" and app.SETTINGS_SECTIONS.licences == "Licences", "Licences: last tab of Paramètres")
+	# 0.1.1.2 (#285) : Paramètres → Aide et info, dernier onglet (Windows et Web) → Licences.
+	check(app.SETTINGS_SECTIONS.keys()[-1] == "help" and app.SETTINGS_SECTIONS.help == "Aide et info" and not app.SETTINGS_SECTIONS.has("licences"), "Aide et info: last tab of Paramètres, in place of Licences")
 	app.show_page("settings")
-	app.settings_tabs.licences.pressed.emit()
-	check(app.settings_sections.licences.visible and app.licences_text.text == summary and app.licences_text.is_visible_in_tree(), "Licences tab shows the notices")
-	# 0.0.5.28 : aussi depuis Informations ; Retour et Échap y reviennent.
-	app.show_page("information")
-	app.information_licences_button.pressed.emit()
-	check(app.page == "settings" and app.settings_sections.licences.visible and app.licences_text.is_visible_in_tree(), "Informations opens the Licences page")
+	app.settings_tabs.help.pressed.emit()
+	check(app.help_cards.is_visible_in_tree() and app.help_buttons.keys() == app.HELP_TOPICS.keys() and app.help_buttons.licences.text == "Licences" and not app.licences_text.is_visible_in_tree(), "Aide et info shows one case per subject")
+	app.help_buttons.licences.pressed.emit()
+	check(app.settings_sections.help.visible and not app.help_cards.visible and app.licences_text.text == summary and app.licences_text.is_visible_in_tree(), "its Licences case shows the whole notices, word for word")
 	app.settings_back_button.pressed.emit()
-	check(app.page == "information", "back from Licences returns to Informations")
-	app.information_licences_button.pressed.emit()
+	check(app.page == "settings" and app.help_cards.is_visible_in_tree() and not app.licences_text.is_visible_in_tree(), "Retour goes back to the cases")
+	app.help_buttons.licences.pressed.emit()
 	app._cancel_page()
-	check(app.page == "information" and not app.licences_from_information, "Escape from Licences returns to Informations")
+	check(app.page == "settings" and app.help_cards.is_visible_in_tree(), "Escape too")
+	app.help_buttons.licences.pressed.emit()
+	app.settings_tabs.help.pressed.emit()
+	check(app.help_cards.is_visible_in_tree(), "a click on the tab shows the cases again")
+	app.settings_back_button.pressed.emit()
+	check(app.page == "home", "Retour from the cases leaves Paramètres")
+	# 0.1.1.3 (#423) : aussi depuis « Aide et info » de l'accueil ; Retour et Échap reviennent aux cases, puis à l'accueil.
+	app.information_button.pressed.emit()
+	app.help_buttons.licences.pressed.emit()
+	check(app.licences_text.is_visible_in_tree() and app.licences_text.text == summary, "home: Aide et info shows the same Licences page")
+	app._cancel_page()
+	check(app.page == "settings" and app.help_cards.is_visible_in_tree(), "Escape: back to the cards")
+	app._cancel_page()
+	check(app.page == "home" and app.information_button.text == "Aide et info", "Escape again: home")
 	app.show_page("home")
 	check(summary.contains("DejaVu Sans") and summary.contains("Noto Emoji") and file_text.contains("--- Police Noto Emoji ---") and file_text.contains("SIL OPEN FONT LICENSE"), "fonts credited, licence texts included")
 	# Polices de secours : seulement dans un navigateur (ici forcées pour le test).

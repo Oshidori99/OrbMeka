@@ -3,7 +3,64 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Enfin un jeu (presque) — Paramètres 3 : Aide et clavier » (0.1.1) ===
 
-0.1.1.1 — Accueil 0.1, raccourcis et carnet : un grand « 0.1 » discret dans le décor de l'accueil, avec une frise des séries ; I ouvre l'inventaire, F la fabrication, Alt + B le menu des actions (une touche déjà choisie par le joueur reste la sienne) ; carnet de route en onglets, de gauche à droite, avec des textes presque deux fois plus courts ; la balle de fibres se fait dans « Tresser » ; « Refaire le lien » : une seule fois par outil (et la tête d'un outil défait garde son usure) ; nouvelle page Animaux : repas donnés, caresses, balles, pelote, coups, pire et meilleure confiance, espèce par espèce ; les mondes ne changent pas
+0.1.1.3 — Clavier vérifié et monde de test
+- Accueil : le bouton « Aide et info » remplace « Informations ». Il ouvre les mêmes cases que Paramètres → Aide et info ; Retour ramène à l'accueil.
+- Informations du jeu : nouvelle case d'Aide et info. Elle contient tout ce qui était dans « Informations » (taille du monde, Génération du monde, Mises à jour).
+- Informations du jeu, Retour : le bouton reste toujours visible en bas, comme dans Licences ; seul le texte défile.
+- Tester le clavier et monde de test : nouvelle case d'Aide et info. Elle te demande quelques touches (« Passer » pour sauter), puis ouvre le monde de test. S'il y a un problème, elle le montre d'abord, avec « Jouer quand même ». Pendant une partie, cette case est cachée.
+- Clavier reconnu : le jeu reconnaît QWERTZ, QWERTY et AZERTY, sur PC et sur le Web. Le nom des touches affiché suit ton vrai clavier (avant, sur le Web : toujours celui d'un QWERTY).
+- Clavier sur le Web : aucun navigateur ne donne le nom du clavier. Chrome et Edge le laissent deviner quand le jeu est seul dans son onglet ; sinon, un appui sur la lettre Z suffit.
+- Clavier sur le Web, page quittée : si le jeu perd le clavier, le personnage s'arrête (avant : il pouvait continuer d'avancer si une touche était tenue).
+- Problème clavier (Paramètres → Aide et info) : montre le clavier de l'ordinateur et celui du jeu, en rouge s'ils sont différents. « Actualiser » regarde à nouveau. Appuie sur une touche : tu vois sa place sur un clavier dessiné, la lettre reçue et ce qu'elle fait dans le jeu.
+- Problème clavier, choix : « Automatique » (par défaut), QWERTZ, QWERTY ou AZERTY à la main.
+- Problème clavier, navigateurs : sur le Web, une petite liste dit dans lesquels le clavier est détecté tout seul, et lesquels n'ont pas encore été essayés.
+- Adapter mes touches : si tu n'as choisi aucune touche, elles suivent ton clavier toutes seules. Sinon, ce bouton apparaît quand il sert et remet à leur place les touches restées sur l'ancien clavier. Celles que tu as choisies ne bougent jamais.
+- Détecter les problèmes (Paramètres → Aide et info) : le jeu demande sept touches, une par une, puis trois ensemble. Il donne une liste verte, orange ou rouge : touche muette ou bloquée, mauvais clavier, deux actions sur la même touche, Verr. Maj ou Verr. Num, jeu qui ne reçoit plus le clavier (Web). Chaque problème dit quoi faire.
+- Copier le rapport : copie cette liste pour l'envoyer à qui tu veux. Le jeu n'envoie rien lui-même.
+- Clavier AZERTY : O + M (grande carte) et M + R (point de repère) suivent la vraie touche M (avant : elle n'était pas trouvée).
+- Noms des touches sur PC : le jeu affiche ce qui est écrit sur la touche (avant, sur un clavier suisse : « Apostrophe » pour la touche É).
+- Monde de test : un petit monde de 64 × 64 m, en Créatif, toujours le même, deux fois moins haut et moins profond qu'un monde normal. Tu y arrives sans rien créer.
+- Monde de test, contenu : un exemple de chaque arbre (4, en 5 tailles), plante, rocher (7 tailles), caillou, branche, matière du sol (12, en carrés) et animal (7 espèces). Aussi un étang, une colline enneigée et une grotte qui descend jusqu'à la Roche-mère. Pas de rivière ni de crevasse.
+- Monde de test, bord : un mur invisible tout autour. Rien ne le passe : ni toi (à pied, à la nage, en volant ou en creusant), ni les animaux, ni un épieu, une balle ou un objet lancé, ni un arbre abattu, ni l'eau. Derrière, il n'y a rien à voir ni à calculer.
+- Monde de test, mode : tu peux passer en Survie dans la pause (Paramètres → Monde). Il revient en Créatif à la prochaine entrée.
+- Monde de test, remis à neuf : tout ce que tu y fais disparaît quand tu en sors. Rien n'est enregistré, il n'est pas dans « Mes mondes », et le menu Échap te ramène à l'accueil.
+- Nom de ce que tu vises : la neige, le charbon et la Roche-mère disent maintenant leur nom, dans tous les mondes (avant : aucun texte).
+- Sol plat jamais touché : il porte maintenant jusqu'au bord de son dessin (avant : un épieu ou une balle pouvait traverser une bande de 25 cm).
+- Mini-carte : au bord du monde, elle s'arrête au bord (avant : la couleur du bord continuait au-delà).
+- Tes mondes ne changent pas.
+
+0.1.1.2 — Aide et info, pause au choix, notes de version claires
+- Aide et info : nouvel onglet des Paramètres, à la place de « Licences ». La page Licences est dedans, entière, avec le même texte. Les aides pour le clavier viendront au même endroit.
+- Pause (Échap) : nouvel interrupteur « Le jeu continue pendant la pause ». Désactivé, comme avant, le monde s'arrête et tu ne risques rien. Activé, le temps, l'eau, les animaux et les feux continuent derrière le menu, et tu peux être blessé en Survie.
+- Pause, image : quand le jeu continue, on voit le monde bouger derrière le menu, un peu assombri et sans flou.
+- À bout de forces : deux nouveaux boutons sous « Revenir au départ ». « Revenir à l'accueil » ferme le monde, « Quitter le jeu » ferme tout (pas sur le Web). Le monde est enregistré : en le rouvrant, tu es au point de départ, vie pleine.
+- Cadeau d'un animal : il attend que le menu soit fermé (avant : il pouvait s'ouvrir pendant la pause).
+- Notes de version : un titre court, puis un point par nouveauté (avant : une seule longue ligne). C'est le même texte dans le jeu, dans le launcher et sur GitHub.
+- Launcher : la liste ne montre que le titre court de chaque version. Un petit « i » à droite ouvre tout ce qu'elle a changé.
+- Launcher, versions non publiées : le « i » d'une version montre aussi les nouveautés des versions sorties entre-temps sans être publiées.
+- Carnet de route : la case « Pierre et bois » s'appelle « Tailler », comme le bouton de la fabrication (F → Tailler).
+- Carnet, trait vers Gourdin : tout droit et gris, derrière « Sac en filet » (avant : un détour avec plusieurs coudes). Il reste gris, même une fois Tailler et Gourdin faits. Le trait de Cordelette à « Sac en filet » n'est plus coupé.
+- Tes mondes ne changent pas.
+
+0.1.1.1 — Accueil 0.1, touches simplifiées et carnet en onglets
+- Inventaire : il s'ouvre avec I (avant : O + I).
+- Fabrication : elle s'ouvre avec F (avant : O + F).
+- Menu des actions : il s'ouvre avec Alt + B (avant : B + T). T change toujours de ligne.
+- Tes touches : si tu en avais déjà choisi une toi-même, elle ne change pas.
+- Poignée de terre ou de sable : R tenu, puis I. L'inventaire ne s'ouvre plus par erreur.
+- Souris : les deux boutons du pouce peuvent être choisis dans Paramètres → Contrôles. Aucun n'est réglé d'avance.
+- Carnet de route (O + C) : quatre onglets, Fabrication, Commandes, Récupérer et Animaux (avant : un seul grand arbre).
+- Carnet, rangement : il se lit de gauche à droite, et les petites suites sont juste sous leur case. Par exemple, Cordelette, Détresser, Pelote et Balle sont sous Ficelle.
+- Carnet, traits : un trait devient vert quand ses deux cases sont faites. Un nouveau trait relie Archet à feu à Allumer le feu.
+- Carnet, textes : presque deux fois plus courts. Les touches F1, F3, H et le choix de la case en main y sont maintenant.
+- Page Animaux du carnet : une carte par espèce. En Survie, une ombre avec « ? » tant que tu ne l'as pas rencontrée ; en Créatif, toutes sont visibles.
+- Souvenirs des animaux : repas donnés (lesquels et combien), caresses, balles lancées, parties de pelote, coups, pire et meilleure confiance, première rencontre. Balles, pelote, détail des repas et confiance se comptent à partir de cette version.
+- Balle de fibres : elle se fabrique dans F → Tresser (avant : Assembler).
+- Refaire le lien : une seule fois par hache ou pioche (avant : sans limite). Ensuite, il faut en fabriquer une autre. Les outils d'avant ont encore droit à une fois.
+- Défaire un outil : la tête garde son usure (avant : défait puis remonté, l'outil redevenait neuf). Ses détails le disent.
+- Accueil : un grand « 0.1 » en pierre dans le décor, le nom de la série, et neuf images dont une allumée pour la série en cours.
+- Accueil, animaux : Nekoshi et l'écureuil courent sous le menu (avant : cachés sous le bord de l'écran). La caméra tourne un peu moins.
+- Tes mondes ne changent pas.
 
 === Thème « Animaux » (0.0.9) ===
 

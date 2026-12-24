@@ -800,8 +800,13 @@ func _place_split(tree: Node3D, made: Node3D, number: int, t: float) -> void:
 	made.global_basis = turned
 	var model: Node3D = made.get_node("Modele")
 	made.global_position = pivot + along * CUT_GAP - turned * (model.transform * at)
+	# 0.1.1.3 (#289) : monde de test : contre le mur, le bout détaché tourne de l'autre côté.
+	if terrain.walls < INF and _wall_excess(made) != Vector3.ZERO:
+		made.global_basis = Basis(Vector3.UP, -CUT_TURN) * tree.global_basis
+		made.global_position = pivot + along * CUT_GAP - made.global_basis * (model.transform * at)
 	var part_at := Time.get_ticks_usec() if perf_on else 0
 	_rest_rigid(made)
+	_keep_inside(made)
 	if perf_on:
 		part_at = _perf_next("coupe_bout_pose", part_at)
 	_bend_into_ground(made, _lying_direction(made))
@@ -861,6 +866,14 @@ func _drop_branch(tree: Node3D, part: int, number: int, t: float) -> void:
 		if aside != Vector3.ZERO:
 			end_center += aside
 			end_center.y = _ground_at(end_center, made) + radius
+	# 0.1.1.3 (#289) : monde de test : elle se couche en entier en dedans du mur invisible.
+	if terrain.walls < INF:
+		var reach := (float(main[2]) - float(main[1])) * 0.5 * tree.scale.x if not main.is_empty() else 0.5
+		var inside := _branch_inside(tree, made, center, turn, end_center, flat, reach, small)
+		turn = Quaternion(Vector3.UP, inside[0]) * turn
+		flat = flat.rotated(Vector3.UP, inside[0])
+		end_center += inside[1]
+		end_center.y = _ground_at(end_center, made) + radius
 	var drop_height := maxf(center.y - end_center.y, 0.05)
 	var seconds := clampf(sqrt(2.0 * drop_height / 9.8), BRANCH_FALL_MIN, BRANCH_FALL_MAX)
 	var start_basis := made.global_basis
@@ -876,6 +889,7 @@ func _drop_branch(tree: Node3D, part: int, number: int, t: float) -> void:
 			return
 		made.remove_meta("falling")
 		_rest_rigid(made)
+		_keep_inside(made)
 		_part_collision(made, false)
 		_bend_into_ground(made, flat)
 		_impact_sound(made.global_position)
@@ -963,12 +977,13 @@ func _fall_part(tree: Node3D, part: int, number: int, t: float) -> void:
 	var start: Vector3 = _model_of(tree) * at
 	var toward := player.global_position - tree.global_position if is_instance_valid(player) else Vector3.FORWARD
 	toward.y = 0.0
-	var direction := toward.normalized() if toward.length() > 0.05 else Vector3.FORWARD
+	var ahead: float = Trees.trunk(int(tree.get_meta("kind", 0)), int(tree.get_meta("size", 3))).x * tree.scale.x + 0.15
+	var direction := _fall_inside(tree, toward.normalized() if toward.length() > 0.05 else Vector3.FORWARD, made, start, ahead)
 	var axis := Vector3.UP.cross(direction).normalized()
 	var upright: Basis = tree.global_basis
 	made.set_meta("upright", upright)
 	var radius := TreeParts.true_thickness(piece, t) * tree.scale.x * 0.5
-	var beside: Vector3 = tree.global_position + direction * (Trees.trunk(int(tree.get_meta("kind", 0)), int(tree.get_meta("size", 3))).x * tree.scale.x + 0.15)
+	var beside: Vector3 = tree.global_position + direction * ahead
 	var end := Vector3(beside.x, _ground_at(beside, tree) + radius, beside.z)
 	# 0.0.8.2 (#229) : le haut coupé se couche depuis la souche : ce qui reste au-dessus de la coupe blesse aussi.
 	var hit := _tree_hit(tree, beside, direction, maxf(start.y - tree.global_position.y, 0.0), radius * 2.0)
@@ -996,6 +1011,7 @@ func _fall_part(tree: Node3D, part: int, number: int, t: float) -> void:
 		if perf_on:
 			part_at = _perf_next("pose_appuis", part_at)
 		_rest_rigid(made)
+		_keep_inside(made)
 		if perf_on:
 			part_at = _perf_next("pose_rigide", part_at)
 		_part_collision(made, false)
@@ -1456,11 +1472,127 @@ func _restore_parts(tree: Node3D) -> void:
 			column_objects[column].erase(tree)
 		tree.queue_free()
 
+# 0.1.1.3 (#289) : monde de test : rien ne se couche à travers le mur invisible, couronne et feuilles comprises. Ailleurs
+# (pas de mur), tout sort à la première ligne : rien n'est calculé, rien ne change.
+const WALL_TURN := PI / 36.0
+const WALL_SLICE := 0.5
+
+# Un arbre qui tomberait par-dessus le bord tourne sa chute, juste assez pour se coucher en entier dedans. « made », « from »,
+# « ahead » : pour le haut d'un arbre coupé debout, son morceau, le point de la coupe et de combien il part devant la souche.
+func _fall_inside(tree: Node3D, direction: Vector3, made: Node3D = null, from := Vector3.INF, ahead := 0.0) -> Vector3:
+	if terrain.walls == INF:
+		return direction
+	_leave_series(tree)
+	var node := tree if made == null else made
+	var start := tree.global_position if made == null else from
+	# Couché, la hauteur devient la distance au pied, et la largeur reste sur les côtés : le plus grand rayon par tranche.
+	var widths := {}
+	for point in _placed_points(node):
+		var slice := roundi((point.y - start.y) / WALL_SLICE)
+		widths[slice] = maxf(widths.get(slice, 0.0), Vector2(point.x - start.x, point.z - start.z).length())
+	var room: float = terrain.walls - _bend_room(node)
+	var foot := tree.global_position
+	var best := direction
+	var least := INF
+	for step in range(roundi(PI / WALL_TURN) + 1):
+		for side: float in [1.0, -1.0]:
+			var turned := direction.rotated(Vector3.UP, side * step * WALL_TURN)
+			var out := 0.0
+			for slice: int in widths:
+				var along := ahead + slice * WALL_SLICE
+				var width: float = widths[slice]
+				out = maxf(out, absf(foot.x + turned.x * along) + absf(turned.z) * width + absf(turned.x) * WALL_SLICE * 0.5 - room)
+				out = maxf(out, absf(foot.z + turned.z * along) + absf(turned.x) * width + absf(turned.z) * WALL_SLICE * 0.5 - room)
+			if out <= 0.0:
+				return turned
+			if out < least:
+				least = out
+				best = turned
+	return best
+
+# Les points d'un arbre ou d'un morceau, à leur place dans le monde (points gardés, mesh_arrays.gd) ; son modèle de loin
+# aussi, un peu plus large (caché pour un morceau).
+func _placed_points(node: Node3D) -> PackedVector3Array:
+	var result := PackedVector3Array()
+	for name in ["Detail", "Loin"]:
+		var shown: MeshInstance3D = node.get_node_or_null("Modele/" + name)
+		if shown == null or shown.mesh == null or not shown.visible:
+			continue
+		for surface in range(shown.mesh.get_surface_count()):
+			result.append_array(shown.global_transform * (MeshArrays.of(shown.mesh, surface)[Mesh.ARRAY_VERTEX] as PackedVector3Array))
+	return result
+
+# De combien les branches du dessous s'écartent en touchant le sol (_bend_into_ground : son « spread_max », plus 5 cm).
+func _bend_room(node: Node3D) -> float:
+	return 0.15 if _light_tree(node) else 0.65
+
+# Ce qu'il faut ajouter à la place d'une forme [coin bas, coin haut] (x, z) pour qu'elle soit dedans.
+func _wall_shift(low: Vector2, high: Vector2, room: float) -> Vector2:
+	return Vector2(minf(room - high.x, 0.0) + maxf(-room - low.x, 0.0), minf(room - high.y, 0.0) + maxf(-room - low.y, 0.0))
+
+# De combien ramener cet arbre ou ce morceau couché pour qu'il soit dedans (zéro : il y est).
+func _wall_excess(node: Node3D) -> Vector3:
+	var low := Vector2(INF, INF)
+	var high := -low
+	for point in _placed_points(node):
+		var flat := Vector2(point.x, point.z)
+		low = low.min(flat)
+		high = high.max(flat)
+	if low.x > high.x:
+		return Vector3.ZERO
+	var shift := _wall_shift(low, high, terrain.walls - _bend_room(node))
+	return Vector3(shift.x, 0.0, shift.y)
+
+# Une fois posé : les quelques centimètres qui dépasseraient encore du mur (il a basculé sur ses appuis) sont repris.
+func _keep_inside(node: Node3D) -> void:
+	if terrain.walls < INF:
+		node.global_position += _wall_excess(node)
+
+# Une branche coupée qui se coucherait à travers le mur : [de combien elle se tourne en tombant (radians), de combien elle
+# s'écarte]. Le plus petit mouvement, sans la coucher en travers du tronc encore debout ni (petite) sur le joueur.
+func _branch_inside(tree: Node3D, made: Node3D, center: Vector3, turn: Quaternion, end_center: Vector3, flat: Vector3, half: float, small: bool) -> Array:
+	var spots := PackedVector2Array()
+	for point in Transform3D(Basis(turn), Vector3.ZERO) * (Transform3D(Basis.IDENTITY, -center) * _placed_points(made)):
+		spots.append(Vector2(point.x, point.z))
+	spots = Geometry2D.convex_hull(spots)
+	var room: float = terrain.walls - _bend_room(made)
+	var standing := not _tree_is_lying(tree)
+	var clear := _tree_lift(tree) + 0.3
+	var foot := Vector2(tree.global_position.x, tree.global_position.z)
+	var best := [0.0, Vector3.ZERO]
+	var least := INF
+	for step in range(roundi(PI / WALL_TURN) + 1):
+		for side: float in [1.0, -1.0]:
+			var angle := side * step * WALL_TURN
+			var low := Vector2(INF, INF)
+			var high := -low
+			for spot in spots:
+				# Le même tour que Basis(Vector3.UP, angle).
+				var at := spot.rotated(-angle)
+				low = low.min(at)
+				high = high.max(at)
+			var middle := Vector2(end_center.x, end_center.z)
+			var shift := _wall_shift(middle + low, middle + high, room)
+			if step == 0 and shift == Vector2.ZERO:
+				return best
+			middle += shift
+			var way := flat.rotated(Vector3.UP, angle)
+			var reach := Vector2(way.x, way.z) * half
+			var cost := shift.length() + absf(angle)
+			if standing and Geometry2D.get_closest_point_to_segment(foot, middle - reach, middle + reach).distance_to(foot) < clear:
+				cost += 4.0
+			if small and is_instance_valid(player) and branch_aside(Vector3(middle.x, 0.0, middle.y), way, half, player.global_position) != Vector3.ZERO:
+				cost += 2.0
+			if cost < least:
+				least = cost
+				best = [angle, Vector3(shift.x, 0.0, shift.y)]
+	return best
+
 # Tombe vers le joueur, depuis sa base, en accélérant ; puis il se couche (et glisse si la pente est raide).
 func fell_tree(tree: Node3D) -> void:
 	var toward := player.global_position - tree.global_position
 	toward.y = 0.0
-	var direction := toward.normalized() if toward.length() > 0.05 else Vector3.FORWARD
+	var direction := _fall_inside(tree, toward.normalized() if toward.length() > 0.05 else Vector3.FORWARD)
 	var id := str(tree.get_meta("id", ""))
 	fallen_trees[id] = {"direction": [direction.x, direction.z]}
 	objects_dirty = true
@@ -1606,6 +1738,7 @@ func _lay_down(tree: Node3D, direction: Vector3) -> void:
 	if perf_on:
 		part_at = _perf_next("pose_appuis", part_at)
 	_rest_rigid(tree)
+	_keep_inside(tree)
 	if perf_on:
 		part_at = _perf_next("pose_rigide", part_at)
 	tree.set_meta("lie_base", tree.global_position)

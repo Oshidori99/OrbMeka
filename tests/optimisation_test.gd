@@ -236,7 +236,7 @@ func _run() -> void:
 	# 0.0.9.57 (#409) : ce que les menus préparent d'avance attend que le joueur ne fasse plus rien (une seule garde).
 	var built := [0]
 	app._last_action = -app.QUIET_MS
-	app.show_page("information")
+	app.show_page("settings")
 	check(not app.quiet(), "opening a page: background work waits")
 	app._last_action = -app.QUIET_MS
 	var turn := InputEventMouseButton.new()

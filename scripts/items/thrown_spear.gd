@@ -20,6 +20,8 @@ var model: MeshInstance3D
 var done := false
 # 0.0.9.5 : le monde regarde si un animal est sur le chemin (rend l'endroit touché, INF : rien).
 var animal_check: Callable
+# 0.1.1.3 (#289) : le mur invisible du monde de test (m) : l'épieu qui le touche tombe droit à son pied. INF : aucun mur.
+var walls := INF
 
 func launch(spear: Dictionary, from: Vector3, start_velocity: Vector3, skip: Array) -> void:
 	value = spear.duplicate(true)
@@ -50,6 +52,9 @@ func _physics_process(delta: float) -> void:
 	age += delta
 	velocity.y -= GRAVITY * delta
 	var next := tip + velocity * delta
+	if absf(next.x) > walls or absf(next.z) > walls:
+		next = Vector3(clampf(next.x, -walls, walls), next.y, clampf(next.z, -walls, walls))
+		velocity = Vector3(0.0, minf(velocity.y, 0.0), 0.0)
 	var hit := _cast(tip, next)
 	if animal_check.is_valid():
 		var struck: Vector3 = animal_check.call(tip, next if hit.is_empty() else Vector3(hit.position), value)

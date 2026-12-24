@@ -16,6 +16,8 @@ const DAMPING := 0.98
 const SUBSTEPS := 4
 const CALM := 0.0004
 const MIN_DEPTH := 0.004
+# Hauteur (m) d'une case derrière le mur invisible : aucune eau n'y monte.
+const WALL_TOP := 1000.0
 const REACH := 32.0
 const FOLDER := "eau"
 const LAKES_FILE := "lacs.json"
@@ -50,6 +52,10 @@ func lake_level_now(lake: Dictionary) -> float:
 func floor_of(column: Vector2i) -> float:
 	if _floors.has(column):
 		return _floors[column]
+	# 0.1.1.3 (#289) : monde de test : le mur invisible retient l'eau aussi.
+	if maxi(absi(column.x), absi(column.y)) * CELL > terrain.walls:
+		_floors[column] = WALL_TOP
+		return WALL_TOP
 	var top := ceili((terrain.ground_height(column) + 3.0) / CELL)
 	var result: float = terrain.mother_rock_top * CELL
 	for y in range(top, terrain.mother_rock_top, -1):

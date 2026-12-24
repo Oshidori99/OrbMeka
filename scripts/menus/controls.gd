@@ -10,6 +10,9 @@ extends RefCounted
 # Touches gardées pour le jeu, jamais attribuables : Échap (pause, « aucune » pendant
 # le choix d'une touche). Depuis 0.0.5.10, F1, F3, F2 sont des actions modifiables (Raccourcis).
 
+# 0.1.1.3 (#139) : quel clavier (QWERTZ, QWERTY, AZERTY) : pour les touches « par lettre » et les noms affichés.
+const KeyboardLayout = preload("res://scripts/menus/keyboard_layout.gd")
+
 const ACTIONS := {
 	"move_forward": {"label": "Avancer", "default": {"key": KEY_W}, "fixed": []},
 	"move_back": {"label": "Reculer", "default": {"key": KEY_S}, "fixed": []},
@@ -135,29 +138,38 @@ const MOUSE_NAMES := {MOUSE_BUTTON_LEFT: "Clic gauche", MOUSE_BUTTON_RIGHT: "Cli
 
 static func defaults() -> Dictionary:
 	var result := {}
+	var layout := KeyboardLayout.used()
 	for action in ACTIONS:
-		result[action] = default_for(action)
+		result[action] = default_for(action, layout)
 	return result
 
 # Liaison par défaut d'une action ; « by_letter » : la touche qui porte cette lettre
-# sur le clavier du joueur, quelle que soit sa disposition.
-static func default_for(action: String) -> Dictionary:
+# sur le clavier du joueur, quelle que soit sa disposition (layout : « » pour celle de keyboard_layout.gd, ou une autre).
+static func default_for(action: String, layout := "") -> Dictionary:
 	var binding := normalize(ACTIONS[action].default)
 	if action in RUN_KEY_ACTIONS and OS.has_feature("web"):
 		binding = _replace_key(binding, KEY_CTRL, KEY_SHIFT)
 	if ACTIONS[action].get("by_letter", false):
+		# Demandée au système seulement ici : beaucoup d'actions n'en ont pas besoin.
+		if layout.is_empty():
+			layout = KeyboardLayout.used()
 		for combo in binding.options:
 			for chord in combo.steps:
 				for part in chord:
 					if part.has("key"):
-						part.key = physical_for_letter(part.key)
+						part.key = KeyboardLayout.place_of(part.key, layout)
 	return binding
 
 # 0.0.9.1 (#332) : la touche Courir et ses réglages de vitesse (↑, ↓, ⌫ + Courir) : Ctrl sur PC, Maj sur le Web.
 const RUN_KEY_ACTIONS := ["sprint", "run_up", "run_down", "run_reset"]
 # 0.0.9.7 : controles.json porte sa version : les anciens défauts (FORMER_DEFAULTS) ne sont convertis qu'une fois.
 const FILE_VERSION_KEY := "version"
-const FILE_VERSION := 4
+const FILE_VERSION := 5
+# 0.1.1.3 (#139) : aussi dans controles.json : le clavier choisi, celui reconnu (Web), et les actions dont le joueur a choisi
+# la touche lui-même.
+const KEYBOARD_KEY := "clavier"
+const KEYBOARD_SEEN_KEY := "clavier_reconnu"
+const CHOSEN_KEY := "touches_choisies"
 # 0.0.9.7 (demande de l'utilisateur) : actions qui peuvent avoir la même touche (choisir l'une ne la retire pas à l'autre).
 const SHARED_KEYS := [["sprint", "pick_up"]]
 # 0.1.1.1 (#369) : actions d'une seule touche qui ne se déclenchent pas quand cette touche finit une combinaison (R tenu
@@ -172,18 +184,6 @@ static func _replace_key(binding: Dictionary, from: int, to: int) -> Dictionary:
 				if part.get("key", 0) == from:
 					part.key = to
 	return result
-
-# 0.0.5.29 : ni sans fenêtre ni sur le Web on ne peut lire la disposition du clavier (sur le Web : une erreur à chaque appel).
-static func _keyboard_layout_known() -> bool:
-	return DisplayServer.get_name() != "headless" and not OS.has_feature("web")
-
-static func physical_for_letter(letter: int) -> int:
-	if not _keyboard_layout_known():
-		return letter
-	for code in range(KEY_A, KEY_Z + 1):
-		if DisplayServer.keyboard_get_keycode_from_physical(code) == letter:
-			return code
-	return letter
 
 # 0.0.4.20 : limites et délai entre deux étapes (« appuyer après », double appui compris).
 const MAX_KEYS := 4
@@ -362,7 +362,7 @@ static func part_label(binding: Dictionary) -> String:
 	if binding.has("mouse"):
 		return MOUSE_NAMES.get(binding.mouse, "Souris")
 	if binding.has("key"):
-		var local: int = DisplayServer.keyboard_get_keycode_from_physical(binding.key) if _keyboard_layout_known() else binding.key
+		var local := KeyboardLayout.letter_at(binding.key)
 		var name := OS.get_keycode_string(local if local != 0 else binding.key)
 		# Flèches en symboles (0.0.4.3 : ↑ ↓ par défaut pour la vitesse).
 		return {"Space": "Espace", "Up": "↑", "Down": "↓", "Left": "←", "Right": "→", "Backspace": "⌫"}.get(name, name)
@@ -574,7 +574,7 @@ static func former_default(action: String, raw: Dictionary) -> Dictionary:
 			for chord in combo.steps:
 				for part in chord:
 					if part.has("key"):
-						part.key = physical_for_letter(part.key)
+						part.key = KeyboardLayout.place_of(part.key)
 	return binding
 
 # 0.0.4.8 : parties du menu Contrôles, dans l'ordre d'affichage ; chaque action dans une seule.

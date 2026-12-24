@@ -469,6 +469,8 @@ var death_layer: CanvasLayer
 var death_note: Label
 var death_cause: Label
 var death_button: Button
+var death_home_button: Button
+var death_quit_button: Button
 
 # 0.0.9.5 : la phrase sous « À bout de forces… », selon le dernier mal reçu (world.hurt « cause » ; un animal : son
 # espèce). Rien de gore.
@@ -572,6 +574,15 @@ func _show_death_screen(dropped: int) -> void:
 		death_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		death_button.pressed.connect(respawn)
 		box.add_child(death_button)
+		# 0.1.1.2 (demande de l'utilisateur) : ou s'arrêter là. Enregistré comme déjà réapparu, au départ, vie pleine (player_data).
+		var leave := HBoxContainer.new()
+		leave.alignment = BoxContainer.ALIGNMENT_CENTER
+		leave.add_theme_constant_override("separation", roundi(14 * text_scale))
+		box.add_child(leave)
+		death_home_button = _death_leave_button("Revenir à l'accueil", leave, false)
+		death_quit_button = _death_leave_button("Quitter le jeu", leave, true)
+		# Un navigateur ne se ferme pas depuis le jeu (comme à l'accueil).
+		death_quit_button.visible = not OS.has_feature("web")
 	death_cause.text = death_message(last_hurt_cause)
 	death_cause.visible = not death_cause.text.is_empty()
 	if death_items == "keep":
@@ -583,6 +594,21 @@ func _show_death_screen(dropped: int) -> void:
 	death_layer.visible = true
 	death_button.grab_focus()
 
+func _death_leave_button(text: String, parent: Node, quit: bool) -> Button:
+	var made := Button.new()
+	made.text = text
+	made.add_theme_font_size_override("font_size", roundi(16 * text_scale))
+	made.custom_minimum_size = Vector2(200, 38) * text_scale
+	# Un fond clair : sur l'écran sombre, on voit que ce sont des boutons.
+	for state in ["normal", "hover", "pressed"]:
+		var fill := StyleBoxFlat.new()
+		fill.bg_color = Color(1.0, 1.0, 1.0, 0.26 if state == "hover" else 0.14)
+		fill.set_corner_radius_all(4)
+		made.add_theme_stylebox_override(state, fill)
+	made.pressed.connect(func() -> void: death_left.emit(quit))
+	parent.add_child(made)
+	return made
+
 # Réapparition au point de départ (plus tard : au lit), vie pleine.
 func respawn() -> void:
 	if not death_open:
@@ -593,8 +619,7 @@ func respawn() -> void:
 	health.reset()
 	_go_to_start()
 	inventory_unsaved = true
-	if DisplayServer.get_name() != "headless":
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	take_mouse()
 
 
 # 0.0.8.8 (demande de l'utilisateur) : marcher dans des orties pique, tant qu'on y reste (Survie) : NETTLE_WALK point toutes
@@ -1188,7 +1213,8 @@ func throw_spear(power: float) -> bool:
 	var flight: Node3D = ThrownSpear.new()
 	flight.name = "EpieuLance"
 	add_child(flight)
-	flight.launch(spear, start, forward * speed + player.velocity * 0.5, [player.get_rid()])
+	flight.walls = terrain.walls
+	flight.launch(spear, inside_walls(start), forward * speed + player.velocity * 0.5, [player.get_rid()])
 	# 0.0.9.5 : il peut toucher un animal en chemin.
 	flight.animal_check = spear_hits_animal
 	flight.landed.connect(spear_landed)

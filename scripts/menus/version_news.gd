@@ -3,8 +3,15 @@ extends RefCounted
 # Les versions de la génération sont celles enregistrées avec chaque monde (world_generation.gd) ; la version des menus
 # compte les changements des menus depuis 0.0.6 (1 : menus de 0.0.5.37 et avant). À compléter à chaque version.
 const Generation = preload("res://scripts/terrain/world_generation.gd")
-const MENUS_VERSION := 23
+const MENUS_VERSION := 25
 const MENUS := [
+	{"menu": "Accueil", "version": "0.1.1.3", "text": "bouton « Aide et info » à la place d'« Informations » : les mêmes cases que dans Paramètres, dont « Informations du jeu »"},
+	{"menu": "Paramètres", "version": "0.1.1.3", "text": "Aide et info : « Tester le clavier et monde de test » (quelques touches, puis le monde de test), « Problème clavier » (QWERTZ, QWERTY ou AZERTY, reconnu ou choisi) et « Détecter les problèmes » (test guidé et rapport à copier)"},
+	{"menu": "Contrôles", "version": "0.1.1.3", "text": "« Adapter mes touches » après un changement de clavier : seulement celles que vous n'avez pas choisies"},
+	{"menu": "Paramètres", "version": "0.1.1.2", "text": "« Aide et info » remplace l'onglet Licences ; la page Licences est dedans, entière"},
+	{"menu": "Pause", "version": "0.1.1.2", "text": "interrupteur « Le jeu continue pendant la pause » : le monde s'arrête (par défaut) ou continue derrière le menu"},
+	{"menu": "Launcher", "version": "0.1.1.2", "text": "titres courts, et un « i » qui montre tout ce qu'une version a changé"},
+	{"menu": "Carnet de route", "version": "0.1.1.2", "text": "case « Tailler » (avant : Pierre et bois) ; trait droit et gris vers Gourdin"},
 	{"menu": "Carnet de route", "version": "0.1.1.1", "text": "en onglets (Fabrication, Commandes, Récupérer, Animaux), de gauche à droite, textes plus courts"},
 	{"menu": "Carnet de route", "version": "0.1.1.1", "text": "page Animaux : souvenirs de chaque espèce (repas, caresses, balles, pelote, pire et meilleure confiance)"},
 	{"menu": "Fabrication", "version": "0.1.1.1", "text": "la balle de fibres est dans « Tresser », avec la ficelle ; « Refaire le lien » : une seule fois par outil"},

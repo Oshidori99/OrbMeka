@@ -34,7 +34,7 @@ func _run() -> void:
 	root.add_child(app)
 	current_scene = app
 	var buttons: Array = app.pages.home.find_children("*", "Button", true, false).map(func(button): return button.text)
-	check(buttons == ["Jouer", "Paramètres", "Informations", "Historique des versions", "Aller au launcher", "Quitter le jeu"], "home buttons appear in requested order (launcher and Quitter since 0.0.4)")
+	check(buttons == ["Jouer", "Paramètres", "Aide et info", "Historique des versions", "Aller au launcher", "Quitter le jeu"], "home buttons appear in requested order (launcher and Quitter since 0.0.4, Aide et info since 0.1.1.3)")
 	check(app.home_version.text == "v" + str(ProjectSettings.get_setting("application/config/version")), "home shows current project version")
 	app.settings_button.pressed.emit()
 	check(app.page == "settings" and app.settings_tabs.general.has_focus(), "settings opens with keyboard focus on the first side tab")
@@ -46,18 +46,34 @@ func _run() -> void:
 	escape()
 	check(app.page == "home", "Escape returns from settings to home")
 	app.information_button.pressed.emit()
-	check(app.page == "information" and app.pages.information.get_child(0).text == "Informations" and app.fold_entries.has("information:generation") and app.home_generation_text.text.contains("Chances par zone"), "home Informations has a foldable Génération du monde (0.0.5.17)")
+	check(app.page == "settings" and app.pages.settings.get_child(0).text == "Aide et info" and app.help_cards.is_visible_in_tree() and not app.settings_nav.is_visible_in_tree() and root.gui_get_focus_owner() == app.help_buttons.game_info, "home Aide et info: its cards alone, without the other settings (0.1.1.3)")
+	app.help_buttons.game_info.pressed.emit()
+	check(app.generation_info.is_visible_in_tree() and app.fold_entries.has("information:generation") and app.home_generation_text.text.contains("Chances par zone"), "Informations du jeu has a foldable Génération du monde (0.0.5.17)")
 	for text in ["largeur 768 × longueur 768", "hauteur maximale 25", "plage de sable d'environ 21 m²", "Graine choisie à la création", "constructions et position sauvegardés"]:
 		check(app.generation_info.text.contains(text), "general information includes: " + text)
 	check(not app.generation_info.text.contains("Monde privé") and not app.generation_info.text.contains("123456789"), "home information contains no specific world name or seed")
+	# « Retour » reste visible sous le texte, qui défile dans son cadre (comme Licences).
+	for topic in ["game_info", "licences"]:
+		app.open_help_topic(topic)
+		for frame in range(8):
+			await process_frame
+		var bar: VScrollBar = app.menu_scroll.get_v_scroll_bar()
+		check(bar.max_value <= bar.page + 1.0 and app.get_viewport_rect().encloses(app.settings_back_button.get_global_rect()), "« Retour » always visible in " + topic)
+	app.open_help_topic("game_info")
+	check(app.game_info_scroll.is_ancestor_of(app.generation_info) and app.game_info_scroll.get_v_scroll_bar().max_value > app.game_info_scroll.size.y, "the text scrolls inside its frame")
 	check(not is_instance_valid(app.active_world) and not paused and Input.mouse_mode == Input.MOUSE_MODE_VISIBLE, "home screens do not start gameplay or capture pointer")
 	await process_frame
 	await process_frame
 	var panel: Control = app.menu_panel
 	var rect := panel.get_global_rect()
 	check(rect.position.y >= 0 and rect.end.y <= 720, "information page fits 1280 by 720 viewport")
-	app.information_back_button.pressed.emit()
-	check(app.page == "home", "information return button restores home")
+	app.settings_back_button.pressed.emit()
+	check(app.help_cards.is_visible_in_tree() and app.pages.settings.get_child(0).text == "Aide et info", "Retour: back to the cards")
+	app.settings_back_button.pressed.emit()
+	check(app.page == "home" and root.gui_get_focus_owner() == app.information_button, "then home, on the same button")
+	app.settings_button.pressed.emit()
+	check(app.pages.settings.get_child(0).text == "Paramètres" and app.settings_nav.is_visible_in_tree(), "Paramètres is whole again")
+	app.settings_back_button.pressed.emit()
 	app.information_button.pressed.emit()
 	escape()
 	check(app.page == "home", "Escape returns from information to home")

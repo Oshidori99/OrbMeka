@@ -124,8 +124,11 @@ func _run() -> void:
 			app.setting_fields.text_px.text = "27"
 			choose(app, {"menu_depth": depth})
 			var ok := true
-			for page_name in ["home", "settings", "information", "worlds", "create", "rename", "delete"]:
-				app.show_page(page_name)
+			for page_name in ["home", "settings", "game_info", "worlds", "create", "rename", "delete"]:
+				app.show_page("settings" if page_name == "game_info" else page_name)
+				if page_name == "game_info":
+					app.open_help()
+					app.open_help_topic("game_info")
 				await process_frame
 				await process_frame
 				var rect: Rect2 = app.menu_panel.get_global_rect()

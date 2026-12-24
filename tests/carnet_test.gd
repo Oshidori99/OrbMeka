@@ -161,7 +161,7 @@ func _places() -> void:
 				if at.x != place(parent).x or at.y <= from.y:
 					wrong.append(id)
 				# Sa ligne verticale passe par là : aucune case entre deux.
-				# (« plus_bas » : il les contourne, vérifié avec les lignes.)
+				# (« plus_bas » : elle passe derrière, vérifié avec les lignes.)
 				for other: String in ids:
 					if Carnet.node(id).has("plus_bas"):
 						break
@@ -177,7 +177,7 @@ func _places() -> void:
 		check(wrong.is_empty(), "%s: the first one that follows is on the right, same line; the others below, same column, in order (%s)" % [tab, str(wrong)])
 		check(blocked.is_empty(), "%s: no other case between a case and the ones below it (%s)" % [tab, str(blocked)])
 		check(uneven.is_empty(), "%s: the cases above one that had to go down are evenly spread (%s)" % [tab, str(uneven)])
-	check(on_right("eclat", "tresser") and column(["tresser", "cordelette", "detresser", "pelote", "balle"]) and place("cordelette") == place("tresser") + Vector2(0, 1) and on_right("sac", "cordelette") and on_right("sac_sol", "sac") and place("gourdin") == place("eclat") + Vector2(0, 2), "Pierre et bois on the right of Ficelle; Cordelette just below it, its bags on the right; Gourdin one line lower")
+	check(on_right("eclat", "tresser") and column(["tresser", "cordelette", "detresser", "pelote", "balle"]) and place("cordelette") == place("tresser") + Vector2(0, 1) and on_right("sac", "cordelette") and on_right("sac_sol", "sac") and place("gourdin") == place("eclat") + Vector2(0, 2), "Tailler on the right of Ficelle; Cordelette just below it, its bags on the right; Gourdin one line lower")
 	check(column(["fendre", "navette"]) and column(["assembler", "hache", "relier", "feu", "pioche", "defaire"]) and Carnet.place_of(Carnet.node("archet")).y == Carnet.place_of(Carnet.node("feu")).y, "Navette below Fendre; below Assembler: Hache, Refaire le lien, Allumer le feu (same line as Archet à feu), Pioche, Défaire un outil")
 	check(on_right("torche", "feu") and on_right("cuire", "torche") and on_right("durcir", "cuire") and Carnet.before(Carnet.node("cuire")) == "feu" and Carnet.before(Carnet.node("durcir")) == "feu", "on the right of Allumer le feu: Torche, Cuire, Durcir; the last two only need the fire")
 
@@ -251,7 +251,7 @@ func _in_world() -> void:
 	ui.choose_tab("fabrication")
 	await process_frame
 	check(ui.marks.tresser.is_visible_in_tree() and not ui.marks.hache.visible, "ticks shown on the cases")
-	check(ui.tiles.eclat.modulate.a == 1.0 and ui.tiles.tete.modulate.a < 0.9, "Ficelle done: Pierre et bois is possible, Tête taillée not yet")
+	check(ui.tiles.eclat.modulate.a == 1.0 and ui.tiles.tete.modulate.a < 0.9, "Ficelle done: Tailler is possible, Tête taillée not yet")
 	ui.choose_tab("commandes")
 	check(ui.marks.inventaire.is_visible_in_tree(), "ticks shown in the other tabs too")
 	ui.reset_button.pressed.emit()
@@ -334,6 +334,14 @@ func _screen() -> void:
 		var outside: Array = shown.filter(func(id): return not seen.encloses(Rect2(ui.plan.position + ui.tiles[id].position * ui.zoom, ui.tiles[id].size * ui.zoom)))
 		check(outside.is_empty(), "%s: the whole tree in the view when it opens (%s)" % [tab, str(outside)])
 		_lines(ui, tab)
+	# #418 : le trait vers Gourdin reste gris, même fait ; Cordelette → Sac en filet devient vert comme les autres.
+	var done_book := CarnetUI.new()
+	done_book.notebook = Carnet.new()
+	for id in ["eclat", "gourdin", "cordelette", "sac"]:
+		done_book.notebook.mark(id)
+	check(ui.line_color(Carnet.node("gourdin"), "eclat") == CarnetUI.BEHIND_COLOR and done_book.line_color(Carnet.node("gourdin"), "eclat") == CarnetUI.BEHIND_COLOR, "the line to Gourdin is grey, even once done")
+	check(ui.line_color(Carnet.node("sac"), "cordelette") == CarnetUI.LINE_COLOR and done_book.line_color(Carnet.node("sac"), "cordelette").is_equal_approx(Color(CarnetUI.DONE_COLOR, 0.8)), "the line Cordelette → Sac en filet is a normal one, green once done")
+	done_book.free()
 	check(sounds == ["carnet_page", "carnet_page"], "another tab: the sound of a page (%s)" % str(sounds))
 	ui.choose_tab("recuperer")
 	ui.choose_tab("inconnu")
@@ -393,7 +401,7 @@ func _screen() -> void:
 func _lines(ui: CanvasLayer, tab: String) -> void:
 	var ids := tab_ids(tab)
 	var links := []
-	var detours := []
+	var behind := []
 	var starts := []
 	for parent: String in ids:
 		var above := parent
@@ -408,10 +416,10 @@ func _lines(ui: CanvasLayer, tab: String) -> void:
 			if line.size.x < 0.0 or line.size.y < 0.0 or Carnet.line_from(Carnet.node(id)).id != from or Carnet.is_below(Carnet.node(id)) != down:
 				starts.append(id)
 			if Carnet.node(id).has("plus_bas"):
-				detours.append(id)
+				behind.append(id)
 				continue
 			links.append({"id": id, "from": from, "stroke": line.abs().grow(2.0 * ui.text_scale)})
-	check(links.size() + detours.size() == ids.size() - 1 and starts.is_empty(), "%s: every case has its line, from the case on its left or just above (%s)" % [tab, str(starts)])
+	check(links.size() + behind.size() == ids.size() - 1 and starts.is_empty(), "%s: every case has its line, from the case on its left or just above (%s)" % [tab, str(starts)])
 	var on_cases := []
 	var crossed := []
 	for i in range(links.size()):
@@ -427,20 +435,23 @@ func _lines(ui: CanvasLayer, tab: String) -> void:
 	check(crossed.is_empty(), "%s: no line over another one (%s)" % [tab, str(crossed)])
 	# Le trait de plus vers la vraie case d'avant (Archet à feu → Allumer le feu) : droit, ou trois bouts.
 	var bent := []
-	# Une case « plus_bas » : son trait contourne les cases entre deux et ne croise qu'un seul autre trait.
-	for id: String in detours:
-		var path: PackedVector2Array = ui.detour(Carnet.node(id))
-		var crossing := {}
-		for index in range(path.size() - 1):
-			var stroke := Rect2(path[index], path[index + 1] - path[index]).abs().grow(2.0 * ui.text_scale)
+	# Une case « plus_bas » (#418) : son trait est droit, de la case au-dessus jusqu'à elle, en morceaux entre les cases
+	# (aucun dessus), et n'en croise aucun autre.
+	for id: String in behind:
+		var above: Rect2 = ui.tiles[Carnet.line_from(Carnet.node(id)).id].get_rect()
+		var under: Rect2 = ui.tiles[id].get_rect()
+		var pieces: Array = ui.pieces_behind(Carnet.node(id))
+		var x := under.get_center().x
+		var straight: bool = pieces.all(func(piece: PackedVector2Array) -> bool: return piece.size() == 2 and absf(piece[0].x - x) < 0.5 and absf(piece[1].x - x) < 0.5 and piece[1].y > piece[0].y)
+		check(straight and pieces.size() == int(Carnet.node(id).plus_bas) + 1 and absf(above.get_center().x - x) < 0.5 and absf(pieces[0][0].y - above.end.y) < 0.5 and absf(pieces[-1][1].y - under.position.y) < 0.5, "%s: a straight line down to %s, behind the case between (%s)" % [tab, id, str(pieces)])
+		for piece: PackedVector2Array in pieces:
+			var stroke := Rect2(piece[0], piece[1] - piece[0]).abs().grow(2.0 * ui.text_scale)
 			for other: String in ids:
-				if stroke.intersects(ui.tiles[other].get_rect().grow(-3.0 if other in [id, Carnet.node(id).parent] else 0.0)):
+				if stroke.intersects(ui.tiles[other].get_rect().grow(-3.0)):
 					bent.append([id, other])
 			for link: Dictionary in links:
 				if stroke.intersects(link.stroke):
-					crossing[link.id] = true
-		if crossing.size() > 1:
-			bent.append([id, "lines", crossing.keys()])
+					bent.append([id, "line " + link.id])
 	for id: String in ids:
 		var entry := Carnet.node(id)
 		if not Carnet.has_extra_line(entry):
@@ -457,7 +468,7 @@ func _lines(ui: CanvasLayer, tab: String) -> void:
 			for link: Dictionary in links:
 				if link.id != id and link.from != id and stroke.intersects(link.stroke):
 					bent.append([id, "line " + link.id])
-	check(bent.is_empty(), "%s: the extra line to the case really needed first passes over nothing (%s)" % [tab, str(bent)])
+	check(bent.is_empty(), "%s: the lines behind a case and the extra line to the case really needed first pass over nothing (%s)" % [tab, str(bent)])
 	var over := []
 	for i in range(ids.size()):
 		for j in range(i):

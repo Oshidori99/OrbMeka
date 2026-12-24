@@ -68,7 +68,7 @@ func _run() -> void:
 	var general: Dictionary = read_json(settings.file_path("general"))
 	var video: Dictionary = read_json(settings.file_path("video"))
 	var attributes: Dictionary = read_json(settings.file_path("attributes"))
-	check(general.keys() == Settings.GENERAL_KEYS.filter(func(key): return general.has(key)) and general.text_detail == "plus" and general.has("mouse_sensitivity"), "Paramètres généraux file holds only its settings")
+	check(general.keys() == Settings.GENERAL_KEYS.filter(func(key): return general.has(key)) and general.text_detail == "plus" and general.has("mouse_sensitivity") and general.pause_continues == "off", "Paramètres généraux file holds only its settings")
 	check(video.fov == 90 and video.has("panel_size") and video.has("theme_mode") and not video.has("jump_height") and not video.has("mouse_sensitivity"), "Vidéo file holds only video settings")
 	check(attributes.keys().size() == Settings.ATTRIBUTE_KEYS.size() and attributes.jump_height == 3, "Attributs file holds only the eight attributes")
 	check(not FileAccess.file_exists(fixture), "no single settings file is written any more")
@@ -113,8 +113,11 @@ func _run() -> void:
 			app.show_page("home")
 			check(is_equal_approx(app.menu_panel.custom_minimum_size.x, width_before), "menu width unchanged by zones size: %s %%" % scale)
 			var ok := true
-			for page_name in ["home", "settings", "worlds", "create", "information"]:
-				app.show_page(page_name)
+			for page_name in ["home", "settings", "worlds", "create", "game_info"]:
+				app.show_page("settings" if page_name == "game_info" else page_name)
+				if page_name == "game_info":
+					app.open_help()
+					app.open_help_topic("game_info")
 				await process_frame
 				await process_frame
 				var view: Vector2 = app.get_viewport().get_visible_rect().size
@@ -129,7 +132,8 @@ func _run() -> void:
 	var widths := []
 	for panel in ["50", "90"]:
 		apply(app, {"panel_size": panel})
-		app.show_page("information")
+		app.open_help()
+		app.open_help_topic("game_info")
 		await process_frame
 		await process_frame
 		widths.append(app.generation_info.size.x)

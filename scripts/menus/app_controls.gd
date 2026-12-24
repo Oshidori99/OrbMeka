@@ -1,5 +1,5 @@
 extends "res://scripts/menus/app_base.gd"
-# Menus du jeu, partie 2 sur 5 : Paramètres → Contrôles (touches, options, en même temps, après, recherche,
+# Menus du jeu, partie 2 sur 6 : Paramètres → Contrôles (touches, options, en même temps, après, recherche,
 # Conflits) et touches à combinaisons envoyées au jeu.
 
 # Onglet Contrôles (0.0.3.12), entre Vidéo et Attributs : une touche par action,
@@ -13,6 +13,7 @@ func _build_controls_section(parent: Node) -> void:
 	var top := HBoxContainer.new()
 	top.alignment = BoxContainer.ALIGNMENT_END
 	box.add_child(top)
+	_add_adapt_button(top)
 	controls_reset_all_button = _button("↻ Tout réinitialiser", top, reset_all_controls)
 	controls_reset_all_button.tooltip_text = "Rétablir toutes les touches par défaut"
 	# 0.0.7.35 (demande de l'utilisateur) : Souris tout en haut (sensibilité, vitesse de défilement).
@@ -527,12 +528,12 @@ func _cancel_control_capture(message: String) -> void:
 	_build_control_action(action)
 	settings_message.text = message
 
-func set_control(action: String, binding: Dictionary) -> void:
+func set_control(action: String, binding: Dictionary, by_player := true) -> void:
 	capturing_action = ""
 	capturing_slot = []
 	control_pending.erase(action)
 	var before: Dictionary = settings.controls.duplicate(true)
-	var freed: String = settings.set_control(action, binding)
+	var freed: String = settings.set_control(action, binding, by_player)
 	if not settings.last_error.is_empty():
 		settings_message.text = settings.last_error
 	elif not freed.is_empty():
@@ -551,6 +552,30 @@ func _rebuild_control_actions(actions: Array) -> void:
 	for action in actions:
 		_build_control_action(action, false)
 	_filter_controls()
+	_refresh_adapt()
+
+# 0.1.1.3 (#139) : le clavier a changé, mais des touches « par lettre » que le joueur n'a jamais choisies sont restées à
+# leur ancienne place : ce bouton les remet, sans toucher à celles qu'il a choisies.
+func _add_adapt_button(parent: Node) -> void:
+	var button := _button("Adapter mes touches", parent, adapt_controls)
+	button.visible = false
+	adapt_buttons.append(button)
+
+func _refresh_adapt() -> void:
+	var misplaced: Dictionary = settings.misplaced_controls()
+	for button in adapt_buttons:
+		button.visible = not misplaced.is_empty()
+		button.tooltip_text = "\n".join(misplaced.keys().map(func(action: String) -> String: return "%s : %s" % [Controls.ACTIONS[action].label, Controls.label(misplaced[action])]))
+
+func adapt_controls() -> void:
+	var misplaced: Dictionary = settings.misplaced_controls()
+	settings.set_controls(misplaced, {}, false)
+	if not settings.last_error.is_empty():
+		settings_message.text = settings.last_error
+		return
+	_apply_controls()
+	_rebuild_control_actions(misplaced.keys())
+	settings_message.text = "Touches adaptées à votre clavier : %s." % ", ".join(misplaced.keys().map(func(action: String) -> String: return "%s (%s)" % [Controls.ACTIONS[action].label, Controls.label(misplaced[action])]))
 
 # Touches dans le jeu (InputMap) et suivi des actions à deux touches.
 func _apply_controls() -> void:
@@ -571,7 +596,7 @@ func _send_combos(changes: Array) -> void:
 		Input.parse_input_event(event)
 
 func reset_control(action: String) -> void:
-	set_control(action, Controls.default_for(action))
+	set_control(action, Controls.default_for(action), false)
 
 # 0.0.4.22 : tout d'un coup (un fichier écrit, une page refaite), avant c'était action par action (lent).
 func reset_all_controls() -> void:
@@ -593,7 +618,7 @@ func _reset_controls(actions: Array, options: Dictionary) -> bool:
 	for action in actions:
 		control_pending.erase(action)
 		changes[action] = Controls.default_for(action)
-	settings.set_controls(changes, options)
+	settings.set_controls(changes, options, false)
 	if not settings.last_error.is_empty():
 		settings_message.text = settings.last_error
 		return false
