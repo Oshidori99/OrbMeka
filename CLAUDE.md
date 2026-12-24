@@ -129,7 +129,7 @@ Découpage de toutes les séries revu avec l'utilisateur le 12.12 (avant 0.0.9),
 Depuis PowerShell, à la racine du projet, en parallèle (6 à la fois, moins si le PC est chargé) :
 
     .\tests\run_all.ps1 -Only fly,controls   # chaque version : seulement les tests de ce qui a changé
-    .\tests\run_all.ps1                      # tous : seulement sur demande (une version sur 5, l'Action Dev les lance sur GitHub)
+    .\tests\run_all.ps1                      # tous : seulement sur demande (à chaque Release, l'Action Dev les lance sur GitHub)
 
 Les tests juridiques (licences, aucun autre jeu cité) passent **toujours**, même avec -Only.
 **Sécurité du PC** (il a déjà planté, mémoire à 99 %) : run_all.ps1 ne lance plus de test au-delà de 85 % de mémoire,
@@ -152,14 +152,21 @@ aller vite. Toujours vérifier avec **son** personnage
 Web : ne pas mesurer dans le navigateur intégré de Claude (environ 1 FPS) ni y ouvrir itch.io (vérification anti-robot impossible) ; mesurer l'export Web autrement ou demander à l'utilisateur.
 
 ## Rythme de publication
-**Une Release sur 5 versions** (choix de l'utilisateur, 23.12, dès la 0.1.1.2 ; avant : à chaque version) :
-- **4 versions sur 5** : « Nouvelle version » étapes 0 à 4, tests de ce qui a changé en local, commit et push sur `dev` seulement
-  (« X.Y.Z — Titre ») : ni `main`, ni tag, ni Release (la page d'essais Web se met à jour toute seule).
-- **La 5e** : `[tests]` à la fin du titre du commit (l'Action Dev lance alors tous les tests ; aussi à la main), push sur `dev`,
-  attendre son résultat et corriger ; **une fois verte** : étape 5 (`main`, tag, Release, itch.io). Le texte de la Release
-  reprend les nouveautés de toutes les versions depuis la dernière Release.
-- **Deux exceptions**, publiées comme la 5e, sans attendre : la **dernière version d'une série**, et la correction d'un **bug grave**.
+**À l'essai depuis le 24.12, dès la 0.1.1.2** (choix de l'utilisateur ; avant : une Release sur 5 versions). À la fin de la 0.1.1.2, lui
+demander : garder, ajuster ou revenir en arrière.
+- **Une version = 5 à 8 points** ; 4 seulement pour de petits bugs ou des points compliqués.
+- **Une Release toutes les 3 versions, avec tous les tests GitHub.** Entre deux : « Nouvelle version » étapes 0 à 4, tests de ce qui a
+  changé en local, commit et push sur `dev` seulement (« X.Y.Z — Titre ») : ni `main`, ni tag, ni Release (la page d'essais Web se met
+  à jour toute seule).
+- **La 3e** : `[tests]` à la fin du titre du commit (l'Action Dev lance alors tous les tests ; aussi à la main), push sur `dev`, attendre
+  son résultat et corriger (un nouveau push arrête ces tests : préparer la suite sans rien envoyer) ; **une fois verte** : étape 5
+  (`main`, tag, Release, itch.io).
+- **Deux exceptions**, publiées comme la 3e, sans attendre : la **dernière version d'une série**, et la correction d'un **bug grave**.
   Le compteur repart de zéro après chaque Release (mémoire : publish-every-third.md ; dernière Release : 0.1.1.1).
+- **3 ou 4 agents en parallèle**, un groupe de fichiers chacun (jamais deux sur le même fichier) ; un agent peut tester chaque point dès
+  qu'il est fini, jamais du code à moitié écrit ; un seul lanceur de tests à la fois ; Claude répond à l'utilisateur pendant ce temps.
+- **Notes de version** (#419) : première ligne « X.Y.Z — titre court » ; puis un point par nouveauté, **toutes**, en phrases précises :
+  mot-clé, ce qui change, avant et maintenant, la touche ou l'objet. Rien de générique : l'utilisateur doit comprendre sans demander.
 - Les versions sans Release n'apparaissent pas dans le launcher : le dire dans « À tester » (elles se testent dans Godot, F5).
 
 Toujours fermer les issues terminées (avec la version qui les a faites) et les passer en Done dans le Project.
@@ -204,19 +211,19 @@ L'utilisateur peut lancer Claude Code dans le cloud depuis son téléphone, sur 
   - Après les trois séries de gameplay, vers la 0.2 : #334 (célestes enfermés).
   - Toujours garder ouvertes, comme rappel : #43 (optimisation) et #44 (sécurité). La 0.1 est un repère, pas une série.
 - **0.1.1 — Paramètres 3** : plan validé dans docs/idees/0.1.1-aide-et-info.md, en 3 versions. 0.1.1.1 (accueil 0.1, raccourcis, carnet en
-  onglets) ; puis, à chaque fois après « vas-y » : 0.1.1.2 (effort moyen : aide et info #285, problème clavier #286, détection #139, détecter
-  les problèmes #287, pause #415) et 0.1.1.3 (effort extra : monde de test #289, bouton « Tester le clavier et jouer » #288). Accueil de la
+  onglets) ; puis, à chaque fois après « vas-y » : 0.1.1.2 (effort élevé, nouveau chat : aide et info #285, problème clavier #286, détection #139,
+  détecter les problèmes #287, pause #415, case « Tailler » et trait du carnet #418, notes de version et « i » du launcher #419) et 0.1.1.3 (effort extra : monde de test #289, bouton « Tester le clavier et jouer » #288). Accueil de la
   série suivante : SERIES_NAME et SERIES_RANK (scripts/menus/menu_showcase.gd). Carnet : les à-côtés d'une case directement sous elle.
 
 ## Nouvelle version
 0. Travailler et committer sur `dev`.
 1. Numéro dans project.godot (config/version) et en tête de docs/README.md et README.md.
    Mettre à jour la vitrine de l'accueil (section VITRINE de scripts/menus/menu_showcase.gd).
-2. Entrée en haut de docs/HISTORIQUE.txt : « X.Y.Z — Titre » + 1 à 2 lignes courtes.
+2. Entrée en haut de docs/HISTORIQUE.txt : « X.Y.Z — Titre court », puis un point par nouveauté (« Rythme de publication »).
 3. Section dans docs/README.md : ce qui change, tests réussis, ce qui reste à tester. À la fin d'une série, ses sections vont
    dans docs/anciennes-versions/<série>.md (docs/README.md garde la série en cours et le guide).
 4. Item dans le GitHub Project (Done une fois fini).
-5. **Seulement pour une version publiée** (une sur 5, voir « Rythme de publication » ; les autres : commit et push sur `dev`) :
+5. **Seulement pour une version publiée** (une sur 3, voir « Rythme de publication » ; les autres : commit et push sur `dev`) :
    commit sur `dev`, Action Dev verte, puis fusionner dans `main` (`git checkout main`, `git merge dev -m "X.Y.Z"`),
    créer le tag (`git tag vX.Y.Z`), pousser (`git push origin main dev vX.Y.Z`), revenir sur `dev`.
    Vérifier que l'Action Build est verte et que la Release existe, puis y mettre les nouveautés de toutes les versions depuis la
