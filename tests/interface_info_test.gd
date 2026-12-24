@@ -52,6 +52,15 @@ func _run() -> void:
 	for text in ["largeur 768 × longueur 768", "hauteur maximale 25", "plage de sable d'environ 21 m²", "Graine choisie à la création", "constructions et position sauvegardés"]:
 		check(app.generation_info.text.contains(text), "general information includes: " + text)
 	check(not app.generation_info.text.contains("Monde privé") and not app.generation_info.text.contains("123456789"), "home information contains no specific world name or seed")
+	# « Retour » reste visible sous le texte, qui défile dans son cadre (comme Licences).
+	for topic in ["game_info", "licences"]:
+		app.open_help_topic(topic)
+		for frame in range(8):
+			await process_frame
+		var bar: VScrollBar = app.menu_scroll.get_v_scroll_bar()
+		check(bar.max_value <= bar.page + 1.0 and app.get_viewport_rect().encloses(app.settings_back_button.get_global_rect()), "« Retour » always visible in " + topic)
+	app.open_help_topic("game_info")
+	check(app.game_info_scroll.is_ancestor_of(app.generation_info) and app.game_info_scroll.get_v_scroll_bar().max_value > app.game_info_scroll.size.y, "the text scrolls inside its frame")
 	check(not is_instance_valid(app.active_world) and not paused and Input.mouse_mode == Input.MOUSE_MODE_VISIBLE, "home screens do not start gameplay or capture pointer")
 	await process_frame
 	await process_frame

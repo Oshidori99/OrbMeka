@@ -291,6 +291,7 @@ var help_buttons: Dictionary = {}
 var help_pages: Dictionary = {}
 var help_topic := ""
 var licences_scroll: ScrollContainer
+var game_info_scroll: ScrollContainer
 var licences_text: RichTextLabel
 # Launcher (0.0.4) : bouton de l'accueil, page des versions, travail en fond (gh), version ouverte.
 var launcher_button: Button

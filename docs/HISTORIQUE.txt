@@ -6,6 +6,7 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 0.1.1.3 — Clavier vérifié et monde de test
 - Accueil : le bouton « Aide et info » remplace « Informations ». Il ouvre les mêmes cases que Paramètres → Aide et info ; Retour ramène à l'accueil.
 - Informations du jeu : nouvelle case d'Aide et info. Elle contient tout ce qui était dans « Informations » (taille du monde, Génération du monde, Mises à jour).
+- Informations du jeu, Retour : le bouton reste toujours visible en bas, comme dans Licences ; seul le texte défile.
 - Tester le clavier et jouer : nouvelle case d'Aide et info. Elle te demande quelques touches (« Passer » pour sauter), puis ouvre le monde de test. S'il y a un problème, elle le montre d'abord, avec « Jouer quand même ». Pendant une partie, cette case est cachée.
 - Clavier reconnu : le jeu reconnaît QWERTZ, QWERTY et AZERTY, sur PC et sur le Web. Le nom des touches affiché suit ton vrai clavier (avant, sur le Web : toujours celui d'un QWERTY).
 - Clavier sur le Web : aucun navigateur ne donne le nom du clavier. Chrome et Edge le laissent deviner quand le jeu est seul dans son onglet ; sinon, un appui sur la lettre Z suffit.

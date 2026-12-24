@@ -641,7 +641,12 @@ func _build_help_topic(topic: String, parent: Node) -> void:
 
 # 0.0.5.17 : ce que disait la page « Informations » de l'accueil ; parties repliables Génération du monde et Mises à jour.
 # 0.1.1.3 (#423) : une case d'Aide et info, sous le nom « Informations du jeu ».
-func _build_game_info(parent: Node) -> void:
+func _build_game_info(page_box: Node) -> void:
+	game_info_scroll = _help_scroll(page_box)
+	var parent := VBoxContainer.new()
+	parent.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_sep(parent, 10)
+	game_info_scroll.add_child(parent)
 	# 0.0.5.5 : en herbe, avec une plage de sable ; 0.0.5.14 : petites collines selon la graine.
 	var sizes := [WorldBasics.base_side(), WorldBasics.base_side(), WorldBasics.MAX_BUILD_HEIGHT, WorldBasics.sand_area()]
 	_explanation(parent, [
@@ -680,15 +685,20 @@ F1 : revenir à la liste des mondes depuis la partie." % [sizes[0], sizes[1], Wo
 	news_body.add_child(news_text)
 	_make_foldable(news_title, news_body, "information:news")
 
+# Un long texte d'Aide et info défile dans son cadre : « Retour » reste toujours visible dessous.
+func _help_scroll(parent: Node) -> ScrollContainer:
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(0, 320)
+	menu_reserved_heights[scroll] = 300.0
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.focus_mode = Control.FOCUS_ALL
+	parent.add_child(scroll)
+	return scroll
+
 # 0.0.4.17 : mentions obligatoires (Godot, licence MIT, composants, polices) et origine des sons, sur Windows comme dans un
 # navigateur.
 func _build_licences(parent: Node) -> void:
-	licences_scroll = ScrollContainer.new()
-	licences_scroll.custom_minimum_size = Vector2(0, 320)
-	menu_reserved_heights[licences_scroll] = 300.0
-	licences_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	licences_scroll.focus_mode = Control.FOCUS_ALL
-	parent.add_child(licences_scroll)
+	licences_scroll = _help_scroll(parent)
 	licences_text = _text_label()
 	licences_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	licences_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
