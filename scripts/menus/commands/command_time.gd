@@ -4,6 +4,7 @@ extends VBoxContainer
 # À droite, l'heure et le jour d'origine, toujours écrits (demande de l'utilisateur), même si rien n'a été changé.
 # Chaque changement s'applique et se voit tout de suite (world_base.gd : set_clock, set_day, reset_time).
 const MenuImages = preload("res://scripts/menus/menu_images.gd")
+const UiTheme = preload("res://scripts/menus/ui_theme.gd")
 const REFRESH_EVERY := 0.25
 
 var world: Node
@@ -28,44 +29,51 @@ func setup(world_node: Node, scale: float) -> void:
 	text_scale = scale
 	limits = {"hour": Vector2i(0, 23), "minute": Vector2i(0, 59), "day": Vector2i(1, int(world.LAST_DAY))}
 	add_theme_constant_override("separation", _size(16))
+	# 0.1.2.4 (demande de l'utilisateur) : un trait entre les colonnes et entre les lignes, chaque titre centré sur ses chiffres.
 	var rows := GridContainer.new()
-	rows.columns = 5
-	rows.add_theme_constant_override("h_separation", _size(20))
-	rows.add_theme_constant_override("v_separation", _size(14))
+	rows.columns = 7
+	rows.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	rows.add_theme_constant_override("h_separation", 0)
+	rows.add_theme_constant_override("v_separation", 0)
 	add_child(rows)
 	var image := TextureRect.new()
 	image.texture = MenuImages.texture("reglage_jour_nuit")
-	image.custom_minimum_size = Vector2.ONE * _size(72)
+	image.custom_minimum_size = Vector2.ONE * _size(56)
 	image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	image.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	rows.add_child(image)
-	for title in ["Maintenant", "", "Voulu", "D'origine"]:
-		_label(title, rows)
-	_label("Heure", rows)
-	clock_now = _label("", rows, 28)
-	_label("→", rows)
+	_cell(rows).add_child(image)
+	for title in ["Maintenant", "Voulu", "D'origine"]:
+		_trait(rows)
+		_label(title, _cell(rows))
+	_line(rows)
+	_label("Heure", _cell(rows))
+	_trait(rows)
+	clock_now = _label("", _cell(rows), 28)
+	_trait(rows)
 	var clock := HBoxContainer.new()
 	clock.add_theme_constant_override("separation", _size(10))
-	rows.add_child(clock)
+	_cell(rows).add_child(clock)
 	_stepper("hour", 2, clock)
 	_label("H", clock, 28)
 	_stepper("minute", 2, clock)
-	clock_origin = _label("", rows, 28)
-	_label("Jour", rows)
-	day_now = _label("", rows, 28)
-	_label("→", rows)
-	var day := HBoxContainer.new()
-	rows.add_child(day)
-	_stepper("day", 4, day)
-	day_origin = _label("", rows, 28)
+	_trait(rows)
+	clock_origin = _label("", _cell(rows), 28)
+	_line(rows)
+	_label("Jour", _cell(rows))
+	_trait(rows)
+	day_now = _label("", _cell(rows), 28)
+	_trait(rows)
+	_stepper("day", 4, _cell(rows))
+	_trait(rows)
+	day_origin = _label("", _cell(rows), 28)
 	reset_button = Button.new()
 	reset_button.name = "TempsOrigine"
 	reset_button.text = "Temps d'origine"
 	reset_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	reset_button.pressed.connect(_reset)
 	add_child(reset_button)
-	frozen_note = _label("« Toujours le jour » : l'heure est figée.", self)
+	frozen_note = _label("", self)
 	# L'heure du jeu avance si le monde continue derrière le panneau : regardée quatre fois par seconde, pas à chaque image.
 	var timer := Timer.new()
 	timer.wait_time = REFRESH_EVERY
@@ -78,6 +86,33 @@ func setup(world_node: Node, scale: float) -> void:
 
 func _size(pixels: int) -> int:
 	return roundi(pixels * text_scale)
+
+# Une case du tableau : son contenu au milieu, avec un peu d'air autour.
+func _cell(rows: GridContainer) -> CenterContainer:
+	var edge := MarginContainer.new()
+	for side in ["left", "right"]:
+		edge.add_theme_constant_override("margin_" + side, _size(22))
+	for side in ["top", "bottom"]:
+		edge.add_theme_constant_override("margin_" + side, _size(10))
+	rows.add_child(edge)
+	var middle := CenterContainer.new()
+	edge.add_child(middle)
+	return middle
+
+func _trait(rows: GridContainer) -> void:
+	rows.add_child(_bar(Vector2(2, 0)))
+
+# Un trait d'un bout à l'autre du tableau.
+func _line(rows: GridContainer) -> void:
+	for column in range(rows.columns):
+		rows.add_child(_bar(Vector2(0, 2)))
+
+func _bar(thick: Vector2) -> ColorRect:
+	var bar := ColorRect.new()
+	bar.color = Color(UiTheme.ACCENT, 0.45)
+	bar.custom_minimum_size = thick
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return bar
 
 func _label(text: String, parent: Node, font_size: int = 0) -> Label:
 	var label := Label.new()
@@ -200,7 +235,9 @@ func refresh(all: bool = false) -> void:
 		field.editable = free
 	for button in step_buttons:
 		button.disabled = not free
-	frozen_note.visible = not free
+	# 0.1.2.4 : figée par « Figer l'heure » (page Journées) : on peut toujours la régler.
+	frozen_note.text = "Heure figée." if free else "« Toujours le jour » : l'heure est figée."
+	frozen_note.visible = not free or world.hour_frozen()
 	reset_button.disabled = not free or not world.time_changed()
 
 func _clock_text(minutes: int) -> String:

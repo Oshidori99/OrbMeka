@@ -156,15 +156,28 @@ func _panel(modes: PackedStringArray) -> void:
 	app.active_world = w
 	for mode in modes:
 		app.settings.values.theme_mode = mode
+		# 5e argument : la taille du texte en px (13 par défaut).
+		var args := OS.get_cmdline_user_args()
+		if args.size() > 4:
+			app.settings.values.text_px = float(args[4])
+			app.layout_values.text_px = float(args[4])
 		app.apply_appearance()
 		app.page = "playing"
 		app.open_commands()
 		await shot("panneau_" + mode)
-		for path: String in ["monde/temps", "ouvrir/menus", "ouvrir/sons", "ouvrir/sons/terrain"]:
-			app.commands_panel.open_folder(path)
-			await shot("panneau_%s_%s" % [path.get_file(), mode])
+		for path: String in ["monde/temps/heure", "monde/temps/journees", "monde/copier", "monde/", "joueur/", "joueur/creuser", "joueur/bois", "joueur/fabriquer", "monde/regles/dangers", "monde/regles/dangers/", "monde/regles/dangers/animaux", "monde/regles/dangers/ortie", "ouvrir/menus", "ouvrir/sons", "ouvrir/sons/terrain"]:
+			app.commands_panel.open_folder(path.trim_suffix("/"), path.ends_with("/"))
+			await shot("panneau_%s_%s" % [path.trim_suffix("/").get_file() + ("_tout" if path.ends_with("/") else ""), mode])
 		w.set_game_mode(Inventory.SURVIVAL)
 		app.commands_panel.open_folder("")
 		await shot("panneau_survie_" + mode)
+		# 0.1.2.4 : l'avertissement avant le premier passage en Créatif (Paramètres → Monde).
+		var made: Dictionary = app.catalog.create_world("")
+		app.catalog.set_game_mode(made.id, Inventory.SURVIVAL)
+		app.current_world_id = made.id
+		app.show_page("settings")
+		app.show_settings_section("world")
+		app.ask_world_game_mode(Inventory.CREATIVE)
+		await shot("avertissement_creatif_" + mode)
 		w.set_game_mode(Inventory.CREATIVE)
 	Essais.effacer(trial_name)

@@ -1,8 +1,24 @@
-# OrbMeka™ — prototype 0.1.2.3
+# OrbMeka™ — prototype 0.1.2.4
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
 
 D'abord la série en cours, version par version ; puis le guide (« Lancer et choisir un monde »). Séries d'avant : [0.1.1](anciennes-versions/0.1.1.md) · [0.0.9](anciennes-versions/0.0.9.md) · [0.0.8](anciennes-versions/0.0.8.md) · [0.0.7](anciennes-versions/0.0.7.md) · [0.0.6](anciennes-versions/0.0.6.md) · [0.0.5](anciennes-versions/0.0.5.md) · [0.0.4](anciennes-versions/0.0.4.md) · [0.0.3](anciennes-versions/0.0.3.md) · [0.0.2](anciennes-versions/0.0.2.md). En deux lignes par version : [HISTORIQUE.txt](HISTORIQUE.txt).
+
+## 0.1.2.4 — Temps, dangers et accueil à ta façon
+Demandes de l'utilisateur. Le terrain et les animaux des mondes ne changent pas. Détail point par point : HISTORIQUE.txt.
+- **Base des réglages** (#199, #274) : une ligne = un réglage, dans deux listes (scripts/world/rules_world.gd et rules_player.gd) ; moteur : rules.gd ;
+  une seule page les dessine (scripts/menus/commands/command_rules.gd). « Tout voir » : le chevron d'un dossier (`has_all`, command_panel.gd). Ajouter un réglage : une ligne, et sa lecture par `Rules`.
+- **Gardés par monde** : « regles » dans monde.json, seulement ce qui a changé ; actifs en mode développeur ou dès que le monde est passé une fois en Créatif (`rules_open`, `creative_used`, avec avertissement et mention définitive), sinon endormis ; copie : command_copy.gd.
+- **Temps** : creuser, bois, fabriquer, un facteur par groupe et un pour tout. L'usure et les piqûres suivent le temps d'origine.
+- **Attributs du monde** : durée d'une journée, heure figée (`time_held`, « heure_figee » dans joueur.json), dangers et invincible (`hurt`, world_survival.gd).
+- **Dupliquer un monde** (#431) : tout est copié, sauf `monde.json` et `statistiques.json`, que la copie garde à elle.
+- **Panneau** : colonne de gauche sur deux niveaux, chevron « Tout voir », deux crans de chaque côté ; dégâts par coup de chaque animal (`animal_points`).
+- **Accueil** (#425) : frise enlevée ; le décor est le monde de test, lu dans test_terrain.gd (menu_showcase.gd). Construit en 1,7 à 2,2 s au lieu de 5,2 ;
+  268 000 triangles au lieu de 543 000 ; Radeon 610M : 20 à 21 ms par image au lieu de 23 à 27.
+- **Nouveaux tests** : regles, regles_joueur, regles_monde. Derniers tests de ce qui a changé : 34, puis 22 (passage en Créatif), tous réussis ; captures regardées.
+- **Limites** : à la hache, un coup dure au moins 0,28 s, même réglé plus court ; #274 : restent récolter, manger, le feu et l'usure.
+- **À tester** : l'accueil (le fond te plaît-il ?) ; Alt + C → Réglages du joueur, le chevron « › » ; Attributs du monde → Règles du monde → Dangers → Animaux ;
+  un monde de Survie : Paramètres → Monde → Créatif, l'avertissement.
 
 ## 0.1.2.3 — Panneau de commandes et boutons bien visibles
 Demandes de l'utilisateur. Les mondes ne changent pas. Détail : HISTORIQUE.txt.

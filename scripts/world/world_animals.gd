@@ -293,13 +293,22 @@ func hit_animal(animal, family, damage: int, from: Vector3) -> String:
 		show_choice("%s : %d / %d" % [str(family.info.name), ceili(animal.health), int(family.info.health)])
 	return result
 
+# 0.1.2.4 (demande de l'utilisateur) : les dégâts d'un coup de cette espèce, réglés dans le panneau de commandes. Un coup au hasard
+# (rat démon : 1 à 2) garde sa part du plus fort.
+func animal_points(species: String, damage: int) -> int:
+	var key := "points/" + species
+	if not Rules.active.has(key) or damage <= 0:
+		return damage
+	var most := roundi(Rules.active[key])
+	return maxi(roundi(float(damage) / Rules.row_of(key).origin * most), 1) if most > 0 else 0
+
 # Un animal fâché nous touche (la sphère nous roule dessus) : en Survie seulement (world.hurt), un petit recul.
 func _on_animal_attacked(animal, family, damage: int, push: Vector3) -> void:
 	if not is_instance_valid(player):
 		return
 	var flat := Vector3(push.x, 0.0, push.z)
 	# 0.0.9.7 (signalé : les rats poussent trop) : recul propre à l'espèce (« push », 70 cm sinon).
-	var lost := hurt(damage, family.species, flat.normalized() * float(family.info.get("push", 0.7)) if flat.length() > 0.001 else Vector3.ZERO)
+	var lost := hurt(animal_points(family.species, damage), family.species, flat.normalized() * float(family.info.get("push", 0.7)) if flat.length() > 0.001 else Vector3.ZERO)
 	var riposte := str(ANIMAL_SOUNDS.get(family.species, ANIMAL_SOUNDS.ecureuil).riposte)
 	if lost > 0 and not riposte.is_empty():
 		play_sound(riposte, animal.position + Vector3.UP * 0.3, -2.0)
@@ -903,6 +912,9 @@ var celeste_node: Node3D
 # Le temps de jeu en minutes depuis le début du monde (jours passés et heure du jour). 0.1.2.3 (#199) : le temps d'origine,
 # que régler l'heure ou le jour ne change pas (tapes, éclairs, nids et loges).
 func game_minutes() -> float:
+	# 0.1.2.4 (#199) : heure figée : le temps d'origine continue.
+	if time_held:
+		return float(normal_day) * DayNight.DAY + normal_time
 	return float(day_count) * DayNight.DAY + day_time - time_shift
 
 func celestial_tap() -> void:
@@ -947,6 +959,9 @@ func _on_celeste_struck() -> void:
 	# 0.0.9.12 (#333) : Facile 50, Moyen 70 (CELESTE_DAMAGE), puis la mort ; Difficile : la mort tout de suite ; Paix : à côté.
 	if difficulty == "paix" or difficulty == "celeste":
 		show_choice("L'éclair de Nekoshi céleste tombe à côté de vous : c'est la paix, mais ne tapez plus les célestes !")
+		return
+	if invincible():
+		show_choice("L'éclair de Nekoshi céleste : on ne tape pas les célestes (vous êtes invincible).")
 		return
 	var first := int(DIFFICULTY_BOLT.get(difficulty, 0)) if difficulty != "moyen" else CELESTE_DAMAGE
 	hurt(first if celeste_bolts == 1 and first > 0 else Health.MAX * 2, "brioche_celeste", Vector3.ZERO, true)

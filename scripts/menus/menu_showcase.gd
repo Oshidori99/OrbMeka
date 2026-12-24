@@ -1,7 +1,8 @@
 extends Node3D
-# Fond 3D de l'accueil : un petit monde (0.0.5.18 : collines du jeu), généré en code, avec une caméra qui tourne lentement.
-# Règle : n'y montrer que ce qui existe déjà dans le jeu (collines, gazon, plage de sable, ciel,
-# personnages du menu Personnage). Les idées pas encore dans le jeu sont gardées en image dans docs/idees/.
+# Fond 3D de l'accueil, avec une caméra qui tourne lentement la tête. 0.1.2.4 (demande de l'utilisateur) : le monde de test
+# (scripts/terrain/test_terrain.gd), sans ouvrir de vraie partie : ses arbres, rochers, cailloux, plantes et matières sont lus
+# dans son terrain, jamais recopiés ici : ce qu'on y ajoute se voit aussi à l'accueil. Ses animaux et ses branches n'y sont pas.
+# Règle : n'y montrer que ce qui existe déjà dans le jeu. Les idées pas encore dans le jeu sont gardées en image dans docs/idees/.
 #
 # ===== VITRINE DE LA VERSION (à modifier à chaque mise à jour) =====
 # 1. NEWS_VERSION et NEWS_TEXT : le bandeau « Nouveau » affiché sous la version, à l'accueil.
@@ -11,13 +12,12 @@ extends Node3D
 # Depuis 0.0.3.23 (30 personnages avec les peaux, trop pour la vitrine), on n'en montre que
 # 2 ou 3, choisis parmi les nouveautés : liste NEWS_RUNNERS ([id, peau], peau vide pour un animal).
 # Chacun prend son modèle Blender, sinon une forme simple (character_model.gd, partagé avec le jeu).
-# Le reste du fichier (sol, gazon, plage, ciel, caméra) ne change pas d'une version à l'autre.
-const NEWS_VERSION := "0.1.2.3"
-const NEWS_TEXT := "Alt + C : le panneau de commandes, pour régler l'heure et le jour
-Boutons bien visibles ; le carnet s'ouvre avec C"
+# Le reste du fichier (monde de test, ciel, caméra) ne change pas d'une version à l'autre.
+const NEWS_VERSION := "0.1.2.4"
+const NEWS_TEXT := "Alt + C : règle les temps, les dangers et chaque animal
+L'accueil se passe dans le monde de test"
 
-# 0.0.3.25 : les nouveautés en aller-retour sur l'herbe libre, devant la place de sable et pierre (sous le panneau des
-# menus, vers la droite), chacune sur sa rangée.
+# 0.0.3.25 : les nouveautés en aller-retour sous le panneau des menus, chacune sur sa rangée.
 # 0.0.7.20 : au sol (avant : elles volaient, 0.0.4.5) ; le renard court, le lapin marche. Pas encore d'animation :
 # le modèle glisse, tourné vers où il va.
 # 0.0.9.2 : l'écureuil (les écureuils du monde, eux, mesurent 35 cm : scripts/animals/animals.gd) et une enfant.
@@ -37,11 +37,11 @@ const ANIMAL_SHOWN := {"res://assets/animals/brioche.glb": 1.2}
 const ANIMAL_RUNS := ["course", "trot", "marche"]
 # 0.0.9.13 : la couronne de Brioche se voit (toujours sur sa tête, comme dans le monde).
 const ANIMAL_HIDDEN := ["Baton"]
-# 0.1.1.1 (#417) : de gauche à droite de l'écran, juste sous le panneau du menu et devant la frise (avant : ils couraient
-# sous le bord de l'écran, depuis la vue en hauteur de 0.0.5.37). RUN_FROM et RUN_TO : leur x ; RUN_AHEAD : mètres devant la caméra.
+# 0.1.1.1 (#417) : de gauche à droite de l'écran, juste sous le panneau du menu. En mètres : RUN_AHEAD devant la caméra,
+# de RUN_FROM à RUN_TO vers sa droite (0.1.2.4 : entre l'étang et le bout des carrés de matière).
 const RUN_AHEAD := [12.4, 11.9]
-const RUN_FROM := -0.8
-const RUN_TO := 5.2
+const RUN_FROM := -5.0
+const RUN_TO := 8.0
 const RUN_SPEEDS := [3.0, 1.6]
 # 0.0.4.2 et suivantes : le renard (première rangée) accélère peu à peu jusqu'à FOX_TOP puis ralentit,
 # comme ↑ puis ↓ maintenus ; cycle de FOX_CYCLE secondes.
@@ -119,74 +119,13 @@ func _animal_runner(path: String) -> Node3D:
 			break
 	return holder
 
-# 0.0.7.20 : forêt de pins en fond (pins du jeu, trees.gd), seulement du côté que regarde la caméra, sur l'herbe.
-# Dessinés en série (un dessin par modèle, MultiMesh) ; détaillés jusqu'à PINE_DETAIL de la caméra, simplifiés et sans
-# ombre au-delà, jusqu'à PINE_FAR (dans la brume). Quatre modèles seulement (tailles 4 et 5, deux formes), un par image.
-const PINE_COUNT := 120
-# 0.0.7.23 : rendu Compatibility (Web, vieux PC) : moitié moins de pins, et pas de terrain lointain au-delà de la brume.
-const PINE_COUNT_WEB := 60
-static var WEB := RenderingServer.get_current_rendering_method() == "gl_compatibility"
-const PINE_CLEAR := 11.0
-const PINE_FAR := 110.0
-const PINE_DETAIL := 25.0
-const PINE_GAP := 3.2
-const PINE_SIZES := [4, 5]
-const PINE_FORMS := [0, 1]
-
-func _plan_pines() -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = SCENE_SEED
-	var eye := Vector2(camera.position.x, camera.position.z)
-	var ahead := Vector2(-camera.basis.z.x, -camera.basis.z.z).normalized()
-	var placed: Array[Vector2] = []
-	var groups := {}
-	for attempt in range(PINE_COUNT * 10):
-		if placed.size() >= (PINE_COUNT_WEB if WEB else PINE_COUNT):
-			break
-		var at := BEACH_CENTER + Vector2.from_angle(rng.randf() * TAU) * sqrt(rng.randf_range(PINE_CLEAR * PINE_CLEAR, PINE_FAR * PINE_FAR))
-		var size: int = PINE_SIZES[rng.randi() % PINE_SIZES.size()]
-		var form: int = PINE_FORMS[rng.randi() % PINE_FORMS.size()]
-		var turn := rng.randf() * TAU
-		var grow := rng.randf_range(0.9, 1.1)
-		if (at - eye).normalized().dot(ahead) < 0.25 or at.distance_to(eye) < 9.0 or _hides_series(at) or not _grass_at(at):
-			continue
-		if placed.any(func(other: Vector2): return other.distance_to(at) < PINE_GAP):
-			continue
-		placed.append(at)
-		var far := at.distance_to(eye) > PINE_DETAIL
-		var key := [size, form, far]
-		if not groups.has(key):
-			groups[key] = []
-		groups[key].append(Transform3D(Basis(Vector3.UP, turn).scaled(Vector3.ONE * grow), Vector3(at.x, terrain.height_at(at.x, at.y) - 0.05, at.y)))
-	for key in groups:
-		build_queue.append(_build_pines.bind(key[0], key[1], key[2], groups[key]))
-
-func _build_pines(size: int, form: int, far: bool, places: Array) -> void:
-	var series := MultiMesh.new()
-	series.transform_format = MultiMesh.TRANSFORM_3D
-	series.mesh = Trees.mesh(Trees.PINE, size, far, form)
-	series.instance_count = places.size()
-	for index in range(places.size()):
-		series.set_instance_transform(index, places[index])
-	var node := MultiMeshInstance3D.new()
-	node.name = "Pins"
-	node.multimesh = series
-	if far:
-		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(node, true)
-
-func _grass_at(at: Vector2) -> bool:
-	var column := Vector2i(roundi(at.x / 0.5), roundi(at.y / 0.5))
-	return at.distance_to(BEACH_CENTER) > BEACH_RADIUS + 1.5 and not terrain.is_desert(at) and terrain.surface_kind(column) in [-1, Terrain.DIRT] and not terrain.muddy(column) and terrain.lake_at(at).is_empty()
-
-# Point (x, z) de la rangée d'un animal, pour un x donné.
-func _lane(index: int, x: float) -> Vector2:
-	var middle := EYE + AHEAD * float(RUN_AHEAD[index])
-	return middle + RIGHT * ((x - middle.x) / RIGHT.x)
+# Point (x, z) de la rangée d'un animal, à tant de mètres vers la droite de la caméra.
+func _lane(index: int, side: float) -> Vector2:
+	return EYE + AHEAD * float(RUN_AHEAD[index]) + RIGHT * side
 
 func _animate_news(delta: float) -> void:
-	# Aller-retour décalé ; demi-tour net au bout de la place.
-	var length := (RUN_TO - RUN_FROM) / RIGHT.x
+	# Aller-retour décalé ; demi-tour net au bout.
+	var length := RUN_TO - RUN_FROM
 	for index in range(runners.size()):
 		var speed: float = RUN_SPEEDS[index]
 		if index == 0:
@@ -194,7 +133,7 @@ func _animate_news(delta: float) -> void:
 		travelled_by[index] += delta * speed
 		var travelled: float = travelled_by[index]
 		var along := pingpong(travelled, length)
-		var at := _lane(index, RUN_FROM + along * RIGHT.x)
+		var at := _lane(index, RUN_FROM + along)
 		var step := along / length * RUN_STEPS
 		var ground: PackedFloat32Array = runner_ground[index]
 		var height := lerpf(ground[mini(int(step), RUN_STEPS)], ground[mini(int(step) + 1, RUN_STEPS)], fmod(step, 1.0))
@@ -205,22 +144,16 @@ func _animate_news(delta: float) -> void:
 			runner_rigs[index].update(delta, speed, false)
 
 # 0.1.1.1 (#417, choix de l'utilisateur) : la série en cours, en fond discret dans le petit monde : un grand « 0.1 » en pierre,
-# deux lignes pâles et une frise de 9 images (3 Paramètres, 3 Gameplay, 3 Monde).
-# SÉRIE SUIVANTE : changer seulement SERIES_NAME et SERIES_RANK (rang dans la frise, de 1 à 9 ; 0.1.2 = 2, 0.1.4 = 4…).
+# et deux lignes pâles dessous. 0.1.2.4 (choix de l'utilisateur) : plus de frise d'images, personne ne savait ce qu'elle disait.
+# SÉRIE SUIVANTE : changer seulement SERIES_NAME.
 const SERIES_NAME := "Paramètres 4 : Menus et réglages"
-const SERIES_RANK := 2
 const SERIES_NUMBER := "0.1"
 const SERIES_TITLE := "Enfin un jeu (presque)"
-# Les images de la frise, chacune pour 3 séries de suite (sources_blender/series/generer_images_series.py).
-const SERIES_IMAGES := ["res://assets/ui/series/parametres.png", "res://assets/ui/series/gameplay.png", "res://assets/ui/series/monde.png"]
-const SERIES_COUNT := 9
 # Places sur le sol, en mètres depuis la caméra : (vers la droite, devant).
-const NUMBER_AT := Vector2(-16.4, 19.6)
-const NUMBER_HEIGHT := 4.0
-const TITLE_AT := Vector2(-14.2, 14.8)
-const FRIEZE_AT := Vector2(0.0, 12.9)
-const FRIEZE_GAP := 1.75
-const FRIEZE_SIZE := 1.25
+# 0.1.2.4 : le nombre assez près de la caméra pour que les rochers du monde de test se voient au-dessus de lui, pas derrière.
+const NUMBER_AT := Vector2(-14.5, 16.6)
+const NUMBER_HEIGHT := 3.6
+const TITLE_AT := Vector2(-12.8, 12.7)
 const PALE := Color(1.0, 0.96, 0.88, 0.8)
 
 func _series_spot(at: Vector2, lift := 0.0) -> Vector3:
@@ -242,7 +175,6 @@ const STONE_BEVEL := 0.03
 
 var series_number: MeshInstance3D
 var series_texts: Array[Label3D] = []
-var series_images: Array[Sprite3D] = []
 
 func _build_series_number() -> void:
 	var number := MeshInstance3D.new()
@@ -281,22 +213,12 @@ func _place_series() -> void:
 	var line := _series_spot(Vector2(near.x, near.y), 0.5)
 	for index in range(series_texts.size()):
 		series_texts[index].transform = Transform3D(facing.scaled(Vector3.ONE * size), line + facing.y * (0.95 * size if index == 0 else 0.0))
-	size = minf(wide, 1.0)
-	for index in range(series_images.size()):
-		# Un petit vide entre les trois groupes.
-		var side := (index - (SERIES_COUNT - 1) * 0.5) * FRIEZE_GAP + (index / 3 - 1) * 0.5
-		series_images[index].transform = Transform3D(facing.scaled(Vector3.ONE * size), _series_spot(FRIEZE_AT + Vector2(side * size, 0.0), 0.75 * size))
 
-# Place d'une chose du décor pour cette forme d'écran : (vers la droite, devant, taille). Écran étroit (16:10, 4:3) : un peu plus
-# bas à l'écran, sur l'herbe plate (derrière, la butte de la crevasse cacherait le pied du « 1 »), toujours aussi grand à voir.
+# Place d'une chose du décor pour cette forme d'écran : (vers la droite, devant, taille).
 func _nearer(at: Vector2, wide: float) -> Vector3:
-	var ahead := at.y - minf(maxf(1.0 - wide, 0.0) * 26.0, 3.5)
-	var depth := cos(LOOK_DOWN)
-	var drop := (TOWER_HEIGHT + EYE_HEIGHT) * sin(LOOK_DOWN)
-	var ratio := (ahead * depth + drop) / (at.y * depth + drop)
-	return Vector3(at.x * wide * ratio, ahead, minf(wide, 1.0) * ratio)
+	return Vector3(at.x * wide, at.y, minf(wide, 1.0))
 
-# Textes et images parallèles à l'écran quand la caméra regarde au milieu : jamais déformés.
+# Textes parallèles à l'écran quand la caméra regarde au milieu : jamais déformés.
 func _series_facing() -> Basis:
 	return Basis(Vector3.UP, HOME_YAW) * Basis(Vector3.RIGHT, -LOOK_DOWN)
 
@@ -364,7 +286,7 @@ func _inset(loop: PackedVector2Array, by: float) -> PackedVector2Array:
 
 # Pierre claire : une seule matière, un petit grain fait par le code.
 func _stone() -> StandardMaterial3D:
-	var material := _material(Color("#cfc8bb"), 0.95)
+	var material := _material(Color("#98928a") if WEB else Color("#e9e2d5"), 0.95)
 	var noise := FastNoiseLite.new()
 	noise.seed = 11
 	noise.frequency = 0.03
@@ -379,18 +301,12 @@ func _stone() -> StandardMaterial3D:
 	grain.noise = noise
 	grain.color_ramp = ramp
 	material.albedo_texture = grain
-	# Le soleil est derrière lui : un peu de lumière à lui, sinon sa face est presque noire.
-	material.emission_enabled = true
-	material.emission = Color("#cfc8bb")
-	material.emission_texture = grain
-	material.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
-	material.emission_energy_multiplier = 0.15 if WEB else 0.3
 	material.uv1_triplanar = true
 	material.uv1_scale = Vector3.ONE * 0.45
 	return material
 
-func _build_series_frieze() -> void:
-	for line in [[SERIES_TITLE, 0.62], [SERIES_NAME, 0.5]]:
+func _build_series_texts() -> void:
+	for line in [[SERIES_TITLE, 0.56], [SERIES_NAME, 0.45]]:
 		var label := Label3D.new()
 		label.name = "SerieTexte"
 		label.text = line[0]
@@ -399,61 +315,35 @@ func _build_series_frieze() -> void:
 		label.modulate = PALE
 		# Rien ne passe devant ces textes : pas coupés par les brins d'herbe.
 		label.no_depth_test = true
+		# 0.1.2.4 : ni voilés par l'eau de l'étang.
+		label.render_priority = 10
+		label.outline_render_priority = 9
 		label.outline_size = 14
 		label.outline_modulate = Color(0.08, 0.06, 0.14, 0.45)
 		label.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 		add_child(label, true)
 		series_texts.append(label)
-	for index in range(SERIES_COUNT):
-		var lit := index == SERIES_RANK - 1
-		var image := Sprite3D.new()
-		image.name = "Frise%d" % (index + 1)
-		image.texture = load(SERIES_IMAGES[index * SERIES_IMAGES.size() / SERIES_COUNT])
-		image.pixel_size = FRIEZE_SIZE * (1.25 if lit else 1.0) / image.texture.get_width()
-		image.modulate = Color.WHITE if lit else Color(1.0, 1.0, 1.0, 0.4 if WEB else 0.3)
-		image.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-		add_child(image)
-		series_images.append(image)
 	_place_series()
 
-# Un pin ici cacherait le décor de la série ou la course des animaux.
-func _hides_series(at: Vector2) -> bool:
-	var from := at - EYE
-	var side := from.dot(RIGHT)
-	var ahead := from.dot(AHEAD)
-	if ahead < 1.0 or ahead > NUMBER_AT.y + 2.0:
-		return false
-	return (side / ahead > -1.7 and side / ahead < -0.4) or (ahead < FRIEZE_AT.y + 2.0 and absf(side) < 11.0)
-
 # ===== FIN DE LA VITRINE =====
-
-const CharacterPreview = preload("res://scripts/player/character_preview.gd")
 
 const TerrainMaterials = preload("res://scripts/terrain/terrain_materials.gd")
 # 0.0.9.20 (#327, D1) : plus de world.gd ici (lu en arrière-plan après la première image, app.gd) : la lumière vient de
 # world_basics.gd ; l'eau des lacs attend que le code du monde soit lu.
 const WorldBasics = preload("res://scripts/world/world_basics.gd")
 const WORLD_SCENE_PATH := "res://scenes/world.tscn"
-# 0.0.6.5 : graine du monde d'essai de la version (T35, T36 en 0.0.6.6, T37 en 0.0.6.7, T38 en 0.0.6.8, T39 en 0.0.6.9, T40 en 0.0.6.10, T41 en 0.0.6.11, T42 en 0.0.6.12, T43 en 0.0.6.13, T44 en 0.0.6.14, T45 en 0.0.6.15, T46 en 0.0.6.16, T47 en 0.0.6.17, T48 en 0.0.6.18, T49 en 0.0.6.19, T50 en 0.0.6.20, T51 en 0.0.6.21, T52 en 0.0.6.22, T53 en 0.0.6.23, T54 en 0.0.6.24 : monde standard créé dans la liste du joueur), vue depuis une hauteur.
-const SCENE_SEED := 3652994865
-# Point de vue : en hauteur (0.0.5.37), pour voir la crevasse ; à hauteur d'homme, le relief la cache.
-# Il tourne lentement la tête ; la vitrine reste sur le côté, hors du panneau des menus.
-const TOWER_CELL := Vector2i(12, 12)
-const TOWER_HEIGHT := 14
-# Plage de sable de la vitrine (même matière que dans le jeu), sous les personnages.
-const BEACH_CENTER := Vector2(6.5, 6.0)
-const BEACH_RADIUS := 3.2
-const EYE_HEIGHT := 1.62
-const SIDE_TURN := 0.42
-# 0.1.1.1 : moins large (avant : 0,15), pour que le décor de la série ne passe jamais derrière le panneau ni hors de l'écran.
+# 0.1.2.4 : la caméra, au bord sud du monde de test, à 15 m de haut : le bois et les rochers à gauche du menu, les pins à
+# droite, les carrés de matière devant. Vue de dessus (x, z) : sa place, son angle au milieu de son tour de tête, devant
+# elle et à sa droite.
+const EYE := Vector2(-12.0, 32.0)
+const EYE_HEIGHT := 15.62
+const HOME_YAW := -PI / 6.0
+static var AHEAD := Vector2(-sin(HOME_YAW), -cos(HOME_YAW))
+static var RIGHT := Vector2(cos(HOME_YAW), -sin(HOME_YAW))
+# 0.1.1.1 : tour de tête étroit, pour que le décor de la série ne passe jamais derrière le panneau ni hors de l'écran.
 const PAN_RANGE := 0.05
 const PAN_SPEED := 0.12
 const LOOK_DOWN := 0.42
-# 0.1.1.1 : la caméra au milieu de son tour de tête, vue de dessus (x, z) : sa place, son angle, devant elle et à sa droite.
-const EYE := Vector2(TOWER_CELL.x + 1.5, TOWER_CELL.y + 1.5)
-static var HOME_YAW := atan2(EYE.x - 0.5, EYE.y + 0.5) + SIDE_TURN
-static var AHEAD := Vector2(-sin(HOME_YAW), -cos(HOME_YAW))
-static var RIGHT := Vector2(cos(HOME_YAW), -sin(HOME_YAW))
 
 var camera: Camera3D
 var orb: MeshInstance3D
@@ -466,8 +356,8 @@ func _ready() -> void:
 	camera.fov = 60
 	add_child(camera)
 	_place_camera()
-	# 0.0.7.20 : le sol (graine préparée en petites étapes), les personnages et les pins après la première
-	# image : l'accueil s'affiche d'abord (ciel, orbe, menus), le petit monde apparaît ensuite.
+	# 0.0.7.20 : tout le reste après la première image : l'accueil s'affiche d'abord (ciel, orbe, menus), le petit monde
+	# apparaît ensuite, en petites étapes.
 	build_queue.append(_plan_ground)
 
 func _process(delta: float) -> void:
@@ -480,10 +370,8 @@ func _process(delta: float) -> void:
 		_continue_building()
 
 func _place_camera() -> void:
-	camera.position = Vector3(TOWER_CELL.x + 1.5, TOWER_HEIGHT + EYE_HEIGHT, TOWER_CELL.y + 1.5)
-	camera.look_at(Vector3(0.5, camera.position.y, -0.5))
-	camera.rotate_y(SIDE_TURN + sin(elapsed * PAN_SPEED) * PAN_RANGE)
-	camera.rotate_object_local(Vector3.RIGHT, -LOOK_DOWN)
+	camera.position = Vector3(EYE.x, EYE_HEIGHT, EYE.y)
+	camera.basis = Basis(Vector3.UP, HOME_YAW + sin(elapsed * PAN_SPEED) * PAN_RANGE) * Basis(Vector3.RIGHT, -LOOK_DOWN)
 
 func _material(color: Color, roughness: float) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
@@ -507,12 +395,12 @@ func _setup_environment() -> void:
 	environment.ambient_light_color = Color("#e6dcff")
 	environment.ambient_light_energy = 0.6
 	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	# 0.0.5.18 : brume au bord du terrain de la vitrine (comme la distance d'affichage en partie).
+	# 0.0.5.18 : brume (comme la distance d'affichage en partie).
 	environment.fog_enabled = true
 	environment.fog_mode = Environment.FOG_MODE_DEPTH
 	environment.fog_light_color = Color("#e7c3d6")
-	environment.fog_depth_begin = 60.0 if WEB else 80.0
-	environment.fog_depth_end = 150.0 if WEB else 240.0
+	environment.fog_depth_begin = FOG.x
+	environment.fog_depth_end = FOG.y
 	environment.fog_sky_affect = 0.0
 	var world_environment := WorldEnvironment.new()
 	world_environment.environment = environment
@@ -526,12 +414,22 @@ func _setup_environment() -> void:
 	WorldBasics.apply_compat_light(environment, sun)
 	add_child(sun)
 
-# 0.0.5.18 : sol de la vitrine comme en partie : terrain lisse de la génération standard (collines douces,
-# parfois un désert), plat sous la caméra et la plage des personnages ; herbe posée dessus ; brume au loin.
-const Terrain = preload("res://scripts/terrain/smooth_terrain.gd")
-const Generation = preload("res://scripts/terrain/world_generation.gd")
-const SHOWCASE_ZONES := Vector2i(-5, 2)
-var terrain := Terrain.new()
+# Rendu Compatibility (Web, vieux PC) : seulement des arbres simplifiés.
+static var WEB := RenderingServer.get_current_rendering_method() == "gl_compatibility"
+# La brume, du début à la fin, en mètres : rien à voir au-delà du monde de test, elle finit tôt.
+const FOG := Vector2(60.0, 150.0)
+
+# 0.1.2.4 : le terrain du monde de test, plat aux mêmes endroits qu'en partie (world_terrain.gd flat_spots).
+# Son code et celui des rochers : lus après la première image (70 ms), pas avant.
+const SmoothTerrain = preload("res://scripts/terrain/smooth_terrain.gd")
+const TEST_TERRAIN_PATH := "res://scripts/terrain/test_terrain.gd"
+const ROCKS_PATH := "res://scripts/nature/rocks.gd"
+const Plants = preload("res://scripts/nature/plants.gd")
+const FLAT_SPOTS := [[Vector2(0.5, 0.5), 9.0], [WorldBasics.SAND_CENTER, WorldBasics.SAND_RADIUS + 2.0]]
+# Arbres détaillés jusqu'à cette distance de la caméra, simplifiés au-delà (comme en partie).
+const TREE_DETAIL := 40.0
+var terrain: SmoothTerrain
+var terrain_seed := 0
 
 # 0.0.5.37 : construit petit à petit, les morceaux les plus proches d'abord : le menu s'affiche tout de suite et
 # reste fluide (surtout sur le Web, qui n'a qu'un seul fil de calcul).
@@ -547,65 +445,47 @@ var ground_material: ShaderMaterial
 var water_material: ShaderMaterial
 
 func _plan_ground() -> void:
-	terrain.setup(SCENE_SEED, [[Vector2(TOWER_CELL) + Vector2(1.5, 1.5), 5.0], [BEACH_CENTER, BEACH_RADIUS + 4.0]], Generation.defaults(), false)
+	var test_terrain: GDScript = load(TEST_TERRAIN_PATH)
+	terrain = test_terrain.new()
+	terrain_seed = test_terrain.SEED
+	terrain.setup(terrain_seed, FLAT_SPOTS, test_terrain.options(), false)
 	ground_material = TerrainMaterials.surface(true)
 	# 0.0.6.17 : le sol lit les minerais et la litière (CUSTOM0) ; pas les rochers ni les cailloux (rendu Web).
 	ground_material.set_shader_parameter("terrain_layers", true)
-	ground_material.set_shader_parameter("compat_look", RenderingServer.get_current_rendering_method() == "gl_compatibility")
-	ground_material.set_shader_parameter("sand_center", BEACH_CENTER)
-	ground_material.set_shader_parameter("sand_radius", BEACH_RADIUS)
+	ground_material.set_shader_parameter("compat_look", WEB)
+	ground_material.set_shader_parameter("sand_center", WorldBasics.SAND_CENTER)
+	ground_material.set_shader_parameter("sand_radius", WorldBasics.SAND_RADIUS)
 	water_material = ShaderMaterial.new()
 	water_material.shader = preload("res://shaders/water.gdshader")
-	water_material.set_shader_parameter("tone", 0.85 if RenderingServer.get_current_rendering_method() == "gl_compatibility" else 1.0)
+	water_material.set_shader_parameter("tone", 0.85 if WEB else 1.0)
 	TerrainMaterials.density = "low"
-	# 0.0.7.20 : montagnes, lacs, rivières, crevasses et grottes de la graine en petites étapes (avant : 1,4 s d'un coup).
-	build_queue.push_front(_plan_zones)
-	build_queue.push_front(_prepare_seed)
-
-func _prepare_seed() -> void:
-	if not terrain.prepare_step(STEP_USEC):
-		build_queue.push_front(_prepare_seed)
-
-func _plan_zones() -> void:
-	var near_low := Vector2i(SHOWCASE_ZONES.x, SHOWCASE_ZONES.x)
-	var near_high := Vector2i(SHOWCASE_ZONES.y, SHOWCASE_ZONES.y)
-	var eye := Vector2(TOWER_CELL) / 8.0
-	# 0.0.7.20 : colonne par colonne, les plus proches d'abord (avant : toutes d'un coup, 0,2 s) ; chaque colonne ajoute
-	# ses zones à construire.
-	var columns: Array[Vector2i] = []
-	for x in range(near_low.x, near_high.x + 1):
-		for z in range(near_low.y, near_high.y + 1):
-			columns.append(Vector2i(x, z))
-	columns.sort_custom(func(a: Vector2i, b: Vector2i): return Vector2(a).distance_to(eye) < Vector2(b).distance_to(eye))
+	var columns := _columns()
 	for column in columns:
 		build_queue.append(_plan_column.bind(column))
+	build_queue.append(_build_meadow)
 	build_queue.append(_build_news)
 	build_queue.append(_build_series_number)
-	build_queue.append(_build_series_frieze)
-	build_queue.append(_plan_pines)
-	var near_area := Rect2(Vector2(near_low) * 8.0, Vector2(near_high - near_low + Vector2i.ONE) * 8.0)
-	var tiles: Array[Vector2i] = []
-	for x in range(far_tiles.position.x, far_tiles.end.x):
-		for z in range(far_tiles.position.y, far_tiles.end.y):
-			tiles.append(Vector2i(x, z))
-	tiles.sort_custom(func(a: Vector2i, b: Vector2i): return Vector2(a).distance_to(eye / 4.0) < Vector2(b).distance_to(eye / 4.0))
-	for tile in tiles:
-		build_queue.append(_build_far_tile.bind(tile, near_area))
-	for x in range(far_tiles.position.x * 4, far_tiles.end.x * 4):
-		for z in range(far_tiles.position.y * 4, far_tiles.end.y * 4):
-			build_queue.append(_build_water.bind(Vector2i(x, z)))
-	# 0.0.5.5 : gazon réaliste ; seulement les carrés assez proches pour être vus (avant : 4 fois trop).
-	var lawn_node := Node3D.new()
-	lawn_node.name = "Lawn"
-	add_child(lawn_node)
-	var grass: Array[Vector2i] = []
-	for x in range(-12, 12):
-		for z in range(-12, 12):
-			if (Vector2(x, z) + Vector2(0.5, 0.5)).distance_to(eye) * 8.0 < TerrainMaterials.GRASS_RANGE:
-				grass.append(Vector2i(x, z))
-	grass.sort_custom(func(a: Vector2i, b: Vector2i): return Vector2(a).distance_to(eye) < Vector2(b).distance_to(eye))
-	for tile in grass:
-		build_queue.append(_build_grass.bind(tile, lawn_node))
+	build_queue.append(_build_series_texts)
+	build_queue.append(_build_rocks)
+	build_queue.append(_build_pebbles)
+	for column in columns:
+		for tree: Dictionary in terrain.trees_in_zone(column):
+			build_queue.append(_build_tree.bind(tree))
+	# 0.0.5.5 : gazon réaliste ; seulement les carrés assez proches pour être vus.
+	for column in columns:
+		if (Vector2(column) + Vector2(0.5, 0.5)).distance_to(EYE / 8.0) * 8.0 < TerrainMaterials.GRASS_RANGE:
+			build_queue.append(_build_grass.bind(column))
+	build_queue.append(_build_plants)
+	build_queue.append(_build_water)
+
+# Les colonnes de 8 m du monde de test, les plus proches de la caméra d'abord.
+func _columns() -> Array[Vector2i]:
+	var columns: Array[Vector2i] = []
+	for x in range(-terrain.half_zones, terrain.half_zones):
+		for z in range(-terrain.half_zones, terrain.half_zones):
+			columns.append(Vector2i(x, z))
+	columns.sort_custom(func(a: Vector2i, b: Vector2i): return Vector2(a).distance_to(EYE / 8.0) < Vector2(b).distance_to(EYE / 8.0))
+	return columns
 
 func _plan_column(column: Vector2i) -> void:
 	for zone: Vector3i in terrain.surface_zones(column, column):
@@ -620,6 +500,9 @@ func _continue_building() -> void:
 		var step: Callable = build_queue.pop_front()
 		var at := Time.get_ticks_usec()
 		step.call()
+		# L'eau attend le code du monde : la suite à la prochaine image.
+		if build_queue.size() == 1 and build_queue[0] == step:
+			break
 		# 0.0.7.20 : étapes trop longues notées (mesures : tools/mesure_perf.gd).
 		var ms := (Time.get_ticks_usec() - at) / 1000.0
 		if ms > 30.0 and slow_steps.size() < 20:
@@ -662,42 +545,126 @@ func _build_zone(zone: Vector3i, job: RefCounted = null) -> void:
 	var piece := MeshInstance3D.new()
 	piece.mesh = mesh
 	piece.material_override = ground_material
+	# 0.1.2.4 : seule la colline porte une ombre (un sol presque plat n'en fait pas : 190 dessins de moins).
+	if zone.y < 1:
+		piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(piece)
 
-func _build_grass(tile: Vector2i, parent: Node3D) -> void:
-	var node := TerrainMaterials.lawn_tile(tile, {}, SCENE_SEED, BEACH_CENTER, BEACH_RADIUS, func(at: Vector3): return terrain.muddy(Vector2i(roundi(at.x * 2.0), roundi(at.z * 2.0))) or terrain.is_desert(Vector2(at.x, at.z)), terrain.height_at)
+func _build_grass(tile: Vector2i) -> void:
+	var checks := terrain.grass_checks(tile)
+	var node := TerrainMaterials.lawn_tile(tile, {}, terrain_seed, WorldBasics.SAND_CENTER, WorldBasics.SAND_RADIUS, func(at: Vector3): return terrain.grass_blocked(Vector2i(roundi(at.x * 2.0), roundi(at.z * 2.0)), Vector2(at.x, at.z), checks), terrain.height_at)
 	if node != null:
-		parent.add_child(node)
+		add_child(node)
 
-# 0.0.5.23 : au loin, comme en partie : terrain simplifié (seulement vers où regarde la caméra) et eau des lacs.
-const FarTerrain = preload("res://scripts/terrain/far_terrain.gd")
-const FAR_TILES := Rect2i(-6, -4, 7, 6)
-# 0.0.7.23 : Web : lointain jusqu'à environ 130 m (brume plus proche), moitié moins de carrés.
-const FAR_TILES_WEB := Rect2i(-4, -3, 5, 5)
-var far_tiles: Rect2i = FAR_TILES_WEB if WEB else FAR_TILES
+# 0.1.2.4 : un arbre par étape (un modèle à lire, deux de près), posé comme en partie (world_trees.gd _make_column_tree).
+func _build_tree(tree: Dictionary) -> void:
+	var near := not WEB and Vector2(tree.x, tree.z).distance_to(EYE) < TREE_DETAIL
+	var kind := int(tree.espece)
+	var node := MeshInstance3D.new()
+	node.name = "Arbre"
+	node.mesh = Trees.mesh(kind, int(tree.classe), not near, int(tree.forme))
+	node.position = Vector3(tree.x, terrain.height_at(tree.x, tree.z) - 0.05, tree.z)
+	node.rotation.y = deg_to_rad(float(tree.rotation))
+	node.scale = Vector3.ONE * float(tree.taille)
+	if near:
+		# Comme en partie : l'ombre vient du modèle simplifié, et les fruits sont à part.
+		var shade := MeshInstance3D.new()
+		shade.mesh = Trees.mesh(kind, int(tree.classe), true, int(tree.forme))
+		shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		node.add_child(shade)
+		if kind in [Trees.APPLE, Trees.HAZEL]:
+			node.add_child(Trees.fruit_node(kind, int(tree.classe), int(tree.forme)))
+	add_child(node, true)
 
-func _build_far_tile(tile: Vector2i, near: Rect2) -> void:
-	var mesh := FarTerrain.build(terrain, tile, near.grow(-2.0), FarTerrain.CELL * 2.0)
-	if mesh == null:
-		return
-	var piece := MeshInstance3D.new()
-	piece.mesh = mesh
-	piece.material_override = FarTerrain.material()
-	piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(piece)
+func _build_rocks() -> void:
+	var rocks: GDScript = load(ROCKS_PATH)
+	var stone := TerrainMaterials.surface(true)
+	var limestone := TerrainMaterials.surface(true)
+	limestone.set_shader_parameter("rock_kind", 1)
+	for column in _columns():
+		for rock: Dictionary in terrain.rocks_in_zone(column):
+			var node := MeshInstance3D.new()
+			node.name = "Rocher"
+			node.mesh = rocks.rock_mesh(rock.taille, rock.forme)
+			node.material_override = limestone if rock.calcaire else stone
+			node.position = Vector3(rock.x, terrain.height_at(rock.x, rock.z) + rocks.bottom_offset(rock.taille, rock.forme), rock.z)
+			node.rotation.y = deg_to_rad(float(rock.rotation))
+			add_child(node, true)
 
-func _build_water(zone: Vector2i) -> void:
+# Les cailloux, en série : un dessin par forme ; leur pierre est dans la donnée de chacun (0 pierre, 1 calcaire, 2 silex).
+func _build_pebbles() -> void:
+	var rocks: GDScript = load(ROCKS_PATH)
+	var by_shape := {}
+	for column in _columns():
+		for pebble: Dictionary in terrain.pebbles_in_zone(column):
+			if not by_shape.has(int(pebble.forme)):
+				by_shape[int(pebble.forme)] = []
+			by_shape[int(pebble.forme)].append(pebble)
+	var look := TerrainMaterials.surface(true)
+	look.set_shader_parameter("kind_per_instance", true)
+	for shape: int in by_shape:
+		var pebbles: Array = by_shape[shape]
+		var series := MultiMesh.new()
+		series.transform_format = MultiMesh.TRANSFORM_3D
+		# La couleur, blanche, en plus de la donnée : sans elle, le rendu Compatibility lit la donnée comme couleur.
+		series.use_colors = true
+		series.use_custom_data = true
+		series.mesh = rocks.pebble_mesh(shape)
+		series.instance_count = pebbles.size()
+		for index in range(pebbles.size()):
+			var pebble: Dictionary = pebbles[index]
+			var basis := Basis(Vector3.UP, deg_to_rad(float(pebble.rotation))).scaled(Vector3.ONE * rocks.PEBBLE_SIZES[int(pebble.taille) - 1])
+			series.set_instance_transform(index, Transform3D(basis, Vector3(pebble.x, terrain.height_at(pebble.x, pebble.z) + rocks.pebble_lift(pebble.taille, shape), pebble.z)))
+			series.set_instance_color(index, Color.WHITE)
+			series.set_instance_custom_data(index, Color(2.0 if pebble.get("silex", false) else float(pebble.get("calcaire", false)), 0.0, 0.0, 0.0))
+		var node := MultiMeshInstance3D.new()
+		node.name = "Cailloux"
+		node.multimesh = series
+		node.material_override = look
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(node, true)
+
+func _build_plants() -> void:
+	for column in _columns():
+		for node: MultiMeshInstance3D in Plants.column_nodes(terrain.plants_in_zone(column), terrain.height_at):
+			# Visibles aussi de loin : la caméra ne s'approche jamais.
+			node.visibility_range_end = 0.0
+			add_child(node, true)
+
+# 0.1.2.4 : on ne voit pas le bord du monde de test : la même herbe continue autour, jusque dans la brume. Quatre grands
+# carrés plats, tournés autour de lui ; le vrai sol, un peu plus haut (5 cm et plus), les recouvre au bord.
+func _build_meadow() -> void:
+	var from: float = terrain.half_zones * 8.0 - 1.0
+	var to := from + FOG.y
+	var plain := PlaneMesh.new()
+	plain.size = Vector2(to - from, to + from)
+	var look := TerrainMaterials.surface(true)
+	look.set_shader_parameter("compat_look", WEB)
+	for side in range(4):
+		var piece := MeshInstance3D.new()
+		piece.name = "Prairie"
+		piece.mesh = plain
+		piece.material_override = look
+		piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		piece.basis = Basis(Vector3.UP, side * PI * 0.5)
+		piece.position = piece.basis * Vector3((from + to) * 0.5, 0.0, (to - from) * 0.5)
+		add_child(piece, true)
+
+func _build_water() -> void:
 	if ResourceLoader.load_threaded_get_status(WORLD_SCENE_PATH) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-		build_queue.append(_build_water.bind(zone))
+		build_queue.append(_build_water)
 		return
 	var rules: GDScript = load("res://scripts/world/world.gd")
-	for lake in terrain.lakes_in_zone(zone):
-		var water := MeshInstance3D.new()
-		water.mesh = rules.lake_water_mesh(terrain, lake)
-		water.material_override = water_material
-		water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		water.position = Vector3(lake.center.x, lake.level, lake.center.y)
-		add_child(water)
+	for column in _columns():
+		for lake: Dictionary in terrain.lakes_in_zone(column):
+			var water := MeshInstance3D.new()
+			water.name = "Eau"
+			water.mesh = rules.lake_water_mesh(terrain, lake)
+			water.material_override = water_material
+			water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			water.position = Vector3(lake.center.x, lake.level, lake.center.y)
+			add_child(water, true)
 
 func _build_orb() -> void:
 	# L'orbe de OrbMeka : une sphère lumineuse qui flotte au-dessus de la vitrine.

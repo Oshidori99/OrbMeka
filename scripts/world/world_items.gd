@@ -1118,7 +1118,7 @@ func harvest(target: Dictionary) -> bool:
 			plant_regrow[target.id] = played_total() + PLANT_REGROW_SECONDS
 		# 0.0.8.8 : une ortie pique : à mains nues, beaucoup ; coupée avec un éclat, un peu.
 		if int(plant.plante) == Plants.NETTLE:
-			hurt(Fibers.NETTLE_CUT if holding_flake() else Fibers.NETTLE_PULL, "ortie", _away_from_plant(plant) * NETTLE_KNOCK)
+			hurt(Rules.points("points/ortie_couper", Fibers.NETTLE_CUT) if holding_flake() else Rules.points("points/ortie_arracher", Fibers.NETTLE_PULL), "ortie", _away_from_plant(plant) * NETTLE_KNOCK)
 		_refresh_column_plants(target.column)
 	else:
 		var tree: Node3D = target.tree
@@ -1163,7 +1163,7 @@ func pull_plant(target: Dictionary, collect: bool) -> bool:
 	cut_plants.erase(id)
 	_pulled_sound()
 	if int(plant.plante) == Plants.NETTLE:
-		hurt(Fibers.NETTLE_CUT if holding_flake() else Fibers.NETTLE_PULL, "ortie", _away_from_plant(plant) * NETTLE_KNOCK)
+		hurt(Rules.points("points/ortie_couper", Fibers.NETTLE_CUT) if holding_flake() else Rules.points("points/ortie_arracher", Fibers.NETTLE_PULL), "ortie", _away_from_plant(plant) * NETTLE_KNOCK)
 	_replant_column(target.column)
 	objects_dirty = true
 	var foot := Vector3(float(plant.x), terrain.height_at(float(plant.x), float(plant.z)), float(plant.z))

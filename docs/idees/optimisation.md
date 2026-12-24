@@ -174,7 +174,7 @@ Sur la carte rapide il n'y a rien à gagner ici (déjà 60 ips). Ensemble (estim
 | [ ] | **F5** ★ | Carte graphique lente : donner au travail de fond le temps où le processeur attend | paysage construit en 10,9 s (Radeon, Équilibré) contre 6,1 s (carte rapide), même processeur | environ 7 s | | pure | moyen : ne pas ralentir un PC au processeur lent | Fable, moyen |
 | [x] | **F7** | Carte | 0,13 ms par image ; 0,26 s à l'ouverture (0,85 s en Beauté) | 2 fois moins (avec F3) | **0.0.9.20** (Radeon) : chaque image de la carte envoyée seulement si elle a changé : tâche la plus longue 13,3 → 4,0 ms, total à l'ouverture 241 → 208 ms ; par image 0,85 → 0,73 ms | pure | faible | Opus, moyen |
 | [x] | **F6** | Cacher ce qui sort de la vue | 0,1 ms par image (0,3 en vol) | 2 fois moins | **0.0.9.21** : index par colonne, sans gain mesurable (le coût de « cacher » est d'effacer les nœuds) | pure | faible | Fable, faible |
-| [x] | **F8** | Lointain : seulement le facile (le reste : issue #191 « Terrain au loin », série 0.1.5) | 0,2 ms par image (0,6 en vol) ; jusqu'à 6,5 ms d'un coup | petit | **0.0.9.21** : dictionnaire des carrés en file : lointain en marchant 390 → 376 ms (− 3 %) | pure | faible | Fable, faible |
+| [x] | **F8** | Lointain : seulement le facile (le reste : issue #191 « Terrain au loin », série 0.1.8) | 0,2 ms par image (0,6 en vol) ; jusqu'à 6,5 ms d'un coup | petit | **0.0.9.21** : dictionnaire des carrés en file : lointain en marchant 390 → 376 ms (− 3 %) | pure | faible | Fable, faible |
 
 ### D. Démarrage et ouverture
 
@@ -552,7 +552,7 @@ cases. Mesuré : `cacher`. Remède pur : un index par colonne.
 **F7 — Carte.** `world_base.gd` `_update_map()` → `world_map.gd` `step()` (1,5 ms par image au plus) et `explore()` au
 changement de carré ; `_finish_tile` recalcule les arbres de 16 zones par carré (voir F3). Mesuré : `carte`.
 
-**F8 — Lointain.** Refait dans la série 0.1.5 (issue #191 « Terrain au loin : plus de détails, plus loin ») : ici
+**F8 — Lointain.** Refait dans la série 0.1.8 (issue #191 « Terrain au loin : plus de détails, plus loin ») : ici
 seulement le facile : `_update_far()` cherche chaque carré dans la file (`in far_queue`, jusqu'à 169 × 169
 comparaisons par passage de zone) puis trie : un dictionnaire des carrés en file suffit. Mesuré : `lointain`.
 Pour #191 : les triangles du terrain proche restent de 50 cm jusqu'au bout de la vue (48 à 128 m) ; au loin ils font
@@ -578,6 +578,7 @@ de tout le monde, recalculés à chaque ouverture, et une fois de plus dans chaq
 Le fichier ne remplace jamais la graine : s'il manque ou ne correspond pas, on recalcule. Poids du fichier à mesurer
 (les mondes doivent rester légers).
 
+**0.1.2.4** : l'accueil montre le monde de test (plus de graine ni de forêt de pins) : 1,7 à 2,2 s au lieu de 5,2, 268 000 triangles au lieu de 543 000. Avant :
 **D3 — Vitrine de l'accueil.** `menu_showcase.gd` : un vrai morceau de monde derrière le menu : 120 pins
 (`PINE_COUNT`), herbe, lointain : 553 000 triangles quelle que soit la qualité choisie (le jeu : 128 000 à 345 000 en
 Performance, 217 000 à 671 000 en Équilibré). Sur la Radeon en Performance : 28 ips à l'accueil, 42 en jeu. Mesuré :
@@ -786,7 +787,7 @@ Gains sur la Radeon 610M en qualité Équilibré. ★ : conseillé.
 | | Idée | Ce qui change | Gain | Conseil |
 |---|---|---|---|---|
 | ★ | **Shaders préparés à l'export** (« Shader Baker » de Godot) | Rien à l'écran ; l'export doit se faire sous Windows, avec une fenêtre (aujourd'hui sur GitHub, sous Linux) | Premier lancement plus court et, sans doute, plus d'arrêt brutal (8.4) | À essayer dans une version à part |
-| ★ | **Terrain au loin avec moins de triangles** (#191, déjà dans la 0.1.7) | Relief un peu plus simple au loin | à mesurer | Oui, en 0.1.7 |
+| ★ | **Terrain au loin avec moins de triangles** (#191, déjà dans la 0.1.8) | Relief un peu plus simple au loin | à mesurer | Oui, en 0.1.8 |
 | | Garder 10 mondes préparés (`cache/graines`) au lieu de 4 | Un peu de disque en plus | Ouverture 2 fois plus rapide pour qui a plus de 4 mondes (1,7 s au lieu de 3,4) | Oui, si tu en ouvres souvent plus de 4 |
 | | Feuilles taillées dans les ombres des arbres seulement | Au plus 0,04 % des points, dans les ombres | Forêt −0,9 ms (2 %), presque rien ailleurs (mesuré) | Possible, sans rien voir ; petit gain |
 | | Reflets du ciel seulement sur l'eau | Sol, arbres et rochers un peu moins brillants (2 à 8 niveaux sur 255) | 0,5 à 1,5 ms (estimé) | À voir en images d'abord |
@@ -821,7 +822,7 @@ gains **estimés**, à mesurer avant de coder.
 | Piste | Gain | Effort |
 |---|---|---|
 | **Plan de la graine gardé d'une version à l'autre** : sa clé contient le numéro du jeu ; y mettre l'empreinte du code du terrain (`smooth_terrain.gd _plan_key`) | Après chaque mise à jour, la première ouverture de chaque monde : 3,4 → 1,7 s | faible |
-| **Accueil** : graine de la vitrine préparée par un fil, puis oubliée (`menu_showcase.gd`) | Petit monde visible 2 à 5 s plus tôt ; 60 à 90 Mo de moins en jeu | moyen |
+| **Accueil** : graine de la vitrine préparée par un fil, puis oubliée (`menu_showcase.gd`) ; sans objet depuis la 0.1.2.4 : monde de test, sans graine | Petit monde visible 2 à 5 s plus tôt ; 60 à 90 Mo de moins en jeu | moyen |
 | **Ce qu'on regarde** : le même objet visé est cherché 2 à 4 fois, 7 fois par seconde (`world.gd _update_looked`, `world_trees.gd aimed_wood`) | En forêt, 2 à 3 → moins de 1 ms à chaque fois ; jamais mesuré | moyen |
 | **Mains et corps du joueur** : réécrits à chaque image même sans bouger (`first_person_hand.gd`, `character_rig.gd`, `player.gd update_speed`) | Jamais mesuré | faible à moyen |
 | **Premier arbre coupé** : la toute première fois sur un PC, la carte graphique prépare les programmes du morceau qui tombe (`world.gd _warm_shaders` ne le fait d'avance que sur le Web) | Un arrêt de 155 à 175 ms (mesuré), une seule fois par PC et par version du pilote ; les shaders préparés à l'export (8.3) y aideraient sans doute aussi | moyen |

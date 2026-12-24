@@ -244,6 +244,15 @@ Tests : tests/menu_style_test.gd (contrastes). Captures : tools/capture_boutons.
 Panneau de commandes (0.1.2.3, #199) : scripts/menus/commands/ : command_panel.gd (dossiers, chemin, retour), un fichier par premier dossier
 (folder_world, folder_player, folder_open), command_time.gd (heure et jour ; temps d'origine : time_shift dans world_base.gd).
 Tests : tests/commandes_test.gd, tests/temps_regle_test.gd.
+Réglages du panneau (0.1.2.4, #274) : une ligne = un réglage. Listes : scripts/world/rules_world.gd (Attributs du monde) et rules_player.gd
+(Réglages du joueur) ; moteur : scripts/world/rules.gd (Rules.value, factor, on, time ; un facteur par groupe et un pour tous les temps) ; page qui
+dessine n'importe quelle liste : scripts/menus/commands/command_rules.gd ; copie vers un autre monde : command_copy.gd.
+Dégâts : Rules.points (points de chaque cause ou animal), hit (sa ligne), world_animals.gd animal_points ; un sous-dossier par danger.
+« Tout voir » (chevron « › » à droite d'un dossier) : command_panel.gd (has_all, settings_under) ; une page d'un autre genre y paraît si elle a « settings ».
+Liste de gauche : les deux derniers niveaux (column_base, _last_two) ; son bouton pour remonter ne défile pas.
+Un réglage de plus : une ligne dans sa liste, et sa lecture par Rules dans le jeu. L'origine est la constante du jeu, jamais recopiée ; l'usure suit
+le temps d'origine. Gardés dans monde.json (« regles »), seulement ceux qui ont changé ; endormis dans un monde jamais passé en Créatif, sans mode développeur (world_base.gd : rules_open).
+Tests : tests/regles_test.gd, regles_joueur_test.gd, regles_monde_test.gd.
 Clavier (0.1.1.3, #139, #286 à #288) : scripts/menus/keyboard_layout.gd (disposition de l'ordinateur, choisie et utilisée ; PC : le système ;
 Web : la place et la lettre de chaque appui, et getLayoutMap() s'il répond), keyboard_check.gd (test guidé et rapport, sans affichage),
 keyboard_view.gd (clavier dessiné), app_keyboard.gd (les pages ; BROWSERS_TRIED : la liste des navigateurs, à compléter après chaque essai).

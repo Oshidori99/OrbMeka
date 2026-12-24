@@ -259,6 +259,7 @@ Nom, graine, mode, constructions et position sauvegardés." % Catalog.MAX_NAME_L
 		game_button.button_group = game_group
 		game_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		create_game_buttons[game_mode] = game_button
+	create_game_buttons[Catalog.GAME_CREATIVE].tooltip_text = CREATIVE_NOTE
 	# 0.0.8.1 (#205) : objets à la mort (Survie) : le défaut de Paramètres → Survie, modifiable ensuite dans le monde.
 	var death_row := HBoxContainer.new()
 	_sep(death_row, 10)
@@ -896,7 +897,9 @@ func world_details_text(item: Dictionary) -> String:
 	var folder: String = catalog.world_folder(item.id)
 	var stats := Catalog.WorldMetadata.read_stats(folder)
 	var lines := [Catalog.WorldMetadata.stats_text(Catalog.WorldMetadata.read_creation(folder), stats, float(stats.get("temps_de_jeu", 0.0)))]
-	lines.append("Mode de jeu : %s · génération : version %d" % [Catalog.GAME_MODES.get(item.get("game_mode", Catalog.GAME_CREATIVE), "Créatif"), int(item.get("generation", {}).get("version", Catalog.Generation.VERSION))])
+	var game: String = item.get("game_mode", Catalog.GAME_CREATIVE)
+	var note := " (déjà passé en Créatif)" if game != Catalog.GAME_CREATIVE and Catalog.creative_used(item) else ""
+	lines.append("Mode de jeu : %s%s · génération : version %d" % [Catalog.GAME_MODES.get(game, "Créatif"), note, int(item.get("generation", {}).get("version", Catalog.Generation.VERSION))])
 	return "
 ".join(lines)
 
@@ -1069,7 +1072,10 @@ func open_world(id: String, prepared: RefCounted = null, behind_loading := false
 	active_world.developer_used = item.get("developer_used", developer)
 	active_world.world_mode_text = Catalog.MODE_NAMES[Catalog.MODE_DEVELOPER if developer else Catalog.MODE_DEFAULT]
 	# 0.0.7.2 : mode de jeu du monde (Paramètres → Monde) : inventaire de Survie ou de Créatif.
+	active_world.creative_used = Catalog.creative_used(item)
 	active_world.game_mode = item.get("game_mode", Catalog.GAME_CREATIVE)
+	# 0.1.2.4 (#199) : réglages du panneau de commandes (world_base.gd : rules_open).
+	Rules.enter(item.get("rules", {}), active_world.rules_open())
 	# 0.0.8.1 (#205) : objets à la mort de ce monde.
 	active_world.death_items = item.get("death_items", Catalog.DEATH_DROP)
 	# 0.0.8.43 : le jour et la nuit de ce monde.
@@ -1294,6 +1300,7 @@ func finish_loading() -> void:
 	open_world(id, prepared)
 
 func return_to_worlds() -> void:
+	_drop_commands()
 	_unfreeze_world()
 	live_backdrop = false
 	get_tree().paused = false
@@ -1305,6 +1312,7 @@ func return_to_worlds() -> void:
 		active_world = null
 	# 0.0.8.101 : hors partie, les valeurs d'attributs.json reviennent.
 	settings.leave_world_attributes()
+	Rules.leave()
 	# 0.1.2.2 (#420) : les champs montrent encore ceux du monde quitté : pas un choix du joueur.
 	_note_shown()
 	# 0.1.1.3 (#289) : fin du monde de test : la liste des mondes du joueur revient, telle quelle.
@@ -1624,11 +1632,32 @@ func leave_commands() -> void:
 	else:
 		return_to_settings(commands_origin)
 
+# --- Réglages du panneau de commandes (0.1.2.4, #199, scripts/world/rules.gd) ---
+const Rules = preload("res://scripts/world/rules.gd")
+
+# « option » : un réglage du monde qui existe aussi dans Paramètres → Monde ; les autres sont dans rules.gd.
+func rule_value(row: Dictionary) -> float:
+	return float(catalog.find_world(current_world_id).get(row.option, row.origin)) if row.has("option") else float(Rules.stored.get(row.key, row.origin))
+
+func set_rule(row: Dictionary, value: float) -> void:
+	if row.has("option"):
+		set_world_time_option(row.option, str(roundi(value)))
+	else:
+		Rules.put(row.key, value)
+
+# Enregistrés un peu après le dernier changement (command_panel.gd), et toujours en fermant le panneau ou la partie.
+func store_rules() -> bool:
+	if Rules.unsaved and not current_world_id.is_empty():
+		Rules.unsaved = not catalog.set_rules(current_world_id, Rules.stored)
+	return not Rules.unsaved
+
 func _drop_commands() -> void:
+	# Caché d'abord : un nombre à moitié écrit s'applique en quittant son champ, puis tout s'enregistre.
 	if is_instance_valid(commands_panel):
 		commands_panel.hide()
 		commands_panel.queue_free()
 	commands_panel = null
+	store_rules()
 
 # Ouvrir › Menus : un écran du jeu (opens : la fonction du monde), ou une page du menu Échap (Paramètres, Informations).
 func open_from_commands(opens: String) -> void:
@@ -1831,6 +1860,7 @@ func _notification(what: int) -> void:
 		_keyboard_lost()
 	# 0.0.5 : partie enregistrée en quittant la fenêtre ou en la fermant (onglet du navigateur compris).
 	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_APPLICATION_PAUSED] and is_instance_valid(active_world):
+		store_rules()
 		active_world.save_now()
 	# 0.1.2.2 (#427) : sur le Web, seul WM_WINDOW_FOCUS_OUT arrive (autre onglet, autre fenêtre).
 	if on_web and what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:

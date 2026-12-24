@@ -150,12 +150,14 @@ func _creative() -> void:
 	await alt_c()
 	check(app.page == "commands" and not world.notebook_open and world.menu_open and paused, "Alt + C: the notebook gives way to the panel, the world is stopped")
 	check(app.menu_root.visible and not app.menu_panel.visible and app.live_backdrop and not root.disable_3d, "the world stays drawn behind the panel")
-	check(panel().folder == "" and panel().tiles.keys() == ["monde", "ouvrir"] and panel().tabs.keys() == ["monde", "ouvrir"], "Commandes: Attributs du monde and Ouvrir (Réglages du joueur, empty, is not shown)")
-	check(not panel().open_folder("joueur") and not panel().open_folder("rien") and panel().folder == "", "an empty or unknown folder does not open")
+	check(panel().folder == "" and panel().tiles.keys() == ["monde", "joueur", "ouvrir"] and panel().tabs.keys() == ["monde", "joueur", "ouvrir"], "Commandes: Attributs du monde, Réglages du joueur, Ouvrir")
+	check(not panel().open_folder("joueur/rien") and not panel().open_folder("rien") and panel().folder == "", "an unknown folder does not open")
 	panel().tiles.monde.pressed.emit()
 	check(panel().folder == "monde" and panel().tabs.has("monde/temps") and panel().tabs.monde.button_pressed, "into Attributs du monde: its folders under it, on the left")
 	panel().tabs["monde/temps"].pressed.emit()
-	check(path_text() == "Commandes › Attributs du monde › Temps", "the path: " + path_text())
+	check(panel().tiles.has("monde/temps/heure") and panel().tiles.has("monde/temps/journees"), "Temps is a folder of pages")
+	panel().tiles["monde/temps/heure"].pressed.emit()
+	check(path_text() == "Commandes › Attributs du monde › Temps › Heure et jour", "the path: " + path_text())
 	var time_page: Control = panel().sources.monde.time_page
 	check(is_instance_valid(time_page) and time_page.world == world and time_page.is_visible_in_tree(), "Temps shows its page")
 	panel().crumbs.monde.pressed.emit()
@@ -165,24 +167,23 @@ func _creative() -> void:
 	check(panel().folder == "" and panel()._back.is_visible_in_tree(), "a click on Commandes: all the way up, the arrow still there")
 	var every := true
 	for id: String in panel().folders:
-		if id.begins_with("joueur"):
-			continue
 		every = every and panel().open_folder(id) and panel().folder == id
 		var steps := 0
 		while panel().back():
 			steps += 1
 		every = every and steps == id.split("/").size()
 	check(every, "every folder opens, and Retour climbs back to the top")
-	panel().open_folder("monde/temps")
+	panel().open_folder("monde/temps/heure")
 	await tap(KEY_ESCAPE)
-	check(app.page == "commands" and panel().folder == "monde", "Escape: one folder up")
+	check(app.page == "commands" and panel().folder == "monde/temps", "Escape: one folder up")
+	await tap(KEY_ESCAPE)
 	await tap(KEY_ESCAPE)
 	await tap(KEY_ESCAPE)
 	check(app.page == "playing" and app.commands_panel == null and not paused and not world.menu_open and not app.menu_root.visible, "Escape at the top: back to the game, nothing left stopped")
 	await frames(2)
 	check(root.gui_get_focus_owner() == null and app.key_combos.active.is_empty(), "no focus nor key left behind")
 	await alt_c()
-	panel().open_folder("monde/temps")
+	panel().open_folder("monde/temps/heure")
 	var field: LineEdit = panel().find_children("*", "LineEdit", true, false)[0]
 	field.grab_focus()
 	await alt_c()
@@ -201,6 +202,7 @@ func _pause() -> void:
 	await alt_c()
 	await alt_c()
 	check(not paused and panel().pause_switch.button_pressed, "opened again: the world goes on")
+	world.creative_used = false
 	world.set_game_mode(Catalog.GAME_SURVIVAL)
 	world.hurt(500, "feu")
 	await frames(3)
@@ -358,7 +360,7 @@ func _typing() -> void:
 	app.set_pause_continues(true)
 	world.select_slot(0)
 	await alt_c()
-	panel().open_folder("monde/temps")
+	panel().open_folder("monde/temps/heure")
 	var page: Control = panel().sources.monde.time_page
 	var player: Node3D = world.player
 	check(not paused and page.fields.keys() == ["hour", "minute", "day"], "the world goes on, Temps open")
@@ -369,7 +371,7 @@ func _typing() -> void:
 		page.fields[field].grab_focus()
 		for letter in ["c", "f", "i", "j", "o", "m", "h", "n", "w", "a", "s", "d", "z", "q", " "]:
 			await write(KEY_SPACE if letter == " " else OS.find_keycode_from_string(letter.to_upper()), letter)
-		check(app.page == "commands" and panel().folder == "monde/temps" and page.fields[field].has_focus() and not (world.notebook_open or world.crafting_open or world.inventory_open or world.map_open), "%s: letters open nothing" % field)
+		check(app.page == "commands" and panel().folder == "monde/temps/heure" and page.fields[field].has_focus() and not (world.notebook_open or world.crafting_open or world.inventory_open or world.map_open), "%s: letters open nothing" % field)
 	check(Vector2(player.position.x, player.position.z).distance_to(at) < 0.01 and player.rotation == view and player.flying == flying, "letters do not move the player")
 	page.fields.hour.grab_focus()
 	page.fields.hour.select_all()
@@ -395,17 +397,18 @@ func _typing() -> void:
 # --- Survie ---
 
 func _survival() -> void:
+	world.creative_used = false
 	world.set_game_mode(Catalog.GAME_SURVIVAL)
 	world.developer_mode = false
 	await alt_c()
 	var tile: Button = panel().tiles.monde
 	check(tile.disabled and tile.tooltip_text == "Créatif ou mode développeur" and tile.has_node("Cadenas") and panel().tabs.monde.disabled, "Survie: Attributs du monde greyed, with a padlock and the reason")
-	check(not panel().open_folder("monde") and not panel().open_folder("monde/temps") and panel().folder == "", "Survie: refused by the function too")
+	check(not panel().open_folder("monde") and not panel().open_folder("monde/temps/heure") and panel().folder == "", "Survie: refused by the function too")
 	check(not panel().tiles.ouvrir.disabled and panel().open_folder("ouvrir/menus") and panel().open_folder("ouvrir/sons/bois"), "Survie: Ouvrir opens")
 	await alt_c()
 	world.developer_mode = true
 	await alt_c()
-	check(not panel().tiles.monde.disabled and panel().open_folder("monde/temps"), "Survie in developer mode: everything")
+	check(not panel().tiles.monde.disabled and panel().open_folder("monde/temps/heure"), "Survie in developer mode: everything")
 	await alt_c()
 	world.developer_mode = false
 	world.set_game_mode(Catalog.GAME_CREATIVE)
@@ -421,12 +424,13 @@ func _survival() -> void:
 func _mode_change() -> void:
 	for typed in [false, true]:
 		await alt_c()
-		panel().open_folder("monde/temps")
+		panel().open_folder("monde/temps/heure")
 		var page: Control = panel().sources.monde.time_page
 		var shift: int = world.time_shift
 		page.fields.day.grab_focus()
 		if typed:
 			page.fields.day.text = "9"
+		world.creative_used = false
 		world.set_game_mode(Catalog.GAME_SURVIVAL)
 		await tap(KEY_ENTER)
 		check(world.time_shift == shift and panel().folder == "" and not is_instance_valid(page) and panel().tiles.monde.disabled, "Survie while Temps is open%s: closed, nothing set" % (", a day half typed" if typed else ""))
@@ -435,12 +439,13 @@ func _mode_change() -> void:
 		check(not panel().tiles.monde.disabled, "Créatif again: open again")
 		await alt_c()
 	# Mode développeur éteint, en Survie : pareil, et sans attendre une image.
+	world.creative_used = false
 	world.set_game_mode(Catalog.GAME_SURVIVAL)
 	world.developer_mode = true
 	await alt_c()
-	panel().open_folder("monde/temps")
+	panel().open_folder("monde/temps/heure")
 	world.developer_mode = false
 	panel().keep_rule()
-	check(panel().folder == "" and not panel().open_folder("monde/temps"), "developer mode off while Temps is open: closed too")
+	check(panel().folder == "" and not panel().open_folder("monde/temps/heure"), "developer mode off while Temps is open: closed too")
 	await alt_c()
 	world.set_game_mode(Catalog.GAME_CREATIVE)

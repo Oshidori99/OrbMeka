@@ -57,9 +57,11 @@ static func read_json(path: String, check: Callable) -> Dictionary:
 	return {"error": "Fichier illisible mis de côté : %s" % kept.get_file()}
 
 static func base_data(item: Dictionary) -> Dictionary:
-	return {"format": FORMAT, "id": item.id, "nom": item.name, "graine": item.seed, "mode": item.get("mode", "default"),
+	var data := {"format": FORMAT, "id": item.id, "nom": item.name, "graine": item.seed, "mode": item.get("mode", "default"),
 		"mode_developpeur_utilise": item.get("developer_used", false), "creation": item.get("created", ""), "terrain": "blocs", "generation": item.get("generation", {}).duplicate(true),
 		"mode_de_jeu": item.get("game_mode", "creative"),
+		# 0.1.2.4 : passé au moins une fois en Créatif (définitif).
+		"creatif_utilise": item.get("creative_used", false) == true or item.get("game_mode", "creative") == "creative",
 		# 0.0.8.1 (#205) : objets à la mort : « drop » (tombent sur place) ou « keep » (gardés).
 		"objets_a_la_mort": item.get("death_items", "drop"),
 		# 0.0.8.43 : le jour et la nuit.
@@ -73,6 +75,10 @@ static func base_data(item: Dictionary) -> Dictionary:
 		# 0.0.9.2 (#324) : version d'apparition de chaque espèce d'animal dans ce monde (scripts/animals/animal_species.gd) :
 		# gardée pour toujours, comme la génération du terrain ; vide tant que le monde n'a pas été ouvert depuis 0.0.9.2.
 		"animaux": item.get("animals", {}).duplicate()}
+	# 0.1.2.4 (#199) : réglages du panneau de commandes ; rien d'écrit pour un monde jamais réglé.
+	if item.has("rules"):
+		data.regles = item.rules.duplicate()
+	return data
 
 static func valid_base(data: Dictionary) -> bool:
 	return preload("res://scripts/terrain/world_generation.gd").valid(data.get("generation", {})) and data.get("id") is String and data.get("nom") is String and (data.get("graine") is float or data.get("graine") is int)
@@ -94,7 +100,8 @@ static func valid_changes(data: Dictionary) -> bool:
 			return false
 	return true
 
-static func copy_folder(from: String, to: String) -> bool:
+# skip : fichiers de ce dossier (pas de ses sous-dossiers) à ne pas copier ; un .tmp (écriture interrompue) ne l'est jamais.
+static func copy_folder(from: String, to: String, skip: Array = []) -> bool:
 	var dir := DirAccess.open(from)
 	if dir == null:
 		return false
@@ -103,6 +110,8 @@ static func copy_folder(from: String, to: String) -> bool:
 		if not copy_folder(from.path_join(sub), to.path_join(sub)):
 			return false
 	for name in dir.get_files():
+		if name in skip or name.ends_with(".tmp"):
+			continue
 		if DirAccess.copy_absolute(ProjectSettings.globalize_path(from.path_join(name)), ProjectSettings.globalize_path(to.path_join(name))) != OK:
 			return false
 	return true

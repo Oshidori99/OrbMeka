@@ -21,6 +21,8 @@ func _run() -> void:
 	root.size = Vector2i(1280, 720)
 	var summary := Licences.summary()
 	check(summary.contains("Godot Engine contributors") and summary.contains("Permission is hereby granted") and summary.contains("THE SOFTWARE IS PROVIDED \"AS IS\""), "Godot MIT notice in full")
+	var license_file := FileAccess.get_file_as_string("res://LICENSE")
+	check(summary.contains(Licences.IDEAS) and license_file.contains("Idées : vous pouvez reprendre") and license_file.contains("Ideas: you may"), "0.1.2.4: the ideas may be taken up, the game credited")
 	check(summary.contains("IgnasD") and summary.contains("AntumDeluge") and summary.contains("Joseph Sardin") and summary.contains("CC0"), "CC0 sounds credited")
 	# 0.0.8.69 : les sons du jeu (pas, terrain, coups) : chaque fichier de assets/sounds/effets/ a sa source dans CREDITS.txt.
 	var credits := FileAccess.get_file_as_string("res://assets/sounds/CREDITS.txt")

@@ -15,6 +15,8 @@ extends RefCounted
 #   tour toutes les TURN_SECONDS, de TURNS_MIN à TURNS_MAX tours (relâcher pour finir) : hache ou pioche en pierre, qui
 #   garde sa fabrication (pierre et taille de la tête, bois du manche, lien, tours).
 const Inventory = preload("res://scripts/items/inventory.gd")
+const Fire = preload("res://scripts/items/fire.gd")
+const WorldRules = preload("res://scripts/world/rules.gd")
 
 # 0.0.8.21 (#207, demandes de l'utilisateur) :
 # - Tresser aussi 3 ficelles du même type : une cordelette (plus épaisse ; une ficelle seule est trop fine pour un sac).
@@ -71,7 +73,26 @@ static func has_flake(inventory: Inventory) -> bool:
 	return false
 
 static func braid_seconds(with_flake: bool) -> float:
-	return BRAID_SECONDS * (BRAID_FLAKE_FACTOR if with_flake else 1.0)
+	return craft_seconds("tresser") * (BRAID_FLAKE_FACTOR if with_flake else 1.0)
+
+# 0.1.2.4 (#274) : les temps du panneau de commandes (rules_player.gd, « Fabriquer ») : nom, image, temps d'origine, le plus
+# long. L'usure (éclat, navette) se compte en usages et en tours : elle ne suit jamais le temps.
+const TIME_RULES := {
+	"tresser": ["Tresser une ficelle", "ficelle_lin", BRAID_SECONDS, 30.0],
+	"rangee": ["Une rangée du sac", "nouer", ROW_SECONDS, 10.0],
+	"detresser": ["Détresser", "detresser", UNTWIST_SECONDS, 30.0],
+	"fendre": ["Fendre une branche", "fendre", SPLIT_SECONDS, 30.0],
+	"ecorcer": ["Écorcer le bois", "ecorce", BARK_SECONDS, 30.0],
+	"noisette": ["Décortiquer une noisette", "noisette", PEEL_SECONDS.noisette, 30.0],
+	"pomme": ["Éplucher une pomme", "pomme", PEEL_SECONDS.pomme, 30.0],
+	"epieu": ["Tailler un épieu", "epieu", SPEAR_SECONDS, 30.0],
+	"gourdin": ["Faire un gourdin", "gourdin", CLUB_SECONDS, 30.0],
+	"tour": ["Un tour de ficelle", "ficeler", TURN_SECONDS, 10.0],
+	"relier": ["Refaire un lien", "relier", RELINK_SECONDS, 30.0],
+}
+
+static func craft_seconds(work: String) -> float:
+	return WorldRules.time("fabriquer/" + work, TIME_RULES[work][2])
 
 # 0.0.8.86 (demande de l'utilisateur) : O + F regroupé : l'épieu et le gourdin sont des choix de « Tailler » (avec
 # l'éclat et les têtes : l'outil suit, caillou pour la pierre, éclat pour le bois) ; la torche et l'archet à feu, des
@@ -527,7 +548,7 @@ static func good_shuttle(value: Dictionary) -> bool:
 	return int(value.get("pourrie", 0)) == 0 and thick >= SHUTTLE_THICKNESS.x - 0.001 and thick <= SHUTTLE_THICKNESS.y + 0.001 and length >= SHUTTLE_LENGTH.x - 0.001 and length < SHUTTLE_LENGTH.y - 0.001
 
 static func turn_seconds(with_shuttle: bool) -> float:
-	return TURN_SECONDS * (SHUTTLE_FACTOR if with_shuttle else 1.0)
+	return craft_seconds("tour") * (SHUTTLE_FACTOR if with_shuttle else 1.0)
 
 # Liens possibles : ficelles d'un même type (3 au moins, toutes cases), ou chaque liane.
 static func bind_choices(inventory: Inventory) -> Array:
@@ -774,7 +795,6 @@ const BOW_THICKNESS := Vector2(1.0, 3.0)
 const BOW_LENGTH := Vector2(0.4, 1.2)
 const FIRE_STONES := 4
 const PEBBLE_IDS := ["caillou", "caillou_calcaire", "caillou_silex"]
-const FIRE_START := 120.0
 
 static func _wood_size(value: Dictionary, thick: Vector2, long: Vector2) -> bool:
 	return value.get("objet", "") in ["branche", "tronc"] and int(value.get("fendue", 0)) == 0 and int(value.get("pourrie", 0)) == 0 and int(value.get("brulee", 0)) == 0 and _in_range(mean_thickness(value), float(value.get("longueur", 0.0)), thick, long)
@@ -890,7 +910,7 @@ static func weapon_result(action: String, wood: Dictionary) -> Dictionary:
 	return _pile(made)
 
 static func fire_result() -> Dictionary:
-	return {"objet": "feu_camp", "pile": [{"brule": FIRE_START, "allume": 0, "poids": 3000.0}]}
+	return {"objet": "feu_camp", "pile": [{"brule": Fire.FIRE_START, "allume": 0, "poids": 3000.0}]}
 
 # Écorcer : l'écorce qui se détache (de pin : résineuse, pour la torche forte).
 static func bark_piece(wood: Dictionary) -> Dictionary:

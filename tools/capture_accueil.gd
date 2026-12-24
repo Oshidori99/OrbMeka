@@ -1,5 +1,5 @@
 extends SceneTree
-# 0.1.1.1 (#417) : l'accueil du jeu, menu affiché : le décor de la série (« 0.1 » en pierre, textes, frise) au milieu et aux
+# 0.1.1.1 (#417) : l'accueil du jeu, menu affiché : le décor de la série (« 0.1 » en pierre, textes) au milieu et aux
 # deux bouts du tour de tête de la caméra, puis l'image fixe des petits PC. Fenêtre hors écran, sans clavier ni souris (jamais capturée), réglages d'essai :
 #   & '<Godot>' --path . --position 20000,20000 --resolution 1280x720 --script res://tools/capture_accueil.gd -- <dossier> <préfixe> <taille> <texte>
 # Taille : rien (1280 × 720), 1080, petit, large (21:9), haut (16:10) ou carre (4:3). Puis la taille du texte en px (13 par défaut).

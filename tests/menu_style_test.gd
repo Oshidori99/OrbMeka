@@ -103,17 +103,27 @@ F3 : "), "menus share one theme; in-game shortcuts F1, F3 are plain text (no F2 
 	# Fond 3D de l'accueil.
 	var showcase: Node3D = app.showcase
 	check(showcase.is_inside_tree() and showcase.camera.is_current(), "home shows the 3D showcase with its own camera")
-	# 0.0.7.20 : à la première image, seulement ciel, orbe et caméra ; le sol, les personnages et les pins ensuite.
+	# 0.0.7.20 : à la première image, seulement ciel, orbe et caméra ; le sol, les personnages et les arbres ensuite.
 	check(showcase.runners.is_empty() and showcase.find_children("*", "MultiMeshInstance3D", true, false).is_empty(), "showcase ground built after the first image")
 	showcase.finish_building()
-	# 0.0.7.20 : forêt de pins en fond, en série (quelques dessins pour plus de 100 pins), détaillés près, simplifiés loin.
-	var pines: Array = showcase.find_children("Pins*", "MultiMeshInstance3D", true, false)
-	var pine_count := 0
-	for node: MultiMeshInstance3D in pines:
-		pine_count += node.multimesh.instance_count
-	check(pines.size() <= 8 and pine_count >= 100, "pine forest drawn in series (%d pines, %d draws)" % [pine_count, pines.size()])
-	check(pines.any(func(node): return node.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF) and pines.any(func(node): return node.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF), "near pines with shadows, far ones simplified without")
-	check(showcase.find_children("*", "MultiMeshInstance3D", true, false).size() >= 3, "showcase shows the game's flat lawn (0.0.5.5)")
+	# 0.1.2.4 : le monde de test en fond : tout ce que son terrain annonce est là (compté dans ses listes, jamais recopié).
+	var told := {"Arbre": 0, "Rocher": 0, "Cailloux": 0, "Plantes": 0}
+	for x in range(-showcase.terrain.half_zones, showcase.terrain.half_zones):
+		for z in range(-showcase.terrain.half_zones, showcase.terrain.half_zones):
+			told.Arbre += showcase.terrain.trees_in_zone(Vector2i(x, z)).size()
+			told.Rocher += showcase.terrain.rocks_in_zone(Vector2i(x, z)).size()
+			told.Cailloux += showcase.terrain.pebbles_in_zone(Vector2i(x, z)).size()
+			told.Plantes += showcase.terrain.plants_in_zone(Vector2i(x, z)).size()
+	var shown := {}
+	for name: String in told:
+		shown[name] = 0
+		for node in showcase.find_children(name + "*", "GeometryInstance3D", true, false):
+			shown[name] += node.multimesh.instance_count if node is MultiMeshInstance3D else 1
+	check(showcase.terrain.get_script().resource_path.ends_with("test_terrain.gd") and shown == told and told.values().min() > 0, "home shows the whole test world %s, told %s" % [shown, told])
+	check(showcase.find_children("Cailloux*", "MultiMeshInstance3D", true, false).size() <= 7, "pebbles drawn in series")
+	check(showcase.find_children("Eau*", "MeshInstance3D", true, false).size() == 1, "its pond has water")
+	check(showcase.FLAT_SPOTS == load("res://scripts/world/world.gd").flat_spots(), "same ground as the test world one plays in")
+	check(showcase.get_children().any(func(node): return node.has_meta("tile")), "showcase shows the game's flat lawn (0.0.5.5)")
 	# 0.0.3.23 : trois nouveautés (trop de personnages pour les montrer tous) ; 0.0.3.25 : elles courent.
 	check(showcase.runners.size() >= 2 and showcase.runners.size() <= 3 and showcase.runner_ids.all(func(id): return CharacterPreview.CHARACTERS.has(id) or (id.begins_with("res://assets/animals/") and ResourceLoader.exists(id))), "showcase shows 2 or 3 characters of the menu (0.0.9.6 : or animals of the world)")
 	# 0.0.8.87 : l'Homme et la Femme, refaits dans Blender.
@@ -128,31 +138,33 @@ F3 : "), "menus share one theme; in-game shortcuts F1, F3 are plain text (no F2 
 	showcase._process(3.0)
 	check(not showcase.camera.basis.is_equal_approx(start_basis), "showcase camera turns slowly")
 	check(showcase.camera.position.is_equal_approx(start_position), "showcase viewpoint stays in place (no flying)")
-	var feet: float = showcase.camera.position.y - showcase.EYE_HEIGHT
-	check(is_equal_approx(feet, showcase.TOWER_HEIGHT), "viewpoint high enough to show the crevasse (0.0.5.37)")
+	check(is_equal_approx(showcase.camera.position.y, showcase.EYE_HEIGHT) and showcase.EYE_HEIGHT > 10.0, "viewpoint high enough to see over the test world")
 	# 0.0.9.35 : une matière coupée net (la fourrure de Nekoshi) n'est pas du verre.
 	check(showcase.find_children("*", "MeshInstance3D", true, false).filter(func(mesh): return mesh.material_override is BaseMaterial3D and not mesh.material_override.transparency in [BaseMaterial3D.TRANSPARENCY_DISABLED, BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR]).is_empty(), "showcase shows no glass (not in the game yet)")
 	# Boutons-icônes de Mes mondes.
 	for button in [app.new_world_button, app.rename_button, app.duplicate_button, app.world_settings_button, app.delete_button]:
 		check(button.text.length() <= 2 and not button.tooltip_text.is_empty(), "icon button with tooltip: " + button.tooltip_text)
 	check(app.delete_button.tooltip_text == "Supprimer" and app.rename_button.tooltip_text == "Renommer", "icons keep their action names")
-	# Vitrine : au sol sur leur rangée devant la frise (0.1.1.1 ; à l'écran : accueil_serie_test), sans toucher place, colline ni tour, tournées vers où elles vont.
+	# Vitrine : au sol sur leur rangée devant le nombre (0.1.1.1 ; à l'écran : accueil_serie_test), tournées vers où elles vont.
 	var in_lane := true
 	var turned := {}
 	var heights := []
 	for step in range(80):
-		var before: Array = showcase.runners.map(func(runner): return runner.position.x)
+		# En mètres vers la droite de la caméra.
+		var side := func(runner: Node3D) -> float: return (Vector2(runner.position.x, runner.position.z) - showcase.EYE).dot(showcase.RIGHT)
+		var before: Array = showcase.runners.map(side)
 		showcase._process(0.05)
 		for index in range(showcase.runners.size()):
 			var runner: Node3D = showcase.runners[index]
+			var now: float = side.call(runner)
 			heights.append(runner.position.y)
-			in_lane = in_lane and absf(runner.position.y - showcase.terrain.height_at(runner.position.x, runner.position.z)) < 0.3 and runner.position.x >= showcase.RUN_FROM - 0.01 and runner.position.x <= showcase.RUN_TO + 0.01
-			var moved: float = runner.position.x - before[index]
+			in_lane = in_lane and absf(runner.position.y - showcase.terrain.height_at(runner.position.x, runner.position.z)) < 0.3 and now >= showcase.RUN_FROM - 0.01 and now <= showcase.RUN_TO + 0.01
+			var moved: float = now - before[index]
 			# Hors des demi-tours (une image peut aller au bout puis revenir).
-			var far_from_ends: bool = minf(runner.position.x, before[index]) > showcase.RUN_FROM + 0.25 and maxf(runner.position.x, before[index]) < showcase.RUN_TO - 0.25
+			var far_from_ends: bool = minf(now, before[index]) > showcase.RUN_FROM + 0.25 and maxf(now, before[index]) < showcase.RUN_TO - 0.25
 			if far_from_ends and absf(moved) > 0.01:
-				# Le modèle regarde vers +Z : rotation de +90° = vers +X.
-				turned[signf(moved) == signf(sin(runner.rotation.y))] = true
+				# Le modèle regarde vers son +Z.
+				turned[signf(moved) == signf(Vector2(runner.basis.z.x, runner.basis.z.z).dot(showcase.RIGHT))] = true
 	check(in_lane, "runners stay on the free grass lane, on the ground")
 	check(heights.max() - heights.min() < 0.3, "no more flying (0.0.7.20)")
 	check(turned.has(true) and not turned.has(false), "runners face where they run")

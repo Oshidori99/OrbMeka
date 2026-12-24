@@ -84,7 +84,7 @@ Suivi du travail : GitHub Project https://github.com/users/Oshidori99/projects/1
   l'utilisateur lui-même.
 - Données joueur dans user://, jamais dans les sources :
   - réglages dans user://parametres/ : parametres-generaux.json, video.json, controles.json, personnage.json, attributs.json, menus.json ;
-  - mondes : worlds.json (index) et un dossier par monde mondes/<nom du monde>/ : monde.json (nom, **graine**, mode, génération, réglages du temps dont « rattraper_le_temps », versions d'apparition des « animaux »),
+  - mondes : worlds.json (index) et un dossier par monde mondes/<nom du monde>/ : monde.json (nom, **graine**, mode, génération, réglages du temps dont « rattraper_le_temps », versions d'apparition des « animaux », « regles » : les réglages changés dans le panneau de commandes),
     objets.json (rochers, cailloux cassés, objets au sol, fruits cueillis, arbres tombés et coupés, branches et tiges coupées), joueur.json (position, regard, inventaire, heure du jour, carrés de la carte explorés), statistiques.json (version de création, ouvertures, temps de jeu), zones/zone_X_Y_Z.bin (seulement les changements, format versionné),
     eau/ (lacs.json et cases.json, seulement si l'eau a bougé), animaux.bin (seulement les familles d'animaux déjà simulées) ;
   - mondes en sécurité (scripts/world/world_shelves.gd) : mondes-securises.json + mondes-securises/, mondes-versions.json
@@ -216,7 +216,7 @@ L'utilisateur peut lancer Claude Code dans le cloud depuis son téléphone, sur 
   - 0.1.1 : #415 (option : le jeu continue pendant la pause) ; #369 : le pinceau passe à Alt + B, B seul est gardé pour #385 (tête à l'envers).
   - 0.1.2 : #424 (paramètres refaits, sous-menus dans la colonne de gauche) **en premier**, puis #290 (son), #199 (panneau de commandes) **avant**
     #274 (durées, dans « Réglages du joueur ») et #275 (les touches en images) ;
-    #425 (frise de l'accueil : 10 séries).
+    #425 : la frise d'images de l'accueil est enlevée (choix de l'utilisateur, 0.1.2.4), le « 0.1 » en pierre et ses deux lignes restent.
   - 0.1.3 : #373 et #408 (barre de chargement) ; #129 et #156 (distances) avec un texte dans Paramètres.
   - 0.1.4 : #410 (effets préparés à l'export : **seulement quand l'utilisateur n'est pas devant son PC**, l'éditeur s'ouvre en grand).
   - 0.1.5 : #368 (vraie couronne en or : **rappeler à l'utilisateur de régler Opus max** ; mère de Nekoshi « Mère Neko-chan », déesse, qui se
@@ -226,8 +226,9 @@ L'utilisateur peut lancer Claude Code dans le cloud depuis son téléphone, sur 
   - Après les trois séries de gameplay, vers la 0.2 : #334 (célestes enfermés).
   - Toujours garder ouvertes, comme rappel : #43 (optimisation) et #44 (sécurité). La 0.1 est un repère, pas une série.
 - **0.1.1 — Paramètres 3** : finie avec la 0.1.1.3 (clavier #139, #286, #287, #288 et monde de test #289). Accueil de la
-  série suivante : SERIES_NAME et SERIES_RANK (scripts/menus/menu_showcase.gd). Carnet : les à-côtés d'une case directement sous elle.
-- **Monde de test** : tout ce qui s'ajoute au jeu (arbre, plante, rocher, matière, animal) s'ajoute aussi à scripts/terrain/test_terrain.gd
+  série suivante : SERIES_NAME (scripts/menus/menu_showcase.gd). Carnet : les à-côtés d'une case directement sous elle.
+- **Monde de test** : tout ce qui s'ajoute au jeu (arbre, plante, rocher, matière, animal) s'ajoute aussi à scripts/terrain/test_terrain.gd,
+  et se voit alors à l'accueil, dont c'est le décor (0.1.2.4)
   (tests/barriere_test.gd le signale). Navigateurs du clavier : compléter BROWSERS_TRIED (scripts/menus/app_keyboard.gd) après un essai.
 
 ## Nouvelle version
