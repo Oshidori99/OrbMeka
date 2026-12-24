@@ -5,7 +5,7 @@ Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sou
 D'abord la série en cours, version par version ; puis le guide (« Lancer et choisir un monde »). Séries d'avant : [0.1.1](anciennes-versions/0.1.1.md) · [0.0.9](anciennes-versions/0.0.9.md) · [0.0.8](anciennes-versions/0.0.8.md) · [0.0.7](anciennes-versions/0.0.7.md) · [0.0.6](anciennes-versions/0.0.6.md) · [0.0.5](anciennes-versions/0.0.5.md) · [0.0.4](anciennes-versions/0.0.4.md) · [0.0.3](anciennes-versions/0.0.3.md) · [0.0.2](anciennes-versions/0.0.2.md). En deux lignes par version : [HISTORIQUE.txt](HISTORIQUE.txt).
 
 ## 0.1.2.3 — Panneau de commandes et boutons bien visibles
-Demandes de l'utilisateur. Les mondes ne changent pas. Sur `dev` seulement, sans Release (elle n'est pas dans le launcher). Détail : HISTORIQUE.txt.
+Demandes de l'utilisateur. Les mondes ne changent pas. Détail : HISTORIQUE.txt.
 - **Panneau de commandes** (#199, première partie) : scripts/menus/commands/ : command_panel.gd (dossiers, chemin, retour), un fichier par premier
   dossier (folder_world, folder_player, folder_open), command_time.gd (heure et jour). « Réglages du joueur » reste caché tant qu'il est vide.
 - **Temps d'origine** : un seul nombre gardé, `time_shift` (world_base.gd ; `temps_decale` dans joueur.json). Ce qui se voit suit le temps affiché,

@@ -44,10 +44,15 @@ Comment les versions d'OrbMeka sont numérotées, regroupées, testées et publi
 - **Numéros** : la 0.1 est une étape, « Enfin un jeu (presque) », faite de plusieurs séries : 0.1.1, 0.1.2, 0.1.3… Dans 0.1.2.1, la série est 0.1.2 et la version est la première de cette série.
 - **Séries** : chacune a son thème et sa liste de tâches dans le projet GitHub. Depuis la 0.1.2.1, une série a 20 tâches au plus (avant : 11 à 12) ; au-delà, elle est coupée.
 
-## À partir de la 0.1.1.2 : une Release toutes les 3 versions
+## À partir de la 0.1.1.2 : plus de nouveautés par version
 
 - **Taille** : une version contient en général 5 à 8 points, moins pour de petites corrections.
-- **Rythme** : une Release toutes les 3 versions en général. La dernière version d'une série et la correction d'un bug grave sont publiées sans attendre.
+- **Rythme** : jusqu'à la 0.1.2.2, une Release pour 2 versions.
 - **Tests** : ceux de ce qui a changé à chaque version ; tous les tests doivent réussir avant une Release.
 - **Notes de version** : un point précis par nouveauté. Le texte d'une Release reprend toutes les versions depuis la précédente.
 - **Sans Release** : une version entre deux est dans l'historique, mais pas dans le launcher.
+
+## À partir de la 0.1.2.3 : une Release à chaque version
+
+- **Rythme** : chaque version finie est publiée, donc dans le launcher et sur la page du jeu.
+- **Tests** : ceux de ce qui a changé à chaque version ; tous les tests une version sur 3, à la fin d'une série et pour la correction d'un bug grave.
