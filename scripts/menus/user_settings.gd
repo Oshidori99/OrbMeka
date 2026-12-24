@@ -315,6 +315,9 @@ var menu_folded: Array = []
 var quality_hint_done := false
 # 0.1.2.2 : l'appareil qui joue le son (nom donné par l'ordinateur ; vide : celui de l'ordinateur), gardé dans menus.json.
 var sound_output := ""
+# 0.1.2.6 (#275) : Contrôles : la liste des touches (« text »), ou des cases en images (« images »), gardé dans menus.json.
+const CONTROLS_VIEWS := ["text", "images"]
+var controls_view := "text"
 var values: Dictionary = {}
 var controls: Dictionary = {}
 var control_options: Dictionary = {}
@@ -400,9 +403,11 @@ func _read_menus() -> void:
 	quality_hint_done = data.get("qualite_conseillee", false) == true
 	if data.get("sortie_son") is String:
 		sound_output = data.sortie_son
+	if data.get("vue_touches") in CONTROLS_VIEWS:
+		controls_view = data.vue_touches
 
 func _write_menus() -> bool:
-	return _write(menus_path(), {"open_mode": menu_open_mode, "folded": menu_folded, "qualite_conseillee": quality_hint_done, "sortie_son": sound_output})
+	return _write(menus_path(), {"open_mode": menu_open_mode, "folded": menu_folded, "qualite_conseillee": quality_hint_done, "sortie_son": sound_output, "vue_touches": controls_view})
 
 func set_quality_hint_done() -> bool:
 	quality_hint_done = true
@@ -410,6 +415,10 @@ func set_quality_hint_done() -> bool:
 
 func set_sound_output(device: String) -> bool:
 	sound_output = device
+	return _write_menus()
+
+func set_controls_view(view: String) -> bool:
+	controls_view = view
 	return _write_menus()
 
 func set_menu_folded(keys: Array) -> bool:
