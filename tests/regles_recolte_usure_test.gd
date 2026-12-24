@@ -21,7 +21,7 @@ class Field extends "res://scripts/world/world.gd":
 		return aimed if aimed.kind == "plante" else {}
 	func aimed_grass(_hit: Dictionary) -> Dictionary:
 		return aimed if aimed.kind == "herbe" else {}
-	func harvest(target: Dictionary) -> bool:
+	func harvest(target: Dictionary, _keep := true) -> bool:
 		done = target.kind
 		return true
 	func pull_plant(_target: Dictionary, _collect: bool) -> bool:

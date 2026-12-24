@@ -2,6 +2,9 @@ extends "res://scripts/menus/settings/settings_column.gd"
 # Paramètres → Contrôles (touches, options, en même temps, après, recherche, Conflits) et touches à combinaisons envoyées au jeu.
 # Sous-menus (0.1.2.1, #424) : Souris, Toutes les touches (avec la recherche), un par partie, puis Modes. Une seule liste de
 # touches, partagée : chaque sous-menu n'en montre que ses parties (_show_control_groups).
+# 0.1.2.6 (#275) : une petite image à gauche de chaque action (settings/control_images.gd).
+
+const ControlImage = preload("res://scripts/menus/settings/control_images.gd")
 
 const MOUSE_CATEGORY := {"keys": ["mouse_sensitivity", "scroll_speed"], "help": ["", "Rotation de la vue et molette.", "Sensibilité : vitesse de rotation de la vue en jeu. Vitesse de défilement : distance parcourue à chaque cran de la molette dans les menus, les listes et l'inventaire (100 % : vitesse d'origine)."]}
 # Nom → [image, parties de Controls.GROUPS montrées]. Aucune partie : toutes, avec la recherche.
@@ -15,6 +18,10 @@ const CONTROLS_PAGES := {
 }
 var control_groups_shown: Array = []
 var controls_bars: VBoxContainer
+# Petites images : à 18 px de texte (30 px pour le texte normal, 13 px). Action → une par ligne (vide pour les options suivantes).
+const CONTROL_IMAGE := 42.0
+const NAME_LINES := 3
+var control_images: Dictionary = {}
 
 # Onglet Contrôles (0.0.3.12), entre Vidéo et Attributs : une touche par action,
 # Échap pendant le choix = aucune touche, ↻ par action et pour tout.
@@ -56,17 +63,20 @@ func _build_controls_section(parent: Node) -> void:
 	for entry in Controls.MENU_KEYS:
 		_row_line(menus_body)
 		var menu_row := HBoxContainer.new()
-		_sep(menu_row, 10)
+		_sep(menu_row, 6)
 		menus_body.add_child(menu_row)
 		var menu_label := _text_label()
 		menu_label.text = entry[0]
 		menu_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var menu_image := ControlImage.new(entry[0])
+		menu_row.add_child(menu_image)
 		menu_row.add_child(menu_label)
 		var fixed := _button(entry[1], menu_row, func(): pass)
 		_min_size(fixed, Vector2(170, 0))
 		fixed.disabled = true
 		fixed.tooltip_text = "Touche réservée, non modifiable"
 		control_menu_buttons[entry[0]] = fixed
+		control_images[entry[0]] = [menu_image]
 	_build_control_options(_settings_page("controls", "Modes", "reglage_modes"))
 
 # Montre seulement ces parties de la liste des touches (aucune : toutes, avec la recherche).
@@ -107,6 +117,7 @@ func _control_binding(action: String) -> Dictionary:
 # filter = false : l'appelant applique la recherche une seule fois après avoir refait plusieurs actions.
 func _build_control_action(action: String, filter: bool = true) -> void:
 	var block: VBoxContainer = control_action_boxes[action]
+	var focused := _control_focus(action, block)
 	for child in block.get_children():
 		for node in [child] + child.find_children("*", "Control", true, false):
 			scaled_sizes.erase(node)
@@ -118,12 +129,16 @@ func _build_control_action(action: String, filter: bool = true) -> void:
 	var all: Array = binding.options
 	var action_name: String = Controls.ACTIONS[action].label
 	control_slot_buttons[action] = []
+	control_images[action] = []
 	for index in range(maxi(1, all.size())):
 		var combo: Dictionary = all[index] if index < all.size() else {"steps": [[{}]]}
 		var row := HBoxContainer.new()
 		_sep(row, 6)
 		row.visible = index == 0 or control_expanded.get(action, true)
 		block.add_child(row)
+		var image := ControlImage.new(action if index == 0 else "")
+		row.add_child(image)
+		control_images[action].append(image)
 		var label := _text_label()
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -214,8 +229,54 @@ func _build_control_action(action: String, filter: bool = true) -> void:
 		popup.id_pressed.connect(func(id: int): control_more(action, index, id))
 		if index == 0:
 			control_more_buttons[action] = more
+	_fit_control_rows([action])
+	if not focused.is_null():
+		focused.call()
 	if filter:
 		_filter_controls()
+
+func apply_appearance() -> void:
+	super()
+	_fit_control_rows(control_images.keys())
+	_fit_control_list()
+
+# La liste garde la largeur de sa ligne la plus large, cachée ou non : le panneau ne bouge pas d'une partie à l'autre.
+func _fit_control_list() -> void:
+	if control_group_labels.has("Menus"):
+		control_group_labels.Menus.get_parent().custom_minimum_size.x = control_action_boxes.values().map(func(box: Control) -> float: return box.get_combined_minimum_size().x).max()
+
+# 0.1.2.6 (#275) : les images suivent la taille du texte, jamais plus hautes que les boutons de la ligne. Les noms ont un peu
+# moins de place : lignes plus serrées, aucun mot coupé, NAME_LINES lignes au plus (le panneau s'élargit s'il le faut).
+func _fit_control_rows(actions: Array) -> void:
+	if controls_reset_all_button == null:
+		return
+	var side := roundf(minf(CONTROL_IMAGE * _text_scale(), controls_reset_all_button.get_combined_minimum_size().y))
+	for action: String in actions:
+		for image: ControlImage in control_images[action]:
+			image.custom_minimum_size.x = side
+			var label: RichTextLabel = image.get_parent().get_child(1)
+			var font := label.get_theme_font("normal_font")
+			var font_size := label.get_theme_font_size("normal_font_size")
+			var line := font.get_height(font_size)
+			var width := 0.0
+			for word in label.text.split(" "):
+				width = maxf(width, font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x)
+			while font.get_multiline_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, width, font_size).y > line * (NAME_LINES + 0.5):
+				width += font_size
+			label.custom_minimum_size.x = ceilf(width) + 1.0
+			label.add_theme_constant_override("line_separation", -roundi(font_size * 0.22))
+
+# 0.1.2.6 (#275) : au clavier, refaire la ligne perdait la place : la remettre sur le même bouton (✕, ↻, +), sinon sur la touche.
+func _control_focus(action: String, block: Control) -> Callable:
+	var before := get_viewport().gui_get_focus_owner() if is_inside_tree() else null
+	if before == null or not block.is_ancestor_of(before):
+		return Callable()
+	var place := control_buttons
+	for buttons: Dictionary in [control_removes, control_resets, control_more_buttons]:
+		if buttons.get(action) == before:
+			place = buttons
+	var hidden := not before.has_focus(true)
+	return func() -> void: place[action].grab_focus(hidden)
 
 # 0.0.4.22 : accolade dessinée sous les touches simultanées, du début de la première touche à la fin
 # de la dernière (les ✕ à côté ne comptent pas).
@@ -380,6 +441,7 @@ func _filter_controls() -> void:
 	var menus_shown := not searching if whole else "Menus" in control_groups_shown
 	control_group_labels.Menus.visible = menus_shown
 	control_group_bodies.Menus.visible = menus_shown
+	_fit_control_list()
 
 # Choix des Contrôles : le sous-menu Modes.
 func _build_control_options(box: Node) -> void:

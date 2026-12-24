@@ -693,7 +693,8 @@ func _rebuild_pebble_block(block: Vector2i) -> void:
 	if not nodes.is_empty():
 		pebble_blocks[block] = nodes
 
-# whole : cassé d'un coup (Survie à mains nues, 0.0.7.28) ; pieces_drop faux : rien à récupérer.
+# whole : cassé d'un coup (Survie à mains nues, 0.0.7.28) ; pieces_drop faux : rien à récupérer. 0.1.2.6 (#370) : « Jeter » : les
+# éclats restent au sol.
 func strike_pebble(body: StaticBody3D, whole := false, pieces_drop := true) -> bool:
 	var id: String = body.get_meta("id")
 	var kind: Vector2i = body.get_meta("pebble")
@@ -710,11 +711,17 @@ func strike_pebble(body: StaticBody3D, whole := false, pieces_drop := true) -> b
 		var weight: float = Inventory.PEBBLE_WEIGHTS[kind.x - 1]
 		var pieces := maxi(1, ceili(weight / 250.0))
 		if pieces_drop:
-			drop_pieces(PEBBLE_PIECES[int(body.get_meta("look", 0))], pieces, roundf(weight / pieces), at)
+			_give_pieces(PEBBLE_PIECES[int(body.get_meta("look", 0))], pieces, roundf(weight / pieces), at)
 	_show_column_pebbles(column)
 	# Colonne visée : ses collisions refaites tout de suite (elle est près du joueur).
 	_build_pebble_bodies(column)
 	return true
+
+func _give_pieces(id: String, pieces: int, weight: float, from: Vector3) -> void:
+	if player.gesture.get("garder", true):
+		drop_pieces(id, pieces, weight, from)
+	else:
+		leave_pieces(id, pieces, weight, from)
 
 func _hide_column_objects(column: Vector2i) -> void:
 	for node in column_objects.get(column, []):
@@ -751,20 +758,13 @@ func _strike_stone(point: Vector3i, at: Vector3, normal: Vector3 = Vector3.UP) -
 		return true
 	stone_target = Vector3i(999999, 0, 0)
 	stone_hits = 0
-	# 0.0.8.61 (#267) : toute la taille du geste (1/8, 1/4, 1/2 bloc), seulement la pierre.
-	var stones := _stone_kinds(gesture_points(point, normal, SIZE_CELLS[player.brush_size] if is_instance_valid(player) else 1))
-	# 0.0.8.103 (#317) : en Survie, seulement la pierre visée (le charbon à côté du calcaire reste en place).
-	if game_mode == Inventory.SURVIVAL:
-		for each: Vector3i in stones.keys():
-			if stones[each] != kind:
-				stones.erase(each)
-	stones[point] = kind
-	var updates := {}
-	for each: Vector3i in stones:
-		updates[each] = [SmoothTerrain.DUG, -1]
-	var done := _apply_terrain(updates)
+	# 0.0.8.61 (#267) : toute la taille du geste ; 0.1.2.6 (#370) : celui du pinceau, la terre à côté comprise s'il prend tout.
+	var points: Array = _taken_at(point, normal, kind).now
+	var stones := _stone_kinds(points)
+	var done := _apply_terrain(dug_updates(points), true)
+	player.forget_corners()
 	# 0.0.7.3 : la sous-cellule cassée donne sa matière (0.0.8.50), une poignée par sous-cellule (0.0.8.61).
-	if done:
+	if done and player.gesture.get("matiere", true):
 		_harvest_dug(stones, at)
 	return done
 
@@ -840,8 +840,8 @@ func mine_rock(body: StaticBody3D, hit: Dictionary = {}, pieces_drop := true) ->
 	if pieces_drop:
 		# 0.0.8.29 (demande de l'utilisateur : « des petits cailloux qui ressortent, pas juste des éclats ») : chaque coup
 		# donne un petit caillou (tailles 1 à 3) et un éclat (avant : deux éclats).
-		drop_pebbles(look, [ground.rng.randi_range(1, 3)] if is_instance_valid(ground) else [], aim)
-		drop_pieces("eclat_calcaire" if look == 1 else "eclat_pierre", 1, STONE_PIECE_WEIGHT, aim)
+		drop_pebbles(look, [ground.rng.randi_range(1, 3)] if is_instance_valid(ground) else [], aim, Vector3.INF, player.gesture.get("garder", true))
+		_give_pieces("eclat_calcaire" if look == 1 else "eclat_pierre", 1, STONE_PIECE_WEIGHT, aim)
 		if fallen_cells > 0 and is_instance_valid(ground):
 			# Le bout tombé : 1 à 6 cailloux (tailles 2 à 4) selon sa grosseur, au sol sous lui.
 			var from := fallen_from / fallen_cells - lowered
@@ -1061,9 +1061,6 @@ func _rock_drop(x: float, z: float, size: int) -> float:
 		least = minf(least, sink)
 	return least
 
-# Colonnes (8 m) dont les objets posés attendent d'être reposés sur le sol dessiné : numéro de l'image de physique où
-# c'est demandé (les collisions refaites ne se voient qu'une image plus tard).
-var object_settle: Dictionary = {}
 const SETTLE_WAIT_FRAMES := 2
 const SETTLE_BUDGET_USEC := 1500
 
@@ -1143,7 +1140,7 @@ func _shift_rock_supports(rock: Node3D, lower: float) -> void:
 
 # Chaque image (appelé avec la chute du terrain) : les colonnes en attente dont les collisions sont prêtes.
 func _settle_objects() -> void:
-	if object_settle.is_empty():
+	if object_settle.is_empty() or not _spread.is_empty():
 		return
 	var frame := Engine.get_physics_frames()
 	var started := Time.get_ticks_usec()

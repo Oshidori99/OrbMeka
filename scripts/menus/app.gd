@@ -1109,6 +1109,9 @@ func open_world(id: String, prepared: RefCounted = null, behind_loading := false
 	settings.enter_world_attributes(item.get("attributes", {}), developer, developer and not item.has("attributes"))
 	catalog.set_attributes(id, settings.world_attributes())
 	active_world.player.apply_settings(settings.world_values(developer))
+	# 0.1.2.6 (#370) : les pinceaux du joueur, les mêmes dans tous ses mondes ; enregistrés par player.gd (save_brushes).
+	# À côté de controles.json (parametres/pinceaux.json) ; un essai garde le sien à part, comme ses autres réglages.
+	active_world.player.gestures.open(settings.controls_path().replace(settings.CONTROLS_FILE, "pinceaux.json"))
 	active_world.set_coordinates_visible(settings.values.show_coords == "on")
 	active_world.set_map_options(settings.values)
 	active_world.set_light_options(settings.values)
@@ -1364,13 +1367,17 @@ func quit_game() -> void:
 # par le navigateur pour libérer la souris (le jeu ne le reçoit pas) : la souris libérée ouvre la pause, comme Échap.
 # 0.1.2.2 (#420) : sauf si c'est le jeu qui l'a libérée : tout écran qui le fait doit être ici (le cadeau d'un animal manquait).
 func _watch_capture() -> void:
-	var playing: bool = page == "playing" and is_instance_valid(active_world) and not active_world.inventory_open and not active_world.death_open and not active_world.crafting_open and not active_world.notebook_open and not active_world.map_open and not active_world.gift_open and not quality_hint.visible
+	var playing: bool = page == "playing" and is_instance_valid(active_world) and not active_world.inventory_open and not active_world.death_open and not active_world.crafting_open and not active_world.notebook_open and not active_world.brush_open and not active_world.map_open and not active_world.gift_open and not quality_hint.visible
 	var captured: bool = Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	if is_instance_valid(click_hint):
 		click_hint.visible = playing and not captured and DisplayServer.get_name() != "headless"
 	if playing and was_captured and not captured and on_web:
 		was_captured = false
-		pause_game()
+		# 0.1.2.6 (#370) : Échap pendant le choix d'une zone (le navigateur libère la souris lui-même) : le panneau revient.
+		if active_world.player.picking:
+			active_world.player.cancel_corners()
+		else:
+			pause_game()
 		return
 	was_captured = playing and captured
 
@@ -1828,6 +1835,13 @@ func _cancel_page() -> void:
 	# 0.0.8.5 (#211) : Échap ferme la fabrication (retour au jeu), sans mettre en pause.
 	if page == "playing" and is_instance_valid(active_world) and active_world.crafting_open:
 		active_world.close_crafting()
+		return
+	# 0.1.2.6 (#370) : pareil pour le panneau du pinceau.
+	if page == "playing" and is_instance_valid(active_world) and active_world.brush_open:
+		active_world.close_brush_menu()
+		return
+	if page == "playing" and is_instance_valid(active_world) and active_world.player.picking:
+		active_world.player.cancel_corners()
 		return
 	# 0.0.7.2 : Échap ferme d'abord l'inventaire ouvert (retour au jeu), sans mettre en pause.
 	if page == "playing" and is_instance_valid(active_world) and active_world.inventory_open:

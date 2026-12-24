@@ -3,8 +3,10 @@ extends RefCounted
 # Les versions de la génération sont celles enregistrées avec chaque monde (world_generation.gd) ; la version des menus
 # compte les changements des menus depuis 0.0.6 (1 : menus de 0.0.5.37 et avant). À compléter à chaque version.
 const Generation = preload("res://scripts/terrain/world_generation.gd")
-const MENUS_VERSION := 28
+const MENUS_VERSION := 29
 const MENUS := [
+	{"menu": "Pinceau", "version": "0.1.2.6", "text": "Alt + B : quoi faire, forme, taille, sens et place, en images ; pinceaux gardés en dossiers (avant : menu des actions)"},
+	{"menu": "Contrôles", "version": "0.1.2.6", "text": "une petite image à gauche de chaque action"},
 	{"menu": "Panneau de commandes", "version": "0.1.2.5", "text": "temps de chaque outil, récolter, manger, feu et torches, usure ; en haut : « ← » quitte (comme Échap), « ‹ » recule d'un dossier"},
 	{"menu": "Carnet de route", "version": "0.1.2.5", "text": "onglet Commandes : une ligne « Créatif et développeur » (panneau de commandes, voler, boussoles)"},
 	{"menu": "Panneau de commandes", "version": "0.1.2.4", "text": "« Réglages du joueur » (temps pour creuser, couper, fabriquer), Journées, Dangers (dégâts de chaque animal) ; petite flèche d'un dossier : tous ses réglages ; copie vers un autre monde"},

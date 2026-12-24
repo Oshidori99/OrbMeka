@@ -672,6 +672,7 @@ func _dispatch_worker_far() -> void:
 		worker_far[key] = true
 # Tout le terrain en attente, d'un coup (tests, captures).
 func finish_terrain() -> void:
+	_spread_step(true)
 	_process_hide_queue(FAR_NO_LIMIT)
 	while not cave_queue.is_empty():
 		_show_cave_zone(cave_queue.pop_front())
@@ -1034,11 +1035,6 @@ func _grass_skipped_in(at: Vector3, checks: int) -> bool:
 		return true
 	return checks & (SmoothTerrain.GRASS_ALL | SmoothTerrain.GRASS_NONE) != 0 and terrain.grass_blocked(column, Vector2(at.x, at.z), checks)
 
-# Message quand une pioche manque (Survie seulement depuis 0.0.7.27 : en Créatif, les mains cassent tout).
-func _needs_pickaxe(subject: String) -> String:
-	# 0.0.8.10 : en Survie, la pioche en pierre (fabriquée : O + F).
-	return subject + (" avec la pioche (inventaire : I, onglet Outils)." if game_mode == Inventory.CREATIVE else " plus vite avec une pioche en pierre (fabrication : F).")
-
 # R + I maintenus : prendre une poignée de matière en vrac (terre, sable, argile, boue, gravier) là où l'on vise,
 # après GATHER_SECONDS (plus long que creuser). Survie seulement ; dans la case choisie (0.0.7.5), comme ramasser.
 const GATHER_SECONDS := 1.0
@@ -1079,10 +1075,8 @@ func step_gather(delta: float, holding: bool) -> bool:
 	var point := dig_center(hit)
 	# 0.0.8.15 (#239) : sur l'herbe : une motte de gazon (l'herbe disparaît là, le sol ne bouge pas).
 	var turf := not aimed_grass(hit).is_empty()
-	# Terre ordinaire : -1 dans le terrain (sans matière particulière).
-	var kind: int = seen_kind_for(point, seen_kind(hit.position - hit.normal * 0.1))
-	if kind < 0:
-		kind = SmoothTerrain.DIRT
+	var aimed := aimed_matter(hit)
+	var kind: int = aimed[0]
 	if terrain.density(point) <= 0.0 or not _in_terrain_limits(point):
 		gather_time = 0.0
 		if point.y <= terrain.mother_rock_top:
@@ -1095,10 +1089,14 @@ func step_gather(delta: float, holding: bool) -> bool:
 	if point != gather_point:
 		gather_point = point
 		gather_time = 0.0
-	var id: String = TURF_ITEM if turf else GATHER_ITEMS[kind]
-	# 0.0.8.106 : autant de poignées que la taille du geste ; durée comme creuser (bonus de 0,8 par groupe de 4).
+	# 0.0.8.106 : autant de poignées que la taille du geste ; durée comme creuser (gesture_factor).
 	var points: Array = [point] if turf else gather_points(hit, point)
-	var seconds := Rules.time("creuser/poignee", GATHER_SECONDS) * points.size() * gesture_factor(SIZE_CELLS[player.brush_size])
+	if points.is_empty():
+		gather_time = 0.0
+		var why: String = gesture_taken(hit).why
+		_notify(why if not why.is_empty() else "Rien à prendre ici.")
+		return false
+	var seconds := Rules.time("creuser/poignee", GATHER_SECONDS) * points.size() * gesture_factor(points.size())
 	gather_time += delta
 	if gather_time < seconds:
 		show_ring(gather_time / seconds)
@@ -1113,39 +1111,58 @@ func step_gather(delta: float, holding: bool) -> bool:
 		show_choice("Motte de gazon (%s)" % Inventory.format_weight(Inventory.unit_weight({"objet": TURF_ITEM})))
 		notebook_mark("recuperer")
 		return true
-	var result := inventory.add_to_selected({"objet": id, "nombre": points.size()})
-	var added: int = int(result.added)
-	if added == 0:
-		_notify(_refused_message(result.reason, {"objet": id}))
-		return false
+	var by_item := {}
+	for each: Vector3i in points:
+		var item: String = GATHER_ITEMS[_taken_matter(each, {"center": point, "seen": aimed[1]})]
+		by_item[item] = by_item.get(item, []) + [each]
+	var kept := _take_handfuls(by_item)
 	# Mains et poches pleines : seulement ce qui rentre quitte le sol (la sous-cellule visée d'abord), rien ne se perd.
 	var dug := {}
-	for taken_point: Vector3i in points.slice(0, added):
-		dug[taken_point] = [SmoothTerrain.DUG, -1]
+	for item: String in by_item:
+		for each: Vector3i in by_item[item].slice(0, kept[item]):
+			dug[each] = [SmoothTerrain.DUG, -1]
+	if dug.is_empty():
+		return false
 	_apply_terrain(dug)
-	var text := handful_text(id) if added == 1 else "%d × %s" % [added, handful_text(id).to_lower()]
-	show_choice("%s (%s)" % [text, Inventory.format_weight(Inventory.unit_weight({"objet": id}) * added)])
-	if added < points.size():
-		_notify("Mains et poches pleines : %d poignée%s sur %d." % [added, "s" if added > 1 else "", points.size()])
+	player.forget_corners()
+	if dug.size() < points.size():
+		_notify("Mains et poches pleines : %d poignée%s sur %d." % [dug.size(), "s" if dug.size() > 1 else "", points.size()])
 	notebook_mark("recuperer")
 	return true
 
-# --- 0.0.8.107 (demande de l'utilisateur) : « pas le bon mode » : quand le clic gauche ne fait rien dans le mode choisi
-# (B + T), on dit clairement lequel choisir. Modes : 0 Creuser / Casser, 1 Casser / Récupérer des objets, 2 Récupérer
-# des matériaux, 3 Casser / Arracher (ActionMenu.ROWS[0]). ---
+# Des poignées ({objet: ses sous-cellules}) dans les mains et les poches ; rend combien ont tenu ({objet: nombre}), et le dit.
+func _take_handfuls(by_item: Dictionary) -> Dictionary:
+	var kept := {}
+	var texts: PackedStringArray = []
+	var refused := ""
+	for id: String in by_item:
+		var result := inventory.add_to_selected({"objet": id, "nombre": by_item[id].size()})
+		var added := int(result.added)
+		kept[id] = added
+		if added > 0:
+			var text := handful_text(id) if added == 1 else "%d × %s" % [added, handful_text(id).to_lower()]
+			texts.append("%s (%s)" % [text, Inventory.format_weight(Inventory.unit_weight({"objet": id}) * added)])
+		elif refused.is_empty():
+			refused = _refused_message(result.reason, {"objet": id})
+	if not texts.is_empty():
+		show_choice(" · ".join(texts))
+	elif not refused.is_empty():
+		_notify(refused)
+	return kept
+
+# --- 0.0.8.107 (demande de l'utilisateur) : quand le clic gauche ne fait rien, on dit quoi faire. 0.1.2.6 (#370) : plus de
+# modes à choisir : en Auto, le geste évident ; sinon le pinceau du joueur a une case sur Non (Brush.ACTIONS). ---
 # Image où step_gather a cassé la pierre à la pioche (step_dig, appelé ensuite par le joueur, ne remet alors rien à zéro).
 var _gather_dig_frame := -1
 
-# « en « Creuser / Casser » (B + T) », ou « au clic gauche » si c'est déjà le mode choisi.
-func mode_switch(mode: int) -> String:
-	if is_instance_valid(player) and player.left_mode == mode:
-		return "au clic gauche"
-	return "en « %s » (Alt + B)" % ActionMenu.ROWS[0][mode]
+# « au clic gauche », et la case à remettre sur Oui si le pinceau ne le fait pas.
+func click_way(action: String) -> String:
+	return "au clic gauche" + ("" if player.gestures.has(action) else " (Alt + B : « %s » sur Oui)" % Brush.ACTIONS[action][0])
 
 func stone_mode_hint() -> String:
-	return "La pierre ne se prend pas à la main : une pioche en main, ou cassez-la %s." % mode_switch(0)
+	return "La pierre ne se prend pas à la main : il faut une pioche (fabrication : F)."
 
-# Récupérer des matériaux (ou R + I) sur ce qui n'est pas de la terre : ce qu'il faut faire à la place ; "" si rien de connu.
+# R + I (ou un pinceau qui récupère) sur ce qui n'est pas de la terre : ce qu'il faut faire à la place ; "" si rien de connu.
 func gather_mode_hint(hit: Dictionary) -> String:
 	if hit.is_empty() or not is_instance_valid(hit.get("collider")) or not is_instance_valid(player):
 		return ""
@@ -1153,35 +1170,25 @@ func gather_mode_hint(hit: Dictionary) -> String:
 		return ""
 	var body: Node = hit.collider
 	if _ground_wood(hit) >= 0:
-		return "Le bois se coupe %s ; R le ramasse." % mode_switch(0)
+		return "Le bois se coupe %s ; R le ramasse." % click_way("casser")
 	if body.is_in_group("trees") or not aimed_wood(hit).is_empty():
-		return "Le bois se coupe %s." % mode_switch(0)
+		return "Le bois se coupe %s." % click_way("casser")
 	if body.is_in_group("ground_items"):
-		return "Un objet se ramasse avec R, ou d'un clic court en « %s » (Alt + B)." % ActionMenu.ROWS[0][1]
+		return "Un objet se ramasse avec R, ou d'un clic court."
 	if body.is_in_group("rocks") or body.is_in_group("pebbles"):
 		return stone_mode_hint()
 	return ""
 
-# Sol visé en « Casser / Récupérer des objets » ou « Casser / Arracher » : ils ne creusent pas.
-func ground_mode_hint() -> String:
-	return "Ce mode ne creuse pas : « %s » pour creuser, « %s » pour en prendre (Alt + B)." % [ActionMenu.ROWS[0][0], ActionMenu.ROWS[0][2]]
-
-# Rocher ou caillou visé en mode 1 ou 3 (Survie) : la pierre se casse en « Creuser / Casser » (clic maintenu, step_dig).
-func _wrong_mode_stone() -> void:
-	if is_instance_valid(player) and player.left_mode in [1, 3] and (player.left_mode != 1 or _click_held_long()):
-		_notify("La pierre se casse %s." % mode_switch(0))
-
-# Clic gauche maintenu plus qu'un clic court (le clic court ramasse, en mode 1).
-func _click_held_long() -> bool:
-	return is_instance_valid(player) and int(player.get("_break_pressed_at")) > 0 and Time.get_ticks_msec() - int(player.get("_break_pressed_at")) >= player.QUICK_CLICK * 1000.0
-
 # 0.0.8.106 (bug signalé par l'utilisateur : Récupérer ne prenait qu'une poignée, quelle que soit la taille du geste) :
-# les sous-cellules que prend Récupérer (R + I, ou B + T « Récupérer des matériaux » et clic gauche) : celles du geste
-# (1, 2 ou 4), pleines, pas en pierre, de la matière visée seulement (comme creuser, 0.0.8.103). La visée d'abord.
+# les sous-cellules que prend Récupérer (R + I, ou un pinceau qui garde la matière) : celles du geste (gesture_taken), sauf la pierre
+# et ce qui ne se prend pas ; la visée d'abord. Une seule avec un passage : lui se creuse au clic gauche.
 func gather_points(hit: Dictionary, center: Vector3i) -> Array:
-	var aimed := aimed_matter(hit)
-	return gesture_points(center, hit.normal, SIZE_CELLS[player.brush_size]).filter(func(point: Vector3i) -> bool:
-		return point == center or (_in_terrain_limits(point) and terrain.density(point) > 0.0 and not terrain.is_stone(point) and same_matter(point, aimed)))
+	if gesture_passage():
+		return [center]
+	var taken := gesture_taken(hit)
+	var points: Array = taken.now.filter(func(point: Vector3i) -> bool: return GATHER_ITEMS.has(_taken_matter(point, taken)))
+	points.sort_custom(func(a: Vector3i, b: Vector3i) -> bool: return (a - center).length_squared() < (b - center).length_squared())
+	return points
 
 # Survie : la matière creusée est rejetée derrière soi en petit tas. Jamais dans le trou qu'on creuse, jamais assez haut
 # pour boucher un passage (2 m libres au-dessus, au plus 50 cm plus haut que les pieds) ; mur derrière : sur le côté.
@@ -1256,7 +1263,7 @@ func _aimed_ground(hit: Dictionary, reach: float, any_surface: bool = false) -> 
 		return false
 	return true
 
-# Sous-cellules d'un geste : la visée, puis ses voisines dans le plan de la surface visée.
+# Sous-cellules du clic droit (poser, brush_size) : la visée, puis ses voisines dans le plan de la surface visée.
 static func gesture_points(center: Vector3i, normal: Vector3, cells: int) -> Array[Vector3i]:
 	var axis := 0
 	if absf(normal.y) >= absf(normal.x) and absf(normal.y) >= absf(normal.z):
@@ -1418,9 +1425,9 @@ func dig_center(hit: Dictionary) -> Vector3i:
 	return center
 
 # --- 0.0.8.103 (#317, demande de l'utilisateur : « on ne récupère que ce qu'on vise, donc ce qu'on voit ») ---
-# En Survie, un geste ne creuse et ne rend que la matière visée : terre, sable, gravier, argile, boue, neige, aiguilles,
-# pierre, pierre sombre, calcaire, silex, charbon… Les autres sous-cellules du geste restent en place. En Créatif : tout,
-# comme avant. Plus tard : un menu pour d'autres formes (escaliers…).
+# D'origine, en Survie, un geste (cube) ne creuse et ne rend que la matière visée : terre, sable, gravier, argile, boue, neige,
+# aiguilles, pierre, pierre sombre, calcaire, silex, charbon… Les autres sous-cellules du geste restent en place. En Créatif et
+# pour un passage : tout. Le joueur choisit dans son pinceau (0.1.2.6, gestures.takes_all).
 
 # Matière d'un point telle que le geste la voit (la terre de la graine prend la matière meuble qui se voit, comme
 # seen_kind_for) ; la terre est toujours SmoothTerrain.DIRT (jamais -1).
@@ -1433,57 +1440,151 @@ func aimed_matter(hit: Dictionary) -> Array:
 	var seen := seen_kind(hit.position - hit.normal * 0.1)
 	return [matter_at(dig_center(hit), seen), seen]
 
-# Vrai si le geste visé (matière « aimed » : aimed_matter) prend ce point : toujours en Créatif ; en Survie, seulement la
-# même matière.
-func same_matter(point: Vector3i, aimed: Array) -> bool:
-	return game_mode != Inventory.SURVIVAL or matter_at(point, aimed[1]) == aimed[0]
+# --- 0.1.2.6 (#370, #317, demandes de l'utilisateur) : le geste suit le pinceau (player.gestures ; formes : gesture_shapes.gd) ---
+# Creuser, récupérer, la durée et le contour de visée lisent tous gesture_taken : ce qu'on voit est ce qui part.
+const Brush = preload("res://scripts/player/brush.gd")
+const Shapes = preload("res://scripts/terrain/gesture_shapes.gd")
 
-# Ce que creuse le geste visé en Survie : {"cells": sous-cellules du geste, "seconds": durée, "wear": durée d'origine (usure), "stone": bool},
-# vide si rien. tool (0.1.2.5) : « seconds » avec cet outil, sans sa qualité ; « wear » reste celle de la main.
+# Sous-cellules pleines prises au plus d'un seul geste, selon ce qu'on tient (à la main 2, un outil de base 8, Créatif 128).
+func gesture_limit() -> int:
+	return Brush.limit(survival(), held_tool().get("objet", ""))
+
+# Un pinceau réglé (ou une zone choisie) plus grand que la limite : contour rouge, le clic ne fait rien (en Auto, le geste se
+# réduit tout seul).
+func gesture_too_big() -> bool:
+	var zone: int = player.corner_cells().size()
+	return zone > gesture_limit() if zone > 0 else not player.gestures.fits(gesture_limit())
+
+func too_big_text() -> String:
+	return "Trop grand ici : %d au plus (B + molette)." % gesture_limit()
+
+# Les sous-cellules du geste visé, avant de regarder si elles sont pleines ; vide : rien, ou trop grand.
+func gesture_cells(hit: Dictionary) -> Array[Vector3i]:
+	var none: Array[Vector3i] = []
+	if hit.is_empty() or gesture_too_big():
+		return none
+	return _shape_cells(dig_center(hit), hit.normal, player.gestures.gesture_size(gesture_limit()))
+
+# Un passage (la zone choisie à la souris n'en est jamais un).
+func gesture_passage() -> bool:
+	return player.gestures.is_passage() and player.corner_cells().is_empty()
+
+# La zone choisie à la souris (player.corner_cells), sinon la forme du pinceau : décalée, tournée, vers le regard : la place choisie dans le pinceau (seulement cube et pavé ; zéro pour les autres).
+func _shape_cells(center: Vector3i, normal: Vector3, size: Vector3i) -> Array[Vector3i]:
+	var zone: Array = player.corner_cells()
+	if not zone.is_empty():
+		return zone
+	var gestures: Brush = player.gestures
+	var look := _look()
+	var offset := gestures.offset(survival())
+	if gestures.is_passage():
+		return Shapes.passage(gestures.shape(), terrain, player.global_position, look, center, size, ceili(player.break_reach / SmoothTerrain.STEP), offset, gestures.turns().x)
+	return Shapes.cube(center, -look if gestures.follows_look() else normal, look, size, offset, gestures.turns())
+
+# Le regard, haut et bas compris ; à la verticale, il garde le sens du corps.
+func _look() -> Vector3:
+	return -player.camera.global_transform.basis.z - player.global_transform.basis.z * 0.01
+
+# Ce que prend vraiment le geste visé : cells : toutes ses sous-cellules pleines (le contour) ; now : celles de ce geste-ci (une
+# grande tranche de passage se creuse en plusieurs fois, la limite à la fois) ; why : pourquoi rien, ou pas plus loin ;
+# center, seen : la visée (dig_center, seen_kind).
+func gesture_taken(hit: Dictionary) -> Dictionary:
+	return _taken_at(dig_center(hit), hit.normal, seen_kind(hit.position - hit.normal * 0.1))
+
+func _taken_at(center: Vector3i, normal: Vector3, seen: int) -> Dictionary:
+	var made := {"cells": [], "now": [], "why": "", "center": center, "seen": seen}
+	var limit := gesture_limit()
+	if gesture_too_big():
+		made.why = too_big_text()
+		return made
+	# Une zone choisie, à portée, où il n'y a plus rien (creusée ou tombée) est oubliée : la visée normale revient.
+	var zone: Array = player.corner_cells()
+	if not zone.is_empty() and not zone.any(func(point: Vector3i) -> bool: return terrain.density(point) > 0.0):
+		player.forget_corners()
+	var passage := gesture_passage()
+	if not passage and terrain.density(center) <= 0.0:
+		return made
+	# La pierre reste en place sans pioche ; visée elle-même à la main (cube), elle se casse, très lentement.
+	var stone_ok: bool = not survival() or player.selected_type == PICKAXE or tool_speed("pierre") > 1.0 or (not passage and terrain.is_stone(center))
+	# Seulement la matière visée (0.0.8.103), ou tout (gestures.takes_all) : -1.
+	var wanted: int = -1 if player.gestures.takes_all(survival()) else matter_at(center, seen)
+	var size: Vector3i = player.gestures.gesture_size(limit)
+	var cells := _shape_cells(center, normal, size)
+	# Un passage : la tranche la plus proche d'abord, le haut avant le bas (rien ne tombe dessus) ; jamais derrière une
+	# tranche où quelque chose reste.
+	var slice := size.x * size.y if passage else maxi(cells.size(), 1)
+	for first in range(0, cells.size(), slice):
+		var blocked := ""
+		for index in slice:
+			var point: Vector3i = cells[first + (slice - 1 - index if passage else index)]
+			if terrain.density(point) <= 0.0:
+				continue
+			if not _in_terrain_limits(point):
+				blocked = "Roche-mère : incassable." if point.y <= terrain.mother_rock_top else "Limite de construction atteinte."
+			elif not stone_ok and _kind_at(point) in SmoothTerrain.ROCKS:
+				blocked = "Pierre : il faut une pioche (fabrication : F)."
+			elif wanted >= 0 and _taken_matter(point, made) != wanted:
+				blocked = "Une autre matière bloque ce passage (Alt + B)." if passage else "Une autre matière ici : « Tout » la prend aussi (Alt + B)."
+			else:
+				made.cells.append(point)
+		if not blocked.is_empty():
+			made.why = blocked
+			if passage:
+				break
+	made.now = made.cells.slice(0, limit) if passage else made.cells
+	return made
+
+# La matière d'une sous-cellule du geste ; celle qui se voit à la visée (seen_kind) ne compte que tout près d'elle.
+func _taken_kind(point: Vector3i, taken: Dictionary) -> int:
+	var away: Vector3i = (point - taken.center).abs()
+	return seen_kind_for(point, taken.seen if maxi(away.x, maxi(away.y, away.z)) <= 1 else -1)
+
+func _taken_matter(point: Vector3i, taken: Dictionary) -> int:
+	var kind := _taken_kind(point, taken)
+	return SmoothTerrain.DIRT if kind < 0 else kind
+
+# Ce que creuse le geste visé en Survie : {"center": la cible (en changer recommence), "cells": combien de sous-cellules, "points":
+# lesquelles, "seconds": durée, "wear": durée d'origine (usure), "stone_wear": sa part de pierre, "stone": bool}, vide si rien.
+# tool (0.1.2.5) : « seconds » avec cet outil, sans sa qualité ; « wear » reste celle de la main.
 func dig_plan(hit: Dictionary, tool := "") -> Dictionary:
-	var center := dig_center(hit)
-	if not _in_terrain_limits(center) or terrain.density(center) <= 0.0:
+	var taken := gesture_taken(hit)
+	var points: Array = taken.now
+	if points.is_empty():
 		return {}
-	var cells: int = SIZE_CELLS[player.brush_size]
-	# 0.0.8.61 (#267, signalé par l'utilisateur : la pioche ne cassait qu'une petite sous-cellule, quelle que soit la taille
-	# choisie) : la pierre aussi selon la taille du geste (1/8, 1/4, 1/2 bloc), durée selon toutes ses sous-cellules.
-	# 0.0.8.103 (#317) : seulement la matière visée.
-	var aimed := aimed_matter(hit)
-	if terrain.is_stone(center):
-		var stone_total := 0.0
-		var stone_wear := 0.0
-		for point in gesture_points(center, hit.normal, cells):
-			if _in_terrain_limits(point) and terrain.density(point) > 0.0 and same_matter(point, aimed):
-				var stone_kind := _kind_at(point)
-				stone_total += dig_seconds(stone_kind, tool)
-				stone_wear += dig_origin(stone_kind)
-		return {"center": center, "cells": cells, "seconds": stone_total * gesture_factor(cells), "wear": stone_wear * gesture_factor(cells), "stone": true}
-	# 0.0.8.98 (#310) : durée selon la matière qui se voit.
-	var seen := seen_kind(hit.position - hit.normal * 0.1)
 	var total := 0.0
 	var wear := 0.0
-	for point in gesture_points(center, hit.normal, cells):
-		if _in_terrain_limits(point) and terrain.density(point) > 0.0 and not terrain.is_stone(point) and same_matter(point, aimed):
-			var kind := seen_kind_for(point, seen)
-			total += dig_seconds(kind, tool)
-			wear += dig_origin(kind)
-	return {"center": center, "cells": cells, "seconds": total * gesture_factor(cells), "wear": wear * gesture_factor(cells), "stone": false}
+	var stone_wear := 0.0
+	for point: Vector3i in points:
+		# 0.0.8.98 (#310) : durée selon la matière qui se voit.
+		var kind := _taken_kind(point, taken)
+		total += dig_seconds(kind, tool)
+		wear += dig_origin(kind)
+		if kind in SmoothTerrain.ROCKS:
+			stone_wear += dig_origin(kind)
+	var factor := gesture_factor(points.size())
+	# La visée elle-même, si le geste la prend ; sinon (passage, forme décalée) sa première sous-cellule.
+	var target: Vector3i = taken.center if not gesture_passage() and points.has(taken.center) else points[0]
+	return {"center": target, "cells": points.size(), "points": points, "seconds": total * factor, "wear": wear * factor, "stone_wear": stone_wear * factor, "stone": terrain.is_stone(target)}
 
 # Demande de l'utilisateur (19.11.2026) : un geste plus grand va plus vite par sous-cellule : chaque groupe de 4 sous-cellules
 # multiplie la durée par 0,8 (4 : 80 % de la somme, 8 : 64 %, 12 : 51 %…).
 const GESTURE_DISCOUNT := 0.8
+# 0.1.2.6 (#370) : le bonus s'arrête là, et un geste plus grand n'est jamais plus court (7 sous-cellules : le temps de 8, pas plus).
+const DISCOUNT_CELLS := 16
 
 static func gesture_factor(cells: int) -> float:
-	return pow(GESTURE_DISCOUNT, floori(cells / 4.0))
+	var full := mini(cells, DISCOUNT_CELLS) / 4.0
+	var factor := pow(GESTURE_DISCOUNT, floori(full))
+	return factor if cells < 1 or cells >= DISCOUNT_CELLS else minf(factor, pow(GESTURE_DISCOUNT, ceili(full)) * 4.0 * ceili(full) / cells)
 
 # Ce que casse la visée en Survie, à mains nues ou avec un outil (tool, comme dig_plan) : le sol (dig_plan), un rocher
 # (sous-cellule visée, durée de sa pierre) ou un caillou (PEBBLE_HAND_SECONDS). « center » : la cible (en changer recommence).
 func hand_plan(hit: Dictionary, tool := "") -> Dictionary:
 	if hit.collider.is_in_group("rocks"):
 		var kind := SmoothTerrain.LIMESTONE if int(hit.collider.get_meta("look", 0)) == 1 else SmoothTerrain.STONE
-		return {"center": [hit.collider.get_instance_id(), SmoothTerrain.point_of(hit.position - hit.normal * 0.15)], "cells": 1, "seconds": dig_seconds(kind, tool), "wear": dig_origin(kind), "stone": true}
+		return {"center": [hit.collider.get_instance_id(), SmoothTerrain.point_of(hit.position - hit.normal * 0.15)], "cells": 1, "seconds": dig_seconds(kind, tool), "wear": dig_origin(kind), "stone_wear": dig_origin(kind), "stone": true}
 	if hit.collider.is_in_group("pebbles"):
-		return {"center": [hit.collider.get_instance_id()], "cells": 1, "seconds": work_seconds("caillou", PEBBLE_HAND_SECONDS, "pierre", tool), "wear": PEBBLE_HAND_SECONDS, "stone": true}
+		return {"center": [hit.collider.get_instance_id()], "cells": 1, "seconds": work_seconds("caillou", PEBBLE_HAND_SECONDS, "pierre", tool), "wear": PEBBLE_HAND_SECONDS, "stone_wear": PEBBLE_HAND_SECONDS, "stone": true}
 	if not hit.collider.is_in_group("ground"):
 		return {}
 	return dig_plan(hit, tool)
@@ -1512,7 +1613,6 @@ func step_dig(delta: float, holding: bool, aimed: Dictionary = {}, gather := fal
 		return false
 	# 0.0.8.10 (#202) : pioche en pierre en main : la pierre 4 fois plus vite (avec des éclats), la terre 2 fois.
 	var work := "pierre" if plan.stone else "terre"
-	var speed := Inventory.tool_speed(tool, work)
 	# 0.1.2.5 (#435) : la vitesse de l'outil est déjà dans plan.seconds (réglable) ; reste sa qualité.
 	var seconds: float = plan.seconds / (Inventory.tool_quality(tool) if tool_base(tool_id, work) > 1.0 else 1.0)
 	if typeof(plan.center) != typeof(dig_point) or plan.center != dig_point:
@@ -1527,16 +1627,17 @@ func step_dig(delta: float, holding: bool, aimed: Dictionary = {}, gather := fal
 		return false
 	dig_point = null
 	dig_time = 0.0
-	var pick: bool = speed > 1.0 and plan.stone
-	var wear: float = plan.wear / speed
+	# 0.1.2.6 (#370) : les morceaux seulement si le pinceau prend les matériaux.
+	var pick: bool = tool_speed("pierre") > 1.0 and player.gesture.get("matiere", true)
+	var wear: float = plan.stone_wear / tool_speed("pierre") + (plan.wear - plan.stone_wear) / tool_speed("terre")
 	if hit.collider.is_in_group("rocks"):
 		use_tool(work, wear)
 		return mine_rock(hit.collider, hit, pick)
 	if hit.collider.is_in_group("pebbles"):
 		use_tool(work, wear)
 		return strike_pebble(hit.collider, true, pick)
-	var stones: Dictionary = _stone_kinds(gesture_points(plan.center, hit.normal, plan.cells)) if plan.stone and plan.center is Vector3i else {}
-	var done := sculpt(hit, false, -1, plan.cells, plan.stone)
+	var stones := _stone_kinds(plan.points)
+	var done := sculpt(hit, false)
 	if done:
 		_debris(hit.position, Color("#6f6b66") if plan.stone else Color("#6b4a2e"))
 		if plan.stone:
@@ -1561,21 +1662,111 @@ func _harvest_dug(kinds: Dictionary, at: Vector3) -> void:
 		if terrain.density(point) <= 0.0:
 			counts[kinds[point]] = int(counts.get(kinds[point], 0)) + 1
 	for kind: int in counts:
-		if STONE_PIECES.has(kind):
+		if not STONE_PIECES.has(kind):
+			continue
+		if not survival():
+			# 0.1.2.6 (#370) : Créatif, au plus les morceaux de 4 sous-cellules, comme avant (128 en rempliraient le sol).
+			stone_harvest(kind, mini(counts[kind], 4), at)
+		elif player.gesture.get("garder", true):
 			stone_harvest(kind, counts[kind], at)
+		else:
+			leave_pieces(STONE_PIECES[kind], 2 * counts[kind], STONE_PIECE_WEIGHT, at)
 
-# Creuser (add false) ou poser (add true, matière kind). limit (Survie) : sous-cellules posées au plus (ce qu'on tient).
-func sculpt(hit: Dictionary, add: bool, kind: int = SmoothTerrain.DIRT, cells: int = 1, pickaxe: bool = false, limit: int = -1) -> bool:
+# 0.1.2.6 (#370) : « Jeter » : les morceaux restent au sol, jamais dans les mains.
+func leave_pieces(id: String, pieces: int, weight: float, from: Vector3) -> void:
+	if is_instance_valid(ground):
+		for index in pieces:
+			ground.drop({"objet": id, "poids": weight}, from, _beside_player(), _rest_height)
+
+# Creuser le geste visé (gesture_taken). Survie : la matière meuble est rejetée derrière soi ; celle d'un passage va dans les mains
+# et les poches (elle le reboucherait).
+func _dig_gesture(hit: Dictionary) -> bool:
 	# Chantier d'optimisation (après 0.0.8.89) : chronomètres du geste (« geste_viser », « geste_terrain », « geste_son »,
 	# « geste_rejet » ; seulement pendant une mesure).
 	var part_at := Time.get_ticks_usec() if perf_on else 0
-	if not _aimed_ground(hit, player.place_reach if add else player.break_reach, add):
+	if not _aimed_ground(hit, player.break_reach):
 		return false
-	var center := SmoothTerrain.point_of(hit.position + hit.normal * 0.15) if add else dig_center(hit)
+	var taken := gesture_taken(hit)
+	var points: Array = taken.now
+	last_gesture_points = points.size()
+	if points.is_empty():
+		_notify(taken.why if not taken.why.is_empty() else "Rien à creuser ici.")
+		return false
+	var passage := gesture_passage()
+	# 0.0.8.98 (#310) : la matière qui se voit (un bout de sable rejette du sable, pas de la terre).
+	var dug := []
+	if survival():
+		for point: Vector3i in points:
+			dug.append([point, _taken_kind(point, taken)])
+	# 0.0.8.69 : le son du geste, selon la matière creusée (celle d'avant).
+	var heard := _taken_kind(points[0], taken)
+	if perf_on:
+		part_at = _perf_next("geste_viser", part_at)
+	# 0.0.8.93 : matière rejetée derrière soi (Survie) : zones et herbe refaites une seule fois, après le rejet.
+	_refresh_held = not dug.is_empty() and not passage
+	var done := _apply_terrain(dug_updates(points), true)
+	if perf_on:
+		part_at = _perf_next("geste_terrain", part_at)
+	if done:
+		_terrain_sound(false, heard, hit.position)
+		player.forget_corners()
+	if perf_on:
+		part_at = _perf_next("geste_son", part_at)
+	if done and passage:
+		_pocket_dug(dug)
+	elif done and not dug.is_empty():
+		_throw_behind(dug)
+	_release_refresh()
+	if perf_on:
+		_perf("geste_rejet", part_at)
+	return done
+
+# Ce que devient chaque sous-cellule creusée ; dans un passage, un peu plus vide (la place du joueur).
+func dug_updates(points: Array) -> Dictionary:
+	var value := Shapes.CARVED if gesture_passage() else SmoothTerrain.DUG
+	var updates := {}
+	for point: Vector3i in points:
+		updates[point] = [value, -1]
+	return updates
+
+var _lost_told := false
+
+# Survie, passage : la terre (sable, argile…) dans les mains et les poches ; le reste est perdu (dit une fois, jusqu'à ce
+# que tout tienne de nouveau). « Jeter », ou sans les matériaux : rien n'est gardé.
+func _pocket_dug(dug: Array) -> void:
+	if not player.gesture.get("garder", true) or not player.gesture.get("matiere", true):
+		return
+	var by_item := {}
+	for entry: Array in dug:
+		var kind: int = entry[1] if entry[1] >= 0 else SmoothTerrain.DIRT
+		if GATHER_ITEMS.has(kind):
+			by_item[GATHER_ITEMS[kind]] = by_item.get(GATHER_ITEMS[kind], []) + [entry[0]]
+	var had := notice
+	var had_time := notice_time
+	var kept := _take_handfuls(by_item)
+	var lost := by_item.keys().any(func(id: String) -> bool: return kept[id] < by_item[id].size())
+	if lost and not _lost_told:
+		_notify("Mains et poches pleines : le reste est perdu.")
+	elif lost:
+		notice = had
+		notice_time = had_time
+	_lost_told = lost
+
+# Creuser (add false : le geste du pinceau, _dig_gesture) ou poser (add true, matière kind, « cells » sous-cellules). limit (Survie) :
+# sous-cellules posées au plus (ce qu'on tient).
+func sculpt(hit: Dictionary, add: bool, kind: int = SmoothTerrain.DIRT, cells: int = 1, limit: int = -1) -> bool:
+	if not add:
+		return _dig_gesture(hit)
+	# Chantier d'optimisation (après 0.0.8.89) : chronomètres du geste (« geste_viser », « geste_terrain », « geste_son »,
+	# « geste_rejet » ; seulement pendant une mesure).
+	var part_at := Time.get_ticks_usec() if perf_on else 0
+	if not _aimed_ground(hit, player.place_reach, true):
+		return false
+	var center := SmoothTerrain.point_of(hit.position + hit.normal * 0.15)
 	# 0.0.8.61 (#265, signalé par l'utilisateur : « parfois on n'arrive pas à poser un morceau de pierre sur un autre ») :
 	# sur le haut arrondi d'une pile de sous-cellules (pierres posées), le point juste devant la surface visée était encore
 	# la sous-cellule pleine (« Déjà plein ici ») : on passe à la suivante dans la direction visée (une ou deux au plus).
-	if add and terrain.density(center) > 0.0:
+	if terrain.density(center) > 0.0:
 		center = _free_beyond(center, hit.normal)
 	var updates := {}
 	var message := ""
@@ -1583,9 +1774,7 @@ func sculpt(hit: Dictionary, add: bool, kind: int = SmoothTerrain.DIRT, cells: i
 	# posé sur le dessus d'un rocher, d'un caillou ou d'un bloc, chaque sous-cellule du geste se pose sur la surface sous
 	# son propre centre (le rocher descend sur les côtés), et une sous-cellule de joint juste dessous comble le vide quand
 	# le dessous de la terre resterait plus de JOINT_GAP au-dessus. Rien dessous (bord du rocher) : pas d'appui, elle tombe.
-	var on_object: bool = add and not hit.collider.is_in_group("ground") and hit.normal.y > 0.5
-	# 0.0.8.103 (#317) : en Survie, creuser ne prend que la matière visée.
-	var aimed: Array = [] if add else aimed_matter(hit)
+	var on_object: bool = not hit.collider.is_in_group("ground") and hit.normal.y > 0.5
 	for gesture_point in gesture_points(center, hit.normal, cells):
 		var point: Vector3i = gesture_point
 		var surface_y := NAN
@@ -1603,17 +1792,12 @@ func sculpt(hit: Dictionary, add: bool, kind: int = SmoothTerrain.DIRT, cells: i
 			else:
 				message = "Limite de construction atteinte."
 			continue
-		if (terrain.density(point) > 0.0) == add:
+		if terrain.density(point) > 0.0:
 			continue
-		if not add and not same_matter(point, aimed):
-			continue
-		if not add and terrain.is_stone(point) and not pickaxe:
-			message = _needs_pickaxe("La pierre se casse")
-			continue
-		if add and _inside_player(point):
+		if _inside_player(point):
 			message = "Reculez un peu pour ajouter du terrain."
 			continue
-		updates[point] = [SmoothTerrain.ADDED if add else SmoothTerrain.DUG, kind if add else -1]
+		updates[point] = [SmoothTerrain.ADDED, kind]
 		var lowest := point
 		if on_object and not is_nan(surface_y):
 			var joint := point + Vector3i.DOWN
@@ -1622,40 +1806,21 @@ func sculpt(hit: Dictionary, add: bool, kind: int = SmoothTerrain.DIRT, cells: i
 				lowest = joint
 		# 0.0.7.9 : posé sur un rocher, un caillou ou un bloc : appui juste dessous (sinon la matière tombait au travers).
 		# 0.0.7.32 : sur le dessus, seulement s'il y a bien une surface dessous (au bord, elle tombe).
-		if add and not hit.collider.is_in_group("ground") and (not on_object or not is_nan(surface_y)) and terrain.density(lowest + Vector3i.DOWN) <= 0.0:
+		if not hit.collider.is_in_group("ground") and (not on_object or not is_nan(surface_y)) and terrain.density(lowest + Vector3i.DOWN) <= 0.0:
 			terrain.supports[lowest + Vector3i.DOWN] = true
 			objects_dirty = true
 	if updates.is_empty():
-		_notify(message if not message.is_empty() else ("Déjà plein ici." if add else "Rien à creuser ici."))
+		_notify(message if not message.is_empty() else "Déjà plein ici.")
 	last_gesture_points = updates.size()
-	# 0.0.7.3 : en Survie, la terre, le sable, l'argile, la boue ou le gravier creusés sont rejetés derrière soi.
-	var dug := []
-	if not add and game_mode == Inventory.SURVIVAL:
-		# 0.0.8.98 (#310) : la matière qui se voit (un bout de sable rejette du sable, pas de la terre).
-		var seen := seen_kind(hit.position - hit.normal * 0.1)
-		for point: Vector3i in updates:
-			dug.append([point, seen_kind_for(point, seen)])
-	# 0.0.8.69 : le son du geste, selon la matière creusée (celle d'avant) ou posée.
-	var heard := kind
-	if not add and not updates.is_empty():
-		var first_point: Vector3i = updates.keys()[0]
-		heard = seen_kind_for(first_point, seen_kind(hit.position - hit.normal * 0.1))
 	if perf_on:
 		part_at = _perf_next("geste_viser", part_at)
-	# 0.0.8.93 : matière rejetée derrière soi (Survie) : zones et herbe refaites une seule fois, après le rejet.
-	_refresh_held = not dug.is_empty()
 	var done := _apply_terrain(updates)
 	if perf_on:
 		part_at = _perf_next("geste_terrain", part_at)
 	if done:
-		_terrain_sound(add, heard, hit.position)
+		_terrain_sound(true, kind, hit.position)
 	if perf_on:
-		part_at = _perf_next("geste_son", part_at)
-	if done and not dug.is_empty():
-		_throw_behind(dug)
-	_release_refresh()
-	if perf_on:
-		_perf("geste_rejet", part_at)
+		_perf("geste_son", part_at)
 	return done
 
 # 0.0.8.61 (#265) : la première sous-cellule vide après « center », dans la direction (l'axe le plus proche de « normal ») ;
@@ -1746,7 +1911,8 @@ func smooth(hit: Dictionary, cells: int = 1) -> bool:
 	return _apply_terrain(updates)
 
 # Applique un geste : points changés, zones et herbe autour recalculées une seule fois.
-func _apply_terrain(updates: Dictionary) -> bool:
+# spread : un gros changement peut se calculer sur plusieurs images (_spread_step).
+func _apply_terrain(updates: Dictionary, spread := false) -> bool:
 	if updates.is_empty():
 		return false
 	var fresh := updates.keys().filter(func(point): return not terrain.changes.has(point)).size()
@@ -1765,11 +1931,11 @@ func _apply_terrain(updates: Dictionary) -> bool:
 			terrain.wake(point)
 	if perf_on:
 		_perf("geste_points", part_at)
-	_refresh_terrain(updates.keys())
+	_refresh_terrain(updates.keys(), spread)
 	return true
 
 # Points changés (geste ou chute) : zones à enregistrer, pièces et herbe autour recalculées une fois.
-func _refresh_terrain(points: Array) -> void:
+func _refresh_terrain(points: Array, spread := false) -> void:
 	# 0.0.7.20 : un calcul de surface découpé en cours sur ces zones serait périmé : recommencé.
 	terrain_edits += 1
 	if flowing != null:
@@ -1806,7 +1972,7 @@ func _refresh_terrain(points: Array) -> void:
 		_held_tiles.merge(tiles)
 		_objects_follow(points)
 		return
-	_rebuild_changed(zones, tiles, points, true)
+	_rebuild_changed(zones, tiles, points, true, spread)
 
 var _refresh_held := false
 var _held_zones: Dictionary = {}
@@ -1823,7 +1989,48 @@ func _release_refresh() -> void:
 	_rebuild_changed(zones, tiles, [], false)
 
 # Les pièces de terrain des zones changées, les objets posés dessus (« with_objects »), puis l'herbe autour.
-func _rebuild_changed(zones: Dictionary, tiles: Dictionary, points: Array, with_objects: bool) -> void:
+# 0.1.2.6 (#370) : un gros changement (plus de SPREAD_CELLS points : geste du Créatif, grosse chute) touche jusqu'à 8 zones, 10 ms
+# chacune : leurs surfaces se calculent en petites étapes (surface_job.gd), spread_usec par image, puis se montent toutes
+# ensemble (jamais une fente entre deux zones). Un petit geste : tout de suite, comme avant. Les objets posés attendent la fin
+# (_settle_objects) : sur un PC lent, ils se posaient sur l'ancien sol et restaient en l'air.
+const SPREAD_CELLS := 16
+var spread_usec := 6000
+# Le terrain change sans arrêt : au plus ce temps d'attente (ms), puis d'un coup.
+const SPREAD_PATIENCE := 400
+# Zone → son calcul (null : à commencer).
+var _spread: Dictionary = {}
+var _spread_edits := 0
+var _spread_since := 0
+
+# now : tout finir (enregistrement, essais).
+func _spread_step(now := false) -> void:
+	if _spread.is_empty():
+		return
+	var started := Time.get_ticks_usec()
+	now = now or Time.get_ticks_msec() - _spread_since > SPREAD_PATIENCE
+	if _spread_edits != terrain_edits:
+		_spread_edits = terrain_edits
+		for zone: Vector3i in _spread:
+			_spread[zone] = null
+	for zone: Vector3i in _spread.keys():
+		if not column_shown(Vector2i(zone.x, zone.z)):
+			_spread.erase(zone)
+			continue
+		if _spread[zone] == null:
+			_spread[zone] = SurfaceJob.new(terrain, zone)
+		var left := spread_usec - (Time.get_ticks_usec() - started)
+		if not now and (left <= 0 or not _spread[zone].step(left)):
+			return
+		if now:
+			_spread[zone].run()
+	var made := _spread
+	_spread = {}
+	for zone: Vector3i in made:
+		rebuild_terrain_piece(zone, false, made[zone].result)
+	for column: Vector2i in object_settle:
+		object_settle[column] = Engine.get_physics_frames()
+
+func _rebuild_changed(zones: Dictionary, tiles: Dictionary, points: Array, with_objects: bool, spread := false) -> void:
 	# Chantier d'optimisation (après 0.0.8.89) : chronomètres d'un geste (« geste_surfaces », « geste_objets »,
 	# « geste_herbe »), seulement pendant une mesure.
 	var part_at := Time.get_ticks_usec() if perf_on else 0
@@ -1833,7 +2040,13 @@ func _rebuild_changed(zones: Dictionary, tiles: Dictionary, points: Array, with_
 		if column_shown(column):
 			if not zone in shown_columns[column]:
 				shown_columns[column].append(zone)
-			rebuild_terrain_piece(zone)
+			if spread and points.size() > SPREAD_CELLS:
+				if _spread.is_empty():
+					_spread_since = Time.get_ticks_msec()
+				_spread[zone] = null
+			else:
+				_spread.erase(zone)
+				rebuild_terrain_piece(zone)
 	if perf_on:
 		part_at = _perf_next("geste_surfaces", part_at)
 	if with_objects:
@@ -1864,6 +2077,7 @@ var fall_judged := false
 var fall_shown := false
 
 func _settle_terrain(delta: float) -> void:
+	_spread_step()
 	_settle_objects()
 	if terrain.unstable.is_empty():
 		fall_time = 0.0
@@ -1872,7 +2086,7 @@ func _settle_terrain(delta: float) -> void:
 		if not fall_moved.is_empty():
 			var waiting: Array = fall_moved.keys()
 			fall_moved.clear()
-			_refresh_terrain(waiting)
+			_refresh_terrain(waiting, true)
 		return
 	if not fall_judged:
 		fall_judged = true
@@ -1885,7 +2099,7 @@ func _settle_terrain(delta: float) -> void:
 		if terrain.unstable.is_empty() and not fall_moved.is_empty():
 			var done: Array = fall_moved.keys()
 			fall_moved.clear()
-			_refresh_terrain(done)
+			_refresh_terrain(done, true)
 		return
 	fall_time += delta
 	if fall_time < FALL_SECONDS:
@@ -1901,7 +2115,7 @@ func _settle_terrain(delta: float) -> void:
 		fall_refresh_time = 0.0
 		var points: Array = fall_moved.keys()
 		fall_moved.clear()
-		_refresh_terrain(points)
+		_refresh_terrain(points, true)
 
 # Tout laisser retomber d'un coup (tests, et avant d'enregistrer en quittant).
 func settle_all(limit: int = 2000) -> void:
@@ -1913,6 +2127,7 @@ func settle_all(limit: int = 2000) -> void:
 			moved[point] = true
 	if not moved.is_empty():
 		_refresh_terrain(moved.keys())
+	_spread_step(true)
 
 # 0.0.5.5 : monde tout plat, sans bloc au départ (demande de l'utilisateur, le terrain deviendra lisse) ;
 # une plage de sable plate d'environ 21 m², au niveau de l'herbe, à une dizaine de mètres de l'apparition.

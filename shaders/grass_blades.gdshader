@@ -6,7 +6,7 @@ render_mode cull_disabled, diffuse_burley, specular_disabled;
 uniform float wind_strength = 0.06;
 varying float blade_shade;
 varying float blade_zone;
-// 0.0.8.103 : place du brin dans le monde (contour de visée).
+// 0.0.8.103 : place du brin dans le monde (contour de visée) ; 0.1.2.6 : à la hauteur de son pied.
 varying vec3 blade_world;
 float zone_hash(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -35,7 +35,7 @@ void vertex() {
 	VERTEX.z += gust * wind_strength * 0.6 * bend;
 	blade_shade = hash2(floor(world.xz * 40.0));
 	blade_zone = zone_shade(world.xz);
-	blade_world = world;
+	blade_world = vec3(world.x, MODEL_MATRIX[3].y, world.z);
 	// Lumière douce : normales tournées vers le haut, comme une pelouse vue de loin.
 	NORMAL = normalize(mix(NORMAL, vec3(0.0, 1.0, 0.0), 0.75));
 }

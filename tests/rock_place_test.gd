@@ -87,7 +87,7 @@ func _run() -> void:
 	if not hit.is_empty() and hit.collider.is_in_group("rocks"):
 		w.player.camera.global_position = hit.position + Vector3(1.0, 1.5, 1.0)
 		var before: Dictionary = w.terrain.changes.duplicate()
-		w.sculpt(hit, true, SmoothTerrain.DIRT, 4, false, 1)
+		w.sculpt(hit, true, SmoothTerrain.DIRT, 4, 1)
 		var placed: int = w.terrain.changes.keys().filter(func(point): return not before.has(point) and w.terrain.density(point) > 0.0).size()
 		check(placed <= 1 and w.last_gesture_points == placed, "survival with one handful: at most one sub-cell placed, counted (%d)" % placed)
 	# Le sol lisse : la même sous-cellule qu'avant (point visé + 15 cm le long de la normale).

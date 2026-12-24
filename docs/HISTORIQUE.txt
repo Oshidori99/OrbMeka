@@ -3,6 +3,31 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Enfin un jeu (presque) — Paramètres 4 : Menus et réglages » (0.1.2) ===
 
+0.1.2.6 — Le pinceau, et les Contrôles en images
+- Pinceau (Alt + B) : un nouveau panneau en images monte du bas de l'écran et remplace l'ancien menu des actions. On voit toujours le jeu au-dessus et, un peu, à travers son fond.
+- Auto (au départ) : le clic gauche fait le geste évident, selon ce que tu vises et ce que tu tiens. Rien à régler.
+- Quoi faire : creuser, casser ou arracher, matériaux, objets, transformations, originaux, frapper ; un clic pour Oui, un clic pour Non.
+- Récupérer ou jeter : jeter prend le même temps que récupérer, mais rien ne va dans tes mains.
+- Formes : un cube (un seul réglage pour ses trois côtés), un pavé (largeur, hauteur et profondeur au choix), un escalier montant ou descendant. Le dessin du panneau montre la forme, à côté d'un personnage à la même échelle.
+- Escaliers : on choisit la largeur, la hauteur du passage et le nombre de marches (50 cm de haut, 1 m de profond chacune).
+- Limite d'un geste : 2 petits cubes de 50 cm à la main, 8 avec une hache ou une pioche en pierre, 128 en Créatif (un côté : 8 m au plus). Trop grand : tout est en rouge, et le clic ne fait rien.
+- Restant : à droite de chaque « + », un bouton met le plus grand nombre encore possible (3 et 2 choisis, 30 au plus : il met 5).
+- Placer : « Aux pieds » (la forme part du niveau de tes pieds), et décaler sur le côté, en hauteur ou vers l'avant, depuis le bloc visé : 2 blocs au plus en Survie, 50 en Créatif.
+- Tourner : quatre boutons d'un quart de tour (gauche, droite, haut, bas), et « À la vue » : la forme suit ton regard, haut et bas compris. « Remettre » annule tout.
+- Zone à la souris : maintiens le clic gauche sur un coin, glisse jusqu'au coin opposé et relâche ; la taille et l'endroit sont réglés. Clic droit : annuler.
+- Sens à la souris : maintiens le clic gauche et glisse vers le côté où la forme doit partir ; tu la vois tourner.
+- Garder : un pinceau réglé se garde sous un nom, avec une étoile pour les favoris (3 au plus), et se range dans des dossiers.
+- Alt + molette : passe d'Auto à tes pinceaux favoris sans ouvrir le panneau. B + molette : plus grand ou plus petit ; pour un escalier, une marche de plus ou de moins.
+- Même matière ou Tout : le geste prend seulement la matière visée, ou tout ce qui est dans la forme.
+- Contour en jeu : ce qui sera pris se dessine sur le sol et sur les murs qu'on voit, jamais à travers la matière (avant : mal visible sur un mur).
+- Clic droit : il a son propre onglet dans le panneau (poser, aplanir, lisser, manger).
+- Contrôles (Paramètres) : une petite image à gauche de chaque action. La liste, les touches et les boutons ne changent pas.
+- Contrôles au clavier : après avoir changé une touche ou appuyé sur ↻, on reste sur la même ligne (avant : on perdait sa place).
+- Contrôles en grand texte : les noms ne prennent plus jusqu'à une demi-page de haut.
+- Gros gestes : le terrain se refait sur plusieurs images, avec bien moins d'à-coups (128 petits cubes : environ 10 ms de calcul au clic, avant jusqu'à 57). Le trou apparaît donc un court instant après le clic.
+- Fond des trous : à plus de 40 cm sous le sol d'origine, il est en terre brune (avant : vert comme une pelouse, même au fond d'une galerie). Cela se voit aussi dans les mondes déjà créés.
+- Lenteur corrigée : après une trentaine de gros gestes, le jeu restait lent même sans rien faire (jusqu'à 90 ms par image, environ 34 au pire maintenant), à cause de l'eau calculée au bord des trous, même secs.
+
 0.1.2.5 — Un temps pour chaque outil, et l'usure
 - Creuser (Alt + C → Réglages du joueur) : le temps se règle à part « À la main » et avec la « Pioche en pierre », matière par matière. Tant que la pioche n'est pas réglée, elle suit la main : terre à la main 2 fois plus lente, terre à la pioche 2 fois plus lente aussi.
 - Bois : pareil, « À la main », « Hache en pierre » et « Éclats » ont chacun leur page (avant : un seul temps pour tout).

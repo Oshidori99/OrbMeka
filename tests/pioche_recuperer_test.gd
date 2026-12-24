@@ -97,13 +97,13 @@ func _run() -> void:
 	var hit := await aim(world, spot)
 	check(not hit.is_empty() and hit.collider.is_in_group("ground"), "the ground is aimed")
 	var center: Vector3i = world.dig_center(hit)
-	var stones: Array = world.gesture_points(center, hit.normal, 4).filter(func(point: Vector3i) -> bool: return terrain.density(point) > 0.0)
+	world.inventory._store().bar[Inventory.HANDS[0]] = Inventory.single(Inventory.catalog_item("pioche_pierre"))
+	world.inventory.select(Inventory.HANDS[0])
+	var stones: Array = world.gesture_cells(hit).filter(func(point: Vector3i) -> bool: return terrain.density(point) > 0.0)
 	for point: Vector3i in stones:
 		terrain.materials[point] = SmoothTerrain.STONE
 	check(stones.size() == 4 and terrain.is_stone(center), "set up: 4 sub-cells of stone aimed")
 	player.left_mode = 2
-	world.inventory._store().bar[Inventory.HANDS[0]] = Inventory.single(Inventory.catalog_item("pioche_pierre"))
-	world.inventory.select(Inventory.HANDS[0])
 	check(world.tool_speed("pierre") > 1.0, "set up: a stone pickaxe in hand")
 	var box: Dictionary = world.aim_box(hit)
 	check(box.get("gesture", "") == "recuperer" and box.get("cells", []).size() == 4, "the green outline shows the 4 sub-cells of stone the pickaxe will break")
@@ -132,38 +132,29 @@ func _run() -> void:
 	world.notice = ""
 	hold(world)
 	check(terrain.density(center_b) > 0.0, "without a pickaxe: the stone stays")
-	check(world.notice.contains("pioche") and world.notice.contains("Creuser / Casser"), "without a pickaxe: the game says which mode or tool: " + world.notice)
+	check(world.notice.contains("il faut une pioche"), "without a pickaxe: the game says which tool: " + world.notice)
 	check(world.aim_box(hit_b).is_empty(), "without a pickaxe: no outline on the stone in Récupérer")
 
-	# 3) Pas le bon mode : sol en « Casser / Récupérer des objets » (clic maintenu) et en « Casser / Arracher ».
+	# 3) Ramasser ou arracher : le sol ne se creuse pas.
 	var spot_c: Vector3 = base + Vector3(0.0, 0.0, -6.0)
 	spot_c.y = terrain.height_at(spot_c.x, spot_c.z)
 	var hit_c := await aim(world, spot_c)
 	player.left_mode = 1
-	player._break_pressed_at = Time.get_ticks_msec() - 1000
 	world.notice = ""
-	world.break_target(hit_c)
-	check(world.notice.contains("Creuser / Casser") and world.notice.contains("Récupérer des matériaux"), "objects mode on the ground: the game names the right modes: " + world.notice)
-	player._break_pressed_at = Time.get_ticks_msec()
-	world.notice = ""
-	world.break_target(hit_c)
-	check(world.notice == "", "objects mode, short click (it picks up): no message")
+	check(not world.break_target(hit_c) and world.notice == "", "picking up, short click: the ground is not dug, no message")
 	player.left_mode = 3
-	world.notice = ""
-	world.break_target(hit_c)
-	check(world.notice.contains("Creuser / Casser"), "pull mode on the ground: the game names the right mode: " + world.notice)
-	# Un objet au sol : en « Creuser / Casser » et en « Récupérer des matériaux », il se ramasse avec R.
+	check(not world.break_target(hit_c), "pulling: the ground is not dug")
+	# Un objet au sol se ramasse avec R.
 	var item_index: int = ground.add_at({"objet": "caillou", "pile": [{"taille": 5}]}, spot_c + Vector3.UP * 0.1)
 	var item_hit := {"collider": ground.bodies[item_index], "position": spot_c + Vector3.UP * 0.1, "normal": Vector3.UP}
 	player.left_mode = 0
 	world.notice = ""
 	world.break_target(item_hit)
-	check(world.notice.contains("R") and world.notice.contains("Casser / Récupérer des objets"), "dig mode on an object: pick it up with R: " + world.notice)
+	check(world.notice.contains("R") and world.notice.contains("clic court"), "digging on an object: pick it up with R: " + world.notice)
 	player.left_mode = 2
 	world.notice = ""
 	check(world.gather_mode_hint(item_hit).contains("R"), "materials mode on an object: pick it up with R")
 	player.left_mode = 0
-	player._break_pressed_at = 0
 
 	# 4) « Toujours le jour » : le ciel refait dans la même image que la lumière (pas 2 s plus tard).
 	world.day_time = 0.0

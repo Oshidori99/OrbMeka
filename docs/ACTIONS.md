@@ -2,21 +2,24 @@
 
 Tableau objet → actions → résultat (issue #254). Les touches sont celles par défaut (Paramètres > Contrôles).
 « Survie » : en mode Survie seulement ; sinon : les deux modes.
+Depuis la 0.1.2.6, le clic gauche suit le **pinceau** (Alt + B). En Auto (au départ), il fait le geste évident selon ce qu'on vise et ce qu'on tient ;
+ce tableau donne les gestes d'Auto. Un pinceau réglé à la main choisit quoi faire (Oui / Non), sa forme et sa taille.
 
 ## Dans le monde
 
 | Objet visé | Action (touches) | Résultat |
 |---|---|---|
-| Sol (terre, sable, argile, boue, gravier) | Creuser (clic gauche, mode « Creuser / Casser ») | Le sol disparaît ; Survie : la matière rejetée derrière soi |
-| Sol | Récupérer des matériaux (R + I maintenus, ou mode du clic gauche) | Une poignée de la matière en main |
-| Herbe | Récupérer des matériaux | Une motte de gazon |
+| Sol (terre, sable, argile, boue, gravier) | Creuser (clic gauche) | Le sol disparaît ; Survie : la matière rejetée derrière soi |
+| Sol | Creuser un passage (Alt + B : pavé, « Aux pieds ») ou un escalier ; clic gauche | Une galerie au niveau des pieds, ou des marches ; Survie : la terre va dans les mains et les poches, le reste est perdu |
+| Sol | Prendre une poignée (R + I maintenus, ou un pinceau avec Matériaux) | Une poignée de la matière en main |
+| Herbe | Prendre une poignée (R + I) | Une motte de gazon |
 | Sol | Poser (clic droit) ; Aplanir ; Lisser (menu Alt + B) | Matière posée, sol aplani ou lissé |
 | Pierre du sol | Casser (pioche ; Créatif : à mains nues) | Une poignée de sa matière (pierre, calcaire, pierre sombre, silex ; 0.0.8.50), parfois un éclat ; charbon : du charbon |
 | Rocher | Casser (pioche ; Survie à mains nues : maintenu) | Un caillou et un éclat par coup ; un bout qui ne tient plus tombe en cailloux |
-| Caillou au sol | Ramasser (R, clic de la molette) | Le caillou en main (taille 6 et 7 : trop gros) |
-| Caillou au sol | Casser (clic gauche) | Éclats |
+| Caillou au sol | Ramasser (R, clic de la molette, ou clic gauche court à mains nues) | Le caillou en main (taille 6 et 7 : trop gros) |
+| Caillou au sol | Casser (clic gauche maintenu ; Créatif : un clic) | Éclats |
 | Plante (ortie, lin, herbes longues) | Récolter (R maintenu 3 s ; éclat en main : 2 fois plus vite) | 1 à 3 fibres ; la plante repousse en 10 min |
-| Plante | Arracher (clic gauche maintenu, « Casser / Arracher ») | La plante entière, à replanter (clic droit) |
+| Plante | Arracher (clic gauche maintenu, sans éclat en main) | La plante entière, à replanter (clic droit) |
 | Mauvaise herbe | Arracher | Elle reste au sol |
 | Liane d'un tilleul | Récolter (R) | Une liane |
 | Arbre debout | Abattre (clic gauche maintenu près du pied ; hache : 3 fois plus vite, jusqu'à 80 cm ; au-delà de 40 cm, plus long) | L'arbre tombe et se couche |

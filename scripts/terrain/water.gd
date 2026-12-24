@@ -132,6 +132,11 @@ func _substep(center: Vector2, dt: float) -> void:
 		var here: Array = _height_cached(column, heights)
 		var lake: Dictionary = here[2]
 		var river_here: bool = here[3]
+		# 0.1.2.6 (#370) : une case sèche n'a rien à donner : elle s'endort (avant : celles au bord d'un trou restaient calculées pour
+		# toujours ; 800 après une trentaine de gros gestes, des images de 60 à 90 ms). L'eau qui arrive la réveille.
+		if lake.is_empty() and not river_here and not depth.has(column):
+			flux.erase(column)
+			continue
 		var old: PackedFloat32Array = flux.get(column, PackedFloat32Array([0.0, 0.0, 0.0, 0.0]))
 		var flows := PackedFloat32Array([0.0, 0.0, 0.0, 0.0])
 		var total := 0.0

@@ -7,7 +7,7 @@ const Settings = preload("res://scripts/menus/user_settings.gd")
 const Catalog = preload("res://scripts/world/world_catalog.gd")
 const Inventory = preload("res://scripts/items/inventory.gd")
 const Health = preload("res://scripts/player/health.gd")
-const ActionMenu = preload("res://scripts/items/action_menu.gd")
+const BrushMenu = preload("res://scripts/items/brush_menu.gd")
 var checks := 0
 var failures := 0
 
@@ -77,7 +77,7 @@ func _run() -> void:
 	check(Inventory.HAND_COUNTS.caillou == 4 and Inventory.both_hands_count("caillou") == 8, "pebbles unchanged: 4 per hand, 8 with both")
 	# Manger : durées.
 	check(Health.eat_seconds({"objet": "noisette"}) == 1.0 and Health.eat_seconds({"objet": "pomme"}) == 1.5, "hazelnut 1 s, apple 1.5 s")
-	check(ActionMenu.ROWS[1][-1] == "Manger", "Alt + B: Manger at the end of the right-click row")
+	check(BrushMenu.RIGHT[3][0] == "Manger" and BrushMenu.RIGHT.size() == 4, "Alt + B: Manger at the end of the right-click choices")
 	# En partie.
 	root.size = Vector2i(1280, 720)
 	var fixture := "res://.godot/hands-eat-%d.json" % Time.get_ticks_usec()

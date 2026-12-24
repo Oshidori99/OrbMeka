@@ -280,6 +280,8 @@ func open_map() -> void:
 		close_crafting(false)
 	if notebook_open:
 		close_notebook(false)
+	if brush_open:
+		close_brush_menu()
 	if not is_instance_valid(big_map_ui):
 		big_map_ui = BigMapUI.new()
 		var layer := CanvasLayer.new()
@@ -792,6 +794,9 @@ func notebook_mark(id: String) -> void:
 		_notify("Carnet de route : « %s » ✓" % Carnet.name_of(id))
 		inventory_unsaved = true
 var crafting_open := false
+# 0.1.2.6 (#370) : le panneau du pinceau (Alt + B ; brush_menu.gd), ouvert comme la fabrication : le joueur ne bouge ni ne casse.
+var brush_open := false
+var brush_menu: Control
 var animal_card: Control
 
 # Croix de visée et message du bas : cachés derrière l'inventaire ouvert (le panneau est un peu transparent).
@@ -969,12 +974,6 @@ func _changed(cell: Vector3i) -> void:
 	dirty_zones[Zones.zone_of(cell)] = true
 	for section in Zones.touched_sections(cell):
 		rebuild_section(section)
-
-# --- 0.0.7.17 : menu des actions (B + T, action_menu.gd) ---
-# Clic gauche : 0 Creuser / Casser (creuse le terrain, coupe le bois visé), 1 Casser / Récupérer des objets (ne creuse
-# jamais : clic maintenu casse, clic court ramasse), 2 Récupérer des matériaux (clic maintenu : une poignée de terre,
-# de sable…). Clic droit : le pinceau (Poser, Aplanir, Lisser). R reste le raccourci pour ramasser.
-const ActionMenu = preload("res://scripts/items/action_menu.gd")
 
 # 0.0.8.5 : calque de l'interface du jeu (caché pendant la fabrication).
 var hud_layer: CanvasLayer
@@ -1283,6 +1282,10 @@ func _objects_follow(_points: Array) -> void:
 func _settle_objects() -> void:
 	pass
 
+# Colonnes (8 m) dont les objets posés attendent d'être reposés sur le sol dessiné : numéro de l'image de physique où
+# c'est demandé (les collisions refaites ne se voient qu'une image plus tard).
+var object_settle: Dictionary = {}
+
 # De world_trees.gd :
 func _in_stick_ring(_column: Vector2i) -> bool:
 	return false
@@ -1330,6 +1333,8 @@ func use_tool(_work: String, _seconds: float) -> bool:
 	return false
 func aimed_grass(_hit: Dictionary) -> Dictionary:
 	return {}
+func aim_target(_hit: Dictionary) -> String:
+	return ""
 func _rest_items_again(_column: Vector2i) -> void:
 	pass
 
@@ -1370,6 +1375,10 @@ func _update_cave_sound(_delta: float) -> void:
 
 # De world.gd :
 func _on_menu_opened() -> void:
+	pass
+func open_action_menu() -> void:
+	pass
+func close_brush_menu() -> void:
 	pass
 func _refused_message(_reason: String, _value: Dictionary) -> String:
 	return ""

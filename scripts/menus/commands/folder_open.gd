@@ -12,7 +12,7 @@ const MENUS := {
 	"fabrication": {"name": "Fabrication", "image": "assembler", "opens": "open_crafting", "key": "crafting", "rule": CommandPanel.EVERYWHERE},
 	"carnet": {"name": "Carnet de route", "image": "reglage_textes", "opens": "open_notebook", "key": "notebook", "rule": CommandPanel.EVERYWHERE},
 	"carte": {"name": "Grande carte", "image": "reglage_carte", "opens": "open_map", "key": "map", "rule": CommandPanel.EVERYWHERE},
-	"actions": {"name": "Menu des actions", "image": "creuser", "opens": "open_action_menu", "key": "brush_next", "rule": CommandPanel.EVERYWHERE},
+	"actions": {"name": "Pinceau", "image": "pinceau_perso", "opens": "open_action_menu", "key": "brush_next", "rule": CommandPanel.EVERYWHERE},
 	"parametres": {"name": "Paramètres", "image": "reglage_generaux", "opens": "settings", "rule": CommandPanel.EVERYWHERE},
 	"informations": {"name": "Informations du monde", "image": "infos_jeu", "opens": "world_info", "key": "world_info_page", "rule": CommandPanel.EVERYWHERE},
 }

@@ -73,11 +73,15 @@ func _run() -> void:
 	var terrain = world.terrain
 	var base: Vector3 = player.global_position
 	# Tailles 1, 2, 4 : autant de poignées, autant de sous-cellules parties ; durée : 1 s chacune, × 0,8 pour 4.
-	var expected_seconds := [1.0, 2.0, 3.2]
-	for size in range(3):
-		player.brush_size = size
+	# 0.1.2.6 (#370, choix de l'utilisateur) : 2 sous-cellules au plus à la main : la taille 4 en prend 2 ; avec un outil, 4.
+	var expected_seconds := [1.0, 2.0, 2.0, 3.2]
+	var expected_cells := [1, 2, 2, 4]
+	for size in range(4):
+		player.brush_size = mini(size, 2)
 		empty_inventory(world)
-		var spot: Vector3 = base + Vector3(3.0 * size - 3.0, 0.0, -3.0)
+		if size == 3:
+			world.inventory._store().bar[Inventory.HANDS[0]] = Inventory.single(Inventory.catalog_item("pioche_pierre"))
+		var spot: Vector3 = base + Vector3(3.0 * size - 6.0, 0.0, -3.0)
 		spot.y = terrain.height_at(spot.x, spot.z)
 		var hit := await aim(world, spot)
 		check(not hit.is_empty() and hit.collider.is_in_group("ground"), "size %d: the ground is aimed" % size)
@@ -87,13 +91,15 @@ func _run() -> void:
 		var box: Dictionary = world.aim_box(hit)
 		check(box.get("gesture", "") == "recuperer" and box.cells.size() == taken.size(), "size %d: the green outline shows every sub-cell taken (%d)" % [size, taken.size()])
 		var seconds := hold(world)
-		var cells: int = world.SIZE_CELLS[size]
+		var cells: int = expected_cells[size]
 		check(taken.size() == cells and handfuls(world) == cells, "size %d: %d handfuls taken (%d)" % [size, cells, handfuls(world)])
 		check(taken.all(func(point: Vector3i) -> bool: return terrain.density(point) <= 0.0), "size %d: every handful leaves the ground" % size)
 		check(absf(seconds - expected_seconds[size]) < 0.11, "size %d: %.2f s (expected %.1f s)" % [size, seconds, expected_seconds[size]])
-	# Alt + B « Récupérer des matériaux » et clic gauche : le même geste (le joueur appelle step_gather dans les deux cas).
-	var player_code := FileAccess.get_file_as_string("res://scripts/player/player.gd")
-	check(player_code.contains("Input.is_action_pressed(\"gather\") or (left_mode == 2 and breaking_held)"), "R + I and the Alt + B gather mode with the left click use the same gesture")
+	# R + I, ou le clic gauche d'un pinceau qui prend les matières (0.1.2.6, #370) : le même geste (step_gather dans les deux cas).
+	Input.action_press("gather")
+	var by_keys: bool = player.step_work(0.0, true, false)
+	Input.action_release("gather")
+	check(by_keys and player.step_work(0.0, true, true) and not player.step_work(0.0, true, false), "R + I, and the left click of a brush that takes the matter, use the same gesture")
 	# Matière mélangée : seulement la matière visée ; le sable à côté reste.
 	player.brush_size = 2
 	empty_inventory(world)
@@ -117,16 +123,16 @@ func _run() -> void:
 	var room := 0
 	for already in range(1, 60):
 		world.inventory._store().bar[Inventory.HANDS[0]] = {"objet": "terre", "nombre": already}
-		room = world.inventory.fit_count("bar", Inventory.HANDS[0], {"objet": "terre", "nombre": 4})
-		if room > 0 and room < 4:
+		room = world.inventory.fit_count("bar", Inventory.HANDS[0], {"objet": "terre", "nombre": 2})
+		if room == 1:
 			break
-	check(room > 0 and room < 4, "set up: the hand holds dirt with room for %d more" % room)
+	check(room == 1, "set up: the hand holds dirt with room for %d more" % room)
 	var before := handfuls(world)
 	var full_spot: Vector3 = base + Vector3(9.0, 0.0, -3.0)
 	full_spot.y = terrain.height_at(full_spot.x, full_spot.z)
 	var full_hit := await aim(world, full_spot)
 	var full_points: Array = world.gather_points(full_hit, world.dig_center(full_hit))
-	check(full_points.size() == 4 and world.aimed_matter(full_hit)[0] == SmoothTerrain.DIRT, "set up: 4 sub-cells of dirt aimed")
+	check(full_points.size() == 2 and world.aimed_matter(full_hit)[0] == SmoothTerrain.DIRT, "set up: 2 sub-cells of dirt aimed")
 	hold(world)
 	var got := handfuls(world) - before
 	var gone := full_points.filter(func(point: Vector3i) -> bool: return terrain.density(point) <= 0.0).size()

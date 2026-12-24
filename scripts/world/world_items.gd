@@ -127,6 +127,8 @@ func toggle_inventory() -> void:
 func open_inventory() -> void:
 	if inventory_open or death_open or crafting_open or notebook_open or not is_instance_valid(inventory_ui):
 		return
+	if brush_open:
+		close_brush_menu()
 	inventory_open = true
 	notebook_mark("inventaire")
 	player.release_controls()
@@ -165,6 +167,8 @@ func open_notebook() -> void:
 		close_inventory(false)
 	if crafting_open:
 		close_crafting(false)
+	if brush_open:
+		close_brush_menu()
 	_make_notebook_ui()
 	notebook_ui.prewarm(false)
 	notebook_open = true
@@ -239,6 +243,8 @@ func toggle_crafting() -> void:
 func open_crafting() -> void:
 	if crafting_open or inventory_open or death_open or notebook_open or not is_instance_valid(player):
 		return
+	if brush_open:
+		close_brush_menu()
 	_prepare_crafting()
 	crafting_open = true
 	play_ui("inventaire_ouvrir")
@@ -314,13 +320,13 @@ func _update_find_bar() -> void:
 	if not is_instance_valid(find_bar):
 		return
 	var text := find_hint_text()
-	var shown := not text.is_empty() and not inventory_open and not crafting_open and not notebook_open and not death_open
+	var shown := not text.is_empty() and not inventory_open and not crafting_open and not notebook_open and not death_open and not brush_open
 	if find_label.text != text:
 		find_label.text = text
 		find_bar.reset_size()
 	find_bar.visible = shown
 	if is_instance_valid(animal_card):
-		animal_card.visible = not inventory_open and not crafting_open and not notebook_open and not death_open
+		animal_card.visible = not inventory_open and not crafting_open and not notebook_open and not death_open and not brush_open
 
 # Nom de ce que cherche le détecteur : la fabrication, ou l'objet cherché seul (« Épieu : longue branche »).
 func detector_name() -> String:
@@ -656,6 +662,22 @@ func drop_items(value: Dictionary) -> void:
 # de visée doit en traverser une, à portée, sans rien de solide devant (tronc, sol). Une marge de FRUIT_AIM sur leur rayon
 # rend la visée moins difficile. Le fruit cueilli disparaît de cet arbre seulement (Trees.apply_picked) ; sauvegardé.
 const FRUIT_AIM := 1.5
+# 0.1.2.6 : la boîte des fruits de chaque modèle d'arbre : un arbre que le regard ne touche pas n'est pas fouillé fruit par fruit.
+var _fruit_boxes := {}
+
+func _fruit_box(tree: Node3D, spots: Array) -> AABB:
+	var key := [tree.get_meta("kind"), tree.get_meta("size"), tree.get_meta("form")]
+	if tree.has_meta("fruit_spots") or not _fruit_boxes.has(key):
+		var box := AABB(spots[0][0], Vector3.ZERO)
+		var largest := 0.0
+		for spot: Array in spots:
+			box = box.expand(spot[0])
+			largest = maxf(largest, spot[1])
+		box = box.grow(maxf(largest * FRUIT_AIM, 0.05) + 0.1)
+		if tree.has_meta("fruit_spots"):
+			return box
+		_fruit_boxes[key] = box
+	return _fruit_boxes[key]
 
 func aimed_fruit(hit: Dictionary) -> Dictionary:
 	if not is_instance_valid(player):
@@ -678,8 +700,11 @@ func aimed_fruit(hit: Dictionary) -> Dictionary:
 				var spots: Array = tree.get_meta("fruit_spots", Trees.fruit_spots(tree.get_meta("kind"), tree.get_meta("size"), tree.get_meta("form")))
 				if spots.is_empty():
 					continue
-				var picked: Array = picked_fruits.get(str(tree.get_meta("id", "")), []) + tree.get_meta("fruit_hidden", [])
 				var place: Transform3D = tree.global_transform
+				var to_tree := place.affine_inverse()
+				if _fruit_box(tree, spots).intersects_segment(to_tree * origin, to_tree * (origin + direction * reach)) == null:
+					continue
+				var picked: Array = picked_fruits.get(str(tree.get_meta("id", "")), []) + tree.get_meta("fruit_hidden", [])
 				var scale: float = place.basis.get_scale().x
 				for number in range(spots.size()):
 					if number in picked:
@@ -700,17 +725,22 @@ func aimed_fruit(hit: Dictionary) -> Dictionary:
 						best = {"tree": tree, "number": number, "spot": spots[number], "distance": distance}
 	return best
 
-func _pick_fruit(fruit: Dictionary) -> bool:
+# keep faux (0.1.2.6, « Jeter ») : le fruit tombe au sol.
+func _pick_fruit(fruit: Dictionary, keep := true) -> bool:
 	var tree: Node3D = fruit.tree
 	var spot: Array = fruit.spot
 	var apple: bool = int(tree.get_meta("kind")) == Trees.APPLE
 	# 0.0.7.6 : le fruit garde sa vraie taille dans l'arbre (diamètre, en mètres) : reposé, il reste le même.
 	var diameter := snappedf(float(spot[1]) * 2.0 * tree.global_transform.basis.get_scale().x, 0.001)
 	var value := {"objet": "pomme", "pile": [{"taille": int(spot[2]), "couleur": int(spot[3]), "diametre": diameter}]} if apple else {"objet": "noisette", "pile": [{"diametre": diameter}]}
-	var result := inventory.add_to_selected(value)
-	if result.added == 0:
-		_notify(_refused_message(result.reason, value))
-		return true
+	if keep:
+		var result := inventory.add_to_selected(value)
+		if result.added == 0:
+			_notify(_refused_message(result.reason, value))
+			return true
+	elif is_instance_valid(ground):
+		var from: Vector3 = tree.global_transform * (spot[0] as Vector3)
+		ground.drop(Inventory.units(value)[0], from, from, _rest_height, 0.0)
 	var id := str(tree.get_meta("id", ""))
 	var picked: Array = picked_fruits.get(id, [])
 	picked.append(int(fruit.number))
@@ -974,11 +1004,79 @@ func _ground_behind_trunk(hit: Dictionary) -> Dictionary:
 		excluded.append(found.rid)
 	return {}
 
+# --- 0.1.2.6 (#370) : ce qu'on vise, pour le pinceau (brush.gd, resolve) ---
+# Le plus proche passe d'abord : un fruit ou une cachette, une plante ou une branche (leurs visées à elles, sans collision),
+# puis ce que touche le regard. player.gd ne le demande que si quelque chose a changé (update_gesture).
+# aim_loose : un clic court ramasse ici quelque chose (bois au sol ou couché, fruit devant une branche).
+var aim_loose := false
+
+func aim_target(hit: Dictionary) -> String:
+	aim_loose = false
+	if not is_instance_valid(player) or player.camera == null:
+		return ""
+	if not aimed_cache(hit).is_empty():
+		return "objet"
+	var wood := aimed_wood(hit)
+	if not aimed_fruit(hit).is_empty():
+		if wood.is_empty():
+			return "objet"
+		aim_loose = true
+	var plant := aimed_harvest(hit)
+	var kind := str(plant.get("kind", ""))
+	if kind == "plante" and (wood.is_empty() or plant.distance < wood.distance):
+		return kind
+	if kind == "liane" and (wood.is_empty() or wood.tree == plant.tree or plant.distance < wood.distance):
+		return kind
+	if not wood.is_empty():
+		# 0.0.9.13 (#346) : l'herbe au pied d'une tige de noisetier passe avant elle, pour un geste qui désherbe.
+		if kind == "herbe" and player.gestures.resolve("herbe", player.held_kinds()).mode in [player.Brush.TAKE, player.Brush.PULL]:
+			return kind
+		var lying := _tree_is_lying(wood.tree)
+		aim_loose = aim_loose or lying
+		return "pin" if not lying and int(wood.tree.get_meta("kind", -1)) == Trees.PINE else "bois"
+	if hit.is_empty() or not is_instance_valid(hit.get("collider")) or player.camera.global_position.distance_to(hit.position) > player.break_reach + 0.01:
+		return ""
+	var body: Node = hit.collider
+	if body.is_in_group("trees") or body.is_in_group("shoots"):
+		return "bois"
+	if body.is_in_group("ground_items"):
+		aim_loose = _ground_wood(hit) >= 0
+		return "bois" if aim_loose else "objet"
+	if body.is_in_group("pebbles"):
+		return "caillou"
+	if body.is_in_group("rocks"):
+		return "rocher"
+	if not body.is_in_group("ground"):
+		return ""
+	if kind == "herbe":
+		return kind
+	return "pierre" if terrain.is_stone(dig_center(hit)) else "terre"
+
+# Le bouton « choisir avec la souris » du panneau : il se ferme, et le joueur montre les deux coins (player.gd, start_corners).
+func start_corners() -> void:
+	close_brush_menu()
+	player.start_corners()
+
+# De même pour le sens ; un escalier ne se tourne pas.
+func start_direction() -> void:
+	if player.gestures.is_solid():
+		close_brush_menu()
+		player.start_corners(true)
+
+# Clic court avec « Jeter » : un fruit tombe de l'arbre ; ce qui est déjà au sol y reste.
+func drop_aimed(hit: Dictionary) -> bool:
+	var fruit := aimed_fruit(hit)
+	if not fruit.is_empty():
+		return _pick_fruit(fruit, false)
+	_notify("Ce pinceau laisse au sol : R ramasse (ou Alt + B).")
+	return false
+
 const FLAKE_TIP := "Conseil : avec un éclat tranchant en main, on récolte plus vite, surtout avec du silex (F → Tailler → Éclat tranchant)."
 const FLAKE_TIP_EVERY_MS := 60000
 var flake_tip_at := -FLAKE_TIP_EVERY_MS
 
-func step_harvest(delta: float, holding: bool) -> bool:
+# by_click (0.1.2.6, #370) : le clic gauche, selon le pinceau (« Jeter » : au sol ; jamais l'herbe derrière la plante) ; sinon R.
+func step_harvest(delta: float, holding: bool, by_click := false) -> bool:
 	if not holding:
 		harvest_block = false
 	if harvest_block:
@@ -987,7 +1085,7 @@ func step_harvest(delta: float, holding: bool) -> bool:
 		_harvest_stop()
 		return false
 	var target := aimed_harvest(player.get_target())
-	if target.is_empty():
+	if target.is_empty() or (by_click and target.kind == "herbe"):
 		_harvest_stop()
 		return false
 	# 0.0.8.4 (demande de l'utilisateur : le lin, en touffes serrées, ne se récoltait presque jamais) : passer d'une plante à
@@ -1011,7 +1109,7 @@ func step_harvest(delta: float, holding: bool) -> bool:
 	if harvest_time < seconds:
 		return false
 	_harvest_stop()
-	return harvest(target)
+	return harvest(target, not by_click or player.gesture.garder)
 
 # 0.0.8.80 (#284, demande de l'utilisateur : aucun son en récoltant) : les tiges froissent à chaque petit coup de la main
 # qui tire (first_person_hand.pull : sin(temps × 16), un coup toutes les 0,39 s) ; quand ça vient, un arrachement (une
@@ -1056,8 +1154,9 @@ func step_weed(delta: float, holding: bool) -> bool:
 		return false
 	# 0.0.8.15 (#239) : une plante visée s'arrache entière (avant l'herbe du sol).
 	var hit: Dictionary = player.get_target()
-	var target := aimed_plant(hit)
-	if target.is_empty():
+	# 0.1.2.6 (#370) : seulement ce que visait le début du clic (« cible » vide : mode fixé, les deux).
+	var target := aimed_plant(hit) if player.gesture.cible != "herbe" else {}
+	if target.is_empty() and player.gesture.cible != "plante":
 		target = aimed_grass(hit)
 	if target.is_empty():
 		weed_time = 0.0
@@ -1117,12 +1216,13 @@ func _wear_flake() -> void:
 	if inventory.wear_helper("bar", hand, unit, 1).is_empty():
 		_notify("%s s'est émoussé : il ne coupe plus." % name)
 
-func harvest(target: Dictionary) -> bool:
+# keep faux (0.1.2.6, « Jeter ») : ce qui est récolté reste au sol.
+func harvest(target: Dictionary, keep := true) -> bool:
 	if target.kind == "herbe":
 		return pull_grass(target.point)
 	# 0.0.9.7 (#328) : la Ronronnelle se cueille entière (pas de fibres) : dans la main, comme arrachée.
 	if target.kind == "plante" and int(target.plant.plante) == Plants.RONRONNELLE:
-		return pull_plant(target, true)
+		return pull_plant(target, keep)
 	_wear_flake()
 	var value := {}
 	if target.kind == "plante":
@@ -1149,11 +1249,11 @@ func harvest(target: Dictionary) -> bool:
 	_pulled_sound(target.kind != "plante")
 	objects_dirty = true
 	var amount := Inventory.count(value)
-	var result := inventory.add_to_selected(value)
-	var rest: int = amount - int(result.added)
+	var added := int(inventory.add_to_selected(value).added) if keep else 0
+	var rest: int = amount - added
 	if rest > 0 and is_instance_valid(ground):
 		var near := player.global_position - player.global_transform.basis.z * 0.8
-		for unit in Inventory.units(value).slice(int(result.added)):
+		for unit in Inventory.units(value).slice(added):
 			ground.drop(unit, player.camera.global_position - player.global_transform.basis.z * 0.3, near, _rest_height, 0.15)
 	var name := Inventory.plural_name(value) if amount > 1 else Inventory.item_name(value).to_lower()
 	show_choice("%d %s récoltée%s" % [amount, name, "s" if amount > 1 else ""] + (" (%d au sol)" % rest if rest > 0 else ""))

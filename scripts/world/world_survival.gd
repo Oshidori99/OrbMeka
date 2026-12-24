@@ -526,6 +526,8 @@ func _out_of_strength() -> void:
 	player.actions.cancel()
 	close_inventory(false)
 	close_crafting(false)
+	if brush_open:
+		close_brush_menu()
 	eat_time = -1.0
 	var dropped := 0
 	if death_items != "keep":

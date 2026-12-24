@@ -93,6 +93,15 @@ var _occ_x := 0
 var cell_occlusion := PackedFloat32Array()
 var occlusions := PackedFloat32Array()
 
+# 0.1.2.6 (#370, le sol d'un tunnel était vert comme une pelouse, 3 m sous terre) : la terre de la graine n'a pas de matière (-1), et
+# l'herbe est peinte sur tout ce qui est plat (shader du sol). Ici, autour des points creusés, elle devient de la terre nue
+# dès qu'on descend de BARE_FROM à BARE_FULL (m) sous le sol d'origine. Le sol pas creusé ne change pas, ni la petite plage.
+const WorldBasics = preload("res://scripts/world/world_basics.gd")
+const BARE_FROM := 0.15
+const BARE_FULL := 0.4
+# 1 : cette sous-cellule touche un point creusé (même numéro que dans « values ») ; vide : rien de creusé ici.
+var dug_cells := PackedByteArray()
+
 # 0.0.8.93 : vrai (tests seulement) : l'examen complet d'avant dans une zone changée, pour comparer les deux surfaces.
 static var full_scan := false
 
@@ -225,6 +234,8 @@ func _tables() -> void:
 			values[(local.x * height + local.y) * size + local.z] = t.changes[point]
 			if t.materials.has(point):
 				kinds[local] = t.materials[point]
+			if t.changes[point] <= 0.0 and tops[local.x * size + local.z] > point.y * t.STEP:
+				_mark_dug(local)
 	for corner: Vector3i in corner_at:
 		offsets.append((corner.x * height + corner.y) * size + corner.z)
 		corner_place.append(Vector3(corner))
@@ -304,6 +315,24 @@ func _tables() -> void:
 	_stage = 4
 	if occlusion_on:
 		_occlusion_prepare()
+
+func _mark_dug(local: Vector3i) -> void:
+	if dug_cells.is_empty():
+		dug_cells.resize(values.size())
+	for corner: Vector3i in corner_at:
+		var cell := local - corner
+		if cell.x >= 0 and cell.y >= 0 and cell.z >= 0:
+			dug_cells[(cell.x * height + cell.y) * size + cell.z] = 1
+
+# Part de terre nue d'un sommet (0 à 1), selon sa profondeur sous le sol d'origine.
+func _bare_earth(x: int, z: int, at: Vector3) -> float:
+	if Vector2(at.x, at.z).distance_to(WorldBasics.SAND_CENTER) < WorldBasics.SAND_RADIUS:
+		return 0.0
+	var part_x: float = at.x / t.STEP - (start.x + x)
+	var part_z: float = at.z / t.STEP - (start.z + z)
+	var near := lerpf(tops[x * size + z], tops[x * size + z + 1], part_z)
+	var far := lerpf(tops[(x + 1) * size + z], tops[(x + 1) * size + z + 1], part_z)
+	return smoothstep(BARE_FROM, BARE_FULL, lerpf(near, far, part_x) - at.y)
 
 # --- 0.0.8.52 : coins assombris près des grottes et de ce qui a été creusé ou posé ---
 # Seulement là où le sol n'est plus celui de la graine (grottes, changements) : ailleurs, aucun calcul (le sol naturel
@@ -506,6 +535,7 @@ func _cells_row() -> void:
 				corners[2] + corners[3] + corners[6] + corners[7] - corners[0] - corners[1] - corners[4] - corners[5],
 				corners[4] + corners[5] + corners[6] + corners[7] - corners[0] - corners[1] - corners[2] - corners[3])
 			cell_normal.append((-slope).normalized() if slope.length_squared() > 0.000001 else Vector3.UP)
+			var bare := 0.0 if dug_cells.is_empty() or dug_cells[base] == 0 else _bare_earth(x, z, cell_vertex[cell_vertex.size() - 1])
 			var paint := Vector4.ZERO
 			var wet := Vector2.ZERO
 			var cover := Vector2.ZERO
@@ -523,6 +553,8 @@ func _cells_row() -> void:
 					if slot < 0 or slot >= t.KIND_SLOTS:
 						slot = 0
 					paint += paint_of[slot]
+					if slot == 0:
+						paint.y += bare
 					wet += wet_of[slot]
 					cover += cover_of[slot]
 					ore += ore_of[slot]

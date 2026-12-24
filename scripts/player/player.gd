@@ -178,16 +178,45 @@ var world: Node3D
 # 0.0.5.9 : pinceau du clic droit (0 poser, 1 aplanir, 2 lisser ; B + T) et taille du geste
 # (0 : 1/8, 1 : 1/4, 2 : 1/2 bloc ; B + molette). Un texte en bas les rappelle au changement seulement.
 var brush := 0
-var brush_size := 0
-# 0.0.7.17 : ce que fait le clic gauche (menu B + T) : 0 creuser / casser, 1 casser / récupérer des objets (clic court :
-# ramasser), 2 récupérer des matériaux.
-var left_mode := 0
+# 0.1.2.6 (#370) : ce que fait le clic gauche : le pinceau du joueur (brush.gd, Alt + B), et son geste du moment (« cible » : ce
+# qu'on vise, world.aim_target) : refait hors clic (update_gesture), figé du début du clic au relâchement.
+const Brush = preload("res://scripts/player/brush.gd")
+var gestures := Brush.new()
+var gesture: Dictionary = fixed_gesture(Brush.DIG)
+# La taille du clic droit ; l'écrire règle aussi le pavé du clic gauche, sauf depuis le panneau (il règle chacun à part).
+var brush_size := 0:
+	set(value):
+		brush_size = value
+		if not (is_instance_valid(world) and world.get("brush_open") == true):
+			gestures.set_box(Brush.CUBE_STEPS[clampi(value, 0, 2)])
+# Le mode du geste (Brush.DIG à Brush.STRIKE). L'écrire le fixe, comme avant le pinceau (essais) ; -1 : de nouveau le pinceau.
+var left_mode: int:
+	get:
+		return gesture.mode
+	set(value):
+		_fixed_mode = value
+		if value >= 0:
+			gesture = fixed_gesture(value)
+		else:
+			update_gesture(true)
+var _fixed_mode := -1
+
+# Ce que faisait chaque mode d'avant le pinceau, dans les mots de brush.gd (resolve).
+static func fixed_gesture(mode: int) -> Dictionary:
+	return {"mode": mode, "court": mode == Brush.TAKE, "entier": mode != Brush.TAKE, "matiere": true, "garder": mode != Brush.PULL, "frappe": mode != Brush.PULL, "cible": ""}
+
 const QUICK_CLICK := 0.25
 var _break_pressed_at := 0
 var wait_jump_release := false
 
 func _ready() -> void:
 	world = get_parent()
+	# 0.1.2.6 (#370) : un réglage du pinceau change : le geste est refait à la prochaine image, et sera enregistré.
+	gestures.changed.connect(func() -> void:
+		_gesture_key = []
+		_brushes_unsaved = true
+		if not _zone.is_empty() and _brush_settings() != _zone_settings:
+			forget_corners())
 	# 0.0.7.6 (demande de l'utilisateur) : petites pentes plus faciles à monter (avant : 45°, défaut de Godot),
 	# sans tout grimper ; un peu d'accroche au sol pour ne pas décoller dans les descentes.
 	floor_max_angle = deg_to_rad(MAX_SLOPE_DEGREES)
@@ -243,15 +272,24 @@ func _input(event: InputEvent) -> void:
 		# 0.0.8 (#204) : un fruit en main, clic court : posé ; maintenu : mangé (world.step_eat).
 		if is_instance_valid(world) and world.has_method("eat_release") and not under_menu():
 			world.eat_release(get_target())
+	if event.is_action_released(CORNER_DRAG):
+		release_corner()
 	if event.is_action_released("break_block"):
 		actions.stop_breaking()
 		# 0.0.8.67 : pas de coup suivant : l'outil relevé revient au repos.
 		if is_instance_valid(hand_view):
 			hand_view.clock.release()
 		# 0.0.7.17 : « Casser / Récupérer des objets » : un clic court ramasse l'objet visé (comme R).
-		if left_mode == 1 and _break_pressed_at > 0 and Time.get_ticks_msec() - _break_pressed_at < QUICK_CLICK * 1000.0 and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not under_menu() and is_instance_valid(world) and world.has_method("pick_up"):
-			world.pick_up(get_target())
+		# 0.1.2.6 (#370) : selon le pinceau (« court ») : aussi un caillou ou un bois au sol, que le clic maintenu casse.
+		if _break_pressed_at > 0 and Time.get_ticks_msec() - _break_pressed_at < QUICK_CLICK * 1000.0 and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not under_menu():
+			quick_click()
 		_break_pressed_at = 0
+
+func quick_click() -> bool:
+	if not gesture.court or not is_instance_valid(world) or not world.has_method("pick_up"):
+		return false
+	_gesture_key = []
+	return world.pick_up(get_target()) if gesture.garder else world.drop_aimed(get_target())
 
 func _unhandled_input(event: InputEvent) -> void:
 	if Engine.get_process_frames() <= input_ready_frame:
@@ -261,6 +299,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	# 0.0.7.2 : inventaire ouvert : ses clics et Échap sont à lui (la souris ne revient pas au jeu).
 	if is_instance_valid(world) and (world.get("inventory_open") == true or world.get("death_open") == true or world.get("crafting_open") == true or world.get("notebook_open") == true or world.get("gift_open") == true):
+		return
+	# 0.1.2.6 (#370) : panneau du pinceau ouvert : ni clic, ni molette ; Alt + B le ferme.
+	if is_instance_valid(world) and world.get("brush_open") == true:
+		if event.is_action_pressed("brush_next"):
+			world.close_brush_menu()
+			get_viewport().set_input_as_handled()
 		return
 	# Changer de vue en combinaison (0.0.5.10, touche modifiable) : arrive comme une action.
 	if event is InputEventAction and event.is_action_pressed("change_view"):
@@ -284,6 +328,10 @@ func _unhandled_input(event: InputEvent) -> void:
 				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 			return
 	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		return
+	# 0.1.2.6 (#370) : on choisit une zone : ni geste, ni objet ; on marche et on regarde.
+	if picking:
+		corner_input(event)
 		return
 	# 0.0.7.3 : Ramasser (R par défaut) : l'objet visé (au sol, ou un petit caillou), main gauche puis droite.
 	if event.is_action_pressed("pick_up") and is_instance_valid(world) and world.has_method("pick_up"):
@@ -332,15 +380,18 @@ func _unhandled_input(event: InputEvent) -> void:
 		if not click_modified():
 			begin_placement()
 	elif event.is_action_pressed("brush_next"):
-		# 0.0.7.17 : B + T ouvre le menu des actions (molette : choisir, T : autre ligne).
+		# 0.0.7.17 : ouvre le menu des actions ; 0.1.2.6 (#370) : le panneau du pinceau (Alt + B).
 		if is_instance_valid(world) and world.has_method("open_action_menu"):
 			world.open_action_menu()
 		else:
 			cycle_brush()
 	elif event.is_action_pressed("size_up") or event.is_action_pressed("size_down"):
 		cycle_size(1 if event.is_action_pressed("size_up") else -1)
+	# 0.1.2.6 (#370) : Alt + molette : Auto, puis les pinceaux favoris, en rond, sans ouvrir le panneau.
+	elif event.is_action_pressed("brush_favorite_next") or event.is_action_pressed("brush_favorite_previous"):
+		cycle_favorite(1 if event.is_action_pressed("brush_favorite_next") else -1)
 	elif (event.is_action_pressed("block_previous") or event.is_action_pressed("block_next")) and wheel_modifiers.any(func(code): return Input.is_physical_key_pressed(code)):
-		pass # molette tenue avec B (taille du geste) : la matière ne change pas
+		pass # molette tenue avec B (taille du geste) ou Alt (pinceaux favoris) : la case ne change pas
 	elif event.is_action_pressed("block_previous"):
 		cycle_block(-1)
 	elif event.is_action_pressed("block_next"):
@@ -601,19 +652,312 @@ func swing(clip: String, time: float, first: float, period: float) -> void:
 	if is_instance_valid(hand_view):
 		hand_view.clock.drive(clip, time, first, period)
 
+# --- 0.1.2.6 (#370) : le geste du moment ---
+# La visée (world.aim_target) n'est refaite que si le regard, le point visé, le terrain ou l'objet en main a changé, et au
+# plus tard toutes les GESTURE_REFRESH images (un arbre qui tombe, une plante qui repousse) ; hors clic, le regard qui bouge : une
+# image sur GESTURE_EVERY (elle coûte 0,5 ms en forêt), et toujours au début du clic.
+const GESTURE_REFRESH := 20
+const GESTURE_EVERY := 5
+var _gesture_key := []
+var _gesture_age := 0
+# Clic maintenu, mais on ne vise plus rien de la même sorte (la plante est arrachée, le regard a glissé) : rien ne se fait.
+var _strayed := false
+
+# held : le clic est maintenu : le geste reste celui du début du clic, une autre cible de la même sorte prend la suite.
+func update_gesture(forced := false, held := false) -> void:
+	if _fixed_mode >= 0 or not is_instance_valid(world) or not world.has_method("aim_target") or not is_inside_tree():
+		return
+	var hit := get_target()
+	var key := [camera.global_transform, hit.get("position"), hit.get("collider_id"), world.terrain_edits, world.inventory.held().get("objet"), world.game_mode, held]
+	_gesture_age += 1
+	var same_click: bool = not _gesture_key.is_empty() and _gesture_key[-1] == held
+	if not forced and same_click and _gesture_age < (GESTURE_REFRESH if key == _gesture_key else 1 if held else GESTURE_EVERY):
+		return
+	_gesture_key = key
+	_gesture_age = 0
+	var made := gesture_on(world.aim_target(hit))
+	_strayed = held and not gesture.cible.is_empty() and gesture_sort(made) != gesture_sort(gesture)
+	if _strayed:
+		return
+	var begins: bool = held and gesture.cible.is_empty() and not made.cible.is_empty()
+	gesture = made
+	if begins:
+		_say_refusal()
+
+# Le geste du pinceau sur cette cible (« » : rien de visé, la main creuse dans le vide comme avant).
+func gesture_on(target: String) -> Dictionary:
+	var made := gestures.resolve(target, held_kinds(target))
+	made.cible = target
+	if target.is_empty() and not _only_strikes():
+		made.mode = Brush.DIG
+	# Un bois au sol ou couché, un fruit devant une branche : comme un caillou, un clic court le ramasse.
+	if target in ["bois", "pin"] and world.aim_loose and gestures.has("objets"):
+		made.court = true
+	return made
+
+# Ce qu'on tient, pour brush.gd (resolve). En Créatif, pas d'écorce à prendre (step_gather) : le pin se coupe.
+func held_kinds(target := "") -> Dictionary:
+	var id := str(world.inventory.held().get("objet", ""))
+	var survival: bool = world.game_mode == Inventory.SURVIVAL
+	var cuts := survival or target != "pin"
+	return {"lame": cuts and Inventory.is_blade(id), "hache": cuts and world.wood_tool_speed(id) > 1.0,
+		"pioche": selected_type == world.PICKAXE or world.tool_speed("pierre") > 1.0, "survie": survival}
+
+# Un pinceau qui ne fait que frapper : des coups, même dans le vide (avant : le mode « Frapper »).
+func _only_strikes() -> bool:
+	return gestures.has("frapper") and not (gestures.has("creuser") or gestures.has("casser") or gestures.has("objets"))
+
+# Deux gestes de la même sorte se suivent sans relâcher le clic : le sol (terre, puis pierre), la roche, le bois ; sinon, la même cible.
+static func gesture_sort(value: Dictionary) -> String:
+	if value.mode in [Brush.DIG, Brush.MATTER] and value.cible in ["terre", "pierre", "herbe", "plante"]:
+		return "sol"
+	if value.mode == Brush.DIG and value.cible in ["bois", "pin", "liane"]:
+		return "bois"
+	if value.mode == Brush.DIG and value.cible in ["rocher", "caillou"]:
+		return "roche"
+	return "%s/%d" % [value.cible, value.mode]
+
+# Les cases du pinceau ne prévoient rien ici : on dit pourquoi, une fois par clic.
+const REFUSALS := {"objet": "ne ramasse pas", "terre": "ne creuse pas", "pierre": "ne creuse pas", "herbe": "n'arrache pas l'herbe", "plante": "n'arrache pas", "liane": "n'arrache pas"}
+
+func _refused() -> bool:
+	return _fixed_mode < 0 and gesture.mode == Brush.STRIKE and not gesture.cible.is_empty() and not _only_strikes()
+
+func _say_refusal() -> void:
+	if _refused() and not (gesture.frappe and (armed() or world.animal_in_reach())):
+		world._notify("Ce pinceau %s : Alt + B." % REFUSALS.get(gesture.cible, "ne casse pas"))
+
+func cycle_favorite(direction: int) -> void:
+	world.show_choice("Pinceau : %s" % gestures.step_favorite(direction))
+
 func cycle_brush() -> void:
 	brush = wrapi(brush + 1, 0, world.BRUSH_NAMES.size())
 	world.show_choice("Clic droit : %s" % world.BRUSH_NAMES[brush])
 
 func cycle_size(direction: int) -> void:
-	brush_size = wrapi(brush_size + direction, 0, world.SIZE_NAMES.size())
-	world.show_choice("Taille du geste : %s" % world.SIZE_NAMES[brush_size])
+	# 0.1.2.6 (#370) : la forme du clic gauche, jusqu'à la limite de l'outil en main, et la taille du clic droit. On montre celle
+	# qui se voit : la pose avec une matière en main, sinon le geste du clic gauche.
+	var kept: Dictionary = gestures.current.tailles[Brush.BOX]
+	brush_size = clampi(brush_size + direction, 0, world.SIZE_NAMES.size() - 1)
+	gestures.current.tailles[Brush.BOX] = kept
+	gestures.step_size(direction, world.gesture_limit() if world.has_method("gesture_limit") else Brush.CREATIVE_LIMIT)
+	if brush == 0 and selected_type in world.PLACEABLE:
+		world.show_choice("Taille de la pose : %s" % world.SIZE_NAMES[brush_size])
+	else:
+		world.show_choice("Taille du geste : %s" % gesture_size_text())
+
+# « 2 × 2 × 1 (4) » : largeur, hauteur, profondeur, sous-cellules ; « Pavé aux pieds : 2 × 4 × 1 (8) » ; un escalier : ses marches.
+const FORM_NAMES := {Brush.Shapes.CUBE: "Cube aux pieds", Brush.BOX: "Pavé aux pieds", Brush.Shapes.STAIRS_UP: "Escalier montant", Brush.Shapes.STAIRS_DOWN: "Escalier descendant"}
+
+func gesture_size_text() -> String:
+	var size := gestures.size()
+	if not gestures.is_solid():
+		var steps: int = gestures.sizes().marches
+		return "%s : %d marche%s" % [FORM_NAMES[gestures.form()], steps, "s" if steps > 1 else ""]
+	var text := "%d × %d × %d (%d)" % [size.x, size.y, size.z, gestures.volume()]
+	return "%s : %s" % [FORM_NAMES[gestures.form()], text] if gestures.at_feet() else text
+
+# --- 0.1.2.6 (#370, choix de l'utilisateur) : choisir la taille et l'endroit avec la souris ---
+# Un bouton du panneau (world.start_corners) : on revient au jeu ; maintenir le clic gauche sur un coin, glisser, relâcher sur le
+# coin opposé : le panneau revient avec ce pavé. Sans glisser : seulement l'endroit, le pinceau ne change pas. Clic droit, Échap ou
+# Alt + B : annuler. La zone choisie attend ensuite le premier geste du clic gauche (world_terrain.gd la lit, corner_cells, et
+# l'oublie une fois creusée, forget_corners) ; oubliée aussi si un réglage change, ou de trop loin.
+# Un autre bouton choisit de même le sens (world.start_direction) : glisser vers là où la forme doit partir ; sans glisser : droit
+# dans la surface. Elle se voit tourner, à sa vraie taille ; annuler rend le pinceau d'avant.
+const CORNER_DRAG := "break_block"
+const CORNER_CANCEL := "place_block"
+const CORNER_TEXT := "Maintenir et glisser d'un coin à l'autre"
+const DIRECTION_TEXT := "Maintenir et glisser vers le sens voulu"
+# Un glissement plus court (m) ne tourne rien : la main qui tremble.
+const DIRECTION_LEAST := 0.25
+const CORNERS_MOST: int = Brush.SIZES[Brush.BOX].largeur[1]
+const ZONE_FAR := 10.0
+var picking := false
+# Le premier coin (vide : clic pas encore enfoncé), et la dernière sous-cellule visée à portée (en glissant, viser le vide la garde).
+var _corner_first: Array[Vector3i] = []
+var _corner_aimed: Array[Vector3i] = []
+var _corner_hit := {}
+var _zone: Array[Vector3i] = []
+var _zone_settings := {}
+# Le sens : le pinceau d'avant, [current, chosen] (vide : on choisit une zone), le glissement, et la forme montrée.
+var _direction_before := []
+var _direction_drag := Vector3.ZERO
+var _direction_key := []
+var _direction_cells: Array[Vector3i] = []
+
+func start_corners(direction := false) -> void:
+	stop_gestures()
+	forget_corners()
+	_corner_first = []
+	_direction_before = [gestures.current.duplicate(true), gestures.chosen] if direction else []
+	picking = true
+	step_corners()
+
+# Fini ; undo : le pinceau d'avant revient (choisir un sens l'a déjà changé).
+func _stop_picking(undo := true) -> void:
+	picking = false
+	if undo and not _direction_before.is_empty() and gestures.current != _direction_before[0]:
+		gestures.current = _direction_before[0]
+		gestures.chosen = _direction_before[1]
+		gestures.changed.emit()
+	_direction_before = []
+	_show_direction([])
+
+# À chaque image : ce qu'on vise, et la phrase à l'écran. Un autre écran s'ouvre : on arrête là.
+func step_corners() -> void:
+	if under_menu() or ["brush_open", "inventory_open", "crafting_open", "notebook_open", "map_open", "gift_open", "death_open"].any(func(screen: String) -> bool: return world.get(screen) == true):
+		_stop_picking()
+		return
+	var hit := get_target()
+	var dragging := not _corner_first.is_empty()
+	if not hit.is_empty() and camera.global_position.distance_to(hit.position) <= break_reach + 0.01:
+		_corner_aimed = [world.dig_center(hit)]
+		if not dragging:
+			_corner_hit = hit
+	elif not dragging:
+		_corner_aimed = []
+	var direction := not _direction_before.is_empty()
+	if direction:
+		_step_direction(dragging)
+	var more := ""
+	if _corner_aimed.is_empty():
+		more = " (visez plus près)"
+	elif dragging and not direction:
+		more = " : %d / %d" % [corner_cells().size(), world.gesture_limit()]
+	world._notify((DIRECTION_TEXT if direction else CORNER_TEXT) + more)
+
+# Le sens montré, et la vraie forme au premier point ; refaits seulement si quelque chose a changé.
+func _step_direction(dragging: bool) -> void:
+	if _corner_aimed.is_empty():
+		_show_direction([])
+		return
+	var look: Vector3 = world._look()
+	var ahead := Brush.Shapes.heading(look)
+	var into := _into(_corner_hit.normal)
+	var to := _dragged(into) if dragging else Vector3i.ZERO
+	var center: Vector3i = _corner_first[0] if dragging else _corner_aimed[0]
+	var key := [center, into, to, ahead, _into(-look), world.SmoothTerrain.point_of(global_position)]
+	if key == _direction_key:
+		return
+	if dragging:
+		# D'où elle partirait sans rotation ; un sens impossible (aux pieds, vers le haut ou le bas) : le dernier est gardé.
+		gestures.set_direction(ahead if gestures.at_feet() else (_into(-look) if gestures.follows_look() else into), to, ahead)
+	_show_direction([])
+	_show_direction(world._shape_cells(center, _corner_hit.normal, gestures.gesture_size(world.gesture_limit())), key)
+
+func _show_direction(cells: Array, key := []) -> void:
+	_direction_key = key
+	_direction_cells.assign(cells)
+
+# Vers où on a glissé depuis le premier point, comme sur une feuille posée sur la surface : viser le vide marche aussi.
+func _dragged(into: Vector3i) -> Vector3i:
+	var there: Variant = Plane(Vector3(into), _corner_hit.position).intersects_ray(camera.global_position, -camera.global_transform.basis.z)
+	if there != null:
+		_direction_drag = there - _corner_hit.position
+	return into if _direction_drag.length() < DIRECTION_LEAST else _into(-_direction_drag)
+
+# Droit dans une surface, le long de la grille (comme gesture_shapes.gd, cube).
+static func _into(normal: Vector3) -> Vector3i:
+	var axis := normal.abs().max_axis_index()
+	var into := Vector3i.ZERO
+	into[axis] = -1 if normal[axis] >= 0.0 else 1
+	return into
+
+func corner_input(event: InputEvent) -> void:
+	if event.is_action_pressed("brush_next") or event.is_action_pressed(CORNER_CANCEL):
+		cancel_corners()
+	elif event.is_action_pressed(CORNER_DRAG):
+		press_corner()
+
+func press_corner() -> void:
+	step_corners()
+	if picking:
+		_corner_first = _corner_aimed.duplicate()
+		_direction_drag = Vector3.ZERO
+
+func release_corner() -> void:
+	if not picking or _corner_first.is_empty():
+		return
+	step_corners()
+	if not picking:
+		return
+	if not _direction_before.is_empty():
+		_stop_picking(false)
+		world.open_action_menu()
+		return
+	var cells := corner_cells().duplicate()
+	picking = false
+	if cells.size() > 1:
+		gestures.set_corners(cells[0], cells[-1], Brush.Shapes.heading(-global_transform.basis.z), _corner_hit.normal.abs().max_axis_index() == Vector3.AXIS_Y)
+	else:
+		# Un passage part toujours des pieds : rien à placer.
+		cells.clear()
+		if not gestures.is_passage():
+			cells.assign(world.gesture_cells(_corner_hit))
+			cells.sort()
+	_zone = cells
+	_zone_settings = _brush_settings()
+	world.open_action_menu()
+
+func cancel_corners() -> void:
+	_stop_picking()
+	world.open_action_menu()
+
+func forget_corners() -> void:
+	_zone = []
+
+# Les sous-cellules à montrer, sans les changer (la première : le coin le plus bas, la dernière : le plus haut) : pendant le choix,
+# du premier coin à ce qu'on vise, ou la forme qui tourne ; ensuite la zone choisie, tant qu'elle est à portée. Vide sinon.
+func corner_cells() -> Array[Vector3i]:
+	if picking and not _direction_before.is_empty():
+		return _direction_cells
+	if picking:
+		var from := _corner_first if not _corner_first.is_empty() else _corner_aimed
+		return _cells_between(from[0], _corner_aimed[0]) if not from.is_empty() else from
+	if _zone.is_empty() or _zone_distance() <= break_reach:
+		return _zone
+	var none: Array[Vector3i] = []
+	return none
+
+# Toutes les sous-cellules d'un coin à l'autre, CORNERS_MOST par côté au plus ; refaites seulement si un coin change (4096 au plus).
+var _between := []
+var _between_cells: Array[Vector3i] = []
+
+func _cells_between(from: Vector3i, to: Vector3i) -> Array[Vector3i]:
+	to = to.clamp(from - Vector3i.ONE * (CORNERS_MOST - 1), from + Vector3i.ONE * (CORNERS_MOST - 1))
+	if _between != [from, to]:
+		_between = [from, to]
+		_between_cells = []
+		var low := from.min(to)
+		var high := from.max(to)
+		for x in range(low.x, high.x + 1):
+			for y in range(low.y, high.y + 1):
+				for z in range(low.z, high.z + 1):
+					_between_cells.append(Vector3i(x, y, z))
+	return _between_cells
+
+# Des yeux au point le plus proche de la zone (m).
+func _zone_distance() -> float:
+	var half := Vector3.ONE * 0.5
+	var step: float = world.SmoothTerrain.STEP
+	var eyes := camera.global_position / step
+	return eyes.distance_to(eyes.clamp(Vector3(_zone[0]) - half, Vector3(_zone[-1]) + half)) * step
+
+# Les réglages du pinceau, sans son nom, son dossier ni son favori : le garder ne change pas la zone choisie.
+func _brush_settings() -> Dictionary:
+	var there := gestures.current.duplicate(true)
+	for key: String in ["nom", "dossier", "favori"]:
+		there.erase(key)
+	return there
 
 # 0.0.5.8 : un clic = un geste sur le terrain lisse. 0.0.5.14 : clic maintenu = le geste se répète
 # (creuser, poser, aplanir ou lisser), au rythme de Attributs → Blocs (et ↑ ↓ + clic).
 func begin_breaking() -> bool:
 	actions.cancel()
 	actions.set_break_pressed(true, true)
+	update_gesture(true)
+	if _refused():
+		_say_refusal()
 	return _break_once()
 
 func step_breaking(delta: float, active: bool, button_held: bool) -> bool:
@@ -629,15 +973,20 @@ func _break_once() -> bool:
 	# 0.0.9.3 (#324) : Créatif, un portrait d'animal choisi : le clic gauche retire l'animal visé, et rien d'autre.
 	# 0.0.9.47 (demande de l'utilisateur) : en mode « Frapper » (5e case), le clic ne fait que frapper, quoi qu'on tienne et quoi
 	# qu'on vise : rien ne se creuse, ne se casse, ne se coupe ni ne s'arrache.
-	var striking := left_mode == STRIKE_MODE
+	# 0.1.2.6 (#370) : un pinceau qui ne fait que frapper ; un autre qui ne prévoit rien ici ne fait rien (_refused).
+	var striking := left_mode == STRIKE_MODE and (_fixed_mode >= 0 or _only_strikes())
 	if not striking and is_instance_valid(world) and world.has_method("animal_brush_break") and world.animal_brush_break():
 		return false
 	# 0.0.9.5 (combat) : un animal visé à portée : le coup est pour lui (à mains nues aussi), au moment de l'impact du
 	# geste ; il ne creuse ni ne casse rien d'autre.
 	# 0.0.9.20 (#363, demande de l'utilisateur) : en mode « Casser / Arracher » (B + T, 4e case), jamais un coup sur un animal,
 	# ni à mains nues ni avec une arme : le clic fait l'action du mode sur le sol visé (le rayon passe à travers l'animal).
-	var gentle := left_mode == GENTLE_MODE
+	# 0.1.2.6 (#370) : c'est la case « Frapper » du pinceau.
+	var gentle: bool = not gesture.frappe
 	var at_animal: bool = not gentle and is_instance_valid(world) and world.has_method("animal_in_reach") and world.animal_in_reach()
+	if at_animal:
+		# Un coup sur l'animal : le clic court ne ramasse pas ce qui est derrière lui.
+		_break_pressed_at = 0
 	if (armed() and not gentle) or at_animal or striking:
 		var now := Time.get_ticks_msec() / 1000.0
 		if now < _weapon_ready_at:
@@ -653,14 +1002,19 @@ func _break_once() -> bool:
 		if is_instance_valid(world) and world.has_method("strike_animal_later"):
 			world.strike_animal_later(impact)
 		return false
+	# 0.1.2.6 (#370) : ramasser ou arracher : la main prend (step_weed, step_harvest), elle ne donne pas de coup.
+	if _fixed_mode < 0 and (_strayed or not left_mode in [Brush.DIG, Brush.MATTER]):
+		if gesture.cible == "objet" and gesture.court and _break_pressed_at > 0 and Time.get_ticks_msec() - _break_pressed_at >= QUICK_CLICK * 1000.0:
+			world._notify("Un objet se ramasse d'un clic court (ou R).")
+		return false
 	if is_instance_valid(hand_view):
 		hand_view.strike(strike_clip(), actions.break_interval)
+	_gesture_key = []
 	return world.break_target(get_target())
 
-# 0.0.9.20 (#363) : le mode « Casser / Arracher » (action_menu.gd, 4e case du clic gauche).
-const GENTLE_MODE := 3
-# 0.0.9.47 : le mode « Frapper » (5e case).
-const STRIKE_MODE := 4
+# 0.0.9.20 (#363) : arracher sans prendre, jamais un coup sur un animal ; 0.0.9.47 : frapper seulement (brush.gd).
+const GENTLE_MODE := Brush.PULL
+const STRIKE_MODE := Brush.STRIKE
 const Animations = preload("res://scripts/player/character_animations.gd")
 # Un coup d'arme suivant part quand le précédent est presque fini (part de sa durée).
 const WEAPON_REPEAT := 0.92
@@ -754,7 +1108,25 @@ func resume_controls() -> void:
 	if DisplayServer.get_name() != "headless" and not (is_instance_valid(world) and world.get("death_open") == true):
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
+# 0.1.2.6 (#370) : les pinceaux sont enregistrés en quittant le monde ou la fenêtre (et en fermant le panneau).
+var _brushes_unsaved := false
+
+func save_brushes() -> void:
+	if _brushes_unsaved:
+		_brushes_unsaved = not gestures.save()
+
+func _exit_tree() -> void:
+	_stop_picking()
+	save_brushes()
+
 func _notification(what: int) -> void:
+	if lost_keyboard(what, OS.has_feature("web")):
+		# 0.1.2.6 (#370) : en glissant (une zone, un sens) : le relâchement n'arriverait jamais.
+		if picking and not _corner_first.is_empty():
+			cancel_corners()
+		save_brushes()
+	if what == NOTIFICATION_PAUSED:
+		_stop_picking()
 	if what == NOTIFICATION_PAUSED or lost_keyboard(what, OS.has_feature("web")):
 		release_controls()
 
@@ -791,33 +1163,18 @@ func _physics_process(delta: float) -> void:
 		update_crouch_extra(lower, higher, delta)
 	# En vol, Espace monte : ce n'est pas un saut qui arrête la course (Maintenir conditionnel).
 	# 0.0.7.3 : R + I maintenus (Récupérer une poignée) : la touche Courir ne fait pas courir pendant ce temps (même touche avant 0.0.9.1).
-	var breaking_held := active and Input.is_action_pressed("break_block") and not click_modified()
-	# 0.0.8.83 : une arme en main : le clic gauche frappe seulement (rien ne se creuse, ne se coupe ni ne s'arrache).
-	var working_held := breaking_held and not armed()
-	# 0.0.7.17 : « Récupérer des matériaux » : le clic gauche maintenu prend une poignée (comme R + I).
-	var gathering := active and (Input.is_action_pressed("gather") or (left_mode == 2 and breaking_held))
-	# 0.0.8.63 : « Casser / Récupérer des objets », clic gauche maintenu sur une plante à fibres ou une liane : la récolter.
-	var harvesting_by_click: bool = left_mode == 1 and working_held and is_instance_valid(world) and world.has_method("aims_harvest") and world.aims_harvest()
+	# 0.1.2.6 (#370) : pendant le choix d'une zone, on bouge, mais aucun geste.
+	if picking:
+		step_corners()
+	elif not _zone.is_empty() and _zone_distance() > ZONE_FAR:
+		forget_corners()
+	var working := active and not picking
+	var breaking_held := working and Input.is_action_pressed("break_block") and not click_modified()
+	var gathering := step_work(delta, working, breaking_held)
 	update_run(active, Input.is_action_pressed("sprint") and not gathering, Input.is_action_just_pressed("sprint") and not gathering, direction != Vector2.ZERO, jump_requested and not flying)
-	if is_instance_valid(world) and world.has_method("step_gather"):
-		world.step_gather(delta, gathering)
-	# 0.0.7.8 : clic gauche maintenu sur un arbre : l'abattre, puis le couper (anneau de chargement).
-	if is_instance_valid(world) and world.has_method("step_chop"):
-		# 0.0.8.63 : « Casser / Récupérer des objets » sur une plante à fibres ou une liane : on récolte, on ne coupe pas.
-		world.step_chop(delta, working_held and not left_mode in [2, STRIKE_MODE] and not harvesting_by_click)
-	# 0.0.7.27 (#217) : Survie : creuser en maintenant, durée selon la matière.
-	if is_instance_valid(world) and world.has_method("step_dig"):
-		world.step_dig(delta, working_held)
-	# 0.0.8.9 : clic gauche maintenu sur l'herbe (modes « arracher », « récupérer des objets ») : l'arracher.
-	if is_instance_valid(world) and world.has_method("step_weed"):
-		world.step_weed(delta, working_held and not harvesting_by_click)
-	# 0.0.8.4 (#213) : R maintenu (pas R + I) sur une plante à fibres ou une liane : la récolter. 0.0.8.63 (demande de
-	# l'utilisateur) : aussi le clic gauche maintenu, en mode « Casser / Récupérer des objets ».
-	if is_instance_valid(world) and world.has_method("step_harvest"):
-		world.step_harvest(delta, active and ((Input.is_action_pressed("pick_up") and not gathering) or harvesting_by_click))
 	# 0.0.8 (#204) : manger, clic droit maintenu avec un fruit en main (Survie).
 	if is_instance_valid(world) and world.has_method("step_eat"):
-		world.step_eat(delta, active and Input.is_action_pressed("place_block") and not click_modified())
+		world.step_eat(delta, working and Input.is_action_pressed("place_block") and not click_modified())
 	var changes := {}
 	var resets := []
 	for target in ["walk", "run", "break", "place"]:
@@ -830,8 +1187,8 @@ func _physics_process(delta: float) -> void:
 		resets.append("speed")
 	update_speed(delta, active, Input.is_action_pressed("speed_up"), Input.is_action_pressed("speed_down"), Input.is_action_pressed("speed_reset_all"), changes, resets)
 	var modified := click_modified()
-	step_breaking(delta, active, Input.is_action_pressed("break_block") and not modified)
-	step_placement(delta, active, Input.is_action_pressed("place_block") and not modified)
+	step_breaking(delta, working, Input.is_action_pressed("break_block") and not modified)
+	step_placement(delta, working, Input.is_action_pressed("place_block") and not modified)
 	if flying:
 		var vertical := 0.0
 		if active:
@@ -846,6 +1203,44 @@ func _physics_process(delta: float) -> void:
 		step_movement(delta, direction, jump_requested)
 	update_view()
 	_update_rigs(delta)
+
+# 0.1.2.6 (#370) : le travail du clic gauche maintenu (et de R, de R + I) pendant cette image, selon le geste du pinceau ; rend
+# vrai si l'on récupère une poignée (on ne court pas).
+func step_work(delta: float, active: bool, breaking_held: bool) -> bool:
+	# 0.1.2.6 (#370) : le geste du pinceau, refait hors clic, suivi pendant le clic ; aussi derrière le panneau, qui le change.
+	if active or (is_instance_valid(world) and world.get("brush_open") == true):
+		update_gesture(false, breaking_held)
+	# 0.0.8.83 : une arme en main : le clic gauche frappe seulement (rien ne se creuse, ne se coupe ni ne s'arrache) ; 0.1.2.6 : un
+	# pinceau sans « Frapper » travaille quand même, à mains nues.
+	var working_held: bool = breaking_held and not (armed() and gesture.frappe) and not _strayed
+	# Mode fixé (essais) : tout est permis, comme avant le pinceau ; sinon, seulement le geste de la cible.
+	var fixed := _fixed_mode >= 0
+	var sort := gesture_sort(gesture)
+	# 0.0.7.17 : « Récupérer des matériaux » : le clic gauche maintenu prend une poignée (comme R + I).
+	var gathering := active and (Input.is_action_pressed("gather") or (left_mode == Brush.MATTER and working_held))
+	# 0.0.8.63 : clic gauche maintenu sur une plante à fibres ou une liane : ses fibres, un morceau (sinon, la plante entière : step_weed).
+	var harvesting_by_click: bool = left_mode == Brush.TAKE and working_held and not gesture.entier and (gesture.cible in ["plante", "liane"] if not fixed else is_instance_valid(world) and world.has_method("aims_harvest") and world.aims_harvest())
+	var done := false
+	if is_instance_valid(world) and world.has_method("step_gather"):
+		done = world.step_gather(delta, gathering)
+	# 0.0.7.8 : clic gauche maintenu sur un arbre : l'abattre, puis le couper (anneau de chargement).
+	if is_instance_valid(world) and world.has_method("step_chop"):
+		# 0.0.8.63 : « Casser / Récupérer des objets » sur une plante à fibres ou une liane : on récolte, on ne coupe pas.
+		done = world.step_chop(delta, working_held and (not left_mode in [Brush.MATTER, STRIKE_MODE] and not harvesting_by_click if fixed else sort == "bois")) or done
+	# 0.0.7.27 (#217) : Survie : creuser en maintenant, durée selon la matière.
+	if is_instance_valid(world) and world.has_method("step_dig"):
+		done = world.step_dig(delta, working_held and (fixed or sort in ["sol", "roche"])) or done
+	# 0.0.8.9 : clic gauche maintenu sur l'herbe (modes « arracher », « récupérer des objets ») : l'arracher.
+	if is_instance_valid(world) and world.has_method("step_weed"):
+		done = world.step_weed(delta, working_held and not harvesting_by_click and (fixed or gesture.cible in ["plante", "herbe"])) or done
+	# 0.0.8.4 (#213) : R maintenu (pas R + I) sur une plante à fibres ou une liane : la récolter. 0.0.8.63 (demande de
+	# l'utilisateur) : aussi le clic gauche maintenu, en mode « Casser / Récupérer des objets ».
+	if is_instance_valid(world) and world.has_method("step_harvest"):
+		done = world.step_harvest(delta, active and ((Input.is_action_pressed("pick_up") and not gathering) or harvesting_by_click), harvesting_by_click) or done
+	# Un travail fini (plante arrachée, branche coupée) : la cible n'est plus la même, sans que le regard ait bougé.
+	if done:
+		_gesture_key = []
+	return gathering
 
 # --- 0.0.8.54 (lot C1, #224, #225, #230, demandes de l'utilisateur) : le corps bouge ---
 # Bras et jambes du personnage (vu de dos ou de face, et son ombre) : repos, marche, objet tenu et gestes (les mêmes que

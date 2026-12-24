@@ -1,8 +1,22 @@
-# OrbMeka™ — prototype 0.1.2.5
+# OrbMeka™ — prototype 0.1.2.6
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
 
 D'abord la série en cours, version par version ; puis le guide (« Lancer et choisir un monde »). Séries d'avant : [0.1.1](anciennes-versions/0.1.1.md) · [0.0.9](anciennes-versions/0.0.9.md) · [0.0.8](anciennes-versions/0.0.8.md) · [0.0.7](anciennes-versions/0.0.7.md) · [0.0.6](anciennes-versions/0.0.6.md) · [0.0.5](anciennes-versions/0.0.5.md) · [0.0.4](anciennes-versions/0.0.4.md) · [0.0.3](anciennes-versions/0.0.3.md) · [0.0.2](anciennes-versions/0.0.2.md). En deux lignes par version : [HISTORIQUE.txt](HISTORIQUE.txt).
+
+## 0.1.2.6 — Le pinceau, et les Contrôles en images
+Demandes de l'utilisateur. Le terrain et les animaux des mondes ne changent pas. Détail point par point : HISTORIQUE.txt.
+- **Pinceau** (#370) : règles seules dans scripts/player/brush.gd (Auto, cases, formes, limites, place, sens, Restant, dossiers), gardées dans `user://parametres/pinceaux.json` ;
+  panneau : scripts/items/brush_menu.gd ; formes : scripts/terrain/gesture_shapes.gd, les mêmes pour le geste, sa durée, le contour et le dessin du panneau.
+- **À la souris** : la zone (`start_corners`) et le sens (`start_direction`, `Brush.set_direction`).
+- **Contrôles** (#275) : une image par action, liste `IMAGES` de scripts/menus/settings/control_images.gd ; une nouvelle action a besoin de sa ligne.
+- **Terrain** : au-delà de 16 sous-cellules, les zones se calculent sur plusieurs images (world_terrain.gd, `_spread_step`) ; terre nue au fond des trous (surface_job.gd, `_bare_earth`).
+  Contour : une petite image de 32 × 32 × 32 lue par les shaders (`aim_map`). RTX 4070 : 128 sous-cellules, 9 à 11 ms au lieu de 28 à 57 ; encore quelques images isolées jusqu'à 47 ms.
+- **Eau** : une colonne sèche au bord d'un trou n'est plus recalculée (water.gd, `_substep`) : 318 cases au lieu de 795 après 30 gros gestes, même écoulement.
+- **Nouveaux tests** : pinceau_regles, pinceau_formes, pinceau_gestes, pinceau_menu, pinceau_passage, touches_images. L'ancien action_menu est enlevé avec son menu.
+- **Tests réussis** : 65 en local (tout ce qui a changé), captures regardées ; tous les tests sur GitHub.
+- **Limites** : petits angles, pentes, et poser avec les formes : #439, en 0.1.6. Pas mesuré sur la Radeon 610M ni sur le Web ; décalage sous un lac pas essayé.
+- **À tester** : Alt + B dans une vraie partie ; la zone et le sens à la souris ; Alt + molette et B + molette.
 
 ## 0.1.2.5 — Un temps pour chaque outil, et l'usure
 Demandes de l'utilisateur. Le terrain et les animaux des mondes ne changent pas. Détail point par point : HISTORIQUE.txt.
@@ -110,8 +124,8 @@ Génération actuelle : 35 (détail : scripts/terrain/world_generation.gd).
 ## Commandes en partie
 Toutes se changent dans Paramètres → Contrôles ; l'aide complète est dans le jeu : **Carnet de route (C)**.
 - **Bouger** : Z Q S D ; Espace : sauter ; Ctrl : courir (Maj sur le Web) ; Y : se baisser ; Espace deux fois : voler (Créatif).
-- **Agir** : clic gauche : creuser, casser, couper, frapper ; clic droit : poser, manger, utiliser ; Alt + B : menu des actions ;
-  B + molette : taille du geste ; R : ramasser (maintenu : récolter) ; R + I : prendre une poignée de terre, de sable… ; J : jeter.
+- **Agir** : clic gauche : creuser, casser, couper, frapper ; clic droit : poser, manger, utiliser ; Alt + B : le pinceau (quoi faire, forme, taille) ;
+  Alt + molette : Auto et les pinceaux favoris ; B + molette : taille du geste ; R : ramasser (maintenu : récolter) ; R + I : prendre une poignée de terre, de sable… ; J : jeter.
 - **Ouvrir** : I : inventaire ; F : fabrication ; O + D : détecteur ; O + A : fiche de l'animal visé ; C : carnet ; Alt + C : panneau de commandes ;
   O + M : carte ; M + R : point de repère ; O + V : sac posé au sol.
 - **Autres** : molette ou 1 à 0 : barre d'objets ; F1 : mondes ; F2 : changer de vue ; F3 : informations du monde ;

@@ -1,18 +1,35 @@
 extends RefCounted
 # 0.0.8.14 (#247, demande de l'utilisateur) : images des menus, faites dans Blender à partir des modèles du jeu
 # (sources_blender/menus/generer_images_menus.py ; modèles et couleurs sortis du jeu par tools/modeles_menus.gd) :
-# menu des actions (B + T), actions de la fabrication (O + F), main et poche de l'inventaire (O + I). Toutes dans le même
+# panneau du pinceau (Alt + B), actions de la fabrication (O + F), main et poche de l'inventaire (O + I). Toutes dans le même
 # style (angle, lumière, contour) ; 192 × 192, avec mipmaps (nettes en petit comme en grand). Celles où l'on voit la main
 # existent dans les trois couleurs de peau du jeu : on prend celle du personnage joué (player.gd la donne).
 const FOLDER := "res://assets/ui/menus/"
 const WITH_HAND := ["main", "creuser", "casser_objets", "recuperer_materiaux", "arracher", "tailler", "frapper"]
 const SKINS := ["light", "brown", "dark"]
-# Menu des actions : [ligne du clic gauche, ligne du clic droit], dans l'ordre de action_menu.gd.
-const ACTIONS := [["creuser", "casser_objets", "recuperer_materiaux", "arracher", "frapper"], ["poser", "aplanir", "lisser", "manger"]]
 
 # Peau du personnage joué : les images avec la main la prennent.
 static var skin := "light"
 static var _cache := {}
+# 0.1.2.6 (#370) : images lues d'avance sur d'autres fils (read_ahead) : le panneau du pinceau en a une cinquantaine.
+static var _task := -1
+static var _read := []
+
+static func read_ahead(names: Array) -> void:
+	var paths := names.map(func(name: String) -> String: return path_of(name)).filter(func(path: String) -> bool: return not _cache.has(path))
+	if paths.is_empty() or reading():
+		return
+	# Un tableau à lui : une copie (duplicate) partagerait sa mémoire jusqu'à la première écriture, faite ici par plusieurs fils à la fois.
+	_read = []
+	_read.resize(paths.size())
+	_task = WorkerThreadPool.add_group_task(func(index: int) -> void: _read[index] = load(paths[index]) if ResourceLoader.exists(paths[index]) else null, paths.size())
+
+# Encore en train de lire ? Ensuite, texture() les a toutes sans attendre.
+static func reading() -> bool:
+	if _task >= 0 and WorkerThreadPool.is_group_task_completed(_task):
+		WorkerThreadPool.wait_for_group_task_completion(_task)
+		_task = -1
+	return _task >= 0
 
 static func path_of(name: String, skin_id: String = "") -> String:
 	if not name in WITH_HAND:
@@ -25,9 +42,3 @@ static func texture(name: String, skin_id: String = "") -> Texture2D:
 	if not _cache.has(path):
 		_cache[path] = load(path) if ResourceLoader.exists(path) else null
 	return _cache[path]
-
-# Image d'une case du menu des actions (ligne 0 : clic gauche, 1 : clic droit).
-static func action(row: int, index: int) -> Texture2D:
-	if row < 0 or row >= ACTIONS.size() or index < 0 or index >= ACTIONS[row].size():
-		return null
-	return texture(ACTIONS[row][index])

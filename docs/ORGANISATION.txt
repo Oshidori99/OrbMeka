@@ -205,11 +205,18 @@ scripts/items/ground_items.gd (0.0.7.3) : objets posés au sol (morceaux de pier
 dessinés ensemble par type (MultiMesh) ; sauvegardés dans objets.json (« objets_au_sol »).
 scripts/items/item_icons.gd (0.0.7.4) : icônes de l'inventaire faites dans le jeu (petits tas texturés, cailloux, éclats ; pioche en
 SVG écrit dans le script), une seule fois puis gardées.
-scripts/menus/menu_images.gd (0.0.8.14, #247) : images des menus, assets/ui/menus/*.png (192 × 192, mipmaps) : menu des actions
+scripts/menus/menu_images.gd (0.0.8.14, #247) : images des menus, assets/ui/menus/*.png (192 × 192, mipmaps) : pinceau
 (Alt + B), actions de la fabrication (F), main et poche de l'inventaire ; celles avec la main en 3 couleurs de peau
 (_light, _brown, _dark : celle du personnage). Faites dans Blender par sources_blender/menus/generer_images_menus.py, avec
 les modèles et couleurs du jeu sortis par tools/modeles_menus.gd (sources_blender/menus/modeles/). Pour les refaire :
 lancer tools/modeles_menus.gd (si un modèle a changé), puis le script dans Blender (ORBMEKA_IMAGES=nom : une seule).
+Pinceau (0.1.2.6, #370) : ce que fait le clic gauche. scripts/player/brush.gd : règles seules (mode Auto et cases : resolve ; formes, tailles, limite,
+favoris), gardées dans user://parametres/pinceaux.json. player.gd : gestures (le pinceau) et gesture (le geste du moment, figé pendant un clic) ;
+left_mode en est le mode (0 à 4, comme avant). world_items.gd aim_target : ce qu'on vise. scripts/terrain/gesture_shapes.gd : les sous-cellules de
+chaque forme (cube, pavé, escaliers ; décalées et tournées), lues par world_terrain.gd _shape_cells (geste, durée, contour) et par le dessin du
+panneau. À la souris : world_items.gd start_corners (la zone) et start_direction (le sens), suivis par player.gd.
+scripts/items/brush_menu.gd : le panneau. Images pinceau_*.png : sources_blender/menus/generer_images_pinceau.py. Touches en petit à gauche des
+Contrôles (#275) : scripts/menus/settings/control_images.gd, images touche_*.png : generer_images_touches.py.
 scripts/player/first_person_hand.gd (0.0.7.6) : main droite vue à la première personne (assets/hands/main_droite.glb, faite par
 sources_blender/main/generer_main.py dans Blender), qui tient l'objet choisi dans la barre.
 Bois des arbres coupés (0.0.8.22) : world_trees.gd wood_ends (épaisseurs d'une pièce, sur ses propres triangles, tous les 10 %),
