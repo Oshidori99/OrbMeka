@@ -80,7 +80,7 @@ func _run() -> void:
 	app.pause_game()
 	app.pause_settings_button.pressed.emit()
 	app.settings_tabs.attributes.pressed.emit()
-	check(app.attributes_scroll.visible and app.attributes_gate_button.visible, "default world: bars shown, with the way to developer mode")
+	check(app.settings_sections.attributes.visible and app.attributes_gate_button.visible, "default world: bars shown, with the way to developer mode")
 	check(not app.setting_sliders.jump_height.editable and app.setting_sliders.walk_forward.editable, "jumping greyed, walking adjustable")
 	app.setting_sliders.crouch_forward.value = 3.0
 	check(is_equal_approx(app.setting_sliders.crouch_forward.value, 1.6) and is_equal_approx(player.crouch_forward, 1.6), "the slider stops at the red, applied at once")

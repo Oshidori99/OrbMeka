@@ -1,5 +1,5 @@
 extends "res://scripts/menus/app_keyboard.gd"
-# Menus du jeu, partie 6 sur 6 : construction des pages, accueil, mondes, partie, pause, touches du clavier.
+# Menus du jeu : construction des pages, accueil, mondes, partie, pause, touches du clavier.
 # Constantes et variables : app_base.gd.
 
 func _ready() -> void:
@@ -161,109 +161,7 @@ func _build_interface() -> void:
 	history_scroll.add_child(history_box)
 	history_text = _history_label()
 	history_back_button = _button("Retour", history_page, func(): show_page("home"))
-	var settings_page := _page(stack, "Paramètres")
-	_sep(settings_page, 10)
-	pages.settings = _page_root(settings_page)
-	# 0.0.4.14 : une ligne discrète en haut : Tout réduire, Tout développer, et ce qu'on voit à l'ouverture.
-	var fold_row := HBoxContainer.new()
-	_sep(fold_row, 8)
-	settings_page.add_child(fold_row)
-	settings_fold_row = fold_row
-	fold_collapse_button = _button("Tout réduire", fold_row, func(): fold_all(true))
-	fold_expand_button = _button("Tout développer", fold_row, func(): fold_all(false))
-	fold_open_button = _button("", fold_row, cycle_fold_open_mode)
-	fold_open_button.tooltip_text = "À l'ouverture de Paramètres : comme la dernière fois, tout développé ou tout réduit (cliquer pour changer)"
-	for button in [fold_collapse_button, fold_expand_button, fold_open_button]:
-		button.theme_type_variation = "OrbFold"
-		_min_size(button, Vector2(0, 28))
-	_refresh_fold_open_button()
-	# Menu latéral à gauche (onglets rectangulaires), contenu de la section à droite.
-	var settings_body := HBoxContainer.new()
-	_sep(settings_body, 16)
-	settings_page.add_child(settings_body)
-	settings_nav = VBoxContainer.new()
-	_sep(settings_nav, 6)
-	settings_body.add_child(settings_nav)
-	var nav_group := ButtonGroup.new()
-	for section in SETTINGS_SECTIONS:
-		var tab := _button(SETTINGS_SECTIONS[section], settings_nav, func(): show_settings_section(section))
-		tab.theme_type_variation = "OrbTab"
-		tab.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		tab.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		tab.toggle_mode = true
-		tab.button_group = nav_group
-		settings_tabs[section] = tab
-	_build_world_section(settings_body)
-	for section in GENERAL_CATEGORIES:
-		# 0.0.7.35 : Souris : en haut de Contrôles (_build_controls_section).
-		if section == "controls":
-			continue
-		var box := VBoxContainer.new()
-		box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		_sep(box, 10)
-		settings_body.add_child(box)
-		settings_sections[section] = box
-		# Pas de titre de section : l'onglet de gauche le donne déjà.
-		for category in GENERAL_CATEGORIES[section]:
-			_add_setting_category(box, category, GENERAL_CATEGORIES[section][category])
-			if category == "Texte":
-				# 0.0.3.11 : juste sous les réglages de taille (Panneaux, Zones, Texte). La taille des
-				# menus ne change pas pendant qu'on règle (la barre resterait sous la souris) :
-				# elle s'applique en quittant Paramètres ou avec ce bouton.
-				layout_apply_button = _button("Appliquer la taille des menus", box, apply_layout)
-				layout_apply_button.disabled = true
-		_explanation(box, ["", "Commun à tous les mondes.", "Commun à tous les mondes. Champ vide : défaut."])
-		box.get_child(-1).theme_type_variation = "OrbNote"
-	_build_controls_section(settings_body)
-	_build_character_section(settings_body)
-	var attributes_box := VBoxContainer.new()
-	attributes_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_sep(attributes_box, 10)
-	settings_body.add_child(attributes_box)
-	settings_sections.attributes = attributes_box
-	# En pause dans un monde par défaut (0.0.3.9) : les attributs sont remplacés par une
-	# proposition de passer le monde en mode développeur, avec avertissement (mention « utilisé » irréversible, 0.0.4.10).
-	attributes_gate = VBoxContainer.new()
-	_sep(attributes_gate, 10)
-	attributes_box.add_child(attributes_gate)
-	attributes_gate_text = _text_label()
-	attributes_gate_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	attributes_gate.add_child(attributes_gate_text)
-	attributes_gate_button = _button("Passer ce monde en mode développeur…", attributes_gate, request_game_developer_mode)
-	attributes_gate_confirm = _button("Confirmer : mode développeur", attributes_gate, confirm_game_developer_mode)
-	attributes_gate_cancel = _button("Annuler", attributes_gate, func(): _show_attributes_gate(false))
-	# 0.0.4.10 : monde en mode développeur, en partie : bouton pour repasser en mode par défaut.
-	attributes_default_button = _button("Repasser ce monde en mode par défaut", attributes_box, return_game_default_mode)
-	attributes_default_button.visible = false
-	var settings_scroll := ScrollContainer.new()
-	attributes_scroll = settings_scroll
-	settings_scroll.custom_minimum_size = Vector2(0, 320)
-	menu_reserved_heights[settings_scroll] = 300.0
-	settings_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	settings_scroll.focus_mode = Control.FOCUS_ALL
-	settings_scroll.follow_focus = true
-	attributes_box.add_child(settings_scroll)
-	var attributes := VBoxContainer.new()
-	attributes.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_sep(attributes, 10)
-	settings_scroll.add_child(attributes)
-	var all_row := HBoxContainer.new()
-	attributes.add_child(all_row)
-	# Pas de titre « Attributs » (déjà sur l'onglet) : seul ↻ Tout réinitialiser, à droite.
-	all_row.alignment = BoxContainer.ALIGNMENT_END
-	settings_reset_all_button = _button("↻ Tout réinitialiser", all_row, reset_all_settings)
-	settings_reset_all_button.tooltip_text = "Rétablir les défauts de tous les attributs"
-	for category in ATTRIBUTE_CATEGORIES:
-		_add_setting_category(attributes, category, ATTRIBUTE_CATEGORIES[category])
-	# 0.0.8.101 : chaque monde a ses attributs.
-	_explanation(attributes, ["", "Propres au monde ouvert.", "En partie : propres à ce monde (rouge : mode développeur seulement). Hors partie : repris par les anciens mondes en mode développeur. Champ vide : défaut."])
-	attributes.get_child(-1).theme_type_variation = "OrbNote"
-	_build_help_section(settings_body)
-	# Message commun aux trois sections : enregistrement automatique à chaque changement (0.0.3.8).
-	settings_message = _text_label()
-	settings_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	settings_page.add_child(settings_message)
-	settings_back_button = _button("Retour", settings_page, leave_settings)
+	_build_settings_page(stack)
 	var list_page := _page(stack, "Mes mondes")
 	pages.worlds = _page_root(list_page)
 	_sep(list_page, 10)
@@ -601,111 +499,6 @@ F2 : Changer de vue"
 	# 0.0.9.20 (#327, D1) : une seule fois (elle était faite deux fois de suite, environ 0,15 s chacune).
 	apply_appearance()
 
-# 0.1.1.2 (#285) : dernier onglet de Paramètres, « Aide et info » : une case en image par sujet (HELP_TOPICS).
-func _build_help_section(parent: Node) -> void:
-	var box := VBoxContainer.new()
-	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	parent.add_child(box)
-	settings_sections.help = box
-	help_cards = HFlowContainer.new()
-	help_cards.add_theme_constant_override("h_separation", 12)
-	help_cards.add_theme_constant_override("v_separation", 12)
-	box.add_child(help_cards)
-	for topic in HELP_TOPICS:
-		var card := _button(HELP_TOPICS[topic].name, help_cards, open_help_topic.bind(topic))
-		card.icon = MenuImages.texture(HELP_TOPICS[topic].image)
-		card.expand_icon = true
-		card.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		card.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
-		card.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-		_min_size(card, Vector2(150, 150))
-		help_buttons[topic] = card
-		if topic == "keyboard_play":
-			keyboard_test_button = card
-			continue
-		var page_box := VBoxContainer.new()
-		page_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		page_box.visible = false
-		box.add_child(page_box)
-		help_pages[topic] = page_box
-		_build_help_topic(topic, page_box)
-
-func _build_help_topic(topic: String, parent: Node) -> void:
-	match topic:
-		"game_info":
-			_build_game_info(parent)
-		"licences":
-			_build_licences(parent)
-		_:
-			_build_keyboard_topic(topic, parent)
-
-# 0.0.5.17 : ce que disait la page « Informations » de l'accueil ; parties repliables Génération du monde et Mises à jour.
-# 0.1.1.3 (#423) : une case d'Aide et info, sous le nom « Informations du jeu ».
-func _build_game_info(page_box: Node) -> void:
-	game_info_scroll = _help_scroll(page_box)
-	var parent := VBoxContainer.new()
-	parent.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_sep(parent, 10)
-	game_info_scroll.add_child(parent)
-	# 0.0.5.5 : en herbe, avec une plage de sable ; 0.0.5.14 : petites collines selon la graine.
-	var sizes := [WorldBasics.base_side(), WorldBasics.base_side(), WorldBasics.MAX_BUILD_HEIGHT, WorldBasics.sand_area()]
-	_explanation(parent, [
-		"Base %d × %d, hauteur maximale %d. Constructions sauvegardées." % [sizes[0], sizes[1], sizes[2]],
-		"Base plate en herbe : %d × %d blocs.
-Hauteur maximale : %d blocs ; plage de sable d'environ %d m².
-Graine aléatoire si vide. Constructions sauvegardées." % sizes,
-		"Base plate en herbe : largeur %d × longueur %d blocs (%s), sol à Y 0
-Construction : hauteur maximale %d blocs au-dessus du sol plat (sommet à Y %d), %s.
-Relief selon la graine : collines jusqu'à 3 m, bosses, crêtes et trous rares, déserts ; plat autour de l'apparition ; une plage de sable d'environ %d m², à une dizaine de mètres de l'apparition.
-%s
-
-Graine choisie à la création, ou aléatoire si le champ est vide.
-Nom, graine, mode, constructions et position sauvegardés (dossier du monde).
-Seules les différences avec le terrain de la graine sont enregistrées.
-F1 : revenir à la liste des mondes depuis la partie." % [sizes[0], sizes[1], WorldBasics.base_range_text(), sizes[2], sizes[2], WorldBasics.build_range_text(), sizes[3], WorldBasics.COORDINATES_NOTE],
-	])
-	generation_info = parent.get_child(-1)
-	_explanation(parent, "Génération du monde")
-	parent.get_child(-1).theme_type_variation = "OrbSection"
-	var home_generation_title: Node = parent.get_child(-1)
-	var home_generation_body := _fold_body(parent)
-	home_generation_text = _text_label()
-	home_generation_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	home_generation_text.text = "Un nouveau monde utilise la génération standard ci-dessous (ou ses réglages de « Monde personnalisé… »), enregistrée avec lui.\n" + Generation.describe(Generation.defaults())
-	home_generation_body.add_child(home_generation_text)
-	_make_foldable(home_generation_title, home_generation_body, "information:generation")
-	# 0.0.6 : dernières mises à jour du jeu, de la génération et des menus (version_news.gd).
-	_explanation(parent, "Mises à jour")
-	parent.get_child(-1).theme_type_variation = "OrbSection"
-	var news_title: Node = parent.get_child(-1)
-	var news_body := _fold_body(parent)
-	var news_text := _text_label()
-	news_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	news_text.text = VersionNews.text(str(ProjectSettings.get_setting("application/config/version")))
-	news_body.add_child(news_text)
-	_make_foldable(news_title, news_body, "information:news")
-
-# Un long texte d'Aide et info défile dans son cadre : « Retour » reste toujours visible dessous.
-func _help_scroll(parent: Node) -> ScrollContainer:
-	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(0, 320)
-	menu_reserved_heights[scroll] = 300.0
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.focus_mode = Control.FOCUS_ALL
-	parent.add_child(scroll)
-	return scroll
-
-# 0.0.4.17 : mentions obligatoires (Godot, licence MIT, composants, polices) et origine des sons, sur Windows comme dans un
-# navigateur.
-func _build_licences(parent: Node) -> void:
-	licences_scroll = _help_scroll(parent)
-	licences_text = _text_label()
-	licences_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	licences_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_font_size(licences_text, 15)
-	licences_text.text = Licences.summary()
-	licences_scroll.add_child(licences_text)
-
 func _update_backdrop() -> void:
 	# En pause : monde visible derrière, assombri et flouté. À l'accueil : fond 3D à peine voilé.
 	var paused_world := is_instance_valid(active_world)
@@ -738,7 +531,7 @@ func show_page(next_page: String) -> void:
 	var previous_page := page
 	if next_page != page:
 		note_action()
-	# 0.0.4.14 : en entrant dans Paramètres, titres réduits ou développés selon le choix d'ouverture.
+	# En entrant dans Paramètres : titres d'Informations du jeu réduits ou développés comme la dernière fois.
 	if next_page == "settings" and page != "settings":
 		characters_reading = true
 		apply_fold_open()
@@ -778,7 +571,7 @@ func show_page(next_page: String) -> void:
 		# 0.1.1.3 : « Tester le clavier et monde de test » quitterait la partie : seulement depuis l'accueil.
 		keyboard_test_button.visible = not in_world
 		_show_help_alone(false)
-		show_settings_section("world" if in_world else "general")
+		show_settings_section("world" if in_world else "general", false)
 		settings_tabs[settings_section].grab_focus()
 	elif page == "create":
 		if previous_page != "custom_world":
@@ -852,10 +645,10 @@ func refresh_world_list(preferred_id: String = "") -> void:
 			continue
 		_add_list_entry(item.name, item.id)
 	if hidden > 0:
-		notes.append("%d ancien(s) monde(s) caché(s) (Paramètres → Mondes)." % hidden)
+		notes.append("%d ancien(s) monde(s) caché(s) (Paramètres généraux → Mondes)." % hidden)
 	var secured: int = shelf.catalogs.secure.worlds.size() + shelf.catalogs.versions.worlds.size()
 	if not on and secured > 0:
-		notes.append("%d monde(s) en sécurité, visibles avec Paramètres → Mondes → Dossiers sécurisés." % secured)
+		notes.append("%d monde(s) en sécurité, visibles avec Paramètres généraux → Mondes → Dossiers sécurisés." % secured)
 	list_tabs_row.visible = on
 	list_help.visible = on
 	new_folder_button.visible = on and world_subfolder.is_empty()

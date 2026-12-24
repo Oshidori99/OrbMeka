@@ -74,7 +74,7 @@ Suivi du travail : GitHub Project https://github.com/users/Oshidori99/projects/1
 ## Structure
 - scenes/ : main.tscn (menus), world.tscn (partie). tests/ : tests sans fenêtre. scripts/ : code, **un sous-dossier par
   thème** (0.0.9.43) : menus, player, animals, items, terrain, nature, world, sounds, diagnostic ; un nouveau script va dans le
-  sien. Sons : assets/sounds/effets/<thème>/, et leur nom dans FOLDERS de scripts/sounds/game_sounds.gd.
+  sien. Paramètres : un fichier par dossier dans scripts/menus/settings/. Sons : assets/sounds/effets/<thème>/, et leur nom dans FOLDERS de scripts/sounds/game_sounds.gd.
 - **La partie est en huit fichiers** (0.0.9.42, #392) : scripts/world/ : world_base → world_terrain → world_rocks → world_trees →
   world_items → world_animals → world_survival → world.gd (chacun s'appuie sur le précédent ; thèmes : docs/ORGANISATION.txt).
   Lire seulement la partie utile. Une fonction appelée par une partie d'avant a un « relais » à la fin de world_base.gd
@@ -126,7 +126,7 @@ fabrication à la main, outils, vie, nuit), chantier d'optimisation (0.0.8.90 à
 Le contenu de chaque série est dans sa milestone GitHub. **Noms des milestones avec deux chiffres** (0.1.01, 0.1.02… 0.1.10 ; 24.12) : GitHub
 trie comme du texte, sinon 0.1.10 passe avant 0.1.2. Les versions du jeu gardent leur numéro normal (0.1.2.1). En général, une série par thème dans une 0.x ; plusieurs si une
 série devient trop grosse ou mélange les sujets, avec des noms clairs (ex. Gameplay 3, Gameplay 4).
-**Une série = 11 à 12 issues au plus** (il s'en ajoute toujours en route) : au-delà, la couper en plusieurs séries.
+**Une série (0.1.2, 0.1.3…) = 20 issues au plus** (choix de l'utilisateur, 24.12 ; avant : 11 à 12) : au-delà, la couper en plusieurs séries.
 Découpage de toutes les séries revu avec l'utilisateur le 12.12 (avant 0.0.9), le 23.12 (trois séries de gameplay)
 et le 24.12 (0.1.2 coupée en deux : les séries suivantes avancent d'un numéro, jusqu'à 0.1.10).
 

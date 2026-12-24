@@ -1,6 +1,23 @@
 ORBMEKA — HISTORIQUE DES VERSIONS
 Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
+=== Thème « Enfin un jeu (presque) — Paramètres 4 : Menus et réglages » (0.1.2) ===
+
+0.1.2.1 — Paramètres refaits, avec des sous-menus
+- Sous-menus : dans Paramètres, un clic sur Vidéo, Contrôles, Attributs, Paramètres généraux ou Monde remplace la colonne de gauche par les sous-menus de ce dossier. Le premier s'ouvre tout seul (avant : tout était dans une seule longue page).
+- « ← Retour » : en haut de cette colonne, il ramène aux dossiers. Le nom du dossier est écrit juste en dessous. Les deux restent toujours visibles, même tout en bas d'une longue page.
+- Échap : dans un sous-menu, il fait comme « ← Retour » ; encore une fois, il ferme les Paramètres.
+- « Fermer les Paramètres » : le bouton du bas dit maintenant ce qu'il fait (avant : « Retour »). Il reste toujours visible, et le titre aussi ; seuls les réglages défilent.
+- Images : 35 nouvelles petites images, une pour chaque dossier et chaque sous-menu.
+- Vidéo : la catégorie « Jeu » (14 réglages) est coupée en Qualité, Distances, Herbe et ombres, Images par seconde. « Afficher les coordonnées » est maintenant dans Carte. Panneaux, Zones, Texte et Apparence sont ensemble dans Menus.
+- Contrôles : « Toutes les touches » garde la liste entière, la recherche et « Conflits ». Mouvements, Blocs, Inventaire, Vitesses et Raccourcis ne montrent que leurs touches. Modes contient les choix pour se baisser, courir et voler.
+- Monde (pendant une partie) : Partie (mode de jeu, objets à la mort, rattraper le temps, difficulté), et Jour et nuit (jour et nuit, durée d'une journée, pleine lune).
+- « Tout réduire » et « Tout développer » : enlevés, les sous-menus les remplacent. Les titres des longs textes (Informations du jeu, Informations du monde) se replient toujours.
+- Recherche d'une touche : les parties sans résultat disparaissent entièrement (avant : leur bouton ↻ restait seul).
+- Bouton ↻ de la qualité d'affichage : il remet vraiment la qualité par défaut, avec tous ses réglages (avant : celui de la ligne ne faisait rien).
+- Valeur refusée (par exemple « abc » dans une distance) : elle s'efface quand on change de page (avant : plus aucun réglage ne s'enregistrait tant qu'elle restait).
+- Tes réglages et tes touches ne changent pas.
+
 === Thème « Enfin un jeu (presque) — Paramètres 3 : Aide et clavier » (0.1.1) ===
 
 0.1.1.3 — Clavier vérifié et monde de test

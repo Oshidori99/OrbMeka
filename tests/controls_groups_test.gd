@@ -98,7 +98,7 @@ func _run() -> void:
 		return label.get_index() if label.get_parent() == list else label.get_parent().get_index()
 	for index in range(titles.size() - 1):
 		ordered = ordered and head.call(titles[index]) < head.call(titles[index + 1])
-	check(ordered and app.control_group_labels.Menus.text == "▾ Menus", "seven titled parts in order (Inventaire 0.0.7.2) (▾ : repliables, 0.0.4.14 ; Raccourcis 0.0.5.10)")
+	check(ordered and app.control_group_labels.Menus.text == "Menus", "seven titled parts in order (Inventaire 0.0.7.2 ; Raccourcis 0.0.5.10 ; plus de ▾ depuis 0.1.2.1)")
 	var placed := true
 	for index in range(Controls.GROUPS.size()):
 		var group: String = titles[index]

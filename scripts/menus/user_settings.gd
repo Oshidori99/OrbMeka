@@ -289,7 +289,7 @@ const BASE_TEXT_PX := 18.0
 const FILES := {"general": "parametres-generaux.json", "video": "video.json", "character": "personnage.json", "attributes": "attributs.json"}
 const GENERAL_KEYS := ["ambience_volume", "auto_secure_old", "character_volume", "death_items", "effects_volume", "hide_old_worlds", "menu_volume", "mouse_sensitivity", "music_volume", "pause_continues", "scroll_speed", "text_detail", "world_shelves"]
 const CONTROLS_FILE := "controles.json"
-# 0.0.4.14 : titres réduits de Paramètres et choix à l'ouverture (last, expanded, collapsed).
+# 0.0.4.14 : titres réduits. Choix à l'ouverture (last, expanded, collapsed) : sans effet depuis la 0.1.2.1, gardé pour les versions d'avant.
 const MENUS_FILE := "menus.json"
 const MENU_OPEN_MODES := ["last", "expanded", "collapsed"]
 # 0.0.4.22 : fichiers du joueur rangés dans user://parametres/ (avant : directement dans user://).
@@ -386,12 +386,6 @@ func set_quality_hint_done() -> bool:
 
 func set_menu_folded(keys: Array) -> bool:
 	menu_folded = keys.duplicate()
-	return _write_menus()
-
-func set_menu_open_mode(mode: String) -> bool:
-	if not mode in MENU_OPEN_MODES:
-		return false
-	menu_open_mode = mode
 	return _write_menus()
 
 # Contrôles (0.0.3.12) : leur propre fichier, controles.json, écrit seulement par set_control.

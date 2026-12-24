@@ -740,7 +740,7 @@ func apply_settings(values: Dictionary) -> void:
 	break_reach = float(values.get("break_reach", REACH))
 	place_reach = float(values.get("place_reach", REACH))
 	sensitivity = SENSITIVITY * float(values.get("mouse_sensitivity", 100.0)) / 100.0
-	# Champ de vision réglé (Vidéo → Jeu), valable dans tous les mondes.
+	# Champ de vision réglé (Vidéo → Distances), valable dans tous les mondes.
 	set_fov(float(values.get("fov", DEFAULT_FOV)))
 	view_camera.fov = camera.fov
 	actions.cancel()

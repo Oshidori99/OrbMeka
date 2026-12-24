@@ -60,7 +60,7 @@ func _run() -> void:
 		var bar: VScrollBar = app.menu_scroll.get_v_scroll_bar()
 		check(bar.max_value <= bar.page + 1.0 and app.get_viewport_rect().encloses(app.settings_back_button.get_global_rect()), "« Retour » always visible in " + topic)
 	app.open_help_topic("game_info")
-	check(app.game_info_scroll.is_ancestor_of(app.generation_info) and app.game_info_scroll.get_v_scroll_bar().max_value > app.game_info_scroll.size.y, "the text scrolls inside its frame")
+	check(app.settings_scroll.is_ancestor_of(app.generation_info) and app.settings_scroll.get_v_scroll_bar().max_value > app.settings_scroll.size.y, "the text scrolls inside its frame")
 	check(not is_instance_valid(app.active_world) and not paused and Input.mouse_mode == Input.MOUSE_MODE_VISIBLE, "home screens do not start gameplay or capture pointer")
 	await process_frame
 	await process_frame

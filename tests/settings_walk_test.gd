@@ -67,7 +67,7 @@ func _run() -> void:
 	var tabs: Array = app.settings_tabs.values().filter(func(tab): return tab.visible)
 	check(tabs.map(func(tab): return tab.text) == ["Paramètres généraux", "Vidéo", "Contrôles", "Personnage", "Attributs", "Aide et info"], "side menu lists Paramètres généraux, Vidéo, Contrôles, Personnage, Attributs, then Aide et info")
 	check(tabs.all(func(tab): return tab.theme_type_variation == "OrbTab" and tab.toggle_mode and tab.button_group == tabs[0].button_group), "side buttons are rectangular toggle tabs in one group")
-	check(tabs[0].get_parent().get_index() == 0 and tabs[0].get_parent().get_parent() is HBoxContainer, "side menu sits on the left")
+	check(app.settings_nav.is_ancestor_of(tabs[0]) and app.settings_nav.get_index() == 0 and app.settings_nav.get_parent() is HBoxContainer, "side menu sits on the left")
 	check(app.settings_section == "general" and app.settings_sections.general.visible and not app.settings_sections.attributes.visible and tabs[0].button_pressed, "general settings open first")
 	check(app.settings_sections.controls.is_ancestor_of(app.setting_fields.mouse_sensitivity) and app.settings_sections.video.is_ancestor_of(app.setting_fields.panel_size) and app.settings_sections.video.is_ancestor_of(app.setting_fields.nav_percent), "mouse in Contrôles (0.0.7.35), panel sizes in Vidéo")
 	tabs[4].pressed.emit()
@@ -76,7 +76,9 @@ func _run() -> void:
 	app.setting_fields.walk_forward.text_changed.emit("9")
 	tabs[0].pressed.emit()
 	tabs[4].pressed.emit()
-	check(app.setting_fields.walk_forward.text == "9", "switching sections keeps the typed value")
+	check(app.setting_fields.walk_forward.text == Settings.number_text(9.0) and settings.values.walk_forward == 9.0, "switching sections keeps the typed value")
+	escape()
+	check(app.page == "settings" and app.settings_main.visible, "Escape in a sub-menu: back to the normal column (0.1.2.1)")
 	escape()
 	check(app.page == "home" and settings.values.walk_forward == 9, "typed value saved without Apply, kept on Escape")
 	app.settings_button.pressed.emit()
@@ -111,14 +113,10 @@ func _run() -> void:
 	var orange: Color = app.category_resets.Saut.get_theme_stylebox("normal").bg_color
 	check(orange.r > 0.8 and orange.g > 0.5 and orange.b < 0.4, "category reset colour is orange-yellow")
 	check(app.settings_reset_all_button.theme_type_variation == "" and app.setting_resets.values().all(func(button): return button.theme_type_variation == ""), "reset all and field resets keep the normal style")
-	var gaps_ok := true
-	for category in app.category_resets:
-		var header: Node = app.category_resets[category].get_parent()
-		# Catégorie dans son encadré (profondeur) : l'espace précède l'encadré.
-		var inset: Node = header.get_parent().get_parent()
-		var gap: Control = inset.get_parent().get_child(inset.get_index() - 1)
-		gaps_ok = gaps_ok and gap.custom_minimum_size.y >= 20
-	check(gaps_ok, "extra space before each category")
+	# 0.1.2.1 : une catégorie par sous-menu ; un espace seulement entre deux catégories d'une même page (Vidéo → Menus).
+	var menus: Array = app.settings_pages.video.Menus.box.get_children()
+	var insets: Array = menus.filter(func(node): return node is PanelContainer)
+	check(insets.size() == 4 and menus[0] == insets[0] and insets.slice(1).all(func(inset): return inset.get_parent().get_child(inset.get_index() - 1).custom_minimum_size.y >= 20), "extra space between two categories of a page")
 	app.settings_reset_all_button.pressed.emit()
 	var all_default := true
 	for key in Settings.ATTRIBUTE_KEYS:

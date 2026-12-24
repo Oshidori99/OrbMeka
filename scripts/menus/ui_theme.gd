@@ -216,7 +216,7 @@ static func build(text_scale: float = 1.0, mode: String = "default", depth: bool
 	theme.set_type_variation("OrbSubsection", "RichTextLabel")
 	theme.set_font_size("normal_font_size", "OrbSubsection", scaled(18, text_scale))
 	theme.set_color("default_color", "OrbSubsection", c.section)
-	# 0.0.4.14 : petits boutons Tout réduire / Tout développer / ouverture, en haut de Paramètres.
+	# Petits boutons (0.0.4.14) : retirer une touche, Conflits, supprimer une version.
 	theme.set_type_variation("OrbFold", "Button")
 	theme.set_font_size("font_size", "OrbFold", scaled(14, text_scale))
 	theme.set_type_variation("OrbNote", "RichTextLabel")

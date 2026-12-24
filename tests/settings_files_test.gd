@@ -149,7 +149,7 @@ func _run() -> void:
 	check(app.active_world.player.camera.fov == 60 and is_equal_approx(app.active_world.player.hand_view.view_scale, tan(deg_to_rad(30.0)) / tan(deg_to_rad(37.5))), "default FOV 60° (0.0.8.7), the hands placed for it")
 	app.return_to_worlds()
 	# 0.0.6.12 : images par seconde limitées (60 par défaut) dans les menus et le jeu : le PC ne siffle plus.
-	check(Engine.max_fps == 60 and app.setting_fields.has("max_fps"), "frame rate limited to 60 by default (Vidéo → Jeu)")
+	check(Engine.max_fps == 60 and app.setting_fields.has("max_fps"), "frame rate limited to 60 by default (Vidéo → Images par seconde)")
 	apply(app, {"max_fps": "120"})
 	var raised := Engine.max_fps
 	apply(app, {"max_fps": "60"})

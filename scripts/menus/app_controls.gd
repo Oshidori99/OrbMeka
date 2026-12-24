@@ -1,25 +1,35 @@
-extends "res://scripts/menus/app_base.gd"
-# Menus du jeu, partie 2 sur 6 : Paramètres → Contrôles (touches, options, en même temps, après, recherche,
-# Conflits) et touches à combinaisons envoyées au jeu.
+extends "res://scripts/menus/settings/settings_column.gd"
+# Paramètres → Contrôles (touches, options, en même temps, après, recherche, Conflits) et touches à combinaisons envoyées au jeu.
+# Sous-menus (0.1.2.1, #424) : Souris, Toutes les touches (avec la recherche), un par partie, puis Modes. Une seule liste de
+# touches, partagée : chaque sous-menu n'en montre que ses parties (_show_control_groups).
+
+const MOUSE_CATEGORY := {"keys": ["mouse_sensitivity", "scroll_speed"], "help": ["", "Rotation de la vue et molette.", "Sensibilité : vitesse de rotation de la vue en jeu. Vitesse de défilement : distance parcourue à chaque cran de la molette dans les menus, les listes et l'inventaire (100 % : vitesse d'origine)."]}
+# Nom → [image, parties de Controls.GROUPS montrées]. Aucune partie : toutes, avec la recherche.
+const CONTROLS_PAGES := {
+	"Toutes les touches": ["reglage_touches", []],
+	"Mouvements": ["reglage_mouvements", ["Mouvements"]],
+	"Blocs": ["reglage_blocs", ["Blocs"]],
+	"Inventaire": ["reglage_inventaire", ["Inventaire"]],
+	"Vitesses": ["reglage_vitesses", ["Vitesses", "Vitesses — réinitialiser"]],
+	"Raccourcis": ["reglage_raccourcis", ["Raccourcis", "Menus"]],
+}
+var control_groups_shown: Array = []
+var controls_bars: VBoxContainer
 
 # Onglet Contrôles (0.0.3.12), entre Vidéo et Attributs : une touche par action,
 # Échap pendant le choix = aucune touche, ↻ par action et pour tout.
 func _build_controls_section(parent: Node) -> void:
-	var box := VBoxContainer.new()
-	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_sep(box, 10)
-	parent.add_child(box)
-	settings_sections.controls = box
 	var top := HBoxContainer.new()
 	top.alignment = BoxContainer.ALIGNMENT_END
-	box.add_child(top)
+	parent.add_child(top)
 	_add_adapt_button(top)
 	controls_reset_all_button = _button("↻ Tout réinitialiser", top, reset_all_controls)
 	controls_reset_all_button.tooltip_text = "Rétablir toutes les touches par défaut"
 	# 0.0.7.35 (demande de l'utilisateur) : Souris tout en haut (sensibilité, vitesse de défilement).
-	for category in GENERAL_CATEGORIES.controls:
-		# Construite par app_settings.gd (script qui hérite de celui-ci).
-		call("_add_setting_category", box, category, GENERAL_CATEGORIES.controls[category])
+	_add_setting_category(_settings_page("controls", "Souris", "reglage_souris"), "Souris", MOUSE_CATEGORY)
+	var box: VBoxContainer = null
+	for page_name in CONTROLS_PAGES:
+		box = _settings_page("controls", page_name, CONTROLS_PAGES[page_name][0], box, _show_control_groups.bind(CONTROLS_PAGES[page_name][1]))
 	_build_controls_search(box)
 	var inset := PanelContainer.new()
 	inset.theme_type_variation = "OrbInsetDeep"
@@ -36,7 +46,6 @@ func _build_controls_section(parent: Node) -> void:
 		_add_group_reset(list.get_child(-1), group)
 		var group_body := _fold_body(list)
 		control_group_bodies[group] = group_body
-		_make_foldable(control_group_labels[group], group_body, "controls:" + group)
 		for action in Controls.GROUPS[group]:
 			_add_control_row(group_body, action)
 	_explanation(list, "Menus")
@@ -44,7 +53,6 @@ func _build_controls_section(parent: Node) -> void:
 	control_group_labels.Menus = list.get_child(-1)
 	var menus_body := _fold_body(list)
 	control_group_bodies.Menus = menus_body
-	_make_foldable(control_group_labels.Menus, menus_body, "controls:Menus")
 	for entry in Controls.MENU_KEYS:
 		_row_line(menus_body)
 		var menu_row := HBoxContainer.new()
@@ -59,7 +67,13 @@ func _build_controls_section(parent: Node) -> void:
 		fixed.disabled = true
 		fixed.tooltip_text = "Touche réservée, non modifiable"
 		control_menu_buttons[entry[0]] = fixed
-	_build_control_options(box)
+	_build_control_options(_settings_page("controls", "Modes", "reglage_modes"))
+
+# Montre seulement ces parties de la liste des touches (aucune : toutes, avec la recherche).
+func _show_control_groups(groups: Array) -> void:
+	control_groups_shown = groups
+	controls_bars.visible = groups.is_empty()
+	_filter_controls()
 
 # Une action de Contrôles (0.0.4.20) : un bloc, refait à chaque changement, avec une ligne par option
 # (Avancer, Avancer (2)…). Sur chaque ligne : les touches (accolade sous celles simultanées, → entre deux
@@ -289,6 +303,7 @@ func _tidy_binding(binding: Dictionary) -> Dictionary:
 
 func _build_controls_search(box: Node) -> void:
 	var bars := VBoxContainer.new()
+	controls_bars = bars
 	_sep(bars, 3)
 	box.add_child(bars)
 	var top_bar := HBoxContainer.new()
@@ -327,26 +342,29 @@ func _search_bar(box: Node, hint: String) -> LineEdit:
 func _filter_controls() -> void:
 	if controls_search == null or control_action_boxes.size() < Controls.ACTIONS.size() or not control_group_bodies.has("Menus"):
 		return
-	var text := controls_search.text.strip_edges()
-	var group_text := controls_search_group.text.strip_edges()
-	var key_text := controls_search_keys.text.strip_edges()
+	# La recherche et les conflits ne servent que dans « Toutes les touches ».
+	var whole := control_groups_shown.is_empty()
+	var text := controls_search.text.strip_edges() if whole else ""
+	var group_text := controls_search_group.text.strip_edges() if whole else ""
+	var key_text := controls_search_keys.text.strip_edges() if whole else ""
+	var only_conflicts := whole and controls_conflicts_button.button_pressed
 	var conflict_actions := {}
-	var conflicts: Array = Controls.conflicts(settings.controls) if controls_conflicts_button.button_pressed else []
+	var conflicts: Array = Controls.conflicts(settings.controls) if only_conflicts else []
 	for conflict in conflicts:
 		for action in conflict.actions:
 			conflict_actions[action] = true
 	# Conflits : seulement les lignes en conflit ; s'il n'y en a aucun, rien que ce texte.
-	controls_conflicts_text.visible = controls_conflicts_button.button_pressed and conflicts.is_empty()
+	controls_conflicts_text.visible = only_conflicts and conflicts.is_empty()
 	controls_conflicts_text.text = "Aucun conflit."
 	var query := Controls.parse_key_query(key_text)
 	for group in Controls.GROUPS:
 		var shown := 0
-		var group_ok := Controls.text_matches(group, group_text)
+		var group_ok: bool = (whole or group in control_groups_shown) and Controls.text_matches(group, group_text)
 		for action in Controls.GROUPS[group]:
 			var match_text := group_ok and Controls.text_matches(Controls.ACTIONS[action].label, text)
 			if match_text and not query.is_empty():
 				match_text = Controls.options(settings.controls[action]).any(func(combo): return Controls.combo_matches_keys(combo, query))
-			var visible := match_text and (not controls_conflicts_button.button_pressed or conflict_actions.has(action))
+			var visible := match_text and (not only_conflicts or conflict_actions.has(action))
 			control_action_boxes[action].visible = visible
 			var line_index: int = control_action_boxes[action].get_index() - 1
 			var parent: Node = control_action_boxes[action].get_parent()
@@ -355,19 +373,23 @@ func _filter_controls() -> void:
 			if visible:
 				shown += 1
 		control_group_labels[group].visible = shown > 0
-		control_group_bodies[group].visible = shown > 0 and not is_folded("controls:" + group)
-	var searching := not text.is_empty() or not group_text.is_empty() or not key_text.is_empty() or controls_conflicts_button.button_pressed
-	control_group_labels.Menus.visible = not searching
-	control_group_bodies.Menus.visible = not searching and not is_folded("controls:Menus")
+		# Sa ligne aussi : sinon le ↻ de la partie restait seul.
+		control_group_labels[group].get_parent().visible = shown > 0
+		control_group_bodies[group].visible = shown > 0
+	var searching := not text.is_empty() or not group_text.is_empty() or not key_text.is_empty() or only_conflicts
+	var menus_shown := not searching if whole else "Menus" in control_groups_shown
+	control_group_labels.Menus.visible = menus_shown
+	control_group_bodies.Menus.visible = menus_shown
 
-# Choix des Contrôles, sous la liste des touches.
+# Choix des Contrôles : le sous-menu Modes.
 func _build_control_options(box: Node) -> void:
 	# Catégories « Se baisser » (0.0.3.18) et « Courir » (0.0.3.25) : mode de la touche.
 	for option in Controls.OPTIONS:
 		var spec: Dictionary = Controls.OPTIONS[option]
-		var gap := Control.new()
-		_min_size(gap, Vector2(0, CATEGORY_GAP))
-		box.add_child(gap)
+		if box.get_child_count() > 0:
+			var gap := Control.new()
+			_min_size(gap, Vector2(0, CATEGORY_GAP))
+			box.add_child(gap)
 		var options_inset := PanelContainer.new()
 		options_inset.theme_type_variation = "OrbInsetDeep"
 		box.add_child(options_inset)
@@ -377,7 +399,6 @@ func _build_control_options(box: Node) -> void:
 		_explanation(options, spec.category)
 		options.get_child(-1).theme_type_variation = "OrbSection"
 		var option_body := _fold_body(options)
-		_make_foldable(options.get_child(0), option_body, "option:" + option)
 		_explanation(option_body, spec.help)
 		var row := HBoxContainer.new()
 		_sep(row, 10)
@@ -400,7 +421,10 @@ func _build_control_options(box: Node) -> void:
 		_min_size(reset, Vector2(42, 0))
 		reset.tooltip_text = "Rétablir le défaut : " + spec.options[spec.default]
 		control_resets[option] = reset
-	_refresh_controls()
+	# Les lignes viennent d'être faites (_add_control_row) : pas de _refresh_controls(), qui les referait toutes.
+	_refresh_control_options()
+	_filter_controls()
+	_refresh_adapt()
 
 func set_control_option(option: String, choice: String) -> void:
 	if not settings.set_control_option(option, choice):

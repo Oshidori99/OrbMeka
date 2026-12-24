@@ -216,7 +216,7 @@ func _run() -> void:
 	app.show_settings_section("video")
 	await process_frame
 	var rows: Dictionary = app.range_rows
-	check(rows.has("animals_near") and rows.has("animals_far") and rows.has("animals_spawn_max") and app.choice_buttons.has("animal_animation") and app.setting_sliders.has("animals_near_min") and app.setting_fields.has("animals_far_min") and app.GENERAL_CATEGORIES.video.has("Animaux"), "Vidéo → Animaux: near and far simulation (two-handle bars), animation of the animals")
+	check(rows.has("animals_near") and rows.has("animals_far") and rows.has("animals_spawn_max") and app.choice_buttons.has("animal_animation") and app.setting_sliders.has("animals_near_min") and app.setting_fields.has("animals_far_min") and app.settings_pages.video.Animaux.box.is_ancestor_of(app.setting_fields.animals_far), "Vidéo → Animaux: near and far simulation (two-handle bars), animation of the animals")
 	check(rows.animals_near.holder.visible and not rows.animals_near.start_field.visible and not rows.animals_spawn_max.holder.visible and not rows.animals_near.bar.start_enabled, "outside developer mode: the start handles and the appearance distance are hidden")
 	check(app.settings.values.animals_near == 12.0 and app.settings.values.animals_far == 10.0 and app.settings.values.animal_animation == "balanced" and app.settings.values.animals_spawn_min == 3.0 and app.settings.values.animals_spawn_max == 20.0 and Settings.WEB_DEFAULTS.animals_near == 6.0 and Settings.WEB_DEFAULTS.animals_far == 4.0, "defaults: 0 to 12 zones, +0 to +10, Équilibré, appearance 3 to 20 zones (Web: 6, +4)")
 	app.setting_sliders.animals_near.value = 8.0

@@ -54,9 +54,9 @@ func play(sound: String) -> void:
 		played.pop_front()
 	players[sound].play()
 
-# Branche un bouton : survol (s'il est actif) et appui ; Retour et Annuler font le son « back ».
+# Branche un bouton : survol (s'il est actif) et appui ; Retour, Annuler et Fermer font le son « back ».
 func attach(button: BaseButton) -> void:
 	button.mouse_entered.connect(func(): if not button.disabled: play("hover"))
 	var text: String = button.text if button is Button else ""
-	var sound: String = "back" if text.begins_with("Retour") or text.begins_with("Annuler") else "click"
+	var sound: String = "back" if ["Retour", "← Retour", "Annuler", "Fermer"].any(func(start: String) -> bool: return text.begins_with(start)) else "click"
 	button.pressed.connect(func(): play(sound))
