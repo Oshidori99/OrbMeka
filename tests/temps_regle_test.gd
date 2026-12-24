@@ -1,12 +1,14 @@
 extends SceneTree
 # 0.1.2.3 (#199, demande de l'utilisateur) : régler l'heure et le jour du monde. Le temps d'origine n'est jamais perdu, le
 # ciel change tout de suite (même en pause), l'écart est sauvegardé, les animaux comptent leurs jours sur le temps d'origine.
+# 0.1.2.4 : figer l'heure (_hold) : elle s'arrête, le temps d'origine continue ; enregistrer, rouvrir, défiger : aucun saut.
 const DayNight = preload("res://scripts/nature/day_night.gd")
 const CommandTime = preload("res://scripts/menus/commands/command_time.gd")
 const Animals = preload("res://scripts/animals/animals.gd")
 const Species = preload("res://scripts/animals/animal_species.gd")
 const Generation = preload("res://scripts/terrain/world_generation.gd")
 const Store = preload("res://scripts/world/world_store.gd")
+const Rules = preload("res://scripts/world/rules.gd")
 const FOLDER := "res://.godot/essais/temps_regle"
 var checks := 0
 var failures := 0
@@ -52,6 +54,97 @@ func shown(world: Node3D) -> float:
 
 func normal(world: Node3D) -> float:
 	return world.normal_day * 1440.0 + world.normal_time
+
+# L'écart est toujours juste : la minute affichée moins la minute d'origine (à moins d'une minute, les secondes à part).
+func whole_gap(world: Node3D) -> bool:
+	return absf(shown(world) - normal(world) - world.time_shift) < 1.0
+
+func _hold() -> void:
+	Rules.leave()
+	var world := open_world()
+	await frames(5)
+	paused = true
+	world.long_first_day = false
+	world.day_count = 4
+	world.day_time = 1130.7
+	world._update_day(0.0)
+	var start := normal(world)
+	var animals: Node = world.animals
+	Rules.enter({"temps/figee": 1.0}, true)
+	world._update_day(0.4)
+	var light: Array = world._lit_key
+	var steady := true
+	for step in range(500):
+		world._update_day(7.3)
+		steady = steady and world.day_time == 1130.7 and world.day_count == 4 and whole_gap(world) and absf(world.game_minutes() - normal(world)) < 0.001 and world.origin_day() == world.normal_day and animals.minutes_now() == world.game_minutes() and animals.origin_day() == world.normal_day
+	check(steady and world._lit_key == light, "frozen: the hour and the day stay, the light is not computed again, the animals follow the original time")
+	check(absf(normal(world) - start - 3650.4) < 0.01 and world.normal_day == 7 and world.time_changed(), "frozen: the original time goes on, past midnight (%.1f minutes)" % (normal(world) - start))
+	# Régler à la main, figé.
+	var origin := normal(world)
+	check(world.set_clock(23, 59) and world.set_day(12) and world.day_count == 11 and int(world.day_time) == 1439 and normal(world) == origin and whole_gap(world), "frozen: the hour and the day can be set, the original time does not move")
+	world._update_day(90.0)
+	check(world.day_count == 11 and int(world.day_time) == 1439 and absf(normal(world) - origin - 90.0) < 0.001 and world.reset_time() and not world.time_changed() and floori(shown(world)) == floori(normal(world)), "still frozen there; « Temps d'origine »: the original minute")
+	# Enregistrer, rouvrir : encore figé, puis réveillé ou endormi. 23 h 59 et 58 s : la minute ne change pas.
+	world.set_clock(23, 59)
+	world.set_day(12)
+	world.day_time = 1439.98
+	world._update_day(600.0)
+	var kept := normal(world)
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(world.player_data()))
+	check(saved.heure_figee == true and saved.jour_fige == false, "saved as frozen")
+	paused = false
+	await close_world(world)
+	world = open_world(saved)
+	paused = true
+	check(world.time_held and world.day_count == 11 and int(world.day_time) == 1439 and absf(normal(world) - kept) < 0.11 and whole_gap(world), "reopened: the same hour and day, the original time kept")
+	kept = normal(world)
+	world._update_day(300.0)
+	check(world.day_count == 11 and int(world.day_time) == 1439 and absf(normal(world) - kept - 300.0) < 0.001, "reopened: still frozen, the original time goes on")
+	# Défiger : réglages endormis (Survie sans mode développeur), puis réveillés.
+	var before := world.game_minutes() as float
+	Rules.wake(false)
+	world._update_day(0.0)
+	check(not world.time_held and world.day_count == 11 and int(world.day_time) == 1439 and absf(normal(world) - before) < 0.001 and absf(world.game_minutes() - before) < 0.001 and absf(shown(world) - normal(world) - world.time_shift) < 0.001, "asleep: it goes on from the minute shown, the original time without a jump")
+	world._update_day(120.0)
+	check(world.day_count == 12 and int(world.day_time) in [119, 120] and absf(normal(world) - before - 120.0) < 0.001, "both run again")
+	Rules.wake(true)
+	var there := shown(world)
+	world._update_day(60.0)
+	check(world.time_held and shown(world) == there and absf(normal(world) - before - 180.0) < 0.001, "awake: frozen again, where it is")
+	# Défigé en pause, puis réglé avant que le monde avance.
+	Rules.leave()
+	check(world.set_clock(8, 0) and absf(normal(world) - before - 180.0) < 0.001, "unfrozen in pause, then set: the original time does not move")
+	world._update_day(0.0)
+	check(int(world.day_time) == 480 and absf(normal(world) - before - 180.0) < 0.001, "8 H, and it runs")
+	# « Toujours le jour » passe avant : comme sans le gel.
+	Rules.enter({"temps/figee": 1.0}, true)
+	world._update_day(45.0)
+	var gap: int = world.time_shift
+	var from := normal(world)
+	world.set_world_time_options("day", 24, 28)
+	world._update_day(10.0)
+	check(world.day_time == 720.0 and not world.hour_frozen() and not world.set_clock(3, 0) and not world.reset_time() and absf(normal(world) - from - 10.0) < 0.001 and world.time_shift == gap, "always day first: noon, nothing to set")
+	check(world.player_data().jour_fige and not world.player_data().heure_figee, "always day: saved as before")
+	world.set_world_time_options("cycle", 24, 28)
+	world._update_day(0.0)
+	var resumed := shown(world)
+	check(absf(resumed - normal(world) - gap) < 0.001, "always day left: from the original time with its gap, as before")
+	world._update_day(30.0)
+	check(world.time_held and shown(world) == resumed and absf(normal(world) - from - 40.0) < 0.001, "and frozen there")
+	# Rouvert sans le réglage (monde quitté figé, réglage éteint) : il repart.
+	saved = JSON.parse_string(JSON.stringify(world.player_data()))
+	paused = false
+	await close_world(world)
+	Rules.leave()
+	world = open_world(saved)
+	paused = true
+	var opened := floori(shown(world))
+	kept = normal(world)
+	world._update_day(0.0)
+	check(not world.time_held and floori(shown(world)) == opened and absf(normal(world) - kept) < 0.001 and whole_gap(world), "reopened with the setting off: it runs from there")
+	paused = false
+	await close_world(world)
+	Rules.leave()
 
 func _run() -> void:
 	var world := open_world()
@@ -201,9 +294,18 @@ func _run() -> void:
 	world.set_world_time_options("day", 24, 28)
 	page.refresh()
 	check(page.frozen_note.visible and page.step_buttons.all(func(button: Button) -> bool: return button.disabled) and not page.fields.hour.editable, "always day: greyed, with a short sentence")
+	world.set_world_time_options("cycle", 24, 28)
+	world._update_day(0.0)
+	Rules.enter({"temps/figee": 1.0}, true)
+	page.refresh()
+	check(page.frozen_note.visible and page.frozen_note.text == "Heure figée." and page.fields.hour.editable and page.step_buttons.all(func(button: Button) -> bool: return not button.disabled), "hour frozen: a short word, everything can still be set")
+	Rules.leave()
+	page.refresh()
+	check(not page.frozen_note.visible, "no longer frozen: no word")
 	page.queue_free()
 	paused = false
 	await close_world(world)
+	await _hold()
 	for file in DirAccess.get_files_at(FOLDER):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(FOLDER.path_join(file)))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(FOLDER))

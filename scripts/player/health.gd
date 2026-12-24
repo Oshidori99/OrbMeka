@@ -24,10 +24,11 @@ var value := MAX
 var since_damage := REGEN_DELAY
 var regen_time := 0.0
 
-static func fall_damage(height: float, on_sand: bool = false) -> int:
-	if height <= FALL_SAFE:
+# safe et per_meter : réglables dans le panneau de commandes (0.1.2.4).
+static func fall_damage(height: float, on_sand: bool = false, safe := FALL_SAFE, per_meter := FALL_PER_METER) -> int:
+	if height <= safe or per_meter <= 0.0:
 		return 0
-	var points := (height - FALL_SAFE) * FALL_PER_METER * (SAND_FACTOR if on_sand else 1.0)
+	var points := (height - safe) * per_meter * (SAND_FACTOR if on_sand else 1.0)
 	return maxi(1, roundi(points))
 
 # 0.0.8.2 (#229, demandes de l'utilisateur) : un arbre (ou le haut d'un arbre coupé) qui tombe blesse celui qui est

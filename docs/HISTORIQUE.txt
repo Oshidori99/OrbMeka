@@ -3,6 +3,30 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Enfin un jeu (presque) — Paramètres 4 : Menus et réglages » (0.1.2) ===
 
+0.1.2.4 — Temps, dangers et accueil à ta façon
+- Réglages du joueur (Alt + C) : un nouveau dossier pour changer les temps du jeu. Chaque ligne a son image, un petit et un grand cran de chaque côté (−10 %, −1 %, +1 %, +10 %, ou −1, −0,1, +0,1, +1 pour des secondes), et la valeur d'origine toujours écrite dessous, avec ↻ pour y revenir. On peut aussi taper un nombre ou se servir de la molette.
+- Petit chevron « › » à droite d'un dossier (panneau de commandes) : il montre tous les réglages de ce dossier et de ses sous-dossiers sur une seule page, « Tout voir ».
+- Liste de gauche du panneau : plus large, avec moins de vide à gauche. Elle montre seulement les deux derniers niveaux ; un bouton en haut, toujours visible, remonte dans la liste sans fermer la page.
+- Tous les temps : un seul réglage pour tout accélérer ou ralentir, de 10 à 400 % du temps d'origine. Il est en haut de « Tout voir », dans Réglages du joueur.
+- Creuser : le temps de chaque matière (neige 0,3 s, terre 0,6 s, pierre 10 s…), d'un caillou et d'une poignée. Il compte en Survie.
+- Bois : couper 10 cm de bois (2,5 s à mains nues), casser un rejet de noisetier (2 s), enlever l'écorce de pin (3 s à la hache). Il compte en Survie.
+- Fabriquer : onze temps, par exemple tresser une ficelle (2 s), une rangée du sac (0,6 s), fendre une branche (3 s) ou tailler un épieu (4 s). Ils comptent aussi en Créatif, et les phrases de la fabrication donnent le temps réglé.
+- Outils : ils s'usent toujours autant qu'avant, même si tu raccourcis ou rallonges un temps.
+- Durée d'une journée (Attributs du monde → Temps → Journées) : de 6 à 120 minutes, sans quitter la partie (24 au départ).
+- Figer l'heure (même page) : l'heure et le jour affichés ne bougent plus, même après avoir fermé et rouvert le monde. Le temps d'origine, lui, continue, et tu peux toujours changer l'heure à la main.
+- Dangers (Attributs du monde → Règles du monde) : un sous-dossier par danger (chute, arbres et branches, orties, feu et torches, gros bois à mains nues, animaux). Chacun a un réglage pour tout, de 0 % (aucun dégât) à 300 %, et, sauf pour les arbres, les points de vie perdus à chaque fois.
+- Animaux (Dangers) : les dégâts par coup de chaque animal se règlent : renard 2, sphère 6, rat démon 1 à 2, piranha 2. L'écureuil, le pic et Nekoshi affichent 0 : ils n'attaquent jamais.
+- Chute (Dangers) : la hauteur sans danger (4 m) et les points perdus par mètre de plus (8) se règlent aussi.
+- Invincible (dans Dangers) : plus aucun dégât, même l'éclair de Nekoshi céleste.
+- Par monde : chaque monde garde ses réglages. Ils comptent aussi en Survie, si le monde est déjà passé en Créatif ou s'il est en mode développeur (avant : le panneau se refermait en Survie).
+- Déjà passé en Créatif : les statistiques du monde (F3 et Paramètres du monde) le disent pour toujours, comme pour le mode développeur. La première fois, le jeu te prévient avant de changer de mode.
+- Copier vers un autre monde : un bouton, en bas de chaque page de réglages, donne les réglages de ce monde à un autre.
+- Dupliquer un monde : la copie garde maintenant tout : mode de jeu, difficulté, jour et nuit, objets au sol, arbres coupés, rochers cassés, eau (avant : une copie d'un monde en Survie s'ouvrait en Créatif, sans ses objets).
+- Heure et jour (Attributs du monde → Temps) : un tableau avec des traits, et chaque titre (Maintenant, Voulu, D'origine) centré au-dessus de ses chiffres.
+- Accueil : le monde de test est maintenant en fond, avec ses arbres, ses rochers, ses carrés de matière et un coin d'étang (avant : une forêt de pins et des lacs). Il apparaît environ deux fois plus vite.
+- Licences (Aide et info) : chacun peut reprendre les idées du jeu et les refaire à sa façon, en citant « OrbMeka, de WERLEN Kélian (Oshidori99) ». Le code, les images et le nom restent protégés.
+- Accueil : la rangée de petites images sous le « 0.1 » est enlevée ; le « 0.1 » en pierre et ses deux lignes de texte restent.
+
 0.1.2.3 — Panneau de commandes et boutons bien visibles
 - Panneau de commandes (Alt + C, ou Paramètres → Commandes pendant une partie) : une fenêtre en dossiers, avec le chemin écrit en haut. C'est une première partie : d'autres réglages viendront.
 - « ← Retour », en haut à gauche du panneau : il remonte d'un dossier ; à la première page, il ramène d'où tu viens, au jeu ou aux Paramètres. Échap fait pareil.

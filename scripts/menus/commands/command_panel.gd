@@ -9,31 +9,49 @@ const UserSettings = preload("res://scripts/menus/user_settings.gd")
 const Controls = preload("res://scripts/menus/controls.gd")
 const UiTheme = preload("res://scripts/menus/ui_theme.gd")
 const Catalog = preload("res://scripts/world/world_catalog.gd")
+const Rules = preload("res://scripts/world/rules.gd")
+const Inventory = preload("res://scripts/items/inventory.gd")
+const ItemIcons = preload("res://scripts/items/item_icons.gd")
+const PILE := "tas:"
 
-# Règle de chaque entrée : permise partout, ou en Créatif et en mode développeur seulement.
+# Règle de chaque entrée : permise partout, ou en mode développeur et dans un monde déjà passé en Créatif (world.rules_open).
 const EVERYWHERE := "partout"
 const BUILDER := "creatif_ou_developpeur"
 const LOCKED_TIP := "Créatif ou mode développeur"
 const ROOT_NAME := "Commandes"
+# 0.1.2.4 (demande de l'utilisateur) : la petite flèche collée à droite d'un dossier : tous ses réglages sur une seule page.
+const ALL_NAME := "Tout voir"
+const ALL_TIP := "Tous les réglages de « %s »"
+const ALL_ARROW := "›"
 # Un premier dossier de plus : son fichier et une ligne ici. Le fichier a FOLDER (« name », « image », « rule »), « panel » et
 # pages() : {chemin dans le dossier : « name », « image », « rule », et « build » (func(parent) qui construit la page)}. Une
 # entrée sans « build » est un dossier : elle montre les entrées rangées dessous (« sons », puis « sons/pas »). Vide : pas montrée.
+# « settings » (0.1.2.4) : ce qui se règle dans la page (rules.gd), ou [] pour une page à part ; elle paraît dans « Tout voir ».
 const FILES := {
 	"monde": "res://scripts/menus/commands/folder_world.gd",
 	"joueur": "res://scripts/menus/commands/folder_player.gd",
 	"ouvrir": "res://scripts/menus/commands/folder_open.gd",
 }
 const TILE := Vector2(156, 172)
-const COLUMN := 230.0
+const COLUMN := 330.0
 const MARGIN := 0.07
 
 var app: Control
 var world: Node
+# La page de réglages ouverte (command_rules.gd).
+var rules_page: Control
+var _save_wait: Timer
 # Les fichiers de dossier : {"monde": …} ; et toutes les entrées par chemin : « monde », « monde/temps »…
 var sources := {}
 var folders := {}
 # Dossier ouvert (« » : Commandes).
 var folder := ""
+# Tous ses réglages à la fois (« Tout voir ») ; et les petites flèches, par dossier.
+var showing_all := false
+var all_arrows := {}
+# Le dossier dont la liste de gauche montre les entrées (« » : les premiers dossiers), et le bouton qui remonte cette liste.
+var column_base := ""
+var column_back: Button
 var crumbs := {}
 var tabs := {}
 var tiles := {}
@@ -44,6 +62,7 @@ var _builder := false
 var _back: Button
 var _path_row: HFlowContainer
 var _column: VBoxContainer
+var _column_head: MarginContainer
 var _content: VBoxContainer
 
 func setup(app_node: Control, world_node: Node) -> void:
@@ -56,6 +75,7 @@ func setup(app_node: Control, world_node: Node) -> void:
 	resized.connect(_fit)
 	_fit()
 	var panel := PanelContainer.new()
+	_tight_left(panel, 10)
 	add_child(panel)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", px(10))
@@ -71,16 +91,25 @@ func setup(app_node: Control, world_node: Node) -> void:
 	header.add_child(_path_row)
 	var inset := PanelContainer.new()
 	inset.theme_type_variation = "OrbInset"
+	_tight_left(inset, 3)
 	inset.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(inset)
 	var body := HBoxContainer.new()
 	body.add_theme_constant_override("separation", px(16))
 	inset.add_child(body)
-	_column = _scrolled(body)
-	var column_scroll: ScrollContainer = _column.get_parent()
-	column_scroll.size_flags_horizontal = Control.SIZE_FILL
-	column_scroll.custom_minimum_size.x = COLUMN * text_scale()
+	# Le bouton de la liste reste en haut, toujours visible ; seule la liste défile dessous.
+	var left := VBoxContainer.new()
+	left.custom_minimum_size.x = COLUMN * minf(text_scale(), 0.9)
+	left.add_theme_constant_override("separation", 0)
+	body.add_child(left)
+	_column_head = MarginContainer.new()
+	for side in ["left", "right", "top"]:
+		_column_head.add_theme_constant_override("margin_" + side, 4)
+	left.add_child(_column_head)
+	_column = _scrolled(left)
 	_content = _scrolled(body)
+	# Un très gros texte : la page défile aussi de côté, le panneau ne sort jamais de l'écran.
+	(_content.get_parent() as ScrollContainer).horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	_build_pause(box)
 	open_folder("")
 
@@ -124,10 +153,42 @@ func _read_folders() -> void:
 		folders[id] = source.FOLDER
 		var pages: Dictionary = source.pages()
 		for path: String in pages:
-			folders[id + "/" + path] = pages[path]
+			if path.is_empty():
+				# Des réglages du dossier lui-même : seulement dans « Tout voir », en premier.
+				folders[id] = source.FOLDER.merged({"settings": pages[path].settings})
+			else:
+				folders[id + "/" + path] = pages[path]
+
+# 0.1.2.4 : les pages de réglages d'une liste (scripts/world/rules.gd), pour pages() d'un fichier de dossier.
+static func rule_pages(list: String, build: Callable) -> Dictionary:
+	var result := {}
+	var pages: Dictionary = Rules.pages(list)
+	for path: String in pages:
+		var page: Dictionary = pages[path]
+		result[path] = {"name": page.name, "image": page.image, "rule": BUILDER}
+		if page.has("rows"):
+			result[path].settings = [page]
+			if not path.is_empty():
+				result[path].build = build.bind([page])
+	return result
+
+func build_rules(parent: Node, pages: Array) -> void:
+	rules_page = load("res://scripts/menus/commands/command_rules.gd").new()
+	parent.add_child(rules_page)
+	rules_page.setup(self, pages)
+
+# Un réglage changé : il compte tout de suite, et s'enregistre un peu après le dernier changement.
+func save_soon() -> void:
+	if _save_wait == null:
+		_save_wait = Timer.new()
+		_save_wait.one_shot = true
+		_save_wait.wait_time = app.SPEED_SAVE_DELAY
+		_save_wait.timeout.connect(app.store_rules)
+		add_child(_save_wait)
+	_save_wait.start()
 
 func allowed(rule: String) -> bool:
-	return rule == EVERYWHERE or world.developer_mode or world.game_mode == Catalog.GAME_CREATIVE
+	return rule == EVERYWHERE or world.rules_open()
 
 # Du premier dossier à celui-ci : « ouvrir/sons » : ["ouvrir", "ouvrir/sons"].
 func path_of(id: String) -> Array:
@@ -148,14 +209,16 @@ func _filled(id: String) -> bool:
 	return folders[id].has("build") or not children_of(id).is_empty()
 
 # La règle est vérifiée ici aussi : un dossier réservé ne s'ouvre pas, d'où que vienne l'appel.
-func open_folder(id: String) -> bool:
-	if not can_open(id):
+func open_folder(id: String, all := false) -> bool:
+	if not can_open(id) or (all and not has_all(id)):
 		return false
 	folder = id
+	showing_all = all
 	_builder = allowed(BUILDER)
 	var path := path_of(id)
 	_back.tooltip_text = "Un dossier en arrière" if not id.is_empty() else ("Retour au jeu" if app.commands_origin.is_empty() else "Retour aux Paramètres") + " (%s)" % Controls.label(app.settings.controls.commands)
 	_show_path(path)
+	column_base = _last_two(id)
 	_show_column(path)
 	_show_content()
 	(_content.get_parent() as ScrollContainer).scroll_vertical = 0
@@ -174,7 +237,7 @@ func keep_rule() -> bool:
 	var id := folder
 	while not can_open(id):
 		id = id.get_base_dir()
-	open_folder(id)
+	open_folder(id, showing_all and id == folder)
 	return false
 
 func _process(_delta: float) -> void:
@@ -189,9 +252,47 @@ func go_back() -> void:
 	if not back():
 		app.leave_commands()
 
-# Remonte d'un dossier ; faux : déjà tout en haut.
+# Remonte d'un dossier (de « Tout voir » : au dossier lui-même) ; faux : déjà tout en haut.
 func back() -> bool:
-	return not folder.is_empty() and open_folder(folder.get_base_dir())
+	return not folder.is_empty() and open_folder(folder if showing_all else folder.get_base_dir())
+
+# --- « Tout voir » (0.1.2.4) ---
+
+# Les pages de réglages d'un dossier et de tous ses sous-dossiers, dans l'ordre de la liste.
+func settings_under(id: String) -> Array:
+	return folders.keys().filter(func(other: String) -> bool: return folders[other].has("settings") and (other == id or other.begins_with(id + "/")))
+
+# Un dossier qui a des réglages dessous ; une simple page les montre déjà tous.
+func has_all(id: String) -> bool:
+	return not id.is_empty() and not folders[id].has("build") and not settings_under(id).is_empty()
+
+func _show_all(id: String) -> void:
+	var rules := []
+	for other: String in settings_under(id):
+		if folders[other].settings.is_empty():
+			heading(folders[other].name, folders[other].image, _content)
+			folders[other].build.call(_content)
+		rules.append_array(folders[other].settings)
+	if not rules.is_empty():
+		build_rules(_content, rules)
+
+# Le titre d'une partie de « Tout voir ».
+func heading(text: String, image: String, parent: Node) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", px(10))
+	parent.add_child(row)
+	var drawing := TextureRect.new()
+	drawing.texture = picture(image)
+	drawing.custom_minimum_size = Vector2.ONE * px(32)
+	drawing.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	drawing.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	drawing.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	row.add_child(drawing)
+	var label := Label.new()
+	label.text = text
+	label.add_theme_font_size_override("font_size", UiTheme.scaled(24, text_scale()))
+	label.add_theme_color_override("font_color", _colors().accent)
+	row.add_child(label)
 
 func focus_first() -> void:
 	if not is_visible_in_tree():
@@ -206,20 +307,49 @@ func _show_path(path: Array) -> void:
 	crumbs = {}
 	for id: String in [""] + path:
 		if not id.is_empty():
-			var chevron := Label.new()
-			chevron.text = "›"
-			chevron.add_theme_font_size_override("font_size", UiTheme.scaled(24, text_scale()))
-			chevron.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-			_path_row.add_child(chevron)
+			_chevron()
 		var crumb := button(ROOT_NAME if id.is_empty() else str(folders[id].name), _path_row, open_folder.bind(id))
-		_choose(crumb, id == folder)
+		_choose(crumb, id == folder and not showing_all)
 		crumbs[id] = crumb
+	if showing_all:
+		_chevron()
+		crumbs[folder + "/"] = button(ALL_NAME, _path_row, open_folder.bind(folder, true))
+		_choose(crumbs[folder + "/"], true)
 
-# À gauche : les premiers dossiers, et sous celui où l'on est, les siens.
+func _chevron() -> void:
+	var chevron := Label.new()
+	chevron.text = "›"
+	chevron.add_theme_font_size_override("font_size", UiTheme.scaled(24, text_scale()))
+	chevron.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_path_row.add_child(chevron)
+
+# 0.1.2.4 (demande de l'utilisateur) : la liste de gauche ne montre que les deux derniers niveaux.
+func _last_two(id: String) -> String:
+	return (id.get_base_dir() if children_of(id).is_empty() else id).get_base_dir()
+
+# Le bouton en haut de la liste : les deux niveaux d'avant ; la page ouverte à droite reste.
+func _column_up() -> void:
+	column_base = column_base.get_base_dir()
+	_show_column(path_of(folder))
+	(_column.get_parent() as ScrollContainer).scroll_vertical = 0
+	for id: String in path_of(folder):
+		if tabs.has(id):
+			tabs[id].grab_focus()
+
+# À gauche : les entrées de column_base, et sous celle où l'on est, les siennes.
 func _show_column(path: Array) -> void:
 	_empty(_column)
+	_empty(_column_head)
 	tabs = {}
-	for id: String in children_of(""):
+	all_arrows = {}
+	column_back = null
+	_column_head.visible = not column_base.is_empty()
+	if not column_base.is_empty():
+		column_back = button("← " + str(folders[column_base].name), _column_head, _column_up)
+		column_back.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		column_back.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		column_back.tooltip_text = "Remonter dans la liste"
+	for id: String in children_of(column_base):
 		_tab(_column, id, path)
 		if id in path:
 			var margin := MarginContainer.new()
@@ -232,6 +362,12 @@ func _show_column(path: Array) -> void:
 				_tab(inside, child, path)
 
 func _tab(parent: Node, id: String, path: Array) -> void:
+	var arrow := has_all(id)
+	if arrow:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 0)
+		parent.add_child(row)
+		parent = row
 	var tab := button(folders[id].name, parent, open_folder.bind(id))
 	tab.theme_type_variation = "OrbTab"
 	tab.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -240,10 +376,29 @@ func _tab(parent: Node, id: String, path: Array) -> void:
 	_choose(tab, id in path)
 	_lock(tab, folders[id].rule)
 	tabs[id] = tab
+	if arrow:
+		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var all := button(ALL_ARROW, parent, open_folder.bind(id, true))
+		# Tout étroit (demande de l'utilisateur) : la place va au nom et à l'image du dossier.
+		all.custom_minimum_size.x = px(20)
+		for state: String in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
+			var box: StyleBoxFlat = UiTheme._tab_box(_colors(), state)
+			box.border_width_left = box.border_width_right
+			box.content_margin_left = px(3)
+			box.content_margin_right = px(3)
+			all.add_theme_stylebox_override(state, box)
+		all.add_theme_font_size_override("font_size", UiTheme.scaled(24, text_scale()))
+		all.tooltip_text = ALL_TIP % folders[id].name
+		_choose(all, showing_all and id == folder)
+		all.disabled = tab.disabled
+		all_arrows[id] = all
 
 func _show_content() -> void:
 	_empty(_content)
 	tiles = {}
+	if showing_all:
+		_show_all(folder)
+		return
 	if folders.has(folder) and folders[folder].has("build"):
 		folders[folder].build.call(_content)
 		return
@@ -287,7 +442,7 @@ func tile_flow(parent: Node) -> HFlowContainer:
 # Une case : une image, son nom dessous ; en gris avec un cadenas si sa règle ne permet pas de s'en servir.
 func tile(parent: Node, text: String, image: String, rule: String, action: Callable) -> Button:
 	var made := button(text, parent, action)
-	made.icon = MenuImages.texture(image)
+	made.icon = picture(image)
 	made.expand_icon = true
 	made.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	made.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
@@ -302,8 +457,16 @@ func tile(parent: Node, text: String, image: String, rule: String, action: Calla
 func _colors() -> Dictionary:
 	return UiTheme.palette(app.settings.values.theme_mode)
 
+# 0.1.2.4 : l'image d'un dossier ou d'un réglage : un objet, un tas de matière (« tas:#couleur ») ou une image des menus.
+static func picture(image: String) -> Texture2D:
+	if image.begins_with(PILE):
+		return ItemIcons._cache[image] if ItemIcons._cache.has(image) else ItemIcons._keep(image, ItemIcons._pile("terre", Color(image.trim_prefix(PILE))))
+	if image.begins_with("res://"):
+		return load(image)
+	return ItemIcons.texture(image) if Inventory.ITEMS.has(image) else MenuImages.texture(image)
+
 func _picture(target: Button, image: String, side: float) -> void:
-	target.icon = MenuImages.texture(image)
+	target.icon = picture(image)
 	target.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	target.add_theme_constant_override("icon_max_width", px(side))
 
@@ -331,6 +494,13 @@ func _lock(target: Button, rule: String) -> void:
 	lock.draw.connect(func() -> void:
 		lock.draw_arc(Vector2(side * 0.5, side * 0.42), side * 0.24, PI, TAU, 16, color, side * 0.12, true)
 		lock.draw_rect(Rect2(side * 0.16, side * 0.42, side * 0.68, side * 0.5), color))
+
+# 0.1.2.4 (demande de l'utilisateur) : moins de vide à gauche, la place va à la colonne des dossiers.
+func _tight_left(box: PanelContainer, margin: float) -> void:
+	box.ready.connect(func() -> void:
+		var style: StyleBox = box.get_theme_stylebox("panel").duplicate()
+		style.content_margin_left = minf(style.content_margin_left, px(margin))
+		box.add_theme_stylebox_override("panel", style))
 
 func _scrolled(parent: Node) -> VBoxContainer:
 	var scroll := ScrollContainer.new()

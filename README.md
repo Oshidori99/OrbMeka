@@ -1,4 +1,4 @@
-# OrbMeka™ 0.1.2.3
+# OrbMeka™ 0.1.2.4
 
 Jeu de construction et d'exploration en 3D, fait avec Godot 4.7.2 (GDScript).
 Monde au terrain lisse qu'on peut creuser et sculpter, généré à partir d'une graine.
@@ -41,8 +41,8 @@ Monde au terrain lisse qu'on peut creuser et sculpter, généré à partir d'une
 ## Suite prévue
 - **0.1 — Enfin un jeu (presque)** : d'abord les paramètres (**0.1.1 — Aide et clavier**, **0.1.2 — Menus et réglages**,
   **0.1.3 — Sauvegarde et chargement**, **0.1.4 — Launcher et PC**), puis **0.1.5 — Nekoshi, faim et gestes**, **0.1.6 — Outils et construire**,
-  **0.1.7 — Manger, boire et la nuit** ; ensuite le monde
-  (terrain et forêts, eau, ciel et climat).
+  **0.1.7 — Manger, boire et la nuit** ; ensuite le monde : **0.1.8 — Terrain, grottes et forêts**, **0.1.9 — Eau**,
+  **0.1.10 — Ciel et climat**.
 - Plus tard : métaux, cultures.
 
 Détails et suivi : [GitHub Project](https://github.com/users/Oshidori99/projects/10).
@@ -98,6 +98,6 @@ Objectif : aucun risque juridique, ni en droit suisse ou européen, ni vis-à-vi
 - Nom « OrbMeka » : aucune marque trouvée dans TMview (UE, Suisse et autres offices, 24.10.2026) ;
   pas un registre officiel, à revérifier avant un lancement public. ™ permis, ® seulement si déposée.
 - Licence du dépôt : tous droits réservés (fichier LICENSE) ; lire le code et jouer est permis, pas le
-  copier ni le réutiliser. Les éléments de tiers gardent leur licence.
+  copier ni le réutiliser. Les idées (menus, mécaniques…) peuvent être refaites autrement, en citant « OrbMeka, de WERLEN Kélian (Oshidori99) ». Les éléments de tiers gardent leur licence.
 - Données personnelles : aucune collecte sans nécessité (protection des données suisse / RGPD).
   Le jeu n'envoie aucune donnée ; le launcher Windows lit seulement la liste des versions sur GitHub (adresse IP visible par GitHub, comme toute visite). Sauvegardes : sur l'appareil du joueur.

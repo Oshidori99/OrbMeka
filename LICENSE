@@ -7,6 +7,12 @@ Autorisé : lire le code et la documentation, télécharger le jeu et y jouer po
 Interdit sans accord écrit d'Oshidori99 : copier, modifier, redistribuer, vendre ou réutiliser tout ou
 partie de ce dépôt (code, personnages, modèles, images, textes, nom).
 
+Idées : vous pouvez reprendre les idées du jeu (organisation des menus, panneau de commandes,
+mécaniques…) et les refaire à votre façon, avec votre propre code et vos propres images. Il vous est
+alors demandé de citer le jeu, par exemple dans vos crédits ou sur la page de votre projet :
+« Idée reprise d'OrbMeka, de WERLEN Kélian (Oshidori99) ». Cela ne permet pas de copier le code,
+les personnages, les modèles, les images, les textes ni le nom.
+
 Exceptions : les éléments de tiers gardent leur propre licence, indiquée à côté d'eux :
 - Godot Engine et ses composants : licence MIT et autres (docs/LICENCES.txt) ;
 - sons d'animaux : CC0 1.0 (assets/sounds/CREDITS.txt) ;
@@ -18,4 +24,10 @@ OrbMeka — © 2026 Oshidori99. All rights reserved.
 
 You may read the code and documentation, and download and play the game for personal use.
 Copying, modifying, redistributing, selling or reusing any part of this repository requires
-Oshidori99's written permission. Third-party parts keep their own licenses (see above).
+Oshidori99's written permission.
+
+Ideas: you may take up the ideas of the game (menu layout, command panel, mechanics...) and make them
+your own way, with your own code and art. You are then asked to credit the game, for example in your
+credits or on your project's page: "Idea from OrbMeka, by WERLEN Kélian (Oshidori99)". This does not allow copying the code, characters, models, images, texts or name.
+
+Third-party parts keep their own licenses (see above).

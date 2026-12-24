@@ -109,7 +109,7 @@ const NODES := [
 	{"id": "branche", "nom": "Branche", "onglet": "recuperer", "parent": "fibres", "image": "objet:branche", "touches": "R · clic gauche maintenu", "objets": ["branche"],
 		"details": "Au sol, ou cassée sur un arbre (meilleur manche que le bois mort).\nPour un manche : 2 à 5 cm d'épaisseur, 40 cm à 1 m."},
 	{"id": "ecorce", "nom": "Écorce", "onglet": "recuperer", "parent": "branche", "image": "objet:ecorce_pin", "touches": "F → Écorcer · clic gauche sur un pin", "objets": ["ecorce", "ecorce_pin"],
-		"details": "Sur un pin debout : mode « Récupérer des matériaux » (Alt + B), clic gauche maintenu avec une hache (3 s) ou un éclat (6 s).\nCelle de pin fait la torche forte ; toutes servent à monter un feu."},
+		"details": "Sur un pin debout : mode « Récupérer des matériaux » (Alt + B), clic gauche maintenu avec une hache, ou un éclat (deux fois plus long).\nCelle de pin fait la torche forte ; toutes servent à monter un feu."},
 	{"id": "defeuiller", "nom": "Défeuiller", "onglet": "recuperer", "parent": "branche", "image": "objet:feuilles", "touches": "R sur une branche couchée",
 		"details": "R : ses feuilles tombent en tas. R encore : son bois, en bâtons et en bûches. Marche aussi sur un arbre couché."},
 	{"id": "cachette", "nom": "Cachettes", "onglet": "recuperer", "parent": "depart", "image": "objet:animal_pic", "touches": "R (sur une cachette)",

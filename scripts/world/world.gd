@@ -99,11 +99,15 @@ func _ready() -> void:
 	# 0.1.2.3 (#199) : l'écart avec le temps d'origine (heure ou jour réglés ; ancien monde : aucun), jamais avant le jour 1.
 	var saved_shift: Variant = saved_player.get("temps_decale", 0)
 	time_shift = int(saved_shift) if (saved_shift is float or saved_shift is int) and is_finite(float(saved_shift)) else 0
-	if _was_frozen:
+	# 0.1.2.4 (#199) : heure figée : l'heure affichée et le temps d'origine sont relus tels quels, l'écart en découle.
+	time_held = saved_player.get("heure_figee", false) == true and not _was_frozen
+	if time_held:
+		_measure_shift()
+	elif _was_frozen:
 		time_shift = maxi(time_shift, -floori(normal_day * DayNight.DAY + normal_time))
 	else:
 		time_shift = mini(time_shift, floori(day_count * DayNight.DAY + day_time))
-	if time_shift != 0 and not _was_frozen:
+	if time_shift != 0 and not _was_frozen and not time_held:
 		normal_time = origin_time()
 		normal_day = origin_day()
 	apply_day_light()
@@ -712,7 +716,7 @@ func player_data() -> Dictionary:
 		# 0.0.9.10 (#60) : petites tapes sur les célestes, éclairs de Brioche céleste, dernier cadeau de Brioche.
 		"brioche": brioche_save(),
 		# 0.0.8.27 (#160) : l'heure du jour (minutes).
-		"heure": snappedf(day_time, 0.1),
+		"heure": _saved_minutes(day_time),
 		# 0.0.9.58 : quitté en plein vol (Créatif) : on y revient.
 		"vole": player.flying and game_mode == Inventory.CREATIVE and not death_open,
 		# 0.0.8.43 : jours passés (la lune).
@@ -720,15 +724,21 @@ func player_data() -> Dictionary:
 		# 0.0.9.6.3 : premier jour plus long (nouveaux mondes seulement).
 		"premier_jour_long": long_first_day,
 		# 0.0.8.85 : jour figé : l'heure et le jour normaux (repris quand le temps repart).
-		"heure_normale": snappedf(normal_time, 0.1), "jour_normal": normal_day, "jour_fige": day_cycle == "day",
+		"heure_normale": _saved_minutes(normal_time), "jour_normal": normal_day, "jour_fige": day_cycle == "day",
 		# 0.1.2.3 (#199) : heure ou jour réglés : minutes d'écart avec le temps d'origine.
 		"temps_decale": time_shift,
+		# 0.1.2.4 (#199) : l'heure était figée (« Toujours le jour » passe avant).
+		"heure_figee": time_held and can_set_time(),
 		# 0.0.8.28 (#154) : les carrés de la carte explorés.
 		"carte": world_map.to_array() if world_map != null else [],
 		# 0.0.8.35 (#252) : les points de repère.
 		"reperes": world_map.waypoints_to_array() if world_map != null else [],
 		# 0.0.9.3 (#324) : les animaux rencontrés, par espèce (vus, approchés, nourris ; touchés, caressés : plus tard).
 		"animaux": animals.meetings_to_data() if animals != null else (_saved_meetings.duplicate(true) if _saved_meetings is Dictionary else {})}
+
+# Au dixième, sans jamais passer à la minute suivante (23 h 59 et 58 s devenait 0 h, un jour en arrière).
+static func _saved_minutes(minutes: float) -> float:
+	return minf(snappedf(minutes, 0.1), floorf(minutes) + 0.9)
 
 func _read_saved_player() -> Dictionary:
 	if save_folder.is_empty():
@@ -2058,10 +2068,9 @@ func _stats_text() -> String:
 func zones_text() -> String:
 	return "Zones de %d m chargées : %d (distance %d) · zone : %.1f ms · recalcul : %.1f ms · %d images/s" % [Zones.ZONE_SIZE, loaded_zones.size(), load_distance, last_zone_load_ms, last_section_ms, Engine.get_frames_per_second()]
 
-# Ligne ajoutée au mode quand le mode développeur a déjà servi (vide sinon).
+# Lignes ajoutées au mode quand le mode développeur, ou le Créatif (0.1.2.4), a déjà servi (vide sinon).
 func _used_note() -> String:
-	return "
-" + DEVELOPER_USED_NOTE if developer_used else ""
+	return ("\n" + DEVELOPER_USED_NOTE if developer_used else "") + ("\n" + CREATIVE_USED_NOTE if creative_used and not is_test_world() else "")
 
 # Le compteur ne refait son texte que deux fois par seconde pendant le jeu.
 func _update_fps(delta: float) -> void:

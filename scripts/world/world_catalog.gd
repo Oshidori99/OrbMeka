@@ -27,11 +27,23 @@ const DEATH_ITEMS := {DEATH_DROP: "Tombent sur place", DEATH_KEEP: "Gardés"}
 # 0.0.9.2 (#159 monde vivant, décision du 12.12) : « Rattraper le temps » : au retour dans un endroit quitté, les animaux
 # ont continué leur vie (Oui, par défaut) ou sont retrouvés tels quels (Non). Choisi à la création, modifiable ensuite.
 const TIME_OPTIONS := {"day_cycle": {"label": "Jour et nuit", "options": {"cycle": "Jour et nuit", "day": "Toujours le jour"}, "default": "cycle"},
-	"day_length": {"label": "Durée d'une journée", "options": {"12": "12 min", "24": "24 min", "48": "48 min"}, "default": "24"},
+	"day_length": {"label": "Durée d'une journée", "options": {"12": "12 min", "24": "24 min", "48": "48 min"}, "default": "24",
+		# 0.1.2.4 (#199) : dans le panneau de commandes, n'importe quel nombre entier de minutes.
+		"range": Vector2i(6, 120)},
 	"moon_cycle": {"label": "Pleine lune", "options": {"28": "Tous les 28 jours", "8": "Tous les 8 jours"}, "default": "28"},
 	"catch_up": {"label": "Rattraper le temps", "options": {"yes": "Oui", "no": "Non"}, "default": "yes"},
 	# 0.0.9.12 (#333, décisions de l'utilisateur du 12.12) : difficulté du monde (Moyen par défaut ; world.gd).
 	"difficulty": {"label": "Difficulté", "options": {"celeste": "Céleste", "paix": "Paix", "facile": "Facile", "moyen": "Moyen", "difficile": "Difficile"}, "default": "moyen"}}
+
+static func valid_option(key: String, choice: Variant) -> bool:
+	var spec: Dictionary = TIME_OPTIONS.get(key, {})
+	if spec.is_empty() or not choice is String:
+		return false
+	return spec.options.has(choice) or (spec.has("range") and choice.is_valid_int() and choice == str(int(choice)) and int(choice) >= spec.range.x and int(choice) <= spec.range.y)
+
+static func option_text(key: String, choice: String) -> String:
+	return TIME_OPTIONS[key].options.get(choice, choice + " min")
+
 var worlds: Array[Dictionary] = []
 var last_error := ""
 var load_error := ""
@@ -205,12 +217,18 @@ func _load_worlds() -> void:
 		var used: bool = item.get("developer_used", mode == MODE_DEVELOPER) == true or mode == MODE_DEVELOPER
 		var entry := {"id": item.id, "name": clean_name, "seed": int(seed_value), "mode": mode, "developer_used": used, "created": str(item.get("created", "")), "generation": Generation.normalized(item.get("generation", {}))}
 		entry.game_mode = item.get("game_mode") if GAME_MODES.has(item.get("game_mode")) else GAME_CREATIVE
+		if item.get("creative_used") == true:
+			entry.creative_used = true
 		entry.death_items = item.get("death_items") if DEATH_ITEMS.has(item.get("death_items")) else DEATH_DROP
 		for key in TIME_OPTIONS:
-			entry[key] = item.get(key) if TIME_OPTIONS[key].options.has(item.get(key)) else TIME_OPTIONS[key].default
+			entry[key] = item.get(key) if valid_option(key, item.get(key)) else TIME_OPTIONS[key].default
 		# 0.0.8.101 : attributs du monde (seulement ceux qui ne sont pas au défaut) ; absent : monde d'avant 0.0.8.101.
 		if item.get("attributes") is Dictionary:
 			entry.attributes = clean_attributes(item.attributes)
+		# 0.1.2.4 (#199) : réglages du panneau de commandes ; absent : aucun changé.
+		var rules := clean_attributes(item.rules) if item.get("rules") is Dictionary else {}
+		if not rules.is_empty():
+			entry.rules = rules
 		# 0.0.9.2 : versions d'apparition des animaux ; absent : monde pas encore ouvert depuis 0.0.9.2.
 		if item.get("animals") is Dictionary:
 			entry.animals = clean_animals(item.animals)
@@ -372,6 +390,10 @@ func disable_developer_mode(id: String) -> bool:
 	last_error = "Ce monde n'existe plus."
 	return false
 
+# 0.1.2.4 (demande de l'utilisateur) : ce monde est-il passé au moins une fois en Créatif ? Définitif, comme « developer_used ».
+static func creative_used(item: Dictionary) -> bool:
+	return item.get("creative_used", false) == true or item.get("game_mode", GAME_CREATIVE) == GAME_CREATIVE
+
 # 0.0.7 : mode de jeu (Survie ou Créatif) du monde, enregistré dans worlds.json et monde.json.
 func set_game_mode(id: String, game_mode: String) -> bool:
 	last_error = ""
@@ -383,12 +405,15 @@ func set_game_mode(id: String, game_mode: String) -> bool:
 		return false
 	for index in range(worlds.size()):
 		if worlds[index].id == id:
-			var before: String = worlds[index].get("game_mode", GAME_CREATIVE)
-			if before == game_mode:
+			# Un monde tout juste créé n'a pas encore de mode : le Créatif par défaut ne compte pas comme un passage.
+			if worlds[index].get("game_mode", "") == game_mode:
 				return true
+			var before: Dictionary = worlds[index].duplicate()
+			if game_mode == GAME_CREATIVE or before.get("game_mode", "") == GAME_CREATIVE:
+				worlds[index]["creative_used"] = true
 			worlds[index]["game_mode"] = game_mode
 			if not _save_worlds():
-				worlds[index]["game_mode"] = before
+				worlds[index] = before
 				return false
 			_write_base_for(id)
 			return true
@@ -437,42 +462,81 @@ func delete_world(id: String) -> bool:
 			return true
 	last_error = "Ce monde n'existe plus."
 	return false
+
+# Ce qui reste propre à la copie : tout le reste d'un monde est repris, un nouveau réglage compris, sans y penser (0.1.2.4, #431).
+const OWN_KEYS := ["id", "name", "created", "folder"]
+const OWN_FILES := [Store.BASE_FILE, WorldMetadata.STATS_FILE]
+
 func duplicate_world(id: String) -> Dictionary:
 	var original := find_world(id)
 	if original.is_empty():
 		last_error = "Ce monde n'existe plus."
 		return {}
+	var names := _named_worlds().map(func(item: Dictionary) -> String: return str(item.name).to_lower())
 	var number := 1
-	while true:
+	var copy_name := ""
+	while copy_name.is_empty() or copy_name.to_lower() in names:
 		var suffix := " (copie)" if number == 1 else " (copie %d)" % number
-		var copy_name: String = original.name.left(MAX_NAME_LENGTH - suffix.length()) + suffix
-		var exists := false
-		for item in worlds:
-			if item.name.nocasecmp_to(copy_name) == 0:
-				exists = true
-				break
-		if not exists:
-			var copy := create_world(copy_name, str(original.seed), original.get("mode", MODE_DEFAULT), original.get("developer_used", false), original.get("generation", {}))
-			# 0.0.5 : la copie reprend aussi constructions et position (son monde.json reste le sien).
-			if not copy.is_empty():
-				# 0.0.8.101 : la copie garde les attributs.
-				if original.has("attributes"):
-					set_attributes(copy.id, original.attributes)
-					copy = find_world(copy.id)
-				# 0.0.9.2 : la copie garde les mêmes animaux (versions d'apparition et familles enregistrées).
-				if original.has("animals"):
-					set_animals(copy.id, original.animals)
-					copy = find_world(copy.id)
-				var from := world_folder(id)
-				var to := world_folder(copy.id)
-				if DirAccess.dir_exists_absolute(from.path_join(Store.ZONES_DIR)):
-					Store.copy_folder(from.path_join(Store.ZONES_DIR), to.path_join(Store.ZONES_DIR))
-				for file_name: String in [Store.PLAYER_FILE, ANIMALS_FILE]:
-					if FileAccess.file_exists(from.path_join(file_name)):
-						DirAccess.copy_absolute(ProjectSettings.globalize_path(from.path_join(file_name)), ProjectSettings.globalize_path(to.path_join(file_name)))
-			return copy
+		copy_name = original.name.left(MAX_NAME_LENGTH - suffix.length()) + suffix
 		number += 1
-	return {}
+	var copy := create_world(copy_name, str(original.seed), original.get("mode", MODE_DEFAULT), original.get("developer_used", false), original.get("generation", {}))
+	if copy.is_empty():
+		return {}
+	var kept := {}
+	for key: String in original:
+		if not key in OWN_KEYS:
+			kept[key] = original[key]
+	# Tout le dossier du monde (terrain, joueur, objets, eau, animaux…), sauf les fichiers propres à la copie.
+	var from := world_folder(id)
+	if (DirAccess.dir_exists_absolute(from) and not Store.copy_folder(from, world_folder(copy.id), OWN_FILES)) or not _change(copy.id, kept):
+		delete_world(copy.id)
+		last_error = "La copie a échoué : le monde d'origine n'a pas changé."
+		return {}
+	return find_world(copy.id)
+
+# Change des réglages d'un monde (une valeur nulle : le réglage n'est plus gardé), dans worlds.json et monde.json.
+func _change(id: String, values: Dictionary) -> bool:
+	last_error = ""
+	if not load_error.is_empty():
+		last_error = load_error
+		return false
+	for index in range(worlds.size()):
+		if worlds[index].id == id:
+			var before: Dictionary = worlds[index]
+			var after := before.duplicate()
+			for key: String in values:
+				if values[key] == null:
+					after.erase(key)
+				else:
+					after[key] = values[key].duplicate(true) if values[key] is Dictionary else values[key]
+			if after == before:
+				return true
+			worlds[index] = after
+			if not _save_worlds():
+				worlds[index] = before
+				return false
+			_write_base_for(id)
+			return true
+	last_error = "Ce monde n'existe plus."
+	return false
+
+# 0.1.2.4 (#199) : réglages du panneau de commandes (rules.gd) : nom → nombre, seulement ceux qui ne sont pas d'origine.
+func set_rules(id: String, rules: Dictionary) -> bool:
+	var clean := clean_attributes(rules)
+	return _change(id, {"rules": null if clean.is_empty() else clean})
+
+# Tous les réglages du panneau vers un autre monde, ceux de RULE_OPTIONS compris ; ils remplacent les siens.
+const RULE_OPTIONS := ["day_length"]
+func copy_rules(from: String, to: String) -> bool:
+	var source := find_world(from)
+	if source.is_empty():
+		last_error = "Ce monde n'existe plus."
+		return false
+	var values := {"rules": source.get("rules")}
+	for key: String in RULE_OPTIONS:
+		values[key] = source.get(key, TIME_OPTIONS[key].default)
+	return _change(to, values)
+
 # 0.0.9.2 (#324) : versions d'apparition des animaux d'un monde : espèce → entier ≥ 1, rien d'autre. Une espèce que
 # cette version du jeu ne connaît pas est gardée telle quelle (monde ouvert par une version plus récente).
 const AnimalSpecies = preload("res://scripts/animals/animal_species.gd")
@@ -554,7 +618,7 @@ func set_time_option(id: String, key: String, value: String) -> bool:
 	if not load_error.is_empty():
 		last_error = load_error
 		return false
-	if not TIME_OPTIONS.has(key) or not TIME_OPTIONS[key].options.has(value):
+	if not valid_option(key, value):
 		last_error = "Choix inconnu."
 		return false
 	for index in range(worlds.size()):

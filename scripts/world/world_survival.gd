@@ -415,14 +415,36 @@ func _on_landed(height: float, water: float) -> void:
 	# Dans l'eau (assez profonde pour ralentir la marche) : rien.
 	if water > PlayerScript.WADE_DEPTH:
 		return
-	hurt(Health.fall_damage(height, ground_kind_under(player.position) == SmoothTerrain.SAND), "chute")
+	hurt(Health.fall_damage(height, ground_kind_under(player.position) == SmoothTerrain.SAND, Rules.value("points/chute_hauteur", Health.FALL_SAFE), Rules.value("points/chute_metre", Health.FALL_PER_METER)), "chute")
 const KNOCK_DROP := 0.8
+
+# --- 0.1.2.4 (#199) : les dangers réglés dans le panneau de commandes (« degats/<danger> », × 0 à × 3) ---
+# Un danger par cause de hurt ; une espèce : « animaux ». Le facteur s'applique après la difficulté.
+const DANGERS := ["chute", "arbre", "ortie", "feu", "mains"]
+# Par danger, ce que l'arrondi a pris en trop, rendu au coup suivant : à × 0,25, les orties (1 point à la fois) piquent tout de
+# suite, puis une fois sur quatre ; jamais gratuit, sauf à × 0.
+var _hurt_ahead := {}
+
+func ruled_damage(points: int, cause: String) -> int:
+	if Rules.active.is_empty() or points <= 0:
+		return points
+	var danger := cause if cause in DANGERS else ("animaux" if AnimalSpecies.SPECIES.has(cause) else "")
+	var share := Rules.factor("degats/" + danger)
+	if share <= 0.0:
+		return 0
+	if is_equal_approx(share, 1.0):
+		return points
+	var wanted := points * share - float(_hurt_ahead.get(danger, 0.0))
+	var given := maxi(ceili(wanted - 0.001), 0)
+	_hurt_ahead[danger] = given - wanted
+	return given
+
 func hurt(points: int, cause: String = "", push: Vector3 = Vector3.ZERO, exact := false) -> int:
-	if not survival() or points <= 0:
+	if not survival() or points <= 0 or invincible():
 		return 0
 	# 0.0.9.12 (#333) : selon la difficulté du monde (« exact » : déjà décidé, l'éclair de Brioche céleste).
 	if not exact:
-		points = scaled_damage(points)
+		points = ruled_damage(scaled_damage(points), cause)
 		if points <= 0:
 			return 0
 	var lost := health.damage(points)
@@ -635,7 +657,7 @@ func _step_nettles(delta: float) -> void:
 		return
 	nettle_time = 0.0
 	if in_nettles():
-		if hurt(Fibers.NETTLE_WALK, "ortie", _away_from_plant(nettle_here) * NETTLE_KNOCK) > 0 and notice_time <= 0.0:
+		if hurt(Rules.points("points/ortie_marcher", Fibers.NETTLE_WALK), "ortie", _away_from_plant(nettle_here) * NETTLE_KNOCK) > 0 and notice_time <= 0.0:
 			_notify("Les orties piquent !")
 
 # 0.0.9.59 (demande de l'utilisateur) : debout dans un feu de camp allumé, il brûle (Survie) : FIRE_BURN points tout de suite,
@@ -659,12 +681,12 @@ func _step_campfire(delta: float) -> void:
 		var away := Vector3(feet.x - spot.x, 0.0, feet.z - spot.z)
 		if away.length() > FIRE_BURN_RADIUS or feet.y < spot.y - 0.4 or feet.y > spot.y + 0.9:
 			continue
-		_burn_player(FIRE_BURN, away, spot + Vector3.UP * 0.3, "Le feu brûle !")
+		_burn_player(Rules.points("points/feu_camp", FIRE_BURN), away, spot + Vector3.UP * 0.3, "Le feu brûle !")
 		return
 	for tip: Vector3 in ground.torch_flames:
 		var away := Vector3(feet.x - tip.x, 0.0, feet.z - tip.z)
 		if away.length() <= TORCH_BURN_RADIUS and tip.y > feet.y - 0.3 and tip.y < feet.y + TORCH_BURN_HEIGHT:
-			_burn_player(TORCH_BURN, away, tip, "La torche brûle !")
+			_burn_player(Rules.points("points/torche", TORCH_BURN), away, tip, "La torche brûle !")
 			return
 
 func _burn_player(points: int, away: Vector3, flame: Vector3, message: String) -> void:
@@ -946,8 +968,8 @@ func eat_held() -> int:
 	var what: String = ("Vieille pomme" + (" épluchée" if eaten.get("objet") == "pomme_epluchee" else "")) if old else str(Inventory.ITEMS.get(eaten.get("objet", ""), {}).get("nom", "Fruit"))
 	# 0.0.8.65 : une noisette avec sa coque fait perdre de la vie (à décortiquer avec un caillou : O + F, Écorcer / Éplucher).
 	if points < 0:
-		# 0.0.9.60 : aucun dégât en Céleste.
-		var lost := health.damage(-points) if difficulty != "celeste" else 0
+		# 0.0.9.60 : aucun dégât en Céleste ; 0.1.2.4 : ni invincible.
+		var lost := health.damage(-points) if difficulty != "celeste" and not invincible() else 0
 		_notify("%s croquée avec sa coque%s. Décortiquez-la avec un caillou (F)." % [what, " : -%d de vie" % lost if lost > 0 else ""])
 		inventory_unsaved = true
 		notebook_mark("manger")

@@ -27,6 +27,7 @@ const AnimalDetector = preload("res://scripts/animals/animal_detector.gd")
 const Fibers = preload("res://scripts/items/fibers.gd")
 const ToolModels = preload("res://scripts/items/tool_models.gd")
 const StoneHeads = preload("res://scripts/items/stone_heads.gd")
+const Rules = preload("res://scripts/world/rules.gd")
 const DIRT := 2
 const BLOCK_COLORS := [Color("#d8c291"), Color("#888b90"), Color("#855332")]
 const BLOCK_NAMES := ["Sable", "Pierre", "Terre"]
@@ -45,10 +46,16 @@ var terrain_seed: int = TerrainGenerator.SEED
 var world_name := "OrbMeka"
 # Mode du monde, affiché dans Informations du monde (F3).
 var world_mode_text := "Par défaut"
-var developer_mode := false
+var developer_mode := false:
+	set(on):
+		developer_mode = on
+		_wake_rules()
 # 0.0.4.10 : mode développeur utilisé au moins une fois (mention définitive des Informations du monde).
 var developer_used := false
 const DEVELOPER_USED_NOTE := "Mode développeur utilisé au moins une fois."
+# 0.1.2.4 (demande de l'utilisateur) : la même mention pour le Créatif ; ses réglages du panneau comptent alors aussi en Survie.
+var creative_used := false
+const CREATIVE_USED_NOTE := "Passé en Créatif au moins une fois."
 # Réglage Vidéo → Taille du texte, pour les textes affichés en jeu.
 var text_scale := 1.0
 var blocks: Dictionary = {}
@@ -320,8 +327,13 @@ func _update_day(delta: float) -> void:
 		if ahead >= DayNight.DAY:
 			normal_day += 1
 		normal_time = DayNight.day_wrap(ahead)
+		time_held = false
+	elif hour_frozen():
+		_leave_frozen()
+		_hold_time(delta * minutes_per_second())
 	else:
 		_leave_frozen()
+		_release_time()
 		var next := day_time + delta * minutes_per_second()
 		if next >= DayNight.DAY:
 			day_count += 1
@@ -366,10 +378,38 @@ var time_shift := 0
 
 # Le temps d'origine : le jour (0 : le premier) et l'heure (minutes).
 func origin_day() -> int:
-	return maxi(day_count + floori((day_time - time_shift) / DayNight.DAY), 0)
+	return normal_day if time_held else maxi(day_count + floori((day_time - time_shift) / DayNight.DAY), 0)
 
 func origin_time() -> float:
-	return DayNight.day_wrap(day_time - time_shift)
+	return normal_time if time_held else DayNight.day_wrap(day_time - time_shift)
+
+# --- 0.1.2.4 (#199) : figer l'heure (Rules « temps/figee ») ---
+# L'heure et le jour affichés ne bougent plus ; le temps d'origine continue (normal_time, normal_day) et l'écart suit, toujours en
+# minutes entières. Régler l'heure ou le jour reste possible. « Toujours le jour » passe avant.
+# time_held : figée en ce moment (enregistré : « heure_figee »). hour_frozen : ce qui est demandé, lu à chaque image.
+var time_held := false
+
+func hour_frozen() -> bool:
+	return can_set_time() and Rules.on("temps/figee")
+
+func _hold_time(minutes: float) -> void:
+	if not time_held:
+		normal_time = origin_time()
+		normal_day = origin_day()
+		time_held = true
+	var ahead := normal_time + minutes
+	normal_day += floori(ahead / DayNight.DAY)
+	normal_time = DayNight.day_wrap(ahead)
+	_measure_shift()
+
+func _measure_shift() -> void:
+	time_shift = (day_count - normal_day) * int(DayNight.DAY) + int(day_time) - int(normal_time)
+
+# Le temps repart de la minute affichée ; seules ses secondes redeviennent celles du temps d'origine.
+func _release_time() -> void:
+	if time_held:
+		time_held = false
+		_show_minutes(float(normal_day) * DayNight.DAY + normal_time + time_shift)
 
 # « Toujours le jour » : l'heure est figée à midi, rien à régler.
 func can_set_time() -> bool:
@@ -473,7 +513,7 @@ func apply_day_sky() -> void:
 	# SKY_STEP d'écart avec le vrai, pas plus qu'avant sur un PC bon marché (reflets toujours en retard d'une demi-seconde).
 	var sun := sun_time()
 	var ahead := sun
-	if day_cycle != "day":
+	if day_cycle != "day" and not hour_frozen():
 		ahead = sun_time_of(day_time + sky_pause() * 0.5 * minutes_per_second())
 		if DayNight.is_day(ahead) != DayNight.is_day(sun):
 			ahead = sun
@@ -704,7 +744,23 @@ const SIZE_CELLS := [1, 2, 4]
 const PICKAXE := 3
 
 # 0.0.7.2 : inventaire, barre d'objets et mode de jeu du monde (Paramètres → Monde ; « creative » ou « survival »).
-var game_mode := Inventory.CREATIVE
+var game_mode := Inventory.CREATIVE:
+	set(mode):
+		game_mode = mode
+		_wake_rules()
+
+# 0.1.2.4 (#199, choix de l'utilisateur) : les réglages du panneau de commandes comptent en mode développeur, en Créatif, et en
+# Survie si le monde est déjà passé en Créatif ; sinon ils dorment.
+func rules_open() -> bool:
+	return developer_mode or creative_used or game_mode == Inventory.CREATIVE
+
+func _wake_rules() -> void:
+	Rules.wake(rules_open())
+
+# 0.1.2.4 (#199) : le pouvoir « Invincible » : plus aucun dégât, d'où qu'il vienne.
+func invincible() -> bool:
+	return Rules.on("pouvoirs/invincible")
+
 var inventory := Inventory.new()
 var inventory_open := false
 

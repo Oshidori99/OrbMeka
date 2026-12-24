@@ -747,6 +747,10 @@ func ready_to_work() -> bool:
 			return false
 	return true
 
+# Un temps tel qu'il est réglé (0.1.2.4) : « 3 s », « 0,6 s ».
+static func _time_text(seconds: float) -> String:
+	return str(snappedf(seconds, 0.01)).trim_suffix(".0").replace(".", ",") + " s"
+
 func _hint() -> String:
 	if not ready_to_work():
 		return "Choisissez vos objets : ils viennent dans vos mains." + _owned_text()
@@ -755,19 +759,19 @@ func _hint() -> String:
 		"tresser":
 			var cordelette: bool = str(picks.fibres.get("fibres", "")).begins_with("ficelle_")
 			var fast := _flake_chosen()
-			text = "Clic gauche maintenu dans la scène (%s s) : tresser %s de 33 cm." % [str(Rules.braid_seconds(_flake_chosen())).replace(".", ","), "une cordelette (plus épaisse)" if cordelette else "une ficelle"]
+			text = "Clic gauche maintenu dans la scène (%s) : tresser %s de 33 cm." % [_time_text(Rules.braid_seconds(_flake_chosen())), "une cordelette (plus épaisse)" if cordelette else "une ficelle"]
 			text += " Avec l'éclat choisi : deux fois plus vite." if fast else " Choisissez un éclat tranchant (facultatif) : deux fois plus vite."
 		"nouer":
-			text = "Clic gauche maintenu dans la scène : une rangée de mailles toutes les %s s ; relâchez pour finir (%d à %d rangées : plus il y en a, plus les mailles sont serrées)." % [str(Rules.ROW_SECONDS).replace(".", ","), Inventory.BAG_ROWS.x, Inventory.BAG_ROWS.y]
+			text = "Clic gauche maintenu dans la scène : une rangée de mailles toutes les %s ; relâchez pour finir (%d à %d rangées : plus il y en a, plus les mailles sont serrées)." % [_time_text(Rules.craft_seconds("rangee")), Inventory.BAG_ROWS.x, Inventory.BAG_ROWS.y]
 		"tailler":
 			var left := Rules.hits_for(picks.pierre.value, head) - hits
 			text = "Cliquez dans la scène pour frapper : encore %d coup%s." % [left, "s" if left > 1 else ""]
 		"fendre":
-			text = "Clic gauche maintenu dans la scène (%d s) : fendre le bout de la branche." % roundi(Rules.SPLIT_SECONDS)
+			text = "Clic gauche maintenu dans la scène (%s) : fendre le bout de la branche." % _time_text(Rules.craft_seconds("fendre"))
 		"assembler":
 			text = "Cliquez dans la scène : la tête glisse dans la fente."
 		"detresser":
-			text = "Clic gauche maintenu dans la scène (%s s) : la ficelle redonne ses 3 fibres, la cordelette ses 3 ficelles." % str(Rules.UNTWIST_SECONDS).replace(".", ",")
+			text = "Clic gauche maintenu dans la scène (%s) : la ficelle redonne ses 3 fibres, la cordelette ses 3 ficelles." % _time_text(_hold_seconds())
 		"torche":
 			text = "Cliquez dans la scène : une torche (10 h de lumière), ou une torche forte avec l'écorce de pin (2 fois plus de lumière, 5 h). Elle s'allume à un feu de camp."
 		"archet":
@@ -781,15 +785,15 @@ func _hint() -> String:
 		"defaire":
 			text = "Cliquez dans la scène : la tête, le manche (branche fendue) et ce qui reste du lien."
 		"relier":
-			text = "Clic gauche maintenu dans la scène (%d s) : un lien neuf, l'outil retrouve des coups. Une seule fois par outil." % roundi(Rules.RELINK_SECONDS)
+			text = "Clic gauche maintenu dans la scène (%s) : un lien neuf, l'outil retrouve des coups. Une seule fois par outil." % _time_text(_hold_seconds())
 		"ecorcer":
-			text = "Clic gauche maintenu dans la scène (%d s) : une écorce part (1 à 5 selon l'épaisseur), le bois est plus léger. Une noisette se décortique avec un caillou, une pomme s'épluche avec un éclat." % roundi(Rules.BARK_SECONDS)
+			text = "Clic gauche maintenu dans la scène (%s) : une écorce part (1 à 5 selon l'épaisseur), le bois est plus léger. Une noisette se décortique avec un caillou, une pomme s'épluche avec un éclat." % _time_text(_hold_seconds())
 		"epieu":
-			text = "Clic gauche maintenu dans la scène (%d s) : l'éclat taille la pointe de la branche en facettes (l'éclat perd %d usages). Ensuite, durcissez-la au-dessus d'un feu : elle durera deux fois plus." % [roundi(Rules.SPEAR_SECONDS), Rules.SPEAR_WEAR]
+			text = "Clic gauche maintenu dans la scène (%s) : l'éclat taille la pointe de la branche en facettes (l'éclat perd %d usages). Ensuite, durcissez-la au-dessus d'un feu : elle durera deux fois plus." % [_time_text(_hold_seconds()), Rules.SPEAR_WEAR]
 		"gourdin":
-			text = "Clic gauche maintenu dans la scène (%d s) : l'éclat écorce la poignée, le gros bout reste pour frapper." % roundi(Rules.CLUB_SECONDS)
+			text = "Clic gauche maintenu dans la scène (%s) : l'éclat écorce la poignée, le gros bout reste pour frapper." % _time_text(_hold_seconds())
 		"ficeler":
-			text = "Clic gauche maintenu dans la scène : un tour toutes les %s s ; relâchez pour finir (%d à %d tours)." % [str(_turn_seconds()).replace(".", ","), Rules.TURNS_MIN, Rules.TURNS_MAX]
+			text = "Clic gauche maintenu dans la scène : un tour toutes les %s ; relâchez pour finir (%d à %d tours)." % [_time_text(_turn_seconds()), Rules.TURNS_MIN, Rules.TURNS_MAX]
 			text += " Avec la navette choisie : deux fois plus vite." if picks.has("navette_aide") else " Avec une navette (facultatif) : deux fois plus vite."
 	return text + _owned_text()
 
@@ -960,7 +964,7 @@ func release_hold() -> bool:
 	if action == "ficeler":
 		done = finish_bind(floori(hold_time / _turn_seconds()))
 	elif action == "nouer":
-		done = finish_knot(floori(hold_time / Rules.ROW_SECONDS))
+		done = finish_knot(floori(hold_time / Rules.craft_seconds("rangee")))
 	hold_time = 0.0
 	ring.progress = 0.0
 	_rest_hands()
@@ -974,6 +978,13 @@ func _rest_hands() -> void:
 		hand.held.rotation = Vector3.ZERO
 		hand.held.position = FirstPersonHand.PALM
 
+# 0.1.2.4 (#274) : la durée d'un geste répété pendant un travail de « seconds » s : la sienne, ou tout le travail s'il est plus
+# court (réglé dans le panneau de commandes) : le geste se fait et s'entend toujours une fois.
+static func _period(own: float, seconds: float) -> float:
+	return minf(own, seconds)
+
+const ROLL_PERIOD := TAU / 10.0
+
 func step_braid(delta: float) -> bool:
 	if not ready_to_work():
 		return false
@@ -985,18 +996,23 @@ func step_braid(delta: float) -> bool:
 	# Les mains tendent les brins (un peu plus écartées) ; la main droite roule d'avant en arrière.
 	# 0.0.8.75 : la main droite roule vraiment (d'avant en arrière, en montant un peu) ; chaque roulement est annoncé.
 	hands[0].position = hands[0].rest + Vector3(-0.015 * share, 0.0, 0.0)
-	hands[1].position = hands[1].rest + Vector3(0.015 * share, 0.008 * sin(hold_time * 10.0), 0.014 * cos(hold_time * 10.0))
-	if beat((hold_time - delta) * 10.0 / TAU, hold_time * 10.0 / TAU, 0.25):
+	var turn := TAU / _period(ROLL_PERIOD, seconds)
+	hands[1].position = hands[1].rest + Vector3(0.015 * share, 0.008 * sin(hold_time * turn), 0.014 * cos(hold_time * turn))
+	if beat((hold_time - delta) * turn / TAU, hold_time * turn / TAU, 0.25):
 		_impact()
 	# 0.0.8.17 (#224) : les doigts pincent les brins ; la main droite roule (la pince s'ouvre et se ferme un peu).
 	hands[0]._go_pose("pince", 1.0)
-	hands[1]._go_pose("pince", 0.75 + 0.25 * sin(hold_time * 10.0))
+	hands[1]._go_pose("pince", 0.75 + 0.25 * sin(hold_time * turn))
 	for hand in hands:
 		hand._gesture_left = 0.2
 	_draw_strands(share)
 	# 0.0.8.8 (demande de l'utilisateur) : tresser des fibres d'ortie pique un peu (Survie), chaque seconde.
-	if picks.fibres.fibres == "fibre_ortie" and floori(hold_time) > floori(hold_time - delta) and world.has_method("hurt"):
-		world.hurt(Fibers.NETTLE_BRAID, "ortie")
+	# 0.1.2.4 (#274) : chaque seconde du temps d'origine : tresser plus vite ou plus lentement pique autant.
+	if picks.fibres.fibres == "fibre_ortie" and world.has_method("hurt"):
+		var origin := Rules.BRAID_SECONDS * (Rules.BRAID_FLAKE_FACTOR if _flake_chosen() else 1.0)
+		var stings := floori(share * origin) - floori(clampf((hold_time - delta) / seconds, 0.0, 1.0) * origin)
+		if stings > 0:
+			world.hurt(Rules.WorldRules.points("points/ortie_tresser", Fibers.NETTLE_BRAID) * stings, "ortie")
 	if hold_time < seconds:
 		return false
 	hold_time = 0.0
@@ -1180,17 +1196,15 @@ func make_fire() -> bool:
 func _hold_seconds() -> float:
 	match action:
 		"detresser":
-			return Rules.UNTWIST_SECONDS
+			return Rules.craft_seconds("detresser")
 		"relier":
-			return Rules.RELINK_SECONDS
+			return Rules.craft_seconds("relier")
 		"ecorcer":
 			if picks.has("bois") and Rules.PEELED.has(picks.bois.value.get("objet", "")):
-				return float(Rules.PEEL_SECONDS[picks.bois.value.objet])
-			return Rules.BARK_SECONDS
-		"epieu":
-			return Rules.SPEAR_SECONDS
-		"gourdin":
-			return Rules.CLUB_SECONDS
+				return Rules.craft_seconds(picks.bois.value.objet)
+			return Rules.craft_seconds("ecorcer")
+		"epieu", "gourdin":
+			return Rules.craft_seconds(action)
 	return 1.0
 
 func step_hold(delta: float) -> bool:
@@ -1259,36 +1273,41 @@ const UNTWIST_PERIOD := 0.5
 const ALONG_WOOD := Vector3(-0.97, 0.24, 0.0)
 
 func _hold_motion(delta: float) -> void:
+	var seconds := _hold_seconds()
 	match action:
 		"relier":
 			# Refaire le lien : les mêmes tours que pour ficeler, un par seconde.
-			_wind(hold_time, hold_time - delta)
+			var period := _period(1.0, seconds)
+			_wind(hold_time / period, (hold_time - delta) / period)
 		"detresser":
 			# La main droite pince près de la gauche, puis tire le brin en s'écartant (il se déroule).
-			var phase := hold_time / UNTWIST_PERIOD
+			var period := _period(UNTWIST_PERIOD, seconds)
+			var phase := hold_time / period
 			var p := fposmod(phase, 1.0)
 			var away := smoothstep(0.25, 0.8, p) * (1.0 - smoothstep(0.85, 1.0, p))
 			hands[1].position = hands[1].rest + Vector3(-0.1 + 0.11 * away, 0.015 + 0.01 * sin(p * TAU), 0.02 * sin(p * TAU))
-			if beat((hold_time - delta) / UNTWIST_PERIOD, phase, 0.25):
+			if beat((hold_time - delta) / period, phase, 0.25):
 				_impact()
 		_:
 			if _roles().has("casse"):
 				# Décortiquer : le caillou de la main droite se lève, puis frappe la coque dans la paume gauche.
-				var phase := hold_time / TAP_PERIOD
+				var tap := _period(TAP_PERIOD, seconds)
+				var phase := hold_time / tap
 				var p := fposmod(phase, 1.0)
 				var up := smoothstep(0.0, 0.55, p) * (1.0 - smoothstep(0.62, 0.78, p))
 				hands[1].position = hands[0].rest + Vector3(0.09, 0.05 + 0.08 * up, 0.0)
-				if beat((hold_time - delta) / TAP_PERIOD, phase, 0.78):
+				if beat((hold_time - delta) / tap, phase, 0.78):
 					_impact()
 				return
 			# Écorcer, éplucher : l'éclat se pose loin sur le bois, mord, puis tire vers soi (l'écorce part) ; la main se
 			# relève pour revenir.
-			var phase := hold_time / PEEL_PERIOD
+			var period := _period(PEEL_PERIOD, seconds)
+			var phase := hold_time / period
 			var p := fposmod(phase, 1.0)
 			var far := smoothstep(0.0, 0.25, p) if p < 0.3 else 1.0 - smoothstep(0.3, 0.75, p)
 			var lifted := 1.0 - smoothstep(0.2, 0.3, p) if p < 0.5 else smoothstep(0.75, 0.9, p)
 			hands[1].position = hands[1].rest + Vector3(-0.05, 0.015, 0.0) + ALONG_WOOD * (0.13 * far) + Vector3(0.0, 0.03 * lifted, 0.02 * lifted)
-			if beat((hold_time - delta) / PEEL_PERIOD, phase, 0.3):
+			if beat((hold_time - delta) / period, phase, 0.3):
 				_impact()
 
 # Des tours autour du haut du manche tenu dans la main gauche (ficeler, refaire le lien) : la main droite tourne, et
@@ -1529,21 +1548,23 @@ func step_split(delta: float) -> bool:
 	if not ready_to_work():
 		return false
 	hold_time += delta
-	var share := clampf(hold_time / Rules.SPLIT_SECONDS, 0.0, 1.0)
+	var seconds := Rules.craft_seconds("fendre")
+	var share := clampf(hold_time / seconds, 0.0, 1.0)
 	ring.progress = share
 	# 0.0.8.75 : de vrais petits coups : l'éclat se lève, s'abat sur le bout de la branche (moment annoncé), et s'enfonce
 	# un peu plus à chaque coup.
-	var phase := hold_time / SPLIT_PERIOD
+	var period := _period(SPLIT_PERIOD, seconds)
+	var phase := hold_time / period
 	var p := fposmod(phase, 1.0)
 	var up := smoothstep(0.0, 0.55, p) * (1.0 - smoothstep(0.62, 0.78, p))
 	hands[1].position = hands[1].rest + Vector3(-0.045, 0.07 * up - 0.02 * share, 0.0)
-	if beat((hold_time - delta) / SPLIT_PERIOD, phase, 0.78):
+	if beat((hold_time - delta) / period, phase, 0.78):
 		_impact()
 	# 0.0.8.17 (#224) : les deux mains serrent (la branche, l'éclat qu'on enfonce).
 	for hand in hands:
 		hand._go_pose("prise", 1.0)
 		hand._gesture_left = 0.2
-	if hold_time < Rules.SPLIT_SECONDS:
+	if hold_time < seconds:
 		return false
 	hold_time = 0.0
 	holding = false
@@ -1690,18 +1711,19 @@ func step_knot(delta: float) -> bool:
 	if not ready_to_work():
 		return false
 	hold_time += delta
-	var rows := mini(floori(hold_time / Rules.ROW_SECONDS), Inventory.BAG_ROWS.y)
-	ring.progress = clampf(hold_time / (Rules.ROW_SECONDS * Inventory.BAG_ROWS.y), 0.0, 1.0)
+	var seconds := Rules.craft_seconds("rangee")
+	var rows := mini(floori(hold_time / seconds), Inventory.BAG_ROWS.y)
+	ring.progress = clampf(hold_time / (seconds * Inventory.BAG_ROWS.y), 0.0, 1.0)
 	# 0.0.8.75 : à chaque rangée, les mains se rejoignent (le nœud se fait), puis tirent d'un coup chacune de son côté
 	# pour le serrer (moment annoncé) et reviennent.
-	var phase := hold_time / Rules.ROW_SECONDS
+	var phase := hold_time / seconds
 	var p := fposmod(phase, 1.0)
 	var near := smoothstep(0.0, 0.45, p) * (1.0 - smoothstep(0.55, 0.7, p))
 	var pull := smoothstep(0.55, 0.7, p) * (1.0 - smoothstep(0.75, 1.0, p))
 	var across := 0.07 * near - 0.03 * pull
 	hands[0].position = hands[0].rest + Vector3(across, 0.025 * near, 0.0)
 	hands[1].position = hands[1].rest + Vector3(-across, 0.025 * near, 0.0)
-	if beat((hold_time - delta) / Rules.ROW_SECONDS, phase, 0.7):
+	if beat((hold_time - delta) / seconds, phase, 0.7):
 		_impact()
 	for hand in hands:
 		hand._go_pose("pince", 0.7 + 0.3 * maxf(near, pull))

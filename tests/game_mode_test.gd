@@ -36,6 +36,8 @@ func _run() -> void:
 	check(not app.settings_tabs.world.visible and app.settings_section == "general", "home settings: no Monde tab, general opens")
 	app.settings_back_button.pressed.emit()
 	check(app.catalog.find_world(first.id).get("game_mode") == null or app.catalog.find_world(first.id).get("game_mode") == Catalog.GAME_CREATIVE, "new world: creative by default")
+	# Comme la page de création : le mode choisi est toujours enregistré.
+	app.catalog.set_game_mode(first.id, Catalog.GAME_CREATIVE)
 	# En partie : Monde ouvert en premier, Survie à gauche, Créatif à droite.
 	app.open_world(first.id)
 	app.pause_game()
@@ -52,6 +54,29 @@ func _run() -> void:
 	check(base.get("data", {}).get("mode_de_jeu") == Catalog.GAME_SURVIVAL, "mode saved in monde.json")
 	var reloaded := Catalog.new(fixture + ".worlds")
 	check(reloaded.find_world(first.id).game_mode == Catalog.GAME_SURVIVAL and reloaded.find_world(second.id).game_mode == Catalog.GAME_CREATIVE, "mode read again, per world")
+	check(reloaded.find_world(first.id).creative_used and app.active_world.creative_used and app.active_world._used_note().contains("Créatif"), "0.1.2.4: once in Créatif, the mark stays, in the world information too")
+	check(app.world_details_text(app.catalog.find_world(first.id)).contains("déjà passé en Créatif") and base.data.creatif_utilise, "and in its details and monde.json")
+	creative.pressed.emit()
+	check(app.catalog.find_world(first.id).game_mode == Catalog.GAME_CREATIVE and not app.creative_gate.visible, "already marked: no more warning")
+	app.return_to_worlds()
+	# 0.1.2.4 : un monde créé en Survie : le premier passage en Créatif prévient d'abord.
+	var third: Dictionary = app.catalog.create_world("Troisième", "7")
+	app.catalog.set_game_mode(third.id, Catalog.GAME_SURVIVAL)
+	check(not Catalog.creative_used(app.catalog.find_world(third.id)), "created in Survie: no mark")
+	app.open_world(third.id)
+	app.pause_game()
+	app.pause_settings_button.pressed.emit()
+	check(not app.active_world.rules_open() and app.active_world._used_note() == "", "its commands stay closed")
+	creative.button_pressed = true
+	creative.pressed.emit()
+	check(app.creative_gate.visible and survival.button_pressed and app.catalog.find_world(third.id).game_mode == Catalog.GAME_SURVIVAL, "a warning first, still in Survie")
+	app.creative_cancel.pressed.emit()
+	check(not app.creative_gate.visible and not Catalog.creative_used(app.catalog.find_world(third.id)), "cancelled: no mark")
+	creative.pressed.emit()
+	app.creative_confirm.pressed.emit()
+	check(creative.button_pressed and not app.creative_gate.visible and app.active_world.game_mode == Catalog.GAME_CREATIVE, "confirmed: Créatif")
+	survival.pressed.emit()
+	check(app.active_world.rules_open() and Catalog.new(fixture + ".worlds").find_world(third.id).creative_used, "back in Survie: the commands stay open, the mark is kept")
 	app.return_to_worlds()
 	# Autre monde : son propre mode.
 	app.open_world(second.id)
