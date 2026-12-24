@@ -211,8 +211,10 @@ L'utilisateur peut lancer Claude Code dans le cloud depuis son téléphone, sur 
   - Après les trois séries de gameplay, vers la 0.2 : #334 (célestes enfermés).
   - Toujours garder ouvertes, comme rappel : #43 (optimisation) et #44 (sécurité). La 0.1 est un repère, pas une série.
 - **0.1.1 — Paramètres 3** : plan validé dans docs/idees/0.1.1-aide-et-info.md, en 3 versions. 0.1.1.1 (accueil 0.1, raccourcis, carnet en
-  onglets) ; puis, à chaque fois après « vas-y » : 0.1.1.2 (effort élevé, nouveau chat : aide et info #285, problème clavier #286, détection #139,
-  détecter les problèmes #287, pause #415, case « Tailler » et trait du carnet #418, notes de version et « i » du launcher #419) et 0.1.1.3 (effort extra : monde de test #289, bouton « Tester le clavier et jouer » #288). Accueil de la
+  onglets) ; puis, à chaque fois après « vas-y » : 0.1.1.2 (effort élevé, nouveau chat : aide et info #285,
+  pause #415, case « Tailler » et trait du carnet #418, notes de version et « i » du launcher #419) et 0.1.1.3 (effort extra, fin de série donc
+  Release : problème clavier #286, détection du clavier #139, détecter les problèmes #287, monde de test #289, bouton « Tester le clavier
+  et jouer » #288). Accueil de la
   série suivante : SERIES_NAME et SERIES_RANK (scripts/menus/menu_showcase.gd). Carnet : les à-côtés d'une case directement sous elle.
 
 ## Nouvelle version
