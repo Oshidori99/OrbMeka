@@ -348,7 +348,7 @@ func _pages() -> void:
 	check(app.check_report.visible and app.menu_scroll.size.y <= app.menu_stack.size.y + 1.0, "report shown again: the panel keeps the height of its content")
 	tap(KEY_ESCAPE)
 	check(app.help_topic.is_empty() or app.page != "settings", "Escape leaves the page")
-	# Tester le clavier et jouer.
+	# Tester le clavier et monde de test.
 	app.show_page("home")
 	app.information_button.pressed.emit()
 	app.keyboard_test_button.pressed.emit()

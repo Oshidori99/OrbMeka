@@ -549,6 +549,12 @@ func _aimed_wood_value(aim: Dictionary) -> Dictionary:
 	_looked_wood_cache[key] = value
 	return value
 
+# 0.1.1.3 (signalé par l'utilisateur) : matières du sol sans objet à prendre : leur nom quand on les vise.
+const BARE_GROUND_NAMES := {SmoothTerrain.SNOW: "Neige", SmoothTerrain.COAL: "Charbon", SmoothTerrain.MOTHER_ROCK: "Roche-mère (incassable)"}
+
+func _seen_ground_kind(hit: Dictionary) -> int:
+	return seen_kind_for(dig_center(hit), seen_kind(hit.position - hit.normal * 0.1))
+
 func looked_text(hit: Dictionary) -> String:
 	if not is_instance_valid(player):
 		return ""
@@ -592,7 +598,9 @@ func looked_text(hit: Dictionary) -> String:
 	if collider.is_in_group("rocks"):
 		return "Rocher"
 	var copy := aimed_copy(hit)
-	return Inventory.item_name(copy) if not copy.is_empty() else ""
+	if not copy.is_empty():
+		return Inventory.item_name(copy)
+	return BARE_GROUND_NAMES.get(_seen_ground_kind(hit), "") if collider.is_in_group("ground") else ""
 
 # 0.0.8.35 : l'objet dont on montre l'image à côté du nom de ce qu'on vise (ItemIcons) ; "" sans image.
 func looked_item(hit: Dictionary) -> String:
@@ -633,8 +641,7 @@ func aimed_copy(hit: Dictionary) -> Dictionary:
 		return {}
 	if not aimed_grass(hit).is_empty():
 		return Inventory.catalog_item(TURF_ITEM)
-	var point := dig_center(hit)
-	var kind: int = seen_kind_for(point, seen_kind(hit.position - hit.normal * 0.1))
+	var kind := _seen_ground_kind(hit)
 	var id: String = {SmoothTerrain.SAND: "sable", SmoothTerrain.DIRT: "terre", SmoothTerrain.CLAY: "argile", SmoothTerrain.MUD: "boue", SmoothTerrain.GRAVEL: "gravier", SmoothTerrain.NEEDLES: "terre", SmoothTerrain.STONE: "pierre", SmoothTerrain.LIMESTONE: "calcaire", SmoothTerrain.DARK_STONE: "pierre_sombre", SmoothTerrain.FLINT: "silex"}.get(kind if kind >= 0 else SmoothTerrain.DIRT, "")
 	return Inventory.catalog_item(id) if not id.is_empty() else {}
 

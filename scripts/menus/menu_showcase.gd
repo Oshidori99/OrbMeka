@@ -13,7 +13,7 @@ extends Node3D
 # Chacun prend son modèle Blender, sinon une forme simple (character_model.gd, partagé avec le jeu).
 # Le reste du fichier (sol, gazon, plage, ciel, caméra) ne change pas d'une version à l'autre.
 const NEWS_VERSION := "0.1.1.3"
-const NEWS_TEXT := "Aide et info : tester le clavier et jouer
+const NEWS_TEXT := "Aide et info : tester le clavier et monde de test
 Monde de test : arbres, animaux, étang, grotte, sans rien créer"
 
 # 0.0.3.25 : les nouveautés en aller-retour sur l'herbe libre, devant la place de sable et pierre (sous le panneau des

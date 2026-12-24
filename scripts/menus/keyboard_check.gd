@@ -1,6 +1,6 @@
 extends RefCounted
 # 0.1.1.3 (#287, #288) : le test guidé du clavier et son rapport, sans affichage : app_keyboard.gd les montre dans « Détecter
-# les problèmes » et dans « Tester le clavier et jouer ». Rien n'est envoyé, rien n'est gardé.
+# les problèmes » et dans « Tester le clavier et monde de test ». Rien n'est envoyé, rien n'est gardé.
 const Controls = preload("res://scripts/menus/controls.gd")
 const KeyboardLayout = Controls.KeyboardLayout
 

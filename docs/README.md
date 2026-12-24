@@ -11,7 +11,7 @@ Fin de la série 0.1.1. Demandes de l'utilisateur. Les mondes ne changent pas.
 - **Problème clavier** (#286, Paramètres → Aide et info) : clavier de l'ordinateur et clavier du jeu, touche reçue en direct sur un clavier
   dessiné ; sur le Web, la liste des navigateurs essayés.
 - **Détecter les problèmes** (#287) : test guidé, liste verte, orange ou rouge avec quoi faire, « Copier le rapport » ; rien n'est envoyé.
-- **Tester le clavier et jouer** (#288) : case d'Aide et info ; quelques touches (« Passer » possible), puis le monde de test.
+- **Tester le clavier et monde de test** (#288) : case d'Aide et info ; quelques touches (« Passer » possible), puis le monde de test.
 - **Accueil** (#423) : « Aide et info » à la place d'« Informations » : les mêmes cases que dans Paramètres, avec « Informations du jeu » (tout
   ce que disait l'ancienne page).
 - **Monde de test** (#289) : 64 × 64 m, un exemple de chaque arbre, plante, rocher, matière du sol et animal, étang, colline et grotte ; un mur
@@ -19,7 +19,7 @@ Fin de la série 0.1.1. Demandes de l'utilisateur. Les mondes ne changent pas.
 - **Mini-carte** : elle s'arrête au bord du monde.
 - **Tests réussis** : 46 choisis en local (menus, clavier, commandes, pause, monde de test, arbres, animaux, terrain, sauvegarde…) ; captures
   regardées en rendu PC et Web ; version Web essayée dans Edge, et dans Brave à l'intérieur d'une autre page.
-- **À tester** : accueil → Aide et info → « Informations du jeu », puis « Tester le clavier et jouer » ; dans le monde de test, courir, nager et voler contre le mur, y lancer l'épieu, descendre
+- **À tester** : accueil → Aide et info → « Informations du jeu », puis « Tester le clavier et monde de test » ; dans le monde de test, courir, nager et voler contre le mur, y lancer l'épieu, descendre
   dans la grotte au pied de la colline ; Paramètres → Aide et info → « Problème clavier » et « Détecter les problèmes » → « Copier le rapport » ; sur le
   Web, tenir Z puis cliquer hors du jeu (le personnage doit s'arrêter), dans Brave et surtout dans **Dia, Firefox et Safari** (pas encore essayés).
 
@@ -72,7 +72,7 @@ Début de la série 0.1.1 — Paramètres 3 : Aide et clavier. Demandes de l'uti
 
 Les menus marchent aussi au clavier : Tab, flèches, Entrée, Espace ; Échap revient en arrière.
 
-**Sans rien créer** : « Tester le clavier et jouer » (accueil → Aide et info) vérifie quelques touches, puis ouvre le **monde de test** : 64 × 64 m, en
+**Sans rien créer** : « Tester le clavier et monde de test » (accueil → Aide et info) vérifie quelques touches, puis ouvre le **monde de test** : 64 × 64 m, en
 Créatif, un exemple de chaque arbre, plante, rocher, matière du sol et animal, entouré d'un mur invisible ; tout neuf à chaque entrée, rien n'y est enregistré.
 
 ## Mondes sauvegardés

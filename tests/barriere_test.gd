@@ -37,6 +37,7 @@ func _run() -> void:
 	Engine.max_physics_steps_per_frame = 8 * HASTE
 	Engine.time_scale = HASTE
 	await _open()
+	await _names()
 	await _cave_walk()
 	await _walls()
 	await _digging()
@@ -163,6 +164,30 @@ func _open() -> void:
 
 func _inside(at: Vector3) -> bool:
 	return absf(at.x) <= TestTerrain.WALLS + 0.001 and absf(at.z) <= TestTerrain.WALLS + 0.001
+
+# Chaque matière visée dit son nom, même sans objet à prendre (neige, charbon, Roche-mère au fond de la grotte).
+func _names() -> void:
+	var seen := {}
+	var spots := {}
+	for index in range(TestTerrain.PATCHES.size()):
+		var middle: Vector2 = TestTerrain.patch_corner(index) + Vector2.ONE * TestTerrain.PATCH_SIDE * 0.5
+		spots[TestTerrain.PATCHES[index]] = Vector3(middle.x, world.terrain.height_at(middle.x, middle.y), middle.y)
+	var lowest := Vector3.INF
+	for zone: Vector3i in world.terrain._cave_zones:
+		for node: Dictionary in world.terrain._cave_zones[zone]:
+			if node.at.y < lowest.y:
+				lowest = node.at
+	spots[SmoothTerrain.MOTHER_ROCK] = lowest
+	player.camera.rotation.x = -PI * 0.5
+	for kind: int in spots:
+		player.position = spots[kind] + Vector3.UP * 0.2
+		await physics_frame
+		await physics_frame
+		seen[kind] = world.looked_text(player.get_target())
+	player.camera.rotation.x = 0.0
+	print("noms : ", seen)
+	check(not seen.values().has(""), "every ground says its name")
+	check(seen[SmoothTerrain.SNOW] == "Neige" and seen[SmoothTerrain.COAL] == "Charbon" and str(seen[SmoothTerrain.MOTHER_ROCK]).begins_with("Roche-mère"), "snow, coal and mother rock too")
 
 # La grotte se parcourt à pied, sans sauter : jusqu'au fond, puis jusqu'à la sortie.
 func _cave_walk() -> void:

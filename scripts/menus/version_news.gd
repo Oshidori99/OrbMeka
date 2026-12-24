@@ -6,7 +6,7 @@ const Generation = preload("res://scripts/terrain/world_generation.gd")
 const MENUS_VERSION := 25
 const MENUS := [
 	{"menu": "Accueil", "version": "0.1.1.3", "text": "bouton « Aide et info » à la place d'« Informations » : les mêmes cases que dans Paramètres, dont « Informations du jeu »"},
-	{"menu": "Paramètres", "version": "0.1.1.3", "text": "Aide et info : « Tester le clavier et jouer » (quelques touches, puis le monde de test), « Problème clavier » (QWERTZ, QWERTY ou AZERTY, reconnu ou choisi) et « Détecter les problèmes » (test guidé et rapport à copier)"},
+	{"menu": "Paramètres", "version": "0.1.1.3", "text": "Aide et info : « Tester le clavier et monde de test » (quelques touches, puis le monde de test), « Problème clavier » (QWERTZ, QWERTY ou AZERTY, reconnu ou choisi) et « Détecter les problèmes » (test guidé et rapport à copier)"},
 	{"menu": "Contrôles", "version": "0.1.1.3", "text": "« Adapter mes touches » après un changement de clavier : seulement celles que vous n'avez pas choisies"},
 	{"menu": "Paramètres", "version": "0.1.1.2", "text": "« Aide et info » remplace l'onglet Licences ; la page Licences est dedans, entière"},
 	{"menu": "Pause", "version": "0.1.1.2", "text": "interrupteur « Le jeu continue pendant la pause » : le monde s'arrête (par défaut) ou continue derrière le menu"},

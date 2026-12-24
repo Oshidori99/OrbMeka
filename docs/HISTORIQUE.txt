@@ -7,7 +7,7 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 - Accueil : le bouton « Aide et info » remplace « Informations ». Il ouvre les mêmes cases que Paramètres → Aide et info ; Retour ramène à l'accueil.
 - Informations du jeu : nouvelle case d'Aide et info. Elle contient tout ce qui était dans « Informations » (taille du monde, Génération du monde, Mises à jour).
 - Informations du jeu, Retour : le bouton reste toujours visible en bas, comme dans Licences ; seul le texte défile.
-- Tester le clavier et jouer : nouvelle case d'Aide et info. Elle te demande quelques touches (« Passer » pour sauter), puis ouvre le monde de test. S'il y a un problème, elle le montre d'abord, avec « Jouer quand même ». Pendant une partie, cette case est cachée.
+- Tester le clavier et monde de test : nouvelle case d'Aide et info. Elle te demande quelques touches (« Passer » pour sauter), puis ouvre le monde de test. S'il y a un problème, elle le montre d'abord, avec « Jouer quand même ». Pendant une partie, cette case est cachée.
 - Clavier reconnu : le jeu reconnaît QWERTZ, QWERTY et AZERTY, sur PC et sur le Web. Le nom des touches affiché suit ton vrai clavier (avant, sur le Web : toujours celui d'un QWERTY).
 - Clavier sur le Web : aucun navigateur ne donne le nom du clavier. Chrome et Edge le laissent deviner quand le jeu est seul dans son onglet ; sinon, un appui sur la lettre Z suffit.
 - Clavier sur le Web, page quittée : si le jeu perd le clavier, le personnage s'arrête (avant : il pouvait continuer d'avancer si une touche était tenue).
@@ -24,6 +24,7 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 - Monde de test, bord : un mur invisible tout autour. Rien ne le passe : ni toi (à pied, à la nage, en volant ou en creusant), ni les animaux, ni un épieu, une balle ou un objet lancé, ni un arbre abattu, ni l'eau. Derrière, il n'y a rien à voir ni à calculer.
 - Monde de test, mode : tu peux passer en Survie dans la pause (Paramètres → Monde). Il revient en Créatif à la prochaine entrée.
 - Monde de test, remis à neuf : tout ce que tu y fais disparaît quand tu en sors. Rien n'est enregistré, il n'est pas dans « Mes mondes », et le menu Échap te ramène à l'accueil.
+- Nom de ce que tu vises : la neige, le charbon et la Roche-mère disent maintenant leur nom, dans tous les mondes (avant : aucun texte).
 - Sol plat jamais touché : il porte maintenant jusqu'au bord de son dessin (avant : un épieu ou une balle pouvait traverser une bande de 25 cm).
 - Mini-carte : au bord du monde, elle s'arrête au bord (avant : la couleur du bord continuait au-delà).
 - Tes mondes ne changent pas.

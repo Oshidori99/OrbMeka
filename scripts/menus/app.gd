@@ -775,7 +775,7 @@ func show_page(next_page: String) -> void:
 		settings_tabs.world.visible = in_world
 		if in_world:
 			_refresh_world_section()
-		# 0.1.1.3 : « Tester le clavier et jouer » quitterait la partie : seulement depuis l'accueil.
+		# 0.1.1.3 : « Tester le clavier et monde de test » quitterait la partie : seulement depuis l'accueil.
 		keyboard_test_button.visible = not in_world
 		_show_help_alone(false)
 		show_settings_section("world" if in_world else "general")

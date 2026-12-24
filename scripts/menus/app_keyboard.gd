@@ -1,6 +1,6 @@
 extends "res://scripts/menus/app_settings.gd"
 # Menus du jeu, partie 5 sur 6 (0.1.1.3) : le clavier : « Problème clavier » (#286) et « Détecter les problèmes » (#287) dans
-# Paramètres → Aide et info, et la page « Tester le clavier et jouer » (#288). Constantes et variables communes : app_base.gd.
+# Paramètres → Aide et info, et la page « Tester le clavier et monde de test » (#288). Constantes et variables communes : app_base.gd.
 # La disposition : keyboard_layout.gd ; le test guidé et le rapport : keyboard_check.gd ; le clavier dessiné : keyboard_view.gd.
 const KeyboardLayout = Controls.KeyboardLayout
 const KeyboardCheck = preload("res://scripts/menus/keyboard_check.gd")
@@ -75,13 +75,13 @@ func _build_keyboard_topic(topic: String, parent: Node) -> void:
 
 # La page « keyboard_test » (appelé une fois par app.gd, _build_interface).
 func _build_keyboard_test(stack: Node) -> void:
-	keyboard_test_page = _page(stack, "Tester le clavier et jouer")
+	keyboard_test_page = _page(stack, "Tester le clavier et monde de test")
 	pages.keyboard_test = _page_root(keyboard_test_page)
 	keyboard_test_back = _button("Retour", _page_root(keyboard_test_page), leave_keyboard_test)
 	keyboard_named = _keyboard_id()
 	_ask_keyboard()
 
-# Case « Tester le clavier et jouer » d'Aide et info (depuis l'accueil ou depuis Paramètres : Retour y revient).
+# Case « Tester le clavier et monde de test » d'Aide et info (depuis l'accueil ou depuis Paramètres : Retour y revient).
 var _test_from_home := false
 
 func open_keyboard_test() -> void:

@@ -120,7 +120,7 @@ const HELP_TOPICS := {
 	# 0.1.1.3 (#423) : l'ancienne page « Informations » de l'accueil.
 	"game_info": {"name": "Informations du jeu", "image": "infos_jeu"},
 	# 0.1.1.3 (#286, #287, #288) : le clavier (app_keyboard.gd). « keyboard_play » ouvre sa propre page.
-	"keyboard_play": {"name": "Tester le clavier et jouer", "image": "clavier_jouer"},
+	"keyboard_play": {"name": "Tester le clavier et monde de test", "image": "clavier_jouer"},
 	"keyboard": {"name": "Problème clavier", "image": "clavier"},
 	"keyboard_check": {"name": "Détecter les problèmes", "image": "clavier_verifie"},
 	"licences": {"name": "Licences", "image": "licences"},
