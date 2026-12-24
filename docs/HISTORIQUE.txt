@@ -3,6 +3,24 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Enfin un jeu (presque) — Paramètres 4 : Menus et réglages » (0.1.2) ===
 
+0.1.2.5 — Un temps pour chaque outil, et l'usure
+- Creuser (Alt + C → Réglages du joueur) : le temps se règle à part « À la main » et avec la « Pioche en pierre », matière par matière. Tant que la pioche n'est pas réglée, elle suit la main : terre à la main 2 fois plus lente, terre à la pioche 2 fois plus lente aussi.
+- Bois : pareil, « À la main », « Hache en pierre » et « Éclats » ont chacun leur page (avant : un seul temps pour tout).
+- Éclats tranchants : le silex est maintenant le meilleur, les autres éclats sont un peu plus lents (avant : tous pareils). Fibres : 1 s au silex, 1,5 s avec un autre ; tresser une ficelle : 1 s et 1,5 s ; écorce de pin : 6 s et 8 s (3 s à la hache).
+- Un éclat dans chaque main : c'est le plus rapide qui sert et qui s'use.
+- Récolter (nouveau dossier) : le temps pour les fibres et les lianes (2 s à la main), pour l'herbe (0,35 s) et pour arracher une plante (1,2 s). Pour les fibres, chaque sorte d'éclat a aussi son temps.
+- Fabriquer : tresser avec un éclat et ficeler avec une navette ont leur propre temps.
+- Manger (nouveau dossier) : le temps de chaque aliment et de l'orbe de retour.
+- Pomme et noisette : une demi-seconde de plus pour les manger. Pomme : 1,5 s (avant 1 s) ; noisette : 1 s (avant 0,5 s). La viande et le poisson ne changent pas.
+- Feu et torches (nouveau dossier) : le temps de chaque geste (allumer, nourrir, cuire, durcir), et combien de minutes brûlent une torche (10), une torche forte (5), un feu neuf (2) et un feu bien nourri (24 au plus).
+- Usure (nouveau dossier) : la vitesse d'usure de tout, ou de chaque outil (hache, pioche, archet, épieu, navette, éclats, sacs), de 0 à 1000 %. À 0 %, l'outil ne s'use plus et sa barre disparaît ; elle revient où elle en était si tu remets l'usure.
+- Haut du panneau de commandes : « ← » quitte tout de suite, vers le jeu ou les Paramètres selon d'où tu viens ; « ‹ », juste à côté, recule d'un dossier (avant : un seul bouton « Retour » pour les deux).
+- Échap dans le panneau : quitte tout de suite, comme « ← » (avant : un dossier à la fois).
+- Carnet de route (C), onglet Commandes : une nouvelle ligne tout en bas, « Créatif et développeur », puis « Panneau de commandes », « Voler » et « Boussoles ». Elle explique comment passer en Créatif ou en mode développeur.
+- Boussoles (carnet) : leur case se coche maintenant en Créatif, avec Tab, la boussole en main (avant : jamais).
+- Textes du carnet et de la fabrication : ils ne donnent plus un temps faux quand tu l'as réglé.
+- Toujours le jour : l'enlever pendant la pause puis quitter faisait perdre l'heure normale ; à la réouverture, le monde reprend maintenant à la bonne heure.
+
 0.1.2.4 — Temps, dangers et accueil à ta façon
 - Réglages du joueur (Alt + C) : un nouveau dossier pour changer les temps du jeu. Chaque ligne a son image, un petit et un grand cran de chaque côté (−10 %, −1 %, +1 %, +10 %, ou −1, −0,1, +0,1, +1 pour des secondes), et la valeur d'origine toujours écrite dessous, avec ↻ pour y revenir. On peut aussi taper un nombre ou se servir de la molette.
 - Petit chevron « › » à droite d'un dossier (panneau de commandes) : il montre tous les réglages de ce dossier et de ses sous-dossiers sur une seule page, « Tout voir ».

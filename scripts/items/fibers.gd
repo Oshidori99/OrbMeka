@@ -1,4 +1,5 @@
 extends RefCounted
+const Rules = preload("res://scripts/world/rules.gd")
 # 0.0.8.4 (#213, demandes de l'utilisateur) : fibres et lianes. Récolte : R maintenu HARVEST_SECONDS (Créatif :
 # HARVEST_SECONDS_CREATIVE) sur une ortie, du lin ou des herbes longues : 2 à 4 fibres (0.0.8.66) ; la plante reste coupée (tige
 # basse, enregistrée dans objets.json, pas encore de repousse). Sur un tilleul à liane : une liane ; la liane disparaît
@@ -9,6 +10,10 @@ const LIANE := "liane"
 # 0.0.8.66 : récolte plus rapide (avant 3 s, 1,5 s avec un éclat).
 const HARVEST_SECONDS := 2.0
 const HARVEST_SECONDS_FLAKE := 1.0
+# 0.1.2.5 (choix de l'utilisateur) : le silex coupe mieux ; les autres éclats sont un peu plus lents (avant : 1 s aussi).
+const HARVEST_SECONDS_OTHER_FLAKE := 1.5
+# Arracher une plante entière (world_items.gd).
+const PULL_PLANT_SECONDS := 1.2
 # 0.0.8.8 (demandes de l'utilisateur) : orties : arracher à mains nues : NETTLE_PULL points ; avec un éclat (coupée) :
 # NETTLE_CUT ; tresser leurs fibres : NETTLE_BRAID par seconde ; marcher dedans : NETTLE_WALK toutes les NETTLE_TICK s.
 const NETTLE_PULL := 10
@@ -21,6 +26,22 @@ const NETTLE_TICK := 0.5
 # 0.0.9.13 (#346, demande de l'utilisateur : désherber bien plus facile) : 0,6 s → 0,35 s, rayon 45 → 80 cm.
 const GRASS_SECONDS := 0.35
 const GRASS_RADIUS := 0.8
+# 0.1.2.5 (#435) : les temps du panneau de commandes (rules_player.gd, « Récolter ») : clé, nom, image, temps à la main, le plus long, puis le
+# temps avec chaque sorte d'éclat (Inventory.BLADE_KINDS) si elle change quelque chose : « recolter/silex/fibres ».
+const HARVEST_RULES := {
+	"fibres": ["recolter/fibres", "Fibres d'une plante, ou une liane", "fibre_lin", HARVEST_SECONDS, 30.0, {"silex": HARVEST_SECONDS_FLAKE, "eclat": HARVEST_SECONDS_OTHER_FLAKE}],
+	"herbe": ["recolter/herbe", "Arracher l'herbe", "herbe_arrachee", GRASS_SECONDS, 10.0, {}],
+	"plante": ["recolter/plante", "Arracher une plante entière", "plante_ortie", PULL_PLANT_SECONDS, 30.0, {}],
+}
+# Le temps de récolte en Survie, réglages compris : work : une ligne de HARVEST_RULES ; blade : la sorte d'éclat en main ("" : aucun).
+static func harvest_seconds(work: String, blade := "") -> float:
+	var rule: Array = HARVEST_RULES[work]
+	if Rules.active.is_empty():
+		return rule[5].get(blade, rule[3])
+	if rule[5].has(blade):
+		return Rules.tool_time("recolter/%s/%s" % [blade, work], rule[5][blade], rule[0], rule[3])
+	return Rules.time(rule[0], rule[3])
+
 const GRASS_ITEM := "herbe_arrachee"
 const HARVEST_SECONDS_CREATIVE := 0.3
 # 0.0.8.7 (demande de l'utilisateur) : une liane de tilleul se récolte en 3 morceaux.

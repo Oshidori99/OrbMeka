@@ -610,7 +610,11 @@ func use_tool(work: String, seconds: float) -> bool:
 		return false
 	var index := _held_index()
 	var there := inventory.item("bar", index).duplicate(true)
-	var left := Inventory.tool_left(tool) - maxi(1, roundi(seconds * Inventory.TOOL_WEAR_PER_SECOND))
+	# 0.1.2.5 (#274) : selon l'usure réglée ; rien à retirer : l'outil reste tel quel.
+	var used := Inventory.worn_uses(tool.objet, maxi(1, roundi(seconds * Inventory.TOOL_WEAR_PER_SECOND)))
+	if used <= 0:
+		return false
+	var left := Inventory.tool_left(tool) - used
 	if left > 0:
 		there.pile[-1].usure = left
 		inventory._store().bar[index] = there
@@ -970,7 +974,7 @@ func _ground_behind_trunk(hit: Dictionary) -> Dictionary:
 		excluded.append(found.rid)
 	return {}
 
-const FLAKE_TIP := "Conseil : avec un éclat tranchant en main, on récolte deux fois plus vite (F → Tailler → Éclat tranchant)."
+const FLAKE_TIP := "Conseil : avec un éclat tranchant en main, on récolte plus vite, surtout avec du silex (F → Tailler → Éclat tranchant)."
 const FLAKE_TIP_EVERY_MS := 60000
 var flake_tip_at := -FLAKE_TIP_EVERY_MS
 
@@ -992,12 +996,11 @@ func step_harvest(delta: float, holding: bool) -> bool:
 		harvest_key = target.key
 		harvest_time = 0.0
 	harvest_time += delta
-	var seconds := Fibers.HARVEST_SECONDS_CREATIVE if game_mode == Inventory.CREATIVE else (Fibers.HARVEST_SECONDS_FLAKE if holding_flake() else Fibers.HARVEST_SECONDS)
-	if target.kind == "herbe":
-		seconds = minf(seconds, Fibers.GRASS_SECONDS)
+	# 0.1.2.5 (#435) : temps du panneau de commandes ; une liane se récolte comme les fibres.
+	var seconds := Fibers.HARVEST_SECONDS_CREATIVE if game_mode == Inventory.CREATIVE else Fibers.harvest_seconds("herbe" if target.kind == "herbe" else "fibres", held_blade_kind())
 	# 0.0.8.21 (demande de l'utilisateur) : à mains nues, un petit conseil (au plus une fois par minute) : l'éclat tranchant
-	# récolte deux fois plus vite.
-	elif harvest_time <= delta and game_mode == Inventory.SURVIVAL and not holding_flake() and Time.get_ticks_msec() - flake_tip_at > FLAKE_TIP_EVERY_MS:
+	# récolte plus vite.
+	if target.kind != "herbe" and harvest_time <= delta and game_mode == Inventory.SURVIVAL and not holding_flake() and Time.get_ticks_msec() - flake_tip_at > FLAKE_TIP_EVERY_MS:
 		flake_tip_at = Time.get_ticks_msec()
 		_notify(FLAKE_TIP)
 	show_ring(harvest_time / seconds)
@@ -1060,7 +1063,7 @@ func step_weed(delta: float, holding: bool) -> bool:
 		weed_time = 0.0
 		return false
 	weed_time += delta
-	var seconds := Fibers.HARVEST_SECONDS_CREATIVE if game_mode == Inventory.CREATIVE else (PULL_PLANT_SECONDS if target.kind == "plante" else Fibers.GRASS_SECONDS)
+	var seconds := Fibers.HARVEST_SECONDS_CREATIVE if game_mode == Inventory.CREATIVE else Fibers.harvest_seconds(target.kind, held_blade_kind())
 	show_ring(weed_time / seconds)
 	if is_instance_valid(player.hand_view):
 		player.hand_view.pull(weed_time / seconds, weed_time)
@@ -1075,29 +1078,44 @@ func step_weed(delta: float, holding: bool) -> bool:
 	return pull_grass(target.point, player.left_mode == 1)
 # 0.0.8.8 : un éclat tranchant dans une main (récolte plus rapide ; les orties piquent moins).
 func holding_flake() -> bool:
+	return _blade_hand() >= 0
+
+# 0.1.2.5 (#435) : la sorte d'éclat en main (Inventory.BLADE_KINDS), "" : aucun.
+func held_blade_kind() -> String:
+	var hand := _blade_hand()
+	return "" if hand < 0 else Inventory.blade_kind(inventory.item("bar", hand).objet)
+
+# La main qui tient l'éclat (-1 : aucune) ; un dans chaque main : celui qui récolte le plus vite (d'origine, le silex).
+func _blade_hand() -> int:
+	var best := -1
+	var fastest := INF
 	for index in Inventory.HANDS:
-		var there := inventory.item("bar", index)
-		if not there.is_empty() and Inventory.is_blade(there.objet):
-			return true
-	return false
+		var id: String = inventory.item("bar", index).get("objet", "")
+		if not Inventory.is_blade(id):
+			continue
+		var seconds := Fibers.harvest_seconds("fibres", Inventory.blade_kind(id))
+		if seconds < fastest:
+			best = index
+			fastest = seconds
+	return best
 
 # 0.0.8.81 (demande de l'utilisateur : en récoltant des fibres, l'éclat ne s'usait pas) : une plante ou une liane coupée
-# avec un éclat en main use cet éclat d'un usage (Survie), le plus usé de la pile d'abord ; usé : il disparaît.
+# avec un éclat en main use cet éclat d'un usage (Survie), le plus usé de la pile d'abord ; usé : il disparaît. 0.1.2.5 : un éclat
+# dans chaque main : celui qui sert (_blade_hand).
 func _wear_flake() -> void:
 	if game_mode != Inventory.SURVIVAL:
 		return
-	for index in Inventory.HANDS:
-		var there := inventory.item("bar", index)
-		if there.is_empty() or not Inventory.is_blade(there.objet) or not there.has("pile") or there.pile.is_empty():
-			continue
-		var unit := 0
-		for at in range(there.pile.size()):
-			if Inventory.helper_left(Inventory.flat(there.objet, there.pile[at])) < Inventory.helper_left(Inventory.flat(there.objet, there.pile[unit])):
-				unit = at
-		var name := Inventory.item_name(there)
-		if inventory.wear_helper("bar", index, unit, 1).is_empty():
-			_notify("%s s'est émoussé : il ne coupe plus." % name)
+	var hand := _blade_hand()
+	var there := inventory.item("bar", hand)
+	if not there.has("pile") or there.pile.is_empty():
 		return
+	var unit := 0
+	for at in range(there.pile.size()):
+		if Inventory.helper_left(Inventory.flat(there.objet, there.pile[at])) < Inventory.helper_left(Inventory.flat(there.objet, there.pile[unit])):
+			unit = at
+	var name := Inventory.item_name(there)
+	if inventory.wear_helper("bar", hand, unit, 1).is_empty():
+		_notify("%s s'est émoussé : il ne coupe plus." % name)
 
 func harvest(target: Dictionary) -> bool:
 	if target.kind == "herbe":
@@ -1143,12 +1161,11 @@ func harvest(target: Dictionary) -> bool:
 	return true
 
 # --- 0.0.8.15 (#239, demandes de l'utilisateur) : plantes et gazon dans l'inventaire ---
-# Arracher une plante entière : clic gauche maintenu PULL_PLANT_SECONDS (mode « Casser / Arracher » : elle tombe au sol ;
+# Arracher une plante entière : clic gauche maintenu Fibers.PULL_PLANT_SECONDS (mode « Casser / Arracher » : elle tombe au sol ;
 # « Casser / Récupérer des objets » : dans la main) ; l'ortie pique à mains nues. R donne toujours les fibres. Planter :
 # clic droit « Poser » avec la plante en main, sur la terre ou l'herbe (pas sous l'eau) ; coupée (R), une plante plantée
 # repousse après PLANT_REGROW_SECONDS de jeu. Gazon : « Récupérer des matériaux » sur l'herbe donne une motte (l'herbe
 # disparaît là) ; posée (clic droit), l'herbe repousse autour, même sur un sol creusé. Tout est enregistré (objets.json).
-const PULL_PLANT_SECONDS := 1.2
 const PLANT_REGROW_SECONDS := 600.0
 
 func pull_plant(target: Dictionary, collect: bool) -> bool:

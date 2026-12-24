@@ -123,12 +123,12 @@ func _run() -> void:
 	trunk._store().selected = Inventory.HANDS[1]
 	var put_down := trunk.pop_held()
 	check(put_down.get("objet") == "tronc" and trunk.item("bar", Inventory.HANDS[0]).is_empty() and trunk.item("bar", Inventory.HANDS[1]).is_empty(), "a trunk carried with both hands, put down: it leaves the hands (no copy)")
-	# Demande de l'utilisateur : tresser deux fois plus vite avec un éclat tranchant sur soi.
+	# Demande de l'utilisateur : tresser plus vite avec un éclat tranchant ; 0.1.2.5 : le silex est le meilleur.
 	var braid := Inventory.new()
 	braid.set_mode(Inventory.SURVIVAL)
-	check(is_equal_approx(Rules.braid_seconds(false), 2.0), "braiding: 2 s without a flake (0.0.8.66)")
+	check(is_equal_approx(Rules.braid_seconds(), 2.0), "braiding: 2 s without a flake (0.0.8.66)")
 	braid.put("bar", Inventory.POCKETS[0], pile("eclat_silex", [{"poids": 40.0}]))
-	check(is_equal_approx(Rules.braid_seconds(true), 1.0) and Rules.has_flake(braid), "with a sharp flake chosen (offered, 0.0.8.24): 1 s")
+	check(is_equal_approx(Rules.braid_seconds("silex"), 1.0) and is_equal_approx(Rules.braid_seconds("eclat"), 1.5) and Rules.has_flake(braid), "with a sharp flake chosen (offered, 0.0.8.24): 1 s with flint, 1.5 s with another (0.1.2.5)")
 	check(not Carnet.node("cordelette").is_empty() and Carnet.node("sac").parent == "cordelette" and Carnet.node("cordelette").parent == "tresser", "Carnet de route: Ficelle → Cordelette → Sac en filet")
 	# --- 0.0.8.25 (choix de l'utilisateur) : changer de mode garde le même inventaire, rangé selon les règles ---
 	var both := Inventory.new()

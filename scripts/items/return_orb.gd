@@ -3,6 +3,7 @@ extends RefCounted
 # (une boule ; dessinée de SIZE). Usage unique : en main, clic droit maintenu USE_SECONDS : retour au point de départ, puis elle
 # disparaît ; un clic court la pose, comme un objet. Au début : une dans une poche et une deuxième posée au sol près du
 # point de départ, en réserve. Le dessin est propre à OrbMeka : une boule turquoise lumineuse cerclée d'un anneau doré.
+const Rules = preload("res://scripts/world/rules.gd")
 const ID := "orbe_retour"
 const COLOR := Color("#3fd6c8")
 const RING := Color("#e2b85a")
@@ -63,6 +64,10 @@ static func ring_material() -> StandardMaterial3D:
 		_ring_material.metallic = 0.7
 		_ring_material.roughness = 0.35
 	return _ring_material
+
+# 0.1.2.5 (#274) : réglable par monde (panneau de commandes, « Manger »).
+static func use_seconds() -> float:
+	return Rules.time("manger/orbe", USE_SECONDS)
 
 static func is_orb(value: Dictionary) -> bool:
 	return value.get("objet", "") == ID

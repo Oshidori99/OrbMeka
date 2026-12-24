@@ -7,6 +7,9 @@ extends RefCounted
 # - feu de camp : monté avec des cailloux, du bois et de l'amadou (O + F → Monter un feu), posé au sol (clic droit),
 #   allumé à l'archet à feu (clic droit maintenu FIRE_LIGHT_SECONDS), nourri avec du bois ou du charbon (plus long) ;
 #   éteint quand il n'a plus rien à brûler (on le nourrit et on le rallume).
+# Ce sont les temps d'origine : chaque monde peut les changer (FIRE_RULES et BURN_RULES, plus bas).
+const Rules = preload("res://scripts/world/rules.gd")
+const Meat = preload("res://scripts/items/meat.gd")
 const TORCH_MINUTES := {"torche": 600.0, "torche_forte": 300.0}
 const TORCH_RANGE := {"torche": 8.0, "torche_forte": 16.0}
 const TORCH_ENERGY := {"torche": 1.6, "torche_forte": 3.2}
@@ -26,11 +29,40 @@ const TORCH_LIGHT_SECONDS := 1.0
 const FEED_SECONDS := 0.5
 # 0.0.8.83 : durcir la pointe d'un épieu au-dessus d'un feu allumé (clic droit maintenu en visant le feu).
 const HARDEN_SECONDS := 5.0
+# 0.1.2.5 (#274) : les temps du panneau de commandes (rules_player.gd, « Feu et torches ») : clé, nom, image ; durées de world_survival.gd,
+# fire_seconds (l'action : allumer, allumer_torche…).
+const FIRE_RULES := {
+	"allumer": ["feu/allumer", "Allumer un feu à l'archet", "archet", FIRE_LIGHT_SECONDS], "allumer_torche": ["feu/allumer_torche", "Allumer une torche au feu", "torche_allumee", TORCH_LIGHT_SECONDS],
+	"nourrir": ["feu/nourrir", "Nourrir le feu", "branche", FEED_SECONDS], "durcir": ["feu/durcir", "Durcir un épieu", "epieu_durci", HARDEN_SECONDS],
+	"cuire": ["feu/cuire", "Cuire un morceau de viande", "viande_rat_demon_cuite", Meat.COOK_SECONDS],
+}
+# Ce que dure la flamme, en minutes réelles (une minute réelle = 60 minutes du jeu, day_night.gd) : lu avec Rules.value, sans le facteur
+# des temps. Le jeu lit torch_minutes, start_minutes et max_minutes.
+const REAL_MINUTE := 60.0
+const BURN_RULES := {
+	"torche": ["feu/duree_torche", "Une torche brûle", "torche_allumee", TORCH_MINUTES.torche / REAL_MINUTE], "torche_forte": ["feu/duree_torche_forte", "Une torche forte brûle", "torche_forte_allumee", TORCH_MINUTES.torche_forte / REAL_MINUTE],
+	"feu_camp": ["feu/duree_feu", "Un feu neuf brûle", "feu", FIRE_START / REAL_MINUTE], "plein": ["feu/duree_plein", "Un feu brûle au plus", "charbon", FIRE_MAX / REAL_MINUTE],
+}
 const FLAME := Color("#ffb062")
 # Au plus ce nombre de lumières de feux et de torches posés à la fois (les plus proches ; le Web compte chaque lumière).
 const MAX_LIGHTS := 8
 const LIGHT_FADE_BEGIN := 30.0
 const LIGHT_FADE_LENGTH := 15.0
+
+# 0.1.2.5 (#274) : en minutes du jeu, réglage compris : une torche qu'on allume, un feu qu'on fabrique (jamais plus que le maximum), le
+# maximum d'un feu.
+static func torch_minutes(id: String) -> float:
+	return _burn_minutes(id if TORCH_MINUTES.has(id) else "torche")
+
+static func start_minutes() -> float:
+	return minf(_burn_minutes("feu_camp"), max_minutes())
+
+static func max_minutes() -> float:
+	return _burn_minutes("plein")
+
+static func _burn_minutes(thing: String) -> float:
+	var rule: Array = BURN_RULES[thing]
+	return Rules.value(rule[0], rule[3]) * REAL_MINUTE
 
 static func is_lit(value: Dictionary) -> bool:
 	return int(value.get("allume", 0)) == 1

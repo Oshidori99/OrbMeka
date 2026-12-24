@@ -164,7 +164,7 @@ func _creative() -> void:
 	await frames(2)
 	check(panel().folder == "monde" and not is_instance_valid(time_page), "a click in the path goes back; the page left is gone")
 	panel().crumbs[""].pressed.emit()
-	check(panel().folder == "" and panel()._back.is_visible_in_tree(), "a click on Commandes: all the way up, the arrow still there")
+	check(panel().folder == "" and panel().leave_button.is_visible_in_tree() and panel().up_button.disabled, "a click on Commandes: all the way up, the arrow still there, nothing to climb")
 	var every := true
 	for id: String in panel().folders:
 		every = every and panel().open_folder(id) and panel().folder == id
@@ -172,14 +172,10 @@ func _creative() -> void:
 		while panel().back():
 			steps += 1
 		every = every and steps == id.split("/").size()
-	check(every, "every folder opens, and Retour climbs back to the top")
+	check(every, "every folder opens, and the chevron climbs back to the top")
 	panel().open_folder("monde/temps/heure")
 	await tap(KEY_ESCAPE)
-	check(app.page == "commands" and panel().folder == "monde/temps", "Escape: one folder up")
-	await tap(KEY_ESCAPE)
-	await tap(KEY_ESCAPE)
-	await tap(KEY_ESCAPE)
-	check(app.page == "playing" and app.commands_panel == null and not paused and not world.menu_open and not app.menu_root.visible, "Escape at the top: back to the game, nothing left stopped")
+	check(app.page == "playing" and app.commands_panel == null and not paused and not world.menu_open and not app.menu_root.visible, "Escape, in a folder: straight back to the game, nothing left stopped")
 	await frames(2)
 	check(root.gui_get_focus_owner() == null and app.key_combos.active.is_empty(), "no focus nor key left behind")
 	await alt_c()
@@ -220,28 +216,35 @@ func _pause() -> void:
 # --- D'où l'on vient ---
 
 func arrow() -> void:
-	panel()._back.pressed.emit()
+	panel().leave_button.pressed.emit()
+	await frames(2)
+
+# Le chevron ; tout en haut, il est grisé.
+func chevron() -> void:
+	if not panel().up_button.disabled:
+		panel().up_button.pressed.emit()
 	await frames(2)
 
 func in_game() -> bool:
 	return app.page == "playing" and app.commands_panel == null and not paused and not world.menu_open and not app.menu_root.visible
 
-# Dans un dossier, puis en arrière et dehors : flèche, Échap, Alt + C.
+# Le chevron recule d'un dossier ; la flèche, Échap et Alt + C quittent, de n'importe quel dossier.
 func _ways_back() -> void:
 	check(app.commands_origin.is_empty(), "opened from the game")
-	for way: Callable in [arrow, tap.bind(KEY_ESCAPE)]:
+	await alt_c()
+	panel().open_folder("ouvrir/sons")
+	await chevron()
+	var up: bool = panel().folder == "ouvrir" and not panel().up_button.disabled
+	await chevron()
+	up = up and panel().folder == "" and panel().up_button.disabled and panel().leave_button.tooltip_text.contains("jeu")
+	await chevron()
+	check(up and app.page == "commands", "the chevron: folder by folder, never out of the panel")
+	await alt_c()
+	for way: Callable in [arrow, tap.bind(KEY_ESCAPE), alt_c]:
 		await alt_c()
 		panel().open_folder("ouvrir/sons")
 		await way.call()
-		var up: bool = app.page == "commands" and panel().folder == "ouvrir"
-		await way.call()
-		up = up and panel().folder == "" and panel()._back.is_visible_in_tree() and panel()._back.tooltip_text.contains("jeu")
-		await way.call()
-		check(up and in_game(), "from the game, %s: folder by folder, then the game" % way.get_method())
-	await alt_c()
-	panel().open_folder("ouvrir/sons")
-	await alt_c()
-	check(in_game(), "from the game, Alt + C: straight back to the game")
+		check(in_game(), "from the game, %s: straight back to the game, from any folder" % way.get_method())
 
 func in_settings(section: String, page_name: String) -> bool:
 	return app.page == "settings" and app.commands_panel == null and app.menu_panel.is_visible_in_tree() and app.settings_section == section and app.settings_page == page_name and app.settings_tabs.commands.has_focus() and world.menu_open and Input.mouse_mode == Input.MOUSE_MODE_VISIBLE
@@ -258,11 +261,9 @@ func _from_settings() -> void:
 		await frames(2)
 		var open: bool = app.page == "commands" and not app.menu_panel.is_visible_in_tree() and panel().is_visible_in_tree() and paused and app.frozen_texture == null and not root.disable_3d
 		panel().open_folder("monde/temps")
+		open = open and panel().leave_button.tooltip_text.contains("Paramètres")
 		await way.call()
-		await way.call()
-		open = open and panel().folder == "" and panel()._back.tooltip_text.contains("Paramètres")
-		await way.call()
-		check(open and in_settings("video", "Distances") and paused, "from Paramètres, %s: folder by folder, then the same page, still paused" % way.get_method())
+		check(open and in_settings("video", "Distances") and paused, "from Paramètres, %s: straight back to the same page, still paused" % way.get_method())
 	tab.pressed.emit()
 	panel().open_folder("ouvrir/menus")
 	await alt_c()

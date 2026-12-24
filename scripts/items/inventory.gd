@@ -393,7 +393,7 @@ static func catalog_item(id: String) -> Dictionary:
 		var lit := catalog_item(id.get_slice(":", 0))
 		lit.allume = 1
 		lit.servi = 1
-		lit.brule = 300.0 if lit.objet == "torche_forte" else 600.0
+		lit.brule = Fire.torch_minutes(lit.objet)
 		return lit
 	# 0.0.8.83 : épieu durci au feu (« epieu:durci »).
 	if id.ends_with(":durci"):
@@ -415,6 +415,8 @@ static func catalog_item(id: String) -> Dictionary:
 		return wood
 	var value := {"objet": id}
 	value.merge(CATALOG_MODELS.get(id, {}))
+	if id == "feu_camp":
+		value.brule = Fire.start_minutes()
 	return value
 
 # Caractéristiques d'un objet (sans son identifiant) / objet complet à plat {"objet": id, …} (au sol, illimité).
@@ -1170,10 +1172,12 @@ func take_off_bag(which: int) -> Dictionary:
 # Lignes des détails d'un sac : mailles, bretelle, charge.
 static func bag_lines(value: Dictionary) -> Array:
 	var cord: String = ["d'ortie", "de lin", "d'herbe"][clampi(int(value.get("lien", 0)), 0, 2)]
-	return ["Mailles : cordelettes %s, %d rangées" % [cord, clampi(int(value.get("rangees", 8)), BAG_ROWS.x, BAG_ROWS.y)],
+	var lines := ["Mailles : cordelettes %s, %d rangées" % [cord, clampi(int(value.get("rangees", 8)), BAG_ROWS.x, BAG_ROWS.y)],
 		"Bretelle : %s" % ("liane" if int(value.get("bretelle", 0)) == 1 else "cordelette"),
-		"Porte : %s et %s" % [format_weight(bag_capacity(value)), format_volume(BAG_VOLUME)],
-		"Solidité : %d %%" % ceili(bag_solidity(value))]
+		"Porte : %s et %s" % [format_weight(bag_capacity(value)), format_volume(BAG_VOLUME)]]
+	if wear_factor(BAG_ID) > 0.0:
+		lines.append("Solidité : %d %%" % ceili(bag_solidity(value)))
+	return lines
 
 # --- 0.0.8.48 (#262, demande de l'utilisateur) : usure des sacs selon leur remplissage, en minutes réelles (Survie) ---
 # Remplissage (le plus haut du poids et du volume) : moins de 5 % : aucune usure ; 5 à 55 % : 1 % de sa solidité par
@@ -1201,7 +1205,7 @@ func wear_bags(minutes: float) -> Array:
 	for which in range(2):
 		if not bag_worn(which):
 			continue
-		var rate := bag_wear_per_minute(bag_fill(which))
+		var rate := bag_wear_per_minute(bag_fill(which)) * wear_factor(BAG_ID)
 		if rate <= 0.0:
 			continue
 		var before := bag_solidity(bag(which))
@@ -1727,6 +1731,12 @@ static func bark_left_share(value: Dictionary) -> float:
 	var total := bark_total(value)
 	return float(total - bark_removed(value)) / float(total)
 
+# 0.1.2.5 (#435, choix de l'utilisateur) : deux sortes d'éclats : le silex, le meilleur, et tous les autres (un nouvel éclat : « eclat »).
+const BLADE_KINDS := {"silex": ["Silex", "eclat_silex"], "eclat": ["Autres éclats", "eclat_calcaire"]}
+
+static func blade_kind(id: String) -> String:
+	return "" if not is_blade(id) else ("silex" if id == "eclat_silex" else "eclat")
+
 # Un vrai éclat tranchant (pas l'écorce, le charbon, les coquilles ni les épluchures, rangés avec les éclats).
 static func is_blade(id: String) -> bool:
 	return id.begins_with("eclat_")
@@ -1851,6 +1861,46 @@ static func tool_left(value: Dictionary) -> int:
 # 0.0.9.13 (#344) : l'archet à feu aussi : 20 feux allumés.
 const HELPER_USES := {"archet": 20, "epieu": 30, "navette": 48, "eclat_silex": 40, "eclat_calcaire": 20, "eclat_pierre_sombre": 14, "eclat_pierre": 12}
 
+# 0.1.2.5 (#274) : l'usure du panneau de commandes, un facteur par objet qui s'use (100 % : d'origine ; 0 : il ne s'use plus, et sa barre
+# disparaît). Le réglage de chacun : « usure/hache_pierre », « usure/navette » ; les éclats : « usure/silex », « usure/eclat » ; « usure/sacs ».
+static func wear_key(id: String) -> String:
+	return "usure/" + ("sacs" if is_bag({"objet": id}) else (blade_kind(id) if is_blade(id) else id))
+
+static func wear_factor(id: String) -> float:
+	return WorldRules.factor(wear_key(id)) * WorldRules.factor("usure/tout")
+
+# Les usages à retirer pour « amount » usages, réglage compris. L'usure est un entier : à 50 %, un usage sur deux ; la part pas encore
+# comptée attend ici, par réglage (en mémoire seulement).
+static var _wear_rest := {}
+
+static func worn_uses(id: String, amount: int) -> int:
+	var factor := wear_factor(id)
+	if is_equal_approx(factor, 1.0):
+		return amount
+	var key := wear_key(id)
+	var total := float(_wear_rest.get(key, 0.0)) + amount * factor
+	var uses := floori(total + 0.0001)
+	_wear_rest[key] = maxf(total - uses, 0.0)
+	return uses
+
+# La barre d'usure d'une case, de 0 à 1 (outils : toujours ; navette, éclats, archet, épieu : une fois entamés, le plus usé de la pile ;
+# sac porté) ; -1 : pas de barre (en Créatif, ou un objet qui ne s'use plus : elle revient où elle en était si on remet de l'usure).
+static func wear_share(value: Dictionary) -> float:
+	if current_mode == CREATIVE or not (is_stone_tool(value) or wears_out(value) or is_bag(value)) or wear_factor(value.objet) <= 0.0:
+		return -1.0
+	if is_stone_tool(value):
+		var pile := units(value)
+		var shown: Dictionary = pile[-1] if not pile.is_empty() else value
+		return clampf(float(tool_left(shown)) / maxf(tool_durability(shown), 1.0), 0.0, 1.0)
+	if wears_out(value) and value.has("pile") and value.pile.any(func(unit): return unit.has("usure")):
+		var share := 1.0
+		for unit: Dictionary in units(value):
+			share = minf(share, clampf(float(helper_left(unit)) / maxf(helper_uses(value), 1.0), 0.0, 1.0))
+		return share
+	if is_bag(value) and value.has("solidite"):
+		return clampf(bag_solidity(value) / 100.0, 0.0, 1.0)
+	return -1.0
+
 static func wears_out(value: Dictionary) -> bool:
 	return HELPER_USES.has(value.get("objet", ""))
 
@@ -1868,8 +1918,12 @@ func wear_helper(area: String, index: int, unit: int, amount: int) -> Dictionary
 	var there := item(area, index)
 	if not there.has("pile") or unit < 0 or unit >= there.pile.size() or not wears_out(there):
 		return {}
+	# 0.1.2.5 (#274) : selon l'usure réglée ; rien à retirer : l'objet reste tel quel (neuf s'il l'était).
+	var used := worn_uses(there.objet, maxi(amount, 1))
+	if used <= 0:
+		return flat(there.objet, there.pile[unit])
 	var kept := there.duplicate(true)
-	var left := helper_left(flat(kept.objet, kept.pile[unit])) - maxi(amount, 1)
+	var left := helper_left(flat(kept.objet, kept.pile[unit])) - used
 	if left > 0:
 		kept.pile[unit].usure = left
 		_store()[area][index] = kept
@@ -1899,7 +1953,7 @@ static func tool_lines(value: Dictionary) -> Array:
 	if value.has("lien"):
 		lines.append("Lien : %s, %d tours" % [BIND_NAMES[clampi(int(value.lien), 0, BIND_NAMES.size() - 1)], int(value.get("tours", 0))])
 		# 0.0.8.10 (demande de l'utilisateur) : coups restants sur ceux de l'outil neuf.
-		if is_stone_tool(value):
+		if is_stone_tool(value) and wear_factor(value.objet) > 0.0:
 			lines.append("Usure : %d coups restants sur %d" % [tool_left(value), tool_durability(value)])
 	else:
 		lines.append("Pas encore ficelée")
@@ -2029,7 +2083,7 @@ static func tool_report(value: Dictionary) -> Dictionary:
 	var summary := ""
 	if form == "outil_pierre":
 		var work := "coupe le bois %s fois plus vite" % _number(3.0 * tool_quality(value)) if value.get("objet", "") == "hache_pierre" else "casse la pierre %s fois plus vite" % _number(4.0 * tool_quality(value))
-		summary = "Elle %s. Neuve : %d coups (300 au mieux) ; il en reste %d." % [work, tool_durability(value), tool_left(value)]
+		summary = "Elle %s. " % work + ("Neuve : %d coups (300 au mieux) ; il en reste %d." % [tool_durability(value), tool_left(value)] if wear_factor(value.objet) > 0.0 else "Elle ne s'use pas.")
 	elif form == "outil_brut":
 		summary = "Pas encore ficelée : elle ne sert pas encore."
 	else:
@@ -2059,7 +2113,7 @@ static func detail_lines(value: Dictionary) -> Array:
 		var wear: Array = tool.filter(func(line): return str(line).begins_with("Usure"))
 		return lines + wear + tool.filter(func(line): return not str(line).begins_with("Usure")) + (["Poids : %s" % format_weight(instance_weight(id, value))] if instance_weight(id, value) > 0.0 else [])
 	# 0.0.8.79 (#283) : navette et éclats : l'usure en premier, sous le nom (pas en Créatif).
-	if wears_out(value) and current_mode != CREATIVE:
+	if wears_out(value) and current_mode != CREATIVE and wear_factor(id) > 0.0:
 		lines.append("Usure : %d %s restants sur %d" % [helper_left(value), "tours" if id == "navette" else "usages", helper_uses(value)])
 	# 0.0.8.21 (#207) : sac en filet : sa fabrication et ce qu'il porte.
 	if is_bag(value):
@@ -2127,7 +2181,7 @@ static func detail_lines(value: Dictionary) -> Array:
 	if ITEMS.get(id, {}).get("arme", false):
 		lines.append("Dégâts : %s" % ("%d (durci au feu)" % DAMAGE_HARD_SPEAR if int(value.get("durci", 0)) == 1 else str(DAMAGE_WEAPON)))
 	if id == "orbe_retour":
-		lines.append("Clic droit maintenu 1 s : retour au départ (une fois)")
+		lines.append("Clic droit maintenu %s : retour au départ (une fois)" % (str(snappedf(ReturnOrb.use_seconds(), 0.01)).trim_suffix(".0").replace(".", ",") + " s"))
 	# 0.0.8.65 : ce qu'il ajoute au feu.
 	if fuel_minutes(value) > 0.0:
 		lines.append("Au feu : %s" % burn_text(fuel_minutes(value)))
@@ -2428,6 +2482,9 @@ func _ground_load(except: int) -> float:
 const DAMAGE_WEAPON := 10
 const DAMAGE_HARD_SPEAR := 15
 const Health = preload("res://scripts/player/health.gd")
+const WorldRules = preload("res://scripts/world/rules.gd")
+const Fire = preload("res://scripts/items/fire.gd")
+const ReturnOrb = preload("res://scripts/items/return_orb.gd")
 
 # 0.0.8.65 (demande de l'utilisateur) : ce qu'un morceau ajoute au feu (minutes de jeu) : le bois selon son poids
 # (1 h pour 500 g), le bois mort (sec) un quart de plus, le bois pourri un peu moins de la moitié ; charbon 4 h ;

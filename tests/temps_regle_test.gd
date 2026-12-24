@@ -59,6 +59,49 @@ func normal(world: Node3D) -> float:
 func whole_gap(world: Node3D) -> bool:
 	return absf(shown(world) - normal(world) - world.time_shift) < 1.0
 
+# 0.1.2.5 (#432) : « Toujours le jour » changé en pause dans Paramètres → Monde, puis le monde quitté sans reprendre la partie : le temps
+# n'avance pas en pause, le monde rouvert repart quand même de l'heure normale (avec son écart), pas de midi.
+func _left_in_pause() -> void:
+	Rules.leave()
+	for gap: int in [0, 200]:
+		var world := open_world()
+		await frames(5)
+		paused = true
+		world.long_first_day = false
+		world.day_count = 4
+		world.day_time = 1130.0
+		world.time_shift = gap
+		world.set_world_time_options("cycle", 24, 28)
+		world._update_day(0.0)
+		world.set_world_time_options("day", 24, 28)
+		world._update_day(60.0)
+		var origin := normal(world)
+		world.set_world_time_options("cycle", 24, 28)
+		var saved: Dictionary = JSON.parse_string(JSON.stringify(world.player_data()))
+		paused = false
+		await close_world(world)
+		world = open_world(saved)
+		paused = true
+		await frames(3)
+		world._update_day(0.0)
+		check(absf(normal(world) - origin) < 1.0 and absf(shown(world) - origin - gap) < 1.0 and world.time_shift == gap, "always day left in pause, world closed: opened again at the original time, gap %d (%.0f, wanted %.0f)" % [gap, shown(world), origin + gap])
+		# L'inverse : figé en pause, quitté, rouvert, puis défiger : l'heure d'avant.
+		var before := shown(world)
+		world.set_world_time_options("day", 24, 28)
+		saved = JSON.parse_string(JSON.stringify(world.player_data()))
+		paused = false
+		await close_world(world)
+		world = open_world(saved)
+		paused = true
+		await frames(3)
+		world.set_world_time_options("day", 24, 28)
+		world._update_day(0.0)
+		world.set_world_time_options("cycle", 24, 28)
+		world._update_day(0.0)
+		check(absf(shown(world) - before) < 1.0, "always day chosen in pause, world closed: the hour before comes back, gap %d (%.0f, wanted %.0f)" % [gap, shown(world), before])
+		paused = false
+		await close_world(world)
+
 func _hold() -> void:
 	Rules.leave()
 	var world := open_world()
@@ -305,6 +348,7 @@ func _run() -> void:
 	page.queue_free()
 	paused = false
 	await close_world(world)
+	await _left_in_pause()
 	await _hold()
 	for file in DirAccess.get_files_at(FOLDER):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(FOLDER.path_join(file)))

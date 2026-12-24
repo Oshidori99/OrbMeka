@@ -12,14 +12,22 @@ const CHOP_SECONDS_CREATIVE := 0.3
 # 0.1.2.4 (#274) : les temps du panneau de commandes (rules_player.gd, « Bois ») : clé, nom, image.
 const WOOD_RULES := {
 	"couper": ["bois/couper", "Couper 10 cm de bois", "hache_pierre"], "rejet": ["bois/rejet", "Casser un rejet de noisetier", "branche"],
-	"ecorce_pin": ["bois/ecorce_pin", "Écorce de pin, à la hache", "ecorce_pin"],
+	"ecorce_pin": ["bois/ecorce_pin", "Écorce de pin", "ecorce_pin"],
 }
+# 0.1.2.5 (#435) : couper avec un outil : « bois/hache_pierre/couper » ; l'écorce de pin ne vient jamais à la main : la hache garde la clé
+# d'avant (« bois/ecorce_pin »), une autre hache et les éclats (« bois/silex/ecorce_pin ») la suivent.
+static func chop_tool_key(tool: String) -> String:
+	return "bois/%s/couper" % tool
+
+static func bark_key(tool: String) -> String:
+	return WOOD_RULES.ecorce_pin[0] if tool == "hache_pierre" else "bois/%s/ecorce_pin" % tool
 const TREE_FALL_SECONDS := 1.6
 var chop_target: Node3D
 var chop_time := 0.0
-# 0.0.7.9 : épaisseur du bois visé (m) et temps de coupe à mains nues (s).
+# 0.0.7.9 : épaisseur du bois visé (m) et temps de coupe (s) ; 0.1.2.5 (#435) : avec l'outil en main (chop_tool, vide à mains nues).
 var chop_thickness := 0.0
 var chop_seconds := 0.0
+var chop_tool := {}
 # Le même temps d'origine, sans les réglages du monde : c'est lui qui use la hache (0.1.2.4).
 var chop_origin := 0.0
 # 0.0.7.11 : 40 cm au plus à mains nues (avant : 30 cm) ; 0.0.7.14 : de nouveau 40 cm (80 cm rendait la future hache inutile).
@@ -28,15 +36,34 @@ const MAX_HAND_THICKNESS := 0.40
 const CUT_GAP := 0.40
 const CUT_TURN := 0.3490659  # 20°
 
-# 0.1.2.4 (#274) : un temps de coupe d'origine (minimum compris), changé dans la même proportion que « Couper 10 cm de bois ».
-static func ruled_chop(origin: float) -> float:
+# 0.1.2.5 (#435) : combien de fois plus vite un outil coupe le bois, sans sa qualité (1 : il n'est pas fait pour ça).
+static func wood_tool_speed(id: String) -> float:
+	return float(Inventory.TOOL_SPEEDS.get(id, {}).get("bois", 1.0))
+
+# 0.1.2.4 (#274) : un temps de coupe d'origine à mains nues (minimum compris), changé dans la même proportion que « Couper 10 cm de bois ».
+# 0.1.2.5 (#435) : avec un outil, celle de son propre temps (il suit la main tant qu'il n'est pas réglé), puis sa qualité.
+static func ruled_chop(origin: float, tool := {}) -> float:
+	var id: String = tool.get("objet", "")
+	var speed := wood_tool_speed(id)
 	if Rules.active.is_empty():
-		return origin
-	return maxf(origin * Rules.time(WOOD_RULES.couper[0], CHOP_SECONDS) / CHOP_SECONDS, minf(Rules.MIN_SECONDS, origin))
+		return origin / Inventory.tool_speed(tool, "bois")
+	var base := CHOP_SECONDS / speed
+	var ruled := Rules.time(WOOD_RULES.couper[0], base) if speed <= 1.0 else Rules.tool_time(chop_tool_key(id), base, WOOD_RULES.couper[0], CHOP_SECONDS)
+	origin /= speed
+	return maxf(origin * ruled / base, minf(Rules.MIN_SECONDS, origin)) / (Inventory.tool_quality(tool) if speed > 1.0 else 1.0)
 
 func _start_chop(origin: float) -> void:
 	chop_origin = origin
-	chop_seconds = ruled_chop(origin)
+	chop_tool = held_tool()
+	chop_seconds = ruled_chop(origin, chop_tool)
+
+# Le temps du travail en cours : celui de son début ; un autre outil en main : le sien.
+func _chop_needed() -> float:
+	if game_mode == Inventory.CREATIVE:
+		return CHOP_SECONDS_CREATIVE
+	if held_tool() != chop_tool:
+		_start_chop(chop_origin)
+	return chop_seconds
 
 func step_chop(delta: float, holding: bool) -> bool:
 	if not holding or not is_instance_valid(player):
@@ -87,7 +114,7 @@ func step_chop(delta: float, holding: bool) -> bool:
 	if game_mode == Inventory.SURVIVAL and chop_thickness > max_chop_thickness() + 0.001:
 		_notify(_too_thick_message())
 		return false
-	var seconds := CHOP_SECONDS_CREATIVE if game_mode == Inventory.CREATIVE else chop_seconds / tool_speed("bois")
+	var seconds := _chop_needed()
 	chop_time += delta
 	var strikes := _strike_progress(chop_time - delta, chop_time, seconds, true, hit.position)
 	show_ring(maxf(strikes[1], RING_START))
@@ -437,7 +464,7 @@ func _step_chop_parts(delta: float, hit: Dictionary) -> bool:
 		_notify("Trop près d'une coupe ou du bout pour couper là.")
 		chop_time = 0.0
 		return false
-	var seconds := CHOP_SECONDS_CREATIVE if game_mode == Inventory.CREATIVE else chop_seconds / tool_speed("bois")
+	var seconds := _chop_needed()
 	chop_time += delta
 	var strikes := _strike_progress(chop_time - delta, chop_time, seconds, true, aim.point)
 	show_ring(maxf(strikes[1], RING_START))
@@ -512,7 +539,7 @@ func _step_chop_ground(delta: float, index: int, point: Vector3) -> bool:
 		_notify("Trop près du bout pour être coupé là.")
 		chop_time = 0.0
 		return false
-	var seconds := CHOP_SECONDS_CREATIVE if game_mode == Inventory.CREATIVE else chop_seconds / tool_speed("bois")
+	var seconds := _chop_needed()
 	chop_time += delta
 	var strikes := _strike_progress(chop_time - delta, chop_time, seconds, true, point)
 	show_ring(maxf(strikes[1], RING_START))
@@ -554,7 +581,7 @@ func ground_wood_hint(hit: Dictionary) -> String:
 	# 0.0.8.46 : avec une hache, l'indication suit la hache (avant : toujours « trop épais à mains nues » au-delà de 40 cm, durée sans la hache).
 	if game_mode == Inventory.SURVIVAL and thickness > max_chop_thickness() + 0.001:
 		return "%s : trop épais (%d cm, %d cm au plus)" % [Inventory.item_name(item), roundi(thickness * 100.0), roundi(max_chop_thickness() * 100.0)]
-	var seconds := CHOP_SECONDS_CREATIVE if game_mode == Inventory.CREATIVE else ruled_chop(ground_wood_seconds(item, thickness) * big_wood_factor(thickness)) / tool_speed("bois")
+	var seconds := CHOP_SECONDS_CREATIVE if game_mode == Inventory.CREATIVE else ruled_chop(ground_wood_seconds(item, thickness) * big_wood_factor(thickness), held_tool())
 	return "Casser ici : %d cm et %d cm (%s s)" % [roundi(share * length * 100.0), roundi((1.0 - share) * length * 100.0), String.num(maxf(snappedf(seconds, 0.1), 0.1)).replace(".", ",")]
 
 # Coupe un bois au sol en deux au point visé : chaque moitié garde sa vraie longueur, ses épaisseurs (gros bout, petit
@@ -2916,19 +2943,26 @@ func _rest_trees_again(column: Vector2i) -> void:
 			objects_dirty = true
 		_save_part(tree)
 
-# 0.0.8.66 : 3 s à la hache (avant 4 s), 2 fois plus avec un éclat.
+# 0.0.8.66 : 3 s à la hache (avant 4 s) ; plus long avec un éclat, selon sa sorte (PINE_BARK_BLADES).
 const PINE_BARK_SECONDS := 3.0
+# 0.1.2.5 (choix de l'utilisateur) : le silex coupe mieux que les autres éclats (avant : 6 s pour tous).
+const PINE_BARK_BLADES := {"silex": 6.0, "eclat": 8.0}
+
+# 0.1.2.5 (#435) : à la hache (n'importe laquelle) ou à l'éclat ; chacun suit la hache de pierre tant qu'il n'est pas réglé lui-même.
+static func bark_seconds(id: String) -> float:
+	var kind := Inventory.blade_kind(id)
+	return Rules.tool_time(bark_key(id if kind.is_empty() else kind), PINE_BARK_BLADES.get(kind, PINE_BARK_SECONDS), WOOD_RULES.ecorce_pin[0], PINE_BARK_SECONDS)
 
 func _step_pine_bark(delta: float, aimed: Dictionary) -> bool:
 	var held := inventory.held()
 	var id: String = held.get("objet", "")
-	var with_axe := id == "hache_pierre"
+	var with_axe := wood_tool_speed(id) > 1.0
 	var with_flake: bool = Inventory.is_blade(id)
 	if not with_axe and not with_flake and game_mode != Inventory.CREATIVE:
 		gather_time = 0.0
 		_notify("Il faut une hache (ou un éclat tranchant) pour prendre de l'écorce de pin.")
 		return false
-	var seconds := Rules.time(WOOD_RULES.ecorce_pin[0], PINE_BARK_SECONDS) * (1.0 if with_axe or game_mode == Inventory.CREATIVE else 2.0)
+	var seconds := Rules.time(WOOD_RULES.ecorce_pin[0], PINE_BARK_SECONDS) if game_mode == Inventory.CREATIVE else bark_seconds(id)
 	gather_time += delta
 	if gather_time < seconds:
 		show_ring(gather_time / seconds)

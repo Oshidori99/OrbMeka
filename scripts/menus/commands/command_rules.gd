@@ -33,7 +33,7 @@ func setup(owner_panel: CommandPanel, pages: Array) -> void:
 func _section(page: Dictionary, titled: bool) -> void:
 	# Une seule ligne du même nom : elle suffit.
 	if titled and not (page.rows.size() == 1 and page.rows[0].name == page.name):
-		panel.heading(page.name, page.image, self)
+		panel.heading(page.get("title", page.name), page.image, self)
 	if page.has("note") and page.note != _last_note:
 		_last_note = page.note
 		var note := _label(page.note, self)
@@ -72,7 +72,7 @@ func _line(grid: GridContainer, row: Dictionary) -> void:
 	else:
 		_stepper(grid, row)
 	results[row.key] = _label("", grid)
-	var back := panel.button("↻", grid, change.bind(row, row.origin))
+	var back := panel.button("↻", grid, revert.bind(row))
 	back.tooltip_text = "Revenir à l'origine"
 	back.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	resets[row.key] = back
@@ -150,6 +150,12 @@ func change(row: Dictionary, value: float) -> void:
 		panel.save_soon()
 	refresh()
 
+func revert(row: Dictionary) -> void:
+	if panel.allowed(CommandPanel.BUILDER):
+		panel.app.reset_rule(row)
+		panel.save_soon()
+	refresh()
+
 func _commit(row: Dictionary) -> void:
 	if not is_inside_tree():
 		return
@@ -163,8 +169,8 @@ func _commit(row: Dictionary) -> void:
 func _reset_page() -> void:
 	if panel.allowed(CommandPanel.BUILDER):
 		for row: Dictionary in rows:
-			if not is_equal_approx(panel.app.rule_value(row), row.origin):
-				panel.app.set_rule(row, row.origin)
+			if panel.app.rule_changed(row):
+				panel.app.reset_rule(row)
 		panel.save_soon()
 	refresh()
 
@@ -172,7 +178,7 @@ func refresh() -> void:
 	var changed := false
 	for row: Dictionary in rows:
 		var value: float = panel.app.rule_value(row)
-		var same := is_equal_approx(value, row.origin)
+		var same: bool = not panel.app.rule_changed(row)
 		changed = changed or not same
 		resets[row.key].disabled = same
 		if row.has("switch"):
@@ -186,6 +192,6 @@ func refresh() -> void:
 			var lost := float(panel.world.scaled_damage(roundi(value))) * float(Rules.stored.get(row.hit, 1.0))
 			results[row.key].text = "" if is_equal_approx(lost, value) else "→ " + value_text(row, snappedf(lost, 0.1))
 		if row.has("time"):
-			var real := Rules.time(row.key, row.origin)
+			var real := Rules.real_time(row)
 			results[row.key].text = "" if is_equal_approx(real, value) else "→ " + value_text(row, real)
 	reset_all.disabled = not changed

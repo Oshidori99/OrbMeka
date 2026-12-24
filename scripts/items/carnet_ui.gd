@@ -237,7 +237,7 @@ func _build_view(body: HBoxContainer) -> void:
 		tile.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		# Un mot long (Fabrication, Ronronnelle) : un peu plus petit, jamais coupé.
 		var long_word := Array((entry.nom as String).split(" ")).any(func(word: String) -> bool: return word.length() > 10)
-		tile.add_theme_font_size_override("font_size", roundi((12 if long_word else 14) * text_scale))
+		tile.add_theme_font_size_override("font_size", roundi(int(entry.get("petit", 12 if long_word else 14)) * text_scale))
 		# Toutes les cases de la même taille (le nom passe à la ligne s'il le faut).
 		tile.clip_text = true
 		tile.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -361,7 +361,7 @@ func choose(id: String) -> void:
 		detail_state.text = "✓ Fait" if id != "depart" else "Le début de tout"
 		detail_state.add_theme_color_override("font_color", DONE_COLOR)
 	elif notebook.is_open(id):
-		detail_state.text = "À faire maintenant"
+		detail_state.text = "Au choix" if entry.has("au_choix") else "À faire maintenant"
 		detail_state.add_theme_color_override("font_color", GOLD)
 	else:
 		detail_state.text = "Plus tard : d'abord « %s »" % Carnet.name_of(Carnet.before(entry))
@@ -440,6 +440,9 @@ func _on_reset() -> void:
 	notebook.reset()
 
 func open() -> void:
+	# 0.1.2.5 (#433) : en Créatif, la tête de sa branche est faite.
+	if creative:
+		notebook.mark(Carnet.CREATIVE_HEAD)
 	_confirming = false
 	_dragging = false
 	reset_button.text = "Réinitialiser"

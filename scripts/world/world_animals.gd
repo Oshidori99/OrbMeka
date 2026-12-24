@@ -736,6 +736,8 @@ func detector_angle(place: Vector3) -> float:
 func compass_next(step: int = 1, choose: bool = false) -> bool:
 	if animals == null or not is_instance_valid(player) or not AnimalDetector.is_detector(inventory.held()):
 		return false
+	# 0.1.2.5 (#433) : sa case du carnet (en Créatif, avoir la boussole sur soi ne la cochait pas).
+	notebook_mark("detecteur_animaux")
 	var own := AnimalDetector.species_of(inventory.held())
 	if not own.is_empty():
 		# Une boussole d'une seule espèce : rien à choisir.

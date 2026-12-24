@@ -141,13 +141,13 @@ func panel() -> Control:
 # 0.1.2.4 (demande de l'utilisateur) : la petite flèche à droite d'un dossier : tous ses réglages sur une page.
 func _see_all() -> void:
 	panel().open_folder("joueur")
-	check(panel().all_arrows.keys() == ["monde", "joueur"] and not panel().tabs.has("joueur/tout"), "an arrow for the folders with settings, not for Ouvrir nor a page alone; no « Tous les temps » folder")
+	check(panel().all_arrows.keys() == ["monde", "joueur", "joueur/creuser", "joueur/bois", "joueur/recolter", "joueur/feu"] and not panel().tabs.has("joueur/tout"), "an arrow for the folders with settings, not for Ouvrir nor a page alone; no « Tous les temps » folder")
 	panel().open_folder("monde")
 	check(panel().all_arrows.keys() == ["monde", "monde/temps", "monde/regles", "joueur"], "sub-folders too")
 	panel().all_arrows.joueur.pressed.emit()
 	await frames(2)
 	var page: Control = panel().rules_page
-	check(panel().showing_all and panel().folder == "joueur" and page.rows[0].key == Rules.ALL_TIMES and page.rows.size() == Rules.pages("joueur").values().reduce(func(sum: int, each: Dictionary) -> int: return sum + each.rows.size(), 0), "the arrow of Réglages du joueur: every setting, all times first")
+	check(panel().showing_all and panel().folder == "joueur" and page.rows[0].key == Rules.ALL_TIMES and page.rows.size() == Rules.pages("joueur").values().reduce(func(sum: int, each: Dictionary) -> int: return sum + each.get("rows", []).size(), 0), "the arrow of Réglages du joueur: every setting, all times first")
 	check(panel().crumbs.values().back().text == "Tout voir" and panel().all_arrows.joueur.button_pressed, "the path says it, the arrow is lit")
 	page.fields[Rules.ALL_TIMES].text = "200 %"
 	page._commit(Rules.row_of(Rules.ALL_TIMES))
@@ -165,9 +165,33 @@ func _see_all() -> void:
 	check(not (panel().tabs["monde/temps"].get_parent_control().get_parent_control().get_parent_control() as Node).is_ancestor_of(panel().column_back) and panel().column_back.is_visible_in_tree(), "its button is outside the list: it never scrolls away")
 	panel().column_back.pressed.emit()
 	check(panel().tabs.keys() == ["monde", "monde/temps", "monde/regles", "monde/copier", "joueur", "ouvrir"] and panel().column_back == null and panel().folder == "monde/temps/journees" and is_instance_valid(panel().rules_page), "its button: the two levels before; the page stays")
-	panel().open_folder("joueur/creuser")
+	panel().open_folder("joueur/fabriquer")
 	check(panel().tabs.has("monde") and panel().column_back == null, "two levels: no button")
-	check(not panel().open_folder("ouvrir", true) and not panel().open_folder("joueur/creuser", true), "nothing to show at once: refused")
+	check(not panel().open_folder("ouvrir", true) and not panel().open_folder("joueur/fabriquer", true), "nothing to show at once: refused")
+
+# 0.1.2.5 (#435) : un outil suit le temps à la main tant qu'il n'est pas réglé lui-même ; ↻ : il la suit de nouveau.
+func _tools() -> void:
+	panel().open_folder("joueur/creuser", true)
+	var page: Control = panel().rules_page
+	var hand: Dictionary = Rules.row_of("creuser/terre")
+	var pick: Dictionary = Rules.row_of("creuser/pioche_pierre/terre")
+	page.change(hand, 1.2)
+	check(page.fields[pick.key].text == "0,6 s" and page.resets[pick.key].disabled and not Rules.stored.has(pick.key), "the hand twice slower: the pickaxe follows, not set itself")
+	page.change(pick, 0.3)
+	check(page.fields[pick.key].text == "0,3 s" and not page.resets[pick.key].disabled and Rules.stored.has(pick.key), "the pickaxe set to its original time: kept, it no longer follows")
+	page.change(hand, 2.0)
+	page.change(Rules.row_of("creuser/tout"), 0.5)
+	check(page.fields[pick.key].text == "0,3 s" and page.results[pick.key].text == "→ 0,15 s" and page.results[hand.key].text == "→ 1 s", "the factor of the folder: hand and tools")
+	page.resets[pick.key].pressed.emit()
+	check(page.fields[pick.key].text == "1 s" and not Rules.stored.has(pick.key), "↻: it follows the hand again")
+	Rules.enter({"creuser/terre": 1.2, "creuser/pioche_pierre/terre": 0.3}, true)
+	check(Rules.stored.size() == 2 and is_equal_approx(Rules.tool_time(pick.key, 0.3, hand.key, 0.6), 0.3), "read again: the tool stays set")
+	Rules.wake(false)
+	check(Rules.tool_time(pick.key, 0.3, hand.key, 0.6) == 0.3 and Rules.time(hand.key, 0.6) == 0.6, "asleep: the original times")
+	Rules.wake(true)
+	page.refresh()
+	page.reset_all.pressed.emit()
+	check(Rules.stored.is_empty(), "« Tout d'origine »: tools too")
 
 func _in_game() -> void:
 	var made: Dictionary = app.catalog.create_world("Réglé", "73")
@@ -183,7 +207,8 @@ func _in_game() -> void:
 		await frames(1)
 	check(every, "every page opens")
 	await _see_all()
-	panel().open_folder("joueur/creuser")
+	_tools()
+	panel().open_folder("joueur/creuser/main")
 	var page: Control = panel().rules_page
 	var row: Dictionary = Rules.row_of("creuser/terre")
 	check(page.fields["creuser/terre"].text == "0,6 s" and page.resets["creuser/terre"].disabled and page.find_children("*", "Label", true, false).any(func(label: Label) -> bool: return label.text == "D'origine : 0,6 s"), "the original value is written, even when nothing is changed")

@@ -1,6 +1,6 @@
 extends MarginContainer
 # 0.1.2.3 (#199, demande de l'utilisateur) : panneau de commandes (Alt + C) : il se parcourt comme des dossiers, rien à taper.
-# En haut, la flèche de retour et le chemin (Commandes › Attributs du monde › Temps), cliquable ; à gauche, les dossiers ; à côté, le contenu ; en bas,
+# En haut, la flèche qui quitte, le chevron qui recule d'un dossier et le chemin (Commandes › Attributs du monde › Temps), cliquable ; à gauche, les dossiers ; à côté, le contenu ; en bas,
 # « Le jeu continue pendant la pause », le même réglage que dans le menu Échap.
 # app.gd l'ouvre (open_commands), le ferme (leave_commands) et met le monde en pause ; fait à l'ouverture, une page seulement quand on y entre.
 # Ici : la fenêtre, le chemin, la navigation et la règle des modes. Le contenu : un fichier par dossier du premier niveau (FILES).
@@ -59,7 +59,9 @@ var pause_switch: CheckButton
 var pause_note: Label
 # Les entrées réservées étaient-elles permises quand on a montré ce dossier ?
 var _builder := false
-var _back: Button
+# 0.1.2.5 (demande de l'utilisateur) : la flèche quitte le panneau, le chevron recule d'un dossier dans le chemin.
+var leave_button: Button
+var up_button: Button
 var _path_row: HFlowContainer
 var _column: VBoxContainer
 var _column_head: MarginContainer
@@ -83,8 +85,14 @@ func setup(app_node: Control, world_node: Node) -> void:
 	var header := HBoxContainer.new()
 	header.add_theme_constant_override("separation", px(10))
 	box.add_child(header)
-	_back = button("← Retour", header, go_back)
-	_back.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	leave_button = button("←", header, func() -> void: app.leave_commands())
+	leave_button.tooltip_text = ("Quitter : retour au jeu" if app.commands_origin.is_empty() else "Quitter : retour aux Paramètres") + " (%s)" % Controls.label(app.settings.controls.commands)
+	up_button = button("‹", header, back)
+	up_button.tooltip_text = "Reculer d'un dossier"
+	for each: Button in [leave_button, up_button]:
+		each.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		each.custom_minimum_size.x = px(48)
+		each.add_theme_font_size_override("font_size", UiTheme.scaled(24, text_scale()))
 	_path_row = HFlowContainer.new()
 	_path_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_path_row.add_theme_constant_override("h_separation", px(8))
@@ -112,6 +120,10 @@ func setup(app_node: Control, world_node: Node) -> void:
 	(_content.get_parent() as ScrollContainer).horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	_build_pause(box)
 	open_folder("")
+	# 0.1.2.5 (#433) : ses cases du carnet de route.
+	if world.rules_open():
+		world.notebook_mark(world.Carnet.CREATIVE_HEAD)
+	world.notebook_mark("panneau")
 
 func _build_pause(parent: Node) -> void:
 	var row := HBoxContainer.new()
@@ -216,7 +228,7 @@ func open_folder(id: String, all := false) -> bool:
 	showing_all = all
 	_builder = allowed(BUILDER)
 	var path := path_of(id)
-	_back.tooltip_text = "Un dossier en arrière" if not id.is_empty() else ("Retour au jeu" if app.commands_origin.is_empty() else "Retour aux Paramètres") + " (%s)" % Controls.label(app.settings.controls.commands)
+	up_button.disabled = id.is_empty()
 	_show_path(path)
 	column_base = _last_two(id)
 	_show_column(path)
@@ -247,11 +259,6 @@ func _input(event: InputEvent) -> void:
 	if not keep_rule() and (event is InputEventKey or event is InputEventMouseButton):
 		get_viewport().set_input_as_handled()
 
-# La flèche et Échap : un dossier plus haut ; tout en haut, on quitte le panneau vers l'endroit d'où l'on vient.
-func go_back() -> void:
-	if not back():
-		app.leave_commands()
-
 # Remonte d'un dossier (de « Tout voir » : au dossier lui-même) ; faux : déjà tout en haut.
 func back() -> bool:
 	return not folder.is_empty() and open_folder(folder if showing_all else folder.get_base_dir())
@@ -269,10 +276,14 @@ func has_all(id: String) -> bool:
 func _show_all(id: String) -> void:
 	var rules := []
 	for other: String in settings_under(id):
+		# 0.1.2.5 : une page d'un sous-dossier dit lequel (« Bois : À la main ») : plusieurs portent le même nom.
+		var parent := other.get_base_dir()
+		var title: String = folders[other].name if parent == id or other == id else "%s : %s" % [folders[parent].name, folders[other].name]
 		if folders[other].settings.is_empty():
-			heading(folders[other].name, folders[other].image, _content)
+			heading(title, folders[other].image, _content)
 			folders[other].build.call(_content)
-		rules.append_array(folders[other].settings)
+		for page: Dictionary in folders[other].settings:
+			rules.append(page.merged({"title": title}))
 	if not rules.is_empty():
 		build_rules(_content, rules)
 

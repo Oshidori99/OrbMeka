@@ -1059,7 +1059,7 @@ func step_gather(delta: float, holding: bool) -> bool:
 		_notify("En Créatif, les matières sont illimitées (inventaire : I).")
 		return false
 	var hit: Dictionary = player.get_target()
-	# 0.0.8.44 (demande de l'utilisateur) : sur un pin debout, avec une hache (ou un éclat, deux fois plus lent) : de
+	# 0.0.8.44 (demande de l'utilisateur) : sur un pin debout, avec une hache (ou un éclat, plus lent) : de
 	# l'écorce de pin (résineuse, pour la torche forte) ; l'arbre reste debout.
 	var bark_tree := aimed_wood(hit)
 	if not bark_tree.is_empty() and int(bark_tree.tree.get_meta("kind", -1)) == Trees.PINE and not _tree_is_lying(bark_tree.tree):
@@ -1315,6 +1315,9 @@ const DIG_RULES := {
 	SmoothTerrain.CLAY: ["argile", "Argile", "argile"], SmoothTerrain.LIMESTONE: ["calcaire", "Calcaire", "calcaire"], SmoothTerrain.STONE: ["pierre", "Pierre", "pierre"],
 	SmoothTerrain.COAL: ["charbon", "Charbon", "charbon"], SmoothTerrain.DARK_STONE: ["pierre_sombre", "Pierre sombre", "pierre_sombre"], SmoothTerrain.FLINT: ["silex", "Silex", "silex"],
 }
+# 0.1.2.5 (#435) : avec un outil (Inventory.TOOL_SPEEDS) : « creuser/pioche_pierre/terre ».
+static func dig_tool_key(tool: String, rule: String) -> String:
+	return "creuser/%s/%s" % [tool, rule]
 # Anneau de chargement seulement pour ce qui dure plus d'une demi-seconde.
 const RING_FROM_SECONDS := 0.5
 var dig_point: Variant = null
@@ -1326,9 +1329,22 @@ static func dig_origin(kind: int) -> float:
 		return INF
 	return DIG_SECONDS.get(kind, DIG_SECONDS[SmoothTerrain.DIRT])
 
-static func dig_seconds(kind: int) -> float:
-	var origin := dig_origin(kind)
-	return origin if Rules.active.is_empty() else Rules.time("creuser/" + DIG_RULES.get(kind, DIG_RULES[SmoothTerrain.DIRT])[0], origin)
+# tool (0.1.2.5) : le nom de l'outil tenu, « » : à la main.
+static func dig_seconds(kind: int, tool := "") -> float:
+	return work_seconds(DIG_RULES.get(kind, DIG_RULES[SmoothTerrain.DIRT])[0], dig_origin(kind), "pierre" if kind in SmoothTerrain.ROCKS else "terre", tool)
+
+# 0.1.2.5 (#435) : durée réglée d'un travail (rule : sa clé dans DIG_RULES, ou « caillou »), à la main ou avec un outil qui l'accélère
+# (Inventory.TOOL_SPEEDS), sans la qualité de l'outil (step_dig).
+static func work_seconds(rule: String, origin: float, work: String, tool := "") -> float:
+	var base := tool_base(tool, work)
+	if Rules.active.is_empty():
+		return origin / base
+	var hand := "creuser/" + rule
+	return Rules.time(hand, origin) if base <= 1.0 else Rules.tool_time(dig_tool_key(tool, rule), origin / base, hand, origin)
+
+# Combien de fois un outil va plus vite que la main, sans sa qualité ; 1 : il n'aide pas.
+static func tool_base(tool: String, work: String) -> float:
+	return maxf(float(Inventory.TOOL_SPEEDS.get(tool, {}).get(work, 1.0)), 1.0)
 
 func _kind_at(point: Vector3i) -> int:
 	return terrain.materials.get(point, terrain.natural_kind(point))
@@ -1423,8 +1439,8 @@ func same_matter(point: Vector3i, aimed: Array) -> bool:
 	return game_mode != Inventory.SURVIVAL or matter_at(point, aimed[1]) == aimed[0]
 
 # Ce que creuse le geste visé en Survie : {"cells": sous-cellules du geste, "seconds": durée, "wear": durée d'origine (usure), "stone": bool},
-# vide si rien.
-func dig_plan(hit: Dictionary) -> Dictionary:
+# vide si rien. tool (0.1.2.5) : « seconds » avec cet outil, sans sa qualité ; « wear » reste celle de la main.
+func dig_plan(hit: Dictionary, tool := "") -> Dictionary:
 	var center := dig_center(hit)
 	if not _in_terrain_limits(center) or terrain.density(center) <= 0.0:
 		return {}
@@ -1439,7 +1455,7 @@ func dig_plan(hit: Dictionary) -> Dictionary:
 		for point in gesture_points(center, hit.normal, cells):
 			if _in_terrain_limits(point) and terrain.density(point) > 0.0 and same_matter(point, aimed):
 				var stone_kind := _kind_at(point)
-				stone_total += dig_seconds(stone_kind)
+				stone_total += dig_seconds(stone_kind, tool)
 				stone_wear += dig_origin(stone_kind)
 		return {"center": center, "cells": cells, "seconds": stone_total * gesture_factor(cells), "wear": stone_wear * gesture_factor(cells), "stone": true}
 	# 0.0.8.98 (#310) : durée selon la matière qui se voit.
@@ -1449,7 +1465,7 @@ func dig_plan(hit: Dictionary) -> Dictionary:
 	for point in gesture_points(center, hit.normal, cells):
 		if _in_terrain_limits(point) and terrain.density(point) > 0.0 and not terrain.is_stone(point) and same_matter(point, aimed):
 			var kind := seen_kind_for(point, seen)
-			total += dig_seconds(kind)
+			total += dig_seconds(kind, tool)
 			wear += dig_origin(kind)
 	return {"center": center, "cells": cells, "seconds": total * gesture_factor(cells), "wear": wear * gesture_factor(cells), "stone": false}
 
@@ -1460,17 +1476,17 @@ const GESTURE_DISCOUNT := 0.8
 static func gesture_factor(cells: int) -> float:
 	return pow(GESTURE_DISCOUNT, floori(cells / 4.0))
 
-# Ce que casse la visée en Survie à mains nues : le sol (dig_plan), un rocher (sous-cellule visée, durée de sa pierre) ou un
-# caillou (PEBBLE_HAND_SECONDS). « center » : la cible (changer de cible recommence).
-func hand_plan(hit: Dictionary) -> Dictionary:
+# Ce que casse la visée en Survie, à mains nues ou avec un outil (tool, comme dig_plan) : le sol (dig_plan), un rocher
+# (sous-cellule visée, durée de sa pierre) ou un caillou (PEBBLE_HAND_SECONDS). « center » : la cible (en changer recommence).
+func hand_plan(hit: Dictionary, tool := "") -> Dictionary:
 	if hit.collider.is_in_group("rocks"):
 		var kind := SmoothTerrain.LIMESTONE if int(hit.collider.get_meta("look", 0)) == 1 else SmoothTerrain.STONE
-		return {"center": [hit.collider.get_instance_id(), SmoothTerrain.point_of(hit.position - hit.normal * 0.15)], "cells": 1, "seconds": dig_seconds(kind), "wear": dig_origin(kind), "stone": true}
+		return {"center": [hit.collider.get_instance_id(), SmoothTerrain.point_of(hit.position - hit.normal * 0.15)], "cells": 1, "seconds": dig_seconds(kind, tool), "wear": dig_origin(kind), "stone": true}
 	if hit.collider.is_in_group("pebbles"):
-		return {"center": [hit.collider.get_instance_id()], "cells": 1, "seconds": Rules.time("creuser/caillou", PEBBLE_HAND_SECONDS), "wear": PEBBLE_HAND_SECONDS, "stone": true}
+		return {"center": [hit.collider.get_instance_id()], "cells": 1, "seconds": work_seconds("caillou", PEBBLE_HAND_SECONDS, "pierre", tool), "wear": PEBBLE_HAND_SECONDS, "stone": true}
 	if not hit.collider.is_in_group("ground"):
 		return {}
-	return dig_plan(hit)
+	return dig_plan(hit, tool)
 
 # Survie : clic gauche maintenu sur le sol : le temps s'accumule sur la sous-cellule visée (anneau au-delà de 0,5 s),
 # puis le geste se fait. Changer de cible recommence.
@@ -1488,14 +1504,17 @@ func step_dig(delta: float, holding: bool, aimed: Dictionary = {}, gather := fal
 		dig_point = null
 		dig_time = 0.0
 		return false
-	var plan := hand_plan(hit)
+	var tool := held_tool()
+	var tool_id: String = tool.get("objet", "")
+	var plan := hand_plan(hit, tool_id)
 	if plan.is_empty() or plan.seconds <= 0.0 or is_inf(float(plan.seconds)):
 		dig_time = 0.0
 		return false
 	# 0.0.8.10 (#202) : pioche en pierre en main : la pierre 4 fois plus vite (avec des éclats), la terre 2 fois.
 	var work := "pierre" if plan.stone else "terre"
-	var speed := tool_speed(work)
-	var seconds: float = plan.seconds / speed
+	var speed := Inventory.tool_speed(tool, work)
+	# 0.1.2.5 (#435) : la vitesse de l'outil est déjà dans plan.seconds (réglable) ; reste sa qualité.
+	var seconds: float = plan.seconds / (Inventory.tool_quality(tool) if tool_base(tool_id, work) > 1.0 else 1.0)
 	if typeof(plan.center) != typeof(dig_point) or plan.center != dig_point:
 		dig_point = plan.center
 		dig_time = 0.0

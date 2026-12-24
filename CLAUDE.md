@@ -121,7 +121,7 @@ Suivi du travail : GitHub Project https://github.com/users/Oshidori99/projects/1
 ## Ordre des séries
 0.0.7 — Inventaire (porter, ramasser, modes Créatif et Survie), 0.0.8 — Fabrication et survie (bâtons, fibres,
 fabrication à la main, outils, vie, nuit), chantier d'optimisation (0.0.8.90 à 0.0.8.99, fini), 0.0.9 — Animaux (puis une nouvelle passe d'optimisation à sa fin), 0.1 — Enfin un jeu (presque), puis 0.1.1 — Paramètres 3 : Aide et clavier, 0.1.2 — Paramètres 4 : Menus et réglages,
-0.1.3 — Paramètres 5 : Sauvegarde et chargement, 0.1.4 — Paramètres 6 : Launcher et PC ; ensuite 0.1.5 — Gameplay 3 : Nekoshi, faim et gestes, 0.1.6 — Gameplay 4 : Outils et construire, 0.1.7 — Gameplay 5 : Manger, boire et la nuit,
+0.1.3 — Paramètres 5 : Launcher et PC, 0.1.4 — Paramètres 6 : Sauvegarde et chargement (échangées le 24.12, choix de l'utilisateur) ; ensuite 0.1.5 — Gameplay 3 : Nekoshi, faim et gestes, 0.1.6 — Gameplay 4 : Outils et construire, 0.1.7 — Gameplay 5 : Manger, boire et la nuit,
 0.1.8 — Monde 3 : Terrain, grottes et forêts (avec le terrain au loin, #191), 0.1.9 — Monde 4 : Eau, 0.1.10 — Monde 5 : Ciel et climat.
 Le contenu de chaque série est dans sa milestone GitHub. **Noms des milestones avec deux chiffres** (0.1.01, 0.1.02… 0.1.10 ; 24.12) : GitHub
 trie comme du texte, sinon 0.1.10 passe avant 0.1.2. Les versions du jeu gardent leur numéro normal (0.1.2.1). En général, une série par thème dans une 0.x ; plusieurs si une
@@ -164,7 +164,7 @@ Web : ne pas mesurer dans le navigateur intégré de Claude (environ 1 FPS) ni y
 - **Tous les tests GitHub une version sur 3** : `[tests]` à la fin du titre du commit (l'Action Dev les lance alors ; aussi à la main), push sur
   `dev`, attendre son résultat et corriger (un nouveau push arrête ces tests : préparer la suite sans rien envoyer) ; publier **une fois verte**.
 - **Aussi avec tous les tests**, sans attendre la 3e : la **dernière version d'une série**, et la correction d'un **bug grave**.
-  Compteur dans la mémoire (publish-every-third.md) ; derniers tests complets : 0.1.2.2, les prochains : 0.1.2.5.
+  Compteur dans la mémoire (publish-every-third.md) ; derniers tests complets : 0.1.2.5, les prochains : 0.1.2.6 (fin de la série).
 - **Jusqu'à 6 agents en parallèle** (choix de l'utilisateur, 24.12 ; avant : 3 ou 4) tant que le travail reste léger et que la mémoire du PC
   ne dépasse pas 80 % (la regarder avant d'en lancer d'autres), un groupe de fichiers chacun (jamais deux sur le même fichier) ; un agent peut tester chaque point dès
   qu'il est fini, jamais du code à moitié écrit ; sous 80 % de mémoire, plusieurs agents peuvent tester en même temps (choix du 24.12),
@@ -215,15 +215,17 @@ L'utilisateur peut lancer Claude Code dans le cloud depuis son téléphone, sur 
   #94, #165, #176) :
   - 0.1.1 : #415 (option : le jeu continue pendant la pause) ; #369 : le pinceau passe à Alt + B, B seul est gardé pour #385 (tête à l'envers).
   - 0.1.2 : #424 (paramètres refaits, sous-menus dans la colonne de gauche) **en premier**, puis #290 (son), #199 (panneau de commandes) **avant**
-    #274 (durées, dans « Réglages du joueur ») et #275 (les touches en images) ;
+    #274 (durées, dans « Réglages du joueur ») ; dernière version : 0.1.2.6, le pinceau (#370) et les touches en images (#275), un agent chacun, puis le launcher ;
     #425 : la frise d'images de l'accueil est enlevée (choix de l'utilisateur, 0.1.2.4), le « 0.1 » en pierre et ses deux lignes restent.
-  - 0.1.3 : #373 et #408 (barre de chargement) ; #129 et #156 (distances) avec un texte dans Paramètres.
-  - 0.1.4 : #410 (effets préparés à l'export : **seulement quand l'utilisateur n'est pas devant son PC**, l'éditeur s'ouvre en grand).
+  - 0.1.3 : le launcher d'abord ; #271 (profils de joueurs) et #168 (téléphone) **en fin de série** ;
+    #410 (effets préparés à l'export : **seulement quand l'utilisateur n'est pas devant son PC**, l'éditeur s'ouvre en grand).
+  - 0.1.4 : #373 et #408 (barre de chargement) ; #129 et #156 (distances) avec un texte dans Paramètres.
   - 0.1.5 : #368 (vraie couronne en or : **rappeler à l'utilisateur de régler Opus max** ; mère de Nekoshi « Mère Neko-chan », déesse, qui se
     passe la couronne avec lui) avec #374 (arrivée de Nekoshi), #366 (barre « Amour » et petits), #399 (fibres), #240 (faim), #312 (torche plus
     solide), #187 (herbes et fleurs), #414 (petites suites des animaux).
   - 0.1.6 : #336 (détecteur gratuit les premiers jours). 0.1.8 : #359 (terrain). 0.1.9 : #195 (cascades, avec l'eau réaliste #124).
-  - Après les trois séries de gameplay, vers la 0.2 : #334 (célestes enfermés).
+  - Après les trois séries de gameplay, vers la 0.2 : #334 (célestes enfermés) ; reportés aussi le 24.12 : la suite du panneau de commandes (#199, #436)
+    et le saut plus réaliste (#438 : valeurs déjà essayées, notées dans l'issue).
   - Toujours garder ouvertes, comme rappel : #43 (optimisation) et #44 (sécurité). La 0.1 est un repère, pas une série.
 - **0.1.1 — Paramètres 3** : finie avec la 0.1.1.3 (clavier #139, #286, #287, #288 et monde de test #289). Accueil de la
   série suivante : SERIES_NAME (scripts/menus/menu_showcase.gd). Carnet : les à-côtés d'une case directement sous elle.

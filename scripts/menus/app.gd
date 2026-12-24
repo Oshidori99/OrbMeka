@@ -1637,13 +1637,30 @@ const Rules = preload("res://scripts/world/rules.gd")
 
 # « option » : un réglage du monde qui existe aussi dans Paramètres → Monde ; les autres sont dans rules.gd.
 func rule_value(row: Dictionary) -> float:
-	return float(catalog.find_world(current_world_id).get(row.option, row.origin)) if row.has("option") else float(Rules.stored.get(row.key, row.origin))
+	return float(catalog.find_world(current_world_id).get(row.option, row.origin)) if row.has("option") else Rules.shown(row)
 
 func set_rule(row: Dictionary, value: float) -> void:
 	if row.has("option"):
 		set_world_time_option(row.option, str(roundi(value)))
 	else:
 		Rules.put(row.key, value)
+		_rule_moved(row)
+
+# 0.1.2.5 : réglé par le joueur (un outil peut l'être à sa valeur d'origine) ; ↻ : revenir à l'origine.
+func rule_changed(row: Dictionary) -> bool:
+	return not is_equal_approx(rule_value(row), row.origin) if row.has("option") else Rules.changed(row)
+
+func reset_rule(row: Dictionary) -> void:
+	if row.has("option"):
+		set_rule(row, row.origin)
+		return
+	Rules.forget(row.key)
+	_rule_moved(row)
+
+# La barre d'usure suit tout de suite, dans la barre d'objets restée à l'écran.
+func _rule_moved(row: Dictionary) -> void:
+	if row.key.begins_with("usure/") and is_instance_valid(active_world) and is_instance_valid(active_world.inventory):
+		active_world.inventory.changed.emit()
 
 # Enregistrés un peu après le dernier changement (command_panel.gd), et toujours en fermant le panneau ou la partie.
 func store_rules() -> bool:
@@ -1818,8 +1835,8 @@ func _cancel_page() -> void:
 	elif page == "playing":
 		pause_game()
 	elif page == "commands":
-		# 0.1.2.3 (#199) : Échap, comme la flèche : remonte d'un dossier, puis quitte le panneau.
-		commands_panel.go_back()
+		# 0.1.2.5 (demande de l'utilisateur) : Échap, comme la flèche : quitte le panneau, de n'importe quel dossier (avant : un dossier à la fois).
+		leave_commands()
 	elif page == "world_info":
 		show_page("pause")
 	elif page == "pause":

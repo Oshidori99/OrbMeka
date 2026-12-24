@@ -930,7 +930,7 @@ static func sand_area() -> int:
 # Un dégât : le bord de l'écran rougit un court instant, la vue tremble un peu, la barre clignote (pas de sang).
 # Manger : un fruit en main, clic droit maintenu (anneau ; 0.0.8.3 : Health.eat_seconds, et on continue en restant appuyé) ; un clic court le pose comme avant.
 const Health = preload("res://scripts/player/health.gd")
-# 0.0.8.3 : durée de chaque fruit : Health.eat_seconds (pomme 1 s, noisette 0,5 s).
+# 0.0.8.3 : durée de chaque fruit : Health.eat_seconds (pomme 1,5 s, noisette 1 s).
 const EAT_BRUSH := 3
 var health := Health.new()
 var fall_ignored := false
@@ -1322,6 +1322,8 @@ func drop_pieces(_id: String, _pieces: int, _weight: float, _from: Vector3) -> v
 	pass
 func stone_harvest(_kind: int, _cells: int, _at: Vector3) -> void:
 	pass
+func held_tool() -> Dictionary:
+	return {}
 func tool_speed(_work: String) -> float:
 	return 0.0
 func use_tool(_work: String, _seconds: float) -> bool:

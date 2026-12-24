@@ -642,11 +642,22 @@ static func choice_caption(choice: Dictionary) -> String:
 		return "taille %d" % int(value.taille)
 	return ""
 # 0.0.8.24 (demande de l'utilisateur : l'éclat était pris tout seul) : objets facultatifs, proposés ; sans eux, l'action se
-# fait quand même, plus lentement (tresser : un éclat tranchant, deux fois plus vite).
+# fait quand même, plus lentement.
 const OPTIONAL_ROLES := {"tresser": ["eclat_aide"], "ficeler": ["navette_aide"], "torche": ["resine_aide"]}
-# Rôle (Rules.more_choices) des objets proposés ; 0.0.8.25 : la navette, pour ficeler deux fois plus vite.
+# Rôle (Rules.more_choices) des objets proposés ; 0.0.8.25 : la navette, pour ficeler plus vite.
 const OPTIONAL_KINDS := {"eclat_aide": "eclat", "navette_aide": "navette", "resine_aide": "resine"}
-const OPTIONAL_TITLES := {"eclat_aide": "Facultatif : un éclat tranchant (tresser deux fois plus vite)", "navette_aide": "Facultatif : une navette (ficeler deux fois plus vite)", "resine_aide": "Facultatif : de l'écorce de pin (une torche forte : 2 fois plus de lumière, 2 fois moins longtemps)"}
+
+# 0.1.2.5 (#435) : les vrais temps, réglages compris (avant : « deux fois plus vite »).
+func _optional_title(role: String) -> String:
+	match role:
+		"eclat_aide":
+			return "Facultatif : un éclat tranchant pour tresser (%s ; à la main : %s)" % [_flakes_text(), _time_text(Rules.braid_seconds())]
+		"navette_aide":
+			return "Facultatif : une navette (un tour en %s ; à la main : %s)" % [_time_text(Rules.turn_seconds(true)), _time_text(Rules.turn_seconds(false))]
+	return "Facultatif : de l'écorce de pin (une torche forte : 2 fois plus de lumière, %s au lieu de %s)" % [_burn_text(Fire.torch_minutes("torche_forte")), _burn_text(Fire.torch_minutes("torche"))]
+
+static func _flakes_text() -> String:
+	return "silex %s, autre éclat %s" % [_time_text(Rules.braid_seconds("silex")), _time_text(Rules.braid_seconds("eclat"))]
 
 # 0.0.8.65 : Écorcer / Éplucher : un caillou dans la main droite pour une noisette (au lieu de l'éclat).
 func _roles() -> Array:
@@ -672,8 +683,9 @@ func _wear(role: String, amount: int = 1) -> String:
 		world._impact_sound(world.player.global_position)
 	return " " + text
 
-func _flake_chosen() -> bool:
-	return picks.has("eclat_aide")
+# La sorte de l'éclat choisi pour tresser : « silex », « eclat », ou vide (à la main).
+func _blade() -> String:
+	return Inventory.blade_kind(picks.eclat_aide.value.objet) if picks.has("eclat_aide") else ""
 
 func _list(role: String) -> Array:
 	# 0.0.8.8 : un éclat tranchant se taille dans une pierre de taille 2 à 5.
@@ -724,7 +736,7 @@ func refresh() -> void:
 			var button := _choice_tile(choice, tiles, func(): pick(role, choice))
 			button.set_pressed_no_signal(_same(choice, picks.get(role, {})))
 	for role in OPTIONAL_ROLES.get(action, []):
-		_role_title(OPTIONAL_TITLES[role], OPTIONAL_SHORT[role])
+		_role_title(_optional_title(role), OPTIONAL_SHORT[role])
 		var offered := Rules.aid_choices(inventory, OPTIONAL_KINDS[role])
 		if offered.is_empty():
 			choice_box.add_child(_label(("Aucun%s en main ou en poche." if inventory.mode == Inventory.SURVIVAL else "Aucun%s.") % (" éclat tranchant" if role == "eclat_aide" else ("e écorce de pin" if role == "resine_aide" else "e navette")), 14, Color(0.8, 0.8, 0.8)))
@@ -751,6 +763,14 @@ func ready_to_work() -> bool:
 static func _time_text(seconds: float) -> String:
 	return str(snappedf(seconds, 0.01)).trim_suffix(".0").replace(".", ",") + " s"
 
+# 0.1.2.5 (#274) : un geste du feu (Fire.FIRE_RULES), et ce que dure une flamme en heures du jeu (« 10 h »), réglages compris.
+static func _fire_text(use: String) -> String:
+	var rule: Array = Fire.FIRE_RULES[use]
+	return _time_text(Rules.WorldRules.time(rule[0], rule[3]))
+
+static func _burn_text(minutes: float) -> String:
+	return Inventory.burn_text(minutes).trim_suffix(" 00")
+
 func _hint() -> String:
 	if not ready_to_work():
 		return "Choisissez vos objets : ils viennent dans vos mains." + _owned_text()
@@ -758,9 +778,9 @@ func _hint() -> String:
 	match action:
 		"tresser":
 			var cordelette: bool = str(picks.fibres.get("fibres", "")).begins_with("ficelle_")
-			var fast := _flake_chosen()
-			text = "Clic gauche maintenu dans la scène (%s) : tresser %s de 33 cm." % [_time_text(Rules.braid_seconds(_flake_chosen())), "une cordelette (plus épaisse)" if cordelette else "une ficelle"]
-			text += " Avec l'éclat choisi : deux fois plus vite." if fast else " Choisissez un éclat tranchant (facultatif) : deux fois plus vite."
+			var blade := _blade()
+			text = "Clic gauche maintenu dans la scène (%s) : tresser %s de 33 cm." % [_time_text(Rules.braid_seconds(blade)), "une cordelette (plus épaisse)" if cordelette else "une ficelle"]
+			text += " Avec un éclat tranchant (facultatif) : %s." % _flakes_text() if blade.is_empty() else " Avec l'éclat choisi (à la main : %s)." % _time_text(Rules.braid_seconds())
 		"nouer":
 			text = "Clic gauche maintenu dans la scène : une rangée de mailles toutes les %s ; relâchez pour finir (%d à %d rangées : plus il y en a, plus les mailles sont serrées)." % [_time_text(Rules.craft_seconds("rangee")), Inventory.BAG_ROWS.x, Inventory.BAG_ROWS.y]
 		"tailler":
@@ -773,7 +793,7 @@ func _hint() -> String:
 		"detresser":
 			text = "Clic gauche maintenu dans la scène (%s) : la ficelle redonne ses 3 fibres, la cordelette ses 3 ficelles." % _time_text(_hold_seconds())
 		"torche":
-			text = "Cliquez dans la scène : une torche (10 h de lumière), ou une torche forte avec l'écorce de pin (2 fois plus de lumière, 5 h). Elle s'allume à un feu de camp."
+			text = "Cliquez dans la scène : une torche (%s de lumière), ou une torche forte avec l'écorce de pin (2 fois plus de lumière, %s). Elle s'allume à un feu de camp." % [_burn_text(Fire.torch_minutes("torche")), _burn_text(Fire.torch_minutes("torche_forte"))]
 		"archet":
 			text = "Cliquez dans la scène : l'archet à feu (pour allumer un feu de camp)."
 		"pelote":
@@ -781,7 +801,7 @@ func _hint() -> String:
 		"balle_fibres":
 			text = "Cliquez dans la scène : la balle de fibres. En main, clic droit maintenu puis relâché : elle part (6 s : au plus loin), Nekoshi court après."
 		"feu":
-			text = "Cliquez dans la scène : un feu de camp (2 h de bois), à poser au sol et à allumer à l'archet à feu."
+			text = "Cliquez dans la scène : un feu de camp (%s de bois), à poser au sol et à allumer à l'archet à feu." % _burn_text(Fire.start_minutes())
 		"defaire":
 			text = "Cliquez dans la scène : la tête, le manche (branche fendue) et ce qui reste du lien."
 		"relier":
@@ -794,7 +814,7 @@ func _hint() -> String:
 			text = "Clic gauche maintenu dans la scène (%s) : l'éclat écorce la poignée, le gros bout reste pour frapper." % _time_text(_hold_seconds())
 		"ficeler":
 			text = "Clic gauche maintenu dans la scène : un tour toutes les %s ; relâchez pour finir (%d à %d tours)." % [_time_text(_turn_seconds()), Rules.TURNS_MIN, Rules.TURNS_MAX]
-			text += " Avec la navette choisie : deux fois plus vite." if picks.has("navette_aide") else " Avec une navette (facultatif) : deux fois plus vite."
+			text += " Avec la navette choisie (à la main : %s)." % _time_text(Rules.turn_seconds(false)) if picks.has("navette_aide") else " Avec une navette (facultatif) : %s." % _time_text(Rules.turn_seconds(true))
 	return text + _owned_text()
 
 # 0.0.8.8 (demande de l'utilisateur) : combien on a déjà de ce qu'on fabrique (« Vous avez 2 têtes de pioche. »).
@@ -989,8 +1009,9 @@ func step_braid(delta: float) -> bool:
 	if not ready_to_work():
 		return false
 	hold_time += delta
-	# 0.0.8.21 (demande de l'utilisateur) : deux fois plus vite avec un éclat tranchant sur soi.
-	var seconds := Rules.braid_seconds(_flake_chosen())
+	# 0.0.8.21 (demande de l'utilisateur) : plus vite avec un éclat tranchant ; 0.1.2.5 : le silex est le meilleur.
+	var blade := _blade()
+	var seconds := Rules.braid_seconds(blade)
 	var share := clampf(hold_time / seconds, 0.0, 1.0)
 	ring.progress = share
 	# Les mains tendent les brins (un peu plus écartées) ; la main droite roule d'avant en arrière.
@@ -1009,7 +1030,7 @@ func step_braid(delta: float) -> bool:
 	# 0.0.8.8 (demande de l'utilisateur) : tresser des fibres d'ortie pique un peu (Survie), chaque seconde.
 	# 0.1.2.4 (#274) : chaque seconde du temps d'origine : tresser plus vite ou plus lentement pique autant.
 	if picks.fibres.fibres == "fibre_ortie" and world.has_method("hurt"):
-		var origin := Rules.BRAID_SECONDS * (Rules.BRAID_FLAKE_FACTOR if _flake_chosen() else 1.0)
+		var origin: float = Rules.TIME_RULES[Rules.braid_work(blade)][2]
 		var stings := floori(share * origin) - floori(clampf((hold_time - delta) / seconds, 0.0, 1.0) * origin)
 		if stings > 0:
 			world.hurt(Rules.WorldRules.points("points/ortie_tresser", Fibers.NETTLE_BRAID) * stings, "ortie")
@@ -1157,7 +1178,7 @@ func make_bow() -> bool:
 	picks = {}
 	refresh()
 	_made(bow)
-	status.text = "Archet à feu prêt : posez un feu de camp, puis visez-le, clic droit maintenu (%s s) pour l'allumer." % str(Fire.FIRE_LIGHT_SECONDS).replace(".", ",")
+	status.text = "Archet à feu prêt : posez un feu de camp, puis visez-le, clic droit maintenu (%s) pour l'allumer." % _fire_text("allumer")
 	return true
 
 func make_fire() -> bool:
@@ -1258,7 +1279,7 @@ func carve() -> bool:
 	refresh()
 	_made(made)
 	if action == "epieu":
-		status.text = "Épieu taillé : tenez sa pointe au-dessus d'un feu allumé (clic droit maintenu en visant le feu, %d s) pour la durcir. Clic gauche : un coup d'estoc." % roundi(Fire.HARDEN_SECONDS)
+		status.text = "Épieu taillé : tenez sa pointe au-dessus d'un feu allumé (clic droit maintenu en visant le feu, %s) pour la durcir. Clic gauche : un coup d'estoc." % _fire_text("durcir")
 	else:
 		status.text = "Gourdin prêt : clic gauche pour frapper."
 	status.text += worn
@@ -1638,10 +1659,11 @@ func step_bind(delta: float) -> bool:
 	if not ready_to_work():
 		return false
 	hold_time += delta
-	var turns := mini(floori(hold_time / _turn_seconds()), Rules.TURNS_MAX)
-	ring.progress = float(turns) / Rules.TURNS_MAX + fmod(hold_time, _turn_seconds()) / _turn_seconds() / Rules.TURNS_MAX
+	var seconds := _turn_seconds()
+	var turns := mini(floori(hold_time / seconds), Rules.TURNS_MAX)
+	ring.progress = float(turns) / Rules.TURNS_MAX + fmod(hold_time, seconds) / seconds / Rules.TURNS_MAX
 	# 0.0.8.75 : la main droite tourne autour du haut du manche et serre à la fin de chaque tour (_wind).
-	_wind(hold_time / _turn_seconds(), (hold_time - delta) / _turn_seconds())
+	_wind(hold_time / seconds, (hold_time - delta) / seconds)
 	# 0.0.8.17 (#224) : la main droite pince la ficelle en tournant, la gauche serre le manche.
 	hands[1]._go_pose("pince", 1.0)
 	hands[0]._go_pose("prise", 1.0)
