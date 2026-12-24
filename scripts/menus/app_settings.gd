@@ -1,5 +1,5 @@
 extends "res://scripts/menus/app_launcher.gd"
-# Menus du jeu, partie 4 sur 5 : Paramètres (réglages, Personnage, Attributs, enregistrement automatique).
+# Menus du jeu, partie 4 sur 6 : Paramètres (réglages, Personnage, Attributs, enregistrement automatique).
 
 # 0.0.9.31 (#384) : ↑ ↓ (+ touche) et ⌫ ont changé des barres d'Attributs (dans tous les modes) : leurs valeurs, champs et
 # curseurs suivent en direct, puis s'enregistrent avec le monde.
@@ -830,23 +830,29 @@ func open_pause_settings() -> void:
 
 # Retour de Paramètres : vers la pause en partie, sinon vers l'accueil.
 func leave_settings() -> void:
-	if licences_from_information:
-		licences_from_information = false
-		show_page("information")
-		return
 	# 0.1.1.2 (#285) : un sujet d'Aide et info ouvert : d'abord ses cases.
 	if settings_section == "help" and not help_topic.is_empty():
 		var topic := help_topic
 		open_help_topic("")
 		help_buttons[topic].grab_focus()
 		return
+	var from_home := help_alone
 	show_page("pause" if is_instance_valid(active_world) else "home")
+	if from_home:
+		information_button.grab_focus()
 
-func open_licences() -> void:
+# 0.1.1.3 (#423) : bouton « Aide et info » de l'accueil : les cases seules, sans les autres réglages ; Retour revient à l'accueil.
+func open_help() -> void:
 	show_page("settings")
+	_show_help_alone(true)
 	show_settings_section("help")
-	open_help_topic("licences")
-	licences_from_information = true
+	help_cards.get_child(0).grab_focus()
+
+func _show_help_alone(on: bool) -> void:
+	help_alone = on
+	settings_nav.visible = not on
+	settings_fold_row.visible = not on
+	pages.settings.get_child(0).text = SETTINGS_SECTIONS.help if on else "Paramètres"
 
 # 0.1.1.2 (#285) : Aide et info : la page d'un sujet (HELP_TOPICS), ou les cases (« »).
 func open_help_topic(topic: String) -> void:

@@ -25,7 +25,7 @@ func _create_ground() -> void:
 	ground.add_to_group("ground")
 	# 0.0.5.8 : la base indestructible (Roche-mère depuis 0.0.5.12) est sous la terre et la pierre ; le sol visible au-dessus
 	# est le terrain lisse (pièces par zone, _create_terrain).
-	ground.position = Vector3(0, SmoothTerrain.layers_of(generation_options)[3] * SmoothTerrain.STEP - 0.5, 0)
+	ground.position = Vector3(0, TestTerrain.layers_for(generation_options)[3] * SmoothTerrain.STEP - 0.5, 0)
 	var mesh := MeshInstance3D.new()
 	var box := BoxMesh.new()
 	box.size = base_size
@@ -57,7 +57,7 @@ static func flat_spots() -> Array:
 	return [[Vector2(0.5, 0.5), 9.0], [SAND_CENTER, SAND_RADIUS + 2.0]]
 
 static func prepare_terrain(seed: int, options: Dictionary) -> SmoothTerrain:
-	var made := SmoothTerrain.new()
+	var made: SmoothTerrain = TestTerrain.make(options)
 	made.setup(seed, flat_spots(), options, false)
 	return made
 func _create_terrain(start_at: Vector3 = Vector3.ZERO) -> void:
@@ -75,6 +75,8 @@ func _create_terrain(start_at: Vector3 = Vector3.ZERO) -> void:
 			prepared_terrain.prepare_step(1 << 40)
 			terrain = prepared_terrain
 		else:
+			if is_test_world():
+				terrain = TestTerrain.make(generation_options)
 			terrain.setup(terrain_seed, flat_spots(), generation_options)
 	elif terrain_workers != null:
 		terrain_workers.stop()
@@ -89,7 +91,10 @@ func _create_terrain(start_at: Vector3 = Vector3.ZERO) -> void:
 	add_child(terrain_node)
 	flat_ground_mesh = SmoothTerrain.flat_mesh()
 	flat_ground_shape = BoxShape3D.new()
-	flat_ground_shape.size = Vector3(SmoothTerrain.ZONE_SIZE, 1, SmoothTerrain.ZONE_SIZE)
+	# 0.1.1.3 : aussi grande que son dessin (flat_mesh, qui commence 25 cm avant la zone) : sinon une bande de sol se voyait
+	# sans porter ni l'épieu, ni la balle, ni le regard.
+	var flat_side := SmoothTerrain.ZONE_SIZE + SmoothTerrain.STEP * 0.5
+	flat_ground_shape.size = Vector3(flat_side, 1, flat_side)
 	# 0.0.5.17 : herbe par carré de 8 m, chargée avec la colonne de zones (voir update_terrain_view).
 	lawn = Node3D.new()
 	lawn.name = "Lawn"
@@ -852,7 +857,8 @@ func rebuild_terrain_piece(zone: Vector3i, flat_for_now: bool = false, ready_sur
 		instance.mesh = flat_ground_mesh
 		collision = CollisionShape3D.new()
 		collision.shape = flat_ground_shape
-		collision.position = Vector3(SmoothTerrain.ZONE_SIZE / 2.0, -0.5, SmoothTerrain.ZONE_SIZE / 2.0)
+		var middle := SmoothTerrain.ZONE_SIZE - flat_ground_shape.size.x * 0.5
+		collision.position = Vector3(middle, -0.5, middle)
 	else:
 		# 0.0.6.18 (#175) : sommets partagés et triangles par indices (même image, environ 6 fois moins de sommets).
 		var surface_at := Time.get_ticks_usec()
@@ -1281,7 +1287,7 @@ func ground_kind_under(at: Vector3) -> int:
 
 # 0.0.5.13 : jusqu'à la pierre juste au-dessus de la Roche-mère (la pierre : seulement à la pioche).
 func _in_terrain_limits(point: Vector3i) -> bool:
-	return point.y > terrain.mother_rock_top and point.y <= SmoothTerrain.HIGH_POINT and absi(point.x) <= build_limit * 2 and absi(point.z) <= build_limit * 2
+	return point.y > terrain.mother_rock_top and point.y <= terrain.high_point and absi(point.x) <= build_limit * 2 and absi(point.z) <= build_limit * 2
 
 func _inside_player(point: Vector3i) -> bool:
 	return AABB(player.global_position + Vector3(-0.33, 0.01, -0.33), Vector3(0.66, 1.78, 0.66)).intersects(AABB(Vector3(point) * SmoothTerrain.STEP - Vector3.ONE * 0.25, Vector3.ONE * 0.5))
@@ -1553,8 +1559,8 @@ func sculpt(hit: Dictionary, add: bool, kind: int = SmoothTerrain.DIRT, cells: i
 		if not _in_terrain_limits(point):
 			if point.y <= terrain.mother_rock_top:
 				message = "Roche-mère : incassable."
-			elif point.y > SmoothTerrain.HIGH_POINT:
-				message = "Hauteur maximale atteinte : 40 blocs."
+			elif point.y > terrain.high_point:
+				message = "Hauteur maximale atteinte : %d blocs." % roundi(terrain.high_point * SmoothTerrain.STEP)
 			else:
 				message = "Limite de construction atteinte."
 			continue
@@ -1653,7 +1659,7 @@ func _surface_under(at: Vector3) -> float:
 func flatten(hit: Dictionary, cells: int = 1) -> bool:
 	if not _aimed_ground(hit, player.place_reach):
 		return false
-	var level := clampf(hit.position.y, terrain.low_point * SmoothTerrain.STEP, SmoothTerrain.HIGH_POINT * SmoothTerrain.STEP)
+	var level := clampf(hit.position.y, terrain.low_point * SmoothTerrain.STEP, terrain.high_point * SmoothTerrain.STEP)
 	var center := SmoothTerrain.point_of(hit.position)
 	var radius: int = [1, 2, 3][SIZE_CELLS.find(cells)]
 	var updates := {}
@@ -2009,7 +2015,7 @@ func _update_far(center: Vector2i, area: Rect2) -> void:
 		far_node.name = "FarTerrain"
 		add_child(far_node)
 	var wanted := {}
-	if far_distance > load_distance and relief:
+	if _far_active():
 		var here := FarTerrain.tile_of(center)
 		var reach := ceili(far_distance / float(FarTerrain.TILE_ZONES))
 		# 0.0.7.24 (demande de l'utilisateur) : aussi au-delà de la limite du monde (avant : vide bleu pâle) : le relief
@@ -2046,8 +2052,9 @@ var far_cells: Dictionary = {}
 # Colonnes dont le terrain détaillé est vraiment affiché : le lointain s'efface seulement là.
 var built_columns: Dictionary = {}
 
+# 0.1.1.3 (#289) : pas de lointain dans le monde de test (rien derrière le bord).
 func _far_active() -> bool:
-	return far_distance > load_distance and relief
+	return far_distance > load_distance and relief and not is_test_world()
 
 # Une colonne affichée ou cachée : les carrés lointains autour refont leur trou en premier (relevé déjà fait),
 # dans le temps de chaque image (pas d'à-coup quand toute une rangée change).
@@ -2063,7 +2070,7 @@ func _far_follow_column(column: Vector2i) -> void:
 func _clip_water() -> void:
 	if _water_material == null:
 		return
-	var inner := near_area.grow(-2.0) if far_distance > load_distance and relief else Rect2(-100000.0, -100000.0, 200000.0, 200000.0)
+	var inner := near_area.grow(-2.0) if _far_active() else Rect2(-100000.0, -100000.0, 200000.0, 200000.0)
 	_water_material.set_shader_parameter("near_rect", Vector4(inner.position.x, inner.position.y, inner.end.x, inner.end.y))
 
 func _far_cell(tile: Vector2i) -> float:

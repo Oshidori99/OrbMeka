@@ -583,6 +583,9 @@ func place_animal_brush(hit: Dictionary) -> bool:
 		var home: Vector3 = animals.unique_at(animal_brush) if unique else Vector3.INF
 		if home.is_finite():
 			_offer_unique(animal_brush, home)
+		# 0.1.1.3 (#289) : monde de test : les animaux restent à 8 m du bout du sol (animals.gd).
+		elif is_test_world() and maxf(absf(hit.position.x), absf(hit.position.z)) > terrain.half_zones * SmoothTerrain.ZONE_SIZE - 8.0:
+			_notify("Trop près du mur invisible : posez-le plus loin du bord.")
 		return true
 	play_sound("objet_poser", hit.position)
 	# 0.0.9.36 (#364) : les deux mains le posent et s'ouvrent.
@@ -1133,6 +1136,7 @@ func _launch_ball(value: Dictionary, from: Vector3, speed: Vector3) -> Node3D:
 	add_child(flight)
 	flight.water_at = water_surface
 	flight.floor_of = ball_floor
+	flight.walls = terrain.walls
 	flight.launch(value, from, speed, [player.get_rid()] if is_instance_valid(player) else [])
 	flight.landed.connect(_ball_landed)
 	flight.bounced.connect(_ball_bounced)

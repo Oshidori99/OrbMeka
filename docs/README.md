@@ -1,8 +1,27 @@
-# OrbMeka™ — prototype 0.1.1.2
+# OrbMeka™ — prototype 0.1.1.3
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
 
 D'abord la série en cours, version par version ; puis le guide (« Lancer et choisir un monde »). Séries d'avant : [0.0.9](anciennes-versions/0.0.9.md) · [0.0.8](anciennes-versions/0.0.8.md) · [0.0.7](anciennes-versions/0.0.7.md) · [0.0.6](anciennes-versions/0.0.6.md) · [0.0.5](anciennes-versions/0.0.5.md) · [0.0.4](anciennes-versions/0.0.4.md) · [0.0.3](anciennes-versions/0.0.3.md) · [0.0.2](anciennes-versions/0.0.2.md). En deux lignes par version : [HISTORIQUE.txt](HISTORIQUE.txt).
+
+## 0.1.1.3 — Clavier vérifié et monde de test
+Fin de la série 0.1.1. Demandes de l'utilisateur. Les mondes ne changent pas.
+- **Clavier reconnu** (#139) : QWERTZ, QWERTY ou AZERTY, sur PC et sur le Web, automatique ou choisi à la main ; « Adapter mes touches » ne bouge
+  jamais une touche choisie par le joueur.
+- **Problème clavier** (#286, Paramètres → Aide et info) : clavier de l'ordinateur et clavier du jeu, touche reçue en direct sur un clavier
+  dessiné ; sur le Web, la liste des navigateurs essayés.
+- **Détecter les problèmes** (#287) : test guidé, liste verte, orange ou rouge avec quoi faire, « Copier le rapport » ; rien n'est envoyé.
+- **Tester le clavier et jouer** (#288) : case d'Aide et info ; quelques touches (« Passer » possible), puis le monde de test.
+- **Accueil** (#423) : « Aide et info » à la place d'« Informations » : les mêmes cases que dans Paramètres, avec « Informations du jeu » (tout
+  ce que disait l'ancienne page).
+- **Monde de test** (#289) : 64 × 64 m, un exemple de chaque arbre, plante, rocher, matière du sol et animal, étang, colline et grotte ; un mur
+  invisible que rien ne passe ; tout neuf à chaque entrée, rien n'est enregistré.
+- **Mini-carte** : elle s'arrête au bord du monde.
+- **Tests réussis** : 46 choisis en local (menus, clavier, commandes, pause, monde de test, arbres, animaux, terrain, sauvegarde…) ; captures
+  regardées en rendu PC et Web ; version Web essayée dans Edge, et dans Brave à l'intérieur d'une autre page.
+- **À tester** : accueil → Aide et info → « Informations du jeu », puis « Tester le clavier et jouer » ; dans le monde de test, courir, nager et voler contre le mur, y lancer l'épieu, descendre
+  dans la grotte au pied de la colline ; Paramètres → Aide et info → « Problème clavier » et « Détecter les problèmes » → « Copier le rapport » ; sur le
+  Web, tenir Z puis cliquer hors du jeu (le personnage doit s'arrêter), dans Brave et surtout dans **Dia, Firefox et Safari** (pas encore essayés).
 
 ## 0.1.1.2 — Aide et info, pause au choix, notes de version claires
 Demandes de l'utilisateur. Les mondes ne changent pas. Version d'essai : sur `dev` seulement, sans Release (elle n'est pas dans le launcher).
@@ -52,6 +71,9 @@ Début de la série 0.1.1 — Paramètres 3 : Aide et clavier. Demandes de l'uti
 5. En jeu, la souris est prise ; **Échap** ouvre la pause et la libère (interrupteur « Le jeu continue pendant la pause » : non par défaut) ; **F1** ou « Retour aux mondes » quitte la partie.
 
 Les menus marchent aussi au clavier : Tab, flèches, Entrée, Espace ; Échap revient en arrière.
+
+**Sans rien créer** : « Tester le clavier et jouer » (accueil → Aide et info) vérifie quelques touches, puis ouvre le **monde de test** : 64 × 64 m, en
+Créatif, un exemple de chaque arbre, plante, rocher, matière du sol et animal, entouré d'un mur invisible ; tout neuf à chaque entrée, rien n'y est enregistré.
 
 ## Mondes sauvegardés
 Un dossier par monde : user://mondes/<nom du monde>/ (détail des fichiers : CLAUDE.md, « Données joueur »). Seulement les

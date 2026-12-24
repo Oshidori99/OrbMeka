@@ -131,6 +131,10 @@ func _plant_spot(hit: Dictionary, what: String) -> bool:
 		_notify("Trop loin : %s m au plus." % str(snappedf(player.place_reach, 0.1)).replace(".", ","))
 		return false
 	var at: Vector3 = hit.position
+	# 0.1.1.3 (#289) : monde de test : rien ne pousse derrière le mur invisible.
+	if maxf(absf(at.x), absf(at.z)) > terrain.walls:
+		_notify("Trop près du mur invisible.")
+		return false
 	if water_surface(Vector2(at.x, at.z)) > at.y + 0.05:
 		_notify("Pas sous l'eau.")
 		return false

@@ -42,6 +42,8 @@ func _ready() -> void:
 	player = PlayerScript.new()
 	player.name = "Player"
 	player.position = spawn_position()
+	if is_test_world():
+		player.fly_ceiling = TestTerrain.FLY_CEILING
 	add_child(player)
 	_apply_saved_player(saved_player)
 	# 0.0.8 (#171) : vie relue (ancien monde : pleine), dégâts de chute.
@@ -800,7 +802,7 @@ func wanted_zones(center: Vector3i) -> Dictionary:
 	var result := {}
 	var here := Zones.zone_of(center)
 	var low := Zones.zone_of(Vector3i(-build_limit, 0, -build_limit))
-	var high := Zones.zone_of(Vector3i(build_limit, MAX_BUILD_HEIGHT - 1, build_limit))
+	var high := Zones.zone_of(Vector3i(build_limit, build_height() - 1, build_limit))
 	for x in range(maxi(low.x, here.x - load_distance), mini(high.x, here.x + load_distance) + 1):
 		for y in range(maxi(low.y, here.y - load_distance), mini(high.y, here.y + load_distance) + 1):
 			for z in range(maxi(low.z, here.z - load_distance), mini(high.z, here.z + load_distance) + 1):
@@ -814,7 +816,7 @@ func update_zones(center: Vector3i, now: bool = false) -> void:
 	# et filtré à chaque zone traversée, plus de 3 ms en vol).
 	var here := Zones.zone_of(center)
 	var limit_low := Zones.zone_of(Vector3i(-build_limit, 0, -build_limit))
-	var limit_high := Zones.zone_of(Vector3i(build_limit, MAX_BUILD_HEIGHT - 1, build_limit))
+	var limit_high := Zones.zone_of(Vector3i(build_limit, build_height() - 1, build_limit))
 	var low := Vector3i(maxi(limit_low.x, here.x - load_distance), maxi(limit_low.y, here.y - load_distance), maxi(limit_low.z, here.z - load_distance))
 	var high := Vector3i(mini(limit_high.x, here.x + load_distance), mini(limit_high.y, here.y + load_distance), mini(limit_high.z, here.z + load_distance))
 	zone_queue = zone_queue.filter(func(item: Array): return item[0] == "section")
@@ -1163,7 +1165,7 @@ func _edit_place_target(hit: Dictionary, kind: int) -> bool:
 		return false
 	var point: Vector3 = hit.position + hit.normal * 0.02
 	var cell := Vector3i(floori(point.x), floori(point.y), floori(point.z))
-	if cell.y < 0 or cell.y >= MAX_BUILD_HEIGHT or absi(cell.x) > build_limit or absi(cell.z) > build_limit:
+	if cell.y < 0 or cell.y >= build_height() or absi(cell.x) > build_limit or absi(cell.z) > build_limit:
 		_notify("Limite de construction atteinte.")
 		return false
 	if player.overlaps_cell(cell):
@@ -2015,7 +2017,13 @@ Personnage : %s
 %s
 %s
 %s
-%s" % [coordinates_text(), who, WorldMetadata.stats_text(creation_text, world_stats, float(world_stats.get("temps_de_jeu", 0.0)) + played_since_save), zones_text(), animals_text(), _world_info_body(level)]
+%s" % [coordinates_text(), who, _stats_text(), zones_text(), animals_text(), _world_info_body(level)]
+
+func _stats_text() -> String:
+	# 0.1.1.3 (#289) : le monde de test n'a ni date de création ni ouvertures comptées.
+	if is_test_world():
+		return "Temps de jeu : %s" % WorldMetadata.duration_text(played_since_save)
+	return WorldMetadata.stats_text(creation_text, world_stats, float(world_stats.get("temps_de_jeu", 0.0)) + played_since_save)
 
 # 0.0.5.1 : mesures en direct (aussi dans le navigateur) : zones, temps de chargement et de recalcul, images/s.
 func zones_text() -> String:
@@ -2074,6 +2082,11 @@ static func format_creation_date(value: Variant) -> String:
 	return WorldMetadata.format_creation_date(value)
 
 func _world_info_body(level: int) -> String:
+	if is_test_world():
+		return "Monde de test : 64 × 64 m, entouré d'un mur invisible.
+Tout y est au moins une fois : arbres, plantes, rochers, matières du sol, étang, colline, grotte et animaux.
+Tout neuf à chaque entrée : rien n'est enregistré.
+Mode : %s" % world_mode_text + _used_note()
 	if level == 0:
 		return "Monde : %s · Graine : %d
 Mode : %s" % [world_name, terrain_seed, world_mode_text] + _used_note()

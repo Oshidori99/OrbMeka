@@ -623,6 +623,10 @@ func update(delta: float) -> void:
 			var passed := animal.tick(delta, turn, most, always)
 			if passed != NOTHING:
 				_step(animal, family, passed, night)
+				# 0.1.1.3 (#289) : monde de test : jamais au-delà du mur invisible.
+				if terrain.walls < INF:
+					animal.position.x = clampf(animal.position.x, -terrain.walls, terrain.walls)
+					animal.position.z = clampf(animal.position.z, -terrain.walls, terrain.walls)
 	most_thinks = maxi(most_thinks, thinks)
 	most_picks = maxi(most_picks, picks)
 	_keep_out()

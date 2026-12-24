@@ -435,6 +435,7 @@ const OLD_TWIG_LEAVES := 4
 
 func _create_ground_items() -> void:
 	ground = GroundItems.new()
+	ground.walls = terrain.walls
 	# 0.0.7.5 : cailloux et éclats au sol avec la matière des cailloux du monde (même aspect une fois reposés).
 	ground.stone_material = _pebble_material()
 	# 0.0.8.9 : pente du sol sous chaque objet (posé à plat sur elle).

@@ -76,15 +76,14 @@ func _run() -> void:
 	check(app.help_cards.is_visible_in_tree(), "a click on the tab shows the cases again")
 	app.settings_back_button.pressed.emit()
 	check(app.page == "home", "Retour from the cases leaves Paramètres")
-	# 0.0.5.28 : aussi depuis Informations ; Retour et Échap y reviennent.
-	app.show_page("information")
-	app.information_licences_button.pressed.emit()
-	check(app.page == "settings" and app.settings_sections.help.visible and app.licences_text.is_visible_in_tree(), "Informations opens the Licences page")
-	app.settings_back_button.pressed.emit()
-	check(app.page == "information", "back from Licences returns to Informations")
-	app.information_licences_button.pressed.emit()
+	# 0.1.1.3 (#423) : aussi depuis « Aide et info » de l'accueil ; Retour et Échap reviennent aux cases, puis à l'accueil.
+	app.information_button.pressed.emit()
+	app.help_buttons.licences.pressed.emit()
+	check(app.licences_text.is_visible_in_tree() and app.licences_text.text == summary, "home: Aide et info shows the same Licences page")
 	app._cancel_page()
-	check(app.page == "information" and not app.licences_from_information, "Escape from Licences returns to Informations")
+	check(app.page == "settings" and app.help_cards.is_visible_in_tree(), "Escape: back to the cards")
+	app._cancel_page()
+	check(app.page == "home" and app.information_button.text == "Aide et info", "Escape again: home")
 	app.show_page("home")
 	check(summary.contains("DejaVu Sans") and summary.contains("Noto Emoji") and file_text.contains("--- Police Noto Emoji ---") and file_text.contains("SIL OPEN FONT LICENSE"), "fonts credited, licence texts included")
 	# Polices de secours : seulement dans un navigateur (ici forcées pour le test).

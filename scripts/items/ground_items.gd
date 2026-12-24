@@ -116,6 +116,9 @@ var _materials: Dictionary = {}
 var _dirty := false
 var rng := RandomNumberGenerator.new()
 
+# 0.1.1.3 (#289) : le mur invisible du monde de test (m, des quatre côtés) : rien ne se pose au-delà. INF : aucun mur.
+var walls := INF
+
 func _ready() -> void:
 	name = "GroundItems"
 	rng.randomize()
@@ -138,6 +141,7 @@ func drop(value: Dictionary, from: Vector3, near: Vector3, rest_height: Callable
 		if not item.has("rotation"):
 			item.rotation = rng.randf_range(0.0, TAU)
 	var spot := near + Vector3(rng.randf_range(-spread, spread), 0.0, rng.randf_range(-spread, spread))
+	spot = Vector3(clampf(spot.x, -walls, walls), spot.y, clampf(spot.z, -walls, walls))
 	var pile := _kind(item) == "feuilles"
 	if pile:
 		# 0.0.8.23 (l'utilisateur : « quand le tas a 20 feuilles, un nouveau tas apparaît ») : d'abord le tas pas plein le
@@ -207,7 +211,7 @@ func add_at(value: Dictionary, position: Vector3) -> int:
 		item.forme = rng.randi_range(1, 7)
 	if not item.has("rotation"):
 		item.rotation = rng.randf_range(0.0, TAU)
-	entries.append({"item": item, "position": position})
+	entries.append({"item": item, "position": Vector3(clampf(position.x, -walls, walls), position.y, clampf(position.z, -walls, walls))})
 	var index := entries.size() - 1
 	_add_body(index)
 	_dirty = true

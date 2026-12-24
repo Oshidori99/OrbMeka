@@ -1213,7 +1213,8 @@ func throw_spear(power: float) -> bool:
 	var flight: Node3D = ThrownSpear.new()
 	flight.name = "EpieuLance"
 	add_child(flight)
-	flight.launch(spear, start, forward * speed + player.velocity * 0.5, [player.get_rid()])
+	flight.walls = terrain.walls
+	flight.launch(spear, inside_walls(start), forward * speed + player.velocity * 0.5, [player.get_rid()])
 	# 0.0.9.5 : il peut toucher un animal en chemin.
 	flight.animal_check = spear_hits_animal
 	flight.landed.connect(spear_landed)

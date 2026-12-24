@@ -134,6 +134,8 @@ const FLY_SPEED := 10.0
 const FLY_VERTICAL := 7.0
 # Plafond du vol (m au-dessus du sol plat).
 const FLY_CEILING := 60.0
+# 0.1.1.3 (#289) : moitié moins haut dans le monde de test (world.gd).
+var fly_ceiling := FLY_CEILING
 var flying := false
 # 0.0.8.89 (#291, demande de l'utilisateur) : recul quand on a mal : la distance qui reste (m) et sa direction (à plat).
 const KNOCK_SPEED := 2.0
@@ -753,8 +755,12 @@ func resume_controls() -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_PAUSED:
+	if what == NOTIFICATION_PAUSED or lost_keyboard(what, OS.has_feature("web")):
 		release_controls()
+
+# 0.1.1.3 : sur le Web, seule la fenêtre dit que le clavier est perdu (sinon une touche tenue faisait encore avancer).
+static func lost_keyboard(what: int, web: bool) -> bool:
+	return what == NOTIFICATION_APPLICATION_FOCUS_OUT or (web and what == NOTIFICATION_WM_WINDOW_FOCUS_OUT)
 
 func _physics_process(delta: float) -> void:
 	if not Input.is_action_pressed("jump"):
@@ -1435,7 +1441,7 @@ func step_flight(delta: float, direction: Vector2, vertical: float) -> void:
 	velocity.y = 0.0
 	position.x = clampf(position.x, -world.build_limit - 1.0, world.build_limit + 1.0)
 	position.z = clampf(position.z, -world.build_limit - 1.0, world.build_limit + 1.0)
-	position.y = minf(position.y, FLY_CEILING)
+	position.y = minf(position.y, fly_ceiling)
 
 # 0.0.5.31 : boue et argile un peu glissantes, surtout en descente ; l'argile moins que la boue.
 # [vitesse du glissement vers le bas d'une pente, réaction aux pas : plus c'est grand, moins ça glisse]

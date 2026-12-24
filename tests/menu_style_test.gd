@@ -116,8 +116,11 @@ F3 : "), "menus share one theme; in-game shortcuts F1, F3 are plain text (no F2 
 	# Toutes tailles de fenêtre.
 	for window_size in [Vector2i(800, 450), Vector2i(1920, 1080), Vector2i(2560, 1080), Vector2i(800, 900)]:
 		root.size = window_size
-		for page_name in ["home", "worlds", "create", "settings", "information", "history"]:
-			app.show_page(page_name)
+		for page_name in ["home", "worlds", "create", "settings", "game_info", "history"]:
+			app.show_page("settings" if page_name == "game_info" else page_name)
+			if page_name == "game_info":
+				app.open_help()
+				app.open_help_topic("game_info")
 			await process_frame
 			await process_frame
 			var view: Rect2 = root.get_visible_rect()

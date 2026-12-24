@@ -3,6 +3,30 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Enfin un jeu (presque) — Paramètres 3 : Aide et clavier » (0.1.1) ===
 
+0.1.1.3 — Clavier vérifié et monde de test
+- Accueil : le bouton « Aide et info » remplace « Informations ». Il ouvre les mêmes cases que Paramètres → Aide et info ; Retour ramène à l'accueil.
+- Informations du jeu : nouvelle case d'Aide et info. Elle contient tout ce qui était dans « Informations » (taille du monde, Génération du monde, Mises à jour).
+- Tester le clavier et jouer : nouvelle case d'Aide et info. Elle te demande quelques touches (« Passer » pour sauter), puis ouvre le monde de test. S'il y a un problème, elle le montre d'abord, avec « Jouer quand même ». Pendant une partie, cette case est cachée.
+- Clavier reconnu : le jeu reconnaît QWERTZ, QWERTY et AZERTY, sur PC et sur le Web. Le nom des touches affiché suit ton vrai clavier (avant, sur le Web : toujours celui d'un QWERTY).
+- Clavier sur le Web : aucun navigateur ne donne le nom du clavier. Chrome et Edge le laissent deviner quand le jeu est seul dans son onglet ; sinon, un appui sur la lettre Z suffit.
+- Clavier sur le Web, page quittée : si le jeu perd le clavier, le personnage s'arrête (avant : il pouvait continuer d'avancer si une touche était tenue).
+- Problème clavier (Paramètres → Aide et info) : montre le clavier de l'ordinateur et celui du jeu, en rouge s'ils sont différents. « Actualiser » regarde à nouveau. Appuie sur une touche : tu vois sa place sur un clavier dessiné, la lettre reçue et ce qu'elle fait dans le jeu.
+- Problème clavier, choix : « Automatique » (par défaut), QWERTZ, QWERTY ou AZERTY à la main.
+- Problème clavier, navigateurs : sur le Web, une petite liste dit dans lesquels le clavier est détecté tout seul, et lesquels n'ont pas encore été essayés.
+- Adapter mes touches : si tu n'as choisi aucune touche, elles suivent ton clavier toutes seules. Sinon, ce bouton apparaît quand il sert et remet à leur place les touches restées sur l'ancien clavier. Celles que tu as choisies ne bougent jamais.
+- Détecter les problèmes (Paramètres → Aide et info) : le jeu demande sept touches, une par une, puis trois ensemble. Il donne une liste verte, orange ou rouge : touche muette ou bloquée, mauvais clavier, deux actions sur la même touche, Verr. Maj ou Verr. Num, jeu qui ne reçoit plus le clavier (Web). Chaque problème dit quoi faire.
+- Copier le rapport : copie cette liste pour l'envoyer à qui tu veux. Le jeu n'envoie rien lui-même.
+- Clavier AZERTY : O + M (grande carte) et M + R (point de repère) suivent la vraie touche M (avant : elle n'était pas trouvée).
+- Noms des touches sur PC : le jeu affiche ce qui est écrit sur la touche (avant, sur un clavier suisse : « Apostrophe » pour la touche É).
+- Monde de test : un petit monde de 64 × 64 m, en Créatif, toujours le même, deux fois moins haut et moins profond qu'un monde normal. Tu y arrives sans rien créer.
+- Monde de test, contenu : un exemple de chaque arbre (4, en 5 tailles), plante, rocher (7 tailles), caillou, branche, matière du sol (12, en carrés) et animal (7 espèces). Aussi un étang, une colline enneigée et une grotte qui descend jusqu'à la Roche-mère. Pas de rivière ni de crevasse.
+- Monde de test, bord : un mur invisible tout autour. Rien ne le passe : ni toi (à pied, à la nage, en volant ou en creusant), ni les animaux, ni un épieu, une balle ou un objet lancé, ni un arbre abattu, ni l'eau. Derrière, il n'y a rien à voir ni à calculer.
+- Monde de test, mode : tu peux passer en Survie dans la pause (Paramètres → Monde). Il revient en Créatif à la prochaine entrée.
+- Monde de test, remis à neuf : tout ce que tu y fais disparaît quand tu en sors. Rien n'est enregistré, il n'est pas dans « Mes mondes », et le menu Échap te ramène à l'accueil.
+- Sol plat jamais touché : il porte maintenant jusqu'au bord de son dessin (avant : un épieu ou une balle pouvait traverser une bande de 25 cm).
+- Mini-carte : au bord du monde, elle s'arrête au bord (avant : la couleur du bord continuait au-delà).
+- Tes mondes ne changent pas.
+
 0.1.1.2 — Aide et info, pause au choix, notes de version claires
 - Aide et info : nouvel onglet des Paramètres, à la place de « Licences ». La page Licences est dedans, entière, avec le même texte. Les aides pour le clavier viendront au même endroit.
 - Pause (Échap) : nouvel interrupteur « Le jeu continue pendant la pause ». Désactivé, comme avant, le monde s'arrête et tu ne risques rien. Activé, le temps, l'eau, les animaux et les feux continuent derrière le menu, et tu peux être blessé en Survie.

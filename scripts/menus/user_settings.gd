@@ -1,5 +1,6 @@
 extends RefCounted
 const Controls = preload("res://scripts/menus/controls.gd")
+const KeyboardLayout = Controls.KeyboardLayout
 const ORIGINAL_JUMP_SPEED := 8.4
 const ORIGINAL_GRAVITY := 14.0
 # Vitesse de marche unique avant 0.0.2.14 : défaut des trois directions.
@@ -302,6 +303,10 @@ var quality_hint_done := false
 var values: Dictionary = {}
 var controls: Dictionary = {}
 var control_options: Dictionary = {}
+# 0.1.1.3 (#139) : actions dont le joueur a choisi la touche lui-même (jamais déplacées en changeant de clavier).
+var chosen_controls: Array = []
+# Web : le clavier reconnu déjà dans controles.json (rien à réécrire tant qu'il ne change pas).
+var kept_keyboard := ""
 var storage_path: String
 var last_error := ""
 var load_notice := ""
@@ -320,7 +325,6 @@ func _init(path: String = DEFAULT_PATH) -> void:
 	# une fois ces fichiers tous écrits (seulement les vrais fichiers du joueur, jamais ceux des tests).
 	if path == DEFAULT_PATH and FileAccess.file_exists(path) and FILES.keys().all(func(menu): return FileAccess.file_exists(file_path(menu))):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
-	controls = Controls.defaults()
 	control_options = Controls.default_options()
 	_read_controls()
 	_read_menus()
@@ -397,11 +401,20 @@ func controls_path() -> String:
 	return storage_path.get_basename() + "-" + CONTROLS_FILE
 
 func _read_controls() -> void:
-	if not FileAccess.file_exists(controls_path()):
-		return
-	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(controls_path()))
+	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(controls_path())) if FileAccess.file_exists(controls_path()) else {}
+	# 0.1.1.3 (#139) : le clavier d'abord : les touches par défaut en dépendent.
+	KeyboardLayout.choice = KeyboardLayout.AUTO
+	if data is Dictionary:
+		if KeyboardLayout.NAMES.has(data.get(Controls.KEYBOARD_KEY)):
+			KeyboardLayout.choice = data[Controls.KEYBOARD_KEY]
+		kept_keyboard = str(data.get(Controls.KEYBOARD_SEEN_KEY, ""))
+		if KeyboardLayout.on_web and KeyboardLayout.recognised.is_empty() and KeyboardLayout.NAMES.has(data.get(Controls.KEYBOARD_SEEN_KEY)):
+			KeyboardLayout.recognised = data[Controls.KEYBOARD_SEEN_KEY]
+	controls = Controls.defaults()
 	if not data is Dictionary:
 		load_notice = "Contrôles illisibles : touches par défaut chargées."
+		return
+	if data.is_empty():
 		return
 	for action in Controls.ACTIONS:
 		if not data.has(action):
@@ -430,6 +443,12 @@ func _read_controls() -> void:
 	# 0.0.9.7 : Ramasser sans aucune touche (R retiré en le donnant à Courir, avant 0.0.9.7) : R revient.
 	if Controls.options(controls.get("pick_up", {"options": []})).is_empty():
 		controls["pick_up"] = Controls.default_for("pick_up")
+	# 0.1.1.3 (#139) : les touches choisies par le joueur ; s'il n'en a choisi aucune, elles suivent le clavier.
+	if data.get(Controls.CHOSEN_KEY) is Array:
+		chosen_controls = data[Controls.CHOSEN_KEY].filter(func(action: Variant) -> bool: return Controls.ACTIONS.has(action))
+	else:
+		chosen_controls = _guess_chosen()
+	follow_keyboard()
 	for option in Controls.OPTIONS:
 		if not data.has(option):
 			continue
@@ -438,21 +457,79 @@ func _read_controls() -> void:
 		else:
 			load_notice = "Certains contrôles invalides ont repris leur touche par défaut."
 
-func _write_controls(bindings: Dictionary, options: Dictionary) -> bool:
+func _write_controls(bindings: Dictionary, options: Dictionary, chosen: Array) -> bool:
 	var data := bindings.duplicate(true)
 	data.merge(options, true)
 	data[Controls.FILE_VERSION_KEY] = Controls.FILE_VERSION
-	return _write(controls_path(), data)
+	data[Controls.CHOSEN_KEY] = chosen
+	data[Controls.KEYBOARD_KEY] = KeyboardLayout.choice
+	if not KeyboardLayout.recognised.is_empty():
+		data[Controls.KEYBOARD_SEEN_KEY] = KeyboardLayout.recognised
+	if not _write(controls_path(), data):
+		return false
+	kept_keyboard = KeyboardLayout.recognised
+	return true
+
+# --- Clavier (0.1.1.3, #139) ---
+
+# Fichier d'avant 0.1.1.3 : les touches « par lettre » que le joueur n'a pas choisies sont toutes à la place d'un même
+# clavier : celui qui en explique le plus. Les autres, il les a choisies.
+func _guess_chosen() -> Array:
+	var best: Array = Controls.ACTIONS.keys()
+	for layout: String in [KeyboardLayout.used()] + KeyboardLayout.MOVED.keys():
+		var others := Controls.ACTIONS.keys().filter(func(action: String) -> bool: return controls[action] != Controls.default_for(action, layout))
+		if others.size() < best.size():
+			best = others
+	return best
+
+# Le clavier a changé : si le joueur n'a choisi aucune touche, elles vont toutes à leur place. Vrai si l'une a bougé.
+func follow_keyboard() -> bool:
+	var wanted := Controls.defaults()
+	if not chosen_controls.is_empty() or controls == wanted:
+		return false
+	controls = wanted
+	return true
+
+# Touches « par lettre » jamais choisies par le joueur, restées à la place d'un autre clavier : {action: sa place}. Une place
+# prise par une autre action est laissée.
+func misplaced_controls() -> Dictionary:
+	var result := {}
+	for action: String in Controls.ACTIONS:
+		if not Controls.ACTIONS[action].get("by_letter", false) or action in chosen_controls:
+			continue
+		var wanted := Controls.default_for(action)
+		var taken := func(other: String) -> bool:
+			return other != action and Controls.options(controls[other]).any(func(combo: Dictionary) -> bool: return Controls.options(wanted).any(func(mine: Dictionary) -> bool: return Controls.same_combo(mine, combo)))
+		if controls[action] != wanted and not controls.keys().any(taken):
+			result[action] = wanted
+	return result
+
+# Clavier choisi à la main (AUTO : celui de l'ordinateur).
+func set_keyboard(layout: String) -> bool:
+	last_error = ""
+	var before := KeyboardLayout.choice
+	KeyboardLayout.choice = layout
+	if save_keyboard():
+		return true
+	KeyboardLayout.choice = before
+	return false
+
+func save_keyboard() -> bool:
+	return _write_controls(controls, control_options, chosen_controls)
 
 # Nouvelle liaison d'une action (toutes ses options, 0.0.4.20 ; ancienne écriture acceptée) ; une même
 # combinaison est retirée de l'action qui l'avait (renvoie le nom de cette action, ou "" s'il n'y en avait pas).
-func set_control(action: String, raw: Dictionary) -> String:
-	return set_controls({action: raw})
+# by_player (0.1.1.3) : faux pour ↻ et « Adapter mes touches » : l'action ne compte plus comme choisie par le joueur.
+func set_control(action: String, raw: Dictionary, by_player := true) -> String:
+	return set_controls({action: raw}, {}, by_player)
 
 # Plusieurs actions d'un coup (0.0.4.22 : ↻ d'une partie, Tout réinitialiser) : un seul fichier écrit ;
 # options = choix des Contrôles à changer aussi. Renvoie le nom de la dernière action qui a perdu une combinaison.
-func set_controls(changes: Dictionary, options: Dictionary = {}) -> String:
+func set_controls(changes: Dictionary, options: Dictionary = {}, by_player := true) -> String:
 	last_error = ""
+	var picked := chosen_controls.filter(func(action: String) -> bool: return not changes.has(action))
+	if by_player:
+		picked.append_array(changes.keys())
 	var bindings := {}
 	for action in changes:
 		bindings[action] = Controls.normalize(changes[action])
@@ -469,15 +546,18 @@ func set_controls(changes: Dictionary, options: Dictionary = {}) -> String:
 		for combo in Controls.options(candidate[other]):
 			if bindings.values().any(func(binding): return binding.options.any(func(mine): return Controls.same_combo(mine, combo))):
 				freed = Controls.ACTIONS[other].label
+				if not other in picked:
+					picked.append(other)
 			else:
 				kept.append(combo)
 		candidate[other] = {"options": kept}
 	candidate.merge(bindings, true)
 	var chosen := control_options.duplicate()
 	chosen.merge(options, true)
-	if not _write_controls(candidate, chosen):
+	if not _write_controls(candidate, chosen, picked):
 		return ""
 	controls = candidate
+	chosen_controls = picked
 	control_options = chosen
 	return freed
 
@@ -489,7 +569,7 @@ func set_control_option(option: String, choice: String) -> bool:
 		return false
 	var candidate := control_options.duplicate()
 	candidate[option] = choice
-	if not _write_controls(controls, candidate):
+	if not _write_controls(controls, candidate, chosen_controls):
 		return false
 	control_options = candidate
 	return true

@@ -1,7 +1,7 @@
 extends Control
-# Menus du jeu, partie 1 sur 5 (0.0.4.21 : app.gd découpé, chaque partie s'appuie sur la précédente) :
+# Menus du jeu, partie 1 sur 6 (0.0.4.21 : app.gd découpé, chaque partie s'appuie sur la précédente) :
 # constantes, variables, outils d'interface (boutons, textes, tailles), sons et voix, titres repliables,
-# ajustement à la fenêtre. Suite : app_controls.gd, app_launcher.gd, app_settings.gd, app.gd.
+# ajustement à la fenêtre. Suite : app_controls.gd, app_launcher.gd, app_settings.gd, app_keyboard.gd, app.gd.
 
 const Catalog = preload("res://scripts/world/world_catalog.gd")
 const WorldShelves = preload("res://scripts/world/world_shelves.gd")
@@ -117,6 +117,12 @@ const SETTINGS_SECTIONS := {"world": "Monde", "general": "Paramètres généraux
 # 0.1.1.2 (#285) : « Aide et info » (avant : Licences) : une case en image par sujet, qui ouvre sa page. Un sujet de plus :
 # une ligne ici (nom, image de assets/ui/menus), et son contenu dans app.gd (_build_help_topic).
 const HELP_TOPICS := {
+	# 0.1.1.3 (#423) : l'ancienne page « Informations » de l'accueil.
+	"game_info": {"name": "Informations du jeu", "image": "infos_jeu"},
+	# 0.1.1.3 (#286, #287, #288) : le clavier (app_keyboard.gd). « keyboard_play » ouvre sa propre page.
+	"keyboard_play": {"name": "Tester le clavier et jouer", "image": "clavier_jouer"},
+	"keyboard": {"name": "Problème clavier", "image": "clavier"},
+	"keyboard_check": {"name": "Détecter les problèmes", "image": "clavier_verifie"},
 	"licences": {"name": "Licences", "image": "licences"},
 }
 # 0.0.4.16 : plus d'espace entre catégories, moins entre les lignes (séparées par un trait fin).
@@ -147,6 +153,8 @@ var control_buttons: Dictionary = {}
 var control_resets: Dictionary = {}
 var control_removes: Dictionary = {}
 var controls_reset_all_button: Button
+# 0.1.1.3 (#139) : « Adapter mes touches » (Contrôles, Problème clavier, rapport), montrés seulement quand ils servent.
+var adapt_buttons: Array[Button] = []
 var capturing_action := ""
 # 0.0.3.27 : deuxième touche (bouton et ✕ par action), choix de la deuxième touche en cours,
 # nom de l'action avec « double appui » ou « en même temps », suivi des appuis à deux touches.
@@ -274,6 +282,7 @@ var form_error: RichTextLabel
 var shortcut_hints: Label
 var play_button: Button
 var settings_button: Button
+var keyboard_test_button: Button
 var information_button: Button
 var history_button: Button
 # 0.1.1.2 (#285) : Aide et info : les cases, la page de chaque sujet, le sujet ouvert (« » : les cases).
@@ -316,9 +325,9 @@ var history_labels: Array[RichTextLabel] = []
 var history_left: Array[String] = []
 var history_scroll: ScrollContainer
 var settings_back_button: Button
-var information_back_button: Button
-var information_licences_button: Button
-var licences_from_information := false
+# 0.1.1.3 (#423) : Aide et info ouvert depuis l'accueil : ses cases seules (_show_help_alone).
+var help_alone := false
+var settings_fold_row: HBoxContainer
 var generation_info: RichTextLabel
 var home_generation_text: RichTextLabel
 var world_generation_text: RichTextLabel

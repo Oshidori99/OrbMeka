@@ -1,5 +1,5 @@
-extends "res://scripts/menus/app_settings.gd"
-# Menus du jeu, partie 5 sur 5 : construction des pages, accueil, mondes, partie, pause, touches du clavier.
+extends "res://scripts/menus/app_keyboard.gd"
+# Menus du jeu, partie 6 sur 6 : construction des pages, accueil, mondes, partie, pause, touches du clavier.
 # Constantes et variables : app_base.gd.
 
 func _ready() -> void:
@@ -92,7 +92,8 @@ func _build_interface() -> void:
 	home.add_child(news_label)
 	play_button = _button("Jouer", home, func(): show_page("worlds"))
 	settings_button = _button("Paramètres", home, func(): show_page("settings"))
-	information_button = _button("Informations", home, func(): show_page("information"))
+	# 0.1.1.3 (#423, demande de l'utilisateur) : à la place d'« Informations » : les mêmes cases que dans Paramètres.
+	information_button = _button("Aide et info", home, open_help)
 	history_button = _button("Historique des versions", home, open_history)
 	# 0.0.4 : launcher puis Quitter, tout en bas (pas de Quitter dans un navigateur).
 	launcher_button = _button("Aller au launcher", home, open_launcher)
@@ -167,6 +168,7 @@ func _build_interface() -> void:
 	var fold_row := HBoxContainer.new()
 	_sep(fold_row, 8)
 	settings_page.add_child(fold_row)
+	settings_fold_row = fold_row
 	fold_collapse_button = _button("Tout réduire", fold_row, func(): fold_all(true))
 	fold_expand_button = _button("Tout développer", fold_row, func(): fold_all(false))
 	fold_open_button = _button("", fold_row, cycle_fold_open_mode)
@@ -262,49 +264,6 @@ func _build_interface() -> void:
 	settings_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	settings_page.add_child(settings_message)
 	settings_back_button = _button("Retour", settings_page, leave_settings)
-	# 0.0.5.17 : page « Informations » de l'accueil (titre comme son bouton) ; partie repliable Génération du monde.
-	var information_page := _page(stack, "Informations")
-	pages.information = _page_root(information_page)
-	# 0.0.5.5 : en herbe, avec une plage de sable ; 0.0.5.14 : petites collines selon la graine.
-	var sizes := [WorldBasics.base_side(), WorldBasics.base_side(), WorldBasics.MAX_BUILD_HEIGHT, WorldBasics.sand_area()]
-	_explanation(information_page, [
-		"Base %d × %d, hauteur maximale %d. Constructions sauvegardées." % [sizes[0], sizes[1], sizes[2]],
-		"Base plate en herbe : %d × %d blocs.
-Hauteur maximale : %d blocs ; plage de sable d'environ %d m².
-Graine aléatoire si vide. Constructions sauvegardées." % sizes,
-		"Base plate en herbe : largeur %d × longueur %d blocs (%s), sol à Y 0
-Construction : hauteur maximale %d blocs au-dessus du sol plat (sommet à Y %d), %s.
-Relief selon la graine : collines jusqu'à 3 m, bosses, crêtes et trous rares, déserts ; plat autour de l'apparition ; une plage de sable d'environ %d m², à une dizaine de mètres de l'apparition.
-%s
-
-Graine choisie à la création, ou aléatoire si le champ est vide.
-Nom, graine, mode, constructions et position sauvegardés (dossier du monde).
-Seules les différences avec le terrain de la graine sont enregistrées.
-F1 : revenir à la liste des mondes depuis la partie." % [sizes[0], sizes[1], WorldBasics.base_range_text(), sizes[2], sizes[2], WorldBasics.build_range_text(), sizes[3], WorldBasics.COORDINATES_NOTE],
-	])
-	generation_info = information_page.get_child(-1)
-	_explanation(information_page, "Génération du monde")
-	information_page.get_child(-1).theme_type_variation = "OrbSection"
-	var home_generation_title: Node = information_page.get_child(-1)
-	var home_generation_body := _fold_body(information_page)
-	home_generation_text = _text_label()
-	home_generation_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	home_generation_text.text = "Un nouveau monde utilise la génération standard ci-dessous (ou ses réglages de « Monde personnalisé… »), enregistrée avec lui.\n" + Generation.describe(Generation.defaults())
-	home_generation_body.add_child(home_generation_text)
-	_make_foldable(home_generation_title, home_generation_body, "information:generation")
-	# 0.0.6 : dernières mises à jour du jeu, de la génération et des menus (version_news.gd).
-	_explanation(information_page, "Mises à jour")
-	information_page.get_child(-1).theme_type_variation = "OrbSection"
-	var news_title: Node = information_page.get_child(-1)
-	var news_body := _fold_body(information_page)
-	var news_text := _text_label()
-	news_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	news_text.text = VersionNews.text(str(ProjectSettings.get_setting("application/config/version")))
-	news_body.add_child(news_text)
-	_make_foldable(news_title, news_body, "information:news")
-	# 0.0.5.28 : la page Licences (Paramètres), aussi depuis Informations ; Retour revient ici.
-	information_licences_button = _button("Licences", information_page, open_licences)
-	information_back_button = _button("Retour", information_page, func(): show_page("home"))
 	var list_page := _page(stack, "Mes mondes")
 	pages.worlds = _page_root(list_page)
 	_sep(list_page, 10)
@@ -478,6 +437,7 @@ Nom, graine, mode, constructions et position sauvegardés." % Catalog.MAX_NAME_L
 	create_button = _button("➕ Créer", form, create_named_world)
 	_button("Retour", form, func(): show_page("worlds"))
 	_build_custom_world(stack)
+	_build_keyboard_test(stack)
 	var world_settings_page := _page(stack, "Paramètres du monde")
 	pages.world_settings = _page_root(world_settings_page)
 	world_settings_text = _text_label()
@@ -571,7 +531,7 @@ La graine et le terrain initial sont conservés." % Catalog.MAX_NAME_LENGTH])
 	info_button = _button("Informations du monde", pause_page, open_world_info)
 	# 0.0.8.1 (#188) : en Créatif seulement, revenir au point de départ (aussi : touche H par défaut).
 	home_button = _button("Revenir au point de départ", pause_page, go_home_from_pause)
-	_button("Retour aux mondes", pause_page, return_to_worlds)
+	pause_leave_button = _button("Retour aux mondes", pause_page, return_to_worlds)
 	# 0.1.1.2 (#415, demande de l'utilisateur) : le jeu continue derrière le menu, ou vraie pause.
 	_add_choice_row(pause_page, "pause_continues")
 	setting_resets.pause_continues.visible = false
@@ -660,6 +620,9 @@ func _build_help_section(parent: Node) -> void:
 		card.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		_min_size(card, Vector2(150, 150))
 		help_buttons[topic] = card
+		if topic == "keyboard_play":
+			keyboard_test_button = card
+			continue
 		var page_box := VBoxContainer.new()
 		page_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		page_box.visible = false
@@ -669,8 +632,53 @@ func _build_help_section(parent: Node) -> void:
 
 func _build_help_topic(topic: String, parent: Node) -> void:
 	match topic:
+		"game_info":
+			_build_game_info(parent)
 		"licences":
 			_build_licences(parent)
+		_:
+			_build_keyboard_topic(topic, parent)
+
+# 0.0.5.17 : ce que disait la page « Informations » de l'accueil ; parties repliables Génération du monde et Mises à jour.
+# 0.1.1.3 (#423) : une case d'Aide et info, sous le nom « Informations du jeu ».
+func _build_game_info(parent: Node) -> void:
+	# 0.0.5.5 : en herbe, avec une plage de sable ; 0.0.5.14 : petites collines selon la graine.
+	var sizes := [WorldBasics.base_side(), WorldBasics.base_side(), WorldBasics.MAX_BUILD_HEIGHT, WorldBasics.sand_area()]
+	_explanation(parent, [
+		"Base %d × %d, hauteur maximale %d. Constructions sauvegardées." % [sizes[0], sizes[1], sizes[2]],
+		"Base plate en herbe : %d × %d blocs.
+Hauteur maximale : %d blocs ; plage de sable d'environ %d m².
+Graine aléatoire si vide. Constructions sauvegardées." % sizes,
+		"Base plate en herbe : largeur %d × longueur %d blocs (%s), sol à Y 0
+Construction : hauteur maximale %d blocs au-dessus du sol plat (sommet à Y %d), %s.
+Relief selon la graine : collines jusqu'à 3 m, bosses, crêtes et trous rares, déserts ; plat autour de l'apparition ; une plage de sable d'environ %d m², à une dizaine de mètres de l'apparition.
+%s
+
+Graine choisie à la création, ou aléatoire si le champ est vide.
+Nom, graine, mode, constructions et position sauvegardés (dossier du monde).
+Seules les différences avec le terrain de la graine sont enregistrées.
+F1 : revenir à la liste des mondes depuis la partie." % [sizes[0], sizes[1], WorldBasics.base_range_text(), sizes[2], sizes[2], WorldBasics.build_range_text(), sizes[3], WorldBasics.COORDINATES_NOTE],
+	])
+	generation_info = parent.get_child(-1)
+	_explanation(parent, "Génération du monde")
+	parent.get_child(-1).theme_type_variation = "OrbSection"
+	var home_generation_title: Node = parent.get_child(-1)
+	var home_generation_body := _fold_body(parent)
+	home_generation_text = _text_label()
+	home_generation_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	home_generation_text.text = "Un nouveau monde utilise la génération standard ci-dessous (ou ses réglages de « Monde personnalisé… »), enregistrée avec lui.\n" + Generation.describe(Generation.defaults())
+	home_generation_body.add_child(home_generation_text)
+	_make_foldable(home_generation_title, home_generation_body, "information:generation")
+	# 0.0.6 : dernières mises à jour du jeu, de la génération et des menus (version_news.gd).
+	_explanation(parent, "Mises à jour")
+	parent.get_child(-1).theme_type_variation = "OrbSection"
+	var news_title: Node = parent.get_child(-1)
+	var news_body := _fold_body(parent)
+	var news_text := _text_label()
+	news_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	news_text.text = VersionNews.text(str(ProjectSettings.get_setting("application/config/version")))
+	news_body.add_child(news_text)
+	_make_foldable(news_title, news_body, "information:news")
 
 # 0.0.4.17 : mentions obligatoires (Godot, licence MIT, composants, polices) et origine des sons, sur Windows comme dans un
 # navigateur.
@@ -757,10 +765,11 @@ func show_page(next_page: String) -> void:
 		settings_tabs.world.visible = in_world
 		if in_world:
 			_refresh_world_section()
+		# 0.1.1.3 : « Tester le clavier et jouer » quitterait la partie : seulement depuis l'accueil.
+		keyboard_test_button.visible = not in_world
+		_show_help_alone(false)
 		show_settings_section("world" if in_world else "general")
 		settings_tabs[settings_section].grab_focus()
-	elif page == "information":
-		information_back_button.grab_focus()
 	elif page == "create":
 		if previous_page != "custom_world":
 			name_field.clear()
@@ -1477,13 +1486,35 @@ func return_to_worlds() -> void:
 		active_world = null
 	# 0.0.8.101 : hors partie, les valeurs d'attributs.json reviennent.
 	settings.leave_world_attributes()
+	# 0.1.1.3 (#289) : fin du monde de test : la liste des mondes du joueur revient, telle quelle.
+	var tested := in_test_world()
+	if tested:
+		catalog = kept_catalog
+		kept_catalog = null
+		pause_leave_button.text = "Retour aux mondes"
 	# 0.0.8.71 : de retour dans les menus : la musique de l'accueil.
 	GameMusic.of(self).ask("accueil", true)
 	current_world_id = ""
 	if not showcase.is_inside_tree():
 		add_child(showcase)
 		showcase.camera.make_current()
-	show_page("worlds")
+	show_page("home" if tested else "worlds")
+
+# 0.1.1.3 (#288, #289) : le monde de test (scripts/terrain/test_terrain.gd) : tout neuf à chaque entrée, jamais enregistré, absent de « Mes
+# mondes ». Il a son propre catalogue en mémoire (test_catalog.gd) ; celui du joueur est mis de côté jusqu'au retour à l'accueil.
+var kept_catalog: RefCounted
+var pause_leave_button: Button
+
+func in_test_world() -> bool:
+	return kept_catalog != null
+
+func open_test_world() -> void:
+	if is_instance_valid(active_world) or not loading_id.is_empty() or in_test_world():
+		return
+	kept_catalog = catalog
+	catalog = load("res://scripts/world/test_catalog.gd").new()
+	pause_leave_button.text = "Retour à l'accueil"
+	open_world_loading(catalog.ID)
 
 # 0.1.1.2 (demande de l'utilisateur) : à bout de forces : revenir à l'accueil, ou quitter le jeu. Le monde est enregistré.
 func _leave_from_death(quit: bool) -> void:
@@ -1705,7 +1736,7 @@ func open_world_info() -> void:
 	if page != "pause" or not is_instance_valid(active_world):
 		return
 	info_text.text = active_world.get_world_info_text(DETAIL_LEVELS.find(settings.values.text_detail))
-	world_generation_text.text = "Graine : %d\n" % active_world.terrain_seed + Generation.describe(active_world.generation_options)
+	world_generation_text.text = "" if in_test_world() else "Graine : %d\n" % active_world.terrain_seed + Generation.describe(active_world.generation_options)
 	show_page("world_info")
 
 func resume_game() -> void:
@@ -1786,6 +1817,10 @@ func _input(event: InputEvent) -> void:
 	if not capturing_action.is_empty():
 		_capture_control(event)
 		return
+	# 0.1.1.3 (#286, #287, #288) : les pages du clavier montrent la touche au lieu de la jouer.
+	if _keyboard_event(event):
+		get_viewport().set_input_as_handled()
+		return
 	# 0.0.8.35 : pas de raccourci pendant qu'on écrit (nom d'un repère…).
 	if (event is InputEventKey or event is InputEventMouseButton) and not (event is InputEventKey and get_viewport().gui_get_focus_owner() is LineEdit):
 		_send_combos(key_combos.feed(event, Time.get_ticks_msec()))
@@ -1863,7 +1898,9 @@ func _cancel_page() -> void:
 		cancel_world_action()
 	elif page == "settings":
 		leave_settings()
-	elif page in ["information", "history", "launcher"]:
+	elif page == "keyboard_test":
+		leave_keyboard_test()
+	elif page in ["history", "launcher"]:
 		show_page("home")
 	elif page == "create":
 		show_page("worlds")
@@ -1879,8 +1916,10 @@ func _notification(what: int) -> void:
 		loading_workers.stop()
 		loading_workers = null
 	# Fenêtre quittée : les touches tenues ne seront pas relâchées ici.
-	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+	# 0.1.1.3 : sur le Web, seulement par WM_WINDOW_FOCUS_OUT.
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT]:
 		_send_combos(key_combos.release_all())
+		_keyboard_lost()
 	# 0.0.5 : partie enregistrée en quittant la fenêtre ou en la fermant (onglet du navigateur compris).
 	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_APPLICATION_PAUSED] and is_instance_valid(active_world):
 		active_world.save_now()

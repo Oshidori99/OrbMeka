@@ -168,6 +168,10 @@ Web : ne pas mesurer dans le navigateur intégré de Claude (environ 1 FPS) ni y
   ne dépasse pas 80 % (la regarder avant d'en lancer d'autres), un groupe de fichiers chacun (jamais deux sur le même fichier) ; un agent peut tester chaque point dès
   qu'il est fini, jamais du code à moitié écrit ; sous 80 % de mémoire, plusieurs agents peuvent tester en même temps (choix du 24.12),
   mais run_all.ps1 (jusqu'à 6 tests ensemble, il surveille la mémoire) ne tourne qu'une fois à la fois ; Claude répond à l'utilisateur pendant ce temps.
+- **Un agent d'optimisation par version, sans perdre de temps** (choix de l'utilisateur, 24.12) : code fini, une seule passe, en parallèle
+  des notes et de la documentation (on ne l'attend pas pour autre chose que les derniers tests). Il relit seulement ce qui vient d'être
+  écrit et les fichiers touchés, simplifie et accélère sans rien changer de visible. Ancien code : seulement une lenteur mesurée et vite
+  corrigée ; sinon une ligne dans docs/idees/optimisation.md. Pas d'agent pour une petite version (petits bugs, textes).
 - **Notes de version** (#419) : première ligne « X.Y.Z — titre court » ; puis un point par nouveauté, **toutes**, en phrases précises :
   mot-clé, ce qui change, avant et maintenant, la touche ou l'objet. Rien de générique : l'utilisateur doit comprendre sans demander. Modèle : la 0.1.1.1, en commentaire de #419 ; avant de publier, relire tout le diff
   et les issues : chaque changement visible a son point.
@@ -216,12 +220,10 @@ L'utilisateur peut lancer Claude Code dans le cloud depuis son téléphone, sur 
   - 0.1.6 : #336 (détecteur gratuit les premiers jours). 0.1.8 : #359 (terrain). 0.1.9 : #195 (cascades, avec l'eau réaliste #124).
   - Après les trois séries de gameplay, vers la 0.2 : #334 (célestes enfermés).
   - Toujours garder ouvertes, comme rappel : #43 (optimisation) et #44 (sécurité). La 0.1 est un repère, pas une série.
-- **0.1.1 — Paramètres 3** : plan validé dans docs/idees/0.1.1-aide-et-info.md, en 3 versions. 0.1.1.1 (accueil 0.1, raccourcis, carnet en
-  onglets) et 0.1.1.2 (aide et info, pause au choix, « Tailler », notes de version et « i » du launcher ; sur `dev`, sans Release) faites ;
-  puis, après « vas-y », 0.1.1.3 (effort extra, fin de série donc
-  Release : problème clavier #286, détection du clavier #139, détecter les problèmes #287, monde de test #289, bouton « Tester le clavier
-  et jouer » #288). Accueil de la
+- **0.1.1 — Paramètres 3** : finie avec la 0.1.1.3 (clavier #139, #286, #287, #288 et monde de test #289). Accueil de la
   série suivante : SERIES_NAME et SERIES_RANK (scripts/menus/menu_showcase.gd). Carnet : les à-côtés d'une case directement sous elle.
+- **Monde de test** : tout ce qui s'ajoute au jeu (arbre, plante, rocher, matière, animal) s'ajoute aussi à scripts/terrain/test_terrain.gd
+  (tests/barriere_test.gd le signale). Navigateurs du clavier : compléter BROWSERS_TRIED (scripts/menus/app_keyboard.gd) après un essai.
 
 ## Nouvelle version
 0. Travailler et committer sur `dev`.

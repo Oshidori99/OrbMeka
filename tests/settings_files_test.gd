@@ -113,8 +113,11 @@ func _run() -> void:
 			app.show_page("home")
 			check(is_equal_approx(app.menu_panel.custom_minimum_size.x, width_before), "menu width unchanged by zones size: %s %%" % scale)
 			var ok := true
-			for page_name in ["home", "settings", "worlds", "create", "information"]:
-				app.show_page(page_name)
+			for page_name in ["home", "settings", "worlds", "create", "game_info"]:
+				app.show_page("settings" if page_name == "game_info" else page_name)
+				if page_name == "game_info":
+					app.open_help()
+					app.open_help_topic("game_info")
 				await process_frame
 				await process_frame
 				var view: Vector2 = app.get_viewport().get_visible_rect().size
@@ -129,7 +132,8 @@ func _run() -> void:
 	var widths := []
 	for panel in ["50", "90"]:
 		apply(app, {"panel_size": panel})
-		app.show_page("information")
+		app.open_help()
+		app.open_help_topic("game_info")
 		await process_frame
 		await process_frame
 		widths.append(app.generation_info.size.x)

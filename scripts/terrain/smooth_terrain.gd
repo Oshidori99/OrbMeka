@@ -21,6 +21,10 @@ const STONE_TOP := -8
 const MOTHER_ROCK_TOP := -16
 # 0.0.5.23 : 40 m (80 points) : les montagnes (jusqu'à environ 36 m) se dessinent et se sculptent ; 4 m avant.
 const HIGH_POINT := 80
+# 0.1.1.3 (#289) : plus haut point où l'on pose de la matière, et mur invisible (m, des quatre côtés) que rien ne passe : seulement
+# dans le monde de test (test_terrain.gd) ; ailleurs, aucun mur (INF).
+var high_point := HIGH_POINT
+var walls := INF
 # 0.0.5.26 (génération version 9) : 5 m de terre, 10 m de pierre, 10 m de pierre sombre, puis seulement la Roche-mère.
 # Les mondes plus anciens gardent leurs couches (constantes ci-dessus). [plus bas creusable, pierre, pierre sombre, Roche-mère]
 var low_point := LOW_POINT
