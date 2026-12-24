@@ -134,7 +134,7 @@ func rock_low(rock: Node3D) -> float:
 					low = minf(low, p.y - g)
 	return low
 
-func dig(base: Vector3i, reach: int, down: int) -> void:
+func dig(base: Vector3i, reach: int, down: int, spread := false) -> void:
 	var dug := []
 	for dx in range(-reach, reach + 1):
 		for dz in range(-reach, reach + 1):
@@ -143,7 +143,7 @@ func dig(base: Vector3i, reach: int, down: int) -> void:
 				if w.terrain.density(point) > 0.0:
 					w.terrain.set_density(point, SmoothTerrain.DUG)
 					dug.append(point)
-	w._refresh_terrain(dug)
+	w._refresh_terrain(dug, spread)
 
 func go_to(spot: Vector3) -> void:
 	w.player.global_position = Vector3(spot.x, w.terrain.height_at(spot.x, spot.z) + 0.05, spot.z)
@@ -366,6 +366,27 @@ func _run() -> void:
 	var item_now: Vector3 = w.ground.entries[index].position
 	var item_ground := ground_y(item_now.x, item_now.z, item_start.y + 2.0)
 	check(item_start.y - item_now.y > 0.8 and absf(item_now.y - GroundItems.lift(w.ground.entries[index].item) - item_ground) <= 0.03, "ground dug under an object: it came down %.2f m and rests %.1f cm from the new ground" % [item_start.y - item_now.y, absf(item_now.y - GroundItems.lift(w.ground.entries[index].item) - item_ground) * 100.0])
+	# 0.1.2.6 (trouvé par les tests sur GitHub) : un gros geste se calcule sur plusieurs images ; sur un PC lent, l'objet se posait sur
+	# l'ancien sol et restait en l'air. Ici, le calcul le plus lent possible.
+	spot = w.player.global_position + Vector3(-2.5, 0.0, -1.5)
+	spot.y = ground_y(spot.x, spot.z, spot.y + 4.0)
+	index = w.ground.drop({"objet": "eclat_pierre", "poids": 125.0}, spot + Vector3.UP * 0.02, spot, w._rest_height, 0.0)
+	await frames(4)
+	item_start = w.ground.entries[index].position
+	w.spread_usec = 1
+	dig(SmoothTerrain.point_of(spot), 1, 3, true)
+	await frames(4)
+	check(not w._spread.is_empty() and absf(w.ground.entries[index].position.y - item_start.y) < 0.01, "a big hole computed very slowly: the object waits")
+	for image in range(300):
+		if w._spread.is_empty():
+			break
+		await frames(1)
+	await settled()
+	await frames(30)
+	w.spread_usec = 6000
+	item_now = w.ground.entries[index].position
+	item_ground = ground_y(item_now.x, item_now.z, item_start.y + 2.0)
+	check(item_start.y - item_now.y > 0.8 and absf(item_now.y - GroundItems.lift(w.ground.entries[index].item) - item_ground) <= 0.03, "then it comes down %.2f m, onto the new ground (%.1f cm)" % [item_start.y - item_now.y, absf(item_now.y - GroundItems.lift(w.ground.entries[index].item) - item_ground) * 100.0])
 	check(w.ground.bodies[index].get_meta("ground_index") == index and absf(w.ground.bodies[index].global_position.y - item_now.y) < 0.05, "the object can still be aimed at where it now lies")
 	# --- F. 0.0.8.31 : bois posé sur un sol en pente : jamais dans le sol, toujours un appui ; il suit le sol creusé. ---
 	var slope_site := Vector3(24.0, 0.0, 52.0)

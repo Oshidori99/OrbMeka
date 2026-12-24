@@ -761,7 +761,7 @@ func _strike_stone(point: Vector3i, at: Vector3, normal: Vector3 = Vector3.UP) -
 	# 0.0.8.61 (#267) : toute la taille du geste ; 0.1.2.6 (#370) : celui du pinceau, la terre à côté comprise s'il prend tout.
 	var points: Array = _taken_at(point, normal, kind).now
 	var stones := _stone_kinds(points)
-	var done := _apply_terrain(dug_updates(points))
+	var done := _apply_terrain(dug_updates(points), true)
 	player.forget_corners()
 	# 0.0.7.3 : la sous-cellule cassée donne sa matière (0.0.8.50), une poignée par sous-cellule (0.0.8.61).
 	if done and player.gesture.get("matiere", true):
@@ -1061,9 +1061,6 @@ func _rock_drop(x: float, z: float, size: int) -> float:
 		least = minf(least, sink)
 	return least
 
-# Colonnes (8 m) dont les objets posés attendent d'être reposés sur le sol dessiné : numéro de l'image de physique où
-# c'est demandé (les collisions refaites ne se voient qu'une image plus tard).
-var object_settle: Dictionary = {}
 const SETTLE_WAIT_FRAMES := 2
 const SETTLE_BUDGET_USEC := 1500
 
@@ -1143,7 +1140,7 @@ func _shift_rock_supports(rock: Node3D, lower: float) -> void:
 
 # Chaque image (appelé avec la chute du terrain) : les colonnes en attente dont les collisions sont prêtes.
 func _settle_objects() -> void:
-	if object_settle.is_empty():
+	if object_settle.is_empty() or not _spread.is_empty():
 		return
 	var frame := Engine.get_physics_frames()
 	var started := Time.get_ticks_usec()

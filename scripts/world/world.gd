@@ -767,6 +767,7 @@ func _go_to_start() -> void:
 func _build_around_now() -> void:
 	if not is_inside_tree() or not is_instance_valid(player):
 		return
+	_spread_step(true)
 	var center := Vector2i(floori(player.position.x / SmoothTerrain.ZONE_SIZE), floori(player.position.z / SmoothTerrain.ZONE_SIZE))
 	update_terrain_view(false, center)
 	var near := {}

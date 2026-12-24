@@ -1282,6 +1282,10 @@ func _objects_follow(_points: Array) -> void:
 func _settle_objects() -> void:
 	pass
 
+# Colonnes (8 m) dont les objets posés attendent d'être reposés sur le sol dessiné : numéro de l'image de physique où
+# c'est demandé (les collisions refaites ne se voient qu'une image plus tard).
+var object_settle: Dictionary = {}
+
 # De world_trees.gd :
 func _in_stick_ring(_column: Vector2i) -> bool:
 	return false

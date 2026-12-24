@@ -672,6 +672,7 @@ func _dispatch_worker_far() -> void:
 		worker_far[key] = true
 # Tout le terrain en attente, d'un coup (tests, captures).
 func finish_terrain() -> void:
+	_spread_step(true)
 	_process_hide_queue(FAR_NO_LIMIT)
 	while not cave_queue.is_empty():
 		_show_cave_zone(cave_queue.pop_front())
@@ -1703,7 +1704,7 @@ func _dig_gesture(hit: Dictionary) -> bool:
 		part_at = _perf_next("geste_viser", part_at)
 	# 0.0.8.93 : matière rejetée derrière soi (Survie) : zones et herbe refaites une seule fois, après le rejet.
 	_refresh_held = not dug.is_empty() and not passage
-	var done := _apply_terrain(dug_updates(points))
+	var done := _apply_terrain(dug_updates(points), true)
 	if perf_on:
 		part_at = _perf_next("geste_terrain", part_at)
 	if done:
@@ -1910,7 +1911,8 @@ func smooth(hit: Dictionary, cells: int = 1) -> bool:
 	return _apply_terrain(updates)
 
 # Applique un geste : points changés, zones et herbe autour recalculées une seule fois.
-func _apply_terrain(updates: Dictionary) -> bool:
+# spread : un gros changement peut se calculer sur plusieurs images (_spread_step).
+func _apply_terrain(updates: Dictionary, spread := false) -> bool:
 	if updates.is_empty():
 		return false
 	var fresh := updates.keys().filter(func(point): return not terrain.changes.has(point)).size()
@@ -1929,11 +1931,11 @@ func _apply_terrain(updates: Dictionary) -> bool:
 			terrain.wake(point)
 	if perf_on:
 		_perf("geste_points", part_at)
-	_refresh_terrain(updates.keys())
+	_refresh_terrain(updates.keys(), spread)
 	return true
 
 # Points changés (geste ou chute) : zones à enregistrer, pièces et herbe autour recalculées une fois.
-func _refresh_terrain(points: Array) -> void:
+func _refresh_terrain(points: Array, spread := false) -> void:
 	# 0.0.7.20 : un calcul de surface découpé en cours sur ces zones serait périmé : recommencé.
 	terrain_edits += 1
 	if flowing != null:
@@ -1970,7 +1972,7 @@ func _refresh_terrain(points: Array) -> void:
 		_held_tiles.merge(tiles)
 		_objects_follow(points)
 		return
-	_rebuild_changed(zones, tiles, points, true)
+	_rebuild_changed(zones, tiles, points, true, spread)
 
 var _refresh_held := false
 var _held_zones: Dictionary = {}
@@ -1988,10 +1990,11 @@ func _release_refresh() -> void:
 
 # Les pièces de terrain des zones changées, les objets posés dessus (« with_objects »), puis l'herbe autour.
 # 0.1.2.6 (#370) : un gros changement (plus de SPREAD_CELLS points : geste du Créatif, grosse chute) touche jusqu'à 8 zones, 10 ms
-# chacune : leurs surfaces se calculent en petites étapes (surface_job.gd), SPREAD_USEC par image, puis se montent toutes
-# ensemble (jamais une fente entre deux zones). Un petit geste : tout de suite, comme avant.
+# chacune : leurs surfaces se calculent en petites étapes (surface_job.gd), spread_usec par image, puis se montent toutes
+# ensemble (jamais une fente entre deux zones). Un petit geste : tout de suite, comme avant. Les objets posés attendent la fin
+# (_settle_objects) : sur un PC lent, ils se posaient sur l'ancien sol et restaient en l'air.
 const SPREAD_CELLS := 16
-const SPREAD_USEC := 6000
+var spread_usec := 6000
 # Le terrain change sans arrêt : au plus ce temps d'attente (ms), puis d'un coup.
 const SPREAD_PATIENCE := 400
 # Zone → son calcul (null : à commencer).
@@ -2015,7 +2018,7 @@ func _spread_step(now := false) -> void:
 			continue
 		if _spread[zone] == null:
 			_spread[zone] = SurfaceJob.new(terrain, zone)
-		var left := SPREAD_USEC - (Time.get_ticks_usec() - started)
+		var left := spread_usec - (Time.get_ticks_usec() - started)
 		if not now and (left <= 0 or not _spread[zone].step(left)):
 			return
 		if now:
@@ -2024,8 +2027,10 @@ func _spread_step(now := false) -> void:
 	_spread = {}
 	for zone: Vector3i in made:
 		rebuild_terrain_piece(zone, false, made[zone].result)
+	for column: Vector2i in object_settle:
+		object_settle[column] = Engine.get_physics_frames()
 
-func _rebuild_changed(zones: Dictionary, tiles: Dictionary, points: Array, with_objects: bool) -> void:
+func _rebuild_changed(zones: Dictionary, tiles: Dictionary, points: Array, with_objects: bool, spread := false) -> void:
 	# Chantier d'optimisation (après 0.0.8.89) : chronomètres d'un geste (« geste_surfaces », « geste_objets »,
 	# « geste_herbe »), seulement pendant une mesure.
 	var part_at := Time.get_ticks_usec() if perf_on else 0
@@ -2035,7 +2040,7 @@ func _rebuild_changed(zones: Dictionary, tiles: Dictionary, points: Array, with_
 		if column_shown(column):
 			if not zone in shown_columns[column]:
 				shown_columns[column].append(zone)
-			if points.size() > SPREAD_CELLS:
+			if spread and points.size() > SPREAD_CELLS:
 				if _spread.is_empty():
 					_spread_since = Time.get_ticks_msec()
 				_spread[zone] = null
@@ -2081,7 +2086,7 @@ func _settle_terrain(delta: float) -> void:
 		if not fall_moved.is_empty():
 			var waiting: Array = fall_moved.keys()
 			fall_moved.clear()
-			_refresh_terrain(waiting)
+			_refresh_terrain(waiting, true)
 		return
 	if not fall_judged:
 		fall_judged = true
@@ -2094,7 +2099,7 @@ func _settle_terrain(delta: float) -> void:
 		if terrain.unstable.is_empty() and not fall_moved.is_empty():
 			var done: Array = fall_moved.keys()
 			fall_moved.clear()
-			_refresh_terrain(done)
+			_refresh_terrain(done, true)
 		return
 	fall_time += delta
 	if fall_time < FALL_SECONDS:
@@ -2110,7 +2115,7 @@ func _settle_terrain(delta: float) -> void:
 		fall_refresh_time = 0.0
 		var points: Array = fall_moved.keys()
 		fall_moved.clear()
-		_refresh_terrain(points)
+		_refresh_terrain(points, true)
 
 # Tout laisser retomber d'un coup (tests, et avant d'enregistrer en quittant).
 func settle_all(limit: int = 2000) -> void:
