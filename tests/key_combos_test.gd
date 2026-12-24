@@ -118,7 +118,7 @@ func _run() -> void:
 	push_key(KEY_U)
 	check(settings.controls.move_forward == {"options": [combo([[k(KEY_W)]]), combo([[k(KEY_U)]])]} and InputMap.action_get_events("move_forward").size() == 2, "Avancer (2): a second way, both in the game")
 	var rows: Array = app.control_action_boxes.move_forward.get_children()
-	check(rows.size() == 2 and rows[1].get_child(0).text == "Avancer (2)" and app.control_labels.move_forward.text == "▾ Avancer", "shown as Avancer (2) under Avancer")
+	check(rows.size() == 2 and rows[1].get_child(1).text == "Avancer (2)" and app.control_labels.move_forward.text == "▾ Avancer", "shown as Avancer (2) under Avancer")
 	app.toggle_control_options("move_forward")
 	check(not app.control_action_boxes.move_forward.get_child(1).visible and app.control_labels.move_forward.text == "▸ Avancer", "click on Avancer hides the other options")
 	app.toggle_control_options("move_forward")

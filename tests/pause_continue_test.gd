@@ -107,7 +107,7 @@ func _run() -> void:
 	world.eat_time = 0.05
 	player.actions.set_break_pressed(true, true)
 	world.open_action_menu()
-	check(world.action_menu.visible, "the actions menu is open")
+	check(world.brush_open and world.brush_menu.is_open(), "the brush panel is open")
 	world.menu_open = true
 	await frames(2)
 	var release := InputEventAction.new()
@@ -115,7 +115,7 @@ func _run() -> void:
 	release.pressed = false
 	player._input(release)
 	check(world.eat_time < 0.0 and not world.inventory.item("bar", 0).is_empty() and not player.actions.breaking, "the menu opens: eating and hitting stop, the apple stays in hand")
-	check(not world.action_menu.visible, "the menu opens: the actions menu closes")
+	check(not world.brush_open and not world.brush_menu.is_open(), "the menu opens: the brush panel closes")
 	world._gift_when_free()
 	check(not world.gift_open, "a gift waits for the menu to close")
 

@@ -1,5 +1,5 @@
-# OrbMeka 0.1.2.6 (#275) : images des actions de Paramètres → Contrôles, vue « Images » (tout original) : seulement celles
-# qui manquaient ; les autres actions prennent les images des menus et des réglages (scripts/menus/settings/control_cards.gd).
+# OrbMeka 0.1.2.6 (#275) : petites images des actions de Paramètres → Contrôles (tout original) : seulement celles
+# qui manquaient ; les autres actions prennent les images des menus et des réglages (scripts/menus/settings/control_images.gd).
 # Même studio, mêmes formes et mêmes couleurs que generer_images_reglages.py, lu tel quel sans refaire ses images.
 # Résultat : assets/ui/menus/touche_<nom>.png (192 × 192). Lancer sans fenêtre, depuis le dossier du jeu :
 #   & "C:\Program Files\Blender Foundation\Blender 5.2\blender.exe" --background --factory-startup --python sources_blender\menus\generer_images_touches.py

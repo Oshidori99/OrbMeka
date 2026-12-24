@@ -159,8 +159,8 @@ func _run() -> void:
 	# 0.0.8.61 (#267) : la pierre se casse à la taille choisie (1/8, 1/4, 1/2 bloc) ; une poignée par sous-cellule.
 	world.player.brush_size = 2
 	var half: Dictionary = aim(world, Vector3(9.25, SmoothTerrain.LOW_POINT * SmoothTerrain.STEP - 0.1, 9.25))
-	var half_points: Array = world.gesture_points(SmoothTerrain.point_of(half.position - half.normal * 0.3), half.normal, 4)
-	check(world.break_target(half) and half_points.all(func(p: Vector3i) -> bool: return world.terrain.density(p) <= 0.0), "creative, half a block chosen: 4 stone sub-cells broken at once")
+	var half_points: Array = world.gesture_cells(half)
+	check(half_points.size() == 4 and world.break_target(half) and half_points.all(func(p: Vector3i) -> bool: return world.terrain.density(p) <= 0.0), "creative, half a block chosen: 4 stone sub-cells broken at once")
 	world.game_mode = "survival"
 	world.inventory.set_mode("survival")
 	for index in range(Inventory.BAR_SIZE):
@@ -328,7 +328,7 @@ func _run() -> void:
 	player.cycle_brush()
 	check(player.brush == 1 and world.notice == "Clic droit : Aplanir", "Alt + B shows the new brush at the bottom")
 	player.cycle_size(1)
-	check(player.brush_size == 1 and world.notice == "Taille du geste : 1/4 de bloc", "B + wheel shows the gesture size at the bottom")
+	check(player.brush_size == 1 and world.notice == "Taille du geste : 2 × 1 × 1 (2)", "B + wheel shows the gesture size at the bottom")
 	player.brush = 0
 	player.brush_size = 0
 	world.notice_time = 0.0

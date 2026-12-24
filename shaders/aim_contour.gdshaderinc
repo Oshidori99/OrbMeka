@@ -1,56 +1,85 @@
 // 0.0.8.103 (#311, demande de l'utilisateur : « seulement la surface visible où on creuse ») : le contour de visée est
 // dessiné sur le sol lui-même (et sur l'herbe, les rochers, les cailloux qui s'y trouvent) : seulement les surfaces
-// visibles, jamais un cube dans le vide. world.gd (_update_aim_box) donne jusqu'à 4 sous-cellules du geste :
-// aim_cell_a à d (centre en mètres, w à 1 si utilisée), leur demi-taille commune (aim_half.xyz ; w à 1 : contour montré)
-// (w : 0 rien, sinon 1 + l'axe visé : 1 x, 2 y, 3 z) et la teinte (aim_tint : rgb, a = part du fond). Variables globales (project.godot, [shader_globals]) : un seul réglage
-// pour tous les shaders, sur PC comme sur le Web.
-global uniform vec4 aim_cell_a;
-global uniform vec4 aim_cell_b;
-global uniform vec4 aim_cell_c;
-global uniform vec4 aim_cell_d;
-global uniform vec4 aim_half;
+// visibles, jamais un cube dans le vide.
+// 0.1.2.6 (#370) : autant de sous-cellules qu'on veut (tunnel, escalier, 128 en Créatif ; avant : 4 au plus). world.gd
+// (_set_aim_surface) les écrit dans une image de 32 × 32 points, refaite seulement quand la visée change : un point par
+// colonne (x, z), un bit par hauteur (32). Variables globales (project.godot, [shader_globals]), les mêmes sur PC et sur le Web :
+// aim_low : la plus petite sous-cellule (xyz) ; w : 0 rien, 1 creuser (la matière sous la surface), -1 poser (l'air devant) ;
+// aim_high : la plus grande (xyz) ; aim_tint : teinte (rgb) et part du fond (a).
+global uniform sampler2D aim_map : filter_nearest, repeat_disable;
+global uniform vec4 aim_low;
+global uniform vec4 aim_high;
 global uniform vec4 aim_tint;
 
 // Part du trait blanc (bord de la zone), très léger.
 const float AIM_LINE = 0.32;
 
-bool aim_in_cell(vec3 q, vec4 cell, vec3 half_size) {
-	return cell.w > 0.5 && all(lessThanEqual(abs(q - cell.xyz), half_size));
-}
-
-bool aim_inside(vec3 q, vec3 half_size) {
-	return aim_in_cell(q, aim_cell_a, half_size) || aim_in_cell(q, aim_cell_b, half_size)
-		|| aim_in_cell(q, aim_cell_c, half_size) || aim_in_cell(q, aim_cell_d, half_size);
-}
-
-// Couleur avec le contour : fond teinté à l'intérieur, trait blanc fin au bord (width : épaisseur en mètres).
-vec3 aim_apply_size(vec3 color, vec3 q, float width, vec3 half_size) {
-	if (!aim_inside(q, half_size)) {
-		return color;
+// Le geste prend-il la sous-cellule (50 cm, autour de son point) où est p ?
+bool aim_cell(vec3 p) {
+	vec3 at = floor(p * 2.0 + 0.5);
+	if (any(lessThan(at, aim_low.xyz)) || any(greaterThan(at, aim_high.xyz))) {
+		return false;
 	}
-	// Pas de trait sur l'axe visé (le dessus et le dessous de la zone ne sont pas son bord).
-	float axis = floor(aim_half.w + 0.5);
-	float wx = axis == 1.0 ? 0.0 : width;
-	float wy = axis == 2.0 ? 0.0 : width;
-	float wz = axis == 3.0 ? 0.0 : width;
-	bool edge = !aim_inside(q + vec3(wx, 0.0, 0.0), half_size) || !aim_inside(q - vec3(wx, 0.0, 0.0), half_size)
-		|| !aim_inside(q + vec3(0.0, wy, 0.0), half_size) || !aim_inside(q - vec3(0.0, wy, 0.0), half_size)
-		|| !aim_inside(q + vec3(0.0, 0.0, wz), half_size) || !aim_inside(q - vec3(0.0, 0.0, wz), half_size);
+	ivec3 c = ivec3(at - aim_low.xyz + 0.5);
+	int bits = int(texelFetch(aim_map, c.xz, 0)[c.y / 8] * 255.0 + 0.5);
+	return ((bits >> (c.y % 8)) & 1) == 1;
+}
+
+// Loin du geste (ou rien à montrer) : aucune lecture.
+bool aim_away(vec3 q) {
+	return aim_low.w == 0.0 || any(lessThan(q * 2.0, aim_low.xyz - 2.0)) || any(greaterThan(q * 2.0, aim_high.xyz + 2.0));
+}
+
+// Fond teinté, trait blanc fin au bord.
+vec3 aim_color(vec3 color, bool edge) {
 	color = mix(color, aim_tint.rgb, aim_tint.a);
 	return edge ? mix(color, vec3(1.0), AIM_LINE) : color;
 }
 
-vec3 aim_apply(vec3 color, vec3 q, float width) {
-	if (aim_half.w < 0.5) {
-		return color;
-	}
-	return aim_apply_size(color, q, width, aim_half.xyz);
+// Une surface est 5 à 55 cm devant le point de sa sous-cellule : deux lectures, juste derrière elle et un peu plus loin.
+bool aim_inside(vec3 q, vec3 inward) {
+	return aim_cell(q + inward * 0.15) || aim_cell(q + inward * 0.4);
 }
 
-// Brins d'herbe : seulement la place au sol (x, z), toute leur hauteur.
-vec3 aim_apply_ground(vec3 color, vec3 q, float width) {
-	if (aim_half.w < 0.5) {
+// L'axe le plus proche d'une normale, avec son sens.
+vec3 aim_axis(vec3 n) {
+	vec3 a = abs(n);
+	return a.y >= a.x && a.y >= a.z ? vec3(0.0, sign(n.y), 0.0) : (a.x >= a.z ? vec3(sign(n.x), 0.0, 0.0) : vec3(0.0, 0.0, sign(n.z)));
+}
+
+// Le sol, un mur, un plafond (normale n). width : épaisseur du trait (m).
+vec3 aim_apply(vec3 color, vec3 q, vec3 n, float width) {
+	if (aim_away(q)) {
 		return color;
 	}
-	return aim_apply_size(color, q, width, vec3(aim_half.x, 100.0, aim_half.z));
+	vec3 out_axis = aim_axis(n);
+	bool inside = aim_inside(q, out_axis * -aim_low.w);
+	// Au fond d'un passage, le bord du geste est dans l'angle (la surface y tourne d'un quart) : le trait suit cet angle.
+	vec3 other = aim_axis(n * (vec3(1.0) - abs(out_axis)));
+	bool corner = abs(dot(n, out_axis)) - abs(dot(n, other)) < width * 1.6 && aim_inside(q, other * -aim_low.w) != inside;
+	if (!inside) {
+		return corner ? mix(color, vec3(1.0), AIM_LINE) : color;
+	}
+	vec3 inward = out_axis * -aim_low.w;
+	vec3 side_a = out_axis.x != 0.0 ? vec3(0.0, width, 0.0) : vec3(width, 0.0, 0.0);
+	vec3 side_b = out_axis.z != 0.0 ? vec3(0.0, width, 0.0) : vec3(0.0, 0.0, width);
+	return aim_color(color, corner || !aim_inside(q + side_a, inward) || !aim_inside(q - side_a, inward)
+		|| !aim_inside(q + side_b, inward) || !aim_inside(q - side_b, inward));
+}
+
+// Ce qui est posé sur le sol (brins d'herbe : q à leur pied ; cailloux, rochers) : la place au sol, si le geste est à cette hauteur.
+bool aim_under(vec3 q) {
+	return aim_cell(q) || aim_cell(q - vec3(0.0, 0.5, 0.0));
+}
+
+vec3 aim_apply_ground(vec3 color, vec3 q, float width) {
+	if (aim_away(q)) {
+		return color;
+	}
+	q.y -= 0.25 * aim_low.w;
+	if (!aim_under(q)) {
+		return color;
+	}
+	return aim_color(color, !aim_under(q + vec3(width, 0.0, 0.0)) || !aim_under(q - vec3(width, 0.0, 0.0))
+		|| !aim_under(q + vec3(0.0, 0.0, width)) || !aim_under(q - vec3(0.0, 0.0, width)));
 }

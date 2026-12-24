@@ -84,8 +84,9 @@ func ground_hit(kind: int) -> Dictionary:
 	var at := Vector3(-12.0 + 2.0 * (spots % 12), 0.0, 6.0 + 2.0 * (spots / 12))
 	at.y = world.terrain.height_at(at.x, at.z)
 	var hit := {"collider": world.terrain_pieces[SmoothTerrain.point_zone(SmoothTerrain.point_of(at - Vector3.UP * 0.3))], "position": at, "normal": Vector3.UP}
-	for point: Vector3i in world.gesture_points(world.dig_center(hit), Vector3.UP, 4):
-		world.terrain.materials[point] = kind
+	var center: Vector3i = world.dig_center(hit)
+	for index in 9:
+		world.terrain.materials[center + Vector3i(index % 3 - 1, 0, index / 3 - 1)] = kind
 	return hit
 
 # Clic maintenu jusqu'au bout du travail (step_dig) : sa durée ; -1 : rien ne casse.
@@ -141,13 +142,16 @@ func _followed() -> void:
 	hand = dig("", SmoothTerrain.CLAY)
 	pick = dig(PICK, SmoothTerrain.STONE)
 	check(near(hand, 2.0) and near(pick, 5.0 / quality) and worn == origin_wear, "all digging times × 2: hand and pickaxe (%.2f s, %.2f s), same wear" % [hand, pick])
-	# Un demi-bloc : quatre sous-cellules (× 0,8).
+	# Un demi-bloc : quatre sous-cellules (× 0,8), pleines, une pioche en main (0.1.2.6 : à la main, deux au plus).
 	Rules.enter({"creuser/pioche_pierre/argile": 1.0}, true)
 	world.player.brush_size = 2
 	var hit := ground_hit(SmoothTerrain.CLAY)
+	hold(PICK)
+	for point: Vector3i in world.gesture_cells(hit):
+		world.terrain.set_density(point, 0.5, SmoothTerrain.CLAY)
 	var by_hand: Dictionary = world.dig_plan(hit)
 	var by_pick: Dictionary = world.dig_plan(hit, PICK)
-	check(is_equal_approx(by_hand.seconds, by_hand.wear) and is_equal_approx(by_pick.seconds, by_hand.seconds) and by_pick.wear == by_hand.wear and by_hand.seconds > 1.5, "half a block: the pickaxe set to the hand's time gives the same plan (%.2f s)" % by_pick.seconds)
+	check(is_equal_approx(by_hand.seconds, by_hand.wear) and is_equal_approx(by_pick.seconds, by_hand.seconds) and by_pick.wear == by_hand.wear and by_hand.cells == 4, "half a block: the pickaxe set to the hand's time gives the same plan (%.2f s)" % by_pick.seconds)
 	world.player.brush_size = 0
 	# Réglages endormis (Survie sans mode développeur) : l'origine.
 	Rules.enter({"creuser/pioche_pierre/pierre": 9.0}, false)

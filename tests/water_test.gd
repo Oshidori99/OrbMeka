@@ -30,6 +30,38 @@ func _open() -> Node3D:
 	world.set_process(false)
 	return world
 
+# Un trou sec à 1 m du bout du fossé : ses cases s'endorment ; le mur percé, l'eau y arrive. Remis comme avant à la fin.
+func _dry_hole(world: Node3D, center: Vector2, lake: Dictionary) -> void:
+	var flowing = world.flowing
+	var saved := [flowing.depth.duplicate(), flowing.lake_levels.duplicate(), flowing.flux.duplicate(true)]
+	var start: Vector2i = flowing.column_of(center + Vector2(int((lake.radius + 8.0) / 0.5) * 0.5, 0.0))
+	var deep := floori((world.terrain.lake_level(lake) - 1.0) / 0.5)
+	var parts := [{}, {}]
+	for x in range(0, 6):
+		for z in range(-1, 2):
+			var column := start + Vector2i(x, z)
+			for y in range(deep, floori((world.terrain.ground_height(column) + 1.0) / 0.5) + 1):
+				if world.terrain.density(Vector3i(column.x, y, column.y)) > 0.0:
+					parts[0 if x > 1 else 1][Vector3i(column.x, y, column.y)] = [-1.0, -1]
+	world._apply_terrain(parts[0])
+	var woken: int = flowing.active.size()
+	for i in range(20):
+		flowing.step(center)
+	var hole := start + Vector2i(4, 0)
+	check(woken > 0 and not parts[0].keys().any(func(point: Vector3i) -> bool: return flowing.active.has(Vector2i(point.x, point.z))) and not flowing.depth.has(hole), "a dry hole falls asleep: none of its columns is computed any more")
+	world._apply_terrain(parts[1])
+	for i in range(100):
+		flowing.step(center)
+	check(flowing.depth.get(hole, 0.0) > 0.2, "the wall opened: the water reaches the sleeping hole (%.2f m deep)" % flowing.depth.get(hole, 0.0))
+	for part: Dictionary in parts:
+		for point: Vector3i in part:
+			part[point] = [1.0, -1]
+		world._apply_terrain(part)
+	flowing.depth = saved[0]
+	flowing.lake_levels = saved[1]
+	flowing.flux = saved[2]
+	flowing.active = {}
+
 func _run() -> void:
 	Store.delete_folder(FOLDER)
 	var world := _open()
@@ -60,6 +92,9 @@ func _run() -> void:
 	var gone: float = (level - world.flowing.lake_level_now(lake)) * area
 	check(free > 2.0, "water flows out of the lake into the ditch (%.1f m³)" % free)
 	check(gone > 0.0 and absf(gone - free) < 0.05 * gone, "the lake goes down by the same volume (%.2f m³ out, %.2f m³ in the ditch)" % [gone, free])
+	# 0.1.2.6 (#370) : les cases sèches au bord du fossé ne sont plus calculées ; l'eau coule exactement comme avant (volume mesuré avant).
+	check(absf(free - 12.306) < 0.002, "the water flows as it did before dry columns were skipped (%.4f m³)" % free)
+	_dry_hole(world, center, lake)
 	# 0.0.6.7 : l'eau se met à niveau (avant : une longue pente d'eau restait dans le fossé).
 	var lowest := INF
 	var highest := -INF

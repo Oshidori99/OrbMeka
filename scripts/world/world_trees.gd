@@ -402,7 +402,8 @@ func aimed_wood(hit: Dictionary) -> Dictionary:
 				var detail: MeshInstance3D = tree.get_node_or_null("Modele/Detail")
 				# 0.0.7.21 : arbre dessiné en série (sans modèle à lui) : la boîte de son modèle.
 				var shown: Mesh = detail.mesh if detail != null else (Trees.mesh(int(tree.get_meta("kind", 0)), int(tree.get_meta("size", 3)), false, int(tree.get_meta("form", 0))) if tree.has_meta("series") else null)
-				if shown != null and shown.get_aabb().grow(0.3).intersects_ray(from, toward) == null:
+				# 0.1.2.6 : seulement jusqu'à la portée (avant : tout arbre de la direction du regard était fouillé, même loin).
+				if shown != null and shown.get_aabb().grow(0.3).intersects_segment(from, from + toward * reach / scale) == null:
 					continue
 				var kind := int(tree.get_meta("kind", 0))
 				var size := int(tree.get_meta("size", 3))
@@ -2968,7 +2969,9 @@ func _step_pine_bark(delta: float, aimed: Dictionary) -> bool:
 		show_ring(gather_time / seconds)
 		return false
 	gather_time = 0.0
-	var taken := inventory.add_to_selected({"objet": "ecorce_pin", "pile": [{}]}) if game_mode != Inventory.CREATIVE else {"added": 1}
+	# 0.1.2.6 (#370) : un pinceau sur « Jeter » la laisse au sol (R + I la prend toujours).
+	var keep: bool = player.gesture.garder or Input.is_action_pressed("gather")
+	var taken := {"added": 0} if not keep else inventory.add_to_selected({"objet": "ecorce_pin", "pile": [{}]}) if game_mode != Inventory.CREATIVE else {"added": 1}
 	if taken.added == 0:
 		var spot: Vector3 = player.global_position + player.global_transform.basis.x * 0.4
 		ground.drop({"objet": "ecorce_pin"}, spot + Vector3.UP, spot, _rest_height)

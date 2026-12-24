@@ -1,12 +1,13 @@
 extends SceneTree
-# 0.1.2.6 (#275) : Paramètres → Contrôles, bouton Images / Texte : une case par action (image, nom court, touches dessinées) ;
-# un clic ouvre la fiche, qui est la ligne de la vue Texte : un seul code pour changer une touche. Le choix de la vue est gardé.
+# 0.1.2.6 (#275) : Paramètres → Contrôles : la même liste qu'avant, avec une petite image à gauche de chaque action ; au clavier,
+# changer une touche ne fait plus perdre sa place.
 const Settings = preload("res://scripts/menus/user_settings.gd")
 const Controls = preload("res://scripts/menus/controls.gd")
-const ControlCards = preload("res://scripts/menus/settings/control_cards.gd")
-const KeyboardLayout = preload("res://scripts/menus/keyboard_layout.gd")
+const ControlImage = preload("res://scripts/menus/settings/control_images.gd")
 const MenuImages = preload("res://scripts/menus/menu_images.gd")
 const Essais = preload("res://tools/essais.gd")
+# Actions du pinceau (#370) : leurs images sont prêtes, qu'elles soient déjà dans Controls.ACTIONS ou non.
+const EXPECTED := ["brush_favorite_next", "brush_favorite_previous"]
 var checks := 0
 var failures := 0
 var app: Control
@@ -35,175 +36,137 @@ func press(code: int) -> void:
 		root.push_input(event)
 		await process_frame
 
-func shown_cards() -> Array:
-	return app.control_cards.cards.keys().filter(func(action: String) -> bool: return app.control_cards.cards[action].is_visible_in_tree())
+func lines(action: String) -> Array:
+	return app.control_action_boxes[action].get_children()
 
-# Ce qui est dessiné sur les touches d'une case, dans l'ordre.
-func drawn(action: String) -> Array:
-	return app.control_cards.cards[action].keys.map(func(entry: Array) -> Variant: return entry[2])
+func shown() -> Array:
+	return Controls.ACTIONS.keys().filter(func(action: String) -> bool: return app.control_buttons[action].is_visible_in_tree())
 
 func _run() -> void:
 	root.size = Vector2i(1280, 720)
-	# Chaque action a sa case et son image, aucune case en trop.
-	var missing := Controls.ACTIONS.keys().filter(func(action: String) -> bool: return not ControlCards.CARDS.has(action))
-	check(missing.is_empty() and ControlCards.CARDS.size() == Controls.ACTIONS.size(), "a card for every action, none left over (missing: %s)" % str(missing))
-	var without := []
-	for spec: Array in ControlCards.CARDS.values() + ControlCards.MENU_CARDS.values():
-		if MenuImages.texture(spec[0]) == null or (spec.size() > 1 and not spec[1].is_empty() and not ControlCards.Card.BADGES.has(spec[1])):
-			without.append(spec[0])
-	check(without.is_empty(), "every picture and badge exists %s" % str(without))
+	# Chaque action a son image ; aucune en trop.
+	var reserved: Array = Controls.MENU_KEYS.map(func(entry: Array) -> String: return entry[0])
+	var missing: Array = (Controls.ACTIONS.keys() + reserved).filter(func(action: String) -> bool: return not ControlImage.IMAGES.has(action))
+	check(missing.is_empty(), "a picture for every action and the reserved key %s" % str(missing))
+	var extra: Array = ControlImage.IMAGES.keys().filter(func(action: String) -> bool: return not Controls.ACTIONS.has(action) and not action in reserved + EXPECTED)
+	check(extra.is_empty(), "no picture left over %s" % str(extra))
+	var wrong := []
 	var looks := {}
-	for spec: Array in ControlCards.CARDS.values():
-		looks[[spec[0], spec[1] if spec.size() > 1 else ""]] = true
-	check(looks.size() == ControlCards.CARDS.size(), "no two actions with the same picture and badge")
-	check(ControlCards.MENU_CARDS.keys() == Controls.MENU_KEYS.map(func(entry: Array) -> String: return entry[0]), "the reserved key has its card too")
-	# Choix de la vue dans menus.json ; un vieux fichier : Texte, le reste gardé.
+	for action: String in ControlImage.IMAGES:
+		var spec: Array = ControlImage.IMAGES[action]
+		if MenuImages.texture(spec[0]) == null or (spec.size() > 1 and not ControlImage.BADGES.has(spec[1])):
+			wrong.append(action)
+		looks[spec] = true
+	check(wrong.is_empty(), "every file and badge exists %s" % str(wrong))
+	check(looks.size() == ControlImage.IMAGES.size(), "no two actions with the same picture and badge")
 	var trial := Essais.dossier("touches-images")
-	var path := trial.path_join("essai.json")
-	var settings := Settings.new(path)
-	check(settings.controls_view == "text", "Texte by default")
-	var old := FileAccess.open(settings.menus_path(), FileAccess.WRITE)
-	old.store_string('{"open_mode": "last", "folded": ["information:news"], "qualite_conseillee": true, "sortie_son": "Casque"}')
-	old.close()
-	settings = Settings.new(path)
-	check(settings.controls_view == "text" and settings.sound_output == "Casque", "old menus.json without the choice: Texte")
+	var settings := Settings.new(trial.path_join("essai.json"))
 	app = load("res://scenes/main.tscn").instantiate()
 	app.settings = settings
 	app.catalog = load("res://scripts/world/world_catalog.gd").new(trial.path_join("mondes.json"))
 	app._world_asked = true
 	root.add_child(app)
 	current_scene = app
+	settings.set_control("move_forward", {"options": [{"steps": [[{"key": KEY_W}]]}, {"steps": [[{"key": KEY_K}]]}]})
+	app._refresh_controls()
 	app.show_page("settings")
 	app.show_settings_section("controls")
-	await settle()
-	check(app.settings_page == "Souris" and not app.control_view_buttons.images.is_visible_in_tree(), "no Images / Texte button in Souris")
-	app.show_settings_page("Mouvements")
-	await settle()
-	check(app.control_view_buttons.text.button_pressed and app.control_buttons.jump.is_visible_in_tree() and app.control_cards.cards.is_empty(), "Texte: the list as before, no card made")
-	# Vue Images : seulement la partie ouverte.
-	app.control_view_buttons.images.pressed.emit()
-	await settle()
-	check(app.control_view_buttons.images.button_pressed and not app.control_view_buttons.text.button_pressed and app.control_view_buttons.images.theme_type_variation == "OrbTab", "Images is shown as chosen")
-	check(shown_cards() == Controls.GROUPS.Mouvements and app.control_cards.cards.size() == Controls.GROUPS.Mouvements.size() and not app.control_buttons.jump.is_visible_in_tree(), "Mouvements: its cards only, the list hidden, the other parts not made")
-	var kept := Settings.new(path)
-	check(kept.controls_view == "images" and kept.sound_output == "Casque" and kept.menu_folded == ["information:news"] and kept.quality_hint_done, "the choice is kept in menus.json, with the rest")
-	# Une case : touches dessinées.
-	check(drawn("jump") == ["Espace"] and drawn("fly") == ["Espace", "→", "Espace"] and drawn("crouch_lower").size() == 5 and drawn("crouch_lower").count("+") == 2, "keys drawn: one, twice, together")
-	check(app.control_cards.cards.jump.tooltip_text == "Sauter : Espace" and app.control_cards.cards.jump.accessibility_name == "Sauter : Espace", "full name and key on hover")
-	# La fiche : la ligne de la vue Texte, seule.
-	app.control_cards.cards.jump.pressed.emit()
-	await settle()
-	check(app.control_sheet == "jump" and app.control_buttons.jump.is_visible_in_tree() and not app.control_buttons.fly.is_visible_in_tree() and shown_cards().is_empty(), "a click opens the sheet: only this action's row")
-	check(app.control_resets.jump.is_visible_in_tree() and app.control_more_buttons.jump.is_visible_in_tree() and app.control_buttons.jump.has_focus(), "sheet: ↻, + and the key, ready for the keyboard")
-	# Changer la touche, au clavier.
-	await press(KEY_ENTER)
-	check(app.capturing_action == "jump", "Enter waits for the new key")
-	await press(KEY_K)
-	check(settings.controls.jump == Controls.normalize({"key": KEY_K}) and app.control_buttons.jump.has_focus() and app.control_sheet == "jump", "new key taken, the keyboard stays on it")
-	check(app.control_buttons.jump.text == "K" and drawn("jump") == ["K"] and app.control_sheet_card.keys[0][2] == "K", "list, card and sheet agree")
-	# Conflit : la même question ; ↻ : le même défaut.
-	app.start_control_capture("jump")
-	await press(KEY_F1)
-	check(app.control_steal_dialog != null and app.control_steal_dialog.visible, "a key used elsewhere: the same question")
-	app.confirm_control_steal()
-	check(settings.controls.jump == Controls.normalize({"key": KEY_F1}) and settings.controls.worlds_menu == Controls.normalize({}), "taken from the other action")
-	app.control_resets.jump.grab_focus()
-	app.control_resets.jump.pressed.emit()
-	check(Controls.same(settings.controls.jump, Controls.default_for("jump")) and app.control_resets.jump.has_focus(), "↻ of the sheet, and the keyboard stays on ↻")
-	# Échap : pendant le choix, annule ; puis ferme la fiche ; puis la colonne normale.
-	app.start_control_capture("jump")
-	await press(KEY_ESCAPE)
-	check(app.capturing_action.is_empty() and app.control_sheet == "jump", "Escape cancels the choice first")
-	await press(KEY_ESCAPE)
-	await settle()
-	check(app.control_sheet.is_empty() and app.control_cards.cards.jump.has_focus() and shown_cards() == Controls.GROUPS.Mouvements, "Escape closes the sheet, back on its card")
-	await press(KEY_ESCAPE)
-	check(app.settings_main.visible and app.page == "settings", "Escape again: like Retour")
-	# Au clavier : d'une case à l'autre, Entrée ouvre.
-	app.show_settings_section("controls")
-	app.show_settings_page("Mouvements")
-	await settle()
-	app.control_cards.cards.move_forward.grab_focus()
-	await press(KEY_RIGHT)
-	check(app.control_cards.cards.move_back.has_focus(), "right goes to the next card")
-	await press(KEY_ENTER)
-	check(app.control_sheet == "move_back", "Enter opens it")
-	app.show_settings_page("Souris")
-	await press(KEY_ESCAPE)
-	check(app.settings_main.visible, "a sheet left open under another sub-menu does not hold Escape")
-	app.show_settings_section("controls")
-	app.show_settings_page("Raccourcis")
-	await settle()
-	check(app.control_sheet.is_empty() and shown_cards() == Controls.GROUPS.Raccourcis + ["Pause"] and app.control_cards.cards.Pause.disabled and drawn("Pause") == ["Échap"], "another part: its cards, and Échap, not editable")
-	check(drawn("worlds_menu") == ["Aucune"], "no key: Aucune")
-	# Recherche et conflits : les mêmes dans les deux vues.
 	app.show_settings_page("Toutes les touches")
 	await settle()
-	check(shown_cards().size() == Controls.ACTIONS.size() + 1, "Toutes les touches: every card")
-	for search: Array in [[app.controls_search, "avancer"], [app.controls_search_keys, "Espace"], [app.controls_search_group, "Blocs"]]:
-		search[0].text = search[1]
-		search[0].text_changed.emit(search[1])
-		await settle()
-		var found := shown_cards()
-		app.set_control_view("text")
-		var listed := Controls.ACTIONS.keys().filter(func(action: String) -> bool: return app.control_buttons[action].is_visible_in_tree())
-		app.set_control_view("images")
-		found.sort()
-		listed.sort()
-		check(not found.is_empty() and found.size() < 20 and found == listed, "search « %s »: the same actions in both views (%d)" % [search[1], found.size()])
-		search[0].text = ""
-		search[0].text_changed.emit("")
-	settings.set_control("map", {"key": KEY_SPACE})
-	settings.controls.jump = Controls.normalize({"key": KEY_SPACE})
-	app._refresh_controls()
-	app.controls_conflicts_button.button_pressed = true
-	app.controls_conflicts_button.pressed.emit()
-	check("map" in shown_cards() and "jump" in shown_cards() and not "inventory" in shown_cards(), "Conflits: only the cards in conflict")
-	app.controls_conflicts_button.button_pressed = false
-	app.reset_all_controls()
-	check(drawn("map") == ["O", "+", "M"], "↻ Tout réinitialiser: the cards follow")
-	# Souris dessinée, et clavier du joueur.
-	var wheel: Array = app.control_cards.cards.size_up.keys
-	check(wheel[0][0] == "key" and wheel[2][0] == "mouse" and wheel[2][2] == MOUSE_BUTTON_WHEEL_UP, "B + wheel: a key, then the mouse drawn")
-	for layout: Array in [["qwertz", "W", "A"], ["azerty", "Z", "Q"], ["qwerty", "W", "A"]]:
-		app.choose_keyboard(layout[0])
-		check(drawn("move_forward") == [layout[1]] and drawn("move_left") == [layout[2]] and drawn("crouch") == ["Y"], "%s: the names of its keys" % layout[0])
-	app.choose_keyboard(KeyboardLayout.AUTO)
-	# Rien ne déborde : texte normal et très grand, combinaison la plus longue.
-	settings.set_control("jump", {"options": [{"steps": [[{"key": KEY_CTRL}, {"key": KEY_BACKSPACE}], [{"key": KEY_PAGEDOWN}, {"mouse": MOUSE_BUTTON_XBUTTON2}]]}, {"steps": [[{"key": KEY_F12}]]}]})
-	app._refresh_controls()
-	for look: Array in [[Vector2i(1280, 720), 13.0, 100.0], [Vector2i(1280, 720), 27.0, 100.0], [Vector2i(800, 450), 27.0, 50.0], [Vector2i(1280, 720), 7.0, 150.0]]:
-		root.size = look[0]
-		settings.values.text_px = look[1]
-		settings.values.element_scale = look[2]
+	# Une image par ligne, la première de la ligne ; les options suivantes gardent la place vide.
+	var unlike := []
+	for action: String in Controls.ACTIONS:
+		var first: Control = lines(action)[0].get_child(0)
+		if not first is ControlImage or first.image != ControlImage.IMAGES[action][0] or lines(action)[0].get_child(1) != app.control_labels[action]:
+			unlike.append(action)
+	check(unlike.is_empty(), "each row: its picture, then the name %s" % str(unlike))
+	check(lines("move_forward").size() == 2 and lines("move_forward")[1].get_child(0).image.is_empty() and lines("move_forward")[1].get_child(1).text == "Avancer (2)", "« Avancer (2) »: an empty place")
+	var pause: Control = app.control_menu_buttons.Pause.get_parent()
+	check(pause.get_child(0) is ControlImage and pause.get_child(0).image == "touche_pause" and app.control_menu_buttons.Pause.disabled, "Échap (Pause) has one too")
+	# Toutes les tailles : noms alignés, images dans leur ligne, aucun mot coupé, le panneau de la même largeur partout.
+	for look: Array in [[13.0, 100.0], [27.0, 100.0], [7.0, 150.0], [27.0, 50.0], [20.0, 150.0]]:
+		settings.values.text_px = look[0]
+		settings.values.element_scale = look[1]
 		app.apply_layout()
 		app.show_page("settings")
 		app.show_settings_section("controls")
 		app.show_settings_page("Toutes les touches")
 		await settle()
+		var starts := {}
 		var outside := []
-		for action: String in app.control_cards.cards:
-			var card: ControlCards.Card = app.control_cards.cards[action]
-			var room := Rect2(Vector2.ZERO, card.custom_minimum_size).grow(0.5)
-			var above := card.title.get_size().y + card.picture_side
-			if card.keys.any(func(entry: Array) -> bool: return not room.encloses(entry[1]) or entry[1].position.y < above) or card.title.get_size().x > card.title.width + 0.5 or card.size.x < card.custom_minimum_size.x - 0.5:
-				outside.append(action)
-		check(outside.is_empty(), "%s, text %d, zones %d %%: nothing out of its card %s" % [look[0], look[1], look[2], outside])
-		app.open_control_sheet("jump")
-		await settle()
-		check(app.control_buttons.jump.is_visible_in_tree() and app.control_sheet_back.text == "← Toutes les touches", "the sheet opens there too")
-		app.close_control_sheet()
-		await settle()
-	# Retour où l'on en était.
-	app.settings_scroll.scroll_vertical = 300
-	app.control_cards.cards.size_up.pressed.emit()
+		var taller := []
+		var cut := []
+		for action: String in Controls.ACTIONS:
+			for line: Control in lines(action):
+				var image: ControlImage = line.get_child(0)
+				var label: RichTextLabel = line.get_child(1)
+				starts[snappedf(label.global_position.x, 0.5)] = true
+				if image.size.x > line.size.y + 0.5 or image.global_position.x < app.control_group_labels.Mouvements.global_position.x - 0.5:
+					outside.append(action)
+				var room := 0.0
+				for index in range(2, line.get_child_count()):
+					room = maxf(room, line.get_child(index).get_combined_minimum_size().y)
+				if line.size.y > room + 0.5:
+					taller.append(action)
+				var font := label.get_theme_font("normal_font")
+				for word in label.text.split(" "):
+					if font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, label.get_theme_font_size("normal_font_size")).x > label.size.x:
+						cut.append(word)
+				if label.get_line_count() > app.NAME_LINES:
+					cut.append(label.text)
+		starts[snappedf(pause.get_child(1).global_position.x, 0.5)] = true
+		var tag := "text %d, zones %d %%" % look
+		check(starts.size() == 1, "%s: names aligned %s" % [tag, starts.keys()])
+		check(outside.is_empty(), "%s: pictures no taller than their row %s" % [tag, outside])
+		check(cut.is_empty(), "%s: no word cut, %d lines at most %s" % [tag, app.NAME_LINES, cut])
+		if look == [13.0, 100.0]:
+			check(lines("jump")[0].get_child(0).size.x == 30.0, "normal text: 30 px")
+			check(taller.is_empty(), "normal text: rows as high as their buttons, like before %s" % str(taller))
+		var widths := {}
+		for page_name: String in app.CONTROLS_PAGES:
+			app.show_settings_page(page_name)
+			await settle()
+			widths[snappedf(app.menu_panel.size.x, 0.5)] = true
+		check(widths.size() == 1, "%s: the panel keeps its width from one part to another %s" % [tag, widths.keys()])
+	settings.values.text_px = 13.0
+	settings.values.element_scale = 100.0
+	app.apply_layout()
+	app.show_page("settings")
+	app.show_settings_section("controls")
+	app.show_settings_page("Toutes les touches")
 	await settle()
-	app.control_sheet_back.pressed.emit()
-	await settle()
-	check(app.settings_scroll.scroll_vertical == 300, "back to the cards, at the same place (%d)" % app.settings_scroll.scroll_vertical)
+	# La recherche et « + », comme avant.
+	app.controls_search.text = "avancer"
+	app.controls_search.text_changed.emit("avancer")
+	check(shown() == ["move_forward"], "search by name")
+	app.controls_search.text = ""
+	app.controls_search_keys.text = "Espace"
+	app.controls_search_keys.text_changed.emit("Espace")
+	check(shown() == ["jump", "fly"], "search by key %s" % str(shown()))
+	app.controls_search_keys.text = ""
+	app.controls_search_keys.text_changed.emit("")
+	app.control_more("jump", 0, 0)
+	await press(KEY_F9)
+	check(settings.controls.jump.options.size() == 2 and lines("jump").size() == 2 and lines("jump")[1].get_child(0).image.is_empty() and lines("jump")[1].get_child(0).size.x == 30.0, "+ → Nouvelle option: a second row, its place empty")
+	app.control_more("jump", 0, 1)
+	await press(KEY_F10)
+	check(settings.controls.jump.options[0].steps == [[{"key": KEY_SPACE}, {"key": KEY_F10}]] and lines("jump")[0].get_child(0).image == "reglage_saut", "+ → Simultanément: the picture stays")
+	# Au clavier : la place est gardée après un changement.
+	app.control_resets.jump.grab_focus()
+	app.control_resets.jump.pressed.emit()
+	check(Controls.same(settings.controls.jump, Controls.default_for("jump")) and app.control_resets.jump.has_focus(), "keyboard: stays on ↻")
+	app.control_buttons.jump.grab_focus()
+	await press(KEY_ENTER)
+	check(app.capturing_action == "jump", "Enter waits for the new key")
+	await press(KEY_K)
+	app.confirm_control_steal()
+	check(settings.controls.jump == Controls.normalize({"key": KEY_K}) and app.control_buttons.jump.has_focus(), "new key taken, the keyboard stays on it")
+	await press(KEY_ENTER)
+	await press(KEY_ESCAPE)
+	check(app.capturing_action.is_empty() and app.page == "settings" and app.control_buttons.jump.has_focus(), "Escape cancels the choice, same place")
 	root.remove_child(app)
 	app.queue_free()
 	await process_frame
 	Essais.effacer("touches-images")
-	print("RESULT: %d image keys checks, %d failures" % [checks, failures])
+	print("RESULT: %d control pictures checks, %d failures" % [checks, failures])
 	quit(0 if failures == 0 else 1)

@@ -2,10 +2,9 @@ extends "res://scripts/menus/settings/settings_column.gd"
 # Paramètres → Contrôles (touches, options, en même temps, après, recherche, Conflits) et touches à combinaisons envoyées au jeu.
 # Sous-menus (0.1.2.1, #424) : Souris, Toutes les touches (avec la recherche), un par partie, puis Modes. Une seule liste de
 # touches, partagée : chaque sous-menu n'en montre que ses parties (_show_control_groups).
-# Deux vues (0.1.2.6, #275) : « Texte », cette liste ; « Images », des cases (settings/control_cards.gd). La fiche d'une case est
-# la ligne de l'action dans la liste, seule : les touches ne se changent qu'à un endroit.
+# 0.1.2.6 (#275) : une petite image à gauche de chaque action (settings/control_images.gd).
 
-const ControlCards = preload("res://scripts/menus/settings/control_cards.gd")
+const ControlImage = preload("res://scripts/menus/settings/control_images.gd")
 
 const MOUSE_CATEGORY := {"keys": ["mouse_sensitivity", "scroll_speed"], "help": ["", "Rotation de la vue et molette.", "Sensibilité : vitesse de rotation de la vue en jeu. Vitesse de défilement : distance parcourue à chaque cran de la molette dans les menus, les listes et l'inventaire (100 % : vitesse d'origine)."]}
 # Nom → [image, parties de Controls.GROUPS montrées]. Aucune partie : toutes, avec la recherche.
@@ -19,26 +18,17 @@ const CONTROLS_PAGES := {
 }
 var control_groups_shown: Array = []
 var controls_bars: VBoxContainer
-const CONTROL_VIEWS := {"images": ["Images", "reglage_touches"], "text": ["Texte", "reglage_textes"]}
-var control_view_buttons: Dictionary = {}
-var control_cards: ControlCards
-var control_cards_box: MarginContainer
-var control_list_box: PanelContainer
-var control_list_help: RichTextLabel
-# La fiche ouverte (vue Images) : son action (« » : les cases), son en-tête, et où en était le défilement des cases.
-var control_sheet := ""
-var control_sheet_head: HBoxContainer
-var control_sheet_back: Button
-var control_sheet_card: ControlCards.Card
-var _cards_scroll := 0
+# Petites images : à 18 px de texte (30 px pour le texte normal, 13 px). Action → une par ligne (vide pour les options suivantes).
+const CONTROL_IMAGE := 42.0
+const NAME_LINES := 3
+var control_images: Dictionary = {}
 
 # Onglet Contrôles (0.0.3.12), entre Vidéo et Attributs : une touche par action,
 # Échap pendant le choix = aucune touche, ↻ par action et pour tout.
 func _build_controls_section(parent: Node) -> void:
-	# Passe à la ligne si le texte est très grand.
-	var top := HFlowContainer.new()
+	var top := HBoxContainer.new()
+	top.alignment = BoxContainer.ALIGNMENT_END
 	parent.add_child(top)
-	var views := _build_control_views(top)
 	_add_adapt_button(top)
 	controls_reset_all_button = _button("↻ Tout réinitialiser", top, reset_all_controls)
 	controls_reset_all_button.tooltip_text = "Rétablir toutes les touches par défaut"
@@ -47,19 +37,14 @@ func _build_controls_section(parent: Node) -> void:
 	var box: VBoxContainer = null
 	for page_name in CONTROLS_PAGES:
 		box = _settings_page("controls", page_name, CONTROLS_PAGES[page_name][0], box, _show_control_groups.bind(CONTROLS_PAGES[page_name][1]))
-	views.visible = false
-	box.visibility_changed.connect(func() -> void: views.visible = box.visible)
 	_build_controls_search(box)
-	_build_control_cards(box)
 	var inset := PanelContainer.new()
-	control_list_box = inset
 	inset.theme_type_variation = "OrbInsetDeep"
 	box.add_child(inset)
 	var list := VBoxContainer.new()
 	_sep(list, 10)
 	inset.add_child(list)
 	_explanation(list, ["", "Cliquez une touche puis appuyez sur la nouvelle. Échap : annuler. ✕ : aucune. + : options et combinaisons.", "Cliquez une touche, puis appuyez sur la touche voulue, ou cliquez sur la case avec le bouton de souris voulu (molette comprise). Échap ou un clic ailleurs : annuler, la touche reste. + : Nouvelle option (une autre façon de faire l'action), Simultanément (accolade sous les touches), Appuyer après (→ ; 0,5 s au plus entre deux, la même touche deux fois = double appui) ; 4 touches et 3 options au plus. ✕ retire une touche ou une option ; sur une touche seule, la désactive (Aucune). Les flèches ← → restent toujours actives pour aller de côté. Seule Échap (Menus) est réservée ; F1 à F2 se changent dans Raccourcis."])
-	control_list_help = list.get_child(-1)
 	# Parties (0.0.4.8) : Mouvements, Blocs, Vitesses, puis Menus (touches réservées).
 	for group in Controls.GROUPS:
 		_explanation(list, group)
@@ -78,121 +63,34 @@ func _build_controls_section(parent: Node) -> void:
 	for entry in Controls.MENU_KEYS:
 		_row_line(menus_body)
 		var menu_row := HBoxContainer.new()
-		_sep(menu_row, 10)
+		_sep(menu_row, 6)
 		menus_body.add_child(menu_row)
 		var menu_label := _text_label()
 		menu_label.text = entry[0]
 		menu_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var menu_image := ControlImage.new(entry[0])
+		menu_row.add_child(menu_image)
 		menu_row.add_child(menu_label)
 		var fixed := _button(entry[1], menu_row, func(): pass)
 		_min_size(fixed, Vector2(170, 0))
 		fixed.disabled = true
 		fixed.tooltip_text = "Touche réservée, non modifiable"
 		control_menu_buttons[entry[0]] = fixed
+		control_images[entry[0]] = [menu_image]
 	_build_control_options(_settings_page("controls", "Modes", "reglage_modes"))
 
 # Montre seulement ces parties de la liste des touches (aucune : toutes, avec la recherche).
 func _show_control_groups(groups: Array) -> void:
 	control_groups_shown = groups
-	control_sheet = ""
+	controls_bars.visible = groups.is_empty()
 	_filter_controls()
-
-# --- Vue Images (0.1.2.6, #275) ---
-
-# Images / Texte : la vue choisie est en couleur, et gardée (menus.json).
-func _build_control_views(parent: Node) -> HBoxContainer:
-	var row := HBoxContainer.new()
-	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_sep(row, 4)
-	parent.add_child(row)
-	var group := ButtonGroup.new()
-	for view: String in CONTROL_VIEWS:
-		var button := _button(CONTROL_VIEWS[view][0], row, set_control_view.bind(view))
-		button.theme_type_variation = "OrbTab"
-		button.toggle_mode = true
-		button.button_group = group
-		button.icon = MenuImages.texture(CONTROL_VIEWS[view][1])
-		button.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-		button.set_pressed_no_signal(settings.controls_view == view)
-		_min_size(button, Vector2(110, 0))
-		control_view_buttons[view] = button
-	return row
-
-# Leurs images, à la taille de celles de la colonne.
-func _fit_nav_buttons() -> void:
-	super()
-	for button: Button in control_view_buttons.values():
-		button.add_theme_constant_override("icon_max_width", roundi(NAV_IMAGE * _element_scale()))
-
-func _build_control_cards(box: Node) -> void:
-	control_sheet_head = HBoxContainer.new()
-	_sep(control_sheet_head, 14)
-	box.add_child(control_sheet_head)
-	control_sheet_back = _button("", control_sheet_head, close_control_sheet)
-	control_sheet_back.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	control_sheet_card = ControlCards.Card.new()
-	control_sheet_card.app = self
-	control_sheet_card.focus_mode = Control.FOCUS_NONE
-	control_sheet_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	control_sheet_head.add_child(control_sheet_card)
-	# Une petite marge : le contour du clavier n'est pas coupé au bord.
-	control_cards_box = MarginContainer.new()
-	for side in ["left", "right", "top", "bottom"]:
-		control_cards_box.add_theme_constant_override("margin_" + side, 4)
-	box.add_child(control_cards_box)
-	control_cards = ControlCards.new()
-	control_cards_box.add_child(control_cards)
-	control_cards.setup(self)
-
-func set_control_view(view: String) -> void:
-	control_sheet = ""
-	settings.set_controls_view(view)
-	if not settings.last_error.is_empty():
-		settings_message.text = settings.last_error
-	for key: String in control_view_buttons:
-		control_view_buttons[key].set_pressed_no_signal(key == view)
-	_filter_controls()
-	_scroll_settings_top()
-
-# Un clic sur une case : la fiche de l'action, prête à changer sa touche.
-func open_control_sheet(action: String) -> void:
-	_cards_scroll = settings_scroll.scroll_vertical
-	control_sheet = action
-	control_sheet_back.text = "← " + settings_page
-	control_sheet_card.action = action
-	control_sheet_card.update()
-	_filter_controls()
-	_scroll_settings_top()
-	control_buttons[action].grab_focus()
-
-# Retour aux cases, là où on les avait laissées.
-func close_control_sheet() -> void:
-	var card: Button = control_cards.cards.get(control_sheet)
-	control_sheet = ""
-	_filter_controls()
-	if is_instance_valid(card) and card.is_visible_in_tree():
-		card.grab_focus()
-	_queue_fit()
-	# Deux images : les cases ont repris leur hauteur.
-	for frame in range(2):
-		await get_tree().process_frame
-	if control_sheet.is_empty():
-		settings_scroll.scroll_vertical = _cards_scroll
-
-# Échap : la fiche ouverte se ferme d'abord.
-func leave_settings() -> void:
-	if not settings_entered.is_empty() and control_sheet_head.is_visible_in_tree():
-		close_control_sheet()
-	else:
-		super()
 
 # Une action de Contrôles (0.0.4.20) : un bloc, refait à chaque changement, avec une ligne par option
 # (Avancer, Avancer (2)…). Sur chaque ligne : les touches (accolade sous celles simultanées, → entre deux
 # étapes, ✕ sur chaque touche ajoutée), ↻ (première ligne), puis + : Nouvelle option, Simultanément,
 # Appuyer après. Un clic sur le nom replie ou déplie les options suivantes.
 # 0.0.4.22 : ↻ à droite du titre d'une partie (le titre passe dans une ligne avec le bouton).
-# kept = false : le même bouton, dans la vue Images.
-func _add_group_reset(title: Control, group: String, kept := true) -> void:
+func _add_group_reset(title: Control, group: String) -> void:
 	var list := title.get_parent()
 	var line := HBoxContainer.new()
 	list.add_child(line)
@@ -203,8 +101,7 @@ func _add_group_reset(title: Control, group: String, kept := true) -> void:
 	var reset := _button("↻", line, func(): reset_control_group(group))
 	_min_size(reset, Vector2(42, 0))
 	reset.tooltip_text = "Rétablir les touches de « %s » par défaut" % group
-	if kept:
-		control_group_resets[group] = reset
+	control_group_resets[group] = reset
 
 func _add_control_row(list: Node, action: String) -> void:
 	_row_line(list)
@@ -232,12 +129,16 @@ func _build_control_action(action: String, filter: bool = true) -> void:
 	var all: Array = binding.options
 	var action_name: String = Controls.ACTIONS[action].label
 	control_slot_buttons[action] = []
+	control_images[action] = []
 	for index in range(maxi(1, all.size())):
 		var combo: Dictionary = all[index] if index < all.size() else {"steps": [[{}]]}
 		var row := HBoxContainer.new()
 		_sep(row, 6)
 		row.visible = index == 0 or control_expanded.get(action, true)
 		block.add_child(row)
+		var image := ControlImage.new(action if index == 0 else "")
+		row.add_child(image)
+		control_images[action].append(image)
 		var label := _text_label()
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -328,14 +229,42 @@ func _build_control_action(action: String, filter: bool = true) -> void:
 		popup.id_pressed.connect(func(id: int): control_more(action, index, id))
 		if index == 0:
 			control_more_buttons[action] = more
+	_fit_control_rows([action])
 	if not focused.is_null():
 		focused.call()
-	if control_cards != null:
-		control_cards.refresh(action)
-		if control_sheet == action:
-			control_sheet_card.update()
 	if filter:
 		_filter_controls()
+
+func apply_appearance() -> void:
+	super()
+	_fit_control_rows(control_images.keys())
+	_fit_control_list()
+
+# La liste garde la largeur de sa ligne la plus large, cachée ou non : le panneau ne bouge pas d'une partie à l'autre.
+func _fit_control_list() -> void:
+	if control_group_labels.has("Menus"):
+		control_group_labels.Menus.get_parent().custom_minimum_size.x = control_action_boxes.values().map(func(box: Control) -> float: return box.get_combined_minimum_size().x).max()
+
+# 0.1.2.6 (#275) : les images suivent la taille du texte, jamais plus hautes que les boutons de la ligne. Les noms ont un peu
+# moins de place : lignes plus serrées, aucun mot coupé, NAME_LINES lignes au plus (le panneau s'élargit s'il le faut).
+func _fit_control_rows(actions: Array) -> void:
+	if controls_reset_all_button == null:
+		return
+	var side := roundf(minf(CONTROL_IMAGE * _text_scale(), controls_reset_all_button.get_combined_minimum_size().y))
+	for action: String in actions:
+		for image: ControlImage in control_images[action]:
+			image.custom_minimum_size.x = side
+			var label: RichTextLabel = image.get_parent().get_child(1)
+			var font := label.get_theme_font("normal_font")
+			var font_size := label.get_theme_font_size("normal_font_size")
+			var line := font.get_height(font_size)
+			var width := 0.0
+			for word in label.text.split(" "):
+				width = maxf(width, font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x)
+			while font.get_multiline_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, width, font_size).y > line * (NAME_LINES + 0.5):
+				width += font_size
+			label.custom_minimum_size.x = ceilf(width) + 1.0
+			label.add_theme_constant_override("line_separation", -roundi(font_size * 0.22))
 
 # 0.1.2.6 (#275) : au clavier, refaire la ligne perdait la place : la remettre sur le même bouton (✕, ↻, +), sinon sur la touche.
 func _control_focus(action: String, block: Control) -> Callable:
@@ -475,10 +404,7 @@ func _filter_controls() -> void:
 	if controls_search == null or control_action_boxes.size() < Controls.ACTIONS.size() or not control_group_bodies.has("Menus"):
 		return
 	# La recherche et les conflits ne servent que dans « Toutes les touches ».
-	var sheet := not control_sheet.is_empty()
-	var images: bool = settings.controls_view == "images" and not sheet
-	var whole: bool = control_groups_shown.is_empty() and not sheet
-	var shown_actions := {}
+	var whole := control_groups_shown.is_empty()
 	var text := controls_search.text.strip_edges() if whole else ""
 	var group_text := controls_search_group.text.strip_edges() if whole else ""
 	var key_text := controls_search_keys.text.strip_edges() if whole else ""
@@ -494,37 +420,28 @@ func _filter_controls() -> void:
 	var query := Controls.parse_key_query(key_text)
 	for group in Controls.GROUPS:
 		var shown := 0
-		var group_ok: bool = sheet or (whole or group in control_groups_shown) and Controls.text_matches(group, group_text)
+		var group_ok: bool = (whole or group in control_groups_shown) and Controls.text_matches(group, group_text)
 		for action in Controls.GROUPS[group]:
 			var match_text := group_ok and Controls.text_matches(Controls.ACTIONS[action].label, text)
 			if match_text and not query.is_empty():
 				match_text = Controls.options(settings.controls[action]).any(func(combo): return Controls.combo_matches_keys(combo, query))
-			var visible: bool = match_text and (not only_conflicts or conflict_actions.has(action)) and (not sheet or action == control_sheet)
+			var visible := match_text and (not only_conflicts or conflict_actions.has(action))
 			control_action_boxes[action].visible = visible
 			var line_index: int = control_action_boxes[action].get_index() - 1
 			var parent: Node = control_action_boxes[action].get_parent()
 			if line_index >= 0 and parent.get_child(line_index) is HSeparator:
-				parent.get_child(line_index).visible = visible and not sheet
+				parent.get_child(line_index).visible = visible
 			if visible:
 				shown += 1
-				shown_actions[action] = true
 		control_group_labels[group].visible = shown > 0
 		# Sa ligne aussi : sinon le ↻ de la partie restait seul.
-		control_group_labels[group].get_parent().visible = shown > 0 and not sheet
+		control_group_labels[group].get_parent().visible = shown > 0
 		control_group_bodies[group].visible = shown > 0
 	var searching := not text.is_empty() or not group_text.is_empty() or not key_text.is_empty() or only_conflicts
-	var menus_shown := not searching if whole else "Menus" in control_groups_shown and not sheet
+	var menus_shown := not searching if whole else "Menus" in control_groups_shown
 	control_group_labels.Menus.visible = menus_shown
 	control_group_bodies.Menus.visible = menus_shown
-	# La vue choisie : la liste (toute, ou la seule ligne de la fiche), ou les cases.
-	controls_bars.visible = whole
-	control_sheet_head.visible = sheet
-	control_list_box.visible = not images
-	# Dans la fiche, seulement les boutons : ce qu'ils font est au survol.
-	control_list_help.visible = not sheet and not control_list_help.text.is_empty()
-	control_cards_box.visible = images
-	if images:
-		control_cards.show_actions(shown_actions, menus_shown)
+	_fit_control_list()
 
 # Choix des Contrôles : le sous-menu Modes.
 func _build_control_options(box: Node) -> void:

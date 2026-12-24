@@ -1074,65 +1074,40 @@ func break_target(hit: Dictionary) -> bool:
 	# devant le sol visé : on casse (step_chop), on ne creuse jamais.
 	if _ground_wood(hit) >= 0 or not aimed_wood(hit).is_empty():
 		return false
-	# 0.0.7.17 : « Récupérer des matériaux » ne casse rien (step_gather). 0.0.9.47 : « Frapper » non plus.
-	if player.left_mode in [2, player.STRIKE_MODE]:
+	# 0.0.7.17 : prendre une poignée : step_gather. 0.0.9.47 : « Frapper » ne casse rien non plus.
+	if player.left_mode in [Brush.MATTER, Brush.STRIKE]:
 		return false
-	# 0.0.5.19 : un rocher se mine à la pioche (sinon un message).
-	# 0.0.6.3 : un caillou se casse à la pioche, en 1 à 3 coups selon sa taille.
-	if not hit.is_empty() and is_instance_valid(hit.get("collider")) and hit.collider.is_in_group("pebbles"):
-		if not _valid_hit(hit, player.break_reach):
+	# 0.0.7.27 (#217) : en Créatif, les mains cassent tout, comme la pioche.
+	var pickaxe: bool = player.selected_type == PICKAXE or not survival()
+	var body: Node = hit.collider if not hit.is_empty() and is_instance_valid(hit.get("collider")) else null
+	# 0.0.5.19 : un rocher se mine. 0.0.6.3 : un caillou se casse en 1 à 3 coups selon sa taille.
+	# 0.0.7.28 : en Survie, en maintenant le clic (step_dig), à la main ou avec la pioche en pierre.
+	if body != null and (body.is_in_group("pebbles") or body.is_in_group("rocks")):
+		if not pickaxe or not _valid_hit(hit, player.break_reach):
 			return false
-		# 0.0.7.27 (#217) : en Créatif, à mains nues aussi.
-		# 0.0.7.28 : en Survie à mains nues, en maintenant le clic (step_dig, sans rien récupérer).
-		if player.selected_type != PICKAXE and game_mode != Inventory.CREATIVE:
-			_wrong_mode_stone()
-			return false
-		return strike_pebble(hit.collider)
-	if not hit.is_empty() and is_instance_valid(hit.get("collider")) and hit.collider.is_in_group("rocks"):
-		if not _valid_hit(hit, player.break_reach):
-			return false
-		if player.selected_type != PICKAXE and game_mode != Inventory.CREATIVE:
-			_wrong_mode_stone()
-			return false
-		return mine_rock(hit.collider, hit)
+		var pieces: bool = player.gesture.get("matiere", true)
+		return strike_pebble(body, false, pieces) if body.is_in_group("pebbles") else mine_rock(body, hit, pieces)
 	# 0.0.8.107 : un objet au sol (pas du bois) ne se casse pas : il se ramasse.
-	if not hit.is_empty() and is_instance_valid(hit.get("collider")) and hit.collider.is_in_group("ground_items"):
-		if player.left_mode == 1:
-			if _click_held_long():
-				_notify("Un objet se ramasse d'un clic court (ou R).")
-		else:
-			_notify("Un objet se ramasse avec R, ou d'un clic court en « %s » (Alt + B)." % ActionMenu.ROWS[0][1])
+	if body != null and body.is_in_group("ground_items"):
+		if player.left_mode != Brush.TAKE:
+			_notify("Un objet se ramasse avec R, ou d'un clic court.")
 		return false
-	# 0.0.7.17 : « Casser / Récupérer des objets » ne creuse jamais le terrain.
-	if player.left_mode == 1:
-		# 0.0.8.107 : clic maintenu sur le sol : on dit quel mode choisir (le clic court ramasse : pas de message).
-		if _click_held_long() and not hit.is_empty() and is_instance_valid(hit.get("collider")) and hit.collider.is_in_group("ground"):
-			_notify(ground_mode_hint())
+	# 0.0.7.17 : ramasser, arracher : le terrain ne se creuse pas.
+	if player.left_mode == Brush.TAKE or (player.left_mode == Brush.PULL and survival()):
 		return false
-	# 0.0.8.107 : « Casser / Arracher » (Survie) ne creuse pas non plus.
-	if player.left_mode == 3 and game_mode == Inventory.SURVIVAL:
-		if _valid_hit(hit, player.break_reach) and hit.collider.is_in_group("ground"):
-			_notify(ground_mode_hint())
+	# 0.0.7.27 (#217) : en Survie, le sol se creuse en maintenant le clic (step_dig, durée selon la matière) ; le clic seul dit
+	# seulement pourquoi rien ne se passe.
+	if not pickaxe:
+		if _aimed_ground(hit, player.break_reach):
+			var taken := gesture_taken(hit)
+			if taken.now.is_empty():
+				_notify(taken.why if not taken.why.is_empty() else "Rien à creuser ici.")
 		return false
-	# 0.0.7.27 (#217) : en Survie à mains nues, le sol se creuse en maintenant le clic (step_dig, durée selon la matière) ;
-	# le clic seul dit seulement pourquoi rien ne se passe.
-	if game_mode == Inventory.SURVIVAL and player.selected_type != PICKAXE:
-		if not _aimed_ground(hit, player.break_reach):
-			return false
-		var plan := dig_plan(hit)
-		if plan.is_empty():
-			var aimed := dig_center(hit)
-			_notify("Roche-mère : incassable." if aimed.y <= terrain.mother_rock_top else "Rien à creuser ici.")
-		return false
-	# 0.0.7.27 (#217) : en Créatif, les mains cassent la pierre comme la pioche.
-	var pickaxe: bool = player.selected_type == PICKAXE or game_mode == Inventory.CREATIVE
-	# 0.0.6 : pierre à la pioche : une sous-cellule de 50 cm par coup, là où l'on vise ; pierre sombre : 2 coups.
-	if pickaxe and _aimed_ground(hit, player.break_reach):
-		var aimed := dig_center(hit)
-		if terrain.is_stone(aimed) and _in_terrain_limits(aimed):
-			return _strike_stone(aimed, hit.position, hit.normal)
+	# 0.0.6 : pierre visée : pierre sombre et silex, 2 coups. 0.1.2.6 (#370) : trop grand, ou rien à prendre : on dit pourquoi (sculpt).
 	var stone := not hit.is_empty() and terrain.is_stone(dig_center(hit))
-	var done := sculpt(hit, false, -1, SIZE_CELLS[player.brush_size], pickaxe)
+	if stone and _aimed_ground(hit, player.break_reach) and not gesture_taken(hit).now.is_empty():
+		return _strike_stone(dig_center(hit), hit.position, hit.normal)
+	var done := sculpt(hit, false)
 	if done:
 		_debris(hit.position, Color("#6f6b66") if stone else Color("#6b4a2e"))
 	return done
@@ -1194,7 +1169,7 @@ func place_target(hit: Dictionary, kind: int) -> bool:
 			_notify("Rien à poser en main.")
 			return false
 	# 0.0.7.32 : les joints sous la terre posée sur un rocher comptent aussi (une poignée chacun).
-	var done := sculpt(hit, true, kind, cells, false, limit)
+	var done := sculpt(hit, true, kind, cells, limit)
 	if done and game_mode == Inventory.SURVIVAL:
 		inventory.use_held(last_gesture_points)
 	return done
@@ -1221,13 +1196,13 @@ func _edit_place_target(hit: Dictionary, kind: int) -> bool:
 # --- 0.0.8.100 (#311, demande de l'utilisateur) : contour de visée ---
 # Ce que le geste va toucher (creuser, récupérer, poser), à la taille du geste (B + molette) : un trait blanc fin et un fond
 # translucide teinté selon le geste (orange : creuser ou casser, vert : récupérer, bleu : poser). Version légère : un seul
-# contour réutilisé (un cube de 1 m mis à l'échelle, deux matériaux), refait seulement quand la visée, la taille ou le geste
-# changent (aim_key) ; vu à travers le sol (ce qu'on creuse est dessous).
-# 0.0.8.101 (l'utilisateur : « trop visible ») : fond à 10 %, trait à moitié transparent.
+# contour réutilisé, refait seulement quand la visée, la taille ou le geste changent (aim_key).
 # 0.0.8.103 : part de la teinte sur la surface visée (l'utilisateur : « plus transparent »).
-const AIM_COLORS := {"creuser": Color(1.0, 0.55, 0.2, 0.16), "recuperer": Color(0.35, 0.9, 0.4, 0.16), "poser": Color(0.35, 0.65, 1.0, 0.16)}
+# 0.1.2.6 (#370) : rouge : trop grand pour ce qu'on tient (gesture_too_big), le clic ne fera rien.
+const AIM_COLORS := {"creuser": Color(1.0, 0.55, 0.2, 0.16), "recuperer": Color(0.35, 0.9, 0.4, 0.16), "poser": Color(0.35, 0.65, 1.0, 0.16),
+	"trop_grand": Color(1.0, 0.12, 0.08, 0.4)}
 var aim_key := ""
-# Dernier contour montré (pour les tests) : {"gesture", "aabb"} ou {}.
+# Dernier contour montré (pour les tests) : {"gesture", "aabb", "cells"} ou {}.
 var aim_shown: Dictionary = {}
 
 func _create_selection() -> void:
@@ -1280,38 +1255,43 @@ func _update_aim_box(hit: Dictionary, captured: bool) -> void:
 	selection.global_position = box.get_center()
 	selection.scale = box.size + Vector3.ONE * 0.02
 
-# Axe le plus proche d'une normale, avec son sens (comme gesture_points et _free_beyond).
-static func _axis_of(normal: Vector3) -> Vector3:
-	var axis := Vector3.ZERO
-	var index := normal.abs().max_axis_index()
-	axis[index] = 1.0 if normal[index] >= 0.0 else -1.0
-	return axis
-
-# Contour du sol : jusqu'à 4 sous-cellules (centre en mètres). La sous-cellule creusée est celle 30 cm sous la surface
-# visée (arrondie) : la surface est 5 à 55 cm au-dessus de son point. La zone va donc de -26 cm à +65 cm sur l'axe visé,
-# vers l'extérieur (« out » : la normale pour creuser, vers le sol pour poser) ; sur cet axe, pas de trait (aim_half.w).
-const AIM_CELL_NAMES := ["aim_cell_a", "aim_cell_b", "aim_cell_c", "aim_cell_d"]
-const AIM_SIDE := 0.26
-const AIM_REACH := 0.65
-
+# Contour du sol : les sous-cellules du geste, dans une petite image lue par les shaders (aim_contour.gdshaderinc) : un point
+# par colonne (x, z), un bit par hauteur. 0.1.2.6 (#370) : 32 × 32 × 32 (avant : 4 sous-cellules, une variable chacune) ; 4 Ko
+# envoyés à la carte graphique seulement quand le contour change.
+const AIM_SIDE := 32
+static var _aim_image: Image
+static var _aim_texture: ImageTexture
 var aim_surface: Dictionary = {}
 
 func _set_aim_surface(shown: Dictionary) -> void:
 	aim_surface = shown
 	var cells: Array = shown.get("cells", [])
-	var out: Vector3 = shown.get("out", Vector3.UP)
-	var shift := out * ((AIM_REACH - AIM_SIDE) * 0.5)
-	for index in AIM_CELL_NAMES.size():
-		var value := Vector4.ZERO
-		if index < cells.size():
-			var center := Vector3(cells[index]) * SmoothTerrain.STEP + shift
-			value = Vector4(center.x, center.y, center.z, 1.0)
-		RenderingServer.global_shader_parameter_set(AIM_CELL_NAMES[index], value)
-	var half := Vector3.ONE * AIM_SIDE + out.abs() * ((AIM_REACH + AIM_SIDE) * 0.5 - AIM_SIDE)
-	# w : 0 aucun contour, sinon 1 + l'axe visé (1 x, 2 y, 3 z).
-	var axis := float(out.abs().max_axis_index() + 1)
-	RenderingServer.global_shader_parameter_set("aim_half", Vector4(half.x, half.y, half.z, axis if not cells.is_empty() else 0.0))
-	var tint: Color = AIM_COLORS.get(shown.get("gesture", "creuser"), AIM_COLORS.creuser)
+	if cells.is_empty():
+		RenderingServer.global_shader_parameter_set("aim_low", Vector4.ZERO)
+		return
+	var low: Vector3i = cells[0]
+	var high := low
+	for cell: Vector3i in cells:
+		low = low.min(cell)
+		high = high.max(cell)
+	high = high.min(low + Vector3i.ONE * (AIM_SIDE - 1))
+	var columns := PackedInt32Array()
+	columns.resize(AIM_SIDE * AIM_SIDE)
+	for cell: Vector3i in cells:
+		if cell == cell.min(high):
+			var at := cell - low
+			columns[at.z * AIM_SIDE + at.x] |= 1 << at.y
+	var bytes := columns.to_byte_array()
+	if _aim_texture == null:
+		_aim_image = Image.create_from_data(AIM_SIDE, AIM_SIDE, false, Image.FORMAT_RGBA8, bytes)
+		_aim_texture = ImageTexture.create_from_image(_aim_image)
+	else:
+		_aim_image.set_data(AIM_SIDE, AIM_SIDE, false, Image.FORMAT_RGBA8, bytes)
+		_aim_texture.update(_aim_image)
+	var tint: Color = AIM_COLORS[shown.gesture]
+	RenderingServer.global_shader_parameter_set("aim_map", _aim_texture.get_rid())
+	RenderingServer.global_shader_parameter_set("aim_low", Vector4(low.x, low.y, low.z, -1.0 if shown.gesture == "poser" else 1.0))
+	RenderingServer.global_shader_parameter_set("aim_high", Vector4(high.x, high.y, high.z, 0.0))
 	RenderingServer.global_shader_parameter_set("aim_tint", Vector4(tint.r, tint.g, tint.b, tint.a))
 
 # Clic droit « Poser » avec une matière en main : le contour montre la pose ; sinon, le geste du clic gauche.
@@ -1319,9 +1299,15 @@ func _aim_places() -> bool:
 	return player.brush == 0 and player.selected_type in PLACEABLE
 
 # Ce qui décide du contour, sans rien calculer de lourd : vide si rien à montrer.
+# 0.1.2.6 (#370) : derrière le panneau du pinceau (souris libre), il reste et suit les réglages.
 func _aim_key(hit: Dictionary, captured: bool) -> String:
-	if not captured or inventory_open or crafting_open or notebook_open or death_open:
+	if not (captured or brush_open) or inventory_open or crafting_open or notebook_open or death_open:
 		return ""
+	# Zone choisie à la souris (player.corner_cells) : ses deux coins et son nombre de sous-cellules suffisent.
+	var zone: Array = player.corner_cells()
+	var zone_key := [] if zone.is_empty() else [zone[0], zone[-1], zone.size()]
+	if player.picking:
+		return "" if zone.is_empty() else "z" + str([zone_key, gesture_limit()])
 	if hit.is_empty() or not is_instance_valid(hit.get("collider")):
 		return ""
 	var place := _aim_places()
@@ -1335,11 +1321,18 @@ func _aim_key(hit: Dictionary, captured: bool) -> String:
 		var normal: Vector3 = hit.normal
 		# 0.0.8.101 (signalé par l'utilisateur : jeu figé après avoir ramassé un caillou) : str() d'une liste, jamais « %d »
 		# (une valeur qui n'est pas un nombre faisait une erreur à chaque image).
-		return "t" + str([center, terrain_edits, normal.abs().max_axis_index(), player.left_mode, player.brush, player.brush_size, player.selected_type, held, game_mode])
+		var gestures: Brush = player.gestures
+		var feet := SmoothTerrain.point_of(player.global_position) if gesture_passage() else Vector3i.ZERO
+		return "t" + str([center, terrain_edits, normal.abs().max_axis_index(), player.left_mode, player.brush, player.brush_size, player.selected_type, held, game_mode,
+			gestures.shape(), gestures.size(), gestures.is_auto(), gestures.takes_all(survival()), gesture_limit(), Shapes.heading(_look()), feet,
+			gestures.offset(survival()), gestures.turns(), _look().abs().max_axis_index() if gestures.follows_look() else -1, signf(_look().y) if gestures.follows_look() else 0.0, zone_key])
 	return "o" + str([body.get_instance_id(), player.left_mode, player.selected_type, held])
 
-# Le contour du geste visé : {"gesture": creuser, recuperer ou poser, "aabb": la boîte} ; {} si rien à montrer.
+# Le contour du geste visé : {"gesture": creuser, recuperer, poser ou trop_grand, "aabb": la boîte, "cells": ses sous-cellules (le
+# sol)} ; {} si rien à montrer.
 func aim_box(hit: Dictionary) -> Dictionary:
+	if player.picking:
+		return _aim_cells("trop_grand" if gesture_too_big() else "creuser", player.corner_cells())
 	if hit.is_empty() or not is_instance_valid(hit.get("collider")):
 		return {}
 	var body: Object = hit.collider
@@ -1351,8 +1344,8 @@ func aim_box(hit: Dictionary) -> Dictionary:
 	if player.left_mode == player.STRIKE_MODE and not place:
 		return {}
 	if body.is_in_group("ground") or (place and (body.is_in_group("rocks") or body.is_in_group("pebbles") or body.is_in_group("blocks"))):
-		var cells: int = SIZE_CELLS[player.brush_size]
 		if place:
+			var cells: int = SIZE_CELLS[player.brush_size]
 			var spot := SmoothTerrain.point_of(hit.position + hit.normal * 0.15)
 			if terrain.density(spot) > 0.0:
 				spot = _free_beyond(spot, hit.normal)
@@ -1366,29 +1359,29 @@ func aim_box(hit: Dictionary) -> Dictionary:
 			var free := gesture_points(spot, hit.normal, cells).filter(func(point: Vector3i) -> bool: return _in_terrain_limits(point) and terrain.density(point) <= 0.0 and not _inside_player(point))
 			if limit >= 0:
 				free = free.slice(0, limit)
-			return {} if free.is_empty() else {"gesture": "poser", "aabb": points_box(free), "cells": free, "out": -_axis_of(hit.normal)}
+			return _aim_cells("poser", free)
 		var center := dig_center(hit)
 		if not _in_terrain_limits(center) or terrain.density(center) <= 0.0:
 			return {}
-		match player.left_mode:
-			0:
-				# 0.0.8.101 (l'utilisateur : « elle vise du vide parfois ») : seulement les sous-cellules pleines, celles qui se creusent.
-				# 0.0.8.103 (#317) : en Survie, seulement la matière visée.
-				var aimed := aimed_matter(hit)
-				var full := gesture_points(center, hit.normal, cells).filter(func(point: Vector3i) -> bool: return _in_terrain_limits(point) and terrain.density(point) > 0.0 and same_matter(point, aimed))
-				return {"gesture": "creuser", "aabb": points_box(full), "cells": full, "out": _axis_of(hit.normal)}
-			2:
-				# Récupérer des matériaux : une poignée, la sous-cellule visée (Survie).
-				# 0.0.8.107 : une pioche en main : la pierre que le geste cassera (comme Casser, seulement la matière visée).
-				if game_mode == Inventory.SURVIVAL and terrain.is_stone(center) and tool_speed("pierre") > 1.0:
-					var aimed_stone := aimed_matter(hit)
-					var stone := gesture_points(center, hit.normal, cells).filter(func(point: Vector3i) -> bool: return _in_terrain_limits(point) and terrain.density(point) > 0.0 and same_matter(point, aimed_stone))
-					return {"gesture": "recuperer", "aabb": points_box(stone), "cells": stone, "out": _axis_of(hit.normal)}
-				if game_mode == Inventory.SURVIVAL and not terrain.is_stone(center):
-					# 0.0.8.106 : toutes les sous-cellules que le geste prendra (une seule pour une motte de gazon).
-					var taken: Array = [center] if not aimed_grass(hit).is_empty() else gather_points(hit, center)
-					return {"gesture": "recuperer", "aabb": points_box(taken), "cells": taken, "out": _axis_of(hit.normal)}
-		return {}
+		# 0.0.8.101 (l'utilisateur : « elle vise du vide parfois ») : seulement les sous-cellules pleines, celles qui se creusent.
+		# 0.1.2.6 (#370) : tout le passage, même s'il se creuse en plusieurs gestes (gesture_taken).
+		var digs: bool = player.left_mode == Brush.DIG
+		if player.left_mode == Brush.MATTER and survival():
+			# 0.0.8.107 : prendre une poignée ; une pioche en main : la pierre que le geste cassera.
+			digs = terrain.is_stone(center)
+			if digs and tool_speed("pierre") <= 1.0:
+				return {}
+			# 0.0.8.106 : toutes les sous-cellules que le geste prendra (une seule pour une motte de gazon).
+			if not digs and not (gesture_too_big() and aimed_grass(hit).is_empty()):
+				return _aim_cells("recuperer", [center] if not aimed_grass(hit).is_empty() else gather_points(hit, center))
+			digs = true
+		if not digs:
+			return {}
+		if gesture_too_big():
+			# Toute la forme, sans regarder ce qui est plein (la surface seule se teinte) ; un cube : ses premiers 2 m de profondeur.
+			var size: Vector3i = player.gestures.size()
+			return _aim_cells("trop_grand", _shape_cells(center, hit.normal, size if gesture_passage() else size.min(Vector3i(size.x, size.y, 4))))
+		return _aim_cells("creuser" if player.left_mode == Brush.DIG else "recuperer", gesture_taken(hit).cells)
 	if body is Node and (body.is_in_group("pebbles") or body.is_in_group("rocks") or body.is_in_group("ground_items")):
 		# 0.0.8.107 : un objet ramassé dans cette image (corps pas encore effacé) : plus de contour.
 		if body.is_in_group("ground_items") and ground.index_of(body) < 0:
@@ -1397,12 +1390,15 @@ func aim_box(hit: Dictionary) -> Dictionary:
 		if box.size.length() < 0.01:
 			return {}
 		# 0.0.8.107 : « Récupérer des matériaux » : seulement un rocher ou un caillou, une pioche en main (Survie).
-		if player.left_mode == 2:
+		if player.left_mode == Brush.MATTER:
 			if game_mode != Inventory.SURVIVAL or body.is_in_group("ground_items") or tool_speed("pierre") <= 1.0:
 				return {}
 			return {"gesture": "recuperer", "aabb": box}
-		return {"gesture": "recuperer" if player.left_mode == 1 else "creuser", "aabb": box}
+		return {"gesture": "recuperer" if player.left_mode == Brush.TAKE else "creuser", "aabb": box}
 	return {}
+
+func _aim_cells(gesture: String, cells: Array) -> Dictionary:
+	return {} if cells.is_empty() else {"gesture": gesture, "aabb": points_box(cells), "cells": cells}
 
 # Boîte de sous-cellules de 50 cm (centre de chacune : son point × STEP).
 static func points_box(points: Array) -> AABB:
@@ -1443,29 +1439,74 @@ static func shape_box(body: Node) -> AABB:
 			absf(b.x.z) * half.x + absf(b.y.z) * half.y + absf(b.z.z) * half.z)
 		return AABB(form.origin - reach, reach * 2.0)
 	return AABB()
-# 0.0.8.9 (demande de l'utilisateur) : « casser / arracher » (3) : arrache les mauvaises herbes, qui restent au sol ;
-# « casser / récupérer des objets » (1) arrache aussi l'herbe, et la ramasse.
-const LEFT_MODES := ["creuser / casser", "casser / récupérer des objets", "récupérer des matériaux", "casser / arracher", "frapper"]
-var action_menu: Control
+# --- 0.1.2.6 (#370) : le panneau du pinceau (Alt + B, scripts/items/brush_menu.gd), à la place du menu des actions ---
+const BrushMenu = preload("res://scripts/items/brush_menu.gd")
 
-static func action_hint(left_mode: int, brush: int) -> String:
-	return "Clic gauche : %s · clic droit : %s · changer : Alt + B · taille : B + molette · inventaire : I" % [LEFT_MODES[clampi(left_mode, 0, LEFT_MODES.size() - 1)], BRUSH_NAMES[clampi(brush, 0, BRUSH_NAMES.size() - 1)].to_lower()]
+static func action_hint(title: String, brush: int) -> String:
+	return "Clic gauche : %s · clic droit : %s · pinceau : Alt + B · taille : B + molette · inventaire : I" % ["Auto (creuse, casse, ramasse)" if title == "Auto" else title, BRUSH_NAMES[clampi(brush, 0, BRUSH_NAMES.size() - 1)].to_lower()]
 
+# L'ouvre, ou le ferme. Le monde et le contour de visée restent visibles au-dessus ; la souris est libre, comme pour la fabrication.
 func open_action_menu() -> void:
+	if brush_open:
+		close_brush_menu()
+		return
+	if death_open or gift_open or not is_instance_valid(player):
+		return
+	if inventory_open:
+		close_inventory(false)
+	if crafting_open:
+		close_crafting(false)
+	if notebook_open:
+		close_notebook(false)
+	if map_open:
+		close_map(false)
+	if not is_instance_valid(brush_menu):
+		brush_menu = BrushMenu.new()
+		brush_menu.setup(self, player)
+		brush_menu.closed.connect(close_brush_menu)
+		add_child(brush_menu)
+	brush_open = true
 	notebook_mark("actions")
-	if is_instance_valid(action_menu) and is_instance_valid(player):
-		action_menu.open(player.left_mode, player.brush)
+	play_ui("inventaire_ouvrir")
+	player.release_controls()
+	_show_aim(false)
+	brush_menu.text_scale = text_scale
+	brush_menu.open()
 
-func _on_action_chosen(row: int, index: int) -> void:
-	if row == 0:
-		player.left_mode = index
-		show_choice("Clic gauche : " + ActionMenu.ROWS[0][index])
-	else:
-		player.brush = index
-		show_choice("Clic droit : " + ActionMenu.ROWS[1][index])
+# Le panneau couvre le bas de l'écran, et donc ce qu'on vise : tant qu'il est ouvert, l'image monte, la visée au milieu de ce qui
+# reste visible. Seule l'image glisse (comme l'objectif décentré d'un appareil photo) : ni la caméra ni la visée ne bougent.
+const VIEW_RISE_SPEED := 4.0
+var _view_rise := 0.0
+
+func _raise_view(delta: float) -> void:
+	var wanted := 0.0
+	if brush_open and is_instance_valid(brush_menu) and is_instance_valid(brush_menu.panel):
+		wanted = minf(brush_menu.panel.size.y / get_viewport().get_visible_rect().size.y, 0.8)
+	if _view_rise == 0.0 and wanted == 0.0:
+		return
+	_view_rise = move_toward(_view_rise, wanted, delta * VIEW_RISE_SPEED)
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
+		return
+	if _view_rise == 0.0:
+		camera.projection = Camera3D.PROJECTION_PERSPECTIVE
+		return
+	var half := camera.near * tan(deg_to_rad(camera.fov) * 0.5)
+	camera.set_frustum(half * 2.0, Vector2(0.0, -half * _view_rise), camera.near, camera.far)
+
+# Aussi appelé par le panneau lui-même (closed). Une page du menu ouverte : la souris reste libre (take_mouse).
+func close_brush_menu() -> void:
+	if not brush_open:
+		return
+	brush_open = false
+	brush_menu.close()
+	play_ui("inventaire_fermer")
+	_show_aim(true)
 	var exploration: Label = find_child("ExplorationNotice", true, false)
 	if exploration != null:
-		exploration.text = action_hint(player.left_mode, player.brush)
+		exploration.text = action_hint(player.gestures.title(), player.brush)
+	take_mouse()
+
 func _create_hud() -> void:
 	var layer := CanvasLayer.new()
 	hud_layer = layer
@@ -1479,7 +1520,7 @@ func _create_hud() -> void:
 	# 0.0.7.2 : plus de « Bloc sélectionné » en haut à gauche : l'objet en main se voit dans la barre d'objets.
 	var exploration := Label.new()
 	exploration.name = "ExplorationNotice"
-	exploration.text = action_hint(0, 0)
+	exploration.text = action_hint("Auto", 0)
 	exploration.add_theme_font_size_override("font_size",roundi(14 * text_scale))
 	exploration.add_theme_color_override("font_shadow_color",Color.BLACK)
 	exploration.add_theme_constant_override("shadow_outline_size",3)
@@ -1524,12 +1565,6 @@ func _create_hud() -> void:
 	inventory_ui.sounded.connect(play_ui)
 	# 0.0.9.3 (#324) : onglet Animaux du Créatif : le portrait choisi, puis clic droit sur le sol pour poser l'animal.
 	inventory_ui.animal_chosen.connect(choose_animal_brush)
-	# 0.0.7.17 : menu des actions (B + T), au-dessus des messages.
-	action_menu = ActionMenu.new()
-	action_menu.text_scale = text_scale
-	action_menu.bottom_margin = inventory_ui.hud_height() + 56.0
-	layer.add_child(action_menu)
-	action_menu.chosen.connect(_on_action_chosen)
 	hint = Label.new()
 	hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	hint.offset_bottom = -inventory_ui.hud_height() - 8
@@ -1728,9 +1763,6 @@ func apply_text_scale(scale: float) -> void:
 		exploration.add_theme_font_size_override("font_size",roundi(14 * text_scale))
 		fps_label.add_theme_font_size_override("font_size",roundi(20 * text_scale))
 		fps_label.get_parent().add_theme_constant_override("separation",roundi(5 * text_scale))
-		if is_instance_valid(action_menu):
-			action_menu.text_scale = text_scale
-			action_menu.queue_redraw()
 
 func _process(delta: float) -> void:
 	if not is_instance_valid(player):
@@ -1773,6 +1805,7 @@ func _process(delta: float) -> void:
 	var captured := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	var hit: Dictionary = player.get_target()
 	_update_aim_box(hit, captured)
+	_raise_view(delta)
 	# Zones autour du joueur : file mise à jour en changeant de zone, travail étalé sur les images.
 	var here := player_coordinates()
 	if Zones.zone_of(here) != zone_center:
@@ -1955,6 +1988,7 @@ func _process_measured(delta: float) -> void:
 	var captured := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	var hit: Dictionary = player.get_target()
 	_update_aim_box(hit, captured)
+	_raise_view(delta)
 	at = _perf_next("visee", at)
 	var here := player_coordinates()
 	if Zones.zone_of(here) != zone_center:
@@ -1999,8 +2033,8 @@ Y : se baisser. Ctrl : courir, Maj sur le Web (mode dans Contrôles).
 ↑ ↓ + A : tout le déplacement plus ou moins vite ; + W : marche, + Ctrl : course,
 ⌫ + touche : par défaut ; ⌫ deux fois : tout.
 Espace deux fois : voler (Espace monte, Y descend) ; encore deux fois : arrêter.
-Menu des actions (Alt + B, molette pour choisir, T pour l'autre ligne) : clic gauche creuser / casser, casser / récupérer des objets ou récupérer des matériaux ; clic droit poser, aplanir ou lisser.
-B + molette : taille du geste (1/8, 1/4, 1/2 bloc). Molette ou 1 à 0 : barre d'objets. I : inventaire.
+Pinceau (Alt + B) : creuser, casser, ramasser, poser… la forme et la taille ; Alt + molette : Auto et vos favoris ;
+B + molette : taille. Molette ou 1 à 0 : barre d'objets. I : inventaire.
 Échap : pause. F1 : liste des mondes. F3 : Informations.
 F2 : vue (première personne, de derrière, de devant).
 Portée : %d blocs. Maximum : %d blocs, hauteur %d (Y 0 sur le sol plat).
@@ -2024,9 +2058,9 @@ Y maintenu descend ; Espace deux fois à nouveau : on retombe. Vitesses dans Att
 Nager : dans l'eau profonde, on flotte ; Espace maintenu monte, Y maintenu plonge (ou avancer en regardant en bas) ;
 R : nager vite ; Espace contre la rive : sortir de l'eau. Les rivières emportent doucement vers l'aval.
 
-Terrain lisse (sous-cellules de 50 cm, 8 par bloc de 1 m) : clic gauche creuse ; clic droit utilise le pinceau
-choisi avec Alt + B : Poser (la matière en main), Aplanir (sol mis à la hauteur visée)
-ou Lisser (formes adoucies). B + molette : taille du geste, 1/8, 1/4 ou 1/2 bloc (1, 2 ou 4 sous-cellules).
+Terrain lisse (sous-cellules de 50 cm, 8 par bloc de 1 m). Pinceau (Alt + B) : clic gauche, quoi faire (creuser, casser,
+ramasser…), la forme et la taille ; clic droit : Poser (la matière en main), Aplanir (sol mis à la hauteur visée)
+ou Lisser (formes adoucies). Alt + molette : Auto et vos favoris. B + molette : taille ; trop grand pour ce qu'on tient : contour rouge.
 Le choix s'affiche en bas quand on le change. Poser : jusqu'à 40 blocs de haut.
 Sous le gazon : 5 m de terre qu'on peut creuser, 10 m de pierre et 10 m de pierre sombre (à la pioche), puis la Roche-mère, incassable.
 Les blocs posés avant sont conservés ; plus de casse ni de pose de blocs pour l'instant.
@@ -2082,7 +2116,7 @@ func _update_fps(delta: float) -> void:
 	fps_label.text = "FPS : %d" % Engine.get_frames_per_second()
 
 # 0.1.1.2 (#415) : le menu s'ouvre et la partie continue (ou l'option vient d'être activée dans le menu) : le geste en cours
-# s'arrête, sans son effet (rien de mangé, lancé ni posé) ; le menu des actions et la liste de la boussole se ferment ; un cadeau
+# s'arrête, sans son effet (rien de mangé, lancé ni posé) ; le panneau du pinceau et la liste de la boussole se ferment ; un cadeau
 # ouvert se referme et revient après. Vraie pause : rien ne change, le jeu reprend où il était.
 func _on_menu_opened() -> void:
 	_stop_gestures.call_deferred()
@@ -2094,8 +2128,7 @@ func _stop_gestures() -> void:
 	eat_chain = false
 	player.stop_gestures()
 	animal_gesture.stop()
-	if is_instance_valid(action_menu):
-		action_menu.close()
+	close_brush_menu()
 	if is_instance_valid(detector_hud) and detector_hud.choosing:
 		detector_hud.close_list()
 	if gift_open:

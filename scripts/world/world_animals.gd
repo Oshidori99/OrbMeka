@@ -1010,6 +1010,8 @@ func open_gift() -> void:
 		close_crafting(false)
 	if notebook_open:
 		close_notebook(false)
+	if brush_open:
+		close_brush_menu()
 	if not is_instance_valid(gift_ui):
 		gift_ui = GiftUI.new()
 		gift_ui.setup(text_scale)

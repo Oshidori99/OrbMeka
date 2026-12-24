@@ -70,9 +70,9 @@ func _game() -> void:
 	w.open_inventory()
 	await shot("inventaire")
 	w.close_inventory(false)
-	w.action_menu.open(1, 0)
-	await shot("menu_actions")
-	w.action_menu.close()
+	w.open_action_menu()
+	await shot("pinceau")
+	w.close_brush_menu()
 	# Survie, rien en main : la loupe « Trouver » à côté de ce qui manque.
 	w.set_game_mode(Inventory.SURVIVAL)
 	for place in w.inventory.carried_places():

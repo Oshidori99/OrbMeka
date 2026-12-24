@@ -101,7 +101,10 @@ const ACTIONS := {
 	"show_details": {"label": "Détails et variantes de l'objet sous la souris (inventaire)", "default": {"key": KEY_D, "second": {"key": KEY_T}}, "by_letter": true, "fixed": []},
 	# 0.0.5.10 : pinceau du clic droit (Poser, Aplanir, Lisser) et taille du geste (1/8, 1/4, 1/2 bloc), modifiables.
 	# 0.1.1.1 (#369, choix de l'utilisateur) : Alt + B (avant : B + T ; B seul est gardé pour la tête à l'envers, #385).
-	"brush_next": {"label": "Menu des actions (pinceau)", "default": {"key": KEY_ALT, "second": {"key": KEY_B}}, "fixed": []},
+	"brush_next": {"label": "Pinceau", "default": {"key": KEY_ALT, "second": {"key": KEY_B}}, "fixed": []},
+	# 0.1.2.6 (#370, demande de l'utilisateur) : Alt + molette : Auto, puis les pinceaux favoris, sans ouvrir le panneau.
+	"brush_favorite_next": {"label": "Pinceau favori suivant", "default": {"key": KEY_ALT, "second": {"mouse": MOUSE_BUTTON_WHEEL_DOWN}}, "fixed": []},
+	"brush_favorite_previous": {"label": "Pinceau favori précédent", "default": {"key": KEY_ALT, "second": {"mouse": MOUSE_BUTTON_WHEEL_UP}}, "fixed": []},
 	# 0.0.5.14 : molette vers le haut = plus grand (inversé, demande de l'utilisateur).
 	"size_up": {"label": "Geste plus grand", "default": {"key": KEY_B, "second": {"mouse": MOUSE_BUTTON_WHEEL_UP}}, "fixed": []},
 	"size_down": {"label": "Geste plus petit", "default": {"key": KEY_B, "second": {"mouse": MOUSE_BUTTON_WHEEL_DOWN}}, "fixed": []},
@@ -454,6 +457,7 @@ static func conflicts(bindings: Dictionary) -> Array:
 	var names: Array = ACTIONS.keys()
 	var blocked := blocked_moves(bindings)
 	var clicks := click_modifiers(bindings)
+	var wheels := wheel_modifiers(bindings)
 	for i in range(names.size()):
 		for j in range(names.size()):
 			if i == j:
@@ -474,6 +478,9 @@ static func conflicts(bindings: Dictionary) -> Array:
 				if blocked.has(a) and others.any(func(part): return part.has("key") and part.key in blocked[a]):
 					handled = true
 				if a in ["break_block", "place_block"] and others.any(func(part): return part.has("key") and part.key in clicks):
+					handled = true
+				# 0.1.2.6 (#370) : la molette avec B ou Alt ne change pas la case (player.gd, wheel_modifiers).
+				if a in ["block_previous", "block_next"] and others.any(func(part): return part.has("key") and part.key in wheels):
 					handled = true
 				if not handled:
 					result.append({"actions": [a, b], "text": "%s (%s) déclenche aussi %s" % [combo_label(combo), ACTIONS[b].label, ACTIONS[a].label]})
@@ -586,7 +593,7 @@ static func former_default(action: String, raw: Dictionary) -> Dictionary:
 # 0.0.4.20 : les remises par défaut (⌫) dans leur propre partie.
 const GROUPS := {
 	"Mouvements": ["move_forward", "move_back", "move_left", "move_right", "jump", "crouch", "sprint", "fly", "crouch_lower", "crouch_higher"],
-	"Blocs": ["break_block", "place_block", "brush_next", "size_up", "size_down"],
+	"Blocs": ["break_block", "place_block", "brush_next", "brush_favorite_next", "brush_favorite_previous", "size_up", "size_down"],
 	# 0.0.7.2 : nouvelle partie : l'inventaire et le choix de la case de la barre d'objets.
 	"Inventaire": ["inventory", "crafting", "detector", "animal_card", "compass_next", "notebook", "map", "waypoint", "open_bag", "block_previous", "block_next", "pick_up", "choose_destination", "choose_bar_container", "pick_aimed", "gather", "throw", "delete_item", "show_details"],
 	"Vitesses": ["speed_up", "speed_down", "walk_up", "walk_down", "run_up", "run_down", "break_up", "break_down", "place_up", "place_down"],

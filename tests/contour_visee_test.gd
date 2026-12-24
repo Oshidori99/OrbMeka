@@ -39,7 +39,9 @@ func _run() -> void:
 	player.left_mode = 0
 	player.brush = 0
 	player.selected_type = -1
-	# Creuser : 1, 2 puis 4 sous-cellules de 50 cm (la taille du geste).
+	# Creuser : 1, 2 puis 4 sous-cellules de 50 cm (la taille du geste) ; 0.1.2.6 (#370) : à la main 2 au plus, 4 avec la pioche.
+	var pick := {"objet": "pioche_pierre", "pile": [{"usure": 100.0}]}
+	world.inventory.put("bar", world.inventory.selected(), pick)
 	var sizes := []
 	for size in range(3):
 		player.brush_size = size
@@ -51,6 +53,14 @@ func _run() -> void:
 	check(sizes[0].is_equal_approx(Vector3.ONE * 0.5), "1 sub-cell: a 50 cm box")
 	check(is_equal_approx(sizes[1].x * sizes[1].z, 0.5) and is_equal_approx(sizes[1].y, 0.5), "2 sub-cells: 1 m × 50 cm, flat")
 	check(sizes[2].is_equal_approx(Vector3(1.0, 0.5, 1.0)), "4 sub-cells: 1 m × 1 m, flat")
+	world.inventory.put("bar", world.inventory.selected(), {})
+	check(world.gesture_limit() == 2 and world.aim_box(hit).cells.size() == 2, "bare hands, Auto: the gesture shrinks to 2 sub-cells")
+	player.gestures.current.auto = false
+	var red: Dictionary = world.aim_box(hit)
+	check(world.gesture_too_big() and red.gesture == "trop_grand" and red.cells.size() == 4, "bare hands, a brush of 4: its whole shape in red")
+	check(world.gesture_cells(hit).is_empty() and world.dig_plan(hit).is_empty() and not world.sculpt(hit, false) and world.notice.contains("2 au plus"), "too big: the click does nothing and says why")
+	player.gestures.current.auto = true
+	world.inventory.put("bar", world.inventory.selected(), pick)
 	# Récupérer des matériaux : en vert, à la taille du geste (0.0.8.106 : 1 puis 4 sous-cellules).
 	player.left_mode = 2
 	player.brush_size = 0
@@ -77,28 +87,36 @@ func _run() -> void:
 	world._update_aim_box(hit, true)
 	# 0.0.8.103 : sur le sol, plus de cube : la surface visible se teinte (shaders), seulement les sous-cellules du geste.
 	check(not world.selection.visible and world.aim_surface.get("gesture", "") == "poser" and world.aim_surface.cells.size() == 2, "placing: the ground surface is tinted blue, no cube")
-	check(world.aim_surface.out.is_equal_approx(Vector3.DOWN), "placing: the tinted zone reaches down to the ground under the new matter")
 	world.aim_shown = {"marker": true}
 	world._update_aim_box(hit, true)
 	check(world.aim_shown.has("marker"), "same aim: nothing recomputed")
 	world._update_aim_box(hit, false)
 	check(not world.selection.visible and world.aim_surface.is_empty(), "mouse free (menus): no outline")
+	world.brush_open = true
+	world._update_aim_box(hit, false)
+	check(world.aim_surface.get("cells", []).size() == 2, "behind the brush panel, mouse free: the outline stays")
+	world.brush_open = false
 	# 0.0.8.103 (#317) : en Survie, le geste ne creuse et ne montre que la matière visée.
+	world.inventory.put("bar", world.inventory.selected(), pick)
 	player.selected_type = -1
 	player.brush_size = 2
 	var center: Vector3i = world.dig_center(hit)
-	var points: Array = world.gesture_points(center, Vector3.UP, 4)
+	var points: Array = world.gesture_cells(hit).filter(func(point: Vector3i) -> bool: return point != center)
 	var other: Vector3i = points[1]
 	terrain.materials[other] = SmoothTerrain.SAND
 	check(terrain.density(other) > 0.0 and world.matter_at(center, world.aimed_matter(hit)[1]) != SmoothTerrain.SAND, "set up: sand placed beside the aimed matter")
 	var dig: Dictionary = world.aim_box(hit)
-	check(dig.gesture == "creuser" and not dig.cells.has(other) and dig.cells.has(center) and dig.out.is_equal_approx(Vector3.UP), "the outline leaves out the other matter")
+	check(dig.gesture == "creuser" and not dig.cells.has(other) and dig.cells.has(center), "the outline leaves out the other matter")
 	world.aim_key = ""
 	world._update_aim_box(hit, true)
 	check(world.aim_surface.get("gesture", "") == "creuser" and not world.selection.visible, "digging: the ground surface is tinted")
-	check(world.sculpt(hit, false, -1, 4, false) and terrain.density(center) <= 0.0 and terrain.density(other) > 0.0, "Survival: only the aimed matter is dug, the sand stays")
+	player.gestures.set_takes_all(true)
+	check(world.gesture_taken(hit).cells.has(other), "a brush that takes everything takes the other matter too")
+	player.gestures.set_takes_all(false)
+	check(world.sculpt(hit, false) and terrain.density(center) <= 0.0 and terrain.density(other) > 0.0, "Survival: only the aimed matter is dug, the sand stays")
+	player.gestures.current.tout.clear()
 	world.set_game_mode(Inventory.CREATIVE)
-	check(world.same_matter(other, [SmoothTerrain.DIRT, -1]), "Creative: everything is dug, as before")
+	check(player.gestures.takes_all(world.survival()) and world.gesture_limit() == 128, "Creative: everything is dug, as before, 128 at most")
 	world.set_game_mode(Inventory.SURVIVAL)
 	# Trop loin : rien.
 	player.camera.global_position = spot + Vector3(0.0, 30.0, 0.0)
