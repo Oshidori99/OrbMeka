@@ -166,7 +166,8 @@ demander : garder, ajuster ou revenir en arrière.
 - **3 ou 4 agents en parallèle**, un groupe de fichiers chacun (jamais deux sur le même fichier) ; un agent peut tester chaque point dès
   qu'il est fini, jamais du code à moitié écrit ; un seul lanceur de tests à la fois ; Claude répond à l'utilisateur pendant ce temps.
 - **Notes de version** (#419) : première ligne « X.Y.Z — titre court » ; puis un point par nouveauté, **toutes**, en phrases précises :
-  mot-clé, ce qui change, avant et maintenant, la touche ou l'objet. Rien de générique : l'utilisateur doit comprendre sans demander.
+  mot-clé, ce qui change, avant et maintenant, la touche ou l'objet. Rien de générique : l'utilisateur doit comprendre sans demander. Modèle : la 0.1.1.1, en commentaire de #419 ; avant de publier, relire tout le diff
+  et les issues : chaque changement visible a son point.
 - Les versions sans Release n'apparaissent pas dans le launcher : le dire dans « À tester » (elles se testent dans Godot, F5).
 
 Toujours fermer les issues terminées (avec la version qui les a faites) et les passer en Done dans le Project.
