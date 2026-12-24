@@ -73,7 +73,8 @@ const ACTIONS := {
 	# 0.0.9.40 (#391, demande de l'utilisateur) : Tab, la boussole des animaux en main : tous, ou l'animal suivant de la liste.
 	"compass_next": {"label": "Boussole : animal suivant", "default": {"key": KEY_TAB}, "fixed": []},
 	# 0.0.8.16 (#208, demande de l'utilisateur) : O + C : ouvrir ou fermer le Carnet de route.
-	"notebook": {"label": "Carnet de route", "default": {"key": KEY_O, "second": {"key": KEY_C}}, "by_letter": true, "fixed": []},
+	# 0.1.2.3 (#199, choix de l'utilisateur) : C seul (Alt + C ouvre le panneau de commandes, pas le carnet).
+	"notebook": {"label": "Carnet de route", "default": {"key": KEY_C}, "by_letter": true, "fixed": []},
 	# 0.0.8.28 (#154, demande de l'utilisateur) : O + M (« Map ») : ouvrir ou fermer la grande carte.
 	"map": {"label": "Carte", "default": {"key": KEY_O, "second": {"key": KEY_M}}, "by_letter": true, "fixed": []},
 	# 0.0.8.35 (#252, demande de l'utilisateur) : M + R (« Map », « Repère ») : un point de repère là où l'on est.
@@ -108,6 +109,8 @@ const ACTIONS := {
 	"worlds_menu": {"label": "Retour aux mondes", "default": {"key": KEY_F1}, "fixed": []},
 	"world_info_page": {"label": "Informations du monde", "default": {"key": KEY_F3}, "fixed": []},
 	"change_view": {"label": "Changer de vue", "default": {"key": KEY_F2}, "fixed": []},
+	# 0.1.2.3 (#199, choix de l'utilisateur) : Alt + C : ouvrir ou fermer le panneau de commandes.
+	"commands": {"label": "Panneau de commandes", "default": {"key": KEY_ALT, "second": {"key": KEY_C}}, "by_letter": true, "fixed": []},
 	# 0.0.8.1 (#188) : en Créatif, revenir au point de départ (en Survie : l'orbe de retour, #231).
 	"go_home": {"label": "Revenir au point de départ (Créatif)", "default": {"key": KEY_H}, "by_letter": true, "fixed": []},
 }
@@ -164,7 +167,7 @@ static func default_for(action: String, layout := "") -> Dictionary:
 const RUN_KEY_ACTIONS := ["sprint", "run_up", "run_down", "run_reset"]
 # 0.0.9.7 : controles.json porte sa version : les anciens défauts (FORMER_DEFAULTS) ne sont convertis qu'une fois.
 const FILE_VERSION_KEY := "version"
-const FILE_VERSION := 5
+const FILE_VERSION := 6
 # 0.1.1.3 (#139) : aussi dans controles.json : le clavier choisi, celui reconnu (Web), et les actions dont le joueur a choisi
 # la touche lui-même.
 const KEYBOARD_KEY := "clavier"
@@ -174,7 +177,7 @@ const CHOSEN_KEY := "touches_choisies"
 const SHARED_KEYS := [["sprint", "pick_up"]]
 # 0.1.1.1 (#369) : actions d'une seule touche qui ne se déclenchent pas quand cette touche finit une combinaison (R tenu
 # puis I : seulement une poignée) : ce n'est donc pas un conflit. Le jeu le vérifie dans app.gd (_menu_shortcut).
-const YIELDS_TO_COMBOS := ["inventory", "crafting"]
+const YIELDS_TO_COMBOS := ["inventory", "crafting", "notebook"]
 
 static func _replace_key(binding: Dictionary, from: int, to: int) -> Dictionary:
 	var result := binding.duplicate(true)
@@ -565,6 +568,8 @@ const FORMER_DEFAULTS_3 := {"change_view": {"key": KEY_F4}}
 # 0.1.1.1 (#369) : raccourcis simplifiés, une seule fois (fichier d'avant la version 4).
 const FORMER_DEFAULTS_4 := {"inventory": {"key": KEY_O, "second": {"key": KEY_I}}, "crafting": {"key": KEY_O, "second": {"key": KEY_F}},
 	"brush_next": {"key": KEY_B, "second": {"key": KEY_T}}}
+# 0.1.2.3 (#199) : le carnet passe de O + C à C, une seule fois (fichier d'avant la version 6).
+const FORMER_DEFAULTS_6 := {"notebook": {"key": KEY_O, "second": {"key": KEY_C}}}
 
 # Un ancien défaut, avec les touches du clavier du joueur (par lettre) comme default_for().
 static func former_default(action: String, raw: Dictionary) -> Dictionary:
@@ -586,7 +591,7 @@ const GROUPS := {
 	"Inventaire": ["inventory", "crafting", "detector", "animal_card", "compass_next", "notebook", "map", "waypoint", "open_bag", "block_previous", "block_next", "pick_up", "choose_destination", "choose_bar_container", "pick_aimed", "gather", "throw", "delete_item", "show_details"],
 	"Vitesses": ["speed_up", "speed_down", "walk_up", "walk_down", "run_up", "run_down", "break_up", "break_down", "place_up", "place_down"],
 	"Vitesses — réinitialiser": ["move_reset", "walk_reset", "run_reset", "break_reset", "place_reset", "speed_reset_all"],
-	"Raccourcis": ["worlds_menu", "world_info_page", "change_view", "go_home"],
+	"Raccourcis": ["commands", "worlds_menu", "world_info_page", "change_view", "go_home"],
 }
 # Dernière partie, Menus : touche réservée (Échap), montrée sans pouvoir la changer.
 const MENU_KEYS := [["Pause", "Échap"]]

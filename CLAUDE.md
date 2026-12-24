@@ -157,16 +157,14 @@ aller vite. Toujours vérifier avec **son** personnage
 Web : ne pas mesurer dans le navigateur intégré de Claude (environ 1 FPS) ni y ouvrir itch.io (vérification anti-robot impossible) ; mesurer l'export Web autrement ou demander à l'utilisateur.
 
 ## Rythme de publication
-**Règle adoptée** par l'utilisateur le 24.12, après l'essai de la 0.1.1.2 (avant : une Release sur 5 versions).
+**Règle de l'utilisateur** (24.12, précisée le même jour : « une sur 3 », ce sont les **tests**, pas les Releases).
 - **Une version = 5 à 8 points** ; 4 seulement pour de petits bugs ou des points compliqués.
-- **Une Release toutes les 3 versions, avec tous les tests GitHub.** Entre deux : « Nouvelle version » étapes 0 à 4, tests de ce qui a
-  changé en local, commit et push sur `dev` seulement (« X.Y.Z — Titre ») : ni `main`, ni tag, ni Release (la page d'essais Web se met
-  à jour toute seule).
-- **La 3e** : `[tests]` à la fin du titre du commit (l'Action Dev lance alors tous les tests ; aussi à la main), push sur `dev`, attendre
-  son résultat et corriger (un nouveau push arrête ces tests : préparer la suite sans rien envoyer) ; **une fois verte** : étape 5
-  (`main`, tag, Release, itch.io).
-- **Deux exceptions**, publiées comme la 3e, sans attendre : la **dernière version d'une série**, et la correction d'un **bug grave**.
-  Le compteur repart de zéro après chaque Release (mémoire : publish-every-third.md ; dernière Release : 0.1.1.1).
+- **Une Release à chaque version** : « Nouvelle version » étapes 0 à 5 (`dev`, puis `main`, tag, Release, itch.io), une fois réussis en local les
+  tests de ce qui a changé.
+- **Tous les tests GitHub une version sur 3** : `[tests]` à la fin du titre du commit (l'Action Dev les lance alors ; aussi à la main), push sur
+  `dev`, attendre son résultat et corriger (un nouveau push arrête ces tests : préparer la suite sans rien envoyer) ; publier **une fois verte**.
+- **Aussi avec tous les tests**, sans attendre la 3e : la **dernière version d'une série**, et la correction d'un **bug grave**.
+  Compteur dans la mémoire (publish-every-third.md) ; derniers tests complets : 0.1.2.2, les prochains : 0.1.2.5.
 - **Jusqu'à 6 agents en parallèle** (choix de l'utilisateur, 24.12 ; avant : 3 ou 4) tant que le travail reste léger et que la mémoire du PC
   ne dépasse pas 80 % (la regarder avant d'en lancer d'autres), un groupe de fichiers chacun (jamais deux sur le même fichier) ; un agent peut tester chaque point dès
   qu'il est fini, jamais du code à moitié écrit ; sous 80 % de mémoire, plusieurs agents peuvent tester en même temps (choix du 24.12),
@@ -178,7 +176,10 @@ Web : ne pas mesurer dans le navigateur intégré de Claude (environ 1 FPS) ni y
 - **Notes de version** (#419) : première ligne « X.Y.Z — titre court » ; puis un point par nouveauté, **toutes**, en phrases précises :
   mot-clé, ce qui change, avant et maintenant, la touche ou l'objet. Rien de générique : l'utilisateur doit comprendre sans demander. Modèle : la 0.1.1.1, en commentaire de #419 ; avant de publier, relire tout le diff
   et les issues : chaque changement visible a son point.
-- Les versions sans Release n'apparaissent pas dans le launcher : le dire dans « À tester » (elles se testent dans Godot, F5).
+- **Organisation des versions** (#428) : à chaque changement d'organisation (numéros, séries, rythme des Releases, tests, pages Web), compléter
+  docs/ORGANISATION-DES-VERSIONS.md dans la même version, avec une partie « À partir de la X.Y.Z : … ». Ce texte est public et affiché dans le jeu
+  (Aide et info) : seulement des faits vérifiés, rien de privé ; Markdown simple (#, ##, -, **gras**).
+- Tant qu'une version n'est pas publiée, elle n'est pas dans le launcher : le dire dans « À tester » (elle se teste dans Godot, F5).
 
 Toujours fermer les issues terminées (avec la version qui les a faites) et les passer en Done dans le Project.
 
@@ -213,7 +214,8 @@ L'utilisateur peut lancer Claude Code dans le cloud depuis son téléphone, sur 
 - **Rangé dans les séries** (relecture de toutes les issues avec l'utilisateur, 23.12 ; il ne veut **ni fermer ni fusionner** #42, #139, #157,
   #94, #165, #176) :
   - 0.1.1 : #415 (option : le jeu continue pendant la pause) ; #369 : le pinceau passe à Alt + B, B seul est gardé pour #385 (tête à l'envers).
-  - 0.1.2 : #424 (paramètres refaits, sous-menus dans la colonne de gauche) **en premier**, avant #290 (son), #275 (commandes) et #274 (durées) ;
+  - 0.1.2 : #424 (paramètres refaits, sous-menus dans la colonne de gauche) **en premier**, puis #290 (son), #199 (panneau de commandes) **avant**
+    #274 (durées, dans « Réglages du joueur ») et #275 (les touches en images) ;
     #425 (frise de l'accueil : 10 séries).
   - 0.1.3 : #373 et #408 (barre de chargement) ; #129 et #156 (distances) avec un texte dans Paramètres.
   - 0.1.4 : #410 (effets préparés à l'export : **seulement quand l'utilisateur n'est pas devant son PC**, l'éditeur s'ouvre en grand).
@@ -236,7 +238,7 @@ L'utilisateur peut lancer Claude Code dans le cloud depuis son téléphone, sur 
 3. Section dans docs/README.md : ce qui change, tests réussis, ce qui reste à tester. À la fin d'une série, ses sections vont
    dans docs/anciennes-versions/<série>.md (docs/README.md garde la série en cours et le guide).
 4. Item dans le GitHub Project (Done une fois fini).
-5. **Seulement pour une version publiée** (une sur 3, voir « Rythme de publication » ; les autres : commit et push sur `dev`) :
+5. **Publier, à chaque version** (voir « Rythme de publication ») :
    commit sur `dev`, Action Dev verte, puis fusionner dans `main` (`git checkout main`, `git merge dev -m "X.Y.Z"`),
    créer le tag (`git tag vX.Y.Z`), pousser (`git push origin main dev vX.Y.Z`), revenir sur `dev`.
    Vérifier que l'Action Build est verte et que la Release existe, puis y mettre les nouveautés de toutes les versions depuis la

@@ -1,4 +1,4 @@
-extends "res://scripts/menus/settings/settings_general.gd"
+extends "res://scripts/menus/settings/settings_sound.gd"
 # Paramètres → Vidéo. Sous-menus (0.1.2.1, #424) : l'ancienne catégorie « Jeu » (14 réglages) est coupée en Qualité, Distances,
 # Herbe et ombres, Images par seconde (les coordonnées vont avec la Carte) ; « Menus » regroupe la taille et les couleurs des menus.
 

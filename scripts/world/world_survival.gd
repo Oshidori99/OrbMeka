@@ -364,6 +364,7 @@ func _terrain_sound(add: bool, kind: int, at: Vector3) -> void:
 			delay = GestureClock.LEAD
 	play_sound(sound, at, 0.0, delay)
 const HealthBar = preload("res://scripts/player/health_bar.gd")
+const UiTheme = preload("res://scripts/menus/ui_theme.gd")
 const HURT_SECONDS := 0.5
 const SHAKE := 0.05
 var eat_chain := false
@@ -569,6 +570,8 @@ func _show_death_screen(dropped: int) -> void:
 		box.add_child(death_note)
 		death_button = Button.new()
 		death_button.text = "Revenir au départ"
+		# 0.1.2.3 (#375) : bien visible, comme les autres boutons de la partie.
+		death_button.theme = UiTheme.game_theme()
 		death_button.add_theme_font_size_override("font_size", roundi(20 * text_scale))
 		death_button.custom_minimum_size = Vector2(260, 46) * text_scale
 		death_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER

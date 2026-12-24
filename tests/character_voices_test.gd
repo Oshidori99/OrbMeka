@@ -1,7 +1,7 @@
 extends SceneTree
 # 0.0.4.12 : choisir un personnage le fait parler (humains : synthèse vocale du système, plus aiguë
 # pour les jeunes, phrases selon l'âge) ou crier (animaux : cris fabriqués par le jeu).
-# Volume : Paramètres généraux → Son → Volume des personnages.
+# Volume : Paramètres → Son → Volumes.
 const Settings = preload("res://scripts/menus/user_settings.gd")
 const CharacterPreview = preload("res://scripts/player/character_preview.gd")
 const Voices = preload("res://scripts/player/character_voices.gd")

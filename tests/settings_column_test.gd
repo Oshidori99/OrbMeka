@@ -5,8 +5,9 @@ const Settings = preload("res://scripts/menus/user_settings.gd")
 const Controls = preload("res://scripts/menus/controls.gd")
 const PAGES := {
 	"world": ["Partie", "Jour et nuit"],
-	"general": ["Son", "Textes", "Survie", "Mondes"],
+	"general": ["Textes", "Survie", "Mondes"],
 	"video": ["Qualité", "Distances", "Herbe et ombres", "Images par seconde", "Animaux", "Lumière", "Carte", "Menus"],
+	"sound": ["Volumes", "Appareil", "Sous l'eau et en grotte"],
 	"controls": ["Souris", "Toutes les touches", "Mouvements", "Blocs", "Inventaire", "Vitesses", "Raccourcis", "Modes"],
 	"attributes": ["Saut", "Blocs", "Marche", "Courir", "Se baisser", "Voler", "Changer de vitesse", "Vue"],
 }
@@ -30,6 +31,15 @@ func escape() -> void:
 	event.pressed = true
 	root.push_input(event)
 
+func press(keycode: Key) -> void:
+	for down in [true, false]:
+		var event := InputEventKey.new()
+		event.keycode = keycode
+		event.physical_keycode = keycode
+		event.pressed = down
+		root.push_input(event)
+	await process_frame
+
 func settle() -> void:
 	for index in range(4):
 		await process_frame
@@ -46,7 +56,7 @@ func _run() -> void:
 	current_scene = app
 	app.show_page("settings")
 	await settle()
-	check(app.settings_main.visible and app.settings_entered.is_empty() and not app.settings_column_back.visible and app.setting_fields.music_volume.is_visible_in_tree(), "opens on the normal column, with the first page on the right")
+	check(app.settings_main.visible and app.settings_entered.is_empty() and not app.settings_column_back.visible and app.choice_buttons.text_detail.default.is_visible_in_tree(), "opens on the normal column, with the first page on the right")
 	var seen := {}
 	for section in PAGES:
 		app.settings_tabs[section].pressed.emit()
@@ -111,6 +121,26 @@ func _run() -> void:
 	check(app.page == "home", "the bottom button closes from a sub-menu")
 	app.show_page("settings")
 	check(app.settings_main.visible and app.settings_section == "general", "opened again: the normal column")
+	# 0.1.2.3 (#429) : le dossier Son au clavier : flèches et Entrée, puis à droite dans le contenu.
+	await settle()
+	for step in range(2):
+		await press(KEY_DOWN)
+	check(app.settings_tabs.sound.has_focus(), "keyboard: Son is two steps below Paramètres généraux")
+	await press(KEY_ENTER)
+	await settle()
+	var sound: Dictionary = app.settings_pages.sound
+	check(app.settings_entered == "sound" and sound.Volumes.tab.has_focus(), "keyboard: Enter opens Son on Volumes")
+	await press(KEY_RIGHT)
+	var focused := root.gui_get_focus_owner()
+	check(focused != null and sound.Volumes.box.is_ancestor_of(focused), "keyboard: right goes into the volumes")
+	sound.Volumes.tab.grab_focus()
+	for page_name in ["Appareil", "Sous l'eau et en grotte"]:
+		await press(KEY_DOWN)
+		await press(KEY_ENTER)
+		await settle()
+		check(app.settings_page == page_name and sound[page_name].box.is_visible_in_tree() and sound[page_name].tab.has_focus(), "keyboard: down, Enter: " + page_name)
+	escape()
+	check(app.settings_main.visible and app.settings_tabs.sound.has_focus(), "keyboard: Escape goes back to Son")
 	# Dossiers sans sous-menus : la colonne ne change pas.
 	for section in ["character", "help"]:
 		app.settings_tabs[section].pressed.emit()
@@ -137,6 +167,26 @@ func _run() -> void:
 		var fixed: Array = [app.settings_column_back, app.settings_column_title, app.settings_back_button]
 		check(app.settings_scroll.scroll_vertical > 500 and fixed.all(func(node): return view.encloses(node.get_global_rect())), "%s, text %s: Retour, the name and the bottom button stay in sight" % look)
 		check(app.settings_column_back.get_global_rect().is_equal_approx(back), "%s, text %s: Retour does not move" % look)
+		# 0.1.2.3 (#429) : Son : rien ne sort de la fenêtre ni de la colonne.
+		var out := []
+		for page_name in app.settings_pages.sound:
+			app.show_settings_section("sound")
+			app.show_settings_page(page_name)
+			await settle()
+			var nav: Rect2 = app.settings_nav.get_global_rect().grow(1.0)
+			for node in [app.menu_panel, app.settings_column_back, app.settings_column_title, app.settings_back_button]:
+				if not view.encloses(node.get_global_rect()):
+					out.append([page_name, node.get_global_rect()])
+			for entry in app.settings_pages.sound.values():
+				var rect: Rect2 = entry.tab.get_global_rect()
+				if rect.position.x < nav.position.x or rect.end.x > nav.end.x:
+					out.append([page_name, entry.tab.text, rect])
+		app.leave_settings_section()
+		await settle()
+		for tab in app.settings_tabs.values().filter(func(each): return each.visible):
+			if tab.get_global_rect().end.x > app.settings_nav.get_global_rect().end.x + 1.0:
+				out.append([tab.text, tab.get_global_rect()])
+		check(out.is_empty(), "%s, text %s: Son stays inside the window and the column; outside: %s" % [look[0], look[1], out])
 	root.remove_child(app)
 	app.queue_free()
 	await process_frame

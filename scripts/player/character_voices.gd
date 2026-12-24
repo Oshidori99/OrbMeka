@@ -4,7 +4,7 @@ extends Node
 # aiguë pour les plus jeunes ; chaque âge a ses phrases (les 9 ans plus enfantines).
 # Animaux : vrais sons CC0 (0.0.4.13, assets/sounds/CREDITS.txt) pour le chat, Brioche et le lapin ;
 # cris fabriqués par le jeu (ondes simples) pour les autres.
-# Volume : Paramètres généraux → Son → Volume des personnages (0 = muet).
+# Volume : Paramètres → Son → Volumes (0 = muet).
 const RATE := 22050
 const LINES := {
 	"9 ans": ["Jouons ensemble !", "On construit une cabane ?", "Viens, on fait la course !"],

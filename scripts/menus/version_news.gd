@@ -3,8 +3,12 @@ extends RefCounted
 # Les versions de la génération sont celles enregistrées avec chaque monde (world_generation.gd) ; la version des menus
 # compte les changements des menus depuis 0.0.6 (1 : menus de 0.0.5.37 et avant). À compléter à chaque version.
 const Generation = preload("res://scripts/terrain/world_generation.gd")
-const MENUS_VERSION := 25
+const MENUS_VERSION := 26
 const MENUS := [
+	{"menu": "Panneau de commandes", "version": "0.1.2.3", "text": "nouveau (Alt + C, ou Paramètres → Commandes) : heure et jour du monde, ouvrir un menu, jouer un son"},
+	{"menu": "Tous les menus", "version": "0.1.2.3", "text": "boutons violets bien visibles ; celui qui est choisi : fond ocre et bord sable"},
+	{"menu": "Carnet de route", "version": "0.1.2.3", "text": "s'ouvre avec C (avant : O + C)"},
+	{"menu": "Paramètres", "version": "0.1.2.3", "text": "« Son » a son dossier ; Aide et info : « Organisation des versions » et « Versions et projet »"},
 	{"menu": "Accueil", "version": "0.1.1.3", "text": "bouton « Aide et info » à la place d'« Informations » : les mêmes cases que dans Paramètres, dont « Informations du jeu »"},
 	{"menu": "Paramètres", "version": "0.1.1.3", "text": "Aide et info : « Tester le clavier et monde de test » (quelques touches, puis le monde de test), « Problème clavier » (QWERTZ, QWERTY ou AZERTY, reconnu ou choisi) et « Détecter les problèmes » (test guidé et rapport à copier)"},
 	{"menu": "Contrôles", "version": "0.1.1.3", "text": "« Adapter mes touches » après un changement de clavier : seulement celles que vous n'avez pas choisies"},

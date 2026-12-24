@@ -8,6 +8,7 @@ func _build_keyboard_topic(_topic: String, _parent: Node) -> void:
 
 # 0.1.1.2 (#285) : dernier onglet de Paramètres, « Aide et info » : une case en image par sujet (HELP_TOPICS).
 func _build_help_section(box: Node) -> void:
+	settings_scroll.gui_input.connect(_scroll_help_text)
 	help_cards = HFlowContainer.new()
 	help_cards.add_theme_constant_override("h_separation", 12)
 	help_cards.add_theme_constant_override("v_separation", 12)
@@ -37,6 +38,8 @@ func _build_help_topic(topic: String, parent: Node) -> void:
 			_build_game_info(parent)
 		"licences":
 			_build_licences(parent)
+		"versions", "links":
+			_sep(parent, 12) # Le contenu : à l'ouverture (open_help_topic).
 		_:
 			_build_keyboard_topic(topic, parent)
 
@@ -91,6 +94,106 @@ func _build_licences(parent: Node) -> void:
 	licences_text.text = Licences.summary()
 	parent.add_child(licences_text)
 
+# --- Organisation des versions (0.1.2.3, #428) ---
+
+# Le texte est lu et mis en forme à chaque ouverture : couleurs du thème du moment, rien en mémoire avant.
+func _fill_versions(parent: Node) -> void:
+	for old in parent.get_children():
+		parent.remove_child(old)
+		old.queue_free()
+	var file := FileAccess.open(VERSIONS_PATH, FileAccess.READ)
+	if file == null:
+		_explanation(parent, "Ce texte est indisponible.")
+		return
+	_show_markdown(parent, file.get_as_text())
+
+# Le peu de Markdown de nos textes : titres (#, ##), listes (-), gras et liens (leur texte seul). Rend des blocs
+# [genre, texte], genre : « title », « section », « point » ou « text ».
+static func markdown_blocks(source: String) -> Array:
+	var link := RegEx.create_from_string("\\[([^\\]]+)\\]\\([^)]*\\)")
+	var blocks := []
+	var follows := false
+	for raw: String in source.split("\n"):
+		var line := link.sub(raw.strip_edges(), "$1", true).replace("`", "")
+		if line.is_empty():
+			follows = false
+		elif line.begins_with("#"):
+			var words := line.lstrip("#")
+			blocks.append(["title" if line.length() - words.length() == 1 else "section", words.strip_edges().replace("**", "")])
+			follows = false
+		elif line.begins_with("- "):
+			blocks.append(["point", line.substr(2).strip_edges()])
+			follows = true
+		elif follows:
+			# La suite d'une ligne coupée.
+			blocks[-1][1] += " " + line
+		else:
+			blocks.append(["text", line])
+			follows = true
+	return blocks
+
+func _show_markdown(parent: Node, source: String) -> void:
+	var accent: Color = UiTheme.palette(settings.values.theme_mode).section
+	var list: RichTextLabel = null
+	for block: Array in markdown_blocks(source):
+		if block[0] == "point" and list != null:
+			list.add_text("\n")
+		else:
+			var label := _text_label()
+			label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			parent.add_child(label)
+			list = null
+			if block[0] in ["title", "section"]:
+				label.theme_type_variation = "OrbSection" if block[0] == "title" else "OrbSubsection"
+				label.text = block[1]
+				continue
+			if block[0] == "point":
+				list = label
+				list.push_list(0, RichTextLabel.LIST_DOTS, false)
+		var shown: RichTextLabel = parent.get_child(-1)
+		# Un mot sur deux morceaux est entre ** : en couleur.
+		var parts: PackedStringArray = block[1].split("**")
+		for index in range(parts.size()):
+			if index % 2 == 1:
+				shown.push_color(accent)
+				shown.add_text(parts[index])
+				shown.pop()
+			else:
+				shown.add_text(parts[index])
+
+# --- Versions et projet : les pages Internet du jeu (0.1.2.3, #428) ---
+
+# Seule porte vers le navigateur ; les tests la remplacent : aucune page ne s'ouvre.
+var open_address := func(address: String) -> Error: return OS.shell_open(address)
+
+func _build_links(parent: Node) -> void:
+	_explanation(parent, "Ces boutons quittent le jeu pour une page Internet, dans le navigateur. Le jeu reste ouvert.")
+	for key: String in PROJECT_LINKS:
+		var link: Dictionary = PROJECT_LINKS[key]
+		var row := HBoxContainer.new()
+		_sep(row, 16)
+		parent.add_child(row)
+		var button := _button(link.name, row, open_link.bind(key))
+		button.icon = MenuImages.texture(link.image)
+		button.expand_icon = true
+		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		button.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		button.tooltip_text = link.address
+		_min_size(button, Vector2(200, 72))
+		link_buttons[key] = button
+		var text := _text_label()
+		text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		text.text = link.text
+		row.add_child(text)
+
+# L'adresse reste affichée en bas, à copier : un navigateur peut bloquer la page sans le dire au jeu.
+func open_link(key: String) -> void:
+	var address: String = PROJECT_LINKS[key].address
+	var opened: bool = open_address.call(address) == OK
+	settings_message.text = ("Page ouverte dans le navigateur. Rien ne s'affiche ? %s" if opened else "La page ne s'ouvre pas. Son adresse : %s") % address
+
 # 0.1.1.3 (#423) : bouton « Aide et info » de l'accueil : les cases seules, sans les autres réglages ; Retour revient à l'accueil.
 func open_help() -> void:
 	show_page("settings")
@@ -106,11 +209,41 @@ func _show_help_alone(on: bool) -> void:
 
 # 0.1.1.2 (#285) : Aide et info : la page d'un sujet (HELP_TOPICS), ou les cases (« »).
 func open_help_topic(topic: String) -> void:
+	# L'adresse d'une page (open_link) ne reste pas affichée ailleurs.
+	if help_topic == "links":
+		settings_message.text = ""
+	if topic == "versions":
+		_fill_versions(help_pages.versions)
+	elif topic == "links":
+		settings_message.text = ""
+		if link_buttons.is_empty():
+			_build_links(help_pages.links)
 	help_topic = topic
 	help_cards.visible = topic.is_empty()
 	for key in help_pages:
 		help_pages[key].visible = key == topic
-	# Un long texte se lit aussi avec les flèches du clavier.
 	settings_scroll.focus_mode = Control.FOCUS_NONE if topic.is_empty() else Control.FOCUS_ALL
 	_refresh_close_button()
 	_scroll_settings_top()
+	# Au clavier : les flèches font défiler le texte (_scroll_help_text), ou vont d'un lien à l'autre.
+	if topic in ["game_info", "versions", "licences"]:
+		settings_scroll.grab_focus()
+	elif topic == "links":
+		settings_scroll.focus_mode = Control.FOCUS_NONE
+		link_buttons.values()[0].grab_focus()
+
+# 0.1.2.3 (#428) : un texte d'Aide et info se lit au clavier : ↑ ↓, Page, Début et Fin. Tout en bas, ↓ va au bouton « Retour ».
+# Avant, ces touches quittaient le texte tout de suite : Godot ne fait pas défiler lui-même la zone.
+const HELP_KEYS := {"ui_up": -0.125, "ui_down": 0.125, "ui_page_up": -0.9, "ui_page_down": 0.9, "ui_home": -INF, "ui_end": INF}
+
+func _scroll_help_text(event: InputEvent) -> void:
+	if help_topic.is_empty() or not settings_scroll.has_focus():
+		return
+	for action: String in HELP_KEYS:
+		if event.is_action_pressed(action, true):
+			var bar := settings_scroll.get_v_scroll_bar()
+			var target := clampf(bar.value + bar.page * HELP_KEYS[action], 0.0, maxf(bar.max_value - bar.page, 0.0))
+			if absf(target - bar.value) >= 1.0:
+				bar.value = target
+				settings_scroll.accept_event()
+			return

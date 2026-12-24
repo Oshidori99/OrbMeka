@@ -1,4 +1,4 @@
-# OrbMeka™ 0.1.2.2
+# OrbMeka™ 0.1.2.3
 
 Jeu de construction et d'exploration en 3D, fait avec Godot 4.7.2 (GDScript).
 Monde au terrain lisse qu'on peut creuser et sculpter, généré à partir d'une graine.
@@ -26,7 +26,7 @@ Monde au terrain lisse qu'on peut creuser et sculpter, généré à partir d'une
   filet ; chaque outil a sa fiche de fabrication, avec des conseils. Un détecteur (O + D) montre le bon bâton.
 - **Feu** : feu de camp allumé à l'archet, torches, cuisson de la viande ; jour et nuit.
 - **Armes** : épieu (à durcir au feu, à lancer) et gourdin.
-- **Carnet de route** (O + C) : quatre onglets : ce qu'on fabrique, les commandes, ce qu'on récupère (du plus facile au plus
+- **Carnet de route** (C) : quatre onglets : ce qu'on fabrique, les commandes, ce qu'on récupère (du plus facile au plus
   difficile, coché au fur et à mesure), et les animaux rencontrés, avec leurs souvenirs.
 - **Mains animées** : elles serrent ce qu'elles tiennent, creusent, attrapent, mangent, fabriquent.
 - **Personnages** : enfants, adultes et animaux (chats, renard, écureuil, tortue, lapin bleu), trois couleurs de peau.

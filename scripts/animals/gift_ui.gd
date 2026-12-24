@@ -10,6 +10,7 @@ signal closed
 const Inventory = preload("res://scripts/items/inventory.gd")
 const ItemIcons = preload("res://scripts/items/item_icons.gd")
 const AnimalSpecies = preload("res://scripts/animals/animal_species.gd")
+const UiTheme = preload("res://scripts/menus/ui_theme.gd")
 const TILE := 58.0
 
 var text_scale := 1.0
@@ -50,6 +51,8 @@ func setup(scale: float) -> void:
 	add_child(shade)
 	panel = PanelContainer.new()
 	panel.name = "Panneau"
+	# 0.1.2.3 (#375) : les boutons bien visibles, comme dans la fabrication.
+	panel.theme = UiTheme.game_theme()
 	var look := StyleBoxFlat.new()
 	look.bg_color = Color(0.1, 0.09, 0.14, 0.96)
 	look.border_color = Color(1.0, 0.82, 0.38, 0.9)

@@ -20,6 +20,7 @@ const ROW_NAMES := ["Clic gauche", "Clic droit"]
 const IDLE_SECONDS := 2.5
 const ICON := 54.0
 const MenuImages = preload("res://scripts/menus/menu_images.gd")
+const UiTheme = preload("res://scripts/menus/ui_theme.gd")
 const GAP := 10.0
 
 var selected := [0, 0]
@@ -137,16 +138,19 @@ func _draw() -> void:
 			var rect: Rect2 = row_tiles[index][0]
 			var picked: bool = selected[row_index] == index
 			# 0.0.8.9 (demande de l'utilisateur) : bleu-violet, un peu futuriste (avant presque noir).
-			draw_rect(rect, Color(0.17, 0.14, 0.32, 0.82 if active else 0.55))
+			# 0.1.2.3 (#375) : la règle commune des boutons (ui_theme.gd) : la case choisie a un fond ocre et un bord sable.
+			draw_rect(rect, Color(UiTheme.BUTTON_PRESSED if picked else UiTheme.BUTTON, 0.92 if active else 0.7))
 			if picked:
-				draw_rect(rect, Color("#f2c94c") if active else Color(0.95, 0.8, 0.3, 0.6), false, 3.0 * text_scale)
+				draw_rect(rect, Color(UiTheme.ACCENT, 1.0 if active else 0.6), false, 3.0 * text_scale)
+			else:
+				draw_rect(rect, Color(UiTheme.BUTTON_EDGE, 1.0 if active else 0.5), false, 1.0)
 			var icon := Rect2(rect.position.x + (rect.size.x - ICON * text_scale) * 0.5, rect.position.y + 2.0 * text_scale, ICON * text_scale, ICON * text_scale)
 			_icon(row_index, index, icon, 1.0 if active else 0.6)
 			var lines := _label_lines(row_tiles[index][1])
 			for line in range(lines.size()):
 				var width := font.get_string_size(lines[line], HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
 				var baseline := rect.end.y - 5.0 * text_scale - (lines.size() - 1 - line) * (font_size + 2.0)
-				draw_string(font, Vector2(rect.position.x + (rect.size.x - width) * 0.5, baseline), lines[line], HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color(1, 1, 1, 1.0 if active else 0.6))
+				draw_string(font, Vector2(rect.position.x + (rect.size.x - width) * 0.5, baseline), lines[line], HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color(1, 1, 1, 1.0 if active else 0.75))
 
 # Image d'une case (menu_images.gd), plus pâle sur la ligne qui n'est pas active.
 func _icon(row_index: int, index: int, box: Rect2, alpha: float) -> void:

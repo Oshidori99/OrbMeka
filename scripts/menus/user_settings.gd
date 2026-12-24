@@ -274,7 +274,7 @@ const CHOICES := {
 	# 0.0.8.1 (#205, demande de l'utilisateur) : objets à la mort, choix proposé pour les nouveaux mondes (chaque monde garde
 	# ensuite le sien : création, Paramètres → Monde).
 	"death_items": {"label": "Objets à la mort (nouveaux mondes)", "options": {"drop": "Tombent sur place", "keep": "Gardés"}, "default": "drop"},
-	# 0.1.2.2 (#290) : chaque type de son, coupé ou non d'un clic (settings_general.gd) ; son volume réglé ne change pas.
+	# 0.1.2.2 (#290) : chaque type de son, coupé ou non d'un clic (settings_sound.gd) ; son volume réglé ne change pas.
 	"master_on": {"label": "Tous les sons", "options": {"on": "Oui", "off": "Non"}, "default": "on"},
 	"music_on": {"label": "Musique", "options": {"on": "Oui", "off": "Non"}, "default": "on"},
 	"ambience_on": {"label": "Ambiance", "options": {"on": "Oui", "off": "Non"}, "default": "on"},
@@ -461,6 +461,13 @@ func _read_controls() -> void:
 		for action: String in Controls.FORMER_DEFAULTS_4:
 			var wanted: Dictionary = Controls.default_for(action)
 			if controls.get(action) == Controls.former_default(action, Controls.FORMER_DEFAULTS_4[action]) and not controls.keys().any(func(other: String) -> bool: return other != action and Controls.same(controls[other], wanted)):
+				controls[action] = wanted
+	# 0.1.2.3 (#199) : le carnet : O + C devient C, sauf si le joueur a choisi O + C lui-même, ou donné C à une autre action.
+	if int(data.get(Controls.FILE_VERSION_KEY, 0)) < 6:
+		var picked: Array = data[Controls.CHOSEN_KEY] if data.get(Controls.CHOSEN_KEY) is Array else []
+		for action: String in Controls.FORMER_DEFAULTS_6:
+			var wanted: Dictionary = Controls.default_for(action)
+			if not action in picked and controls.get(action) == Controls.former_default(action, Controls.FORMER_DEFAULTS_6[action]) and not controls.keys().any(func(other: String) -> bool: return other != action and Controls.same(controls[other], wanted)):
 				controls[action] = wanted
 	# 0.0.9.7 : Ramasser sans aucune touche (R retiré en le donnant à Courir, avant 0.0.9.7) : R revient.
 	if Controls.options(controls.get("pick_up", {"options": []})).is_empty():

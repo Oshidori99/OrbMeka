@@ -30,4 +30,4 @@ func _draw() -> void:
 		return
 	var side := minf(size.x, size.y) * 0.9
 	var box := Rect2((size - Vector2(side, side)) * 0.5, Vector2(side, side))
-	draw_texture_rect(picture, box, false, Color(1.0, 1.0, 1.0, 0.45 if disabled else 1.0))
+	draw_texture_rect(picture, box, false, Color(1.0, 1.0, 1.0, 0.6 if disabled else 1.0))

@@ -1,5 +1,5 @@
 extends CanvasLayer
-# 0.0.8.16 (#208, demande de l'utilisateur) : écran du Carnet de route (O + C ; Échap ou O + C pour fermer).
+# 0.0.8.16 (#208, demande de l'utilisateur) : écran du Carnet de route (C ; Échap ou C pour fermer).
 # 0.1.1.1 (#272, demande de l'utilisateur) : des onglets en haut (carnet.gd TABS) : Fabrication (d'abord), Commandes,
 # Récupérer : chacun un arbre de gauche à droite depuis « Départ », des cases (image, deux ou trois mots dessous) reliées par
 # des lignes ; et Animaux, une page à part (carnet_animaux.gd). Aspect propre à OrbMeka : bleu-violet, cases arrondies,
@@ -10,6 +10,7 @@ extends CanvasLayer
 const Carnet = preload("res://scripts/items/carnet.gd")
 const MenuImages = preload("res://scripts/menus/menu_images.gd")
 const ItemIcons = preload("res://scripts/items/item_icons.gd")
+const UiTheme = preload("res://scripts/menus/ui_theme.gd")
 const AnimalsPage = preload("res://scripts/items/carnet_animaux.gd")
 
 signal closed
@@ -19,8 +20,11 @@ signal sounded(sound: String)
 const DONE_COLOR := Color(0.55, 0.9, 0.5)
 const GOLD := Color(1.0, 0.86, 0.55)
 const LINE_COLOR := Color(0.62, 0.55, 1.0, 0.65)
-# Un trait qui passe derrière une case d'une autre suite : gris, discret.
-const BEHIND_COLOR := Color(0.66, 0.66, 0.7, 0.45)
+# Un trait qui passe derrière une case d'une autre suite. 0.1.2.3 (#422, demande de l'utilisateur) : presque la couleur du
+# fond, on le devine à peine (avant : gris bien visible, 0,45).
+const BEHIND_COLOR := Color(0.66, 0.66, 0.7, 0.1)
+# Une case qu'on ne peut pas encore faire.
+const LATER_ALPHA := 0.6
 const TILE := 88.0
 const SPACING := Vector2(130.0, 134.0)
 # Assez grand pour lire les cases ; ce qui dépasse se voit en glissant.
@@ -82,6 +86,7 @@ func setup(book: Carnet, scale: float) -> void:
 	var header := HFlowContainer.new()
 	header.add_theme_constant_override("h_separation", roundi(10 * text_scale))
 	header.add_theme_constant_override("v_separation", roundi(6 * text_scale))
+	header.theme = UiTheme.game_theme(roundf(8 * text_scale), 10)
 	page.add_child(header)
 	var title := _label("Carnet de route", 28, GOLD)
 	title.autowrap_mode = TextServer.AUTOWRAP_OFF
@@ -92,6 +97,7 @@ func setup(book: Carnet, scale: float) -> void:
 	for entry: Dictionary in Carnet.TABS:
 		var button := _button(entry.nom, header, choose_tab.bind(entry.id))
 		button.name = "Onglet_" + entry.id
+		button.toggle_mode = true
 		button.icon = picture(entry.image)
 		button.expand_icon = true
 		button.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -120,6 +126,7 @@ func setup(book: Carnet, scale: float) -> void:
 	page.add_child(animals_page)
 	var footer := HBoxContainer.new()
 	footer.add_theme_constant_override("separation", roundi(12 * text_scale))
+	footer.theme = UiTheme.game_theme()
 	page.add_child(footer)
 	reset_button = _button("Réinitialiser", footer, _on_reset)
 	reset_button.tooltip_text = "Tout décocher pour recommencer"
@@ -129,7 +136,7 @@ func setup(book: Carnet, scale: float) -> void:
 	var space := Control.new()
 	space.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	footer.add_child(space)
-	_button("Fermer (Échap ou O + C)", footer, func(): closed.emit())
+	_button("Fermer (Échap ou C)", footer, func(): closed.emit())
 	# 0.0.9.54 (optimisation) : caché, il ne se refait plus à chaque case cochée en jeu (5 à 9 ms) ; open() le refait.
 	notebook.changed.connect(func(_id):
 		if visible:
@@ -139,13 +146,13 @@ func setup(book: Carnet, scale: float) -> void:
 
 func _style_tabs() -> void:
 	for id: String in tab_buttons:
-		for state in ["normal", "hover", "pressed", "focus"]:
-			var fill := Color(0.3, 0.24, 0.52, 0.97) if id == tab else Color(0.17, 0.14, 0.32, 0.9)
-			tab_buttons[id].add_theme_stylebox_override(state, _box(fill.lightened(0.08) if state == "hover" else fill, GOLD if id == tab else Color(0.62, 0.55, 1.0, 0.35), 10, 8))
+		tab_buttons[id].set_pressed_no_signal(id == tab)
 
 # Un autre onglet : son arbre depuis le début, ou la page des animaux.
 func choose_tab(id: String) -> void:
 	if id == tab or not tab_buttons.has(id):
+		# Recliquer sur l'onglet ouvert : il reste choisi.
+		_style_tabs()
 		return
 	tab = id
 	if visible:
@@ -215,10 +222,12 @@ func _build_view(body: HBoxContainer) -> void:
 	plan = Control.new()
 	plan.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	plan.draw.connect(_draw_lines)
+	plan.theme = UiTheme.game_theme(roundf(6 * text_scale), 14)
 	view.add_child(plan)
 	for entry: Dictionary in Carnet.NODES:
 		var tile := Button.new()
 		tile.name = "Case_" + entry.id
+		tile.toggle_mode = true
 		tile.focus_mode = Control.FOCUS_NONE
 		tile.text = entry.nom
 		tile.icon = picture(entry.image)
@@ -366,13 +375,16 @@ func _style_tiles() -> void:
 		var tile: Button = tiles[entry.id]
 		tile.visible = true
 		var finished := notebook.is_done(entry.id)
-		var border := GOLD if entry.id == chosen else (DONE_COLOR if finished else Color(0.62, 0.55, 1.0, 0.55))
-		var fill := Color(0.2, 0.17, 0.38, 0.97) if entry.id != "depart" else Color(0.26, 0.2, 0.44, 0.97)
-		for state in ["normal", "hover", "pressed", "focus"]:
-			var style := _box(fill.lightened(0.08) if state == "hover" else fill, border, 14, 6, 3 if entry.id == chosen else 2)
-			tile.add_theme_stylebox_override(state, style)
+		# 0.1.2.3 (#375) : la règle commune des boutons ; une case faite : son bord et son nom en vert, sauf si elle est choisie.
+		tile.set_pressed_no_signal(entry.id == chosen)
+		for state in ["normal", "hover"]:
+			if finished:
+				tile.add_theme_stylebox_override(state, UiTheme.game_box(state, roundf(6 * text_scale), 14, DONE_COLOR))
+			else:
+				tile.remove_theme_stylebox_override(state)
 		tile.add_theme_color_override("font_color", DONE_COLOR if finished and entry.id != "depart" else Color(0.95, 0.95, 0.92))
-		tile.modulate = Color.WHITE if finished or notebook.is_open(entry.id) else Color(1.0, 1.0, 1.0, 0.5)
+		# Pas encore possible : plus pâle, mais lisible ; la case choisie jamais, on doit la retrouver d'un coup d'œil.
+		tile.modulate = Color.WHITE if entry.id == chosen or finished or notebook.is_open(entry.id) else Color(1.0, 1.0, 1.0, LATER_ALPHA)
 		marks[entry.id].visible = finished and entry.id != "depart"
 	plan.queue_redraw()
 

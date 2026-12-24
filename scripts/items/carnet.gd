@@ -1,5 +1,5 @@
 extends RefCounted
-# 0.0.8.16 (#208, demande de l'utilisateur) : Carnet de route (O + C, ou le menu Échap). Écran : carnet_ui.gd.
+# 0.0.8.16 (#208, demande de l'utilisateur) : Carnet de route (C, ou le menu Échap). Écran : carnet_ui.gd.
 # 0.1.1.1 (#272, demande de l'utilisateur) : en onglets (TABS) : Fabrication, Commandes, Récupérer, Animaux. Les trois
 # premiers sont chacun un petit arbre qui se lit de gauche à droite depuis « Départ », à-côtés dessous : une case (une image, deux ou trois
 # mots dessous) puis ses suites, dans l'ordre où l'on doit faire les choses ; les places sont calculées (place_of), aucune
@@ -25,7 +25,7 @@ const TABS := [
 # d'eux sur soi la coche. L'ordre des suites d'une même case : la première à sa droite, les autres sous elle
 # (« dessous » : elle aussi sous elle ; « plus_bas » : autant de lignes laissées à d'autres cases, son trait, gris, passe tout droit derrière elles). « apres » : la case à faire avant, si ce n'est pas « parent ».
 const NODES := [
-	{"id": "depart", "nom": "Départ", "onglet": "", "parent": "", "image": "objet:orbe_retour", "touches": "O + C : ce carnet",
+	{"id": "depart", "nom": "Départ", "onglet": "", "parent": "", "image": "objet:orbe_retour", "touches": "C : ce carnet",
 		"details": "De gauche à droite : du plus facile au plus difficile. Un clic sur une case : ses détails ; elle se coche toute seule quand c'est fait.\n\nL'ORBE DE RETOUR (Survie) : une dans une poche dès le début. En main, clic droit maintenu 1 s : retour au point de départ, et elle disparaît. Gardez-la pour sortir d'une grotte."},
 	# --- Fabrication ---
 	{"id": "tresser", "nom": "Ficelle", "onglet": "fabrication", "parent": "depart", "image": "menu:tresser", "touches": "F → Tresser", "objets": ["ficelle_ortie", "ficelle_lin", "ficelle_herbe"],

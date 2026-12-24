@@ -5,6 +5,7 @@ extends Control
 # 0.0.8.35 (#252) : points de repère : « Ajouter un repère » (là où l'on est), son nom à écrire dans la case à côté ;
 # un clic sur un repère le choisit (pour le renommer), « Supprimer » l'enlève. Nom et distance écrits sur la carte.
 const MapUI = preload("res://scripts/world/map_ui.gd")
+const UiTheme = preload("res://scripts/menus/ui_theme.gd")
 signal closed
 signal waypoints_changed
 
@@ -27,6 +28,8 @@ func setup(world_map, who: Node3D, scale_of_text: float) -> void:
 	text_scale = scale_of_text
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	# 0.1.2.3 (#375) : les boutons bien visibles, comme dans la fabrication.
+	theme = UiTheme.game_theme()
 	var bar := HBoxContainer.new()
 	bar.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	bar.offset_top = 12
@@ -81,7 +84,7 @@ func setup(world_map, who: Node3D, scale_of_text: float) -> void:
 		swatch.custom_minimum_size = Vector2(26.0, 26.0) * text_scale
 		swatch.focus_mode = Control.FOCUS_NONE
 		swatch.tooltip_text = "Couleur du repère"
-		for state in ["normal", "hover", "pressed", "disabled"]:
+		for state in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
 			var box := StyleBoxFlat.new()
 			box.bg_color = map.WAYPOINT_COLORS[index] if state != "disabled" else map.WAYPOINT_COLORS[index].darkened(0.6)
 			box.set_corner_radius_all(13)

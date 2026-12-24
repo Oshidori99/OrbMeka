@@ -12,9 +12,9 @@ extends Node3D
 # 2 ou 3, choisis parmi les nouveautés : liste NEWS_RUNNERS ([id, peau], peau vide pour un animal).
 # Chacun prend son modèle Blender, sinon une forme simple (character_model.gd, partagé avec le jeu).
 # Le reste du fichier (sol, gazon, plage, ciel, caméra) ne change pas d'une version à l'autre.
-const NEWS_VERSION := "0.1.2.2"
-const NEWS_TEXT := "Son : un volume par type, et un clic pour couper
-« Tester » tes images par seconde ; départ jamais bouché"
+const NEWS_VERSION := "0.1.2.3"
+const NEWS_TEXT := "Alt + C : le panneau de commandes, pour régler l'heure et le jour
+Boutons bien visibles ; le carnet s'ouvre avec C"
 
 # 0.0.3.25 : les nouveautés en aller-retour sur l'herbe libre, devant la place de sable et pierre (sous le panneau des
 # menus, vers la droite), chacune sur sa rangée.

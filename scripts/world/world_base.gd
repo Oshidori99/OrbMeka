@@ -312,6 +312,7 @@ func _update_day(delta: float) -> void:
 	# 0.0.8.43 : les jours passent (la lune) ; « Toujours le jour » : midi ; durée d'une journée réglable.
 	# 0.0.8.85 (demande de l'utilisateur) : figé, l'heure normale continue de tourner (normal_time, normal_day), montrée
 	# sous l'heure ; quand le temps repart, il reprend à l'heure normale.
+	# 0.1.2.3 (#199) : heure ou jour réglés par le joueur : l'heure normale garde son écart (time_shift) et tourne aussi.
 	var frozen := day_cycle == "day"
 	if frozen:
 		day_time = 720.0
@@ -320,15 +321,13 @@ func _update_day(delta: float) -> void:
 			normal_day += 1
 		normal_time = DayNight.day_wrap(ahead)
 	else:
-		if _was_frozen:
-			day_time = normal_time
-			day_count = normal_day
+		_leave_frozen()
 		var next := day_time + delta * minutes_per_second()
 		if next >= DayNight.DAY:
 			day_count += 1
 		day_time = DayNight.day_wrap(next)
-		normal_time = day_time
-		normal_day = day_count
+		normal_time = origin_time()
+		normal_day = origin_day()
 	if frozen != _was_frozen:
 		_was_frozen = frozen
 		_place_under_map()
@@ -356,6 +355,83 @@ func _update_day(delta: float) -> void:
 	var clock_key := [int(day_time), day_count, int(normal_time), normal_day]
 	if is_instance_valid(clock_label) and clock_key != _clock_key:
 		_clock_key = clock_key
+		clock_label.text = clock_text()
+
+# --- 0.1.2.3 (#199, demande de l'utilisateur) : régler l'heure et le jour (panneau de commandes, command_time.gd) ---
+# time_shift : minutes entières entre le temps affiché (day_count, day_time) et le temps d'origine, jamais perdu ; 0 : rien
+# n'est changé. Ce qui se voit (lumière, ciel, lune, musique, sommeil) suit le temps affiché ; ce qui se compte en jours
+# passés (retours, nids, souvenirs, humeurs, tapes) suit le temps d'origine : un saut de 50 jours ne dérègle rien.
+const LAST_DAY := 9999
+var time_shift := 0
+
+# Le temps d'origine : le jour (0 : le premier) et l'heure (minutes).
+func origin_day() -> int:
+	return maxi(day_count + floori((day_time - time_shift) / DayNight.DAY), 0)
+
+func origin_time() -> float:
+	return DayNight.day_wrap(day_time - time_shift)
+
+# « Toujours le jour » : l'heure est figée à midi, rien à régler.
+func can_set_time() -> bool:
+	return day_cycle != "day"
+
+func time_changed() -> bool:
+	return time_shift != 0
+
+# Heure voulue (0 à 23, 0 à 59), le même jour ; les secondes restent, l'écart est donc toujours en minutes entières.
+func set_clock(hour: int, minute: int) -> bool:
+	if not can_set_time() or hour < 0 or hour > 23 or minute < 0 or minute > 59:
+		return false
+	_leave_frozen()
+	_shift_time(hour * 60 + minute - int(day_time))
+	return true
+
+# Jour voulu, comme sur l'horloge : 1 (le premier) à LAST_DAY, à la même heure.
+func set_day(day: int) -> bool:
+	if not can_set_time() or day < 1 or day > LAST_DAY:
+		return false
+	_leave_frozen()
+	_shift_time((day - 1 - day_count) * int(DayNight.DAY))
+	return true
+
+func reset_time() -> bool:
+	if not can_set_time():
+		return false
+	_leave_frozen()
+	_shift_time(-time_shift)
+	return true
+
+func _shift_time(minutes: int) -> void:
+	if minutes == 0:
+		return
+	time_shift += minutes
+	_show_minutes(float(day_count) * DayNight.DAY + day_time + minutes)
+	normal_time = origin_time()
+	normal_day = origin_day()
+	inventory_unsaved = true
+	show_time_now()
+
+# Le jour n'est plus figé : le temps repart de l'heure normale (avec son écart). Aussi avant un réglage, l'arbre en pause.
+func _leave_frozen() -> void:
+	if not _was_frozen or not can_set_time():
+		return
+	_was_frozen = false
+	_show_minutes(float(normal_day) * DayNight.DAY + normal_time + time_shift)
+	_place_under_map()
+
+func _show_minutes(total: float) -> void:
+	day_count = maxi(floori(total / DayNight.DAY), 0)
+	day_time = DayNight.day_wrap(total)
+
+# Lumière, ciel, lune et horloge tout de suite, même l'arbre en pause (_update_day ne tourne pas).
+func show_time_now() -> void:
+	if sun_light != null and is_instance_valid(environment):
+		apply_day_light()
+		_update_moon()
+		_sky_wait = sky_pause()
+		_sky_time = day_time
+		apply_day_sky()
+	if is_instance_valid(clock_label):
 		clock_label.text = clock_text()
 
 # 0.0.8.85 (demande de l'utilisateur) : « 12h10, jour 3 » ; jour figé : en dessous, l'heure et le jour qu'il serait si
@@ -645,7 +721,7 @@ func play_ui(sound: String, volume_db: float = 0.0) -> void:
 const DESTINATION_SECONDS := 2.0
 var destination_time := 0.0
 
-# --- 0.0.8.16 (#208, demande de l'utilisateur) : Carnet de route (O + C, ou le menu Échap ; carnet.gd, carnet_ui.gd) ---
+# --- 0.0.8.16 (#208, demande de l'utilisateur) : Carnet de route (C, ou le menu Échap ; carnet.gd, carnet_ui.gd) ---
 # Les cases (commandes) se cochent quand on les fait ; les étapes du chemin (Survie) quand on a l'objet sur soi. La première
 # fois qu'on entre dans un monde, un message dit comment l'ouvrir.
 const Carnet = preload("res://scripts/items/carnet.gd")

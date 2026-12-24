@@ -8,6 +8,7 @@ extends HBoxContainer
 const Species = preload("res://scripts/animals/animal_species.gd")
 const Card = preload("res://scripts/animals/animal_card.gd")
 const Inventory = preload("res://scripts/items/inventory.gd")
+const UiTheme = preload("res://scripts/menus/ui_theme.gd")
 
 signal turned
 
@@ -43,11 +44,13 @@ func setup(scale: float) -> void:
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	grid.add_theme_constant_override("h_separation", roundi(14 * text_scale))
 	grid.add_theme_constant_override("v_separation", roundi(14 * text_scale))
+	grid.theme = UiTheme.game_theme(roundf(6 * text_scale), roundi(14 * text_scale))
 	left.add_child(grid)
 	for species: String in Species.SPECIES:
 		var info: Dictionary = Species.SPECIES[species]
 		var tile := Button.new()
 		tile.name = "Animal_" + species
+		tile.toggle_mode = true
 		tile.focus_mode = Control.FOCUS_NONE
 		tile.custom_minimum_size = Vector2.ONE * roundf(TILE * text_scale)
 		tile.pressed.connect(func() -> void:
@@ -124,9 +127,13 @@ func choose(species: String) -> void:
 	for id: String in tiles:
 		var tile: Button = tiles[id]
 		var shown := known(id)
-		var color: Color = Card.KIND_COLORS[clampi(int(Species.SPECIES[id].kind), 0, 2)] if shown else Color(0.62, 0.55, 1.0, 0.35)
-		for state in ["normal", "hover", "pressed", "focus"]:
-			tile.add_theme_stylebox_override(state, _box(Color(0.2, 0.17, 0.38, 0.97).lightened(0.08 if state == "hover" else 0.0), Color(1.0, 0.86, 0.55) if id == chosen else color, 4 if id == chosen else 2, 6))
+		# 0.1.2.3 (#375) : la règle commune des boutons, le bord à la couleur de la famille ; choisie : fond ocre, bord sable.
+		tile.set_pressed_no_signal(id == chosen)
+		for state in ["normal", "hover"]:
+			if shown:
+				tile.add_theme_stylebox_override(state, UiTheme.game_box(state, roundf(6 * text_scale), roundi(14 * text_scale), Card.KIND_COLORS[clampi(int(Species.SPECIES[id].kind), 0, 2)]))
+			else:
+				tile.remove_theme_stylebox_override(state)
 		tile.get_node("Portrait").modulate = Color.WHITE if shown else Color(0.1, 0.08, 0.18, 0.9)
 		tile.get_node("Inconnu").visible = not shown
 		tile.tooltip_text = str(Species.SPECIES[id].name) if shown else "Pas encore rencontré"

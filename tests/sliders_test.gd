@@ -92,7 +92,7 @@ func _run() -> void:
 	var ok := true
 	for size in [Vector2i(800, 450), Vector2i(1280, 720)]:
 		root.size = size
-		for section in ["general", "video", "attributes"]:
+		for section in ["general", "video", "sound", "attributes"]:
 			app.show_page("settings")
 			app.show_settings_section(section)
 			await process_frame

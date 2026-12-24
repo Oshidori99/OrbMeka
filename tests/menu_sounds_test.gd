@@ -1,6 +1,6 @@
 extends SceneTree
 # 0.0.4.11 (#96) : sons des menus (enregistrés depuis la 0.1.2.2, #293) ; survol, clic, retour ; volume dans
-# Paramètres généraux → Son (0 = muet), enregistré dans parametres-generaux.json.
+# Paramètres → Son (0 = muet), enregistré dans parametres-generaux.json.
 const Settings = preload("res://scripts/menus/user_settings.gd")
 const MenuSounds = preload("res://scripts/menus/menu_sounds.gd")
 const GameSounds = preload("res://scripts/sounds/game_sounds.gd")

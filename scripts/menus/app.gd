@@ -429,7 +429,7 @@ La graine et le terrain initial sont conservés." % Catalog.MAX_NAME_LENGTH])
 	# 0.0.3.9 : Paramètres aussi en pause, juste sous Reprendre (sans Attributs dans un monde par défaut).
 	pause_settings_button = _button("Paramètres", pause_page, open_pause_settings)
 	# 0.0.8.16 (#208, demande de l'utilisateur) : le Carnet de route aussi depuis le menu Échap.
-	notebook_button = _button("Carnet de route (O + C)", pause_page, open_notebook_from_pause)
+	notebook_button = _button("Carnet de route (C)", pause_page, open_notebook_from_pause)
 	info_button = _button("Informations du monde", pause_page, open_world_info)
 	# 0.0.8.1 (#188) : en Créatif seulement, revenir au point de départ (aussi : touche H par défaut).
 	home_button = _button("Revenir au point de départ", pause_page, go_home_from_pause)
@@ -546,6 +546,10 @@ func show_page(next_page: String) -> void:
 	if page == "settings" and next_page != "settings" and layout_pending():
 		apply_layout()
 	page = next_page
+	# 0.1.2.3 (#199) : le panneau de commandes a sa propre fenêtre, à la place de celle des menus.
+	menu_panel.visible = page != "commands"
+	if page != "commands":
+		_drop_commands()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	menu_root.visible = true
 	fit_menus_to_window()
@@ -573,6 +577,7 @@ func show_page(next_page: String) -> void:
 		# 0.0.7 : l'onglet Monde n'existe qu'en partie ; hors partie, Paramètres généraux s'ouvre en premier.
 		var in_world := is_instance_valid(active_world)
 		settings_tabs.world.visible = in_world
+		settings_tabs.commands.visible = in_world
 		if in_world:
 			_refresh_world_section()
 		# 0.1.1.3 : « Tester le clavier et monde de test » quitterait la partie : seulement depuis l'accueil.
@@ -621,6 +626,8 @@ func show_page(next_page: String) -> void:
 		info_back_button.grab_focus()
 	elif page == "delete":
 		cancel_delete_button.grab_focus()
+	elif page == "commands":
+		commands_panel.focus_first()
 	else:
 		play_button.grab_focus()
 
@@ -1015,11 +1022,13 @@ func is_old_world(item: Dictionary) -> bool:
 func _draw_old_world_marks() -> void:
 	var font := world_list.get_theme_font("font")
 	var font_size := world_list.get_theme_font_size("font_size")
+	# 0.1.2.3 (#375) : le jaune ne se voyait presque pas en thème clair : l'ocre foncé de ce thème.
+	var color: Color = UiTheme.palette("light").accent if settings.values.theme_mode == "light" else Color("#ffd23f")
 	for index in range(world_list.item_count):
 		if is_old_world(catalog.find_world(str(world_list.get_item_metadata(index)))):
 			var rect := world_list.get_item_rect(index)
 			var y := rect.position.y - world_list.get_v_scroll_bar().value + (rect.size.y + font.get_ascent(font_size) - font.get_descent(font_size)) / 2.0
-			world_list.draw_string(font, Vector2(world_list.size.x - 30.0, y), "!", HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color("#ffd23f"))
+			world_list.draw_string(font, Vector2(world_list.size.x - 30.0, y), "!", HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
 
 func open_world(id: String, prepared: RefCounted = null, behind_loading := false) -> void:
 	var item: Dictionary = catalog.find_world(id)
@@ -1436,6 +1445,7 @@ func _close_menu() -> void:
 	var focus := get_viewport().gui_get_focus_owner()
 	if focus != null:
 		focus.release_focus()
+	_drop_commands()
 	menu_root.hide()
 	page = "playing"
 	get_tree().paused = false
@@ -1558,12 +1568,83 @@ func open_world_info() -> void:
 	show_page("world_info")
 
 func resume_game() -> void:
-	if page != "pause" or not is_instance_valid(active_world):
+	if not page in ["pause", "commands"] or not is_instance_valid(active_world):
 		return
 	_close_menu()
 	# Écran « À bout de forces… » ouvert : la souris reste libre pour son bouton.
 	if not active_world.death_open:
 		active_world.player.resume_controls()
+
+# --- Panneau de commandes (0.1.2.3, #199, demande de l'utilisateur) : Alt + C, scripts/menus/commands/command_panel.gd ---
+# Une page du menu comme la pause (world.menu_open : aucune touche n'arrive au jeu), mais le monde reste dessiné derrière :
+# une heure changée se voit tout de suite, même arrêté. Fait à l'ouverture, effacé à la fermeture.
+# Ouvert depuis le jeu (Alt + C), ou depuis Paramètres → Commandes : on revient d'où l'on vient.
+var commands_panel: Control
+# La page de Paramètres d'où l'on vient (settings_place) ; vide : le jeu.
+var commands_origin: Dictionary = {}
+
+func toggle_commands() -> void:
+	if page == "commands":
+		leave_commands()
+	else:
+		open_commands()
+
+func open_commands() -> void:
+	if not page in ["playing", "settings"] or not is_instance_valid(active_world):
+		return
+	if page == "settings":
+		commands_origin = settings_place()
+		# Taille des menus ou thème changés à l'instant : le panneau les prend.
+		if layout_pending():
+			apply_layout()
+		_apply_appearance_if_changed()
+	else:
+		if active_world.death_open or active_world.gift_open:
+			return
+		commands_origin = {}
+		active_world.close_inventory(false)
+		active_world.close_crafting(false)
+		active_world.close_notebook(false)
+		active_world.close_map(false)
+		active_world.player.release_controls()
+		active_world.menu_open = true
+	# Le monde se voit en direct (plus de photo), arrêté ou non selon l'interrupteur.
+	_apply_pause_choice()
+	commands_panel = load("res://scripts/menus/commands/command_panel.gd").new()
+	menu_root.add_child(commands_panel)
+	commands_panel.setup(self, active_world)
+	show_page("commands")
+
+# Première page quittée (flèche, Échap) ou Alt + C : le jeu, ou la même page de Paramètres.
+func leave_commands() -> void:
+	if page != "commands":
+		return
+	if commands_origin.is_empty():
+		resume_game()
+	else:
+		return_to_settings(commands_origin)
+
+func _drop_commands() -> void:
+	if is_instance_valid(commands_panel):
+		commands_panel.hide()
+		commands_panel.queue_free()
+	commands_panel = null
+
+# Ouvrir › Menus : un écran du jeu (opens : la fonction du monde), ou une page du menu Échap (Paramètres, Informations).
+func open_from_commands(opens: String) -> void:
+	if page != "commands" or not is_instance_valid(active_world):
+		return
+	if opens in ["settings", "world_info"]:
+		active_world.save_now()
+		_refresh_pause_choice()
+		show_page("pause")
+		if opens == "settings":
+			open_pause_settings()
+		else:
+			open_world_info()
+		return
+	resume_game()
+	active_world.call(opens)
 
 var notebook_button: Button
 
@@ -1592,7 +1673,7 @@ func _unhandled_input(event: InputEvent) -> void:
 # F1 et F3 par défaut, modifiables depuis 0.0.5.10 (Contrôles → Raccourcis) ; Échap reste réservé.
 func _menu_shortcut(event: InputEvent) -> void:
 	# Paramètres ouverts depuis la pause comptent comme une page de la partie (F1, F3).
-	var in_game_pages := ["playing", "pause", "world_info", "settings"] if is_instance_valid(active_world) else ["playing", "pause", "world_info"]
+	var in_game_pages := ["playing", "pause", "world_info", "settings", "commands"] if is_instance_valid(active_world) else ["playing", "pause", "world_info"]
 	# 0.1.1.1 (#369) : I ou F qui finit une combinaison (R tenu, puis I : une poignée) n'ouvre rien.
 	if event is InputEventKey and Controls.YIELDS_TO_COMBOS.any(func(action: String) -> bool: return event.is_action_pressed(action)) and key_combos.in_combo(event):
 		return
@@ -1607,9 +1688,13 @@ func _menu_shortcut(event: InputEvent) -> void:
 	elif page == "playing" and is_instance_valid(active_world) and event.is_action_pressed("map"):
 		active_world.toggle_map()
 		get_viewport().set_input_as_handled()
-	# 0.0.8.16 (#208) : Carnet de route (O + C par défaut).
+	# 0.0.8.16 (#208) : Carnet de route (C par défaut).
 	elif page == "playing" and is_instance_valid(active_world) and event.is_action_pressed("notebook"):
 		active_world.toggle_notebook()
+		get_viewport().set_input_as_handled()
+	# 0.1.2.3 (#199) : panneau de commandes (Alt + C par défaut).
+	elif page in ["playing", "commands"] and is_instance_valid(active_world) and event.is_action_pressed("commands"):
+		toggle_commands()
 		get_viewport().set_input_as_handled()
 	elif page == "playing" and is_instance_valid(active_world) and not active_world.inventory_open and event.is_action_pressed("go_home"):
 		active_world.go_home()
@@ -1639,9 +1724,12 @@ func _input(event: InputEvent) -> void:
 	if _keyboard_event(event):
 		get_viewport().set_input_as_handled()
 		return
-	# 0.0.8.35 : pas de raccourci pendant qu'on écrit (nom d'un repère…).
-	if (event is InputEventKey or event is InputEventMouseButton) and not (event is InputEventKey and get_viewport().gui_get_focus_owner() is LineEdit):
-		_send_combos(key_combos.feed(event, Time.get_ticks_msec()))
+	# 0.0.8.35 : pas de raccourci pendant qu'on écrit (nom d'un repère…). 0.1.2.3 : dans un champ du panneau de commandes, un seul
+	# (Alt + C, qui le ferme) ; les autres combinaisons ne font rien.
+	var writing := event is InputEventKey and get_viewport().gui_get_focus_owner() is LineEdit
+	if (event is InputEventKey or event is InputEventMouseButton) and not (writing and page != "commands"):
+		var changes: Array = key_combos.feed(event, Time.get_ticks_msec())
+		_send_combos(changes.filter(func(change: Array) -> bool: return change[0] == "commands" or not change[1]) if writing else changes)
 	if event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN] and wheel_scroll(event):
 		get_viewport().set_input_as_handled()
 	# Un champ de saisie actif garde Échap pour lui : on le reprend pour quitter la page.
@@ -1700,6 +1788,9 @@ func _cancel_page() -> void:
 		active_world.close_inventory()
 	elif page == "playing":
 		pause_game()
+	elif page == "commands":
+		# 0.1.2.3 (#199) : Échap, comme la flèche : remonte d'un dossier, puis quitte le panneau.
+		commands_panel.go_back()
 	elif page == "world_info":
 		show_page("pause")
 	elif page == "pause":

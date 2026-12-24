@@ -900,9 +900,10 @@ var celeste_bolts := 0
 var celeste_bolt_at := -100000.0
 var celeste_node: Node3D
 
-# Le temps de jeu en minutes depuis le début du monde (jours passés et heure du jour).
+# Le temps de jeu en minutes depuis le début du monde (jours passés et heure du jour). 0.1.2.3 (#199) : le temps d'origine,
+# que régler l'heure ou le jour ne change pas (tapes, éclairs, nids et loges).
 func game_minutes() -> float:
-	return float(day_count) * DayNight.DAY + day_time
+	return float(day_count) * DayNight.DAY + day_time - time_shift
 
 func celestial_tap() -> void:
 	var now := game_minutes()

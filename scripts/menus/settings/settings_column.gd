@@ -7,7 +7,12 @@ extends "res://scripts/menus/app_base.gd"
 # Un dossier de plus : une ligne dans SETTINGS_SECTIONS et son fichier dans scripts/menus/settings/, avec _build_<dossier>_section(parent).
 # Un sous-menu de plus : _settings_page() dans le fichier du dossier.
 
-const SECTION_IMAGES := {"world": "reglage_monde", "general": "reglage_generaux", "video": "reglage_video", "controls": "reglage_controles",
+# Menu latéral de Paramètres : sections dans l'ordre des boutons ; la première s'ouvre par défaut.
+# 0.0.7 : Monde (réglages du monde en cours, dont le mode de jeu) tout en haut, seulement en partie.
+# 0.1.2.3 (#199, demande de l'utilisateur) : Commandes, seulement en partie aussi : pas un dossier, il ouvre le panneau de
+# commandes (celui d'Alt + C) à la place des Paramètres.
+const SETTINGS_SECTIONS := {"world": "Monde", "general": "Paramètres généraux", "video": "Vidéo", "sound": "Son", "controls": "Contrôles", "commands": "Commandes", "character": "Personnage", "attributes": "Attributs", "help": "Aide et info"}
+const SECTION_IMAGES := {"world": "reglage_monde", "general": "reglage_generaux", "video": "reglage_video", "sound": "reglage_son", "controls": "reglage_controles", "commands": "reglage_vitesses",
 	"character": "reglage_personnage", "attributes": "reglage_attributs", "help": "reglage_aide"}
 const NAV_IMAGE := 28.0
 const BACK_TEXT := "← Retour"
@@ -37,6 +42,9 @@ func _add_setting_category(_parent: Node, _category: String, _data: Dictionary) 
 func _restore_fields() -> void:
 	pass
 
+func open_commands() -> void:
+	pass
+
 func _build_settings_page(stack: Node) -> void:
 	var page_box := _page(stack, "Paramètres")
 	_sep(page_box, 10)
@@ -64,6 +72,11 @@ func _build_settings_page(stack: Node) -> void:
 	settings_nav_scroll.get_child(0).add_child(settings_main)
 	var group := ButtonGroup.new()
 	for section in SETTINGS_SECTIONS:
+		if section == "commands":
+			var tab := _nav_button(settings_main, SETTINGS_SECTIONS.commands, SECTION_IMAGES.commands, null, open_commands)
+			tab.toggle_mode = false
+			settings_tabs[section] = tab
+			continue
 		settings_tabs[section] = _nav_button(settings_main, SETTINGS_SECTIONS[section], SECTION_IMAGES[section], group, show_settings_section.bind(section))
 		# Tout le dossier : ce qui est commun à ses sous-menus, et leurs contenus.
 		var box := VBoxContainer.new()
@@ -243,6 +256,19 @@ func leave_settings() -> void:
 		close_settings()
 	else:
 		leave_settings_section()
+
+# 0.1.2.3 (#199) : où l'on en est dans Paramètres, et y revenir (en quittant le panneau de commandes).
+func settings_place() -> Dictionary:
+	return {"section": settings_section, "page": settings_page, "topic": help_topic}
+
+func return_to_settings(place: Dictionary) -> void:
+	show_page("settings")
+	show_settings_section(place.section, false)
+	if not str(place.page).is_empty():
+		show_settings_page(place.page)
+	if not str(place.topic).is_empty():
+		open_help_topic(place.topic)
+	settings_tabs.commands.grab_focus()
 
 # Bouton du bas : vers la pause en partie, sinon vers l'accueil.
 func close_settings() -> void:

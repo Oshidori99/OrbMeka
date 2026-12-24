@@ -1,5 +1,5 @@
 extends SceneTree
-# 0.0.8.16 (#208), refait en onglets en 0.1.1.1 (#272, #325, demandes de l'utilisateur) : Carnet de route (O + C, menu
+# 0.0.8.16 (#208), refait en onglets en 0.1.1.1 (#272, #325, demandes de l'utilisateur) : Carnet de route (C, avant O + C ; menu
 # Échap) :
 # - quatre onglets : Fabrication (d'abord), Commandes, Récupérer, Animaux ; les trois premiers : un arbre depuis « Départ » :
 #   la première suite d'une case à sa droite, sur la même ligne ; les autres (et « dessous ») sous elle, dans sa colonne ;
@@ -14,6 +14,7 @@ const Inventory = preload("res://scripts/items/inventory.gd")
 const Controls = preload("res://scripts/menus/controls.gd")
 const Carnet = preload("res://scripts/items/carnet.gd")
 const CarnetUI = preload("res://scripts/items/carnet_ui.gd")
+const UiTheme = preload("res://scripts/menus/ui_theme.gd")
 const AnimalsPage = preload("res://scripts/items/carnet_animaux.gd")
 const Animals = preload("res://scripts/animals/animals.gd")
 const Species = preload("res://scripts/animals/animal_species.gd")
@@ -116,7 +117,7 @@ func _data() -> void:
 	check(chain(["depart", "deplacer", "inventaire", "actions"]) and chain(["inventaire", "fabrication", "detecteur"]) and Carnet.node("deplacer").onglet == "commandes", "Commandes: moving first, then the inventory, the actions, crafting and its detector")
 	check(chain(["depart", "cailloux", "fibres", "branche"]) and Carnet.node("cailloux").onglet == "recuperer" and Carnet.node("defeuiller").onglet == "recuperer", "Récupérer: pebbles, fibres, branch, easiest first")
 	# Les touches écrites sont celles des réglages de départ.
-	check(Controls.ACTIONS.notebook.default.key == KEY_O and Controls.ACTIONS.notebook.default.second.key == KEY_C, "O + C opens it (modifiable)")
+	check(Controls.ACTIONS.notebook.default.key == KEY_C and not Controls.ACTIONS.notebook.default.has("second"), "C alone opens it (0.1.2.3, modifiable)")
 	check(Carnet.node("inventaire").touches == "I" and Controls.ACTIONS.inventory.default.key == KEY_I and not Controls.ACTIONS.inventory.default.has("second"), "Inventaire: « I », the true key")
 	check(Carnet.node("fabrication").touches == "F" and Controls.ACTIONS.crafting.default.key == KEY_F and not Controls.ACTIONS.crafting.default.has("second"), "Fabrication: « F », the true key")
 	# 0.1.1.1 : toutes les commandes du carnet, avec leurs vraies touches (aucune ancienne ne peut rester).
@@ -213,7 +214,7 @@ func _in_world() -> void:
 	await frames(5)
 	var world: Node3D = app.active_world
 	# 0.0.8.35 : un rappel en bas, jusqu'à la première ouverture (avant : un message de 9 s).
-	check(world.notebook_seen and world.notebook_reminder.visible and world.notebook_reminder.text.contains("O + C"), "a new world: how to open it, at the bottom")
+	check(world.notebook_seen and world.notebook_reminder.visible and world.notebook_reminder.text.begins_with("C : "), "a new world: how to open it, at the bottom")
 	check(is_instance_valid(app.notebook_button) and app.notebook_button.text.begins_with("Carnet de route"), "a button in the Échap menu")
 	check(world.held_text() == "Main vide", "empty hand: « Main vide »")
 	# (Une poche vide : la première tient l'orbe de retour du début.)
@@ -339,6 +340,10 @@ func _screen() -> void:
 	done_book.notebook = Carnet.new()
 	for id in ["eclat", "gourdin", "cordelette", "sac"]:
 		done_book.notebook.mark(id)
+	# 0.1.2.3 (#422) : ce trait-là, presque la couleur du fond : on le devine (plus de 1), à peine (moins de 1,3) ; les autres, non.
+	var back := Color(0.09, 0.075, 0.18)
+	var behind := UiTheme.contrast(back.blend(CarnetUI.BEHIND_COLOR), back)
+	check(behind > 1.05 and behind < 1.3 and UiTheme.contrast(back.blend(CarnetUI.LINE_COLOR), back) > 2.5, "the line to Gourdin almost has the colour of the page (%.2f), the others stay visible" % behind)
 	check(ui.line_color(Carnet.node("gourdin"), "eclat") == CarnetUI.BEHIND_COLOR and done_book.line_color(Carnet.node("gourdin"), "eclat") == CarnetUI.BEHIND_COLOR, "the line to Gourdin is grey, even once done")
 	check(ui.line_color(Carnet.node("sac"), "cordelette") == CarnetUI.LINE_COLOR and done_book.line_color(Carnet.node("sac"), "cordelette").is_equal_approx(Color(CarnetUI.DONE_COLOR, 0.8)), "the line Cordelette → Sac en filet is a normal one, green once done")
 	done_book.free()

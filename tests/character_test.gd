@@ -38,7 +38,7 @@ func _run() -> void:
 	current_scene = app
 	await process_frame
 	var tabs: Array = app.settings_tabs.keys()
-	check(tabs.find("character") == tabs.find("controls") + 1 and tabs.find("attributes") == tabs.find("character") + 1 and app.settings_tabs.character.text == "Personnage", "Personnage tab between Contrôles and Attributs")
+	check(tabs.find("commands") == tabs.find("controls") + 1 and tabs.find("character") == tabs.find("commands") + 1 and tabs.find("attributes") == tabs.find("character") + 1 and app.settings_tabs.character.text == "Personnage", "Personnage tab between Contrôles, Commandes (0.1.2.3) and Attributs")
 	# 0.0.7.20 : à l'accueil, pas les modèles des autres personnages (seulement ceux de la vitrine) ; aucun aperçu monté.
 	check(not CharacterPreview.model_loaded("boy9") and not CharacterPreview.model_loaded("girl14") and app.character_previews.values().all(func(preview): return preview.viewport == null), "home reads only the showcase models, no preview built")
 	app.show_page("settings")

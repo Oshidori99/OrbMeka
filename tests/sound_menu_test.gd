@@ -60,12 +60,23 @@ func _run() -> void:
 	current_scene = app
 	await process_frame
 	app.show_page("settings")
+	# 0.1.2.3 (#429) : un dossier à part, avec trois sous-menus ; le premier s'ouvre tout de suite.
+	app.settings_tabs.sound.pressed.emit()
 	await process_frame
+	check(app.settings_tabs.sound.text == "Son" and app.settings_tabs.sound.icon == app.MenuImages.texture("reglage_son") and app.settings_tabs.sound.icon != null and app.settings_column_title.text == "Son", "Son: a folder of its own, with its picture")
+	check(app.settings_pages.sound.keys() == ["Volumes", "Appareil", "Sous l'eau et en grotte"] and app.settings_page == "Volumes" and app.settings_pages.sound.values().all(func(entry: Dictionary) -> bool: return entry.tab.icon != null), "its sub-menus: volumes, device, under water and in caves, each with a picture")
+	check(not app.settings_pages.general.has("Son") and not app.settings_sections.general.is_ancestor_of(app.setting_sliders.master_volume), "nothing left in Paramètres généraux")
+	check(app.sound_pages(true, false).keys() == ["Volumes"] and app.sound_pages(true, true).keys() == ["Volumes", "Sous l'eau et en grotte"], "Web: no sub-menu for what the browser does not have")
 	check(near(GameSounds.volume_of("Musique"), 35.0) and near(GameSounds.volume_of("Effets"), 20.0) and near(GameSounds.volume_of("Ambiance"), 45.0) and near(GameSounds.volume_of("Animaux"), 20.0) and near(master(), 100.0), "the volumes of the earlier version are heard the same")
-	var category: Dictionary = app.GENERAL_PAGES.Son[1].Son
+	var category: Dictionary = app.SOUND_PAGES.Volumes[1].Volumes
 	check(category.keys == TYPES.map(func(type: String) -> String: return type + "_volume"), "general volume first, then one bar per type")
 	check(TYPES.all(func(type: String) -> bool: return app.sound_buttons[type].is_visible_in_tree() and app.sound_buttons[type].icon != null and app.sound_buttons[type].text.is_empty() and app.sound_buttons[type].get_index() == app.setting_sliders[type + "_volume"].get_index() - 1), "a loudspeaker (picture only) just before each bar")
+	app.show_settings_page("Appareil")
+	check(app.sound_output_list.is_visible_in_tree() and app.sound_output_list.item_count > 0 and not app.sound_buttons.master.is_visible_in_tree(), "the device has its own page, its list already filled")
+	app.show_settings_page("Sous l'eau et en grotte")
 	check(app.choice_switches.water_muffle.is_visible_in_tree() and app.choice_switches.cave_echo.is_visible_in_tree(), "two switches: under water, in caves")
+	app.show_settings_page("Volumes")
+	await process_frame
 	# --- Chaque type sur son bus ---
 	var values := {"master_volume": 90.0, "music_volume": 11.0, "ambience_volume": 22.0, "effects_volume": 33.0, "animals_volume": 44.0, "character_volume": 50.0, "menu_volume": 66.0}
 	for key in values:
@@ -142,7 +153,7 @@ func _run() -> void:
 	app.setting_resets.animals_volume.pressed.emit()
 	check(settings.values.animals_on == "on" and settings.values.animals_volume == 80.0 and settings.values.master_on == "off", "↻ of a line: its volume and its sound back, not the others")
 	app._choose("music_on", "off")
-	app.category_resets.Son.pressed.emit()
+	app.category_resets.Volumes.pressed.emit()
 	check(TYPES.all(func(type: String) -> bool: return settings.values[type + "_on"] == "on" and settings.values[type + "_volume"] == Settings.default_of(type + "_volume")), "↻ of the category: everything back")
 	# --- Sous l'eau, en grotte ---
 	GameSounds.set_muffle(1.0)
@@ -194,8 +205,31 @@ func _run() -> void:
 	check(Settings.new(fixture).sound_output == "Casque" and AudioServer.output_device == "Default", "chosen device kept after a restart; unplugged: the computer's own plays")
 	app._fill_sound_outputs(PackedStringArray(["Default"]))
 	check(list.get_item_text(list.selected) == "Casque (débranché)", "an unplugged device is shown as such")
-	app.reset_category("Son")
+	app.reset_category("Volumes")
+	check(settings.sound_output == "Casque", "↻ of the volumes leaves the device alone")
+	app.category_resets.Appareil.pressed.emit()
 	check(settings.sound_output.is_empty() and Settings.new(fixture).sound_output.is_empty() and list.selected == 0, "↻ gives the sound back to the computer's own device")
+	root.remove_child(app)
+	app.queue_free()
+	await process_frame
+	# --- Web (0.1.2.3, #429) : les volumes seuls, sans sous-menus ; tout le reste marche pareil ---
+	var web := GDScript.new()
+	web.source_code = "extends \"res://scripts/menus/app.gd\"\nfunc _build_sound_section(parent: Node, _list := {}) -> void:\n\tsuper(parent, sound_pages(true, false))\n"
+	web.reload()
+	app = load("res://scenes/main.tscn").instantiate()
+	app.set_script(web)
+	app.settings = Settings.new(fixture)
+	app.catalog = load("res://scripts/world/world_catalog.gd").new(fixture + ".worlds")
+	app._world_asked = true
+	root.add_child(app)
+	current_scene = app
+	await process_frame
+	app.show_page("settings")
+	app.settings_tabs.sound.pressed.emit()
+	await process_frame
+	check(app.settings_main.visible and not app.settings_pages.has("sound") and app.sound_buttons.master.is_visible_in_tree() and app.sound_output_list == null and not app.choice_switches.has("water_muffle"), "Web: Son opens directly on the volumes, no empty sub-menu")
+	app.setting_sliders.music_volume.value = 12.0
+	check(app.settings.values.music_volume == 12.0 and Settings.new(fixture).values.music_volume == 12.0 and Settings.new(fixture).values.water_muffle == "on", "Web: volumes saved, the hidden switches keep their value")
 	root.remove_child(app)
 	app.queue_free()
 	await process_frame
