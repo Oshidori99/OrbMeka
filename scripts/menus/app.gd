@@ -58,7 +58,7 @@ func _build_interface() -> void:
 	backdrop.material.shader = BackdropShader
 	menu_root.add_child(backdrop)
 	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	# Launcher (0.0.4.1) : fond opaque qui cache le monde de l'accueil.
+	# Fond opaque pendant le chargement d'un monde (0.0.7.24).
 	launcher_screen = ColorRect.new()
 	launcher_screen.color = UiTheme.LAUNCHER_SCREEN
 	launcher_screen.visible = false
@@ -100,57 +100,10 @@ func _build_interface() -> void:
 	information_button = _button("Aide et info", home, open_help)
 	history_button = _button("Historique des versions", home, open_history)
 	# 0.0.4 : launcher puis Quitter, tout en bas (pas de Quitter dans un navigateur).
+	# 0.1.3.1 (#251) : le launcher n'est plus une page du jeu : il a son propre écran (scripts/launcher/).
 	launcher_button = _button("Aller au launcher", home, open_launcher)
-	# 0.0.4.18 : version Web à part : un navigateur ne lance pas de programme, pas de launcher.
-	launcher_button.visible = not OS.has_feature("web")
 	quit_button = _button("Quitter le jeu", home, quit_game)
 	quit_button.visible = not OS.has_feature("web")
-	# 0.0.4.1 : écran à part (gris, sans le monde derrière). De haut en bas : Retour au jeu,
-	# dernières versions jouées (la plus récente en bas), gros bouton vert Jouer (dernière
-	# version) avec ▼ qui déplie toutes les versions en dessous, la dernière tout en bas.
-	var launcher_page := _page(stack, "OrbMeka — Launcher")
-	pages.launcher = _page_root(launcher_page)
-	launcher_box = launcher_page
-	launcher_back_button = _button("Retour au jeu", launcher_page, func(): show_page("home"))
-	launcher_back_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	launcher_back_button.theme_type_variation = "OrbLauncherButton"
-	launcher_status = _text_label()
-	launcher_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	launcher_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	launcher_page.add_child(launcher_status)
-	launcher_played_title = _text_label()
-	launcher_played_title.text = "Dernières versions jouées"
-	launcher_played_title.theme_type_variation = "OrbSection"
-	launcher_page.add_child(launcher_played_title)
-	launcher_played = VBoxContainer.new()
-	_sep(launcher_played, 2)
-	launcher_page.add_child(launcher_played)
-	# 0.0.4.16 : la page prend toute la hauteur ; la liste ▼ s'ouvre au-dessus de Jouer, tout en bas.
-	var launcher_spacer := Control.new()
-	launcher_spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	launcher_page.add_child(launcher_spacer)
-	launcher_scroll = ScrollContainer.new()
-	launcher_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	launcher_page.add_child(launcher_scroll)
-	launcher_list = VBoxContainer.new()
-	launcher_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_sep(launcher_list, 2)
-	launcher_scroll.add_child(launcher_list)
-	launcher_scroll.visible = false
-	var play_row := HBoxContainer.new()
-	_sep(play_row, 4)
-	launcher_page.add_child(play_row)
-	launcher_latest_button = _button("Jouer", play_row, play_latest_version)
-	launcher_latest_button.theme_type_variation = "OrbLaunch"
-	launcher_latest_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_min_size(launcher_latest_button, Vector2(0, 64))
-	# 0.0.7.21 : le nom de la dernière version (long) passe à la ligne : la flèche ▼ reste toujours visible à droite.
-	launcher_latest_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	launcher_arrow_button = _button("▼", play_row, func(): show_all_versions(not launcher_scroll.visible))
-	launcher_arrow_button.theme_type_variation = "OrbLaunch"
-	launcher_arrow_button.toggle_mode = true
-	launcher_arrow_button.tooltip_text = "Choisir une autre version"
-	_min_size(launcher_arrow_button, Vector2(64, 64))
 	var history_page := _page(stack, "Historique des versions")
 	pages.history = _page_root(history_page)
 	history_scroll = ScrollContainer.new()
@@ -517,22 +470,13 @@ func _update_backdrop() -> void:
 	if frozen_texture != null:
 		backdrop.material.set_shader_parameter("frozen", frozen_texture)
 	backdrop.material.set_shader_parameter("tint", Color(0.07, 0.04, 0.13, (0.3 if live else 0.5) if paused_world else 0.12))
-	# Launcher (0.0.4.1) : on sort du jeu (fond gris uni, panneau sobre, titre de fenêtre).
-	var outside := page == "launcher"
-	# 0.0.7.24 : aussi pendant le chargement d'un monde (fond uni : le monde se prépare derrière).
-	launcher_screen.visible = outside or page == "loading"
-	if outside:
-		var panel_box := StyleBoxFlat.new()
-		panel_box.bg_color = UiTheme.LAUNCHER_PANEL
-		panel_box.set_corner_radius_all(6)
-		# 0.0.4.16 : marges réduites, pour la place.
-		panel_box.set_content_margin_all(12)
-		menu_panel.add_theme_stylebox_override("panel", panel_box)
-	else:
-		menu_panel.remove_theme_stylebox_override("panel")
-	get_window().title = "OrbMeka — Launcher" if outside else str(ProjectSettings.get_setting("application/config/name", "OrbMeka"))
+	# 0.0.7.24 : pendant le chargement d'un monde : fond uni, le monde se prépare derrière.
+	launcher_screen.visible = page == "loading"
 
 func show_page(next_page: String) -> void:
+	# 0.1.3.1 (#251) : Paramètres ou Mondes ouverts depuis le launcher : on y revient.
+	if next_page == "home" and _back_to_launcher():
+		return
 	var previous_page := page
 	if next_page != page:
 		note_action()
@@ -570,8 +514,6 @@ func show_page(next_page: String) -> void:
 			new_world_button.grab_focus()
 	elif page == "history":
 		history_back_button.grab_focus()
-	elif page == "launcher":
-		launcher_latest_button.grab_focus()
 	elif page == "settings":
 		_fill_settings()
 		_show_attributes_gate(false)
@@ -1009,6 +951,10 @@ func open_selected_world() -> void:
 		world_subfolder = id.trim_prefix(FOLDER_ENTRY) if id != UP_ENTRY else ""
 		refresh_world_list()
 		return
+	open_checked_world(id)
+
+# Un monde de la liste affichée (catalog) : ouvert, ou d'abord l'avertissement d'un ancien monde.
+func open_checked_world(id: String) -> void:
 	var item: Dictionary = catalog.find_world(id)
 	if not is_old_world(item):
 		open_world_loading(id)
@@ -1535,8 +1481,6 @@ func _process(_delta: float) -> void:
 	var calm := quiet()
 	showcase.build_paused = not calm
 	_continue_history()
-	if calm and page == "launcher":
-		_add_launcher_rows(4000)
 	_process_loading()
 	# 0.0.9.20 (#327, D1) : le code du monde lu en arrière-plan, une fois les premières images affichées.
 	if not _world_asked and Engine.get_process_frames() > 2:
@@ -1557,12 +1501,6 @@ func _process(_delta: float) -> void:
 			TreeParts.read_ahead(Trees.FORMS)
 		if not TreeParts.warm_next():
 			_warm_plant_icons()
-	if launcher_child != -1 and not OS.is_process_running(launcher_child):
-		launcher_child = -1
-		get_window().mode = launcher_window_mode
-		get_window().grab_focus()
-		launcher_status.text = ""
-		fill_launcher()
 
 # 0.0.9.54 (optimisation) : à l'accueil calme, les images d'objets faites à partir de l'image d'une plante, une par image : elles
 # relisent cette image dans la carte graphique (une image entière d'attente, environ 50 ms sur un PC bon marché). Avant : à la
@@ -1869,7 +1807,7 @@ func _cancel_page() -> void:
 		leave_settings()
 	elif page == "keyboard_test":
 		leave_keyboard_test()
-	elif page in ["history", "launcher"]:
+	elif page == "history":
 		show_page("home")
 	elif page == "create":
 		show_page("worlds")
@@ -2027,7 +1965,7 @@ var _home_freeze_view: SubViewport
 var _home_built_frames := 0
 
 func home_freeze_wanted() -> bool:
-	if is_instance_valid(active_world) or not is_instance_valid(showcase) or not showcase.is_inside_tree():
+	if under_start or is_instance_valid(active_world) or not is_instance_valid(showcase) or not showcase.is_inside_tree():
 		return false
 	var quality := str(settings.values.get("quality", ""))
 	return OS.has_feature("web") or quality in ["ultra", "performance"] or (quality == "balanced" and home_slow)

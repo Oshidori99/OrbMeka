@@ -69,7 +69,9 @@ func _run() -> void:
 			spawn_clear = false
 	check(spawn_clear, "spawn capsule does not intersect any block")
 	check(Input.mouse_mode == Input.MOUSE_MODE_VISIBLE, "startup leaves mouse free")
-	check(ProjectSettings.get_setting("application/config/version") == "0.1.2.6", "project version is 0.1.2.6")
+	# 0.1.3.1 : le même numéro partout (avant : écrit aussi ici, à changer à chaque version).
+	var version := str(ProjectSettings.get_setting("application/config/version"))
+	check(FileAccess.get_file_as_string("res://README.md").begins_with("# OrbMeka™ %s" % version) and FileAccess.get_file_as_string("res://docs/README.md").begins_with("# OrbMeka™ — prototype %s" % version), "project version is %s, in both guides too" % version)
 	for action in ["move_forward", "move_back", "move_left", "move_right", "jump"]:
 		check(InputMap.has_action(action), "input binding: " + action)
 	# Marche testée dans l'aire dégagée (l'apparition en 0, 0 fait face aux blocs de démonstration).

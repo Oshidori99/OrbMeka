@@ -13,9 +13,9 @@ extends Node3D
 # 2 ou 3, choisis parmi les nouveautés : liste NEWS_RUNNERS ([id, peau], peau vide pour un animal).
 # Chacun prend son modèle Blender, sinon une forme simple (character_model.gd, partagé avec le jeu).
 # Le reste du fichier (monde de test, ciel, caméra) ne change pas d'une version à l'autre.
-const NEWS_VERSION := "0.1.2.6"
-const NEWS_TEXT := "Alt + B : le pinceau, pour creuser à ta façon
-Cube, pavé, escaliers : la taille, le sens et la place"
+const NEWS_VERSION := "0.1.3.1"
+const NEWS_TEXT := "Trois applications au départ : Jouer, Launcher, Rapport de plantage
+Le launcher refait : versions jouées, enregistrées, en dossiers"
 
 # 0.0.3.25 : les nouveautés en aller-retour sous le panneau des menus, chacune sur sa rangée.
 # 0.0.7.20 : au sol (avant : elles volaient, 0.0.4.5) ; le renard court, le lapin marche. Pas encore d'animation :
@@ -146,7 +146,7 @@ func _animate_news(delta: float) -> void:
 # 0.1.1.1 (#417, choix de l'utilisateur) : la série en cours, en fond discret dans le petit monde : un grand « 0.1 » en pierre,
 # et deux lignes pâles dessous. 0.1.2.4 (choix de l'utilisateur) : plus de frise d'images, personne ne savait ce qu'elle disait.
 # SÉRIE SUIVANTE : changer seulement SERIES_NAME.
-const SERIES_NAME := "Paramètres 4 : Menus et réglages"
+const SERIES_NAME := "Paramètres 5 : Launcher et PC"
 const SERIES_NUMBER := "0.1"
 const SERIES_TITLE := "Enfin un jeu (presque)"
 # Places sur le sol, en mètres depuis la caméra : (vers la droite, devant).

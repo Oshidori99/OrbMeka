@@ -53,31 +53,8 @@ func _run() -> void:
 	Launcher.root = fixture.path_join("launcher")
 	for version in ["0.0.2.6", "0.0.3.26", "0.0.4.1", "0.0.4.2"]:
 		fake_install(version)
-	Launcher.note_played("0.0.4.1")
-	Launcher.note_played("0.0.4.2")
-	var removed := Launcher.cleanup("0.0.3.26")
-	check(removed == ["0.0.2.6"] and Launcher.installed().size() == 3, "not played recently and not running: removed (%s)" % str(removed))
+	# 0.1.3.1 (#251) : plus rien n'est effacé tout seul, seulement à la demande du joueur (sa page : launcher_test.gd).
 	check(Launcher.remove_version("0.0.4.1") and not Launcher.installed().has("0.0.4.1") and not Launcher.remove_version("0.0.9.9"), "one version removed on demand")
-	# Bouton Supprimer dans le launcher.
-	var app: Control = load("res://scenes/main.tscn").instantiate()
-	app.settings = load("res://scripts/menus/user_settings.gd").new(fixture + ".json")
-	app.catalog = load("res://scripts/world/world_catalog.gd").new(fixture + ".worlds")
-	app.launcher_online = false
-	root.add_child(app)
-	current_scene = app
-	await process_frame
-	app.launcher.versions = [{"version": "0.0.4.2", "name": "Deux"}, {"version": "0.0.3.26", "name": "Un"}]
-	app.open_launcher(false)
-	if Launcher.supported():
-		check(app.launcher_remove_buttons.has("0.0.4.2") and app.launcher_remove_buttons.has("0.0.3.26"), "installed versions have a Supprimer button")
-		app.launcher_remove_buttons["0.0.3.26"].pressed.emit()
-		check(not Launcher.installed().has("0.0.3.26") and app.launcher_status.text.contains("supprimée") and app.launcher_play_buttons["0.0.3.26"].text == "Installer et jouer", "Supprimer removes it, it can be installed again")
-	else:
-		check(true, "outside Windows: no install, nothing to remove")
-		check(true, "outside Windows: no install, nothing to remove")
-	root.remove_child(app)
-	app.queue_free()
-	await process_frame
 	Launcher.root = saved_root
 	# Fichiers rangés.
 	check(not FileAccess.file_exists("res://main.tscn") and not FileAccess.file_exists("res://project.godot.before-prototype"), "leftovers of the first commit removed")
