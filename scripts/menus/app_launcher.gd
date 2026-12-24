@@ -1,5 +1,5 @@
 extends "res://scripts/menus/app_controls.gd"
-# Menus du jeu, partie 3 sur 6 : le launcher (versions, installation, lancement, suppression).
+# Menus du jeu : le launcher (versions, installation, lancement, suppression).
 
 # Launcher (0.0.4) : versions des Releases GitHub, groupées par 0.0.x, avec leur nom.
 # refresh = false : garder la liste déjà connue (tests, sans GitHub).

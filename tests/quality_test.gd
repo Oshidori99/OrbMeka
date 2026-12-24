@@ -36,8 +36,8 @@ func _run() -> void:
 	app.show_page("settings")
 	app.show_settings_section("video")
 	await process_frame
-	var keys: Array = app.GENERAL_CATEGORIES.video["Jeu"].keys
-	check(keys[0] == "quality" and keys.has("shadows") and keys.has("antialiasing") and app.choice_buttons.quality.size() == 6, "quality first in Vidéo → Jeu, six buttons (Ultra rapide since 0.0.8.111), then shadows and antialiasing")
+	var keys: Array = app.VIDEO_PAGES["Qualité"][1]["Qualité"].keys + app.VIDEO_PAGES["Herbe et ombres"][1]["Herbe et ombres"].keys
+	check(keys[0] == "quality" and keys.has("shadows") and keys.has("antialiasing") and app.choice_buttons.quality.size() == 6, "quality first in Vidéo → Qualité, six buttons (Ultra rapide since 0.0.8.111), then shadows and antialiasing")
 	app._choose("quality", "performance")
 	check(settings.values.quality == "performance" and settings.values.grass_density == "low" and settings.values.shadows == "near" and settings.values.antialiasing == "off" and settings.values.view_distance == 6.0 and app.setting_fields.view_distance.text == Settings.number_text(6.0) and app.choice_buttons.shadows.near.button_pressed, "Performance sets every quality setting, shown at once")
 	check(app.get_viewport().msaa_3d == Viewport.MSAA_DISABLED, "Performance turns antialiasing off")
@@ -140,7 +140,7 @@ func _run() -> void:
 	check(settings.values.quality == "ultra" and settings.values.shadows == "off" and settings.values.grass_density == "minimal" and settings.values.view_distance == 5.0 and settings.values.far_extra == 7.0 and settings.values.resolution_3d == 65.0 and settings.values.underground_shade == "simple" and is_equal_approx(view.scaling_3d_scale, 0.65) and view.msaa_3d == Viewport.MSAA_DISABLED, "Ultra rapide: no shadows, very low grass, 5 zones, 3D at 65 %, simple underground shade")
 	check(Settings.CHOICES.quality.options.keys()[0] == "ultra" and Settings.CHOICES.quality.options.ultra == "Ultra rapide", "Ultra rapide is the first quality offered")
 	check(Settings.PRESETS.ultra.underground_shade == "simple" and Settings.PRESETS.performance.underground_shade == "soft" and Settings.PRESETS.balanced.underground_shade == "terrain" and Settings.PRESETS.magnificent.underground_shade == "soft_shadows" and Settings.PRESETS.magnificent.shadows == "very_far", "underground shade by quality: Simple, Douce, Ombres du terrain, then soft shadows (Magnifique: shadows « Très loin »)")
-	check(app.GENERAL_CATEGORIES.video["Jeu"].keys.has("underground_shade") and app.choice_buttons.underground_shade.size() == 4 and Settings.CHOICES.shadows.options.has("very_far"), "« Ombre sous terre » in Vidéo → Jeu: four levels")
+	check(app.VIDEO_PAGES["Herbe et ombres"][1]["Herbe et ombres"].keys.has("underground_shade") and app.choice_buttons.underground_shade.size() == 4 and Settings.CHOICES.shadows.options.has("very_far"), "« Ombre sous terre » in Vidéo → Herbe et ombres: four levels")
 	app._choose("quality", "balanced")
 	app._choose("underground_shade", "soft")
 	check(settings.values.quality == "custom" and settings.values.underground_shade == "soft", "underground shade changed by hand: Personnalisé")

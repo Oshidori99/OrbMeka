@@ -1931,7 +1931,8 @@ const REST_KEEP_HEIGHT := 0.05
 const REST_KEEP_SLOPE := 0.05
 
 func _rest_rigid(node: Node3D, keep_if_held := false) -> void:
-	if not is_instance_valid(node) or node.get_node_or_null("Modele") == null:
+	# 0.1.2.2 (#427) : ni un morceau ramassé, qui disparaît à la fin de l'image.
+	if not is_instance_valid(node) or node.is_queued_for_deletion() or node.get_node_or_null("Modele") == null:
 		return
 	_leave_series(node)
 	var kind := int(node.get_meta("kind", 0))
@@ -2873,7 +2874,7 @@ func _rest_trees_again(column: Vector2i) -> void:
 	for node: Node in get_tree().get_nodes_in_group("trees"):
 		var tree := node as Node3D
 		# 0.0.9.21 (#327, S7) : debout (presque tous) : écarté d'abord, sans chercher son modèle.
-		if tree == null or not _tree_is_lying(tree) or tree.get_node_or_null("Modele") == null or tree.has_meta("falling"):
+		if tree == null or tree.is_queued_for_deletion() or not _tree_is_lying(tree) or tree.get_node_or_null("Modele") == null or tree.has_meta("falling"):
 			continue
 		# Le long de l'arbre couché (du pied vers la cime) : touche-t-il cette colonne ?
 		var foot := Vector2(tree.global_position.x, tree.global_position.z)

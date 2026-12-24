@@ -1402,7 +1402,9 @@ func _try_path(animal: Animal, to: Vector2, info: Dictionary) -> bool:
 func _path_ok(from: Vector3, to: Vector2, info: Dictionary) -> bool:
 	var start := Vector2(from.x, from.z)
 	var length := start.distance_to(to)
-	var limit: float = terrain.half_zones * ZONE - 8.0
+	# 0.1.2.2 (#427) : poussé plus près du bord, il peut longer le bord ou revenir (avant, contre le mur du monde de test, presque
+	# tous ses chemins étaient refusés : il pouvait rester bloqué là).
+	var limit: float = minf(maxf(terrain.half_zones * ZONE - 8.0, maxf(absf(from.x), absf(from.z))), terrain.walls)
 	if absf(to.x) > limit or absf(to.y) > limit:
 		return false
 	# 0.0.9.59 : jamais vers un feu de camp allumé, ni droit sur une torche posée.

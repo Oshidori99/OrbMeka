@@ -113,7 +113,8 @@ func _run() -> void:
 	await process_frame
 	# Hors partie : Attributs normal, Retour vers l'accueil.
 	app.show_page("settings")
-	check(not app.attributes_gate.visible and app.attributes_scroll.visible, "home settings show attributes directly")
+	app.settings_tabs.attributes.pressed.emit()
+	check(not app.attributes_gate.visible and app.settings_sections.attributes.visible, "home settings show attributes directly")
 	app.settings_back_button.pressed.emit()
 	check(app.page == "home", "home settings return to home")
 	# Pause d'un monde par défaut.
@@ -125,7 +126,7 @@ func _run() -> void:
 	check(app.page == "settings" and paused and is_instance_valid(app.active_world), "pause opens the settings, game stays paused")
 	check(app.settings_tabs.attributes.visible, "Attributs tab stays in the left column")
 	app.settings_tabs.attributes.pressed.emit()
-	check(app.attributes_gate.visible and app.attributes_scroll.visible and app.attributes_gate_button.visible and not app.setting_sliders.jump_height.editable, "0.0.8.101: default world: bars shown (jumping greyed), with the way to developer mode")
+	check(app.attributes_gate.visible and app.settings_sections.attributes.visible and app.attributes_gate_button.visible and not app.setting_sliders.jump_height.editable, "0.0.8.101: default world: bars shown (jumping greyed), with the way to developer mode")
 	check(app.attributes_gate_text.text.contains("mode développeur"), "gate explains developer mode is needed")
 	app.attributes_gate_button.pressed.emit()
 	check(app.attributes_gate_text.text.contains("irréversible") and app.attributes_gate_confirm.visible and app.attributes_gate_cancel.has_focus(), "clear irreversible warning, Annuler focused")
@@ -148,7 +149,7 @@ func _run() -> void:
 	app.attributes_gate_button.pressed.emit()
 	app.attributes_gate_confirm.pressed.emit()
 	check(app.catalog.find_world(normal.id).mode == Catalog.MODE_DEVELOPER and app.active_world.developer_mode, "confirm switches this world to developer mode")
-	check(not app.attributes_gate.visible and app.attributes_scroll.visible, "attributes become editable")
+	check(not app.attributes_gate.visible and app.settings_sections.attributes.visible, "attributes become editable")
 	check(is_equal_approx(player.jump_height, Settings.SPECS.jump_height.default), "0.0.8.101: jumping was never changed in default mode")
 	check(Catalog.new(fixture + ".worlds").find_world(normal.id).mode == Catalog.MODE_DEVELOPER, "switch is saved with the world")
 	# Retour, Échap, F1.
@@ -168,7 +169,7 @@ func _run() -> void:
 	app.pause_game()
 	app.pause_settings_button.pressed.emit()
 	app.settings_tabs.attributes.pressed.emit()
-	check(not app.attributes_gate.visible and app.attributes_scroll.visible, "developer world shows attribute fields directly")
+	check(not app.attributes_gate.visible and app.settings_sections.attributes.visible, "developer world shows attribute fields directly")
 	app.setting_fields.walk_forward.text = "9"
 	app.setting_fields.walk_forward.text_changed.emit("9")
 	check(app.active_world.player.walk_forward == 9, "developer world: attributes apply at once in pause")

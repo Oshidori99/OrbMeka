@@ -153,7 +153,7 @@ func report(misplaced: Dictionary, now_ms: int) -> Array:
 	for conflict: Dictionary in conflicts.slice(0, MAX_CONFLICTS):
 		add.call("warn", conflict.text + ". Changez l'une des deux dans Contrôles.")
 	if conflicts.size() > MAX_CONFLICTS:
-		add.call("warn", "Encore %d touches en conflit : Contrôles → Conflits." % (conflicts.size() - MAX_CONFLICTS))
+		add.call("warn", "Encore %d touches en conflit : Contrôles → Toutes les touches → Conflits." % (conflicts.size() - MAX_CONFLICTS))
 	elif conflicts.is_empty():
 		add.call("ok", "Vos touches n'ajoutent aucun conflit.")
 	if KeyboardLayout.on_web:

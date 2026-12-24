@@ -58,7 +58,7 @@ func _run() -> void:
 	slider.value = 4000
 	app._cancel_page()
 	check(app.page == "create" and app.custom_generation.large_deserts == 31, "Escape cancels draft without discarding applied options")
-	check(app.GENERAL_CATEGORIES.video.Jeu.keys.has("grass_zones") and app.GENERAL_CATEGORIES.video.Jeu.keys.has("view_distance"), "grass and view distances are under Video / Jeu")
+	check(app.VIDEO_PAGES["Herbe et ombres"][1]["Herbe et ombres"].keys.has("grass_zones") and app.VIDEO_PAGES.Distances[1].Distances.keys.has("view_distance"), "grass and view distances are under Vidéo")
 	check(Settings.SPECS.grass_zones.default == 4 and Settings.SPECS.grass_zones.unit == "zones de 8 m" and Settings.SPECS.view_distance.default == 8 and Settings.SPECS.view_distance.max == 32, "grass distance in zones (4); view distance 8, from 1 to 32")
 	app.create_named_world()
 	app.finish_loading()

@@ -1,5 +1,5 @@
-extends "res://scripts/menus/app_settings.gd"
-# Menus du jeu, partie 5 sur 6 (0.1.1.3) : le clavier : « Problème clavier » (#286) et « Détecter les problèmes » (#287) dans
+extends "res://scripts/menus/settings/settings_help.gd"
+# Menus du jeu (0.1.1.3) : le clavier : « Problème clavier » (#286) et « Détecter les problèmes » (#287) dans
 # Paramètres → Aide et info, et la page « Tester le clavier et monde de test » (#288). Constantes et variables communes : app_base.gd.
 # La disposition : keyboard_layout.gd ; le test guidé et le rapport : keyboard_check.gd ; le clavier dessiné : keyboard_view.gd.
 const KeyboardLayout = Controls.KeyboardLayout
@@ -68,7 +68,7 @@ var check_message: RichTextLabel
 var keyboard_test_page: VBoxContainer
 var keyboard_test_back: Button
 
-# Contenu d'un sujet d'Aide et info sur le clavier (HELP_TOPICS ; appelé par app.gd, _build_help_topic).
+# Contenu d'un sujet d'Aide et info sur le clavier (HELP_TOPICS ; appelé par settings/settings_help.gd, _build_help_topic).
 func _build_keyboard_topic(topic: String, parent: Node) -> void:
 	if topic == "keyboard":
 		_build_keyboard_problem(parent)

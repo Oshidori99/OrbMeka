@@ -83,14 +83,10 @@ func _run() -> void:
 	check(walk_body.get_theme_constant("separation") < 10 and app.CATEGORY_GAP > 22.0, "less space between rows, more between categories")
 	# Voler en sous-catégories.
 	check(app.ATTRIBUTE_CATEGORIES.Voler.groups.keys() == ["Normal", "Rapide", "Monter et descendre"], "Voler: Normal, Rapide, Monter et descendre")
-	for key in ["sub:Voler/Normal", "sub:Voler/Rapide", "sub:Voler/Monter et descendre"]:
-		check(app.fold_entries.has(key), "sub-title can fold: " + key)
-	var rapid: Dictionary = app.fold_entries["sub:Voler/Rapide"]
-	check(rapid.title.theme_type_variation == "OrbSubsection" and rapid.body.is_ancestor_of(app.setting_fields.fly_run_forward), "Rapide holds the fast flight speeds")
-	app.settings_tabs.attributes.pressed.emit()
-	app.toggle_fold("sub:Voler/Rapide")
-	check(not app.setting_fields.fly_run_forward.is_visible_in_tree() and app.setting_fields.fly_forward.is_visible_in_tree(), "folding Rapide keeps Normal shown")
-	app.toggle_fold("sub:Voler/Rapide")
+	app.show_settings_section("attributes")
+	app.show_settings_page("Voler")
+	var titles: Array = app.settings_pages.attributes.Voler.box.find_children("*", "RichTextLabel", true, false).filter(func(label): return label.theme_type_variation == "OrbSubsection").map(func(label): return label.text)
+	check(titles == ["Normal", "Rapide", "Monter et descendre"] and app.setting_fields.fly_run_forward.is_visible_in_tree() and app.setting_fields.fly_forward.is_visible_in_tree(), "Voler shows its three parts")
 	root.remove_child(app)
 	app.queue_free()
 	await process_frame

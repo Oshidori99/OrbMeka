@@ -3,6 +3,7 @@ extends SceneTree
 # modifiables) ; courir en volant (Attributs → Voler : Avancer, De côté, Reculer en volant vite).
 const Settings = preload("res://scripts/menus/user_settings.gd")
 const Controls = preload("res://scripts/menus/controls.gd")
+const Essais = preload("res://tools/essais.gd")
 const DELTA := 1.0 / 60.0
 var checks := 0
 var failures := 0
@@ -75,7 +76,8 @@ func _run() -> void:
 	check(absf(slow - 10.0) < 0.3, "releasing Courir: normal flight again")
 	root.remove_child(world)
 	world.queue_free()
-	var fixture := "res://.godot/controls-groups-%d.json" % Time.get_ticks_usec()
+	# 0.1.2.2 (#427) : un dossier d'essai, effacé à la fin (avant : deux ou trois fichiers laissés à chaque fois).
+	var fixture := Essais.dossier("controls-groups").path_join("essai.json")
 	var blank := Settings.new(fixture)
 	var file := FileAccess.open(blank.file_path("attributes"), FileAccess.WRITE)
 	file.store_string('{"fly_forward": 12.0}')
@@ -98,7 +100,7 @@ func _run() -> void:
 		return label.get_index() if label.get_parent() == list else label.get_parent().get_index()
 	for index in range(titles.size() - 1):
 		ordered = ordered and head.call(titles[index]) < head.call(titles[index + 1])
-	check(ordered and app.control_group_labels.Menus.text == "▾ Menus", "seven titled parts in order (Inventaire 0.0.7.2) (▾ : repliables, 0.0.4.14 ; Raccourcis 0.0.5.10)")
+	check(ordered and app.control_group_labels.Menus.text == "Menus", "seven titled parts in order (Inventaire 0.0.7.2 ; Raccourcis 0.0.5.10 ; plus de ▾ depuis 0.1.2.1)")
 	var placed := true
 	for index in range(Controls.GROUPS.size()):
 		var group: String = titles[index]
@@ -124,6 +126,6 @@ func _run() -> void:
 	root.remove_child(app)
 	app.queue_free()
 	await process_frame
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(fixture + ".worlds"))
+	Essais.effacer("controls-groups")
 	print("RESULT: %d controls groups checks, %d failures" % [checks, failures])
 	quit(0 if failures == 0 else 1)

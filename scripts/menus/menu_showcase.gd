@@ -12,9 +12,9 @@ extends Node3D
 # 2 ou 3, choisis parmi les nouveautés : liste NEWS_RUNNERS ([id, peau], peau vide pour un animal).
 # Chacun prend son modèle Blender, sinon une forme simple (character_model.gd, partagé avec le jeu).
 # Le reste du fichier (sol, gazon, plage, ciel, caméra) ne change pas d'une version à l'autre.
-const NEWS_VERSION := "0.1.1.3"
-const NEWS_TEXT := "Aide et info : tester le clavier et monde de test
-Monde de test : arbres, animaux, étang, grotte, sans rien créer"
+const NEWS_VERSION := "0.1.2.2"
+const NEWS_TEXT := "Son : un volume par type, et un clic pour couper
+« Tester » tes images par seconde ; départ jamais bouché"
 
 # 0.0.3.25 : les nouveautés en aller-retour sur l'herbe libre, devant la place de sable et pierre (sous le panneau des
 # menus, vers la droite), chacune sur sa rangée.
@@ -207,8 +207,8 @@ func _animate_news(delta: float) -> void:
 # 0.1.1.1 (#417, choix de l'utilisateur) : la série en cours, en fond discret dans le petit monde : un grand « 0.1 » en pierre,
 # deux lignes pâles et une frise de 9 images (3 Paramètres, 3 Gameplay, 3 Monde).
 # SÉRIE SUIVANTE : changer seulement SERIES_NAME et SERIES_RANK (rang dans la frise, de 1 à 9 ; 0.1.2 = 2, 0.1.4 = 4…).
-const SERIES_NAME := "Paramètres 3 : Aide et clavier"
-const SERIES_RANK := 1
+const SERIES_NAME := "Paramètres 4 : Menus et réglages"
+const SERIES_RANK := 2
 const SERIES_NUMBER := "0.1"
 const SERIES_TITLE := "Enfin un jeu (presque)"
 # Les images de la frise, chacune pour 3 séries de suite (sources_blender/series/generer_images_series.py).

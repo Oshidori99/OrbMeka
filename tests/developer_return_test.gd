@@ -72,7 +72,7 @@ func _run() -> void:
 	check(app.attributes_gate.visible and not app.attributes_default_button.visible, "default world in game: gate, no way-back button")
 	app.attributes_gate_button.pressed.emit()
 	app.attributes_gate_confirm.pressed.emit()
-	check(app.active_world.developer_mode and app.attributes_default_button.visible and app.attributes_scroll.visible, "developer in game: fields and Repasser button")
+	check(app.active_world.developer_mode and app.attributes_default_button.visible and app.settings_sections.attributes.visible, "developer in game: fields and Repasser button")
 	app.settings.values.walk_forward = 11.0
 	app.attributes_default_button.pressed.emit()
 	check(not app.active_world.developer_mode and app.catalog.find_world(world_item.id).mode == Catalog.MODE_DEFAULT and app.attributes_gate.visible and not app.attributes_default_button.visible, "back to default in game")

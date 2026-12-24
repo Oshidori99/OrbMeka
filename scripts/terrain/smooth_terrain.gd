@@ -294,6 +294,19 @@ func column_floor(column: Vector2i) -> float:
 			return minf(natural, (cell.y + share) * STEP)
 	return natural - 40.0
 
+# 0.1.2.2 (#427) : le dessus de tout ce qui est plein dans cette colonne, matière posée comprise (cherché depuis « from » m
+# au-dessus du sol d'origine), ou le fond d'un trou creusé. Sans changement dans la colonne : le sol de la graine.
+func column_top(column: Vector2i, from: float) -> float:
+	var natural := ground_height(column)
+	if not columns.has(column):
+		return natural
+	for y in range(ceili((natural + from) / STEP), mother_rock_top, -1):
+		var inside := density(Vector3i(column.x, y, column.y))
+		if inside > 0.0:
+			var above := density(Vector3i(column.x, y + 1, column.y))
+			return (y + inside / maxf(inside - above, 0.0001)) * STEP
+	return mother_rock_top * STEP
+
 # Comme height_at, sur le sol creusé (column_floor) ; le même nombre tant que rien n'est changé autour.
 func floor_at(x: float, z: float) -> float:
 	var cx := floori(x / STEP)

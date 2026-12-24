@@ -264,11 +264,12 @@ func _run() -> void:
 	check(not FileAccess.get_file_as_string("res://scripts/items/crafting_ui.gd").contains("get_image()") and not FileAccess.get_file_as_string("res://scripts/menus/app.gd").contains("get_image()"), "S5: crafting and pause never read the screen back")
 	# 0.0.9.20 (#327, D1) : le premier menu n'attend plus le code du monde (lu en arrière-plan).
 	var early := true
-	for path in ["res://scripts/menus/app_base.gd", "res://scripts/menus/app.gd", "res://scripts/menus/app_settings.gd", "res://scripts/menus/app_controls.gd", "res://scripts/menus/app_launcher.gd", "res://scripts/menus/menu_showcase.gd"]:
+	var parts: Array = Array(DirAccess.get_files_at("res://scripts/menus/settings")).filter(func(file): return file.ends_with(".gd")).map(func(file): return "res://scripts/menus/settings/" + file)
+	for path in parts + ["res://scripts/menus/app_base.gd", "res://scripts/menus/app.gd", "res://scripts/menus/app_settings.gd", "res://scripts/menus/app_controls.gd", "res://scripts/menus/app_launcher.gd", "res://scripts/menus/menu_showcase.gd"]:
 		var source := FileAccess.get_file_as_string(path)
 		if source.contains("preload(\"res://scenes/world.tscn\")") or source.contains("preload(\"res://scripts/world/world.gd\")"):
 			early = false
-	check(early and WorldScript.base_side() == Generation.half_zones() * 16 and WorldScript.sand_area() == roundi(PI * 2.6 * 2.6) and WorldScript.MAX_BUILD_HEIGHT == 25, "D1: no menu script preloads the world (world_basics.gd answers for it, same values)")
+	check(early and parts.size() == 7 and WorldScript.base_side() == Generation.half_zones() * 16 and WorldScript.sand_area() == roundi(PI * 2.6 * 2.6) and WorldScript.MAX_BUILD_HEIGHT == 25, "D1: no menu script preloads the world (world_basics.gd answers for it, same values)")
 	# 0.0.9.20 (#327, P2) : un squelette au calme (respiration seule) : mis à jour une fois sur deux par le joueur.
 	var rig: RefCounted = load("res://scripts/player/character_rig.gd").new()
 	var calm: bool = rig.quiet()

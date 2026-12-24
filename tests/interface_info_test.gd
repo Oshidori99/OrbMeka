@@ -38,7 +38,7 @@ func _run() -> void:
 	check(app.home_version.text == "v" + str(ProjectSettings.get_setting("application/config/version")), "home shows current project version")
 	app.settings_button.pressed.emit()
 	check(app.page == "settings" and app.settings_tabs.general.has_focus(), "settings opens with keyboard focus on the first side tab")
-	check(app.pages.settings.get_child(0).text == "Paramètres" and app.setting_fields.size() == 51 and app.choice_buttons.has("grass_density") and app.choice_buttons.has("animal_animation"), "settings shows Paramètres with fifty-one fields (28 attributes since 0.0.9.31, mouse sensitivity and wheel speed (0.0.7.35), 5 volumes (music, effects and ambience since 0.0.8.69), 10 video with the far distance, the frame rate limit and the 3D resolution, 6 for the animals since 0.0.9.3: near, far and appearance, start and end) and the grass density and animal animation choices")
+	check(app.pages.settings.get_child(0).text == "Paramètres" and app.setting_fields.size() == 53 and app.choice_buttons.has("grass_density") and app.choice_buttons.has("animal_animation"), "settings shows Paramètres with fifty-three fields (28 attributes since 0.0.9.31, mouse sensitivity and wheel speed (0.0.7.35), 7 volumes (music, effects and ambience since 0.0.8.69, general and animals since 0.1.2.2), 10 video with the far distance, the frame rate limit and the 3D resolution, 6 for the animals since 0.0.9.3: near, far and appearance, start and end) and the grass density and animal animation choices")
 	check(app.pages.settings.find_children("*", "Button", true, false).back() == app.settings_back_button and not app.pages.settings.find_children("*", "Button", true, false).any(func(button): return button.text == "Appliquer"), "no Apply button, Return available")
 	app.settings_back_button.pressed.emit()
 	check(app.page == "home", "settings return button restores home")
@@ -60,7 +60,7 @@ func _run() -> void:
 		var bar: VScrollBar = app.menu_scroll.get_v_scroll_bar()
 		check(bar.max_value <= bar.page + 1.0 and app.get_viewport_rect().encloses(app.settings_back_button.get_global_rect()), "« Retour » always visible in " + topic)
 	app.open_help_topic("game_info")
-	check(app.game_info_scroll.is_ancestor_of(app.generation_info) and app.game_info_scroll.get_v_scroll_bar().max_value > app.game_info_scroll.size.y, "the text scrolls inside its frame")
+	check(app.settings_scroll.is_ancestor_of(app.generation_info) and app.settings_scroll.get_v_scroll_bar().max_value > app.settings_scroll.size.y, "the text scrolls inside its frame")
 	check(not is_instance_valid(app.active_world) and not paused and Input.mouse_mode == Input.MOUSE_MODE_VISIBLE, "home screens do not start gameplay or capture pointer")
 	await process_frame
 	await process_frame

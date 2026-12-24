@@ -364,6 +364,11 @@ func _things() -> void:
 		for animal in family.members:
 			outside += int(not _inside(animal.position))
 	check(pushed > 0 and outside == 0, "animals stay inside too (%d pushed out, %d still out)" % [pushed, outside])
+	# 0.1.2.2 (#427) : contre le mur, un animal peut le longer et revenir (avant : tous ces chemins étaient refusés, il restait
+	# bloqué), jamais aller plus loin.
+	var walker: Dictionary = Species.SPECIES.renard
+	var by_wall := Vector3(-28.0, world.animals._floor(-28.0, 6.0), 6.0)
+	check(world.animals._path_ok(by_wall, Vector2(-28.0, 9.0), walker) and world.animals._path_ok(by_wall, Vector2(-25.0, 7.0), walker) and not world.animals._path_ok(by_wall, Vector2(-29.0, 6.0), walker), "an animal pushed against the wall can walk along it and back")
 
 # Les arbres : abattus, coupés à mi-hauteur, ébranchés, puis recoupés au sol : rien ne traverse le mur (les vrais points
 # des modèles, couronne et feuilles), d'où que le joueur regarde ; et tout reste posé, coupable et ramassable.

@@ -286,3 +286,15 @@ Freesound (https://freesound.org), extraits de :
   pic_tambour_3        « Woodpecker drumming in a pine forest » de zachrau (n° 867542)           https://freesound.org/people/zachrau/sounds/867542/
   pic_cri_1 à 3        « Woodpeckers - Pileated Woodpecker, Medium to Distant Perspective » de TheKingOfGeeks360 (n° 855982)   https://freesound.org/people/thekingofgeeks360/sounds/855982/
   ficelle_1 à 3        « knot-tieing.aif » de toefur (n° 288932, une ficelle qu'on noue)           https://freesound.org/people/toefur/sounds/288932/
+
+BOUTONS DES MENUS — origine et licences (0.1.2.2, #293)
+CC0 1.0 (domaine public, https://creativecommons.org/publicdomain/zero/1.0/) : découpés dans deux clips déjà dans le jeu,
+dont la licence a été lue plus haut (pack Kenney : 29.11.2026 ; BigSoundBank : 03.12.2026). Aucun de ces sons ne vient d'un
+autre jeu. Dossier assets/sounds/effets/menus/. Modifications : début net, vitesse changée (donc hauteur), clips très courts,
+fondu, volume, OGG Vorbis (fonctions de tools/sons/decouper_sons.py). Ils remplacent les bips fabriqués par le code (0.0.4.11).
+
+« Impact Sounds » (1.0, 2019), Kenney, https://kenney.nl/assets/impact-sounds
+  menu_survol_1          branche_tombe_5 (impactWood_light_004), 1,8 fois plus vite, 0,05 s, très faible
+Joseph Sardin, BigSoundBank (https://bigsoundbank.com), extraits de :
+  menu_clic_1            fendre_5 (« Gavel, 1 blow », n° 1588), 0,09 s          https://bigsoundbank.com/gavel-1-blow-s1588.html
+  menu_retour_1          le même, 0,7 fois la vitesse (plus grave), 0,13 s

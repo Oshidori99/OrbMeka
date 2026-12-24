@@ -1150,10 +1150,15 @@ func _ball_bounced(at: Vector3, strength: float) -> void:
 
 # La hauteur du sol là où il n'a pas (encore) de collision ; -INF : il en a une.
 func ball_floor(spot: Vector2) -> float:
-	var column := Vector2i(floori(spot.x / SmoothTerrain.ZONE_SIZE), floori(spot.y / SmoothTerrain.ZONE_SIZE))
-	var zones: Dictionary = column_zones.get(column, {})
-	if zones.is_empty() or zones.keys().any(func(zone: Vector3i) -> bool: return pending_collisions.has(zone)):
-		return terrain.floor_at(spot.x, spot.y)
+	# 0.1.2.2 (#427) : les 50 cm du bord d'une zone sont dessinés par sa voisine : si elle n'a pas encore de collision, le sol
+	# manque là (la balle y tombait).
+	var low := Vector2i(floori((spot.x - SmoothTerrain.STEP) / SmoothTerrain.ZONE_SIZE), floori((spot.y - SmoothTerrain.STEP) / SmoothTerrain.ZONE_SIZE))
+	var high := Vector2i(floori((spot.x + SmoothTerrain.STEP) / SmoothTerrain.ZONE_SIZE), floori((spot.y + SmoothTerrain.STEP) / SmoothTerrain.ZONE_SIZE))
+	for x in range(low.x, high.x + 1):
+		for z in range(low.y, high.y + 1):
+			var zones: Dictionary = column_zones.get(Vector2i(x, z), {})
+			if zones.is_empty() or zones.keys().any(func(zone: Vector3i) -> bool: return pending_collisions.has(zone)):
+				return terrain.floor_at(spot.x, spot.y)
 	return -INF
 
 func _ball_landed(flight: Node3D, value: Dictionary, at: Vector3, floating: bool) -> void:

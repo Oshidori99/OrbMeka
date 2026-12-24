@@ -1,7 +1,9 @@
 extends Control
-# Menus du jeu, partie 1 sur 6 (0.0.4.21 : app.gd découpé, chaque partie s'appuie sur la précédente) :
+# Menus du jeu, première partie (0.0.4.21 : app.gd découpé, chaque partie s'appuie sur la précédente) :
 # constantes, variables, outils d'interface (boutons, textes, tailles), sons et voix, titres repliables,
-# ajustement à la fenêtre. Suite : app_controls.gd, app_launcher.gd, app_settings.gd, app_keyboard.gd, app.gd.
+# ajustement à la fenêtre. Suite : settings/settings_column.gd (colonne des Paramètres), app_controls.gd, app_launcher.gd,
+# app_settings.gd (lignes de réglages), settings/ (un fichier par dossier : world, general, video, character, attributes, help),
+# app_keyboard.gd, app.gd.
 
 const Catalog = preload("res://scripts/world/world_catalog.gd")
 const WorldShelves = preload("res://scripts/world/world_shelves.gd")
@@ -67,55 +69,11 @@ const HISTORY_PATH := "res://docs/HISTORIQUE.txt"
 # Textes à trois niveaux de détail (Paramètres généraux → Synthèse des textes) :
 # [−, Par défaut, +] ; « + » garde les textes complets d'avant 0.0.3.3, « − » l'essentiel.
 const DETAIL_LEVELS := ["minus", "default", "plus"]
-# Catégories de l'écran Attributs, dans l'ordre d'affichage, avec leur texte d'aide.
-const ATTRIBUTE_CATEGORIES := {
-	"Saut": {"keys": ["jump_height", "jump_speed", "fall_gravity"], "help": ["", "Hauteur, vitesse de montée et retombée du saut.", "Hauteur : sommet visé (1 m = 1 bloc).
-Vitesse : départ plus vif ou plus doux ; hauteur conservée.
-Gravité de descente : retombée plus ou moins rapide."]},
-	"Blocs": {"keys": ["place_ms", "break_ms", "break_reach", "place_reach"], "help": ["", "Rythme et portée de la casse et de la pose.", "Temps entre deux actions au maintien du clic, et distance maximale (en blocs) pour casser et pour poser.
-Première action immédiate ; un délai plus court accélère la répétition."]},
-	"Marche": {"keys": ["walk_forward", "walk_side", "walk_back"], "help": ["", "Vitesse au sol par direction.", "Vitesse au sol dans chaque direction (1 bloc = 1 m)."]},
-	"Courir": {"keys": ["run_forward", "run_side", "run_back"], "help": ["", "Vitesse quand on court.", "En courant (touche de Contrôles maintenue, Ctrl par défaut) : vitesse au sol dans chaque direction (1 bloc = 1 m). Se baisser l'emporte sur courir."]},
-	"Se baisser": {"keys": ["crouch_forward", "crouch_side", "crouch_back", "crouch_gravity"], "help": ["", "Vitesses et chute quand on se baisse.", "En se baissant (touche de Contrôles) : vitesse dans chaque direction, et gravité de chute, plus forte pour tomber plus vite."]},
-	"Voler": {"keys": ["fly_forward", "fly_side", "fly_back", "fly_run_forward", "fly_run_side", "fly_run_back", "fly_up", "fly_down"], "groups": {"Normal": ["fly_forward", "fly_side", "fly_back"], "Rapide": ["fly_run_forward", "fly_run_side", "fly_run_back"], "Monter et descendre": ["fly_up", "fly_down"]}, "help": ["", "Vitesses en vol, et en volant vite.", "En vol (touche de Contrôles, Espace deux fois par défaut) : vitesse dans chaque direction, en volant vite (touche Courir, Ctrl par défaut (Maj sur le Web), avec son mode), et pour monter (touche Sauter) ou descendre (touche Se baisser). Pas de gravité en vol."]},
-	"Changer de vitesse": {"keys": ["speed_up_rate", "speed_down_rate"], "help": ["", "↑ ↓ + touche : les barres ci-dessus bougent ; ⌫ : par défaut.", "↑ ou ↓ maintenue avec A (ou seule) : toutes les barres de déplacement (marche, course, baissé, vol) ; avec W : Marche et Se baisser ; avec Ctrl : Courir et voler vite ; avec clic gauche ou droit : les intervalles de casse ou de pose (mode développeur seulement). Les barres bougent en direct et restent comme ça. Chacune s'arrête au bord du rouge dans un monde par défaut, au bout en mode développeur. ⌫ + la même touche : ces barres par défaut ; ⌫ deux fois : toutes. Rapidités : % de la valeur par défaut gagnés ou perdus par seconde."]},
-	"Vue": {"keys": ["eye_height"], "help": ["", "Hauteur de la vue, en blocs.", "Hauteur des yeux au-dessus des pieds, en blocs : 1 = vue à un bloc du sol, 2 = à deux blocs. Deux décimales possibles (ex. 1,9 ou 2,15)."]},
-}
-# Réglages généraux (tous les mondes, quel que soit leur mode), par section du menu latéral.
-const GENERAL_CATEGORIES := {
-	# 0.0.7.35 (demande de l'utilisateur) : Souris tout en haut de Contrôles (avant : Paramètres généraux), avec la vitesse de
-	# défilement ; les valeurs restent dans parametres-generaux.json (rien à déplacer).
-	"controls": {
-		"Souris": {"keys": ["mouse_sensitivity", "scroll_speed"], "help": ["", "Rotation de la vue et molette.", "Sensibilité : vitesse de rotation de la vue en jeu. Vitesse de défilement : distance parcourue à chaque cran de la molette dans les menus, les listes et l'inventaire (100 % : vitesse d'origine)."]},
-	},
-	"general": {
-		"Son": {"keys": ["music_volume", "effects_volume", "ambience_volume", "menu_volume", "character_volume"], "help": ["", "Volumes de la musique, des effets, de l'ambiance, des menus et des personnages.", "Musique ; effets : pas, terrain creusé ou posé, coups de hache et de pioche ; ambiance : eau, feu, grottes. Volume des petits sons des menus (survol, clic, retour), et des voix et cris des personnages quand on les choisit ; 0 = muet. Voix : synthèse vocale de l'ordinateur (rien n'est enregistré)."]},
-		"Textes": {"keys": ["text_detail"], "help": ["", "Détail des explications.", "Quantité de détails dans les explications : − l'essentiel, + tout."]},
-		# 0.0.8.1 (#205) : choix proposé à la création d'un monde ; chaque monde garde le sien (Paramètres → Monde).
-		"Survie": {"keys": ["death_items"], "help": ["", "Objets à la mort, pour les nouveaux mondes.", "En Survie, quand la vie tombe à 0 : les objets portés tombent sur place (à récupérer, ils restent au sol) ou on les garde. Ce choix est proposé à la création d'un monde ; chaque monde garde ensuite le sien, modifiable dans Paramètres → Monde en partie."]},
-		"Mondes": {"keys": ["hide_old_worlds", "world_shelves", "auto_secure_old"], "help": ["", "Liste des mondes : anciens mondes, dossiers sécurisés.", "Ancien monde : son terrain ou ses animaux sont d'une version plus ancienne que ceux du jeu. Cacher : ils n'apparaissent plus dans « Par défaut », sauf ceux que vous y ramenez. Dossiers sécurisés : trois listes dans Mes mondes (Par défaut, Sécurisés, Versions sécurisées) et des sous-dossiers ; les mondes mis en sécurité sont rangés à part, hors de portée des anciennes versions du jeu. Ranger : avec les dossiers, les anciens mondes vont tout seuls dans « Versions sécurisées », sauf ceux ramenés dans « Par défaut » (exceptions)."]},
-	},
-	"video": {
-		# 0.0.5.8 : réglages du jeu en premier (demande de l'utilisateur).
-		"Jeu": {"keys": ["quality", "fov", "view_distance", "far_extra", "grass_density", "grass_zones", "shadows", "shadow_size", "underground_shade", "antialiasing", "resolution_3d", "resolution_mode", "show_coords", "max_fps"], "help": ["", "Qualité d'affichage, champ de vision, distances, herbe, ombres et coordonnées en partie.", "Qualité d'affichage : Ultra rapide (pour les PC les plus faibles : vue à 5 zones, aucune ombre, rendu 3D à 65 %), Performance (rapide ; arbres simplifiés dès 28 m), Équilibré, Beauté (16 zones, lointain +24) ou Magnifique (le plus joli, pour un PC rapide ; 24 zones, lointain +40, arbres détaillés jusqu'à 64 m ; déconseillé sur le Web) règle d'un coup les distances, l'herbe, les ombres et l'anticrénelage ; Personnalisé dès qu'on en change un. Champ de vision de la caméra en partie, en degrés (60° par défaut : tailles proches du réel ; plus large, tout paraît plus petit et plus loin). Distance d’affichage : nombre de zones de 8 m affichées autour du joueur, comptées à l'horizontale (le sol reste visible même très haut ; moins = plus rapide, surtout sur le Web). Distance lointaine : relief simplifié (sans herbe) en plus de la distance d'affichage (+16 : jusqu'à 16 zones plus loin), pour voir loin sans ralentir (+0 : rien). Densité de l'herbe : nombre de brins (appliquée à la prochaine ouverture d'un monde). Distance d’affichage de l’herbe : en zones de 8 m, appliquée immédiatement. Coordonnées en blocs, en haut à droite : X largeur, Y hauteur des pieds (0 sur le sol plat), Z longueur. Ombres du soleil et de la lune : aucune, jusqu'à 32 m (Proches), 48 m (Moyennes), 64 m (Loin) ou 96 m (Très loin, Magnifique) ; la torche tenue et les feux en font aussi (la nuit et sous terre : leur lumière ne traverse plus la terre), les plus proches : 1 feu (Proches), 2 (Moyennes) ou 4 (Loin) ; Loin, sur PC : aussi les coins et le pied des objets un peu assombris (occlusion à l'écran, plus lent). Dans les grottes et là où on a creusé, les coins sont toujours assombris. Taille de la carte des ombres : plus grande = ombres plus nettes mais plus lent (1024 en Performance, 2048 en Équilibré, 4096 en Beauté ; 4096 au plus sur le Web). Ombre sous terre : dans un trou ou une grotte, Simple (noir très vite, le plus léger), Douce (un peu sombre à l'entrée, plus sombre en s'enfonçant), Ombres du terrain (en plus, les collines et les bords des trous font de l'ombre au soleil) ou Ombres douces (en plus, des bords d'ombre flous) ; sans ombres (Aucune) et sur le Web : Douce au plus. Anticrénelage : bords lisses ; Léger (Équilibré) presque gratuit, Moyen et Fort plus lisses mais plus lents. Résolution 3D : moins = plus rapide mais plus flou (l'interface reste nette) ; agrandie Nette : moins floue (75 % nette en Performance). Images par seconde au plus : limite pour les menus et le jeu (60 par défaut, ∞ : sans limite) ; plus haut = plus fluide, mais le PC chauffe plus et peut siffler."]},
-		# 0.0.9.3 (#324) : les animaux : simulation proche et lointaine (barres à deux poignées), animation ; distance
-		# d'apparition et débuts des barres : mode développeur seulement.
-		"Animaux": {"keys": ["animals_near", "animals_far", "animal_animation", "animals_spawn_max"], "help": ["", "Jusqu'où les animaux vivent, et combien bougent vraiment.", "Simulation proche : jusqu'à cette distance (en zones de 8 m), les animaux vivent pleinement, à chaque image (12 par défaut, 6 sur le Web). Simulation lointaine : encore plus loin (+10 par défaut, +4 sur le Web), ils vivent plus simplement, une fois par seconde ; au-delà, leur vie est rattrapée quand on revient (réglage du monde « Rattraper le temps »). Moins = plus rapide. Animation des animaux : les plus proches bougent vraiment (pattes, queue, tête), les autres sont dessinés d'un bloc : Peu (8), Équilibré (16) ou Beaucoup (24) ; sur le Web 6, 12 ou 16. En mode développeur : le début des barres (plus près, les animaux se figent) et la distance d'apparition (jamais d'animal qui apparaît sous le nez du joueur)."]},
-		# 0.0.8.28 (#154, demande de l'utilisateur) : un menu pour la carte.
-		# 0.0.8.43 (demande de l'utilisateur) : la lumière la nuit et sous terre.
-		"Lumière": {"keys": ["night_light"], "help": ["", "Luminosité la nuit et sous terre.", "0 % : réaliste, la nuit est noire (sauf à la pleine lune) et le fond des grottes aussi, il faut une torche. 100 % : on voit toujours bien, même la nuit et sous terre."]},
-		"Carte": {"keys": ["map_show", "map_size", "map_zoom", "map_north"], "help": ["", "Mini-carte en haut à droite.", "Mini-carte : en haut à droite, les zones chargées autour de vous (l'heure et les coordonnées dessous). Taille : petite, moyenne ou grande. Zoom : Loin (plus de terrain), Moyen ou Près. Orientation : le nord en haut, ou la carte qui tourne avec le regard. La grande carte : O + M (bouton « Tout voir »)."]},
-		"Panneaux": {"keys": ["panel_size", "nav_percent"], "help": ["", "Largeur des menus et de la colonne d'onglets.", "Largeur des menus ; le menu de gauche est la colonne d'onglets."]},
-		"Zones": {"keys": ["element_scale"], "help": ["", "Boutons, champs, marges et espaces.", "Taille des boutons, des zones de saisie, des marges et des espaces des menus, sans changer le texte, qui reste toujours dans sa zone."]},
-		"Texte": {"keys": ["text_px"], "help": ["", "Taille des textes.", "Taille de tous les textes, menus et jeu (13 px par défaut ; 18 px : taille d'avant 0.0.3.10)."]},
-		"Apparence": {"keys": ["theme_mode", "menu_depth"], "help": ["", "Couleurs et encadrés des menus.", "Thème de couleurs des menus. Profondeur : contenu dans des encadrés creusés sous le titre."]},
-	},
-}
 # Menu latéral de Paramètres : sections dans l'ordre des boutons ; la première s'ouvre par défaut.
 # 0.0.7 : Monde (réglages du monde en cours, dont le mode de jeu) tout en haut, seulement en partie.
 const SETTINGS_SECTIONS := {"world": "Monde", "general": "Paramètres généraux", "video": "Vidéo", "controls": "Contrôles", "character": "Personnage", "attributes": "Attributs", "help": "Aide et info"}
 # 0.1.1.2 (#285) : « Aide et info » (avant : Licences) : une case en image par sujet, qui ouvre sa page. Un sujet de plus :
-# une ligne ici (nom, image de assets/ui/menus), et son contenu dans app.gd (_build_help_topic).
+# une ligne ici (nom, image de assets/ui/menus), et son contenu dans settings/settings_help.gd (_build_help_topic).
 const HELP_TOPICS := {
 	# 0.1.1.3 (#423) : l'ancienne page « Informations » de l'accueil.
 	"game_info": {"name": "Informations du jeu", "image": "infos_jeu"},
@@ -139,6 +97,8 @@ var settings_tabs: Dictionary = {}
 var settings_sections: Dictionary = {}
 var settings_section := "general"
 var settings_nav: VBoxContainer
+var fps_trial: CanvasLayer
+var fps_trial_button: Button
 var font_sizes: Dictionary = {}
 # Tailles et espaces de base des menus, mis à l'échelle par Taille des zones et boutons.
 var scaled_sizes: Dictionary = {}
@@ -177,12 +137,8 @@ var control_group_labels: Dictionary = {}
 var control_group_resets: Dictionary = {}
 var appearance_key: Array = []
 var control_menu_buttons: Dictionary = {}
-# Titres repliables de Paramètres (0.0.4.14) : clé → {"title", "body", "text"}.
+# Titres repliables (0.0.4.14) : clé → {"title", "body", "text"}.
 var fold_entries: Dictionary = {}
-var fold_collapse_button: Button
-var fold_expand_button: Button
-var fold_open_button: Button
-const FOLD_OPEN_MODES := {"last": "À l'ouverture : comme la dernière fois", "expanded": "À l'ouverture : tout développé", "collapsed": "À l'ouverture : tout réduit"}
 var control_labels: Dictionary = {}
 var key_combos := KeyCombos.new()
 var menu_sounds: Node
@@ -290,8 +246,6 @@ var help_cards: HFlowContainer
 var help_buttons: Dictionary = {}
 var help_pages: Dictionary = {}
 var help_topic := ""
-var licences_scroll: ScrollContainer
-var game_info_scroll: ScrollContainer
 var licences_text: RichTextLabel
 # Launcher (0.0.4) : bouton de l'accueil, page des versions, travail en fond (gh), version ouverte.
 var launcher_button: Button
@@ -328,7 +282,6 @@ var history_scroll: ScrollContainer
 var settings_back_button: Button
 # 0.1.1.3 (#423) : Aide et info ouvert depuis l'accueil : ses cases seules (_show_help_alone).
 var help_alone := false
-var settings_fold_row: HBoxContainer
 var generation_info: RichTextLabel
 var home_generation_text: RichTextLabel
 var world_generation_text: RichTextLabel
@@ -352,7 +305,6 @@ var attributes_gate_text: RichTextLabel
 var attributes_gate_button: Button
 var attributes_gate_confirm: Button
 var attributes_gate_cancel: Button
-var attributes_scroll: ScrollContainer
 var home_version: RichTextLabel
 var pause_version: RichTextLabel
 var info_button: Button
@@ -448,20 +400,51 @@ func _sep(container: Control, base: int) -> void:
 	scaled_separations[container] = base
 	container.add_theme_constant_override("separation", roundi(base * _element_scale()))
 
+# Le nombre réglé ; aucune limite pendant l'essai (#426, fps_trial.gd).
+func apply_fps_limit() -> void:
+	var trial: bool = fps_trial != null and fps_trial.running
+	Engine.max_fps = 0 if trial else UserSettings.engine_max_fps(float(settings.values.get("max_fps", 60.0)))
+
+# 0.1.2.2 (demande de l'utilisateur) : l'appareil choisi (casque, haut-parleurs…) ; débranché : celui de l'ordinateur, en gardant
+# le choix pour son retour. Sur le Web, c'est le navigateur qui décide.
+const COMPUTER_OUTPUT := "Default"
+
+func _apply_sound_output() -> void:
+	var wanted: String = settings.sound_output if not settings.sound_output.is_empty() else COMPUTER_OUTPUT
+	if OS.has_feature("web") or AudioServer.output_device == wanted:
+		return
+	if wanted != COMPUTER_OUTPUT and not wanted in AudioServer.get_output_device_list():
+		wanted = COMPUTER_OUTPUT
+	if AudioServer.output_device != wanted:
+		AudioServer.output_device = wanted
+
+# Paramètres → Son (0.1.2.2, #290) : chaque type à son volume (0 s'il est coupé), sous le volume général.
+func _apply_volumes() -> void:
+	_apply_sound_output()
+	var master: float = settings.heard_volume("master")
+	# 0.0.8.69 : musique, actions, ambiance et animaux : les bus du jeu.
+	GameSounds.set_volumes(settings.heard_volume("music"), settings.heard_volume("effects"), settings.heard_volume("ambience"), settings.heard_volume("animals"), master)
+	GameSounds.set_effects(settings.values.water_muffle == "on", settings.values.cave_echo == "on")
+	# 0.0.8.72 : les sons de l'inventaire et du carnet suivent le volume des menus.
+	_sounds().set_volume(settings.heard_volume("menu"))
+	GameSounds.set_ui_volume(settings.heard_volume("menu"))
+	# La voix de l'ordinateur ne passe pas par les bus : le volume général est compté dedans. Les cris des animaux y passent :
+	# leur lecteur garde le volume des personnages seul.
+	var voices := _voices()
+	var character: float = settings.heard_volume("character")
+	voices.set_volume(character * master / 100.0)
+	if is_instance_valid(voices.animal_player):
+		voices.animal_player.volume_db = linear_to_db(maxf(character, 0.01) / 100.0)
+
 # Taille du texte, thème, profondeur et taille des zones : appliqués à tous les menus, immédiatement.
 func apply_appearance() -> void:
 	appearance_key = _appearance_key()
-	_sounds().set_volume(settings.values.get("menu_volume", 60.0))
-	_voices().set_volume(settings.values.get("character_volume", 80.0))
-	# 0.0.8.69 : musique, effets et ambiance du jeu (trois bus de son).
-	GameSounds.set_volumes(settings.values.get("music_volume", 60.0), settings.values.get("effects_volume", 80.0), settings.values.get("ambience_volume", 70.0))
-	# 0.0.8.72 : les sons de l'inventaire et du carnet suivent le volume des menus.
-	GameSounds.set_ui_volume(settings.values.get("menu_volume", 60.0))
+	_apply_volumes()
 	# 0.0.8.71 : la musique de l'accueil, en boucle, tant qu'aucune partie n'est ouverte (la partie a les siennes).
 	if not is_instance_valid(active_world):
 		GameMusic.of(self).ask("accueil", true)
 	# 0.0.6.12 : limite d'images par seconde (évite que le PC siffle en calculant des centaines d'images inutiles).
-	Engine.max_fps = UserSettings.engine_max_fps(float(settings.values.get("max_fps", 60.0)))
+	apply_fps_limit()
 	# 0.0.7.21 : anticrénelage (Paramètres → Vidéo), menus et jeu.
 	# 0.0.8.97 (#308) : 4 niveaux : Non, Léger (FXAA), Moyen (MSAA 2×), Fort (MSAA 4×).
 	var smoothing: String = settings.values.get("antialiasing", "light")
@@ -555,33 +538,14 @@ func toggle_fold(key: String) -> void:
 	_sounds().play("click")
 	_save_folds()
 
-func fold_all(folded: bool) -> void:
-	for key in fold_entries:
-		set_folded(key, folded)
-	_save_folds()
-
 func _save_folds() -> void:
 	settings.set_menu_folded(fold_entries.keys().filter(func(key): return is_folded(key)))
 
-# Bouton d'ouverture : comme la dernière fois → tout développé → tout réduit → …
-func cycle_fold_open_mode() -> void:
-	var modes := FOLD_OPEN_MODES.keys()
-	settings.set_menu_open_mode(modes[(modes.find(settings.menu_open_mode) + 1) % modes.size()])
-	_refresh_fold_open_button()
-
-func _refresh_fold_open_button() -> void:
-	fold_open_button.text = FOLD_OPEN_MODES.get(settings.menu_open_mode, FOLD_OPEN_MODES.last)
-
-# En ouvrant Paramètres : état d'avant, tout développé ou tout réduit, selon le choix.
+# En ouvrant Paramètres : comme la dernière fois. 0.1.2.1 (#424) : « Tout réduire » et « Tout développer » n'existent plus ; seuls
+# les titres des longs textes (Informations du jeu, Informations du monde) se replient encore.
 func apply_fold_open() -> void:
 	for key in fold_entries:
-		match settings.menu_open_mode:
-			"expanded":
-				set_folded(key, false)
-			"collapsed":
-				set_folded(key, true)
-			_:
-				set_folded(key, key in settings.menu_folded)
+		set_folded(key, key in settings.menu_folded)
 
 # Page : titre sur le panneau, puis contenu « plus profond » dans un encadré creusé.
 # Renvoie le contenu ; la page entière (titre compris) est _page_root(contenu).
@@ -630,12 +594,15 @@ func _fit_height() -> void:
 	# Hauteur du panneau : son contenu, sans dépasser la fenêtre ; au-delà, il défile.
 	if not is_inside_tree():
 		return
-	var view := get_viewport().get_visible_rect().size
-	var frame: float = menu_panel.get_theme_stylebox("panel").get_minimum_size().y
-	var available := maxf(SCROLL_MIN_HEIGHT, view.y - frame - 2.0 * WINDOW_MARGIN)
+	var available := _available_height()
 	if page == "launcher" and is_instance_valid(launcher_box):
 		_fit_launcher(available)
 	menu_scroll.custom_minimum_size.y = minf(menu_stack.get_combined_minimum_size().y, available)
+
+# Hauteur que le contenu du panneau peut prendre dans la fenêtre.
+func _available_height() -> float:
+	var frame: float = menu_panel.get_theme_stylebox("panel").get_minimum_size().y
+	return maxf(SCROLL_MIN_HEIGHT, get_viewport().get_visible_rect().size.y - frame - 2.0 * WINDOW_MARGIN)
 
 # 0.0.4.16 : launcher sur toute la hauteur de la fenêtre, Jouer tout en bas ; la liste ▼ montre
 # LAUNCHER_LIST_ROWS versions au plus, et moins si la place manque : rien n'est coupé.

@@ -646,14 +646,19 @@ func aimed_copy(hit: Dictionary) -> Dictionary:
 	return Inventory.catalog_item(id) if not id.is_empty() else {}
 
 
+# Apparition au centre de la case X 0, Z 0, pieds posés sur le sol.
+# 0.1.2.2 (#427) : sur le sol réel, au-dessus de ce qu'on a construit là (avant : à la hauteur du début ; dans la matière, on
+# tombait jusqu'à la Roche-mère), au fond d'un trou creusé là, ou à la surface s'il est plein d'eau. Le corps (32 cm autour)
+# doit tenir entier : la plus haute des 9 colonnes de 50 cm qu'il touche.
 func spawn_position() -> Vector3:
-	# Apparition en X 0, Y 0, Z 0 (Y 1 avant 0.0.3.22) : pieds posés sur le sol plat, au centre de la case 0, 0.
-	# Les blocs posés depuis comptent aussi : on réapparaît dessus, sans chevauchement.
-	var top := 0
+	var top := -INF
+	for x in range(3):
+		for z in range(3):
+			top = maxf(top, terrain.column_top(Vector2i(x, z), build_height() + 5.0))
 	for cell: Vector3i in blocks:
 		if cell.x == 0 and cell.z == 0:
-			top = maxi(top, cell.y + 1)
-	return Vector3(0.5, top + 0.01, 0.5)
+			top = maxf(top, cell.y + 1)
+	return Vector3(0.5, maxf(top, water_surface(Vector2(0.5, 0.5)) - 1.2) + 0.01, 0.5)
 
 # Coordonnées affichées : case des pieds, en blocs. Y = hauteur des pieds au-dessus du sol plat
 # (0.0.3.22 ; Y 1 au sol avant) : Y 0 au sol, Y 2 sur 2 blocs empilés.
@@ -724,6 +729,10 @@ func _read_saved_player() -> Dictionary:
 
 func _go_to_start() -> void:
 	player.actions.cancel()
+	# 0.1.2.2 (#427) : les blocs du départ (anciens mondes), lus même si on revient de loin.
+	for zone: Vector3i in zone_files:
+		if zone.x == 0 and zone.z == 0:
+			load_zone(zone)
 	player.position = spawn_position()
 	player.velocity = Vector3.ZERO
 	player.airborne = false
@@ -1649,7 +1658,8 @@ func _create_hud() -> void:
 	notebook_reminder.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	notebook_reminder.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	notebook_reminder.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	notebook_reminder.offset_bottom = -roundi(118 * text_scale)
+	# 0.1.2.2 (#427) : au-dessus du message du bas et de la recherche (avant : par-dessus le message).
+	notebook_reminder.offset_bottom = find_bar.offset_bottom - roundi(52 * text_scale)
 	notebook_reminder.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	notebook_reminder.add_theme_font_size_override("font_size", roundi(24 * text_scale))
 	notebook_reminder.add_theme_color_override("font_color", Color("#ffe08a"))
