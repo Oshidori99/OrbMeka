@@ -724,7 +724,8 @@ func player_data() -> Dictionary:
 		# 0.0.9.6.3 : premier jour plus long (nouveaux mondes seulement).
 		"premier_jour_long": long_first_day,
 		# 0.0.8.85 : jour figé : l'heure et le jour normaux (repris quand le temps repart).
-		"heure_normale": _saved_minutes(normal_time), "jour_normal": normal_day, "jour_fige": day_cycle == "day",
+		# 0.1.2.5 (#432) : _was_frozen : « Toujours le jour » enlevé en pause, le temps n'est pas encore reparti : à l'ouverture, il repart d'elle.
+		"heure_normale": _saved_minutes(normal_time), "jour_normal": normal_day, "jour_fige": _was_frozen or day_cycle == "day",
 		# 0.1.2.3 (#199) : heure ou jour réglés : minutes d'écart avec le temps d'origine.
 		"temps_decale": time_shift,
 		# 0.1.2.4 (#199) : l'heure était figée (« Toujours le jour » passe avant).
@@ -794,7 +795,7 @@ func _build_around_now() -> void:
 # 0.0.8.1 (#188) : Créatif : revenir au point de départ (touche H par défaut, ou bouton de la pause).
 func go_home() -> bool:
 	if game_mode != Inventory.CREATIVE:
-		_notify("En Survie : l'orbe de retour en main, clic droit maintenu 1 seconde.")
+		_notify("En Survie : l'orbe de retour en main, clic droit maintenu.")
 		return false
 	_go_to_start()
 	_notify("Retour au point de départ.")

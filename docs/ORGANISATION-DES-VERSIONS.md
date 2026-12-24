@@ -56,3 +56,7 @@ Comment les versions d'OrbMeka sont numérotées, regroupées, testées et publi
 
 - **Rythme** : chaque version finie est publiée, donc dans le launcher et sur la page du jeu.
 - **Tests** : ceux de ce qui a changé à chaque version ; tous les tests une version sur 3, à la fin d'une série et pour la correction d'un bug grave.
+
+## À partir de la 0.1.2.5 : le launcher avant la sauvegarde
+
+- **Séries** : la 0.1.3 est maintenant « Launcher et PC » et la 0.1.4 « Sauvegarde et chargement » (avant : l'inverse). Les autres séries gardent leur numéro.

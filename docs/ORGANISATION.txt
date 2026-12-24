@@ -248,6 +248,9 @@ Réglages du panneau (0.1.2.4, #274) : une ligne = un réglage. Listes : scripts
 (Réglages du joueur) ; moteur : scripts/world/rules.gd (Rules.value, factor, on, time ; un facteur par groupe et un pour tous les temps) ; page qui
 dessine n'importe quelle liste : scripts/menus/commands/command_rules.gd ; copie vers un autre monde : command_copy.gd.
 Dégâts : Rules.points (points de chaque cause ou animal), hit (sa ligne), world_animals.gd animal_points ; un sous-dossier par danger.
+Avec un outil (0.1.2.5, #435) : Rules.tool_seconds (la ligne) et tool_time (le temps : celui de la main tant que l'outil n'est pas réglé) ; pages
+par outil faites depuis les tableaux du jeu (rules_player.gd). Usure : Inventory.wear_factor, worn_uses, wear_share. Haut du panneau : leave_button
+et Échap quittent, up_button recule d'un dossier. Tests : regles_creuser, regles_fabriquer, regles_manger_feu, regles_recolte_usure.
 « Tout voir » (chevron « › » à droite d'un dossier) : command_panel.gd (has_all, settings_under) ; une page d'un autre genre y paraît si elle a « settings ».
 Liste de gauche : les deux derniers niveaux (column_base, _last_two) ; son bouton pour remonter ne défile pas.
 Un réglage de plus : une ligne dans sa liste, et sa lecture par Rules dans le jeu. L'origine est la constante du jeu, jamais recopiée ; l'usure suit

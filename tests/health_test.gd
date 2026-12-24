@@ -88,12 +88,12 @@ func _run() -> void:
 	world.inventory.select(0)
 	check(world.can_eat(), "an apple in hand can be eaten")
 	check(world.eat_press(), "right click with a fruit: eating starts")
-	for i in range(12):
+	for i in range(17):
 		world.step_eat(0.1, true)
-	check(world.health.value == 65 and world.inventory.held().is_empty(), "held 1 s: apple eaten, +15 (%d)" % world.health.value)
+	check(world.health.value == 65 and world.inventory.held().is_empty(), "held 1.7 s: apple eaten, +15 (%d)" % world.health.value)
 	world.inventory.put("bar", 0, Inventory.single({"objet": "pomme", "taille": 2, "couleur": 3}))
 	world.eat_press()
-	for i in range(12):
+	for i in range(17):
 		world.step_eat(0.1, true)
 	check(world.health.value == 70, "old brown apple: +5")
 	world.inventory.put("bar", 0, Inventory.single({"objet": "noisette"}))

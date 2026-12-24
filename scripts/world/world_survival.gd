@@ -897,7 +897,7 @@ func step_eat(delta: float, holding: bool) -> bool:
 			return false
 		eat_time = -1.0
 		return do_fire_use(use)
-	var seconds := ReturnOrb.USE_SECONDS if use == "orbe" else Health.eat_seconds(inventory.held())
+	var seconds := ReturnOrb.use_seconds() if use == "orbe" else Health.eat_seconds(inventory.held())
 	show_ring(eat_time / seconds)
 	# 0.0.8.17 (#224) : le fruit monte vers la bouche.
 	if use == "manger" and is_instance_valid(player.hand_view):
@@ -1104,16 +1104,9 @@ func fire_seconds(use: String) -> float:
 	# 0.0.8.79 (demande de l'utilisateur) : en Créatif, un feu (ou une torche au feu) s'allume tout de suite.
 	if game_mode == Inventory.CREATIVE and use in ["allumer", "allumer_torche"]:
 		return 0.0
-	match use:
-		"allumer":
-			return Fire.FIRE_LIGHT_SECONDS
-		"allumer_torche":
-			return Fire.TORCH_LIGHT_SECONDS
-		"durcir":
-			return Fire.HARDEN_SECONDS
-		"cuire":
-			return Meat.COOK_SECONDS
-	return Fire.FEED_SECONDS
+	# 0.1.2.5 (#274) : réglable par monde.
+	var rule: Array = Fire.FIRE_RULES.get(use, Fire.FIRE_RULES.nourrir)
+	return Rules.time(rule[0], rule[3])
 
 # Fait l'action du feu (au bout du clic maintenu).
 func do_fire_use(use: String) -> bool:
@@ -1148,7 +1141,7 @@ func do_fire_use_at(use: String, index: int) -> bool:
 			# 0.0.9.13 (#344) : une torche éteinte qui avait déjà brûlé repart avec ce qu'il lui restait.
 			var rest := float(torch.get("brule", 0.0)) if int(torch.get("servi", 0)) == 1 else 0.0
 			torch.servi = 1
-			torch.brule = rest if rest > 0.0 else float(Fire.TORCH_MINUTES.get(torch.objet, 600.0))
+			torch.brule = rest if rest > 0.0 else Fire.torch_minutes(torch.objet)
 			inventory.pop_held()
 			inventory.add_to_selected(Inventory.single(torch))
 			play_sound("feu_allume", ground.entries[index].position + Vector3.UP * 0.6, -6.0)
@@ -1187,11 +1180,12 @@ func do_fire_use_at(use: String, index: int) -> bool:
 			var added: float = Inventory.fuel_minutes(Inventory.units(food)[-1] if not Inventory.units(food).is_empty() else food)
 			if added <= 0.0:
 				return false
-			if float(fire.get("brule", 0.0)) >= Fire.FIRE_MAX:
+			var most := Fire.max_minutes()
+			if float(fire.get("brule", 0.0)) >= most:
 				_notify("Le feu a déjà de quoi brûler longtemps.")
 				return false
 			inventory.pop_held()
-			fire.brule = minf(float(fire.get("brule", 0.0)) + added, Fire.FIRE_MAX)
+			fire.brule = minf(float(fire.get("brule", 0.0)) + added, most)
 			ground.set_item(index, fire)
 			play_sound("feu_nourrir", ground.entries[index].position + Vector3.UP * 0.3)
 			_notify("Feu nourri (+%s) : il brûlera encore %s." % [Inventory.burn_text(added), Inventory.burn_text(float(fire.brule))])
@@ -1229,7 +1223,10 @@ func throw_spear(power: float) -> bool:
 	if spear.get("objet", "") != "epieu":
 		return false
 	if survival():
-		spear.usure = Inventory.helper_left(spear) - 1
+		# 0.1.2.5 (#274) : réglable par monde ; 0 : il ne s'use pas.
+		var worn := Inventory.worn_uses("epieu", 1)
+		if worn > 0:
+			spear.usure = Inventory.helper_left(spear) - worn
 	inventory_unsaved = true
 	var basis: Basis = player.camera.global_basis
 	var forward := -basis.z
@@ -1330,7 +1327,7 @@ func _update_fire(delta: float) -> void:
 	_burn_wait -= delta
 	if _burn_wait <= 0.0:
 		_burn_wait = BURN_EVERY
-		# 0.0.8.45 (demande de l'utilisateur) : torches et feux comptent en temps réel (une torche : 10 minutes, forte : 5),
+		# 0.0.8.45 (demande de l'utilisateur) : torches et feux comptent en temps réel (d'origine, une torche : 10 minutes, forte : 5),
 		# quelle que soit la durée de la journée (Paramètres → Monde).
 		var minutes := BURN_EVERY * DayNight.MINUTES_PER_SECOND
 		var changed := false

@@ -1419,6 +1419,9 @@ func update_fly(active: bool, just_pressed: bool) -> void:
 		flying = not flying
 		fly_airborne = false
 		velocity.y = 0.0
+		# 0.1.2.5 (#433) : sa case du carnet de route.
+		if flying and is_instance_valid(world) and world.has_method("notebook_mark"):
+			world.notebook_mark("voler")
 
 # Un pas de vol : sans gravité ; vertical > 0 monte, < 0 descend. ↑ ↓ changent aussi les barres Voler.
 func step_flight(delta: float, direction: Vector2, vertical: float) -> void:

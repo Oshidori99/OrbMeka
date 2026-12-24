@@ -113,7 +113,7 @@ func _run() -> void:
 	check(world.aimed_plant(world.player.get_target()).is_empty() or world.aimed_plant(world.player.get_target()).id != Fibers.plant_id(found), "a cut plant can't be harvested again")
 	check(world.column_objects.get(column, []).any(func(n): return is_instance_valid(n) and n.is_in_group("plants")), "the column's plants are drawn again (cut one: low stem)")
 	# 0.0.8.8 : 3 s à la main, 1,5 s avec un éclat ; les orties piquent ; l'herbe du sol s'arrache.
-	check(Fibers.HARVEST_SECONDS == 2.0 and Fibers.HARVEST_SECONDS_FLAKE == 1.0 and Fibers.GRASS_SECONDS == 0.35 and Fibers.GRASS_RADIUS == 0.8, "0.0.8.66: 2 s by hand, 1 s with a flake; 0.0.9.13 (#346): 0.35 s for grass, 80 cm around")
+	check(Fibers.HARVEST_SECONDS == 2.0 and Fibers.HARVEST_SECONDS_FLAKE == 1.0 and Fibers.HARVEST_SECONDS_OTHER_FLAKE == 1.5 and Fibers.GRASS_SECONDS == 0.35 and Fibers.GRASS_RADIUS == 0.8, "0.0.8.66: 2 s by hand, 1 s with a silex flake (0.1.2.5: 1.5 s with another); 0.0.9.13 (#346): 0.35 s for grass, 80 cm around")
 	world.inventory.put("bar", 1, {"objet": "eclat_silex", "pile": [{"poids": 40.0}]})
 	check(world.holding_flake(), "a flake in a hand")
 	# 0.0.8.81 : récolter avec l'éclat l'use (le plus usé de la pile d'abord) ; usé, il disparaît.

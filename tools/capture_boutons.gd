@@ -165,7 +165,7 @@ func _panel(modes: PackedStringArray) -> void:
 		app.page = "playing"
 		app.open_commands()
 		await shot("panneau_" + mode)
-		for path: String in ["monde/temps/heure", "monde/temps/journees", "monde/copier", "monde/", "joueur/", "joueur/creuser", "joueur/bois", "joueur/fabriquer", "monde/regles/dangers", "monde/regles/dangers/", "monde/regles/dangers/animaux", "monde/regles/dangers/ortie", "ouvrir/menus", "ouvrir/sons", "ouvrir/sons/terrain"]:
+		for path: String in ["monde/temps/heure", "monde/temps/journees", "monde/copier", "monde/", "joueur/", "joueur/creuser", "joueur/creuser/main", "joueur/creuser/pioche_pierre", "joueur/bois/eclats", "joueur/recolter/eclats", "joueur/fabriquer", "joueur/manger", "joueur/feu/durees", "joueur/usure", "monde/regles/dangers", "monde/regles/dangers/", "monde/regles/dangers/animaux", "monde/regles/dangers/ortie", "ouvrir/menus", "ouvrir/sons", "ouvrir/sons/terrain"]:
 			app.commands_panel.open_folder(path.trim_suffix("/"), path.ends_with("/"))
 			await shot("panneau_%s_%s" % [path.trim_suffix("/").get_file() + ("_tout" if path.ends_with("/") else ""), mode])
 		w.set_game_mode(Inventory.SURVIVAL)

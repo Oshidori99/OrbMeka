@@ -1,7 +1,7 @@
 extends SceneTree
 # 0.0.8.3 (demandes de l'utilisateur) : mains : objets comptés en nombre (pas en litres) : 2 pommes par main, 3 pour les
-# deux mains ; 5 noisettes par main, 10 à deux mains ; poches : 15 noisettes au plus par poche. Manger : noisette 0,5 s,
-# pomme 1 s ; en restant appuyé, on mange le suivant ; « Manger » au bout de la ligne du clic droit (Alt + B) : il mange
+# deux mains ; 5 noisettes par main, 10 à deux mains ; poches : 15 noisettes au plus par poche. Manger : noisette 1 s,
+# pomme 1,5 s (0.1.2.5) ; en restant appuyé, on mange le suivant ; « Manger » au bout de la ligne du clic droit (Alt + B) : il mange
 # seulement, ne pose jamais. Barre en jeu : plus de nom sous les cases ; le nom s'affiche au-dessus quand on prend en main.
 const Settings = preload("res://scripts/menus/user_settings.gd")
 const Catalog = preload("res://scripts/world/world_catalog.gd")
@@ -76,7 +76,7 @@ func _run() -> void:
 	check(Inventory.count_rule({"objet": "noisette"}) == "5 noisettes au plus dans une main, 10 à deux mains, 15 par poche.", "refusal message: " + Inventory.count_rule({"objet": "noisette"}))
 	check(Inventory.HAND_COUNTS.caillou == 4 and Inventory.both_hands_count("caillou") == 8, "pebbles unchanged: 4 per hand, 8 with both")
 	# Manger : durées.
-	check(Health.eat_seconds({"objet": "noisette"}) == 0.5 and Health.eat_seconds({"objet": "pomme"}) == 1.0, "hazelnut 0.5 s, apple 1 s")
+	check(Health.eat_seconds({"objet": "noisette"}) == 1.0 and Health.eat_seconds({"objet": "pomme"}) == 1.5, "hazelnut 1 s, apple 1.5 s")
 	check(ActionMenu.ROWS[1][-1] == "Manger", "Alt + B: Manger at the end of the right-click row")
 	# En partie.
 	root.size = Vector2i(1280, 720)
@@ -104,9 +104,9 @@ func _run() -> void:
 	# Manger en continu, noisette rapide.
 	world.health.value = 50
 	check(world.eat_press(), "right click held: eating starts")
-	for i in range(16):
+	for i in range(34):
 		world.step_eat(0.1, true)
-	check(world.health.value == 62 and Inventory.count(world.inventory.held()) == 2, "held 1.6 s: 3 shelled hazelnuts eaten one after the other (%d)" % world.health.value)
+	check(world.health.value == 62 and Inventory.count(world.inventory.held()) == 2, "held 3.4 s: 3 shelled hazelnuts eaten one after the other (%d)" % world.health.value)
 	world.eat_release({})
 	check(Inventory.count(world.inventory.held()) == 2, "release after eating: nothing put down")
 	# Clic droit « Manger » : jamais de pose, mange même d'un clic maintenu.
@@ -143,7 +143,7 @@ func _run() -> void:
 	for brush in [1, 2]:
 		world.player.brush = brush
 		check(world.hold_use() == "manger" and world.eat_press(), "right click mode %s: a fruit is still eaten" % world.BRUSH_NAMES[brush])
-		for i in range(6):
+		for i in range(12):
 			world.step_eat(0.1, true)
 		world.eat_release({})
 	check(world.health.value == 58, "one shelled hazelnut eaten in each mode (%d)" % world.health.value)

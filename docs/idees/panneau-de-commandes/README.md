@@ -1,7 +1,8 @@
 # Panneau de commandes (#199) : l'arbre complet
 
 Idées rassemblées le 24.12.2026, après lecture du code. Fait : heure et jour, Ouvrir › Menus et Sons (0.1.2.3) ; la base, durée d'une
-journée, heure figée, dangers, invincible, temps pour creuser, couper et fabriquer (0.1.2.4). Le reste est à choisir avec l'utilisateur. Détail de chaque réglage (bornes, valeur d'origine, code, difficulté) :
+journée, heure figée, dangers, invincible, temps pour creuser, couper et fabriquer (0.1.2.4) ; temps de chaque outil, récolter, manger, feu et torches,
+usure (0.1.2.5). Le reste est à choisir avec l'utilisateur. Détail de chaque réglage (bornes, valeur d'origine, code, difficulté) :
 [attributs-du-monde.md](attributs-du-monde.md) · [reglages-du-joueur.md](reglages-du-joueur.md) · [ouvrir.md](ouvrir.md) · [autres-dossiers.md](autres-dossiers.md).
 Les lignes de code citées datent du 24.12 : se fier aux noms.
 
@@ -18,7 +19,8 @@ Les lignes de code citées datent du 24.12 : se fier aux noms.
 
 Un sujet cité dans deux fichiers : sa place est dans autres-dossiers.md, partie 7.
 
-## Ordre conseillé (1 et 2 faits en 0.1.2.4)
+## Ordre conseillé (1 et 2 faits, 0.1.2.4 et 0.1.2.5)
+**La suite (3 à 6) est reportée, sans doute à la 0.2** (choix de l'utilisateur, 24.12).
 1. **La base, seule** : une forme de ligne commune (clé, nom, image, bornes, valeur d'origine, lire, écrire), une page qui la dessine, et les valeurs
    gardées par monde, seulement si elles changent. Sans elle : ni recherche, ni favoris, ni « ce que j'ai changé ». Avec #431 (copie d'un monde incomplète).
 2. **Le plus utile** : creuser, bois et fabrication (#274, durées), invincible, chutes ; durée d'une journée, heure figée, dégâts par cause.

@@ -4,6 +4,7 @@ extends RefCounted
 # REGEN_POINTS toutes les REGEN_SECONDS, après REGEN_DELAY s sans dégât. Manger un fruit redonne de la vie (FOOD).
 # À 0 : retour au point de départ avec toute sa vie (0.0.8.1 : écran de mort et objets au sol, #205).
 
+const Rules = preload("res://scripts/world/rules.gd")
 const MAX := 100
 const FALL_SAFE := 4.0
 const FALL_PER_METER := 8.0
@@ -18,7 +19,9 @@ const BROWN := 3
 # 0.0.9.6 (#326, décisions de l'utilisateur) : les viandes nourrissent plus que les fruits, cuites encore plus (crue 25, cuite 40).
 const FOOD := {"pomme": 15, "pomme_brune": 5, "noisette": -2, "noisette_decortiquee": 4, "pomme_epluchee": 20, "pomme_epluchee_brune": 8, "viande_rat_demon": 25, "viande_rat_demon_cuite": 40, "filet_piranha": 25, "filet_piranha_cuit": 40}
 # 0.0.8.3 (demande de l'utilisateur) : une noisette se mange plus vite qu'une pomme (secondes).
-const EAT_SECONDS := {"pomme": 1.0, "noisette": 0.5, "pomme_epluchee": 1.0, "noisette_decortiquee": 0.5, "viande_rat_demon": 1.6, "viande_rat_demon_cuite": 1.4, "filet_piranha": 1.2, "filet_piranha_cuit": 1.0}
+# 0.1.2.5 (demande de l'utilisateur) : 0,5 s de plus pour les fruits, c'était trop rapide (avant : pomme 1 s, noisette 0,5 s). Chacune se
+# règle dans le panneau de commandes : « manger/pomme ».
+const EAT_SECONDS := {"pomme": 1.5, "noisette": 1.0, "pomme_epluchee": 1.5, "noisette_decortiquee": 1.0, "viande_rat_demon": 1.6, "viande_rat_demon_cuite": 1.4, "filet_piranha": 1.2, "filet_piranha_cuit": 1.0}
 
 var value := MAX
 var since_damage := REGEN_DELAY
@@ -128,4 +131,5 @@ func load_value(saved: Variant) -> void:
 	value = clampi(int(saved), 1, MAX) if saved is float or saved is int else MAX
 
 static func eat_seconds(value: Dictionary) -> float:
-	return float(EAT_SECONDS.get(value.get("objet", ""), 1.0))
+	var id: String = value.get("objet", "")
+	return Rules.time("manger/" + id, float(EAT_SECONDS.get(id, 1.0)))

@@ -41,6 +41,36 @@ static func time(key: String, origin: float) -> float:
 		return origin
 	return maxf(value(key, origin) * factor(key.get_slice("/", 0) + "/tout") * factor(ALL_TIMES), minf(MIN_SECONDS, origin))
 
+# 0.1.2.5 (#435) : un temps avec un outil (« creuser/pioche_pierre/terre »). Tant qu'il n'est pas réglé lui-même, il suit le temps de base
+# (hand : à la main, d'ordinaire) dans la même proportion ; puis les mêmes facteurs. La qualité de l'outil s'applique ensuite, là où il sert.
+static func tool_time(key: String, origin: float, hand: String, hand_origin: float) -> float:
+	if active.is_empty() or is_inf(origin):
+		return origin
+	return maxf(_followed(active, key, origin, hand, hand_origin) * factor(key.get_slice("/", 0) + "/tout") * factor(ALL_TIMES), minf(MIN_SECONDS, origin))
+
+static func _followed(values: Dictionary, key: String, origin: float, hand: String, hand_origin: float) -> float:
+	return float(values[key]) if values.has(key) else float(values.get(hand, hand_origin)) * origin / hand_origin
+
+# --- Une ligne du panneau ---
+
+# Le nombre montré : celui qu'on a réglé, sinon l'origine (un outil : ce qui suit le temps à la main).
+static func shown(row: Dictionary) -> float:
+	if row.has("hand"):
+		return clampf(_followed(stored, row.key, row.origin, row.hand, row.hand_origin), minf(row.low, row.origin), row.high)
+	return float(stored.get(row.key, row.origin))
+
+static func changed(row: Dictionary) -> bool:
+	return stored.has(row.key)
+
+# Le temps du jeu, facteurs compris.
+static func real_time(row: Dictionary) -> float:
+	return tool_time(row.key, row.origin, row.hand, row.hand_origin) if row.has("hand") else time(row.key, row.origin)
+
+# Revenir à l'origine (un outil : suivre de nouveau la main).
+static func forget(key: String) -> void:
+	if stored.erase(key):
+		unsaved = true
+
 # --- Le monde ouvert ---
 
 static func enter(values: Dictionary, allowed: bool) -> void:
@@ -66,7 +96,8 @@ static func _keep(key: String, wanted: float) -> void:
 	var row := row_of(key)
 	if not row.is_empty():
 		wanted = clampf(wanted, row.low, row.high)
-		if is_equal_approx(wanted, row.origin):
+		# Un outil réglé comme à l'origine est gardé : sinon il suivrait de nouveau la main.
+		if is_equal_approx(wanted, row.origin) and not row.has("hand"):
 			stored.erase(key)
 			return
 	stored[key] = wanted
@@ -95,6 +126,13 @@ static func number(key: String, name: String, image: String, origin: float, low:
 static func seconds(key: String, name: String, image: String, origin: float, high := 60.0) -> Dictionary:
 	var row := number(key, name, image, origin, MIN_SECONDS, high, 0.1, "s")
 	row.time = true
+	return row
+
+# 0.1.2.5 : un temps avec un outil, lu avec tool_time ; hand, hand_origin : la clé et l'origine du temps qu'il suit.
+static func tool_seconds(key: String, name: String, image: String, origin: float, hand: String, hand_origin: float, high := 60.0) -> Dictionary:
+	var row := seconds(key, name, image, origin, high)
+	row.hand = hand
+	row.hand_origin = hand_origin
 	return row
 
 # Des points de vie perdus à chaque coup ; group : son facteur (« degats/animaux »), pour écrire le vrai résultat.

@@ -87,7 +87,7 @@ func _run() -> void:
 	check(pictures.size() == ids.size(), "a picture of its own for each (Blender)")
 	check(Inventory.detail_lines(Inventory.catalog_item(Detector.ID)).any(func(line) -> bool: return str(line).contains("Tab")) and Inventory.detail_lines({"objet": "boussole_pic"}).any(func(line) -> bool: return str(line).contains("que cet animal")), "their details")
 	check(Inventory.variants({"objet": Detector.ID}).map(func(value: Dictionary) -> String: return value.objet).size() == AnimalSpecies.names().size() and Inventory.variants({"objet": "boussole_pic"}).is_empty(), "Créatif: the « + » of the compass gives one for each species")
-	check(Carnet.NODES.any(func(node: Dictionary) -> bool: return node.id == "detecteur_animaux" and node.parent == "fiche_animal" and ids.all(func(id: String) -> bool: return Array(node.objets).has(id))), "their case in the carnet, under the animal card")
+	check(Carnet.NODES.any(func(node: Dictionary) -> bool: return node.id == "detecteur_animaux" and node.parent == "voler" and node.apres == Carnet.CREATIVE_HEAD and ids.all(func(id: String) -> bool: return Array(node.objets).has(id))), "their case in the carnet, in the branch « Créatif et développeur » (0.1.2.5)")
 	# Le modèle : un seul pour toutes, seule l'image du centre change.
 	var whole: Mesh = Detector.mesh()
 	var fox: Mesh = Detector.mesh("renard")

@@ -64,6 +64,8 @@ const HEAD_SHARE := 0.6
 # (il coupe et égalise les brins) : 1,5 s au lieu de 3 s, pour les ficelles comme pour les cordelettes.
 # 0.0.8.24 (demande de l'utilisateur) : seulement s'il est choisi (proposé dans le menu, crafting_ui « eclat_aide »).
 const BRAID_FLAKE_FACTOR := 0.5
+# 0.1.2.5 (choix de l'utilisateur) : le silex coupe mieux que les autres éclats (avant : 0,5 pour tous).
+const BRAID_OTHER_FLAKE_FACTOR := 0.75
 
 static func has_flake(inventory: Inventory) -> bool:
 	for place in places(inventory):
@@ -72,13 +74,20 @@ static func has_flake(inventory: Inventory) -> bool:
 			return true
 	return false
 
-static func braid_seconds(with_flake: bool) -> float:
-	return craft_seconds("tresser") * (BRAID_FLAKE_FACTOR if with_flake else 1.0)
+# 0.1.2.5 (#435) : blade : la sorte de l'éclat choisi (Inventory.blade_kind : « silex » ou « eclat ») ; vide : à la main.
+static func braid_work(blade := "") -> String:
+	return "tresser" if blade.is_empty() else blade + "/tresser"
+
+static func braid_seconds(blade := "") -> float:
+	return craft_seconds(braid_work(blade))
 
 # 0.1.2.4 (#274) : les temps du panneau de commandes (rules_player.gd, « Fabriquer ») : nom, image, temps d'origine, le plus
-# long. L'usure (éclat, navette) se compte en usages et en tours : elle ne suit jamais le temps.
+# long ; 0.1.2.5 (#435) : avec un outil, le travail dont il suit le temps. L'usure (éclat, navette) se compte en usages et en
+# tours : elle ne suit jamais le temps.
 const TIME_RULES := {
 	"tresser": ["Tresser une ficelle", "ficelle_lin", BRAID_SECONDS, 30.0],
+	"silex/tresser": ["Tresser avec un éclat de silex", "eclat_silex", BRAID_SECONDS * BRAID_FLAKE_FACTOR, 30.0, "tresser"],
+	"eclat/tresser": ["Tresser avec un autre éclat", "eclat_calcaire", BRAID_SECONDS * BRAID_OTHER_FLAKE_FACTOR, 30.0, "tresser"],
 	"rangee": ["Une rangée du sac", "nouer", ROW_SECONDS, 10.0],
 	"detresser": ["Détresser", "detresser", UNTWIST_SECONDS, 30.0],
 	"fendre": ["Fendre une branche", "fendre", SPLIT_SECONDS, 30.0],
@@ -88,11 +97,15 @@ const TIME_RULES := {
 	"epieu": ["Tailler un épieu", "epieu", SPEAR_SECONDS, 30.0],
 	"gourdin": ["Faire un gourdin", "gourdin", CLUB_SECONDS, 30.0],
 	"tour": ["Un tour de ficelle", "ficeler", TURN_SECONDS, 10.0],
+	"navette/tour": ["Un tour avec la navette", "navette", TURN_SECONDS * SHUTTLE_FACTOR, 10.0, "tour"],
 	"relier": ["Refaire un lien", "relier", RELINK_SECONDS, 30.0],
 }
 
 static func craft_seconds(work: String) -> float:
-	return WorldRules.time("fabriquer/" + work, TIME_RULES[work][2])
+	var rule: Array = TIME_RULES[work]
+	if rule.size() > 4:
+		return WorldRules.tool_time("fabriquer/" + work, rule[2], "fabriquer/" + rule[4], TIME_RULES[rule[4]][2])
+	return WorldRules.time("fabriquer/" + work, rule[2])
 
 # 0.0.8.86 (demande de l'utilisateur) : O + F regroupé : l'épieu et le gourdin sont des choix de « Tailler » (avec
 # l'éclat et les têtes : l'outil suit, caillou pour la pierre, éclat pour le bois) ; la torche et l'archet à feu, des
@@ -548,7 +561,7 @@ static func good_shuttle(value: Dictionary) -> bool:
 	return int(value.get("pourrie", 0)) == 0 and thick >= SHUTTLE_THICKNESS.x - 0.001 and thick <= SHUTTLE_THICKNESS.y + 0.001 and length >= SHUTTLE_LENGTH.x - 0.001 and length < SHUTTLE_LENGTH.y - 0.001
 
 static func turn_seconds(with_shuttle: bool) -> float:
-	return craft_seconds("tour") * (SHUTTLE_FACTOR if with_shuttle else 1.0)
+	return craft_seconds("navette/tour" if with_shuttle else "tour")
 
 # Liens possibles : ficelles d'un même type (3 au moins, toutes cases), ou chaque liane.
 static func bind_choices(inventory: Inventory) -> Array:
@@ -576,6 +589,7 @@ static func bind_choices(inventory: Inventory) -> Array:
 # 0.0.8.26 (demande de l'utilisateur : l'outil à ficeler dans les deux mains, la navette n'était pas proposée) : aides
 # facultatives (éclat, navette) : n'importe où dans la barre (mains, poches, cases du sac), même les mains prises ; jamais
 # la grille de l'inventaire ni le deuxième sac ; Créatif : toute la barre (et le modèle du catalogue).
+# 0.1.2.5 (#435) : les éclats de silex, les meilleurs, d'abord.
 static func aid_choices(inventory: Inventory, kind: String) -> Array:
 	var result := []
 	for index in range(Inventory.BAR_SIZE):
@@ -590,6 +604,9 @@ static func aid_choices(inventory: Inventory, kind: String) -> Array:
 				result.append({"label": _label(units[unit]), "value": units[unit], "area": "bar", "index": index, "unit": unit})
 	if inventory.mode == Inventory.CREATIVE:
 		result.append_array(more_choices(inventory, kind).filter(func(choice): return choice.get("creative", false)))
+	if kind == "eclat":
+		var is_flint := func(choice): return Inventory.blade_kind(choice.value.objet) == "silex"
+		return result.filter(is_flint) + result.filter(func(choice): return not is_flint.call(choice))
 	return result
 
 # Objets possibles pour un rôle des nouvelles actions (comme choices).
@@ -910,7 +927,7 @@ static func weapon_result(action: String, wood: Dictionary) -> Dictionary:
 	return _pile(made)
 
 static func fire_result() -> Dictionary:
-	return {"objet": "feu_camp", "pile": [{"brule": Fire.FIRE_START, "allume": 0, "poids": 3000.0}]}
+	return {"objet": "feu_camp", "pile": [{"brule": Fire.start_minutes(), "allume": 0, "poids": 3000.0}]}
 
 # Écorcer : l'écorce qui se détache (de pin : résineuse, pour la torche forte).
 static func bark_piece(wood: Dictionary) -> Dictionary:

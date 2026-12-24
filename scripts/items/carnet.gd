@@ -12,6 +12,10 @@ const Inventory = preload("res://scripts/items/inventory.gd")
 
 signal changed(id: String)
 
+# 0.1.2.5 (#433, demande de l'utilisateur) : la tête de la branche « Créatif et développeur » (onglet Commandes). Elle se coche avec la première
+# case qui en dépend, en ouvrant le carnet en Créatif, ou avec le panneau de commandes quand tous ses réglages sont ouverts.
+const CREATIVE_HEAD := "creatif"
+
 # Onglets : id, nom, image. Le premier s'ouvre d'abord (choix de l'utilisateur).
 const ANIMALS_TAB := "animaux"
 const TABS := [
@@ -24,14 +28,15 @@ const TABS := [
 # Cases : id, nom court (sous la case), onglet, parent (case d'avant), touches, image, détails ; « objets » : avoir l'un
 # d'eux sur soi la coche. L'ordre des suites d'une même case : la première à sa droite, les autres sous elle
 # (« dessous » : elle aussi sous elle ; « plus_bas » : autant de lignes laissées à d'autres cases, son trait, gris, passe tout droit derrière elles). « apres » : la case à faire avant, si ce n'est pas « parent ».
+# « au_choix » : jamais « À faire maintenant » ; « petit » : la taille du nom, s'il a un mot large (sinon 14, ou 12).
 const NODES := [
 	{"id": "depart", "nom": "Départ", "onglet": "", "parent": "", "image": "objet:orbe_retour", "touches": "C : ce carnet",
-		"details": "De gauche à droite : du plus facile au plus difficile. Un clic sur une case : ses détails ; elle se coche toute seule quand c'est fait.\n\nL'ORBE DE RETOUR (Survie) : une dans une poche dès le début. En main, clic droit maintenu 1 s : retour au point de départ, et elle disparaît. Gardez-la pour sortir d'une grotte."},
+		"details": "De gauche à droite : du plus facile au plus difficile. Un clic sur une case : ses détails ; elle se coche toute seule quand c'est fait.\n\nL'ORBE DE RETOUR (Survie) : une dans une poche dès le début. En main, clic droit maintenu : retour au point de départ, et elle disparaît. Gardez-la pour sortir d'une grotte."},
 	# --- Fabrication ---
 	{"id": "tresser", "nom": "Ficelle", "onglet": "fabrication", "parent": "depart", "image": "menu:tresser", "touches": "F → Tresser", "objets": ["ficelle_ortie", "ficelle_lin", "ficelle_herbe"],
 		"details": "Pour toute la fabrication : F, choisir l'action et ses objets, puis garder le clic gauche appuyé (Tailler et Assembler : des clics).\n\nLe lin donne la ficelle la plus solide. L'ortie pique un peu."},
 	{"id": "eclat", "nom": "Tailler", "onglet": "fabrication", "parent": "tresser", "image": "menu:tailler", "touches": "F → Tailler", "objets": ["eclat_silex", "eclat_calcaire"],
-		"details": "Tailler la pierre donne un éclat tranchant. Avec lui, on travaille aussi le bois : gourdin, épieu, écorcer, fendre.\nEn main, on récolte les fibres DEUX FOIS PLUS VITE et l'ortie pique moins.\nIl s'use : 40 usages en silex, 20 en calcaire."},
+		"details": "Tailler la pierre donne un éclat tranchant. Avec lui, on travaille aussi le bois : gourdin, épieu, écorcer, fendre.\nEn main, on récolte les fibres PLUS VITE, surtout en silex, et l'ortie pique moins.\nIl s'use : 40 usages en silex, 20 en calcaire."},
 	{"id": "tete", "nom": "Tête taillée", "onglet": "fabrication", "parent": "eclat", "image": "objet:tete_hache", "touches": "F → Tailler", "objets": ["tete_hache", "tete_pioche"],
 		"details": "Plus la pierre est grande (taille 5 au mieux), meilleure est la tête. Le silex est le plus dur."},
 	{"id": "fendre", "nom": "Fendre", "onglet": "fabrication", "parent": "tete", "image": "menu:fendre", "touches": "F → Fendre", "objets": ["branche_fendue"],
@@ -43,19 +48,19 @@ const NODES := [
 	{"id": "relier", "nom": "Refaire le lien", "onglet": "fabrication", "parent": "hache", "dessous": true, "image": "menu:relier", "touches": "F → Refaire le lien",
 		"details": "Une hache ou une pioche usée retrouve une bonne part de ses coups. Une seule fois par outil."},
 	{"id": "feu", "nom": "Allumer le feu", "onglet": "fabrication", "parent": "assembler", "apres": "archet", "image": "menu:feu", "touches": "archet en main : clic droit maintenu",
-		"details": "Visez le feu de camp posé, 3,5 s. Il éclaire à 14 m.\nIl tient les rats démons à 4 m tant qu'il brûle (pas une torche). Debout dedans, on se brûle."},
+		"details": "Visez le feu de camp posé. Il éclaire à 14 m.\nIl tient les rats démons à 4 m tant qu'il brûle (pas une torche). Debout dedans, on se brûle."},
 	{"id": "torche", "nom": "Torche", "onglet": "fabrication", "parent": "feu", "image": "objet:torche", "touches": "F → Assembler → Torche", "objets": ["torche", "torche_forte"],
-		"details": "L'allumer : en main, clic droit maintenu 1 s sur un feu allumé.\nTorche : 10 min, 8 m. Torche forte (avec de l'écorce de pin) : 5 min, 16 m.\nClic droit sur le sol : elle se plante ; R : la reprendre, allumée. Sa flamme brûle un peu."},
+		"details": "L'allumer : en main, clic droit maintenu sur un feu allumé.\nTorche : 10 min, 8 m. Torche forte (avec de l'écorce de pin) : 5 min, 16 m.\nClic droit sur le sol : elle se plante ; R : la reprendre, allumée. Sa flamme brûle un peu."},
 	{"id": "cuire", "nom": "Cuire au feu", "onglet": "fabrication", "parent": "torche", "apres": "feu", "image": "objet:viande_rat_demon_cuite", "touches": "viande en main : clic droit maintenu", "objets": ["viande_rat_demon_cuite", "filet_piranha_cuit"],
-		"details": "Sur un feu allumé, 6 s par morceau : 40 de vie au lieu de 25."},
+		"details": "Sur un feu allumé, morceau par morceau : 40 de vie au lieu de 25."},
 	{"id": "durcir", "nom": "Durcir au feu", "onglet": "fabrication", "parent": "cuire", "apres": "feu", "image": "menu:epieu_durci", "touches": "épieu en main : clic droit maintenu",
-		"details": "Sur un feu allumé, 5 s : 15 de dégâts au lieu de 10, et il dure deux fois plus longtemps."},
+		"details": "Sur un feu allumé : 15 de dégâts au lieu de 10, et il dure deux fois plus longtemps."},
 	{"id": "pioche", "nom": "Pioche", "onglet": "fabrication", "parent": "assembler", "image": "objet:pioche_pierre", "touches": "F → Ficeler", "objets": ["pioche_pierre"],
 		"details": "Casse la pierre 4 fois plus vite, creuse la terre 2 fois plus vite.\nLa pierre cassée se garde et se repose ; parfois, un éclat en plus."},
 	{"id": "defaire", "nom": "Défaire un outil", "onglet": "fabrication", "parent": "pioche", "dessous": true, "image": "menu:defaire", "touches": "F → Défaire un outil",
 		"details": "Rend la tête, le manche et une ficelle usée (rien pour une liane). La tête garde son usure."},
 	{"id": "navette", "nom": "Navette", "onglet": "fabrication", "parent": "fendre", "image": "objet:navette", "touches": "F → Fendre", "objets": ["navette"],
-		"details": "Choisie pour Ficeler : deux fois plus vite. Elle casse après 48 tours."},
+		"details": "Choisie pour Ficeler : plus vite. Elle casse après 48 tours."},
 	{"id": "gourdin", "nom": "Gourdin", "onglet": "fabrication", "parent": "eclat", "plus_bas": 1, "image": "objet:gourdin", "touches": "F → Tailler → Gourdin · clic gauche", "objets": ["gourdin"],
 		"details": "10 de dégâts (à mains nues : 5)."},
 	{"id": "feu_monte", "nom": "Feu de camp", "onglet": "fabrication", "parent": "eclat", "image": "objet:feu_camp", "touches": "F → Monter un feu", "objets": ["feu_camp"],
@@ -84,9 +89,9 @@ const NODES := [
 		"details": "En main, clic droit maintenu puis relâché : elle part. Plus on maintient (6 s au plus), plus elle va loin.\nNekoshi, les écureuils et les renards jouent avec ; très en confiance, Nekoshi et les renards la rapportent. Un animal farouche ne vient que si elle tombe loin de vous."},
 	# --- Commandes ---
 	{"id": "deplacer", "nom": "Se déplacer", "onglet": "commandes", "parent": "depart", "image": "objet:orbe_retour", "touches": "Z Q S D · Espace · souris",
-		"details": "Espace : sauter ; deux fois (Créatif) : voler, puis Espace monte et Y descend.\nY : se baisser. Ctrl : courir (Maj sur le Web).\n↑ ou ↓ avec A : plus ou moins vite ; ⌫ ⌫ : vitesse normale.\nF2 : changer de vue. O + M : la carte. M + R : un repère ici.\nF1 : retour aux mondes. F3 : informations du monde. H : retour au départ (Créatif).\n\nTout se change dans Paramètres → Contrôles."},
+		"details": "Espace : sauter. Y : se baisser. Ctrl : courir (Maj sur le Web).\n↑ ou ↓ avec A : plus ou moins vite ; ⌫ ⌫ : vitesse normale.\nF2 : changer de vue. O + M : la carte. M + R : un repère ici.\nF1 : retour aux mondes. F3 : informations du monde.\n\nTout se change dans Paramètres → Contrôles."},
 	{"id": "inventaire", "nom": "Inventaire", "onglet": "commandes", "parent": "deplacer", "image": "menu:poche", "touches": "I",
-		"details": "Molette, ou 1 à 0 : la case en main.\nClic gauche : prendre, poser (glisser : partager). Clic droit : en poser un, ou prendre la moitié. Double clic : tout rassembler. « + » : les détails.\nD + T : détails de l'objet en main.\nS + E, puis la molette : la case où vont les objets récupérés. S + H : le 2e sac dans la barre.\n\nSurvie : deux mains (5 kg et 3 L), quatre poches (1 kg et 0,5 L), et 4 cases de plus avec un sac.\nCréatif : tout est illimité ; D + E : supprimer le tas."},
+		"details": "Molette, ou 1 à 0 : la case en main.\nClic gauche : prendre, poser (glisser : partager). Clic droit : en poser un, ou prendre la moitié. Double clic : tout rassembler. « + » : les détails.\nD + T : détails de l'objet en main.\nS + E, puis la molette : la case où vont les objets récupérés. S + H : le 2e sac dans la barre.\n\nSurvie : deux mains (5 kg et 3 L), quatre poches (1 kg et 0,5 L), et 4 cases de plus avec un sac."},
 	{"id": "actions", "nom": "Actions", "onglet": "commandes", "parent": "inventaire", "image": "menu:creuser", "touches": "Alt + B",
 		"details": "La molette choisit, T change de ligne.\nClic gauche :\n• Creuser / Casser ;\n• Casser / Récupérer : court, ramasser ; maintenu, récolter ;\n• Récupérer des matériaux : une poignée de terre, de sable… ;\n• Casser / Arracher : jamais un coup sur un animal ;\n• Frapper : seulement les animaux.\nClic droit : Poser, Aplanir, Lisser, Manger.\nB + molette : taille du geste."},
 	{"id": "manger", "nom": "Manger", "onglet": "commandes", "parent": "actions", "image": "menu:manger", "touches": "clic droit maintenu",
@@ -99,17 +104,24 @@ const NODES := [
 		"details": "J : un objet au sol. Ctrl + J : tout le tas."},
 	{"id": "fiche_animal", "nom": "Fiche d'animal", "onglet": "commandes", "parent": "deplacer", "image": "objet:animal_ecureuil", "touches": "O + A (en visant un animal)",
 		"details": "Jusqu'à 25 m : sa vie, sa confiance et pourquoi, ce qu'il aime, où il vit.\nTous vos souvenirs, par espèce : l'onglet Animaux du carnet."},
-	{"id": "detecteur_animaux", "nom": "Boussoles", "onglet": "commandes", "parent": "fiche_animal", "image": "objet:detecteur_animaux", "touches": "Tab · clic droit : la liste", "objets": ["detecteur_animaux", "boussole_ecureuil", "boussole_pic", "boussole_renard", "boussole_brioche", "boussole_sphere", "boussole_piranha", "boussole_rat_demon"],
+	# 0.1.2.5 (#433) : à part, tout en bas : pas pour la Survie.
+	{"id": CREATIVE_HEAD, "nom": "Créatif et développeur", "onglet": "commandes", "parent": "depart", "au_choix": true, "petit": 11, "image": "menu:reglage_modes", "touches": "Échap → Paramètres",
+		"details": "Pour construire et essayer librement.\n\nCRÉATIF (Monde → Partie → Mode de jeu) : tous les objets, sans limite, et le vol.\nH : retour au départ. D + E : supprimer le tas en main.\n\nMODE DÉVELOPPEUR (Attributs → Passer ce monde en mode développeur) : tous les attributs du joueur se règlent, même dans le rouge.\n\nLes deux ouvrent tous les réglages du panneau de commandes. On peut revenir en arrière, mais les informations du monde (F3) le diront pour toujours."},
+	{"id": "panneau", "nom": "Panneau de commandes", "onglet": "commandes", "parent": CREATIVE_HEAD, "apres": "depart", "petit": 12, "image": "menu:reglage_vitesses", "touches": "Alt + C",
+		"details": "Il se parcourt comme des dossiers, rien à taper : l'heure, les temps (à la main et avec chaque outil), l'usure, les dangers et chaque animal.\nLa petite flèche › d'un dossier : tous ses réglages sur une page.\n\nTout est ouvert en Créatif, en mode développeur, ou si le monde est déjà passé en Créatif. Sinon, seulement « Ouvrir » : les menus et les sons."},
+	{"id": "voler", "nom": "Voler", "onglet": "commandes", "parent": "panneau", "apres": CREATIVE_HEAD, "image": "menu:reglage_voler", "touches": "Espace deux fois",
+		"details": "En Créatif seulement. Espace monte, Y descend, Ctrl : plus vite (Maj sur le Web).\nPour arrêter : encore Espace deux fois, ou descendre jusqu'au sol."},
+	{"id": "detecteur_animaux", "nom": "Boussoles", "onglet": "commandes", "parent": "voler", "apres": CREATIVE_HEAD, "image": "objet:detecteur_animaux", "touches": "Tab · clic droit : la liste", "objets": ["detecteur_animaux", "boussole_ecureuil", "boussole_pic", "boussole_renard", "boussole_brioche", "boussole_sphere", "boussole_piranha", "boussole_rat_demon"],
 		"details": "Créatif, au bout de l'onglet Animaux. En main : une aiguille par animal, et la distance de celui entouré d'ambre.\nTab : le suivant (la patte : tous). En gris : absent de ce monde.\n« + » : une boussole pour un seul animal."},
 	# --- Récupérer ---
 	{"id": "cailloux", "nom": "Cailloux", "onglet": "recuperer", "parent": "depart", "image": "objet:caillou_silex", "touches": "R · clic de la molette", "objets": ["caillou", "caillou_calcaire", "caillou_silex"],
 		"details": "Un caillou pour frapper, et un silex ou un calcaire (taille 3 à 5) à tailler."},
 	{"id": "fibres", "nom": "Fibres", "onglet": "recuperer", "parent": "cailloux", "image": "objet:fibre_lin", "touches": "R maintenu sur une plante", "objets": ["fibre_ortie", "fibre_lin", "fibre_herbe"],
-		"details": "Ortie (elle pique), lin ou herbes longues, 2 s : 2 à 4 fibres. Deux fois plus vite avec un éclat en main.\nSur le tronc d'un tilleul à liane : une liane (3 par arbre)."},
+		"details": "Ortie (elle pique), lin ou herbes longues : 2 à 4 fibres. Plus vite avec un éclat en main, surtout en silex.\nSur le tronc d'un tilleul à liane : une liane (3 par arbre)."},
 	{"id": "branche", "nom": "Branche", "onglet": "recuperer", "parent": "fibres", "image": "objet:branche", "touches": "R · clic gauche maintenu", "objets": ["branche"],
 		"details": "Au sol, ou cassée sur un arbre (meilleur manche que le bois mort).\nPour un manche : 2 à 5 cm d'épaisseur, 40 cm à 1 m."},
 	{"id": "ecorce", "nom": "Écorce", "onglet": "recuperer", "parent": "branche", "image": "objet:ecorce_pin", "touches": "F → Écorcer · clic gauche sur un pin", "objets": ["ecorce", "ecorce_pin"],
-		"details": "Sur un pin debout : mode « Récupérer des matériaux » (Alt + B), clic gauche maintenu avec une hache, ou un éclat (deux fois plus long).\nCelle de pin fait la torche forte ; toutes servent à monter un feu."},
+		"details": "Sur un pin debout : mode « Récupérer des matériaux » (Alt + B), clic gauche maintenu avec une hache ; ou un éclat, plus long (le silex est le meilleur).\nCelle de pin fait la torche forte ; toutes servent à monter un feu."},
 	{"id": "defeuiller", "nom": "Défeuiller", "onglet": "recuperer", "parent": "branche", "image": "objet:feuilles", "touches": "R sur une branche couchée",
 		"details": "R : ses feuilles tombent en tas. R encore : son bois, en bâtons et en bûches. Marche aussi sur un arbre couché."},
 	{"id": "cachette", "nom": "Cachettes", "onglet": "recuperer", "parent": "depart", "image": "objet:animal_pic", "touches": "R (sur une cachette)",
@@ -235,9 +247,15 @@ static func is_below(entry: Dictionary) -> bool:
 func mark(id: String) -> bool:
 	if done.has(id) or node(id).is_empty() or id == "depart":
 		return false
-	done[id] = true
+	_tick(id)
 	changed.emit(id)
 	return true
+
+# Une case qui dépend du Créatif : la tête de sa branche se coche avec elle.
+func _tick(id: String) -> void:
+	done[id] = true
+	if before(node(id)) == CREATIVE_HEAD:
+		done[CREATIVE_HEAD] = true
 
 func is_done(id: String) -> bool:
 	return id == "depart" or done.has(id)
@@ -272,7 +290,7 @@ func from_array(saved: Variant) -> void:
 	if saved is Array:
 		for id in saved:
 			if not node(str(id)).is_empty() and str(id) != "depart":
-				done[str(id)] = true
+				_tick(str(id))
 
 # Cases cochées par ce qu'on a sur soi (Survie : mains et poches). Rend les cases nouvellement cochées.
 func check_inventory(inventory: Inventory) -> Array:

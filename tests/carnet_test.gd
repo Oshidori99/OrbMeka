@@ -7,6 +7,7 @@ extends SceneTree
 # - un clic : les détails ; coches (actions faites, objets sur soi), cases pas encore possibles plus pâles,
 #   « Réinitialiser » (deux clics), rappel la première fois, enregistré par monde ; vue déplaçable et molette, « Revenir au
 #   début » ;
+# - 0.1.2.5 (#433) : une branche à part « Créatif et développeur », en bas de Commandes : panneau de commandes, voler, boussoles ;
 # - page Animaux : en Survie, une ombre et « ? » pour une espèce jamais rencontrée ; en Créatif, toutes ; souvenirs.
 const Settings = preload("res://scripts/menus/user_settings.gd")
 const Catalog = preload("res://scripts/world/world_catalog.gd")
@@ -115,6 +116,16 @@ func _data() -> void:
 	check(chain(["eclat", "feu_monte", "archet"]) and Carnet.before(Carnet.node("feu")) == "archet" and ["torche", "cuire", "durcir"].all(func(id): return Carnet.before(Carnet.node(id)) == "feu") and Carnet.node("feu_monte").details.contains("NOURRIR LE FEU"), "fire: camp fire, bow drill, lighting it, then torch, cooking, hardening; how to feed it explained")
 	check(["detresser", "pelote", "balle"].all(func(id): return Carnet.node(id).parent == "tresser" and Carnet.node(id).onglet == "fabrication"), "Détresser, Pelote and Balle after Ficelle")
 	check(chain(["depart", "deplacer", "inventaire", "actions"]) and chain(["inventaire", "fabrication", "detecteur"]) and Carnet.node("deplacer").onglet == "commandes", "Commandes: moving first, then the inventory, the actions, crafting and its detector")
+	# 0.1.2.5 (#433, demande de l'utilisateur) : la branche « Créatif et développeur », dans cet ordre.
+	check(chain(["depart", "creatif", "panneau", "voler", "detecteur_animaux"]) and Carnet.CREATIVE_HEAD == "creatif" and after("depart", "commandes") == ["deplacer", "creatif"] and after("detecteur_animaux", "commandes").is_empty(), "Commandes, apart: Créatif et développeur, then the command panel, flying, the compasses")
+	check(Carnet.before(Carnet.node("panneau")) == "depart" and Carnet.before(Carnet.node("voler")) == "creatif" and Carnet.before(Carnet.node("detecteur_animaux")) == "creatif", "the panel opens in every world; flying and the compasses only need Créatif")
+	check(Carnet.node("voler").touches == "Espace deux fois" and Controls.label(Controls.default_for("fly")) == "Espace → Espace" and not Carnet.node("deplacer").details.contains("voler"), "flying: its true key, and only told there")
+	var told: String = Carnet.node("creatif").details
+	check(told.contains("Monde → Partie → Mode de jeu") and told.contains("Attributs → Passer ce monde en mode développeur"), "how to get Créatif and the developer mode")
+	# Les temps se règlent (#435) : plus de secondes écrites pour un geste.
+	var seconds := RegEx.create_from_string("[0-9] s[ :.,]")
+	var timed: Array = Carnet.NODES.filter(func(entry): return not entry.id in ["lancer", "balle"] and seconds.search(entry.details) != null).map(func(entry): return entry.id)
+	check(timed.is_empty() and ["fibres", "eclat", "navette"].all(func(id): return not Carnet.node(id).details.to_lower().contains("deux fois plus vite")), "no time that can change is written (%s)" % str(timed))
 	check(chain(["depart", "cailloux", "fibres", "branche"]) and Carnet.node("cailloux").onglet == "recuperer" and Carnet.node("defeuiller").onglet == "recuperer", "Récupérer: pebbles, fibres, branch, easiest first")
 	# Les touches écrites sont celles des réglages de départ.
 	check(Controls.ACTIONS.notebook.default.key == KEY_C and not Controls.ACTIONS.notebook.default.has("second"), "C alone opens it (0.1.2.3, modifiable)")
@@ -122,8 +133,8 @@ func _data() -> void:
 	check(Carnet.node("fabrication").touches == "F" and Controls.ACTIONS.crafting.default.key == KEY_F and not Controls.ACTIONS.crafting.default.has("second"), "Fabrication: « F », the true key")
 	# 0.1.1.1 : toutes les commandes du carnet, avec leurs vraies touches (aucune ancienne ne peut rester).
 	var stale := []
-	for pair in [["deplacer", "crouch"], ["deplacer", "change_view"], ["deplacer", "map"], ["deplacer", "waypoint"], ["deplacer", "worlds_menu"], ["deplacer", "world_info_page"], ["deplacer", "go_home"], ["depart", "notebook"],
-			["inventaire", "inventory"], ["inventaire", "show_details"], ["inventaire", "choose_destination"], ["inventaire", "choose_bar_container"], ["inventaire", "delete_item"], ["actions", "brush_next"],
+	for pair in [["deplacer", "crouch"], ["deplacer", "change_view"], ["deplacer", "map"], ["deplacer", "waypoint"], ["deplacer", "worlds_menu"], ["deplacer", "world_info_page"], ["creatif", "go_home"], ["creatif", "delete_item"], ["creatif", "world_info_page"], ["panneau", "commands"], ["voler", "crouch"], ["depart", "notebook"],
+			["inventaire", "inventory"], ["inventaire", "show_details"], ["inventaire", "choose_destination"], ["inventaire", "choose_bar_container"], ["actions", "brush_next"],
 			["fabrication", "crafting"], ["detecteur", "detector"], ["jeter", "throw"], ["fiche_animal", "animal_card"], ["detecteur_animaux", "compass_next"], ["sac_sol", "open_bag"], ["cailloux", "pick_up"], ["recuperer", "gather"]]:
 		var keys: Dictionary = Controls.ACTIONS[pair[1]].default
 		var shown := OS.get_keycode_string(keys.key)
@@ -180,6 +191,8 @@ func _places() -> void:
 		check(uneven.is_empty(), "%s: the cases above one that had to go down are evenly spread (%s)" % [tab, str(uneven)])
 	check(on_right("eclat", "tresser") and column(["tresser", "cordelette", "detresser", "pelote", "balle"]) and place("cordelette") == place("tresser") + Vector2(0, 1) and on_right("sac", "cordelette") and on_right("sac_sol", "sac") and place("gourdin") == place("eclat") + Vector2(0, 2), "Tailler on the right of Ficelle; Cordelette just below it, its bags on the right; Gourdin one line lower")
 	check(column(["fendre", "navette"]) and column(["assembler", "hache", "relier", "feu", "pioche", "defaire"]) and Carnet.place_of(Carnet.node("archet")).y == Carnet.place_of(Carnet.node("feu")).y, "Navette below Fendre; below Assembler: Hache, Refaire le lien, Allumer le feu (same line as Archet à feu), Pioche, Défaire un outil")
+	var survival: Array = tab_ids("commandes").filter(func(id): return not id in ["creatif", "panneau", "voler", "detecteur_animaux"])
+	check(place("creatif").x == 0.0 and survival.all(func(id): return place(id).y < place("creatif").y) and on_right("panneau", "creatif") and on_right("voler", "panneau") and on_right("detecteur_animaux", "voler"), "Créatif et développeur: on its own line, below every other case of Commandes")
 	check(on_right("torche", "feu") and on_right("cuire", "torche") and on_right("durcir", "cuire") and Carnet.before(Carnet.node("cuire")) == "feu" and Carnet.before(Carnet.node("durcir")) == "feu", "on the right of Allumer le feu: Torche, Cuire, Durcir; the last two only need the fire")
 
 # --- Coches (sans écran). ---
@@ -194,7 +207,14 @@ func _book() -> void:
 	book.from_array(["tresser", "faux"])
 	check(book.to_array() == ["tresser"], "read back from joueur.json (unknown ids dropped)")
 	book.from_array(OLD_IDS)
-	check(book.to_array() == OLD_IDS, "every tick of an older world is kept")
+	check(OLD_IDS.all(func(id): return book.is_done(id)) and book.to_array().size() == OLD_IDS.size() + 1 and book.is_done("creatif"), "every tick of an older world is kept; its compass also ticks the head of its new branch")
+	book.from_array(["fiche_animal"])
+	check(not book.is_done("creatif") and not book.is_open("voler") and book.is_open("panneau"), "nothing of the branch done: its head is not either")
+	book.mark("voler")
+	check(book.is_done("creatif") and book.is_open("detecteur_animaux") and not book.is_done("panneau"), "flying ticks the head too, not the panel")
+	book.reset()
+	book.mark("panneau")
+	check(not book.is_done("creatif"), "the panel alone (Survie) does not tick the head")
 	book.reset()
 	check(book.to_array().is_empty(), "Réinitialiser: everything unticked")
 
@@ -268,12 +288,48 @@ func _in_world() -> void:
 	world.close_notebook(false)
 	world.notebook_mark("manger")
 	check(world.player_data().carnet == ["manger"] and world.player_data().carnet_vu == true, "saved in joueur.json")
+	await _creative_branch(app, world, ui)
 	await _animals_in_world(world, ui)
 	app.return_to_worlds()
 	await frames(3)
 	app.queue_free()
 	await frames(3)
 	_clean(fixture.get_file().get_basename())
+
+# 0.1.2.5 (#433) : la branche « Créatif et développeur » se coche en jouant.
+func _creative_branch(app: Control, world: Node3D, ui: CanvasLayer) -> void:
+	var book: Carnet = world.notebook
+	world.open_notebook()
+	ui.choose_tab("commandes")
+	ui.tiles.creatif.pressed.emit()
+	check(ui.detail_state.text == "Au choix" and not book.is_done("creatif"), "Survie: Créatif is a choice, not the next thing to do")
+	world.close_notebook(false)
+	world.player.update_fly(true, true)
+	check(not world.player.flying and not book.is_done("voler"), "Survie: no flying, no tick")
+	app.page = "playing"
+	app.open_commands()
+	check(is_instance_valid(app.commands_panel) and book.is_done("panneau") and not book.is_done("creatif"), "Survie: the panel opened ticks its case, not the head")
+	app.leave_commands()
+	await frames(2)
+	book.reset()
+	world.developer_mode = true
+	app.open_commands()
+	check(book.is_done("panneau") and book.is_done("creatif"), "developer mode: the panel ticks the head too")
+	app.leave_commands()
+	await frames(2)
+	world.developer_mode = false
+	book.reset()
+	world.set_game_mode(Inventory.CREATIVE)
+	world.open_notebook()
+	check(book.is_done("creatif") and ui.marks.creatif.visible, "Créatif: the head is ticked when the notebook opens")
+	world.close_notebook(false)
+	book.reset()
+	world.player.update_fly(true, true)
+	check(world.player.flying and book.is_done("voler") and book.is_done("creatif"), "the first flight ticks Voler")
+	world.player.update_fly(true, true)
+	check(not world.player.flying and world.player_data().carnet.has("voler"), "it stays ticked once landed, and is saved")
+	world.set_game_mode(Inventory.SURVIVAL)
+	book.from_array(["manger"])
 
 # La page Animaux dans le monde : les vrais compteurs.
 func _animals_in_world(world: Node3D, ui: CanvasLayer) -> void:
@@ -395,11 +451,20 @@ func _screen() -> void:
 		var out: Array = parts.filter(func(part): return not screen.encloses(part.get_global_rect())).map(func(part): return "%s %s" % [part.name, part.get_global_rect()])
 		check(out.is_empty(), "text of %d px: tabs, view, details and buttons inside the screen (%s)" % [int(pixels), str(out)])
 		check(sized.view.get_global_rect().encloses(sized.tiles.depart.get_global_rect()), "text of %d px: Départ in the view when it opens" % int(pixels))
+		# Aucun mot plus large que sa case (il serait coupé), trois lignes au plus.
+		var cut: Array = sized.tiles.keys().filter(func(id): return not _name_fits(sized.tiles[id]))
+		check(cut.is_empty(), "text of %d px: every name whole in its case (%s)" % [int(pixels), str(cut)])
 		sized.choose_tab(Carnet.ANIMALS_TAB)
 		await frames(3)
 		check(screen.encloses(sized.animals_page.get_global_rect()), "text of %d px: the animals page inside the screen (%s)" % [int(pixels), str(sized.animals_page.get_global_rect())])
 		sized.queue_free()
 		await process_frame
+
+func _name_fits(tile: Button) -> bool:
+	var font := tile.get_theme_font("font")
+	var size := tile.get_theme_font_size("font_size")
+	var width := tile.size.x - tile.get_theme_stylebox("normal").get_minimum_size().x
+	return Array(tile.text.split(" ")).all(func(word: String) -> bool: return font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x <= width) and font.get_multiline_string_size(tile.text, HORIZONTAL_ALIGNMENT_CENTER, width, size).y < font.get_height(size) * 3.5
 
 # Les lignes (carnet_ui.gd _draw_lines), avec leur épaisseur : de bord à bord, vers la case de droite, ou depuis la case
 # juste au-dessus dans la colonne pour celles du dessous.

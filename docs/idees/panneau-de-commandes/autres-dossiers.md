@@ -89,7 +89,7 @@ Essais et mesures [reglage_images_seconde]
 | Tout remettre d'origine | Un bouton qui défait tout n'a pas sa place à côté des dossiers qu'on ouvre toute la journée | Retrouver › Ce que j'ai changé, et un bouton dans chaque dossier |
 | Vie, vol, vitesses, pouvoirs | Ils parlent de moi | Réglages du joueur |
 | Météo, saisons, repousse | Ils parlent du monde ; #162 (météo), #161 (saisons) | Attributs du monde |
-| Sauvegarder, revenir en arrière | #196, #197, #260 (sauvegarde), série 0.1.3 | Paramètres |
+| Sauvegarder, revenir en arrière | #196, #197, #260 (sauvegarde), série 0.1.4 | Paramètres |
 | Sons et musiques | Déjà faits | Ouvrir |
 
 ## 2. Les 10 préférés
