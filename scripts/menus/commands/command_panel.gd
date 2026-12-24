@@ -93,6 +93,7 @@ func setup(app_node: Control, world_node: Node) -> void:
 		each.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 		each.custom_minimum_size.x = px(48)
 		each.add_theme_font_size_override("font_size", UiTheme.scaled(24, text_scale()))
+	_redden(leave_button)
 	_path_row = HFlowContainer.new()
 	_path_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_path_row.add_theme_constant_override("h_separation", px(8))
@@ -124,6 +125,19 @@ func setup(app_node: Control, world_node: Node) -> void:
 	if world.rules_open():
 		world.notebook_mark(world.Carnet.CREATIVE_HEAD)
 	world.notebook_mark("panneau")
+
+# 0.1.2.5 (demande de l'utilisateur) : la flèche qui quitte est rouge, sur un fond sombre pour bien la voir dans tous les thèmes.
+const LEAVE_RED := Color("#ff6257")
+const LEAVE_DARK := Color("#2b1115")
+
+func _redden(each: Button) -> void:
+	for state: String in ["normal", "hover", "pressed"]:
+		var box: StyleBoxFlat = each.get_theme_stylebox(state).duplicate()
+		box.bg_color = LEAVE_DARK if state == "normal" else LEAVE_DARK.lightened(0.14)
+		box.border_color = LEAVE_RED
+		each.add_theme_stylebox_override(state, box)
+	for color: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
+		each.add_theme_color_override(color, LEAVE_RED)
 
 func _build_pause(parent: Node) -> void:
 	var row := HBoxContainer.new()

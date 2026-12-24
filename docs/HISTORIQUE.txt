@@ -14,7 +14,7 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 - Pomme et noisette : une demi-seconde de plus pour les manger. Pomme : 1,5 s (avant 1 s) ; noisette : 1 s (avant 0,5 s). La viande et le poisson ne changent pas.
 - Feu et torches (nouveau dossier) : le temps de chaque geste (allumer, nourrir, cuire, durcir), et combien de minutes brûlent une torche (10), une torche forte (5), un feu neuf (2) et un feu bien nourri (24 au plus).
 - Usure (nouveau dossier) : la vitesse d'usure de tout, ou de chaque outil (hache, pioche, archet, épieu, navette, éclats, sacs), de 0 à 1000 %. À 0 %, l'outil ne s'use plus et sa barre disparaît ; elle revient où elle en était si tu remets l'usure.
-- Haut du panneau de commandes : « ← » quitte tout de suite, vers le jeu ou les Paramètres selon d'où tu viens ; « ‹ », juste à côté, recule d'un dossier (avant : un seul bouton « Retour » pour les deux).
+- Haut du panneau de commandes : la flèche rouge « ← » quitte tout de suite, vers le jeu ou les Paramètres selon d'où tu viens ; « ‹ », juste à côté, recule d'un dossier (avant : un seul bouton « Retour » pour les deux).
 - Échap dans le panneau : quitte tout de suite, comme « ← » (avant : un dossier à la fois).
 - Carnet de route (C), onglet Commandes : une nouvelle ligne tout en bas, « Créatif et développeur », puis « Panneau de commandes », « Voler » et « Boussoles ». Elle explique comment passer en Créatif ou en mode développeur.
 - Boussoles (carnet) : leur case se coche maintenant en Créatif, avec Tab, la boussole en main (avant : jamais).
