@@ -24,7 +24,7 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 - Dupliquer un monde : la copie garde maintenant tout : mode de jeu, difficulté, jour et nuit, objets au sol, arbres coupés, rochers cassés, eau (avant : une copie d'un monde en Survie s'ouvrait en Créatif, sans ses objets).
 - Heure et jour (Attributs du monde → Temps) : un tableau avec des traits, et chaque titre (Maintenant, Voulu, D'origine) centré au-dessus de ses chiffres.
 - Accueil : le monde de test est maintenant en fond, avec ses arbres, ses rochers, ses carrés de matière et un coin d'étang (avant : une forêt de pins et des lacs). Il apparaît environ deux fois plus vite.
-- Licences (Aide et info) : chacun peut reprendre les idées du jeu et les refaire à sa façon, en citant « OrbMeka, de Oshidori99 ». Le code, les images et le nom restent protégés.
+- Licences (Aide et info) : chacun peut reprendre les idées du jeu et les refaire à sa façon, en citant « OrbMeka, de WERLEN Kélian (Oshidori99) ». Le code, les images et le nom restent protégés.
 - Accueil : la rangée de petites images sous le « 0.1 » est enlevée ; le « 0.1 » en pierre et ses deux lignes de texte restent.
 
 0.1.2.3 — Panneau de commandes et boutons bien visibles

@@ -98,6 +98,6 @@ Objectif : aucun risque juridique, ni en droit suisse ou européen, ni vis-à-vi
 - Nom « OrbMeka » : aucune marque trouvée dans TMview (UE, Suisse et autres offices, 24.10.2026) ;
   pas un registre officiel, à revérifier avant un lancement public. ™ permis, ® seulement si déposée.
 - Licence du dépôt : tous droits réservés (fichier LICENSE) ; lire le code et jouer est permis, pas le
-  copier ni le réutiliser. Les idées (menus, mécaniques…) peuvent être refaites autrement, en citant « OrbMeka, de Oshidori99 ». Les éléments de tiers gardent leur licence.
+  copier ni le réutiliser. Les idées (menus, mécaniques…) peuvent être refaites autrement, en citant « OrbMeka, de WERLEN Kélian (Oshidori99) ». Les éléments de tiers gardent leur licence.
 - Données personnelles : aucune collecte sans nécessité (protection des données suisse / RGPD).
   Le jeu n'envoie aucune donnée ; le launcher Windows lit seulement la liste des versions sur GitHub (adresse IP visible par GitHub, comme toute visite). Sauvegardes : sur l'appareil du joueur.
