@@ -834,12 +834,28 @@ func leave_settings() -> void:
 		licences_from_information = false
 		show_page("information")
 		return
+	# 0.1.1.2 (#285) : un sujet d'Aide et info ouvert : d'abord ses cases.
+	if settings_section == "help" and not help_topic.is_empty():
+		var topic := help_topic
+		open_help_topic("")
+		help_buttons[topic].grab_focus()
+		return
 	show_page("pause" if is_instance_valid(active_world) else "home")
 
 func open_licences() -> void:
 	show_page("settings")
-	show_settings_section("licences")
+	show_settings_section("help")
+	open_help_topic("licences")
 	licences_from_information = true
+
+# 0.1.1.2 (#285) : Aide et info : la page d'un sujet (HELP_TOPICS), ou les cases (« »).
+func open_help_topic(topic: String) -> void:
+	help_topic = topic
+	help_cards.visible = topic.is_empty()
+	for key in help_pages:
+		help_pages[key].visible = key == topic
+	menu_scroll.scroll_vertical = 0
+	_queue_fit()
 
 func show_settings_section(section: String) -> void:
 	# Changer de section ne change rien : chaque réglage est déjà enregistré (0.0.3.8).
@@ -847,6 +863,7 @@ func show_settings_section(section: String) -> void:
 	for key in settings_sections:
 		settings_sections[key].visible = key == section
 		settings_tabs[key].set_pressed_no_signal(key == section)
+	open_help_topic("")
 
 # Enregistrement automatique (0.0.3.8) : chaque changement est validé, enregistré et appliqué
 # aussitôt, sans bouton Appliquer. Valeur invalide : message, rien n'est enregistré.
@@ -896,6 +913,10 @@ func apply_layout() -> void:
 	layout_apply_button.disabled = true
 
 func _choose(key: String, option: String) -> void:
+	# 0.1.1.2 (#415) : réglé dans la page Pause, pas dans Paramètres (dont les champs ne sont peut-être pas remplis).
+	if key == "pause_continues":
+		set_pause_continues(option == "on")
+		return
 	_set_choice(key, option)
 	# 0.0.7.21 : un préréglage de qualité choisi règle ses réglages (Performance, Équilibré, Beauté).
 	quality_chosen = key == "quality"
@@ -903,6 +924,23 @@ func _choose(key: String, option: String) -> void:
 	quality_chosen = false
 	if key == "quality" and option == "magnificent" and OS.has_feature("web"):
 		settings_message.text = "Magnifique est déconseillé sur le Web : très lent dans un navigateur."
+
+func set_pause_continues(on: bool) -> void:
+	settings.values.pause_continues = "on" if on else "off"
+	settings.save_values()
+	_refresh_pause_choice()
+	_apply_pause_choice()
+
+func pause_continues() -> bool:
+	return settings.values.get("pause_continues", "off") == "on"
+
+func _refresh_pause_choice() -> void:
+	_set_choice("pause_continues", settings.values.pause_continues)
+	pause_continues_note.text = "Le monde continue derrière ce menu : en Survie, on peut être blessé." if pause_continues() else "Vraie pause : le monde est arrêté, aucun dégât."
+
+# Définie dans app.gd : la partie ouverte suit aussitôt.
+func _apply_pause_choice() -> void:
+	pass
 
 var quality_chosen := false
 

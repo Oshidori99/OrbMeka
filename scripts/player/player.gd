@@ -239,7 +239,7 @@ func _input(event: InputEvent) -> void:
 			hand_view.clock.release()
 		actions.stop_placing()
 		# 0.0.8 (#204) : un fruit en main, clic court : posé ; maintenu : mangé (world.step_eat).
-		if is_instance_valid(world) and world.has_method("eat_release"):
+		if is_instance_valid(world) and world.has_method("eat_release") and not under_menu():
 			world.eat_release(get_target())
 	if event.is_action_released("break_block"):
 		actions.stop_breaking()
@@ -247,12 +247,15 @@ func _input(event: InputEvent) -> void:
 		if is_instance_valid(hand_view):
 			hand_view.clock.release()
 		# 0.0.7.17 : « Casser / Récupérer des objets » : un clic court ramasse l'objet visé (comme R).
-		if left_mode == 1 and _break_pressed_at > 0 and Time.get_ticks_msec() - _break_pressed_at < QUICK_CLICK * 1000.0 and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and is_instance_valid(world) and world.has_method("pick_up"):
+		if left_mode == 1 and _break_pressed_at > 0 and Time.get_ticks_msec() - _break_pressed_at < QUICK_CLICK * 1000.0 and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not under_menu() and is_instance_valid(world) and world.has_method("pick_up"):
 			world.pick_up(get_target())
 		_break_pressed_at = 0
 
 func _unhandled_input(event: InputEvent) -> void:
 	if Engine.get_process_frames() <= input_ready_frame:
+		return
+	# 0.1.1.2 (#415) : sous un menu, même si la partie continue : ni touche, ni molette, ni clic (qui reprendrait la souris).
+	if under_menu():
 		return
 	# 0.0.7.2 : inventaire ouvert : ses clics et Échap sont à lui (la souris ne revient pas au jeu).
 	if is_instance_valid(world) and (world.get("inventory_open") == true or world.get("death_open") == true or world.get("crafting_open") == true or world.get("notebook_open") == true or world.get("gift_open") == true):
@@ -677,6 +680,17 @@ func step_placement(delta: float, active: bool, button_held: bool) -> bool:
 		hand_view.place(actions.place_interval)
 	return world.place_target(get_target(), selected_type)
 
+# 0.1.1.2 (#415) : une page du menu couvre la partie (world_base.gd menu_open).
+func under_menu() -> bool:
+	return is_instance_valid(world) and world.get("menu_open") == true
+
+# Le menu s'ouvre et la partie continue : plus de coup ni de pose, l'outil levé revient au repos.
+func stop_gestures() -> void:
+	actions.cancel()
+	_break_pressed_at = 0
+	if is_instance_valid(hand_view):
+		hand_view.clock.release()
+
 func release_controls() -> void:
 	actions.cancel()
 	update_run(false, false, false, false, false)
@@ -734,7 +748,8 @@ func resume_controls() -> void:
 	input_ready_frame = Engine.get_process_frames()
 	# Space can activate the Resume button; that press must not also jump.
 	wait_jump_release = Input.is_action_pressed("jump")
-	if DisplayServer.get_name() != "headless":
+	# 0.1.1.2 (#415) : mort derrière le menu : la souris reste libre pour « Revenir au départ ».
+	if DisplayServer.get_name() != "headless" and not (is_instance_valid(world) and world.get("death_open") == true):
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 func _notification(what: int) -> void:
@@ -746,10 +761,10 @@ func _physics_process(delta: float) -> void:
 		wait_jump_release = false
 	var direction := Vector2.ZERO
 	var jump_requested := false
-	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+	var active := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not under_menu()
+	if active:
 		direction = (Vector2(move_strength("move_right") - move_strength("move_left"), move_strength("move_back") - move_strength("move_forward"))).limit_length(1.0)
 		jump_requested = Input.is_action_just_pressed("jump") and not wait_jump_release
-	var active := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	update_fly(active, Input.is_action_just_pressed("fly"))
 	# 0.0.6.8 : dans l'eau profonde, on nage (pas en vol).
 	var depth := water_depth()

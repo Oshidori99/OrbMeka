@@ -46,6 +46,7 @@ const FrozenShader = preload("res://scripts/menus/menu_frozen.gdshader")
 # 0.0.7.24 : image du jeu figée pendant la pause (menu_frozen.gdshader).
 var frozen_texture: Texture2D
 const Licences = preload("res://scripts/menus/licences.gd")
+const MenuImages = preload("res://scripts/menus/menu_images.gd")
 const MenuSounds = preload("res://scripts/menus/menu_sounds.gd")
 const CharacterVoices = preload("res://scripts/player/character_voices.gd")
 const Trees = preload("res://scripts/nature/trees.gd")
@@ -112,7 +113,12 @@ const GENERAL_CATEGORIES := {
 }
 # Menu latéral de Paramètres : sections dans l'ordre des boutons ; la première s'ouvre par défaut.
 # 0.0.7 : Monde (réglages du monde en cours, dont le mode de jeu) tout en haut, seulement en partie.
-const SETTINGS_SECTIONS := {"world": "Monde", "general": "Paramètres généraux", "video": "Vidéo", "controls": "Contrôles", "character": "Personnage", "attributes": "Attributs", "licences": "Licences"}
+const SETTINGS_SECTIONS := {"world": "Monde", "general": "Paramètres généraux", "video": "Vidéo", "controls": "Contrôles", "character": "Personnage", "attributes": "Attributs", "help": "Aide et info"}
+# 0.1.1.2 (#285) : « Aide et info » (avant : Licences) : une case en image par sujet, qui ouvre sa page. Un sujet de plus :
+# une ligne ici (nom, image de assets/ui/menus), et son contenu dans app.gd (_build_help_topic).
+const HELP_TOPICS := {
+	"licences": {"name": "Licences", "image": "licences"},
+}
 # 0.0.4.16 : plus d'espace entre catégories, moins entre les lignes (séparées par un trait fin).
 const CATEGORY_GAP := 30.0
 const ROW_GAP := 4
@@ -270,6 +276,11 @@ var play_button: Button
 var settings_button: Button
 var information_button: Button
 var history_button: Button
+# 0.1.1.2 (#285) : Aide et info : les cases, la page de chaque sujet, le sujet ouvert (« » : les cases).
+var help_cards: HFlowContainer
+var help_buttons: Dictionary = {}
+var help_pages: Dictionary = {}
+var help_topic := ""
 var licences_scroll: ScrollContainer
 var licences_text: RichTextLabel
 # Launcher (0.0.4) : bouton de l'accueil, page des versions, travail en fond (gh), version ouverte.
@@ -322,6 +333,10 @@ var cancel_delete_button: Button
 var pending_world_id := ""
 var resume_button: Button
 var pause_settings_button: Button
+# 0.1.1.2 (#415) : ce que fait l'interrupteur « Le jeu continue pendant la pause », en une phrase.
+var pause_continues_note: RichTextLabel
+# Le monde se voit en direct derrière le menu : voile simple, sans photo ni flou.
+var live_backdrop := false
 var attributes_gate: VBoxContainer
 var attributes_gate_text: RichTextLabel
 var attributes_gate_button: Button

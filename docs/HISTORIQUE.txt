@@ -3,7 +3,38 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Enfin un jeu (presque) — Paramètres 3 : Aide et clavier » (0.1.1) ===
 
-0.1.1.1 — Accueil 0.1, raccourcis et carnet : un grand « 0.1 » discret dans le décor de l'accueil, avec une frise des séries ; I ouvre l'inventaire, F la fabrication, Alt + B le menu des actions (une touche déjà choisie par le joueur reste la sienne) ; carnet de route en onglets, de gauche à droite, avec des textes presque deux fois plus courts ; la balle de fibres se fait dans « Tresser » ; « Refaire le lien » : une seule fois par outil (et la tête d'un outil défait garde son usure) ; nouvelle page Animaux : repas donnés, caresses, balles, pelote, coups, pire et meilleure confiance, espèce par espèce ; les mondes ne changent pas
+0.1.1.2 — Aide et info, pause au choix, notes de version claires
+- Aide et info : nouvel onglet des Paramètres, à la place de « Licences ». La page Licences est dedans, entière, avec le même texte. Les aides pour le clavier viendront au même endroit.
+- Pause (Échap) : nouvel interrupteur « Le jeu continue pendant la pause ». Désactivé, comme avant, le monde s'arrête et tu ne risques rien. Activé, le temps, l'eau, les animaux et les feux continuent derrière le menu, et tu peux être blessé en Survie.
+- Pause, image : quand le jeu continue, on voit le monde bouger derrière le menu, un peu assombri et sans flou.
+- À bout de forces : deux nouveaux boutons sous « Revenir au départ ». « Revenir à l'accueil » ferme le monde, « Quitter le jeu » ferme tout (pas sur le Web). Le monde est enregistré : en le rouvrant, tu es au point de départ, vie pleine.
+- Cadeau d'un animal : il attend que le menu soit fermé (avant : il pouvait s'ouvrir pendant la pause).
+- Notes de version : un titre court, puis un point par nouveauté (avant : une seule longue ligne). C'est le même texte dans le jeu, dans le launcher et sur GitHub.
+- Launcher : la liste ne montre que le titre court de chaque version. Un petit « i » à droite ouvre tout ce qu'elle a changé.
+- Launcher, versions non publiées : le « i » d'une version montre aussi les nouveautés des versions sorties entre-temps sans être publiées.
+- Carnet de route : la case « Pierre et bois » s'appelle « Tailler », comme le bouton de la fabrication (F → Tailler).
+- Carnet, trait vers Gourdin : tout droit et gris, derrière « Sac en filet » (avant : un détour avec plusieurs coudes). Il reste gris, même une fois Tailler et Gourdin faits. Le trait de Cordelette à « Sac en filet » n'est plus coupé.
+- Tes mondes ne changent pas.
+
+0.1.1.1 — Accueil 0.1, touches simplifiées et carnet en onglets
+- Inventaire : il s'ouvre avec I (avant : O + I).
+- Fabrication : elle s'ouvre avec F (avant : O + F).
+- Menu des actions : il s'ouvre avec Alt + B (avant : B + T). T change toujours de ligne.
+- Tes touches : si tu en avais déjà choisi une toi-même, elle ne change pas.
+- Poignée de terre ou de sable : R tenu, puis I. L'inventaire ne s'ouvre plus par erreur.
+- Souris : les deux boutons du pouce peuvent être choisis dans Paramètres → Contrôles. Aucun n'est réglé d'avance.
+- Carnet de route (O + C) : quatre onglets, Fabrication, Commandes, Récupérer et Animaux (avant : un seul grand arbre).
+- Carnet, rangement : il se lit de gauche à droite, et les petites suites sont juste sous leur case. Par exemple, Cordelette, Détresser, Pelote et Balle sont sous Ficelle.
+- Carnet, traits : un trait devient vert quand ses deux cases sont faites. Un nouveau trait relie Archet à feu à Allumer le feu.
+- Carnet, textes : presque deux fois plus courts. Les touches F1, F3, H et le choix de la case en main y sont maintenant.
+- Page Animaux du carnet : une carte par espèce. En Survie, une ombre avec « ? » tant que tu ne l'as pas rencontrée ; en Créatif, toutes sont visibles.
+- Souvenirs des animaux : repas donnés (lesquels et combien), caresses, balles lancées, parties de pelote, coups, pire et meilleure confiance, première rencontre. Balles, pelote, détail des repas et confiance se comptent à partir de cette version.
+- Balle de fibres : elle se fabrique dans F → Tresser (avant : Assembler).
+- Refaire le lien : une seule fois par hache ou pioche (avant : sans limite). Ensuite, il faut en fabriquer une autre. Les outils d'avant ont encore droit à une fois.
+- Défaire un outil : la tête garde son usure (avant : défait puis remonté, l'outil redevenait neuf). Ses détails le disent.
+- Accueil : un grand « 0.1 » en pierre dans le décor, le nom de la série, et neuf images dont une allumée pour la série en cours.
+- Accueil, animaux : Nekoshi et l'écureuil courent sous le menu (avant : cachés sous le bord de l'écran). La caméra tourne un peu moins.
+- Tes mondes ne changent pas.
 
 === Thème « Animaux » (0.0.9) ===
 

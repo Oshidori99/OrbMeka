@@ -1,15 +1,31 @@
-# OrbMeka™ — prototype 0.1.1.1
+# OrbMeka™ — prototype 0.1.1.2
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
 
 D'abord la série en cours, version par version ; puis le guide (« Lancer et choisir un monde »). Séries d'avant : [0.0.9](anciennes-versions/0.0.9.md) · [0.0.8](anciennes-versions/0.0.8.md) · [0.0.7](anciennes-versions/0.0.7.md) · [0.0.6](anciennes-versions/0.0.6.md) · [0.0.5](anciennes-versions/0.0.5.md) · [0.0.4](anciennes-versions/0.0.4.md) · [0.0.3](anciennes-versions/0.0.3.md) · [0.0.2](anciennes-versions/0.0.2.md). En deux lignes par version : [HISTORIQUE.txt](HISTORIQUE.txt).
 
-## 0.1.1.1 — Accueil 0.1, raccourcis et carnet
+## 0.1.1.2 — Aide et info, pause au choix, notes de version claires
+Demandes de l'utilisateur. Les mondes ne changent pas. Version d'essai : sur `dev` seulement, sans Release (elle n'est pas dans le launcher).
+- **Aide et info** (#285) : nouvel onglet des Paramètres, à la place de « Licences » ; la page Licences est dedans, entière. Les outils du
+  clavier iront au même endroit en 0.1.1.3.
+- **Pause** (#415) : interrupteur « Le jeu continue pendant la pause » dans le menu Échap. Désactivé (par défaut) : le monde s'arrête, aucun dégât. Activé : le
+  monde continue derrière le menu, visible et sans flou ; en Survie, on peut être blessé.
+- **À bout de forces** : deux boutons de plus, « Revenir à l'accueil » et « Quitter le jeu » (pas sur le Web) ; le monde est enregistré.
+- **Notes de version** (#419) : un titre court, puis un point par nouveauté, dès la 0.1.1.1 ; les versions d'avant gardent leur texte.
+- **Launcher** (#419) : titres courts, et un « i » qui ouvre tout ce qu'une version a changé (avec les versions non publiées entre deux).
+- **Carnet de route** (#418) : la case « Tailler » (avant : « Pierre et bois ») ; trait vers Gourdin tout droit et gris, derrière « Sac en
+  filet » ; le trait Cordelette → Sac en filet est continu.
+- **Tests réussis** : 41 en local (menus, pause, launcher, carnet, inventaire, licences, mort…) ; captures regardées en rendu PC et Web.
+- **À tester** (dans Godot, F5) : Échap → « Le jeu continue pendant la pause », près d'un rat démon en Survie ; un clic à côté du menu ne doit
+  rien faire dans le jeu ; à bout de forces : « Revenir à l'accueil », puis rouvrir le monde ; Paramètres → Aide et info → Licences ; O + C →
+  Fabrication ; Launcher : le « i » de la 0.1.1.1 et d'une ancienne version.
+
+## 0.1.1.1 — Accueil 0.1, touches simplifiées et carnet en onglets
 Début de la série 0.1.1 — Paramètres 3 : Aide et clavier. Demandes de l'utilisateur. Les mondes ne changent pas.
 - **Raccourcis** (#369) : **I** : inventaire (avant : O + I) ; **F** : fabrication (avant : O + F) ; **Alt + B** : menu des actions (avant :
   B + T ; T y change toujours de ligne). Les anciens défauts sont changés une seule fois ; une touche déjà choisie par le joueur reste la sienne.
   R tenu, puis I : seulement la poignée, l'inventaire ne s'ouvre pas.
-- **Souris** (#139, le reste en 0.1.1.2) : les deux boutons du pouce peuvent être choisis dans Paramètres → Contrôles ; aucun n'est réglé
+- **Souris** (#139, le reste en 0.1.1.3) : les deux boutons du pouce peuvent être choisis dans Paramètres → Contrôles ; aucun n'est réglé
   d'avance.
 - **Carnet de route** (#272) : quatre onglets : Fabrication (d'abord), Commandes, Récupérer, Animaux. Chaque arbre se lit de gauche à droite,
   les à-côtés juste sous leur case (Cordelette, Détresser, Pelote et Balle sous Ficelle) ; textes presque deux fois plus courts.
@@ -29,11 +45,11 @@ Début de la série 0.1.1 — Paramètres 3 : Aide et clavier. Demandes de l'uti
 
 ## Lancer et choisir un monde
 1. Dans Godot : **F5** (scenes/main.tscn). En jeu exporté : OrbMeka.exe, ou le launcher.
-2. L'accueil : **Jouer** (Mes mondes), **Paramètres** (généraux, vidéo, contrôles, personnage, attributs), **Informations**,
+2. L'accueil : **Jouer** (Mes mondes), **Paramètres** (généraux, vidéo, contrôles, personnage, attributs, aide et info), **Informations**,
    **Historique des versions**, **Launcher** (Windows).
 3. **Créer un monde** : son nom, une graine si l'on veut (sinon au hasard), Survie ou Créatif, la difficulté, puis **Créer**.
 4. Un monde existant : double-clic, Entrée ou **Ouvrir**. On peut le renommer, le copier, le supprimer (confirmation demandée).
-5. En jeu, la souris est prise ; **Échap** ouvre la pause et la libère ; **F1** ou « Retour aux mondes » quitte la partie.
+5. En jeu, la souris est prise ; **Échap** ouvre la pause et la libère (interrupteur « Le jeu continue pendant la pause » : non par défaut) ; **F1** ou « Retour aux mondes » quitte la partie.
 
 Les menus marchent aussi au clavier : Tab, flèches, Entrée, Espace ; Échap revient en arrière.
 

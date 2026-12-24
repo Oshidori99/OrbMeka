@@ -2034,7 +2034,30 @@ func _update_fps(delta: float) -> void:
 	fps_elapsed = fmod(fps_elapsed,FPS_INTERVAL)
 	fps_label.text = "FPS : %d" % Engine.get_frames_per_second()
 
+# 0.1.1.2 (#415) : le menu s'ouvre et la partie continue (ou l'option vient d'être activée dans le menu) : le geste en cours
+# s'arrête, sans son effet (rien de mangé, lancé ni posé) ; le menu des actions et la liste de la boussole se ferment ; un cadeau
+# ouvert se referme et revient après. Vraie pause : rien ne change, le jeu reprend où il était.
+func _on_menu_opened() -> void:
+	_stop_gestures.call_deferred()
+
+func _stop_gestures() -> void:
+	if not menu_open or not is_inside_tree() or get_tree().paused or not is_instance_valid(player):
+		return
+	eat_time = -1.0
+	eat_chain = false
+	player.stop_gestures()
+	animal_gesture.stop()
+	if is_instance_valid(action_menu):
+		action_menu.close()
+	if is_instance_valid(detector_hud) and detector_hud.choosing:
+		detector_hud.close_list()
+	if gift_open:
+		close_gift()
+		_gift_when_free()
+
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_UNPAUSED and menu_open:
+		_on_menu_opened()
 	# 0.0.8.13 : monde fermé : les fils de calcul du terrain s'arrêtent.
 	if what == NOTIFICATION_PREDELETE and terrain_workers != null:
 		terrain_workers.stop()

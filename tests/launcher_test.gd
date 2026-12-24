@@ -17,6 +17,69 @@ func check(ok: bool, label: String) -> void:
 		failures += 1
 		push_error("FAIL: " + label)
 
+# 0.1.1.2 (#419) : les deux formats de l'historique, titres courts, texte du jeu ouvert d'abord, versions jamais publiées.
+const HISTORY := "TITRE\r\n=== Thème ===\r\n\r\n0.1.1.3 — Clavier : outils et monde de test\r\n- Un : premier.\r\n- Deux : second.\r\n\r\n0.1.1.2 — Aide\n- Trois : l'aide.\n\n0.1.1.1 — Accueil\n- Quatre : l'accueil.\n\n0.0.9.61 — F2 : change de vue ; torches\n\n0.0.1 — Premier\nCiel bleu.\nDeux blocs."
+
+func _check_history_texts(local: Dictionary, current: String) -> void:
+	var read := Launcher.entries_from_history(HISTORY)
+	check(read.keys() == ["0.1.1.3", "0.1.1.2", "0.1.1.1", "0.0.9.61", "0.0.1"] and read["0.1.1.3"] == {"title": "Clavier : outils et monde de test", "points": ["Un : premier.", "Deux : second."], "more": []}, "new format: a title, then every point (Windows line ends too)")
+	check(read["0.0.9.61"] == {"title": "F2 : change de vue ; torches", "points": [], "more": []} and read["0.0.1"].more == ["Ciel bleu.", "Deux blocs."], "older versions keep their exact text")
+	check(Launcher.short_title("F2 : change de vue ; torches") == "F2" and Launcher.short_title("Clavier : outils", true) == "Clavier : outils" and Launcher.short_title("Deux touches") == "Deux touches", "short title: an old line stops at its first colon, a new title is kept")
+	var cut := Launcher.short_title("mot ".repeat(100))
+	check(cut.length() <= Launcher.TITLE_MAX + 1 and cut.ends_with("mot…"), "a very long old title without a colon is cut between two words")
+	check(local.keys().all(func(version: String) -> bool: return not Launcher.short_title(local[version]).is_empty()), "every version of the real history has a short title")
+	var merged := Launcher.merged_entries("0.1.1.4 — Plus tard\n\n0.1.1.2 — Vieux texte : tout", HISTORY)
+	check(merged["0.1.1.2"].points == ["Trois : l'aide."] and merged["0.1.1.4"].title == "Plus tard" and merged.has("0.0.1"), "the open game's text comes first, GitHub adds newer versions")
+	check(Launcher.older("0.0.9.61", "0.1.1.2") and Launcher.older("0.0.9.9", "0.0.9.10") and Launcher.older("0.1", "0.1.1") and not Launcher.older("0.1.1.2", "0.1.1.2"), "versions compared number by number")
+	var book := Launcher.new()
+	book.entries = read
+	book.versions = Launcher.build_list(["v0.1.1.3", "v0.1.1.1", "v0.0.1"], {})
+	check(book.notes_of("0.1.1.3") == ["0.1.1.3", "0.1.1.2"] and book.notes_of("0.1.1.1") == ["0.1.1.1"] and book.notes_of("0.1.1.2") == ["0.1.1.2"] and book.notes_of("9.9").is_empty(), "a Release also shows the versions never published before it, from 0.1.1.2 on")
+	check(not Launcher.new().entry_of(current).is_empty(), "no list read yet: the open game's own history")
+
+# Le « i », tout à droite de chaque ligne : tout le contenu, par-dessus la page ; Échap et « Fermer » y reviennent.
+func _check_info_button(app: Control, current: String, list: Array) -> void:
+	var infos: Array = app.launcher_list.get_children().filter(func(node): return node is HBoxContainer).map(func(row): return row.get_child(-1))
+	check(infos.size() == 3 and infos.all(func(button): return button.text == "i") and infos[2].disabled and not infos[1].disabled, "an « i » at the right end of every row (greyed when nothing is known)")
+	check(app.notes_panel == null, "nothing is built before the first click")
+	# Vraie liste : chaque point de la version ouverte, et l'ancienne ligne entière d'une ancienne version.
+	infos[1].pressed.emit()
+	await process_frame
+	await process_frame
+	var shown: String = app.notes_text.get_parsed_text()
+	var entry: Dictionary = app.launcher.entry_of(current)
+	check(app.notes_panel.is_visible_in_tree() and app.notes_title.text.begins_with(current + " — ") and (entry.points if not entry.points.is_empty() else [entry.title]).all(func(point: String) -> bool: return shown.contains(point)), "« i » shows every point of the version (%d)" % entry.points.size())
+	var box: Rect2 = app.notes_box.get_global_rect()
+	check(root.get_visible_rect().encloses(box) and app.notes_scroll.size.x > 400.0 and app.notes_scroll.size.y >= 60.0 and app.get_viewport().gui_get_focus_owner() == app.notes_close, "it fits the window, « Fermer » has the keyboard (%s)" % box)
+	var escape := InputEventKey.new()
+	escape.keycode = KEY_ESCAPE
+	escape.physical_keycode = KEY_ESCAPE
+	escape.pressed = true
+	root.push_input(escape)
+	await process_frame
+	check(app.page == "launcher" and not app.notes_panel.visible, "Escape closes it and stays on the launcher")
+	app.open_version_notes("0.0.9.57")
+	check(app.notes_text.get_parsed_text() == app.launcher.entry_of("0.0.9.57").title and app.notes_title.text == "0.0.9.57 — Menus immédiats", "an older version shows its whole line")
+	app.notes_close.pressed.emit()
+	check(app.page == "launcher" and not app.notes_panel.visible, "« Fermer » closes it")
+	# Release après une version jamais publiée, et un texte très long : il défile, rien n'est lu comme une balise.
+	var kept: Dictionary = app.launcher.entries
+	app.launcher.entries = Launcher.entries_from_history(HISTORY.replace("- Un : premier.", "- Un : [b]premier[/b]." + "\n- Encore : une phrase.".repeat(80)))
+	app.launcher.versions = Launcher.build_list(["v0.1.1.3", "v0.1.1.1"], {})
+	app.open_version_notes("0.1.1.3")
+	await process_frame
+	await process_frame
+	shown = app.notes_text.get_parsed_text()
+	check(shown.contains("[b]premier[/b]") and shown.count("Encore : une phrase.") == 80 and shown.contains("0.1.1.2 — Aide") and shown.contains("Trois : l'aide.") and not shown.contains("Quatre"), "a Release lists the skipped version too, and nothing is read as markup")
+	check(root.get_visible_rect().encloses(app.notes_box.get_global_rect()) and app.notes_scroll.get_v_scroll_bar().max_value > app.notes_scroll.size.y, "a long text scrolls inside the window")
+	app.show_page("home")
+	check(not app.notes_panel.visible, "leaving the page closes it")
+	app.launcher.entries = kept
+	app.launcher.versions = list
+	app.open_launcher(false)
+	app.show_all_versions(true)
+	app.show_all_versions(false)
+
 func _run() -> void:
 	root.size = Vector2i(1280, 720)
 	var fixture := "res://.godot/launcher-test-%d" % Time.get_ticks_usec()
@@ -30,6 +93,7 @@ func _run() -> void:
 	var current := Launcher.current_version()
 	var list := Launcher.build_list(["v9.9.9.1", "v" + current, "v0.0.2.6"], local)
 	check(list[0] == {"version": "9.9.9.1", "name": ""} and list[1].name == local[current], "Release tags become versions with names")
+	_check_history_texts(local, current)
 	# Installé : un .exe dans le dossier de la version (jamais le programme console).
 	check(Launcher.executable("0.0.2.6").is_empty(), "not installed at first")
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(Launcher.folder("0.0.2.6")))
@@ -106,7 +170,8 @@ func _run() -> void:
 	app.launcher_arrow_button.pressed.emit()
 	check(not app.launcher_scroll.visible, "▼ again folds the list")
 	var row_text: String = app.launcher_play_buttons[current].get_parent().get_child(0).text
-	check(row_text == current + " — " + local[current], "each row shows the version and its name")
+	check(row_text == current + " — " + app.launcher.title_of(current) and not app.launcher.title_of(current).is_empty(), "each row shows the version and its short title")
+	await _check_info_button(app, current, list)
 	if Launcher.supported():
 		check(app.launcher_play_buttons[current].text == "Ouverte" and app.launcher_play_buttons["0.0.2.6"].text == "Jouer" and app.launcher_play_buttons["9.9.9.1"].text == "Installer et jouer", "open, installed and missing versions told apart")
 	else:

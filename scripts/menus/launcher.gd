@@ -3,7 +3,7 @@ extends RefCounted
 # user://launcher/<version>/, puis la lance. Windows seulement (caché dans la version Web).
 # 0.0.4.18 : dépôt public : passe directement par Internet (API GitHub, sans compte ni jeton) ;
 # GitHub CLI (gh), s'il est connecté, reste en secours (dépôt privé, Internet indisponible).
-# Les noms des versions viennent de docs/HISTORIQUE.txt (celui de main sur GitHub, sinon celui du jeu).
+# Les textes des versions viennent de docs/HISTORIQUE.txt : celui du jeu ouvert, complété par celui de main sur GitHub.
 const REPO := "Oshidori99/OrbMeka"
 # Dossier des versions installées (les tests en prennent un autre).
 static var root := "user://launcher"
@@ -22,6 +22,8 @@ const ALLOWED_HOSTS := ["github.com", "api.github.com", "raw.githubusercontent.c
 var versions: Array = []
 # Empreintes des zips Windows, lues dans l'API GitHub : {version: "sha256:…"}.
 var digests: Dictionary = {}
+# 0.1.1.2 (#419) : tout le contenu de chaque version (entries_from_history), pour le « i » du launcher.
+var entries: Dictionary = {}
 var error := ""
 
 static func supported() -> bool:
@@ -45,6 +47,95 @@ static func names_from_history(text: String) -> Dictionary:
 		var found := pattern.search(line.strip_edges())
 		if found != null:
 			result[found.get_string(1)] = found.get_string(2)
+	return result
+
+# 0.1.1.2 (#419) : tout l'historique : {version: {"title": première ligne, "points": lignes « - … » sans leur tiret,
+# "more": autres lignes}}. Nouveau format : un titre court, puis un point par nouveauté ; avant : tout sur la première ligne
+# (les toutes premières versions : quelques lignes sous le titre). Une ligne vide finit une version.
+static func entries_from_history(text: String) -> Dictionary:
+	var result := {}
+	var pattern := RegEx.create_from_string("^(\\d+(?:\\.\\d+)+) — (.+)$")
+	var entry := {}
+	for raw in text.split("\n"):
+		var line := raw.strip_edges()
+		var found := pattern.search(line)
+		if found != null:
+			entry = {"title": found.get_string(2), "points": [], "more": []}
+			result[found.get_string(1)] = entry
+		elif line.is_empty() or line.begins_with("==="):
+			entry = {}
+		elif not entry.is_empty():
+			if line.begins_with("- "):
+				entry.points.append(line.substr(2).strip_edges())
+			else:
+				entry.more.append(line)
+	return result
+
+# Titre court pour les listes : celui du nouveau format tel quel ; une ancienne longue ligne s'arrête à son premier « : »,
+# et si elle n'en a pas, au dernier mot avant TITLE_MAX lettres (« … »). Le « i » montre toujours tout.
+const TITLE_MAX := 110
+
+static func short_title(title: String, has_points := false) -> String:
+	if has_points:
+		return title
+	var short := title.get_slice(" : ", 0).strip_edges()
+	if short.length() <= TITLE_MAX:
+		return short
+	return short.left(short.rfind(" ", TITLE_MAX)).rstrip(" ,;:(") + "…"
+
+# Les textes de GitHub (main), complétés et corrigés par ceux du jeu ouvert : une version sur « dev » a déjà ses points.
+static func merged_entries(online: String, local: String) -> Dictionary:
+	var result := entries_from_history(online)
+	result.merge(entries_from_history(local), true)
+	return result
+
+func _use_history(tags: Array, online: String) -> void:
+	var read := merged_entries(online, FileAccess.get_file_as_string(LOCAL_HISTORY))
+	var names := {}
+	for version in read:
+		names[version] = read[version].title
+	entries = read
+	versions = build_list(tags, names)
+
+func entry_of(version: String) -> Dictionary:
+	# Pas encore de liste lue (hors ligne) : au moins l'historique du jeu ouvert.
+	if entries.is_empty():
+		entries = entries_from_history(FileAccess.get_file_as_string(LOCAL_HISTORY))
+	return entries.get(version, {})
+
+# Le nom à montrer dans la liste (name : celui de build_list, si la version n'est pas dans l'historique).
+func title_of(version: String, name := "") -> String:
+	var found := entry_of(version)
+	if found.is_empty() or (not name.is_empty() and name != found.title):
+		return short_title(name)
+	return short_title(found.title, not found.points.is_empty())
+
+# « 0.0.9.61 » avant « 0.1.1.2 » : nombre par nombre.
+static func older(a: String, b: String) -> bool:
+	var left := a.split(".")
+	var right := b.split(".")
+	for index in range(mini(left.size(), right.size())):
+		if int(left[index]) != int(right[index]):
+			return int(left[index]) < int(right[index])
+	return left.size() < right.size()
+
+# Ce que montre le « i » : la version, puis (depuis NOTES_TOGETHER : une Release sur trois versions) celles faites depuis la
+# Release d'avant, jamais publiées à part. De la plus récente à la plus ancienne.
+const NOTES_TOGETHER := "0.1.1.2"
+
+func notes_of(version: String) -> Array:
+	if entry_of(version).is_empty():
+		return []
+	var result := [version]
+	var released := versions.map(func(item: Dictionary) -> String: return item.version)
+	if not version in released:
+		return result
+	var before := entries.keys().filter(func(other: String) -> bool: return older(other, version) and not older(other, NOTES_TOGETHER))
+	before.sort_custom(func(a: String, b: String) -> bool: return older(b, a))
+	for other: String in before:
+		if other in released:
+			break
+		result.append(other)
 	return result
 
 # Liste des versions à partir des tags des Releases (« v0.0.3.27 ») et des noms.
@@ -118,10 +209,7 @@ func refresh() -> bool:
 	var history := _run(["api", "repos/%s/contents/docs/HISTORIQUE.txt" % REPO, "-q", ".content"])
 	var encoded: String = history.text.replace("\n", "").replace("\r", "").strip_edges()
 	var text: String = Marshalls.base64_to_utf8(encoded) if history.code == 0 else ""
-	if names_from_history(text).is_empty():
-		text = FileAccess.get_file_as_string(LOCAL_HISTORY)
-	var tags := Array(listed.text.strip_edges().split("\n", false))
-	versions = build_list(tags, names_from_history(text))
+	_use_history(Array(listed.text.strip_edges().split("\n", false)), text)
 	return true
 
 # Télécharge et décompresse le zip Windows d'une version (bloquant, fil à part) : Internet d'abord, gh sinon.
@@ -200,10 +288,7 @@ func refresh_online() -> bool:
 	if tags.is_empty():
 		return false
 	var history := http_get(RAW_HISTORY % REPO)
-	var text: String = history.body.get_string_from_utf8() if history.code == 200 else ""
-	if names_from_history(text).is_empty():
-		text = FileAccess.get_file_as_string(LOCAL_HISTORY)
-	versions = build_list(tags, names_from_history(text))
+	_use_history(tags, history.body.get_string_from_utf8() if history.code == 200 else "")
 	return true
 
 # 0.0.4.21 : empreintes des zips Windows dans la réponse de l'API : {version: "sha256:…"}.

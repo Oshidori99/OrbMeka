@@ -1,4 +1,4 @@
-# OrbMeka™ 0.1.1.1
+# OrbMeka™ 0.1.1.2
 
 Jeu de construction et d'exploration en 3D, fait avec Godot 4.7.2 (GDScript).
 Monde au terrain lisse qu'on peut creuser et sculpter, généré à partir d'une graine.
@@ -92,7 +92,7 @@ Objectif : aucun risque juridique, ni en droit suisse ou européen, ni vis-à-vi
     Détails : assets/sounds/CREDITS.txt.
   - Polices de secours de la version Web (0.0.4.17) : DejaVu Sans (licence Bitstream Vera / Arev,
     libre) et Noto Emoji (SIL Open Font License 1.1) ; textes dans assets/fonts/ et LICENCES.txt.
-- Godot Engine (licence MIT) et ses composants : mentions dans Paramètres → Licences et dans
+- Godot Engine (licence MIT) et ses composants : mentions dans Paramètres → Aide et info → Licences et dans
   LICENCES.txt (docs/LICENCES.txt), livré à côté du jeu dans chaque zip et sur itch.io (0.0.4.17).
 - Nom « OrbMeka » : aucune marque trouvée dans TMview (UE, Suisse et autres offices, 24.10.2026) ;
   pas un registre officiel, à revérifier avant un lancement public. ™ permis, ® seulement si déposée.

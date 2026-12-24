@@ -3,8 +3,12 @@ extends RefCounted
 # Les versions de la génération sont celles enregistrées avec chaque monde (world_generation.gd) ; la version des menus
 # compte les changements des menus depuis 0.0.6 (1 : menus de 0.0.5.37 et avant). À compléter à chaque version.
 const Generation = preload("res://scripts/terrain/world_generation.gd")
-const MENUS_VERSION := 23
+const MENUS_VERSION := 24
 const MENUS := [
+	{"menu": "Paramètres", "version": "0.1.1.2", "text": "« Aide et info » remplace l'onglet Licences ; la page Licences est dedans, entière"},
+	{"menu": "Pause", "version": "0.1.1.2", "text": "interrupteur « Le jeu continue pendant la pause » : le monde s'arrête (par défaut) ou continue derrière le menu"},
+	{"menu": "Launcher", "version": "0.1.1.2", "text": "titres courts, et un « i » qui montre tout ce qu'une version a changé"},
+	{"menu": "Carnet de route", "version": "0.1.1.2", "text": "case « Tailler » (avant : Pierre et bois) ; trait droit et gris vers Gourdin"},
 	{"menu": "Carnet de route", "version": "0.1.1.1", "text": "en onglets (Fabrication, Commandes, Récupérer, Animaux), de gauche à droite, textes plus courts"},
 	{"menu": "Carnet de route", "version": "0.1.1.1", "text": "page Animaux : souvenirs de chaque espèce (repas, caresses, balles, pelote, pire et meilleure confiance)"},
 	{"menu": "Fabrication", "version": "0.1.1.1", "text": "la balle de fibres est dans « Tresser », avec la ficelle ; « Refaire le lien » : une seule fois par outil"},

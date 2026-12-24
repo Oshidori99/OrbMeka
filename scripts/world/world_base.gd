@@ -286,8 +286,8 @@ func close_map(recapture: bool = true) -> void:
 		minimap.visible = map_shown
 	_set_hud_visible(true)
 	_show_aim(true)
-	if recapture and DisplayServer.get_name() != "headless":
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	if recapture:
+		take_mouse()
 
 var _lit_key := []
 var _clock_key := []
@@ -795,6 +795,23 @@ func survival() -> bool:
 # 60 cm dans le sens de la chute ; une chute : aucun. Jamais vers un vide de plus de KNOCK_DROP (ni à travers le terrain).
 const NETTLE_KNOCK := 0.3
 var death_open := false
+# 0.1.1.2 (demande de l'utilisateur) : écran « À bout de forces… » quitté : vers l'accueil, ou le jeu fermé (quit). app.gd s'en charge.
+signal death_left(quit: bool)
+# 0.1.1.2 (#415, demande de l'utilisateur) : une page du menu (Échap, Paramètres…) couvre la partie : posé par les menus
+# (app.gd). Si la partie continue derrière, tout vit (temps, eau, animaux, feux, dégâts), mais aucune touche, molette ni clic
+# n'arrive au jeu et la souris reste libre. Vraie pause : l'arbre est arrêté, comme avant.
+var menu_open := false:
+	set(value):
+		if value and not menu_open:
+			menu_open = true
+			_on_menu_opened()
+		menu_open = value
+
+# La souris revient au jeu (inventaire, carnet, carte, cadeau fermés, réapparition) : jamais sous un menu.
+func take_mouse() -> void:
+	if not menu_open and DisplayServer.get_name() != "headless":
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
 var _plant_cache := {}
 var inventory_unsaved := false
 
@@ -1201,6 +1218,8 @@ func _update_cave_sound(_delta: float) -> void:
 	pass
 
 # De world.gd :
+func _on_menu_opened() -> void:
+	pass
 func _refused_message(_reason: String, _value: Dictionary) -> String:
 	return ""
 func aimed_copy(_hit: Dictionary) -> Dictionary:

@@ -70,7 +70,9 @@ Gardez-les avec les sources, notamment lors d'un déplacement.
 icon.svg.import conserve les options d'importation de l'icône : ce n'est pas
 l'image elle-même. Godot peut le régénérer, mais ses réglages sont à préserver.
 README.md, à la racine, renvoie vers docs/README.md et les explications.
-docs/HISTORIQUE.txt liste les versions (lu par l'écran Historique du jeu, depuis 0.0.2.14).
+docs/HISTORIQUE.txt liste les versions (lu par l'écran Historique du jeu, depuis 0.0.2.14, et par le launcher). Depuis 0.1.1.1 :
+un titre court, puis un point « - Mot-clé : phrase. » par nouveauté, sans ligne vide entre eux (0.1.1.2, #419 : launcher.gd
+entries_from_history, short_title, notes_of ; le « i » : app_launcher.gd open_version_notes).
 (0.0.4.21 : l'ancienne copie project.godot.before-prototype et un main.tscn inutilisé à la racine ont été
 retirés ; ils restent dans l'historique Git.)
 
@@ -229,6 +231,11 @@ place_of et _shape ; coches), scripts/items/carnet_ui.gd (écran et onglets, cho
 (0.1.1.1, #325 : page Animaux, une carte par espèce et ses souvenirs, lus dans animals.gd meetings, joueur.json « animaux ») ;
 world_base.gd notebook_mark (cases), _on_notebook_inventory (étapes : objets sur soi), joueur.json « carnet » et « carnet_vu ».
 Test : tests/carnet_test.gd.
+Aide et info (0.1.1.2, #285) : dernier onglet de Paramètres : HELP_TOPICS (app_base.gd : une case en image par sujet), contenu dans app.gd
+_build_help_topic ; images : sources_blender/menus/generer_images_aide.py. Test : tests/licences_test.gd.
+Pause (0.1.1.2, #415) : réglage pause_continues (user_settings.gd), app.gd pause_game et _apply_pause_choice ; world_base.gd menu_open : un
+menu couvre la partie, aucune touche ni aucun clic n'atteint le jeu. Tests : tests/pause_test.gd, tests/pause_continue_test.gd.
+Images de ces menus : tools/capture_menus.gd.
 Mains animées (0.0.8.17, #224) : assets/hands/main_droite.glb a 4 poses (formes de mélange : prise, griffe, ouverte, pince ;
 sources_blender/main/generer_main.py) ; scripts/player/first_person_hand.gd : pose au repos selon l'objet tenu, gestes (dig, place,
 grab, pull, eat) ; crafting_ui.gd : poses pendant les actions. Test : tests/bras_test.gd.

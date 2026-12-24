@@ -163,8 +163,10 @@ demander : garder, ajuster ou revenir en arrière.
   (`main`, tag, Release, itch.io).
 - **Deux exceptions**, publiées comme la 3e, sans attendre : la **dernière version d'une série**, et la correction d'un **bug grave**.
   Le compteur repart de zéro après chaque Release (mémoire : publish-every-third.md ; dernière Release : 0.1.1.1).
-- **3 ou 4 agents en parallèle**, un groupe de fichiers chacun (jamais deux sur le même fichier) ; un agent peut tester chaque point dès
-  qu'il est fini, jamais du code à moitié écrit ; un seul lanceur de tests à la fois ; Claude répond à l'utilisateur pendant ce temps.
+- **Jusqu'à 6 agents en parallèle** (choix de l'utilisateur, 24.12 ; avant : 3 ou 4) tant que le travail reste léger et que la mémoire du PC
+  ne dépasse pas 80 % (la regarder avant d'en lancer d'autres), un groupe de fichiers chacun (jamais deux sur le même fichier) ; un agent peut tester chaque point dès
+  qu'il est fini, jamais du code à moitié écrit ; sous 80 % de mémoire, plusieurs agents peuvent tester en même temps (choix du 24.12),
+  mais run_all.ps1 (jusqu'à 6 tests ensemble, il surveille la mémoire) ne tourne qu'une fois à la fois ; Claude répond à l'utilisateur pendant ce temps.
 - **Notes de version** (#419) : première ligne « X.Y.Z — titre court » ; puis un point par nouveauté, **toutes**, en phrases précises :
   mot-clé, ce qui change, avant et maintenant, la touche ou l'objet. Rien de générique : l'utilisateur doit comprendre sans demander. Modèle : la 0.1.1.1, en commentaire de #419 ; avant de publier, relire tout le diff
   et les issues : chaque changement visible a son point.
@@ -212,8 +214,8 @@ L'utilisateur peut lancer Claude Code dans le cloud depuis son téléphone, sur 
   - Après les trois séries de gameplay, vers la 0.2 : #334 (célestes enfermés).
   - Toujours garder ouvertes, comme rappel : #43 (optimisation) et #44 (sécurité). La 0.1 est un repère, pas une série.
 - **0.1.1 — Paramètres 3** : plan validé dans docs/idees/0.1.1-aide-et-info.md, en 3 versions. 0.1.1.1 (accueil 0.1, raccourcis, carnet en
-  onglets) ; puis, à chaque fois après « vas-y » : 0.1.1.2 (effort élevé, nouveau chat : aide et info #285,
-  pause #415, case « Tailler » et trait du carnet #418, notes de version et « i » du launcher #419) et 0.1.1.3 (effort extra, fin de série donc
+  onglets) et 0.1.1.2 (aide et info, pause au choix, « Tailler », notes de version et « i » du launcher ; sur `dev`, sans Release) faites ;
+  puis, après « vas-y », 0.1.1.3 (effort extra, fin de série donc
   Release : problème clavier #286, détection du clavier #139, détecter les problèmes #287, monde de test #289, bouton « Tester le clavier
   et jouer » #288). Accueil de la
   série suivante : SERIES_NAME et SERIES_RANK (scripts/menus/menu_showcase.gd). Carnet : les à-côtés d'une case directement sous elle.

@@ -68,7 +68,7 @@ func _run() -> void:
 	var general: Dictionary = read_json(settings.file_path("general"))
 	var video: Dictionary = read_json(settings.file_path("video"))
 	var attributes: Dictionary = read_json(settings.file_path("attributes"))
-	check(general.keys() == Settings.GENERAL_KEYS.filter(func(key): return general.has(key)) and general.text_detail == "plus" and general.has("mouse_sensitivity"), "Paramètres généraux file holds only its settings")
+	check(general.keys() == Settings.GENERAL_KEYS.filter(func(key): return general.has(key)) and general.text_detail == "plus" and general.has("mouse_sensitivity") and general.pause_continues == "off", "Paramètres généraux file holds only its settings")
 	check(video.fov == 90 and video.has("panel_size") and video.has("theme_mode") and not video.has("jump_height") and not video.has("mouse_sensitivity"), "Vidéo file holds only video settings")
 	check(attributes.keys().size() == Settings.ATTRIBUTE_KEYS.size() and attributes.jump_height == 3, "Attributs file holds only the eight attributes")
 	check(not FileAccess.file_exists(fixture), "no single settings file is written any more")

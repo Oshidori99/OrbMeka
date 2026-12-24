@@ -973,9 +973,9 @@ func _try_gift(animal) -> void:
 	if gift_ready(float(animal.trust)) and not death_open:
 		get_tree().create_timer(1.2).timeout.connect(_gift_when_free)
 
-# 0.0.9.36 (#364) : le cadeau attend la fin de la caresse (la main revenue).
+# 0.0.9.36 (#364) : le cadeau attend la fin de la caresse (la main revenue). 0.1.1.2 (#415) : et que le menu soit fermé.
 func _gift_when_free() -> void:
-	if animal_gesture.active():
+	if menu_open or animal_gesture.active():
 		get_tree().create_timer(0.25).timeout.connect(_gift_when_free)
 	else:
 		open_gift()
@@ -1011,8 +1011,7 @@ func close_gift() -> void:
 	if is_instance_valid(gift_ui):
 		gift_ui.close()
 	_show_aim(true)
-	if DisplayServer.get_name() != "headless":
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	take_mouse()
 
 # Le cadeau choisi : « amount » (0.0.9.14, #357 : choisi de 1 à GIFT_MAX ; avant : toujours GIFT_MAX), rangés où ils
 # tiennent ; GIFT_GROUND de plus au sol au plus. Rend le nombre reçu.

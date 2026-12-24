@@ -256,24 +256,7 @@ func _build_interface() -> void:
 	# 0.0.8.101 : chaque monde a ses attributs.
 	_explanation(attributes, ["", "Propres au monde ouvert.", "En partie : propres à ce monde (rouge : mode développeur seulement). Hors partie : repris par les anciens mondes en mode développeur. Champ vide : défaut."])
 	attributes.get_child(-1).theme_type_variation = "OrbNote"
-	# 0.0.4.17 : dernier onglet, Licences : mentions obligatoires (Godot, licence MIT, composants,
-	# polices) et origine des sons, sur Windows comme dans un navigateur.
-	var licences_box := VBoxContainer.new()
-	licences_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	settings_body.add_child(licences_box)
-	settings_sections.licences = licences_box
-	licences_scroll = ScrollContainer.new()
-	licences_scroll.custom_minimum_size = Vector2(0, 320)
-	menu_reserved_heights[licences_scroll] = 300.0
-	licences_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	licences_scroll.focus_mode = Control.FOCUS_ALL
-	licences_box.add_child(licences_scroll)
-	licences_text = _text_label()
-	licences_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	licences_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_font_size(licences_text, 15)
-	licences_text.text = Licences.summary()
-	licences_scroll.add_child(licences_text)
+	_build_help_section(settings_body)
 	# Message commun aux trois sections : enregistrement automatique à chaque changement (0.0.3.8).
 	settings_message = _text_label()
 	settings_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -589,6 +572,14 @@ La graine et le terrain initial sont conservés." % Catalog.MAX_NAME_LENGTH])
 	# 0.0.8.1 (#188) : en Créatif seulement, revenir au point de départ (aussi : touche H par défaut).
 	home_button = _button("Revenir au point de départ", pause_page, go_home_from_pause)
 	_button("Retour aux mondes", pause_page, return_to_worlds)
+	# 0.1.1.2 (#415, demande de l'utilisateur) : le jeu continue derrière le menu, ou vraie pause.
+	_add_choice_row(pause_page, "pause_continues")
+	setting_resets.pause_continues.visible = false
+	pause_continues_note = _text_label()
+	pause_continues_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	pause_continues_note.theme_type_variation = "OrbNote"
+	pause_page.add_child(pause_continues_note)
+	_refresh_pause_choice()
 	# 0.0.5.11 : plus de page Comment jouer (demande de l'utilisateur) : pause, Paramètres, Informations.
 	var info_page := _page(stack, "Informations du monde")
 	pages.world_info = _page_root(info_page)
@@ -650,17 +641,66 @@ F2 : Changer de vue"
 	# 0.0.9.20 (#327, D1) : une seule fois (elle était faite deux fois de suite, environ 0,15 s chacune).
 	apply_appearance()
 
+# 0.1.1.2 (#285) : dernier onglet de Paramètres, « Aide et info » : une case en image par sujet (HELP_TOPICS).
+func _build_help_section(parent: Node) -> void:
+	var box := VBoxContainer.new()
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(box)
+	settings_sections.help = box
+	help_cards = HFlowContainer.new()
+	help_cards.add_theme_constant_override("h_separation", 12)
+	help_cards.add_theme_constant_override("v_separation", 12)
+	box.add_child(help_cards)
+	for topic in HELP_TOPICS:
+		var card := _button(HELP_TOPICS[topic].name, help_cards, open_help_topic.bind(topic))
+		card.icon = MenuImages.texture(HELP_TOPICS[topic].image)
+		card.expand_icon = true
+		card.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		card.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+		card.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		_min_size(card, Vector2(150, 150))
+		help_buttons[topic] = card
+		var page_box := VBoxContainer.new()
+		page_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		page_box.visible = false
+		box.add_child(page_box)
+		help_pages[topic] = page_box
+		_build_help_topic(topic, page_box)
+
+func _build_help_topic(topic: String, parent: Node) -> void:
+	match topic:
+		"licences":
+			_build_licences(parent)
+
+# 0.0.4.17 : mentions obligatoires (Godot, licence MIT, composants, polices) et origine des sons, sur Windows comme dans un
+# navigateur.
+func _build_licences(parent: Node) -> void:
+	licences_scroll = ScrollContainer.new()
+	licences_scroll.custom_minimum_size = Vector2(0, 320)
+	menu_reserved_heights[licences_scroll] = 300.0
+	licences_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	licences_scroll.focus_mode = Control.FOCUS_ALL
+	parent.add_child(licences_scroll)
+	licences_text = _text_label()
+	licences_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	licences_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_font_size(licences_text, 15)
+	licences_text.text = Licences.summary()
+	licences_scroll.add_child(licences_text)
+
 func _update_backdrop() -> void:
 	# En pause : monde visible derrière, assombri et flouté. À l'accueil : fond 3D à peine voilé.
 	var paused_world := is_instance_valid(active_world)
 	# 0.0.7.23 : sans flou (accueil), voile posé par transparence (même image, sans recopier l'écran à chaque image).
-	var wanted: Shader = (FrozenShader if frozen_texture != null else BackdropShader) if paused_world else VeilShader
+	# 0.1.1.2 (#415) : monde en direct derrière le menu : un voile, sans flou (il coûtait 24 ms par image sur le Web).
+	var live := paused_world and live_backdrop
+	var wanted: Shader = (FrozenShader if frozen_texture != null else BackdropShader) if paused_world and not live else VeilShader
 	if backdrop.material.shader != wanted:
 		backdrop.material.shader = wanted
 	backdrop.material.set_shader_parameter("blur", 2.5 if paused_world else 0.0)
 	if frozen_texture != null:
 		backdrop.material.set_shader_parameter("frozen", frozen_texture)
-	backdrop.material.set_shader_parameter("tint", Color(0.07, 0.04, 0.13, 0.5 if paused_world else 0.12))
+	backdrop.material.set_shader_parameter("tint", Color(0.07, 0.04, 0.13, (0.3 if live else 0.5) if paused_world else 0.12))
 	# Launcher (0.0.4.1) : on sort du jeu (fond gris uni, panneau sobre, titre de fenêtre).
 	var outside := page == "launcher"
 	# 0.0.7.24 : aussi pendant le chargement d'un monde (fond uni : le monde se prépare derrière).
@@ -1181,6 +1221,8 @@ func open_world(id: String, prepared: RefCounted = null, behind_loading := false
 		remove_child(showcase)
 	active_world = world_scene().instantiate()
 	active_world.process_mode = Node.PROCESS_MODE_PAUSABLE
+	# En différé : le monde disparaît, avec le bouton qui vient d'être cliqué.
+	active_world.death_left.connect(_leave_from_death, CONNECT_DEFERRED)
 	active_world.generation_options = item.get("generation", {}).duplicate(true)
 	active_world.terrain_seed = item.seed
 	active_world.world_name = item.name
@@ -1425,6 +1467,7 @@ func finish_loading() -> void:
 
 func return_to_worlds() -> void:
 	_unfreeze_world()
+	live_backdrop = false
 	get_tree().paused = false
 	if is_instance_valid(active_world):
 		active_world.player.release_controls()
@@ -1441,6 +1484,16 @@ func return_to_worlds() -> void:
 		add_child(showcase)
 		showcase.camera.make_current()
 	show_page("worlds")
+
+# 0.1.1.2 (demande de l'utilisateur) : à bout de forces : revenir à l'accueil, ou quitter le jeu. Le monde est enregistré.
+func _leave_from_death(quit: bool) -> void:
+	if not is_instance_valid(active_world) or not active_world.death_open:
+		return
+	if quit:
+		quit_game()
+		return
+	return_to_worlds()
+	show_page("home")
 
 func quit_game() -> void:
 	if is_instance_valid(active_world):
@@ -1495,10 +1548,51 @@ func pause_game() -> void:
 	active_world.close_crafting(false)
 	active_world.player.release_controls()
 	_send_combos(key_combos.release_all())
-	_freeze_world()
-	get_tree().paused = true
+	# 0.1.1.2 (#415) : « Le jeu continue pendant la pause » : ni arrêt, ni photo ; le monde se voit en direct.
+	live_backdrop = pause_continues()
+	active_world.menu_open = true
+	if not live_backdrop:
+		_freeze_world()
+		get_tree().paused = true
 	active_world.save_now()
+	_refresh_pause_choice()
 	show_page("pause")
+
+# L'interrupteur changé pendant que le menu est ouvert : effet immédiat. Vers la vraie pause, pas de photo (le menu serait
+# dessus) : le monde arrêté reste dessiné derrière le voile.
+func _apply_pause_choice() -> void:
+	if not is_instance_valid(active_world) or not active_world.menu_open:
+		return
+	live_backdrop = true
+	_unfreeze_world()
+	get_tree().paused = not pause_continues()
+	_update_backdrop()
+
+# À bout de forces derrière le menu : il se ferme et laisse la place à l'écran « À bout de forces… », souris libre.
+func _watch_death() -> void:
+	if not is_instance_valid(active_world) or not active_world.menu_open or not active_world.death_open or get_tree().paused:
+		return
+	if not capturing_action.is_empty():
+		_cancel_control_capture("")
+	cancel_control_steal()
+	if layout_pending():
+		apply_layout()
+	_close_menu()
+	if is_instance_valid(active_world.death_button):
+		active_world.death_button.grab_focus()
+
+# Le menu laisse la place à la partie (la souris n'est pas encore reprise).
+func _close_menu() -> void:
+	_unfreeze_world()
+	live_backdrop = false
+	active_world.player.release_controls()
+	var focus := get_viewport().gui_get_focus_owner()
+	if focus != null:
+		focus.release_focus()
+	menu_root.hide()
+	page = "playing"
+	get_tree().paused = false
+	active_world.menu_open = false
 
 func open_history() -> void:
 	if is_instance_valid(active_world):
@@ -1575,6 +1669,7 @@ func _process(_delta: float) -> void:
 		_world_asked = true
 		read_world_ahead()
 	_update_home_freeze()
+	_watch_death()
 	_watch_capture()
 	# 0.0.7.20 : Paramètres ouverts une fois : les modèles des personnages lus en arrière-plan, un par image,
 	# celui du joueur d'abord (avant : tous lus au démarrage de l'accueil).
@@ -1614,18 +1709,12 @@ func open_world_info() -> void:
 	show_page("world_info")
 
 func resume_game() -> void:
-	_unfreeze_world()
 	if page != "pause" or not is_instance_valid(active_world):
 		return
-	active_world.player.release_controls()
-	var focus := get_viewport().gui_get_focus_owner()
-	if focus != null:
-		focus.release_focus()
-	menu_root.hide()
-	page = "playing"
-	get_tree().paused = false
-	pass # 0.0.8.35 : rappels F1 / F3 / F2 plus affichés en jeu (Paramètres > Contrôles)
-	active_world.player.resume_controls()
+	_close_menu()
+	# Écran « À bout de forces… » ouvert : la souris reste libre pour son bouton.
+	if not active_world.death_open:
+		active_world.player.resume_controls()
 
 var notebook_button: Button
 

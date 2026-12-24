@@ -85,6 +85,21 @@ func _run() -> void:
 	world = app.active_world
 	var kept: Array = world.ground.entries.filter(func(e): return not e.item.has("graine") and Vector2(e.position.x - spot.x, e.position.z - spot.z).length() < 1.6)
 	check(kept.size() >= 3, "dropped items still there after reopening (%d)" % kept.size())
+	# 0.1.1.2 : à bout de forces : Revenir à l'accueil (le monde est enregistré, déjà au départ, vie pleine), ou Quitter le jeu.
+	world.set_game_mode(Inventory.SURVIVAL)
+	world.player.position += Vector3(12.0, 2.0, 12.0)
+	world.hurt(500)
+	check(world.death_open and world.death_home_button.is_visible_in_tree() and world.death_quit_button.is_visible_in_tree() == not OS.has_feature("web") and world.death_button.has_focus(), "death screen: home and quit buttons, « Revenir au départ » still first")
+	check(world.death_left.is_connected(app._leave_from_death), "both buttons are handled by the menus")
+	world.death_home_button.pressed.emit()
+	await process_frame
+	await process_frame
+	check(app.page == "home" and not is_instance_valid(app.active_world) and not paused and Input.mouse_mode == Input.MOUSE_MODE_VISIBLE, "Revenir à l'accueil: world closed, home page, mouse free")
+	app.open_world(id)
+	for i in range(8):
+		await process_frame
+	world = app.active_world
+	check(not world.death_open and world.health.value == 100 and Vector2(world.player.position.x - world.spawn_position().x, world.player.position.z - world.spawn_position().z).length() < 0.5, "reopened: at the start, full life")
 	# Paramètres → Monde : « Gardés ».
 	app.pause_game()
 	app.pause_settings_button.pressed.emit()
