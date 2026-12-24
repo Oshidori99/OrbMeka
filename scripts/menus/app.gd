@@ -31,6 +31,10 @@ func _ready() -> void:
 	quality_hint = preload("res://scripts/menus/quality_hint.gd").new()
 	quality_hint.app = self
 	add_child(quality_hint)
+	# 0.1.2.2 (#426) : essai des images par seconde sans limite (Paramètres → Vidéo → Images par seconde).
+	fps_trial = preload("res://scripts/menus/fps_trial.gd").new()
+	fps_trial.app = self
+	add_child(fps_trial)
 	# 0.0.8.14 : mesures du rendu depuis la console de Chrome (window.orbmeka), version Web seulement.
 	if OS.has_feature("web"):
 		var diagnostic: Node = preload("res://scripts/diagnostic/web_diagnostic.gd").new()
@@ -535,6 +539,9 @@ func show_page(next_page: String) -> void:
 	if next_page == "settings" and page != "settings":
 		characters_reading = true
 		apply_fold_open()
+	# 0.1.2.2 (#420) : Paramètres quittés : une saisie refusée restée dans un champ ne compte plus.
+	if page == "settings" and next_page != "settings":
+		_note_shown()
 	# En quittant Paramètres, la taille des menus réglée s'applique.
 	if page == "settings" and next_page != "settings" and layout_pending():
 		apply_layout()
@@ -1289,6 +1296,8 @@ func return_to_worlds() -> void:
 		active_world = null
 	# 0.0.8.101 : hors partie, les valeurs d'attributs.json reviennent.
 	settings.leave_world_attributes()
+	# 0.1.2.2 (#420) : les champs montrent encore ceux du monde quitté : pas un choix du joueur.
+	_note_shown()
 	# 0.1.1.3 (#289) : fin du monde de test : la liste des mondes du joueur revient, telle quelle.
 	var tested := in_test_world()
 	if tested:
@@ -1336,12 +1345,13 @@ func quit_game() -> void:
 
 # 0.0.7.34 : en jeu, souris pas capturée (inventaire fermé) : message « Cliquez dans le jeu ». Sur le Web, Échap est pris
 # par le navigateur pour libérer la souris (le jeu ne le reçoit pas) : la souris libérée ouvre la pause, comme Échap.
+# 0.1.2.2 (#420) : sauf si c'est le jeu qui l'a libérée : tout écran qui le fait doit être ici (le cadeau d'un animal manquait).
 func _watch_capture() -> void:
-	var playing: bool = page == "playing" and is_instance_valid(active_world) and not active_world.inventory_open and not active_world.death_open and not active_world.crafting_open and not active_world.notebook_open and not active_world.map_open
+	var playing: bool = page == "playing" and is_instance_valid(active_world) and not active_world.inventory_open and not active_world.death_open and not active_world.crafting_open and not active_world.notebook_open and not active_world.map_open and not active_world.gift_open and not quality_hint.visible
 	var captured: bool = Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	if is_instance_valid(click_hint):
 		click_hint.visible = playing and not captured and DisplayServer.get_name() != "headless"
-	if playing and was_captured and not captured and OS.has_feature("web"):
+	if playing and was_captured and not captured and on_web:
 		was_captured = false
 		pause_game()
 		return
@@ -1351,13 +1361,16 @@ func _watch_capture() -> void:
 func _watch_web_page() -> void:
 	if not OS.has_feature("web"):
 		return
-	web_hide_callback = JavaScriptBridge.create_callback(func(_args: Array):
-		if is_instance_valid(active_world):
-			active_world.save_now())
+	web_hide_callback = JavaScriptBridge.create_callback(func(_args: Array): save_left_page())
 	var page_window: JavaScriptObject = JavaScriptBridge.get_interface("window")
 	page_window.addEventListener("pagehide", web_hide_callback)
 	page_window.document.addEventListener("visibilitychange", web_hide_callback)
 
+# 0.1.2.2 (#427) : Web, page quittée. En changeant d'onglet, plusieurs événements se suivent : rien à refaire si la partie n'a
+# pas avancé depuis le dernier enregistrement réussi (autosave_time : temps joué depuis).
+func save_left_page() -> void:
+	if is_instance_valid(active_world) and (active_world.autosave_time > 0.0 or not active_world.save_error.is_empty()):
+		active_world.save_now()
 
 # 0.0.7.24 : pause : la dernière image du jeu photographiée une fois (floutée par menu_frozen.gdshader) et la 3D plus
 # dessinée tant que la pause dure (mesures Web : le flou de l'écran vivant coûtait 24 ms par image).
@@ -1477,6 +1490,8 @@ func _continue_history() -> void:
 
 var click_hint: Label
 var was_captured := false
+# Les tests le changent pour imiter le Web.
+var on_web := OS.has_feature("web")
 
 # 0.0.9.57 (#409, demande de l'utilisateur : « le chargement en arrière-plan se fait seulement si on ne fait rien ») : une seule
 # garde pour tout ce que les menus préparent d'avance (petit monde de l'accueil, modèles d'arbres, plantes et personnages) :
@@ -1726,6 +1741,9 @@ func _notification(what: int) -> void:
 	# 0.0.5 : partie enregistrée en quittant la fenêtre ou en la fermant (onglet du navigateur compris).
 	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_APPLICATION_PAUSED] and is_instance_valid(active_world):
 		active_world.save_now()
+	# 0.1.2.2 (#427) : sur le Web, seul WM_WINDOW_FOCUS_OUT arrive (autre onglet, autre fenêtre).
+	if on_web and what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		save_left_page()
 	# Le fond 3D peut être hors de l'arbre pendant une partie : le libérer avec l'application.
 	if what == NOTIFICATION_PREDELETE and is_instance_valid(showcase) and not showcase.is_inside_tree():
 		showcase.free()

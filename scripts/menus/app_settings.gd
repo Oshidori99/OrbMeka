@@ -357,6 +357,7 @@ func _fill_settings() -> void:
 		_sync_slider(key)
 	for key in choice_buttons:
 		_set_choice(key, settings.values[key])
+	_note_shown()
 	_refresh_range_rows()
 	settings_message.text = settings.load_notice
 
@@ -381,6 +382,7 @@ func _autosave_quality(preset: bool) -> void:
 func _restore_fields() -> void:
 	for key in setting_fields:
 		setting_fields[key].text = UserSettings.field_text(key, settings.values[key])
+		shown_texts[key] = setting_fields[key].text
 		_sync_slider(key)
 	if settings_message.text == settings.last_error:
 		settings_message.text = ""
@@ -410,14 +412,31 @@ func _apply_to_game() -> void:
 	active_world.player.run_mode = settings.control_options.run_mode
 	active_world.player.fly_stop_on_ground = settings.control_options.get("fly_mode", "ground") == "ground"
 
+# 0.1.2.2 (#420) : ce que chaque champ et chaque choix montrait la dernière fois qu'ils étaient d'accord avec les réglages.
+var shown_texts: Dictionary = {}
+
+func _note_shown() -> void:
+	for key in setting_fields:
+		shown_texts[key] = setting_fields[key].text
+	shown_texts.merge(choice_values, true)
+
+# Ce qui s'enregistre : les réglages actuels, et par-dessus seulement ce que le joueur vient de changer. Un champ jamais rempli
+# (Paramètres pas encore ouverts) ou resté sur un autre monde ne compte pas (avant : il remettait son réglage par défaut).
+func _texts_to_save() -> Dictionary:
+	var texts: Dictionary = settings.values.duplicate()
+	for key in setting_fields:
+		if setting_fields[key].text != shown_texts.get(key, ""):
+			texts[key] = setting_fields[key].text
+	for key in choice_values:
+		if choice_values[key] != shown_texts.get(key, ""):
+			texts[key] = choice_values[key]
+	return texts
+
 # Enregistrement automatique (0.0.3.8) : chaque changement est validé, enregistré et appliqué
 # aussitôt, sans bouton Appliquer. Valeur invalide : message, rien n'est enregistré.
 # Les champs ne sont pas réécrits ici, pour ne pas gêner la saisie en cours.
 func _autosave() -> bool:
-	var texts := {}
-	for key in setting_fields:
-		texts[key] = setting_fields[key].text
-	texts.merge(choice_values, true)
+	var texts := _texts_to_save()
 	texts.quality_chosen = quality_chosen
 	if not settings.apply_texts(texts):
 		settings_message.text = settings.last_error
@@ -428,6 +447,7 @@ func _autosave() -> bool:
 		settings.clamp_world_attributes(active_world.developer_mode)
 		_store_world_attributes()
 	_show_quality()
+	_note_shown()
 	apply_appearance()
 	_apply_to_game()
 	if layout_pending():

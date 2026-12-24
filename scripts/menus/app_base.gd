@@ -97,6 +97,8 @@ var settings_tabs: Dictionary = {}
 var settings_sections: Dictionary = {}
 var settings_section := "general"
 var settings_nav: VBoxContainer
+var fps_trial: CanvasLayer
+var fps_trial_button: Button
 var font_sizes: Dictionary = {}
 # Tailles et espaces de base des menus, mis à l'échelle par Taille des zones et boutons.
 var scaled_sizes: Dictionary = {}
@@ -398,20 +400,51 @@ func _sep(container: Control, base: int) -> void:
 	scaled_separations[container] = base
 	container.add_theme_constant_override("separation", roundi(base * _element_scale()))
 
+# Le nombre réglé ; aucune limite pendant l'essai (#426, fps_trial.gd).
+func apply_fps_limit() -> void:
+	var trial: bool = fps_trial != null and fps_trial.running
+	Engine.max_fps = 0 if trial else UserSettings.engine_max_fps(float(settings.values.get("max_fps", 60.0)))
+
+# 0.1.2.2 (demande de l'utilisateur) : l'appareil choisi (casque, haut-parleurs…) ; débranché : celui de l'ordinateur, en gardant
+# le choix pour son retour. Sur le Web, c'est le navigateur qui décide.
+const COMPUTER_OUTPUT := "Default"
+
+func _apply_sound_output() -> void:
+	var wanted: String = settings.sound_output if not settings.sound_output.is_empty() else COMPUTER_OUTPUT
+	if OS.has_feature("web") or AudioServer.output_device == wanted:
+		return
+	if wanted != COMPUTER_OUTPUT and not wanted in AudioServer.get_output_device_list():
+		wanted = COMPUTER_OUTPUT
+	if AudioServer.output_device != wanted:
+		AudioServer.output_device = wanted
+
+# Paramètres → Son (0.1.2.2, #290) : chaque type à son volume (0 s'il est coupé), sous le volume général.
+func _apply_volumes() -> void:
+	_apply_sound_output()
+	var master: float = settings.heard_volume("master")
+	# 0.0.8.69 : musique, actions, ambiance et animaux : les bus du jeu.
+	GameSounds.set_volumes(settings.heard_volume("music"), settings.heard_volume("effects"), settings.heard_volume("ambience"), settings.heard_volume("animals"), master)
+	GameSounds.set_effects(settings.values.water_muffle == "on", settings.values.cave_echo == "on")
+	# 0.0.8.72 : les sons de l'inventaire et du carnet suivent le volume des menus.
+	_sounds().set_volume(settings.heard_volume("menu"))
+	GameSounds.set_ui_volume(settings.heard_volume("menu"))
+	# La voix de l'ordinateur ne passe pas par les bus : le volume général est compté dedans. Les cris des animaux y passent :
+	# leur lecteur garde le volume des personnages seul.
+	var voices := _voices()
+	var character: float = settings.heard_volume("character")
+	voices.set_volume(character * master / 100.0)
+	if is_instance_valid(voices.animal_player):
+		voices.animal_player.volume_db = linear_to_db(maxf(character, 0.01) / 100.0)
+
 # Taille du texte, thème, profondeur et taille des zones : appliqués à tous les menus, immédiatement.
 func apply_appearance() -> void:
 	appearance_key = _appearance_key()
-	_sounds().set_volume(settings.values.get("menu_volume", 60.0))
-	_voices().set_volume(settings.values.get("character_volume", 80.0))
-	# 0.0.8.69 : musique, effets et ambiance du jeu (trois bus de son).
-	GameSounds.set_volumes(settings.values.get("music_volume", 60.0), settings.values.get("effects_volume", 80.0), settings.values.get("ambience_volume", 70.0))
-	# 0.0.8.72 : les sons de l'inventaire et du carnet suivent le volume des menus.
-	GameSounds.set_ui_volume(settings.values.get("menu_volume", 60.0))
+	_apply_volumes()
 	# 0.0.8.71 : la musique de l'accueil, en boucle, tant qu'aucune partie n'est ouverte (la partie a les siennes).
 	if not is_instance_valid(active_world):
 		GameMusic.of(self).ask("accueil", true)
 	# 0.0.6.12 : limite d'images par seconde (évite que le PC siffle en calculant des centaines d'images inutiles).
-	Engine.max_fps = UserSettings.engine_max_fps(float(settings.values.get("max_fps", 60.0)))
+	apply_fps_limit()
 	# 0.0.7.21 : anticrénelage (Paramètres → Vidéo), menus et jeu.
 	# 0.0.8.97 (#308) : 4 niveaux : Non, Léger (FXAA), Moyen (MSAA 2×), Fort (MSAA 4×).
 	var smoothing: String = settings.values.get("antialiasing", "light")

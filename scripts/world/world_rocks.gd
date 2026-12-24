@@ -855,7 +855,18 @@ func mine_rock(body: StaticBody3D, hit: Dictionary = {}, pieces_drop := true) ->
 		mined_rocks[id] = true
 		body.queue_free()
 		show_choice("Rocher cassé")
+	_settle_on_rock(body)
 	return true
+
+# 0.1.2.2 (#427) : ce qui est posé sur un rocher taillé, cassé ou descendu se repose dessous (_settle_objects) ; avant, un
+# caillou posé dessus restait en l'air jusqu'au prochain changement du terrain.
+func _settle_on_rock(rock: Node3D) -> void:
+	var size := int(rock.get_meta("rock", Vector2i(1, 1)).x)
+	var reach: float = Rocks.SIZES[clampi(size, 1, Rocks.SIZES.size()) - 1] + 0.5
+	var at := Vector2(rock.global_position.x, rock.global_position.z)
+	for x in range(floori((at.x - reach) / SmoothTerrain.ZONE_SIZE), floori((at.x + reach) / SmoothTerrain.ZONE_SIZE) + 1):
+		for z in range(floori((at.y - reach) / SmoothTerrain.ZONE_SIZE), floori((at.y + reach) / SmoothTerrain.ZONE_SIZE) + 1):
+			object_settle[Vector2i(x, z)] = Engine.get_physics_frames()
 
 const FLOATING_ROCK_TURNS := 8
 
@@ -1104,7 +1115,8 @@ func _rock_follows(rock: Node3D) -> void:
 	fall.tween_property(rock, "global_position:y", target, clampf(sqrt(2.0 * (drop - old) / 9.8), 0.08, 0.6)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	fall.tween_callback(func() -> void:
 		if is_instance_valid(rock):
-			_impact_sound(rock.global_position))
+			_impact_sound(rock.global_position)
+			_settle_on_rock(rock))
 	rock.set_meta("fall", fall)
 
 # La matière posée sur un rocher (appuis, 0.0.7.9) descend avec lui : ses appuis baissent d'autant de points de 50 cm,

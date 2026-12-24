@@ -69,6 +69,7 @@ func step(delta: float) -> void:
 		_fly(delta)
 	if done:
 		return
+	_stay_outside(before)
 	if absf(at.x) > walls:
 		at.x = clampf(at.x, -walls, walls)
 		velocity.x *= -BOUNCE
@@ -83,6 +84,28 @@ func step(delta: float) -> void:
 		model.basis = (Basis(axis.normalized(), minf(moved.length() / RADIUS, 1.2)) * model.basis).orthonormalized()
 	if age >= MAX_SECONDS or at.y < LOWEST:
 		_stop(false)
+
+# 0.1.2.2 (#427) : jamais de l'autre côté du sol. En entrant dans l'eau, en flottant vers la berge, en rebondissant ou en roulant au
+# pied d'une pente raide, elle était déplacée d'un coup, sans regarder entre les deux (1 balle sur 100 finissait sous le sol).
+# Si le sol, un rocher ou un tronc coupe le chemin de son centre, elle reste où elle était et repart de l'autre côté.
+func _stay_outside(before: Vector3) -> void:
+	if at.is_equal_approx(before):
+		return
+	# Elle arrive de loin, là où le sol est seulement calculé, à quelques centimètres du sol dessiné : posée sur le vrai.
+	if floor_of.is_valid() and floor_of.call(Vector2(before.x, before.z)) != -INF and floor_of.call(Vector2(at.x, at.z)) == -INF:
+		var real := _cast(at + Vector3.UP * 0.6, at)
+		if not real.is_empty() and Vector3(real.normal).y > 0.35:
+			at.y = float(real.position.y) + RADIUS
+			return
+	var hit := _cast(before, at)
+	if hit.is_empty():
+		return
+	var normal := Vector3(hit.normal)
+	at = before
+	var into := velocity.dot(normal)
+	if into < 0.0:
+		velocity -= normal * into * (1.0 + BOUNCE)
+	velocity *= GRIP
 
 func _fly(delta: float) -> void:
 	velocity.y -= GRAVITY * delta
@@ -168,12 +191,15 @@ func _float(delta: float) -> void:
 	if floating <= 0.0:
 		_stop(true)
 
+# Plantes et objets posés traversés par un rayon, au plus (avant : 4, et derrière eux le sol n'arrêtait plus la balle).
+const CAST_PASSES := 16
+
 func _cast(from: Vector3, to: Vector3) -> Dictionary:
 	if not is_inside_tree():
 		return {}
 	var space := get_world_3d().direct_space_state
 	var skip := exclude.duplicate()
-	for attempt in range(4):
+	for attempt in range(CAST_PASSES):
 		var query := PhysicsRayQueryParameters3D.create(from, to)
 		query.exclude = skip
 		var hit := space.intersect_ray(query)

@@ -1,8 +1,9 @@
 extends SceneTree
-# 0.0.4.11 (#96) : sons des menus fabriqués par le code ; survol, clic, retour ; volume dans
+# 0.0.4.11 (#96) : sons des menus (enregistrés depuis la 0.1.2.2, #293) ; survol, clic, retour ; volume dans
 # Paramètres généraux → Son (0 = muet), enregistré dans parametres-generaux.json.
 const Settings = preload("res://scripts/menus/user_settings.gd")
 const MenuSounds = preload("res://scripts/menus/menu_sounds.gd")
+const GameSounds = preload("res://scripts/sounds/game_sounds.gd")
 var checks := 0
 var failures := 0
 
@@ -19,16 +20,12 @@ func check(ok: bool, label: String) -> void:
 
 func _run() -> void:
 	root.size = Vector2i(1280, 720)
-	# Sons générés.
+	# Sons enregistrés (0.1.2.2, #293 ; avant : des bips fabriqués).
 	for sound in MenuSounds.SOUNDS:
-		var spec: Array = MenuSounds.SOUNDS[sound]
-		var stream: AudioStreamWAV = MenuSounds.make_tone(spec[0], spec[1], spec[2], spec[3])
-		var loudest := 0
-		for index in range(0, stream.data.size(), 2):
-			loudest = maxi(loudest, absi(stream.data.decode_s16(index)))
-		check(stream.data.size() == int(MenuSounds.RATE * spec[2]) * 2 and loudest > 1000 and loudest <= 32767, "%s: short generated sound (%d samples)" % [sound, stream.data.size() / 2])
-		check(absi(stream.data.decode_s16(stream.data.size() - 2)) < 200, "%s: fades out, no click at the end" % sound)
-	check(MenuSounds.SOUNDS.hover[3] < MenuSounds.SOUNDS.click[3], "hover softer than click")
+		var clip: String = MenuSounds.SOUNDS[sound]
+		var stream: AudioStream = GameSounds.variants(clip)[0]
+		check(GameSounds.from_files(clip) and stream is AudioStreamOggVorbis and stream.get_length() > 0.03 and stream.get_length() < 0.2, "%s: very short recorded sound (%.2f s)" % [sound, stream.get_length()])
+	check(FileAccess.get_file_as_string("res://assets/sounds/CREDITS.txt").contains("menu_retour_1"), "their source is credited")
 	# Réglage.
 	check(Settings.SPECS.menu_volume.default == 60.0 and Settings.SPECS.menu_volume.min == 0.0 and "menu_volume" in Settings.GENERAL_KEYS and Settings.menu_of("menu_volume") == "general", "Volume des menus: 60 %, 0 to 100, general settings")
 	var fixture := "res://.godot/menu-sounds-%d.json" % Time.get_ticks_usec()
@@ -67,6 +64,9 @@ func _run() -> void:
 	root.remove_child(app)
 	app.queue_free()
 	await process_frame
+	for menu in Settings.FILES:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(legacy.file_path(menu)))
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(settings.file_path(menu)))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(fixture + ".worlds"))
 	print("RESULT: %d menu sound checks, %d failures" % [checks, failures])
 	quit(0 if failures == 0 else 1)

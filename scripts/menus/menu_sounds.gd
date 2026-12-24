@@ -1,45 +1,32 @@
 extends Node
-# Sons des menus (0.0.4.11, #96) : fabriqués par le code (ondes simples), sans fichier ni son
-# d'un autre jeu. « hover » : petit tic au survol d'un bouton ; « click » : bip montant ;
-# « back » : bip descendant (Retour, Annuler). Volume : Paramètres généraux → Son (0 = muet).
-const RATE := 22050
-# [fréquence de départ (Hz), fréquence d'arrivée, durée (s), force (0 à 1)]
-const SOUNDS := {
-	"hover": [1500.0, 1500.0, 0.03, 0.25],
-	"click": [620.0, 930.0, 0.07, 0.5],
-	"back": [560.0, 380.0, 0.09, 0.5],
-}
+# Sons des menus (0.0.4.11, #96) : « hover » : petit toc léger au survol d'un bouton ; « click » : coup sec sur du bois ;
+# « back » : le même, plus grave (Retour, Annuler, Fermer). 0.1.2.2 (#293) : de vrais enregistrements CC0
+# (assets/sounds/effets/menus/, CREDITS.txt), avant : des bips fabriqués. Volume : Paramètres généraux → Son → Menus (0 = muet).
+const GameSounds = preload("res://scripts/sounds/game_sounds.gd")
+const SOUNDS := {"hover": "menu_survol", "click": "menu_clic", "back": "menu_retour"}
+# Exemples de Paramètres → Son (0.1.2.2, #290) : un peu moins fort que tout près de soi.
+const EXAMPLE_DB := -4.0
+const EXAMPLE_FADE := 0.6
 var players: Dictionary = {}
 var volume := 60.0
 # Derniers sons joués (pour les tests) : nom, du plus ancien au plus récent.
 var played: Array = []
+# Bus des derniers exemples joués (pour les tests).
+var examples: Array = []
+var _example: AudioStreamPlayer
+var _example_end: Tween
 
 func _ready() -> void:
 	for sound in SOUNDS:
 		var player := AudioStreamPlayer.new()
 		player.name = "Sound_" + sound
-		player.stream = make_tone(SOUNDS[sound][0], SOUNDS[sound][1], SOUNDS[sound][2], SOUNDS[sound][3])
+		player.stream = GameSounds.variants(SOUNDS[sound])[0]
 		add_child(player)
 		players[sound] = player
+	_example = AudioStreamPlayer.new()
+	_example.name = "Example"
+	add_child(_example)
 	set_volume(volume)
-
-# Onde sinusoïdale qui glisse d'une fréquence à l'autre, attaque courte et fin qui s'éteint.
-static func make_tone(from_hz: float, to_hz: float, duration: float, strength: float) -> AudioStreamWAV:
-	var count := int(RATE * duration)
-	var data := PackedByteArray()
-	data.resize(count * 2)
-	var phase := 0.0
-	for index in range(count):
-		var t := float(index) / count
-		phase += TAU * lerpf(from_hz, to_hz, t) / RATE
-		var envelope := minf(1.0, t * 20.0) * pow(1.0 - t, 2.0)
-		data.encode_s16(index * 2, int(clampf(sin(phase) * envelope * strength, -1.0, 1.0) * 32767.0))
-	var stream := AudioStreamWAV.new()
-	stream.format = AudioStreamWAV.FORMAT_16_BITS
-	stream.mix_rate = RATE
-	stream.stereo = false
-	stream.data = data
-	return stream
 
 func set_volume(percent: float) -> void:
 	volume = clampf(percent, 0.0, 100.0)
@@ -49,10 +36,28 @@ func set_volume(percent: float) -> void:
 func play(sound: String) -> void:
 	if volume <= 0.0 or not players.has(sound):
 		return
-	played.append(sound)
-	if played.size() > 20:
-		played.pop_front()
+	_note(played, sound)
 	players[sound].play()
+
+# Un exemple sur le bus de son type ; un seul à la fois. seconds : un extrait (musique), qui s'éteint en douceur.
+func play_example(stream: AudioStream, bus: String, seconds := 0.0) -> void:
+	_note(examples, bus)
+	if _example_end != null:
+		_example_end.kill()
+	_example.stream = stream
+	_example.bus = bus
+	_example.volume_db = EXAMPLE_DB
+	_example.play()
+	if seconds > 0.0:
+		_example_end = create_tween()
+		_example_end.tween_interval(seconds)
+		_example_end.tween_property(_example, "volume_db", -60.0, EXAMPLE_FADE)
+		_example_end.tween_callback(_example.stop)
+
+func _note(list: Array, sound: String) -> void:
+	list.append(sound)
+	if list.size() > 20:
+		list.pop_front()
 
 # Branche un bouton : survol (s'il est actif) et appui ; Retour, Annuler et Fermer font le son « back ».
 func attach(button: BaseButton) -> void:

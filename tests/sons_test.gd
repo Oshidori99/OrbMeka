@@ -1,6 +1,6 @@
 extends SceneTree
 # 0.0.8.69 (demande de l'utilisateur : les sons du jeu, premier lot) :
-# - trois bus de son (Musique, Effets, Ambiance) et leurs volumes (0 : muet) ;
+# - quatre bus de son (Musique, Effets, Ambiance, Animaux depuis la 0.1.2.2) et leurs volumes (0 : muet) ;
 # - chaque son a ses variantes (fichiers s'ils existent, sinon fabriquées par le jeu), courtes et pas muettes ;
 # - les pas selon le sol (herbe ou terre, sable, pierre, neige, gravier, aiguilles), au rythme des jambes ;
 # - saut, atterrissage (plouf dans l'eau), terrain creusé, cassé ou posé selon la matière ;
@@ -34,10 +34,10 @@ func frames(count: int) -> void:
 func _run() -> void:
 	# --- Bus et volumes ---
 	GameSounds.set_volumes(60.0, 80.0, 0.0)
-	check(GameSounds.BUSES.all(func(bus: String) -> bool: return AudioServer.get_bus_index(bus) > 0), "three sound buses: music, effects, ambience")
+	check(GameSounds.BUSES.all(func(bus: String) -> bool: return AudioServer.get_bus_index(bus) > 0), "four sound buses: music, effects, ambience, animals")
 	check(absf(GameSounds.volume_of("Musique") - 60.0) < 0.5 and absf(GameSounds.volume_of("Effets") - 80.0) < 0.5 and GameSounds.volume_of("Ambiance") == 0.0 and AudioServer.is_bus_mute(AudioServer.get_bus_index("Ambiance")), "each bus has its volume; 0 mutes it")
 	GameSounds.set_volumes(60.0, 80.0, 70.0)
-	check(not AudioServer.is_bus_mute(AudioServer.get_bus_index("Ambiance")) and AudioServer.bus_count == 4, "set again: still three buses, none muted")
+	check(not AudioServer.is_bus_mute(AudioServer.get_bus_index("Ambiance")) and AudioServer.bus_count == 5, "set again: still four buses, none muted")
 	check(["music_volume", "effects_volume", "ambience_volume"].all(func(key: String) -> bool: return Settings.GENERAL_KEYS.has(key)), "the three volumes are general settings")
 	# --- Les sons ---
 	var needed := ["pas_herbe", "pas_terre", "pas_sable", "pas_pierre", "pas_neige", "pas_gravier", "pas_aiguilles", "pas_eau", "saut", "atterrir", "plouf", "creuser_terre", "creuser_sable", "creuser_gravier", "creuser_neige", "casser_pierre", "poser_terre", "poser_sable", "poser_pierre", "coup_hache", "casser_bois", "coup_pioche", "frapper_pierre", "gratter_terre"]

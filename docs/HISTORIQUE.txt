@@ -3,6 +3,26 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Enfin un jeu (presque) — Paramètres 4 : Menus et réglages » (0.1.2) ===
 
+0.1.2.2 — Son complet, FPS à tester et vieux défauts
+- Paramètres généraux → Son : un volume général, puis un par type : Musique, Ambiance (nature, eau, feu, grottes), Actions (pas, terrain, coups, fabrication), Animaux, Personnages, Menus. Général et Animaux sont nouveaux.
+- Haut-parleur, devant chaque barre : un clic coupe ce son, un autre le remet exactement au volume d'avant. Coupé, il est barré en rouge. Bouger la barre le remet aussi.
+- Appareil (PC) : choisis où le jeu joue le son (casque, haut-parleurs, écran…). S'il est débranché, le son repasse sur celui de l'ordinateur. Sur le Web, c'est le navigateur qui décide.
+- Exemple : en lâchant une barre, tu entends une fois un son de ce type (un oiseau, une hache, un écureuil…). Rien s'il est coupé.
+- Sous l'eau et en grotte (PC) : deux interrupteurs pour garder ou non les sons étouffés sous l'eau et l'écho des grottes. Sur le Web, ces effets n'existent pas : les interrupteurs sont cachés.
+- Boutons des menus : le survol, le clic et Retour ont chacun un vrai petit son de bois (avant : des bips fabriqués).
+- Bouton « Tester » (Paramètres → Vidéo → Images par seconde, sur PC) : il enlève la limite et montre en haut de l'écran les images par seconde, la moyenne et le minimum, même en partie. « Arrêter » remet ta limite.
+- Point de départ bouché : si tu construis dessus, tu reviens au-dessus de ce que tu as construit (avant : dans la matière, et tu tombais jusqu'à la Roche-mère). Si tu creuses là, tu arrives au fond du trou ; s'il est plein d'eau, à la surface.
+- « Passer en Performance » (message « Le jeu est lent ») : tes autres réglages ne bougent plus (avant : ils pouvaient revenir par défaut).
+- Même message, Échap : il répond « Garder » (avant : la pause s'ouvrait derrière).
+- Attributs d'un monde : un monde ne reçoit plus les attributs affichés pour un autre.
+- Cadeau d'un animal, sur le Web : l'ouvrir n'ouvre plus la pause.
+- Web, autre fenêtre : la partie s'enregistre dès que tu passes à une autre fenêtre (avant : seulement en changeant d'onglet).
+- Balle de fibres : elle ne passe plus sous le sol (avant : environ 1 fois sur 100).
+- Caillou posé sur un rocher : il descend quand tu tailles le rocher dessous (avant : il restait en l'air).
+- Dernier morceau d'un arbre : ramassé, il ne peut plus revenir à la prochaine ouverture du monde.
+- Nouveau monde : « O + C : carnet de route » est au-dessus du message du bas (avant : par-dessus).
+- Monde de test : un animal poussé contre le mur invisible peut le longer et revenir (avant : il pouvait rester bloqué).
+
 0.1.2.1 — Paramètres refaits, avec des sous-menus
 - Sous-menus : dans Paramètres, un clic sur Vidéo, Contrôles, Attributs, Paramètres généraux ou Monde remplace la colonne de gauche par les sous-menus de ce dossier. Le premier s'ouvre tout seul (avant : tout était dans une seule longue page).
 - « ← Retour » : en haut de cette colonne, il ramène aux dossiers. Le nom du dossier est écrit juste en dessous. Les deux restent toujours visibles, même tout en bas d'une longue page.

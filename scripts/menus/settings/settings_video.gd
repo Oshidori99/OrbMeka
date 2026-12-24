@@ -38,4 +38,34 @@ func _build_video_section(parent: Node) -> void:
 	# en quittant Paramètres ou avec ce bouton.
 	layout_apply_button = _button("Appliquer la taille des menus", settings_pages.video.Menus.box, apply_layout)
 	layout_apply_button.disabled = true
+	_build_fps_trial()
 	_common_note(parent)
+
+# --- 0.1.2.2 (#426) : bouton « Tester », juste à droite de la barre des images par seconde (fps_trial.gd) ---
+func _build_fps_trial() -> void:
+	var slider: HSlider = setting_sliders.max_fps
+	fps_trial_button = _button("Tester", slider.get_parent(), toggle_fps_trial)
+	fps_trial_button.theme_type_variation = "OrbTab"
+	fps_trial_button.toggle_mode = true
+	fps_trial_button.icon = MenuImages.texture("reglage_images_seconde")
+	fps_trial_button.add_theme_constant_override("icon_max_width", 24)
+	fps_trial_button.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	fps_trial_button.tooltip_text = "Voir le maximum de l'ordinateur avec ces réglages : aucune limite jusqu'au prochain appui, puis le nombre réglé revient. Le PC peut chauffer ou souffler."
+	slider.get_parent().move_child(fps_trial_button, slider.get_index() + 1)
+	# Le navigateur suit toujours l'écran : rien à essayer sur le Web.
+	fps_trial_button.visible = not OS.has_feature("web")
+
+func toggle_fps_trial() -> void:
+	if fps_trial.running:
+		fps_trial.stop()
+	else:
+		fps_trial.start()
+	apply_fps_limit()
+	var on: bool = fps_trial.running
+	fps_trial_button.set_pressed_no_signal(on)
+	fps_trial_button.text = "Arrêter" if on else "Tester"
+	# Barre, champ et ↻ grisés sur le nombre réglé, qui reviendra.
+	setting_sliders.max_fps.editable = not on
+	setting_fields.max_fps.editable = not on
+	setting_resets.max_fps.disabled = on
+	settings_message.text = "Essai en cours : ferme les Paramètres pour mesurer en jeu." if on else ""

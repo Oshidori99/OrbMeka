@@ -1,7 +1,8 @@
 extends Node
 # 0.0.8.69 (demande de l'utilisateur : des sons pour tout le jeu, premier lot) : les sons du jeu.
-# - Trois bus de son, chacun avec son volume (Paramètres → Son) : « Musique », « Effets » (pas, terrain, coups) et
-#   « Ambiance » (eau, feu, grottes). Les sons des menus et des personnages gardent leur propre volume.
+# - Quatre bus de son, chacun avec son volume (Paramètres → Son) : « Musique », « Effets » (actions du joueur : pas, terrain,
+#   coups), « Ambiance » (nature, eau, feu, grottes) et « Animaux » (0.1.2.2, #290). Les sons des menus et des personnages gardent
+#   leur propre volume ; le bus principal (Master) porte le volume général.
 # - Chaque son a plusieurs variantes, tirées au hasard, jouées à une hauteur un peu différente à chaque fois : deux pas
 #   ne sonnent jamais pareil. Peu de voix à la fois (VOICES) : léger, aussi sur le Web.
 # - D'où viennent les sons : des fichiers assets/sounds/effets/<thème>/<nom>_<n>.ogg (mono ; licences dans
@@ -23,7 +24,10 @@ const FOLDERS := {
 	"objets": ["arracher", "arracher_liane", "tirer_tiges", "assembler", "ficelle", "tresser", "serrer_lien", "casser_coque", "carnet_fermer", "carnet_ouvrir", "carnet_page", "inventaire_fermer", "inventaire_ouvrir", "objet_jeter", "objet_poser", "objet_prendre", "outil_casse", "sac_casse"],
 	"combat": ["epieu_pierre", "epieu_plante", "lancer", "souffle_arme"],
 	"corps": ["croquer", "mal", "piqure"],
+	"menus": ["menu_survol", "menu_clic", "menu_retour"],
 }
+# Sons des animaux sans fichier (ceux du dossier « animaux » en sont aussi) : joués sur le bus « Animaux ».
+const MADE_ANIMALS := ["ecureuil_cri", "renard_glapit", "renard_content", "renifler", "morsure", "piranha_morsure", "piranha_battu", "sphere_choc", "sphere_content", "sphere_eclate", "celeste_couronne", "celeste_baton", "celeste_aura", "celeste_eclair", "celeste_depart"]
 static var _folder_of := {}
 
 # Le début du chemin d'un son : dossier, sous-dossier et nom, sans numéro ni « .ogg ».
@@ -36,7 +40,7 @@ static func path_of(sound: String) -> String:
 		# D'un coup : les sons se préparent aussi dans un fil de calcul (prepare).
 		_folder_of = made
 	return _folder_of.get(sound, FOLDER + sound)
-const BUSES := ["Musique", "Effets", "Ambiance"]
+const BUSES := ["Musique", "Effets", "Ambiance", "Animaux"]
 const RATE := 22050
 const VARIANTS := 4
 const VOICES := 10
@@ -167,6 +171,10 @@ const MADE := {
 	# 0.0.9.11 (#189) : le pic : son tambour (une rafale rapide de petits coups secs sur l'écorce) et son petit cri.
 	"pic_tambour": {"s": 0.75, "montee": 0.001, "chute": 2.5, "grave": 500.0, "aigu": 3200.0, "grains": 16, "choc": [420.0, 0.5], "force": 0.45},
 	"pic_cri": {"s": 0.22, "montee": 0.004, "chute": 14.0, "grave": 2400.0, "aigu": 7000.0, "glisse": [3600.0, 2900.0, 0.4], "force": 0.3},
+	# 0.1.2.2 (#293) : boutons des menus (enregistrés, CC0 : dossier « menus » ; ceux-ci seulement en secours).
+	"menu_survol": {"s": 0.05, "montee": 0.001, "chute": 90.0, "grave": 400.0, "aigu": 2500.0, "choc": [700.0, 0.4], "force": 0.25},
+	"menu_clic": {"s": 0.08, "montee": 0.001, "chute": 60.0, "grave": 500.0, "aigu": 4000.0, "choc": [1100.0, 0.6], "force": 0.5},
+	"menu_retour": {"s": 0.12, "montee": 0.001, "chute": 45.0, "grave": 300.0, "aigu": 2800.0, "choc": [750.0, 0.6], "force": 0.5},
 	"celeste_depart": {"s": 0.6, "montee": 0.05, "chute": 5.0, "grave": 1500.0, "aigu": 8000.0, "glisse": [1320.0, 2640.0, 0.3], "force": 0.3},
 }
 # 0.0.8.70 : sons en boucle (bus « Ambiance »), fabriqués quand il n'y a pas de fichier <nom>.ogg : durée (s), bruit
@@ -199,7 +207,7 @@ var _next := 0
 # Derniers sons joués (pour les tests), du plus ancien au plus récent.
 var played: Array = []
 
-# Les trois bus (créés une fois, sous le bus principal).
+# Les quatre bus (créés une fois, sous le bus principal).
 static func setup_buses() -> void:
 	for bus: String in BUSES:
 		if AudioServer.get_bus_index(bus) < 0:
@@ -208,10 +216,12 @@ static func setup_buses() -> void:
 			AudioServer.set_bus_name(index, bus)
 			AudioServer.set_bus_send(index, "Master")
 
-# Volumes en pour cent (0 : muet).
-static func set_volumes(music: float, effects: float, ambience: float) -> void:
+# Volumes en pour cent (0 : muet) ; master : le volume général, par-dessus tous les autres.
+static func set_volumes(music: float, effects: float, ambience: float, animals := 80.0, master := 100.0) -> void:
 	setup_buses()
-	var levels := [music, effects, ambience]
+	# Le bus principal n'est jamais « coupé » (mute) : à 0, il descend à −80 dB (les mesures, tools/, le coupent elles-mêmes).
+	AudioServer.set_bus_volume_db(0, linear_to_db(clampf(master, 0.01, 100.0) / 100.0))
+	var levels := [music, effects, ambience, animals]
 	for index in range(BUSES.size()):
 		var bus := AudioServer.get_bus_index(BUSES[index])
 		AudioServer.set_bus_mute(bus, float(levels[index]) <= 0.0)
@@ -222,6 +232,10 @@ static func volume_of(bus_name: String) -> float:
 	if bus < 0 or AudioServer.is_bus_mute(bus):
 		return 0.0
 	return db_to_linear(AudioServer.get_bus_volume_db(bus)) * 100.0
+
+# Le bus d'un son : « Animaux » pour ceux des animaux, sinon celui demandé.
+static func bus_of(sound: String, bus: String) -> String:
+	return "Animaux" if sound in FOLDERS.animaux or sound in MADE_ANIMALS else bus
 
 static func has(sound: String) -> bool:
 	return MADE.has(sound) or ResourceLoader.exists(path_of(sound) + "_1.ogg")
@@ -572,7 +586,7 @@ func set_loop(sound: String, places: Array, volume_db: float = 0.0, reach: float
 	var voices: Array = _loops[sound]
 	while voices.size() < mini(places.size(), LOOP_VOICES):
 		var voice := AudioStreamPlayer3D.new()
-		voice.bus = "Ambiance"
+		voice.bus = bus_of(sound, "Ambiance")
 		voice.stream = loop_stream(sound)
 		voice.unit_size = 4.0
 		voice.volume_db = -60.0
@@ -622,13 +636,17 @@ func bed_gain(sound: String) -> float:
 	return float((_beds[sound] as AudioStreamPlayer).get_meta("wanted", 0.0)) if _beds.has(sound) else 0.0
 
 # Sous l'eau (amount 0 à 1) : les effets et l'ambiance sont étouffés (les aigus coupés) ; la musique et les menus non.
-const MUFFLE_BUSES := ["Effets", "Ambiance"]
+const MUFFLE_BUSES := ["Effets", "Ambiance", "Animaux"]
 const MUFFLE_LOW_HZ := 650.0
 static var muffle := 0.0
+# 0.1.2.2 (#290) : interrupteurs de Paramètres → Son.
+static var water_muffle := true
+static var cave_echo := true
 
 static func set_muffle(amount: float) -> void:
 	setup_buses()
 	muffle = clampf(amount, 0.0, 1.0)
+	var heard := muffle if water_muffle else 0.0
 	for name: String in MUFFLE_BUSES:
 		var bus := AudioServer.get_bus_index(name)
 		var filter: AudioEffectLowPassFilter = null
@@ -636,12 +654,12 @@ static func set_muffle(amount: float) -> void:
 			if AudioServer.get_bus_effect(bus, index) is AudioEffectLowPassFilter:
 				filter = AudioServer.get_bus_effect(bus, index)
 		if filter == null:
-			if muffle <= 0.0:
+			if heard <= 0.0:
 				continue
 			filter = AudioEffectLowPassFilter.new()
 			AudioServer.add_bus_effect(bus, filter)
-		filter.cutoff_hz = lerpf(20000.0, MUFFLE_LOW_HZ, pow(muffle, 0.5))
-		AudioServer.set_bus_effect_enabled(bus, _effect_index(bus, filter), muffle > 0.0)
+		filter.cutoff_hz = lerpf(20000.0, MUFFLE_LOW_HZ, pow(heard, 0.5))
+		AudioServer.set_bus_effect_enabled(bus, _effect_index(bus, filter), heard > 0.0)
 
 static func _effect_index(bus: int, effect: AudioEffect) -> int:
 	for index in range(AudioServer.get_bus_effect_count(bus)):
@@ -649,8 +667,45 @@ static func _effect_index(bus: int, effect: AudioEffect) -> int:
 			return index
 	return 0
 
+# --- 0.1.2.2 (#290) : son étouffé sous l'eau et écho des grottes, à garder ou non ---
+# Dans un navigateur, Godot joue les sons en « samples », qui n'ont aucun effet : les interrupteurs n'y sont pas montrés.
+static func has_effects() -> bool:
+	return not OS.has_feature("web") or int(ProjectSettings.get_setting("audio/general/default_playback_type.web", 1)) != 1
+
+static func set_effects(under_water: bool, in_caves: bool) -> void:
+	water_muffle = under_water
+	cave_echo = in_caves
+	set_muffle(muffle)
+	for bus_name: String in MUFFLE_BUSES:
+		var bus := AudioServer.get_bus_index(bus_name)
+		for index in range(AudioServer.get_bus_effect_count(bus)):
+			if AudioServer.get_bus_effect(bus, index) is AudioEffectReverb:
+				AudioServer.set_bus_effect_enabled(bus, index, cave_echo)
+
+# La réverbération des grottes est posée par la partie sur « Effets » et « Ambiance » (world_survival.gd, _update_cave_sound) :
+# dès qu'elle est là, les animaux l'ont aussi, et elle suit l'interrupteur. Retirée avec la partie (_exit_tree).
+var _echo: AudioEffectReverb
+
+func _find_echo() -> void:
+	var from := AudioServer.get_bus_index("Effets")
+	for index in range(AudioServer.get_bus_effect_count(from)):
+		_echo = AudioServer.get_bus_effect(from, index) as AudioEffectReverb
+		if _echo != null:
+			AudioServer.add_bus_effect(AudioServer.get_bus_index("Animaux"), _echo)
+			set_effects(water_muffle, cave_echo)
+			return
+
+func _remove_echo() -> void:
+	var bus := AudioServer.get_bus_index("Animaux")
+	for index in range(AudioServer.get_bus_effect_count(bus) - 1, -1, -1):
+		if AudioServer.get_bus_effect(bus, index) == _echo:
+			AudioServer.remove_bus_effect(bus, index)
+	_echo = null
+
 func _process(delta: float) -> void:
 	prepare_step()
+	if _echo == null:
+		_find_echo()
 	for sound: String in _beds:
 		var bed: AudioStreamPlayer = _beds[sound]
 		var level := move_toward(float(bed.get_meta("gain", 0.0)), float(bed.get_meta("wanted", 0.0)), delta * 1.2)
@@ -699,6 +754,8 @@ func play_ui(sound: String, volume_db: float = 0.0) -> void:
 
 func _exit_tree() -> void:
 	stop_preparing()
+	if _echo != null:
+		_remove_echo()
 
 func _ready() -> void:
 	name = "Sons"
@@ -778,7 +835,7 @@ func _play_now(sound: String, at: Vector3, volume_db: float, bus: String = "Effe
 	voice.stream = list[randi() % list.size()]
 	voice.pitch_scale = randf_range(0.93, 1.08)
 	voice.volume_db = volume_db
-	voice.bus = bus
+	voice.bus = bus_of(sound, bus)
 	voice.unit_size = reach if reach > 0.0 else 5.0
 	voice.max_distance = maxf(45.0, reach * 8.0)
 	voice.global_position = at

@@ -361,6 +361,27 @@ part("pic_cri", 2, "fs_855982/855982.wav", 0.6, 0.85, 0.1, 0.12)
 part("pic_cri", 3, "fs_855982/855982.wav", 1.45, 0.9, 0.1, 0.15)
 cut("ficelle", "fs_288932/288932.aiff", 3, 0.12, 0.8, 2.0, 0.14, 0.12, low_part=0.02)
 
+# --- 0.1.2.2 (#293) : boutons des menus, tirés de deux clips déjà dans le jeu. Usage de ce lot :
+# py -I tools/sons/decouper_sons.py assets/sounds/effets <dossier de sortie> menus ---
+SECTION = "menus"
+
+
+def tock(name, path, speed, limit, target, fade_out):
+    """Un seul choc très court ; speed : plus vite (plus aigu) ou plus lentement (plus grave)."""
+    if skipped():
+        return
+    from fractions import Fraction
+    ratio = Fraction(speed).limit_denominator(100)
+    mono = resample_poly(trim(load(path), 1.0), ratio.denominator, ratio.numerator)
+    env = envelope(mono, 0.002)
+    start = int(np.flatnonzero(env > env.max() * 0.15)[0])
+    save(name, 1, mono[max(0, start - int(RATE * 0.002)):][:int(RATE * limit)], target, fade_out)
+
+
+tock("menu_survol", "bois/branche_tombe_5.ogg", 1.8, 0.05, 0.035, 0.03)
+tock("menu_clic", "bois/fendre_5.ogg", 1.0, 0.09, 0.07, 0.05)
+tock("menu_retour", "bois/fendre_5.ogg", 0.7, 0.13, 0.06, 0.07)
+
 total = 0
 last = ""
 for name, index, seconds, size in made:

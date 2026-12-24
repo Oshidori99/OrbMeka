@@ -109,13 +109,23 @@ func decide(fps: float) -> bool:
 	var current: String = UserSettings.CHOICES.quality.options.get(app.settings.values.get("quality", "balanced"), "actuelle")
 	message.text = "Il tourne à environ %d images par seconde en qualité %s. La qualité Performance le rend bien plus fluide (moins de distance d'affichage, d'herbe et d'ombres, sol simplifié). On peut la changer à tout moment : Paramètres → Vidéo → Qualité d'affichage." % [roundi(fps), current]
 	keep_button.text = "Garder %s" % current
-	# Pause pendant le message, souris libre (sur le Web, sans ouvrir aussi le menu de pause).
-	app.was_captured = false
+	# Pause pendant le message, souris libre (sur le Web, sans ouvrir aussi le menu de pause : app.gd, _watch_capture).
 	get_tree().paused = true
 	if is_instance_valid(app.active_world):
 		app.active_world.player.release_controls()
 	visible = true
 	return true
+
+# 0.1.2.2 : Échap = « Garder » (avant : la pause s'ouvrait derrière le message, et y répondre relançait la partie sous elle) ;
+# F1 et F3 attendent la réponse.
+func _input(event: InputEvent) -> void:
+	if not visible or not event is InputEventKey:
+		return
+	if event.is_action_pressed("ui_cancel"):
+		choose(false)
+	elif not event.is_action("worlds_menu") and not event.is_action("world_info_page"):
+		return
+	get_viewport().set_input_as_handled()
 
 func choose(performance: bool) -> void:
 	visible = false

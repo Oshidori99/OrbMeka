@@ -49,15 +49,18 @@ const SPECS := {
 	"mouse_sensitivity": {"label": "Sensibilité de la souris", "unit": "%", "default": 100.0, "min": 10.0, "max": 300.0},
 	# 0.0.7.35 (demande de l'utilisateur) : vitesse de la molette dans les menus et listes (100 % : celle de Godot).
 	"scroll_speed": {"label": "Vitesse de défilement", "unit": "%", "default": 100.0, "min": 25.0, "max": 300.0},
+	# 0.1.2.2 (#290) : volume général, par-dessus tous les autres.
+	"master_volume": {"label": "Général", "unit": "%", "default": 100.0, "min": 0.0, "max": 100.0},
 	# 0.0.4.11 : volume des sons des menus (0 = muet), réglage général.
-	"menu_volume": {"label": "Volume des menus", "unit": "%", "default": 60.0, "min": 0.0, "max": 100.0},
+	"menu_volume": {"label": "Menus", "unit": "%", "default": 60.0, "min": 0.0, "max": 100.0},
 	# 0.0.4.12 : volume des voix et cris des personnages (0 = muet).
-	"character_volume": {"label": "Volume des personnages", "unit": "%", "default": 80.0, "min": 0.0, "max": 100.0},
-	# 0.0.8.69 : volumes des sons du jeu (game_sounds.gd), 0 = muet : la musique, les effets (pas, terrain, coups) et
-	# l'ambiance (eau, feu, grottes).
-	"music_volume": {"label": "Volume de la musique", "unit": "%", "default": 60.0, "min": 0.0, "max": 100.0},
-	"effects_volume": {"label": "Volume des effets", "unit": "%", "default": 80.0, "min": 0.0, "max": 100.0},
-	"ambience_volume": {"label": "Volume de l'ambiance", "unit": "%", "default": 70.0, "min": 0.0, "max": 100.0},
+	"character_volume": {"label": "Personnages", "unit": "%", "default": 80.0, "min": 0.0, "max": 100.0},
+	# 0.0.8.69 : volumes des sons du jeu (game_sounds.gd), 0 = muet : la musique, les actions du joueur (pas, terrain, coups),
+	# l'ambiance (nature, eau, feu, grottes) et, depuis la 0.1.2.2 (#290), les animaux (avant : avec les actions).
+	"music_volume": {"label": "Musique", "unit": "%", "default": 60.0, "min": 0.0, "max": 100.0},
+	"effects_volume": {"label": "Actions", "unit": "%", "default": 80.0, "min": 0.0, "max": 100.0},
+	"ambience_volume": {"label": "Ambiance", "unit": "%", "default": 70.0, "min": 0.0, "max": 100.0},
+	"animals_volume": {"label": "Animaux", "unit": "%", "default": 80.0, "min": 0.0, "max": 100.0},
 	"panel_size": {"label": "Taille des panneaux", "unit": "% de la fenêtre", "default": 72.0, "min": 50.0, "max": 95.0},
 	# 0.0.3.8 : largeur du menu de gauche en % de la largeur du panneau (avant : en px, ignorée).
 	"nav_percent": {"label": "Largeur du menu de gauche", "unit": "% du panneau", "default": 15.0, "min": 5.0, "max": 40.0},
@@ -271,6 +274,16 @@ const CHOICES := {
 	# 0.0.8.1 (#205, demande de l'utilisateur) : objets à la mort, choix proposé pour les nouveaux mondes (chaque monde garde
 	# ensuite le sien : création, Paramètres → Monde).
 	"death_items": {"label": "Objets à la mort (nouveaux mondes)", "options": {"drop": "Tombent sur place", "keep": "Gardés"}, "default": "drop"},
+	# 0.1.2.2 (#290) : chaque type de son, coupé ou non d'un clic (settings_general.gd) ; son volume réglé ne change pas.
+	"master_on": {"label": "Tous les sons", "options": {"on": "Oui", "off": "Non"}, "default": "on"},
+	"music_on": {"label": "Musique", "options": {"on": "Oui", "off": "Non"}, "default": "on"},
+	"ambience_on": {"label": "Ambiance", "options": {"on": "Oui", "off": "Non"}, "default": "on"},
+	"effects_on": {"label": "Actions", "options": {"on": "Oui", "off": "Non"}, "default": "on"},
+	"animals_on": {"label": "Animaux", "options": {"on": "Oui", "off": "Non"}, "default": "on"},
+	"character_on": {"label": "Personnages", "options": {"on": "Oui", "off": "Non"}, "default": "on"},
+	"menu_on": {"label": "Menus", "options": {"on": "Oui", "off": "Non"}, "default": "on"},
+	"water_muffle": {"label": "Sons étouffés sous l'eau", "options": {"on": "Oui", "off": "Non"}, "default": "on"},
+	"cave_echo": {"label": "Écho dans les grottes", "options": {"on": "Oui", "off": "Non"}, "default": "on"},
 	# 0.1.1.2 (#415, demande de l'utilisateur) : le monde continue derrière le menu Échap (interrupteur dans la page Pause).
 	"pause_continues": {"label": "Le jeu continue pendant la pause", "options": {"on": "Oui", "off": "Non"}, "default": "off"},
 }
@@ -287,7 +300,7 @@ const DEFAULT_PATH := "user://settings.json"
 # Taille de référence du texte courant dans le thème : Taille du texte / 18 = facteur des polices.
 const BASE_TEXT_PX := 18.0
 const FILES := {"general": "parametres-generaux.json", "video": "video.json", "character": "personnage.json", "attributes": "attributs.json"}
-const GENERAL_KEYS := ["ambience_volume", "auto_secure_old", "character_volume", "death_items", "effects_volume", "hide_old_worlds", "menu_volume", "mouse_sensitivity", "music_volume", "pause_continues", "scroll_speed", "text_detail", "world_shelves"]
+const GENERAL_KEYS := ["ambience_on", "ambience_volume", "animals_on", "animals_volume", "auto_secure_old", "cave_echo", "character_on", "character_volume", "death_items", "effects_on", "effects_volume", "hide_old_worlds", "master_on", "master_volume", "menu_on", "menu_volume", "mouse_sensitivity", "music_on", "music_volume", "pause_continues", "scroll_speed", "text_detail", "water_muffle", "world_shelves"]
 const CONTROLS_FILE := "controles.json"
 # 0.0.4.14 : titres réduits. Choix à l'ouverture (last, expanded, collapsed) : sans effet depuis la 0.1.2.1, gardé pour les versions d'avant.
 const MENUS_FILE := "menus.json"
@@ -300,6 +313,8 @@ var menu_open_mode := "last"
 var menu_folded: Array = []
 # 0.0.8.14 : qualité Performance déjà proposée une fois (PC trop lent : quality_hint.gd), gardé dans menus.json.
 var quality_hint_done := false
+# 0.1.2.2 : l'appareil qui joue le son (nom donné par l'ordinateur ; vide : celui de l'ordinateur), gardé dans menus.json.
+var sound_output := ""
 var values: Dictionary = {}
 var controls: Dictionary = {}
 var control_options: Dictionary = {}
@@ -328,6 +343,9 @@ func _init(path: String = DEFAULT_PATH) -> void:
 	control_options = Controls.default_options()
 	_read_controls()
 	_read_menus()
+	# 0.1.2.2 : fichiers d'avant le volume des animaux : celui des actions, qu'ils suivaient.
+	if not _seen_keys.has("animals_volume"):
+		values.animals_volume = values.effects_volume
 	# 0.0.8.14 : fichiers d'avant la taille de la carte des ombres : celle de leur qualité (sinon, « Personnalisé »).
 	if not _seen_keys.has("shadow_size"):
 		values.shadow_size = shadow_size_for(values)
@@ -341,6 +359,10 @@ func _init(path: String = DEFAULT_PATH) -> void:
 	if not _seen_keys.has("underground_shade"):
 		upgrade_08111(values)
 	values.quality = matching_preset(values)
+
+# Volume entendu d'un type de son (« music », « master »…) : 0 s'il est coupé.
+func heard_volume(type: String) -> float:
+	return float(values[type + "_volume"]) if values[type + "_on"] == "on" else 0.0
 
 # Dossier des fichiers du joueur (user://parametres) ; les tests gardent leurs fichiers à part.
 func folder() -> String:
@@ -376,12 +398,18 @@ func _read_menus() -> void:
 	if data.get("folded") is Array:
 		menu_folded = data.folded.filter(func(key): return key is String)
 	quality_hint_done = data.get("qualite_conseillee", false) == true
+	if data.get("sortie_son") is String:
+		sound_output = data.sortie_son
 
 func _write_menus() -> bool:
-	return _write(menus_path(), {"open_mode": menu_open_mode, "folded": menu_folded, "qualite_conseillee": quality_hint_done})
+	return _write(menus_path(), {"open_mode": menu_open_mode, "folded": menu_folded, "qualite_conseillee": quality_hint_done, "sortie_son": sound_output})
 
 func set_quality_hint_done() -> bool:
 	quality_hint_done = true
+	return _write_menus()
+
+func set_sound_output(device: String) -> bool:
+	sound_output = device
 	return _write_menus()
 
 func set_menu_folded(keys: Array) -> bool:

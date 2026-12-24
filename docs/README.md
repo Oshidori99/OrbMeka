@@ -1,8 +1,20 @@
-# OrbMeka™ — prototype 0.1.2.1
+# OrbMeka™ — prototype 0.1.2.2
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
 
 D'abord la série en cours, version par version ; puis le guide (« Lancer et choisir un monde »). Séries d'avant : [0.1.1](anciennes-versions/0.1.1.md) · [0.0.9](anciennes-versions/0.0.9.md) · [0.0.8](anciennes-versions/0.0.8.md) · [0.0.7](anciennes-versions/0.0.7.md) · [0.0.6](anciennes-versions/0.0.6.md) · [0.0.5](anciennes-versions/0.0.5.md) · [0.0.4](anciennes-versions/0.0.4.md) · [0.0.3](anciennes-versions/0.0.3.md) · [0.0.2](anciennes-versions/0.0.2.md). En deux lignes par version : [HISTORIQUE.txt](HISTORIQUE.txt).
+
+## 0.1.2.2 — Son complet, FPS à tester et vieux défauts
+Les mondes ne changent pas. Détail point par point : HISTORIQUE.txt.
+- **Son** (#290) : volume général et six types, haut-parleur pour couper ou remettre, exemple en lâchant une barre, choix de l'appareil (PC), deux interrupteurs (sous l'eau,
+  grottes ; PC seulement). Quatre bus de son dans scripts/sounds/game_sounds.gd (« Animaux » est nouveau).
+- **Boutons** (#293) : trois sons CC0 tirés de clips déjà dans le jeu (assets/sounds/effets/menus/ ; recette : tools/sons/decouper_sons.py, lot « menus »).
+- **« Tester » les images par seconde** (#426) : scripts/menus/fps_trial.gd.
+- **Réglages gardés, cadeau et page quittée sur le Web** (#420, #427) : `_autosave` n'enregistre que ce que le joueur vient de changer.
+- **Vieux défauts** (#427) : point de départ, balle de fibres, caillou sur un rocher, morceau d'arbre, rappel du carnet, animal contre le mur.
+- **Nouveaux tests** : sound_menu, fps_trial, reglages_gardes, vieux_defauts.
+- **À tester** : Paramètres généraux → Son (haut-parleurs, exemples, à l'oreille) ; survol, clic et Retour dans les menus ; Vidéo → Images par
+  seconde → « Tester » ; en Créatif, construire sur le départ puis H ; sur le Web, le cadeau de Nekoshi (la pause ne s'ouvre pas).
 
 ## 0.1.2.1 — Paramètres refaits, avec des sous-menus
 Début de la série 0.1.2 — Paramètres 4 : Menus et réglages. Demandes de l'utilisateur. Les mondes ne changent pas. Sur `dev` seulement, sans
