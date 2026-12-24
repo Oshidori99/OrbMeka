@@ -152,8 +152,7 @@ aller vite. Toujours vérifier avec **son** personnage
 Web : ne pas mesurer dans le navigateur intégré de Claude (environ 1 FPS) ni y ouvrir itch.io (vérification anti-robot impossible) ; mesurer l'export Web autrement ou demander à l'utilisateur.
 
 ## Rythme de publication
-**À l'essai depuis le 24.12, dès la 0.1.1.2** (choix de l'utilisateur ; avant : une Release sur 5 versions). À la fin de la 0.1.1.2, lui
-demander : garder, ajuster ou revenir en arrière.
+**Règle adoptée** par l'utilisateur le 24.12, après l'essai de la 0.1.1.2 (avant : une Release sur 5 versions).
 - **Une version = 5 à 8 points** ; 4 seulement pour de petits bugs ou des points compliqués.
 - **Une Release toutes les 3 versions, avec tous les tests GitHub.** Entre deux : « Nouvelle version » étapes 0 à 4, tests de ce qui a
   changé en local, commit et push sur `dev` seulement (« X.Y.Z — Titre ») : ni `main`, ni tag, ni Release (la page d'essais Web se met
