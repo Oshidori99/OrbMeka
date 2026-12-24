@@ -1,4 +1,4 @@
-# OrbMeka™ 0.1.2.6
+# OrbMeka™ 0.1.3.1
 
 Jeu de construction et d'exploration en 3D, fait avec Godot 4.7.2 (GDScript).
 Monde au terrain lisse qu'on peut creuser et sculpter, généré à partir d'une graine.
@@ -36,7 +36,7 @@ Monde au terrain lisse qu'on peut creuser et sculpter, généré à partir d'une
 - **Carte** (O + M) et points de repère (M + R).
 - **Déplacements** : marcher, courir (plusieurs vitesses), se baisser, sauter, voler, nager, trois vues.
 - **Menus** : mondes enregistrés et sécurisés, paramètres (qualité d'affichage, ombres, son, contrôles
-  modifiables), launcher Windows.
+  modifiables). Un écran de départ avec trois applications : Jouer, Launcher, Rapport de plantage (vide pour l'instant).
 
 ## Suite prévue
 - **0.1 — Enfin un jeu (presque)** : d'abord les paramètres (**0.1.1 — Aide et clavier**, **0.1.2 — Menus et réglages**,

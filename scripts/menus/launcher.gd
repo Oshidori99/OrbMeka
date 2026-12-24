@@ -377,6 +377,8 @@ static func http_get(url: String, redirects := 5) -> Dictionary:
 # Versions installées (dossiers de <root> au nom de version valide).
 static func installed() -> Array:
 	var result := []
+	if not DirAccess.dir_exists_absolute(root):
+		return result
 	for name in DirAccess.get_directories_at(root):
 		if valid_version(name):
 			result.append(name)
@@ -395,11 +397,19 @@ static func _remove_tree(path: String) -> bool:
 		_remove_tree(path.path_join(sub))
 	return DirAccess.remove_absolute(path) == OK
 
-# Garde seulement les versions jouées récemment (PLAYED_MAX) ; renvoie celles supprimées.
-static func cleanup(running := "") -> Array:
-	var keep := played()
-	var removed := []
-	for version in installed():
-		if not version in keep and version != running and remove_version(version):
-			removed.append(version)
-	return removed
+# 0.1.3.1 (#251) : place prise par une version installée, en octets. Plus rien n'est effacé tout seul (avant : tout ce qui
+# n'était pas dans les 6 dernières jouées) : le joueur supprime lui-même.
+static func installed_size(version: String) -> int:
+	var total := 0
+	for file in DirAccess.get_files_at(folder(version)) if not folder(version).is_empty() else PackedStringArray():
+		var opened := FileAccess.open(folder(version).path_join(file), FileAccess.READ)
+		if opened != null:
+			total += opened.get_length()
+	return total
+
+# Nom de chaque série dans l'historique (« === Thème « Animaux » (0.0.9) === ») : {"0.0.9": "Animaux"}.
+static func series_from_history(text: String) -> Dictionary:
+	var result := {}
+	for found in RegEx.create_from_string("(?m)^=== Thème « (.+) » \\((\\d+\\.\\d+\\.\\d+)(?!\\.?\\d)").search_all(text):
+		result.get_or_add(found.get_string(2), found.get_string(1).get_slice(" — ", found.get_string(1).get_slice_count(" — ") - 1))
+	return result

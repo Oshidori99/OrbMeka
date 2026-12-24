@@ -1,5 +1,5 @@
 extends SceneTree
-# 0.1.1.2 (#419, #285, #415) : le launcher (liste et « i »), Paramètres → Aide et info, puis le menu Échap sur un petit monde
+# 0.1.1.2 (#419, #285, #415) : l'historique, Paramètres → Aide et info (le launcher : capture_launcher.gd), puis le menu Échap sur un petit monde
 # d'essai : vraie pause, jeu qui continue, à bout de forces derrière le menu ; et le temps par image des deux pauses.
 # Fenêtre hors écran, sans clavier ni souris (jamais capturée), réglages d'essai, sans Internet :
 #   & '<Godot>' --path . --position 20000,20000 --resolution 1280x720 --script res://tools/capture_menus.gd -- <dossier> [taille du texte] [menus ou pause]
@@ -52,18 +52,6 @@ func _run() -> void:
 	if args.size() > 2 and args[2] == "pause":
 		await _pause(app)
 		return
-	# Le launcher, avec les versions de l'historique du jeu (la version ouverte n'est pas publiée : pas dans la liste).
-	var names := Launcher.names_from_history(FileAccess.get_file_as_string(Launcher.LOCAL_HISTORY))
-	names.erase(Launcher.current_version())
-	app.launcher.versions = Launcher.build_list(names.keys(), names)
-	app.open_launcher(false)
-	await shot("launcher")
-	app.show_all_versions(true)
-	await shot("launcher_liste")
-	for version: String in ["0.1.1.2", "0.1.1.1", "0.0.9.58"]:
-		app.open_version_notes(version)
-		await shot("launcher_i_" + version)
-		app.close_version_notes()
 	app.show_page("home")
 	app.open_history()
 	await shot("historique")

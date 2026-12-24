@@ -1,0 +1,78 @@
+extends RefCounted
+# Aspect de l'écran de départ et du launcher (0.1.3.1, #251) : gris neutre, hors de l'ambiance violette du jeu, sombre ou clair
+# selon Paramètres → Vidéo → Thème. Tailles et formes : le thème des menus (ui_theme.gd), avec d'autres couleurs.
+const UiTheme = preload("res://scripts/menus/ui_theme.gd")
+
+const DARK := {
+	"screen": UiTheme.LAUNCHER_SCREEN, "panel": UiTheme.LAUNCHER_PANEL, "field": Color("#121419"),
+	"button": Color("#353943"), "hover": Color("#454a56"), "edge": Color("#5b616e"), "strong_edge": Color("#9aa0ad"),
+	"text": Color("#e6e8ec"), "dim": Color("#a4aab6"), "section": Color("#7fd6c8"),
+	"chosen": Color("#5a4a1e"), "chosen_edge": Color("#f0cf7f"), "chosen_text": Color("#ffe7ae"),
+}
+const LIGHT := {
+	"screen": Color("#e4e7ec"), "panel": Color("#f7f8fa"), "field": Color("#ffffff"),
+	"button": Color("#d3d8e1"), "hover": Color("#c3cad6"), "edge": Color("#7d8593"), "strong_edge": Color("#4d5563"),
+	"text": Color("#1b1e25"), "dim": Color("#4f5765"), "section": Color("#1d7468"),
+	"chosen": Color("#ffe5a6"), "chosen_edge": Color("#8a5a00"), "chosen_text": Color("#4a2f00"),
+}
+
+static func palette(mode: String) -> Dictionary:
+	return LIGHT if mode == "light" else DARK
+
+static func build(text_scale: float, mode: String, element_scale := 1.0) -> Theme:
+	var theme := UiTheme.build(text_scale, mode, true, element_scale)
+	var c := palette(mode)
+	UiTheme.spacing = element_scale
+	# Boutons, et onglets du haut (LauncherTab) : celui qui est choisi en ocre, comme dans tout le jeu.
+	theme.set_type_variation("LauncherTab", "Button")
+	for type in ["Button", "LauncherTab"]:
+		theme.set_stylebox("normal", type, UiTheme._box(c.button, 6, c.edge, 1))
+		theme.set_stylebox("hover", type, UiTheme._box(c.hover, 6, c.strong_edge, 1))
+		theme.set_stylebox("pressed", type, UiTheme._box(c.chosen, 6, c.chosen_edge, 2))
+		theme.set_stylebox("hover_pressed", type, UiTheme._box(c.chosen, 6, c.chosen_edge, 2))
+		theme.set_stylebox("disabled", type, UiTheme._box(Color(c.button, 0.4), 6))
+		theme.set_stylebox("focus", type, UiTheme._box(Color.TRANSPARENT, 6, c.chosen_edge, 2))
+		for state in ["font_color", "font_hover_color", "font_focus_color"]:
+			theme.set_color(state, type, c.text)
+		for state in ["font_pressed_color", "font_hover_pressed_color"]:
+			theme.set_color(state, type, c.chosen_text)
+		theme.set_color("font_disabled_color", type, Color(c.text, 0.45))
+		theme.set_font_size("font_size", type, UiTheme.scaled(20, text_scale))
+	# Bouton en image d'une ligne : rien autour tant que la souris n'y est pas.
+	theme.set_type_variation("LauncherIcon", "Button")
+	var small := Vector2(5, 5)
+	theme.set_stylebox("normal", "LauncherIcon", UiTheme._box(Color.TRANSPARENT, 6, Color.TRANSPARENT, 1, small))
+	theme.set_stylebox("hover", "LauncherIcon", UiTheme._box(c.hover, 6, c.strong_edge, 1, small))
+	theme.set_stylebox("pressed", "LauncherIcon", UiTheme._box(c.chosen, 6, c.chosen_edge, 1, small))
+	theme.set_stylebox("hover_pressed", "LauncherIcon", UiTheme._box(c.chosen, 6, c.chosen_edge, 1, small))
+	theme.set_stylebox("disabled", "LauncherIcon", UiTheme._box(Color.TRANSPARENT, 6, Color.TRANSPARENT, 1, small))
+	theme.set_stylebox("focus", "LauncherIcon", UiTheme._box(Color.TRANSPARENT, 6, c.chosen_edge, 2, small))
+	# Une application de l'écran de départ.
+	theme.set_type_variation("LauncherTile", "Button")
+	var wide := Vector2(18, 18)
+	theme.set_stylebox("normal", "LauncherTile", UiTheme._box(Color(c.panel, 0.75), 22, Color(c.edge, 0.6), 1, wide))
+	theme.set_stylebox("hover", "LauncherTile", UiTheme._box(c.hover, 22, c.chosen_edge, 3, wide))
+	theme.set_stylebox("pressed", "LauncherTile", UiTheme._box(c.chosen, 22, c.chosen_edge, 3, wide))
+	theme.set_stylebox("focus", "LauncherTile", UiTheme._box(Color.TRANSPARENT, 22, c.chosen_edge, 3, wide))
+	# Textes, encadrés et champs.
+	for type in ["RichTextLabel", "OrbTitle"]:
+		theme.set_color("default_color", type, c.text)
+	theme.set_color("font_outline_color", "OrbTitle", c.screen)
+	theme.set_color("default_color", "OrbNote", c.dim)
+	for type in ["OrbSection", "OrbSubsection"]:
+		theme.set_color("default_color", type, c.section)
+	theme.set_color("font_shadow_color", "RichTextLabel", Color.TRANSPARENT)
+	theme.set_stylebox("panel", "PanelContainer", UiTheme._box(c.panel, 8, Color(c.edge, 0.5), 1, Vector2(12, 10)))
+	for state in ["normal", "read_only"]:
+		theme.set_stylebox(state, "LineEdit", UiTheme._box(c.field, 6, c.edge, 1))
+	theme.set_stylebox("focus", "LineEdit", UiTheme._box(Color.TRANSPARENT, 6, c.chosen_edge, 2))
+	theme.set_color("font_color", "LineEdit", c.text)
+	theme.set_color("font_placeholder_color", "LineEdit", c.dim)
+	theme.set_color("caret_color", "LineEdit", c.text)
+	theme.set_stylebox("scroll", "VScrollBar", UiTheme._box(Color(c.field, 0.6), 3, Color.TRANSPARENT, 0, Vector2(4, 4)))
+	for state in ["grabber", "grabber_highlight", "grabber_pressed"]:
+		theme.set_stylebox(state, "VScrollBar", UiTheme._box(c.edge if state == "grabber" else c.strong_edge, 3))
+	theme.set_color("font_color", "TooltipLabel", c.text)
+	theme.set_stylebox("panel", "TooltipPanel", UiTheme._box(c.field, 4, c.edge, 1))
+	UiTheme.spacing = 1.0
+	return theme

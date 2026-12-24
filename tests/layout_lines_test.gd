@@ -1,9 +1,7 @@
 extends SceneTree
-# 0.0.4.16 : launcher sur toute la hauteur, Jouer tout en bas, liste ▼ au-dessus (6 versions au plus,
-# rien de coupé, même en ouvrant et fermant souvent) ; traits fins entre les lignes des menus ;
+# 0.0.4.16 : traits fins entre les lignes des menus ;
 # Voler en sous-catégories repliables ; moins d'espace entre lignes, plus entre catégories.
 const Settings = preload("res://scripts/menus/user_settings.gd")
-const Launcher = preload("res://scripts/menus/launcher.gd")
 var checks := 0
 var failures := 0
 
@@ -28,47 +26,12 @@ func _run() -> void:
 	var app: Control = load("res://scenes/main.tscn").instantiate()
 	app.settings = Settings.new(fixture)
 	app.catalog = load("res://scripts/world/world_catalog.gd").new(fixture + ".worlds")
-	app.launcher_online = false
 	# 0.0.9.43 : ce test n'ouvre aucun monde : pas de lecture du monde en arrière-plan (app.gd _process). Fermés pendant qu'elle
 	# finissait, les menus faisaient échouer la fermeture du moteur (erreur, blocage), surtout sur la machine lente de GitHub.
 	app._world_asked = true
 	root.add_child(app)
 	current_scene = app
 	await process_frame
-	# Launcher : 40 versions, comme sur GitHub.
-	var versions := []
-	for index in range(40):
-		versions.append({"version": "0.0.%d.%d" % [2 + index / 20, 39 - index], "name": "Version %d" % index})
-	app.launcher.versions = versions
-	app.open_launcher(false)
-	await settle()
-	var window_height: float = root.get_visible_rect().size.y
-	var play_row: Control = app.launcher_latest_button.get_parent()
-	var play_bottom: float = play_row.get_global_rect().end.y
-	check(play_bottom > window_height - 80.0 and play_bottom <= window_height, "Jouer at the bottom of the window (%.0f of %.0f)" % [play_bottom, window_height])
-	for round in range(6):
-		app.launcher_arrow_button.pressed.emit()
-		await settle()
-		var open: bool = app.launcher_scroll.visible
-		var bottom: float = play_row.get_global_rect().end.y
-		var top: float = app.launcher_back_button.get_global_rect().position.y
-		check(bottom <= window_height + 0.5 and top >= -0.5 and app.menu_scroll.get_v_scroll_bar().max_value <= app.menu_scroll.size.y + 1.0, "round %d (%s): everything fits, nothing cut" % [round, "open" if open else "closed"])
-		if open:
-			check(app.launcher_scroll.get_global_rect().end.y <= play_row.get_global_rect().position.y + 0.5, "list just above Jouer")
-			var rows: Array = app.launcher_list.get_children().filter(func(node): return node is HBoxContainer)
-			var row_height: float = rows[0].size.y
-			check(app.launcher_scroll.size.y <= row_height * 6.0 + 6.0 * 6.0 + 1.0 and app.launcher_scroll.size.y >= row_height * 2.0, "about six versions visible at once (%.0f px)" % app.launcher_scroll.size.y)
-	# Petite fenêtre : toujours rien de coupé.
-	root.size = Vector2i(1280, 600)
-	app.fit_menus_to_window()
-	await settle()
-	if not app.launcher_scroll.visible:
-		app.launcher_arrow_button.pressed.emit()
-		await settle()
-	check(play_row.get_global_rect().end.y <= root.get_visible_rect().size.y + 0.5, "small window: Jouer still visible (%.0f of %.0f, list %.0f, played %s)" % [play_row.get_global_rect().end.y, root.get_visible_rect().size.y, app.launcher_scroll.size.y, str(app.launcher_played.visible)])
-	root.size = Vector2i(1280, 720)
-	app.show_page("home")
-	await settle()
 	# Traits entre les lignes.
 	app.show_page("settings")
 	await settle()

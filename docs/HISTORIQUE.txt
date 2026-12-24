@@ -1,6 +1,26 @@
 ORBMEKA — HISTORIQUE DES VERSIONS
 Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
+=== Thème « Enfin un jeu (presque) — Paramètres 5 : Launcher et PC » (0.1.3) ===
+
+0.1.3.1 — Trois applications au départ, et le launcher refait
+- Écran de départ (PC et Web) : trois grands panneaux côte à côte, tout en hauteur, Jouer, Launcher et Rapport de plantage (avant : l'accueil du jeu tout de suite).
+- Jouer : rouvre directement le dernier monde où tu as joué ; la première fois, il ouvre l'accueil du jeu. Un ancien monde demande toujours avant de s'ouvrir.
+- Rapport de plantage : la page existe, mais elle est vide pour l'instant.
+- Rien à attendre : l'écran de départ s'affiche sans lire le jeu ; tant que tu ne cliques sur rien, le launcher puis le jeu se préparent derrière. Un clic passe en premier.
+- Launcher : une page à part, avec quatre onglets en haut : Jouer, Versions jouées, Versions enregistrées, Ajouter (avant : un bouton, une flèche et une seule longue liste).
+- Onglet Jouer : le grand bouton vert de la dernière version, et tes trois dernières versions jouées.
+- Versions jouées : toutes, la dernière en haut (avant : les six dernières seulement étaient retenues).
+- Versions enregistrées : le signet d'une version l'y met, même sans la télécharger ; tu les ranges dans des dossiers, que tu peux créer, renommer et enlever.
+- Ajouter : toutes les versions, regroupées par série, avec une recherche par numéro ou par mot.
+- Boutons d'une version en images : « i » (ses nouveautés), signet (enregistrer), triangle vert (jouer ; il télécharge d'abord si besoin). Leur nom s'affiche au survol.
+- Petite flèche à gauche d'une version : elle montre en dessous son titre entier, sa place sur le PC et son dossier.
+- Versions sur ce PC : un petit écran et la taille le montrent ; la croix rouge supprime la version du PC, mais elle reste dans tes listes.
+- Plus rien d'effacé sans toi : avant, le launcher supprimait tout seul les versions que tu n'avais pas jouées récemment.
+- Dossier du jeu : l'image du dossier, en haut à droite du launcher, ouvre sur le PC le dossier de tes mondes, de tes réglages et des versions.
+- Mondes et Paramètres : deux images en haut à droite du launcher ; en les fermant, on revient au launcher.
+- Launcher sur le Web : il montre les versions et leurs nouveautés, sans rien installer (avant : pas de launcher sur le Web).
+
 === Thème « Enfin un jeu (presque) — Paramètres 4 : Menus et réglages » (0.1.2) ===
 
 0.1.2.6 — Le pinceau, et les Contrôles en images

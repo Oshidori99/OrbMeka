@@ -72,8 +72,8 @@ Suivi du travail : GitHub Project https://github.com/users/Oshidori99/projects/1
 - Qualité d'abord : sur PC, 5 à 5,5 Go de mémoire au plus (environ 3 Go aujourd'hui, acceptable) ; enlever seulement le gaspillage. Sur le Web, réglages plus légers.
 
 ## Structure
-- scenes/ : main.tscn (menus), world.tscn (partie). tests/ : tests sans fenêtre. scripts/ : code, **un sous-dossier par
-  thème** (0.0.9.43) : menus, player, animals, items, terrain, nature, world, sounds, diagnostic ; un nouveau script va dans le
+- scenes/ : start.tscn (écran de départ, lancé en premier ; scripts/launcher/, il ne lit rien du jeu), main.tscn (menus), world.tscn (partie). tests/ : tests sans fenêtre. scripts/ : code, **un sous-dossier par
+  thème** (0.0.9.43) : launcher, menus, player, animals, items, terrain, nature, world, sounds, diagnostic ; un nouveau script va dans le
   sien. Paramètres : un fichier par dossier dans scripts/menus/settings/. Sons : assets/sounds/effets/<thème>/, et leur nom dans FOLDERS de scripts/sounds/game_sounds.gd.
 - **La partie est en huit fichiers** (0.0.9.42, #392) : scripts/world/ : world_base → world_terrain → world_rocks → world_trees →
   world_items → world_animals → world_survival → world.gd (chacun s'appuie sur le précédent ; thèmes : docs/ORGANISATION.txt).
@@ -89,7 +89,7 @@ Suivi du travail : GitHub Project https://github.com/users/Oshidori99/projects/1
     eau/ (lacs.json et cases.json, seulement si l'eau a bougé), animaux.bin (seulement les familles d'animaux déjà simulées) ;
   - mondes en sécurité (scripts/world/world_shelves.gd) : mondes-securises.json + mondes-securises/, mondes-versions.json
     + mondes-versions/ (jamais lus par les anciennes versions) ; sous-dossiers et exceptions dans mondes-dossiers.json ;
-  - launcher : launcher/.
+  - launcher : launcher/ (versions installées ; bibliotheque.json : versions jouées, enregistrées et dossiers).
   - cache : cache/graines/ (0.0.9.21, plan de la graine, au plus 4 fichiers, effaçable : jamais une donnée du monde).
 
 ## Le monde aujourd'hui

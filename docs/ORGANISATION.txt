@@ -7,13 +7,16 @@ le fonctionnement du jeu.
 docs/ACTIONS.md (0.0.8.38, #254) : tableau de toutes les actions (objet → actions → résultat), et ce qui manque.
 
 LES DOSSIERS
-scenes/ contient main.tscn (accueil et menus) et world.tscn (partie).
+scenes/ contient start.tscn (écran de départ, lancé en premier), main.tscn (accueil et menus) et world.tscn (partie).
 scripts/ contient le code GDScript, un sous-dossier par thème (0.0.9.43, #392) :
   menus/       app (en parties empilées : app_base → settings/settings_column → app_controls → app_launcher → app_settings →
                settings/settings_world, _general, _sound, _video, _character, _attributes, _help → app_keyboard → app ; constantes et
                variables dans app_base ; Paramètres : un fichier par dossier dans settings/), ui_theme (thème), menu_showcase (fond 3D de l'accueil : vitrine de la
                nouveauté, à mettre à jour à chaque version), launcher (télécharger et lancer les versions, user://launcher/),
                controls et key_combos (touches), keyboard_… (clavier reconnu et testé), user_settings, licences, version_news
+  launcher/    écran de départ (start_screen) et launcher (0.1.3.1, #251) : launcher_page (onglets, lignes), launcher_library (versions
+               jouées et enregistrées, dossiers : user://launcher/bibliotheque.json), launcher_notes (le « i »), launcher_theme ;
+               rien du jeu n'est lu ici ; le lien avec les menus : menus/app_launcher
   player/      player, première personne, personnages (modèle, squelette, animations, voix), gestes (gesture_clock,
                action_timing), vie
   animals/     espèces, vie, dessin et fourrure des animaux, écureuils, Nekoshi (brioche_celeste), boussoles, balle de fibres
@@ -73,7 +76,7 @@ l'image elle-même. Godot peut le régénérer, mais ses réglages sont à prés
 README.md, à la racine, renvoie vers docs/README.md et les explications.
 docs/HISTORIQUE.txt liste les versions (lu par l'écran Historique du jeu, depuis 0.0.2.14, et par le launcher). Depuis 0.1.1.1 :
 un titre court, puis un point « - Mot-clé : phrase. » par nouveauté, sans ligne vide entre eux (0.1.1.2, #419 : launcher.gd
-entries_from_history, short_title, notes_of ; le « i » : app_launcher.gd open_version_notes).
+entries_from_history, short_title, notes_of ; le « i » : scripts/launcher/launcher_notes.gd).
 (0.0.4.21 : l'ancienne copie project.godot.before-prototype et un main.tscn inutilisé à la racine ont été
 retirés ; ils restent dans l'historique Git.)
 

@@ -1,6 +1,6 @@
 extends SceneTree
 # 0.0.4.18 : dépôt public. Launcher par Internet (API GitHub, sans compte), GitHub CLI en secours ;
-# pas de launcher dans la version Web ; fichier LICENSE (tous droits réservés) ; aucun autre jeu cité.
+# rien à installer ni à quitter dans la version Web ; fichier LICENSE (tous droits réservés) ; aucun autre jeu cité.
 const Launcher = preload("res://scripts/menus/launcher.gd")
 var checks := 0
 var failures := 0
@@ -40,7 +40,10 @@ func _run() -> void:
 	check(source.contains("if refresh_online():") and source.contains("_run([\"release\", \"list\""), "Internet first, GitHub CLI as a fallback")
 	# Version Web à part.
 	var app_source := FileAccess.get_file_as_string("res://scripts/menus/app.gd")
-	check(app_source.contains("launcher_button.visible = not OS.has_feature(\"web\")") and app_source.contains("quit_button.visible = not OS.has_feature(\"web\")"), "no launcher nor Quitter in the Web version")
+	# 0.1.3.1 (#251, demande de l'utilisateur) : l'écran de départ et le launcher aussi sur le Web, sans rien y installer.
+	var page_source := FileAccess.get_file_as_string("res://scripts/launcher/launcher_page.gd")
+	var start_source := FileAccess.get_file_as_string("res://scripts/launcher/start_screen.gd")
+	check([app_source, start_source].all(func(text: String) -> bool: return text.contains("quit_button.visible = not OS.has_feature(\"web\")")) and page_source.contains("if busy() or not Launcher.supported():"), "Web version: no Quitter, nothing installed")
 	# LICENSE.
 	var license := FileAccess.get_file_as_string("res://LICENSE")
 	check(license.contains("Tous droits réservés") and license.contains("All rights reserved") and license.contains("docs/LICENCES.txt") and license.contains("CC0"), "LICENSE: all rights reserved, third-party parts keep their licenses")

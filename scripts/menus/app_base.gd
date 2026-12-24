@@ -41,7 +41,6 @@ const Controls = preload("res://scripts/menus/controls.gd")
 const KeyCombos = preload("res://scripts/menus/key_combos.gd")
 const CharacterPreview = preload("res://scripts/player/character_preview.gd")
 const MenuShowcase = preload("res://scripts/menus/menu_showcase.gd")
-const Launcher = preload("res://scripts/menus/launcher.gd")
 const BackdropShader = preload("res://scripts/menus/menu_backdrop.gdshader")
 const VeilShader = preload("res://scripts/menus/menu_veil.gdshader")
 const FrozenShader = preload("res://scripts/menus/menu_frozen.gdshader")
@@ -256,30 +255,12 @@ var help_pages: Dictionary = {}
 var help_topic := ""
 var licences_text: RichTextLabel
 var link_buttons: Dictionary = {}
-# Launcher (0.0.4) : bouton de l'accueil, page des versions, travail en fond (gh), version ouverte.
 var launcher_button: Button
 var quit_button: Button
-var launcher := Launcher.new()
-var launcher_status: RichTextLabel
-var launcher_latest_button: Button
-var launcher_arrow_button: Button
-var launcher_played_title: RichTextLabel
-var launcher_played: VBoxContainer
-var launcher_played_buttons: Dictionary = {}
+# Fond uni pendant le chargement d'un monde (0.0.7.24).
 var launcher_screen: ColorRect
-var launcher_list: VBoxContainer
-var launcher_scroll: ScrollContainer
-var launcher_box: VBoxContainer
-# 0.0.4.16 : versions visibles à la fois dans la liste ▼ (moins si la fenêtre est petite).
-const LAUNCHER_LIST_ROWS := 6
-var launcher_back_button: Button
-var launcher_play_buttons: Dictionary = {}
-var launcher_remove_buttons: Dictionary = {}
-var launcher_thread: Thread
-var launcher_child := -1
-# Faux : ne pas interroger GitHub (tests).
-var launcher_online := true
-var launcher_window_mode := Window.MODE_WINDOWED
+# 0.1.3.1 (#251) : sous l'écran de départ ou le launcher (app_launcher.gd) : les menus attendent, cachés et muets.
+var under_start := false
 var history_back_button: Button
 var history_text: RichTextLabel
 # 0.0.9.57 (#409) : l'historique en morceaux (app.gd open_history) : le texte lu, les morceaux affichés, ceux qui restent.
@@ -450,7 +431,7 @@ func apply_appearance() -> void:
 	appearance_key = _appearance_key()
 	_apply_volumes()
 	# 0.0.8.71 : la musique de l'accueil, en boucle, tant qu'aucune partie n'est ouverte (la partie a les siennes).
-	if not is_instance_valid(active_world):
+	if not is_instance_valid(active_world) and not under_start:
 		GameMusic.of(self).ask("accueil", true)
 	# 0.0.6.12 : limite d'images par seconde (évite que le PC siffle en calculant des centaines d'images inutiles).
 	apply_fps_limit()
@@ -604,39 +585,12 @@ func _fit_height() -> void:
 	if not is_inside_tree():
 		return
 	var available := _available_height()
-	if page == "launcher" and is_instance_valid(launcher_box):
-		_fit_launcher(available)
 	menu_scroll.custom_minimum_size.y = minf(menu_stack.get_combined_minimum_size().y, available)
 
 # Hauteur que le contenu du panneau peut prendre dans la fenêtre.
 func _available_height() -> float:
 	var frame: float = menu_panel.get_theme_stylebox("panel").get_minimum_size().y
 	return maxf(SCROLL_MIN_HEIGHT, get_viewport().get_visible_rect().size.y - frame - 2.0 * WINDOW_MARGIN)
-
-# 0.0.4.16 : launcher sur toute la hauteur de la fenêtre, Jouer tout en bas ; la liste ▼ montre
-# LAUNCHER_LIST_ROWS versions au plus, et moins si la place manque : rien n'est coupé.
-func _fit_launcher(available: float) -> void:
-	launcher_scroll.custom_minimum_size.y = 0.0
-	launcher_box.custom_minimum_size.y = 0.0
-	# Versions jouées montrées, sauf si la liste ouverte manque de place (au moins 3 lignes).
-	var has_played := launcher_played.get_child_count() > 0
-	launcher_played.visible = true
-	launcher_played_title.visible = has_played
-	var overhead := menu_stack.get_combined_minimum_size().y - launcher_box.get_combined_minimum_size().y
-	var inner := available - overhead
-	if launcher_scroll.visible:
-		var row_height := 46.0
-		for child in launcher_list.get_children():
-			if child is HBoxContainer:
-				row_height = child.get_combined_minimum_size().y + float(launcher_list.get_theme_constant("separation"))
-				break
-		var free := inner - launcher_box.get_combined_minimum_size().y
-		if free < row_height * 3.0 and has_played:
-			launcher_played.visible = false
-			launcher_played_title.visible = false
-			free = inner - launcher_box.get_combined_minimum_size().y
-		launcher_scroll.custom_minimum_size.y = clampf(free, row_height, row_height * LAUNCHER_LIST_ROWS)
-	launcher_box.custom_minimum_size.y = maxf(inner, launcher_box.get_combined_minimum_size().y)
 
 func _queue_fit() -> void:
 	# Le contenu a changé de taille (texte replié, page changée) : réajuster une fois, plus tard.
