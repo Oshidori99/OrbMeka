@@ -79,6 +79,7 @@ func _build_interface() -> void:
 	panel.add_child(menu_scroll)
 	stack.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	menu_scroll.add_child(stack)
+	_build_desk_button()
 	menu_stack = stack
 	stack.minimum_size_changed.connect(_queue_fit)
 	var home := _page(stack, "OrbMeka™")
@@ -516,6 +517,7 @@ func show_page(next_page: String) -> void:
 	_apply_appearance_if_changed()
 	for key in pages:
 		pages[key].visible = key == page
+	_show_desk_button()
 	_fit_height()
 	menu_scroll.scroll_vertical = 0
 	if page == "worlds":
@@ -623,7 +625,7 @@ func refresh_world_list(preferred_id: String = "") -> void:
 			hidden += 1
 			continue
 		_add_list_entry(item.name, item.id)
-		add_mark(shelf.version_of(item.id))
+		add_mark(shelf.version_of(item.id), "", shelf.made_with(item.id))
 	if world_subfolder.is_empty():
 		_add_special_worlds(shelf, on)
 	var newer: int = catalog.worlds.size() - shelf.shown_in("default").size() if on and world_list_name == "default" else 0
@@ -681,8 +683,9 @@ func _add_special_worlds(shelf: RefCounted, on: bool) -> void:
 				var folder: String = shelf.catalogs[future.list].worlds_root.path_join(name)
 				_add_list_entry(future.item.name, FUTURE_ENTRY + future.item.id)
 				special_places[FUTURE_ENTRY + future.item.id] = {"list": future.list, "id": future.item.id, "folder": folder, "folder_name": name, "name": future.item.name, "future": true}
-				var version: String = Copies.WorldMetadata.world_version(Copies.WorldMetadata.read_stats(folder))
-				world_marks.append({"text": "▲ " + (version if not version.is_empty() else "plus récent"), "state": "newer"})
+				var stats := Copies.WorldMetadata.read_stats(folder)
+				var version: String = Copies.WorldMetadata.world_version(stats)
+				world_marks.append({"text": versions_text(version, str(stats.get("version_creation", "")), "newer") if not version.is_empty() else "▲ plus récent", "state": "newer"})
 				world_list.set_item_custom_fg_color(world_list.item_count - 1, dim)
 	for removed: Dictionary in shelf.removed_in(world_list_name):
 		_add_list_entry(removed.name, REMOVED_ENTRY + removed.folder)

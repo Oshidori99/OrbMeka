@@ -73,6 +73,8 @@ func _run() -> void:
 	select(lake)
 	var marks: Array = app.world_marks.map(func(mark: Dictionary) -> Array: return [mark.text, mark.state])
 	check(app.world_list.item_count == 2 and marks == [[here, "same"], ["0.0.9.61", "older"]], "each world shows its version, older ones in another colour (%s)" % str(marks))
+	# 0.1.3.3 : la version de création, puis la plus récente ; jamais notée : « inconnue ».
+	check(app.versions_text("0.1.3.2", "0.0.9.32", "older") == "0.0.9.32 → 0.1.3.2" and app.versions_text("0.1.3.2", "", "older") == "inconnue → 0.1.3.2" and app.versions_text("", "", "unknown") == "version inconnue" and app.versions_text("99.0", "0.1", "newer") == "0.1 → ▲ 99.0", "made with one version, played in another: both, in that order")
 	check(app.world_line.visible and app.world_line.text.contains(here) and app.world_line.text.contains("aucune copie"), "the chosen world says its versions and its copies")
 	check(app.list_message.text.contains("plus récente") and app.list_tabs.versions.text.contains("(2)"), "newer worlds are announced and counted in the third list")
 	# Plus récent que ce jeu : dans « Versions sécurisées », sans bouger.
@@ -93,7 +95,6 @@ func _run() -> void:
 	check(app.page == "copies_question" and app.question_message.text.contains("99.0.0.1") and app.question_message.text.contains(here) and app.question_cancel.has_focus(), "opening it warns first, « Annuler » by default")
 	app.question_cancel.pressed.emit()
 	check(app.page == "worlds" and Copies.count(before) == 0 and app.loading_id.is_empty(), "cancelled: nothing done")
-	check(not app.can_continue() or app.is_newer_world(later), "« Jouer » of the start screen warns too")
 	app.open_checked_world(later)
 	answer("ouvrir quand même")
 	check(app.loading_id == later and Copies.count(before) == 1, "a copy is made, then it opens")

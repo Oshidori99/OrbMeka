@@ -97,9 +97,14 @@ static func version_text(version: String) -> String:
 func version_color(state: String) -> Color:
 	return VERSION_COLORS[state][1 if settings.values.theme_mode == "light" else 0]
 
-func add_mark(version: String, words := "") -> void:
+# 0.1.3.3 (demande de l'utilisateur) : « version de création → version la plus récente » ; un seul numéro si c'est la même.
+static func versions_text(version: String, made: String, state: String) -> String:
+	var newest: String = VERSION_SIGNS[state] + version_text(version)
+	return newest if version.is_empty() or made == version else "%s → %s" % [made if not made.is_empty() else "inconnue", newest]
+
+func add_mark(version: String, words := "", made := "") -> void:
 	var state := Copies.WorldMetadata.compared(version)
-	world_marks.append({"text": words if not words.is_empty() else VERSION_SIGNS[state] + version_text(version), "state": state})
+	world_marks.append({"text": words if not words.is_empty() else versions_text(version, made, state), "state": state})
 
 # Un nom trop long laisse la place à sa version ; le nom entier au survol.
 func fit_world_names() -> void:

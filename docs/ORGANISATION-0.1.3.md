@@ -1,0 +1,91 @@
+# Organisation de la série 0.1.3 : Launcher et PC
+
+Le plan de la série, version par version, avec les choix déjà faits. À lire avant chaque version, et à mettre à jour dès qu'un choix change.
+Cases : [x] fait, [ ] à faire. Le détail reste dans les issues GitHub.
+
+Mis à jour le 25.12.2026. Dernière version publiée : 0.1.3.2.
+
+## Les mots
+
+- **Bureau** : l'écran de départ, avec les applications (Instances, Launcher, Jouer, Rapport de plantage, plus tard Poubelle). Au survol : « Retour au bureau d'OrbMeka », pour ne pas confondre avec celui de Windows.
+- **Jeu principal** : le dossier `OrbMeka`. Ce n'est pas une instance ; il ne change jamais de nom ni de place.
+- **Instance** : une version du jeu, avec ses propres mondes et ses propres réglages.
+- **Trois numéros à part** : le jeu, le launcher, et l'organisation des instances. Les deux derniers augmentent quand leur organisation change.
+
+## 0.1.3.1 et 0.1.3.2 : publiées
+
+- [x] Écran de départ, launcher refait (#251, #192).
+- [x] Copies des mondes (#440), téléchargement avec une barre (#273).
+
+## 0.1.3.3 : les instances (#442), effort élevé, en cours
+
+Déjà codé et testé, pas encore publié :
+
+- [x] Données séparées pour chaque instance ; les versions installées restent communes.
+- [x] Page Instances : créer, renommer, ranger, ouvrir le dossier, corbeille de Windows, vrais dossiers et sous-dossiers.
+- [x] Dossiers : `OrbMeka-versions/OrbMeka-instances-1/`, à côté de `OrbMeka` ; un nouveau dossier à chaque nouvelle organisation.
+- [x] « NE PAS SUPPRIMER.txt » dans `OrbMeka`.
+- [x] Copier un monde d'une instance à une autre ; changer la version d'une instance, ses mondes copiés avant.
+- [x] « Attention, zone dangereuse » avant une version trop ancienne.
+- [x] Mes mondes : version de création → dernière version jouée.
+- [x] Bureau : Instances à gauche, Launcher au milieu avec un petit Jouer dessous, Rapport de plantage à droite.
+- [x] Jouer ouvre l'accueil du jeu, plus le dernier monde.
+
+Changements demandés le 25.12 :
+
+- [x] **Entrer** : cliquer sur une ligne la met seulement en surbrillance ; un bouton en image (une porte et un triangle vert, « Entrer » au survol) fait passer dans l'instance, sans lancer le jeu et en restant sur la page. « Tu es ici » sur celle où l'on est. Le triangle vert s'en va de cette page : on joue avec Jouer, sur le bureau.
+- [x] **Nouvelle instance** : on n'y entre plus tout seul après sa création.
+- [x] **Supprimer** : possible, sauf celle où l'on est, avec un message bien visible : « Tu es dans cette instance, tu ne peux pas la supprimer. » Une image de corbeille à la place de la croix rouge. Essayer la vraie corbeille de Windows.
+- [x] **Lieu** : une ligne « Dans : Souvenirs » (l'endroit où l'on a cliqué sur le plus) et un bouton « Changer de lieu », au lieu de toute la liste.
+- [x] **Mondes à copier** : écrits « version de création → dernière version jouée », toujours les deux, même si c'est la même.
+- [x] **Copier depuis** : choisir d'où viennent les mondes ; le jeu principal par défaut, puis les autres instances. Les mondes cochés le restent quand on change.
+- [x] **Dossiers en trop** : plus de `Godot/app_userdata/OrbMeka` dans une instance ; mondes et réglages directement à côté de `instance.json`. Un lien Windows, dans le dossier du launcher, les montre aux anciennes versions. À essayer avec de vraies anciennes versions ; les instances déjà créées sont copiées, puis converties.
+- [x] **Croix** : croix blanche sur fond rouge, en haut à droite, dans Instances, dans Launcher et dans les menus du jeu : retour au bureau. Sur le bureau, elle ferme OrbMeka. La flèche à gauche reste : elle revient une page en arrière.
+- [x] **Arrêt au premier lancement** : ajouter la correction faite à part (un petit fichier Windows à côté du jeu ; 0 arrêt sur 60 avec, 15 sur 60 sans). Accord donné le 25.12.
+- [ ] Numéro, notes, documentation, tous les tests GitHub, images montrées à l'utilisateur, puis son accord avant de publier.
+
+## 0.1.3.4 : de vrais dossiers de mondes (#441), effort extra
+
+Rappeler à l'utilisateur de passer en « extra » avant de commencer.
+
+- [ ] Des dossiers et sous-dossiers dans `mondes/`, visibles dans l'explorateur ; un monde est reconnu à son `monde.json`.
+- [ ] Propriétés d'un dossier, gardées dans un `dossier.json`, valables pour ses sous-dossiers :
+  - « Versions sécurisées principale » : un seul ; les anciens mondes y vont tout seuls ; on peut en changer.
+  - « Versions sécurisées » : autant qu'on veut, remplis à la main.
+  - « Protégé » : protège de tout (suppression, autres versions).
+- [ ] Un monde rangé dans un sous-dossier ne reste jamais dans `worlds.json` : une ancienne version le recréerait vide.
+- [ ] À décider : ranger les copies de sécurité hors du dossier de chaque monde.
+- [ ] **Des noms de fichiers plus clairs** (demande du 25.12), par exemple `attributs.json` → `attributs-du-joueur.json`. Les anciennes versions ne
+      connaissent que les anciens noms : le jeu lit les deux, garde une copie avant de renommer, et aucun réglage ne se perd. D'abord proposer à
+      l'utilisateur la liste « ancien nom → nouveau nom » ; à essayer avec de vraies anciennes versions.
+
+## 0.1.3.5 : la Poubelle (#444)
+
+- [ ] Une application sur le bureau, sous Rapport de plantage (la colonne de droite est coupée en deux).
+- [ ] Dedans : les instances et les mondes supprimés, avec image, nom, date et taille.
+- [ ] Remettre à sa place, effacer pour toujours (avec confirmation), tout vider ; la place utilisée est écrite en bas. Rien ne s'efface tout seul.
+- [ ] Elle remplace la corbeille de Windows pour les instances.
+- Limites : un monde supprimé dans une ancienne version n'y va pas ; les versions du jeu non plus, on peut les retélécharger.
+
+## 0.1.3.6 : chargement, pinceau et pause
+
+Tous les tests GitHub.
+
+- [ ] Barre de chargement régulière (#408).
+- [ ] Pinceau : le clic droit (une partie de #439, petits angles et formes).
+- [ ] Menu pause : sauvegarder, sauvegarder et quitter, quitter sans sauvegarder (#196) ; sauvegarde automatique (#197).
+- [ ] La croix dans le menu pause : elle enregistre le monde, puis revient au bureau.
+
+## Ensuite, dans la série
+
+- [ ] **0.1.3.7 : profils de joueurs** (#271). Peut passer avant la 0.1.3.6 si l'utilisateur préfère. À décider : les mondes sont-ils partagés entre les profils ?
+- [ ] **Rapport de plantage** (#313) : la page reste vide tant que l'utilisateur n'a pas décidé son contenu.
+- [ ] **Launcher séparé du jeu** (#237), effort extra : un petit programme à part, qui se met à jour tout seul.
+  - [ ] **Et les instances avec lui** (demande du 25.12) : ouvrir directement une instance depuis Windows, sans passer par le jeu, naviguer dedans
+        (mondes, réglages), puis choisir la version à ouvrir. À décider : un seul programme pour les deux (conseillé), ou deux.
+- [ ] **Effets préparés à l'export** (#410) : à revoir, le premier lancement étant corrigé autrement. Seulement quand l'utilisateur n'est pas devant son PC.
+- [ ] **Jouer sur téléphone** (#168) : en fin de série.
+
+## Plus tard, hors de la série
+
+- **Mods** (#443) : un dossier `mods` dans chaque instance, directement à côté de `mondes`, `parametres` et `instance.json`. Le jeu doit d'abord savoir les lire, sans danger pour le PC du joueur.

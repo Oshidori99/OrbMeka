@@ -7,6 +7,8 @@ extends RefCounted
 const REPO := "Oshidori99/OrbMeka"
 # Dossier des versions installées (les tests en prennent un autre).
 static var root := "user://launcher"
+# 0.1.3.3 (#442) : la note du retour (retour.json) de l'instance choisie ; "" : dans root, comme toujours.
+static var notes := ""
 const LOCAL_HISTORY := "res://docs/HISTORIQUE.txt"
 const GH_PATHS := ["C:/Program Files/GitHub CLI/gh.exe", "gh"]
 const API_RELEASES := "https://api.github.com/repos/%s/releases?per_page=100&page=%d"
@@ -39,6 +41,9 @@ static func supported() -> bool:
 
 static func current_version() -> String:
 	return str(ProjectSettings.get_setting("application/config/version", ""))
+
+static func notes_folder() -> String:
+	return root if notes.is_empty() else notes
 
 static func valid_version(version: String) -> bool:
 	return RegEx.create_from_string(VERSION_PATTERN).search(version) != null
@@ -525,11 +530,11 @@ static func _has_room(path: String, needed: int) -> bool:
 	return free <= 0 or free > needed
 
 # Lance une version installée ; renvoie son numéro de processus (-1 en cas d'échec).
-static func launch(version: String) -> int:
+static func launch(version: String, arguments: Array = []) -> int:
 	var path := executable(version)
 	if path.is_empty():
 		return -1
-	return OS.create_process(path, PackedStringArray([]))
+	return OS.create_process(path, PackedStringArray(arguments))
 
 # 0.0.4.18 : versions et noms par Internet (dépôt public) ; faux si GitHub ne répond pas (privé, hors ligne).
 func refresh_online() -> bool:

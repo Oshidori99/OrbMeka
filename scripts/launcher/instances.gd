@@ -1,0 +1,534 @@
+extends RefCounted
+# Instances (0.1.3.3, #442, demande de l'utilisateur) : chacune a sa version du jeu et ses propres données (mondes, réglages). Une
+# ancienne version ne voit que les mondes de son instance. Windows seulement.
+# - le jeu principal : le dossier de données habituel (…/app_userdata/OrbMeka), jamais déplacé ; son chemin ici est "" ;
+# - les autres, à côté, dans « OrbMeka-versions/OrbMeka-instances-1 » (FOLDER) : de vrais dossiers et sous-dossiers, autant qu'on veut. Un dossier qui contient
+#   instance.json est une instance ; sans lui, c'est un simple dossier. Son nom est celui du dossier (« nom - version ») : on peut le
+#   renommer, le déplacer ou le copier dans l'explorateur. Mondes et réglages sont directement dedans ; le jeu, lui, y entre par un lien
+#   (address : le moteur cherche toujours ses données dans Godot/app_userdata/OrbMeka) ;
+# - les versions installées restent communes (launcher.gd : root), la note du retour est à chaque instance (launcher.gd : notes).
+# Une instance dans la version ouverte : le programme passe dans ses données (APPDATA), sans se relancer. Une autre version : ce
+# programme-ci n'ouvre jamais ses mondes (il les rangerait à sa façon) ; il lance l'autre avec ses données.
+# Rien du jeu ici : l'écran de départ le lit avant tout le reste.
+const Launcher = preload("res://scripts/menus/launcher.gd")
+const NOTE := "instance.json"
+# Numéro du rangement d'une instance, gardé dans instance.json (« rangement », demande de l'utilisateur) : ce qui est où, dans son
+# dossier. Le rangement change dans une version future : un numéro de plus ici, donc un nouveau dossier à côté (FOLDER) ; y copier les
+# instances du numéro d'avant, adaptées. Un ancien launcher ne voit jamais celles d'après ; une instance déplacée à la main, d'un numéro
+# plus grand, est montrée mais il n'y touche pas.
+# 1 : instance.json (version, creation, rangement), et à côté les données du jeu (worlds.json, mondes, parametres…).
+const LAYOUT := 1
+# Le numéro du launcher lui-même (demande de l'utilisateur) : à part de la version du jeu, un de plus à chaque version qui change son
+# organisation (pages, boutons, ce qu'il garde). 1 : la 0.1.3.3.
+const LAUNCHER := 1
+# Un dossier par numéro de rangement (demande de l'utilisateur).
+const FOLDER := "OrbMeka-versions/OrbMeka-instances-%d" % LAYOUT
+# Dans FOLDER : l'instance choisie, et ce qui a été joué dans le jeu principal.
+const CHOICE := "instances.json"
+const MAIN := "Jeu principal"
+# Où le moteur range ses données, à partir d'APPDATA : toutes les versions du jeu, même les anciennes.
+const TAIL := "Godot/app_userdata/OrbMeka"
+const MAX_NAME := 32
+# Le moteur ne voit plus ce que contient un dossier dont l'adresse dépasse 252 lettres (mesuré, sans le réglage « chemins longs » de
+# Windows) ; dans une instance, il en faut jusqu'à 118 (monde au nom le plus long, et sa copie). Son lien, lui, a toujours une adresse
+# courte. MOST : au-delà, le launcher lui-même ne lirait plus les listes de ses mondes.
+const MOST := 228
+# Dans launcher/ : un dossier par instance ouverte, avec dedans TAIL, dont le dernier dossier est un lien vers elle.
+const LINKS := "liens"
+# Posé dans le dossier du jeu principal (demande de l'utilisateur), pour qui la trouve dans l'explorateur, à côté de FOLDER.
+const WARNING := "NE PAS SUPPRIMER.txt"
+const WARNING_TEXT := """NE PAS SUPPRIMER CE DOSSIER
+
+C'est le jeu principal d'OrbMeka : tes mondes, tes réglages et les versions installées sont ici.
+
+Ce n'est pas une instance. Son nom et sa place ne peuvent pas changer : toutes les versions du jeu, même les anciennes, le cherchent ici.
+C'est pour ça qu'il n'est pas rangé avec les autres.
+
+Les instances sont à côté, dans le dossier « OrbMeka-versions ».
+"""
+# Donnés au programme lancé : où sont les données communes, et l'instance où il est.
+const GIVEN_COMMON := "ORBMEKA_COMMUN"
+const GIVEN_INSTANCE := "ORBMEKA_INSTANCE"
+const PLAY := "--jouer"
+
+# Dossier de données du jeu principal ; vide : pas d'instances (Web, autres systèmes, essais).
+static var common := ""
+static var root := ""
+# L'instance choisie, et celle dont ce programme lit les données (user://) : la même, ou le jeu principal si elle a une autre version.
+static var chosen := ""
+static var here := ""
+# Ce que l'écran de départ doit ouvrir une fois refait dans une autre instance.
+static var after := ""
+static var last_error := ""
+# À dire sur la page Instances à sa prochaine ouverture (l'écran de départ a pu être refait entre-temps).
+static var news := ""
+
+static func on() -> bool:
+	return not common.is_empty()
+
+# Au tout début, avant de lire le moindre réglage. Les essais donnent « common » et « root » eux-mêmes, ou changent Launcher.root.
+static func begin() -> void:
+	if on() or not Launcher.supported() or Launcher.root != "user://launcher":
+		return
+	var data := OS.get_user_data_dir()
+	var given := OS.get_environment(GIVEN_COMMON).replace("\\", "/")
+	var instance := OS.get_environment(GIVEN_INSTANCE).replace("\\", "/")
+	OS.unset_environment(GIVEN_COMMON)
+	OS.unset_environment(GIVEN_INSTANCE)
+	var launched := not given.is_empty() and DirAccess.dir_exists_absolute(given)
+	common = given if launched else data
+	root = common.get_base_dir().path_join(FOLDER)
+	Launcher.root = common.path_join("launcher")
+	if launched and data_of(instance, true) == data:
+		chosen = instance
+		here = instance
+		_note_return()
+		return
+	if launched:
+		# Les données ne sont pas celles annoncées : on reste dans celles où l'on est, comme un programme lancé tout seul.
+		common = data
+		root = common.get_base_dir().path_join(FOLDER)
+		Launcher.root = common.path_join("launcher")
+	_leave_warning()
+	_sweep()
+	var wanted := str(_read(root.path_join(CHOICE)).get("choisie", ""))
+	if not wanted.is_empty() and is_instance(root.path_join(wanted)):
+		choose(root.path_join(wanted))
+
+static func _leave_warning() -> void:
+	var path := common.path_join(WARNING)
+	var words := WARNING_TEXT.replace("\n", "\r\n")
+	if not FileAccess.file_exists(path) or FileAccess.get_file_as_string(path) != words:
+		var file := FileAccess.open(path, FileAccess.WRITE)
+		if file != null:
+			file.store_string(words)
+
+# --- Lire ---
+
+static func _read(path: String) -> Dictionary:
+	var parser := JSON.new()
+	if FileAccess.file_exists(path) and parser.parse(FileAccess.get_file_as_string(path)) == OK and parser.data is Dictionary:
+		return parser.data
+	return {}
+
+# D'abord à côté, puis à sa place : jamais un fichier à moitié écrit.
+static func _write(path: String, data: Dictionary) -> bool:
+	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
+	var file := FileAccess.open(path + ".tmp", FileAccess.WRITE)
+	if file == null:
+		return false
+	file.store_string(JSON.stringify(data, "\t"))
+	file.close()
+	return DirAccess.rename_absolute(path + ".tmp", path) == OK
+
+static func is_instance(path: String) -> bool:
+	return not path.is_empty() and FileAccess.file_exists(path.path_join(NOTE))
+
+static func layout_of(path: String) -> int:
+	var layout: Variant = _read(path.path_join(NOTE)).get("rangement", 1)
+	return int(layout) if layout is float or layout is int else 1
+
+# Vrai (et last_error) : déplacée, renommée ou supprimée dans l'explorateur entre-temps. Y écrire referait un dossier vide à sa place.
+static func gone(path: String) -> bool:
+	if path.is_empty() or is_instance(path):
+		return false
+	last_error = "« %s » n'est plus à sa place : déplacée ou supprimée dans l'explorateur ?" % path.get_file()
+	return true
+
+# Vrai (et last_error) : rangée par un launcher plus récent.
+static func too_new(path: String) -> bool:
+	if not is_instance(path) or layout_of(path) <= LAYOUT:
+		return false
+	last_error = "« %s » a été rangée par une version plus récente du launcher : l'ouvrir avec elle." % name_of(path)
+	return true
+
+static var _with_version := RegEx.create_from_string("^(.+) - (\\d+(?:\\.\\d+){1,5})$")
+
+static func name_of(path: String) -> String:
+	if path.is_empty():
+		return MAIN
+	var found := _with_version.search(path.get_file()) if is_instance(path) else null
+	return found.get_string(1) if found != null else path.get_file()
+
+# Celle de instance.json ; illisible : celle du nom du dossier ; sinon, celle de ce programme.
+static func version_of(path: String) -> String:
+	if path.is_empty():
+		return main_version()
+	var version := str(_read(path.path_join(NOTE)).get("version", ""))
+	if Launcher.valid_version(version):
+		return version
+	var found := _with_version.search(path.get_file())
+	return found.get_string(2) if found != null else Launcher.current_version()
+
+# Jeu principal : la dernière version jouée, sauf si on vient d'ouvrir un programme plus récent.
+static func main_version() -> String:
+	var kept := _read(root.path_join(CHOICE))
+	var played := str(kept.get("jouee", ""))
+	var program := str(kept.get("programme", ""))
+	if not Launcher.valid_version(played) or not Launcher.valid_version(program) or Launcher.older(program, Launcher.current_version()):
+		return Launcher.current_version()
+	return played
+
+# Une version vient d'être jouée dans l'instance choisie.
+static func note_played(version: String) -> void:
+	if on() and chosen.is_empty():
+		_keep({"jouee": version, "programme": Launcher.current_version()})
+
+static func _keep(values: Dictionary) -> void:
+	var kept := _read(root.path_join(CHOICE))
+	kept.merge(values, true)
+	_write(root.path_join(CHOICE), kept)
+
+# Dossier de données ; by_address : tel que le jeu le voit, par son lien ("" : last_error).
+static func data_of(path: String, by_address := false) -> String:
+	if path.is_empty():
+		return common
+	return address(path) if by_address else path
+
+# La liste des mondes d'une instance ; "" (last_error) : on ne peut pas l'ouvrir.
+static func index_of(path: String) -> String:
+	if gone(path):
+		return ""
+	if path == here:
+		return "user://worlds.json"
+	var data := data_of(path, true)
+	return "" if data.is_empty() else data.path_join("worlds.json")
+
+# Les dossiers où ranger, avec leur chemin écrit ; except : lui-même et ce qu'il contient n'en sont pas.
+static func folders(except := "") -> Array:
+	return scan().filter(func(entry: Dictionary) -> bool:
+		return entry.folder and (except.is_empty() or not (entry.path + "/").begins_with(except + "/"))).map(func(entry: Dictionary) -> Dictionary:
+			return {"path": entry.path, "name": entry.path.trim_prefix(root + "/").replace("/", " › ")})
+
+# Tout ce qui est rangé, dans l'ordre de l'écran (dossiers d'abord, par nom) : [{"path", "name", "depth", "folder", "version", "count"}].
+# closed : dossiers repliés {chemin: true}.
+static func scan(closed := {}) -> Array:
+	var result := []
+	if on() and DirAccess.dir_exists_absolute(root):
+		_scan(root, 0, closed, result)
+	return result
+
+static func _scan(place: String, depth: int, closed: Dictionary, result: Array) -> int:
+	var folders := []
+	var instances := []
+	for name in DirAccess.get_directories_at(place):
+		if not name.begins_with("."):
+			(instances if is_instance(place.path_join(name)) else folders).append(name)
+	for list: Array in [folders, instances]:
+		list.sort_custom(func(a: String, b: String) -> bool: return a.naturalnocasecmp_to(b) < 0)
+	var count := instances.size()
+	for name: String in folders:
+		var path := place.path_join(name)
+		var entry := {"path": path, "name": name, "depth": depth, "folder": true, "version": "", "count": 0}
+		var at := result.size()
+		result.append(entry)
+		entry.count = _scan(path, depth + 1, closed, result)
+		if closed.has(path):
+			result.resize(at + 1)
+		count += entry.count
+	for name: String in instances:
+		var path := place.path_join(name)
+		result.append({"path": path, "name": name_of(path), "depth": depth, "folder": false, "version": version_of(path), "count": 0})
+	return count
+
+# --- Choisir ---
+
+# Dans la version de ce programme ? Alors seulement il ouvre ses mondes et ses réglages.
+static func opens_here(path := chosen) -> bool:
+	return not on() or path.is_empty() or version_of(path) == Launcher.current_version()
+
+# Une instance d'une autre version : ce programme reste dans les données du jeu principal. Vrai : il lit maintenant d'autres
+# données, l'écran de départ doit être refait. Impossible (last_error) : rien ne change.
+static func choose(path: String) -> bool:
+	last_error = ""
+	if gone(path) or too_new(path) or (not path.is_empty() and address(path).is_empty()):
+		return false
+	var next := path if opens_here(path) else ""
+	var moved := next != here
+	if moved:
+		prepare_folders(data_of(next, true))
+		OS.set_environment("APPDATA", home_of(next).replace("/", "\\"))
+		here = next
+	_choose(path)
+	return moved
+
+# Les instances rangées qui ont cette version : [chemins].
+static func with_version(version: String) -> Array:
+	return scan().filter(func(entry: Dictionary) -> bool: return not entry.folder and entry.version == version).map(func(entry: Dictionary) -> String: return entry.path)
+
+# Combien de mondes, sans rien lire du jeu.
+static func count_worlds(path: String) -> int:
+	var count := 0
+	var data := data_of(path)
+	for file in ["worlds.json", "mondes-securises.json", "mondes-versions.json"]:
+		var worlds: Variant = _read(data.path_join(file)).get("worlds")
+		count += worlds.size() if worlds is Array else 0
+	return count
+
+static func _choose(path: String) -> void:
+	chosen = path
+	_note_return()
+	_keep({"choisie": path.trim_prefix(root + "/")})
+
+static func _note_return() -> void:
+	Launcher.notes = "" if chosen.is_empty() else data_of(chosen, true).path_join("launcher")
+
+# Les effets préparés par la carte graphique (shader_cache) : ceux du jeu principal, partagés par un lien. Rien à refaire ni à garder en
+# double, et surtout : un départ sans aucun effet préparé arrête parfois le moteur d'un coup (mesuré, instances ou pas, 0.1.2.6 comprise).
+# Le moteur crée ces dossiers une seule fois, à son départ : ils doivent exister avant que ce programme ne change de données.
+static func prepare_folders(data: String) -> void:
+	var shared := common.path_join("shader_cache")
+	var place := data.path_join("shader_cache")
+	if data != common and (not DirAccess.dir_exists_absolute(place) or DirAccess.get_directories_at(place).is_empty()):
+		DirAccess.make_dir_recursive_absolute(shared)
+		DirAccess.make_dir_recursive_absolute(data)
+		# Seulement un dossier vide, ou un lien qui ne mène plus nulle part.
+		DirAccess.remove_absolute(place)
+		_link(place, shared)
+	_make_same_folders(OS.get_user_data_dir().path_join("shader_cache"), data.path_join("shader_cache"))
+	DirAccess.make_dir_recursive_absolute(data.path_join("vulkan"))
+
+static func _make_same_folders(from: String, to: String) -> void:
+	DirAccess.make_dir_recursive_absolute(to)
+	if DirAccess.dir_exists_absolute(from):
+		for name in DirAccess.get_directories_at(from):
+			_make_same_folders(from.path_join(name), to.path_join(name))
+
+# Ce que vaut APPDATA pour une instance.
+static func home_of(path: String) -> String:
+	return data_of(path, true).trim_suffix("/" + TAIL)
+
+# Le lien par où le jeu ouvre une instance ; "" en cas d'échec. Le nom de son dossier vient du chemin : il mène toujours au même endroit.
+static func address(path: String) -> String:
+	var link := common.path_join("launcher").path_join(LINKS).path_join(path.md5_text().left(8)).path_join(TAIL)
+	if is_instance(link):
+		return link
+	DirAccess.make_dir_recursive_absolute(link.get_base_dir())
+	# Reste d'une instance partie ailleurs : seul le lien est enlevé (jamais ce qu'il y a derrière).
+	DirAccess.remove_absolute(link)
+	_link(link, path)
+	if is_instance(link):
+		return link
+	last_error = "Windows n'a pas pu préparer « %s » : le disque de tes données accepte-t-il les liens ?" % name_of(path)
+	return ""
+
+# Les liens des instances parties ailleurs s'en vont, avec leurs dossiers vides ; jamais ce qu'il y a derrière un lien.
+static func _sweep() -> void:
+	var place := common.path_join("launcher").path_join(LINKS)
+	if not DirAccess.dir_exists_absolute(place):
+		return
+	for name in DirAccess.get_directories_at(place):
+		var path := place.path_join(name).path_join(TAIL)
+		if is_instance(path):
+			continue
+		while path != place:
+			DirAccess.remove_absolute(path)
+			path = path.get_base_dir()
+
+# Une jonction de Windows, sans droits d'administrateur. Les chemins passent par des variables : un & ou un % dans un nom de dossier
+# n'est jamais lu comme une commande.
+static func _link(link: String, path: String) -> void:
+	if not OS.has_feature("windows"):
+		var dir := DirAccess.open(link.get_base_dir())
+		if dir != null:
+			dir.create_link(path, link)
+		return
+	OS.set_environment("ORBMEKA_LIEN", "\"%s\"" % link.replace("/", "\\"))
+	OS.set_environment("ORBMEKA_BUT", "\"%s\"" % path.replace("/", "\\"))
+	OS.execute("cmd.exe", ["/d", "/v:on", "/c", "mklink /J !ORBMEKA_LIEN! !ORBMEKA_BUT!"])
+	OS.unset_environment("ORBMEKA_LIEN")
+	OS.unset_environment("ORBMEKA_BUT")
+
+# Lance une version dans l'instance choisie ; renvoie son numéro de processus, ou -1.
+# engine : options du moteur, pour les essais (sans fenêtre).
+static func launch(version: String, engine: Array = []) -> int:
+	if not on():
+		return Launcher.launch(version, engine)
+	if gone(chosen):
+		return -1
+	var home := home_of(chosen)
+	if home.is_empty():
+		return -1
+	if not chosen.is_empty():
+		prepare_folders(data_of(chosen, true))
+	var before := OS.get_environment("APPDATA")
+	OS.set_environment(GIVEN_COMMON, common)
+	OS.set_environment(GIVEN_INSTANCE, chosen)
+	OS.set_environment("APPDATA", home.replace("/", "\\"))
+	var pid := Launcher.launch(version, engine + ["--", PLAY])
+	OS.set_environment("APPDATA", before)
+	OS.unset_environment(GIVEN_COMMON)
+	OS.unset_environment(GIVEN_INSTANCE)
+	return pid
+
+# --- Créer, renommer, ranger, supprimer ---
+
+const RESERVED := "^(?i)(con|prn|aux|nul|com\\d|lpt\\d)(\\..*)?$"
+
+# Un nom de dossier que Windows accepte, ou "" (last_error).
+static func clean(raw: String) -> String:
+	last_error = ""
+	var name := raw.strip_edges()
+	if name.is_empty() or name.length() > MAX_NAME:
+		last_error = "Le nom a de 1 à %d lettres." % MAX_NAME
+	elif not name.is_valid_filename() or name.begins_with(".") or name.ends_with(".") or RegEx.create_from_string(RESERVED).search(name) != null:
+		last_error = "Ce nom ne va pas pour un dossier : pas de : / \\ ? * \" | % < >, ni de point au début ou à la fin."
+	return name if last_error.is_empty() else ""
+
+# Vrai si ce chemin est libre et pas trop long.
+static func _free(path: String) -> bool:
+	if DirAccess.dir_exists_absolute(path) or FileAccess.file_exists(path):
+		last_error = "« %s » existe déjà ici." % path.get_file()
+	elif path.length() > MOST:
+		last_error = "Trop de dossiers les uns dans les autres : raccourcir un nom."
+	return last_error.is_empty()
+
+static func create_folder(parent: String, raw: String) -> String:
+	var name := clean(raw)
+	var path := (root if parent.is_empty() else parent).path_join(name)
+	if name.is_empty() or not _free(path):
+		return ""
+	if DirAccess.make_dir_recursive_absolute(path) != OK:
+		last_error = "Impossible de créer ce dossier."
+		return ""
+	return path
+
+# Une nouvelle instance, avec une copie des réglages de celle où l'on est (jamais ses mondes : world_copies.gd copie ceux choisis).
+static func create(parent: String, raw: String, version: String) -> String:
+	var name := clean(raw)
+	if name.is_empty():
+		return ""
+	if not Launcher.valid_version(version):
+		last_error = "Numéro de version refusé."
+		return ""
+	var path := (root if parent.is_empty() else parent).path_join("%s - %s" % [name, version])
+	if not _free(path):
+		return ""
+	if not _write(path.path_join(NOTE), {"version": version, "creation": Time.get_datetime_string_from_system(), "rangement": LAYOUT}):
+		last_error = "Impossible de créer l'instance (place sur le disque ?)."
+		return ""
+	if address(path).is_empty():
+		# Rien n'a encore été mis dedans : elle s'en va, vide.
+		DirAccess.remove_absolute(path.path_join(NOTE))
+		DirAccess.remove_absolute(path)
+		return ""
+	var settings := data_of("" if gone(chosen) else chosen, true).path_join("parametres")
+	last_error = ""
+	var to := data_of(path, true).path_join("parametres")
+	DirAccess.make_dir_recursive_absolute(to)
+	if DirAccess.dir_exists_absolute(settings):
+		for file in DirAccess.get_files_at(settings):
+			if not file.ends_with(".tmp"):
+				DirAccess.copy_absolute(settings.path_join(file), to.path_join(file))
+	return path
+
+# Le dossier change de place ou de nom ; ce qui est choisi ou ouvert dedans suit. Renvoie le nouveau chemin, ou "".
+static func _move(path: String, to: String) -> String:
+	last_error = ""
+	if path == to:
+		return path
+	# Seulement des majuscules : Windows y voit le même dossier.
+	if path.to_lower() != to.to_lower() and not _free(to):
+		return ""
+	if not _short_enough(path, to):
+		last_error = "Trop de dossiers les uns dans les autres : raccourcir un nom."
+		return ""
+	if DirAccess.rename_absolute(path, to) != OK:
+		last_error = "« %s » est utilisé par un autre programme : fermer le jeu ou l'explorateur, puis réessayer." % path.get_file()
+		return ""
+	var follows := func(place: String) -> String: return to + place.trim_prefix(path) if place == path or place.begins_with(path + "/") else place
+	var next: String = follows.call(chosen)
+	var now: String = follows.call(here)
+	if now != here:
+		if address(now).is_empty():
+			DirAccess.rename_absolute(to, path)
+			return ""
+		here = now
+		OS.set_environment("APPDATA", home_of(here).replace("/", "\\"))
+	if next != chosen:
+		_choose(next)
+	_sweep()
+	return to
+
+# Un dossier rangé plus profond emmène ses instances : aucune ne doit devenir invisible.
+static func _short_enough(path: String, to: String) -> bool:
+	if is_instance(path):
+		return to.length() <= MOST
+	var inside := []
+	_scan(path, 0, {}, inside)
+	return to.length() <= MOST and inside.all(func(entry: Dictionary) -> bool: return entry.path.length() - path.length() + to.length() <= MOST)
+
+static func rename(path: String, raw: String) -> String:
+	return arrange(path, raw, path.get_base_dir())
+
+# parent : "" pour tout en haut.
+static func move_to(path: String, parent: String) -> String:
+	return arrange(path, name_of(path), parent)
+
+# Nom et place d'un coup : tout change, ou rien. Un nom qui n'a pas changé reste tel quel, même plus long que MAX_NAME (fait dans
+# l'explorateur, la question n'en montre que le début).
+static func arrange(path: String, raw: String, parent: String) -> String:
+	last_error = ""
+	var to := root if parent.is_empty() else parent
+	if path.is_empty() or to == path or to.begins_with(path + "/") or is_instance(to):
+		last_error = "Impossible de ranger un dossier dans lui-même."
+		return ""
+	var name := path.get_file()
+	if raw.strip_edges() != name_of(path) and raw.strip_edges() != name_of(path).left(MAX_NAME).strip_edges():
+		name = clean(raw)
+		if name.is_empty():
+			return ""
+		if is_instance(path):
+			name = "%s - %s" % [name, version_of(path)]
+	return _move(path, to.path_join(name))
+
+# Une autre version pour cette instance ; le nom du dossier la suit s'il peut (instance.json dit toujours la vraie). Son chemin, ou "".
+static func set_version(path: String, version: String) -> String:
+	last_error = ""
+	if not is_instance(path) or not Launcher.valid_version(version) or too_new(path):
+		return ""
+	var name := name_of(path)
+	var note := _read(path.path_join(NOTE))
+	note.version = version
+	note.rangement = layout_of(path)
+	if not _write(path.path_join(NOTE), note):
+		last_error = "Impossible d'écrire dans le dossier de l'instance."
+		return ""
+	var moved := _move(path, path.get_base_dir().path_join("%s - %s" % [name, version]))
+	last_error = ""
+	return moved if not moved.is_empty() else path
+
+const INSIDE := "Tu es dans cette instance, tu ne peux pas la supprimer."
+
+# À la corbeille de Windows, jamais effacé pour de bon ici. Le jeu principal et celle où l'on est restent.
+static func trash(path: String) -> bool:
+	last_error = ""
+	if not is_instance(path) or not path.begins_with(root + "/"):
+		return false
+	if path == chosen:
+		last_error = INSIDE
+		return false
+	# Le lien vers les effets du jeu principal d'abord : la corbeille n'a rien à voir avec eux. Il est refait s'il le faut (prepare_folders).
+	DirAccess.remove_absolute(path.path_join("shader_cache"))
+	if OS.move_to_trash(path) != OK or DirAccess.dir_exists_absolute(path):
+		last_error = "Windows n'a pas pu mettre « %s » à la corbeille : la supprimer dans l'explorateur." % name_of(path)
+	_sweep()
+	return last_error.is_empty()
+
+# Un simple dossier s'en va ; ce qu'il contient remonte d'un niveau. Rien n'est supprimé.
+static func remove_folder(path: String) -> bool:
+	last_error = ""
+	if is_instance(path) or not path.begins_with(root + "/"):
+		return false
+	var parent := path.get_base_dir()
+	var names := DirAccess.get_directories_at(path)
+	for name in names:
+		if DirAccess.dir_exists_absolute(parent.path_join(name)):
+			last_error = "« %s » existe déjà au-dessus : le renommer d'abord." % name
+			return false
+	for name in names:
+		if _move(path.path_join(name), parent.path_join(name)).is_empty():
+			return false
+	if DirAccess.remove_absolute(path) != OK:
+		last_error = "Ce dossier contient d'autres fichiers : le supprimer dans l'explorateur."
+	return last_error.is_empty()

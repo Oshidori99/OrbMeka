@@ -1,6 +1,6 @@
 extends SceneTree
 # 0.1.3.1 (#251, #313) : l'écran de départ : trois applications tout de suite, sans rien lire du jeu ; le launcher puis le jeu
-# préparés en dessous ; Jouer rouvre le dernier monde ; Paramètres et Mondes du launcher y reviennent.
+# préparés en dessous ; Jouer ouvre l'accueil du jeu ; Paramètres et Mondes du launcher y reviennent.
 const Launcher = preload("res://scripts/menus/launcher.gd")
 const Essais = preload("res://tools/essais.gd")
 var checks := 0
@@ -48,10 +48,12 @@ func _run() -> void:
 	screen.catalog = load("res://scripts/world/world_catalog.gd").new(trial.path_join("mondes.json"))
 	root.add_child(screen)
 	current_scene = screen
-	check(screen.tile_names.values().map(func(label: Label) -> String: return label.text) == ["Jouer", "Launcher", "Rapport de plantage"] and screen.tiles.values().all(func(tile: Button) -> bool: return tile.is_visible_in_tree() and tile.accessibility_name in ["Jouer", "Launcher", "Rapport de plantage"]) and screen.app == null, "three applications at once, before the game")
+	# Sans instances (Web, ici) : trois panneaux ; avec elles : tests/instances_test.gd.
+	var shown: Array = screen.tiles.values().filter(func(tile: Button) -> bool: return tile.is_visible_in_tree())
+	check(screen.tile_names.values().map(func(label: Label) -> String: return label.text) == ["Jouer", "Instances", "Launcher", "Rapport de plantage"] and shown.size() == 3 and not screen.tiles.instances.visible and screen.app == null, "three applications at once, before the game")
 	await process_frame
 	await process_frame
-	var places: Array = screen.tiles.values().map(func(tile: Button) -> Rect2: return tile.get_global_rect())
+	var places: Array = shown.map(func(tile: Button) -> Rect2: return tile.get_global_rect())
 	check(places.all(func(place: Rect2) -> bool: return place.size.y > place.size.x * 1.4 and place.size.y > 600.0) and places[0].end.x < places[1].position.x and places[1].end.x < places[2].position.x and root.get_visible_rect().encloses(places[0].merge(places[2])), "three tall panels side by side, almost the whole screen")
 	check(not places[2].intersects(screen.quit_button.get_global_rect()), "the cross never sits on a panel")
 	check(root.gui_get_focus_owner() == screen.tiles.play and OS.low_processor_usage_mode, "the keyboard starts on Jouer; a still screen is not drawn again")
@@ -125,32 +127,14 @@ func _run() -> void:
 	check(screen.page == "launcher" and app.under_start, "Escape: back to the launcher")
 	await press_escape()
 	check(screen.page == "start", "Escape again: the start screen")
-	# Jouer : l'accueil du jeu la première fois, puis le dernier monde ouvert.
+	# 0.1.3.3 (demande de l'utilisateur) : Jouer ouvre toujours l'accueil du jeu, plus jamais le dernier monde.
+	var one: Dictionary = app.catalog.create_world("Un", "11")
+	app.Catalog.WorldMetadata.opened(app.catalog.world_folder(one.id))
 	screen.tiles.play.pressed.emit()
-	check(app.page == "home" and app.menu_root.visible and Launcher.current_version() in Launcher.played(), "Jouer the first time: the game's home, and the version is noted as played")
+	check(app.page == "home" and app.menu_root.visible and app.active_world == null and Launcher.current_version() in Launcher.played(), "Jouer: the game's home, even with a world played before; the version is noted as played")
 	app.launcher_button.pressed.emit()
 	check(screen.page == "launcher" and app.under_start, "« Aller au launcher » from the game's home")
 	screen.open("start")
-	var one: Dictionary = app.catalog.create_world("Un", "11")
-	var two: Dictionary = app.catalog.create_world("Deux", "22")
-	var three: Dictionary = app.catalog.create_world("Trois", "33")
-	check(app.last_world().is_empty(), "worlds never opened: none is the last one")
-	for step in [[one, "2026-12-24T10:00:00"], [two, "2026-12-24T18:30:00"], [three, "2026-12-23T23:59:59"]]:
-		var place: String = app.catalog.world_folder(step[0].id)
-		var stats: Dictionary = app.Catalog.WorldMetadata.read_stats(place)
-		stats.derniere_ouverture = step[1]
-		app.Catalog.WorldMetadata.write_stats(place, stats)
-	check(app.last_world() == {"list": "default", "id": two.id}, "the last world is the one opened most recently")
-	# Cliqué avant que le code du monde soit lu : dit sur le panneau, rien ne se fige ; ouvrir autre chose l'annule.
-	screen.tiles.play.pressed.emit()
-	check(screen.layer.visible and screen.wanted == "continue" and screen.tile_names.play.text == "Ouverture du jeu…" and app.page != "loading", "Jouer before the world's code is read: said on the panel, nothing freezes")
-	screen.open("start")
-	check(screen.wanted.is_empty() and screen.tile_names.play.text == "Jouer", "opening something else cancels it")
-	ResourceLoader.load_threaded_get(app.WORLD_SCENE_PATH)
-	# Un ancien monde demande toujours avant de s'ouvrir.
-	two.generation.version = 1
-	screen.tiles.play.pressed.emit()
-	check(app.page == "old_world_confirm" and app.pending_old_world == two.id, "Jouer: the last world, with the usual warning when it is an old one")
 	check(Input.mouse_mode == Input.MOUSE_MODE_VISIBLE, "verification never captures pointer")
 	root.remove_child(screen)
 	screen.free()

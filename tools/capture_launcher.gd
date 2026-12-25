@@ -2,8 +2,9 @@ extends SceneTree
 # 0.1.3.1 (#251) : l'écran de départ et le launcher, comme au vrai lancement (scenes/start.tscn), en sombre puis en clair ; et le
 # temps de chaque étape (écran affiché, launcher prêt, jeu prêt). Fenêtre hors écran, sans clavier ni souris, réglages, mondes et
 # versions d'essai, sans Internet :
-#   & '<Godot>' --path . --position 20000,20000 --resolution 1280x720 --script res://tools/capture_launcher.gd -- <dossier> [taille du texte] [monde]
-# « monde » : seulement Jouer, qui rouvre le dernier monde ; « launcher » : seulement les pages, sans ouvrir de monde.
+#   & '<Godot>' --path . --position 20000,20000 --resolution 1280x720 --script res://tools/capture_launcher.gd -- <dossier> [taille du texte] [launcher]
+# « launcher » : seulement les pages, sans Jouer.
+# 0.1.3.3 (#442) : trois colonnes au départ ; les instances : tools/capture_instances.gd.
 # 0.1.3.2 (#273, #440) : aussi la barre d'un téléchargement, le chevron d'une version et les deux questions sur les mondes.
 const Essais = preload("res://tools/essais.gd")
 const Launcher = preload("res://scripts/menus/launcher.gd")
@@ -75,7 +76,7 @@ func _run() -> void:
 	page.library.put_in("0.1.2.4", "Pour montrer")
 	page.library.put_in("0.1.2.1", "Pour montrer")
 	page.library.put_in("0.0.9.8", "Vieux souvenirs")
-	for mode: String in [] if args.size() > 2 and args[2] == "monde" else ["dark", "light"]:
+	for mode: String in ["dark", "light"]:
 		var suffix := "_clair" if mode == "light" else ""
 		screen.settings.values.theme_mode = mode
 		page.open_versions = {}
@@ -137,28 +138,14 @@ func _run() -> void:
 		Essais.effacer(trial_name)
 		quit()
 		return
-	# Jouer : le dernier monde s'ouvre directement.
+	# Jouer : l'accueil du jeu.
 	screen.settings.values.theme_mode = "dark"
 	screen.open("start")
 	await frames(10)
-	var app: Control = screen.app
-	var world: Dictionary = app.catalog.create_world("Essai", "123")
-	app.catalog.WorldMetadata.opened(app.catalog.world_folder(world.id))
 	var clicked := Time.get_ticks_msec()
 	screen.tiles.play.pressed.emit()
-	print("TEMPS clic sur Jouer : %d ms de calcul, page « %s »" % [Time.get_ticks_msec() - clicked, app.page])
-	await shot("9_chargement")
-	while not is_instance_valid(app.active_world) or app.page == "loading":
-		if (app.page == "home" and not screen.layer.visible) or Time.get_ticks_msec() - clicked > 40000:
-			print("ERREUR : le dernier monde ne s'est pas ouvert (page « %s »)" % app.page)
-			break
-		await process_frame
-	print("TEMPS dans le monde : %d ms" % (Time.get_ticks_msec() - clicked))
-	await frames(60)
-	await shot("10_monde")
-	if is_instance_valid(app.active_world):
-		app.return_to_worlds()
-	await frames(5)
+	print("TEMPS clic sur Jouer : %d ms, page « %s »" % [Time.get_ticks_msec() - clicked, screen.app.page])
+	await shot("9_accueil")
 	root.remove_child(screen)
 	screen.free()
 	Essais.effacer(trial_name)

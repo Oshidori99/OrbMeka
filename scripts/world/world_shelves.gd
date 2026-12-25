@@ -67,9 +67,17 @@ static func old_text(item: Dictionary) -> String:
 
 # La version la plus récente du jeu qui a ouvert ce monde (« » : jamais notée).
 func version_of(id: String) -> String:
+	return _read_versions(id)[1]
+
+# Celle qui l'a créé (0.1.3.3 ; « » : avant la 0.0.7.10, jamais notée).
+func made_with(id: String) -> String:
+	return _read_versions(id)[0]
+
+func _read_versions(id: String) -> Array:
 	if not _versions.has(id):
 		var list := list_of(id)
-		_versions[id] = "" if list.is_empty() else Copies.WorldMetadata.world_version(Copies.WorldMetadata.read_stats(catalogs[list].world_folder(id)))
+		var stats: Dictionary = {} if list.is_empty() else Copies.WorldMetadata.read_stats(catalogs[list].world_folder(id))
+		_versions[id] = [str(stats.get("version_creation", "")), Copies.WorldMetadata.world_version(stats)]
 	return _versions[id]
 
 # Lues une fois par affichage de la liste (un petit fichier par monde).

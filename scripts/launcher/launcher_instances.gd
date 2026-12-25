@@ -1,0 +1,377 @@
+extends Control
+# La page « Instances » (0.1.3.3, #442) : le jeu principal, puis les instances et leurs dossiers, comme dans l'explorateur. Un clic sur
+# une ligne la met seulement en surbrillance ; « Entrer » fait passer dans l'instance, sans lancer le jeu et sans quitter la page (on
+# joue avec « Jouer », sur le bureau) ; « Tu es ici » là où l'on est. Puis, en image : changer de version, copier des mondes, ouvrir son
+# dossier, nom et place, corbeille. En haut à droite : un dossier avec un petit plus vert, et un simple plus vert pour une nouvelle instance.
+# Les dossiers eux-mêmes : instances.gd ; les mondes et le choix d'une version : launcher_page.gd.
+const Instances = preload("res://scripts/launcher/instances.gd")
+const Launcher = preload("res://scripts/menus/launcher.gd")
+const Notes = preload("res://scripts/launcher/launcher_notes.gd")
+const Worlds = preload("res://scripts/launcher/launcher_worlds.gd")
+const LauncherTheme = preload("res://scripts/launcher/launcher_theme.gd")
+const MenuImages = preload("res://scripts/menus/menu_images.gd")
+const ICON := 32.0
+const SHIFT := 46
+const ROW := 74.0
+
+signal back_wanted
+signal desk_wanted
+# Une version à choisir dans le launcher : (ce qui est demandé, l'image des boutons, ce qu'il faut en faire).
+signal pick_wanted(words: String, image: String, done: Callable)
+signal opened
+
+# Le launcher, préparé par start_screen.gd : c'est lui qui copie et qui lance.
+var launcher_page: Control
+var back_button: Button
+var desk_button: Button
+var add_folder_button: Button
+var add_button: Button
+var list: VBoxContainer
+var status: RichTextLabel
+var questions: ColorRect
+# Lignes affichées : {chemin: {"row", "here", "enter", "version", "worlds", "folder", "edit", "remove"…}}.
+var rows := {}
+# La ligne en surbrillance (un clic).
+var picked := ""
+var closed := {}
+
+func _ready() -> void:
+	name = "InstancesPage"
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var margin := MarginContainer.new()
+	for side in ["left", "right", "top", "bottom"]:
+		margin.add_theme_constant_override("margin_" + side, 22 if side in ["left", "right"] else 14)
+	add_child(margin)
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 12)
+	margin.add_child(column)
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 12)
+	column.add_child(top)
+	back_button = Button.new()
+	back_button.text = "←"
+	back_button.tooltip_text = "Retour"
+	back_button.accessibility_name = back_button.tooltip_text
+	back_button.custom_minimum_size = Vector2(46, 42)
+	back_button.pressed.connect(func() -> void: back_wanted.emit())
+	top.add_child(back_button)
+	var title := _text("Instances", top, "OrbSection")
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	add_folder_button = _image_button("pinceau_dossier_plus", "Nouveau dossier", top, new_folder, 44.0)
+	add_button = _image_button("launcher_plus", "Nouvelle instance", top, new_instance, 44.0)
+	desk_button = LauncherTheme.cross(LauncherTheme.TO_DESK, func() -> void: desk_wanted.emit())
+	top.add_child(desk_button)
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.follow_focus = true
+	column.add_child(scroll)
+	list = VBoxContainer.new()
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.add_theme_constant_override("separation", 6)
+	scroll.add_child(list)
+	status = _text("", column, "OrbNote")
+	questions = Worlds.new()
+	add_child(questions)
+	questions.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+func _text(words: String, parent: Node, kind := "") -> RichTextLabel:
+	var label: RichTextLabel = Notes._label()
+	label.text = words
+	label.theme_type_variation = kind
+	parent.add_child(label)
+	return label
+
+func _image_button(image: String, tip: String, parent: Node, action: Callable, size := ICON) -> Button:
+	var button := Button.new()
+	button.theme_type_variation = "LauncherIcon"
+	button.icon = MenuImages.texture(image)
+	button.expand_icon = true
+	button.tooltip_text = tip
+	button.accessibility_name = tip
+	button.custom_minimum_size = Vector2(size + 10.0, size + 10.0)
+	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	button.pressed.connect(action)
+	parent.add_child(button)
+	if launcher_page != null and launcher_page.attach_sound.is_valid():
+		launcher_page.attach_sound.call(button)
+	return button
+
+# --- Afficher ---
+
+# Les dossiers sont relus à chaque ouverture : le joueur a pu les ranger dans l'explorateur.
+func open(words := "") -> void:
+	questions.close()
+	picked = Instances.chosen
+	fill(words if not words.is_empty() else Instances.news)
+	Instances.news = ""
+
+func focus_first() -> void:
+	if questions.visible:
+		questions.focus_first()
+	elif rows.has(Instances.chosen):
+		rows[Instances.chosen].row.grab_focus()
+	else:
+		back_button.grab_focus()
+
+func fill(words := "") -> void:
+	rows = {}
+	for node in list.get_children():
+		list.remove_child(node)
+		node.queue_free()
+	_add_instance({"path": "", "name": Instances.MAIN, "depth": 0, "version": Instances.version_of("")})
+	for entry: Dictionary in Instances.scan(closed):
+		if entry.folder:
+			_add_folder(entry)
+		else:
+			_add_instance(entry)
+	status.text = words if not words.is_empty() else "Launcher %d · organisation des instances : %d" % [Instances.LAUNCHER, Instances.LAYOUT]
+
+func say(words: String) -> void:
+	status.text = words
+
+# Une ligne : un grand bouton (le fond), et dessus l'image, le nom, une ligne dessous, puis les petits boutons.
+func _row(entry: Dictionary, image: String, under: String, action: Callable, tip: String) -> Dictionary:
+	var shift := MarginContainer.new()
+	shift.add_theme_constant_override("margin_left", mini(entry.depth, 6) * SHIFT)
+	list.add_child(shift)
+	var button := Button.new()
+	button.theme_type_variation = "LauncherTab"
+	button.custom_minimum_size.y = ROW
+	button.tooltip_text = tip
+	button.accessibility_name = "%s, %s" % [entry.name, under]
+	button.pressed.connect(action)
+	shift.add_child(button)
+	var line := HBoxContainer.new()
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	line.add_theme_constant_override("separation", 10)
+	button.add_child(line)
+	line.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 8)
+	# Textes agrandis (Paramètres → Vidéo) : la ligne grandit avec eux.
+	line.minimum_size_changed.connect(func() -> void: button.custom_minimum_size.y = maxf(ROW, line.get_combined_minimum_size().y + 16.0))
+	var picture := TextureRect.new()
+	picture.texture = MenuImages.texture(image)
+	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	picture.custom_minimum_size = Vector2(54, 54)
+	picture.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	line.add_child(picture)
+	var words := VBoxContainer.new()
+	words.add_theme_constant_override("separation", 0)
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	line.add_child(words)
+	for each: Array in [[entry.name, ""], [under, "OrbNote"]]:
+		var label := _text(each[0], words, each[1])
+		label.autowrap_mode = TextServer.AUTOWRAP_OFF
+		label.clip_contents = true
+		label.selection_enabled = false
+		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if each[1].is_empty():
+			label.add_theme_font_size_override("normal_font_size", roundi(label.get_theme_font_size("normal_font_size") * 1.3))
+	return {"row": button, "line": line}
+
+static func worlds_text(count: int) -> String:
+	return "aucun monde" if count == 0 else ("1 monde" if count == 1 else "%d mondes" % count)
+
+func _add_instance(entry: Dictionary) -> void:
+	var path: String = entry.path
+	var row := _row(entry, "launcher_depart_jouer" if path.is_empty() else "launcher_instance", ("Le jeu, comme toujours · version %s · %s" % [entry.version, worlds_text(Instances.count_worlds(path))]) if path.is_empty() else "Instance · version %s · organisation %d · %s" % [entry.version, Instances.layout_of(path), worlds_text(Instances.count_worlds(path))], highlight.bind(path), entry.name)
+	row.here = path == Instances.chosen
+	if row.here:
+		row.row.theme_type_variation = "LauncherHere"
+		var here := _text("Tu es ici", row.line)
+		here.autowrap_mode = TextServer.AUTOWRAP_OFF
+		here.fit_content = true
+		here.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		here.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.row.accessibility_name += ", tu es ici"
+	else:
+		row.enter = _image_button("launcher_entrer", "Entrer dans « %s », sans lancer le jeu" % entry.name, row.line, enter.bind(path), 42.0)
+	if path.is_empty():
+		_gap(row.line)
+	else:
+		row.version = _image_button("launcher_changer_version", "Changer de version", row.line, change_version.bind(path))
+	row.worlds = _image_button("reglage_mondes", "Copier des mondes dans une autre instance", row.line, copy_worlds.bind(path))
+	row.folder = _image_button("launcher_ouvrir_dossier", "Ouvrir le dossier", row.line, open_folder.bind(path))
+	if path.is_empty():
+		_gap(row.line)
+		_gap(row.line)
+	else:
+		row.edit = _image_button("pinceau_renommer", "Renommer ou ranger", row.line, edit.bind(path))
+		row.remove = _image_button("launcher_corbeille", "Mettre à la corbeille", row.line, remove.bind(path))
+	rows[path] = row
+	_show_picked(path)
+
+# La place d'un bouton que le jeu principal n'a pas : les autres restent alignés.
+func _gap(line: HBoxContainer) -> void:
+	var gap := Control.new()
+	gap.custom_minimum_size.x = ICON + 10.0
+	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	line.add_child(gap)
+
+func _add_folder(entry: Dictionary) -> void:
+	var path: String = entry.path
+	var count: int = entry.count
+	var row := _row(entry, "launcher_dossier", "Dossier · " + ("vide" if count == 0 else ("1 instance" if count == 1 else "%d instances" % count)), toggle.bind(path), "Déplier ou replier")
+	row.row.flat = true
+	var chevron := TextureRect.new()
+	chevron.texture = MenuImages.texture("launcher_chevron" if closed.has(path) else "launcher_chevron_ouvert")
+	chevron.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	chevron.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	chevron.custom_minimum_size = Vector2(22, 22)
+	chevron.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	chevron.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.line.add_child(chevron)
+	row.line.move_child(chevron, 0)
+	row.add = _image_button("launcher_plus", "Nouvelle instance dans ce dossier", row.line, new_instance.bind(path))
+	row.folder = _image_button("launcher_ouvrir_dossier", "Ouvrir le dossier", row.line, open_folder.bind(path))
+	row.edit = _image_button("pinceau_renommer", "Renommer ou ranger", row.line, edit.bind(path))
+	row.remove = _image_button("launcher_corbeille", "Enlever le dossier ; ses instances restent", row.line, remove_folder.bind(path))
+	rows[path] = row
+
+# Un clic : la ligne se voit mieux, rien d'autre ne change.
+func highlight(path: String) -> void:
+	var before := picked
+	picked = path
+	for each: String in [before, path]:
+		if rows.has(each):
+			_show_picked(each)
+
+func _show_picked(path: String) -> void:
+	if rows[path].has("here") and not rows[path].here:
+		rows[path].row.theme_type_variation = "LauncherPicked" if path == picked else "LauncherTab"
+
+func toggle(path: String) -> void:
+	if closed.has(path):
+		closed.erase(path)
+	else:
+		closed[path] = true
+	fill()
+	if rows.has(path):
+		rows[path].row.grab_focus()
+
+# --- Agir ---
+
+# Une copie ou une partie est en cours, ici ou dans une instance ouverte par un autre launcher (paths) : rien ne bouge.
+func _busy(paths := []) -> bool:
+	var wrong := "Un instant : une copie, un téléchargement ou une partie est en cours." if launcher_page.busy() else ""
+	for path: String in paths:
+		if wrong.is_empty() and launcher_page.open_elsewhere(path):
+			wrong = "« %s » est encore ouverte dans une autre version du jeu : la fermer d'abord." % Instances.name_of(path)
+	if not wrong.is_empty():
+		say(wrong)
+		return true
+	return false
+
+# Trop récente, ou partie ailleurs entre-temps.
+func _refused(path: String) -> bool:
+	if Instances.gone(path) or Instances.too_new(path):
+		fill(Instances.last_error)
+		return true
+	return false
+
+func enter(path: String) -> void:
+	if _busy() or _refused(path):
+		return
+	# Même version que ce programme : l'écran est refait dans ses données, et le dit en revenant ici.
+	Instances.news = "Tu es dans « %s ». Pour y jouer : Jouer, sur le bureau." % Instances.name_of(path)
+	launcher_page.choose_instance(path)
+	if not Instances.last_error.is_empty():
+		Instances.news = ""
+		say(Instances.last_error)
+
+func new_instance(place := "") -> void:
+	if not _busy():
+		pick_wanted.emit("Choisir la version de la nouvelle instance", "launcher_plus", func(version: String) -> void:
+			opened.emit()
+			launcher_page.ask_new_instance(version, "instances", questions, place))
+
+func change_version(path: String) -> void:
+	if not _busy([path]) and not _refused(path):
+		pick_wanted.emit("Choisir la version de « %s »" % Instances.name_of(path), "launcher_changer_version", func(version: String) -> void:
+			opened.emit()
+			if version != Instances.version_of(path):
+				launcher_page.change_version(path, version))
+
+func new_folder() -> void:
+	if _busy():
+		return
+	questions.ask_name("Nouveau dossier", "", Instances.MAX_NAME, Instances.folders(), "", func(words: String, place: String) -> String:
+		var made := Instances.create_folder(place, words)
+		if made.is_empty():
+			return Instances.last_error
+		fill()
+		return "", "Créer")
+
+func edit(path: String) -> void:
+	if _busy(_inside(path)):
+		return
+	var parent := path.get_base_dir()
+	var name := Instances.name_of(path)
+	questions.ask_name("« %s »" % name, name, Instances.MAX_NAME, Instances.folders(path), "" if parent == Instances.root else parent, func(words: String, place: String) -> String:
+		if Instances.arrange(path, words, place).is_empty():
+			return Instances.last_error
+		# Une instance ouverte ici change d'adresse : le launcher suit.
+		launcher_page.instance_chosen.emit(false, "instances")
+		return "")
+
+# Les instances d'un dossier, ou elle-même.
+func _inside(path: String) -> Array:
+	return Instances.scan().filter(func(entry: Dictionary) -> bool: return not entry.folder and (entry.path + "/").begins_with(path + "/")).map(func(entry: Dictionary) -> String: return entry.path)
+
+func remove(path: String) -> void:
+	if _busy([path]):
+		return
+	if path == Instances.chosen:
+		questions.ask(Instances.INSIDE, "Entrer d'abord dans une autre instance, ou dans le jeu principal.", [], "D'accord")
+		return
+	var count := Instances.count_worlds(path)
+	questions.ask("Mettre « %s » à la corbeille ?" % Instances.name_of(path), "Avec %s et ses réglages. La corbeille de Windows permet de la reprendre, sauf si elle est désactivée ou trop petite." % ("ses %d mondes" % count if count > 1 else ("son monde" if count == 1 else "ses copies")), [
+		["Mettre à la corbeille", func() -> void: fill("Mise à la corbeille." if Instances.trash(path) else Instances.last_error)]])
+
+func remove_folder(path: String) -> void:
+	if _busy(_inside(path)):
+		return
+	# Même arrêté en route : ce qui est déjà remonté a changé d'adresse, le launcher suit.
+	if not Instances.remove_folder(path):
+		Instances.news = Instances.last_error
+	launcher_page.instance_chosen.emit(false, "instances")
+
+func open_folder(path: String) -> void:
+	OS.shell_open(Instances.data_of(path) if path.is_empty() else path)
+
+func copy_worlds(path: String) -> void:
+	if _busy() or _refused(path):
+		return
+	var from := Instances.index_of(path)
+	if from.is_empty():
+		say(Instances.last_error)
+		return
+	var targets := [{"path": "", "name": Instances.MAIN, "version": Instances.version_of("")}] + Instances.scan().filter(func(entry: Dictionary) -> bool: return not entry.folder)
+	targets = targets.filter(func(entry: Dictionary) -> bool: return entry.path != path and not Instances.too_new(entry.path))
+	var worlds: Array = launcher_page.copies().worlds_of(from)
+	questions.ask_copy_to(Instances.name_of(path), worlds, targets, func(to: String, ids: Array) -> void: _copy_to(path, worlds, to, ids))
+
+# Vers une version plus ancienne que l'un de ces mondes : dit avant.
+func _copy_to(path: String, worlds: Array, to: String, ids: Array) -> void:
+	if _busy([to]) or _refused(to):
+		return
+	var version := Instances.version_of(to)
+	var newer := worlds.filter(func(world: Dictionary) -> bool: return world.id in ids and (world.version.is_empty() or Launcher.older(version, world.version)))
+	var go := func() -> void:
+		launcher_page.send_worlds(ids.map(func(id: String) -> Array: return [path, id]), to, func(wrong: String) -> void:
+			fill(wrong if not wrong.is_empty() else "%s dans « %s »." % ["1 monde copié" if ids.size() == 1 else "%d mondes copiés" % ids.size(), Instances.name_of(to)]))
+		say("Copie des mondes…")
+	if to.is_empty():
+		# Le jeu principal s'ouvre avec ce programme, même si une version plus ancienne y a joué en dernier.
+		newer = worlds.filter(func(world: Dictionary) -> bool: return world.id in ids and Launcher.older(Launcher.current_version(), world.version if not world.version.is_empty() else "0.0"))
+	if newer.is_empty():
+		go.call()
+		return
+	questions.ask("« %s » est dans une version plus ancienne" % Instances.name_of(to), "%s : la %s peut lui faire perdre des choses, ou ne pas l'ouvrir. L'original ne bouge pas." % [
+		"« %s »" % newer[0].name if newer.size() == 1 else "%d mondes" % newer.size(), version], [["Copier quand même", go]])

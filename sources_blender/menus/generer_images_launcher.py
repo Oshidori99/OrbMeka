@@ -50,6 +50,34 @@ def img_depart_plantage():
     plate("Gaze", band_frame, box(0.0, 0.0, 0.34, 0.32), 0.12, 0.03, "creme", 0.02)
 
 
+def islet(frame, x, y, s):
+    points = lambda shape: [(x + a * s, y + b * s) for a, b in shape]
+    plate("Terre", frame, points([(-0.86, -0.3), (0.86, -0.3), (0.5, -0.74), (0.05, -0.9), (-0.42, -0.78)]), 0.16, 0.34, "terre", 0.03)
+    plate("Herbe", frame, points(box(0.0, -0.2, 1.8, 0.26)), 0.12, 0.44, "vert", 0.04)
+
+
+def world_box(frame, x, y, color, back):
+    # Une boîte ouverte, avec son petit monde dedans.
+    plate("Fond", frame, box(x, y, 1.12, 1.12), -0.12, 0.12, back, 0.0)
+    for cx, cy, w, h in ((x, y + 0.56, 1.34, 0.2), (x, y - 0.56, 1.34, 0.2), (x - 0.57, y, 0.2, 1.12), (x + 0.57, y, 0.2, 1.12)):
+        plate("Bord", frame, box(cx, cy, w, h), -0.14, 0.62, color, 0.05)
+    islet(frame, x, y - 0.12, 0.5)
+
+
+def tree(frame, x, y):
+    plate("Tronc", frame, box(x, y, 0.1, 0.34), 0.24, 0.12, "cuir", 0.02)
+    ball("Feuilles", frame, x, y + 0.26, 0.32, 0.2, "feuille")
+
+
+def img_depart_instances():
+    # 0.1.3.3 (#442) : deux boîtes séparées, chacune avec son monde : ce qui se passe dans l'une ne touche pas l'autre.
+    frame = facing(0.3, 0.05)
+    world_box(frame, -0.52, 0.5, "violet", "lavande")
+    world_box(frame, 0.52, -0.5, "turquoise", "creme")
+    tree(frame, -0.52, 0.5)
+    plate("Mont", frame, [(0.22, -0.68), (0.82, -0.68), (0.62, -0.26), (0.46, -0.16)], 0.2, 0.2, "acier", 0.03)
+
+
 # --- Boutons d'une ligne ---
 
 def img_jouer():
@@ -122,7 +150,50 @@ def img_telecharger():
     plate("Fleche", frame, arrow_up(0.0, 1.1, -0.54, 0.31, 0.78, 0.74), 0.0, 0.3, "turquoise", 0.06)
 
 
-ORDRE = ["depart_jouer", "depart_launcher", "depart_plantage", "jouer", "info", "signet", "signet_plein", "chevron", "chevron_ouvert", "sur_pc",
+def img_instance():
+    # Une seule boîte, avec son monde.
+    big = facing(0.3, 0.05) @ Matrix.Scale(1.62, 4)
+    world_box(big, 0.0, 0.0, "violet", "lavande")
+    tree(big, 0.0, 0.0)
+
+
+def img_plus():
+    # Nouvelle instance : juste un plus vert (choix de l'utilisateur).
+    plate("Plus", facing(), [(-0.3, -1.0), (0.3, -1.0), (0.3, -0.3), (1.0, -0.3), (1.0, 0.3), (0.3, 0.3), (0.3, 1.0), (-0.3, 1.0), (-0.3, 0.3),
+          (-1.0, 0.3), (-1.0, -0.3), (-0.3, -0.3)], 0.0, 0.28, "vert", 0.07)
+
+
+def img_changer_version():
+    # Deux versions, et les flèches qui passent de l'une à l'autre.
+    frame = facing()
+    for y, color in ((0.62, "turquoise"), (-0.62, "violet")):
+        plate("Version", frame, box(-0.42, y, 1.3, 0.5), 0.0, 0.3, color, 0.08)
+        ball("Point", frame, -0.8, y, 0.32, 0.1, "jaune")
+    plate("Monte", frame, arrow_up(0.55, -0.95, 0.95, 0.12, 0.3, 0.42), 0.0, 0.26, "jaune", 0.04)
+    plate("Descend", frame, arrow_up(1.05, 0.95, -0.95, 0.12, 0.3, 0.42), 0.32, 0.26, "orange", 0.04)
+
+
+def img_corbeille():
+    # Supprimer : une corbeille, son couvercle un peu ouvert (la croix rouge, elle, ferme l'application).
+    frame = facing()
+    plate("Bac", frame, [(-0.72, 0.42), (0.72, 0.42), (0.56, -1.1), (-0.56, -1.1)], 0.0, 0.3, "acier", 0.07)
+    for x in (-0.3, 0.0, 0.3):
+        plate("Rainure", frame, pill(x * 1.1, 0.14, x * 0.9, -0.8, 0.065), 0.3, 0.04, "encre", 0.0)
+    lid = frame @ Matrix.Translation((0.0, 0.66, 0.0)) @ Matrix.Rotation(math.radians(9.0), 4, "Z")
+    plate("Couvercle", lid, box(0.0, 0.0, 1.8, 0.26), 0.04, 0.34, "rouge", 0.07)
+    plate("Poignee", lid, box(0.0, 0.24, 0.56, 0.24), 0.08, 0.24, "rouge", 0.06)
+
+
+def img_entrer():
+    # Entrer dans une instance : une porte ouverte, et le triangle vert de Jouer qui passe dedans.
+    frame = facing()
+    plate("Cadre", frame, [(-0.2, -1.1), (1.05, -1.1), (1.05, 1.1), (-0.2, 1.1)], 0.0, 0.2, "violet", 0.06)
+    plate("Dedans", frame, box(0.43, -0.06, 0.86, 1.86), 0.2, 0.03, "encre", 0.0)
+    plate("Porte", frame, [(0.86, -0.99), (1.3, -1.24), (1.3, 1.02), (0.86, 0.87)], 0.24, 0.1, "lavande", 0.03)
+    plate("Triangle", frame, [(x * 0.66 - 0.42, y * 0.66) for x, y in TRIANGLE], 0.4, 0.26, "vert", 0.07)
+
+
+ORDRE = ["corbeille", "entrer", "instance", "plus", "changer_version", "depart_instances", "depart_jouer", "depart_launcher", "depart_plantage", "jouer", "info", "signet", "signet_plein", "chevron", "chevron_ouvert", "sur_pc",
          "ouvrir_dossier", "dossier", "telecharger"]
 
 _studio = studio()

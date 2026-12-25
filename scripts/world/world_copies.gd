@@ -22,16 +22,19 @@ const MANY := 3
 # Les versions du jeu notent leur numéro dans le monde depuis la 0.0.7.10 : sans numéro, la dernière ouverture est plus ancienne.
 const BEFORE_NOTES := "0.0.7.9"
 const RETURN_FILE := "retour.json"
+# Fin du dossier de données du jeu (instances.gd : TAIL).
+const DATA := "/app_userdata/OrbMeka"
 
 static var last_error := ""
 
 # --- Où sont les mondes (les trois listes, à partir de worlds.json) ---
 
 static func places(index_path: String) -> Dictionary:
-	var real := index_path == "user://worlds.json"
-	var base := Store.ROOT if real else index_path.get_basename()
+	# 0.1.3.3 (#442) : les mondes d'une autre instance sont rangés comme ceux du jeu (l'adresse vient de instances.gd : index_of).
+	var real := index_path == "user://worlds.json" or index_path.ends_with(DATA + "/worlds.json")
+	var base := index_path.get_base_dir().path_join(Store.ROOT.get_file()) if real else index_path.get_basename()
 	return {
-		"default": {"index": index_path, "root": Store.ROOT if real else base + "-mondes"},
+		"default": {"index": index_path, "root": base if real else base + "-mondes"},
 		"secure": {"index": base + "-securises.json", "root": base + "-securises"},
 		"versions": {"index": base + "-versions.json", "root": base + "-versions"},
 	}
@@ -402,12 +405,7 @@ static func revive(index_path: String, list_name: String, folder_name: String, n
 			names.append(other.name.to_lower())
 	while item.id in ids or not Store.valid_id(item.id):
 		item.id = str(randi())
-	var first: String = item.name
-	var number := 2
-	while item.name.to_lower() in names:
-		var end := " (%d)" % number
-		item.name = first.left(48 - end.length()) + end
-		number += 1
+	item.name = _free_name(item.name, names)
 	if not _put_back(folder, name, item):
 		last_error = "La copie n'a pas pu être reprise ; elle est toujours là, réessayez."
 		return ""
@@ -417,10 +415,101 @@ static func revive(index_path: String, list_name: String, folder_name: String, n
 		return ""
 	return item.id
 
+# --- Une copie dans une autre instance (0.1.3.3, #442) : l'original ne bouge pas ---
+
+# Tous les mondes d'une instance : [{"id", "name", "version": la plus récente qui l'a ouvert, "versions": « création → la plus récente », toujours les deux}].
+static func worlds_of(index_path: String) -> Array:
+	var result := []
+	var all := places(index_path)
+	for list_name: String in all:
+		for item: Dictionary in _worlds(all[list_name].index):
+			var stats := WorldMetadata.read_stats(_folder(all[list_name].root, item))
+			var version := WorldMetadata.world_version(stats)
+			result.append({"id": item.id, "name": item.name, "version": version, "versions": "%s → %s" % [str(stats.get("version_creation", "inconnue")), version if not version.is_empty() else "inconnue"]})
+	return result
+
+# Une copie de sécurité de chaque monde, sauf ceux qui en ont déjà une identique. Faux : l'une a échoué (last_error).
+static func protect(index_path: String, why: String) -> bool:
+	for each: Dictionary in worlds_of(index_path):
+		var at := find(index_path, each.id)
+		if not recover(at.folder):
+			last_error = "« %s » : la copie reprise n'a pas pu être finie." % each.name
+			return false
+		if FileAccess.file_exists(at.folder.path_join(Store.BASE_FILE)) and ensure(at.folder, at.item, why).is_empty():
+			last_error = "« %s » : %s" % [each.name, last_error]
+			return false
+	return true
+
+# Avant la 0.0.5.20, le dossier d'un monde est son identifiant : un autre nom y serait recommencé vide.
+const NAMED_FOLDERS := "0.0.5.20"
+
+# version : celle de l'instance d'arrivée. Renvoie le nom du monde là-bas (« Nom (2) » s'il était pris), ou "" (last_error).
+# Ses copies de sécurité restent avec l'original.
+static func send(from_index: String, id: String, to_index: String, version: String) -> String:
+	last_error = ""
+	var at := find(from_index, id)
+	if at.is_empty() or at.folder.is_empty() or not recover(at.folder) or not FileAccess.file_exists(at.folder.path_join(Store.BASE_FILE)):
+		last_error = "Le dossier de ce monde est introuvable."
+		return ""
+	var all := places(to_index)
+	var place: Dictionary = all.default
+	var data := _read(place.index)
+	if not data.get("worlds") is Array:
+		if FileAccess.file_exists(place.index):
+			last_error = "La liste des mondes d'arrivée est illisible ; le fichier est conservé."
+			return ""
+		data = {"version": 1, "worlds": []}
+	var ids := []
+	var names := []
+	for list_name: String in all:
+		for other: Dictionary in _worlds(all[list_name].index):
+			ids.append(other.id)
+			names.append(other.name.to_lower())
+	var item: Dictionary = at.item.duplicate(true)
+	var taken: Array = Array(DirAccess.get_directories_at(place.root)) if DirAccess.dir_exists_absolute(place.root) else []
+	while item.id in ids or item.id in taken or not Store.valid_id(item.id):
+		item.id = str(randi())
+	item.name = _free_name(item.name, names)
+	var folder_name: String = item.id
+	if Launcher.older(version, NAMED_FOLDERS):
+		item.erase("folder")
+	else:
+		folder_name = Store.unique_folder_name(item.name, taken)
+		item.folder = folder_name
+	# D'abord à côté, relue, puis à sa place : jamais un monde à moitié copié dans la liste.
+	var draft: String = place.root.path_join(DRAFT)
+	Store.delete_folder(draft)
+	var whole := Store.copy_folder(at.folder, draft, [FOLDER]) and fingerprint(draft) == fingerprint(at.folder)
+	if whole and (item.id != at.item.id or item.name != at.item.name):
+		var base := _read(draft.path_join(Store.BASE_FILE))
+		base.id = item.id
+		base.nom = item.name
+		whole = Store.write_json(draft.path_join(Store.BASE_FILE), _whole(base), true)
+	if not whole or not _rename(draft, place.root.path_join(folder_name)):
+		Store.delete_folder(draft)
+		last_error = "« %s » n'a pas pu être copié (place sur le disque ?)." % at.item.name
+		return ""
+	data.worlds.append(item)
+	if not _write_index(place.index, data):
+		Store.delete_folder(place.root.path_join(folder_name))
+		last_error = "La liste des mondes d'arrivée n'a pas pu être enregistrée."
+		return ""
+	return item.name
+
+# « Nom », ou « Nom (2) »… ; names : en minuscules.
+static func _free_name(first: String, names: Array) -> String:
+	var name := first
+	var number := 2
+	while name.to_lower() in names:
+		var end := " (%d)" % number
+		name = first.left(48 - end.length()) + end
+		number += 1
+	return name
+
 # --- Launcher : avant de lancer une autre version, puis au retour ---
 
 static func return_path() -> String:
-	return Launcher.root.path_join(RETURN_FILE)
+	return Launcher.notes_folder().path_join(RETURN_FILE)
 
 # Les mondes qu'une version peut abîmer : ouverts par une version plus récente qu'elle.
 # [{"list", "id", "name", "folder", "item", "version", "count", "size", "same": copie identique ou "", "print": son empreinte}]
@@ -493,8 +582,8 @@ static func waiting() -> bool:
 	return FileAccess.file_exists(return_path())
 
 # Le programme noté tourne-t-il encore ? Seulement après une fermeture du launcher (Windows).
-static func still_open() -> bool:
-	var pid := int(_read(return_path()).get("programme", 0))
+static func still_open(note := return_path()) -> bool:
+	var pid := int(_read(note).get("programme", 0))
 	if pid <= 0 or not OS.has_feature("windows"):
 		return false
 	var output := []

@@ -1,0 +1,377 @@
+extends SceneTree
+# 0.1.3.3 (#442) : les instances : dossiers à part, noms, rangement, choix (ce programme passe dans leurs données), copie d'un monde,
+# version trop ancienne, page et écran de départ. Tout dans un dossier d'essai ; aucun programme n'est lancé, rien ne va à la corbeille.
+const Launcher = preload("res://scripts/menus/launcher.gd")
+const Instances = preload("res://scripts/launcher/instances.gd")
+const Copies = preload("res://scripts/world/world_copies.gd")
+const Catalog = preload("res://scripts/world/world_catalog.gd")
+const Essais = preload("res://tools/essais.gd")
+var checks := 0
+var failures := 0
+var trial := ""
+
+func _initialize() -> void:
+	call_deferred("_run")
+
+func check(ok: bool, label: String) -> void:
+	checks += 1
+	if ok:
+		print("PASS: " + label)
+	else:
+		failures += 1
+		push_error("FAIL: " + label)
+
+# En temps, pas en images : sans fenêtre et sur un PC chargé, 2 000 images passent avant la fin d'une copie.
+func wait_for(done: Callable) -> bool:
+	var start := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - start < 20000:
+		if done.call():
+			return true
+		await process_frame
+	return false
+
+func press_escape() -> void:
+	var escape := InputEventKey.new()
+	escape.keycode = KEY_ESCAPE
+	escape.physical_keycode = KEY_ESCAPE
+	escape.pressed = true
+	root.push_input(escape)
+	await process_frame
+
+func _run() -> void:
+	root.size = Vector2i(1280, 720)
+	var real := OS.get_environment("APPDATA")
+	trial = ProjectSettings.globalize_path(Essais.dossier("instances-test"))
+	Instances.common = trial.path_join("a/Godot/app_userdata/OrbMeka")
+	Instances.root = Instances.common.get_base_dir().path_join(Instances.FOLDER)
+	Launcher.root = Instances.common.path_join("launcher")
+	DirAccess.make_dir_recursive_absolute(Launcher.root)
+	OS.set_environment("APPDATA", trial.path_join("a").replace("/", "\\"))
+	_check_folders()
+	_check_names()
+	_check_moves()
+	_check_choice()
+	_check_worlds()
+	_check_deep()
+	await _check_screen()
+	Instances.choose("")
+	OS.set_environment("APPDATA", real)
+	Essais.effacer("instances-test")
+	print("RESULT: %d instances checks, %d failures" % [checks, failures])
+	quit(0 if failures == 0 else 1)
+
+func _check_folders() -> void:
+	check(Instances.FOLDER == "OrbMeka-versions/OrbMeka-instances-1" and Instances.root.get_base_dir().get_base_dir() == Instances.common.get_base_dir(), "the instances are in OrbMeka-versions, one folder for each way of laying them out, next to the game's own folder")
+	Instances._leave_warning()
+	check(FileAccess.get_file_as_string(Instances.common.path_join("NE PAS SUPPRIMER.txt")).contains("OrbMeka-versions"), "the main folder says it must not be deleted")
+	check(Instances.scan().is_empty() and not DirAccess.dir_exists_absolute(Instances.root), "nothing is created before the player asks")
+	var settings := Instances.common.path_join("parametres")
+	DirAccess.make_dir_recursive_absolute(settings)
+	FileAccess.open(settings.path_join("video.json"), FileAccess.WRITE).store_string("{\"a\": 1}")
+	var souvenirs := Instances.create_folder("", "Souvenirs")
+	var old := Instances.create(souvenirs, "Mes débuts", "0.0.9.8")
+	check(old == Instances.root.path_join("Souvenirs/Mes débuts - 0.0.9.8") and Instances.is_instance(old) and not Instances.is_instance(souvenirs), "a real folder « name - version », known by its instance.json")
+	check(FileAccess.get_file_as_string(old.path_join("parametres/video.json")) == "{\"a\": 1}" and Instances.count_worlds(old) == 0, "settings copied, no world")
+	check(not DirAccess.dir_exists_absolute(old.path_join("Godot")) and Instances.data_of(old) == old, "its worlds and settings are right in its folder, next to instance.json")
+	var entries := Instances.scan()
+	check(entries.size() == 2 and entries[0].folder and entries[0].count == 1 and entries[1].depth == 1 and entries[1].name == "Mes débuts" and entries[1].version == "0.0.9.8", "the list: folders first, with how many instances")
+	check(Instances.scan({souvenirs: true}).size() == 1, "a closed folder hides what it holds")
+	check(Instances.create(souvenirs, "mes Débuts", "0.0.9.8").is_empty() and Instances.last_error.contains("existe déjà"), "the same name twice in one folder: refused")
+	# Fait à la main dans l'explorateur : renommé, note abîmée.
+	DirAccess.rename_absolute(old, souvenirs.path_join("Autre nom"))
+	check(Instances.scan()[1].name == "Autre nom" and Instances.scan()[1].version == "0.0.9.8", "renamed in the explorer: found again, its version comes from instance.json")
+	DirAccess.rename_absolute(souvenirs.path_join("Autre nom"), old)
+	FileAccess.open(old.path_join(Instances.NOTE), FileAccess.WRITE).store_string("abîmé")
+	check(Instances.version_of(old) == "0.0.9.8" and Instances.is_instance(old), "damaged note: the version comes from the folder's name")
+	Instances.set_version(old, "0.0.9.8")
+	check(Instances._read(old.path_join(Instances.NOTE)).rangement == 1.0 and not Instances.too_new(old), "instance.json keeps the number of how it is laid out")
+	Instances._write(old.path_join(Instances.NOTE), {"version": "0.0.9.8", "rangement": 99, "inconnu": 5})
+	check(Instances.too_new(old) and not Instances.choose(old) and Instances.chosen.is_empty() and Instances.set_version(old, "0.1.0").is_empty() and Instances._read(old.path_join(Instances.NOTE)).inconnu == 5.0, "laid out by a newer launcher: shown, never touched")
+	Instances._write(old.path_join(Instances.NOTE), {"version": "0.0.9.8", "rangement": 1})
+
+func _check_names() -> void:
+	for wrong: String in ["", "   ", "a/b", "..", "nul", "COM1", "a:b", "fin.", ".x", "x".repeat(33)]:
+		check(Instances.clean(wrong).is_empty() and not Instances.last_error.is_empty(), "name refused: « %s »" % wrong.left(8))
+	check(Instances.clean("  Île (été) & l'hiver ") == "Île (été) & l'hiver", "accents, spaces and signs are fine")
+	check(Instances.create("", "X", "../x").is_empty(), "never a version that is not a number")
+
+func _check_moves() -> void:
+	var place := Instances.create_folder("", "Déplacer")
+	var inside := Instances.create_folder(place, "Dedans")
+	var one := Instances.create(inside, "Un", "0.0.9.9")
+	check(Instances.move_to(place, inside).is_empty(), "a folder never goes into itself")
+	check(Instances.move_to(inside, one).is_empty(), "nothing is put inside an instance")
+	one = Instances.rename(one, "Deux")
+	check(one.ends_with("Dedans/Deux - 0.0.9.9"), "renamed: the version stays in the folder's name")
+	one = Instances.move_to(one, "")
+	check(one.get_base_dir() == Instances.root and Instances.is_instance(one), "put at the top")
+	one = Instances.move_to(one, inside)
+	one = Instances.set_version(one, "0.1.0")
+	check(one.ends_with("Deux - 0.1.0") and Instances.version_of(one) == "0.1.0", "another version: its folder's name follows")
+	check(Instances.remove_folder(inside) and Instances.is_instance(place.path_join("Deux - 0.1.0")), "a folder goes away, never its instances: they go up one level")
+	check(not Instances.trash(place) and not Instances.trash("") and not Instances.trash(trial), "only an instance can go to the recycle bin")
+	check(Instances.remove_folder(place) and Instances.is_instance(Instances.root.path_join("Deux - 0.1.0")), "again: at the top")
+	# Nom et place d'un coup : tout, ou rien.
+	var top := Instances.root.path_join("Deux - 0.1.0")
+	place = Instances.create_folder("", "Pris")
+	Instances.create(place, "Trois", "0.1.0")
+	check(Instances.arrange(top, "Trois", place).is_empty() and Instances.is_instance(top), "name and place at once: the place is taken, nothing moves, not even the name")
+	var long := Instances.root.path_join("Un nom bien trop long, fait dans l'explorateur - 0.1.0")
+	DirAccess.rename_absolute(top, long)
+	var moved := Instances.arrange(long, Instances.name_of(long).left(Instances.MAX_NAME), place)
+	check(moved == place.path_join(long.get_file()), "a long name made in the explorer is not cut when only its place changes")
+	# Partie dans l'explorateur : rien n'est refait à sa place.
+	var away := trial.path_join("ailleurs")
+	DirAccess.rename_absolute(moved, away)
+	check(Instances.gone(moved) and not Instances.choose(moved) and not Instances.last_error.is_empty() and Instances.chosen.is_empty() and Instances.index_of(moved).is_empty(), "moved away in the explorer: said, never opened")
+	Instances.chosen = moved
+	check(Instances.launch("0.1.0") == -1 and not DirAccess.dir_exists_absolute(moved), "nothing launched there, no empty folder left behind")
+	Instances.chosen = ""
+	# Un dossier avec un fichier du joueur : l'instance remonte, le fichier reste.
+	FileAccess.open(place.path_join("notes.txt"), FileAccess.WRITE).store_string("à moi")
+	check(not Instances.remove_folder(place) and FileAccess.file_exists(place.path_join("notes.txt")) and Instances.is_instance(Instances.root.path_join("Trois - 0.1.0")), "a folder with the player's own file stays, and it is said")
+
+func _check_choice() -> void:
+	var current := Launcher.current_version()
+	check(Instances.main_version() == current, "never played: the open version")
+	Instances.note_played("0.0.9.8")
+	check(Instances.main_version() == "0.0.9.8", "« Jouer » opens the last played version, even an old one")
+	Instances._keep({"programme": "0.1.0"})
+	check(Instances.main_version() == current, "a newer program has just been opened: that one")
+	Instances.note_played(current)
+	var same := Instances.create("", "Pareil", current)
+	var old := Instances.with_version("0.0.9.8")
+	check(old.size() == 1, "the instances of a version")
+	check(not Instances.choose(old[0]) and Instances.chosen == old[0] and Instances.here.is_empty() and not Instances.opens_here(), "an older instance: chosen, but this program stays in the main folder")
+	check(Launcher.notes_folder() == Instances.data_of(old[0], true).path_join("launcher") and Launcher.root == Instances.common.path_join("launcher"), "its own note for the return; installed versions stay common")
+	check(not Instances.trash(old[0]) and Instances.last_error == Instances.INSIDE, "the one you are in never goes to the recycle bin")
+	var ready := Instances.common.path_join("shader_cache/Essai")
+	DirAccess.make_dir_recursive_absolute(ready)
+	FileAccess.open(ready.path_join("a.cache"), FileAccess.WRITE).store_string("prêt")
+	check(Instances.choose(same) and Instances.here == same and Instances.opens_here(), "same version: this program goes into its data")
+	var shared := Instances.data_of(same, true).path_join("shader_cache")
+	check(FileAccess.get_file_as_string(shared.path_join("Essai/a.cache")) == "prêt", "the effects already prepared are shared with the main one")
+	DirAccess.remove_absolute(shared)
+	check(not DirAccess.dir_exists_absolute(shared) and FileAccess.file_exists(ready.path_join("a.cache")), "a link only: removed, the main one keeps its own")
+	Instances.prepare_folders(Instances.data_of(same, true))
+	check(FileAccess.file_exists(shared.path_join("Essai/a.cache")), "and made again when needed")
+	if OS.has_feature("windows"):
+		check(OS.get_user_data_dir() == Instances.data_of(same, true), "user:// follows (%s)" % OS.get_user_data_dir())
+	same = Instances.rename(same, "Ouverte")
+	check(Instances.chosen == same and Instances.here == same and Instances.is_instance(same), "renamed while open: everything follows")
+	var links := Instances.common.path_join("launcher").path_join(Instances.LINKS)
+	check(Array(DirAccess.get_directories_at(links)).all(func(name: String) -> bool: return Instances.is_instance(links.path_join(name).path_join(Instances.TAIL))), "the links of moved instances are gone, the others lead to theirs")
+	check(Instances._read(Instances.root.path_join(Instances.CHOICE)).choisie == "Ouverte - " + current, "kept for the next start")
+	check(Instances.choose("") and Instances.here.is_empty() and Launcher.notes_folder() == Launcher.root, "back to the main one")
+
+func _check_worlds() -> void:
+	var main := trial.path_join("a/Godot/app_userdata/OrbMeka/worlds.json")
+	check(Copies.places(main).default.root == Instances.common.path_join("mondes") and Copies.places(main).secure.index == Instances.common.path_join("mondes-securises.json") and Copies.places("user://worlds.json").default.root == "user://mondes", "the worlds of an instance are where the game puts them")
+	var catalog := Catalog.new(main, Instances.common.path_join("mondes"))
+	var id: String = catalog.create_world("Vallée", "12").id
+	var folder: String = catalog.world_folder(id)
+	Copies.make(folder, catalog.find_world(id))
+	var before := Copies.fingerprint(folder)
+	var target: String = Instances.with_version("0.0.9.8")[0]
+	var index := Instances.index_of(target)
+	check(Copies.send(main, id, index, "0.0.9.8") == "Vallée" and Instances.count_worlds(target) == 1, "a world copied into an instance")
+	var there := Copies.find(index, id)
+	check(Copies.fingerprint(there.folder) == before and Copies.count(there.folder) == 0 and Copies.fingerprint(folder) == before and Copies.count(folder) == 1, "the same files; the original and its safety copies stay")
+	check(Copies.send(main, id, index, "0.0.9.8") == "Vallée (2)" and Instances.count_worlds(target) == 2, "again: « (2) »")
+	var second: Dictionary = Copies.worlds_of(index)[1]
+	var base: Dictionary = Copies._read(Copies.find(index, second.id).folder.path_join("monde.json"))
+	check(second.id != id and base.nom == "Vallée (2)" and base.id == second.id, "with its own name and number inside")
+	var ancient := Instances.create("", "Très vieux", "0.0.2.10")
+	var ancient_index := Instances.index_of(ancient)
+	Copies.send(main, id, ancient_index, "0.0.2.10")
+	var line: Dictionary = Copies.find(ancient_index, id)
+	check(not line.item.has("folder") and line.folder.get_file() == id and FileAccess.file_exists(line.folder.path_join("monde.json")), "before 0.0.5.20: the folder is the number, or it would start again empty")
+	FileAccess.open(ancient_index, FileAccess.WRITE).store_string("abîmé")
+	check(Copies.send(main, id, ancient_index, "0.0.2.10").is_empty() and FileAccess.get_file_as_string(ancient_index) == "abîmé", "an unreadable list is never replaced")
+	check(Copies.protect(main, "essai") and Copies.count(folder) == 1, "protect: no second copy of the same thing")
+
+# Une instance s'ouvre toujours par un lien court, même rangée très profond.
+func _check_deep() -> void:
+	var parent := ""
+	for index in range(12):
+		var made := Instances.create_folder(parent, "Dossier numéro %d" % index)
+		if made.is_empty():
+			check(Instances.last_error.contains("raccourcir"), "too deep: said, nothing created")
+			break
+		parent = made
+	parent = parent.get_base_dir()
+	var deep := Instances.create(parent, "Profond", "0.0.9.8")
+	check(not deep.is_empty() and deep.length() > 150, "an instance %d letters deep" % deep.length())
+	if deep.is_empty():
+		return
+	var short := Instances.address(deep)
+	check(short.length() < 200 and short != deep and Instances.is_instance(short) and short == Instances.address(deep), "opened through a short address (%d letters)" % short.length())
+	check(short.ends_with(Instances.TAIL) and DirAccess.get_directories_at(short).has("parametres"), "what it holds is seen through it")
+	DirAccess.remove_absolute(short)
+	check(Instances.is_instance(deep) and DirAccess.dir_exists_absolute(deep.path_join("parametres")), "the link goes away, never the instance")
+
+func _check_screen() -> void:
+	var current := Launcher.current_version()
+	Instances.choose("")
+	var screen: Node = load("res://scenes/start.tscn").instantiate()
+	screen.online = false
+	root.add_child(screen)
+	current_scene = screen
+	await process_frame
+	await process_frame
+	var tiles: Dictionary = screen.tiles
+	var places := {}
+	for id: String in tiles:
+		places[id] = tiles[id].get_global_rect()
+	check(places.instances.size.y > 600.0 and places.crash.size.y > 600.0 and places.launcher.end.y < places.play.position.y and absf(places.play.size.y / (places.play.size.y + places.launcher.size.y) - 0.25) < 0.03 and places.instances.end.x < places.launcher.position.x and places.launcher.end.x < places.crash.position.x, "three columns: Instances; Launcher with a small Jouer under it; Rapport de plantage")
+	check(screen.tile_notes.play.text == "Dernière version : " + current and screen.tile_notes.instances.text == "Jeu principal" and screen.tile_notes.launcher.text == "Version " + current and not screen.tile_notes.crash.visible, "the version under Jouer and Launcher, the instance under Instances")
+	tiles.instances.pressed.emit()
+	var page: Control = screen.instances_page
+	check(screen.page == "instances" and page.is_visible_in_tree() and page.rows[""].here and not page.rows[""].has("enter") and not page.rows[""].has("remove"), "the page: « Tu es ici » on the main one, and it cannot be removed")
+	check(page.add_button.icon.resource_path.ends_with("launcher_plus.png") and page.add_folder_button.icon.resource_path.ends_with("pinceau_dossier_plus.png") and page.add_button.text.is_empty(), "a plain green plus for an instance, the folder with its plus")
+	await process_frame
+	await process_frame
+	check(screen.quit_button.tooltip_text == "Fermer OrbMeka" and page.desk_button.tooltip_text.contains("bureau") and page.desk_button.get_global_rect().end.x > 1230.0, "the cross at the top right, on every page")
+	page.desk_button.pressed.emit()
+	check(screen.page == "start", "it goes back to the desk")
+	screen.open("instances")
+	check(page.status.text.contains("Launcher %d" % Instances.LAUNCHER) and page.rows.values().any(func(row: Dictionary) -> bool: return row.row.accessibility_name.contains("organisation %d" % Instances.LAYOUT)), "the launcher's own number, and how each instance is laid out")
+	# Un nouveau dossier.
+	page.add_folder_button.pressed.emit()
+	var flow: Control = page.questions.rows.get_children().back()
+	check(not flow.visible and page.questions.rows.find_children("*", "RichTextLabel", true, false).any(func(label: RichTextLabel) -> bool: return label.text == "Dans : Sans dossier"), "where it goes: one line, not the whole list")
+	page.questions.place_button.pressed.emit()
+	check(flow.visible, "« Changer de lieu » shows it")
+	page.questions.name_field.text = "Souvenirs"
+	page.questions.buttons.get_child(0).pressed.emit()
+	check(page.questions.visible and page.questions.message.text.contains("existe déjà"), "a name already taken: said, the question stays")
+	page.questions.name_field.text = "Rangement"
+	page.questions.buttons.get_child(0).pressed.emit()
+	var made := Instances.root.path_join("Rangement")
+	check(not page.questions.visible and page.rows.has(made), "a new folder, shown at once")
+	# Une nouvelle instance : la version se choisit dans le launcher, puis son nom et ses mondes.
+	page.rows[made].add.pressed.emit()
+	var launcher: Control = screen.launcher_page
+	check(screen.page == "launcher" and launcher.pick_text.visible and not launcher.tools.worlds.visible and launcher.tab == "add", "a new instance: its version is chosen in the launcher")
+	await press_escape()
+	check(screen.page == "instances" and launcher.picking.is_empty(), "Escape: back to the instances, nothing made")
+	page.rows[made].add.pressed.emit()
+	launcher.play_version("0.0.9.7")
+	check(screen.page == "launcher" and not launcher.picking.is_empty(), "a version that cannot be downloaded is not chosen")
+	launcher.launcher.versions = [{"version": "0.0.9.7", "name": ""}]
+	launcher.play_version("0.0.9.7")
+	check(screen.page == "instances" and page.questions.visible and page.questions._place == made, "then its name, in the right folder")
+	page.questions.name_field.text = "Avec un monde"
+	var boxes := func(start: String) -> Array:
+		return page.questions.rows.find_children("*", "Button", true, false).filter(func(button: Button) -> bool: return button.text.begins_with(start) and not button.is_queued_for_deletion())
+	var world_boxes: Array = boxes.call("Vallée")
+	check(world_boxes.size() == 1 and not world_boxes[0].button_pressed and world_boxes[0].text == "Vallée · %s → %s" % [current, current], "the worlds of the main game first: none ticked, the version that made it, then the last one that played it")
+	world_boxes[0].button_pressed = true
+	check(boxes.call("Jeu principal (1)").size() == 1, "how many are ticked, next to where they come from")
+	# D'une autre instance aussi : ceux d'avant le restent.
+	boxes.call("Mes débuts")[0].pressed.emit()
+	world_boxes = boxes.call("Vallée")
+	check(world_boxes.size() == 2, "« Copier depuis » another instance: its worlds")
+	world_boxes[1].button_pressed = true
+	check(page.questions._all_ticked().size() == 2, "worlds from two places at once")
+	page.questions.buttons.get_child(0).pressed.emit()
+	var fresh := made.path_join("Avec un monde - 0.0.9.7")
+	await wait_for(func() -> bool: return Instances.count_worlds(fresh) == 2 and not launcher.busy())
+	check(Instances.chosen.is_empty() and page.rows.has(fresh) and page.rows[fresh].has("enter") and page.status.text.contains("prête"), "made, with its two worlds; you are not in it yet")
+	page.rows[fresh].row.pressed.emit()
+	check(page.picked == fresh and page.rows[fresh].row.theme_type_variation == "LauncherPicked" and Instances.chosen.is_empty(), "a click on its line only lights it up")
+	page.rows[fresh].enter.pressed.emit()
+	check(Instances.chosen == fresh and screen.page == "instances" and page.rows[fresh].here and launcher.worlds_index == Instances.index_of(fresh) and page.status.text.contains("Tu es dans"), "« Entrer »: in it, still on the same page, nothing launched")
+	page.rows[fresh].remove.pressed.emit()
+	check(page.questions.visible and page.questions.title.text == Instances.INSIDE and page.questions.buttons.get_child_count() == 1, "« Tu es dans cette instance, tu ne peux pas la supprimer »")
+	page.questions.close()
+	# « Jouer » la lance dans sa version, dans ses données.
+	var launched := []
+	launcher.run_version = func(version: String) -> int:
+		launched.append([version, Instances.chosen])
+		return -1
+	DirAccess.make_dir_recursive_absolute(Launcher.folder("0.0.9.7"))
+	FileAccess.open(Launcher.folder("0.0.9.7").path_join("OrbMeka.exe"), FileAccess.WRITE).store_8(1)
+	screen.open("start")
+	check(screen.tile_notes.play.text == "Version 0.0.9.7" and screen.tile_notes.instances.text == "Avec un monde", "said on the start screen")
+	tiles.play.pressed.emit()
+	await wait_for(func() -> bool: return not launched.is_empty())
+	check(launched == [["0.0.9.7", fresh]] and screen.page == "launcher" and not launcher.tools.worlds.visible, "Jouer: its version, in its data")
+	await wait_for(func() -> bool: return not launcher.busy())
+	# Une autre version que la sienne : demandé, rien ne se lance.
+	launcher.play_version("0.0.9.8")
+	check(launcher.worlds.visible and launcher.worlds.title.text.contains("0.0.9.7") and launched.size() == 1, "another version: asked first")
+	launcher.worlds.close()
+	# Changer de version : les mondes copiés avant.
+	var world: Dictionary = Copies.worlds_of(launcher.worlds_index)[0]
+	Copies.Store.write_json(Copies.find(launcher.worlds_index, world.id).folder.path_join("joueur.json"), {"a": 1})
+	launcher.change_version(fresh, "0.0.9.8")
+	await wait_for(func() -> bool: return not launcher.busy() and Instances.version_of(Instances.chosen) == "0.0.9.8")
+	fresh = Instances.chosen
+	check(fresh.ends_with("Avec un monde - 0.0.9.8") and Copies.count(Copies.find(launcher.worlds_index, world.id).folder) == 2, "its version changed, its worlds copied before")
+	# Un monde introuvable n'arrête pas les autres ; pendant une copie, le jeu ne s'ouvre pas.
+	var results := []
+	launcher.send_worlds([[fresh, "absent"], [fresh, world.id]], fresh, func(wrong: String) -> void: results.append(wrong))
+	screen.ask("home")
+	check(launcher.moving and screen.page == "instances" and screen.wanted.is_empty() and page.status.text.contains("se copient"), "worlds being copied: the game waits")
+	await wait_for(func() -> bool: return not results.is_empty())
+	check(not launcher.moving and not results[0].is_empty() and Instances.count_worlds(fresh) == 3, "a missing world is said, the others are copied all the same")
+	# Son dossier enlevé avec un fichier du joueur dedans : elle change d'adresse, le launcher suit.
+	FileAccess.open(made.path_join("notes.txt"), FileAccess.WRITE).store_string("à moi")
+	page.remove_folder(made)
+	fresh = Instances.root.path_join("Avec un monde - 0.0.9.8")
+	check(Instances.chosen == fresh and launcher.worlds_index == Instances.index_of(fresh) and page.status.text.contains("autres fichiers"), "its folder half removed: said, and its worlds are still the ones protected")
+	# Partie dans l'explorateur pendant que le launcher est ouvert.
+	DirAccess.rename_absolute(fresh, trial.path_join("partie"))
+	screen.open("start")
+	check(Instances.chosen.is_empty() and screen.page == "instances" and page.status.text.contains("plus à sa place") and not DirAccess.dir_exists_absolute(fresh), "gone: back to the main one, and it is said")
+	DirAccess.rename_absolute(trial.path_join("partie"), fresh)
+	# La principale, et une version trop ancienne pour ses mondes.
+	page.enter("")
+	launched.clear()
+	DirAccess.make_dir_recursive_absolute(Launcher.folder("0.0.9.8"))
+	FileAccess.open(Launcher.folder("0.0.9.8").path_join("OrbMeka.exe"), FileAccess.WRITE).store_8(1)
+	screen.open("launcher")
+	launcher.play_version("0.0.9.8")
+	await wait_for(func() -> bool: return launcher.worlds.visible)
+	var words: Array = launcher.worlds.buttons.get_children().map(func(button: Button) -> String: return button.text)
+	check(launched.is_empty() and launcher.worlds.title.text.contains("zone dangereuse") and words.back() == "Annuler" and words.has("Créer une instance pour elle") and words.has("Jouer ici quand même") and words.has("Jouer dans « Avec un monde »"), "too old for these worlds: warned, with an instance as the first way out")
+	check(root.gui_get_focus_owner() == launcher.worlds.safe_button, "the keyboard starts on « Annuler »")
+	launcher.worlds.buttons.get_child(words.find("Jouer ici quand même")).pressed.emit()
+	await wait_for(func() -> bool: return not launched.is_empty())
+	check(launched == [["0.0.9.8", ""]], "« Jouer ici quand même »: copied, then launched")
+	await wait_for(func() -> bool: return not launcher.busy())
+	# Une instance de la même version : tout est refait dans ses données.
+	var same: String = Instances.with_version(current)[0]
+	screen.open("instances")
+	page.rows[same].enter.pressed.emit()
+	var first := screen.get_instance_id()
+	await wait_for(func() -> bool: return is_instance_valid(current_scene) and current_scene.get_instance_id() != first and is_instance_valid(current_scene) and current_scene.page == "instances")
+	screen = current_scene
+	check(Instances.here == same and screen.page == "instances" and screen.instances_page.rows[same].here and screen.instances_page.status.text.contains("Tu es dans"), "same version: the screen starts again in its data, on the same page")
+	if OS.has_feature("windows"):
+		check(ProjectSettings.globalize_path("user://").trim_suffix("/") == Instances.data_of(same, true), "really there")
+	await wait_for(func() -> bool: return screen.app != null)
+	if screen.app != null:
+		screen.app._world_asked = true
+		if OS.has_feature("windows"):
+			check(screen.app.catalog.worlds.is_empty(), "the game sees only the worlds of this instance")
+		screen.open("start")
+		screen.tiles.play.pressed.emit()
+		check(screen.app.page == "home" and screen.app.menu_root.visible, "Jouer: the game's home")
+		screen.app.show_page("settings")
+		check(screen.app.desk_button.is_visible_in_tree(), "the same cross in the game's menus")
+		screen.app.desk_button.pressed.emit()
+		check(screen.page == "start" and screen.layer.visible and screen.app.page == "home" and not screen.app.menu_root.visible, "from the settings straight back to the desk")
+		screen.app.show_page("delete")
+		check(not screen.app.desk_button.visible, "not over a question")
+	# Le code du monde se lit peut-être encore sur un autre fil : fermer au milieu donnait des erreurs.
+	if ResourceLoader.load_threaded_get_status("res://scenes/world.tscn") == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		ResourceLoader.load_threaded_get("res://scenes/world.tscn")
+	# Une image au moins entre Paramètres ouverts et l'application fermée, comme pour un joueur : dans la même image, le
+	# moteur (4.7.2) s'arrête parfois d'un coup (5 fois sur 18 ; 0 sur 54 avec une image d'écart).
+	await process_frame
+	await process_frame
+	root.remove_child(screen)
+	screen.free()
+	await process_frame

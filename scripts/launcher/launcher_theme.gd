@@ -21,6 +21,34 @@ const LIGHT := {
 static func palette(mode: String) -> Dictionary:
 	return LIGHT if mode == "light" else DARK
 
+# La croix de tout en haut à droite (0.1.3.3, demande de l'utilisateur), blanche sur fond rouge : elle ferme l'application où l'on est et
+# ramène au bureau (l'écran de départ) ; sur le bureau, elle ferme OrbMeka. La même partout, menus du jeu compris.
+const TO_DESK := "Retour au bureau d'OrbMeka"
+
+static func cross(tip: String, action: Callable) -> Button:
+	var button := Button.new()
+	button.text = "✕"
+	button.tooltip_text = tip
+	button.accessibility_name = tip
+	button.custom_minimum_size = Vector2(54, 42)
+	button.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	for state in ["normal", "hover", "pressed"]:
+		button.add_theme_stylebox_override(state, UiTheme._box({"normal": Color("#c42b1c"), "hover": Color("#e5402f"), "pressed": Color("#8f1d12")}[state], 6, Color("#ffffff", 0.35), 1))
+	button.add_theme_stylebox_override("focus", UiTheme._box(Color.TRANSPARENT, 6, Color.WHITE, 2))
+	for state in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color"]:
+		button.add_theme_color_override(state, Color.WHITE)
+	button.add_theme_font_size_override("font_size", 24)
+	button.pressed.connect(action)
+	return button
+
+# À la même place sur toutes les pages (celles qui ont une ligne de boutons en haut la mettent au bout).
+static func in_corner(button: Button) -> void:
+	button.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE)
+	button.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	button.offset_right = -22
+	button.offset_top = 14
+	button.offset_bottom = 14 + button.get_combined_minimum_size().y
+
 static func build(text_scale: float, mode: String, element_scale := 1.0) -> Theme:
 	var theme := UiTheme.build(text_scale, mode, true, element_scale)
 	var c := palette(mode)
@@ -49,6 +77,11 @@ static func build(text_scale: float, mode: String, element_scale := 1.0) -> Them
 	theme.set_stylebox("hover_pressed", "LauncherIcon", UiTheme._box(c.chosen, 6, c.chosen_edge, 1, small))
 	theme.set_stylebox("disabled", "LauncherIcon", UiTheme._box(Color.TRANSPARENT, 6, Color.TRANSPARENT, 1, small))
 	theme.set_stylebox("focus", "LauncherIcon", UiTheme._box(Color.TRANSPARENT, 6, c.chosen_edge, 2, small))
+	# Page Instances : la ligne cliquée, et celle où l'on est (en ocre, comme tout ce qui est choisi).
+	for each: Array in [["LauncherPicked", c.hover, c.strong_edge], ["LauncherHere", c.chosen, c.chosen_edge]]:
+		theme.set_type_variation(each[0], "Button")
+		for state in ["normal", "hover", "pressed"]:
+			theme.set_stylebox(state, each[0], UiTheme._box(each[1], 6, each[2], 2))
 	# Une application de l'écran de départ.
 	theme.set_type_variation("LauncherTile", "Button")
 	var wide := Vector2(18, 18)

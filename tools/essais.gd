@@ -37,5 +37,7 @@ static func _remove_folder(path: String) -> void:
 	for name in dir.get_files():
 		dir.remove(name)
 	for name in dir.get_directories():
-		_remove_folder(path.path_join(name))
+		# Un dossier vide ou un lien (0.1.3.3) part tout de suite : jamais ce qu'il y a derrière un lien.
+		if dir.remove(name) != OK and not dir.is_link(name):
+			_remove_folder(path.path_join(name))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
