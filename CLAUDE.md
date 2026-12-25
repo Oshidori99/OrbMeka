@@ -98,6 +98,25 @@ Suivi du travail : GitHub Project https://github.com/users/Oshidori99/projects/1
     Paramètres du bureau, d'Instances, du launcher et du rapport de plantage (engrenages, vides pour l'instant) : OrbMeka-versions/OrbMeka-parametres/<app>/ (Instances.own_settings).
   - cache : cache/graines/ (0.0.9.21, plan de la graine, au plus 4 fichiers, effaçable : jamais une donnée du monde).
 
+## Sécurité des données du joueur (prioritaire ; choix de l'utilisateur, 25.12)
+Tout est dans %APPDATA%/Godot/app_userdata/. **Aucun monde ne doit jamais être perdu**, dans aucune version.
+- **`OrbMeka` = le jeu principal, l'ancienne organisation** : jamais déplacé, renommé ni réorganisé ; toutes les versions, même les anciennes, le
+  lisent là. Ses fichiers gardent leurs noms et leurs places (une donnée nouvelle s'ajoute à côté, elle ne remplace rien).
+- **Tout ce qui change l'organisation des fichiers et des dossiers va dans `OrbMeka-versions`**, jamais dans `OrbMeka` (ex. les réglages rangés par thème :
+  seulement dans les instances).
+- **`OrbMeka-instances-1` = l'organisation numéro 1** (`LAYOUT`, écrit aussi dans instance.json : « rangement »), pas la version du jeu. Une nouvelle organisation
+  = **un nouveau dossier à côté** (`OrbMeka-instances-2`…) : les instances y sont copiées puis adaptées, l'ancien dossier reste intact. Un ajout que la
+  0.1.3.3 supporte sans rien abîmer garde le numéro. La 0.1.3.4 reste au 1 (son choix) ; si ce n'est pas possible sans risque, le lui dire avant de coder.
+- **Une copie avant tout changement** : version d'une instance changée, version plus ancienne lancée, copie de sécurité reprise, fichiers renommés. Une
+  conversion ratée remet tout comme avant ; écrire à côté puis remplacer, jamais un fichier à moitié écrit.
+- **Un programme n'ouvre jamais les mondes d'une instance d'une autre version** : il lance cette version-là. Ne jamais toucher à ce qui vient d'un numéro plus grand.
+- **worlds.json** : un monde dont le dossier a bougé y est recréé **vide** par les versions 0.0.5.20 à 0.1.3.2 : ne jamais y laisser un monde rangé ailleurs.
+- **Supprimer** : une instance va dans la corbeille de Windows, jamais effacée pour de bon ; jamais celle où l'on est, ni le jeu principal.
+- **Liens Windows** (launcher/liens/, shader_cache d'une instance) : enlever le lien seul, jamais effacer en passant à travers. Adresse d'un dossier : au plus 252
+  lettres, sinon le moteur le croit vide, sans erreur.
+- **orbmeka_demarrage.dll** reste à côté d'OrbMeka.exe (arrêt brutal au premier lancement sinon) : vérifier qu'elle est dans le zip Windows de chaque Release.
+- **Essais** : jamais sur les vrais mondes ni les vraies instances ; un faux APPDATA dans res://.godot/essais/, effacé à la fin.
+
 ## Le monde aujourd'hui
 - Terrain lisse sculptable (scripts/terrain/smooth_terrain.gd) : zones de 8 × 8 × 8 m (scripts/terrain/world_zones.gd) ; chaque bloc de 1 m est
   divisé en 2 × 2 × 2 = 8 sous-cellules de 50 cm (1/8 du bloc) ; une zone = 16 × 16 × 16 sous-cellules. Sauvegarde de l'état

@@ -59,6 +59,9 @@ Changements demandés le 25.12 :
 
 Rappeler à l'utilisateur de passer en « extra » avant de commencer.
 
+Règle du 25.12 (CLAUDE.md, « Sécurité des données du joueur ») : la nouvelle organisation des dossiers va dans les instances (`OrbMeka-versions`) ; le jeu
+principal (`OrbMeka`) garde la sienne. Le dossier reste `OrbMeka-instances-1`. À confirmer avec l'utilisateur : ce que le jeu principal montre alors dans Mes mondes.
+
 - [ ] Des dossiers et sous-dossiers dans `mondes/`, visibles dans l'explorateur ; un monde est reconnu à son `monde.json`.
 - [ ] Propriétés d'un dossier, gardées dans un `dossier.json`, valables pour ses sous-dossiers :
   - « Versions sécurisées principale » : un seul ; les anciens mondes y vont tout seuls ; on peut en changer.
