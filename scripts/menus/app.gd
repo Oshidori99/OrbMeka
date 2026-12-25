@@ -310,7 +310,9 @@ Nom, graine, mode, constructions et position sauvegardés." % Catalog.MAX_NAME_L
 	create_mode_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	create_more.add_child(create_mode_note)
 	# 0.0.8.101 : attributs du nouveau monde (au centre, le défaut ; le rouge seulement en mode développeur).
-	_build_attribute_bars(create_more, create_attribute_bars, func(): return create_mode == Catalog.MODE_DEVELOPER, func(key: String, value: float): create_attribute_wish[key] = value)
+	_build_attribute_bars(create_more, create_attribute_bars, func(): return create_mode == Catalog.MODE_DEVELOPER, func(key: String, value: float):
+		create_attribute_wish[key] = value
+		_show_create_note())
 	custom_world_button = _button("Monde personnalisé…", create_more, open_custom_world)
 	custom_status = _text_label()
 	custom_status.theme_type_variation = "OrbNote"
@@ -565,6 +567,7 @@ func show_page(next_page: String) -> void:
 			custom_generation = {}
 			# 0.0.8.102 : les barres partent des Paramètres de base (ramenés au bord du blanc en mode par défaut).
 			create_attribute_wish = base_attributes()
+			create_free = false
 			set_create_mode(Catalog.MODE_DEFAULT)
 			set_create_game_mode(Catalog.GAME_SURVIVAL)
 			set_create_death_items(settings.values.get("death_items", Catalog.DEATH_DROP))
@@ -871,11 +874,12 @@ func set_create_catch_up(choice: String) -> void:
 
 var create_attribute_bars: Dictionary = {}
 var world_attribute_bars: Dictionary = {}
-# 0.0.8.102 : attributs voulus pour le monde créé (Paramètres de base, puis barres déplacées) : passer en mode par défaut
-# ne les montre que ramenés au bord du blanc, revenir en mode développeur les montre tels quels.
+# 0.0.8.102 : attributs voulus pour le monde créé (Paramètres de base, puis barres déplacées), montrés au bord du blanc à l'ouverture de la page ;
+# 0.1.3.4 : tels quels dès qu'on est passé en mode développeur (create_free), même revenu au mode par défaut.
 var create_attribute_wish: Dictionary = {}
+var create_free := false
 
-# Attributs du monde créé : en mode développeur, tous ceux voulus ; en mode par défaut, ceux des barres (bord du blanc).
+# Attributs du monde créé : en mode développeur, tous ceux voulus ; en mode par défaut, ramenés au bord du blanc.
 func create_world_attributes() -> Dictionary:
 	var developer := create_mode == Catalog.MODE_DEVELOPER
 	var result := {}
@@ -917,12 +921,19 @@ func toggle_create_more() -> void:
 
 func set_create_mode(mode: String) -> void:
 	create_mode = mode
-	# 0.0.8.101 : en repassant au mode par défaut, une valeur dans le rouge revient au bord.
-	_set_attribute_bars(create_attribute_bars, create_attribute_wish, mode == Catalog.MODE_DEVELOPER)
+	create_free = create_free or mode == Catalog.MODE_DEVELOPER
+	# 0.1.3.4 (demande de l'utilisateur) : repasser au mode par défaut remet le rouge, mais laisse les points où ils sont ; les valeurs ne reviennent au
+	# bord du blanc qu'à la création du monde (create_world_attributes).
+	_set_attribute_bars(create_attribute_bars, create_attribute_wish, mode == Catalog.MODE_DEVELOPER, create_free)
 	create_default_button.set_pressed_no_signal(mode == Catalog.MODE_DEFAULT)
 	create_developer_button.set_pressed_no_signal(mode == Catalog.MODE_DEVELOPER)
-	if mode == Catalog.MODE_DEVELOPER:
+	_show_create_note()
+
+func _show_create_note() -> void:
+	if create_mode == Catalog.MODE_DEVELOPER:
 		create_mode_note.text = _detail(["", "Attributs modifiables d'un bout à l'autre.", "Attributs modifiables d'un bout à l'autre (les autres : Paramètres → Attributs, en partie). Retour au mode par défaut possible."])
+	elif create_attribute_bars.keys().any(func(key: String) -> bool: return create_attribute_bars[key].value != UserSettings.clamp_attribute(key, create_attribute_bars[key].value, false)):
+		create_mode_note.text = "Un point dans le rouge reviendra au bord du blanc en créant le monde."
 	else:
 		create_mode_note.text = _detail(["", "Attributs un peu réglables, jamais dans le rouge.", "Attributs un peu réglables (marcher, courir, se baisser, hauteur des yeux), jamais dans le rouge. Passage au mode développeur possible plus tard."])
 	create_mode_note.visible = not create_mode_note.text.is_empty()

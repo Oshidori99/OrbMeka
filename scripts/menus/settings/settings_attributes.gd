@@ -158,9 +158,10 @@ func _build_attribute_bars(parent: Node, bars: Dictionary, developer: Callable, 
 			changed.call(key, clamped))
 		bars[key] = slider
 
-func _set_attribute_bars(bars: Dictionary, values: Dictionary, developer: bool) -> void:
+# free : les points aussi dans le rouge, même en mode par défaut.
+func _set_attribute_bars(bars: Dictionary, values: Dictionary, developer: bool, free := developer) -> void:
 	for key in bars:
-		var value := UserSettings.clamp_attribute(key, float(values.get(key, UserSettings.default_of(key))), developer)
+		var value := UserSettings.clamp_attribute(key, float(values.get(key, UserSettings.default_of(key))), free)
 		bars[key].set_value_no_signal(value)
 		bars[key].get_parent().get_child(-1).text = "%s %s" % [UserSettings.field_text(key, value), UserSettings.SPECS[key].unit]
 		# 0.1.3.4 : en mode développeur, plus de rouge, comme en partie (#384).

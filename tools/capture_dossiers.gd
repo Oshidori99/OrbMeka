@@ -147,7 +147,11 @@ func _instance(trial: String, args: PackedStringArray, modes: Array) -> void:
 		await process_frame
 		await shot("15_nouveau_monde_deplie")
 		app.set_create_mode(Catalog.MODE_DEVELOPER)
+		app.create_attribute_bars.walk_forward.value = 14.0
+		app.create_attribute_bars.crouch_forward.value = 4.0
 		await shot("16_nouveau_monde_developpeur")
+		app.set_create_mode(Catalog.MODE_DEFAULT)
+		await shot("17_nouveau_monde_retour_par_defaut")
 		app.show_page("settings")
 		app.show_settings_section("general")
 		app.show_settings_page("Mondes")

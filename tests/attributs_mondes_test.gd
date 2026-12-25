@@ -51,18 +51,24 @@ func _run() -> void:
 	check(is_equal_approx(app.create_attribute_bars.walk_forward.value, 6.0), "creation: base walk 9 (red) shown at the top of the white (6)")
 	check(is_equal_approx(app.create_attribute_bars.crouch_forward.value, Settings.normal_range("crouch_forward").x), "creation: base crouch at its minimum shown at the bottom of the white")
 	check(is_equal_approx(app.create_attribute_bars.run_forward.value, Settings.default_of("run_forward")), "creation: an attribute at its default stays in the centre")
+	app.create_default_button.pressed.emit()
+	check(is_equal_approx(app.create_attribute_bars.walk_forward.value, 6.0), "Par défaut pressed again: nothing moves")
 	app.set_create_mode(Catalog.MODE_DEVELOPER)
 	check(is_equal_approx(app.create_attribute_bars.walk_forward.value, 9.0), "creation, developer mode: base value as it is (red)")
 	check(app.create_attribute_bars.values().all(func(bar: HSlider) -> bool: return bar.get_meta("no_red")), "creation, developer mode: no red left on the bars, as in a game")
 	app.set_create_mode(Catalog.MODE_DEFAULT)
 	check(app.create_attribute_bars.values().all(func(bar: HSlider) -> bool: return not bar.get_meta("no_red")), "back to default mode: red again")
+	check(is_equal_approx(app.create_attribute_bars.walk_forward.value, 9.0) and app.create_mode_note.text.contains("en créant le monde"), "the points stay where they are, and the page says they come back at creation")
+	app.set_create_mode(Catalog.MODE_DEVELOPER)
+	check(is_equal_approx(app.create_attribute_bars.walk_forward.value, 9.0), "developer mode again: as it was")
+	app.set_create_mode(Catalog.MODE_DEFAULT)
 	app.create_attribute_bars.walk_forward.value = 12.0
 	check(is_equal_approx(app.create_attribute_bars.walk_forward.value, 6.0), "creation, default mode: the bar stops at the red")
 	app.set_create_mode(Catalog.MODE_DEVELOPER)
 	app.create_attribute_bars.run_forward.value = 12.0
 	check(app.create_attribute_bars.run_forward.value == 12.0, "creation, developer mode: the red is allowed")
 	app.set_create_mode(Catalog.MODE_DEFAULT)
-	check(is_equal_approx(app.create_attribute_bars.run_forward.value, 9.3), "back to default mode: run speed comes back to the edge")
+	check(is_equal_approx(app.create_attribute_bars.run_forward.value, 12.0) and is_equal_approx(app.create_world_attributes().run_forward, 9.3), "back to default mode: the point stays in the red, the world will get the edge")
 	app.name_field.text = "Neuf"
 	app.create_named_world()
 	app.finish_loading()
@@ -70,6 +76,7 @@ func _run() -> void:
 	await process_frame
 	var fresh: Dictionary = app.catalog.find_world(app.current_world_id)
 	check(fresh.name == "Neuf" and is_equal_approx(float(fresh.attributes.get("walk_forward", 0.0)), 6.0), "the new world keeps its creation attributes")
+	check(is_equal_approx(float(fresh.attributes.get("run_forward", 0.0)), 9.3) and is_equal_approx(app.active_world.player.run_forward, 9.3), "created in default mode: the red value came back to the edge of the white")
 	var player = app.active_world.player
 	check(is_equal_approx(player.walk_forward, 6.0) and is_equal_approx(player.jump_height, Settings.default_of("jump_height")), "the game uses them; jumping at its default")
 	# Barres : piste rouge | blanc | rouge dessinée derrière, plus de piste ni de remplissage habituels (orange).
