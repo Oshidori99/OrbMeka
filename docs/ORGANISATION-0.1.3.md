@@ -78,7 +78,7 @@ Confirmé par l'utilisateur (25.12, « vas-y ») :
 - [x] « Versions sécurisées » non principale : une image d'horloge, ses mondes jamais cachés, et elle peut devenir la principale.
 - [x] Renommer le dossier d'un monde dans l'explorateur renomme le monde.
 - [x] Copier depuis le jeu principal : un bouton « Tout cocher », et chaque monde garde sa place (« Versions sécurisées »…).
-- [ ] Tous les tests GitHub dès cette version : elle touche tous les mondes d'une instance.
+- [x] Tous les tests GitHub dès cette version : elle touche tous les mondes d'une instance.
 - [x] `mondes-versions.json` reste, avec seulement les noms des mondes rangés dans des dossiers (jamais une vraie ligne de monde) : le launcher de la 0.1.3.3 compte alors
       juste. Sans lui, il écrirait « aucun monde » pour une instance pleine, qu'on pourrait mettre à la corbeille en la croyant vide. Grâce à lui, l'organisation reste au numéro 1.
 - [x] Un dossier ne peut pas s'appeler « copies » : la 0.1.3.3 prendrait ses mondes pour des copies et proposerait de les supprimer. Fait dans l'explorateur, il est montré et le
@@ -149,6 +149,8 @@ Conseillé, à confirmer :
 - [ ] Les mondes sont communs à toutes les versions du jeu d'une instance : copiés, puis remis à l'ancienne place avant une version plus ancienne ; une seule ouverte à la fois.
 - [ ] Une version déjà sur le PC est reprise de là, sans la retélécharger. Le même fichier peut être montré à plusieurs endroits (liens physiques de Windows) sans prendre plus de
       place : essayé avec un petit fichier, à refaire avec le jeu ; sinon, une vraie copie.
+- [ ] À confirmer : dans le jeu principal, une version du jeu 0.1.3.2 ou 0.1.3.3 lancée depuis un autre launcher peut se croire « encore ouverte » et ne pas laisser jouer
+      (`retour.json`). Corrigé en 0.1.3.4, mais seulement dans les instances.
 - À décider : garder `OrbMeka-instances-1` si la 0.1.3.3 et la 0.1.3.4 le supportent sans rien abîmer, sinon un nouveau dossier `OrbMeka-instances-2`.
 - Plus tard : un .exe pour ouvrir directement l'application Instances, puis le launcher de l'instance (#237).
 
