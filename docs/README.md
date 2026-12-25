@@ -10,15 +10,17 @@ Demandes de l'utilisateur (#442). La génération du terrain et les animaux ne c
   « nom - version », avec `instance.json`, `worlds.json`, `mondes/`, `parametres/`. Le 1 est l'organisation (`LAYOUT`) : une nouvelle organisation aura son propre dossier.
 - **Code** : scripts/launcher/instances.gd (dossiers, choix, lancement) et launcher_instances.gd (la page). Une version, même ancienne, lit une instance par un lien
   Windows (`launcher/liens/`) donné dans APPDATA : elle y trouve les mêmes noms que d'habitude.
+- **Réglages** : scripts/menus/settings_files.gd dit où est chaque fichier : un dossier par thème dans une instance en 0.1.3.3 ou plus, les noms d'avant ailleurs ;
+  scripts/player/brush_files.gd : un fichier par pinceau. Un nouveau fichier de réglages s'ajoute à `PLACES`.
 - **Même version que le programme ouvert** : l'écran de départ se refait dans les données de l'instance ; sinon, « Jouer » lance l'autre version.
 - **Premier lancement** : addons/demarrage_windows/ (défaut du moteur) ; 15 arrêts sur 60 sans, 0 sur 60 avec.
 - **Images** : sources_blender/menus/generer_images_launcher.py. Captures : tools/capture_instances.gd.
-- **Nouveaux tests** : instances, demarrage_windows. **Tests réussis** : 32 en local (tout ce qui a changé), captures regardées en sombre et en clair. **Parcours complet** dans le jeu
+- **Nouveaux tests** : instances, reglages_ranges, demarrage_windows. **Tests réussis** : 32 en local (tout ce qui a changé), captures regardées en sombre et en clair. **Parcours complet** dans le jeu
   exporté, 9 fois sur 9 : créer un monde, une instance avec sa copie, y entrer, jouer, revenir, lancer la 0.1.2.6 dans la sienne ; l'original n'a pas bougé.
 - **Fichiers du joueur** : ajoutés à la main dans une instance, ses mondes ou les dossiers, ils ne gênent pas et ne sont jamais effacés (sauf avec leur instance, dans la corbeille). **Essais réels** : les 0.0.2.10, 0.1.2.6, 0.1.3.1 et 0.1.3.2 lancées sans fenêtre dans une instance d'essai, chacune avec ses mondes ;
   la corbeille de Windows.
 - **Limites** : instances sous Windows seulement ; une instance ouverte à la main avec une autre version que la sienne n'est pas surveillée ; Web pas essayé dans un navigateur.
-- **Suite** : 0.1.3.4, de vrais dossiers de mondes (#441) et des noms de fichiers plus clairs.
+- **Suite** : 0.1.3.4, de vrais dossiers de mondes (#441).
 - **À tester** : bureau → Instances, créer une instance avec un monde, y entrer par la porte verte, puis Jouer.
 
 ## 0.1.3.2 — Tes mondes protégés, et le téléchargement avec une barre

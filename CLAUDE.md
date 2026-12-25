@@ -83,7 +83,8 @@ Suivi du travail : GitHub Project https://github.com/users/Oshidori99/projects/1
   Plus de nouvelle archive par série : chaque tag et sa Release gardent la version (code source et exports). Les fichiers Blender (.blend, hors du dépôt, dans « ..\Blender » : personnages, arbres_detail, plantes et animaux) sont sauvegardés par
   l'utilisateur lui-même.
 - Données joueur dans user://, jamais dans les sources :
-  - réglages dans user://parametres/ : parametres-generaux.json, video.json, controles.json, personnage.json, attributs.json, menus.json ;
+  - réglages dans user://parametres/ : parametres-generaux.json, video.json, controles.json, personnage.json, attributs.json, menus.json, pinceaux.json ;
+    dans une instance en 0.1.3.3 ou plus, un dossier par thème et des noms plus clairs (scripts/menus/settings_files.gd, PLACES : y ajouter tout nouveau fichier) ;
   - mondes : worlds.json (index) et un dossier par monde mondes/<nom du monde>/ : monde.json (nom, **graine**, mode, génération, réglages du temps dont « rattraper_le_temps », versions d'apparition des « animaux », « regles » : les réglages changés dans le panneau de commandes),
     objets.json (rochers, cailloux cassés, objets au sol, fruits cueillis, arbres tombés et coupés, branches et tiges coupées), joueur.json (position, regard, inventaire, heure du jour, carrés de la carte explorés), statistiques.json (version de création, ouvertures, temps de jeu), zones/zone_X_Y_Z.bin (seulement les changements, format versionné),
     eau/ (lacs.json et cases.json, seulement si l'eau a bougé), animaux.bin (seulement les familles d'animaux déjà simulées),
@@ -222,7 +223,7 @@ L'utilisateur peut lancer Claude Code dans le cloud depuis son téléphone, sur 
     #274 (durées, dans « Réglages du joueur ») ; finie avec la 0.1.2.6 (pinceau #370, petites images des Contrôles #275) ;
     #425 : la frise d'images de l'accueil est enlevée (choix de l'utilisateur, 0.1.2.4), le « 0.1 » en pierre et ses deux lignes restent.
   - 0.1.3 : **plan et choix de l'utilisateur dans docs/ORGANISATION-0.1.3.md** (le lire d'abord, le tenir à jour). 0.1.3.3 : instances (#442) ; 0.1.3.4 (effort extra) : vrais
-    dossiers de mondes (#441) et noms de fichiers plus clairs ; 0.1.3.5 : Poubelle (#444) ; 0.1.3.6 : barre de chargement (#408), clic droit du pinceau, menu pause (#196, #197) ;
+    dossiers de mondes (#441) ; 0.1.3.5 : Poubelle (#444) ; 0.1.3.6 : barre de chargement (#408), clic droit du pinceau, menu pause (#196, #197) ;
     #410 (effets préparés à l'export : **seulement quand l'utilisateur n'est pas devant son PC**, l'éditeur s'ouvre en grand).
   - 0.1.4 : #373 (barre de chargement) ; #129 et #156 (distances) avec un texte dans Paramètres.
   - 0.1.5 : #368 (vraie couronne en or : **rappeler à l'utilisateur de régler Opus max** ; mère de Nekoshi « Mère Neko-chan », déesse, qui se

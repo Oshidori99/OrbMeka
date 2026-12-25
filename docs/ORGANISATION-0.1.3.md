@@ -38,7 +38,14 @@ Changements demandés le 25.12 :
 - [x] **Supprimer** : possible, sauf celle où l'on est, avec un message bien visible : « Tu es dans cette instance, tu ne peux pas la supprimer. » Une image de corbeille à la place de la croix rouge. Essayer la vraie corbeille de Windows.
 - [x] **Lieu** : une ligne « Dans : Souvenirs » (l'endroit où l'on a cliqué sur le plus) et un bouton « Changer de lieu », au lieu de toute la liste.
 - [x] **Mondes à copier** : écrits « version de création → dernière version jouée », toujours les deux, même si c'est la même.
-- [x] **D'où viennent les réglages** (demande du 25.12) : à la création, le jeu principal, une autre instance ou des réglages neufs ; tout du même endroit.
+- [x] **D'où viennent les réglages** (demande du 25.12) : à la création, une première étape à part montre d'où ils sont copiés, avec « Changer » (le jeu principal, une autre instance ou des réglages neufs ; tout du même endroit), puis « Suivant ».
+- [x] **Des noms de fichiers plus clairs, et un dossier par thème** (choix du 25.12 ; prévu en 0.1.3.4, avancé pour que les instances soient bien rangées dès leur première version). Dans `parametres/` des instances en 0.1.3.3 ou plus ; le jeu principal garde les noms d'avant :
+  - `personnage/` : `attributs-du-joueur.json` (avant : `attributs.json`) et `apparence-du-personnage.json` (avant : `personnage.json`)
+  - `controles/` : `touches-et-souris.json` (avant : `controles.json`)
+  - `video/` : `affichage-et-qualite.json` (avant : `video.json`)
+  - `generaux/`, `menus/` : `parametres-generaux.json` et `menus.json`, sans changer de nom
+  - `pinceaux/` : `pinceau-en-cours.json`, et `pinceaux-enregistres/` : les dossiers du joueur (un seul niveau, comme dans le jeu), un fichier par pinceau
+  - une instance d'une version plus ancienne garde les noms d'avant ; changer de version range tout dans le bon sens, sans rien perdre
 - [x] **Copier depuis** : choisir d'où viennent les mondes ; le jeu principal par défaut, puis les autres instances. Les mondes cochés le restent quand on change.
 - [x] **Mondes rangés pour la version** (demande du 25.12) : vert (joués en dernier dans celle-ci), vert-jaune (créés dans celle-ci, rejoués depuis dans une plus récente : le moins grave après le vert), bleu (plus anciens), puis un trait et orange ▲ (plus récents). Tous restent visibles et peuvent être cochés, avec un avertissement. Code couleur en mots-clés sous la liste, toujours visible. En haut, le choix du dossier de mondes, « Versions sécurisées » comprises. Pareil pour copier d'une instance à une autre : on choisit d'abord où.
 - [x] **Dossiers en trop** : plus de `Godot/app_userdata/OrbMeka` dans une instance ; mondes et réglages directement à côté de `instance.json`. Un lien Windows, dans le dossier du launcher, les montre aux anciennes versions. À essayer avec de vraies anciennes versions ; les instances déjà créées sont copiées, puis converties.
@@ -59,17 +66,10 @@ Rappeler à l'utilisateur de passer en « extra » avant de commencer.
   - « Protégé » : protège de tout (suppression, autres versions).
 - [ ] Un monde rangé dans un sous-dossier ne reste jamais dans `worlds.json` : une ancienne version le recréerait vide.
 - [ ] À décider : ranger les copies de sécurité hors du dossier de chaque monde.
-- [ ] **Des noms de fichiers plus clairs, et un dossier par thème** (choix du 25.12), tout en une seule fois. Dans `parametres/`, à confirmer avec l'utilisateur :
-  - `personnage/` : `attributs-du-joueur.json` (avant : `attributs.json`) et `apparence-du-personnage.json` (avant : `personnage.json`)
-  - `controles/` : `touches-et-souris.json` (avant : `controles.json`)
-  - `video/` : `affichage-et-qualite.json` (avant : `video.json`)
-  - `generaux/`, `pinceaux/`, `menus/` : `parametres-generaux.json`, `pinceaux.json` et `menus.json`, sans changer de nom
-  - les fichiers des mondes (`worlds.json`, `mondes-versions.json`…) : à proposer avec les vrais dossiers
+- [ ] Des noms plus clairs pour les fichiers des mondes (`worlds.json`, `mondes-versions.json`…) : à proposer avec les vrais dossiers.
 - [ ] **Des dossiers où le joueur met ses propres fichiers** (idée du 25.12) : par exemple `personnage/`, pour choisir un personnage qu'il a fait lui-même,
-      et de même pour les autres thèmes. En 0.1.3.4, seulement la place des dossiers ; choisir ses propres personnages dans le jeu viendra plus tard (à
+      et de même pour les autres thèmes. La place des dossiers est prête depuis la 0.1.3.3 ; choisir ses propres personnages dans le jeu viendra plus tard (à
       rapprocher des mods, #443).
-- [ ] À décider avec l'utilisateur : ces dossiers dans les instances seulement (son idée), ou aussi dans le jeu principal (une seule organisation à
-      entretenir : conseillé).
 - [ ] Renommer sans rien perdre : une copie d'abord. Les anciennes versions ne connaissent que les anciens noms : le launcher les leur remet avant de les
       lancer, puis reprend leurs changements au retour. À essayer avec de vraies anciennes versions.
 

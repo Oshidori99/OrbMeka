@@ -11,6 +11,7 @@ extends RefCounted
 # programme-ci n'ouvre jamais ses mondes (il les rangerait à sa façon) ; il lance l'autre avec ses données.
 # Rien du jeu ici : l'écran de départ le lit avant tout le reste.
 const Launcher = preload("res://scripts/menus/launcher.gd")
+const SettingsFiles = preload("res://scripts/menus/settings_files.gd")
 const NOTE := "instance.json"
 # Numéro du rangement d'une instance, gardé dans instance.json (« rangement », demande de l'utilisateur) : ce qui est où, dans son
 # dossier. Le rangement change dans une version future : un numéro de plus ici, donc un nouveau dossier à côté (FOLDER) ; y copier les
@@ -85,6 +86,7 @@ static func begin() -> void:
 		chosen = instance
 		here = instance
 		_note_return()
+		_tidy_settings()
 		return
 	if launched:
 		# Les données ne sont pas celles annoncées : on reste dans celles où l'on est, comme un programme lancé tout seul.
@@ -261,8 +263,14 @@ static func choose(path: String) -> bool:
 		prepare_folders(data_of(next, true))
 		OS.set_environment("APPDATA", home_of(next).replace("/", "\\"))
 		here = next
+		_tidy_settings()
 	_choose(path)
 	return moved
+
+# L'instance où l'on vient d'entrer, avant d'y lire le moindre réglage : rangée par thème (faite avant ce rangement, ou à la main).
+static func _tidy_settings() -> void:
+	if not here.is_empty():
+		SettingsFiles.arrange(data_of(here, true).path_join("parametres"), true)
 
 # Les instances rangées qui ont cette version : [chemins].
 static func with_version(version: String) -> Array:
@@ -438,10 +446,7 @@ static func create(parent: String, raw: String, version: String, settings_from :
 	last_error = ""
 	var to := data_of(path, true).path_join("parametres")
 	DirAccess.make_dir_recursive_absolute(to)
-	if DirAccess.dir_exists_absolute(settings):
-		for file in DirAccess.get_files_at(settings):
-			if not file.ends_with(".tmp"):
-				DirAccess.copy_absolute(settings.path_join(file), to.path_join(file))
+	SettingsFiles.copy(settings, to, SettingsFiles.knows(version))
 	return path
 
 # Le dossier change de place ou de nom ; ce qui est choisi ou ouvert dedans suit. Renvoie le nouveau chemin, ou "".
@@ -510,10 +515,17 @@ static func set_version(path: String, version: String) -> String:
 	if not is_instance(path) or not Launcher.valid_version(version) or too_new(path):
 		return ""
 	var name := name_of(path)
+	# Ses réglages aussi, rangés comme cette version les cherche.
+	var settings := data_of(path, true).path_join("parametres")
+	var before := SettingsFiles.knows(version_of(path))
+	if not SettingsFiles.arrange(settings, SettingsFiles.knows(version)):
+		last_error = "Les réglages de cette instance n'ont pas pu être rangés (place sur le disque ?)."
+		return ""
 	var note := _read(path.path_join(NOTE))
 	note.version = version
 	note.rangement = layout_of(path)
 	if not _write(path.path_join(NOTE), note):
+		SettingsFiles.arrange(settings, before)
 		last_error = "Impossible d'écrire dans le dossier de l'instance."
 		return ""
 	var moved := _move(path, path.get_base_dir().path_join("%s - %s" % [name, version]))

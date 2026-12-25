@@ -6,8 +6,9 @@ extends RefCounted
 #   (toggle) : jamais de mélange impossible ;
 # - une forme et ses dimensions, avec une limite de sous-cellules par geste (limit) : cube (un seul côté), pavé (trois), escaliers ;
 # - la place d'un cube ou d'un pavé : où l'on vise ou au niveau des pieds (at_feet), décalée (offset), tournée (turns) ;
-# - les pinceaux du joueur, avec un nom, rangés dans ses dossiers, et ses favoris (Alt + molette). Pour tous ses mondes : user://parametres/pinceaux.json.
+# - les pinceaux du joueur, avec un nom, rangés dans ses dossiers, et ses favoris (Alt + molette). Pour tous ses mondes ; leurs fichiers : brush_files.gd.
 const Shapes = preload("res://scripts/terrain/gesture_shapes.gd")
+const Files = preload("res://scripts/player/brush_files.gd")
 
 signal changed
 
@@ -56,10 +57,10 @@ const OFFSET_LIMITS := [2, 50]
 # B + molette : les tailles du pavé, de la plus petite à la plus grande.
 const CUBE_STEPS := [Vector3i(1, 1, 1), Vector3i(2, 1, 1), Vector3i(2, 2, 1), Vector3i(2, 2, 2), Vector3i(3, 3, 3), Vector3i(4, 4, 4), Vector3i(5, 5, 5)]
 const FAVORITES := 3
-const BRUSHES_MAX := 48
-const FOLDERS_MAX := 12
+const BRUSHES_MAX := Files.MOST
+const FOLDERS_MAX := Files.FOLDERS_MOST
 const NAME_MAX := 24
-const FILE_VERSION := 1
+const FILE_VERSION := Files.VERSION
 
 # Le pinceau utilisé, et ceux que le joueur a gardés ; chosen : sa place dans « saved » (-1 : Auto, ou réglé sans le garder).
 var current: Dictionary = fresh()
@@ -67,6 +68,7 @@ var saved: Array = []
 var folders: Array[String] = []
 var chosen := -1
 var path := ""
+var _known := {}
 
 # Un pinceau neuf : Auto, une sous-cellule. « tout » (forme → toutes les matières) : absent, le choix d'origine (takes_all).
 static func fresh() -> Dictionary:
@@ -537,9 +539,8 @@ func open(file_path: String) -> void:
 	saved = []
 	folders = []
 	chosen = -1
-	var parser := JSON.new()
-	if FileAccess.file_exists(path) and parser.parse(FileAccess.get_file_as_string(path)) == OK and parser.data is Dictionary:
-		var data: Dictionary = parser.data
+	var data := Files.read(path, _known)
+	if not data.is_empty():
 		if data.get("dossiers") is Array:
 			for each in data.dossiers.slice(0, FOLDERS_MAX):
 				if each is String and _free_folder(clean_name(each)):
@@ -565,14 +566,7 @@ func open(file_path: String) -> void:
 func save() -> bool:
 	if path.is_empty():
 		return true
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(path.get_base_dir()))
-	var file := FileAccess.open(path + ".tmp", FileAccess.WRITE)
-	if file == null:
-		return false
-	file.store_string(JSON.stringify({"version": FILE_VERSION, "choisi": chosen, "en_cours": current, "dossiers": folders, "pinceaux": saved}, "\t"))
-	var error := file.get_error()
-	file.close()
-	return error == OK and DirAccess.rename_absolute(ProjectSettings.globalize_path(path + ".tmp"), ProjectSettings.globalize_path(path)) == OK
+	return Files.write(path, {"version": FILE_VERSION, "choisi": chosen, "en_cours": current, "dossiers": folders, "pinceaux": saved}, _known)
 
 # Un pinceau lu dans un fichier : seulement des valeurs connues, dans leurs bornes, et des cases qui vont ensemble.
 static func read(data: Dictionary) -> Dictionary:

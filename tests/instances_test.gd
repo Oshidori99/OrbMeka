@@ -88,6 +88,19 @@ func _check_folders() -> void:
 	check(FileAccess.get_file_as_string(taken.path_join("parametres/video.json")) == "{\"a\": 2}", "the settings of the instance that was chosen")
 	check(Instances.is_instance(bare) and not FileAccess.file_exists(bare.path_join("parametres/video.json")), "new settings: nothing copied")
 	check(Instances.create("", "Perdue", "0.0.9.7", old + "x").is_empty() and not Instances.last_error.is_empty() and not DirAccess.dir_exists_absolute(Instances.root.path_join("Perdue - 0.0.9.7")), "settings from an instance that has gone: said, nothing made")
+	# Rangés par thème à partir de la 0.1.3.3, comme avant pour les versions plus anciennes, dans les deux sens.
+	var tidy := Instances.create("", "Rangée", "0.1.3.3", old)
+	var by_theme := "parametres/video/affichage-et-qualite.json"
+	check(FileAccess.get_file_as_string(tidy.path_join(by_theme)) == "{\"a\": 2}" and not FileAccess.file_exists(tidy.path_join("parametres/video.json")), "from 0.1.3.3: one folder for each theme")
+	var untidy := Instances.create("", "Pas rangée", "0.1.3.2", tidy)
+	check(FileAccess.get_file_as_string(untidy.path_join("parametres/video.json")) == "{\"a\": 2}" and FileAccess.file_exists(tidy.path_join(by_theme)), "an older version finds the names it knows; the first instance did not move")
+	tidy = Instances.set_version(tidy, "0.1.3.2")
+	check(FileAccess.get_file_as_string(tidy.path_join("parametres/video.json")) == "{\"a\": 2}" and not DirAccess.dir_exists_absolute(tidy.path_join("parametres/video")), "back to an older version: the names of before")
+	tidy = Instances.set_version(tidy, "0.1.3.3")
+	check(FileAccess.get_file_as_string(tidy.path_join(by_theme)) == "{\"a\": 2}" and not FileAccess.file_exists(tidy.path_join("parametres/video.json")), "a newer version: by theme again")
+	check(FileAccess.get_file_as_string(settings.path_join("video.json")) == "{\"a\": 1}" and DirAccess.get_directories_at(settings).is_empty(), "the main game keeps its own names")
+	Essais._remove_folder(ProjectSettings.localize_path(tidy))
+	Essais._remove_folder(ProjectSettings.localize_path(untidy))
 	Essais._remove_folder(ProjectSettings.localize_path(taken))
 	Essais._remove_folder(ProjectSettings.localize_path(bare))
 	check(not DirAccess.dir_exists_absolute(old.path_join("Godot")) and Instances.data_of(old) == old, "its worlds and settings are right in its folder, next to instance.json")
@@ -382,7 +395,7 @@ func _check_screen() -> void:
 	check(screen.page == "launcher" and not launcher.picking.is_empty(), "a version that cannot be downloaded is not chosen")
 	launcher.launcher.versions = [{"version": "0.0.9.7", "name": ""}]
 	launcher.play_version("0.0.9.7")
-	check(screen.page == "instances" and page.questions.visible and page.questions._place == made, "then its name, in the right folder")
+	check(screen.page == "instances" and page.questions.visible, "back to the instances, for the two last steps")
 	if not OS.has_feature("windows"):
 		# Les instances n'existent que sous Windows : ailleurs, les données du jeu ne suivent pas APPDATA et la suite n'a pas de sens.
 		page.questions.close()
@@ -391,6 +404,9 @@ func _check_screen() -> void:
 			screen.app._world_asked = true
 		await _close(screen)
 		return
+	check(page.questions.title.text.ends_with("1 sur 2") and page.questions._settings_from.is_empty() and page.questions.rows.find_children("*", "RichTextLabel", true, false).any(func(label: RichTextLabel) -> bool: return label.text.ends_with("depuis : " + Instances.MAIN)) and page.questions.settings_button.is_visible_in_tree(), "first, where the settings come from: where you are, « Changer » next to it")
+	page.questions.buttons.get_child(0).pressed.emit()
+	check(page.questions.visible and page.questions.title.text.ends_with("2 sur 2") and page.questions._place == made, "« Suivant »: its name and its worlds")
 	page.questions.name_field.text = "Avec un monde"
 	var boxes := func(start: String) -> Array:
 		return page.questions.rows.find_children("*", "Button", true, false).filter(func(button: Button) -> bool: return button.text.begins_with(start) and not button.is_queued_for_deletion())
@@ -409,7 +425,7 @@ func _check_screen() -> void:
 	check(page.questions._settings_from.is_empty() and boxes.call("Réglages neufs")[0].is_visible_in_tree() == false, "the settings of where you are, unless you change")
 	page.questions.settings_button.pressed.emit()
 	boxes.call("Réglages neufs")[0].pressed.emit()
-	check(page.questions._settings_from == Instances.FRESH and page.questions.rows.find_children("*", "RichTextLabel", true, false).any(func(label: RichTextLabel) -> bool: return label.text.ends_with("de : Réglages neufs")), "« Changer »: other settings, written on the line")
+	check(page.questions._settings_from == Instances.FRESH and page.questions.rows.find_children("*", "RichTextLabel", true, false).any(func(label: RichTextLabel) -> bool: return label.text.ends_with("depuis : Réglages neufs")), "« Changer »: other settings, written on the line")
 	page.questions.buttons.get_child(0).pressed.emit()
 	var fresh := made.path_join("Avec un monde - 0.0.9.7")
 	await wait_for(func() -> bool: return Instances.count_worlds(fresh) == 2 and not launcher.busy())

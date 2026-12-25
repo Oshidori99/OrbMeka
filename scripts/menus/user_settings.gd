@@ -1,5 +1,6 @@
 extends RefCounted
 const Controls = preload("res://scripts/menus/controls.gd")
+const SettingsFiles = preload("res://scripts/menus/settings_files.gd")
 const KeyboardLayout = Controls.KeyboardLayout
 const ORIGINAL_JUMP_SPEED := 8.4
 const ORIGINAL_GRAVITY := 14.0
@@ -293,7 +294,7 @@ const FORMER_SKINS := {"boy": "light", "girl": "brown", "man": "dark", "woman": 
 const FORMER_CHARACTERS := {"boy": "boy14", "girl": "girl14"}
 # Attributs du joueur : par défaut dans un monde par défaut, réglables en mode développeur.
 const ATTRIBUTE_KEYS := ["jump_height", "jump_speed", "fall_gravity", "place_ms", "break_ms", "break_reach", "place_reach", "walk_forward", "walk_side", "walk_back", "crouch_forward", "crouch_side", "crouch_back", "crouch_gravity", "run_forward", "run_side", "run_back", "fly_forward", "fly_side", "fly_back", "fly_run_forward", "fly_run_side", "fly_run_back", "fly_up", "fly_down", "speed_up_rate", "speed_down_rate", "eye_height"]
-# Un fichier par menu de Paramètres (0.0.3.6), nommé d'après le menu, dans user://parametres/
+# Un fichier par menu de Paramètres (0.0.3.6), nommé d'après le menu, dans user://parametres/ ; rangés par thème dans une instance (settings_files.gd).
 # (Windows : %APPDATA%\Godot\app_userdata\OrbMeka\). L'ancien settings.json (avant 0.0.3.6)
 # n'est que lu, pour reprendre les réglages, si aucun de ces fichiers n'existe encore.
 const DEFAULT_PATH := "user://settings.json"
@@ -376,7 +377,8 @@ static func copy_old_files(from_dir: String, to_dir: String) -> Array:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(to_dir))
 	for name in FILES.values() + [CONTROLS_FILE, MENUS_FILE]:
 		var old_path := ProjectSettings.globalize_path(from_dir.path_join(name))
-		var new_path := ProjectSettings.globalize_path(to_dir.path_join(name))
+		var new_path := ProjectSettings.globalize_path(SettingsFiles.path_in(to_dir, name))
+		DirAccess.make_dir_recursive_absolute(new_path.get_base_dir())
 		if FileAccess.file_exists(old_path) and not FileAccess.file_exists(new_path) and DirAccess.copy_absolute(old_path, new_path) == OK:
 			copied.append(name)
 	return copied
@@ -384,7 +386,7 @@ static func copy_old_files(from_dir: String, to_dir: String) -> Array:
 # Menus (0.0.4.14) : menus.json, à côté des autres fichiers.
 func menus_path() -> String:
 	if storage_path == DEFAULT_PATH:
-		return folder().path_join(MENUS_FILE)
+		return SettingsFiles.path_in(folder(), MENUS_FILE)
 	return storage_path.get_basename() + "-" + MENUS_FILE
 
 func _read_menus() -> void:
@@ -419,8 +421,14 @@ func set_menu_folded(keys: Array) -> bool:
 # Contrôles (0.0.3.12) : leur propre fichier, controles.json, écrit seulement par set_control.
 func controls_path() -> String:
 	if storage_path == DEFAULT_PATH:
-		return folder().path_join(CONTROLS_FILE)
+		return SettingsFiles.path_in(folder(), CONTROLS_FILE)
 	return storage_path.get_basename() + "-" + CONTROLS_FILE
+
+# Les pinceaux (0.1.2.6), écrits par scripts/player/brush.gd.
+func brushes_path() -> String:
+	if storage_path == DEFAULT_PATH:
+		return SettingsFiles.path_in(folder(), SettingsFiles.BRUSHES)
+	return storage_path.get_basename() + "-" + SettingsFiles.BRUSHES
 
 func _read_controls() -> void:
 	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(controls_path())) if FileAccess.file_exists(controls_path()) else {}
@@ -607,7 +615,7 @@ func set_control_option(option: String, choice: String) -> bool:
 # même dossier, préfixé du nom de ce chemin, pour ne jamais toucher aux fichiers du joueur.
 func file_path(menu: String) -> String:
 	if storage_path == DEFAULT_PATH:
-		return folder().path_join(FILES[menu])
+		return SettingsFiles.path_in(folder(), FILES[menu])
 	return storage_path.get_basename() + "-" + FILES[menu]
 
 static func menu_of(key: String) -> String:

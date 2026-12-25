@@ -1153,8 +1153,7 @@ func open_world(id: String, prepared: RefCounted = null, behind_loading := false
 	catalog.set_attributes(id, settings.world_attributes())
 	active_world.player.apply_settings(settings.world_values(developer))
 	# 0.1.2.6 (#370) : les pinceaux du joueur, les mêmes dans tous ses mondes ; enregistrés par player.gd (save_brushes).
-	# À côté de controles.json (parametres/pinceaux.json) ; un essai garde le sien à part, comme ses autres réglages.
-	active_world.player.gestures.open(settings.controls_path().replace(settings.CONTROLS_FILE, "pinceaux.json"))
+	active_world.player.gestures.open(settings.brushes_path())
 	active_world.set_coordinates_visible(settings.values.show_coords == "on")
 	active_world.set_map_options(settings.values)
 	active_world.set_light_options(settings.values)

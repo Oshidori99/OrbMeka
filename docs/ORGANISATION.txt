@@ -112,6 +112,7 @@ Le README à la racine et docs/README.md restent les points d'entrée du guide.
 scripts/menus/user_settings.gd conserve les réglages globaux séparément des mondes.
 Chemins actuels : user://parametres/parametres-generaux.json, video.json,
 attributs.json, controles.json, personnage.json et menus.json dans le même dossier.
+Dans une instance en 0.1.3.3 ou plus : un dossier par thème (scripts/menus/settings_files.gd, PLACES ; test : reglages_ranges_test.gd).
 Les anciens fichiers à la racine de user:// servent à la migration et à la
 compatibilité avec les anciennes versions du launcher.
 Sous Windows, user:// est %APPDATA%\Godot\app_userdata\OrbMeka\.
@@ -219,7 +220,7 @@ scripts/menus/menu_images.gd (0.0.8.14, #247) : images des menus, assets/ui/menu
 les modèles et couleurs du jeu sortis par tools/modeles_menus.gd (sources_blender/menus/modeles/). Pour les refaire :
 lancer tools/modeles_menus.gd (si un modèle a changé), puis le script dans Blender (ORBMEKA_IMAGES=nom : une seule).
 Pinceau (0.1.2.6, #370) : ce que fait le clic gauche. scripts/player/brush.gd : règles seules (mode Auto et cases : resolve ; formes, tailles, limite,
-favoris), gardées dans user://parametres/pinceaux.json. player.gd : gestures (le pinceau) et gesture (le geste du moment, figé pendant un clic) ;
+favoris), gardées dans user://parametres/pinceaux.json, ou un fichier par pinceau dans une instance (brush_files.gd). player.gd : gestures (le pinceau) et gesture (le geste du moment, figé pendant un clic) ;
 left_mode en est le mode (0 à 4, comme avant). world_items.gd aim_target : ce qu'on vise. scripts/terrain/gesture_shapes.gd : les sous-cellules de
 chaque forme (cube, pavé, escaliers ; décalées et tournées), lues par world_terrain.gd _shape_cells (geste, durée, contour) et par le dessin du
 panneau. À la souris : world_items.gd start_corners (la zone) et start_direction (le sens), suivis par player.gd.
