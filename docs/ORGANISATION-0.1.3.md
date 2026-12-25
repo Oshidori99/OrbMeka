@@ -3,7 +3,7 @@
 Le plan de la série, version par version, avec les choix déjà faits. À lire avant chaque version, et à mettre à jour dès qu'un choix change.
 Cases : [x] fait, [ ] à faire. Le détail reste dans les issues GitHub.
 
-Mis à jour le 25.12.2026. Dernière version publiée : 0.1.3.2.
+Mis à jour le 25.12.2026. Dernière version publiée : 0.1.3.3.
 
 ## Les mots
 
@@ -17,9 +17,7 @@ Mis à jour le 25.12.2026. Dernière version publiée : 0.1.3.2.
 - [x] Écran de départ, launcher refait (#251, #192).
 - [x] Copies des mondes (#440), téléchargement avec une barre (#273).
 
-## 0.1.3.3 : les instances (#442), effort élevé, en cours
-
-Déjà codé et testé, pas encore publié :
+## 0.1.3.3 : les instances (#442), publiée le 25.12.2026
 
 - [x] Données séparées pour chaque instance ; les versions installées restent communes.
 - [x] Page Instances : créer, renommer, ranger, ouvrir le dossier, corbeille de Windows, vrais dossiers et sous-dossiers.
@@ -54,7 +52,8 @@ Changements demandés le 25.12 :
 - [x] **Paramètres du bureau et de ses applications** (demande du 25.12) : un engrenage en haut à gauche du bureau, d'Instances, de Launcher et de Rapport de plantage ; une page vide pour l'instant (retour par la flèche, Échap ou la croix). Un dossier vide pour chacun dans `OrbMeka-versions/OrbMeka-parametres/` : `bureau`, `instances`, `launcher`, `rapport-de-plantage`. Ce qu'il y aura dedans : versions futures.
 - [x] **Dernière instance ouverte** : retenue dans `derniere-instance-ouverte.json` (avant : `instances.json`, trop proche de `instance.json`).
 - [x] **Arrêt au premier lancement** : ajouter la correction faite à part (un petit fichier Windows à côté du jeu ; 0 arrêt sur 60 avec, 15 sur 60 sans). Accord donné le 25.12.
-- [ ] Numéro, notes, documentation, tous les tests GitHub, images montrées à l'utilisateur, puis son accord avant de publier.
+- [x] **Quitter le jeu** (demande du 25.12) : enregistre et ramène au bureau ; la croix rouge du bureau ferme OrbMeka. Pas de bouton en plus.
+- [x] Numéro, notes, documentation, tous les tests GitHub, images montrées à l'utilisateur, puis son accord avant de publier.
 
 ## 0.1.3.4 : de vrais dossiers de mondes (#441), effort extra
 
