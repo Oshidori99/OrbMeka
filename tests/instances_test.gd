@@ -163,6 +163,11 @@ func _check_choice() -> void:
 	var links := Instances.common.path_join("launcher").path_join(Instances.LINKS)
 	check(Array(DirAccess.get_directories_at(links)).all(func(name: String) -> bool: return Instances.is_instance(links.path_join(name).path_join(Instances.TAIL))), "the links of moved instances are gone, the others lead to theirs")
 	check(Instances._read(Instances.root.path_join(Instances.CHOICE)).choisie == "Ouverte - " + current, "kept for the next start")
+	var choice := Instances.root.path_join(Instances.CHOICE)
+	var words := FileAccess.get_file_as_string(choice)
+	DirAccess.rename_absolute(choice, Instances.root.path_join(Instances.OLD_CHOICE))
+	Instances._rename_choice()
+	check(Instances.CHOICE == "derniere-instance-ouverte.json" and FileAccess.get_file_as_string(choice) == words and not FileAccess.file_exists(Instances.root.path_join(Instances.OLD_CHOICE)), "its old name is replaced, the choice stays")
 	check(Instances.choose("") and Instances.here.is_empty() and Launcher.notes_folder() == Launcher.root, "back to the main one")
 
 func _check_worlds() -> void:

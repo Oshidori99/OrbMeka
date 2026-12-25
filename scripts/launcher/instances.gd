@@ -24,7 +24,9 @@ const LAUNCHER := 1
 # Un dossier par numéro de rangement (demande de l'utilisateur).
 const FOLDER := "OrbMeka-versions/OrbMeka-instances-%d" % LAYOUT
 # Dans FOLDER : l'instance choisie, et ce qui a été joué dans le jeu principal.
-const CHOICE := "instances.json"
+const CHOICE := "derniere-instance-ouverte.json"
+# Son nom pendant les essais de la 0.1.3.3 : trop proche d'instance.json.
+const OLD_CHOICE := "instances.json"
 const MAIN := "Jeu principal"
 # Où le moteur range ses données, à partir d'APPDATA : toutes les versions du jeu, même les anciennes.
 const TAIL := "Godot/app_userdata/OrbMeka"
@@ -91,9 +93,14 @@ static func begin() -> void:
 		Launcher.root = common.path_join("launcher")
 	_leave_warning()
 	_sweep()
+	_rename_choice()
 	var wanted := str(_read(root.path_join(CHOICE)).get("choisie", ""))
 	if not wanted.is_empty() and is_instance(root.path_join(wanted)):
 		choose(root.path_join(wanted))
+
+static func _rename_choice() -> void:
+	if FileAccess.file_exists(root.path_join(OLD_CHOICE)) and not FileAccess.file_exists(root.path_join(CHOICE)):
+		DirAccess.rename_absolute(root.path_join(OLD_CHOICE), root.path_join(CHOICE))
 
 static func _leave_warning() -> void:
 	var path := common.path_join(WARNING)
