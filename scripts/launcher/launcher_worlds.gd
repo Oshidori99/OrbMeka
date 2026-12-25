@@ -16,6 +16,8 @@ signal dismissed
 var box: PanelContainer
 var title: RichTextLabel
 var scroll: ScrollContainer
+# Sous la liste, toujours visible même quand elle défile : le code couleur des mondes et l'avertissement ▲.
+var foot: VBoxContainer
 var text: RichTextLabel
 var rows: VBoxContainer
 var message: RichTextLabel
@@ -50,6 +52,10 @@ func _init() -> void:
 	rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	rows.add_theme_constant_override("separation", 10)
 	scroll.add_child(rows)
+	foot = VBoxContainer.new()
+	foot.add_theme_constant_override("separation", 8)
+	foot.hide()
+	column.add_child(foot)
 	text = Notes._label()
 	column.add_child(text)
 	message = Notes._label()
@@ -60,7 +66,7 @@ func _init() -> void:
 	buttons.add_theme_constant_override("v_separation", 8)
 	column.add_child(buttons)
 	# Le texte passe à la ligne selon la largeur : la hauteur suit, sans dépasser la fenêtre.
-	for part: Control in [rows, text, message, buttons]:
+	for part: Control in [rows, foot, text, message, buttons]:
 		part.minimum_size_changed.connect(_fit)
 	resized.connect(_fit)
 
@@ -180,6 +186,8 @@ const GROUPS := ["same", "made", "older", "newer"]
 const RISKY := ["made", "newer"]
 const GROUP_TIPS := {"same": "Joué en dernier dans la %s", "made": "Créé dans la %s, mais joué depuis dans une version plus récente", "older": "Plus ancien que la %s : elle sait l'ouvrir",
 	"newer": "Plus récent que la %s : sa copie peut perdre des choses, ou ne pas s'ouvrir"}
+# Le code couleur, en mots-clés (demande de l'utilisateur).
+const GROUP_WORDS := {"same": "Même version", "made": "▲ Même création", "older": "Plus ancien", "newer": "▲ Plus récent"}
 const EVERYWHERE := "Tous les dossiers"
 var _world_panel: PanelContainer
 var _warning: RichTextLabel
@@ -189,9 +197,20 @@ var _shown_place := {}
 func _world_box() -> void:
 	_world_panel = PanelContainer.new()
 	rows.add_child(_world_panel)
+	foot.show()
+	foot.add_child(HSeparator.new())
+	var code := HFlowContainer.new()
+	code.alignment = FlowContainer.ALIGNMENT_CENTER
+	code.add_theme_constant_override("h_separation", 28)
+	foot.add_child(code)
+	for group: String in GROUPS:
+		var word := Label.new()
+		word.text = GROUP_WORDS[group]
+		word.add_theme_color_override("font_color", get_theme_color("font_color", "LauncherWorld_" + group))
+		code.add_child(word)
 	_warning = Notes._label()
 	_warning.hide()
-	rows.add_child(_warning)
+	foot.add_child(_warning)
 
 # Chargé seulement ici : l'écran de départ s'affiche sans rien lire du jeu (tests/ecran_depart_test.gd).
 func _group_of(world: Dictionary, version: String) -> String:
@@ -274,9 +293,9 @@ func _warn(version: String) -> void:
 				risky.append(_ticked[from][id].name)
 	_warning.visible = not risky.is_empty()
 	if risky.size() == 1:
-		_warning.text = "▲ « %s » a été joué dans une version plus récente que la %s : sa copie peut perdre des choses, ou ne pas s'ouvrir. L'original ne bouge pas." % [risky[0], version]
+		_warning.text = "▲ « %s » : trop récent pour la %s, sa copie peut s'abîmer." % [risky[0], version]
 	elif not risky.is_empty():
-		_warning.text = "▲ %d mondes cochés ont été joués dans une version plus récente que la %s : leur copie peut perdre des choses, ou ne pas s'ouvrir. Les originaux ne bougent pas." % [risky.size(), version]
+		_warning.text = "▲ %d mondes trop récents pour la %s : leurs copies peuvent s'abîmer." % [risky.size(), version]
 
 # « Copier depuis » : sources : [{"path", "name"}], la première d'abord ; read(chemin) donne ses mondes. On peut en cocher à plusieurs
 # endroits : ceux d'avant le restent, et leur nombre est écrit à côté du nom.
@@ -423,6 +442,10 @@ func _clear(words: String) -> void:
 	text.text = ""
 	_ticked = {}
 	_shown_place = {}
+	foot.hide()
+	for old in foot.get_children():
+		foot.remove_child(old)
+		old.queue_free()
 	for parent: Node in [rows, buttons]:
 		for child in parent.get_children():
 			parent.remove_child(child)

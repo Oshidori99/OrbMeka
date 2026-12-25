@@ -234,6 +234,8 @@ func _check_groups() -> void:
 		button.pressed.emit()
 	check(shown.call() == ["Joué ici", "▲ Fait ici", "Vieux 2", "Vieux", "Sans note", "▲ Récent", "▲ Abîmé"], "every world, in this order: " + str(shown.call()))
 	check(asked._world_panel.find_children("*", "HSeparator", true, false).size() == 1, "a line before the newer ones")
+	var words: Array = asked.foot.find_children("*", "Label", true, false).map(func(label: Label) -> String: return label.text)
+	check(asked.foot.visible and words == ["Même version", "▲ Même création", "Plus ancien", "▲ Plus récent"] and not asked.scroll.is_ancestor_of(asked.foot), "what the colors mean, always in view under the list")
 	press.call("▲ Récent")
 	check(asked._warning.visible and asked._warning.text.contains("Récent"), "a newer world ticked: the warning")
 	press.call("Versions sécurisées")
@@ -244,6 +246,8 @@ func _check_groups() -> void:
 	check(shown.call().size() == 7, "all the folders again")
 	asked.buttons.get_child(0).pressed.emit()
 	check(sent == [["b", [ids["Récent"]]]], "copied where it was chosen")
+	asked.ask("Question", "", [])
+	check(not asked.foot.visible and asked.foot.get_child_count() == 0, "no color code on the other questions")
 	asked.free()
 
 # Une instance s'ouvre toujours par un lien court, même rangée très profond.

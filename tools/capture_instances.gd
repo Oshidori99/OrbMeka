@@ -99,6 +99,12 @@ func _run() -> void:
 		await shot("5b_mondes_ranges" + suffix)
 		press.call("Par défaut › En famille")
 		await shot("5c_dossier_de_mondes" + suffix)
+		# Une longue liste : le code couleur reste visible.
+		var many: Array = Copies.worlds_of("user://worlds.json")
+		for index in range(40):
+			many.append(many[index % 6].merged({"id": "long-%d" % index, "name": "Monde %d" % index}, true))
+		page.questions.ask_copy_to("Jeu principal", many, [{"path": "", "name": "Essais", "version": "0.0.9.32"}], func(_to: String, _ids: Array) -> void: pass)
+		await shot("5d_longue_liste" + suffix)
 		page.questions.close()
 		page.edit(first)
 		page.questions.place_button.pressed.emit()
