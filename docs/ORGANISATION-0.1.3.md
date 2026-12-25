@@ -148,8 +148,9 @@ Choisi par l'utilisateur (25.12) :
       l'explorateur », juste à côté), ou en bleu partout.
 - [ ] Page Instances : un bouton Jouer (triangle vert) sur chaque instance, en plus de la porte (demande de l'utilisateur, 25.12). La porte entre seulement dans l'instance ; Jouer lance
       directement le jeu, dans la dernière version jouée. La porte a déjà une flèche verte dans son dessin : la refaire sans, pour ne pas confondre les deux.
-- [ ] Page Instances : à côté, une fusée bleue (idée de l'utilisateur, 25.12) qui ouvre le launcher de l'instance, pour choisir la version du jeu. À confirmer : elle remplace le bouton
-      « Changer de version » (conseillé : sinon sept boutons par ligne).
+- [ ] Page Instances : à côté, une fusée bleue (idée de l'utilisateur, 25.12) qui ouvre le launcher de l'instance, pour choisir la version du jeu. Elle remplace le bouton
+      « Changer de version » (son choix), et devient aussi l'image de « Launcher » sur le bureau.
+- [ ] Des sons sur les boutons du bureau, d'Instances et du Launcher (#447, demande de l'utilisateur, 25.12) : cette version ou la suivante.
 - [ ] Page Instances, ligne du jeu principal : un bouton « Tout copier dans une nouvelle instance » (accepté par l'utilisateur, 25.12) : crée l'instance, y copie tous les mondes à leur
       place, puis y entre. Les originaux restent ; dire clairement que ce sont des copies, et que jouer d'un côté ne change pas l'autre.
 
