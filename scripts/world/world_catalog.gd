@@ -285,11 +285,10 @@ func _write_list(lines: Array) -> bool:
 	file.flush()
 	var write_error := file.get_error()
 	file.close()
-	if write_error != OK or not Store.whole(temporary, text):
+	if write_error != OK or not Store.Files.whole(temporary, text):
 		last_error = "L'enregistrement de la liste a échoué."
 		return false
-	var result := DirAccess.rename_absolute(ProjectSettings.globalize_path(temporary), ProjectSettings.globalize_path(storage_path))
-	if result != OK:
+	if not Store.Files.replace(temporary, storage_path):
 		last_error = "Impossible de remplacer la liste des mondes."
 		return false
 	return true

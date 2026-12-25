@@ -122,7 +122,8 @@ Sous Windows, user:// est %APPDATA%\Godot\app_userdata\OrbMeka\.
 
 MONDES D'UNE INSTANCE : DE VRAIS DOSSIERS (0.1.3.4, #441)
 Seulement dans une instance en 0.1.3.4 ou plus ; le jeu principal garde ses trois listes et ses fichiers.
-scripts/launcher/world_folders.gd (Folders) dit lequel des deux est là (on) et tient le format, sans rien lire du jeu :
+scripts/launcher/world_folders.gd (Folders) dit lequel des deux est là (on) et tient le format, sans rien lire du jeu ;
+scripts/launcher/safe_files.gd (Files) lit et remplace un fichier du joueur (réessayé 0,2 s s'il est tenu, taille et fin vérifiées) :
 - mondes/<dossiers…>/<monde>/ : un monde est reconnu à son monde.json, qui dit maintenant tout de lui, même les réglages que cette version ne connaît
   pas (« autres_reglages ») ; « dossier » : le nom de son dossier quand il a été écrit (différent : le joueur l'a renommé, le monde prend ce nom).
 - mondes/<dossiers…>/dossier.json : « versions_securisees » (« oui », ou « principale » : un seul) et « protege », valables pour les sous-dossiers.

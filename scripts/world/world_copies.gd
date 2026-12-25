@@ -51,7 +51,7 @@ static func folders_file(index_path: String) -> String:
 
 static func _read(path: String) -> Dictionary:
 	var parser := JSON.new()
-	if FileAccess.file_exists(path) and parser.parse(FileAccess.get_file_as_string(path)) == OK and parser.data is Dictionary:
+	if FileAccess.file_exists(path) and parser.parse(Store.Files.text_of(path)) == OK and parser.data is Dictionary:
 		return parser.data
 	return {}
 

@@ -7,6 +7,7 @@ extends RefCounted
 # sur le Web ; 16 reste possible (ZONE_SIZE multiple de SECTION_SIZE).
 # Étape 3 (0.0.5.8) : chaque zone stocke aussi les points changés de sa grille de densité (DENSITY_POINTS par axe :
 # 1 m = 2 × 2 × 2 sous-cellules de 50 cm), dans le champ « densite » (smooth_terrain.gd).
+const Files = preload("res://scripts/launcher/safe_files.gd")
 const ZONE_SIZE := 8
 const SECTION_SIZE := 8
 const DENSITY_STEP := 0.5
@@ -127,15 +128,6 @@ static func valid_zone(data: Dictionary) -> bool:
 			return false
 	return true
 
-# Un fichier compressé finit par la même marque qu'à son début : sans elle, il est coupé (disque plein), et ne remplace pas le bon.
-static func _ends_well(path: String) -> bool:
-	var file := FileAccess.open(path, FileAccess.READ)
-	if file == null or file.get_length() < 8:
-		return file == null
-	var start := file.get_buffer(4)
-	file.seek_end(-4)
-	return file.get_buffer(4) == start
-
 # Écriture sûre et compressée (fichier temporaire, puis remplacement).
 static func write_zone(path: String, data: Dictionary) -> bool:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(path.get_base_dir()))
@@ -146,17 +138,17 @@ static func write_zone(path: String, data: Dictionary) -> bool:
 	file.store_var(data)
 	var error := file.get_error()
 	file.close()
-	if error != OK or not _ends_well(temporary):
+	if error != OK or not Files.ends_well(temporary):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(temporary))
 		return false
-	return DirAccess.rename_absolute(ProjectSettings.globalize_path(temporary), ProjectSettings.globalize_path(path)) == OK
+	return Files.replace(temporary, path)
 
 # Comme world_store.read_json : {"data"}, {"missing"} ou {"error"} (fichier mis de côté, jamais écrasé).
 static func read_zone(path: String) -> Dictionary:
 	if not FileAccess.file_exists(path):
 		return {"missing": true}
 	var data: Variant = null
-	var file := FileAccess.open_compressed(path, FileAccess.READ, FileAccess.COMPRESSION_DEFLATE)
+	var file := Files.open_read(path, true)
 	if file != null:
 		data = file.get_var()
 		file.close()

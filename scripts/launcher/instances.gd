@@ -134,7 +134,7 @@ static func _leave_warning() -> void:
 
 static func _read(path: String) -> Dictionary:
 	var parser := JSON.new()
-	if FileAccess.file_exists(path) and parser.parse(FileAccess.get_file_as_string(path)) == OK and parser.data is Dictionary:
+	if FileAccess.file_exists(path) and parser.parse(Folders.Files.text_of(path)) == OK and parser.data is Dictionary:
 		return parser.data
 	return {}
 
@@ -150,7 +150,7 @@ static func _write(path: String, data: Dictionary) -> bool:
 	if not FileAccess.get_size(path + ".tmp") in [-1, text.to_utf8_buffer().size()]:
 		DirAccess.remove_absolute(path + ".tmp")
 		return false
-	return DirAccess.rename_absolute(path + ".tmp", path) == OK
+	return Folders.Files.replace(path + ".tmp", path)
 
 static func is_instance(path: String) -> bool:
 	return not path.is_empty() and FileAccess.file_exists(path.path_join(NOTE))

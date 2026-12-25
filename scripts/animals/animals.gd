@@ -71,6 +71,7 @@ extends Node3D
 #   (petit bond en arrière, KNOCK_DISTANCE m, sans passer à travers ce qui l'entoure), pour toutes les espèces.
 # - Viande : battu, il laisse « meat » (world.gd, à la fin de la mort douce ; le filet du piranha flotte).
 const Species = preload("res://scripts/animals/animal_species.gd")
+const Files = preload("res://scripts/launcher/safe_files.gd")
 const SmoothTerrain = preload("res://scripts/terrain/smooth_terrain.gd")
 const DayNight = preload("res://scripts/nature/day_night.gd")
 const AnimalView = preload("res://scripts/animals/animal_view.gd")
@@ -4199,7 +4200,7 @@ func load_from(folder: String) -> String:
 	if not FileAccess.file_exists(path):
 		return ""
 	var data: Variant = null
-	var file := FileAccess.open_compressed(path, FileAccess.READ, FileAccess.COMPRESSION_DEFLATE)
+	var file := Files.open_read(path, true)
 	if file != null:
 		data = file.get_var()
 		file.close()
@@ -4224,10 +4225,10 @@ func save(folder: String) -> bool:
 	file.store_var(to_data())
 	var error := file.get_error()
 	file.close()
-	if error != OK:
+	if error != OK or not Files.ends_well(temporary):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(temporary))
 		return false
-	if DirAccess.rename_absolute(ProjectSettings.globalize_path(temporary), ProjectSettings.globalize_path(path)) != OK:
+	if not Files.replace(temporary, path):
 		return false
 	dirty = false
 	return true

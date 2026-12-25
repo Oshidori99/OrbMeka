@@ -33,6 +33,7 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 - Page Instances : le nombre de mondes compte aussi ceux des dossiers. Avant la corbeille, il est dit combien sont protégés.
 - Paramètres généraux → Mondes, dans une instance : « Dossiers sécurisés » et « Ranger les anciens mondes » n'y sont plus, les propriétés des dossiers les remplacent. « Cacher les anciens mondes » ne cache que ceux du dossier principal.
 - Disque plein, dans le jeu principal aussi : un fichier de monde qui n'a pas pu s'écrire en entier ne remplace plus le bon (avant : un petit fichier vide pouvait prendre sa place).
+- Fichier de monde tenu un instant par un autre programme (antivirus, sauvegarde), dans le jeu principal aussi : le jeu réessaie un court moment avant de le croire illisible (avant : il était mis de côté tout de suite, et refait).
 - Versions du jeu 0.1.3.2 et 0.1.3.3 lancées dans une instance : elles pouvaient se croire déjà ouvertes et ne pas laisser jouer. Corrigé, depuis le launcher de la 0.1.3.4.
 
 0.1.3.3 — Instances : une version du jeu, avec ses mondes à elle

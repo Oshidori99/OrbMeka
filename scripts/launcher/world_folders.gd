@@ -10,6 +10,7 @@ extends RefCounted
 # Le catalogue du jeu : scripts/world/world_tree.gd. Passer des listes aux dossiers, et l'inverse : scripts/world/world_layout.gd.
 # Ici, seulement lire et noter, sans rien du jeu : l'écran de départ s'en sert avant tout le reste (instances.gd).
 const Launcher = preload("res://scripts/menus/launcher.gd")
+const Files = preload("res://scripts/launcher/safe_files.gd")
 const SINCE := "0.1.3.4"
 const WORLDS := "mondes"
 const COPIES := "mondes-copies"
@@ -53,7 +54,7 @@ static func read(path: String) -> Dictionary:
 		file = path + ".tmp"
 		if not FileAccess.file_exists(file):
 			return {}
-	if parser.parse(FileAccess.get_file_as_string(file)) != OK or not parser.data is Dictionary:
+	if parser.parse(Files.text_of(file)) != OK or not parser.data is Dictionary:
 		return {}
 	# Écrit à l'instant, il est peut-être à un autre programme, qui va le mettre à sa place lui-même.
 	if file != path and Time.get_unix_time_from_system() - FileAccess.get_modified_time(file) > 5.0:
@@ -77,7 +78,7 @@ static func write(path: String, data: Dictionary) -> bool:
 	if wrong != OK or not FileAccess.get_size(path + ".tmp") in [-1, text.to_utf8_buffer().size()]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path + ".tmp"))
 		return false
-	return DirAccess.rename_absolute(ProjectSettings.globalize_path(path + ".tmp"), ProjectSettings.globalize_path(path)) == OK
+	return Files.replace(path + ".tmp", path)
 
 # Pendant un changement de version, ce dossier de données est lu comme de vrais dossiers, quoi que dise instance.json (world_layout.gd).
 static var during := ""

@@ -6,6 +6,7 @@ extends RefCounted
 # Écriture sûre (fichier temporaire, puis remplacement). Un fichier illisible n'est jamais écrasé :
 # il est renommé « <nom>.illisible-<date> » et gardé dans le dossier.
 # Étapes suivantes du Monde : zones de 8 m (format 2), terrain lisse par densité (format 3).
+const Files = preload("res://scripts/launcher/safe_files.gd")
 const ROOT := "user://mondes"
 const BASE_FILE := "monde.json"
 const PLAYER_FILE := "joueur.json"
@@ -23,11 +24,6 @@ static func valid_id(id: String) -> bool:
 static func folder(root: String, id: String) -> String:
 	return root.path_join(id)
 
-# Disque plein, fichier tenu par un autre programme : le moteur ne dit pas toujours qu'un petit fichier n'a pas pu s'écrire. Sa taille le dit.
-static func whole(path: String, text: String) -> bool:
-	var size := FileAccess.get_size(path)
-	return size < 0 or size == text.to_utf8_buffer().size()
-
 # exact (0.1.3.2) : nombres à virgule écrits en entier, comme dans worlds.json.
 static func write_json(path: String, data: Variant, exact := false) -> bool:
 	if not path.is_absolute_path():
@@ -42,17 +38,17 @@ static func write_json(path: String, data: Variant, exact := false) -> bool:
 	file.flush()
 	var error := file.get_error()
 	file.close()
-	if error != OK or not whole(temporary, text):
+	if error != OK or not Files.whole(temporary, text):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(temporary))
 		return false
-	return DirAccess.rename_absolute(ProjectSettings.globalize_path(temporary), ProjectSettings.globalize_path(path)) == OK
+	return Files.replace(temporary, path)
 
 # Résultat : {"data": …} si lisible, {"missing": true} si absent, {"error": message} si illisible
 # (le fichier est alors mis de côté, jamais supprimé).
 static func read_json(path: String, check: Callable) -> Dictionary:
 	if not FileAccess.file_exists(path):
 		return {"missing": true}
-	var file := FileAccess.open(path, FileAccess.READ)
+	var file := Files.open_read(path)
 	var data: Variant = null
 	if file != null:
 		var parser := JSON.new()

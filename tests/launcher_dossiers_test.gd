@@ -102,11 +102,15 @@ func press(node: Node, start: String) -> bool:
 			return true
 	return false
 
+# Pas index_of("") : ailleurs que sous Windows (GitHub), user:// ne suit pas APPDATA et ne mène pas au jeu principal de cet essai.
+func main_index() -> String:
+	return Instances.common.path_join("worlds.json")
+
 # Une instance avec tous les mondes du jeu principal.
 func full(name: String, version: String) -> String:
 	var path := Instances.create("", name, version, Instances.FRESH)
 	for id: String in ids.values():
-		if Copies.send(Instances.index_of(""), id, Instances.index_of(path), version).is_empty():
+		if Copies.send(main_index(), id, Instances.index_of(path), version).is_empty():
 			check(false, "a world to copy: " + Copies.last_error)
 	return path
 
@@ -259,7 +263,7 @@ func _counts() -> void:
 	var left: int = Instances.MOST - Instances.root.path_join(deep).length() - (" - %s" % NEW).length() - 1
 	var far := Instances.create(Instances.root.path_join(deep), "f".repeat(mini(left, Instances.MAX_NAME)), NEW, Instances.FRESH)
 	check(not far.is_empty() and far.length() > Instances.MOST - 40, "an instance almost too deep: %d letters" % far.length())
-	Copies.send(Instances.index_of(""), ids["Coffre"], Instances.index_of(far), NEW)
+	Copies.send(main_index(), ids["Coffre"], Instances.index_of(far), NEW)
 	check(Instances.count_worlds(far) == 1 and places(far) == {"Coffre": "Sécurisés/Dedans"}, "its deep world is seen and counted")
 	check(Instances.index_of(far).length() < 200 and Instances.index_of(far).length() == Instances.index_of(path).length(), "always read through the same short address: moving an instance never makes its worlds too deep")
 	check(Instances.arrange_worlds(far, OLD) and Instances.set_version(far, OLD).ends_with(OLD), "another version there too: " + Instances.last_error)
@@ -525,7 +529,7 @@ func _partly() -> void:
 	check(asked.visible and asked.title.text.begins_with("Ces 7 mondes sont déjà dans") and not launcher.busy() and texts(asked.buttons) == ["Tout copier quand même", "Annuler"], "again: they are already there, nothing else to copy")
 	asked.safe_button.pressed.emit()
 	check(Instances.count_worlds(to) == 7, "« Annuler »: nothing")
-	Copies.send(Instances.index_of(""), ids["Lac"], Instances.index_of(from), NEW)
+	Copies.send(main_index(), ids["Lac"], Instances.index_of(from), NEW)
 	var twin: String = Copies.worlds_of(Instances.index_of(from)).filter(func(world: Dictionary) -> bool: return world.name == "Lac (2)")[0].id
 	page._copy_to(from, to, [ids["Lac"], twin], names())
 	check(asked.title.text == "1 monde sur 2 est déjà dans « But »" and press(asked.buttons, "Copier seulement l'autre"), "one of the two: " + asked.title.text)

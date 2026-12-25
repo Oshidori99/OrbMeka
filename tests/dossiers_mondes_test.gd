@@ -432,7 +432,9 @@ func _folders() -> void:
 		ids[where] = _world(tree, "M " + where.replace("/", " "), where)
 	check(tree.folders_in("").map(func(each: Dictionary) -> String: return each.path) == ["Un", "Un bis"] and tree.folders_in("Un").size() == 1, "folders in order")
 	_look(tree, "folders")
-	check(tree.create_folder("", "un").is_empty() and tree.create_folder("Un", "DEUX").is_empty() and tree.create_folder("", "M ").is_empty(), "a name already there, whatever the capital letters")
+	# Windows ne fait pas de différence entre majuscules et minuscules ; GitHub (Linux), si.
+	var windows := OS.has_feature("windows")
+	check(tree.create_folder("", "un" if windows else "Un").is_empty() and tree.create_folder("Un", "DEUX" if windows else "Deux").is_empty() and tree.create_folder("", "M ").is_empty(), "a name already there, whatever the capital letters")
 	check(tree.create_folder("Nulle part", "X").is_empty() or tree.folder_named("Nulle part/X").path == "Nulle part/X", "an unknown parent does no harm")
 	tree = _open()
 	check(tree.arrange_folder("Un", "Premier", "") == "Premier" and tree.places[ids["Un/Deux/Trois"]] == "Premier/Deux/Trois" and tree.places[ids["Un bis"]] == "Un bis", "a renamed folder takes its worlds, not its neighbour's")
@@ -443,7 +445,7 @@ func _folders() -> void:
 	_look(tree, "folder moved")
 	check(tree.arrange_folder("Un bis/Deux/Trois", "Haut", "") == "Haut", "renamed and moved at once")
 	_look(tree, "folder moved up")
-	for wrong: Array in [["Un bis", "Un bis", "Un bis"], ["Un bis", "X", "Un bis/Deux"], ["Absent", "X", ""], ["Haut", "Haut", "Absent"], ["Haut", "un BIS", ""], ["Haut", "copies", ""], ["Haut", "a/b", ""]]:
+	for wrong: Array in [["Un bis", "Un bis", "Un bis"], ["Un bis", "X", "Un bis/Deux"], ["Absent", "X", ""], ["Haut", "Haut", "Absent"], ["Haut", "un BIS" if windows else "Un bis", ""], ["Haut", "copies", ""], ["Haut", "a/b", ""]]:
 		check(tree.arrange_folder(wrong[0], wrong[1], wrong[2]).is_empty() and not tree.last_error.is_empty(), "refused: %s" % [wrong])
 	_look(tree, "refused moves")
 	# Le dossier ouvert à l'écran suit.
