@@ -67,7 +67,7 @@ func _run() -> void:
 	quit(mini(failures, 100))
 
 func _parts() -> Array:
-	return [_forward, _back, _trips, _stay, _auto_secure, _names_and_places, _strange_lines, _unreadable, _only_root, _newer_worlds, _twins, _inside, _names_stay, _old_launcher, _old_versions, _locked, _no_copy_possible, _main_game, _measure]
+	return [_forward, _back, _trips, _stay, _auto_secure, _names_and_places, _strange_lines, _unreadable, _only_root, _newer_worlds, _twins, _inside, _names_stay, _old_launcher, _old_versions, _locked, _together, _no_copy_possible, _main_game, _measure]
 
 # Les dossiers d'un essai arrêté brutalement, il y a plus d'une heure.
 func _forget_old() -> void:
@@ -808,6 +808,23 @@ func _locked() -> void:
 		check(_change(NEW), "%s free again: 0.1.3.4 after all" % name)
 		clean(_differences(_placed(), AFTER), "%s free again: nothing has moved in the end" % name)
 		clean(_whole(), "%s free again on the way back: every byte the same" % name)
+
+# Un autre programme range la même instance : attendu un moment, puis rien ne bouge ici ; planté, son fichier ne compte plus.
+func _together() -> void:
+	_fresh()
+	_build()
+	var folder := data.path_join("launcher")
+	var path := folder.path_join("%s-1.txt" % Folders.TURN_FILE)
+	_write(path, "")
+	if OS.has_feature("windows"):
+		var other := FileAccess.open(path, FileAccess.READ)
+		var before := _everything(data)
+		check(not Layout.arrange(data, NEW) and Layout.last_error.contains("autre programme"), "another program is arranging: " + Layout.last_error)
+		clean(_differences(_everything(data), before), "another program is arranging: nothing has moved here")
+		other.close()
+	check(_change(NEW), "alone again: arranged")
+	clean(_differences(_placed(), AFTER), "alone again: each world is at its place")
+	check(DirAccess.get_files_at(folder).is_empty(), "no file left to say it is arranging")
 
 # La copie de sécurité d'avant ne peut pas se faire : rien ne bouge, même si le jeu s'ouvre quand même ; le rangement suivant finit.
 func _no_copy_possible() -> void:

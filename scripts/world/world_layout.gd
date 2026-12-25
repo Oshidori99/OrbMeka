@@ -28,15 +28,18 @@ static var last_error := ""
 # --- Ce que le launcher et le jeu demandent ---
 
 static func arrange(data: String, version: String) -> bool:
-	if not _arrange(data, version):
-		return false
-	if Folders.knows(version) and Folders.on(data):
-		# La première lecture finit le travail : monde.json complets, copies de sécurité à leur place.
-		load(TREE).new(data.path_join(Folders.LIST))
-	return true
+	return _alone(data, func() -> bool:
+		if Folders.Files.held(data.path_join("launcher"), Folders.OPEN_FILE):
+			last_error = "Cette instance est encore ouverte dans une autre fenêtre du jeu : la fermer d'abord."
+			return false
+		if not _arrange(data, version):
+			return false
+		if Folders.knows(version) and Folders.on(data):
+			# La première lecture finit le travail : monde.json complets, copies de sécurité à leur place.
+			load(TREE).new(data.path_join(Folders.LIST))
+		return true)
 
 static func _arrange(data: String, version: String) -> bool:
-	last_error = ""
 	if settled(data, version):
 		return true
 	Folders.during = data
@@ -44,6 +47,28 @@ static func _arrange(data: String, version: String) -> bool:
 	Folders.during = ""
 	Folders.forget_copies(data)
 	return done
+
+# Un seul programme à la fois range une instance : à deux, chacun déplacerait les mondes de l'autre, ou récrirait sa liste. Chacun pose son fichier, puis
+# regarde s'il est seul ; sinon il l'enlève et réessaie, 5 s environ. Faux (last_error) : rien n'a bougé.
+static func _alone(data: String, action: Callable) -> bool:
+	last_error = ""
+	# Le jeu principal, ou un dossier d'essai : rien à ranger.
+	if not FileAccess.file_exists(data.path_join(Folders.INSTANCE)):
+		return action.call()
+	var folder := data.path_join("launcher")
+	for time in range(20):
+		var mine := Folders.Files.hold(folder, Folders.TURN_FILE)
+		if mine == null:
+			last_error = "Impossible d'écrire dans le dossier de l'instance."
+			return false
+		var free := not Folders.Files.held(folder, Folders.TURN_FILE)
+		var done: bool = free and action.call()
+		Folders.Files.release(mine)
+		if free:
+			return done
+		OS.delay_msec(randi_range(100, 400))
+	last_error = "Un autre programme range déjà les mondes de cette instance : réessayer dans un instant."
+	return false
 
 # Rien à faire avant de lancer cette version ? Une instance jamais passée par la 0.1.3.4 est comme avant ; les autres notent pour quelles versions elles
 # sont prêtes (PLAN : « pret »), en tout dernier, et l'oublient avant le premier déplacement.
@@ -61,7 +86,7 @@ static func _kind(version: String) -> String:
 	return "listes" if Launcher.older(version, COPIES_SINCE) else Folders.WITH_COPIES
 
 static func settle(data: String) -> bool:
-	return _arrange(data, str(Folders.read(data.path_join(Folders.INSTANCE)).get("version", Folders.SINCE)))
+	return _alone(data, _arrange.bind(data, str(Folders.read(data.path_join(Folders.INSTANCE)).get("version", Folders.SINCE))))
 
 # --- Lire et écrire les anciennes listes, telles quelles ---
 
@@ -493,6 +518,11 @@ static func to_lists(data: String, version: String) -> bool:
 				if DirAccess.dir_exists_absolute(folder) and not Copies.put_inside(data, folder, line.id):
 					last_error = Copies.last_error
 					return false
+	# Revenu dans son dossier entre-temps (une 0.1.3.3 ou l'explorateur) : l'ancienne version ne le verrait pas.
+	for each: Array in moves:
+		if FileAccess.file_exists(each[2].path_join(Store.BASE_FILE)):
+			last_error = "« %s » est revenu dans son dossier pendant le rangement : réessayer." % each[0].name
+			return false
 	# En tout dernier : l'ancienne version peut ouvrir l'instance.
 	state.pret = _kind(version)
 	if not Store.write_json(data.path_join(PLAN), state, true):

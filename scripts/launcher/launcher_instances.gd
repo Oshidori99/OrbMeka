@@ -353,7 +353,7 @@ func _busy(paths := []) -> bool:
 	var wrong := "Un instant : une copie, un téléchargement ou une partie est en cours." if launcher_page.busy() else ""
 	for path: String in paths:
 		if wrong.is_empty() and launcher_page.open_elsewhere(path):
-			wrong = "« %s » est encore ouverte dans une autre version du jeu : la fermer d'abord." % Instances.name_of(path)
+			wrong = Instances.OPEN_ELSEWHERE % Instances.name_of(path)
 	if not wrong.is_empty():
 		say(wrong)
 		return true

@@ -40,3 +40,32 @@ static func ends_well(path: String) -> bool:
 	var start := file.get_buffer(4)
 	file.seek_end(-4)
 	return file.get_buffer(4) == start
+
+# --- Dire aux autres programmes qu'on est là ---
+
+# Un fichier ouvert ne peut être effacé par personne, et Windows refuse de renommer, déplacer ou jeter le dossier où il est. Un par programme
+# (« <nom>-<numéro>.txt »). Fermé ou planté, le programme le libère : le suivant qui regarde (held) l'efface. Windows seulement, comme les instances.
+static func _held_name(name: String) -> String:
+	return "%s-%d.txt" % [name, OS.get_process_id()]
+
+# À garder tant qu'on est là, puis à rendre (release) ; null : impossible à écrire.
+static func hold(folder: String, name: String) -> FileAccess:
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(folder))
+	return FileAccess.open(folder.path_join(_held_name(name)), FileAccess.WRITE)
+
+static func release(file: FileAccess) -> void:
+	if file != null and file.is_open():
+		var path := file.get_path_absolute()
+		file.close()
+		DirAccess.remove_absolute(path)
+
+# Vrai : un autre programme y est.
+static func held(folder: String, name: String) -> bool:
+	if not DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(folder)):
+		return false
+	for file in DirAccess.get_files_at(folder):
+		if file.begins_with(name + "-") and file.ends_with(".txt") and file != _held_name(name):
+			var path := ProjectSettings.globalize_path(folder.path_join(file))
+			if DirAccess.remove_absolute(path) != OK and FileAccess.file_exists(path):
+				return true
+	return false

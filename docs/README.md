@@ -20,6 +20,9 @@ Demandes de l'utilisateur (#441). La génération du terrain et les animaux ne c
   world_tree.gd (`away`) lit quel monde est dans le dossier juste avant d'agir.
 - **Écrire et effacer** : chaque fichier est relu en taille avant de remplacer l'ancien (disque plein) ; effacer refuse une adresse vide ou trop courte ;
   un fichier tenu par un autre programme est réessayé 0,2 s (scripts/launcher/safe_files.gd, sans rien du jeu : l'écran de départ le lit aussi).
+- **Deux fenêtres ouvertes** : chaque programme tient ouvert un petit fichier dans « launcher » de l'instance (`ouverte-<numéro>.txt` : il y est entré ;
+  `rangement-<numéro>.txt` : il range ses mondes) ; Windows refuse alors de déplacer ce dossier, et un programme planté libère tout (safe_files.gd : `hold`, `held`).
+  Un vrai dossier à la place d'un lien va dans OrbMeka-versions/OrbMeka-a-retrouver/<date>/ (instances.gd : `_set_aside`).
 - **Tests** : run_all.ps1 donne un faux dossier de données aux tests ; avant, leurs journaux remplaçaient ceux du joueur dans OrbMeka/logs.
 - **Nouveaux tests** : dossiers_mondes, dossiers_mondes_abimes, dossiers_partie, rangement_mondes, rangement_coupures, dossiers_menu, launcher_dossiers. **Tests réussis** en local : 33 fichiers (mondes, copies, launcher, instances, menus, sauvegarde, juridiques). **Essais avec le vrai code d'anciennes versions** (0.0.8.115, 0.1.2.6, 0.1.3.2, 0.1.3.3 ;
   tools/essais_versions/essais.py) : à compléter.

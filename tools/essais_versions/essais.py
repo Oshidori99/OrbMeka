@@ -1,8 +1,9 @@
 # 0.1.3.4 (#441) : banc d'essai des mondes entre versions du jeu. Un même dossier de données, lu et écrit par le vrai code d'anciennes versions
 # (tags git), pour vérifier qu'aucun monde ne se perd quand une instance change de version.
 #
-#   py -3.13 tools\essais_versions\essais.py                 tout (environ 2 min ; la première fois, quelques secondes de plus pour sortir les tags)
-#   py -3.13 tools\essais_versions\essais.py --partie 1      seulement ce que font les anciennes versions ; 2 : les allers et retours avec la 0.1.3.4
+#   py -3.13 tools\essais_versions\essais.py                 tout (environ 6 min ; la première fois, quelques secondes de plus pour sortir les tags)
+#   py -3.13 tools\essais_versions\essais.py --partie 1      seulement ce que font les anciennes versions (45 s) ; 2 : les allers et retours avec la 0.1.3.4 (allers_retours.py, 5 min)
+#   py -3.13 tools\essais_versions\essais.py --seulement coupe --coupures 8      tuer le rangement à plus de moments
 #   py -3.13 tools\essais_versions\essais.py --seulement neuf,copies      les noms : @essai(…)
 #   py -3.13 tools\essais_versions\essais.py --versions 0.1.3.3 --garder      garde les dossiers d'essai pour les regarder
 #   py -3.13 tools\essais_versions\essais.py --nettoyer      efface les dossiers d'essai et le code sorti des tags

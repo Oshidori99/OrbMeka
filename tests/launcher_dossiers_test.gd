@@ -293,10 +293,12 @@ func _guards() -> void:
 	# Le launcher de la 0.1.3.3 change le numéro sans rien ranger.
 	renumber(moved, NEW)
 	check(not Instances.worlds_settled(moved, NEW), "its number changed by an older launcher: seen")
-	Instances.choose(moved)
-	file = block(moved, "mondes/Versions sécurisées")
-	check(Instances.launch(NEXT) == -1 and not Instances.last_error.is_empty(), "nothing is launched while its worlds are not in their folders: " + Instances.last_error)
-	unblock(file)
+	# Entrer dans une instance ne change les données du jeu que sous Windows.
+	if OS.has_feature("windows"):
+		Instances.choose(moved)
+		file = block(moved, "mondes/Versions sécurisées")
+		check(Instances.launch(NEXT) == -1 and not Instances.last_error.is_empty(), "nothing is launched while its worlds are not in their folders: " + Instances.last_error)
+		unblock(file)
 	check(Instances.arrange_worlds(moved, NEW) and places(moved) == expected() and contents(moved) == before, "then each world is back in its place: %s" % places(moved))
 	Instances.choose("")
 	_forget(moved)

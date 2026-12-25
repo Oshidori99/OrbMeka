@@ -498,7 +498,7 @@ def petite(version, boite):
             boite.verifie(len(noms_la) == 2, "le .tmp nomme bien les 2 mondes")
         i.controle(f"{sens}{numero_}")
         if entre_deux:
-            i.boite.a_compter.clear()
+            i.boite.a_compter[-1] = (*i.boite.a_compter[-1][:2], 0, False)
         i.passe(ACTUEL, ACTUEL)
         i.controle(f"{sens}{numero_} reprise", "dossiers")
         compte_final(i.boite)

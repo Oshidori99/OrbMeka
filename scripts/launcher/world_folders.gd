@@ -11,6 +11,10 @@ extends RefCounted
 # Ici, seulement lire et noter, sans rien du jeu : l'écran de départ s'en sert avant tout le reste (instances.gd).
 const Launcher = preload("res://scripts/menus/launcher.gd")
 const Files = preload("res://scripts/launcher/safe_files.gd")
+# Dans le dossier « launcher » d'une instance, un fichier tenu par chaque programme : ceux qui y sont entrés, et celui qui range ses mondes (safe_files.gd :
+# hold). Chacun pose le sien, puis regarde celui de l'autre : jamais les deux en même temps.
+const OPEN_FILE := "ouverte"
+const TURN_FILE := "rangement"
 const SINCE := "0.1.3.4"
 const WORLDS := "mondes"
 const COPIES := "mondes-copies"

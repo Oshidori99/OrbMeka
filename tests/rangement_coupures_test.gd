@@ -2,7 +2,7 @@ extends "res://tests/rangement_mondes_test.gd"
 # 0.1.3.4 (#441) : le rangement des mondes d'une instance (scripts/world/world_layout.gd) coupé après chacune de ses écritures (courant, jeu fermé), puis repris dans
 # un sens et dans l'autre ; ou une seule écriture refusée (fichier ouvert ailleurs). Outils, mondes et anciennes versions : tests/rangement_mondes_test.gd.
 # D'ordinaire, chaque étape est reprise dans un sens, la suivante dans l'autre ; « -- tout » : chaque étape dans les deux sens, et chaque refus (3 min). À lancer
-# quand world_layout.gd, world_copies.gd ou world_folders.gd changent.
+# quand world_layout.gd, world_copies.gd, world_folders.gd ou safe_files.gd changent.
 
 func _parts() -> Array:
 	return [_first_copies, _cuts, _refusals]
@@ -72,7 +72,7 @@ static func half(path: String, bytes: PackedByteArray) -> void:
 	if file != null:
 		file.store_buffer(bytes.slice(0, bytes.size() / 2))
 "
-const CORE := ["world/world_layout.gd", "world/world_tree.gd", "world/world_copies.gd", "world/world_store.gd", "world/world_catalog.gd", "launcher/world_folders.gd"]
+const CORE := ["world/world_layout.gd", "world/world_tree.gd", "world/world_copies.gd", "world/world_store.gd", "world/world_catalog.gd", "launcher/world_folders.gd", "launcher/safe_files.gd"]
 # Compilé une seule fois.
 static var _counted := {}
 
@@ -89,6 +89,8 @@ func _counted_core() -> Dictionary:
 		for name: String in ["rename_absolute", "remove_absolute", "make_dir_recursive_absolute", "copy_absolute"]:
 			text = text.replace("DirAccess." + name, "Compteur." + name)
 		text = text.replace("FileAccess.open(", "Compteur.open(").replace("file.store_string(", "Compteur.store(file, ")
+		# Arrêté, un remplacement ne réussira plus : inutile d'attendre avant de réessayer.
+		text = text.replace("const PAUSE := 15", "const PAUSE := 0")
 		var lines := text.split("\n")
 		# world_tree.gd l'a déjà de world_catalog.gd.
 		if not path.ends_with("world_tree.gd"):

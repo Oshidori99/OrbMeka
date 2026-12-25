@@ -323,9 +323,9 @@ static func joined(first: Dictionary, second: Dictionary) -> Dictionary:
 		note.version = second.version
 	return note
 
-# Une instance où joue encore une version lancée par un autre launcher.
+# Une instance où joue encore une version lancée par un autre launcher, ou ouverte dans une autre fenêtre.
 func open_elsewhere(path: String) -> bool:
-	return _still_playing(Instances.data_of(path, true).path_join("launcher"))
+	return _still_playing(Instances.data_of(path, true).path_join("launcher")) or Instances.held(path)
 
 # Les mondes servent-ils à une autre version, ou attendent-ils d'être relus après elle ? Le jeu ne les ouvre pas avant : deux
 # versions écriraient les mêmes fichiers. (Des choix remis à plus tard n'empêchent pas de jouer.)
@@ -1145,7 +1145,7 @@ func change_version(path: String, version: String, then := "instances") -> void:
 	moving = true
 	_wait(COPYING, func() -> bool:
 		if open_elsewhere(path):
-			why[0] = "« %s » est encore ouverte dans une autre version du jeu : la fermer d'abord." % Instances.name_of(path)
+			why[0] = Instances.OPEN_ELSEWHERE % Instances.name_of(path)
 			return false
 		_read_note_of(path, index, before)
 		if not _copies.protect(index, "avant de passer à la " + version):

@@ -38,6 +38,7 @@ func _data() -> String:
 
 # Fermé aussitôt : une écriture en une ligne gardait le fichier ouvert jusqu'à la fin de la fonction.
 func put(path: String, words: String) -> void:
+	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
 	var file := FileAccess.open(path, FileAccess.WRITE)
 	file.store_string(words)
 	file.close()
@@ -210,7 +211,59 @@ func _check_choice() -> void:
 	DirAccess.rename_absolute(choice, Instances.root.path_join(Instances.OLD_CHOICE))
 	Instances._rename_choice()
 	check(Instances.CHOICE == "derniere-instance-ouverte.json" and FileAccess.get_file_as_string(choice) == words and not FileAccess.file_exists(Instances.root.path_join(Instances.OLD_CHOICE)), "its old name is replaced, the choice stays")
+	_check_windows(same)
 	check(Instances.choose("") and Instances.here.is_empty() and Launcher.notes_folder() == Launcher.root, "back to the main one")
+	check(DirAccess.get_files_at(same.path_join("launcher")).is_empty(), "nothing left open behind")
+
+# Deux fenêtres du jeu ouvertes : same est celle où l'on est.
+func _check_windows(same: String) -> void:
+	var folder := same.path_join("launcher")
+	var mine := "%s-%d.txt" % [Instances.Folders.OPEN_FILE, OS.get_process_id()]
+	check(Array(DirAccess.get_files_at(folder)) == [mine] and not Instances.held(same), "this window says it is here, and does not stop itself")
+	put(folder.path_join("ouverte-1.txt"), "")
+	check(not Instances.held(same) and Array(DirAccess.get_files_at(folder)) == [mine], "a window that crashed: forgotten")
+	# Le reste tient à Windows : un fichier ouvert n'y est ni effacé, ni déplacé avec son dossier. Les instances n'existent que là.
+	if not OS.has_feature("windows"):
+		return
+	var other := Instances.create("", "Deux fenêtres", Launcher.current_version())
+	put(other.path_join("launcher/ouverte-1.txt"), "")
+	var window := FileAccess.open(other.path_join("launcher/ouverte-1.txt"), FileAccess.READ)
+	check(Instances.held(other) and Instances.last_error.contains("autre fenêtre"), "open in another window: seen")
+	check(Instances.rename(other, "Ailleurs").is_empty() and Instances.is_instance(other), "never renamed while it is open there: " + Instances.last_error)
+	check(not Instances.trash(other) and Instances.is_instance(other) and Instances.last_error.contains("autre fenêtre"), "never in the recycle bin either")
+	check(not Instances.arrange_worlds(other, "0.0.9.8") and Instances.last_error.contains("autre fenêtre"), "its worlds are not moved for another version either: " + Instances.last_error)
+	window = null
+	check(not Instances.held(other), "closed: free again")
+	# Ses mondes sont en train d'être rangés par un autre programme : on n'y entre pas, on reste où l'on est.
+	put(other.path_join("launcher/rangement-1.txt"), "")
+	window = FileAccess.open(other.path_join("launcher/rangement-1.txt"), FileAccess.READ)
+	check(not Instances.choose(other) and Instances.here == same and Instances.chosen == same and Instances.last_error.contains("rangés par un autre") and _data() == Instances.data_of(same, true), "being arranged elsewhere: not entered")
+	check(Array(DirAccess.get_files_at(folder)) == [mine] and DirAccess.get_files_at(other.path_join("launcher")).size() == 1, "this window still says where it is, only there")
+	window = null
+	other = Instances.rename(other, "Ailleurs")
+	check(Instances.is_instance(other), "and renamed")
+	# Un monde créé dans un faux dossier, à la place du lien (0.1.3.3) : retrouvé, dit, jamais effacé ; l'instance s'ouvre.
+	var link := Instances.address(other)
+	DirAccess.remove_absolute(link)
+	put(link.path_join("mondes/Perdu/monde.json"), "{}")
+	Instances.news = ""
+	var aside := Instances.root.get_base_dir().path_join(Instances.ASIDE)
+	check(Instances.address(other) == link and Instances.is_instance(link), "a real folder in the way of the link: the instance opens again")
+	var kept := DirAccess.get_directories_at(aside)
+	check(kept.size() == 1 and FileAccess.file_exists(aside.path_join(kept[0]).path_join("mondes/Perdu/monde.json")) and Instances.news.contains(Instances.ASIDE), "its world is kept, and said: " + Instances.news)
+	# Pareil pour une instance partie ailleurs : son nom d'avant ne revient peut-être jamais.
+	var gone := Instances.common.path_join("launcher").path_join(Instances.LINKS).path_join("0123abcd").path_join(Instances.TAIL)
+	put(gone.path_join("mondes/Seul/monde.json"), "{}")
+	OS.delay_msec(1100)
+	Instances._sweep()
+	check(DirAccess.get_directories_at(aside).size() == 2 and not DirAccess.dir_exists_absolute(gone) and Instances.is_instance(link), "found again when the launcher tidies, the right links stay")
+	Instances.news = ""
+	for name in DirAccess.get_directories_at(aside):
+		Copies.Store.delete_folder(aside.path_join(name))
+	DirAccess.remove_absolute(aside)
+	DirAccess.remove_absolute(link)
+	Copies.Store.delete_folder(other)
+	Instances._sweep()
 
 func _check_worlds() -> void:
 	var main := trial.path_join("a/Godot/app_userdata/OrbMeka/worlds.json")

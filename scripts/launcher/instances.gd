@@ -93,7 +93,7 @@ static func begin() -> void:
 	Launcher.root = common.path_join("launcher")
 	if launched and data_of(instance, true) == data:
 		chosen = instance
-		here = instance
+		_stay_in(instance)
 		_note_return()
 		_tidy_settings()
 		return
@@ -282,12 +282,37 @@ static func choose(path: String) -> bool:
 	var next := path if opens_here(path) else ""
 	var moved := next != here
 	if moved:
+		var before := here
+		_stay_in(next)
+		if not next.is_empty() and Folders.Files.held(data_of(next, true).path_join("launcher"), Folders.TURN_FILE):
+			_stay_in(before)
+			last_error = "Les mondes de « %s » sont en train d'être rangés par un autre programme : réessayer dans un instant." % name_of(next)
+			return false
 		prepare_folders(data_of(next, true))
 		OS.set_environment("APPDATA", home_of(next).replace("/", "\\"))
-		here = next
 		_tidy_settings()
 	_choose(path)
 	return moved
+
+# Ce programme lit les données de cette instance ("" : le jeu principal), et y garde un fichier ouvert : aucune autre fenêtre, ni l'explorateur, ne peut la
+# renommer, la déplacer ou la jeter. Sinon son lien ne mène plus nulle part, et un monde créé ensuite irait dans un faux dossier à la place du lien.
+static var _open_file: FileAccess
+
+static func _stay_in(path: String) -> void:
+	Folders.Files.release(_open_file)
+	_open_file = null
+	here = path
+	if not path.is_empty():
+		_open_file = Folders.Files.hold(data_of(path, true).path_join("launcher"), Folders.OPEN_FILE)
+
+# Vrai (et last_error) : ouverte dans une autre fenêtre, même sans partie.
+static func held(path: String) -> bool:
+	if path.is_empty() or not is_instance(path) or not Folders.Files.held(data_of(path, true).path_join("launcher"), Folders.OPEN_FILE):
+		return false
+	last_error = OPEN_ELSEWHERE % name_of(path)
+	return true
+
+const OPEN_ELSEWHERE := "« %s » est encore ouverte dans une autre fenêtre du jeu : la fermer d'abord."
 
 # L'instance où l'on vient d'entrer, avant d'y lire le moindre réglage : rangée par thème (faite avant ce rangement, ou à la main).
 static func _tidy_settings() -> void:
@@ -463,11 +488,24 @@ static func address(path: String) -> String:
 	DirAccess.make_dir_recursive_absolute(link.get_base_dir())
 	# Reste d'une instance partie ailleurs : seul le lien est enlevé (jamais ce qu'il y a derrière).
 	DirAccess.remove_absolute(link)
+	_set_aside(link)
 	_link(link, path)
 	if is_instance(link):
 		return link
 	last_error = "Windows n'a pas pu préparer « %s » : le disque de tes données accepte-t-il les liens ?" % name_of(path)
 	return ""
+
+# Un vrai dossier à la place d'un lien : la 0.1.3.3 pouvait y créer un monde, avec deux fenêtres ouvertes. Jamais effacé : mis où le joueur peut le
+# retrouver, et dit sur la page Instances.
+const ASIDE := "OrbMeka-a-retrouver"
+
+static func _set_aside(link: String) -> void:
+	if not DirAccess.dir_exists_absolute(link):
+		return
+	var kept := root.get_base_dir().path_join(ASIDE).path_join(Time.get_datetime_string_from_system().replace(":", "-"))
+	DirAccess.make_dir_recursive_absolute(kept.get_base_dir())
+	if DirAccess.rename_absolute(link, kept) == OK:
+		news = "Des mondes enregistrés au mauvais endroit par une ancienne version du jeu ont été retrouvés. Rien n'est effacé : ils sont dans « %s »." % kept.trim_prefix(common.get_base_dir() + "/")
 
 # Les liens des instances parties ailleurs s'en vont, avec leurs dossiers vides ; jamais ce qu'il y a derrière un lien.
 static func _sweep() -> void:
@@ -478,6 +516,9 @@ static func _sweep() -> void:
 		var path := place.path_join(name).path_join(TAIL)
 		if is_instance(path):
 			continue
+		DirAccess.remove_absolute(path)
+		if DirAccess.dir_exists_absolute(path) and not (DirAccess.get_directories_at(path).is_empty() and DirAccess.get_files_at(path).is_empty()):
+			_set_aside(path)
 		while path != place:
 			DirAccess.remove_absolute(path)
 			path = path.get_base_dir()
@@ -601,7 +642,12 @@ static func _move(path: String, to: String) -> String:
 	if not _short_enough(path, to):
 		last_error = "Trop de dossiers les uns dans les autres : raccourcir un nom."
 		return ""
+	var inside := not here.is_empty() and (here == path or here.begins_with(path + "/"))
+	if inside:
+		Folders.Files.release(_open_file)
 	if DirAccess.rename_absolute(path, to) != OK:
+		if inside:
+			_stay_in(here)
 		last_error = "« %s » est utilisé par un autre programme : fermer le jeu ou l'explorateur, puis réessayer." % path.get_file()
 		return ""
 	var follows := func(place: String) -> String: return to + place.trim_prefix(path) if place == path or place.begins_with(path + "/") else place
@@ -610,8 +656,9 @@ static func _move(path: String, to: String) -> String:
 	if now != here:
 		if address(now).is_empty():
 			DirAccess.rename_absolute(to, path)
+			_stay_in(here)
 			return ""
-		here = now
+		_stay_in(now)
 		OS.set_environment("APPDATA", home_of(here).replace("/", "\\"))
 	if next != chosen:
 		_choose(next)
@@ -686,6 +733,8 @@ static func trash(path: String) -> bool:
 		return false
 	if path == chosen:
 		last_error = INSIDE
+		return false
+	if held(path):
 		return false
 	# Le lien vers les effets du jeu principal d'abord : la corbeille n'a rien à voir avec eux. Il est refait s'il le faut (prepare_folders).
 	DirAccess.remove_absolute(path.path_join("shader_cache"))
