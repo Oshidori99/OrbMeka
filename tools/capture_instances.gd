@@ -62,7 +62,7 @@ func _run() -> void:
 	var oldest := Instances.create(older, "Première version", "0.0.2.10")
 	Instances.create("", "Essais", "0.1.2.6")
 	for step: Array in [[ids[0], first, "0.0.9.8"], [ids[1], first, "0.0.9.8"], [ids[2], oldest, "0.0.2.10"]]:
-		Copies.send("user://worlds.json", step[0], Instances.index_of(step[1]), step[2])
+		Copies.send(Instances.index_of(""), step[0], Instances.index_of(step[1]), step[2])
 	var screen: Node = load("res://scenes/start.tscn").instantiate()
 	screen.online = false
 	root.add_child(screen)
@@ -95,12 +95,12 @@ func _run() -> void:
 		press.call("Mes débuts")
 		await shot("5_nouvelle_instance" + suffix)
 		press.call("Jeu principal")
-		press.call("▲ Grande forêt")
+		press.call("Grande forêt")
 		await shot("5b_mondes_ranges" + suffix)
 		press.call("Par défaut › En famille")
 		await shot("5c_dossier_de_mondes" + suffix)
 		# Une longue liste : le code couleur reste visible.
-		var many: Array = Copies.worlds_of("user://worlds.json")
+		var many: Array = Copies.worlds_of(Instances.index_of(""))
 		for index in range(40):
 			many.append(many[index % 6].merged({"id": "long-%d" % index, "name": "Monde %d" % index}, true))
 		page.questions.ask_copy_to("Jeu principal", many, [{"path": "", "name": "Essais", "version": "0.0.9.32"}], func(_to: String, _ids: Array) -> void: pass)

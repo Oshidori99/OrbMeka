@@ -71,12 +71,12 @@ static func build(text_scale: float, mode: String, element_scale := 1.0) -> Them
 			theme.set_color(state, type, c.chosen_text)
 		theme.set_color("font_disabled_color", type, Color(c.text, 0.45))
 		theme.set_font_size("font_size", type, UiTheme.scaled(20, text_scale))
-	# Un monde à cocher (launcher_worlds.gd) : vert, orange, bleu, gris selon la version ; coché, il garde sa couleur (gris : celle de ce qui est choisi, plus lisible).
+	# Un monde à cocher (launcher_worlds.gd), du moins grave au plus grave : vert, vert-jaune, bleu, orange ; coché, il garde sa couleur.
 	var light := 1 if mode == "light" else 0
-	for each: Array in [["LauncherWorld_same", VERSION_COLORS.same[light]], ["LauncherWorld_made", VERSION_COLORS.newer[light]], ["LauncherWorld_older", VERSION_COLORS.older[light]], ["LauncherWorld_newer", c.dim]]:
+	for each: Array in [["LauncherWorld_same", VERSION_COLORS.same[light]], ["LauncherWorld_made", [Color("#d3dc6a"), Color("#626a00")][light]], ["LauncherWorld_older", VERSION_COLORS.older[light]], ["LauncherWorld_newer", VERSION_COLORS.newer[light]]]:
 		theme.set_type_variation(each[0], "LauncherTab")
 		for state in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color"]:
-			theme.set_color(state, each[0], c.chosen_text if each[0] == "LauncherWorld_newer" and "pressed" in state else each[1])
+			theme.set_color(state, each[0], each[1])
 	# Bouton en image d'une ligne : rien autour tant que la souris n'y est pas.
 	theme.set_type_variation("LauncherIcon", "Button")
 	var small := Vector2(5, 5)

@@ -445,8 +445,8 @@ static func worlds_of(index_path: String) -> Array:
 	return result
 
 # Un monde de worlds_of, pour une version du jeu (demande de l'utilisateur) : « same », joué en dernier dans celle-ci ; « made », créé dans
-# celle-ci mais joué depuis dans une plus récente ; « older », plus ancien, elle sait l'ouvrir ; « newer », plus récent. « made » et
-# « newer » : la copie peut perdre des choses, ou ne pas s'ouvrir.
+# celle-ci mais joué depuis dans une plus récente ; « older », plus ancien, elle sait l'ouvrir ; « newer », plus récent. « newer » :
+# la copie peut s'abîmer, ou ne pas s'ouvrir ; « made » : même terrain, seules des nouveautés peuvent manquer.
 static func group_for(world: Dictionary, version: String) -> String:
 	if world.lost:
 		return "newer"

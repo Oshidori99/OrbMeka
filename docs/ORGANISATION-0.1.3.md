@@ -39,7 +39,7 @@ Changements demandés le 25.12 :
 - [x] **Lieu** : une ligne « Dans : Souvenirs » (l'endroit où l'on a cliqué sur le plus) et un bouton « Changer de lieu », au lieu de toute la liste.
 - [x] **Mondes à copier** : écrits « version de création → dernière version jouée », toujours les deux, même si c'est la même.
 - [x] **Copier depuis** : choisir d'où viennent les mondes ; le jeu principal par défaut, puis les autres instances. Les mondes cochés le restent quand on change.
-- [x] **Mondes rangés pour la version** (demande du 25.12) : vert (joués en dernier dans celle-ci), orange ▲ (créés dans celle-ci, joués depuis dans une plus récente), bleu (plus anciens), puis un trait et gris ▲ (plus récents). Tous restent visibles et peuvent être cochés, avec un avertissement. Code couleur en mots-clés sous la liste, toujours visible. En haut, le choix du dossier de mondes, « Versions sécurisées » comprises. Pareil pour copier d'une instance à une autre : on choisit d'abord où.
+- [x] **Mondes rangés pour la version** (demande du 25.12) : vert (joués en dernier dans celle-ci), vert-jaune (créés dans celle-ci, rejoués depuis dans une plus récente : le moins grave après le vert), bleu (plus anciens), puis un trait et orange ▲ (plus récents). Tous restent visibles et peuvent être cochés, avec un avertissement. Code couleur en mots-clés sous la liste, toujours visible. En haut, le choix du dossier de mondes, « Versions sécurisées » comprises. Pareil pour copier d'une instance à une autre : on choisit d'abord où.
 - [x] **Dossiers en trop** : plus de `Godot/app_userdata/OrbMeka` dans une instance ; mondes et réglages directement à côté de `instance.json`. Un lien Windows, dans le dossier du launcher, les montre aux anciennes versions. À essayer avec de vraies anciennes versions ; les instances déjà créées sont copiées, puis converties.
 - [x] **Croix** : croix blanche sur fond rouge, en haut à droite, dans Instances, dans Launcher et dans les menus du jeu : retour au bureau. Sur le bureau, elle ferme OrbMeka. La flèche à gauche reste : elle revient une page en arrière.
 - [x] **Ouvrir le dossier** : un seul bouton en haut, à gauche du dossier avec un plus, pour toutes les instances ; seul le jeu principal garde le sien. Son image : un dossier avec une pastille bleue et un triangle blanc, comme sur une vidéo.
@@ -83,7 +83,7 @@ Tous les tests GitHub.
 - [ ] Barre de chargement régulière (#408).
 - [ ] Pinceau : le clic droit (une partie de #439, petits angles et formes).
 - [ ] Menu pause : sauvegarder, sauvegarder et quitter, quitter sans sauvegarder (#196) ; sauvegarde automatique (#197).
-- [ ] La croix dans le menu pause : elle enregistre le monde, puis revient au bureau.
+- Pas de croix dans le menu pause (choix du 25.12) : on ne quitte le jeu que depuis son accueil, jamais d'un clic pendant une partie.
 
 ## Ensuite, dans la série
 

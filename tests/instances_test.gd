@@ -30,6 +30,10 @@ func wait_for(done: Callable) -> bool:
 		await process_frame
 	return false
 
+# Le dossier de données du moment.
+func _data() -> String:
+	return ProjectSettings.globalize_path("user://parametres/video.json").get_base_dir().get_base_dir()
+
 func press_escape() -> void:
 	var escape := InputEventKey.new()
 	escape.keycode = KEY_ESCAPE
@@ -77,7 +81,8 @@ func _check_folders() -> void:
 	var entries := Instances.scan()
 	check(entries.size() == 2 and entries[0].folder and entries[0].count == 1 and entries[1].depth == 1 and entries[1].name == "Mes débuts" and entries[1].version == "0.0.9.8", "the list: folders first, with how many instances")
 	check(Instances.scan({souvenirs: true}).size() == 1, "a closed folder hides what it holds")
-	check(Instances.create(souvenirs, "mes Débuts", "0.0.9.8").is_empty() and Instances.last_error.contains("existe déjà"), "the same name twice in one folder: refused")
+	# Windows ne fait pas de différence entre majuscules et minuscules ; GitHub (Linux), si.
+	check(Instances.create(souvenirs, "mes Débuts" if OS.has_feature("windows") else "Mes débuts", "0.0.9.8").is_empty() and Instances.last_error.contains("existe déjà"), "the same name twice in one folder: refused")
 	# Fait à la main dans l'explorateur : renommé, note abîmée.
 	DirAccess.rename_absolute(old, souvenirs.path_join("Autre nom"))
 	check(Instances.scan()[1].name == "Autre nom" and Instances.scan()[1].version == "0.0.9.8", "renamed in the explorer: found again, its version comes from instance.json")
@@ -157,7 +162,7 @@ func _check_choice() -> void:
 	Instances.prepare_folders(Instances.data_of(same, true))
 	check(FileAccess.file_exists(shared.path_join("Essai/a.cache")), "and made again when needed")
 	if OS.has_feature("windows"):
-		check(OS.get_user_data_dir() == Instances.data_of(same, true), "user:// follows (%s)" % OS.get_user_data_dir())
+		check(_data() == Instances.data_of(same, true), "the game's data follows (%s)" % _data())
 	same = Instances.rename(same, "Ouverte")
 	check(Instances.chosen == same and Instances.here == same and Instances.is_instance(same), "renamed while open: everything follows")
 	var links := Instances.common.path_join("launcher").path_join(Instances.LINKS)
@@ -172,7 +177,7 @@ func _check_choice() -> void:
 
 func _check_worlds() -> void:
 	var main := trial.path_join("a/Godot/app_userdata/OrbMeka/worlds.json")
-	check(Copies.places(main).default.root == Instances.common.path_join("mondes") and Copies.places(main).secure.index == Instances.common.path_join("mondes-securises.json") and Copies.places("user://worlds.json").default.root == "user://mondes", "the worlds of an instance are where the game puts them")
+	check(Copies.places(main).default.root == Instances.common.path_join("mondes") and Copies.places(main).secure.index == Instances.common.path_join("mondes-securises.json") and Copies.places(Instances.index_of("")).default.root == Copies.Store.ROOT, "the worlds of an instance are where the game puts them")
 	var catalog := Catalog.new(main, Instances.common.path_join("mondes"))
 	var id: String = catalog.create_world("Vallée", "12").id
 	var folder: String = catalog.world_folder(id)
@@ -232,10 +237,13 @@ func _check_groups() -> void:
 		var button: Button = asked.rows.find_children("*", "Button", true, false).filter(func(each: Button) -> bool: return each.text.begins_with(start))[0]
 		button.button_pressed = true
 		button.pressed.emit()
-	check(shown.call() == ["Joué ici", "▲ Fait ici", "Vieux 2", "Vieux", "Sans note", "▲ Récent", "▲ Abîmé"], "every world, in this order: " + str(shown.call()))
+	check(shown.call() == ["Joué ici", "Fait ici", "Vieux 2", "Vieux", "Sans note", "▲ Récent", "▲ Abîmé"], "every world, in this order: " + str(shown.call()))
 	check(asked._world_panel.find_children("*", "HSeparator", true, false).size() == 1, "a line before the newer ones")
 	var words: Array = asked.foot.find_children("*", "Label", true, false).map(func(label: Label) -> String: return label.text)
-	check(asked.foot.visible and words == ["Même version", "▲ Même création", "Plus ancien", "▲ Plus récent"] and not asked.scroll.is_ancestor_of(asked.foot), "what the colors mean, always in view under the list")
+	check(asked.foot.visible and words == ["Même version", "Rejoué depuis", "Plus ancien", "▲ Plus récent"] and not asked.scroll.is_ancestor_of(asked.foot), "what the colors mean, always in view under the list")
+	press.call("Fait ici")
+	check(asked._warning.visible and not asked._warning.text.contains("▲"), "made in it, played since in a newer one: only a word, no ▲")
+	asked._ticked[""].clear()
 	press.call("▲ Récent")
 	check(asked._warning.visible and asked._warning.text.contains("Récent"), "a newer world ticked: the warning")
 	press.call("Versions sécurisées")
@@ -362,6 +370,14 @@ func _check_screen() -> void:
 	launcher.launcher.versions = [{"version": "0.0.9.7", "name": ""}]
 	launcher.play_version("0.0.9.7")
 	check(screen.page == "instances" and page.questions.visible and page.questions._place == made, "then its name, in the right folder")
+	if not OS.has_feature("windows"):
+		# Les instances n'existent que sous Windows : ailleurs, les données du jeu ne suivent pas APPDATA et la suite n'a pas de sens.
+		page.questions.close()
+		await wait_for(func() -> bool: return screen.app != null)
+		if screen.app != null:
+			screen.app._world_asked = true
+		await _close(screen)
+		return
 	page.questions.name_field.text = "Avec un monde"
 	var boxes := func(start: String) -> Array:
 		return page.questions.rows.find_children("*", "Button", true, false).filter(func(button: Button) -> bool: return button.text.begins_with(start) and not button.is_queued_for_deletion())
@@ -454,7 +470,7 @@ func _check_screen() -> void:
 	screen = current_scene
 	check(Instances.here == same and screen.page == "instances" and screen.instances_page.rows[same].here and screen.instances_page.status.text.contains("Tu es dans"), "same version: the screen starts again in its data, on the same page")
 	if OS.has_feature("windows"):
-		check(ProjectSettings.globalize_path("user://").trim_suffix("/") == Instances.data_of(same, true), "really there")
+		check(_data() == Instances.data_of(same, true), "really there")
 	await wait_for(func() -> bool: return screen.app != null)
 	if screen.app != null:
 		screen.app._world_asked = true
@@ -469,6 +485,15 @@ func _check_screen() -> void:
 		check(screen.page == "start" and screen.layer.visible and screen.app.page == "home" and not screen.app.menu_root.visible, "from the settings straight back to the desk")
 		screen.app.show_page("delete")
 		check(not screen.app.desk_button.visible, "not over a question")
+		screen.app.show_page("home")
+		screen.app.active_world = Node3D.new()
+		screen.app._show_desk_button()
+		check(not screen.app.desk_button.visible, "never while a world is open: one leaves from the game's home only")
+		screen.app.active_world.free()
+		screen.app.active_world = null
+	await _close(screen)
+
+func _close(screen: Node) -> void:
 	# Le code du monde se lit peut-être encore sur un autre fil : fermer au milieu donnait des erreurs.
 	if ResourceLoader.load_threaded_get_status("res://scenes/world.tscn") == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 		ResourceLoader.load_threaded_get("res://scenes/world.tscn")

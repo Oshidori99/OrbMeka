@@ -181,13 +181,13 @@ func _name_and_place(name: String, limit: int, folders: Array, place: String) ->
 
 # Les mondes à cocher (demande de l'utilisateur) : d'abord les dossiers de mondes (« Par défaut », « Versions sécurisées »…), s'il y en a
 # plusieurs, puis les mondes, rangés pour la version où ils iront (world_copies.gd : group_for), un groupe par ligne et par couleur ; les
-# plus récents tout en bas, en gris, sous un trait. Cocher un monde que cette version peut abîmer le dit.
+# plus récents tout en bas, sous un trait, avec ▲ : les seuls vraiment risqués. Un monde créé dans cette version mais rejoué depuis en garde
+# le terrain : seules des nouveautés peuvent lui manquer.
 const GROUPS := ["same", "made", "older", "newer"]
-const RISKY := ["made", "newer"]
 const GROUP_TIPS := {"same": "Joué en dernier dans la %s", "made": "Créé dans la %s, mais joué depuis dans une version plus récente", "older": "Plus ancien que la %s : elle sait l'ouvrir",
 	"newer": "Plus récent que la %s : sa copie peut perdre des choses, ou ne pas s'ouvrir"}
 # Le code couleur, en mots-clés (demande de l'utilisateur).
-const GROUP_WORDS := {"same": "Même version", "made": "▲ Même création", "older": "Plus ancien", "newer": "▲ Plus récent"}
+const GROUP_WORDS := {"same": "Même version", "made": "Rejoué depuis", "older": "Plus ancien", "newer": "▲ Plus récent"}
 const EVERYWHERE := "Tous les dossiers"
 var _world_panel: PanelContainer
 var _warning: RichTextLabel
@@ -271,7 +271,7 @@ func _fill_worlds(list: VBoxContainer, from: String, worlds: Array, version: Str
 		var flow := _flow()
 		flow.reparent(list)
 		for world: Dictionary in found:
-			var button := _toggle("%s%s · %s" % ["▲ " if group in RISKY else "", world.name, world.versions], ticked.has(world.id), flow)
+			var button := _toggle("%s%s · %s" % ["▲ " if group == "newer" else "", world.name, world.versions], ticked.has(world.id), flow)
 			button.theme_type_variation = "LauncherWorld_" + group
 			button.tooltip_text = GROUP_TIPS[group] % version
 			button.toggled.connect(func(on: bool) -> void:
@@ -284,18 +284,25 @@ func _fill_worlds(list: VBoxContainer, from: String, worlds: Array, version: Str
 					changed.call())
 	_warn(version)
 
-# Un monde coché, trop récent pour cette version : dit tout de suite, sans empêcher de le copier.
+# Un monde coché qui peut perdre quelque chose dans cette version : dit tout de suite, sans empêcher de le copier.
 func _warn(version: String) -> void:
-	var risky := []
+	var found := {"made": [], "newer": []}
 	for from: String in _ticked:
-		for id: String in _ticked[from]:
-			if _group_of(_ticked[from][id], version) in RISKY:
-				risky.append(_ticked[from][id].name)
-	_warning.visible = not risky.is_empty()
-	if risky.size() == 1:
-		_warning.text = "▲ « %s » : trop récent pour la %s, sa copie peut s'abîmer." % [risky[0], version]
-	elif not risky.is_empty():
-		_warning.text = "▲ %d mondes trop récents pour la %s : leurs copies peuvent s'abîmer." % [risky.size(), version]
+		for world: Dictionary in _ticked[from].values():
+			var group := _group_of(world, version)
+			if found.has(group):
+				found[group].append(world.name)
+	var lines := []
+	if found.newer.size() == 1:
+		lines.append("▲ « %s » : trop récent pour la %s, sa copie peut s'abîmer." % [found.newer[0], version])
+	elif not found.newer.is_empty():
+		lines.append("▲ %d mondes trop récents pour la %s : leurs copies peuvent s'abîmer." % [found.newer.size(), version])
+	if found.made.size() == 1:
+		lines.append("« %s » : rejoué depuis, des nouveautés peuvent manquer dans sa copie." % found.made[0])
+	elif not found.made.is_empty():
+		lines.append("%d mondes rejoués depuis : des nouveautés peuvent manquer dans leurs copies." % found.made.size())
+	_warning.text = "\n".join(lines)
+	_warning.visible = not lines.is_empty()
 
 # « Copier depuis » : sources : [{"path", "name"}], la première d'abord ; read(chemin) donne ses mondes. On peut en cocher à plusieurs
 # endroits : ceux d'avant le restent, et leur nombre est écrit à côté du nom.
