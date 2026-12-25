@@ -7,25 +7,37 @@ const Launcher = preload("res://scripts/menus/launcher.gd")
 const Library = preload("res://scripts/launcher/launcher_library.gd")
 const LauncherTheme = preload("res://scripts/launcher/launcher_theme.gd")
 const Notes = preload("res://scripts/launcher/launcher_notes.gd")
+const Worlds = preload("res://scripts/launcher/launcher_worlds.gd")
 const MenuImages = preload("res://scripts/menus/menu_images.gd")
 const TABS := {"play": "Jouer", "played": "Versions jouées", "saved": "Versions enregistrées", "add": "Ajouter"}
 const LAST_PLAYED := 3
 const ICON := 30.0
 # Les longues listes (350 versions) se remplissent peu à peu : quelques millisecondes par image.
 const FILL_BUDGET_USEC := 4000
+# Les copies des mondes (0.1.3.2, #440) : lues seulement au moment utile, jamais au démarrage. RETURN_FILE : le même que là-bas.
+const COPIES := "res://scripts/world/world_copies.gd"
+const RETURN_FILE := "retour.json"
+# La barre d'un téléchargement (0.1.3.2, #273) : remise à jour quelques fois par seconde.
+const BAR_MS := 200
 
 # Jouer à la version ouverte ; ouvrir les Paramètres ou les Mondes du jeu ; revenir à l'écran de départ.
 signal play_here
 signal settings_wanted
 signal worlds_wanted
 signal back_wanted
+# Une autre version a pu changer les mondes, ou l'un d'eux est revenu à une copie : les relire (0.1.3.2, #440).
+signal worlds_changed
 
 var launcher := Launcher.new()
 var library := Library.new()
 # Faux : ne pas interroger GitHub (tests).
 var online := true
 # Relie les sons des menus à un bouton (donné par le jeu, quand il est là).
-var attach_sound := Callable()
+var attach_sound := Callable():
+	set(value):
+		attach_sound = value
+		if worlds != null:
+			worlds.attach_sound = value
 var tab := "play"
 var tab_buttons := {}
 var tools := {}
@@ -39,6 +51,19 @@ var folder_field: LineEdit
 var scroll: ScrollContainer
 var list: VBoxContainer
 var notes: ColorRect
+var worlds: ColorRect
+# Liste des mondes à protéger (start_screen.gd donne celle du jeu ; les essais, la leur).
+var worlds_index := "user://worlds.json"
+# Lancer une version et savoir si elle tourne encore (les essais ne lancent rien).
+var run_version := func(version: String) -> int: return Launcher.launch(version)
+var still_running := func(pid: int) -> bool: return OS.is_process_running(pid)
+# Téléchargement en cours ou raté : {"version", "play": jouer ensuite, "error": "" tant qu'il n'a pas raté}.
+var job := {}
+var job_box: VBoxContainer
+var job_text: RichTextLabel
+var job_bar: ProgressBar
+var job_retry: Button
+var job_stop: Button
 # Lignes affichées : {version: {"row", "chevron", "info", "save", "play", "details" (créé au premier clic)}}.
 var rows := {}
 # Séries dépliées dans « Ajouter », dossiers repliés dans « Versions enregistrées », versions dépliées partout.
@@ -53,6 +78,16 @@ var refreshed := false
 var _left: Array = []
 var _sizes := {}
 var _message := ""
+var _copies: GDScript
+var _cleaned := false
+# « Décider plus tard » : plus demandé jusqu'à la prochaine ouverture du launcher.
+var _later := false
+# Ce que le joueur voulait ouvrir (Jouer, Mondes) avant que les mondes soient relus.
+var _then := Callable()
+# Vitesse lissée, en octets par seconde, et la dernière mesure.
+var _speed := 0.0
+var _measured := 0
+var _measured_at := 0
 
 func _ready() -> void:
 	name = "LauncherPage"
@@ -97,7 +132,7 @@ func _ready() -> void:
 	search.placeholder_text = "Chercher un numéro ou un mot"
 	search.clear_button_enabled = true
 	search.custom_minimum_size.y = 38
-	search.text_changed.connect(func(_text: String) -> void: fill())
+	search.text_changed.connect(func(_text: String) -> void: fill(true))
 	column.add_child(search)
 	# « Versions enregistrées » : un nouveau dossier.
 	folder_row = HBoxContainer.new()
@@ -106,7 +141,7 @@ func _ready() -> void:
 	folder_field = LineEdit.new()
 	folder_field.max_length = Library.MAX_FOLDER_NAME
 	folder_field.placeholder_text = "Nom d'un nouveau dossier"
-	folder_field.custom_minimum_size = Vector2(320, 38)
+	folder_field.custom_minimum_size = Vector2(440, 38)
 	folder_field.text_submitted.connect(func(_text: String) -> void: add_folder())
 	folder_row.add_child(folder_field)
 	_image_button("pinceau_dossier_plus", "Créer le dossier", folder_row, add_folder)
@@ -119,11 +154,17 @@ func _ready() -> void:
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	list.add_theme_constant_override("separation", 6)
 	scroll.add_child(list)
+	_build_job(column)
 	status = _text("", column)
 	status.theme_type_variation = "OrbNote"
 	notes = Notes.new()
 	add_child(notes)
 	notes.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	worlds = Worlds.new()
+	worlds.attach_sound = attach_sound
+	worlds.dismissed.connect(func() -> void: _later = true)
+	add_child(worlds)
+	worlds.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	show_tab("play")
 
 func use_theme(made: Theme, mode: String) -> void:
@@ -160,6 +201,8 @@ func _text(words: String, parent: Node) -> RichTextLabel:
 	return label
 
 static func size_text(bytes: int) -> String:
+	if bytes < 1048576:
+		return "%d Ko" % ceili(bytes / 1024.0)
 	return "%d Mo" % roundi(bytes / 1048576.0) if bytes < 1073741824 else ("%.1f Go" % (bytes / 1073741824.0)).replace(".", ",")
 
 func _size_of(version: String) -> int:
@@ -170,17 +213,53 @@ func _size_of(version: String) -> int:
 func busy() -> bool:
 	return thread != null or child != -1
 
+# Les mondes servent-ils à une autre version, ou attendent-ils d'être relus après elle ? Le jeu ne les ouvre pas avant : deux
+# versions écriraient les mêmes fichiers. (Des choix remis à plus tard n'empêchent pas de jouer.)
+func worlds_taken() -> bool:
+	if child != -1:
+		return true
+	var path := Launcher.root.path_join(RETURN_FILE)
+	if not FileAccess.file_exists(path):
+		return false
+	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	return data is Dictionary and data.has("lignes")
+
+# Au calme, page cachée : les mondes relus avant que le jeu ne lise leur liste ; les choix seront demandés à l'ouverture.
+func read_worlds_quietly() -> void:
+	if busy():
+		return
+	_later = true
+	_read_return(false)
+
+# La page s'ouvre pour les relire ; ensuite, sans question à poser, ce qui était demandé continue.
+func read_worlds_then(then: Callable) -> void:
+	_then = then
+
 # --- Ouvrir, choisir un onglet ---
 
-# Lit les versions sur GitHub, une fois par ouverture du jeu ; en attendant (ou sans Internet) : l'historique du jeu ouvert.
-func open() -> void:
-	if not refreshed and online and Launcher.supported() and not busy():
-		refreshed = true
-		_message = "Recherche des versions…"
-		_work(func() -> bool: return launcher.refresh(), func(_ok: bool) -> void:
-			_message = ""
-			fill())
+# again : on revient des Mondes ou des Paramètres du jeu (une question remise à plus tard n'est pas reposée).
+func open(again := false) -> void:
+	if not _cleaned and Launcher.supported():
+		_cleaned = true
+		Launcher.clean_drafts()
+	if not again:
+		_later = false
+	if not busy():
+		if FileAccess.file_exists(Launcher.root.path_join(RETURN_FILE)):
+			_read_return(false)
+		else:
+			_read_versions()
 	fill()
+
+# Lit les versions sur GitHub, une fois par ouverture du jeu ; en attendant (ou sans Internet) : l'historique du jeu ouvert.
+func _read_versions() -> void:
+	if refreshed or not online or not Launcher.supported() or busy():
+		return
+	refreshed = true
+	_message = "Recherche des versions…"
+	_work(func() -> bool: return launcher.refresh(), func(_ok: bool) -> void:
+		_message = ""
+		fill())
 
 func show_tab(id: String) -> void:
 	tab = id
@@ -194,7 +273,9 @@ func show_tab(id: String) -> void:
 	fill()
 
 func focus_first() -> void:
-	if tab == "play" and not latest_button.disabled:
+	if worlds.visible:
+		worlds.focus_first()
+	elif tab == "play" and not latest_button.disabled:
 		latest_button.grab_focus()
 	else:
 		tab_buttons[tab].grab_focus()
@@ -210,19 +291,18 @@ func latest_version() -> String:
 	return Launcher.current_version() if launcher.versions.is_empty() else launcher.versions[0].version
 
 func _title(version: String) -> String:
-	for item in launcher.versions:
-		if item.version == version:
-			return launcher.title_of(version, item.name)
-	return launcher.title_of(version)
+	return launcher.title_of(version, launcher.published.get(version, ""))
 
 # --- Remplir ---
 
-func fill() -> void:
+# same_sizes : une lettre de plus dans la recherche ; les versions du PC ne sont pas mesurées à nouveau.
+func fill(same_sizes := false) -> void:
 	if list == null:
 		return
 	_left = []
 	rows = {}
-	_sizes = {}
+	if not same_sizes:
+		_sizes = {}
 	for node in list.get_children():
 		list.remove_child(node)
 		node.queue_free()
@@ -337,16 +417,50 @@ func _add_row(version: String, parent: Node) -> void:
 	info.disabled = launcher.entry_of(version).is_empty()
 	info.modulate.a = 0.35 if info.disabled else 1.0
 	var save := _image_button("launcher_signet", "", row, toggle_saved.bind(version))
+	var download: Button = null
+	if on_pc == 0 and Launcher.supported() and is_published(version):
+		download = _image_button("launcher_telecharger", "Télécharger sans jouer", row, download_version.bind(version))
 	var play := _image_button("launcher_jouer", "", row, play_version.bind(version))
 	var here := version == Launcher.current_version()
 	play.tooltip_text = "Jouer" if here or on_pc > 0 else ("Télécharger et jouer" if Launcher.supported() else "Seulement dans le jeu pour Windows")
 	play.accessibility_name = play.tooltip_text
-	play.disabled = busy() or not (here or Launcher.supported())
-	play.modulate.a = 0.35 if play.disabled else 1.0
-	rows[version] = {"panel": panel, "column": column, "chevron": chevron, "info": info, "save": save, "play": play, "details": null}
+	rows[version] = {"panel": panel, "column": column, "chevron": chevron, "info": info, "save": save, "download": download, "play": play, "details": null, "remove": null}
+	_show_ready(version)
 	_show_saved(version)
 	if open_versions.has(version):
 		_show_details(version, true)
+
+func is_published(version: String) -> bool:
+	return launcher.published.has(version)
+
+# Pendant un téléchargement ou une partie, rien d'autre ne se lance : ses boutons pâlissent, la liste ne bouge pas.
+func _show_ready(version: String) -> void:
+	var row: Dictionary = rows[version]
+	for button: Variant in [row.play, row.download, row.remove]:
+		if is_instance_valid(button):
+			button.disabled = busy() or (button == row.play and version != Launcher.current_version() and not Launcher.supported())
+			button.modulate.a = 0.35 if button.disabled else 1.0
+
+func _show_all_ready() -> void:
+	latest_button.disabled = busy()
+	for version: String in rows:
+		_show_ready(version)
+
+# Une seule ligne refaite à sa place (elle vient d'arriver sur le PC).
+func _renew_row(version: String) -> void:
+	_sizes.erase(version)
+	if not rows.has(version):
+		return
+	var old: Control = rows[version].panel
+	var place := old.get_index()
+	var focus := get_viewport().gui_get_focus_owner()
+	var held := focus != null and old.is_ancestor_of(focus)
+	list.remove_child(old)
+	old.queue_free()
+	_add_row(version, list)
+	list.move_child(rows[version].panel, place)
+	if held:
+		rows[version].play.grab_focus()
 
 func _chevron(parent: Node, action: Callable, tip: String, open := false) -> Button:
 	return _image_button("launcher_chevron_ouvert" if open else "launcher_chevron", tip, parent, action, 22.0)
@@ -375,7 +489,8 @@ func toggle_version(version: String) -> void:
 		open_versions[version] = true
 	_show_details(version, open_versions.has(version))
 
-# Sous la ligne : le titre entier d'une ancienne version, si elle est sur le PC, son dossier, et la supprimer du PC.
+# Sous la ligne : si elle est sur le PC, son dossier, et la supprimer du PC ; puis ses nouveautés en court (0.1.3.2, #273), ou le
+# titre entier d'une ancienne version.
 func _show_details(version: String, open: bool) -> void:
 	# Pas encore affichée (longue liste) : elle s'ouvrira en arrivant.
 	if not rows.has(version):
@@ -407,9 +522,9 @@ func _show_details(version: String, open: bool) -> void:
 	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	if size > 0:
 		row.open_folder = _image_button("launcher_ouvrir_dossier", "Ouvrir le dossier de cette version", line, open_version_folder.bind(version))
-		if version != Launcher.current_version():
+		if version != Launcher.current_version() or not runs_from(version):
 			row.remove = _image_button("touche_supprimer", "Supprimer du PC (%s) ; elle reste dans vos listes" % size_text(size), line, remove_version.bind(version))
-			row.remove.disabled = busy()
+			_show_ready(version)
 	if library.is_saved(version) and not library.folders.is_empty():
 		var choices := HFlowContainer.new()
 		box.add_child(choices)
@@ -421,6 +536,18 @@ func _show_details(version: String, open: bool) -> void:
 			choice.theme_type_variation = "LauncherTab"
 			choice.toggle_mode = true
 			choice.set_pressed_no_signal(library.saved[version] == folder)
+	if not entry.is_empty() and not entry.points.is_empty():
+		var points := _text("", box)
+		points.push_list(0, RichTextLabel.LIST_DOTS, false)
+		for number in range(entry.points.size()):
+			if number > 0:
+				points.add_text("\n")
+			Notes.add_point(points, Notes.short_point(entry.points[number]), notes.section_color)
+		points.pop()
+
+# Le programme ouvert est-il celui du dossier de cette version ? Non dans Godot : sa copie téléchargée peut alors être supprimée.
+static func runs_from(version: String, program := OS.get_executable_path()) -> bool:
+	return program.simplify_path().to_lower().begins_with(ProjectSettings.globalize_path(Launcher.folder(version)).simplify_path().to_lower() + "/")
 
 func put_in(version: String, folder: String) -> void:
 	library.put_in(version, folder)
@@ -527,31 +654,266 @@ func play_version(version: String) -> void:
 		return
 	if busy() or not Launcher.supported():
 		return
-	if not Launcher.executable(version).is_empty():
+	if Launcher.executable(version).is_empty():
+		download_version(version, true)
+	else:
 		_start(version)
+
+# --- Télécharger (0.1.3.2, #273) : la barre en bas de la page ---
+
+func _build_job(parent: Node) -> void:
+	job_box = VBoxContainer.new()
+	job_box.add_theme_constant_override("separation", 6)
+	job_box.visible = false
+	parent.add_child(job_box)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	job_box.add_child(row)
+	job_text = _text("", row)
+	job_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	job_text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	job_retry = _button("Réessayer", row, func() -> void: download_version(job.version, job.play))
+	job_stop = _button("Annuler", row, stop_job)
+	job_bar = ProgressBar.new()
+	job_bar.show_percentage = false
+	job_bar.custom_minimum_size.y = 14
+	job_box.add_child(job_bar)
+
+# play : jouer dès que c'est prêt ; sinon rien n'est lancé.
+func download_version(version: String, play := false) -> void:
+	if busy() or not Launcher.supported():
 		return
-	_message = "Téléchargement de %s…" % version
-	_work(func() -> bool: return launcher.install(version), func(ok: bool) -> void:
-		_message = ""
-		if ok:
-			_start(version)
-		else:
-			fill())
-	fill()
+	job = {"version": version, "play": play, "error": ""}
+	_speed = 0.0
+	_measured = 0
+	_measured_at = Time.get_ticks_msec()
+	launcher.step = "download"
+	launcher.got = 0
+	launcher.total = 0
+	_work(func() -> bool: return launcher.install(version), _downloaded)
+	job_stop.disabled = false
+	_show_job()
+	_show_all_ready()
+	_refresh_status()
+
+func _downloaded(ok: bool) -> void:
+	var done := job
+	if ok or launcher.cancelled:
+		job = {}
+	else:
+		job.error = launcher.error if not launcher.error.is_empty() else "Téléchargement impossible."
+	launcher.error = ""
+	_show_job()
+	if ok:
+		# Écrite sans elle : téléchargée n'est pas jouée.
+		library._save()
+		_renew_row(done.version)
+	_show_all_ready()
+	_refresh_status()
+	# Partie ailleurs entre-temps (le jeu, les Mondes) : rien ne se lance tout seul par-dessus.
+	if ok and done.play and not launcher.cancelled and is_visible_in_tree():
+		_start(done.version)
+	elif ok:
+		_say("Version %s prête : le triangle vert la lance." % done.version)
+	elif job.is_empty():
+		_say("Téléchargement annulé.")
+
+# « Annuler » pendant un téléchargement ; « Fermer » quand il a raté.
+func stop_job() -> void:
+	if thread != null:
+		job_stop.disabled = true
+		launcher.cancel()
+		return
+	job = {}
+	_show_job()
+
+func _show_job() -> void:
+	job_box.visible = not job.is_empty()
+	if job.is_empty():
+		return
+	var failed: bool = not job.error.is_empty()
+	job_retry.visible = failed
+	job_bar.visible = not failed
+	job_stop.text = "Fermer" if failed else "Annuler"
+	job_stop.accessibility_name = job_stop.text
+	if failed:
+		job_stop.disabled = false
+		job_text.text = job.error
+		return
+	var unpacking: bool = launcher.step == "unpack"
+	job_text.text = "Version %s : %s" % [job.version, "Décompression…" if unpacking else progress_text(launcher.got, launcher.total, _speed)]
+	job_bar.indeterminate = launcher.total <= 0
+	job_bar.max_value = maxf(1.0, launcher.total)
+	job_bar.value = launcher.got
+
+# Vitesse lissée : une mesure compte pour un quart ; un téléchargement qui repart de zéro la recommence.
+func _measure(now: int) -> void:
+	var got: int = launcher.got
+	if got < _measured:
+		_speed = 0.0
+	elif got > 0 and now > _measured_at:
+		var latest := (got - _measured) * 1000.0 / (now - _measured_at)
+		_speed = latest if _speed <= 0.0 else lerpf(_speed, latest, 0.25)
+	_measured = got
+	_measured_at = now
+
+# « 42 % · 36 / 85 Mo · 5,6 Mo/s · encore 9 s » ; ce qu'on ne sait pas encore n'y est pas.
+static func progress_text(got: int, total: int, speed: float) -> String:
+	if got <= 0:
+		return "Téléchargement…"
+	var parts: PackedStringArray = []
+	if total > 0:
+		parts.append("%d %%" % mini(100, int(got * 100.0 / total)))
+		parts.append("%d / %d Mo" % [roundi(got / 1048576.0), roundi(total / 1048576.0)])
+	else:
+		parts.append(size_text(got))
+	if speed >= 104857.6:
+		parts.append(("%.1f Mo/s" % (speed / 1048576.0)).replace(".", ","))
+	elif speed >= 1.0:
+		parts.append("%d Ko/s" % ceili(speed / 1024.0))
+	if total > got and speed >= 1.0:
+		var left := ceili((total - got) / speed)
+		parts.append("encore %d s" % left if left < 60 else ("encore %d min" % ceili(left / 60.0) if left < 3600 else "encore plus d'une heure"))
+	return " · ".join(parts)
+
+# --- Lancer une autre version ; les mondes sont copiés avant s'il le faut (0.1.3.2, #440) ---
+
+func copies() -> GDScript:
+	if _copies == null:
+		_copies = load(COPIES)
+	return _copies
 
 func _start(version: String) -> void:
-	var pid := Launcher.launch(version)
-	if pid == -1:
-		launcher.error = "Impossible de lancer la version %s." % version
-		fill()
-		launcher.error = ""
+	copies()
+	var seen := {}
+	_wait("Copie des mondes…", func() -> bool:
+		seen.merge(_look_at_worlds(version))
+		return true
+	, func(_ok: bool) -> void:
+		if seen.read:
+			worlds_changed.emit()
+		if seen.open:
+			_fail("Une autre version du jeu est encore ouverte : la fermer d'abord.")
+		elif not seen.crowded.is_empty():
+			var size := 0
+			for each: Dictionary in seen.crowded:
+				size += each.size
+			worlds.ask_copies(seen.crowded, version, _copies.MANY, size_text(size), func(only_last: bool) -> void: _copy_and_launch(version, seen, only_last))
+		else:
+			_copy_and_launch(version, seen, false))
+
+# Dans un fil : les mondes en danger, et si une partie d'avant attend encore d'être relue.
+func _look_at_worlds(version: String) -> Dictionary:
+	var seen := {"open": false, "read": false, "risk": [], "crowded": [], "needed": false}
+	if _copies.waiting():
+		seen.open = _copies.still_open()
+		if seen.open:
+			return seen
+		_copies.after_return(worlds_index)
+		seen.read = true
+	seen.risk = _copies.at_risk(worlds_index, version)
+	seen.crowded = _copies.crowded(seen.risk)
+	# Une version plus récente, et aucun monde en danger : rien à copier ni à noter.
+	seen.needed = not seen.risk.is_empty() or not Launcher.older(Launcher.current_version(), version)
+	return seen
+
+func _copy_and_launch(version: String, seen: Dictionary, only_last: bool) -> void:
+	if busy():
 		return
+	if not seen.needed:
+		_launch(version)
+		return
+	_wait("Copie des mondes…", func() -> bool: return _copies.before_launch(worlds_index, version, seen.risk, only_last), func(ok: bool) -> void:
+		if ok:
+			_launch(version)
+		else:
+			_fail(_copies.last_error))
+
+func _launch(version: String) -> void:
+	# Partie ailleurs pendant la copie : rien ne se lance par-dessus le jeu.
+	var pid: int = run_version.call(version) if is_visible_in_tree() else -1
+	if pid == -1:
+		# Pas de partie là-bas : ce qui vient d'être noté pour le retour s'en va.
+		if _copies.waiting():
+			_copies.after_return(worlds_index)
+		_fail("Impossible de lancer la version %s." % version)
+		return
+	_copies.note_process(pid)
 	library.note_played(version)
 	child = pid
 	_message = "Version %s ouverte : fermez-la pour revenir ici." % version
 	fill()
 	window_mode = get_window().mode
 	get_window().mode = Window.MODE_MINIMIZED
+
+func _fail(words: String) -> void:
+	_show_all_ready()
+	_refresh_status()
+	_say(words)
+
+# Le programme est fermé (closed), ou il l'était peut-être déjà à l'ouverture du launcher : les mondes sont relus.
+func _read_return(closed: bool) -> void:
+	copies()
+	_wait("Lecture des mondes…", func() -> bool:
+		if not closed and _copies.still_open():
+			return false
+		_copies.after_return(worlds_index)
+		return true
+	, func(ok: bool) -> void:
+		var then := _then
+		_then = Callable()
+		if ok:
+			worlds_changed.emit()
+			if not _later:
+				_ask_worlds()
+		fill()
+		# Une liste de mondes illisible laisse la note en place : ne pas tourner en rond, le jeu dira ce qui ne va pas.
+		if ok and then.is_valid() and is_visible_in_tree() and not worlds.visible:
+			then.call()
+			return
+		if is_visible_in_tree():
+			_read_versions()
+		if not ok:
+			_say("Une autre version du jeu est encore ouverte : la fermer d'abord."))
+
+# Un choix par monde joué là-bas ; un monde qui n'est plus dans la liste n'a plus de choix à faire.
+func _ask_worlds(words := "") -> void:
+	var left := []
+	for choice: Dictionary in _copies.pending():
+		var at: Dictionary = _copies.find(worlds_index, choice.id)
+		if at.is_empty():
+			_copies.choose(worlds_index, choice.id, false)
+			continue
+		var before := ""
+		for copy: Dictionary in _copies.list(at.folder, false):
+			if copy.name == choice.copie:
+				before = "Copie du %s, version %s" % [_date_text(copy.date), copy.version if not copy.version.is_empty() else "inconnue"]
+		left.append({"id": choice.id, "name": at.item.name, "version": str(choice.get("version", "")), "before": before})
+	if left.is_empty():
+		worlds.close()
+	else:
+		worlds.show_choices(left, choose_world, words)
+
+func choose_world(id: String, go_back: bool) -> void:
+	if busy():
+		return
+	worlds.wait("Le monde revient à avant…" if go_back else "")
+	_wait("", func() -> bool: return _copies.choose(worlds_index, id, go_back), func(ok: bool) -> void:
+		var words: String = "" if ok else _copies.last_error
+		if go_back:
+			worlds_changed.emit()
+			var at: Dictionary = _copies.find(worlds_index, id)
+			var count: int = 0 if at.is_empty() else _copies.count(at.folder)
+			if ok and count > _copies.MANY:
+				words = "« %s » a maintenant %d copies : les gérer dans Mondes → Copies." % [at.item.name, count]
+		_ask_worlds(words)
+		_show_all_ready()
+		_refresh_status()
+		_say(words))
+
+# « 25/12/2026 à 14h30 » à partir de « 2026-12-25T14:30:00 ».
+static func _date_text(date: String) -> String:
+	return "%s/%s/%s à %sh%s" % [date.substr(8, 2), date.substr(5, 2), date.left(4), date.substr(11, 2), date.substr(14, 2)] if date.length() >= 16 else "date inconnue"
 
 func remove_version(version: String) -> void:
 	if busy():
@@ -569,7 +931,7 @@ func open_version_folder(version: String) -> void:
 func open_game_folder() -> void:
 	OS.shell_open(ProjectSettings.globalize_path("user://"))
 
-# --- Travail long (Internet, décompression) dans un fil à part ; done(résultat) ensuite, ici ---
+# --- Travail long (Internet, décompression, copies) dans un fil à part ; done(résultat) ensuite, ici ---
 
 func _work(work: Callable, done: Callable) -> void:
 	launcher.error = ""
@@ -577,6 +939,15 @@ func _work(work: Callable, done: Callable) -> void:
 	thread.start(func() -> void:
 		var ok: bool = work.call()
 		_finished.call_deferred(done, ok))
+
+# Pareil, avec un message en bas tant que ça dure.
+func _wait(words: String, work: Callable, done: Callable) -> void:
+	_message = words
+	_work(work, func(ok: bool) -> void:
+		_message = ""
+		done.call(ok))
+	_show_all_ready()
+	_refresh_status()
 
 func _finished(done: Callable, ok: bool) -> void:
 	if thread == null:
@@ -588,15 +959,21 @@ func _finished(done: Callable, ok: bool) -> void:
 func _process(_delta: float) -> void:
 	if is_visible_in_tree():
 		fill_more(FILL_BUDGET_USEC)
-	if child != -1 and not OS.is_process_running(child):
+	if thread != null and not job.is_empty() and Time.get_ticks_msec() - _measured_at >= BAR_MS:
+		_measure(Time.get_ticks_msec())
+		_show_job()
+	if child != -1 and not still_running.call(child):
 		child = -1
-		_message = ""
 		get_window().mode = window_mode
 		get_window().grab_focus()
 		library.reload()
+		_later = false
+		_read_return(true)
 		fill()
 
 func _exit_tree() -> void:
 	if thread != null:
+		if not job.is_empty():
+			launcher.cancel()
 		thread.wait_to_finish()
 		thread = null

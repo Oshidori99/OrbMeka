@@ -3,6 +3,26 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Enfin un jeu (presque) — Paramètres 5 : Launcher et PC » (0.1.3) ===
 
+0.1.3.2 — Tes mondes protégés, et le téléchargement avec une barre
+- Version d'un monde : écrite à droite de son nom dans Mes mondes, toujours visible ; en vert, celle de ce jeu ; en bleu, plus ancienne ; en orange avec ▲, plus récente (avant : seulement dans les informations du monde).
+- Clic sur un monde : une ligne sous la liste dit avec quelle version il a été créé, quand et avec laquelle il a été ouvert, et combien il a de copies.
+- Copie de sécurité : la disquette, sous la liste, en fait une dans le dossier du monde ; si rien n'a changé depuis la dernière, aucune copie inutile.
+- Page Copies : chaque copie avec sa date, sa version et sa taille ; on peut reprendre le monde comme il était, ou supprimer une copie ou toutes. Reprendre une copie garde d'abord le monde d'aujourd'hui en copie.
+- À partir de 3 copies : le jeu demande de tout garder ou de ne garder que les 3 dernières ; rien n'est supprimé sans confirmation.
+- Dossier des mondes : l'image du dossier, dans Mes mondes, l'ouvre sur le PC.
+- Monde plus récent que le jeu : montré dans « Versions sécurisées », sans déplacer ses fichiers. Il ne s'ouvre qu'après un avertissement et une copie (avant : il s'ouvrait et pouvait perdre des choses sans rien dire).
+- Terrain que ce jeu ne connaît pas encore : le monde est montré en gris et ne s'ouvre pas (avant : il manquait dans la liste).
+- Supprimer un monde qui a des copies : on peut garder ses copies ; une ligne grise reste dans la liste pour le reprendre un jour.
+- Jouer dans une version plus ancienne : le launcher copie avant les mondes qu'elle pourrait abîmer, seulement s'ils ont changé depuis leur dernière copie.
+- Attention : supprimer un monde dans une version plus ancienne que celle-ci efface aussi ses copies, car elles sont dans son dossier.
+- Au retour : pour chaque monde joué là-bas, garder la partie ou revenir à avant ; l'autre reste dans ses copies. Les réglages du monde que l'ancienne version avait oubliés reviennent.
+- Deux versions ouvertes à la fois : le launcher attend que l'autre soit fermée avant d'ouvrir les mondes ici, pour qu'elles n'écrivent pas dans les mêmes fichiers.
+- Monde créé dans une autre version du jeu : il apparaît dans la liste dès le retour (avant : il pouvait disparaître).
+- Télécharger sans jouer : la flèche vers le bas, à côté du triangle vert.
+- Barre de téléchargement : pourcentage, Mo, vitesse et temps restant, avec Annuler, et Réessayer si ça rate (avant : un simple texte).
+- Téléchargement coupé ou abîmé : la version n'est plus jamais comptée comme installée. Une connexion lente n'est plus arrêtée au bout de 5 minutes.
+- Petite flèche à gauche d'une version : elle montre maintenant toutes ses nouveautés, en court ; le « i » garde le texte entier.
+
 0.1.3.1 — Trois applications au départ, et le launcher refait
 - Écran de départ (PC et Web) : trois grands panneaux côte à côte, tout en hauteur, Jouer, Launcher et Rapport de plantage (avant : l'accueil du jeu tout de suite).
 - Jouer : rouvre directement le dernier monde où tu as joué ; la première fois, il ouvre l'accueil du jeu. Un ancien monde demande toujours avant de s'ouvrir.

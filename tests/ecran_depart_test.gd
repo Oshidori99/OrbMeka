@@ -60,26 +60,61 @@ func _run() -> void:
 	check(screen.page == "crash" and screen.crash.is_visible_in_tree() and not screen.home.visible, "Rapport de plantage opens its own page")
 	await press_escape()
 	check(screen.page == "start" and screen.home.visible, "Escape goes back")
+	# 0.1.3.2 (#440) : une autre version a joué, launcher fermé entre-temps : ses mondes sont relus avant que le jeu ne se prépare.
+	var Copies: GDScript = load("res://scripts/world/world_copies.gd")
+	Copies.before_launch(trial.path_join("mondes.json"), "0.0.2.6", [])
 	# Au calme : le launcher d'abord, puis le jeu, cachés.
 	screen._last_action = -screen.QUIET_MS
 	var order := []
 	for index in range(3000):
 		if screen.launcher_page != null and order.is_empty():
 			order.append("launcher")
+		if order == ["launcher"] and not Copies.waiting():
+			order.append("worlds")
 		if screen.app != null:
 			order.append("game")
 			break
 		await process_frame
-	check(order == ["launcher", "game"], "quiet: the launcher first, then the game (%s)" % str(order))
+	check(order == ["launcher", "worlds", "game"], "quiet: the launcher first, the worlds played elsewhere, then the game (%s)" % str(order))
 	var app: Control = screen.app
 	app._world_asked = true
 	check(app.settings == screen.settings and app.under_start and not app.menu_root.visible and screen.home.is_visible_in_tree() and not app.is_processing_input(), "the game gets ready underneath: hidden, no key reaches it")
 	check(root.gui_get_focus_owner() == screen.tiles.play and root.title == "OrbMeka", "the start screen keeps the keyboard")
 	await process_frame
 	check(root.disable_3d, "no 3D drawn behind it")
+	# 0.1.3.2 (#440) : une autre version a joué, launcher fermé entre-temps : « Jouer » fait d'abord relire les mondes.
+	var game: Control = screen.launcher_page
+	Copies.before_launch(trial.path_join("mondes.json"), "0.0.2.6", [])
+	screen.tiles.play.pressed.emit()
+	check(screen.page == "launcher" and screen.wanted.is_empty() and app.under_start, "worlds to read again: Jouer waits, on the launcher")
+	for index in range(600):
+		if not app.under_start:
+			break
+		await process_frame
+	check(app.page == "home" and not screen.layer.visible and not Copies.waiting(), "read again: Jouer goes on by itself")
+	screen.open("start")
+	# Elle joue encore : rien ne s'ouvre sur les mêmes mondes, sauf les Paramètres.
+	game.still_running = func(_pid: int) -> bool: return true
+	game.child = 4242
+	screen.tiles.play.pressed.emit()
+	await process_frame
+	check(screen.page == "launcher" and app.under_start and screen.wanted.is_empty(), "another version still playing: the game stays closed")
+	game.tools.worlds.pressed.emit()
+	check(screen.page == "launcher" and app.under_start, "Mondes too")
+	game.child = -1
+	game.read_worlds_then(Callable())
+	screen.open("start")
 	# Launcher, puis Paramètres et Mondes : on y revient.
 	screen.tiles.launcher.pressed.emit()
 	check(screen.page == "launcher" and screen.launcher_page.is_visible_in_tree() and root.title == "OrbMeka — Launcher", "the Launcher tile")
+	# 0.1.3.2 (#440) : les mondes d'essai, jamais ceux du joueur ; une partie dans une autre version : le jeu relit ses listes.
+	check(screen.launcher_page.worlds_index == trial.path_join("mondes.json"), "the launcher protects the same worlds as the game")
+	var elsewhere: RefCounted = load("res://scripts/world/world_catalog.gd").new(trial.path_join("mondes.json"))
+	var made: Dictionary = elsewhere.create_world("Fait ailleurs", "7")
+	check(app.catalog.find_world(made.id).is_empty(), "a world made by another version: not seen yet")
+	screen.launcher_page.worlds_changed.emit()
+	check(app.catalog.find_world(made.id).get("name") == "Fait ailleurs", "back from it: the game reads its worlds again")
+	app.catalog.delete_world(made.id)
 	screen.launcher_page.tools.settings.pressed.emit()
 	check(app.page == "settings" and app.menu_root.is_visible_in_tree() and not screen.layer.visible and not app.under_start and app.is_processing_input() and not root.disable_3d and not OS.low_processor_usage_mode, "Paramètres: the game's own page")
 	app.close_settings()

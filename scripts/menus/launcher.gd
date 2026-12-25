@@ -19,7 +19,15 @@ const VERSION_PATTERN := "^\\d+(\\.\\d+){1,5}$"
 const ALLOWED_HOSTS := ["github.com", "api.github.com", "raw.githubusercontent.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com", "codeload.github.com"]
 
 # Versions connues, de la plus récente à la plus ancienne : {"version", "name"}.
-var versions: Array = []
+var versions: Array = []:
+	set(value):
+		versions = value
+		var read := {}
+		for item: Dictionary in value:
+			read[item.version] = item.name
+		published = read
+# Les mêmes, par numéro : {version: nom} (une longue liste n'est plus parcourue pour chaque ligne).
+var published := {}
 # Empreintes des zips Windows, lues dans l'API GitHub : {version: "sha256:…"}.
 var digests: Dictionary = {}
 # 0.1.1.2 (#419) : tout le contenu de chaque version (entries_from_history), pour le « i » du launcher.
@@ -177,12 +185,16 @@ static func folder(version: String) -> String:
 static func executable(version: String) -> String:
 	if folder(version).is_empty():
 		return ""
-	var dir := DirAccess.open(folder(version))
+	var program := _program_in(folder(version))
+	return "" if program.is_empty() else ProjectSettings.globalize_path(program)
+
+static func _program_in(path: String) -> String:
+	var dir := DirAccess.open(path)
 	if dir == null:
 		return ""
 	for file in dir.get_files():
 		if file.get_extension().to_lower() == "exe" and not file.to_lower().contains("console"):
-			return ProjectSettings.globalize_path(folder(version).path_join(file))
+			return path.path_join(file)
 	return ""
 
 static func gh() -> String:
@@ -212,58 +224,305 @@ func refresh() -> bool:
 	_use_history(Array(listed.text.strip_edges().split("\n", false)), text)
 	return true
 
-# Télécharge et décompresse le zip Windows d'une version (bloquant, fil à part) : Internet d'abord, gh sinon.
+# --- Télécharger une version (0.1.3.2, #273) : le zip est écrit sur le disque au fur et à mesure, tout se prépare dans
+# <root>/<version>-en-cours (nom refusé par valid_version : jamais vu comme installé), renommé seulement une fois complet. ---
+const DRAFT_SUFFIX := "-en-cours"
+const DRAFT_AGE := 86400
+# Morceaux lus ou écrits en une fois : quelques millisecondes, l'annulation est regardée entre deux.
+const PIECE := 262144
+const NO_ROOM := "Plus assez de place sur le disque pour la version %s."
+const BAD_ZIP := "Fichier téléchargé abîmé : version %s non installée."
+
+# Où en est install() : lu par la page pendant que le fil travaille. "" au repos, "download", puis "unpack" ; got et total
+# en octets (zip reçu, puis fichiers décompressés), total à 0 tant qu'il est inconnu.
+var step := ""
+var got := 0
+var total := 0
+var cancelled := false
+
+static func draft(version: String) -> String:
+	return folder(version) + DRAFT_SUFFIX if valid_version(version) else ""
+
+# Télécharge et installe la version Windows (bloquant, fil à part) : Internet d'abord, gh sinon. Vrai si elle est installée.
 func install(version: String) -> bool:
+	return install_with(version, _download)
+
+# Demandé par le joueur (fil principal) : install() s'arrête en moins de 0,1 s, efface ce qu'il a commencé et renvoie faux.
+func cancel() -> void:
+	cancelled = true
+
+func is_cancelled() -> bool:
+	return cancelled
+
+# fetch(version, chemin du zip) -> bool met le zip sur le disque (les tests donnent le leur, sans Internet).
+func install_with(version: String, fetch: Callable) -> bool:
 	error = ""
+	cancelled = false
+	got = 0
+	total = 0
+	step = "download"
+	var ok := _install(version, fetch)
+	if cancelled and not ok:
+		error = ""
+	step = ""
+	return ok
+
+func _install(version: String, fetch: Callable) -> bool:
 	if not valid_version(version):
 		error = "Numéro de version refusé : " + version.left(40)
 		return false
-	var dir := ProjectSettings.globalize_path(folder(version))
-	DirAccess.make_dir_recursive_absolute(dir)
-	var download := http_get(ZIP_URL % [REPO, version, version])
-	if download.code == 200 and download.body.size() > 0:
-		var zip_file := FileAccess.open(dir.path_join("OrbMeka-%s-windows.zip" % version), FileAccess.WRITE)
-		if zip_file != null:
-			zip_file.store_buffer(download.body)
-			zip_file.close()
-	else:
-		var result := _run(["release", "download", "v" + version, "-R", REPO, "-p", "*windows.zip", "-D", dir, "--clobber"])
-		if result.code != 0:
-			error = "Téléchargement impossible (Internet, puis GitHub CLI) : " + result.text.strip_edges().left(200)
+	if not executable(version).is_empty():
+		return true
+	var dir := ProjectSettings.globalize_path(draft(version))
+	var zip_path := dir.path_join("OrbMeka-%s-windows.zip" % version)
+	# Un zip impossible à effacer est encore ouvert : un autre launcher télécharge la même version, on lui laisse son dossier.
+	if FileAccess.file_exists(zip_path) and DirAccess.remove_absolute(zip_path) != OK:
+		error = "La version %s est déjà en cours de téléchargement dans un autre launcher." % version
+		return false
+	if not _clear(dir) or DirAccess.make_dir_recursive_absolute(dir) != OK:
+		error = "Impossible d'écrire dans le dossier des versions."
+		return false
+	var ok: bool = fetch.call(version, zip_path) and _check_digest(version, zip_path) and _unpack(version, zip_path, dir) and _publish(version, dir)
+	if not ok:
+		_clear(dir)
+	return ok
+
+# Le zip, de GitHub au disque : jamais entier en mémoire (85 Mo).
+func _download(version: String, zip_path: String) -> bool:
+	# Ouvert avant la connexion : c'est ce qui dit aux autres launchers que ce dossier sert.
+	var file := FileAccess.open(zip_path, FileAccess.WRITE)
+	if file == null:
+		error = "Impossible d'écrire dans le dossier des versions."
+		return false
+	var answer := _open(ZIP_URL % [REPO, version, version], is_cancelled)
+	if cancelled:
+		return false
+	if answer.code != 200:
+		file.close()
+		return _download_with_gh(version, zip_path, answer.code)
+	var client: HTTPClient = answer.client
+	total = maxi(client.get_response_body_length(), 0)
+	if not _has_room(zip_path.get_base_dir(), total):
+		error = NO_ROOM % version
+		return false
+	while true:
+		var chunk := _next_chunk(client, is_cancelled)
+		if chunk.is_empty():
+			break
+		if not file.store_buffer(chunk):
+			error = NO_ROOM % version
 			return false
-	for file in DirAccess.get_files_at(dir):
-		if file.get_extension().to_lower() == "zip":
-			# 0.0.4.21 : zip vérifié avec l'empreinte publiée par GitHub ; différent : effacé, jamais ouvert.
-			if digests.has(version) and not digest_matches(dir.path_join(file), digests[version]):
-				DirAccess.remove_absolute(dir.path_join(file))
-				error = "Fichier téléchargé abîmé ou modifié (empreinte différente) : version %s non installée." % version
-				return false
-			if not _unzip(dir.path_join(file), dir):
-				error = "Archive illisible : " + file
-				return false
-			DirAccess.remove_absolute(dir.path_join(file))
-	if executable(version).is_empty():
-		error = "Aucun programme trouvé dans la version " + version
+		got += chunk.size()
+	client.close()
+	if cancelled:
+		return false
+	if got == 0 or (total > 0 and got != total):
+		error = "Téléchargement coupé en route : la connexion s'est arrêtée."
+		return false
+	file.flush()
+	if file.get_length() != got:
+		error = NO_ROOM % version
 		return false
 	return true
 
-static func _unzip(zip_path: String, destination: String) -> bool:
-	var zip := ZIPReader.new()
-	if zip.open(zip_path) != OK:
-		return false
-	for entry in zip.get_files():
-		if entry.ends_with("/"):
-			continue
-		# Contenu à plat : seul le nom du fichier compte (le zip contient l'exe et ses fichiers).
-		var target := destination.path_join(entry.get_file())
-		var file := FileAccess.open(target, FileAccess.WRITE)
-		if file == null:
-			zip.close()
+# Secours : GitHub CLI, sans progression. Un processus à part, et non _run : il peut être arrêté si le joueur annule.
+func _download_with_gh(version: String, zip_path: String, code: int) -> bool:
+	var pid := OS.create_process(gh(), PackedStringArray(["release", "download", "v" + version, "-R", REPO, "-p", zip_path.get_file(), "-D", zip_path.get_base_dir(), "--clobber"]))
+	while pid > 0 and OS.is_process_running(pid):
+		if cancelled:
+			OS.kill(pid)
 			return false
-		file.store_buffer(zip.read_file(entry))
-		file.close()
+		OS.delay_msec(50)
+	if pid > 0 and OS.get_process_exit_code(pid) == 0:
+		return true
+	match code:
+		0:
+			error = "Téléchargement impossible : pas d'Internet, ou GitHub ne répond pas."
+		404:
+			error = "La version %s n'existe pas pour Windows sur GitHub." % version
+		_:
+			error = "GitHub refuse le téléchargement pour le moment (code %d)." % code
+	return false
+
+# 0.0.4.21 : zip vérifié avec l'empreinte publiée par GitHub ; différent : effacé, jamais ouvert.
+func _check_digest(version: String, zip_path: String) -> bool:
+	if digests.has(version) and not digest_matches(zip_path, digests[version], is_cancelled):
+		error = "Fichier téléchargé abîmé ou modifié (empreinte différente) : version %s non installée." % version
+		return false
+	return not cancelled
+
+# Contenu à plat : seul le nom du fichier compte (le zip contient l'exe et ses fichiers).
+func _unpack(version: String, zip_path: String, dir: String) -> bool:
+	got = 0
+	total = 0
+	step = "unpack"
+	var zip := FileAccess.open(zip_path, FileAccess.READ)
+	var files := _zip_files(zip) if zip != null else []
+	if files.is_empty():
+		error = BAD_ZIP % version
+		return false
+	for item: Dictionary in files:
+		total += item.size
+	if not _has_room(dir, total):
+		error = NO_ROOM % version
+		return false
+	for item: Dictionary in files:
+		var out := FileAccess.open(dir.path_join(item.name), FileAccess.WRITE) if item.name != zip_path.get_file() else null
+		if out == null:
+			error = "Impossible d'écrire dans le dossier des versions."
+			return false
+		var problem := _unpack_file(zip, item, out)
+		if cancelled:
+			return false
+		if not problem.is_empty():
+			error = problem % version
+			return false
 	zip.close()
+	return _retry(func() -> bool: return DirAccess.remove_absolute(zip_path) == OK, is_cancelled)
+
+# Un fichier du zip, morceau par morceau : ZIPReader rend chaque fichier entier (plus de 100 Mo en mémoire, sans pouvoir annuler).
+# Renvoie "" ou le texte de l'erreur. Les données d'un zip sont celles d'un gzip sans son début ni sa fin : on les ajoute,
+# et Godot vérifie alors aussi la somme de contrôle.
+func _unpack_file(zip: FileAccess, item: Dictionary, out: FileAccess) -> String:
+	zip.seek(item.offset)
+	if zip.get_32() != 0x04034b50:
+		return BAD_ZIP
+	zip.seek(item.offset + 26)
+	var name_size := zip.get_16()
+	var extra_size := zip.get_16()
+	zip.seek(item.offset + 30 + name_size + extra_size)
+	var gzip: StreamPeerGZIP = null
+	var pending := PackedByteArray()
+	if item.packed_as == 8:
+		gzip = StreamPeerGZIP.new()
+		gzip.start_decompression(false, PIECE * 4)
+		pending = PackedByteArray([0x1f, 0x8b, 8, 0, 0, 0, 0, 0, 0, 255])
+	var left: int = item.packed
+	var written := 0
+	while left > 0 or not pending.is_empty():
+		if cancelled:
+			return ""
+		if pending.is_empty():
+			pending = zip.get_buffer(mini(left, PIECE))
+			if pending.is_empty():
+				return BAD_ZIP
+			left -= pending.size()
+			if left == 0 and gzip != null:
+				var end := pending.size()
+				pending.resize(end + 8)
+				pending.encode_u32(end, item.crc)
+				pending.encode_u32(end + 4, item.size)
+		var data := pending
+		if gzip == null:
+			pending = PackedByteArray()
+		else:
+			var sent := gzip.put_partial_data(pending)
+			data = gzip.get_partial_data(gzip.get_available_bytes())[1]
+			if sent[0] != OK or (sent[1] == 0 and data.is_empty()):
+				return BAD_ZIP
+			pending = pending.slice(sent[1])
+		written += data.size()
+		if written > item.size:
+			return BAD_ZIP
+		if not data.is_empty() and not out.store_buffer(data):
+			return NO_ROOM
+		got += data.size()
+	out.flush()
+	if out.get_length() != written:
+		return NO_ROOM
+	return "" if written == item.size else BAD_ZIP
+
+# Liste des fichiers d'un zip, lue à sa fin : {"name", "offset", "packed", "size", "packed_as", "crc"} ; [] si quelque chose cloche.
+static func _zip_files(zip: FileAccess) -> Array:
+	var length := zip.get_length()
+	var tail_size := mini(length, 65557)
+	zip.seek(length - tail_size)
+	var tail := zip.get_buffer(tail_size)
+	var end := tail_size - 22
+	while end >= 0 and tail.decode_u32(end) != 0x06054b50:
+		end -= 1
+	if end < 0:
+		return []
+	var list_size := tail.decode_u32(end + 12)
+	var list_start := tail.decode_u32(end + 16)
+	if list_start + list_size > length:
+		return []
+	zip.seek(list_start)
+	var list := zip.get_buffer(list_size)
+	var result := []
+	var at := 0
+	for index in range(tail.decode_u16(end + 10)):
+		if at + 46 > list.size() or list.decode_u32(at) != 0x02014b50:
+			return []
+		var name_end := at + 46 + list.decode_u16(at + 28)
+		if name_end > list.size():
+			return []
+		var path := list.slice(at + 46, name_end).get_string_from_utf8()
+		var item := {"name": path.get_file(), "offset": list.decode_u32(at + 42), "packed": list.decode_u32(at + 20), "size": list.decode_u32(at + 24), "packed_as": list.decode_u16(at + 10), "crc": list.decode_u32(at + 16)}
+		var locked := list.decode_u16(at + 8) & 1 == 1
+		at = name_end + list.decode_u16(at + 30) + list.decode_u16(at + 32)
+		if path.ends_with("/") or path.ends_with("\\"):
+			continue
+		# Mot de passe, autre compression, taille impossible ou nom piégé : tout est refusé.
+		if locked or not item.packed_as in [0, 8] or item.offset + item.packed > length or not item.name.is_valid_filename():
+			return []
+		result.append(item)
+	return result
+
+# Dernière étape : le dossier complet prend son vrai nom, d'un coup.
+func _publish(version: String, dir: String) -> bool:
+	if _program_in(dir).is_empty():
+		error = "Aucun programme trouvé dans la version " + version
+		return false
+	# Un autre launcher a fini avant : la sienne reste.
+	if not executable(version).is_empty():
+		_clear(dir)
+		return true
+	# Un dossier sans programme : le reste d'un ancien téléchargement raté.
+	var target := ProjectSettings.globalize_path(folder(version))
+	if cancelled:
+		return false
+	if not _clear(target) or not _retry(func() -> bool: return DirAccess.rename_absolute(dir, target) == OK, is_cancelled):
+		error = "Impossible de finir l'installation : le dossier de la version %s est utilisé par un autre programme." % version
+		return false
+	if cancelled:
+		_clear(target)
+		return false
 	return true
+
+# Efface les téléchargements abandonnés (launcher fermé en route) de plus d'un jour ; un plus récent sert peut-être en ce moment
+# à un autre launcher.
+static func clean_drafts(age := DRAFT_AGE) -> void:
+	if not DirAccess.dir_exists_absolute(root):
+		return
+	for name in DirAccess.get_directories_at(root):
+		if not name.ends_with(DRAFT_SUFFIX) or not valid_version(name.trim_suffix(DRAFT_SUFFIX)):
+			continue
+		var dir := ProjectSettings.globalize_path(root.path_join(name))
+		var latest := FileAccess.get_modified_time(dir)
+		for file in DirAccess.get_files_at(dir):
+			latest = maxi(latest, FileAccess.get_modified_time(dir.path_join(file)))
+		if Time.get_unix_time_from_system() - latest > age:
+			_remove_tree(dir)
+
+# Un antivirus garde souvent un fichier tout neuf ouvert un instant : on réessaie, 3 s au plus.
+static func _retry(action: Callable, stop := Callable()) -> bool:
+	for attempt in range(30):
+		if action.call():
+			return true
+		if stop.is_valid() and stop.call():
+			return false
+		OS.delay_msec(100)
+	return false
+
+static func _clear(path: String) -> bool:
+	return _retry(func() -> bool: return not DirAccess.dir_exists_absolute(path) or _remove_tree(path))
+
+# Place libre inconnue (0) : on essaie, l'écriture dira le reste.
+static func _has_room(path: String, needed: int) -> bool:
+	var dir := DirAccess.open(path)
+	var free := dir.get_space_left() if dir != null else 0
+	return free <= 0 or free > needed
 
 # Lance une version installée ; renvoie son numéro de processus (-1 en cas d'échec).
 static func launch(version: String) -> int:
@@ -306,9 +565,21 @@ static func digests_from_api(text: String) -> Dictionary:
 				result[version] = asset.digest
 	return result
 
-# Le fichier a-t-il cette empreinte (« sha256:… ») ?
-static func digest_matches(path: String, digest: String) -> bool:
-	return digest.begins_with("sha256:") and FileAccess.get_sha256(path) == digest.trim_prefix("sha256:").to_lower()
+# Le fichier a-t-il cette empreinte (« sha256:… ») ? 0.1.3.2 (#273) : lu par morceaux, stop() -> bool peut l'arrêter (faux).
+static func digest_matches(path: String, digest: String, stop := Callable()) -> bool:
+	var file := FileAccess.open(path, FileAccess.READ) if digest.begins_with("sha256:") else null
+	if file == null:
+		return false
+	var hashing := HashingContext.new()
+	hashing.start(HashingContext.HASH_SHA256)
+	while file.get_position() < file.get_length():
+		if stop.is_valid() and stop.call():
+			return false
+		var piece := file.get_buffer(PIECE)
+		if piece.is_empty():
+			return false
+		hashing.update(piece)
+	return hashing.finish().hex_encode() == digest.trim_prefix("sha256:").to_lower()
 
 # Tags des Releases dans la réponse de l'API GitHub (liste JSON), dans le même ordre (récente d'abord).
 static func tags_from_api(text: String) -> Array:
@@ -332,45 +603,63 @@ static func split_url(url: String) -> Array:
 # Requête GET bloquante (dans le fil du launcher), en https seulement, redirections suivies (les zips
 # des Releases passent par un autre serveur de GitHub). Renvoie {"code", "body"} ; code 0 si échec.
 static func http_get(url: String, redirects := 5) -> Dictionary:
+	var answer := _open(url, Callable(), redirects)
+	var body := PackedByteArray()
+	if answer.code != 0:
+		while true:
+			var chunk := _next_chunk(answer.client, Callable())
+			if chunk.is_empty():
+				break
+			body.append_array(chunk)
+		answer.client.close()
+	return {"code": answer.code, "body": body}
+
+# 0.1.3.2 (#273) : la réponse sans son contenu, à lire ensuite avec _next_chunk : {"code", "client"} ; code 0 si échec.
+# stop() -> bool, s'il est donné, arrête tout de suite. HTTP_TIMEOUT_MS : temps sans réponse, par serveur.
+static func _open(url: String, stop: Callable, redirects := 5) -> Dictionary:
+	var failed := {"code": 0, "client": null}
 	var parts := split_url(url)
 	# 0.0.4.21 : seulement les serveurs de GitHub, même après une redirection.
 	if parts.is_empty() or not parts[0] in ALLOWED_HOSTS:
-		return {"code": 0, "body": PackedByteArray()}
+		return failed
 	var client := HTTPClient.new()
 	if client.connect_to_host(parts[0], 443, TLSOptions.client()) != OK:
-		return {"code": 0, "body": PackedByteArray()}
-	var start := Time.get_ticks_msec()
-	while client.get_status() in [HTTPClient.STATUS_RESOLVING, HTTPClient.STATUS_CONNECTING]:
-		client.poll()
-		OS.delay_msec(10)
-		if Time.get_ticks_msec() - start > HTTP_TIMEOUT_MS:
-			return {"code": 0, "body": PackedByteArray()}
-	if client.get_status() != HTTPClient.STATUS_CONNECTED:
-		return {"code": 0, "body": PackedByteArray()}
+		return failed
+	if not _wait_while(client, [HTTPClient.STATUS_RESOLVING, HTTPClient.STATUS_CONNECTING], stop) or client.get_status() != HTTPClient.STATUS_CONNECTED:
+		return failed
 	client.request(HTTPClient.METHOD_GET, parts[1], ["User-Agent: OrbMeka-Launcher", "Accept: */*"])
-	while client.get_status() == HTTPClient.STATUS_REQUESTING:
+	if not _wait_while(client, [HTTPClient.STATUS_REQUESTING], stop) or not client.has_response():
+		return failed
+	var code := client.get_response_code()
+	if code in [301, 302, 303, 307, 308] and redirects > 0:
+		var headers := client.get_response_headers_as_dictionary()
+		client.close()
+		return _open(str(headers.get("Location", headers.get("location", ""))), stop, redirects - 1)
+	return {"code": code, "client": client}
+
+# Attend que le serveur passe à la suite ; faux après HTTP_TIMEOUT_MS, ou si stop() le demande.
+static func _wait_while(client: HTTPClient, states: Array, stop: Callable) -> bool:
+	var start := Time.get_ticks_msec()
+	while client.get_status() in states:
+		if Time.get_ticks_msec() - start > HTTP_TIMEOUT_MS or (stop.is_valid() and stop.call()):
+			return false
 		client.poll()
 		OS.delay_msec(10)
-	if not client.has_response():
-		return {"code": 0, "body": PackedByteArray()}
-	var code := client.get_response_code()
-	var headers := client.get_response_headers_as_dictionary()
-	if code in [301, 302, 303, 307, 308] and redirects > 0:
-		var location: String = str(headers.get("Location", headers.get("location", "")))
-		client.close()
-		return http_get(location, redirects - 1)
-	var body := PackedByteArray()
-	while client.get_status() == HTTPClient.STATUS_BODY:
+	return true
+
+# Morceau suivant du contenu ; vide à la fin, si la connexion est coupée, ou après HTTP_TIMEOUT_MS sans rien recevoir (une
+# connexion lente a donc tout son temps ; avant : 5 min en tout).
+static func _next_chunk(client: HTTPClient, stop: Callable) -> PackedByteArray:
+	var start := Time.get_ticks_msec()
+	while client.get_status() == HTTPClient.STATUS_BODY and Time.get_ticks_msec() - start <= HTTP_TIMEOUT_MS and not (stop.is_valid() and stop.call()):
 		client.poll()
-		var chunk := client.read_response_body_chunk()
-		if chunk.is_empty():
-			OS.delay_msec(5)
-		else:
-			body.append_array(chunk)
-		if Time.get_ticks_msec() - start > HTTP_TIMEOUT_MS * 5:
+		if client.get_status() != HTTPClient.STATUS_BODY:
 			break
-	client.close()
-	return {"code": code, "body": body}
+		var chunk := client.read_response_body_chunk()
+		if not chunk.is_empty():
+			return chunk
+		OS.delay_msec(5)
+	return PackedByteArray()
 
 # --- Place dans AppData (0.0.4.21) : chaque version installée pèse environ 100 Mo. ---
 
@@ -400,11 +689,10 @@ static func _remove_tree(path: String) -> bool:
 # 0.1.3.1 (#251) : place prise par une version installée, en octets. Plus rien n'est effacé tout seul (avant : tout ce qui
 # n'était pas dans les 6 dernières jouées) : le joueur supprime lui-même.
 static func installed_size(version: String) -> int:
+	var dir := folder(version)
 	var total := 0
-	for file in DirAccess.get_files_at(folder(version)) if not folder(version).is_empty() else PackedStringArray():
-		var opened := FileAccess.open(folder(version).path_join(file), FileAccess.READ)
-		if opened != null:
-			total += opened.get_length()
+	for file in DirAccess.get_files_at(dir) if not dir.is_empty() else PackedStringArray():
+		total += maxi(FileAccess.get_size(dir.path_join(file)), 0)
 	return total
 
 # Nom de chaque série dans l'historique (« === Thème « Animaux » (0.0.9) === ») : {"0.0.9": "Animaux"}.

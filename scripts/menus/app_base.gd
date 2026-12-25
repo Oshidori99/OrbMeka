@@ -57,7 +57,7 @@ const MENU_BASE_SIZE := Vector2(1280, 720)
 const MENU_BASE_WIDTH := 560.0
 const MENU_MAX_WIDTH_RATIO := 0.7
 # Pages de contenu (paramètres, listes, textes) : plus larges, pour moins de lignes et de défilement.
-const COMPACT_PAGES := ["home", "pause", "delete", "developer_confirm", "old_world_confirm", "move", "new_folder"]
+const COMPACT_PAGES := ["home", "pause", "delete", "developer_confirm", "old_world_confirm", "move", "new_folder", "copies_question"]
 # Pages larges : réglage Vidéo → Taille des panneaux (72 % par défaut). Les pages compactes
 # suivent dans la même proportion. Jamais plus de 95 % de la fenêtre.
 const WIDE_MAX_RATIO := 0.95
@@ -448,6 +448,11 @@ func apply_appearance() -> void:
 	# 0.0.8.14 : taille de la carte des ombres (Paramètres → Vidéo), pour tout le jeu, accueil compris.
 	WorldBasics.apply_shadow_atlas(int(settings.values.get("shadow_size", "2048")))
 	menu_root.theme = _build_theme()
+	# 0.1.3.2 : les boutons effacés depuis (lignes d'une page refaite) ne comptent plus (avant : erreur, le reste gardait l'ancienne taille).
+	for sizes: Dictionary in [scaled_sizes, scaled_separations, font_sizes]:
+		for control in sizes.keys():
+			if not is_instance_valid(control):
+				sizes.erase(control)
 	for control in scaled_sizes:
 		control.custom_minimum_size = scaled_sizes[control] * _element_scale()
 	for container in scaled_separations:

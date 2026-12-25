@@ -1,8 +1,25 @@
-# OrbMeka™ — prototype 0.1.3.1
+# OrbMeka™ — prototype 0.1.3.2
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
 
 D'abord la série en cours, version par version ; puis le guide (« Lancer et choisir un monde »). Séries d'avant : [0.1.2](anciennes-versions/0.1.2.md) · [0.1.1](anciennes-versions/0.1.1.md) · [0.0.9](anciennes-versions/0.0.9.md) · [0.0.8](anciennes-versions/0.0.8.md) · [0.0.7](anciennes-versions/0.0.7.md) · [0.0.6](anciennes-versions/0.0.6.md) · [0.0.5](anciennes-versions/0.0.5.md) · [0.0.4](anciennes-versions/0.0.4.md) · [0.0.3](anciennes-versions/0.0.3.md) · [0.0.2](anciennes-versions/0.0.2.md). En deux lignes par version : [HISTORIQUE.txt](HISTORIQUE.txt).
+
+## 0.1.3.2 — Tes mondes protégés, et le téléchargement avec une barre
+Demandes de l'utilisateur. La génération du terrain et les animaux ne changent pas. Détail point par point : HISTORIQUE.txt.
+- **Version d'un monde** (#440) : `version_monde` dans statistiques.json, la plus récente qui l'a ouvert (scripts/world/world_metadata.gd : `world_version`, `compared`).
+- **Copies** : scripts/world/world_copies.gd ; dossier copies/ du monde, une note copie.json par copie. Pages et liste : scripts/menus/app_copies.gd et app.gd.
+- **Autre version du jeu** : avant de la lancer, launcher_page.gd copie les mondes en danger et note leurs réglages dans `user://launcher/retour.json` ; au retour il les relit,
+  puis launcher_worlds.gd demande quoi garder. Tant que l'autre version est ouverte, l'écran de départ n'ouvre pas les mondes (`worlds_taken`).
+- **Téléchargement** (#273) : scripts/menus/launcher.gd écrit le zip par morceaux dans `<version>-en-cours`, vérifie son empreinte, le décompresse par morceaux, puis renomme le dossier.
+- **Mesures** : la 0.1.3.1 (85,5 Mo) téléchargée et installée en 11 s ; mémoire 81 → 82 Mo ; annulation en 11 ms au plus.
+- **Nouveaux tests** : copies_mondes, menu_copies, telechargement. **Tests réussis** : 33 en local (tout ce qui a changé), captures regardées. **Essais réels** : la 0.1.2.6 lancée sans fenêtre sur un monde d'essai,
+  monde intact au retour ; aller-retour avec le code de sept anciennes versions, de la 0.0.4.22 à la 0.1.3.1.
+- **Reprendre une copie** : tout se prépare à côté, puis change de place ; une reprise coupée au milieu est finie ou annulée à l'ouverture suivante (`recover`).
+- **Limites** : supprimer un monde dans une version d'avant la 0.1.3.2 efface aussi ses copies (elles sont dans son dossier) ; une ancienne version ouverte sans passer
+  par le launcher n'est pas surveillée ; coupure d'Internet et disque plein pas essayés en vrai ; pas encore tous les tests
+  sur GitHub (prochains : 0.1.3.3).
+- **Suite** : un seul dossier « mondes » sur le PC (#441), puis le launcher en programme à part (#237).
+- **À tester** : Mes mondes (la version se voit-elle bien ?) ; Launcher → la flèche vers le bas ; jouer un monde dans une ancienne version, puis revenir.
 
 ## 0.1.3.1 — Trois applications au départ, et le launcher refait
 Début de la série 0.1.3 — Paramètres 5 : Launcher et PC. Demandes de l'utilisateur. Les mondes ne changent pas. Détail point par point : HISTORIQUE.txt.
@@ -23,7 +40,8 @@ Début de la série 0.1.3 — Paramètres 5 : Launcher et PC. Demandes de l'util
 2. L'accueil : **Jouer** (Mes mondes), **Paramètres** (généraux, vidéo, contrôles, personnage, attributs, aide et info), **Aide et info**,
    **Historique des versions**, **Aller au launcher**.
 3. **Créer un monde** : son nom, une graine si l'on veut (sinon au hasard), Survie ou Créatif, la difficulté, puis **Créer**.
-4. Un monde existant : double-clic, Entrée ou **Ouvrir**. On peut le renommer, le copier, le supprimer (confirmation demandée).
+4. Un monde existant : double-clic, Entrée ou **Ouvrir**. On peut le renommer, le dupliquer, le supprimer (confirmation demandée), et en faire
+   des **copies de sécurité**. À droite de son nom : la version du jeu qui l'a ouvert (vert : celle-ci, bleu : plus ancienne, ▲ : plus récente).
 5. En jeu, la souris est prise ; **Échap** ouvre la pause et la libère (interrupteur « Le jeu continue pendant la pause » : non par défaut) ; **F1** ou « Retour aux mondes » quitte la partie.
 
 Les menus marchent aussi au clavier : Tab, flèches, Entrée, Espace ; Échap revient en arrière.
@@ -36,6 +54,7 @@ Un dossier par monde : user://mondes/<nom du monde>/ (détail des fichiers : CLA
 changements par rapport à la graine. Sauvegarde : pause, retour aux mondes, fermeture (navigateur compris) et toutes les 45 s.
 Un nom : 48 caractères au plus, jamais deux fois le même. Un fichier illisible est gardé, jamais remplacé par du vide.
 Les mondes d'une ancienne génération vont dans « Versions sécurisées » : ils s'ouvrent toujours et ne changent jamais.
+Copies de sécurité : dans le dossier du monde, copies/<date> <heure> - version <X.Y.Z>/ (scripts/world/world_copies.gd).
 
 ## Mode du monde
 - **Survie** ou **Créatif** : choisi à la création, on peut en changer dans la pause.

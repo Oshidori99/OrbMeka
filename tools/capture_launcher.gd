@@ -3,7 +3,8 @@ extends SceneTree
 # temps de chaque étape (écran affiché, launcher prêt, jeu prêt). Fenêtre hors écran, sans clavier ni souris, réglages, mondes et
 # versions d'essai, sans Internet :
 #   & '<Godot>' --path . --position 20000,20000 --resolution 1280x720 --script res://tools/capture_launcher.gd -- <dossier> [taille du texte] [monde]
-# « monde » : seulement Jouer, qui rouvre le dernier monde.
+# « monde » : seulement Jouer, qui rouvre le dernier monde ; « launcher » : seulement les pages, sans ouvrir de monde.
+# 0.1.3.2 (#273, #440) : aussi la barre d'un téléchargement, le chevron d'une version et les deux questions sur les mondes.
 const Essais = preload("res://tools/essais.gd")
 const Launcher = preload("res://scripts/menus/launcher.gd")
 
@@ -97,8 +98,45 @@ func _run() -> void:
 		page.open_notes("0.1.2.5")
 		await shot("7_nouveautes" + suffix)
 		page.notes.close()
+		# Le chevron : les nouveautés en court.
+		page.show_tab("played")
+		page.toggle_version("0.1.2.5")
+		await shot("11_chevron" + suffix)
+		page.toggle_version("0.1.2.5")
+		# La barre, en route, puis ratée.
+		page.job = {"version": "0.1.2.4", "play": false, "error": ""}
+		page.launcher.step = "download"
+		page.launcher.got = 36 * 1048576
+		page.launcher.total = 85 * 1048576
+		page._speed = 5.6 * 1048576
+		page._show_job()
+		page.show_tab("add")
+		await shot("12_barre" + suffix)
+		page.job.error = "Téléchargement impossible : pas d'Internet, ou GitHub ne répond pas."
+		page._show_job()
+		await shot("13_barre_ratee" + suffix)
+		page.stop_job()
+		page.show_tab("play")
+		var crowded := [{"name": "Vallée des pommiers", "count": 5}, {"name": "Une île au très long nom, tout au bout du monde", "count": 3}, {"name": "Essai", "count": 4}]
+		page.worlds.ask_copies(crowded, "0.0.9.8", 3, "48 Mo", func(_only_last: bool) -> void: pass)
+		await shot("14_copies" + suffix)
+		page.worlds.buttons.get_child(1).pressed.emit()
+		await shot("15_copies_confirmer" + suffix)
+		page.worlds.close()
+		var choices := []
+		for index in range(crowded.size()):
+			choices.append({"id": str(index), "name": crowded[index].name, "version": "0.0.9.8", "before": "" if index == 2 else "Copie du 25/12/2026 à 14h30, version 0.1.3.2"})
+		page.worlds.show_choices(choices, func(_id: String, _back: bool) -> void: pass, "« Essai » a maintenant 4 copies : les gérer dans Mondes → Copies.")
+		await shot("16_retour" + suffix)
+		page.worlds.close()
 		screen.open("crash")
 		await shot("8_plantage" + suffix)
+	if args.size() > 2 and args[2] == "launcher":
+		root.remove_child(screen)
+		screen.free()
+		Essais.effacer(trial_name)
+		quit()
+		return
 	# Jouer : le dernier monde s'ouvre directement.
 	screen.settings.values.theme_mode = "dark"
 	screen.open("start")

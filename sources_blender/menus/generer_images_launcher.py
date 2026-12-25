@@ -114,8 +114,16 @@ def img_dossier():
     plate("Devant", frame, box(0.0, -0.36, 2.1, 1.18), 0.3, 0.14, "jaune", 0.05)
 
 
+def img_telecharger():
+    # Une flèche qui descend dans un bac : télécharger sans jouer (#273).
+    frame = facing()
+    plate("Bac", frame, [(-1.1, -0.2), (-1.1, -1.05), (1.1, -1.05), (1.1, -0.2), (0.78, -0.2), (0.78, -0.73), (-0.78, -0.73), (-0.78, -0.2)],
+          0.0, 0.24, "acier", 0.05)
+    plate("Fleche", frame, arrow_up(0.0, 1.1, -0.54, 0.31, 0.78, 0.74), 0.0, 0.3, "turquoise", 0.06)
+
+
 ORDRE = ["depart_jouer", "depart_launcher", "depart_plantage", "jouer", "info", "signet", "signet_plein", "chevron", "chevron_ouvert", "sur_pc",
-         "ouvrir_dossier", "dossier"]
+         "ouvrir_dossier", "dossier", "telecharger"]
 
 _studio = studio()
 _studio.eevee.taa_render_samples = 24

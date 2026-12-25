@@ -8,12 +8,14 @@ const DARK := {
 	"button": Color("#353943"), "hover": Color("#454a56"), "edge": Color("#5b616e"), "strong_edge": Color("#9aa0ad"),
 	"text": Color("#e6e8ec"), "dim": Color("#a4aab6"), "section": Color("#7fd6c8"),
 	"chosen": Color("#5a4a1e"), "chosen_edge": Color("#f0cf7f"), "chosen_text": Color("#ffe7ae"),
+	"bar": Color("#4fb08a"),
 }
 const LIGHT := {
 	"screen": Color("#e4e7ec"), "panel": Color("#f7f8fa"), "field": Color("#ffffff"),
 	"button": Color("#d3d8e1"), "hover": Color("#c3cad6"), "edge": Color("#7d8593"), "strong_edge": Color("#4d5563"),
 	"text": Color("#1b1e25"), "dim": Color("#4f5765"), "section": Color("#1d7468"),
 	"chosen": Color("#ffe5a6"), "chosen_edge": Color("#8a5a00"), "chosen_text": Color("#4a2f00"),
+	"bar": Color("#2f8a63"),
 }
 
 static func palette(mode: String) -> Dictionary:
@@ -69,6 +71,9 @@ static func build(text_scale: float, mode: String, element_scale := 1.0) -> Them
 	theme.set_color("font_color", "LineEdit", c.text)
 	theme.set_color("font_placeholder_color", "LineEdit", c.dim)
 	theme.set_color("caret_color", "LineEdit", c.text)
+	# 0.1.3.2 (#273) : la barre d'un téléchargement.
+	theme.set_stylebox("background", "ProgressBar", UiTheme._box(c.field, 6, c.edge, 1, Vector2.ZERO))
+	theme.set_stylebox("fill", "ProgressBar", UiTheme._box(c.bar, 6, Color.TRANSPARENT, 0, Vector2.ZERO))
 	theme.set_stylebox("scroll", "VScrollBar", UiTheme._box(Color(c.field, 0.6), 3, Color.TRANSPARENT, 0, Vector2(4, 4)))
 	for state in ["grabber", "grabber_highlight", "grabber_pressed"]:
 		theme.set_stylebox(state, "VScrollBar", UiTheme._box(c.edge if state == "grabber" else c.strong_edge, 3))

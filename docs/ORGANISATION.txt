@@ -10,12 +10,12 @@ LES DOSSIERS
 scenes/ contient start.tscn (écran de départ, lancé en premier), main.tscn (accueil et menus) et world.tscn (partie).
 scripts/ contient le code GDScript, un sous-dossier par thème (0.0.9.43, #392) :
   menus/       app (en parties empilées : app_base → settings/settings_column → app_controls → app_launcher → app_settings →
-               settings/settings_world, _general, _sound, _video, _character, _attributes, _help → app_keyboard → app ; constantes et
+               settings/settings_world, _general, _sound, _video, _character, _attributes, _help → app_keyboard → app_copies → app ; constantes et
                variables dans app_base ; Paramètres : un fichier par dossier dans settings/), ui_theme (thème), menu_showcase (fond 3D de l'accueil : vitrine de la
                nouveauté, à mettre à jour à chaque version), launcher (télécharger et lancer les versions, user://launcher/),
                controls et key_combos (touches), keyboard_… (clavier reconnu et testé), user_settings, licences, version_news
   launcher/    écran de départ (start_screen) et launcher (0.1.3.1, #251) : launcher_page (onglets, lignes), launcher_library (versions
-               jouées et enregistrées, dossiers : user://launcher/bibliotheque.json), launcher_notes (le « i »), launcher_theme ;
+               jouées et enregistrées, dossiers : user://launcher/bibliotheque.json), launcher_notes (le « i »), launcher_worlds (questions sur les mondes, 0.1.3.2), launcher_theme ;
                rien du jeu n'est lu ici ; le lien avec les menus : menus/app_launcher
   player/      player, première personne, personnages (modèle, squelette, animations, voix), gestes (gesture_clock,
                action_timing), vie
@@ -25,7 +25,7 @@ scripts/ contient le code GDScript, un sous-dossier par thème (0.0.9.43, #392) 
   terrain/     génération par graine, sol lisse, fils de calcul, zones, terrain au loin, eau
   nature/      arbres, plantes, rochers, petite vie (oiseaux, insectes), jour et nuit
   world/       la partie (ci-dessous), et les mondes : noms et graines (world_catalog), sauvegarde (world_store), mondes en
-               sécurité (world_shelves), cartes
+               sécurité (world_shelves), copies de sécurité (world_copies, 0.1.3.2, #440 ; leur page : menus/app_copies), cartes
   sounds/      sons du jeu, musique
   diagnostic/  mesures affichées, rapport Web
 scripts/world/ : la partie (0.0.9.42, #392 : world.gd et ses 12 976 lignes découpés), huit fichiers empilés comme app :

@@ -38,10 +38,11 @@ func reload() -> void:
 			for version in data.jouees:
 				if version is String and Launcher.valid_version(version) and not version in played:
 					played.append(version)
-	# Une version installée a été jouée, même avant ce fichier : au début de la liste, de la plus ancienne à la plus récente.
-	var before := Launcher.installed().filter(func(version: String) -> bool: return not version in played and not Launcher.executable(version).is_empty())
-	before.sort_custom(Launcher.older)
-	played = before + played
+	# Avant ce fichier, une version installée avait toujours été jouée : au début de la liste, de la plus ancienne à la plus récente.
+	# Depuis 0.1.3.2 (#273), une version peut être seulement téléchargée.
+	if not (data is Dictionary and data.get("jouees") is Array):
+		played = Launcher.installed().filter(func(version: String) -> bool: return not Launcher.executable(version).is_empty())
+		played.sort_custom(Launcher.older)
 	# Les dernières parties, notées aussi par les anciennes versions du jeu : leur ordre est le bon.
 	for version in Launcher.played():
 		if Launcher.valid_version(version):

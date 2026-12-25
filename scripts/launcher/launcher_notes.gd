@@ -4,6 +4,8 @@ extends ColorRect
 const LauncherTheme = preload("res://scripts/launcher/launcher_theme.gd")
 const WIDTH := 0.72
 const KEYWORD_MAX := 60
+# Mots abrégés : leur point ne finit pas une phrase (« etc. », lui, peut la finir).
+const SHORT_WORDS := ["ex", "p", "env", "min", "max", "cf", "vs", "n"]
 
 signal closed
 
@@ -101,20 +103,82 @@ func _fill(launcher: RefCounted, shown: Array) -> void:
 			text.add_text("\n")
 		text.push_list(0, RichTextLabel.LIST_DOTS, false)
 		for number in range(entry.points.size()):
-			var point: String = entry.points[number]
-			var cut := point.find(" : ")
 			if number > 0:
 				text.add_text("\n")
-			if cut > 0 and cut <= KEYWORD_MAX:
-				_colored(point.left(cut))
-				point = point.substr(cut)
-			text.add_text(point)
+			add_point(text, entry.points[number], section_color)
 		text.pop()
 
 func _colored(words: String) -> void:
 	text.push_color(section_color)
 	text.add_text(words)
 	text.pop()
+
+# Un point, son mot-clé en couleur.
+static func add_point(label: RichTextLabel, point: String, color: Color) -> void:
+	var cut := _keyword_end(point)
+	if cut > 0:
+		label.push_color(color)
+		label.add_text(point.left(cut))
+		label.pop()
+	label.add_text(point.substr(cut))
+
+# Où finit le mot-clé d'un point (« Pinceau : … ») ; 0 : il n'en a pas.
+static func _keyword_end(point: String) -> int:
+	var cut := point.find(" : ")
+	return cut if cut > 0 and cut <= KEYWORD_MAX else 0
+
+# 0.1.3.2 (#273) : un point en court, sous le chevron d'une version : son mot-clé et sa première phrase, sans les parenthèses.
+static func short_point(point: String) -> String:
+	var words := _without_brackets(point)
+	if words.is_empty():
+		return point
+	var cut := _keyword_end(words)
+	var from := cut + 3 if cut > 0 else 0
+	var short := words.left(_sentence_end(words, from))
+	# Ce qui suit un « ; » est une autre idée : le « i » la montre.
+	var second := short.find(" ; ", from)
+	return short if second == -1 else short.left(second) + "."
+
+# Parenthèses enlevées, même l'une dans l'autre ; mal fermées : le texte reste tel quel.
+static func _without_brackets(point: String) -> String:
+	var kept := ""
+	var depth := 0
+	for letter in point:
+		if letter == "(":
+			depth += 1
+		elif letter == ")":
+			depth -= 1
+			if depth < 0:
+				return point
+		elif depth == 0 and not (letter == " " and (kept.is_empty() or kept.ends_with(" "))):
+			# L'espace d'avant la parenthèse ne reste pas devant un point ou une virgule.
+			if letter in [".", ",", "…"] and kept.ends_with(" "):
+				kept = kept.left(-1)
+			kept += letter
+	return kept.strip_edges() if depth == 0 else point
+
+# Fin de la première phrase à partir de « from » : « . », « ! », « ? » ou « … », puis une espace et une majuscule (jamais le point
+# d'un numéro de version, ni celui de « ex. »).
+static func _sentence_end(words: String, from: int) -> int:
+	for index in range(from, words.length()):
+		if not words[index] in [".", "!", "?", "…"]:
+			continue
+		var end := index + 1
+		# « Prêt ? » : le guillemet fermant fait partie de la phrase.
+		if words.substr(end, 2) == " »":
+			end += 2
+		if end >= words.length():
+			break
+		if words[end] != " ":
+			continue
+		var next := words.substr(end).lstrip(" «")
+		if next.is_empty() or next[0] != next[0].to_upper():
+			continue
+		var before := words.left(index)
+		if words[index] == "." and before.substr(before.rfind(" ") + 1).to_lower() in SHORT_WORDS:
+			continue
+		return end
+	return words.length()
 
 func _fit() -> void:
 	if not visible:

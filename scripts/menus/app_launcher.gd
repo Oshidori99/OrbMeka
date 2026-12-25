@@ -74,7 +74,7 @@ func last_world() -> Dictionary:
 # sinon, une fois le code du monde lu en arrière-plan (demandé ici si ce n'est pas déjà fait).
 func can_continue() -> bool:
 	var last := last_world()
-	if last.is_empty() or is_old_world(_shelves().catalogs[last.list].find_world(last.id)):
+	if last.is_empty() or is_newer_world(last.id) or is_old_world(_shelves().catalogs[last.list].find_world(last.id)):
 		return true
 	read_world_ahead()
 	return world_read()
@@ -98,6 +98,9 @@ func _shelves() -> RefCounted:
 	return null
 
 func shelves_on() -> bool:
+	return false
+
+func is_newer_world(_id: String) -> bool:
 	return false
 
 func is_old_world(_item: Dictionary) -> bool:

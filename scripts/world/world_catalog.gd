@@ -4,6 +4,7 @@ extends RefCounted
 const Store = preload("res://scripts/world/world_store.gd")
 const Generation = preload("res://scripts/terrain/world_generation.gd")
 const WorldMetadata = preload("res://scripts/world/world_metadata.gd")
+const Copies = preload("res://scripts/world/world_copies.gd")
 const MAX_NAME_LENGTH := 48
 const MAX_SEED := 4294967295
 # Mode du monde : « default » garde les attributs par défaut ; « developer » utilise les
@@ -99,6 +100,8 @@ func _migrate_folders() -> void:
 	for item in worlds:
 		if not Store.valid_id(item.id):
 			continue
+		# 0.1.3.2 (#440) : une reprise de copie coupée au milieu est d'abord finie, ou annulée.
+		Copies.recover(world_folder(item.id))
 		var result := Store.read_json(world_folder(item.id).path_join(Store.BASE_FILE), Store.valid_base)
 		if result.has("error"):
 			repair_note = "« %s » : %s ; recréé depuis la liste des mondes." % [item.name, result.error]
@@ -154,7 +157,8 @@ func _write_base_for(id: String) -> void:
 
 func world_size(id: String) -> int:
 	var path := world_folder(id)
-	return 0 if path.is_empty() else Store.folder_size(path)
+	# 0.1.3.2 (#440) : ses copies à part.
+	return 0 if path.is_empty() else Store.folder_size(path) - Copies.size(path)
 
 # Tous les noms pris, ceux des mondes illisibles compris (pas de conflit quand une version plus récente les relira).
 # 0.0.7.10 : nom donné à un monde créé sans nom : « T » suivi du plus grand numéro déjà pris + 1 (T1 au début).
@@ -172,6 +176,17 @@ func _named_worlds() -> Array:
 	for sibling in siblings:
 		others.append_array(sibling.worlds)
 	return worlds + others + unreadable_worlds.filter(func(item): return item is Dictionary and item.get("id") is String and item.get("name") is String)
+
+# Réglages connus qui peuvent manquer à un monde : absents, ou illisibles et donc oubliés exprès.
+const KNOWN_KEYS := ["creative_used", "attributes", "rules", "animals", "folder"]
+
+# 0.1.3.2 (#440) : mondes gardés dont le terrain vient d'une version plus récente du jeu : montrés, jamais ouverts.
+func future_worlds() -> Array:
+	return unreadable_worlds.filter(func(item: Variant) -> bool:
+		if not item is Dictionary or not item.get("id") is String or not item.get("name") is String or not item.get("generation") is Dictionary:
+			return false
+		var version: Variant = item.generation.get("version")
+		return (version is int or version is float) and version > Generation.VERSION and Store.valid_folder_name(str(item.get("folder", item.id))))
 
 func _load_worlds() -> void:
 	if not FileAccess.file_exists(storage_path):
@@ -238,6 +253,10 @@ func _load_worlds() -> void:
 				unreadable_worlds.append(item)
 				continue
 			entry.folder = item.folder
+		# 0.1.3.2 (#440) : un réglage que cette version ne connaît pas (monde d'une version plus récente) est gardé tel quel.
+		for key in item:
+			if not entry.has(key) and not key in KNOWN_KEYS:
+				entry[key] = item[key]
 		loaded.append(entry)
 	worlds = loaded
 	if not unreadable_worlds.is_empty():
@@ -338,12 +357,14 @@ func rename_world(id: String, raw_name: String) -> bool:
 			return false
 	for index in range(worlds.size()):
 		if worlds[index].id == id:
-			var old_name: String = worlds[index].name
+			var before: Dictionary = worlds[index].duplicate()
 			worlds[index].name = clean_name
 			# 0.0.5.20 : le dossier suit le nom du monde.
 			_rename_folder(worlds[index])
 			if not _save_worlds():
-				worlds[index].name = old_name
+				# 0.1.3.2 : le dossier aussi reprend son nom, sinon la liste gardée sur le disque ne le retrouverait plus.
+				DirAccess.rename_absolute(ProjectSettings.globalize_path(_item_folder(worlds[index])), ProjectSettings.globalize_path(_item_folder(before)))
+				worlds[index] = before
 				return false
 			_write_base_for(id)
 			return true
@@ -443,7 +464,8 @@ func set_death_items(id: String, value: String) -> bool:
 	last_error = "Ce monde n'existe plus."
 	return false
 
-func delete_world(id: String) -> bool:
+# keep_copies (0.1.3.2, #440) : ses copies restent, pour pouvoir le reprendre un jour.
+func delete_world(id: String, keep_copies := false) -> bool:
 	last_error = ""
 	if not load_error.is_empty():
 		last_error = load_error
@@ -458,14 +480,21 @@ func delete_world(id: String) -> bool:
 				worlds.insert(index, removed)
 				return false
 			# 0.0.5 : dossier du monde supprimé (chemin tiré de l'identifiant, jamais du nom).
-			Store.delete_folder(removed_folder)
+			if keep_copies and Copies.count(removed_folder) > 0:
+				for sub in DirAccess.get_directories_at(removed_folder):
+					if sub != Copies.FOLDER:
+						Store.delete_folder(removed_folder.path_join(sub))
+				for file in DirAccess.get_files_at(removed_folder):
+					DirAccess.remove_absolute(ProjectSettings.globalize_path(removed_folder.path_join(file)))
+			else:
+				Store.delete_folder(removed_folder)
 			return true
 	last_error = "Ce monde n'existe plus."
 	return false
 
 # Ce qui reste propre à la copie : tout le reste d'un monde est repris, un nouveau réglage compris, sans y penser (0.1.2.4, #431).
 const OWN_KEYS := ["id", "name", "created", "folder"]
-const OWN_FILES := [Store.BASE_FILE, WorldMetadata.STATS_FILE]
+const OWN_FILES := [Store.BASE_FILE, WorldMetadata.STATS_FILE, Copies.FOLDER]
 
 func duplicate_world(id: String) -> Dictionary:
 	var original := find_world(id)
@@ -492,6 +521,12 @@ func duplicate_world(id: String) -> Dictionary:
 		delete_world(copy.id)
 		last_error = "La copie a échoué : le monde d'origine n'a pas changé."
 		return {}
+	# 0.1.3.2 (#440) : ce que la copie contient vient peut-être d'une version plus récente que ce jeu.
+	var stats := WorldMetadata.read_stats(world_folder(copy.id))
+	var newest := WorldMetadata.world_version(WorldMetadata.read_stats(from))
+	if WorldMetadata.compared(newest) == "newer":
+		stats.version_monde = newest
+		WorldMetadata.write_stats(world_folder(copy.id), stats)
 	return find_world(copy.id)
 
 # Change des réglages d'un monde (une valeur nulle : le réglage n'est plus gardé), dans worlds.json et monde.json.

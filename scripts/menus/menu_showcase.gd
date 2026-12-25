@@ -13,9 +13,9 @@ extends Node3D
 # 2 ou 3, choisis parmi les nouveautés : liste NEWS_RUNNERS ([id, peau], peau vide pour un animal).
 # Chacun prend son modèle Blender, sinon une forme simple (character_model.gd, partagé avec le jeu).
 # Le reste du fichier (monde de test, ciel, caméra) ne change pas d'une version à l'autre.
-const NEWS_VERSION := "0.1.3.1"
-const NEWS_TEXT := "Trois applications au départ : Jouer, Launcher, Rapport de plantage
-Le launcher refait : versions jouées, enregistrées, en dossiers"
+const NEWS_VERSION := "0.1.3.2"
+const NEWS_TEXT := "Des copies de tes mondes, et leur version à côté de leur nom
+Launcher : télécharger sans jouer, avec une barre"
 
 # 0.0.3.25 : les nouveautés en aller-retour sous le panneau des menus, chacune sur sa rangée.
 # 0.0.7.20 : au sol (avant : elles volaient, 0.0.4.5) ; le renard court, le lapin marche. Pas encore d'animation :
