@@ -77,7 +77,11 @@ func _build_interface() -> void:
 	menu_scroll = ScrollContainer.new()
 	menu_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	menu_scroll.follow_focus = true
-	panel.add_child(menu_scroll)
+	var frame := VBoxContainer.new()
+	_sep(frame, 12)
+	panel.add_child(frame)
+	_build_menu_head(frame)
+	frame.add_child(menu_scroll)
 	stack.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	menu_scroll.add_child(stack)
 	_build_desk_button()
@@ -187,12 +191,13 @@ func _build_interface() -> void:
 		_build_folder_row(list_page)
 	var form := _page(stack, "Créer un monde")
 	pages.create = _page_root(form)
+	# Son titre est dans l'en-tête, avec la flèche.
+	pages.create.get_child(0).visible = false
 	_sep(form, 10)
 	var name_label := _text_label()
 	name_label.text = "Nom du monde"
 	form.add_child(name_label)
-	_explanation(form, ["", "Graine facultative : vide = aléatoire.", "Un nom de 1 à %d caractères suffit.
-Graine facultative : vide pour un terrain aléatoire.
+	_explanation(form, ["", "", "Un nom de 1 à %d caractères suffit.
 Nom, graine, mode, constructions et position sauvegardés." % Catalog.MAX_NAME_LENGTH])
 	name_field = LineEdit.new()
 	name_field.placeholder_text = "Mon monde"
@@ -291,22 +296,26 @@ Nom, graine, mode, constructions et position sauvegardés." % Catalog.MAX_NAME_L
 		button.toggle_mode = true
 		button.button_group = mode_group
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	create_mode_note = _text_label()
-	create_mode_note.theme_type_variation = "OrbNote"
-	create_mode_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	form.add_child(create_mode_note)
-	# 0.0.8.101 : attributs du nouveau monde (au centre, le défaut ; le rouge seulement en mode développeur).
-	_build_attribute_bars(form, create_attribute_bars, func(): return create_mode == Catalog.MODE_DEVELOPER, func(key: String, value: float): create_attribute_wish[key] = value)
-	custom_world_button = _button("Monde personnalisé…", form, open_custom_world)
-	custom_status = _text_label()
-	custom_status.theme_type_variation = "OrbNote"
-	custom_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	form.add_child(custom_status)
+	# 0.1.3.4 (demande de l'utilisateur) : créer sans avoir à descendre ; les attributs et le monde personnalisé dessous, repliés.
 	form_error = _text_label()
 	form_error.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	form.add_child(form_error)
 	create_button = _button("➕ Créer", form, create_named_world)
-	_button("Retour", form, func(): show_page("worlds"))
+	create_more_button = _button("", form, toggle_create_more)
+	create_more = VBoxContainer.new()
+	_sep(create_more, 10)
+	form.add_child(create_more)
+	create_mode_note = _text_label()
+	create_mode_note.theme_type_variation = "OrbNote"
+	create_mode_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	create_more.add_child(create_mode_note)
+	# 0.0.8.101 : attributs du nouveau monde (au centre, le défaut ; le rouge seulement en mode développeur).
+	_build_attribute_bars(create_more, create_attribute_bars, func(): return create_mode == Catalog.MODE_DEVELOPER, func(key: String, value: float): create_attribute_wish[key] = value)
+	custom_world_button = _button("Monde personnalisé…", create_more, open_custom_world)
+	custom_status = _text_label()
+	custom_status.theme_type_variation = "OrbNote"
+	custom_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	create_more.add_child(custom_status)
 	_build_custom_world(stack)
 	_build_keyboard_test(stack)
 	var world_settings_page := _page(stack, "Paramètres du monde")
@@ -516,6 +525,7 @@ func show_page(next_page: String) -> void:
 		_drop_commands()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	menu_root.visible = true
+	menu_head.visible = page == "create"
 	fit_menus_to_window()
 	_update_backdrop()
 	shortcut_hints.visible = false
@@ -561,7 +571,9 @@ func show_page(next_page: String) -> void:
 			set_create_catch_up(Catalog.TIME_OPTIONS.catch_up.default)
 			set_create_difficulty(Catalog.TIME_OPTIONS.difficulty.default)
 		name_field.placeholder_text = catalog.next_auto_name() + " (nom automatique)"
-		form_error.text = ""
+		_say_form_error("")
+		# Revenu du monde personnalisé : la partie dépliée, d'où il s'ouvre.
+		show_create_more(previous_page == "custom_world")
 		if real_folders:
 			show_create_place()
 		custom_status.text = "Génération standard" if custom_generation.is_empty() else "Génération personnalisée enregistrée pour ce monde"
@@ -887,6 +899,22 @@ func save_world_bar_attributes(_key: String = "", _value: float = 0.0) -> void:
 	if not catalog.set_attributes(pending_world_id, result):
 		moved_away(pending_world_id)
 
+func _say_form_error(text: String) -> void:
+	form_error.text = text
+	form_error.visible = not text.is_empty()
+
+func show_create_more(open: bool) -> void:
+	create_more.visible = open
+	create_more_button.text = ("▾ " if open else "▸ ") + "Plus de paramètres"
+
+# Déplié : « Créer » monte en haut de la page, avec tout le reste dessous.
+func toggle_create_more() -> void:
+	show_create_more(not create_more.visible)
+	if create_more.visible:
+		await get_tree().process_frame
+		await get_tree().process_frame
+		menu_scroll.scroll_vertical = int(create_button.global_position.y - menu_stack.global_position.y)
+
 func set_create_mode(mode: String) -> void:
 	create_mode = mode
 	# 0.0.8.101 : en repassant au mode par défaut, une valeur dans le rouge revient au bord.
@@ -1045,7 +1073,7 @@ func create_named_world() -> void:
 		catalog.create_in = folder
 	var item: Dictionary = catalog.create_world(name_field.text, seed_field.text, create_mode, false, Generation.defaults() if custom_generation.is_empty() else custom_generation)
 	if item.is_empty():
-		form_error.text = catalog.last_error
+		_say_form_error(catalog.last_error)
 		if catalog.last_error.begins_with("La graine"):
 			seed_field.grab_focus()
 		else:

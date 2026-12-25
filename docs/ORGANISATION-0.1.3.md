@@ -61,31 +61,31 @@ Nouveau chat, Opus. Rappeler à l'utilisateur de passer en « extra » avant de 
 
 Choisi par l'utilisateur (25.12) :
 
-- [ ] **Le jeu principal (`OrbMeka`) reste exactement comme avant** : ses mondes ne bougent pas, Mes mondes y garde ses trois listes, les anciennes versions du jeu
+- [x] **Le jeu principal (`OrbMeka`) reste exactement comme avant** : ses mondes ne bougent pas, Mes mondes y garde ses trois listes, les anciennes versions du jeu
       continuent de tout y voir. Les vrais dossiers n'existent que dans les instances, toujours dans `OrbMeka-instances-1` (CLAUDE.md, « Sécurité des données du joueur »).
-- [ ] La 0.1.3.3 n'est ni refaite, ni retirée de GitHub.
-- [ ] Des dossiers et sous-dossiers dans `mondes/`, visibles dans l'explorateur ; un monde est reconnu à son `monde.json`.
-- [ ] Propriétés d'un dossier, gardées dans un `dossier.json`, valables pour ses sous-dossiers :
+- [x] La 0.1.3.3 n'est ni refaite, ni retirée de GitHub.
+- [x] Des dossiers et sous-dossiers dans `mondes/`, visibles dans l'explorateur ; un monde est reconnu à son `monde.json`.
+- [x] Propriétés d'un dossier, gardées dans un `dossier.json`, valables pour ses sous-dossiers :
   - « Versions sécurisées principale » : un seul ; les anciens mondes y vont tout seuls ; on peut en changer.
   - « Versions sécurisées » : autant qu'on veut, remplis à la main.
   - « Protégé » : suppression refusée dans le jeu, copie avant chaque partie, jamais modifié par une autre version que la sienne (on y joue sur une copie).
 
 Confirmé par l'utilisateur (25.12, « vas-y ») :
 
-- [ ] Les copies de sécurité hors du dossier de chaque monde : `mondes-copies/<monde>/`. Une version plus ancienne qui supprime un monde n'efface plus ses copies, et
+- [x] Les copies de sécurité hors du dossier de chaque monde : `mondes-copies/<monde>/`. Une version plus ancienne qui supprime un monde n'efface plus ses copies, et
       leur adresse reste courte.
-- [ ] Rangement automatique : seulement les anciens mondes posés directement dans `mondes/` ; un monde rangé par le joueur ne bouge jamais tout seul.
-- [ ] « Versions sécurisées » non principale : une image d'horloge, ses mondes jamais cachés, et elle peut devenir la principale.
-- [ ] Renommer le dossier d'un monde dans l'explorateur renomme le monde.
-- [ ] Copier depuis le jeu principal : un bouton « Tout cocher », et chaque monde garde sa place (« Versions sécurisées »…).
+- [x] Rangement automatique : seulement les anciens mondes posés directement dans `mondes/` ; un monde rangé par le joueur ne bouge jamais tout seul.
+- [x] « Versions sécurisées » non principale : une image d'horloge, ses mondes jamais cachés, et elle peut devenir la principale.
+- [x] Renommer le dossier d'un monde dans l'explorateur renomme le monde.
+- [x] Copier depuis le jeu principal : un bouton « Tout cocher », et chaque monde garde sa place (« Versions sécurisées »…).
 - [ ] Tous les tests GitHub dès cette version : elle touche tous les mondes d'une instance.
-- [ ] `mondes-versions.json` reste, avec seulement les noms des mondes rangés dans des dossiers (jamais une vraie ligne de monde) : le launcher de la 0.1.3.3 compte alors
+- [x] `mondes-versions.json` reste, avec seulement les noms des mondes rangés dans des dossiers (jamais une vraie ligne de monde) : le launcher de la 0.1.3.3 compte alors
       juste. Sans lui, il écrirait « aucun monde » pour une instance pleine, qu'on pourrait mettre à la corbeille en la croyant vide. Grâce à lui, l'organisation reste au numéro 1.
-- [ ] Un dossier ne peut pas s'appeler « copies » : la 0.1.3.3 prendrait ses mondes pour des copies et proposerait de les supprimer. Fait dans l'explorateur, il est montré et le
+- [x] Un dossier ne peut pas s'appeler « copies » : la 0.1.3.3 prendrait ses mondes pour des copies et proposerait de les supprimer. Fait dans l'explorateur, il est montré et le
       jeu propose de le renommer.
-- [ ] « copies », « zones » et « eau » refusés comme nom d'un monde ou d'un dossier, dans une instance (idée de l'utilisateur, 25.12) ; le message propose « copies- ».
-- [ ] « Protégé » : la copie avant chaque partie se fait sans question, et toutes sont gardées.
-- [ ] Dans une instance, « Dossiers sécurisés » et « Ranger les anciens mondes » (Paramètres généraux) disparaissent : les propriétés des dossiers les remplacent.
+- [x] « copies », « zones » et « eau » refusés comme nom d'un monde ou d'un dossier, dans une instance (idée de l'utilisateur, 25.12) ; le message propose « copies- ».
+- [x] « Protégé » : la copie avant chaque partie se fait sans question, et toutes sont gardées.
+- [x] Dans une instance, « Dossiers sécurisés » et « Ranger les anciens mondes » (Paramètres généraux) disparaissent : les propriétés des dossiers les remplacent.
 
 Noms des fichiers, dans une instance (liste montrée le 25.12) :
 
@@ -101,18 +101,18 @@ Noms des fichiers, dans une instance (liste montrée le 25.12) :
 
 Dangers connus, à essayer :
 
-- [ ] Un monde rangé dans un sous-dossier ne reste jamais dans `worlds.json` (ni dans `mondes-versions.json`) : une ancienne version le recréerait vide. L'enlever de la
+- [x] Un monde rangé dans un sous-dossier ne reste jamais dans `worlds.json` (ni dans `mondes-versions.json`) : une ancienne version le recréerait vide. L'enlever de la
       liste **avant** de déplacer son dossier.
-- [ ] Une instance déjà faite : tout copier d'abord, déplacer les mondes un par un, reprendre là où ça s'est arrêté après une coupure.
-- [ ] Une instance qui revient à une version du jeu plus ancienne : le launcher copie ses mondes, puis les remet à l'ancienne place ; au retour, l'inverse. Les
+- [x] Une instance déjà faite : tout copier d'abord, déplacer les mondes un par un, reprendre là où ça s'est arrêté après une coupure.
+- [x] Une instance qui revient à une version du jeu plus ancienne : le launcher copie ses mondes, puis les remet à l'ancienne place ; au retour, l'inverse. Les
       « Protégés » restent où ils sont, sans être vus.
 - Limite acceptée : ce même retour fait avec le launcher de la 0.1.3.3 ne sait pas le faire. Les mondes rangés dans des dossiers y sont invisibles, mais toujours là.
-- [ ] Trop de dossiers l'un dans l'autre (252 lettres) : le monde est montré, mais bloqué, jamais ouvert vide.
-- [ ] Deux mondes avec le même identifiant (dossier copié dans l'explorateur) : montrer les deux, ne rien effacer.
-- [ ] Un monde glissé dans le dossier d'un autre monde (explorateur) : montré, et supprimer ou reprendre l'autre est refusé tant qu'il est dedans.
-- [ ] Un monde de la liste dont le dossier est introuvable : montré « introuvable », jamais recréé vide.
-- [ ] `monde.json` garde aussi les réglages qu'une version ne connaît pas (aujourd'hui, seul `worlds.json` les garde).
-- [ ] Essayer avec de vraies anciennes versions du jeu (0.0.8.115, 0.1.2.6, 0.1.3.2, 0.1.3.3), un faux APPDATA et des mondes inventés.
+- [x] Trop de dossiers l'un dans l'autre (252 lettres) : le monde est montré, mais bloqué, jamais ouvert vide.
+- [x] Deux mondes avec le même identifiant (dossier copié dans l'explorateur) : montrer les deux, ne rien effacer.
+- [x] Un monde glissé dans le dossier d'un autre monde (explorateur) : montré, et supprimer ou reprendre l'autre est refusé tant qu'il est dedans.
+- [x] Un monde de la liste dont le dossier est introuvable : montré « introuvable », jamais recréé vide.
+- [x] `monde.json` garde aussi les réglages qu'une version ne connaît pas (aujourd'hui, seul `worlds.json` les garde).
+- [x] Essayer avec de vraies anciennes versions du jeu (0.0.8.115, 0.1.2.6, 0.1.3.2, 0.1.3.3), un faux APPDATA et des mondes inventés.
 
 Pas dans cette version : les dossiers où le joueur met ses propres fichiers (idée du 25.12, par exemple son personnage) ; à rapprocher des mods (#443).
 

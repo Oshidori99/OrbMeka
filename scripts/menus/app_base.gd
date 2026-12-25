@@ -167,6 +167,9 @@ var choice_switches: Dictionary = {}
 # Textes fixes à trois niveaux de détail : label → [−, Par défaut, +].
 var detail_labels: Dictionary = {}
 var menu_scroll: ScrollContainer
+# 0.1.3.4 (demande de l'utilisateur) : « Créer un monde » : une flèche de retour en haut à gauche du panneau et le titre, qui ne défilent pas.
+var menu_head: HBoxContainer
+var menu_back: Button
 var menu_stack: VBoxContainer
 var fit_queued := false
 # Marge entre le panneau et les bords haut et bas de la fenêtre.
@@ -278,6 +281,8 @@ var generation_info: RichTextLabel
 var home_generation_text: RichTextLabel
 var world_generation_text: RichTextLabel
 var create_button: Button
+var create_more: VBoxContainer
+var create_more_button: Button
 var new_world_button: Button
 var rename_button: Button
 var delete_button: Button
@@ -564,6 +569,24 @@ func _page(parent: Node, heading: String) -> VBoxContainer:
 	box.set_meta("page_root", root)
 	return box
 
+func _build_menu_head(parent: Node) -> void:
+	menu_head = HBoxContainer.new()
+	menu_head.visible = false
+	parent.add_child(menu_head)
+	menu_back = _button("←", menu_head, func(): show_page("worlds"))
+	menu_back.tooltip_text = "Retour"
+	var title := _text_label()
+	title.text = "Créer un monde"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.theme_type_variation = "OrbTitle"
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	menu_head.add_child(title)
+	# Autant de place à droite : le titre reste au milieu.
+	var balance := Control.new()
+	menu_head.add_child(balance)
+	for side: Control in [menu_back, balance]:
+		_min_size(side, Vector2(52, 40))
+
 func _page_root(content: VBoxContainer) -> VBoxContainer:
 	return content.get_meta("page_root")
 
@@ -597,6 +620,8 @@ func _fit_height() -> void:
 # Hauteur que le contenu du panneau peut prendre dans la fenêtre.
 func _available_height() -> float:
 	var frame: float = menu_panel.get_theme_stylebox("panel").get_minimum_size().y
+	if menu_head.visible:
+		frame += menu_head.get_combined_minimum_size().y + menu_head.get_parent().get_theme_constant("separation")
 	return maxf(SCROLL_MIN_HEIGHT, get_viewport().get_visible_rect().size.y - frame - 2.0 * WINDOW_MARGIN)
 
 func _queue_fit() -> void:

@@ -69,7 +69,7 @@ func _run() -> void:
 	app.name_field.text = "Ma plaine"
 	app.create_button.pressed.emit()
 	app.finish_loading()
-	check(app.page == "create" and not app.form_error.text.is_empty(), "form explains a name error")
+	check(app.page == "create" and not app.form_error.text.is_empty() and app.form_error.is_visible_in_tree(), "form explains a name error")
 	app.name_field.text = "Troisième monde"
 	app.create_button.pressed.emit()
 	app.finish_loading()

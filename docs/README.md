@@ -6,7 +6,9 @@ D'abord la série en cours, version par version ; puis le guide (« Lancer et ch
 
 ## 0.1.3.4 — De vrais dossiers de mondes dans les instances
 Demandes de l'utilisateur (#441). La génération du terrain et les animaux ne changent pas. Détail point par point : HISTORIQUE.txt. Plan de la série : ORGANISATION-0.1.3.md.
-- **Jeu principal** : rien ne change, ni ses fichiers, ni ses trois listes. Tout ce qui suit ne vaut que dans une instance en 0.1.3.4 ou plus (`Folders.on`).
+- **Jeu principal** : rien ne change, ni ses fichiers, ni ses trois listes. Sauf « Créer un monde », tout ce qui suit ne vaut que dans une instance en 0.1.3.4 ou plus (`Folders.on`).
+- **Créer un monde**, partout (choix de l'utilisateur) : « Créer » visible sans descendre, juste sous « Par défaut / Mode développeur » ; « Plus de paramètres » déplie les attributs et le monde
+  personnalisé (app.gd : `toggle_create_more`) ; flèche de retour et titre au-dessus de ce qui défile (app_base.gd : `menu_head`). Un monde trop récent dit sa version (app_copies.gd : `newer_text`).
 - **Dossiers** : `mondes/<dossiers…>/<monde>/` ; un monde est reconnu à son `monde.json`, qui dit maintenant tout de lui. Les propriétés d'un dossier sont dans son `dossier.json`
   (« versions_securisees », « protege »), et valent pour ses sous-dossiers. Copies à part : `mondes-copies/<monde>/`. Format : scripts/launcher/world_folders.gd ; détail technique : ORGANISATION.txt.
 - **Code** : scripts/world/world_tree.gd (le catalogue d'une instance), tree_shelves.gd (le même accès que les trois listes), world_layout.gd (des listes aux dossiers, et retour) ;
@@ -24,8 +26,8 @@ Demandes de l'utilisateur (#441). La génération du terrain et les animaux ne c
   `rangement-<numéro>.txt` : il range ses mondes) ; Windows refuse alors de déplacer ce dossier, et un programme planté libère tout (safe_files.gd : `hold`, `held`).
   Un vrai dossier à la place d'un lien va dans OrbMeka-versions/OrbMeka-a-retrouver/<date>/ (instances.gd : `_set_aside`).
 - **Tests** : run_all.ps1 donne un faux dossier de données aux tests ; avant, leurs journaux remplaçaient ceux du joueur dans OrbMeka/logs.
-- **Nouveaux tests** : dossiers_mondes, dossiers_mondes_abimes, dossiers_partie, rangement_mondes, rangement_coupures, dossiers_menu, launcher_dossiers. **Tests réussis** en local : 33 fichiers (mondes, copies, launcher, instances, menus, sauvegarde, juridiques). **Essais avec le vrai code d'anciennes versions** (0.0.8.115, 0.1.2.6, 0.1.3.2, 0.1.3.3 ;
-  tools/essais_versions/essais.py) : à compléter.
+- **Nouveaux tests** : dossiers_mondes, dossiers_mondes_abimes, dossiers_partie, rangement_mondes, rangement_coupures, rangement_ensemble, dossiers_menu, launcher_dossiers. **Tests réussis** en local : 34 fichiers (mondes, copies, launcher, instances, menus, sauvegarde, juridiques). **Essais avec le vrai code d'anciennes versions** (0.0.8.115, 0.1.2.6, 0.1.3.2, 0.1.3.3 ;
+  tools/essais_versions/essais.py) : 50 essais réussis, aucun monde ni aucune copie perdus, allers et retours, rangement arrêté et launcher de la 0.1.3.3 compris.
 - **Limites** : instances sous Windows seulement ; le launcher de la 0.1.3.3 ne range pas les mondes avant de lancer une version plus ancienne : ceux des dossiers y sont invisibles, mais
   toujours là ; « copies », « zones » et « eau » sont réservés au jeu (`Folders.reserved` ; la 0.1.3.3 prendrait les mondes d'un dossier « copies » pour des copies de sécurité).
 - **Suite** : 0.1.3.5, un launcher par instance (#445).

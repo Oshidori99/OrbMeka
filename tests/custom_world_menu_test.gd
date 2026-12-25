@@ -53,6 +53,7 @@ func _run() -> void:
 	check(app.custom_draft.large_deserts == 31, "slider supports every intermediate integer")
 	app.custom_apply_button.pressed.emit()
 	check(app.page == "create" and app.name_field.text == "Personnalisé" and app.seed_field.text == "123", "applying preserves name and seed")
+	check(app.create_more.visible and app.custom_world_button.has_focus(), "back where the custom world was opened, unfolded")
 	check(app.custom_generation.large_deserts == 31, "applying retains chosen settings")
 	app.open_custom_world()
 	slider.value = 4000

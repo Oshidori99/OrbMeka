@@ -6,9 +6,9 @@ const Folders = WorldShelves.Folders
 const TOP := "Mes mondes"
 # Une ligne qui ne peut pas s'ouvrir : suivie de l'adresse du monde (introuvable : de son identifiant).
 const BLOCKED_ENTRY := "bloque:"
-# Pourquoi : à droite de la ligne, puis en clair au survol et sous la liste.
+# Pourquoi : à droite de la ligne, puis en clair au survol et sous la liste (version plus récente : laquelle, newer_text de app_copies.gd).
 const BLOCKED := {
-	"future": ["▲ version plus récente", "Ce monde vient d'une version du jeu plus récente que celle-ci : il ne peut pas s'ouvrir ici. Il est gardé intact."],
+	"future": ["▲ version plus récente", ""],
 	"damaged": ["illisible", "Le fichier monde.json de ce monde est abîmé, ou il manque : il ne peut pas s'ouvrir. Rien n'y est changé."],
 	"deep": ["trop profond", "Ce monde est dans trop de dossiers les uns dans les autres : le jeu n'en voit pas tout. Le ranger plus haut (📦) pour l'ouvrir."],
 	"lost": ["introuvable", "Le dossier de ce monde n'est plus là : déplacé ou supprimé dans l'explorateur ? Il n'est jamais refait vide ; s'il revient, le monde aussi."],
@@ -360,10 +360,14 @@ func _add_blocked_line(each: Dictionary) -> void:
 	var entry: String = BLOCKED_ENTRY + (each.folder if not each.folder.is_empty() else each.id)
 	_add_list_entry(each.name, entry)
 	special_places[entry] = {"list": "default", "id": each.id, "folder": each.folder, "folder_name": each.folder.get_file(), "name": each.name, "blocked": each.why}
-	world_marks.append({"text": BLOCKED[each.why][0], "state": "newer" if each.why == "future" else "unknown"})
+	var version := newer_version(each.folder) if each.why == "future" else ""
+	world_marks.append({"text": BLOCKED[each.why][0] + ("" if version.is_empty() else " : " + version), "state": "newer" if each.why == "future" else "unknown"})
 	var index := world_list.item_count - 1
 	world_list.set_item_custom_fg_color(index, version_color("unknown"))
-	world_list.set_item_tooltip(index, each.name + "\n" + BLOCKED[each.why][1])
+	world_list.set_item_tooltip(index, each.name + "\n" + _blocked_text(each.why, each.folder))
+
+static func _blocked_text(why: String, folder: String) -> String:
+	return newer_text(folder) if why == "future" else BLOCKED[why][1]
 
 # Un monde glissé dans le dossier d'un autre monde.
 static func _inside_text(place: String) -> String:
@@ -413,7 +417,7 @@ func selected_place() -> Dictionary:
 
 func world_line_text(place: Dictionary) -> String:
 	if place.has("blocked"):
-		return BLOCKED[place.blocked][1]
+		return _blocked_text(place.blocked, place.folder)
 	var words := super(place)
 	if real_folders and not place.is_empty() and not place.id.is_empty():
 		var inside: String = _tree().places.get(place.id, "")

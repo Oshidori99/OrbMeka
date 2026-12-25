@@ -64,7 +64,8 @@ func _run() -> void:
 	app.show_page("create")
 	var row: Node = app.create_default_button.get_parent()
 	check(row is HBoxContainer and row == app.create_developer_button.get_parent() and app.create_default_button.get_index() < app.create_developer_button.get_index(), "default button left, developer button right")
-	check(row.get_index() > app.world_options_title.get_index(), "mode buttons sit in world options")
+	var level: Node = app.create_difficulty_buttons.values()[0].get_parent()
+	check(row.get_index() == level.get_index() + 1 and app.create_button.get_index() > row.get_index() and app.create_more_button.get_index() == app.create_button.get_index() + 1 and app.create_default_button.is_visible_in_tree(), "difficulty, then the mode buttons, then Créer, then the folded part")
 	check(app.create_default_button.text == "Par défaut" and app.create_developer_button.text == "Mode développeur", "mode button labels")
 	check(app.create_mode == Catalog.MODE_DEFAULT and app.create_default_button.button_pressed and not app.create_developer_button.button_pressed, "default mode preselected")
 	await process_frame

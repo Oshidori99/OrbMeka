@@ -63,5 +63,5 @@ func _note(list: Array, sound: String) -> void:
 func attach(button: BaseButton) -> void:
 	button.mouse_entered.connect(func(): if not button.disabled: play("hover"))
 	var text: String = button.text if button is Button else ""
-	var sound: String = "back" if ["Retour", "← Retour", "Annuler", "Fermer"].any(func(start: String) -> bool: return text.begins_with(start)) else "click"
+	var sound: String = "back" if ["Retour", "←", "Annuler", "Fermer"].any(func(start: String) -> bool: return text.begins_with(start)) else "click"
 	button.pressed.connect(func(): play(sound))

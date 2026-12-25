@@ -42,6 +42,22 @@ func _run() -> void:
 	var panel: Control = app.menu_panel
 	print("FORM_BOUNDS: ", panel.get_global_rect())
 	check(panel.get_global_rect().position.y >= 0 and panel.get_global_rect().end.y <= 720, "creation form fits 1280 by 720")
+	# 0.1.3.4 : créer sans descendre ; le mode juste au-dessus, les attributs et le monde personnalisé dessous, repliés ; la flèche en haut à gauche.
+	var shown: Rect2 = app.menu_scroll.get_global_rect()
+	check(app.menu_scroll.scroll_vertical == 0 and shown.encloses(app.create_button.get_global_rect()) and shown.encloses(app.create_more_button.get_global_rect()), "Créer is on screen without scrolling (%s in %s)" % [app.create_more_button.get_global_rect(), shown])
+	check(app.create_developer_button.is_visible_in_tree() and not app.create_more.visible and not app.custom_world_button.is_visible_in_tree() and not app.form_error.visible, "attributes and the custom world are folded, not the mode")
+	app.create_more_button.pressed.emit()
+	for wait in 4:
+		await process_frame
+	shown = app.menu_scroll.get_global_rect()
+	check(app.create_more.visible and shown.encloses(app.create_button.get_global_rect()) and shown.encloses(app.create_attribute_bars.walk_forward.get_global_rect()), "unfolded: Créer and the attributes on screen (%s in %s)" % [app.create_button.get_global_rect(), shown])
+	var arrow: Rect2 = app.menu_back.get_global_rect()
+	check(app.menu_back.is_visible_in_tree() and arrow.end.y <= shown.position.y and arrow.position.x < shown.position.x + 60.0 and panel.get_global_rect().encloses(arrow), "the arrow stays at the top left, above what scrolls (%s)" % arrow)
+	app.create_more_button.pressed.emit()
+	check(not app.create_more.visible and app.create_more_button.text == "▸ Plus de paramètres", "and folded again")
+	app.menu_back.pressed.emit()
+	check(app.page == "worlds" and not app.menu_back.is_visible_in_tree(), "the arrow goes back to the worlds; other pages keep their own way back")
+	app.show_page("create")
 	app.name_field.text = "Mon monde"
 	app.seed_field.text = " 12345 "
 	app.create_button.pressed.emit()

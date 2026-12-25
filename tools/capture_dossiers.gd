@@ -108,6 +108,7 @@ func _instance(trial: String, args: PackedStringArray, modes: Array) -> void:
 	future.merge({"id": "777", "nom": "Demain"}, true)
 	future.generation.version = Generation.VERSION + 1
 	write(data.path_join("mondes/Demain/monde.json"), JSON.stringify(future))
+	write(data.path_join("mondes/Demain/statistiques.json"), JSON.stringify({"version_creation": "0.1.2.4", "version_ouverture": "0.1.9.2"}))
 	write(data.path_join("mondes/Cassé/monde.json"), "{ abîmé")
 	write(data.path_join("mondes/Cassé/joueur.json"), "{}")
 	var app := start(index, trial.path_join("reglages.json"), args)
@@ -141,6 +142,10 @@ func _instance(trial: String, args: PackedStringArray, modes: Array) -> void:
 		app.world_subfolder = "Souvenirs/Été"
 		app.show_page("create")
 		await shot("10_nouveau_monde")
+		app.create_more_button.pressed.emit()
+		await process_frame
+		await process_frame
+		await shot("15_nouveau_monde_deplie")
 		app.show_page("settings")
 		app.show_settings_section("general")
 		app.show_settings_page("Mondes")

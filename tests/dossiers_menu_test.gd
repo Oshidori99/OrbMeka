@@ -339,6 +339,7 @@ func _check_blocked(tree: RefCounted, data: String, hill: String) -> void:
 	future.merge({"id": "777", "nom": "Demain"}, true)
 	future.generation.version = Generation.VERSION + 1
 	write(worlds.path_join("Demain/monde.json"), JSON.stringify(future))
+	write(worlds.path_join("Demain/statistiques.json"), JSON.stringify({"version_creation": "0.1.2.4", "version_ouverture": "99.1.2"}))
 	write(worlds.path_join("Froid/Cassé/monde.json"), "{ abîmé")
 	write(worlds.path_join("Froid/Cassé/joueur.json"), "{}")
 	var hidden := trial.path_join("Colline")
@@ -346,7 +347,10 @@ func _check_blocked(tree: RefCounted, data: String, hill: String) -> void:
 	app.show_page("worlds")
 	var texts := rows()
 	check("Demain" in texts and "Colline" in texts and not DirAccess.dir_exists_absolute(worlds.path_join("Colline")), "worlds that cannot open are shown, never made again")
+	check(app.world_marks.any(func(mark: Dictionary) -> bool: return mark.text == "▲ version plus récente : 99.1.2" and mark.state == "newer"), "newer: which version, on its line")
 	pick("bloque:" + worlds.path_join("Demain"))
+	check(app.world_line.text.contains("99.1.2") and app.world_line.text.contains(Copies.WorldMetadata.game_version()), "and under the list, next to this one")
+	check(app.newer_version(worlds.path_join("Froid/Cassé")).is_empty() and app.newer_text(worlds.path_join("Froid/Cassé")).contains("d'une version du jeu plus récente"), "never noted: said without a number")
 	check(app.open_button.disabled and app.world_line.text.contains("plus récente") and not app.copy_button.disabled and not app.move_button.disabled and app.delete_button.disabled and app.rename_button.disabled, "newer: copy and move only, and it says why")
 	app.open_selected_world()
 	check(app.page == "worlds" and app.loading_id.is_empty(), "even with a double click")

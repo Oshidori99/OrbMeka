@@ -102,6 +102,16 @@ static func versions_text(version: String, made: String, state: String) -> Strin
 	var newest: String = VERSION_SIGNS[state] + version_text(version)
 	return newest if version.is_empty() or made == version else "%s → %s" % [made if not made.is_empty() else "inconnue", newest]
 
+# 0.1.3.4 (demande de l'utilisateur) : la version du jeu d'où vient un monde qui ne peut pas s'ouvrir ici ("" : pas notée, ou pas plus récente).
+static func newer_version(folder: String) -> String:
+	var version: String = Copies.WorldMetadata.world_version(Copies.WorldMetadata.read_stats(folder))
+	return version if Copies.WorldMetadata.compared(version) == "newer" else ""
+
+static func newer_text(folder: String) -> String:
+	var version := newer_version(folder)
+	var from := "d'une version du jeu plus récente que celle-ci" if version.is_empty() else "de la version du jeu %s, plus récente que celle-ci" % version
+	return "Ce monde vient %s (%s) : il ne peut pas s'ouvrir ici. Il est gardé intact." % [from, Copies.WorldMetadata.game_version()]
+
 func add_mark(version: String, words := "", made := "") -> void:
 	var state := Copies.WorldMetadata.compared(version)
 	world_marks.append({"text": words if not words.is_empty() else versions_text(version, made, state), "state": state})
@@ -142,7 +152,7 @@ func world_line_text(place: Dictionary) -> String:
 	words += " · ouvert le %s avec la %s" % [short_date(opened), str(stats.get("version_ouverture", "?"))] if not opened.is_empty() else ""
 	words += " · " + copies_text(count)
 	if place.get("future", false):
-		return "Terrain d'une version plus récente du jeu : ce monde ne peut pas s'ouvrir ici, il est gardé intact.\n" + words
+		return newer_text(place.folder) + "\n" + words
 	if Copies.WorldMetadata.compared(Copies.WorldMetadata.world_version(stats)) == "newer":
 		return "Déjà ouvert avec la %s, plus récente que ce jeu (%s).\n" % [Copies.WorldMetadata.world_version(stats), Copies.WorldMetadata.game_version()] + words
 	return words
