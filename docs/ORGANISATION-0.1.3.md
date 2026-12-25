@@ -140,6 +140,10 @@ Choisi par l'utilisateur (25.12) :
   - **petit bouton** : « Non, je veux rester dans cette instance » : la case se coche ici.
   - Pas de bouton vers le jeu principal : c'est là que sont tous les vrais mondes, le launcher y dit déjà « Attention, zone dangereuse ».
 
+- [ ] Paramètres : une petite flèche « › » à droite de « Attributs », qui montre tous ses réglages sur une page (« Tout voir »), séparés par de petits traits, comme dans les
+      commandes (#446, idée de l'utilisateur, 25.12). Autres fichiers que le launcher (scripts/menus/settings/) : un agent à part. À confirmer : aussi Vidéo, Son et
+      Paramètres généraux ?
+
 Conseillé, à confirmer :
 
 - [ ] Double-clic bloqué pour les anciennes versions du jeu : leur fichier s'appelle `OrbMeka.jeu` dans l'instance. Sans ça, il ouvrirait les mondes du jeu principal. Essayé
