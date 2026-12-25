@@ -53,7 +53,9 @@ func _run() -> void:
 	check(is_equal_approx(app.create_attribute_bars.run_forward.value, Settings.default_of("run_forward")), "creation: an attribute at its default stays in the centre")
 	app.set_create_mode(Catalog.MODE_DEVELOPER)
 	check(is_equal_approx(app.create_attribute_bars.walk_forward.value, 9.0), "creation, developer mode: base value as it is (red)")
+	check(app.create_attribute_bars.values().all(func(bar: HSlider) -> bool: return bar.get_meta("no_red")), "creation, developer mode: no red left on the bars, as in a game")
 	app.set_create_mode(Catalog.MODE_DEFAULT)
+	check(app.create_attribute_bars.values().all(func(bar: HSlider) -> bool: return not bar.get_meta("no_red")), "back to default mode: red again")
 	app.create_attribute_bars.walk_forward.value = 12.0
 	check(is_equal_approx(app.create_attribute_bars.walk_forward.value, 6.0), "creation, default mode: the bar stops at the red")
 	app.set_create_mode(Catalog.MODE_DEVELOPER)

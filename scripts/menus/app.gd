@@ -922,7 +922,7 @@ func set_create_mode(mode: String) -> void:
 	create_default_button.set_pressed_no_signal(mode == Catalog.MODE_DEFAULT)
 	create_developer_button.set_pressed_no_signal(mode == Catalog.MODE_DEVELOPER)
 	if mode == Catalog.MODE_DEVELOPER:
-		create_mode_note.text = _detail(["", "Attributs modifiables, rouge compris.", "Attributs modifiables, rouge compris (les autres : Paramètres → Attributs, en partie). Retour au mode par défaut possible."])
+		create_mode_note.text = _detail(["", "Attributs modifiables d'un bout à l'autre.", "Attributs modifiables d'un bout à l'autre (les autres : Paramètres → Attributs, en partie). Retour au mode par défaut possible."])
 	else:
 		create_mode_note.text = _detail(["", "Attributs un peu réglables, jamais dans le rouge.", "Attributs un peu réglables (marcher, courir, se baisser, hauteur des yeux), jamais dans le rouge. Passage au mode développeur possible plus tard."])
 	create_mode_note.visible = not create_mode_note.text.is_empty()
@@ -947,7 +947,7 @@ func open_world_settings_for_pending() -> void:
 func _show_world_settings(item: Dictionary) -> void:
 	var developer: bool = item.get("mode", Catalog.MODE_DEFAULT) == Catalog.MODE_DEVELOPER
 	var mode_name: String = Catalog.MODE_NAMES[Catalog.MODE_DEVELOPER if developer else Catalog.MODE_DEFAULT]
-	var plus := "Attributs modifiables, rouge compris (les autres : Paramètres → Attributs, en partie). Retour au mode par défaut possible." if developer else "Attributs un peu réglables, jamais dans le rouge."
+	var plus := "Attributs modifiables d'un bout à l'autre (les autres : Paramètres → Attributs, en partie). Retour au mode par défaut possible." if developer else "Attributs un peu réglables, jamais dans le rouge."
 	# 0.0.4.10 : mention définitive quand le mode développeur a déjà servi.
 	if item.get("developer_used", false):
 		mode_name += " (mode développeur déjà utilisé)"

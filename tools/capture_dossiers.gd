@@ -146,6 +146,8 @@ func _instance(trial: String, args: PackedStringArray, modes: Array) -> void:
 		await process_frame
 		await process_frame
 		await shot("15_nouveau_monde_deplie")
+		app.set_create_mode(Catalog.MODE_DEVELOPER)
+		await shot("16_nouveau_monde_developpeur")
 		app.show_page("settings")
 		app.show_settings_section("general")
 		app.show_settings_page("Mondes")

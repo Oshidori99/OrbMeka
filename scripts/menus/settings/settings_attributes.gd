@@ -163,6 +163,8 @@ func _set_attribute_bars(bars: Dictionary, values: Dictionary, developer: bool) 
 		var value := UserSettings.clamp_attribute(key, float(values.get(key, UserSettings.default_of(key))), developer)
 		bars[key].set_value_no_signal(value)
 		bars[key].get_parent().get_child(-1).text = "%s %s" % [UserSettings.field_text(key, value), UserSettings.SPECS[key].unit]
+		# 0.1.3.4 : en mode développeur, plus de rouge, comme en partie (#384).
+		bars[key].set_meta("no_red", developer)
 		_redraw_attribute_track(bars[key])
 
 # Valeurs des barres qui ne sont pas au défaut.
