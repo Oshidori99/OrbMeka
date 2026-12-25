@@ -102,6 +102,10 @@ nouvelle série (0.0.6, 0.0.7…). Toutes les versions sont de toute façon sur 
 Ne jamais écraser une archive existante.
 Depuis 0.0.2.8, addons/history_export/ contient un petit plugin d'éditeur
 qui inclut docs/HISTORIQUE.txt lors des exports. Gardez ses fichiers sources.
+Il ajoute aussi addons/demarrage_windows/orbmeka_demarrage.dll à côté d'OrbMeka.exe, à l'export Windows seulement : sans elle, Godot
+s'arrête parfois (c0000374) au premier lancement sur un PC, pendant qu'il prépare les effets sur plusieurs fils. Pourquoi et comment :
+orbmeka_demarrage.c ; la refaire : construire.ps1 (Visual Studio). À revoir à chaque changement de Godot, et à enlever quand il sera
+corrigé (godotengine/godot, #125036 et #124928). Test : tests/demarrage_windows_test.gd.
 Le README à la racine et docs/README.md restent les points d'entrée du guide.
 
 scripts/menus/user_settings.gd conserve les réglages globaux séparément des mondes.
