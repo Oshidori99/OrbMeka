@@ -102,7 +102,7 @@ static func write(path: String, data: Dictionary, known: Dictionary) -> bool:
 		return false
 	var left := {}
 	for file: String in known:
-		if not used.has(file.to_lower()):
+		if not used.has(file.to_lower()) or (not words_of.has(file) and _two_files(place, file, words_of)):
 			DirAccess.remove_absolute(place.path_join(file))
 		if file.contains("/"):
 			left[file.get_base_dir()] = true
@@ -113,6 +113,11 @@ static func write(path: String, data: Dictionary, known: Dictionary) -> bool:
 	known.clear()
 	known.merge(words_of)
 	return true
+
+# « Grand » et « grand » : un seul fichier sous Windows, deux ailleurs ; l'ancien ne s'en va que si l'on voit vraiment les deux.
+static func _two_files(place: String, file: String, words_of: Dictionary) -> bool:
+	var there := DirAccess.get_files_at(place.path_join(file).get_base_dir())
+	return file.get_file() in there and words_of.keys().any(func(each: String) -> bool: return each.to_lower() == file.to_lower() and each.get_file() in there)
 
 # Un nom de fichier que Windows accepte.
 static func safe(name: String) -> String:

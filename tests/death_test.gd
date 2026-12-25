@@ -128,7 +128,13 @@ func _run() -> void:
 	app.pause_game()
 	check(not app.home_button.visible, "pause: no such button in Survie")
 	app.resume_game()
-	app.return_to_worlds()
+	# 0.1.3.3 : « Quitter le jeu » : monde enregistré et fermé, retour au bureau (sa croix ferme OrbMeka).
+	world.player.position += Vector3(12.0, 2.0, 12.0)
+	world.hurt(500)
+	world.death_quit_button.pressed.emit()
+	await process_frame
+	await process_frame
+	check(not is_instance_valid(app.active_world) and app.start().page == "start" and app.start().layer.visible and app.under_start and not paused, "Quitter le jeu: world closed, back to the desk, OrbMeka stays open")
 	root.remove_child(app)
 	app.queue_free()
 	await process_frame

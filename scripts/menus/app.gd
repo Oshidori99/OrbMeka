@@ -1400,10 +1400,11 @@ func _leave_from_death(quit: bool) -> void:
 	return_to_worlds()
 	show_page("home")
 
+# 0.1.3.3 (demande de l'utilisateur) : « Quitter le jeu » ramène au bureau, l'écran de départ ; sa croix rouge ferme OrbMeka.
 func quit_game() -> void:
 	if is_instance_valid(active_world):
-		active_world.save_now()
-	get_tree().quit()
+		return_to_worlds()
+	leave_to_desk()
 
 # 0.0.7.34 : en jeu, souris pas capturée (inventaire fermé) : message « Cliquez dans le jeu ». Sur le Web, Échap est pris
 # par le navigateur pour libérer la souris (le jeu ne le reçoit pas) : la souris libérée ouvre la pause, comme Échap.

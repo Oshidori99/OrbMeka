@@ -24,6 +24,7 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 - Supprimer une instance : l'image de la corbeille l'envoie, avec ses mondes, dans la corbeille de Windows. Celle où tu es ne se supprime pas, un message le dit.
 - Zone dangereuse : jouer dans une version trop ancienne pour tes mondes prévient, et propose de créer une instance pour elle.
 - Croix blanche sur fond rouge, en haut à droite d'Instances, du launcher et des menus du jeu : retour au bureau d'OrbMeka, l'écran de départ. Sur le bureau, elle ferme le jeu. La flèche revient toujours une page en arrière.
+- Quitter le jeu (à l'accueil et à bout de forces) : enregistre et ramène au bureau (avant : fermait tout). Pour fermer OrbMeka : la croix rouge du bureau.
 - Launcher : l'image de la corbeille remplace la croix rouge pour enlever un dossier ou une version.
 - Mes mondes : à côté du nom, la version qui a créé le monde, puis la plus récente qui l'a ouvert (avant : seulement la dernière).
 - Numéros à part : le launcher et l'organisation des instances ont chacun le leur, écrits en bas de la page Instances.
