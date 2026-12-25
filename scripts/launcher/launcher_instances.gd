@@ -32,12 +32,21 @@ var add_folder_button: Button
 var add_button: Button
 var list: VBoxContainer
 var status: RichTextLabel
+# Ce qui se fait sur les mondes d'une instance (0.1.3.4) : combien de faits, sur combien.
+var bar: ProgressBar
 var questions: ColorRect
 # Lignes affichées : {chemin: {"row", "here", "enter", "version", "worlds", "folder", "edit", "remove"…}}.
 var rows := {}
 # La ligne en surbrillance (un clic).
 var picked := ""
 var closed := {}
+# Les mondes de chaque instance, comptés à l'ouverture et après chaque action : {chemin: Instances.worlds_in}. Dans un fil : la page s'affiche tout de
+# suite, même avec des centaines de mondes.
+var _counts := {}
+var _to_count := []
+var _counter: Thread
+var _counting := false
+var _round := 0
 
 func _ready() -> void:
 	name = "InstancesPage"
@@ -78,7 +87,17 @@ func _ready() -> void:
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	list.add_theme_constant_override("separation", 6)
 	scroll.add_child(list)
+	bar = ProgressBar.new()
+	bar.show_percentage = false
+	bar.custom_minimum_size.y = 14
+	bar.hide()
+	column.add_child(bar)
 	status = _text("", column, "OrbNote")
+	if launcher_page != null:
+		launcher_page.progress.connect(show_progress)
+	visibility_changed.connect(func() -> void:
+		if not is_visible_in_tree():
+			_stop_counting())
 	questions = Worlds.new()
 	add_child(questions)
 	questions.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -113,6 +132,7 @@ func open(words := "") -> void:
 	picked = Instances.chosen
 	fill(words if not words.is_empty() else Instances.news)
 	Instances.news = ""
+	_ask_left()
 
 func focus_first() -> void:
 	if questions.visible:
@@ -122,8 +142,13 @@ func focus_first() -> void:
 	else:
 		back_button.grab_focus()
 
-func fill(words := "") -> void:
+# same : rien n'a changé, les mondes ne sont pas comptés à nouveau.
+func fill(words := "", same := false) -> void:
+	_stop_counting()
 	rows = {}
+	_to_count = []
+	if not same:
+		_counts = {}
 	for node in list.get_children():
 		list.remove_child(node)
 		node.queue_free()
@@ -134,9 +159,17 @@ func fill(words := "") -> void:
 		else:
 			_add_instance(entry)
 	status.text = words if not words.is_empty() else "Launcher %d · organisation des instances : %d" % [Instances.LAUNCHER, Instances.LAYOUT]
+	_count()
 
 func say(words: String) -> void:
 	status.text = words
+
+# all à 0 : on ne sait pas combien ; -1 : fini.
+func show_progress(done: int, all: int) -> void:
+	bar.visible = all >= 0
+	bar.indeterminate = all <= 0
+	bar.max_value = maxi(1, all)
+	bar.value = done
 
 # Une ligne : un grand bouton (le fond), et dessus l'image, le nom, une ligne dessous, puis les petits boutons.
 func _row(entry: Dictionary, image: String, under: String, action: Callable, tip: String) -> Dictionary:
@@ -171,22 +204,68 @@ func _row(entry: Dictionary, image: String, under: String, action: Callable, tip
 	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	line.add_child(words)
+	var label: RichTextLabel
 	for each: Array in [[entry.name, ""], [under, "OrbNote"]]:
-		var label := _text(each[0], words, each[1])
+		label = _text(each[0], words, each[1])
 		label.autowrap_mode = TextServer.AUTOWRAP_OFF
 		label.clip_contents = true
 		label.selection_enabled = false
 		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		if each[1].is_empty():
 			label.add_theme_font_size_override("normal_font_size", roundi(label.get_theme_font_size("normal_font_size") * 1.3))
-	return {"row": button, "line": line}
+	return {"row": button, "line": line, "under": label}
 
-static func worlds_text(count: int) -> String:
-	return "aucun monde" if count == 0 else ("1 monde" if count == 1 else "%d mondes" % count)
+# unsure : aucun trouvé, mais il y en a peut-être ; jamais annoncée vide.
+static func worlds_text(count: int, unsure := false) -> String:
+	if count == 0:
+		return "mondes illisibles" if unsure else "aucun monde"
+	return "1 monde" if count == 1 else "%d mondes" % count
+
+const COUNTING := "…"
+
+func _worlds_words(path: String) -> String:
+	if path.is_empty() and not _counts.has(path):
+		_counts[path] = Instances.worlds_in(path)
+	if not _counts.has(path):
+		_to_count.append(path)
+		return COUNTING
+	return worlds_text(_counts[path].count, _counts[path].unsure)
+
+func _count() -> void:
+	if _to_count.is_empty():
+		return
+	var jobs := _to_count.map(func(path: String) -> Array: return [path, Instances.data_of(path, true)])
+	var round_now := _round
+	_counting = true
+	_counter = Thread.new()
+	_counter.start(func() -> void:
+		for each: Array in jobs:
+			if not _counting:
+				return
+			_counted.call_deferred(round_now, each[0], Instances.worlds_at(each[0], each[1])))
+
+func _counted(round_then: int, path: String, found: Dictionary) -> void:
+	if round_then != _round or not rows.has(path):
+		return
+	_counts[path] = found
+	var button: Button = rows[path].row
+	rows[path].under.text = rows[path].under.text.trim_suffix(COUNTING) + _worlds_words(path)
+	button.accessibility_name = button.accessibility_name.replace(COUNTING, _worlds_words(path))
+
+# Avant de toucher aux dossiers : un fichier encore lu empêcherait de les déplacer.
+func _stop_counting() -> void:
+	_round += 1
+	_counting = false
+	if _counter != null:
+		_counter.wait_to_finish()
+		_counter = null
+
+func _exit_tree() -> void:
+	_stop_counting()
 
 func _add_instance(entry: Dictionary) -> void:
 	var path: String = entry.path
-	var row := _row(entry, "launcher_depart_jouer" if path.is_empty() else "launcher_instance", ("Le jeu, comme toujours · version %s · %s" % [entry.version, worlds_text(Instances.count_worlds(path))]) if path.is_empty() else "Instance · version %s · organisation %d · %s" % [entry.version, Instances.layout_of(path), worlds_text(Instances.count_worlds(path))], highlight.bind(path), entry.name)
+	var row := _row(entry, "launcher_depart_jouer" if path.is_empty() else "launcher_instance", ("Le jeu, comme toujours · version %s · %s" % [entry.version, _worlds_words(path)]) if path.is_empty() else "Instance · version %s · organisation %d · %s" % [entry.version, Instances.layout_of(path), _worlds_words(path)], highlight.bind(path), entry.name)
 	row.here = path == Instances.chosen
 	if row.here:
 		row.row.theme_type_variation = "LauncherHere"
@@ -262,7 +341,7 @@ func toggle(path: String) -> void:
 		closed.erase(path)
 	else:
 		closed[path] = true
-	fill()
+	fill("", true)
 	if rows.has(path):
 		rows[path].row.grab_focus()
 
@@ -270,6 +349,7 @@ func toggle(path: String) -> void:
 
 # Une copie ou une partie est en cours, ici ou dans une instance ouverte par un autre launcher (paths) : rien ne bouge.
 func _busy(paths := []) -> bool:
+	_stop_counting()
 	var wrong := "Un instant : une copie, un téléchargement ou une partie est en cours." if launcher_page.busy() else ""
 	for path: String in paths:
 		if wrong.is_empty() and launcher_page.open_elsewhere(path):
@@ -311,7 +391,7 @@ func change_version(path: String) -> void:
 		pick_wanted.emit("Choisir la version de « %s »" % Instances.name_of(path), "launcher_changer_version", func(version: String) -> void:
 			opened.emit()
 			if version != Instances.version_of(path):
-				launcher_page.change_version(path, version))
+				launcher_page.ask_change(path, version, questions))
 
 func new_folder(inside := "") -> void:
 	if _busy():
@@ -349,9 +429,15 @@ func remove(path: String) -> void:
 	if path == Instances.chosen:
 		questions.ask(Instances.INSIDE, "Entre d'abord dans une autre instance, ou dans le jeu principal.", [], "D'accord")
 		return
-	var count := Instances.count_worlds(path)
-	questions.ask("Mettre « %s » à la corbeille ?" % Instances.name_of(path), "Avec %s et ses réglages. La corbeille de Windows permet de la reprendre, sauf si elle est désactivée ou trop petite." % ("ses %d mondes" % count if count > 1 else ("son monde" if count == 1 else "ses copies")), [
+	questions.ask("Mettre « %s » à la corbeille ?" % Instances.name_of(path), "Avec %s et ses réglages. La corbeille de Windows permet de la reprendre, sauf si elle est désactivée ou trop petite." % its_worlds(Instances.worlds_in(path)), [
 		["Mettre à la corbeille", func() -> void: fill("Mise à la corbeille." if Instances.trash(path) else Instances.last_error)]])
+
+# Sous-dossiers et dossiers protégés compris (0.1.3.4).
+static func its_worlds(found: Dictionary) -> String:
+	if found.count == 0:
+		return "ses mondes (illisibles d'ici)" if found.unsure else "ses copies"
+	var words := "son monde" if found.count == 1 else "ses %d mondes" % found.count
+	return words if found.guarded == 0 else words + (", protégé," if found.count == 1 else ", dont %d protégé%s," % [found.guarded, "s" if found.guarded > 1 else ""])
 
 func remove_folder(path: String) -> void:
 	if _busy(_inside(path)):
@@ -372,11 +458,66 @@ func copy_worlds(path: String) -> void:
 	var targets := [{"path": "", "name": Instances.MAIN, "version": Launcher.current_version()}] + Instances.scan().filter(func(entry: Dictionary) -> bool: return not entry.folder)
 	targets = targets.filter(func(entry: Dictionary) -> bool: return entry.path != path and not Instances.too_new(entry.path))
 	var worlds: Array = launcher_page.copies().worlds_of(from)
-	questions.ask_copy_to(Instances.name_of(path), worlds, targets, func(to: String, ids: Array) -> void: _copy_to(path, to, ids))
+	var names := {}
+	for world: Dictionary in worlds:
+		names[world.id] = world.name
+	questions.ask_copy_to(Instances.name_of(path), worlds, targets, func(to: String, ids: Array) -> void: _copy_to(path, to, ids, names))
 
-func _copy_to(path: String, to: String, ids: Array) -> void:
+# names : {identifiant: nom}, comme à l'écran.
+func _copy_to(path: String, to: String, ids: Array, names: Dictionary) -> void:
 	if _busy([to]) or _refused(to):
 		return
-	launcher_page.send_worlds(ids.map(func(id: String) -> Array: return [path, id]), to, func(wrong: String) -> void:
-		fill(wrong if not wrong.is_empty() else "%s dans « %s »." % ["1 monde copié" if ids.size() == 1 else "%d mondes copiés" % ids.size(), Instances.name_of(to)]))
-	say("Copie des mondes…")
+	# Un deuxième essai ne double pas ceux qui y sont déjà sans le dire.
+	var index := Instances.index_of(to)
+	if index.is_empty():
+		say(Instances.last_error)
+		return
+	var picked := ids.map(func(id: String) -> Array: return [path, id, names.get(id, "")])
+	var known: Array = launcher_page.copies().worlds_of(index).map(func(world: Dictionary) -> String: return world.id)
+	var there := picked.filter(func(each: Array) -> bool: return each[1] in known)
+	if there.is_empty():
+		_send(picked, to)
+		return
+	var others := picked.filter(func(each: Array) -> bool: return not each[1] in known)
+	# Ceux qui y sont ne changent jamais : une copie de plus a un autre nom.
+	var twin := "Une copie de plus s'appellera « %s (2) »." % there[0][2]
+	var answers := [["Tout copier quand même", _send.bind(picked, to), twin]]
+	var more := "Déjà là : %s. " % _names(there.map(func(each: Array) -> String: return each[2]))
+	if others.is_empty():
+		more += twin
+	else:
+		more += "À copier sans %s : %s." % ["lui" if there.size() == 1 else "eux", "1 monde" if others.size() == 1 else "%d mondes" % others.size()]
+		answers.push_front(["Copier seulement les autres" if others.size() > 1 else "Copier seulement l'autre", _send.bind(others, to), _names(others.map(func(each: Array) -> String: return each[2]))])
+	questions.ask(("%d monde%s sur %d %s déjà dans « %s »" % [there.size(), "s" if there.size() > 1 else "", picked.size(), "sont" if there.size() > 1 else "est", Instances.name_of(to)]) if picked.size() > there.size()
+		else ("%s déjà dans « %s »" % ["Ce monde est" if there.size() == 1 else "Ces %d mondes sont" % there.size(), Instances.name_of(to)]), more, answers)
+
+# Les premiers noms, puis combien d'autres.
+static func _names(names: Array) -> String:
+	var shown := names.slice(0, 4).map(func(name: String) -> String: return "« %s »" % name)
+	return ", ".join(shown) + ("" if names.size() <= 4 else " et %d autres" % (names.size() - 4))
+
+func _send(picked: Array, to: String) -> void:
+	if _busy([to]) or _refused(to):
+		return
+	launcher_page.send_worlds(picked, to, func(wrong: String) -> void:
+		var done: int = picked.size() - launcher_page.failed.size()
+		launcher_page.left = {} if launcher_page.failed.is_empty() else {"to": to, "worlds": launcher_page.failed}
+		fill(wrong if not wrong.is_empty() and launcher_page.failed.is_empty() else "%s dans « %s »." % ["Aucun monde copié" if done == 0 else ("1 monde copié" if done == 1 else "%d mondes copiés" % done), Instances.name_of(to)]
+			+ ("" if launcher_page.placed_up.is_empty() else " Directement dans Mes mondes, son dossier serait trop profond : %s." % _names(launcher_page.placed_up)))
+		if is_visible_in_tree():
+			_ask_left())
+
+# Ceux qui n'ont pas pu être copiés, et pourquoi : réessayer seulement eux.
+func _ask_left() -> void:
+	var left: Dictionary = launcher_page.left if launcher_page != null else {}
+	if left.is_empty():
+		return
+	launcher_page.left = {}
+	var worlds: Array = left.worlds
+	var reasons := {}
+	for each: Dictionary in worlds:
+		reasons.get_or_add(each.why, []).append(each.name if not each.name.is_empty() else "Monde sans nom")
+	# La raison dit parfois déjà le nom du monde.
+	var lines := reasons.keys().map(func(why: String) -> String: return why if reasons[why].size() == 1 and why.contains(reasons[why][0]) else "%s : %s" % [_names(reasons[why]), why])
+	questions.ask("%s dans « %s »" % ["1 monde n'a pas été copié" if worlds.size() == 1 else "%d mondes n'ont pas été copiés" % worlds.size(), Instances.name_of(left.to)],
+		"\n".join(lines) + "\nLes originaux n'ont pas bougé.", [["Réessayer", _send.bind(worlds.map(func(each: Dictionary) -> Array: return [each.from, each.id, each.name]), left.to)]], "Fermer")

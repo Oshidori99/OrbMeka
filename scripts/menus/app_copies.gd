@@ -113,7 +113,7 @@ func fit_world_names() -> void:
 	var font := world_list.get_theme_font("font")
 	var font_size := world_list.get_theme_font_size("font_size")
 	for index in range(world_list.item_count):
-		var room := world_list.size.x - 70.0 - (0.0 if world_marks[index].is_empty() else font.get_string_size(world_marks[index].text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x)
+		var room := world_list.size.x - 70.0 - (0.0 if world_list.get_item_icon(index) == null else world_list.fixed_icon_size.x + 6.0) - (0.0 if world_marks[index].is_empty() else font.get_string_size(world_marks[index].text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x)
 		var name: String = world_names[index]
 		if font.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x > room:
 			while name.length() > 3 and font.get_string_size(name + "…", HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x > room:
@@ -167,6 +167,10 @@ func place_of(id: String) -> Dictionary:
 	var item: Dictionary = shelf.catalogs[list].find_world(id)
 	return {"list": list, "id": id, "folder": shelf.catalogs[list].world_folder(id), "folder_name": str(item.get("folder", id)), "name": item.name}
 
+# De vrais dossiers : un autre monde a pu prendre sa place dans l'explorateur pendant la question (app_folders.gd).
+func still_there(_place: Dictionary) -> bool:
+	return true
+
 # --- Faire une copie ---
 
 func worlds_index() -> String:
@@ -177,12 +181,8 @@ func copy_selected_world() -> void:
 	var place := selected_place()
 	if place.is_empty() or place.id.is_empty():
 		return
-	var id: String = place.id
-	ask_copy(place, "", func() -> void:
-		var said := copies_message.text
-		show_page("worlds")
-		refresh_world_list(FUTURE_ENTRY + id if place.get("future", false) else id)
-		list_message.text = said)
+	var entry := _selected_entry()
+	ask_copy(place, "", func() -> void: _show_worlds(entry, copies_message.text))
 
 # Copie d'un monde, puis « then » ; dès 3 copies, on demande d'abord. always : même s'il n'a pas changé depuis sa dernière copie.
 func ask_copy(place: Dictionary, why: String, then: Callable) -> void:
@@ -208,6 +208,8 @@ func _where_from() -> Callable:
 	return show_copies if page == "copies" else func() -> void: show_page("worlds")
 
 func _copy_now(place: Dictionary, why: String, kept: int, then: Callable) -> void:
+	if not still_there(place):
+		return
 	var made := Copies.make(place.folder, Copies.find(worlds_index(), place.id).get("item", {}), why)
 	if made.is_empty():
 		show_page("worlds")
@@ -274,14 +276,22 @@ func restore_copy(name: String) -> void:
 	else:
 		ok = Copies.restore(worlds_index(), id, name)
 	var said := "« %s » est revenu à la copie « %s »." % [copied.name, name] if ok else Copies.last_error
-	reload_worlds()
+	if not real_folders:
+		reload_worlds()
+	_show_worlds(id, said, ok)
+
+# La liste des mondes, cette ligne choisie, et ce message dessous. follow : dans de vrais dossiers, celui où est ce monde s'ouvre (app_folders.gd).
+func _show_worlds(chosen: String, words := "", _follow := false) -> void:
 	show_page("worlds")
-	refresh_world_list(id)
-	list_message.text = said
+	refresh_world_list(chosen)
+	if not words.is_empty():
+		list_message.text = words
 
 func ask_remove_copy(copy: Dictionary) -> void:
 	ask_question("Supprimer pour toujours la copie de « %s » du %s ?\n%s" % [copied.name, short_date(copy.date), _after_removal(1)], [
 		["🗑️ Confirmer", func() -> void:
+			if not still_there(copied):
+				return
 			Copies.remove(copied.folder, copy.name)
 			copies_message.text = "Copie supprimée."
 			_after_copies_removed()]], show_copies)
@@ -293,6 +303,8 @@ func ask_remove_copies(kept: int, back: Callable) -> void:
 		return
 	ask_question("Supprimer pour toujours %s de « %s » ?\n%s" % ["les %d copies les plus anciennes" % count if kept > 0 else ("la copie" if count == 1 else "les %d copies" % count), copied.name, _after_removal(count)], [
 		["🗑️ Confirmer", func() -> void:
+			if not still_there(copied):
+				return
 			copies_message.text = "Copies supprimées : %d." % Copies.keep_last(copied.folder, kept)
 			_after_copies_removed()]], back)
 
@@ -304,19 +316,23 @@ func _after_removal(count: int) -> String:
 # Un monde supprimé qui n'a plus aucune copie : son dossier vide s'en va avec elles.
 func _after_copies_removed() -> void:
 	if copied.id.is_empty() and Copies.count(copied.folder) == 0:
-		if DirAccess.get_files_at(copied.folder).is_empty():
+		# Dans de vrais dossiers, il ne reste que la note qui dit de quel monde elles étaient.
+		if DirAccess.dir_exists_absolute(copied.folder) and Array(DirAccess.get_files_at(copied.folder)).all(func(name: String) -> bool: return name == WorldShelves.Folders.COPIES_NOTE):
 			Catalog.Store.delete_folder(copied.folder)
 		show_page("worlds")
 		return
 	show_copies()
 
 func open_copies_folder() -> void:
-	var path: String = copied.folder.path_join(Copies.FOLDER)
+	var path: String = Copies.home(copied.folder)
 	OS.shell_open(ProjectSettings.globalize_path(path if DirAccess.dir_exists_absolute(path) else copied.folder))
 
 # Le dossier, sur le PC, des mondes de la liste affichée.
+func worlds_folder() -> String:
+	return _shelves().catalogs[world_list_name].worlds_root
+
 func open_worlds_folder() -> void:
-	var path: String = _shelves().catalogs[world_list_name].worlds_root
+	var path := worlds_folder()
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(path))
 	OS.shell_open(ProjectSettings.globalize_path(path))
 
@@ -341,7 +357,7 @@ func reload_worlds() -> void:
 	var list := world_list_name
 	var folder := world_subfolder
 	var old := _shelves()
-	catalog = Catalog.new(worlds_index())
+	catalog = WorldShelves.open(worlds_index())
 	# Les anciennes listes se tenaient l'une l'autre : séparées, elles s'effacent de la mémoire.
 	for each: RefCounted in old.catalogs.values():
 		each.siblings = []

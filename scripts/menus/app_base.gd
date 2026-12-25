@@ -3,7 +3,7 @@ extends Control
 # constantes, variables, outils d'interface (boutons, textes, tailles), sons et voix, titres repliables,
 # ajustement à la fenêtre. Suite : settings/settings_column.gd (colonne des Paramètres), app_controls.gd, app_launcher.gd,
 # app_settings.gd (lignes de réglages), settings/ (un fichier par dossier : world, general, video, character, attributes, help),
-# app_keyboard.gd, app.gd.
+# app_keyboard.gd, app_copies.gd, app_folders.gd (« Mes mondes » d'une instance), app.gd.
 
 const Catalog = preload("res://scripts/world/world_catalog.gd")
 const WorldShelves = preload("res://scripts/world/world_shelves.gd")
@@ -57,7 +57,7 @@ const MENU_BASE_SIZE := Vector2(1280, 720)
 const MENU_BASE_WIDTH := 560.0
 const MENU_MAX_WIDTH_RATIO := 0.7
 # Pages de contenu (paramètres, listes, textes) : plus larges, pour moins de lignes et de défilement.
-const COMPACT_PAGES := ["home", "pause", "delete", "developer_confirm", "old_world_confirm", "move", "new_folder", "copies_question"]
+const COMPACT_PAGES := ["home", "pause", "delete", "developer_confirm", "old_world_confirm", "move", "new_folder", "copies_question", "arrange", "folder_properties"]
 # Pages larges : réglage Vidéo → Taille des panneaux (72 % par défaut). Les pages compactes
 # suivent dans la même proportion. Jamais plus de 95 % de la fenêtre.
 const WIDE_MAX_RATIO := 0.95
@@ -229,6 +229,8 @@ var pending_old_world := ""
 const FOLDER_ENTRY := "dossier:"
 const UP_ENTRY := "retour:"
 var shelves: RefCounted
+# 0.1.3.4 (#441) : dans une instance, de vrais dossiers de mondes (app_folders.gd) ; dans le jeu principal, tout reste comme avant.
+var real_folders := false
 var world_list_name := "default"
 var world_subfolder := ""
 var list_tabs := {}

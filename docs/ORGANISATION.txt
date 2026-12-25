@@ -10,13 +10,14 @@ LES DOSSIERS
 scenes/ contient start.tscn (écran de départ, lancé en premier), main.tscn (accueil et menus) et world.tscn (partie).
 scripts/ contient le code GDScript, un sous-dossier par thème (0.0.9.43, #392) :
   menus/       app (en parties empilées : app_base → settings/settings_column → app_controls → app_launcher → app_settings →
-               settings/settings_world, _general, _sound, _video, _character, _attributes, _help → app_keyboard → app_copies → app ; constantes et
-               variables dans app_base ; Paramètres : un fichier par dossier dans settings/), ui_theme (thème), menu_showcase (fond 3D de l'accueil : vitrine de la
+               settings/settings_world, _general, _sound, _video, _character, _attributes, _help → app_keyboard → app_copies →
+               app_folders (Mes mondes d'une instance, 0.1.3.4, #441) → app ; constantes et variables dans app_base ; Paramètres : un fichier par dossier dans settings/), ui_theme (thème), menu_showcase (fond 3D de l'accueil : vitrine de la
                nouveauté, à mettre à jour à chaque version), launcher (télécharger et lancer les versions, user://launcher/),
                controls et key_combos (touches), keyboard_… (clavier reconnu et testé), user_settings, licences, version_news
   launcher/    écran de départ (start_screen) et launcher (0.1.3.1, #251) : launcher_page (onglets, lignes), launcher_library (versions
                jouées et enregistrées, dossiers : user://launcher/bibliotheque.json), launcher_notes (le « i »), launcher_worlds (questions sur les mondes, 0.1.3.2), launcher_theme,
-               instances (0.1.3.3, #442 : dossiers des instances, choix, lancement) et launcher_instances (leur page) ;
+               instances (0.1.3.3, #442 : dossiers des instances, choix, lancement) et launcher_instances (leur page),
+               world_folders (0.1.3.4, #441 : format des dossiers de mondes d'une instance ; seulement lire et noter) ;
                rien du jeu n'est lu ici ; le lien avec les menus : menus/app_launcher
   player/      player, première personne, personnages (modèle, squelette, animations, voix), gestes (gesture_clock,
                action_timing), vie
@@ -26,7 +27,9 @@ scripts/ contient le code GDScript, un sous-dossier par thème (0.0.9.43, #392) 
   terrain/     génération par graine, sol lisse, fils de calcul, zones, terrain au loin, eau
   nature/      arbres, plantes, rochers, petite vie (oiseaux, insectes), jour et nuit
   world/       la partie (ci-dessous), et les mondes : noms et graines (world_catalog), sauvegarde (world_store), mondes en
-               sécurité (world_shelves), copies de sécurité (world_copies, 0.1.3.2, #440 ; leur page : menus/app_copies), cartes
+               sécurité (world_shelves), copies de sécurité (world_copies, 0.1.3.2, #440 ; leur page : menus/app_copies), cartes ;
+               dans une instance (0.1.3.4, #441) : world_tree (ses mondes, dans leurs dossiers), tree_shelves (le même accès que world_shelves),
+               world_layout (des trois listes aux dossiers, et retour)
   sounds/      sons du jeu, musique
   diagnostic/  mesures affichées, rapport Web
 scripts/world/ : la partie (0.0.9.42, #392 : world.gd et ses 12 976 lignes découpés), huit fichiers empilés comme app :
@@ -116,6 +119,35 @@ Dans une instance en 0.1.3.3 ou plus : un dossier par thème (scripts/menus/sett
 Les anciens fichiers à la racine de user:// servent à la migration et à la
 compatibilité avec les anciennes versions du launcher.
 Sous Windows, user:// est %APPDATA%\Godot\app_userdata\OrbMeka\.
+
+MONDES D'UNE INSTANCE : DE VRAIS DOSSIERS (0.1.3.4, #441)
+Seulement dans une instance en 0.1.3.4 ou plus ; le jeu principal garde ses trois listes et ses fichiers.
+scripts/launcher/world_folders.gd (Folders) dit lequel des deux est là (on) et tient le format, sans rien lire du jeu :
+- mondes/<dossiers…>/<monde>/ : un monde est reconnu à son monde.json, qui dit maintenant tout de lui, même les réglages que cette version ne connaît
+  pas (« autres_reglages ») ; « dossier » : le nom de son dossier quand il a été écrit (différent : le joueur l'a renommé, le monde prend ce nom).
+- mondes/<dossiers…>/dossier.json : « versions_securisees » (« oui », ou « principale » : un seul) et « protege », valables pour les sous-dossiers.
+  mondes/dossier.json : « restent_ici », les anciens mondes que le joueur a ramenés là.
+- mondes-copies/<monde>/ : ses copies de sécurité, et copies.json (de quel monde elles sont).
+- worlds.json : seulement les mondes posés directement dans mondes/, les seuls qu'une autre version du jeu cherche.
+- mondes-versions.json : seulement les noms des autres, jamais une vraie ligne : le launcher de la 0.1.3.3 les compte, il ne les ouvre pas.
+Qui lit quoi : WorldShelves.open donne le bon catalogue (world_tree.gd, ou world_catalog.gd), WorldShelves.of ce qui range (tree_shelves.gd, ou
+world_shelves.gd) ; world_copies.gd marche des deux côtés (entries, home) ; la page : scripts/menus/app_folders.gd (app_base.gd : real_folders) ; le launcher
+compte avec Folders.scan (instances.gd : worlds_in).
+Ordre d'écriture, car une ancienne version recrée vide un monde listé dont le dossier manque : d'abord monde.json ; un monde quitte sa liste AVANT
+que son dossier ne bouge, et n'entre dans une liste qu'APRÈS y être arrivé. Chaque fichier est écrit à côté, puis mis à sa place.
+Changer de version du jeu (world_layout.gd, arrange ; demandé par launcher_page.gd, par start_screen.gd (_to_arrange) avant « Jouer », sinon par le jeu à l'ouverture) : une copie de chaque monde, puis un
+monde à la fois. Vers une version d'avant la 0.1.3.4 : dans « Par défaut » ou « Versions sécurisées », jamais dans « Sécurisés » (seulement worlds.json avant la 0.0.6) ; mondes-places.json, écrit d'abord, garde la place de
+chacun pour le retour ; les mondes d'un dossier protégé restent où ils sont. Les copies ne retournent dans le dossier du monde que pour la 0.1.3.2 et la 0.1.3.3.
+Pendant qu'une autre version joue dans une instance : launcher/retour-en-cours.json (retour.json ensuite ; launcher_page.gd : PLAYING_FILE) ; sous l'ancien nom, une 0.1.3.2 ou
+une 0.1.3.3 y lisait son propre numéro de programme et se croyait déjà ouverte.
+Coupé au milieu : tout se lit sur le disque, le rangement suivant finit (settled dit s'il reste à faire). Une copie de sécurité reprise à moitié : Copies.recover_all.
+Montrés, jamais recréés ni effacés (world_tree.gd, blocked) : « lost » (introuvable), « damaged » (illisible), « deep » (trop profond : adresse de
+plus de 221 lettres pour un monde, 252 pour un dossier), « future » (version plus récente). Deux mondes au même identifiant : l'original le garde, l'autre en reçoit un nouveau.
+Images des dossiers : sources_blender/menus/generer_images_mondes.py ; captures : tools/capture_dossiers.gd (Mes mondes), tools/capture_launcher_dossiers.gd (launcher).
+Tests : tests/dossiers_mondes_test.gd (les dossiers), dossiers_mondes_abimes_test.gd (fichiers abîmés, copies, reprises coupées), dossiers_partie_test.gd (monde ouvert
+pendant que son dossier bouge), rangement_mondes_test.gd (changer de version du jeu), rangement_coupures_test.gd (rangement coupé à chaque étape ; « -- tout » : 3 min),
+dossiers_menu_test.gd (la page), launcher_dossiers_test.gd (le launcher et la page Instances).
+tools/essais_versions/ (essais.py, allers_retours.py, banc.py, conduite.gd) : le vrai code d'anciennes versions (sorti de leurs tags) sur des mondes d'essai, toujours dans .godot/essais/.
 
 TERRAIN LISSE — PREMIÈRE VERSION LIVRÉE EN 0.0.5.8
 Zones de 8 × 8 × 8 mètres. Chaque bloc de 1 m de côté est partagé en 2 × 2 × 2 :

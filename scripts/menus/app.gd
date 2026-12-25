@@ -1,4 +1,4 @@
-extends "res://scripts/menus/app_copies.gd"
+extends "res://scripts/menus/app_folders.gd"
 # Menus du jeu : construction des pages, accueil, mondes, partie, pause, touches du clavier.
 # Constantes et variables : app_base.gd.
 
@@ -8,7 +8,8 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	get_window().min_size = MIN_WINDOW_SIZE
 	if catalog == null:
-		catalog = Catalog.new()
+		catalog = WorldShelves.open()
+	real_folders = catalog.get("places") is Dictionary
 	_watch_web_page()
 	if settings == null:
 		UserSettings.copy_old_files("user://", "user://".path_join(UserSettings.FOLDER))
@@ -181,7 +182,9 @@ func _build_interface() -> void:
 	world_settings_button = _icon_button("⚙️", "Paramètres du monde", actions_row, open_world_settings)
 	move_button = _icon_button("📦", "Déplacer (autre liste ou sous-dossier)", actions_row, request_move)
 	delete_button = _icon_button("🗑️", "Supprimer", actions_row, request_delete)
-	_button("Retour", list_page, func(): show_page("home"))
+	_button("Retour", list_page, leave_worlds)
+	if real_folders:
+		_build_folder_row(list_page)
 	var form := _page(stack, "Créer un monde")
 	pages.create = _page_root(form)
 	_sep(form, 10)
@@ -364,6 +367,8 @@ Nom, graine, mode, constructions et position sauvegardés." % Catalog.MAX_NAME_L
 	_button("Ouvrir quand même", old_world_page, func(): open_world_loading(pending_old_world))
 	old_world_cancel_button = _button("Annuler", old_world_page, func(): show_page("worlds"))
 	_build_copies(stack)
+	if real_folders:
+		_build_folder_pages(stack)
 	var rename_page := _page(stack, "Renommer le monde")
 	pages.rename = _page_root(rename_page)
 	_explanation(rename_page, ["", "Seul le nom change.", "Seul le nom change (1 à %d caractères).
@@ -521,7 +526,7 @@ func show_page(next_page: String) -> void:
 	_fit_height()
 	menu_scroll.scroll_vertical = 0
 	if page == "worlds":
-		refresh_world_list()
+		refresh_world_list(line_to_show())
 		if world_list.item_count > 0:
 			world_list.grab_focus()
 		else:
@@ -557,6 +562,8 @@ func show_page(next_page: String) -> void:
 			set_create_difficulty(Catalog.TIME_OPTIONS.difficulty.default)
 		name_field.placeholder_text = catalog.next_auto_name() + " (nom automatique)"
 		form_error.text = ""
+		if real_folders:
+			show_create_place()
 		custom_status.text = "Génération standard" if custom_generation.is_empty() else "Génération personnalisée enregistrée pour ce monde"
 		create_button.disabled = not catalog.load_error.is_empty()
 		if previous_page == "custom_world":
@@ -579,6 +586,10 @@ func show_page(next_page: String) -> void:
 		move_cancel_button.grab_focus()
 	elif page == "new_folder":
 		folder_name_field.grab_focus()
+	elif page == "arrange":
+		focus_arrange()
+	elif page == "folder_properties":
+		folder_back.grab_focus()
 	elif page == "rename":
 		rename_field.grab_focus()
 	elif page == "pause":
@@ -594,6 +605,9 @@ func show_page(next_page: String) -> void:
 		play_button.grab_focus()
 
 func refresh_world_list(preferred_id: String = "") -> void:
+	if real_folders:
+		refresh_folders(preferred_id)
+		return
 	var shelf: RefCounted = _shelves()
 	var on := shelves_on()
 	if not on:
@@ -700,9 +714,12 @@ func _selected_entry() -> String:
 # Identifiant du monde choisi ("" pour un sous-dossier ou le retour).
 func _selected_world_id() -> String:
 	var entry := _selected_entry()
-	return "" if [FOLDER_ENTRY, UP_ENTRY, REMOVED_ENTRY, FUTURE_ENTRY].any(func(start: String) -> bool: return entry.begins_with(start)) else entry
+	return "" if [FOLDER_ENTRY, UP_ENTRY, REMOVED_ENTRY, FUTURE_ENTRY, BLOCKED_ENTRY].any(func(start: String) -> bool: return entry.begins_with(start)) else entry
 
 func _update_world_actions() -> void:
+	if real_folders:
+		_update_folder_actions()
+		return
 	var entry := _selected_entry()
 	var folder := entry.trim_prefix(FOLDER_ENTRY) if entry.begins_with(FOLDER_ENTRY) else ""
 	# 0.1.3.2 (#440) : le monde choisi est peut-être rangé dans une autre liste que celle affichée (plus récent que ce jeu).
@@ -730,7 +747,7 @@ func _update_world_actions() -> void:
 
 func _shelves() -> RefCounted:
 	if shelves == null or not catalog in shelves.catalogs.values():
-		shelves = WorldShelves.new(catalog)
+		shelves = WorldShelves.of(catalog)
 		world_list_name = "default"
 		world_subfolder = ""
 	return shelves
@@ -744,11 +761,17 @@ func show_world_list(list: String) -> void:
 	refresh_world_list()
 
 func request_new_folder() -> void:
+	if real_folders:
+		ask_new_folder()
+		return
 	folder_name_field.text = ""
 	new_folder_message.text = "Nouveau sous-dossier dans « %s » (1 à %d caractères ; pas de dossier dans un sous-dossier)." % [WorldShelves.NAMES[world_list_name], WorldShelves.MAX_FOLDER_NAME]
 	show_page("new_folder")
 
 func confirm_new_folder() -> void:
+	if real_folders:
+		make_new_folder()
+		return
 	if not _shelves().create_folder(world_list_name, folder_name_field.text):
 		new_folder_message.text = shelves.last_error
 		return
@@ -756,6 +779,9 @@ func confirm_new_folder() -> void:
 	refresh_world_list(FOLDER_ENTRY + folder_name_field.text.strip_edges())
 
 func request_move() -> void:
+	if real_folders:
+		arrange_selected()
+		return
 	var item: Dictionary = catalog.find_world(_selected_world_id())
 	if item.is_empty():
 		return
@@ -791,9 +817,11 @@ func put_pending_world_in(folder: String) -> void:
 	show_page("worlds")
 
 func duplicate_selected_world() -> void:
-	var item: Dictionary = catalog.duplicate_world(_selected_world_id())
+	var id := _selected_world_id()
+	var item: Dictionary = catalog.duplicate_world(id)
 	if item.is_empty():
-		list_message.text = catalog.last_error
+		if not moved_away(id):
+			list_message.text = catalog.last_error
 		return
 	refresh_world_list(item.id)
 	list_message.text = "Copie créée : %s" % item.name
@@ -856,7 +884,8 @@ func save_world_bar_attributes(_key: String = "", _value: float = 0.0) -> void:
 	for key in world_attribute_bars:
 		result.erase(key)
 	result.merge(_bar_attributes(world_attribute_bars), true)
-	catalog.set_attributes(pending_world_id, result)
+	if not catalog.set_attributes(pending_world_id, result):
+		moved_away(pending_world_id)
 
 func set_create_mode(mode: String) -> void:
 	create_mode = mode
@@ -871,6 +900,9 @@ func set_create_mode(mode: String) -> void:
 	create_mode_note.visible = not create_mode_note.text.is_empty()
 
 func open_world_settings() -> void:
+	if real_folders and not _selected_folder().is_empty():
+		show_folder_properties(_selected_folder())
+		return
 	var item: Dictionary = catalog.find_world(_selected_world_id())
 	if item.is_empty():
 		return
@@ -929,7 +961,8 @@ au moins une fois » est irréversible (Informations du monde)." % item.name])
 # 0.0.4.10 : depuis Paramètres du monde, retour au mode par défaut.
 func return_world_default_mode() -> void:
 	if not catalog.disable_developer_mode(pending_world_id):
-		world_settings_text.text = catalog.last_error
+		if not moved_away(pending_world_id):
+			world_settings_text.text = catalog.last_error
 		return
 	# 0.0.8.101 : les attributs dans le rouge reviennent au bord de la partie normale.
 	clamp_stored_attributes(pending_world_id)
@@ -937,11 +970,15 @@ func return_world_default_mode() -> void:
 
 func confirm_developer_mode() -> void:
 	if not catalog.enable_developer_mode(pending_world_id):
-		developer_confirm_message.text = catalog.last_error
+		if not moved_away(pending_world_id):
+			developer_confirm_message.text = catalog.last_error
 		return
 	open_world_settings_for_pending()
 
 func request_rename() -> void:
+	if real_folders and not _selected_folder().is_empty():
+		arrange_folder(_selected_folder())
+		return
 	var item: Dictionary = catalog.find_world(_selected_world_id())
 	if item.is_empty():
 		return
@@ -953,11 +990,14 @@ func request_rename() -> void:
 
 func confirm_rename() -> void:
 	if not catalog.rename_world(pending_world_id, rename_field.text):
-		rename_error.text = catalog.last_error
+		if not moved_away(pending_world_id):
+			rename_error.text = catalog.last_error
 		return
 	cancel_world_action()
 
 func request_delete() -> void:
+	if real_folders and delete_folder_line():
+		return
 	var entry := _selected_entry()
 	if entry.begins_with(FOLDER_ENTRY):
 		if not _shelves().delete_folder(world_list_name, entry.trim_prefix(FOLDER_ENTRY)):
@@ -984,7 +1024,8 @@ Son dossier (nom, graine, constructions) sera supprimé." % item.name])
 
 func confirm_delete(keep_copies := false) -> void:
 	if not catalog.delete_world(pending_world_id, keep_copies):
-		delete_message.text = catalog.last_error
+		if not moved_away(pending_world_id):
+			delete_message.text = catalog.last_error
 		return
 	cancel_world_action()
 
@@ -1000,6 +1041,8 @@ func create_named_world() -> void:
 	catalog = _shelves().catalogs.default
 	world_list_name = "default"
 	world_subfolder = folder
+	if real_folders:
+		catalog.create_in = folder
 	var item: Dictionary = catalog.create_world(name_field.text, seed_field.text, create_mode, false, Generation.defaults() if custom_generation.is_empty() else custom_generation)
 	if item.is_empty():
 		form_error.text = catalog.last_error
@@ -1016,13 +1059,13 @@ func create_named_world() -> void:
 	catalog.set_time_option(item.id, "difficulty", create_difficulty)
 	# 0.0.8.101 : ses attributs (toujours enregistrés, même au défaut) ; 0.0.8.102 : partis des Paramètres de base.
 	catalog.set_attributes(item.id, create_world_attributes())
-	if not folder.is_empty() and shelves_on():
+	if not folder.is_empty() and shelves_on() and not real_folders:
 		shelves.put_in_folder(item.id, folder)
 	open_world_loading(item.id)
 
 func open_selected_world() -> void:
 	var selection := world_list.get_selected_items()
-	if selection.is_empty():
+	if selection.is_empty() or (real_folders and open_folder_line()):
 		return
 	var id := _selected_entry()
 	if id.begins_with(FOLDER_ENTRY) or id == UP_ENTRY:
@@ -1039,6 +1082,9 @@ func open_selected_world() -> void:
 # Un monde de la liste affichée (catalog) : ouvert, ou d'abord l'avertissement d'un ancien monde.
 func open_checked_world(id: String) -> void:
 	var item: Dictionary = catalog.find_world(id)
+	# 0.1.3.4 (#441) : protégé, et joué en dernier dans une autre version : seulement sur une copie.
+	if ask_play_copy(id):
+		return
 	# 0.1.3.2 (#440) : venu d'une version plus récente : avertissement, puis une copie d'abord.
 	if is_newer_world(id):
 		warn_newer_world(id)
@@ -1191,7 +1237,7 @@ var loading_plan_task := -1
 
 func open_world_loading(id: String) -> void:
 	var item: Dictionary = catalog.find_world(id)
-	if item.is_empty() or is_instance_valid(active_world) or not loading_id.is_empty():
+	if item.is_empty() or is_instance_valid(active_world) or not loading_id.is_empty() or not ready_to_open(id):
 		return
 	var focus := get_viewport().gui_get_focus_owner()
 	if focus != null:
@@ -1910,8 +1956,10 @@ func _cancel_page() -> void:
 		show_page("home")
 	elif page == "create":
 		show_page("worlds")
+	elif page in ["arrange", "folder_properties"]:
+		leave_folder_page()
 	elif page == "worlds":
-		show_page("home")
+		leave_worlds()
 
 func _notification(what: int) -> void:
 	# 0.0.8.13 : jeu fermé pendant l'écran de chargement : les fils de calcul du terrain s'arrêtent d'abord.

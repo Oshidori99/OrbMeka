@@ -70,7 +70,7 @@ Choisi par l'utilisateur (25.12) :
   - « Versions sécurisées » : autant qu'on veut, remplis à la main.
   - « Protégé » : suppression refusée dans le jeu, copie avant chaque partie, jamais modifié par une autre version que la sienne (on y joue sur une copie).
 
-Conseillé, déjà expliqué, à confirmer par son « vas-y » :
+Confirmé par l'utilisateur (25.12, « vas-y ») :
 
 - [ ] Les copies de sécurité hors du dossier de chaque monde : `mondes-copies/<monde>/`. Une version plus ancienne qui supprime un monde n'efface plus ses copies, et
       leur adresse reste courte.
@@ -79,12 +79,20 @@ Conseillé, déjà expliqué, à confirmer par son « vas-y » :
 - [ ] Renommer le dossier d'un monde dans l'explorateur renomme le monde.
 - [ ] Copier depuis le jeu principal : un bouton « Tout cocher », et chaque monde garde sa place (« Versions sécurisées »…).
 - [ ] Tous les tests GitHub dès cette version : elle touche tous les mondes d'une instance.
+- [ ] `mondes-versions.json` reste, avec seulement les noms des mondes rangés dans des dossiers (jamais une vraie ligne de monde) : le launcher de la 0.1.3.3 compte alors
+      juste. Sans lui, il écrirait « aucun monde » pour une instance pleine, qu'on pourrait mettre à la corbeille en la croyant vide. Grâce à lui, l'organisation reste au numéro 1.
+- [ ] Un dossier ne peut pas s'appeler « copies » : la 0.1.3.3 prendrait ses mondes pour des copies et proposerait de les supprimer. Fait dans l'explorateur, il est montré et le
+      jeu propose de le renommer.
+- [ ] « copies », « zones » et « eau » refusés comme nom d'un monde ou d'un dossier, dans une instance (idée de l'utilisateur, 25.12) ; le message propose « copies- ».
+- [ ] « Protégé » : la copie avant chaque partie se fait sans question, et toutes sont gardées.
+- [ ] Dans une instance, « Dossiers sécurisés » et « Ranger les anciens mondes » (Paramètres généraux) disparaissent : les propriétés des dossiers les remplacent.
 
 Noms des fichiers, dans une instance (liste montrée le 25.12) :
 
 | Avant | En 0.1.3.4 |
 |---|---|
-| `mondes-versions.json` et `mondes-versions/` | `mondes/Versions sécurisées/` |
+| `mondes-versions/` | `mondes/Versions sécurisées/` |
+| `mondes-versions.json` | gardé, seulement des noms, pour le launcher de la 0.1.3.3 |
 | `mondes-securises.json` et `mondes-securises/` | `mondes/Sécurisés/`, « Protégé » (seulement s'il contient des mondes) |
 | `mondes-dossiers.json` | disparaît : de vrais dossiers, leurs propriétés dans `dossier.json` |
 | `mondes/<monde>/copies/` | `mondes-copies/<monde>/` |
@@ -101,6 +109,8 @@ Dangers connus, à essayer :
 - Limite acceptée : ce même retour fait avec le launcher de la 0.1.3.3 ne sait pas le faire. Les mondes rangés dans des dossiers y sont invisibles, mais toujours là.
 - [ ] Trop de dossiers l'un dans l'autre (252 lettres) : le monde est montré, mais bloqué, jamais ouvert vide.
 - [ ] Deux mondes avec le même identifiant (dossier copié dans l'explorateur) : montrer les deux, ne rien effacer.
+- [ ] Un monde glissé dans le dossier d'un autre monde (explorateur) : montré, et supprimer ou reprendre l'autre est refusé tant qu'il est dedans.
+- [ ] Un monde de la liste dont le dossier est introuvable : montré « introuvable », jamais recréé vide.
 - [ ] `monde.json` garde aussi les réglages qu'une version ne connaît pas (aujourd'hui, seul `worlds.json` les garde).
 - [ ] Essayer avec de vraies anciennes versions du jeu (0.0.8.115, 0.1.2.6, 0.1.3.2, 0.1.3.3), un faux APPDATA et des mondes inventés.
 
@@ -117,7 +127,11 @@ Choisi par l'utilisateur (25.12) :
 
 - [ ] Chaque instance a son propre launcher, avec autant de versions du jeu qu'on veut. Celui du jeu principal montre les versions du jeu principal.
 - [ ] Dans le dossier de l'instance, un sous-dossier par version du jeu, avec son fichier.
-- [ ] La place prise est le choix du joueur : rien n'est interdit. Le launcher prévient seulement quand ça devient gros (seuil conseillé : 2 Go).
+- [ ] La place prise est le choix du joueur : rien n'est interdit. Le launcher prévient seulement à partir de 3 Go (son choix du 25.12 ; avant : 2 Go conseillés).
+- [ ] La place prise par tout le jeu se voit (idée de l'utilisateur, 25.12) : « 1,00 sur 3 Go » jusqu'à 3 Go, puis seulement « 5,00 Go ». Les 3 Go sont un avertissement, jamais
+      une limite. Où (son choix) : dans les paramètres du bureau (engrenage de l'écran de départ), page « Stockage », comptée sans bloquer l'écran.
+- [ ] À confirmer : y choisir aussi quoi supprimer (il n'est pas sûr). Conseillé : la page montre ce qui prend de la place (versions du jeu, instances, mondes, copies de sécurité,
+      cache), et un clic ouvre la page qui sait déjà le supprimer, avec ses protections ; seul le cache, qui se refait tout seul, s'efface directement là.
 - [ ] Une case dans l'instance, « Autoriser les anciennes versions du jeu », décochée au départ. Ancienne : plus ancienne que la 0.1.3.5, elle ne sait pas dans quelle
       instance elle est.
 - [ ] Quand on coche la case, un écran prévient bien :

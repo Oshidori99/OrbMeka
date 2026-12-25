@@ -226,6 +226,13 @@ func _check_worlds() -> void:
 	var there := Copies.find(index, id)
 	check(Copies.fingerprint(there.folder) == before and Copies.count(there.folder) == 0 and Copies.fingerprint(folder) == before and Copies.count(folder) == 1, "the same files; the original and its safety copies stay")
 	check(Copies.send(main, id, index, "0.0.9.8") == "Vallée (2)" and Instances.count_worlds(target) == 2, "again: « (2) »")
+	# De vrais dossiers de mondes à partir de la 0.1.3.4 (#441) ; tout le reste : tests/launcher_dossiers_test.gd.
+	var folders := Instances.create("", "Vrais dossiers", "0.1.3.4")
+	check(FileAccess.file_exists(folders.path_join("mondes/dossier.json")) and not FileAccess.file_exists(target.path_join("mondes/dossier.json")), "0.1.3.4 or newer: its worlds are in real folders from the start; never an older one")
+	Copies.send(main, id, Instances.index_of(folders), "0.1.3.4")
+	check(Instances.count_worlds(folders) == 1 and Instances.has_worlds(folders) and Instances.worlds_settled(folders, "0.1.3.4"), "a world copied there")
+	var back := Instances.set_version(folders, "0.0.9.8")
+	check(back.ends_with("Vrais dossiers - 0.0.9.8") and Instances.count_worlds(back) == 1 and Instances.worlds_settled(back, "0.0.9.8") and Copies.worlds_of(Instances.index_of(back))[0].id == id, "an older version of the game still finds it")
 	var second: Dictionary = Copies.worlds_of(index)[1]
 	var base: Dictionary = Copies._read(Copies.find(index, second.id).folder.path_join("monde.json"))
 	check(second.id != id and base.nom == "Vallée (2)" and base.id == second.id, "with its own name and number inside")

@@ -1,0 +1,811 @@
+extends "res://scripts/menus/app_copies.gd"
+# Menus du jeu (0.1.3.4, #441, demande de l'utilisateur) : « Mes mondes » dans une instance : de vrais dossiers, comme dans l'explorateur, à la
+# place des trois listes. Un chemin en haut, puis les sous-dossiers, les mondes, ceux qui ne peuvent pas s'ouvrir et, à la racine, les mondes supprimés dont
+# les copies restent. Le jeu principal ne passe jamais par ici (app_base.gd : real_folders). Les dossiers eux-mêmes : scripts/world/world_tree.gd.
+const Folders = WorldShelves.Folders
+const TOP := "Mes mondes"
+# Une ligne qui ne peut pas s'ouvrir : suivie de l'adresse du monde (introuvable : de son identifiant).
+const BLOCKED_ENTRY := "bloque:"
+# Pourquoi : à droite de la ligne, puis en clair au survol et sous la liste.
+const BLOCKED := {
+	"future": ["▲ version plus récente", "Ce monde vient d'une version du jeu plus récente que celle-ci : il ne peut pas s'ouvrir ici. Il est gardé intact."],
+	"damaged": ["illisible", "Le fichier monde.json de ce monde est abîmé, ou il manque : il ne peut pas s'ouvrir. Rien n'y est changé."],
+	"deep": ["trop profond", "Ce monde est dans trop de dossiers les uns dans les autres : le jeu n'en voit pas tout. Le ranger plus haut (📦) pour l'ouvrir."],
+	"lost": ["introuvable", "Le dossier de ce monde n'est plus là : déplacé ou supprimé dans l'explorateur ? Il n'est jamais refait vide ; s'il revient, le monde aussi."],
+}
+const PROTECT_WHY := "avant de jouer (protégé)"
+const RESERVED_TIP := "Le nom « %s » est réservé : une version du jeu plus ancienne prendrait ses mondes pour des copies de sécurité. Le renommer (✏️)."
+const DEEP_TIP := "Ce dossier est dans trop d'autres : le jeu ne voit pas ce qu'il contient. Le ranger plus haut (📦)."
+const LINE_IMAGE := 28
+
+var folder_row: HBoxContainer
+var path_box: HFlowContainer
+var opened_settings_button: Button
+# Ranger un monde, ou renommer et ranger un dossier : la même page. {"id", "name"} (un monde) ou {"folder"}.
+var arranged := {}
+var arrange_to := ""
+var arrange_message: RichTextLabel
+var arrange_name: LineEdit
+var arrange_scroll: ScrollContainer
+var arrange_list: VBoxContainer
+var arrange_error: RichTextLabel
+var arrange_button: Button
+var arrange_cancel: Button
+# Propriétés d'un dossier.
+var shown_folder := ""
+var folder_image_view: TextureRect
+var folder_title: RichTextLabel
+var folder_message: RichTextLabel
+var folder_back: Button
+# {"old" ou "guard": {"buttons": {valeur: bouton}, "text": explication}}
+var folder_choices := {}
+var create_place: RichTextLabel
+# La ligne à choisir quand la liste s'affichera (le monde qui vient de s'ouvrir, un dossier renommé…) ; "" : celle d'avant. line_follows : le dossier où
+# est ce monde s'ouvre aussi.
+var next_line := ""
+var line_follows := false
+# Ce que la liste montre (_what_is_there) : au retour de la fenêtre, elle n'est refaite que si le disque dit autre chose.
+var shown_state := 0
+# Dit une fois : la page peut se refaire plusieurs fois dans la même image.
+var tidied := ""
+var tidied_at := -1
+
+func _tree() -> RefCounted:
+	return _shelves().tree
+
+static func path_text(path: String) -> String:
+	return TOP if path.is_empty() else TOP + " › " + path.replace("/", " › ")
+
+static func folder_name(path: String) -> String:
+	return TOP if path.is_empty() else path.get_file()
+
+static func worlds_text(count: int) -> String:
+	return "vide" if count == 0 else ("1 monde" if count == 1 else "%d mondes" % count)
+
+# --- Ce qu'est un dossier ---
+
+# Selon ce qui vaut vraiment : ses propriétés, ou celles d'un dossier du dessus.
+func folder_image(path: String) -> Texture2D:
+	if path.is_empty():
+		return MenuImages.texture("reglage_mondes")
+	var tree := _tree()
+	var old: Dictionary = tree.old_of(path)
+	var name := ""
+	if not old.is_empty():
+		name = "_principal" if _is_main(old, path) else "_versions"
+	if not tree.guard_of(path).is_empty():
+		name += "_protege"
+	return MenuImages.texture("launcher_dossier" if name.is_empty() else "mondes_dossier" + name)
+
+# La principale est un seul dossier : ce qu'elle contient est seulement « Versions sécurisées ».
+static func _is_main(old: Dictionary, path: String) -> bool:
+	return old.value == Folders.MAIN and old.from == path
+
+# « Versions sécurisées principale », « Protégé (vient du dossier « Souvenirs ») ».
+func folder_words(path: String) -> PackedStringArray:
+	var words: PackedStringArray = []
+	var from := func(property: Dictionary) -> String: return "" if property.from == path else " (vient du dossier « %s »)" % folder_name(property.from)
+	var old: Dictionary = _tree().old_of(path)
+	if not old.is_empty():
+		words.append("Versions sécurisées" + (" principale" if _is_main(old, path) else "") + from.call(old))
+	var guard: Dictionary = _tree().guard_of(path)
+	if not guard.is_empty():
+		words.append("Protégé" + from.call(guard))
+	return words
+
+static func reserved_name(path: String) -> bool:
+	return path.get_file().to_lower() == Folders.COPIES_INSIDE
+
+# Ce qui empêche de s'en servir ; "" : rien.
+func folder_trouble(path: String) -> String:
+	if _tree().folder_named(path).get("deep", false):
+		return DEEP_TIP
+	return RESERVED_TIP % path.get_file() if reserved_name(path) else ""
+
+# Au survol, une ligne par mot.
+func folder_tip(path: String, count: int) -> String:
+	var trouble := folder_trouble(path)
+	return trouble if not trouble.is_empty() else "\n".join(PackedStringArray([worlds_text(count)]) + folder_words(path))
+
+# --- La page ---
+
+static func _put_icon(button: Button, icon: Texture2D) -> void:
+	button.icon = icon
+	button.add_theme_constant_override("icon_max_width", LINE_IMAGE)
+	button.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+
+# Un bouton en image, son nom au survol ; words : un emoji à la place de l'image.
+func _set_picture(button: Button, image: String, tip: String, words := "") -> void:
+	_put_icon(button, null if image.is_empty() else MenuImages.texture(image))
+	button.text = words
+	button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	button.tooltip_text = tip
+	button.accessibility_name = tip
+
+# Un dossier à choisir : son image et son nom.
+func _folder_button(path: String, parent: Node, action: Callable) -> Button:
+	var button := _button(folder_name(path), parent, action)
+	button.theme_type_variation = "OrbTab"
+	button.toggle_mode = true
+	_put_icon(button, folder_image(path))
+	return button
+
+func _picture(parent: Node, side: float) -> TextureRect:
+	var picture := TextureRect.new()
+	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	picture.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_min_size(picture, Vector2(side, side))
+	parent.add_child(picture)
+	return picture
+
+# Un texte qui passe à la ligne ; style : "OrbNote", en petit.
+func _words(parent: Node, style := "") -> RichTextLabel:
+	var label := _text_label()
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.theme_type_variation = style
+	parent.add_child(label)
+	return label
+
+func _clear(box: Node) -> void:
+	for child in box.get_children():
+		for node in [child] + child.find_children("*", "Control", true, false):
+			scaled_sizes.erase(node)
+		box.remove_child(child)
+		child.queue_free()
+
+# Le chemin tout en haut, et à droite ce qui concerne le dossier ouvert.
+func _build_folder_row(list_page: Node) -> void:
+	folder_row = HBoxContainer.new()
+	_sep(folder_row, 8)
+	list_page.add_child(folder_row)
+	list_page.move_child(folder_row, 0)
+	path_box = HFlowContainer.new()
+	path_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	path_box.add_theme_constant_override("h_separation", 6)
+	path_box.add_theme_constant_override("v_separation", 4)
+	folder_row.add_child(path_box)
+	opened_settings_button = _icon_button("", "", folder_row, func() -> void: show_folder_properties(world_subfolder))
+	for button: Button in [new_folder_button, worlds_folder_button]:
+		button.get_parent().remove_child(button)
+		folder_row.add_child(button)
+	for button: Button in [opened_settings_button, new_folder_button, worlds_folder_button]:
+		button.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		_min_size(button, Vector2(58, 46))
+	_set_picture(new_folder_button, "pinceau_dossier_plus", "Créer un dossier ici")
+	_set_picture(worlds_folder_button, "launcher_ouvrir_dossier", "Ouvrir ce dossier dans l'explorateur")
+	list_tabs_row.visible = false
+	list_help.visible = false
+	world_list.fixed_icon_size = Vector2i(LINE_IMAGE, LINE_IMAGE)
+	world_list.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+
+func _build_folder_pages(stack: Node) -> void:
+	pages.new_folder.get_child(0).text = "Nouveau dossier"
+	# Dans quel dossier va le nouveau monde.
+	create_place = _words(name_field.get_parent(), "OrbNote")
+	create_place.get_parent().move_child(create_place, 0)
+	var box := _page(stack, "Ranger")
+	pages.arrange = _page_root(box)
+	_sep(box, 10)
+	arrange_message = _words(box)
+	arrange_name = LineEdit.new()
+	arrange_name.max_length = WorldShelves.MAX_FOLDER_NAME
+	_min_size(arrange_name, Vector2(0, 46))
+	box.add_child(arrange_name)
+	arrange_name.text_submitted.connect(func(_text: String) -> void: confirm_arrange())
+	arrange_scroll = ScrollContainer.new()
+	arrange_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	arrange_scroll.follow_focus = true
+	box.add_child(arrange_scroll)
+	# Le contour du bouton choisi au clavier dépasse un peu : la place qu'il faut, et celle de la barre à droite.
+	var margin := MarginContainer.new()
+	margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for side: String in ["left", "top", "right", "bottom"]:
+		margin.add_theme_constant_override("margin_" + side, 10 if side == "right" else 4)
+	arrange_scroll.add_child(margin)
+	arrange_list = VBoxContainer.new()
+	_sep(arrange_list, 4)
+	margin.add_child(arrange_list)
+	arrange_error = _words(box)
+	arrange_button = _button("", box, confirm_arrange)
+	arrange_cancel = _button("Annuler", box, leave_folder_page)
+	_build_properties(stack)
+
+func _build_properties(stack: Node) -> void:
+	var box := _page(stack, "Propriétés du dossier")
+	pages.folder_properties = _page_root(box)
+	_sep(box, 12)
+	var header := HBoxContainer.new()
+	_sep(header, 14)
+	box.add_child(header)
+	folder_image_view = _picture(header, 72)
+	folder_title = _words(header)
+	folder_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	folder_title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_add_folder_choice(box, "old", "Versions sécurisées", "mondes_dossier_versions", {"": "Non", Folders.YES: "Oui", Folders.MAIN: "Principale"},
+		{Folders.YES: "Pour garder d'anciens mondes", Folders.MAIN: "Les anciens mondes y vont tout seuls (un seul dossier)"})
+	_add_folder_choice(box, "guard", "Protégé", "mondes_dossier_protege", {false: "Non", true: "Oui"},
+		{true: "Ses mondes ne peuvent être ni supprimés, ni changés par une autre version du jeu"})
+	folder_message = _words(box, "OrbNote")
+	folder_back = _button("Retour", box, leave_folder_page)
+
+func _add_folder_choice(parent: Node, key: String, title: String, image: String, options: Dictionary, tips: Dictionary) -> void:
+	var inset := PanelContainer.new()
+	inset.theme_type_variation = "OrbInsetDeep"
+	parent.add_child(inset)
+	var column := VBoxContainer.new()
+	_sep(column, 8)
+	inset.add_child(column)
+	# Texte en grand : les choix passent sous le titre au lieu de le couper.
+	var row := HFlowContainer.new()
+	row.add_theme_constant_override("h_separation", 8)
+	row.add_theme_constant_override("v_separation", 8)
+	column.add_child(row)
+	var heading := HBoxContainer.new()
+	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_sep(heading, 8)
+	row.add_child(heading)
+	_picture(heading, 34).texture = MenuImages.texture(image)
+	var label := _text_label()
+	label.text = title
+	label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	heading.add_child(label)
+	var choices := HBoxContainer.new()
+	_sep(choices, 8)
+	row.add_child(choices)
+	var group := ButtonGroup.new()
+	var buttons := {}
+	for value: Variant in options:
+		var button := _button(options[value], choices, func() -> void: choose_property(key, value))
+		button.theme_type_variation = "OrbTab"
+		button.toggle_mode = true
+		button.button_group = group
+		_min_size(button, Vector2(52, 0))
+		button.tooltip_text = tips.get(value, "")
+		buttons[value] = button
+	folder_choices[key] = {"buttons": buttons, "text": _words(column, "OrbNote")}
+
+# --- La liste ---
+
+func refresh_folders(preferred := "") -> void:
+	var shelf := _shelves()
+	var tree: RefCounted = shelf.tree
+	catalog = tree
+	world_list_name = "default"
+	shelf.forget_versions()
+	# Les anciens mondes posés directement dans « Mes mondes » se rangent tout seuls ; dit cette fois-là seulement.
+	# Un refus d'avant n'est pas celui de ce rangement.
+	tree.last_error = ""
+	var moved: int = shelf.auto_secure()
+	if moved > 0:
+		tidied = "%s dans « %s »." % ["Un ancien monde s'est rangé" if moved == 1 else "%d anciens mondes se sont rangés" % moved, path_text(tree.main_folder())]
+		tidied_at = Engine.get_process_frames()
+	# Le dossier ouvert a pu être renommé ou supprimé dans l'explorateur : le plus proche qui existe encore.
+	world_subfolder = tree.shown_place(world_subfolder)
+	world_list.clear()
+	world_marks = []
+	world_names = []
+	special_places = {}
+	for folder: Dictionary in tree.folders_in(world_subfolder):
+		_add_folder_line(folder)
+	var hides: bool = settings.values.get("hide_old_worlds", "off") == "on" and tree.old_of(world_subfolder).get("value") == Folders.MAIN
+	var hidden := 0
+	for item: Dictionary in tree.worlds_in(world_subfolder):
+		# Seulement ceux de la principale : ailleurs, c'est le joueur qui les a rangés.
+		if hides and is_old_world(item):
+			hidden += 1
+			continue
+		_add_list_entry(item.name, item.id)
+		add_mark(shelf.version_of(item.id), "", shelf.made_with(item.id))
+		var place: String = tree.places[item.id]
+		world_list.set_item_tooltip(world_list.item_count - 1, item.name + ("" if place == world_subfolder else "\n" + _inside_text(place)))
+	for each: Dictionary in tree.blocked_in(world_subfolder):
+		_add_blocked_line(each)
+	var removed := _removed_here()
+	for each: Dictionary in removed:
+		var entry: String = REMOVED_ENTRY + each.folder
+		_add_list_entry(each.name, entry)
+		special_places[entry] = {"list": "default", "id": "", "folder": each.path, "folder_name": each.folder, "name": each.name}
+		add_mark("", "supprimé, " + copies_text(each.count))
+		world_list.set_item_custom_fg_color(world_list.item_count - 1, version_color("unknown"))
+	_show_path()
+	_say_what_is_there(tree, shelf.last_error, hidden)
+	fit_world_names()
+	if world_list.item_count > 0:
+		var index := maxi(range(world_list.item_count).find_custom(func(at: int) -> bool: return world_list.get_item_metadata(at) == preferred), 0)
+		world_list.select(index)
+		world_list.ensure_current_is_visible()
+	_update_folder_actions()
+	shown_state = _what_is_there(removed)
+
+# Sous la liste : quoi faire, puis ce qu'il faut savoir.
+func _say_what_is_there(tree: RefCounted, tidy_error: String, hidden: int) -> void:
+	var lines: PackedStringArray = []
+	if not tree.load_notice.is_empty():
+		lines.append(tree.load_notice)
+	elif world_list.item_count > 0:
+		lines.append("Choisissez un monde à ouvrir.")
+	elif world_subfolder.is_empty():
+		lines.append("Aucun monde. Créez votre premier monde.")
+	elif hidden == 0:
+		lines.append("Ce dossier est vide.")
+	if not tree.repair_note.is_empty():
+		lines.append(tree.repair_note)
+	if tidied_at == Engine.get_process_frames():
+		lines.append(tidied)
+	if not tidy_error.is_empty():
+		lines.append("Un ancien monde n'a pas pu être rangé : " + tidy_error)
+	if hidden > 0:
+		lines.append("%s (Paramètres généraux → Mondes)." % ("1 ancien monde caché" if hidden == 1 else "%d anciens mondes cachés" % hidden))
+	for folder: Dictionary in tree.folders:
+		if reserved_name(folder.path):
+			lines.append("⚠ Le dossier « %s » est à renommer : ce nom est réservé." % path_text(folder.path))
+	list_message.text = "\n".join(lines)
+
+func _add_folder_line(folder: Dictionary) -> void:
+	var path: String = folder.path
+	var count: int = _tree().count_in(path)
+	_add_list_entry(folder_name(path), FOLDER_ENTRY + path)
+	var index := world_list.item_count - 1
+	world_list.set_item_icon(index, folder_image(path))
+	world_list.set_item_tooltip(index, folder_name(path) + "\n" + folder_tip(path, count))
+	if folder.deep:
+		world_marks.append({"text": BLOCKED.deep[0], "state": "newer"})
+	elif reserved_name(path):
+		world_marks.append({"text": "⚠ à renommer", "state": "newer"})
+	else:
+		world_marks.append({"text": worlds_text(count), "state": "unknown"})
+
+func _add_blocked_line(each: Dictionary) -> void:
+	var entry: String = BLOCKED_ENTRY + (each.folder if not each.folder.is_empty() else each.id)
+	_add_list_entry(each.name, entry)
+	special_places[entry] = {"list": "default", "id": each.id, "folder": each.folder, "folder_name": each.folder.get_file(), "name": each.name, "blocked": each.why}
+	world_marks.append({"text": BLOCKED[each.why][0], "state": "newer" if each.why == "future" else "unknown"})
+	var index := world_list.item_count - 1
+	world_list.set_item_custom_fg_color(index, version_color("unknown"))
+	world_list.set_item_tooltip(index, each.name + "\n" + BLOCKED[each.why][1])
+
+# Un monde glissé dans le dossier d'un autre monde.
+static func _inside_text(place: String) -> String:
+	return "Dans le dossier du monde « %s » : à ranger ailleurs (📦)." % place.get_file()
+
+# Chaque partie du chemin ouvre son dossier ; la dernière est celui où l'on est.
+func _show_path() -> void:
+	_clear(path_box)
+	var paths: Array = [""]
+	for name: String in world_subfolder.split("/", false):
+		paths.append(name if paths.back().is_empty() else paths.back().path_join(name))
+	for path: String in paths:
+		if not path.is_empty():
+			var arrow := Label.new()
+			arrow.text = "›"
+			arrow.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			path_box.add_child(arrow)
+		var button := _folder_button(path, path_box, enter_folder.bind(path))
+		button.set_pressed_no_signal(path == world_subfolder)
+		button.tooltip_text = WorldShelves.HELP_INSTANCE if path.is_empty() else folder_tip(path, _tree().count_in(path))
+	opened_settings_button.visible = not world_subfolder.is_empty()
+	_set_picture(opened_settings_button, "mondes_dossier_reglages", "Propriétés du dossier ouvert, « %s »" % folder_name(world_subfolder))
+
+func enter_folder(path: String, chosen := "") -> void:
+	world_subfolder = path
+	refresh_world_list(chosen)
+	if world_list.item_count > 0:
+		world_list.grab_focus()
+	else:
+		new_world_button.grab_focus()
+
+# « Retour » et Échap : un dossier plus haut, celui qu'on quitte reste choisi ; à la racine (et dans le jeu principal), l'accueil.
+func leave_worlds() -> void:
+	if real_folders and not world_subfolder.is_empty():
+		enter_folder(Folders.parent_of(world_subfolder), FOLDER_ENTRY + world_subfolder)
+	else:
+		show_page("home")
+
+# Le dossier choisi dans la liste, ou "".
+func _selected_folder() -> String:
+	var entry := _selected_entry()
+	return entry.trim_prefix(FOLDER_ENTRY) if entry.begins_with(FOLDER_ENTRY) else ""
+
+func selected_place() -> Dictionary:
+	var entry := _selected_entry()
+	return special_places.get(entry, {}) if entry.begins_with(BLOCKED_ENTRY) else super()
+
+func world_line_text(place: Dictionary) -> String:
+	if place.has("blocked"):
+		return BLOCKED[place.blocked][1]
+	var words := super(place)
+	if real_folders and not place.is_empty() and not place.id.is_empty():
+		var inside: String = _tree().places.get(place.id, "")
+		if _tree().shown_place(inside) != inside:
+			words = _inside_text(inside) + "\n" + words
+		if kept_from_here(place.id):
+			words = "Protégé, et joué en dernier avec une autre version du jeu : ici, on y joue sur une copie.\n" + words
+	return words
+
+# Protégé, et joué en dernier dans une autre version du jeu (ou jamais noté) : rien ne le change ici.
+func kept_from_here(id: String) -> bool:
+	return _tree().guarded(id) and Copies.WorldMetadata.compared(_shelves().version_of(id)) != "same"
+
+func _update_folder_actions() -> void:
+	var shelf := _shelves()
+	var tree: RefCounted = shelf.tree
+	var entry := _selected_entry()
+	var folder := _selected_folder()
+	var place := selected_place()
+	var why: String = place.get("blocked", "")
+	var gone := entry.begins_with(REMOVED_ENTRY)
+	var id: String = "" if gone or not why.is_empty() else str(place.get("id", ""))
+	var fixed: bool = not id.is_empty() and (shelf.is_newer(id) or kept_from_here(id))
+	if folder.is_empty():
+		world_line.text = world_line_text(place)
+	else:
+		# Le nombre de mondes est déjà à droite de la ligne.
+		var trouble := folder_trouble(folder)
+		world_line.text = trouble if not trouble.is_empty() else " · ".join(folder_words(folder))
+	world_line.visible = not world_line.text.is_empty()
+	open_button.disabled = entry.is_empty() or not why.is_empty()
+	open_button.text = "📂 Ouvrir le dossier" if not folder.is_empty() else ("🗂️ Voir ses copies" if gone else "▶ Ouvrir")
+	rename_button.disabled = folder.is_empty() and (id.is_empty() or fixed)
+	rename_button.tooltip_text = "Renommer" if folder.is_empty() else "Renommer ce dossier"
+	duplicate_button.disabled = id.is_empty() or shelf.is_newer(id)
+	copy_button.disabled = id.is_empty() and why != "future"
+	copies_button.disabled = place.is_empty() or why in ["deep", "lost"]
+	world_settings_button.disabled = folder.is_empty() and (id.is_empty() or fixed)
+	if folder.is_empty():
+		_set_picture(world_settings_button, "", "Paramètres du monde", "⚙️")
+	else:
+		_set_picture(world_settings_button, "mondes_dossier_reglages", "Propriétés de ce dossier")
+	# Bloqué, un monde se range quand même ailleurs : ses fichiers ne changent pas.
+	move_button.visible = true
+	move_button.disabled = folder.is_empty() and id.is_empty() and (why.is_empty() or why == "lost")
+	move_button.tooltip_text = "Ranger dans un autre dossier"
+	# Un dossier seulement vide ; d'un monde introuvable, seulement sa ligne ; jamais un monde que cette version ne sait pas lire.
+	if folder.is_empty():
+		delete_button.disabled = id.is_empty() and not gone and why != "lost"
+		delete_button.tooltip_text = "Supprimer"
+	else:
+		delete_button.disabled = tree.count_in(folder) > 0 or tree.folder_named(folder).get("deep", false)
+		delete_button.tooltip_text = "Supprimer : seulement un dossier vide" if delete_button.disabled else "Supprimer ce dossier vide" + _with_empty_ones(folder)
+
+# Supprimer un dossier vide enlève aussi ceux qu'il contient, vides comme lui.
+func _with_empty_ones(folder: String) -> String:
+	return "" if _tree().folders_in(folder).is_empty() else ", avec ses sous-dossiers vides"
+
+# --- Relire le disque : le joueur a pu ranger dans l'explorateur ---
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_WINDOW_FOCUS_IN and real_folders and page == "worlds" and is_instance_valid(menu_root) and menu_root.is_visible_in_tree():
+		read_folders_again()
+
+# Rien n'a bougé : la page ne change pas. Sinon, le même dossier et la même ligne restent choisis.
+func read_folders_again() -> void:
+	if is_instance_valid(active_world) or page == "loading":
+		return
+	_tree().reload()
+	if page == "worlds" and shown_state != _what_is_there(_removed_here()):
+		refresh_world_list(_selected_entry())
+
+# La page s'ouvre : le disque relu, et la ligne à choisir.
+func line_to_show() -> String:
+	if not real_folders:
+		return ""
+	_tree().reload()
+	var entry := next_line if not next_line.is_empty() else _selected_entry()
+	if line_follows and _tree().find_world(entry).is_empty():
+		# Sorti de « Mes mondes » : sa ligne « introuvable », là où l'on est.
+		entry = BLOCKED_ENTRY + entry
+	elif line_follows:
+		world_subfolder = _shelves().folder_of(entry)
+	next_line = ""
+	line_follows = false
+	return entry
+
+# Les mondes supprimés dont les copies restent : une ligne chacun, à la racine.
+func _removed_here() -> Array:
+	return _shelves().removed_in("default") if world_subfolder.is_empty() else []
+
+func _what_is_there(removed: Array) -> int:
+	var tree := _tree()
+	return [tree.folders, tree.blocked, tree.load_notice, tree.worlds.map(func(item: Dictionary) -> Array: return [item.id, item.name, tree.places[item.id]]), removed].hash()
+
+func reload_worlds() -> void:
+	if real_folders:
+		read_folders_again()
+	else:
+		super()
+
+# Le dossier affiché, sur le PC.
+func worlds_folder() -> String:
+	return super() if not real_folders else _tree().worlds_root.path_join(world_subfolder).trim_suffix("/")
+
+# --- Ouvrir ---
+
+# Dossier ou ligne bloquée ; faux : c'est un monde (ou un monde supprimé), la suite est la même que dans le jeu principal.
+func open_folder_line() -> bool:
+	var folder := _selected_folder()
+	if folder.is_empty():
+		return _selected_entry().begins_with(BLOCKED_ENTRY)
+	var trouble := folder_trouble(folder)
+	if trouble == DEEP_TIP:
+		return true
+	if not trouble.is_empty():
+		ask_question(trouble, [
+			["✏️ Le renommer", func() -> void: arrange_folder(folder)],
+			["📂 L'ouvrir sans le renommer", func() -> void:
+				world_subfolder = folder
+				show_page("worlds")]], func() -> void: _show_worlds(FOLDER_ENTRY + folder))
+		return true
+	enter_folder(folder)
+	return true
+
+func _show_worlds(chosen: String, words := "", follow := false) -> void:
+	if not real_folders:
+		super(chosen, words, follow)
+		return
+	next_line = chosen
+	line_follows = follow
+	show_page("worlds")
+	if not words.is_empty():
+		list_message.text = words + ("\n" + tidied if tidied_at == Engine.get_process_frames() else "")
+
+# Les mondes de cette instance (le monde de test du clavier a son catalogue à lui).
+func _in_folders() -> bool:
+	return real_folders and catalog.has_method("guarded")
+
+# Après un refus du catalogue. Vrai : le dossier de ce monde a bougé dans l'explorateur, ou un autre monde y a été glissé ; la liste, relue, le montre là où
+# il est maintenant, avec le message.
+func moved_away(id: String) -> bool:
+	var item: Dictionary = catalog.find_world(id) if _in_folders() else {}
+	if item.is_empty():
+		return false
+	var refused: String = catalog.last_error
+	var words: String = catalog.last_error if catalog.away(id) else refused
+	if not words in [catalog.MOVED % item.name, catalog.INSIDE % item.name]:
+		return false
+	_show_worlds(id, words, true)
+	return true
+
+func still_there(place: Dictionary) -> bool:
+	if not _in_folders() or catalog.find_world(place.id).is_empty() or not catalog.away(place.id):
+		return true
+	_show_worlds(place.id, catalog.last_error, true)
+	return false
+
+# Passage obligé de toute ouverture (app.gd : open_world_loading) : un monde protégé est d'abord copié, sans question, et toutes ses copies restent ;
+# joué en dernier dans une autre version du jeu, il ne s'ouvre jamais lui-même. Faux : il ne s'ouvre pas, et la page dit pourquoi.
+func ready_to_open(id: String) -> bool:
+	if not _in_folders():
+		return true
+	var place := place_of(id)
+	# Déplacé dans l'explorateur pendant une question : l'ouvrir le referait vide à son ancienne place.
+	if catalog.away(id):
+		_show_worlds(id, catalog.last_error, true)
+		return false
+	if catalog.guarded(id):
+		if ask_play_copy(id):
+			return false
+		if Copies.ensure(place.folder, catalog.find_world(id), PROTECT_WHY).is_empty():
+			_show_worlds(id, "« %s » est protégé, et sa copie de sécurité n'a pas pu se faire : il ne s'ouvre pas.\n%s" % [place.name, Copies.last_error])
+			return false
+	next_line = id
+	return true
+
+# Vrai : la question est posée.
+func ask_play_copy(id: String) -> bool:
+	if not _in_folders():
+		return false
+	_shelves().forget_versions()
+	if not kept_from_here(id):
+		return false
+	var version: String = _shelves().version_of(id)
+	var here := Copies.WorldMetadata.game_version()
+	var words := "« %s » est protégé (dossier « %s »).\n" % [place_of(id).name, folder_name(catalog.guard_of(catalog.places.get(id, "")).from)]
+	words += "On ne sait pas avec quelle version du jeu il a été joué en dernier." if version.is_empty() else "Joué en dernier avec la version du jeu %s ; ici, c'est la %s." % [version, here]
+	words += "\n\nPour qu'il ne change pas, on joue sur une copie, rangée dans « %s »." % TOP
+	if _shelves().is_newer(id):
+		words += "\nCe que la version %s ne connaît pas (objets, réglages…) manquera dans la copie." % here
+	ask_question(words, [["▶ Jouer sur une copie", func() -> void: play_on_copy(id)]], func() -> void: _show_worlds(id))
+	return true
+
+func play_on_copy(id: String) -> void:
+	var copy: Dictionary = _tree().duplicate_to(id, "")
+	if copy.is_empty():
+		_show_worlds(id, _tree().last_error, true)
+		return
+	# Posée là exprès : la copie d'un ancien monde ne part pas toute seule dans « Versions sécurisées ».
+	_tree().put(copy.id, "")
+	world_subfolder = ""
+	open_world_loading(copy.id)
+
+# --- Créer, renommer, ranger, supprimer ---
+
+# Page « Créer un monde » : le dossier où il ira, s'il y en a un d'ouvert.
+func show_create_place() -> void:
+	create_place.visible = not world_subfolder.is_empty()
+	create_place.text = "Dans « %s »." % path_text(world_subfolder)
+
+func ask_new_folder() -> void:
+	folder_name_field.text = ""
+	new_folder_message.text = "Dans « %s »." % path_text(world_subfolder)
+	show_page("new_folder")
+
+func make_new_folder() -> void:
+	var path: String = _tree().create_folder(world_subfolder, folder_name_field.text)
+	if path.is_empty():
+		new_folder_message.text = _tree().last_error
+		return
+	_show_worlds(FOLDER_ENTRY + path)
+
+# Le monde, ou le dossier, choisi dans la liste.
+func arrange_selected() -> void:
+	var folder := _selected_folder()
+	if not folder.is_empty():
+		arrange_folder(folder)
+		return
+	var place := selected_place()
+	if not place.is_empty() and not place.id.is_empty():
+		arrange_world(place.id, place.name, _selected_entry())
+
+func arrange_world(id: String, name: String, entry := "") -> void:
+	arranged = {"id": id, "name": name, "entry": entry if not entry.is_empty() else id}
+	var now: String = _tree().places.get(id, "")
+	for each: Dictionary in _tree().blocked:
+		if each.id == id:
+			now = each.place
+	pages.arrange.get_child(0).text = "Ranger le monde"
+	arrange_message.text = "Où ranger « %s » ?" % name
+	arrange_name.visible = false
+	arrange_button.text = "📦 Ranger ici"
+	_fill_places(_tree().shown_place(now), "")
+	show_page("arrange")
+
+func arrange_folder(folder: String) -> void:
+	arranged = {"folder": folder}
+	pages.arrange.get_child(0).text = "Renommer ou ranger le dossier"
+	arrange_message.text = "Son nom, et où il est rangé."
+	arrange_name.visible = true
+	arrange_name.text = folder.get_file()
+	arrange_button.text = "✔ Enregistrer"
+	_fill_places(Folders.parent_of(folder), folder)
+	show_page("arrange")
+
+# Tous les dossiers, avec leur retrait ; except : lui-même et ce qu'il contient n'en sont pas.
+func _fill_places(now: String, except: String) -> void:
+	arrange_error.text = ""
+	arrange_to = now
+	_clear(arrange_list)
+	var group := ButtonGroup.new()
+	var places := [""]
+	for each: Dictionary in _tree().folders:
+		if not each.deep and (except.is_empty() or not (each.path + "/").begins_with(except + "/")):
+			places.append(each.path)
+	for path: String in places:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 0)
+		arrange_list.add_child(row)
+		var gap := Control.new()
+		_min_size(gap, Vector2(0.0 if path.is_empty() else 26.0 * (path.count("/") + 1), 0))
+		row.add_child(gap)
+		var button := _folder_button(path, row, func() -> void: arrange_to = path)
+		button.button_group = group
+		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.tooltip_text = "\n".join(PackedStringArray([path_text(path)]) + folder_words(path))
+		button.set_pressed_no_signal(path == now)
+		button.gui_input.connect(func(event: InputEvent) -> void:
+			if event is InputEventMouseButton and event.double_click and event.button_index == MOUSE_BUTTON_LEFT:
+				arrange_to = path
+				confirm_arrange.call_deferred())
+	# Six lignes et demie au plus, puis ça défile ; celle d'aujourd'hui est montrée (show_page).
+	arrange_scroll.custom_minimum_size.y = minf(places.size(), 6.5) * 44.0 * _element_scale()
+
+func focus_arrange() -> void:
+	if arrange_name.visible:
+		arrange_name.grab_focus()
+		arrange_name.select_all()
+		return
+	for row in arrange_list.get_children():
+		if row.get_child(1).button_pressed:
+			row.get_child(1).grab_focus()
+
+func confirm_arrange() -> void:
+	if page != "arrange":
+		return
+	var tree := _tree()
+	if arranged.has("folder"):
+		var from: String = arranged.folder
+		var path: String = tree.arrange_folder(from, arrange_name.text, arrange_to)
+		if path.is_empty():
+			arrange_error.text = tree.last_error
+			return
+		# On était dedans : on y reste.
+		if world_subfolder == from or world_subfolder.begins_with(from + "/"):
+			world_subfolder = path + world_subfolder.trim_prefix(from)
+		_show_worlds(FOLDER_ENTRY + path, "" if Folders.parent_of(path) == Folders.parent_of(from) else "« %s » est maintenant dans « %s »." % [folder_name(path), path_text(arrange_to)])
+		return
+	if not tree.put(arranged.id, arrange_to):
+		if not moved_away(arranged.id):
+			arrange_error.text = tree.last_error
+		return
+	_show_worlds(arranged.id, "« %s » est maintenant dans « %s »." % [arranged.name, path_text(arrange_to)])
+
+func leave_folder_page() -> void:
+	_show_worlds(FOLDER_ENTRY + shown_folder if page == "folder_properties" else (FOLDER_ENTRY + arranged.folder if arranged.has("folder") else str(arranged.get("entry", ""))))
+
+# Faux : un monde ordinaire, ou un monde supprimé dont les copies restent : même suite que dans le jeu principal.
+func delete_folder_line() -> bool:
+	var tree := _tree()
+	var folder := _selected_folder()
+	if not folder.is_empty():
+		var words := "Le dossier vide « %s » est supprimé%s." % [folder_name(folder), _with_empty_ones(folder)]
+		if not tree.delete_folder(folder):
+			words = tree.last_error
+		refresh_world_list(FOLDER_ENTRY + folder)
+		list_message.text = words
+		return true
+	var place := selected_place()
+	if place.get("blocked", "") == "lost":
+		ask_question("« %s » est introuvable.\nEnlever sa ligne de la liste ? Rien n'est effacé sur l'ordinateur : si son dossier revient, le monde aussi." % place.name, [
+			["Enlever la ligne", func() -> void: _show_worlds("", "" if tree.delete_world(place.id) else tree.last_error)]], func() -> void: _show_worlds(BLOCKED_ENTRY + place.id))
+		return true
+	if place.is_empty() or place.has("blocked"):
+		return true
+	if place.id.is_empty() or not tree.guarded(place.id):
+		return false
+	ask_question("« %s » est protégé (dossier « %s ») : on ne peut pas le supprimer.\nPour le supprimer quand même, le ranger d'abord dans un autre dossier." % [place.name, folder_name(tree.guard_of(tree.places[place.id]).from)], [
+		["📦 Le ranger ailleurs", func() -> void: arrange_world(place.id, place.name)]], func() -> void: _show_worlds(place.id))
+	return true
+
+# --- Propriétés d'un dossier ---
+
+func show_folder_properties(path: String) -> void:
+	shown_folder = path
+	folder_message.text = ""
+	_show_properties()
+	show_page("folder_properties")
+
+func _show_properties() -> void:
+	var tree := _tree()
+	folder_image_view.texture = folder_image(shown_folder)
+	folder_title.text = "%s\n%s" % [path_text(shown_folder), worlds_text(tree.count_in(shown_folder))]
+	var old: Dictionary = tree.old_of(shown_folder)
+	var from_above: bool = not old.is_empty() and old.from != shown_folder
+	var value: String = "" if old.is_empty() else (Folders.YES if from_above else old.value)
+	var words: String = {"": "Un dossier normal.", Folders.YES: "Pour garder d'anciens mondes : ils restent toujours visibles ici.",
+		Folders.MAIN: "Les anciens mondes y vont tout seuls. Un seul dossier peut l'être : pour changer, choisir « Principale » dans un autre."}[value]
+	_show_choice("old", value, words if not from_above else _above_text(old.from), [""] if from_above else (["", Folders.YES] if value == Folders.MAIN else []))
+	var guard: Dictionary = tree.guard_of(shown_folder)
+	from_above = not guard.is_empty() and guard.from != shown_folder
+	words = "Ses mondes se jouent et se suppriment normalement." if guard.is_empty() else "On ne peut pas y supprimer un monde.\nUne copie se fait avant chaque partie, si le monde a changé.\nUne autre version du jeu y joue sur une copie."
+	_show_choice("guard", not guard.is_empty(), words if not from_above else _above_text(guard.from) + "\n" + words, [false] if from_above else [])
+
+static func _above_text(from: String) -> String:
+	return "Vient du dossier « %s », où il est rangé : à changer là-bas." % folder_name(from)
+
+func _show_choice(key: String, value: Variant, words: String, locked: Array) -> void:
+	var choice: Dictionary = folder_choices[key]
+	choice.text.text = words
+	for each: Variant in choice.buttons:
+		choice.buttons[each].set_pressed_no_signal(each == value)
+		choice.buttons[each].disabled = each in locked
+
+func choose_property(key: String, value: Variant) -> void:
+	var tree := _tree()
+	folder_message.text = ""
+	# « Oui » déjà donné par le dossier du dessus : rien à écrire dans celui-ci.
+	var now: Dictionary = tree.old_of(shown_folder) if key == "old" else tree.guard_of(shown_folder)
+	var given: bool = not now.is_empty() and now.from != shown_folder and value in [Folders.YES, true]
+	if not given:
+		var main: String = tree.main_folder()
+		if not (tree.set_old(shown_folder, value) if key == "old" else tree.set_guard(shown_folder, value)):
+			folder_message.text = tree.last_error
+		elif value is String and value == Folders.MAIN and not main.is_empty() and main != shown_folder:
+			folder_message.text = "« %s » n'est plus la principale ; ses mondes y restent." % path_text(main)
+	_show_properties()
+
+# --- Définies plus loin (app.gd) ---
+
+func _add_list_entry(_text: String, _entry: String) -> void:
+	pass

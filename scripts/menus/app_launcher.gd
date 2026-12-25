@@ -5,7 +5,7 @@ extends "res://scripts/menus/app_controls.gd"
 const StartScreen = preload("res://scripts/launcher/start_screen.gd")
 const LauncherTheme = preload("res://scripts/launcher/launcher_theme.gd")
 # Les pages où la croix ramène au bureau (0.1.3.3) : ni les questions, ni pendant un chargement ; en partie : #196.
-const DESK_PAGES := ["home", "history", "worlds", "create", "custom_world", "world_settings", "copies", "settings"]
+const DESK_PAGES := ["home", "history", "worlds", "create", "custom_world", "world_settings", "copies", "folder_properties", "settings"]
 
 var start_screen: Node
 # Paramètres ou Mondes ouverts depuis le launcher : en les fermant, on y revient.

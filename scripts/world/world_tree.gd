@@ -1,0 +1,814 @@
+extends "res://scripts/world/world_catalog.gd"
+# Le catalogue des mondes d'une instance (0.1.3.4, #441) : tous ses mondes, dans leurs vrais dossiers (format : scripts/launcher/world_folders.gd).
+# Il se comporte comme celui du jeu principal (world_catalog.gd) : mêmes fonctions, mêmes lignes ; seule change la place de chaque monde.
+# Règles (sécurité des mondes, demande de l'utilisateur) :
+# - monde.json dit tout d'un monde, même ce que cette version ne connaît pas : il est écrit avant que la liste (worlds.json) ne change ;
+# - un monde quitte la liste AVANT que son dossier ne bouge, et n'y entre qu'APRÈS : une ancienne version recrée vide un monde listé sans dossier ;
+# - un monde introuvable, illisible ou trop profond est montré (blocked), jamais recréé, jamais effacé.
+const Folders = preload("res://scripts/launcher/world_folders.gd")
+const Layout = preload("res://scripts/world/world_layout.gd")
+const MAX_FOLDER := 32
+# Un monde supprimé change d'abord de nom : coupé au milieu, il ne revient jamais à moitié effacé (fini à la prochaine lecture).
+const GOING := ".supprime-"
+const RESERVED := "^(?i)(con|prn|aux|nul|com\\d|lpt\\d)(\\..*)?$"
+
+var data := ""
+# Identifiant → dossier où il est rangé (« Souvenirs/Été » ; "" : directement dans mondes/).
+var places := {}
+# Tous les dossiers, dans l'ordre de l'écran : [{"path", "old", "guard", "deep"}] (leurs propres propriétés ; celles d'un parent : old_of, guard_of).
+var folders: Array = []
+# Ce qui est là, mais ne peut pas s'ouvrir ici : [{"id", "name", "place", "folder": son adresse ("" : introuvable), "why": "future", "damaged", "deep" ou "lost"}].
+var blocked: Array = []
+# Où créer le prochain monde (le dossier ouvert à l'écran).
+var create_in := ""
+# Anciens mondes ramenés par le joueur directement dans mondes/ : jamais rangés tout seuls.
+var stays: Array = []
+# Lignes de worlds.json dont le dossier est introuvable : gardées, montrées.
+var _lost: Array = []
+# Celles des mondes posés dans mondes/ que cette version ne sait pas ouvrir : gardées telles quelles.
+var _apart: Array = []
+# Ce qui est écrit dans chaque monde.json : {identifiant: ligne} ; et ce qu'il contient que cette version ne connaît pas.
+var _written := {}
+var _extras := {}
+# Les choix d'une version plus récente, montrés ici comme le choix d'origine, mais jamais oubliés : {identifiant: {réglage: [le vrai, celui qu'on montre]}}.
+var _newer := {}
+# Vrai pendant la lecture : chaque monde vient d'être vu à sa place, mais son monde.json ne dit pas encore tout (identifiant en double, fichier refait).
+var _reading := false
+
+func _load_worlds() -> void:
+	data = storage_path.get_base_dir()
+	worlds_root = Folders.worlds_root(data)
+	if Folders.unsettled(data) and not Layout.settle(data):
+		load_notice = "Des mondes ne sont pas encore rangés : %s Rien n'est perdu, le jeu réessaiera." % Layout.last_error
+	Copies.recover_all(data)
+	_read_folders()
+
+func _migrate_folders() -> void:
+	pass
+
+# Relit tout sur le disque (le joueur a pu ranger dans l'explorateur).
+func reload() -> void:
+	worlds = []
+	unreadable_worlds = []
+	load_error = ""
+	load_notice = ""
+	repair_note = ""
+	_load_worlds()
+
+func _read_folders() -> void:
+	places = {}
+	blocked = []
+	_lost = []
+	_apart = []
+	_written = {}
+	_extras = {}
+	_newer = {}
+	Folders.set_property(data, "", {})
+	for name: String in _names_at(worlds_root):
+		if name.begins_with(GOING):
+			Store.delete_folder(worlds_root.path_join(name))
+	var found := Folders.scan(data)
+	if not found.copies.is_empty():
+		# Des mondes supprimés dans une autre version du jeu, dont les copies restent.
+		for path: String in found.copies:
+			Copies.take_removed(data, path)
+		found = Folders.scan(data)
+	folders = found.folders
+	_one_main()
+	var kept_there: Variant = Folders.property(data, "").get(Folders.STAY)
+	stays = kept_there.filter(func(id: Variant) -> bool: return id is String) if kept_there is Array else []
+	var lines := _lines()
+	var ids := {}
+	var loaded: Array[Dictionary] = []
+	# Deux mondes au même identifiant (dossier copié dans l'explorateur, ou monde recréé vide par une ancienne version) : l'original le garde.
+	for each: Dictionary in _originals_first(found.worlds, lines):
+		var folder: String = worlds_root.path_join(each.path)
+		var name: String = each.path.get_file()
+		var at_root: bool = each.inside.is_empty()
+		var base: Dictionary = each.base
+		var line: Dictionary = lines.get(str(base.get("id", "")), {})
+		if each.state == "damaged" and at_root:
+			line = _line_at(lines, name, ids)
+			_set_aside(folder, line)
+		# La liste n'est plus à jour que ce monde que si une autre version l'a écrit (elle y garde ce que monde.json oublie).
+		var whole := Store.item_of(base)
+		whole.merge(line, at_root and not base.get(Store.PLACE) is String)
+		var item := _item_from(whole)
+		if each.state in ["deep", "mixed"] or item.is_empty() or not Store.valid_id(item.id):
+			var id := str(base.get("id", line.get("id", "")))
+			# Sans identifiant lisible, son adresse le désigne.
+			blocked.append({"id": id if not id.is_empty() and not ids.has(id) else each.path, "name": str(base.get("nom", line.get("name", name))), "place": each.inside, "folder": folder, "why": _why(each, base)})
+			if at_root and lines.has(id) and not ids.has(id):
+				_apart.append(lines[id])
+			ids[id] = true
+			continue
+		item.name = _name_of(base, name, item.name, line)
+		if ids.has(item.id):
+			item.id = _new_id(ids)
+		ids[item.id] = true
+		item.folder = name
+		places[item.id] = each.inside
+		_extras[item.id] = Store.extras_of(base)
+		_newer[item.id] = _unknown_choices(whole, item)
+		if Store.same_json(base, _whole(item)):
+			_written[item.id] = item.duplicate(true)
+		loaded.append(item)
+	var order := lines.keys()
+	var rank := func(item: Dictionary) -> int: return order.find(item.id) if item.id in order else order.size()
+	var positions := {}
+	for index in range(found.worlds.size()):
+		positions[found.worlds[index].path] = index
+	loaded.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		var first: int = rank.call(a)
+		var second: int = rank.call(b)
+		return positions.get(_path_of(a), 0) < positions.get(_path_of(b), 0) if first == second else first < second)
+	worlds = loaded
+	for id: String in lines:
+		if not ids.has(id):
+			_lost.append(lines[id])
+			blocked.append({"id": id, "name": str(lines[id].get("name", id)), "place": "", "folder": "", "why": "lost"})
+	# Ce qui a changé dans l'explorateur est noté tout de suite : la liste ne nomme plus que ce qui est vraiment là.
+	_reading = true
+	if not _save_worlds():
+		load_notice = last_error
+	_reading = false
+	for item in worlds:
+		if not Copies.take_inside(_item_folder(item), item):
+			load_notice = Copies.last_error
+	# Un dossier de mondes a toujours son dossier.json (celui du joueur, sans monde, reste tel quel) : sans lui, la 0.1.3.3 effacerait tout le dossier avec
+	# des copies de sécurité qui s'y seraient perdues (essais du 25.12).
+	for each: Dictionary in folders:
+		if count_in(each.path) > 0:
+			Folders.set_property(data, each.path, {})
+
+func _path_of(item: Dictionary) -> String:
+	return Folders.inside(data, _item_folder(item))
+
+# Les lignes de worlds.json : {identifiant: ligne}. Illisible : mis de côté ; ici, chaque monde sait tout de lui-même.
+func _lines() -> Dictionary:
+	var result := {}
+	if not FileAccess.file_exists(storage_path):
+		return result
+	var saved: Variant = Folders.read(storage_path).get("worlds")
+	if not saved is Array:
+		var kept := storage_path + ".illisible-" + Time.get_datetime_string_from_system().replace(":", "-")
+		DirAccess.rename_absolute(ProjectSettings.globalize_path(storage_path), ProjectSettings.globalize_path(kept))
+		load_notice = "La liste des mondes était illisible : mise de côté (%s) et refaite d'après leurs dossiers." % kept.get_file()
+		return result
+	for line: Variant in saved:
+		if not line is Dictionary or not line.get("id") is String or not line.get("name") is String:
+			unreadable_worlds.append(line)
+		elif not result.has(line.id):
+			# Deux fois le même monde : une seule ligne, l'autre resterait quand il change de dossier.
+			result[line.id] = line
+	return result
+
+# La ligne d'un monde posé dans mondes/ dont le monde.json manque ou ne se lit plus : la liste sait encore ce qu'il était.
+static func _line_at(lines: Dictionary, folder: String, taken: Dictionary) -> Dictionary:
+	for line: Dictionary in lines.values():
+		if str(line.get("folder", line.id)).to_lower() == folder.to_lower() and not taken.has(line.id):
+			return line
+	return {}
+
+# Un monde.json illisible n'est jamais effacé : mis de côté dans le dossier du monde, et refait d'après la liste, comme avant.
+func _set_aside(folder: String, line: Dictionary) -> void:
+	var path := folder.path_join(Store.BASE_FILE)
+	if line.is_empty() or not FileAccess.file_exists(path):
+		return
+	var kept := path + ".illisible-" + Time.get_datetime_string_from_system().replace(":", "-")
+	if DirAccess.rename_absolute(ProjectSettings.globalize_path(path), ProjectSettings.globalize_path(kept)) == OK:
+		repair_note = "« %s » : Fichier illisible mis de côté : %s ; recréé depuis la liste des mondes." % [line.name, kept.get_file()]
+
+# D'abord l'original de chaque identifiant. Cette organisation note le nom du dossier (« dossier ») : un monde recréé vide par une ancienne version ne l'a
+# pas ; puis celui que ses copies connaissent, celui qui a gardé son nom, celui de la liste.
+func _originals_first(found: Array, lines: Dictionary) -> Array:
+	var kept := Folders.known_copies(data)
+	var points := {}
+	var order := {}
+	for index in range(found.size()):
+		var each: Dictionary = found[index]
+		var id := str(each.base.get("id", ""))
+		var count := 0
+		if each.base.get(Store.PLACE) is String:
+			count += 8
+		if kept.ids.has(id) and kept.homes[kept.ids[id]].place == each.path:
+			count += 4
+		if str(each.base.get(Store.PLACE, "")) == each.path.get_file():
+			count += 2
+		if each.inside.is_empty() and str(lines.get(id, {}).get("folder", "")) == each.path:
+			count += 1
+		points[each.path] = count
+		order[each.path] = index
+	var result := found.duplicate()
+	result.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return order[a.path] < order[b.path] if points[a.path] == points[b.path] else points[a.path] > points[b.path])
+	return result
+
+# La ligne d'un monde ; {} : illisible pour cette version.
+static func _item_from(whole: Dictionary) -> Dictionary:
+	var item := whole.duplicate()
+	item.erase("folder")
+	return _entry(item)
+
+static func _unknown_choices(whole: Dictionary, item: Dictionary) -> Dictionary:
+	var result := {}
+	for key: String in ["game_mode", "death_items"] + TIME_OPTIONS.keys():
+		if whole.get(key) is String and whole[key] != item.get(key):
+			result[key] = [whole[key], item.get(key)]
+	return result
+
+# Un monde tel qu'il s'écrit : un choix d'une version plus récente reste, tant que le joueur n'en fait pas un autre.
+func _as_kept(item: Dictionary) -> Dictionary:
+	var result := item.duplicate(true)
+	var choices: Dictionary = _newer.get(item.id, {})
+	for key: String in choices:
+		if item.get(key) == choices[key][1]:
+			result[key] = choices[key][0]
+	return result
+
+# Le dossier principal copié dans l'explorateur : un seul le reste.
+func _one_main() -> void:
+	var main := ""
+	for each: Dictionary in folders:
+		if each.old == Folders.MAIN and main.is_empty():
+			main = each.path
+		elif each.old == Folders.MAIN and Folders.set_property(data, each.path, {Folders.OLD: Folders.YES}):
+			each.old = Folders.YES
+
+static func _why(each: Dictionary, base: Dictionary) -> String:
+	if not each.state.is_empty():
+		return "damaged" if each.state == "mixed" else each.state
+	var version: Variant = base.generation.get("version") if base.get("generation") is Dictionary else null
+	return "future" if (version is int or version is float) and version > Generation.VERSION else "damaged"
+
+# Son dossier a été renommé dans l'explorateur : le monde prend ce nom (choix de l'utilisateur).
+static func _name_of(base: Dictionary, folder: String, name: String, line: Dictionary) -> String:
+	if base.get(Store.PLACE) is String:
+		if base[Store.PLACE] == folder or str(base.get(Store.NEXT, "")) == folder:
+			return name
+	else:
+		# Écrit par une autre version : son dossier vient de son nom, parfois avec un numéro ; les tout premiers, de leur identifiant.
+		var clean := Store.clean_folder_name(name)
+		var short := RegEx.create_from_string(" \\(\\d+\\)$").sub(folder, "")
+		if folder in [clean, str(line.get("folder", "")), str(base.get("id", ""))] or (short != folder and clean.begins_with(short)):
+			return name
+	return folder.left(MAX_NAME_LENGTH).strip_edges()
+
+func _new_id(taken: Dictionary) -> String:
+	var id := str(rng.randi())
+	while taken.has(id):
+		id = str(rng.randi())
+	return id
+
+func _whole(item: Dictionary) -> Dictionary:
+	return Store.full_base(_as_kept(item), _extras.get(item.id, {}))
+
+# --- Écrire ---
+
+func _home(item: Dictionary) -> String:
+	return worlds_root.path_join(places.get(item.id, create_in))
+
+func _taken_folders(except_id: String = "") -> Array:
+	var item := find_world(except_id) if not except_id.is_empty() else {}
+	var home := _home(item) if not item.is_empty() else worlds_root.path_join(create_in)
+	var taken := Folders.taken_in(home)
+	if not item.is_empty():
+		taken.erase(item.folder)
+	return taken
+
+static func _names_at(folder: String) -> Array:
+	return Folders.names_in(folder)
+
+func _write_base(item: Dictionary) -> bool:
+	if _written.get(item.id) == item:
+		return true
+	# Déplacé dans l'explorateur depuis la dernière lecture : jamais refait vide à son ancienne place, ni écrit dans le monde qui l'a prise.
+	if places.has(item.id) and not _reading and away(item.id):
+		return false
+	if not Store.valid_id(item.id) or not Store.write_json(_item_folder(item).path_join(Store.BASE_FILE), _whole(item), true):
+		last_error = "Impossible d'enregistrer « %s »." % item.name
+		return false
+	_written[item.id] = item.duplicate(true)
+	return true
+
+# D'abord chaque monde qui a changé (monde.json), puis la liste des mondes posés dans mondes/, puis les noms des autres.
+func _save_worlds() -> bool:
+	for item in worlds:
+		if not _write_base(item):
+			return false
+	return _write_list(_rows()) and _write_names() and _note_places()
+
+# Les lignes de worlds.json. Deux mondes du même nom, dans des dossiers différents, sont permis ici ; une ancienne version n'en montrerait qu'un : la
+# liste donne alors un autre nom au second. without : sauf ce monde.
+func _rows(without := "") -> Array:
+	var rows := []
+	var names := []
+	for item in worlds:
+		if item.id != without and places.get(item.id, create_in).is_empty():
+			var row := _as_kept(item)
+			row.name = Copies._free_name(row.name, names)
+			names.append(row.name.to_lower())
+			rows.append(row)
+	return rows + (_apart + _lost + unreadable_worlds).filter(func(row: Variant) -> bool: return without.is_empty() or not row is Dictionary or str(row.get("id", "")) != without)
+
+# Rien n'a changé : le fichier reste tel quel.
+func _write_list(lines: Array) -> bool:
+	return (FileAccess.file_exists(storage_path) and FileAccess.get_file_as_string(storage_path) == _list_text(lines)) or super(lines)
+
+# Les copies savent où est leur monde (il a pu changer de nom ou de dossier) : une reprise coupée au milieu s'en sert.
+func _note_places() -> bool:
+	var kept := Folders.known_copies(data)
+	for item in worlds:
+		if kept.ids.has(item.id) and not Folders.note_copies(data, _item_folder(item), item.id, item.name):
+			return false
+	return true
+
+func _write_names() -> bool:
+	var paths: Array = []
+	for item in worlds:
+		if not places.get(item.id, create_in).is_empty():
+			paths.append(Folders.inside(data, _item_folder(item)))
+	# Un monde bloqué sans ligne aussi : une instance qui n'a que lui n'a pas l'air vide.
+	var listed := _apart.map(func(row: Dictionary) -> String: return row.id)
+	for each: Dictionary in blocked:
+		if each.why != "lost" and not each.id in listed:
+			paths.append(Folders.inside(data, each.folder))
+	return Folders.write_names(data, paths)
+
+func world_folder(id: String) -> String:
+	for item in worlds:
+		if item.id == id:
+			return _item_folder(item)
+	return ""
+
+func world_size(id: String) -> int:
+	return Store.folder_size(world_folder(id))
+
+func future_worlds() -> Array:
+	return []
+
+func create_world(raw_name: String, raw_seed: String = "", mode: String = MODE_DEFAULT, developer_used: bool = false, generation: Dictionary = Generation.defaults()) -> Dictionary:
+	if not create_in.is_empty() and (folder_named(create_in).is_empty() or Folders.too_deep(worlds_root.path_join(create_in).path_join("n".repeat(mini(raw_name.length(), MAX_NAME_LENGTH))))):
+		last_error = "Ce dossier n'existe plus, ou il est rangé trop profond."
+		return {}
+	if Folders.reserved(raw_name):
+		last_error = Folders.reserved_text(raw_name)
+		return {}
+	var item := super(raw_name, raw_seed, mode, developer_used, generation)
+	if not item.is_empty():
+		places[item.id] = create_in
+	return item
+
+func rename_world(id: String, raw_name: String) -> bool:
+	var before := world_folder(id)
+	var wanted := before.get_base_dir().path_join(Store.clean_folder_name(raw_name.strip_edges()))
+	if not before.is_empty() and Folders.too_deep(wanted) and wanted.length() > before.length():
+		last_error = TOO_DEEP
+		return false
+	if not before.is_empty() and away(id):
+		return false
+	if Folders.reserved(raw_name) and find_world(id).get("name", "") != raw_name.strip_edges():
+		last_error = Folders.reserved_text(raw_name)
+		return false
+	if not super(id, raw_name):
+		return false
+	# Un monde glissé dans son dossier suit.
+	var after := world_folder(id)
+	if after != before and _follow(Folders.inside(data, before), Folders.inside(data, after)):
+		_note_places()
+	return true
+
+# Vrai : son dossier n'est plus à l'adresse de la dernière lecture, ou c'est celui d'un autre monde (dossiers échangés dans l'explorateur). Regardé sur le
+# disque juste avant d'agir. sure : pour effacer, un monde.json qui ne dit pas qui il est ne suffit pas.
+func away(id: String, sure := false) -> bool:
+	var folder := world_folder(id)
+	if not folder.is_empty() and DirAccess.dir_exists_absolute(folder):
+		var there := str(Folders.read(folder.path_join(Store.BASE_FILE)).get("id", ""))
+		if there == id or (there.is_empty() and not sure):
+			return false
+	last_error = MOVED % find_world(id).get("name", id)
+	return true
+
+const MOVED := "Le dossier de « %s » a bougé dans l'explorateur."
+const INSIDE := "Un autre monde est dans le dossier de « %s » : le sortir d'abord."
+const MIXED := "Les fichiers de « %s » sont mélangés à ceux du monde où il est : les séparer dans l'explorateur."
+const TOO_DEEP := "Trop de dossiers les uns dans les autres : raccourcir un nom."
+const GUARDED := "« %s » est dans un dossier protégé : le sortir d'abord de ce dossier."
+
+func delete_world(id: String, keep_copies := false) -> bool:
+	last_error = ""
+	var folder := world_folder(id)
+	if folder.is_empty():
+		return _forget_lost(id)
+	var item := find_world(id)
+	if guarded(id):
+		last_error = GUARDED % item.name
+		return false
+	if away(id, true):
+		return false
+	# Relu sur le disque : il a pu y être glissé depuis la dernière lecture.
+	if Folders.worlds_inside(folder) > 0:
+		last_error = INSIDE % item.name
+		return false
+	var kept := Copies.home(folder)
+	for index in range(worlds.size()):
+		if worlds[index].id == id:
+			var removed: Dictionary = worlds[index]
+			worlds.remove_at(index)
+			if not _save_worlds():
+				worlds.insert(index, removed)
+				return false
+			break
+	var going := worlds_root.path_join(GOING + id)
+	if DirAccess.rename_absolute(ProjectSettings.globalize_path(folder), ProjectSettings.globalize_path(going)) != OK:
+		worlds.append(item)
+		_save_worlds()
+		last_error = "« %s » est utilisé par un autre programme : fermer l'explorateur, puis réessayer." % item.name
+		return false
+	Store.delete_folder(going)
+	_stay(id, false)
+	_written.erase(id)
+	_extras.erase(id)
+	_newer.erase(id)
+	places.erase(id)
+	if not keep_copies or Copies.count(kept) == 0:
+		Store.delete_folder(kept)
+	return true
+
+# Une ligne dont le dossier est introuvable : seule la ligne s'en va.
+func _forget_lost(id: String) -> bool:
+	for line: Dictionary in _lost:
+		if line.id == id:
+			_lost.erase(line)
+			blocked = blocked.filter(func(each: Dictionary) -> bool: return each.why != "lost" or each.id != id)
+			return _save_worlds()
+	last_error = "Ce monde n'existe plus."
+	return false
+
+# La copie va à côté de l'original ; place : ailleurs (« Protégé » : on joue sur une copie, posée dans mondes/).
+func duplicate_world(id: String) -> Dictionary:
+	return duplicate_to(id, places.get(id, ""))
+
+func duplicate_to(id: String, place: String) -> Dictionary:
+	last_error = ""
+	var from := world_folder(id)
+	if from.is_empty():
+		last_error = "Ce monde n'existe plus."
+		return {}
+	if away(id):
+		return {}
+	if Folders.worlds_inside(from) > 0:
+		last_error = INSIDE % find_world(id).name
+		return {}
+	var before := create_in
+	create_in = place
+	var copy := super.duplicate_world(id)
+	create_in = before
+	if copy.is_empty():
+		return copy
+	# Un ancien monde copié exprès dans mondes/ y reste.
+	if place.is_empty() and (id in stays or not places.get(id, "").is_empty()):
+		_stay(copy.id, true)
+	# Ce que cette version ne connaît pas suit aussi.
+	if not _extras.get(id, {}).is_empty() or not _newer.get(id, {}).is_empty():
+		_extras[copy.id] = _extras.get(id, {}).duplicate(true)
+		_newer[copy.id] = _newer.get(id, {}).duplicate(true)
+		_written.erase(copy.id)
+		_save_worlds()
+	return copy
+
+# --- Les dossiers ---
+
+func folder_named(path: String) -> Dictionary:
+	for each: Dictionary in folders:
+		if each.path == path:
+			return each
+	return {}
+
+# Dossiers et mondes directement dans celui-ci. Un monde glissé dans le dossier d'un autre se montre à côté de lui.
+func folders_in(path: String) -> Array:
+	return folders.filter(func(each: Dictionary) -> bool: return Folders.parent_of(each.path) == path)
+
+func worlds_in(path: String) -> Array:
+	return worlds.filter(func(item: Dictionary) -> bool: return shown_place(places.get(item.id, "")) == path)
+
+func blocked_in(path: String) -> Array:
+	return blocked.filter(func(each: Dictionary) -> bool: return shown_place(each.place) == path)
+
+# Le vrai dossier le plus proche : « Souvenirs/T5 » (un monde) → « Souvenirs ».
+func shown_place(path: String) -> String:
+	var place := path
+	while not place.is_empty() and folder_named(place).is_empty():
+		place = Folders.parent_of(place)
+	return place
+
+# Combien de mondes en tout, sous-dossiers compris.
+func count_in(path: String) -> int:
+	var inside := func(place: String) -> bool: return path.is_empty() or place == path or place.begins_with(path + "/")
+	return worlds.filter(func(item: Dictionary) -> bool: return inside.call(places.get(item.id, ""))).size() + blocked.filter(func(each: Dictionary) -> bool: return inside.call(each.place)).size()
+
+# Les mondes glissés dans le dossier de celui-ci.
+func inner_worlds(id: String) -> Array:
+	var path := Folders.inside(data, world_folder(id))
+	return worlds.filter(func(item: Dictionary) -> bool: return places.get(item.id, "") == path or places.get(item.id, "").begins_with(path + "/")) + blocked.filter(func(each: Dictionary) -> bool: return each.place == path or each.place.begins_with(path + "/")) if not path.is_empty() else []
+
+# D'où vient une propriété, ce dossier ou celui du dessus le plus proche : {"value", "from": chemin} ({} : aucune).
+func _property_of(path: String, key: String) -> Dictionary:
+	var place := path
+	while not place.is_empty():
+		var each := folder_named(place)
+		if not each.is_empty() and (each[key] is bool and each[key] or each[key] is String and not each[key].is_empty()):
+			return {"value": each[key], "from": place}
+		place = Folders.parent_of(place)
+	return {}
+
+func old_of(path: String) -> Dictionary:
+	return _property_of(path, "old")
+
+func guard_of(path: String) -> Dictionary:
+	return _property_of(path, "guard")
+
+func guarded(id: String) -> bool:
+	return not guard_of(places.get(id, "")).is_empty()
+
+# « Versions sécurisées principale » ; "" : pas encore faite.
+func main_folder() -> String:
+	for each: Dictionary in folders:
+		if each.old == Folders.MAIN:
+			return each.path
+	return ""
+
+# Un nom de dossier que Windows et les autres versions du jeu acceptent, ou "" (last_error).
+func clean_folder(raw: String) -> String:
+	last_error = ""
+	var name := raw.strip_edges()
+	if name.is_empty() or name.length() > MAX_FOLDER:
+		last_error = "Le nom a de 1 à %d lettres." % MAX_FOLDER
+	elif Folders.reserved(name):
+		# « copies » surtout : la 0.1.3.3 prendrait ses mondes pour des copies de sécurité, et proposerait de les supprimer.
+		last_error = Folders.reserved_text(name)
+	elif not name.is_valid_filename() or name.begins_with(".") or name.ends_with(".") or RegEx.create_from_string(RESERVED).search(name) != null:
+		last_error = "Ce nom ne va pas pour un dossier : pas de : / \\ ? * \" | % < >, ni de point au début ou à la fin."
+	return name if last_error.is_empty() else ""
+
+func _free_folder(path: String) -> bool:
+	var folder := worlds_root.path_join(path)
+	if DirAccess.dir_exists_absolute(folder) or FileAccess.file_exists(folder):
+		last_error = "« %s » existe déjà ici." % path.get_file()
+	elif Folders.too_deep(folder):
+		last_error = TOO_DEEP
+	return last_error.is_empty()
+
+# Renvoie le chemin du nouveau dossier, ou "" (last_error).
+func create_folder(parent: String, raw: String) -> String:
+	var name := clean_folder(raw)
+	if name.is_empty():
+		return ""
+	var path := name if parent.is_empty() else parent.path_join(name)
+	if not _free_folder(path):
+		return ""
+	if not Folders.set_property(data, path, {}):
+		last_error = "Impossible de créer ce dossier."
+		return ""
+	_refresh_folders()
+	return path
+
+# Nom et place d'un dossier d'un coup (tout ce qu'il contient suit) ; renvoie son nouveau chemin, ou "".
+func arrange_folder(path: String, raw: String, parent: String) -> String:
+	last_error = ""
+	if folder_named(path).is_empty() or parent == path or parent.begins_with(path + "/") or (not parent.is_empty() and folder_named(parent).is_empty()):
+		last_error = "Impossible de ranger un dossier dans lui-même."
+		return ""
+	if _gone(path) or (not parent.is_empty() and _gone(parent)):
+		return ""
+	var name := path.get_file() if raw.strip_edges() == path.get_file() else clean_folder(raw)
+	if name.is_empty():
+		return ""
+	var to := name if parent.is_empty() else parent.path_join(name)
+	if to == path:
+		return path
+	# Seulement des majuscules : Windows y voit le même dossier.
+	if to.to_lower() != path.to_lower() and not _free_folder(to):
+		return ""
+	var longer := ProjectSettings.globalize_path(worlds_root.path_join(to)).length() - ProjectSettings.globalize_path(worlds_root.path_join(path)).length()
+	if longer > 0:
+		for item in worlds:
+			if places[item.id] == path or places[item.id].begins_with(path + "/"):
+				if ProjectSettings.globalize_path(_item_folder(item)).length() + longer > Folders.ROOM:
+					last_error = TOO_DEEP
+					return ""
+	if DirAccess.rename_absolute(ProjectSettings.globalize_path(worlds_root.path_join(path)), ProjectSettings.globalize_path(worlds_root.path_join(to))) != OK:
+		last_error = "« %s » est utilisé par un autre programme : fermer l'explorateur, puis réessayer." % path.get_file()
+		return ""
+	_follow(path, to)
+	# Les copies des mondes supprimés aussi : ils reviennent là où ils étaient.
+	Folders.move_copies(data, path, to)
+	_refresh_folders()
+	_write_names()
+	return to
+
+# Un dossier de mondes/ a changé d'adresse : tout ce qui est dedans suit. Vrai : quelque chose a suivi.
+func _follow(path: String, to: String) -> bool:
+	var before := places.duplicate()
+	var moved := func(place: String) -> String: return to + place.trim_prefix(path) if place == path or place.begins_with(path + "/") else place
+	for id: String in places:
+		places[id] = moved.call(places[id])
+	for each: Dictionary in blocked:
+		each.place = moved.call(each.place)
+		if not each.folder.is_empty():
+			each.folder = worlds_root.path_join(moved.call(Folders.inside(data, each.folder)))
+	create_in = moved.call(create_in)
+	return places != before
+
+# Seulement un dossier sans aucun monde ; les fichiers du joueur ne sont jamais effacés.
+func delete_folder(path: String) -> bool:
+	last_error = ""
+	if folder_named(path).is_empty():
+		last_error = "Ce dossier n'existe plus."
+	elif count_in(path) > 0 or folder_named(path).deep:
+		last_error = "Ce dossier contient encore des mondes."
+	elif not _only_folders(worlds_root.path_join(path)):
+		last_error = "Ce dossier contient d'autres fichiers : le supprimer dans l'explorateur."
+	if not last_error.is_empty():
+		return false
+	Store.delete_folder(worlds_root.path_join(path))
+	if create_in == path or create_in.begins_with(path + "/"):
+		create_in = Folders.parent_of(path)
+	_refresh_folders()
+	return folder_named(path).is_empty()
+
+static func _only_folders(folder: String) -> bool:
+	return Folders.names_in(folder, true).all(func(name: String) -> bool: return name in [Folders.NOTE, "desktop.ini", "Thumbs.db"]) and Folders.names_in(folder).all(func(name: String) -> bool: return _only_folders(folder.path_join(name)))
+
+# Renommé ou déplacé dans l'explorateur depuis la dernière lecture : jamais refait vide à son ancienne place.
+func _gone(path: String) -> bool:
+	if DirAccess.dir_exists_absolute(worlds_root.path_join(path)):
+		return false
+	last_error = MOVED % path.get_file()
+	_refresh_folders()
+	return true
+
+func _refresh_folders() -> void:
+	folders = Folders.scan(data).folders
+
+# value : "" (rien), YES ou MAIN. Un seul dossier est le principal : on le change en en choisissant un autre.
+func set_old(path: String, value: String) -> bool:
+	last_error = ""
+	var main := main_folder()
+	if folder_named(path).is_empty() or (path == main and value != Folders.MAIN):
+		last_error = "Les anciens mondes ont toujours un dossier : choisissez d'abord un autre dossier comme principal."
+		return false
+	if _gone(path):
+		return false
+	if not Folders.set_property(data, path, {Folders.OLD: null if value.is_empty() else value}):
+		last_error = "Impossible d'écrire dans ce dossier."
+		return false
+	if value == Folders.MAIN:
+		for each: Dictionary in folders:
+			if each.old == Folders.MAIN and each.path != path:
+				Folders.set_property(data, each.path, {Folders.OLD: Folders.YES})
+	_refresh_folders()
+	return true
+
+func set_guard(path: String, guard: bool) -> bool:
+	last_error = ""
+	if not folder_named(path).is_empty() and _gone(path):
+		return false
+	if folder_named(path).is_empty() or not Folders.set_property(data, path, {Folders.GUARD: true if guard else null}):
+		last_error = "Impossible d'écrire dans ce dossier."
+		return false
+	_refresh_folders()
+	return true
+
+# --- Ranger un monde ---
+
+# to : le dossier d'arrivée ("" : directement dans mondes/). Un échec laisse tout comme avant.
+func put(id: String, to: String) -> bool:
+	if not _put(id, to):
+		return false
+	# Un ancien monde ramené dans mondes/ par le joueur y reste ; rangé ailleurs, il n'a plus besoin d'exception.
+	_stay(id, to.is_empty())
+	return true
+
+func _put(id: String, to: String) -> bool:
+	last_error = ""
+	var index := -1
+	for each in range(worlds.size()):
+		if worlds[each].id == id:
+			index = each
+	if index < 0:
+		return _put_blocked(id, to)
+	if not to.is_empty() and folder_named(to).is_empty():
+		last_error = "Ce dossier n'existe plus."
+		return false
+	var from: String = places[id]
+	if from == to:
+		return true
+	var item: Dictionary = worlds[index]
+	var old_folder := _item_folder(item)
+	if away(id):
+		return false
+	if Folders.worlds_inside(old_folder) > 0:
+		last_error = INSIDE % item.name
+		return false
+	var home := worlds_root.path_join(to)
+	var name := Store.unique_folder_name(item.folder, Folders.taken_in(home)) if Store.valid_folder_name(item.folder) else Folders.free_name(Folders.taken_in(home), item.folder)
+	if Folders.too_deep(home.path_join(name)):
+		last_error = TOO_DEEP
+		return false
+	if name != item.folder and not Copies.note_next(old_folder, name):
+		last_error = "Impossible d'enregistrer « %s »." % item.name
+		return false
+	# Il quitte la liste avant de bouger, et n'y entre qu'une fois arrivé.
+	if from.is_empty() and not _write_list(_rows(id)):
+		return false
+	places[id] = to
+	if DirAccess.rename_absolute(ProjectSettings.globalize_path(old_folder), ProjectSettings.globalize_path(home.path_join(name))) != OK:
+		places[id] = from
+		_save_worlds()
+		last_error = "« %s » est utilisé par un autre programme : fermer l'explorateur, puis réessayer." % item.name
+		return false
+	var after := item.duplicate(true)
+	after.folder = name
+	worlds[index] = after
+	return _save_worlds()
+
+# Un monde trop profond, abîmé ou d'une version plus récente : on peut encore le ranger ailleurs, ses fichiers ne changent pas.
+func _put_blocked(id: String, to: String) -> bool:
+	for each: Dictionary in blocked:
+		if each.id != id or each.folder.is_empty():
+			continue
+		if not to.is_empty() and folder_named(to).is_empty():
+			break
+		if each.place == to:
+			return true
+		if Folders.mixed(each.folder):
+			last_error = MIXED % each.name
+			return false
+		var home := worlds_root.path_join(to)
+		var target := home.path_join(Folders.free_name(Folders.taken_in(home), each.folder.get_file()))
+		if Folders.too_deep(target):
+			last_error = TOO_DEEP
+			return false
+		if each.place.is_empty() and not _write_list(_rows(id)):
+			return false
+		if DirAccess.rename_absolute(ProjectSettings.globalize_path(each.folder), ProjectSettings.globalize_path(target)) != OK:
+			_write_list(_rows())
+			last_error = "« %s » est utilisé par un autre programme : fermer l'explorateur, puis réessayer." % each.name
+			return false
+		reload()
+		return true
+	last_error = "Ce monde, ou ce dossier, n'existe plus."
+	return false
+
+# Les mondes glissés dans le dossier d'un autre en sortent, juste à côté : avant une version du jeu qui les effacerait avec lui.
+func take_out() -> bool:
+	var again := true
+	while again:
+		again = false
+		for each: Dictionary in worlds.map(func(item: Dictionary) -> Dictionary: return {"name": item.name, "folder": _item_folder(item)}) + blocked:
+			var found := Folders.inner_worlds(each.folder) if not each.folder.is_empty() else []
+			if found.is_empty():
+				continue
+			var from: String = each.folder.path_join(found[0])
+			var home: String = each.folder.get_base_dir()
+			var name := Folders.free_name(Folders.taken_in(home), from.get_file())
+			if Folders.mixed(from):
+				last_error = MIXED % from.get_file()
+				return false
+			if not Copies.note_next(from, name) or DirAccess.rename_absolute(ProjectSettings.globalize_path(from), ProjectSettings.globalize_path(home.path_join(name))) != OK:
+				last_error = INSIDE % each.name
+				return false
+			again = true
+			reload()
+			break
+	return true
+
+func _stay(id: String, here: bool) -> void:
+	if here == (id in stays):
+		return
+	if here:
+		stays.append(id)
+	else:
+		stays.erase(id)
+	Folders.set_property(data, "", {Folders.STAY: stays if not stays.is_empty() else null})
+
+# Les anciens mondes posés directement dans mondes/ vont tout seuls dans « Versions sécurisées principale », faite s'il le faut ; jamais un monde rangé
+# par le joueur, ni un monde qu'il a ramené là. is_old : world_shelves.gd. Renvoie combien ont bougé.
+func tidy_old(is_old: Callable) -> int:
+	last_error = ""
+	var old: Array = worlds.filter(func(item: Dictionary) -> bool: return places[item.id].is_empty() and not item.id in stays and is_old.call(item))
+	if old.is_empty():
+		return 0
+	var target := ready_main_folder()
+	var count := 0
+	for item: Dictionary in old:
+		if not target.is_empty() and _put(item.id, target):
+			count += 1
+	return count
+
+func ready_main_folder() -> String:
+	var target := main_folder()
+	if target.is_empty():
+		target = Layout.make_main(data)
+		_refresh_folders()
+	return target

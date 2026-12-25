@@ -47,6 +47,10 @@ try {
  $root = Split-Path -Parent $PSScriptRoot
  $logs = Join-Path $env:TEMP ('orbmeka-tests-' + [guid]::NewGuid().ToString('N'))
  New-Item -ItemType Directory -Force $logs | Out-Null
+ # Un faux dossier de données pour les tests : les journaux et les réglages du joueur (%APPDATA%\Godot) ne sont jamais touchés.
+ $realAppData = $env:APPDATA
+ $env:APPDATA = Join-Path $logs 'appdata'
+ New-Item -ItemType Directory -Force $env:APPDATA | Out-Null
  $tests = @(Get-ChildItem (Join-Path $root 'tests') -Filter '*_test.gd' | Sort-Object Name)
  if ($Only.Count -gt 0) {
   $wanted = @($Only | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() -replace '_test(\.gd)?$', '' }) + @('licences','public_launcher')
@@ -108,6 +112,7 @@ try {
  Write-Output $_.Exception.Message
 } finally {
  foreach ($item in @($running)) { Stop-OwnedTest $item.Process }
+ if ($realAppData) { $env:APPDATA = $realAppData }
  if ($logs -and (Test-Path -LiteralPath $logs)) {
   $resolvedLogs = [System.IO.Path]::GetFullPath($logs)
   $temporaryRoot = [System.IO.Path]::GetFullPath($env:TEMP).TrimEnd('\')+'\'

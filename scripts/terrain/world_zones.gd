@@ -127,6 +127,15 @@ static func valid_zone(data: Dictionary) -> bool:
 			return false
 	return true
 
+# Un fichier compressé finit par la même marque qu'à son début : sans elle, il est coupé (disque plein), et ne remplace pas le bon.
+static func _ends_well(path: String) -> bool:
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null or file.get_length() < 8:
+		return file == null
+	var start := file.get_buffer(4)
+	file.seek_end(-4)
+	return file.get_buffer(4) == start
+
 # Écriture sûre et compressée (fichier temporaire, puis remplacement).
 static func write_zone(path: String, data: Dictionary) -> bool:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(path.get_base_dir()))
@@ -137,7 +146,7 @@ static func write_zone(path: String, data: Dictionary) -> bool:
 	file.store_var(data)
 	var error := file.get_error()
 	file.close()
-	if error != OK:
+	if error != OK or not _ends_well(temporary):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(temporary))
 		return false
 	return DirAccess.rename_absolute(ProjectSettings.globalize_path(temporary), ProjectSettings.globalize_path(path)) == OK

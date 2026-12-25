@@ -80,7 +80,11 @@ func world_folder(id: String) -> String:
 	return Store.folder(worlds_root, id)
 
 func _item_folder(item: Dictionary) -> String:
-	return worlds_root.path_join(item.get("folder", item.id))
+	return _home(item).path_join(item.get("folder", item.id))
+
+# Où est rangé le dossier d'un monde (0.1.3.4 : dans une instance, un vrai dossier ; world_tree.gd).
+func _home(_item: Dictionary) -> String:
+	return worlds_root
 
 # Dossiers déjà pris : ceux des mondes et ceux présents sur le disque (jamais réutilisés ni effacés).
 func _taken_folders(except_id: String = "") -> Array:
@@ -142,7 +146,7 @@ func _rename_folder(item: Dictionary) -> void:
 	var from := _item_folder(item)
 	if wanted == item.get("folder", item.id):
 		return
-	var to := worlds_root.path_join(wanted)
+	var to := _home(item).path_join(wanted)
 	if DirAccess.dir_exists_absolute(from) and DirAccess.rename_absolute(ProjectSettings.globalize_path(from), ProjectSettings.globalize_path(to)) != OK:
 		return
 	item.folder = wanted
@@ -207,72 +211,81 @@ func _load_worlds() -> void:
 	var ids: Array[String] = []
 	var names: Array[String] = []
 	for item in data.worlds:
-		if not item is Dictionary or not item.get("id") is String or not item.get("name") is String:
+		var entry := _entry(item)
+		if entry.is_empty() or ids.has(entry.id) or names.has(entry.name.to_lower()):
 			unreadable_worlds.append(item)
 			continue
-		var seed_value: Variant = item.get("seed")
-		if not (seed_value is int or seed_value is float):
-			unreadable_worlds.append(item)
-			continue
-		# Monde d'avant 0.0.3 (sans mode) : par défaut.
-		var mode: Variant = item.get("mode", MODE_DEFAULT)
-		if not MODE_NAMES.has(mode):
-			unreadable_worlds.append(item)
-			continue
-		var clean_name: String = item.name.strip_edges()
-		if item.id.is_empty() or clean_name.is_empty() or clean_name.length() > MAX_NAME_LENGTH or ids.has(item.id) or names.has(clean_name.to_lower()) or float(seed_value) != float(int(seed_value)) or seed_value < 0 or seed_value > 4294967295:
-			unreadable_worlds.append(item)
-			continue
-		if not Generation.valid(item.get("generation", {})):
-			unreadable_worlds.append(item)
-			continue
-		ids.append(item.id)
-		names.append(clean_name.to_lower())
-		# Avant 0.0.4.10 (sans developer_used) : utilisé si le monde est en mode développeur.
-		var used: bool = item.get("developer_used", mode == MODE_DEVELOPER) == true or mode == MODE_DEVELOPER
-		var entry := {"id": item.id, "name": clean_name, "seed": int(seed_value), "mode": mode, "developer_used": used, "created": str(item.get("created", "")), "generation": Generation.normalized(item.get("generation", {}))}
-		entry.game_mode = item.get("game_mode") if GAME_MODES.has(item.get("game_mode")) else GAME_CREATIVE
-		if item.get("creative_used") == true:
-			entry.creative_used = true
-		entry.death_items = item.get("death_items") if DEATH_ITEMS.has(item.get("death_items")) else DEATH_DROP
-		for key in TIME_OPTIONS:
-			entry[key] = item.get(key) if valid_option(key, item.get(key)) else TIME_OPTIONS[key].default
-		# 0.0.8.101 : attributs du monde (seulement ceux qui ne sont pas au défaut) ; absent : monde d'avant 0.0.8.101.
-		if item.get("attributes") is Dictionary:
-			entry.attributes = clean_attributes(item.attributes)
-		# 0.1.2.4 (#199) : réglages du panneau de commandes ; absent : aucun changé.
-		var rules := clean_attributes(item.rules) if item.get("rules") is Dictionary else {}
-		if not rules.is_empty():
-			entry.rules = rules
-		# 0.0.9.2 : versions d'apparition des animaux ; absent : monde pas encore ouvert depuis 0.0.9.2.
-		if item.get("animals") is Dictionary:
-			entry.animals = clean_animals(item.animals)
-		# 0.0.5.20 : dossier au nom du monde, refusé s'il n'est pas propre (jamais de chemin dangereux).
-		if item.has("folder"):
-			if not item.folder is String or not Store.valid_folder_name(item.folder):
-				unreadable_worlds.append(item)
-				continue
-			entry.folder = item.folder
-		# 0.1.3.2 (#440) : un réglage que cette version ne connaît pas (monde d'une version plus récente) est gardé tel quel.
-		for key in item:
-			if not entry.has(key) and not key in KNOWN_KEYS:
-				entry[key] = item[key]
+		ids.append(entry.id)
+		names.append(entry.name.to_lower())
 		loaded.append(entry)
 	worlds = loaded
 	if not unreadable_worlds.is_empty():
 		load_notice = "%d monde(s) illisible(s) par cette version : conservé(s), mais pas affiché(s)." % unreadable_worlds.size()
 
+# Une ligne de la liste, vérifiée et complétée ; {} : cette version ne sait pas la lire (elle est alors gardée telle quelle).
+static func _entry(item: Variant) -> Dictionary:
+	if not item is Dictionary or not item.get("id") is String or not item.get("name") is String:
+		return {}
+	var seed_value: Variant = item.get("seed")
+	if not (seed_value is int or seed_value is float):
+		return {}
+	# Monde d'avant 0.0.3 (sans mode) : par défaut.
+	var mode: Variant = item.get("mode", MODE_DEFAULT)
+	if not MODE_NAMES.has(mode):
+		return {}
+	var clean_name: String = item.name.strip_edges()
+	if item.id.is_empty() or clean_name.is_empty() or clean_name.length() > MAX_NAME_LENGTH or float(seed_value) != float(int(seed_value)) or seed_value < 0 or seed_value > MAX_SEED:
+		return {}
+	if not Generation.valid(item.get("generation", {})):
+		return {}
+	# Avant 0.0.4.10 (sans developer_used) : utilisé si le monde est en mode développeur.
+	var used: bool = Store.is_true(item.get("developer_used")) or mode == MODE_DEVELOPER
+	var entry := {"id": item.id, "name": clean_name, "seed": int(seed_value), "mode": mode, "developer_used": used, "created": str(item.get("created", "")), "generation": Generation.normalized(item.get("generation", {}))}
+	entry.game_mode = item.get("game_mode") if GAME_MODES.has(item.get("game_mode")) else GAME_CREATIVE
+	if Store.is_true(item.get("creative_used")):
+		entry.creative_used = true
+	entry.death_items = item.get("death_items") if DEATH_ITEMS.has(item.get("death_items")) else DEATH_DROP
+	for key in TIME_OPTIONS:
+		entry[key] = item.get(key) if valid_option(key, item.get(key)) else TIME_OPTIONS[key].default
+	# 0.0.8.101 : attributs du monde (seulement ceux qui ne sont pas au défaut) ; absent : monde d'avant 0.0.8.101.
+	if item.get("attributes") is Dictionary:
+		entry.attributes = clean_attributes(item.attributes)
+	# 0.1.2.4 (#199) : réglages du panneau de commandes ; absent : aucun changé.
+	var rules := clean_attributes(item.rules) if item.get("rules") is Dictionary else {}
+	if not rules.is_empty():
+		entry.rules = rules
+	# 0.0.9.2 : versions d'apparition des animaux ; absent : monde pas encore ouvert depuis 0.0.9.2.
+	if item.get("animals") is Dictionary:
+		entry.animals = clean_animals(item.animals)
+	# 0.0.5.20 : dossier au nom du monde, refusé s'il n'est pas propre (jamais de chemin dangereux).
+	if item.has("folder"):
+		if not item.folder is String or not Store.valid_folder_name(item.folder):
+			return {}
+		entry.folder = item.folder
+	# 0.1.3.2 (#440) : un réglage que cette version ne connaît pas (monde d'une version plus récente) est gardé tel quel.
+	for key in item:
+		if not entry.has(key) and not key in KNOWN_KEYS:
+			entry[key] = item[key]
+	return entry
+
 func _save_worlds() -> bool:
+	return _write_list(worlds + unreadable_worlds)
+
+static func _list_text(lines: Array) -> String:
+	return JSON.stringify({"version": 1, "worlds": lines}, "	", true, true)
+
+func _write_list(lines: Array) -> bool:
 	var temporary := storage_path + ".tmp"
 	var file := FileAccess.open(temporary, FileAccess.WRITE)
 	if file == null:
 		last_error = "Impossible d'enregistrer la liste des mondes."
 		return false
-	file.store_string(JSON.stringify({"version": 1, "worlds": worlds + unreadable_worlds}, "	", true, true))
+	var text := _list_text(lines)
+	file.store_string(text)
 	file.flush()
 	var write_error := file.get_error()
 	file.close()
-	if write_error != OK:
+	if write_error != OK or not Store.whole(temporary, text):
 		last_error = "L'enregistrement de la liste a échoué."
 		return false
 	var result := DirAccess.rename_absolute(ProjectSettings.globalize_path(temporary), ProjectSettings.globalize_path(storage_path))
@@ -413,7 +426,7 @@ func disable_developer_mode(id: String) -> bool:
 
 # 0.1.2.4 (demande de l'utilisateur) : ce monde est-il passé au moins une fois en Créatif ? Définitif, comme « developer_used ».
 static func creative_used(item: Dictionary) -> bool:
-	return item.get("creative_used", false) == true or item.get("game_mode", GAME_CREATIVE) == GAME_CREATIVE
+	return Store.is_true(item.get("creative_used")) or item.get("game_mode", GAME_CREATIVE) == GAME_CREATIVE
 
 # 0.0.7 : mode de jeu (Survie ou Créatif) du monde, enregistré dans worlds.json et monde.json.
 func set_game_mode(id: String, game_mode: String) -> bool:

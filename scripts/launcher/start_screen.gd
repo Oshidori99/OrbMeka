@@ -445,18 +445,35 @@ func ask(what: String, worlds_read := false) -> void:
 		instances_page.say("Un instant : tes mondes se copient.")
 		return
 	# 0.1.3.2 (#440) : une autre version joue encore, ou vient de jouer : le launcher relit les mondes d'abord.
-	if what in ["home", "worlds"] and not worlds_read and (launcher_page != null or FileAccess.file_exists(LauncherPage.Launcher.notes_folder().path_join(LauncherPage.RETURN_FILE))):
+	if what in ["home", "worlds"] and not worlds_read and (launcher_page != null or not LauncherPage.notes_in(LauncherPage.Launcher.notes_folder()).is_empty()):
 		_build_launcher()
 		if launcher_page.worlds_taken():
 			launcher_page.read_worlds_then(ask.bind(what, true))
 			open("launcher")
 			return
+	# 0.1.3.4 (#441) : les mondes de cette instance d'abord dans leurs dossiers, sans figer l'écran.
+	if _to_arrange():
+		_build_launcher()
+		launcher_page.arrange_here(func() -> void:
+			_arranged = true
+			ask(what, true))
+		open("launcher")
+		return
 	wanted = what
 	if app != null:
 		_leave()
 		return
 	_show_waiting(true)
 	_ask_game()
+
+# Des mondes à ranger avant que le jeu ne se prépare (il le ferait lui-même, l'écran figé) ? Une fois rangés, plus regardé.
+var _arranged := false
+
+func _to_arrange() -> bool:
+	if app == null and not _arranged and Instances.on():
+		_arranged = Instances.worlds_settled(Instances.here, LauncherPage.Launcher.current_version())
+		return not _arranged
+	return false
 
 # Le jeu demandé n'est pas encore prêt : dit sur le panneau Jouer, ou en bas du launcher.
 func _show_waiting(on: bool) -> void:
@@ -517,6 +534,12 @@ func _process(_delta: float) -> void:
 		if launcher_page.worlds_taken():
 			_look_again = Time.get_ticks_msec() + LOOK_MS
 			launcher_page.read_worlds_quietly()
+			return
+		# Un rangement en cours, ou raté : le jeu ne se prépare pas par-dessus.
+		if launcher_page.moving or launcher_page.not_arranged:
+			return
+		if _to_arrange():
+			launcher_page.arrange_here()
 			return
 	_ask_game()
 	if ResourceLoader.load_threaded_get_status(GAME) in [ResourceLoader.THREAD_LOAD_LOADED, ResourceLoader.THREAD_LOAD_FAILED]:

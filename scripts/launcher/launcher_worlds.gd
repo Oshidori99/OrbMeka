@@ -7,6 +7,7 @@ extends ColorRect
 # Échap et le bouton choisi au départ ne changent jamais rien.
 const Notes = preload("res://scripts/launcher/launcher_notes.gd")
 const Launcher = preload("res://scripts/menus/launcher.gd")
+const Folders = preload("res://scripts/launcher/world_folders.gd")
 const MenuImages = preload("res://scripts/menus/menu_images.gd")
 const WIDTH := 0.76
 
@@ -127,14 +128,14 @@ func show_choices(choices: Array, pick: Callable, words := "") -> void:
 
 # --- Instances (0.1.3.3, #442) ---
 
-# Une question simple : buttons = [[texte, action]…] ; le dernier bouton, « Annuler », ne change rien.
+# Une question simple : answers = [[texte, action, au survol (facultatif)]…] ; le dernier bouton, « Annuler », ne change rien.
 func ask(words: String, more: String, answers: Array, cancel := "Annuler") -> void:
 	_clear(words)
 	text.text = more
 	for answer: Array in answers:
 		_button(answer[0], func() -> void:
 			close()
-			answer[1].call())
+			answer[1].call()).tooltip_text = answer[2] if answer.size() > 2 else ""
 	_safe(cancel, close)
 	_show()
 
@@ -199,6 +200,11 @@ var _world_panel: PanelContainer
 var _warning: RichTextLabel
 # Le dossier de mondes montré, par endroit : {chemin de l'instance: nom}.
 var _shown_place := {}
+# « Tout cocher », ou « Tout décocher » (0.1.3.4, #441) : tous les mondes montrés, donc ceux du dossier de mondes choisi ; [[bouton, monde]…].
+const TICK_ALL := "Tout cocher"
+const UNTICK_ALL := "Tout décocher"
+var tick_button: Button
+var _shown := []
 
 func _world_box() -> void:
 	_world_panel = PanelContainer.new()
@@ -227,8 +233,12 @@ func _world_box() -> void:
 	foot.add_child(_warning)
 
 # Chargé seulement ici : l'écran de départ s'affiche sans rien lire du jeu (tests/ecran_depart_test.gd).
+var _copies: GDScript
+
 func _group_of(world: Dictionary, version: String) -> String:
-	return load("res://scripts/world/world_copies.gd").group_for(world, version)
+	if _copies == null:
+		_copies = load("res://scripts/world/world_copies.gd")
+	return _copies.group_for(world, version)
 
 # worlds : world_copies.gd, worlds_of ; from : l'endroit d'où ils viennent ; changed : après chaque clic.
 func _show_worlds(from: String, worlds: Array, version: String, changed := Callable()) -> void:
@@ -245,8 +255,17 @@ func _show_worlds(from: String, worlds: Array, version: String, changed := Calla
 	for world: Dictionary in worlds:
 		if not world.place in places:
 			places.append(world.place)
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 12)
+	top.alignment = BoxContainer.ALIGNMENT_END
+	column.add_child(top)
 	var tabs := _flow()
-	tabs.reparent(column)
+	tabs.reparent(top)
+	tabs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tick_button = _button(TICK_ALL, func() -> void: _tick_all(from, version, changed), top)
+	tick_button.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	tick_button.visible = worlds.size() > 1
+	top.visible = worlds.size() > 1
 	var list := VBoxContainer.new()
 	list.add_theme_constant_override("separation", 8)
 	column.add_child(list)
@@ -273,6 +292,7 @@ func _fill_worlds(list: VBoxContainer, from: String, worlds: Array, version: Str
 	for old in list.get_children():
 		list.remove_child(old)
 		old.queue_free()
+	_shown = []
 	var ticked: Dictionary = _ticked.get_or_add(from, {})
 	for group: String in GROUPS:
 		var found := worlds.filter(func(world: Dictionary) -> bool: return _group_of(world, version) == group)
@@ -288,15 +308,76 @@ func _fill_worlds(list: VBoxContainer, from: String, worlds: Array, version: Str
 			var button := _toggle("%s%s · %s" % ["▲ " if group == "newer" else "", world.name, world.versions], ticked.has(world.id), flow)
 			button.theme_type_variation = "LauncherWorld_" + group
 			button.tooltip_text = GROUP_TIPS[group] % version
+			if Folders.knows(version):
+				_show_place(button, place_text(world.place))
+			_shown.append([button, world])
 			button.toggled.connect(func(on: bool) -> void:
 				if on:
 					ticked[world.id] = world
 				else:
 					ticked.erase(world.id)
-				_warn(version)
-				if changed.is_valid():
-					changed.call())
+				_ticks_changed(version, changed))
+	_name_tick_all()
 	_warn(version)
+
+func _ticks_changed(version: String, changed: Callable) -> void:
+	_name_tick_all()
+	_warn(version)
+	if changed.is_valid():
+		changed.call()
+
+func _all_shown_ticked() -> bool:
+	return not _shown.is_empty() and _shown.all(func(each: Array) -> bool: return each[0].button_pressed)
+
+func _name_tick_all() -> void:
+	tick_button.text = UNTICK_ALL if _all_shown_ticked() else TICK_ALL
+
+func _tick_all(from: String, version: String, changed: Callable) -> void:
+	var on := not _all_shown_ticked()
+	for each: Array in _shown:
+		each[0].set_pressed_no_signal(on)
+		if on:
+			_ticked[from][each[1].id] = each[1]
+		else:
+			_ticked[from].erase(each[1].id)
+	_ticks_changed(version, changed)
+
+# Le dossier où ce monde sera, dans une instance aux vrais dossiers (0.1.3.4) : le même que là d'où il vient ; "" : directement dans « Mes mondes ».
+static func place_text(place: String) -> String:
+	for start: String in ["Par défaut", "Mes mondes"]:
+		if place == start:
+			return ""
+		place = place.trim_prefix(start + " › ")
+	return place
+
+# En petit, à droite du nom.
+func _show_place(button: Button, place: String) -> void:
+	if place.is_empty():
+		return
+	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	var line := HBoxContainer.new()
+	line.alignment = BoxContainer.ALIGNMENT_END
+	line.add_theme_constant_override("separation", 5)
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	button.add_child(line)
+	var picture := TextureRect.new()
+	picture.texture = MenuImages.texture("launcher_dossier")
+	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	picture.custom_minimum_size = Vector2(20, 20)
+	var words := Label.new()
+	words.text = place
+	words.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	words.add_theme_font_size_override("font_size", roundi(button.get_theme_font_size("font_size") * 0.8))
+	words.add_theme_color_override("font_color", get_theme_color("default_color", "OrbNote"))
+	for part: Control in [picture, words]:
+		part.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		part.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		line.add_child(part)
+	line.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	line.offset_right = -12.0
+	button.custom_minimum_size.x = button.get_minimum_size().x + line.get_combined_minimum_size().x + 14.0
+	button.tooltip_text += "\nIl ira dans : " + place
 
 # Un monde coché qui peut perdre quelque chose dans cette version : dit tout de suite, sans empêcher de le copier.
 func _warn(version: String) -> void:
@@ -385,7 +466,7 @@ func _all_ticked() -> Array:
 	var result := []
 	for path: String in _ticked:
 		for id: String in _ticked[path]:
-			result.append([path, id])
+			result.append([path, id, _ticked[path][id].name])
 	return result
 
 func _try(go: Callable) -> void:

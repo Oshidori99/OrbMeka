@@ -9,9 +9,14 @@ extends RefCounted
 # - les versions installées restent communes (launcher.gd : root), la note du retour est à chaque instance (launcher.gd : notes).
 # Une instance dans la version ouverte : le programme passe dans ses données (APPDATA), sans se relancer. Une autre version : ce
 # programme-ci n'ouvre jamais ses mondes (il les rangerait à sa façon) ; il lance l'autre avec ses données.
+# - à partir de la 0.1.3.4 (#441), ses mondes sont dans de vrais dossiers (world_folders.gd) ; une version plus ancienne les cherche dans trois
+#   listes : ils changent de place avec elle, avant de la lancer (arrange_worlds).
 # Rien du jeu ici : l'écran de départ le lit avant tout le reste.
 const Launcher = preload("res://scripts/menus/launcher.gd")
 const SettingsFiles = preload("res://scripts/menus/settings_files.gd")
+const Folders = preload("res://scripts/launcher/world_folders.gd")
+# Ce qui range les mondes : du jeu, donc lu seulement au moment utile.
+const ARRANGER := "res://scripts/world/world_layout.gd"
 const NOTE := "instance.json"
 # Numéro du rangement d'une instance, gardé dans instance.json (« rangement », demande de l'utilisateur) : ce qui est où, dans son
 # dossier. Le rangement change dans une version future : un numéro de plus ici, donc un nouveau dossier à côté (FOLDER) ; y copier les
@@ -139,8 +144,12 @@ static func _write(path: String, data: Dictionary) -> bool:
 	var file := FileAccess.open(path + ".tmp", FileAccess.WRITE)
 	if file == null:
 		return false
-	file.store_string(JSON.stringify(data, "\t"))
+	var text := JSON.stringify(data, "\t")
+	file.store_string(text)
 	file.close()
+	if not FileAccess.get_size(path + ".tmp") in [-1, text.to_utf8_buffer().size()]:
+		DirAccess.remove_absolute(path + ".tmp")
+		return false
 	return DirAccess.rename_absolute(path + ".tmp", path) == OK
 
 static func is_instance(path: String) -> bool:
@@ -289,14 +298,129 @@ static func _tidy_settings() -> void:
 static func with_version(version: String) -> Array:
 	return scan().filter(func(entry: Dictionary) -> bool: return not entry.folder and entry.version == version).map(func(entry: Dictionary) -> String: return entry.path)
 
+# Les trois listes de mondes d'avant la 0.1.3.4, et le dossier de chacune.
+const LISTS := {"worlds.json": "mondes", "mondes-securises.json": "mondes-securises", "mondes-versions.json": "mondes-versions"}
+
 # Combien de mondes, sans rien lire du jeu.
 static func count_worlds(path: String) -> int:
-	var count := 0
-	var data := data_of(path)
-	for file in ["worlds.json", "mondes-securises.json", "mondes-versions.json"]:
-		var worlds: Variant = _read(data.path_join(file)).get("worlds")
-		count += worlds.size() if worlds is Array else 0
-	return count
+	return worlds_in(path).count
+
+# Les mondes d'une instance (0.1.3.4, #441) : {"count", "inside": ceux rangés dans un dossier, "guarded": dans un dossier protégé, "unsure"}. Ceux de ses
+# dossiers et ceux de ses listes, une fois chacun (par identifiant) : rangée, à moitié rangée ou abîmée, elle n'est jamais annoncée vide.
+# unsure : aucun trouvé, mais il y en a peut-être (liste illisible, dossiers trop profonds, rangement d'un launcher plus récent).
+static func worlds_in(path: String) -> Dictionary:
+	return worlds_at(path, data_of(path, true))
+
+# data : son adresse courte, donnée par data_of ; ne fait que lire, aussi dans un fil.
+static func worlds_at(path: String, data: String) -> Dictionary:
+	var result := {"count": 0, "inside": 0, "guarded": 0, "unsure": false}
+	if path.is_empty():
+		# Le jeu principal : ses listes, comme toujours.
+		for file: String in LISTS:
+			var worlds: Variant = _read(common.path_join(file)).get("worlds")
+			result.count += worlds.size() if worlds is Array else 0
+		return result
+	# Par son lien : au bout d'une longue adresse, le moteur croirait ses dossiers vides.
+	if data.is_empty():
+		data = path
+	var found := {}
+	for file: String in LISTS:
+		var rows: Variant = _read(data.path_join(file)).get("worlds")
+		result.unsure = result.unsure or (FileAccess.file_exists(data.path_join(file)) and not rows is Array)
+		# Les dossiers de ses lignes : un monde abîmé, sans identifiant lisible, n'est pas compté deux fois.
+		var listed := {}
+		for row: Variant in rows if rows is Array else []:
+			# Un simple nom (write_names) : ce monde est compté dans son dossier.
+			if row is String:
+				result.unsure = true
+				continue
+			var id := str(row.get("id", "")) if row is Dictionary else ""
+			found[id if not id.is_empty() else "%s %d" % [file, found.size()]] = true
+			if row is Dictionary:
+				listed[str(row.get("folder", id)).to_lower()] = true
+		for each: Dictionary in _world_folders(data, LISTS[file], result):
+			if not each.id.is_empty():
+				found[each.id] = true
+			elif not listed.has(each.path.to_lower()):
+				found[LISTS[file].path_join(each.path)] = true
+	result.count = found.size()
+	result.unsure = result.count == 0 and (result.unsure or layout_of(path) > LAYOUT)
+	return result
+
+# Au moins un ? Ses listes le disent presque toujours, sans regarder ses dossiers.
+static func has_worlds(path: String) -> bool:
+	return LISTS.keys().any(func(file: String) -> bool:
+		var rows: Variant = _read(data_of(path).path_join(file)).get("worlds")
+		return rows is Array and not rows.is_empty()) or count_worlds(path) > 0
+
+# [{"path", "id": "" s'il ne se lit pas}] ; mondes/ : tous ses dossiers ; à côté, les deux autres listes n'ont que des mondes.
+static func _world_folders(data: String, root_name: String, result: Dictionary) -> Array:
+	if root_name == Folders.WORLDS:
+		var seen := Folders.scan(data)
+		var guards := {}
+		for folder: Dictionary in seen.folders:
+			guards[folder.path] = folder.guard or guards.get(Folders.parent_of(folder.path), false)
+			result.unsure = result.unsure or folder.deep
+		for world: Dictionary in seen.worlds:
+			result.inside += 0 if world.inside.is_empty() else 1
+			result.guarded += 1 if guards.get(world.inside, false) else 0
+		return seen.worlds.map(func(world: Dictionary) -> Dictionary: return {"path": world.path, "id": str(world.base.get("id", ""))})
+	var place := data.path_join(root_name)
+	if not DirAccess.dir_exists_absolute(place):
+		return []
+	return Array(DirAccess.get_directories_at(place)).filter(func(name: String) -> bool:
+		return not name.begins_with(".") and FileAccess.file_exists(place.path_join(name).path_join(Folders.BASE))).map(func(name: String) -> Dictionary:
+			return {"path": name, "id": str(_read(place.path_join(name).path_join(Folders.BASE)).get("id", ""))})
+
+# --- Les mondes, là où une version du jeu les cherche (0.1.3.4, #441) ---
+
+# Ses mondes vont dans de vrais dossiers : noté avant d'en mettre un (Folders.once), même si le jeu ne l'a encore jamais ouverte. Sinon une version plus
+# ancienne serait lancée dessus sans les remettre dans ses listes.
+static func mark(path: String) -> void:
+	if not path.is_empty() and Folders.knows(version_of(path)) and not too_new(path):
+		var data := data_of(path, true)
+		if not data.is_empty() and not Folders.once(data):
+			Folders.set_property(data, "", {})
+
+# Ce qui vient d'être rangé, pour ne pas tout relire juste après : [chemin, version].
+static var _arranged := []
+
+# Rien à ranger avant de lancer cette version ? Le jeu principal ne change jamais.
+static func worlds_settled(path: String, version: String) -> bool:
+	if path.is_empty():
+		return true
+	var index := index_of(path)
+	if index.is_empty():
+		return false
+	var data := index.get_base_dir()
+	if Folders.knows(version):
+		return not Folders.unsettled(data)
+	return not Folders.once(data) or load(ARRANGER).settled(data, version)
+
+# Range les mondes de cette instance pour cette version ; long : dans un fil. Faux (last_error) : rien n'est perdu, le suivant reprend.
+static func arrange_worlds(path: String, version: String) -> bool:
+	last_error = ""
+	_arranged = []
+	if path.is_empty():
+		return true
+	if too_new(path):
+		return false
+	var index := index_of(path)
+	if index.is_empty():
+		return false
+	var arranger: GDScript = load(ARRANGER)
+	if not arranger.arrange(index.get_base_dir(), version):
+		last_error = arranger.last_error
+		return false
+	_arranged = [path, version]
+	return true
+
+# Jamais une version sur des mondes rangés pour une autre : elle les croirait partis, ou les recommencerait vides. Normalement déjà fait, dans un fil
+# (launcher_page.gd). Faux : last_error.
+static func _ready_for(path: String, version: String) -> bool:
+	var done := _arranged == [path, version]
+	_arranged = []
+	return done or worlds_settled(path, version) or arrange_worlds(path, version)
 
 static func _choose(path: String) -> void:
 	chosen = path
@@ -377,7 +501,10 @@ static func _link(link: String, path: String) -> void:
 static func launch(version: String, engine: Array = []) -> int:
 	if not on():
 		return Launcher.launch(version, engine)
+	last_error = ""
 	if gone(chosen):
+		return -1
+	if not _ready_for(chosen, version):
 		return -1
 	var home := home_of(chosen)
 	if home.is_empty():
@@ -453,6 +580,7 @@ static func create(parent: String, raw: String, version: String, settings_from :
 		DirAccess.remove_absolute(path.path_join(NOTE))
 		DirAccess.remove_absolute(path)
 		return ""
+	mark(path)
 	if settings_from == FRESH:
 		return path
 	var settings := data_of(settings_from, true).path_join("parametres")
@@ -523,9 +651,13 @@ static func arrange(path: String, raw: String, parent: String) -> String:
 	return _move(path, to.path_join(name))
 
 # Une autre version pour cette instance ; le nom du dossier la suit s'il peut (instance.json dit toujours la vraie). Son chemin, ou "".
+# Ses mondes (0.1.3.4) : remis dans les listes avant, pour une version qui ne connaît que ça ; dans de vrais dossiers après (arrange_worlds,
+# demandé par launcher_page.gd ; sinon le jeu le fait en s'ouvrant).
 static func set_version(path: String, version: String) -> String:
 	last_error = ""
 	if not is_instance(path) or not Launcher.valid_version(version) or too_new(path):
+		return ""
+	if not Folders.knows(version) and not _ready_for(path, version):
 		return ""
 	var name := name_of(path)
 	# Ses réglages aussi, rangés comme cette version les cherche.

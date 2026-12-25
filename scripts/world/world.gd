@@ -901,6 +901,9 @@ func load_zone(zone: Vector3i) -> void:
 		blocks[cell] = generated[cell]
 	# 0.0.6.18 (#175) : fichiers de zone connus depuis l'ouverture (avant : deux vérifications sur le disque par zone chargée).
 	if zone_files.has(zone):
+		if followed_frame != Engine.get_process_frames():
+			followed_frame = Engine.get_process_frames()
+			_follow_folder()
 		var saved := Zones.read_zone(save_folder.path_join(Zones.zone_file(zone)))
 		if saved.has("data"):
 			for entry in saved.data.casses:
@@ -966,6 +969,9 @@ func _save_zone(zone: Vector3i) -> bool:
 	if save_folder.is_empty():
 		dirty_zones.erase(zone)
 		return true
+	# Un autre monde a pu prendre sa place dans l'explorateur : regardé à chaque écriture.
+	if not _follow_folder():
+		return false
 	var path := save_folder.path_join(Zones.zone_file(zone))
 	# 0.0.5.8 : même fichier pour les blocs et le terrain ; zone de blocs pas chargée : ses blocs sont relus.
 	var changes := [[], []]
@@ -1017,6 +1023,25 @@ func _save_due(delta: float) -> bool:
 	unsaved_time = 0.0
 	return false
 
+# 0.1.3.4 (#441) : ce monde a pu être déplacé ou renommé dans l'explorateur pendant la partie : le retrouver par son identifiant, au lieu de refaire
+# un dossier vide à l'ancienne place. Faux : introuvable, rien n'est écrit.
+func _follow_folder() -> bool:
+	if save_id.is_empty() or str(Folders.read(save_folder.path_join(Store.BASE_FILE)).get("id", "")) == save_id:
+		return true
+	var data := Folders.data_of(save_folder)
+	var found: Array = Folders.scan(data).worlds.filter(func(each: Dictionary) -> bool: return str(each.base.get("id", "")) == save_id)
+	if not found.is_empty():
+		var same := found.filter(func(each: Dictionary) -> bool: return each.path.get_file() == save_folder.get_file())
+		save_folder = Folders.worlds_root(data).path_join((found if same.is_empty() else same)[0].path)
+		return true
+	# Toujours là, sans son monde.json (effacé ou abîmé à la main) : c'est bien lui.
+	if Folders.is_world(save_folder) and not Folders.read(save_folder.path_join(Store.BASE_FILE)).has("id"):
+		return true
+	save_error = "Le dossier de ce monde est introuvable : le remettre dans « mondes ». La partie n'est pas enregistrée."
+	_notify(save_error)
+	notice_time = 8.0
+	return false
+
 # Tests : comme sur le Web.
 var web_save_test := false
 func save_now() -> bool:
@@ -1025,6 +1050,8 @@ func save_now() -> bool:
 	inventory_unsaved = false
 	if save_folder.is_empty() or not is_instance_valid(player):
 		return true
+	if not _follow_folder():
+		return false
 	saved_at = player.global_position
 	# 0.0.5.11 : ce qui tombe encore est posé à sa place avant d'enregistrer.
 	settle_all()
@@ -2139,6 +2166,8 @@ func _stop_gestures() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_UNPAUSED and menu_open:
 		_on_menu_opened()
+	if what == NOTIFICATION_APPLICATION_FOCUS_IN and not save_id.is_empty():
+		_follow_folder()
 	# 0.0.8.13 : monde fermé : les fils de calcul du terrain s'arrêtent.
 	if what == NOTIFICATION_PREDELETE and terrain_workers != null:
 		terrain_workers.stop()
@@ -2148,6 +2177,7 @@ func _notification(what: int) -> void:
 		fps_elapsed = 0.0
 
 func _read_creation_date() -> void:
+	save_id = "" if save_folder.is_empty() or Folders.data_of(save_folder).is_empty() else str(Folders.read(save_folder.path_join(Store.BASE_FILE)).get("id", ""))
 	creation_text = WorldMetadata.read_creation(save_folder)
 	world_stats = WorldMetadata.opened(save_folder)
 

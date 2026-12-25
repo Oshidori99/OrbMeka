@@ -9,6 +9,7 @@ const Store = preload("res://scripts/world/world_store.gd")
 const Generation = preload("res://scripts/terrain/world_generation.gd")
 const Copies = preload("res://scripts/world/world_copies.gd")
 const AnimalSpecies = preload("res://scripts/animals/animal_species.gd")
+const Folders = preload("res://scripts/launcher/world_folders.gd")
 const LISTS := ["default", "secure", "versions"]
 const NAMES := Copies.LIST_NAMES
 const ICONS := {"default": "🌍", "secure": "🔒", "versions": "🕰️"}
@@ -32,7 +33,20 @@ var exceptions: Array = []
 var organization_path: String
 var last_error := ""
 
-func _init(default_catalog: Catalog) -> void:
+# 0.1.3.4 (#441) : dans une instance, de vrais dossiers (world_tree.gd, tree_shelves.gd) ; le jeu principal garde ses trois listes.
+const TREE := "res://scripts/world/world_tree.gd"
+const TREE_SHELVES := "res://scripts/world/tree_shelves.gd"
+
+# Le catalogue des mondes de ce dossier de données, et ce qui les range.
+static func open(path := "user://worlds.json") -> RefCounted:
+	return load(TREE).new(path) if Folders.on(path.get_base_dir()) else Catalog.new(path, Copies.places(path).default.root)
+
+static func of(catalog: RefCounted) -> RefCounted:
+	return load(TREE_SHELVES).new(catalog) if catalog.get("places") is Dictionary else load("res://scripts/world/world_shelves.gd").new(catalog)
+
+func _init(default_catalog: Catalog = null) -> void:
+	if default_catalog == null:
+		return
 	var path: String = default_catalog.storage_path
 	var places := Copies.places(path)
 	catalogs.default = default_catalog

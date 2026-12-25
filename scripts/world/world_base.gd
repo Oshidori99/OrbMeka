@@ -9,6 +9,7 @@ const TerrainGenerator = preload("res://scripts/terrain/terrain_generator.gd")
 const Controls = preload("res://scripts/menus/controls.gd")
 const CharacterPreview = preload("res://scripts/player/character_preview.gd")
 const Store = preload("res://scripts/world/world_store.gd")
+const Folders = preload("res://scripts/launcher/world_folders.gd")
 const Zones = preload("res://scripts/terrain/world_zones.gd")
 const TerrainMaterials = preload("res://scripts/terrain/terrain_materials.gd")
 const WorldMetadata = preload("res://scripts/world/world_metadata.gd")
@@ -95,6 +96,10 @@ var notice := ""
 var notice_time := 0.0
 # 0.0.5 : dossier du monde (world_store.gd) ; vide = rien n'est enregistré (monde lancé seul, tests).
 var save_folder := ""
+# 0.1.3.4 (#441) : l'identifiant du monde ouvert, dans une instance à vrais dossiers ; "" ailleurs (world.gd : _follow_folder).
+var save_id := ""
+# Image où son dossier a été regardé pour lire ses zones : une fois par image suffit.
+var followed_frame := -1
 # 0.0.5.1 : blocks = blocs des zones chargées (case → sorte) ; generated = terrain de la graine.
 var generated: Dictionary = {}
 var generated_by_zone: Dictionary = {}

@@ -1,8 +1,31 @@
-# OrbMeka™ — prototype 0.1.3.3
+# OrbMeka™ — prototype 0.1.3.4
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
 
 D'abord la série en cours, version par version ; puis le guide (« Lancer et choisir un monde »). Séries d'avant : [0.1.2](anciennes-versions/0.1.2.md) · [0.1.1](anciennes-versions/0.1.1.md) · [0.0.9](anciennes-versions/0.0.9.md) · [0.0.8](anciennes-versions/0.0.8.md) · [0.0.7](anciennes-versions/0.0.7.md) · [0.0.6](anciennes-versions/0.0.6.md) · [0.0.5](anciennes-versions/0.0.5.md) · [0.0.4](anciennes-versions/0.0.4.md) · [0.0.3](anciennes-versions/0.0.3.md) · [0.0.2](anciennes-versions/0.0.2.md). En deux lignes par version : [HISTORIQUE.txt](HISTORIQUE.txt).
+
+## 0.1.3.4 — De vrais dossiers de mondes dans les instances
+Demandes de l'utilisateur (#441). La génération du terrain et les animaux ne changent pas. Détail point par point : HISTORIQUE.txt. Plan de la série : ORGANISATION-0.1.3.md.
+- **Jeu principal** : rien ne change, ni ses fichiers, ni ses trois listes. Tout ce qui suit ne vaut que dans une instance en 0.1.3.4 ou plus (`Folders.on`).
+- **Dossiers** : `mondes/<dossiers…>/<monde>/` ; un monde est reconnu à son `monde.json`, qui dit maintenant tout de lui. Les propriétés d'un dossier sont dans son `dossier.json`
+  (« versions_securisees », « protege »), et valent pour ses sous-dossiers. Copies à part : `mondes-copies/<monde>/`. Format : scripts/launcher/world_folders.gd ; détail technique : ORGANISATION.txt.
+- **Code** : scripts/world/world_tree.gd (le catalogue d'une instance), tree_shelves.gd (le même accès que les trois listes), world_layout.gd (des listes aux dossiers, et retour) ;
+  la page : scripts/menus/app_folders.gd.
+- **Autres versions du jeu** : avant d'en lancer une plus ancienne, le launcher copie les mondes de l'instance, puis les remet là où elle les cherche (« Par défaut » ou « Versions sécurisées ») ; au retour, `mondes-places.json` dit où
+  était chacun. L'organisation des instances garde le numéro 1.
+- **Launcher** : « Tout cocher », la place de chaque monde gardée (world_copies.gd : `send`), une barre pendant la copie, « Réessayer » pour ceux qui n'ont pas pu être copiés ;
+  le nombre de mondes d'une instance compte ses dossiers (instances.gd : `worlds_in`).
+- **Images** : sources_blender/menus/generer_images_mondes.py. Captures : tools/capture_dossiers.gd, tools/capture_launcher_dossiers.gd.
+- **Monde déplacé pendant la partie** : world.gd (`_follow_folder`) le retrouve par son identifiant avant d'enregistrer ; introuvable, rien n'est écrit. Dans les menus,
+  world_tree.gd (`away`) lit quel monde est dans le dossier juste avant d'agir.
+- **Écrire et effacer** : chaque fichier est relu en taille avant de remplacer l'ancien (disque plein) ; effacer refuse une adresse vide ou trop courte (world_store.gd).
+- **Tests** : run_all.ps1 donne un faux dossier de données aux tests ; avant, leurs journaux remplaçaient ceux du joueur dans OrbMeka/logs.
+- **Nouveaux tests** : dossiers_mondes, dossiers_mondes_abimes, dossiers_partie, rangement_mondes, rangement_coupures, dossiers_menu, launcher_dossiers. **Tests réussis** en local : 33 fichiers (mondes, copies, launcher, instances, menus, sauvegarde, juridiques). **Essais avec le vrai code d'anciennes versions** (0.0.8.115, 0.1.2.6, 0.1.3.2, 0.1.3.3 ;
+  tools/essais_versions/essais.py) : à compléter.
+- **Limites** : instances sous Windows seulement ; le launcher de la 0.1.3.3 ne range pas les mondes avant de lancer une version plus ancienne : ceux des dossiers y sont invisibles, mais
+  toujours là ; « copies », « zones » et « eau » sont réservés au jeu (`Folders.reserved` ; la 0.1.3.3 prendrait les mondes d'un dossier « copies » pour des copies de sécurité).
+- **Suite** : 0.1.3.5, un launcher par instance (#445).
+- **À tester** : dans une instance, Mes mondes : créer un dossier, y ranger un monde (le carton) ; ses propriétés → Protégé ; puis renommer le dossier d'un monde dans l'explorateur et revenir dans le jeu.
 
 ## 0.1.3.3 — Instances : une version du jeu, avec ses mondes à elle
 Demandes de l'utilisateur (#442). La génération du terrain et les animaux ne changent pas. Détail point par point : HISTORIQUE.txt. Plan de la série : ORGANISATION-0.1.3.md.
@@ -62,6 +85,7 @@ Début de la série 0.1.3 — Paramètres 5 : Launcher et PC. Demandes de l'util
 3. **Créer un monde** : son nom, une graine si l'on veut (sinon au hasard), Survie ou Créatif, la difficulté, puis **Créer**.
 4. Un monde existant : double-clic, Entrée ou **Ouvrir**. On peut le renommer, le dupliquer, le supprimer (confirmation demandée), et en faire
    des **copies de sécurité**. À droite de son nom : la version du jeu qui l'a ouvert (vert : celle-ci, bleu : plus ancienne, ▲ : plus récente).
+   Dans une instance en 0.1.3.4 ou plus : de vrais dossiers, avec leur chemin en haut, à la place des trois onglets.
 5. En jeu, la souris est prise ; **Échap** ouvre la pause et la libère (interrupteur « Le jeu continue pendant la pause » : non par défaut) ; **F1** ou « Retour aux mondes » quitte la partie.
 
 Les menus marchent aussi au clavier : Tab, flèches, Entrée, Espace ; Échap revient en arrière.
@@ -72,9 +96,10 @@ Créatif, un exemple de chaque arbre, plante, rocher, matière du sol et animal,
 ## Mondes sauvegardés
 Un dossier par monde : user://mondes/<nom du monde>/ (détail des fichiers : CLAUDE.md, « Données joueur »). Seulement les
 changements par rapport à la graine. Sauvegarde : pause, retour aux mondes, fermeture (navigateur compris) et toutes les 45 s.
-Un nom : 48 caractères au plus, jamais deux fois le même. Un fichier illisible est gardé, jamais remplacé par du vide.
+Un nom : 48 caractères au plus, jamais deux fois le même (dans une instance, l'explorateur de Windows peut en faire deux, dans deux dossiers). Un fichier illisible est gardé, jamais remplacé par du vide.
 Les mondes d'une ancienne génération vont dans « Versions sécurisées » : ils s'ouvrent toujours et ne changent jamais.
 Copies de sécurité : dans le dossier du monde, copies/<date> <heure> - version <X.Y.Z>/ (scripts/world/world_copies.gd).
+Dans une instance (0.1.3.4 ou plus) : de vrais dossiers dans mondes/, autant qu'on veut, et les copies à part, dans mondes-copies/<monde>/.
 
 ## Mode du monde
 - **Survie** ou **Créatif** : choisi à la création, on peut en changer dans la pause.
@@ -99,7 +124,7 @@ Toutes se changent dans Paramètres → Contrôles ; l'aide complète est dans l
 ## Organisation
 - scenes/start.tscn / scripts/launcher/ : écran de départ et launcher.
 - scenes/main.tscn / scripts/menus/app.gd : accueil, navigation, liste, création, retour de partie.
-- scripts/world/world_catalog.gd : liste des mondes (worlds.json) ; scripts/world/world_store.gd : dossier de chaque monde.
+- scripts/world/world_catalog.gd : liste des mondes (worlds.json) ; scripts/world/world_store.gd : dossier de chaque monde ; scripts/world/world_tree.gd : les mondes d'une instance, dans leurs dossiers.
 - scenes/world.tscn / scripts/world/ : scène de jeu, en huit parties (détail : ORGANISATION.txt).
 - scripts/terrain/terrain_generator.gd : profils et cellules déterministes, séparés de l'affichage.
 - scripts/player/player.gd : caméra, déplacements, collisions et commandes.

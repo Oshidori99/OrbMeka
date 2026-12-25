@@ -98,7 +98,10 @@ Suivi du travail : GitHub Project https://github.com/users/Oshidori99/projects/1
   - launcher : launcher/ (versions installées ; bibliotheque.json : versions jouées, enregistrées et dossiers ; retour.json : mondes à relire après une autre version).
   - instances (0.1.3.3, #442, Windows ; scripts/launcher/instances.gd) : à côté du dossier OrbMeka (« Jeu principal », jamais déplacé ni renommé),
     OrbMeka-versions/OrbMeka-instances-<LAYOUT>/ : de vrais dossiers, une instance = « <nom> - <version> » avec instance.json et les mêmes données que
-    ci-dessus ; lues par un lien Windows (launcher/liens/) et APPDATA. Trois numéros à part : le jeu, `LAUNCHER`, `LAYOUT`. Le « bureau » = l'écran de départ.
+    ci-dessus ; lues par un lien Windows (launcher/liens/) et APPDATA. **En 0.1.3.4 ou plus (#441), ses mondes sont dans de vrais dossiers** (format :
+    scripts/launcher/world_folders.gd ; catalogue : scripts/world/world_tree.gd ; passage des trois listes aux dossiers et retour : world_layout.gd) : mondes/<dossiers…>/<monde>/, propriétés
+    d'un dossier dans dossier.json (« versions_securisees », « protege »), copies à part dans mondes-copies/<monde>/ ; worlds.json = seulement les mondes posés directement dans mondes/,
+    mondes-versions.json = seulement des noms (pour le launcher de la 0.1.3.3). Trois numéros à part : le jeu, `LAUNCHER`, `LAYOUT`. Le « bureau » = l'écran de départ.
     Paramètres du bureau, d'Instances, du launcher et du rapport de plantage (engrenages, vides pour l'instant) : OrbMeka-versions/OrbMeka-parametres/<app>/ (Instances.own_settings).
   - cache : cache/graines/ (0.0.9.21, plan de la graine, au plus 4 fichiers, effaçable : jamais une donnée du monde).
 
@@ -114,7 +117,8 @@ Tout est dans %APPDATA%/Godot/app_userdata/. **Aucun monde ne doit jamais être 
 - **Une copie avant tout changement** : version d'une instance changée, version plus ancienne lancée, copie de sécurité reprise, fichiers renommés. Une
   conversion ratée remet tout comme avant ; écrire à côté puis remplacer, jamais un fichier à moitié écrit.
 - **Un programme n'ouvre jamais les mondes d'une instance d'une autre version** : il lance cette version-là. Ne jamais toucher à ce qui vient d'un numéro plus grand.
-- **worlds.json** : un monde dont le dossier a bougé y est recréé **vide** par les versions 0.0.5.20 à 0.1.3.2 : ne jamais y laisser un monde rangé ailleurs.
+- **worlds.json** : un monde dont le dossier a bougé y est recréé **vide** par les versions 0.0.5.20 à 0.1.3.3 : ne jamais y laisser un monde rangé ailleurs. Un monde quitte sa
+  liste **avant** de bouger, et n'entre dans une liste qu'**après** être arrivé (world_layout.gd). Vrai code des anciennes versions : `py -3.13 tools\essais_versions\essais.py`.
 - **Supprimer** : une instance va dans la corbeille de Windows, jamais effacée pour de bon ; jamais celle où l'on est, ni le jeu principal.
 - **Liens Windows** (launcher/liens/, shader_cache d'une instance) : enlever le lien seul, jamais effacer en passant à travers. Adresse d'un dossier : au plus 252
   lettres, sinon le moteur le croit vide, sans erreur.
@@ -170,10 +174,17 @@ Les tests juridiques (licences, aucun autre jeu cité) passent **toujours**, mê
 arrête tout au-delà de 90 % et coupe un test qui dépasse 2 Go. 6 tests à la fois par défaut, réduits à 3 au-delà
 de 75 % de mémoire ou de 85 % de processeur (jamais d'arrêt à cause du processeur). Ne jamais lancer de tests depuis deux sessions à la fois ;
 utiliser -Jobs 2 si le PC est en mode économie d'énergie ou si d'autres gros programmes tournent (Blender, éditeur Godot).
+**Un sous-agent vérifie tout ce que fait Claude** (demande de l'utilisateur, 25.12), à chaque version, en effort extra : il relit toutes les commandes de
+Claude et de ses agents (transcriptions de la séance) et dit si l'une était risquée pour le PC, les vrais mondes, le dépôt ou les données privées
+(effacer, écraser, arrêter un programme, télécharger, réglages de Windows, Git). Une fois avant de publier ; il lit seulement, et son rapport va à l'utilisateur.
+**Pool non paginé de Windows** (demande de l'utilisateur, 25.12) : il monte quand Claude travaille ; le jeu lui-même n'y est pour rien (mesuré). **À chaque version,
+un sous-agent le surveille** du début à la fin (`tools\surveiller_pool.ps1`), dit si ce sont les commandes de Claude, et le chiffre au rapport de fin. Claude lance
+le moins de programmes possible : un seul script qui fait tout, jamais un programme par fichier (`xargs -I`, `find -exec … \;`, boucle de `grep` ou de `git`).
 Godot : C:\Users\Dev\Desktop\Godot_v4.7.2-stable_win64.exe (le même que run_all.ps1 et tools\mesurer.ps1). Le
 « …_console.exe » ne marche que posé à côté de lui : il est dans ..\ (Desktop\OrbMeka) depuis le 12.12, donc inutilisable là.
-Un seul test : `& '<Godot>' --headless --path . --script res://tests/<nom>_test.gd | Out-Host` (le « | Out-Host » fait
-attendre la fin du test et affiche sa sortie).
+Un seul test : `$env:APPDATA="$PWD\.godot\essais\appdata"; & '<Godot>' --headless --path . --script res://tests/<nom>_test.gd | Out-Host`
+(le « | Out-Host » fait attendre la fin du test et affiche sa sortie). **Toujours un faux APPDATA**, pour un test, une capture ou une mesure : sinon ses
+journaux remplacent ceux du joueur dans OrbMeka/logs (trouvé le 25.12 ; run_all.ps1 le fait tout seul). Une limite de temps à chaque lancement.
 Ce qui ne peut être vérifié qu'en jouant (aspect, souris) est signalé comme « à tester manuellement ».
 Fenêtre du jeu ouverte par Claude (captures, mesures) : **la plus discrète possible** : petite (480 × 270), sans bord,
 tout dans le coin en bas à droite de l'écran (ou hors écran), sans prendre le clavier (WINDOW_FLAG_NO_FOCUS) et
@@ -193,7 +204,7 @@ Web : ne pas mesurer dans le navigateur intégré de Claude (environ 1 FPS) ni y
 - **Tous les tests GitHub une version sur 3** : `[tests]` à la fin du titre du commit (l'Action Dev les lance alors ; aussi à la main), push sur
   `dev`, attendre son résultat et corriger (un nouveau push arrête ces tests : préparer la suite sans rien envoyer) ; publier **une fois verte**.
 - **Aussi avec tous les tests**, sans attendre la 3e : la **dernière version d'une série**, et la correction d'un **bug grave**.
-  Compteur dans la mémoire (publish-every-third.md) ; derniers tests complets : 0.1.3.3, les prochains : 0.1.3.6.
+  Compteur dans la mémoire (publish-every-third.md) ; derniers tests complets : 0.1.3.4 (elle touche tous les mondes d'une instance), les prochains : 0.1.3.7.
 - **Toujours le plus d'agents possible, d'office** (choix de l'utilisateur, 25.12) : dès qu'un travail se découpe, lancer autant de sous-agents que c'est
   utile et sûr, sans attendre qu'il le demande ; s'il le demande, c'est oui d'avance. Seule exception : un risque (mémoire, même fichier, données du
   joueur) ou une contre-indication de Claude (petite tâche, étapes qui dépendent l'une de l'autre) : le dire alors en une ligne. Limites juste dessous.

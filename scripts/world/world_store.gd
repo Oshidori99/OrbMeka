@@ -23,18 +23,26 @@ static func valid_id(id: String) -> bool:
 static func folder(root: String, id: String) -> String:
 	return root.path_join(id)
 
+# Disque plein, fichier tenu par un autre programme : le moteur ne dit pas toujours qu'un petit fichier n'a pas pu s'écrire. Sa taille le dit.
+static func whole(path: String, text: String) -> bool:
+	var size := FileAccess.get_size(path)
+	return size < 0 or size == text.to_utf8_buffer().size()
+
 # exact (0.1.3.2) : nombres à virgule écrits en entier, comme dans worlds.json.
 static func write_json(path: String, data: Variant, exact := false) -> bool:
+	if not path.is_absolute_path():
+		return false
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(path.get_base_dir()))
 	var temporary := path + ".tmp"
 	var file := FileAccess.open(temporary, FileAccess.WRITE)
 	if file == null:
 		return false
-	file.store_string(JSON.stringify(data, "	", true, exact))
+	var text := JSON.stringify(data, "	", true, exact)
+	file.store_string(text)
 	file.flush()
 	var error := file.get_error()
 	file.close()
-	if error != OK:
+	if error != OK or not whole(temporary, text):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(temporary))
 		return false
 	return DirAccess.rename_absolute(ProjectSettings.globalize_path(temporary), ProjectSettings.globalize_path(path)) == OK
@@ -62,7 +70,7 @@ static func base_data(item: Dictionary) -> Dictionary:
 		"mode_developpeur_utilise": item.get("developer_used", false), "creation": item.get("created", ""), "terrain": "blocs", "generation": item.get("generation", {}).duplicate(true),
 		"mode_de_jeu": item.get("game_mode", "creative"),
 		# 0.1.2.4 : passé au moins une fois en Créatif (définitif).
-		"creatif_utilise": item.get("creative_used", false) == true or item.get("game_mode", "creative") == "creative",
+		"creatif_utilise": is_true(item.get("creative_used")) or item.get("game_mode", "creative") == "creative",
 		# 0.0.8.1 (#205) : objets à la mort : « drop » (tombent sur place) ou « keep » (gardés).
 		"objets_a_la_mort": item.get("death_items", "drop"),
 		# 0.0.8.43 : le jour et la nuit.
@@ -80,6 +88,70 @@ static func base_data(item: Dictionary) -> Dictionary:
 	if item.has("rules"):
 		data.regles = item.rules.duplicate()
 	return data
+
+# --- 0.1.3.4 (#441) : dans une instance, monde.json dit tout d'un monde, comme sa ligne de worlds.json ---
+
+# monde.json → la ligne du monde dans la liste (world_catalog.gd).
+const BASE_KEYS := {"id": "id", "nom": "name", "graine": "seed", "mode": "mode", "mode_developpeur_utilise": "developer_used", "creation": "created",
+	"generation": "generation", "mode_de_jeu": "game_mode", "creatif_utilise": "creative_used", "objets_a_la_mort": "death_items", "jour_et_nuit": "day_cycle",
+	"duree_jour": "day_length", "cycle_lune": "moon_cycle", "rattraper_le_temps": "catch_up", "difficulte": "difficulty", "attributs": "attributes",
+	"animaux": "animals", "regles": "rules"}
+# Les réglages du monde que cette version du jeu ne connaît pas, gardés tels quels.
+const OTHERS := "autres_reglages"
+# Le nom de son dossier quand monde.json a été écrit : s'il a changé, le joueur l'a renommé dans l'explorateur.
+const PLACE := "dossier"
+# Le nom qu'il aura une fois déplacé, écrit juste avant : coupé entre les deux, ce n'est pas le joueur qui l'a renommé.
+const NEXT := "dossier_suivant"
+
+# Un fichier retouché à la main peut contenir n'importe quoi : « x == true » arrête le programme si x est un texte.
+static func is_true(value: Variant) -> bool:
+	return value is bool and value
+
+static func item_of(base: Dictionary) -> Dictionary:
+	var item := {}
+	for key: String in BASE_KEYS:
+		if base.has(key):
+			item[BASE_KEYS[key]] = base[key]
+	# Absents d'une ligne tant qu'il n'y a rien à dire.
+	if not is_true(item.get("creative_used")):
+		item.erase("creative_used")
+	if item.get("animals") is Dictionary and item.animals.is_empty():
+		item.erase("animals")
+	if base.get(OTHERS) is Dictionary:
+		item.merge(base[OTHERS])
+	return item
+
+# Ce que monde.json contient de plus que ce que cette version y écrit.
+static func extras_of(base: Dictionary) -> Dictionary:
+	var result := {}
+	for key: String in base:
+		if not BASE_KEYS.has(key) and not key in ["format", "terrain", OTHERS, PLACE, NEXT]:
+			result[key] = base[key]
+	# Écrits autrement par une version plus récente : ils restent.
+	if (base.get("format") is float or base.get("format") is int) and base.format > FORMAT:
+		result.format = base.format
+	if base.get("terrain") is String and base.terrain != "blocs":
+		result.terrain = base.terrain
+	return result
+
+static func full_base(item: Dictionary, extras := {}) -> Dictionary:
+	var data := base_data(item)
+	for key: String in {"attributs": "attributes", "animaux": "animals"}:
+		if not item.has(BASE_KEYS[key]):
+			data.erase(key)
+	var others := {}
+	for key: String in item:
+		if key != "folder" and not key in BASE_KEYS.values():
+			others[key] = item[key]
+	if not others.is_empty():
+		data[OTHERS] = others
+	data[PLACE] = str(item.get("folder", item.id))
+	data.merge(extras, true)
+	return data
+
+# Le même contenu, une fois écrit ? (JSON ne connaît que les nombres à virgule.)
+static func same_json(read: Variant, wanted: Variant) -> bool:
+	return JSON.parse_string(JSON.stringify(wanted, "", true, true)) == JSON.parse_string(JSON.stringify(read, "", true, true))
 
 static func valid_base(data: Dictionary) -> bool:
 	return preload("res://scripts/terrain/world_generation.gd").valid(data.get("generation", {})) and data.get("id") is String and data.get("nom") is String and (data.get("graine") is float or data.get("graine") is int)
@@ -120,13 +192,22 @@ static func copy_folder(from: String, to: String, skip: Array = []) -> bool:
 	return true
 
 static func delete_folder(path: String) -> bool:
+	# Garde-fou : une adresse vide, incomplète ou trop courte (C:/, C:/Users/quelqu'un) n'est jamais un dossier du jeu.
+	var full := ProjectSettings.globalize_path(path).simplify_path().trim_suffix("/")
+	if not path.is_absolute_path() or full.count("/") < (3 if full.contains(":") else 2):
+		push_error("Effacement refusé : « %s »" % path)
+		return false
 	var dir := DirAccess.open(path)
 	if dir == null:
 		return not DirAccess.dir_exists_absolute(path)
 	# Les fichiers cachés aussi (desktop.ini, noms en « . » sous Linux) : sinon le dossier resterait.
 	dir.include_hidden = true
 	for sub in dir.get_directories():
-		delete_folder(path.path_join(sub))
+		# Un lien (raccourci de dossier) : lui seul s'en va, jamais ce qu'il montre.
+		if dir.is_link(sub):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(path.path_join(sub)))
+		else:
+			delete_folder(path.path_join(sub))
 	for name in dir.get_files():
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path.path_join(name)))
 	return DirAccess.remove_absolute(ProjectSettings.globalize_path(path)) == OK

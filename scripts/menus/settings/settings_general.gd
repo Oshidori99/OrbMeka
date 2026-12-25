@@ -15,8 +15,13 @@ const GENERAL_PAGES := {
 	}],
 }
 
+# 0.1.3.4 (#441) : dans une instance, les propriétés des dossiers remplacent « Dossiers sécurisés » et « Ranger les anciens mondes ».
+const INSTANCE_WORLDS := ["reglage_mondes", {
+	"Mondes": {"keys": ["hide_old_worlds"], "help": ["", "Liste des mondes : anciens mondes.", "Ancien monde : son terrain ou ses animaux sont d'une version plus ancienne que ceux du jeu. Il se range tout seul dans le dossier « Versions sécurisées principale » (propriétés d'un dossier, dans Mes mondes). Cacher : les anciens mondes de ce dossier n'apparaissent plus ; ceux des autres dossiers restent toujours visibles."]},
+}]
+
 func _build_general_section(parent: Node) -> void:
-	_build_category_pages("general", GENERAL_PAGES)
+	_build_category_pages("general", GENERAL_PAGES.merged({"Mondes": INSTANCE_WORLDS}, true) if real_folders else GENERAL_PAGES)
 	_common_note(parent)
 
 # Sous les réglages communs à tous les mondes (Paramètres généraux, Son, Vidéo).

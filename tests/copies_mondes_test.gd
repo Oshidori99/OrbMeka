@@ -9,7 +9,8 @@ const Store = preload("res://scripts/world/world_store.gd")
 const Generation = preload("res://scripts/terrain/world_generation.gd")
 const Launcher = preload("res://scripts/menus/launcher.gd")
 const Essais = preload("res://tools/essais.gd")
-const PLACE := "copies-mondes"
+# Un dossier par essai : deux lancés en même temps se gênaient.
+var PLACE := "copies-mondes-%d" % OS.get_process_id()
 const NOW := "0.1.3.2"
 const OLD := "0.0.9.8"
 var failures := 0
@@ -31,7 +32,7 @@ func _initialize() -> void:
 func _run() -> void:
 	var real_root: String = Launcher.root
 	var real_version := Metadata.game_version()
-	for part: Callable in [_versions, _making, _keeping, _restoring, _interrupted, _removed, _settings, _shelves, _risk, _old_trip, _choices, _very_old, _broken, _measure]:
+	for part: Callable in [_versions, _making, _keeping, _restoring, _interrupted, _removed, _settings, _shelves, _risk, _twice, _old_trip, _choices, _very_old, _broken, _measure]:
 		_fresh()
 		part.call()
 	Launcher.root = real_root
@@ -411,6 +412,22 @@ func _risk() -> void:
 	Store.delete_folder(folder.path_join(Copies.FOLDER))
 	_write(folder.path_join(Copies.FOLDER), "un fichier à la place du dossier")
 	check(not Copies.before_launch(index_path, OLD, Copies.at_risk(index_path, OLD)) and Copies.last_error.contains("Commun"), "a failed copy stops the launch and names the world")
+
+# Le même monde dans deux listes, le premier dossier refait vide (déplacement coupé en 0.1.3.3) : c'est le vrai qui a sa copie avant une vieille version.
+func _twice() -> void:
+	var catalog := Catalog.new(index_path)
+	var shelves := Shelves.new(catalog)
+	var item := _world(catalog, "Double")
+	var first := catalog.world_folder(item.id)
+	shelves.move_world(item.id, "versions")
+	var true_folder: String = shelves.catalogs.versions.world_folder(item.id)
+	var row: Dictionary = _json(shelves.catalogs.versions.storage_path).worlds[0]
+	Store.write_json(index_path, {"version": 1, "worlds": [row]}, true)
+	Store.write_json(first.path_join(Store.BASE_FILE), Store.base_data(item))
+	var risk := Copies.at_risk(index_path, OLD)
+	check(Copies.before_launch(index_path, OLD, risk) and Copies.count(true_folder) == 1 and Copies.count(first) == 0, "a world in two lists: the real one gets its copy")
+	Copies.after_return(index_path)
+	check(Copies.count(true_folder) == 1 and FileAccess.file_exists(true_folder.path_join(Store.PLAYER_FILE)), "and it is still there on the way back")
 
 func _old_trip() -> void:
 	var options := Generation.defaults()
