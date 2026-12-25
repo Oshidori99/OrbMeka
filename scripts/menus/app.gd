@@ -134,7 +134,7 @@ func _build_interface() -> void:
 		tab.toggle_mode = true
 		tab.button_group = list_group
 		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		tab.tooltip_text = WorldShelves.HELP[list]
+		tab.tooltip_text = WorldShelves.help(list)
 		list_tabs[list] = tab
 	list_help = _text_label()
 	list_help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -642,7 +642,7 @@ func refresh_world_list(preferred_id: String = "") -> void:
 	for list in list_tabs:
 		list_tabs[list].set_pressed_no_signal(list == world_list_name)
 		list_tabs[list].text = "%s %s (%d)" % [WorldShelves.ICONS[list], WorldShelves.NAMES[list], shelf.shown_in(list).size() + (shelf.future_worlds().size() if list == "versions" else 0)]
-	list_help.text = WorldShelves.HELP[world_list_name] + ("" if world_subfolder.is_empty() else "\nSous-dossier : " + world_subfolder)
+	list_help.text = WorldShelves.help(world_list_name) + ("" if world_subfolder.is_empty() else "\nSous-dossier : " + world_subfolder)
 	open_button.disabled = true
 	if not catalog.load_error.is_empty():
 		list_message.text = catalog.load_error

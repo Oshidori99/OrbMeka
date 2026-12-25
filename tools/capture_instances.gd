@@ -87,10 +87,6 @@ func _run() -> void:
 		page.new_instance()
 		await shot("4_choisir_version" + suffix)
 		screen.launcher_page.play_version("0.0.9.32")
-		await shot("4b_reglages_depuis" + suffix)
-		page.questions.settings_button.pressed.emit()
-		await shot("4c_reglages_changer" + suffix)
-		page.questions.buttons.get_child(0).pressed.emit()
 		page.questions.rows.find_children("*", "Button", true, false).back().button_pressed = true
 		var press := func(start: String) -> void:
 			var button: Button = page.questions.rows.find_children("*", "Button", true, false).filter(func(each: Button) -> bool: return each.text.begins_with(start) and not each.is_queued_for_deletion())[0]
@@ -103,6 +99,8 @@ func _run() -> void:
 		await shot("5b_mondes_ranges" + suffix)
 		press.call("Par défaut › En famille")
 		await shot("5c_dossier_de_mondes" + suffix)
+		page.questions.settings_button.pressed.emit()
+		await shot("5e_reglages_de" + suffix)
 		# Une longue liste : le code couleur reste visible.
 		var many: Array = Copies.worlds_of(Instances.index_of(""))
 		for index in range(40):

@@ -395,7 +395,7 @@ func _check_screen() -> void:
 	check(screen.page == "launcher" and not launcher.picking.is_empty(), "a version that cannot be downloaded is not chosen")
 	launcher.launcher.versions = [{"version": "0.0.9.7", "name": ""}]
 	launcher.play_version("0.0.9.7")
-	check(screen.page == "instances" and page.questions.visible, "back to the instances, for the two last steps")
+	check(screen.page == "instances" and page.questions.visible and page.questions._place == made, "then its name, in the right folder")
 	if not OS.has_feature("windows"):
 		# Les instances n'existent que sous Windows : ailleurs, les données du jeu ne suivent pas APPDATA et la suite n'a pas de sens.
 		page.questions.close()
@@ -404,9 +404,7 @@ func _check_screen() -> void:
 			screen.app._world_asked = true
 		await _close(screen)
 		return
-	check(page.questions.title.text.ends_with("1 sur 2") and page.questions._settings_from.is_empty() and page.questions.rows.find_children("*", "RichTextLabel", true, false).any(func(label: RichTextLabel) -> bool: return label.text.ends_with("depuis : " + Instances.MAIN)) and page.questions.settings_button.is_visible_in_tree(), "first, where the settings come from: where you are, « Changer » next to it")
-	page.questions.buttons.get_child(0).pressed.emit()
-	check(page.questions.visible and page.questions.title.text.ends_with("2 sur 2") and page.questions._place == made, "« Suivant »: its name and its worlds")
+	check(page.questions._settings_from.is_empty() and page.questions.rows.find_children("*", "RichTextLabel", true, false).any(func(label: RichTextLabel) -> bool: return label.text.ends_with("depuis : " + Instances.MAIN)) and page.questions.settings_button.is_visible_in_tree(), "where the settings come from is written: where you are, « Changer » next to it")
 	page.questions.name_field.text = "Avec un monde"
 	var boxes := func(start: String) -> Array:
 		return page.questions.rows.find_children("*", "Button", true, false).filter(func(button: Button) -> bool: return button.text.begins_with(start) and not button.is_queued_for_deletion())

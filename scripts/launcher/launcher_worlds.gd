@@ -359,26 +359,14 @@ func _ask_name() -> void:
 	name_field.grab_focus()
 	name_field.select_all()
 
-# settings : d'où copier les réglages, [{"path", "name"}] ; settings_from : choisi au départ. En deux
-# étapes (demande de l'utilisateur) : d'abord ce choix, bien visible, puis le nom et les mondes. sources, read : _worlds_from.
+# settings : d'où copier les réglages, [{"path", "name"}] ; settings_from : choisi au départ. sources, read : _worlds_from.
 # go(nom, dossier, [[chemin, identifiant]…] cochés, d'où viennent les réglages) renvoie "" si c'est fait, sinon ce qui ne va pas (la
 # question reste).
 func ask_instance(version: String, name: String, limit: int, folders: Array, place: String, settings: Array, settings_from: String, sources: Array, read: Callable, go: Callable) -> void:
-	_clear("Nouvelle instance · version %s · 1 sur 2" % version)
-	_settings_line(settings, settings_from)
-	var next := _button("Suivant", func() -> void: _ask_worlds(version, name, limit, folders, place, settings, sources, read, go))
-	_safe("Annuler", close)
-	_show()
-	next.grab_focus()
-
-func _settings_line(settings: Array, from: String) -> void:
-	_settings_from = from
-	settings_button = _one_of("Réglages, touches et personnage copiés depuis : ", settings, from, "Changer", func(path: String) -> void: _settings_from = path)
-
-func _ask_worlds(version: String, name: String, limit: int, folders: Array, place: String, settings: Array, sources: Array, read: Callable, go: Callable) -> void:
-	_clear("Nouvelle instance · version %s · 2 sur 2" % version)
+	_clear("Nouvelle instance · version " + version)
 	_name_and_place(name, limit, folders, place)
-	_settings_line(settings, _settings_from)
+	_settings_from = settings_from
+	settings_button = _one_of("Réglages, touches et personnage copiés depuis : ", settings, settings_from, "Changer", func(path: String) -> void: _settings_from = path)
 	_worlds_from(sources, read, version)
 	_button("Créer", func() -> void: _try(go.bind(_all_ticked(), _settings_from)))
 	_safe("Annuler", close)

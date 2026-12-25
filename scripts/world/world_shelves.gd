@@ -17,7 +17,13 @@ const HELP := {
 	"secure": "Mondes mis à l'abri : seules les versions qui connaissent ces dossiers les voient, aucune ancienne version ne peut les modifier.",
 	"versions": "Mondes dont le terrain ou les animaux sont d'une ancienne version, mis à l'abri de la même façon ; les ramener dans « Par défaut » en fait une exception. Aussi les mondes venus d'une version plus récente que ce jeu.",
 }
+const HELP_INSTANCE := "Les mondes de cette instance : le jeu principal et les autres instances ne les voient pas."
 const MAX_FOLDER_NAME := 32
+
+# 0.1.3.3 : dans une instance (scripts/launcher/instances.gd), les mondes ne sont qu'à elle.
+static func help(list: String) -> String:
+	return HELP_INSTANCE if list == "default" and FileAccess.file_exists("user://instance.json") else HELP[list]
+
 var catalogs := {}
 # Sous-dossiers de chaque liste, monde → sous-dossier, mondes anciens gardés dans « Par défaut » (exceptions).
 var folders := {"default": [], "secure": [], "versions": []}
