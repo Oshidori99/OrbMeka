@@ -208,7 +208,15 @@ func _world_box() -> void:
 	var code := HFlowContainer.new()
 	code.alignment = FlowContainer.ALIGNMENT_CENTER
 	code.add_theme_constant_override("h_separation", 28)
-	foot.add_child(code)
+	# Les deux numéros écrits après chaque nom, juste dessous.
+	var key := VBoxContainer.new()
+	key.add_theme_constant_override("separation", 0)
+	foot.add_child(key)
+	key.add_child(code)
+	var numbers := Label.new()
+	numbers.text = "Création du monde → Joué en dernier"
+	numbers.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	key.add_child(numbers)
 	for group: String in GROUPS:
 		var word := Label.new()
 		word.text = GROUP_WORDS[group]

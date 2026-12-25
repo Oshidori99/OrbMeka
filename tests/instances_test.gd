@@ -253,7 +253,7 @@ func _check_groups() -> void:
 	check(shown.call() == ["Joué ici", "Fait ici", "Vieux 2", "Vieux", "Sans note", "▲ Récent", "▲ Abîmé"], "every world, in this order: " + str(shown.call()))
 	check(asked._world_panel.find_children("*", "HSeparator", true, false).size() == 1, "a line before the newer ones")
 	var words: Array = asked.foot.find_children("*", "Label", true, false).map(func(label: Label) -> String: return label.text)
-	check(asked.foot.visible and words == ["Même version", "Rejoué depuis", "Plus ancien", "▲ Plus récent"] and not asked.scroll.is_ancestor_of(asked.foot), "what the colors mean, always in view under the list")
+	check(asked.foot.visible and words == ["Même version", "Rejoué depuis", "Plus ancien", "▲ Plus récent", "Création du monde → Joué en dernier"] and not asked.scroll.is_ancestor_of(asked.foot), "what the colors mean, always in view under the list")
 	press.call("Fait ici")
 	check(asked._warning.visible and not asked._warning.text.contains("▲"), "made in it, played since in a newer one: only a word, no ▲")
 	asked._ticked[""].clear()
