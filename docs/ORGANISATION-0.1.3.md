@@ -147,8 +147,9 @@ Choisi par l'utilisateur (25.12) :
       image pinceau_dossier_plus, scripts/menus/app.gd : `new_folder_button`). À confirmer : le plus en vert, comme partout ailleurs (conseillé : le bleu est déjà pris par « ouvrir dans
       l'explorateur », juste à côté), ou en bleu partout.
 - [ ] Page Instances : un bouton Jouer (triangle vert) sur chaque instance, en plus de la porte (demande de l'utilisateur, 25.12). La porte entre seulement dans l'instance ; Jouer lance
-      directement le jeu dans la version de l'instance. À confirmer, avec plusieurs versions du jeu par instance : Jouer lance la dernière jouée (conseillé), ou ouvre le launcher
-      de l'instance pour la choisir. La porte a déjà une flèche verte dans son dessin : la refaire sans, pour ne pas confondre les deux.
+      directement le jeu, dans la dernière version jouée. La porte a déjà une flèche verte dans son dessin : la refaire sans, pour ne pas confondre les deux.
+- [ ] Page Instances : à côté, une fusée bleue (idée de l'utilisateur, 25.12) qui ouvre le launcher de l'instance, pour choisir la version du jeu. À confirmer : elle remplace le bouton
+      « Changer de version » (conseillé : sinon sept boutons par ligne).
 - [ ] Page Instances, ligne du jeu principal : un bouton « Tout copier dans une nouvelle instance » (accepté par l'utilisateur, 25.12) : crée l'instance, y copie tous les mondes à leur
       place, puis y entre. Les originaux restent ; dire clairement que ce sont des copies, et que jouer d'un côté ne change pas l'autre.
 
