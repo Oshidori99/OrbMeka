@@ -40,17 +40,22 @@ func _run() -> void:
 	DirAccess.make_dir_recursive_absolute(Launcher.root)
 	var catalog: RefCounted = load("res://scripts/world/world_catalog.gd").new()
 	var ids := []
-	for name: String in ["Vallée des pommiers", "Cabane du lac", "Montagne", "Une île au très long nom, tout au bout"]:
+	for name: String in ["Vallée des pommiers", "Cabane du lac", "Montagne", "Une île au très long nom, tout au bout", "Château", "Grande forêt"]:
 		ids.append(catalog.create_world(name, "12").id)
 	# Faits et joués dans des versions différentes, comme de vrais mondes.
-	var made := ["0.0.2.4", "0.0.9.8", "0.0.6.4", "0.1.3.2"]
-	var played := ["0.0.9.8", "0.0.9.8", "0.0.7.12", "0.1.3.2"]
+	var made := ["0.0.2.4", "0.0.9.8", "0.0.6.4", "0.1.3.2", "0.0.9.32", "0.0.9.32"]
+	var played := ["0.0.9.8", "0.0.9.8", "0.0.7.12", "0.1.3.2", "0.0.9.32", "0.1.2.6"]
 	for index in range(ids.size()):
 		var world: String = catalog.world_folder(ids[index])
 		var stats: Dictionary = Copies.WorldMetadata.read_stats(world)
 		stats.version_creation = made[index]
 		stats.version_ouverture = played[index]
 		Copies.WorldMetadata.write_stats(world, stats)
+	# Rangés aussi : un sous-dossier, et un monde dans « Versions sécurisées ».
+	var shelves: RefCounted = load("res://scripts/world/world_shelves.gd").new(catalog)
+	shelves.create_folder("default", "En famille")
+	shelves.put_in_folder(ids[4], "En famille")
+	shelves.move_world(ids[2], "versions")
 	var souvenirs := Instances.create_folder("", "Souvenirs")
 	var first := Instances.create(souvenirs, "Mes débuts", "0.0.9.8")
 	var older := Instances.create_folder(souvenirs, "Très vieux")
@@ -89,6 +94,11 @@ func _run() -> void:
 			button.pressed.emit()
 		press.call("Mes débuts")
 		await shot("5_nouvelle_instance" + suffix)
+		press.call("Jeu principal")
+		press.call("▲ Grande forêt")
+		await shot("5b_mondes_ranges" + suffix)
+		press.call("Par défaut › En famille")
+		await shot("5c_dossier_de_mondes" + suffix)
 		page.questions.close()
 		page.edit(first)
 		page.questions.place_button.pressed.emit()

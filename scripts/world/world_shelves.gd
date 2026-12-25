@@ -10,7 +10,7 @@ const Generation = preload("res://scripts/terrain/world_generation.gd")
 const Copies = preload("res://scripts/world/world_copies.gd")
 const AnimalSpecies = preload("res://scripts/animals/animal_species.gd")
 const LISTS := ["default", "secure", "versions"]
-const NAMES := {"default": "Par défaut", "secure": "Sécurisés", "versions": "Versions sécurisées"}
+const NAMES := Copies.LIST_NAMES
 const ICONS := {"default": "🌍", "secure": "🔒", "versions": "🕰️"}
 const HELP := {
 	"default": "Mondes visibles par toutes les versions du jeu.",
@@ -28,12 +28,11 @@ var last_error := ""
 
 func _init(default_catalog: Catalog) -> void:
 	var path: String = default_catalog.storage_path
-	var base := Store.ROOT if path == "user://worlds.json" else path.get_basename()
 	var places := Copies.places(path)
 	catalogs.default = default_catalog
 	catalogs.secure = Catalog.new(places.secure.index, places.secure.root)
 	catalogs.versions = Catalog.new(places.versions.index, places.versions.root)
-	organization_path = base + "-dossiers.json"
+	organization_path = Copies.folders_file(path)
 	for list in LISTS:
 		catalogs[list].siblings = LISTS.filter(func(other): return other != list).map(func(other): return catalogs[other])
 	_read()

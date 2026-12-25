@@ -6,6 +6,8 @@ extends ColorRect
 # Il ne fait que demander : les copies elles-mêmes sont faites par launcher_page.gd avec scripts/world/world_copies.gd.
 # Échap et le bouton choisi au départ ne changent jamais rien.
 const Notes = preload("res://scripts/launcher/launcher_notes.gd")
+const Launcher = preload("res://scripts/menus/launcher.gd")
+const MenuImages = preload("res://scripts/menus/menu_images.gd")
 const WIDTH := 0.76
 
 # « Décider plus tard », ou Échap : les choix restent à faire.
@@ -133,7 +135,7 @@ func ask(words: String, more: String, answers: Array, cancel := "Annuler") -> vo
 var name_field: LineEdit
 var place_button: Button
 var _place := ""
-# Mondes cochés, par endroit d'où ils viennent : {chemin de l'instance: {identifiant: true}}.
+# Mondes cochés, par endroit d'où ils viennent : {chemin de l'instance: {identifiant: le monde}}.
 var _ticked := {}
 
 # Le nom, et le dossier où ranger. folders : [{"path", "name"}] ; en haut de la liste : path "".
@@ -171,44 +173,125 @@ func _name_and_place(name: String, limit: int, folders: Array, place: String) ->
 			flow.hide()
 			place_button.grab_focus())
 
-# Les mondes à cocher d'un endroit : [{"id", "name", "versions"}] ; changed : après chaque clic.
-func _worlds_to_tick(from: String, worlds: Array, flow: HFlowContainer, changed := Callable()) -> void:
-	var ticked: Dictionary = _ticked.get_or_add(from, {})
+# Les mondes à cocher (demande de l'utilisateur) : d'abord les dossiers de mondes (« Par défaut », « Versions sécurisées »…), s'il y en a
+# plusieurs, puis les mondes, rangés pour la version où ils iront (world_copies.gd : group_for), un groupe par ligne et par couleur ; les
+# plus récents tout en bas, en gris, sous un trait. Cocher un monde que cette version peut abîmer le dit.
+const GROUPS := ["same", "made", "older", "newer"]
+const RISKY := ["made", "newer"]
+const GROUP_TIPS := {"same": "Joué en dernier dans la %s", "made": "Créé dans la %s, mais joué depuis dans une version plus récente", "older": "Plus ancien que la %s : elle sait l'ouvrir",
+	"newer": "Plus récent que la %s : sa copie peut perdre des choses, ou ne pas s'ouvrir"}
+const EVERYWHERE := "Tous les dossiers"
+var _world_panel: PanelContainer
+var _warning: RichTextLabel
+# Le dossier de mondes montré, par endroit : {chemin de l'instance: nom}.
+var _shown_place := {}
+
+func _world_box() -> void:
+	_world_panel = PanelContainer.new()
+	rows.add_child(_world_panel)
+	_warning = Notes._label()
+	_warning.hide()
+	rows.add_child(_warning)
+
+# Chargé seulement ici : l'écran de départ s'affiche sans rien lire du jeu (tests/ecran_depart_test.gd).
+func _group_of(world: Dictionary, version: String) -> String:
+	return load("res://scripts/world/world_copies.gd").group_for(world, version)
+
+# worlds : world_copies.gd, worlds_of ; from : l'endroit d'où ils viennent ; changed : après chaque clic.
+func _show_worlds(from: String, worlds: Array, version: String, changed := Callable()) -> void:
+	for old in _world_panel.get_children():
+		_world_panel.remove_child(old)
+		old.queue_free()
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 10)
+	_world_panel.add_child(column)
+	if worlds.is_empty():
+		_line("Aucun monde ici.").reparent(column)
+		return
+	var places := []
 	for world: Dictionary in worlds:
-		_toggle("%s · %s" % [world.name, world.versions], ticked.has(world.id), flow).toggled.connect(func(on: bool) -> void:
-			if on:
-				ticked[world.id] = true
-			else:
-				ticked.erase(world.id)
-			if changed.is_valid():
-				changed.call())
+		if not world.place in places:
+			places.append(world.place)
+	var tabs := _flow()
+	tabs.reparent(column)
+	var list := VBoxContainer.new()
+	list.add_theme_constant_override("separation", 8)
+	column.add_child(list)
+	if not _shown_place.get(from, EVERYWHERE) in places:
+		_shown_place[from] = EVERYWHERE
+	var fill := func(place: String) -> void:
+		_shown_place[from] = place
+		_fill_worlds(list, from, worlds.filter(func(world: Dictionary) -> bool: return place in [EVERYWHERE, world.place]), version, changed)
+	if places.size() > 1:
+		var group := ButtonGroup.new()
+		for place: String in [EVERYWHERE] + places:
+			var button := _toggle(place, place == _shown_place[from], tabs)
+			button.icon = MenuImages.texture("launcher_dossier")
+			button.expand_icon = true
+			button.add_theme_constant_override("icon_max_width", 24)
+			button.custom_minimum_size.x = button.get_theme_font("font").get_string_size(place, HORIZONTAL_ALIGNMENT_LEFT, -1, button.get_theme_font_size("font_size")).x + 62.0
+			button.button_group = group
+			button.pressed.connect(fill.bind(place))
+	else:
+		tabs.hide()
+	fill.call(_shown_place[from])
+
+func _fill_worlds(list: VBoxContainer, from: String, worlds: Array, version: String, changed: Callable) -> void:
+	for old in list.get_children():
+		list.remove_child(old)
+		old.queue_free()
+	var ticked: Dictionary = _ticked.get_or_add(from, {})
+	for group: String in GROUPS:
+		var found := worlds.filter(func(world: Dictionary) -> bool: return _group_of(world, version) == group)
+		if found.is_empty():
+			continue
+		# Dans un groupe : la version la plus récente d'abord.
+		found.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.name.naturalnocasecmp_to(b.name) < 0 if a.version == b.version else Launcher.older(b.version, a.version))
+		if group == "newer" and list.get_child_count() > 0:
+			list.add_child(HSeparator.new())
+		var flow := _flow()
+		flow.reparent(list)
+		for world: Dictionary in found:
+			var button := _toggle("%s%s · %s" % ["▲ " if group in RISKY else "", world.name, world.versions], ticked.has(world.id), flow)
+			button.theme_type_variation = "LauncherWorld_" + group
+			button.tooltip_text = GROUP_TIPS[group] % version
+			button.toggled.connect(func(on: bool) -> void:
+				if on:
+					ticked[world.id] = world
+				else:
+					ticked.erase(world.id)
+				_warn(version)
+				if changed.is_valid():
+					changed.call())
+	_warn(version)
+
+# Un monde coché, trop récent pour cette version : dit tout de suite, sans empêcher de le copier.
+func _warn(version: String) -> void:
+	var risky := []
+	for from: String in _ticked:
+		for id: String in _ticked[from]:
+			if _group_of(_ticked[from][id], version) in RISKY:
+				risky.append(_ticked[from][id].name)
+	_warning.visible = not risky.is_empty()
+	if risky.size() == 1:
+		_warning.text = "▲ « %s » a été joué dans une version plus récente que la %s : sa copie peut perdre des choses, ou ne pas s'ouvrir. L'original ne bouge pas." % [risky[0], version]
+	elif not risky.is_empty():
+		_warning.text = "▲ %d mondes cochés ont été joués dans une version plus récente que la %s : leur copie peut perdre des choses, ou ne pas s'ouvrir. Les originaux ne bougent pas." % [risky.size(), version]
 
 # « Copier depuis » : sources : [{"path", "name"}], la première d'abord ; read(chemin) donne ses mondes. On peut en cocher à plusieurs
 # endroits : ceux d'avant le restent, et leur nombre est écrit à côté du nom.
-func _worlds_from(sources: Array, read: Callable) -> void:
+func _worlds_from(sources: Array, read: Callable, version: String) -> void:
 	_line("Mondes à copier dedans (les originaux ne bougent pas) :" if sources.size() == 1 else "Copier des mondes depuis :")
 	var tabs := _flow()
 	tabs.visible = sources.size() > 1
-	var panel := PanelContainer.new()
-	rows.add_child(panel)
-	var worlds := _flow()
-	worlds.reparent(panel)
+	_world_box()
 	var group := ButtonGroup.new()
 	var buttons_of := {}
 	var show := func(path: String) -> void:
-		for old in worlds.get_children():
-			worlds.remove_child(old)
-			old.queue_free()
-		var found: Array = read.call(path)
-		_worlds_to_tick(path, found, worlds, func() -> void:
+		_show_worlds(path, read.call(path), version, func() -> void:
 			for source: Dictionary in sources:
 				var count: int = _ticked.get(source.path, {}).size()
 				buttons_of[source.path].text = source.name + (" (%d)" % count if count > 0 else ""))
-		if found.is_empty():
-			var none: RichTextLabel = Notes._label()
-			none.text = "Aucun monde ici."
-			none.autowrap_mode = TextServer.AUTOWRAP_OFF
-			worlds.add_child(none)
 	for source: Dictionary in sources:
 		var button := _toggle(source.name, source == sources[0], tabs)
 		button.button_group = group
@@ -241,7 +324,7 @@ func _ask_name() -> void:
 func ask_instance(version: String, name: String, limit: int, folders: Array, place: String, sources: Array, read: Callable, go: Callable) -> void:
 	_clear("Nouvelle instance · version " + version)
 	_name_and_place(name, limit, folders, place)
-	_worlds_from(sources, read)
+	_worlds_from(sources, read, version)
 	text.text = "Tes réglages, tes touches et ton personnage sont copiés aussi ; ensuite, chaque instance garde les siens."
 	_button("Créer", func() -> void: _try(go.bind(_all_ticked())))
 	_safe("Annuler", close)
@@ -271,29 +354,40 @@ func _try(go: Callable) -> void:
 	if wrong.is_empty():
 		close()
 
-# Copier des mondes : on coche, puis on clique sur l'instance d'arrivée. targets : [{"path", "name", "version"}] ; go(chemin, identifiants).
+# Copier des mondes : où, puis lesquels (rangés pour la version de l'endroit choisi). targets : [{"path", "name", "version"}] ;
+# go(chemin, identifiants).
 func ask_copy_to(name: String, worlds: Array, targets: Array, go: Callable) -> void:
 	_clear("Mondes de « %s »" % name)
+	if worlds.is_empty() or targets.is_empty():
+		_line("Aucun monde ici." if worlds.is_empty() else "Pour les copier ailleurs, créer d'abord une autre instance.")
+		_safe("Fermer", close)
+		_show()
+		return
 	if worlds.size() == 1:
-		_ticked[""] = {worlds[0].id: true}
-	_worlds_to_tick("", worlds, _flow())
-	if worlds.is_empty():
-		_line("Aucun monde ici.")
-	elif targets.is_empty():
-		_line("Pour les copier ailleurs, créer d'abord une autre instance.")
-	else:
-		_line("Copier les mondes cochés dans :")
-		var flow := _flow()
-		for target: Dictionary in targets:
-			_button("%s · %s" % [target.name, target.version], func() -> void:
-				var ids: Array = _ticked[""].keys()
-				if ids.is_empty():
-					message.text = "Cocher d'abord un monde."
-					message.show()
-					return
-				close()
-				go.call(target.path, ids), flow)
-	text.text = "" if worlds.is_empty() or targets.is_empty() else "Les originaux restent ici."
+		_ticked[""] = {worlds[0].id: worlds[0]}
+	_line("Copier les mondes cochés dans :")
+	var tabs := _flow()
+	_world_box()
+	var group := ButtonGroup.new()
+	var chosen := {}
+	var copy := _button("Copier", func() -> void:
+		var ids: Array = _ticked[""].keys()
+		if ids.is_empty():
+			message.text = "Cocher d'abord un monde."
+			message.show()
+			return
+		close()
+		go.call(chosen.path, ids))
+	var choose := func(target: Dictionary) -> void:
+		chosen.path = target.path
+		copy.text = "Copier dans « %s »" % target.name
+		_show_worlds("", worlds, target.version, message.hide)
+	for target: Dictionary in targets:
+		var button := _toggle("%s · %s" % [target.name, target.version], target == targets[0], tabs)
+		button.button_group = group
+		button.pressed.connect(choose.bind(target))
+	choose.call(targets[0])
+	text.text = "Les originaux restent ici."
 	_safe("Fermer", close)
 	_show()
 
@@ -328,16 +422,18 @@ func _clear(words: String) -> void:
 	message.hide()
 	text.text = ""
 	_ticked = {}
+	_shown_place = {}
 	for parent: Node in [rows, buttons]:
 		for child in parent.get_children():
 			parent.remove_child(child)
 			child.queue_free()
 
 # Texte tel quel, jamais lu comme des balises : c'est le nom d'un monde.
-func _line(words: String) -> void:
+func _line(words: String) -> RichTextLabel:
 	var label: RichTextLabel = Notes._label()
 	label.text = words
 	rows.add_child(label)
+	return label
 
 func _button(words: String, action: Callable, parent: Node = buttons) -> Button:
 	var button := Button.new()

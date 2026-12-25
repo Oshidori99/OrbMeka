@@ -195,6 +195,56 @@ func _check_worlds() -> void:
 	FileAccess.open(ancient_index, FileAccess.WRITE).store_string("abîmé")
 	check(Copies.send(main, id, ancient_index, "0.0.2.10").is_empty() and FileAccess.get_file_as_string(ancient_index) == "abîmé", "an unreadable list is never replaced")
 	check(Copies.protect(main, "essai") and Copies.count(folder) == 1, "protect: no second copy of the same thing")
+	_check_groups()
+
+# Les mondes à copier : rangés par rapport à la version, et leurs dossiers de Mes mondes.
+func _check_groups() -> void:
+	var index := trial.path_join("groupes/worlds.json")
+	DirAccess.make_dir_recursive_absolute(index.get_base_dir())
+	var catalog := Catalog.new(index, Copies.places(index).default.root)
+	var ids := {}
+	for each: Array in [["Récent", "0.1.0", "0.1.2.6"], ["Vieux", "0.0.6.4", "0.0.7.12"], ["Vieux 2", "0.0.8", "0.0.9.8"], ["Fait ici", "0.0.9.32", "0.1.2.6"], ["Joué ici", "0.0.9.8", "0.0.9.32"], ["Sans note", "", ""], ["Abîmé", "", ""]]:
+		ids[each[0]] = catalog.create_world(each[0], "12").id
+		var home: String = catalog.world_folder(ids[each[0]])
+		if each[0] == "Abîmé":
+			FileAccess.open(home.path_join("statistiques.json"), FileAccess.WRITE).store_string("{")
+		elif each[1].is_empty():
+			DirAccess.remove_absolute(home.path_join("statistiques.json"))
+		else:
+			Copies.WorldMetadata.write_stats(home, {"version_creation": each[1], "version_ouverture": each[2]})
+	var shelves: RefCounted = load("res://scripts/world/world_shelves.gd").new(catalog)
+	check(shelves.create_folder("default", "En famille") and shelves.put_in_folder(ids["Joué ici"], "En famille") and shelves.move_world(ids["Vieux"], "versions"), "a folder of worlds, and one in « Versions sécurisées »")
+	var worlds: Array = Copies.worlds_of(index)
+	var groups := {}
+	var places := {}
+	for world: Dictionary in worlds:
+		groups[world.name] = Copies.group_for(world, "0.0.9.32")
+		places[world.name] = world.place
+	check(groups == {"Récent": "newer", "Vieux": "older", "Vieux 2": "older", "Fait ici": "made", "Joué ici": "same", "Sans note": "older", "Abîmé": "newer"}, "last played in it, made in it, older, newer: " + str(groups))
+	check(places["Joué ici"] == "Par défaut › En famille" and places["Vieux"] == "Versions sécurisées" and places["Récent"] == "Par défaut", "in which folder of Mes mondes: " + str(places))
+	var asked: ColorRect = load("res://scripts/launcher/launcher_worlds.gd").new()
+	root.add_child(asked)
+	var sent := []
+	asked.ask_copy_to("Ici", worlds, [{"path": "a", "name": "A", "version": "0.0.9.32"}, {"path": "b", "name": "B", "version": "0.1.3.3"}], func(to: String, picked: Array) -> void: sent.append([to, picked]))
+	var shown := func() -> Array:
+		return asked._world_panel.find_children("*", "Button", true, false).filter(func(button: Button) -> bool: return button.text.contains(" → ")).map(func(button: Button) -> String: return button.text.get_slice(" · ", 0))
+	var press := func(start: String) -> void:
+		var button: Button = asked.rows.find_children("*", "Button", true, false).filter(func(each: Button) -> bool: return each.text.begins_with(start))[0]
+		button.button_pressed = true
+		button.pressed.emit()
+	check(shown.call() == ["Joué ici", "▲ Fait ici", "Vieux 2", "Vieux", "Sans note", "▲ Récent", "▲ Abîmé"], "every world, in this order: " + str(shown.call()))
+	check(asked._world_panel.find_children("*", "HSeparator", true, false).size() == 1, "a line before the newer ones")
+	press.call("▲ Récent")
+	check(asked._warning.visible and asked._warning.text.contains("Récent"), "a newer world ticked: the warning")
+	press.call("Versions sécurisées")
+	check(shown.call() == ["Vieux"] and asked._warning.visible, "one folder of worlds: only its worlds, those ticked elsewhere stay")
+	press.call("B · ")
+	check(not asked._warning.visible and shown.call() == ["Vieux"], "another place, another version: no more danger there")
+	press.call("Tous les dossiers")
+	check(shown.call().size() == 7, "all the folders again")
+	asked.buttons.get_child(0).pressed.emit()
+	check(sent == [["b", [ids["Récent"]]]], "copied where it was chosen")
+	asked.free()
 
 # Une instance s'ouvre toujours par un lien court, même rangée très profond.
 func _check_deep() -> void:
@@ -311,13 +361,15 @@ func _check_screen() -> void:
 	page.questions.name_field.text = "Avec un monde"
 	var boxes := func(start: String) -> Array:
 		return page.questions.rows.find_children("*", "Button", true, false).filter(func(button: Button) -> bool: return button.text.begins_with(start) and not button.is_queued_for_deletion())
-	var world_boxes: Array = boxes.call("Vallée")
-	check(world_boxes.size() == 1 and not world_boxes[0].button_pressed and world_boxes[0].text == "Vallée · %s → %s" % [current, current], "the worlds of the main game first: none ticked, the version that made it, then the last one that played it")
+	var world_boxes: Array = boxes.call("▲ Vallée")
+	check(world_boxes.size() == 1 and not world_boxes[0].button_pressed and world_boxes[0].text == "▲ Vallée · %s → %s" % [current, current] and world_boxes[0].theme_type_variation == "LauncherWorld_newer", "the worlds of the main game first: none ticked, the version that made it, then the last one that played it")
+	check(not page.questions._warning.visible, "no warning before a tick")
 	world_boxes[0].button_pressed = true
+	check(page.questions._warning.visible and page.questions._warning.text.contains("0.0.9.7"), "a world newer than the version: said at once, still copied")
 	check(boxes.call("Jeu principal (1)").size() == 1, "how many are ticked, next to where they come from")
 	# D'une autre instance aussi : ceux d'avant le restent.
 	boxes.call("Mes débuts")[0].pressed.emit()
-	world_boxes = boxes.call("Vallée")
+	world_boxes = boxes.call("▲ Vallée")
 	check(world_boxes.size() == 2, "« Copier depuis » another instance: its worlds")
 	world_boxes[1].button_pressed = true
 	check(page.questions._all_ticked().size() == 2, "worlds from two places at once")

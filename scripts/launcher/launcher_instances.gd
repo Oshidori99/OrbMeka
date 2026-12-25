@@ -350,26 +350,15 @@ func copy_worlds(path: String) -> void:
 	if from.is_empty():
 		say(Instances.last_error)
 		return
-	var targets := [{"path": "", "name": Instances.MAIN, "version": Instances.version_of("")}] + Instances.scan().filter(func(entry: Dictionary) -> bool: return not entry.folder)
+	# Le jeu principal s'ouvre avec ce programme, même si une version plus ancienne y a joué en dernier.
+	var targets := [{"path": "", "name": Instances.MAIN, "version": Launcher.current_version()}] + Instances.scan().filter(func(entry: Dictionary) -> bool: return not entry.folder)
 	targets = targets.filter(func(entry: Dictionary) -> bool: return entry.path != path and not Instances.too_new(entry.path))
 	var worlds: Array = launcher_page.copies().worlds_of(from)
-	questions.ask_copy_to(Instances.name_of(path), worlds, targets, func(to: String, ids: Array) -> void: _copy_to(path, worlds, to, ids))
+	questions.ask_copy_to(Instances.name_of(path), worlds, targets, func(to: String, ids: Array) -> void: _copy_to(path, to, ids))
 
-# Vers une version plus ancienne que l'un de ces mondes : dit avant.
-func _copy_to(path: String, worlds: Array, to: String, ids: Array) -> void:
+func _copy_to(path: String, to: String, ids: Array) -> void:
 	if _busy([to]) or _refused(to):
 		return
-	var version := Instances.version_of(to)
-	var newer := worlds.filter(func(world: Dictionary) -> bool: return world.id in ids and (world.version.is_empty() or Launcher.older(version, world.version)))
-	var go := func() -> void:
-		launcher_page.send_worlds(ids.map(func(id: String) -> Array: return [path, id]), to, func(wrong: String) -> void:
-			fill(wrong if not wrong.is_empty() else "%s dans « %s »." % ["1 monde copié" if ids.size() == 1 else "%d mondes copiés" % ids.size(), Instances.name_of(to)]))
-		say("Copie des mondes…")
-	if to.is_empty():
-		# Le jeu principal s'ouvre avec ce programme, même si une version plus ancienne y a joué en dernier.
-		newer = worlds.filter(func(world: Dictionary) -> bool: return world.id in ids and Launcher.older(Launcher.current_version(), world.version if not world.version.is_empty() else "0.0"))
-	if newer.is_empty():
-		go.call()
-		return
-	questions.ask("« %s » est dans une version plus ancienne" % Instances.name_of(to), "%s : la %s peut lui faire perdre des choses, ou ne pas l'ouvrir. L'original ne bouge pas." % [
-		"« %s »" % newer[0].name if newer.size() == 1 else "%d mondes" % newer.size(), version], [["Copier quand même", go]])
+	launcher_page.send_worlds(ids.map(func(id: String) -> Array: return [path, id]), to, func(wrong: String) -> void:
+		fill(wrong if not wrong.is_empty() else "%s dans « %s »." % ["1 monde copié" if ids.size() == 1 else "%d mondes copiés" % ids.size(), Instances.name_of(to)]))
+	say("Copie des mondes…")

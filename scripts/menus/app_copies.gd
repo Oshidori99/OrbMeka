@@ -6,7 +6,7 @@ const Copies = preload("res://scripts/world/world_copies.gd")
 const REMOVED_ENTRY := "supprime:"
 const FUTURE_ENTRY := "futur:"
 # Couleur de la version : plus récente que ce jeu, la même, plus ancienne ou inconnue (thèmes sombres, thème clair).
-const VERSION_COLORS := {"newer": [Color("#ff9d76"), Color("#b23c0a")], "same": [Color("#7ddc8a"), Color("#1c7a35")], "older": [Color("#8fc4f2"), Color("#1f5f9c")], "unknown": [Color("#b3a6c9"), Color("#5e5175")]}
+const VERSION_COLORS := LauncherTheme.VERSION_COLORS
 const VERSION_SIGNS := {"newer": "▲ ", "same": "", "older": "", "unknown": ""}
 
 # Ligne de détails du monde choisi, sous la liste.

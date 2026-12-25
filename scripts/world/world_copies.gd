@@ -22,6 +22,8 @@ const MANY := 3
 # Les versions du jeu notent leur numéro dans le monde depuis la 0.0.7.10 : sans numéro, la dernière ouverture est plus ancienne.
 const BEFORE_NOTES := "0.0.7.9"
 const RETURN_FILE := "retour.json"
+# Les trois listes de mondes (world_shelves.gd), par leur nom dans Mes mondes.
+const LIST_NAMES := {"default": "Par défaut", "secure": "Sécurisés", "versions": "Versions sécurisées"}
 # Fin du dossier de données du jeu (instances.gd : TAIL).
 const DATA := "/app_userdata/OrbMeka"
 
@@ -38,6 +40,10 @@ static func places(index_path: String) -> Dictionary:
 		"secure": {"index": base + "-securises.json", "root": base + "-securises"},
 		"versions": {"index": base + "-versions.json", "root": base + "-versions"},
 	}
+
+# Les sous-dossiers des trois listes, et le monde rangé dans chacun (world_shelves.gd l'écrit).
+static func folders_file(index_path: String) -> String:
+	return places(index_path).secure.index.trim_suffix("-securises.json") + "-dossiers.json"
 
 static func _read(path: String) -> Dictionary:
 	var parser := JSON.new()
@@ -417,16 +423,38 @@ static func revive(index_path: String, list_name: String, folder_name: String, n
 
 # --- Une copie dans une autre instance (0.1.3.3, #442) : l'original ne bouge pas ---
 
-# Tous les mondes d'une instance : [{"id", "name", "version": la plus récente qui l'a ouvert, "versions": « création → la plus récente », toujours les deux}].
+# Tous les mondes d'une instance : [{"id", "name", "made": la version qui l'a créé, "version": la plus récente qui l'a ouvert, "versions": « création →
+# la plus récente », toujours les deux, "place": sa liste et son sous-dossier dans Mes mondes, "lost": statistiques illisibles}].
 static func worlds_of(index_path: String) -> Array:
 	var result := []
 	var all := places(index_path)
+	var kept := _read(folders_file(index_path))
+	var folders := _dictionary(kept.get("folders"))
+	var placed := _dictionary(kept.get("placed"))
 	for list_name: String in all:
 		for item: Dictionary in _worlds(all[list_name].index):
-			var stats := WorldMetadata.read_stats(_folder(all[list_name].root, item))
+			var home := _folder(all[list_name].root, item)
+			var stats := WorldMetadata.read_stats(home)
 			var version := WorldMetadata.world_version(stats)
-			result.append({"id": item.id, "name": item.name, "version": version, "versions": "%s → %s" % [str(stats.get("version_creation", "inconnue")), version if not version.is_empty() else "inconnue"]})
+			var made := str(stats.get("version_creation", ""))
+			var inside: Variant = placed.get(item.id)
+			var known: bool = inside is String and folders.get(list_name) is Array and inside in folders[list_name]
+			result.append({"id": item.id, "name": item.name, "made": made, "version": version, "place": LIST_NAMES[list_name] + (" › " + inside if known else ""),
+				"versions": "%s → %s" % [made if not made.is_empty() else "inconnue", version if not version.is_empty() else "inconnue"],
+				"lost": stats.is_empty() and FileAccess.file_exists(home.path_join(WorldMetadata.STATS_FILE))})
 	return result
+
+# Un monde de worlds_of, pour une version du jeu (demande de l'utilisateur) : « same », joué en dernier dans celle-ci ; « made », créé dans
+# celle-ci mais joué depuis dans une plus récente ; « older », plus ancien, elle sait l'ouvrir ; « newer », plus récent. « made » et
+# « newer » : la copie peut perdre des choses, ou ne pas s'ouvrir.
+static func group_for(world: Dictionary, version: String) -> String:
+	if world.lost:
+		return "newer"
+	if world.version == version:
+		return "same"
+	if not Launcher.older(version, world.version if not world.version.is_empty() else BEFORE_NOTES):
+		return "older"
+	return "made" if world.made == version else "newer"
 
 # Une copie de sécurité de chaque monde, sauf ceux qui en ont déjà une identique. Faux : l'une a échoué (last_error).
 static func protect(index_path: String, why: String) -> bool:
