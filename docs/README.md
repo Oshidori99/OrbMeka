@@ -18,13 +18,13 @@ Demandes de l'utilisateur (#445). La génération du terrain et les animaux ne c
 - **Numéros** : le launcher passe au 2 (`LAUNCHER`), l'organisation des instances reste au 1 (`LAYOUT`).
 - **Images** : sources_blender/menus/generer_images_launcher.py. Captures : tools/capture_instances.gd.
 - **Nouveau test** : versions_instance. **Tests réussis** : versions_instance, instances, launcher, launcher_dossiers, public_launcher, ecran_depart, copies_mondes, menu_copies,
-  dossiers_mondes, dossiers_partie, dossiers_menu, rangement_mondes, reglages_ranges, history_resume, telechargement, security_cleanup, prototype, demarrage_windows, outils_ranges, layout_lines, juridiques.
+  dossiers_mondes, dossiers_partie, dossiers_menu, rangement_mondes, reglages_ranges, history_resume, telechargement, security_cleanup, prototype, demarrage_windows, outils_ranges, layout_lines, juridiques. Tous les tests GitHub : verts.
 - **Banc d'essai** avec le vrai code des anciennes versions du jeu (tools/essais_versions/essais.py) : 80 essais, 3242 vérifications, 0 échec. Une fois, avant les dernières corrections, un arrêt pendant
   l'écriture de mondes-versions.json a fait compter « 0 monde » au launcher de la 0.1.3.3 (aucun monde perdu) ; pas revu ensuite : à regarder au grand test.
 - **Essai réel** : le jeu exporté, sans fenêtre, dans un faux dossier de données : posé dans une instance, il ouvre cette instance, même si une autre était choisie ; joué en dernier dans une autre version, il
   n'ouvre aucun monde avant la réponse ; une version qui manque dans une instance y est mise toute seule, par lien physique ; ouvert une deuxième fois dans la même instance, il n'y entre pas.
 - **Limites** : instances sous Windows seulement ; sur un autre disque, une version du jeu est copiée et prend sa place.
-- **Suite** : 0.1.3.6, l'instance par défaut « Mon jeu » (#448), le sous-dossier en exception (#449) et la Poubelle (#444), puis un grand test des données avant de la publier.
+- **Suite** : 0.1.3.6, l'instance par défaut « Mon jeu » (#448), le sous-dossier en exception (#449), la Poubelle (#444) et « Réparer » (#450), puis un grand test des données avant de la publier.
 - **À tester** : bureau → Instances : le triangle vert, puis la fusée d'une instance.
 
 ## 0.1.3.4 — De vrais dossiers de mondes dans les instances

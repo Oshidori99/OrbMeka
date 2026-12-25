@@ -3,7 +3,7 @@
 Le plan de la série, version par version, avec les choix déjà faits. À lire avant chaque version, et à mettre à jour dès qu'un choix change.
 Cases : [x] fait, [ ] à faire. Le détail reste dans les issues GitHub.
 
-Mis à jour le 25.12.2026. Dernière version publiée : 0.1.3.4 ; en cours : 0.1.3.5.
+Mis à jour le 25.12.2026. Dernière version publiée : 0.1.3.5 ; en cours : 0.1.3.6.
 
 ## Les mots
 
@@ -119,7 +119,7 @@ Pas dans cette version : les dossiers où le joueur met ses propres fichiers (id
 **Avant de publier** (demande du 25.12) : montrer des images de tout, expliquer simplement chaque nouveauté et ce qui arrive aux mondes, vérifier que l'utilisateur a bien
 compris, puis attendre son oui.
 
-## 0.1.3.5 : un launcher par instance (#445)
+## 0.1.3.5 : un launcher par instance (#445), publiée le 25.12.2026
 
 Le jeu principal ne change pas. Découpage et choix acceptés par l'utilisateur (25.12, « vas-y ») ; les petites demandes sont passées en 0.1.3.6. L'organisation des instances garde le
 numéro 1 ; le launcher passe au numéro 2.
@@ -148,8 +148,8 @@ numéro 1 ; le launcher passe au numéro 2.
 
 ## 0.1.3.6 : tout ce qui touche aux mondes, effort extra
 
-Nouveau chat. Pas de code avant son « vas-y ». Découpage accepté par l'utilisateur (25.12) : tout ce qui est risqué ensemble, puis le grand test avant de publier. Sept points : « Mon jeu », la
-question sur les anciens mondes, le sous-dossier « Non », la Poubelle, remettre / effacer / tout vider, l'effacement au bout de 60 jours, la corbeille de Windows remplacée. Si c'est trop gros,
+Nouveau chat. Pas de code avant son « vas-y ». Découpage accepté par l'utilisateur (25.12) : tout ce qui est risqué ensemble, puis le grand test avant de publier. Huit points : « Mon jeu », la
+question sur les anciens mondes, le sous-dossier « Non », la Poubelle, remettre / effacer / tout vider, l'effacement au bout de 60 jours, la corbeille de Windows remplacée, « Réparer ». Si c'est trop gros,
 c'est la Poubelle qui en sort, pas « Mon jeu ».
 
 ### Une instance par défaut, « Mon jeu » (#448, idée de l'utilisateur, confirmée le 25.12)
@@ -200,6 +200,18 @@ Lu dans le code de la 0.1.3.4 (à prouver avec le banc d'essai) :
 - [ ] Elle remplace la corbeille de Windows pour les instances.
 - Limites : un monde supprimé dans une ancienne version n'y va pas ; les versions du jeu non plus, on peut les retélécharger.
 
+### Réparer (#450, idée de l'utilisateur, 25.12)
+
+Dans les paramètres du bureau (engrenage de l'écran de départ, encore vides) : le bureau s'ouvre même si le jeu ne s'ouvre plus. Sans IA, avec des règles fixes (son choix) : une réparation
+précise par panne connue, toujours la même. Pas de page sur le Web.
+
+- [ ] Regarder d'abord, sans rien changer, le jeu principal et chaque instance ; dire simplement ce qui ne va pas, ou « Tout va bien ».
+- [ ] Réparer seulement après un clic, et après une copie de tout ce qui va bouger. Jamais rien d'effacé : ce qui ne se répare pas est mis de côté, et le jeu dit où.
+- [ ] Selon la version du jeu de chaque instance : listes de mondes avant la 0.1.3.4, vrais dossiers à partir d'elle. Une organisation plus récente n'est pas touchée.
+- [ ] Un monde dans les dossiers mais absent des listes, une liste abîmée ou coupée pendant son écriture, un rangement arrêté en route, une instance sans `instance.json`, des réglages illisibles.
+- [ ] Jeu principal : seulement ajouter ce qui manque ; ses fichiers gardent leurs noms et leurs places.
+- [ ] Chaque panne faite exprès, puis réparée : aucun monde perdu ni changé, et une deuxième réparation ne trouve plus rien.
+
 ### Le grand test des données (idée de l'utilisateur, 25.12)
 
 Un nouveau chat, Opus en effort max, seulement pour chercher ce qui pourrait perdre ou abîmer un monde. Quand : la 0.1.3.6 codée, avant de la publier (elle copie tous les mondes dans
@@ -214,6 +226,9 @@ Un nouveau chat, Opus en effort max, seulement pour chercher ce qui pourrait per
 - [ ] Double-clic, zip décompressé ailleurs, itch.io : quels mondes s'ouvrent.
 - [ ] Supprimer : rien ne part en dehors de ce qui est demandé (liens de Windows compris).
 - [ ] Grandes quantités : beaucoup de mondes, d'instances et de versions du jeu.
+- [ ] « Réparer » : abîmer exprès de faux mondes et de fausses instances, puis vérifier qu'il les remet bien.
+- [ ] Vu une fois en préparant la 0.1.3.5, pas revu : le launcher de la 0.1.3.3 compte « 0 monde » s'il est tué pendant l'écriture de mondes-versions.json (aucun monde perdu).
+- [ ] Liste du jeu principal dont il ne reste que le fichier d'à côté (`.tmp`), après un arrêt brutal.
 
 ## 0.1.3.7 : les petites demandes, effort moyen
 
