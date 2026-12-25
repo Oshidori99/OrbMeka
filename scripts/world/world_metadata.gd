@@ -1,6 +1,8 @@
 extends RefCounted
 # Lecture seule : l'affichage ne répare ni ne réécrit les métadonnées du monde.
 const UNKNOWN := "Création : inconnue"
+const Launcher = preload("res://scripts/menus/launcher.gd")
+const Store = preload("res://scripts/world/world_store.gd")
 
 static func read_creation(folder: String) -> String:
 	if folder.is_empty():
@@ -58,11 +60,8 @@ static func read_stats(folder: String) -> Dictionary:
 static func write_stats(folder: String, stats: Dictionary) -> bool:
 	if folder.is_empty():
 		return true
-	var file := FileAccess.open(folder.path_join(STATS_FILE), FileAccess.WRITE)
-	if file == null:
-		return false
-	file.store_string(JSON.stringify(stats, "\t"))
-	return true
+	# 0.1.3.2 : écriture sûre, comme les autres fichiers : coupée au milieu, la version du monde serait perdue.
+	return DirAccess.dir_exists_absolute(folder) and Store.write_json(folder.path_join(STATS_FILE), stats)
 
 # Monde créé : la version du jeu qui l'a créé.
 static func start_stats(folder: String) -> bool:
@@ -74,10 +73,27 @@ static func opened(folder: String) -> Dictionary:
 	stats.ouvertures = int(stats.get("ouvertures", 0)) + 1
 	stats.derniere_ouverture = Time.get_datetime_string_from_system()
 	stats.version_ouverture = game_version()
+	stats.version_monde = world_version(stats)
 	if not stats.has("temps_de_jeu"):
 		stats.temps_de_jeu = 0.0
 	write_stats(folder, stats)
 	return stats
+
+# 0.1.3.2 (#440) : la version la plus récente du jeu qui a ouvert ce monde (« » : jamais notée, avant la 0.0.7.10). Une ancienne
+# version qui l'ouvre garde ce champ sans le connaître.
+static func world_version(stats: Dictionary) -> String:
+	var newest := ""
+	for key in ["version_creation", "version_ouverture", "version_monde"]:
+		var version := str(stats.get(key, ""))
+		if Launcher.valid_version(version) and (newest.is_empty() or Launcher.older(newest, version)):
+			newest = version
+	return newest
+
+# Ce monde, comparé au jeu ouvert : « newer », « older », « same » ou « unknown ».
+static func compared(version: String) -> String:
+	if version.is_empty():
+		return "unknown"
+	return "newer" if Launcher.older(game_version(), version) else ("older" if Launcher.older(version, game_version()) else "same")
 
 static func duration_text(seconds: float) -> String:
 	var minutes := int(seconds / 60.0)

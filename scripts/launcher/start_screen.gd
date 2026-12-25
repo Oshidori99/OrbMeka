@@ -164,6 +164,11 @@ func _build_launcher() -> void:
 	launcher_page.online = online
 	if app != null:
 		launcher_page.attach_sound = app._sounds().attach
+	# 0.1.3.2 (#440) : la liste des mondes que le launcher protège, la même que celle du jeu.
+	if catalog != null:
+		launcher_page.worlds_index = catalog.storage_path
+	elif app != null:
+		launcher_page.worlds_index = app.worlds_index()
 	launcher_page.visible = false
 	root.add_child(launcher_page)
 	root.move_child(waiting, -1)
@@ -172,6 +177,9 @@ func _build_launcher() -> void:
 	launcher_page.play_here.connect(ask.bind("continue"))
 	launcher_page.settings_wanted.connect(ask.bind("settings"))
 	launcher_page.worlds_wanted.connect(ask.bind("worlds"))
+	launcher_page.worlds_changed.connect(func() -> void:
+		if app != null:
+			app.reload_worlds())
 
 # Thème et taille du texte de Paramètres → Vidéo ; refaits seulement s'ils ont changé.
 func _dress() -> void:
@@ -208,10 +216,13 @@ func open(next: String) -> void:
 	crash.visible = next == "crash"
 	if launcher_page != null:
 		launcher_page.visible = next == "launcher"
+		if next != "launcher":
+			launcher_page.read_worlds_then(Callable())
 	get_window().title = "OrbMeka — Launcher" if next == "launcher" else "OrbMeka"
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	if next == "launcher":
-		launcher_page.open()
+		# arriving : on revient des Mondes ou des Paramètres.
+		launcher_page.open(arriving)
 	_focus()
 
 func _focus() -> void:
@@ -229,7 +240,15 @@ func choose(id: String) -> void:
 		open(id)
 
 # Quelque chose du jeu : tout de suite s'il est prêt, sinon dès qu'il l'est.
-func ask(what: String) -> void:
+# worlds_read : les mondes viennent d'être relus.
+func ask(what: String, worlds_read := false) -> void:
+	# 0.1.3.2 (#440) : une autre version joue encore, ou vient de jouer : le launcher relit les mondes d'abord.
+	if what in ["continue", "worlds"] and not worlds_read and (launcher_page != null or FileAccess.file_exists(LauncherPage.Launcher.root.path_join(LauncherPage.RETURN_FILE))):
+		_build_launcher()
+		if launcher_page.worlds_taken():
+			launcher_page.read_worlds_then(ask.bind(what, true))
+			open("launcher")
+			return
 	wanted = what
 	if app != null and (what != "continue" or app.can_continue()):
 		_leave()
@@ -261,6 +280,9 @@ func _ask_game() -> void:
 		_asked = true
 		ResourceLoader.load_threaded_request(GAME)
 
+const LOOK_MS := 1500
+var _look_again := 0
+
 func quiet() -> bool:
 	return Time.get_ticks_msec() - _last_action >= QUIET_MS
 
@@ -289,6 +311,14 @@ func _process(_delta: float) -> void:
 	if launcher_page == null and wanted.is_empty():
 		_build_launcher()
 		return
+	# 0.1.3.2 (#440) : une autre version a joué, launcher fermé entre-temps : ses mondes d'abord. Encore ouverte : on regarde de temps en temps.
+	if wanted.is_empty():
+		if Time.get_ticks_msec() < _look_again:
+			return
+		if launcher_page.worlds_taken():
+			_look_again = Time.get_ticks_msec() + LOOK_MS
+			launcher_page.read_worlds_quietly()
+			return
 	_ask_game()
 	if ResourceLoader.load_threaded_get_status(GAME) in [ResourceLoader.THREAD_LOAD_LOADED, ResourceLoader.THREAD_LOAD_FAILED]:
 		_start_game(ResourceLoader.load_threaded_get(GAME))
@@ -314,7 +344,7 @@ func _start_game(scene: PackedScene) -> void:
 		launcher_page.attach_sound = app._sounds().attach
 	get_window().title = "OrbMeka — Launcher" if page == "launcher" else "OrbMeka"
 	if not wanted.is_empty():
-		ask(wanted)
+		ask(wanted, true)
 	elif is_instance_valid(focus) and focus.is_visible_in_tree():
 		focus.grab_focus()
 

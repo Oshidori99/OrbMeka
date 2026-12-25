@@ -23,13 +23,14 @@ static func valid_id(id: String) -> bool:
 static func folder(root: String, id: String) -> String:
 	return root.path_join(id)
 
-static func write_json(path: String, data: Variant) -> bool:
+# exact (0.1.3.2) : nombres à virgule écrits en entier, comme dans worlds.json.
+static func write_json(path: String, data: Variant, exact := false) -> bool:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(path.get_base_dir()))
 	var temporary := path + ".tmp"
 	var file := FileAccess.open(temporary, FileAccess.WRITE)
 	if file == null:
 		return false
-	file.store_string(JSON.stringify(data, "	"))
+	file.store_string(JSON.stringify(data, "	", true, exact))
 	file.flush()
 	var error := file.get_error()
 	file.close()
@@ -100,13 +101,15 @@ static func valid_changes(data: Dictionary) -> bool:
 			return false
 	return true
 
-# skip : fichiers de ce dossier (pas de ses sous-dossiers) à ne pas copier ; un .tmp (écriture interrompue) ne l'est jamais.
+# skip : fichiers et sous-dossiers de ce dossier (pas plus bas) à ne pas copier ; un .tmp (écriture interrompue) ne l'est jamais.
 static func copy_folder(from: String, to: String, skip: Array = []) -> bool:
 	var dir := DirAccess.open(from)
 	if dir == null:
 		return false
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(to))
 	for sub in dir.get_directories():
+		if sub in skip:
+			continue
 		if not copy_folder(from.path_join(sub), to.path_join(sub)):
 			return false
 	for name in dir.get_files():
@@ -120,6 +123,8 @@ static func delete_folder(path: String) -> bool:
 	var dir := DirAccess.open(path)
 	if dir == null:
 		return not DirAccess.dir_exists_absolute(path)
+	# Les fichiers cachés aussi (desktop.ini, noms en « . » sous Linux) : sinon le dossier resterait.
+	dir.include_hidden = true
 	for sub in dir.get_directories():
 		delete_folder(path.path_join(sub))
 	for name in dir.get_files():
@@ -134,15 +139,14 @@ static func folder_size(path: String) -> int:
 	for sub in dir.get_directories():
 		total += folder_size(path.path_join(sub))
 	for name in dir.get_files():
-		var file := FileAccess.open(path.path_join(name), FileAccess.READ)
-		if file != null:
-			total += file.get_length()
+		# Sans ouvrir le fichier (0.1.3.2) : bien plus rapide sur beaucoup de petits fichiers.
+		total += maxi(FileAccess.get_size(path.path_join(name)), 0)
 	return total
 
 static func size_text(bytes: int) -> String:
 	if bytes < 1024:
 		return "%d o" % bytes
-	return ("%.1f Ko" % (bytes / 1024.0)).replace(".", ",")
+	return ("%.1f Ko" % (bytes / 1024.0) if bytes < 1048576 else "%.1f Mo" % (bytes / 1048576.0)).replace(".", ",")
 
 # 0.0.5.20 : dossier d'un monde nommé comme le monde (demande de l'utilisateur), nettoyé pour rester sûr :
 # lettres, chiffres, espaces et - _ ( ) . ' gardés, le reste remplacé par « _ » ; pas de point ni d'espace

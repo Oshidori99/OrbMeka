@@ -7,6 +7,7 @@ extends RefCounted
 const Catalog = preload("res://scripts/world/world_catalog.gd")
 const Store = preload("res://scripts/world/world_store.gd")
 const Generation = preload("res://scripts/terrain/world_generation.gd")
+const Copies = preload("res://scripts/world/world_copies.gd")
 const AnimalSpecies = preload("res://scripts/animals/animal_species.gd")
 const LISTS := ["default", "secure", "versions"]
 const NAMES := {"default": "Par défaut", "secure": "Sécurisés", "versions": "Versions sécurisées"}
@@ -14,7 +15,7 @@ const ICONS := {"default": "🌍", "secure": "🔒", "versions": "🕰️"}
 const HELP := {
 	"default": "Mondes visibles par toutes les versions du jeu.",
 	"secure": "Mondes mis à l'abri : seules les versions qui connaissent ces dossiers les voient, aucune ancienne version ne peut les modifier.",
-	"versions": "Mondes dont le terrain ou les animaux sont d'une ancienne version, mis à l'abri de la même façon ; les ramener dans « Par défaut » en fait une exception.",
+	"versions": "Mondes dont le terrain ou les animaux sont d'une ancienne version, mis à l'abri de la même façon ; les ramener dans « Par défaut » en fait une exception. Aussi les mondes venus d'une version plus récente que ce jeu.",
 }
 const MAX_FOLDER_NAME := 32
 var catalogs := {}
@@ -28,9 +29,10 @@ var last_error := ""
 func _init(default_catalog: Catalog) -> void:
 	var path: String = default_catalog.storage_path
 	var base := Store.ROOT if path == "user://worlds.json" else path.get_basename()
+	var places := Copies.places(path)
 	catalogs.default = default_catalog
-	catalogs.secure = Catalog.new(base + "-securises.json", base + "-securises")
-	catalogs.versions = Catalog.new(base + "-versions.json", base + "-versions")
+	catalogs.secure = Catalog.new(places.secure.index, places.secure.root)
+	catalogs.versions = Catalog.new(places.versions.index, places.versions.root)
 	organization_path = base + "-dossiers.json"
 	for list in LISTS:
 		catalogs[list].siblings = LISTS.filter(func(other): return other != list).map(func(other): return catalogs[other])
@@ -60,6 +62,55 @@ static func old_text(item: Dictionary) -> String:
 	if not animals.is_empty():
 		lines.append("Animaux d'une version plus ancienne : %s." % ", ".join(animals.map(func(species): return str(AnimalSpecies.SPECIES[species].name).to_lower())))
 	return "\n".join(lines)
+
+# --- 0.1.3.2 (#440) : la version de chaque monde, comparée à celle du jeu ---
+
+# La version la plus récente du jeu qui a ouvert ce monde (« » : jamais notée).
+func version_of(id: String) -> String:
+	if not _versions.has(id):
+		var list := list_of(id)
+		_versions[id] = "" if list.is_empty() else Copies.WorldMetadata.world_version(Copies.WorldMetadata.read_stats(catalogs[list].world_folder(id)))
+	return _versions[id]
+
+# Lues une fois par affichage de la liste (un petit fichier par monde).
+var _versions := {}
+
+func forget_versions() -> void:
+	_versions = {}
+
+# Le monde, quelle que soit sa liste ; {} s'il n'existe pas.
+func world_of(id: String) -> Dictionary:
+	var list := list_of(id)
+	return {} if list.is_empty() else catalogs[list].find_world(id)
+
+func is_newer(id: String) -> bool:
+	return Copies.WorldMetadata.compared(version_of(id)) == "newer"
+
+# Les mondes montrés dans une liste : un monde de « Par défaut » venu d'une version plus récente se montre dans « Versions
+# sécurisées », sans que ses fichiers bougent : dans la bonne version du jeu, il est à sa place habituelle.
+func shown_in(list: String) -> Array:
+	if list == "secure":
+		return catalogs.secure.worlds
+	var newer: Array = catalogs.default.worlds.filter(func(item: Dictionary) -> bool: return is_newer(item.id))
+	if list == "default":
+		return catalogs.default.worlds.filter(func(item: Dictionary) -> bool: return not item in newer)
+	return catalogs.versions.worlds + newer
+
+# Mondes au terrain d'une version plus récente (toutes les listes) : [{"list", "item"}].
+func future_worlds() -> Array:
+	var result := []
+	for list: String in LISTS:
+		for item: Dictionary in catalogs[list].future_worlds():
+			result.append({"list": list, "item": item})
+	return result
+
+# Mondes supprimés dont les copies sont gardées, dans une liste.
+func removed_in(list: String) -> Array:
+	var worlds: Catalog = catalogs[list]
+	# Liste illisible : tous ses mondes passeraient pour supprimés.
+	if not worlds.load_error.is_empty():
+		return []
+	return Copies.removed_worlds(worlds.worlds_root, (worlds.worlds + worlds.unreadable_worlds.filter(func(item: Variant) -> bool: return item is Dictionary)).map(func(item: Dictionary) -> String: return str(item.get("folder", item.get("id", "")))))
 
 func list_of(id: String) -> String:
 	for list in LISTS:

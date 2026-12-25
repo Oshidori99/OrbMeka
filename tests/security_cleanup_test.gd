@@ -47,7 +47,7 @@ func _run() -> void:
 	var digest := "sha256:" + FileAccess.get_sha256(sample)
 	check(Launcher.digest_matches(sample, digest) and not Launcher.digest_matches(sample, "sha256:" + "0".repeat(64)) and not Launcher.digest_matches(sample, "md5:x"), "file checked against its SHA-256")
 	var source := FileAccess.get_file_as_string("res://scripts/menus/launcher.gd")
-	check(source.contains("not digest_matches(dir.path_join(file), digests[version])") and source.contains("DirAccess.remove_absolute(dir.path_join(file))"), "a wrong digest: zip deleted, never opened")
+	check(source.contains("not digest_matches(zip_path, digests[version], is_cancelled)") and source.contains("_check_digest(version, zip_path) and _unpack("), "a wrong digest: zip deleted, never opened")
 	# Place : versions jouées gardées, les autres supprimées.
 	var saved_root := Launcher.root
 	Launcher.root = fixture.path_join("launcher")

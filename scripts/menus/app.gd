@@ -1,4 +1,4 @@
-extends "res://scripts/menus/app_keyboard.gd"
+extends "res://scripts/menus/app_copies.gd"
 # Menus du jeu : construction des pages, accueil, mondes, partie, pause, touches du clavier.
 # Constantes et variables : app_base.gd.
 
@@ -140,13 +140,19 @@ func _build_interface() -> void:
 	list_page.add_child(list_help)
 	world_list = ItemList.new()
 	world_list.custom_minimum_size = Vector2(0, 144)
-	menu_reserved_heights[world_list] = 380.0
+	menu_reserved_heights[world_list] = 445.0
 	_font_size(world_list, 21)
 	list_page.add_child(world_list)
 	world_list.item_selected.connect(func(_index: int): _update_world_actions())
 	world_list.item_activated.connect(func(_index: int): open_selected_world())
 	# 0.0.6 : « ! » jaune à droite des mondes créés avec une ancienne génération.
 	world_list.draw.connect(_draw_old_world_marks)
+	world_list.resized.connect(fit_world_names)
+	# 0.1.3.2 (#440) : le monde choisi : ses versions, sa dernière ouverture, ses copies.
+	world_line = _text_label()
+	world_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	world_line.theme_type_variation = "OrbNote"
+	list_page.add_child(world_line)
 	# Sous la liste : message à gauche, + à droite pour créer un sous-dossier (un seul niveau).
 	var message_row := HBoxContainer.new()
 	_sep(message_row, 8)
@@ -157,6 +163,9 @@ func _build_interface() -> void:
 	message_row.add_child(list_message)
 	new_folder_button = _icon_button("+", "Créer un sous-dossier", message_row, request_new_folder)
 	new_folder_button.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	worlds_folder_button = _icon_button("📂", "Ouvrir le dossier de ces mondes sur l'ordinateur", message_row, open_worlds_folder)
+	worlds_folder_button.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	worlds_folder_button.visible = not OS.has_feature("web")
 	# Une seule rangée : Ouvrir en toutes lettres, les autres actions en icônes (nom au survol).
 	var actions_row := HBoxContainer.new()
 	_sep(actions_row, 8)
@@ -166,6 +175,8 @@ func _build_interface() -> void:
 	new_world_button = _icon_button("➕", "Créer un monde", actions_row, func(): show_page("create"))
 	rename_button = _icon_button("✏️", "Renommer", actions_row, request_rename)
 	duplicate_button = _icon_button("📋", "Dupliquer (même graine)", actions_row, duplicate_selected_world)
+	copy_button = _icon_button("💾", "Faire une copie de sécurité", actions_row, copy_selected_world)
+	copies_button = _icon_button("🗂️", "Copies de ce monde", actions_row, open_copies)
 	world_settings_button = _icon_button("⚙️", "Paramètres du monde", actions_row, open_world_settings)
 	move_button = _icon_button("📦", "Déplacer (autre liste ou sous-dossier)", actions_row, request_move)
 	delete_button = _icon_button("🗑️", "Supprimer", actions_row, request_delete)
@@ -351,6 +362,7 @@ Nom, graine, mode, constructions et position sauvegardés." % Catalog.MAX_NAME_L
 	old_world_page.add_child(old_world_message)
 	_button("Ouvrir quand même", old_world_page, func(): open_world_loading(pending_old_world))
 	old_world_cancel_button = _button("Annuler", old_world_page, func(): show_page("worlds"))
+	_build_copies(stack)
 	var rename_page := _page(stack, "Renommer le monde")
 	pages.rename = _page_root(rename_page)
 	_explanation(rename_page, ["", "Seul le nom change.", "Seul le nom change (1 à %d caractères).
@@ -370,7 +382,8 @@ La graine et le terrain initial sont conservés." % Catalog.MAX_NAME_LENGTH])
 	delete_message = _text_label()
 	delete_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	delete_page.add_child(delete_message)
-	_button("🗑️ Confirmer la suppression", delete_page, confirm_delete)
+	delete_keep_button = _button("🗑️ Supprimer le monde, garder ses copies", delete_page, func() -> void: confirm_delete(true))
+	delete_confirm_button = _button("🗑️ Confirmer la suppression", delete_page, confirm_delete)
 	cancel_delete_button = _button("Annuler", delete_page, cancel_world_action)
 	var pause_page := _page(stack, "Pause")
 	pages.pause = _page_root(pause_page)
@@ -556,6 +569,10 @@ func show_page(next_page: String) -> void:
 		developer_cancel_button.grab_focus()
 	elif page == "old_world_confirm":
 		old_world_cancel_button.grab_focus()
+	elif page == "copies":
+		copies_back.grab_focus()
+	elif page == "copies_question":
+		question_cancel.grab_focus()
 	elif page == "move":
 		move_cancel_button.grab_focus()
 	elif page == "new_folder":
@@ -581,26 +598,37 @@ func refresh_world_list(preferred_id: String = "") -> void:
 		world_list_name = "default"
 		world_subfolder = ""
 	catalog = shelf.catalogs[world_list_name]
+	shelf.forget_versions()
 	var notes: Array = []
 	if on and settings.values.get("auto_secure_old", "off") == "on":
 		var moved: int = shelf.auto_secure()
 		if moved > 0:
 			notes.append("%d ancien(s) monde(s) rangé(s) dans « Versions sécurisées »." % moved)
 	world_list.clear()
+	world_marks = []
+	world_names = []
+	special_places = {}
 	if on and not world_subfolder.is_empty():
 		_add_list_entry("↩ %s : revenir à « %s »" % [world_subfolder, WorldShelves.NAMES[world_list_name]], UP_ENTRY)
 	elif on:
 		for folder in shelf.folders[world_list_name]:
 			_add_list_entry("📁 %s (%d)" % [folder, shelf.worlds_in(world_list_name, folder).size()], FOLDER_ENTRY + folder)
 	var hidden := 0
-	for item in catalog.worlds:
-		if on and shelf.folder_of(item.id) != world_subfolder:
+	for item in shelf.shown_in(world_list_name) if on else catalog.worlds:
+		# 0.1.3.2 (#440) : un monde de « Par défaut » plus récent que ce jeu se montre dans « Versions sécurisées », à la racine.
+		if on and (shelf.folder_of(item.id) if shelf.list_of(item.id) == world_list_name else "") != world_subfolder:
 			continue
 		# 0.0.9.44 (#396) : un ancien monde ramené ici par le joueur (exception) reste visible.
 		if world_list_name == "default" and settings.values.get("hide_old_worlds", "off") == "on" and is_old_world(item) and not (on and item.id in shelf.exceptions):
 			hidden += 1
 			continue
 		_add_list_entry(item.name, item.id)
+		add_mark(shelf.version_of(item.id))
+	if world_subfolder.is_empty():
+		_add_special_worlds(shelf, on)
+	var newer: int = catalog.worlds.size() - shelf.shown_in("default").size() if on and world_list_name == "default" else 0
+	if newer > 0:
+		notes.append("%d monde(s) venu(s) d'une version plus récente : dans « Versions sécurisées »." % newer)
 	if hidden > 0:
 		notes.append("%d ancien(s) monde(s) caché(s) (Paramètres généraux → Mondes)." % hidden)
 	var secured: int = shelf.catalogs.secure.worlds.size() + shelf.catalogs.versions.worlds.size()
@@ -611,7 +639,7 @@ func refresh_world_list(preferred_id: String = "") -> void:
 	new_folder_button.visible = on and world_subfolder.is_empty()
 	for list in list_tabs:
 		list_tabs[list].set_pressed_no_signal(list == world_list_name)
-		list_tabs[list].text = "%s %s (%d)" % [WorldShelves.ICONS[list], WorldShelves.NAMES[list], shelf.catalogs[list].worlds.size()]
+		list_tabs[list].text = "%s %s (%d)" % [WorldShelves.ICONS[list], WorldShelves.NAMES[list], shelf.shown_in(list).size() + (shelf.future_worlds().size() if list == "versions" else 0)]
 	list_help.text = WorldShelves.HELP[world_list_name] + ("" if world_subfolder.is_empty() else "\nSous-dossier : " + world_subfolder)
 	open_button.disabled = true
 	if not catalog.load_error.is_empty():
@@ -629,11 +657,38 @@ func refresh_world_list(preferred_id: String = "") -> void:
 		list_message.text += "\n" + catalog.repair_note
 	for note in notes:
 		list_message.text += "\n" + note
+	while world_marks.size() < world_list.item_count:
+		world_marks.append({})
+	fit_world_names()
 	_update_world_actions()
 
 func _add_list_entry(text: String, entry: String) -> void:
+	# Une ligne sans version (dossier, retour) avant celle-ci : sa place reste vide.
+	while world_marks.size() < world_list.item_count:
+		world_marks.append({})
 	world_list.add_item(text)
+	world_names.append(text)
 	world_list.set_item_metadata(world_list.item_count - 1, entry)
+
+# 0.1.3.2 (#440) : en gris, à la fin : les mondes au terrain d'une version plus récente (jamais ouverts), et les mondes supprimés
+# dont les copies sont gardées.
+func _add_special_worlds(shelf: RefCounted, on: bool) -> void:
+	var dim: Color = version_color("unknown")
+	if not on or world_list_name == "versions":
+		for future: Dictionary in shelf.future_worlds():
+			if on or future.list == "default":
+				var name := str(future.item.get("folder", future.item.id))
+				var folder: String = shelf.catalogs[future.list].worlds_root.path_join(name)
+				_add_list_entry(future.item.name, FUTURE_ENTRY + future.item.id)
+				special_places[FUTURE_ENTRY + future.item.id] = {"list": future.list, "id": future.item.id, "folder": folder, "folder_name": name, "name": future.item.name, "future": true}
+				var version: String = Copies.WorldMetadata.world_version(Copies.WorldMetadata.read_stats(folder))
+				world_marks.append({"text": "▲ " + (version if not version.is_empty() else "plus récent"), "state": "newer"})
+				world_list.set_item_custom_fg_color(world_list.item_count - 1, dim)
+	for removed: Dictionary in shelf.removed_in(world_list_name):
+		_add_list_entry(removed.name, REMOVED_ENTRY + removed.folder)
+		special_places[REMOVED_ENTRY + removed.folder] = {"list": world_list_name, "id": "", "folder": shelf.catalogs[world_list_name].worlds_root.path_join(removed.folder), "folder_name": removed.folder, "name": removed.name}
+		add_mark("", "supprimé, " + copies_text(removed.count))
+		world_list.set_item_custom_fg_color(world_list.item_count - 1, dim)
 
 func _selected_entry() -> String:
 	var selection := world_list.get_selected_items()
@@ -642,21 +697,33 @@ func _selected_entry() -> String:
 # Identifiant du monde choisi ("" pour un sous-dossier ou le retour).
 func _selected_world_id() -> String:
 	var entry := _selected_entry()
-	return "" if entry.begins_with(FOLDER_ENTRY) or entry == UP_ENTRY else entry
+	return "" if [FOLDER_ENTRY, UP_ENTRY, REMOVED_ENTRY, FUTURE_ENTRY].any(func(start: String) -> bool: return entry.begins_with(start)) else entry
 
 func _update_world_actions() -> void:
 	var entry := _selected_entry()
 	var folder := entry.trim_prefix(FOLDER_ENTRY) if entry.begins_with(FOLDER_ENTRY) else ""
-	var available: bool = not _selected_world_id().is_empty() and catalog.load_error.is_empty()
-	open_button.disabled = not available and folder.is_empty() and entry != UP_ENTRY
-	open_button.text = "📂 Ouvrir le dossier" if not folder.is_empty() else ("↩ Revenir" if entry == UP_ENTRY else "▶ Ouvrir")
-	rename_button.disabled = not available
+	# 0.1.3.2 (#440) : le monde choisi est peut-être rangé dans une autre liste que celle affichée (plus récent que ce jeu).
+	var id := _selected_world_id()
+	var shelf := _shelves()
+	catalog = shelf.catalogs[world_list_name if id.is_empty() else shelf.list_of(id)]
+	var available: bool = not id.is_empty() and catalog.load_error.is_empty()
+	var place := selected_place()
+	world_line.text = world_line_text(place)
+	world_line.visible = not place.is_empty()
+	copy_button.disabled = place.is_empty() or place.id.is_empty()
+	copies_button.disabled = place.is_empty()
+	var newer: bool = available and shelf.is_newer(id)
+	var gone := entry.begins_with(REMOVED_ENTRY)
+	open_button.disabled = not available and folder.is_empty() and entry != UP_ENTRY and not gone
+	open_button.text = "📂 Ouvrir le dossier" if not folder.is_empty() else ("↩ Revenir" if entry == UP_ENTRY else ("🗂️ Voir ses copies" if gone else "▶ Ouvrir"))
+	# Un monde plus récent que ce jeu : le regarder, le copier, l'ouvrir après l'avertissement ; rien d'autre ne le change.
+	rename_button.disabled = not available or newer
 	# Un sous-dossier vide se supprime avec la corbeille ; jamais un dossier qui contient des mondes.
-	delete_button.disabled = not available and (folder.is_empty() or not _shelves().worlds_in(world_list_name, folder).is_empty())
-	duplicate_button.disabled = not available
-	world_settings_button.disabled = not available
+	delete_button.disabled = not available and not gone and (folder.is_empty() or not _shelves().worlds_in(world_list_name, folder).is_empty())
+	duplicate_button.disabled = not available or newer
+	world_settings_button.disabled = not available or newer
 	move_button.visible = shelves_on()
-	move_button.disabled = not available
+	move_button.disabled = not available or newer
 
 func _shelves() -> RefCounted:
 	if shelves == null or not catalog in shelves.catalogs.values():
@@ -825,7 +892,7 @@ func _show_world_settings(item: Dictionary) -> void:
 Mode : %s" % [item.name, mode_name], "Monde : %s
 Mode : %s
 %s" % [item.name, mode_name, plus]]) + "
-Graine : %d · Taille : %s" % [item.seed, Catalog.Store.size_text(catalog.world_size(item.id))] + "
+Graine : %d · Taille : %s · %s" % [item.seed, Catalog.Store.size_text(catalog.world_size(item.id)), copies_text(Copies.count(catalog.world_folder(item.id)))] + "
 " + world_details_text(item)
 	world_developer_button.visible = not developer
 	world_default_button.visible = developer
@@ -896,16 +963,24 @@ func request_delete() -> void:
 		refresh_world_list()
 		list_message.text = "Sous-dossier vide supprimé."
 		return
+	if entry.begins_with(REMOVED_ENTRY):
+		copied = selected_place()
+		ask_remove_copies(0, func() -> void: show_page("worlds"))
+		return
 	var item: Dictionary = catalog.find_world(_selected_world_id())
 	if item.is_empty():
 		return
 	pending_world_id = item.id
 	delete_message.text = _detail(["« %s »" % item.name, "Supprimer le monde « %s » ?" % item.name, "Supprimer le monde « %s » ?
 Son dossier (nom, graine, constructions) sera supprimé." % item.name])
+	# 0.1.3.2 (#440) : ses copies peuvent rester : une ligne grise dans la liste, pour le reprendre un jour.
+	var copies := Copies.count(catalog.world_folder(item.id))
+	delete_keep_button.visible = copies > 0
+	delete_confirm_button.text = "🗑️ Confirmer la suppression" if copies == 0 else "🗑️ Tout supprimer, %s" % ("sa copie comprise" if copies == 1 else "ses %d copies comprises" % copies)
 	show_page("delete")
 
-func confirm_delete() -> void:
-	if not catalog.delete_world(pending_world_id):
+func confirm_delete(keep_copies := false) -> void:
+	if not catalog.delete_world(pending_world_id, keep_copies):
 		delete_message.text = catalog.last_error
 		return
 	cancel_world_action()
@@ -951,11 +1026,20 @@ func open_selected_world() -> void:
 		world_subfolder = id.trim_prefix(FOLDER_ENTRY) if id != UP_ENTRY else ""
 		refresh_world_list()
 		return
+	if id.begins_with(REMOVED_ENTRY):
+		open_copies()
+		return
+	if id.begins_with(FUTURE_ENTRY):
+		return
 	open_checked_world(id)
 
 # Un monde de la liste affichée (catalog) : ouvert, ou d'abord l'avertissement d'un ancien monde.
 func open_checked_world(id: String) -> void:
 	var item: Dictionary = catalog.find_world(id)
+	# 0.1.3.2 (#440) : venu d'une version plus récente : avertissement, puis une copie d'abord.
+	if is_newer_world(id):
+		warn_newer_world(id)
+		return
 	if not is_old_world(item):
 		open_world_loading(id)
 		return
@@ -973,10 +1057,20 @@ func _draw_old_world_marks() -> void:
 	var font_size := world_list.get_theme_font_size("font_size")
 	# 0.1.2.3 (#375) : le jaune ne se voyait presque pas en thème clair : l'ocre foncé de ce thème.
 	var color: Color = UiTheme.palette("light").accent if settings.values.theme_mode == "light" else Color("#ffd23f")
+	var shelf := _shelves()
+	var scrolled := world_list.get_v_scroll_bar().value
 	for index in range(world_list.item_count):
-		if is_old_world(catalog.find_world(str(world_list.get_item_metadata(index)))):
-			var rect := world_list.get_item_rect(index)
-			var y := rect.position.y - world_list.get_v_scroll_bar().value + (rect.size.y + font.get_ascent(font_size) - font.get_descent(font_size)) / 2.0
+		var rect := world_list.get_item_rect(index)
+		# Hors de la vue : rien à dessiner.
+		if rect.end.y < scrolled or rect.position.y - scrolled > world_list.size.y:
+			continue
+		var y := rect.position.y - scrolled + (rect.size.y + font.get_ascent(font_size) - font.get_descent(font_size)) / 2.0
+		# 0.1.3.2 (#440) : la version du monde, à droite, en couleur.
+		if index < world_marks.size() and not world_marks[index].is_empty():
+			var mark: Dictionary = world_marks[index]
+			var width := font.get_string_size(mark.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+			world_list.draw_string(font, Vector2(world_list.size.x - 42.0 - width, y), mark.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, version_color(mark.state))
+		if is_old_world(shelf.world_of(str(world_list.get_item_metadata(index)))):
 			world_list.draw_string(font, Vector2(world_list.size.x - 30.0, y), "!", HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
 
 func open_world(id: String, prepared: RefCounted = null, behind_loading := false) -> void:
@@ -1799,8 +1893,10 @@ func _cancel_page() -> void:
 		cancel_world_action()
 	elif page == "developer_confirm":
 		open_world_settings_for_pending()
-	elif page in ["old_world_confirm", "new_folder"]:
+	elif page in ["old_world_confirm", "new_folder", "copies"]:
 		show_page("worlds")
+	elif page == "copies_question":
+		leave_question()
 	elif page == "move":
 		cancel_world_action()
 	elif page == "settings":

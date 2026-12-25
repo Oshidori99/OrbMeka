@@ -2,10 +2,45 @@ extends SceneTree
 # Launcher : lecture des versions et de l'historique (0.0.4, 0.1.1.2), puis sa page à part (0.1.3.1, #251) : quatre onglets, une
 # ligne par version (chevron, titre, sur ce PC, « i », signet, jouer), dossiers, recherche, séries, suppression.
 # Sans GitHub ni téléchargement : la liste est donnée par le test.
+# 0.1.3.2 : télécharger sans jouer et la barre (#273), nouveautés en court sous le chevron, mondes protégés autour d'une autre version
+# (#440). Faux téléchargements, faux programmes : rien n'est lancé pour de vrai.
 const Launcher = preload("res://scripts/menus/launcher.gd")
 const Library = preload("res://scripts/launcher/launcher_library.gd")
 const Page = preload("res://scripts/launcher/launcher_page.gd")
+const Notes = preload("res://scripts/launcher/launcher_notes.gd")
+const Copies = preload("res://scripts/world/world_copies.gd")
+const Catalog = preload("res://scripts/world/world_catalog.gd")
 const Essais = preload("res://tools/essais.gd")
+
+# Un téléchargement sans Internet : il attend « go », puis réussit ou échoue.
+class FakeLauncher extends "res://scripts/menus/launcher.gd":
+	var go := false
+	var problem := ""
+	var asked := []
+
+	func install(version: String) -> bool:
+		asked.append(version)
+		cancelled = false
+		error = ""
+		step = "download"
+		total = 85 * 1048576
+		got = 36 * 1048576
+		while not go and not cancelled:
+			OS.delay_msec(2)
+		go = false
+		step = ""
+		if cancelled or not problem.is_empty():
+			error = "" if cancelled else problem
+			return false
+		put_program(version)
+		return true
+
+	static func put_program(version: String) -> void:
+		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(folder(version)))
+		var file := FileAccess.open(folder(version).path_join("OrbMeka.exe"), FileAccess.WRITE)
+		file.store_buffer(PackedByteArray([1, 2, 3]))
+		file.close()
+
 var checks := 0
 var failures := 0
 var page: Control
@@ -74,6 +109,231 @@ func _check_library() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Library.path()))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Launcher.played_path()))
 
+# 0.1.3.2 (#273) : un point réduit à son mot-clé et à sa première phrase.
+func _check_short_points() -> void:
+	for pair: Array in [
+		["Pinceau (Alt + B) : un panneau (en images (petites)) monte. Il remplace l'ancien.", "Pinceau : un panneau monte."],
+		["Launcher : depuis la 0.1.3.1, une page à part. Avant : une liste.", "Launcher : depuis la 0.1.3.1, une page à part."],
+		["Suite de la 0.1.3.1. Autre chose.", "Suite de la 0.1.3.1."],
+		["Un point sans mot-clé. Et sa suite.", "Un point sans mot-clé."],
+		["Objets : pierre, bois, etc. et le reste. Fin.", "Objets : pierre, bois, etc. et le reste."],
+		["Objets : pierre, bois, etc. Fin.", "Objets : pierre, bois, etc."],
+		["Images : partout, ex. Les mains. Fin.", "Images : partout, ex. Les mains."],
+		["Question : « Prêt ? » demande le jeu. Fin.", "Question : « Prêt ? » demande le jeu."],
+		["Jouer : le dernier monde ; la première fois, l'accueil.", "Jouer : le dernier monde."],
+		["Mal fermé (ici : tout reste", "Mal fermé (ici : tout reste"],
+		["(tout entre parenthèses)", "(tout entre parenthèses)"],
+		["Balises : [b]rien[/b] n'est lu", "Balises : [b]rien[/b] n'est lu"],
+	]:
+		check(Notes.short_point(pair[0]) == pair[1], "short point: « %s » → « %s »" % [pair[0], Notes.short_point(pair[0])])
+	var whole := 0
+	var short := 0
+	var read := Launcher.entries_from_history(FileAccess.get_file_as_string(Launcher.LOCAL_HISTORY))
+	for version: String in read:
+		for point: String in read[version].points:
+			whole += point.length()
+			short += Notes.short_point(point).length()
+	check(short < whole * 0.62 and short > whole * 0.3, "the real history: about half as long (%d %%)" % roundi(short * 100.0 / whole))
+
+func wait_for(done: Callable) -> bool:
+	for index in range(1500):
+		if done.call():
+			return true
+		await process_frame
+		OS.delay_msec(1)
+	return false
+
+func quiet_page() -> bool:
+	return await wait_for(func() -> bool: return page.thread == null)
+
+func _check_downloads() -> void:
+	check(Page.progress_text(36 * 1048576, 85 * 1048576, 5.6 * 1048576) == "42 % · 36 / 85 Mo · 5,6 Mo/s · encore 9 s", "progress: %s" % Page.progress_text(36 * 1048576, 85 * 1048576, 5.6 * 1048576))
+	check(Page.progress_text(0, 0, 0.0) == "Téléchargement…" and Page.progress_text(3 * 1048576, 0, 51200.0) == "3 Mo · 50 Ko/s" and Page.progress_text(1048576, 85 * 1048576, 524288.0).ends_with("0,5 Mo/s · encore 3 min"), "progress: only what is known")
+	check(Page.runs_from("0.0.2.6", ProjectSettings.globalize_path(Launcher.folder("0.0.2.6")).path_join("OrbMeka.exe")) and not Page.runs_from("0.0.2.6", ProjectSettings.globalize_path(Launcher.folder("0.0.2.60")).path_join("OrbMeka.exe")) and not Page.runs_from("0.0.2.6"), "the running program: from its version's folder or not")
+	var fake := FakeLauncher.new()
+	fake.versions = page.launcher.versions
+	page.launcher = fake
+	var launched := []
+	page.run_version = func(version: String) -> int:
+		launched.append(version)
+		return 4242
+	page.show_tab("played")
+	shown()
+	var current := Launcher.current_version()
+	check(page.rows["0.0.2.6"].download != null and page.rows[current].download != null and page.rows["0.0.3.1"].download == null, "« Télécharger sans jouer »: on published versions not on this PC, the open one included")
+	check(page.rows[current].download.tooltip_text == "Télécharger sans jouer" and page.rows[current].download.icon != null, "a picture, its name on hover")
+	# Télécharger seulement.
+	var kept: Control = page.rows["0.0.3.1"].panel
+	page.rows["0.0.2.6"].download.pressed.emit()
+	await settle()
+	page._measured_at = -1000
+	await process_frame
+	check(page.job_box.is_visible_in_tree() and page.job_text.text.contains("42 % · 36 / 85 Mo") and is_equal_approx(page.job_bar.value / page.job_bar.max_value, 36.0 / 85.0), "a bar at the bottom while it downloads (%s)" % page.job_text.text)
+	check(page.rows["0.0.2.6"].play.disabled and page.rows[current].download.disabled and page.latest_button.disabled and page.rows["0.0.3.1"].panel == kept, "nothing else can start meanwhile, and the list does not move")
+	fake.go = true
+	await quiet_page()
+	check(launched.is_empty() and page.child == -1 and page.status.text == "Version 0.0.2.6 prête : le triangle vert la lance." and not page.job_box.visible, "downloaded, not played: said")
+	check(page.rows["0.0.2.6"].download == null and not page.rows["0.0.2.6"].play.disabled and page.rows["0.0.2.6"].play.tooltip_text == "Jouer" and page.list.get_children().has(kept), "its row is ready to play, the others were not built again")
+	# Annuler.
+	page.download_version(current)
+	page.job_stop.pressed.emit()
+	await quiet_page()
+	check(fake.cancelled and not page.job_box.visible and page.status.text == "Téléchargement annulé." and Launcher.executable(current).is_empty(), "« Annuler » stops it")
+	# Raté, puis « Réessayer » : la même chose.
+	fake.problem = "Pas d'Internet."
+	page.download_version(current)
+	fake.go = true
+	await quiet_page()
+	check(page.job_text.text == "Pas d'Internet." and page.job_retry.is_visible_in_tree() and page.job_stop.text == "Fermer" and not page.job_bar.visible and not page.busy(), "an error: said, with « Réessayer »")
+	fake.problem = ""
+	page.job_retry.pressed.emit()
+	fake.go = true
+	await quiet_page()
+	check(launched.is_empty() and fake.asked.slice(-2) == [current, current] and not Launcher.executable(current).is_empty(), "« Réessayer » does the same again: download only")
+	# La version ouverte, téléchargée depuis Godot : sa copie peut être supprimée.
+	if not page.open_versions.has(current):
+		page.toggle_version(current)
+	check(is_instance_valid(page.rows[current].remove), "the open version can be removed when the program is not the one of its folder")
+	page.rows[current].remove.pressed.emit()
+	shown()
+	check(Launcher.executable(current).is_empty() and page.rows[current].download != null, "removed: it can be downloaded again")
+	# Partie ailleurs pendant le téléchargement : rien ne se lance par-dessus.
+	Launcher.remove_version("0.0.2.6")
+	page.play_version("0.0.2.6")
+	check(page.job.play, "the green triangle of a missing version downloads it first")
+	page.visible = false
+	fake.go = true
+	await quiet_page()
+	await settle()
+	check(launched.is_empty() and not Launcher.executable("0.0.2.6").is_empty(), "launcher left meanwhile: downloaded, never launched over the game")
+	page.visible = true
+	page.open_versions = {}
+
+# 0.1.3.2 (#440) : les mondes, avant et après une partie dans une autre version.
+func _check_worlds(trial: String) -> void:
+	var catalog := Catalog.new(trial.path_join("mondes.json"))
+	page.worlds_index = catalog.storage_path
+	var current := Launcher.current_version()
+	var ids := []
+	for name in ["Vallée", "Île [b]", "Vieux"]:
+		var id: String = catalog.create_world(name, "12").id
+		ids.append(id)
+		Catalog.WorldMetadata.write_stats(catalog.world_folder(id), {"version_creation": current if name != "Vieux" else "0.0.2.6", "version_ouverture": current if name != "Vieux" else "0.0.2.6"})
+	var folder: String = catalog.world_folder(ids[0])
+	var other: String = catalog.world_folder(ids[1])
+	var launched := []
+	var running := [true]
+	page.run_version = func(version: String) -> int:
+		launched.append(version)
+		return 4242
+	page.still_running = func(_pid: int) -> bool: return running[0]
+	var changed := [0]
+	page.worlds_changed.connect(func() -> void: changed[0] += 1)
+	check(Page.RETURN_FILE == Copies.RETURN_FILE and load(Page.COPIES) == Copies, "the page knows where the copies script is, without reading it")
+	# Une version plus ancienne : les mondes qu'elle peut abîmer sont copiés, puis elle est lancée.
+	page.play_version("0.0.2.6")
+	check(page.status.text == "Copie des mondes…" and launched.is_empty(), "before an older version: the worlds are copied first, and it is said")
+	await wait_for(func() -> bool: return page.child != -1)
+	check(launched == ["0.0.2.6"] and page.child == 4242 and Copies.count(folder) == 1 and Copies.count(other) == 1 and Copies.count(catalog.world_folder(ids[2])) == 0, "copied, then launched; a world it already knows is not copied")
+	# Rien joué là-bas : pas de question, mais les listes sont relues.
+	running[0] = false
+	await wait_for(func() -> bool: return page.child == -1 and page.thread == null)
+	check(changed[0] == 1 and not page.worlds.visible and not Copies.waiting(), "back without playing: no question, the lists are read again")
+	# Joués là-bas : un choix par monde.
+	running[0] = true
+	page.play_version("0.0.2.6")
+	await wait_for(func() -> bool: return page.child != -1)
+	check(Copies.count(folder) == 1, "a world that did not change is not copied twice")
+	for place: String in [folder, other]:
+		Copies.Store.write_json(place.path_join("joueur.json"), {"ailleurs": true})
+	running[0] = false
+	await wait_for(func() -> bool: return page.child == -1 and page.thread == null)
+	await settle()
+	check(page.worlds.is_visible_in_tree() and page.worlds.title.text == "Mondes joués dans la 0.0.2.6" and page.worlds.rows.get_child_count() == 2 and root.gui_get_focus_owner() == page.worlds.safe_button, "worlds played there: one line each, « Décider plus tard » has the keyboard")
+	var choices: Array = page.worlds.rows.find_children("*", "Button", true, false)
+	check(choices.map(func(button: Button) -> String: return button.text) == ["Garder ce que je viens de jouer", "Revenir à avant", "Garder ce que je viens de jouer", "Revenir à avant"] and choices[1].tooltip_text.begins_with("Copie du ") and choices[1].tooltip_text.ends_with("version " + current), "two clear buttons, the copy's date and version on hover")
+	check(page.worlds.rows.find_children("*", "RichTextLabel", true, false).any(func(label: RichTextLabel) -> bool: return label.get_parsed_text() == "Île [b]"), "a world's name is never read as markup")
+	await press_escape()
+	check(not page.worlds.visible and page.is_visible_in_tree() and Copies.pending().size() == 2, "Escape: the page stays, nothing is lost")
+	page.open(true)
+	await quiet_page()
+	check(not page.worlds.visible, "back from Mondes or Paramètres: not asked again")
+	page.open()
+	await quiet_page()
+	check(page.worlds.visible, "next time the launcher opens: asked again")
+	var before: int = changed[0]
+	page.choose_world(ids[0], true)
+	await quiet_page()
+	check(not FileAccess.file_exists(folder.path_join("joueur.json")) and Copies.count(folder) == 2 and changed[0] == before + 1 and page.worlds.visible and page.worlds.rows.get_child_count() == 1, "« Revenir à avant »: the world is back, what was played is kept as a copy, its line goes away")
+	page.choose_world(ids[1], false)
+	await quiet_page()
+	check(FileAccess.file_exists(other.path_join("joueur.json")) and not page.worlds.visible and Copies.pending().is_empty(), "« Garder »: nothing changes, and no line left closes the panel")
+	# Trop de copies : une seule question pour tous ces mondes.
+	for place: String in [folder, other]:
+		for number in range(4 - Copies.count(place)):
+			Copies.Store.write_json(place.path_join("joueur.json"), {"tour": number})
+			Copies.make(place, {})
+		Copies.Store.write_json(place.path_join("joueur.json"), {"tour": 9})
+	launched.clear()
+	running[0] = true
+	page.play_version("0.0.2.6")
+	await quiet_page()
+	await settle()
+	check(page.worlds.is_visible_in_tree() and launched.is_empty() and page.worlds.rows.get_child_count() == 2 and page.worlds.rows.get_child(0).text == "« Vallée » : 4 copies", "many copies: one question for all these worlds, nothing launched yet")
+	check(page.worlds.buttons.get_children().map(func(button: Button) -> String: return button.text) == ["Tout garder et jouer", "Ne garder que les 3 dernières et jouer", "Annuler"] and root.gui_get_focus_owner() == page.worlds.safe_button and page.worlds.safe_button.text == "Annuler", "three choices, « Annuler » has the keyboard")
+	await press_escape()
+	check(not page.worlds.visible and launched.is_empty() and Copies.count(folder) == 4 and not page.busy(), "« Annuler »: nothing copied, nothing launched")
+	page.play_version("0.0.2.6")
+	await quiet_page()
+	page.worlds.buttons.get_child(1).pressed.emit()
+	check(page.worlds.visible and launched.is_empty() and page.worlds.text.text.contains("définitif") and page.worlds.text.text.begins_with("4 copies en tout"), "keeping only the last ones: asked twice, « définitif » is said")
+	await press_escape()
+	check(page.worlds.visible and page.worlds.buttons.get_child_count() == 3, "Escape there: back to the first question")
+	page.worlds.buttons.get_child(1).pressed.emit()
+	page.worlds.buttons.get_child(0).pressed.emit()
+	await wait_for(func() -> bool: return page.child != -1)
+	check(launched == ["0.0.2.6"] and Copies.count(folder) == 3 and Copies.count(other) == 3, "confirmed: the last three stay, then it is launched")
+	# Le launcher fermé entre-temps, un monde disparu, et quatre copies après un retour.
+	Copies.Store.write_json(folder.path_join("joueur.json"), {"tour": 20})
+	Copies.Store.write_json(other.path_join("joueur.json"), {"tour": 20})
+	page.child = -1
+	page._message = ""
+	catalog = Catalog.new(page.worlds_index)
+	catalog.delete_world(ids[1])
+	Copies.note_process(0)
+	page.open()
+	await quiet_page()
+	check(page.worlds.visible and page.worlds.rows.get_child_count() == 1, "launcher closed meanwhile: asked when it opens; a world that is gone has no choice left")
+	page.choose_world(ids[0], true)
+	await quiet_page()
+	check(not page.worlds.visible and page.status.text == "« Vallée » a maintenant 4 copies : les gérer dans Mondes → Copies.", "four copies or more: said, with where to manage them (%s)" % page.status.text)
+	# Une copie impossible : rien n'est lancé.
+	launched.clear()
+	var seen := {"needed": true, "risk": Copies.at_risk(page.worlds_index, "0.0.2.6")}
+	seen.risk[0].same = ""
+	var base := ProjectSettings.globalize_path(folder.path_join("monde.json"))
+	DirAccess.rename_absolute(base, base + ".ailleurs")
+	page._copy_and_launch("0.0.2.6", seen, false)
+	await quiet_page()
+	DirAccess.rename_absolute(base + ".ailleurs", base)
+	check(seen.risk.size() == 1 and launched.is_empty() and page.child == -1 and page.status.text.begins_with("« Vallée » : ") and not page.busy(), "a copy that fails: nothing launched, and said (%s)" % page.status.text)
+	# Plus récente que le jeu ouvert, aucun monde en danger : ni copie ni note.
+	FakeLauncher.put_program("9.9.9.1")
+	page.play_version("9.9.9.1")
+	await wait_for(func() -> bool: return page.child != -1)
+	check(launched == ["9.9.9.1"] and Copies.count(folder) == 4 and not Copies.waiting(), "a newer version: launched at once, nothing to copy")
+	before = changed[0]
+	running[0] = false
+	await wait_for(func() -> bool: return page.child == -1 and page.thread == null)
+	check(changed[0] == before + 1, "the lists are read again after any other version")
+	running[0] = true
+	# Le programme ne se lance pas : la note pour le retour s'en va.
+	page.run_version = func(_version: String) -> int: return -1
+	page.play_version("0.0.2.6")
+	await quiet_page()
+	await quiet_page()
+	check(page.child == -1 and not Copies.waiting() and page.status.text.begins_with("Impossible de lancer"), "a program that does not start: said, nothing left to decide")
+
 func shown() -> Array:
 	page.fill_more()
 	return page.rows.keys()
@@ -104,6 +364,7 @@ func _run() -> void:
 	check(list[0] == {"version": "9.9.9.1", "name": ""} and list[1].name == local[current], "Release tags become versions with names")
 	_check_history_texts(local, current)
 	_check_library()
+	_check_short_points()
 	# Installé : un .exe dans le dossier de la version (jamais le programme console).
 	check(Launcher.executable("0.0.2.6").is_empty(), "not installed at first")
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(Launcher.folder("0.0.2.6")))
@@ -117,6 +378,7 @@ func _run() -> void:
 	# La page.
 	page = Page.new()
 	page.online = false
+	page.worlds_index = trial.path_join("mondes.json")
 	page.launcher.versions = list
 	for name: String in ["play_here", "settings_wanted", "worlds_wanted", "back_wanted"]:
 		page.connect(name, func() -> void: asked.append(name))
@@ -136,12 +398,17 @@ func _run() -> void:
 	var row: Dictionary = page.rows[current]
 	check([row.info, row.save, row.play, row.chevron].all(func(button: Button) -> bool: return button.text.is_empty() and button.icon != null and not button.tooltip_text.is_empty()), "row buttons: pictures only, their name on hover")
 	var line: Array = row.panel.get_child(0).get_child(0).get_children()
-	check(line.find(row.chevron) == 0 and line[1].text == current + " — " + page.launcher.title_of(current) and line.slice(-3) == [row.info, row.save, row.play], "chevron, number and title, then « i », bookmark and play")
+	check(line.find(row.chevron) == 0 and line[1].text == current + " — " + page.launcher.title_of(current) and line.slice(-4 if Launcher.supported() else -3) == ([row.info, row.save, row.download, row.play] if Launcher.supported() else [row.info, row.save, row.play]), "chevron, number and title, then « i », bookmark, download only and play")
 	check(page.rows["0.0.2.6"].panel.find_children("*", "TextureRect", true, false).size() == 1 and row.panel.find_children("*", "TextureRect", true, false).is_empty(), "a small mark only on the versions kept on this PC")
 	# Le chevron : les informations sous la ligne, les autres versions restent.
 	page.rows["0.0.2.6"].chevron.pressed.emit()
 	await settle()
 	check(is_instance_valid(page.rows["0.0.2.6"].details) and page.rows["0.0.2.6"].details.is_visible_in_tree() and page.rows.size() == 5, "the chevron unfolds the information, the other rows stay")
+	page.toggle_version(current)
+	var points: Array = page.launcher.entry_of(current).points
+	var unfolded: Array = page.rows[current].details.find_children("*", "RichTextLabel", true, false).map(func(label: RichTextLabel) -> String: return label.get_parsed_text())
+	check(points.is_empty() or points.all(func(point: String) -> bool: return unfolded[-1].contains(Notes.short_point(point))), "the chevron of a recent version: each of its %d points, short" % points.size())
+	page.toggle_version(current)
 	# Signet et dossiers.
 	page.library.add_folder("Souvenirs")
 	page.rows["0.0.2.6"].save.pressed.emit()
@@ -228,6 +495,11 @@ func _run() -> void:
 	else:
 		check(page.rows["0.0.2.6"].play.disabled and not page.rows[current].play.disabled, "outside Windows: shown, but only the open version can be played")
 		check(page.status.text.contains("Windows"), "outside Windows: said")
+	if Launcher.supported():
+		await _check_downloads()
+		await _check_worlds(trial)
+		page.show_tab("played")
+		shown()
 	page.rows[current].play.pressed.emit()
 	page.tools.settings.pressed.emit()
 	page.tools.worlds.pressed.emit()
@@ -238,6 +510,23 @@ func _run() -> void:
 	await settle()
 	var window := root.get_visible_rect()
 	check([page.tools.settings, page.back_button, page.status].all(func(node: Control) -> bool: return window.encloses(node.get_global_rect())), "large text: everything stays inside the window")
+	# 0.1.3.2 : la barre ratée et les deux questions, avec beaucoup de mondes aux longs noms.
+	page.job = {"version": "0.0.2.6", "play": false, "error": "Téléchargement impossible : pas d'Internet, ou GitHub ne répond pas. ".repeat(2)}
+	page._show_job()
+	await settle()
+	check([page.job_text, page.job_retry, page.job_stop, page.status].all(func(node: Control) -> bool: return window.encloses(node.get_global_rect())), "large text: a long download error stays inside the window")
+	page.stop_job()
+	var many_worlds := []
+	for index in range(12):
+		many_worlds.append({"id": str(index), "name": "Un monde au très long nom, vraiment très long %d" % index, "count": 5, "version": "0.0.2.6", "before": "Copie"})
+	page.worlds.show_choices(many_worlds, func(_id: String, _back: bool) -> void: pass, "« Un monde » a maintenant 4 copies : les gérer dans Mondes → Copies.")
+	await settle()
+	check(window.encloses(page.worlds.box.get_global_rect()) and page.worlds.scroll.size.y > 100.0 and page.worlds.box.get_global_rect().encloses(page.worlds.safe_button.get_global_rect()), "large text, twelve worlds: the choices scroll inside the window")
+	page.worlds.close()
+	page.worlds.ask_copies(many_worlds, "0.0.2.6", 3, "48 Mo", func(_only_last: bool) -> void: pass)
+	await settle()
+	check(window.encloses(page.worlds.box.get_global_rect()) and page.worlds.scroll.size.y > 100.0 and page.worlds.box.get_global_rect().encloses(page.worlds.safe_button.get_global_rect()), "large text, twelve worlds: the question about copies too")
+	page.worlds.close()
 	check(Input.mouse_mode == Input.MOUSE_MODE_VISIBLE, "verification never captures pointer")
 	root.remove_child(page)
 	page.free()
