@@ -198,7 +198,10 @@ func _check_place() -> void:
 	var path := Instances.root.path_join("Test")
 	var program := path.path_join("versions-du-jeu").path_join(NEXT).path_join("OrbMeka.exe")
 	check(Instances.home_of_program(program) == path, "a program in an instance knows it")
-	check(Instances.home_of_program(program.replace("/", "\\")) == path and Instances.home_of_program(program.to_upper().replace("/", "\\")).to_lower() == path.to_lower(), "whatever the slashes and the capitals")
+	check(Instances.home_of_program(program.replace("/", "\\")) == path, "whatever the slashes")
+	# Sous Linux (l'Action GitHub), des majuscules font un autre dossier.
+	if OS.has_feature("windows"):
+		check(Instances.home_of_program(program.to_upper().replace("/", "\\")).to_lower() == path.to_lower(), "whatever the capitals")
 	check(Instances.home_of_program(Launcher.root.path_join(NEXT).path_join("OrbMeka.exe")).is_empty(), "in the main game: no instance")
 	check(Instances.home_of_program(path.path_join("OrbMeka.exe")).is_empty() and Instances.home_of_program(trial.path_join("versions-du-jeu/1.0/OrbMeka.exe")).is_empty() and Instances.home_of_program("OrbMeka.exe").is_empty(), "anywhere else: no instance")
 	check(not Instances._begin_at_home(), "this very program is not in an instance")
@@ -259,7 +262,10 @@ func _check_interrupted() -> void:
 	check(Instances.numbers_of(path) == [Instances.LAYOUT, Instances.LAUNCHER, true], "worlds on their way: noted, so that a closed window does not hide it")
 	Instances.note_copying(path, false)
 	check(Instances.numbers_of(path)[2] == false, "all there: forgotten")
-	# Une liste abîmée du jeu principal : ses mondes ne seraient ni comptés, ni copiés.
+	# Une liste abîmée du jeu principal : ses mondes ne seraient ni comptés, ni copiés. Sous Linux, user:// ne suit pas APPDATA : la liste
+	# d'essai n'y serait pas celle du jeu principal.
+	if not OS.has_feature("windows"):
+		return
 	var list := Instances.common.path_join("mondes-versions.json")
 	page = Page.new()
 	var before := Instances.scan().size()
