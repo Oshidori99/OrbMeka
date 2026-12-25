@@ -130,10 +130,13 @@ def img_sur_pc():
 
 
 def img_ouvrir_dossier():
-    # Un dossier ouvert, et la flèche qui en sort : l'explorateur de l'ordinateur.
+    # Un dossier ouvert, et une pastille ronde comme sur une vidéo (choix de l'utilisateur, 25.12) : bord blanc, fond bleu, triangle blanc.
     frame = facing()
     plate("Dos", frame, [(-1.05, -0.95), (1.05, -0.95), (1.05, 0.4), (0.0, 0.4), (-0.2, 0.66), (-1.05, 0.66)], 0.0, 0.1, "or")
     plate("Devant", frame, [(-1.05, -0.95), (0.85, -0.95), (1.2, 0.08), (-0.68, 0.08)], 0.3, 0.14, "jaune", 0.05)
+    plate("Bord", frame, oval(0.6, -0.5, 0.62, 0.62), 0.5, 0.12, "blanc", 0.04)
+    plate("Fond", frame, oval(0.6, -0.5, 0.49, 0.49), 0.6, 0.08, "bleu", 0.02)
+    plate("Triangle", frame, [(0.6 + x * 0.3, -0.5 + y * 0.3) for x, y in TRIANGLE], 0.68, 0.08, "blanc", 0.02)
 
 
 def img_dossier():

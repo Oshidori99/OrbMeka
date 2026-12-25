@@ -60,3 +60,10 @@ Comment les versions d'OrbMeka sont numérotées, regroupées, testées et publi
 ## À partir de la 0.1.2.5 : le launcher avant la sauvegarde
 
 - **Séries** : la 0.1.3 est maintenant « Launcher et PC » et la 0.1.4 « Sauvegarde et chargement » (avant : l'inverse). Les autres séries gardent leur numéro.
+
+## À partir de la 0.1.3.3 : trois numéros
+
+- **Le jeu** : son numéro ne change pas de forme (0.1.3.3).
+- **Le launcher** : il a son propre numéro, un simple chiffre, à partir de 1. Il augmente quand le launcher change d'organisation.
+- **Les instances** : l'organisation de leurs dossiers a aussi son numéro, à partir de 1. Quand elle change, les nouvelles instances vont dans un nouveau dossier, et les anciennes restent où elles sont.
+- **Où les voir** : en bas de la page Instances.

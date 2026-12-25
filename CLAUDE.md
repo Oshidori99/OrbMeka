@@ -91,6 +91,9 @@ Suivi du travail : GitHub Project https://github.com/users/Oshidori99/projects/1
   - mondes en sécurité (scripts/world/world_shelves.gd) : mondes-securises.json + mondes-securises/, mondes-versions.json
     + mondes-versions/ (jamais lus par les anciennes versions) ; sous-dossiers et exceptions dans mondes-dossiers.json ;
   - launcher : launcher/ (versions installées ; bibliotheque.json : versions jouées, enregistrées et dossiers ; retour.json : mondes à relire après une autre version).
+  - instances (0.1.3.3, #442, Windows ; scripts/launcher/instances.gd) : à côté du dossier OrbMeka (« Jeu principal », jamais déplacé ni renommé),
+    OrbMeka-versions/OrbMeka-instances-<LAYOUT>/ : de vrais dossiers, une instance = « <nom> - <version> » avec instance.json et les mêmes données que
+    ci-dessus ; lues par un lien Windows (launcher/liens/) et APPDATA. Trois numéros à part : le jeu, `LAUNCHER`, `LAYOUT`. Le « bureau » = l'écran de départ.
   - cache : cache/graines/ (0.0.9.21, plan de la graine, au plus 4 fichiers, effaçable : jamais une donnée du monde).
 
 ## Le monde aujourd'hui
@@ -165,7 +168,7 @@ Web : ne pas mesurer dans le navigateur intégré de Claude (environ 1 FPS) ni y
 - **Tous les tests GitHub une version sur 3** : `[tests]` à la fin du titre du commit (l'Action Dev les lance alors ; aussi à la main), push sur
   `dev`, attendre son résultat et corriger (un nouveau push arrête ces tests : préparer la suite sans rien envoyer) ; publier **une fois verte**.
 - **Aussi avec tous les tests**, sans attendre la 3e : la **dernière version d'une série**, et la correction d'un **bug grave**.
-  Compteur dans la mémoire (publish-every-third.md) ; derniers tests complets : 0.1.2.6 (fin de la série), les prochains : 0.1.3.3.
+  Compteur dans la mémoire (publish-every-third.md) ; derniers tests complets : 0.1.3.3, les prochains : 0.1.3.6.
 - **Jusqu'à 6 agents en parallèle** (choix de l'utilisateur, 24.12 ; avant : 3 ou 4) tant que le travail reste léger et que la mémoire du PC
   ne dépasse pas 80 % (la regarder avant d'en lancer d'autres), un groupe de fichiers chacun (jamais deux sur le même fichier) ; un agent peut tester chaque point dès
   qu'il est fini, jamais du code à moitié écrit ; sous 80 % de mémoire, plusieurs agents peuvent tester en même temps (choix du 24.12),
@@ -218,9 +221,10 @@ L'utilisateur peut lancer Claude Code dans le cloud depuis son téléphone, sur 
   - 0.1.2 : #424 (paramètres refaits, sous-menus dans la colonne de gauche) **en premier**, puis #290 (son), #199 (panneau de commandes) **avant**
     #274 (durées, dans « Réglages du joueur ») ; finie avec la 0.1.2.6 (pinceau #370, petites images des Contrôles #275) ;
     #425 : la frise d'images de l'accueil est enlevée (choix de l'utilisateur, 0.1.2.4), le « 0.1 » en pierre et ses deux lignes restent.
-  - 0.1.3 : 0.1.3.2 faite (copies des mondes #440, téléchargement #273) ; ensuite un seul dossier « mondes » (#441), puis le launcher à part (#237) ; #271 (profils de joueurs) et #168 (téléphone) **en fin de série** ;
+  - 0.1.3 : **plan et choix de l'utilisateur dans docs/ORGANISATION-0.1.3.md** (le lire d'abord, le tenir à jour). 0.1.3.3 : instances (#442) ; 0.1.3.4 (effort extra) : vrais
+    dossiers de mondes (#441) et noms de fichiers plus clairs ; 0.1.3.5 : Poubelle (#444) ; 0.1.3.6 : barre de chargement (#408), clic droit du pinceau, menu pause (#196, #197) ;
     #410 (effets préparés à l'export : **seulement quand l'utilisateur n'est pas devant son PC**, l'éditeur s'ouvre en grand).
-  - 0.1.4 : #373 et #408 (barre de chargement) ; #129 et #156 (distances) avec un texte dans Paramètres.
+  - 0.1.4 : #373 (barre de chargement) ; #129 et #156 (distances) avec un texte dans Paramètres.
   - 0.1.5 : #368 (vraie couronne en or : **rappeler à l'utilisateur de régler Opus max** ; mère de Nekoshi « Mère Neko-chan », déesse, qui se
     passe la couronne avec lui) avec #374 (arrivée de Nekoshi), #366 (barre « Amour » et petits), #399 (fibres), #240 (faim), #312 (torche plus
     solide), #187 (herbes et fleurs), #414 (petites suites des animaux).

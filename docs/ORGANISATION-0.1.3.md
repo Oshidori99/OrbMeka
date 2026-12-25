@@ -41,6 +41,7 @@ Changements demandés le 25.12 :
 - [x] **Copier depuis** : choisir d'où viennent les mondes ; le jeu principal par défaut, puis les autres instances. Les mondes cochés le restent quand on change.
 - [x] **Dossiers en trop** : plus de `Godot/app_userdata/OrbMeka` dans une instance ; mondes et réglages directement à côté de `instance.json`. Un lien Windows, dans le dossier du launcher, les montre aux anciennes versions. À essayer avec de vraies anciennes versions ; les instances déjà créées sont copiées, puis converties.
 - [x] **Croix** : croix blanche sur fond rouge, en haut à droite, dans Instances, dans Launcher et dans les menus du jeu : retour au bureau. Sur le bureau, elle ferme OrbMeka. La flèche à gauche reste : elle revient une page en arrière.
+- [x] **Ouvrir le dossier** : un seul bouton en haut, à gauche du dossier avec un plus, pour toutes les instances ; seul le jeu principal garde le sien. Son image : un dossier avec une pastille bleue et un triangle blanc, comme sur une vidéo.
 - [x] **Arrêt au premier lancement** : ajouter la correction faite à part (un petit fichier Windows à côté du jeu ; 0 arrêt sur 60 avec, 15 sur 60 sans). Accord donné le 25.12.
 - [ ] Numéro, notes, documentation, tous les tests GitHub, images montrées à l'utilisateur, puis son accord avant de publier.
 
@@ -55,15 +56,21 @@ Rappeler à l'utilisateur de passer en « extra » avant de commencer.
   - « Protégé » : protège de tout (suppression, autres versions).
 - [ ] Un monde rangé dans un sous-dossier ne reste jamais dans `worlds.json` : une ancienne version le recréerait vide.
 - [ ] À décider : ranger les copies de sécurité hors du dossier de chaque monde.
-- [ ] **Des noms de fichiers plus clairs** (demande du 25.12), par exemple `attributs.json` → `attributs-du-joueur.json`. Les anciennes versions ne
-      connaissent que les anciens noms : le jeu lit les deux, garde une copie avant de renommer, et aucun réglage ne se perd. D'abord proposer à
-      l'utilisateur la liste « ancien nom → nouveau nom » ; à essayer avec de vraies anciennes versions.
+- [ ] **Des noms de fichiers plus clairs, et un dossier par thème** (choix du 25.12), tout en une seule fois. Dans `parametres/`, à confirmer avec l'utilisateur :
+  - `personnage/` : `attributs-du-joueur.json` (avant : `attributs.json`) et `apparence-du-personnage.json` (avant : `personnage.json`)
+  - `controles/` : `touches-et-souris.json` (avant : `controles.json`)
+  - `video/` : `affichage-et-qualite.json` (avant : `video.json`)
+  - `generaux/`, `pinceaux/`, `menus/` : `parametres-generaux.json`, `pinceaux.json` et `menus.json`, sans changer de nom
+  - les fichiers des mondes (`worlds.json`, `mondes-versions.json`…) : à proposer avec les vrais dossiers
+- [ ] Renommer sans rien perdre : une copie d'abord. Les anciennes versions ne connaissent que les anciens noms : le launcher les leur remet avant de les
+      lancer, puis reprend leurs changements au retour. À essayer avec de vraies anciennes versions.
 
 ## 0.1.3.5 : la Poubelle (#444)
 
 - [ ] Une application sur le bureau, sous Rapport de plantage (la colonne de droite est coupée en deux).
 - [ ] Dedans : les instances et les mondes supprimés, avec image, nom, date et taille.
-- [ ] Remettre à sa place, effacer pour toujours (avec confirmation), tout vider ; la place utilisée est écrite en bas. Rien ne s'efface tout seul.
+- [ ] Remettre à sa place, effacer pour toujours (avec confirmation), tout vider ; la place utilisée est écrite en bas.
+- [ ] Au bout de 60 jours, chaque chose s'efface toute seule (choix de l'utilisateur, 25.12) ; le joueur règle le nombre de jours. Conseillé, à confirmer : les jours restants écrits sous chaque chose, et un choix « Jamais ».
 - [ ] Elle remplace la corbeille de Windows pour les instances.
 - Limites : un monde supprimé dans une ancienne version n'y va pas ; les versions du jeu non plus, on peut les retélécharger.
 

@@ -231,6 +231,11 @@ static func _scan(place: String, depth: int, closed: Dictionary, result: Array) 
 		result.append({"path": path, "name": name_of(path), "depth": depth, "folder": false, "version": version_of(path), "count": 0})
 	return count
 
+# Le dossier de toutes les instances, pour l'ouvrir dans l'explorateur ; fait s'il n'y en a pas encore.
+static func root_folder() -> String:
+	DirAccess.make_dir_recursive_absolute(root)
+	return root
+
 # --- Choisir ---
 
 # Dans la version de ce programme ? Alors seulement il ouvre ses mondes et ses réglages.

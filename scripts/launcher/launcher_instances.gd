@@ -1,8 +1,9 @@
 extends Control
 # La page « Instances » (0.1.3.3, #442) : le jeu principal, puis les instances et leurs dossiers, comme dans l'explorateur. Un clic sur
 # une ligne la met seulement en surbrillance ; « Entrer » fait passer dans l'instance, sans lancer le jeu et sans quitter la page (on
-# joue avec « Jouer », sur le bureau) ; « Tu es ici » là où l'on est. Puis, en image : changer de version, copier des mondes, ouvrir son
-# dossier, nom et place, corbeille. En haut à droite : un dossier avec un petit plus vert, et un simple plus vert pour une nouvelle instance.
+# joue avec « Jouer », sur le bureau) ; « Tu es ici » là où l'on est. Puis, en image : changer de version, copier des mondes, nom et
+# place, corbeille. En haut à droite : le dossier de toutes les instances, dans l'explorateur (un seul bouton, choix de l'utilisateur ; le
+# jeu principal a le sien, il est rangé ailleurs), un dossier avec un petit plus vert, et un simple plus vert pour une nouvelle instance.
 # Les dossiers eux-mêmes : instances.gd ; les mondes et le choix d'une version : launcher_page.gd.
 const Instances = preload("res://scripts/launcher/instances.gd")
 const Launcher = preload("res://scripts/menus/launcher.gd")
@@ -24,6 +25,7 @@ signal opened
 var launcher_page: Control
 var back_button: Button
 var desk_button: Button
+var folder_button: Button
 var add_folder_button: Button
 var add_button: Button
 var list: VBoxContainer
@@ -59,6 +61,7 @@ func _ready() -> void:
 	var title := _text("Instances", top, "OrbSection")
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	folder_button = _image_button("launcher_ouvrir_dossier", "Ouvrir le dossier des instances", top, func() -> void: OS.shell_open(Instances.root_folder()), 44.0)
 	add_folder_button = _image_button("pinceau_dossier_plus", "Nouveau dossier", top, new_folder, 44.0)
 	add_button = _image_button("launcher_plus", "Nouvelle instance", top, new_instance, 44.0)
 	desk_button = LauncherTheme.cross(LauncherTheme.TO_DESK, func() -> void: desk_wanted.emit())
@@ -197,9 +200,8 @@ func _add_instance(entry: Dictionary) -> void:
 	else:
 		row.version = _image_button("launcher_changer_version", "Changer de version", row.line, change_version.bind(path))
 	row.worlds = _image_button("reglage_mondes", "Copier des mondes dans une autre instance", row.line, copy_worlds.bind(path))
-	row.folder = _image_button("launcher_ouvrir_dossier", "Ouvrir le dossier", row.line, open_folder.bind(path))
 	if path.is_empty():
-		_gap(row.line)
+		row.folder = _image_button("launcher_ouvrir_dossier", "Ouvrir le dossier du jeu principal", row.line, func() -> void: OS.shell_open(Instances.data_of("")))
 		_gap(row.line)
 	else:
 		row.edit = _image_button("pinceau_renommer", "Renommer ou ranger", row.line, edit.bind(path))
@@ -229,7 +231,6 @@ func _add_folder(entry: Dictionary) -> void:
 	row.line.add_child(chevron)
 	row.line.move_child(chevron, 0)
 	row.add = _image_button("launcher_plus", "Nouvelle instance dans ce dossier", row.line, new_instance.bind(path))
-	row.folder = _image_button("launcher_ouvrir_dossier", "Ouvrir le dossier", row.line, open_folder.bind(path))
 	row.edit = _image_button("pinceau_renommer", "Renommer ou ranger", row.line, edit.bind(path))
 	row.remove = _image_button("launcher_corbeille", "Enlever le dossier ; ses instances restent", row.line, remove_folder.bind(path))
 	rows[path] = row
@@ -328,7 +329,7 @@ func remove(path: String) -> void:
 	if _busy([path]):
 		return
 	if path == Instances.chosen:
-		questions.ask(Instances.INSIDE, "Entrer d'abord dans une autre instance, ou dans le jeu principal.", [], "D'accord")
+		questions.ask(Instances.INSIDE, "Entre d'abord dans une autre instance, ou dans le jeu principal.", [], "D'accord")
 		return
 	var count := Instances.count_worlds(path)
 	questions.ask("Mettre « %s » à la corbeille ?" % Instances.name_of(path), "Avec %s et ses réglages. La corbeille de Windows permet de la reprendre, sauf si elle est désactivée ou trop petite." % ("ses %d mondes" % count if count > 1 else ("son monde" if count == 1 else "ses copies")), [
@@ -341,9 +342,6 @@ func remove_folder(path: String) -> void:
 	if not Instances.remove_folder(path):
 		Instances.news = Instances.last_error
 	launcher_page.instance_chosen.emit(false, "instances")
-
-func open_folder(path: String) -> void:
-	OS.shell_open(Instances.data_of(path) if path.is_empty() else path)
 
 func copy_worlds(path: String) -> void:
 	if _busy() or _refused(path):

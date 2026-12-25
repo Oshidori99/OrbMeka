@@ -53,6 +53,7 @@ func _run() -> void:
 	_check_choice()
 	_check_worlds()
 	_check_deep()
+	_check_players_files()
 	await _check_screen()
 	Instances.choose("")
 	OS.set_environment("APPDATA", real)
@@ -210,6 +211,46 @@ func _check_deep() -> void:
 	DirAccess.remove_absolute(short)
 	check(Instances.is_instance(deep) and DirAccess.dir_exists_absolute(deep.path_join("parametres")), "the link goes away, never the instance")
 
+# Question de l'utilisateur (25.12) : des dossiers et des fichiers ajoutés à la main par le joueur, un peu partout.
+func _check_players_files() -> void:
+	var place := Instances.create_folder("", "Avec mes fichiers")
+	var one := Instances.create(place, "Mienne", "0.0.9.8")
+	var data := Instances.data_of(one, true)
+	var index := Instances.index_of(one)
+	var main := Instances.common.path_join("worlds.json")
+	var catalog := Catalog.new(main, Instances.common.path_join("mondes"))
+	var mine: Dictionary = catalog.create_world("Avec des fichiers", "5")
+	var there: String = mine.id
+	check(Copies.send(main, there, index, "0.0.9.8") == "Avec des fichiers" and Instances.count_worlds(one) == 1, "a world in this instance")
+	var world: String = Copies.find(index, there).folder
+	var notes := []
+	for folder: String in [Instances.root, place, one, one.path_join("mondes"), one.path_join("parametres"), one.path_join("mondes").path_join(world.get_file())]:
+		var made := folder.path_join("Mes idées & plans")
+		DirAccess.make_dir_recursive_absolute(made)
+		for path: String in [folder.path_join("à lire.txt"), made.path_join("photo.png"), made.path_join("monde.json")]:
+			FileAccess.open(path, FileAccess.WRITE).store_string("à moi")
+			notes.append(path)
+	var kept := func(from: String, to: String) -> bool:
+		return notes.all(func(path: String) -> bool: return FileAccess.get_file_as_string(to + path.trim_prefix(from) if path.begins_with(from + "/") else path) == "à moi")
+	var entries := Instances.scan().filter(func(entry: Dictionary) -> bool: return entry.path.begins_with(place))
+	check(entries.filter(func(entry: Dictionary) -> bool: return not entry.folder).size() == 1 and Instances.version_of(one) == "0.0.9.8", "the player's folders are never taken for instances")
+	check(Instances.count_worlds(one) == 1 and Copies.worlds_of(index).size() == 1, "nor for worlds")
+	var after := Catalog.new(index, data.path_join("mondes"))
+	check(after.worlds.size() == 1 and after.worlds[0].name == "Avec des fichiers" and after.load_error.is_empty(), "the game reads its worlds as before")
+	check(not Copies.make(world, Copies.find(index, there).item).is_empty() and Copies.count(world) == 1, "a safety copy is still made")
+	check(kept.call(one, one), "nothing of the player's has been touched")
+	var moved := Instances.arrange(one, "Renommée", "")
+	check(not moved.is_empty() and kept.call(one, moved), "renamed and moved: the player's files follow")
+	var newer := Instances.set_version(moved, "0.1.0")
+	check(not newer.is_empty() and kept.call(one, newer) and Instances.count_worlds(newer) == 1, "another version: they are still there")
+	check(not Instances.remove_folder(place) and FileAccess.file_exists(place.path_join("à lire.txt")) and not Instances.last_error.is_empty(), "a folder with the player's files is not deleted, and it is said")
+	check(kept.call(one, newer), "all of them are still there at the end")
+	catalog.delete_world(mine.id)
+	Essais._remove_folder(ProjectSettings.localize_path(newer))
+	Essais._remove_folder(ProjectSettings.localize_path(place))
+	Essais._remove_folder(ProjectSettings.localize_path(Instances.root.path_join("Mes idées & plans")))
+	DirAccess.remove_absolute(Instances.root.path_join("à lire.txt"))
+
 func _check_screen() -> void:
 	var current := Launcher.current_version()
 	Instances.choose("")
@@ -228,6 +269,7 @@ func _check_screen() -> void:
 	tiles.instances.pressed.emit()
 	var page: Control = screen.instances_page
 	check(screen.page == "instances" and page.is_visible_in_tree() and page.rows[""].here and not page.rows[""].has("enter") and not page.rows[""].has("remove"), "the page: « Tu es ici » on the main one, and it cannot be removed")
+	check(page.folder_button.is_visible_in_tree() and page.folder_button.get_index() == page.add_folder_button.get_index() - 1 and page.rows[""].has("folder") and DirAccess.dir_exists_absolute(Instances.root_folder()), "one button for the folder of all the instances, left of the new folder; the main game keeps its own")
 	check(page.add_button.icon.resource_path.ends_with("launcher_plus.png") and page.add_folder_button.icon.resource_path.ends_with("pinceau_dossier_plus.png") and page.add_button.text.is_empty(), "a plain green plus for an instance, the folder with its plus")
 	await process_frame
 	await process_frame
@@ -280,6 +322,7 @@ func _check_screen() -> void:
 	check(Instances.chosen.is_empty() and page.rows.has(fresh) and page.rows[fresh].has("enter") and page.status.text.contains("prête"), "made, with its two worlds; you are not in it yet")
 	page.rows[fresh].row.pressed.emit()
 	check(page.picked == fresh and page.rows[fresh].row.theme_type_variation == "LauncherPicked" and Instances.chosen.is_empty(), "a click on its line only lights it up")
+	check(not page.rows[fresh].has("folder") and not page.rows[made].has("folder"), "no folder button on the lines any more")
 	page.rows[fresh].enter.pressed.emit()
 	check(Instances.chosen == fresh and screen.page == "instances" and page.rows[fresh].here and launcher.worlds_index == Instances.index_of(fresh) and page.status.text.contains("Tu es dans"), "« Entrer »: in it, still on the same page, nothing launched")
 	page.rows[fresh].remove.pressed.emit()

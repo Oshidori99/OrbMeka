@@ -3,6 +3,25 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Enfin un jeu (presque) — Paramètres 5 : Launcher et PC » (0.1.3) ===
 
+0.1.3.3 — Instances : une version du jeu, avec ses mondes à elle
+- Instances (Windows) : un nouveau panneau à gauche de l'écran de départ. Une instance est une version du jeu avec ses propres mondes, réglages, touches et personnage ; les versions installées restent communes à toutes.
+- Écran de départ : Instances à gauche, Launcher au milieu avec un petit Jouer dessous, Rapport de plantage à droite (avant : Jouer, Launcher, Rapport de plantage). La version du jeu y est écrite, et l'instance où tu es.
+- Jouer : ouvre toujours l'accueil du jeu (avant : le dernier monde).
+- Nouvelle instance : le plus vert ; on choisit sa version dans le launcher, son nom, son dossier avec « Changer de lieu », et les mondes à y copier. Tes réglages y sont copiés aussi.
+- Copier des mondes : depuis le jeu principal ou une autre instance ; chaque monde est écrit avec la version qui l'a créé, puis la plus récente qui l'a ouvert. Les originaux ne bougent jamais.
+- Entrer dans une instance : la porte avec un triangle vert ; le jeu ne se lance pas, tu restes sur la page. Un clic sur une ligne la met seulement en surbrillance, et « Tu es ici » dit où tu es.
+- Dossiers : le dossier avec un petit plus vert en crée un ; on peut mettre des dossiers dans des dossiers, les replier, les renommer et y ranger des instances.
+- Dans l'explorateur de Windows : ce sont de vrais dossiers, dans OrbMeka-versions ; le dossier avec un rond bleu et un triangle blanc, en haut, les ouvre. Dans chaque instance, les mondes et les réglages sont tout de suite là.
+- Jeu principal : il garde son dossier et ses mondes, rien n'est déplacé ; une petite note « NE PAS SUPPRIMER.txt » y explique à quoi il sert.
+- Changer la version d'une instance : ses mondes sont d'abord copiés ; revenir à une version plus ancienne prévient avant.
+- Supprimer une instance : l'image de la corbeille l'envoie, avec ses mondes, dans la corbeille de Windows. Celle où tu es ne se supprime pas, un message le dit.
+- Zone dangereuse : jouer dans une version trop ancienne pour tes mondes prévient, et propose de créer une instance pour elle.
+- Croix blanche sur fond rouge, en haut à droite d'Instances, du launcher et des menus du jeu : retour au bureau d'OrbMeka, l'écran de départ. Sur le bureau, elle ferme le jeu. La flèche revient toujours une page en arrière.
+- Launcher : l'image de la corbeille remplace la croix rouge pour enlever un dossier ou une version.
+- Mes mondes : à côté du nom, la version qui a créé le monde, puis la plus récente qui l'a ouvert (avant : seulement la dernière).
+- Numéros à part : le launcher et l'organisation des instances ont chacun le leur, écrits en bas de la page Instances.
+- Premier lancement sous Windows : le jeu pouvait s'arrêter d'un coup, une fois sur quatre environ. Corrigé avec un petit fichier, orbmeka_demarrage.dll, à garder à côté d'OrbMeka.exe.
+
 0.1.3.2 — Tes mondes protégés, et le téléchargement avec une barre
 - Version d'un monde : écrite à droite de son nom dans Mes mondes, toujours visible ; en vert, celle de ce jeu ; en bleu, plus ancienne ; en orange avec ▲, plus récente (avant : seulement dans les informations du monde).
 - Clic sur un monde : une ligne sous la liste dit avec quelle version il a été créé, quand et avec laquelle il a été ouvert, et combien il a de copies.
