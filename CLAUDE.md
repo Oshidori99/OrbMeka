@@ -243,7 +243,7 @@ L'utilisateur peut lancer Claude Code dans le cloud depuis son téléphone, sur 
     #274 (durées, dans « Réglages du joueur ») ; finie avec la 0.1.2.6 (pinceau #370, petites images des Contrôles #275) ;
     #425 : la frise d'images de l'accueil est enlevée (choix de l'utilisateur, 0.1.2.4), le « 0.1 » en pierre et ses deux lignes restent.
   - 0.1.3 : **plan et choix de l'utilisateur dans docs/ORGANISATION-0.1.3.md** (le lire d'abord, le tenir à jour). 0.1.3.3 : instances (#442) ; 0.1.3.4 (effort extra) : vrais
-    dossiers de mondes (#441) ; 0.1.3.5 : Poubelle (#444) ; 0.1.3.6 : barre de chargement (#408), clic droit du pinceau, menu pause (#196, #197) ;
+    dossiers de mondes, dans les instances (#441) ; 0.1.3.5 : un launcher par instance (#445) ; 0.1.3.6 : Poubelle (#444) ; 0.1.3.7 : barre de chargement (#408), clic droit du pinceau, menu pause (#196, #197) ;
     #410 (effets préparés à l'export : **seulement quand l'utilisateur n'est pas devant son PC**, l'éditeur s'ouvre en grand).
   - 0.1.4 : #373 (barre de chargement) ; #129 et #156 (distances) avec un texte dans Paramètres.
   - 0.1.5 : #368 (vraie couronne en or : **rappeler à l'utilisateur de régler Opus max** ; mère de Nekoshi « Mère Neko-chan », déesse, qui se

@@ -10,7 +10,7 @@ Mis à jour le 25.12.2026. Dernière version publiée : 0.1.3.3.
 - **Bureau** : l'écran de départ, avec les applications (Instances, Launcher, Jouer, Rapport de plantage, plus tard Poubelle). Au survol : « Retour au bureau d'OrbMeka », pour ne pas confondre avec celui de Windows.
 - **Jeu principal** : le dossier `OrbMeka`. Ce n'est pas une instance ; il ne change jamais de nom ni de place.
 - **Instance** : une version du jeu, avec ses propres mondes et ses propres réglages.
-- **Trois numéros à part** : le jeu, le launcher, et l'organisation des instances. Les deux derniers augmentent quand leur organisation change.
+- **Trois numéros à part** : le jeu, le launcher, et l'organisation des instances. Toujours dire de laquelle on parle : « version du jeu », « launcher » ou « instance » (demande du 25.12). Les deux derniers augmentent quand leur organisation change.
 
 ## 0.1.3.1 et 0.1.3.2 : publiées
 
@@ -55,28 +55,92 @@ Changements demandés le 25.12 :
 - [x] **Quitter le jeu** (demande du 25.12) : enregistre et ramène au bureau ; la croix rouge du bureau ferme OrbMeka. Pas de bouton en plus.
 - [x] Numéro, notes, documentation, tous les tests GitHub, images montrées à l'utilisateur, puis son accord avant de publier.
 
-## 0.1.3.4 : de vrais dossiers de mondes (#441), effort extra
+## 0.1.3.4 : de vrais dossiers de mondes, dans les instances (#441), effort extra
 
-Rappeler à l'utilisateur de passer en « extra » avant de commencer.
+Nouveau chat, Opus. Rappeler à l'utilisateur de passer en « extra » avant de commencer. Pas de code avant son « vas-y ».
 
-Règle du 25.12 (CLAUDE.md, « Sécurité des données du joueur ») : la nouvelle organisation des dossiers va dans les instances (`OrbMeka-versions`) ; le jeu
-principal (`OrbMeka`) garde la sienne. Le dossier reste `OrbMeka-instances-1`. À confirmer avec l'utilisateur : ce que le jeu principal montre alors dans Mes mondes.
+Choisi par l'utilisateur (25.12) :
 
+- [ ] **Le jeu principal (`OrbMeka`) reste exactement comme avant** : ses mondes ne bougent pas, Mes mondes y garde ses trois listes, les anciennes versions du jeu
+      continuent de tout y voir. Les vrais dossiers n'existent que dans les instances, toujours dans `OrbMeka-instances-1` (CLAUDE.md, « Sécurité des données du joueur »).
+- [ ] La 0.1.3.3 n'est ni refaite, ni retirée de GitHub.
 - [ ] Des dossiers et sous-dossiers dans `mondes/`, visibles dans l'explorateur ; un monde est reconnu à son `monde.json`.
 - [ ] Propriétés d'un dossier, gardées dans un `dossier.json`, valables pour ses sous-dossiers :
   - « Versions sécurisées principale » : un seul ; les anciens mondes y vont tout seuls ; on peut en changer.
   - « Versions sécurisées » : autant qu'on veut, remplis à la main.
-  - « Protégé » : protège de tout (suppression, autres versions).
-- [ ] Un monde rangé dans un sous-dossier ne reste jamais dans `worlds.json` : une ancienne version le recréerait vide.
-- [ ] À décider : ranger les copies de sécurité hors du dossier de chaque monde.
-- [ ] Des noms plus clairs pour les fichiers des mondes (`worlds.json`, `mondes-versions.json`…) : à proposer avec les vrais dossiers.
-- [ ] **Des dossiers où le joueur met ses propres fichiers** (idée du 25.12) : par exemple `personnage/`, pour choisir un personnage qu'il a fait lui-même,
-      et de même pour les autres thèmes. La place des dossiers est prête depuis la 0.1.3.3 ; choisir ses propres personnages dans le jeu viendra plus tard (à
-      rapprocher des mods, #443).
-- [ ] Renommer sans rien perdre : une copie d'abord. Les anciennes versions ne connaissent que les anciens noms : le launcher les leur remet avant de les
-      lancer, puis reprend leurs changements au retour. À essayer avec de vraies anciennes versions.
+  - « Protégé » : suppression refusée dans le jeu, copie avant chaque partie, jamais modifié par une autre version que la sienne (on y joue sur une copie).
 
-## 0.1.3.5 : la Poubelle (#444)
+Conseillé, déjà expliqué, à confirmer par son « vas-y » :
+
+- [ ] Les copies de sécurité hors du dossier de chaque monde : `mondes-copies/<monde>/`. Une version plus ancienne qui supprime un monde n'efface plus ses copies, et
+      leur adresse reste courte.
+- [ ] Rangement automatique : seulement les anciens mondes posés directement dans `mondes/` ; un monde rangé par le joueur ne bouge jamais tout seul.
+- [ ] « Versions sécurisées » non principale : une image d'horloge, ses mondes jamais cachés, et elle peut devenir la principale.
+- [ ] Renommer le dossier d'un monde dans l'explorateur renomme le monde.
+- [ ] Copier depuis le jeu principal : un bouton « Tout cocher », et chaque monde garde sa place (« Versions sécurisées »…).
+- [ ] Tous les tests GitHub dès cette version : elle touche tous les mondes d'une instance.
+
+Noms des fichiers, dans une instance (liste montrée le 25.12) :
+
+| Avant | En 0.1.3.4 |
+|---|---|
+| `mondes-versions.json` et `mondes-versions/` | `mondes/Versions sécurisées/` |
+| `mondes-securises.json` et `mondes-securises/` | `mondes/Sécurisés/`, « Protégé » (seulement s'il contient des mondes) |
+| `mondes-dossiers.json` | disparaît : de vrais dossiers, leurs propriétés dans `dossier.json` |
+| `mondes/<monde>/copies/` | `mondes-copies/<monde>/` |
+| `worlds.json` | gardé, seulement pour les mondes directement dans `mondes/` : les autres versions du jeu ne cherchent que ce nom |
+| dans un monde : `monde.json`, `joueur.json`, `objets.json`, `zones/`… | inchangés : une autre version ouvrirait sinon le monde sans ses objets |
+
+Dangers connus, à essayer :
+
+- [ ] Un monde rangé dans un sous-dossier ne reste jamais dans `worlds.json` (ni dans `mondes-versions.json`) : une ancienne version le recréerait vide. L'enlever de la
+      liste **avant** de déplacer son dossier.
+- [ ] Une instance déjà faite : tout copier d'abord, déplacer les mondes un par un, reprendre là où ça s'est arrêté après une coupure.
+- [ ] Une instance qui revient à une version du jeu plus ancienne : le launcher copie ses mondes, puis les remet à l'ancienne place ; au retour, l'inverse. Les
+      « Protégés » restent où ils sont, sans être vus.
+- Limite acceptée : ce même retour fait avec le launcher de la 0.1.3.3 ne sait pas le faire. Les mondes rangés dans des dossiers y sont invisibles, mais toujours là.
+- [ ] Trop de dossiers l'un dans l'autre (252 lettres) : le monde est montré, mais bloqué, jamais ouvert vide.
+- [ ] Deux mondes avec le même identifiant (dossier copié dans l'explorateur) : montrer les deux, ne rien effacer.
+- [ ] `monde.json` garde aussi les réglages qu'une version ne connaît pas (aujourd'hui, seul `worlds.json` les garde).
+- [ ] Essayer avec de vraies anciennes versions du jeu (0.0.8.115, 0.1.2.6, 0.1.3.2, 0.1.3.3), un faux APPDATA et des mondes inventés.
+
+Pas dans cette version : les dossiers où le joueur met ses propres fichiers (idée du 25.12, par exemple son personnage) ; à rapprocher des mods (#443).
+
+**Avant de publier** (demande du 25.12) : montrer des images de tout, expliquer simplement chaque nouveauté et ce qui arrive aux mondes, vérifier que l'utilisateur a bien
+compris, puis attendre son oui.
+
+## 0.1.3.5 : un launcher par instance (#445)
+
+Nouveau chat, après la 0.1.3.4 publiée : il s'appuie sur le retour des mondes à l'ancienne place, et touche les mêmes fichiers. Le jeu principal ne change pas.
+
+Choisi par l'utilisateur (25.12) :
+
+- [ ] Chaque instance a son propre launcher, avec autant de versions du jeu qu'on veut. Celui du jeu principal montre les versions du jeu principal.
+- [ ] Dans le dossier de l'instance, un sous-dossier par version du jeu, avec son fichier.
+- [ ] La place prise est le choix du joueur : rien n'est interdit. Le launcher prévient seulement quand ça devient gros (seuil conseillé : 2 Go).
+- [ ] Une case dans l'instance, « Autoriser les anciennes versions du jeu », décochée au départ. Ancienne : plus ancienne que la 0.1.3.5, elle ne sait pas dans quelle
+      instance elle est.
+- [ ] Quand on coche la case, un écran prévient bien :
+  - il dit qu'une ancienne version du jeu peut abîmer les mondes de cette instance, et qu'elle se lance toujours avec le launcher, jamais depuis les fichiers ;
+  - **gros bouton** : « D'accord, créer une instance à part », avec une copie des mondes choisis (la case y est cochée, celle de départ reste décochée) ;
+  - **petit bouton** : « Non, je veux rester dans cette instance » : la case se coche ici.
+  - Pas de bouton vers le jeu principal : c'est là que sont tous les vrais mondes, le launcher y dit déjà « Attention, zone dangereuse ».
+
+Conseillé, à confirmer :
+
+- [ ] Double-clic bloqué pour les anciennes versions du jeu : leur fichier s'appelle `OrbMeka.jeu` dans l'instance. Sans ça, il ouvrirait les mondes du jeu principal. Essayé
+      le 25.12 avec la 0.1.3.2 : un programme peut le lancer, Windows n'a rien pour l'ouvrir. Reste à essayer depuis le launcher, avec d'autres versions.
+- [ ] Les versions du jeu à partir de la 0.1.3.5 reconnaissent leur instance à la place de leur fichier : le double-clic y marche.
+- [ ] Une instance qui a déjà une ancienne version du jeu a sa case cochée d'office : elle continue de marcher.
+- [ ] Les mondes sont communs à toutes les versions du jeu d'une instance : copiés, puis remis à l'ancienne place avant une version plus ancienne ; une seule ouverte à la fois.
+- [ ] Une version déjà sur le PC est reprise de là, sans la retélécharger. Le même fichier peut être montré à plusieurs endroits (liens physiques de Windows) sans prendre plus de
+      place : essayé avec un petit fichier, à refaire avec le jeu ; sinon, une vraie copie.
+- À décider : garder `OrbMeka-instances-1` si la 0.1.3.3 et la 0.1.3.4 le supportent sans rien abîmer, sinon un nouveau dossier `OrbMeka-instances-2`.
+- Plus tard : un .exe pour ouvrir directement l'application Instances, puis le launcher de l'instance (#237).
+
+**Avant de publier** : pareil que pour la 0.1.3.4 (images, explications simples, son oui).
+
+## 0.1.3.6 : la Poubelle (#444)
 
 - [ ] Une application sur le bureau, sous Rapport de plantage (la colonne de droite est coupée en deux).
 - [ ] Dedans : les instances et les mondes supprimés, avec image, nom, date et taille.
@@ -85,18 +149,7 @@ principal (`OrbMeka`) garde la sienne. Le dossier reste `OrbMeka-instances-1`. �
 - [ ] Elle remplace la corbeille de Windows pour les instances.
 - Limites : un monde supprimé dans une ancienne version n'y va pas ; les versions du jeu non plus, on peut les retélécharger.
 
-## Après la 0.1.3.4, numéro à fixer : un launcher par instance (#445)
-
-Demande du 25.12. Aujourd'hui, les versions installées sont communes à toutes les instances.
-
-- [ ] Dans une instance, le launcher ne montre que ses versions, avec un bouton pour en ajouter une.
-- [ ] Dans son dossier, un sous-dossier par version, avec son OrbMeka.exe.
-- [ ] Conseillé, à confirmer : une seule version active à la fois, les mondes copiés avant d'en changer ; le même fichier montré à plusieurs endroits
-      (liens de Windows), pour ne pas prendre 150 Mo par version et par instance. À essayer d'abord.
-- [ ] Un double-clic sur cet OrbMeka.exe doit ouvrir les mondes de l'instance, pas ceux du jeu principal. À voir avec le launcher séparé (#237).
-- [ ] Un numéro de plus pour l'organisation des instances ; celles d'avant sont copiées, puis adaptées.
-
-## 0.1.3.6 : chargement, pinceau et pause
+## 0.1.3.7 : chargement, pinceau et pause
 
 Tous les tests GitHub.
 
@@ -107,7 +160,7 @@ Tous les tests GitHub.
 
 ## Ensuite, dans la série
 
-- [ ] **0.1.3.7 : profils de joueurs** (#271). Peut passer avant la 0.1.3.6 si l'utilisateur préfère. À décider : les mondes sont-ils partagés entre les profils ?
+- [ ] **0.1.3.8 : profils de joueurs** (#271). Peut passer avant la 0.1.3.7 si l'utilisateur préfère. À décider : les mondes sont-ils partagés entre les profils ?
 - [ ] **Rapport de plantage** (#313) : la page reste vide tant que l'utilisateur n'a pas décidé son contenu.
 - [ ] **Launcher séparé du jeu** (#237), effort extra : un petit programme à part, qui se met à jour tout seul.
   - [ ] **Et les instances avec lui** (demande du 25.12) : ouvrir directement une instance depuis Windows, sans passer par le jeu, naviguer dedans
