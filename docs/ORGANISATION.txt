@@ -140,7 +140,8 @@ Changer de version du jeu (world_layout.gd, arrange ; demandé par launcher_page
 monde à la fois. Vers une version d'avant la 0.1.3.4 : dans « Par défaut » ou « Versions sécurisées », jamais dans « Sécurisés » (seulement worlds.json avant la 0.0.6) ; mondes-places.json, écrit d'abord, garde la place de
 chacun pour le retour ; les mondes d'un dossier protégé restent où ils sont. Les copies ne retournent dans le dossier du monde que pour la 0.1.3.2 et la 0.1.3.3.
 Pendant qu'une autre version joue dans une instance : launcher/retour-en-cours.json (retour.json ensuite ; launcher_page.gd : PLAYING_FILE) ; sous l'ancien nom, une 0.1.3.2 ou
-une 0.1.3.3 y lisait son propre numéro de programme et se croyait déjà ouverte.
+une 0.1.3.3 y lisait son propre numéro de programme et se croyait déjà ouverte. Dans le jeu principal (0.1.3.5) : launcher/partie-en-cours.json (MAIN_PLAYING_FILE), pour une
+version 0.1.3.2 ou plus ; la 0.1.3.4 y lit aussi les deux autres noms.
 Coupé au milieu : tout se lit sur le disque, le rangement suivant finit (settled dit s'il reste à faire). Une copie de sécurité reprise à moitié : Copies.recover_all.
 Montrés, jamais recréés ni effacés (world_tree.gd, blocked) : « lost » (introuvable), « damaged » (illisible), « deep » (trop profond : adresse de
 plus de 221 lettres pour un monde, 252 pour un dossier), « future » (version plus récente). Deux mondes au même identifiant : l'original le garde, l'autre en reçoit un nouveau.
@@ -148,7 +149,26 @@ Images des dossiers : sources_blender/menus/generer_images_mondes.py ; captures 
 Tests : tests/dossiers_mondes_test.gd (les dossiers), dossiers_mondes_abimes_test.gd (fichiers abîmés, copies, reprises coupées), dossiers_partie_test.gd (monde ouvert
 pendant que son dossier bouge), rangement_mondes_test.gd (changer de version du jeu), rangement_coupures_test.gd (rangement coupé à chaque étape ; « -- tout » : 3 min),
 dossiers_menu_test.gd (la page), launcher_dossiers_test.gd (le launcher et la page Instances).
-tools/essais_versions/ (essais.py, allers_retours.py, banc.py, conduite.gd) : le vrai code d'anciennes versions (sorti de leurs tags) sur des mondes d'essai, toujours dans .godot/essais/.
+tools/essais_versions/ (essais.py, allers_retours.py, instances_0135.py, banc.py, conduite.gd) : le vrai code d'anciennes versions (sorti de leurs tags) sur des mondes d'essai, toujours dans .godot/essais/.
+
+UN LAUNCHER PAR INSTANCE (0.1.3.5, #445)
+L'instance choisie (Instances.chosen) donne au launcher son dossier de versions du jeu (Launcher.home ; "" : Launcher.root, le jeu principal) et ses notes
+(Launcher.notes : bibliotheque.json, versions-jouees.json, retour.json). L'organisation des instances reste au numéro 1 (LAYOUT), le launcher passe au 2 (LAUNCHER).
+- <instance>/versions-du-jeu/<version>/ : OrbMeka.exe à partir de la 0.1.3.5 (Launcher.KNOWS_ITS_PLACE), OrbMeka.jeu avant (SEALED) : le même programme, que Windows
+  n'ouvre pas d'un double-clic ; LICENCES.txt, orbmeka_demarrage.dll.
+- instance.json : « version » (la dernière jouée), « launcher » (celui qui l'a ouverte en dernier), « anciennes_versions » (la case ; absente : oui si « version » est
+  d'avant la 0.1.3.5). Le dossier porte le nom de l'instance seul ; « nom - version » se lit toujours, jusqu'au prochain set_version.
+- Ajouter une version : launcher.gd, install_with essaie d'abord bring (Instances.sources : le jeu principal, les instances, ce programme) : liens physiques faits par un seul
+  cmd.exe, sinon une copie ; ensuite seulement Internet. bring_quietly (launcher_page.gd) y met celle de l'instance sans rien demander.
+- Double-clic : Instances.begin, home_of_program (…/<instance>/versions-du-jeu/<version>/OrbMeka.exe) ; autre version que la dernière jouée : ask_own_version.
+- Lancer : play_version ; une autre version de la même instance : change_version (copies, puis world_layout.gd), une question seulement si ses mondes changent de place.
+- Deux programmes : chacun tient launcher/ouverte-<numéro>.txt là où il est, launcher/rangement-<numéro>.txt pendant qu'il range (safe_files.gd). choose n'entre pas dans une
+  instance tenue ; launch et change_version regardent les deux. Le jeu principal, lui, n'a pas ce fichier : seulement la note de la partie.
+- Un programme qui lit encore le jeu principal alors que l'instance choisie a maintenant sa version : start_screen.gd, _come_in, avant Jouer, Mondes et Paramètres.
+- instance.json : relu dans instance.json.tmp s'il manque (arrêté entre les deux) ; « copie_en_cours » : des mondes y arrivaient (send_worlds).
+- Supprimer une instance : ses versions du jeu d'abord, pour de bon (_remove_versions), puis le reste à la corbeille.
+- Images : sources_blender/menus/generer_images_launcher.py (« -- fusee depart_launcher entrer tout_copier »). Captures : tools/capture_instances.gd.
+Tests : versions_instance_test.gd, instances_test.gd, launcher_dossiers_test.gd.
 
 TERRAIN LISSE — PREMIÈRE VERSION LIVRÉE EN 0.0.5.8
 Zones de 8 × 8 × 8 mètres. Chaque bloc de 1 m de côté est partagé en 2 × 2 × 2 :

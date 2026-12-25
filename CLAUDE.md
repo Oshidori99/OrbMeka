@@ -95,10 +95,12 @@ Suivi du travail : GitHub Project https://github.com/users/Oshidori99/projects/1
     copies/ (0.1.3.2 : copies de sécurité, une par sous-dossier « <date> <heure> - version <X.Y.Z> » ; jamais comptées dans la taille du monde) ;
   - mondes en sécurité (scripts/world/world_shelves.gd) : mondes-securises.json + mondes-securises/, mondes-versions.json
     + mondes-versions/ (jamais lus par les anciennes versions) ; sous-dossiers et exceptions dans mondes-dossiers.json ;
-  - launcher : launcher/ (versions installées ; bibliotheque.json : versions jouées, enregistrées et dossiers ; retour.json : mondes à relire après une autre version).
+  - launcher : launcher/ (versions installées ; bibliotheque.json : versions jouées, enregistrées et dossiers ; retour.json : mondes à relire après une autre version ;
+    partie-en-cours.json (0.1.3.5) : pareil, pendant qu'une version du jeu 0.1.3.2 ou plus joue dans le jeu principal).
   - instances (0.1.3.3, #442, Windows ; scripts/launcher/instances.gd) : à côté du dossier OrbMeka (« Jeu principal », jamais déplacé ni renommé),
-    OrbMeka-versions/OrbMeka-instances-<LAYOUT>/ : de vrais dossiers, une instance = « <nom> - <version> » avec instance.json et les mêmes données que
-    ci-dessus ; lues par un lien Windows (launcher/liens/) et APPDATA. **En 0.1.3.4 ou plus (#441), ses mondes sont dans de vrais dossiers** (format :
+    OrbMeka-versions/OrbMeka-instances-<LAYOUT>/ : de vrais dossiers, une instance = « <nom> » (avant la 0.1.3.5 : « <nom> - <version> ») avec instance.json et les mêmes données que
+    ci-dessus. **Un launcher par instance (0.1.3.5, #445)** : ses versions du jeu dans versions-du-jeu/<version>/ (liens physiques vers celles déjà sur le PC ;
+    OrbMeka.jeu, sans double-clic, avant la 0.1.3.5), sa bibliothèque dans launcher/. Données lues par un lien Windows (launcher/liens/) et APPDATA. **En 0.1.3.4 ou plus (#441), ses mondes sont dans de vrais dossiers** (format :
     scripts/launcher/world_folders.gd ; catalogue : scripts/world/world_tree.gd ; passage des trois listes aux dossiers et retour : world_layout.gd) : mondes/<dossiers…>/<monde>/, propriétés
     d'un dossier dans dossier.json (« versions_securisees », « protege »), copies à part dans mondes-copies/<monde>/ ; worlds.json = seulement les mondes posés directement dans mondes/,
     mondes-versions.json = seulement des noms (pour le launcher de la 0.1.3.3). Trois numéros à part : le jeu, `LAUNCHER`, `LAYOUT`. Le « bureau » = l'écran de départ.
@@ -119,7 +121,10 @@ Tout est dans %APPDATA%/Godot/app_userdata/. **Aucun monde ne doit jamais être 
 - **Un programme n'ouvre jamais les mondes d'une instance d'une autre version** : il lance cette version-là. Ne jamais toucher à ce qui vient d'un numéro plus grand.
 - **worlds.json** : un monde dont le dossier a bougé y est recréé **vide** par les versions 0.0.5.20 à 0.1.3.3 : ne jamais y laisser un monde rangé ailleurs. Un monde quitte sa
   liste **avant** de bouger, et n'entre dans une liste qu'**après** être arrivé (world_layout.gd). Vrai code des anciennes versions : `py -3.13 tools\essais_versions\essais.py`.
-- **Supprimer** : une instance va dans la corbeille de Windows, jamais effacée pour de bon ; jamais celle où l'on est, ni le jeu principal.
+- **Une ancienne version du jeu dans une instance** (avant la 0.1.3.5) : seulement si sa case est cochée, et seulement par le launcher (OrbMeka.jeu) ; un double-clic
+  ouvrirait les mondes du jeu principal. Ne jamais lui rendre son nom en .exe.
+- **Supprimer** : une instance va dans la corbeille de Windows, jamais effacée pour de bon, sauf ses versions du jeu (elles se retéléchargent) ; jamais celle où l'on est,
+  ni le jeu principal.
 - **Liens Windows** (launcher/liens/, shader_cache d'une instance) : enlever le lien seul, jamais effacer en passant à travers. Adresse d'un dossier : au plus 252
   lettres, sinon le moteur le croit vide, sans erreur.
 - **orbmeka_demarrage.dll** reste à côté d'OrbMeka.exe (arrêt brutal au premier lancement sinon) : vérifier qu'elle est dans le zip Windows de chaque Release.
@@ -174,12 +179,8 @@ Les tests juridiques (licences, aucun autre jeu cité) passent **toujours**, mê
 arrête tout au-delà de 90 % et coupe un test qui dépasse 2 Go. 6 tests à la fois par défaut, réduits à 3 au-delà
 de 75 % de mémoire ou de 85 % de processeur (jamais d'arrêt à cause du processeur). Ne jamais lancer de tests depuis deux sessions à la fois ;
 utiliser -Jobs 2 si le PC est en mode économie d'énergie ou si d'autres gros programmes tournent (Blender, éditeur Godot).
-**Un sous-agent vérifie tout ce que fait Claude** (demande de l'utilisateur, 25.12), à chaque version, en effort extra : il relit toutes les commandes de
-Claude et de ses agents (transcriptions de la séance) et dit si l'une était risquée pour le PC, les vrais mondes, le dépôt ou les données privées
-(effacer, écraser, arrêter un programme, télécharger, réglages de Windows, Git). Une fois avant de publier ; il lit seulement, et son rapport va à l'utilisateur.
-**Pool non paginé de Windows** (demande de l'utilisateur, 25.12) : il monte quand Claude travaille ; le jeu lui-même n'y est pour rien (mesuré). **À chaque version,
-un sous-agent le surveille** du début à la fin (`tools\surveiller_pool.ps1`), dit si ce sont les commandes de Claude, et le chiffre au rapport de fin. Claude lance
-le moins de programmes possible : un seul script qui fait tout, jamais un programme par fichier (`xargs -I`, `find -exec … \;`, boucle de `grep` ou de `git`).
+**Sécurité de ce que fait Claude** (choix de l'utilisateur, 25.12) : toujours bien faire attention au PC, aux vrais mondes, au dépôt et aux données privées (effacer, écraser, arrêter un programme,
+télécharger, réglages de Windows, Git) ; un peu au pool non paginé de Windows : lancer peu de programmes, un seul script qui fait tout plutôt qu'un programme par fichier.
 Godot : C:\Users\Dev\Desktop\Godot_v4.7.2-stable_win64.exe (le même que run_all.ps1 et tools\mesurer.ps1). Le
 « …_console.exe » ne marche que posé à côté de lui : il est dans ..\ (Desktop\OrbMeka) depuis le 12.12, donc inutilisable là.
 Un seul test : `$env:APPDATA="$PWD\.godot\essais\appdata"; & '<Godot>' --headless --path . --script res://tests/<nom>_test.gd | Out-Host`
@@ -204,7 +205,7 @@ Web : ne pas mesurer dans le navigateur intégré de Claude (environ 1 FPS) ni y
 - **Tous les tests GitHub une version sur 3** : `[tests]` à la fin du titre du commit (l'Action Dev les lance alors ; aussi à la main), push sur
   `dev`, attendre son résultat et corriger (un nouveau push arrête ces tests : préparer la suite sans rien envoyer) ; publier **une fois verte**.
 - **Aussi avec tous les tests**, sans attendre la 3e : la **dernière version d'une série**, et la correction d'un **bug grave**.
-  Compteur dans la mémoire (publish-every-third.md) ; derniers tests complets : 0.1.3.4 (elle touche tous les mondes d'une instance), les prochains : 0.1.3.7.
+  Compteur dans la mémoire (publish-every-third.md) ; derniers tests complets : 0.1.3.5 (elle touche toutes les instances), les prochains : 0.1.3.8.
 - **Toujours le plus d'agents possible, d'office** (choix de l'utilisateur, 25.12) : dès qu'un travail se découpe, lancer autant de sous-agents que c'est
   utile et sûr, sans attendre qu'il le demande ; s'il le demande, c'est oui d'avance. Seule exception : un risque (mémoire, même fichier, données du
   joueur) ou une contre-indication de Claude (petite tâche, étapes qui dépendent l'une de l'autre) : le dire alors en une ligne. Limites juste dessous.
@@ -261,7 +262,8 @@ L'utilisateur peut lancer Claude Code dans le cloud depuis son téléphone, sur 
     #274 (durées, dans « Réglages du joueur ») ; finie avec la 0.1.2.6 (pinceau #370, petites images des Contrôles #275) ;
     #425 : la frise d'images de l'accueil est enlevée (choix de l'utilisateur, 0.1.2.4), le « 0.1 » en pierre et ses deux lignes restent.
   - 0.1.3 : **plan et choix de l'utilisateur dans docs/ORGANISATION-0.1.3.md** (le lire d'abord, le tenir à jour). 0.1.3.3 : instances (#442) ; 0.1.3.4 (effort extra) : vrais
-    dossiers de mondes, dans les instances (#441) ; 0.1.3.5 : un launcher par instance (#445) ; 0.1.3.6 : Poubelle (#444) ; 0.1.3.7 : barre de chargement (#408), clic droit du pinceau, menu pause (#196, #197) ;
+    dossiers de mondes, dans les instances (#441) ; 0.1.3.5 : un launcher par instance (#445) ; 0.1.3.6 : instance par défaut « Mon jeu » (#448), page Stockage, « Tout voir » (#446),
+    sons (#447), sous-dossier en exception (#449) ; 0.1.3.7 : Poubelle (#444) ; 0.1.3.8 : barre de chargement (#408), clic droit du pinceau, menu pause (#196, #197) ; 0.1.3.9 : profils (#271) ;
     #410 (effets préparés à l'export : **seulement quand l'utilisateur n'est pas devant son PC**, l'éditeur s'ouvre en grand).
   - 0.1.4 : #373 (barre de chargement) ; #129 et #156 (distances) avec un texte dans Paramètres.
   - 0.1.5 : #368 (vraie couronne en or : **rappeler à l'utilisateur de régler Opus max** ; mère de Nekoshi « Mère Neko-chan », déesse, qui se

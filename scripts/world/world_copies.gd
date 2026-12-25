@@ -55,6 +55,10 @@ static func _read(path: String) -> Dictionary:
 		return parser.data
 	return {}
 
+# Faux : une de ses listes est là mais ne se lit pas (abîmée) ; ses mondes ne sont alors dans aucun compte.
+static func lists_readable(index_path: String) -> bool:
+	return not places(index_path).values().any(func(place: Dictionary) -> bool: return FileAccess.file_exists(place.index) and not _read(place.index).get("worlds") is Array)
+
 static func _worlds(index_path: String) -> Array:
 	var data := _read(index_path)
 	return data.worlds.filter(func(item: Variant) -> bool: return item is Dictionary and item.get("id") is String and item.get("name") is String) if data.get("worlds") is Array else []
@@ -930,7 +934,7 @@ static func after_return(index_path: String) -> Array:
 	var lines := _dictionary(data.get("lignes"))
 	var choices := pending()
 	var here := []
-	var whole := not places(index_path).values().any(func(place: Dictionary) -> bool: return FileAccess.file_exists(place.index) and not _read(place.index).get("worlds") is Array)
+	var whole := lists_readable(index_path)
 	for at: Dictionary in entries(index_path, false, true):
 		var item: Dictionary = at.item
 		here.append(item.id)

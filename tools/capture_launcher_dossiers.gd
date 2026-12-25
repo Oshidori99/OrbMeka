@@ -19,6 +19,8 @@ func _initialize() -> void:
 	process_frame.connect(func() -> void:
 		if Input.mouse_mode != Input.MOUSE_MODE_VISIBLE:
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE)
+	# Sans bord, la fenêtre a gagné la place de son cadre.
+	DisplayServer.window_set_size(Vector2i(1280, 720))
 	call_deferred("_run")
 
 func shot(name: String) -> void:
@@ -88,6 +90,10 @@ func _run() -> void:
 		screen.settings.values.theme_mode = mode
 		screen.open("instances")
 		var page: Control = screen.instances_page
+		var counted := func() -> void:
+			while page.rows.values().any(func(row: Dictionary) -> bool: return row.under.text.ends_with("…")):
+				await process_frame
+		await counted.call()
 		await shot("1_instances" + suffix)
 		page.copy_worlds("")
 		var press := func(start: String) -> void:
@@ -99,9 +105,16 @@ func _run() -> void:
 		page.questions.tick_button.pressed.emit()
 		await shot("3_tout_est_coche" + suffix)
 		page.questions.close()
-		screen.launcher_page.ask_change(full, "0.1.2.6", page.questions)
+		# Dans le launcher de l'instance (0.1.3.5) : ses mondes changent de place avec cette version du jeu.
+		page.open_launcher(full)
+		while screen.launcher_page.busy():
+			await process_frame
+		screen.launcher_page._change_and_play("0.1.2.6")
 		await shot("4_version_plus_ancienne" + suffix)
-		page.questions.close()
+		screen.launcher_page.worlds.close()
+		screen.open("instances")
+		page.enter("")
+		await counted.call()
 		page.remove(full)
 		await shot("5_corbeille" + suffix)
 		page.questions.close()

@@ -51,6 +51,7 @@ static func gear(tip: String, action: Callable) -> Button:
 	button.theme_type_variation = "LauncherIcon"
 	button.icon = MenuImages.texture("reglage_generaux")
 	button.expand_icon = true
+	button.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	button.tooltip_text = tip
 	button.accessibility_name = tip
 	button.custom_minimum_size = Vector2(50, 50)
@@ -139,6 +140,7 @@ static func build(text_scale: float, mode: String, element_scale := 1.0) -> Them
 	theme.set_color("font_color", "LineEdit", c.text)
 	theme.set_color("font_placeholder_color", "LineEdit", c.dim)
 	theme.set_color("caret_color", "LineEdit", c.text)
+	theme.set_color("font_selected_color", "LineEdit", c.text)
 	# 0.1.3.2 (#273) : la barre d'un téléchargement.
 	theme.set_stylebox("background", "ProgressBar", UiTheme._box(c.field, 6, c.edge, 1, Vector2.ZERO))
 	theme.set_stylebox("fill", "ProgressBar", UiTheme._box(c.bar, 6, Color.TRANSPARENT, 0, Vector2.ZERO))

@@ -1,6 +1,7 @@
 extends RefCounted
 # Ce que le joueur garde dans le launcher (0.1.3.1, #251) : toutes les versions jouées, celles marquées d'un signet et leurs
-# dossiers. Un seul petit fichier : user://launcher/bibliotheque.json. Enregistrer une version n'est pas la télécharger.
+# dossiers. Un seul petit fichier : user://launcher/bibliotheque.json ; chaque instance a le sien (0.1.3.5, #445). Enregistrer une version n'est pas
+# la télécharger.
 # versions-jouees.json (les 6 dernières, launcher.gd) reste écrit : les anciennes versions du jeu le lisent encore.
 const Launcher = preload("res://scripts/menus/launcher.gd")
 const FILE := "bibliotheque.json"
@@ -17,7 +18,7 @@ func _init() -> void:
 	reload()
 
 static func path() -> String:
-	return Launcher.root.path_join(FILE)
+	return Launcher.notes_folder().path_join(FILE)
 
 func reload() -> void:
 	played = []
@@ -51,7 +52,7 @@ func reload() -> void:
 
 func _save() -> bool:
 	last_error = ""
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(Launcher.root))
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(path().get_base_dir()))
 	# D'abord à côté, puis à sa place : une coupure de courant ne laisse jamais un fichier à moitié écrit.
 	var draft := path() + ".tmp"
 	var file := FileAccess.open(draft, FileAccess.WRITE)

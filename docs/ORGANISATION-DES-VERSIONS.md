@@ -75,3 +75,11 @@ Comment les versions d'OrbMeka sont numérotées, regroupées, testées et publi
 - **Une version du jeu plus ancienne dans une instance** : avant de la lancer, le launcher de la 0.1.3.4 ou plus copie les mondes, puis les remet là où elle les cherche. Au retour, chacun revient dans son dossier. Le launcher de la 0.1.3.3 ne le fait pas.
 - **Dossiers protégés** : leurs mondes ne bougent pas. Une version plus ancienne que la 0.1.3.4 ne les voit pas.
 - **Numéro** : l'organisation des instances garde le numéro 1. Les instances déjà créées restent dans le même dossier.
+
+## À partir de la 0.1.3.5 : un launcher par instance
+
+- **Le launcher** : il passe au numéro 2. Chaque instance a le sien, avec ses propres versions du jeu ; celui du jeu principal garde les siennes.
+- **Une instance n'a plus une seule version du jeu** : elle en a autant qu'on veut, avec les mêmes mondes. Ils sont copiés avant chaque changement de version.
+- **Anciennes versions du jeu** : celles d'avant la 0.1.3.5 ne savent pas dans quelle instance elles sont. Dans une instance, elles se lancent seulement avec le launcher, et si le joueur l'autorise.
+- **Numéro** : l'organisation des instances garde le numéro 1. Leur dossier ne porte plus la version du jeu dans son nom.
+- **Où voir les numéros** : sous le nom de chaque instance, page Instances.

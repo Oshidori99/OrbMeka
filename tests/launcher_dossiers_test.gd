@@ -1,7 +1,7 @@
 extends SceneTree
 # 0.1.3.4 (#441) : le launcher et la page Instances quand les mondes d'une instance sont dans de vrais dossiers : combien de mondes, version du jeu changée
 # aller et retour (réussie, ratée), jamais un lancement sur des mondes rangés pour une autre version, « Tout cocher », places gardées, copie qui rate en
-# partie, note du retour. Tout dans un dossier d'essai ; aucun programme n'est lancé, rien ne va à la corbeille.
+# partie, note du retour, « Tout copier dans une nouvelle instance » (0.1.3.5, #445). Tout dans un dossier d'essai ; aucun programme n'est lancé, rien ne va à la corbeille.
 # Une seule partie : --script res://tests/launcher_dossiers_test.gd -- _notes
 const Launcher = preload("res://scripts/menus/launcher.gd")
 const Instances = preload("res://scripts/launcher/instances.gd")
@@ -149,6 +149,8 @@ func _run() -> void:
 	Instances.root = Instances.common.get_base_dir().path_join(Instances.FOLDER)
 	Launcher.root = Instances.common.path_join("launcher")
 	DirAccess.make_dir_recursive_absolute(Launcher.root)
+	# Une version du jeu à ajouter à une instance vient de cet essai, jamais d'Internet.
+	Launcher.sources = Instances.sources
 	OS.set_environment("APPDATA", trial.replace("/", "\\"))
 	if OS.has_feature("windows") and not ProjectSettings.globalize_path("user://parametres/video.json").get_base_dir().get_base_dir().begins_with(trial):
 		push_error("FAIL: not in the trial folder, nothing is written")
@@ -163,7 +165,7 @@ func _run() -> void:
 	# Les données du jeu ne suivent pas APPDATA ailleurs que sous Windows : les instances n'y existent pas.
 	if OS.has_feature("windows"):
 		await _open_screen()
-		for part: Callable in [_tick_all, _places, _versions, _failures, _refused, _partly, _notes, _here, _many]:
+		for part: Callable in [_tick_all, _places, _versions, _failures, _refused, _partly, _copy_all, _found_again, _notes, _here, _many]:
 			if wanted.is_empty() or part.get_method() in wanted:
 				print("--- ", part.get_method())
 				launched.clear()
@@ -260,13 +262,13 @@ func _counts() -> void:
 	while Instances.root.length() + deep.length() + 40 < Instances.MOST - 30:
 		deep = deep.path_join("d".repeat(28))
 	DirAccess.make_dir_recursive_absolute(Instances.root.path_join(deep))
-	var left: int = Instances.MOST - Instances.root.path_join(deep).length() - (" - %s" % NEW).length() - 1
+	var left: int = Instances.MOST - Instances.root.path_join(deep).length() - 1
 	var far := Instances.create(Instances.root.path_join(deep), "f".repeat(mini(left, Instances.MAX_NAME)), NEW, Instances.FRESH)
 	check(not far.is_empty() and far.length() > Instances.MOST - 40, "an instance almost too deep: %d letters" % far.length())
 	Copies.send(main_index(), ids["Coffre"], Instances.index_of(far), NEW)
 	check(Instances.count_worlds(far) == 1 and places(far) == {"Coffre": "Sécurisés/Dedans"}, "its deep world is seen and counted")
 	check(Instances.index_of(far).length() < 200 and Instances.index_of(far).length() == Instances.index_of(path).length(), "always read through the same short address: moving an instance never makes its worlds too deep")
-	check(Instances.arrange_worlds(far, OLD) and Instances.set_version(far, OLD).ends_with(OLD), "another version there too: " + Instances.last_error)
+	check(Instances.arrange_worlds(far, OLD) and Instances.set_version(far, OLD) == far and Instances.version_of(far) == OLD, "another version there too: " + Instances.last_error)
 	for each: Dictionary in Instances.scan():
 		if not each.folder:
 			_forget(each.path)
@@ -289,7 +291,7 @@ func _guards() -> void:
 	check(Instances.set_version(path, OLD).is_empty() and not Instances.last_error.is_empty() and Instances.version_of(path) == NEW, "the older version is not written if the worlds cannot follow: " + Instances.last_error)
 	unblock(file)
 	var moved := Instances.set_version(path, OLD)
-	check(moved.ends_with("Gardée - " + OLD) and Instances.worlds_settled(moved, OLD) and contents(moved) == before, "it follows: nothing lost")
+	check(moved == path and Instances.version_of(moved) == OLD and Instances.worlds_settled(moved, OLD) and contents(moved) == before, "it follows: nothing lost")
 	# Le launcher de la 0.1.3.3 change le numéro sans rien ranger.
 	renumber(moved, NEW)
 	check(not Instances.worlds_settled(moved, NEW), "its number changed by an older launcher: seen")
@@ -400,7 +402,7 @@ func _places() -> void:
 	launcher.said.connect(func(words: String) -> void: seen.append(words))
 	page.questions.buttons.get_child(0).pressed.emit()
 	await idle()
-	var path := Instances.root.path_join("Tous - " + NEW)
+	var path := Instances.root.path_join("Tous")
 	check(places(path) == expected() and contents(path).size() == 7, "all copied, each one in its place")
 	check(steps.has([0, 7]) and steps.has([6, 7]) and steps.back() == [0, -1] and not page.bar.visible, "the bar: one world after the other, then gone")
 	check(seen.has("Copie des mondes… 3 sur 7"), "and how many, in words")
@@ -421,18 +423,14 @@ func _versions() -> void:
 	var before := contents(path)
 	screen.open("instances")
 	page.fill()
-	launcher.ask_change(path, OLD, page.questions)
-	var asked: Control = page.questions
-	check(asked.visible and asked.text.text.contains("(2)") and asked.text.text.contains("Protégé") and asked.text.text.contains("revient à sa place") and Instances.version_of(path) == NEXT, "an older version of the game: said before anything moves")
-	asked.safe_button.pressed.emit()
-	check(not launcher.busy() and Instances.version_of(path) == NEXT, "« Annuler »: nothing")
-	launcher.ask_change(path, OLD, asked)
-	press(asked.buttons, "Passer à la")
+	var words := Page.back_words(path, OLD)
+	check(words.contains("(2)") and words.contains("Protégé") and words.contains("revient à sa place"), "an older version of the game: what happens to its worlds, in words")
+	launcher.change_version(path, OLD)
 	check(launcher.moving and launcher.busy() and page.bar.visible and page.bar.indeterminate, "in the background: the page still answers")
 	screen.ask("home")
 	check(screen.page == "instances" and screen.wanted.is_empty(), "the game waits meanwhile")
 	await idle()
-	var older := Instances.root.path_join("Voyage - " + OLD)
+	var older := path
 	check(Instances.version_of(older) == OLD and not launcher.moving and Instances.worlds_settled(older, OLD), "done: %s" % page.status.text)
 	check(contents(older) == before, "the same seven worlds, nothing lost")
 	var flat: Array = Copies.entries(Instances.index_of(older)).map(func(each: Dictionary) -> String: return each.item.name)
@@ -440,21 +438,29 @@ func _versions() -> void:
 	check(flat == ["Château", "Forêt", "Lac", "Montagne", "Vallée"], "that version sees all but the protected ones: %s" % [flat])
 	check(Copies.entries(Instances.index_of(older)).all(func(each: Dictionary) -> bool: return Copies.count(each.folder) >= 1) and DirAccess.get_directories_at(older.path_join(Folders.COPIES)).size() == 2, "each one was copied first; the copies of the protected ones stay aside")
 	check((await line_of(older)).ends_with("· 7 mondes"), "still seven on its line")
-	launcher.ask_change(older, NEXT, asked)
-	check(not asked.visible, "back to a newer one: nothing to ask")
+	check(Page.back_words(older, NEXT).is_empty(), "back to a newer one: nothing to ask")
+	launcher.change_version(older, NEXT)
 	await idle()
-	path = Instances.root.path_join("Voyage - " + NEXT)
 	check(Instances.version_of(path) == NEXT and Instances.worlds_settled(path, NEXT) and places(path) == expected() and contents(path) == before, "everything is back in its place: %s" % places(path))
 	# Jamais passée par la 0.1.3.4 : rien à dire.
 	var plain := full("Simple", OLD)
 	check(Page.back_words(plain, "0.0.9.8").is_empty() and Page.back_words(path, NEW).is_empty() and Page.back_words("", OLD).is_empty() and not Page.back_words(path, OLD).is_empty(), "the warning only when its worlds leave their folders")
-	# Depuis le launcher, en y jouant.
-	page.enter(path)
-	launcher.play_version(OLD)
-	check(launcher.worlds.visible and launcher.worlds.text.text.contains("Protégé"), "same words when it is asked while playing")
-	press(launcher.worlds.buttons, "Passer à la")
+	# Depuis le launcher, en y jouant : prévenu avant que rien ne bouge. (La case des anciennes versions : tests/versions_instance_test.gd.)
+	Instances.allow_old(path, true)
+	page.open_launcher(path)
+	await idle()
+	var asked: Control = launcher.worlds
+	for answer: String in ["Annuler", "Jouer à la"]:
+		launcher.play_version(OLD)
+		await wait_for(func() -> bool: return asked.visible)
+		check(asked.text.text.contains("(2)") and asked.text.text.contains("Protégé") and asked.text.text.contains("revient à sa place") and Instances.version_of(path) == NEXT and places(path) == expected(), "said before anything moves")
+		if answer == "Annuler":
+			asked.safe_button.pressed.emit()
+			await idle()
+			check(launched.is_empty() and Instances.version_of(path) == NEXT and Instances.worlds_settled(path, NEXT) and places(path) == expected() and contents(path) == before, "« Annuler »: nothing")
+	press(asked.buttons, "Jouer à la")
 	await wait_for(func() -> bool: return not launched.is_empty())
-	check(launched.size() == 1 and launched[0][0] == OLD and launched[0][2] and Instances.chosen.ends_with("Voyage - " + OLD), "changed, then launched, on worlds it can see: %s" % [launched])
+	check(launched == [[OLD, path, true]] and Instances.chosen == path and Instances.version_of(path) == OLD and contents(path) == before, "changed, then launched, on worlds it can see: %s" % [launched])
 	_forget(plain)
 
 func _failures() -> void:
@@ -470,11 +476,10 @@ func _failures() -> void:
 	unblock(file)
 	launcher.change_version(path, OLD)
 	await idle()
-	path = Instances.root.path_join("Bloquée - " + OLD)
+	check(Instances.version_of(path) == OLD, "possible again")
 	block(path, "mondes/Versions sécurisées")
 	launcher.change_version(path, NEXT)
 	await idle()
-	path = Instances.root.path_join("Bloquée - " + NEXT)
 	check(Instances.version_of(path) == NEXT and contents(path) == before and Instances.count_worlds(path) == 7, "towards a newer one: its version, all its worlds")
 	check(page.status.text.contains("pas encore tous rangés") and page.status.text.contains("Rien n'est perdu"), "said simply: " + page.status.text)
 	# Et tant qu'ils ne sont pas rangés, elle ne se lance pas.
@@ -484,7 +489,6 @@ func _failures() -> void:
 	launcher.play_version(NEXT)
 	await idle()
 	check(launched.is_empty() and launcher.status.text.contains("pas encore rangés"), "not launched: " + launcher.status.text)
-	# Elle a changé d'adresse avec sa version.
 	unblock(data_of(path).path_join("mondes/Versions sécurisées"))
 	launcher.play_version(NEXT)
 	await wait_for(func() -> bool: return not launched.is_empty())
@@ -502,6 +506,8 @@ func _refused() -> void:
 	screen.open("launcher")
 	await idle()
 	launcher.play_version(OLD)
+	# Faite pour une version récente : la 0.1.3.3 n'y est pas encore autorisée.
+	check(launcher.worlds.visible and launched.is_empty() and press(launcher.worlds.buttons, "Non, je veux rester"), "an old version it never allowed: asked first")
 	await wait_for(func() -> bool: return not launched.is_empty())
 	check(launched.size() == 1 and launched[0][2] and contents(path) == before, "its worlds are put in the lists before that version starts")
 
@@ -570,7 +576,114 @@ func _partly() -> void:
 	check(screen.page == "instances" and asked.visible and asked.title.text.contains("1 monde") and asked.text.text.contains("Château") and launched.is_empty(), "a new instance without all its worlds: not launched, said: " + asked.text.text)
 	press(asked.buttons, "Réessayer")
 	await idle()
-	check(places(Instances.root.path_join("Incomplète - " + NEW)).get("Château") == "En famille", "and it can still get it")
+	check(places(Instances.root.path_join("Incomplète")).get("Château") == "En famille", "and it can still get it")
+
+# --- « Tout copier dans une nouvelle instance » (0.1.3.5, #445) ---
+
+# Le jeu principal, fichier par fichier : rien ne doit y changer, pas même ses listes.
+func main_files() -> Dictionary:
+	var result := {}
+	for list: String in Instances.LISTS:
+		result[list] = FileAccess.get_md5(Instances.common.path_join(list))
+	for each: Dictionary in Copies.entries(main_index(), true):
+		result[each.item.id] = Copies.fingerprint(each.folder)
+	return result
+
+func _copy_all() -> void:
+	screen.open("instances")
+	var before := main_files()
+	var worlds := contents("")
+	check(worlds.size() == 7 and before.size() == 10, "seven worlds in the main game")
+	var asked: Control = page.questions
+	# Le premier nom libre, dossiers compris.
+	var first := Instances.create("", "Mes mondes", NEW, Instances.FRESH)
+	var second := Instances.create_folder("", "mes mondes 2")
+	var made := Instances.scan().size()
+	page.fill()
+	page.rows[""].copy_all.pressed.emit()
+	check(asked.visible and asked.title.text == "Tout copier dans une nouvelle instance" and asked.name_field.text == "Mes mondes 3" and texts(asked.buttons) == ["Tout copier", "Annuler"], "a free name: " + asked.name_field.text)
+	check(asked.text.text.contains("Tes 7 mondes") and asked.text.text.contains("des copies") and asked.text.text.contains("les originaux restent") and asked.text.text.contains("ne change pas l'autre"), "said clearly: " + asked.text.text)
+	asked.name_field.text = "Mes mondes"
+	press(asked.buttons, "Tout copier")
+	check(asked.visible and asked.message.text.contains("existe déjà") and not launcher.busy(), "a name already taken: said, the question stays")
+	asked.safe_button.pressed.emit()
+	check(not launcher.busy() and Instances.scan().size() == made, "« Annuler »: nothing made")
+	# Un monde qui rate : dit, on n'entre pas ; « Réessayer » ne reprend que lui.
+	var castle: String = Copies.find(main_index(), ids["Château"]).folder
+	var hidden := trial.path_join("caché")
+	DirAccess.rename_absolute(castle, hidden)
+	page.copy_all()
+	asked.name_field.text = "Presque tout"
+	press(asked.buttons, "Tout copier")
+	check(launcher.moving and not asked.visible, "in the background")
+	await idle()
+	await process_frame
+	var partly := Instances.root.path_join("Presque tout")
+	check(asked.visible and asked.title.text == "1 monde n'a pas été copié dans « Presque tout »" and asked.text.text.contains("« Château »") and Instances.chosen.is_empty() and Instances.count_worlds(partly) == 6, "one of them fails: said, the others are there, you are still in the main game: " + asked.text.text)
+	check(page.rows.has(partly) and page.status.text.contains("tous les mondes n'y sont pas"), "the instance is on the page: " + page.status.text)
+	DirAccess.rename_absolute(hidden, castle)
+	press(asked.buttons, "Réessayer")
+	await idle()
+	check(places(partly) == expected() and contents(partly) == worlds, "« Réessayer »: only this one, then they are all there")
+	# Partie ailleurs pendant la copie : on n'y entre pas tout seul, c'est dit au retour.
+	page.copy_all()
+	asked.name_field.text = "Pendant ce temps"
+	press(asked.buttons, "Tout copier")
+	screen.open("start")
+	await idle()
+	await process_frame
+	var meanwhile := Instances.root.path_join("Pendant ce temps")
+	check(screen.page == "start" and Instances.chosen.is_empty() and contents(meanwhile) == worlds, "the page closed meanwhile: copied, nothing opens by itself")
+	screen.open("instances")
+	check(page.status.text.contains("« Pendant ce temps » est prête") and not asked.visible, "and said when the page opens again: " + page.status.text)
+	# Aucun monde : dit, rien n'est créé.
+	for list: String in Instances.LISTS:
+		DirAccess.rename_absolute(Instances.common.path_join(list), trial.path_join(list))
+	made = Instances.scan().size()
+	page.copy_all()
+	check(asked.visible and asked.title.text.contains("Aucun monde") and texts(asked.buttons) == ["D'accord"] and not launcher.busy() and Instances.scan().size() == made, "no world at all: said, nothing made")
+	asked.close()
+	for list: String in Instances.LISTS:
+		DirAccess.rename_absolute(trial.path_join(list), Instances.common.path_join(list))
+	# Tout, puis on y entre : ce programme passe dans ses données.
+	var place := Instances.create_folder("", "Ici")
+	page.fill()
+	page.copy_all()
+	asked._place = place
+	var opened := screen.get_instance_id()
+	press(asked.buttons, "Tout copier")
+	await wait_for(func() -> bool: return is_instance_valid(current_scene) and current_scene.get_instance_id() != opened and current_scene.page == "instances")
+	_take(current_scene)
+	var path := place.path_join("Mes mondes 3")
+	check(Instances.chosen == path and Instances.here == path and page.rows[path].here and Instances.version_of(path) == Launcher.current_version(), "all copied: you are in it")
+	check(page.status.text.contains("Tu es dans « Mes mondes 3 »") and page.status.text.contains("originaux n'ont pas bougé"), "and it is said: " + page.status.text)
+	check(places(path) == expected() and contents(path) == worlds, "the seven worlds, each one in its place: %s" % places(path))
+	check(main_files() == before, "the main game: its worlds and its lists did not change at all")
+	await idle()
+	opened = screen.get_instance_id()
+	page.enter("")
+	await wait_for(func() -> bool: return is_instance_valid(current_scene) and current_scene.get_instance_id() != opened and current_scene.page == "instances")
+	_take(current_scene)
+	for each: String in [first, second, partly, meanwhile, place]:
+		_forget(each)
+
+# Un vrai dossier à la place du lien d'une instance (la 0.1.3.3 pouvait y créer un monde) : la page le dit en s'ouvrant.
+func _found_again() -> void:
+	screen.open("start")
+	var path := Instances.create("", "Au mauvais endroit", NEW, Instances.FRESH)
+	var link := Instances.address(path)
+	DirAccess.remove_absolute(link)
+	put(link.path_join("mondes/Perdu/monde.json"), "{}")
+	screen.open("instances")
+	var aside := Instances.root.get_base_dir().path_join(Instances.ASIDE)
+	var kept := DirAccess.get_directories_at(aside)
+	check(kept.size() == 1 and FileAccess.file_exists(aside.path_join(kept[0]).path_join("mondes/Perdu/monde.json")), "a world saved in the wrong place: kept")
+	check(page.status.text.contains(Instances.ASIDE) and Instances.news.is_empty(), "and said on the page: " + page.status.text)
+	screen.open("start")
+	screen.open("instances")
+	check(not page.status.text.contains(Instances.ASIDE), "once")
+	DirAccess.rename_absolute(aside, trial.path_join("retrouvé"))
+	_forget(path)
 
 # --- La note du retour, dans une instance ---
 
@@ -636,7 +749,6 @@ func _notes() -> void:
 	Folders.write(playing, {"version": OLD, "programme": 4242, "mondes": {}, "lignes": {ids["Montagne"]: {"id": ids["Montagne"], "reglage_c": 3}}, "choix": []})
 	launcher.change_version(path, NEXT)
 	await idle()
-	path = Instances.root.path_join("Notée - " + NEXT)
 	index = Instances.index_of(path)
 	check(Copies.find(index, ids["Montagne"]).item.get("reglage_c") == 3.0 and contents(path).size() == 7, "its version changed before: the line is not lost")
 	check(Folders.read(path.path_join("launcher").path_join(Page.RETURN_FILE)).get("choix", []).size() == 2 and Launcher.notes.is_empty(), "nor the choices still to make; the note of the main game did not move")
@@ -652,9 +764,9 @@ func _notes() -> void:
 	launcher.worlds.close()
 	# Rien à noter (version plus récente) : au moins le programme.
 	Copies._save_return({"choix": []})
-	Launcher.notes = folder.replace("Notée - " + OLD, "Notée - " + NEXT)
+	Launcher.notes = folder
 	DirAccess.remove_absolute(Copies.return_path())
-	launcher._note_playing(4242)
+	launcher._note_playing(4242, OLD)
 	open[0] = true
 	check(int(Folders.read(Launcher.notes.path_join(Page.PLAYING_FILE)).get("programme", 0)) == 4242 and launcher.open_elsewhere(path), "nothing to note: at least the program")
 	# Écrite par le launcher qui a ouvert ce programme-ci : ni bloqué, ni lue à sa place.
@@ -663,7 +775,7 @@ func _notes() -> void:
 	check(not launcher.worlds_taken() and not launcher.open_elsewhere(path), "about this very program: it does not block itself")
 	launcher._bring_note_back()
 	check(FileAccess.file_exists(Launcher.notes.path_join(Page.PLAYING_FILE)), "and leaves it to the other launcher")
-	launcher._note_playing(77)
+	launcher._note_playing(77, OLD)
 	check(int(Folders.read(Launcher.notes.path_join(Page.PLAYING_FILE)).programme) == 77 and Folders.read(Launcher.notes.path_join(Page.PLAYING_FILE)).lignes.has("x"), "launching another one from here: a single note, with everything")
 	DirAccess.remove_absolute(Launcher.notes.path_join(Page.PLAYING_FILE))
 	launcher.note_open = func(note: String) -> bool: return launcher.copies().still_open(note)
@@ -762,4 +874,4 @@ func _many() -> void:
 		await process_frame
 		longest = maxi(longest, Time.get_ticks_msec() - frame)
 	print("MESURE version plus ancienne, 84 mondes : %d ms, plus longue image %d ms" % [Time.get_ticks_msec() - start, maxi(longest, pressed)])
-	check(Instances.count_worlds(Instances.root.path_join("Grande arrivée - " + OLD)) == 84, "and to an older version")
+	check(Instances.count_worlds(to) == 84, "and to an older version")

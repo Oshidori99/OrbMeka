@@ -1,8 +1,31 @@
-# OrbMeka™ — prototype 0.1.3.4
+# OrbMeka™ — prototype 0.1.3.5
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
 
 D'abord la série en cours, version par version ; puis le guide (« Lancer et choisir un monde »). Séries d'avant : [0.1.2](anciennes-versions/0.1.2.md) · [0.1.1](anciennes-versions/0.1.1.md) · [0.0.9](anciennes-versions/0.0.9.md) · [0.0.8](anciennes-versions/0.0.8.md) · [0.0.7](anciennes-versions/0.0.7.md) · [0.0.6](anciennes-versions/0.0.6.md) · [0.0.5](anciennes-versions/0.0.5.md) · [0.0.4](anciennes-versions/0.0.4.md) · [0.0.3](anciennes-versions/0.0.3.md) · [0.0.2](anciennes-versions/0.0.2.md). En deux lignes par version : [HISTORIQUE.txt](HISTORIQUE.txt).
+
+## 0.1.3.5 — Un launcher pour chaque instance
+Demandes de l'utilisateur (#445). La génération du terrain et les animaux ne changent pas. Détail point par point : HISTORIQUE.txt. Plan de la série : ORGANISATION-0.1.3.md.
+- **Jeu principal** : ses mondes et ses fichiers ne bougent pas ; un seul fichier s'ajoute, `launcher/partie-en-cours.json` (la note de la partie, pour une version du jeu 0.1.3.2 ou plus).
+- **Versions du jeu d'une instance** : `<instance>/versions-du-jeu/<version>/`. Une version déjà sur le PC y est mise par des liens physiques de Windows (aucune place en plus sur le même disque), sinon copiée,
+  sinon téléchargée (launcher.gd : `bring`, `install_with` ; instances.gd : `sources`).
+- **Anciennes versions du jeu** (avant la 0.1.3.5) : `OrbMeka.jeu` au lieu d'`OrbMeka.exe`, car un double-clic ouvrirait les mondes du jeu principal. Case « Autoriser les anciennes versions du jeu » et
+  écran d'avertissement : launcher_page.gd, launcher_worlds.gd (`ask_old_versions`).
+- **Double-clic** à partir de la 0.1.3.5 : le programme reconnaît son instance à son dossier (instances.gd : `home_of_program`).
+- **Page Instances** : jouer (triangle vert), entrer (porte), launcher de l'instance (fusée bleue), « Tout copier dans une nouvelle instance » (launcher_instances.gd).
+- **Deux programmes à la fois** : on n'entre pas dans une instance ouverte dans une autre fenêtre (instances.gd : `choose`, `held`), rien ne se lance pendant qu'elle est ouverte ou qu'on la range (`launch`),
+  et un changement de version du jeu regarde à chaque étape si elle vient d'être ouverte ailleurs (launcher_page.gd : `change_version`). Trouvé par une relecture, chaque cas a son test.
+- **Numéros** : le launcher passe au 2 (`LAUNCHER`), l'organisation des instances reste au 1 (`LAYOUT`).
+- **Images** : sources_blender/menus/generer_images_launcher.py. Captures : tools/capture_instances.gd.
+- **Nouveau test** : versions_instance. **Tests réussis** : versions_instance, instances, launcher, launcher_dossiers, public_launcher, ecran_depart, copies_mondes, menu_copies,
+  dossiers_mondes, dossiers_partie, dossiers_menu, rangement_mondes, reglages_ranges, history_resume, telechargement, security_cleanup, prototype, demarrage_windows, outils_ranges, layout_lines, juridiques.
+- **Banc d'essai** avec le vrai code des anciennes versions du jeu (tools/essais_versions/essais.py) : 80 essais, 3242 vérifications, 0 échec. Une fois, avant les dernières corrections, un arrêt pendant
+  l'écriture de mondes-versions.json a fait compter « 0 monde » au launcher de la 0.1.3.3 (aucun monde perdu) ; pas revu ensuite : à regarder au grand test.
+- **Essai réel** : le jeu exporté, sans fenêtre, dans un faux dossier de données : posé dans une instance, il ouvre cette instance, même si une autre était choisie ; joué en dernier dans une autre version, il
+  n'ouvre aucun monde avant la réponse ; une version qui manque dans une instance y est mise toute seule, par lien physique ; ouvert une deuxième fois dans la même instance, il n'y entre pas.
+- **Limites** : instances sous Windows seulement ; sur un autre disque, une version du jeu est copiée et prend sa place.
+- **Suite** : 0.1.3.6, l'instance par défaut « Mon jeu » (#448), le sous-dossier en exception (#449) et la Poubelle (#444), puis un grand test des données avant de la publier.
+- **À tester** : bureau → Instances : le triangle vert, puis la fusée d'une instance.
 
 ## 0.1.3.4 — De vrais dossiers de mondes dans les instances
 Demandes de l'utilisateur (#441). La génération du terrain et les animaux ne changent pas. Détail point par point : HISTORIQUE.txt. Plan de la série : ORGANISATION-0.1.3.md.

@@ -4,8 +4,9 @@ extends SceneTree
 #   Godot --headless --path <code d'une version> --script <ce fichier> -- <demande.json>
 # demande.json : {"sortie": réponse à écrire, "numero": numéro de version à prendre ("" : celui de project.godot), "actions": [{"faire": "lister"}, {"faire": "creer", "nom": "T1", "graine": 111}…]}
 # Réponse : {"version", "donnees", "resultats": un par action}. Chaque action rouvre les listes, comme un jeu qui vient de démarrer.
-# Aucune imitation : seulement les fonctions de cette version. Deux exceptions, faute de pouvoir ouvrir l'écran ou la partie 3D sans fenêtre ni images :
+# Aucune imitation : seulement les fonctions de cette version. Deux exceptions, faute de pouvoir ouvrir les menus ou la partie 3D sans fenêtre ni images :
 # « jouer » (les écritures de world.gd : save_now, avec les fonctions de cette version) et « vider_supprime » (les lignes de app_copies.gd, recopiées).
+# « ecran_… » (0.1.3.5, #445) : le vrai écran de départ, avec ses pages Launcher et Instances ; il va jusqu'au moment où le jeu (main.tscn) se charge.
 # Sécurité : arrêt immédiat si les données, ou un chemin reçu, ne sont pas dans .godot/essais/.
 const SAFE := "/.godot/essais/"
 const PLACES := ["res://scripts/world/", "res://scripts/launcher/", "res://scripts/menus/", "res://scripts/terrain/", "res://scripts/animals/", "res://scripts/"]
@@ -61,7 +62,13 @@ func _initialize() -> void:
 			_killer = Thread.new()
 			_killer.start(_kill_when.bind(action.tuer))
 		var start := Time.get_ticks_usec()
-		var result: Variant = _do(action)
+		var result: Variant = null
+		if str(action.faire).begins_with("ecran"):
+			result = await _on_screen(action)
+		elif action.get("si_ouvert", false) and not _game_wanted():
+			result = {"ok": false, "erreur": "le jeu ne s'est pas ouvert"}
+		else:
+			result = _do(action)
 		if result is Dictionary:
 			result["duree_us"] = Time.get_ticks_usec() - start
 		if _killer != null:
@@ -171,6 +178,13 @@ func _do(action: Dictionary) -> Dictionary:
 				return {"ok": false, "erreur": "%s n'existe pas dans cette version" % action.fonction}
 			var said: Variant = script.callv(action.fonction, action.get("avec", []))
 			return {"ok": true, "rendu": said, "erreur": str(script.get("last_error"))}
+		"attendre":
+			# Ce programme reste ouvert, et le dit (« signe »), jusqu'à ce que « fin » existe ; 60 s au plus.
+			FileAccess.open(action.signe, FileAccess.WRITE).close()
+			var since := Time.get_ticks_msec()
+			while not FileAccess.file_exists(action.fin) and Time.get_ticks_msec() - since < LONGEST_MS:
+				OS.delay_msec(20)
+			return {"ok": FileAccess.file_exists(action.fin), "erreur": ""}
 	if str(action.faire).begins_with("instance") or str(action.faire).begins_with("partie"):
 		return _launcher(action)
 	_open()
@@ -342,6 +356,17 @@ func _launcher(action: Dictionary) -> Dictionary:
 		"instances":
 			return {"ok": true, "instances": Instances.scan().filter(func(entry: Dictionary) -> bool: return not entry.folder).map(func(entry: Dictionary) -> Dictionary:
 				return {"nom": entry.name, "version": entry.version, "chemin": entry.path, "mondes": Instances.count_worlds(entry.path)})}
+		"instances_tout":
+			# Tout ce que ce launcher voit : ses lignes (dossiers compris), où ranger, d'où copier des réglages.
+			return {"ok": true, "lignes": Instances.scan(), "dossiers": Instances.folders(), "reglages": Instances.settings_sources(), "dans_la_version": Instances.with_version(action.version),
+				"choisie": Instances.chosen, "ici": Instances.here, "donnees": OS.get_user_data_dir()}
+		"instance_dossier":
+			var folder: String = Instances.create_folder(str(action.get("dans", "")), action.nom)
+			return {"ok": not folder.is_empty(), "chemin": folder, "erreur": Instances.last_error}
+		"instance_ranger":
+			# « Renommer ou ranger » (launcher_instances.gd : edit) : le nom et la place d'un coup.
+			var there: String = Instances.arrange(path, action.nom, action.get("dans", ""))
+			return {"ok": not there.is_empty(), "chemin": there, "nom": Instances.name_of(there), "version": Instances.version_of(there), "erreur": Instances.last_error}
 		"instance_creer":
 			var made: String = Instances.create("", action.nom, action.version, Instances.FRESH)
 			return {"ok": not made.is_empty(), "chemin": made, "maison": Instances.home_of(made) if not made.is_empty() else "", "commun": Instances.common, "erreur": Instances.last_error}
@@ -379,3 +404,204 @@ func _launcher(action: Dictionary) -> Dictionary:
 			var there: String = Copies.send(from, found[0].id, Instances.index_of(path), Instances.version_of(path))
 			return {"ok": not there.is_empty(), "nom": there, "erreur": Copies.last_error}
 	return {"ok": false, "erreur": "action inconnue : %s" % name}
+
+# --- L'écran de départ, le vrai (0.1.3.1 et plus ; pages Launcher et Instances : 0.1.3.3 et plus), sans fenêtre, sans Internet et sans images (0.1.3.5, #445) ---
+
+const CALM_FRAMES := 12
+const LONGEST_MS := 60000
+
+# Il se refait en entier quand on entre dans une instance (start_screen.gd : _restart) : toujours celui de maintenant.
+func _screen() -> Node:
+	var script := _script("start_screen.gd")
+	for each in root.get_children():
+		if script != null and each.get_script() == script and not each.is_queued_for_deletion():
+			return each
+	return null
+
+# « Jouer » ou « Mondes » est accepté : le jeu se charge (ici, il n'y a rien à charger).
+func _game_wanted() -> bool:
+	return _screen() != null and not str(_screen().wanted).is_empty()
+
+# Plus aucun travail en route (fils du launcher, comptage des mondes), plusieurs images de suite.
+func _calm() -> bool:
+	var start := Time.get_ticks_msec()
+	var quiet := 0
+	while quiet < CALM_FRAMES:
+		if Time.get_ticks_msec() - start > LONGEST_MS:
+			return false
+		await process_frame
+		var screen := _screen()
+		var page: Control = screen.launcher_page if screen != null else null
+		var list: Control = screen.get("instances_page") if screen != null else null
+		var working: bool = screen == null or (page != null and (page.thread != null or page.get("moving") == true)) or (list != null and list.get("_counter") != null and list._counter.is_alive())
+		quiet = 0 if working else quiet + 1
+	return true
+
+func _press(inside: Node, words: String) -> bool:
+	for button: Button in inside.find_children("*", "Button", true, false):
+		if button.text.begins_with(words) and button.is_visible_in_tree() and not button.disabled:
+			button.pressed.emit()
+			return true
+	return false
+
+# Ce qu'une page montre : ses textes et ses boutons, pour dire quelle question reste sans réponse.
+func _words(inside: Node) -> Array:
+	return inside.find_children("*", "", true, false).filter(func(node: Node) -> bool: return (node is Label or node is Button) and node.is_visible_in_tree() and not node.text.is_empty()).map(func(node: Node) -> String: return node.text)
+
+func _on_screen(action: Dictionary) -> Dictionary:
+	var script := _script("start_screen.gd")
+	if script == null:
+		return {"ok": false, "erreur": "pas d'écran de départ dans cette version"}
+	if _screen() == null:
+		node_added.connect(_guard_page)
+		var made: Node = script.new()
+		made.online = false
+		root.add_child(made)
+		if not await _calm():
+			return {"ok": false, "erreur": "l'écran de départ travaille encore"}
+	var screen := _screen()
+	var result := {"ok": true, "erreur": ""}
+	match str(action.faire):
+		"ecran_ouvrir":
+			pass
+		"ecran_cliquer":
+			# Un panneau du bureau : « play », « launcher », « instances ».
+			screen.choose(action.quoi)
+		"ecran_demander":
+			# Un bouton de la page Launcher : « worlds », « settings ».
+			screen.ask(action.quoi)
+		"ecran_entrer":
+			# La porte, sur la ligne de l'instance ("" : le jeu principal).
+			screen.choose("instances")
+			if not await _calm() or not screen.instances_page.rows.has(action.instance):
+				return {"ok": false, "erreur": "pas de ligne pour cette instance"}
+			# « Tu es ici » : la dernière instance ouverte est déjà celle-là, sa ligne n'a pas de porte.
+			if screen.instances_page.rows[action.instance].has("enter"):
+				screen.instances_page.rows[action.instance].enter.pressed.emit()
+			await process_frame
+		"ecran_version":
+			result = await _change_on_screen(action)
+		"ecran_jouer":
+			# « Jouer » la version de ce programme, depuis la page Launcher.
+			result.questions = await _play_on_screen(action.version)
+		"ecran_lancer":
+			result = await _launch_on_screen(action)
+	if not await _calm():
+		return {"ok": false, "erreur": "l'écran de départ travaille encore"}
+	data = OS.get_user_data_dir().replace("\\", "/")
+	if not _safe(data):
+		printerr("ARRET : données hors des essais : ", data)
+		quit(3)
+		return {"ok": false, "erreur": "hors des essais"}
+	result.merge(_seen())
+	return result
+
+func _seen() -> Dictionary:
+	var screen := _screen()
+	var page: Control = screen.launcher_page
+	var list: Control = screen.get("instances_page")
+	var seen := {"page": screen.page, "voulu": screen.wanted, "dit": page.status.text if page != null else "", "mondes_pris": page.worlds_taken() if page != null else false, "donnees": data}
+	if Instances != null:
+		seen.merge({"choisie": Instances.chosen, "ici": Instances.here})
+	if list != null:
+		seen.dit_instances = list.status.text
+		seen.lignes = {}
+		for path: String in list.rows:
+			seen.lignes[path] = list.rows[path].row.accessibility_name
+	return seen
+
+# « Changer de version » d'une ligne, puis le choix sur la page Launcher, puis « Passer à la … » si ce launcher pose la question.
+func _change_on_screen(action: Dictionary) -> Dictionary:
+	_screen().choose("instances")
+	if not await _calm() or not _screen().instances_page.rows.has(action.instance):
+		return {"ok": false, "erreur": "pas de ligne pour cette instance"}
+	var screen := _screen()
+	var before: Dictionary = Instances._read(str(action.instance).path_join(Instances.NOTE))
+	screen.instances_page.rows[action.instance].version.pressed.emit()
+	if not await _calm() or screen.launcher_page.picking.is_empty():
+		return {"ok": false, "erreur": "la page n'attend pas de version : " + screen.instances_page.status.text}
+	screen.launcher_page.play_version(action.version)
+	var asked := false
+	# Celle où l'on est : elle change de version, donc l'écran entier est refait dans d'autres données.
+	if await _calm() and _screen().instances_page != null:
+		asked = _press(_screen().instances_page.questions, "Passer à la")
+	if not await _calm():
+		return {"ok": false, "erreur": "encore en train de changer de version"}
+	# Son dossier a pu changer de nom : la même, à sa date de création et à son signe d'essai.
+	var found: Array = Instances.scan().filter(func(entry: Dictionary) -> bool:
+		var note: Dictionary = Instances._read(entry.path.path_join(Instances.NOTE))
+		return not entry.folder and note.get("creation") == before.get("creation") and note.get("essai") == before.get("essai"))
+	if found.size() != 1:
+		return {"ok": false, "erreur": "%d instances à sa place" % found.size()}
+	var now: String = found[0].path
+	return {"ok": found[0].version == action.version, "question": asked, "chemin": now, "nom": found[0].name, "maison": Instances.home_of(now), "commun": Instances.common, "erreur": _screen().instances_page.status.text if _screen().instances_page != null else ""}
+
+# Ce que le joueur répond pour jouer quand même.
+const ANSWERS := ["Jouer ici quand même", "Passer à la", "Jouer à la", "Tout garder et jouer"]
+# Au retour d'une autre version, une question par monde : elle passe avant le lancement, il faut ensuite redemander à jouer.
+const KEEP := "Garder ce que je viens de jouer"
+
+# « Jouer » une version sur la page Launcher, et les questions de ce launcher. L'écran peut se refaire en route.
+func _play_on_screen(version: String) -> Array:
+	_screen().choose("launcher")
+	await _calm()
+	_screen().launcher_page.play_version(version)
+	var asked := []
+	var again := false
+	while await _calm() and _screen().launcher_page != null and _screen().launcher_page.child == -1 and asked.size() < 40:
+		if _press(_screen().launcher_page.worlds, KEEP):
+			asked.append(KEEP)
+			again = true
+			continue
+		var found := ANSWERS.filter(func(words: String) -> bool: return _press(_screen().launcher_page.worlds, words))
+		if found.is_empty():
+			if not again or not str(_screen().wanted).is_empty():
+				break
+			again = false
+			_screen().launcher_page.play_version(version)
+		asked.append_array(found)
+	return asked
+
+# Rien ne se lance sans les options du moteur (sans fenêtre, et le code de cette version) : chaque page Launcher les reçoit dès qu'elle existe.
+var _engine := []
+
+func _guard_page(node: Node) -> void:
+	if node.get_script() != null and node.get_script() == _script("launcher_page.gd"):
+		node.run_version = func(version: String) -> int: return Instances.launch(version, _engine) if Instances != null and not _engine.is_empty() else -1
+
+# Le vrai launcher lance une version pour de vrai (Instances.launch, note du retour, numéro du programme), attend qu'elle se ferme, puis relit les mondes.
+# Seules les options du moteur s'ajoutent (« engine », prévu pour ça).
+# note : le nom que prend la note du retour pendant la partie (la correction de la 0.1.3.5, avant qu'elle ne soit écrite).
+func _launch_on_screen(action: Dictionary) -> Dictionary:
+	_engine = ["--headless", "--log-file", action.journal, "--path", action.code, "--script", get_script().resource_path, "--", action.demande]
+	if _screen().launcher_page != null:
+		_guard_page(_screen().launcher_page)
+	if _script("launcher.gd").executable(action.version).is_empty():
+		return {"ok": false, "erreur": "cette version n'est pas installée ici"}
+	var asked := await _play_on_screen(action.version)
+	var page: Control = _screen().launcher_page
+	if page == null or page.child == -1:
+		return {"ok": false, "erreur": "rien n'a été lancé ; répondu %s ; à l'écran %s" % [asked, _words(page.worlds) if page != null else []]}
+	var folder := ProjectSettings.globalize_path(page.Launcher.notes_folder())
+	if not str(action.get("note", "")).is_empty() and FileAccess.file_exists(folder.path_join("retour.json")):
+		DirAccess.rename_absolute(folder.path_join("retour.json"), folder.path_join(action.note))
+	var notes := ["retour.json", "retour-en-cours.json", "partie-en-cours.json"].filter(func(name: String) -> bool: return FileAccess.file_exists(folder.path_join(name)))
+	var note := folder.path_join(notes[0]) if notes.size() == 1 else ""
+	var read_note := func() -> String: return FileAccess.get_file_as_string(note) if FileAccess.file_exists(note) else ""
+	var result := {"ok": true, "questions": asked, "programme": page.child, "notes": notes, "note_ecrite": read_note.call(), "erreur": ""}
+	# La note juste après la fermeture, avant que ce launcher ne la relise.
+	page.still_running = func(pid: int) -> bool:
+		var on := OS.is_process_running(pid)
+		if not on:
+			result.note_a_la_fin = read_note.call()
+		return on
+	var start := Time.get_ticks_msec()
+	while page.child != -1:
+		if Time.get_ticks_msec() - start > LONGEST_MS:
+			# Seulement le programme lancé ici.
+			OS.kill(page.child)
+			return {"ok": false, "erreur": "la version lancée ne se ferme pas"}
+		await process_frame
+	await _calm()
+	result.choix = page.copies().pending().size()
+	return result

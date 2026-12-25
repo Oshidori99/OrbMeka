@@ -830,6 +830,9 @@ gains **estimés**, à mesurer avant de coder.
 | **Conflits de touches** : les options de chaque action recalculées pour chaque paire (`controls.gd conflicts`) ; les préparer une fois avant la double boucle | 57 ms par recherche (mesuré le 24.12) : bouton « Conflits » et premier rapport de « Détecter les problèmes » | faible |
 | **Mes mondes d'une instance** : tous les dossiers relus à chaque retour de la fenêtre (`world_tree.gd reload`) ; garder les dates des dossiers et des `monde.json`, ne relire que si l'une a changé (dates à la seconde : relire quand même si la plus récente a moins de 2 s) | 100 mondes : 260 → 20 ms (mesuré le 25.12, PC chargé) | moyen |
 | Petites choses : sons fabriqués refaits à chaque ouverture ; inventaire caché refait à chaque objet pris ; croix de visée cherchée parmi tous les nœuds | 1 à 3 ms, au cas par cas | faible |
+| **Launcher, numéros de version** : `launcher.gd valid_version` recompile son modèle à chaque appel, plusieurs centaines de fois par ouverture ; le garder dans une `static var`, comme `_with_version` d'`instances.gd` | 2 à 5 ms par ouverture (estimé) | faible |
+| **Launcher, « Ajouter »** : `launcher_page.gd _fill_all` relit tout HISTORIQUE.txt (168 Ko) à chaque lettre cherchée ; `toggle_series` et `toggle_folder` remesurent toutes les versions installées (`fill(true)` suffirait) | 2 à 5 ms par lettre, 15 à 30 ms par clic avec 30 versions (estimé) | faible |
+| **Liens des instances** : après le déplacement d'un dossier plein d'instances, un cmd.exe par instance (`instances.gd _link`) ; un seul pour toutes, comme `launcher.gd _same_files` | 20 instances : 0,5 à 1 s, une fois par déplacement (estimé) | moyen |
 
 **À ajouter à l'outil de mesure** : il ne voit pas la visée (souris jamais prise), le joueur qui marche vraiment (sa physique est coupée) ni la
 version exportée.

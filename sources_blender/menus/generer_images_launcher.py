@@ -4,6 +4,7 @@
 # Lancer sans fenêtre, depuis le dossier du jeu :
 #   & "C:\Program Files\Blender Foundation\Blender 5.2\blender.exe" --background --factory-startup --python sources_blender\menus\generer_images_launcher.py
 # Seulement certaines images : ajouter  -- signet info
+# 0.1.3.5 (#445) : la fusée (launcher d'une instance, et « Launcher » du bureau), la porte sans triangle vert, « Tout copier ».
 import os
 
 _dossier = os.path.dirname(os.path.abspath(__file__))
@@ -27,13 +28,25 @@ def img_depart_jouer():
     plate("Jouer", frame, [(x * 0.62 + 0.42, y * 0.62 + 0.12) for x, y in TRIANGLE], 0.62, 0.24, "jaune", 0.07)
 
 
+def rocket(frame):
+    # Penchée : elle remplit le carré, et reste lisible à 32 pixels.
+    ship = frame @ Matrix.Rotation(math.radians(-38.0), 4, "Z")
+    turned("Flamme", ship, 0.0, 0.0, [(0.02, -1.62), (0.2, -1.3), (0.3, -1.02), (0.24, -0.8)], "orange")
+    turned("Coeur", ship, 0.0, 0.16, [(0.02, -1.4), (0.12, -1.2), (0.18, -1.0), (0.14, -0.8)], "jaune")
+    turned("Tuyere", ship, 0.0, 0.0, [(0.36, -0.94), (0.3, -0.7)], "acier")
+    for way in (-1.0, 1.0):
+        plate("Aileron", ship, [(way * 0.36, 0.0), (way * 0.94, -0.6), (way * 0.94, -1.1), (way * 0.32, -0.74)], -0.08, 0.16, "violet", 0.05)
+    turned("Corps", ship, 0.0, 0.0, [(0.34, -0.8), (0.46, -0.5), (0.54, -0.1), (0.54, 0.25), (0.47, 0.6)], "bleu")
+    turned("Nez", ship, 0.0, 0.0, [(0.48, 0.58), (0.38, 0.86), (0.22, 1.12), (0.06, 1.28), (0.01, 1.3)], "ciel")
+    front = ship @ Matrix.Rotation(math.radians(-90.0), 4, "Y")
+    plate("AileronDevant", front, [(0.4, -0.2), (0.76, -0.7), (0.76, -1.06), (0.34, -0.74)], -0.07, 0.14, "violet", 0.04)
+    plate("Hublot", ship, oval(0.0, 0.2, 0.31, 0.31), 0.4, 0.2, "creme", 0.05)
+    plate("Vitre", ship, oval(0.0, 0.2, 0.19, 0.19), 0.6, 0.02, "encre", 0.0)
+
+
 def img_depart_launcher():
-    # Trois versions empilées ; celle du dessus descend sur l'ordinateur.
-    frame = facing(0.3, 0.05)
-    for k, (y, color) in enumerate([(-0.86, "violet"), (-0.42, "lavande"), (0.02, "turquoise")]):
-        plate("Version%d" % k, frame, box(0.0, y, 1.9, 0.34), -0.1, 0.62, color, 0.08)
-        ball("Point%d" % k, frame, -0.68, y, 0.52, 0.09, "jaune")
-    plate("Fleche", frame, [(x, 1.32 - y) for x, y in arrow_up(0.0, 0.1, 1.02, 0.17, 0.44, 0.46)], 0.05, 0.3, "jaune", 0.05)
+    # La même fusée que sur la page Instances, en grand (choix de l'utilisateur, 25.12).
+    rocket(facing())
 
 
 def img_depart_plantage():
@@ -166,16 +179,6 @@ def img_plus():
           (-1.0, 0.3), (-1.0, -0.3), (-0.3, -0.3)], 0.0, 0.28, "vert", 0.07)
 
 
-def img_changer_version():
-    # Deux versions, et les flèches qui passent de l'une à l'autre.
-    frame = facing()
-    for y, color in ((0.62, "turquoise"), (-0.62, "violet")):
-        plate("Version", frame, box(-0.42, y, 1.3, 0.5), 0.0, 0.3, color, 0.08)
-        ball("Point", frame, -0.8, y, 0.32, 0.1, "jaune")
-    plate("Monte", frame, arrow_up(0.55, -0.95, 0.95, 0.12, 0.3, 0.42), 0.0, 0.26, "jaune", 0.04)
-    plate("Descend", frame, arrow_up(1.05, 0.95, -0.95, 0.12, 0.3, 0.42), 0.32, 0.26, "orange", 0.04)
-
-
 def img_corbeille():
     # Supprimer : une corbeille, son couvercle un peu ouvert (la croix rouge, elle, ferme l'application).
     frame = facing()
@@ -188,15 +191,39 @@ def img_corbeille():
 
 
 def img_entrer():
-    # Entrer dans une instance : une porte ouverte, et le triangle vert de Jouer qui passe dedans.
+    # Entrer dans une instance : une porte entrouverte et la lumière qui en sort. Rien de vert : Jouer (triangle vert) est juste à côté.
     frame = facing()
-    plate("Cadre", frame, [(-0.2, -1.1), (1.05, -1.1), (1.05, 1.1), (-0.2, 1.1)], 0.0, 0.2, "violet", 0.06)
-    plate("Dedans", frame, box(0.43, -0.06, 0.86, 1.86), 0.2, 0.03, "encre", 0.0)
-    plate("Porte", frame, [(0.86, -0.99), (1.3, -1.24), (1.3, 1.02), (0.86, 0.87)], 0.24, 0.1, "lavande", 0.03)
-    plate("Triangle", frame, [(x * 0.66 - 0.42, y * 0.66) for x, y in TRIANGLE], 0.4, 0.26, "vert", 0.07)
+    plate("Cadre", frame, box(0.0, 0.0, 1.8, 2.2), 0.0, 0.24, "violet", 0.07)
+    plate("Lumiere", frame, box(0.0, -0.08, 1.32, 1.8), 0.24, 0.02, "jaune", 0.0)
+    plate("Sol", frame, [(-0.1, -0.98), (0.66, -0.98), (1.2, -1.5), (0.06, -1.5)], 0.24, 0.04, "jaune", 0.0)
+    plate("Porte", frame, [(-0.66, -0.98), (-0.06, -1.32), (-0.06, 0.98), (-0.66, 0.82)], 0.28, 0.1, "lavande", 0.03)
+    ball("Poignee", frame, -0.21, -0.16, 0.42, 0.1, "or")
 
 
-ORDRE = ["corbeille", "entrer", "instance", "plus", "changer_version", "depart_instances", "depart_jouer", "depart_launcher", "depart_plantage", "jouer", "info", "signet", "signet_plein", "chevron", "chevron_ouvert", "sur_pc",
+def img_fusee():
+    # Ouvrir le launcher de cette instance.
+    rocket(facing())
+
+
+def cross(x, y, arm, half):
+    return [(x - half, y - arm), (x + half, y - arm), (x + half, y - half), (x + arm, y - half), (x + arm, y + half), (x + half, y + half),
+            (x + half, y + arm), (x - half, y + arm), (x - half, y + half), (x - arm, y + half), (x - arm, y - half), (x - half, y - half)]
+
+
+def img_tout_copier():
+    # Tout copier dans une nouvelle instance : tous les mondes dans une boîte violette (la couleur d'une instance), et un petit plus vert.
+    frame = facing()
+    plate("Dos", frame, box(0.0, -0.4, 2.0, 1.3), -0.5, 0.1, "lavande", 0.03)
+    for x, y, z in ((-0.54, 0.24, -0.05), (0.54, 0.24, -0.05), (0.0, 0.86, -0.1)):
+        globe(frame, x, y, z, 0.47)
+    plate("Devant", frame, box(0.0, -0.55, 2.3, 0.96), 0.3, 0.16, "violet", 0.07)
+    # Son propre contour sombre, comme les signes de generer_images_mondes.py : sinon il se perd sur la boîte.
+    line = plate("PlusContour", frame, cross(0.8, -0.74, 0.49, 0.21), 0.57, 0.13, "encre", 0.0)
+    assign(line, principled("Contour", (0.006, 0.0045, 0.01), roughness=1.0, specular=0.0))
+    plate("Plus", frame, cross(0.8, -0.74, 0.44, 0.16), 0.6, 0.16, "vert", 0.04)
+
+
+ORDRE = ["corbeille", "entrer", "fusee", "tout_copier", "instance", "plus", "depart_instances", "depart_jouer", "depart_launcher", "depart_plantage", "jouer", "info", "signet", "signet_plein", "chevron", "chevron_ouvert", "sur_pc",
          "ouvrir_dossier", "dossier", "telecharger"]
 
 _studio = studio()

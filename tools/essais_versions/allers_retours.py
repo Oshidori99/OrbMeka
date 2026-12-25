@@ -10,10 +10,9 @@ from banc import *
 NOMS_ICI = ["temoin", "aller", "chaine", "launcher", "coupe", "petite", "pieges", "imbrique"]
 COUPURES = 3
 LISTES = {"default": ("worlds.json", "mondes"), "secure": ("mondes-securises.json", "mondes-securises"), "versions": ("mondes-versions.json", "mondes-versions")}
-RANGEE = NOUVELLE
 # Un terrain que toutes les versions du banc savent ouvrir ; plus vieux encore : un « ancien monde » pour toutes.
 COMMUN, VIEUX = 34, 30
-AVEC_COPIES = ("0.1.3.2", "0.1.3.3", ACTUEL)
+AVEC_COPIES = ("0.1.3.2", "0.1.3.3", "0.1.3.4", ACTUEL)
 
 
 class Monde:
@@ -41,13 +40,16 @@ class Instance:
         autre.mondes, autre.copies, autre.marque = copy.deepcopy(self.mondes), self.copies.copy(), self.marque
         return autre
 
+    def demander(self, launcher, action, tuer):
+        return self.boite.launcher(launcher, action, mort=tuer is not None)
+
     # Le launcher de cette version fait passer l'instance à une autre version du jeu.
     def passe(self, launcher, version, tuer=None):
         action = {"faire": "instance_version", "instance": self.place.as_posix(), "version": numero(version)}
         if tuer is not None:
             action["tuer"] = tuer
         avant = self.contenu()
-        rendu = self.boite.launcher(launcher, action, mort=tuer is not None)
+        rendu = self.demander(launcher, action, tuer)
         if rendu is None:
             return False
         rendu = rendu[0]
@@ -74,10 +76,15 @@ class Instance:
 
     def jeu(self, version, *actions):
         rendus = self.boite.jeu(version, *actions, instance=self.place)
+        self.suivre(version, actions, rendus)
+        return rendus
+
+    # Le registre suit ce que cette version vient de faire.
+    def suivre(self, version, actions, rendus):
         for action, rendu in zip(actions, rendus):
             quoi = action["faire"]
             self.boite.verifie(rendu["ok"], f"{numero(version)} : {quoi} {action.get('monde', action.get('nom', ''))} {rendu.get('erreur') or ''}".strip())
-            if not rendu["ok"]:
+            if not rendu.get("ok"):
                 continue
             if quoi == "creer":
                 self.mondes[rendu["id"]] = Monde(action["nom"])
@@ -97,7 +104,6 @@ class Instance:
                     del self.mondes[ident]
                     if not action.get("garder_copies"):
                         self.copies = Counter({k: v for k, v in self.copies.items() if k[0] != ident})
-        return rendus
 
     def id(self, monde):
         return monde if monde in self.mondes else next(k for k, v in self.mondes.items() if v.nom == monde)
@@ -234,15 +240,15 @@ def remplir(boite, version):
     return i
 
 
-def ranger_en_dossiers(i):
+def ranger_en_dossiers(i, version=ACTUEL):
     """Le joueur, en 0.1.3.4 : un dossier dans un dossier, un dossier protégé, un nouveau monde dedans, et un dossier de monde copié dans l'explorateur."""
-    i.jeu(ACTUEL, i.joue("Été à la mer"), {"faire": "ranger", "monde": "Accueil", "sous_dossier": "Souvenirs/Été"}, {"faire": "proteger", "dossier": "Château"},
+    i.jeu(version, i.joue("Été à la mer"), {"faire": "ranger", "monde": "Accueil", "sous_dossier": "Souvenirs/Été"}, {"faire": "proteger", "dossier": "Château"},
           {"faire": "creer", "nom": "Gardé", "graine": 3, "dans": "Château"}, i.joue("Gardé"), {"faire": "copier", "monde": "Gardé"},
           {"faire": "creer", "nom": "Neuf", "graine": 4}, i.joue("Neuf"), {"faire": "copier", "monde": "Accueil"})
     mer = i.id("Été à la mer")
     source = next(v[0] for v in i.disque()[0][mer])
     shutil.copytree(i.place / source, i.place / "mondes" / "Souvenirs" / Path(source).name)
-    vue = i.montre(ACTUEL)[0]
+    vue = i.montre(version)[0]
     jumeau = [k for k in vue if k not in i.mondes]
     if i.boite.verifie(len(jumeau) == 1 and {vue[jumeau[0]][1], vue[mer][1]} == {"Souvenirs", Path(source).parent.relative_to("mondes").as_posix()}, f"un dossier de monde copié dans l'explorateur devient un autre monde ({len(jumeau)})"):
         i.mondes[jumeau[0]] = Monde("Été à la mer", i.mondes[mer].marques)
@@ -328,7 +334,7 @@ def temoin(version, boite):
     compte_final(boite)
 
 
-@essai("aller")
+@essai("aller", A_LISTES)
 def aller(version, boite):
     """1. V → 0.1.3.4 → le joueur range → V : jouer, créer, renommer, supprimer, déplacer → 0.1.3.4 ; puis un aller et retour pour rien."""
     i = remplir(boite, version)
@@ -368,7 +374,7 @@ def aller(version, boite):
 CHAINES = {"0.1.3.3": ("0.0.8.115", "0.1.2.6"), "0.0.8.115": ("0.1.3.3", "0.1.3.2"), "0.1.2.6": ("0.1.3.2", "0.0.8.115"), "0.1.3.2": ("0.1.2.6", "0.1.3.3")}
 
 
-@essai("chaine")
+@essai("chaine", A_LISTES)
 def chaine(version, boite):
     """2. V1 → 0.1.3.4 → V2 → 0.1.3.4 → V3 → 0.1.3.4, puis V2 → V3 sans passer par la 0.1.3.4."""
     i = remplir(boite, version)
@@ -395,7 +401,7 @@ def chaine(version, boite):
     compte_final(boite)
 
 
-@essai("launcher")
+@essai("launcher", A_LISTES)
 def vieux_launcher(version, boite):
     """3. Le launcher de la 0.1.3.3 change la version sans rien ranger, dans les deux sens ; le launcher ou le jeu 0.1.3.4 reprend."""
     i = remplir(boite, version)
@@ -425,26 +431,26 @@ def vieux_launcher(version, boite):
     compte_final(boite)
 
 
-@essai("coupe")
+@essai("coupe", A_LISTES)
 def coupe(version, boite):
     """4. Un programme tué au milieu du rangement, dans les deux sens ; la version V ouvre quand même l'instance, puis la 0.1.3.4 la reprend."""
     modele = remplir(boite, version)
     listes = modele.ailleurs(Boite(f"{boite.nom}-l"))
     modele.passe(ACTUEL, ACTUEL)
     avant = ranger_en_dossiers(modele)
-    # Le temps d'un rangement entier, pour couper partout.
-    places = {}
+    # Le temps d'un rangement entier, pour couper partout, et le nom que prend son dossier.
+    places, noms_apres = {}, {}
     for sens, depart, vers in (("vers les listes", modele, version), ("vers les dossiers", listes, ACTUEL)):
         entier = depart.ailleurs(Boite(f"{boite.nom}-t"))
         entier.passe(ACTUEL, vers)
-        places[sens] = entier.duree
+        places[sens], noms_apres[sens] = entier.duree, entier.place.name
         boite.echecs += entier.boite.echecs
 
     def une(sens, depart, vers, numero_):
         ici = Boite(f"{boite.nom}-{'l' if vers == version else 'd'}{numero_}")
         i = depart.ailleurs(ici)
         # Vers les dossiers, l'instance a déjà son nouveau nom quand ses mondes sont rangés.
-        data = i.place.as_posix() if vers == version else i.place.with_name(f"I - {NOUVELLE}").as_posix()
+        data = i.place.as_posix() if vers == version else i.place.with_name(noms_apres[sens]).as_posix()
         # Des moments précis d'abord, puis n'importe quand.
         precis = [{"existe": f"{data}/mondes-places.json"}, {"dossiers": f"{data}/mondes-versions", "nombre": 2}, {"dossiers": f"{data}/mondes-versions", "nombre": 1}] if vers == version else \
                  [{"dossiers": f"{data}/mondes", "nombre": 8 if version in AVEC_COPIES else 7}, {"existe": f"{data}/mondes/Versions sécurisées/Avant 2026"}, {"existe": f"{data}/mondes/Sécurisés/Coffre"}]
@@ -485,7 +491,7 @@ def petite(version, boite):
 
     def une(sens, de, vers, numero_, regle):
         i = de.ailleurs(Boite(f"{boite.nom}-{sens}{numero_}"))
-        data = (i.place if vers == version else i.place.with_name(f"I - {NOUVELLE}")).as_posix()
+        data = (i.place if vers == version else i.place.with_name(loin.place.name)).as_posix()
         coupee = not i.passe(ACTUEL, vers, tuer={k: f"{data}/{v}" if isinstance(v, str) else v for k, v in regle.items()})
         if not i.place.exists():
             (i.place,) = i.place.parent.iterdir()
@@ -511,7 +517,7 @@ def petite(version, boite):
         faite.result()
 
 
-@essai("pieges")
+@essai("pieges", A_LISTES)
 def pieges(version, boite):
     """En plus : dans V, le joueur donne à ses mondes le nom de dossiers qu'elle ne montre pas, reprend une copie, range ses anciens mondes, duplique."""
     i = remplir(boite, version)
@@ -544,7 +550,7 @@ def pieges(version, boite):
     compte_final(boite)
 
 
-@essai("imbrique")
+@essai("imbrique", A_LISTES)
 def imbrique(version, boite):
     """En plus : un monde glissé dans le dossier d'un autre, qu'une ancienne version supprime sans le savoir."""
     i = remplir(boite, version)

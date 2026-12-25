@@ -154,7 +154,9 @@ func _panel(id: String, small := false) -> Button:
 	tile.theme_type_variation = "LauncherTile"
 	tile.accessibility_name = APPS[id].name
 	tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	tile.pressed.connect(choose.bind(id))
+	tile.pressed.connect(func() -> void:
+		_from = "start"
+		choose(id))
 	var column := VBoxContainer.new()
 	column.alignment = BoxContainer.ALIGNMENT_CENTER
 	column.add_theme_constant_override("separation", 0 if small else 24)
@@ -168,6 +170,7 @@ func _panel(id: String, small := false) -> Button:
 	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 14)
 	var image := TextureRect.new()
 	image.texture = MenuImages.texture(APPS[id].image)
+	image.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	image.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -314,21 +317,28 @@ func _build_instances() -> void:
 		launcher_page.pick(words, image, done)
 		open("launcher"))
 
+# D'où l'on a ouvert le launcher : le bureau, ou la fusée d'une instance (0.1.3.5, #445). Gardé quand l'écran est refait.
+static var _from := "start"
+
 # Retour, ou Échap : on choisissait une version pour une instance, on revient aux instances.
 func _go_back() -> void:
 	if page == "options":
 		open(options_of)
-		return
-	open("instances" if page == "launcher" and not launcher_page.picking.is_empty() else "start")
+	elif page != "launcher":
+		open("start")
+	elif not launcher_page.stop_pick():
+		open("instances" if not launcher_page.picking.is_empty() else _from)
 
 # Une autre instance est choisie, ou elle a changé d'adresse. moved : le jeu préparé en dessous lisait d'autres données ; cet écran est
 # refait en entier, avec lui.
 func _instance_chosen(moved: bool, then: String) -> void:
+	_from = "instances" if then == "launcher" else "start"
 	if moved:
 		Instances.after = then
 		_restart.call_deferred()
 		return
 	launcher_page.worlds_index = Instances.index_of(Instances.chosen)
+	launcher_page.change_place()
 	choose(then)
 
 func _restart() -> void:
@@ -432,13 +442,33 @@ func choose(id: String) -> void:
 			ask("home")
 		else:
 			open("launcher", version)
+	elif id in ["worlds", "settings"]:
+		ask(id)
+	elif id == Instances.OWN:
+		open("launcher")
+		launcher_page.ask_own_version()
 	else:
 		open(id)
+
+# L'instance choisie est passée à la version de ce programme dans une autre fenêtre, et lui lit encore le jeu principal : il y entre d'abord. Sinon les
+# mondes du jeu principal s'ouvriraient à la place des siens.
+func _come_in(what: String) -> bool:
+	if not Instances.on() or Instances.here == Instances.chosen or not Instances.opens_here():
+		return false
+	var moved := Instances.choose(Instances.chosen)
+	if not Instances.last_error.is_empty():
+		var why := Instances.last_error
+		open("instances")
+		instances_page.say(why)
+	else:
+		_build_launcher()
+		_instance_chosen(moved, "play" if what == "home" else what)
+	return true
 
 # Quelque chose du jeu : tout de suite s'il est prêt, sinon dès qu'il l'est.
 # worlds_read : les mondes viennent d'être relus.
 func ask(what: String, worlds_read := false) -> void:
-	if _lost():
+	if _lost() or _come_in(what):
 		return
 	if launcher_page != null and launcher_page.moving:
 		open("instances")
@@ -526,6 +556,7 @@ func _process(_delta: float) -> void:
 		return
 	if launcher_page == null and wanted.is_empty():
 		_build_launcher()
+		launcher_page.bring_quietly()
 		return
 	# 0.1.3.2 (#440) : une autre version a joué, launcher fermé entre-temps : ses mondes d'abord. Encore ouverte : on regarde de temps en temps.
 	if wanted.is_empty():

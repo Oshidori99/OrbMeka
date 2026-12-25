@@ -9,6 +9,12 @@ const REPO := "Oshidori99/OrbMeka"
 static var root := "user://launcher"
 # 0.1.3.3 (#442) : la note du retour (retour.json) de l'instance choisie ; "" : dans root, comme toujours.
 static var notes := ""
+# 0.1.3.5 (#445) : chaque instance a ses propres versions du jeu, dans son dossier (instances.gd : versions_of) ; "" : celles du jeu principal, dans root.
+static var home := ""
+# À partir de cette version, le jeu reconnaît tout seul l'instance où il est rangé. Une plus ancienne, ouverte d'un double-clic, irait dans les mondes
+# du jeu principal : dans une instance, son programme a une autre fin de nom, que Windows ne sait pas ouvrir ; le launcher, lui, la lance quand même.
+const KNOWS_ITS_PLACE := "0.1.3.5"
+const SEALED := "jeu"
 const LOCAL_HISTORY := "res://docs/HISTORIQUE.txt"
 const GH_PATHS := ["C:/Program Files/GitHub CLI/gh.exe", "gh"]
 const API_RELEASES := "https://api.github.com/repos/%s/releases?per_page=100&page=%d"
@@ -44,6 +50,13 @@ static func current_version() -> String:
 
 static func notes_folder() -> String:
 	return root if notes.is_empty() else notes
+
+# Le dossier des versions du jeu de ce launcher-ci.
+static func place() -> String:
+	return root if home.is_empty() else home
+
+static func knows_its_place(version: String) -> bool:
+	return not older(version, KNOWS_ITS_PLACE)
 
 static func valid_version(version: String) -> bool:
 	return RegEx.create_from_string(VERSION_PATTERN).search(version) != null
@@ -161,14 +174,14 @@ static func build_list(tags: Array, names: Dictionary) -> Array:
 		result.append({"version": version, "name": names.get(version, "")})
 	return result
 
-# Dernières versions jouées (0.0.4.1), la plus récente en dernier : <root>/versions-jouees.json.
+# Dernières versions jouées (0.0.4.1), la plus récente en dernier : versions-jouees.json, à côté de la note du retour.
 const PLAYED_MAX := 6
 
 static func played_path() -> String:
-	return root.path_join("versions-jouees.json")
+	return notes_folder().path_join("versions-jouees.json")
 
-static func played() -> Array:
-	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(played_path())) if FileAccess.file_exists(played_path()) else null
+static func played(path := played_path()) -> Array:
+	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
 	if not data is Array:
 		return []
 	return data.filter(func(item): return item is String).slice(-PLAYED_MAX)
@@ -177,14 +190,14 @@ static func note_played(version: String) -> void:
 	var list := played()
 	list.erase(version)
 	list.append(version)
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(root))
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(notes_folder()))
 	var file := FileAccess.open(played_path(), FileAccess.WRITE)
 	if file != null:
 		file.store_string(JSON.stringify(list.slice(-PLAYED_MAX)))
 		file.close()
 
 static func folder(version: String) -> String:
-	return root.path_join(version) if valid_version(version) else ""
+	return place().path_join(version) if valid_version(version) else ""
 
 # Exécutable installé de cette version, ou "" si elle n'est pas encore téléchargée.
 static func executable(version: String) -> String:
@@ -198,9 +211,13 @@ static func _program_in(path: String) -> String:
 	if dir == null:
 		return ""
 	for file in dir.get_files():
-		if file.get_extension().to_lower() == "exe" and not file.to_lower().contains("console"):
+		if file.get_extension().to_lower() in ["exe", SEALED] and not file.to_lower().contains("console"):
 			return path.path_join(file)
 	return ""
+
+# Le nom d'un programme là où il va (at : un dossier de versions du jeu).
+static func program_name(file: String, version: String, at: String) -> String:
+	return file.get_basename() + "." + (SEALED if at != root and not knows_its_place(version) else "exe")
 
 static func gh() -> String:
 	for path in GH_PATHS:
@@ -238,8 +255,8 @@ const PIECE := 262144
 const NO_ROOM := "Plus assez de place sur le disque pour la version %s."
 const BAD_ZIP := "Fichier téléchargé abîmé : version %s non installée."
 
-# Où en est install() : lu par la page pendant que le fil travaille. "" au repos, "download", puis "unpack" ; got et total
-# en octets (zip reçu, puis fichiers décompressés), total à 0 tant qu'il est inconnu.
+# Où en est install() : lu par la page pendant que le fil travaille. "" au repos, "bring" (reprise d'une version déjà sur ce PC), "download", puis
+# "unpack" ; got et total en octets (zip reçu, puis fichiers décompressés), total à 0 tant qu'il est inconnu.
 var step := ""
 var got := 0
 var total := 0
@@ -265,8 +282,13 @@ func install_with(version: String, fetch: Callable) -> bool:
 	cancelled = false
 	got = 0
 	total = 0
-	step = "download"
-	var ok := _install(version, fetch)
+	step = "bring"
+	var ok := bring(version, place())
+	if not ok and not cancelled:
+		got = 0
+		total = 0
+		step = "download"
+		ok = _install(version, fetch)
 	if cancelled and not ok:
 		error = ""
 	step = ""
@@ -287,10 +309,88 @@ func _install(version: String, fetch: Callable) -> bool:
 	if not _clear(dir) or DirAccess.make_dir_recursive_absolute(dir) != OK:
 		error = "Impossible d'écrire dans le dossier des versions."
 		return false
-	var ok: bool = fetch.call(version, zip_path) and _check_digest(version, zip_path) and _unpack(version, zip_path, dir) and _publish(version, dir)
+	var ok: bool = fetch.call(version, zip_path) and _check_digest(version, zip_path) and _unpack(version, zip_path, dir) and _name_program(version, dir) and _publish(version, dir)
 	if not ok:
 		_clear(dir)
 	return ok
+
+func _name_program(version: String, dir: String) -> bool:
+	var program := _program_in(dir)
+	if program.is_empty():
+		return true
+	var wanted := dir.path_join(program_name(program.get_file(), version, place()))
+	return program == wanted or _retry(func() -> bool: return DirAccess.rename_absolute(program, wanted) == OK, is_cancelled)
+
+# --- Reprendre une version déjà sur ce PC (0.1.3.5, #445) : rien à télécharger, et presque aucune place prise en plus ---
+
+# Où elle est déjà : sources(version) -> [[fichiers, le programme d'abord]…] (instances.gd : sources). Vide : seulement par Internet.
+static var sources := Callable()
+
+
+# Met cette version dans un dossier de versions du jeu (at) ; bloquant, fil à part. Faux : elle n'est nulle part sur ce PC, ou rien n'a pu être écrit ;
+# il ne reste alors rien de commencé.
+func bring(version: String, at: String) -> bool:
+	if not sources.is_valid() or not valid_version(version) or at.is_empty():
+		return false
+	var target := ProjectSettings.globalize_path(at.path_join(version))
+	if not _program_in(target).is_empty():
+		return true
+	var dir := target + DRAFT_SUFFIX
+	for files: Array in sources.call(version):
+		if cancelled or not _clear(dir) or DirAccess.make_dir_recursive_absolute(dir) != OK:
+			return false
+		var pairs := []
+		for number in range(files.size()):
+			pairs.append([files[number], dir.path_join(program_name(files[number].get_file(), version, at) if number == 0 else files[number].get_file())])
+		if _same_files(pairs) or _copy_files(pairs):
+			# Le reste d'un ancien téléchargement raté, sans programme, laisse sa place.
+			if _clear(target) and _retry(func() -> bool: return DirAccess.rename_absolute(dir, target) == OK, is_cancelled):
+				return true
+		_clear(dir)
+	return false
+
+# Le même fichier à deux endroits (lien physique de Windows) : il ne prend sa place qu'une fois, et reste entier là où on ne l'efface pas. Un seul
+# programme pour tous ; les chemins passent par des variables, comme pour les liens des instances. Faux : autre disque, ou autre système.
+static func _same_files(pairs: Array) -> bool:
+	if not OS.has_feature("windows"):
+		return false
+	var words := PackedStringArray()
+	for number in range(pairs.size()):
+		OS.set_environment("ORBMEKA_DE%d" % number, "\"%s\"" % str(pairs[number][0]).replace("/", "\\"))
+		OS.set_environment("ORBMEKA_VERS%d" % number, "\"%s\"" % str(pairs[number][1]).replace("/", "\\"))
+		words.append("mklink /H !ORBMEKA_VERS%d! !ORBMEKA_DE%d!" % [number, number])
+	OS.execute("cmd.exe", ["/d", "/v:on", "/c", " & ".join(words)])
+	for number in range(pairs.size()):
+		OS.unset_environment("ORBMEKA_DE%d" % number)
+		OS.unset_environment("ORBMEKA_VERS%d" % number)
+	return _all_there(pairs)
+
+static func _all_there(pairs: Array) -> bool:
+	return pairs.all(func(pair: Array) -> bool: return FileAccess.file_exists(pair[1]) and FileAccess.get_size(pair[1]) == FileAccess.get_size(pair[0]))
+
+func _copy_files(pairs: Array) -> bool:
+	total = 0
+	got = 0
+	for pair: Array in pairs:
+		total += maxi(FileAccess.get_size(pair[0]), 0)
+	if pairs.is_empty() or not _has_room(str(pairs[0][1]).get_base_dir(), total):
+		return false
+	for pair: Array in pairs:
+		# Jamais écrire dans un fichier déjà là : c'est peut-être le même que l'original.
+		if FileAccess.file_exists(pair[1]) and DirAccess.remove_absolute(pair[1]) != OK:
+			return false
+		var from := FileAccess.open(pair[0], FileAccess.READ)
+		var to := FileAccess.open(pair[1], FileAccess.WRITE)
+		if from == null or to == null:
+			return false
+		while from.get_position() < from.get_length():
+			var piece := from.get_buffer(PIECE)
+			if cancelled or piece.is_empty() or not to.store_buffer(piece):
+				return false
+			got += piece.size()
+		# Fermé avant d'être mesuré : sur un disque plein, la fin peut manquer.
+		to.close()
+	return _all_there(pairs)
 
 # Le zip, de GitHub au disque : jamais entier en mémoire (85 Mo).
 func _download(version: String, zip_path: String) -> bool:
@@ -498,12 +598,12 @@ func _publish(version: String, dir: String) -> bool:
 # Efface les téléchargements abandonnés (launcher fermé en route) de plus d'un jour ; un plus récent sert peut-être en ce moment
 # à un autre launcher.
 static func clean_drafts(age := DRAFT_AGE) -> void:
-	if not DirAccess.dir_exists_absolute(root):
+	if not DirAccess.dir_exists_absolute(place()):
 		return
-	for name in DirAccess.get_directories_at(root):
+	for name in DirAccess.get_directories_at(place()):
 		if not name.ends_with(DRAFT_SUFFIX) or not valid_version(name.trim_suffix(DRAFT_SUFFIX)):
 			continue
-		var dir := ProjectSettings.globalize_path(root.path_join(name))
+		var dir := ProjectSettings.globalize_path(place().path_join(name))
 		var latest := FileAccess.get_modified_time(dir)
 		for file in DirAccess.get_files_at(dir):
 			latest = maxi(latest, FileAccess.get_modified_time(dir.path_join(file)))
@@ -668,12 +768,12 @@ static func _next_chunk(client: HTTPClient, stop: Callable) -> PackedByteArray:
 
 # --- Place dans AppData (0.0.4.21) : chaque version installée pèse environ 100 Mo. ---
 
-# Versions installées (dossiers de <root> au nom de version valide).
+# Versions installées (dossiers de place() au nom de version valide).
 static func installed() -> Array:
 	var result := []
-	if not DirAccess.dir_exists_absolute(root):
+	if not DirAccess.dir_exists_absolute(place()):
 		return result
-	for name in DirAccess.get_directories_at(root):
+	for name in DirAccess.get_directories_at(place()):
 		if valid_version(name):
 			result.append(name)
 	return result
@@ -681,6 +781,10 @@ static func installed() -> Array:
 # Supprime une version installée (son dossier et ce qu'il contient).
 static func remove_version(version: String) -> bool:
 	if folder(version).is_empty() or not DirAccess.dir_exists_absolute(folder(version)):
+		return false
+	# Le programme d'abord : encore ouvert, Windows refuse, et il garde les fichiers à côté de lui.
+	var program := executable(version)
+	if not program.is_empty() and DirAccess.remove_absolute(ProjectSettings.globalize_path(program)) != OK:
 		return false
 	return _remove_tree(ProjectSettings.globalize_path(folder(version)))
 

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b32uxm7uyfcsa"
-path="res://.godot/imported/launcher_changer_version.png-befa5d99ede1bcea0823c8a508223f9a.ctex"
+uid="uid://oordsogb4vj4"
+path="res://.godot/imported/launcher_tout_copier.png-9fa9c60e5a20156ea2e686b8b450db35.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/menus/launcher_changer_version.png"
-dest_files=["res://.godot/imported/launcher_changer_version.png-befa5d99ede1bcea0823c8a508223f9a.ctex"]
+source_file="res://assets/ui/menus/launcher_tout_copier.png"
+dest_files=["res://.godot/imported/launcher_tout_copier.png-9fa9c60e5a20156ea2e686b8b450db35.ctex"]
 
 [params]
 
@@ -23,7 +23,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

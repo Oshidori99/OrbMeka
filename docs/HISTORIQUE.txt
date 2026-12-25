@@ -3,6 +3,33 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Enfin un jeu (presque) — Paramètres 5 : Launcher et PC » (0.1.3) ===
 
+0.1.3.5 — Un launcher pour chaque instance
+- Launcher d'une instance (Windows) : chaque instance a le sien, avec ses propres versions du jeu, autant que tu veux (avant : une seule version du jeu par instance, et un launcher commun). Son nom est en haut, par exemple « Launcher de « Test » ». Celui du jeu principal garde les siennes.
+- Versions jouées, signets et dossiers : chaque launcher a les siens. Ceux d'avant restent dans celui du jeu principal.
+- Changer de version du jeu dans une instance : le triangle vert de la version suffit, sans question. Tous ses mondes sont copiés avant, et servent à toutes ses versions. Une question reste avant une version d'avant la 0.1.3.4, qui les cherche ailleurs. Une seule version ouverte à la fois.
+- Gros bouton vert « Jouer », dans le launcher d'une instance : il lance sa dernière version du jeu jouée, pour ne pas la changer sans le vouloir. Dans le jeu principal, toujours la plus récente.
+- Version du jeu déjà sur ce PC (jeu principal ou autre instance) : elle s'ajoute sans rien télécharger, avec l'image du plus vert à la place de la flèche. Sur le même disque, elle ne prend pas de place en plus. L'enlever d'une instance ne l'enlève pas ailleurs.
+- Dans l'explorateur de Windows : les versions du jeu d'une instance sont dans « versions-du-jeu », un dossier par version.
+- Double-clic sur OrbMeka.exe, dans une instance, à partir de la version du jeu 0.1.3.5 : le jeu s'ouvre dans cette instance. Si tu y as joué en dernier dans une autre version, il demande laquelle garder.
+- Anciennes versions du jeu (d'avant la 0.1.3.5) dans une instance : leur fichier s'appelle OrbMeka.jeu, et le double-clic ne l'ouvre pas. Elles ne savent pas dans quelle instance elles sont, et ouvriraient les mondes du jeu principal. Le launcher, lui, les lance.
+- « Autoriser les anciennes versions du jeu » : une case dans « Ajouter », sous la recherche, dans le launcher d'une instance ; décochée au départ. Une instance déjà dans une ancienne version l'a cochée.
+- Avant une ancienne version dans une instance où cette case est décochée : un écran prévient qu'elle peut abîmer ses mondes. « D'accord, créer une instance à part » propose une copie des mondes que tu choisis ; « Non, je veux rester dans cette instance » coche la case.
+- Page Instances, triangle vert : joue tout de suite dans cette instance, dans la dernière version du jeu jouée. Aussi pour le jeu principal.
+- Page Instances, fusée bleue : ouvre le launcher de cette instance ; Retour ramène à la page. Elle remplace « Changer de version ». C'est aussi la nouvelle image de Launcher, sur le bureau (avant : trois barres et une flèche jaune).
+- Page Instances, porte : elle entre dans l'instance sans lancer le jeu, comme avant. Son image n'a plus de flèche verte, pour ne pas la confondre avec le triangle.
+- « Tout copier dans une nouvelle instance » : la boîte avec des mondes et un plus vert, sur la ligne du jeu principal. Tu choisis un nom ; tous tes mondes y sont copiés, chacun à sa place, avec tes réglages, puis tu y entres. Les originaux restent : jouer d'un côté ne change pas l'autre. Si un monde ne passe pas, la page le dit, avec « Réessayer ».
+- Sous le nom d'une instance : la dernière version du jeu jouée, le numéro de l'instance (son organisation) et celui de son launcher, puis ses mondes.
+- Nom du dossier d'une instance : son nom seul, par exemple « Test » (avant : « Test - 0.1.3.4 »). Un ancien nom perd son numéro quand l'instance change de version du jeu.
+- Supprimer une instance : ses mondes et ses réglages vont dans la corbeille de Windows, comme avant ; ses versions du jeu sont effacées tout de suite, elles se retéléchargent. Si l'une est encore ouverte, l'instance reste là, avec tous ses mondes et ses réglages.
+- Supprimer une version du jeu encore ouverte : refusé, et tous ses fichiers restent (avant : ceux posés à côté du programme partaient quand même).
+- Versions du jeu 0.1.3.2 à 0.1.3.4 lancées dans le jeu principal : elles pouvaient se croire encore ouvertes et ne pas laisser jouer. Corrigé, depuis le launcher de la 0.1.3.5 (avant : seulement dans les instances).
+- La même instance dans deux fenêtres du jeu : la deuxième n'y entre pas, et dit de fermer la première (avant : les deux écrivaient les mêmes mondes, et la dernière effaçait ce que l'autre avait fait). Rien ne se lance non plus sur les mondes d'une instance encore ouverte, ni pendant qu'ils se rangent.
+- Instance passée à une autre version du jeu dans une deuxième fenêtre : la première y entre d'abord, puis joue ; jamais les mondes du jeu principal à la place.
+- Version du jeu fermée après en avoir ouvert une autre avec son propre launcher : le jeu attend que celle-ci soit fermée aussi avant de relire les mondes du jeu principal.
+- Arrêt brutal pendant que le jeu note la version d'une instance : elle se retrouve toute seule (avant : elle pouvait devenir un simple dossier dans la page Instances ; ses mondes restaient sur le disque).
+- Copie de mondes arrêtée en route (fenêtre fermée) : la ligne de l'instance dit « copie des mondes pas finie ». « Tout copier » refuse si une liste de mondes est abîmée, au lieu d'en oublier.
+- Petites images des boutons du launcher et de la page Instances : plus nettes.
+
 0.1.3.4 — De vrais dossiers de mondes dans les instances
 - Où ça change : ces dossiers n'existent que dans une instance (Windows) en version du jeu 0.1.3.4 ou plus. Dans le jeu principal, Mes mondes garde ses trois onglets, et aucun monde ne bouge.
 - Mes mondes, dans une instance : de vrais dossiers et sous-dossiers, autant que tu veux (avant : trois onglets, et un seul niveau de sous-dossiers). En haut, le chemin, par exemple « Mes mondes › Souvenirs › Été » : un clic sur un nom y ramène, Retour ou Échap remonte d'un dossier.

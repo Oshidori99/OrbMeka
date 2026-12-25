@@ -43,7 +43,7 @@ func _run() -> void:
 	# 0.1.3.1 (#251, demande de l'utilisateur) : l'écran de départ et le launcher aussi sur le Web, sans rien y installer.
 	var page_source := FileAccess.get_file_as_string("res://scripts/launcher/launcher_page.gd")
 	var start_source := FileAccess.get_file_as_string("res://scripts/launcher/start_screen.gd")
-	check([app_source, start_source].all(func(text: String) -> bool: return text.contains("quit_button.visible = not OS.has_feature(\"web\")")) and page_source.contains("if busy() or not Launcher.supported():"), "Web version: no Quitter, nothing installed")
+	check([app_source, start_source].all(func(text: String) -> bool: return text.contains("quit_button.visible = not OS.has_feature(\"web\")")) and page_source.count("if busy() or not Launcher.supported()") == 2, "Web version: no Quitter, nothing installed")
 	# LICENSE.
 	var license := FileAccess.get_file_as_string("res://LICENSE")
 	check(license.contains("Tous droits réservés") and license.contains("All rights reserved") and license.contains("docs/LICENCES.txt") and license.contains("CC0"), "LICENSE: all rights reserved, third-party parts keep their licenses")

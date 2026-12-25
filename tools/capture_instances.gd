@@ -1,6 +1,6 @@
 extends SceneTree
-# 0.1.3.3 (#442) : l'écran de départ en trois colonnes, la page Instances et ses questions, en sombre puis en clair. Fenêtre hors
-# écran, sans clavier ni souris ; données, mondes et instances d'essai, rien du joueur, sans Internet :
+# 0.1.3.3 (#442) : l'écran de départ en trois colonnes, la page Instances et ses questions, en sombre puis en clair. 0.1.3.5 (#445) : ses six
+# boutons, « Tout copier », le launcher d'une instance, sa case et l'avertissement des anciennes versions du jeu. Fenêtre hors écran, sans clavier ni souris ; données, mondes et instances d'essai, rien du joueur, sans Internet :
 #   & '<Godot>' --path . --position 20000,20000 --resolution 1280x720 --script res://tools/capture_instances.gd -- <dossier> [taille du texte] [dark ou light seulement]
 const Essais = preload("res://tools/essais.gd")
 const Launcher = preload("res://scripts/menus/launcher.gd")
@@ -17,6 +17,8 @@ func _initialize() -> void:
 	process_frame.connect(func() -> void:
 		if Input.mouse_mode != Input.MOUSE_MODE_VISIBLE:
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE)
+	# Sans bord, la fenêtre a gagné la place de son cadre.
+	DisplayServer.window_set_size(Vector2i(1280, 720))
 	call_deferred("_run")
 
 func shot(name: String) -> void:
@@ -24,6 +26,40 @@ func shot(name: String) -> void:
 		await process_frame
 	root.get_texture().get_image().save_png(folder.path_join(name + ".png"))
 	print("CAPTURE ", name)
+
+var screen: Node
+var page: Control
+
+# L'écran du moment, prêt : entrer dans une instance de la version de ce programme le refait en entier. mode : "dark" ou "light".
+func take(made: Node, mode: String) -> void:
+	screen = made
+	screen._build_instances()
+	page = screen.instances_page
+	var names := Launcher.names_from_history(FileAccess.get_file_as_string(Launcher.LOCAL_HISTORY))
+	screen.launcher_page.launcher.versions = Launcher.build_list(names.keys(), names)
+	screen.settings.values.theme_mode = mode
+	while screen.app == null or screen.launcher_page.busy():
+		await process_frame
+
+# Entre dans path, puis reprend l'écran refait.
+func enter(path: String, mode: String) -> void:
+	screen.open("instances")
+	var before := screen.get_instance_id()
+	page.enter(path)
+	while current_scene == null or current_scene.get_instance_id() == before:
+		await process_frame
+	await take(current_scene, mode)
+	screen.open("instances")
+
+# Replié, et la surbrillance rendue à la ligne où l'on est.
+func fold(path: String) -> void:
+	page.closed[path] = true
+	page.picked = Instances.chosen
+	page.fill()
+
+func counted() -> void:
+	while page.rows.values().any(func(row: Dictionary) -> bool: return row.under.text.ends_with("…")):
+		await process_frame
 
 func _run() -> void:
 	var args := OS.get_cmdline_user_args()
@@ -37,7 +73,14 @@ func _run() -> void:
 	OS.set_environment("APPDATA", trial.replace("/", "\\"))
 	Instances.root = Instances.common.get_base_dir().path_join(Instances.FOLDER)
 	Launcher.root = Instances.common.path_join("launcher")
-	DirAccess.make_dir_recursive_absolute(Launcher.root)
+	# Des versions du jeu « sur ce PC » : de faux fichiers, à la taille d'un vrai ; jamais rien d'Internet.
+	Launcher.sources = Instances.sources
+	for version: String in ["0.1.3.5", "0.1.2.6"]:
+		DirAccess.make_dir_recursive_absolute(Launcher.root.path_join(version))
+		var program := FileAccess.open(Launcher.root.path_join(version).path_join("OrbMeka.exe"), FileAccess.WRITE)
+		program.seek(100000000)
+		program.store_8(0)
+		program.close()
 	var catalog: RefCounted = load("res://scripts/world/world_catalog.gd").new()
 	var ids := []
 	for name: String in ["Vallée des pommiers", "Cabane du lac", "Montagne", "Une île au très long nom, tout au bout", "Château", "Grande forêt"]:
@@ -60,19 +103,23 @@ func _run() -> void:
 	var first := Instances.create(souvenirs, "Mes débuts", "0.0.9.8")
 	var older := Instances.create_folder(souvenirs, "Très vieux")
 	var oldest := Instances.create(older, "Première version", "0.0.2.10")
-	Instances.create("", "Essais", "0.1.2.6")
+	var essais := Instances.create("", "Essais", "0.1.2.6")
+	# Le nom le plus long, dans la version de ce programme ; et un dossier d'avant la 0.1.3.5, avec le numéro dans son nom.
+	var family := Instances.create("", "Mondes de la famille et des amis", Launcher.current_version())
+	var test := Instances.root.path_join("Test - 0.1.3.4")
+	DirAccess.rename_absolute(Instances.create("", "Test", "0.1.3.4"), test)
+	Instances._write(test.path_join(Instances.NOTE), {"version": "0.1.3.4", "rangement": 1})
+	for step: Array in [[ids[3], family], [ids[4], family], [ids[5], family], [ids[0], test]]:
+		Copies.send(Instances.index_of(""), step[0], Instances.index_of(step[1]), Instances.version_of(step[1]))
 	for step: Array in [[ids[0], first, "0.0.9.8"], [ids[1], first, "0.0.9.8"], [ids[2], oldest, "0.0.2.10"]]:
 		Copies.send(Instances.index_of(""), step[0], Instances.index_of(step[1]), step[2])
-	var screen: Node = load("res://scenes/start.tscn").instantiate()
+	screen = load("res://scenes/start.tscn").instantiate()
 	screen.online = false
 	root.add_child(screen)
 	current_scene = screen
 	if args.size() > 1:
 		screen.settings.values.text_px = float(args[1])
-	while screen.app == null:
-		await process_frame
-	var names := Launcher.names_from_history(FileAccess.get_file_as_string(Launcher.LOCAL_HISTORY))
-	screen.launcher_page.launcher.versions = Launcher.build_list(names.keys(), names)
+	await take(screen, "dark")
 	for mode: String in ([args[2]] if args.size() > 2 else ["dark", "light"]):
 		var suffix := "_clair" if mode == "light" else "_sombre"
 		screen.settings.values.theme_mode = mode
@@ -86,8 +133,14 @@ func _run() -> void:
 		screen.launcher_page.show_tab("play")
 		await shot("1d_launcher" + suffix)
 		screen.open("instances")
-		var page: Control = screen.instances_page
+		# Un dossier replié : les quatre instances du dessus tiennent à l'écran.
+		fold(older)
+		await counted()
 		await shot("2_instances" + suffix)
+		page.toggle(older)
+		page.copy_all()
+		await shot("16_tout_copier" + suffix)
+		page.questions.close()
 		page.rows[souvenirs].row.pressed.emit()
 		page.rows[souvenirs].row.pressed.emit()
 		await shot("2b_dossier_choisi" + suffix)
@@ -145,7 +198,38 @@ func _run() -> void:
 		page.questions.close()
 		screen.open("start")
 		await shot("10_depart_instance" + suffix)
-		page.enter("")
+		# Le launcher d'une instance (la fusée) : ancienne, sa case est déjà cochée ; récente, la cocher prévient d'abord.
+		screen.open("instances")
+		page.open_launcher(essais)
+		await take(screen, mode)
+		screen.launcher_page.show_tab("play")
+		await shot("14_launcher_instance_ancienne" + suffix)
+		await enter(family, mode)
+		fold(older)
+		await counted()
+		await shot("2c_tu_es_ici" + suffix)
+		page.open_launcher(family)
+		await take(screen, mode)
+		screen.launcher_page.show_tab("play")
+		await shot("14b_launcher_instance" + suffix)
+		screen.launcher_page.show_tab("add")
+		await shot("14c_launcher_ajouter" + suffix)
+		screen.launcher_page.old_box.button_pressed = true
+		await shot("15_anciennes_versions" + suffix)
+		screen.launcher_page.worlds.close()
+		await enter("", mode)
+		# La même instance ouverte dans une autre fenêtre ; et des mondes dont la copie s'est arrêtée en route.
+		var held := family.path_join("launcher/ouverte-1.txt")
+		FileAccess.open(held, FileAccess.WRITE).close()
+		var window := FileAccess.open(held, FileAccess.READ)
+		Instances.note_copying(essais, true)
+		screen.open("instances")
+		fold(older)
+		await counted()
+		page.enter(family)
+		await shot("17_deux_fenetres" + suffix)
+		window = null
+		Instances.note_copying(essais, false)
 		screen.ask("home")
 		for name: String in ["home", "worlds", "settings", "create"]:
 			screen.app.show_page(name)

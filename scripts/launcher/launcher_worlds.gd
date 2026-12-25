@@ -139,6 +139,22 @@ func ask(words: String, more: String, answers: Array, cancel := "Annuler") -> vo
 	_safe(cancel, close)
 	_show()
 
+# Une ancienne version du jeu dans une instance (0.1.3.5, #445, textes et boutons choisis par l'utilisateur) : ce que ça risque, et le plus sûr en gros.
+func ask_old_versions(since: String, apart: Callable, stay: Callable) -> void:
+	_clear("⚠ Une ancienne version du jeu peut abîmer les mondes de cette instance")
+	text.text = "Ancienne : plus ancienne que la version du jeu %s. Elle ne connaît pas tout ce que contiennent tes mondes.\nLance-la toujours avec le launcher, jamais depuis les fichiers : lui seul copie tes mondes avant." % since
+	var big := _button("D'accord, créer une instance à part", func() -> void:
+		close()
+		apart.call(), rows)
+	big.theme_type_variation = "OrbLaunch"
+	big.custom_minimum_size.y = 72
+	big.tooltip_text = "Avec une copie des mondes choisis ; ceux d'ici ne bougent pas"
+	_button("Non, je veux rester dans cette instance", func() -> void:
+		close()
+		stay.call()).tooltip_text = "Les anciennes versions du jeu y seront autorisées"
+	_safe("Annuler", close)
+	_show()
+
 var name_field: LineEdit
 var place_button: Button
 var _place := ""
@@ -444,7 +460,7 @@ func _ask_name() -> void:
 # go(nom, dossier, [[chemin, identifiant]…] cochés, d'où viennent les réglages) renvoie "" si c'est fait, sinon ce qui ne va pas (la
 # question reste).
 func ask_instance(version: String, name: String, limit: int, folders: Array, place: String, settings: Array, settings_from: String, sources: Array, read: Callable, go: Callable) -> void:
-	_clear("Nouvelle instance · version " + version)
+	_clear("Nouvelle instance · version du jeu " + version)
 	_name_and_place(name, limit, folders, place)
 	_settings_from = settings_from
 	settings_button = _one_of("Réglages, touches et personnage copiés depuis : ", settings, settings_from, "Changer", func(path: String) -> void: _settings_from = path)
@@ -453,11 +469,11 @@ func ask_instance(version: String, name: String, limit: int, folders: Array, pla
 	_safe("Annuler", close)
 	_ask_name()
 
-# go(nom, dossier), pareil : renommer et ranger une instance ou un dossier ; un nouveau dossier.
-func ask_name(words: String, name: String, limit: int, folders: Array, place: String, go: Callable, button := "Enregistrer") -> void:
+# go(nom, dossier), pareil : renommer et ranger une instance ou un dossier ; un nouveau dossier. more : à lire avant, sous le titre.
+func ask_name(words: String, name: String, limit: int, folders: Array, place: String, go: Callable, button := "Enregistrer", more := "") -> void:
 	_clear(words)
 	_name_and_place(name, limit, folders, place)
-	text.text = ""
+	text.text = more
 	_button(button, func() -> void: _try(go))
 	_safe("Annuler", close)
 	_ask_name()

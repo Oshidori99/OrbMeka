@@ -3,7 +3,7 @@
 Le plan de la série, version par version, avec les choix déjà faits. À lire avant chaque version, et à mettre à jour dès qu'un choix change.
 Cases : [x] fait, [ ] à faire. Le détail reste dans les issues GitHub.
 
-Mis à jour le 25.12.2026. Dernière version publiée : 0.1.3.3.
+Mis à jour le 25.12.2026. Dernière version publiée : 0.1.3.4 ; en cours : 0.1.3.5.
 
 ## Les mots
 
@@ -121,56 +121,77 @@ compris, puis attendre son oui.
 
 ## 0.1.3.5 : un launcher par instance (#445)
 
-Nouveau chat, après la 0.1.3.4 publiée : il s'appuie sur le retour des mondes à l'ancienne place, et touche les mêmes fichiers. Le jeu principal ne change pas.
+Le jeu principal ne change pas. Découpage et choix acceptés par l'utilisateur (25.12, « vas-y ») ; les petites demandes sont passées en 0.1.3.6. L'organisation des instances garde le
+numéro 1 ; le launcher passe au numéro 2.
 
-Choisi par l'utilisateur (25.12) :
-
-- [ ] Chaque instance a son propre launcher, avec autant de versions du jeu qu'on veut. Celui du jeu principal montre les versions du jeu principal.
-- [ ] Dans le dossier de l'instance, un sous-dossier par version du jeu, avec son fichier.
-- [ ] La place prise est le choix du joueur : rien n'est interdit. Le launcher prévient seulement à partir de 3 Go (son choix du 25.12 ; avant : 2 Go conseillés).
-- [ ] La place prise par tout le jeu se voit (idée de l'utilisateur, 25.12) : « 1,00 sur 3 Go » jusqu'à 3 Go, puis seulement « 5,00 Go ». Les 3 Go sont un avertissement, jamais
-      une limite. Où (son choix) : dans les paramètres du bureau (engrenage de l'écran de départ), page « Stockage », comptée sans bloquer l'écran.
-- [ ] À confirmer : y choisir aussi quoi supprimer (il n'est pas sûr). Conseillé : la page montre ce qui prend de la place (versions du jeu, instances, mondes, copies de sécurité,
-      cache), et un clic ouvre la page qui sait déjà le supprimer, avec ses protections ; seul le cache, qui se refait tout seul, s'efface directement là.
-- [ ] Une case dans l'instance, « Autoriser les anciennes versions du jeu », décochée au départ. Ancienne : plus ancienne que la 0.1.3.5, elle ne sait pas dans quelle
-      instance elle est.
-- [ ] Quand on coche la case, un écran prévient bien :
-  - il dit qu'une ancienne version du jeu peut abîmer les mondes de cette instance, et qu'elle se lance toujours avec le launcher, jamais depuis les fichiers ;
-  - **gros bouton** : « D'accord, créer une instance à part », avec une copie des mondes choisis (la case y est cochée, celle de départ reste décochée) ;
-  - **petit bouton** : « Non, je veux rester dans cette instance » : la case se coche ici.
-  - Pas de bouton vers le jeu principal : c'est là que sont tous les vrais mondes, le launcher y dit déjà « Attention, zone dangereuse ».
-
-- [ ] Paramètres : une petite flèche « › » à droite de « Attributs », qui montre tous ses réglages sur une page (« Tout voir »), séparés par de petits traits, comme dans les
-      commandes (#446, idée de l'utilisateur, 25.12). Autres fichiers que le launcher (scripts/menus/settings/) : un agent à part. À confirmer : aussi Vidéo, Son et
-      Paramètres généraux ?
-- [ ] Mes mondes, jeu principal : le bouton « Créer un sous-dossier » n'est qu'un « + » ; y mettre un dossier avec un plus, comme dans les instances (demande de l'utilisateur, 25.12 ;
-      image pinceau_dossier_plus, scripts/menus/app.gd : `new_folder_button`). À confirmer : le plus en vert, comme partout ailleurs (conseillé : le bleu est déjà pris par « ouvrir dans
-      l'explorateur », juste à côté), ou en bleu partout.
-- [ ] Page Instances : un bouton Jouer (triangle vert) sur chaque instance, en plus de la porte (demande de l'utilisateur, 25.12). La porte entre seulement dans l'instance ; Jouer lance
-      directement le jeu, dans la dernière version jouée. La porte a déjà une flèche verte dans son dessin : la refaire sans, pour ne pas confondre les deux.
-- [ ] Page Instances : à côté, une fusée bleue (idée de l'utilisateur, 25.12) qui ouvre le launcher de l'instance, pour choisir la version du jeu. Elle remplace le bouton
-      « Changer de version » (son choix), et devient aussi l'image de « Launcher » sur le bureau.
-- [ ] Des sons sur les boutons du bureau, d'Instances et du Launcher (#447, demande de l'utilisateur, 25.12) : cette version ou la suivante.
-- [ ] Page Instances, ligne du jeu principal : un bouton « Tout copier dans une nouvelle instance » (accepté par l'utilisateur, 25.12) : crée l'instance, y copie tous les mondes à leur
-      place, puis y entre. Les originaux restent ; dire clairement que ce sont des copies, et que jouer d'un côté ne change pas l'autre.
-
-Conseillé, à confirmer :
-
-- [ ] Double-clic bloqué pour les anciennes versions du jeu : leur fichier s'appelle `OrbMeka.jeu` dans l'instance. Sans ça, il ouvrirait les mondes du jeu principal. Essayé
-      le 25.12 avec la 0.1.3.2 : un programme peut le lancer, Windows n'a rien pour l'ouvrir. Reste à essayer depuis le launcher, avec d'autres versions.
-- [ ] Les versions du jeu à partir de la 0.1.3.5 reconnaissent leur instance à la place de leur fichier : le double-clic y marche.
-- [ ] Une instance qui a déjà une ancienne version du jeu a sa case cochée d'office : elle continue de marcher.
-- [ ] Les mondes sont communs à toutes les versions du jeu d'une instance : copiés, puis remis à l'ancienne place avant une version plus ancienne ; une seule ouverte à la fois.
-- [ ] Une version déjà sur le PC est reprise de là, sans la retélécharger. Le même fichier peut être montré à plusieurs endroits (liens physiques de Windows) sans prendre plus de
-      place : essayé avec un petit fichier, à refaire avec le jeu ; sinon, une vraie copie.
-- [ ] À confirmer : dans le jeu principal, une version du jeu 0.1.3.2 ou 0.1.3.3 lancée depuis un autre launcher peut se croire « encore ouverte » et ne pas laisser jouer
-      (`retour.json`). Corrigé en 0.1.3.4, mais seulement dans les instances.
-- À décider : garder `OrbMeka-instances-1` si la 0.1.3.3 et la 0.1.3.4 le supportent sans rien abîmer, sinon un nouveau dossier `OrbMeka-instances-2`.
+- [x] **Chaque instance a son launcher**, avec autant de versions du jeu qu'on veut, et sa bibliothèque (jouées, signets, dossiers). Celui du jeu principal montre celles du jeu principal.
+- [x] Dans l'instance : `versions-du-jeu/<version>/`, avec le programme. Une version déjà sur le PC est reprise de là (liens physiques de Windows : aucune place en plus ; sinon une copie), sans
+      téléchargement. La version de l'instance y est mise toute seule.
+- [x] **Anciennes versions du jeu** (avant la 0.1.3.5) : leur programme s'appelle `OrbMeka.jeu` dans l'instance, le double-clic ne l'ouvre pas ; le launcher, si.
+- [x] Case « Autoriser les anciennes versions du jeu », décochée au départ, cochée d'office dans une instance qui en a déjà une. Avant de la cocher, d'ajouter ou de lancer une ancienne
+      version, un écran prévient : gros bouton « D'accord, créer une instance à part » (avec une copie des mondes choisis), petit bouton « Non, je veux rester dans cette instance », « Annuler ».
+      Pas de bouton vers le jeu principal.
+- [x] **Double-clic sur une version du jeu 0.1.3.5 ou plus**, dans une instance : elle reconnaît son instance. Si l'on y a joué en dernier dans une autre version, elle demande laquelle garder.
+- [x] Les mondes sont communs à toutes les versions du jeu d'une instance : copiés avant chaque changement, puis rangés pour celle qui s'ouvre ; une seule ouverte à la fois.
+- [x] Jeu principal : une version du jeu 0.1.3.2 à 0.1.3.4 lancée depuis un autre launcher ne se croit plus « encore ouverte ». La note de la partie y porte un troisième nom,
+      `partie-en-cours.json`.
+- [x] Page Instances : triangle vert (jouer dans la dernière version du jeu jouée), porte sans flèche verte (entrer), fusée bleue (le launcher de l'instance ; elle remplace « Changer de version »,
+      et devient l'image de Launcher sur le bureau).
+- [x] Page Instances, jeu principal : « Tout copier dans une nouvelle instance ». Les originaux restent.
+- [x] Dossier d'une instance sans numéro de version (« Test » ; avant : « Test - 0.1.3.4 »). Un ancien nom reste jusqu'au prochain changement de version. Sur sa ligne : la dernière version du jeu
+      jouée, le numéro de l'instance et celui du launcher.
+- [x] Supprimer une instance : ses mondes et ses réglages vont dans la corbeille de Windows ; ses versions du jeu sont effacées directement (sinon, une corbeille trop petite effacerait aussi les
+      mondes).
 - Plus tard : un .exe pour ouvrir directement l'application Instances, puis le launcher de l'instance (#237).
 
-**Avant de publier** : pareil que pour la 0.1.3.4 (images, explications simples, son oui).
+**Avant de publier** : pareil que pour la 0.1.3.4 (images, explications simples, son oui). Tous les tests GitHub dès cette version : elle touche toutes les instances.
 
-## 0.1.3.6 : la Poubelle (#444)
+## 0.1.3.6 : tout ce qui touche aux mondes, effort extra
+
+Nouveau chat. Pas de code avant son « vas-y ». Découpage accepté par l'utilisateur (25.12) : tout ce qui est risqué ensemble, puis le grand test avant de publier. Sept points : « Mon jeu », la
+question sur les anciens mondes, le sous-dossier « Non », la Poubelle, remettre / effacer / tout vider, l'effacement au bout de 60 jours, la corbeille de Windows remplacée. Si c'est trop gros,
+c'est la Poubelle qui en sort, pas « Mon jeu ».
+
+### Une instance par défaut, « Mon jeu » (#448, idée de l'utilisateur, confirmée le 25.12)
+
+- [ ] Les nouvelles versions du jeu jouent dans une instance par défaut, « Mon jeu », où toutes les nouveautés marchent. **Une seule**, où s'ajoutent les versions suivantes :
+      une par version recopierait tous les mondes à chaque fois.
+- [ ] Le dossier `OrbMeka` ne sert plus qu'aux anciennes versions du jeu (son idée). Rien n'y est effacé ni déplacé, il garde son nom, et le launcher continue d'y ranger ses liens et les effets
+      préparés. À confirmer : à l'écran, « Jeu principal » deviendrait « Anciennes versions du jeu ».
+- [ ] Nouveau joueur, aucun monde : directement dans « Mon jeu », sans question. S'il y a déjà des mondes : « Copier tous tes mondes », « Choisir lesquels » ou « Plus tard »
+      (choix confirmé) ; les originaux restent dans `OrbMeka`.
+- [ ] À essayer : un programme ouvert tout seul (zip, itch.io) va dans « Mon jeu » ; une version 0.1.3.5 ou plus ancienne continue comme avant ; disque presque plein pendant la copie. Web : rien ne
+      change, il n'y a pas d'instances.
+
+### Un sous-dossier fait exception au dossier au-dessus (#449, demande du 25.12)
+
+- [ ] Dans une instance, choisir « Non » sur un sous-dossier même si le dossier au-dessus est « Protégé » ou « Versions sécurisées » (demande de l'utilisateur). Exemple :
+      « Souvenirs » protégé, et dedans « Essais », où l'on supprime librement. Aujourd'hui, « Non » y est grisé.
+- [ ] L'image du sous-dossier montre bien qu'il n'est pas protégé.
+- [ ] Une confirmation avant d'enlever la protection : ses mondes deviennent supprimables.
+- [ ] Une ancienne version du jeu ignore simplement cette ligne de `dossier.json`, sans l'effacer ; de retour dans une version récente, le « Non » est toujours là (choix de l'utilisateur, 25.12).
+- [ ] Conseillé, à confirmer : un dossier « Non » rangé ensuite dans un autre dossier protégé redevient protégé. Sinon, ses mondes seraient supprimables sans que le joueur s'y attende.
+
+Lu dans le code de la 0.1.3.4 (à prouver avec le banc d'essai) :
+
+- Un « non » écrit exprès dans `dossier.json` y compte comme rien : elle croit le sous-dossier protégé, sans risque, et garde ce « non ». L'organisation reste au numéro 1.
+- Les anciens mondes d'un sous-dossier « Non » restent où ils sont (seuls ceux posés directement dans `mondes/` se rangent tout seuls) et restent visibles.
+- La règle « comme le dossier au-dessus » est écrite à deux endroits, à changer ensemble : `_property_of` (scripts/world/world_tree.gd) et `_world_folders` (scripts/launcher/instances.gd, qui compte
+  les mondes protégés avant un changement de version).
+
+À bien tester (demande de l'utilisateur, 25.12), toujours dans un faux APPDATA de `.godot/essais/` :
+
+- [ ] « Non » dans un dossier « Protégé » : ses mondes se suppriment ; ceux du dossier au-dessus et des sous-dossiers voisins, non.
+- [ ] La confirmation : annuler ne change rien, ni à l'écran, ni dans `dossier.json`.
+- [ ] « Non » dans « Versions sécurisées », principale ou non : les anciens mondes restent visibles et ne bougent pas tout seuls, même après avoir relancé le jeu.
+- [ ] Plusieurs niveaux : un sous-dossier dans l'exception prend « Non », et peut redevenir « Oui ».
+- [ ] Un monde déplacé dans l'exception, puis ressorti ; l'exception elle-même déplacée ou renommée ; le réglage du dossier au-dessus changé ensuite.
+- [ ] Les copies de sécurité avant chaque partie suivent la protection de chaque dossier.
+- [ ] Le nombre de mondes « Protégés » annoncé avant de passer à une version plus ancienne est juste, et l'aller-retour ne perd ni ces mondes, ni le « Non ».
+- [ ] La même instance ouverte ensuite avec la vraie 0.1.3.4 et la vraie 0.1.3.3 (tools/essais_versions/essais.py) : aucun monde perdu, déplacé ou supprimable par erreur.
+- [ ] Captures en sombre et en clair : on voit d'un coup d'œil quel sous-dossier n'est pas protégé.
+
+### La Poubelle (#444)
 
 - [ ] Une application sur le bureau, sous Rapport de plantage (la colonne de droite est coupée en deux).
 - [ ] Dedans : les instances et les mondes supprimés, avec image, nom, date et taille.
@@ -179,20 +200,57 @@ Conseillé, à confirmer :
 - [ ] Elle remplace la corbeille de Windows pour les instances.
 - Limites : un monde supprimé dans une ancienne version n'y va pas ; les versions du jeu non plus, on peut les retélécharger.
 
-## 0.1.3.7 : chargement, pinceau et pause
+### Le grand test des données (idée de l'utilisateur, 25.12)
+
+Un nouveau chat, Opus en effort max, seulement pour chercher ce qui pourrait perdre ou abîmer un monde. Quand : la 0.1.3.6 codée, avant de la publier (elle copie tous les mondes dans
+« Mon jeu »). Il couvre aussi la 0.1.3.5. Budget : environ 1 heure. Il s'arrête quand la liste est finie, pas à l'heure ; sinon, il dit ce qui reste. Toujours de fausses données
+(`.godot/essais/`), avec de vrais programmes de plusieurs versions du jeu. Il corrige seulement après un « vas-y ».
+
+- [ ] Compatibilité : passer d'une version du jeu à l'autre, dans les deux sens, plusieurs fois, dans le jeu principal et dans une instance ; chaque monde comparé avant et après.
+- [ ] Arrêts brutaux : programme tué pendant une copie, un rangement, une sauvegarde, une conversion, un changement de version du jeu.
+- [ ] Disque plein, fichier tenu par un autre programme, fichier abîmé, vide ou manquant.
+- [ ] Deux programmes ouverts en même temps, même version du jeu ou non. Trou connu : deux fenêtres dans le jeu principal, sur le même monde (rien ne les en empêche, depuis toujours).
+- [ ] Dossiers changés à la main dans l'explorateur ; noms longs, accents, noms presque pareils.
+- [ ] Double-clic, zip décompressé ailleurs, itch.io : quels mondes s'ouvrent.
+- [ ] Supprimer : rien ne part en dehors de ce qui est demandé (liens de Windows compris).
+- [ ] Grandes quantités : beaucoup de mondes, d'instances et de versions du jeu.
+
+## 0.1.3.7 : les petites demandes, effort moyen
+
+**Stockage :**
+
+- [ ] La place prise est le choix du joueur : rien n'est interdit. Le launcher prévient seulement à partir de 3 Go (son choix du 25.12 ; avant : 2 Go conseillés).
+- [ ] La place prise par tout le jeu se voit (idée de l'utilisateur, 25.12) : « 1,00 sur 3 Go » jusqu'à 3 Go, puis seulement « 5,00 Go ». Les 3 Go sont un avertissement, jamais une limite. Où (son
+      choix) : dans les paramètres du bureau (engrenage de l'écran de départ), page « Stockage », comptée sans bloquer l'écran. Un même programme montré à plusieurs endroits (liens physiques)
+      ne compte qu'une fois.
+- [ ] La page montre ce qui prend de la place (versions du jeu, instances, mondes, copies de sécurité, cache), et un clic ouvre la page qui sait déjà le supprimer, avec ses protections ; seul le
+      cache, qui se refait tout seul, s'efface directement là.
+
+**Petites demandes :**
+
+- [ ] Paramètres : une petite flèche « › » à droite d'un dossier, qui montre tous ses réglages sur une page (« Tout voir »), séparés par de petits traits, comme dans les commandes (#446, idée de
+      l'utilisateur, 25.12) : Attributs, Vidéo, Son et Paramètres généraux.
+- [ ] Mes mondes, jeu principal : le bouton « Créer un sous-dossier » n'est qu'un « + » ; y mettre un dossier avec un plus vert, comme dans les instances (demande de l'utilisateur, 25.12 ; image
+      pinceau_dossier_plus, scripts/menus/app.gd : `new_folder_button`).
+- [ ] Des sons sur les boutons du bureau, d'Instances et du Launcher (#447, demande de l'utilisateur, 25.12).
+- [ ] Barre de chargement régulière (#408).
+- [ ] Le nom sélectionné dans une case de texte se lit mal en clair, dans les menus du jeu (scripts/menus/ui_theme.gd : `font_selected_color` manque pour LineEdit ; corrigé dans le launcher en 0.1.3.5).
+
+## 0.1.3.8 : pendant la partie, effort élevé
 
 Tous les tests GitHub.
 
-- [ ] Barre de chargement régulière (#408).
 - [ ] Pinceau : le clic droit (une partie de #439, petits angles et formes).
 - [ ] Menu pause : sauvegarder, sauvegarder et quitter, quitter sans sauvegarder (#196) ; sauvegarde automatique (#197).
 - Pas de croix dans le menu pause (choix du 25.12) : on ne quitte le jeu que depuis son accueil, jamais d'un clic pendant une partie.
+- [ ] Profils de joueurs (#271). À décider : les mondes sont-ils partagés entre les profils ?
 
 ## Ensuite, dans la série
 
-- [ ] **0.1.3.8 : profils de joueurs** (#271). Peut passer avant la 0.1.3.7 si l'utilisateur préfère. À décider : les mondes sont-ils partagés entre les profils ?
 - [ ] **Rapport de plantage** (#313) : la page reste vide tant que l'utilisateur n'a pas décidé son contenu.
 - [ ] **Launcher séparé du jeu** (#237), effort extra : un petit programme à part, qui se met à jour tout seul.
+      Le fermer (idée de l'utilisateur, 25.12, laissée pour ce moment-là) : la croix attend la fin de ce qui touche aux mondes (copies, rangement, changement de version du jeu), le dit à l'écran, puis
+      ferme toute seule. Pareil avec des logiciels séparés : c'est le dernier qu'on quitte (le jeu ou Instances) qui finit ce travail avant de se fermer. La croix de Windows ferme aujourd'hui exactement comme celle du bureau : les faire attendre toutes les deux, plutôt que demander de n'utiliser que l'une.
   - [ ] **Et les instances avec lui** (demande du 25.12) : ouvrir directement une instance depuis Windows, sans passer par le jeu, naviguer dedans
         (mondes, réglages), puis choisir la version à ouvrir. À décider : un seul programme pour les deux (conseillé), ou deux.
 - [ ] **Effets préparés à l'export** (#410) : à revoir, le premier lancement étant corrigé autrement. Seulement quand l'utilisateur n'est pas devant son PC.
