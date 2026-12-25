@@ -141,6 +141,8 @@ func ask(words: String, more: String, answers: Array, cancel := "Annuler") -> vo
 var name_field: LineEdit
 var place_button: Button
 var _place := ""
+var settings_button: Button
+var _settings_from := ""
 # Mondes cochés, par endroit d'où ils viennent : {chemin de l'instance: {identifiant: le monde}}.
 var _ticked := {}
 
@@ -156,28 +158,32 @@ func _name_and_place(name: String, limit: int, folders: Array, place: String) ->
 	_place = place
 	if folders.is_empty():
 		return
-	# L'endroit est déjà choisi (le plus où l'on a cliqué) : une ligne, et la liste seulement si on la demande.
+	place_button = _one_of("Dans : ", [{"path": "", "name": "Sans dossier"}] + folders, place, "Changer de lieu", func(path: String) -> void: _place = path)
+
+# Un choix déjà fait : une ligne, et la liste seulement si on la demande. options : [{"path", "name"}] ; pick(chemin).
+func _one_of(before: String, options: Array, chosen: String, words: String, pick: Callable) -> Button:
 	var line := HBoxContainer.new()
 	line.add_theme_constant_override("separation", 12)
 	rows.add_child(line)
-	var where: RichTextLabel = Notes._label()
-	where.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	where.autowrap_mode = TextServer.AUTOWRAP_OFF
-	line.add_child(where)
+	var shown: RichTextLabel = Notes._label()
+	shown.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	shown.autowrap_mode = TextServer.AUTOWRAP_OFF
+	line.add_child(shown)
 	var flow := _flow()
 	flow.hide()
-	place_button = _button("Changer de lieu", func() -> void: flow.visible = not flow.visible, line)
+	var change := _button(words, func() -> void: flow.visible = not flow.visible, line)
 	var group := ButtonGroup.new()
-	for folder: Dictionary in [{"path": "", "name": "Sans dossier"}] + folders:
-		var button := _toggle(folder.name, folder.path == place, flow)
+	for option: Dictionary in options:
+		var button := _toggle(option.name, option.path == chosen, flow)
 		button.button_group = group
-		if folder.path == place:
-			where.text = "Dans : " + folder.name
+		if option.path == chosen:
+			shown.text = before + option.name
 		button.pressed.connect(func() -> void:
-			_place = folder.path
-			where.text = "Dans : " + folder.name
+			pick.call(option.path)
+			shown.text = before + option.name
 			flow.hide()
-			place_button.grab_focus())
+			change.grab_focus())
+	return change
 
 # Les mondes à cocher (demande de l'utilisateur) : d'abord les dossiers de mondes (« Par défaut », « Versions sécurisées »…), s'il y en a
 # plusieurs, puis les mondes, rangés pour la version où ils iront (world_copies.gd : group_for), un groupe par ligne et par couleur ; les
@@ -345,14 +351,16 @@ func _ask_name() -> void:
 	name_field.grab_focus()
 	name_field.select_all()
 
-# sources, read : _worlds_from. go(nom, dossier, [[chemin, identifiant]…] cochés) renvoie "" si c'est fait, sinon ce qui ne va pas (la
+# settings : d'où copier les réglages, [{"path", "name"}] ; settings_from : choisi au départ. sources, read : _worlds_from.
+# go(nom, dossier, [[chemin, identifiant]…] cochés, d'où viennent les réglages) renvoie "" si c'est fait, sinon ce qui ne va pas (la
 # question reste).
-func ask_instance(version: String, name: String, limit: int, folders: Array, place: String, sources: Array, read: Callable, go: Callable) -> void:
+func ask_instance(version: String, name: String, limit: int, folders: Array, place: String, settings: Array, settings_from: String, sources: Array, read: Callable, go: Callable) -> void:
 	_clear("Nouvelle instance · version " + version)
 	_name_and_place(name, limit, folders, place)
+	_settings_from = settings_from
+	settings_button = _one_of("Réglages, touches et personnage de : ", settings, settings_from, "Changer", func(path: String) -> void: _settings_from = path)
 	_worlds_from(sources, read, version)
-	text.text = "Tes réglages, tes touches et ton personnage sont copiés aussi ; ensuite, chaque instance garde les siens."
-	_button("Créer", func() -> void: _try(go.bind(_all_ticked())))
+	_button("Créer", func() -> void: _try(go.bind(_all_ticked(), _settings_from)))
 	_safe("Annuler", close)
 	_ask_name()
 

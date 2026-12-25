@@ -99,6 +99,8 @@ func _run() -> void:
 		await shot("5b_mondes_ranges" + suffix)
 		press.call("Par défaut › En famille")
 		await shot("5c_dossier_de_mondes" + suffix)
+		page.questions.settings_button.pressed.emit()
+		await shot("5e_reglages_de" + suffix)
 		# Une longue liste : le code couleur reste visible.
 		var many: Array = Copies.worlds_of(Instances.index_of(""))
 		for index in range(40):

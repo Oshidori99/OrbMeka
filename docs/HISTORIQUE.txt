@@ -7,7 +7,8 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 - Instances (Windows) : un nouveau panneau à gauche de l'écran de départ. Une instance est une version du jeu avec ses propres mondes, réglages, touches et personnage ; les versions installées restent communes à toutes.
 - Écran de départ : Instances à gauche, Launcher au milieu avec un petit Jouer dessous, Rapport de plantage à droite (avant : Jouer, Launcher, Rapport de plantage). La version du jeu y est écrite, et l'instance où tu es.
 - Jouer : ouvre toujours l'accueil du jeu (avant : le dernier monde).
-- Nouvelle instance : le plus vert ; on choisit sa version dans le launcher, son nom, son dossier avec « Changer de lieu », et les mondes à y copier. Tes réglages y sont copiés aussi.
+- Nouvelle instance : le plus vert ; on choisit sa version dans le launcher, son nom, son dossier avec « Changer de lieu », et les mondes à y copier.
+- Réglages d'une nouvelle instance : « Changer » choisit d'où sont copiés les réglages, les touches et le personnage : le jeu principal, une autre instance, ou des réglages neufs. Au départ : ceux de l'instance où tu es.
 - Copier des mondes : depuis le jeu principal ou une autre instance ; chaque monde est écrit avec la version qui l'a créé, puis la plus récente qui l'a ouvert. Les originaux ne bougent jamais.
 - Mondes à copier, rangés pour la version choisie : en vert, joués en dernier dans celle-ci ; en vert-jaune, créés dans celle-ci mais rejoués depuis dans une plus récente ; en bleu, plus anciens ; sous un trait, en orange avec ▲, plus récents. Cocher un monde avec ▲ prévient que sa copie peut s'abîmer ; un monde rejoué depuis, que des nouveautés peuvent lui manquer. Le code couleur est écrit sous la liste, toujours visible.
 - Dossiers de mondes : en haut de cette liste, on choisit « Tous les dossiers » ou un seul (Par défaut, Sécurisés, Versions sécurisées et leurs sous-dossiers).

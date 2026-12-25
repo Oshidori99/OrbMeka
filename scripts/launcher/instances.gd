@@ -405,10 +405,18 @@ static func create_folder(parent: String, raw: String) -> String:
 		return ""
 	return path
 
-# Une nouvelle instance, avec une copie des réglages de celle où l'on est (jamais ses mondes : world_copies.gd copie ceux choisis).
-static func create(parent: String, raw: String, version: String) -> String:
+# D'où copier les réglages d'une nouvelle instance (demande de l'utilisateur) : de nulle part, ils seront neufs.
+const FRESH := "neufs"
+
+# Le jeu principal, les instances (celles que ce launcher sait lire), puis des réglages neufs : [{"path", "name"}].
+static func settings_sources() -> Array:
+	return [{"path": "", "name": MAIN}] + scan().filter(func(entry: Dictionary) -> bool: return not entry.folder and not too_new(entry.path)).map(func(entry: Dictionary) -> Dictionary:
+		return {"path": entry.path, "name": entry.name}) + [{"path": FRESH, "name": "Réglages neufs"}]
+
+# Une nouvelle instance, avec une copie des réglages choisis (jamais les mondes : world_copies.gd copie ceux choisis).
+static func create(parent: String, raw: String, version: String, settings_from := chosen) -> String:
 	var name := clean(raw)
-	if name.is_empty():
+	if name.is_empty() or (settings_from != FRESH and gone(settings_from)):
 		return ""
 	if not Launcher.valid_version(version):
 		last_error = "Numéro de version refusé."
@@ -424,7 +432,9 @@ static func create(parent: String, raw: String, version: String) -> String:
 		DirAccess.remove_absolute(path.path_join(NOTE))
 		DirAccess.remove_absolute(path)
 		return ""
-	var settings := data_of("" if gone(chosen) else chosen, true).path_join("parametres")
+	if settings_from == FRESH:
+		return path
+	var settings := data_of(settings_from, true).path_join("parametres")
 	last_error = ""
 	var to := data_of(path, true).path_join("parametres")
 	DirAccess.make_dir_recursive_absolute(to)

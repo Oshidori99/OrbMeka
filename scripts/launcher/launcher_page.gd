@@ -919,10 +919,10 @@ func ask_new_instance(version: String, then := "instances", asked: ColorRect = w
 	var read := func(path: String) -> Array:
 		var index := Instances.index_of(path)
 		return [] if index.is_empty() else _copies.worlds_of(index)
-	asked.ask_instance(version, name, Instances.MAX_NAME, Instances.folders(), place, sources, read, func(words: String, parent: String, picked: Array) -> String:
+	asked.ask_instance(version, name, Instances.MAX_NAME, Instances.folders(), place, Instances.settings_sources(), "" if Instances.gone(Instances.chosen) else Instances.chosen, sources, read, func(words: String, parent: String, picked: Array, settings: String) -> String:
 		if busy():
 			return "Un instant : autre chose est en cours."
-		var path := Instances.create(parent, words, version)
+		var path := Instances.create(parent, words, version, settings)
 		if path.is_empty():
 			return Instances.last_error
 		send_worlds(picked, path, func(wrong: String) -> void:
