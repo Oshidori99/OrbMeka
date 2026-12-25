@@ -37,6 +37,10 @@ Suivi du travail : GitHub Project https://github.com/users/Oshidori99/projects/1
 - Interfaces : **des images partout, le moins de texte possible** (objets proposés en image, nom au survol, petit chiffre
   utile dessous). Images manquantes : faites dans Blender (sur le PC).
 - **Blender** (choix de l'utilisateur, 23.12) : s'en servir librement ; si on en a besoin et qu'il ne s'ouvre pas, le lui dire.
+- **Toujours un aperçu en images** (choix de l'utilisateur, 25.12) : pour tout ce qui se voit (menu, écran, objet, modèle, effet), lui envoyer des
+  captures dans le chat **pendant** le travail, dès le premier résultat même pas fini, puis à chaque étape importante et à la fin ; il dit alors ce
+  qui ne lui plaît pas. Une image par écran, en grand (1280 × 720 au moins, fenêtre hors écran), sombre et clair à part. Les agents aussi : ils
+  donnent leurs captures à Claude, qui les envoie.
 - Tout nouvel objet marche partout : catalogue du Créatif (bon onglet), carnet de route (case, comment l'obtenir), icône,
   détails, en main, au sol, ramassable.
 - **Fichiers bien rangés** (demande de l'utilisateur, 10.12) : tout fichier créé par Claude, ses outils ou ses tests va dans
@@ -190,6 +194,9 @@ Web : ne pas mesurer dans le navigateur intégré de Claude (environ 1 FPS) ni y
   `dev`, attendre son résultat et corriger (un nouveau push arrête ces tests : préparer la suite sans rien envoyer) ; publier **une fois verte**.
 - **Aussi avec tous les tests**, sans attendre la 3e : la **dernière version d'une série**, et la correction d'un **bug grave**.
   Compteur dans la mémoire (publish-every-third.md) ; derniers tests complets : 0.1.3.3, les prochains : 0.1.3.6.
+- **Toujours le plus d'agents possible, d'office** (choix de l'utilisateur, 25.12) : dès qu'un travail se découpe, lancer autant de sous-agents que c'est
+  utile et sûr, sans attendre qu'il le demande ; s'il le demande, c'est oui d'avance. Seule exception : un risque (mémoire, même fichier, données du
+  joueur) ou une contre-indication de Claude (petite tâche, étapes qui dépendent l'une de l'autre) : le dire alors en une ligne. Limites juste dessous.
 - **Jusqu'à 6 agents en parallèle** (choix de l'utilisateur, 24.12 ; avant : 3 ou 4) tant que le travail reste léger et que la mémoire du PC
   ne dépasse pas 80 % (la regarder avant d'en lancer d'autres), un groupe de fichiers chacun (jamais deux sur le même fichier) ; un agent peut tester chaque point dès
   qu'il est fini, jamais du code à moitié écrit ; sous 80 % de mémoire, plusieurs agents peuvent tester en même temps (choix du 24.12),
