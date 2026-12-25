@@ -9,6 +9,8 @@ const Essais = preload("res://tools/essais.gd")
 var checks := 0
 var failures := 0
 var trial := ""
+# Un dossier par essai : deux lancés en même temps se gênaient, et laissaient des fichiers à la racine du projet.
+var trial_name := "instances-test-%d" % OS.get_process_id()
 
 func _initialize() -> void:
 	call_deferred("_run")
@@ -45,7 +47,7 @@ func press_escape() -> void:
 func _run() -> void:
 	root.size = Vector2i(1280, 720)
 	var real := OS.get_environment("APPDATA")
-	trial = ProjectSettings.globalize_path(Essais.dossier("instances-test"))
+	trial = ProjectSettings.globalize_path(Essais.dossier(trial_name))
 	Instances.common = trial.path_join("a/Godot/app_userdata/OrbMeka")
 	Instances.root = Instances.common.get_base_dir().path_join(Instances.FOLDER)
 	Launcher.root = Instances.common.path_join("launcher")
@@ -61,7 +63,7 @@ func _run() -> void:
 	await _check_screen()
 	Instances.choose("")
 	OS.set_environment("APPDATA", real)
-	Essais.effacer("instances-test")
+	Essais.effacer(trial_name)
 	print("RESULT: %d instances checks, %d failures" % [checks, failures])
 	quit(0 if failures == 0 else 1)
 
