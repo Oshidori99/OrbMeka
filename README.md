@@ -4,7 +4,8 @@ Jeu de construction et d'exploration en 3D, fait avec Godot 4.7.2 (GDScript).
 Monde au terrain lisse qu'on peut creuser et sculpter, généré à partir d'une graine.
 
 ## Jouer
-- **Windows** : télécharger le zip de la dernière version dans les [Releases](../../releases), puis lancer OrbMeka.exe.
+- **Windows** : télécharger le zip de la dernière version dans les [Releases](../../releases), le décompresser en entier, puis lancer OrbMeka.exe
+  (garder orbmeka_demarrage.dll à côté : elle évite un arrêt au premier lancement).
 - **Navigateur** : version Web sur itch.io.
 
 ## Ce que contient le jeu
