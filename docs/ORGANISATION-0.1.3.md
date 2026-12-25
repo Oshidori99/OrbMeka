@@ -143,6 +143,9 @@ Choisi par l'utilisateur (25.12) :
 - [ ] Paramètres : une petite flèche « › » à droite de « Attributs », qui montre tous ses réglages sur une page (« Tout voir »), séparés par de petits traits, comme dans les
       commandes (#446, idée de l'utilisateur, 25.12). Autres fichiers que le launcher (scripts/menus/settings/) : un agent à part. À confirmer : aussi Vidéo, Son et
       Paramètres généraux ?
+- [ ] Mes mondes, jeu principal : le bouton « Créer un sous-dossier » n'est qu'un « + » ; y mettre un dossier avec un plus, comme dans les instances (demande de l'utilisateur, 25.12 ;
+      image pinceau_dossier_plus, scripts/menus/app.gd : `new_folder_button`). À confirmer : le plus en vert, comme partout ailleurs (conseillé : le bleu est déjà pris par « ouvrir dans
+      l'explorateur », juste à côté), ou en bleu partout.
 
 Conseillé, à confirmer :
 
