@@ -82,6 +82,17 @@ Rappeler à l'utilisateur de passer en « extra » avant de commencer.
 - [ ] Elle remplace la corbeille de Windows pour les instances.
 - Limites : un monde supprimé dans une ancienne version n'y va pas ; les versions du jeu non plus, on peut les retélécharger.
 
+## Après la 0.1.3.4, numéro à fixer : un launcher par instance (#445)
+
+Demande du 25.12. Aujourd'hui, les versions installées sont communes à toutes les instances.
+
+- [ ] Dans une instance, le launcher ne montre que ses versions, avec un bouton pour en ajouter une.
+- [ ] Dans son dossier, un sous-dossier par version, avec son OrbMeka.exe.
+- [ ] Conseillé, à confirmer : une seule version active à la fois, les mondes copiés avant d'en changer ; le même fichier montré à plusieurs endroits
+      (liens de Windows), pour ne pas prendre 150 Mo par version et par instance. À essayer d'abord.
+- [ ] Un double-clic sur cet OrbMeka.exe doit ouvrir les mondes de l'instance, pas ceux du jeu principal. À voir avec le launcher séparé (#237).
+- [ ] Un numéro de plus pour l'organisation des instances ; celles d'avant sont copiées, puis adaptées.
+
 ## 0.1.3.6 : chargement, pinceau et pause
 
 Tous les tests GitHub.
