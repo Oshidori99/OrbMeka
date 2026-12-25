@@ -31,6 +31,7 @@ signal worlds_wanted
 signal back_wanted
 # La croix (0.1.3.3) : retour au bureau, l'écran de départ.
 signal desk_wanted
+signal options_wanted
 # Une autre version a pu changer les mondes, ou l'un d'eux est revenu à une copie : les relire (0.1.3.2, #440).
 signal worlds_changed
 # Une autre instance est choisie, ou sa version a changé (0.1.3.3, #442). moved : ce programme lit maintenant d'autres données, tout est
@@ -52,6 +53,7 @@ var tab_buttons := {}
 var tools := {}
 var back_button: Button
 var desk_button: Button
+var gear_button: Button
 var status: RichTextLabel
 var play_box: VBoxContainer
 var latest_button: Button
@@ -113,14 +115,23 @@ func _ready() -> void:
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 12)
 	margin.add_child(column)
-	# En haut : retour, les quatre onglets, puis à droite le dossier, les Mondes et les Paramètres.
+	# En haut, comme la page Instances : retour, son nom, l'engrenage du launcher, puis à droite le dossier, les Mondes et les Paramètres du
+	# jeu ; dessous, les quatre onglets (0.1.3.3 ; avant : tout sur une ligne).
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 8)
 	column.add_child(top)
 	back_button = _button("←", top, func() -> void: back_wanted.emit(), "Retour")
 	back_button.custom_minimum_size = Vector2(46, 42)
+	var title := _text("Launcher", top)
+	title.theme_type_variation = "OrbSection"
+	gear_button = LauncherTheme.gear("Paramètres du launcher", func() -> void: options_wanted.emit())
+	top.add_child(gear_button)
+	LauncherTheme.beside_title(title, gear_button)
+	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 8)
+	column.add_child(tabs)
 	for id: String in TABS:
-		var button := _button(TABS[id], top, show_tab.bind(id))
+		var button := _button(TABS[id], tabs, show_tab.bind(id))
 		button.theme_type_variation = "LauncherTab"
 		button.toggle_mode = true
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -129,7 +140,7 @@ func _ready() -> void:
 	tools.folder = _image_button("launcher_ouvrir_dossier", "Ouvrir le dossier du jeu (mondes, réglages, versions)", top, open_game_folder, 38.0)
 	tools.folder.visible = not OS.has_feature("web")
 	tools.worlds = _image_button("reglage_mondes", "Mondes", top, func() -> void: worlds_wanted.emit(), 38.0)
-	tools.settings = _image_button("reglage_generaux", "Paramètres", top, func() -> void: settings_wanted.emit(), 38.0)
+	tools.settings = _image_button("reglage_generaux", "Paramètres du jeu", top, func() -> void: settings_wanted.emit(), 38.0)
 	desk_button = LauncherTheme.cross(LauncherTheme.TO_DESK, func() -> void: desk_wanted.emit())
 	top.add_child(desk_button)
 	pick_text = _text("", column)
@@ -304,6 +315,7 @@ func pick(words: String, image: String, done: Callable) -> void:
 func _show_pick() -> void:
 	pick_text.visible = not picking.is_empty()
 	pick_text.text = str(picking.get("words", ""))
+	gear_button.visible = picking.is_empty()
 	# Les mondes et les réglages d'une instance d'une autre version ne s'ouvrent pas avec ce programme.
 	for id in ["worlds", "settings"]:
 		tools[id].visible = picking.is_empty() and Instances.opens_here()

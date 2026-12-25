@@ -36,6 +36,12 @@ func wait_for(done: Callable) -> bool:
 func _data() -> String:
 	return ProjectSettings.globalize_path("user://parametres/video.json").get_base_dir().get_base_dir()
 
+# Fermé aussitôt : une écriture en une ligne gardait le fichier ouvert jusqu'à la fin de la fonction.
+func put(path: String, words: String) -> void:
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_string(words)
+	file.close()
+
 func press_escape() -> void:
 	var escape := InputEventKey.new()
 	escape.keycode = KEY_ESCAPE
@@ -72,15 +78,20 @@ func _check_folders() -> void:
 	Instances._leave_warning()
 	check(FileAccess.get_file_as_string(Instances.common.path_join("NE PAS SUPPRIMER.txt")).contains("OrbMeka-versions"), "the main folder says it must not be deleted")
 	check(Instances.scan().is_empty() and not DirAccess.dir_exists_absolute(Instances.root), "nothing is created before the player asks")
+	Instances._make_own_folders()
+	var own := Instances.common.get_base_dir().path_join("OrbMeka-versions/OrbMeka-parametres")
+	var own_folders := Array(DirAccess.get_directories_at(own))
+	own_folders.sort()
+	check(own_folders == ["bureau", "instances", "launcher", "rapport-de-plantage"] and Instances.scan().is_empty(), "a folder for the settings of the desk and of its applications, never listed with the instances")
 	var settings := Instances.common.path_join("parametres")
 	DirAccess.make_dir_recursive_absolute(settings)
-	FileAccess.open(settings.path_join("video.json"), FileAccess.WRITE).store_string("{\"a\": 1}")
+	put(settings.path_join("video.json"), "{\"a\": 1}")
 	var souvenirs := Instances.create_folder("", "Souvenirs")
 	var old := Instances.create(souvenirs, "Mes débuts", "0.0.9.8")
 	check(old == Instances.root.path_join("Souvenirs/Mes débuts - 0.0.9.8") and Instances.is_instance(old) and not Instances.is_instance(souvenirs), "a real folder « name - version », known by its instance.json")
 	check(FileAccess.get_file_as_string(old.path_join("parametres/video.json")) == "{\"a\": 1}" and Instances.count_worlds(old) == 0, "settings copied, no world")
 	# D'où viennent les réglages : une autre instance, ou de nulle part.
-	FileAccess.open(old.path_join("parametres/video.json"), FileAccess.WRITE).store_string("{\"a\": 2}")
+	put(old.path_join("parametres/video.json"), "{\"a\": 2}")
 	var sources: Array = Instances.settings_sources().map(func(source: Dictionary) -> String: return source.name)
 	check(sources == [Instances.MAIN, "Mes débuts", "Réglages neufs"], "settings from the main game, an instance, or new ones: " + str(sources))
 	var taken := Instances.create("", "Comme elle", "0.0.9.7", old)
@@ -113,7 +124,7 @@ func _check_folders() -> void:
 	DirAccess.rename_absolute(old, souvenirs.path_join("Autre nom"))
 	check(Instances.scan()[1].name == "Autre nom" and Instances.scan()[1].version == "0.0.9.8", "renamed in the explorer: found again, its version comes from instance.json")
 	DirAccess.rename_absolute(souvenirs.path_join("Autre nom"), old)
-	FileAccess.open(old.path_join(Instances.NOTE), FileAccess.WRITE).store_string("abîmé")
+	put(old.path_join(Instances.NOTE), "abîmé")
 	check(Instances.version_of(old) == "0.0.9.8" and Instances.is_instance(old), "damaged note: the version comes from the folder's name")
 	Instances.set_version(old, "0.0.9.8")
 	check(Instances._read(old.path_join(Instances.NOTE)).rangement == 1.0 and not Instances.too_new(old), "instance.json keeps the number of how it is laid out")
@@ -160,7 +171,7 @@ func _check_moves() -> void:
 	check(Instances.launch("0.1.0") == -1 and not DirAccess.dir_exists_absolute(moved), "nothing launched there, no empty folder left behind")
 	Instances.chosen = ""
 	# Un dossier avec un fichier du joueur : l'instance remonte, le fichier reste.
-	FileAccess.open(place.path_join("notes.txt"), FileAccess.WRITE).store_string("à moi")
+	put(place.path_join("notes.txt"), "à moi")
 	check(not Instances.remove_folder(place) and FileAccess.file_exists(place.path_join("notes.txt")) and Instances.is_instance(Instances.root.path_join("Trois - 0.1.0")), "a folder with the player's own file stays, and it is said")
 
 func _check_choice() -> void:
@@ -179,7 +190,7 @@ func _check_choice() -> void:
 	check(not Instances.trash(old[0]) and Instances.last_error == Instances.INSIDE, "the one you are in never goes to the recycle bin")
 	var ready := Instances.common.path_join("shader_cache/Essai")
 	DirAccess.make_dir_recursive_absolute(ready)
-	FileAccess.open(ready.path_join("a.cache"), FileAccess.WRITE).store_string("prêt")
+	put(ready.path_join("a.cache"), "prêt")
 	check(Instances.choose(same) and Instances.here == same and Instances.opens_here(), "same version: this program goes into its data")
 	var shared := Instances.data_of(same, true).path_join("shader_cache")
 	check(FileAccess.get_file_as_string(shared.path_join("Essai/a.cache")) == "prêt", "the effects already prepared are shared with the main one")
@@ -223,7 +234,7 @@ func _check_worlds() -> void:
 	Copies.send(main, id, ancient_index, "0.0.2.10")
 	var line: Dictionary = Copies.find(ancient_index, id)
 	check(not line.item.has("folder") and line.folder.get_file() == id and FileAccess.file_exists(line.folder.path_join("monde.json")), "before 0.0.5.20: the folder is the number, or it would start again empty")
-	FileAccess.open(ancient_index, FileAccess.WRITE).store_string("abîmé")
+	put(ancient_index, "abîmé")
 	check(Copies.send(main, id, ancient_index, "0.0.2.10").is_empty() and FileAccess.get_file_as_string(ancient_index) == "abîmé", "an unreadable list is never replaced")
 	check(Copies.protect(main, "essai") and Copies.count(folder) == 1, "protect: no second copy of the same thing")
 	_check_groups()
@@ -238,7 +249,7 @@ func _check_groups() -> void:
 		ids[each[0]] = catalog.create_world(each[0], "12").id
 		var home: String = catalog.world_folder(ids[each[0]])
 		if each[0] == "Abîmé":
-			FileAccess.open(home.path_join("statistiques.json"), FileAccess.WRITE).store_string("{")
+			put(home.path_join("statistiques.json"), "{")
 		elif each[1].is_empty():
 			DirAccess.remove_absolute(home.path_join("statistiques.json"))
 		else:
@@ -321,7 +332,7 @@ func _check_players_files() -> void:
 		var made := folder.path_join("Mes idées & plans")
 		DirAccess.make_dir_recursive_absolute(made)
 		for path: String in [folder.path_join("à lire.txt"), made.path_join("photo.png"), made.path_join("monde.json")]:
-			FileAccess.open(path, FileAccess.WRITE).store_string("à moi")
+			put(path, "à moi")
 			notes.append(path)
 	var kept := func(from: String, to: String) -> bool:
 		return notes.all(func(path: String) -> bool: return FileAccess.get_file_as_string(to + path.trim_prefix(from) if path.begins_with(from + "/") else path) == "à moi")
@@ -358,7 +369,7 @@ func _check_screen() -> void:
 	for id: String in tiles:
 		places[id] = tiles[id].get_global_rect()
 	check(places.instances.size.y > 600.0 and places.crash.size.y > 600.0 and places.launcher.end.y < places.play.position.y and absf(places.play.size.y / (places.play.size.y + places.launcher.size.y) - 0.25) < 0.03 and places.instances.end.x < places.launcher.position.x and places.launcher.end.x < places.crash.position.x, "three columns: Instances; Launcher with a small Jouer under it; Rapport de plantage")
-	check(screen.tile_notes.play.text == "Dernière version : " + current and screen.tile_notes.instances.text == "Jeu principal" and screen.tile_notes.launcher.text == "Version " + current and not screen.tile_notes.crash.visible, "the version under Jouer and Launcher, the instance under Instances")
+	check(screen.tile_notes.play.text == "Dernière version : " + current and screen.tile_notes.instances.text == "Jeu principal" and screen.tile_notes.launcher.text == "Instance : Jeu principal\nVersion " + current and not screen.tile_notes.crash.visible, "the version under Jouer and Launcher, the instance under Instances")
 	tiles.instances.pressed.emit()
 	var page: Control = screen.instances_page
 	check(screen.page == "instances" and page.is_visible_in_tree() and page.rows[""].here and not page.rows[""].has("enter") and not page.rows[""].has("remove"), "the page: « Tu es ici » on the main one, and it cannot be removed")
@@ -370,6 +381,11 @@ func _check_screen() -> void:
 	page.desk_button.pressed.emit()
 	check(screen.page == "start", "it goes back to the desk")
 	screen.open("instances")
+	page.gear_button.pressed.emit()
+	check(screen.page == "options" and screen.options_title.text == "Paramètres des instances" and page.gear_button.get_index() == 2, "the gear, right of the arrow and of the title: the settings of the instances")
+	await press_escape()
+	check(screen.page == "instances" and page.visible, "Escape: back to the instances")
+	check(screen.OPTIONS.keys() == Instances.OWN_FOLDERS.keys(), "one folder for each")
 	check(page.status.text.contains("Launcher %d" % Instances.LAUNCHER) and page.rows.values().any(func(row: Dictionary) -> bool: return row.row.accessibility_name.contains("organisation %d" % Instances.LAYOUT)), "the launcher's own number, and how each instance is laid out")
 	# Un nouveau dossier.
 	page.add_folder_button.pressed.emit()
@@ -384,6 +400,24 @@ func _check_screen() -> void:
 	page.questions.buttons.get_child(0).pressed.emit()
 	var made := Instances.root.path_join("Rangement")
 	check(not page.questions.visible and page.rows.has(made), "a new folder, shown at once")
+	# Un dossier dans un dossier : par sa ligne, ou en le sélectionnant puis par le bouton du haut (demande de l'utilisateur).
+	check(page.rows[made].add_folder.is_visible_in_tree() and page.rows[made].add_folder.icon.resource_path.ends_with("pinceau_dossier_plus.png"), "a folder's line can make a folder in it")
+	page.rows[made].add_folder.pressed.emit()
+	check(page.questions.visible and page.questions._place == made, "it goes in this folder")
+	page.questions.name_field.text = "Dedans"
+	page.questions.buttons.get_child(0).pressed.emit()
+	var inner := made.path_join("Dedans")
+	check(page.rows.has(inner) and DirAccess.dir_exists_absolute(inner), "a folder in a folder, shown at once")
+	page.rows[made].row.pressed.emit()
+	check(page.picked == made and page.rows[made].row.theme_type_variation == "LauncherPicked" and not page.rows.has(inner), "a click on a folder selects it, and folds it")
+	page.add_folder_button.pressed.emit()
+	check(page.questions._place == made, "the button at the top follows the selected folder")
+	page.questions.name_field.text = "Aussi"
+	page.questions.buttons.get_child(0).pressed.emit()
+	check(page.rows.has(inner) and page.rows.has(made.path_join("Aussi")), "the folder opens to show the new one")
+	Instances.remove_folder(inner)
+	Instances.remove_folder(made.path_join("Aussi"))
+	page.fill()
 	# Une nouvelle instance : la version se choisit dans le launcher, puis son nom et ses mondes.
 	page.rows[made].add.pressed.emit()
 	var launcher: Control = screen.launcher_page
@@ -469,7 +503,7 @@ func _check_screen() -> void:
 	await wait_for(func() -> bool: return not results.is_empty())
 	check(not launcher.moving and not results[0].is_empty() and Instances.count_worlds(fresh) == 3, "a missing world is said, the others are copied all the same")
 	# Son dossier enlevé avec un fichier du joueur dedans : elle change d'adresse, le launcher suit.
-	FileAccess.open(made.path_join("notes.txt"), FileAccess.WRITE).store_string("à moi")
+	put(made.path_join("notes.txt"), "à moi")
 	page.remove_folder(made)
 	fresh = Instances.root.path_join("Avec un monde - 0.0.9.8")
 	check(Instances.chosen == fresh and launcher.worlds_index == Instances.index_of(fresh) and page.status.text.contains("autres fichiers"), "its folder half removed: said, and its worlds are still the ones protected")

@@ -5,7 +5,9 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 0.1.3.3 — Instances : une version du jeu, avec ses mondes à elle
 - Instances (Windows) : un nouveau panneau à gauche de l'écran de départ. Une instance est une version du jeu avec ses propres mondes, réglages, touches et personnage ; les versions installées restent communes à toutes.
-- Écran de départ : Instances à gauche, Launcher au milieu avec un petit Jouer dessous, Rapport de plantage à droite (avant : Jouer, Launcher, Rapport de plantage). La version du jeu y est écrite, et l'instance où tu es.
+- Écran de départ : Instances à gauche, Launcher au milieu avec un petit Jouer dessous, Rapport de plantage à droite (avant : Jouer, Launcher, Rapport de plantage). La version du jeu y est écrite, et l'instance où tu es (« Instance : » et son nom, entre Launcher et la version).
+- Engrenage : en haut à gauche du bureau et de Rapport de plantage, à droite du titre dans Instances et Launcher. Il ouvre les paramètres de chacun, vides pour l'instant ; la flèche ou Échap ramène d'où l'on vient. Dans Launcher, les quatre onglets descendent d'une ligne, et l'engrenage de droite s'appelle « Paramètres du jeu » (avant : « Paramètres »).
+- Dossiers de ces paramètres : OrbMeka-versions/OrbMeka-parametres, avec bureau, instances, launcher et rapport-de-plantage, vides eux aussi.
 - Jouer : ouvre toujours l'accueil du jeu (avant : le dernier monde).
 - Nouvelle instance : le plus vert ; on choisit sa version dans le launcher, son nom, son dossier avec « Changer de lieu », et les mondes à y copier.
 - Réglages d'une nouvelle instance : une ligne dit d'où sont copiés les réglages, les touches et le personnage (au départ : l'instance où tu es). « Changer » prend ceux du jeu principal, d'une autre instance, ou des réglages neufs.
@@ -15,7 +17,7 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 - Mondes à copier, rangés pour la version choisie : en vert, joués en dernier dans celle-ci ; en vert-jaune, créés dans celle-ci mais rejoués depuis dans une plus récente ; en bleu, plus anciens ; sous un trait, en orange avec ▲, plus récents. Cocher un monde avec ▲ prévient que sa copie peut s'abîmer ; un monde rejoué depuis, que des nouveautés peuvent lui manquer. Le code couleur et le sens des deux numéros sont écrits sous la liste, toujours visibles.
 - Dossiers de mondes : en haut de cette liste, on choisit « Tous les dossiers » ou un seul (Par défaut, Sécurisés, Versions sécurisées et leurs sous-dossiers).
 - Entrer dans une instance : la porte avec un triangle vert ; le jeu ne se lance pas, tu restes sur la page. Un clic sur une ligne la met seulement en surbrillance, et « Tu es ici » dit où tu es.
-- Dossiers : le dossier avec un petit plus vert en crée un ; on peut mettre des dossiers dans des dossiers, les replier, les renommer et y ranger des instances.
+- Dossiers : le dossier avec un petit plus vert en crée un ; on peut mettre des dossiers dans des dossiers (la même image sur la ligne d'un dossier, ou en haut quand il est sélectionné), les replier, les renommer et y ranger des instances.
 - Dans l'explorateur de Windows : ce sont de vrais dossiers, dans OrbMeka-versions ; le dossier avec un rond bleu et un triangle blanc, en haut, les ouvre. Dans chaque instance, les mondes et les réglages sont tout de suite là.
 - Jeu principal : il garde son dossier et ses mondes, rien n'est déplacé ; une petite note « NE PAS SUPPRIMER.txt » y explique à quoi il sert.
 - Changer la version d'une instance : ses mondes sont d'abord copiés ; revenir à une version plus ancienne prévient avant.

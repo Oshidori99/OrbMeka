@@ -12,6 +12,7 @@ Demandes de l'utilisateur (#442). La génération du terrain et les animaux ne c
   Windows (`launcher/liens/`) donné dans APPDATA : elle y trouve les mêmes noms que d'habitude.
 - **Réglages** : scripts/menus/settings_files.gd dit où est chaque fichier : un dossier par thème dans une instance en 0.1.3.3 ou plus, les noms d'avant ailleurs ;
   scripts/player/brush_files.gd : un fichier par pinceau. Un nouveau fichier de réglages s'ajoute à `PLACES`.
+- **Paramètres du bureau** : un engrenage et une page vide par application (start_screen.gd, `OPTIONS`) ; leurs dossiers, vides aussi : `OrbMeka-versions/OrbMeka-parametres/` (instances.gd, `own_settings`).
 - **Même version que le programme ouvert** : l'écran de départ se refait dans les données de l'instance ; sinon, « Jouer » lance l'autre version.
 - **Premier lancement** : addons/demarrage_windows/ (défaut du moteur) ; 15 arrêts sur 60 sans, 0 sur 60 avec.
 - **Images** : sources_blender/menus/generer_images_launcher.py. Captures : tools/capture_instances.gd.

@@ -18,6 +18,8 @@ const APPS := {
 	"launcher": {"name": "Launcher", "image": "launcher_depart_launcher"},
 	"crash": {"name": "Rapport de plantage", "image": "launcher_depart_plantage"},
 }
+# Leurs paramètres (0.1.3.3) : un engrenage en haut à gauche de chacune, et une page vide pour l'instant.
+const OPTIONS := {"start": "Paramètres du bureau", "instances": "Paramètres des instances", "launcher": "Paramètres du launcher", "crash": "Paramètres du rapport de plantage"}
 const TILE_TEXT := 34
 # Le petit panneau Jouer, sous Launcher : un quart de la colonne ; et la petite ligne sous un nom.
 const SMALL_TEXT := 26
@@ -44,6 +46,10 @@ var background: ColorRect
 var page := ""
 var home: Control
 var crash: Control
+var options: Control
+var options_title: Label
+# L'application dont la page de paramètres est ouverte : la flèche y ramène.
+var options_of := "start"
 var tiles := {}
 var tile_names := {}
 var tile_notes := {}
@@ -54,6 +60,8 @@ var titles := []
 var launcher_page: Control
 var quit_button: Button
 var crash_back: Button
+var options_back: Button
+var gears := {}
 var waiting: Label
 # Demandé avant que le jeu soit prêt : « home », « settings » ou « worlds ».
 var wanted := ""
@@ -85,6 +93,7 @@ func _ready() -> void:
 	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_build_home()
 	_build_crash()
+	_build_options()
 	if alone:
 		open("start")
 		var next := Instances.after
@@ -130,6 +139,7 @@ func _build_home() -> void:
 	quit_button.visible = not OS.has_feature("web")
 	home.add_child(quit_button)
 	LauncherTheme.in_corner(quit_button)
+	_add_gear("start", home)
 	waiting = Label.new()
 	waiting.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	waiting.text = "Ouverture du jeu…"
@@ -183,32 +193,60 @@ func _panel(id: String, small := false) -> Button:
 		image.custom_minimum_size.y = minf(IMAGE_MAX, minf(tile.size.x * IMAGE_SHARE.x, tile.size.y * IMAGE_SHARE.y)))
 	return tile
 
+func _add_gear(id: String, parent: Control) -> void:
+	gears[id] = LauncherTheme.gear(OPTIONS[id], open_options.bind(id))
+	parent.add_child(gears[id])
+	LauncherTheme.in_left_corner(gears[id])
+
 func _build_crash() -> void:
-	crash = Control.new()
-	root.add_child(crash)
-	crash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var center := CenterContainer.new()
-	crash.add_child(center)
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 24)
-	center.add_child(column)
-	var cross := LauncherTheme.cross(LauncherTheme.TO_DESK, open.bind("start"))
-	crash.add_child(cross)
-	LauncherTheme.in_corner(cross)
-	for words in ["Rapport de plantage", "Vide pour l'instant."]:
-		var label := Label.new()
-		label.text = words
-		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		column.add_child(label)
-		if titles.is_empty():
-			titles.append(label)
+	crash = _empty_page("Rapport de plantage", "Vide pour l'instant.")
+	_add_gear("crash", crash)
 	crash_back = Button.new()
 	crash_back.text = "Retour"
 	crash_back.custom_minimum_size = Vector2(220, 44)
 	crash_back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	crash_back.pressed.connect(open.bind("start"))
-	column.add_child(crash_back)
+	titles[0].get_parent().add_child(crash_back)
+
+func _build_options() -> void:
+	options = _empty_page("", "Rien à régler pour l'instant.")
+	options_title = titles[1]
+	options_back = Button.new()
+	options_back.text = "←"
+	options_back.tooltip_text = "Retour"
+	options_back.accessibility_name = "Retour"
+	options_back.custom_minimum_size = Vector2(46, 42)
+	options_back.pressed.connect(_go_back)
+	options.add_child(options_back)
+	LauncherTheme.in_left_corner(options_back)
+
+func open_options(id: String) -> void:
+	options_of = id
+	options_title.text = OPTIONS[id]
+	open("options")
+
+# Un titre et une ligne au milieu, la croix en haut à droite.
+func _empty_page(title: String, words: String) -> Control:
+	var made := Control.new()
+	root.add_child(made)
+	made.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var center := CenterContainer.new()
+	made.add_child(center)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 24)
+	center.add_child(column)
+	var cross := LauncherTheme.cross(LauncherTheme.TO_DESK, open.bind("start"))
+	made.add_child(cross)
+	LauncherTheme.in_corner(cross)
+	for text: String in [title, words]:
+		var label := Label.new()
+		label.text = text
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		column.add_child(label)
+		if label.get_index() == 0:
+			titles.append(label)
+	return made
 
 # La petite ligne sous chaque nom : la version que « Jouer » ouvre, l'instance choisie, la version où l'on est.
 func _show_notes() -> void:
@@ -218,6 +256,8 @@ func _show_notes() -> void:
 	if Instances.on():
 		words.play = ("Dernière version : " if chosen.is_empty() else "Version ") + version
 		words.instances = Instances.name_of(chosen)
+		# Une instance d'une autre version : celle-ci est sous Jouer ; ici, celle du programme ouvert, dite autrement.
+		words.launcher = "Instance : %s\n%s" % [words.instances, words.launcher if Instances.opens_here() else "Programme ouvert : " + LauncherPage.Launcher.current_version()]
 	for id: String in tile_notes:
 		tile_notes[id].text = words.get(id, "")
 		tile_notes[id].visible = words.has(id)
@@ -245,6 +285,7 @@ func _build_launcher() -> void:
 	launcher_page.use_theme(root.theme, settings.values.theme_mode)
 	launcher_page.back_wanted.connect(_go_back)
 	launcher_page.desk_wanted.connect(open.bind("start"))
+	launcher_page.options_wanted.connect(open_options.bind("launcher"))
 	launcher_page.play_here.connect(ask.bind("home"))
 	launcher_page.instance_chosen.connect(_instance_chosen)
 	launcher_page.said.connect(func(words: String) -> void:
@@ -267,6 +308,7 @@ func _build_instances() -> void:
 	root.move_child(waiting, -1)
 	instances_page.back_wanted.connect(open.bind("start"))
 	instances_page.desk_wanted.connect(open.bind("start"))
+	instances_page.options_wanted.connect(open_options.bind("instances"))
 	instances_page.opened.connect(open.bind("instances"))
 	instances_page.pick_wanted.connect(func(words: String, image: String, done: Callable) -> void:
 		launcher_page.pick(words, image, done)
@@ -274,6 +316,9 @@ func _build_instances() -> void:
 
 # Retour, ou Échap : on choisissait une version pour une instance, on revient aux instances.
 func _go_back() -> void:
+	if page == "options":
+		open(options_of)
+		return
 	open("instances" if page == "launcher" and not launcher_page.picking.is_empty() else "start")
 
 # Une autre instance est choisie, ou elle a changé d'adresse. moved : le jeu préparé en dessous lisait d'autres données ; cet écran est
@@ -314,7 +359,8 @@ func _dress() -> void:
 		tile_names[id].add_theme_font_size_override("font_size", UiTheme.scaled(SMALL_TEXT if id == "play" and Instances.on() else TILE_TEXT, scale))
 		tile_notes[id].add_theme_font_size_override("font_size", UiTheme.scaled(NOTE_TEXT, scale))
 		tile_notes[id].add_theme_color_override("font_color", LauncherTheme.palette(key[0]).dim)
-	titles[0].add_theme_font_size_override("font_size", UiTheme.scaled(38, scale))
+	for title: Label in titles:
+		title.add_theme_font_size_override("font_size", UiTheme.scaled(38, scale))
 	if launcher_page != null:
 		launcher_page.use_theme(root.theme, key[0])
 
@@ -326,7 +372,7 @@ func _lost() -> bool:
 	_instance_chosen(Instances.choose(""), "instances")
 	return true
 
-# « start », « launcher », « instances » ou « crash ». play : le launcher lance cette version.
+# « start », « launcher », « instances », « crash » ou « options » (open_options). play : le launcher lance cette version.
 func open(next: String, play := "") -> void:
 	if _lost():
 		return
@@ -349,6 +395,7 @@ func open(next: String, play := "") -> void:
 		OS.low_processor_usage_mode = true
 	home.visible = next == "start"
 	crash.visible = next == "crash"
+	options.visible = next == "options"
 	if launcher_page != null:
 		launcher_page.visible = next == "launcher"
 		if next != "launcher":
@@ -372,6 +419,8 @@ func _focus() -> void:
 		instances_page.focus_first()
 	elif page == "crash":
 		crash_back.grab_focus()
+	elif page == "options":
+		options_back.grab_focus()
 	else:
 		tiles.play.grab_focus()
 

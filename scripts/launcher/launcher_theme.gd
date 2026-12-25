@@ -2,6 +2,7 @@ extends RefCounted
 # Aspect de l'écran de départ et du launcher (0.1.3.1, #251) : gris neutre, hors de l'ambiance violette du jeu, sombre ou clair
 # selon Paramètres → Vidéo → Thème. Tailles et formes : le thème des menus (ui_theme.gd), avec d'autres couleurs.
 const UiTheme = preload("res://scripts/menus/ui_theme.gd")
+const MenuImages = preload("res://scripts/menus/menu_images.gd")
 
 const DARK := {
 	"screen": UiTheme.LAUNCHER_SCREEN, "panel": UiTheme.LAUNCHER_PANEL, "field": Color("#121419"),
@@ -43,6 +44,31 @@ static func cross(tip: String, action: Callable) -> Button:
 	button.add_theme_font_size_override("font_size", 24)
 	button.pressed.connect(action)
 	return button
+
+# L'engrenage d'en haut à gauche (0.1.3.3, demande de l'utilisateur ; après la flèche et le titre, s'il y en a) : les paramètres de l'application où l'on est, pas ceux du jeu.
+static func gear(tip: String, action: Callable) -> Button:
+	var button := Button.new()
+	button.theme_type_variation = "LauncherIcon"
+	button.icon = MenuImages.texture("reglage_generaux")
+	button.expand_icon = true
+	button.tooltip_text = tip
+	button.accessibility_name = tip
+	button.custom_minimum_size = Vector2(50, 50)
+	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	button.pressed.connect(action)
+	return button
+
+# Juste à droite du titre ; le reste de la ligne va au bout.
+static func beside_title(title: RichTextLabel, button: Button) -> void:
+	title.autowrap_mode = TextServer.AUTOWRAP_OFF
+	title.fit_content = true
+	title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	button.size_flags_horizontal = Control.SIZE_EXPAND | Control.SIZE_SHRINK_BEGIN
+
+# Seul dans le coin (bureau, Rapport de plantage).
+static func in_left_corner(button: Button) -> void:
+	button.position = Vector2(22, 14)
+	button.size = button.custom_minimum_size
 
 # À la même place sur toutes les pages (celles qui ont une ligne de boutons en haut la mettent au bout).
 static func in_corner(button: Button) -> void:

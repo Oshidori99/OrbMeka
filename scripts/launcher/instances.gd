@@ -24,6 +24,10 @@ const LAYOUT := 1
 const LAUNCHER := 1
 # Un dossier par numéro de rangement (demande de l'utilisateur).
 const FOLDER := "OrbMeka-versions/OrbMeka-instances-%d" % LAYOUT
+# Les paramètres du bureau et de ses applications (0.1.3.3, demande de l'utilisateur) : un dossier chacun, vides pour l'instant. Les mêmes
+# pour toutes les instances, et pour tous les rangements (FOLDER). Ceux du jeu restent dans le dossier parametres de ses données.
+const OWN_SETTINGS := "OrbMeka-versions/OrbMeka-parametres"
+const OWN_FOLDERS := {"start": "bureau", "instances": "instances", "launcher": "launcher", "crash": "rapport-de-plantage"}
 # Dans FOLDER : l'instance choisie, et ce qui a été joué dans le jeu principal.
 const CHOICE := "derniere-instance-ouverte.json"
 # Son nom pendant les essais de la 0.1.3.3 : trop proche d'instance.json.
@@ -94,11 +98,20 @@ static func begin() -> void:
 		root = common.get_base_dir().path_join(FOLDER)
 		Launcher.root = common.path_join("launcher")
 	_leave_warning()
+	_make_own_folders()
 	_sweep()
 	_rename_choice()
 	var wanted := str(_read(root.path_join(CHOICE)).get("choisie", ""))
 	if not wanted.is_empty() and is_instance(root.path_join(wanted)):
 		choose(root.path_join(wanted))
+
+# Le dossier des paramètres d'une application du bureau (« start » : le bureau).
+static func own_settings(id: String) -> String:
+	return common.get_base_dir().path_join(OWN_SETTINGS).path_join(OWN_FOLDERS[id])
+
+static func _make_own_folders() -> void:
+	for id: String in OWN_FOLDERS:
+		DirAccess.make_dir_recursive_absolute(own_settings(id))
 
 static func _rename_choice() -> void:
 	if FileAccess.file_exists(root.path_join(OLD_CHOICE)) and not FileAccess.file_exists(root.path_join(CHOICE)):

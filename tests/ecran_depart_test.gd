@@ -62,6 +62,19 @@ func _run() -> void:
 	check(screen.page == "crash" and screen.crash.is_visible_in_tree() and not screen.home.visible, "Rapport de plantage opens its own page")
 	await press_escape()
 	check(screen.page == "start" and screen.home.visible, "Escape goes back")
+	# 0.1.3.3 : l'engrenage de chaque application, et sa page vide, dont on sort toujours.
+	var gear_place: Rect2 = screen.gears.start.get_global_rect()
+	check(gear_place.position.x < 60.0 and gear_place.end.y < places[0].position.y and not screen.options.visible, "the gear, top left, above the panels")
+	for id: String in ["start", "crash"]:
+		screen.open(id)
+		screen.gears[id].pressed.emit()
+		check(screen.page == "options" and screen.options.is_visible_in_tree() and screen.options_title.text == screen.OPTIONS[id] and root.gui_get_focus_owner() == screen.options_back, "its own page: " + screen.OPTIONS[id])
+		await press_escape()
+		check(screen.page == id and not screen.options.visible, "Escape: back where one was")
+		screen.gears[id].pressed.emit()
+		screen.options_back.pressed.emit()
+		check(screen.page == id, "the arrow too")
+	screen.open("start")
 	# 0.1.3.2 (#440) : une autre version a joué, launcher fermé entre-temps : ses mondes sont relus avant que le jeu ne se prépare.
 	var Copies: GDScript = load("res://scripts/world/world_copies.gd")
 	Copies.before_launch(trial.path_join("mondes.json"), "0.0.2.6", [])
@@ -109,6 +122,10 @@ func _run() -> void:
 	# Launcher, puis Paramètres et Mondes : on y revient.
 	screen.tiles.launcher.pressed.emit()
 	check(screen.page == "launcher" and screen.launcher_page.is_visible_in_tree() and root.title == "OrbMeka — Launcher", "the Launcher tile")
+	screen.launcher_page.gear_button.pressed.emit()
+	check(screen.page == "options" and screen.options_title.text == "Paramètres du launcher" and not screen.launcher_page.visible, "the launcher's own settings")
+	screen.options_back.pressed.emit()
+	check(screen.page == "launcher" and screen.launcher_page.visible, "back to the launcher")
 	# 0.1.3.2 (#440) : les mondes d'essai, jamais ceux du joueur ; une partie dans une autre version : le jeu relit ses listes.
 	check(screen.launcher_page.worlds_index == trial.path_join("mondes.json"), "the launcher protects the same worlds as the game")
 	var elsewhere: RefCounted = load("res://scripts/world/world_catalog.gd").new(trial.path_join("mondes.json"))

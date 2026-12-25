@@ -17,6 +17,7 @@ const ROW := 74.0
 
 signal back_wanted
 signal desk_wanted
+signal options_wanted
 # Une version à choisir dans le launcher : (ce qui est demandé, l'image des boutons, ce qu'il faut en faire).
 signal pick_wanted(words: String, image: String, done: Callable)
 signal opened
@@ -25,6 +26,7 @@ signal opened
 var launcher_page: Control
 var back_button: Button
 var desk_button: Button
+var gear_button: Button
 var folder_button: Button
 var add_folder_button: Button
 var add_button: Button
@@ -59,11 +61,12 @@ func _ready() -> void:
 	back_button.pressed.connect(func() -> void: back_wanted.emit())
 	top.add_child(back_button)
 	var title := _text("Instances", top, "OrbSection")
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	gear_button = LauncherTheme.gear("Paramètres des instances", func() -> void: options_wanted.emit())
+	top.add_child(gear_button)
+	LauncherTheme.beside_title(title, gear_button)
 	folder_button = _image_button("launcher_ouvrir_dossier", "Ouvrir le dossier des instances", top, func() -> void: OS.shell_open(Instances.root_folder()), 44.0)
-	add_folder_button = _image_button("pinceau_dossier_plus", "Nouveau dossier", top, new_folder, 44.0)
-	add_button = _image_button("launcher_plus", "Nouvelle instance", top, new_instance, 44.0)
+	add_folder_button = _image_button("pinceau_dossier_plus", "Nouveau dossier (dans celui qui est sélectionné)", top, func() -> void: new_folder(_picked_folder()), 44.0)
+	add_button = _image_button("launcher_plus", "Nouvelle instance (dans le dossier sélectionné)", top, func() -> void: new_instance(_picked_folder()), 44.0)
 	desk_button = LauncherTheme.cross(LauncherTheme.TO_DESK, func() -> void: desk_wanted.emit())
 	top.add_child(desk_button)
 	var scroll := ScrollContainer.new()
@@ -230,10 +233,12 @@ func _add_folder(entry: Dictionary) -> void:
 	chevron.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.line.add_child(chevron)
 	row.line.move_child(chevron, 0)
+	row.add_folder = _image_button("pinceau_dossier_plus", "Nouveau dossier dans ce dossier", row.line, new_folder.bind(path))
 	row.add = _image_button("launcher_plus", "Nouvelle instance dans ce dossier", row.line, new_instance.bind(path))
 	row.edit = _image_button("pinceau_renommer", "Renommer ou ranger", row.line, edit.bind(path))
 	row.remove = _image_button("launcher_corbeille", "Enlever le dossier ; ses instances restent", row.line, remove_folder.bind(path))
 	rows[path] = row
+	_show_picked(path)
 
 # Un clic : la ligne se voit mieux, rien d'autre ne change.
 func highlight(path: String) -> void:
@@ -244,10 +249,15 @@ func highlight(path: String) -> void:
 			_show_picked(each)
 
 func _show_picked(path: String) -> void:
-	if rows[path].has("here") and not rows[path].here:
+	if not rows[path].has("here"):
+		rows[path].row.flat = path != picked
+		rows[path].row.theme_type_variation = "LauncherPicked" if path == picked else "LauncherTab"
+	elif not rows[path].here:
 		rows[path].row.theme_type_variation = "LauncherPicked" if path == picked else "LauncherTab"
 
+# Un clic sur un dossier : il est sélectionné (les boutons du haut créent dedans), et se déplie ou se replie.
 func toggle(path: String) -> void:
+	picked = path
 	if closed.has(path):
 		closed.erase(path)
 	else:
@@ -286,6 +296,10 @@ func enter(path: String) -> void:
 		Instances.news = ""
 		say(Instances.last_error)
 
+# Où créent les boutons du haut : dans le dossier sélectionné, sinon tout en haut.
+func _picked_folder() -> String:
+	return picked if rows.has(picked) and not rows[picked].has("here") else ""
+
 func new_instance(place := "") -> void:
 	if not _busy():
 		pick_wanted.emit("Choisir la version de la nouvelle instance", "launcher_plus", func(version: String) -> void:
@@ -299,13 +313,17 @@ func change_version(path: String) -> void:
 			if version != Instances.version_of(path):
 				launcher_page.change_version(path, version))
 
-func new_folder() -> void:
+func new_folder(inside := "") -> void:
 	if _busy():
 		return
-	questions.ask_name("Nouveau dossier", "", Instances.MAX_NAME, Instances.folders(), "", func(words: String, place: String) -> String:
+	questions.ask_name("Nouveau dossier", "", Instances.MAX_NAME, Instances.folders(), inside, func(words: String, place: String) -> String:
 		var made := Instances.create_folder(place, words)
 		if made.is_empty():
 			return Instances.last_error
+		# Le nouveau se voit : ce qui le contient se déplie.
+		while place.length() > Instances.root.length():
+			closed.erase(place)
+			place = place.get_base_dir()
 		fill()
 		return "", "Créer")
 

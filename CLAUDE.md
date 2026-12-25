@@ -95,6 +95,7 @@ Suivi du travail : GitHub Project https://github.com/users/Oshidori99/projects/1
   - instances (0.1.3.3, #442, Windows ; scripts/launcher/instances.gd) : à côté du dossier OrbMeka (« Jeu principal », jamais déplacé ni renommé),
     OrbMeka-versions/OrbMeka-instances-<LAYOUT>/ : de vrais dossiers, une instance = « <nom> - <version> » avec instance.json et les mêmes données que
     ci-dessus ; lues par un lien Windows (launcher/liens/) et APPDATA. Trois numéros à part : le jeu, `LAUNCHER`, `LAYOUT`. Le « bureau » = l'écran de départ.
+    Paramètres du bureau, d'Instances, du launcher et du rapport de plantage (engrenages, vides pour l'instant) : OrbMeka-versions/OrbMeka-parametres/<app>/ (Instances.own_settings).
   - cache : cache/graines/ (0.0.9.21, plan de la graine, au plus 4 fichiers, effaçable : jamais une donnée du monde).
 
 ## Le monde aujourd'hui
