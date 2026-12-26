@@ -194,6 +194,8 @@ func _run() -> void:
 	cries.clear()
 	w.start_caress(fox, foxes)
 	check(gesture.active() and gesture.phase == Gesture.REFUSE, "little trust: we still see the hand try")
+	# La main l'appelle avant qu'il pense : il a le droit de partir juste à cet instant (hasard), et n'attendrait pas.
+	gesture.update(0.0)
 	run(0.3)
 	check(gesture.weight > 0.4 and fox.state != Species.BOUND, "the hand goes towards it (%.2f), it is still there" % gesture.weight)
 	run(0.5)

@@ -1199,9 +1199,14 @@ func _run() -> void:
 	var path := FOLDER.path_join(Animals.FILE)
 	var size := FileAccess.get_file_as_bytes(path).size() if FileAccess.file_exists(path) else 0
 	var touched := 0
+	# Pas encore née, mais l'arbre de sa loge ou de son nid déjà choisi, de loin : rien d'autre à garder que cet arbre (« travaux »). Selon la vitesse du PC.
+	var only_tree := []
 	for other in manager.families:
 		if other.touched and not other.placed:
-			touched += 1
+			if other.born or not other.saved.is_empty():
+				touched += 1
+			else:
+				only_tree.append([other.species, other.id, other.work_tree])
 	print("MESURE: animaux.bin : %d octets pour %d familles simulées sur %d (%.0f octets par famille)" % [size, touched, manager.families.size(), float(size) / maxf(touched, 1.0)])
 	check(size > 0 and size < 8192 and touched > 0 and touched < manager.families.size(), "animaux.bin: only the families already simulated (%d of %d), %d bytes" % [touched, manager.families.size(), size])
 	check(not manager.dirty and w.save_now() and FileAccess.get_file_as_bytes(path).size() == size, "nothing moved: nothing written again")
@@ -1210,6 +1215,7 @@ func _run() -> void:
 	for saved_species: String in data.especes:
 		saved_families += (data.especes[saved_species].familles as Array).size()
 	check(Animals.valid_data(data) and int(data.format) == Animals.FORMAT and int(data.especes.ecureuil.apparition) == 1 and saved_families == touched and is_equal_approx(float(data.temps), manager.clock), "numbered format, appearance version and the animals' life time kept with the families")
+	check(only_tree.all(func(each: Array) -> bool: return (data.travaux as Array).any(func(work: Array) -> bool: return work.slice(0, 3) == each)), "a family not born yet, its tree already chosen: the tree is saved (%d)" % only_tree.size())
 	check((data.posees as Array).size() == 1 and str(data.posees[0].espece) == "ecureuil", "0.0.9.3: the squirrel placed in Créatif is saved apart")
 	var player_file: Variant = JSON.parse_string(FileAccess.get_file_as_string(FOLDER.path_join(Store.PLAYER_FILE)))
 	check(player_file is Dictionary and player_file.get("animaux") is Dictionary and int(player_file.animaux.ecureuil.nourris) == 3 and player_file.animaux.ecureuil.has("caresses") and player_file.animaux.ecureuil.has("touches"), "joueur.json: the meetings with the animals, by species")
