@@ -15,6 +15,15 @@ Suivi du travail : GitHub Project https://github.com/users/Oshidori99/projects/1
   une moins bonne idée qu'une autre, le dire d'abord (« attention, je pense que… ») avec l'alternative, puis attendre.
   Le choix final revient toujours à l'utilisateur.
 - **Ne jamais commencer le travail avant « vas-y »** : d'abord un plan court, puis attendre que l'utilisateur dise « vas-y ».
+- **Colonnes du GitHub Project, à chaque début et fin de code** (choix de l'utilisateur, 26.12), sans attendre qu'il le demande :
+  - **avant d'écrire du code** (plan fait, « vas-y » dit) : toutes les issues de ce qu'on commence passent en **« In Progress »**, et seulement celles-là
+    (une tâche du plan sans issue : la créer d'abord, avec sa milestone) ;
+  - **à la fin, ou dès qu'on s'arrête** : finie = fermée et **« Done »** ; commencée, pas finie, à reprendre plus tard = **« À continuer »**, avec un
+    commentaire dans l'issue (ce qui est fait, ce qui reste) ; pas commencée = retour en « Todo » ;
+  - « In Progress » = du code s'y écrit en ce moment, dans un chat ou un autre : ne jamais y laisser une issue en pause, ni déplacer celles d'un autre chat qui code.
+    Une issue « À continuer » qu'on reprend repasse en « In Progress ».
+  - Commande : `gh project item-edit --id <élément> --project-id PVT_kwHOB4-0YM4BnvaC --field-id PVTSSF_lAHOB4-0YM4BnvaCzhmSmj0 --single-select-option-id <colonne>`
+    (l'élément : `gh project item-list 10 --owner Oshidori99 --limit 2000 --format json`) ; colonnes : Todo f75ad846, In Progress 47fc9ee4, À continuer e5fac3ef, Done 98236657.
 - **Format des plans** : regroupés **par effort**, un titre par niveau (Effort max, Effort extra, Effort élevé, Effort moyen,
   Effort faible), et sous chaque titre ses tâches et ses versions ; les points à éclaircir à la fin. Jamais une simple
   liste de versions avec l'effort en note : l'utilisateur règle l'effort de Claude avant chaque lot et enchaîne les tâches
@@ -228,7 +237,8 @@ Web : ne pas mesurer dans le navigateur intégré de Claude (environ 1 FPS) ni y
   (Aide et info) : seulement des faits vérifiés, rien de privé ; Markdown simple (#, ##, -, **gras**).
 - Tant qu'une version n'est pas publiée, elle n'est pas dans le launcher : le dire dans « À tester » (elle se teste dans Godot, F5).
 
-Toujours fermer les issues terminées (avec la version qui les a faites) et les passer en Done dans le Project.
+Toujours fermer les issues terminées (avec la version qui les a faites) et les passer en Done dans le Project ;
+celles commencées mais pas finies vont dans « À continuer » (voir « Communication »).
 
 ## Branches et builds
 - `dev` : travail en cours. `main` : seulement les versions validées.
@@ -289,7 +299,7 @@ L'utilisateur peut lancer Claude Code dans le cloud depuis son téléphone, sur 
 2. Entrée en haut de docs/HISTORIQUE.txt : « X.Y.Z — Titre court », puis un point par nouveauté (« Rythme de publication »).
 3. Section dans docs/README.md : ce qui change, tests réussis, ce qui reste à tester. À la fin d'une série, ses sections vont
    dans docs/anciennes-versions/<série>.md (docs/README.md garde la série en cours et le guide).
-4. Item dans le GitHub Project (Done une fois fini).
+4. Items dans le GitHub Project : « In Progress » avant de coder, puis « Done », ou « À continuer » si ce n'est pas fini.
 5. **Publier, à chaque version** (voir « Rythme de publication ») :
    commit sur `dev`, Action Dev verte, puis fusionner dans `main` (`git checkout main`, `git merge dev -m "X.Y.Z"`),
    créer le tag (`git tag vX.Y.Z`), pousser (`git push origin main dev vX.Y.Z`), revenir sur `dev`.
