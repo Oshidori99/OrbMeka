@@ -7,6 +7,9 @@ Suivi du travail : GitHub Project https://github.com/users/Oshidori99/projects/1
 
 ## Communication
 - Répondre en français, de façon **très synthétique**.
+- **Peu à lire** (choix de l'utilisateur, 26.12) : seulement ce qui se comprend très vite : des images du jeu et quelques lignes simples. Jamais, sauf s'il le
+  demande, un rapport, la liste des corrections ou le détail des tests (ils vont dans HISTORIQUE.txt, docs/ et les issues). **Toujours dire**, en court :
+  une contrepartie ou un point pas top d'une correction, un risque, un échec, ce qui n'est pas vérifié, une décision à prendre.
 - L'utilisateur n'est pas expert Git : expliquer les étapes simplement.
 - **Prévenir avant d'exécuter** : si une demande contredit une demande précédente, ne se suit pas logiquement, ou semble
   une moins bonne idée qu'une autre, le dire d'abord (« attention, je pense que… ») avec l'alternative, puis attendre.
@@ -26,8 +29,8 @@ Suivi du travail : GitHub Project https://github.com/users/Oshidori99/projects/1
   **Fable** seulement pour un lot vraiment difficile, et alors avec **un effort plus bas** (Fable élevé ou extra vaut déjà
   plus qu'Opus max). **Ne jamais proposer Fable en effort max** (trop de quota et de temps). Dans un plan, regrouper les
   lots par effort et dire où changer de chat.
-- **À chaque fin de travail** : rappeler la version où l'on est (dernière publiée, et celle en cours) et donner une
-  courte liste **« À tester »**, version par version, concrète (touche, objet, où regarder ou écouter).
+- **À chaque fin de travail** : rappeler en une ligne la version où l'on est (dernière publiée, et celle en cours), puis **« À tester »** : 1 à 3 points
+  au plus, que lui seul peut juger, concrets (touche, objet, où regarder ou écouter).
 
 ## Façons de travailler (choix de l'utilisateur)
 - Faire les suites évidentes d'une demande dans la même version (ex. un objet qui tombe doit pouvoir se ramasser), au lieu
@@ -39,7 +42,7 @@ Suivi du travail : GitHub Project https://github.com/users/Oshidori99/projects/1
 - **Blender** (choix de l'utilisateur, 23.12) : s'en servir librement ; si on en a besoin et qu'il ne s'ouvre pas, le lui dire.
 - **Toujours un aperçu en images** (choix de l'utilisateur, 25.12) : pour tout ce qui se voit (menu, écran, objet, modèle, effet), lui envoyer des
   captures dans le chat **pendant** le travail, dès le premier résultat même pas fini, puis à chaque étape importante et à la fin ; il dit alors ce
-  qui ne lui plaît pas. Une image par écran, en grand (1280 × 720 au moins, fenêtre hors écran), sombre et clair à part. Les agents aussi : ils
+  qui ne lui plaît pas. Une ligne de texte par image au plus. Une image par écran, en grand (1280 × 720 au moins, fenêtre hors écran), sombre et clair à part. Les agents aussi : ils
   donnent leurs captures à Claude, qui les envoie.
 - Tout nouvel objet marche partout : catalogue du Créatif (bon onglet), carnet de route (case, comment l'obtenir), icône,
   détails, en main, au sol, ramassable.
