@@ -9,9 +9,11 @@ const Metadata = preload("res://scripts/world/world_metadata.gd")
 const Store = preload("res://scripts/world/world_store.gd")
 const Folders = preload("res://scripts/launcher/world_folders.gd")
 const Generation = preload("res://scripts/terrain/world_generation.gd")
+const Layout = preload("res://scripts/world/world_layout.gd")
+const Zones = preload("res://scripts/terrain/world_zones.gd")
 const Launcher = preload("res://scripts/menus/launcher.gd")
 const Essais = preload("res://tools/essais.gd")
-const NOW := "0.1.3.4"
+const NOW := "0.1.3.6"
 const MAIN_NAME := "Versions sécurisées"
 var failures := 0
 var checks := 0
@@ -37,7 +39,7 @@ func _initialize() -> void:
 
 # Ce qui est abîmé, coupé au milieu ou repris d'une copie : tests/dossiers_mondes_abimes_test.gd.
 func _parts() -> Array:
-	return [_creating, _settings, _unknown_settings, _moving, _renaming, _duplicating, _deleting, _folders, _folder_names, _properties, _old_worlds, _shelf,
+	return [_creating, _settings, _unknown_settings, _moving, _renaming, _duplicating, _deleting, _folders, _folder_names, _refused_names, _refused_names_in_lists, _links, _properties, _old_worlds, _shelf,
 		_seen_renamed, _seen_copied, _seen_inside, _seen_inside_named, _seen_mixed, _seen_swapped, _seen_moved, _seen_gone, _seen_late, _player_files, _hidden, _deep, _sent, _measure]
 
 func _run() -> void:
@@ -83,7 +85,7 @@ func _text(path: String) -> String:
 	return FileAccess.get_file_as_string(path)
 
 func _dir(path: String) -> void:
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(path))
+	Folders.Files.make_dirs(path)
 
 func _json(path: String) -> Dictionary:
 	return Folders.read(path)
@@ -481,10 +483,133 @@ func _folder_names() -> void:
 	var id := _world(tree, "Dans zones", "zones/eau")
 	var other := _world(tree, "Dans mondes", "mondes")
 	Copies.make(tree.world_folder(other), tree.find_world(other))
-	check(Copies.count(tree.world_folder(other)) == 1 and Copies.home(tree.world_folder(other)).begins_with(data.path_join("mondes-copies/")), "a folder named « mondes » does not mislead the copies")
+	check(Copies.count(tree.world_folder(other)) == 1 and Copies.home(tree.world_folder(other)).begins_with(data.path_join("copie-des-mondes/")), "a folder named « mondes » does not mislead the copies")
 	check(tree.places.get(id) == "zones/eau", "a folder named « zones » is a folder")
 	check(tree.arrange_folder("mondes", "eau", "").is_empty() and tree.last_error.contains("réservé") and tree.arrange_folder("zones", "Vraies zones", "") == "Vraies zones", "no folder is renamed to it, one that has it can take another")
 	_look(tree, "odd folder names")
+
+# Ce que le jeu enregistre quand on creuse : une zone, l'eau. Jamais à une adresse vide, qui serait le dossier du projet.
+func _digs(folder: String) -> bool:
+	var zone := folder.path_join("zones/zone_5_0_5.bin")
+	return Essais.dedans(folder, place) and Zones.write_zone(zone, Zones.zone_data(Vector3i(5, 0, 5), [[1, 2, 3, 8]], [])) and Zones.read_zone(zone).has("data") \
+		and Store.write_json(folder.path_join("eau/cases.json"), {"format": 1}) and not _json(folder.path_join("eau/cases.json")).is_empty()
+
+# Un monde renommé « nul.1 » par une version d'avant la 0.1.3.6 : son dossier est « nul.1_ ». L'eau n'y a pas encore bougé : eau/ reste à faire.
+func _named_before(folder: String, name: String, list := "", called := "") -> String:
+	if called.is_empty():
+		called = name + "_"
+	var after := folder.get_base_dir().path_join(called)
+	if Essais.dedans(folder, place):
+		Store.delete_folder(folder.path_join("eau"))
+	_edit(folder.path_join("monde.json"), func(base: Dictionary) -> void:
+		base.nom = name
+		if base.has("dossier"):
+			base.dossier = called)
+	if not list.is_empty():
+		_edit(list, func(content: Dictionary) -> void:
+			for line: Dictionary in content.worlds:
+				if line.folder == folder.get_file():
+					line.merge({"name": name, "folder": called}, true))
+	_shift(folder, after)
+	return after
+
+# 0.1.3.6 : les noms que le moteur refuse à un dossier (aux, con, nul, com1…), même suivis d'un point : rien de ce qu'on creusait dans « nul.1 » ne s'enregistrait.
+func _refused_names() -> void:
+	var tree := _open()
+	tree.create_folder("", "Souvenirs")
+	for names: Array in [["nul.1", "nul.2"], ["Aux. champs", "Aux. prés"], ["COM0", "LPT0"], ["Con." + "x".repeat(44), "Prn." + "y".repeat(44)]]:
+		check(_digs(tree.world_folder(_world(tree, names[0]))), "a new world « %s » keeps what is dug" % names[0])
+		# Jamais creusé avant : zones/ reste à faire.
+		tree.create_in = "Souvenirs"
+		var id: String = tree.create_world("Avant " + names[1].left(8), "42").id
+		tree.create_in = ""
+		check(tree.rename_world(id, names[1]) and _digs(tree.world_folder(id)) and tree.find_world(id).name == names[1], "renamed « %s », it does too" % names[1])
+	check(tree.world_folder(_named(tree, "nul.1")[0].id).get_file() == "_nul.1", "« nul.1 » is in « _nul.1 »")
+	for name: String in ["Aux", "Aux champs"]:
+		check(tree.world_folder(_world(tree, name)).get_file() == ("Aux_" if name == "Aux" else name), "« %s » has the same folder as before" % name)
+	_look(tree, "names that Windows refuses")
+	# Déjà nommés ainsi par une version d'avant : montrés sous leur nom, et tout s'y enregistre.
+	var old := {_world(tree, "Vieux haut"): "nul.3", _world(tree, "Vieux rangé", "Souvenirs"): "Aux. bois", _world(tree, "De l'explorateur", "Souvenirs"): "Con.b"}
+	for id: String in old:
+		var folder := _named_before(tree.world_folder(id), old[id], index_path)
+		if old[id] == "Con.b":
+			_edit(folder.path_join("monde.json"), func(base: Dictionary) -> void: base.erase("dossier"))
+	tree = _open()
+	for id: String in old:
+		check(tree.find_world(id).name == old[id] and tree.world_folder(id).get_file() == old[id] + "_", "« %s », named by an older version, is shown under its name" % old[id])
+		check(_digs(tree.world_folder(id)) and not Copies.make(tree.world_folder(id), tree.find_world(id)).is_empty(), "it keeps what is dug, and can be copied: « %s » [%s]" % [old[id], Copies.last_error])
+	_look(tree, "named by an older version")
+	# Ouvert, il quitte ce nom ; un autre monde n'en a pas besoin.
+	var files := _files(data)
+	tree.leave_refused_name(_named(tree, "nul.1")[0].id)
+	check(_files(data) == files, "a world with a good folder does not move")
+	for id: String in old:
+		var before := _played(tree.world_folder(id))
+		tree.leave_refused_name(id)
+		check(tree.world_folder(id).get_file() == "_" + old[id] and tree.find_world(id).name == old[id] and _played(tree.world_folder(id)) == before and Copies.count(tree.world_folder(id)) == 1, "opened, its folder is « _%s », the rest is the same" % old[id])
+	_look(tree, "after opening")
+	# « ... suite » : une espace restait devant le nom de son dossier, refusé lui aussi à la lecture d'une liste.
+	var spaced := _world(tree, "Suite", "Souvenirs")
+	_edit(_named_before(tree.world_folder(spaced), "... suite", index_path, " suite").path_join("monde.json"), func(base: Dictionary) -> void: base.erase("dossier"))
+	tree = _open()
+	check(tree.find_world(spaced).name == "... suite" and tree.world_folder(spaced).get_file() == " suite" and Store.valid_folder_name(" suite") and Store.clean_folder_name("... suite") == "suite", "« ... suite » keeps its name")
+	# Un dossier de mondes nommé ainsi par la 0.1.3.4 ou la 0.1.3.5.
+	check(Layout.folder_name("Aux. été") == "_Aux. été" and Layout.folder_name("Aux") == "Aux_", "a folder made from an old list has a good name")
+	_shift(top.path_join("Souvenirs"), top.path_join("Aux. été_"))
+	tree = _open()
+	check(tree.worlds_in("Aux. été_").size() == 7 and tree.worlds_in("Aux. été_").all(func(item: Dictionary) -> bool: return _digs(tree.world_folder(item.id))) and Layout._make(data, "Aux. été_"), "every world in an old folder keeps what is dug")
+	check(_digs(tree.world_folder(_world(tree, "Neuf", "Aux. été_"))), "a new one there too")
+	_look(tree, "in an old folder")
+	# Vers une version plus ancienne, qui cache un monde dont le dossier s'appelle encore « nul.4_ » : un autre nom.
+	_named_before(tree.world_folder(_named(tree, "nul.3")[0].id), "nul.4", index_path)
+	var count := _open().worlds.size()
+	check(Layout.arrange(data, "0.1.3.3"), "back to an older version [%s]" % Layout.last_error)
+	var lines := []
+	for name: String in ["worlds.json", "mondes-versions.json", "mondes-securises.json"]:
+		for line: Variant in _json(data.path_join(name)).get("worlds", []):
+			lines.append([line, data.path_join(name.trim_suffix(".json") if name != "worlds.json" else "mondes").path_join(str(line.folder))])
+	check(lines.size() == count and lines.all(func(each: Array) -> bool: return not each[0].folder.get_slice(".", 0).to_lower() in ["nul", "aux", "con", "prn", "com0", "lpt0"] and Store.valid_folder_name(each[0].folder) and _digs(each[1])),
+		"every line names a folder that the older version accepts: %s" % [lines.map(func(each: Array) -> String: return each[0].folder)])
+	check(Layout.arrange(data, NOW), "and forth [%s]" % Layout.last_error)
+	_look(_open(), "back from an older version")
+
+# 0.1.3.6 : effacer un lien de Windows (raccourci de dossier) enlève le lien seul, à tous les niveaux ; ce qu'il montre est au joueur.
+func _links() -> void:
+	var kept := place.path_join("au joueur")
+	var folder := place.path_join("à effacer")
+	_write(kept.path_join("photo.txt"), "à garder")
+	_write(folder.path_join("dedans/x.txt"), "x")
+	var links := [place.path_join("lien"), folder.path_join("lien"), folder.path_join("dedans/lien")]
+	for link: String in links:
+		load("res://scripts/launcher/instances.gd")._link(ProjectSettings.globalize_path(link), ProjectSettings.globalize_path(kept))
+	check(links.all(func(link: String) -> bool: return _text(link.path_join("photo.txt")) == "à garder"), "three links to a folder of the player")
+	check(Store.delete_folder(links[0]) and not DirAccess.dir_exists_absolute(links[0]) and _text(kept.path_join("photo.txt")) == "à garder", "deleted: the link goes, not what it shows")
+	check(Store.delete_folder(folder) and not DirAccess.dir_exists_absolute(folder) and _text(kept.path_join("photo.txt")) == "à garder", "links inside a deleted folder: the same")
+
+# Dans le dossier OrbMeka (les trois listes) : le monde se montre, s'enregistre et se copie, mais rien n'y est renommé.
+func _refused_names_in_lists() -> void:
+	var from := place.path_join("OrbMeka/worlds.json")
+	var ids := {}
+	for name: String in ["nul.1", "Aux. champs"]:
+		Folders._kept = {}
+		var before: RefCounted = Shelves.open(from)
+		var id: String = before.create_world("Avant " + name, "42").id
+		_play(before.world_folder(id), "début de " + name)
+		_named_before(before.world_folder(id), name, from)
+		ids[id] = name
+	var catalog: RefCounted = Shelves.open(from)
+	check(catalog.worlds.map(func(item: Dictionary) -> String: return item.name) == ids.values() and catalog.load_notice.is_empty(), "a world named by an older version is in the list again")
+	for id: String in ids:
+		check(_digs(catalog.world_folder(id)) and not Copies.make(catalog.world_folder(id), catalog.find_world(id)).is_empty(), "it keeps what is dug, and can be copied: « %s »" % ids[id])
+		check(catalog.set_death_items(id, "keep"), "its settings can change")
+	var files := _files(from.get_base_dir())
+	for id: String in ids:
+		check(Copies.send(from, id, index_path, NOW) == ids[id], "copied to an instance: « %s » [%s]" % [ids[id], Copies.last_error])
+		marks[id] = "début de " + ids[id]
+	check(_files(from.get_base_dir()) == files and ids.keys().all(func(id: String) -> bool: return _json(catalog.worlds_root.path_join(ids[id] + "_/monde.json")).get("id") == id), "nothing changes there, nothing is renamed")
+	var tree := _open()
+	check(ids.keys().all(func(id: String) -> bool: return tree.find_world(id).get("name") == ids[id] and tree.world_folder(id).get_file() == "_" + ids[id] and _digs(tree.world_folder(id))), "it arrives under its name, in a good folder")
+	_look(tree, "copied from the main folder")
 
 func _properties() -> void:
 	var tree := _open()
@@ -1005,9 +1130,9 @@ func _wrong_types() -> void:
 			var content: Dictionary = add.call("C " + key)
 			var note := {"id": content.id, "monde": content.nom, "dossier": content.nom}
 			note[key] = value
-			_write(data.path_join("mondes-copies").path_join("C " + key).path_join("copies.json"), JSON.stringify(note))
-			_write(data.path_join("mondes-copies").path_join("C " + key).path_join("une copie/copie.json"), JSON.stringify({"date": value, "instant": value, "monde": value, "empreinte": value, "version": value}))
-			Store.write_json(data.path_join("mondes-copies").path_join("C " + key).path_join("une copie/monde.json"), content)
+			_write(data.path_join("copie-des-mondes").path_join("C " + key).path_join("copies.json"), JSON.stringify(note))
+			_write(data.path_join("copie-des-mondes").path_join("C " + key).path_join("une copie/copie.json"), JSON.stringify({"date": value, "instant": value, "monde": value, "empreinte": value, "version": value}))
+			Store.write_json(data.path_join("copie-des-mondes").path_join("C " + key).path_join("une copie/monde.json"), content)
 			_write(top.path_join("C " + key).path_join("statistiques.json"), JSON.stringify({"version_creation": value, "version_monde": value, "ouvertures": value, "temps_de_jeu": value}))
 		_write(index_path, JSON.stringify({"version": 1, "worlds": lines}))
 		tree = _open()
@@ -1112,8 +1237,8 @@ func _player_files() -> void:
 	_write(top.path_join("Projet 3/monde.json"), "du texte")
 	_write(top.path_join("Musique/copies/chanson.ogg"), "la la")
 	_write(top.path_join("Musique/copies/brouillons/un.ogg"), "la")
-	_write(data.path_join("mondes-copies/mes notes.txt"), "à moi")
-	_write(data.path_join("mondes-copies/Dossier à moi/idée.txt"), "à moi")
+	_write(data.path_join("copie-des-mondes/mes notes.txt"), "à moi")
+	_write(data.path_join("copie-des-mondes/Dossier à moi/idée.txt"), "à moi")
 	var files := _files(data)
 	var tree := _open()
 	check(tree.worlds.is_empty() and tree.blocked.is_empty(), "files of the player are not worlds")
@@ -1248,7 +1373,7 @@ func _copies() -> void:
 		var folder := tree.world_folder(id)
 		var files := _played(folder)
 		var name := Copies.make(folder, tree.find_world(id), "à la main")
-		check(not name.is_empty() and Copies.home(folder).begins_with(data.path_join("mondes-copies/")) and not DirAccess.dir_exists_absolute(folder.path_join("copies")) and Copies.same(folder) == name, "a copy, outside of the world, " + label)
+		check(not name.is_empty() and Copies.home(folder).begins_with(data.path_join("copie-des-mondes/")) and not DirAccess.dir_exists_absolute(folder.path_join("copies")) and Copies.same(folder) == name, "a copy, outside of the world, " + label)
 		_look(tree, "copied " + label)
 		check(Copies.count(folder) == 1 and Copies.same(folder) == name, "opening the game again does not change the world, " + label)
 		tree.set_rules(id, {})
@@ -1321,7 +1446,7 @@ func _copies_of_removed() -> void:
 	var kept := _world(tree, "Gardé")
 	Copies.make(tree.world_folder(id), tree.find_world(id))
 	Copies.make(tree.world_folder(kept), tree.find_world(kept))
-	check(tree.delete_world(id) and DirAccess.get_directories_at(data.path_join("mondes-copies")).size() == 1 and Copies.count(tree.world_folder(kept)) == 1, "deleted without keeping: only its own copies go")
+	check(tree.delete_world(id) and DirAccess.get_directories_at(data.path_join("copie-des-mondes")).size() == 1 and Copies.count(tree.world_folder(kept)) == 1, "deleted without keeping: only its own copies go")
 	marks.erase(id)
 	_look(tree, "without keeping")
 
@@ -1345,7 +1470,7 @@ func _copies_same_place() -> void:
 		check(gone.size() == 1 and gone[0].name == "T5", "the deleted world is still offered beside the new one, " + label)
 		var home := Copies.home(tree.world_folder(second))
 		Copies.make(tree.world_folder(second), tree.find_world(second))
-		check(Copies.home(tree.world_folder(second)) == home and Copies.count(home) == 1 and DirAccess.get_directories_at(data.path_join("mondes-copies")).size() == 2, "each has its own copies, " + label)
+		check(Copies.home(tree.world_folder(second)) == home and Copies.count(home) == 1 and DirAccess.get_directories_at(data.path_join("copie-des-mondes")).size() == 2, "each has its own copies, " + label)
 		_look(tree, "same place twice " + label)
 		var second_files := _played(tree.world_folder(second))
 		tree.delete_world(second, true)
@@ -1357,7 +1482,7 @@ func _copies_same_place() -> void:
 		tree = _open()
 		check(back == first and _played(tree.world_folder(back)) == first_files, "the first one comes back with its own files, " + label + " [%s]" % Copies.last_error)
 		check(not back.is_empty() and Shelves.of(tree).removed_in("default").size() == 1, "the second one is still offered, " + label)
-		var other := Copies.revive(index_path, "default", "T5 (2)", Copies.list(data.path_join("mondes-copies/T5 (2)"))[0].name)
+		var other := Copies.revive(index_path, "default", "T5 (2)", Copies.list(data.path_join("copie-des-mondes/T5 (2)"))[0].name)
 		tree = _open()
 		check(other == second and _played(tree.world_folder(other)) == second_files and tree.find_world(other).name == "T5 (2)", "the second one too, beside it, " + label + " [%s]" % Copies.last_error)
 		check(tree.worlds.size() == 2, "two worlds, " + label)
@@ -1425,6 +1550,130 @@ func _cut_restore() -> void:
 			if step % 3 == 0:
 				_look(tree, label)
 			check(Copies.restore(index_path, id, copy) and _played(folder) == old, label + ": and can be taken back")
+
+# Pareil, et la note de ses copies abîmée ou effacée : son dossier est alors seulement deviné. Jamais un monde coupé en deux.
+func _cut_lost_note() -> void:
+	for how: String in ["zeros", "gone"]:
+		for where in ["", "Souvenirs"]:
+			_fresh()
+			var tree := _open()
+			tree.create_folder("", "Souvenirs")
+			var id := _world(tree, "Premier", where)
+			var copy := Copies.make(tree.world_folder(id), tree.find_world(id))
+			var folder := tree.world_folder(id)
+			_play(folder, "plus tard")
+			var later := _played(folder)
+			var home := Copies.home(folder)
+			_cut(2, folder, home, copy)
+			var note := home.path_join(Folders.COPIES_NOTE)
+			if how == "gone":
+				DirAccess.remove_absolute(ProjectSettings.globalize_path(note))
+			else:
+				var file := FileAccess.open(note, FileAccess.WRITE)
+				var zeros := PackedByteArray()
+				zeros.resize(120)
+				file.store_buffer(zeros)
+				file.close()
+			tree = _open()
+			var label := "cut, and the note of its copies is lost (%s), %s" % [how, "in a folder" if not where.is_empty() else "in mondes/"]
+			if where.is_empty():
+				check(tree.worlds.size() == 1 and _played(folder) == later, label + ": the world is whole")
+			else:
+				check(not DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(data.path_join("mondes/Premier"))), label + ": nothing goes to a folder that is not its own")
+				check(DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(home.path_join(Copies.BEFORE))) and Copies.count(folder) + Folders.names_in(home).size() >= 2, label + ": what waits stays where it is, with its copy")
+
+# La note perdue, sa fiche encore chez lui, et un autre monde du même nom à l'adresse devinée : la reprise finit chez le bon.
+func _cut_namesake() -> void:
+	for whole in [true, false]:
+		_fresh()
+		var tree := _open()
+		tree.create_folder("", "Souvenirs")
+		var id := _world(tree, "Premier", "Souvenirs")
+		var copy := Copies.make(tree.world_folder(id), tree.find_world(id))
+		var folder := tree.world_folder(id)
+		_play(folder, "plus tard")
+		var later := _played(folder)
+		var home := Copies.home(folder)
+		_cut(2, folder, home, copy)
+		if whole:
+			_shift(home.path_join(Copies.BEFORE).path_join(Store.BASE_FILE), folder.path_join(Store.BASE_FILE))
+		_remove(home.path_join(Folders.COPIES_NOTE))
+		tree = null
+		# Tout neuf : ni zones, ni joueur.json.
+		var other := top.path_join("Premier")
+		_write(other.path_join(Store.BASE_FILE), JSON.stringify({"format": 1, "id": "world-autre", "nom": "Premier", "graine": 7, "mode": "creatif", "generation": Generation.defaults()}))
+		var others := _played(other)
+		marks[id] = "plus tard"
+		tree = _open()
+		var label := "cut, its note lost, another world with its name (%s)" % ("its base there" if whole else "its base waits")
+		check(_played(other) == others, label + ": the other one gets nothing: %s" % [_played(other).keys()])
+		if whole:
+			check(_played(folder) == later and tree.places.get(id) == "Souvenirs", label + ": it is whole")
+		else:
+			check(DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(home.path_join(Copies.BEFORE))), label + ": what waits stays there")
+
+# La note de ses copies dit une adresse hors de mondes/, ou un simple dossier : la reprise ne va jamais là.
+func _cut_wrong_place() -> void:
+	for each: Array in [["../Dehors", true], ["../Dehors", false], ["Souvenirs/../../Dehors", true], ["C:/Dehors", true], [".", true], [".", false], ["Souvenirs/", false], ["Souvenirs", false]]:
+		var place: String = each[0]
+		var whole: bool = each[1]
+		_fresh()
+		var tree := _open()
+		tree.create_folder("", "Souvenirs")
+		var id := _world(tree, "Premier", "Souvenirs")
+		var copy := Copies.make(tree.world_folder(id), tree.find_world(id))
+		var folder := tree.world_folder(id)
+		_play(folder, "plus tard")
+		var later := _played(folder)
+		var home := Copies.home(folder)
+		_cut(2, folder, home, copy)
+		if whole:
+			_shift(home.path_join(Copies.BEFORE).path_join(Store.BASE_FILE), folder.path_join(Store.BASE_FILE))
+		_edit(home.path_join(Folders.COPIES_NOTE), func(note: Dictionary) -> void: note.dossier = place)
+		marks[id] = "plus tard"
+		if place.contains("Dehors"):
+			_dir(data.path_join("Dehors"))
+		tree = _open()
+		_remove(data.path_join("Dehors"))
+		check(not DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(data.path_join("Dehors"))) and not DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(top.path_join("zones"))) and not DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(top.path_join("Souvenirs/zones"))), "« %s »: nothing goes out of its folder" % place)
+		if whole:
+			check(_played(folder) == later, "« %s »: its number finds it, and it is whole" % place)
+
+# Une reprise coupée, puis le dossier du monde rangé ailleurs dans l'explorateur, avant de rouvrir le jeu.
+func _cut_moved() -> void:
+	for how: String in ["named", "nameless", "other", "swapped"]:
+		_fresh()
+		var tree := _open()
+		tree.create_folder("", "Souvenirs")
+		var id := _world(tree, "Premier", "Souvenirs")
+		var other := _world(tree, "Voisin") if how in ["other", "swapped"] else ""
+		var copy := Copies.make(tree.world_folder(id), tree.find_world(id))
+		var folder := tree.world_folder(id)
+		_play(folder, "plus tard")
+		var later := _played(folder)
+		var home := Copies.home(folder)
+		_cut(2, folder, home, copy)
+		if how in ["named", "swapped"]:
+			_shift(home.path_join(Copies.BEFORE).path_join(Store.BASE_FILE), folder.path_join(Store.BASE_FILE))
+		var moved := top.path_join("Premier")
+		_shift(folder, moved)
+		var others := {}
+		if not other.is_empty():
+			# Un autre monde a pris sa place et son nom.
+			others = _played(tree.world_folder(other))
+			_shift(tree.world_folder(other), folder)
+		var waiting := _files(home)
+		tree = _open()
+		var label := "cut, then moved in the explorer (%s)" % how
+		if how in ["named", "swapped"]:
+			marks[id] = "plus tard"
+			check(tree.find_world(id).get("folder") == "Premier" and tree.places.get(id) == "" and _played(moved) == later, label + ": whole, where the player put it")
+		else:
+			check(_files(home) == waiting, label + ": nobody can tell where the rest is, what waits stays there")
+		if other.is_empty():
+			check(not DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(folder)), label + ": no half of a world at its old place")
+		else:
+			check(_played(folder) == others and tree.places.get(other) == "Souvenirs", label + ": the other world does not change")
 
 func _cut_revive() -> void:
 	for where in ["", "Souvenirs"]:
@@ -1531,7 +1780,7 @@ func _copies_left() -> void:
 		Store.copy_folder(Copies.path_of(top.path_join("Source"), taken), mixed.path_join("à regarder"))
 		tree = _open()
 		check(not tree.find_world(real).is_empty(), "a real world in a folder named « copies », beside a safety copy, is still shown, " + label)
-		check(not DirAccess.get_directories_at(data.path_join("mondes-copies")).has(taken) and not FileAccess.file_exists(data.path_join("mondes-copies/copies.json")), "and no copy is loose in mondes-copies/, " + label)
+		check(not DirAccess.get_directories_at(data.path_join("copie-des-mondes")).has(taken) and not FileAccess.file_exists(data.path_join("copie-des-mondes/copies.json")), "and no copy is loose in copie-des-mondes/, " + label)
 
 # D'une autre instance, ou d'une version d'avant avec ses trois listes : chaque monde garde sa place, l'original ne bouge pas.
 func _sent() -> void:

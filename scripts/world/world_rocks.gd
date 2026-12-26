@@ -224,14 +224,17 @@ static func valid_objects(data: Dictionary) -> bool:
 
 # Lu avant d'afficher le terrain : les rochers minés ne doivent pas réapparaître avec leur colonne.
 func _read_objects() -> void:
-	if save_folder.is_empty() or not FileAccess.file_exists(save_folder.path_join(Store.OBJECTS_FILE)):
+	if save_folder.is_empty():
 		return
 	var saved := Store.read_json(save_folder.path_join(Store.OBJECTS_FILE), valid_objects)
 	if saved.has("error"):
 		_notify(saved.error)
 		notice_time = 8.0
+	elif saved.has("held"):
+		held_file = Store.OBJECTS_FILE
+	if not saved.has("data"):
 		return
-	objects_data = saved.get("data", {})
+	objects_data = saved.data
 	for id in objects_data.get("rochers_mines", []):
 		mined_rocks[id] = true
 	_read_carved(objects_data)

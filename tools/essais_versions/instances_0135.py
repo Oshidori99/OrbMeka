@@ -5,7 +5,7 @@
 #   place des versions du jeu, que personne ne lance.
 # - Le launcher de chaque version est le vrai : son écran de départ, ses pages, ses boutons (conduite.gd : ecran_…).
 # - « encore » : un vrai launcher lance pour de vrai une vraie version, dont le programme s'appelle vraiment OrbMeka.exe (banc.py : poser_programme).
-# - Les essais « a_activer » attendent le code de la 0.1.3.5 : jamais lancés avant lui (banc.py : CODE_PRET, ou --a-activer).
+# - Les essais « attend » se servent du code du dépôt (la 0.1.3.5, ou une version plus récente) : jamais lancés avant lui (banc.py : CODE_PRET, ou --a-activer).
 from concurrent.futures import ThreadPoolExecutor
 
 from allers_retours import COMMUN, Instance, compte_final, ranger_en_dossiers, remplir, vivre
@@ -14,8 +14,12 @@ from banc import *
 NOMS_ICI = ["voit", "joue", "change", "copie", "nom", "ouverte", "encore", "retour-0135", "coupe-0135", "vieux-0135", "encore-0135"]
 VIEUX_LAUNCHERS = ["0.1.3.3", "0.1.3.4"]
 JEUX = "versions-du-jeu"
+# Chez son launcher à partir de la 0.1.3.6 ; la 0.1.3.5 n'y reconnaît pas son instance : son programme y a aussi l'autre fin de nom.
+JEUX_ICI = "launcher/versions"
+OUVRE_CHEZ_ELLE = "0.1.3.6"
 # Fin du nom du programme : « jeu », Windows ne sait pas l'ouvrir d'un double-clic (avant la 0.1.3.5).
 PROGRAMMES = {"0.1.3.5": "exe", "0.1.3.4": "jeu", "0.1.3.3": "jeu", "0.1.2.6": "jeu"}
+SAIT_OU_ELLE_EST = "0.1.3.5"
 # Le code de la 0.1.3.4 qui se présente avec ce numéro : un launcher plus récent, avant que le vrai ne soit écrit.
 PLUS_RECENT = "0.1.3.5"
 
@@ -50,6 +54,9 @@ def installer_faux(boite, *versions):
 
 class Nouvelle(Instance):
     """Une instance au rangement de la 0.1.3.5 ; tout ce que les anciennes versions ne connaissent pas doit rester tel quel (intacte)."""
+    # Ce que garde son launcher : aucun autre n'y touche. La 0.1.3.5 et les suivantes sont ce launcher (chez_elle).
+    notes_a_elle = ("bibliotheque.json", "versions-jouees.json")
+
     def __init__(self, faite, nom, version, dans=None):
         super().__init__(faite.boite, version, habiller(faite.place, nom, version, dans))
         self.mondes, self.copies, self.marque, self.nom = faite.mondes, faite.copies, faite.marque, nom
@@ -59,7 +66,19 @@ class Nouvelle(Instance):
     def regarder(self):
         """versions-du-jeu, et ce que garde son launcher."""
         vue = photo(self.place / JEUX)
-        return vue | {f"launcher/{n}": photo(self.place / "launcher").get(n) for n in ("bibliotheque.json", "versions-jouees.json")}
+        if (self.place / JEUX_ICI).exists():
+            exposes = [d.name for d in (self.place / JEUX_ICI).iterdir() if plus_vieille(d.name, OUVRE_CHEZ_ELLE) and (d / "OrbMeka.exe").exists()]
+            self.boite.verifie(not exposes, f"chez son launcher, aucune ancienne version ne s'ouvre d'un double-clic {exposes or ''}".strip())
+            vue |= photo(self.place / JEUX_ICI)
+        # La même version, à l'une ou l'autre place, sous l'un ou l'autre nom.
+        vue = {k.replace("0.1.3.5/OrbMeka.exe", "0.1.3.5/OrbMeka.jeu"): v for k, v in vue.items()}
+        return vue | {f"launcher/{n}": photo(self.place / "launcher").get(n) for n in self.notes_a_elle}
+
+    def chez_elle(self, launcher):
+        """Ce launcher est le sien : il a le droit d'écrire ses propres notes."""
+        if not plus_vieille(numero(launcher), SAIT_OU_ELLE_EST):
+            self.notes_a_elle = ()
+        self.a_elle = self.regarder()
 
     def intacte(self, quand):
         note = lire(self.place / "instance.json")
@@ -235,7 +254,7 @@ def copie(version, boite):
     du_principal(boite, version)
     i = Nouvelle(deux_mondes(boite, version), "Test", version)
     autre = Nouvelle(deux_mondes(boite, "0.1.3.4", "T7", "T8"), "Plus récente", PLUS_RECENT)
-    chez = lambda place: {v[1]: v[2] for k, v in mondes_du_disque(place).items() if not k.startswith(("mondes-copies", "launcher")) and "/copies/" not in k}
+    chez = lambda place: {v[1]: v[2] for k, v in mondes_du_disque(place).items() if not k.startswith(("mondes-copies", "copie-des-mondes", "launcher")) and "/copies/" not in k}
     compte = lambda place: boite.launcher(version, {"faire": "instance_compter", "instance": place.as_posix()})[0]["mondes"]
     for depuis, vers, monde, quoi in ((None, i, "T1", "du jeu principal vers Test"), (i, None, "T5", "de Test vers le jeu principal"), (i, autre, "T6", "de Test vers une instance en 0.1.3.5"),
                                       (autre, i, "T7", "d'une instance en 0.1.3.5 vers Test")):
@@ -335,7 +354,11 @@ ENCORE = "Une autre version du jeu est encore ouverte : la fermer d'abord."
 
 def partie_lancee(ici, version, launcher, comme, **plus):
     """Deux mondes du jeu principal, joués dans la version récente ; son launcher lance cette ancienne version ; le joueur clique sur Jouer, puis sur Mondes."""
-    ici.jeu(launcher, {"faire": "creer", "nom": "T1", "graine": 111, "terrain": COMMUN}, {"faire": "creer", "nom": "T2", "graine": 222, "terrain": COMMUN}, {"faire": "jouer", "monde": "T1", "marque": 1}, comme=comme)
+    # À partir de la 0.1.3.6, le jeu n'ouvre plus ces mondes-là : la 0.1.3.5 les fait, et ce launcher va d'abord dans « Anciennes versions du jeu ».
+    faite_par = "0.1.3.5" if launcher == ACTUEL else launcher
+    ici.jeu(faite_par, {"faire": "creer", "nom": "T1", "graine": 111, "terrain": COMMUN}, {"faire": "creer", "nom": "T2", "graine": 222, "terrain": COMMUN}, {"faire": "jouer", "monde": "T1", "marque": 1}, comme=comme)
+    if launcher == ACTUEL:
+        plus["dans"] = ""
     actions = [{"faire": "ecran_ouvrir"}, {"faire": "ecran_cliquer", "quoi": "play"}, {"faire": "ecran_demander", "quoi": "worlds"}, {"faire": "jouer", "monde": "T1", "marque": 2, "si_ouvert": True},
                # Son propre launcher lance à son tour une plus ancienne : il écrit puis relit sa note à lui.
                {"faire": "partie_avant", "version": "0.1.2.6", "si_ouvert": True}, {"faire": "partie_apres", "si_ouvert": True}]
@@ -375,13 +398,13 @@ def encore(version, boite):
     boite.echecs += ici.echecs
 
 
-# --- Deuxième étape, à activer avec le code de la 0.1.3.5 (« actuel ») : jamais lancés avant ---
+# --- Avec le code du dépôt (« actuel »), à partir de la 0.1.3.5 ---
 
 def dans_l_instance(i, version):
     """Où son launcher cherche cette version, et sous quel nom (contrat de la 0.1.3.5) ; un code qui ne connaît pas encore versions-du-jeu : parmi celles du jeu principal."""
     if JEUX not in (preparer(ACTUEL) / "scripts" / "launcher" / "instances.gd").read_text(encoding="utf-8"):
         return {}
-    return {"ou": i.place / JEUX / numero(version), "programme": f"OrbMeka.{PROGRAMMES.get(numero(version), 'jeu')}"}
+    return {"ou": i.place / JEUX_ICI / numero(version), "programme": f"OrbMeka.{'jeu' if plus_vieille(numero(version), OUVRE_CHEZ_ELLE) else 'exe'}"}
 
 
 def instance_actuelle(boite):
@@ -394,14 +417,14 @@ def instance_actuelle(boite):
     return i
 
 
-def rejouer(i):
-    """Le joueur revient à la 0.1.3.5 : dans l'instance, page Launcher, « Jouer » cette version ; elle range les mondes et s'ouvre."""
-    partie = i.joue("Accueil") | {"si_ouvert": True}
-    entree, jouer, jouee = i.boite.jeu(ACTUEL, {"faire": "ecran_entrer", "instance": i.place.as_posix()}, {"faire": "ecran_jouer", "version": numero(ACTUEL)}, partie)
-    i.boite.verifie(jouer.get("voulu") == "home" and jouee["ok"], f"de nouveau en 0.1.3.5 : {jouer.get('voulu') or jouer.get('dit') or entree}")
+def rejouer(i, version=ACTUEL, monde="Accueil"):
+    """Le joueur revient à cette version (0.1.3.5 ou plus) : dans l'instance, page Launcher, « Jouer » ; elle range les mondes et s'ouvre."""
+    partie = i.joue(monde) | {"si_ouvert": True}
+    entree, jouer, jouee = i.boite.jeu(version, {"faire": "ecran_entrer", "instance": i.place.as_posix()}, {"faire": "ecran_jouer", "version": numero(version)}, partie)
+    i.boite.verifie(jouer.get("voulu") == "home" and jouee["ok"], f"de nouveau en {numero(version)} : {jouer.get('voulu') or jouer.get('dit') or entree}")
     if jouer.get("choisie"):
-        i.place, i.version = Path(jouer["choisie"]), ACTUEL
-    i.suivre(ACTUEL, [partie], [jouee])
+        i.place, i.version = Path(jouer["choisie"]), version
+    i.suivre(version, [partie], [jouee])
 
 
 def seance(i, version):
@@ -410,9 +433,9 @@ def seance(i, version):
     return [i.joue("Accueil"), {"faire": "creer", "nom": nom_, "graine": 5, "terrain": COMMUN}, i.joue(nom_), {"faire": "renommer", "monde": "Tout neuf", "nom": f"Tout neuf {i.marque}"}]
 
 
-@essai("retour-0135", ["0.1.3.4", "0.1.3.3", "0.1.2.6"], a_activer=True)
+@essai("retour-0135", ["0.1.3.5", "0.1.3.4", "0.1.3.3", "0.1.2.6"], attend="0.1.3.5")
 def retour(version, boite):
-    """0.1.3.5 → V → 0.1.3.5 dans la même instance, deux fois : le launcher de l'instance lance vraiment V, puis de nouveau la 0.1.3.5."""
+    """La nouvelle version → V → la nouvelle, dans la même instance, deux fois : le launcher de l'instance lance vraiment V, puis de nouveau la nouvelle."""
     i = instance_actuelle(boite)
     avant = {k: v[1] for k, v in i.montre(ACTUEL)[0].items()}
     for tour in ("un aller et retour", "un deuxième"):
@@ -430,7 +453,7 @@ def retour(version, boite):
     compte_final(boite)
 
 
-@essai("coupe-0135", ["0.1.3.3", "0.1.2.6"], a_activer=True)
+@essai("coupe-0135", ["0.1.3.3", "0.1.2.6"], attend="0.1.3.5")
 def coupe_0135(version, boite):
     """Le launcher de l'instance tué pendant qu'il range les mondes pour V ; relancé, il reprend, et rien ne manque."""
     regles = [{"existe": "mondes-places.json"}, {"dossiers": "mondes-versions", "nombre": 1}, {"dossiers": "mondes-versions", "nombre": 2}]
@@ -449,19 +472,37 @@ def coupe_0135(version, boite):
         boite.verifie(not ici.echecs, f"{quand} : {regle}" + "".join(f"\n      {e}" for e in ici.echecs))
 
 
-@essai("vieux-0135", VIEUX_LAUNCHERS, a_activer=True)
+@essai("vieux-0135", VIEUX_LAUNCHERS + ["0.1.3.5"], attend="0.1.3.5")
 def vieux_0135(version, boite):
-    """Un ancien launcher lance la vraie 0.1.3.5 dans une instance de la 0.1.3.5 (son programme est alors celui du jeu principal) : elle joue, et y reste."""
-    i = Nouvelle(instance_actuelle(boite), "Test", ACTUEL)
-    _, vus = i.lancee(version, ACTUEL, {"faire": "ecran_ouvrir"}, i.joue("Accueil"))
-    boite.verifie(Path(vus[0]["donnees"]).resolve() == i.place.resolve() and bool(vus[0]["voulu"]), f"la 0.1.3.5 s'ouvre dans « Test » : {vus[0]['dit'] or vus[0]['voulu']}")
+    """Un ancien launcher lance la nouvelle version dans une instance à elle (avant la 0.1.3.5, son programme est celui du jeu principal) : elle joue, et y reste.
+    L'instance est encore dans l'ancien dossier, le seul que ce launcher connaisse ; la 0.1.3.6 ouverte toute seule l'amène ensuite dans le nouveau."""
+    faite = instance_actuelle(boite)
+    neuf = boite.instances
+    vieux = boite.principal.parent / "OrbMeka-versions" / "OrbMeka-instances-1"
+    if neuf != vieux:
+        reste = faite.place.relative_to(neuf)
+        vieux.parent.mkdir(exist_ok=True)
+        sur(neuf).rename(vieux)
+        faite.place = vieux / reste
+    i = Nouvelle(faite, "Test", ACTUEL)
+    if version == "0.1.3.5":
+        # Son launcher cherche dans l'instance : le faux programme de cette version-là y laisse la place au vrai.
+        effacer(i.place / JEUX / numero(ACTUEL))
+        poser_programme(i.place / JEUX / numero(ACTUEL))
+        i.chez_elle(version)
+    _, vus = i.lancee(version, ACTUEL, {"faire": "ecran_ouvrir"}, i.joue("Accueil"), **({"ou": i.place / JEUX / numero(ACTUEL)} if version == "0.1.3.5" else {}))
+    boite.verifie(Path(vus[0]["donnees"]).resolve() == i.place.resolve() and bool(vus[0]["voulu"]), f"la {numero(ACTUEL)} s'ouvre dans « Test » : {vus[0]['dit'] or vus[0]['voulu']}")
+    boite.verifie(i.place == vieux / "Test", f"elle n'a pas bougé pendant qu'on y joue : {i.place.relative_to(boite.principal.parent)}")
     i.intacte(f"lancée par le launcher {version}")
     i.controle(f"lancée par le launcher {version}", "dossiers")
+    boite.jeu(ACTUEL, {"faire": "ecran_ouvrir"})
+    boite.verifie(i.place == boite.principal.parent / "OrbMeka-bureau" / "instances" / "Test" and not vieux.exists(), f"ouverte toute seule, la {numero(ACTUEL)} l'amène : {i.place.relative_to(boite.principal.parent)}")
+    i.controle("amenée", "dossiers")
 
 
-@essai("encore-0135", ["0.1.3.2", "0.1.3.3", "0.1.3.4"], a_activer=True)
+@essai("encore-0135", ["0.1.3.2", "0.1.3.3", "0.1.3.4", "0.1.3.5"], attend="0.1.3.5")
 def encore_0135(version, boite):
-    """f, avec le vrai launcher de la 0.1.3.5 : lancée dans le jeu principal, l'ancienne version joue ; à sa fermeture, la note est lue et s'en va."""
+    """f, avec le launcher de la nouvelle version : lancée dans le jeu principal, l'ancienne version joue ; à sa fermeture, la note est lue et s'en va."""
     rendu, vu = partie_lancee(boite, version, ACTUEL, "")
     boite.verifie(vu == "joue", f"la {version} {vu} ; note pendant la partie : {rendu['notes']}")
     restes = [n for n in ("retour.json", "retour-en-cours.json", "partie-en-cours.json") if (boite.principal / "launcher" / n).exists() and "lignes" in lire(boite.principal / "launcher" / n)]

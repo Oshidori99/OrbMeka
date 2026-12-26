@@ -32,18 +32,20 @@ static func arrange(data: String, version: String) -> bool:
 		if Folders.Files.held(data.path_join("launcher"), Folders.OPEN_FILE):
 			last_error = "Cette instance est encore ouverte dans une autre fenêtre du jeu : la fermer d'abord."
 			return false
-		if not _arrange(data, version):
-			return false
-		if Folders.knows(version) and Folders.on(data):
+		_arranging = data
+		var done := _arrange(data, version)
+		if done and Folders.knows(version) and Folders.on(data):
+			_name_copies(data, version)
 			# La première lecture finit le travail : monde.json complets, copies de sécurité à leur place.
 			load(TREE).new(data.path_join(Folders.LIST))
-		return true)
+		_arranging = ""
+		return done)
 
 static func _arrange(data: String, version: String) -> bool:
 	if settled(data, version):
 		return true
 	Folders.during = data
-	var done := to_folders(data) and (Folders.knows(version) or to_lists(data, version))
+	var done := to_folders(data) and (Folders.copies_ready(data, version) or _name_copies(data, version) if Folders.knows(version) else to_lists(data, version))
 	Folders.during = ""
 	Folders.forget_copies(data)
 	return done
@@ -76,7 +78,7 @@ static func settled(data: String, version: String) -> bool:
 	if not FileAccess.file_exists(data.path_join(Folders.INSTANCE)):
 		return true
 	if Folders.knows(version):
-		return not Folders.unsettled(data)
+		return not Folders.unsettled(data) and Folders.copies_ready(data, version)
 	return not Folders.once(data) or str(Folders.read(data.path_join(PLAN)).get("pret", "")) == _kind(version)
 
 # Ce que cherche une version d'avant : une seule liste, les trois, ou les trois avec les copies de sécurité dans chaque monde.
@@ -87,6 +89,64 @@ static func _kind(version: String) -> String:
 
 static func settle(data: String) -> bool:
 	return _alone(data, _arrange.bind(data, str(Folders.read(data.path_join(Folders.INSTANCE)).get("version", Folders.SINCE))))
+
+# --- Le nom du dossier des copies de sécurité (0.1.3.6 : « copie-des-mondes », « mondes-copies » avant) ---
+
+# L'instance que ce programme range en ce moment (dans un fil).
+static var _arranging := ""
+
+# À chaque lecture des mondes (world_tree.gd). Ouverte aussi dans une autre fenêtre, ou dans une partie : une autre fois.
+static func name_copies(data: String) -> void:
+	var version := str(Folders.read(data.path_join(Folders.INSTANCE)).get("version", ""))
+	if _arranging == data or not FileAccess.file_exists(data.path_join(Folders.INSTANCE)) or Folders.misnamed_copies(data, version).is_empty() or Folders.Files.held(data.path_join("launcher"), Folders.OPEN_FILE):
+		return
+	_alone(data, _name_copies.bind(data, version))
+	last_error = ""
+
+# D'un seul coup : toutes sous le nouveau nom, ou toutes sous l'ancien. Un programme y écrit une copie, l'explorateur y est ouvert : Windows refuse, rien n'a bougé.
+static func _name_copies(data: String, version: String) -> bool:
+	var from := Folders.misnamed_copies(data, version)
+	var to := data.path_join(Folders.copies_name(version))
+	if from.is_empty() or (from.get_file() == Folders.OLD_COPIES and not DirAccess.dir_exists_absolute(to) and _too_long(data)):
+		return true
+	last_error = USED % from.get_file()
+	Folders.forget_copies(data)
+	# Vide, il laisse sa place ; un lien du joueur vers un autre disque, jamais.
+	if DirAccess.dir_exists_absolute(to) and not DirAccess.open(data).is_link(to.get_file()) and (_names(to) + Folders.names_in(to, true)).is_empty():
+		_remove(to)
+	var done := _join_copies(from, to) if DirAccess.dir_exists_absolute(to) else _rename(from, to)
+	Folders.forget_copies(data)
+	if done:
+		last_error = ""
+	return done
+
+# Le nouveau nom a 3 lettres de plus. Un monde au nom très long, chez un joueur au nom très long : Windows ne lirait plus ses copies ; elles gardent l'ancien.
+# 72 : la fin de la plus longue adresse, « /2026-12-26 14h30 - version 0.1.3.36 (12)/zones/zone_-48_-6_-48.bin.tmp ».
+static func _too_long(data: String) -> bool:
+	return _names(data.path_join(Folders.OLD_COPIES)).any(func(name: String) -> bool:
+		return data.path_join(Folders.COPIES).path_join(name).length() + 72 > Folders.DEEPEST)
+
+# Les deux dossiers sont là (une sauvegarde remise à la main, une ancienne version du jeu) : ce que contient l'un rejoint l'autre, sans jamais rien remplacer.
+static func _join_copies(from: String, to: String) -> bool:
+	var homes := {}
+	for name: String in _names(to):
+		var id: Variant = Folders.read(to.path_join(name).path_join(Folders.COPIES_NOTE)).get("id")
+		if id is String and not id.is_empty():
+			homes[id] = name
+	for name: String in _names(from):
+		var home := from.path_join(name)
+		var same: String = homes.get(str(Folders.read(home.path_join(Folders.COPIES_NOTE)).get("id", "")), "")
+		# Une reprise arrêtée au milieu y a laissé une partie du monde : ce dossier vient entier, et elle se finira.
+		if not same.is_empty() and not [Copies.BEFORE, Copies.READY].any(func(part: String) -> bool: return DirAccess.dir_exists_absolute(home.path_join(part))):
+			if not Copies._gather(home, to.path_join(same)):
+				return false
+			_remove(home.path_join(Folders.COPIES_NOTE))
+			_remove(home)
+		# Le reste : les copies d'un autre monde, ou des fichiers du joueur.
+		if DirAccess.dir_exists_absolute(home) and not _rename(home, to.path_join(Folders.free_home(_names(to), name))):
+			return false
+	_remove(from)
+	return true
 
 # --- Lire et écrire les anciennes listes, telles quelles ---
 
@@ -293,19 +353,19 @@ static func _place_for(data: String, names: Dictionary, list: String, sub: Strin
 	return names[key]
 
 # Un sous-dossier d'avant ne prend jamais la place d'un monde, ni celle d'un dossier qui a des propriétés : ses mondes deviendraient protégés sans que le
-# joueur l'ait demandé. Un simple dossier du même nom sert.
+# joueur l'ait demandé ; ou, dans une exception (0.1.3.6), ne le seraient plus. Un simple dossier du même nom sert.
 static func _is_taken(data: String, parent: String, name: String, used: Array) -> bool:
 	var place := name if parent.is_empty() else parent.path_join(name)
 	if place.to_lower() in used or (parent.is_empty() and name.to_lower() in [Folders.OLD_NAME.to_lower(), Folders.SAFE_NAME.to_lower()]):
 		return true
 	var note := Folders.property(data, place)
-	if Folders.is_world(Folders.worlds_root(data).path_join(place)) or Folders.guard_in(note) or not Folders.old_in(note).is_empty():
+	if Folders.is_world(Folders.worlds_root(data).path_join(place)) or Folders.guard_in(note) or not Folders.old_in(note).is_empty() or note.has(Folders.EXCEPT):
 		return true
 	return parent.is_empty() and _lines(data, "default").any(func(line: Dictionary) -> bool: return str(line.get("folder", line.id)).to_lower() == name.to_lower())
 
 static func _make(data: String, place: String) -> bool:
 	var folder := Folders.worlds_root(data).path_join(place)
-	if DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(folder)) in [OK, ERR_ALREADY_EXISTS] and DirAccess.dir_exists_absolute(folder):
+	if Folders.Files.make_dirs(folder) and DirAccess.dir_exists_absolute(folder):
 		return true
 	last_error = "Le dossier « %s » n'a pas pu être créé." % place.get_file()
 	return false
@@ -345,9 +405,7 @@ static func folder_name(raw: String) -> String:
 	name = name.lstrip(".").rstrip(" .")
 	if name.is_empty():
 		name = "Dossier"
-	if name.to_lower() == Folders.COPIES_INSIDE or name.get_slice(".", 0).to_upper() in Store.RESERVED_NAMES:
-		name += "_"
-	return name
+	return name + "_" if name.to_lower() == Folders.COPIES_INSIDE else Folders.Files.allowed(name)
 
 # Un monde de cette liste va dans ce dossier de mondes/. Son dossier manque : sa ligne reste, rien n'est recréé. was : ce qu'en dit le plan ({} : rien).
 static func _to_folder(data: String, list: String, line: Dictionary, place: String, was: Dictionary) -> bool:
@@ -501,9 +559,9 @@ static func to_lists(data: String, version: String) -> bool:
 	for each: Array in moves:
 		if not _to_list(data, each[0], each[1], each[2], each[3]):
 			return false
-	# Les autres versions du jeu ne lisent que des noms de dossiers propres.
+	# Les autres versions du jeu ne lisent que des noms de dossiers propres (« nul.1_ », donné par l'une d'elles, n'en est pas un : elles cacheraient ce monde).
 	for item: Dictionary in tree.worlds:
-		if tree.places[item.id].is_empty() and not Store.valid_folder_name(item.folder) and not _to_list(data, item, "default", tree.world_folder(item.id), item.name):
+		if tree.places[item.id].is_empty() and Store.clean_folder_name(item.folder) != item.folder and not _to_list(data, item, "default", tree.world_folder(item.id), item.name):
 			return false
 	# Les simples noms : seulement ceux que l'ancienne version ne verra pas (dossiers protégés).
 	var hidden: Array = Folders.scan(data).worlds.filter(func(each: Dictionary) -> bool: return not each.inside.is_empty()).map(func(each: Dictionary) -> String: return each.path.replace("/", " › "))
@@ -626,7 +684,7 @@ static func _sent_place(data: String, list: String, sub: String) -> String:
 	var wanted := folder_name(sub) if not sub.is_empty() else ""
 	if wanted.is_empty():
 		return parent
-	for each: Dictionary in Folders.scan(data).folders:
+	for each: Dictionary in Folders.scan(data).folders.filter(func(folder: Dictionary) -> bool: return folder.no.is_empty()):
 		var before := _dictionary(Folders.property(data, each.path).get(Folders.BEFORE))
 		if Folders.parent_of(each.path) == parent and str(before.get("sous", "")) == sub and str(before.get("dossier")) == each.path.get_file():
 			return each.path
@@ -661,6 +719,9 @@ static func _same_place(data: String, source: String, inside: String) -> String:
 		if fresh:
 			property.erase("format")
 			property.erase(Folders.BEFORE)
+			# Une exception qui vaut là-bas suit, avec sa nouvelle adresse.
+			var found: Array = Folders.scan(source).folders if property.has(Folders.EXCEPT) else []
+			property.merge(Folders.only_no(property, Folders.no_in(property, path).filter(func(key: String) -> bool: return Folders.rules(found, key).get(path, {}).get("no") == path), place), true)
 			_mark(data, next, property)
 		place = next
 	return place

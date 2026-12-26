@@ -15,8 +15,13 @@ const RESERVED := "^(?i)(con|prn|aux|nul|com\\d|lpt\\d)(\\..*)?$"
 var data := ""
 # Identifiant → dossier où il est rangé (« Souvenirs/Été » ; "" : directement dans mondes/).
 var places := {}
-# Tous les dossiers, dans l'ordre de l'écran : [{"path", "old", "guard", "deep"}] (leurs propres propriétés ; celles d'un parent : old_of, guard_of).
-var folders: Array = []
+# Tous les dossiers, dans l'ordre de l'écran : [{"path", "old", "guard", "no", "deep"}] (leurs propres propriétés ; celles d'un parent : old_of, guard_of).
+var folders: Array = []:
+	set(value):
+		folders = value
+		_rules = {}
+# Ce qui vaut vraiment pour chacun (Folders.rules), gardé tant qu'ils n'ont pas été relus : {"guard" ou "old": ...}.
+var _rules := {}
 # Ce qui est là, mais ne peut pas s'ouvrir ici : [{"id", "name", "place", "folder": son adresse ("" : introuvable), "why": "future", "damaged", "deep" ou "lost"}].
 var blocked: Array = []
 # Où créer le prochain monde (le dossier ouvert à l'écran).
@@ -40,6 +45,7 @@ func _load_worlds() -> void:
 	worlds_root = Folders.worlds_root(data)
 	if Folders.unsettled(data) and not Layout.settle(data):
 		load_notice = "Des mondes ne sont pas encore rangés : %s Rien n'est perdu, le jeu réessaiera." % Layout.last_error
+	Layout.name_copies(data)
 	Copies.recover_all(data)
 	_read_folders()
 
@@ -233,6 +239,7 @@ func _one_main() -> void:
 			main = each.path
 		elif each.old == Folders.MAIN and Folders.set_property(data, each.path, {Folders.OLD: Folders.YES}):
 			each.old = Folders.YES
+	_rules = {}
 
 static func _why(each: Dictionary, base: Dictionary) -> String:
 	if not each.state.is_empty():
@@ -246,10 +253,12 @@ static func _name_of(base: Dictionary, folder: String, name: String, line: Dicti
 		if base[Store.PLACE] == folder or str(base.get(Store.NEXT, "")) == folder:
 			return name
 	else:
-		# Écrit par une autre version : son dossier vient de son nom, parfois avec un numéro ; les tout premiers, de leur identifiant.
-		var clean := Store.clean_folder_name(name)
-		var short := RegEx.create_from_string(" \\(\\d+\\)$").sub(folder, "")
-		if folder in [clean, str(line.get("folder", "")), str(base.get("id", ""))] or (short != folder and clean.begins_with(short)):
+		# Écrit par une autre version : son dossier vient de son nom, parfois avec un numéro (avant la 0.1.3.6, avec une espace devant pour « ... suite ») ; les
+		# tout premiers, de leur identifiant.
+		var clean := Store.clean_folder_name(name, Store.Files.refused(folder))
+		var plain := folder.lstrip(" ")
+		var short := RegEx.create_from_string(" \\(\\d+\\)$").sub(plain, "")
+		if plain == clean or folder in [str(line.get("folder", "")), str(base.get("id", ""))] or (short != plain and clean.begins_with(short)):
 			return name
 	return folder.left(MAX_NAME_LENGTH).strip_edges()
 
@@ -395,6 +404,31 @@ const TOO_DEEP := "Trop de dossiers les uns dans les autres : raccourcir un nom.
 const GUARDED := "« %s » est dans un dossier protégé : le sortir d'abord de ce dossier."
 
 func delete_world(id: String, keep_copies := false) -> bool:
+	return _take_off(id, func(item: Dictionary, folder: String, kept: String) -> bool:
+		var going := worlds_root.path_join(GOING + id)
+		if DirAccess.rename_absolute(ProjectSettings.globalize_path(folder), ProjectSettings.globalize_path(going)) != OK:
+			last_error = "« %s » est utilisé par un autre programme : fermer l'explorateur, puis réessayer." % item.name
+			return false
+		Store.delete_folder(going)
+		_stay(id, false)
+		if not keep_copies or Copies.count(kept) == 0:
+			Store.delete_folder(kept)
+		return true)
+
+# 0.1.3.6 (#444) : pareil, mais rien n'est effacé : le monde va à la Poubelle du bureau, avec ses copies de sécurité (keep_copies : elles restent ici). Un
+# ancien monde gardé exprès directement dans mondes/ reste noté : remis à sa place, il ne se range pas tout seul.
+func trash_world(id: String, keep_copies := false) -> bool:
+	return _take_off(id, func(item: Dictionary, folder: String, kept: String) -> bool:
+		var bin: GDScript = load("res://scripts/launcher/trash_bin.gd")
+		var with_them := DirAccess.dir_exists_absolute(kept) and not (keep_copies and Copies.count(kept) > 0)
+		if not bin.put_world(data, folder, kept if with_them else "", _as_kept(item)):
+			last_error = bin.last_error
+			return false
+		Folders.forget_copies(data)
+		return true)
+
+# Un monde s'en va : les refus d'abord, puis sa ligne, puis action(monde, son dossier, celui de ses copies). Un échec laisse tout comme avant.
+func _take_off(id: String, action: Callable) -> bool:
 	last_error = ""
 	var folder := world_folder(id)
 	if folder.is_empty():
@@ -410,28 +444,24 @@ func delete_world(id: String, keep_copies := false) -> bool:
 		last_error = INSIDE % item.name
 		return false
 	var kept := Copies.home(folder)
-	for index in range(worlds.size()):
-		if worlds[index].id == id:
-			var removed: Dictionary = worlds[index]
-			worlds.remove_at(index)
-			if not _save_worlds():
-				worlds.insert(index, removed)
-				return false
-			break
-	var going := worlds_root.path_join(GOING + id)
-	if DirAccess.rename_absolute(ProjectSettings.globalize_path(folder), ProjectSettings.globalize_path(going)) != OK:
-		worlds.append(item)
-		_save_worlds()
-		last_error = "« %s » est utilisé par un autre programme : fermer l'explorateur, puis réessayer." % item.name
+	var index := range(worlds.size()).find_custom(func(at: int) -> bool: return worlds[at].id == id)
+	var removed: Dictionary = worlds[index]
+	worlds.remove_at(index)
+	if not _save_worlds():
+		worlds.insert(index, removed)
 		return false
-	Store.delete_folder(going)
-	_stay(id, false)
+	if not action.call(item, folder, kept):
+		var refused := last_error
+		# Toujours à sa place : sa ligne revient. Sinon, jamais une ligne sans dossier : une ancienne version le recréerait vide.
+		if DirAccess.dir_exists_absolute(folder):
+			worlds.insert(index, removed)
+			_save_worlds()
+		last_error = refused
+		return false
 	_written.erase(id)
 	_extras.erase(id)
 	_newer.erase(id)
 	places.erase(id)
-	if not keep_copies or Copies.count(kept) == 0:
-		Store.delete_folder(kept)
 	return true
 
 # Une ligne dont le dossier est introuvable : seule la ligne s'en va.
@@ -511,21 +541,45 @@ func inner_worlds(id: String) -> Array:
 	var path := Folders.inside(data, world_folder(id))
 	return worlds.filter(func(item: Dictionary) -> bool: return places.get(item.id, "") == path or places.get(item.id, "").begins_with(path + "/")) + blocked.filter(func(each: Dictionary) -> bool: return each.place == path or each.place.begins_with(path + "/")) if not path.is_empty() else []
 
-# D'où vient une propriété, ce dossier ou celui du dessus le plus proche : {"value", "from": chemin} ({} : aucune).
+# D'où vient une propriété, ce dossier ou un du dessus (la règle : Folders.rules) : {"value", "from": chemin} ({} : aucune).
 func _property_of(path: String, key: String) -> Dictionary:
-	var place := path
-	while not place.is_empty():
-		var each := folder_named(place)
-		if not each.is_empty() and (each[key] is bool and each[key] or each[key] is String and not each[key].is_empty()):
-			return {"value": each[key], "from": place}
-		place = Folders.parent_of(place)
-	return {}
+	var from: String = _rule_of(path, key).from
+	return {} if from.is_empty() else {"value": folder_named(from)[key], "from": from}
+
+func _rules_for(key: String) -> Dictionary:
+	if not _rules.has(key):
+		_rules[key] = Folders.rules(folders, key)
+	return _rules[key]
+
+func _rule_of(path: String, key: String) -> Dictionary:
+	return _rules_for(key).get(shown_place(path), {"from": "", "no": ""})
 
 func old_of(path: String) -> Dictionary:
 	return _property_of(path, "old")
 
 func guard_of(path: String) -> Dictionary:
 	return _property_of(path, "guard")
+
+# 0.1.3.6 (#449) : le dossier qui refuse cette propriété ("guard" ou "old") d'un dossier du dessus : celui-ci, ou un du dessus ; "" : aucun.
+func exception_of(path: String, key: String) -> String:
+	return _rule_of(path, key).no
+
+# Les exceptions à ce que donne ce dossier : [chemins].
+func exceptions_to(path: String, key: String) -> Array:
+	var rules := _rules_for(key)
+	return rules.keys().filter(func(each: String) -> bool: return rules[each].no == each and rules[Folders.parent_of(each)].from == path)
+
+# Combien de mondes ne seraient plus protégés si ce dossier ne l'était plus : ceux des sous-dossiers qui le sont eux-mêmes n'en sont pas.
+func exposed_by(path: String) -> int:
+	var after := folders.duplicate(true)
+	for each: Dictionary in after:
+		if each.path == path:
+			each.guard = false
+			each.no = ["guard"]
+	var now := Folders.guards(folders)
+	var then := Folders.guards(after)
+	var places_of: Array = worlds.map(func(item: Dictionary) -> String: return places[item.id]) + blocked.map(func(each: Dictionary) -> String: return each.place)
+	return places_of.filter(func(place: String) -> bool: return Folders.holds(now, place) and not Folders.holds(then, place)).size()
 
 func guarded(id: String) -> bool:
 	return not guard_of(places.get(id, "")).is_empty()
@@ -596,15 +650,40 @@ func arrange_folder(path: String, raw: String, parent: String) -> String:
 				if ProjectSettings.globalize_path(_item_folder(item)).length() + longer > Folders.ROOM:
 					last_error = TOO_DEEP
 					return ""
+	var exceptions: Variant = _exceptions_in(path, Folders.parent_of(to) == Folders.parent_of(path))
+	if exceptions == null:
+		last_error = "Impossible d'écrire dans ce dossier."
+		return ""
 	if DirAccess.rename_absolute(ProjectSettings.globalize_path(worlds_root.path_join(path)), ProjectSettings.globalize_path(worlds_root.path_join(to))) != OK:
 		last_error = "« %s » est utilisé par un autre programme : fermer l'explorateur, puis réessayer." % path.get_file()
 		return ""
+	# Arrêté ici, ces exceptions ne valent plus : protégé, jamais l'inverse.
+	for each: String in exceptions:
+		var now := to + each.trim_prefix(path)
+		Folders.set_property(data, now, Folders.only_no(Folders.property(data, now), exceptions[each], Folders.parent_of(now)))
 	_follow(path, to)
 	# Les copies des mondes supprimés aussi : ils reviennent là où ils étaient.
 	Folders.move_copies(data, path, to)
 	_refresh_folders()
 	_write_names()
 	return to
+
+# Avant de changer un dossier de place : ce que lui et ses sous-dossiers refuseront encore après, {chemin: [propriétés]}. Seulement renommé : tout ;
+# rangé ailleurs : seulement ce qui vient d'un dossier qui part avec eux, ils prennent le reste de leur nouvelle place. Une exception qui ne vaut déjà
+# plus (déplacée dans l'explorateur) est oubliée maintenant : elle ne revient jamais toute seule. null : impossible de l'écrire.
+func _exceptions_in(path: String, renamed: bool) -> Variant:
+	var result := {}
+	for each: Dictionary in folders:
+		if each.path != path and not each.path.begins_with(path + "/"):
+			continue
+		var above := Folders.parent_of(each.path)
+		var note := Folders.property(data, each.path)
+		if note.has(Folders.EXCEPT) and not Folders.set_property(data, each.path, Folders.only_no(note, each.no, above)):
+			return null
+		if not each.no.is_empty():
+			result[each.path] = each.no.filter(func(key: String) -> bool:
+				return renamed or (_rule_of(above, key).from + "/").begins_with(path + "/"))
+	return result
 
 # Un dossier de mondes/ a changé d'adresse : tout ce qui est dedans suit. Vrai : quelque chose a suivi.
 func _follow(path: String, to: String) -> bool:
@@ -659,7 +738,7 @@ func set_old(path: String, value: String) -> bool:
 		return false
 	if _gone(path):
 		return false
-	if not Folders.set_property(data, path, {Folders.OLD: null if value.is_empty() else value}):
+	if not _set_own(path, "old", value, value.is_empty(), value == Folders.YES):
 		last_error = "Impossible d'écrire dans ce dossier."
 		return false
 	if value == Folders.MAIN:
@@ -669,11 +748,26 @@ func set_old(path: String, value: String) -> bool:
 	_refresh_folders()
 	return true
 
+# « Non » (none) alors qu'un dossier du dessus dit « Oui » : ce dossier y fait exception (Folders.no_in) ; « Oui » de nouveau (back) : il hérite comme avant.
+func _set_own(path: String, key: String, value: Variant, none: bool, back: bool) -> bool:
+	var above := Folders.parent_of(path)
+	var given: bool = not above.is_empty() and not _rule_of(above, key).from.is_empty()
+	var note := Folders.property(data, path)
+	var refused := Folders.no_in(note, path)
+	var was := key in refused
+	refused.erase(key)
+	if none and given:
+		refused.append(key)
+	var values := Folders.only_no(note, refused, above)
+	if not key in refused:
+		values[Folders.PROPERTIES[key]] = null if none or (back and was and given) else value
+	return Folders.set_property(data, path, values)
+
 func set_guard(path: String, guard: bool) -> bool:
 	last_error = ""
 	if not folder_named(path).is_empty() and _gone(path):
 		return false
-	if folder_named(path).is_empty() or not Folders.set_property(data, path, {Folders.GUARD: true if guard else null}):
+	if folder_named(path).is_empty() or not _set_own(path, "guard", true, not guard, guard):
 		last_error = "Impossible d'écrire dans ce dossier."
 		return false
 	_refresh_folders()
@@ -701,9 +795,10 @@ func _put(id: String, to: String) -> bool:
 		last_error = "Ce dossier n'existe plus."
 		return false
 	var from: String = places[id]
-	if from == to:
-		return true
 	var item: Dictionary = worlds[index]
+	var refused := Store.Files.refused(item.folder)
+	if from == to and not refused:
+		return true
 	var old_folder := _item_folder(item)
 	if away(id):
 		return false
@@ -711,7 +806,7 @@ func _put(id: String, to: String) -> bool:
 		last_error = INSIDE % item.name
 		return false
 	var home := worlds_root.path_join(to)
-	var name := Store.unique_folder_name(item.folder, Folders.taken_in(home)) if Store.valid_folder_name(item.folder) else Folders.free_name(Folders.taken_in(home), item.folder)
+	var name := Store.unique_folder_name(item.name if refused else item.folder, Folders.taken_in(home)) if Store.valid_folder_name(item.folder) else Folders.free_name(Folders.taken_in(home), item.folder)
 	if Folders.too_deep(home.path_join(name)):
 		last_error = TOO_DEEP
 		return false
@@ -731,6 +826,12 @@ func _put(id: String, to: String) -> bool:
 	after.folder = name
 	worlds[index] = after
 	return _save_worlds()
+
+# Avant de l'ouvrir (0.1.3.6) : le dossier « nul.1_ » d'un monde devient « _nul.1 » ; une version plus ancienne n'enregistre rien de ce qu'on creuse dans le
+# premier. Le monde garde son nom. Impossible (tenu par un autre programme) : son dossier reste comme il est, et cette version sait y écrire.
+func leave_refused_name(id: String) -> void:
+	if Store.Files.refused(find_world(id).get("folder", "")):
+		_put(id, places[id])
 
 # Un monde trop profond, abîmé ou d'une version plus récente : on peut encore le ranger ailleurs, ses fichiers ne changent pas.
 func _put_blocked(id: String, to: String) -> bool:

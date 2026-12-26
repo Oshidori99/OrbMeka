@@ -1,7 +1,7 @@
 extends SceneTree
 # 0.1.3.5 (#445) : un launcher par instance : ses versions du jeu dans son dossier, reprises de ce PC sans téléchargement, le double-clic bloqué pour les
 # anciennes (OrbMeka.jeu), la case qui les autorise, l'instance reconnue à la place du programme, sa bibliothèque, ce qui part avec elle, et la note du
-# retour dans le jeu principal. Tout dans un dossier d'essai ; les « programmes » sont de petits fichiers, aucun n'est lancé.
+# retour dans le dossier OrbMeka. Tout dans un dossier d'essai ; les « programmes » sont de petits fichiers, aucun n'est lancé.
 const Launcher = preload("res://scripts/menus/launcher.gd")
 const Library = preload("res://scripts/launcher/launcher_library.gd")
 const Instances = preload("res://scripts/launcher/instances.gd")
@@ -88,6 +88,7 @@ func _run() -> void:
 	_check_bring()
 	_check_box()
 	_check_place()
+	_check_moved()
 	_check_library()
 	_check_removed()
 	_check_interrupted()
@@ -112,9 +113,9 @@ func _check_bring() -> void:
 	install(Launcher.root, NEXT)
 	var path := Instances.create("", "Test", NEXT)
 	check(path == Instances.root.path_join("Test") and Instances.name_of(path) == "Test" and Instances.version_of(path) == NEXT, "a new instance: a folder with its name alone")
-	check(note_of(path).launcher == float(Instances.LAUNCHER) and note_of(path).rangement == 1.0 and Instances.launcher_of(path) == 2, "it keeps the number of its launcher, and of how it is laid out")
+	check(note_of(path).launcher == float(Instances.DESK) and note_of(path).rangement == 1.0 and Instances.launcher_of(path) == 3, "it keeps the number of the desk (still under « launcher », which 0.1.3.5 reads), and of how it is laid out")
 	Instances.choose(path)
-	var place := path.path_join("versions-du-jeu")
+	var place := path.path_join("launcher/versions")
 	check(Launcher.home == Instances.versions_of(path) and Launcher.home != Launcher.root and Launcher.installed().is_empty() and Launcher.executable(OLDER).is_empty(), "its launcher only has its own versions: none yet")
 	var launcher := Launcher.new()
 	var asked := [0]
@@ -129,7 +130,7 @@ func _check_bring() -> void:
 	check(Array(DirAccess.get_directories_at(place)).size() == 2 and launcher.step.is_empty() and launcher.error.is_empty(), "no draft left")
 	# Enlevée d'ici, elle reste là-bas.
 	check(Launcher.remove_version(OLDER) and not DirAccess.dir_exists_absolute(place.path_join(OLDER)) and text(Launcher.root.path_join(OLDER).path_join("OrbMeka.exe")) == "programme " + OLDER, "removed from the instance: still whole in the main game")
-	# D'une instance vers le jeu principal : le nom habituel revient.
+	# D'une instance vers le dossier OrbMeka : le nom habituel revient.
 	install(place, "0.1.1.1", "OrbMeka.jeu")
 	Instances.choose("")
 	check(Launcher.home.is_empty() and Launcher.installed().size() == 2 and Launcher.executable("0.1.1.1").is_empty(), "the main game does not have the versions of an instance")
@@ -196,9 +197,12 @@ func _check_box() -> void:
 
 func _check_place() -> void:
 	var path := Instances.root.path_join("Test")
-	var program := path.path_join("versions-du-jeu").path_join(NEXT).path_join("OrbMeka.exe")
+	var program := path.path_join("launcher/versions").path_join(NEXT).path_join("OrbMeka.exe")
 	check(Instances.home_of_program(program) == path, "a program in an instance knows it")
 	check(Instances.home_of_program(program.replace("/", "\\")) == path, "whatever the slashes")
+	check(Instances.home_of_program(path.path_join("versions-du-jeu").path_join(NEXT).path_join("OrbMeka.exe")) == path, "where the 0.1.3.5 keeps it too")
+	check(Instances.home_of_program(path.path_join(Instances.TRIED_VERSIONS).path_join(NEXT).path_join("OrbMeka.exe")) == path, "and where it was for a day")
+	check(Instances.home_of_program(path.path_join("versions").path_join(NEXT).path_join("OrbMeka.exe")).is_empty(), "a folder « versions » of the player is not that place")
 	# Sous Linux (l'Action GitHub), des majuscules font un autre dossier.
 	if OS.has_feature("windows"):
 		check(Instances.home_of_program(program.to_upper().replace("/", "\\")).to_lower() == path.to_lower(), "whatever the capitals")
@@ -208,6 +212,178 @@ func _check_place() -> void:
 	Instances.choose(path)
 	check(Page.runs_from(NEXT, program) and Page.runs_from(NEXT, Launcher.executable(NEXT)) and not Page.runs_from(OLDER, program), "its own version is never offered for removal, opened from its folder or by the launcher")
 	Instances.choose("")
+
+# --- Venues de l'ancienne place (0.1.3.6) ---
+
+func _check_moved() -> void:
+	var path := Instances.create("", "D'avant", NEXT)
+	var old := path.path_join("versions-du-jeu")
+	var new := path.path_join("launcher/versions")
+	install(old, "0.1.3.5")
+	install(old, NEXT)
+	install(old, OLDER, "OrbMeka.jeu")
+	put(old.path_join("mes notes/a.txt"), "à moi")
+	if OS.has_feature("windows"):
+		var used := FileAccess.open(old.path_join(NEXT).path_join("OrbMeka.exe"), FileAccess.READ)
+		Instances.choose(path)
+		check(not DirAccess.dir_exists_absolute(new) and Launcher.home.ends_with("/versions-du-jeu") and not Launcher.home.ends_with("launcher/versions") and Launcher.installed().size() == 3, "one of them still open: they stay there this time, and all work")
+		used.close()
+	Instances.choose("")
+	Instances.choose(path)
+	check(not DirAccess.dir_exists_absolute(old) and Launcher.home.ends_with("/launcher/versions") and Launcher.installed().size() == 3, "then they are with its launcher")
+	check(files(new.path_join(NEXT)).has("OrbMeka.exe") and text(new.path_join("0.1.3.5/OrbMeka.jeu")) == "programme 0.1.3.5" and files(new.path_join("0.1.3.5")).size() == 3 and files(new.path_join(OLDER)).has("OrbMeka.jeu"), "the 0.1.3.5 would not know its instance there: no double click")
+	check(text(new.path_join("mes notes/a.txt")) == "à moi", "what the player put there came along")
+	# Une 0.1.3.5 jouée là en remet à l'ancienne place.
+	install(old, NEXT)
+	install(old, OLD)
+	Instances.choose("")
+	check(Instances.versions_on_pc().has(OLD), "known before they move")
+	Instances.choose(path)
+	check(not DirAccess.dir_exists_absolute(old) and Launcher.installed().size() == 4 and text(new.path_join(NEXT).path_join("OrbMeka.exe")) == "programme " + NEXT and files(new.path_join(OLD)).has("OrbMeka.jeu"), "only the missing one comes, the other was there twice")
+	install(old, OLD)
+	put(old.path_join(OLD).path_join("sous-dossier/b.txt"), "à moi aussi")
+	Instances.choose("")
+	Instances.choose(path)
+	check(text(old.path_join(OLD).path_join("sous-dossier/b.txt")) == "à moi aussi" and Launcher.home.ends_with("/launcher/versions"), "never a file of the player")
+	# Une version du jeu d'avant les instances, jouée là, les télécharge directement dans launcher/ ; ses fichiers à elle restent.
+	var launcher := path.path_join("launcher")
+	install(launcher, "0.1.2.5")
+	install(launcher, NEXT)
+	put(launcher.path_join("0.1.2.4/reste.zip"), "pas fini")
+	Instances.choose("")
+	Instances.choose(path)
+	check(files(new.path_join("0.1.2.5")).has("OrbMeka.jeu") and not DirAccess.dir_exists_absolute(launcher.path_join("0.1.2.5")) and not DirAccess.dir_exists_absolute(launcher.path_join(NEXT)) and text(new.path_join(NEXT).path_join("OrbMeka.exe")) == "programme " + NEXT, "the ones an old version put beside come too, once each")
+	check(text(launcher.path_join("0.1.2.4/reste.zip")) == "pas fini", "not a folder without its program")
+	if OS.has_feature("windows"):
+		_check_links(path, launcher, new)
+		_check_playing(path, old, new)
+	Instances.choose("")
+	check(Instances._remove_versions(path) and not DirAccess.dir_exists_absolute(new.path_join(NEXT)) and text(new.path_join("mes notes/a.txt")) == "à moi", "all erased with it, from both places")
+	Essais._remove_folder(ProjectSettings.localize_path(path))
+	Instances._sweep()
+
+# Une version joue pendant qu'une autre fenêtre s'ouvre : Windows laisserait renommer son programme, et même l'effacer (liens physiques), mais jamais bouger son
+# dossier. Un fichier tenu ouvert dedans fait pareil ici.
+func _check_playing(path: String, old: String, new: String) -> void:
+	var again := func() -> void:
+		Instances.choose("")
+		Instances.choose(path)
+	install(old, "0.1.3.5")
+	put(old.path_join("0.1.3.5/ma capture.png"), "à moi")
+	install(path.path_join("launcher"), "0.1.2.1")
+	var before := [files(old.path_join("0.1.3.5")), files(path.path_join("launcher/0.1.2.1")), files(new.path_join("0.1.3.5"))]
+	var used := [FileAccess.open(old.path_join("0.1.3.5/LICENCES.txt"), FileAccess.READ), FileAccess.open(path.path_join("launcher/0.1.2.1/LICENCES.txt"), FileAccess.READ)]
+	again.call()
+	check(before[0].has("OrbMeka.exe") and [files(old.path_join("0.1.3.5")), files(path.path_join("launcher/0.1.2.1")), files(new.path_join("0.1.3.5"))] == before, "the ones that play keep their program, with its name")
+	for file: FileAccess in used:
+		file.close()
+	# Une autre fenêtre range au même moment : une seule le fait.
+	var other := FileAccess.open(path.path_join("launcher/versions-1.txt"), FileAccess.WRITE)
+	again.call()
+	check(files(old.path_join("0.1.3.5")) == before[0], "another window is doing it: not both")
+	other.close()
+	again.call()
+	check(files(old.path_join("0.1.3.5")) == ["ma capture.png"] and files(new.path_join("0.1.3.5")) == before[2] and files(new.path_join("0.1.2.1")).has("OrbMeka.jeu"), "then they are all there once, and what the player put beside stays: %s" % [files(old.path_join("0.1.3.5"))])
+	check(not files(path.path_join("launcher")).any(func(name: String) -> bool: return name.begins_with("versions-") and name.ends_with(".txt")), "nothing left behind")
+	# Arrêté juste entre le déplacement et le nouveau nom.
+	DirAccess.rename_absolute(new.path_join("0.1.2.1/OrbMeka.jeu"), new.path_join("0.1.2.1/OrbMeka.exe"))
+	again.call()
+	check(files(new.path_join("0.1.2.1")).has("OrbMeka.jeu"), "stopped halfway: finished the next time")
+	# Mal nommée et en train de jouer, là où elle doit être : son programme ne bouge pas.
+	DirAccess.rename_absolute(new.path_join("0.1.2.1/OrbMeka.jeu"), new.path_join("0.1.2.1/OrbMeka.exe"))
+	var plays := FileAccess.open(new.path_join("0.1.2.1/LICENCES.txt"), FileAccess.READ)
+	again.call()
+	check(files(new.path_join("0.1.2.1")) == ["LICENCES.txt", "OrbMeka.exe", "orbmeka_demarrage.dll"], "a badly named one that plays keeps its name: %s" % [files(new.path_join("0.1.2.1"))])
+	plays.close()
+	again.call()
+	check(files(new.path_join("0.1.2.1")).has("OrbMeka.jeu") and folders_from(new, "0.1.2.1") == ["0.1.2.1"], "and is renamed once closed")
+	_check_stopped_apart(path, old, new, again)
+	# Supprimée dans le launcher pendant qu'elle joue ; un vieux téléchargement pas fini ne gêne pas.
+	put(new.path_join("0.1.2.1" + Launcher.DRAFT_SUFFIX).path_join("reste.zip"), "pas fini")
+	var playing := FileAccess.open(new.path_join("0.1.2.1/LICENCES.txt"), FileAccess.READ)
+	check(not Launcher.remove_version("0.1.2.1") and files(new.path_join("0.1.2.1")).size() == 3, "removed while it plays: refused, nothing moved")
+	playing.close()
+	check(Launcher.remove_version("0.1.2.1") and folders_from(new, "0.1.2.1").is_empty(), "then removed: %s" % [folders_from(new, "0.1.2.1")])
+
+# Le programme s'arrête pendant qu'un dossier de version est écarté : ce que le joueur y a mis n'est jamais pris pour un téléchargement pas fini.
+func _check_stopped_apart(path: String, old: String, new: String, again: Callable) -> void:
+	var launcher := path.path_join("launcher")
+	Essais._remove_folder(ProjectSettings.localize_path(old))
+	install(old, "0.1.3.5")
+	install(launcher, "0.1.1.9")
+	install(new, "0.1.1.8", "OrbMeka.jeu")
+	for folder: String in [old.path_join("0.1.3.5"), launcher.path_join("0.1.1.9"), new.path_join("0.1.1.8")]:
+		put(folder.path_join("ma capture.png"), "à moi")
+		check(not Instances._apart(folder).is_empty() and not DirAccess.dir_exists_absolute(folder), "stopped with « %s » apart" % folder.get_file())
+	Launcher.clean_drafts(-10)
+	again.call()
+	Launcher.clean_drafts(-10)
+	check(files(old.path_join("0.1.3.5")) == ["ma capture.png"] and folders_from(old, "") == ["0.1.3.5"], "a double: only what the player put there stays, under its name: %s" % [folders_from(old, "")])
+	check(files(new.path_join("0.1.1.9")).has("ma capture.png") and files(new.path_join("0.1.1.9")).has("OrbMeka.jeu") and folders_from(launcher, "0.1.1").is_empty(), "one put beside: it comes with the others, whole: %s" % [folders_from(launcher, "0.1.1")])
+	check(files(new.path_join("0.1.1.8")).size() == 4 and not folders_from(new, "").any(func(name: String) -> bool: return name.contains(Instances.APART)), "one in its place: its name is back")
+	# Le même nom aux deux places, deux textes différents.
+	put(old.path_join("0.1.3.5/notes.txt"), "notes du mardi")
+	put(new.path_join("0.1.3.5/notes.txt"), "notes du lundi")
+	put(old.path_join("0.1.3.5/LICENCES.txt"), "licences 0.1.3.5")
+	again.call()
+	check(text(old.path_join("0.1.3.5/notes.txt")) == "notes du mardi" and text(new.path_join("0.1.3.5/notes.txt")) == "notes du lundi" and not FileAccess.file_exists(old.path_join("0.1.3.5/LICENCES.txt")), "same name, other words: both stay; the same file goes")
+	# À lui, malgré leur nom.
+	for name: String in ["versions-préférées.txt", Folders.OPEN_FILE + "-notes.txt", Folders.TURN_FILE + "-idées.txt"]:
+		put(launcher.path_join(name), "à moi")
+	install(old, "0.1.1.7")
+	again.call()
+	Instances.held(path)
+	Instances._others_in(launcher)
+	check(["versions-préférées.txt", Folders.OPEN_FILE + "-notes.txt", Folders.TURN_FILE + "-idées.txt"].all(func(name: String) -> bool: return text(launcher.path_join(name)) == "à moi") and files(new.path_join("0.1.1.7")).has("OrbMeka.jeu"), "text files of the player beside the launcher's own: never erased")
+	for name: String in ["versions-préférées.txt", Folders.OPEN_FILE + "-notes.txt", Folders.TURN_FILE + "-idées.txt"]:
+		DirAccess.remove_absolute(launcher.path_join(name))
+	# Tout le dossier est un raccourci vers les versions du dossier OrbMeka : leurs programmes gardent leur nom.
+	var shared := Instances.create("", "Partagée", NEXT)
+	install(Launcher.root, "0.1.2.0")
+	DirAccess.make_dir_recursive_absolute(shared.path_join("launcher"))
+	Instances._link(shared.path_join(Instances.VERSIONS), Launcher.root)
+	Instances._settle_versions(shared)
+	check(Instances._is_link(shared.path_join(Instances.VERSIONS)) and files(Launcher.root.path_join("0.1.2.0")).has("OrbMeka.exe"), "a link to the versions of the OrbMeka folder: they keep their names")
+	DirAccess.remove_absolute(shared.path_join(Instances.VERSIONS))
+	Essais._remove_folder(ProjectSettings.localize_path(shared))
+	# Là où elles étaient pendant les essais de la 0.1.3.6.
+	Instances.choose("")
+	Essais._remove_folder(ProjectSettings.localize_path(old))
+	var before := files_in(new)
+	DirAccess.rename_absolute(new, path.path_join(Instances.TRIED_VERSIONS))
+	var used := FileAccess.open(path.path_join(Instances.TRIED_VERSIONS).path_join("0.1.1.8/LICENCES.txt"), FileAccess.READ)
+	Instances.choose(path)
+	check(not DirAccess.dir_exists_absolute(new) and Launcher.home.ends_with(Instances.TRIED_VERSIONS) and files_in(path.path_join(Instances.TRIED_VERSIONS)) == before, "one of them plays: they stay where they were tried, and all work")
+	used.close()
+	again.call()
+	check(not DirAccess.dir_exists_absolute(path.path_join(Instances.TRIED_VERSIONS)) and Launcher.home.ends_with("/" + Instances.VERSIONS) and files_in(new) == before, "then they come, all the same")
+
+# [version/fichier…]
+func files_in(place: String) -> Array:
+	var result := []
+	for name: String in folders_from(place, ""):
+		result.append_array(files(place.path_join(name)).map(func(file: String) -> String: return name + "/" + file))
+	return result
+
+func folders_from(place: String, start: String) -> Array:
+	return Array(DirAccess.get_directories_at(place)).filter(func(name: String) -> bool: return name.begins_with(start))
+
+# Des raccourcis de dossier (liens de Windows) posés par le joueur : ranger ou supprimer ne touche jamais à ce qu'ils montrent.
+func _check_links(path: String, launcher: String, new: String) -> void:
+	var there := path.get_base_dir().path_join("ailleurs")
+	for version: String in ["0.1.2.3", "0.1.2.2"]:
+		install(there, version)
+		put(there.path_join(version).path_join("sous-dossier/a.txt"), "à moi")
+	var before := [files(there.path_join("0.1.2.3")), files(there.path_join("0.1.2.2"))]
+	var whole := func() -> bool: return [files(there.path_join("0.1.2.3")), files(there.path_join("0.1.2.2"))] == before and text(there.path_join("0.1.2.3/sous-dossier/a.txt")) == "à moi" and text(there.path_join("0.1.2.2/sous-dossier/a.txt")) == "à moi"
+	Instances._link(launcher.path_join("0.1.2.3"), there.path_join("0.1.2.3"))
+	Instances._link(new.path_join("0.1.2.2"), there.path_join("0.1.2.2"))
+	Instances.choose("")
+	Instances.choose(path)
+	check(Instances._is_link(new.path_join("0.1.2.3")) and not Instances._is_link(launcher.path_join("0.1.2.3")) and before[0].has("OrbMeka.exe") and whole.call(), "a link comes too, and the program it shows keeps its name")
+	check(Launcher.remove_version("0.1.2.3") and not DirAccess.dir_exists_absolute(new.path_join("0.1.2.3")) and whole.call(), "removed from the launcher: only the link goes")
+	check(Instances._remove_version_in(new.path_join("0.1.2.2")) and not DirAccess.dir_exists_absolute(new.path_join("0.1.2.2")) and whole.call(), "removed with the instance: only the link goes")
+	Essais._remove_folder(ProjectSettings.localize_path(there))
 
 # --- Sa bibliothèque ---
 
@@ -233,7 +409,7 @@ func _check_removed() -> void:
 	Instances.choose(path)
 	Launcher.new().install_with(NEXT, func(_version: String, _path: String) -> bool: return false)
 	Instances.choose("")
-	var place := path.path_join("versions-du-jeu")
+	var place := path.path_join("launcher/versions")
 	put(place.path_join("mes notes/a.txt"), "à moi")
 	put(path.path_join("mondes/Lac/monde.json"), "{}")
 	# Encore ouverte : Windows refuse d'effacer son programme, et rien d'autre ne part.
@@ -259,11 +435,11 @@ func _check_interrupted() -> void:
 	check(not Instances.remove_folder(path) and Instances.is_instance(path), "never taken for a plain folder")
 	check(Instances.allow_old(path, false) and FileAccess.file_exists(note) and not FileAccess.file_exists(note + ".tmp") and note_of(path).creation == JSON.parse_string(words).creation, "and whole again as soon as it is written")
 	Instances.note_copying(path, true)
-	check(Instances.numbers_of(path) == [Instances.LAYOUT, Instances.LAUNCHER, true], "worlds on their way: noted, so that a closed window does not hide it")
+	check(Instances.numbers_of(path) == [Instances.LAYOUT, Instances.DESK, true], "worlds on their way: noted, so that a closed window does not hide it")
 	Instances.note_copying(path, false)
 	check(Instances.numbers_of(path)[2] == false, "all there: forgotten")
-	# Une liste abîmée du jeu principal : ses mondes ne seraient ni comptés, ni copiés. Sous Linux, user:// ne suit pas APPDATA : la liste
-	# d'essai n'y serait pas celle du jeu principal.
+	# Une liste abîmée du dossier OrbMeka : ses mondes ne seraient ni comptés, ni copiés. Sous Linux, user:// ne suit pas APPDATA : la liste
+	# d'essai n'y serait pas celle de ce dossier.
 	if not OS.has_feature("windows"):
 		return
 	var list := Instances.common.path_join("mondes-versions.json")
@@ -276,8 +452,8 @@ func _check_interrupted() -> void:
 	page.free()
 
 # Le fichier que tient une autre fenêtre du jeu, ouverte dans cette instance. À lâcher (null) à la fin.
-func window_in(path: String, name := Folders.OPEN_FILE) -> FileAccess:
-	var file := path.path_join("launcher/%s-1.txt" % name)
+func window_in(path: String, name := Folders.OPEN_FILE, number := 1) -> FileAccess:
+	var file := path.path_join("launcher/%s-%d.txt" % [name, number])
 	put(file, "")
 	return FileAccess.open(file, FileAccess.READ)
 
@@ -297,7 +473,7 @@ func _check_elsewhere() -> void:
 	Instances.choose("")
 	var window := [window_in(path)]
 	check(not Instances.choose(path) and Instances.here.is_empty() and Instances.chosen.is_empty() and Instances.last_error.contains("autre fenêtre"), "open in another window: not entered, two programs would write the same worlds")
-	check(not Instances._enter(path) and Instances.news.contains("Tu es dans le jeu principal") and Instances.after == "instances", "opened by a double-click: said, never the main game in silence")
+	check(not Instances._enter(path) and Instances.news.contains("autre fenêtre") and Instances.after == "instances" and Instances.here.is_empty() and Instances.chosen == path and not Instances.opens_here(Instances.here), "opened by a double-click: said, and no other worlds open in its place")
 	Instances.news = ""
 	Instances.after = ""
 	window[0] = null
@@ -337,10 +513,48 @@ func _check_elsewhere() -> void:
 	await wait_for(func() -> bool: return not launched.is_empty())
 	await idle()
 	check(launched.size() == 1, "free again: launched")
+	await _check_one_play(path)
 	page.free()
 	Instances.choose("")
 	launched.clear()
 	_check_begin(path)
+
+# « Jouer » dans deux fenêtres au même instant : celle qui lance garde la place, jusqu'à ce que le jeu lancé y soit lui-même.
+func _check_one_play(path: String) -> void:
+	var file := path.path_join("launcher/%s-%d.txt" % [Folders.OPEN_FILE, OS.get_process_id()])
+	var playing := [true]
+	var kept := []
+	page.run_version = func(_version: String) -> int:
+		kept.append(FileAccess.file_exists(file))
+		return 4242 if playing[0] else -1
+	page.still_running = func(_pid: int) -> bool: return playing[0]
+	page.play_version(NEXT)
+	await wait_for(func() -> bool: return page.child != -1)
+	await process_frame
+	check(kept == [true] and FileAccess.file_exists(file), "launching: the place is kept for the game, no other window can launch it too")
+	var window := [window_in(path)]
+	await process_frame
+	await process_frame
+	check(not FileAccess.file_exists(file), "the game is in it: the place is its own")
+	window[0] = null
+	playing[0] = false
+	await idle()
+	page.play_version(NEXT)
+	await wait_for(func() -> bool: return kept.size() == 2)
+	await idle()
+	check(kept == [true, true] and not FileAccess.file_exists(file), "closed: launched again at once; a launch that fails keeps nothing")
+	# Une autre fenêtre l'a lancé pendant la question des copies, ici ou dans le dossier OrbMeka.
+	for place: String in [path, ""]:
+		Instances.choose(place)
+		window[0] = window_in(Instances.data_of(place))
+		page._copy_and_launch(NEXT, {"needed": false, "risk": []}, false)
+		check(kept.size() == 2 and page.status.text.contains("autre fenêtre"), "launched in another window in the meantime: not twice, and said")
+	Instances.choose(path)
+	Instances.choose("")
+	check(Instances.last_error.is_empty() and Instances.chosen.is_empty(), "leaving an instance never waits for that")
+	window[0] = null
+	page.run_version = Callable()
+	page.still_running = Callable()
 
 # Une version du jeu d'avant les instances, lancée dans celle-ci, ouvre elle-même ce programme : elle lui passe ce que le launcher lui avait donné.
 func _check_begin(path: String) -> void:
@@ -363,6 +577,26 @@ func _check_begin(path: String) -> void:
 			check(Instances.here.is_empty() and Instances.after == Instances.OWN and ProjectSettings.globalize_path("user://parametres/a").trim_suffix("/parametres/a") == Instances.common, "opened by an older version of the game that still plays there: its worlds are not touched, and it asks")
 		Instances.after = ""
 		Instances.choose("")
+	# Le launcher qui l'a lancé y est encore (0.1.3.4, 0.1.3.5), ou lui garde la place : il entre. Une deuxième fenêtre y est : ses mondes ne s'ouvrent pas
+	# deux fois.
+	var windows := []
+	for number: int in [1, 2]:
+		windows.append(window_in(path, Folders.OPEN_FILE, number))
+		OS.set_environment("APPDATA", Instances.home_of(path).replace("/", "\\"))
+		OS.set_environment(Instances.GIVEN_COMMON, kept[0])
+		OS.set_environment(Instances.GIVEN_INSTANCE, path)
+		Instances.common = ""
+		Instances.here = ""
+		Launcher.root = usual_root
+		Instances.begin()
+		if windows.size() == 1:
+			check(Instances.here == path and Instances.after.is_empty() and Instances.news.is_empty(), "only the launcher that opened it is there: straight into it")
+		else:
+			check(Instances.here.is_empty() and Instances.chosen == path and Instances.after == "instances" and Instances.news.contains("autre fenêtre"), "another window is there too: its worlds do not open twice, and it is said")
+		Instances.after = ""
+		Instances.news = ""
+		Instances.choose("")
+	windows.clear()
 	OS.set_environment("APPDATA", app_data)
 
 # --- Le bureau : l'instance choisie est passée à la version de ce programme dans une autre fenêtre ---
@@ -401,6 +635,8 @@ func _make_page() -> void:
 		return 4242
 	page.still_running = func(_pid: int) -> bool: return false
 	page.note_open = func(_note: String) -> bool: return false
+	# La question du panneau d'attention (0.1.3.6) : dans launcher_panneaux_test.gd.
+	page._told = {NEXT: true, "0.1.3.3": true}
 	page.worlds_index = Instances.index_of(Instances.chosen)
 	# Ce que fait l'écran de départ quand une instance est choisie (sans refaire l'écran).
 	page.instance_chosen.connect(func(_moved: bool, then: String) -> void:
@@ -420,14 +656,14 @@ func _check_page() -> void:
 	_make_page()
 	page.open()
 	await idle()
-	check(page.latest_button.text.begins_with("Jouer — " + page.latest_version()), "the main game's big button: the latest version")
-	check(page.title_text.text == "Launcher du jeu principal" and not page.old_box.visible, "the main game's launcher: its name, no box")
+	check(page.latest_button.text.begins_with("Jouer — " + Instances.main_version()) and Launcher.older(Instances.main_version(), Instances.MINE_SINCE), "the big button of the old versions: the last one that opens these worlds")
+	check(page.title_text.text == "Launcher des anciennes versions du jeu" and not page.old_box.visible, "the main game's launcher: its name, no box")
 	page.choose_instance(path, "launcher")
 	await idle()
 	check(not page.old_box.visible, "the box is not in « Jouer »")
 	page.show_tab("add")
 	check(page.title_text.text == "Launcher de « Test »" and page.old_box.visible and not page.old_box.button_pressed, "an instance's launcher: its name, and the box, not ticked")
-	check(FileAccess.file_exists(path.path_join("versions-du-jeu").path_join(NEXT).path_join("OrbMeka.exe")), "its version, already on this PC, is put in its folder without asking")
+	check(FileAccess.file_exists(path.path_join("launcher/versions").path_join(NEXT).path_join("OrbMeka.exe")), "its version, already on this PC, is put in its folder without asking")
 	page.show_tab("play")
 	check(page.last_played()[0] == NEXT, "its version is among the ones played")
 	check(NEXT != page.latest_version() and page.latest_button.text.begins_with("Jouer — " + NEXT), "an instance's big button: its own version, never another one in a single click")
@@ -491,7 +727,7 @@ func _check_page() -> void:
 	page.free()
 	launched.clear()
 
-# --- Dans le jeu principal : la note du retour ne bloque plus les versions qui la lisent (0.1.3.2 et plus) ---
+# --- Dans le dossier OrbMeka : la note du retour ne bloque plus les versions qui la lisent (0.1.3.2 et plus) ---
 
 func _check_main_note() -> void:
 	Instances.choose("")

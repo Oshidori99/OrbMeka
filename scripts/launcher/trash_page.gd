@@ -1,0 +1,398 @@
+extends Control
+# La page « Poubelle » du bureau (0.1.3.6, #444) : les instances et les mondes supprimés, le plus récent en haut, chacun avec les jours qui lui restent, et deux
+# boutons : le remettre à sa place, ou l'effacer pour toujours (toujours demandé avant). En bas : la place utilisée, et tout vider.
+# Ce qui touche au disque : trash_bin.gd, dans un fil : la page ne se fige pas et dit ce qui se fait. Même aspect que la page Instances (launcher_instances.gd).
+const Instances = preload("res://scripts/launcher/instances.gd")
+const Bin = preload("res://scripts/launcher/trash_bin.gd")
+const Notes = preload("res://scripts/launcher/launcher_notes.gd")
+const Worlds = preload("res://scripts/launcher/launcher_worlds.gd")
+const LauncherTheme = preload("res://scripts/launcher/launcher_theme.gd")
+const MenuImages = preload("res://scripts/menus/menu_images.gd")
+const IMAGES := {Bin.INSTANCE: "launcher_instance", Bin.WORLD: "reglage_monde", "": "launcher_dossier"}
+const EMPTY := "launcher_corbeille"
+const ICON := 32.0
+const BIG := 42.0
+const ROW := 74.0
+
+signal back_wanted
+signal desk_wanted
+signal options_wanted
+# Un monde est revenu dans cette instance.
+signal worlds_changed(path: String)
+
+# Relie les sons des menus à un bouton.
+var attach_sound := Callable():
+	set(value):
+		attach_sound = value
+		if questions != null:
+			questions.attach_sound = value
+var back_button: Button
+var gear_button: Button
+var desk_button: Button
+var scroll: ScrollContainer
+var list: VBoxContainer
+# À la place de la liste quand il n'y a rien.
+var empty: CenterContainer
+var empty_words: Label
+var status: RichTextLabel
+var bar: ProgressBar
+var empty_button: Button
+var questions: ColorRect
+# Lignes affichées : {identifiant: {"item", "row", "under", "restore" ou "folder", "erase"}}.
+var rows := {}
+# Sur le Web, à regarder seulement (windows_preview.gd) : ces choses-là, sans lire le disque ; filled : appelé quand la page est remplie.
+var examples := []
+var filled := Callable()
+# Quelque chose est remis ou effacé.
+var busy := false
+var _worker: Thread
+var _measuring := false
+var _message := ""
+var _mode := "dark"
+
+func _ready() -> void:
+	name = "TrashPage"
+	# Les images sont bien plus grandes que leur place.
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var margin := MarginContainer.new()
+	for side in ["left", "right", "top", "bottom"]:
+		margin.add_theme_constant_override("margin_" + side, 22 if side in ["left", "right"] else 14)
+	add_child(margin)
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 12)
+	margin.add_child(column)
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 12)
+	column.add_child(top)
+	back_button = _button("←", top, func() -> void: back_wanted.emit(), "Retour")
+	back_button.custom_minimum_size = Vector2(46, 42)
+	var title := _text("Poubelle", top, "OrbSection")
+	gear_button = LauncherTheme.gear("Paramètres de la Poubelle", func() -> void: options_wanted.emit())
+	top.add_child(gear_button)
+	LauncherTheme.beside_title(title, gear_button)
+	desk_button = LauncherTheme.cross(LauncherTheme.TO_DESK, func() -> void: desk_wanted.emit())
+	top.add_child(desk_button)
+	scroll = ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.follow_focus = true
+	column.add_child(scroll)
+	list = VBoxContainer.new()
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.add_theme_constant_override("separation", 6)
+	scroll.add_child(list)
+	empty = CenterContainer.new()
+	empty.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	column.add_child(empty)
+	var middle := VBoxContainer.new()
+	middle.add_theme_constant_override("separation", 18)
+	empty.add_child(middle)
+	middle.add_child(_picture(EMPTY, 170.0))
+	empty_words = Label.new()
+	empty_words.text = "La Poubelle est vide."
+	empty_words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	middle.add_child(empty_words)
+	bar = ProgressBar.new()
+	bar.show_percentage = false
+	bar.indeterminate = true
+	bar.custom_minimum_size.y = 14
+	bar.hide()
+	column.add_child(bar)
+	var bottom := HBoxContainer.new()
+	bottom.add_theme_constant_override("separation", 12)
+	column.add_child(bottom)
+	status = _text("", bottom, "OrbNote")
+	status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	status.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	empty_button = _button("Tout vider", bottom, ask_empty, "Tout effacer pour toujours")
+	empty_button.icon = MenuImages.texture("launcher_vider")
+	empty_button.add_theme_constant_override("icon_max_width", 40)
+	empty_button.custom_minimum_size = Vector2(190, 54)
+	questions = Worlds.new()
+	questions.attach_sound = attach_sound
+	add_child(questions)
+	questions.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+func use_theme(made: Theme, mode: String) -> void:
+	theme = made
+	_mode = mode
+	empty_words.add_theme_font_size_override("font_size", roundi(get_theme_font_size("normal_font_size", "RichTextLabel") * 1.5))
+	empty_words.add_theme_color_override("font_color", get_theme_color("default_color", "RichTextLabel"))
+	if is_visible_in_tree():
+		fill()
+
+# --- Petits outils ---
+
+func _text(words: String, parent: Node, kind := "") -> RichTextLabel:
+	var label: RichTextLabel = Notes._label()
+	label.text = words
+	label.theme_type_variation = kind
+	parent.add_child(label)
+	return label
+
+func _button(words: String, parent: Node, action: Callable, tip: String) -> Button:
+	var button := Button.new()
+	button.text = words
+	button.tooltip_text = tip
+	button.accessibility_name = tip
+	button.pressed.connect(action)
+	parent.add_child(button)
+	if attach_sound.is_valid():
+		attach_sound.call(button)
+	return button
+
+func _image_button(image: String, tip: String, parent: Node, action: Callable, size: float) -> Button:
+	var button := _button("", parent, action, tip)
+	button.theme_type_variation = "LauncherIcon"
+	button.icon = MenuImages.texture(image)
+	button.expand_icon = true
+	button.custom_minimum_size = Vector2(size + 10.0, size + 10.0)
+	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	return button
+
+func _picture(image: String, size: float) -> TextureRect:
+	var picture := TextureRect.new()
+	picture.texture = MenuImages.texture(image)
+	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	picture.custom_minimum_size = Vector2(size, size)
+	picture.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return picture
+
+# Une seule ligne ; short : finit par « … » si la place manque, au lieu de pousser les boutons hors de l'écran.
+func _line(words: String, parent: Node, kind: String, bigger := 1.0, short := true) -> Label:
+	var label := Label.new()
+	label.text = words
+	label.clip_text = short
+	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS if short else TextServer.OVERRUN_NO_TRIMMING
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.add_theme_font_size_override("font_size", roundi(get_theme_font_size("normal_font_size", kind) * bigger))
+	label.add_theme_color_override("font_color", get_theme_color("default_color", kind))
+	label.add_theme_color_override("font_shadow_color", Color.TRANSPARENT)
+	parent.add_child(label)
+	return label
+
+static func size_text(bytes: int) -> String:
+	if bytes < 1048576:
+		return "%d Ko" % ceili(bytes / 1024.0)
+	return "%d Mo" % roundi(bytes / 1048576.0) if bytes < 1073741824 else ("%.1f Go" % (bytes / 1073741824.0)).replace(".", ",")
+
+# Le jour, à l'heure de ce PC.
+static func date_text(date: int) -> String:
+	if date <= 0:
+		return "date inconnue"
+	var day := Time.get_date_dict_from_unix_time(date + int(Time.get_time_zone_from_system().bias) * 60)
+	return "%02d/%02d/%d" % [day.day, day.month, day.year]
+
+static func days_text(item: Dictionary) -> String:
+	if item.days_left < 0:
+		return ""
+	if item.days_left == 0:
+		return "bientôt effacé" if item.kind == Bin.WORLD else "bientôt effacée"
+	return "encore 1 jour" if item.days_left == 1 else "encore %d jours" % item.days_left
+
+# --- Afficher ---
+
+func open() -> void:
+	if not busy:
+		questions.close()
+		_message = ""
+		fill()
+
+func focus_first() -> void:
+	if questions.visible:
+		questions.focus_first()
+	elif rows.is_empty():
+		back_button.grab_focus()
+	else:
+		rows.values()[0].row.grab_focus()
+
+func fill() -> void:
+	_stop_measuring()
+	rows = {}
+	for node in list.get_children():
+		list.remove_child(node)
+		node.queue_free()
+	for item: Dictionary in Bin.items() if examples.is_empty() else examples:
+		_add(item)
+	scroll.visible = not rows.is_empty()
+	empty.visible = rows.is_empty()
+	empty_button.visible = not rows.is_empty()
+	_show_status()
+	_show_busy()
+	_measure()
+	if filled.is_valid():
+		filled.call()
+
+func _add(item: Dictionary) -> void:
+	var button := Button.new()
+	button.theme_type_variation = "LauncherTab"
+	button.custom_minimum_size.y = ROW
+	list.add_child(button)
+	var line := HBoxContainer.new()
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	line.add_theme_constant_override("separation", 10)
+	button.add_child(line)
+	line.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 8)
+	# Textes agrandis (Paramètres → Vidéo) : la ligne grandit avec eux.
+	line.minimum_size_changed.connect(func() -> void: button.custom_minimum_size.y = maxf(ROW, line.get_combined_minimum_size().y + 16.0))
+	line.add_child(_picture("launcher_mon_jeu" if item.kind == Bin.INSTANCE and item.name == Instances.MINE else IMAGES[item.kind], 54.0))
+	var words := VBoxContainer.new()
+	words.add_theme_constant_override("separation", 0)
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	line.add_child(words)
+	_line(item.name, words, "RichTextLabel", 1.3)
+	var row := {"item": item, "row": button, "under": _line("", words, "OrbNote")}
+	var left := _line(days_text(item), line, "RichTextLabel", 1.0, false)
+	left.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	if item.days_left == 0:
+		left.add_theme_color_override("font_color", LauncherTheme.VERSION_COLORS.newer[1 if _mode == "light" else 0])
+	if item.kind.is_empty():
+		row.folder = _image_button("launcher_ouvrir_dossier", "Ouvrir « %s » dans l'explorateur" % item.name, line, func() -> void: Bin.Files.show(Bin.place_of(item.id)), BIG)
+	else:
+		row.restore = _image_button("launcher_remettre", "Remettre « %s » à sa place" % item.name, line, restore.bind(item.id), BIG)
+		row.erase = _image_button("launcher_corbeille", "Effacer « %s » pour toujours" % item.name, line, ask_erase.bind(item.id), ICON)
+	rows[item.id] = row
+	_show_about(item.id)
+
+# La petite ligne sous le nom ; en entier au survol, même coupée à l'écran.
+func _show_about(id: String) -> void:
+	var item: Dictionary = rows[id].item
+	var what: String = {Bin.INSTANCE: "Instance", Bin.WORLD: "Monde", "": "Dossier inconnu"}[item.kind]
+	var parts: Array = [what, item.from, date_text(item.date) if item.date > 0 else "", "…" if item.size < 0 else size_text(item.size)].filter(func(part: String) -> bool: return not part.is_empty())
+	var about := " · ".join(parts)
+	rows[id].under.text = about
+	rows[id].row.tooltip_text = "%s\n%s" % [item.name, about]
+	rows[id].row.accessibility_name = ", ".join([item.name, about, days_text(item)].filter(func(part: String) -> bool: return not part.is_empty()))
+
+func used_text() -> String:
+	var sizes: Array = rows.values().map(func(row: Dictionary) -> int: return row.item.size)
+	return "…" if -1 in sizes else size_text(sizes.reduce(func(sum: int, size: int) -> int: return sum + size, 0))
+
+func _show_status() -> void:
+	var used := "" if rows.is_empty() else "Place utilisée : " + used_text()
+	status.text = "\n".join([_message, used].filter(func(part: String) -> bool: return not part.is_empty()))
+
+func _show_busy() -> void:
+	bar.visible = busy
+	empty_button.disabled = busy
+	for row: Dictionary in rows.values():
+		for key: String in ["restore", "erase"]:
+			if row.has(key):
+				row[key].disabled = busy
+
+# --- Dans un fil ---
+
+# Les tailles pas encore comptées ; au premier geste, ça s'arrête (Windows ne déplace pas un dossier en train d'être lu).
+func _measure() -> void:
+	var todo := rows.keys().filter(func(id: String) -> bool: return rows[id].item.size < 0)
+	if busy or todo.is_empty():
+		return
+	_measuring = true
+	_worker = Thread.new()
+	_worker.start(func() -> void:
+		for id: String in todo:
+			var size := Bin.measure(id) if _measuring else 0
+			if size > 0:
+				_measured.call_deferred(id, size))
+
+func _measured(id: String, size: int) -> void:
+	if rows.has(id):
+		rows[id].item.size = size
+		_show_about(id)
+		_show_status()
+
+func _stop_measuring() -> void:
+	if _measuring:
+		_measuring = false
+		Bin.stop_measuring()
+		_worker.wait_to_finish()
+		_worker = null
+
+# job dans un fil, puis done(ce qu'il renvoie) ici.
+func _work(words: String, job: Callable, done: Callable) -> void:
+	if busy:
+		return
+	_stop_measuring()
+	busy = true
+	_message = words
+	_show_status()
+	_show_busy()
+	_worker = Thread.new()
+	_worker.start(func() -> void: _worked.call_deferred(job.call(), done))
+
+func _worked(result: Variant, done: Callable) -> void:
+	_worker.wait_to_finish()
+	_worker = null
+	busy = false
+	_message = done.call(result)
+	if is_visible_in_tree():
+		var had_focus := not questions.visible
+		fill()
+		if had_focus:
+			focus_first()
+
+# OrbMeka se ferme : ce qui bouge finit de bouger ; un long effacement s'arrête, le prochain départ le finit (tidy).
+func _exit_tree() -> void:
+	_stop_measuring()
+	if _worker != null:
+		Bin.stopping = true
+		_worker.wait_to_finish()
+		_worker = null
+		Bin.stopping = false
+
+# --- Les gestes ---
+
+func restore(id: String, to_instance := "") -> void:
+	var item: Dictionary = rows[id].item
+	_work("« %s » revient…" % item.name, Bin.restore.bind(id, to_instance), func(path: String) -> String:
+		if Bin.needs_place:
+			ask_place(item)
+			return ""
+		if path.is_empty():
+			return Bin.last_error
+		var landed: Dictionary = Bin.landed
+		if item.kind == Bin.WORLD:
+			worlds_changed.emit(landed.instance)
+		if not Bin.last_error.is_empty():
+			return Bin.last_error
+		if item.kind == Bin.INSTANCE:
+			return "« %s » est revenue." % landed.name
+		return ("Les copies de sécurité de « %s » sont revenues dans « %s »." if landed.only_copies else "« %s » est revenu dans « %s ».") % [landed.name, Instances.name_of(landed.instance)])
+
+# L'instance d'où vient ce monde n'est plus là : laquelle prend sa place ? Dans la liste qui défile : il peut y en avoir beaucoup.
+func ask_place(item: Dictionary) -> void:
+	var instances := Instances.scan().filter(func(entry: Dictionary) -> bool: return not entry.folder)
+	questions._clear("Dans quelle instance remettre « %s » ?" % item.name)
+	questions.text.text = "La sienne n'est plus là." if not instances.is_empty() else "La sienne n'est plus là, et il n'y en a pas d'autre : en créer une d'abord."
+	for entry: Dictionary in instances:
+		questions._button(entry.name, func() -> void:
+			questions.close()
+			restore(item.id, entry.path), questions.rows)
+	questions._safe("Annuler", questions.close)
+	questions._show()
+
+func ask_erase(id: String) -> void:
+	var item: Dictionary = rows[id].item
+	questions.ask("Effacer « %s » pour toujours ?" % item.name, "L'instance et tous ses mondes ne pourront plus revenir." if item.kind == Bin.INSTANCE else "Ce monde et ses copies de sécurité ne pourront plus revenir.",
+		[["Effacer pour toujours", _erase.bind(item)]])
+
+func _erase(item: Dictionary) -> void:
+	_work("« %s » s'efface…" % item.name, Bin.erase.bind(item.id), func(done: bool) -> String:
+		return ("« %s » est effacé%s." % [item.name, "e" if item.kind == Bin.INSTANCE else ""]) if done else Bin.last_error)
+
+func ask_empty() -> void:
+	var known := rows.values().filter(func(row: Dictionary) -> bool: return not row.item.kind.is_empty())
+	var worlds := known.filter(func(row: Dictionary) -> bool: return row.item.kind == Bin.WORLD).size()
+	var others := known.size() - worlds
+	var parts: Array = [["1 instance, avec tous ses mondes" if others == 1 else "%d instances, avec tous leurs mondes" % others, others], ["%d monde%s" % [worlds, "" if worlds == 1 else "s"], worlds]]
+	questions.ask("Vider la Poubelle pour toujours ?", "%s.\nRien ne pourra plus revenir." % " ; ".join(parts.filter(func(part: Array) -> bool: return part[1] > 0).map(func(part: Array) -> String: return part[0])),
+		[["Tout effacer pour toujours", _erase_all]])
+
+func _erase_all() -> void:
+	_work("La Poubelle se vide…", Bin.erase_all, func(done: bool) -> String: return "" if done else Bin.last_error)

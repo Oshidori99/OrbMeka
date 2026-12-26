@@ -4,6 +4,7 @@ extends RefCounted
 # la télécharger.
 # versions-jouees.json (les 6 dernières, launcher.gd) reste écrit : les anciennes versions du jeu le lisent encore.
 const Launcher = preload("res://scripts/menus/launcher.gd")
+const Files = preload("res://scripts/launcher/safe_files.gd")
 const FILE := "bibliotheque.json"
 const MAX_FOLDER_NAME := 32
 
@@ -12,6 +13,8 @@ var played: Array = []
 # Versions enregistrées : {version: nom de son dossier, ou "" sans dossier}.
 var saved: Dictionary = {}
 var folders: Array = []
+# Ce qu'une version plus récente a ajouté à ce fichier : récrit tel quel.
+var _more: Dictionary = {}
 var last_error := ""
 
 func _init() -> void:
@@ -24,9 +27,11 @@ func reload() -> void:
 	played = []
 	saved = {}
 	folders = []
+	_more = {}
 	var parser := JSON.new()
 	var data: Variant = parser.data if FileAccess.file_exists(path()) and parser.parse(FileAccess.get_file_as_string(path())) == OK else null
 	if data is Dictionary:
+		_more = data
 		if data.get("dossiers") is Array:
 			for name in data.dossiers:
 				if name is String and not name.is_empty() and not name in folders:
@@ -59,9 +64,9 @@ func _save() -> bool:
 	if file == null:
 		last_error = "Impossible d'enregistrer la liste des versions."
 		return false
-	file.store_string(JSON.stringify({"jouees": played, "enregistrees": saved, "dossiers": folders}, "\t"))
+	file.store_string(JSON.stringify(_more.merged({"jouees": played, "enregistrees": saved, "dossiers": folders}, true), "\t"))
 	file.close()
-	if DirAccess.rename_absolute(ProjectSettings.globalize_path(draft), ProjectSettings.globalize_path(path())) != OK:
+	if not Files.replace(draft, path()):
 		last_error = "Impossible d'enregistrer la liste des versions."
 		return false
 	return true

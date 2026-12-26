@@ -227,6 +227,7 @@ var developer_confirm_button: Button
 var developer_cancel_button: Button
 var old_world_message: RichTextLabel
 var old_world_cancel_button: Button
+var old_world_bare_button: Button
 var pending_old_world := ""
 # 0.0.6 : listes et sous-dossiers des mondes (world_shelves.gd), entrées spéciales de la liste.
 const FOLDER_ENTRY := "dossier:"

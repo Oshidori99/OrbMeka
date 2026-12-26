@@ -4,6 +4,7 @@ extends RefCounted
 # - une instance : parametres/pinceaux/ : TIDY (le pinceau du moment, le choisi et l'ordre) et SAVED : les dossiers du joueur (un seul niveau,
 #   comme dans le jeu), un fichier par pinceau dedans. Un pinceau copié là dans l'explorateur apparaît dans le jeu, sous le nom de son fichier.
 # known : {fichier: contenu} lus ou écrits ici ; seuls ceux-là sont réécrits ou enlevés, jamais un autre fichier du joueur.
+const Files = preload("res://scripts/launcher/safe_files.gd")
 const TIDY := "pinceau-en-cours.json"
 const SAVED := "pinceaux-enregistres"
 const MOST := 48
@@ -11,7 +12,8 @@ const FOLDERS_MOST := 12
 const VERSION := 1
 
 # {"choisi": place, "en_cours", "dossiers": [noms], "pinceaux": [pinceaux]} ; {} : absent ou illisible.
-static func read(path: String, known: Dictionary) -> Dictionary:
+# shapes : les formes connues ; un pinceau d'une autre forme (version plus récente) n'est pas lu, donc ni réécrit ni enlevé (0.1.3.6).
+static func read(path: String, known: Dictionary, shapes := []) -> Dictionary:
 	known.clear()
 	var data := _json(path)
 	if path.get_file() != TIDY:
@@ -48,7 +50,7 @@ static func read(path: String, known: Dictionary) -> Dictionary:
 		var file: String = files[index]
 		var words := FileAccess.get_file_as_string(place.path_join(file)) if FileAccess.file_exists(place.path_join(file)) else ""
 		var brush: Dictionary = _json(place.path_join(file)) if not words.is_empty() else {}
-		if not brush.get("forme") is String or result.pinceaux.size() >= MOST:
+		if not brush.get("forme") is String or result.pinceaux.size() >= MOST or not (shapes.is_empty() or brush.forme in shapes):
 			continue
 		if index >= listed or str(brush.get("nom", "")).strip_edges().is_empty():
 			brush.nom = file.get_file().get_basename()
@@ -156,4 +158,4 @@ static func _store(path: String, words: String) -> bool:
 	file.store_string(words)
 	var error := file.get_error()
 	file.close()
-	return error == OK and DirAccess.rename_absolute(ProjectSettings.globalize_path(path + ".tmp"), ProjectSettings.globalize_path(path)) == OK
+	return error == OK and Files.replace(path + ".tmp", path)

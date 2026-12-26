@@ -81,7 +81,8 @@ func _run() -> void:
 	current_scene = screen
 	if args.size() > 1 and args[1].is_valid_int():
 		screen.settings.values.text_px = float(args[1])
-	while screen.app == null:
+	# Avec les anciennes versions du jeu, ce programme n'ouvre pas le jeu (0.1.3.6) : le launcher suffit.
+	while screen.launcher_page == null or screen.launcher_page.busy():
 		await process_frame
 	var names := Launcher.names_from_history(FileAccess.get_file_as_string(Launcher.LOCAL_HISTORY))
 	screen.launcher_page.launcher.versions = Launcher.build_list(names.keys(), names)
@@ -116,7 +117,7 @@ func _run() -> void:
 		page.enter("")
 		await counted.call()
 		page.remove(full)
-		await shot("5_corbeille" + suffix)
+		await shot("5_poubelle" + suffix)
 		page.questions.close()
 		page._copy_to("", older, ids.slice(0, 4), {ids[0]: "Vallée des pommiers", ids[1]: "Cabane du lac", ids[2]: "Montagne", ids[3]: "Une île"})
 		await shot("6_deja_la" + suffix)

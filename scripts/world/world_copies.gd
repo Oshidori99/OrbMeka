@@ -3,7 +3,7 @@ extends RefCounted
 #   <monde>/copies/<date> <heure> - version <X.Y.Z>/   (tout le monde, sauf « copies »), et copie.json : date, version, raison,
 #   la ligne du monde dans la liste (réglages) et l'empreinte de ses fichiers (une copie identique n'est jamais refaite).
 # Jamais effacées toutes seules. Une copie effacée à la main dans l'explorateur disparaît simplement de la liste.
-# Dans une instance en 0.1.3.4 ou plus (#441), les copies sont à part, dans mondes-copies/<monde>/ (home ; format : world_folders.gd), et un monde peut
+# Dans une instance en 0.1.3.4 ou plus (#441), les copies sont à part, dans copie-des-mondes/<monde>/ (home ; format : world_folders.gd), et un monde peut
 # être rangé dans un vrai dossier (entries) : tout le reste marche pareil.
 # Rien des menus ni du jeu ici : le launcher s'en sert aussi, avant de lancer une version plus ancienne et au retour. Les listes
 # (worlds.json…) sont lues et écrites telles quelles : ce que cette version ne connaît pas y reste.
@@ -14,6 +14,7 @@ const Folders = preload("res://scripts/launcher/world_folders.gd")
 const LAYOUT := "res://scripts/world/world_layout.gd"
 const FOLDER := "copies"
 const NOTE := "copie.json"
+# Le brouillon d'une copie : « .en-cours-<numéro du programme> » (_draft) ; sans numéro avant la 0.1.3.6.
 const DRAFT := ".en-cours"
 # Reprendre une copie, sans jamais laisser un monde à moitié effacé (_put_back, recover) : .reprise (copie en préparation, le monde
 # n'a pas bougé), .avant (fichiers du monde mis à part), .neuf (la copie est prête et tout l'ancien est à part), .vieux (à jeter).
@@ -49,9 +50,21 @@ static func places(index_path: String) -> Dictionary:
 static func folders_file(index_path: String) -> String:
 	return places(index_path).secure.index.trim_suffix("-securises.json") + "-dossiers.json"
 
+# Lui-même, ou son .tmp s'il ne reste que lui (0.1.3.6 ; safe_files.gd : found).
 static func _read(path: String) -> Dictionary:
+	return _parsed(Store.Files.found(path))
+
+# Ce dossier a son monde.json, ou son .tmp resté seul.
+static func _has_base(folder: String) -> bool:
+	return not folder.is_empty() and not Store.Files.found(folder.path_join(Store.BASE_FILE)).is_empty()
+
+# Une note du launcher (retour.json…) : effacée exprès, un vieux .tmp ne doit pas la faire revenir.
+static func _read_note(path: String) -> Dictionary:
+	return _parsed(path if FileAccess.file_exists(path) else "")
+
+static func _parsed(path: String) -> Dictionary:
 	var parser := JSON.new()
-	if FileAccess.file_exists(path) and parser.parse(Store.Files.text_of(path)) == OK and parser.data is Dictionary:
+	if not path.is_empty() and parser.parse(Store.Files.text_of(path)) == OK and parser.data is Dictionary:
 		return parser.data
 	return {}
 
@@ -77,6 +90,8 @@ static func _whole(value: Variant) -> Variant:
 	return value
 
 static func _write_index(path: String, data: Dictionary) -> bool:
+	# Resté en .tmp, il reprend d'abord son nom : écrire passe par ce même .tmp, et le seul bon serait perdu si le programme s'arrêtait là.
+	Store.Files.put_back(path)
 	return Store.write_json(path, _whole(data), true)
 
 static func _dictionary(value: Variant) -> Dictionary:
@@ -93,8 +108,8 @@ static func _folder(root: String, item: Dictionary) -> String:
 	return root.path_join(name) if Store.valid_folder_name(name) else ""
 
 # Tous les mondes : [{"list", "index", "root", "item", "folder"}] ; dans de vrais dossiers, aussi "inside" (son dossier dans mondes/). hidden : aussi ceux
-# d'un dossier protégé, dans une instance revenue à une version du jeu qui ne les voit pas. each_line : un monde dans deux listes (déplacement coupé
-# au milieu) y est deux fois.
+# d'un dossier protégé, dans une instance revenue à une version du jeu qui ne les voit pas. Un monde dans deux listes (déplacement coupé au milieu) : le plus
+# gros de ses deux dossiers, l'autre a été recommencé vide ; each_line : les deux.
 static func entries(index_path: String, hidden := false, each_line := false) -> Array:
 	var result := []
 	var data := index_path.get_base_dir()
@@ -110,12 +125,19 @@ static func entries(index_path: String, hidden := false, each_line := false) -> 
 		if real and list_name == "default":
 			continue
 		for item: Dictionary in _worlds(all[list_name].index):
+			var at := {"list": list_name, "index": all[list_name].index, "root": all[list_name].root, "item": item, "folder": _folder(all[list_name].root, item)}
 			if not seen.has(item.id) or (each_line and not real):
-				seen[item.id] = true
-				result.append({"list": list_name, "index": all[list_name].index, "root": all[list_name].root, "item": item, "folder": _folder(all[list_name].root, item)})
+				seen[item.id] = result.size()
+				result.append(at)
+			elif not real and _own_size(at.folder) > _own_size(result[seen[item.id]].folder):
+				result[seen[item.id]] = at
 	if hidden and not real and Folders.once(data):
 		_from_folders(result, seen, all.default, {}, data, true)
 	return result
+
+# Sans ses copies de sécurité.
+static func _own_size(folder: String) -> int:
+	return 0 if folder.is_empty() else Store.folder_size(folder) - Store.folder_size(folder.path_join(FOLDER))
 
 static func _from_folders(result: Array, seen: Dictionary, place: Dictionary, lines: Dictionary, data: String, only_inside: bool) -> void:
 	for each: Dictionary in Folders.scan(data).worlds:
@@ -156,7 +178,7 @@ static func write_whole(folder: String, item: Dictionary) -> bool:
 	var path := folder.path_join(Store.BASE_FILE)
 	var base := _read(path)
 	var wanted := Store.full_base(item, Store.extras_of(base))
-	return Store.same_json(base, wanted) or Store.write_json(path, _whole(wanted), true)
+	return (FileAccess.file_exists(path) and Store.same_json(base, wanted)) or _write_index(path, wanted)
 
 # Avant de changer un monde de place sous un autre nom de dossier : coupé entre les deux, ce n'est pas le joueur qui l'a renommé (world_tree.gd : _name_of).
 static func note_next(folder: String, name: String) -> bool:
@@ -165,7 +187,7 @@ static func note_next(folder: String, name: String) -> bool:
 	if not base.get(Store.PLACE) is String or base[Store.PLACE] == name:
 		return true
 	base[Store.NEXT] = name
-	return Store.write_json(path, _whole(base), true)
+	return _write_index(path, base)
 
 # --- Les copies d'un monde ---
 
@@ -188,10 +210,8 @@ static func list(folder: String, sizes := true) -> Array:
 	var root := home(folder)
 	if folder.is_empty() or not DirAccess.dir_exists_absolute(root):
 		return result
-	for name in DirAccess.get_directories_at(root):
+	for name: String in _copies_in(root):
 		var path := root.path_join(name)
-		if name.begins_with(".") or not FileAccess.file_exists(path.path_join(Store.BASE_FILE)):
-			continue
 		var note := _read(path.path_join(NOTE))
 		result.append({"name": name, "date": str(note.get("date", "")), "version": str(note.get("version", "")), "why": str(note.get("raison", "")),
 			"size": Store.folder_size(path) if sizes else 0, "print": str(note.get("empreinte", "")), "item": _dictionary(note.get("monde")), "instant": _number(note.get("instant"))})
@@ -202,7 +222,12 @@ static func count(folder: String) -> int:
 	var root := home(folder)
 	if folder.is_empty() or not DirAccess.dir_exists_absolute(root):
 		return 0
-	return Array(DirAccess.get_directories_at(root)).filter(func(name: String) -> bool: return not name.begins_with(".") and FileAccess.file_exists(root.path_join(name).path_join(Store.BASE_FILE))).size()
+	return _copies_in(root).size()
+
+# Un monde ou un dossier que le joueur a posé à côté d'elles n'est pas une copie : ni montré, ni repris, ni supprimé avec elles.
+static func _copies_in(root: String) -> Array:
+	return Array(DirAccess.get_directories_at(root)).filter(func(name: String) -> bool:
+		return not name.begins_with(".") and FileAccess.file_exists(root.path_join(name).path_join(Store.BASE_FILE)) and Folders.is_copy(root.path_join(name)))
 
 static func size(folder: String) -> int:
 	return Store.folder_size(home(folder))
@@ -228,9 +253,11 @@ static func _prints(folder: String, inside: String, lines: PackedStringArray) ->
 	var dir := DirAccess.open(folder.path_join(inside))
 	if dir == null:
 		return
-	for name in dir.get_files():
-		if not name.ends_with(".tmp") and not (inside.is_empty() and name == NOTE):
-			lines.append(inside.path_join(name) + " " + FileAccess.get_md5(folder.path_join(inside).path_join(name)))
+	# Un .tmp resté seul y est sous son vrai nom, comme dans la copie (Store.copy_folder).
+	var files := Store.files_in(folder.path_join(inside))
+	for name: String in files:
+		if not (inside.is_empty() and name == NOTE):
+			lines.append(inside.path_join(name) + " " + FileAccess.get_md5(files[name]))
 	for name in dir.get_directories():
 		if not (inside.is_empty() and name == FOLDER):
 			_prints(folder, inside.path_join(name), lines)
@@ -244,18 +271,45 @@ static func make(folder: String, item: Dictionary, why := "") -> String:
 	recover(folder)
 	return _make(folder, folder, item, why, WorldMetadata.world_version(WorldMetadata.read_stats(folder)))
 
+# Les brouillons des programmes arrêtés s'en vont, eux seuls : une copie de sécurité en cours tient un fichier du même nom à côté du sien (_make), et l'endroit
+# où send copie n'est qu'à lui (_take_turn).
+static func _clear_drafts(root: String) -> void:
+	# Les fichiers des programmes arrêtés d'abord.
+	Store.Files.held(root, DRAFT)
+	for name: String in Folders.names_in(root):
+		var draft := root.path_join(name)
+		# Sans numéro : d'une version d'avant. Si elle y écrit en ce moment, Windows refuse de le renommer, et il reste.
+		if name == DRAFT and Store.delete_folder(draft + "-0") and _rename(draft, draft + "-0"):
+			draft += "-0"
+		if draft.get_file().begins_with(DRAFT + "-") and not FileAccess.file_exists(draft + ".txt"):
+			Store.delete_folder(draft)
+
+# Où écrire une copie avant de lui donner son nom : à chaque programme le sien (0.1.3.6). Au même nom pour tous, deux copies au même endroit se vidaient l'une
+# l'autre, et un monde dit « copié » arrivait coupé.
+static func _draft(root: String) -> String:
+	_clear_drafts(root)
+	var draft := root.path_join("%s-%d" % [DRAFT, OS.get_process_id()])
+	Store.delete_folder(draft)
+	return draft
+
 # from : le dossier à copier ; folder : le monde qui garde la copie (le même, sauf dans _folder_back).
 static func _make(from: String, folder: String, item: Dictionary, why: String, version: String) -> String:
 	last_error = ""
-	if not folder.is_empty() and not _note_home(folder, item):
+	# Une autre fenêtre écrit peut-être cette note au même instant : la deuxième fois, elle y est.
+	if not folder.is_empty() and not _note_home(folder, item) and not _note_home(folder, item):
 		last_error = "La copie n'a pas pu être faite (place sur le disque ?)."
 		return ""
-	var root := home(folder)
-	var draft := root.path_join(DRAFT)
-	if from.is_empty() or folder.is_empty() or not FileAccess.file_exists(from.path_join(Store.BASE_FILE)):
+	if from.is_empty() or folder.is_empty() or not _has_base(from):
 		last_error = "Le dossier du monde est introuvable."
 		return ""
-	Store.delete_folder(draft)
+	var root := home(folder)
+	var mine := Store.Files.hold(root, DRAFT)
+	var name := _make_in(root, from, folder, item, why, version)
+	Store.Files.release(mine)
+	return name
+
+static func _make_in(root: String, from: String, folder: String, item: Dictionary, why: String, version: String) -> String:
+	var draft := _draft(root)
 	var date := Time.get_datetime_string_from_system()
 	var lines := _lines(from)
 	var note := {"date": date, "instant": Time.get_unix_time_from_system(), "version": version, "raison": why, "empreinte": _print(lines), "monde": _whole(item)}
@@ -270,13 +324,14 @@ static func _make(from: String, folder: String, item: Dictionary, why: String, v
 	var wanted := copy_name(date, version)
 	var name := wanted
 	var number := 2
-	while DirAccess.dir_exists_absolute(root.path_join(name)):
+	# Une autre fenêtre peut prendre ce nom juste avant nous : alors le suivant.
+	while DirAccess.dir_exists_absolute(root.path_join(name)) or not _rename(draft, root.path_join(name)):
+		if not DirAccess.dir_exists_absolute(root.path_join(name)):
+			Store.delete_folder(draft)
+			last_error = "La copie n'a pas pu être rangée."
+			return ""
 		name = "%s (%d)" % [wanted, number]
 		number += 1
-	if not _rename(draft, root.path_join(name)):
-		Store.delete_folder(draft)
-		last_error = "La copie n'a pas pu être rangée."
-		return ""
 	return name
 
 # La copie identique au monde tel qu'il est, ou "". Ses fichiers sont relus : une copie abîmée à la main ne compte pas.
@@ -318,9 +373,15 @@ static func ensure(folder: String, item: Dictionary, why := "") -> String:
 static func path_of(folder: String, name: String) -> String:
 	return home(folder).path_join(name) if not folder.is_empty() and not name.is_empty() and name == name.get_file() and not name.begins_with(".") else ""
 
+# Seulement une copie faite par le jeu : un dossier du joueur posé à côté d'elles reste. Un raccourci de dossier : lui seul s'en va, jamais ce qu'il montre.
 static func remove(folder: String, name: String) -> bool:
 	var path := path_of(folder, name)
-	return not path.is_empty() and DirAccess.dir_exists_absolute(path) and Store.delete_folder(path)
+	if path.is_empty() or not DirAccess.dir_exists_absolute(path) or not Folders.is_copy(path):
+		return false
+	var root := DirAccess.open(path.get_base_dir())
+	if root != null and root.is_link(name):
+		return DirAccess.remove_absolute(ProjectSettings.globalize_path(path)) == OK
+	return Store.delete_folder(path)
 
 # Garde les dernières copies (0 : aucune), et celle qu'un choix en attente peut encore reprendre ; renvoie combien ont été
 # supprimées. Le monde lui-même n'est jamais touché.
@@ -331,8 +392,21 @@ static func keep_last(folder: String, kept: int) -> int:
 		if not copy.name in waited and remove(folder, copy.name):
 			removed += 1
 	if kept <= 0 and count(folder) == 0 and recover(folder):
-		Store.delete_folder(home(folder))
+		_drop_home(home(folder))
 	return removed
+
+# Plus aucune copie : ce que le jeu a laissé dans leur dossier s'en va, puis lui, s'il est vide. Ce que le joueur y a mis reste, et le dossier avec (0.1.3.6 :
+# tout partait, même à travers un raccourci).
+static func _drop_home(root: String) -> void:
+	if not root.is_absolute_path():
+		return
+	_clear_drafts(root)
+	Store.delete_folder(root.path_join(BACK))
+	for name: String in [Folders.COPIES_NOTE, Folders.COPIES_NOTE + ".tmp"]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(root.path_join(name)))
+	# Regardé d'abord : Windows enlève un raccourci de dossier même si ce qu'il montre n'est pas vide.
+	if Folders.names_in(root).is_empty() and Folders.names_in(root, true).is_empty():
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(root))
 
 # --- Reprendre une copie ---
 
@@ -342,7 +416,7 @@ static func _entries(folder: String) -> Array:
 
 static func _move(from: String, to: String) -> bool:
 	for name: String in _entries(from):
-		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(to))
+		Store.Files.make_dirs(to)
 		if DirAccess.dir_exists_absolute(to.path_join(name)):
 			Store.delete_folder(to.path_join(name))
 		if not _rename(from.path_join(name), to.path_join(name)):
@@ -424,12 +498,12 @@ static func restore(index_path: String, id: String, name: String, why := "avant 
 	var at := find(index_path, id)
 	if at.is_empty():
 		at = _damaged(index_path, id, name)
-	if at.is_empty() or at.folder.is_empty() or not FileAccess.file_exists(path_of(at.folder, name).path_join(Store.BASE_FILE)):
+	if at.is_empty() or at.folder.is_empty() or not _has_base(path_of(at.folder, name)):
 		last_error = "Cette copie n'existe plus."
 		return false
 	recover(at.folder)
 	# Un monde sans monde.json (abîmé) se reprend aussi : le jeu l'aurait refait de la même façon à l'ouverture.
-	if not FileAccess.file_exists(at.folder.path_join(Store.BASE_FILE)) and at.item.has("seed"):
+	if not _has_base(at.folder) and at.item.has("seed"):
 		Store.write_json(at.folder.path_join(Store.BASE_FILE), Store.base_data(at.item))
 	var inner := Folders.worlds_inside(at.folder)
 	if inner > 0:
@@ -502,7 +576,7 @@ static func removed_worlds(root: String, known: Array) -> Array:
 			result.append({"folder": name, "name": str(copies[0].item.get("name", name)), "count": copies.size()})
 	return result
 
-# Dans de vrais dossiers : [{"folder": le dossier de ses copies dans mondes-copies/, "name", "count", "path": son adresse}] ; known : identifiants des
+# Dans de vrais dossiers : [{"folder": le dossier de ses copies dans copie-des-mondes/, "name", "count", "path": son adresse}] ; known : identifiants des
 # mondes qui sont là.
 static func removed_from(data: String, known: Array) -> Array:
 	var result := []
@@ -514,7 +588,7 @@ static func removed_from(data: String, known: Array) -> Array:
 		var other := str(_read(there.path_join(Store.BASE_FILE)).get("id", copy.id))
 		if name.begins_with(".") or copy.id in known or (not copy.place.is_empty() and Folders.is_world(there) and other == copy.id):
 			continue
-		var path := data.path_join(Folders.COPIES).path_join(name)
+		var path := Folders.copies_root(data).path_join(name)
 		var copies := list(path, false)
 		if not copies.is_empty():
 			result.append({"folder": name, "name": str(copies[0].item.get("name", copy.name)), "count": copies.size(), "path": path})
@@ -523,8 +597,8 @@ static func removed_from(data: String, known: Array) -> Array:
 # Un monde supprimé revient là où il était rangé, ou directement dans mondes/ si son dossier n'existe plus.
 static func _revive_there(index_path: String, home_name: String, name: String) -> String:
 	var data := index_path.get_base_dir()
-	var from := data.path_join(Folders.COPIES).path_join(home_name)
-	if home_name.is_empty() or home_name != home_name.get_file() or not FileAccess.file_exists(path_of(from, name).path_join(Store.BASE_FILE)):
+	var from := Folders.copies_root(data).path_join(home_name)
+	if home_name.is_empty() or home_name != home_name.get_file() or not _has_base(path_of(from, name)):
 		last_error = "Cette copie n'existe plus."
 		return ""
 	var root := Folders.worlds_root(data)
@@ -558,17 +632,49 @@ static func _revive_there(index_path: String, home_name: String, name: String) -
 	Folders.refresh_names(data)
 	return item.id
 
-# --- De <monde>/copies à mondes-copies/<monde>, et l'inverse (0.1.3.4, #441) ---
+# --- De <monde>/copies à copie-des-mondes/<monde>, et l'inverse (0.1.3.4, #441) ---
 
 # Les reprises coupées au milieu, dans une instance aux vrais dossiers : le monde n'a alors peut-être plus de monde.json.
 static func recover_all(data: String) -> void:
 	Folders.forget_copies(data)
 	var kept := Folders.known_copies(data)
 	for name: String in kept.homes:
-		var root := data.path_join(Folders.COPIES).path_join(name)
-		if [BEFORE, READY, TRASH].any(func(part: String) -> bool: return DirAccess.dir_exists_absolute(root.path_join(part))):
-			recover(Folders.worlds_root(data).path_join(kept.homes[name].place), root)
+		var root := Folders.copies_root(data).path_join(name)
+		if [BEFORE, READY].any(func(part: String) -> bool: return DirAccess.dir_exists_absolute(root.path_join(part))):
+			var folder := _cut_home(data, kept.homes[name], root)
+			if not folder.is_empty():
+				recover(folder, root)
+		elif DirAccess.dir_exists_absolute(root.path_join(TRASH)):
+			Store.delete_folder(root.path_join(TRASH))
 	Folders.forget_copies(data)
+
+# Le dossier du monde dont la reprise est coupée ; "" : rien de sûr, rien ne bouge (« Réparer » le dit). Son adresse, notée ou devinée, ne suffit pas : dossier
+# déplacé dans l'explorateur, note des copies abîmée, et une moitié du monde irait dans un nouveau dossier, ou dans un autre monde du même nom.
+static func _cut_home(data: String, home: Dictionary, root: String) -> String:
+	var worlds := Folders.worlds_root(data)
+	var folder := worlds.path_join(home.place)
+	# Sa fiche n'est pas encore partie, ou est déjà revenue : elle dit où il est.
+	var same: Array = [] if home.id.is_empty() else Folders.scan(data).worlds.filter(func(each: Dictionary) -> bool: return str(each.base.get("id", "")) == home.id).map(func(each: Dictionary) -> String: return worlds.path_join(each.path))
+	if not same.is_empty():
+		return folder if home.sure and folder in same else (same[0] if same.size() == 1 else "")
+	# Sinon elle attend avec le reste : le dossier noté, sauf si un autre monde y est, ou si c'est un dossier où ranger des mondes.
+	if not _read(folder.path_join(Store.BASE_FILE)).is_empty() or FileAccess.file_exists(folder.path_join(Folders.NOTE)):
+		return ""
+	if home.sure or _in_list(data, home):
+		# Plus là : déplacé par le joueur ; ou pas encore fait, pour un monde supprimé qui revient (il n'avait alors rien à mettre de côté).
+		return folder if DirAccess.dir_exists_absolute(folder) or not DirAccess.dir_exists_absolute(root.path_join(BEFORE)) else ""
+	return folder if _fits(folder, root) else ""
+
+# Note abîmée : un monde rangé directement dans mondes/ a aussi sa ligne dans worlds.json, avec son identifiant et son dossier.
+static func _in_list(data: String, home: Dictionary) -> bool:
+	var lines: Variant = _read(data.path_join("worlds.json")).get("worlds")
+	return not home.id.is_empty() and lines is Array and lines.any(func(line: Variant) -> bool: return line is Dictionary and str(line.get("id")) == home.id and str(line.get("folder")) == home.place)
+
+# Adresse seulement devinée : ce dossier est là, et il y manque tout ce qui attend.
+static func _fits(folder: String, root: String) -> bool:
+	if DirAccess.dir_exists_absolute(root.path_join(READY)) or not DirAccess.dir_exists_absolute(folder):
+		return false
+	return _entries(root.path_join(BEFORE)).all(func(name: String) -> bool: return not DirAccess.dir_exists_absolute(folder.path_join(name)) and not FileAccess.file_exists(folder.path_join(name)))
 
 # Les copies qu'une autre version (0.1.3.2, 0.1.3.3) a mises dans le dossier du monde rejoignent les autres. Faux : last_error, elles restent où elles sont.
 static func take_inside(folder: String, item: Dictionary) -> bool:
@@ -583,7 +689,7 @@ static func put_inside(data: String, folder: String, id: String) -> bool:
 	var kept := Folders.known_copies(data)
 	if not kept.ids.has(id):
 		return true
-	var from: String = data.path_join(Folders.COPIES).path_join(kept.ids[id])
+	var from: String = Folders.copies_root(data).path_join(kept.ids[id])
 	last_error = "Les copies de sécurité de « %s » n'ont pas pu être rangées dans son dossier." % folder.get_file()
 	if not recover(folder, from) or not _gather(from, folder.path_join(FOLDER)):
 		return false
@@ -595,13 +701,13 @@ static func put_inside(data: String, folder: String, id: String) -> bool:
 	return true
 
 static func _gather(from: String, to: String) -> bool:
-	for name in [DRAFT, BACK]:
-		Store.delete_folder(from.path_join(name))
+	_clear_drafts(from)
+	Store.delete_folder(from.path_join(BACK))
 	for name in DirAccess.get_directories_at(from):
 		# Un monde ou un dossier du joueur n'est pas une copie : il reste là.
 		if not Folders.is_copy(from.path_join(name)):
 			continue
-		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(to))
+		Store.Files.make_dirs(to)
 		var wanted := name
 		var number := 2
 		var short := RegEx.create_from_string(" \\(\\d+\\)$").sub(name, "")
@@ -622,7 +728,7 @@ static func take_removed(data: String, path: String) -> bool:
 	if not recover(folder, inside):
 		return false
 	# Une reprise coupée au milieu l'a peut-être fait revenir : il est alors lu comme un monde.
-	if FileAccess.file_exists(folder.path_join(Store.BASE_FILE)):
+	if _has_base(folder):
 		return true
 	var item := {}
 	for name in DirAccess.get_directories_at(inside):
@@ -631,8 +737,8 @@ static func take_removed(data: String, path: String) -> bool:
 	var known := Folders.known_copies(data)
 	var home_name: String = known.ids.get(str(item.get("id", "")), "")
 	if home_name.is_empty():
-		home_name = Folders.free_name(known.names, path.get_file())
-	if not Folders.write_copies_note(data, home_name, str(item.get("id", "")), str(item.get("name", path.get_file())), path) or not _gather(inside, data.path_join(Folders.COPIES).path_join(home_name)):
+		home_name = Folders.free_home(known.names, path.get_file())
+	if not Folders.write_copies_note(data, home_name, str(item.get("id", "")), str(item.get("name", path.get_file())), path) or not _gather(inside, Folders.copies_root(data).path_join(home_name)):
 		return false
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(folder))
 	return true
@@ -648,7 +754,7 @@ static func revive(index_path: String, list_name: String, folder_name: String, n
 		return ""
 	var place: Dictionary = all[list_name]
 	var folder: String = place.root.path_join(folder_name)
-	if not FileAccess.file_exists(path_of(folder, name).path_join(Store.BASE_FILE)):
+	if not _has_base(path_of(folder, name)):
 		last_error = "Cette copie n'existe plus."
 		return ""
 	var data := _read(place.index)
@@ -677,6 +783,13 @@ static func revive(index_path: String, list_name: String, folder_name: String, n
 	while item.id in ids or not Store.valid_id(item.id):
 		item.id = str(randi())
 	item.name = _free_name(item.name, names)
+	# Pas vraiment supprimé : seule sa ligne a disparu de la liste, ses fichiers sont là. Copiés d'abord, comme avant toute reprise.
+	recover(folder)
+	if not _entries(folder).is_empty():
+		if not _has_base(folder):
+			Store.write_json(folder.path_join(Store.BASE_FILE), Store.base_data(item))
+		if ensure(folder, item, "avant de reprendre une copie").is_empty():
+			return ""
 	if not _put_back(folder, name, item):
 		last_error = "La copie n'a pas pu être reprise ; elle est toujours là, réessayez."
 		return ""
@@ -736,7 +849,7 @@ static func protect(index_path: String, why: String) -> bool:
 		# Celles qu'une autre version a mises dans son dossier comptent aussi.
 		if (at.has("inside") or not Folders.during.is_empty()) and not take_inside(at.folder, at.item):
 			return false
-		if FileAccess.file_exists(at.folder.path_join(Store.BASE_FILE)) and ensure(at.folder, at.item, why).is_empty():
+		if _has_base(at.folder) and ensure(at.folder, at.item, why).is_empty():
 			last_error = "« %s » : %s" % [at.item.name, last_error]
 			return false
 	return true
@@ -744,44 +857,165 @@ static func protect(index_path: String, why: String) -> bool:
 # Avant la 0.0.5.20, le dossier d'un monde est son identifiant : un autre nom y serait recommencé vide.
 const NAMED_FOLDERS := "0.0.5.20"
 
+# Pendant toute une copie, l'instance d'arrivée n'est qu'à elle (0.1.3.6) : le même fichier que « Réparer », la Poubelle et world_layout.gd (_alone), que le launcher
+# cherche avant d'y entrer ou d'y lancer une version du jeu (instances.gd). Ouvert, il empêche aussi Windows de la renommer, de la déplacer ou de la jeter.
+# Gardé dans batch : il s'en va avec lui. Un programme arrêté le rend aussi (safe_files.gd : held).
+class Turn:
+	var file: FileAccess
+	var instance := false
+	# Les programmes notés là, déjà trouvés fermés.
+	var closed := {}
+
+	func _notification(what: int) -> void:
+		if what == NOTIFICATION_PREDELETE:
+			Store.Files.release(file)
+
+const TAKEN_THERE := "Un autre programme copie ou range déjà des mondes au même endroit : réessaie dans un instant."
+const OPEN_THERE := "Le jeu est ouvert là où ces mondes doivent aller : ferme-le, puis réessaie."
+const GONE_THERE := "L'instance d'arrivée n'est plus à sa place : la copie s'arrête là."
+const NO_FOLDER := "Le dossier de %s est introuvable."
+const NOT_COPIED := "« %s » n'a pas pu être copié (place sur le disque ?)."
+const NOT_SAME := "« %s » n'a pas pu être copié : il a changé pendant la copie, ou le disque est plein. Réessaie."
+const REPLACED := "« %s » a changé pendant la copie : réessaie."
+
+# Faux (last_error) : rien n'a bougé, et les mondes suivants de cette copie ont la même réponse, sans attendre à chacun.
+static func _take_turn(there: String, batch: Dictionary) -> bool:
+	var wrong: String = batch.get("stop", "")
+	if wrong.is_empty():
+		wrong = _turn_there(there, batch)
+	if wrong.is_empty():
+		return true
+	batch.erase("turn")
+	batch.stop = wrong
+	last_error = wrong
+	return false
+
+static func _turn_there(there: String, batch: Dictionary) -> String:
+	# Une instance s'ouvre par un lien : partie ailleurs, il ne mène plus nulle part, et y écrire ferait un faux dossier à sa place. Jamais DirAccess.open pour le
+	# savoir : il échoue aussi à l'instant où une autre fenêtre essaie de la renommer, et que Windows refuse.
+	var instance := not Store.Files.found(there.path_join(Folders.INSTANCE)).is_empty()
+	if not DirAccess.dir_exists_absolute(there) or (batch.has("turn") and batch.turn.instance and not instance):
+		return GONE_THERE
+	var place := there.path_join("launcher")
+	if not batch.has("turn"):
+		var turn := Turn.new()
+		# 5 s environ, comme world_layout.gd.
+		for time in range(20):
+			turn.file = Store.Files.hold(place, Folders.TURN_FILE)
+			if turn.file == null:
+				return "Impossible d'écrire dans l'instance d'arrivée."
+			if not Store.Files.held(place, Folders.TURN_FILE):
+				break
+			Store.Files.release(turn.file)
+			turn.file = null
+			OS.delay_msec(randi_range(100, 400))
+		if turn.file == null:
+			return TAKEN_THERE
+		turn.instance = instance
+		batch.turn = turn
+	return OPEN_THERE if _open_there(place, batch.turn.closed) else ""
+
+# Une autre fenêtre du jeu y est ouverte, ou une version lancée là par un launcher y joue encore (ses notes, comme trash_bin.gd : _playing).
+static func _open_there(place: String, closed: Dictionary) -> bool:
+	# Ce programme y est lui-même : l'autre ne peut être que le launcher qui l'a lancé (instances.gd : _take), resté ouvert derrière.
+	if not FileAccess.file_exists(place.path_join(Store.Files._held_name(Folders.OPEN_FILE))) and Store.Files.held(place, Folders.OPEN_FILE):
+		return true
+	for name: String in ["partie-en-cours.json", "retour-en-cours.json", RETURN_FILE]:
+		var program := int(_number(_read_note(place.path_join(name)).get("programme")))
+		if program <= 0 or program == OS.get_process_id() or closed.has(program):
+			continue
+		if still_open(place.path_join(name)):
+			return true
+		closed[program] = true
+	return false
+
+# Le monde de ce dossier : [monde.json est là, son identifiant, sa graine] ; null : illisible, ou pas noté (très vieux monde).
+static func _who(folder: String) -> Array:
+	var base := _read(folder.path_join(Store.BASE_FILE)) if _has_base(folder) else {}
+	return [_has_base(folder), base.get("id"), base.get("graine")]
+
+# Un autre monde dans ce dossier depuis le début de la copie : supprimé, puis refait sous le même nom dans une autre fenêtre. Ce qui n'est pas noté ne dit rien.
+static func _replaced(before: Array, now: Array) -> bool:
+	return before[0] != now[0] or [1, 2].any(func(each: int) -> bool: return before[each] != null and now[each] != null and not Store.same_json(before[each], now[each]))
+
+# La liste d'arrivée. Illisible (last_error) : {}, elle n'est jamais remplacée par une liste neuve.
+static func _list_there(index_path: String) -> Dictionary:
+	var data := _read(index_path)
+	if data.get("worlds") is Array:
+		return data
+	if FileAccess.file_exists(index_path):
+		last_error = "La liste des mondes d'arrivée est illisible ; le fichier est conservé."
+		return {}
+	return {"version": 1, "worlds": []}
+
+# Les lignes de cette copie, dans la liste d'arrivée relue au dernier moment : celle qu'un autre programme vient d'y mettre reste. Un jeu d'avant la 0.1.3.6, ouvert
+# là malgré tout, récrit la sienne de mémoire : les mondes déjà copiés y reviennent, si leur dossier est toujours là.
+static func _add_lines(place: Dictionary, lines: Array) -> bool:
+	var data := _list_there(place.index)
+	if data.is_empty():
+		return false
+	var known: Array = data.worlds.map(func(line: Variant) -> String: return str(line.get("id")) if line is Dictionary else "")
+	for line: Dictionary in lines:
+		var folder := _folder(place.root, line)
+		if not line.id in known and DirAccess.dir_exists_absolute(folder) and _who(folder)[1] in [null, line.id]:
+			data.worlds.append(line)
+	last_error = "La liste des mondes d'arrivée n'a pas pu être enregistrée."
+	if not _write_index(place.index, data):
+		return false
+	last_error = ""
+	return true
+
 # version : celle de l'instance d'arrivée. Renvoie le nom du monde là-bas (« Nom (2) » s'il était pris), ou "" (last_error).
 # Ses copies de sécurité restent avec l'original.
 # batch : le même {} pour tous les mondes d'une même copie : les listes ne se relisent pas à chacun (84 mondes : 13 à 34 s avant). "up" : ceux dont le
-# dossier serait trop profond, posés directement dans mondes/.
+# dossier serait trop profond, posés directement dans mondes/. "turn" : l'arrivée réservée (Turn), tant que batch existe.
 static func send(from_index: String, id: String, to_index: String, version: String, batch := {}) -> String:
 	last_error = ""
+	var there := to_index.get_base_dir()
+	if not _take_turn(there, batch):
+		return ""
 	if not batch.has(from_index):
 		batch[from_index] = {}
 		for each: Dictionary in entries(from_index, true):
+			each.who = _who(each.folder)
 			batch[from_index][each.item.id] = each
 	var at: Dictionary = batch[from_index].get(id, {})
-	if at.is_empty() or at.folder.is_empty() or not recover(at.folder) or not FileAccess.file_exists(at.folder.path_join(Store.BASE_FILE)):
-		last_error = "Le dossier de ce monde est introuvable."
+	# Sans monde.json (très vieux monde, fichier perdu), sa ligne suffit : il est refait dans la copie, jamais dans l'original.
+	if at.is_empty() or at.folder.is_empty() or not recover(at.folder) or not DirAccess.dir_exists_absolute(at.folder) or not (at.who[0] or at.item.has("seed")):
+		last_error = NO_FOLDER % ("ce monde" if at.is_empty() else "« %s »" % at.item.name)
+		return ""
+	if _replaced(at.who, _who(at.folder)):
+		last_error = REPLACED % at.item.name
 		return ""
 	var place: Dictionary = places(to_index).default
 	# De vrais dossiers à l'arrivée : le monde y garde sa place, et sa liste ne nomme que ceux posés directement dans mondes/.
-	var there := to_index.get_base_dir()
 	var real := Folders.on(there)
 	var layout: GDScript = load(LAYOUT) if real else null
 	# Jamais ouverte par le jeu, l'instance n'a pas encore son mondes/dossier.json : une version plus ancienne ne chercherait pas ses mondes (Folders.once).
 	if real and (not Folders.set_property(there, "", {}) or not layout.settle(there)):
 		last_error = layout.last_error if not layout.last_error.is_empty() else "Impossible d'écrire dans l'instance d'arrivée."
 		return ""
-	var data := _read(place.index)
-	if not data.get("worlds") is Array:
-		if FileAccess.file_exists(place.index):
-			last_error = "La liste des mondes d'arrivée est illisible ; le fichier est conservé."
-			return ""
-		data = {"version": 1, "worlds": []}
+	var data := _list_there(place.index)
+	if data.is_empty():
+		return ""
 	if not batch.has("ids"):
-		batch.merge({"ids": {}, "names": [], "places": {}, "up": []})
+		batch.merge({"ids": {}, "names": [], "places": {}, "up": [], "lines": []})
 		for other: Dictionary in entries(to_index, true):
 			batch.ids[other.item.id] = true
 			batch.names.append(str(other.item.name).to_lower())
 		if real:
-			batch.paths = Folders.scan(there).worlds.filter(func(each: Dictionary) -> bool: return not each.inside.is_empty()).map(func(each: Dictionary) -> String: return each.path)
+			var found := Folders.scan(there)
+			batch.paths = found.worlds.filter(func(each: Dictionary) -> bool: return not each.inside.is_empty()).map(func(each: Dictionary) -> String: return each.path)
+			# Une copie arrêtée dans un dossier où celle-ci n'ira pas y a peut-être laissé son brouillon.
+			for each: Dictionary in found.folders:
+				_clear_drafts(place.root.path_join(each.path))
 	var ids: Dictionary = batch.ids
 	var names: Array = batch.names
+	# Ajoutés par un autre programme depuis le début de la copie.
+	for other: Variant in data.worlds:
+		if other is Dictionary and not ids.has(str(other.get("id"))):
+			ids[str(other.get("id"))] = true
+			names.append(str(other.get("name")).to_lower())
 	var inside: String = layout.place_in(there, from_index, at, batch.places) if real else ""
 	# Trop profond, il ne se verrait plus : directement dans mondes/.
 	if not inside.is_empty() and Folders.too_deep(place.root.path_join(inside).path_join("n".repeat(48))):
@@ -789,6 +1023,9 @@ static func send(from_index: String, id: String, to_index: String, version: Stri
 		batch.up.append(at.item.name)
 	var root: String = place.root.path_join(inside) if not inside.is_empty() else place.root
 	var item: Dictionary = at.item.duplicate(true)
+	# Une ligne sans graine (liste abîmée) : la fiche du monde la complète.
+	if not item.has("seed"):
+		item.merge(Store.item_of(_read(at.folder.path_join(Store.BASE_FILE))))
 	var taken: Array = Array(DirAccess.get_directories_at(root)) if DirAccess.dir_exists_absolute(root) else []
 	while item.id in ids or item.id in taken or not Store.valid_id(item.id):
 		item.id = str(randi())
@@ -800,19 +1037,19 @@ static func send(from_index: String, id: String, to_index: String, version: Stri
 		folder_name = Store.unique_folder_name(item.name, taken + Folders.PARTS if real else taken)
 		item.folder = folder_name
 	# D'abord à côté, relue, puis à sa place : jamais un monde à moitié copié dans la liste.
-	var draft: String = root.path_join(DRAFT)
-	Store.delete_folder(draft)
-	var whole := Store.copy_folder(at.folder, draft, [FOLDER]) and fingerprint(draft) == fingerprint(at.folder)
-	if whole and real:
-		whole = write_whole(draft, item)
-	elif whole and (item.id != at.item.id or item.name != at.item.name):
-		var base := _read(draft.path_join(Store.BASE_FILE))
-		base.id = item.id
-		base.nom = item.name
-		whole = Store.write_json(draft.path_join(Store.BASE_FILE), _whole(base), true)
-	if not whole or not _rename(draft, root.path_join(folder_name)):
+	var draft := _draft(root)
+	var wrong := ""
+	if not Store.copy_folder(at.folder, draft, [FOLDER]):
+		wrong = NOT_COPIED if not _replaced(at.who, _who(at.folder)) else REPLACED
+	elif _replaced(at.who, _who(draft)):
+		wrong = REPLACED
+	elif fingerprint(draft) != fingerprint(at.folder):
+		wrong = NOT_SAME
+	elif not _write_sent(draft, item, at.item, real) or not _rename(draft, root.path_join(folder_name)):
+		wrong = NOT_COPIED
+	if not wrong.is_empty():
 		Store.delete_folder(draft)
-		last_error = "« %s » n'a pas pu être copié (place sur le disque ?)." % at.item.name
+		last_error = wrong % at.item.name
 		return ""
 	ids[item.id] = true
 	names.append(item.name.to_lower())
@@ -820,14 +1057,28 @@ static func send(from_index: String, id: String, to_index: String, version: Stri
 		batch.paths.append(inside.path_join(folder_name))
 		Folders.write_names(there, batch.paths)
 		return item.name
-	data.worlds.append(item)
-	if not _write_index(place.index, data):
+	batch.lines.append(item)
+	if not _add_lines(place, batch.lines):
+		batch.lines.erase(item)
 		Store.delete_folder(root.path_join(folder_name))
-		last_error = "La liste des mondes d'arrivée n'a pas pu être enregistrée."
 		return ""
 	if real:
 		layout.keep_exception(there, from_index, at, item.id)
 	return item.name
+
+# Le monde.json d'une copie, avec sa ligne de là-bas ; before : celle de l'original. Récrit seulement s'il le faut.
+static func _write_sent(draft: String, item: Dictionary, before: Dictionary, real: bool) -> bool:
+	if real:
+		return write_whole(draft, item)
+	var path := draft.path_join(Store.BASE_FILE)
+	if FileAccess.file_exists(path) and item.id == before.id and item.name == before.name:
+		return true
+	var base := _read(path)
+	if base.is_empty() and item.has("seed"):
+		base = Store.base_data(item)
+	base.id = item.id
+	base.nom = item.name
+	return _write_index(path, base)
 
 # « Nom », ou « Nom (2) »… ; names : en minuscules.
 static func _free_name(first: String, names: Array) -> String:
@@ -851,7 +1102,7 @@ static func at_risk(index_path: String, version: String) -> Array:
 	for at: Dictionary in entries(index_path, false, true):
 		var folder: String = at.folder
 		recover(folder)
-		if folder.is_empty() or not FileAccess.file_exists(folder.path_join(Store.BASE_FILE)):
+		if folder.is_empty() or not _has_base(folder):
 			continue
 		var stats := WorldMetadata.read_stats(folder)
 		var seen := WorldMetadata.world_version(stats)
@@ -869,11 +1120,11 @@ static func crowded(risk: Array) -> Array:
 # Copie les mondes en danger et note les listes, pour le retour. Faux : une copie a échoué, ne pas lancer.
 static func before_launch(index_path: String, version: String, risk: Array, only_last := false) -> bool:
 	# Un retour jamais traité (launcher fermé entre-temps) d'abord : ses réglages notés ne doivent pas se perdre.
-	if _read(return_path()).has("lignes"):
+	if _read_note(return_path()).has("lignes"):
 		after_return(index_path)
 	last_error = ""
 	# S'il n'a pas pu l'être (liste illisible), ses lignes restent notées.
-	var lines := _dictionary(_read(return_path()).get("lignes"))
+	var lines := _dictionary(_read_note(return_path()).get("lignes"))
 	var folders := {}
 	# Un monde dans deux listes (déplacement coupé en 0.1.3.3) : la dernière, comme avant ; la première peut être son dossier refait vide.
 	for at: Dictionary in entries(index_path, false, true):
@@ -903,7 +1154,7 @@ static func before_launch(index_path: String, version: String, risk: Array, only
 
 # Le programme lancé (son numéro de processus) : pour savoir s'il tourne encore si le launcher a été fermé entre-temps.
 static func note_process(pid: int) -> void:
-	var data := _read(return_path())
+	var data := _read_note(return_path())
 	if not data.is_empty():
 		data.programme = pid
 		Store.write_json(return_path(), _whole(data), true)
@@ -913,7 +1164,7 @@ static func waiting() -> bool:
 
 # Le programme noté tourne-t-il encore ? Seulement après une fermeture du launcher (Windows).
 static func still_open(note := return_path()) -> bool:
-	var pid := int(_read(note).get("programme", 0))
+	var pid := int(_read_note(note).get("programme", 0))
 	if pid <= 0 or not OS.has_feature("windows"):
 		return false
 	var output := []
@@ -924,7 +1175,7 @@ static func still_open(note := return_path()) -> bool:
 # et les mondes joués là-bas attendent un choix. Renvoie les choix à faire. Une liste illisible, ou impossible à écrire : ce qui
 # est noté reste, pour réessayer la prochaine fois.
 static func after_return(index_path: String) -> Array:
-	var data := _read(return_path())
+	var data := _read_note(return_path())
 	if data.is_empty():
 		if waiting():
 			_rename(return_path(), return_path() + ".illisible")
@@ -1003,7 +1254,7 @@ static func _folder_back(root: String, item: Dictionary, line: Dictionary, versi
 
 # [{"id", "copie": celle d'avant la partie, "version": où il a été joué}]
 static func pending() -> Array:
-	var choices: Variant = _read(return_path()).get("choix")
+	var choices: Variant = _read_note(return_path()).get("choix")
 	return choices.filter(func(each: Variant) -> bool: return each is Dictionary and each.get("id") is String and each.get("copie") is String) if choices is Array else []
 
 # Plus rien à retenir : le fichier s'en va.
@@ -1025,7 +1276,7 @@ static func choose(index_path: String, id: String, go_back: bool) -> bool:
 			return false
 		if go_back and not restore(index_path, id, choice.copie, "joué dans la " + str(choice.get("version", ""))):
 			return false
-		var data := _read(return_path())
+		var data := _read_note(return_path())
 		data.choix = pending().filter(func(each: Dictionary) -> bool: return each.id != id)
 		# Une autre version est lancée, son retour pas encore traité : ce qui est noté suit la reprise.
 		if go_back and _dictionary(data.get("lignes")).has(id):

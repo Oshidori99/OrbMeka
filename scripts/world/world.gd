@@ -147,6 +147,18 @@ func _ready() -> void:
 	_warm_shaders()
 	# 0.0.7.26 : branches mortes et rejets des colonnes déjà construites (les objets au sol n'existaient pas encore).
 	_refresh_sticks()
+	_count_opening()
+
+# 0.1.3.6 : tout est lu. L'ouverture ne se compte (statistiques.json) que maintenant : si un autre programme tient un fichier (held_file), ce monde ne s'ouvre
+# pas, et rien n'a été écrit.
+func _count_opening() -> void:
+	if animals != null and animals.file_held:
+		held_file = Animals.FILE
+	if not save_folder.is_empty() and Store.Files.busy(save_folder.path_join(WorldMetadata.STATS_FILE)):
+		held_file = WorldMetadata.STATS_FILE
+	Store.Files.insist(false)
+	if held_file.is_empty():
+		world_stats = WorldMetadata.opened(save_folder)
 
 # Relevés du terrain au loin que la carte peut reprendre : aucun dans les tout premiers mondes (sans réglages de génération), où
 # le bord des déserts dépend de l'ordre des calculs (terrain_workers.gd _column) : leur carte est calculée comme avant.
@@ -748,6 +760,8 @@ func _read_saved_player() -> Dictionary:
 	if saved.has("error"):
 		_notify(saved.error)
 		notice_time = 8.0
+	elif saved.has("held"):
+		held_file = Store.PLAYER_FILE
 	return saved.get("data", {})
 
 func _go_to_start() -> void:
@@ -813,12 +827,15 @@ func _apply_saved_player(data: Dictionary) -> void:
 # Migration de l'étape 1 (0.0.5) : zones/modifications.json réparti en fichiers de zone ;
 # l'ancien fichier est gardé (renommé) une fois toutes les zones écrites.
 func _migrate_step1() -> void:
-	if save_folder.is_empty() or not FileAccess.file_exists(save_folder.path_join(Store.CHANGES_FILE)):
+	if save_folder.is_empty() or not held_file.is_empty() or not FileAccess.file_exists(save_folder.path_join(Store.CHANGES_FILE)):
 		return
 	var old := Store.read_json(save_folder.path_join(Store.CHANGES_FILE), Store.valid_changes)
 	if old.has("error"):
 		_notify(old.error)
 		notice_time = 8.0
+	elif old.has("held"):
+		held_file = Store.CHANGES_FILE
+	if not old.has("data"):
 		return
 	var by_zone := {}
 	for entry in old.data.poses + old.data.casses:
@@ -897,14 +914,21 @@ func load_zone(zone: Vector3i) -> void:
 	if loaded_zones.has(zone):
 		return
 	var started := Time.get_ticks_usec()
-	for cell: Vector3i in generated_by_zone.get(zone, []):
-		blocks[cell] = generated[cell]
+	var saved := {}
 	# 0.0.6.18 (#175) : fichiers de zone connus depuis l'ouverture (avant : deux vérifications sur le disque par zone chargée).
 	if zone_files.has(zone):
 		if followed_frame != Engine.get_process_frames():
 			followed_frame = Engine.get_process_frames()
 			_follow_folder()
-		var saved := Zones.read_zone(save_folder.path_join(Zones.zone_file(zone)))
+		saved = Zones.read_zone(save_folder.path_join(Zones.zone_file(zone)))
+		# 0.1.3.6 : tenue par un autre programme : pas chargée, elle sera redemandée (update_zones) ; à l'ouverture (pas encore de joueur), le monde ne s'ouvre pas.
+		if saved.has("held"):
+			if not is_instance_valid(player):
+				held_file = Zones.zone_file(zone)
+			return
+	for cell: Vector3i in generated_by_zone.get(zone, []):
+		blocks[cell] = generated[cell]
+	if zone_files.has(zone):
 		if saved.has("data"):
 			for entry in saved.data.casses:
 				blocks.erase(Vector3i(entry[0], entry[1], entry[2]))
@@ -923,8 +947,9 @@ func load_zone(zone: Vector3i) -> void:
 func unload_zone(zone: Vector3i) -> void:
 	if not loaded_zones.has(zone):
 		return
-	if dirty_zones.has(zone):
-		_save_zone(zone)
+	# 0.1.3.6 : pas enregistrée (fichier tenu, disque plein) : elle reste en mémoire, avec ses changements, jusqu'au prochain essai.
+	if dirty_zones.has(zone) and not _save_zone(zone):
+		return
 	for cell: Vector3i in blocks.keys():
 		if Zones.zone_of(cell) == zone:
 			blocks.erase(cell)
@@ -977,14 +1002,20 @@ func _save_zone(zone: Vector3i) -> bool:
 	var changes := [[], []]
 	if loaded_zones.has(zone):
 		changes = _zone_changes(zone)
-	elif FileAccess.file_exists(path):
-		var saved: Dictionary = Zones.read_zone(path).get("data", {})
-		changes = [saved.get("poses", []), saved.get("casses", [])]
+	else:
+		var saved := Zones.read_zone(path)
+		# 0.1.3.6 : tenue par un autre programme : récrite maintenant, elle perdrait ses blocs ; elle attend le prochain enregistrement.
+		if saved.has("held"):
+			return false
+		if saved.has("data"):
+			changes = [saved.data.poses, saved.data.casses]
 	var dense := terrain.zone_entries(zone)
 	var ok := true
 	if changes[0].is_empty() and changes[1].is_empty() and dense.is_empty():
-		if FileAccess.file_exists(path):
-			ok = DirAccess.remove_absolute(ProjectSettings.globalize_path(path)) == OK
+		# Son .tmp aussi, s'il en reste un : seul, il reviendrait à la prochaine ouverture (world_store.gd : put_back).
+		for file: String in [path + ".tmp", path]:
+			if ok and FileAccess.file_exists(file):
+				ok = DirAccess.remove_absolute(ProjectSettings.globalize_path(file)) == OK
 		if ok:
 			zone_files.erase(zone)
 	else:
@@ -1048,7 +1079,8 @@ func save_now() -> bool:
 	autosave_time = 0.0
 	unsaved_time = 0.0
 	inventory_unsaved = false
-	if save_folder.is_empty() or not is_instance_valid(player):
+	# 0.1.3.6 : un de ses fichiers n'a pas pu être lu : ce monde n'est pas ouvert (held_file), rien ne s'écrit.
+	if save_folder.is_empty() or not held_file.is_empty() or not is_instance_valid(player):
 		return true
 	if not _follow_folder():
 		return false
@@ -2177,9 +2209,14 @@ func _notification(what: int) -> void:
 		fps_elapsed = 0.0
 
 func _read_creation_date() -> void:
+	# 0.1.3.6 : avant toute lecture, un .tmp resté seul reprend son nom ; un fichier tenu par un autre programme : on insiste, 2,5 s au plus en tout.
+	Store.Files.insist(not save_folder.is_empty())
+	held_file = Store.put_back(save_folder)
+	if not save_folder.is_empty() and Store.Files.busy(save_folder.path_join(Store.BASE_FILE)):
+		held_file = Store.BASE_FILE
 	save_id = "" if save_folder.is_empty() or Folders.data_of(save_folder).is_empty() else str(Folders.read(save_folder.path_join(Store.BASE_FILE)).get("id", ""))
 	creation_text = WorldMetadata.read_creation(save_folder)
-	world_stats = WorldMetadata.opened(save_folder)
+	world_stats = WorldMetadata.read_stats(save_folder)
 
 static func format_creation_date(value: Variant) -> String:
 	return WorldMetadata.format_creation_date(value)

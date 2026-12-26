@@ -130,7 +130,7 @@ static func valid_zone(data: Dictionary) -> bool:
 
 # Écriture sûre et compressée (fichier temporaire, puis remplacement).
 static func write_zone(path: String, data: Dictionary) -> bool:
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(path.get_base_dir()))
+	Files.make_dirs(path.get_base_dir())
 	var temporary := path + ".tmp"
 	var file := FileAccess.open_compressed(temporary, FileAccess.WRITE, FileAccess.COMPRESSION_DEFLATE)
 	if file == null:
@@ -143,20 +143,19 @@ static func write_zone(path: String, data: Dictionary) -> bool:
 		return false
 	return Files.replace(temporary, path)
 
-# Comme world_store.read_json : {"data"}, {"missing"} ou {"error"} (fichier mis de côté, jamais écrasé).
+# Comme world_store.read_json : {"data"}, {"missing"}, {"error"} (fichier mis de côté, jamais écrasé) ou {"held"} (tenu par un autre programme).
 static func read_zone(path: String) -> Dictionary:
-	if not FileAccess.file_exists(path):
-		return {"missing": true}
+	var opened := Files.open_own(path, true)
+	if not opened.has("file"):
+		return opened
 	var data: Variant = null
-	var file := Files.open_read(path, true)
-	if file != null:
-		data = file.get_var()
-		file.close()
+	if opened.file != null:
+		data = opened.file.get_var()
+		opened.file.close()
 	if data is Dictionary and valid_zone(data):
 		return {"data": data}
-	var kept := path + ".illisible-" + Time.get_datetime_string_from_system().replace(":", "-")
-	DirAccess.rename_absolute(ProjectSettings.globalize_path(path), ProjectSettings.globalize_path(kept))
-	return {"error": "Zone illisible mise de côté : %s" % kept.get_file()}
+	var kept := Files.set_aside(path)
+	return {"held": true} if kept.is_empty() else {"error": "Zone illisible mise de côté : %s" % kept}
 
 static func zone_data(zone: Vector3i, placed: Array, removed: Array, dense: Array = []) -> Dictionary:
 	return {"format": FORMAT, "type": TYPE_BLOCKS, "zone": [zone.x, zone.y, zone.z], "taille": ZONE_SIZE, "poses": placed, "casses": removed, "densite": dense}

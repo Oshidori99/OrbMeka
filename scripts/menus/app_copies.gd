@@ -302,8 +302,8 @@ func ask_remove_copy(copy: Dictionary) -> void:
 		["🗑️ Confirmer", func() -> void:
 			if not still_there(copied):
 				return
-			Copies.remove(copied.folder, copy.name)
-			copies_message.text = "Copie supprimée."
+			var gone := Copies.remove(copied.folder, copy.name)
+			copies_message.text = "Copie supprimée." if gone else "Cette copie n'a pas pu être supprimée en entier : un autre programme l'utilise peut-être. Réessayer."
 			_after_copies_removed()]], show_copies)
 
 # kept : combien de copies garder (0 : aucune).
@@ -323,11 +323,12 @@ func _after_removal(count: int) -> String:
 		return "Le monde lui-même ne change pas."
 	return "Ce monde est déjà supprimé : il n'en restera rien." if Copies.count(copied.folder) <= count else "Il en restera pour le reprendre."
 
-# Un monde supprimé qui n'a plus aucune copie : son dossier vide s'en va avec elles.
+# Un monde supprimé qui n'a plus aucune copie : son dossier vide s'en va avec elles. Ce que le joueur y a mis reste, et le dossier avec.
 func _after_copies_removed() -> void:
 	if copied.id.is_empty() and Copies.count(copied.folder) == 0:
-		# Dans de vrais dossiers, il ne reste que la note qui dit de quel monde elles étaient.
-		if DirAccess.dir_exists_absolute(copied.folder) and Array(DirAccess.get_files_at(copied.folder)).all(func(name: String) -> bool: return name == WorldShelves.Folders.COPIES_NOTE):
+		# Ce que le jeu y a laissé d'abord : dans de vrais dossiers, la note qui dit de quel monde elles étaient.
+		Copies.keep_last(copied.folder, 0)
+		if WorldShelves.Folders.names_in(copied.folder).is_empty() and WorldShelves.Folders.names_in(copied.folder, true).is_empty():
 			Catalog.Store.delete_folder(copied.folder)
 		show_page("worlds")
 		return
@@ -335,7 +336,7 @@ func _after_copies_removed() -> void:
 
 func open_copies_folder() -> void:
 	var path: String = Copies.home(copied.folder)
-	OS.shell_open(ProjectSettings.globalize_path(path if DirAccess.dir_exists_absolute(path) else copied.folder))
+	WorldShelves.Folders.Files.show(path if DirAccess.dir_exists_absolute(path) else copied.folder)
 
 # Le dossier, sur le PC, des mondes de la liste affichée.
 func worlds_folder() -> String:
@@ -344,7 +345,7 @@ func worlds_folder() -> String:
 func open_worlds_folder() -> void:
 	var path := worlds_folder()
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(path))
-	OS.shell_open(ProjectSettings.globalize_path(path))
+	WorldShelves.Folders.Files.show(path)
 
 # --- Un monde venu d'une version plus récente ---
 

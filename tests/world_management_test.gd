@@ -62,6 +62,19 @@ func _run() -> void:
 	check(app.old_world_cancel_button.has_focus(), "old world warning defaults to cancel")
 	app.old_world_cancel_button.pressed.emit()
 	check(app.page == "worlds" and not is_instance_valid(app.active_world), "cancel returns to the world list")
+	# 0.1.3.6 : trois choix : avec une copie, sans, annuler.
+	var Copies = load("res://scripts/world/world_copies.gd")
+	var old_folder: String = app.place_of(old.id).folder
+	for step: Array in [["Ouvrir sans faire de sauvegarde", 0], ["Ouvrir en faisant une sauvegarde", 1]]:
+		app.refresh_world_list(old.id)
+		app.open_selected_world()
+		var choices: Array = app.pages.old_world_confirm.find_children("*", "Button", true, false).filter(func(each: Button) -> bool: return each.visible)
+		check(choices.map(func(each: Button) -> String: return each.text) == ["Ouvrir en faisant une sauvegarde", "Ouvrir sans faire de sauvegarde", "Annuler"], "three choices, the safest first")
+		choices.filter(func(each: Button) -> bool: return each.text == step[0])[0].pressed.emit()
+		check(app.loading_id == old.id and Copies.count(old_folder) == step[1], "« %s »: %d copy, then it opens" % step)
+		app.finish_loading()
+		app.return_to_worlds()
+		await process_frame
 	check(catalog.delete_world(old.id), "old world fixture removed")
 	app.refresh_world_list(second.id)
 	app.delete_button.pressed.emit()

@@ -85,7 +85,8 @@ func _create_terrain(start_at: Vector3 = Vector3.ZERO) -> void:
 	_read_objects()
 	# 0.0.6.6 (#124) : eau qui coule (lacs qui baissent, eau libre), relue depuis le dossier du monde.
 	flowing = Water.new(terrain)
-	flowing.load_from(save_folder)
+	if not flowing.load_from(save_folder):
+		held_file = "eau"
 	terrain_node = Node3D.new()
 	terrain_node.name = "Terrain"
 	add_child(terrain_node)
@@ -811,9 +812,7 @@ func _read_terrain_changes() -> void:
 	if save_folder.is_empty():
 		return
 	var folder := save_folder.path_join("zones")
-	if not DirAccess.dir_exists_absolute(folder):
-		return
-	for file in DirAccess.get_files_at(folder):
+	for file: String in Store.files_in(folder):
 		if not file.begins_with("zone_") or not file.ends_with(".bin"):
 			continue
 		var numbers := file.trim_prefix("zone_").trim_suffix(".bin").split("_")
@@ -825,6 +824,8 @@ func _read_terrain_changes() -> void:
 		elif saved.has("error"):
 			_notify(saved.error)
 			notice_time = 8.0
+		elif saved.has("held"):
+			held_file = file
 
 # Pièce de terrain d'une zone : carré plat partagé si rien n'a changé, sinon surface lisse calculée.
 func rebuild_terrain_piece(zone: Vector3i, flat_for_now: bool = false, ready_surface: Array = []) -> void:

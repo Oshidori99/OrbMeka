@@ -25,6 +25,24 @@ func open_launcher() -> void:
 	if not is_instance_valid(active_world):
 		start().open("launcher")
 
+# --- « Reprendre mes anciens mondes » (0.1.3.6, #448) : ceux du dossier OrbMeka, tant qu'ils n'ont pas tous été copiés dans « Mon jeu » ---
+
+var old_worlds_button: Button
+
+func _build_old_worlds_button(parent: Node) -> void:
+	old_worlds_button = Button.new()
+	old_worlds_button.text = "Reprendre mes anciens mondes"
+	old_worlds_button.icon = MenuImages.texture("mondes_reprendre")
+	old_worlds_button.add_theme_constant_override("icon_max_width", 30)
+	old_worlds_button.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	old_worlds_button.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	old_worlds_button.pressed.connect(func() -> void: start().take_old_worlds())
+	parent.add_child(old_worlds_button)
+
+func _show_old_worlds_button() -> void:
+	if old_worlds_button != null:
+		old_worlds_button.visible = world_subfolder.is_empty() and load("res://scripts/launcher/instances.gd").old_worlds_left()
+
 func _build_desk_button() -> void:
 	desk_button = LauncherTheme.cross(LauncherTheme.TO_DESK, leave_to_desk)
 	menu_root.add_child(desk_button)

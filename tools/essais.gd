@@ -27,6 +27,15 @@ static func garder(nom: String) -> String:
 static func captures() -> String:
 	return ProjectSettings.globalize_path(garder("captures"))
 
+# 0.1.3.6 : vrai si cette adresse est bien à l'intérieur de ce dossier d'essai (lui-même sous res://.godot/essais/). À demander avant tout ce qui écrit, vide,
+# efface, copie ou renomme : une adresse vide veut dire le dossier courant, donc la racine du projet (le 26.12, un essai y a effacé onze fichiers).
+static func dedans(path: String, base: String) -> bool:
+	var root := _whole(base)
+	return not path.is_empty() and not base.is_empty() and root.begins_with(_whole(ROOT) + "/") and _whole(path).begins_with(root + "/")
+
+static func _whole(path: String) -> String:
+	return ProjectSettings.globalize_path(path).replace("\\", "/").simplify_path().trim_suffix("/")
+
 # Efface un dossier et son contenu, seulement sous res://.godot/essais/ (jamais ailleurs).
 static func _remove_folder(path: String) -> void:
 	if not path.begins_with(ROOT + "/"):
@@ -34,6 +43,8 @@ static func _remove_folder(path: String) -> void:
 	var dir := DirAccess.open(path)
 	if dir == null:
 		return
+	# Sous Linux, un nom en « . » est caché : il resterait, et le dossier avec lui.
+	dir.include_hidden = true
 	for name in dir.get_files():
 		dir.remove(name)
 	for name in dir.get_directories():

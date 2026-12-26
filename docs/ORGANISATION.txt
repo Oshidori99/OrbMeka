@@ -17,7 +17,9 @@ scripts/ contient le code GDScript, un sous-dossier par thème (0.0.9.43, #392) 
   launcher/    écran de départ (start_screen) et launcher (0.1.3.1, #251) : launcher_page (onglets, lignes), launcher_library (versions
                jouées et enregistrées, dossiers : user://launcher/bibliotheque.json), launcher_notes (le « i »), launcher_worlds (questions sur les mondes, 0.1.3.2), launcher_theme,
                instances (0.1.3.3, #442 : dossiers des instances, choix, lancement) et launcher_instances (leur page),
-               world_folders (0.1.3.4, #441 : format des dossiers de mondes d'une instance ; seulement lire et noter) ;
+               world_folders (0.1.3.4, #441 : format des dossiers de mondes d'une instance ; seulement lire et noter),
+               trash_bin, trash_page et trash_options (0.1.3.6, #444 : la Poubelle, sa page, ses jours), repair et repair_page (0.1.3.6, #450 :
+               « Réparer », ses règles et sa page), windows_preview (0.1.3.6 : sur le Web, ces pages à regarder, avec des exemples) ;
                rien du jeu n'est lu ici ; le lien avec les menus : menus/app_launcher
   player/      player, première personne, personnages (modèle, squelette, animations, voix), gestes (gesture_clock,
                action_timing), vie
@@ -118,7 +120,7 @@ attributs.json, controles.json, personnage.json et menus.json dans le même doss
 Dans une instance en 0.1.3.3 ou plus : un dossier par thème (scripts/menus/settings_files.gd, PLACES ; test : reglages_ranges_test.gd).
 Les anciens fichiers à la racine de user:// servent à la migration et à la
 compatibilité avec les anciennes versions du launcher.
-Sous Windows, user:// est %APPDATA%\Godot\app_userdata\OrbMeka\.
+Sous Windows, user:// est %APPDATA%\Godot\app_userdata\OrbMeka\ ; dans une instance (dont « Mon jeu », depuis la 0.1.3.6), son dossier, par un lien de Windows et APPDATA.
 
 MONDES D'UNE INSTANCE : DE VRAIS DOSSIERS (0.1.3.4, #441)
 Seulement dans une instance en 0.1.3.4 ou plus ; le jeu principal garde ses trois listes et ses fichiers.
@@ -128,7 +130,8 @@ scripts/launcher/safe_files.gd (Files) lit et remplace un fichier du joueur (ré
   pas (« autres_reglages ») ; « dossier » : le nom de son dossier quand il a été écrit (différent : le joueur l'a renommé, le monde prend ce nom).
 - mondes/<dossiers…>/dossier.json : « versions_securisees » (« oui », ou « principale » : un seul) et « protege », valables pour les sous-dossiers.
   mondes/dossier.json : « restent_ici », les anciens mondes que le joueur a ramenés là.
-- mondes-copies/<monde>/ : ses copies de sécurité, et copies.json (de quel monde elles sont).
+- copie-des-mondes/<monde>/ : ses copies de sécurité, et copies.json (de quel monde elles sont). Avant la 0.1.3.6 : mondes-copies/ ; une instance en 0.1.3.4 ou 0.1.3.5 garde ce nom, comme celle où l'adresse serait trop longue ;
+  les deux se lisent (world_folders.gd : copies_name, copies_root). Le nom change en lisant les mondes, d'un coup ou pas du tout (world_layout.gd : name_copies).
 - worlds.json : seulement les mondes posés directement dans mondes/, les seuls qu'une autre version du jeu cherche.
 - mondes-versions.json : seulement les noms des autres, jamais une vraie ligne : le launcher de la 0.1.3.3 les compte, il ne les ouvre pas.
 Qui lit quoi : WorldShelves.open donne le bon catalogue (world_tree.gd, ou world_catalog.gd), WorldShelves.of ce qui range (tree_shelves.gd, ou
@@ -142,33 +145,71 @@ chacun pour le retour ; les mondes d'un dossier protégé restent où ils sont. 
 Pendant qu'une autre version joue dans une instance : launcher/retour-en-cours.json (retour.json ensuite ; launcher_page.gd : PLAYING_FILE) ; sous l'ancien nom, une 0.1.3.2 ou
 une 0.1.3.3 y lisait son propre numéro de programme et se croyait déjà ouverte. Dans le jeu principal (0.1.3.5) : launcher/partie-en-cours.json (MAIN_PLAYING_FILE), pour une
 version 0.1.3.2 ou plus ; la 0.1.3.4 y lit aussi les deux autres noms.
-Coupé au milieu : tout se lit sur le disque, le rangement suivant finit (settled dit s'il reste à faire). Une copie de sécurité reprise à moitié : Copies.recover_all.
+Coupé au milieu : tout se lit sur le disque, le rangement suivant finit (settled dit s'il reste à faire). Une copie de sécurité reprise à moitié : Copies.recover_all
+(copies.json illisible : l'adresse du monde n'est que devinée, rien ne bouge en cas de doute ; Folders.known_copies, « sure »).
 Montrés, jamais recréés ni effacés (world_tree.gd, blocked) : « lost » (introuvable), « damaged » (illisible), « deep » (trop profond : adresse de
 plus de 221 lettres pour un monde, 252 pour un dossier), « future » (version plus récente). Deux mondes au même identifiant : l'original le garde, l'autre en reçoit un nouveau.
 Images des dossiers : sources_blender/menus/generer_images_mondes.py ; captures : tools/capture_dossiers.gd (Mes mondes), tools/capture_launcher_dossiers.gd (launcher).
 Tests : tests/dossiers_mondes_test.gd (les dossiers), dossiers_mondes_abimes_test.gd (fichiers abîmés, copies, reprises coupées), dossiers_partie_test.gd (monde ouvert
 pendant que son dossier bouge), rangement_mondes_test.gd (changer de version du jeu), rangement_coupures_test.gd (rangement coupé à chaque étape ; « -- tout » : 3 min),
 dossiers_menu_test.gd (la page), launcher_dossiers_test.gd (le launcher et la page Instances).
-tools/essais_versions/ (essais.py, allers_retours.py, instances_0135.py, banc.py, conduite.gd) : le vrai code d'anciennes versions (sorti de leurs tags) sur des mondes d'essai, toujours dans .godot/essais/.
+tools/essais_versions/ (essais.py, allers_retours.py, instances_0135.py, instances_0136.py, banc.py, conduite.gd) : le vrai code d'anciennes versions (sorti de leurs tags) sur des mondes d'essai, toujours dans .godot/essais/.
 
 UN LAUNCHER PAR INSTANCE (0.1.3.5, #445)
 L'instance choisie (Instances.chosen) donne au launcher son dossier de versions du jeu (Launcher.home ; "" : Launcher.root, le jeu principal) et ses notes
-(Launcher.notes : bibliotheque.json, versions-jouees.json, retour.json). L'organisation des instances reste au numéro 1 (LAYOUT), le launcher passe au 2 (LAUNCHER).
-- <instance>/versions-du-jeu/<version>/ : OrbMeka.exe à partir de la 0.1.3.5 (Launcher.KNOWS_ITS_PLACE), OrbMeka.jeu avant (SEALED) : le même programme, que Windows
+(Launcher.notes : bibliotheque.json, versions-jouees.json, retour.json). L'organisation des instances reste au numéro 1 (LAYOUT), le launcher passe au 2 (depuis la 0.1.3.6 : le bureau, DESK, 3).
+- <instance>/launcher/versions/<version>/ (VERSIONS ; en 0.1.3.5 : <instance>/versions-du-jeu/, OLD_VERSIONS ; pendant les essais de la 0.1.3.6 : launcher/versions-du-jeu/, TRIED_VERSIONS ; amenées par _settle_versions) : OrbMeka.exe à partir de la 0.1.3.6 (Launcher.OPENS_AT_HOME),
+  OrbMeka.jeu avant (SEALED) : le même programme, que Windows
   n'ouvre pas d'un double-clic ; LICENCES.txt, orbmeka_demarrage.dll.
 - instance.json : « version » (la dernière jouée), « launcher » (celui qui l'a ouverte en dernier), « anciennes_versions » (la case ; absente : oui si « version » est
   d'avant la 0.1.3.5). Le dossier porte le nom de l'instance seul ; « nom - version » se lit toujours, jusqu'au prochain set_version.
 - Ajouter une version : launcher.gd, install_with essaie d'abord bring (Instances.sources : le jeu principal, les instances, ce programme) : liens physiques faits par un seul
   cmd.exe, sinon une copie ; ensuite seulement Internet. bring_quietly (launcher_page.gd) y met celle de l'instance sans rien demander.
-- Double-clic : Instances.begin, home_of_program (…/<instance>/versions-du-jeu/<version>/OrbMeka.exe) ; autre version que la dernière jouée : ask_own_version.
+- Double-clic : Instances.begin, home_of_program (…/<instance>/launcher/versions/<version>/OrbMeka.exe) ; autre version que la dernière jouée : ask_own_version.
 - Lancer : play_version ; une autre version de la même instance : change_version (copies, puis world_layout.gd), une question seulement si ses mondes changent de place.
 - Deux programmes : chacun tient launcher/ouverte-<numéro>.txt là où il est, launcher/rangement-<numéro>.txt pendant qu'il range (safe_files.gd). choose n'entre pas dans une
   instance tenue ; launch et change_version regardent les deux. Le jeu principal, lui, n'a pas ce fichier : seulement la note de la partie.
 - Un programme qui lit encore le jeu principal alors que l'instance choisie a maintenant sa version : start_screen.gd, _come_in, avant Jouer, Mondes et Paramètres.
 - instance.json : relu dans instance.json.tmp s'il manque (arrêté entre les deux) ; « copie_en_cours » : des mondes y arrivaient (send_worlds).
-- Supprimer une instance : ses versions du jeu d'abord, pour de bon (_remove_versions), puis le reste à la corbeille.
+- Supprimer une instance : ses versions du jeu d'abord, pour de bon (_remove_versions), puis le reste à la Poubelle (0.1.3.6 ; avant : la corbeille de Windows).
 - Images : sources_blender/menus/generer_images_launcher.py (« -- fusee depart_launcher entrer tout_copier »). Captures : tools/capture_instances.gd.
 Tests : versions_instance_test.gd, instances_test.gd, launcher_dossiers_test.gd.
+
+« MON JEU », LA POUBELLE ET « RÉPARER » (0.1.3.6, #448, #449, #444, #450)
+L'organisation des instances reste au numéro 1 (LAYOUT). Le numéro du launcher devient celui du bureau (DESK, 3 ; #457) : seulement dans instance.json (clé « launcher »), jamais à l'écran. Rien ne bouge dans OrbMeka.
+- « Mon jeu » (instances.gd, MINE) : une instance comme les autres, marquée « par_defaut » dans son instance.json ; préparée sous « .mon-jeu-<numéro> », puis mise à son nom
+  d'un coup (un reste de plus de 10 minutes est effacé). « anciens_mondes » : la réponse à la question des mondes existants (launcher_page.gd, ask_old_worlds).
+- Sa fiche (instance.json) abîmée, tenue ou effacée : c'est encore elle, retrouvée par derniere-instance-ouverte.json (« mon_jeu » : _noted_mine), jamais une deuxième « Mon jeu » vide. Coupée, ce qui s'y
+  lit encore compte (_read_note) ; sa marque revient (_remark). Tenue par un autre programme, elle n'est pas récrite (_note_to_write). Toute instance dont la version ne se lit plus et qui a des
+  mondes : unsure, ses mondes sont copiés avant de s'ouvrir.
+- Un lien (launcher/liens/) devenu un vrai dossier, après une sauvegarde remise en place par l'explorateur : jamais ouvert (address : _is_link). S'il a un fichier de monde de plus ou différent
+  (_has_more), il devient l'instance « <nom> (retrouvée) », sans la marque de « Mon jeu » ; sinon il va dans ASIDE. Ouvert ailleurs : rien ne bouge, et c'est dit.
+- Ce programme n'ouvre les mondes que d'une instance à sa version (Instances.opens_here) ; jamais ceux du dossier OrbMeka, sauf si Windows refuse les liens (Instances.alone).
+- Au démarrage, ce qu'il reste à demander passe par Instances.after (OLD_WORLDS, UPGRADE, OWN), traité par start_screen.gd (choose).
+- Sous-dossier « Non » : dossier.json, « protege » : faux ou « versions_securisees » : « non », avec « exception_dans » (l'adresse du dossier au-dessus). Rangé ailleurs, le « Non »
+  ne vaut plus. Une version plus ancienne le croit protégé, et le garde écrit (world_folders.gd, EXCEPT).
+- Bureau (#463) : OrbMeka-bureau/, à côté d'OrbMeka (instances.gd : BUREAU, own_settings) : instances/ (FOLDER), parametres/, applications/<application>/, sauvegardes/completes/ (backup.gd) et sauvegardes/avant-reparation/
+  (ASIDE : copies de « Réparer », doubles retrouvés). organisation.json : son numéro, 1, et son historique (une ligne par organisation : date, jeu) ; plus grand (bureau_too_new), la Poubelle et ses jours ne bougent plus. Un changement ordinaire garde le numéro et
+  met les fichiers à une nouvelle place : une vieille version n'est jamais bloquée. OrbMeka-parametres (0.1.3.3 à 0.1.3.5, qui le refont à chaque départ) : enlevé s'il est vide.
+  Départ (instances.gd) : _find_root dit où sont les instances. L'ancien dossier (OLD_FOLDER) seulement si ce programme y est rangé, ou lancé dans l'une d'elles ; sinon FOLDER, et _bring les y amène :
+  un seul changement de nom, que Windows refuse tant qu'un programme s'en sert (alors root reste l'ancien dossier, jusqu'au départ suivant). Déjà amenées une fois : une par une, sous un nom libre
+  (_bring_one_by_one). Leurs anciens liens mènent à la nouvelle place (_lead_on). « Tout sauvegarder » prend les deux dossiers, s'il y en a deux (other_root).
+- Poubelle : OrbMeka-bureau/applications/poubelle/contenu/<numéro>/ : la chose sous son nom, sa note (.poubelle.json, écrite avant que rien ne bouge) et les copies d'un monde (.copies).
+  Jours : applications/poubelle/poubelle.json (0 : jamais ; 60 par défaut). Annoncé un jour, effacé un autre jour. Rangée une fois par ouverture, sur un autre fil (trash_bin.gd, tidy).
+- « Réparer » : repair.gd. look ne change rien ; fix, après un clic : copie vérifiée dans OrbMeka-bureau/sauvegardes/avant-reparation/<date>/, puis chaque fichier écrit à côté (« .rep »)
+  et mis à sa place. L'instance est tenue pendant ce temps. L'écran de départ est refait en quittant la page si des réglages ouverts ici ont été réparés (start_screen.gd, _repaired).
+- Remplacer un fichier (safe_files.gd, replace) : sous Windows, le moteur efface l'ancien avant de renommer le nouveau, même si le nouveau manque. Vérifié d'abord ; nouveau tenu par un
+  autre programme : une copie relue (« .2.tmp ») est mise à sa place. Les réglages, les pinceaux et la bibliothèque passent aussi par là. Test : fichiers_surs_test.gd.
+- Ouvrir un dossier dans l'explorateur : toujours Files.show (safe_files.gd), qui n'ouvre rien pendant un essai ou une capture (--script). Vérifié par fichiers_surs_test.gd.
+- Un essai qui écrit, efface ou renomme demande d'abord Essais.dedans (tools/essais.gd) : une adresse vide est la racine du projet.
+- Images : sources_blender/menus/generer_images_launcher.py, generer_images_mondes.py. Captures : tools/capture_launcher_mon_jeu.gd, capture_launcher_panneaux.gd, capture_poubelle.gd, capture_reparer.gd, capture_dossiers.gd.
+- Panneau d'attention d'une version du jeu (#461) : version_signs.gd (couleur et mots) ; launcher_page.gd, sign_of (rouge : trop ancienne pour les mondes d'ici), show_sign, _ask_backup. Dans HISTORIQUE.txt,
+  un point « <quoi> (panneau jaune, orange ou rouge) : <explication> » suffit : le launcher lit celui de GitHub, donc aussi pour une version plus récente que lui. Toute la série 0.1.3 en a un d'office.
+- « Tout sauvegarder » : backup.gd. OrbMeka-bureau/sauvegardes/completes/<date> - version <X.Y.Z>/ : OrbMeka/, instances/, bureau/, adresses-longues/ (ce qui ne tenait pas à sa place), sauvegarde.json et LISEZ-MOI.txt. Écrite dans un brouillon
+  (« .en-cours- »), chaque fichier relu, puis nommée d'un coup ; jamais effacée par le jeu. Sans les versions du jeu, les liens, le cache, les journaux, ce qui est dans la Poubelle ni les autres sauvegardes.
+- Onglet « Versions installées » du launcher : launcher_page.gd, installed_versions.
+Tests : mon_jeu_test.gd, bureau_mon_jeu_test.gd (le bureau en entier), exception_dossiers_test.gd, poubelle_test.gd (et poubelle_coupures, poubelle_refus), reparer_test.gd (et reparer_fichiers,
+reparer_reprises, reparer_surete), reparer_pannes_test.gd, launcher_panneaux_test.gd, sauvegarde_complete_test.gd, rangement_bureau_test.gd.
 
 TERRAIN LISSE — PREMIÈRE VERSION LIVRÉE EN 0.0.5.8
 Zones de 8 × 8 × 8 mètres. Chaque bloc de 1 m de côté est partagé en 2 × 2 × 2 :

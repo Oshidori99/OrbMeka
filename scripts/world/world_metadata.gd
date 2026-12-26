@@ -49,8 +49,9 @@ static func game_version() -> String:
 static func read_stats(folder: String) -> Dictionary:
 	if folder.is_empty():
 		return {}
-	var path := folder.path_join(STATS_FILE)
-	if not FileAccess.file_exists(path):
+	# 0.1.3.6 : ou son .tmp, s'il ne reste que lui (safe_files.gd) : sans version connue, aucune copie n'est faite avant une ancienne version.
+	var path: String = Store.Files.found(folder.path_join(STATS_FILE))
+	if path.is_empty():
 		return {}
 	var parser := JSON.new()
 	if parser.parse(Store.Files.text_of(path)) == OK and parser.data is Dictionary:

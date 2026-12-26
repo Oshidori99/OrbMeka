@@ -32,7 +32,7 @@ func _initialize() -> void:
 func _run() -> void:
 	var real_root: String = Launcher.root
 	var real_version := Metadata.game_version()
-	for part: Callable in [_versions, _making, _keeping, _restoring, _interrupted, _removed, _settings, _shelves, _risk, _twice, _old_trip, _choices, _very_old, _broken, _measure]:
+	for part: Callable in [_versions, _making, _keeping, _restoring, _interrupted, _removed, _settings, _shelves, _risk, _twice, _old_trip, _choices, _very_old, _broken, _reserved, _own_things, _measure]:
 		_fresh()
 		part.call()
 	Launcher.root = real_root
@@ -308,6 +308,16 @@ func _removed() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Copies.path_of(folder, name).path_join(Copies.NOTE)))
 	id = Copies.revive(index_path, "default", "Perdu", name)
 	check(Catalog.new(index_path).find_world(id).get("seed") == 42 and Catalog.new(index_path).find_world(id).generation == Catalog.new(index_path).find_world(newer.id if newer.id != item.id else id).get("generation", back.generation), "a copy without its note is still a world")
+	# Pas supprimé : seulement sa ligne perdue. Ce qui a été joué depuis la copie est copié avant de la reprendre.
+	folder = Catalog.new(index_path).world_folder(id)
+	for whole in [true, false]:
+		_write(folder.path_join("joueur.json"), "joué depuis (%s)" % whole)
+		if not whole:
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(folder.path_join(Store.BASE_FILE)))
+		_edit_lines(func(worlds: Array) -> void: worlds.assign(worlds.filter(func(each: Dictionary) -> bool: return each.id != id)))
+		var count := Copies.count(folder)
+		id = Copies.revive(index_path, "default", "Perdu", name)
+		check(not id.is_empty() and FileAccess.get_file_as_string(folder.path_join("joueur.json")) != "joué depuis (%s)" % whole and Copies.count(folder) == count + 1 and Copies.list(folder, false).any(func(copy: Dictionary) -> bool: return FileAccess.get_file_as_string(Copies.path_of(folder, copy.name).path_join("joueur.json")) == "joué depuis (%s)" % whole), "only its line was lost (%s): what was played since is copied first" % ("monde.json there" if whole else "without monde.json"))
 	# Sans garder les copies : plus rien.
 	catalog = Catalog.new(index_path)
 	check(catalog.delete_world(id) and not DirAccess.dir_exists_absolute(folder), "deleted without keeping: everything goes")
@@ -428,6 +438,13 @@ func _twice() -> void:
 	check(Copies.before_launch(index_path, OLD, risk) and Copies.count(true_folder) == 1 and Copies.count(first) == 0, "a world in two lists: the real one gets its copy")
 	Copies.after_return(index_path)
 	check(Copies.count(true_folder) == 1 and FileAccess.file_exists(true_folder.path_join(Store.PLAYER_FILE)), "and it is still there on the way back")
+	# 0.1.3.6 (#448) : « Copier tous tes mondes » prend lui aussi le vrai, dans un sens comme dans l'autre.
+	var one := func() -> Array: return Copies.entries(index_path, true).filter(func(each: Dictionary) -> bool: return each.item.id == item.id).map(func(each: Dictionary) -> String: return each.folder)
+	check(one.call() == [true_folder] and Copies.find(index_path, item.id).list == "versions", "counted once: the real one, not the empty one before it")
+	DirAccess.rename_absolute(ProjectSettings.globalize_path(first), ProjectSettings.globalize_path(first + " vide"))
+	DirAccess.rename_absolute(ProjectSettings.globalize_path(true_folder), ProjectSettings.globalize_path(first))
+	DirAccess.rename_absolute(ProjectSettings.globalize_path(first + " vide"), ProjectSettings.globalize_path(true_folder))
+	check(one.call() == [first] and Copies.find(index_path, item.id).list == "default", "the other way round too")
 
 func _old_trip() -> void:
 	var options := Generation.defaults()
@@ -594,6 +611,65 @@ func _broken() -> void:
 	check(not Copies.choose(index_path, item.id, false) and Copies.after_return(index_path).size() == 1 and Copies.pending().size() == 1, "a choice is not dropped because the list is unreadable")
 	_write(index_path, good)
 	check(Copies.choose(index_path, item.id, false) and not Copies.waiting(), "and can be made afterwards")
+
+# Une adresse de ce dossier d'essai, avant d'effacer ou de relier ; sinon tout s'arrête, sur une adresse sans danger.
+func _safe(path: String) -> String:
+	if Essais.dedans(path, place):
+		return ProjectSettings.globalize_path(path)
+	check(false, "outside of the trial folder: « %s »" % path)
+	quit(9)
+	return ProjectSettings.globalize_path(place.path_join("refusé"))
+
+# 0.1.3.6 : une instance où arrivent des mondes n'est qu'à une copie à la fois ; un monde changé pendant ce temps n'est pas copié.
+func _reserved() -> void:
+	var catalog := Catalog.new(index_path)
+	var ids := ["Un", "Deux", "Trois"].map(func(name: String) -> String: return _world(catalog, name).id)
+	for version: String in ["0.1.3.3", "0.1.3.6"]:
+		var data := place.path_join("instances/" + version)
+		var to := data.path_join("worlds.json")
+		var places := data.path_join("launcher")
+		_write(data.path_join("instance.json"), JSON.stringify({"version": version}))
+		var batch := {}
+		check(Copies.send(index_path, ids[0], to, version, batch) == "Un" and DirAccess.get_files_at(places).size() == 1, version + ": reserved during the copy")
+		# Refait sous le même nom dans une autre fenêtre, puis sans monde.json dès le départ.
+		var base: String = catalog.world_folder(ids[1]).path_join(Store.BASE_FILE)
+		var kept := FileAccess.get_file_as_string(base)
+		_write(base, kept.replace(ids[1], "777"))
+		check(Copies.send(index_path, ids[1], to, version, batch).is_empty() and Copies.last_error.contains("« Deux » a changé"), version + ": another world in its place: " + Copies.last_error)
+		batch = {}
+		check(DirAccess.get_files_at(places).is_empty(), version + ": free again at the end")
+		DirAccess.remove_absolute(_safe(base))
+		check(Copies.send(index_path, ids[1], to, version) == "Deux" and _json(data.path_join("mondes/Deux/monde.json")).graine == 42 and not FileAccess.file_exists(base), version + ": without monde.json, made again in the copy only")
+		_write(base, kept)
+		# Un fichier ouvert ne retient les autres que sous Windows, où sont les instances.
+		if OS.has_feature("windows"):
+			var other := FileAccess.open(places.path_join("rangement-1.txt"), FileAccess.WRITE)
+			check(Copies.send(index_path, ids[2], to, version).is_empty() and Copies.last_error.contains("Un autre programme"), version + ": another copy there: " + Copies.last_error)
+			other = FileAccess.open(places.path_join("ouverte-1.txt"), FileAccess.WRITE)
+			check(Copies.send(index_path, ids[2], to, version).is_empty() and Copies.last_error.contains("Le jeu est ouvert"), version + ": open in another window: " + Copies.last_error)
+			var mine := Store.Files.hold(places, "ouverte")
+			check(Copies.send(index_path, ids[2], to, version) == "Trois", version + ": this program is in it: the other is its launcher")
+			Store.Files.release(mine)
+			other.close()
+
+# 0.1.3.6 : supprimer toutes les copies ne prend que celles du jeu, jamais ce que le joueur a mis à côté ou derrière un raccourci.
+func _own_things() -> void:
+	var catalog := Catalog.new(index_path)
+	var item := _world(catalog, "Rangé")
+	var folder := catalog.world_folder(item.id)
+	var root := folder.path_join(Copies.FOLDER)
+	var outside := place.path_join("ailleurs")
+	var made := Copies.make(folder, item)
+	_write(outside.path_join("photo.txt"), "à moi")
+	_write(root.path_join("notes.txt"), "à moi")
+	_write(root.path_join("Château/monde.json"), "{}")
+	var Instances: GDScript = load("res://scripts/launcher/instances.gd")
+	Instances._link(_safe(root.path_join("Raccourci")), _safe(outside))
+	Instances._link(_safe(root.path_join(made + " (9)")), _safe(root.path_join(made)))
+	check(Copies.count(folder) == 2 and not Copies.remove(folder, "Château") and not Copies.remove(folder, "Raccourci"), "a world or a folder of the player is not a copy")
+	check(Copies.remove(folder, made + " (9)") and Copies.same(folder) == made, "a shortcut to a copy goes alone")
+	check(Copies.keep_last(folder, 0) == 1 and Array(DirAccess.get_directories_at(root)) == ["Château", "Raccourci"] and FileAccess.file_exists(root.path_join("notes.txt")) and FileAccess.file_exists(outside.path_join("photo.txt")), "the copies go, what the player put there stays")
+	DirAccess.remove_absolute(_safe(root.path_join("Raccourci")))
 
 # 84 petits mondes de 30 Ko : le temps avant de lancer (noté seulement, jamais jugé).
 func _measure() -> void:

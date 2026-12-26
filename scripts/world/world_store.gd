@@ -28,7 +28,7 @@ static func folder(root: String, id: String) -> String:
 static func write_json(path: String, data: Variant, exact := false) -> bool:
 	if not path.is_absolute_path():
 		return false
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(path.get_base_dir()))
+	Files.make_dirs(path.get_base_dir())
 	var temporary := path + ".tmp"
 	var file := FileAccess.open(temporary, FileAccess.WRITE)
 	if file == null:
@@ -44,22 +44,21 @@ static func write_json(path: String, data: Variant, exact := false) -> bool:
 	return Files.replace(temporary, path)
 
 # Résultat : {"data": …} si lisible, {"missing": true} si absent, {"error": message} si illisible
-# (le fichier est alors mis de côté, jamais supprimé).
+# (le fichier est alors mis de côté, jamais supprimé), {"held": true} si un autre programme le tient (safe_files.gd : open_own).
 static func read_json(path: String, check: Callable) -> Dictionary:
-	if not FileAccess.file_exists(path):
-		return {"missing": true}
-	var file := Files.open_read(path)
+	var opened := Files.open_own(path)
+	if not opened.has("file"):
+		return opened
 	var data: Variant = null
-	if file != null:
+	if opened.file != null:
 		var parser := JSON.new()
-		if parser.parse(file.get_as_text()) == OK:
+		if parser.parse(opened.file.get_as_text()) == OK:
 			data = parser.data
-		file.close()
+		opened.file.close()
 	if data is Dictionary and check.call(data):
 		return {"data": data}
-	var kept := path + ".illisible-" + Time.get_datetime_string_from_system().replace(":", "-")
-	DirAccess.rename_absolute(ProjectSettings.globalize_path(path), ProjectSettings.globalize_path(kept))
-	return {"error": "Fichier illisible mis de côté : %s" % kept.get_file()}
+	var kept := Files.set_aside(path)
+	return {"held": true} if kept.is_empty() else {"error": "Fichier illisible mis de côté : %s" % kept}
 
 static func base_data(item: Dictionary) -> Dictionary:
 	var data := {"format": FORMAT, "id": item.id, "nom": item.name, "graine": item.seed, "mode": item.get("mode", "default"),
@@ -169,21 +168,54 @@ static func valid_changes(data: Dictionary) -> bool:
 			return false
 	return true
 
-# skip : fichiers et sous-dossiers de ce dossier (pas plus bas) à ne pas copier ; un .tmp (écriture interrompue) ne l'est jamais.
+# Les fichiers d'un dossier d'un monde : {leur nom: où les lire}. Un .tmp n'y est que s'il ne reste que lui, entier : il y a alors le nom de son fichier
+# (0.1.3.6 ; safe_files.gd : found).
+static func files_in(path: String) -> Dictionary:
+	var result := {}
+	var names := DirAccess.get_files_at(path) if path.is_absolute_path() and DirAccess.dir_exists_absolute(path) else PackedStringArray()
+	for name in names:
+		if not name.ends_with(".tmp"):
+			result[name] = path.path_join(name)
+	for name in names:
+		var wanted := name.trim_suffix(".tmp")
+		if wanted == name or result.has(wanted) or name.ends_with(Files.COPIED):
+			continue
+		# Le terrain de la 0.0.5, déjà réparti en zones, ne revient pas : il s'écrirait par-dessus elles (world.gd : _migrate_step1).
+		if wanted == CHANGES_FILE.get_file() and names.size() > 1:
+			continue
+		var file := Files.found(path.path_join(wanted))
+		if not file.is_empty():
+			result[wanted] = file
+	return result
+
+# Un monde s'ouvre : avant sa première lecture, chaque .tmp resté seul reprend son nom ; lu comme absent, il serait écrasé au premier enregistrement.
+# Renvoie le nom de celui qui ne le peut pas (tenu par un autre programme), ou "".
+static func put_back(world: String) -> String:
+	if world.is_empty():
+		return ""
+	for place: String in [world, world.path_join(ZONES_DIR), world.path_join("eau")]:
+		var files := files_in(place)
+		for name: String in files:
+			if files[name].ends_with(".tmp") and not Files.put_back(place.path_join(name)):
+				return name
+	return ""
+
+# skip : fichiers et sous-dossiers de ce dossier (pas plus bas) à ne pas copier.
 static func copy_folder(from: String, to: String, skip: Array = []) -> bool:
 	var dir := DirAccess.open(from)
 	if dir == null:
 		return false
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(to))
+	Files.make_dirs(to)
 	for sub in dir.get_directories():
 		if sub in skip:
 			continue
 		if not copy_folder(from.path_join(sub), to.path_join(sub)):
 			return false
-	for name in dir.get_files():
-		if name in skip or name.ends_with(".tmp"):
+	var files := files_in(from)
+	for name: String in files:
+		if name in skip:
 			continue
-		if DirAccess.copy_absolute(ProjectSettings.globalize_path(from.path_join(name)), ProjectSettings.globalize_path(to.path_join(name))) != OK:
+		if DirAccess.copy_absolute(ProjectSettings.globalize_path(files[name]), ProjectSettings.globalize_path(to.path_join(name))) != OK:
 			return false
 	return true
 
@@ -193,17 +225,18 @@ static func delete_folder(path: String) -> bool:
 	if not path.is_absolute_path() or full.count("/") < (3 if full.contains(":") else 2):
 		push_error("Effacement refusé : « %s »" % path)
 		return false
+	# Un lien (raccourci de dossier) : lui seul s'en va, jamais ce qu'il montre ; avant la 0.1.3.6, seulement ceux de l'intérieur. Impossible à savoir : pareil,
+	# un dossier plein reste alors entier.
+	var above := DirAccess.open(full.get_base_dir())
+	if above == null or above.is_link(full.get_file()):
+		return DirAccess.remove_absolute(full) == OK or not DirAccess.dir_exists_absolute(full)
 	var dir := DirAccess.open(path)
 	if dir == null:
 		return not DirAccess.dir_exists_absolute(path)
 	# Les fichiers cachés aussi (desktop.ini, noms en « . » sous Linux) : sinon le dossier resterait.
 	dir.include_hidden = true
 	for sub in dir.get_directories():
-		# Un lien (raccourci de dossier) : lui seul s'en va, jamais ce qu'il montre.
-		if dir.is_link(sub):
-			DirAccess.remove_absolute(ProjectSettings.globalize_path(path.path_join(sub)))
-		else:
-			delete_folder(path.path_join(sub))
+		delete_folder(path.path_join(sub))
 	for name in dir.get_files():
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path.path_join(name)))
 	return DirAccess.remove_absolute(ProjectSettings.globalize_path(path)) == OK
@@ -227,10 +260,15 @@ static func size_text(bytes: int) -> String:
 
 # 0.0.5.20 : dossier d'un monde nommé comme le monde (demande de l'utilisateur), nettoyé pour rester sûr :
 # lettres, chiffres, espaces et - _ ( ) . ' gardés, le reste remplacé par « _ » ; pas de point ni d'espace
-# au bout, pas de nom réservé de Windows, 48 caractères au plus ; « (2) », « (3) »… si déjà pris.
-const RESERVED_NAMES := ["CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9"]
+# au bout, pas de nom réservé de Windows (safe_files.gd : refused), 48 caractères au plus ; « (2) », « (3) »… si déjà pris.
+# before : comme avant la 0.1.3.6, où « nul.1 » donnait « nul.1_ », toujours refusé.
+static func clean_folder_name(name: String, before := false) -> String:
+	var result := _letters(name)
+	if Files.refused(result):
+		result = result + "_" if before else Files.allowed(result)
+	return result.left(48).rstrip(" .")
 
-static func clean_folder_name(name: String) -> String:
+static func _letters(name: String) -> String:
 	var result := ""
 	for character in name:
 		var code := character.unicode_at(0)
@@ -239,16 +277,13 @@ static func clean_folder_name(name: String) -> String:
 	result = result.strip_edges()
 	while result.ends_with(".") or result.ends_with(" "):
 		result = result.left(result.length() - 1)
-	while result.begins_with("."):
-		result = result.substr(1)
-	if result.is_empty():
-		result = "Monde"
-	if result.to_upper() in RESERVED_NAMES or result.get_slice(".", 0).to_upper() in RESERVED_NAMES:
-		result += "_"
-	return result.left(48)
+	result = result.lstrip(" .")
+	return "Monde" if result.is_empty() else result
 
+# Le dossier d'un monde, lu dans une liste. Avant la 0.1.3.6, « nul.1 » donnait « nul.1_ », et « ... suite » « suite » avec une espace devant : refusés à la
+# lecture, ces mondes n'étaient plus dans la liste. Un nom à donner, ou qu'une version d'avant doit accepter : clean_folder_name.
 static func valid_folder_name(folder: String) -> bool:
-	return not folder.is_empty() and clean_folder_name(folder) == folder
+	return not folder.is_empty() and folder.length() <= 48 and _letters(folder) == folder.lstrip(" ")
 
 static func unique_folder_name(name: String, taken: Array) -> String:
 	var base := clean_folder_name(name)

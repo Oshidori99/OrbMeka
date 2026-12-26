@@ -1,6 +1,6 @@
 extends Control
-# Le launcher (0.1.3.1, #251, organisation choisie par l'utilisateur) : quatre onglets en haut (Jouer, Versions jouées, Versions
-# enregistrées, Ajouter), une ligne par version avec ses boutons en image. Il ne connaît rien du jeu : il dit seulement ce qu'on
+# Le launcher (0.1.3.1, #251, organisation choisie par l'utilisateur) : cinq onglets en haut (Jouer, Versions jouées, Versions
+# installées depuis la 0.1.3.6, Versions enregistrées, Ajouter), une ligne par version avec ses boutons en image. Il ne connaît rien du jeu : il dit seulement ce qu'on
 # lui demande (signaux), pour pouvoir devenir un programme à part (#237). Versions et téléchargement : scripts/menus/launcher.gd ;
 # ce que le joueur garde : launcher_library.gd. 0.1.3.5 (#445) : c'est le launcher de l'instance choisie, avec ses versions du jeu à elle.
 const Launcher = preload("res://scripts/menus/launcher.gd")
@@ -10,8 +10,11 @@ const Notes = preload("res://scripts/launcher/launcher_notes.gd")
 const Worlds = preload("res://scripts/launcher/launcher_worlds.gd")
 const Instances = preload("res://scripts/launcher/instances.gd")
 const Folders = preload("res://scripts/launcher/world_folders.gd")
+const Signs = preload("res://scripts/launcher/version_signs.gd")
 const MenuImages = preload("res://scripts/menus/menu_images.gd")
-const TABS := {"play": "Jouer", "played": "Versions jouées", "saved": "Versions enregistrées", "add": "Ajouter"}
+const TABS := {"play": "Jouer", "played": "Versions jouées", "installed": "Versions installées", "saved": "Versions enregistrées", "add": "Ajouter"}
+# Petite fenêtre et grand texte : les cinq ne tiennent plus côte à côte.
+const SHORT_TABS := {"played": "Jouées", "installed": "Installées", "saved": "Enregistrées"}
 const LAST_PLAYED := 3
 const ICON := 30.0
 # Les longues listes (350 versions) se remplissent peu à peu : quelques millisecondes par image.
@@ -19,10 +22,13 @@ const FILL_BUDGET_USEC := 4000
 # Les copies des mondes (0.1.3.2, #440) : lues seulement au moment utile, jamais au démarrage. RETURN_FILE : le même que là-bas.
 const COPIES := "res://scripts/world/world_copies.gd"
 const RETURN_FILE := "retour.json"
+# La sauvegarde de tous les dossiers du jeu (0.1.3.6) : lue seulement si on la demande.
+const BACKUP := "res://scripts/launcher/backup.gd"
+const BACKING_UP := "Sauvegarde de tous tes dossiers…"
 # La même note, tant qu'on joue dans une instance (0.1.3.4) : lancée là, une 0.1.3.2 ou une 0.1.3.3 y lisait son propre numéro de programme, se
 # prenait pour une autre version encore ouverte et ne laissait pas jouer.
 const PLAYING_FILE := "retour-en-cours.json"
-# Pareil dans le jeu principal (0.1.3.5) ; un autre nom, parce que la 0.1.3.4 y lit aussi celui d'au-dessus.
+# Pareil avec les mondes du dossier OrbMeka (0.1.3.5) ; un autre nom, parce que la 0.1.3.4 y lit aussi celui d'au-dessus.
 const MAIN_PLAYING_FILE := "partie-en-cours.json"
 # La barre d'un téléchargement (0.1.3.2, #273) : remise à jour quelques fois par seconde.
 const BAR_MS := 200
@@ -112,6 +118,10 @@ var _sizes := {}
 var _message := ""
 var _copies: GDScript
 var _cleaned := false
+# La plus récente version du jeu jouée ici, et celles dont le panneau d'attention a déjà posé sa question.
+var _newest := ""
+var _told := {}
+var _backing_up := false
 # « Décider plus tard » : plus demandé jusqu'à la prochaine ouverture du launcher.
 var _later := false
 # Ce que le joueur voulait ouvrir (Jouer, Mondes) avant que les mondes soient relus.
@@ -154,6 +164,7 @@ func _ready() -> void:
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.custom_minimum_size.y = 42
 		tab_buttons[id] = button
+	resized.connect(_fit_tabs)
 	tools.folder = _image_button("launcher_ouvrir_dossier", "Ouvrir le dossier du jeu (mondes, réglages, versions)", top, open_game_folder, 38.0)
 	tools.folder.visible = not OS.has_feature("web")
 	tools.worlds = _image_button("reglage_mondes", "Mondes", top, func() -> void: worlds_wanted.emit(), 38.0)
@@ -216,12 +227,23 @@ func _ready() -> void:
 	worlds = Worlds.new()
 	worlds.attach_sound = attach_sound
 	worlds.dismissed.connect(func() -> void: _later = true)
+	progress.connect(func(done: int, all: int) -> void: worlds.work_step(_message, done, all))
 	add_child(worlds)
 	worlds.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	show_tab("play")
 
+func _fit_tabs() -> void:
+	if tab_buttons.is_empty():
+		return
+	for id: String in SHORT_TABS:
+		tab_buttons[id].text = TABS[id]
+	if tab_buttons.play.get_parent().get_combined_minimum_size().x > size.x - 44.0:
+		for id: String in SHORT_TABS:
+			tab_buttons[id].text = SHORT_TABS[id]
+
 func use_theme(made: Theme, mode: String) -> void:
 	theme = made
+	_fit_tabs()
 	notes.section_color = LauncherTheme.palette(mode).section
 
 # --- Petits outils ---
@@ -293,7 +315,7 @@ func _still_playing(folder: String) -> bool:
 # pendant qu'il joue. Celle du launcher qui a ouvert ce programme-ci y est déjà : les deux n'en font qu'une.
 func _note_playing(pid: int, version: String) -> void:
 	_copies.note_process(pid)
-	# Dans le jeu principal, une version d'avant la note du retour (0.1.3.2) ne la lit pas : elle garde son nom habituel, que tous les launchers trouvent.
+	# Dans le dossier OrbMeka, une version d'avant la note du retour (0.1.3.2) ne la lit pas : elle garde son nom habituel, que tous les launchers trouvent.
 	if Instances.chosen.is_empty() and Launcher.older(version, CAP):
 		return
 	var playing := _playing_path()
@@ -471,7 +493,7 @@ func _show_pick() -> void:
 	# Sans l'engrenage, c'est le titre qui pousse le reste au bout de la ligne.
 	title_text.size_flags_horizontal = Control.SIZE_FILL if gear_button.visible else Control.SIZE_EXPAND_FILL
 	if Instances.on() and picking.is_empty():
-		title_text.text = "Launcher du jeu principal" if Instances.chosen.is_empty() else "Launcher de « %s »" % Instances.name_of(Instances.chosen)
+		title_text.text = "Launcher des anciennes versions du jeu" if Instances.chosen.is_empty() else "Launcher de « %s »" % Instances.name_of(Instances.chosen)
 	else:
 		title_text.text = "Launcher"
 	_show_old_box()
@@ -560,9 +582,14 @@ func all_versions() -> Array:
 func latest_version() -> String:
 	return Launcher.current_version() if launcher.versions.is_empty() else launcher.versions[0].version
 
-# Celle du gros bouton : la plus récente dans le jeu principal ; dans une instance, sa dernière jouée, pour ne pas la changer de version d'un seul clic.
+# Celle du gros bouton : dans une instance, sa dernière jouée, pour ne pas la changer de version d'un seul clic ; avec les mondes du dossier OrbMeka, la
+# dernière ancienne version jouée ; sans instances, la plus récente.
 func big_version() -> String:
-	return latest_version() if Instances.chosen.is_empty() or not picking.is_empty() else Instances.version_of(Instances.chosen)
+	return latest_version() if not picking.is_empty() or (Instances.chosen.is_empty() and not Instances.only_old()) else Instances.version_of(Instances.chosen)
+
+# Dans le launcher des anciennes versions du jeu, une version trop récente pour y jouer (0.1.3.6, #448).
+func not_here(version: String) -> bool:
+	return picking.is_empty() and Instances.only_old() and not Launcher.older(version, Instances.MINE_SINCE)
 
 func _title(version: String) -> String:
 	return launcher.title_of(version, launcher.published.get(version, ""))
@@ -580,6 +607,7 @@ func fill(same_sizes := false) -> void:
 	for node in list.get_children():
 		list.remove_child(node)
 		node.queue_free()
+	_newest = last_played().reduce(func(best: String, each: String) -> String: return each if best.is_empty() or Launcher.older(best, each) else best, "")
 	var latest := big_version()
 	var title := _title(latest)
 	latest_button.text = ("Jouer — " if picking.is_empty() else "Choisir — ") + latest + (" · " + title if not title.is_empty() else "")
@@ -589,6 +617,8 @@ func fill(same_sizes := false) -> void:
 			_add_versions(last_played().slice(0, LAST_PLAYED), "Aucune version jouée pour l'instant.")
 		"played":
 			_add_versions(last_played(), "Aucune version jouée pour l'instant.")
+		"installed":
+			_add_versions(installed_versions(), "Aucune version du jeu installée ici : « Ajouter » en télécharge une." if Launcher.supported() else "Installer une version : seulement dans le jeu pour Windows.")
 		"saved":
 			_fill_saved()
 		"add":
@@ -603,6 +633,14 @@ func last_played() -> Array:
 		var mine := Instances.version_of(Instances.chosen)
 		if not mine in versions:
 			versions.push_front(mine)
+	return versions
+
+# De la plus récente à la plus ancienne ; celle qui est ouverte y est toujours, même lancée d'ailleurs (zip, itch.io).
+func installed_versions() -> Array:
+	var versions := Launcher.installed().filter(func(version: String) -> bool: return not Launcher.executable(version).is_empty())
+	if Launcher.supported() and not Launcher.current_version() in versions and not not_here(Launcher.current_version()):
+		versions.append(Launcher.current_version())
+	versions.sort_custom(func(a: String, b: String) -> bool: return Launcher.older(b, a))
 	return versions
 
 func _add_versions(versions: Array, nothing: String) -> void:
@@ -664,7 +702,7 @@ func _refresh_status() -> void:
 		var kept := Launcher.installed()
 		for version: String in kept:
 			total += _size_of(version)
-		status.text = ("" if Instances.chosen.is_empty() else "Instance : %s · " % Instances.name_of(Instances.chosen)) + "Launcher %d · version ouverte : %s · versions %s : %s" % [Instances.LAUNCHER, Launcher.current_version(), _here_words(), size_text(total)]
+		status.text = ("Version" if Instances.chosen.is_empty() else "Instance : %s · version" % Instances.name_of(Instances.chosen)) + " ouverte : %s · versions %s : %s" % [Launcher.current_version(), _here_words(), size_text(total)]
 
 func _here_words() -> String:
 	return "sur ce PC" if Instances.chosen.is_empty() else "dans cette instance"
@@ -700,20 +738,25 @@ func _add_row(version: String, parent: Node) -> void:
 		size_label.theme_type_variation = "OrbNote"
 		size_label.autowrap_mode = TextServer.AUTOWRAP_OFF
 		size_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var risk := sign_of(version) if picking.is_empty() else {}
+	if not risk.is_empty():
+		_image_button(Signs.IMAGES + risk.level, SIGN_TITLES[risk.level] % version, row, show_sign.bind(version))
 	var info := _image_button("launcher_info", "Nouveautés de cette version", row, open_notes.bind(version))
 	info.disabled = launcher.entry_of(version).is_empty()
 	info.modulate.a = 0.35 if info.disabled else 1.0
 	var save := _image_button("launcher_signet", "", row, toggle_saved.bind(version))
 	var download: Button = null
-	# Déjà ailleurs sur ce PC (le jeu principal, une autre instance) : ajoutée ici sans rien télécharger.
+	# Déjà ailleurs sur ce PC (le dossier OrbMeka, une autre instance) : ajoutée ici sans rien télécharger.
 	var near := size == 0 and on_pc.has(version)
-	if size == 0 and picking.is_empty() and Launcher.supported() and (near or is_published(version)):
-		download = _image_button("launcher_plus" if near else "launcher_telecharger", ("Ajouter %s : déjà sur ce PC, rien à télécharger" % ("au jeu principal" if Instances.chosen.is_empty() else "à cette instance")) if near else "Télécharger sans jouer", row, download_version.bind(version))
+	if size == 0 and picking.is_empty() and not not_here(version) and Launcher.supported() and (near or is_published(version)):
+		download = _image_button("launcher_plus" if near else "launcher_telecharger", ("Ajouter %s : déjà sur ce PC, rien à télécharger" % ("ici" if Instances.chosen.is_empty() else "à cette instance")) if near else "Télécharger sans jouer", row, download_version.bind(version))
 	var play := _image_button("launcher_jouer" if picking.is_empty() else picking.image, "", row, play_version.bind(version))
 	var here := version == Launcher.current_version()
 	play.tooltip_text = "Jouer" if here or size > 0 or near else ("Télécharger et jouer" if Launcher.supported() else "Seulement dans le jeu pour Windows")
 	if not picking.is_empty():
 		play.tooltip_text = "Choisir cette version"
+	elif not_here(version):
+		play.tooltip_text = "Se joue dans « %s »" % Instances.MINE
 	play.accessibility_name = play.tooltip_text
 	rows[version] = {"panel": panel, "column": column, "chevron": chevron, "info": info, "save": save, "download": download, "play": play, "details": null, "remove": null}
 	_show_ready(version)
@@ -840,7 +883,7 @@ func _show_details(version: String, open: bool) -> void:
 # Le programme ouvert est-il celui du dossier de cette version ? Non dans Godot : sa copie téléchargée peut alors être supprimée.
 static func runs_from(version: String, program := OS.get_executable_path()) -> bool:
 	# Dans une instance : par son lien, ou d'un double-clic dans son vrai dossier.
-	return [Launcher.folder(version), Instances.chosen.path_join(Instances.VERSIONS).path_join(version)].any(func(folder: String) -> bool:
+	return [Launcher.folder(version), Instances.versions_folder(Instances.chosen).path_join(version)].any(func(folder: String) -> bool:
 		return program.simplify_path().to_lower().begins_with(ProjectSettings.globalize_path(folder).simplify_path().to_lower() + "/"))
 
 func put_in(version: String, folder: String) -> void:
@@ -953,11 +996,18 @@ func play_version(version: String) -> void:
 		picking = {}
 		done.call(version)
 		return
+	if not_here(version):
+		_ask_mine(version)
+		return
 	var other := not Instances.chosen.is_empty() and version != Instances.version_of(Instances.chosen)
 	if version == Launcher.current_version() and not other:
 		play_here.emit()
 		return
-	if busy() or not Launcher.supported() or _ask_old(version, play_version.bind(version)):
+	if busy() or not Launcher.supported() or _ask_old(version, func() -> void:
+		_told[version] = true
+		play_version(version)):
+		return
+	if _ask_backup(version, play_version.bind(version)):
 		return
 	if version != Launcher.current_version() and Launcher.executable(version).is_empty():
 		download_version(version, true)
@@ -1125,14 +1175,124 @@ func _ask_copies(version: String, seen: Dictionary) -> void:
 		size += each.size
 	worlds.ask_copies(seen.crowded, version, _copies.MANY, size_text(size), func(only_last: bool) -> void: _copy_and_launch(version, seen, only_last))
 
+# --- Le panneau d'attention d'une version, et la sauvegarde de tous les dossiers (0.1.3.6, demande de l'utilisateur) ---
+
+const SIGN_TITLES := {
+	"jaune": "La version du jeu %s ajoute de nouveaux dossiers",
+	"orange": "La version du jeu %s range tes fichiers autrement",
+	"rouge": "La version du jeu %s est risquée pour tes mondes",
+}
+const TOO_OLD := "Elle est trop ancienne : elle ne connaît pas tout ce que contiennent les mondes d'ici, et peut leur faire perdre des choses. Le plus sûr : une instance à part."
+const SAVE_ALL := "Tout sauvegarder"
+
+# {"level": « jaune », « orange » ou « rouge », "words"} ; vide : aucun panneau.
+func sign_of(version: String) -> Dictionary:
+	var unsafe := Launcher.older(version, CAP) if Instances.chosen.is_empty() else not Launcher.knows_its_place(version)
+	if unsafe and not _newest.is_empty() and Launcher.older(version, _newest):
+		return {"level": "rouge", "words": TOO_OLD}
+	return Signs.of(version, launcher.entry_of(version).get("points", []))
+
+func can_back_up() -> bool:
+	return Instances.on() and Launcher.supported()
+
+# Un clic sur le panneau : ce que ça veut dire, et tout sauvegarder.
+func show_sign(version: String) -> void:
+	var risk := sign_of(version)
+	if risk.is_empty() or busy():
+		return
+	var title: String = SIGN_TITLES[risk.level] % version
+	if not can_back_up():
+		worlds.ask(title, risk.words, [], "Fermer", Signs.IMAGES + risk.level)
+		return
+	_measure_all(func(size: String, made: Array) -> void:
+		var answers := [["%s (%s)" % [SAVE_ALL, size], back_up]]
+		if not made.is_empty():
+			answers.append(["Voir les sauvegardes (%d)" % made.size(), func() -> void: Folders.Files.show(made[0].path.get_base_dir())])
+		worlds.ask(title, risk.words + "\n« %s » copie à part tes mondes, tes instances et tes réglages. Les versions du jeu, elles, se retéléchargent." % SAVE_ALL, answers, "Fermer", Signs.IMAGES + risk.level))
+
+# Vrai : c'est la première fois ici, et la question est posée ; then si on joue. Une fois par version du jeu, tant que le launcher est ouvert.
+func _ask_backup(version: String, then: Callable) -> bool:
+	var risk := sign_of(version)
+	if risk.is_empty() or _told.has(version) or not can_back_up() or version in last_played():
+		return false
+	# Trop ancienne : une autre question vient, avec le même bouton (_ask_danger, _change_and_play).
+	if risk.level == "rouge" and (Instances.chosen.is_empty() or not back_words(Instances.chosen, version).is_empty()):
+		return false
+	var go := func() -> void:
+		_told[version] = true
+		then.call()
+	_measure_all(func(size: String, _made: Array) -> void:
+		worlds.ask_big("⚠ " + SIGN_TITLES[risk.level] % version, risk.words + "\nLe plus sûr : sauvegarder d'abord tous tes dossiers (mondes, instances, réglages).", [
+			["launcher_tout_sauvegarder", SAVE_ALL + ", puis jouer", size, func() -> void:
+				worlds.close()
+				back_up(go)],
+			["launcher_jouer", "Jouer sans tout sauvegarder", "", func() -> void:
+				worlds.close()
+				go.call()],
+			["launcher_plus_tard", "Plus tard", "Rien ne change", worlds.close]]))
+	return true
+
+# La place que prendra la sauvegarde, et celles déjà faites : lues dans un fil.
+func _measure_all(then: Callable) -> void:
+	var seen := {}
+	_wait("Un instant…", func() -> bool:
+		var backup: GDScript = load(BACKUP)
+		seen.size = backup.size()
+		seen.made = backup.made()
+		return true
+	, func(_ok: bool) -> void:
+		_show_all_ready()
+		_refresh_status()
+		then.call(size_text(seen.size), seen.made))
+
+func back_up(then := Callable()) -> void:
+	if busy():
+		return
+	var made := {}
+	# Le jeu ne s'ouvre pas pendant ce temps : un monde en train d'être enregistré serait copié à moitié.
+	moving = true
+	_backing_up = true
+	# Ici, pas dans le fil : « Arrêter » peut être cliqué avant qu'il commence.
+	load(BACKUP).stopping = false
+	_wait(BACKING_UP, func() -> bool:
+		var backup: GDScript = load(BACKUP)
+		made.path = backup.make(func(done: int, all: int) -> void: _say_step.call_deferred(BACKING_UP, done, all))
+		made.why = backup.last_error
+		return not made.path.is_empty()
+	, func(ok: bool) -> void:
+		moving = false
+		_backing_up = false
+		# La page Instances ne garde pas ce message.
+		said.emit("")
+		worlds.close()
+		_show_all_ready()
+		_refresh_status()
+		if not ok and load(BACKUP).stopping:
+			_say("Sauvegarde arrêtée. Rien n'a changé.")
+		elif not ok:
+			worlds.ask("Rien n'a été sauvegardé", made.why, [["Réessayer", back_up.bind(then)]], "Fermer")
+		elif then.is_valid():
+			then.call()
+		else:
+			_backed_up(made.path))
+	worlds.show_work("Sauvegarde de tous tes dossiers", "Tes mondes, tes instances et tes réglages sont copiés à part ; les originaux ne bougent pas.", func() -> void: load(BACKUP).stopping = true)
+
+# Fini : où elle est, et ce qui n'y est pas.
+func _backed_up(path: String) -> void:
+	var made: Array = load(BACKUP).made().filter(func(each: Dictionary) -> bool: return each.path == path)
+	var left: Array = made[0].get("links", []) if not made.is_empty() else []
+	worlds.ask("Tout est sauvegardé", "« %s », dans « OrbMeka-bureau/sauvegardes »." % path.get_file() + ("" if left.is_empty() else
+		"\nPas dedans, car rangé ailleurs sur ce PC (un lien de Windows) : %s." % ", ".join(left)), [["Voir les sauvegardes", func() -> void: Folders.Files.show(path.get_base_dir())]], "Fermer", "launcher_tout_sauvegarder")
+
 # --- Instances (0.1.3.3, #442) ---
 
-# Une version bien plus ancienne que les mondes du jeu principal : une instance pour elle, ou jouer ici quand même (mondes copiés avant).
+# Une version bien plus ancienne que les mondes du dossier OrbMeka : une instance pour elle, ou jouer ici quand même (mondes copiés avant).
 func _ask_danger(version: String, seen: Dictionary) -> void:
 	var answers := []
 	for path: String in Instances.with_version(version).slice(0, 3):
 		answers.append(["Jouer dans « %s »" % Instances.name_of(path), choose_instance.bind(path, "play")])
 	answers.append(["Créer une instance pour elle", ask_new_instance.bind(version, "play")])
+	answers.append([SAVE_ALL + " d'abord", back_up.bind(_ask_danger.bind(version, seen))])
 	answers.append(["Jouer ici quand même", _ask_copies.bind(version, seen)])
 	var count: int = seen.risk.size()
 	worlds.ask("⚠ Attention, zone dangereuse", "La version du jeu %s est trop ancienne pour %s : elle peut %s faire perdre des choses.\nLe plus sûr : une instance à part, avec une copie des mondes choisis. Les originaux ne bougent pas.\n« Jouer ici quand même » fait d'abord une copie de chaque monde en danger." % [
@@ -1146,6 +1306,7 @@ func _change_and_play(version: String) -> void:
 		return
 	worlds.ask("Jouer à la version du jeu %s dans « %s » ?" % [version, Instances.name_of(Instances.chosen)], more, [
 		["Jouer à la %s" % version, change_version.bind(Instances.chosen, version, "play")],
+		[SAVE_ALL + " d'abord", back_up.bind(_change_and_play.bind(version))],
 		["Créer une instance à part", ask_new_instance.bind(version, "play", worlds, "", Instances.chosen)]])
 
 # Ce programme vient d'être ouvert d'un double-clic dans son instance, où l'on a joué en dernier dans une autre version du jeu.
@@ -1155,9 +1316,180 @@ func ask_own_version() -> void:
 		return
 	var mine := Launcher.current_version()
 	var last := Instances.version_of(Instances.chosen)
+	if Instances.unsure(Instances.chosen):
+		worlds.ask("La fiche de « %s » est abîmée" % Instances.name_of(Instances.chosen), "OrbMeka ne sait plus dans quelle version du jeu cette instance était. L'ouvrir dans la %s ? Ses mondes sont copiés avant." % mine, [
+			["Ouvrir dans la %s" % mine, func() -> void: _when_free(change_version.bind(Instances.chosen, mine, "start"))]], "Plus tard")
+		return
 	worlds.ask("Tu viens d'ouvrir la version du jeu %s" % mine, "Dans « %s », tu as joué en dernier dans la %s. Passer à la %s ? Ses mondes sont copiés avant." % [Instances.name_of(Instances.chosen), last, mine], [
 		["Passer à la %s" % mine, func() -> void: _when_free(change_version.bind(Instances.chosen, mine, "start"))],
 		["Rester dans la %s" % last, func() -> void: desk_wanted.emit()]])
+
+# --- « Mon jeu », l'instance par défaut (0.1.3.6, #448) ---
+
+# Une version du jeu trop récente pour les mondes du dossier OrbMeka.
+func _ask_mine(version: String) -> void:
+	worlds.ask("La version du jeu %s se joue dans « %s »" % [version, Instances.MINE], "Ici, seulement les anciennes versions du jeu (%s ou avant), avec leurs mondes." % Instances.LAST_OLD, [
+		["Aller dans « %s »" % Instances.MINE, func() -> void:
+			var path := Instances.make_default()
+			if path.is_empty():
+				_say(Instances.last_error)
+			else:
+				choose_instance(path, "play" if Instances.version_of(path) == version else "launcher")]])
+
+# « Mon jeu » passe toute seule à la version de ce programme (Instances.UPGRADE), par le même chemin que d'habitude : ses mondes sont copiés avant. then : ce
+# qui s'ouvre ensuite, si les anciens mondes ne sont pas à demander.
+var _upgrading := ""
+
+func upgrade_mine(then := "start") -> void:
+	if busy():
+		_later = true
+		_next = upgrade_mine.bind(then)
+		return
+	_upgrading = then
+	worlds.show_work("« %s » passe à la version du jeu %s" % [Instances.name_of(Instances.chosen), Launcher.current_version()], "Ses mondes sont copiés avant.")
+	var next := Instances.OLD_WORLDS if Instances.asks_old_worlds(Instances.chosen) else then
+	change_version(Instances.chosen, Launcher.current_version(), "instances" if Instances.mine_moved() else next)
+
+# À garder libre sur le disque, en plus des mondes à copier.
+const ROOM := 200 * 1048576
+# La place libre là où est ce dossier ; -1 : on ne sait pas (les essais en donnent une autre).
+var space_left := func(path: String) -> int:
+	var place := DirAccess.open(path)
+	return -1 if place == null else place.get_space_left()
+var _stopped := false
+
+# Les mondes du dossier OrbMeka, proposés pour « Mon jeu » (Instances.OLD_WORLDS, et le bouton de Mes mondes) : tous, certains, ou plus tard. Seulement ceux
+# qui n'y sont pas encore : une copie coupée au milieu reprend sans rien doubler. then : ce qui s'ouvre ensuite ; words : ce qui n'a pas marché.
+func ask_old_worlds(then := Callable(), words := "") -> void:
+	if busy():
+		_later = true
+		_next = ask_old_worlds.bind(then, words)
+		return
+	copies()
+	var mine := Instances.default_instance()
+	var from := Instances.index_of("")
+	var to := Instances.index_of(mine)
+	if mine.is_empty() or to.is_empty():
+		_say(Instances.last_error)
+		return
+	# worlds : ceux qui manquent ; place : {identifiant: octets sur le disque} ; whole : aucune liste illisible ; unlisted : ceux que les listes ne donnent pas ;
+	# seen : tous ceux qu'elles donnent.
+	var found := {"mine": mine, "worlds": [], "place": {}, "whole": true, "unlisted": [], "seen": []}
+	_wait("Lecture des mondes…", func() -> bool:
+		found.seen = Instances.old_ids()
+		# Une partie d'avant, jamais relue : elle l'est d'abord, sinon ce que cette version a oublié manquerait aussi dans la copie.
+		if not open_elsewhere(""):
+			_read_note_of("", from, Instances.main_version())
+		found.whole = _copies.lists_readable(from)
+		var known := {}
+		for each: Dictionary in _copies.entries(to, true):
+			known[each.item.id] = true
+		found.worlds = _copies.worlds_of(from).filter(func(world: Dictionary) -> bool: return not known.has(world.id))
+		var listed: Array = _copies.entries(from, true)
+		var lists := {}
+		for each: Dictionary in listed:
+			lists[each.item.id] = each.list
+			if not known.has(each.item.id):
+				found.place[each.item.id] = _place_of(each.folder)
+		# Un monde dans deux listes (déplacement coupé au milieu) : l'autre dossier a été recommencé vide, ce n'est pas un monde oublié.
+		listed += _copies.entries(from, true, true).filter(func(each: Dictionary) -> bool: return each.list != lists[each.item.id])
+		found.unlisted = Instances.unlisted(listed, known)
+		return true
+	, func(_ok: bool) -> void:
+		_show_all_ready()
+		_refresh_status()
+		if not found.worlds.is_empty() or not found.whole or not found.unlisted.is_empty():
+			_show_old_worlds(found, then, words)
+			return
+		# Déjà répondu : c'est le bouton de Mes mondes, et il n'y a rien de nouveau. Il le dit, au lieu de ne rien montrer.
+		var pressed := not Instances.old_worlds_answer().is_empty()
+		Instances.answer_old_worlds("copies", found.seen)
+		var go_on := func() -> void:
+			worlds.close()
+			if then.is_valid():
+				then.call()
+		if pressed:
+			worlds.ask_big("Rien de nouveau à reprendre", "Tes anciens mondes sont déjà tous copiés dans « %s ».\n%s" % [Instances.name_of(mine), Instances.STILL_THERE], [["launcher_mon_jeu", "D'accord", "", go_on]])
+		else:
+			go_on.call())
+
+func _show_old_worlds(found: Dictionary, then: Callable, words := "") -> void:
+	var count: int = found.worlds.size()
+	var choices := []
+	if count > 0 and found.whole:
+		choices.append(["launcher_copier_mondes", "Copier ton monde" if count == 1 else "Copier tous tes mondes", "%s · %s" % ["1 monde" if count == 1 else "%d mondes" % count, size_text(_place_for(found, found.place.keys()))], _copy_old.bind(found, found.place.keys(), then)])
+	if count > 1 or (count == 1 and not found.whole):
+		choices.append(["launcher_choisir_mondes", "Choisir lesquels", "", _choose_old.bind(found, then)])
+	choices.append(["launcher_plus_tard", "Plus tard", "Un bouton reste dans Mes mondes", _answer_later.bind(then)])
+	var more := "Les nouvelles versions du jeu jouent dans « %s ».\nTes mondes y sont copiés : les originaux restent, pour les anciennes versions du jeu." % Instances.name_of(found.mine)
+	if not found.whole:
+		more = "Une liste de tes anciens mondes est illisible : il en manque ici. « Réparer », sur le bureau, peut la remettre.\nRien n'est effacé."
+	elif not found.unlisted.is_empty():
+		var lost: String = "« %s » n'est plus dans la liste du jeu, mais il est sur ton PC. « Réparer », sur le bureau, peut l'y remettre : il sera alors proposé ici." % found.unlisted[0]
+		if found.unlisted.size() > 1:
+			lost = "%d de tes anciens mondes ne sont plus dans la liste du jeu, mais ils sont sur ton PC. « Réparer », sur le bureau, peut les y remettre : ils seront alors proposés ici." % found.unlisted.size()
+		more = lost if count == 0 else lost + "\n" + more
+	worlds.ask_big("Reprendre tes anciens mondes ?", more, choices, words)
+
+func _answer_later(then: Callable) -> void:
+	_next = Callable()
+	# Une partie déjà copiée : la réponse d'avant reste.
+	if Instances.old_worlds_answer().is_empty():
+		Instances.answer_old_worlds("plus_tard")
+	worlds.close()
+	if then.is_valid():
+		then.call()
+
+func _choose_old(found: Dictionary, then: Callable) -> void:
+	var target := {"path": found.mine, "name": Instances.name_of(found.mine), "version": Instances.version_of(found.mine)}
+	worlds.ask_copy_to("Quels mondes copier dans « %s » ?" % target.name, found.worlds, [target], func(_to: String, ids: Array) -> void: _copy_old(found, ids, then), _show_old_worlds.bind(found, then))
+
+func _place_for(found: Dictionary, ids: Array) -> int:
+	return ids.reduce(func(sum: int, id: String) -> int: return sum + int(found.place.get(id, 0)), 0)
+
+func _copy_old(found: Dictionary, ids: Array, then: Callable) -> void:
+	# Autre chose se finit : la copie commence juste après, au lieu d'une question refermée pour rien.
+	if busy():
+		_next = _copy_old.bind(found, ids, then)
+		return
+	var free: int = space_left.call(found.mine)
+	var missing := _place_for(found, ids) + ROOM - free
+	if open_elsewhere(""):
+		_show_old_worlds(found, then, "Une ancienne version du jeu est encore ouverte avec ces mondes : ferme-la, puis réessaie.")
+		return
+	if free >= 0 and missing > 0:
+		_show_old_worlds(found, then, "Il manque %s sur le disque : rien n'est copié." % size_text(missing))
+		return
+	var names := {}
+	for world: Dictionary in found.worlds:
+		names[world.id] = world.name
+	_stopped = false
+	worlds.show_work("Copie dans « %s »" % Instances.name_of(found.mine), "Les originaux ne bougent pas.", func() -> void: _stopped = true)
+	send_worlds(ids.map(func(id: String) -> Array: return ["", id, names.get(id, "")]), found.mine, func(wrong: String) -> void:
+		var whole := wrong.is_empty() and not _stopped
+		_stopped = false
+		if whole:
+			Instances.answer_old_worlds("copies" if found.whole and found.unlisted.is_empty() and ids.size() == found.place.size() else "choisis", found.seen)
+			worlds.close()
+			if then.is_valid():
+				then.call()
+			return
+		# Ceux qui sont copiés le sont en entier ; la question revient pour les autres.
+		var left_out := "" if failed.is_empty() else ("1 monde n'a pas été copié : " if failed.size() == 1 else "%d mondes n'ont pas été copiés : " % failed.size())
+		ask_old_worlds(then, left_out + wrong))
+
+# La place d'un monde sur le disque, ses copies à part : un petit fichier y prend au moins 4 Ko.
+static func _place_of(folder: String, first := true) -> int:
+	var dir := DirAccess.open(folder)
+	if dir == null:
+		return 0
+	var total := 0
+	for name in dir.get_files():
+		total += ceili(maxi(FileAccess.get_size(folder.path_join(name)), 0) / 4096.0) * 4096
+	for name in dir.get_directories():
+		if not first or name != "copies":
+			total += _place_of(folder.path_join(name), false)
+	return total
 
 # Dès que rien d'autre n'est en cours.
 var _next := Callable()
@@ -1177,7 +1509,6 @@ static func back_words(path: String, version: String) -> String:
 		return ""
 	return "Ses mondes sont copiés, puis remis là où cette version du jeu les cherche.\n%sTout revient à sa place au retour à la %s ou plus." % [
 		"Ceux des dossiers « Protégé » (%d) restent où ils sont : elle ne les voit pas.\n" % found.guarded if found.guarded > 0 else "", Folders.SINCE]
-
 
 func choose_instance(path: String, then := "instances") -> void:
 	if busy():
@@ -1199,7 +1530,7 @@ func ask_new_instance(version: String, then := "instances", asked: ColorRect = w
 	while name.to_lower() in names:
 		name = "Instance %d" % number
 		number += 1
-	# D'où viennent les mondes : le jeu principal d'abord (demande de l'utilisateur), puis les instances qui en ont.
+	# D'où viennent les mondes : le dossier OrbMeka d'abord (demande de l'utilisateur), puis les instances qui en ont.
 	var sources := [{"path": "", "name": Instances.MAIN}] + others.filter(func(entry: Dictionary) -> bool: return not Instances.too_new(entry.path) and Instances.has_worlds(entry.path))
 	sources = sources.filter(func(entry: Dictionary) -> bool: return entry.path == from) + sources.filter(func(entry: Dictionary) -> bool: return entry.path != from)
 	var read := func(path: String) -> Array:
@@ -1222,7 +1553,7 @@ func ask_new_instance(version: String, then := "instances", asked: ColorRect = w
 				instance_chosen.emit(false, "instances"))
 		return "")
 
-# « Tout copier dans une nouvelle instance » (0.1.3.5, #445) : tous les mondes du jeu principal, chacun à sa place, avec ses réglages ; les originaux
+# « Tout copier dans une nouvelle instance » (0.1.3.5, #445) : tous les mondes du dossier OrbMeka, chacun à sa place, avec ses réglages ; les originaux
 # restent. "" : c'est parti, puis done(son chemin, ce qui n'a pas marché ou "") ; sinon, pourquoi non.
 func copy_everything(words: String, place: String, done: Callable) -> String:
 	if busy():
@@ -1230,14 +1561,11 @@ func copy_everything(words: String, place: String, done: Callable) -> String:
 	copies()
 	var picked: Array = _copies.entries(Instances.index_of(""), true).map(func(each: Dictionary) -> Array: return ["", each.item.id, each.item.name])
 	if not _copies.lists_readable(Instances.index_of("")):
-		return "Une liste des mondes du jeu principal est illisible : rien n'est copié."
+		return "Une liste des mondes des anciennes versions du jeu est illisible : rien n'est copié."
 	if picked.is_empty():
 		return "Aucun monde à copier."
-	# Jamais plus ancienne que celle où ils ont été joués.
-	var version := Instances.main_version()
-	if Launcher.older(version, Launcher.current_version()):
-		version = Launcher.current_version()
-	var path := Instances.create(place, words, version, "")
+	# Celle de ce programme : jamais plus ancienne que celle où ils ont été joués (Instances.MINE_SINCE).
+	var path := Instances.create(place, words, Launcher.current_version(), "")
 	if path.is_empty():
 		return Instances.last_error
 	send_worlds(picked, path, func(wrong: String) -> void: done.call_deferred(path, wrong))
@@ -1279,11 +1607,13 @@ func send_worlds(picked: Array, path: String, done: Callable) -> void:
 		# Un monde qui ne se copie pas n'arrête pas les autres.
 		for number in range(picked.size()):
 			var each: Array = picked[number]
-			if _leaving:
+			if _leaving or _stopped:
 				return false
 			if picked.size() > 1:
 				_say_step.call_deferred("%s %d sur %d" % [COPYING, number + 1, picked.size()], number, picked.size())
 			var from: Dictionary = indexes[each[0]]
+			if each[0].is_empty() and Instances.on() and _still_playing(Instances.common.path_join("launcher")):
+				from = {"index": "", "why": "une ancienne version du jeu vient de s'ouvrir avec ces mondes."}
 			if from.index.is_empty() or _copies.send(from.index, each[1], to_index, version, batch).is_empty():
 				wrong.append({"from": each[0], "id": each[1], "name": each[2] if each.size() > 2 else "", "why": from.why if from.index.is_empty() else _copies.last_error})
 		return wrong.is_empty()
@@ -1313,6 +1643,7 @@ func change_version(path: String, version: String, then := "instances") -> void:
 	if index.is_empty() or Instances.too_new(path):
 		_say(Instances.last_error)
 		said.emit(Instances.last_error)
+		_not_upgraded(Instances.last_error)
 		return
 	var before := Instances.version_of(path)
 	var to_lists := not Folders.knows(version)
@@ -1371,8 +1702,21 @@ func _changed(path: String, next: String, then: String, wrong: String) -> void:
 	_show_all_ready()
 	_refresh_status()
 	if not wrong.is_empty():
-		Instances.news = "« %s » est maintenant dans la version du jeu %s." % [Instances.name_of(path), Instances.version_of(path)] + " Ses mondes ne sont pas encore tous rangés : %s Rien n'est perdu, le jeu réessaiera à l'ouverture." % wrong
+		Instances.tell("« %s » est maintenant dans la version du jeu %s." % [Instances.name_of(path), Instances.version_of(path)] + " Ses mondes ne sont pas encore tous rangés : %s Rien n'est perdu, le jeu réessaiera à l'ouverture." % wrong)
+	elif not _upgrading.is_empty():
+		Instances.tell("« %s » est passée à la version du jeu %s. Ses mondes ont été copiés avant." % [Instances.name_of(path), Instances.version_of(path)])
+	if not _upgrading.is_empty():
+		_upgrading = ""
+		worlds.close()
 	choose_instance(next, then)
+
+# « Mon jeu » n'a pas pu passer à la version de ce programme : dit, et à réessayer.
+func _not_upgraded(why: String) -> void:
+	if _upgrading.is_empty():
+		return
+	var then := _upgrading
+	_upgrading = ""
+	worlds.ask("« %s » reste dans la version du jeu %s" % [Instances.name_of(Instances.chosen), Instances.version_of(Instances.chosen)], why + "\nRien n'est perdu.", [["Réessayer", upgrade_mine.bind(then)]], "Plus tard")
 
 func _not_changed(path: String, wrong: String) -> void:
 	moving = false
@@ -1381,6 +1725,7 @@ func _not_changed(path: String, wrong: String) -> void:
 	var words := "« %s » reste dans la version du jeu %s : %s" % [Instances.name_of(path), Instances.version_of(path), wrong]
 	_say(words)
 	said.emit(words)
+	_not_upgraded(wrong)
 	# Ouverte ici : le jeu relit où sont ses mondes.
 	if path == Instances.here:
 		worlds_changed.emit()
@@ -1391,7 +1736,7 @@ func _look_at_worlds(version: String) -> Dictionary:
 	seen.open = _still_playing(Launcher.notes_folder()) or Instances.held(Instances.chosen)
 	if seen.open:
 		return seen
-	# 0.1.3.4 (#441) : là où cette version les cherche ; jamais le jeu principal.
+	# 0.1.3.4 (#441) : là où cette version les cherche ; jamais ceux du dossier OrbMeka.
 	if not Instances.worlds_settled(Instances.chosen, version):
 		_say_step.call_deferred(ARRANGING)
 		if not Instances.arrange_worlds(Instances.chosen, version):
@@ -1410,6 +1755,11 @@ func _look_at_worlds(version: String) -> Dictionary:
 func _copy_and_launch(version: String, seen: Dictionary, only_last: bool) -> void:
 	if busy():
 		return
+	# La place d'abord (0.1.3.6) : une autre fenêtre a pu cliquer « Jouer » au même instant, ou pendant la question.
+	if not Instances.reserve() or _still_playing(Launcher.notes_folder()):
+		Instances.let_go()
+		_fail(Instances.last_error if not Instances.last_error.is_empty() else "Une autre version du jeu est encore ouverte : la fermer d'abord.")
+		return
 	if not seen.needed:
 		_launch(version)
 		return
@@ -1417,6 +1767,7 @@ func _copy_and_launch(version: String, seen: Dictionary, only_last: bool) -> voi
 		if ok:
 			_launch(version)
 		else:
+			Instances.let_go()
 			_fail(_copies.last_error))
 
 func _launch(version: String) -> void:
@@ -1427,6 +1778,7 @@ func _launch(version: String) -> void:
 		# Pas de partie là-bas : ce qui vient d'être noté pour le retour s'en va.
 		if _copies.waiting():
 			_copies.after_return(worlds_index)
+		Instances.let_go()
 		_fail(" ".join(["Impossible de lancer la version %s." % version, Instances.last_error]).strip_edges())
 		return
 	_note_playing(pid, version)
@@ -1451,7 +1803,8 @@ func _read_return() -> void:
 	var why := [""]
 	_wait("Lecture des mondes…", func() -> bool:
 		# Ce programme-là a pu en lancer un autre avant de se fermer : tant qu'il joue, rien n'est relu.
-		if _still_playing(Launcher.notes_folder()):
+		# « Mon jeu » choisie, mais ouverte dans une autre fenêtre (Instances._enter) : elle les relira elle-même.
+		if _still_playing(Launcher.notes_folder()) or (chosen != Instances.here and Instances.held(chosen)):
 			return false
 		# Sa version changée ailleurs entre-temps (0.1.3.4, #441) : ses mondes d'abord à leur place, sinon ceux qui n'y sont pas perdraient ce qui est noté.
 		if Instances.on() and not Instances.worlds_settled(chosen, Instances.version_of(chosen)):
@@ -1534,12 +1887,12 @@ func remove_version(version: String) -> void:
 
 func open_version_folder(version: String) -> void:
 	# Dans une instance : son vrai dossier, pas l'adresse de son lien.
-	var place := Launcher.folder(version) if Instances.chosen.is_empty() else Instances.chosen.path_join(Instances.VERSIONS).path_join(version)
-	OS.shell_open(ProjectSettings.globalize_path(place))
+	var place := Launcher.folder(version) if Instances.chosen.is_empty() else Instances.versions_folder(Instances.chosen).path_join(version)
+	Folders.Files.show(place)
 
 # #192 : le dossier du jeu sur l'ordinateur : mondes, réglages, versions installées.
 func open_game_folder() -> void:
-	OS.shell_open(Instances.data_of(Instances.chosen) if Instances.on() else ProjectSettings.globalize_path("user://"))
+	Folders.Files.show(Instances.data_of(Instances.chosen) if Instances.on() else "user://")
 
 # --- Travail long (Internet, décompression, copies) dans un fil à part ; done(résultat) ensuite, ici ---
 
@@ -1589,8 +1942,11 @@ func _process(_delta: float) -> void:
 		var next := _next
 		_next = Callable()
 		next.call()
+	if child != -1:
+		Instances.hand_over()
 	if child != -1 and not still_running.call(child):
 		child = -1
+		Instances.let_go()
 		get_window().mode = window_mode
 		get_window().grab_focus()
 		library.reload()
@@ -1603,5 +1959,8 @@ func _exit_tree() -> void:
 		_leaving = true
 		if not job.is_empty():
 			launcher.cancel()
+		if _backing_up:
+			load(BACKUP).stopping = true
 		thread.wait_to_finish()
 		thread = null
+	Instances.let_go()

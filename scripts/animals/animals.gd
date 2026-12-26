@@ -4193,24 +4193,28 @@ func from_data(data: Dictionary) -> void:
 			family.work_from = float(made[1])
 		families.append(family)
 
+# Vrai : un autre programme tient animaux.bin (0.1.3.6 ; world_base.gd : held_file).
+var file_held := false
+
 func load_from(folder: String) -> String:
 	if folder.is_empty():
 		return ""
 	var path := folder.path_join(FILE)
-	if not FileAccess.file_exists(path):
+	var opened := Files.open_own(path, true)
+	file_held = opened.has("held")
+	if not opened.has("file"):
 		return ""
 	var data: Variant = null
-	var file := Files.open_read(path, true)
-	if file != null:
-		data = file.get_var()
-		file.close()
+	if opened.file != null:
+		data = opened.file.get_var()
+		opened.file.close()
 	if valid_data(data):
 		from_data(data)
 		return ""
 	# Illisible : mis de côté, jamais écrasé (comme les zones).
-	var kept := path + ".illisible-" + Time.get_datetime_string_from_system().replace(":", "-")
-	DirAccess.rename_absolute(ProjectSettings.globalize_path(path), ProjectSettings.globalize_path(kept))
-	return "Animaux illisibles mis de côté : %s" % kept.get_file()
+	var kept := Files.set_aside(path)
+	file_held = kept.is_empty()
+	return "" if file_held else "Animaux illisibles mis de côté : %s" % kept
 
 # Seulement si quelque chose a bougé depuis le dernier enregistrement ; écriture sûre (fichier temporaire, puis remplacement).
 func save(folder: String) -> bool:

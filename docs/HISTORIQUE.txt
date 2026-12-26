@@ -3,6 +3,48 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Enfin un jeu (presque) — Paramètres 5 : Launcher et PC » (0.1.3) ===
 
+0.1.3.6 — « Mon jeu », la Poubelle et « Réparer »
+- « Mon jeu » (Windows) : cette version du jeu et les suivantes jouent dans une instance à elles, « Mon jeu », avec les mêmes mondes d'une version à l'autre. Tes réglages y sont copiés (avant : le jeu s'ouvrait dans le « Jeu principal », avec les mondes des anciennes versions du jeu).
+- Première ouverture de la version du jeu 0.1.3.6 (zip, itch.io) : toujours dans « Mon jeu », même si tu étais dans une autre instance. Tes autres instances sont toujours là, page Instances.
+- Ce jour-là, si tu as déjà des mondes : « Copier tous tes mondes », « Choisir lesquels » ou « Plus tard ». Les originaux restent où ils sont.
+- « Reprendre mes anciens mondes » : un bouton dans Mes mondes, dans « Mon jeu », tant qu'ils n'ont pas tous été copiés. Il revient si tu crées ensuite un monde avec une ancienne version du jeu. S'il manque de la place sur le disque, le jeu dit combien, et ne copie rien.
+- « Anciennes versions du jeu » : c'est le nouveau nom du « Jeu principal », page Instances. Rien n'y change de place : la version du jeu 0.1.3.5 et les plus anciennes y retrouvent leurs mondes. La 0.1.3.6 et les suivantes ne les ouvrent plus.
+- Launcher des anciennes versions du jeu : son gros bouton « Jouer » lance la dernière version jouée là, 0.1.3.5 au plus (avant : toujours la plus récente). Une version plus récente y propose « Aller dans « Mon jeu » ».
+- Une version du jeu plus récente ouverte toute seule (zip, itch.io) : « Mon jeu » passe à cette version, tous ses mondes copiés avant. Une plus ancienne (à partir de la 0.1.3.6) demande d'abord.
+- « Mon jeu » déplacée ou effacée dans l'explorateur : le jeu ouvre sa copie jouée en dernier, s'il y en a une. Sinon, une nouvelle, vide, la remplace, et la page Instances dit comment retrouver tes mondes.
+- Poubelle (Windows) : une nouvelle application sur le bureau, sous « Rapport de plantage ». Les mondes et les instances que tu supprimes y vont, avec leur nom, leur date, leur taille et les jours qu'il leur reste (avant : un monde supprimé était effacé tout de suite, une instance allait dans la corbeille de Windows). Un monde supprimé dans une ancienne version du jeu n'y va pas.
+- Dans la Poubelle : remettre à sa place, effacer pour toujours, ou « Tout vider » (avec une confirmation).
+- Une chose de la Poubelle s'efface toute seule au bout de 60 jours. Son engrenage permet de choisir : 7, 30, 60 ou 90 jours, 1 an, ou « Jamais ». C'est annoncé avant, sur le bureau (« 1 bientôt effacée »).
+- Fichiers rangés autrement (panneau orange) : tes réglages, et tes mondes si tu le veux, sont copiés dans « Mon jeu » ; tes instances changent de dossier, et leurs copies de sécurité aussi. Les mondes et les réglages des anciennes versions du jeu restent à leur place, sans changer.
+- Launcher, panneau d'attention à droite d'une version du jeu : jaune, elle ajoute de nouveaux dossiers ; orange, elle range tes fichiers autrement ; rouge, elle est risquée pour tes mondes. Un clic dessus dit pourquoi (avant : rien ne le disait dans la liste).
+- « Tout sauvegarder » (Windows) : sur ce panneau, et avant de jouer pour la première fois à une de ces versions du jeu. Tous tes mondes, toutes tes instances et tes réglages sont copiés dans « OrbMeka-bureau/sauvegardes », avec la date ; pas la Poubelle, ni les versions du jeu. Pour remettre quelque chose, un « LISEZ-MOI.txt » l'explique.
+- Dossier « OrbMeka-bureau » (Windows), à côté d'« OrbMeka » : tes instances, les sauvegardes, les paramètres et un dossier par application, dont la Poubelle. Tes instances y sont déplacées à la première ouverture ; « OrbMeka-versions », où elles étaient, disparaît une fois vide. « LISEZ-MOI.txt » dit à quoi sert chaque dossier.
+- Versions du jeu d'une instance : dans son dossier « launcher », puis « versions » (avant : « versions-du-jeu », à côté). Elles y sont déplacées à l'ouverture. La 0.1.3.5 n'y reconnaît pas son instance : elle ne s'ouvre plus d'un double-clic là, seulement par le launcher, et une icône épinglée d'avant ne marche plus.
+- Copies de sécurité des mondes d'une instance : leur dossier s'appelle « copie-des-mondes » (avant : « mondes-copies »). Seul le nom change, rien n'est recopié. Une instance en 0.1.3.4 ou 0.1.3.5, ou avec un monde au nom très long, garde l'ancien.
+- Versions du jeu 0.1.3.3 à 0.1.3.5 ouvertes d'un double-clic : elles ne montrent plus ces instances, car elles les cherchent à l'ancien endroit. Pour y jouer, passe par le launcher.
+- Launcher, « Versions installées » : un nouvel onglet, avec toutes les versions du jeu installées ici, de la plus récente à la plus ancienne.
+- « Réparer » (Windows) : une nouvelle application sur le bureau, sous « Instances ». « Organisation des fichiers » cherche ce qui ne va pas dans tes mondes, tes instances et leurs listes, sans rien changer, et montre en direct ce qu'il regarde. « Réparer » répare ensuite tout ce qui peut l'être, après une copie des fichiers. Il n'efface jamais rien. « Ouvrir mes dossiers » les montre dans l'explorateur.
+- « Réparer » sait remettre, par exemple : une liste de mondes abîmée ou disparue, un monde absent de sa liste ou caché par un point au début de son nom, la fiche d'un monde ou d'une instance, une partie d'un monde (depuis sa copie de sécurité), des réglages. Ce qu'il ne sait pas réparer, il le dit, sans y toucher. « Voir les copies » ouvre les fichiers d'avant.
+- Propriétés d'un dossier de mondes : « Non » peut se choisir même si le dossier au-dessus est « Protégé » ou « Versions sécurisées » (avant : grisé). Un dossier « Non » dans un dossier protégé a un cadenas ouvert. Rangé ensuite dans un autre dossier protégé, il redevient protégé.
+- Enlever « Protégé » d'un dossier : une question le confirme d'abord, car ses mondes deviennent supprimables (avant : aucune question).
+- Pages Instances et Launcher : le numéro du launcher n'est plus affiché (avant : « Launcher 2 »).
+- Bureau : avec un très grand texte, les noms ne dépassent plus de leur panneau.
+- Bureau sur le Web : Instances, Poubelle et « Réparer » s'ouvrent aussi, avec des exemples, à regarder seulement (avant : Instances était cachée). Un bandeau dit « seulement sur Windows », avec « Télécharger pour Windows ». « Jouer » est sous « Launcher », comme sur PC, en plus grand.
+- Supprimer un monde sur le Web : le jeu dit qu'il est effacé pour toujours (pas de Poubelle).
+- Enregistrer (mondes, réglages) : si un antivirus tient un fichier au mauvais moment, le jeu insiste (avant, très rarement, le fichier pouvait disparaître).
+- Ouvrir un monde dont un fichier est tenu par un antivirus ou une sauvegarde : le jeu insiste jusqu'à 2,5 secondes, puis revient à « Mes mondes » en le disant (avant : la partie pouvait s'ouvrir vide, puis écraser la bonne). Un enregistrement coupé par un arrêt du PC est retrouvé.
+- Mondes au nom réservé par Windows (« nul.1 »…) : ce que tu y construis s'enregistre maintenant, et ceux qui avaient disparu de la liste y reviennent. Ce qui y a été fait avec une version d'avant n'a jamais été enregistré.
+- Copier des mondes vers une instance : impossible de l'ouvrir ou d'y copier autre chose en même temps. Un monde qui change pendant la copie n'est pas copié, et c'est dit (avant : deux copies en même temps pouvaient donner des mondes incomplets).
+- Ouvrir un monde d'une ancienne version : « Ouvrir en faisant une sauvegarde », « Ouvrir sans faire de sauvegarde » ou « Annuler » (avant : « Ouvrir quand même », sans copie). La copie est dans « Copies » ; elle n'est pas refaite si le monde n'a pas changé depuis la dernière. Dans un dossier protégé, elle est toujours faite.
+- « Jouer » cliqué dans deux fenêtres à la fois, dans la même instance : une seule partie s'ouvre.
+- Supprimer toutes les copies d'un monde : tes propres fichiers posés à côté restent (avant : tout le dossier était effacé).
+- « Enlever le dossier », page Instances : refusé s'il contient autre chose que des instances ; le jeu conseille « Réparer ».
+- Supprimer un raccourci de dossier (lien de Windows) : seul le lien part, jamais les fichiers qu'il montre.
+- Sauvegarde de tes données remise en place à la main (0.1.3.3 et plus) : le jeu pouvait ensuite jouer dans un double caché de l'instance. Plus maintenant : si tu y as joué, ce double devient « Mon jeu (retrouvée) », à côté.
+- « Mon jeu » rangée par une version du jeu plus récente : celle-ci te dit d'ouvrir la plus récente, au lieu d'en ouvrir une vide. Tes mondes y sont toujours.
+- Réglages et touches : ce qu'une version du jeu plus récente y a ajouté reste, même si tu rejoues à celle-ci. Tes touches restent aussi si le numéro de leur fichier est abîmé (avant : toutes revenaient par défaut).
+- Page GitHub du jeu : la liste de ce qui n'existe pas sur le Web, en haut.
+
 0.1.3.5 — Un launcher pour chaque instance
 - Launcher d'une instance (Windows) : chaque instance a le sien, avec ses propres versions du jeu, autant que tu veux (avant : une seule version du jeu par instance, et un launcher commun). Son nom est en haut, par exemple « Launcher de « Test » ». Celui du jeu principal garde les siennes.
 - Versions jouées, signets et dossiers : chaque launcher a les siens. Ceux d'avant restent dans celui du jeu principal.

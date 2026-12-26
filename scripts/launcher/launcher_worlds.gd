@@ -3,6 +3,7 @@ extends ColorRect
 # - avant de jouer dans une version plus ancienne, si des mondes ont déjà beaucoup de copies : tout garder, ou les dernières ;
 # - au retour : pour chaque monde joué là-bas, garder la partie ou revenir à avant.
 # Et celles des instances (0.1.3.3, #442) : version trop ancienne, nouvelle instance, nom et place, mondes à copier.
+# 0.1.3.6 (#448) : trois gros boutons en image pour les anciens mondes, et la barre d'un long travail.
 # Il ne fait que demander : les copies elles-mêmes sont faites par launcher_page.gd avec scripts/world/world_copies.gd.
 # Échap et le bouton choisi au départ ne changent jamais rien.
 const Notes = preload("res://scripts/launcher/launcher_notes.gd")
@@ -129,8 +130,17 @@ func show_choices(choices: Array, pick: Callable, words := "") -> void:
 # --- Instances (0.1.3.3, #442) ---
 
 # Une question simple : answers = [[texte, action, au survol (facultatif)]…] ; le dernier bouton, « Annuler », ne change rien.
-func ask(words: String, more: String, answers: Array, cancel := "Annuler") -> void:
+# image : au-dessus du texte (le panneau d'attention d'une version, 0.1.3.6).
+func ask(words: String, more: String, answers: Array, cancel := "Annuler", image := "") -> void:
 	_clear(words)
+	if not image.is_empty():
+		var picture := TextureRect.new()
+		picture.texture = MenuImages.texture(image)
+		picture.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		picture.custom_minimum_size.y = 84
+		rows.add_child(picture)
 	text.text = more
 	for answer: Array in answers:
 		_button(answer[0], func() -> void:
@@ -154,6 +164,80 @@ func ask_old_versions(since: String, apart: Callable, stay: Callable) -> void:
 		stay.call()).tooltip_text = "Les anciennes versions du jeu y seront autorisées"
 	_safe("Annuler", close)
 	_show()
+
+# Des gros boutons en image, côte à côte (0.1.3.6, #448) : choices = [[image, texte, petite ligne, action]…] ; le dernier ne change rien. words : sous la
+# question, ce qui n'a pas marché.
+const BIG_IMAGE := 132.0
+
+func ask_big(question: String, more: String, choices: Array, words := "") -> void:
+	_clear(question)
+	var line := HBoxContainer.new()
+	line.add_theme_constant_override("separation", 14)
+	rows.add_child(line)
+	for choice: Array in choices:
+		safe_button = _button("", choice[3], line)
+		safe_button.theme_type_variation = "LauncherTile"
+		safe_button.accessibility_name = ", ".join([choice[1], choice[2]].filter(func(part: String) -> bool: return not part.is_empty()))
+		safe_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_fill_big(safe_button, choice)
+	# Avec les boutons : en grand texte, il défile sous eux au lieu de prendre leur place.
+	_line(more)
+	message.text = words
+	message.visible = not words.is_empty()
+	_show()
+
+func _fill_big(button: Button, choice: Array) -> void:
+	var column := VBoxContainer.new()
+	column.alignment = BoxContainer.ALIGNMENT_CENTER
+	column.add_theme_constant_override("separation", 6)
+	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	button.add_child(column)
+	column.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 14)
+	var picture := TextureRect.new()
+	picture.texture = MenuImages.texture(choice[0])
+	picture.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	picture.custom_minimum_size.y = BIG_IMAGE
+	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(picture)
+	for part: Array in [[choice[1], 1.25, "RichTextLabel"], [choice[2], 1.0, "OrbNote"]]:
+		var label := Label.new()
+		label.text = part[0]
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		label.add_theme_font_size_override("font_size", roundi(get_theme_font_size("normal_font_size", part[2]) * part[1]))
+		label.add_theme_color_override("font_color", get_theme_color("default_color", part[2]))
+		column.add_child(label)
+	column.minimum_size_changed.connect(func() -> void: button.custom_minimum_size.y = column.get_combined_minimum_size().y + 28.0)
+	button.custom_minimum_size.y = column.get_combined_minimum_size().y + 28.0
+
+# Un long travail : une barre, et rien d'autre à cliquer que « Arrêter », si c'est possible (stop).
+var bar: ProgressBar
+
+func show_work(words: String, more: String, stop := Callable()) -> void:
+	_clear(words)
+	bar = ProgressBar.new()
+	bar.show_percentage = false
+	bar.indeterminate = true
+	bar.custom_minimum_size.y = 18
+	rows.add_child(bar)
+	text.text = more
+	_safe("Arrêter" if stop.is_valid() else "Un instant…", func() -> void:
+		safe_button.disabled = true
+		stop.call())
+	safe_button.disabled = not stop.is_valid()
+	_show()
+
+# all à 0 : on ne sait pas combien.
+func work_step(words: String, done: int, all: int) -> void:
+	if visible and is_instance_valid(bar) and not bar.is_queued_for_deletion():
+		message.text = words
+		message.show()
+		bar.indeterminate = all <= 0
+		bar.max_value = maxi(1, all)
+		bar.value = done
 
 var name_field: LineEdit
 var place_button: Button
@@ -295,6 +379,7 @@ func _show_worlds(from: String, worlds: Array, version: String, changed := Calla
 		for place: String in [EVERYWHERE] + places:
 			var button := _toggle(place, place == _shown_place[from], tabs)
 			button.icon = MenuImages.texture("launcher_dossier")
+			button.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 			button.expand_icon = true
 			button.add_theme_constant_override("icon_max_width", 24)
 			button.custom_minimum_size.x = button.get_theme_font("font").get_string_size(place, HORIZONTAL_ALIGNMENT_LEFT, -1, button.get_theme_font_size("font_size")).x + 62.0
@@ -326,6 +411,7 @@ func _fill_worlds(list: VBoxContainer, from: String, worlds: Array, version: Str
 			button.tooltip_text = GROUP_TIPS[group] % version
 			if Folders.knows(version):
 				_show_place(button, place_text(world.place))
+			_shorten(button)
 			_shown.append([button, world])
 			button.toggled.connect(func(on: bool) -> void:
 				if on:
@@ -366,6 +452,18 @@ static func place_text(place: String) -> String:
 		place = place.trim_prefix(start + " › ")
 	return place
 
+# Plus long que la fenêtre (grand texte) : coupé ici, entier au survol.
+func _shorten(button: Button) -> void:
+	var most := get_viewport_rect().size.x * WIDTH - 90.0
+	if button.get_combined_minimum_size().x <= most:
+		return
+	for part: Control in button.get_children():
+		part.hide()
+	button.tooltip_text = button.text + "\n" + button.tooltip_text
+	button.clip_text = true
+	button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	button.custom_minimum_size.x = most
+
 # En petit, à droite du nom.
 func _show_place(button: Button, place: String) -> void:
 	if place.is_empty():
@@ -378,6 +476,7 @@ func _show_place(button: Button, place: String) -> void:
 	button.add_child(line)
 	var picture := TextureRect.new()
 	picture.texture = MenuImages.texture("launcher_dossier")
+	picture.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	picture.custom_minimum_size = Vector2(20, 20)
@@ -494,9 +593,9 @@ func _try(go: Callable) -> void:
 		close()
 
 # Copier des mondes : où, puis lesquels (rangés pour la version de l'endroit choisi). targets : [{"path", "name", "version"}] ;
-# go(chemin, identifiants).
-func ask_copy_to(name: String, worlds: Array, targets: Array, go: Callable) -> void:
-	_clear("Mondes de « %s »" % name)
+# go(chemin, identifiants) ; back : la question d'avant, sinon tout se ferme.
+func ask_copy_to(question: String, worlds: Array, targets: Array, go: Callable, back := Callable()) -> void:
+	_clear(question)
 	if worlds.is_empty() or targets.is_empty():
 		_line("Aucun monde ici." if worlds.is_empty() else "Pour les copier ailleurs, créer d'abord une autre instance.")
 		_safe("Fermer", close)
@@ -504,8 +603,10 @@ func ask_copy_to(name: String, worlds: Array, targets: Array, go: Callable) -> v
 		return
 	if worlds.size() == 1:
 		_ticked[""] = {worlds[0].id: worlds[0]}
-	_line("Copier les mondes cochés dans :")
+	var where := _line("Copier les mondes cochés dans :")
 	var tabs := _flow()
+	where.visible = not back.is_valid()
+	tabs.visible = where.visible
 	_world_box()
 	var group := ButtonGroup.new()
 	var chosen := {}
@@ -526,8 +627,8 @@ func ask_copy_to(name: String, worlds: Array, targets: Array, go: Callable) -> v
 		button.button_group = group
 		button.pressed.connect(choose.bind(target))
 	choose.call(targets[0])
-	text.text = "Les originaux restent ici."
-	_safe("Fermer", close)
+	text.text = "Les originaux ne bougent pas." if back.is_valid() else "Les originaux restent ici."
+	_safe("Retour" if back.is_valid() else "Fermer", back if back.is_valid() else close)
 	_show()
 
 # Pendant qu'un choix se fait : plus rien à cliquer.

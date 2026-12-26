@@ -107,6 +107,9 @@ func _migrate_folders() -> void:
 		# 0.1.3.2 (#440) : une reprise de copie coupée au milieu est d'abord finie, ou annulée.
 		Copies.recover(world_folder(item.id))
 		var result := Store.read_json(world_folder(item.id).path_join(Store.BASE_FILE), Store.valid_base)
+		# 0.1.3.6 : tenu par un autre programme : ni abîmé ni absent, il n'est pas récrit.
+		if result.has("held"):
+			continue
 		if result.has("error"):
 			repair_note = "« %s » : %s ; recréé depuis la liste des mondes." % [item.name, result.error]
 		elif result.has("data"):

@@ -1,5 +1,5 @@
-# Les outils du banc d'essai (essais.py, allers_retours.py, instances_0135.py) : sécurité, code de chaque version, boîtes, regard sur le disque.
-import ctypes, hashlib, json, os, re, shutil, stat, subprocess, threading, time
+# Les outils du banc d'essai (essais.py, allers_retours.py, instances_0135.py, instances_0136.py) : sécurité, code de chaque version, boîtes, regard sur le disque.
+import ctypes, hashlib, json, os, re, shutil, stat, subprocess, sys, threading, time
 from pathlib import Path
 
 DEPOT = Path(__file__).resolve().parents[2]
@@ -11,15 +11,15 @@ CONDUITE = Path(__file__).resolve().parent / "conduite.gd"
 GODOT = Path(r"C:\Users\Dev\Desktop\Godot_v4.7.2-stable_win64.exe")
 # Celles qui rangent leurs mondes dans trois listes ; à partir de la 0.1.3.4 : de vrais dossiers, dans une instance.
 A_LISTES = ["0.0.8.115", "0.1.2.6", "0.1.3.2", "0.1.3.3"]
-ANCIENNES = A_LISTES + ["0.1.3.4"]
+ANCIENNES = A_LISTES + ["0.1.3.4", "0.1.3.5"]
 ACTUEL = "actuel"
 SUITE = "Godot/app_userdata/OrbMeka"
 MEMOIRE = 80
 # Le numéro que prend le code du dépôt tant que project.godot dit encore celui d'avant.
-NOUVELLE = "0.1.3.5"
-# Deuxième étape de la 0.1.3.5 : les essais « à activer » (instances_0135.py), une fois son code écrit. En attendant : --a-activer.
-CODE_PRET = True
-# « --actuel 0.1.3.4 » : le code de ce tag à la place de celui du dépôt (pour essayer le banc lui-même pendant que quelqu'un écrit le jeu).
+NOUVELLE = "0.1.3.6"
+# Les essais qui attendent le code d'une version (essai(…, attend=)) ne sont lancés qu'une fois ce code écrit : la dernière version prête. En attendant : --a-activer.
+CODE_PRET = "0.1.3.6"
+# « --actuel 0.1.3.5 » : le code de ce tag à la place de celui du dépôt (pour essayer le banc lui-même pendant que quelqu'un écrit le jeu).
 A_LA_PLACE = ""
 ENSEMBLE = 3
 _programmes = threading.Semaphore(ENSEMBLE)
@@ -35,11 +35,58 @@ def dire(*mots):
 
 # --- Sécurité ---
 
+# Une adresse vide ou incomplète veut dire le dossier courant, donc la racine du projet (le 26.12, un essai y a effacé onze fichiers) : toujours refusée.
+# Le banc ne change que ces deux dossiers-là ; les autres de .godot/essais/ sont à d'autres essais.
+A_NOUS = (BOITES, CODES)
+
+
+def dedans(chemin, juste=False):
+    """Vrai : une adresse complète, à l'intérieur de A_NOUS, liens suivis compris. juste : l'un des deux lui-même convient aussi."""
+    texte = os.fsdecode(chemin).removeprefix("\\\\?\\") if isinstance(chemin, (str, bytes, os.PathLike)) else ""
+    if not texte.strip() or not os.path.isabs(texte):
+        return False
+    pareil = lambda adresse: os.path.normcase(os.path.normpath(os.fspath(adresse).removeprefix("\\\\?\\")))
+    for vrai in (pareil(texte), pareil(os.path.realpath(texte))):
+        if not any(vrai.startswith(pareil(nous) + os.sep) or (juste and vrai == pareil(nous)) for nous in A_NOUS):
+            return False
+    return True
+
+
 def sur(chemin):
-    vrai = Path(chemin).resolve()
-    if not vrai.is_relative_to(ESSAIS.resolve()) or vrai == ESSAIS.resolve():
-        raise SystemExit(f"ARRÊT : hors des essais : {vrai}")
+    if not dedans(chemin):
+        raise SystemExit(f"ARRÊT : hors des essais : « {chemin} »")
     return Path(chemin)
+
+
+# Le dernier filet : Python annonce lui-même chaque fichier qu'il va écrire, effacer, déplacer ou copier, d'où que vienne l'appel. Quelle adresse regarder dans l'annonce :
+CHANGENT = {"os.remove": [0], "os.rmdir": [0], "os.mkdir": [0], "os.rename": [0, 1], "os.link": [1], "os.symlink": [1], "os.truncate": [0], "os.utime": [0], "os.chmod": [0],
+            "shutil.rmtree": [0], "shutil.move": [0, 1], "shutil.copyfile": [1], "shutil.copymode": [1], "shutil.copystat": [1], "shutil.copytree": [1], "shutil.unpack_archive": [1],
+            "_winapi.CopyFile2": [1], "_winapi.CreateJunction": [1]}
+ECRIT = os.O_WRONLY | os.O_RDWR | os.O_CREAT | os.O_TRUNC | os.O_APPEND
+
+
+def _filet(quoi, avec):
+    if quoi == "open":
+        chemin, _, comment = avec
+        if isinstance(chemin, int) or not (comment or 0) & ECRIT or os.fsdecode(chemin).lower() in ("nul", "\\\\.\\nul"):
+            return
+        cibles = [chemin]
+    elif quoi in CHANGENT:
+        cibles = [avec[n] for n in CHANGENT[quoi]]
+    else:
+        return
+    for cible in cibles:
+        if not dedans(cible, juste=quoi in ("os.mkdir", "os.rmdir", "shutil.rmtree")):
+            raise SystemExit(f"ARRÊT : {quoi} hors des essais : « {cible} »")
+
+
+sys.dont_write_bytecode = True
+sys.addaudithook(_filet)
+
+
+def manquent():
+    """Les fichiers du dépôt qui ne sont plus là (« git ls-files -d ») : aucun, avant comme après."""
+    return subprocess.run(["git", "-C", str(DEPOT), "-c", "core.quotepath=off", "ls-files", "-d"], capture_output=True, check=True).stdout.decode("utf-8").split("\n")[:-1]
 
 
 def long(chemin):
@@ -48,8 +95,11 @@ def long(chemin):
     return Path(chemin if chemin.startswith("\\\\?\\") else "\\\\?\\" + chemin)
 
 
-def effacer(dossier):
-    dossier = long(sur(dossier))
+# tout : BOITES ou CODES en entier (--nettoyer).
+def effacer(dossier, tout=False):
+    if not (tout and dossier in A_NOUS):
+        sur(dossier)
+    dossier = long(dossier)
     if not os.path.lexists(dossier):
         return
     # Un lien (instances, effets) s'enlève seul, d'abord : jamais effacer à travers.
@@ -103,12 +153,21 @@ def _photographier():
     return place
 
 
+def plus_vieille(une, autre):
+    return [int(n) for n in une.split(".")] < [int(n) for n in autre.split(".")]
+
+
+def attend(nom):
+    """Cet essai attend un code que « actuel » n'a pas encore."""
+    return nom in A_ACTIVER and plus_vieille(A_LA_PLACE or CODE_PRET, A_ACTIVER[nom])
+
+
 def numero(version):
     """Le numéro du jeu ; pour « actuel », celui du dépôt, mais jamais avant NOUVELLE."""
     if version != ACTUEL:
         return version
     lu = re.search(r'config/version="([^"]+)"', (preparer(version) / "project.godot").read_text(encoding="utf-8")).group(1)
-    return max(lu, NOUVELLE, key=lambda each: [int(n) for n in each.split(".")])
+    return NOUVELLE if plus_vieille(lu, NOUVELLE) else lu
 
 
 def _sortir(version):
@@ -166,7 +225,7 @@ def changes(avant, apres):
 
 
 def mondes_du_disque(dossier):
-    """Tous les vrais mondes sous ce dossier, où qu'ils soient : {adresse: (identifiant, nom, marques des parties jouées)}."""
+    """Tous les vrais mondes sous ce dossier, où qu'ils soient, sans suivre un lien : {adresse: (identifiant, nom, marques des parties jouées)}."""
     vus, dossier = {}, long(dossier)
     # Un fichier coupé au milieu (programme tué) : rien dedans, l'essai le verra.
     def lu_ou_rien(chemin):
@@ -174,7 +233,12 @@ def mondes_du_disque(dossier):
             return json.loads(chemin.read_text(encoding="utf-8")) if chemin.exists() else {}
         except ValueError:
             return {}
-    for base in sorted(Path(dossier).rglob("monde.json")):
+    bases = []
+    for place, noms, fichiers in os.walk(dossier):
+        noms[:] = [n for n in noms if not (Path(place) / n).is_junction()]
+        if "monde.json" in fichiers:
+            bases.append(Path(place) / "monde.json")
+    for base in sorted(bases):
         lu = lu_ou_rien(base)
         marques = lu_ou_rien(base.with_name("objets.json")).get("cailloux_casses", [])
         vus[base.parent.relative_to(dossier).as_posix()] = (lu.get("id"), lu.get("nom"), marques)
@@ -194,9 +258,12 @@ def ecrire(chemin, donnees):
 # --- Une boîte : un faux APPDATA ---
 
 class Boite:
-    def __init__(self, nom):
-        self.nom = nom
-        self.place = sur(BOITES / nom)
+    # court : le nom de son dossier, si l'essai a besoin d'adresses courtes (essai(…, court=)).
+    def __init__(self, nom, court=""):
+        if not nom.strip(" ./\\") or ".." in nom + court:
+            raise SystemExit(f"ARRÊT : une boîte sans nom : « {nom} »")
+        self.nom, self.court = nom, court
+        self.place = sur(BOITES / (court or nom))
         effacer(self.place)
         self.appdata = self.place
         self.principal = self.appdata / SUITE
@@ -206,6 +273,21 @@ class Boite:
         self.echecs = []
         self.maisons = {}
         self.a_compter = []
+        self.un_a_un = threading.Lock()
+
+    # Les instances : dans OrbMeka-bureau/instances à partir de la 0.1.3.6 (#463), qui y amène, en s'ouvrant toute seule, celles de l'ancien dossier.
+    @property
+    def instances(self):
+        neuf, vieux = self.principal.parent / "OrbMeka-bureau" / "instances", self.principal.parent / "OrbMeka-versions" / "OrbMeka-instances-1"
+        return neuf if neuf.exists() or not vieux.exists() else vieux
+
+    def ou_est(self, adresse, bientot=False):
+        """Où est maintenant ce qui était dans l'ancien dossier ; bientot : le programme qui va s'ouvrir l'aura amené avant d'agir."""
+        neuf, vieux = self.principal.parent / "OrbMeka-bureau" / "instances", self.principal.parent / "OrbMeka-versions" / "OrbMeka-instances-1"
+        texte = Path(adresse).as_posix()
+        if not texte.startswith(vieux.as_posix()) or not (bientot or (neuf.exists() and not Path(adresse).exists())):
+            return adresse
+        return type(adresse)(neuf.as_posix() + texte[len(vieux.as_posix()):])
 
     def note(self, texte):
         self.notes.append(texte)
@@ -214,16 +296,29 @@ class Boite:
         (self.notes if vrai else self.echecs).append(("ok : " if vrai else "ÉCHEC : ") + texte)
         return vrai
 
-    # Une version du jeu, dans le faux jeu principal, ou dans une instance (son chemin) comme le launcher la lance.
+    # Une version du jeu, ouverte toute seule (d'un double-clic), ou dans une instance (son chemin) comme le launcher la lance ; instance "" : lancée par un launcher
+    # dans le jeu principal (à partir de la 0.1.3.6, « ouverte toute seule » mène dans « Mon jeu »).
     # mort : ce programme doit être tué en route (« tuer ») ; None s'il l'a été, ses résultats s'il a fini avant.
     # comme : le numéro que prend cette version (celui d'un launcher plus récent). programmes : combien il en fait tourner, lui compris.
-    # programme : le fichier à lancer, si son nom ou sa place compte (poser_programme) ; sinon Godot.
-    def jeu(self, version, *actions, instance=None, mort=False, comme="", programmes=1, programme=GODOT):
+    # programme : le fichier à lancer, si son nom ou sa place compte (poser_programme) ; sinon Godot. depart : la règle qui le tue dès son départ (« tuer »).
+    def jeu(self, version, *actions, instance=None, mort=False, comme="", programmes=1, programme=GODOT, depart=None):
+        if instance:
+            instance = self.ou_est(instance)
+            sur(instance)
+        # Seulement un programme ouvert tout seul les amène ; et jamais un double-clic dans l'une d'elles.
+        amene = version == ACTUEL and not instance and not Path(programme).is_relative_to(self.principal.parent / "OrbMeka-versions")
+        actions = self.suivies(actions, amene)
         env = {}
         appdata = self.appdata
-        if instance is not None:
+        if instance == "":
+            env = {"ORBMEKA_COMMUN": self.principal.as_posix(), "ORBMEKA_INSTANCE": ""}
+        elif instance is not None:
             # Le lien vient du vrai code (Instances.home_of) ; la même adresse pour toutes les versions.
             maison = self.maisons.get(Path(instance).as_posix())
+            # Déjà fait par une version : inutile d'en ouvrir une de plus.
+            lien = self.principal / "launcher" / "liens" / hashlib.md5(Path(instance).as_posix().encode()).hexdigest()[:8]
+            if maison is None and (lien / SUITE / "instance.json").exists():
+                maison = {"maison": lien.as_posix(), "commun": self.principal.as_posix()}
             if maison is None or not (Path(maison["maison"]) / SUITE / "instance.json").exists():
                 maison = self.jeu("0.1.3.3", {"faire": "instance_maison", "instance": Path(instance).as_posix()})[0]
                 if not maison["ok"]:
@@ -231,17 +326,25 @@ class Boite:
                 self.maisons[Path(instance).as_posix()] = maison
             appdata = Path(maison["maison"])
             env = {"ORBMEKA_COMMUN": maison["commun"], "ORBMEKA_INSTANCE": Path(instance).as_posix()}
-        return self._conduire(version, actions, appdata, env, mort, comme, programmes, programme)
+        return self._conduire(version, actions, appdata, env, mort or depart is not None, comme, programmes, programme, depart)
+
+    def suivies(self, quoi, amene=False):
+        if isinstance(quoi, dict):
+            return {k: self.suivies(v, amene) for k, v in quoi.items()}
+        if isinstance(quoi, (list, tuple)):
+            return [self.suivies(v, amene) for v in quoi]
+        return self.ou_est(quoi, amene) if isinstance(quoi, str) and "OrbMeka-instances-1" in quoi else quoi
 
     # Le launcher de cette version : le même programme, dans le jeu principal.
     launcher = jeu
 
     # Ce qu'un programme doit faire, et où il répond.
-    def demande(self, version, actions, comme=""):
-        self.numero += 1
-        demande = self.place / f"demande-{self.numero:02d}-{version}.json"
+    def demande(self, version, actions, comme="", depart=None):
+        with self.un_a_un:
+            self.numero += 1
+            demande = self.place / f"demande-{self.numero:02d}-{version}.json"
         sortie = demande.with_name(demande.name.replace("demande", "reponse"))
-        ecrire(demande, {"sortie": sortie.as_posix(), "numero": comme or (numero(version) if version == ACTUEL else ""), "actions": list(actions)})
+        ecrire(demande, {"sortie": sortie.as_posix(), "numero": comme or (numero(version) if version == ACTUEL else ""), "actions": list(actions)} | ({"tuer_au_depart": depart} if depart else {}))
         return demande, sortie
 
     # Le vrai launcher d'une version (sur son écran, dans le jeu principal ou « dans » une instance) lance pour de vrai une autre version, qui fait ces actions, se
@@ -251,7 +354,7 @@ class Boite:
         poser_programme(ou or self.principal / "launcher" / numero(version), programme)
         demande, sortie = self.demande(version, actions)
         journal = demande.with_suffix(".log")
-        etapes = [] if dans is None else [{"faire": "ecran_entrer", "instance": Path(dans).as_posix()}]
+        etapes = [] if dans is None else [{"faire": "ecran_entrer", "instance": Path(dans).as_posix() if dans else ""}]
         rendus = self.jeu(launcher, *etapes, {"faire": "ecran_lancer", "version": numero(version), "code": preparer(version).as_posix(),
                           "demande": demande.as_posix(), "journal": journal.as_posix(), "note": note} | ({"tuer": tuer} if tuer else {}), comme=comme, programmes=2, mort=tuer is not None)
         if rendus is None:
@@ -267,10 +370,10 @@ class Boite:
             self.echecs.append(f"ÉCHEC : erreur dans la {version} : {erreurs[0]} ({journal.name})")
         return erreurs
 
-    def _conduire(self, version, actions, appdata, env, mort, comme, programmes, programme):
+    def _conduire(self, version, actions, appdata, env, mort, comme, programmes, programme, depart=None):
         sur(appdata)
-        sur((appdata / SUITE).resolve())
-        demande, sortie = self.demande(version, actions, comme)
+        sur(appdata / SUITE)
+        demande, sortie = self.demande(version, actions, comme, depart)
         tout = {k: v for k, v in os.environ.items() if not k.upper().startswith("ORBMEKA")}
         local = self.place / "local"
         local.mkdir(exist_ok=True)
@@ -285,7 +388,8 @@ class Boite:
                 if time.time() - debut > 60:
                     raise SystemExit(f"ARRÊT : mémoire du PC à {memoire()} %.")
                 time.sleep(2)
-            fait = subprocess.run(commande, env=tout, capture_output=True, timeout=120, creationflags=subprocess.CREATE_NO_WINDOW)
+            # Son dossier courant : la boîte, puis « --path », le code de cette version. Jamais le projet.
+            fait = subprocess.run(commande, env=tout, cwd=self.place, capture_output=True, timeout=120, creationflags=subprocess.CREATE_NO_WINDOW)
         finally:
             for _ in range(programmes):
                 _programmes.release()
@@ -306,15 +410,19 @@ class Boite:
 
 
 ESSAIS_FAITS = {}
-# Écrits, mais pas encore lancés : ils attendent le code de la nouvelle version (CODE_PRET).
-A_ACTIVER = set()
+# Ceux qui se servent du code d'une version (« actuel »), et laquelle : pas lancés avant qu'il ne soit écrit (CODE_PRET).
+A_ACTIVER = {}
+# Un monde copié trop profond pour Windows va directement dans mondes/ (world_folders.gd : too_deep) : pour garder les places, une boîte au nom très court.
+COURTS = {}
 
 
-def essai(nom, versions=None, a_activer=False):
+def essai(nom, versions=None, attend="", court=""):
     def garde(fonction):
         ESSAIS_FAITS[nom] = (fonction, versions)
-        if a_activer:
-            A_ACTIVER.add(nom)
+        if attend:
+            A_ACTIVER[nom] = attend
+        if court:
+            COURTS[nom] = court
         return fonction
     return garde
 

@@ -67,7 +67,7 @@ func _run() -> void:
 	quit(mini(failures, 100))
 
 func _parts() -> Array:
-	return [_forward, _back, _trips, _stay, _auto_secure, _names_and_places, _strange_lines, _unreadable, _only_root, _newer_worlds, _twins, _inside, _names_stay, _old_launcher, _old_versions, _locked, _together, _no_copy_possible, _main_game, _measure]
+	return [_forward, _back, _trips, _stay, _auto_secure, _names_and_places, _strange_lines, _unreadable, _only_root, _newer_worlds, _twins, _inside, _names_stay, _old_launcher, _old_versions, _locked, _together, _no_copy_possible, _copies_name, _copies_joined, _main_game, _measure]
 
 # Les dossiers d'un essai arrêté brutalement, il y a plus d'une heure.
 func _forget_old() -> void:
@@ -107,7 +107,7 @@ func _read(path: String) -> Dictionary:
 	return Folders.read(path)
 
 func _names(folder: String) -> Array:
-	return Array(DirAccess.get_directories_at(folder)) if DirAccess.dir_exists_absolute(folder) else []
+	return Folders.names_in(folder)
 
 # Les trois listes, comme une version du jeu avant la 0.1.3.4 qui vient de démarrer. shelves : false avant la 0.0.6.
 func _old(folder := data) -> Shelves:
@@ -140,10 +140,10 @@ func _play(folder: String, words: String) -> void:
 # Tous les fichiers d'un monde : chemin → octets. monde.json et ses copies à part.
 func _files(folder: String, inside := "") -> Dictionary:
 	var result := {}
-	for name in DirAccess.get_files_at(folder.path_join(inside)):
+	for name in Folders.names_in(folder.path_join(inside), true):
 		if not (inside.is_empty() and name.begins_with(Store.BASE_FILE)):
 			result[inside.path_join(name)] = FileAccess.get_file_as_bytes(folder.path_join(inside).path_join(name))
-	for name in DirAccess.get_directories_at(folder.path_join(inside)):
+	for name in Folders.names_in(folder.path_join(inside)):
 		if not (inside.is_empty() and name == Copies.FOLDER):
 			result.merge(_files(folder, inside.path_join(name)))
 	return result
@@ -151,18 +151,18 @@ func _files(folder: String, inside := "") -> Dictionary:
 # Tout un dossier de données, octet par octet (dossiers vides compris).
 func _everything(folder: String, inside := "") -> Dictionary:
 	var result := {}
-	for name in DirAccess.get_files_at(folder.path_join(inside)):
+	for name in Folders.names_in(folder.path_join(inside), true):
 		result[inside.path_join(name)] = FileAccess.get_file_as_bytes(folder.path_join(inside).path_join(name))
-	for name in DirAccess.get_directories_at(folder.path_join(inside)):
+	for name in Folders.names_in(folder.path_join(inside)):
 		result[inside.path_join(name) + "/"] = true
 		result.merge(_everything(folder, inside.path_join(name)))
 	return result
 
 func _copy_all(from: String, to: String) -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(to))
-	for name in DirAccess.get_files_at(from):
+	for name in Folders.names_in(from, true):
 		DirAccess.copy_absolute(ProjectSettings.globalize_path(from.path_join(name)), ProjectSettings.globalize_path(to.path_join(name)))
-	for name in DirAccess.get_directories_at(from):
+	for name in Folders.names_in(from):
 		_copy_all(from.path_join(name), to.path_join(name))
 
 # Où est chaque monde sur le disque, quoi que disent les listes : {identifiant: [adresses dans le dossier de données]}. Les copies n'en sont pas.
@@ -171,7 +171,7 @@ func _on_disk(folder := data, inside := "") -> Dictionary:
 	for name in _names(folder.path_join(inside)):
 		var path := inside.path_join(name)
 		# « .en-cours » : une copie coupée au milieu, refaite la fois suivante.
-		if path == Folders.COPIES or name.begins_with(".") or FileAccess.file_exists(folder.path_join(path).path_join(Copies.NOTE)):
+		if path in [Folders.COPIES, Folders.OLD_COPIES] or name.begins_with(".") or FileAccess.file_exists(folder.path_join(path).path_join(Copies.NOTE)):
 			continue
 		var id := str(_read(folder.path_join(path).path_join(Store.BASE_FILE)).get("id", ""))
 		if not id.is_empty():
@@ -760,7 +760,7 @@ func _old_versions() -> void:
 				wanted[name] = "default/"
 		clean(_differences(_seen(version), wanted), "%s: every world but the protected ones is there" % version)
 		clean(_whole(), "%s: every byte the same" % version)
-		check(Array(DirAccess.get_directories_at(data.path_join("mondes/Racine"))) == ["zones"] and _names(data.path_join(Folders.COPIES)).size() >= 3, "%s: the copies stay apart, out of reach" % version)
+		check(Array(DirAccess.get_directories_at(data.path_join("mondes/Racine"))) == ["zones"] and _names(Folders.copies_root(data)).size() >= 3, "%s: the copies stay apart, out of reach" % version)
 		# Cette version efface un monde : ses copies restent.
 		Store.delete_folder(data.path_join("mondes/Racine"))
 		_edit(data.path_join("worlds.json"), func(saved: Dictionary) -> void: saved.worlds = saved.worlds.filter(func(line: Dictionary) -> bool: return line.name != "Racine"))
@@ -826,9 +826,132 @@ func _together() -> void:
 	clean(_differences(_placed(), AFTER), "alone again: each world is at its place")
 	check(DirAccess.get_files_at(folder).is_empty(), "no file left to say it is arranging")
 
+const NAMED := "0.1.3.6"
+const BEFORE_NAMED := "0.1.3.5"
+
+# Toutes les copies de sécurité, où qu'elles soient : {« dossier/copie/fichier »: octets}.
+func _copies(root: String) -> Dictionary:
+	return _everything(root)
+
+# 0.1.3.6 (choix de l'utilisateur) : « mondes-copies » devient « copie-des-mondes », et reprend son nom pour la 0.1.3.4 et la 0.1.3.5.
+func _copies_name() -> void:
+	var old := data.path_join(Folders.OLD_COPIES)
+	var new := data.path_join(Folders.COPIES)
+	_build()
+	check(_change(BEFORE_NAMED) and _names(old).size() >= 3 and not DirAccess.dir_exists_absolute(new), "in 0.1.3.5: the old name")
+	# Une lecture de plus : la note de chaque monde dit où il est.
+	_tree()
+	var before := _copies(old)
+	var counts := func() -> Array: return ids.keys().map(func(name: String) -> int: return Copies.count(_folder_of(name)))
+	var many: Array = counts.call()
+	check(many.all(func(count: int) -> bool: return count >= 1), "each world has a copy: %s" % [many])
+	# Un fichier tenu (une copie en train de s'écrire, l'explorateur) : rien ne bouge, tout se lit, et la nouvelle version peut jouer.
+	var inside := func(root: String) -> String:
+		var home := root.path_join(_names(root)[0])
+		return home.path_join(_names(home)[0]).path_join("joueur.json")
+	var held := FileAccess.open(inside.call(old), FileAccess.READ)
+	if OS.has_feature("windows"):
+		check(_change(NAMED) and Layout.settled(data, NAMED) and not DirAccess.dir_exists_absolute(new) and _copies(old) == before, "held: the old name stays, whole")
+		check(counts.call() == many and _placed().size() == AFTER.size(), "and everything is still read there")
+		var made := Copies.make(_folder_of("Racine"), _tree().find_world(ids.Racine), "à la main")
+		check(not made.is_empty() and not DirAccess.dir_exists_absolute(new), "a new copy goes with the others [%s]" % Copies.last_error)
+		before = _copies(old)
+		many = counts.call()
+	held.close()
+	# Ouverte dans une autre fenêtre : pas maintenant.
+	_version(NAMED)
+	var sign := data.path_join("launcher/%s-1.txt" % Folders.OPEN_FILE)
+	_write(sign, "")
+	held = FileAccess.open(sign, FileAccess.READ)
+	if OS.has_feature("windows"):
+		check(_placed().size() == AFTER.size() and not DirAccess.dir_exists_absolute(new), "opened in another window: another time")
+	held.close()
+	check(_placed().size() == AFTER.size() and _copies(new) == before and not DirAccess.dir_exists_absolute(old), "the next reading of the worlds gives the new name, every byte the same")
+	clean(_differences(_placed(), AFTER) + _whole(), "no world has moved")
+	check(counts.call() == many, "each world still has its copies")
+	check(Copies.home(_folder_of("Plage")).begins_with(new + "/") and Folders.data_of(new.path_join("Plage")) == data and Folders.data_of(old.path_join("Plage")) == data, "both names are known")
+	# De retour en 0.1.3.5 : elle ne connaît que l'ancien nom ; tant qu'il n'est pas revenu, elle ne peut pas partir.
+	check(not Layout.settled(data, BEFORE_NAMED) and Layout.settled(data, NAMED), "the game 0.1.3.5 has to wait for the old name")
+	held = FileAccess.open(inside.call(new), FileAccess.READ)
+	if OS.has_feature("windows"):
+		check(not Layout.arrange(data, BEFORE_NAMED) and Layout.last_error.contains(Folders.COPIES) and _copies(new) == before and not DirAccess.dir_exists_absolute(old), "held: refused, nothing has moved: " + Layout.last_error)
+	held.close()
+	check(_change(BEFORE_NAMED) and Layout.settled(data, BEFORE_NAMED) and _copies(old) == before and not DirAccess.dir_exists_absolute(new), "then it has them all")
+	# Par une version aux listes, qui cherche les copies dans chaque monde.
+	check(_change(NAMED) and _change(OLD) and Copies.count(_folder_of("Racine")) == many[0], "to 0.1.3.3 with its copies")
+	check(_change(BEFORE_NAMED) and not DirAccess.dir_exists_absolute(new) and _names(old).size() >= 3, "then 0.1.3.5: the old name")
+	check(_change(NAMED) and not DirAccess.dir_exists_absolute(old) and counts.call() == many, "then 0.1.3.6: the new one, no copy lost")
+	clean(_whole() + _differences(_placed(), AFTER), "after all these trips: every byte the same")
+	# Un nom si long que 3 lettres de plus ne tiendraient pas.
+	check(_change(BEFORE_NAMED), "back once more")
+	var long := "n".repeat(maxi(Folders.DEEPEST - 72 - ProjectSettings.globalize_path(new).length(), 1))
+	_write(old.path_join(long).path_join(Folders.COPIES_NOTE), "{}")
+	var there := data
+	data = ProjectSettings.globalize_path(data)
+	check(_change(NAMED) and DirAccess.dir_exists_absolute(old) and not DirAccess.dir_exists_absolute(new) and counts.call() == many, "3 letters too many: the old name stays, all is read")
+	data = there
+	Store.delete_folder(old.path_join(long))
+	# Dans l'ancien dossier des instances, une 0.1.3.5 les voit : rien ne change de nom.
+	var instances: GDScript = load(Folders.INSTANCES)
+	var root: String = instances.root
+	instances.root = "C:/essai/" + instances.OLD_FOLDER
+	check(_placed().size() == AFTER.size() and DirAccess.dir_exists_absolute(old), "still in the old folder of the instances: the old name")
+	instances.root = root
+	check(_placed().size() == AFTER.size() and DirAccess.dir_exists_absolute(new), "brought: the new one")
+
+# Les deux dossiers à la fois : tout se retrouve ensemble, rien n'est remplacé.
+func _copies_joined() -> void:
+	var old := data.path_join(Folders.OLD_COPIES)
+	var new := data.path_join(Folders.COPIES)
+	_build()
+	check(_change(NAMED) and _tree().worlds.size() == AFTER.size() and not DirAccess.dir_exists_absolute(old), "in 0.1.3.6")
+	# Une sauvegarde remise à la main : les mêmes copies sous l'ancien nom, une de plus, un autre monde, une reprise arrêtée, des fichiers du joueur.
+	_copy_all(new, old)
+	var racine := Copies.home(_folder_of("Racine")).get_file()
+	var copy: String = _names(new.path_join(racine))[0]
+	_copy_all(new.path_join(racine).path_join(copy), old.path_join(racine).path_join("2020-01-01 10h00 - version 0.1.3.4"))
+	_copy_all(new.path_join(racine).path_join(copy), old.path_join("Ailleurs").path_join(copy))
+	_write(old.path_join("Ailleurs").path_join(Folders.COPIES_NOTE), JSON.stringify({"id": "424242", "monde": "Ailleurs", "dossier": "Ailleurs"}))
+	var plage := Copies.home(_folder_of("Plage")).get_file()
+	_write(old.path_join(plage).path_join("Dossier à moi/idée.txt"), "à moi")
+	_write(old.path_join("mes notes.txt"), "à moi")
+	var all := func() -> Array:
+		var result := []
+		for root: String in [new, old]:
+			var found := _everything(root)
+			for path: String in found:
+				if found[path] is PackedByteArray and not path.ends_with("/" + Folders.COPIES_NOTE):
+					result.append(path.get_file() + " " + (found[path] as PackedByteArray).hex_encode().md5_text())
+		result.sort()
+		return result
+	var before: Array = all.call()
+	var count := Copies.count(_folder_of("Racine"))
+	if OS.has_feature("windows"):
+		var held := FileAccess.open(old.path_join("Ailleurs").path_join(copy).path_join("joueur.json"), FileAccess.READ)
+		_tree()
+		check(all.call() == before, "one of them held: not one file lost")
+		held.close()
+	_tree()
+	check(all.call() == before and _names(old).is_empty(), "all joined, not one file lost: %s" % [_names(old)])
+	check(Copies.count(_folder_of("Racine")) == count * 2 + 1 and Copies.count(new.path_join("Ailleurs")) == 1, "each world finds its own: %d" % Copies.count(_folder_of("Racine")))
+	check(FileAccess.get_file_as_string(old.path_join("mes notes.txt")) == "à moi", "a file of the player stays where it is")
+	var once := _everything(data)
+	_tree()
+	clean(_differences(_everything(data), once), "read again: nothing moves any more")
+	check(_change(BEFORE_NAMED) and Copies.count(_folder_of("Racine")) == count * 2 + 1 and _names(new).is_empty() and all.call() == before, "and all go back together")
+	# Une reprise arrêtée au milieu, dans le dossier qui n'est plus lu : elle se finit quand même.
+	check(_change(NAMED) and _tree().worlds.size() == AFTER.size(), "again in 0.1.3.6")
+	var home := old.path_join("Vieux coupé")
+	var folder := _folder_of("Vieux")
+	_write(home.path_join(Folders.COPIES_NOTE), JSON.stringify({"id": ids.Vieux, "monde": "Vieux", "dossier": Folders.inside(data, folder)}))
+	DirAccess.make_dir_recursive_absolute(home.path_join(Copies.BEFORE))
+	DirAccess.rename_absolute(folder.path_join("joueur.json"), home.path_join(Copies.BEFORE).path_join("joueur.json"))
+	_tree()
+	clean(_whole(), "a restoration cut there is finished: the world is whole again")
+
 # La copie de sécurité d'avant ne peut pas se faire : rien ne bouge, même si le jeu s'ouvre quand même ; le rangement suivant finit.
 func _no_copy_possible() -> void:
-	var blocker := data.path_join(Folders.COPIES)
+	var blocker := data.path_join(Folders.OLD_COPIES)
 	var rows := func() -> Array:
 		var all: Variant = _read(data.path_join("mondes-versions.json")).get("worlds")
 		return all.filter(func(row: Variant) -> bool: return row is Dictionary) if all is Array else []

@@ -1,13 +1,59 @@
-# OrbMeka™ — prototype 0.1.3.5
+# OrbMeka™ — prototype 0.1.3.6
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
 
 D'abord la série en cours, version par version ; puis le guide (« Lancer et choisir un monde »). Séries d'avant : [0.1.2](anciennes-versions/0.1.2.md) · [0.1.1](anciennes-versions/0.1.1.md) · [0.0.9](anciennes-versions/0.0.9.md) · [0.0.8](anciennes-versions/0.0.8.md) · [0.0.7](anciennes-versions/0.0.7.md) · [0.0.6](anciennes-versions/0.0.6.md) · [0.0.5](anciennes-versions/0.0.5.md) · [0.0.4](anciennes-versions/0.0.4.md) · [0.0.3](anciennes-versions/0.0.3.md) · [0.0.2](anciennes-versions/0.0.2.md). En deux lignes par version : [HISTORIQUE.txt](HISTORIQUE.txt).
 
+## 0.1.3.6 — « Mon jeu », la Poubelle et « Réparer »
+Demandes de l'utilisateur (#448, #449, #444, #450). La génération du terrain et les animaux ne changent pas. Détail point par point : HISTORIQUE.txt. Plan de la série : ORGANISATION-0.1.3.md ;
+détail technique : ORGANISATION.txt.
+- **« Mon jeu »** : une instance par défaut, pour cette version du jeu et les suivantes. Le dossier `OrbMeka` (« Anciennes versions du jeu » à l'écran) ne change pas, et ce programme n'ouvre plus ses mondes.
+  Une version du jeu jamais ouverte sur ce PC commence toujours là, même si une autre instance était choisie. Le launcher des anciennes versions ne lance que la 0.1.3.5 et avant (`not_here`).
+  Code : instances.gd (`MINE`), launcher_page.gd (`ask_old_worlds`), launcher_worlds.gd.
+- **Sous-dossier « Non »** : dossier.json, `exception_dans` ; world_folders.gd, world_tree.gd, app_folders.gd.
+- **Poubelle** : trash_bin.gd, trash_page.gd, trash_options.gd. Elle remplace la corbeille de Windows pour les instances, et garde aussi les mondes supprimés d'une instance.
+- **« Réparer »** (#479) : repair.gd et repair_page.gd, une application du bureau, sous « Instances » ; tout s'y voit en direct. Des règles fixes, sans IA : regarder ne change rien, réparer demande un clic et fait d'abord une copie.
+- **Panneau d'attention, « Tout sauvegarder » et « Versions installées »** (#461) : version_signs.gd, backup.gd, launcher_page.gd. Jaune, orange ou rouge à droite d'une version du jeu qui range les
+  fichiers autrement ; une question avant d'y jouer la première fois. Le launcher de la 0.1.3.5 ne le montre pas : une version publiée ne change plus.
+- **Un seul dossier pour le bureau** (#463) : `OrbMeka-bureau/`, à côté d'`OrbMeka`, avec `instances`, `parametres`, `applications` (dont la Poubelle), `sauvegardes` et `organisation.json`
+  (instances.gd, `BUREAU`, `FOLDER`, `own_settings`). Les instances de `OrbMeka-versions/OrbMeka-instances-1` y viennent au départ (`_bring`) : un seul nom de dossier change, donc toutes d'un coup, ou aucune si
+  un programme s'en sert ; elles restent alors là-bas pour cette fois, et tout y marche pareil. Plus de nouveau dossier à chaque organisation : un numéro, une sauvegarde avant, puis la mise à jour (#464).
+  `organisation.json` garde aussi un « historique » : une ligne par organisation, avec sa date et la version du jeu, rien quand seule la version du jeu change (`_note_bureau`). `LISEZ-MOI.txt` (`BUREAU_README_TEXT`) dit à quoi sert chaque dossier : à compléter avec chaque nouveau dossier (tests/instances_test.gd le vérifie).
+  Une version du jeu 0.1.3.3 à 0.1.3.5 refait un `OrbMeka-parametres` vide ; la 0.1.3.6 l'enlève à son prochain départ, s'il est toujours vide.
+- **Copies de sécurité d'une instance** (#479) : `copie-des-mondes/` (avant : `mondes-copies/`). Le nom change en lisant ses mondes, d'un coup ou pas du tout (world_layout.gd, `name_copies`). Une instance en 0.1.3.4 ou 0.1.3.5
+  garde l'ancien nom, comme celle où un nom de monde rendrait l'adresse trop longue pour Windows ; les deux se lisent (world_folders.gd, `copies_root`).
+- **Versions du jeu d'une instance** : `<instance>/launcher/versions/` (instances.gd, `VERSIONS` ; `_settle_versions` les y amène au départ, ou en la choisissant). Une version encore ouverte : elles restent à l'ancienne
+  place jusqu'à la fois suivante. La 0.1.3.5 devient `OrbMeka.jeu` (launcher.gd, `OPENS_AT_HOME`). Contrepartie : jouée là, elle ne voit pas les versions installées, et peut les remettre à l'ancienne place ; elles reviennent ensuite.
+  Celles qu'une version du jeu d'avant les instances a téléchargées directement dans `launcher/` y vont aussi : son launcher à elle ne les voit plus, et les retéléchargerait.
+- **Ouvrir un ancien monde** (app.gd, `old_world_confirm`) : avec une copie, sans, ou annuler ; dans un dossier protégé, toujours avec.
+- **Web** : les mêmes menus à regarder, avec des exemples (windows_preview.gd).
+- **Numéros** (#457) : celui du bureau (`DESK`, 3) remplace celui du launcher (2 en 0.1.3.5), seulement dans `instance.json` : plus rien à l'écran ; l'organisation des instances reste au 1 (`LAYOUT`).
+- **Remplacer un fichier** (safe_files.gd, `replace`) : un fichier tenu par un antivirus au mauvais moment ne fait plus disparaître l'ancien ; trouvé par la relecture de « Réparer ».
+- **Un monde noté dans deux listes** (déplacement coupé) : « Copier tous tes mondes » prend son vrai dossier, pas celui recommencé vide (world_copies.gd, `entries`).
+- **Une reprise de copie coupée, et la note des copies abîmée** (world_copies.gd, `recover_all`) : rien ne bouge en cas de doute (avant : le monde pouvait être coupé en deux dossiers).
+- **La fiche de « Mon jeu » abîmée ou tenue** (instances.gd, `_noted_mine`, `_still_mine`, `_remark`) : c'est toujours la même instance, jamais une deuxième, vide. Version du jeu inconnue (`unsure`) : ses mondes sont copiés avant de s'ouvrir.
+- **Une sauvegarde de toutes les données remise en place** (instances.gd, `address`, `_set_aside`) : l'explorateur copie ce qu'il y a derrière les liens, et le jeu jouait ensuite dans ce double caché (0.1.3.3 à 0.1.3.5 aussi).
+  Le lien est refait ; le double devient l'instance « … (retrouvée) » s'il a quelque chose de plus, sinon il va dans `OrbMeka-bureau/sauvegardes/avant-reparation`.
+- **Grand test des données** (#465 à #469, #471 à #475) : cinq agents, de fausses données et de vraies anciennes versions du jeu. Le plus grave, présent aussi dans les versions publiées : un fichier de monde tenu un instant par un
+  antivirus était pris pour abîmé, puis écrasé. Corrigé (safe_files.gd, world_zones.gd, water.gd, animals.gd, world_store.gd). Aussi : une instance réservée pendant une copie, un seul « Jouer » à la fois (`reserve`), « Mon jeu » déplacée dans
+  l'explorateur (`_tell_moved`), noms réservés par Windows, liens jamais suivis en effaçant.
+- **Contreparties** : un fichier tenu ajoute jusqu'à 2,5 s au chargement. Une zone tenue pendant la partie : le message parle encore d'espace disque, elle est enregistrée au tour suivant. Un monde dupliqué dans
+  l'explorateur, puis abîmé avant de rouvrir le jeu, est seulement signalé par « Réparer ».
+- **Défauts connus, moins graves** : #470, reportés au début de la 0.1.3.7 (choix de l'utilisateur). Et mondes-versions.json coupé pile pendant son remplacement : le launcher de la 0.1.3.3 compte 0 monde, aucun n'est perdu.
+- **Vitesse** : retour au bureau deux fois plus rapide avec une Poubelle pleine (130 à 144 ms → 58 à 68 ms), et plus de lecture du disque à chaque image quand une autre version du jeu est choisie.
+- **Nouveaux tests** : mon_jeu, bureau_mon_jeu, exception_dossiers, poubelle (avec poubelle_coupures et poubelle_refus), reparer (avec reparer_fichiers, reparer_reprises et reparer_surete), reparer_pannes,
+  fichiers_surs, launcher_panneaux, sauvegarde_complete, rangement_bureau.
+- **Limites** : instances, Poubelle et « Réparer » sous Windows seulement. Un monde supprimé dans une ancienne version du jeu ne va pas dans la Poubelle. Pendant la copie de tes mondes, une ancienne
+  version ouverte d'un double-clic n'est pas vue. Si Windows refuse les liens, le jeu s'ouvre comme avant, sans « Mon jeu », et le dit.
+- **Tests réussis** : les 51 fichiers de tests touchés, puis 122 essais avec les vraies anciennes versions du jeu (tools/essais_versions/essais.py) : 0 échec, puis 1 en les refaisant après les derniers changements (le défaut connu de mondes-versions.json, au-dessus ; pas revu en deux relances). Après les huit défauts de la relecture et les deux noms de dossiers : 53 fichiers de tests (4 repris : l'erreur était dans les tests) et 89 essais avec les vraies anciennes versions (2 repris seuls : trop d'essais à la fois, sans doute). Premier départ répété sur une copie de vraies données : instances déplacées, mondes identiques. Un arrêt brutal du moteur, une fois, dans reparer_reprises, pas revu en trois relances : cause pas trouvée.
+- **Pas vérifié** : un disque vraiment plein, une vraie coupure de courant, un vrai antivirus, une vraie partie à la souris, l'export Web dans un navigateur ; « Remettre » vers une autre instance, une instance dans un sous-dossier.
+- **À tester** : page Instances, toutes les instances sont là avec leurs mondes, maintenant dans `OrbMeka-bureau/instances` ; le bureau (« Réparer » et « Poubelle ») ; le launcher, onglet « Versions installées » et un clic sur un panneau d'attention ; dans l'explorateur, `launcher/versions` et `copie-des-mondes` d'une instance.
+- **Suite** : 0.1.3.7, tout le bureau : #470 (défauts moins graves du grand test), #464 (mettre à jour les anciens fichiers, et prévenir avant), #462 (launcher trop ancien), #476, #477 et #481 (« Réparer » : raccourci, versions source et destination, réparer ce qu'on choisit), #480 (boutons du launcher alignés), puis #237 (le bureau à part).
+
 ## 0.1.3.5 — Un launcher pour chaque instance
 Demandes de l'utilisateur (#445). La génération du terrain et les animaux ne changent pas. Détail point par point : HISTORIQUE.txt. Plan de la série : ORGANISATION-0.1.3.md.
 - **Jeu principal** : ses mondes et ses fichiers ne bougent pas ; un seul fichier s'ajoute, `launcher/partie-en-cours.json` (la note de la partie, pour une version du jeu 0.1.3.2 ou plus).
-- **Versions du jeu d'une instance** : `<instance>/versions-du-jeu/<version>/`. Une version déjà sur le PC y est mise par des liens physiques de Windows (aucune place en plus sur le même disque), sinon copiée,
+- **Versions du jeu d'une instance** : `<instance>/versions-du-jeu/<version>/` (depuis la 0.1.3.6 : `launcher/versions/`). Une version déjà sur le PC y est mise par des liens physiques de Windows (aucune place en plus sur le même disque), sinon copiée,
   sinon téléchargée (launcher.gd : `bring`, `install_with` ; instances.gd : `sources`).
 - **Anciennes versions du jeu** (avant la 0.1.3.5) : `OrbMeka.jeu` au lieu d'`OrbMeka.exe`, car un double-clic ouvrirait les mondes du jeu principal. Case « Autoriser les anciennes versions du jeu » et
   écran d'avertissement : launcher_page.gd, launcher_worlds.gd (`ask_old_versions`).
@@ -33,7 +79,7 @@ Demandes de l'utilisateur (#441). La génération du terrain et les animaux ne c
 - **Créer un monde**, partout (choix de l'utilisateur) : « Créer » visible sans descendre, juste sous « Par défaut / Mode développeur » ; « Plus de paramètres » déplie les attributs et le monde
   personnalisé (app.gd : `toggle_create_more`) ; flèche de retour et titre au-dessus de ce qui défile (app_base.gd : `menu_head`). Un monde trop récent dit sa version (app_copies.gd : `newer_text`).
 - **Dossiers** : `mondes/<dossiers…>/<monde>/` ; un monde est reconnu à son `monde.json`, qui dit maintenant tout de lui. Les propriétés d'un dossier sont dans son `dossier.json`
-  (« versions_securisees », « protege »), et valent pour ses sous-dossiers. Copies à part : `mondes-copies/<monde>/`. Format : scripts/launcher/world_folders.gd ; détail technique : ORGANISATION.txt.
+  (« versions_securisees », « protege »), et valent pour ses sous-dossiers. Copies à part : `mondes-copies/<monde>/` (depuis la 0.1.3.6 : `copie-des-mondes/`). Format : scripts/launcher/world_folders.gd ; détail technique : ORGANISATION.txt.
 - **Code** : scripts/world/world_tree.gd (le catalogue d'une instance), tree_shelves.gd (le même accès que les trois listes), world_layout.gd (des listes aux dossiers, et retour) ;
   la page : scripts/menus/app_folders.gd.
 - **Autres versions du jeu** : avant d'en lancer une plus ancienne, le launcher copie les mondes de l'instance, puis les remet là où elle les cherche (« Par défaut » ou « Versions sécurisées ») ; au retour, `mondes-places.json` dit où
@@ -47,7 +93,7 @@ Demandes de l'utilisateur (#441). La génération du terrain et les animaux ne c
   un fichier tenu par un autre programme est réessayé 0,2 s (scripts/launcher/safe_files.gd, sans rien du jeu : l'écran de départ le lit aussi).
 - **Deux fenêtres ouvertes** : chaque programme tient ouvert un petit fichier dans « launcher » de l'instance (`ouverte-<numéro>.txt` : il y est entré ;
   `rangement-<numéro>.txt` : il range ses mondes) ; Windows refuse alors de déplacer ce dossier, et un programme planté libère tout (safe_files.gd : `hold`, `held`).
-  Un vrai dossier à la place d'un lien va dans OrbMeka-versions/OrbMeka-a-retrouver/<date>/ (instances.gd : `_set_aside`).
+  Un vrai dossier à la place d'un lien va dans OrbMeka-versions/OrbMeka-a-retrouver/<date>/ (depuis la 0.1.3.6 : OrbMeka-bureau/sauvegardes/avant-reparation/ ; instances.gd : `_set_aside`).
 - **Tests** : run_all.ps1 donne un faux dossier de données aux tests ; avant, leurs journaux remplaçaient ceux du joueur dans OrbMeka/logs.
 - **Nouveaux tests** : dossiers_mondes, dossiers_mondes_abimes, dossiers_partie, rangement_mondes, rangement_coupures, rangement_ensemble, dossiers_menu, launcher_dossiers. **Tests réussis** en local : 34 fichiers (mondes, copies, launcher, instances, menus, sauvegarde, juridiques). **Essais avec le vrai code d'anciennes versions** (0.0.8.115, 0.1.2.6, 0.1.3.2, 0.1.3.3 ;
   tools/essais_versions/essais.py) : 50 essais réussis, aucun monde ni aucune copie perdus, allers et retours, rangement arrêté et launcher de la 0.1.3.3 compris.
@@ -58,13 +104,13 @@ Demandes de l'utilisateur (#441). La génération du terrain et les animaux ne c
 
 ## 0.1.3.3 — Instances : une version du jeu, avec ses mondes à elle
 Demandes de l'utilisateur (#442). La génération du terrain et les animaux ne changent pas. Détail point par point : HISTORIQUE.txt. Plan de la série : ORGANISATION-0.1.3.md.
-- **Dossiers** : à côté de `OrbMeka` (le jeu principal, jamais déplacé), `OrbMeka-versions/OrbMeka-instances-1/` : de vrais dossiers, une instance par dossier
+- **Dossiers** : à côté de `OrbMeka` (le jeu principal, jamais déplacé), `OrbMeka-versions/OrbMeka-instances-1/` (depuis la 0.1.3.6 : `OrbMeka-bureau/instances/`) : de vrais dossiers, une instance par dossier
   « nom - version », avec `instance.json`, `worlds.json`, `mondes/`, `parametres/`. Le 1 est l'organisation (`LAYOUT`) : une nouvelle organisation aura son propre dossier.
 - **Code** : scripts/launcher/instances.gd (dossiers, choix, lancement) et launcher_instances.gd (la page). Une version, même ancienne, lit une instance par un lien
   Windows (`launcher/liens/`) donné dans APPDATA : elle y trouve les mêmes noms que d'habitude.
 - **Réglages** : scripts/menus/settings_files.gd dit où est chaque fichier : un dossier par thème dans une instance en 0.1.3.3 ou plus, les noms d'avant ailleurs ;
   scripts/player/brush_files.gd : un fichier par pinceau. Un nouveau fichier de réglages s'ajoute à `PLACES`.
-- **Paramètres du bureau** : un engrenage et une page vide par application (start_screen.gd, `OPTIONS`) ; leurs dossiers, vides aussi : `OrbMeka-versions/OrbMeka-parametres/` (instances.gd, `own_settings`).
+- **Paramètres du bureau** : un engrenage et une page vide par application (start_screen.gd, `OPTIONS`) ; leurs dossiers, vides aussi : `OrbMeka-versions/OrbMeka-parametres/` (instances.gd, `own_settings` ; depuis la 0.1.3.6 : `OrbMeka-bureau/`).
 - **Même version que le programme ouvert** : l'écran de départ se refait dans les données de l'instance ; sinon, « Jouer » lance l'autre version.
 - **Premier lancement** : addons/demarrage_windows/ (défaut du moteur) ; 15 arrêts sur 60 sans, 0 sur 60 avec.
 - **Images** : sources_blender/menus/generer_images_launcher.py. Captures : tools/capture_instances.gd.
@@ -108,11 +154,11 @@ Début de la série 0.1.3 — Paramètres 5 : Launcher et PC. Demandes de l'util
 - **À tester** : au lancement, Jouer (ton dernier monde s'ouvre-t-il ?) ; Launcher → les quatre onglets ; un vrai téléchargement.
 
 ## Lancer et choisir un monde
-1. Dans Godot : **F5** (scenes/start.tscn). En jeu exporté : OrbMeka.exe. L'écran de départ, ou bureau : **Instances** (Windows), **Launcher**, **Jouer** (l'accueil du jeu), **Rapport de plantage**.
+1. Dans Godot : **F5** (scenes/start.tscn). En jeu exporté : OrbMeka.exe. L'écran de départ, ou bureau : **Instances** (Windows), **Launcher**, **Jouer** (l'accueil du jeu), **Rapport de plantage**, **Poubelle** (Windows).
 2. L'accueil : **Jouer** (Mes mondes), **Paramètres** (généraux, vidéo, contrôles, personnage, attributs, aide et info), **Aide et info**,
    **Historique des versions**, **Aller au launcher**.
 3. **Créer un monde** : son nom, une graine si l'on veut (sinon au hasard), Survie ou Créatif, la difficulté, puis **Créer**.
-4. Un monde existant : double-clic, Entrée ou **Ouvrir**. On peut le renommer, le dupliquer, le supprimer (confirmation demandée), et en faire
+4. Un monde existant : double-clic, Entrée ou **Ouvrir**. On peut le renommer, le dupliquer, le supprimer (confirmation demandée ; dans une instance, il va à la Poubelle), et en faire
    des **copies de sécurité**. À droite de son nom : la version du jeu qui l'a ouvert (vert : celle-ci, bleu : plus ancienne, ▲ : plus récente).
    Dans une instance en 0.1.3.4 ou plus : de vrais dossiers, avec leur chemin en haut, à la place des trois onglets.
 5. En jeu, la souris est prise ; **Échap** ouvre la pause et la libère (interrupteur « Le jeu continue pendant la pause » : non par défaut) ; **F1** ou « Retour aux mondes » quitte la partie.
@@ -128,7 +174,7 @@ changements par rapport à la graine. Sauvegarde : pause, retour aux mondes, fer
 Un nom : 48 caractères au plus, jamais deux fois le même (dans une instance, l'explorateur de Windows peut en faire deux, dans deux dossiers). Un fichier illisible est gardé, jamais remplacé par du vide.
 Les mondes d'une ancienne génération vont dans « Versions sécurisées » : ils s'ouvrent toujours et ne changent jamais.
 Copies de sécurité : dans le dossier du monde, copies/<date> <heure> - version <X.Y.Z>/ (scripts/world/world_copies.gd).
-Dans une instance (0.1.3.4 ou plus) : de vrais dossiers dans mondes/, autant qu'on veut, et les copies à part, dans mondes-copies/<monde>/.
+Dans une instance (0.1.3.4 ou plus) : de vrais dossiers dans mondes/, autant qu'on veut, et les copies à part, dans copie-des-mondes/<monde>/ (mondes-copies/ en 0.1.3.4 et 0.1.3.5).
 
 ## Mode du monde
 - **Survie** ou **Créatif** : choisi à la création, on peut en changer dans la pause.

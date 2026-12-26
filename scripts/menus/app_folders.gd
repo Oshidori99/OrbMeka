@@ -75,13 +75,16 @@ func folder_image(path: String) -> Texture2D:
 		name = "_principal" if _is_main(old, path) else "_versions"
 	if not tree.guard_of(path).is_empty():
 		name += "_protege"
+	elif not tree.exception_of(path, "guard").is_empty():
+		# 0.1.3.6 (#449) : « Non » dans un dossier protégé : un cadenas ouvert.
+		name = "_exception" if name.is_empty() else "_versions_exception"
 	return MenuImages.texture("launcher_dossier" if name.is_empty() else "mondes_dossier" + name)
 
 # La principale est un seul dossier : ce qu'elle contient est seulement « Versions sécurisées ».
 static func _is_main(old: Dictionary, path: String) -> bool:
 	return old.value == Folders.MAIN and old.from == path
 
-# « Versions sécurisées principale », « Protégé (vient du dossier « Souvenirs ») ».
+# « Versions sécurisées principale », « Protégé (vient du dossier « Souvenirs ») », « Pas protégé, même dans « Souvenirs » ».
 func folder_words(path: String) -> PackedStringArray:
 	var words: PackedStringArray = []
 	var from := func(property: Dictionary) -> String: return "" if property.from == path else " (vient du dossier « %s »)" % folder_name(property.from)
@@ -91,7 +94,16 @@ func folder_words(path: String) -> PackedStringArray:
 	var guard: Dictionary = _tree().guard_of(path)
 	if not guard.is_empty():
 		words.append("Protégé" + from.call(guard))
+	for key: String in ["old", "guard"]:
+		var no: String = _tree().exception_of(path, key)
+		if not no.is_empty():
+			words.append(("Pas protégé" if key == "guard" else "Pas « Versions sécurisées »") + (", même dans « %s »" % folder_name(_above(path, key)) if no == path else from.call({"from": no})))
 	return words
+
+# Le dossier du dessus qui donne cette propriété à ceux qu'il contient, quand celui-ci y fait exception.
+func _above(path: String, key: String) -> String:
+	var parent := Folders.parent_of(path)
+	return (_tree().guard_of(parent) if key == "guard" else _tree().old_of(parent)).get("from", "")
 
 static func reserved_name(path: String) -> bool:
 	return path.get_file().to_lower() == Folders.COPIES_INSIDE
@@ -581,17 +593,17 @@ func still_there(place: Dictionary) -> bool:
 func ready_to_open(id: String) -> bool:
 	if not _in_folders():
 		return true
-	var place := place_of(id)
 	# Déplacé dans l'explorateur pendant une question : l'ouvrir le referait vide à son ancienne place.
 	if catalog.away(id):
 		_show_worlds(id, catalog.last_error, true)
 		return false
-	if catalog.guarded(id):
-		if ask_play_copy(id):
-			return false
-		if Copies.ensure(place.folder, catalog.find_world(id), PROTECT_WHY).is_empty():
-			_show_worlds(id, "« %s » est protégé, et sa copie de sécurité n'a pas pu se faire : il ne s'ouvre pas.\n%s" % [place.name, Copies.last_error])
-			return false
+	if catalog.guarded(id) and ask_play_copy(id):
+		return false
+	catalog.leave_refused_name(id)
+	var place := place_of(id)
+	if catalog.guarded(id) and Copies.ensure(place.folder, catalog.find_world(id), PROTECT_WHY).is_empty():
+		_show_worlds(id, "« %s » est protégé, et sa copie de sécurité n'a pas pu se faire : il ne s'ouvre pas.\n%s" % [place.name, Copies.last_error])
+		return false
 	next_line = id
 	return true
 
@@ -720,6 +732,7 @@ func confirm_arrange() -> void:
 	var tree := _tree()
 	if arranged.has("folder"):
 		var from: String = arranged.folder
+		var free: bool = tree.guard_of(from).is_empty()
 		var path: String = tree.arrange_folder(from, arrange_name.text, arrange_to)
 		if path.is_empty():
 			arrange_error.text = tree.last_error
@@ -727,7 +740,7 @@ func confirm_arrange() -> void:
 		# On était dedans : on y reste.
 		if world_subfolder == from or world_subfolder.begins_with(from + "/"):
 			world_subfolder = path + world_subfolder.trim_prefix(from)
-		_show_worlds(FOLDER_ENTRY + path, "" if Folders.parent_of(path) == Folders.parent_of(from) else "« %s » est maintenant dans « %s »." % [folder_name(path), path_text(arrange_to)])
+		_show_worlds(FOLDER_ENTRY + path, "" if Folders.parent_of(path) == Folders.parent_of(from) else "« %s » est maintenant dans « %s »%s." % [folder_name(path), path_text(arrange_to), ", et protégé" if free and not tree.guard_of(path).is_empty() else ""])
 		return
 	if not tree.put(arranged.id, arrange_to):
 		if not moved_away(arranged.id):
@@ -779,14 +792,21 @@ func _show_properties() -> void:
 	var value: String = "" if old.is_empty() else (Folders.YES if from_above else old.value)
 	var words: String = {"": "Un dossier normal.", Folders.YES: "Pour garder d'anciens mondes : ils restent toujours visibles ici.",
 		Folders.MAIN: "Les anciens mondes y vont tout seuls. Un seul dossier peut l'être : pour changer, choisir « Principale » dans un autre."}[value]
-	_show_choice("old", value, words if not from_above else _above_text(old.from), [""] if from_above else (["", Folders.YES] if value == Folders.MAIN else []))
+	_show_choice("old", value, (_from_text("old", old) + ("" if from_above else words)).strip_edges(), ["", Folders.YES] if value == Folders.MAIN else [])
 	var guard: Dictionary = tree.guard_of(shown_folder)
-	from_above = not guard.is_empty() and guard.from != shown_folder
 	words = "Ses mondes se jouent et se suppriment normalement." if guard.is_empty() else "On ne peut pas y supprimer un monde.\nUne copie se fait avant chaque partie, si le monde a changé.\nUne autre version du jeu y joue sur une copie."
-	_show_choice("guard", not guard.is_empty(), words if not from_above else _above_text(guard.from) + "\n" + words, [false] if from_above else [])
+	var apart: Array = tree.exceptions_to(shown_folder, "guard")
+	if not apart.is_empty():
+		words += "\nSauf %s." % ", ".join(apart.map(func(path: String) -> String: return "« %s »" % folder_name(path)))
+	_show_choice("guard", not guard.is_empty(), _from_text("guard", guard) + words, [])
 
-static func _above_text(from: String) -> String:
-	return "Vient du dossier « %s », où il est rangé : à changer là-bas." % folder_name(from)
+# Une ligne : d'où vient ce qui vaut ici, si ce n'est pas de ce dossier ; ou à quoi il fait exception. property : old_of ou guard_of.
+func _from_text(key: String, property: Dictionary) -> String:
+	var no: String = _tree().exception_of(shown_folder, key)
+	if no == shown_folder:
+		return ("Fait exception : « %s », lui, est protégé.\n" if key == "guard" else "Fait exception au dossier « %s ».\n") % folder_name(_above(shown_folder, key))
+	var from: String = no if not no.is_empty() else property.get("from", shown_folder)
+	return "" if from == shown_folder else "Vient du dossier « %s », où il est rangé.\n" % folder_name(from)
 
 func _show_choice(key: String, value: Variant, words: String, locked: Array) -> void:
 	var choice: Dictionary = folder_choices[key]
@@ -798,9 +818,14 @@ func _show_choice(key: String, value: Variant, words: String, locked: Array) -> 
 func choose_property(key: String, value: Variant) -> void:
 	var tree := _tree()
 	folder_message.text = ""
-	# « Oui » déjà donné par le dossier du dessus : rien à écrire dans celui-ci.
+	# « Oui » déjà donné par le dossier du dessus, ou « Non » qui vaut déjà : rien à écrire dans celui-ci.
 	var now: Dictionary = tree.old_of(shown_folder) if key == "old" else tree.guard_of(shown_folder)
-	var given: bool = not now.is_empty() and now.from != shown_folder and value in [Folders.YES, true]
+	var given: bool = value in ["", false] if now.is_empty() else now.from != shown_folder and value in [Folders.YES, true]
+	if key == "guard" and not value and not given:
+		# Le bouton choisi reste « Oui » tant que le joueur n'a pas confirmé.
+		_show_properties()
+		_ask_unguard()
+		return
 	if not given:
 		var main: String = tree.main_folder()
 		if not (tree.set_old(shown_folder, value) if key == "old" else tree.set_guard(shown_folder, value)):
@@ -808,6 +833,25 @@ func choose_property(key: String, value: Variant) -> void:
 		elif value is String and value == Folders.MAIN and not main.is_empty() and main != shown_folder:
 			folder_message.text = "« %s » n'est plus la principale ; ses mondes y restent." % path_text(main)
 	_show_properties()
+
+# 0.1.3.6 (#449) : ses mondes deviennent supprimables, c'est demandé d'abord. Annuler : rien n'a changé, ni ici ni sur le disque.
+func _ask_unguard() -> void:
+	var tree := _tree()
+	var count: int = tree.exposed_by(shown_folder)
+	var above: String = _above(shown_folder, "guard")
+	var back := func(focused: Variant) -> void:
+		_show_properties()
+		show_page("folder_properties")
+		folder_choices.guard.buttons[focused].grab_focus()
+	ask_question("Ne plus protéger « %s » ?\n%s et une autre version du jeu pourra %s changer.%s" % [folder_name(shown_folder),
+		"On pourra supprimer ses mondes," if count == 0 else ("On pourra supprimer son monde," if count == 1 else "On pourra supprimer ses %d mondes," % count), "le" if count == 1 else "les",
+		"" if above.is_empty() else "\n« %s », lui, reste protégé." % folder_name(above)], [
+		["Ne plus protéger", func() -> void:
+			if not tree.set_guard(shown_folder, false):
+				folder_message.text = tree.last_error
+			back.call(false)]], func() -> void: back.call(true))
+	var button: Button = question_choices.get_child(0)
+	_put_icon(button, MenuImages.texture("mondes_dossier_exception"))
 
 # --- Définies plus loin (app.gd) ---
 

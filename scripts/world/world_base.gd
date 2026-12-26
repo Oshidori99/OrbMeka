@@ -98,6 +98,9 @@ var notice_time := 0.0
 var save_folder := ""
 # 0.1.3.4 (#441) : l'identifiant du monde ouvert, dans une instance à vrais dossiers ; "" ailleurs (world.gd : _follow_folder).
 var save_id := ""
+# 0.1.3.6 : le fichier de ce monde qu'un autre programme (antivirus, sauvegarde…) tenait pendant l'ouverture, ou "" : lu comme absent, il serait écrasé au
+# premier enregistrement. Le monde ne s'ouvre pas (app.gd : open_world), et rien n'est enregistré.
+var held_file := ""
 # Image où son dossier a été regardé pour lire ses zones : une fois par image suffit.
 var followed_frame := -1
 # 0.0.5.1 : blocks = blocs des zones chargées (case → sorte) ; generated = terrain de la graine.

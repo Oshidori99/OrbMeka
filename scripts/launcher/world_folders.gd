@@ -3,8 +3,9 @@ extends RefCounted
 # un monde est reconnu à son monde.json. Le jeu principal garde ses trois listes : rien ici ne le concerne.
 # - mondes/<dossiers…>/<monde>/monde.json : tout ce qu'il faut savoir d'un monde (world_store.gd : full_base) ;
 # - mondes/<dossiers…>/dossier.json : les propriétés d'un dossier, valables pour ses sous-dossiers : « versions_securisees » (« oui », ou
-#   « principale » : un seul, les anciens mondes y vont tout seuls) et « protege ». Celui de mondes/ : « restent_ici » (anciens mondes ramenés là) ;
-# - mondes-copies/<monde>/ : ses copies de sécurité, et copies.json (de quel monde) ;
+#   « principale » : un seul, les anciens mondes y vont tout seuls) et « protege ». Celui de mondes/ : « restent_ici » (anciens mondes ramenés là).
+#   0.1.3.6 (#449) : un sous-dossier fait exception au dossier du dessus (« protege » : false, « versions_securisees » : « non », et « exception_dans ») ;
+# - copie-des-mondes/<monde>/ (0.1.3.6 ; mondes-copies avant) : ses copies de sécurité, et copies.json (de quel monde) ;
 # - worlds.json : seulement les mondes posés directement dans mondes/, les seuls qu'une autre version du jeu cherche ;
 # - mondes-versions.json : seulement les noms des autres, jamais une vraie ligne : le launcher de la 0.1.3.3 les compte, il ne les ouvre pas.
 # Le catalogue du jeu : scripts/world/world_tree.gd. Passer des listes aux dossiers, et l'inverse : scripts/world/world_layout.gd.
@@ -17,7 +18,11 @@ const OPEN_FILE := "ouverte"
 const TURN_FILE := "rangement"
 const SINCE := "0.1.3.4"
 const WORLDS := "mondes"
-const COPIES := "mondes-copies"
+const COPIES := "copie-des-mondes"
+# Son nom pour les versions du jeu 0.1.3.4 et 0.1.3.5, et celles d'avant : une instance dans une de ces versions le garde (copies_name).
+const OLD_COPIES := "mondes-copies"
+const NAMED_SINCE := "0.1.3.6"
+const INSTANCES := "res://scripts/launcher/instances.gd"
 const LIST := "worlds.json"
 const NAMES := "mondes-versions.json"
 const BASE := "monde.json"
@@ -31,6 +36,11 @@ const OLD := "versions_securisees"
 const MAIN := "principale"
 const YES := "oui"
 const GUARD := "protege"
+const NO := "non"
+# L'adresse du dossier du dessus quand le joueur a choisi « Non » : l'exception ne vaut que là (no_in).
+const EXCEPT := "exception_dans"
+# Les deux propriétés dont un sous-dossier hérite : leur nom dans "folders" (scan) → dans dossier.json.
+const PROPERTIES := {"guard": GUARD, "old": OLD}
 const STAY := "restent_ici"
 # Le sous-dossier d'une ancienne liste d'où vient ce dossier, quand il a fallu un autre nom : {"dossier": le sien, "sous": celui d'avant} (world_layout.gd).
 const BEFORE := "avant"
@@ -69,7 +79,7 @@ static func read(path: String) -> Dictionary:
 static func write(path: String, data: Dictionary) -> bool:
 	if not path.is_absolute_path():
 		return false
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(path.get_base_dir()))
+	Files.make_dirs(path.get_base_dir())
 	var file := FileAccess.open(path + ".tmp", FileAccess.WRITE)
 	if file == null:
 		return false
@@ -109,12 +119,12 @@ static func data_of(folder: String) -> String:
 		var parent := path.get_base_dir()
 		if parent == path or parent.is_empty():
 			return ""
-		if path.get_file() in [WORLDS, COPIES] and on(parent):
+		if path.get_file() in [WORLDS, COPIES, OLD_COPIES] and on(parent):
 			return parent
 		path = parent
 	return ""
 
-# Le dossier de données d'où vient le dossier d'un monde, si ses copies sont à part (mondes-copies/) : de vrais dossiers, ou une instance revenue à une
+# Le dossier de données d'où vient le dossier d'un monde, si ses copies sont à part (copie-des-mondes/) : de vrais dossiers, ou une instance revenue à une
 # version du jeu qui ne les cherche pas dans le monde (avant la 0.1.3.2 ; ou un dossier protégé, qu'aucune ne voit).
 static func copies_data(folder: String) -> String:
 	var data := data_of(folder)
@@ -126,7 +136,7 @@ static func copies_data(folder: String) -> String:
 		return data
 	if data.is_empty() or not once(data):
 		return ""
-	if folder.begins_with(data.path_join(COPIES) + "/") or inside(data, folder).contains("/"):
+	if in_copies(data, folder) or inside(data, folder).contains("/"):
 		return data
 	var ready: Variant = read(data.path_join(PLAN)).get("pret")
 	return data if ready is String and not ready.is_empty() and ready != WITH_COPIES else ""
@@ -177,6 +187,62 @@ static func old_in(note: Dictionary) -> String:
 	var value: Variant = note.get(OLD)
 	return value if value is String and value in [YES, MAIN] else ""
 
+static func _says_no(value: Variant) -> bool:
+	return (value is bool and not value) or (value is String and value.strip_edges().to_lower() == NO)
+
+# Ce que ce dossier refuse du dossier du dessus : "guard", "old". Rangé ailleurs, même dans l'explorateur, il ne refuse plus rien : ses mondes ne
+# deviennent jamais supprimables sans que le joueur l'ait choisi pour cet endroit-là. Avant la 0.1.3.6, le jeu lit ces « non » comme rien : protégé.
+static func no_in(note: Dictionary, path: String) -> Array:
+	var said: Variant = note.get(EXCEPT)
+	if not said is String or said.is_empty() or said.to_lower() != parent_of(path).to_lower():
+		return []
+	return PROPERTIES.keys().filter(func(key: String) -> bool: return _says_no(note.get(PROPERTIES[key])))
+
+# À écrire (set_property) pour que ce dossier refuse ces propriétés-là du dossier « above », et aucune autre.
+static func only_no(note: Dictionary, keys: Array, above: String) -> Dictionary:
+	var values := {EXCEPT: null if keys.is_empty() else above}
+	for key: String in PROPERTIES:
+		if key in keys:
+			values[PROPERTIES[key]] = false if key == "guard" else NO
+		elif _says_no(note.get(PROPERTIES[key])):
+			values[PROPERTIES[key]] = null
+	return values
+
+# La seule règle d'héritage : un dossier a sa propriété, sinon celle du dossier du dessus, sauf s'il la refuse. key : "guard" ou "old" ; folders : ceux de
+# scan, dans leur ordre. {adresse: {"from": le dossier d'où elle vient ("" : il ne l'a pas), "no": celui qui la refuse, lui ou un du dessus ("" : aucun)}}.
+static func rules(folders: Array, key: String) -> Dictionary:
+	var result := {}
+	for each: Dictionary in folders:
+		var above: Dictionary = result.get(parent_of(each.path), {"from": "", "no": ""})
+		if (each[key] is bool and each[key]) or (each[key] is String and not each[key].is_empty()):
+			result[each.path] = {"from": each.path, "no": ""}
+		elif key in each.no and not above.from.is_empty():
+			result[each.path] = {"from": "", "no": each.path}
+		else:
+			result[each.path] = above
+	return result
+
+# Quels dossiers sont protégés, exceptions comprises : {adresse: vrai ou faux}.
+static func guards(folders: Array) -> Dictionary:
+	return _given(rules(folders, "guard"))
+
+# Pareil pour « Versions sécurisées » (principale comprise).
+static func olds(folders: Array) -> Dictionary:
+	return _given(rules(folders, "old"))
+
+static func _given(found: Dictionary) -> Dictionary:
+	var result := {}
+	for path: String in found:
+		result[path] = not found[path].from.is_empty()
+	return result
+
+# Un monde glissé dans le dossier d'un autre (« Souvenirs/T5 ») suit le vrai dossier où est cet autre. given : guards ou olds ; place : "inside" de scan.
+static func holds(given: Dictionary, place: String) -> bool:
+	var path := place
+	while not path.is_empty() and not given.has(path):
+		path = parent_of(path)
+	return given.get(path, false)
+
 # Le dossier d'un monde, même abîmé.
 static func is_world(folder: String) -> bool:
 	return FileAccess.file_exists(folder.path_join(BASE)) or _looks_like_world(folder)
@@ -185,7 +251,8 @@ static func is_world(folder: String) -> bool:
 
 # Tout ce qui est dans mondes/, par nom :
 # - "worlds" : [{"path", "inside": son dossier ("" : mondes/), "base": monde.json, "state": "" (lisible), "damaged", "deep" ou "mixed"}] ;
-# - "folders" : [{"path", "old": "", YES ou MAIN, "guard", "deep": trop profond, ce qu'il contient ne se voit pas}] ;
+# - "folders" : [{"path", "old": "", YES ou MAIN, "guard", "no": ce qu'il refuse du dossier du dessus (no_in), "deep": trop profond, ce qu'il contient ne se
+#   voit pas}] : ses propres propriétés ; ce qui vaut vraiment : guards, olds ;
 # - "copies" : dossiers qui contiennent encore des copies de sécurité rangées comme en 0.1.3.2 et 0.1.3.3 (<monde>/copies), sans leur monde.
 # Un monde glissé dans le dossier d'un autre monde y est aussi : « inside » est alors ce monde.
 static func scan(data: String) -> Dictionary:
@@ -233,7 +300,7 @@ static func _scan(root: String, place: String, result: Dictionary, within := fal
 		var note := read(folder.path_join(NOTE))
 		var deep := too_deep(folder, DEEPEST)
 		if not within:
-			result.folders.append({"path": path, "old": old_in(note), "guard": guard_in(note), "deep": deep})
+			result.folders.append({"path": path, "old": old_in(note), "guard": guard_in(note), "no": no_in(note, path), "deep": deep})
 		if not deep:
 			_scan(root, path, result, within)
 
@@ -328,13 +395,39 @@ static func set_property(data: String, path: String, values: Dictionary) -> bool
 
 # --- Les copies de sécurité d'un monde ---
 
-# Gardé d'une lecture à l'autre, tant que mondes-copies/ a les mêmes dossiers : {dossier de données: known_copies}.
+# Le nom de leur dossier, pour cette version du jeu. Dans l'ancien dossier des instances, une 0.1.3.5 les cherche encore.
+static func copies_name(version: String) -> String:
+	return OLD_COPIES if (Launcher.valid_version(version) and Launcher.older(version, NAMED_SINCE)) or load(INSTANCES).in_old_place() else COPIES
+
+# Leur dossier : celui qui est là, quel que soit son nom ; sinon, là où il sera.
+static func copies_root(data: String) -> String:
+	var new := DirAccess.dir_exists_absolute(data.path_join(COPIES))
+	if new != DirAccess.dir_exists_absolute(data.path_join(OLD_COPIES)):
+		return data.path_join(COPIES if new else OLD_COPIES)
+	return data.path_join(copies_name(str(read(data.path_join(INSTANCE)).get("version", ""))))
+
+# Cette version peut-elle être lancée ? La 0.1.3.4 et la 0.1.3.5 ne connaissent que l'ancien nom. Depuis, les deux se lisent : le nouveau n'est jamais obligé.
+static func copies_ready(data: String, version: String) -> bool:
+	return copies_name(version) == COPIES or misnamed_copies(data, version).is_empty()
+
+static func in_copies(data: String, folder: String) -> bool:
+	return [COPIES, OLD_COPIES].any(func(name: String) -> bool: return folder.begins_with(data.path_join(name) + "/"))
+
+# L'autre dossier, celui que cette version ne cherche pas, a encore des copies (world_layout.gd : name_copies) ; "" : tout est bien nommé.
+static func misnamed_copies(data: String, version: String) -> String:
+	var name := copies_name(version)
+	var other := data.path_join(OLD_COPIES if name == COPIES else COPIES)
+	if not DirAccess.dir_exists_absolute(other) or (DirAccess.dir_exists_absolute(data.path_join(name)) and names_in(other).is_empty()):
+		return ""
+	return other
+
+# Gardé d'une lecture à l'autre, tant que copie-des-mondes/ a les mêmes dossiers : {dossier de données: known_copies}.
 static var _kept := {}
 
-# {"names": dossiers de mondes-copies/, "ids": {identifiant du monde: dossier}, "worlds": {adresse du monde dans mondes/, en minuscules: dossier},
-# "homes": {dossier: {"id", "name", "place": adresse du monde}}}.
+# {"names": dossiers de copie-des-mondes/, "ids": {identifiant du monde: dossier}, "worlds": {adresse du monde dans mondes/, en minuscules: dossier},
+# "homes": {dossier: {"id", "name", "place": adresse du monde, "sure": faux si cette adresse est seulement devinée}}}.
 static func known_copies(data: String) -> Dictionary:
-	var root := data.path_join(COPIES)
+	var root := copies_root(data)
 	var names := Array(DirAccess.get_directories_at(root)) if DirAccess.dir_exists_absolute(root) else []
 	names.sort()
 	var kept: Dictionary = _kept.get(data, {})
@@ -343,6 +436,9 @@ static func known_copies(data: String) -> Dictionary:
 	kept = {"names": names, "ids": {}, "worlds": {}, "homes": {}}
 	for name: String in names:
 		var note := read(root.path_join(name).path_join(COPIES_NOTE))
+		var sure: bool = note.get("dossier") is String and _is_place(note.dossier)
+		if note.has("dossier") and not sure:
+			note.erase("dossier")
 		if not note.get("id") is String:
 			# Note effacée à la main : chaque copie dit aussi de quel monde elle vient.
 			for copy in DirAccess.get_directories_at(root.path_join(name)):
@@ -351,11 +447,16 @@ static func known_copies(data: String) -> Dictionary:
 					note = {"id": line.id, "monde": line.get("name", name), "dossier": name}
 					break
 		_learn(kept, name, note)
+		kept.homes[name].sure = sure
 	_kept[data] = kept
 	return kept
 
+# Une adresse dans mondes/ : jamais plus haut, ni ailleurs (note abîmée ou changée à la main).
+static func _is_place(place: String) -> bool:
+	return not place.contains(":") and not place.contains("\\") and Array(place.split("/")).all(func(part: String) -> bool: return not part.strip_edges().trim_suffix(".").trim_suffix(".").is_empty())
+
 static func _learn(kept: Dictionary, name: String, note: Dictionary) -> void:
-	var home := {"id": str(note.get("id", "")), "name": str(note.get("monde", name)), "place": str(note.get("dossier", name))}
+	var home := {"id": str(note.get("id", "")), "name": str(note.get("monde", name)), "place": str(note.get("dossier", name)), "sure": true}
 	kept.homes[name] = home
 	if not home.id.is_empty() and not kept.ids.has(home.id):
 		kept.ids[home.id] = name
@@ -384,25 +485,24 @@ static func _changed_copies(data: String, name: String, note := {}) -> void:
 
 # Ce dossier de copies est vide et parti.
 static func dropped_copies(data: String, name: String) -> void:
-	if DirAccess.dir_exists_absolute(data.path_join(COPIES).path_join(name)):
+	if DirAccess.dir_exists_absolute(copies_root(data).path_join(name)):
 		forget_copies(data)
 	else:
 		_changed_copies(data, name)
 
 # Le dossier des copies d'un monde (folder : le sien, ou déjà celui de ses copies). Pas encore fait : là où il sera.
 static func copies_of(data: String, folder: String) -> String:
-	var root := data.path_join(COPIES)
-	if folder.begins_with(root + "/"):
+	if in_copies(data, folder):
 		return folder
 	var id := str(read(folder.path_join(BASE)).get("id", ""))
 	var kept := known_copies(data)
 	# Sans monde.json : une reprise coupée au milieu, ou un monde abîmé ; ses copies savent où il est.
 	var name: String = kept.ids.get(id, "") if not id.is_empty() else kept.worlds.get(inside(data, folder).to_lower(), "")
-	return root.path_join(name if not name.is_empty() else free_name(kept.names, folder.get_file()))
+	return copies_root(data).path_join(name if not name.is_empty() else free_home(kept.names, Files.allowed(folder.get_file())))
 
 # De quel monde sont ces copies : noté avant d'en faire une, et avant d'en reprendre une.
 static func note_copies(data: String, folder: String, id: String, name: String) -> bool:
-	if folder.begins_with(data.path_join(COPIES) + "/"):
+	if in_copies(data, folder):
 		return true
 	var kept := known_copies(data)
 	var home: String = kept.ids.get(id, "")
@@ -413,7 +513,7 @@ static func note_copies(data: String, folder: String, id: String, name: String) 
 	return write_copies_note(data, home, id, name, str(known.get("place", inside(data, folder))) if data_of(folder).is_empty() else inside(data, folder))
 
 static func write_copies_note(data: String, home: String, id: String, name: String, place: String) -> bool:
-	var path := data.path_join(COPIES).path_join(home).path_join(COPIES_NOTE)
+	var path := copies_root(data).path_join(home).path_join(COPIES_NOTE)
 	var note := read(path)
 	var wanted := {"id": id, "monde": name, "dossier": place}
 	if wanted.keys().all(func(key: String) -> bool: return note.get(key) is String and note[key] == wanted[key]):
@@ -443,6 +543,10 @@ static func free_name(taken: Array, name: String) -> String:
 		result = "%s (%d)" % [base, number]
 		number += 1
 	return result
+
+# Pour un dossier de copies : 3 lettres de moins, celles que le nouveau nom de leur dossier a en plus ; la plus longue adresse reste la même.
+static func free_home(taken: Array, name: String) -> String:
+	return free_name(taken, name.left(40 - COPIES.length() + OLD_COPIES.length()))
 
 # --- Pour le launcher de la 0.1.3.3 ---
 

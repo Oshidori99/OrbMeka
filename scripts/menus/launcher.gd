@@ -14,11 +14,15 @@ static var home := ""
 # À partir de cette version, le jeu reconnaît tout seul l'instance où il est rangé. Une plus ancienne, ouverte d'un double-clic, irait dans les mondes
 # du jeu principal : dans une instance, son programme a une autre fin de nom, que Windows ne sait pas ouvrir ; le launcher, lui, la lance quand même.
 const KNOWS_ITS_PLACE := "0.1.3.5"
+# La 0.1.3.5 le reconnaît, mais seulement à l'ancienne place (instances.gd : OLD_VERSIONS) : son programme a donc aussi cette autre fin.
+const OPENS_AT_HOME := "0.1.3.6"
 const SEALED := "jeu"
 const LOCAL_HISTORY := "res://docs/HISTORIQUE.txt"
 const GH_PATHS := ["C:/Program Files/GitHub CLI/gh.exe", "gh"]
 const API_RELEASES := "https://api.github.com/repos/%s/releases?per_page=100&page=%d"
 const RAW_HISTORY := "https://raw.githubusercontent.com/%s/main/docs/HISTORIQUE.txt"
+# La page où télécharger la dernière version (écran de départ du Web, 0.1.3.6).
+const DOWNLOADS := "https://github.com/" + REPO + "/releases/latest"
 const ZIP_URL := "https://github.com/%s/releases/download/v%s/OrbMeka-%s-windows.zip"
 const HTTP_TIMEOUT_MS := 60000
 # 0.0.4.21 (sécurité) : seulement des numéros de version simples (pas de chemin piégé), seulement des
@@ -217,7 +221,7 @@ static func _program_in(path: String) -> String:
 
 # Le nom d'un programme là où il va (at : un dossier de versions du jeu).
 static func program_name(file: String, version: String, at: String) -> String:
-	return file.get_basename() + "." + (SEALED if at != root and not knows_its_place(version) else "exe")
+	return file.get_basename() + "." + (SEALED if at != root and older(version, OPENS_AT_HOME) else "exe")
 
 static func gh() -> String:
 	for path in GH_PATHS:
@@ -782,13 +786,33 @@ static func installed() -> Array:
 static func remove_version(version: String) -> bool:
 	if folder(version).is_empty() or not DirAccess.dir_exists_absolute(folder(version)):
 		return false
-	# Le programme d'abord : encore ouvert, Windows refuse, et il garde les fichiers à côté de lui.
-	var program := executable(version)
-	if not program.is_empty() and DirAccess.remove_absolute(ProjectSettings.globalize_path(program)) != OK:
-		return false
-	return _remove_tree(ProjectSettings.globalize_path(folder(version)))
+	var path := ProjectSettings.globalize_path(folder(version))
+	if _is_link(path):
+		return _remove_tree(path)
+	var aside := _aside(path)
+	return not aside.is_empty() and _remove_tree(aside)
+
+# Avant d'effacer une version : son dossier prend le nom d'un téléchargement pas fini (_clean_abandoned l'enlève un jour, si tout s'arrête là). "" : elle joue
+# encore, rien n'a bougé. Windows laisse renommer un programme ouvert, et même l'effacer s'il a un autre lien physique, mais jamais bouger son dossier.
+static func _aside(path: String) -> String:
+	if path.ends_with(DRAFT_SUFFIX):
+		return path
+	var to := path + DRAFT_SUFFIX
+	if DirAccess.dir_exists_absolute(to) and not _remove_tree(to):
+		return ""
+	return to if DirAccess.rename_absolute(path, to) == OK else ""
+
+# Un raccourci de dossier posé par le joueur : lui seul s'en va, jamais ce qu'il montre.
+static func _is_link(path: String) -> bool:
+	var above := DirAccess.open(path.get_base_dir())
+	return above != null and above.is_link(path.get_file())
 
 static func _remove_tree(path: String) -> bool:
+	# Une adresse vide veut dire le dossier courant : jamais.
+	if not path.is_absolute_path():
+		return false
+	if _is_link(path):
+		return DirAccess.remove_absolute(path) == OK
 	for file in DirAccess.get_files_at(path):
 		DirAccess.remove_absolute(path.path_join(file))
 	for sub in DirAccess.get_directories_at(path):

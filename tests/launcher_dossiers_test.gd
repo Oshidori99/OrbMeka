@@ -1,7 +1,7 @@
 extends SceneTree
 # 0.1.3.4 (#441) : le launcher et la page Instances quand les mondes d'une instance sont dans de vrais dossiers : combien de mondes, version du jeu changée
 # aller et retour (réussie, ratée), jamais un lancement sur des mondes rangés pour une autre version, « Tout cocher », places gardées, copie qui rate en
-# partie, note du retour, « Tout copier dans une nouvelle instance » (0.1.3.5, #445). Tout dans un dossier d'essai ; aucun programme n'est lancé, rien ne va à la corbeille.
+# partie, note du retour, « Tout copier dans une nouvelle instance » (0.1.3.5, #445). Tout dans un dossier d'essai ; aucun programme n'est lancé, rien ne va à la Poubelle.
 # Une seule partie : --script res://tests/launcher_dossiers_test.gd -- _notes
 const Launcher = preload("res://scripts/menus/launcher.gd")
 const Instances = preload("res://scripts/launcher/instances.gd")
@@ -17,7 +17,7 @@ const NEW := "0.1.3.4"
 const OLD := "0.1.3.3"
 # Plus récente que ce programme, mais aussi avec de vrais dossiers : une instance que ce launcher lance sans l'ouvrir lui-même.
 const NEXT := "0.1.3.99"
-# Où est chaque monde du jeu principal : [nom, liste, sous-dossier, dossier attendu dans une instance en 0.1.3.4 ou plus].
+# Où est chaque monde du dossier OrbMeka : [nom, liste, sous-dossier, dossier attendu dans une instance en 0.1.3.4 ou plus].
 const WORLDS := [["Vallée", "default", "", ""], ["Lac", "default", "", ""], ["Château", "default", "En famille", "En famille"], ["Montagne", "versions", "", "Versions sécurisées"],
 	["Forêt", "versions", "Vieux", "Versions sécurisées/Vieux"], ["Trésor", "secure", "", "Sécurisés"], ["Coffre", "secure", "Dedans", "Sécurisés/Dedans"]]
 var checks := 0
@@ -102,11 +102,11 @@ func press(node: Node, start: String) -> bool:
 			return true
 	return false
 
-# Pas index_of("") : ailleurs que sous Windows (GitHub), user:// ne suit pas APPDATA et ne mène pas au jeu principal de cet essai.
+# Pas index_of("") : ailleurs que sous Windows (GitHub), user:// ne suit pas APPDATA et ne mène pas au dossier OrbMeka de cet essai.
 func main_index() -> String:
 	return Instances.common.path_join("worlds.json")
 
-# Une instance avec tous les mondes du jeu principal.
+# Une instance avec tous les mondes du dossier OrbMeka.
 func full(name: String, version: String) -> String:
 	var path := Instances.create("", name, version, Instances.FRESH)
 	for id: String in ids.values():
@@ -214,7 +214,7 @@ func _counts() -> void:
 	var found := Instances.worlds_in(path)
 	check(places(path) == expected(), "each world keeps its place: %s" % places(path))
 	check(found == {"count": 7, "inside": 5, "guarded": 2, "unsure": false}, "real folders: sub-folders and protected ones count: %s" % found)
-	check(InstancesPage.its_worlds(found) == "ses 7 mondes, dont 2 protégés,", "said before the recycle bin")
+	check(InstancesPage.its_worlds(found) == "ses 7 mondes, dont 2 protégés,", "said before the Poubelle")
 	var data := data_of(path)
 	var names: Array = Folders.read(data.path_join(Folders.NAMES)).worlds
 	check(names.size() == 5 and names.all(func(name: Variant) -> bool: return name is String), "their names are in the old list, never counted twice")
@@ -323,6 +323,8 @@ func _take(made: Node) -> void:
 	screen._build_instances()
 	page = screen.instances_page
 	launcher = screen.launcher_page
+	# La question du panneau d'attention (0.1.3.6) : dans launcher_panneaux_test.gd.
+	launcher._told = {NEXT: true, NEW: true}
 	launcher.launcher.versions = [NEXT, NEW, OLD, "0.0.9.8"].map(func(version: String) -> Dictionary: return {"version": version, "name": ""})
 	launcher.run_version = func(version: String) -> int:
 		launched.append([version, Instances.chosen, Instances.worlds_settled(Instances.chosen, version)])
@@ -384,7 +386,7 @@ func _tick_all() -> void:
 	# Pareil pour une nouvelle instance ; le nombre à côté de l'endroit d'où ils viennent.
 	launcher.ask_new_instance(NEW, "instances", page.questions)
 	page.questions.tick_button.pressed.emit()
-	check(texts(page.questions.rows).any(func(words: String) -> bool: return words == "Jeu principal (7)") or page.questions._all_ticked().size() == 7, "a new instance: all the worlds of the main game")
+	check(texts(page.questions.rows).any(func(words: String) -> bool: return words == "Anciennes versions du jeu (7)") or page.questions._all_ticked().size() == 7, "a new instance: all the worlds of the main game")
 	check(page.questions._all_ticked().all(func(each: Array) -> bool: return each.size() == 3 and not each[2].is_empty()), "with their names, to say which one did not follow")
 	page.questions.close()
 	_forget(to)
@@ -436,7 +438,7 @@ func _versions() -> void:
 	var flat: Array = Copies.entries(Instances.index_of(older)).map(func(each: Dictionary) -> String: return each.item.name)
 	flat.sort()
 	check(flat == ["Château", "Forêt", "Lac", "Montagne", "Vallée"], "that version sees all but the protected ones: %s" % [flat])
-	check(Copies.entries(Instances.index_of(older)).all(func(each: Dictionary) -> bool: return Copies.count(each.folder) >= 1) and DirAccess.get_directories_at(older.path_join(Folders.COPIES)).size() == 2, "each one was copied first; the copies of the protected ones stay aside")
+	check(Copies.entries(Instances.index_of(older)).all(func(each: Dictionary) -> bool: return Copies.count(each.folder) >= 1) and DirAccess.get_directories_at(Folders.copies_root(older)).size() == 2, "each one was copied first; the copies of the protected ones stay aside")
 	check((await line_of(older)).ends_with("· 7 mondes"), "still seven on its line")
 	check(Page.back_words(older, NEXT).is_empty(), "back to a newer one: nothing to ask")
 	launcher.change_version(older, NEXT)
@@ -580,7 +582,7 @@ func _partly() -> void:
 
 # --- « Tout copier dans une nouvelle instance » (0.1.3.5, #445) ---
 
-# Le jeu principal, fichier par fichier : rien ne doit y changer, pas même ses listes.
+# Le dossier OrbMeka, fichier par fichier : rien ne doit y changer, pas même ses listes.
 func main_files() -> Dictionary:
 	var result := {}
 	for list: String in Instances.LISTS:
@@ -675,7 +677,7 @@ func _found_again() -> void:
 	DirAccess.remove_absolute(link)
 	put(link.path_join("mondes/Perdu/monde.json"), "{}")
 	screen.open("instances")
-	var aside := Instances.root.get_base_dir().path_join(Instances.ASIDE)
+	var aside := Instances.common.get_base_dir().path_join(Instances.ASIDE)
 	var kept := DirAccess.get_directories_at(aside)
 	check(kept.size() == 1 and FileAccess.file_exists(aside.path_join(kept[0]).path_join("mondes/Perdu/monde.json")), "a world saved in the wrong place: kept")
 	check(page.status.text.contains(Instances.ASIDE) and Instances.news.is_empty(), "and said on the page: " + page.status.text)
@@ -714,7 +716,7 @@ func _notes() -> void:
 	# Launcher fermé pendant la partie, puis rouvert : encore ouverte, rien n'est relu.
 	launcher.child = -1
 	screen.open("start")
-	screen.ask("worlds")
+	screen.open("launcher")
 	await idle()
 	check(FileAccess.file_exists(playing) and not FileAccess.file_exists(waiting) and launcher.status.text.contains("encore ouverte"), "launcher opened again while playing: the note stays")
 	launcher.change_version(path, NEXT)

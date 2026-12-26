@@ -3,14 +3,15 @@
 Le plan de la série, version par version, avec les choix déjà faits. À lire avant chaque version, et à mettre à jour dès qu'un choix change.
 Cases : [x] fait, [ ] à faire. Le détail reste dans les issues GitHub.
 
-Mis à jour le 25.12.2026. Dernière version publiée : 0.1.3.5 ; en cours : 0.1.3.6.
+Mis à jour le 26.12.2026. Dernière version publiée : 0.1.3.5 ; en cours : 0.1.3.6.
 
 ## Les mots
 
-- **Bureau** : l'écran de départ, avec les applications (Instances, Launcher, Jouer, Rapport de plantage, plus tard Poubelle). Au survol : « Retour au bureau d'OrbMeka », pour ne pas confondre avec celui de Windows.
-- **Jeu principal** : le dossier `OrbMeka`. Ce n'est pas une instance ; il ne change jamais de nom ni de place.
+- **Bureau** : l'écran de départ, avec les applications (Instances, Launcher, Jouer, Rapport de plantage, Poubelle). Au survol : « Retour au bureau d'OrbMeka », pour ne pas confondre avec celui de Windows.
+- **Jeu principal** : le dossier `OrbMeka`, « Anciennes versions du jeu » à l'écran depuis la 0.1.3.6. Ce n'est pas une instance ; il ne change jamais de nom ni de place.
+- **« Mon jeu »** : l'instance par défaut, où jouent la 0.1.3.6 et les suivantes.
 - **Instance** : une version du jeu, avec ses propres mondes et ses propres réglages.
-- **Trois numéros à part** : le jeu, le launcher, et l'organisation des instances. Toujours dire de laquelle on parle : « version du jeu », « launcher » ou « instance » (demande du 25.12). Les deux derniers augmentent quand leur organisation change.
+- **Trois numéros à part** : le jeu, le bureau avec ses applications (#457, 26.12 : il remplace celui du launcher et continue son compte, 3 en 0.1.3.6 ; seulement dans les fichiers, jamais à l'écran), et l'organisation des instances. Toujours dire de laquelle on parle : « version du jeu », « launcher » ou « instance » (demande du 25.12). Les deux derniers augmentent quand leur organisation change.
 
 ## 0.1.3.1 et 0.1.3.2 : publiées
 
@@ -21,7 +22,7 @@ Mis à jour le 25.12.2026. Dernière version publiée : 0.1.3.5 ; en cours : 0.1
 
 - [x] Données séparées pour chaque instance ; les versions installées restent communes.
 - [x] Page Instances : créer, renommer, ranger, ouvrir le dossier, corbeille de Windows, vrais dossiers et sous-dossiers.
-- [x] Dossiers : `OrbMeka-versions/OrbMeka-instances-1/`, à côté de `OrbMeka` ; un nouveau dossier à chaque nouvelle organisation.
+- [x] Dossiers : `OrbMeka-versions/OrbMeka-instances-1/`, à côté de `OrbMeka` ; un nouveau dossier à chaque nouvelle organisation (changé en 0.1.3.6 : `OrbMeka-bureau/instances`, un numéro suffit).
 - [x] « NE PAS SUPPRIMER.txt » dans `OrbMeka`.
 - [x] Copier un monde d'une instance à une autre ; changer la version d'une instance, ses mondes copiés avant.
 - [x] « Attention, zone dangereuse » avant une version trop ancienne.
@@ -49,7 +50,7 @@ Changements demandés le 25.12 :
 - [x] **Dossiers en trop** : plus de `Godot/app_userdata/OrbMeka` dans une instance ; mondes et réglages directement à côté de `instance.json`. Un lien Windows, dans le dossier du launcher, les montre aux anciennes versions. À essayer avec de vraies anciennes versions ; les instances déjà créées sont copiées, puis converties.
 - [x] **Croix** : croix blanche sur fond rouge, en haut à droite, dans Instances, dans Launcher et dans les menus du jeu : retour au bureau. Sur le bureau, elle ferme OrbMeka. La flèche à gauche reste : elle revient une page en arrière.
 - [x] **Ouvrir le dossier** : un seul bouton en haut, à gauche du dossier avec un plus, pour toutes les instances ; seul le jeu principal garde le sien. Son image : un dossier avec une pastille bleue et un triangle blanc, comme sur une vidéo.
-- [x] **Paramètres du bureau et de ses applications** (demande du 25.12) : un engrenage en haut à gauche du bureau, d'Instances, de Launcher et de Rapport de plantage ; une page vide pour l'instant (retour par la flèche, Échap ou la croix). Un dossier vide pour chacun dans `OrbMeka-versions/OrbMeka-parametres/` : `bureau`, `instances`, `launcher`, `rapport-de-plantage`. Ce qu'il y aura dedans : versions futures.
+- [x] **Paramètres du bureau et de ses applications** (demande du 25.12) : un engrenage en haut à gauche du bureau, d'Instances, de Launcher et de Rapport de plantage ; une page vide pour l'instant (retour par la flèche, Échap ou la croix). Un dossier vide pour chacun dans `OrbMeka-versions/OrbMeka-parametres/` : `bureau`, `instances`, `launcher`, `rapport-de-plantage`. Ce qu'il y aura dedans : versions futures. Depuis la 0.1.3.6 : dans `OrbMeka-bureau/` (#463).
 - [x] **Dernière instance ouverte** : retenue dans `derniere-instance-ouverte.json` (avant : `instances.json`, trop proche de `instance.json`).
 - [x] **Arrêt au premier lancement** : ajouter la correction faite à part (un petit fichier Windows à côté du jeu ; 0 arrêt sur 60 avec, 15 sur 60 sans). Accord donné le 25.12.
 - [x] **Quitter le jeu** (demande du 25.12) : enregistre et ramène au bureau ; la croix rouge du bureau ferme OrbMeka. Pas de bouton en plus.
@@ -72,7 +73,7 @@ Choisi par l'utilisateur (25.12) :
 
 Confirmé par l'utilisateur (25.12, « vas-y ») :
 
-- [x] Les copies de sécurité hors du dossier de chaque monde : `mondes-copies/<monde>/`. Une version plus ancienne qui supprime un monde n'efface plus ses copies, et
+- [x] Les copies de sécurité hors du dossier de chaque monde : `mondes-copies/<monde>/` (depuis la 0.1.3.6 : `copie-des-mondes/<monde>/`). Une version plus ancienne qui supprime un monde n'efface plus ses copies, et
       leur adresse reste courte.
 - [x] Rangement automatique : seulement les anciens mondes posés directement dans `mondes/` ; un monde rangé par le joueur ne bouge jamais tout seul.
 - [x] « Versions sécurisées » non principale : une image d'horloge, ses mondes jamais cachés, et elle peut devenir la principale.
@@ -95,7 +96,7 @@ Noms des fichiers, dans une instance (liste montrée le 25.12) :
 | `mondes-versions.json` | gardé, seulement des noms, pour le launcher de la 0.1.3.3 |
 | `mondes-securises.json` et `mondes-securises/` | `mondes/Sécurisés/`, « Protégé » (seulement s'il contient des mondes) |
 | `mondes-dossiers.json` | disparaît : de vrais dossiers, leurs propriétés dans `dossier.json` |
-| `mondes/<monde>/copies/` | `mondes-copies/<monde>/` |
+| `mondes/<monde>/copies/` | `mondes-copies/<monde>/` (depuis la 0.1.3.6 : `copie-des-mondes/<monde>/`) |
 | `worlds.json` | gardé, seulement pour les mondes directement dans `mondes/` : les autres versions du jeu ne cherchent que ce nom |
 | dans un monde : `monde.json`, `joueur.json`, `objets.json`, `zones/`… | inchangés : une autre version ouvrirait sinon le monde sans ses objets |
 
@@ -125,7 +126,7 @@ Le jeu principal ne change pas. Découpage et choix acceptés par l'utilisateur 
 numéro 1 ; le launcher passe au numéro 2.
 
 - [x] **Chaque instance a son launcher**, avec autant de versions du jeu qu'on veut, et sa bibliothèque (jouées, signets, dossiers). Celui du jeu principal montre celles du jeu principal.
-- [x] Dans l'instance : `versions-du-jeu/<version>/`, avec le programme. Une version déjà sur le PC est reprise de là (liens physiques de Windows : aucune place en plus ; sinon une copie), sans
+- [x] Dans l'instance : `versions-du-jeu/<version>/` (depuis la 0.1.3.6 : `launcher/versions/<version>/`), avec le programme. Une version déjà sur le PC est reprise de là (liens physiques de Windows : aucune place en plus ; sinon une copie), sans
       téléchargement. La version de l'instance y est mise toute seule.
 - [x] **Anciennes versions du jeu** (avant la 0.1.3.5) : leur programme s'appelle `OrbMeka.jeu` dans l'instance, le double-clic ne l'ouvre pas ; le launcher, si.
 - [x] Case « Autoriser les anciennes versions du jeu », décochée au départ, cochée d'office dans une instance qui en a déjà une. Avant de la cocher, d'ajouter ou de lancer une ancienne
@@ -148,29 +149,33 @@ numéro 1 ; le launcher passe au numéro 2.
 
 ## 0.1.3.6 : tout ce qui touche aux mondes, effort extra
 
-Nouveau chat. Pas de code avant son « vas-y ». Découpage accepté par l'utilisateur (25.12) : tout ce qui est risqué ensemble, puis le grand test avant de publier. Huit points : « Mon jeu », la
+« Vas-y » de l'utilisateur le 26.12, avec oui aux points à confirmer. Découpage accepté par l'utilisateur (25.12) : tout ce qui est risqué ensemble, puis le grand test avant de publier. Huit points : « Mon jeu », la
 question sur les anciens mondes, le sous-dossier « Non », la Poubelle, remettre / effacer / tout vider, l'effacement au bout de 60 jours, la corbeille de Windows remplacée, « Réparer ». Si c'est trop gros,
-c'est la Poubelle qui en sort, pas « Mon jeu ».
+c'est la Poubelle qui en sort, pas « Mon jeu ». Les raccourcis de mondes (le même monde dans plusieurs instances, son idée du 26.12) sont passés dans la série 0.1.4 (#451) : trop risqués en même temps que le reste.
 
 ### Une instance par défaut, « Mon jeu » (#448, idée de l'utilisateur, confirmée le 25.12)
 
-- [ ] Les nouvelles versions du jeu jouent dans une instance par défaut, « Mon jeu », où toutes les nouveautés marchent. **Une seule**, où s'ajoutent les versions suivantes :
+- [x] Les nouvelles versions du jeu jouent dans une instance par défaut, « Mon jeu », où toutes les nouveautés marchent. **Une seule**, où s'ajoutent les versions suivantes :
       une par version recopierait tous les mondes à chaque fois.
-- [ ] Le dossier `OrbMeka` ne sert plus qu'aux anciennes versions du jeu (son idée). Rien n'y est effacé ni déplacé, il garde son nom, et le launcher continue d'y ranger ses liens et les effets
-      préparés. À confirmer : à l'écran, « Jeu principal » deviendrait « Anciennes versions du jeu ».
-- [ ] Nouveau joueur, aucun monde : directement dans « Mon jeu », sans question. S'il y a déjà des mondes : « Copier tous tes mondes », « Choisir lesquels » ou « Plus tard »
-      (choix confirmé) ; les originaux restent dans `OrbMeka`.
-- [ ] À essayer : un programme ouvert tout seul (zip, itch.io) va dans « Mon jeu » ; une version 0.1.3.5 ou plus ancienne continue comme avant ; disque presque plein pendant la copie. Web : rien ne
-      change, il n'y a pas d'instances.
+- [x] Le dossier `OrbMeka` ne sert plus qu'aux anciennes versions du jeu (son idée). Rien n'y est effacé ni déplacé, il garde son nom, et le launcher continue d'y ranger ses liens et les effets
+      préparés. À l'écran, « Jeu principal » devient « Anciennes versions du jeu » (oui de l'utilisateur, 26.12).
+- [x] À partir de la 0.1.3.6, le jeu n'ouvre plus les mondes du dossier `OrbMeka` : ils ne se jouent là qu'avec une version du jeu 0.1.3.5 ou plus ancienne (oui, 26.12).
+      Seule exception : si Windows refuse de préparer « Mon jeu » (disque sans liens), le jeu s'ouvre comme avant, et le dit ; sinon il ne s'ouvrirait plus du tout.
+- [x] Un programme plus récent s'ouvre : « Mon jeu » passe à sa version tout seul, ses mondes copiés avant. Un programme plus ancien demande d'abord.
+- [x] Nouveau joueur, aucun monde : directement dans « Mon jeu », sans question. S'il y a déjà des mondes : « Copier tous tes mondes », « Choisir lesquels » ou « Plus tard »
+      (choix confirmé) ; les originaux restent dans `OrbMeka`. Après « Plus tard », la question ne revient pas à chaque fois : un bouton reste dans Mes mondes (oui, 26.12).
+- [x] À essayer : un programme ouvert tout seul (zip, itch.io) va dans « Mon jeu » ; une version 0.1.3.5 ou plus ancienne continue comme avant ; disque presque plein pendant la copie. Web : pas d'instances.
+- [x] Web (demande de l'utilisateur, 26.12) : Instances, Poubelle, jours de la Poubelle et « Réparer » s'y ouvrent à regarder seulement, avec les vrais menus remplis d'exemples et un
+      bandeau « seulement sur Windows » (scripts/launcher/windows_preview.gd). La liste de ce qui n'existe pas sur le Web est en haut de README.md : à compléter à chaque version.
 
 ### Un sous-dossier fait exception au dossier au-dessus (#449, demande du 25.12)
 
-- [ ] Dans une instance, choisir « Non » sur un sous-dossier même si le dossier au-dessus est « Protégé » ou « Versions sécurisées » (demande de l'utilisateur). Exemple :
+- [x] Dans une instance, choisir « Non » sur un sous-dossier même si le dossier au-dessus est « Protégé » ou « Versions sécurisées » (demande de l'utilisateur). Exemple :
       « Souvenirs » protégé, et dedans « Essais », où l'on supprime librement. Aujourd'hui, « Non » y est grisé.
-- [ ] L'image du sous-dossier montre bien qu'il n'est pas protégé.
-- [ ] Une confirmation avant d'enlever la protection : ses mondes deviennent supprimables.
-- [ ] Une ancienne version du jeu ignore simplement cette ligne de `dossier.json`, sans l'effacer ; de retour dans une version récente, le « Non » est toujours là (choix de l'utilisateur, 25.12).
-- [ ] Conseillé, à confirmer : un dossier « Non » rangé ensuite dans un autre dossier protégé redevient protégé. Sinon, ses mondes seraient supprimables sans que le joueur s'y attende.
+- [x] L'image du sous-dossier montre bien qu'il n'est pas protégé.
+- [x] Une confirmation avant d'enlever la protection : ses mondes deviennent supprimables.
+- [x] Une ancienne version du jeu ignore simplement cette ligne de `dossier.json`, sans l'effacer ; de retour dans une version récente, le « Non » est toujours là (choix de l'utilisateur, 25.12).
+- [x] Un dossier « Non » rangé ensuite dans un autre dossier protégé redevient protégé (oui, 26.12). Sinon, ses mondes seraient supprimables sans que le joueur s'y attende.
 
 Lu dans le code de la 0.1.3.4 (à prouver avec le banc d'essai) :
 
@@ -181,42 +186,76 @@ Lu dans le code de la 0.1.3.4 (à prouver avec le banc d'essai) :
 
 À bien tester (demande de l'utilisateur, 25.12), toujours dans un faux APPDATA de `.godot/essais/` :
 
-- [ ] « Non » dans un dossier « Protégé » : ses mondes se suppriment ; ceux du dossier au-dessus et des sous-dossiers voisins, non.
-- [ ] La confirmation : annuler ne change rien, ni à l'écran, ni dans `dossier.json`.
-- [ ] « Non » dans « Versions sécurisées », principale ou non : les anciens mondes restent visibles et ne bougent pas tout seuls, même après avoir relancé le jeu.
-- [ ] Plusieurs niveaux : un sous-dossier dans l'exception prend « Non », et peut redevenir « Oui ».
-- [ ] Un monde déplacé dans l'exception, puis ressorti ; l'exception elle-même déplacée ou renommée ; le réglage du dossier au-dessus changé ensuite.
-- [ ] Les copies de sécurité avant chaque partie suivent la protection de chaque dossier.
-- [ ] Le nombre de mondes « Protégés » annoncé avant de passer à une version plus ancienne est juste, et l'aller-retour ne perd ni ces mondes, ni le « Non ».
-- [ ] La même instance ouverte ensuite avec la vraie 0.1.3.4 et la vraie 0.1.3.3 (tools/essais_versions/essais.py) : aucun monde perdu, déplacé ou supprimable par erreur.
-- [ ] Captures en sombre et en clair : on voit d'un coup d'œil quel sous-dossier n'est pas protégé.
+- [x] « Non » dans un dossier « Protégé » : ses mondes se suppriment ; ceux du dossier au-dessus et des sous-dossiers voisins, non.
+- [x] La confirmation : annuler ne change rien, ni à l'écran, ni dans `dossier.json`.
+- [x] « Non » dans « Versions sécurisées », principale ou non : les anciens mondes restent visibles et ne bougent pas tout seuls, même après avoir relancé le jeu.
+- [x] Plusieurs niveaux : un sous-dossier dans l'exception prend « Non », et peut redevenir « Oui ».
+- [x] Un monde déplacé dans l'exception, puis ressorti ; l'exception elle-même déplacée ou renommée ; le réglage du dossier au-dessus changé ensuite.
+- [x] Les copies de sécurité avant chaque partie suivent la protection de chaque dossier.
+- [x] Le nombre de mondes « Protégés » annoncé avant de passer à une version plus ancienne est juste, et l'aller-retour ne perd ni ces mondes, ni le « Non ».
+- [x] La même instance ouverte ensuite avec la vraie 0.1.3.4 et la vraie 0.1.3.3 (tools/essais_versions/essais.py) : aucun monde perdu, déplacé ou supprimable par erreur.
+- [x] Captures en sombre et en clair : on voit d'un coup d'œil quel sous-dossier n'est pas protégé.
 
 ### La Poubelle (#444)
 
-- [ ] Une application sur le bureau, sous Rapport de plantage (la colonne de droite est coupée en deux).
-- [ ] Dedans : les instances et les mondes supprimés, avec image, nom, date et taille.
-- [ ] Remettre à sa place, effacer pour toujours (avec confirmation), tout vider ; la place utilisée est écrite en bas.
-- [ ] Au bout de 60 jours, chaque chose s'efface toute seule (choix de l'utilisateur, 25.12) ; le joueur règle le nombre de jours. Conseillé, à confirmer : les jours restants écrits sous chaque chose, et un choix « Jamais ».
-- [ ] Elle remplace la corbeille de Windows pour les instances.
+- [x] Une application sur le bureau, sous Rapport de plantage (la colonne de droite est coupée en deux).
+- [x] Dedans : les instances et les mondes supprimés, avec image, nom, date et taille.
+- [x] Remettre à sa place, effacer pour toujours (avec confirmation), tout vider ; la place utilisée est écrite en bas.
+- [x] Au bout de 60 jours, chaque chose s'efface toute seule (choix de l'utilisateur, 25.12) ; le joueur règle le nombre de jours. Les jours restants sont écrits sous chaque chose, avec un choix « Jamais » (oui, 26.12).
+- [x] Rien ne s'efface le jour où c'est annoncé, seulement une autre fois, un autre jour : une horloge du PC mal réglée ne vide jamais la Poubelle d'un coup.
+- [x] Elle remplace la corbeille de Windows pour les instances.
 - Limites : un monde supprimé dans une ancienne version n'y va pas ; les versions du jeu non plus, on peut les retélécharger.
 
 ### Réparer (#450, idée de l'utilisateur, 25.12)
 
-Dans les paramètres du bureau (engrenage de l'écran de départ, encore vides) : le bureau s'ouvre même si le jeu ne s'ouvre plus. Sans IA, avec des règles fixes (son choix) : une réparation
-précise par panne connue, toujours la même. Pas de page sur le Web.
+Une application du bureau, sous « Instances » (#479 ; avant : dans ses paramètres), en direct : le bureau s'ouvre même si le jeu ne s'ouvre plus. Sans IA, avec des règles fixes (son choix) : une réparation
+précise par panne connue, toujours la même. Sur le Web : la page à regarder, avec des exemples. Codé par un sous-agent à part, en effort max (demande de l'utilisateur, 26.12) ; le reste de la version en extra.
 
-- [ ] Regarder d'abord, sans rien changer, le jeu principal et chaque instance ; dire simplement ce qui ne va pas, ou « Tout va bien ».
-- [ ] Réparer seulement après un clic, et après une copie de tout ce qui va bouger. Jamais rien d'effacé : ce qui ne se répare pas est mis de côté, et le jeu dit où.
-- [ ] Selon la version du jeu de chaque instance : listes de mondes avant la 0.1.3.4, vrais dossiers à partir d'elle. Une organisation plus récente n'est pas touchée.
-- [ ] Un monde dans les dossiers mais absent des listes, une liste abîmée ou coupée pendant son écriture, un rangement arrêté en route, une instance sans `instance.json`, des réglages illisibles.
-- [ ] Jeu principal : seulement ajouter ce qui manque ; ses fichiers gardent leurs noms et leurs places.
-- [ ] Chaque panne faite exprès, puis réparée : aucun monde perdu ni changé, et une deuxième réparation ne trouve plus rien.
+- [x] Regarder d'abord, sans rien changer, le jeu principal et chaque instance ; dire simplement ce qui ne va pas, ou « Tout va bien ».
+- [x] Réparer seulement après un clic, et après une copie de tout ce qui va bouger. Jamais rien d'effacé : les fichiers d'avant sont dans `OrbMeka-bureau/sauvegardes/avant-reparation` (« Voir les copies ») ; ce qui ne se répare pas reste à sa place, et c'est dit.
+- [x] Selon la version du jeu de chaque instance : listes de mondes avant la 0.1.3.4, vrais dossiers à partir d'elle. Une organisation plus récente n'est pas touchée.
+- [x] Un monde dans les dossiers mais absent des listes, une liste abîmée ou coupée pendant son écriture, un rangement arrêté en route, une instance sans `instance.json`, des réglages illisibles.
+- [x] Jeu principal : seulement ajouter ce qui manque ; ses fichiers gardent leurs noms et leurs places.
+- [x] Chaque panne faite exprès, puis réparée : aucun monde perdu ni changé, et une deuxième réparation ne trouve plus rien.
+
+### Panneaux d'attention et « Tout sauvegarder » (#461, demande de l'utilisateur, 26.12)
+
+- [x] À droite d'une version du jeu, dans toutes les listes du launcher : jaune (de nouveaux dossiers), orange (fichiers rangés autrement), rouge (risquée pour les mondes d'ici). Un clic dit pourquoi.
+- [x] Toute la série 0.1.3 en a un. Avant la première partie dans une de ces versions : « Tout sauvegarder, puis jouer », « Jouer sans tout sauvegarder » ou « Plus tard ».
+- [x] « Tout sauvegarder » : mondes, instances et réglages dans `OrbMeka-bureau/sauvegardes/completes/<date>`. Remis en place à la main (LISEZ-MOI.txt dedans).
+- [x] « Versions installées » : un onglet du launcher.
+- Limite : le launcher de la 0.1.3.5 et des versions d'avant ne montre pas ces panneaux.
+
+### Demandes pendant son essai (26.12)
+
+- [x] `organisation.json` garde un historique : une ligne par nouvelle organisation, avec sa date et la version du jeu (#463).
+- [x] Le dossier `sauvegardes` est là dès le départ, même vide, avec `completes` et `avant-reparation` (#463).
+- [x] `OrbMeka-bureau/LISEZ-MOI.txt` : à quoi sert chaque dossier, ce qu'il ne faut pas supprimer (#463).
+- [x] Les versions du jeu d'une instance sont chez son launcher : `launcher/versions/` (#463, #479). La 0.1.3.5 n'y reconnaît pas son instance : `OrbMeka.jeu`, comme les plus anciennes.
+- [x] Dans chaque instance, `copie-des-mondes/` au lieu de `mondes-copies/` (#479). Une instance en 0.1.3.4 ou 0.1.3.5 garde l'ancien nom, comme un monde au nom très long.
+- [x] Ouvrir un monde d'une ancienne version : « Ouvrir en faisant une sauvegarde », « Ouvrir sans faire de sauvegarde » ou « Annuler ».
+
+### Un numéro pour le bureau (#457, idée de l'utilisateur, 26.12)
+
+- [x] Le numéro du launcher devient celui du bureau (3), seulement dans `instance.json` (clé « launcher »). Il monte quand une application du bureau s'ajoute ou change vraiment, et ne redescend jamais.
+- [x] Rien à l'écran, ni « Bureau 3 », ni « Launcher 2 » (choix de l'utilisateur, 26.12) : en 0.1.3.7, le bureau et chaque application auront leur propre version affichée, à partir de 0.1 (#237).
 
 ### Le grand test des données (idée de l'utilisateur, 25.12)
 
+**Fini le 26.12** : #465 à #469 et #471 à #475 corrigées dans la 0.1.3.6 ; les défauts moins graves sont dans #470 (0.1.3.7). Pas vérifié : un disque vraiment plein, un vrai antivirus.
+
 Un nouveau chat, Opus en effort max, seulement pour chercher ce qui pourrait perdre ou abîmer un monde. Quand : la 0.1.3.6 codée, avant de la publier (elle copie tous les mondes dans
-« Mon jeu »). Il couvre aussi la 0.1.3.5. Budget : environ 1 heure. Il s'arrête quand la liste est finie, pas à l'heure ; sinon, il dit ce qui reste. Toujours de fausses données
+« Mon jeu »). Il couvre aussi la 0.1.3.5. Objectif : environ 30 minutes, le plus dangereux d'abord ; il dit ce qui reste (choix de l'utilisateur, 26.12). Toujours de fausses données
 (`.godot/essais/`), avec de vrais programmes de plusieurs versions du jeu. Il corrige seulement après un « vas-y ».
+
+**Cinq agents en même temps** (demande de l'utilisateur, 26.12, pour aller plus vite qu'en 1 heure), chacun son dossier d'essais `.godot/essais/grand-test-<n>/`. Ils cherchent et prouvent, sans rien
+corriger ; le chat principal relit chaque preuve, puis demande le « vas-y ». Mémoire du PC sous 80 %.
+
+1. Compatibilité entre les versions du jeu, avec le banc (tools/essais_versions/essais.py) : lui seul le lance, un à la fois.
+2. Arrêts brutaux, et deux programmes ouverts en même temps.
+3. Disque plein, fichiers tenus, abîmés, vides ou manquants, listes dont il ne reste que le `.tmp`.
+4. Dossiers changés à la main, noms, double-clic, zip, liens de Windows, supprimer.
+5. « Réparer », Poubelle, grandes quantités.
 
 - [ ] Compatibilité : passer d'une version du jeu à l'autre, dans les deux sens, plusieurs fois, dans le jeu principal et dans une instance ; chaque monde comparé avant et après.
 - [ ] Arrêts brutaux : programme tué pendant une copie, un rangement, une sauvegarde, une conversion, un changement de version du jeu.
@@ -230,7 +269,42 @@ Un nouveau chat, Opus en effort max, seulement pour chercher ce qui pourrait per
 - [ ] Vu une fois en préparant la 0.1.3.5, pas revu : le launcher de la 0.1.3.3 compte « 0 monde » s'il est tué pendant l'écriture de mondes-versions.json (aucun monde perdu).
 - [ ] Liste du jeu principal dont il ne reste que le fichier d'à côté (`.tmp`), après un arrêt brutal.
 
-## 0.1.3.7 : les petites demandes, effort moyen
+Regroupé le 26.12 (demande de l'utilisateur : moins de versions) : trois versions après la 0.1.3.6, puis la série est finie.
+
+## 0.1.3.7 : tout le bureau, effort extra
+
+- [ ] **D'abord, les défauts moins graves du grand test** (#470), avant le bureau à part ; aucun ne perd un monde.
+- [ ] « Réparer » : conseiller un raccourci sur le bureau de Windows (#476) ; demander la version source et la version de destination (#477) ; un bouton « Tout réparer », ou réparer seulement ce qu'on choisit (#481).
+- [ ] Launcher : chaque bouton d'une version toujours à la même place sur la ligne ; celui qui manque laisse sa place vide (#480).
+- [ ] **Instances et launcher séparés du jeu** (#237), effort extra : un deuxième logiciel, qui se met à jour tout seul et lance le jeu.
+      Le fermer (idée de l'utilisateur, 25.12, laissée pour ce moment-là) : la croix attend la fin de ce qui touche aux mondes (copies, rangement, changement de version du jeu), le dit à l'écran, puis
+      ferme toute seule. Pareil avec des logiciels séparés : c'est le dernier qu'on quitte (le jeu ou Instances) qui finit ce travail avant de se fermer. La croix de Windows ferme aujourd'hui exactement comme celle du bureau : les faire attendre toutes les deux, plutôt que demander de n'utiliser que l'une.
+  - [ ] **Un seul logiciel pour les deux** (décidé par l'utilisateur, 26.12) : les instances sont aussi le launcher. On l'ouvre directement depuis Windows, sans passer par le jeu : on entre dans une
+        instance (mondes, réglages), puis on choisit la version du jeu à ouvrir.
+  - [ ] **Une seule page de paramètres** pour Instances et Launcher (26.12), avec un réglage : « Fermer Instances / Launcher quand le jeu s'ouvre ? », Oui ou Non.
+  - [ ] **Oui** (26.12) : sa fenêtre se ferme, mais il reste en arrière-plan. Quand on quitte le jeu, il finit ce qui est important (copies, rangement des mondes), puis s'arrête tout seul.
+        À mesurer : la mémoire qu'il prend pendant la partie.
+  - [ ] **Il lance toutes les versions du jeu**, même les plus anciennes (demande de l'utilisateur, 26.12), avec leur panneau d'attention et une copie des mondes avant.
+  - [ ] **Sa version** : à partir de 0.1, comme ses applications (confirmé par l'utilisateur, 26.12). Avec un compteur du nombre total de versions : « 0.2 _ 2 » = la 0.2, deuxième version en tout.
+        Affiché à l'écran (son choix, 26.12), pour le bureau et pour chaque application.
+  - [x] **Un dossier à lui** : fait dès la 0.1.3.6 (#463), `OrbMeka-bureau/`, à côté d'`OrbMeka`, instances comprises (choix de l'utilisateur, 26.12). Plus de nouveau dossier à chaque organisation : un numéro
+        (`organisation.json`, et « rangement » dans `instance.json`), une sauvegarde avant (automatique pour un très gros changement), puis la mise à jour des fichiers.
+  - [ ] **Choisir la version du bureau** (idée de l'utilisateur, 26.12, « on va voir ») : un menu pour essayer une ancienne version du bureau. Dès la première version à part : un bouton pour revenir
+        à la plus récente, dans chaque version du bureau, pour ne jamais rester bloqué. Un vieux bureau ne touche pas aux rangements qu'il ne connaît pas, et le dit.
+  - [ ] **Bac à sable pour un ancien bureau** (idée de l'utilisateur, 26.12) : il s'ouvre dans un dossier à lui, avec une copie, et ne touche jamais aux vraies instances. Donc, dès la première version à
+        part, le bureau accepte qu'on lui dise quel dossier utiliser. Le nom du projet Godot ne doit pas être « OrbMeka-bureau » : le moteur mettrait ses journaux dans ce dossier.
+  - [ ] **Réparer d'anciens dossiers du jeu avec un bureau tout neuf** (idée de l'utilisateur, 26.12, pour une prochaine version) : son dossier est complètement abîmé, il réinstalle OrbMeka, et
+        « Réparer » s'occupe aussi des anciens dossiers (celui d'OrbMeka, d'anciennes instances, une sauvegarde), avec une copie avant d'y toucher.
+  - [ ] **« Réparer » reste dans le bureau** (décidé par l'utilisateur, 26.12), avec un raccourci Windows « Réparer OrbMeka » qui ouvre seulement cette page ; pas de troisième logiciel. Le bureau étant
+        toujours à jour, il répare aussi les fichiers d'une version du jeu plus récente que celle jouée.
+  - [ ] **Mettre à jour les anciens fichiers, et prévenir avant** (#464, demande de l'utilisateur, 26.12 ; **à reprendre en premier, dès la 0.1.3.6 publiée**). Une liste de règles, sans IA : une version
+        plus récente reconnaît un ancien rangement à son départ et met les fichiers à leur nouvelle place, « Réparer » montre ce qui reste ; une vieille version n'est jamais bloquée. Avant : un message
+        « Attention » au premier départ d'une version qui a un panneau, même ouverte sans le launcher, avec « Tout sauvegarder, puis continuer ».
+  - [ ] **Launcher trop ancien** (#462, demande de l'utilisateur, 26.12) : une version du jeu peut demander un launcher assez récent ; sinon il refuse de la lancer, et dit de le mettre à jour.
+  - [ ] **Panneaux d'attention** (0.1.3.6) : il se met à jour tout seul, donc ses panneaux se voient quelle que soit la version du jeu jouée. Dans l'historique, un point « (panneau jaune) »,
+        « (panneau orange) » ou « (panneau rouge) » à chaque version qui range les fichiers autrement ; toute la série 0.1.3 en a un d'office (scripts/launcher/version_signs.gd). Pour la 0.1.4 et
+        après : seulement si le rangement change encore, pour qu'on les regarde toujours.
+- [ ] Avant de publier : refaire la partie du grand test des données qui touche aux copies, au rangement et au lancement (ce n'est plus le même programme qui les fait).
 
 **Stockage :**
 
@@ -238,39 +312,45 @@ Un nouveau chat, Opus en effort max, seulement pour chercher ce qui pourrait per
 - [ ] La place prise par tout le jeu se voit (idée de l'utilisateur, 25.12) : « 1,00 sur 3 Go » jusqu'à 3 Go, puis seulement « 5,00 Go ». Les 3 Go sont un avertissement, jamais une limite. Où (son
       choix) : dans les paramètres du bureau (engrenage de l'écran de départ), page « Stockage », comptée sans bloquer l'écran. Un même programme montré à plusieurs endroits (liens physiques)
       ne compte qu'une fois.
-- [ ] La page montre ce qui prend de la place (versions du jeu, instances, mondes, copies de sécurité, cache), et un clic ouvre la page qui sait déjà le supprimer, avec ses protections ; seul le
+- [ ] Les sauvegardes de « Tout sauvegarder » y sont bien visibles (demande de l'utilisateur, 26.12) : date, version du jeu, taille, ouvrir, supprimer.
+- [ ] La page montre ce qui prend de la place (versions du jeu, instances, mondes, copies de sécurité, sauvegardes, cache), et un clic ouvre la page qui sait déjà le supprimer, avec ses protections ; seul le
       cache, qui se refait tout seul, s'efface directement là.
 
-**Petites demandes :**
+**Bureau :**
 
-- [ ] Paramètres : une petite flèche « › » à droite d'un dossier, qui montre tous ses réglages sur une page (« Tout voir »), séparés par de petits traits, comme dans les commandes (#446, idée de
-      l'utilisateur, 25.12) : Attributs, Vidéo, Son et Paramètres généraux.
-- [ ] Mes mondes, jeu principal : le bouton « Créer un sous-dossier » n'est qu'un « + » ; y mettre un dossier avec un plus vert, comme dans les instances (demande de l'utilisateur, 25.12 ; image
-      pinceau_dossier_plus, scripts/menus/app.gd : `new_folder_button`).
 - [ ] Des sons sur les boutons du bureau, d'Instances et du Launcher (#447, demande de l'utilisateur, 25.12).
-- [ ] Barre de chargement régulière (#408).
-- [ ] Le nom sélectionné dans une case de texte se lit mal en clair, dans les menus du jeu (scripts/menus/ui_theme.gd : `font_selected_color` manque pour LineEdit ; corrigé dans le launcher en 0.1.3.5).
+- [ ] **Mods, seulement préparer le terrain** (demande de l'utilisateur, 26.12, #443) : décider comment leurs dossiers seront rangés dans l'explorateur, dans chaque instance, à côté de `mondes` et
+      `parametres` ; un texte y dit « Disponible à partir de la version 0.2 ». Le jeu ne lit rien. Écrire d'abord l'organisation avec lui, puis créer le dossier : un dossier déjà créé ne se
+      renomme plus sans risque. Les vrais mods : 0.2.
+- [ ] **Dossier `.godot` rangé** (demande de l'utilisateur, 26.12) : des chemins de dossiers clairs, plus rien en vrac. Déjà fait : les images par version du jeu
+      (`.godot/essais/captures/<version>/<sujet>/`), 10 360 restes de tests par test (`.godot/essais/tests/vieux-restes/`, ancienne place dans `liste.txt`). À faire : 107 fichiers de tests écrivent
+      encore dans `res://.godot/` directement ; les faire écrire dans `res://.godot/essais/tests/<test>/`, vidé à chaque lancement (tools/essais.gd), et un test qui le vérifie.
 
-## 0.1.3.8 : pendant la partie, effort élevé
+## 0.1.3.8 : tout ce qui touche au jeu, effort élevé
 
 Tous les tests GitHub.
 
 - [ ] Pinceau : le clic droit (une partie de #439, petits angles et formes).
 - [ ] Menu pause : sauvegarder, sauvegarder et quitter, quitter sans sauvegarder (#196) ; sauvegarde automatique (#197).
 - Pas de croix dans le menu pause (choix du 25.12) : on ne quitte le jeu que depuis son accueil, jamais d'un clic pendant une partie.
-- [ ] Profils de joueurs (#271). À décider : les mondes sont-ils partagés entre les profils ?
+- [ ] Paramètres : une petite flèche « › » à droite d'un dossier, qui montre tous ses réglages sur une page (« Tout voir »), séparés par de petits traits, comme dans les commandes (#446, idée de
+      l'utilisateur, 25.12) : Attributs, Vidéo, Son et Paramètres généraux.
+- [ ] Mes mondes, jeu principal : le bouton « Créer un sous-dossier » n'est qu'un « + » ; y mettre un dossier avec un plus vert, comme dans les instances (demande de l'utilisateur, 25.12 ; image
+      pinceau_dossier_plus, scripts/menus/app.gd : `new_folder_button`).
+- Barre de chargement régulière (#408) : passée en 0.1.4, comme dans son issue.
+- [ ] Le nom sélectionné dans une case de texte se lit mal en clair, dans les menus du jeu (scripts/menus/ui_theme.gd : `font_selected_color` manque pour LineEdit ; corrigé dans le launcher en 0.1.3.5).
 
-## Ensuite, dans la série
+## 0.1.3.9 : profils et rapport de plantage, effort élevé ; fin de la série
 
-- [ ] **Rapport de plantage** (#313) : la page reste vide tant que l'utilisateur n'a pas décidé son contenu.
-- [ ] **Launcher séparé du jeu** (#237), effort extra : un petit programme à part, qui se met à jour tout seul.
-      Le fermer (idée de l'utilisateur, 25.12, laissée pour ce moment-là) : la croix attend la fin de ce qui touche aux mondes (copies, rangement, changement de version du jeu), le dit à l'écran, puis
-      ferme toute seule. Pareil avec des logiciels séparés : c'est le dernier qu'on quitte (le jeu ou Instances) qui finit ce travail avant de se fermer. La croix de Windows ferme aujourd'hui exactement comme celle du bureau : les faire attendre toutes les deux, plutôt que demander de n'utiliser que l'une.
-  - [ ] **Et les instances avec lui** (demande du 25.12) : ouvrir directement une instance depuis Windows, sans passer par le jeu, naviguer dedans
-        (mondes, réglages), puis choisir la version à ouvrir. À décider : un seul programme pour les deux (conseillé), ou deux.
+Tous les tests GitHub. À décider avec l'utilisateur avant de commencer : les profils.
+
+- [ ] Profils de joueurs (#271). Idée de l'utilisateur (26.12) : **deux sortes**. Dans les instances, une autre personne a sa propre liste d'instances (mondes et réglages à elle). Dans le jeu, seulement des
+      réglages, avec les mêmes mondes. À décider : leurs deux noms, et si les deux viennent dans la même version.
+- [ ] **Rapport de plantage** (#313) : contenu décidé avec l'utilisateur (26.12), dans l'issue. À l'ouverture, le texte du rapport s'affiche tout de suite, et un bouton ouvre l'explorateur sur son fichier.
 - [ ] **Effets préparés à l'export** (#410) : à revoir, le premier lancement étant corrigé autrement. Seulement quand l'utilisateur n'est pas devant son PC.
-- [ ] **Jouer sur téléphone** (#168) : en fin de série.
 
 ## Plus tard, hors de la série
 
-- **Mods** (#443) : un dossier `mods` dans chaque instance, directement à côté de `mondes`, `parametres` et `instance.json`. Le jeu doit d'abord savoir les lire, sans danger pour le PC du joueur.
+- **Jouer sur téléphone** (#168) : dans « À venir », sans date (choix de l'utilisateur, 26.12 : personne n'y joue pour l'instant).
+- **Mods** (#443) : un dossier `mods` dans chaque instance, directement à côté de `mondes`, `parametres` et `instance.json`. Le jeu doit d'abord savoir les lire, sans danger pour le PC du joueur. Dans la 0.2 (choix de
+  l'utilisateur, 26.12) ; à décider avec lui avant : la sécurité (conseil : des mods sans code, données et images seulement).

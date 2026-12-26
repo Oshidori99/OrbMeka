@@ -1,6 +1,7 @@
 extends RefCounted
 const Controls = preload("res://scripts/menus/controls.gd")
 const SettingsFiles = preload("res://scripts/menus/settings_files.gd")
+const Files = preload("res://scripts/launcher/safe_files.gd")
 const KeyboardLayout = Controls.KeyboardLayout
 const ORIGINAL_JUMP_SPEED := 8.4
 const ORIGINAL_GRAVITY := 14.0
@@ -404,7 +405,18 @@ func _read_menus() -> void:
 		sound_output = data.sortie_son
 
 func _write_menus() -> bool:
-	return _write(menus_path(), {"open_mode": menu_open_mode, "folded": menu_folded, "qualite_conseillee": quality_hint_done, "sortie_son": sound_output})
+	return _write(menus_path(), _with_unknown(menus_path(), {"open_mode": menu_open_mode, "folded": menu_folded, "qualite_conseillee": quality_hint_done, "sortie_son": sound_output}, []))
+
+# 0.1.3.6 : ce qu'une version plus récente a ajouté à ce fichier reste. Revenir à celle-ci un moment n'efface pas ses réglages. known : ce que cette version
+# connaît, et a choisi de ne pas y mettre.
+func _with_unknown(path: String, data: Dictionary, known: Array) -> Dictionary:
+	var parser := JSON.new()
+	if not FileAccess.file_exists(path) or parser.parse(FileAccess.get_file_as_string(path)) != OK or not parser.data is Dictionary:
+		return data
+	for key: String in parser.data:
+		if not data.has(key) and not known.any(func(list: Variant) -> bool: return key in list):
+			data[key] = parser.data[key]
+	return data
 
 func set_quality_hint_done() -> bool:
 	quality_hint_done = true
@@ -430,6 +442,9 @@ func brushes_path() -> String:
 		return SettingsFiles.path_in(folder(), SettingsFiles.BRUSHES)
 	return storage_path.get_basename() + "-" + SettingsFiles.BRUSHES
 
+# Celle du fichier lu.
+var controls_version := 0
+
 func _read_controls() -> void:
 	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(controls_path())) if FileAccess.file_exists(controls_path()) else {}
 	# 0.1.1.3 (#139) : le clavier d'abord : les touches par défaut en dépendent.
@@ -446,6 +461,9 @@ func _read_controls() -> void:
 		return
 	if data.is_empty():
 		return
+	# Abîmée (null, liste…) : comme un fichier sans version. Une erreur ici remettait toutes les touches par défaut.
+	var version: Variant = data.get(Controls.FILE_VERSION_KEY)
+	controls_version = int(version) if version is float or version is int else 0
 	for action in Controls.ACTIONS:
 		if not data.has(action):
 			continue
@@ -459,19 +477,19 @@ func _read_controls() -> void:
 		else:
 			load_notice = "Certains contrôles invalides ont repris leur touche par défaut."
 	# 0.0.9.61 (#416) : l'ancien défaut F4 devient F2, sauf si le joueur a déjà donné F2 à une autre action.
-	if int(data.get(Controls.FILE_VERSION_KEY, 0)) < 3:
+	if controls_version < 3:
 		for action: String in Controls.FORMER_DEFAULTS_3:
 			var wanted: Dictionary = Controls.default_for(action)
 			if controls.get(action) == Controls.normalize(Controls.FORMER_DEFAULTS_3[action]) and not JSON.stringify(controls.values()).contains(str(wanted.options[0].steps[0][0].key)):
 				controls[action] = wanted
 	# 0.1.1.1 (#369) : O + I, O + F et B + T deviennent I, F et Alt + B, sauf si le joueur a donné cette touche à une autre action.
-	if int(data.get(Controls.FILE_VERSION_KEY, 0)) < 4:
+	if controls_version < 4:
 		for action: String in Controls.FORMER_DEFAULTS_4:
 			var wanted: Dictionary = Controls.default_for(action)
 			if controls.get(action) == Controls.former_default(action, Controls.FORMER_DEFAULTS_4[action]) and not controls.keys().any(func(other: String) -> bool: return other != action and Controls.same(controls[other], wanted)):
 				controls[action] = wanted
 	# 0.1.2.3 (#199) : le carnet : O + C devient C, sauf si le joueur a choisi O + C lui-même, ou donné C à une autre action.
-	if int(data.get(Controls.FILE_VERSION_KEY, 0)) < 6:
+	if controls_version < 6:
 		var picked: Array = data[Controls.CHOSEN_KEY] if data.get(Controls.CHOSEN_KEY) is Array else []
 		for action: String in Controls.FORMER_DEFAULTS_6:
 			var wanted: Dictionary = Controls.default_for(action)
@@ -497,11 +515,13 @@ func _read_controls() -> void:
 func _write_controls(bindings: Dictionary, options: Dictionary, chosen: Array) -> bool:
 	var data := bindings.duplicate(true)
 	data.merge(options, true)
-	data[Controls.FILE_VERSION_KEY] = Controls.FILE_VERSION
+	# D'une version plus récente : son numéro reste, elle ne convertit pas ses touches une deuxième fois.
+	data[Controls.FILE_VERSION_KEY] = maxi(Controls.FILE_VERSION, controls_version)
 	data[Controls.CHOSEN_KEY] = chosen
 	data[Controls.KEYBOARD_KEY] = KeyboardLayout.choice
 	if not KeyboardLayout.recognised.is_empty():
 		data[Controls.KEYBOARD_SEEN_KEY] = KeyboardLayout.recognised
+	data = _with_unknown(controls_path(), data, [Controls.ACTIONS, Controls.OPTIONS, [Controls.KEYBOARD_SEEN_KEY]])
 	if not _write(controls_path(), data):
 		return false
 	kept_keyboard = KeyboardLayout.recognised
@@ -811,7 +831,7 @@ func apply_texts(texts: Dictionary) -> bool:
 		for key in candidate:
 			if menu_of(key) == menu:
 				part[key] = candidate[key]
-		if not _write(file_path(menu), part):
+		if not _write(file_path(menu), _with_unknown(file_path(menu), part, KNOWN_SETTINGS)):
 			return false
 	values = candidate
 	load_notice = ""
@@ -827,9 +847,12 @@ func save_values() -> bool:
 		for key in values:
 			if menu_of(key) == menu:
 				part[key] = values[key]
-		if not _write(file_path(menu), part):
+		if not _write(file_path(menu), _with_unknown(file_path(menu), part, KNOWN_SETTINGS)):
 			return false
 	return true
+
+# « far_distance » : remplacé en 0.0.7.21.
+const KNOWN_SETTINGS := [SPECS, CHOICES, ["far_distance"]]
 
 func _write(path: String, data: Dictionary) -> bool:
 	if not DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(path.get_base_dir())):
@@ -842,7 +865,7 @@ func _write(path: String, data: Dictionary) -> bool:
 	file.flush()
 	var error := file.get_error()
 	file.close()
-	if error != OK or DirAccess.rename_absolute(ProjectSettings.globalize_path(path + ".tmp"), ProjectSettings.globalize_path(path)) != OK:
+	if error != OK or not Files.replace(path + ".tmp", path):
 		last_error = "Échec de l'enregistrement des paramètres."
 		return false
 	return true

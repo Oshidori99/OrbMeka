@@ -259,9 +259,10 @@ func save(folder: String) -> bool:
 		dirty = false
 	return ok
 
-func load_from(folder: String) -> void:
+# Faux : un autre programme tient un de ses fichiers (0.1.3.6).
+func load_from(folder: String) -> bool:
 	if folder.is_empty():
-		return
+		return true
 	var lakes := Store.read_json(folder.path_join(FOLDER).path_join(LAKES_FILE), func(data): return data.get("niveaux") is Dictionary)
 	if lakes.has("data"):
 		for id in lakes.data.niveaux:
@@ -275,3 +276,4 @@ func load_from(folder: String) -> void:
 				depth[column] = float(entry[2]) / 1000.0
 				changed_zones[zone_of(column)] = true
 				active[column] = true
+	return not lakes.has("held") and not cells.has("held")

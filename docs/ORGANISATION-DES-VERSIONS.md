@@ -83,3 +83,16 @@ Comment les versions d'OrbMeka sont numérotées, regroupées, testées et publi
 - **Anciennes versions du jeu** : celles d'avant la 0.1.3.5 ne savent pas dans quelle instance elles sont. Dans une instance, elles se lancent seulement avec le launcher, et si le joueur l'autorise.
 - **Numéro** : l'organisation des instances garde le numéro 1. Leur dossier ne porte plus la version du jeu dans son nom.
 - **Où voir les numéros** : sous le nom de chaque instance, page Instances.
+
+## À partir de la 0.1.3.6 : « Mon jeu »
+
+- **Les nouvelles versions du jeu** jouent dans une instance par défaut, « Mon jeu ». Il n'y en a qu'une : les versions suivantes s'y ajoutent, avec les mêmes mondes, copiés avant chaque changement de version.
+- **Le jeu principal** s'appelle maintenant « Anciennes versions du jeu » : ses mondes et ses fichiers ne bougent pas, et les versions du jeu jusqu'à la 0.1.3.5 les ouvrent comme avant. La 0.1.3.6 et les suivantes ne les ouvrent plus : le joueur peut copier ses mondes dans « Mon jeu ».
+- **La Poubelle** : les mondes et les instances supprimés y restent 60 jours par défaut ; le joueur peut choisir de 7 jours à toujours. Une ancienne version du jeu ne s'en sert pas.
+- **« Réparer »** : une application du bureau, sous « Instances ». Il ne change rien sans un clic, fait une copie avant, et n'efface rien.
+- **Un dossier « OrbMeka-bureau »**, à côté d'« OrbMeka » : les instances (avant : dans « OrbMeka-versions »), les sauvegardes, les paramètres du bureau et un dossier par application.
+- **Les versions du jeu d'une instance** sont dans son dossier « launcher », puis « versions ».
+- **Les copies de sécurité de ses mondes** sont dans « copie-des-mondes » (avant : « mondes-copies »). Une instance en 0.1.3.4 ou 0.1.3.5 garde l'ancien nom.
+- **Plus de nouveau dossier à chaque organisation** : les fichiers sont mis à leur nouvelle place, et « organisation.json » garde l'histoire, avec les dates.
+- **Numéros** : celui du launcher n'est plus affiché. L'organisation des instances garde le numéro 1.
+- **Sur le Web** : il n'y a toujours pas d'instances. Leurs menus s'y ouvrent, seulement à regarder, avec des exemples.

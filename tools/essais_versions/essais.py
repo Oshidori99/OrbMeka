@@ -4,14 +4,17 @@
 #   py -3.13 tools\essais_versions\essais.py                 tout (environ 6 min ; la première fois, quelques secondes de plus pour sortir les tags)
 #   py -3.13 tools\essais_versions\essais.py --partie 1      seulement ce que font les anciennes versions (1 min) ; 2 : les allers et retours avec le code du dépôt (allers_retours.py, 5 min)
 #   py -3.13 tools\essais_versions\essais.py --partie 3      0.1.3.5 (#445) : la vraie 0.1.3.3 et la vraie 0.1.3.4 devant une instance rangée comme en 0.1.3.5 (instances_0135.py)
-#   py -3.13 tools\essais_versions\essais.py --partie 3 --a-activer      en plus, ceux qui attendent le code de la 0.1.3.5 (banc.py : CODE_PRET)
+#   py -3.13 tools\essais_versions\essais.py --partie 4      0.1.3.6 (#448, #449, #444, #450) : « Mon jeu », les dossiers « Non », la Poubelle et « Réparer » devant les vraies anciennes versions (instances_0136.py)
+#   py -3.13 tools\essais_versions\essais.py --partie 4 --a-activer      en plus, ceux qui attendent un code pas encore écrit (banc.py : CODE_PRET)
+#   py -3.13 tools\essais_versions\essais.py --actuel 0.1.3.5      le code de ce tag à la place de celui du dépôt : essayer le banc lui-même
 #   py -3.13 tools\essais_versions\essais.py --seulement coupe --coupures 8      tuer le rangement à plus de moments
 #   py -3.13 tools\essais_versions\essais.py --seulement neuf,copies      les noms : @essai(…)
+#   py -3.13 tools\essais_versions\essais.py --sauf reparer      tout, sauf ceux-là
 #   py -3.13 tools\essais_versions\essais.py --versions 0.1.3.3 --garder      garde les dossiers d'essai pour les regarder
 #   py -3.13 tools\essais_versions\essais.py --nettoyer      efface les dossiers d'essai et le code sorti des tags
 #
 # - Le code de chaque version : git archive de son tag dans .godot/essais/anciennes/<version>/ (scripts et shaders seulement : rien à importer).
-#   « actuel » : le code du dépôt, copié là au début de chaque lancement ; il prend le numéro 0.1.3.5 (banc.py : NOUVELLE) si project.godot dit encore moins.
+#   « actuel » : le code du dépôt, copié là au début de chaque lancement ; il prend le numéro 0.1.3.6 (banc.py : NOUVELLE) si project.godot dit encore moins.
 # - Chaque essai a sa boîte : .godot/essais/v/<essai>/, un faux APPDATA (donc un faux « jeu principal », et de fausses instances à côté).
 # - conduite.gd fait agir le vrai code ; ici, on regarde le disque sans rien demander au jeu : photo (empreinte de chaque fichier) avant et après.
 # - Jamais les vraies données : chaque chemin est vérifié ici et dans conduite.gd. Toujours sans fenêtre, 3 programmes au plus, arrêt au-delà de 80 % de mémoire.
@@ -26,7 +29,7 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 from banc import *
-import allers_retours, banc, instances_0135
+import allers_retours, banc, instances_0135, instances_0136
 
 
 # --- Partie 1 : ce que font les anciennes versions, sans le nouveau code ---
@@ -259,14 +262,14 @@ def orphelin(version, boite):
 
 def lancer(nom, version, garder):
     fonction, _ = ESSAIS_FAITS[nom]
-    boite = Boite(f"{nom}-{version}")
+    boite = Boite(f"{nom}-{version}", f"{COURTS[nom]}{version.replace('.', '')}" if nom in COURTS else "")
     try:
         fonction(version, boite)
     except Exception as erreur:
         ou = [f"{Path(each.filename).name}:{each.lineno}" for each in traceback.extract_tb(erreur.__traceback__)]
         boite.echecs.append(f"ÉCHEC : {type(erreur).__name__} : {erreur} ({' > '.join(ou)})")
     if not garder and not boite.echecs:
-        for place in BOITES.glob(f"{nom}-{version}*"):
+        for place in [*BOITES.glob(f"{boite.nom}*"), *(BOITES.glob(f"{boite.court}*") if boite.court else [])]:
             effacer(place)
     return nom, version, boite
 
@@ -276,6 +279,7 @@ def main():
     lu = argparse.ArgumentParser()
     lu.add_argument("--versions", default=",".join(ANCIENNES))
     lu.add_argument("--seulement", default="")
+    lu.add_argument("--sauf", default="", help="ces essais-là ne sont pas lancés")
     lu.add_argument("--partie", type=int, default=0)
     lu.add_argument("--coupures", type=int, default=3, help="combien de fois couper chaque rangement (essai « coupe »)")
     lu.add_argument("--garder", action="store_true")
@@ -285,23 +289,37 @@ def main():
     lu.add_argument("--court", action="store_true", help="seulement les notes et les échecs")
     choix = lu.parse_args()
     if choix.nettoyer:
-        effacer(BOITES)
-        effacer(CODES)
+        effacer(BOITES, tout=True)
+        effacer(CODES, tout=True)
         return
     debut = time.time()
+    partis = manquent()
+    if partis:
+        raise SystemExit(f"ARRÊT : il manque déjà des fichiers dans le projet : {partis}")
     banc.A_LA_PLACE = choix.actuel
     allers_retours.COUPURES = choix.coupures
     versions = choix.versions.split(",")
-    partie = lambda n: 2 if n in allers_retours.NOMS_ICI else 3 if n in instances_0135.NOMS_ICI else 1
-    attend = lambda n: n in A_ACTIVER and not (CODE_PRET or choix.a_activer)
-    voulus = [n for n in ESSAIS_FAITS if not attend(n) and (n in choix.seulement.split(",") if choix.seulement else choix.partie in (0, partie(n)))]
+    partie = lambda n: 2 if n in allers_retours.NOMS_ICI else 3 if n in instances_0135.NOMS_ICI else 4 if n in instances_0136.NOMS_ICI else 1
+    pas_pret = lambda n: attend(n) and not choix.a_activer
+    sautes = choix.sauf.split(",") if choix.sauf else []
+    inconnus = [n for n in sautes + (choix.seulement.split(",") if choix.seulement else []) if n not in ESSAIS_FAITS]
+    if inconnus:
+        raise SystemExit(f"essai inconnu : {', '.join(inconnus)}")
+    voulus = [n for n in ESSAIS_FAITS if not pas_pret(n) and n not in sautes and (n in choix.seulement.split(",") if choix.seulement else choix.partie in (0, partie(n)))]
     # Le code du dépôt, peut-être à moitié écrit : seulement pour les essais qui s'en servent.
     for version in ANCIENNES + ([ACTUEL] if any(partie(n) == 2 or n in A_ACTIVER for n in voulus) else []):
         preparer(version)
+    # Le code de chaque version est aussi le dossier courant du jeu lancé : ce qu'une adresse vide abîmerait se voit là, et dans le projet.
+    codes = {d.name: photo(d) for d in CODES.iterdir()}
     faire = [(n, v) for n in voulus for v in versions if ESSAIS_FAITS[n][1] is None or v in ESSAIS_FAITS[n][1]]
     with ThreadPoolExecutor(ENSEMBLE) as fils:
         rendus = list(fils.map(lambda each: lancer(*each, choix.garder), faire))
     rates = 0
+    abimes = {n: {k: v for k, v in changes(avant, photo(CODES / n)).items() if v} for n, avant in codes.items()}
+    for quoi, vus in (("dans le code des versions", {n: v for n, v in abimes.items() if v}), ("dans le projet", manquent())):
+        if vus:
+            rates += 1
+            dire(f"\nÉCHEC : des fichiers ont changé {quoi} : {vus}")
     for nom, version, boite in rendus:
         rates += len(boite.echecs)
         oks = [n for n in boite.notes if n.startswith("ok : ")]
@@ -309,9 +327,11 @@ def main():
         for ligne in boite.notes + boite.echecs:
             if not (choix.court and ligne.startswith("ok : ")):
                 dire("  ", ligne)
-    attendent = [n for n in ESSAIS_FAITS if attend(n) and (n in choix.seulement.split(",") if choix.seulement else choix.partie in (0, partie(n)))]
+    attendent = [n for n in ESSAIS_FAITS if pas_pret(n) and (n in choix.seulement.split(",") if choix.seulement else choix.partie in (0, partie(n)))]
     if attendent:
         dire(f"\nPas lancés, ils attendent le code de la {NOUVELLE} (--a-activer) : {', '.join(attendent)}")
+    if sautes:
+        dire(f"\nPas lancés (--sauf) : {', '.join(sautes)}")
     dire(f"\nRESULT: {len(rendus)} essais, {rates} échec(s), {time.time() - debut:.0f} s, mémoire {memoire()} %")
     sys.exit(1 if rates else 0)
 

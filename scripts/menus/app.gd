@@ -167,6 +167,8 @@ func _build_interface() -> void:
 	list_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	list_message.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	message_row.add_child(list_message)
+	if real_folders:
+		_build_old_worlds_button(message_row)
 	new_folder_button = _icon_button("+", "Créer un sous-dossier", message_row, request_new_folder)
 	new_folder_button.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	worlds_folder_button = _icon_button("📂", "Ouvrir le dossier de ces mondes sur l'ordinateur", message_row, open_worlds_folder)
@@ -375,7 +377,9 @@ Nom, graine, mode, constructions et position sauvegardés." % Catalog.MAX_NAME_L
 	old_world_message = _text_label()
 	old_world_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	old_world_page.add_child(old_world_message)
-	_button("Ouvrir quand même", old_world_page, func(): open_world_loading(pending_old_world))
+	# 0.1.3.6 (demande de l'utilisateur) : une copie de sécurité proposée d'abord ; pas refaite si le monde n'a pas changé depuis la dernière.
+	_button("Ouvrir en faisant une sauvegarde", old_world_page, _open_old_world_copied)
+	old_world_bare_button = _button("Ouvrir sans faire de sauvegarde", old_world_page, func(): open_world_loading(pending_old_world))
 	old_world_cancel_button = _button("Annuler", old_world_page, func(): show_page("worlds"))
 	_build_copies(stack)
 	if real_folders:
@@ -621,6 +625,7 @@ func show_page(next_page: String) -> void:
 
 func refresh_world_list(preferred_id: String = "") -> void:
 	if real_folders:
+		_show_old_worlds_button()
 		refresh_folders(preferred_id)
 		return
 	var shelf: RefCounted = _shelves()
@@ -1053,16 +1058,31 @@ func request_delete() -> void:
 	if item.is_empty():
 		return
 	pending_world_id = item.id
-	delete_message.text = _detail(["« %s »" % item.name, "Supprimer le monde « %s » ?" % item.name, "Supprimer le monde « %s » ?
-Son dossier (nom, graine, constructions) sera supprimé." % item.name])
 	# 0.1.3.2 (#440) : ses copies peuvent rester : une ligne grise dans la liste, pour le reprendre un jour.
 	var copies := Copies.count(catalog.world_folder(item.id))
 	delete_keep_button.visible = copies > 0
-	delete_confirm_button.text = "🗑️ Confirmer la suppression" if copies == 0 else "🗑️ Tout supprimer, %s" % ("sa copie comprise" if copies == 1 else "ses %d copies comprises" % copies)
+	var bin := _trash()
+	if bin == null:
+		delete_message.text = _detail(["« %s »" % item.name, "Supprimer le monde « %s » ?" % item.name, "Supprimer le monde « %s » ?
+Son dossier (nom, graine, constructions) sera supprimé." % item.name])
+		if on_web:
+			delete_message.text += "\nIl est effacé pour toujours : la Poubelle existe seulement sur Windows."
+		delete_keep_button.text = "🗑️ Supprimer le monde, garder ses copies"
+		delete_confirm_button.text = "🗑️ Confirmer la suppression" if copies == 0 else "🗑️ Tout supprimer, %s" % ("sa copie comprise" if copies == 1 else "ses %d copies comprises" % copies)
+	else:
+		var days: int = bin.days()
+		delete_message.text = "« %s » va dans la Poubelle, sur le bureau d'OrbMeka.\n%s" % [item.name, "Il y reste jusqu'à ce qu'on l'efface." if days == 0 else "Il y reste %d jours." % days]
+		delete_keep_button.text = "🗑️ À la Poubelle, garder ses copies ici"
+		delete_confirm_button.text = "🗑️ À la Poubelle" if copies == 0 else "🗑️ À la Poubelle, %s" % ("avec sa copie" if copies == 1 else "avec ses %d copies" % copies)
 	show_page("delete")
 
+# 0.1.3.6 (#444) : la Poubelle du bureau, pour les mondes d'une instance ; null : ils sont supprimés pour de bon (Web).
+func _trash() -> GDScript:
+	var bin: GDScript = load("res://scripts/launcher/trash_bin.gd") if real_folders and catalog.has_method("trash_world") else null
+	return bin if bin != null and bin.on() else null
+
 func confirm_delete(keep_copies := false) -> void:
-	if not catalog.delete_world(pending_world_id, keep_copies):
+	if not (catalog.delete_world(pending_world_id, keep_copies) if _trash() == null else catalog.trash_world(pending_world_id, keep_copies)):
 		if not moved_away(pending_world_id):
 			delete_message.text = catalog.last_error
 		return
@@ -1133,7 +1153,16 @@ func open_checked_world(id: String) -> void:
 		return
 	pending_old_world = id
 	old_world_message.text = "« %s » est un ancien monde.\n%s\nIl reste tel qu'il a été créé : ces nouveautés n'y apparaîtront pas." % [item.name, WorldShelves.old_text(item)]
+	# Dans un dossier protégé, la copie est toujours faite (ready_to_open).
+	old_world_bare_button.visible = not (real_folders and catalog.guarded(id))
 	show_page("old_world_confirm")
+
+func _open_old_world_copied() -> void:
+	# Protégé : ready_to_open fait la copie, sans jamais proposer d'en supprimer.
+	if real_folders and catalog.guarded(pending_old_world):
+		open_world_loading(pending_old_world)
+		return
+	ask_copy(place_of(pending_old_world), "avant de l'ouvrir dans la " + Copies.WorldMetadata.game_version(), func(): open_world_loading(pending_old_world))
 
 # 0.0.6 : monde créé avec une génération plus ancienne que celle de cette version du jeu ; 0.0.9.44 : ou d'anciens animaux.
 # Dans une ancienne version du jeu, les mondes de sa propre génération ne sont donc pas signalés.
@@ -1215,7 +1244,6 @@ func open_world(id: String, prepared: RefCounted = null, behind_loading := false
 	# 0.0.9.2 (#324) : version d'apparition de chaque espèce d'animal : notée une fois pour toutes dans le monde (un monde
 	# d'avant 0.0.9.2, ou d'avant une espèce : la version actuelle, à sa première ouverture).
 	var animal_versions: Dictionary = Catalog.AnimalSpecies.complete(item.get("animals", {}))
-	catalog.set_animals(id, animal_versions)
 	active_world.animal_versions = animal_versions
 	active_world.prepared_terrain = prepared
 	if prepared != null and prepared == _families_terrain:
@@ -1230,6 +1258,13 @@ func open_world(id: String, prepared: RefCounted = null, behind_loading := false
 	loading_workers = null
 	active_world.behind_loading = behind_loading
 	add_child(active_world)
+	# 0.1.3.6 : un autre programme tient un de ses fichiers (world_base.gd : held_file) : retour aux mondes, sans rien enregistrer (avant : pris pour abîmé, puis
+	# écrasé). Ce qui s'écrit à l'ouverture vient donc après.
+	if not active_world.held_file.is_empty():
+		return_to_worlds()
+		_show_worlds(id, "Un autre programme (antivirus, sauvegarde…) utilise « %s » : il ne s'ouvre pas. Réessaie dans un instant." % item.name)
+		return
+	catalog.set_animals(id, animal_versions)
 	if not behind_loading:
 		pass # 0.0.8.35 : rappels F1 / F3 / F2 plus affichés en jeu (Paramètres > Contrôles)
 	# 0.0.8.101 : les attributs de ce monde, dans la plage de son mode ; monde d'avant 0.0.8.101 en mode développeur :

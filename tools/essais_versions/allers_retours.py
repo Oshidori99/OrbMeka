@@ -12,7 +12,12 @@ COUPURES = 3
 LISTES = {"default": ("worlds.json", "mondes"), "secure": ("mondes-securises.json", "mondes-securises"), "versions": ("mondes-versions.json", "mondes-versions")}
 # Un terrain que toutes les versions du banc savent ouvrir ; plus vieux encore : un « ancien monde » pour toutes.
 COMMUN, VIEUX = 34, 30
-AVEC_COPIES = ("0.1.3.2", "0.1.3.3", "0.1.3.4", ACTUEL)
+AVEC_COPIES = ("0.1.3.2", "0.1.3.3", "0.1.3.4", "0.1.3.5", ACTUEL)
+
+
+def dossier_copies(place):
+    """Les copies de sécurité d'une instance : « copie-des-mondes » depuis la 0.1.3.6, « mondes-copies » avant."""
+    return next((place / nom for nom in ("copie-des-mondes", "mondes-copies") if (place / nom).exists()), place / "mondes-copies")
 
 
 class Monde:
@@ -32,9 +37,23 @@ class Instance:
         self.copies = Counter()
         self.marque = 0
 
+    # Son dossier ; la 0.1.3.6 a pu l'amener ailleurs (Boite.ou_est).
+    @property
+    def place(self):
+        return self.boite.ou_est(self._place)
+
+    @place.setter
+    def place(self, chemin):
+        self._place = Path(chemin)
+
+    # Où une version s'ouvre pour y jouer (Boite.jeu : instance).
+    @property
+    def dans(self):
+        return self.place
+
     def ailleurs(self, boite):
         """La même instance, telle qu'elle est, dans une autre boîte."""
-        place = boite.principal.parent / "OrbMeka-versions" / "OrbMeka-instances-1" / self.place.name
+        place = boite.principal.parent / self.place.relative_to(self.boite.principal.parent)
         shutil.copytree(long(self.place), long(sur(place)), ignore=shutil.ignore_patterns("logs", "shader_cache"))
         autre = Instance(boite, self.version, place)
         autre.mondes, autre.copies, autre.marque = copy.deepcopy(self.mondes), self.copies.copy(), self.marque
@@ -58,16 +77,19 @@ class Instance:
             self.place = Path(rendu["chemin"])
             self.boite.maisons[rendu["chemin"]] = rendu
             self.version = version
-            apres = self.contenu()
-            # Un réglage qu'une vieille version ne connaissait pas peut s'ajouter (la 0.1.3.4 l'écrit avec sa valeur habituelle) ; un fichier, jamais.
-            faux = []
-            for ident, contenu in avant.items():
-                la = apres.get(ident, {})
-                changes = [(c, a, la.get(c)) for c, a in contenu.items() if la.get(c) != a] + [("en plus", c) for c in la if c not in contenu and not c.startswith("réglage ")]
-                if changes:
-                    faux.append(f"« {self.mondes[ident].nom if ident in self.mondes else ident} » : {changes[:3]}")
+            faux = self.ecarts(avant, self.contenu())
             self.boite.verifie(not faux, f"chaque fichier et chaque réglage des {len(avant)} mondes est resté le même" + "".join(f"\n        - {f}" for f in faux))
         return True
+
+    def ecarts(self, avant, apres):
+        """Entre deux « contenu ». Un réglage qu'une vieille version ne connaissait pas peut s'ajouter (la 0.1.3.4 l'écrit avec sa valeur habituelle) ; un fichier, jamais."""
+        faux = []
+        for ident, contenu in avant.items():
+            la = apres.get(ident, {})
+            changes = [(c, a, la.get(c)) for c, a in contenu.items() if la.get(c) != a] + [("en plus", c) for c in la if c not in contenu and not c.startswith("réglage ")]
+            if changes:
+                faux.append(f"« {self.mondes[ident].nom if ident in self.mondes else ident} » : {changes[:3]}")
+        return faux
 
     # Le launcher de la 0.1.3.4 juste avant de lancer (Instances.launch).
     def prepare(self, version):
@@ -75,7 +97,7 @@ class Instance:
         self.boite.verifie(rendu["ok"], f"launcher {numero(ACTUEL)} : prêt pour la {numero(version)} {rendu.get('erreur', '')}".strip())
 
     def jeu(self, version, *actions):
-        rendus = self.boite.jeu(version, *actions, instance=self.place)
+        rendus = self.boite.jeu(version, *actions, instance=self.dans)
         self.suivre(version, actions, rendus)
         return rendus
 
@@ -200,7 +222,7 @@ class Instance:
 
     # Ce que montre cette version : {identifiant: (liste, sous-dossier)}, identifiants gardés sans être montrés.
     def montre(self, version):
-        vue = self.boite.jeu(version, {"faire": "lister"}, instance=self.place)[0]
+        vue = self.boite.jeu(version, {"faire": "lister"}, instance=self.dans)[0]
         mondes = {m["id"]: (liste, m["sous_dossier"]) for liste, l in vue["listes"].items() for m in l["mondes"]}
         gardes = {l["id"] for each in vue["listes"].values() for l in each["lignes_illisibles"] if isinstance(l, dict)}
         for each in vue["listes"].values():
@@ -224,15 +246,23 @@ def compte_final(boite):
 
 # --- Des mondes, et ce que le joueur en fait ---
 
-def remplir(boite, version):
-    """Une instance dans cette version : ses trois listes, des sous-dossiers, une exception, des copies de sécurité."""
-    i = Instance(boite, version)
+def retrouver(place):
+    """Le même dossier d'instance, sous un autre nom : un launcher tué juste après l'avoir renommé. « Mon jeu » (0.1.3.6), faite toute seule à côté, n'est pas elle."""
+    if Path(place).exists():
+        return Path(place)
+    (seule,) = [d for d in Path(place).parent.iterdir() if (d / "instance.json").exists() and not lire(d / "instance.json").get("par_defaut")]
+    return seule
+
+
+def remplir(boite, version, i=None, avant="Avant 2026"):
+    """Une instance dans cette version (ou i, le jeu principal) : ses trois listes, des sous-dossiers, une exception, des copies de sécurité."""
+    i = i or Instance(boite, version)
     creer = lambda nom, terrain=COMMUN: {"faire": "creer", "nom": nom, "graine": 7, "terrain": terrain}
     i.jeu(version, creer("Accueil"), creer("Été à la mer"), creer("Coffre"), creer("Ancien", VIEUX), creer("Vieux jeu", VIEUX), creer("Exception", VIEUX), creer("Tout neuf"))
     i.jeu(version, *[i.joue(n) for n in ("Accueil", "Été à la mer", "Coffre", "Ancien", "Vieux jeu", "Exception")])
     rendus = i.jeu(version, {"faire": "ranger", "monde": "Été à la mer", "sous_dossier": "Vacances: été"}, {"faire": "deplacer", "monde": "Coffre", "liste": "secure"},
                    *[{"faire": "deplacer", "monde": n, "liste": "versions"} for n in ("Ancien", "Vieux jeu", "Exception")],
-                   {"faire": "ranger", "monde": "Vieux jeu", "sous_dossier": "Avant 2026"}, {"faire": "deplacer", "monde": "Exception", "liste": "default"})
+                   {"faire": "ranger", "monde": "Vieux jeu", "sous_dossier": avant}, {"faire": "deplacer", "monde": "Exception", "liste": "default"})
     if version in AVEC_COPIES:
         i.jeu(version, {"faire": "copier", "monde": "Accueil"}, i.joue("Accueil"), {"faire": "copier", "monde": "Accueil"}, {"faire": "copier", "monde": "Coffre"},
               creer("Parti"), i.joue("Parti"), {"faire": "copier", "monde": "Parti"}, {"faire": "supprimer", "monde": "Parti", "garder_copies": True})
@@ -322,8 +352,8 @@ def temoin(version, boite):
         ecrire(i.place / "worlds.json", lu)
     degats = {"une partie jouée en moins": marque, "un monde effacé": lambda i: effacer(i.place / "mondes" / "Accueil"),
               "un monde en double": lambda i: shutil.copytree(monde(i), monde(i).with_name("Autre")), "une ligne sans dossier": ligne,
-              "une copie effacée": lambda i: effacer(next((i.place / "mondes-copies" / "Accueil").glob("2*"))),
-              "une copie abîmée": lambda i: (next((long(i.place) / "mondes-copies" / "Accueil").glob("2*")) / "joueur.json").unlink(),
+              "une copie effacée": lambda i: effacer(next((dossier_copies(i.place) / "Accueil").glob("2*"))),
+              "une copie abîmée": lambda i: (next((dossier_copies(long(i.place)) / "Accueil").glob("2*")) / "joueur.json").unlink(),
               "une zone effacée": lambda i: next(monde(i).glob("zones/*")).unlink()}
     for nom, casser in degats.items():
         autre = bon.ailleurs(Boite(f"{boite.nom}-x"))
@@ -456,8 +486,7 @@ def coupe(version, boite):
                  [{"dossiers": f"{data}/mondes", "nombre": 8 if version in AVEC_COPIES else 7}, {"existe": f"{data}/mondes/Versions sécurisées/Avant 2026"}, {"existe": f"{data}/mondes/Sécurisés/Coffre"}]
         regle = precis[numero_] if numero_ < len(precis) else {"apres_us": int(places[sens] * (numero_ - len(precis) + 1) / (COUPURES - len(precis) + 1))}
         coupee = not i.passe(ACTUEL, vers, tuer=regle)
-        if not i.place.exists():
-            (i.place,) = i.place.parent.iterdir()
+        i.place = retrouver(i.place)
         restes = sorted(p.name for p in i.place.iterdir() if p.name.startswith("mondes"))
         quand = f"{sens}, coupure {numero_ + 1}{'' if coupee else ' (trop tard, fini)'}"
         i.controle(quand)
@@ -493,8 +522,7 @@ def petite(version, boite):
         i = de.ailleurs(Boite(f"{boite.nom}-{sens}{numero_}"))
         data = (i.place if vers == version else i.place.with_name(loin.place.name)).as_posix()
         coupee = not i.passe(ACTUEL, vers, tuer={k: f"{data}/{v}" if isinstance(v, str) else v for k, v in regle.items()})
-        if not i.place.exists():
-            (i.place,) = i.place.parent.iterdir()
+        i.place = retrouver(i.place)
         restes = sorted(p.name for p in i.place.iterdir() if p.name.startswith(("mondes", "worlds")))
         # Le moteur remplace un fichier en l'enlevant d'abord : tué juste entre les deux, son contenu n'est que dans « .tmp », que la 0.1.3.3 ne lit pas.
         entre_deux = "mondes-versions.json" not in restes and "mondes-versions.json.tmp" in restes
@@ -575,7 +603,7 @@ def imbrique(version, boite):
     # Le vieux launcher seul : ses copies ne connaissent pas « Dedans ». Pas un échec : le code de la 0.1.3.3 ne changera plus.
     sans.passe("0.1.3.3", NOUVELLE)
     sans.montre(ACTUEL)
-    for copie in list((sans.place / "mondes-copies").glob("Dedans*")):
+    for copie in list(dossier_copies(sans.place).glob("Dedans*")):
         effacer(copie)
     sans.passe("0.1.3.3", version)
     sans.boite.jeu(version, {"faire": "supprimer", "monde": accueil}, instance=sans.place)

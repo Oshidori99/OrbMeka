@@ -25,6 +25,12 @@ func press_escape() -> void:
 	root.push_input(escape)
 	await process_frame
 
+func _files(folder: String) -> Array:
+	var found := Array(DirAccess.get_files_at(folder)).map(func(file: String) -> String: return folder.path_join(file))
+	for name in DirAccess.get_directories_at(folder):
+		found.append_array([folder.path_join(name)] + _files(folder.path_join(name)))
+	return found
+
 # Les fichiers que l'écran de départ lit avant son premier affichage (preload et extends, de proche en proche).
 func read_first(path: String, found: Dictionary) -> void:
 	if found.has(path):
@@ -48,14 +54,82 @@ func _run() -> void:
 	screen.catalog = load("res://scripts/world/world_catalog.gd").new(trial.path_join("mondes.json"))
 	root.add_child(screen)
 	current_scene = screen
-	# Sans instances (Web, ici) : trois panneaux ; avec elles : tests/instances_test.gd.
+	# Rien ne se prépare tout seul pendant que l'essai regarde les pages ; repris plus bas (« Au calme »).
+	screen.set_process(false)
+	# Sans instances (Web, ici) : les mêmes cinq panneaux, Instances et Poubelle à regarder seulement (0.1.3.6) ; avec elles : tests/instances_test.gd.
 	var shown: Array = screen.tiles.values().filter(func(tile: Button) -> bool: return tile.is_visible_in_tree())
-	check(screen.tile_names.values().map(func(label: Label) -> String: return label.text) == ["Jouer", "Instances", "Launcher", "Rapport de plantage"] and shown.size() == 3 and not screen.tiles.instances.visible and screen.app == null, "three applications at once, before the game")
+	check(screen.tile_names.values().map(func(label: Label) -> String: return label.text) == ["Jouer", "Instances", "Launcher", "Rapport de plantage", "Poubelle", "Réparer"] and shown.size() == 6 and screen.app == null, "six applications at once, before the game")
+	for index in range(4):
+		await process_frame
+	var place := func(id: String) -> Rect2: return screen.tiles[id].get_global_rect()
+	check(place.call("instances").end.x < place.call("launcher").position.x and place.call("launcher").end.x < place.call("crash").position.x and shown.all(func(tile: Button) -> bool: return root.get_visible_rect().encloses(tile.get_global_rect())), "in three columns, inside the screen")
+	check(place.call("launcher").end.y < place.call("play").position.y and place.call("crash").end.y < place.call("trash").position.y and absf(place.call("play").size.y - place.call("launcher").size.y) < 4.0, "Jouer under the launcher, half of the column; the Poubelle under the crash report")
+	check(place.call("instances").end.y < place.call("repair").position.y and is_equal_approx(place.call("instances").position.x, place.call("repair").position.x) and absf(place.call("repair").size.y - place.call("play").size.y) < 4.0, "« Réparer » under Instances, as big as Jouer")
+	check(not place.call("crash").intersects(screen.quit_button.get_global_rect()), "the cross never sits on a panel")
+	# Le plus grand texte : rien ne dépasse d'un panneau.
+	screen.settings.values.text_px = 27
+	screen.open("start")
+	for index in range(6):
+		await process_frame
+	check(screen.tiles.keys().all(func(id: String) -> bool: return [screen.tile_names[id], screen.tile_notes[id]].all(func(label: Label) -> bool: return not label.visible or place.call(id).encloses(label.get_global_rect()))), "the biggest text stays inside its panel")
+	screen.settings.values.text_px = 14
+	screen.open("start")
+	# Ce qui n'existe que sur Windows : écrit dessous ; un clic ouvre le vrai menu, à regarder, avec des exemples (windows_preview.gd).
+	check(["instances", "trash", "repair"].all(func(id: String) -> bool: return screen.tile_notes[id].is_visible_in_tree() and screen.tile_notes[id].text == "Seulement sur Windows"), "Instances, Poubelle and « Réparer »: « Seulement sur Windows »")
+	var before := _files(trial)
+	for id: String in ["instances", "trash"]:
+		screen.tiles[id].pressed.emit()
+		for index in range(4):
+			await process_frame
+		var menu: Control = {"instances": screen.instances_page, "trash": screen.trash_page}[id]
+		var band: Control = screen.preview
+		check(screen.page == id and menu.is_visible_in_tree() and menu.rows.size() >= 3 and band.is_visible_in_tree() and band.title.text == band.TITLE and band.why.text == band.WHY[id], "the real menu, with examples and the band (%s)" % id)
+		check(is_equal_approx(menu.get_global_rect().position.y, band.get_global_rect().end.y) and band.get_global_rect().encloses(band.download.get_global_rect()), "the band hides nothing")
+		var asked := []
+		band.open_address = func(address: String) -> Error:
+			asked.append(address)
+			return OK
+		band.download.pressed.emit()
+		check(asked == ["https://github.com/Oshidori99/OrbMeka/releases/latest"] and band.why.text.contains(asked[0]), "where to download the game for Windows")
+		# Chaque bouton du menu, sauf retour, engrenage et croix : il le dit, et rien d'autre.
+		var said := 0
+		var held: Array = menu.find_children("*", "BaseButton", true, false).filter(func(button: BaseButton) -> bool: return button.is_visible_in_tree() and not button in [menu.back_button, menu.gear_button, menu.desk_button])
+		for button: BaseButton in held:
+			band.title.text = ""
+			button.pressed.emit()
+			said += int(band.title.text.ends_with("seulement sur Windows"))
+		await process_frame
+		check(held.size() >= 8 and said == held.size() and screen.page == id and not menu.questions.visible, "looking only: each button just says it (%d of %d)" % [said, held.size()])
+		await press_escape()
+		check(screen.page == "start" and not band.visible, "Escape: the desk, without the band")
+	# Le réglage des jours : pareil, et le choix ne bouge pas.
+	screen.open_options("trash")
 	await process_frame
-	await process_frame
-	var places: Array = shown.map(func(tile: Button) -> Rect2: return tile.get_global_rect())
-	check(places.all(func(place: Rect2) -> bool: return place.size.y > place.size.x * 1.4 and place.size.y > 600.0) and places[0].end.x < places[1].position.x and places[1].end.x < places[2].position.x and root.get_visible_rect().encloses(places[0].merge(places[2])), "three tall panels side by side, almost the whole screen")
-	check(not places[2].intersects(screen.quit_button.get_global_rect()), "the cross never sits on a panel")
+	var days: Control = screen.option_pages.trash
+	var now := func() -> Array: return days.choices.get_children().filter(func(button: Button) -> bool: return button.button_pressed).map(func(button: Button) -> String: return button.text)
+	check(screen.preview.visible and now.call() == ["60 jours"], "the days of the Poubelle: 60 by default")
+	days.choices.get_child(0).button_pressed = true
+	days.choices.get_child(0).pressed.emit()
+	for index in range(2):
+		await process_frame
+	check(now.call() == ["60 jours"] and screen.preview.title.text == "« 7 jours » : seulement sur Windows", "and it stays")
+	await press_escape()
+	check(screen.page == "trash", "Escape: back to the Poubelle")
+	await press_escape()
+	# « Réparer » (#479) : pareil.
+	screen.tiles.repair.pressed.emit()
+	for index in range(4):
+		await process_frame
+	var repair: Control = screen.option_pages.repair
+	check(screen.preview.visible and repair.is_visible_in_tree() and repair.state == repair.FOUND and repair.shown.size() == 4 and repair.fix_button.is_visible_in_tree() and repair.is_ancestor_of(root.gui_get_focus_owner()), "« Réparer » shows examples")
+	check(is_equal_approx(screen.options.get_global_rect().position.y, screen.preview.get_global_rect().end.y) and root.get_visible_rect().encloses(repair.fix_button.get_global_rect()), "under the band, inside the screen")
+	repair.fix_button.pressed.emit()
+	check(screen.preview.title.text == "« Réparer » : seulement sur Windows" and repair.state == repair.FOUND and not repair.working, "and repairs nothing")
+	check(screen.options_top.text == "Réparer" and root.title.ends_with("Réparer"), "with its name")
+	await press_escape()
+	check(screen.page == "start" and not screen.preview.visible, "Escape: the desk")
+	check(_files(trial) == before, "nothing written on the disk")
+	screen.tiles.play.grab_focus()
 	check(root.gui_get_focus_owner() == screen.tiles.play and OS.low_processor_usage_mode, "the keyboard starts on Jouer; a still screen is not drawn again")
 	# Rapport de plantage : vide pour l'instant.
 	screen.tiles.crash.pressed.emit()
@@ -64,11 +138,11 @@ func _run() -> void:
 	check(screen.page == "start" and screen.home.visible, "Escape goes back")
 	# 0.1.3.3 : l'engrenage de chaque application, et sa page vide, dont on sort toujours.
 	var gear_place: Rect2 = screen.gears.start.get_global_rect()
-	check(gear_place.position.x < 60.0 and gear_place.end.y < places[0].position.y and not screen.options.visible, "the gear, top left, above the panels")
+	check(gear_place.position.x < 60.0 and gear_place.end.y < place.call("instances").position.y and not screen.options.visible, "the gear, top left, above the panels")
 	for id: String in ["start", "crash"]:
 		screen.open(id)
 		screen.gears[id].pressed.emit()
-		check(screen.page == "options" and screen.options.is_visible_in_tree() and screen.options_title.text == screen.OPTIONS[id] and root.gui_get_focus_owner() == screen.options_back, "its own page: " + screen.OPTIONS[id])
+		check(screen.page == "options" and screen.options.is_visible_in_tree() and screen.options_title.is_visible_in_tree() and screen.options_title.text == screen.OPTIONS[id] and screen.options.is_ancestor_of(root.gui_get_focus_owner()), "its own page: " + screen.OPTIONS[id])
 		await press_escape()
 		check(screen.page == id and not screen.options.visible, "Escape: back where one was")
 		screen.gears[id].pressed.emit()
@@ -79,6 +153,8 @@ func _run() -> void:
 	var Copies: GDScript = load("res://scripts/world/world_copies.gd")
 	Copies.before_launch(trial.path_join("mondes.json"), "0.0.2.6", [])
 	# Au calme : le launcher d'abord, puis le jeu, cachés.
+	check(screen.app == null, "the game is not ready yet")
+	screen.set_process(true)
 	screen._last_action = -screen.QUIET_MS
 	var order := []
 	for index in range(3000):

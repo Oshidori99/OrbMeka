@@ -539,7 +539,7 @@ func open(file_path: String) -> void:
 	saved = []
 	folders = []
 	chosen = -1
-	var data := Files.read(path, _known)
+	var data := Files.read(path, _known, SIZES.keys())
 	if not data.is_empty():
 		if data.get("dossiers") is Array:
 			for each in data.dossiers.slice(0, FOLDERS_MAX):
@@ -600,4 +600,13 @@ static func read(data: Dictionary) -> Dictionary:
 		for key: String in SIZES[shape_id]:
 			if there.get(key) is float or there.get(key) is int:
 				made.tailles[shape_id][key] = clampi(int(there[key]), SIZES[shape_id][key][0], SIZES[shape_id][key][1])
+	_keep_unknown(made, data)
 	return made
+
+# 0.1.3.6 : ce qu'une version plus récente a ajouté à un pinceau y reste, sans servir ici. « tout » : une forme connue sans valeur juste reste absente.
+static func _keep_unknown(made: Dictionary, data: Dictionary) -> void:
+	for key: String in data:
+		if made.get(key) is Dictionary and data[key] is Dictionary:
+			_keep_unknown(made[key], data[key])
+		elif not made.has(key) and not key in SIZES:
+			made[key] = data[key]

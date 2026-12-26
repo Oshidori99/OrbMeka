@@ -1,7 +1,7 @@
 extends SceneTree
 # 0.1.3.4 (#441) : « Mes mondes » dans une instance (dossiers de chaque genre, un dossier ouvert, propriétés, ranger, monde bloqué, monde protégé d'une autre
 # version du jeu, réglages, dossier supprimé, monde déplacé dans l'explorateur), puis la même page dans le jeu principal ; en sombre puis en clair. Fenêtre
-# hors écran, sans clavier ni souris, faux APPDATA :
+# hors écran, sans clavier ni souris, faux APPDATA. 0.1.3.6 (#449) : un sous-dossier « Non » dans un dossier protégé (18 à 23) :
 #   & '<Godot>' --path . --position 20000,20000 --resolution 1280x720 --script res://tools/capture_dossiers.gd -- <dossier> [taille du texte] [dark ou light seulement]
 const Essais = preload("res://tools/essais.gd")
 const Catalog = preload("res://scripts/world/world_catalog.gd")
@@ -130,6 +130,7 @@ func _instance(trial: String, args: PackedStringArray, modes: Array) -> void:
 		app.show_folder_properties("Souvenirs/Été")
 		await shot("5_proprietes_du_dessus")
 		tree.set_guard("Souvenirs", false)
+		await _exceptions(app, tree)
 		app.arrange_world(lake, "Cabane du lac")
 		await shot("6_ranger_un_monde")
 		app.arrange_folder("Souvenirs/Été")
@@ -172,6 +173,35 @@ func _instance(trial: String, args: PackedStringArray, modes: Array) -> void:
 		tree.put(lake, "")
 	root.remove_child(app)
 	app.free()
+
+# Demandé, confirmé, puis ce qu'on en voit dans la liste, dans le dossier du dessus et dans une « Versions sécurisées ».
+func _exceptions(app: Control, tree: RefCounted) -> void:
+	for path: String in ["Souvenirs/Essais", "Vieux mondes/Essais", "Vieux mondes/Très vieux"]:
+		tree.create_folder(Folders.parent_of(path), path.get_file())
+	for name: String in ["Pont raté", "Tour penchée"]:
+		if tree.worlds_in("Souvenirs/Essais").size() < 2:
+			make(tree, "Souvenirs/Essais", name)
+	tree.set_guard("Souvenirs", true)
+	app.show_folder_properties("Souvenirs/Essais")
+	app.folder_choices.guard.buttons[false].pressed.emit()
+	await shot("18_exception_question")
+	app.question_choices.get_child(0).pressed.emit()
+	await shot("19_exception_proprietes")
+	app.show_folder_properties("Souvenirs")
+	await shot("20_proprietes_du_dossier_au_dessus")
+	app.leave_folder_page()
+	app.enter_folder("Souvenirs", "dossier:Souvenirs/Essais")
+	await shot("21_exception_dans_la_liste")
+	tree.set_guard("Vieux mondes/Essais", false)
+	app.enter_folder("Vieux mondes", "dossier:Vieux mondes/Essais")
+	await shot("22_exception_versions_securisees")
+	tree.set_old("Vieux mondes/Essais", "")
+	app.show_folder_properties("Vieux mondes/Essais")
+	await shot("23_deux_exceptions")
+	tree.set_old("Vieux mondes/Essais", Folders.YES)
+	tree.set_guard("Vieux mondes/Essais", true)
+	tree.set_guard("Souvenirs/Essais", true)
+	tree.set_guard("Souvenirs", false)
 
 func _main_game(trial: String, args: PackedStringArray, modes: Array) -> void:
 	var index := trial.path_join("Godot/app_userdata/OrbMeka/worlds.json")

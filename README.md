@@ -1,4 +1,4 @@
-# OrbMeka™ 0.1.3.5
+# OrbMeka™ 0.1.3.6
 
 Jeu de construction et d'exploration en 3D, fait avec Godot 4.7.2 (GDScript).
 Monde au terrain lisse qu'on peut creuser et sculpter, généré à partir d'une graine.
@@ -6,7 +6,25 @@ Monde au terrain lisse qu'on peut creuser et sculpter, généré à partir d'une
 ## Jouer
 - **Windows** : télécharger le zip de la dernière version dans les [Releases](../../releases), le décompresser en entier, puis lancer OrbMeka.exe
   (garder orbmeka_demarrage.dll à côté : elle évite un arrêt au premier lancement).
-- **Navigateur** : version Web sur itch.io.
+- **Navigateur** : [version Web sur itch.io](https://oshidori.itch.io/orbmeka). Il y manque une partie du jeu, voir juste dessous.
+
+## ⚠️ Ce qui n'existe pas sur le Web
+Le jeu complet est sur **Windows**. Dans un navigateur, on peut jouer, mais :
+
+| | Windows | Web |
+|---|:---:|:---:|
+| Jouer, explorer, construire, garder ses mondes | ✅ | ✅ |
+| Instances et « Mon jeu » : plusieurs jeux séparés | ✅ | ❌ |
+| Poubelle : reprendre un monde supprimé (60 jours par défaut, à choisir : de 7 jours à toujours) | ✅ | ❌ effacé pour toujours |
+| « Réparer » les mondes et les instances | ✅ | ❌ |
+| Installer et lancer une autre version du jeu | ✅ | ❌ |
+| De vrais dossiers de mondes, ouverts dans l'explorateur | ✅ | ❌ |
+| Choisir la sortie du son ; son étouffé sous l'eau, écho des grottes | ✅ | ❌ |
+| Régler la résolution 3D, essayer sans limite d'images par seconde | ✅ | ❌ |
+
+- **Instances, Poubelle et « Réparer » se regardent quand même** sur le Web : leurs vrais menus, avec des exemples.
+- **Tes mondes du Web sont dans le navigateur** : effacer ses données les efface aussi.
+- Au départ, le Web voit moins loin et sans ombres, pour rester fluide : à changer dans Paramètres → Vidéo.
 
 ## Ce que contient le jeu
 - **Monde** de 96 × 96 zones (768 m de côté), découpé en zones de 8 m chargées autour du joueur ;
@@ -37,8 +55,8 @@ Monde au terrain lisse qu'on peut creuser et sculpter, généré à partir d'une
 - **Carte** (O + M) et points de repère (M + R).
 - **Déplacements** : marcher, courir (plusieurs vitesses), se baisser, sauter, voler, nager, trois vues.
 - **Menus** : mondes enregistrés et sécurisés, de vrais dossiers de mondes dans une instance (Windows), paramètres
-  (qualité d'affichage, ombres, son, contrôles modifiables). Un écran de départ avec quatre applications :
-  Instances (Windows), Launcher, Jouer, Rapport de plantage (vide pour l'instant).
+  (qualité d'affichage, ombres, son, contrôles modifiables). Un écran de départ avec six applications :
+  Instances (Windows), « Réparer » (Windows), Launcher, Jouer, Rapport de plantage (vide pour l'instant) et Poubelle (Windows).
 
 ## Suite prévue
 - **0.1 — Enfin un jeu (presque)** : d'abord les paramètres (**0.1.1 — Aide et clavier**, **0.1.2 — Menus et réglages**,

@@ -38,7 +38,8 @@ func take(made: Node, mode: String) -> void:
 	var names := Launcher.names_from_history(FileAccess.get_file_as_string(Launcher.LOCAL_HISTORY))
 	screen.launcher_page.launcher.versions = Launcher.build_list(names.keys(), names)
 	screen.settings.values.theme_mode = mode
-	while screen.app == null or screen.launcher_page.busy():
+	# Avec les anciennes versions du jeu, ce programme n'ouvre pas le jeu (0.1.3.6).
+	while (screen.app == null and screen._game_here()) or screen.launcher_page.busy():
 		await process_frame
 
 # Entre dans path, puis reprend l'écran refait.
@@ -113,6 +114,10 @@ func _run() -> void:
 		Copies.send(Instances.index_of(""), step[0], Instances.index_of(step[1]), Instances.version_of(step[1]))
 	for step: Array in [[ids[0], first, "0.0.9.8"], [ids[1], first, "0.0.9.8"], [ids[2], oldest, "0.0.2.10"]]:
 		Copies.send(Instances.index_of(""), step[0], Instances.index_of(step[1]), step[2])
+	# « Mon jeu », ses anciens mondes déjà refusés : sa question a ses propres captures (capture_launcher_mon_jeu.gd).
+	var mine := Instances.make_default()
+	Instances.choose(mine)
+	Instances.answer_old_worlds("plus_tard")
 	screen = load("res://scenes/start.tscn").instantiate()
 	screen.online = false
 	root.add_child(screen)
@@ -157,7 +162,7 @@ func _run() -> void:
 			button.pressed.emit()
 		press.call("Mes débuts")
 		await shot("5_nouvelle_instance" + suffix)
-		press.call("Jeu principal")
+		press.call(Instances.MAIN)
 		press.call("Grande forêt")
 		await shot("5b_mondes_ranges" + suffix)
 		press.call("Par défaut › En famille")
@@ -168,7 +173,7 @@ func _run() -> void:
 		var many: Array = Copies.worlds_of(Instances.index_of(""))
 		for index in range(40):
 			many.append(many[index % 6].merged({"id": "long-%d" % index, "name": "Monde %d" % index}, true))
-		page.questions.ask_copy_to("Jeu principal", many, [{"path": "", "name": "Essais", "version": "0.0.9.32"}], func(_to: String, _ids: Array) -> void: pass)
+		page.questions.ask_copy_to("Mondes de « Mon jeu »", many, [{"path": "", "name": "Essais", "version": "0.0.9.32"}], func(_to: String, _ids: Array) -> void: pass)
 		await shot("5d_longue_liste" + suffix)
 		page.questions.close()
 		page.edit(first)
@@ -179,15 +184,21 @@ func _run() -> void:
 		await shot("7_copier_mondes" + suffix)
 		page.questions.close()
 		page.remove(first)
-		await shot("8_corbeille" + suffix)
+		await shot("8_poubelle" + suffix)
 		page.questions.close()
+		# Le launcher des anciennes versions du jeu.
+		await enter("", mode)
 		screen.open("launcher")
 		screen.launcher_page.show_tab("play")
 		while screen.launcher_page.busy():
 			await process_frame
+		await shot("9_launcher_anciennes" + suffix)
+		screen.launcher_page._ask_mine(Launcher.current_version())
+		await shot("9b_nouvelle_version" + suffix)
+		screen.launcher_page.worlds.close()
 		var seen: Dictionary = screen.launcher_page._look_at_worlds("0.0.9.8") if screen.launcher_page.copies() != null else {}
 		screen.launcher_page._ask_danger("0.0.9.8", seen)
-		await shot("9_zone_dangereuse" + suffix)
+		await shot("9c_zone_dangereuse" + suffix)
 		screen.launcher_page.worlds.close()
 		page.highlight(oldest)
 		page.enter(first)
@@ -217,7 +228,7 @@ func _run() -> void:
 		screen.launcher_page.old_box.button_pressed = true
 		await shot("15_anciennes_versions" + suffix)
 		screen.launcher_page.worlds.close()
-		await enter("", mode)
+		await enter(mine, mode)
 		# La même instance ouverte dans une autre fenêtre ; et des mondes dont la copie s'est arrêtée en route.
 		var held := family.path_join("launcher/ouverte-1.txt")
 		FileAccess.open(held, FileAccess.WRITE).close()
@@ -235,8 +246,12 @@ func _run() -> void:
 			screen.app.show_page(name)
 			await shot("13_jeu_%s" % name + suffix)
 		screen.app.leave_to_desk()
+	# Le monde se lit peut-être encore sur un autre fil : fermer au milieu donne des erreurs.
+	if ResourceLoader.load_threaded_get_status("res://scenes/world.tscn") == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		ResourceLoader.load_threaded_get("res://scenes/world.tscn")
 	root.remove_child(screen)
 	screen.free()
+	Instances.choose("")
 	OS.set_environment("APPDATA", real)
 	Essais.effacer(trial_name)
 	quit()

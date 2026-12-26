@@ -188,10 +188,11 @@ func _check_instance() -> void:
 	check(app.page == "worlds" and app._selected_folder() == "Souvenirs" and app.world_line.text.contains("Protégé") and app.world_list.get_item_tooltip(app.world_list.get_selected_items()[0]).contains("Versions sécurisées"), "Échap: back to the list, which says it too")
 	tree.create_folder("Souvenirs", "Printemps")
 	app.show_folder_properties("Souvenirs/Printemps")
-	check(app.folder_choices.guard.buttons[true].button_pressed and app.folder_choices.guard.buttons[false].disabled and app.folder_choices.guard.text.text.contains("« Souvenirs »") and app.folder_choices.old.text.text.contains("« Souvenirs »"), "what comes from the folder above is shown, with its name")
+	check(app.folder_choices.guard.buttons[true].button_pressed and not app.folder_choices.guard.buttons[false].disabled and not app.folder_choices.old.buttons[""].disabled and app.folder_choices.guard.text.text.contains("« Souvenirs »") and app.folder_choices.old.text.text.contains("« Souvenirs »"), "what comes from the folder above is shown, with its name")
 	app.folder_choices.guard.buttons[true].pressed.emit()
 	check(Folders.property(data, "Souvenirs/Printemps").get("protege") == null, "nothing written for what is already given")
 	app.leave_folder_page()
+	await _check_exception(tree, data)
 	# Supprimer un monde protégé : refusé, avec la façon de faire.
 	app.enter_folder("Souvenirs")
 	check(app.world_list.get_item_tooltip(0).contains("vient du dossier « Souvenirs »"), "over a folder: where its properties come from")
@@ -269,6 +270,60 @@ func _check_instance() -> void:
 	check(DirAccess.dir_exists_absolute(data.path_join("mondes/Souvenirs")) and app.list_message.text.contains("contient encore"), "never one with worlds")
 	await stop()
 
+# 0.1.3.6 (#449) : « Non » dans un dossier protégé : demandé d'abord ; annuler ne change rien ; l'image et les mots le disent partout.
+func _check_exception(tree: RefCounted, data: String) -> void:
+	tree.create_folder("Souvenirs", "Essais")
+	tree.create_folder("Souvenirs/Essais", "Dedans")
+	tree.create_in = "Souvenirs/Essais"
+	var id: String = tree.create_world("À jeter", "7").id
+	tree.create_in = ""
+	var guard: Dictionary = app.folder_choices.guard
+	var image := func(path: String) -> String: return app.folder_image(path).resource_path.get_file()
+	app.show_folder_properties("Souvenirs/Essais")
+	var before := file_prints(data)
+	for cancel: Callable in [func() -> void: app.question_cancel.pressed.emit(), escape]:
+		guard.buttons[false].pressed.emit()
+		check(app.page == "copies_question" and app.question_message.text.contains("supprimer son monde") and app.question_message.text.contains("« Souvenirs », lui, reste protégé") and app.question_cancel.has_focus(), "« Non » asks first, and says what it changes")
+		await cancel.call()
+		check(app.page == "folder_properties" and guard.buttons[true].button_pressed and not guard.buttons[false].button_pressed and guard.buttons[true].has_focus() and image.call("Souvenirs/Essais") == "mondes_dossier_versions_protege.png", "cancelled: the page is as before")
+		check(file_prints(data) == before and tree.guarded(id), "and nothing changed on the disk")
+	guard.buttons[false].pressed.emit()
+	answer("Ne plus protéger")
+	check(app.page == "folder_properties" and guard.buttons[false].button_pressed and guard.buttons[false].has_focus() and guard.text.text.contains("« Souvenirs », lui, est protégé") and Folders.property(data, "Souvenirs/Essais").get("protege") == false and not tree.guarded(id), "confirmed: « Non », and it says it is an exception")
+	check(image.call("Souvenirs/Essais") == "mondes_dossier_versions_exception.png" and app.folder_image_view.texture == app.folder_image("Souvenirs/Essais") and image.call("Souvenirs/Printemps") == "mondes_dossier_versions_protege.png", "an open padlock, only on this one")
+	app.folder_choices.old.buttons[""].pressed.emit()
+	check(app.page == "folder_properties" and tree.old_of("Souvenirs/Essais").is_empty() and app.folder_choices.old.text.text.contains("Fait exception") and image.call("Souvenirs/Essais") == "mondes_dossier_exception.png", "« Versions sécurisées »: « Non » without a question, nothing can be lost")
+	check(app.folder_tip("Souvenirs/Essais", 1).contains("Pas protégé, même dans « Souvenirs »") and app.folder_tip("Souvenirs/Essais", 1).contains("Pas « Versions sécurisées »"), "said over the folder")
+	app.show_folder_properties("Souvenirs/Essais/Dedans")
+	check(guard.buttons[false].button_pressed and guard.text.text.contains("Vient du dossier « Essais »") and image.call("Souvenirs/Essais/Dedans") == "mondes_dossier_exception.png", "what is inside takes its « Non »")
+	guard.buttons[true].pressed.emit()
+	check(app.page == "folder_properties" and tree.guard_of("Souvenirs/Essais/Dedans").get("from") == "Souvenirs/Essais/Dedans" and image.call("Souvenirs/Essais/Dedans") == "mondes_dossier_protege.png", "and can be « Oui » again, without a question")
+	app.show_folder_properties("Souvenirs")
+	check(guard.text.text.contains("Sauf « Essais »."), "the folder above names its exception")
+	app.leave_folder_page()
+	# Le monde de l'exception se supprime ; pas celui d'à côté.
+	app.enter_folder("Souvenirs/Essais")
+	pick(id)
+	app.delete_button.pressed.emit()
+	check(app.page == "delete", "its world can be deleted")
+	app.cancel_world_action()
+	# Rangée dans un autre dossier protégé : protégée, et c'est dit.
+	tree.create_folder("", "Coffre")
+	tree.set_guard("Coffre", true)
+	app.enter_folder("Souvenirs")
+	pick("dossier:Souvenirs/Essais")
+	app.move_button.pressed.emit()
+	put_in("Coffre")
+	check(app.list_message.text.contains("et protégé") and tree.guarded(id) and image.call("Coffre/Essais") == "mondes_dossier_protege.png", "put in another protected folder: protected again, and it is said")
+	# « Oui » choisi pour ce dossier lui-même : la même question, sans dossier du dessus.
+	app.show_folder_properties("Coffre")
+	guard.buttons[false].pressed.emit()
+	check(app.page == "copies_question" and not app.question_message.text.contains("reste protégé"), "a protected folder at the top: asked too")
+	answer("Ne plus protéger")
+	check(not tree.guarded(id) and image.call("Coffre/Essais") == "launcher_dossier.png", "nothing protected any more: ordinary folders")
+	tree.delete_world(id)
+	tree.delete_folder("Coffre")
+
 func _check_old_worlds(tree: RefCounted, _data: String) -> void:
 	var options := Generation.defaults()
 	options.version = Generation.VERSION - 1
@@ -285,6 +340,13 @@ func _check_old_worlds(tree: RefCounted, _data: String) -> void:
 	app.settings.values.hide_old_worlds = "on"
 	app.refresh_world_list()
 	check(rows().is_empty() and app.list_message.text.contains("1 ancien monde caché"), "« Cacher les anciens mondes »: hidden in the main one, and it is said")
+	# 0.1.3.6 (#449) : dans un sous-dossier « Non » de la principale : visible, et il y reste.
+	tree.create_folder("Versions sécurisées", "À part")
+	app.show_folder_properties("Versions sécurisées/À part")
+	app.folder_choices.old.buttons[""].pressed.emit()
+	tree.put(old, "Versions sécurisées/À part")
+	app.enter_folder("Versions sécurisées/À part")
+	check(rows() == ["Ancien"] and tree.places[old] == "Versions sécurisées/À part" and not app.list_message.text.contains("caché"), "in an exception to the main one: never hidden, and it does not move")
 	# Déplacé par le joueur dans une « Versions sécurisées » simple : toujours visible.
 	tree.create_folder("", "Vieux")
 	tree.set_old("Vieux", Folders.YES)
@@ -314,8 +376,9 @@ func _check_old_worlds(tree: RefCounted, _data: String) -> void:
 	pick(old)
 	app.open_selected_world()
 	check(app.page == "old_world_confirm" and Copies.count(tree.world_folder(old)) == 0, "same version: the usual warning")
+	check(not app.old_world_bare_button.visible, "protected: no way to open it without a copy")
 	app.pages.old_world_confirm.find_children("*", "Button", true, false)[0].pressed.emit()
-	check(app.loading_id == old and Copies.count(tree.world_folder(old)) == 1, "« Ouvrir quand même »: the copy first")
+	check(app.loading_id == old and Copies.count(tree.world_folder(old)) == 1, "« Ouvrir en faisant une sauvegarde »: one copy, not two")
 	app.finish_loading()
 	app.return_to_worlds()
 	await process_frame

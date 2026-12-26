@@ -31,6 +31,9 @@ Suivi du travail : GitHub Project https://github.com/users/Oshidori99/projects/1
 - **Plans pensés pour les agents en parallèle** (choix de l'utilisateur, 24.12) : dans chaque version, choisir des tâches qui touchent des
   **fichiers différents**, et écrire à côté de chacune ses fichiers et son agent. Deux tâches sur le même fichier : le même agent, l'une après
   l'autre, ou deux versions différentes. Un gros fichier que tout le monde touche (ex. scripts/menus/app.gd) : le découper d'abord, si ça en vaut la peine.
+- **Noms des quatre chiffres d'une version du jeu** (choix de l'utilisateur, 26.12) : **majeure . étape . série . lot**. La 0.1.3.6 = majeure 0, étape 1, série 3, lot 6 :
+  « le lot 6 de la série 3 » ; la 0.1.3.7 = « le prochain lot » ; la 0.1.4 = « la prochaine série » ; la 0.2 = « la prochaine étape ». Il dit qu'il va les oublier :
+  les lui rappeler dès qu'il le demande, et écrire quand même le numéro à côté.
 - Toujours dire ce qu'est une issue à côté de son numéro (ex. « #291 vie : ortie et recul »), jamais le numéro seul.
 - **Modèle et effort** (12.12, revu le 13.12) : l'utilisateur ne peut pas changer de modèle en cours de route (ça arrête tout) :
   **un seul modèle par chat** ; changer de modèle = **nouveau chat**. Claude **conseille** le modèle et l'effort de chaque
@@ -109,38 +112,41 @@ Suivi du travail : GitHub Project https://github.com/users/Oshidori99/projects/1
     + mondes-versions/ (jamais lus par les anciennes versions) ; sous-dossiers et exceptions dans mondes-dossiers.json ;
   - launcher : launcher/ (versions installées ; bibliotheque.json : versions jouées, enregistrées et dossiers ; retour.json : mondes à relire après une autre version ;
     partie-en-cours.json (0.1.3.5) : pareil, pendant qu'une version du jeu 0.1.3.2 ou plus joue dans le jeu principal).
-  - instances (0.1.3.3, #442, Windows ; scripts/launcher/instances.gd) : à côté du dossier OrbMeka (« Jeu principal », jamais déplacé ni renommé),
-    OrbMeka-versions/OrbMeka-instances-<LAYOUT>/ : de vrais dossiers, une instance = « <nom> » (avant la 0.1.3.5 : « <nom> - <version> ») avec instance.json et les mêmes données que
-    ci-dessus. **Un launcher par instance (0.1.3.5, #445)** : ses versions du jeu dans versions-du-jeu/<version>/ (liens physiques vers celles déjà sur le PC ;
-    OrbMeka.jeu, sans double-clic, avant la 0.1.3.5), sa bibliothèque dans launcher/. Données lues par un lien Windows (launcher/liens/) et APPDATA. **En 0.1.3.4 ou plus (#441), ses mondes sont dans de vrais dossiers** (format :
+  - instances (0.1.3.3, #442, Windows ; scripts/launcher/instances.gd) : à côté du dossier OrbMeka (« Jeu principal », à l'écran « Anciennes versions du jeu » depuis la 0.1.3.6 ; jamais déplacé ni renommé ; la 0.1.3.6 et les suivantes jouent dans l'instance « Mon jeu », #448),
+    OrbMeka-bureau/instances/ (#463 ; avant la 0.1.3.6 : OrbMeka-versions/OrbMeka-instances-1/, amenées au premier départ, `_bring`) : de vrais dossiers, une instance = « <nom> » (avant la 0.1.3.5 : « <nom> - <version> ») avec instance.json et les mêmes données que
+    ci-dessus. **Un launcher par instance (0.1.3.5, #445)** : ses versions du jeu dans launcher/versions/<version>/ (avant la 0.1.3.6 : versions-du-jeu/ ; liens physiques vers celles déjà sur le PC ;
+    OrbMeka.jeu, sans double-clic, avant la 0.1.3.6), sa bibliothèque dans launcher/. Données lues par un lien Windows (launcher/liens/) et APPDATA. **En 0.1.3.4 ou plus (#441), ses mondes sont dans de vrais dossiers** (format :
     scripts/launcher/world_folders.gd ; catalogue : scripts/world/world_tree.gd ; passage des trois listes aux dossiers et retour : world_layout.gd) : mondes/<dossiers…>/<monde>/, propriétés
-    d'un dossier dans dossier.json (« versions_securisees », « protege »), copies à part dans mondes-copies/<monde>/ ; worlds.json = seulement les mondes posés directement dans mondes/,
-    mondes-versions.json = seulement des noms (pour le launcher de la 0.1.3.3). Trois numéros à part : le jeu, `LAUNCHER`, `LAYOUT`. Le « bureau » = l'écran de départ.
-    Paramètres du bureau, d'Instances, du launcher et du rapport de plantage (engrenages, vides pour l'instant) : OrbMeka-versions/OrbMeka-parametres/<app>/ (Instances.own_settings).
+    d'un dossier dans dossier.json (« versions_securisees », « protege », « exception_dans » pour un sous-dossier « Non »), copies à part dans copie-des-mondes/<monde>/ (mondes-copies/ dans une instance en 0.1.3.4 ou 0.1.3.5 : toujours passer par Folders.copies_root) ; worlds.json = seulement les mondes posés directement dans mondes/,
+    mondes-versions.json = seulement des noms (pour le launcher de la 0.1.3.3). Trois numéros à part : le jeu, `DESK` (le bureau et ses applications ; avant la 0.1.3.6 : le launcher), `LAYOUT`. Le « bureau » = l'écran de départ.
+    OrbMeka-bureau/ a aussi parametres/ (ceux du bureau), applications/<app>/ (Instances.own_settings ; dont la Poubelle), sauvegardes/ (completes, avant-reparation), organisation.json (son numéro) et LISEZ-MOI.txt (à quoi sert chaque dossier : le compléter avec chaque nouveau dossier, `BUREAU_README_TEXT`).
   - cache : cache/graines/ (0.0.9.21, plan de la graine, au plus 4 fichiers, effaçable : jamais une donnée du monde).
 
 ## Sécurité des données du joueur (prioritaire ; choix de l'utilisateur, 25.12)
 Tout est dans %APPDATA%/Godot/app_userdata/. **Aucun monde ne doit jamais être perdu**, dans aucune version.
-- **`OrbMeka` = le jeu principal, l'ancienne organisation** : jamais déplacé, renommé ni réorganisé ; toutes les versions, même les anciennes, le
+- **`OrbMeka` = le jeu principal, l'ancienne organisation** : jamais déplacé, renommé ni réorganisé ; toutes les versions jusqu'à la 0.1.3.5 le
   lisent là. Ses fichiers gardent leurs noms et leurs places (une donnée nouvelle s'ajoute à côté, elle ne remplace rien).
-- **Tout ce qui change l'organisation des fichiers et des dossiers va dans `OrbMeka-versions`**, jamais dans `OrbMeka` (ex. les réglages rangés par thème :
+- **Tout ce qui change l'organisation des fichiers et des dossiers va dans `OrbMeka-bureau`**, jamais dans `OrbMeka` (ex. les réglages rangés par thème :
   seulement dans les instances).
-- **`OrbMeka-instances-1` = l'organisation numéro 1** (`LAYOUT`, écrit aussi dans instance.json : « rangement »), pas la version du jeu. Une nouvelle organisation
-  = **un nouveau dossier à côté** (`OrbMeka-instances-2`…) : les instances y sont copiées puis adaptées, l'ancien dossier reste intact. Un ajout que la
-  0.1.3.3 supporte sans rien abîmer garde le numéro. La 0.1.3.4 reste au 1 (son choix) ; si ce n'est pas possible sans risque, le lui dire avant de coder.
+- **L'organisation des instances a un numéro** (`LAYOUT`, 1 ; dans instance.json : « rangement »), pas la version du jeu ; celle du bureau a le sien (organisation.json). **Plus de nouveau dossier à chaque organisation**
+  (choix de l'utilisateur, 26.12) : un numéro de plus, une sauvegarde avant (automatique pour un très gros changement), puis la mise à jour des fichiers (#464). Un ajout que la 0.1.3.3 supporte sans rien abîmer
+  garde le numéro. Si ce n'est pas possible sans risque, le lui dire avant de coder.
 - **Une copie avant tout changement** : version d'une instance changée, version plus ancienne lancée, copie de sécurité reprise, fichiers renommés. Une
   conversion ratée remet tout comme avant ; écrire à côté puis remplacer, jamais un fichier à moitié écrit.
+- **« Réparer » suit l'organisation des fichiers** (choix de l'utilisateur, 26.12) : à chaque changement de l'organisation des fichiers ou des dossiers (nouveau fichier, nom, place, format),
+  mettre à jour dans la même version scripts/launcher/repair.gd et ses tests (tests/reparer*_test.gd), et regarder aussi la Poubelle (trash_bin.gd) et « Tout sauvegarder » (backup.gd).
 - **Un programme n'ouvre jamais les mondes d'une instance d'une autre version** : il lance cette version-là. Ne jamais toucher à ce qui vient d'un numéro plus grand.
 - **worlds.json** : un monde dont le dossier a bougé y est recréé **vide** par les versions 0.0.5.20 à 0.1.3.3 : ne jamais y laisser un monde rangé ailleurs. Un monde quitte sa
   liste **avant** de bouger, et n'entre dans une liste qu'**après** être arrivé (world_layout.gd). Vrai code des anciennes versions : `py -3.13 tools\essais_versions\essais.py`.
-- **Une ancienne version du jeu dans une instance** (avant la 0.1.3.5) : seulement si sa case est cochée, et seulement par le launcher (OrbMeka.jeu) ; un double-clic
+- **Une ancienne version du jeu dans une instance** : avant la 0.1.3.5, seulement si sa case est cochée ; avant la 0.1.3.6, seulement par le launcher (OrbMeka.jeu) ; un double-clic
   ouvrirait les mondes du jeu principal. Ne jamais lui rendre son nom en .exe.
-- **Supprimer** : une instance va dans la corbeille de Windows, jamais effacée pour de bon, sauf ses versions du jeu (elles se retéléchargent) ; jamais celle où l'on est,
+- **Supprimer** : une instance, ou un monde d'une instance, va dans la Poubelle du bureau (0.1.3.6 ; 60 jours par défaut, annoncé puis effacé un autre jour), sauf les versions du jeu (elles se retéléchargent) ; jamais celle où l'on est,
   ni le jeu principal.
 - **Liens Windows** (launcher/liens/, shader_cache d'une instance) : enlever le lien seul, jamais effacer en passant à travers. Adresse d'un dossier : au plus 252
   lettres, sinon le moteur le croit vide, sans erreur.
 - **orbmeka_demarrage.dll** reste à côté d'OrbMeka.exe (arrêt brutal au premier lancement sinon) : vérifier qu'elle est dans le zip Windows de chaque Release.
-- **Essais** : jamais sur les vrais mondes ni les vraies instances ; un faux APPDATA dans res://.godot/essais/, effacé à la fin.
+- **Essais** : jamais sur les vrais mondes ni les vraies instances ; un faux APPDATA dans res://.godot/essais/, effacé à la fin. Avant d'écrire, d'effacer ou de renommer, un essai demande `Essais.dedans(chemin, dossier d'essai)`
+  (tools/essais.gd) : une adresse vide veut dire la racine du projet (onze fichiers effacés ainsi le 26.12, tous remis).
 
 ## Le monde aujourd'hui
 - Terrain lisse sculptable (scripts/terrain/smooth_terrain.gd) : zones de 8 × 8 × 8 m (scripts/terrain/world_zones.gd) ; chaque bloc de 1 m est
@@ -216,8 +222,10 @@ Web : ne pas mesurer dans le navigateur intégré de Claude (environ 1 FPS) ni y
   tests de ce qui a changé.
 - **Tous les tests GitHub une version sur 3** : `[tests]` à la fin du titre du commit (l'Action Dev les lance alors ; aussi à la main), push sur
   `dev`, attendre son résultat et corriger (un nouveau push arrête ces tests : préparer la suite sans rien envoyer) ; publier **une fois verte**.
+- **Ne jamais s'arrêter pendant une attente** (choix de l'utilisateur, 26.12) : pendant des tests GitHub, ou tout autre long essai, faire en même temps la suite déjà prévue et acceptée, pour gagner du temps ; avec un
+  sous-agent si besoin. Toujours sans push (il arrêterait les tests GitHub), et sans changer les fichiers en train d'être testés sur le PC.
 - **Aussi avec tous les tests**, sans attendre la 3e : la **dernière version d'une série**, et la correction d'un **bug grave**.
-  Compteur dans la mémoire (publish-every-third.md) ; derniers tests complets : 0.1.3.5 (elle touche toutes les instances), les prochains : 0.1.3.8.
+  Compteur dans la mémoire (publish-every-third.md) ; derniers tests complets : 0.1.3.6 (elle range autrement toutes les instances), les prochains : 0.1.3.9 (fin de la série).
 - **Toujours le plus d'agents possible, d'office** (choix de l'utilisateur, 25.12) : dès qu'un travail se découpe, lancer autant de sous-agents que c'est
   utile et sûr, sans attendre qu'il le demande ; s'il le demande, c'est oui d'avance. Seule exception : un risque (mémoire, même fichier, données du
   joueur) ou une contre-indication de Claude (petite tâche, étapes qui dépendent l'une de l'autre) : le dire alors en une ligne. Limites juste dessous.
@@ -275,16 +283,18 @@ L'utilisateur peut lancer Claude Code dans le cloud depuis son téléphone, sur 
     #274 (durées, dans « Réglages du joueur ») ; finie avec la 0.1.2.6 (pinceau #370, petites images des Contrôles #275) ;
     #425 : la frise d'images de l'accueil est enlevée (choix de l'utilisateur, 0.1.2.4), le « 0.1 » en pierre et ses deux lignes restent.
   - 0.1.3 : **plan et choix de l'utilisateur dans docs/ORGANISATION-0.1.3.md** (le lire d'abord, le tenir à jour). 0.1.3.3 : instances (#442) ; 0.1.3.4 (effort extra) : vrais
-    dossiers de mondes, dans les instances (#441) ; 0.1.3.5 : un launcher par instance (#445) ; 0.1.3.6 : instance par défaut « Mon jeu » (#448), page Stockage, « Tout voir » (#446),
-    sons (#447), sous-dossier en exception (#449) ; 0.1.3.7 : Poubelle (#444) ; 0.1.3.8 : barre de chargement (#408), clic droit du pinceau, menu pause (#196, #197) ; 0.1.3.9 : profils (#271) ;
+    dossiers de mondes, dans les instances (#441) ; 0.1.3.5 : un launcher par instance (#445) ; 0.1.3.6 : instance par défaut « Mon jeu » (#448), Poubelle
+    (#444), « Réparer » (#450), sous-dossier en exception (#449) ; 0.1.3.7 : tout le bureau, dont Instances et launcher séparés du jeu (#237) ; 0.1.3.8 : tout ce qui touche au jeu
+    (#196, #197, #408, #446) ; 0.1.3.9, fin de série : profils (#271), rapport de plantage (#313) ;
     #410 (effets préparés à l'export : **seulement quand l'utilisateur n'est pas devant son PC**, l'éditeur s'ouvre en grand).
-  - 0.1.4 : #373 (barre de chargement) ; #129 et #156 (distances) avec un texte dans Paramètres.
+  - 0.1.4 : #373 (barre de chargement) ; #129 et #156 (distances) avec un texte dans Paramètres ; #453 (application « Notifications »).
   - 0.1.5 : #368 (vraie couronne en or : **rappeler à l'utilisateur de régler Opus max** ; mère de Nekoshi « Mère Neko-chan », déesse, qui se
     passe la couronne avec lui) avec #374 (arrivée de Nekoshi), #366 (barre « Amour » et petits), #399 (fibres), #240 (faim), #312 (torche plus
     solide), #187 (herbes et fleurs), #414 (petites suites des animaux).
-  - 0.1.6 : #336 (détecteur gratuit les premiers jours), #439 (pinceau : petits angles, pentes, poser avec les formes : à confirmer). 0.1.8 : #359 (terrain). 0.1.9 : #195 (cascades, avec l'eau réaliste #124).
-  - Après les trois séries de gameplay, vers la 0.2 : #334 (célestes enfermés) ; reportés aussi le 24.12 : la suite du panneau de commandes (#199, #436)
-    et le saut plus réaliste (#438 : valeurs déjà essayées, notées dans l'issue).
+  - 0.1.6 : #199 et #436 (suite du panneau de commandes), #336 (détecteur gratuit les premiers jours), #439 (pinceau : petits angles, pentes, poser avec les formes : à confirmer). 0.1.8 : #359 (terrain). 0.1.9 : #195 (cascades, avec l'eau réaliste #124).
+  - 0.1.5 aussi : #438 (saut plus réaliste : valeurs déjà essayées, notées dans l'issue).
+  - Milestone « 0.2… » (26.12) : tout ce qui ira dans la 0.2, pas encore rangé ; à trier avec l'utilisateur quand on y sera : #334 (célestes enfermés), #454 (vrai écran d'accueil),
+    #443 (mods : sécurité à décider d'abord). Le téléphone (#168) est dans « À venir ».
   - Toujours garder ouvertes, comme rappel : #43 (optimisation) et #44 (sécurité). La 0.1 est un repère, pas une série.
 - **0.1.1 — Paramètres 3** : finie avec la 0.1.1.3 (clavier #139, #286, #287, #288 et monde de test #289). Accueil de la
   série suivante : SERIES_NAME (scripts/menus/menu_showcase.gd). Carnet : les à-côtés d'une case directement sous elle.
@@ -297,6 +307,8 @@ L'utilisateur peut lancer Claude Code dans le cloud depuis son téléphone, sur 
 1. Numéro dans project.godot (config/version) et en tête de docs/README.md et README.md.
    Mettre à jour la vitrine de l'accueil (section VITRINE de scripts/menus/menu_showcase.gd).
 2. Entrée en haut de docs/HISTORIQUE.txt : « X.Y.Z — Titre court », puis un point par nouveauté (« Rythme de publication »).
+   **Panneau d'attention** (choix de l'utilisateur, 26.12) : une version qui range autrement les fichiers du joueur a toujours un point « <quoi> (panneau jaune|orange|rouge) : <explication> », lu par le launcher ;
+   Claude choisit la couleur, d'après scripts/launcher/version_signs.gd (orange : des fichiers bougent ou changent de nom ; rouge : un monde peut perdre quelque chose, ou pas de retour possible).
 3. Section dans docs/README.md : ce qui change, tests réussis, ce qui reste à tester. À la fin d'une série, ses sections vont
    dans docs/anciennes-versions/<série>.md (docs/README.md garde la série en cours et le guide).
 4. Items dans le GitHub Project : « In Progress » avant de coder, puis « Done », ou « À continuer » si ce n'est pas fini.

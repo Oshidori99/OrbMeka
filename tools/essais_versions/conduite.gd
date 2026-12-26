@@ -7,8 +7,16 @@ extends SceneTree
 # Aucune imitation : seulement les fonctions de cette version. Deux exceptions, faute de pouvoir ouvrir les menus ou la partie 3D sans fenêtre ni images :
 # « jouer » (les écritures de world.gd : save_now, avec les fonctions de cette version) et « vider_supprime » (les lignes de app_copies.gd, recopiées).
 # « ecran_… » (0.1.3.5, #445) : le vrai écran de départ, avec ses pages Launcher et Instances ; il va jusqu'au moment où le jeu (main.tscn) se charge.
-# Sécurité : arrêt immédiat si les données, ou un chemin reçu, ne sont pas dans .godot/essais/.
-const SAFE := "/.godot/essais/"
+# « tuer_au_depart » (dans la demande) : pareil que « tuer », mais dès l'ouverture, avant même qu'il ne choisisse son instance.
+# Sécurité : arrêt immédiat si les données, le dossier courant ou un chemin reçu ne sont pas dans les dossiers du banc : <projet>/.godot/essais/v/ (les boîtes)
+# et anciennes/ (le code des versions). Une adresse vide veut dire le dossier courant (le 26.12, un essai a effacé onze fichiers du projet) : refusée partout.
+const BOXES := "v"
+const CODES := "anciennes"
+# Ce qui doit être une adresse complète, et les actions qui changent l'instance reçue.
+const WHOLE := ["sortie", "signe", "fin", "journal", "demande", "existe", "absent", "dossiers"]
+const ON_INSTANCE := ["instance_ranger", "instance_version", "instance_preparer", "instance_jeter", "instance_maison"]
+# Des noms : jamais vides, jamais « .. ».
+const NAMES := ["monde", "nom", "copie", "dossier"]
 const PLACES := ["res://scripts/world/", "res://scripts/launcher/", "res://scripts/menus/", "res://scripts/terrain/", "res://scripts/animals/", "res://scripts/"]
 var data := ""
 var Catalog: GDScript
@@ -25,8 +33,10 @@ var tree := false
 func _initialize() -> void:
 	data = OS.get_user_data_dir().replace("\\", "/")
 	var args := OS.get_cmdline_user_args()
-	if not _safe(data) or args.is_empty() or not _safe(args[0]):
-		printerr("ARRET : pas un dossier d'essai : ", data)
+	# « --path » : le code de la version est le dossier courant ; ce qu'une adresse vide du jeu abîmerait serait là, et essais.py le verrait.
+	var current := DirAccess.open(".").get_current_dir()
+	if not _safe(data) or args.is_empty() or not _safe(args[0]) or not (_safe(current + "/x", CODES) or _safe(current + "/x")):
+		printerr("ARRET : pas un dossier d'essai : ", data, " ; ", current)
 		quit(3)
 		return
 	var asked: Variant = JSON.parse_string(FileAccess.get_file_as_string(args[0]))
@@ -45,7 +55,14 @@ func _initialize() -> void:
 	Instances = _script("instances.gd")
 	# Comme l'écran de départ de cette version, avant tout le reste (start_screen.gd).
 	if Instances != null:
+		if asked.has("tuer_au_depart"):
+			if not _unsafe_value(asked.tuer_au_depart).is_empty() or not _unsafe_keys(asked.tuer_au_depart).is_empty():
+				printerr("ARRET : chemin hors des essais.")
+				quit(3)
+				return
+			_arm(asked.tuer_au_depart)
 		Instances.begin()
+		_disarm()
 		data = OS.get_user_data_dir().replace("\\", "/")
 		if not _safe(data) or (Instances.on() and not _safe(Instances.common)):
 			printerr("ARRET : instances hors des essais : ", Instances.common)
@@ -53,14 +70,13 @@ func _initialize() -> void:
 			return
 	var results := []
 	for action: Dictionary in asked.actions:
-		var wrong := _unsafe_value(action)
+		var wrong := _unsafe_action(action)
 		if not wrong.is_empty():
-			printerr("ARRET : chemin hors des essais : ", wrong)
+			printerr("ARRET : chemin hors des essais, ou vide : ", wrong)
 			quit(3)
 			return
 		if action.has("tuer"):
-			_killer = Thread.new()
-			_killer.start(_kill_when.bind(action.tuer))
+			_arm(action.tuer)
 		var start := Time.get_ticks_usec()
 		var result: Variant = null
 		if str(action.faire).begins_with("ecran"):
@@ -71,10 +87,7 @@ func _initialize() -> void:
 			result = _do(action)
 		if result is Dictionary:
 			result["duree_us"] = Time.get_ticks_usec() - start
-		if _killer != null:
-			_stop = true
-			_killer.wait_to_finish()
-			_killer = null
+		_disarm()
 		_close()
 		results.append(result if result is Dictionary else {"ok": false, "erreur": "erreur de script dans « %s »" % action.faire})
 	var file := FileAccess.open(asked.sortie, FileAccess.WRITE)
@@ -84,12 +97,43 @@ func _initialize() -> void:
 
 # --- Sécurité ---
 
-func _safe(path: String) -> bool:
-	return path.replace("\\", "/").contains(SAFE) and not path.contains("..")
+# Une adresse complète, à l'intérieur du dossier d'essai du banc (trouvé depuis ce fichier-ci : tools/essais_versions/).
+func _safe(path: String, place := BOXES) -> bool:
+	var whole := path.replace("\\", "/").to_lower()
+	var ours: String = (get_script().resource_path.get_base_dir().get_base_dir().get_base_dir() + "/.godot/essais/%s/" % place).to_lower()
+	return ours.substr(1, 2) == ":/" and whole.begins_with(ours) and whole.length() > ours.length() and not whole.contains("..")
+
+# "" : rien à redire.
+func _unsafe_action(action: Dictionary) -> String:
+	var name := str(action.get("faire", ""))
+	if name in ON_INSTANCE and not _safe(str(action.get("instance", ""))):
+		return "%s, instance « %s »" % [name, action.get("instance", "")]
+	# Recevoir un monde : "" est le jeu principal (Instances.index_of), un faux lui aussi ; sinon, une adresse complète.
+	if name == "instance_recevoir" and not (action.get("instance") is String and (action.instance.is_empty() or _safe(action.instance))):
+		return "%s, instance « %s »" % [name, action.get("instance", "")]
+	if name == "appeler" and action.get("avec", []).any(func(each: Variant) -> bool: return each is String and each.strip_edges().is_empty()):
+		return "%s, un argument vide" % action.get("fonction", "")
+	for part: Variant in [action, action.get("tuer", {})]:
+		var wrong := _unsafe_keys(part)
+		if not wrong.is_empty():
+			return "%s, %s" % [name, wrong]
+	return _unsafe_value(action)
+
+func _unsafe_keys(asked: Dictionary) -> String:
+	for key: String in asked:
+		var said := str(asked[key])
+		if (key in WHOLE and not _safe(said)) or (key in NAMES and (said.strip_edges().is_empty() or said.contains(".."))):
+			return "%s « %s »" % [key, said]
+	return ""
+
+# Le mot « ARRET » fait échouer l'essai (banc.py : _relire).
+func _refused(path: String) -> Dictionary:
+	printerr("ARRET : hors des essais, ou vide : « %s »" % path)
+	return {"ok": false, "erreur": "hors des essais : « %s »" % path}
 
 # Un chemin complet (C:/…, C:\…) n'importe où dans la demande.
 func _unsafe_value(value: Variant) -> String:
-	if value is String and value.substr(1, 1) == ":" and not _safe(value):
+	if value is String and value.substr(1, 1) == ":" and not _safe(value) and not _safe(value, CODES):
 		return value
 	if value is Array or value is Dictionary:
 		for each: Variant in value if value is Array else value.values():
@@ -103,9 +147,19 @@ func _unsafe_value(value: Variant) -> String:
 var _killer: Thread
 var _stop := false
 
+func _arm(rule: Dictionary) -> void:
+	_stop = false
+	_killer = Thread.new()
+	_killer.start(_kill_when.bind(rule))
+
+func _disarm() -> void:
+	if _killer != null:
+		_stop = true
+		_killer.wait_to_finish()
+		_killer = null
+
 # {"apres_us": microsecondes} ; {"existe": fichier ou dossier} ; {"absent": fichier} ; {"dossiers": dossier, "nombre": combien il en contient}. Rien n'est fermé proprement.
 func _kill_when(rule: Dictionary) -> void:
-	_stop = false
 	var start := Time.get_ticks_usec()
 	while not _stop:
 		var now := Time.get_ticks_usec() - start >= int(rule.get("apres_us", 0))
@@ -172,12 +226,17 @@ func _do(action: Dictionary) -> Dictionary:
 			_open()
 			return {"ok": true, "version": _version(), "donnees": data, "arbre": tree, "copies": Copies != null, "instances": Instances != null and Instances.on()}
 		"appeler":
-			# Une fonction statique de cette version : {"script", "fonction", "avec": [arguments]} ; la suite du chantier s'en sert (world_layout.gd).
+			# Une fonction statique de cette version : {"script", "fonction", "avec": [arguments], "lire": [ses variables à rendre aussi]}.
 			var script := _script(action.script)
 			if script == null or not _has(script, action.fonction):
 				return {"ok": false, "erreur": "%s n'existe pas dans cette version" % action.fonction}
 			var said: Variant = script.callv(action.fonction, action.get("avec", []))
-			return {"ok": true, "rendu": said, "erreur": str(script.get("last_error"))}
+			var kept := {}
+			for name: String in action.get("lire", []):
+				kept[name] = script.get(name)
+			return {"ok": true, "rendu": said, "variables": kept, "erreur": str(script.get("last_error"))}
+		"regarder", "reparer":
+			return _repair(str(action.faire) == "reparer")
 		"attendre":
 			# Ce programme reste ouvert, et le dit (« signe »), jusqu'à ce que « fin » existe ; 60 s au plus.
 			FileAccess.open(action.signe, FileAccess.WRITE).close()
@@ -207,6 +266,25 @@ func _do(action: Dictionary) -> Dictionary:
 			if catalog.folder_named(action.dossier).is_empty():
 				catalog.create_folder(action.dossier.get_base_dir(), action.dossier.get_file())
 			return {"ok": catalog.set_guard(action.dossier, action.get("oui", true)), "erreur": catalog.last_error}
+		"anciens":
+			# « Versions sécurisées » d'un vrai dossier : "" (Non), « oui » ou « principale ».
+			if not tree:
+				return {"ok": false, "erreur": "inconnu de cette version"}
+			if catalog.folder_named(action.dossier).is_empty():
+				catalog.create_folder(action.dossier.get_base_dir(), action.dossier.get_file())
+			return {"ok": catalog.set_old(action.dossier, action.get("valeur", "oui")), "erreur": catalog.last_error}
+		"dossier_ranger":
+			# « Renommer ou ranger » un vrai dossier : son nouveau nom, et le dossier au-dessus.
+			if not tree:
+				return {"ok": false, "erreur": "inconnu de cette version"}
+			var now: String = catalog.arrange_folder(action.dossier, action.nom, action.get("dans", ""))
+			return {"ok": not now.is_empty(), "adresse": now, "erreur": catalog.last_error}
+		"proteges":
+			# Ce que cette version croit protégé, monde par monde : {identifiant: vrai ou faux}.
+			var all := {}
+			for item: Dictionary in catalog.worlds if tree else []:
+				all[item.id] = catalog.guarded(item.id)
+			return {"ok": tree, "proteges": all, "erreur": "" if tree else "inconnu de cette version"}
 		"supprimes":
 			return {"ok": true, "supprimes": _removed()}
 		"vider_supprime":
@@ -219,6 +297,8 @@ func _do(action: Dictionary) -> Dictionary:
 	var world := _find(str(action.get("monde", "")))
 	if world.is_empty():
 		return {"ok": false, "erreur": "monde introuvable : %s" % action.get("monde", "")}
+	if not _safe(world.dossier):
+		return _refused(world.dossier)
 	var from: RefCounted = world.catalogue
 	match str(action.faire):
 		"jouer":
@@ -227,6 +307,11 @@ func _do(action: Dictionary) -> Dictionary:
 			return {"ok": from.rename_world(world.id, action.nom), "erreur": from.last_error, "dossier": from.world_folder(world.id)}
 		"supprimer":
 			return {"ok": from.delete_world(world.id, true) if action.get("garder_copies", false) else from.delete_world(world.id), "erreur": from.last_error}
+		"jeter":
+			# À la Poubelle (0.1.3.6, #444).
+			if not from.has_method("trash_world"):
+				return {"ok": false, "erreur": "inconnu de cette version"}
+			return {"ok": from.trash_world(world.id, action.get("garder_copies", false)), "erreur": from.last_error, "id": world.id}
 		"dupliquer":
 			var copy: Dictionary = from.duplicate_world(world.id)
 			return {"ok": not copy.is_empty(), "erreur": from.last_error, "id": copy.get("id", ""), "nom": copy.get("name", "")}
@@ -305,6 +390,8 @@ func _empty_removed(action: Dictionary) -> Dictionary:
 	if not _has(Copies, "removed_worlds") or tree:
 		return {"ok": false, "erreur": "inconnu de cette version"}
 	var folder: String = shelves.catalogs[action.get("liste", "default")].worlds_root.path_join(action.dossier)
+	if action.dossier.is_empty() or not _safe(ProjectSettings.globalize_path(folder)):
+		return _refused(folder)
 	var count: int = Copies.keep_last(folder, 0)
 	if Copies.count(folder) == 0:
 		if DirAccess.get_files_at(folder).is_empty():
@@ -333,6 +420,46 @@ func _play(world: Dictionary, mark: int) -> Dictionary:
 	var zone := Vector3i(mark % 40, 0, 0)
 	ok = zones.write_zone(folder.path_join(zones.zone_file(zone)), zones.zone_data(zone, [[zone.x * 8, 1, 1, 1]], [])) and ok
 	return {"ok": ok, "dossier_present": there, "position_avant": before, "ouvertures": stats.get("ouvertures"), "marques": kept.cailloux_casses, "erreur": str(player.get("error", "")) + str(objects.get("error", ""))}
+
+# « Réparer » (0.1.3.6, #450) : regarder ne change rien, même pas une date (« touches » : ce qui a bougé quand même) ; réparer, puis regarder encore (« reste »).
+func _repair(now: bool) -> Dictionary:
+	var script := _script("repair.gd")
+	if script == null:
+		return {"ok": false, "erreur": "inconnu de cette version"}
+	var place := data if Instances == null or not Instances.on() else str(Instances.common)
+	place = place.get_base_dir()
+	# Les dates sont à la seconde près.
+	OS.delay_msec(1100)
+	var before := {}
+	_dates(place, before)
+	var found: Array = script.look()
+	var after := {}
+	_dates(place, after)
+	var touched := (before.keys() + after.keys()).filter(func(path: String) -> bool: return before.get(path) != after.get(path))
+	var once := {}
+	for path: String in touched:
+		once[path.trim_prefix(place + "/")] = true
+	var result := {"ok": true, "vu": found, "touches": once.keys(), "erreur": str(script.get("last_error"))}
+	if now:
+		result.fait = script.fix(found, func(_a: Variant = null, _b: Variant = null, _c: Variant = null) -> void: pass)
+		result.reste = script.look()
+	return result
+
+# {adresse: [date, empreinte]} de tout ce qui est là, liens de Windows jamais suivis ; un dossier : seulement sa présence.
+func _dates(folder: String, result: Dictionary) -> void:
+	var dir := DirAccess.open(folder)
+	if dir == null:
+		return
+	dir.include_hidden = true
+	for name in dir.get_files():
+		var path := folder.path_join(name)
+		# Les journaux de ce programme-ci s'écrivent tout seuls.
+		if not path.contains("/OrbMeka/logs/"):
+			result[path] = [FileAccess.get_modified_time(path), FileAccess.get_md5(path)]
+	for name in dir.get_directories():
+		if not dir.is_link(name) and not name in ["shader_cache", "vulkan"]:
+			result[folder.path_join(name)] = []
+			_dates(folder.path_join(name), result)
 
 # --- Le launcher (0.1.3.2 et plus ; instances : 0.1.3.3 et plus) ---
 
@@ -395,6 +522,8 @@ func _launcher(action: Dictionary) -> Dictionary:
 				return {"ok": true, "deja": true}
 			var settled: bool = Instances.worlds_settled(path, action.version)
 			return {"ok": settled or Instances.arrange_worlds(path, action.version), "deja": settled, "erreur": Instances.last_error}
+		"instance_jeter":
+			return {"ok": Instances.trash(path), "erreur": Instances.last_error}
 		"instance_recevoir":
 			# Copier un monde du jeu principal (ou d'une autre instance : « depuis ») dans celle-ci.
 			var from: String = Instances.index_of(str(action.get("depuis", "")))
@@ -434,19 +563,39 @@ func _calm() -> bool:
 		var page: Control = screen.launcher_page if screen != null else null
 		var list: Control = screen.get("instances_page") if screen != null else null
 		var working: bool = screen == null or (page != null and (page.thread != null or page.get("moving") == true)) or (list != null and list.get("_counter") != null and list._counter.is_alive())
+		# Les pages de la 0.1.3.6 (Poubelle, Réparer) : tout fil encore en route.
+		working = working or _pages().any(_has_thread)
 		quiet = 0 if working else quiet + 1
 	return true
 
+func _pages() -> Array:
+	var screen := _screen()
+	var more: Variant = screen.get("option_pages") if screen != null else null
+	return [screen, screen.get("trash_page")].filter(func(page: Variant) -> bool: return page is Node) + (more.values() if more is Dictionary else []) if screen != null else []
+
+func _has_thread(page: Node) -> bool:
+	return page.get_property_list().any(func(each: Dictionary) -> bool:
+		if not each.usage & PROPERTY_USAGE_SCRIPT_VARIABLE:
+			return false
+		var value: Variant = page.get(each.name)
+		return value is Thread and value.is_alive())
+
+# Le premier bouton visible dont le texte, le nom d'accessibilité ou un texte posé dessus commence ainsi (les gros boutons avec image, 0.1.3.6).
 func _press(inside: Node, words: String) -> bool:
 	for button: Button in inside.find_children("*", "Button", true, false):
-		if button.text.begins_with(words) and button.is_visible_in_tree() and not button.disabled:
+		if not button.is_visible_in_tree() or button.disabled:
+			continue
+		var said := [button.text, button.accessibility_name] + button.find_children("*", "", true, false).filter(func(node: Node) -> bool: return node is Label or node is RichTextLabel).map(func(node: Node) -> String: return node.text)
+		if said.any(func(each: String) -> bool: return each.begins_with(words)):
+			if button.toggle_mode:
+				button.button_pressed = not button.button_pressed
 			button.pressed.emit()
 			return true
 	return false
 
 # Ce qu'une page montre : ses textes et ses boutons, pour dire quelle question reste sans réponse.
 func _words(inside: Node) -> Array:
-	return inside.find_children("*", "", true, false).filter(func(node: Node) -> bool: return (node is Label or node is Button) and node.is_visible_in_tree() and not node.text.is_empty()).map(func(node: Node) -> String: return node.text)
+	return inside.find_children("*", "", true, false).filter(func(node: Node) -> bool: return (node is Label or node is RichTextLabel or node is Button) and node.is_visible_in_tree() and not node.text.is_empty()).map(func(node: Node) -> String: return node.text)
 
 func _on_screen(action: Dictionary) -> Dictionary:
 	var script := _script("start_screen.gd")
@@ -470,6 +619,21 @@ func _on_screen(action: Dictionary) -> Dictionary:
 		"ecran_demander":
 			# Un bouton de la page Launcher : « worlds », « settings ».
 			screen.ask(action.quoi)
+		"ecran_repondre":
+			# Un bouton de la question à l'écran, ou de la page : le début de son texte ; plusieurs, l'un après l'autre. s_il_faut : rien, si rien n'est demandé.
+			if action.get("s_il_faut", false) and _question() == null:
+				action.mots = []
+			for words: String in action.mots if action.mots is Array else [action.mots]:
+				var asked: Control = _question()
+				if not (asked != null and _press(asked, words)) and not _press(_screen().root, words):
+					return {"ok": false, "erreur": "pas de bouton « %s » : %s" % [words, _words(asked if asked != null else _screen().root)]}
+				if not await _calm():
+					return {"ok": false, "erreur": "l'écran de départ travaille encore"}
+		"ecran_anciens_mondes":
+			# « Reprendre mes anciens mondes », dans Mes mondes (0.1.3.6, #448).
+			if not screen.has_method("take_old_worlds"):
+				return {"ok": false, "erreur": "inconnu de cette version"}
+			screen.take_old_worlds()
 		"ecran_entrer":
 			# La porte, sur la ligne de l'instance ("" : le jeu principal).
 			screen.choose("instances")
@@ -503,12 +667,23 @@ func _seen() -> Dictionary:
 	var seen := {"page": screen.page, "voulu": screen.wanted, "dit": page.status.text if page != null else "", "mondes_pris": page.worlds_taken() if page != null else false, "donnees": data}
 	if Instances != null:
 		seen.merge({"choisie": Instances.chosen, "ici": Instances.here})
+	var asked := _question()
+	seen.question = _words(asked) if asked != null else []
 	if list != null:
 		seen.dit_instances = list.status.text
 		seen.lignes = {}
 		for path: String in list.rows:
 			seen.lignes[path] = list.rows[path].row.accessibility_name
 	return seen
+
+# Celle qui est à l'écran, sur la page Launcher ou Instances ; null : aucune.
+func _question() -> Control:
+	var screen := _screen()
+	var list: Control = screen.get("instances_page")
+	for each: Variant in [screen.launcher_page.get("worlds") if screen.launcher_page != null else null, list.get("questions") if list != null else null]:
+		if each is Control and each.is_visible_in_tree():
+			return each
+	return null
 
 # « Changer de version » d'une ligne, puis le choix sur la page Launcher, puis « Passer à la … » si ce launcher pose la question.
 func _change_on_screen(action: Dictionary) -> Dictionary:
@@ -537,7 +712,7 @@ func _change_on_screen(action: Dictionary) -> Dictionary:
 	return {"ok": found[0].version == action.version, "question": asked, "chemin": now, "nom": found[0].name, "maison": Instances.home_of(now), "commun": Instances.common, "erreur": _screen().instances_page.status.text if _screen().instances_page != null else ""}
 
 # Ce que le joueur répond pour jouer quand même.
-const ANSWERS := ["Jouer ici quand même", "Passer à la", "Jouer à la", "Tout garder et jouer"]
+const ANSWERS := ["Jouer ici quand même", "Passer à la", "Jouer à la", "Tout garder et jouer", "Jouer sans tout sauvegarder"]
 # Au retour d'une autre version, une question par monde : elle passe avant le lancement, il faut ensuite redemander à jouer.
 const KEEP := "Garder ce que je viens de jouer"
 
@@ -583,6 +758,8 @@ func _launch_on_screen(action: Dictionary) -> Dictionary:
 	if page == null or page.child == -1:
 		return {"ok": false, "erreur": "rien n'a été lancé ; répondu %s ; à l'écran %s" % [asked, _words(page.worlds) if page != null else []]}
 	var folder := ProjectSettings.globalize_path(page.Launcher.notes_folder())
+	if not _safe(folder):
+		return _refused(folder)
 	if not str(action.get("note", "")).is_empty() and FileAccess.file_exists(folder.path_join("retour.json")):
 		DirAccess.rename_absolute(folder.path_join("retour.json"), folder.path_join(action.note))
 	var notes := ["retour.json", "retour-en-cours.json", "partie-en-cours.json"].filter(func(name: String) -> bool: return FileAccess.file_exists(folder.path_join(name)))

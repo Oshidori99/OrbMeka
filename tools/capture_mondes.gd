@@ -63,6 +63,12 @@ func _run() -> void:
 		app.show_page("worlds")
 		app.refresh_world_list(ids["Cabane du lac"])
 		await shot("1_mondes" + suffix)
+		var old: Dictionary = app.catalog.find_world(ids["Montagne"])
+		old.generation.version = Catalog.Generation.VERSION - 1
+		app.open_checked_world(old.id)
+		await shot("1b_ancien_monde" + suffix)
+		app.show_page("worlds")
+		app.refresh_world_list(ids["Cabane du lac"])
 		app.open_copies()
 		await shot("2_copies" + suffix)
 		app.show_page("worlds")
