@@ -630,7 +630,8 @@ func _reserved() -> void:
 		var places := data.path_join("launcher")
 		_write(data.path_join("instance.json"), JSON.stringify({"version": version}))
 		var batch := {}
-		check(Copies.send(index_path, ids[0], to, version, batch) == "Un" and DirAccess.get_files_at(places).size() == 1, version + ": reserved during the copy")
+		# Ranger l'instance reprend puis rend le même fichier : ouvert, seul Windows refuse de l'effacer (les instances n'existent que là).
+		check(Copies.send(index_path, ids[0], to, version, batch) == "Un" and (DirAccess.get_files_at(places).size() == 1 or not OS.has_feature("windows")), version + ": reserved during the copy")
 		# Refait sous le même nom dans une autre fenêtre, puis sans monde.json dès le départ.
 		var base: String = catalog.world_folder(ids[1]).path_join(Store.BASE_FILE)
 		var kept := FileAccess.get_file_as_string(base)
