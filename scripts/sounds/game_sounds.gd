@@ -292,6 +292,9 @@ static var _prepared_files := {}
 static var _prepared_loops := {}
 static var _prepare_lock := Mutex.new()
 static var _prepare_task := -1
+# 0.1.3.9 (#486) : un fil à lui, plus une tâche du moteur (WorkerThreadPool) : load() y laissait d'autres tâches en attente, réveillées à la fermeture du jeu, et le moteur
+# plantait en s'arrêtant (PC à 4 fils de calcul ou moins). Le Web ne se ferme pas, et ses fils sont comptés : il garde la tâche.
+static var _prepare_thread: Thread = null
 static var _prepare_queue: Array = []
 
 # Les sons qui seront fabriqués (pas de fichier, pas encore faits).
@@ -306,11 +309,15 @@ static func to_prepare() -> Array:
 	return list
 
 static func prepare() -> void:
-	if _prepare_task >= 0 or not _prepare_queue.is_empty():
+	if _prepare_task >= 0 or _prepare_thread != null or not _prepare_queue.is_empty():
 		return
 	if OS.has_feature("threads"):
 		# La liste aussi (recherche des fichiers : 8 ms) est faite par le fil de calcul.
-		_prepare_task = WorkerThreadPool.add_task(_prepare_all, false, "Sons prêts d'avance")
+		if OS.has_feature("web"):
+			_prepare_task = WorkerThreadPool.add_task(_prepare_all, false, "Sons prêts d'avance")
+		else:
+			_prepare_thread = Thread.new()
+			_prepare_thread.start(_prepare_all, Thread.PRIORITY_LOW)
 		return
 	var list := to_prepare()
 	# Sans fils de calcul : une variante (ou une boucle) par image, jamais plus de quelques ms d'un coup.
@@ -350,13 +357,12 @@ static func _prepare_stopping() -> bool:
 	return stopping
 
 static func stop_preparing() -> void:
-	if _prepare_task < 0:
+	if _prepare_task < 0 and _prepare_thread == null:
 		return
 	_prepare_lock.lock()
 	_prepare_stop = true
 	_prepare_lock.unlock()
-	WorkerThreadPool.wait_for_task_completion(_prepare_task)
-	_prepare_task = -1
+	wait_prepared()
 	_prepare_lock.lock()
 	_prepare_stop = false
 	_prepare_lock.unlock()
@@ -414,11 +420,14 @@ static func prepare_step() -> void:
 
 # Vrai : tout est prêt (pour les tests et les mesures).
 static func prepared_done() -> bool:
-	if _prepare_task >= 0 and not WorkerThreadPool.is_task_completed(_prepare_task):
+	if (_prepare_task >= 0 and not WorkerThreadPool.is_task_completed(_prepare_task)) or (_prepare_thread != null and _prepare_thread.is_alive()):
 		return false
 	return _prepare_queue.is_empty()
 
 static func wait_prepared() -> void:
+	if _prepare_thread != null:
+		_prepare_thread.wait_to_finish()
+		_prepare_thread = null
 	if _prepare_task >= 0:
 		WorkerThreadPool.wait_for_task_completion(_prepare_task)
 		_prepare_task = -1

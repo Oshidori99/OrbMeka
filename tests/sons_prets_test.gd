@@ -40,6 +40,8 @@ func _run() -> void:
 	GameSounds.prepare()
 	var call_ms := (Time.get_ticks_usec() - started) / 1000.0
 	check(call_ms < 5.0, "lancer la préparation ne fait pas attendre (%.2f ms)" % call_ms)
+	# 0.1.3.9 (#486) : jamais une tâche du moteur : load() y laisse d'autres tâches, qui font planter le moteur quand le jeu se ferme.
+	check(GameSounds._prepare_task < 0 and GameSounds._prepare_thread != null, "les sons ont leur propre fil")
 	GameSounds.wait_prepared()
 	check(GameSounds.prepared_done(), "tout est prêt")
 	# Premier son joué : déjà prêt, et identique au point près.
@@ -117,5 +119,21 @@ func _run() -> void:
 	check(Settings.field_text("max_fps", 240.0) != "∞", "240 reste un nombre")
 	check(Settings.engine_max_fps(250.0) == 0 and Settings.engine_max_fps(60.0) == 60, "∞ = sans limite pour le moteur")
 	check(Settings.field_number_text("max_fps", "∞").to_float() == 250.0 and Settings.field_number_text("max_fps", "Sans limite").to_float() == 250.0, "« ∞ » et « sans limite » relus")
+	# Arrêtés en route, les sons et les images du pinceau n'ont plus aucun fil ; ce qui manque se lit à la demande.
+	GameSounds._prepared_files.clear()
+	GameSounds.prepare()
+	GameSounds.stop_preparing()
+	check(GameSounds._prepare_thread == null and GameSounds.prepared_done(), "arrêtés : plus rien ne tourne")
+	var MenuImages = load("res://scripts/menus/menu_images.gd")
+	var images: Array = load("res://scripts/items/brush_menu.gd").IMAGES
+	MenuImages.read_ahead(images)
+	check(MenuImages._task < 0 and MenuImages.reading(), "les images du pinceau ont leurs propres fils")
+	MenuImages.stop_reading()
+	check(not MenuImages.reading() and images.all(func(name: String) -> bool: return MenuImages.texture(name) != null), "arrêtées en route : chacune se lit quand même")
+	MenuImages._cache.clear()
+	MenuImages.read_ahead(images)
+	while MenuImages.reading():
+		await process_frame
+	check(not MenuImages._read.has(null) and MenuImages._read.size() == images.size(), "jusqu'au bout : les %d images sont là" % images.size())
 	print("RESULT: %d sons_prets checks, %d failures" % [checks, failures])
 	quit(0 if failures == 0 else 1)

@@ -191,6 +191,10 @@ func _process(_delta: float) -> void:
 	for id: String in steppers:
 		_show_step_image(id)
 
+# 0.1.3.9 (#486) : la partie se ferme : plus rien ne se lit derrière elle.
+func _exit_tree() -> void:
+	MenuImages.stop_reading()
+
 func _show_step_image(id: String) -> void:
 	if not MenuImages.reading():
 		steppers[id].picture.texture = MenuImages.texture(steppers[id].image)

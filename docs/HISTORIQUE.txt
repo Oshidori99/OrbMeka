@@ -26,6 +26,7 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 - OrbMeka Bureau a sa propre icône, un écran, pour ne pas le confondre avec le jeu.
 - « Tout sauvegarder » et le zip d'avant une version du jeu risquée ne prennent pas le programme OrbMeka Bureau : il se retélécharge.
 - Page GitHub d'OrbMeka refaite : en haut, un seul lien pour télécharger OrbMeka Bureau, avec une image ; le jeu seul et la version Web sont juste dessous.
+- Fermer le jeu juste après avoir ouvert un monde, ou pendant que le panneau du pinceau (Alt + B) lit ses images (Windows) : le jeu ne plante plus en s'arrêtant sur un PC à peu de cœurs (avant : parfois ; le monde était déjà enregistré).
 - Fichiers du joueur (panneau jaune) : rien ne change de place depuis la 0.1.3.6. Le dossier « OrbMeka-bureau » a deux dossiers de plus : « programme » (OrbMeka Bureau et ses versions) et « moteur » (ses journaux et d'autres fichiers refaits tout seuls).
 - Sur le Web : rien ne change.
 
