@@ -15,6 +15,7 @@ const UserSettings = preload("res://scripts/menus/user_settings.gd")
 
 var folder := ""
 var trial := ""
+var usual_root := Launcher.root
 var mode := "dark"
 var text_px := 0.0
 var screen: Node
@@ -64,7 +65,7 @@ func close() -> void:
 	Instances.after = ""
 	Instances.news = ""
 	Instances.refused = ""
-	Launcher.root = "user://launcher"
+	Launcher.root = usual_root
 	Launcher.notes = ""
 
 # still : rien n'avance, sinon le jeu, déjà lu une fois, s'ouvre avant l'image.

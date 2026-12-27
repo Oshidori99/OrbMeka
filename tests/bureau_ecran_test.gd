@@ -22,6 +22,7 @@ var failures := 0
 var trial := ""
 var trial_name := "be%d" % OS.get_process_id()
 var current := Launcher.current_version()
+var usual_root := Launcher.root
 var screen: Node
 var closed := 0
 
@@ -96,7 +97,7 @@ func forget() -> void:
 	Instances._brought = false
 	Instances.alone = false
 	Instances.waiting = false
-	Launcher.root = "user://launcher"
+	Launcher.root = usual_root
 	Launcher.home = ""
 	Launcher.notes = ""
 	Launcher.sources = Callable()
@@ -967,7 +968,7 @@ func _check_web() -> void:
 	forget()
 	Desk.forced = null
 	Desk.words = PackedStringArray()
-	Launcher.root = "user://launcher-essai"
+	Launcher.root = trial.path_join("launcher-web")
 	await open_screen()
 	check(not Instances.on() and screen.page == "start" and screen.home.visible and not screen._door and root.title == "OrbMeka", "without instances: the panels, as before")
 	check(screen.header == null and screen.finish == null and not screen._closes and auto_accept_quit, "none of what is only for the desk")

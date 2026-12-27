@@ -32,7 +32,9 @@ func _initialize() -> void:
 				# Lister le dossier du joueur, sans rien y écrire (barriere_test : le monde de test n'y laisse rien).
 				line = line.replace("_files(\"user://\")", "")
 				# Demander seulement où mène user://, ou le comparer : rien n'y est écrit (mon_jeu_test, poubelle_test).
-				line = line.replace("ProjectSettings.globalize_path(\"user://x\").begins_with(", "").replace("ProjectSettings.globalize_path(\"user://worlds.json\").begins_with(", "").replace(".data == \"user://\"", "")
+				line = line.replace("ProjectSettings.globalize_path(\"user://x\").begins_with(", "").replace("ProjectSettings.globalize_path(\"user://worlds.json\").begins_with(", "").replace(".data == \"user://\"", "").replace("== \"user://worlds.json\"", "")
+				# Une adresse qui doit être refusée, donnée exprès : rien n'y est écrit, et l'essai le vérifie (bureau_apart_test, sauvegarde_zip_test).
+				line = line.replace("for wrong: Array in [[], [\"\"], [\"--retour\"], [trial.path_join(\"absent\")], [\"boîte à part\"], [\"user://\"]", "").replace("[\"user://\", ZipBackup.NOT_THERE]", "")
 				# Un chemin user:// : seulement les fichiers du joueur lus pour vérifier leur nom (user://parametres/…).
 				var at := line.find("\"user://")
 				while at >= 0:
