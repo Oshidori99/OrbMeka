@@ -382,7 +382,7 @@ Stockage, sons et « Mods » y sont aussi (son choix, 27.12). Avec eux, ce lot d
 - [ ] **Rapport de plantage** (#313) : contenu décidé avec l'utilisateur (26.12), dans l'issue. À l'ouverture, le texte du rapport s'affiche tout de suite, et un bouton ouvre l'explorateur sur son fichier.
 - [ ] Pinceau : le clic droit (une partie de #439, petits angles et formes).
 - Pas de croix dans le menu pause (choix du 25.12) : on ne quitte le jeu que depuis son accueil, jamais d'un clic pendant une partie.
-- **Déplacé dans la série 0.1.4** (#446, son choix, 27.12) : Paramètres : une petite flèche « › » à droite d'un dossier, qui montre tous ses réglages sur une page (« Tout voir »), séparés par de petits traits, comme dans les commandes (#446, idée de
+- [ ] Paramètres : une petite flèche « › » à droite d'un dossier, qui montre tous ses réglages sur une page (« Tout voir »), séparés par de petits traits, comme dans les commandes (#446, idée de
       l'utilisateur, 25.12) : Attributs, Vidéo, Son et Paramètres généraux.
 - [ ] Mes mondes, jeu principal : le bouton « Créer un sous-dossier » n'est qu'un « + » ; y mettre un dossier avec un plus vert, comme dans les instances (demande de l'utilisateur, 25.12 ; image
       pinceau_dossier_plus, scripts/menus/app.gd : `new_folder_button`).
