@@ -86,6 +86,7 @@ var worlds: ColorRect
 # Liste des mondes à protéger (start_screen.gd donne celle du jeu ; les essais, la leur).
 var worlds_index := "user://worlds.json"
 # Lancer une version et savoir si elle tourne encore (les essais ne lancent rien).
+var open_address := func(address: String) -> Error: return OS.shell_open(address)
 var run_version := func(version: String) -> int: return Instances.launch(version)
 var still_running := func(pid: int) -> bool: return OS.is_process_running(pid)
 # Le programme écrit dans cette note joue-t-il encore ? (0.1.3.4)
@@ -707,7 +708,8 @@ func _refresh_status() -> void:
 func _here_words() -> String:
 	return "sur ce PC" if Instances.chosen.is_empty() else "dans cette instance"
 
-# --- Une ligne : chevron, numéro et titre, marque « sur ce PC », puis « i », signet et jouer ---
+# --- Une ligne : chevron, numéro et titre, marque « sur ce PC », puis panneau d'attention, « i », signet, télécharger et jouer ---
+# Chacun à la même place sur toutes les lignes (demande de l'utilisateur, 26.12) : celui qui manque laisse la sienne vide.
 
 func _add_row(version: String, parent: Node) -> void:
 	var panel := PanelContainer.new()
@@ -738,7 +740,9 @@ func _add_row(version: String, parent: Node) -> void:
 		size_label.theme_type_variation = "OrbNote"
 		size_label.autowrap_mode = TextServer.AUTOWRAP_OFF
 		size_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		size_label.custom_minimum_size.x = size_label.get_theme_font("normal_font").get_string_size("888 Mo", HORIZONTAL_ALIGNMENT_LEFT, -1, size_label.get_theme_font_size("normal_font_size")).x + 2.0
 	var risk := sign_of(version) if picking.is_empty() else {}
+	var no_sign := _empty_place(row) if risk.is_empty() and picking.is_empty() else null
 	if not risk.is_empty():
 		_image_button(Signs.IMAGES + risk.level, SIGN_TITLES[risk.level] % version, row, show_sign.bind(version))
 	var info := _image_button("launcher_info", "Nouveautés de cette version", row, open_notes.bind(version))
@@ -750,6 +754,7 @@ func _add_row(version: String, parent: Node) -> void:
 	var near := size == 0 and on_pc.has(version)
 	if size == 0 and picking.is_empty() and not not_here(version) and Launcher.supported() and (near or is_published(version)):
 		download = _image_button("launcher_plus" if near else "launcher_telecharger", ("Ajouter %s : déjà sur ce PC, rien à télécharger" % ("ici" if Instances.chosen.is_empty() else "à cette instance")) if near else "Télécharger sans jouer", row, download_version.bind(version))
+	var no_download := _empty_place(row) if download == null and picking.is_empty() and Launcher.supported() else null
 	var play := _image_button("launcher_jouer" if picking.is_empty() else picking.image, "", row, play_version.bind(version))
 	var here := version == Launcher.current_version()
 	play.tooltip_text = "Jouer" if here or size > 0 or near else ("Télécharger et jouer" if Launcher.supported() else "Seulement dans le jeu pour Windows")
@@ -758,11 +763,21 @@ func _add_row(version: String, parent: Node) -> void:
 	elif not_here(version):
 		play.tooltip_text = "Se joue dans « %s »" % Instances.MINE
 	play.accessibility_name = play.tooltip_text
+	for place: Control in [no_sign, no_download]:
+		if place != null:
+			place.custom_minimum_size = info.get_combined_minimum_size()
 	rows[version] = {"panel": panel, "column": column, "chevron": chevron, "info": info, "save": save, "download": download, "play": play, "details": null, "remove": null}
 	_show_ready(version)
 	_show_saved(version)
 	if open_versions.has(version):
 		_show_details(version, true)
+
+# La place d'un bouton que cette version n'a pas.
+func _empty_place(row: Node) -> Control:
+	var place := Control.new()
+	place.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(place)
+	return place
 
 func is_published(version: String) -> bool:
 	return launcher.published.has(version)
@@ -988,6 +1003,8 @@ func play_latest() -> void:
 # La version ouverte : le jeu. Une autre : ajoutée ou téléchargée au besoin, puis lancée ; cette fenêtre se réduit et revient ensuite. Dans une instance,
 # ses mondes sont les mêmes pour toutes ses versions du jeu : copiés, puis rangés pour celle-ci (change_version).
 func play_version(version: String) -> void:
+	if _refused(version):
+		return
 	if not picking.is_empty():
 		if version != Launcher.current_version() and not on_pc.has(version) and Launcher.executable(version).is_empty() and not is_published(version):
 			_say("La version %s ne se télécharge pas." % version)
@@ -1038,6 +1055,8 @@ func _build_job(parent: Node) -> void:
 
 # play : jouer dès que c'est prêt ; sinon rien n'est lancé.
 func download_version(version: String, play := false) -> void:
+	if _refused(version):
+		return
 	if busy() or not Launcher.supported() or _ask_old(version, download_version.bind(version, play)):
 		return
 	job = {"version": version, "play": play, "error": ""}
@@ -1176,6 +1195,20 @@ func _ask_copies(version: String, seen: Dictionary) -> void:
 	worlds.ask_copies(seen.crowded, version, _copies.MANY, size_text(size), func(only_last: bool) -> void: _copy_and_launch(version, seen, only_last))
 
 # --- Le panneau d'attention d'une version, et la sauvegarde de tous les dossiers (0.1.3.6, demande de l'utilisateur) ---
+
+# Vrai : cette version du jeu demande un launcher plus récent que celui-ci (0.1.3.7, #462, demande de l'utilisateur), et c'est dit. Rien n'est téléchargé, copié ni
+# écrit.
+func _refused(version: String) -> bool:
+	var needed := "" if version == Launcher.current_version() else Signs.needs(launcher.entry_of(version).get("points", []), Launcher.older)
+	if needed.is_empty() or not Launcher.older(Launcher.current_version(), needed):
+		return false
+	worlds.ask_big("Ton launcher est trop ancien pour cette version du jeu", "La version du jeu %s demande le launcher de la %s, ou un plus récent. Le tien est celui de la %s.\nRien n'a changé : tes mondes et tes versions du jeu restent là." % [version, needed, Launcher.current_version()], [
+		["launcher_telecharger", "Mettre à jour le launcher", "Ouvre la page officielle", func() -> void:
+			worlds.close()
+			if open_address.call(Launcher.DOWNLOADS) != OK:
+				_say("La page ne s'ouvre pas ? " + Launcher.DOWNLOADS)],
+		["launcher_plus_tard", "Plus tard", "Rien ne change", worlds.close]])
+	return true
 
 const SIGN_TITLES := {
 	"jaune": "La version du jeu %s ajoute de nouveaux dossiers",
@@ -1555,19 +1588,29 @@ func ask_new_instance(version: String, then := "instances", asked: ColorRect = w
 
 # « Tout copier dans une nouvelle instance » (0.1.3.5, #445) : tous les mondes du dossier OrbMeka, chacun à sa place, avec ses réglages ; les originaux
 # restent. "" : c'est parti, puis done(son chemin, ce qui n'a pas marché ou "") ; sinon, pourquoi non.
+# Ceux que le dernier copy_everything a laissés, faute d'être dans une liste : une phrase, ou "". Pas un échec : tous les autres sont copiés.
+var not_listed := ""
+
 func copy_everything(words: String, place: String, done: Callable) -> String:
 	if busy():
 		return "Un instant : autre chose est en cours."
 	copies()
-	var picked: Array = _copies.entries(Instances.index_of(""), true).map(func(each: Dictionary) -> Array: return ["", each.item.id, each.item.name])
+	var listed: Array = _copies.entries(Instances.index_of(""), true)
+	var picked: Array = listed.map(func(each: Dictionary) -> Array: return ["", each.item.id, each.item.name])
 	if not _copies.lists_readable(Instances.index_of("")):
 		return "Une liste des mondes des anciennes versions du jeu est illisible : rien n'est copié."
+	# Là, mais dans aucune liste (0.1.3.7, #470) : pas copiés, et c'est dit.
+	var lost := Instances.unlisted(listed)
+	var forgotten := "" if lost.is_empty() else "Pas copié : « %s » n'est plus dans la liste du jeu, mais il est sur ton PC. « Réparer », sur le bureau, peut l'y remettre." % lost[0]
+	if lost.size() > 1:
+		forgotten = "Pas copiés : %d mondes ne sont plus dans la liste du jeu, mais ils sont sur ton PC. « Réparer », sur le bureau, peut les y remettre." % lost.size()
 	if picked.is_empty():
-		return "Aucun monde à copier."
+		return "Aucun monde à copier." if lost.is_empty() else forgotten
 	# Celle de ce programme : jamais plus ancienne que celle où ils ont été joués (Instances.MINE_SINCE).
 	var path := Instances.create(place, words, Launcher.current_version(), "")
 	if path.is_empty():
 		return Instances.last_error
+	not_listed = forgotten
 	send_worlds(picked, path, func(wrong: String) -> void: done.call_deferred(path, wrong))
 	return ""
 
@@ -1651,7 +1694,7 @@ func change_version(path: String, version: String, then := "instances") -> void:
 	# Regardé à chaque étape : les copies peuvent être longues, et un autre launcher y lancer une version entre-temps.
 	var open_now := func(place: String) -> bool:
 		if open_elsewhere(place):
-			why[0] = Instances.OPEN_ELSEWHERE % Instances.name_of(place)
+			why[0] = Instances._who(place, Instances.OPEN_ELSEWHERE)
 		return not why[0].is_empty()
 	moving = true
 	_wait(COPYING, func() -> bool:

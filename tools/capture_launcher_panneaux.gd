@@ -84,6 +84,11 @@ func _run() -> void:
 		page.worlds.work_step("Sauvegarde de tous tes dossiers…", 40, 100)
 		await shot("6_sauvegarde" + suffix)
 		page.worlds.close()
+		# 0.1.3.7 (#462) : une version du jeu qui demande un launcher plus récent.
+		page.launcher.entries["0.9.9.9"] = {"title": "Plus tard", "points": ["Bureau (launcher 0.9.0.1 ou plus) : essai."], "more": []}
+		page.play_version("0.9.9.9")
+		await shot("7_launcher_trop_ancien" + suffix)
+		page.worlds.close()
 	if ResourceLoader.load_threaded_get_status("res://scenes/world.tscn") == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 		ResourceLoader.load_threaded_get("res://scenes/world.tscn")
 	root.remove_child(screen)

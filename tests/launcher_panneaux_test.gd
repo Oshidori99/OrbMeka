@@ -20,6 +20,7 @@ func _run() -> void:
 	if Launcher.supported():
 		await _check_rows()
 		await _check_question()
+		await _check_too_old()
 		await _check_stop()
 		page.free()
 	else:
@@ -79,7 +80,7 @@ func _check_rows() -> void:
 	install(Instances.versions_of(path), OLD, "OrbMeka.jeu")
 	_make_page()
 	page._told = {}
-	page.launcher.versions = ["0.1.3.6", "0.1.3.5", OLD, "0.1.3.3", OLDER].map(func(version: String) -> Dictionary: return {"version": version, "name": ""})
+	page.launcher.versions = [Launcher.current_version(), "0.1.3.5", OLD, "0.1.3.3", OLDER].map(func(version: String) -> Dictionary: return {"version": version, "name": ""})
 	page.open()
 	await idle()
 	page.show_tab("add")
@@ -87,15 +88,18 @@ func _check_rows() -> void:
 	page.fill()
 	page.fill_more()
 	check([level_on("0.1.3.5"), level_on(OLD), level_on("0.1.3.3"), level_on(OLDER)] == ["orange", "rouge", "rouge", "rouge"], "« Ajouter », in an instance: orange, and red for those too old for its worlds: " + str([level_on("0.1.3.5"), level_on(OLD), level_on("0.1.3.3"), level_on(OLDER)]))
-	check(level_on(Launcher.current_version()) == "orange", "the open version has its own")
+	check(level_on(Launcher.current_version()) == page.sign_of(Launcher.current_version()).get("level", ""), "the open version has its own")
+	await _check_aligned("« Ajouter »")
 	page.library.note_played("0.1.3.5")
 	page.show_tab("played")
 	page.fill_more()
 	check(page.rows.has("0.1.3.5") and level_on("0.1.3.5") == "orange", "« Versions jouées » too")
+	await _check_aligned("« Versions jouées »")
 	# Versions installées : celles d'ici seulement, de la plus récente à la plus ancienne.
 	page.show_tab("installed")
 	page.fill_more()
 	check(page.rows.keys() == [Launcher.current_version(), "0.1.3.5", OLD], "« Versions installées »: those of this instance, newest first: " + str(page.rows.keys()))
+	await _check_aligned("« Versions installées »")
 	Instances.choose("")
 	page.worlds_index = Instances.index_of("")
 	page.change_place()
@@ -104,6 +108,7 @@ func _check_rows() -> void:
 	page.fill_more()
 	check(page.rows.keys() == ["0.1.3.5", OLD, "0.1.3.3", OLDER], "the launcher of the old versions: its own, without this one, which does not play there: " + str(page.rows.keys()))
 	check([level_on("0.1.3.5"), level_on(OLD), level_on("0.1.3.3"), level_on(OLDER)] == ["orange", "orange", "jaune", ""], "there, nothing newer was played: no red")
+	await _check_aligned("one without a sign")
 	page.library.note_played("0.1.3.5")
 	page.fill()
 	page.fill_more()
@@ -118,6 +123,20 @@ func _check_rows() -> void:
 	page.worlds_index = Instances.index_of(path)
 	page.change_place()
 	await idle()
+
+# Chaque bouton à la même place sur toutes les lignes, qu'il y en ait un avant lui ou pas.
+func _check_aligned(where: String) -> void:
+	await idle()
+	var places := {}
+	for version: String in page.rows:
+		var row: Dictionary = page.rows[version]
+		var found := {"sign": sign_on(version), "info": row.info, "save": row.save, "download": row.download, "play": row.play}
+		for name: String in found:
+			if found[name] != null:
+				places.get_or_add(name, {})[roundi(found[name].global_position.x)] = true
+		for mark: Control in row.panel.find_children("*", "TextureRect", true, false):
+			places.get_or_add("mark", {})[roundi(mark.global_position.x)] = true
+	check(page.rows.size() > 1 and places.values().all(func(each: Dictionary) -> bool: return each.size() == 1), "%s: each button is at the same place on every line: %s" % [where, places])
 
 func _check_question() -> void:
 	var path := Instances.root.path_join("Test")
@@ -171,6 +190,40 @@ func _check_question() -> void:
 	else:
 		check(words.any(func(each: String) -> bool: return each.begins_with("Tout sauvegarder")), "too old: the question has the same button: " + str(words))
 		answer("Annuler")
+
+# 0.1.3.7 (#462) : une version du jeu qui demande un launcher plus récent n'est ni téléchargée ni lancée, et rien n'est écrit.
+func _check_too_old() -> void:
+	check(Signs.needs(["Un point.", "Mondes (launcher 0.1.4.2 ou plus) : pourquoi.", "Autre (launcher 0.1.3.9 ou plus) : pourquoi."], Launcher.older) == "0.1.4.2" and Signs.needs(["Le launcher 0.1.4.2 ou plus."], Launcher.older).is_empty(), "the version says which launcher it needs: the most recent one asked for")
+	launched.clear()
+	var opened := []
+	page.open_address = func(address: String) -> Error:
+		opened.append(address)
+		return OK
+	page.launcher.entry_of("0.1.3.5")
+	page.launcher.entries["0.9.9.9"] = {"title": "Plus tard", "points": ["Bureau (launcher 0.9.0.1 ou plus) : elle en a besoin."], "more": []}
+	page.launcher.entries["0.9.9.8"] = {"title": "Plus tard", "points": ["Bureau (launcher %s ou plus) : elle en a besoin." % Launcher.current_version()], "more": []}
+	var before := dated(Instances.common.get_base_dir())
+	for action: Callable in [page.play_version.bind("0.9.9.9"), page.download_version.bind("0.9.9.9")]:
+		action.call()
+		await idle()
+		check(page.worlds.visible and page.worlds.title.text.contains("trop ancien") and launched.is_empty() and page.job.is_empty() and not page.busy(), "too old a launcher: refused, and said: " + page.worlds.title.text)
+		answer("Plus tard, Rien ne change")
+	check(dated(Instances.common.get_base_dir()) == before, "refused: nothing was written")
+	page.play_version("0.9.9.9")
+	await idle()
+	answer("Mettre à jour le launcher, Ouvre la page officielle")
+	check(opened == [Launcher.DOWNLOADS] and not page.worlds.visible, "« Mettre à jour » opens the official page: " + str(opened))
+	check(not page._refused("0.9.9.8") and not page._refused("0.1.3.5") and not page._refused("9.9.9.9"), "recent enough, or it says nothing: not refused")
+
+# {fichier: [date, taille]}, sans passer par un lien.
+func dated(place: String) -> Dictionary:
+	var result := {}
+	for name: String in Folders.names_in(place, true):
+		result[place.path_join(name)] = [FileAccess.get_modified_time(place.path_join(name)), FileAccess.get_size(place.path_join(name))]
+	for name: String in Folders.names_in(place):
+		if not Instances._is_link(place.path_join(name)):
+			result.merge(dated(place.path_join(name)))
+	return result
 
 func _check_stop() -> void:
 	var before := Backup.made().size()

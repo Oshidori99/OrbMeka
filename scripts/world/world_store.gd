@@ -285,13 +285,14 @@ static func _letters(name: String) -> String:
 static func valid_folder_name(folder: String) -> bool:
 	return not folder.is_empty() and folder.length() <= 48 and _letters(folder) == folder.lstrip(" ")
 
+# 48 comme Windows les compte (0.1.3.7, #470) : avec 48 émojis, le jeu ne voyait plus ce que contient le dossier. Un nom plus long déjà donné reste lu.
 static func unique_folder_name(name: String, taken: Array) -> String:
-	var base := clean_folder_name(name)
+	var base := Files.short(clean_folder_name(name), 48).rstrip(" .")
 	var lowered := taken.map(func(each: String): return each.to_lower())
 	var candidate := base
 	var number := 2
 	while candidate.to_lower() in lowered:
 		var suffix := " (%d)" % number
-		candidate = base.left(48 - suffix.length()) + suffix
+		candidate = Files.short(base, 48 - suffix.length()) + suffix
 		number += 1
 	return candidate

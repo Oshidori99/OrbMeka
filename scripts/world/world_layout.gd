@@ -30,7 +30,7 @@ static var last_error := ""
 static func arrange(data: String, version: String) -> bool:
 	return _alone(data, func() -> bool:
 		if Folders.Files.held(data.path_join("launcher"), Folders.OPEN_FILE):
-			last_error = "Cette instance est encore ouverte dans une autre fenêtre du jeu : la fermer d'abord."
+			last_error = _who(data, "Cette instance est encore ouverte dans une autre fenêtre du jeu : la fermer d'abord.")
 			return false
 		_arranging = data
 		var done := _arrange(data, version)
@@ -61,7 +61,7 @@ static func _alone(data: String, action: Callable) -> bool:
 	for time in range(20):
 		var mine := Folders.Files.hold(folder, Folders.TURN_FILE)
 		if mine == null:
-			last_error = "Impossible d'écrire dans le dossier de l'instance."
+			last_error = Folders.Files.CLOSED % "cette instance"
 			return false
 		var free := not Folders.Files.held(folder, Folders.TURN_FILE)
 		var done: bool = free and action.call()
@@ -69,8 +69,12 @@ static func _alone(data: String, action: Callable) -> bool:
 		if free:
 			return done
 		OS.delay_msec(randi_range(100, 400))
-	last_error = "Un autre programme range déjà les mondes de cette instance : réessayer dans un instant."
+	last_error = _who(data, "Un autre programme range déjà les mondes de cette instance : réessayer dans un instant.")
 	return false
+
+# Comme instances.gd (_who), qui charge ce fichier-ci : l'autre fenêtre, ou Windows qui empêche d'écrire (0.1.3.7, #470).
+static func _who(data: String, words: String) -> String:
+	return words if Folders.Files.can_write(data.path_join("launcher")) else Folders.Files.CLOSED % "cette instance"
 
 # Rien à faire avant de lancer cette version ? Une instance jamais passée par la 0.1.3.4 est comme avant ; les autres notent pour quelles versions elles
 # sont prêtes (PLAN : « pret »), en tout dernier, et l'oublient avant le premier déplacement.
@@ -107,7 +111,7 @@ static func name_copies(data: String) -> void:
 static func _name_copies(data: String, version: String) -> bool:
 	var from := Folders.misnamed_copies(data, version)
 	var to := data.path_join(Folders.copies_name(version))
-	if from.is_empty() or (from.get_file() == Folders.OLD_COPIES and not DirAccess.dir_exists_absolute(to) and _too_long(data)):
+	if from.is_empty() or (from.get_file() == Folders.OLD_COPIES and Folders.copies_too_long(data)):
 		return true
 	last_error = USED % from.get_file()
 	Folders.forget_copies(data)
@@ -119,12 +123,6 @@ static func _name_copies(data: String, version: String) -> bool:
 	if done:
 		last_error = ""
 	return done
-
-# Le nouveau nom a 3 lettres de plus. Un monde au nom très long, chez un joueur au nom très long : Windows ne lirait plus ses copies ; elles gardent l'ancien.
-# 72 : la fin de la plus longue adresse, « /2026-12-26 14h30 - version 0.1.3.36 (12)/zones/zone_-48_-6_-48.bin.tmp ».
-static func _too_long(data: String) -> bool:
-	return _names(data.path_join(Folders.OLD_COPIES)).any(func(name: String) -> bool:
-		return data.path_join(Folders.COPIES).path_join(name).length() + 72 > Folders.DEEPEST)
 
 # Les deux dossiers sont là (une sauvegarde remise à la main, une ancienne version du jeu) : ce que contient l'un rejoint l'autre, sans jamais rien remplacer.
 static func _join_copies(from: String, to: String) -> bool:
@@ -191,7 +189,7 @@ static func _array(value: Variant) -> Array:
 	return value if value is Array else []
 
 const FULL := "La liste des mondes n'a pas pu être enregistrée."
-const SPACE := "« %s » n'a pas pu être rangé (place sur le disque ?)."
+const NOT_PUT := "« %s » n'a pas pu être rangé : %s"
 const USED := "« %s » est utilisé par un autre programme : fermer l'explorateur, puis réessayer."
 
 # --- Vers les vrais dossiers ---
@@ -359,7 +357,8 @@ static func _is_taken(data: String, parent: String, name: String, used: Array) -
 	if place.to_lower() in used or (parent.is_empty() and name.to_lower() in [Folders.OLD_NAME.to_lower(), Folders.SAFE_NAME.to_lower()]):
 		return true
 	var note := Folders.property(data, place)
-	if Folders.is_world(Folders.worlds_root(data).path_join(place)) or Folders.guard_in(note) or not Folders.old_in(note).is_empty() or note.has(Folders.EXCEPT):
+	var folder := Folders.worlds_root(data).path_join(place)
+	if Folders.is_world(folder) or Folders.unsure(folder.path_join(Folders.NOTE)) or Folders.guard_in(note) or not Folders.old_in(note).is_empty() or note.has(Folders.EXCEPT):
 		return true
 	return parent.is_empty() and _lines(data, "default").any(func(line: Dictionary) -> bool: return str(line.get("folder", line.id)).to_lower() == name.to_lower())
 
@@ -430,7 +429,7 @@ static func _to_folder(data: String, list: String, line: Dictionary, place: Stri
 		if was.get("dossier") is String and Folders.parent_of(was.dossier) == place:
 			wanted = was.dossier.get_file()
 	if not Copies.write_whole(from, item):
-		last_error = SPACE % line.name
+		last_error = NOT_PUT % [line.name, Folders.Files.why_not(from)]
 		return false
 	if stays:
 		return true
@@ -459,7 +458,7 @@ static func _move(data: String, from: String, place: String, wanted: String) -> 
 	if not _make(data, place):
 		return false
 	if name != from.get_file() and not Copies.note_next(from, name):
-		last_error = SPACE % from.get_file()
+		last_error = NOT_PUT % [from.get_file(), Folders.Files.why_not(from)]
 		return false
 	if not _rename(from, home.path_join(name)):
 		last_error = USED % from.get_file()
@@ -643,7 +642,7 @@ static func _to_list(data: String, item: Dictionary, list: String, from: String,
 		last_error = FULL
 		return false
 	if not Copies.note_next(from, line.folder):
-		last_error = SPACE % item.name
+		last_error = NOT_PUT % [item.name, Folders.Files.why_not(from)]
 		return false
 	if not _rename(from, root.path_join(line.folder)):
 		if others.size() != rows.size():

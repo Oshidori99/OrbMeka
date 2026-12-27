@@ -60,6 +60,9 @@ const ROOM := DEEPEST - 31
 static func knows(version: String) -> bool:
 	return not Launcher.older(version, SINCE)
 
+# Vrai : seulement regarder (file_rules.gd : pending) ; read ne remet alors aucun .tmp à sa place.
+static var still := false
+
 static func read(path: String) -> Dictionary:
 	var parser := JSON.new()
 	var file := path
@@ -71,9 +74,15 @@ static func read(path: String) -> Dictionary:
 	if parser.parse(Files.text_of(file)) != OK or not parser.data is Dictionary:
 		return {}
 	# Écrit à l'instant, il est peut-être à un autre programme, qui va le mettre à sa place lui-même.
-	if file != path and Time.get_unix_time_from_system() - FileAccess.get_modified_time(file) > 5.0:
+	if file != path and not still and Time.get_unix_time_from_system() - FileAccess.get_modified_time(file) > 5.0:
 		DirAccess.rename_absolute(ProjectSettings.globalize_path(file), ProjectSettings.globalize_path(path))
 	return parser.data
+
+# Là, mais read n'en tire rien : abîmé, ou tenu par un autre programme. Ce qu'il disait n'est plus connu (0.1.3.7, #470).
+static func unsure(path: String) -> bool:
+	var file := path if FileAccess.file_exists(path) else path + ".tmp"
+	var parser := JSON.new()
+	return FileAccess.file_exists(file) and (parser.parse(Files.text_of(file)) != OK or not parser.data is Dictionary)
 
 # D'abord à côté, puis à sa place : jamais un fichier à moitié écrit.
 static func write(path: String, data: Dictionary) -> bool:
@@ -176,7 +185,11 @@ static func parent_of(path: String) -> String:
 	return path.get_base_dir() if path.contains("/") else ""
 
 static func too_deep(folder: String, most := ROOM) -> bool:
-	return ProjectSettings.globalize_path(folder).length() > most
+	return wide(ProjectSettings.globalize_path(folder)) > most
+
+# La longueur d'une adresse comme Windows la compte (0.1.3.7, #470) : un émoji y vaut deux lettres. À comparer à DEEPEST, ROOM ou Instances.MOST, jamais length().
+static func wide(text: String) -> int:
+	return text.to_utf16_buffer().size() / 2
 
 # Un dossier.json retouché à la main peut contenir n'importe quoi ; « oui » y vaut true.
 static func guard_in(note: Dictionary) -> bool:
@@ -252,7 +265,7 @@ static func is_world(folder: String) -> bool:
 # Tout ce qui est dans mondes/, par nom :
 # - "worlds" : [{"path", "inside": son dossier ("" : mondes/), "base": monde.json, "state": "" (lisible), "damaged", "deep" ou "mixed"}] ;
 # - "folders" : [{"path", "old": "", YES ou MAIN, "guard", "no": ce qu'il refuse du dossier du dessus (no_in), "deep": trop profond, ce qu'il contient ne se
-#   voit pas}] : ses propres propriétés ; ce qui vaut vraiment : guards, olds ;
+#   voit pas, "unsure": son dossier.json ne se lit pas ; par prudence, il est protégé}] : ses propres propriétés ; ce qui vaut vraiment : guards, olds ;
 # - "copies" : dossiers qui contiennent encore des copies de sécurité rangées comme en 0.1.3.2 et 0.1.3.3 (<monde>/copies), sans leur monde.
 # Un monde glissé dans le dossier d'un autre monde y est aussi : « inside » est alors ce monde.
 static func scan(data: String) -> Dictionary:
@@ -298,9 +311,10 @@ static func _scan(root: String, place: String, result: Dictionary, within := fal
 			result.worlds.append_array(more.worlds)
 			continue
 		var note := read(folder.path_join(NOTE))
+		var lost := not within and note.is_empty() and unsure(folder.path_join(NOTE))
 		var deep := too_deep(folder, DEEPEST)
 		if not within:
-			result.folders.append({"path": path, "old": old_in(note), "guard": guard_in(note), "no": no_in(note, path), "deep": deep})
+			result.folders.append({"path": path, "old": old_in(note), "guard": guard_in(note) or lost, "no": no_in(note, path), "deep": deep, "unsure": lost})
 		if not deep:
 			_scan(root, path, result, within)
 
@@ -379,9 +393,17 @@ static func set_property(data: String, path: String, values: Dictionary) -> bool
 	var place := worlds_root(data).path_join(path)
 	var note := read(place.path_join(NOTE))
 	var before := note.duplicate()
-	# Illisible, il est gardé à côté avant d'être récrit.
-	if note.is_empty() and not values.is_empty() and FileAccess.file_exists(place.path_join(NOTE)):
-		DirAccess.rename_absolute(ProjectSettings.globalize_path(place.path_join(NOTE)), ProjectSettings.globalize_path(place.path_join(NOTE) + ".illisible-" + Time.get_datetime_string_from_system().replace(":", "-")))
+	if note.is_empty() and unsure(place.path_join(NOTE)):
+		var there := FileAccess.file_exists(place.path_join(NOTE))
+		# Rien à y changer : il reste tel quel. Celui de mondes/ doit être là (once).
+		if values.is_empty() and (there or not path.is_empty()):
+			return true
+		# Il est gardé à côté avant d'être récrit ; tenu par un autre programme, rien ne s'écrit par-dessus.
+		if Files.set_aside(place.path_join(NOTE) + ("" if there else ".tmp")).is_empty():
+			return false
+		# Il disait peut-être « protégé » : le dossier le reste, sauf si c'est justement ce que le joueur change (0.1.3.7, #470).
+		if not path.is_empty() and not values.has(GUARD):
+			note[GUARD] = true
 	for key: String in values:
 		if values[key] == null:
 			note.erase(key)
@@ -409,6 +431,14 @@ static func copies_root(data: String) -> String:
 # Cette version peut-elle être lancée ? La 0.1.3.4 et la 0.1.3.5 ne connaissent que l'ancien nom. Depuis, les deux se lisent : le nouveau n'est jamais obligé.
 static func copies_ready(data: String, version: String) -> bool:
 	return copies_name(version) == COPIES or misnamed_copies(data, version).is_empty()
+
+# Le nouveau nom a 3 lettres de plus. Un monde au nom très long, chez un joueur au nom très long : Windows ne lirait plus ses copies ; elles gardent l'ancien,
+# exprès. 72 : la fin de la plus longue adresse, « /2026-12-26 14h30 - version 0.1.3.36 (12)/zones/zone_-48_-6_-48.bin.tmp ».
+# seen_from : l'adresse par où le jeu les ouvre, si ce n'est pas data ; le lien d'une instance est souvent plus long que son vrai dossier.
+static func copies_too_long(data: String, seen_from := "") -> bool:
+	var whole := ProjectSettings.globalize_path(data if seen_from.is_empty() else seen_from)
+	return not DirAccess.dir_exists_absolute(data.path_join(COPIES)) and names_in(data.path_join(OLD_COPIES)).any(func(name: String) -> bool:
+		return wide(whole.path_join(COPIES).path_join(name)) + 72 > DEEPEST)
 
 static func in_copies(data: String, folder: String) -> bool:
 	return [COPIES, OLD_COPIES].any(func(name: String) -> bool: return folder.begins_with(data.path_join(name) + "/"))
@@ -536,7 +566,7 @@ static func move_copies(data: String, from: String, to: String) -> void:
 # « T5 », ou « T5 (2) »… ; 40 lettres au plus : l'adresse d'une copie reste courte.
 static func free_name(taken: Array, name: String) -> String:
 	var lowered := taken.map(func(each: String) -> String: return each.to_lower())
-	var base := name.left(40).rstrip(" .")
+	var base := Files.short(name, 40).rstrip(" .")
 	var result := base
 	var number := 2
 	while result.to_lower() in lowered:
@@ -546,7 +576,7 @@ static func free_name(taken: Array, name: String) -> String:
 
 # Pour un dossier de copies : 3 lettres de moins, celles que le nouveau nom de leur dossier a en plus ; la plus longue adresse reste la même.
 static func free_home(taken: Array, name: String) -> String:
-	return free_name(taken, name.left(40 - COPIES.length() + OLD_COPIES.length()))
+	return free_name(taken, Files.short(name, 40 - COPIES.length() + OLD_COPIES.length()))
 
 # --- Pour le launcher de la 0.1.3.3 ---
 

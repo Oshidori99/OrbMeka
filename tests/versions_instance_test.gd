@@ -415,7 +415,7 @@ func _check_removed() -> void:
 	# Encore ouverte : Windows refuse d'effacer son programme, et rien d'autre ne part.
 	if OS.has_feature("windows"):
 		var held := FileAccess.open(place.path_join(NEXT).path_join("OrbMeka.exe"), FileAccess.READ)
-		check(not Instances.trash(path) and Instances.last_error.contains("encore ouverte") and files(place.path_join(NEXT)).size() == 3 and Instances.is_instance(path), "a version still open: nothing goes away")
+		check(not Instances.trash(path) and Instances.last_error.contains("autre programme") and files(place.path_join(NEXT)).size() == 3 and Instances.is_instance(path), "a version still open: nothing goes away")
 		held.close()
 	check(Instances._remove_versions(path) and not DirAccess.dir_exists_absolute(place.path_join(NEXT)), "its versions of the game are erased, never sent to the bin with its worlds")
 	check(text(place.path_join("mes notes/a.txt")) == "à moi" and text(path.path_join("mondes/Lac/monde.json")) == "{}", "what is not a version stays")
@@ -449,6 +449,14 @@ func _check_interrupted() -> void:
 	check(not page.copies().lists_readable(Instances.index_of("")) and page.copy_everything("Tout", "", Callable()).contains("illisible") and Instances.scan().size() == before and text(list) == "{ coup", "an unreadable list: nothing is copied, nothing is created")
 	DirAccess.remove_absolute(list)
 	check(page.copies().lists_readable(Instances.index_of("")), "without it: readable")
+	# 0.1.3.7 (#470) : un monde là, mais dans aucune liste, est dit au lieu d'être oublié.
+	var lost := Instances.common.path_join("mondes/Oublié-essai")
+	put(lost.path_join("monde.json"), JSON.stringify({"id": "oublie-essai", "nom": "Oublié-essai", "graine": 7}))
+	if Instances.has_worlds("") and page.copies().entries(Instances.index_of(""), true).is_empty():
+		check(page.copy_everything("Tout", "", Callable()).contains("Oublié-essai") and Instances.scan().size() == before, "a world in no list: said, and nothing is created for nothing")
+	else:
+		check("Oublié-essai" in Instances.unlisted(page.copies().entries(Instances.index_of(""), true)), "a world in no list: seen")
+	Essais._remove_folder(ProjectSettings.localize_path(lost))
 	page.free()
 
 # Le fichier que tient une autre fenêtre du jeu, ouverte dans cette instance. À lâcher (null) à la fin.

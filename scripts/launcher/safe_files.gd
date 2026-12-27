@@ -105,6 +105,24 @@ static func whole(path: String, text: String) -> bool:
 	var size := FileAccess.get_size(path)
 	return size < 0 or size == text.to_utf8_buffer().size()
 
+# Rien n'a pu s'écrire là : la place n'est accusée que si elle manque vraiment (0.1.3.7, #470) ; deux fenêtres au même instant, un antivirus : c'est autre chose.
+# needed : ce qu'il fallait y mettre.
+static func why_not(folder: String, needed := 0) -> String:
+	return "il n'y a plus assez de place sur le disque." if full(folder, needed) else "un autre programme s'en sert. Réessaie dans un instant."
+
+# En plus du contenu : beaucoup de petits fichiers prennent plus que leur taille.
+const SPARE := 16777216
+# Essais : la place qui reste ; -1 : la vraie.
+static var room := -1
+
+static func full(folder: String, needed := 0) -> bool:
+	var place := ProjectSettings.globalize_path(folder)
+	# Pas encore fait : le dossier du dessus est sur le même disque.
+	while not DirAccess.dir_exists_absolute(place) and place != place.get_base_dir():
+		place = place.get_base_dir()
+	var dir := DirAccess.open(place)
+	return dir != null and (dir.get_space_left() if room < 0 else room) < needed + SPARE
+
 # Un fichier compressé finit par la même marque qu'à son début : sans elle, il est coupé (disque plein), et ne remplace pas le bon.
 static func ends_well(path: String) -> bool:
 	var file := FileAccess.open(path, FileAccess.READ)
@@ -162,6 +180,13 @@ static func allowed(name: String) -> String:
 		return name
 	return "_" + name if name.contains(".") else name + "_"
 
+# Le début d'un nom : most lettres au plus, comme Windows les compte. Un émoji en vaut deux, et n'est jamais coupé au milieu (0.1.3.7, #470).
+static func short(name: String, most: int) -> String:
+	var result := name.left(most)
+	while result.to_utf16_buffer().size() / 2 > most:
+		result = result.left(result.length() - 1)
+	return result
+
 # Ce dossier, et ceux du dessus qui manquent. Dans un monde, jamais make_dir_recursive_absolute : il refait chaque dossier de l'adresse, et s'arrête à un nom
 # refusé, même déjà là ; rien de ce qu'on creusait dans un monde renommé « nul.1 » ne s'enregistrait.
 static func make_dirs(path: String) -> bool:
@@ -204,12 +229,28 @@ static func release(file: FileAccess) -> void:
 		file.close()
 		DirAccess.remove_absolute(path)
 
+# Écrire là, et effacer : les deux. Sinon, un fichier laissé par un programme arrêté, que Windows empêche d'effacer, ressemble à celui d'une autre fenêtre (held) :
+# ne jamais accuser l'autre fenêtre sans regarder ça (0.1.3.7, #470).
+static func can_write(folder: String) -> bool:
+	var file := hold(folder, TRY)
+	if file == null:
+		return false
+	var path := file.get_path_absolute()
+	release(file)
+	return not FileAccess.file_exists(path)
+
+const TRY := "essai"
+const CLOSED := "Windows empêche OrbMeka d'écrire dans %s : regarde les droits de ce dossier, ou ton antivirus, puis réessaie."
+
 # Vrai : un autre programme y est.
 static func held(folder: String, name: String) -> bool:
 	if not DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(folder)):
 		return false
 	for file in DirAccess.get_files_at(folder):
-		if is_sign(file, name) and file != _held_name(name):
+		# Resté là quand Windows empêchait d'effacer (can_write).
+		if is_sign(file, TRY) and name != TRY:
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(folder.path_join(file)))
+		elif is_sign(file, name) and file != _held_name(name):
 			var path := ProjectSettings.globalize_path(folder.path_join(file))
 			if DirAccess.remove_absolute(path) != OK and FileAccess.file_exists(path):
 				return true

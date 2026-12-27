@@ -7,7 +7,9 @@ extends RefCounted
 # Sécurité des mondes :
 # - ce qui est copié est seulement lu ; un lien n'est jamais suivi (ceux laissés de côté sont écrits dans NOTE et README) ;
 # - tout s'écrit dans un brouillon (DRAFT), chaque fichier est relu, puis le dossier reçoit son nom d'un coup : jamais une sauvegarde à moitié faite ;
+# - ce qui s'enregistre pendant la copie est repris, même deux fois dans la même seconde (_mixed) : jamais deux moments d'un monde mêlés ;
 # - rien ne s'efface hors d'un brouillon (_erase), et une sauvegarde finie ne s'efface jamais ici.
+# « Réparer un autre dossier » copie par le même code (repair_elsewhere.gd) : _copy_same, et des brouillons du même nom parmi les instances.
 # Rien du jeu ici : l'écran de départ s'en sert.
 const Launcher = preload("res://scripts/menus/launcher.gd")
 const Instances = preload("res://scripts/launcher/instances.gd")
@@ -26,6 +28,8 @@ const INSTANCES_PART := "instances"
 const SETTINGS_PART := "bureau"
 # Celles d'un dossier qui n'a pas encore pu bouger (instances.gd : other_root).
 const OTHERS_PART := "autres-instances"
+# Ce que les versions 0.1.3.3 à 0.1.3.5 ont mis de côté, et que le jeu déplacera (instances.gd : _bring).
+const FOUND_PART := "a-retrouver"
 const ASIDE := "adresses-longues"
 # Un dossier qui contient l'un d'eux reste entier : un monde, une copie de sécurité, les copies d'un monde.
 const WHOLE := [Folders.BASE, Folders.COPY_NOTE, Folders.COPIES_NOTE]
@@ -35,6 +39,8 @@ const SKIPPED := [Instances.OLD_VERSIONS, "shader_cache", "vulkan", "cache", "lo
 const MARGIN := 200 * 1048576
 const TIMES := 3
 const PIECE := 4 * 1048576
+# Windows ne date qu'à la seconde, et un .tmp prend sa place un peu après : un fichier plus jeune que ça quand il est lu peut changer sans changer de date.
+const YOUNG := 5
 # Un petit fichier prend au moins 4 Ko sur le disque.
 const BLOCK := 4096
 
@@ -58,6 +64,8 @@ static var stopping := false
 # Essais : la place libre, et ce qui arrive à chaque étape (nom, adresse) ; vrai : comme un programme tué là, rien n'est rangé.
 static var free_space := Callable()
 static var at_step := Callable()
+# Un monde qui s'enregistre écrit plusieurs fichiers : tant de secondes sans rien de neuf avant de croire qu'il a fini (0 : seulement pour les essais).
+static var calm := 2.0
 static var _turn := Mutex.new()
 const KILLED := "tué"
 
@@ -94,7 +102,7 @@ static func make(progress := Callable()) -> String:
 		last_error = BUSY
 		return ""
 	last_error = ""
-	var work := {"draft": "", "path": "", "hold": null, "progress": progress, "done": 0, "total": 0, "told": 0, "numbers": {}}
+	var work := {"draft": "", "path": "", "hold": null, "progress": progress, "done": 0, "total": 0, "told": 0, "numbers": {}, "sum": ""}
 	var wrong := _make(work)
 	if wrong == KILLED:
 		if work.hold != null:
@@ -135,23 +143,11 @@ static func _make(work: Dictionary) -> String:
 		return NOT_WRITTEN % home.get_file()
 	if _step("draft", work.draft):
 		return KILLED
-	# Ce qui est déjà dans le brouillon, comme dans _look : {adresse: [taille, date, où]} et {dossier: où}. Regardé encore après : ce qui a bougé pendant la copie est repris.
-	var kept := {"files": {}, "folders": {}}
-	for time in range(TIMES + 1):
-		wrong = _copy_all(work, seen, kept)
-		if not wrong.is_empty():
-			return wrong
-		seen = _look(name, true, work.numbers)
-		wrong = _wrong_in(seen)
-		if not wrong.is_empty():
-			return wrong
-		var moved := _moved(seen, kept)
-		if moved.is_empty():
-			break
-		if time == TIMES:
-			return MOVING % _where(moved)
-	if _step("copied", work.draft):
-		return KILLED
+	var kept := {}
+	wrong = _copy_same(work, seen, _look.bind(name, true, work.numbers), kept)
+	if not wrong.is_empty():
+		return wrong
+	seen = work.seen
 	wrong = _check(work.draft, kept)
 	if not wrong.is_empty():
 		return wrong
@@ -177,6 +173,35 @@ static func _make(work: Dictionary) -> String:
 			return KILLED
 	return wrong
 
+# Copie tout ce que look rend (seen : son premier regard), puis regarde encore : ce qui a bougé pendant la copie est repris. À la fin, work.seen : le dernier regard,
+# et kept, ce qui est dans le brouillon : "files" {adresse: [taille, date, où]}, "folders" {dossier: où}, "young" {adresse: son empreinte} pour ceux dont la date ne
+# suffit pas (YOUNG).
+static func _copy_same(work: Dictionary, seen: Dictionary, look: Callable, kept: Dictionary) -> String:
+	kept.merge({"files": {}, "folders": {}, "young": {}})
+	var started := int(Time.get_unix_time_from_system())
+	for time in range(TIMES + 1):
+		var wrong := _copy_all(work, seen, kept)
+		if not wrong.is_empty():
+			return wrong
+		seen = look.call()
+		wrong = _wrong_in(seen)
+		if not wrong.is_empty():
+			return wrong
+		var moved := _moved(seen, kept)
+		if moved.is_empty() and _wait(seen, started):
+			# Un enregistrement commencé pendant la copie est fini, maintenant.
+			seen = look.call()
+			wrong = _wrong_in(seen)
+			if not wrong.is_empty():
+				return wrong
+			moved = _moved(seen, kept)
+		if moved.is_empty():
+			break
+		if time == TIMES:
+			return MOVING % _where(moved)
+	work.seen = seen
+	return KILLED if _step("copied", work.draft) else ""
+
 static func _step(name: String, path: String) -> bool:
 	return at_step.is_valid() and at_step.call(name, path) == true
 
@@ -191,10 +216,17 @@ enum {AMONG, DATA, LAUNCHER, INSIDE, BUREAU}
 static func _look(name: String, stops := false, numbers := {}) -> Dictionary:
 	var seen := _nothing(stops)
 	# « (99) » en plus : une autre de la même minute.
-	seen.room = Folders.DEEPEST - (0 if name.is_empty() else folder().length() + name.length() + 7)
+	seen.room = Folders.DEEPEST - (0 if name.is_empty() else Folders.wide(folder()) + Folders.wide(name) + 7)
 	var parts := {OLD_PART: [Instances.common, DATA], INSTANCES_PART: [Instances.root, AMONG], SETTINGS_PART: [Instances.bureau(), BUREAU]}
 	if not Instances.other_root().is_empty():
 		parts[OTHERS_PART] = [Instances.other_root(), AMONG]
+	var found := Instances.common.get_base_dir().path_join(Instances.OLD_ASIDE)
+	if Instances._is_link(found) or Instances._is_link(found.get_base_dir()):
+		# Le joueur l'a rangé ailleurs, et rien n'y bougera : dit, pas suivi.
+		if DirAccess.dir_exists_absolute(found):
+			seen.links.append(FOUND_PART)
+	elif not (Folders.names_in(found).is_empty() and Folders.names_in(found, true).is_empty()):
+		parts[FOUND_PART] = [found, INSIDE]
 	for part: String in parts:
 		var from: String = parts[part][0]
 		# Le suivre est interdit, et l'oublier ferait croire que tout est sauvegardé.
@@ -207,30 +239,34 @@ static func _look(name: String, stops := false, numbers := {}) -> Dictionary:
 		_settle(seen, numbers)
 	return seen
 
-# longest : {dossier qui reste entier: la longueur de sa plus longue adresse} ; far : au moins une est trop longue.
-static func _nothing(stops: bool) -> Dictionary:
-	return {"files": {}, "folders": {}, "links": [], "data": [], "aside": {}, "longest": {}, "far": false, "size": 0, "wrong": "", "stops": stops, "room": Folders.DEEPEST}
+# longest : {dossier qui reste entier: la longueur de sa plus longue adresse} ; far : au moins une est trop longue. easy : un dossier que Windows ne laisse pas lire
+# n'arrête pas tout, il est dans closed.
+static func _nothing(stops: bool, easy := false) -> Dictionary:
+	return {"files": {}, "folders": {}, "links": [], "data": [], "aside": {}, "longest": {}, "far": false, "size": 0, "wrong": "", "stops": stops, "room": Folders.DEEPEST, "easy": easy, "closed": []}
 
 # whole : le dossier à garder entier où l'on est ; "" : aucun.
 static func _look_in(from: String, inside: String, where: int, seen: Dictionary, whole := "") -> void:
 	if seen.stops and stopping:
 		return
 	# Au-delà, le moteur croirait ce dossier vide.
-	if from.length() > Folders.DEEPEST:
+	if Folders.wide(from) > Folders.DEEPEST:
 		_blame(seen, TOO_LONG % _where(inside))
 		return
 	var dir := DirAccess.open(from)
 	if dir == null:
 		# Parti entre-temps : le regard d'après le dira.
 		if DirAccess.dir_exists_absolute(from):
-			_blame(seen, CLOSED % _where(inside))
+			if seen.easy:
+				seen.closed.append(inside)
+			else:
+				_blame(seen, CLOSED % _where(inside))
 		return
 	dir.include_hidden = true
 	var files := dir.get_files()
 	if WHOLE.any(func(name: String) -> bool: return name in files):
 		whole = inside
 	# Un sous-dossier compte lui-même la sienne : une copie trop longue ne fait pas partir tout ce qui est autour.
-	var longest := inside.length()
+	var longest := Folders.wide(inside)
 	for name in dir.get_directories():
 		var place := inside.path_join(name)
 		if _skips(where, from, name):
@@ -253,12 +289,12 @@ static func _look_in(from: String, inside: String, where: int, seen: Dictionary,
 			continue
 		var file := from.path_join(name)
 		var bytes := FileAccess.get_size(file)
-		if bytes < 0 and file.length() > Folders.DEEPEST:
+		if bytes < 0 and Folders.wide(file) > Folders.DEEPEST:
 			_blame(seen, TOO_LONG % _where(place))
 		bytes = maxi(bytes, 0)
 		seen.files[place] = [file, bytes, FileAccess.get_modified_time(file), place]
 		seen.size += _place(bytes)
-		longest = maxi(longest, place.length())
+		longest = maxi(longest, Folders.wide(place))
 	seen.far = seen.far or longest > seen.room
 	if not whole.is_empty():
 		seen.longest[whole] = maxi(seen.longest.get(whole, 0), longest)
@@ -267,7 +303,7 @@ static func _look_in(from: String, inside: String, where: int, seen: Dictionary,
 # fichier ne tient pas part en entier ; sinon, le premier dossier trop long, ou le fichier seul.
 static func _settle(seen: Dictionary, numbers: Dictionary) -> void:
 	for place: String in seen.folders:
-		seen.folders[place] = _settled(seen, numbers, place, maxi(seen.longest.get(place, 0) - place.length(), 0))
+		seen.folders[place] = _settled(seen, numbers, place, maxi(seen.longest.get(place, 0) - Folders.wide(place), 0))
 	for place: String in seen.files:
 		seen.files[place][3] = _settled(seen, numbers, place, 0)
 
@@ -275,12 +311,12 @@ static func _settle(seen: Dictionary, numbers: Dictionary) -> void:
 static func _settled(seen: Dictionary, numbers: Dictionary, place: String, more: int) -> String:
 	var parent := place.get_base_dir()
 	var to: String = place if parent.is_empty() else seen.folders[parent].path_join(place.get_file())
-	if to.length() + more <= seen.room:
+	if Folders.wide(to) + more <= seen.room:
 		return to
 	# Déjà à part avec son dossier, ou trop grand même à part : il reste, et seul ce qui dépasse s'en va.
 	var number: int = numbers.get(place, numbers.size() + 1)
 	var apart := ASIDE.path_join(str(number))
-	if to.length() <= seen.room and apart.length() + more > seen.room:
+	if Folders.wide(to) <= seen.room and Folders.wide(apart) + more > seen.room:
 		return to
 	numbers[place] = number
 	seen.aside[str(number)] = place
@@ -289,7 +325,7 @@ static func _settled(seen: Dictionary, numbers: Dictionary, place: String, more:
 static func _skips(where: int, from: String, name: String) -> bool:
 	match where:
 		AMONG:
-			return from in [Instances.root, Instances.other_root()] and name.begins_with(Instances.DRAFT)
+			return from in [Instances.root, Instances.other_root()] and (name.begins_with(Instances.DRAFT) or name.begins_with(DRAFT))
 		DATA:
 			return name.to_lower() in SKIPPED
 		LAUNCHER:
@@ -320,11 +356,14 @@ static func _wrong_in(seen: Dictionary) -> String:
 		return seen.wrong
 	for data: String in seen.data:
 		if Files.held(data.path_join("launcher"), Folders.TURN_FILE):
-			return Instances.BEING_ARRANGED % data.get_file()
+			return Instances._who(data, Instances.BEING_ARRANGED)
 	return ""
 
 # La première chose qui n'est plus comme dans le brouillon ; "" : tout y est.
 static func _moved(seen: Dictionary, kept: Dictionary) -> String:
+	var mixed := _mixed(seen, kept)
+	if not mixed.is_empty():
+		return mixed
 	for place: String in seen.files:
 		if kept.files.get(place) != seen.files[place].slice(1):
 			return place
@@ -338,6 +377,30 @@ static func _moved(seen: Dictionary, kept: Dictionary) -> String:
 		if not seen.folders.has(place):
 			return place
 	return ""
+
+# Enregistré encore dans la même seconde, avec la même taille : seul son contenu le dit. Tous relus maintenant, après la dernière copie : s'ils sont encore comme
+# dans le brouillon, tout le brouillon vient du même moment. Ceux qui ne le sont plus en sortent (_copy_all les reprend).
+static func _mixed(seen: Dictionary, kept: Dictionary) -> String:
+	var first := ""
+	for place: String in kept.young:
+		if not stopping and kept.files.has(place) and seen.files.has(place) and FileAccess.get_md5(seen.files[place][0]) != kept.young[place]:
+			kept.files.erase(place)
+			first = place if first.is_empty() else first
+	return first
+
+# Vrai : quelque chose s'est écrit depuis le début de la sauvegarde, il y a un instant ; attendu jusqu'à ce que plus rien ne bouge depuis calm secondes.
+static func _wait(seen: Dictionary, started: int) -> bool:
+	var last := 0
+	for place: String in seen.files:
+		last = maxi(last, seen.files[place][2])
+	var until := last + calm
+	if last < started or calm <= 0.0 or until <= Time.get_unix_time_from_system():
+		return false
+	# Une date dans le futur (horloge changée) ne fait pas attendre plus longtemps.
+	var end := Time.get_ticks_msec() + int(calm * 1000.0)
+	while not stopping and Time.get_ticks_msec() < end and Time.get_unix_time_from_system() < until:
+		OS.delay_msec(50)
+	return true
 
 # --- Copier ---
 
@@ -367,13 +430,22 @@ static func _copy_all(work: Dictionary, seen: Dictionary, kept: Dictionary) -> S
 		if kept.files.get(place) == from.slice(1):
 			continue
 		kept.files.erase(place)
+		kept.young.erase(place)
 		var before: int = work.done
+		var opened := int(Time.get_unix_time_from_system())
 		var wrong := _copy(work, from[0], place, from[3])
 		if wrong == GONE:
+			continue
+		# Un disque abîmé ne doit pas empêcher de reprendre le reste : lost (repair_elsewhere.gd), ce qui ne s'est pas lu.
+		if work.has("lost") and wrong in [USED % _where(place), CLOSED % _where(place)]:
+			_erase(work.draft.path_join(from[3]))
+			work.lost[place] = true
 			continue
 		if not wrong.is_empty():
 			return wrong
 		kept.files[place] = from.slice(1)
+		if from[2] >= opened - YOUNG:
+			kept.young[place] = work.sum
 		work.done = before + _place(from[1])
 		_tell(work, 0)
 		if _step("file", from[0]):
@@ -425,9 +497,13 @@ static func _copy(work: Dictionary, from: String, place: String, at: String) -> 
 			return KILLED
 		if FileAccess.get_size(to) != bytes or FileAccess.get_md5(to) != read:
 			wrong = _not_written(work.draft, place, bytes)
+		elif FileAccess.get_size(from) > bytes and FileAccess.get_md5(from) in ["", read]:
+			# Lu seulement en partie : le disque est abîmé.
+			wrong = CLOSED % _where(place)
 		elif FileAccess.get_size(from) != bytes or FileAccess.get_md5(from) != read:
 			wrong = MOVING % _where(place)
 		else:
+			work.sum = read
 			return ""
 	return wrong
 
@@ -438,9 +514,9 @@ static func _not_written(draft: String, place: String, bytes: int) -> String:
 	return NO_ROOM % _size_text(missing) if space >= 0 and missing > 0 else NOT_WRITTEN % _where(place)
 
 # Tout y est, à la bonne taille, et rien d'autre.
-static func _check(draft: String, kept: Dictionary) -> String:
+static func _check(draft: String, kept: Dictionary, parts := [OLD_PART, INSTANCES_PART, SETTINGS_PART, OTHERS_PART, FOUND_PART, ASIDE]) -> String:
 	var there := _nothing(true)
-	for part: String in [OLD_PART, INSTANCES_PART, SETTINGS_PART, OTHERS_PART, ASIDE]:
+	for part: String in parts:
 		if DirAccess.dir_exists_absolute(draft.path_join(part)):
 			_look_in(draft.path_join(part), part, INSIDE, there)
 	if stopping:
@@ -486,8 +562,8 @@ static func _name(work: Dictionary, wanted: String) -> String:
 	return NOT_NAMED
 
 # Ceux d'un programme arrêté en route : plus de 10 minutes, et plus personne dedans.
-static func clean_drafts() -> void:
-	var home := folder()
+# home : celui des sauvegardes, ou celui des instances (repair_elsewhere.gd).
+static func clean_drafts(home := folder()) -> void:
 	if home.is_empty() or Instances._is_link(home):
 		return
 	for name: String in Folders.names_in(home):
@@ -506,11 +582,13 @@ static func _erase(path: String) -> void:
 		_erase_in(path)
 
 static func _may_erase(path: String) -> bool:
-	var home := folder()
-	if home.is_empty() or path != path.simplify_path() or not path.begins_with(home.path_join(DRAFT)) or Instances._is_link(home):
+	if folder().is_empty() or path != path.simplify_path():
 		return false
-	var top := home.path_join(path.trim_prefix(home + "/").get_slice("/", 0))
-	return top != home.path_join(DRAFT) and not Instances._is_link(top)
+	return [folder(), Instances.root].any(func(home: String) -> bool:
+		if not home.is_absolute_path() or not path.begins_with(home.path_join(DRAFT)) or Instances._is_link(home):
+			return false
+		var top := home.path_join(path.trim_prefix(home + "/").get_slice("/", 0))
+		return top != home.path_join(DRAFT) and not Instances._is_link(top))
 
 static func _erase_in(path: String) -> void:
 	if DirAccess.dir_exists_absolute(path) and not Instances._is_link(path):
@@ -529,6 +607,8 @@ static func _write_readme(path: String, note: Dictionary) -> bool:
 	var others := []
 	if DirAccess.dir_exists_absolute(path.get_base_dir().path_join(OTHERS_PART)):
 		others = ["- %s : celles qui étaient encore dans un autre dossier (%s)." % [OTHERS_PART, there.call(Instances.other_root())]]
+	if DirAccess.dir_exists_absolute(path.get_base_dir().path_join(FOUND_PART)):
+		others.append("- %s : ce que des versions d'avant avaient mis de côté (%s)." % [FOUND_PART, Instances.OLD_ASIDE.replace("/", "\\")])
 	var lines := ["Sauvegarde d'OrbMeka du %s.%s.%s à %s h %s, faite avec la version du jeu %s." % [day[2], day[1], day[0], note.date.substr(11, 2), note.date.substr(14, 2), note.version], "",
 		"Dedans :",
 		"- OrbMeka : les mondes et les réglages des anciennes versions du jeu (0.1.3.5 et avant) ;",
@@ -567,6 +647,8 @@ static func _where(place: String) -> String:
 		parts[0] = Instances.MAIN
 	elif parts[0] == SETTINGS_PART:
 		parts[0] = "Paramètres du bureau"
+	elif parts[0] == FOUND_PART:
+		parts[0] = Instances.OLD_ASIDE.get_file()
 	var text := " › ".join(parts)
 	return text if text.length() <= 120 else text.left(60) + "…" + text.right(55)
 

@@ -632,7 +632,8 @@ func _used_again() -> void:
 			if move[0] == guarded[0]:
 				hopes[guarded[0]][guarded[1]].lost = not Folders.knows(move[1])
 		_check_opened("%s, arranged for %s" % [_short(move[0]), move[1]], true)
-	check(not Repair.look().any(func(each: Dictionary) -> bool: return each.can), "nothing to repair after all this")
+	var found := Repair.look().filter(func(each: Dictionary) -> bool: return each.can)
+	check(found.is_empty(), "nothing to repair after all this" + ("" if found.is_empty() else " — found: " + _told(found)))
 	_reset()
 
 # --- 4. Ce qui va bien à côté ---
@@ -721,7 +722,8 @@ func _left_alone() -> void:
 		_write(old.path_join("launcher").path_join(name), "{\"version\": \"0.0")
 	var theme := _settings_file(tidy, tidy, "video.json")
 	_rename(theme, tidy.path_join("parametres/video.json"))
-	_look("what the game or the launcher does itself, and what is normal", [])
+	# Pas une panne : seulement à mettre à jour (0.1.3.7).
+	_look("what the game or the launcher does itself, and what is normal", ["update"])
 	_check_opened("what the game does itself")
 	var mains := ["Vieux A", "Vieux B"].filter(func(name: String) -> bool: return _json(top.path_join(name).path_join("dossier.json")).get(Folders.OLD) == Folders.MAIN)
 	check(mains.size() == 1 and not DirAccess.dir_exists_absolute(top.path_join(".supprime-77")), "the game keeps one main folder, and ends what the player deleted")
@@ -801,10 +803,12 @@ func _never_tried() -> void:
 	var flat := tidy.path_join("parametres/video.json")
 	_rename(_settings_file(tidy, tidy, "video.json"), flat)
 	_hurt(flat, "half")
+	may_change.append_array([_settings_file(tidy, tidy, "video.json"), Instances.own_settings("repair")])
 	_repair("failures never tried before", null, func() -> void:
 		for file: String in notes:
 			check(FileAccess.get_file_as_string(file) == notes[file], "%s is back" % file.trim_prefix(base + "/"))
-		check(_json(flat) is Dictionary and _json(flat).get("a_premier") == 1.0, "a setting not arranged yet: what is readable stays"))
+		var there: Variant = _json(_settings_file(tidy, tidy, "video.json"))
+		check(not FileAccess.file_exists(flat) and there is Dictionary and there.get("a_premier") == 1.0, "a setting not arranged yet: repaired, then arranged, what is readable stays"))
 	# Une instance sans aucune de ses deux fiches : ses sous-dossiers et leurs mondes sont toujours là.
 	_forget_draw()
 	for file: String in ["instance.json", "mondes/dossier.json"]:

@@ -292,12 +292,14 @@ static func _draft(root: String) -> String:
 	Store.delete_folder(draft)
 	return draft
 
+const NOT_MADE := "La copie n'a pas pu être faite : "
+
 # from : le dossier à copier ; folder : le monde qui garde la copie (le même, sauf dans _folder_back).
 static func _make(from: String, folder: String, item: Dictionary, why: String, version: String) -> String:
 	last_error = ""
 	# Une autre fenêtre écrit peut-être cette note au même instant : la deuxième fois, elle y est.
 	if not folder.is_empty() and not _note_home(folder, item) and not _note_home(folder, item):
-		last_error = "La copie n'a pas pu être faite (place sur le disque ?)."
+		last_error = NOT_MADE + Store.Files.why_not(home(folder))
 		return ""
 	if from.is_empty() or folder.is_empty() or not _has_base(from):
 		last_error = "Le dossier du monde est introuvable."
@@ -319,7 +321,7 @@ static func _make_in(root: String, from: String, folder: String, item: Dictionar
 	# D'abord à côté, puis à sa place : une copie coupée au milieu n'est jamais prise pour une vraie.
 	if not Store.copy_folder(from, draft, [FOLDER]) or not Store.write_json(draft.path_join(NOTE), note, true) or fingerprint(draft) != note.empreinte:
 		Store.delete_folder(draft)
-		last_error = "La copie n'a pas pu être faite (place sur le disque ?)."
+		last_error = NOT_MADE + Store.Files.why_not(root, Store.folder_size(from))
 		return ""
 	var wanted := copy_name(date, version)
 	var name := wanted
@@ -872,10 +874,12 @@ class Turn:
 
 const TAKEN_THERE := "Un autre programme copie ou range déjà des mondes au même endroit : réessaie dans un instant."
 const OPEN_THERE := "Le jeu est ouvert là où ces mondes doivent aller : ferme-le, puis réessaie."
+const PLACE_THERE := "l'instance d'arrivée"
 const GONE_THERE := "L'instance d'arrivée n'est plus à sa place : la copie s'arrête là."
 const NO_FOLDER := "Le dossier de %s est introuvable."
-const NOT_COPIED := "« %s » n'a pas pu être copié (place sur le disque ?)."
-const NOT_SAME := "« %s » n'a pas pu être copié : il a changé pendant la copie, ou le disque est plein. Réessaie."
+const NOT_COPIED := "« %s » n'a pas pu être copié : "
+const NOT_SAME := "« %s » n'a pas pu être copié : il a changé pendant la copie. Réessaie."
+const NOT_ITS_OWN := "« %s » n'a pas été copié : le dossier à son nom semble être celui d'un autre monde (dossiers échangés dans l'explorateur ?). Remets chacun à sa place, puis réessaie."
 const REPLACED := "« %s » a changé pendant la copie : réessaie."
 
 # Faux (last_error) : rien n'a bougé, et les mondes suivants de cette copie ont la même réponse, sans attendre à chacun.
@@ -903,17 +907,19 @@ static func _turn_there(there: String, batch: Dictionary) -> String:
 		for time in range(20):
 			turn.file = Store.Files.hold(place, Folders.TURN_FILE)
 			if turn.file == null:
-				return "Impossible d'écrire dans l'instance d'arrivée."
+				return Store.Files.CLOSED % PLACE_THERE
 			if not Store.Files.held(place, Folders.TURN_FILE):
 				break
 			Store.Files.release(turn.file)
 			turn.file = null
 			OS.delay_msec(randi_range(100, 400))
 		if turn.file == null:
-			return TAKEN_THERE
+			return TAKEN_THERE if Store.Files.can_write(place) else Store.Files.CLOSED % PLACE_THERE
 		turn.instance = instance
 		batch.turn = turn
-	return OPEN_THERE if _open_there(place, batch.turn.closed) else ""
+	if not _open_there(place, batch.turn.closed):
+		return ""
+	return OPEN_THERE if Store.Files.can_write(place) else Store.Files.CLOSED % PLACE_THERE
 
 # Une autre fenêtre du jeu y est ouverte, ou une version lancée là par un launcher y joue encore (ses notes, comme trash_bin.gd : _playing).
 static func _open_there(place: String, closed: Dictionary) -> bool:
@@ -937,6 +943,16 @@ static func _who(folder: String) -> Array:
 # Un autre monde dans ce dossier depuis le début de la copie : supprimé, puis refait sous le même nom dans une autre fenêtre. Ce qui n'est pas noté ne dit rien.
 static func _replaced(before: Array, now: Array) -> bool:
 	return before[0] != now[0] or [1, 2].any(func(each: int) -> bool: return before[each] != null and now[each] != null and not Store.same_json(before[each], now[each]))
+
+# Deux dossiers échangés dans l'explorateur (0.1.3.7, #470) : la ligne de l'un, qui ne connaît que le nom de son dossier, donnerait sa graine au terrain de l'autre.
+# monde.json dit à qui est ce dossier ; abîmé ou perdu, c'est qu'un autre, ailleurs, dit être ce monde. Dans de vrais dossiers, chacun ne vient que de sa fiche.
+static func _not_its_own(at: Dictionary, from_index: String) -> bool:
+	if at.has("inside"):
+		return false
+	if at.who[1] is String:
+		return at.who[1] != at.item.id
+	return places(from_index).values().any(func(place: Dictionary) -> bool:
+		return Folders.names_in(place.root).any(func(name: String) -> bool: return _read(place.root.path_join(name).path_join(Store.BASE_FILE)).get("id") == at.item.id))
 
 # La liste d'arrivée. Illisible (last_error) : {}, elle n'est jamais remplacée par une liste neuve.
 static func _list_there(index_path: String) -> Dictionary:
@@ -986,6 +1002,9 @@ static func send(from_index: String, id: String, to_index: String, version: Stri
 		return ""
 	if _replaced(at.who, _who(at.folder)):
 		last_error = REPLACED % at.item.name
+		return ""
+	if _not_its_own(at, from_index):
+		last_error = NOT_ITS_OWN % at.item.name
 		return ""
 	var place: Dictionary = places(to_index).default
 	# De vrais dossiers à l'arrivée : le monde y garde sa place, et sa liste ne nomme que ceux posés directement dans mondes/.
@@ -1049,7 +1068,10 @@ static func send(from_index: String, id: String, to_index: String, version: Stri
 		wrong = NOT_COPIED
 	if not wrong.is_empty():
 		Store.delete_folder(draft)
-		last_error = wrong % at.item.name
+		var needed := Store.folder_size(at.folder)
+		if wrong == NOT_SAME and Store.Files.full(root, needed):
+			wrong = NOT_COPIED
+		last_error = wrong % at.item.name + (Store.Files.why_not(root, needed) if wrong == NOT_COPIED else "")
 		return ""
 	ids[item.id] = true
 	names.append(item.name.to_lower())

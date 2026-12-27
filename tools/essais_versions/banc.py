@@ -15,10 +15,11 @@ ANCIENNES = A_LISTES + ["0.1.3.4", "0.1.3.5"]
 ACTUEL = "actuel"
 SUITE = "Godot/app_userdata/OrbMeka"
 MEMOIRE = 80
-# Le numéro que prend le code du dépôt tant que project.godot dit encore celui d'avant.
-NOUVELLE = "0.1.3.6"
+# Le numéro du jeu dans le dépôt (project.godot), jamais écrit ici : un programme n'ouvre que les mondes d'une instance de sa version, un numéro resté en arrière
+# ferait échouer des essais à tort (vu à la 0.1.3.7).
+NOUVELLE = re.search(r'config/version="([^"]+)"', (DEPOT / "project.godot").read_text(encoding="utf-8")).group(1)
 # Les essais qui attendent le code d'une version (essai(…, attend=)) ne sont lancés qu'une fois ce code écrit : la dernière version prête. En attendant : --a-activer.
-CODE_PRET = "0.1.3.6"
+CODE_PRET = NOUVELLE
 # « --actuel 0.1.3.5 » : le code de ce tag à la place de celui du dépôt (pour essayer le banc lui-même pendant que quelqu'un écrit le jeu).
 A_LA_PLACE = ""
 ENSEMBLE = 3

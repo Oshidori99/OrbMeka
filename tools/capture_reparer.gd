@@ -6,6 +6,7 @@ const Essais = preload("res://tools/essais.gd")
 const Launcher = preload("res://scripts/menus/launcher.gd")
 const Instances = preload("res://scripts/launcher/instances.gd")
 const Repair = preload("res://scripts/launcher/repair.gd")
+const Elsewhere = preload("res://scripts/launcher/repair_elsewhere.gd")
 
 var folder := ""
 var trial := ""
@@ -43,6 +44,14 @@ func write(path: String, text: String) -> void:
 	var file := FileAccess.open(path, FileAccess.WRITE)
 	file.store_string(text)
 	file.close()
+
+func copy(from: String, to: String) -> void:
+	DirAccess.make_dir_recursive_absolute(to)
+	for name in DirAccess.get_directories_at(from):
+		if name in ["mondes", "parametres"] or from.get_file() != "OrbMeka":
+			copy(from.path_join(name), to.path_join(name))
+	for name in DirAccess.get_files_at(from):
+		DirAccess.copy_absolute(from.path_join(name), to.path_join(name))
 
 func world(catalog: RefCounted, name: String) -> String:
 	return catalog.world_folder(catalog.create_world(name, "12").id)
@@ -107,6 +116,12 @@ func _run() -> void:
 	if not inside(debuts):
 		return
 	world(shelves.open(Instances.index_of(debuts)), "Premier monde")
+	# Un ancien dossier OrbMeka mis de côté, abîmé aussi.
+	var old_place := trial.path_join("Mes sauvegardes/OrbMeka")
+	DirAccess.make_dir_recursive_absolute(trial.path_join("Photos"))
+	if inside(old_place):
+		copy(Instances.common, old_place)
+		write(old_place.path_join("mondes/Cabane du lac/monde.json"), "")
 	screen = load("res://scenes/start.tscn").instantiate()
 	screen.online = false
 	root.add_child(screen)
@@ -126,12 +141,38 @@ func _run() -> void:
 		damage(Instances.common, mine, debuts)
 		await slowly(page, page.look, 5, "2b_elle_trouve" + suffix)
 		await shot("4_trouve" + suffix)
+		page._notes = [{"where": "OrbMeka", "words": "Ses versions du jeu sont directement dans « launcher » : c'est normal ici, les anciennes versions les y cherchent."}]
+		page._notes_open = true
+		var other: Array = page.shown
+		page.shown = [{"id": "Mon jeu|update|copies", "kind": "update", "where": "Mon jeu", "path": mine, "words": "Les copies de ses mondes sont encore à leur ancienne place : « mondes-copies ».", "why": "Elles vont dans « copie-des-mondes ».", "can": true},
+			{"id": "Mon jeu|misplaced|T5", "kind": "misplaced", "where": "Mon jeu", "path": mine, "words": "Le monde « T5 » n'est pas à sa place, le jeu ne le voit pas : « T5 ».", "why": "Il va dans « mondes ».", "can": true}]
+		page._show(page.FOUND)
+		await shot("4a_a_ranger" + suffix)
+		page.shown = other
+		page._notes = []
+		page._notes_open = false
+		page._show(page.FOUND)
 		var found: Array = page.shown
 		page.shown = found.filter(func(each: Dictionary) -> bool: return not each.can)
 		page._show(page.FOUND)
 		await shot("5_rien_a_reparer" + suffix)
 		page.shown = found
 		page._show(page.FOUND)
+		# 0.1.3.7 : une seule chose, puis tout, et les versions du jeu.
+		page.fix_buttons.values()[0].pressed.emit()
+		await shot("4b_une_seule_chose" + suffix)
+		page.question.close()
+		page.place_buttons.values()[0].pressed.emit()
+		await shot("4c_toute_une_instance" + suffix)
+		page.question.change_buttons[0].pressed.emit()
+		await shot("4d_changer" + suffix)
+		page.question.close()
+		page.fix_button.pressed.emit()
+		await shot("4e_tout" + suffix)
+		page.question.close()
+		page.fix(page.shown.filter(func(each: Dictionary) -> bool: return each.can).slice(0, 1))
+		await wait(page)
+		await shot("6b_une_seule_reparee" + suffix)
 		await slowly(page, page.fix, 5, "6_elle_repare" + suffix)
 		await shot("7_repare" + suffix)
 		page.shown[0].done = false
@@ -140,6 +181,22 @@ func _run() -> void:
 		await shot("8_pas_tout" + suffix)
 		# Comme avant : ce monde-là n'avait pas de copie.
 		DirAccess.remove_absolute(Instances.common.path_join("mondes/Le vieux moulin/joueur.json"))
+		# Un autre dossier (0.1.3.7, #477).
+		page.ask_folder = func(then: Callable) -> void: then.call(old_place)
+		page.open()
+		page.other_button.pressed.emit()
+		await wait(page)
+		await shot("9_un_autre_dossier" + suffix)
+		page.question.yes_button.pressed.emit()
+		while page._worker == null and page.working:
+			await process_frame
+		Elsewhere.stopping = false
+		await wait(page)
+		await shot("10_repris" + suffix)
+		page.ask_folder = func(then: Callable) -> void: then.call(trial.path_join("Photos"))
+		page.choose_button.pressed.emit()
+		await wait(page)
+		await shot("11_refuse" + suffix)
 	root.remove_child(screen)
 	screen.free()
 	# Gardée jusqu'au bout, cette fonction arrêterait le programme brutalement.

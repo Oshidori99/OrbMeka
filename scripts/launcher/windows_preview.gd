@@ -110,14 +110,14 @@ static func _instances() -> Array:
 		{"path": "exemple/Famille/Exemple", "name": "Instance d'exemple", "depth": 1, "folder": false, "version": version, "worlds": 2, "numbers": [1, 3, false], "here": false, "mine": false},
 	]
 
-# « Réparer » (repair_page.gd) : une liste, un dossier et des réglages réparables, et une chose seulement dite.
+# « Réparer » (repair_page.gd) : une fiche, des copies mal placées et une instance réparables, et une chose seulement dite.
 static func _repair() -> Array:
 	return [
 		["Mon jeu", "base", "La fiche du monde « Monde d'exemple » est abîmée.", "Elle est refaite d'après la liste des mondes.", true],
-		["Mon jeu", "settings", "Des réglages sont abîmés : l'image.", "Ce qui se lit encore est gardé ; le reste redevient comme au début.", true],
+		["Mon jeu", "update", "Les copies de ses mondes sont encore à leur ancienne place.", "Elles vont dans « copie-des-mondes ».", true],
 		["Instance d'exemple", "note", "Le launcher ne la reconnaît plus.", "Elle revient, dans la version du jeu %s." % Launcher.current_version(), true],
 		["Instance d'exemple", "lost", "Le dossier du monde « Un autre exemple » n'est plus là.", "S'il a été déplacé, remets-le à sa place.", false],
-	].map(func(each: Array) -> Dictionary: return {"id": "%s|%s|" % [each[0], each[1]], "where": each[0], "words": each[2], "why": each[3], "can": each[4]})
+	].map(func(each: Array) -> Dictionary: return {"id": "%s|%s|" % [each[0], each[1]], "where": each[0], "kind": "update" if each[1] == "update" else "broken", "words": each[2], "why": each[3], "can": each[4]})
 
 static func _trash() -> Array:
 	var today := int(Time.get_unix_time_from_system())

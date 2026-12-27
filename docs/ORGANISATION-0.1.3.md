@@ -3,7 +3,7 @@
 Le plan de la série, version par version, avec les choix déjà faits. À lire avant chaque version, et à mettre à jour dès qu'un choix change.
 Cases : [x] fait, [ ] à faire. Le détail reste dans les issues GitHub.
 
-Mis à jour le 26.12.2026. Dernière version publiée : 0.1.3.5 ; en cours : 0.1.3.6.
+Mis à jour le 26.12.2026. Dernière version publiée : 0.1.3.6 ; en cours : 0.1.3.7.
 
 ## Les mots
 
@@ -269,13 +269,31 @@ corriger ; le chat principal relit chaque preuve, puis demande le « vas-y ». M
 - [ ] Vu une fois en préparant la 0.1.3.5, pas revu : le launcher de la 0.1.3.3 compte « 0 monde » s'il est tué pendant l'écriture de mondes-versions.json (aucun monde perdu).
 - [ ] Liste du jeu principal dont il ne reste que le fichier d'à côté (`.tmp`), après un arrêt brutal.
 
-Regroupé le 26.12 (demande de l'utilisateur : moins de versions) : trois versions après la 0.1.3.6, puis la série est finie.
+Regroupé le 26.12 (demande de l'utilisateur : moins de versions) : trois versions après la 0.1.3.6, puis la série est finie. Recoupées le même jour, avec son accord, car la première était trop
+grosse : 0.1.3.7 les fichiers et « Réparer », 0.1.3.8 le bureau à part, 0.1.3.9 joueurs et finitions.
 
-## 0.1.3.7 : tout le bureau, effort extra
+## 0.1.3.7 : les fichiers et « Réparer », effort extra
 
-- [ ] **D'abord, les défauts moins graves du grand test** (#470), avant le bureau à part ; aucun ne perd un monde.
-- [ ] « Réparer » : conseiller un raccourci sur le bureau de Windows (#476) ; demander la version source et la version de destination (#477) ; un bouton « Tout réparer », ou réparer seulement ce qu'on choisit (#481).
-- [ ] Launcher : chaque bouton d'une version toujours à la même place sur la ligne ; celui qui manque laisse sa place vide (#480).
+- [x] Les défauts moins graves du grand test (#470) ; aucun ne perd un monde.
+- [x] **Mettre à jour les anciens fichiers, et prévenir avant** (#464, demande de l'utilisateur, 26.12) : une liste de règles, sans IA (scripts/launcher/file_rules.gd). Une version plus récente
+      reconnaît un ancien rangement à son départ et met les fichiers à leur nouvelle place ; « Réparer » montre ce qui reste. Avant : « Attention », avec « Tout sauvegarder, puis continuer ».
+      Le numéro d'`organisation.json` monte seulement quand des fichiers changent vraiment de place (son choix, 26.12) ; `lisible_des` laisse continuer une version plus ancienne quand c'est sans danger.
+- [x] « Réparer » montre aussi ce qui est mal placé, pas seulement ce qui est abîmé (#464, son essai de la 0.1.3.6).
+- [x] « Réparer » : version source et version de destination, devinées et dites avant (#477). Réparer un autre dossier : il est copié d'abord, le résultat arrive dans une nouvelle instance ; refus si un
+      monde perdait quelque chose dans une version plus ancienne (son choix, 26.12).
+- [x] « Tout réparer », une seule ligne, ou toute une instance depuis son titre (#481 ; son choix, 26.12).
+- [x] **Launcher trop ancien** (#462) : un point de l'historique d'une version du jeu, « (launcher X.Y.Z ou plus) », et un launcher plus ancien refuse de la lancer. Le launcher est celui de la version du jeu
+      ouverte ; ceux d'avant la 0.1.3.7 ne refuseront jamais.
+- [x] Launcher : chaque bouton d'une version toujours à la même place sur la ligne (#480).
+
+## 0.1.3.8 : le bureau à part, effort extra
+
+- [ ] La croix du bureau dit « Fermer OrbMeka Bureau » au survol, plus « Fermer OrbMeka » (demande de l'utilisateur, 26.12).
+- [ ] Un raccourci « Réparer OrbMeka », sur le bureau de Windows et dans le menu Démarrer (#476 ; son choix, 26.12).
+- [ ] Dans le bureau et le launcher, deux lignes claires : « Version du jeu : 0.0.2.10 » (celle de l'instance) et « Launcher : 0.1.3.7 », au lieu de « Programme ouvert » et « version ouverte » (son accord, 27.12).
+- [ ] **Avant une version du jeu risquée, un zip de tout OrbMeka** (#482, demande de l'utilisateur, 27.12) : fait tout seul, sans les versions du jeu. La première fois, OrbMeka demande où le ranger ; proposé : « Sauvegardes OrbMeka », dans le dossier de l'utilisateur, hors d'AppData (son choix, 27.12). « Un autre dossier »
+      l'accepte, et répare soit dans le jeu (une nouvelle instance), soit à part, sans rien mettre dans le jeu. À décider avec lui : si la réparation à part laisse l'original intact (conseillé).
+- [ ] `OrbMeka-Bureau.exe` : un fichier à part dans la Release, avec la page GitHub (#452) en même temps (son choix, 26.12).
 - [ ] **Instances et launcher séparés du jeu** (#237), effort extra : un deuxième logiciel, qui se met à jour tout seul et lance le jeu.
       Le fermer (idée de l'utilisateur, 25.12, laissée pour ce moment-là) : la croix attend la fin de ce qui touche aux mondes (copies, rangement, changement de version du jeu), le dit à l'écran, puis
       ferme toute seule. Pareil avec des logiciels séparés : c'est le dernier qu'on quitte (le jeu ou Instances) qui finit ce travail avant de se fermer. La croix de Windows ferme aujourd'hui exactement comme celle du bureau : les faire attendre toutes les deux, plutôt que demander de n'utiliser que l'une.
@@ -297,10 +315,6 @@ Regroupé le 26.12 (demande de l'utilisateur : moins de versions) : trois versio
         « Réparer » s'occupe aussi des anciens dossiers (celui d'OrbMeka, d'anciennes instances, une sauvegarde), avec une copie avant d'y toucher.
   - [ ] **« Réparer » reste dans le bureau** (décidé par l'utilisateur, 26.12), avec un raccourci Windows « Réparer OrbMeka » qui ouvre seulement cette page ; pas de troisième logiciel. Le bureau étant
         toujours à jour, il répare aussi les fichiers d'une version du jeu plus récente que celle jouée.
-  - [ ] **Mettre à jour les anciens fichiers, et prévenir avant** (#464, demande de l'utilisateur, 26.12 ; **à reprendre en premier, dès la 0.1.3.6 publiée**). Une liste de règles, sans IA : une version
-        plus récente reconnaît un ancien rangement à son départ et met les fichiers à leur nouvelle place, « Réparer » montre ce qui reste ; une vieille version n'est jamais bloquée. Avant : un message
-        « Attention » au premier départ d'une version qui a un panneau, même ouverte sans le launcher, avec « Tout sauvegarder, puis continuer ».
-  - [ ] **Launcher trop ancien** (#462, demande de l'utilisateur, 26.12) : une version du jeu peut demander un launcher assez récent ; sinon il refuse de la lancer, et dit de le mettre à jour.
   - [ ] **Panneaux d'attention** (0.1.3.6) : il se met à jour tout seul, donc ses panneaux se voient quelle que soit la version du jeu jouée. Dans l'historique, un point « (panneau jaune) »,
         « (panneau orange) » ou « (panneau rouge) » à chaque version qui range les fichiers autrement ; toute la série 0.1.3 en a un d'office (scripts/launcher/version_signs.gd). Pour la 0.1.4 et
         après : seulement si le rangement change encore, pour qu'on les regarde toujours.
@@ -322,16 +336,15 @@ Regroupé le 26.12 (demande de l'utilisateur : moins de versions) : trois versio
 - [ ] **Mods, seulement préparer le terrain** (demande de l'utilisateur, 26.12, #443) : décider comment leurs dossiers seront rangés dans l'explorateur, dans chaque instance, à côté de `mondes` et
       `parametres` ; un texte y dit « Disponible à partir de la version 0.2 ». Le jeu ne lit rien. Écrire d'abord l'organisation avec lui, puis créer le dossier : un dossier déjà créé ne se
       renomme plus sans risque. Les vrais mods : 0.2.
-- [ ] **Dossier `.godot` rangé** (demande de l'utilisateur, 26.12) : des chemins de dossiers clairs, plus rien en vrac. Déjà fait : les images par version du jeu
-      (`.godot/essais/captures/<version>/<sujet>/`), 10 360 restes de tests par test (`.godot/essais/tests/vieux-restes/`, ancienne place dans `liste.txt`). À faire : 107 fichiers de tests écrivent
-      encore dans `res://.godot/` directement ; les faire écrire dans `res://.godot/essais/tests/<test>/`, vidé à chaque lancement (tools/essais.gd), et un test qui le vérifie.
 
-## 0.1.3.8 : tout ce qui touche au jeu, effort élevé
+## 0.1.3.9 : joueurs et finitions, effort élevé ; fin de la série
 
-Tous les tests GitHub.
+Tous les tests GitHub. À décider avec l'utilisateur avant de commencer : les profils.
 
+- [ ] Profils de joueurs (#271). Idée de l'utilisateur (26.12) : **deux sortes**. Dans les instances, une autre personne a sa propre liste d'instances (mondes et réglages à elle). Dans le jeu, seulement des
+      réglages, avec les mêmes mondes. À décider : leurs deux noms, et si les deux viennent dans la même version.
+- [ ] **Rapport de plantage** (#313) : contenu décidé avec l'utilisateur (26.12), dans l'issue. À l'ouverture, le texte du rapport s'affiche tout de suite, et un bouton ouvre l'explorateur sur son fichier.
 - [ ] Pinceau : le clic droit (une partie de #439, petits angles et formes).
-- [ ] Menu pause : sauvegarder, sauvegarder et quitter, quitter sans sauvegarder (#196) ; sauvegarde automatique (#197).
 - Pas de croix dans le menu pause (choix du 25.12) : on ne quitte le jeu que depuis son accueil, jamais d'un clic pendant une partie.
 - [ ] Paramètres : une petite flèche « › » à droite d'un dossier, qui montre tous ses réglages sur une page (« Tout voir »), séparés par de petits traits, comme dans les commandes (#446, idée de
       l'utilisateur, 25.12) : Attributs, Vidéo, Son et Paramètres généraux.
@@ -339,18 +352,14 @@ Tous les tests GitHub.
       pinceau_dossier_plus, scripts/menus/app.gd : `new_folder_button`).
 - Barre de chargement régulière (#408) : passée en 0.1.4, comme dans son issue.
 - [ ] Le nom sélectionné dans une case de texte se lit mal en clair, dans les menus du jeu (scripts/menus/ui_theme.gd : `font_selected_color` manque pour LineEdit ; corrigé dans le launcher en 0.1.3.5).
-
-## 0.1.3.9 : profils et rapport de plantage, effort élevé ; fin de la série
-
-Tous les tests GitHub. À décider avec l'utilisateur avant de commencer : les profils.
-
-- [ ] Profils de joueurs (#271). Idée de l'utilisateur (26.12) : **deux sortes**. Dans les instances, une autre personne a sa propre liste d'instances (mondes et réglages à elle). Dans le jeu, seulement des
-      réglages, avec les mêmes mondes. À décider : leurs deux noms, et si les deux viennent dans la même version.
-- [ ] **Rapport de plantage** (#313) : contenu décidé avec l'utilisateur (26.12), dans l'issue. À l'ouverture, le texte du rapport s'affiche tout de suite, et un bouton ouvre l'explorateur sur son fichier.
-- [ ] **Effets préparés à l'export** (#410) : à revoir, le premier lancement étant corrigé autrement. Seulement quand l'utilisateur n'est pas devant son PC.
+- [ ] **Dossier `.godot` rangé** (demande de l'utilisateur, 26.12) : des chemins de dossiers clairs, plus rien en vrac. Déjà fait : les images par version du jeu
+      (`.godot/essais/captures/<version>/<sujet>/`), 10 360 restes de tests par test (`.godot/essais/tests/vieux-restes/`, ancienne place dans `liste.txt`). À faire : 107 fichiers de tests écrivent
+      encore dans `res://.godot/` directement ; les faire écrire dans `res://.godot/essais/tests/<test>/`, vidé à chaque lancement (tools/essais.gd), et un test qui le vérifie.
 
 ## Plus tard, hors de la série
 
+- **Sauvegarder depuis la pause** (#196) et **sauvegarde automatique** (#197) : en 0.1.4, dont c'est le thème (choix de l'utilisateur, 26.12).
+- **Effets préparés à l'export** (#410) : sortis de la série pour ne pas la bloquer (son choix, 26.12) ; seulement quand il n'est pas devant son PC.
 - **Jouer sur téléphone** (#168) : dans « À venir », sans date (choix de l'utilisateur, 26.12 : personne n'y joue pour l'instant).
 - **Mods** (#443) : un dossier `mods` dans chaque instance, directement à côté de `mondes`, `parametres` et `instance.json`. Le jeu doit d'abord savoir les lire, sans danger pour le PC du joueur. Dans la 0.2 (choix de
   l'utilisateur, 26.12) ; à décider avec lui avant : la sécurité (conseil : des mods sans code, données et images seulement).

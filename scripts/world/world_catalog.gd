@@ -154,6 +154,16 @@ func _rename_folder(item: Dictionary) -> void:
 		return
 	item.folder = wanted
 
+# Ce que fait action a déjà commencé sur le disque : un antivirus peut tenir un instant les fichiers tout neufs. Insiste 2 s avant de le dire raté (0.1.3.7, #470).
+func _insist(action: Callable) -> bool:
+	var start := Time.get_ticks_msec()
+	while not action.call():
+		if Time.get_ticks_msec() - start > 2000:
+			return false
+		OS.delay_msec(100)
+	last_error = ""
+	return true
+
 func _write_base(item: Dictionary) -> bool:
 	return Store.valid_id(item.id) and Store.write_json(_item_folder(item).path_join(Store.BASE_FILE), Store.base_data(item))
 
@@ -346,7 +356,7 @@ func create_world(raw_name: String, raw_seed: String = "", mode: String = MODE_D
 	# 0.0.7.10 : statistiques : la version du jeu qui a créé ce monde.
 	WorldMetadata.start_stats(_item_folder(item))
 	worlds.append(item)
-	if not _save_worlds():
+	if not _insist(_save_worlds):
 		worlds.pop_back()
 		Store.delete_folder(_item_folder(item))
 		return {}
@@ -376,12 +386,16 @@ func rename_world(id: String, raw_name: String) -> bool:
 			worlds[index].name = clean_name
 			# 0.0.5.20 : le dossier suit le nom du monde.
 			_rename_folder(worlds[index])
-			if not _save_worlds():
+			if not _insist(_save_worlds):
 				# 0.1.3.2 : le dossier aussi reprend son nom, sinon la liste gardée sur le disque ne le retrouverait plus.
-				DirAccess.rename_absolute(ProjectSettings.globalize_path(_item_folder(worlds[index])), ProjectSettings.globalize_path(_item_folder(before)))
-				worlds[index] = before
-				return false
+				var now := _item_folder(worlds[index])
+				if now == _item_folder(before) or DirAccess.rename_absolute(ProjectSettings.globalize_path(now), ProjectSettings.globalize_path(_item_folder(before))) == OK:
+					worlds[index] = before
+					_write_base_for(id)
+					return false
+			# 0.1.3.7 : il ne peut pas le reprendre, un de ses fichiers est tenu : c'est donc fait. Ce qui manque se note au prochain enregistrement.
 			_write_base_for(id)
+			last_error = ""
 			return true
 	last_error = "Ce monde n'existe plus."
 	return false
@@ -532,10 +546,17 @@ func duplicate_world(id: String) -> Dictionary:
 			kept[key] = original[key]
 	# Tout le dossier du monde (terrain, joueur, objets, eau, animaux…), sauf les fichiers propres à la copie.
 	var from := world_folder(id)
-	if (DirAccess.dir_exists_absolute(from) and not Store.copy_folder(from, world_folder(copy.id), OWN_FILES)) or not _change(copy.id, kept):
-		delete_world(copy.id)
-		last_error = "La copie a échoué : le monde d'origine n'a pas changé."
-		return {}
+	var whole := not DirAccess.dir_exists_absolute(from) or Store.copy_folder(from, world_folder(copy.id), OWN_FILES)
+	if not whole or not _insist(_change.bind(copy.id, kept)):
+		var gone := delete_world(copy.id)
+		if gone or not whole:
+			last_error = "La copie a échoué : le monde d'origine n'a pas changé." + ("" if gone else " « %s » n'est pas entier : le supprimer." % copy_name)
+			return {}
+		# 0.1.3.7 (#470) : un de ses fichiers est tenu trop longtemps. Elle est là, entière ; ses réglages se notent au prochain enregistrement.
+		for item in worlds:
+			if item.id == copy.id:
+				item.merge(kept, true)
+		last_error = ""
 	# 0.1.3.2 (#440) : ce que la copie contient vient peut-être d'une version plus récente que ce jeu.
 	var stats := WorldMetadata.read_stats(world_folder(copy.id))
 	var newest := WorldMetadata.world_version(WorldMetadata.read_stats(from))

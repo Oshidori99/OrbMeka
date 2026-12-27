@@ -3,6 +3,34 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Enfin un jeu (presque) — Paramètres 5 : Launcher et PC » (0.1.3) ===
 
+0.1.3.7 — « Réparer » : un autre dossier, une seule chose, ce qui est mal placé
+- « Un autre dossier », dans « Réparer » (Windows) : une deuxième grande case. Tu choisis un dossier (une copie faite à la main, une sauvegarde, un ancien disque) ; il n'est jamais changé. OrbMeka en répare une copie, qui devient une nouvelle instance, avec le nom que tu lui donnes (avant : seulement tes dossiers habituels).
+- « Un autre dossier » accepte : une copie du dossier « OrbMeka » ou « OrbMeka-bureau », une instance, un seul monde, une copie de sécurité, une sauvegarde de « Tout sauvegarder ». S'il y a plusieurs instances dedans, chacune devient une instance. « Arrêter » enlève tout ce qui était commencé.
+- Réparer une seule chose : une image de clé à droite de chaque ligne. « Tout ici », à droite du nom d'une instance, répare toute cette instance ; « Tout réparer » reste en bas (avant : tout, ou rien). Ce qui doit aller avec est réparé en même temps, et la question le dit.
+- Avant de réparer, une question dit de quelle version du jeu viennent les fichiers, et pour laquelle ils vont être remis en ordre : « D'accord », « Changer » ou « Annuler » (avant : aucune question). « Changer » permet de choisir les deux ; pour la remise en ordre, à partir de la 0.0.9.
+- Remettre une instance en ordre pour une autre version du jeu : tous ses mondes sont copiés avant. Refusé si un monde pouvait y perdre quelque chose, avec la raison.
+- « Réparer » montre aussi ce qui n'est pas abîmé, mais mal placé : un monde, une instance, des copies, une version du jeu ou des réglages posés au mauvais endroit dans l'explorateur. Il les remet à leur place ; dans le doute, il le dit sans y toucher (avant : il n'en disait rien).
+- « Réparer » montre aussi ce qui est encore rangé comme dans une ancienne version du jeu, et le met à jour. Ces deux sortes de lignes ont une image à part : un dossier et une flèche verte.
+- « Bon à savoir », en bas de « Réparer » : ce qu'OrbMeka a déjà rangé, avec la date, l'ancienne place et la nouvelle.
+- « Attention », avant de ranger tes dossiers autrement : si tu ouvres le jeu sans launcher, une question vient d'abord, avec « Tout sauvegarder, puis continuer », « Continuer sans sauvegarder » ou « Plus tard ». Rien ne bouge avant ta réponse (avant : les instances de la 0.1.3.3 à la 0.1.3.5 changeaient de place sans prévenir).
+- Fichiers du joueur (panneau jaune) : si tu viens de la 0.1.3.6, rien ne change de place. Si tu viens de la 0.1.3.3 à la 0.1.3.5, tes instances vont dans le dossier « OrbMeka-bureau », et le jeu te prévient avant.
+- Launcher trop ancien : une version du jeu peut maintenant demander un launcher assez récent. Sinon, le launcher refuse de la télécharger ou de la lancer, dit pourquoi, et propose « Mettre à jour le launcher ». Rien n'est bloqué sans Internet. Les launchers d'avant la 0.1.3.7 ne savent pas refuser.
+- Launcher, listes des versions du jeu : le panneau, le « i », le signet, télécharger et jouer sont toujours à la même place, d'une ligne à l'autre. Un bouton qui manque laisse sa place vide (avant : les autres se décalaient).
+- « Copier tous tes mondes » et « Tout copier dans une nouvelle instance » : un monde qui est sur ton PC mais plus dans la liste du jeu est annoncé, et « Réparer » peut l'y remettre (avant : oublié sans le dire).
+- Dossier « Protégé » dont la fiche s'abîme : il reste protégé, et le jeu le dit (avant : ses mondes devenaient supprimables). Choisir « Protégé : Oui » ou « Non » refait sa fiche.
+- Quand Windows empêche d'écrire dans un dossier (droits, antivirus) : le jeu le dit (avant : il parlait d'une autre fenêtre, ou de place sur le disque). Dans une instance, il le dit avant que tu joues, car rien ne s'enregistrerait.
+- « Place sur le disque » : ces mots ne viennent plus que si la place manque vraiment ; sinon, le jeu dit qu'un autre programme se sert du fichier.
+- Renommer, ranger ou dupliquer un monde pendant qu'un antivirus tient ses fichiers : le jeu insiste 2 secondes, et ne dit plus « raté » quand c'est fait.
+- Instance refusée par la Poubelle, car une autre fenêtre s'en sert : elle garde ses versions du jeu (avant : elles étaient déjà effacées, à retélécharger).
+- Mettre un monde à la Poubelle, dans une instance de plusieurs centaines de mondes : 0,1 à 0,2 seconde (avant : plus d'une seconde, avec 400 mondes).
+- « Tout sauvegarder » : un monde qui s'enregistre pendant la copie est repris en entier, même deux fois dans la même seconde. Si quelque chose vient de s'enregistrer, la sauvegarde attend 2 secondes de plus.
+- Noms remplis d'émojis : le dossier du monde prend un nom plus court, et le monde garde le sien (avant : il pouvait s'ouvrir sans ses constructions).
+- Grosse sauvegarde remise en place à la main : la première ouverture ne reste plus figée (avant : 17 secondes pour 2 100 morceaux de monde). Le jeu compare pendant 2,5 secondes au plus ; dans le doute, il garde les deux.
+- Double d'une instance retrouvé après cette sauvegarde : le jeu dit que ses mondes ne sont pas tout à fait les mêmes (avant : « tu y as joué », même si c'était faux).
+- Copier un monde dont le dossier a été échangé avec un autre dans l'explorateur : refusé, avec la raison (avant, très rarement : il pouvait recevoir le terrain d'un autre monde).
+- « Réparer » ne croit plus qu'une instance est ouverte après un arrêt brutal du jeu, et regarde ses deux dossiers de copies s'il y en a deux.
+- « Mon jeu » ouvert par deux fenêtres au même instant, après un changement de version : les deux y arrivent (avant : l'une pouvait échouer avec une fausse raison).
+
 0.1.3.6 — « Mon jeu », la Poubelle et « Réparer »
 - « Mon jeu » (Windows) : cette version du jeu et les suivantes jouent dans une instance à elles, « Mon jeu », avec les mêmes mondes d'une version à l'autre. Tes réglages y sont copiés (avant : le jeu s'ouvrait dans le « Jeu principal », avec les mondes des anciennes versions du jeu).
 - Première ouverture de la version du jeu 0.1.3.6 (zip, itch.io) : toujours dans « Mon jeu », même si tu étais dans une autre instance. Tes autres instances sont toujours là, page Instances.

@@ -39,12 +39,12 @@ const WINDOWS_FILES := ["desktop.ini", "thumbs.db"]
 
 const GONE := "Ce n'est plus dans la Poubelle."
 const TAKEN := "La Poubelle est utilisée par une autre fenêtre : réessayer dans un instant."
-const NO_ROOM := "Impossible d'écrire dans la Poubelle (place sur le disque ?). Rien n'a bougé."
+const NO_ROOM := "Impossible d'écrire dans la Poubelle : disque plein, antivirus ou droits du dossier. Rien n'a bougé."
 const USED := "« %s » est utilisé par un autre programme : fermer le jeu et l'explorateur, puis réessayer."
 const UNKNOWN := "Le jeu ne reconnaît pas ce dossier : le reprendre dans l'explorateur."
 const OTHERS := "Autre chose est rangé avec : « %s ». L'enlever d'abord dans l'explorateur."
 const LINKED := "Le dossier de la Poubelle est un lien vers un autre endroit : rien n'y est mis ni effacé."
-const LATER := "« %s » est revenu. Le reste suivra au prochain départ d'OrbMeka (place sur le disque, ou fichier utilisé ?)."
+const LATER := "« %s » est revenu. Le reste suivra au prochain départ d'OrbMeka (disque plein, ou fichier utilisé)."
 
 static var last_error := ""
 # Après restore : l'instance d'où vient ce monde n'est plus là, la page demande où le mettre.
@@ -90,20 +90,24 @@ static func _alone(action: Callable) -> String:
 		if free:
 			break
 		OS.delay_msec(randi_range(20, 80))
+	if wrong == TAKEN and not Files.can_write(folder()):
+		wrong = Files.CLOSED % "la Poubelle"
 	_turn.unlock()
 	return wrong
 
 # --- Mettre à la Poubelle ---
 
-# Une instance entière, déjà sans ses versions du jeu (instances.gd : trash).
-static func put_instance(path: String) -> bool:
+# Une instance entière. arrived(sa nouvelle adresse) : ce qui s'efface pour de bon (ses versions du jeu ; instances.gd : trash), seulement une fois qu'elle est ici ;
+# refusée, elle garde tout (0.1.3.7, #470 : elle perdait ses versions du jeu, alors qu'elle ne bougeait pas).
+static func put_instance(path: String, arrived := Callable()) -> bool:
 	if not on() or not path.begins_with(Instances.root + "/") or not Instances.is_instance(path):
 		return _said("Ce n'est pas une instance.")
 	if path in [Instances.here, Instances.chosen]:
 		return _said(Instances.INSIDE)
 	if Instances.too_new(path) or Instances.held(path):
 		return _said(Instances.last_error)
-	return _said(_alone(_put.bind({"genre": INSTANCE, "nom": Instances.name_of(path), "vient_de": path.trim_prefix(Instances.root + "/"), "creation": _born(path), "version": Instances.version_of(path)}, path, "")))
+	var note := {"genre": INSTANCE, "nom": Instances.name_of(path), "vient_de": path.trim_prefix(Instances.root + "/"), "creation": _born(path), "version": Instances.version_of(path)}
+	return _said(_alone(_put.bind(note, path, "", arrived)))
 
 # Un monde d'une instance. data : le dossier de données de l'instance, folder : celui du monde, copies : celui de ses copies de sécurité ("" : elles
 # restent), item : sa ligne, déjà sortie de la liste. Faux : il est toujours, ou de nouveau, à sa place.
@@ -120,7 +124,7 @@ static func put_world(data: String, folder_of_world: String, copies: String, ite
 	var kept := ProjectSettings.globalize_path(copies) if not copies.is_empty() and DirAccess.dir_exists_absolute(copies) else ""
 	return _said(_alone(_put.bind(note, ProjectSettings.globalize_path(folder_of_world), kept)))
 
-static func _put(note: Dictionary, from: String, copies: String) -> String:
+static func _put(note: Dictionary, from: String, copies: String, arrived := Callable()) -> String:
 	var place := _new_place()
 	if place.is_empty():
 		return NO_ROOM
@@ -140,6 +144,8 @@ static func _put(note: Dictionary, from: String, copies: String) -> String:
 		return ""
 	note.etat = THERE
 	Folders.write(place.path_join(NOTE), note)
+	if arrived.is_valid():
+		arrived.call(thing)
 	return ""
 
 # Un numéro libre : créer le dossier dit aussi s'il l'est, même avec deux programmes.
@@ -387,7 +393,7 @@ static func set_days(number: int) -> bool:
 	if on() and Instances.bureau_too_new():
 		return _said(Instances.BUREAU_TOO_NEW)
 	if not on() or not Folders.write(_settings(), Folders.read(_settings()).merged({DAYS_KEY: maxi(0, number)}, true)):
-		return _said("Impossible d'enregistrer ce réglage (place sur le disque ?).")
+		return _said("Impossible d'enregistrer ce réglage : " + (Files.why_not(folder()) if on() else ""))
 	return _said("")
 
 # --- Remettre ---
@@ -420,7 +426,7 @@ static func _restore_instance(found: Dictionary) -> String:
 		var name: String = from.get_file()
 		if name.is_empty() or name.begins_with(".") or _has(taken, name) or _has(taken, Instances.name_of(found.thing)):
 			name = Folders.free_name(taken, Instances.name_of(found.thing))
-		if parent.path_join(name).length() <= Instances.MOST:
+		if Folders.wide(parent.path_join(name)) <= Instances.MOST:
 			target = parent.path_join(name)
 			break
 	if target.is_empty():
@@ -481,10 +487,11 @@ static func _in_instance(path: String, action: Callable) -> String:
 	var place := data.path_join("launcher")
 	var mine := Files.hold(place, Folders.TURN_FILE)
 	var wrong := ""
-	if Files.held(place, Folders.TURN_FILE):
-		wrong = Instances.BEING_ARRANGED % Instances.name_of(path)
+	# Impossible à poser : jamais sans lui, deux programmes s'y croiraient seuls.
+	if mine == null or Files.held(place, Folders.TURN_FILE):
+		wrong = Instances._who(path, Instances.BEING_ARRANGED)
 	elif Files.held(place, Folders.OPEN_FILE) or _playing(place):
-		wrong = Instances.OPEN_ELSEWHERE % Instances.name_of(path)
+		wrong = Instances._who(path, Instances.OPEN_ELSEWHERE)
 	else:
 		wrong = action.call(data)
 	Files.release(mine)
@@ -759,7 +766,7 @@ static func _within(path: String) -> bool:
 static func _delete(path: String, short: String) -> void:
 	if stopping or not _within(path):
 		return
-	if path.to_utf16_buffer().size() / 2 > Folders.DEEPEST:
+	if Folders.wide(path) > Folders.DEEPEST:
 		var up := short.path_join(".profond-%d-%08x" % [Time.get_ticks_usec(), randi()])
 		if path.get_base_dir() == short or DirAccess.rename_absolute(path, up) != OK:
 			return

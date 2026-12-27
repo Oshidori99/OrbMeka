@@ -1,8 +1,28 @@
-# OrbMeka™ — prototype 0.1.3.6
+# OrbMeka™ — prototype 0.1.3.7
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
 
 D'abord la série en cours, version par version ; puis le guide (« Lancer et choisir un monde »). Séries d'avant : [0.1.2](anciennes-versions/0.1.2.md) · [0.1.1](anciennes-versions/0.1.1.md) · [0.0.9](anciennes-versions/0.0.9.md) · [0.0.8](anciennes-versions/0.0.8.md) · [0.0.7](anciennes-versions/0.0.7.md) · [0.0.6](anciennes-versions/0.0.6.md) · [0.0.5](anciennes-versions/0.0.5.md) · [0.0.4](anciennes-versions/0.0.4.md) · [0.0.3](anciennes-versions/0.0.3.md) · [0.0.2](anciennes-versions/0.0.2.md). En deux lignes par version : [HISTORIQUE.txt](HISTORIQUE.txt).
+
+## 0.1.3.7 — « Réparer » : un autre dossier, une seule chose, ce qui est mal placé
+Demandes de l'utilisateur (#470, #464, #462, #477, #481, #480). La génération du terrain et les animaux ne changent pas. Aucun fichier ne change de place depuis la 0.1.3.6 : les numéros du bureau
+et des instances restent les mêmes. Détail point par point : HISTORIQUE.txt ; plan de la série : ORGANISATION-0.1.3.md ; détail technique : ORGANISATION.txt.
+- **Règles de rangement** (#464) : file_rules.gd, une liste « ce qui vient des versions X à Y était ici, sa place est maintenant là ». Regarder ne fait que lire ; déplacer passe par le code du départ, jamais une deuxième façon de ranger.
+  Une règle de plus à chaque changement d'organisation, avec son essai. Ce qui a été rangé est noté dans `OrbMeka-bureau/applications/reparer/rangements.json` (100 lignes au plus).
+- **« Attention »** (#464) : update_page.gd. Seulement si des dossiers du joueur vont changer de place, une fois par version du jeu ; rien ne s'écrit avant sa réponse (instances.gd : `waiting`, `go_on`).
+- **« Réparer »** (#481) : trois sortes de lignes, abîmé, mal placé, à mettre à jour (repair.gd, `kind`) ; une ligne, un endroit, ou tout. `needed` ajoute ce qui doit aller avec, pour ne jamais faire une moitié.
+- **« Un autre dossier »** (#477) : repair_elsewhere.gd. Lu seulement ; copié dans un brouillon caché, réparé là, puis nommé d'un coup. La version d'origine choisie est une information, la réparation ne s'en sert pas.
+- **Une autre version du jeu** (#477) : repair_versions.gd ; refus si un monde y perdrait quelque chose. Question et choix des versions : repair_question.gd.
+- **Launcher trop ancien** (#462) : version_signs.gd, `needs` ; un point « (launcher X.Y.Z ou plus) » dans l'historique suffit.
+- **Colonnes du launcher** (#480) : launcher_page.gd, `_add_row`.
+- **Petits défauts du grand test** (#470) : mondes, Poubelle, sauvegarde complète et instances ; un essai par défaut.
+- **Contreparties** : « Tout sauvegarder » attend 2 secondes de plus si quelque chose vient de s'enregistrer. Une grosse sauvegarde remise en place à la main, trop longue à comparer, laisse un double à garder ou à supprimer.
+  Une sauvegarde complète ne garde pas les dates des fichiers. Un dossier dont la fiche est abîmée est protégé par prudence, même s'il ne l'était pas.
+- **Limites** : Windows seulement. Une vraie 0.1.3.3 ouverte sans launcher dans une instance, pendant qu'on y copie des mondes, peut encore les sortir de sa liste ; ils restent sur le disque, et « Réparer » les y remet.
+- **Pas vérifié** : un vrai antivirus, un disque vraiment plein, un très gros dossier, un disque du réseau.
+- **Tests réussis** : les 50 fichiers d'essais touchés, et le banc des vraies anciennes versions (de la 0.0.8.115 à la 0.1.3.5 ; nouveau : la vraie 0.1.3.6, dans les deux sens). Un essai de « Mon jeu »
+  avait échoué une fois sur un PC très chargé ; jamais revu ensuite (126 répétitions), cause pas trouvée : il dit maintenant quel fichier a changé.
+- **À tester** : « Réparer », « Un autre dossier », avec la vraie fenêtre de Windows, sur une copie d'un de tes dossiers.
 
 ## 0.1.3.6 — « Mon jeu », la Poubelle et « Réparer »
 Demandes de l'utilisateur (#448, #449, #444, #450). La génération du terrain et les animaux ne changent pas. Détail point par point : HISTORIQUE.txt. Plan de la série : ORGANISATION-0.1.3.md ;

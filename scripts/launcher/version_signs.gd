@@ -20,6 +20,20 @@ const BEFORE := {
 	"0.1.3.5": ["orange", "Le dossier de chaque instance change de nom et reçoit ses propres versions du jeu."],
 }
 
+# Une version du jeu peut demander un launcher assez récent (0.1.3.7, #462) : un point de son historique le dit, « <quoi> (launcher 0.1.4.2 ou plus) : <explication> ».
+# Le launcher est celui de la version du jeu ouverte. Ceux d'avant la 0.1.3.7 ne lisent pas cette règle : ils ne refuseront jamais.
+const NEEDS := "\\(launcher (\\d+(?:\\.\\d+){1,5}) ou plus\\)"
+
+# La plus petite qui sait la lancer ; "" : elle ne demande rien, ou on ne sait pas (sans Internet) : rien n'est bloqué.
+static func needs(points: Array, older: Callable) -> String:
+	var pattern := RegEx.create_from_string(NEEDS)
+	var result := ""
+	for point: Variant in points:
+		var found := pattern.search(str(point))
+		if found != null and (result.is_empty() or older.call(result, found.get_string(1))):
+			result = found.get_string(1)
+	return result
+
 # {"level", "words"} ; vide : rien de spécial. points : ceux de cette version dans l'historique.
 static func of(version: String, points: Array) -> Dictionary:
 	if BEFORE.has(version):

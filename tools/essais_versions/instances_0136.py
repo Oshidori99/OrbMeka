@@ -22,7 +22,7 @@ DERNIERE = "0.1.3.6"
 ADRESSE = 221
 AVANT = "Avant"
 # Le même code sous le numéro d'après : un programme plus récent.
-APRES = "0.1.3.7"
+APRES = "{}.{}".format(*(lambda debut, lot: (debut, int(lot) + 1))(*NOUVELLE.rsplit(".", 1)))
 MON_JEU = "Mon jeu"
 # « Copier tous tes mondes », ou « Copier ton monde » s'il n'en manque qu'un.
 TOUT = "Copier to"

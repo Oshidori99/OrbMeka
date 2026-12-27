@@ -75,8 +75,8 @@ DANS CE DOSSIER, OrbMeka-bureau
 instances               Tes instances, une par dossier, avec tes mondes. À NE PAS SUPPRIMER.
 sauvegardes             Vide au départ.
     completes           Tout ce que « Tout sauvegarder » a copié, une sauvegarde par dossier.
-    avant-reparation    Ce que « Réparer » a mis de côté avant de changer quelque chose.
-applications            Un dossier par application du bureau. Ce que tu as supprimé est dans « poubelle ».
+    avant-reparation    Ce que « Réparer » a mis de côté avant de changer quelque chose, et ce que d'anciennes versions du jeu avaient mis de côté.
+applications            Un dossier par application du bureau. Ce que tu as supprimé est dans « poubelle » ; ce qu'OrbMeka a changé de place est noté dans « reparer ».
 parametres              Les paramètres du bureau.
 organisation.json       Le numéro de cette organisation des dossiers, et depuis quand.
 
@@ -91,12 +91,14 @@ launcher                Son launcher : les versions du jeu déjà jouées, et «
 instance.json, worlds.json, mondes-versions.json    Des listes dont le jeu a besoin. À NE PAS SUPPRIMER.
 cache, logs, shader_cache, vulkan                   Refaits tout seuls par le jeu : rien à garder.
 
+Un dossier dont le nom commence par « .en-cours- » est une copie pas finie : OrbMeka l'enlève tout seul.
+
 
 À CÔTÉ : LE DOSSIER OrbMeka
 
 Les mondes et les réglages des anciennes versions du jeu (avant la 0.1.3.6). Il ne change jamais de place. À NE PAS SUPPRIMER.
 
-(texte n° 1)
+(texte n° 2)
 """
 static var _text_number := RegEx.create_from_string("\\(texte n° (\\d+)\\)")
 const BUREAU_TOO_NEW := "Une version plus récente du jeu range le bureau autrement : fais-le avec elle."
@@ -123,6 +125,9 @@ const MINE_KEY := "par_defaut"
 const OLD_WORLDS_KEY := "anciens_mondes"
 const OLD_SEEN_KEY := "anciens_mondes_proposes"
 const TRASH := "res://scripts/launcher/trash_bin.gd"
+# Les règles de rangement (0.1.3.7, #464) : elles lisent ce fichier-ci, donc chargées seulement au moment utile.
+const RULES := "res://scripts/launcher/file_rules.gd"
+const BACKUP := "res://scripts/launcher/backup.gd"
 # Où le moteur range ses données, à partir d'APPDATA : toutes les versions du jeu, même les anciennes.
 const TAIL := "Godot/app_userdata/OrbMeka"
 const MAX_NAME := 32
@@ -202,11 +207,20 @@ static func begin() -> void:
 		_find_root()
 		Launcher.root = common.path_join("launcher")
 	# Ouvert tout seul (zip, itch.io, éditeur), ou lancé dans le dossier OrbMeka par une 0.1.3.5 : c'est pareil.
+	if _warns():
+		# Rien ne bouge avant la réponse (0.1.3.7, #464) : l'écran de départ ne montre que la question, puis revient ici (go_on).
+		waiting = true
+		return
+	_begin_alone()
+
+static func _begin_alone() -> void:
 	_bring()
 	_leave_warning()
 	_make_own_folders()
 	_sweep()
 	_clean_drafts()
+	# Ceux de « Réparer un autre dossier » (0.1.3.7), laissés par un programme arrêté en route.
+	load(BACKUP).clean_drafts(root)
 	for path: String in _all():
 		_settle_versions(path)
 	_rename_choice()
@@ -233,6 +247,48 @@ static func begin() -> void:
 			_after_mine(path)
 		_note_seen()
 	_show_found()
+
+# --- « Attention », avant de ranger autrement les dossiers du joueur (0.1.3.7, #464) ---
+
+# Vrai : begin s'est arrêté là, la question est à l'écran (update_page.gd). Rien n'a bougé, rien n'est écrit.
+static var waiting := false
+# Dans CHOICE : la version du jeu la plus récente dont le joueur a déjà été prévenu.
+const WARNED := "prevenu"
+
+# Des dossiers du joueur vont changer de place, et il ne le sait pas encore. Un programme rangé dans l'ancien dossier ne les ferait pas bouger : pas de question.
+static func _warns() -> bool:
+	var before := Folders.still
+	Folders.still = true
+	var warns: bool = not in_old_place() and Launcher.older(_warned(), Launcher.current_version()) and not load(RULES).to_ask().is_empty()
+	Folders.still = before
+	return warns
+
+# Cherché aux deux places : si Windows a refusé, sa note est restée là-bas, et la question ne revient pas à chaque départ.
+static func _warned() -> String:
+	var last := "0.0"
+	for name: String in [FOLDER, OLD_FOLDER]:
+		var version := str(_read(common.get_base_dir().path_join(name).path_join(CHOICE)).get(WARNED, ""))
+		if Launcher.valid_version(version) and Launcher.older(last, version):
+			last = version
+	return last
+
+# Il a répondu : la suite de begin, comme d'habitude. Noté seulement après : écrit avant, ce fichier ferait le nouveau dossier, et tout n'y viendrait plus d'un coup.
+static func go_on() -> void:
+	if not waiting:
+		return
+	waiting = false
+	_begin_alone()
+	note_warned(Launcher.current_version())
+	# Le joueur s'attend à les trouver là-bas : pas encore, et pourquoi.
+	if news.is_empty() and not load(RULES).to_ask().is_empty():
+		tell("Tes instances n'ont pas encore changé de place : un autre programme s'en sert. Tout marche pareil, et elles viendront à une prochaine ouverture d'OrbMeka.")
+		if after.is_empty():
+			after = "instances"
+
+# Aussi quand le launcher vient de poser la même question pour cette version : jamais deux fois.
+static func note_warned(version: String) -> void:
+	if on() and not waiting and Launcher.valid_version(version) and Launcher.older(_warned(), version):
+		_keep({WARNED: version})
 
 # Un double vient d'être retrouvé avec des mondes dedans (_set_aside) : la page Instances le montre, sauf si une question passe avant. « Mon jeu » n'est plus à sa
 # place : dit avant la question des anciens mondes, qui revient à la prochaine ouverture.
@@ -271,6 +327,7 @@ static func _bring() -> void:
 		var to := root
 		root = old
 		var before := _all()
+		var names := not_drafts(Folders.names_in(old))
 		if DirAccess.dir_exists_absolute(to):
 			root = to
 			_bring_one_by_one(old, before)
@@ -281,13 +338,27 @@ static func _bring() -> void:
 			root = to
 			for path: String in before:
 				_lead_on(path, to + path.trim_prefix(old))
+			# Vide, il n'y avait rien à ranger.
+			if not names.is_empty():
+				_tidied("instances", "", old, to)
 	var aside := base.path_join(OLD_ASIDE)
-	for name: String in Folders.names_in(aside):
+	# Un lien : ce qu'il y a derrière a été rangé là par le joueur.
+	for name: String in [] if _is_link(aside) else Folders.names_in(aside):
 		DirAccess.make_dir_recursive_absolute(base.path_join(ASIDE))
-		DirAccess.rename_absolute(aside.path_join(name), _free_name(base.path_join(ASIDE).path_join(name)))
+		var kept := _free_name(base.path_join(ASIDE).path_join(name))
+		if DirAccess.rename_absolute(aside.path_join(name), kept) == OK:
+			_tidied("found", "", aside.path_join(name), kept)
 	for path: String in [aside, old]:
 		if DirAccess.dir_exists_absolute(path) and not _is_link(path):
 			DirAccess.remove_absolute(path)
+
+# Sans les brouillons d'un programme arrêté en route : « Mon jeu » en préparation, et une copie en cours (backup.gd : DRAFT).
+static func not_drafts(names: Array) -> Array:
+	return names.filter(func(name: String) -> bool: return not name.begins_with(DRAFT) and not name.begins_with(".en-cours-"))
+
+# Dit dans « Réparer », même quand c'est fait tout seul au départ (0.1.3.7, demande de l'utilisateur).
+static func _tidied(rule: String, place: String, from: String, to: String) -> void:
+	load(RULES).note(rule, place, from, to)
 
 # Déjà amenées une fois, puis une 0.1.3.3 à 0.1.3.5 en a fait d'autres là-bas : chacune vient à côté, sous un nom libre.
 static func _bring_one_by_one(old: String, before: Array) -> void:
@@ -306,6 +377,8 @@ static func _bring_one_by_one(old: String, before: Array) -> void:
 		if DirAccess.rename_absolute(from, to) != OK:
 			left.append("« %s »" % name)
 			continue
+		if not not_drafts([name]).is_empty():
+			_tidied("instances", "", from, to)
 		for path: String in before:
 			if path == from or path.begins_with(from + "/"):
 				_lead_on(path, to + path.trim_prefix(from))
@@ -682,16 +755,19 @@ static func _settle_in(path: String, data: String) -> void:
 		if not DirAccess.dir_exists_absolute(new):
 			if DirAccess.rename_absolute(old, new) != OK:
 				return
+			_tidied("versions", path, path.path_join(name), path.path_join(VERSIONS))
 			continue
 		for each in DirAccess.get_directories_at(old):
-			_settle_one(old.path_join(each), new.path_join(each))
+			if _settle_one(old.path_join(each), new.path_join(each)):
+				_tidied("versions", path, path.path_join(name).path_join(each), path.path_join(VERSIONS).path_join(each))
 		# Windows n'enlève qu'un dossier vide.
 		DirAccess.remove_absolute(old)
 	if _versions_in(path) != VERSIONS:
 		return
 	for name: String in own:
 		DirAccess.make_dir_recursive_absolute(new)
-		_settle_one(new.get_base_dir().path_join(name), new.path_join(name))
+		if _settle_one(new.get_base_dir().path_join(name), new.path_join(name)):
+			_tidied("versions", path, path.path_join(VERSIONS.get_base_dir()).path_join(name), path.path_join(VERSIONS).path_join(name))
 	var wrong := _misnamed(new)
 	for program: String in wrong:
 		var folder := program.get_base_dir()
@@ -720,12 +796,14 @@ static func _put_back(place: String) -> void:
 		if not DirAccess.dir_exists_absolute(to):
 			DirAccess.rename_absolute(place.path_join(name), to)
 
-# Le dossier d'abord : Windows laisse renommer un programme qui joue (il ne retrouverait plus ses fichiers), mais jamais son dossier.
-static func _settle_one(from: String, to: String) -> void:
+# Le dossier d'abord : Windows laisse renommer un programme qui joue (il ne retrouverait plus ses fichiers), mais jamais son dossier. Vrai : il a
+# bougé ; en double, il s'en va, sauf ce qui n'est pas pareil des deux côtés (gardé là où il était).
+static func _settle_one(from: String, to: String) -> bool:
 	if not DirAccess.dir_exists_absolute(to):
-		DirAccess.rename_absolute(from, to)
-	elif Launcher.valid_version(from.get_file()) and not Launcher._program_in(to).is_empty():
+		return DirAccess.rename_absolute(from, to) == OK
+	if Launcher.valid_version(from.get_file()) and not Launcher._program_in(to).is_empty():
 		_remove_version_in(from, to)
+	return false
 
 # Là, jamais un programme qui, d'un double-clic, ouvrirait d'autres mondes (Launcher.OPENS_AT_HOME) : {programme: son nom d'ici}. Derrière un lien, c'est
 # celui de quelqu'un d'autre.
@@ -930,7 +1008,7 @@ static func choose(path: String) -> bool:
 	if moved:
 		if not next.is_empty() and Folders.Files.held(data_of(next, true).path_join("launcher"), Folders.TURN_FILE):
 			_stay_in(before)
-			last_error = BEING_ARRANGED % name_of(next)
+			last_error = _who(next, BEING_ARRANGED)
 			return false
 		prepare_folders(data_of(next, true))
 		OS.set_environment("APPDATA", home_of(next).replace("/", "\\"))
@@ -950,7 +1028,12 @@ static func _take(path: String, launched := false) -> bool:
 			return false
 		_stay_in(path)
 		if not held(path, launched):
-			return true
+			# Rien ne s'y enregistrerait : mieux vaut le savoir avant de jouer.
+			if _open_file != null or _can_write(path):
+				return true
+			_stay_in(before)
+			last_error = CLOSED % name_of(path)
+			return false
 		_stay_in(before)
 		OS.delay_msec(randi_range(10, 150))
 	return false
@@ -974,8 +1057,31 @@ static func held(path: String, launched := false) -> bool:
 	var folder := data_of(path, true).path_join("launcher")
 	if not Folders.Files.held(folder, Folders.OPEN_FILE) or (launched and _others_in(folder) < 2):
 		return false
-	last_error = OPEN_ELSEWHERE % name_of(path)
+	last_error = _who(path, OPEN_ELSEWHERE)
 	return true
+
+# Un fichier laissé par un programme arrêté, que Windows empêche d'effacer, ressemble à celui d'une fenêtre ouverte (0.1.3.7, #470) : words seulement si on peut
+# écrire là ; sinon, c'est Windows.
+static func _who(path: String, words: String) -> String:
+	return (words if _can_write(path) else CLOSED) % name_of(path)
+
+const CLOSED := "Windows empêche OrbMeka d'écrire dans « %s » : rien de ce que tu y joues ne s'enregistrerait. Regarde les droits de ce dossier, ou ton antivirus, puis réessaie."
+
+# Écrire, et effacer : les deux.
+static func _can_write(path: String) -> bool:
+	var folder := data_of(path, true)
+	if folder.is_empty():
+		return false
+	return Folders.Files.can_write(folder.path_join("launcher"))
+
+# Pourquoi un fichier n'a pas pu y être écrit : jamais « place sur le disque ? » quand il en reste (0.1.3.7, #470).
+static func _why_not(path: String) -> String:
+	if not _can_write(path):
+		return "Windows empêche d'y écrire (droits du dossier, ou antivirus)."
+	var dir := DirAccess.open(path)
+	if dir != null and dir.get_space_left() < 1048576:
+		return "il n'y a plus de place sur le disque."
+	return "un autre programme s'en sert. Ferme les autres fenêtres d'OrbMeka, puis réessaie."
 
 # Combien d'autres programmes y sont.
 static func _others_in(folder: String) -> int:
@@ -1029,8 +1135,13 @@ const BEING_ARRANGED := "Les mondes de « %s » sont en train d'être rangés pa
 
 # L'instance où l'on vient d'entrer, avant d'y lire le moindre réglage : rangée par thème (faite avant ce rangement, ou à la main).
 static func _tidy_settings() -> void:
-	if not here.is_empty():
-		SettingsFiles.arrange(data_of(here, true).path_join("parametres"), true)
+	if here.is_empty():
+		return
+	var folder := data_of(here, true).path_join("parametres")
+	var untidy := SettingsFiles.PLACES.keys().filter(func(name: String) -> bool:
+		return FileAccess.file_exists(folder.path_join(name)) and not FileAccess.file_exists(folder.path_join(SettingsFiles.PLACES[name])))
+	if SettingsFiles.arrange(folder, true) and not untidy.is_empty():
+		_tidied("settings", here, here.path_join("parametres"), here.path_join("parametres"))
 
 # Les instances rangées qui ont cette version : [chemins].
 static func with_version(version: String) -> Array:
@@ -1176,9 +1287,13 @@ static func arrange_worlds(path: String, version: String) -> bool:
 	if index.is_empty():
 		return false
 	var arranger: GDScript = load(ARRANGER)
+	# Dans des dossiers, ou de retour dans les listes pour une ancienne version : seul le premier est noté.
+	var before: Array = load(RULES).pending_in(path).filter(func(each: Dictionary) -> bool: return each.rule in ["worlds", "copies"]) if Folders.knows(version) else []
 	if not arranger.arrange(index.get_base_dir(), version):
 		last_error = arranger.last_error
 		return false
+	for each: Dictionary in before:
+		_tidied(each.rule, path, each.from, each.to)
 	_arranged = [path, version]
 	return true
 
@@ -1272,10 +1387,8 @@ static func _set_aside(link: String, path := "") -> bool:
 	var whole := is_instance(link)
 	if whole and path.is_empty():
 		path = _doubled(link)
-	var more: bool = whole and (LISTS.values().any(func(name: String) -> bool:
-		return _has_more(link.path_join(name), "" if path.is_empty() else path.path_join(name))) or
-		[Folders.COPIES, Folders.OLD_COPIES].any(func(name: String) -> bool:
-			return _has_more(link.path_join(name), "" if path.is_empty() else Folders.copies_root(path))))
+	var more := whole and _has_more(LISTS.values().map(func(name: String) -> Array: return [link.path_join(name), "" if path.is_empty() else path.path_join(name)]) +
+		[Folders.COPIES, Folders.OLD_COPIES].map(func(name: String) -> Array: return [link.path_join(name), "" if path.is_empty() else Folders.copies_root(path)]))
 	var name := FOUND.capitalize() if path.is_empty() else "%s (%s)" % [name_of(path).left(MAX_NAME - FOUND.length() - 3).strip_edges(), FOUND]
 	var kept := _free_name(root.path_join(name) if more else common.get_base_dir().path_join(ASIDE).path_join(Time.get_datetime_string_from_system().replace(":", "-")))
 	DirAccess.make_dir_recursive_absolute(kept.get_base_dir())
@@ -1286,7 +1399,9 @@ static func _set_aside(link: String, path := "") -> bool:
 	_stuck.erase(link)
 	if more:
 		_brought = true
-		tell("Une sauvegarde remise en place avait laissé un double caché%s, et tu y as joué. Il est maintenant ici : « %s ». Compare les deux, et garde la bonne." % ["" if path.is_empty() else " de « %s »" % name_of(path), kept.get_file()])
+		tell("Une sauvegarde remise en place avait laissé un double caché%s%s. Il est maintenant ici : « %s ». %s" % ["" if path.is_empty() else " de « %s »" % name_of(path),
+			", trop long à comparer tout de suite" if _unsure else (", avec des mondes dedans" if path.is_empty() else ", et ses mondes ne sont pas tout à fait les mêmes"), kept.get_file(),
+			"Regarde s'il faut le garder." if path.is_empty() else "Compare les deux, et garde la bonne."])
 	elif whole:
 		tell("Une sauvegarde remise en place avait laissé un double%s, sans rien de plus. Rien n'est effacé : il est dans « %s »." % ["" if path.is_empty() else " de « %s »" % name_of(path), kept.trim_prefix(common.get_base_dir() + "/")])
 	else:
@@ -1314,19 +1429,63 @@ static func _doubled(link: String) -> String:
 		same = all.filter(func(path: String) -> bool: return str(_read_note(path).get("creation", "")) == made)
 	return "" if same.is_empty() else same[0]
 
-# Un fichier de plus, ou pas pareil, dans ce dossier que dans l'autre ("" : aucun autre).
-static func _has_more(from: String, to: String) -> bool:
-	var dir := DirAccess.open(from) if DirAccess.dir_exists_absolute(from) else null
-	if dir == null:
+# Un fichier de plus, ou pas pareil, dans l'un de ces dossiers que dans son autre : [[dossier, l'autre ("" : aucun)]…]. Même taille et même date : le même
+# (l'explorateur garde la date de ce qu'il copie). Sinon, lu des deux côtés, sur plusieurs fils (0.1.3.7, #470 : 2 100 zones figeaient l'écran 17 s), compare_ms au
+# plus. Un doute compte comme quelque chose de plus : les deux sont gardés (_unsure : pas eu le temps, ou illisible).
+static var compare_ms := 2500
+static var _unsure := false
+
+static func _has_more(places: Array) -> bool:
+	_unsure = false
+	var pairs := []
+	if places.any(func(place: Array) -> bool: return DirAccess.dir_exists_absolute(place[0]) and _gather(place[0], place[1], pairs)):
+		return true
+	if pairs.is_empty():
 		return false
+	var until := Time.get_ticks_msec() + compare_ms
+	# Chaque fil écrit seulement dans sa case : 0 pas regardé, 1 pareil, 2 pas pareil.
+	var seen := []
+	seen.resize(pairs.size())
+	seen.fill(0)
+	var stop := [false]
+	var task := WorkerThreadPool.add_group_task(func(index: int) -> void:
+		if stop[0] or Time.get_ticks_msec() > until:
+			return
+		var print := FileAccess.get_md5(pairs[index][0])
+		var other := FileAccess.get_md5(pairs[index][1])
+		if not print.is_empty() and not other.is_empty():
+			seen[index] = 1 if print == other else 2
+			if print != other:
+				stop[0] = true
+	, pairs.size(), -1, true)
+	WorkerThreadPool.wait_for_group_task_completion(task)
+	_unsure = not 2 in seen and 0 in seen
+	return _unsure or 2 in seen
+
+# Vrai : quelque chose de plus, vu sans rien ouvrir. pairs : ce qu'il reste à lire.
+static func _gather(from: String, to: String, pairs: Array) -> bool:
+	var dir := DirAccess.open(from)
+	if dir == null:
+		# Là, mais trop profond ou interdit : on ne sait pas.
+		_unsure = true
+		return true
 	dir.include_hidden = true
 	for name in dir.get_files():
-		if to.is_empty() or not _same_file(from.path_join(name), to.path_join(name)):
+		var file := from.path_join(name)
+		var other := to.path_join(name)
+		if to.is_empty() or not FileAccess.file_exists(other) or FileAccess.get_size(file) != FileAccess.get_size(other):
 			return true
-	return Array(dir.get_directories()).any(func(name: String) -> bool: return not dir.is_link(name) and _has_more(from.path_join(name), "" if to.is_empty() else to.path_join(name)))
+		var date := FileAccess.get_modified_time(file)
+		if date == 0 or date != FileAccess.get_modified_time(other):
+			pairs.append([file, other])
+	return Array(dir.get_directories()).any(func(name: String) -> bool: return not dir.is_link(name) and _gather(from.path_join(name), "" if to.is_empty() else to.path_join(name), pairs))
 
+# Le contenu même : ce qui est pareil peut être effacé (_remove_version_in). Illisible : pas pareil.
 static func _same_file(file: String, other: String) -> bool:
-	return FileAccess.file_exists(other) and FileAccess.get_size(file) == FileAccess.get_size(other) and FileAccess.get_md5(file) == FileAccess.get_md5(other)
+	if not FileAccess.file_exists(other) or FileAccess.get_size(file) != FileAccess.get_size(other):
+		return false
+	var print := FileAccess.get_md5(file)
+	return not print.is_empty() and print == FileAccess.get_md5(other)
 
 static func _unmark(path: String) -> bool:
 	if not _is_marked(path):
@@ -1374,7 +1533,7 @@ static func launch(version: String, engine: Array = []) -> int:
 	if gone(chosen):
 		return -1
 	if not chosen.is_empty() and Folders.Files.held(data_of(chosen, true).path_join("launcher"), Folders.TURN_FILE):
-		last_error = BEING_ARRANGED % name_of(chosen)
+		last_error = _who(chosen, BEING_ARRANGED)
 		return -1
 	if not _ready_for(chosen, version):
 		return -1
@@ -1391,6 +1550,9 @@ static func launch(version: String, engine: Array = []) -> int:
 	OS.set_environment("APPDATA", before)
 	OS.unset_environment(GIVEN_COMMON)
 	OS.unset_environment(GIVEN_INSTANCE)
+	# Une version plus récente : son panneau d'attention a déjà proposé de tout sauvegarder (launcher_page.gd : _ask_backup).
+	if pid > 0 and Launcher.older(Launcher.current_version(), version):
+		note_warned(version)
 	return pid
 
 # --- Créer, renommer, ranger, supprimer ---
@@ -1411,7 +1573,7 @@ static func clean(raw: String) -> String:
 static func _free(path: String) -> bool:
 	if DirAccess.dir_exists_absolute(path) or FileAccess.file_exists(path):
 		last_error = "« %s » existe déjà ici." % path.get_file()
-	elif path.length() > MOST:
+	elif Folders.wide(path) > MOST:
 		last_error = "Trop de dossiers les uns dans les autres : raccourcir un nom."
 	return last_error.is_empty()
 
@@ -1446,7 +1608,7 @@ static func create(parent: String, raw: String, version: String, settings_from :
 	if not _free(path):
 		return ""
 	if not _write(path.path_join(NOTE), {"version": version, "creation": Time.get_datetime_string_from_system(), "rangement": LAYOUT, LAUNCHER_KEY: DESK, OLD_KEY: not Launcher.knows_its_place(version)}):
-		last_error = "Impossible de créer l'instance (place sur le disque ?)."
+		last_error = "Impossible de créer l'instance : " + Folders.Files.why_not(path)
 		return ""
 	if address(path).is_empty():
 		# Rien n'a encore été mis dedans : elle s'en va, vide.
@@ -1505,10 +1667,10 @@ static func _move(path: String, to: String) -> String:
 # Un dossier rangé plus profond emmène ses instances : aucune ne doit devenir invisible.
 static func _short_enough(path: String, to: String) -> bool:
 	if is_instance(path):
-		return to.length() <= MOST
+		return Folders.wide(to) <= MOST
 	var inside := []
 	_scan(path, 0, {}, inside)
-	return to.length() <= MOST and inside.all(func(entry: Dictionary) -> bool: return entry.path.length() - path.length() + to.length() <= MOST)
+	return Folders.wide(to) <= MOST and inside.all(func(entry: Dictionary) -> bool: return Folders.wide(to + entry.path.trim_prefix(path)) <= MOST)
 
 static func rename(path: String, raw: String) -> String:
 	return arrange(path, raw, path.get_base_dir())
@@ -1545,18 +1707,10 @@ static func set_version(path: String, version: String) -> String:
 	# Ses réglages aussi, rangés comme cette version les cherche.
 	var settings := data_of(path, true).path_join("parametres")
 	var before := SettingsFiles.knows(version_of(path))
-	if not SettingsFiles.arrange(settings, SettingsFiles.knows(version)):
-		last_error = "Les réglages de cette instance n'ont pas pu être rangés (place sur le disque ?)."
+	if not _arrange_settings(settings, SettingsFiles.knows(version)):
+		last_error = "Les réglages de cette instance n'ont pas pu être rangés : " + _why_not(path)
 		return ""
-	var note := _note_to_write(path)
-	if not note.is_empty():
-		# Déjà dans une ancienne version : elle garde le droit d'y revenir.
-		note[OLD_KEY] = allows_old(path)
-		note.version = version
-		if not _write(path.path_join(NOTE), note):
-			note = {}
-			last_error = "Impossible d'écrire dans le dossier de l'instance."
-	if note.is_empty():
+	if not _write_version(path, version):
 		var why := last_error
 		SettingsFiles.arrange(settings, before)
 		last_error = why
@@ -1565,14 +1719,45 @@ static func set_version(path: String, version: String) -> String:
 	last_error = ""
 	return moved if not moved.is_empty() else path
 
+# Deux fenêtres qui font passer « Mon jeu » à leur version au même instant (0.1.3.7, #470) : l'une enlève un ancien fichier que l'autre allait copier. Recommencé,
+# il est déjà à sa place.
+static func _arrange_settings(folder: String, tidy: bool) -> bool:
+	for time in range(Folders.Files.TRIES):
+		if SettingsFiles.arrange(folder, tidy):
+			return true
+		OS.delay_msec(randi_range(1, 3) * Folders.Files.PAUSE)
+	return false
+
+# Pareil : à deux, l'un prend le brouillon de l'autre, et aucun des deux n'arrive au bout.
+static func _write_version(path: String, version: String) -> bool:
+	for time in range(Folders.Files.TRIES):
+		if time > 0:
+			OS.delay_msec(randi_range(1, 5) * Folders.Files.PAUSE)
+			# L'autre fenêtre l'a fait.
+			if version_of(path) == version:
+				return true
+		last_error = ""
+		var note := _note_to_write(path)
+		if note.is_empty():
+			continue
+		# Déjà dans une ancienne version : elle garde le droit d'y revenir.
+		note[OLD_KEY] = allows_old(path)
+		note.version = version
+		if _write(path.path_join(NOTE), note):
+			return true
+	if last_error.is_empty():
+		last_error = "La fiche de cette instance n'a pas pu être écrite : " + _why_not(path)
+	return false
+
 const INSIDE := "Tu es dans cette instance, tu ne peux pas la supprimer."
 
 # Ses versions du jeu, effacées pour de bon (elles se retéléchargent) : seulement les dossiers au nom de version, et les fichiers posés directement
 # dedans. Ce que le joueur aurait mis à côté va à la Poubelle avec l'instance. Faux : l'une est encore ouverte, Windows refuse d'effacer son programme.
 static func _remove_versions(path: String) -> bool:
 	var data := data_of(path, true)
-	if data.is_empty():
-		return false
+	return not data.is_empty() and _remove_versions_in(data)
+
+static func _remove_versions_in(data: String) -> bool:
 	for place: String in ALL_VERSIONS.map(func(name: String) -> String: return data.path_join(name)).filter(DirAccess.dir_exists_absolute):
 		_put_back(place)
 		for name in [] if _is_link(place) else Array(DirAccess.get_directories_at(place)):
@@ -1603,7 +1788,7 @@ static func _remove_version_in(folder: String, double := "") -> bool:
 	return true
 
 # À la Poubelle (0.1.3.6, #444 ; avant : la corbeille de Windows), jamais effacée pour de bon ici, sauf ses versions du jeu : elles se retéléchargent. Le
-# dossier OrbMeka et celle où l'on est restent.
+# dossier OrbMeka et celle où l'on est restent. Refusée, elle garde tout (0.1.3.7, #470 ; avant, ses versions du jeu étaient déjà effacées).
 static func trash(path: String) -> bool:
 	last_error = ""
 	if not is_instance(path) or not path.begins_with(root + "/"):
@@ -1611,26 +1796,26 @@ static func trash(path: String) -> bool:
 	if path == chosen:
 		last_error = INSIDE
 		return false
-	# Avant d'effacer ses versions du jeu : ce que la Poubelle refuserait ensuite.
 	if held(path) or too_new(path):
 		return false
 	if bureau_too_new():
 		last_error = BUREAU_TOO_NEW
 		return false
-	if not _remove_versions(path):
-		last_error = "Une version du jeu de « %s » est encore ouverte, ou son dossier : fermer le jeu et l'explorateur, puis réessayer." % name_of(path)
-		return false
-	# Le lien vers les effets du dossier OrbMeka d'abord : la Poubelle n'a rien à voir avec eux. Il est refait s'il le faut (prepare_folders).
-	DirAccess.remove_absolute(path.path_join("shader_cache"))
 	var name := name_of(path)
 	var bin: GDScript = load(TRASH) if ResourceLoader.exists(TRASH) else null
-	if bin == null or not bin.put_instance(path):
+	if bin == null or not bin.put_instance(path, _lighten):
 		last_error = "« %s » n'a pas pu aller à la Poubelle : %s" % [name, bin.last_error if bin != null else "elle manque dans cette version du jeu."]
 	elif path == _noted_mine():
 		# Une autre qui prendrait son nom n'est pas elle.
 		_keep({"mon_jeu": ""})
 	_sweep()
 	return last_error.is_empty()
+
+# Arrivée dans la Poubelle : ses versions du jeu, et le lien vers les effets du dossier OrbMeka (le lien seul ; refait s'il le faut, prepare_folders). Raté, ils y
+# restent avec elle, sans gravité.
+static func _lighten(there: String) -> void:
+	DirAccess.remove_absolute(there.path_join("shader_cache"))
+	_remove_versions_in(there)
 
 # --- « Mon jeu », l'instance par défaut (0.1.3.6, #448) ---
 
@@ -1768,7 +1953,7 @@ static func make_default() -> String:
 		_sweep()
 	if path.is_empty():
 		if last_error.is_empty():
-			last_error = "Impossible de préparer « %s » (place sur le disque ?)." % MINE
+			last_error = "Impossible de préparer « %s » : %s" % [MINE, Folders.Files.why_not(root)]
 		return ""
 	last_error = ""
 	if _read(root.path_join(CHOICE)).get("mon_jeu") != path.trim_prefix(root + "/"):
@@ -1788,7 +1973,7 @@ static func mine_newer() -> String:
 
 static func _fill_draft(draft: String) -> bool:
 	_erase_draft(draft)
-	if root.path_join(MINE + " (99)").length() > MOST:
+	if Folders.wide(root.path_join(MINE + " (99)")) > MOST:
 		last_error = "Le dossier de tes données est rangé trop profond pour « %s »." % MINE
 		return false
 	if not _write(draft.path_join(NOTE), {"version": Launcher.current_version(), "creation": Time.get_datetime_string_from_system(), "rangement": LAYOUT, LAUNCHER_KEY: DESK, OLD_KEY: false, MINE_KEY: true}):
@@ -1908,7 +2093,7 @@ static func old_worlds_left() -> bool:
 # Un vrai dossier de rangement : rien d'autre que des instances et d'autres dossiers comme lui. Sinon, c'est peut-être une instance ou un monde qui a perdu sa
 # fiche (0.1.3.6). Trop profond pour être lu : on ne sait pas.
 static func only_instances(path: String) -> bool:
-	var dir := DirAccess.open(path) if path.length() <= Folders.DEEPEST else null
+	var dir := DirAccess.open(path) if Folders.wide(path) <= Folders.DEEPEST else null
 	if dir == null or Folders.names_in(path, true).any(func(name: String) -> bool: return not name.to_lower() in WINDOWS_FILES):
 		return false
 	return Folders.names_in(path).all(func(name: String) -> bool:

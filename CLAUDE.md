@@ -34,6 +34,10 @@ Suivi du travail : GitHub Project https://github.com/users/Oshidori99/projects/1
 - **Noms des quatre chiffres d'une version du jeu** (choix de l'utilisateur, 26.12) : **majeure . étape . série . lot**. La 0.1.3.6 = majeure 0, étape 1, série 3, lot 6 :
   « le lot 6 de la série 3 » ; la 0.1.3.7 = « le prochain lot » ; la 0.1.4 = « la prochaine série » ; la 0.2 = « la prochaine étape ». Il dit qu'il va les oublier :
   les lui rappeler dès qu'il le demande, et écrire quand même le numéro à côté.
+- **Versions d'OrbMeka Bureau et de ses applications** (choix de l'utilisateur, 27.12 ; elles ont leur propre numéro, à part de celui du jeu, dès que le bureau est séparé, 0.1.3.8) :
+  - **le lui dire à chaque fois** que l'une d'elles change de version, sans attendre qu'il le demande : son nom, l'ancien et le nouveau numéro, et sa petite note de mise à jour ;
+  - s'il ne dit rien, c'est **le chiffre le plus à droite** qui augmente de 1 ;
+  - **jamais une version majeure** (1.0, 2.0, 3.0…) sans qu'il l'ait demandée.
 - Toujours dire ce qu'est une issue à côté de son numéro (ex. « #291 vie : ortie et recul »), jamais le numéro seul.
 - **Modèle et effort** (12.12, revu le 13.12) : l'utilisateur ne peut pas changer de modèle en cours de route (ça arrête tout) :
   **un seul modèle par chat** ; changer de modèle = **nouveau chat**. Claude **conseille** le modèle et l'effort de chaque
@@ -284,10 +288,10 @@ L'utilisateur peut lancer Claude Code dans le cloud depuis son téléphone, sur 
     #425 : la frise d'images de l'accueil est enlevée (choix de l'utilisateur, 0.1.2.4), le « 0.1 » en pierre et ses deux lignes restent.
   - 0.1.3 : **plan et choix de l'utilisateur dans docs/ORGANISATION-0.1.3.md** (le lire d'abord, le tenir à jour). 0.1.3.3 : instances (#442) ; 0.1.3.4 (effort extra) : vrais
     dossiers de mondes, dans les instances (#441) ; 0.1.3.5 : un launcher par instance (#445) ; 0.1.3.6 : instance par défaut « Mon jeu » (#448), Poubelle
-    (#444), « Réparer » (#450), sous-dossier en exception (#449) ; 0.1.3.7 : tout le bureau, dont Instances et launcher séparés du jeu (#237) ; 0.1.3.8 : tout ce qui touche au jeu
-    (#196, #197, #408, #446) ; 0.1.3.9, fin de série : profils (#271), rapport de plantage (#313) ;
-    #410 (effets préparés à l'export : **seulement quand l'utilisateur n'est pas devant son PC**, l'éditeur s'ouvre en grand).
-  - 0.1.4 : #373 (barre de chargement) ; #129 et #156 (distances) avec un texte dans Paramètres ; #453 (application « Notifications »).
+    (#444), « Réparer » (#450), sous-dossier en exception (#449) ; recoupée le 26.12 : 0.1.3.7 : les fichiers et « Réparer » (#470, #464, #462, #477, #481, #480) ;
+    0.1.3.8 : le bureau à part, dont Instances et launcher séparés du jeu (#237, #476, #458, #447) ; 0.1.3.9, fin de série : profils (#271), rapport de plantage (#313), « Tout voir » (#446),
+    clic droit du pinceau (#439). Hors de la série : #410 (effets préparés à l'export : **seulement quand l'utilisateur n'est pas devant son PC**, l'éditeur s'ouvre en grand).
+  - 0.1.4 : #196 et #197 (sauvegarder depuis la pause, sauvegarde automatique) ; #373 (barre de chargement) ; #129 et #156 (distances) avec un texte dans Paramètres ; #453 (application « Notifications »).
   - 0.1.5 : #368 (vraie couronne en or : **rappeler à l'utilisateur de régler Opus max** ; mère de Nekoshi « Mère Neko-chan », déesse, qui se
     passe la couronne avec lui) avec #374 (arrivée de Nekoshi), #366 (barre « Amour » et petits), #399 (fibres), #240 (faim), #312 (torche plus
     solide), #187 (herbes et fleurs), #414 (petites suites des animaux).
@@ -309,6 +313,7 @@ L'utilisateur peut lancer Claude Code dans le cloud depuis son téléphone, sur 
 2. Entrée en haut de docs/HISTORIQUE.txt : « X.Y.Z — Titre court », puis un point par nouveauté (« Rythme de publication »).
    **Panneau d'attention** (choix de l'utilisateur, 26.12) : une version qui range autrement les fichiers du joueur a toujours un point « <quoi> (panneau jaune|orange|rouge) : <explication> », lu par le launcher ;
    Claude choisit la couleur, d'après scripts/launcher/version_signs.gd (orange : des fichiers bougent ou changent de nom ; rouge : un monde peut perdre quelque chose, ou pas de retour possible).
+   **Launcher trop ancien** (0.1.3.7, #462) : une version du jeu que les launchers d'avant ne savent pas lancer a un point « <quoi> (launcher X.Y.Z ou plus) : <explication> » ; ils la refusent alors.
 3. Section dans docs/README.md : ce qui change, tests réussis, ce qui reste à tester. À la fin d'une série, ses sections vont
    dans docs/anciennes-versions/<série>.md (docs/README.md garde la série en cours et le guide).
 4. Items dans le GitHub Project : « In Progress » avant de coder, puis « Done », ou « À continuer » si ce n'est pas fini.

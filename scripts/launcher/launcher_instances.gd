@@ -421,7 +421,7 @@ func _busy(paths := []) -> bool:
 	var wrong := "Un instant : une copie, un téléchargement ou une partie est en cours." if launcher_page.busy() else ""
 	for path: String in paths:
 		if wrong.is_empty() and launcher_page.open_elsewhere(path):
-			wrong = Instances.OPEN_ELSEWHERE % Instances.name_of(path)
+			wrong = Instances._who(path, Instances.OPEN_ELSEWHERE)
 	if not wrong.is_empty():
 		say(wrong)
 		return true
@@ -493,17 +493,18 @@ func copy_all() -> void:
 # path : la nouvelle instance ; wrong : ce qui n'a pas marché, ou "".
 func _all_copied(path: String, wrong: String) -> void:
 	var name := Instances.name_of(path)
+	var more: String = _placed_up() + ("" if launcher_page.not_listed.is_empty() else " " + launcher_page.not_listed)
 	if wrong.is_empty() and is_visible_in_tree():
 		fill()
-		_go(path, "instances", "Tu es dans « %s », avec une copie de tous les mondes des anciennes versions du jeu. Les originaux n'ont pas bougé.%s" % [name, _placed_up()])
+		_go(path, "instances", "Tu es dans « %s », avec une copie de tous les mondes des anciennes versions du jeu. Les originaux n'ont pas bougé.%s" % [name, more])
 		return
 	# Un monde manque : on n'y entre pas, l'écran refait oublierait lesquels. Page fermée entre-temps : c'est dit en y revenant.
 	var failed: Array = launcher_page.failed
 	if not failed.is_empty():
 		launcher_page.left = {"to": path, "worlds": failed}
-		Instances.news = "« %s » est créée, mais tous les mondes n'y sont pas. Les originaux n'ont pas bougé.%s" % [name, _placed_up()]
+		Instances.news = "« %s » est créée, mais tous les mondes n'y sont pas. Les originaux n'ont pas bougé.%s" % [name, more]
 	else:
-		Instances.news = wrong if not wrong.is_empty() else "« %s » est prête, avec une copie de tous les mondes des anciennes versions du jeu : la porte, sur sa ligne, y fait entrer.%s" % [name, _placed_up()]
+		Instances.news = wrong if not wrong.is_empty() else "« %s » est prête, avec une copie de tous les mondes des anciennes versions du jeu : la porte, sur sa ligne, y fait entrer.%s" % [name, more]
 	if is_visible_in_tree():
 		open()
 

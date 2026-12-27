@@ -507,8 +507,13 @@ func _check_kept(label: String, broken: Dictionary, now: Dictionary) -> void:
 	for path: String in now:
 		if path.begins_with(aside):
 			saved.get_or_add(now[path], []).append(path)
+	# Mal placé, un fichier change de dossier, tel quel.
+	var moved := {}
+	for path: String in now:
+		if not broken.has(path) and not path.ends_with("/") and not path.begins_with(aside):
+			moved[now[path]] = true
 	var missing := broken.keys().filter(func(path: String) -> bool:
-		return not path.ends_with("/") and now.get(path) != broken[path] and not saved.get(broken[path], []).any(func(copy: String) -> bool:
+		return not path.ends_with("/") and now.get(path) != broken[path] and not moved.has(broken[path]) and not saved.get(broken[path], []).any(func(copy: String) -> bool:
 			var parts := copy.trim_prefix(aside).split("/", true, 2)
 			var short := "/".join([parts[0], parts[1], _inside(path)])
 			return copy.trim_suffix(" (2)") == aside + short or (parts[2].begins_with("adresses-longues/") and (base + "/" + aside + short).length() + 5 > Folders.DEEPEST)))
@@ -1423,7 +1428,9 @@ func _folders() -> void:
 		check(not Copies.make(at.folder, at.item, "essai").is_empty(), "D Trois has a safety copy")
 		for name: String in ["Un", "Trois"]:
 			_only_copies(_world(tidy, name)), {"left": ["-empty", "-empty"], "except": ["D Un/", "D Trois/"], "changed": ["D Un", "D Trois"]})
-	plan("real folders: a world left", "D", ["-lost"], _rename.bind(_world(tidy, "Six"), tidy.path_join("D Six ailleurs")), {"left": ["-lost"], "except": ["D Six/"], "changed": ["D Six"]})
+	# Posé à côté de « mondes » (0.1.3.7) : il y revient, sous son nom. Sorti de l'instance, il n'est plus là pour personne.
+	plan("real folders: a world left", "D", ["misplaced"], _rename.bind(_world(tidy, "Six"), tidy.path_join("D Six ailleurs")))
+	plan("real folders: a world gone", "D", ["-lost"], _rename.bind(_world(tidy, "Six"), Instances.root.path_join("D Six ailleurs")), {"left": ["-lost"], "except": ["D Six/"], "changed": ["D Six"]})
 
 # Tué pendant qu'il remplaçait un fichier, il ne reste que celui d'à côté : ceux-là, le jeu et le launcher les reprennent eux-mêmes (Folders.read). Rien à dire.
 func _by_itself() -> void:
@@ -1452,9 +1459,10 @@ func _plans() -> void:
 		var data: Dictionary = _json(note)
 		data.erase("pret")
 		_write(note, JSON.stringify(data, "\t")), {"except": ["Retour/"]})
-	# Pas encore commencé : normal.
+	# Pas encore commencé : pas une panne, mais à mettre à jour (0.1.3.7) : ses mondes et ses réglages.
 	Instances._note(old, {"version": Launcher.current_version()})
-	_look("not arranged yet", [])
+	var found := _look("not arranged yet", ["update", "update"])
+	check(found.all(func(each: Dictionary) -> bool: return each.kind == Repair.UPDATE), "not arranged yet: it is not a failure")
 
 func _notes() -> void:
 	for how: String in ["missing", "zeros", "half", "zeros + tmp"] + (["empty"] if one_by_one else []):
@@ -1783,7 +1791,7 @@ func _not_touched() -> void:
 	_reset()
 	# Une instance dans une autre.
 	_copy_folder(old, tidy.path_join("Vieille"))
-	_look("an instance inside another", ["-inside"])
+	_look("an instance inside another", ["inside"])
 
 # Plusieurs pannes, partout.
 func _break_all() -> void:
@@ -1936,9 +1944,9 @@ func _wait(page: Control) -> void:
 	while page.working:
 		await process_frame
 
-# Rangées par instance : dans l'ordre de l'écran.
+# Rangées par instance : dans l'ordre de l'écran. Pas les clés, ni « Tout ici », ni « Bon à savoir ».
 func _cards(page: Control) -> Array:
-	return page.list.find_children("*", "Button", true, false)
+	return page.list.find_children("*", "Button", true, false).filter(func(button: Button) -> bool: return button.tooltip_text.is_empty() and not button.toggle_mode)
 
 func _page() -> void:
 	var page := _open_page()
@@ -1972,6 +1980,8 @@ func _page() -> void:
 	var busy := {"now": true}
 	page.busy_elsewhere = func() -> bool: return busy.now
 	page.fix_button.pressed.emit()
+	check(page.question.visible and page.question.safe_button.has_focus() and not page.working and _files(true) == before, "it asks first, and nothing has begun")
+	page.question.yes_button.pressed.emit()
 	for frame in range(6):
 		await process_frame
 	check(page.working and page._worker == null and page.doing.text.contains("range tes mondes") and _files(true) == before, "it waits for the launcher")

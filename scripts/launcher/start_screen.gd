@@ -34,6 +34,7 @@ const ONLY_WINDOWS_NOTE := "Seulement sur Windows"
 const PREVIEW := "res://scripts/launcher/windows_preview.gd"
 const TRASH_PAGE := "res://scripts/launcher/trash_page.gd"
 const TRASH := "res://scripts/launcher/trash_bin.gd"
+const UPDATE_PAGE := "res://scripts/launcher/update_page.gd"
 const TILE_TEXT := 34
 # Un petit panneau : un quart de sa colonne ; et la petite ligne sous un nom.
 const SMALL_TEXT := 26
@@ -70,6 +71,8 @@ var options_words: Label
 var options_top: Label
 var option_pages := {}
 var trash_page: Control
+# « Attention », avant de ranger autrement les dossiers du joueur (0.1.3.7, #464) : seule à l'écran, rien d'autre ne se lit ni ne se prépare.
+var update_page: Control
 # L'application dont la page de paramètres est ouverte : la flèche y ramène.
 var options_of := "start"
 var tiles := {}
@@ -102,7 +105,9 @@ func _ready() -> void:
 		UiTheme.use_web_fonts()
 		get_window().min_size = Vector2i(800, 450)
 		if settings == null:
-			UserSettings.copy_old_files("user://", "user://".path_join(UserSettings.FOLDER))
+			# Rien ne s'écrit avant la réponse.
+			if not Instances.waiting:
+				UserSettings.copy_old_files("user://", "user://".path_join(UserSettings.FOLDER))
 			settings = UserSettings.new()
 	layer = CanvasLayer.new()
 	layer.layer = 50
@@ -114,6 +119,9 @@ func _ready() -> void:
 	root.add_child(background)
 	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_build_home()
+	if alone and Instances.waiting:
+		_ask_update()
+		return
 	_build_crash()
 	_build_options()
 	if alone:
@@ -132,6 +140,22 @@ func _ready() -> void:
 			choose(next)
 	else:
 		layer.hide()
+
+# Le bureau se devine derrière, sans rien à y cliquer. Une fois la réponse donnée, tout est refait, avec les bonnes données.
+func _ask_update() -> void:
+	page = "update"
+	_dress()
+	home.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED
+	update_page = load(UPDATE_PAGE).new()
+	root.add_child(update_page)
+	update_page.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	update_page.answered.connect(func() -> void:
+		Instances.go_on()
+		_restart.call_deferred())
+	update_page.later.connect(quit)
+	OS.low_processor_usage_mode = true
+	get_window().title = "OrbMeka"
+	update_page.open()
 
 static var _played_once := false
 # « Jouer » attend la fin d'une question (choose), même si cet écran est refait entre-temps.
@@ -335,6 +359,7 @@ func _option_page(id: String) -> Control:
 			made.worlds_changed.connect(_reload_worlds)
 		if id == "repair":
 			made.restart_wanted.connect(func() -> void: _repaired = true)
+			made.instances_wanted.connect(func() -> void: open("instances"))
 			made.busy_elsewhere = func() -> bool: return launcher_page != null and (launcher_page.busy() or launcher_page.moving)
 		option_pages[id] = made
 	return option_pages[id]
@@ -549,6 +574,9 @@ func _lost() -> bool:
 func open(next: String, play := "") -> void:
 	if _repaired and next != "options":
 		_repaired = false
+		# « Réparer » a pu la mettre dans une autre version du jeu (0.1.3.7) : ce programme n'y reste alors pas.
+		if Instances.on():
+			Instances.choose(Instances.chosen)
 		_instance_chosen(true, next)
 		return
 	if _lost():
@@ -742,7 +770,7 @@ func quiet() -> bool:
 	return Time.get_ticks_msec() - _last_action >= QUIET_MS
 
 func _input(event: InputEvent) -> void:
-	if not layer.visible:
+	if not layer.visible or update_page != null:
 		return
 	if event is InputEventMouseButton or event is InputEventKey:
 		_last_action = Time.get_ticks_msec()
@@ -751,7 +779,7 @@ func _input(event: InputEvent) -> void:
 		_go_back()
 
 func _process(_delta: float) -> void:
-	if not layer.visible:
+	if not layer.visible or update_page != null:
 		return
 	if app != null:
 		get_viewport().disable_3d = true

@@ -33,10 +33,12 @@ func _run() -> void:
 		return
 	var real := OS.get_environment("APPDATA")
 	trial = ProjectSettings.globalize_path(Essais.dossier(trial_name))
+	# Chaque monde d'essai vient d'être écrit : attendre à chaque fois prendrait deux minutes (_check_same_second l'essaie).
+	Backup.calm = 0.0
 	if "--mesure" in OS.get_cmdline_user_args():
 		_measure()
 	else:
-		for part: Callable in [_check_nowhere, _check_content, _check_links, _check_killed, _check_held, _check_room, _check_changes, _check_drafts, _check_erase, _check_stop, _check_address, _check_name]:
+		for part: Callable in [_check_nowhere, _check_content, _check_links, _check_killed, _check_held, _check_room, _check_changes, _check_same_second, _check_drafts, _check_erase, _check_stop, _check_address, _check_name]:
 			var start := Time.get_ticks_msec()
 			part.call()
 			Backup.at_step = Callable()
@@ -186,6 +188,27 @@ func _check_nowhere() -> void:
 		var path := Backup.make()
 		check(seen(path.path_join("instances")) == seen(place) and seen(path.path_join(Backup.OTHERS_PART)) == seen(other) and not DirAccess.dir_exists_absolute(path.path_join("bureau/instances")), "instances in two folders: both are saved, once each " + Backup.last_error)
 		check(text(path.path_join(Backup.README)).contains(other.trim_prefix(Instances.common.get_base_dir() + "/").replace("/", "\\")), "and where they were is said")
+
+	# Ce que les versions d'avant ont mis de côté, et que le jeu déplacera au départ suivant (instances.gd : _bring).
+	var aside := Instances.common.get_base_dir().path_join(Instances.OLD_ASIDE)
+	DirAccess.make_dir_recursive_absolute(aside)
+	var size := Backup.size()
+	check(not DirAccess.dir_exists_absolute(Backup.make().path_join(Backup.FOUND_PART)), "nothing put aside: no empty part for it")
+	world(aside.path_join("2026-12-25T10-00-00/mondes/Égaré"))
+	put(aside.path_join("cache/à lire.txt"), "à moi")
+	var before := seen(aside, true)
+	var saved := Backup.make()
+	check(seen(saved.path_join(Backup.FOUND_PART)) == seen(aside) and seen(saved.path_join(Backup.FOUND_PART)).has("2026-12-25T10-00-00/mondes/Égaré/monde.json") and seen(aside, true) == before, "what an older version put aside: saved, exactly, and not moved " + Backup.last_error)
+	check(Backup.size() == size + 4 * Backup.BLOCK and int(Folders.read(saved.path_join(Backup.NOTE)).get("taille", 0)) == Backup.size(), "and counted in the size")
+	check("- a-retrouver : " in text(saved.path_join(Backup.README)) and "(OrbMeka-versions\\OrbMeka-a-retrouver)" in text(saved.path_join(Backup.README)), "LISEZ-MOI.txt says where it was")
+	var away := trial.path_join("mis de côté")
+	if Essais.dedans(aside, trial) and Essais.dedans(away, trial):
+		DirAccess.rename_absolute(aside, away)
+	Instances._link(aside, away)
+	before = seen(away, true)
+	saved = Backup.make()
+	check(not saved.is_empty() and Backup.size() == size and not DirAccess.dir_exists_absolute(saved.path_join(Backup.FOUND_PART)) and Backup.made()[0].links == ["OrbMeka-a-retrouver"] and seen(away, true) == before, "a link in its place: said, never followed %s" % Backup.last_error)
+	remove(aside)
 
 func _check_content() -> void:
 	var mine := player("c")
@@ -350,6 +373,19 @@ func _check_held() -> void:
 		return false
 	refused(Backup.make(), "en train d'être rangés", kept, "arranging starts during the copy: refused too")
 	late.file.close()
+	Backup.at_step = Callable()
+	# Laissé par un programme arrêté, et Windows ne laisse rien effacer là : ce n'est pas la faute d'une autre fenêtre.
+	put(sign, "")
+	blocked(sign.get_base_dir(), true)
+	var made := Backup.make()
+	blocked(sign.get_base_dir(), false)
+	refused(made, "Windows empêche OrbMeka d'écrire dans « Mon jeu »", kept, "Windows refuses: no other program is blamed")
+	check(not Backup.make().is_empty(), "allowed again: it works")
+
+# Windows ne laisse plus rien écrire ni effacer dans ce dossier, puis de nouveau.
+func blocked(place: String, on: bool) -> void:
+	if Essais.dedans(place, trial):
+		OS.execute("icacls.exe", [place, "/deny", "*S-1-1-0:(OI)(CI)(WD,AD,DE,DC)"] if on else [place, "/remove:d", "*S-1-1-0"])
 
 func _check_room() -> void:
 	var mine := simple("p")
@@ -417,6 +453,62 @@ func _check_changes() -> void:
 			put(lake, "a".repeat(state.times))
 		return false
 	refused(Backup.make(), "change sans arrêt", kept, "the same, between two looks")
+
+# 0.1.3.7 (#470) : enregistré deux fois dans la même seconde, à la même taille : la date et la taille ne disent rien.
+func _check_same_second() -> void:
+	var mine := simple("d")
+	var lake := mine.path_join("mondes/Lac")
+	var files := ["zones/zone_0_0_0.bin", "joueur.json"]
+	var save := func(number: int) -> void:
+		for file: String in files:
+			put(lake.path_join(file), "enregistrement %d" % number)
+	var state := {"times": 0, "same": false}
+	Backup.at_step = func(name: String, path: String) -> bool:
+		# Entre les deux fichiers du même monde : le premier est déjà copié, pas l'autre.
+		if name == "file" and path == lake.path_join(files[0]) and state.times == 0:
+			state.times += 1
+			var before := files.map(func(file: String) -> int: return FileAccess.get_modified_time(lake.path_join(file)))
+			save.call(2)
+			state.same = before == files.map(func(file: String) -> int: return FileAccess.get_modified_time(lake.path_join(file)))
+		return false
+	var path := ""
+	for time in range(10):
+		state.times = 0
+		# Au début d'une seconde, pour y tenir en entier.
+		while fmod(Time.get_unix_time_from_system(), 1.0) > 0.1:
+			OS.delay_msec(5)
+		save.call(1)
+		path = Backup.make()
+		if state.same:
+			break
+	var there := files.map(func(file: String) -> String: return text(path.path_join("instances/Mon jeu/mondes/Lac").path_join(file)))
+	check(state.same and there == ["enregistrement 2", "enregistrement 2"], "saved twice in the same second, at the same size: never two moments of a world mixed: %s %s" % [there, Backup.last_error])
+	# Un enregistrement commencé pendant la copie, et fini juste après : attendu.
+	state.times = 0
+	var threads := []
+	Backup.calm = 1.0
+	Backup.at_step = func(name: String, file: String) -> bool:
+		if name == "file" and file == lake.path_join(files[0]) and state.times == 0:
+			state.times += 1
+			put(file, "enregistrement 3")
+			var thread := Thread.new()
+			thread.start(func() -> void:
+				OS.delay_msec(600)
+				put(lake.path_join(files[1]), "enregistrement 3"))
+			threads.append(thread)
+		return false
+	path = Backup.make()
+	for thread: Thread in threads:
+		thread.wait_to_finish()
+	there = files.map(func(file: String) -> String: return text(path.path_join("instances/Mon jeu/mondes/Lac").path_join(file)))
+	check(there == ["enregistrement 3", "enregistrement 3"], "a world still saving at the end of the copy: the backup waits for it: %s" % [there])
+	# Rien ne s'est écrit pendant la copie : aucune attente.
+	Backup.at_step = Callable()
+	OS.delay_msec(1100)
+	var start := Time.get_ticks_msec()
+	Backup.make()
+	check(Time.get_ticks_msec() - start < 900, "nothing saved meanwhile: no wait (%d ms)" % (Time.get_ticks_msec() - start))
+	Backup.calm = 0.0
 
 func _check_drafts() -> void:
 	simple("b")
@@ -576,6 +668,14 @@ func _check_address() -> void:
 	path = Backup.make()
 	list = Folders.read(path.path_join(Backup.NOTE)).adresses_longues
 	check(list == {"1": "instances/Mon jeu/" + copy} and put_back(path) == instances() and text(path.path_join(Backup.ASIDE).path_join("1/zones/zone_0_0_0.bin")) != "(absent)", "only a safety copy is too long: it goes aside alone, whole: %s" % [list])
+	# 0.1.3.7 (#470) : un émoji vaut deux lettres pour Windows ; compté pour une, l'adresse semblait tenir, et la copie ratait.
+	simple("a7")
+	var foxes := "🦊".repeat(32)
+	world(Instances.root.path_join("Mon jeu/mondes").path_join(foxes))
+	path = Backup.make()
+	list = Folders.read(path.path_join(Backup.NOTE)).get("adresses_longues", {})
+	var full := path.path_join("instances/Mon jeu/mondes").path_join(foxes).path_join("zones/zone_0_0_0.bin")
+	check(full.length() <= Folders.DEEPEST and Folders.wide(full) > Folders.DEEPEST and list == {"1": "instances/Mon jeu/mondes/" + foxes} and put_back(path) == instances(), "emojis count twice: the world goes aside whole (%d letters, %d for Windows) %s" % [full.length(), Folders.wide(full), Backup.last_error])
 	# Un monde qui tenait ne tient plus : enregistré pendant la copie.
 	simple("a3")
 	var mine := Instances.root.path_join("Mon jeu/mondes/Le grand château de la montagne")

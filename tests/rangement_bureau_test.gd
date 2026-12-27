@@ -28,6 +28,10 @@ func check(ok: bool, label: String) -> void:
 		push_error("FAIL: " + label)
 
 func put(path: String, words: String) -> void:
+	# Sans instance ouverte, une adresse serait celle du projet (trouvé le 26.12 : un dossier mondes/ à sa racine).
+	if not Essais.dedans(path, trial):
+		check(false, "hors des essais : " + path)
+		return
 	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
 	var file := FileAccess.open(path, FileAccess.WRITE)
 	file.store_string(words)
@@ -57,6 +61,7 @@ func forget() -> void:
 	Instances._brought = false
 	Instances.last_error = ""
 	Instances.alone = false
+	Instances.waiting = false
 	Instances.program_path = OS.get_executable_path()
 	Launcher.root = usual_root
 	Launcher.home = ""
@@ -118,6 +123,8 @@ func open_program(base: String, program := "", instance_given := "") -> void:
 		OS.set_environment(Instances.GIVEN_INSTANCE, instance_given)
 		OS.set_environment("APPDATA", link_to(base, instance_given).trim_suffix("/" + Instances.TAIL).replace("/", "\\"))
 	Instances.begin()
+	# Depuis la 0.1.3.7, le joueur est prévenu avant (tests/anciens_fichiers_test.gd) : ici, il continue toujours.
+	Instances.go_on()
 
 # Tout ce qui était dans l'ancien dossier est ici, pareil (le reste est ce que « Mon jeu » ajoute).
 func same(before: Dictionary, place: String) -> bool:
@@ -173,7 +180,9 @@ func _check_used() -> void:
 	var used := FileAccess.open(old.path_join("Été/Test 4/logs/godot.log"), FileAccess.READ)
 	open_program(base)
 	check(Instances.root == old and same(before, old) and not DirAccess.dir_exists_absolute(base.path_join(NEW)), "a program uses one of them: none has moved")
-	check(Instances.here == old.path_join("Mon jeu") and Instances.scan().size() == 4 and Instances.after != "instances", "and the game opens as usual, with all of them")
+	check(Instances.here == old.path_join("Mon jeu") and Instances.scan().size() == 4 and Instances.after == "instances" and "pas encore changé de place" in Instances.news, "all of them work there, and it is said: " + Instances.news)
+	open_program(base)
+	check(Instances.root == old and Instances.after != "instances" and Instances.news.is_empty(), "only once: then the game opens as usual")
 	put(Instances.here.path_join("mondes/Plage/monde.json"), "fait là-bas")
 	used.close()
 	open_program(base)

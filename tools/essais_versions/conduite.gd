@@ -62,6 +62,9 @@ func _initialize() -> void:
 				return
 			_arm(asked.tuer_au_depart)
 		Instances.begin()
+		# 0.1.3.7 : la question « Attention » arrête begin ; ici, « Continuer sans sauvegarder ». Ce script sert aussi à des versions qui ne la posent pas.
+		if Instances.get("waiting") == true:
+			Instances.call("go_on")
 		_disarm()
 		data = OS.get_user_data_dir().replace("\\", "/")
 		if not _safe(data) or (Instances.on() and not _safe(Instances.common)):

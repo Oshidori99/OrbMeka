@@ -96,3 +96,11 @@ Comment les versions d'OrbMeka sont numérotées, regroupées, testées et publi
 - **Plus de nouveau dossier à chaque organisation** : les fichiers sont mis à leur nouvelle place, et « organisation.json » garde l'histoire, avec les dates.
 - **Numéros** : celui du launcher n'est plus affiché. L'organisation des instances garde le numéro 1.
 - **Sur le Web** : il n'y a toujours pas d'instances. Leurs menus s'y ouvrent, seulement à regarder, avec des exemples.
+
+## À partir de la 0.1.3.7 : les anciens fichiers, et un launcher assez récent
+
+- **Mettre à jour les anciens fichiers** : une liste de règles dit où chaque version du jeu rangeait ses fichiers, et où est leur place maintenant. Le jeu les range à son départ, et « Réparer » montre ce qui reste.
+- **« Attention »** : avant de changer des dossiers de place, le jeu prévient et propose de tout sauvegarder. Rien ne bouge avant la réponse du joueur.
+- **Numéros** : celui de l'organisation augmente seulement quand des fichiers changent vraiment de place. La 0.1.3.7 garde ceux de la 0.1.3.6.
+- **Une version du jeu peut demander un launcher assez récent** : son historique le dit, avec « (launcher X.Y.Z ou plus) ». Un launcher plus ancien refuse alors de la télécharger ou de la lancer, et propose de se mettre à jour. Ceux d'avant la 0.1.3.7 ne savent pas refuser.
+- **« Réparer » un autre dossier** : le dossier choisi n'est jamais changé. Une copie est réparée, et devient une nouvelle instance.

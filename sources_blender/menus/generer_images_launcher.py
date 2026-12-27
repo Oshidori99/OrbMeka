@@ -7,6 +7,7 @@
 # 0.1.3.5 (#445) : la fusée (launcher d'une instance, et « Launcher » du bureau), la porte sans triangle vert, « Tout copier ».
 # 0.1.3.6 (#444, #448, #450) : la Poubelle, Remettre et Tout vider ; Réparer ; « Mon jeu », « Anciennes versions du jeu » et la question sur les anciens mondes ;
 # les trois panneaux d'avertissement (jaune, orange, rouge : un, deux, trois points sous le « ! ») et « Tout sauvegarder » (en 384 × 384 aussi, comme « Réparer », sur le bureau : #479).
+# 0.1.3.7 (#477, #464) : « Un autre dossier » à réparer (384 × 384), et « à ranger » (quelque chose n'est pas à sa place).
 import os
 
 _dossier = os.path.dirname(os.path.abspath(__file__))
@@ -454,7 +455,28 @@ def img_tout_sauvegarder():
         plate("Ligne", frame, pill(x - 0.34, y + up, x + 0.34, y + up, 0.045), z + 0.23, 0.01, "acier", 0.0)
 
 
-ORDRE = ["depart_poubelle", "remettre", "vider", "reparer", "mon_jeu", "anciennes", "copier_mondes", "choisir_mondes", "plus_tard",
+# --- « Réparer » : un autre dossier, et ce qui n'est pas à sa place (0.1.3.7) ---
+
+def img_autre_dossier():
+    # Un dossier venu d'ailleurs, et ce qu'il devient : une nouvelle instance.
+    frame = facing(0.2, 0.04)
+    folder(frame @ Matrix.Translation((-0.42, 0.5, -0.5)) @ Matrix.Scale(0.98, 4), "bleu", "ciel")
+    box_at = frame @ Matrix.Translation((0.62, -0.6, 0.2)) @ Matrix.Scale(1.08, 4)
+    world_box(box_at, 0.0, 0.0, "violet", "lavande")
+    tree(box_at, 0.0, 0.0)
+    way = frame @ Matrix.Translation((-0.72, 0.42, 0.0)) @ Matrix.Rotation(math.radians(-135.0), 4, "Z")
+    sign("Fleche", way, arrow_up(0.0, 0.0, 1.2, 0.2, 0.5, 0.54), 1.0, 0.16, "vert", 0.04)
+
+
+def img_a_ranger():
+    # Une flèche qui entre dans un dossier.
+    frame = facing()
+    img_dossier()
+    way = frame @ Matrix.Translation((0.0, 1.2, 0.0)) @ Matrix.Rotation(math.radians(180.0), 4, "Z")
+    sign("Fleche", way, arrow_up(0.0, 0.0, 1.6, 0.27, 0.68, 0.7), FRONT, 0.18, "vert", 0.05)
+
+
+ORDRE = ["autre_dossier", "a_ranger", "depart_poubelle", "remettre", "vider", "reparer", "mon_jeu", "anciennes", "copier_mondes", "choisir_mondes", "plus_tard",
          "panneau_jaune", "panneau_orange", "panneau_rouge", "tout_sauvegarder",
          "corbeille", "entrer", "fusee", "tout_copier", "instance", "plus", "depart_instances", "depart_jouer", "depart_launcher", "depart_plantage", "jouer", "info", "signet", "signet_plein", "chevron", "chevron_ouvert", "sur_pc",
          "ouvrir_dossier", "dossier", "telecharger"]
@@ -466,6 +488,6 @@ for _name in ORDRE:
     if _only and _name not in _only:
         continue
     clear_subject(_studio)
-    SIZE = 384 if _name.startswith("depart_") or _name in ("tout_sauvegarder", "reparer") else 192  # lu par finish (generer_images_menus.py)
+    SIZE = 384 if _name.startswith("depart_") or _name in ("tout_sauvegarder", "reparer", "autre_dossier") else 192  # lu par finish (generer_images_menus.py)
     globals()["img_" + _name]()
     shoot(_studio, "launcher_" + _name)
