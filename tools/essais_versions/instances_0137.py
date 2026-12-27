@@ -1,4 +1,4 @@
-# Partie 5 du banc (essais.py --partie 5), 0.1.3.7 : la vraie 0.1.3.6, celle qu'ont les joueurs, puis le code du dépôt, dans les deux sens. Les autres parties partent
+# Partie 5 du banc (essais.py --partie 5), 0.1.3.7 : la vraie 0.1.3.6 (et, depuis la 0.1.3.8, la vraie 0.1.3.7), celles qu'ont les joueurs, puis le code du dépôt, dans les deux sens. Les autres parties partent
 # d'instances d'avant la 0.1.3.6 ; ici, « Mon jeu », sa Poubelle et ses copies sont faites par la 0.1.3.6 elle-même.
 from banc import *
 # Après banc : son « dedans » (le programme est dans cette instance) est celui des essais.
@@ -6,10 +6,10 @@ from instances_0136 import *
 
 NOMS_ICI = ["suivre"]
 # Ne fait que des instances dans OrbMeka-bureau : pas pour les essais qui la feraient jouer dans le dossier OrbMeka (banc.py : ANCIENNES).
-PUBLIEE = "0.1.3.6"
+PUBLIEES = ["0.1.3.6", "0.1.3.7"]
 
 
-@essai("suivre", [PUBLIEE], attend="0.1.3.7", court="s")
+@essai("suivre", PUBLIEES, attend="0.1.3.7", court="s")
 def suivre(version, boite):
     """« Mon jeu » faite, jouée et vidée d'un monde par la vraie 0.1.3.6 ; prise par la nouvelle version (d'un double-clic, puis par le launcher de la 0.1.3.6) ; et retour."""
     p = anciens_mondes(boite, "0.1.3.5")
@@ -84,6 +84,10 @@ def suivre(version, boite):
     mj.controle(f"la {version} lancée par le launcher de la {numero(ACTUEL)}", "dossiers")
     en_place(f"la {version} lancée par le launcher de la {numero(ACTUEL)}")
     arrivee(f"de nouveau en {numero(ACTUEL)}", ouvrir(boite))
+
+    # Le zip de tout OrbMeka (0.1.3.8, #482), fait pour de vrai par les deux derniers lancements : le launcher, puis le double-clic.
+    zips = sorted((boite.place / "Utilisateur" / "Sauvegardes OrbMeka").glob("*.zip"))
+    boite.verifie(len(zips) >= 1 and not list((boite.place / "Utilisateur" / "Sauvegardes OrbMeka").glob(".*")), f"sauvegardé avant : {len(zips)} zip(s)")
 
     # 5. Le monde jeté par la 0.1.3.6 revient, avec tout ce qui y a été joué et ses copies.
     vus = boite.launcher(ACTUEL, appeler("trash_bin.gd", "items"))[0]["rendu"]

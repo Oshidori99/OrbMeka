@@ -2,8 +2,8 @@ extends Control
 # La page « Réparer » (0.1.3.6, #450), une application du bureau (#479). Deux choix :
 # - « Organisation des fichiers » : regarder (rien ne change), voir ce qui ne va pas, réparer tout, une instance, ou une seule chose (0.1.3.7, #481), puis ce qui a été
 #   fait et où sont les copies. Tout se voit en direct : chaque instance regardée, chaque chose trouvée, puis réparée. Les règles sont dans repair.gd ;
-# - « Un autre dossier » (0.1.3.7, #477) : un dossier choisi par le joueur, jamais changé : une copie est réparée et devient une nouvelle instance
-#   (repair_elsewhere.gd).
+# - « Un autre dossier » (0.1.3.7, #477) : un dossier, ou un zip (0.1.3.8, #482), choisi par le joueur, jamais changé : une copie est réparée, et devient une nouvelle
+#   instance, ou un dossier à part, à côté de l'original (repair_elsewhere.gd).
 # Avant de commencer, toujours une question (repair_question.gd) : les versions du jeu devinées. Le travail se fait dans un fil : la page ne se fige pas. Posée par
 # start_screen.gd sous le titre.
 const Instances = preload("res://scripts/launcher/instances.gd")
@@ -27,7 +27,7 @@ enum {START, LOOKING, GOOD, FOUND, FIXING, DONE, EXAMINING, REFUSED, BRINGING, B
 const CAN_STOP := [LOOKING, EXAMINING, BRINGING]
 # Au départ, ce qui se répare (demande de l'utilisateur, #479) : un panneau par choix, comme sur le bureau : son nom, sa phrase, son image.
 const FILES := ["Organisation des fichiers", "Un monde a disparu ?\nUne instance ne s'ouvre plus ?\nRegarder ne change rien.", "launcher_reparer"]
-const OTHER := ["Un autre dossier", "Une sauvegarde ? Un ancien dossier mis de côté ?\nIl n'est jamais changé : une copie est réparée.", "launcher_autre_dossier"]
+const OTHER := ["Un autre dossier", "Un dossier ou un zip : une sauvegarde, un ancien PC…\nIl n'est jamais changé : une copie est réparée.", "launcher_autre_dossier"]
 const CHOICE_SIZE := Vector2(400, 400)
 const HEADINGS := {LOOKING: "OrbMeka regarde…", GOOD: "Tout va bien : tes mondes et tes instances sont en ordre.", FIXING: "OrbMeka répare…",
 	EXAMINING: "OrbMeka regarde ce dossier…", REFUSED: "Ce dossier n'a pas été repris.", BRINGING: "OrbMeka copie ce dossier, puis répare la copie…"}
@@ -36,15 +36,17 @@ const NOTES := {LOOKING: "Regarder ne change rien.", GOOD: "", FIXING: "Une copi
 # L'image d'un problème, d'après son genre (repair.gd) ; les autres : un monde.
 const IMAGES := {"folder": "launcher_dossier", "subfolders": "launcher_dossier", "plan": "launcher_dossier", "arrange": "launcher_dossier", "note": "launcher_instance",
 	"open": "launcher_instance", "newer": "launcher_instance", "version": "launcher_instance", "inside": "launcher_instance", "held": "launcher_instance", "settings": "reglage_generaux",
-	"turned": "launcher_instance", "brought": "launcher_instance", "left": "launcher_info",
+	"apart": "launcher_dossier", "turned": "launcher_instance", "brought": "launcher_instance", "left": "launcher_info",
 	"launcher": "launcher_depart_launcher", "return": "launcher_depart_launcher", "waiting": "launcher_depart_launcher"}
 # Pas abîmé : mal placé, ou encore à l'ancienne place.
 const TO_TIDY := ["misplaced", "update"]
 const IN_MEMORY := ["settings", "launcher", "note", "return", "turned"]
 # L'image d'un endroit ; les autres : une instance.
-const PLACE_IMAGES := {"": "launcher_anciennes", Repair.BUREAU_ID: "launcher_depart_instances", ASIDE_ID: "launcher_info"}
+const PLACE_IMAGES := {"": "launcher_anciennes", Repair.BUREAU_ID: "launcher_depart_instances", ASIDE_ID: "launcher_info", COPY_ID: "launcher_dossier"}
 # Ce qui n'a pas pu être repris d'un autre dossier.
 const ASIDE_ID := ":reste"
+# La copie réparée, à part.
+const COPY_ID := ":copie"
 const EDGE := 22
 # Au-delà, ce qui attend d'être montré vient d'un coup.
 const WAITING_MOST := 12
@@ -81,15 +83,18 @@ var kept_button: Button
 var again_button: Button
 var fix_button: Button
 var stop_button: Button
-# Un autre dossier : en choisir un autre ; voir ce qu'il est devenu.
+# Un autre dossier : en choisir un autre ; voir ce qu'il est devenu, dans le jeu ou à part.
 var choose_button: Button
 var instances_button: Button
+var place_button: Button
 # Les clés : {problème: son bouton}, et {endroit: celui de tout l'endroit}.
 var fix_buttons := {}
 var place_buttons := {}
 var question: ColorRect
-# Demande un dossier au joueur, puis appelle ce qu'on lui donne avec son adresse ; les essais mettent la leur.
-var ask_folder := _ask_windows
+# Demandent au joueur un dossier, un zip, ou un endroit où poser la copie réparée, puis appellent ce qu'on leur donne avec son adresse ; les essais mettent les leurs.
+var ask_folder := _ask_windows.bind("Le dossier à réparer", false)
+var ask_zip := _ask_windows.bind("Le zip à réparer", true)
+var ask_place := _ask_windows.bind("Où poser la copie réparée ?", false)
 # « Ouvrir mes dossiers », au choix et sous la liste.
 var folder_buttons := []
 # Sur tout l'écran pendant qu'elle répare : on ne part pas au milieu.
@@ -104,6 +109,10 @@ var _notes_open := false
 # L'autre dossier : son adresse, et ce qu'il y a dedans (Elsewhere.examine).
 var _folder := ""
 var _heading := ""
+# C'est un zip ; sa copie réparée va à part ; où elle est, une fois faite.
+var _zip := false
+var _apart := false
+var _made := ""
 # Ce que le fil a dit et qui n'est pas encore montré : [[quoi, problème]…] (« step » : la barre, dans le même ordre), dont _waiting lignes ; puis ce qu'il rend.
 var _events := []
 var _waiting := 0
@@ -138,6 +147,10 @@ func _ready() -> void:
 	question.top_level = true
 	add_child(question)
 	question.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	# « Annuler » : le zip ouvert pour cette question ne sert plus.
+	question.visibility_changed.connect(func() -> void:
+		if not question.visible and not working:
+			Elsewhere.forget())
 	visibility_changed.connect(_left)
 	set_process(false)
 	_show(START)
@@ -216,6 +229,7 @@ func _build_results(parent: Node) -> void:
 	stop_button = _button("Arrêter", bottom, _stop, "")
 	choose_button = _button("Choisir un autre dossier", bottom, choose_folder, "launcher_autre_dossier")
 	instances_button = _button("Voir mes instances", bottom, func() -> void: instances_wanted.emit(), "launcher_instance")
+	place_button = _button("Ouvrir l'endroit", bottom, func() -> void: Instances.Folders.Files.show(_made.get_base_dir()), "launcher_ouvrir_dossier")
 	again_button = _button("Regarder encore", bottom, look, "")
 	fix_button = _button("Tout réparer", bottom, func() -> void: ask(_reparable()), "launcher_reparer")
 
@@ -355,10 +369,16 @@ func _heading_words(done: int, left: int, rest: int) -> String:
 		return "Rien n'est abîmé, mais tout n'est pas à sa place :" if shown.all(func(each: Dictionary) -> bool: return each.get("kind", "") in TO_TIDY) else "Voilà ce qui ne va pas :"
 	if state == BROUGHT:
 		return _heading
+	if state == REFUSED and _apart:
+		return "La copie réparée n'a pas été faite."
 	if state != DONE:
-		return HEADINGS[state]
+		return _of_zip(HEADINGS[state])
 	var words := "C'est réparé." if left == 0 else ("Une partie est réparée." if done > 0 else "Rien n'a pu être réparé.")
 	return words if rest == 0 else words + (" Il reste une chose." if rest == 1 else " Il reste %d choses." % rest)
+
+# Le joueur a choisi un zip : on ne lui parle pas d'un dossier.
+func _of_zip(words: String) -> String:
+	return words.replace("e dossier", "e zip") if _zip and state in [EXAMINING, REFUSED, BRINGING, BROUGHT] else words
 
 func _fill() -> void:
 	var rest := _reparable().size()
@@ -370,9 +390,9 @@ func _fill() -> void:
 	var words := "Une copie de tout est faite avant. Rien n'est effacé." if rest > 0 else "OrbMeka ne peut pas réparer ça tout seul."
 	if state == DONE:
 		words = "" if Repair.kept.is_empty() else "Les fichiers d'avant sont gardés, dans « %s »." % Instances.ASIDE
-	_dress(note, "OrbNote").text = NOTES.get(state, words)
+	_dress(note, "OrbNote").text = _of_zip(NOTES.get(state, words))
 	bar.visible = state in [LOOKING, FIXING, EXAMINING, BRINGING]
-	bar.indeterminate = state == EXAMINING
+	bar.indeterminate = state == EXAMINING and not _zip
 	_dress(doing, "OrbNote").visible = bar.visible
 	kept_button.visible = state == DONE and not Repair.kept.is_empty()
 	kept_button.tooltip_text = Repair.kept
@@ -382,7 +402,9 @@ func _fill() -> void:
 	stop_button.visible = state in CAN_STOP
 	stop_button.disabled = false
 	choose_button.visible = state in [REFUSED, BROUGHT]
-	instances_button.visible = state == BROUGHT
+	instances_button.visible = state == BROUGHT and not _apart
+	place_button.visible = state == BROUGHT and _apart
+	place_button.tooltip_text = _made.get_base_dir().replace("/", "\\")
 	for node in list.get_children():
 		list.remove_child(node)
 		node.queue_free()
@@ -699,26 +721,38 @@ static func _turn(place: Dictionary, left: Array, done: Array, progress: Callabl
 		each.id = now.trim_prefix(Instances.root + "/") + each.id.substr(each.id.find("|"))
 		each.path = now
 
-# --- Un autre dossier (0.1.3.7, #477) ---
+# --- Un autre dossier (0.1.3.7, #477), ou un zip (0.1.3.8, #482) ---
 
 func choose_folder() -> void:
-	if working or _asking or not examples.is_empty() or not Instances.on():
+	if not working and not _asking and examples.is_empty() and Instances.on():
+		question.ask_what(_choose.bind(false), _choose.bind(true))
+
+func _choose(zip: bool) -> void:
+	question.close()
+	_ask(ask_zip if zip else ask_folder, examine)
+
+# Une seule fenêtre de Windows à la fois ; annulée, ou la page quittée entre-temps : rien.
+func _ask(window: Callable, then: Callable) -> void:
+	if _asking:
 		return
 	_asking = true
-	ask_folder.call(func(folder: String) -> void:
+	window.call(func(path: String) -> void:
 		_asking = false
-		if not folder.is_empty() and is_visible_in_tree():
-			examine(folder))
+		if not path.is_empty() and is_visible_in_tree():
+			then.call(path))
 
-# Le choix de dossier de Windows ; "" : annulé. Il se rappelle tout seul le dernier endroit.
-func _ask_windows(then: Callable) -> void:
-	if not DisplayServer.has_feature(DisplayServer.FEATURE_NATIVE_DIALOG_FILE) or DisplayServer.file_dialog_show("Le dossier à réparer", "", "", false, DisplayServer.FILE_DIALOG_MODE_OPEN_DIR, [],
+# Le choix de dossier ou de fichier de Windows ; "" : annulé. Il se rappelle tout seul le dernier endroit.
+func _ask_windows(then: Callable, title: String, zip: bool) -> void:
+	if not DisplayServer.has_feature(DisplayServer.FEATURE_NATIVE_DIALOG_FILE) or DisplayServer.file_dialog_show(title, "", "", false,
+			DisplayServer.FILE_DIALOG_MODE_OPEN_FILE if zip else DisplayServer.FILE_DIALOG_MODE_OPEN_DIR, ["*.zip;Fichiers zip"] if zip else [],
 			func(chosen: bool, paths: PackedStringArray, _filter: int) -> void: then.call(paths[0] if chosen and not paths.is_empty() else "")) != OK:
 		then.call("")
 
 func examine(folder: String) -> void:
 	_folder = folder
-	_work(EXAMINING, func() -> Dictionary: return Elsewhere.examine(folder))
+	_zip = Elsewhere._is_zip(Elsewhere.plain(folder))
+	_apart = false
+	_work(EXAMINING, func() -> Dictionary: return Elsewhere.examine(folder, _progress))
 
 func _examined(found: Dictionary) -> void:
 	if not found.why.is_empty():
@@ -726,22 +760,31 @@ func _examined(found: Dictionary) -> void:
 		return
 	_show(START)
 	var target := Instances.Launcher.current_version()
-	var place := {"path": _folder, "where": _folder.replace("\\", "/").get_file(), "source": found.source, "target": target, "before": target, "free": true,
-		"fits": func(version: String) -> Dictionary: return Versions.allowed(_folder, version) if found.kind in ["data", "instance", "world"] else {"ok": true, "why": ""}}
+	# apart, parent : ce que le joueur choisit (repair_question.gd) ; "" : juste à côté de l'original.
+	var place := {"path": _folder, "where": Elsewhere._called(Elsewhere.plain(_folder)), "source": found.source, "target": target, "before": target, "free": true, "apart": false, "parent": "",
+		"fits": func(version: String) -> Dictionary: return Versions.allowed(found.from, version) if found.kind in ["data", "instance", "world"] else {"ok": true, "why": ""}}
 	var name: String = found.parts[0].name if found.parts.size() == 1 else place.where
-	question.ask_folder(_folder, found, (name.left(Instances.MAX_NAME - REPAIRED.length()).strip_edges() + REPAIRED), place, func(words: String) -> String:
-		if Instances.clean(words).is_empty():
-			return Instances.last_error
-		_work(BRINGING, func() -> Dictionary: return Elsewhere.bring(_folder, words, place.target, _progress))
-		return "")
-
-const REPAIRED := " (réparé)"
+	question.ask_folder(_folder, found, name.left(Instances.MAX_NAME - Elsewhere.REPAIRED.length()).strip_edges() + Elsewhere.REPAIRED, place,
+		func() -> Dictionary: return Elsewhere.apart(_folder, place.parent, found.longest),
+		func(then: Callable) -> void: _ask(ask_place, func(parent: String) -> void:
+			if question.visible:
+				then.call(parent)),
+		func(words: String) -> String:
+			_apart = place.apart
+			if place.apart:
+				_work(BRINGING, func() -> Dictionary: return Elsewhere.bring_apart(_folder, place.parent, _progress))
+				return ""
+			if Instances.clean(words).is_empty():
+				return Instances.last_error
+			_work(BRINGING, func() -> Dictionary: return Elsewhere.bring(_folder, words, place.target, _progress))
+			return "")
 
 func _refuse(why: String) -> void:
 	if why == Elsewhere.STOPPED:
 		_show(START)
 		return
-	shown = [{"id": "%s|left|" % ASIDE_ID, "where": _folder.replace("\\", "/").get_file(), "words": why, "why": "", "can": false}]
+	state = REFUSED
+	shown = [{"id": "%s|left|" % ASIDE_ID, "where": _folder.replace("\\", "/").get_file(), "words": _of_zip(why) if why in [Elsewhere.NOTHING, Elsewhere.NOT_THERE] else why, "why": "", "can": false}]
 	_show(REFUSED)
 
 func _brought(made: Dictionary) -> void:
@@ -751,10 +794,14 @@ func _brought(made: Dictionary) -> void:
 	_heading = "C'est réparé : %s." % ("1 monde retrouvé" if made.worlds == 1 else "%d mondes retrouvés" % made.worlds)
 	shown = []
 	var ids := {}
-	for path: String in made.made:
-		var where := Instances.name_of(path)
-		ids[where] = path.trim_prefix(Instances.root + "/")
-		shown.append({"id": ids[where] + "|brought|", "where": where, "words": "Nouvelle instance, à côté des autres.", "why": "Version du jeu %s." % Instances.version_of(path), "can": false, "done": true})
+	if _apart:
+		_made = made.made[0]
+		shown.append({"id": COPY_ID + "|apart|", "where": _made.get_file(), "words": "Ta copie réparée est là. Rien n'a été mis dans le jeu.", "why": _made.replace("/", "\\"), "can": false, "done": true})
+	else:
+		for path: String in made.made:
+			var where := Instances.name_of(path)
+			ids[where] = path.trim_prefix(Instances.root + "/")
+			shown.append({"id": ids[where] + "|brought|", "where": where, "words": "Nouvelle instance, à côté des autres.", "why": "Version du jeu %s." % Instances.version_of(path), "can": false, "done": true})
 	for each: Dictionary in made.fixed:
 		shown.append({"id": "%s|fixed|%d" % [ids.get(each.where, each.where), shown.size()], "where": each.where, "words": each.words, "why": each.why, "can": false, "done": true})
 	for words: String in made.left:
@@ -829,6 +876,9 @@ func _worked(result: Dictionary) -> void:
 		_brought(result)
 	else:
 		_fixed(result)
+	# Arrêtée juste après l'avoir ouvert, ou refusée : sans question, le zip ouvert ne sert plus.
+	if not question.visible:
+		Elsewhere.forget()
 	if is_visible_in_tree():
 		focus_first()
 
@@ -853,10 +903,14 @@ func _tell(done: Array) -> void:
 	if done.any(func(each: Dictionary) -> bool: return each.id.get_slice("|", 0) in open_here and each.id.get_slice("|", 1) in IN_MEMORY):
 		restart_wanted.emit()
 
-# Partir pendant qu'elle regarde l'arrête : rien n'a changé.
+# Partir pendant qu'elle regarde l'arrête : rien n'a changé. Partir avant d'avoir répondu : le zip ouvert pour la question s'en va aussi.
 func _left() -> void:
-	if state in CAN_STOP and working and not is_visible_in_tree():
+	if is_visible_in_tree():
+		return
+	if state in CAN_STOP and working:
 		_stop()
+	elif not working:
+		Elsewhere.forget()
 
 # Pendant qu'elle répare, le clavier ne fait partir personne non plus.
 func _input(event: InputEvent) -> void:
@@ -872,3 +926,4 @@ func _exit_tree() -> void:
 		working = false
 		Repair.live = Callable()
 		Elsewhere.stopping = false
+	Elsewhere.forget(true)

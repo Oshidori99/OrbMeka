@@ -1207,7 +1207,7 @@ func _check_old_launcher() -> void:
 	page.open()
 	await idle()
 	page._show_pick()
-	check(page.status.text.begins_with("Version ouverte : %s · " % current), "at the bottom, this version of the game, no number for the desk: " + page.status.text)
+	check(page.status.text.begins_with("Dernière version du jeu : 0.1.3.5\nLauncher : %s · " % current), "at the bottom, the version of the game played here, then this launcher: " + page.status.text)
 	check(page.big_version() == "0.1.3.5" and page.title_text.text.contains("anciennes versions du jeu"), "its big button: the last old version")
 	check(not page.tools.worlds.visible and not page.tools.settings.visible, "neither its worlds nor its settings open with this program")
 	page.play_version(current)

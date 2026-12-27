@@ -1,8 +1,24 @@
-# OrbMeka™ — prototype 0.1.3.7
+# OrbMeka™ — prototype 0.1.3.8
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
 
 D'abord la série en cours, version par version ; puis le guide (« Lancer et choisir un monde »). Séries d'avant : [0.1.2](anciennes-versions/0.1.2.md) · [0.1.1](anciennes-versions/0.1.1.md) · [0.0.9](anciennes-versions/0.0.9.md) · [0.0.8](anciennes-versions/0.0.8.md) · [0.0.7](anciennes-versions/0.0.7.md) · [0.0.6](anciennes-versions/0.0.6.md) · [0.0.5](anciennes-versions/0.0.5.md) · [0.0.4](anciennes-versions/0.0.4.md) · [0.0.3](anciennes-versions/0.0.3.md) · [0.0.2](anciennes-versions/0.0.2.md). En deux lignes par version : [HISTORIQUE.txt](HISTORIQUE.txt).
+
+## 0.1.3.8 — Une sauvegarde de tout, dans un zip, avant une version risquée
+Demandes de l'utilisateur (#482, et les petits textes de #237). La génération du terrain et les animaux ne changent pas. Aucun fichier du joueur ne change de place : les numéros du bureau et des
+instances restent les mêmes. Détail point par point : HISTORIQUE.txt ; plan de la série : ORGANISATION-0.1.3.md ; détail technique : ORGANISATION.txt.
+- **Le zip** : zip_backup.gd. Le même code que « Tout sauvegarder » (backup.gd, `make`, `finish`) copie et relit tout dans un brouillon ; le zip se fait de là, à côté de sa place, puis il est relu en entier
+  et comparé ; seulement alors il reçoit son nom. Endroit, nombre à garder, dernier zip et zips faits sur ce PC (les seuls qui s'effacent) : `OrbMeka-bureau/applications/launcher/sauvegardes-zip.json`.
+- **Lire et écrire un zip** : zip_files.gd. Écrit pour OrbMeka : dates à la seconde, arrêt possible, plus de 4 Go, noms piégés refusés avant d'écrire quoi que ce soit.
+- **Quand** : launcher_page.gd, `_risky` et `_zip_first`, partout où une version du jeu se lance ou où une instance change de version (`_start`, `_copy_and_launch`, `change_version`).
+- **« Réparer »** : repair_elsewhere.gd, un zip vaut un dossier (`_open`, `forget`) ; `bring_apart` pose la copie réparée à part. Question : repair_question.gd.
+- **Contreparties** : le zip prend un moment (trois passages : copier, compresser, relire) et demande, le temps de se faire, à peu près deux fois la place de tes données. Au premier départ de la 0.1.3.8, OrbMeka demande
+  donc où ranger les zips avant d'ouvrir « Mon jeu ». « Déjà sauvegardé » relit tout le dernier zip : plus long sur une clé USB lente. « Réparer » un zip demande, le temps de réparer, deux fois la taille de son contenu.
+- **Limites** : Windows seulement. Les 10 zips gardés se règlent dans le fichier ; le bouton viendra avec « Stockage » (#458).
+- **Pas vérifié** : une vraie clé USB retirée pendant la copie, un disque du réseau, un vrai antivirus.
+- **Tests réussis** : sauvegarde_zip, launcher_zip, reparer_zip et reparer_a_part (nouveaux), et les 43 autres essais du launcher, des instances, de « Réparer », de la Poubelle et des mondes. Deux relectures à froid du code : 22 défauts
+  trouvés et corrigés, chacun ou presque avec sa vérification. Banc des vraies anciennes versions (tools/essais_versions) : 92 essais, 0 échec (parties 2 à 6).
+- **À tester** : choisir l'endroit des zips dans la fenêtre de Windows, avec une vraie clé USB ; le temps que prend un zip avec de gros mondes ; « Réparer » avec un de ces zips.
 
 ## 0.1.3.7 — « Réparer » : un autre dossier, une seule chose, ce qui est mal placé
 Demandes de l'utilisateur (#470, #464, #462, #477, #481, #480). La génération du terrain et les animaux ne changent pas. Aucun fichier ne change de place depuis la 0.1.3.6 : les numéros du bureau

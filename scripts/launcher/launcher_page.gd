@@ -25,6 +25,8 @@ const RETURN_FILE := "retour.json"
 # La sauvegarde de tous les dossiers du jeu (0.1.3.6) : lue seulement si on la demande.
 const BACKUP := "res://scripts/launcher/backup.gd"
 const BACKING_UP := "Sauvegarde de tous tes dossiers…"
+# Le zip de tout OrbMeka, fait d'office avant une version du jeu risquée (0.1.3.8, #482) : pareil, lu seulement à ce moment-là.
+const ZIP := "res://scripts/launcher/zip_backup.gd"
 # La même note, tant qu'on joue dans une instance (0.1.3.4) : lancée là, une 0.1.3.2 ou une 0.1.3.3 y lisait son propre numéro de programme, se
 # prenait pour une autre version encore ouverte et ne laissait pas jouer.
 const PLAYING_FILE := "retour-en-cours.json"
@@ -245,6 +247,8 @@ func _fit_tabs() -> void:
 func use_theme(made: Theme, mode: String) -> void:
 	theme = made
 	_fit_tabs()
+	# Ses deux lignes ont toujours leur place : la liste ne bouge pas quand un message les remplace.
+	status.custom_minimum_size.y = 2.0 * ceilf(status.get_theme_font("normal_font").get_height(status.get_theme_font_size("normal_font_size")))
 	notes.section_color = LauncherTheme.palette(mode).section
 
 # --- Petits outils ---
@@ -703,7 +707,15 @@ func _refresh_status() -> void:
 		var kept := Launcher.installed()
 		for version: String in kept:
 			total += _size_of(version)
-		status.text = ("Version" if Instances.chosen.is_empty() else "Instance : %s · version" % Instances.name_of(Instances.chosen)) + " ouverte : %s · versions %s : %s" % [Launcher.current_version(), _here_words(), size_text(total)]
+		# Deux lignes (0.1.3.8, #237, accord de l'utilisateur) : la version du jeu où l'on joue ici, et celle de ce programme, le launcher. Avant, « version ouverte »
+		# faisait croire que l'instance était dans la version du launcher.
+		status.text = "%s\nLauncher : %s · Versions du jeu %s : %s" % [_game_words(), Launcher.current_version(), _here_words(), size_text(total)]
+
+func _game_words() -> String:
+	if not Instances.on():
+		return "Version du jeu : " + Launcher.current_version()
+	var version := Instances.version_of(Instances.chosen)
+	return "Dernière version du jeu : " + version if Instances.chosen.is_empty() else "Instance : %s · Version du jeu : %s" % [Instances.name_of(Instances.chosen), version]
 
 func _here_words() -> String:
 	return "sur ce PC" if Instances.chosen.is_empty() else "dans cette instance"
@@ -866,7 +878,9 @@ func _show_details(version: String, open: bool) -> void:
 	var where_kept := "Sur ce PC" if Instances.chosen.is_empty() else "Dans cette instance"
 	var place := where_kept + " : " + size_text(size) if size > 0 else "Pas " + where_kept.left(1).to_lower() + where_kept.substr(1)
 	if version == Launcher.current_version():
-		place = "Version ouverte" + ("" if size == 0 else " · " + place)
+		place = "La version de ce launcher" + ("" if size == 0 else " · " + place)
+	if not Instances.chosen.is_empty() and version == Instances.version_of(Instances.chosen):
+		place = "La version du jeu de cette instance · " + place
 	var words := _text(place + ("" if entry.is_empty() or entry.points.is_empty() else " · %d nouveautés" % entry.points.size()), line)
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -1162,6 +1176,9 @@ func copies() -> GDScript:
 
 func _start(version: String) -> void:
 	copies()
+	# Des mondes pas encore rangés pour elle le sont juste en dessous : le zip d'abord (0.1.3.8, #482).
+	if _risky(Instances.chosen, version) and not Instances.worlds_settled(Instances.chosen, version) and _zip_first(Instances.chosen, version, PLAY, _start.bind(version), _fail):
+		return
 	if Instances.on():
 		# Relue à chaque fois : c'est cette liste qui est protégée avant de lancer une autre version.
 		var index := Instances.index_of(Instances.chosen)
@@ -1243,26 +1260,21 @@ func show_sign(version: String) -> void:
 			answers.append(["Voir les sauvegardes (%d)" % made.size(), func() -> void: Folders.Files.show(made[0].path.get_base_dir())])
 		worlds.ask(title, risk.words + "\n« %s » copie à part tes mondes, tes instances et tes réglages. Les versions du jeu, elles, se retéléchargent." % SAVE_ALL, answers, "Fermer", Signs.IMAGES + risk.level))
 
-# Vrai : c'est la première fois ici, et la question est posée ; then si on joue. Une fois par version du jeu, tant que le launcher est ouvert.
+# Vrai : c'est la première fois ici, et ce que dit le panneau est montré ; then si on joue. Une fois par version du jeu, tant que le launcher est ouvert. 0.1.3.8
+# (#482) : plus rien à choisir pour la sauvegarde, elle se fait d'office juste avant de jouer (_zip_first).
 func _ask_backup(version: String, then: Callable) -> bool:
 	var risk := sign_of(version)
 	if risk.is_empty() or _told.has(version) or not can_back_up() or version in last_played():
 		return false
-	# Trop ancienne : une autre question vient, avec le même bouton (_ask_danger, _change_and_play).
+	# Trop ancienne : une autre question vient, qui le dit aussi (_ask_danger, _change_and_play).
 	if risk.level == "rouge" and (Instances.chosen.is_empty() or not back_words(Instances.chosen, version).is_empty()):
 		return false
-	var go := func() -> void:
-		_told[version] = true
-		then.call()
-	_measure_all(func(size: String, _made: Array) -> void:
-		worlds.ask_big("⚠ " + SIGN_TITLES[risk.level] % version, risk.words + "\nLe plus sûr : sauvegarder d'abord tous tes dossiers (mondes, instances, réglages).", [
-			["launcher_tout_sauvegarder", SAVE_ALL + ", puis jouer", size, func() -> void:
-				worlds.close()
-				back_up(go)],
-			["launcher_jouer", "Jouer sans tout sauvegarder", "", func() -> void:
-				worlds.close()
-				go.call()],
-			["launcher_plus_tard", "Plus tard", "Rien ne change", worlds.close]]))
+	worlds.ask_big("⚠ " + SIGN_TITLES[risk.level] % version, risk.words, [
+		["launcher_jouer", PLAY, "OrbMeka sauvegarde tout avant", func() -> void:
+			worlds.close()
+			_told[version] = true
+			then.call()],
+		["launcher_plus_tard", "Plus tard", "Rien ne change", worlds.close]])
 	return true
 
 # La place que prendra la sauvegarde, et celles déjà faites : lues dans un fil.
@@ -1278,7 +1290,7 @@ func _measure_all(then: Callable) -> void:
 		_refresh_status()
 		then.call(size_text(seen.size), seen.made))
 
-func back_up(then := Callable()) -> void:
+func back_up() -> void:
 	if busy():
 		return
 	var made := {}
@@ -1303,9 +1315,7 @@ func back_up(then := Callable()) -> void:
 		if not ok and load(BACKUP).stopping:
 			_say("Sauvegarde arrêtée. Rien n'a changé.")
 		elif not ok:
-			worlds.ask("Rien n'a été sauvegardé", made.why, [["Réessayer", back_up.bind(then)]], "Fermer")
-		elif then.is_valid():
-			then.call()
+			worlds.ask("Rien n'a été sauvegardé", made.why, [["Réessayer", back_up]], "Fermer")
 		else:
 			_backed_up(made.path))
 	worlds.show_work("Sauvegarde de tous tes dossiers", "Tes mondes, tes instances et tes réglages sont copiés à part ; les originaux ne bougent pas.", func() -> void: load(BACKUP).stopping = true)
@@ -1317,6 +1327,151 @@ func _backed_up(path: String) -> void:
 	worlds.ask("Tout est sauvegardé", "« %s », dans « OrbMeka-bureau/sauvegardes »." % path.get_file() + ("" if left.is_empty() else
 		"\nPas dedans, car rangé ailleurs sur ce PC (un lien de Windows) : %s." % ", ".join(left)), [["Voir les sauvegardes", func() -> void: Folders.Files.show(path.get_base_dir())]], "Fermer", "launcher_tout_sauvegarder")
 
+# --- Un zip de tous les dossiers d'OrbMeka, d'office, avant une version du jeu risquée (0.1.3.8, #482, demande de l'utilisateur) ---
+# Tout passe par _zip_first, aux deux seuls endroits où quelque chose va changer : juste avant la copie des mondes et le lancement (_copy_and_launch), et avant de
+# mettre une instance dans une autre version du jeu (change_version). « plan » : ce qui était demandé, à reprendre ensuite.
+
+const PLAY := "Jouer"
+# Ce qui vient d'être sauvegardé, ou ce que le joueur a choisi de faire sans : {"path", "version"}. Pas deux zips pour un seul clic : changer l'instance de version du
+# jeu, puis y jouer. Oublié dès qu'on joue ; static, car l'écran se refait en route quand on change d'instance.
+static var zipped := {}
+# Le choix de dossier de Windows (les essais donnent leur réponse).
+var ask_folder := _ask_windows
+# « Déjà sauvegardé le … », dit en bas avec la suite.
+var _already := ""
+# Une question de plus : la réponse à une ancienne (un choix de dossier resté ouvert) ne compte plus.
+var _zip_turn := 0
+
+# Un essai qui n'a pas donné de dossier n'en fait jamais : rien ne s'écrit chez le joueur.
+func can_zip() -> bool:
+	return can_back_up() and not (Folders.Files.trying() and load(ZIP).place().is_empty() and load(ZIP).proposed().is_empty())
+
+# Elle a un panneau d'attention, ou elle est plus ancienne que la dernière jouée à cet endroit. Relancer celle-là ne l'est jamais.
+func _risky(path: String, version: String) -> bool:
+	if not can_zip():
+		return false
+	var played := Launcher.played() if path == Instances.chosen else Launcher.played(Instances.data_of(path).path_join("launcher/versions-jouees.json"))
+	var last: String = "" if played.is_empty() else played[-1]
+	return version != last and (not sign_of(version).is_empty() or Launcher.older(version, last if not last.is_empty() else Instances.version_of(path)))
+
+# Vrai : le zip se fait, ou une question est posée ; then ensuite, si le joueur continue ; stay(pourquoi) s'il s'arrête là. Faux : c'est déjà fait, continuer.
+# go_on : le mot du gros bouton.
+func _zip_first(path: String, version: String, go_on: String, then: Callable, stay: Callable) -> bool:
+	if zipped == {"path": path, "version": version}:
+		return false
+	_already = ""
+	# Encore ouverte dans une autre fenêtre : la suite la refuse, et le dit. Inutile de faire attendre pour ça.
+	if not can_zip() or open_elsewhere(path):
+		return false
+	_zip({"path": path, "version": version, "chosen": Instances.chosen, "go_on": go_on, "then": then, "stay": stay})
+	return true
+
+func _zip(plan: Dictionary) -> void:
+	var zip: GDScript = load(ZIP)
+	if zip.place().is_empty() or zip.missing():
+		_ask_zip_place(plan)
+	else:
+		_make_zip(plan)
+
+# Où les ranger : la première fois, quand cet endroit n'est plus là, ou si le joueur veut en changer. words : ce qui n'a pas marché.
+func _ask_zip_place(plan: Dictionary, words := "") -> void:
+	var zip: GDScript = load(ZIP)
+	_zip_turn += 1
+	var turn := _zip_turn
+	var take := func(folder: String) -> void:
+		if folder.is_empty() or turn != _zip_turn or busy() or not worlds.is_visible_in_tree():
+			return
+		var wrong: String = zip.set_place(folder)
+		if wrong.is_empty():
+			_zip(plan)
+		else:
+			_ask_zip_place(plan, wrong)
+	var place: String = zip.place()
+	var proposed: String = zip.proposed()
+	var gone: bool = zip.missing()
+	var more := "Avant une version du jeu risquée, OrbMeka met tout dans un zip, hors de ses dossiers : tes mondes, tes instances et tes réglages."
+	var choices := []
+	if gone:
+		more = "« %s » n'est plus là. Une clé USB retirée ? Remets-la, ou choisis un autre endroit." % _shown_address(place)
+		choices.append(["launcher_tout_sauvegarder", "Réessayer", "La clé USB est remise", _zip.bind(plan)])
+	if not proposed.is_empty() and proposed != place:
+		more += "\nEndroit proposé : " + _shown_address(proposed)
+		choices.append(["launcher_dossier", "L'endroit proposé", "Dans ton dossier de Windows", take.bind(proposed)])
+	choices.append(["launcher_a_ranger", "Choisir un autre endroit…", "Un autre disque, une clé USB", func() -> void: ask_folder.call(take)])
+	choices.append(["launcher_plus_tard", "Plus tard", "Rien ne change", _stay.bind(plan)])
+	worlds.ask_big("Les sauvegardes ne sont plus là" if gone else "Où ranger tes sauvegardes ?", more, choices, words)
+
+# "" : annulé. Il se rappelle tout seul le dernier endroit.
+func _ask_windows(then: Callable) -> void:
+	if not DisplayServer.has_feature(DisplayServer.FEATURE_NATIVE_DIALOG_FILE) or DisplayServer.file_dialog_show("Où ranger les sauvegardes", "", "", false, DisplayServer.FILE_DIALOG_MODE_OPEN_DIR, [],
+			func(chosen: bool, paths: PackedStringArray, _filter: int) -> void: then.call(paths[0] if chosen and not paths.is_empty() else "")) != OK:
+		then.call("")
+
+static func _shown_address(path: String) -> String:
+	return path.replace("/", "\\")
+
+func _make_zip(plan: Dictionary) -> void:
+	if busy():
+		return
+	var backup: GDScript = load(BACKUP)
+	var zip: GDScript = load(ZIP)
+	var made := {"path": "", "why": "", "last": {}}
+	_zip_turn += 1
+	# Comme back_up : le jeu ne s'ouvre pas pendant ce temps, et « Arrêter » peut être cliqué avant que le fil commence.
+	moving = true
+	_backing_up = true
+	backup.stopping = false
+	_wait(ZIPPING, func() -> bool:
+		made.last = zip.up_to_date()
+		if made.last.is_empty():
+			made.path = zip.make(func(done: int, all: int) -> void: _say_step.call_deferred("%s %d %%" % [ZIPPING, int(done * 100.0 / maxi(1, all))], done, all))
+			made.why = zip.last_error
+		return true
+	, func(_ok: bool) -> void:
+		moving = false
+		_backing_up = false
+		said.emit("")
+		_show_all_ready()
+		_refresh_status()
+		if made.path.is_empty() and backup.stopping:
+			_stay(plan, "Sauvegarde arrêtée.")
+		elif not made.last.is_empty():
+			_already = "Déjà sauvegardé le %s." % _date_text(made.last.date)
+			_go_on(plan)
+		elif made.path.is_empty():
+			_zip_failed(plan, made.why)
+		else:
+			worlds.show_saved("Tout est sauvegardé", "« %s » (%s)\nDans : %s" % [made.path.get_file(), size_text(FileAccess.get_size(made.path)), _shown_address(made.path.get_base_dir())], plan.go_on, _go_on.bind(plan),
+				func() -> void: Folders.Files.show(made.path.get_base_dir()), _stay.bind(plan)))
+	worlds.show_work("Sauvegarde de tout OrbMeka", "Tes mondes, tes instances et tes réglages vont dans un zip ; les originaux ne bougent pas.", func() -> void: backup.stopping = true)
+
+const ZIPPING := "Sauvegarde dans un zip…"
+
+func _zip_failed(plan: Dictionary, why: String) -> void:
+	worlds.ask_big("Rien n'a été sauvegardé", why, [
+		["launcher_tout_sauvegarder", "Réessayer", "", _zip.bind(plan)],
+		["launcher_a_ranger", "Changer d'endroit", "", _ask_zip_place.bind(plan)],
+		["launcher_jouer", plan.go_on + " sans sauvegarde", "", _go_on.bind(plan)],
+		["launcher_plus_tard", "Plus tard", "Rien ne change", _stay.bind(plan)]])
+
+# Sauvegardé, ou sans, si le joueur le veut. Parti ailleurs, ou une autre instance choisie entre-temps : rien ne se lance tout seul.
+func _go_on(plan: Dictionary) -> void:
+	if busy() or not is_visible_in_tree() or plan.chosen != Instances.chosen:
+		_stay(plan)
+		return
+	_zip_turn += 1
+	worlds.close()
+	zipped = {"path": plan.path, "version": plan.version}
+	plan.then.call()
+
+func _stay(plan: Dictionary, why := "") -> void:
+	_zip_turn += 1
+	worlds.close()
+	plan.stay.call(why)
+
+func _with_already(words: String) -> String:
+	return words if _already.is_empty() else words + " " + _already
+
 # --- Instances (0.1.3.3, #442) ---
 
 # Une version bien plus ancienne que les mondes du dossier OrbMeka : une instance pour elle, ou jouer ici quand même (mondes copiés avant).
@@ -1325,10 +1480,9 @@ func _ask_danger(version: String, seen: Dictionary) -> void:
 	for path: String in Instances.with_version(version).slice(0, 3):
 		answers.append(["Jouer dans « %s »" % Instances.name_of(path), choose_instance.bind(path, "play")])
 	answers.append(["Créer une instance pour elle", ask_new_instance.bind(version, "play")])
-	answers.append([SAVE_ALL + " d'abord", back_up.bind(_ask_danger.bind(version, seen))])
 	answers.append(["Jouer ici quand même", _ask_copies.bind(version, seen)])
 	var count: int = seen.risk.size()
-	worlds.ask("⚠ Attention, zone dangereuse", "La version du jeu %s est trop ancienne pour %s : elle peut %s faire perdre des choses.\nLe plus sûr : une instance à part, avec une copie des mondes choisis. Les originaux ne bougent pas.\n« Jouer ici quand même » fait d'abord une copie de chaque monde en danger." % [
+	worlds.ask("⚠ Attention, zone dangereuse", "La version du jeu %s est trop ancienne pour %s : elle peut %s faire perdre des choses.\nLe plus sûr : une instance à part, avec une copie des mondes choisis. Les originaux ne bougent pas.\n« Jouer ici quand même » sauvegarde tout avant, et copie chaque monde en danger." % [
 		version, "« %s »" % seen.risk[0].name if count == 1 else "%d de tes mondes" % count, "lui" if count == 1 else "leur"], answers)
 
 # Une autre version du jeu de la même instance : ses mondes sont copiés avant, sans question ; dit seulement s'ils changent de place.
@@ -1339,7 +1493,6 @@ func _change_and_play(version: String) -> void:
 		return
 	worlds.ask("Jouer à la version du jeu %s dans « %s » ?" % [version, Instances.name_of(Instances.chosen)], more, [
 		["Jouer à la %s" % version, change_version.bind(Instances.chosen, version, "play")],
-		[SAVE_ALL + " d'abord", back_up.bind(_change_and_play.bind(version))],
 		["Créer une instance à part", ask_new_instance.bind(version, "play", worlds, "", Instances.chosen)]])
 
 # Ce programme vient d'être ouvert d'un double-clic dans son instance, où l'on a joué en dernier dans une autre version du jeu.
@@ -1379,7 +1532,6 @@ func upgrade_mine(then := "start") -> void:
 		_next = upgrade_mine.bind(then)
 		return
 	_upgrading = then
-	worlds.show_work("« %s » passe à la version du jeu %s" % [Instances.name_of(Instances.chosen), Launcher.current_version()], "Ses mondes sont copiés avant.")
 	var next := Instances.OLD_WORLDS if Instances.asks_old_worlds(Instances.chosen) else then
 	change_version(Instances.chosen, Launcher.current_version(), "instances" if Instances.mine_moved() else next)
 
@@ -1688,6 +1840,13 @@ func change_version(path: String, version: String, then := "instances") -> void:
 		said.emit(Instances.last_error)
 		_not_upgraded(Instances.last_error)
 		return
+	# Le zip d'abord (0.1.3.8, #482) : ses mondes vont être rangés autrement, ou elle est risquée et on y joue ensuite (celle de ce programme : sans repasser par ici).
+	# Risquée, mais seulement choisie : il se fera en y jouant.
+	if can_zip() and (not Instances.worlds_settled(path, version) or (_risky(path, version) and (then == "play" or version == Launcher.current_version()))) \
+			and _zip_first(path, version, PLAY if then == "play" else "Continuer", change_version.bind(path, version, then), _stays.bind(path)):
+		return
+	if not _upgrading.is_empty():
+		worlds.show_work("« %s » passe à la version du jeu %s" % [Instances.name_of(path), version], "Ses mondes sont copiés avant.")
 	var before := Instances.version_of(path)
 	var to_lists := not Folders.knows(version)
 	var why := [""]
@@ -1697,7 +1856,7 @@ func change_version(path: String, version: String, then := "instances") -> void:
 			why[0] = Instances._who(place, Instances.OPEN_ELSEWHERE)
 		return not why[0].is_empty()
 	moving = true
-	_wait(COPYING, func() -> bool:
+	_wait(_with_already(COPYING), func() -> bool:
 		if open_now.call(path):
 			return false
 		_read_note_of(path, index, before)
@@ -1761,8 +1920,14 @@ func _not_upgraded(why: String) -> void:
 	_upgrading = ""
 	worlds.ask("« %s » reste dans la version du jeu %s" % [Instances.name_of(Instances.chosen), Instances.version_of(Instances.chosen)], why + "\nRien n'est perdu.", [["Réessayer", upgrade_mine.bind(then)]], "Plus tard")
 
+# Le zip n'a pas été fait, et le joueur s'arrête là : rien n'a bougé.
+func _stays(why: String, path: String) -> void:
+	_upgrading = ""
+	_fail((why + " « %s » reste dans la version du jeu %s." % [Instances.name_of(path), Instances.version_of(path)]).strip_edges())
+
 func _not_changed(path: String, wrong: String) -> void:
 	moving = false
+	zipped = {}
 	_show_all_ready()
 	_refresh_status()
 	var words := "« %s » reste dans la version du jeu %s : %s" % [Instances.name_of(path), Instances.version_of(path), wrong]
@@ -1798,6 +1963,8 @@ func _look_at_worlds(version: String) -> Dictionary:
 func _copy_and_launch(version: String, seen: Dictionary, only_last: bool) -> void:
 	if busy():
 		return
+	if _risky(Instances.chosen, version) and _zip_first(Instances.chosen, version, PLAY, _copy_and_launch.bind(version, seen.merged({"later": true}), only_last), _fail):
+		return
 	# La place d'abord (0.1.3.6) : une autre fenêtre a pu cliquer « Jouer » au même instant, ou pendant la question.
 	if not Instances.reserve() or _still_playing(Launcher.notes_folder()):
 		Instances.let_go()
@@ -1806,7 +1973,12 @@ func _copy_and_launch(version: String, seen: Dictionary, only_last: bool) -> voi
 	if not seen.needed:
 		_launch(version)
 		return
-	_wait(COPYING, func() -> bool: return _copies.before_launch(worlds_index, version, seen.risk, only_last), func(ok: bool) -> void:
+	_wait(_with_already(COPYING), func() -> bool:
+		# Le zip a pu être long, et une autre fenêtre jouer ici pendant ce temps.
+		if seen.has("later"):
+			seen.risk = _copies.at_risk(worlds_index, version)
+		return _copies.before_launch(worlds_index, version, seen.risk, only_last)
+	, func(ok: bool) -> void:
 		if ok:
 			_launch(version)
 		else:
@@ -1828,12 +2000,16 @@ func _launch(version: String) -> void:
 	library.note_played(version)
 	Instances.note_played(version)
 	child = pid
-	_message = "Version %s ouverte : fermez-la pour revenir ici." % version
+	zipped = {}
+	_message = _with_already("Version du jeu %s ouverte : ferme-la pour revenir ici." % version)
+	_already = ""
 	fill()
 	window_mode = get_window().mode
 	get_window().mode = Window.MODE_MINIMIZED
 
 func _fail(words: String) -> void:
+	# Rien ne s'est lancé (encore ouverte ailleurs…) : la prochaine fois, le zip regarde encore si quelque chose a changé (0.1.3.8, #482).
+	zipped = {}
 	_show_all_ready()
 	_refresh_status()
 	_say(words)

@@ -1,10 +1,11 @@
 extends "res://tests/versions_instance_test.gd"
 # 0.1.3.6 (demande de l'utilisateur) : dans le launcher, le panneau d'attention à droite d'une version du jeu (jaune, orange, rouge), sa question avant la
 # première partie, « Tout sauvegarder », et l'onglet « Versions installées ». Les outils sont ceux de versions_instance_test.gd ; la sauvegarde elle-même :
-# sauvegarde_complete_test.gd.
+# sauvegarde_complete_test.gd ; le zip fait d'office avant de jouer (0.1.3.8, #482) : launcher_zip_test.gd, ici il n'a pas de dossier d'essai et ne se fait pas.
 const Signs = preload("res://scripts/launcher/version_signs.gd")
 const MenuImages = preload("res://scripts/menus/menu_images.gd")
 const Backup = preload("res://scripts/launcher/backup.gd")
+const PLAY := "Jouer, OrbMeka sauvegarde tout avant"
 
 func _run() -> void:
 	root.size = Vector2i(1280, 720)
@@ -162,25 +163,23 @@ func _check_question() -> void:
 	await idle()
 	check("Voir les sauvegardes (1)" in shown_words(), "the sign now shows the ones made: " + str(shown_words()))
 	answer("Fermer")
-	# Avant de jouer, la première fois.
+	# Avant de jouer, la première fois : ce que dit le panneau, et rien à choisir pour la sauvegarde (0.1.3.8, #482).
 	page.play_version("0.1.3.5")
 	await idle()
-	check(page.worlds.visible and launched.is_empty() and shown_words().any(func(words: String) -> bool: return words.begins_with("Tout sauvegarder, puis jouer")) and "Jouer sans tout sauvegarder" in shown_words() and "Plus tard, Rien ne change" in shown_words(), "before playing: asked first: " + str(shown_words()))
+	check(page.worlds.visible and launched.is_empty() and page.worlds.title.text.contains("0.1.3.5") and shown_words() == [PLAY, "Plus tard, Rien ne change"], "before playing: explained first: " + str(shown_words()))
 	answer("Plus tard, Rien ne change")
 	check(launched.is_empty() and not page.busy() and Instances.version_of(path) == Launcher.current_version(), "cancelled: nothing changes")
 	page.play_version("0.1.3.5")
 	await idle()
-	answer(shown_words().filter(func(words: String) -> bool: return words.begins_with("Tout sauvegarder, puis jouer"))[0])
-	check(page.moving and page.busy(), "while it copies, the game does not open")
+	answer(PLAY)
 	await wait_for(func() -> bool: return not launched.is_empty())
 	await idle()
-	var made := Backup.made()
-	check(made.size() == 2 and DirAccess.dir_exists_absolute(made[0].path) and launched.size() == 1 and launched[0][0] == "0.1.3.5" and not page.moving and not page.worlds.visible, "all saved, then played: " + str([made.size(), launched]))
+	check(Backup.made().size() == 1 and launched.size() == 1 and launched[0][0] == "0.1.3.5" and not page.moving and not page.worlds.visible, "then played: " + str(launched))
 	page.play_version("0.1.3.5")
 	await wait_for(func() -> bool: return launched.size() == 2)
 	await idle()
 	check(launched.size() == 2 and not page.worlds.visible, "the next times: no question")
-	# Trop ancienne, dans une instance où elles sont permises : une seule question, avec le même bouton.
+	# Trop ancienne, dans une instance où elles sont permises : une seule question, celle qui dit où vont ses mondes.
 	Instances.allow_old(path, true)
 	page.play_version(OLD)
 	await idle()
@@ -188,7 +187,7 @@ func _check_question() -> void:
 	if words.is_empty():
 		check(launched.size() == 3, "nothing to say about where its worlds are: launched")
 	else:
-		check(words.any(func(each: String) -> bool: return each.begins_with("Tout sauvegarder")), "too old: the question has the same button: " + str(words))
+		check(not words.any(func(each: String) -> bool: return each.contains("sauvegarder")), "too old: nothing to choose there either: " + str(words))
 		answer("Annuler")
 
 # 0.1.3.7 (#462) : une version du jeu qui demande un launcher plus récent n'est ni téléchargée ni lancée, et rien n'est écrit.

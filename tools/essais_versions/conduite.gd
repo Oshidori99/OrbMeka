@@ -615,7 +615,12 @@ func _on_screen(action: Dictionary) -> Dictionary:
 	var result := {"ok": true, "erreur": ""}
 	match str(action.faire):
 		"ecran_ouvrir":
-			pass
+			# Une nouvelle version ouverte d'un double-clic : le zip se fait avant que « Mon jeu » y passe (0.1.3.8, #482), et le joueur continue.
+			if _question() != null and _words(_question()).has(SAVED):
+				if not _press(_question(), "Continuer") or not await _calm():
+					return {"ok": false, "erreur": "« Continuer » ne marche pas après la sauvegarde"}
+				screen = _screen()
+				result.sauvegarde = true
 		"ecran_cliquer":
 			# Un panneau du bureau : « play », « launcher », « instances ».
 			screen.choose(action.quoi)
@@ -715,7 +720,9 @@ func _change_on_screen(action: Dictionary) -> Dictionary:
 	return {"ok": found[0].version == action.version, "question": asked, "chemin": now, "nom": found[0].name, "maison": Instances.home_of(now), "commun": Instances.common, "erreur": _screen().instances_page.status.text if _screen().instances_page != null else ""}
 
 # Ce que le joueur répond pour jouer quand même.
-const ANSWERS := ["Jouer ici quand même", "Passer à la", "Jouer à la", "Tout garder et jouer", "Jouer sans tout sauvegarder"]
+const ANSWERS := ["Jouer ici quand même", "Passer à la", "Jouer à la", "Tout garder et jouer", "Jouer sans tout sauvegarder", "OrbMeka sauvegarde tout avant", "L'endroit proposé"]
+# Le zip d'avant une version risquée (0.1.3.8, #482) : fait pour de vrai, dans la boîte de l'essai ; « Jouer » ensuite. Raté : l'essai s'arrête là, et le montre.
+const SAVED := "Tout est sauvegardé"
 # Au retour d'une autre version, une question par monde : elle passe avant le lancement, il faut ensuite redemander à jouer.
 const KEEP := "Garder ce que je viens de jouer"
 
@@ -723,6 +730,12 @@ const KEEP := "Garder ce que je viens de jouer"
 func _play_on_screen(version: String) -> Array:
 	_screen().choose("launcher")
 	await _calm()
+	var zip := _script("zip_backup.gd")
+	if zip != null:
+		var user := str(Instances.common).get_base_dir().get_base_dir().get_base_dir().path_join("Utilisateur")
+		if _safe(user):
+			DirAccess.make_dir_recursive_absolute(user)
+			zip.home = user
 	_screen().launcher_page.play_version(version)
 	var asked := []
 	var again := false
@@ -730,6 +743,9 @@ func _play_on_screen(version: String) -> Array:
 		if _press(_screen().launcher_page.worlds, KEEP):
 			asked.append(KEEP)
 			again = true
+			continue
+		if _question() != null and _words(_question()).has(SAVED) and _press(_question(), "Jouer"):
+			asked.append(SAVED)
 			continue
 		var found := ANSWERS.filter(func(words: String) -> bool: return _press(_screen().launcher_page.worlds, words))
 		if found.is_empty():

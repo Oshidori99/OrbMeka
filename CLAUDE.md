@@ -34,7 +34,7 @@ Suivi du travail : GitHub Project https://github.com/users/Oshidori99/projects/1
 - **Noms des quatre chiffres d'une version du jeu** (choix de l'utilisateur, 26.12) : **majeure . étape . série . lot**. La 0.1.3.6 = majeure 0, étape 1, série 3, lot 6 :
   « le lot 6 de la série 3 » ; la 0.1.3.7 = « le prochain lot » ; la 0.1.4 = « la prochaine série » ; la 0.2 = « la prochaine étape ». Il dit qu'il va les oublier :
   les lui rappeler dès qu'il le demande, et écrire quand même le numéro à côté.
-- **Versions d'OrbMeka Bureau et de ses applications** (choix de l'utilisateur, 27.12 ; elles ont leur propre numéro, à part de celui du jeu, dès que le bureau est séparé, 0.1.3.8) :
+- **Versions d'OrbMeka Bureau et de ses applications** (choix de l'utilisateur, 27.12 ; elles ont leur propre numéro, à part de celui du jeu, dès que le bureau est séparé, 0.1.3.9) :
   - **le lui dire à chaque fois** que l'une d'elles change de version, sans attendre qu'il le demande : son nom, l'ancien et le nouveau numéro, et sa petite note de mise à jour ;
   - s'il ne dit rien, c'est **le chiffre le plus à droite** qui augmente de 1 ;
   - **jamais une version majeure** (1.0, 2.0, 3.0…) sans qu'il l'ait demandée.
@@ -229,7 +229,7 @@ Web : ne pas mesurer dans le navigateur intégré de Claude (environ 1 FPS) ni y
 - **Ne jamais s'arrêter pendant une attente** (choix de l'utilisateur, 26.12) : pendant des tests GitHub, ou tout autre long essai, faire en même temps la suite déjà prévue et acceptée, pour gagner du temps ; avec un
   sous-agent si besoin. Toujours sans push (il arrêterait les tests GitHub), et sans changer les fichiers en train d'être testés sur le PC.
 - **Aussi avec tous les tests**, sans attendre la 3e : la **dernière version d'une série**, et la correction d'un **bug grave**.
-  Compteur dans la mémoire (publish-every-third.md) ; derniers tests complets : 0.1.3.6 (elle range autrement toutes les instances), les prochains : 0.1.3.9 (fin de la série).
+  Compteur dans la mémoire (publish-every-third.md) ; derniers tests complets : 0.1.3.6 (elle range autrement toutes les instances), les prochains : 0.1.3.9 (OrbMeka Bureau), puis la dernière de la série.
 - **Toujours le plus d'agents possible, d'office** (choix de l'utilisateur, 25.12) : dès qu'un travail se découpe, lancer autant de sous-agents que c'est
   utile et sûr, sans attendre qu'il le demande ; s'il le demande, c'est oui d'avance. Seule exception : un risque (mémoire, même fichier, données du
   joueur) ou une contre-indication de Claude (petite tâche, étapes qui dépendent l'une de l'autre) : le dire alors en une ligne. Limites juste dessous.
@@ -289,7 +289,8 @@ L'utilisateur peut lancer Claude Code dans le cloud depuis son téléphone, sur 
   - 0.1.3 : **plan et choix de l'utilisateur dans docs/ORGANISATION-0.1.3.md** (le lire d'abord, le tenir à jour). 0.1.3.3 : instances (#442) ; 0.1.3.4 (effort extra) : vrais
     dossiers de mondes, dans les instances (#441) ; 0.1.3.5 : un launcher par instance (#445) ; 0.1.3.6 : instance par défaut « Mon jeu » (#448), Poubelle
     (#444), « Réparer » (#450), sous-dossier en exception (#449) ; recoupée le 26.12 : 0.1.3.7 : les fichiers et « Réparer » (#470, #464, #462, #477, #481, #480) ;
-    0.1.3.8 : le bureau à part, dont Instances et launcher séparés du jeu (#237, #476, #458, #447) ; 0.1.3.9, fin de série : profils (#271), rapport de plantage (#313), « Tout voir » (#446),
+    0.1.3.8 : le zip de tout OrbMeka avant une version risquée, et « Réparer » avec un zip ou à part (#482) ; 0.1.3.9 : OrbMeka Bureau, le bureau à part, dont Instances et launcher séparés du jeu (#237, #476) ;
+    0.1.3.10, fin de série (peut-être coupée en deux) : Stockage (#458), sons du bureau (#447), application « Mods » (#443), profils (#271), rapport de plantage (#313), « Tout voir » (#446),
     clic droit du pinceau (#439). Hors de la série : #410 (effets préparés à l'export : **seulement quand l'utilisateur n'est pas devant son PC**, l'éditeur s'ouvre en grand).
   - 0.1.4 : #196 et #197 (sauvegarder depuis la pause, sauvegarde automatique) ; #373 (barre de chargement) ; #129 et #156 (distances) avec un texte dans Paramètres ; #453 (application « Notifications »).
   - 0.1.5 : #368 (vraie couronne en or : **rappeler à l'utilisateur de régler Opus max** ; mère de Nekoshi « Mère Neko-chan », déesse, qui se

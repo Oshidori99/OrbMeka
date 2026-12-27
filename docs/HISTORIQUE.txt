@@ -3,6 +3,21 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Enfin un jeu (presque) — Paramètres 5 : Launcher et PC » (0.1.3) ===
 
+0.1.3.8 — Une sauvegarde de tout, dans un zip, avant une version risquée
+- Sauvegarde de tout OrbMeka dans un zip (Windows), faite toute seule avant une version du jeu risquée : elle a un panneau d'attention, ou elle est plus ancienne que la dernière jouée à cet endroit (avant : le launcher proposait seulement « Tout sauvegarder, puis jouer »). Elle se fait depuis le launcher, et aussi quand tu ouvres une nouvelle version d'un double-clic, juste avant que « Mon jeu » y passe.
+- Dans ce zip : tes mondes, tes instances, tes réglages et tes copies de sécurité. Pas les versions du jeu, qui se retéléchargent, ni ce qui est dans la Poubelle. Chaque fichier du zip est relu et comparé avant de dire que c'est bon ; tes originaux ne bougent pas.
+- Où ranger ces zips : OrbMeka le demande la première fois. Il propose « Sauvegardes OrbMeka », dans ton dossier de Windows ; tu peux choisir un autre disque ou une clé USB. Jamais dans les dossiers d'OrbMeka : si tout y est perdu, le zip reste.
+- « Tout est sauvegardé » : l'écran dit le nom du zip, sa taille et où il est, avec un bouton pour le voir dans l'explorateur, puis « Jouer ».
+- Rien n'a changé depuis le dernier zip : pas de nouveau zip. Le dernier est relu, et le launcher dit « Déjà sauvegardé le … ».
+- Si le zip ne peut pas se faire (clé USB retirée, plus de place, dossier refusé par Windows) : la raison est dite, et rien ne se lance sans ton accord. « Réessayer », « Changer d'endroit », « Jouer sans sauvegarde » ou « Plus tard ».
+- Les 10 derniers zips sont gardés ; les plus anciens s'effacent après chaque nouveau. Un zip que tu as renommé, ou qui vient d'un autre PC, n'est jamais effacé. Le choix de ce nombre viendra dans la page « Stockage ».
+- « Réparer », « Un autre dossier » : accepte aussi un zip, celui d'OrbMeka ou un que tu as fait toi-même (avant : il fallait l'ouvrir d'abord). Le zip n'est jamais changé. Un zip abîmé, avec un mot de passe ou avec des noms piégés est refusé, avec la raison.
+- « Réparer », « Un autre dossier » : une clé USB retirée pendant la copie est dite, et rien n'est ajouté (avant : « C'est réparé », avec une copie vide ; l'original, lui, n'a jamais été touché). Ce qui n'est pas repris est toujours dit, comme un monde posé à côté d'une instance.
+- « Réparer », « Un autre dossier » : tu choisis où va le résultat. « Dans le jeu » : une nouvelle instance, comme avant. « À part » : une copie réparée, posée à côté de l'original ou ailleurs ; l'original ne change pas, et rien ne va dans le jeu.
+- Écran de départ et launcher : deux lignes claires, « Version du jeu : … » (celle de l'instance) et « Launcher : … » (avant : « Programme ouvert » et « version ouverte », qui faisaient croire que l'instance était dans la version du launcher).
+- Launcher : un double clic ne répond plus par erreur à la question qui vient d'apparaître sous la souris.
+- Fichiers du joueur (panneau jaune) : rien ne change de place depuis la 0.1.3.6. Les zips vont à l'endroit que tu choisis, et un petit fichier de réglage s'ajoute dans « OrbMeka-bureau ».
+
 0.1.3.7 — « Réparer » : un autre dossier, une seule chose, ce qui est mal placé
 - « Un autre dossier », dans « Réparer » (Windows) : une deuxième grande case. Tu choisis un dossier (une copie faite à la main, une sauvegarde, un ancien disque) ; il n'est jamais changé. OrbMeka en répare une copie, qui devient une nouvelle instance, avec le nom que tu lui donnes (avant : seulement tes dossiers habituels).
 - « Un autre dossier » accepte : une copie du dossier « OrbMeka » ou « OrbMeka-bureau », une instance, un seul monde, une copie de sécurité, une sauvegarde de « Tout sauvegarder ». S'il y a plusieurs instances dedans, chacune devient une instance. « Arrêter » enlève tout ce qui était commencé.

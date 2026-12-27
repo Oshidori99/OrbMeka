@@ -104,3 +104,10 @@ Comment les versions d'OrbMeka sont numérotées, regroupées, testées et publi
 - **Numéros** : celui de l'organisation augmente seulement quand des fichiers changent vraiment de place. La 0.1.3.7 garde ceux de la 0.1.3.6.
 - **Une version du jeu peut demander un launcher assez récent** : son historique le dit, avec « (launcher X.Y.Z ou plus) ». Un launcher plus ancien refuse alors de la télécharger ou de la lancer, et propose de se mettre à jour. Ceux d'avant la 0.1.3.7 ne savent pas refuser.
 - **« Réparer » un autre dossier** : le dossier choisi n'est jamais changé. Une copie est réparée, et devient une nouvelle instance.
+
+## À partir de la 0.1.3.8 : une sauvegarde de tout avant une version risquée
+
+- **Un zip de tout OrbMeka** se fait tout seul avant une version du jeu risquée : elle a un panneau d'attention, ou elle est plus ancienne que la dernière jouée à cet endroit.
+- **Où** : le joueur choisit, toujours hors des dossiers d'OrbMeka. Les 10 derniers sont gardés.
+- **« Réparer »** sait reprendre ce zip, et peut aussi poser une copie réparée à part, sans rien mettre dans le jeu.
+- **Numéros** : la 0.1.3.8 garde ceux de l'organisation des fichiers.

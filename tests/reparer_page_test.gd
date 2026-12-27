@@ -4,6 +4,7 @@ extends "res://tests/reparer_ailleurs_test.gd"
 # Mêmes données que reparer_ailleurs_test.gd. Une partie seulement : … -- _versions _other
 const Page = preload("res://scripts/launcher/repair_page.gd")
 const Rules = preload("res://scripts/launcher/file_rules.gd")
+const ZipFiles = preload("res://scripts/launcher/zip_files.gd")
 const LauncherTheme = preload("res://scripts/launcher/launcher_theme.gd")
 
 var page: Control
@@ -25,7 +26,7 @@ func _run() -> void:
 	Repair.running = func() -> Dictionary: return {}
 	Elsewhere.ready()
 	_build()
-	var parts := [_choices, _one_by_one, _together, _versions, _hidden, _open_one, _other, _stops, _notes]
+	var parts := [_choices, _one_by_one, _together, _versions, _hidden, _open_one, _other, _apart, _stops, _notes]
 	var wanted := OS.get_cmdline_user_args()
 	for part: Callable in parts.filter(func(each: Callable) -> bool: return wanted.is_empty() or each.get_method() in wanted):
 		here = "ici%d" % parts.find(part)
@@ -87,16 +88,26 @@ func _choices() -> void:
 	page.other_button.grab_focus()
 	page.ask_folder = func(then: Callable) -> void: then.call("")
 	page.other_button.pressed.emit()
+	check(page.question.visible and page.question.safe_button.has_focus() and page.question.folder_button.accessibility_name.begins_with("Un dossier") and page.question.zip_button.accessibility_name.begins_with("Un fichier zip"), "a folder, or a zip: two pictures")
+	page.question.safe_button.pressed.emit()
+	check(not page.question.visible and page.state == Page.START and page.other_button.has_focus(), "« Annuler »: nothing happens")
+	other("folder")
 	check(page.state == Page.START and not page.working and page.other_button.has_focus(), "no folder chosen: nothing happens")
 	# Pendant que la fenêtre de Windows est ouverte : une seule à la fois ; et la page a pu être quittée.
 	var asked := []
 	page.ask_folder = func(then: Callable) -> void: asked.append(then)
-	page.other_button.pressed.emit()
-	page.other_button.pressed.emit()
+	other("folder")
+	other("folder")
 	page.hide()
 	asked[0].call(far)
 	check(asked.size() == 1 and page.state == Page.START and not page.working, "only one window at a time; left meanwhile: nothing begins")
 	page.show()
+
+# « Un autre dossier », puis l'une des deux images.
+func other(what: String, button: Button = page.other_button) -> void:
+	button.pressed.emit()
+	if page.question.visible:
+		page.question[what + "_button"].pressed.emit()
 
 # --- Une chose, une instance, le reste ---
 
@@ -273,7 +284,7 @@ func _other() -> void:
 	grow_old(folder)
 	var before := seen(folder)
 	page.ask_folder = func(then: Callable) -> void: then.call(folder.replace("/", "\\"))
-	page.other_button.pressed.emit()
+	other("folder")
 	check(page.state == Page.EXAMINING and page.stop_button.visible and page.stop_button.has_focus(), "it looks at this folder, and can be stopped")
 	await done()
 	check(page.question.visible and "4 mondes" in _all_words() and "0.1.2.6" in _all_words() and page.question.name_field.text == "OrbMeka (réparé)" and there().is_empty(), "what is inside is said, nothing is copied yet: " + _all_words())
@@ -281,9 +292,13 @@ func _other() -> void:
 	page.question.yes_button.pressed.emit()
 	check(page.question.visible and page.question.message.visible and not page.working, "no name: " + page.question.message.text)
 	page.question.name_field.text = "Mes vieux mondes"
+	page.question.name_field.text_changed.emit("Mes vieux mondes")
 	page.question.change_buttons[0].pressed.emit()
 	choose("0.1.2.2")
 	check(page.question.message.visible, "too old for them: " + page.question.message.text)
+	# Une image passe : l'ancienne question n'existe plus.
+	await process_frame
+	await process_frame
 	page.question.safe_button.pressed.emit()
 	check(page.question.name_field.text == "Mes vieux mondes", "the name stays after « Changer »")
 	page.question.yes_button.pressed.emit()
@@ -300,10 +315,122 @@ func _other() -> void:
 	# Rien d'OrbMeka dedans.
 	put(trial.path_join("w/Photos/a.txt"), "rien")
 	page.ask_folder = func(then: Callable) -> void: then.call(trial.path_join("w/Photos"))
-	page.choose_button.pressed.emit()
+	other("folder", page.choose_button)
 	await done()
 	check(page.state == Page.REFUSED and page.shown[0].words == Elsewhere.NOTHING and page.choose_button.visible and there() == ["Mes vieux mondes"], "refused, and why: " + page.shown[0].words)
 	check(page.back() and page.state == Page.START, "back to the choice")
+
+# --- À part, et un zip (0.1.3.8, #482) ---
+
+func _apart() -> void:
+	var folder := trial.path_join("w/disque/OrbMeka")
+	copy(far, folder)
+	empty(folder, ["P Un"])
+	DirAccess.make_dir_recursive_absolute(trial.path_join("w/clé"))
+	grow_old(folder)
+	var before := seen(folder)
+	var opened := [0]
+	Backup.at_step = func(name: String, _path: String) -> bool:
+		opened[0] += int(name == "opened")
+		return false
+	page.ask_folder = func(then: Callable) -> void: then.call(folder)
+	other("folder")
+	await done()
+	var ask: Control = page.question
+	check(ask.game_button.button_pressed and not ask.apart_button.button_pressed and ask.name_field.is_visible_in_tree(), "in the game first, as before")
+	ask.name_field.text_changed.emit("Mon nom")
+	ask.apart_button.pressed.emit()
+	check(ask.apart_button.button_pressed and ask.apart_button.has_focus() and "« OrbMeka (réparé) »" in _all_words() and ask.change_buttons.is_empty() and "rien n'est mis dans le jeu" in ask.text.text and not ask.yes_button.disabled, "apart: where it goes, and no version to choose: " + _all_words())
+	ask.game_button.pressed.emit()
+	check(ask.name_field.text == "Mon nom" and ask.yes_button.visible, "and back: the name is still there")
+	ask.apart_button.pressed.emit()
+	page.ask_place = func(then: Callable) -> void: then.call(Instances.root)
+	ask.place_chooser.pressed.emit()
+	check(ask.message.visible and ask.message.text == Elsewhere.OURS and ask.yes_button.disabled, "a place that does not fit: said, and nothing can begin: " + ask.message.text)
+	page.ask_place = func(then: Callable) -> void: then.call("")
+	ask.place_chooser.pressed.emit()
+	check(ask.yes_button.disabled, "no place chosen: nothing changes")
+	page.ask_place = func(then: Callable) -> void: then.call(trial.path_join("w/clé").replace("/", "\\"))
+	ask.place_chooser.pressed.emit()
+	check(not ask.message.visible and not ask.yes_button.disabled, "another place")
+	ask.yes_button.pressed.emit()
+	check(page.state == Page.BRINGING and not ask.visible, "it begins")
+	await done()
+	var made := trial.path_join("w/clé/OrbMeka (réparé)")
+	check(page.state == Page.BROUGHT and page.heading.text == "C'est réparé : 4 mondes retrouvés." and page.place_button.visible and not page.instances_button.visible and page.shown[0].why == made.replace("/", "\\"), "done, and where it is: " + page.heading.text + " " + Elsewhere.last_error)
+	check(worlds(made).size() == 4 and there().is_empty() and seen(folder) == before and not FileAccess.file_exists(made.path_join("instance.json")), "nothing in the game, the original did not change")
+	page.place_button.pressed.emit()
+	# Un zip : ouvert une seule fois, et parti si on annule, ou si on quitte.
+	var zip := trial.path_join("w/clé/Mes mondes.zip")
+	ZipFiles.pack(far_old, zip)
+	page.ask_zip = func(then: Callable) -> void: then.call(zip)
+	for way: Callable in [func() -> void: ask.safe_button.pressed.emit(), func() -> void: page.hide(), func() -> void: page.back()]:
+		other("zip", page.choose_button if page.state == Page.BROUGHT else page.other_button)
+		check(page.state == Page.EXAMINING and "zip" in page.heading.text and not page.bar.indeterminate, "it opens the zip: " + page.heading.text)
+		await done()
+		check(ask.visible and ask.title.text == "Réparer ce zip ?" and "4 mondes" in _all_words() and there().size() == 1, "then it asks: " + ask.title.text)
+		way.call()
+		Elsewhere.forget(true)
+		check(there().is_empty(), "left: the open zip goes")
+		page.show()
+		page.open()
+	# « Arrêter », cliqué quand le zip vient d'être ouvert : lui aussi s'en va.
+	other("zip")
+	# La page se réveille en commençant : l'endormir après, sinon elle pose parfois sa question avant le clic.
+	while page._worker == null:
+		await process_frame
+	page.set_process(false)
+	while page._result == null:
+		await process_frame
+	page.stop_button.pressed.emit()
+	page.set_process(true)
+	await done()
+	var closed := Elsewhere._opened.is_empty()
+	Elsewhere.forget(true)
+	check(closed and page.state == Page.START and not ask.visible and there().is_empty(), "stopped just after: the open zip goes %s" % [[closed, page.state, ask.visible, there()]])
+	# Une sauvegarde commence juste avant « D'accord » : refusé, et rien ne traîne.
+	other("zip")
+	await done()
+	Backup._turn.lock()
+	ask.yes_button.pressed.emit()
+	await done()
+	Backup._turn.unlock()
+	check(page.state == Page.REFUSED and page.shown[0].words == Elsewhere.BUSY and Elsewhere._opened.is_empty(), "something else is being done: said, and the open zip goes")
+	Elsewhere.forget(true)
+	# Le zip a disparu pendant la question.
+	other("zip", page.choose_button)
+	await done()
+	if inside(zip):
+		DirAccess.rename_absolute(zip, zip + ".parti")
+	ask.yes_button.pressed.emit()
+	await done()
+	check(page.state == Page.REFUSED and page.shown[0].words == "Ce zip n'est pas là." and there().is_empty(), "the zip is gone: " + page.shown[0].words)
+	DirAccess.rename_absolute(zip + ".parti", zip)
+	opened[0] = 0
+	other("zip", page.choose_button)
+	await done()
+	check(ask.name_field.text == "Mes mondes (réparé)", "the zip gives its name: " + ask.name_field.text)
+	ask.apart_button.pressed.emit()
+	ask.yes_button.pressed.emit()
+	await done()
+	check(page.state == Page.BROUGHT and opened[0] == 1 and worlds(trial.path_join("w/clé/Mes mondes (réparé)")) == worlds(far_old) and there().is_empty() and page.note.text == "Le zip choisi n'a pas changé.", "beside the zip, opened only once: " + page.note.text + " " + Elsewhere.last_error)
+	put(trial.path_join("w/clé/faux.zip"), "pas un zip")
+	page.ask_zip = func(then: Callable) -> void: then.call(trial.path_join("w/clé/faux.zip"))
+	other("zip", page.choose_button)
+	await done()
+	check(page.state == Page.REFUSED and page.heading.text == "Ce zip n'a pas été repris." and page.shown[0].words == ZipFiles.BROKEN, "not a zip: " + page.shown[0].words)
+	# Débranché pendant la question.
+	page.ask_folder = func(then: Callable) -> void: then.call(folder)
+	other("folder", page.choose_button)
+	await done()
+	ask.apart_button.pressed.emit()
+	page.ask_place = func(then: Callable) -> void: then.call(trial.path_join("w/clé 2"))
+	DirAccess.make_dir_recursive_absolute(trial.path_join("w/clé 2"))
+	ask.place_chooser.pressed.emit()
+	remove(trial.path_join("w/clé 2"))
+	ask.yes_button.pressed.emit()
+	await done()
+	check(page.state == Page.REFUSED and page.heading.text == "La copie réparée n'a pas été faite." and page.shown[0].words == Elsewhere.GONE, "gone meanwhile: " + page.heading.text)
 
 # « Arrêter », la flèche, ou partir : rien ne reste.
 func _stops() -> void:

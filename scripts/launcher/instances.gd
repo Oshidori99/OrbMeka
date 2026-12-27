@@ -77,6 +77,7 @@ sauvegardes             Vide au départ.
     completes           Tout ce que « Tout sauvegarder » a copié, une sauvegarde par dossier.
     avant-reparation    Ce que « Réparer » a mis de côté avant de changer quelque chose, et ce que d'anciennes versions du jeu avaient mis de côté.
 applications            Un dossier par application du bureau. Ce que tu as supprimé est dans « poubelle » ; ce qu'OrbMeka a changé de place est noté dans « reparer ».
+                        Dans « launcher », sauvegardes-zip.json : où tu as choisi de ranger les zips de sauvegarde, et combien en garder.
 parametres              Les paramètres du bureau.
 organisation.json       Le numéro de cette organisation des dossiers, et depuis quand.
 
@@ -98,7 +99,7 @@ Un dossier dont le nom commence par « .en-cours- » est une copie pas finie : O
 
 Les mondes et les réglages des anciennes versions du jeu (avant la 0.1.3.6). Il ne change jamais de place. À NE PAS SUPPRIMER.
 
-(texte n° 2)
+(texte n° 3)
 """
 static var _text_number := RegEx.create_from_string("\\(texte n° (\\d+)\\)")
 const BUREAU_TOO_NEW := "Une version plus récente du jeu range le bureau autrement : fais-le avec elle."
@@ -1550,7 +1551,7 @@ static func launch(version: String, engine: Array = []) -> int:
 	OS.set_environment("APPDATA", before)
 	OS.unset_environment(GIVEN_COMMON)
 	OS.unset_environment(GIVEN_INSTANCE)
-	# Une version plus récente : son panneau d'attention a déjà proposé de tout sauvegarder (launcher_page.gd : _ask_backup).
+	# Une version plus récente : son panneau d'attention a déjà prévenu, et tout vient d'être sauvegardé (launcher_page.gd : _ask_backup, _zip_first).
 	if pid > 0 and Launcher.older(Launcher.current_version(), version):
 		note_warned(version)
 	return pid

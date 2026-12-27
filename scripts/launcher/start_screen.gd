@@ -219,6 +219,8 @@ func _panel(id: String, small := false) -> Button:
 		column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tile.add_child(box)
 	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 14)
+	# Très grand texte (0.1.3.8) : un peu trop haut, il prend sur les deux marges au lieu de sortir par le bas.
+	box.grow_vertical = Control.GROW_DIRECTION_BOTH
 	var image := TextureRect.new()
 	image.texture = MenuImages.texture(APPS[id].image)
 	image.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -241,7 +243,13 @@ func _panel(id: String, small := false) -> Button:
 	column.add_child(note)
 	tile_notes[id] = note
 	if small:
-		tile.resized.connect(func() -> void: image.custom_minimum_size = Vector2.ONE * minf(tile.size.y - 28.0, tile.size.x * 0.34))
+		var fit_small := func() -> void:
+			var side := minf(tile.size.y - 28.0, tile.size.x * 0.34)
+			while side > 0.0 and _words_height([label, note], tile.size.x - 44.0 - side) > tile.size.y - 6.0:
+				side -= 8.0
+			image.custom_minimum_size = Vector2.ONE * maxf(0.0, side)
+		tile.resized.connect(fit_small)
+		column.minimum_size_changed.connect(fit_small, CONNECT_DEFERRED)
 		return tile
 	# Avec un très grand texte, l'image laisse la place à son nom : rien ne dépasse du panneau.
 	var fit := func() -> void:
@@ -252,6 +260,14 @@ func _panel(id: String, small := false) -> Button:
 	tile.resized.connect(fit, CONNECT_DEFERRED)
 	column.minimum_size_changed.connect(fit, CONNECT_DEFERRED)
 	return tile
+
+# La hauteur de ces textes, passés à la ligne dans cette largeur.
+static func _words_height(labels: Array, width: float) -> float:
+	var height := 0.0
+	for label: Label in labels:
+		if label.visible:
+			height += label.get_theme_font("font").get_multiline_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, width, label.get_theme_font_size("font_size")).y
+	return height
 
 func _add_gear(id: String, parent: Control) -> void:
 	gears[id] = LauncherTheme.gear(OPTIONS[id], open_options.bind(id))
@@ -399,20 +415,20 @@ func _empty_page(title: String, words: String) -> Control:
 			titles.append(label)
 	return made
 
-# La petite ligne sous chaque nom : la version que « Jouer » ouvre, l'instance choisie, la version où l'on est.
+# Les petites lignes sous chaque nom. 0.1.3.8 (#237, accord de l'utilisateur) : la version du jeu est celle de l'instance, « Launcher » celle de ce programme ; avant,
+# on pouvait croire qu'une instance d'une vieille version du jeu était dans celle du launcher.
 func _show_notes() -> void:
 	var chosen := Instances.chosen
 	var version := Instances.version_of(chosen) if Instances.on() else LauncherPage.Launcher.current_version()
-	var words := {"launcher": "Version " + LauncherPage.Launcher.current_version()}
+	var words := {"launcher": "Version du jeu : " + version}
 	if Instances.on():
-		words.play = ("Dernière version : " if chosen.is_empty() else "Version ") + version
+		words.play = ("Dernière version du jeu : " if chosen.is_empty() else "Version du jeu : ") + version
 		words.instances = Instances.name_of(chosen)
-		# Une instance d'une autre version : celle-ci est sous Jouer ; ici, celle du programme ouvert, dite autrement.
 		# Une seule fois : chaque chose de la Poubelle a sa note à lire.
 		var bin: String = load(TRASH).summary()
 		if bin != "Vide":
 			words.trash = bin
-		words.launcher = "Instance : %s\n%s" % [words.instances, words.launcher if Instances.opens_here() else "Programme ouvert : " + LauncherPage.Launcher.current_version()]
+		words.launcher = "Instance : %s\n%s\nLauncher : %s" % [words.instances, words.launcher, LauncherPage.Launcher.current_version()]
 	for id: String in ONLY_WINDOWS:
 		if _only_windows(id):
 			words[id] = ONLY_WINDOWS_NOTE
@@ -748,6 +764,8 @@ func _leave() -> void:
 	var what := wanted
 	wanted = ""
 	_show_waiting(false)
+	# On va jouer : le zip d'avant ne vaut plus pour la prochaine version du jeu risquée (0.1.3.8, #482).
+	LauncherPage.zipped = {}
 	if what == "home":
 		var library: RefCounted = launcher_page.library if launcher_page != null else LauncherPage.Library.new()
 		library.note_played(LauncherPage.Launcher.current_version())

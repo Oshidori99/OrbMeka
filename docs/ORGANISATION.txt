@@ -20,7 +20,7 @@ scripts/ contient le code GDScript, un sous-dossier par thème (0.0.9.43, #392) 
                world_folders (0.1.3.4, #441 : format des dossiers de mondes d'une instance ; seulement lire et noter),
                trash_bin, trash_page et trash_options (0.1.3.6, #444 : la Poubelle, sa page, ses jours), repair et repair_page (0.1.3.6, #450 :
                « Réparer », ses règles et sa page), file_rules, update_page, repair_elsewhere, repair_versions et repair_question (0.1.3.7, #464 et #477 : les règles
-               de rangement, « Attention », un autre dossier, une autre version du jeu, ses questions), windows_preview (0.1.3.6 : sur le Web, ces pages à regarder, avec des exemples) ;
+               de rangement, « Attention », un autre dossier, une autre version du jeu, ses questions), backup (0.1.3.6 : « Tout sauvegarder »), zip_backup et zip_files (0.1.3.8, #482 : le zip de tout avant une version risquée), windows_preview (0.1.3.6 : sur le Web, ces pages à regarder, avec des exemples) ;
                rien du jeu n'est lu ici ; le lien avec les menus : menus/app_launcher
   player/      player, première personne, personnages (modèle, squelette, animations, voix), gestes (gesture_clock,
                action_timing), vie
@@ -226,6 +226,15 @@ Rien ne change de place depuis la 0.1.3.6 : LAYOUT, BUREAU_LAYOUT et DESK resten
 - Longueur d'une adresse : toujours Folders.wide, jamais length() (un émoji compte pour deux lettres sous Windows).
 - Un fichier refusé : Files.why_not et can_write disent pourquoi (place, droits, autre programme) ; Instances._who avant d'accuser une autre fenêtre.
 Tests : anciens_fichiers_test.gd, petits_defauts_test.gd, reparer_places_test.gd, reparer_ailleurs_test.gd, reparer_page_test.gd.
+
+LE ZIP DE TOUT ORBMEKA, ET « RÉPARER » AVEC UN ZIP OU À PART (0.1.3.8, #482)
+Rien ne change de place : LAYOUT, BUREAU_LAYOUT et DESK restent les mêmes. Un fichier de plus : OrbMeka-bureau/applications/launcher/sauvegardes-zip.json (« dossier », « garder » : 10, 0 = tous ; « dernier » ; « faits » : les zips faits sur ce PC, avec leur taille, les seuls qui peuvent s'effacer).
+- zip_backup.gd : place, proposed, set_place (jamais dans app_userdata, liens compris), missing, make, made, up_to_date (empreinte de tout, sans les notes du launcher, et le dernier zip relu en entier), kept et set_kept (bouton : « Stockage », #458).
+  Zip : « OrbMeka <date> <heure> - version <X.Y.Z>.zip » ; seuls ceux qui ont exactement ce nom comptent, et peuvent s'effacer. Un essai donne « home », sinon rien ne lui est proposé.
+- zip_files.gd : look (lire la liste, refuser), unpack, pack, same (relire et comparer), put_dates. Aucun mot de passe, seulement les deux compressions ordinaires ; zip64 au-delà de 65 535 fichiers ou de 4 Go.
+- Quand : launcher_page.gd, _risky (panneau d'attention, ou plus ancienne que la dernière jouée là), _zip_first (juste avant de copier les mondes et de lancer, ou de changer une instance de version du jeu).
+- « Réparer », un autre dossier : repair_elsewhere.gd, examine ouvre un zip une seule fois, dans un brouillon gardé jusqu'à forget ; bring_apart : la copie réparée à part, « <nom> (réparé) ».
+Tests : sauvegarde_zip_test.gd, reparer_zip_test.gd, launcher_zip_test.gd. Vraies anciennes versions : tools/essais_versions/instances_0138.py.
 
 TERRAIN LISSE — PREMIÈRE VERSION LIVRÉE EN 0.0.5.8
 Zones de 8 × 8 × 8 mètres. Chaque bloc de 1 m de côté est partagé en 2 × 2 × 2 :

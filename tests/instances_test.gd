@@ -531,7 +531,7 @@ func _check_screen() -> void:
 	for id: String in tiles:
 		places[id] = tiles[id].get_global_rect()
 	check(places.instances.end.y < places.repair.position.y and absf(places.repair.size.y - places.play.size.y) < 4.0 and places.repair.end.y > 680.0 and places.crash.end.y < places.trash.position.y and places.trash.end.y > 680.0 and places.launcher.end.y < places.play.position.y and absf(places.play.size.y / (places.play.size.y + places.launcher.size.y) - 0.25) < 0.03 and places.instances.end.x < places.launcher.position.x and places.launcher.end.x < places.crash.position.x, "three columns: Instances with a small « Réparer » under it; Launcher with a small Jouer under it; Rapport de plantage, and the Poubelle under it")
-	check(screen.tile_notes.play.text == "Dernière version : " + Instances.LAST_OLD and screen.tile_notes.instances.text == "Anciennes versions du jeu" and screen.tile_notes.launcher.text.begins_with("Instance : Anciennes versions du jeu\n") and screen.tile_notes.launcher.text.ends_with(current) and not screen.tile_notes.crash.visible, "the version under Jouer and Launcher, the instance under Instances")
+	check(screen.tile_notes.play.text == "Dernière version du jeu : " + Instances.LAST_OLD and screen.tile_notes.instances.text == "Anciennes versions du jeu" and screen.tile_notes.launcher.text == "Instance : Anciennes versions du jeu\nVersion du jeu : %s\nLauncher : %s" % [Instances.LAST_OLD, current] and not screen.tile_notes.crash.visible, "the version under Jouer and Launcher, the instance under Instances")
 	tiles.instances.pressed.emit()
 	var page: Control = screen.instances_page
 	check(screen.page == "instances" and page.is_visible_in_tree() and page.rows[""].here and not page.rows[""].has("enter") and not page.rows[""].has("remove"), "the page: « Tu es ici » on the main one, and it cannot be removed")
@@ -643,7 +643,7 @@ func _check_screen() -> void:
 	for version: String in ["0.0.9.7", "0.0.9.8"]:
 		put(Launcher.root.path_join(version).path_join("OrbMeka.exe"), "x")
 	screen.open("start")
-	check(screen.tile_notes.play.text == "Version 0.0.9.7" and screen.tile_notes.instances.text == "Avec un monde", "said on the start screen")
+	check(screen.tile_notes.play.text == "Version du jeu : 0.0.9.7" and screen.tile_notes.launcher.text == "Instance : Avec un monde\nVersion du jeu : 0.0.9.7\nLauncher : " + current and screen.tile_notes.instances.text == "Avec un monde", "said on the start screen")
 	tiles.play.pressed.emit()
 	await wait_for(func() -> bool: return not launched.is_empty())
 	check(launched == [["0.0.9.7", fresh]] and screen.page == "launcher" and not launcher.tools.worlds.visible, "Jouer: its version, in its data")

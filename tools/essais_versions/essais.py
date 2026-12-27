@@ -5,7 +5,8 @@
 #   py -3.13 tools\essais_versions\essais.py --partie 1      seulement ce que font les anciennes versions (1 min) ; 2 : les allers et retours avec le code du dépôt (allers_retours.py, 5 min)
 #   py -3.13 tools\essais_versions\essais.py --partie 3      0.1.3.5 (#445) : la vraie 0.1.3.3 et la vraie 0.1.3.4 devant une instance rangée comme en 0.1.3.5 (instances_0135.py)
 #   py -3.13 tools\essais_versions\essais.py --partie 4      0.1.3.6 (#448, #449, #444, #450) : « Mon jeu », les dossiers « Non », la Poubelle et « Réparer » devant les vraies anciennes versions (instances_0136.py)
-#   py -3.13 tools\essais_versions\essais.py --partie 5      0.1.3.7 : la vraie 0.1.3.6 et le code du dépôt, dans les deux sens (instances_0137.py)
+#   py -3.13 tools\essais_versions\essais.py --partie 5      0.1.3.7 : la vraie 0.1.3.6, la vraie 0.1.3.7 et le code du dépôt, dans les deux sens (instances_0137.py)
+#   py -3.13 tools\essais_versions\essais.py --partie 6      0.1.3.8 (#482) : le zip de tout OrbMeka, puis « Réparer » sur un PC vide (instances_0138.py)
 #   py -3.13 tools\essais_versions\essais.py --partie 4 --a-activer      en plus, ceux qui attendent un code pas encore écrit (banc.py : CODE_PRET)
 #   py -3.13 tools\essais_versions\essais.py --actuel 0.1.3.5      le code de ce tag à la place de celui du dépôt : essayer le banc lui-même
 #   py -3.13 tools\essais_versions\essais.py --seulement coupe --coupures 8      tuer le rangement à plus de moments
@@ -30,7 +31,7 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 from banc import *
-import allers_retours, banc, instances_0135, instances_0136, instances_0137
+import allers_retours, banc, instances_0135, instances_0136, instances_0137, instances_0138
 
 
 # --- Partie 1 : ce que font les anciennes versions, sans le nouveau code ---
@@ -278,7 +279,7 @@ def lancer(nom, version, garder):
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
     lu = argparse.ArgumentParser()
-    lu.add_argument("--versions", default=",".join([*ANCIENNES, instances_0137.PUBLIEE]))
+    lu.add_argument("--versions", default=",".join([*ANCIENNES, *instances_0137.PUBLIEES]))
     lu.add_argument("--seulement", default="")
     lu.add_argument("--sauf", default="", help="ces essais-là ne sont pas lancés")
     lu.add_argument("--partie", type=int, default=0)
@@ -300,7 +301,7 @@ def main():
     banc.A_LA_PLACE = choix.actuel
     allers_retours.COUPURES = choix.coupures
     versions = choix.versions.split(",")
-    partie = lambda n: 2 if n in allers_retours.NOMS_ICI else 3 if n in instances_0135.NOMS_ICI else 4 if n in instances_0136.NOMS_ICI else 5 if n in instances_0137.NOMS_ICI else 1
+    partie = lambda n: 2 if n in allers_retours.NOMS_ICI else 3 if n in instances_0135.NOMS_ICI else 4 if n in instances_0136.NOMS_ICI else 5 if n in instances_0137.NOMS_ICI else 6 if n in instances_0138.NOMS_ICI else 1
     pas_pret = lambda n: attend(n) and not choix.a_activer
     sautes = choix.sauf.split(",") if choix.sauf else []
     inconnus = [n for n in sautes + (choix.seulement.split(",") if choix.seulement else []) if n not in ESSAIS_FAITS]
@@ -308,7 +309,7 @@ def main():
         raise SystemExit(f"essai inconnu : {', '.join(inconnus)}")
     voulus = [n for n in ESSAIS_FAITS if not pas_pret(n) and n not in sautes and (n in choix.seulement.split(",") if choix.seulement else choix.partie in (0, partie(n)))]
     # Le code du dépôt, peut-être à moitié écrit : seulement pour les essais qui s'en servent.
-    for version in ANCIENNES + [instances_0137.PUBLIEE] + ([ACTUEL] if any(partie(n) == 2 or n in A_ACTIVER for n in voulus) else []):
+    for version in ANCIENNES + instances_0137.PUBLIEES + ([ACTUEL] if any(partie(n) == 2 or n in A_ACTIVER for n in voulus) else []):
         preparer(version)
     # Le code de chaque version est aussi le dossier courant du jeu lancé : ce qu'une adresse vide abîmerait se voit là, et dans le projet.
     codes = {d.name: photo(d) for d in CODES.iterdir()}

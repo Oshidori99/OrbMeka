@@ -5,6 +5,9 @@ extends RefCounted
 # - bring : le dossier choisi n'est JAMAIS changé. Il est copié dans un brouillon caché, parmi les instances (backup.gd : chaque fichier relu, ce qui bouge pendant
 #   la copie repris), la copie est réparée (repair.gd), mise dans la version demandée (repair_versions.gd), puis devient d'un coup une nouvelle instance. Arrêté ou
 #   tué avant : aucune instance, et le brouillon s'en va (clean_drafts).
+# - bring_apart (0.1.3.8, #482, demande de l'utilisateur) : pareil, mais la copie réparée est posée à côté de l'original, « <nom> (réparé) », et rien ne va dans le jeu.
+#   Elle garde sa version du jeu et sa façon de ranger. Sur un autre disque : copiée là-bas dans un brouillon, relue, puis nommée d'un coup.
+# - Un zip (0.1.3.8, #482) vaut un dossier : ouvert une seule fois, dans un brouillon caché, gardé entre examine et bring ; forget l'enlève. Le zip ne change jamais.
 # Une instance trouvée = une nouvelle instance : jamais deux mélangées. Rien n'est lancé, aucun lien n'est suivi. Pas copiés, car refaits ou retéléchargés : versions
 # du jeu, liens, effets préparés, cache, journaux (Backup.SKIPPED, _skips).
 const Launcher = preload("res://scripts/menus/launcher.gd")
@@ -14,13 +17,26 @@ const Files = preload("res://scripts/launcher/safe_files.gd")
 const Backup = preload("res://scripts/launcher/backup.gd")
 const Repair = preload("res://scripts/launcher/repair.gd")
 const Versions = preload("res://scripts/launcher/repair_versions.gd")
+const ZipFiles = preload("res://scripts/launcher/zip_files.gd")
 const USER_SETTINGS := "res://scripts/menus/user_settings.gd"
 # Une copie du dossier OrbMeka commence dans la dernière version du jeu qui range ainsi ses mondes (trois listes) et ses réglages (sans dossiers).
 const AS_LISTS := "0.1.3.2"
 # Là où sont les instances dans un bureau, et dans celui d'avant la 0.1.3.6.
 const HOMES := ["instances", "OrbMeka-instances-1"]
-# Dans le brouillon : les dates à remettre.
-const DATES := "dates.txt"
+# Autour, sans compter : ce que Windows et les Mac posent tout seuls dans un dossier ou un zip.
+const NOISE := ["desktop.ini", "thumbs.db", ".ds_store", "__macosx"]
+# Ce que le bureau a en plus de ses instances.
+const DESK_ONLY := ["applications", "parametres", Instances.SAVES]
+# À OrbMeka aussi, dans un bureau ou une sauvegarde complète : repris, ou dit autrement.
+const BESIDE := HOMES + DESK_ONLY + [Instances.BUREAU, Instances.OLD_PLACE, "OrbMeka-a-retrouver", Instances.BUREAU_NOTE, Backup.NOTE, Backup.README, Backup.ASIDE,
+	Backup.OLD_PART, Backup.INSTANCES_PART, Backup.OTHERS_PART, Backup.SETTINGS_PART, Backup.FOUND_PART]
+# Dans les brouillons : le zip ouvert ; les parts réparées, remises ensemble ; et la copie faite sur un autre disque.
+const OPENED := "z"
+const TOGETHER := "ensemble"
+const CARRIED := "copie-reparee"
+const REPAIRED := " (réparé)"
+# Ce qu'il faut de libre en plus sur l'autre disque : une clé USB est petite.
+const SPARE := 16 * 1048576
 # Leurs dates décident lequel est le plus récent (repair.gd : _is_latest, _look_restores).
 const DATED := [".tmp", ".rep", ".neuf", ".avant"]
 # Ce qui appartenait à l'instance d'origine : jamais deux « Mon jeu ».
@@ -43,6 +59,18 @@ const NO_ROOM := "Il manque %s sur le disque : rien n'est copié."
 const NO_DATES := "Windows n'a pas laissé garder les dates des fichiers : réessaie."
 const NOT_NAMED := "Windows n'a pas laissé finir (un antivirus ?) : réessaie."
 const OPEN := "OrbMeka est ouvert avec ces fichiers : ferme ses autres fenêtres, puis réessaie."
+const NESTED := "Une autre instance est dedans : « %s ». Elle n'est pas reprise ici : choisis son dossier."
+const ALONE := "« %s » : un monde hors d'une instance, pas repris ici. Choisis son dossier."
+const MISSING := "« %s » manque dans cette sauvegarde."
+const UNKNOWN := "Pas reconnu, et pas copié : %s."
+const DESK_LEFT := "Seules les instances sont reprises : les réglages du bureau, la Poubelle et les sauvegardes restent dans l'original."
+const GONE := "Cet endroit n'est plus là (clé USB retirée ?)."
+const OURS := "C'est dans les dossiers d'OrbMeka : choisis un autre endroit, ou « Dans le jeu »."
+const IN_IT := "C'est dans le dossier d'origine, qui ne doit pas changer : choisis un autre endroit."
+const TOO_FAR := "L'adresse serait trop longue ici pour Windows : choisis un endroit plus court."
+const NO_ROOM_THERE := "Il manque %s à cet endroit : rien n'y est laissé."
+const CLOSED_THERE := "Windows ne laisse pas écrire à cet endroit (protégé ?) : choisis-en un autre."
+const NOT_CARRIED := "La copie réparée n'a pas pu s'écrire à cet endroit : rien n'y est laissé."
 
 static var last_error := ""
 # Mis à vrai depuis un autre fil (« Arrêter », page fermée). Seule la page le remet à faux, juste avant de lancer le fil. Vaut aussi pour la copie et la réparation.
@@ -59,13 +87,24 @@ static func ready() -> void:
 
 # --- Regarder ---
 
-# Ne change rien, pas même une date. {"kind": « data » (un dossier OrbMeka), « bureau », « instance », « world », « backup » (une sauvegarde complète), "" : refusé,
-# "worlds": combien, "size": octets à copier, "source": version du jeu d'où il vient ("" : on ne sait pas), "why": pourquoi il est refusé, "parts": ce qui
-# deviendra chacun une instance, [{"name", "worlds", "source"}]}.
-static func examine(folder: String) -> Dictionary:
+# folder : un dossier, ou un zip (dans un fil : l'ouvrir prend du temps ; progress.call(part, ce qui se fait)). Ne change rien, pas même une date. {"kind": « data » (un
+# dossier OrbMeka), « bureau », « instance », « world », « backup » (une sauvegarde complète), "" : refusé, "worlds": combien, "size": octets à copier, "source": version du
+# jeu d'où il vient ("" : on ne sait pas), "why": pourquoi il est refusé, "parts": ce qui deviendra chacun une instance, [{"name", "worlds", "source"}], "zip": c'en est un,
+# "from": le dossier regardé (ce que le zip contient), "whole": octets à copier à part, "longest": la plus longue adresse, à part}.
+static func examine(folder: String, progress := Callable()) -> Dictionary:
 	ready()
-	var found := _quietly(_examine.bind(plain(folder)))
-	var result := {"kind": found.kind, "worlds": 0, "size": 0, "source": "", "why": found.why, "parts": []}
+	var chosen := plain(folder)
+	var opened := {"folder": chosen, "why": ""}
+	if _is_zip(chosen):
+		if Backup._turn.try_lock():
+			opened = _open(chosen, progress)
+			Backup._turn.unlock()
+		else:
+			opened.why = BUSY
+	else:
+		forget(true)
+	var found := _quietly(_examine.bind(opened.folder, _called(chosen))) if opened.why.is_empty() else {"kind": "", "why": opened.why, "units": []}
+	var result := {"kind": found.kind, "worlds": 0, "size": 0, "source": "", "why": found.why, "parts": [], "zip": _is_zip(chosen), "from": opened.folder, "whole": 0, "longest": 0}
 	for unit: Dictionary in found.units if found.why.is_empty() else []:
 		var source := str(_quietly(func() -> Dictionary: return Versions.guess(unit.from)).source)
 		result.worlds += unit.worlds.size()
@@ -73,6 +112,13 @@ static func examine(folder: String) -> Dictionary:
 		result.parts.append({"name": unit.name, "worlds": unit.worlds.size(), "source": source})
 		if not source.is_empty() and (result.source.is_empty() or Launcher.older(result.source, source)):
 			result.source = source
+	if not found.why.is_empty():
+		forget(true)
+		return result
+	if found.units.size() == 1:
+		result.from = found.units[0].from
+	result.whole = result.size + found.rest.reduce(func(sum: int, unit: Dictionary) -> int: return sum + unit.size, 0)
+	result.longest = found.longest
 	return result
 
 # Folders.read ne remet alors aucun fichier à sa place.
@@ -88,25 +134,158 @@ static func plain(folder: String) -> String:
 	var path := folder.strip_edges().trim_prefix("\"").trim_suffix("\"").replace("\\", "/")
 	return path if path.is_empty() or path.contains("://") else path.simplify_path().trim_suffix("/")
 
-# {"kind", "why", "units", "left": ce qui ne sera pas copié}. units : [{"kind": « data », « instance » ou « world », "from", "name", "extra": ce qu'une sauvegarde a mis à
-# part (« adresses-longues »), [{"from", "inside", "file"}], "worlds": repair_versions.gd : worlds_in, "note": sa fiche, "size"}].
-static func _examine(folder: String) -> Dictionary:
-	var found := {"kind": "", "why": _refusal(folder), "units": [], "left": []}
+# --- Un zip (0.1.3.8, #482) ---
+
+# Celui qui est ouvert : {"zip", "size", "date", "draft", "hold", "folder"} ; {} : aucun.
+static var _opened := {}
+static var _sweeper: Thread
+
+static func _is_zip(path: String) -> bool:
+	return path.get_extension().to_lower() == "zip" and path.is_absolute_path() and not path.contains("://") and FileAccess.file_exists(path)
+
+# Le nom du dossier choisi, ou celui du zip sans « .zip ».
+static func _called(chosen: String) -> String:
+	var name := chosen.get_file()
+	name = (name.get_basename() if _is_zip(chosen) else name).strip_edges().rstrip(" .")
+	return name if not name.is_empty() else "OrbMeka"
+
+# {"folder", "why"}. Le même zip, pas changé depuis : déjà ouvert.
+static func _open(zip: String, progress := Callable()) -> Dictionary:
+	var about := {"zip": zip, "size": FileAccess.get_size(zip), "date": FileAccess.get_modified_time(zip)}
+	if not _opened.is_empty() and ["zip", "size", "date"].all(func(key: String) -> bool: return _opened[key] == about[key]) and DirAccess.dir_exists_absolute(_opened.folder):
+		return {"folder": _opened.folder, "why": ""}
+	forget(true)
+	var why := _unpack(zip, about, progress)
+	if not why in ["", STOPPED, Backup.KILLED] and not FileAccess.file_exists(zip):
+		why = GONE
+	if why == Backup.KILLED:
+		about.hold.close()
+	elif not why.is_empty() and about.has("draft"):
+		_drop(about)
+	elif why.is_empty():
+		_opened = about
+	return {"folder": about.get("folder", zip), "why": why}
+
+static func _unpack(zip: String, about: Dictionary, progress: Callable) -> String:
+	if stopping:
+		return STOPPED
+	if not Instances.on() or not Instances.root.is_absolute_path() or Instances._is_link(Instances.root):
+		return NOWHERE
+	if Instances._is_link(zip):
+		return LINKED
+	var inside := ZipFiles.look(zip)
+	if not inside.why.is_empty():
+		return inside.why
+	# Le zip ouvert, puis sa copie réparée.
+	var size := Backup.MARGIN
+	for file: Dictionary in inside.files:
+		size += Backup._place(file.size) * 2
+	var space := Backup._space(Instances.root)
+	if space >= 0 and space < size:
+		return NO_ROOM % Backup._size_text(size - space)
+	clean_drafts()
+	DirAccess.make_dir_recursive_absolute(Instances.root)
+	about.merge({"draft": "", "hold": null})
+	if not Backup._new_draft(about, Instances.root):
+		return Backup._not_written(Instances.root, Instances.FOLDER, Backup.BLOCK)
+	# Ses fichiers sont juste à la racine du zip : le dossier qui les reçoit prend son nom, s'il a la place.
+	var name: String = Repair._catalog.Store.unique_folder_name(_called(zip), [])
+	var tops := {}
+	for place: String in inside.files.map(func(file: Dictionary) -> String: return file.name) + inside.folders:
+		tops[place.get_slice("/", 0).to_lower()] = true
+	if tops.size() == 1 or name.is_empty() or Folders.wide(about.draft.path_join(name)) + 1 + inside.longest > Folders.DEEPEST:
+		name = OPENED
+	about.folder = about.draft.path_join(name)
+	if not Files.make_dirs(about.folder):
+		return Backup._not_written(about.draft, Instances.FOLDER, Backup.BLOCK)
+	var killed := [false]
+	var why := ZipFiles.unpack(zip, about.folder, func(done: int, all: int) -> void:
+		if progress.is_valid():
+			progress.call(done / maxf(all, 1.0), "Ouvre « %s »…" % zip.get_file())
+	, func() -> bool:
+		killed[0] = killed[0] or Backup._step("unpack", about.draft)
+		return stopping or killed[0])
+	if killed[0] or (why.is_empty() and Backup._step("opened", about.draft)):
+		return Backup.KILLED
+	if stopping or why == ZipFiles.STOPPED:
+		return STOPPED
+	space = Backup._space(Instances.root)
+	return NO_ROOM % Backup._size_text(size - space) if why.begins_with(ZipFiles.NOT_WRITTEN.get_slice("%", 0)) and space >= 0 and space < Backup.MARGIN else why
+
+# Le zip ouvert ne sert plus : son brouillon s'en va, dans un autre fil (des milliers de fichiers), ou tout de suite (now : déjà dans un fil, ou la page se ferme).
+static func forget(now := false) -> void:
+	var opened := _opened
+	_opened = {}
+	if _sweeper != null and (now or not opened.is_empty()):
+		_sweeper.wait_to_finish()
+		_sweeper = null
+	if opened.is_empty():
+		return
+	if now:
+		_drop(opened)
+	else:
+		_sweeper = Thread.new()
+		_sweeper.start(_drop.bind(opened))
+
+static func _drop(opened: Dictionary) -> void:
+	Files.release(opened.hold)
+	Backup._erase(opened.draft)
+
+# Un seul dossier autour, et rien d'autre (un dossier mis dans un zip à la main, ou ouvert par l'Explorateur) : c'est ce qu'il y a dedans qui compte.
+static func _top(folder: String) -> String:
+	var path := folder
+	var known := (HOMES + ["launcher", "parametres", Folders.COPIES, Folders.OLD_COPIES] + Instances.LISTS.values()).map(func(name: String) -> String: return name.to_lower())
+	for time in range(4):
+		var inside := Folders.names_in(path).filter(func(name: String) -> bool: return not name.to_lower() in NOISE)
+		var files := Folders.names_in(path, true).filter(func(name: String) -> bool: return not name.to_lower() in NOISE)
+		if inside.size() != 1 or not files.is_empty() or inside[0].to_lower() in known or Repair._is_draft(inside[0]) or Instances._is_link(path.path_join(inside[0])) or \
+				Repair._like_an_instance(path) or Folders.is_world(path):
+			break
+		path = path.path_join(inside[0])
+	return path
+
+# --- Ce qu'il y a dedans ---
+
+# {"kind", "why", "units", "rest", "left": ce qui ne sera pas copié, "others": ce qui est à côté, pas reconnu, "longest": la plus longue adresse, à part}.
+# units : [{"kind": « data », « instance » ou « world »,
+# "from", "name", "extra": ce qu'une sauvegarde a mis à part (« adresses-longues »), [{"from", "inside", "file"}], "worlds": repair_versions.gd : worlds_in, "note": sa
+# fiche, "size", "place": son adresse dans la copie réparée à part ("" : c'est elle)}]. rest : pareil, ce qui n'a rien à réparer (« rest »), et ne va jamais dans le jeu.
+# called : le nom de ce qui a été choisi.
+static func _examine(chosen: String, called: String) -> Dictionary:
+	var found := {"kind": "", "why": _refusal(chosen), "units": [], "rest": [], "left": [], "longest": 0, "desk": false, "backup": "", "others": []}
 	if not found.why.is_empty():
 		return found
+	var folder := _top(chosen)
 	found.kind = _kind(folder, found)
 	if found.kind.is_empty():
 		found.why = _hint(folder)
 	for unit: Dictionary in found.units:
 		_know(unit)
+	# Ouvert sous un nom passe-partout : le zip donne quand même le sien.
+	if chosen.get_file() == OPENED and not found.units.is_empty() and found.units[0].from == chosen:
+		found.units[0].name = _unit("", called).name
 	# Le dossier des anciennes versions du jeu est toujours là, souvent vide : pas une instance de plus pour rien.
-	if found.units.size() > 1:
-		found.units = found.units.filter(func(unit: Dictionary) -> bool: return unit.kind != "data" or not unit.worlds.is_empty())
-	for unit: Dictionary in found.units:
+	var empty: Array = found.units.filter(func(unit: Dictionary) -> bool: return unit.kind == "data" and unit.worlds.is_empty())
+	if empty.size() < found.units.size():
+		for unit: Dictionary in empty:
+			found.units.erase(unit)
+			unit.kind = "rest"
+			found.rest.append(unit)
+	if not found.units.is_empty() and found.units[0].from != folder:
+		_look_beside(folder, found)
+	var around := folder.trim_prefix(chosen).trim_prefix("/")
+	while not around.is_empty() and around.get_slice("/", 0).to_lower() == called.to_lower():
+		around = around.trim_prefix(around.get_slice("/", 0)).trim_prefix("/")
+	var alone: bool = found.units.size() == 1 and found.rest.is_empty() and found.units[0].from == folder
+	for unit: Dictionary in found.units + found.rest:
+		unit.place = around if alone else around.path_join(unit.label)
 		var seen := _seen(unit, unit.label, {})
 		unit.size = seen.size
 		if found.why.is_empty():
 			found.why = seen.wrong
+		var top := _inside(unit) if unit.kind == "world" else str(unit.label)
+		for place: String in seen.folders.keys() + seen.files.keys():
+			found.longest = maxi(found.longest, Folders.wide(unit.place + place.trim_prefix(top)))
 	if stopping:
 		found.why = STOPPED
 	if not found.why.is_empty():
@@ -129,7 +308,9 @@ static func _kind(folder: String, found: Dictionary) -> String:
 	if Repair._has(folder.path_join(Folders.BASE)):
 		found.units = [_unit("world", folder)]
 		return "world"
-	if FileAccess.file_exists(folder.path_join(Backup.NOTE)) and [Backup.OLD_PART, Backup.INSTANCES_PART].any(func(name: String) -> bool: return DirAccess.dir_exists_absolute(folder.path_join(name))):
+	# Sans sa note, ses deux parts la disent encore.
+	var parts := [Backup.OLD_PART, Backup.INSTANCES_PART].filter(func(name: String) -> bool: return DirAccess.dir_exists_absolute(folder.path_join(name)))
+	if parts.size() == 2 or (parts.size() == 1 and FileAccess.file_exists(folder.path_join(Backup.NOTE))):
 		_open_backup(folder, found)
 		return "backup" if not found.units.is_empty() else ""
 	if not Repair._has(folder.path_join(Instances.NOTE)):
@@ -154,12 +335,27 @@ static func _kind(folder: String, found: Dictionary) -> String:
 		return "world"
 	return ""
 
+# Ce que personne n'a pris juste dans ce dossier. Un monde seul est dit : sans ça, on le croirait repris avec le reste.
+static func _look_beside(folder: String, found: Dictionary) -> void:
+	var known: Array = (found.units + found.rest).map(func(unit: Dictionary) -> String: return unit.label.get_slice("/", 0)) + BESIDE
+	for name: String in Folders.names_in(folder) + Folders.names_in(folder, true):
+		var path := folder.path_join(name)
+		if name in known or name.to_lower() in NOISE or Repair._is_draft(name) or Instances._is_link(path):
+			continue
+		var alone := [name]
+		if not Folders.is_world(path):
+			alone = Folders.names_in(path).filter(func(each: String) -> bool: return Folders.is_world(path.path_join(each))).map(func(each: String) -> String: return name.path_join(each))
+		found.left.append_array(alone.map(func(place: String) -> String: return ALONE % place.replace("/", " › ")))
+		if alone.is_empty():
+			found.others.append(name)
+
 static func _hint(folder: String) -> String:
 	return ABOVE if Folders.names_in(folder).any(func(name: String) -> bool: return Folders.is_world(folder.path_join(name))) else NOTHING
 
 static func _unit(kind: String, from: String, label := "") -> Dictionary:
 	var old := Instances._with_version.search(from.get_file())
-	return {"kind": kind, "from": from, "label": label if not label.is_empty() else from.get_file(), "name": old.get_string(1) if old != null else from.get_file(), "extra": [], "worlds": [], "note": {}, "size": 0}
+	return {"kind": kind, "from": from, "label": label if not label.is_empty() else from.get_file(), "name": old.get_string(1) if old != null else from.get_file(), "extra": [], "worlds": [], "note": {}, "size": 0,
+		"place": "", "apart": false, "where": Backup.DATA}
 
 # Une instance, même sans sa fiche, ou un dossier OrbMeka ; pas un simple dossier qui en contient.
 static func _is_one(folder: String) -> bool:
@@ -184,6 +380,7 @@ static func _open_bureau(folder: String, label: String, found: Dictionary) -> vo
 	for name: String in HOMES:
 		if DirAccess.dir_exists_absolute(folder.path_join(name)) and not Instances._is_link(folder.path_join(name)):
 			_instances(folder.path_join(name), label.path_join(name) if not label.is_empty() else name, found)
+			found.desk = found.desk or DESK_ONLY.any(func(other: String) -> bool: return DirAccess.dir_exists_absolute(folder.path_join(other)))
 	_leave_aside(folder, Instances.OLD_ASIDE.get_file(), found)
 
 # Déjà à part avant : le mêler à une instance ferait des doubles. Mais c'est dit.
@@ -200,6 +397,8 @@ static func _instances(root: String, label: String, found: Dictionary) -> void:
 		var path := root.path_join(name)
 		if _is_one(path):
 			found.units.append(_unit("instance", path, label.path_join(name)))
+		elif Folders.is_world(path):
+			found.left.append(ALONE % label.path_join(name).replace("/", " › "))
 		else:
 			_instances(path, label.path_join(name), found)
 
@@ -212,6 +411,12 @@ static func _open_backup(folder: String, found: Dictionary) -> void:
 		if DirAccess.dir_exists_absolute(folder.path_join(part)) and not Instances._is_link(folder.path_join(part)):
 			_instances(folder.path_join(part), part, found)
 	_leave_aside(folder, Backup.FOUND_PART, found)
+	# Rien à réparer dedans, mais la copie à part les garde.
+	for part: String in [Backup.SETTINGS_PART, Backup.FOUND_PART]:
+		if DirAccess.dir_exists_absolute(folder.path_join(part)) and not Instances._is_link(folder.path_join(part)):
+			found.rest.append(_unit("rest", folder.path_join(part), part))
+			found.rest[-1].where = Backup.INSIDE
+	found.backup = folder
 	var aside := folder.path_join(Backup.ASIDE)
 	var places: Variant = Folders.read(folder.path_join(Backup.NOTE)).get("adresses_longues")
 	var known: Dictionary = places if places is Dictionary else {}
@@ -220,11 +425,14 @@ static func _open_backup(folder: String, found: Dictionary) -> void:
 		if not known.has(number):
 			found.left.append("« %s › %s » : la sauvegarde ne dit plus d'où ça vient." % [Backup.ASIDE, number])
 		return known.has(number) and not Instances._is_link(aside.path_join(number)))
+	for number: String in known:
+		if not number in numbers:
+			found.left.append(MISSING % str(known[number]).replace("/", " › "))
 	numbers.sort_custom(func(a: String, b: String) -> bool: return str(known[a]).length() < str(known[b]).length())
 	for number: String in numbers:
 		var place := str(known[number])
 		var from := aside.path_join(number)
-		var homes: Array = found.units.filter(func(unit: Dictionary) -> bool: return place.begins_with(unit.label + "/"))
+		var homes: Array = (found.rest + found.units).filter(func(unit: Dictionary) -> bool: return place.begins_with(unit.label + "/"))
 		if not homes.is_empty():
 			homes[-1].extra.append({"from": from, "inside": place.trim_prefix(homes[-1].label + "/"), "file": FileAccess.file_exists(from)})
 		elif place.get_slice("/", 0) in [Backup.INSTANCES_PART, Backup.OTHERS_PART] and DirAccess.dir_exists_absolute(from):
@@ -234,6 +442,8 @@ static func _open_backup(folder: String, found: Dictionary) -> void:
 				found.units[-1].name = _unit("", place).name
 			else:
 				_instances(from, place, found)
+		else:
+			found.left.append("« %s » n'est pas repris." % place.replace("/", " › "))
 
 # Ses mondes et sa fiche.
 static func _know(unit: Dictionary) -> void:
@@ -254,7 +464,7 @@ static func _seen(unit: Dictionary, inner: String, lost: Dictionary) -> Dictiona
 		# Une copie de sécurité choisie comme monde : c'en est un, maintenant.
 		seen.files.erase(_inside(unit).path_join(Folders.COPY_NOTE))
 	else:
-		Backup._look_in(unit.from, unit.label, Backup.DATA, seen)
+		Backup._look_in(unit.from, unit.label, unit.where, seen)
 	for extra: Dictionary in unit.extra:
 		var place: String = unit.label.path_join(extra.inside)
 		for above: String in _above(place, unit.label):
@@ -266,8 +476,8 @@ static func _seen(unit: Dictionary, inner: String, lost: Dictionary) -> Dictiona
 		else:
 			seen.folders[place] = ""
 			Backup._look_in(extra.from, place, Backup.LAUNCHER if extra.inside == "launcher" else Backup.INSIDE, seen)
-	# Sa fiche est récrite pour la nouvelle instance ; l'avertissement du dossier OrbMeka n'y a pas de sens.
-	for name: String in [Instances.NOTE, Instances.NOTE + ".tmp", Instances.WARNING]:
+	# Sa fiche est récrite pour la nouvelle instance ; l'avertissement du dossier OrbMeka n'y a pas de sens. À part, tout reste.
+	for name: String in [Instances.NOTE, Instances.NOTE + ".tmp", Instances.WARNING] if not unit.apart else []:
 		seen.files.erase(unit.label.path_join(name))
 	for place: String in lost:
 		seen.files.erase(place)
@@ -285,10 +495,10 @@ static func _above(place: String, top: String) -> Array:
 		path = path.get_base_dir()
 	return result
 
-# La place d'un monde seul. Une copie de sécurité porte une date : elle reprend le nom du monde.
+# La place d'un monde seul. Une copie de sécurité porte une date, et un zip le nom que le joueur lui a donné : il reprend le nom du monde.
 static func _inside(unit: Dictionary) -> String:
 	var name: String = unit.from.get_file()
-	if Folders.is_copy(unit.from) and not unit.worlds.is_empty():
+	if (Folders.is_copy(unit.from) or unit.from == _opened.get("folder", "")) and not unit.worlds.is_empty():
 		name = Repair._catalog.Store.unique_folder_name(unit.worlds[0].name, [])
 	return unit.label.path_join(Folders.WORLDS).path_join(name)
 
@@ -304,61 +514,77 @@ static func _origin(unit: Dictionary, place: String) -> String:
 
 # --- En faire une instance ---
 
-# Dans un fil. name : celui de la nouvelle instance ; plusieurs : « nom - le sien » ; déjà pris : « nom (2) ». version : "" pour celle de ce programme.
-# progress.call(part de 0 à 1, ce qui se fait). {"made": leurs adresses, "worlds": combien, "left": ce qui n'a pas pu être retrouvé, en clair, "fixed": ce qui a été
-# réparé, [{"where", "words", "why"}]} ; made vide (last_error) : rien n'a changé.
+# Dans un fil. folder : un dossier, ou un zip. name : celui de la nouvelle instance ; plusieurs : « nom - le sien » ; déjà pris : « nom (2) ». version : "" pour celle de
+# ce programme. progress.call(part de 0 à 1, ce qui se fait). {"made": leurs adresses, "worlds": combien, "left": ce qui n'a pas pu être retrouvé, en clair, "fixed": ce
+# qui a été réparé, [{"where", "words", "why"}]} ; made vide (last_error) : rien n'a changé.
 static func bring(folder: String, name: String, version := "", progress := Callable()) -> Dictionary:
+	return _run(folder, progress, _bring.bind(name, version if not version.is_empty() else Launcher.current_version()))
+
+# Pareil, mais la copie réparée est posée dans parent ("" : juste à côté de l'original) ; made : son adresse, une seule.
+static func bring_apart(folder: String, parent := "", progress := Callable()) -> Dictionary:
+	return _run(folder, progress, _bring_apart.bind(parent))
+
+static func _run(folder: String, progress: Callable, work: Callable) -> Dictionary:
 	ready()
-	var job := {"made": [], "worlds": 0, "left": [], "fixed": [], "draft": "", "hold": null, "progress": progress, "units": []}
+	var job := {"made": [], "worlds": 0, "left": [], "fixed": [], "draft": "", "hold": null, "progress": progress, "units": [], "chosen": plain(folder), "share": 0.7, "skips": ["inside"]}
 	if not Backup._turn.try_lock():
 		last_error = BUSY
 	else:
-		last_error = _bring(job, plain(folder), name, version if not version.is_empty() else Launcher.current_version())
+		last_error = work.call(job)
 		if last_error == Backup.KILLED:
-			if job.hold != null:
-				job.hold.close()
+			for hold: FileAccess in [job.hold, _opened.get("hold")]:
+				if hold != null:
+					hold.close()
+			_opened = {}
 		else:
 			Files.release(job.hold)
 			if not job.draft.is_empty():
 				Backup._erase(job.draft)
 				Instances._sweep()
+			forget(true)
 		Backup._turn.unlock()
 	if job.made.is_empty():
 		job = {"made": [], "worlds": 0, "left": [], "fixed": []}
 	return {"made": job.made, "worlds": job.worlds, "left": job.left, "fixed": job.fixed}
 
-static func _bring(job: Dictionary, folder: String, raw: String, version: String) -> String:
+# Ce qu'il y a dedans, prêt à copier : {"why", …} (_examine).
+static func _begin(job: Dictionary) -> Dictionary:
 	if stopping:
-		return STOPPED
+		return {"why": STOPPED}
 	if not Instances.on() or not Instances.root.is_absolute_path() or Instances._is_link(Instances.root):
-		return NOWHERE
+		return {"why": NOWHERE}
 	if Instances.bureau_too_new():
-		return Instances.BUREAU_TOO_NEW
-	var name := Instances.clean(raw)
-	if name.is_empty():
-		return Instances.last_error
+		return {"why": Instances.BUREAU_TOO_NEW}
 	_say(job, 0.0, "Regarde ce dossier…")
-	var found := _quietly(_examine.bind(folder))
-	if not found.why.is_empty():
-		return found.why
+	var opened := {"folder": job.chosen, "why": ""}
+	if _is_zip(job.chosen):
+		opened = _open(job.chosen, func(_part: float, words: String) -> void: _say(job, 0.0, words))
+	if not opened.why.is_empty():
+		return opened
+	var found := _quietly(_examine.bind(opened.folder, _called(job.chosen)))
 	job.units = found.units
 	job.left = found.left
+	return found
+
+static func _bring(job: Dictionary, raw: String, version: String) -> String:
+	var name := Instances.clean(raw)
+	var wrong: String = Instances.last_error
+	var found := _begin(job) if not name.is_empty() or stopping else {"why": wrong}
+	if not found.why.is_empty():
+		return found.why
 	for unit: Dictionary in job.units:
-		var wrong := _unfit(unit, version)
+		wrong = _unfit(unit, version)
 		if not wrong.is_empty():
 			return wrong
 	clean_drafts()
 	DirAccess.make_dir_recursive_absolute(Instances.root)
-	var wrong := _name_all(job, name)
+	wrong = _name_all(job, name)
 	if wrong.is_empty():
 		wrong = _room(job, version)
-	if not wrong.is_empty():
-		return wrong
-	if not Backup._new_draft(job, Instances.root):
-		return Backup._not_written(Instances.root, Instances.FOLDER, Backup.BLOCK)
-	if Backup._step("draft", job.draft):
-		return Backup.KILLED
-	wrong = _copy(job)
+	if wrong.is_empty():
+		wrong = _start_draft(job)
+	if wrong.is_empty():
+		wrong = _copy(job)
 	for at: int in job.units.size() if wrong.is_empty() else 0:
 		if wrong.is_empty():
 			wrong = STOPPED if stopping else _prepare(job, job.units[at], version, 0.75 + 0.25 * at / job.units.size())
@@ -366,23 +592,28 @@ static func _bring(job: Dictionary, folder: String, raw: String, version: String
 		return STOPPED if wrong == Backup.STOPPED else wrong
 	return STOPPED if stopping else _show(job)
 
+static func _start_draft(job: Dictionary) -> String:
+	if not Backup._new_draft(job, Instances.root):
+		return Backup._not_written(Instances.root, Instances.FOLDER, Backup.BLOCK)
+	return Backup.KILLED if Backup._step("draft", job.draft) else ""
+
 static func _say(job: Dictionary, part: float, words: String) -> void:
 	if job.progress.is_valid():
 		job.progress.call(part, words)
 
-# Pourquoi cette part ne peut pas venir ici ; "" : elle peut.
+# Pourquoi cette part ne peut pas venir ici ; "" : elle peut. version : "" si elle garde la sienne.
 static func _unfit(unit: Dictionary, version: String) -> String:
 	if Instances._layout_in(unit.note) > Instances.LAYOUT:
 		return NEW_LAYOUT % unit.name
 	var said := Versions._valid(unit.note.get("version"))
 	if not said.is_empty() and Launcher.older(Launcher.current_version(), said):
 		return TOO_NEW % [unit.name, said]
-	var fits := Versions.judge(unit.worlds, version)
+	var fits := Versions.judge(unit.worlds, version) if not version.is_empty() else {"ok": true}
 	if not fits.ok:
 		return fits.why
 	# Ceux de ce PC : quelqu'un y joue peut-être en ce moment.
 	Repair._forget()
-	return OPEN if (unit.from + "/").begins_with(Instances.common.get_base_dir() + "/") and Repair._programs_in(unit.from).any(Repair._lives) else ""
+	return OPEN if _within(unit.from, Instances.common.get_base_dir()) and Repair._programs_in(unit.from).any(Repair._lives) else ""
 
 # Le nom de chacune, libre, et celui de son dossier dans le brouillon.
 static func _name_all(job: Dictionary, name: String) -> String:
@@ -430,13 +661,16 @@ static func _copy(job: Dictionary) -> String:
 	for unit: Dictionary in job.units:
 		var lost := {}
 		var start := before
-		var tell := func(done: int, _total: int) -> void: _say(job, 0.7 * (start + done) / maxi(all, 1), "Copie « %s »…" % unit.name)
+		var tell := func(done: int, _total: int) -> void: _say(job, job.share * (start + done) / maxi(all, 1), "Copie « %s »…" % unit.name)
 		var work := {"draft": job.draft, "progress": tell, "done": 0, "total": unit.size, "told": 0, "sum": "", "lost": lost}
 		var look := func() -> Dictionary: return _quietly(_seen.bind(unit, unit.inner, lost))
 		var kept := {}
 		var wrong := Backup._copy_same(work, look.call(), look, kept)
 		if wrong.is_empty():
 			wrong = Backup._check(job.draft, kept, [unit.inner])
+		# Sa clé USB retirée, tout a l'air effacé exprès : le brouillon n'est plus qu'un morceau.
+		if not wrong in [Backup.KILLED, Backup.STOPPED] and not DirAccess.dir_exists_absolute(unit.from):
+			wrong = GONE
 		if not wrong.is_empty():
 			return wrong
 		before += unit.size
@@ -459,22 +693,13 @@ static func _copy(job: Dictionary) -> String:
 				dates.append("%d\t%s" % [date, job.draft.path_join(kept.folders[place])])
 				if DATED.any(func(end: String) -> bool: return place.ends_with(end)):
 					needed.append([date, job.draft.path_join(kept.folders[place])])
-	_put_dates(job.draft.path_join(DATES), dates)
+	ZipFiles.put_dates(job.draft, dates)
 	return "" if needed.all(func(each: Array) -> bool: return FileAccess.get_modified_time(each[1]) == each[0]) else NO_DATES
 
 # « Lac › monde.json », sans le dossier choisi lui-même.
 static func _told(unit: Dictionary, place: String) -> String:
 	var inside := place.trim_prefix(unit.label).trim_prefix("/")
 	return "« %s »" % (inside if not inside.is_empty() else unit.name).replace("/", " › ")
-
-# Le moteur ne sait pas donner une date à un fichier. Un seul programme pour toutes ; les adresses sont lues dans un fichier, jamais comme une commande.
-static func _put_dates(list: String, dates: PackedStringArray) -> void:
-	var file := FileAccess.open(list, FileAccess.WRITE)
-	if file == null or not OS.has_feature("windows"):
-		return
-	file.store_string("\n".join(dates))
-	file.close()
-	OS.execute("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", "foreach ($line in [IO.File]::ReadAllLines('%s')) { $each = $line.Split([char]9); try { $date = [DateTimeOffset]::FromUnixTimeSeconds([long]$each[0]).UtcDateTime; if ([IO.Directory]::Exists($each[1])) { [IO.Directory]::SetLastWriteTimeUtc($each[1], $date) } else { [IO.File]::SetLastWriteTimeUtc($each[1], $date) } } catch { } }" % list.replace("'", "''")])
 
 # Sa fiche, la réparation, puis la version demandée : encore dans le brouillon, où personne d'autre ne regarde.
 static func _prepare(job: Dictionary, unit: Dictionary, version: String, part: float) -> String:
@@ -536,7 +761,7 @@ static func _start(unit: Dictionary) -> String:
 	return shape if not shape.is_empty() else AS_LISTS
 
 static func _repair(job: Dictionary, unit: Dictionary, path: String) -> void:
-	var found: Array = Repair._look_again(Repair._place(path)).filter(func(each: Dictionary) -> bool: return each.can)
+	var found: Array = Repair._look_again(Repair._place(path)).filter(func(each: Dictionary) -> bool: return each.can and not each.id.get_slice("|", 1) in job.skips)
 	for each: Dictionary in Repair.fix(found) if not found.is_empty() else []:
 		if each.done:
 			job.fixed.append({"where": unit.title, "words": each.words, "why": each.why})
@@ -545,13 +770,22 @@ static func _repair(job: Dictionary, unit: Dictionary, path: String) -> void:
 static func _tell_left(job: Dictionary, unit: Dictionary, path: String) -> void:
 	var lines := []
 	for each: Dictionary in Repair._look_again(Repair._place(path)):
-		lines.append("%s %s" % [each.words, each.why])
+		var kind: String = each.id.get_slice("|", 1)
+		# Sortie du brouillon, elle s'en irait avec lui.
+		if kind == "inside":
+			lines.append(NESTED % each.id.get_slice("|", 2))
+		elif not kind in job.skips:
+			lines.append("%s %s" % [each.words, each.why])
 	var there := Versions.worlds_in(Instances.data_of(path, true))
 	job.worlds += there.size()
 	var ids := there.map(func(world: Dictionary) -> String: return world.id)
-	var names := there.map(func(world: Dictionary) -> String: return world.name)
-	for world: Dictionary in unit.worlds:
-		if not world.id in ids and not world.name in names:
+	# Un numéro perdu change, le nom reste. Mais un autre monde a souvent le même : il ne compte pas pour celui-ci.
+	var known: Array = unit.worlds.map(func(world: Dictionary) -> String: return world.id)
+	var names := there.filter(func(world: Dictionary) -> bool: return not world.id in known).map(func(world: Dictionary) -> String: return world.name)
+	for world: Dictionary in unit.worlds.filter(func(world: Dictionary) -> bool: return not world.id in ids):
+		if world.name in names:
+			names.erase(world.name)
+		else:
 			lines.append("Le monde « %s » n'a pas été retrouvé." % world.name)
 	job.left.append_array(lines.map(func(line: String) -> String: return line if job.units.size() == 1 else "%s : %s" % [unit.title, line]))
 
@@ -584,7 +818,312 @@ static func _name(from: String, wanted: String) -> String:
 			OS.delay_msec(30)
 	return ""
 
+# --- À part, à côté de l'original (0.1.3.8, #482) ---
+
+# Où ira la copie réparée. chosen : le dossier ou le zip choisi ; parent : un autre endroit, "" pour juste à côté ; longest : examine. {"path", "why": ce qui ne va pas à
+# cet endroit, "" sinon}. N'écrit rien.
+static func apart(chosen: String, parent := "", longest := 0) -> Dictionary:
+	var from := plain(chosen)
+	var home := plain(parent) if not parent.is_empty() else from.get_base_dir()
+	# « D: » tout seul n'est pas une adresse pour le moteur.
+	if home.ends_with(":"):
+		home += "/"
+	var wanted := home.path_join(Files.allowed(_called(from) + REPAIRED))
+	var result := {"path": wanted, "why": ""}
+	var number := 1
+	while DirAccess.dir_exists_absolute(result.path) or FileAccess.file_exists(result.path):
+		number += 1
+		result.path = "%s (%d)" % [wanted, number]
+	if not home.is_absolute_path() or home.contains("://") or not DirAccess.dir_exists_absolute(home):
+		result.why = GONE
+	elif _within(home, Instances.common.get_base_dir()):
+		result.why = OURS
+	elif not _is_zip(from) and _within(home, from):
+		result.why = IN_IT
+	elif maxi(Folders.wide(result.path), Folders.wide(home) + Backup.DRAFT.length() + CARRIED.length() + 14) + 1 + longest > Folders.DEEPEST:
+		result.why = TOO_FAR
+	return result
+
+# Ce dossier, ou dedans, même par un raccourci de Windows, d'un côté ou de l'autre (AppData sur un autre disque).
+static func _within(path: String, folder: String) -> bool:
+	return (_real(path) + "/").to_lower().begins_with((_real(folder) + "/").to_lower())
+
+# Sans raccourci de Windows dans l'adresse.
+static func _real(path: String) -> String:
+	for time in range(8):
+		var above := path
+		while above != above.get_base_dir() and not Instances._is_link(above):
+			above = above.get_base_dir()
+		if above == above.get_base_dir():
+			break
+		var dir := DirAccess.open(above.get_base_dir())
+		var to := "" if dir == null else dir.read_link(above.get_file()).replace("\\", "/").trim_prefix("//?/")
+		if not to.is_absolute_path():
+			break
+		path = to.simplify_path() + path.trim_prefix(above)
+	return path
+
+static func _bring_apart(job: Dictionary, parent: String) -> String:
+	var there := apart(job.chosen, parent)
+	if not there.why.is_empty() and not stopping:
+		return there.why
+	var found := _begin(job)
+	if not found.why.is_empty():
+		return found.why
+	there = apart(job.chosen, parent, found.longest)
+	if not there.why.is_empty():
+		return there.why
+	var home: String = there.path.get_base_dir()
+	# Un ancien rangement n'est pas une panne : il reste comme il est.
+	job.skips.append("update")
+	if found.desk and found.backup.is_empty():
+		job.left.append(DESK_LEFT)
+	if not found.others.is_empty():
+		job.left.append(UNKNOWN % Versions._told(found.others))
+	if not found.backup.is_empty():
+		job.left.erase(ASIDE % Backup.FOUND_PART)
+	var wrong := ""
+	var size := 0
+	job.units = found.units + found.rest
+	for at: int in job.units.size():
+		var unit: Dictionary = job.units[at]
+		wrong = _unfit(unit, "") if wrong.is_empty() and unit.kind != "rest" else wrong
+		unit.apart = true
+		unit.title = unit.name
+		# Court : rien n'y est trop long pour Windows.
+		unit.inner = str(at + 1)
+		size += unit.size
+	if not wrong.is_empty():
+		return wrong
+	clean_drafts()
+	_clean_away(home)
+	DirAccess.make_dir_recursive_absolute(Instances.root)
+	var near := _near(Instances.root, home)
+	job.share = 0.7 if near else 0.45
+	for place: Array in [[Instances.root, size + Backup.MARGIN, NO_ROOM]] + ([] if near else [[home, size + SPARE, NO_ROOM_THERE]]):
+		var space := Backup._space(place[0])
+		if space >= 0 and space < place[1]:
+			return place[2] % Backup._size_text(place[1] - space)
+	if not Files.can_write(home):
+		return CLOSED_THERE
+	wrong = _start_draft(job)
+	if wrong.is_empty():
+		wrong = _copy(job)
+	for at: int in job.units.size() if wrong.is_empty() else 0:
+		if wrong.is_empty():
+			wrong = STOPPED if stopping else _prepare_apart(job, job.units[at], job.share + (0.95 - job.share) * at / job.units.size() * (1.0 if near else 0.4))
+	if wrong.is_empty() and not found.backup.is_empty():
+		wrong = _write_note(job, found)
+	if wrong.is_empty():
+		wrong = STOPPED if stopping else _give(job, there.path, size)
+	return STOPPED if wrong == Backup.STOPPED else wrong
+
+# La réparation, encore dans le brouillon, sans rien changer à sa version du jeu ni à sa façon de ranger.
+static func _prepare_apart(job: Dictionary, unit: Dictionary, part: float) -> String:
+	var path: String = job.draft.path_join(unit.inner)
+	unit.ready = path
+	if unit.kind == "rest":
+		return ""
+	var file := path.path_join(Instances.NOTE)
+	if unit.kind != "instance" or not FileAccess.file_exists(file) or Folders.read(file).is_empty():
+		# Perdue ou coupée : refaite. Un dossier OrbMeka et un monde n'en ont pas : seulement le temps de réparer.
+		var note: Dictionary = unit.note.duplicate(true)
+		note.merge({"rangement": Instances.LAYOUT, Instances.LAUNCHER_KEY: Instances.DESK, "creation": Time.get_datetime_string_from_system()})
+		note.version = _start(unit)
+		if not Instances._write(file, note):
+			return Backup._not_written(job.draft, unit.inner, Backup.BLOCK)
+		if unit.kind == "instance":
+			job.fixed.append({"where": unit.title, "words": "Sa fiche ne se lisait plus.", "why": "Elle est refaite."})
+	if unit.kind == "world" and not Folders.set_property(path, "", {}):
+		return Backup._not_written(job.draft, unit.inner, Backup.BLOCK)
+	if Instances.address(path).is_empty():
+		return _or(Instances.last_error)
+	Folders.forget_copies(Instances.data_of(path, true))
+	_say(job, part, "Répare « %s »…" % unit.name)
+	_repair(job, unit, path)
+	if Backup._step("repaired", path):
+		return Backup.KILLED
+	if stopping:
+		return STOPPED
+	_tell_left(job, unit, path)
+	return _strip(unit, path)
+
+# Ce qui n'était là que pour réparer s'en va ; d'un monde seul, il ne reste que lui.
+static func _strip(unit: Dictionary, path: String) -> String:
+	if unit.kind == "world":
+		var home := Folders.worlds_root(path)
+		var names := Folders.names_in(home)
+		var name := _inside(unit).get_file()
+		if not name in names:
+			name = names[0] if names.size() == 1 else ""
+		unit.ready = home.path_join(name)
+		return "" if not name.is_empty() else NOT_NAMED
+	if unit.kind == "data":
+		for name: String in [Instances.NOTE, Instances.NOTE + ".tmp"]:
+			Backup._erase(path.path_join(name))
+			if FileAccess.file_exists(path.path_join(name)):
+				return NOT_NAMED
+	var launcher := path.path_join("launcher")
+	if not DirAccess.dir_exists_absolute(unit.from.path_join("launcher")) and Folders.names_in(launcher).is_empty() and Folders.names_in(launcher, true).is_empty():
+		Backup._erase(launcher)
+	return ""
+
+# La note d'une sauvegarde complète : ce qu'elle avait mis à part est revenu à sa place. Son texte aussi, s'il est encore vrai.
+static func _write_note(job: Dictionary, found: Dictionary) -> String:
+	var note := _quietly(func() -> Dictionary: return Folders.read(found.backup.path_join(Backup.NOTE)))
+	if note.is_empty():
+		return ""
+	var places: Variant = note.get("adresses_longues")
+	var around: String = found.units[0].place.trim_suffix(found.units[0].label).trim_suffix("/")
+	job.files = {around.path_join(Backup.NOTE): job.draft.path_join(Backup.NOTE)}
+	if (not places is Dictionary or places.is_empty()) and FileAccess.file_exists(found.backup.path_join(Backup.README)):
+		job.files[around.path_join(Backup.README)] = job.draft.path_join(Backup.README)
+		if DirAccess.copy_absolute(found.backup.path_join(Backup.README), job.draft.path_join(Backup.README)) != OK:
+			return Backup._not_written(job.draft, Backup.README, Backup.BLOCK)
+	note.adresses_longues = {}
+	return "" if Folders.write(job.draft.path_join(Backup.NOTE), note) else Backup._not_written(job.draft, Backup.NOTE, Backup.BLOCK)
+
+# Le même disque : renommer suffit. Essais : ce que dit other_disk.
+static var other_disk := Callable()
+
+static func _near(a: String, b: String) -> bool:
+	if other_disk.is_valid():
+		return not other_disk.call()
+	return a.length() > 1 and a[1] == ":" and a.left(2).to_lower() == b.left(2).to_lower()
+
+# Réparée, elle prend sa place et son nom d'un coup.
+static func _give(job: Dictionary, wanted: String, size: int) -> String:
+	if _near(job.draft, wanted):
+		_say(job, 1.0, "")
+		var ready := _together(job)
+		var to := _name(ready, wanted) if not ready.is_empty() else ""
+		if not to.is_empty():
+			job.made = [to]
+			return Backup.KILLED if Backup._step("named", to) else ""
+		if ready.is_empty() or not DirAccess.dir_exists_absolute(wanted.get_base_dir()):
+			return NOT_NAMED if ready.is_empty() else GONE
+		# Un dossier d'un autre disque, monté dans celui-ci : copié.
+	return _carry(job, wanted, size)
+
+# Toutes les parts dans un seul dossier, avec leurs noms d'origine ; une seule qui est tout : elle-même. "" : impossible.
+static func _together(job: Dictionary) -> String:
+	if job.units.size() == 1 and job.units[0].place.is_empty():
+		return job.units[0].ready
+	var top: String = job.draft.path_join(TOGETHER)
+	var parts: Array = job.units.map(func(unit: Dictionary) -> Array: return [unit.ready, unit.place])
+	for place: String in job.get("files", {}):
+		parts.append([job.files[place], place])
+	for part: Array in parts:
+		var to := top.path_join(part[1])
+		if not Files.make_dirs(to.get_base_dir()) or _name(part[0], to) != to:
+			return ""
+	for unit: Dictionary in job.units:
+		unit.ready = top.path_join(unit.place)
+	for place: String in job.get("files", {}):
+		job.files[place] = top.path_join(place)
+	return top
+
+# Sur un autre disque : copiée dans un brouillon là-bas, chaque fichier relu, puis nommée d'un coup.
+static func _carry(job: Dictionary, wanted: String, size: int) -> String:
+	var home := wanted.get_base_dir()
+	# Un dossier parti ne se refait pas tout seul.
+	if not DirAccess.dir_exists_absolute(home):
+		return GONE
+	var away := {"draft": "", "hold": null}
+	var wrong := "" if Backup._new_draft(away, home) else NOT_CARRIED
+	if wrong.is_empty():
+		wrong = Backup.KILLED if Backup._step("away", away.draft) else _carry_in(job, away.draft, wanted, size)
+	if wrong == Backup.KILLED:
+		away.hold.close()
+		return wrong
+	_erase_away(away.draft, away.hold)
+	if wrong in ["", STOPPED, Backup.STOPPED]:
+		return wrong
+	if not DirAccess.dir_exists_absolute(home):
+		return GONE
+	var space := Backup._space(home)
+	return NO_ROOM_THERE % Backup._size_text(size + SPARE - space) if space >= 0 and space < SPARE else NOT_CARRIED
+
+static func _carry_in(job: Dictionary, draft: String, wanted: String, size: int) -> String:
+	var origins := {}
+	var look := func() -> Dictionary:
+		var seen := Backup._nothing(true)
+		for unit: Dictionary in job.units:
+			var place := CARRIED.path_join(unit.place) if not unit.place.is_empty() else CARRIED
+			for above: String in _above(place, "") + [place]:
+				seen.folders[above] = above
+			Backup._look_in(unit.ready, place, Backup.INSIDE, seen)
+			origins[place] = unit.ready
+		for name: String in job.get("files", {}):
+			var place := CARRIED.path_join(name)
+			seen.files[place] = [job.files[name], FileAccess.get_size(job.files[name]), FileAccess.get_modified_time(job.files[name]), place]
+		return seen
+	var tell := func(done: int, total: int) -> void: _say(job, 0.65 + 0.35 * done / maxi(total, 1), "Copie à l'endroit choisi…")
+	var kept := {}
+	var wrong := Backup._copy_same({"draft": draft, "progress": tell, "done": 0, "total": size, "told": 0, "sum": ""}, look.call(), look, kept)
+	if wrong.is_empty():
+		wrong = Backup._check(draft, kept, [CARRIED])
+	if not wrong.is_empty():
+		return wrong
+	var dates := PackedStringArray()
+	for place: String in kept.files:
+		dates.append("%d\t%s" % [kept.files[place][1], draft.path_join(place)])
+	var folders: Array = kept.folders.keys()
+	folders.reverse()
+	for place: String in folders:
+		for top: String in origins:
+			if place == top or place.begins_with(top + "/"):
+				dates.append("%d\t%s" % [FileAccess.get_modified_time(origins[top] + place.trim_prefix(top)), draft.path_join(place)])
+	ZipFiles.put_dates(draft, dates)
+	if Backup._step("carried", draft):
+		return Backup.KILLED
+	if stopping:
+		return STOPPED
+	_say(job, 1.0, "")
+	var to := _name(draft.path_join(CARRIED), wanted)
+	if to.is_empty():
+		return NOT_CARRIED
+	job.made = [to]
+	return Backup.KILLED if Backup._step("named", to) else ""
+
+static var _away := RegEx.create_from_string("^\\.en-cours-\\d+(-\\d+)?$")
+
+# Un brouillon fait là-bas par _carry, et rien d'autre : son nom, et seulement ce qu'il y met. Toute autre adresse est refusée (vide : la racine du projet).
+static func _may_erase_away(path: String) -> bool:
+	if not path.is_absolute_path() or path.contains("://") or path != path.simplify_path() or _away.search(path.get_file()) == null or Instances._is_link(path):
+		return false
+	return Folders.names_in(path).all(func(name: String) -> bool: return name == CARRIED and not Instances._is_link(path.path_join(name))) and \
+		Folders.names_in(path, true).all(func(name: String) -> bool: return Files.is_sign(name, Backup.HOLD) or name.begins_with(".dates-"))
+
+static func _erase_away(path: String, hold: FileAccess) -> void:
+	if _may_erase_away(path):
+		Backup._erase_in(path.path_join(CARRIED))
+		Files.release(hold)
+		for name: String in Folders.names_in(path, true):
+			DirAccess.remove_absolute(path.path_join(name))
+		# Seulement s'il est vide.
+		DirAccess.remove_absolute(path)
+	Files.release(hold)
+
+# Ceux d'un programme arrêté en route, au même endroit : plus de 10 minutes, et plus personne dedans.
+static func _clean_away(home: String) -> void:
+	for name: String in Folders.names_in(home):
+		var path := home.path_join(name)
+		var inside := Folders.names_in(path) + Folders.names_in(path, true)
+		# Vide, rien ne dit qu'il est à nous.
+		if _may_erase_away(path) and not inside.is_empty():
+			var last := FileAccess.get_modified_time(path)
+			for file: String in inside:
+				last = maxi(last, FileAccess.get_modified_time(path.path_join(file)))
+			if Time.get_unix_time_from_system() - last > Backup.DRAFT_AGE and not Files.held(path, Backup.HOLD):
+				_erase_away(path, null)
+
+# --- Ménage ---
+
 # Les brouillons d'un programme arrêté en route : plus de 10 minutes, et plus personne dedans. À chaque bring, et au départ du jeu.
 static func clean_drafts() -> void:
 	if Instances.on() and Instances.root.is_absolute_path():
+		# Le zip ouvert attend peut-être depuis longtemps la réponse du joueur : y écrire un instant le rajeunit.
+		if not _opened.is_empty():
+			Files.can_write(_opened.draft)
 		Backup.clean_drafts(Instances.root)

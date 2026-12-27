@@ -3,7 +3,7 @@
 Le plan de la série, version par version, avec les choix déjà faits. À lire avant chaque version, et à mettre à jour dès qu'un choix change.
 Cases : [x] fait, [ ] à faire. Le détail reste dans les issues GitHub.
 
-Mis à jour le 26.12.2026. Dernière version publiée : 0.1.3.6 ; en cours : 0.1.3.7.
+Mis à jour le 27.12.2026. Dernière version publiée : 0.1.3.7 ; en cours : 0.1.3.8, puis 0.1.3.9.
 
 ## Les mots
 
@@ -272,7 +272,7 @@ corriger ; le chat principal relit chaque preuve, puis demande le « vas-y ». M
 Regroupé le 26.12 (demande de l'utilisateur : moins de versions) : trois versions après la 0.1.3.6, puis la série est finie. Recoupées le même jour, avec son accord, car la première était trop
 grosse : 0.1.3.7 les fichiers et « Réparer », 0.1.3.8 le bureau à part, 0.1.3.9 joueurs et finitions.
 
-## 0.1.3.7 : les fichiers et « Réparer », effort extra
+## 0.1.3.7 : les fichiers et « Réparer », publiée le 27.12.2026
 
 - [x] Les défauts moins graves du grand test (#470) ; aucun ne perd un monde.
 - [x] **Mettre à jour les anciens fichiers, et prévenir avant** (#464, demande de l'utilisateur, 26.12) : une liste de règles, sans IA (scripts/launcher/file_rules.gd). Une version plus récente
@@ -286,13 +286,25 @@ grosse : 0.1.3.7 les fichiers et « Réparer », 0.1.3.8 le bureau à part, 0.1.
       ouverte ; ceux d'avant la 0.1.3.7 ne refuseront jamais.
 - [x] Launcher : chaque bouton d'une version toujours à la même place sur la ligne (#480).
 
-## 0.1.3.8 : le bureau à part, effort extra
+## 0.1.3.8 : le zip de sauvegarde et « Réparer », effort extra
+
+Coupée en deux le 27.12, avec son accord : le zip d'abord (il protège les mondes), le bureau à part juste après (0.1.3.9), les deux enchaînées sans attendre.
+
+- [x] **Avant une version du jeu risquée, un zip de tout OrbMeka** (#482, demande de l'utilisateur, 27.12), fait tout seul, sans les versions du jeu (scripts/launcher/zip_backup.gd, zip_files.gd). Risquée : elle a un
+      panneau d'attention, ou elle est plus ancienne que la dernière jouée à cet endroit. Pas de nouveau zip si rien n'a changé depuis le dernier.
+- [x] La première fois, OrbMeka demande où ranger les zips ; proposé : « Sauvegardes OrbMeka », dans le dossier de l'utilisateur, hors d'AppData. Jamais dans les dossiers d'OrbMeka. Clé USB retirée : dit, et redemandé.
+- [x] Un message : c'est sauvegardé, où, et un bouton pour le voir. Pas pu se faire : rien ne se lance sans l'accord du joueur.
+- [x] **10 zips gardés par défaut, réglable par le joueur**, « tous » compris (son choix, 27.12) : déjà lu dans le réglage ; le bouton viendra avec la page « Stockage » (#458, 0.1.3.10). Un zip renommé, ou fait sur un autre PC, n'est jamais effacé.
+- [x] « Réparer », « Un autre dossier » : accepte aussi un zip, celui d'OrbMeka ou un autre.
+- [x] « Réparer » : au choix, mettre le résultat dans le jeu (une nouvelle instance), ou **à part** : une copie réparée à côté, l'original jamais touché (son accord, 27.12).
+- [x] Dans le bureau et le launcher, deux lignes claires : « Version du jeu : 0.0.2.10 » (celle de l'instance) et « Launcher : 0.1.3.7 », au lieu de « Programme ouvert » et « version ouverte » (son accord, 27.12).
+
+## 0.1.3.9 : OrbMeka Bureau, le bureau à part, effort extra
+
+Tous les tests GitHub, et le grand test des données. **En pause depuis le 27.12.2026** (son choix) : commencée, pas enregistrée dans Git, à reprendre seulement quand il le dit ; état et suite dans l'issue #237. Publiée seulement avec son oui.
 
 - [ ] La croix du bureau dit « Fermer OrbMeka Bureau » au survol, plus « Fermer OrbMeka » (demande de l'utilisateur, 26.12).
 - [ ] Un raccourci « Réparer OrbMeka », sur le bureau de Windows et dans le menu Démarrer (#476 ; son choix, 26.12).
-- [ ] Dans le bureau et le launcher, deux lignes claires : « Version du jeu : 0.0.2.10 » (celle de l'instance) et « Launcher : 0.1.3.7 », au lieu de « Programme ouvert » et « version ouverte » (son accord, 27.12).
-- [ ] **Avant une version du jeu risquée, un zip de tout OrbMeka** (#482, demande de l'utilisateur, 27.12) : fait tout seul, sans les versions du jeu. La première fois, OrbMeka demande où le ranger ; proposé : « Sauvegardes OrbMeka », dans le dossier de l'utilisateur, hors d'AppData (son choix, 27.12). « Un autre dossier »
-      l'accepte, et répare soit dans le jeu (une nouvelle instance), soit à part, sans rien mettre dans le jeu. À décider avec lui : si la réparation à part laisse l'original intact (conseillé).
 - [ ] `OrbMeka-Bureau.exe` : un fichier à part dans la Release, avec la page GitHub (#452) en même temps (son choix, 26.12).
 - [ ] **Instances et launcher séparés du jeu** (#237), effort extra : un deuxième logiciel, qui se met à jour tout seul et lance le jeu.
       Le fermer (idée de l'utilisateur, 25.12, laissée pour ce moment-là) : la croix attend la fin de ce qui touche aux mondes (copies, rangement, changement de version du jeu), le dit à l'écran, puis
@@ -304,11 +316,17 @@ grosse : 0.1.3.7 les fichiers et « Réparer », 0.1.3.8 le bureau à part, 0.1.
         À mesurer : la mémoire qu'il prend pendant la partie.
   - [ ] **Il lance toutes les versions du jeu**, même les plus anciennes (demande de l'utilisateur, 26.12), avec leur panneau d'attention et une copie des mondes avant.
   - [ ] **Sa version** : à partir de 0.1, comme ses applications (confirmé par l'utilisateur, 26.12). Avec un compteur du nombre total de versions : « 0.2 _ 2 » = la 0.2, deuxième version en tout.
-        Affiché à l'écran (son choix, 26.12), pour le bureau et pour chaque application.
+        Affiché à l'écran (son choix, 26.12), pour le bureau et pour chaque application, avec un petit bouton « Notes de mise à jour ».
+        À chaque changement, Claude le lui dit : nom, ancien et nouveau numéro, petite note. S'il ne dit rien, le chiffre le plus à droite monte de 1 ; jamais de version majeure sans sa demande (27.12).
+  - [ ] **Le jeu propose OrbMeka Bureau** (demande de l'utilisateur, 26.12) : une seule fois par PC, à l'accueil d'`OrbMeka.exe`, « Télécharger » ou « Plus tard ». Refuser n'enlève rien.
   - [x] **Un dossier à lui** : fait dès la 0.1.3.6 (#463), `OrbMeka-bureau/`, à côté d'`OrbMeka`, instances comprises (choix de l'utilisateur, 26.12). Plus de nouveau dossier à chaque organisation : un numéro
         (`organisation.json`, et « rangement » dans `instance.json`), une sauvegarde avant (automatique pour un très gros changement), puis la mise à jour des fichiers.
-  - [ ] **Choisir la version du bureau** (idée de l'utilisateur, 26.12, « on va voir ») : un menu pour essayer une ancienne version du bureau. Dès la première version à part : un bouton pour revenir
-        à la plus récente, dans chaque version du bureau, pour ne jamais rester bloqué. Un vieux bureau ne touche pas aux rangements qu'il ne connaît pas, et le dit.
+  - [ ] **Choisir la version du bureau et de ses applications, dès la toute première version (0.1)** (idée de l'utilisateur, 26.12 ; **voulu pour de bon, 27.12**) : un menu avec toutes les versions, anciennes
+        et récentes. Depuis n'importe laquelle, même la première, on peut toujours aller dans une plus récente : la 0.1 doit donc déjà savoir trouver, télécharger et ouvrir des versions qui n'existent pas
+        encore. Toujours aussi un bouton « Revenir à la plus récente ». Un vieux bureau ne touche pas aux rangements qu'il ne connaît pas, et le dit.
+        À essayer avant de publier : une fausse version 0.2, aller dedans, revenir dans la 0.1, puis retourner dans la 0.2, avec et sans Internet.
+        **Un seul choix** (son accord, 27.12) : une version du bureau vient avec ses applications de ce moment-là. À côté de chaque version, ses **notes de mise à jour** (sa demande, 27.12) : ce qui a changé
+        dans le bureau et dans chacune de ses applications, avec leurs numéros ; à lire avant de choisir, aussi pour les versions plus récentes que celle ouverte.
   - [ ] **Bac à sable pour un ancien bureau** (idée de l'utilisateur, 26.12) : il s'ouvre dans un dossier à lui, avec une copie, et ne touche jamais aux vraies instances. Donc, dès la première version à
         part, le bureau accepte qu'on lui dise quel dossier utiliser. Le nom du projet Godot ne doit pas être « OrbMeka-bureau » : le moteur mettrait ses journaux dans ce dossier.
   - [ ] **Réparer d'anciens dossiers du jeu avec un bureau tout neuf** (idée de l'utilisateur, 26.12, pour une prochaine version) : son dossier est complètement abîmé, il réinstalle OrbMeka, et
@@ -320,8 +338,28 @@ grosse : 0.1.3.7 les fichiers et « Réparer », 0.1.3.8 le bureau à part, 0.1.
         après : seulement si le rangement change encore, pour qu'on les regarde toujours.
 - [ ] Avant de publier : refaire la partie du grand test des données qui touche aux copies, au rangement et au lancement (ce n'est plus le même programme qui les fait).
 
+**Étude faite avant le code (27.12, essais avec un vrai export, faux dossiers).** Conseils de Claude, pris par défaut ; ceux marqués « à lui dire » changent quelque chose pour le joueur :
+- **Un seul projet, deux exports** : le bureau est le même code, avec l'option « bureau » (project.godot, réglages `.bureau`). Il n'emporte que ce qui lui sert : 112 Mo, au lieu de 160 Mo pour le jeu. Un test compare la liste
+  de ce qu'il emporte à ce que son code demande. Ses journaux vont dans `OrbMeka-bureau/moteur`.
+- **Un seul fichier .exe** (à lui dire : 112 Mo à télécharger) : sûr s'il dessine en gl_compatibility (0 arrêt brutal sur 154 premiers départs, contre 14 sur 44 avec le rendu du jeu sans sa DLL).
+- **Pendant la partie** : le moteur ne sait pas cacher sa fenêtre, et la réduire ne rend pas de mémoire. Un gardien sans fenêtre attend la fin du jeu et fait le travail important : 70 à 110 Mo (à lui dire).
+- **Une place fixe** : `OrbMeka-bureau/programme/OrbMeka-Bureau.exe`, toujours la plus récente, visée par les raccourcis ; les autres dans `programme/versions/<version>/`. Au premier départ, il s'y copie (à lui dire). Une nouvelle
+  version ne prend la place fixe qu'une fois ouverte : si elle ne s'ouvre pas, celle qui marche reste.
+- **Publication** : dans la Release de chaque version du jeu, `OrbMeka-Bureau.exe` et `OrbMeka-Bureau-0.1.zip` (pour les mises à jour). Jamais un nom qui finit par `windows.zip`, ni le bureau dans le zip du jeu : les anciens launchers
+  le prendraient pour le jeu. La 0.1 cherche ce zip dans toutes les Releases, quel que soit leur nom.
+- **`OrbMeka.exe` ouvre directement le jeu**, en gardant ses questions (anciens mondes, passage à la nouvelle version, « Attention »), qui ne se montrent que s'il le faut. « Quitter le jeu » le ferme alors (à lui dire : avant,
+  retour au bureau). Rien ne change sur le Web.
+- **Danger trouvé pour les mondes** : un bureau lancé par le jeu prendrait « Mon jeu » pour le dossier OrbMeka. Le jeu lui rend le vrai dossier, et le bureau vérifie avant d'écrire quoi que ce soit.
+
+## 0.1.3.10 : joueurs et finitions, effort élevé ; fin de la série
+
+Tous les tests GitHub. À décider avec l'utilisateur avant de commencer : les profils.
+
+Stockage, sons et « Mods » y sont aussi (son choix, 27.12). Avec eux, ce lot dépasse 8 points : conseil, le couper en deux, 0.1.3.10 et 0.1.3.11 ; à décider avec lui à ce moment-là.
+
 **Stockage :**
 
+- [ ] Combien de zips de sauvegarde garder : 10 par défaut, un autre nombre, ou tous (son choix, 27.12 ; zip_backup.gd : kept, set_kept).
 - [ ] La place prise est le choix du joueur : rien n'est interdit. Le launcher prévient seulement à partir de 3 Go (son choix du 25.12 ; avant : 2 Go conseillés).
 - [ ] La place prise par tout le jeu se voit (idée de l'utilisateur, 25.12) : « 1,00 sur 3 Go » jusqu'à 3 Go, puis seulement « 5,00 Go ». Les 3 Go sont un avertissement, jamais une limite. Où (son
       choix) : dans les paramètres du bureau (engrenage de l'écran de départ), page « Stockage », comptée sans bloquer l'écran. Un même programme montré à plusieurs endroits (liens physiques)
@@ -332,14 +370,10 @@ grosse : 0.1.3.7 les fichiers et « Réparer », 0.1.3.8 le bureau à part, 0.1.
 
 **Bureau :**
 
-- [ ] Des sons sur les boutons du bureau, d'Instances et du Launcher (#447, demande de l'utilisateur, 25.12).
-- [ ] **Mods, seulement préparer le terrain** (demande de l'utilisateur, 26.12, #443) : décider comment leurs dossiers seront rangés dans l'explorateur, dans chaque instance, à côté de `mondes` et
-      `parametres` ; un texte y dit « Disponible à partir de la version 0.2 ». Le jeu ne lit rien. Écrire d'abord l'organisation avec lui, puis créer le dossier : un dossier déjà créé ne se
-      renomme plus sans risque. Les vrais mods : 0.2.
+- [ ] Des sons sur les boutons du bureau et de toutes ses applications (#447, demande de l'utilisateur, 25.12), avec un volume à lui, muet compris.
+- [ ] **Une application « Mods » qui annonce la 0.2** (#443 ; son dernier choix, 26.12) : une image de dossier et « Disponible à partir de la version 0.2 ». Aucun dossier `mods` n'est créé, rien n'est lu.
 
-## 0.1.3.9 : joueurs et finitions, effort élevé ; fin de la série
-
-Tous les tests GitHub. À décider avec l'utilisateur avant de commencer : les profils.
+**Joueurs et finitions :**
 
 - [ ] Profils de joueurs (#271). Idée de l'utilisateur (26.12) : **deux sortes**. Dans les instances, une autre personne a sa propre liste d'instances (mondes et réglages à elle). Dans le jeu, seulement des
       réglages, avec les mêmes mondes. À décider : leurs deux noms, et si les deux viennent dans la même version.

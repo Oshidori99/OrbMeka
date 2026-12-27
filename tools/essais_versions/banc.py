@@ -22,7 +22,7 @@ NOUVELLE = re.search(r'config/version="([^"]+)"', (DEPOT / "project.godot").read
 CODE_PRET = NOUVELLE
 # « --actuel 0.1.3.5 » : le code de ce tag à la place de celui du dépôt (pour essayer le banc lui-même pendant que quelqu'un écrit le jeu).
 A_LA_PLACE = ""
-ENSEMBLE = 3
+ENSEMBLE = int(os.environ.get("ESSAIS_ENSEMBLE", 3))
 _programmes = threading.Semaphore(ENSEMBLE)
 # Qui en veut deux d'un coup (un launcher et la version qu'il lance) les prend sans que personne ne passe entre les deux.
 _entree = threading.Lock()

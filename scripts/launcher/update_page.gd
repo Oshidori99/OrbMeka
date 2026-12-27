@@ -1,6 +1,6 @@
 extends Control
 # « Attention », avant de ranger autrement les dossiers du joueur (0.1.3.7, #464, demande de l'utilisateur) : au premier départ d'une version du jeu qui les change de
-# place, ouverte sans launcher (lui, il a déjà posé la question : launcher_page.gd, _ask_backup). instances.gd (begin) s'est arrêté avant de toucher à quoi que ce
+# place, ouverte sans launcher (lui, il a déjà prévenu et tout sauvegardé : launcher_page.gd, _ask_backup et _zip_first). instances.gd (begin) s'est arrêté avant de toucher à quoi que ce
 # soit ; tant que le joueur n'a pas répondu, rien ne bouge et rien ne s'écrit, sauf la sauvegarde s'il la demande.
 # Ce qui va bouger : file_rules.gd (to_ask). La sauvegarde : backup.gd, dans un fil. Cette page ne range rien elle-même : start_screen.gd rappelle Instances.go_on.
 # Rien du jeu ici : l'écran de départ s'en sert.

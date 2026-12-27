@@ -7,6 +7,7 @@ const Launcher = preload("res://scripts/menus/launcher.gd")
 const Instances = preload("res://scripts/launcher/instances.gd")
 const Repair = preload("res://scripts/launcher/repair.gd")
 const Elsewhere = preload("res://scripts/launcher/repair_elsewhere.gd")
+const ZipFiles = preload("res://scripts/launcher/zip_files.gd")
 
 var folder := ""
 var trial := ""
@@ -122,6 +123,15 @@ func _run() -> void:
 	if inside(old_place):
 		copy(Instances.common, old_place)
 		write(old_place.path_join("mondes/Cabane du lac/monde.json"), "")
+	var packed := trial.path_join("Avant le zip")
+	var zip := trial.path_join("Mes sauvegardes.zip")
+	if inside(packed) and inside(zip):
+		copy(old_place, packed.path_join("OrbMeka"))
+		copy(old_place.path_join("mondes/Le vieux moulin"), packed.path_join("Monde de papa"))
+		write(packed.path_join("Photos/vacances.txt"), "…")
+		var why: String = ZipFiles.pack(packed, zip)
+		if not why.is_empty():
+			printerr(why)
 	screen = load("res://scenes/start.tscn").instantiate()
 	screen.online = false
 	root.add_child(screen)
@@ -185,6 +195,8 @@ func _run() -> void:
 		page.ask_folder = func(then: Callable) -> void: then.call(old_place)
 		page.open()
 		page.other_button.pressed.emit()
+		# Un dossier, pas un zip (0.1.3.8, #482).
+		page.question.folder_button.pressed.emit()
 		await wait(page)
 		await shot("9_un_autre_dossier" + suffix)
 		page.question.yes_button.pressed.emit()
@@ -195,8 +207,20 @@ func _run() -> void:
 		await shot("10_repris" + suffix)
 		page.ask_folder = func(then: Callable) -> void: then.call(trial.path_join("Photos"))
 		page.choose_button.pressed.emit()
+		page.question.folder_button.pressed.emit()
 		await wait(page)
 		await shot("11_refuse" + suffix)
+		# Un zip, et sa copie réparée à part (0.1.3.8, #482) ; ce qui n'est pas repris est dit.
+		page.choose_button.pressed.emit()
+		await shot("12_dossier_ou_zip" + suffix)
+		page.ask_zip = func(then: Callable) -> void: then.call(zip)
+		page.question.zip_button.pressed.emit()
+		await wait(page)
+		page.question.apart_button.pressed.emit()
+		await shot("13_a_part" + suffix)
+		page.question.yes_button.pressed.emit()
+		await wait(page)
+		await shot("14_repare_a_part" + suffix)
 	root.remove_child(screen)
 	screen.free()
 	# Gardée jusqu'au bout, cette fonction arrêterait le programme brutalement.

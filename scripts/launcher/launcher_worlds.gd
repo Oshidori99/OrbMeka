@@ -4,6 +4,7 @@ extends ColorRect
 # - au retour : pour chaque monde joué là-bas, garder la partie ou revenir à avant.
 # Et celles des instances (0.1.3.3, #442) : version trop ancienne, nouvelle instance, nom et place, mondes à copier.
 # 0.1.3.6 (#448) : trois gros boutons en image pour les anciens mondes, et la barre d'un long travail.
+# 0.1.3.8 (#482) : où ranger les zips, et « Tout est sauvegardé ».
 # Il ne fait que demander : les copies elles-mêmes sont faites par launcher_page.gd avec scripts/world/world_copies.gd.
 # Échap et le bouton choisi au départ ne changent jamais rien.
 const Notes = preload("res://scripts/launcher/launcher_notes.gd")
@@ -30,6 +31,9 @@ var safe_button: Button
 var attach_sound := Callable()
 var _back := Callable()
 var _from: Control
+# Le deuxième clic d'un double clic tomberait sur la question qui vient d'arriver sous la souris : il ne compte pas (0.1.3.8, #482).
+const DOUBLE_CLICK_MS := 600
+var _shown_at := 0
 
 func _init() -> void:
 	name = "WorldQuestions"
@@ -73,7 +77,9 @@ func _init() -> void:
 	resized.connect(_fit)
 
 func _input(event: InputEvent) -> void:
-	if is_visible_in_tree() and event.is_action_pressed("ui_cancel") and not event.is_echo():
+	if event is InputEventMouseButton and event.pressed and event.double_click and is_visible_in_tree() and Time.get_ticks_msec() - _shown_at < DOUBLE_CLICK_MS:
+		get_viewport().set_input_as_handled()
+	elif is_visible_in_tree() and event.is_action_pressed("ui_cancel") and not event.is_echo():
 		get_viewport().set_input_as_handled()
 		if not safe_button.disabled:
 			safe_button.pressed.emit()
@@ -134,19 +140,34 @@ func show_choices(choices: Array, pick: Callable, words := "") -> void:
 func ask(words: String, more: String, answers: Array, cancel := "Annuler", image := "") -> void:
 	_clear(words)
 	if not image.is_empty():
-		var picture := TextureRect.new()
-		picture.texture = MenuImages.texture(image)
-		picture.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-		picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		picture.custom_minimum_size.y = 84
-		rows.add_child(picture)
+		_picture(image)
 	text.text = more
 	for answer: Array in answers:
 		_button(answer[0], func() -> void:
 			close()
 			answer[1].call()).tooltip_text = answer[2] if answer.size() > 2 else ""
 	_safe(cancel, close)
+	_show()
+
+func _picture(image: String) -> void:
+	var picture := TextureRect.new()
+	picture.texture = MenuImages.texture(image)
+	picture.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	picture.custom_minimum_size.y = 84
+	rows.add_child(picture)
+
+# Le zip est fait (0.1.3.8, #482) : où il est, et la suite en gros, loin de la place d'« Arrêter » ; look le montre sans rien refermer.
+func show_saved(words: String, more: String, go_on: String, go: Callable, look: Callable, later: Callable) -> void:
+	_clear(words)
+	_picture("launcher_tout_sauvegarder")
+	_line(more)
+	var big := _button(go_on, go, rows)
+	big.theme_type_variation = "OrbLaunch"
+	big.custom_minimum_size.y = 72
+	_button("Voir la sauvegarde", look)
+	_safe("Plus tard", later)
 	_show()
 
 # Une ancienne version du jeu dans une instance (0.1.3.5, #445, textes et boutons choisis par l'utilisateur) : ce que ça risque, et le plus sûr en gros.
@@ -695,6 +716,7 @@ func _show() -> void:
 	if not visible:
 		_from = get_viewport().gui_get_focus_owner()
 	visible = true
+	_shown_at = Time.get_ticks_msec()
 	text.visible = not text.text.is_empty()
 	scroll.scroll_vertical = 0
 	focus_first()

@@ -97,25 +97,27 @@ static func made() -> Array:
 	return result
 
 # Dans un fil. progress.call(fait, total), en octets. Le dossier fait, ou "" (last_error) : rien n'a changé.
-static func make(progress := Callable()) -> String:
+# finish (0.1.3.8, #482 : zip_backup.gd) : appelé avec ce travail et son nom, à la place de donner ce nom au brouillon, qui s'en va ensuite ; il rend "", ou pourquoi il n'a
+# pas pu, et met dans work.path ce qui est rendu.
+static func make(progress := Callable(), finish := Callable()) -> String:
 	if not _turn.try_lock():
 		last_error = BUSY
 		return ""
 	last_error = ""
 	var work := {"draft": "", "path": "", "hold": null, "progress": progress, "done": 0, "total": 0, "told": 0, "numbers": {}, "sum": ""}
-	var wrong := _make(work)
+	var wrong := _make(work, finish)
 	if wrong == KILLED:
 		if work.hold != null:
 			work.hold.close()
 	else:
 		Files.release(work.hold)
-		if not wrong.is_empty() and not work.draft.is_empty():
+		if not work.draft.is_empty() and (not wrong.is_empty() or finish.is_valid()):
 			_erase(work.draft)
 	last_error = wrong
 	_turn.unlock()
 	return work.path if wrong.is_empty() else ""
 
-static func _make(work: Dictionary) -> String:
+static func _make(work: Dictionary, finish: Callable) -> String:
 	if stopping:
 		return STOPPED
 	var home := folder()
@@ -160,6 +162,9 @@ static func _make(work: Dictionary) -> String:
 		return _not_written(work.draft, README, BLOCK)
 	if _step("readme", work.draft):
 		return KILLED
+	if finish.is_valid():
+		work.kept = kept
+		return finish.call(work, name)
 	# Encore ouvert dedans, Windows refuserait de lui donner son nom.
 	Files.release(work.hold)
 	work.hold = null
@@ -615,7 +620,8 @@ static func _write_readme(path: String, note: Dictionary) -> bool:
 		"- instances : « Mon jeu » et tes autres instances ;",
 		"- bureau : les réglages du bureau et de ses applications."] + others + [
 		"Les versions du jeu n'y sont pas : le launcher les retélécharge.", "",
-		"Pour remettre quelque chose :",
+		"Le plus simple : dans OrbMeka, « Réparer », puis « Un autre dossier » : il sait reprendre toute cette sauvegarde.", "",
+		"Pour remettre quelque chose toi-même :",
 		"1. Ferme toutes les fenêtres d'OrbMeka.",
 		"2. Dans l'explorateur, ouvre %APPDATA%\\Godot\\app_userdata (colle cette adresse en haut de la fenêtre).",
 		"   Leurs places là-bas : OrbMeka ; %s pour « instances » ; %s pour « bureau »." % [there.call(Instances.root), Instances.BUREAU],
