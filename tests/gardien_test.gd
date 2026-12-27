@@ -146,6 +146,11 @@ func shape(path: String) -> Dictionary:
 		if name.get_file() == Copies.NOTE:
 			var note := Folders.read(path.path_join(name))
 			said = str([note.get("version"), note.get("raison"), note.get("empreinte")])
+		elif name.trim_suffix(".tmp") == Folders.LIST:
+			# Refaite après une coupure (il n'en restait que le .tmp), elle dit la même chose de chaque monde, parfois dans un autre ordre (0.1.3.10).
+			var lines: Array = Folders.read(path.path_join(Folders.LIST)).get("worlds", []).map(func(line: Dictionary) -> String: return JSON.stringify(line, "", true))
+			lines.sort()
+			said = "\n".join(lines)
 		# Coupé juste avant qu'il ne reprenne son nom : lu quand même (safe_files.gd : found).
 		var place := dated.sub(name if all.has(name.trim_suffix(".tmp")) else name.trim_suffix(".tmp"), "/copie$1", true)
 		result[place] = result.get(place, []) + [said]
@@ -364,7 +369,9 @@ func _check_guard_cuts() -> void:
 		"a first world has moved": func(path: String, _place: String) -> bool: return _moved(path) < 2,
 		"the last one has moved": func(path: String, _place: String) -> bool: return _moved(path) == 0,
 		"the note has its name back": func(path: String, _place: String) -> bool: return FileAccess.file_exists(launcher_of(path).path_join(Page.RETURN_FILE)),
-		"the note is read": func(path: String, _place: String) -> bool: return not FileAccess.file_exists(launcher_of(path).path_join(Page.PLAYING_FILE)) and not text(launcher_of(path).path_join(Page.RETURN_FILE)).contains("lignes"),
+		# Écrite en entier, à sa place (0.1.3.10). Coupé entre l'ancienne et la nouvelle (un instant), il ne reste que son .tmp, qui ne compte exprès jamais (world_copies.gd :
+		# _read_note) : les mondes sont entiers, seule la question au joueur manque. L'essai tombait parfois là.
+		"the note is read": func(path: String, _place: String) -> bool: return not FileAccess.file_exists(launcher_of(path).path_join(Page.PLAYING_FILE)) and FileAccess.file_exists(launcher_of(path).path_join(Page.RETURN_FILE)) and not text(launcher_of(path).path_join(Page.RETURN_FILE)).contains("lignes"),
 	}
 	for step: String in steps:
 		var name := "garde%d" % steps.keys().find(step)

@@ -56,15 +56,16 @@ func _run() -> void:
 	current_scene = screen
 	# Rien ne se prépare tout seul pendant que l'essai regarde les pages ; repris plus bas (« Au calme »).
 	screen.set_process(false)
-	# Sans instances (Web, ici) : les mêmes cinq panneaux, Instances et Poubelle à regarder seulement (0.1.3.6) ; avec elles : tests/instances_test.gd.
+	# Sans instances (Web, ici) : les mêmes sept panneaux, ceux de Windows à regarder seulement (0.1.3.6) ; avec elles : tests/instances_test.gd.
 	var shown: Array = screen.tiles.values().filter(func(tile: Button) -> bool: return tile.is_visible_in_tree())
-	check(screen.tile_names.values().map(func(label: Label) -> String: return label.text) == ["Jouer", "Instances", "Launcher", "Rapport de plantage", "Poubelle", "Réparer"] and shown.size() == 6 and screen.app == null, "six applications at once, before the game")
+	check(screen.tile_names.values().map(func(label: Label) -> String: return label.text) == ["Jouer", "Instances", "Launcher", "Rapport de plantage", "Poubelle", "Réparer", "Mods"] and shown.size() == 7 and screen.app == null, "seven applications at once, before the game")
 	for index in range(4):
 		await process_frame
 	var place := func(id: String) -> Rect2: return screen.tiles[id].get_global_rect()
 	check(place.call("instances").end.x < place.call("launcher").position.x and place.call("launcher").end.x < place.call("crash").position.x and shown.all(func(tile: Button) -> bool: return root.get_visible_rect().encloses(tile.get_global_rect())), "in three columns, inside the screen")
 	check(place.call("launcher").end.y < place.call("play").position.y and place.call("crash").end.y < place.call("trash").position.y and absf(place.call("play").size.y - place.call("launcher").size.y) < 4.0, "Jouer under the launcher, half of the column; the Poubelle under the crash report")
 	check(place.call("instances").end.y < place.call("repair").position.y and is_equal_approx(place.call("instances").position.x, place.call("repair").position.x) and absf(place.call("repair").size.y - place.call("play").size.y) < 4.0, "« Réparer » under Instances, as big as Jouer")
+	check(place.call("trash").end.y < place.call("mods").position.y and absf(place.call("mods").end.y - place.call("play").end.y) < 2.0 and screen.tile_notes.mods.is_visible_in_tree(), "« Mods » under the Poubelle, down to the same line")
 	check(not place.call("crash").intersects(screen.quit_button.get_global_rect()), "the cross never sits on a panel")
 	# Le plus grand texte : rien ne dépasse d'un panneau.
 	screen.settings.values.text_px = 27
@@ -72,6 +73,13 @@ func _run() -> void:
 	for index in range(6):
 		await process_frame
 	check(screen.tiles.keys().all(func(id: String) -> bool: return [screen.tile_names[id], screen.tile_notes[id]].all(func(label: Label) -> bool: return not label.visible or place.call(id).encloses(label.get_global_rect()))), "the biggest text stays inside its panel")
+	check(screen.tiles.values().all(func(tile: Button) -> bool: return root.get_visible_rect().encloses(tile.get_global_rect())), "and the panels inside the screen")
+	var mods_words: String = load("res://scripts/launcher/mods_page.gd").when()
+	check(screen.tile_notes.mods.is_visible_in_tree() or screen.tiles.mods.tooltip_text == mods_words, "too long for its panel: under the mouse")
+	screen.tiles.mods.pressed.emit()
+	for index in range(3):
+		await process_frame
+	check(screen.mods_page.words.text == mods_words and root.get_visible_rect().encloses(screen.mods_page.words.get_global_rect()), "and always on its page")
 	screen.settings.values.text_px = 14
 	screen.open("start")
 	# Ce qui n'existe que sur Windows : écrit dessous ; un clic ouvre le vrai menu, à regarder, avec des exemples (windows_preview.gd).
@@ -142,7 +150,25 @@ func _run() -> void:
 	# 0.1.3.3 : l'engrenage de chaque application, et sa page vide, dont on sort toujours.
 	var gear_place: Rect2 = screen.gears.start.get_global_rect()
 	check(gear_place.position.x < 60.0 and gear_place.end.y < place.call("instances").position.y and not screen.options.visible, "the gear, top left, above the panels")
-	for id: String in ["start", "crash"]:
+	# Celui du bureau montre « Stockage » (0.1.3.10, #458), avec des exemples.
+	screen.gears.start.pressed.emit()
+	for index in range(3):
+		await process_frame
+	check(screen.options_top.text == "Stockage" and screen.preview.visible and screen.option_pages.start.is_visible_in_tree() and not screen.option_pages.start.found.is_empty() and screen.option_pages.start.save_button.is_visible_in_tree(), "Stockage, with examples")
+	screen.option_pages.start.save_button.pressed.emit()
+	check(screen.preview.title.text == "« %s » : seulement sur Windows" % screen.option_pages.start.save_button.tooltip_text and screen.page == "options", "looking only: " + screen.preview.title.text)
+	await press_escape()
+	check(screen.page == "start" and not screen.preview.visible, "Escape: the desk")
+	# Le « Rapport de plantage » (#313) aussi : un exemple, rien de lu ni d'écrit.
+	screen.tiles.crash.pressed.emit()
+	for index in range(3):
+		await process_frame
+	check(screen.page == "crash" and screen.preview.visible and screen.crash_page.reading.is_visible_in_tree() and screen.crash_page.rows.size() == screen.crash_page.examples.size() and not screen.crash_page.words.text.is_empty(), "Rapport de plantage, with an example")
+	screen.crash_page.copy_button.pressed.emit()
+	check(screen.preview.title.text.ends_with("seulement sur Windows") and not screen.crash_page.status.text.begins_with("Copié"), "looking only too: " + screen.preview.title.text)
+	await press_escape()
+	check(screen.page == "start" and not screen.preview.visible, "Escape: the desk again")
+	for id: String in ["crash"]:
 		screen.open(id)
 		screen.gears[id].pressed.emit()
 		check(screen.page == "options" and screen.options.is_visible_in_tree() and screen.options_title.is_visible_in_tree() and screen.options_title.text == screen.OPTIONS[id] and screen.options.is_ancestor_of(root.gui_get_focus_owner()), "its own page: " + screen.OPTIONS[id])

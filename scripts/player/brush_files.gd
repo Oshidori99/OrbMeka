@@ -10,13 +10,17 @@ const SAVED := "pinceaux-enregistres"
 const MOST := 48
 const FOLDERS_MOST := 12
 const VERSION := 1
+# Après un read qui ne rend rien : vrai si un autre programme tenait un de ces fichiers (un antivirus). Ils ne sont ni absents ni abîmés : rien ne doit s'écrire
+# sans les avoir relus (0.1.3.10, #484).
+static var held := false
 
 # {"choisi": place, "en_cours", "dossiers": [noms], "pinceaux": [pinceaux]} ; {} : absent ou illisible.
 # shapes : les formes connues ; un pinceau d'une autre forme (version plus récente) n'est pas lu, donc ni réécrit ni enlevé (0.1.3.6).
 static func read(path: String, known: Dictionary, shapes := []) -> Dictionary:
 	known.clear()
-	var data := _json(path)
-	if path.get_file() != TIDY:
+	held = false
+	var data := _json(_text(path))
+	if held or path.get_file() != TIDY:
 		return data
 	var place := path.get_base_dir().path_join(SAVED)
 	if data.is_empty() and not DirAccess.dir_exists_absolute(place):
@@ -38,18 +42,23 @@ static func read(path: String, known: Dictionary, shapes := []) -> Dictionary:
 	for folder: String in [""] + Array(DirAccess.get_directories_at(place)):
 		for file in DirAccess.get_files_at(place.path_join(folder)):
 			var added := folder.path_join(file) if not folder.is_empty() else file
-			if file.get_extension().to_lower() == "json" and not added.to_lower() in seen and _json(place.path_join(added)).get("forme") is String:
+			if file.get_extension().to_lower() == "json" and not added.to_lower() in seen and _json(_text(place.path_join(added))).get("forme") is String:
 				if not folder.is_empty() and not folder.to_lower() in known_folders:
 					if folders.size() >= FOLDERS_MOST:
 						continue
 					folders[folder] = folder
 					known_folders.append(folder.to_lower())
 				files.append(added)
+			if held:
+				return {}
 	result.dossiers = folders.values()
 	for index in files.size():
 		var file: String = files[index]
-		var words := FileAccess.get_file_as_string(place.path_join(file)) if FileAccess.file_exists(place.path_join(file)) else ""
-		var brush: Dictionary = _json(place.path_join(file)) if not words.is_empty() else {}
+		var words := _text(place.path_join(file))
+		if held:
+			known.clear()
+			return {}
+		var brush := _json(words)
 		if not brush.get("forme") is String or result.pinceaux.size() >= MOST or not (shapes.is_empty() or brush.forme in shapes):
 			continue
 		if index >= listed or str(brush.get("nom", "")).strip_edges().is_empty():
@@ -65,7 +74,8 @@ static func read(path: String, known: Dictionary, shapes := []) -> Dictionary:
 	return result
 
 # Les nouveaux d'abord, puis l'ordre, et seulement alors ceux qui n'existent plus s'en vont : coupé au milieu, rien n'est perdu.
-static func write(path: String, data: Dictionary, known: Dictionary) -> bool:
+# source : le fichier d'où viennent ces pinceaux, s'ils changent de place.
+static func write(path: String, data: Dictionary, known: Dictionary, source := "") -> bool:
 	if path.get_file() != TIDY:
 		return _store(path, JSON.stringify(data, "\t"))
 	var place := path.get_base_dir().path_join(SAVED)
@@ -90,18 +100,25 @@ static func write(path: String, data: Dictionary, known: Dictionary) -> bool:
 		var folder: String = folder_of.get(str(brush.get("dossier", "")), "")
 		brush.erase("dossier")
 		var start := folder + "/" if not folder.is_empty() else ""
+		var words := JSON.stringify(brush, "\t")
+		# Un autre fichier du joueur garde son nom ; le même pinceau, resté d'un rangement coupé, ne se fait pas deux fois.
 		var file := _free(start + safe(str(brush.get("nom", ""))), ".json", func(each: String) -> bool:
-			return used.has(each.to_lower()) or (FileAccess.file_exists(place.path_join(each)) and not each.to_lower() in owned))
+			return used.has(each.to_lower()) or (FileAccess.file_exists(place.path_join(each)) and not each.to_lower() in owned and _text(place.path_join(each)) != words))
 		used[file.to_lower()] = true
 		order.append(file)
-		words_of[file] = JSON.stringify(brush, "\t")
+		words_of[file] = words
 		if data.get("choisi") is int and data.choisi == index or data.get("choisi") is float and int(data.choisi) == index:
 			chosen = file
+	var made := []
 	for file: String in words_of:
-		if known.get(file) != words_of[file] and not _store(place.path_join(file), words_of[file]):
-			return false
+		if known.get(file) == words_of[file]:
+			continue
+		if not FileAccess.file_exists(place.path_join(file)):
+			made.append(place.path_join(file))
+		if not _store(place.path_join(file), words_of[file]):
+			return _undo(made, path, source)
 	if not _store(path, JSON.stringify({"version": VERSION, "choisi": chosen, "en_cours": data.get("en_cours", {}), "dossiers": folders, "ordre": order}, "\t")):
-		return false
+		return _undo(made, path, source)
 	var left := {}
 	for file: String in known:
 		if not used.has(file.to_lower()) or (not words_of.has(file) and _two_files(place, file, words_of)):
@@ -115,6 +132,16 @@ static func write(path: String, data: Dictionary, known: Dictionary) -> bool:
 	known.clear()
 	known.merge(words_of)
 	return true
+
+# Raté en route (un fichier tenu) : les pinceaux faits à l'instant seraient en double la prochaine fois. Enlevés seulement si l'ancienne liste, ou le fichier d'où
+# ils viennent, est bien là.
+static func _undo(made: Array, path: String, source: String) -> bool:
+	if FileAccess.file_exists(path) or FileAccess.file_exists(source):
+		for file: String in made:
+			for each: String in [file, file + ".tmp"]:
+				if FileAccess.file_exists(each):
+					DirAccess.remove_absolute(ProjectSettings.globalize_path(each))
+	return false
 
 # « Grand » et « grand » : un seul fichier sous Windows, deux ailleurs ; l'ancien ne s'en va que si l'on voit vraiment les deux.
 static func _two_files(place: String, file: String, words_of: Dictionary) -> bool:
@@ -143,15 +170,23 @@ static func _free(name: String, end: String, taken: Callable) -> String:
 static func _inside(name: String) -> bool:
 	return not name.is_empty() and not name.begins_with(".") and not name.contains("/") and not name.contains("\\") and not name.contains(":")
 
-static func _json(path: String) -> Dictionary:
+static func _text(path: String) -> String:
+	var place := Files.found(path)
+	if place.is_empty():
+		return ""
+	var file := Files.open_read(place)
+	held = held or file == null
+	return "" if file == null else file.get_as_text()
+
+static func _json(words: String) -> Dictionary:
 	var parser := JSON.new()
-	if FileAccess.file_exists(path) and parser.parse(FileAccess.get_file_as_string(path)) == OK and parser.data is Dictionary:
-		return parser.data
-	return {}
+	return parser.data if parser.parse(words) == OK and parser.data is Dictionary else {}
 
 # D'abord à côté, puis à sa place : jamais un fichier à moitié écrit.
 static func _store(path: String, words: String) -> bool:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(path.get_base_dir()))
+	if not Files.can_replace(path):
+		return false
 	var file := FileAccess.open(path + ".tmp", FileAccess.WRITE)
 	if file == null:
 		return false

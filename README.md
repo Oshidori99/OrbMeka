@@ -1,4 +1,4 @@
-# OrbMeka™ 0.1.3.9
+# OrbMeka™ 0.1.3.10
 
 Jeu de construction et d'exploration en 3D : un monde au terrain lisse, à creuser, à sculpter et à explorer.
 
@@ -27,13 +27,16 @@ Le jeu complet est sur **Windows**. Dans un navigateur, on peut jouer, mais :
 | Instances et « Mon jeu » : plusieurs jeux séparés | ✅ | ❌ |
 | Poubelle : reprendre un monde supprimé (60 jours par défaut, à choisir : de 7 jours à toujours) | ✅ | ❌ effacé pour toujours |
 | « Réparer » les mondes et les instances | ✅ | ❌ |
+| Stockage : voir la place prise, supprimer une sauvegarde, vider le cache | ✅ | ❌ |
+| Rapport de plantage, et relancer le jeu en réglages légers | ✅ | ❌ |
+| « Mods » : rien encore, peut-être à partir de la version du jeu 0.2 | ❌ | ❌ |
 | Installer et lancer une autre version du jeu | ✅ | ❌ |
 | De vrais dossiers de mondes, ouverts dans l'explorateur | ✅ | ❌ |
 | Choisir la sortie du son ; son étouffé sous l'eau, écho des grottes | ✅ | ❌ |
 | Régler la résolution 3D, essayer sans limite d'images par seconde | ✅ | ❌ |
 
-- **Sur Windows**, les instances, la Poubelle, « Réparer » et les autres versions du jeu sont dans OrbMeka Bureau.
-- **Instances, Poubelle et « Réparer » se regardent quand même** sur le Web : leurs vrais menus, avec des exemples.
+- **Sur Windows**, les instances, la Poubelle, « Réparer », Stockage, le rapport de plantage et les autres versions du jeu sont dans OrbMeka Bureau.
+- **Instances, Poubelle, « Réparer », Stockage et Rapport de plantage se regardent quand même** sur le Web : leurs vrais menus, avec des exemples.
 - **Tes mondes du Web sont dans le navigateur** : effacer ses données les efface aussi.
 - Au départ, le Web voit moins loin et sans ombres, pour rester fluide : à changer dans Paramètres → Vidéo.
 
@@ -124,3 +127,4 @@ Objectif : aucun risque juridique, ni en droit suisse ou européen, ni vis-à-vi
   copier ni le réutiliser. Les idées (menus, mécaniques…) peuvent être refaites autrement, en citant « OrbMeka, de WERLEN Kélian (Oshidori99) ». Les éléments de tiers gardent leur licence.
 - Données personnelles : aucune collecte sans nécessité (protection des données suisse / RGPD).
   Le jeu n'envoie aucune donnée. Sous Windows, OrbMeka Bureau et le jeu lisent seulement la liste des versions et leurs notes sur GitHub, et y téléchargent celles que tu demandes (adresse IP visible par GitHub, comme toute visite). Sauvegardes : sur l'appareil du joueur.
+  Rapport de plantage (Windows) : un texte gardé sur le PC, jamais envoyé ; le nom du joueur et les adresses de ses dossiers y sont remplacés par « … ». Les 10 derniers sont gardés.

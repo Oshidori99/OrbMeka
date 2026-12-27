@@ -3,7 +3,7 @@
 Le plan de la série, version par version, avec les choix déjà faits. À lire avant chaque version, et à mettre à jour dès qu'un choix change.
 Cases : [x] fait, [ ] à faire. Le détail reste dans les issues GitHub.
 
-Mis à jour le 27.12.2026. Dernière version publiée : 0.1.3.9 ; la suivante : 0.1.3.10, à planifier avec lui.
+Mis à jour le 27.12.2026. Dernière version publiée : 0.1.3.9 ; en cours : 0.1.3.10 (« vas-y » du 27.12) ; ensuite 0.1.3.11, fin de la série.
 
 ## Les mots
 
@@ -353,41 +353,50 @@ Tous les tests GitHub, et le grand test des données. Reprise le 27.12.2026. Pub
   retour au bureau). Rien ne change sur le Web.
 - **Danger trouvé pour les mondes** : un bureau lancé par le jeu prendrait « Mon jeu » pour le dossier OrbMeka. Le jeu lui rend le vrai dossier, et le bureau vérifie avant d'écrire quoi que ce soit.
 
-## 0.1.3.10 : joueurs et finitions, effort élevé ; fin de la série
+## 0.1.3.10 : stockage, plantage et finitions, effort élevé
 
-Tous les tests GitHub. À décider avec l'utilisateur avant de commencer : les profils.
+Coupée en deux le 27.12, avec son accord : « Joueurs », le seul qui touche aux instances, va dans la 0.1.3.11, avec les fichiers d'essais rangés et tous les tests GitHub. Ses choix du 27.12 :
 
-Stockage, sons et « Mods » y sont aussi (son choix, 27.12). Avec eux, ce lot dépasse 8 points : conseil, le couper en deux, 0.1.3.10 et 0.1.3.11 ; à décider avec lui à ce moment-là.
+- [x] **Pas de panneau d'attention** (#487) : aucun fichier ne change de place. La règle « toute la série en a un » s'arrête à la 0.1.3.9 ; ensuite, seulement si l'historique de la version le dit. Donc pas de zip automatique avant
+      d'y jouer ; les mondes d'une instance restent copiés avant son changement de version. OrbMeka Bureau 0.1 et les anciens launchers montrent encore le jaune. Pour la 0.1.3.11 : à décider avec lui.
+- [x] « Tout sauvegarder » fait un zip (#483) : au même endroit que les zips automatiques, mais jamais effacé tout seul, et pas compté dans les 10.
+- [x] Un fichier de réglages occupé un instant ne les remet plus à zéro (#484).
+- Stockage : un clic sur « Mondes » ou « Copies » ouvre l'instance concernée.
+- « Mods » sur le bureau : un petit panneau à droite, sous la Poubelle (son choix sur image, 27.12).
 
 **Stockage :**
 
-- [ ] Combien de zips de sauvegarde garder : 10 par défaut, un autre nombre, ou tous (son choix, 27.12 ; zip_backup.gd : kept, set_kept).
-- [ ] La place prise est le choix du joueur : rien n'est interdit. Le launcher prévient seulement à partir de 3 Go (son choix du 25.12 ; avant : 2 Go conseillés).
-- [ ] La place prise par tout le jeu se voit (idée de l'utilisateur, 25.12) : « 1,00 sur 3 Go » jusqu'à 3 Go, puis seulement « 5,00 Go ». Les 3 Go sont un avertissement, jamais une limite. Où (son
+- [x] Combien de zips de sauvegarde garder : 10 par défaut, un autre nombre, ou tous (son choix, 27.12 ; zip_backup.gd : kept, set_kept).
+- [x] La place prise est le choix du joueur : rien n'est interdit. Le launcher prévient seulement à partir de 3 Go (son choix du 25.12 ; avant : 2 Go conseillés).
+- [x] La place prise par tout le jeu se voit (idée de l'utilisateur, 25.12) : « 1,00 sur 3 Go » jusqu'à 3 Go, puis seulement « 5,00 Go ». Les 3 Go sont un avertissement, jamais une limite. Où (son
       choix) : dans les paramètres du bureau (engrenage de l'écran de départ), page « Stockage », comptée sans bloquer l'écran. Un même programme montré à plusieurs endroits (liens physiques)
       ne compte qu'une fois.
-- [ ] Les sauvegardes de « Tout sauvegarder » y sont bien visibles (demande de l'utilisateur, 26.12) : date, version du jeu, taille, ouvrir, supprimer.
-- [ ] La page montre ce qui prend de la place (versions du jeu, instances, mondes, copies de sécurité, sauvegardes, cache), et un clic ouvre la page qui sait déjà le supprimer, avec ses protections ; seul le
+- [x] Les sauvegardes de « Tout sauvegarder » y sont bien visibles (demande de l'utilisateur, 26.12) : date, version du jeu, taille, ouvrir, supprimer.
+- [x] La page montre ce qui prend de la place (versions du jeu, instances, mondes, copies de sécurité, sauvegardes, cache), et un clic ouvre la page qui sait déjà le supprimer, avec ses protections ; seul le
       cache, qui se refait tout seul, s'efface directement là.
 
 **Bureau :**
 
-- [ ] Des sons sur les boutons du bureau et de toutes ses applications (#447, demande de l'utilisateur, 25.12), avec un volume à lui, muet compris.
-- [ ] **Une application « Mods » qui annonce la 0.2** (#443 ; son dernier choix, 26.12) : une image de dossier et « Disponible à partir de la version 0.2 ». Aucun dossier `mods` n'est créé, rien n'est lu.
+- [x] Des sons sur les boutons du bureau et de toutes ses applications (#447, demande de l'utilisateur, 25.12), avec un volume à lui, muet compris.
+- [x] **Une application « Mods » qui annonce la 0.2** (#443 ; son dernier choix, 26.12) : une image de dossier et « Peut-être disponible à partir de la version du jeu 0.2 », en rouge (ses mots, 27.12). Aucun dossier `mods` n'est créé, rien n'est lu.
 
-**Joueurs et finitions :**
+**Finitions :**
 
-- [ ] Profils de joueurs (#271). Idée de l'utilisateur (26.12) : **deux sortes**. Dans les instances, une autre personne a sa propre liste d'instances (mondes et réglages à elle). Dans le jeu, seulement des
-      réglages, avec les mêmes mondes. À décider : leurs deux noms, et si les deux viennent dans la même version.
-- [ ] **Rapport de plantage** (#313) : contenu décidé avec l'utilisateur (26.12), dans l'issue. À l'ouverture, le texte du rapport s'affiche tout de suite, et un bouton ouvre l'explorateur sur son fichier.
-- [ ] Pinceau : le clic droit (une partie de #439, petits angles et formes).
+- [x] **Rapport de plantage** (#313) : contenu décidé avec l'utilisateur (26.12), dans l'issue. À l'ouverture, le texte du rapport s'affiche tout de suite, et un bouton ouvre l'explorateur sur son fichier.
+- Pinceau, le clic droit (#439) : passé en 0.1.6, avec les petits angles et les pentes (son accord, 27.12 ; les mêmes fichiers).
 - Pas de croix dans le menu pause (choix du 25.12) : on ne quitte le jeu que depuis son accueil, jamais d'un clic pendant une partie.
-- [ ] Paramètres : une petite flèche « › » à droite d'un dossier, qui montre tous ses réglages sur une page (« Tout voir »), séparés par de petits traits, comme dans les commandes (#446, idée de
+- [x] Paramètres : une petite flèche « › » à droite d'un dossier, qui montre tous ses réglages sur une page (« Tout voir »), séparés par de petits traits, comme dans les commandes (#446, idée de
       l'utilisateur, 25.12) : Attributs, Vidéo, Son et Paramètres généraux.
-- [ ] Mes mondes, jeu principal : le bouton « Créer un sous-dossier » n'est qu'un « + » ; y mettre un dossier avec un plus vert, comme dans les instances (demande de l'utilisateur, 25.12 ; image
+- [x] Mes mondes, jeu principal : le bouton « Créer un sous-dossier » n'est qu'un « + » ; y mettre un dossier avec un plus vert, comme dans les instances (demande de l'utilisateur, 25.12 ; image
       pinceau_dossier_plus, scripts/menus/app.gd : `new_folder_button`).
 - Barre de chargement régulière (#408) : passée en 0.1.4, comme dans son issue.
-- [ ] Le nom sélectionné dans une case de texte se lit mal en clair, dans les menus du jeu (scripts/menus/ui_theme.gd : `font_selected_color` manque pour LineEdit ; corrigé dans le launcher en 0.1.3.5).
+- [x] Le nom sélectionné dans une case de texte se lit mal en clair, dans les menus du jeu (scripts/menus/ui_theme.gd : `font_selected_color` manque pour LineEdit ; corrigé dans le launcher en 0.1.3.5).
+
+## 0.1.3.11 : « Joueurs », effort élevé ; fin de la série
+
+Tous les tests GitHub. À décider avec lui avant de commencer : les questions à la fin de #271 (code obligatoire ou non, code oublié, un « Mon jeu » par joueur), et si elle a un panneau d'attention.
+
+- [ ] **« Joueurs »** (#271) : chacun voit ses instances, avec un pseudo et un code s'il veut. Contenu décidé le 26.12, dans l'issue. L'autre sorte, « Mes réglages » dans le jeu, est dans la 0.1.4.
 - [ ] **Dossier `.godot` rangé** (demande de l'utilisateur, 26.12) : des chemins de dossiers clairs, plus rien en vrac. Déjà fait : les images par version du jeu
       (`.godot/essais/captures/<version>/<sujet>/`), 10 360 restes de tests par test (`.godot/essais/tests/vieux-restes/`, ancienne place dans `liste.txt`). À faire : 107 fichiers de tests écrivent
       encore dans `res://.godot/` directement ; les faire écrire dans `res://.godot/essais/tests/<test>/`, vidé à chaque lancement (tools/essais.gd), et un test qui le vérifie.

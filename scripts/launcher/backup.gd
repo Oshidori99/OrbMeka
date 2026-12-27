@@ -1,5 +1,7 @@
 extends RefCounted
 # « Tout sauvegarder » (0.1.3.6, demande de l'utilisateur) : une copie de tous les dossiers du jeu, avant une version qui les range autrement.
+# Depuis la 0.1.3.10 (#483), le bouton du launcher en fait un zip (zip_backup.gd), à partir du brouillon d'ici. Seule la page « Attention » (update_page.gd), sans launcher,
+# fait encore un dossier. Les anciens dossiers restent : « Réparer » les lit, et le joueur les supprime lui-même dans « Stockage » (remove).
 # - OrbMeka-bureau/sauvegardes/completes/<date> - version <X.Y.Z>/ : OrbMeka/ (anciennes versions du jeu), instances/, bureau/, NOTE et README.
 # - Pas dedans, car refaits ou retéléchargés tout seuls : versions du jeu, OrbMeka Bureau, liens, effets préparés, cache, journaux (SKIPPED, _skips) ; ni ce
 #   qui est dans la Poubelle, ni les autres sauvegardes.
@@ -8,7 +10,7 @@ extends RefCounted
 # - ce qui est copié est seulement lu ; un lien n'est jamais suivi (ceux laissés de côté sont écrits dans NOTE et README) ;
 # - tout s'écrit dans un brouillon (DRAFT), chaque fichier est relu, puis le dossier reçoit son nom d'un coup : jamais une sauvegarde à moitié faite ;
 # - ce qui s'enregistre pendant la copie est repris, même deux fois dans la même seconde (_mixed) : jamais deux moments d'un monde mêlés ;
-# - rien ne s'efface hors d'un brouillon (_erase), et une sauvegarde finie ne s'efface jamais ici.
+# - rien ne s'efface hors d'un brouillon (_erase), et une sauvegarde finie seulement si le joueur le demande (remove).
 # « Réparer un autre dossier » copie par le même code (repair_elsewhere.gd) : _copy_same, et des brouillons du même nom parmi les instances.
 # Rien du jeu ici : l'écran de départ s'en sert.
 const Launcher = preload("res://scripts/menus/launcher.gd")
@@ -16,6 +18,7 @@ const Desk = preload("res://scripts/launcher/desk.gd")
 const Instances = preload("res://scripts/launcher/instances.gd")
 const Folders = preload("res://scripts/launcher/world_folders.gd")
 const Files = preload("res://scripts/launcher/safe_files.gd")
+const CrashSign = preload("res://scripts/diagnostic/crash_sign.gd")
 const FOLDER := Instances.ALL_SAVED
 const NOTE := "sauvegarde.json"
 const README := "LISEZ-MOI.txt"
@@ -56,6 +59,7 @@ const USED := "« %s » est utilisé par un autre programme : ferme-le, puis ré
 const MOVING := "« %s » change sans arrêt : ferme toutes les fenêtres du jeu, puis réessaie."
 const TOO_LONG := "L'adresse de « %s » est trop longue pour Windows : raccourcis un nom de dossier, puis réessaie."
 const NOT_WRITTEN := "Impossible d'écrire la copie de « %s »."
+const NOT_REMOVED := "« %s » n'a pas pu s'effacer : ferme l'explorateur et les autres fenêtres, puis réessaie."
 const NOT_NAMED := "Windows n'a pas laissé finir la sauvegarde (un antivirus ?) : réessaie."
 
 static var last_error := ""
@@ -288,7 +292,7 @@ static func _look_in(from: String, inside: String, where: int, seen: Dictionary,
 	for name in files:
 		var place := inside.path_join(name)
 		# Posés par un programme ouvert, le temps qu'il est là.
-		if where == LAUNCHER and (Files.is_sign(name, Folders.OPEN_FILE) or Files.is_sign(name, Folders.TURN_FILE)):
+		if where == LAUNCHER and (Files.is_sign(name, Folders.OPEN_FILE) or Files.is_sign(name, Folders.TURN_FILE) or Files.is_sign(name, CrashSign.NAME)):
 			continue
 		if dir.is_link(name):
 			seen.links.append(place)
@@ -582,6 +586,33 @@ static func clean_drafts(home := folder()) -> void:
 			last = maxi(last, FileAccess.get_modified_time(path.path_join(file)))
 		if last > 0 and Time.get_unix_time_from_system() - last > DRAFT_AGE and not Files.held(path, HOLD):
 			_erase(path)
+
+# Dans un fil. Une sauvegarde finie, choisie par le joueur dans « Stockage », qui a confirmé. Elle redevient d'abord un brouillon : arrêtée au milieu, elle ne ressemble
+# plus jamais à une bonne, et clean_drafts finit. Faux (last_error) : rien n'a changé, ou il en reste un morceau.
+static func remove(path: String) -> bool:
+	last_error = ""
+	if Instances.bureau_too_new():
+		last_error = Instances.BUREAU_TOO_NEW
+	elif not _turn.try_lock():
+		last_error = BUSY
+	else:
+		if not _remove(path):
+			last_error = NOT_REMOVED % path.get_file()
+		_turn.unlock()
+	return last_error.is_empty()
+
+static func _remove(path: String) -> bool:
+	if not made().any(func(each: Dictionary) -> bool: return each.path == path) or Instances._is_link(folder()):
+		return false
+	var draft := ""
+	for number in range(1, 100):
+		draft = folder().path_join("%s%d-%d" % [DRAFT, OS.get_process_id(), number])
+		if not DirAccess.dir_exists_absolute(draft):
+			break
+	if DirAccess.rename_absolute(path, draft) != OK:
+		return false
+	_erase(draft)
+	return not DirAccess.dir_exists_absolute(draft)
 
 # Seulement un brouillon, ou ce qu'il contient ; d'un lien, le lien seul. Toute autre adresse est refusée (vide : la racine du projet).
 static func _erase(path: String) -> void:

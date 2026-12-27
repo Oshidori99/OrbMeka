@@ -3,6 +3,8 @@ extends SceneTree
 # ses noms dans la Release ne gênent pas les launchers déjà publiés.
 const Files = preload("res://tools/bureau_fichiers.gd")
 const Desk = preload("res://scripts/launcher/desk.gd")
+# 0.1.3.10 (#447) : ses trois sons, et aucun autre.
+const Sounds = preload("res://scripts/launcher/desk_sounds.gd")
 const Launcher = preload("res://scripts/menus/launcher.gd")
 var checks := 0
 var failures := 0
@@ -33,7 +35,7 @@ func _check_files() -> void:
 	var extra := listed.filter(func(path: String) -> bool: return not path in wanted)
 	check(missing.is_empty() and extra.is_empty(), "the list is up to date (tools/bureau_fichiers.gd -- --ecrire) ; missing %s, extra %s" % [missing, extra])
 	check(listed.has("res://scenes/desk.tscn") and listed.has("res://scripts/launcher/start_screen.gd") and listed.has("res://assets/ui/menus/launcher_panneau_jaune.png"), "its scenes, scripts and images")
-	check(not listed.has("res://scenes/main.tscn") and not listed.any(func(path: String) -> bool: return path.contains("/player.gd") or path.ends_with(".glb") or path.contains("/sounds/")), "nothing of the game")
+	check(not listed.has("res://scenes/main.tscn") and not listed.any(func(path: String) -> bool: return path.contains("/player.gd") or path.ends_with(".glb") or (path.contains("/sounds/") and not path in Sounds.SOUNDS.values())), "nothing of the game")
 	# Un « preload » vers un fichier absent empêche tout le script de s'ouvrir.
 	var preloads := RegEx.create_from_string("preload\\(\"(res://[^\"]+)\"\\)")
 	var broken := []

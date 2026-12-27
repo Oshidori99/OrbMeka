@@ -171,6 +171,10 @@ def numero(version):
     return NOUVELLE if plus_vieille(lu, NOUVELLE) else lu
 
 
+def a_un_bureau(version):
+    return (preparer(version) / "scripts" / "launcher" / "desk.gd").exists()
+
+
 def _sortir(version):
     place = sur(CODES / version)
     git = lambda *mots: subprocess.run(["git", "-C", str(DEPOT), *mots], capture_output=True, check=True).stdout
@@ -275,7 +279,7 @@ class Boite:
         self.maisons = {}
         self.a_compter = []
         self.un_a_un = threading.Lock()
-        # Vrai : « actuel » s'ouvre comme OrbMeka Bureau, un programme à part (0.1.3.9, #237). Il l'est tout seul pour ce que seul le bureau sait faire (AU_BUREAU).
+        # Vrai : une version qui a OrbMeka Bureau, un programme à part (0.1.3.9, #237), s'ouvre comme lui. Elle l'est toute seule pour ce que seul le bureau sait faire (AU_BUREAU).
         self.bureau = False
 
     # Les instances : dans OrbMeka-bureau/instances à partir de la 0.1.3.6 (#463), qui y amène, en s'ouvrant toute seule, celles de l'ancien dossier.
@@ -362,8 +366,7 @@ class Boite:
             actions = ({"faire": "attendre", "signe": (self.place / "partie-ouverte.txt").as_posix(), "fin": fin.as_posix()}, *actions)
         demande, sortie = self.demande(version, actions)
         journal = demande.with_suffix(".log")
-        au_bureau = launcher == ACTUEL and (preparer(ACTUEL) / "scripts" / "launcher" / "desk_options.gd").exists()
-        etapes = [{"faire": "appeler", "script": "desk_options.gd", "fonction": "write", "avec": ["fermer_quand_le_jeu_s_ouvre", gardien is not None]}] if au_bureau else []
+        etapes = [{"faire": "appeler", "script": "desk_options.gd", "fonction": "write", "avec": ["fermer_quand_le_jeu_s_ouvre", gardien is not None]}] if a_un_bureau(launcher) else []
         etapes += [] if dans is None else [{"faire": "ecran_entrer", "instance": Path(dans).as_posix() if dans else ""}]
         rendus = self.jeu(launcher, *etapes, {"faire": "ecran_lancer", "version": numero(version), "code": preparer(version).as_posix(),
                           "demande": demande.as_posix(), "journal": journal.as_posix(), "note": note} | ({"tuer": tuer} if tuer else {}) | ({"gardien": Path(gardien).as_posix()} if gardien else {}), comme=comme, programmes=2, mort=tuer is not None)
@@ -402,7 +405,7 @@ class Boite:
         sur(appdata)
         sur(appdata / SUITE)
         # Jamais dans une instance : le bureau n'y entre pas. Ce qu'il lance (lance) reste un jeu : sa demande ne passe pas par ici.
-        bureau = version == ACTUEL and not env.get("ORBMEKA_INSTANCE") and (self.bureau or any(a["faire"].startswith(AU_BUREAU) or a.get("quoi") in AU_BUREAU for a in actions))
+        bureau = a_un_bureau(version) and not env.get("ORBMEKA_INSTANCE") and (self.bureau or any(a["faire"].startswith(AU_BUREAU) or a.get("quoi") in AU_BUREAU for a in actions))
         demande, sortie = self.demande(version, actions, comme, depart, bureau)
         tout = {k: v for k, v in os.environ.items() if not k.upper().startswith("ORBMEKA")}
         local = self.place / "local"

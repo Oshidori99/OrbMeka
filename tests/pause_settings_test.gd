@@ -168,6 +168,8 @@ func _run() -> void:
 	app.open_world(dev.id)
 	app.pause_game()
 	app.pause_settings_button.pressed.emit()
+	app.settings_arrows.attributes.pressed.emit()
+	check(paused and app.settings_all and app.setting_sliders.jump_height.is_visible_in_tree() and app.setting_sliders.eye_height.is_visible_in_tree() and app.setting_sliders.jump_height.editable, "« Tout voir » from the pause")
 	app.settings_tabs.attributes.pressed.emit()
 	check(not app.attributes_gate.visible and app.settings_sections.attributes.visible, "developer world shows attribute fields directly")
 	app.setting_fields.walk_forward.text = "9"

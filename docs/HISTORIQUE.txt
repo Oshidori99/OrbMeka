@@ -3,6 +3,20 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Enfin un jeu (presque) — Paramètres 5 : Launcher et PC » (0.1.3) ===
 
+0.1.3.10 — Stockage, rapport de plantage et « Tout voir »
+- « Tout voir », dans les Paramètres du jeu : une petite flèche « › » à droite de Paramètres généraux, Vidéo, Son et Attributs montre tous les réglages du dossier sur une seule page (avant : un sous-menu après l'autre). Cliquer sur le nom ouvre ses sous-menus, comme avant.
+- Le jeu s'arrête d'un coup (Windows) : OrbMeka Bureau s'ouvre tout seul sur « Le jeu s'est arrêté », avec ta dernière sauvegarde et trois boutons : « Relancer », « Relancer en réglages légers » (pour cette fois seulement, tes réglages ne changent pas) et « Voir le rapport ». Sans OrbMeka Bureau ouvert, il te le montre à sa prochaine ouverture.
+- Rapport de plantage (Windows, OrbMeka Bureau) : la page était vide, elle garde maintenant les 10 derniers rapports. Tu lis le texte en entier, tu peux le copier, l'enregistrer dans un fichier ou voir où il est. Rien n'est envoyé ; ton nom et les adresses de tes dossiers y sont remplacés par « … ». Il marche avec les versions du jeu 0.1.3.10 et suivantes.
+- Stockage (Windows, OrbMeka Bureau, dans ses paramètres) : la place prise par tout OrbMeka, sur un repère de 3 Go qui n'est pas une limite, et ce qui la prend, en images. Un clic mène à la page qui sait le supprimer ; seul le cache, qui se refait tout seul, se vide ici. Tes sauvegardes y sont aussi, à ouvrir ou à supprimer.
+- Zips automatiques : dans « Stockage », tu choisis combien en garder, de 1 à « Tous » (10 au départ).
+- « Tout sauvegarder » fait maintenant un zip (avant : une copie de tous les dossiers) : il prend moins de place, mais il est un peu plus long à faire. Il va au même endroit que les zips automatiques et ne s'efface jamais tout seul. Tes anciennes sauvegardes restent.
+- Réglages, touches et pinceaux enregistrés : si un autre programme (un antivirus, par exemple) occupe leur fichier un instant, le jeu attend et le relit (avant : il pouvait revenir aux réglages de départ, et les enregistrer par-dessus les tiens).
+- Sons d'OrbMeka Bureau : ses boutons ont les mêmes sons que les menus du jeu (survol, clic, retour), avec leur propre volume dans ses paramètres. Tout à gauche : muet.
+- « Mods » (OrbMeka Bureau) : une nouvelle application, qui annonce seulement qu'ils arriveront peut-être à partir de la version du jeu 0.2. Rien n'est créé sur ton PC.
+- Mes mondes, dans les anciennes versions du jeu : le bouton « Créer un sous-dossier » montre un dossier avec un plus vert (avant : un simple « + »).
+- Thème clair : le nom sélectionné dans une case de texte se lit bien (avant : trop pâle).
+- Launcher : cette version du jeu n'a pas de panneau d'attention, car aucun de tes fichiers ne change de place. OrbMeka Bureau 0.1 et les launchers d'avant montrent quand même un panneau jaune.
+
 0.1.3.9 — OrbMeka Bureau, un programme à part du jeu
 - OrbMeka Bureau 0.1 (Windows) : tes instances, le launcher, la Poubelle et « Réparer » ont maintenant leur propre programme, OrbMeka-Bureau.exe (avant : dans le jeu). Un seul fichier à télécharger, sur la page GitHub d'OrbMeka ou depuis l'accueil du jeu. Tu y retrouves les mêmes instances et les mêmes mondes.
 - Le jeu s'ouvre directement sur son accueil (Windows ; avant : sur le bureau d'OrbMeka, puis « Jouer »). S'il a une question à te poser sur tes mondes, elle vient d'abord, toute seule à l'écran, puis le jeu s'ouvre.

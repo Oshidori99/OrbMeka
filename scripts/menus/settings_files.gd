@@ -5,6 +5,7 @@ extends RefCounted
 # Un nouveau fichier de réglages s'ajoute à PLACES, sinon il ne suit pas dans une instance (tests/reglages_ranges_test.gd le vérifie).
 const Launcher = preload("res://scripts/menus/launcher.gd")
 const BrushFiles = preload("res://scripts/player/brush_files.gd")
+const Files = preload("res://scripts/launcher/safe_files.gd")
 const SINCE := "0.1.3.3"
 const BRUSHES := "pinceaux.json"
 const PLACES := {
@@ -27,39 +28,66 @@ static func knows(version: String) -> bool:
 static func path_in(folder: String, name: String) -> String:
 	return folder.path_join(PLACES[name] if FileAccess.file_exists(folder.get_base_dir().path_join(NOTE)) else name)
 
+# Dans une instance dont le rangement n'a pas pu se faire (un autre programme tenait un fichier, 0.1.3.10, #484), ce fichier est encore à côté, sous son nom d'avant :
+# rangé maintenant. Faux : toujours pas ; il n'est ni absent ni vide, rien ne doit s'écrire à sa place.
+static func settled(path: String) -> bool:
+	for name: String in PLACES:
+		if path.ends_with("/" + PLACES[name]):
+			var folder := path.trim_suffix("/" + PLACES[name])
+			if FileAccess.file_exists(folder.path_join(name)) and Files.found(path).is_empty():
+				return _clear(_copy_one(name, folder, folder, true))
+	return true
+
 # Copie les réglages d'un dossier parametres à un autre, rangés par thème ou non. Rend les fichiers lus, ou null si l'un n'a pas pu être écrit.
 static func copy(from: String, to: String, tidy: bool) -> Variant:
 	var done := []
 	for name: String in PLACES:
-		var source := from.path_join(PLACES[name])
-		if not FileAccess.file_exists(source):
-			source = from.path_join(name)
-		var target := to.path_join(PLACES[name] if tidy else name)
-		if source == target or not FileAccess.file_exists(source):
-			continue
-		if name == BRUSHES:
-			var known := {}
-			var data := BrushFiles.read(source, known)
-			# Illisible : il reste où il est.
-			if data.is_empty():
-				continue
-			if not BrushFiles.write(target, data, {}):
-				return null
-			done.append_array(known.keys().map(func(each: String) -> String: return source.get_base_dir().path_join(BrushFiles.SAVED).path_join(each)))
-		else:
-			DirAccess.make_dir_recursive_absolute(target.get_base_dir())
-			if DirAccess.copy_absolute(source, target) != OK:
-				return null
-		done.append(source)
+		var read: Variant = _copy_one(name, from, to, tidy)
+		if read == null:
+			return null
+		done.append_array(read)
 	return done
 
-# Range ce dossier, par thème ou comme avant : tout est copié, et seulement après, les anciens fichiers s'en vont, avec leurs dossiers vides.
-static func arrange(folder: String, tidy: bool) -> bool:
-	var done: Variant = copy(folder, folder, tidy)
+static func _copy_one(name: String, from: String, to: String, tidy: bool) -> Variant:
+	var source := from.path_join(PLACES[name])
+	if not FileAccess.file_exists(source):
+		source = from.path_join(name)
+	var target := to.path_join(PLACES[name] if tidy else name)
+	if source == target or not FileAccess.file_exists(source):
+		return []
+	if name != BRUSHES:
+		DirAccess.make_dir_recursive_absolute(target.get_base_dir())
+		var there := FileAccess.file_exists(target)
+		if DirAccess.copy_absolute(source, target) == OK:
+			return [source]
+		# Une copie coupée passerait pour le vrai fichier, qui est encore à sa place.
+		if not there and FileAccess.file_exists(target) and FileAccess.file_exists(source):
+			DirAccess.remove_absolute(target)
+		return null
+	var known := {}
+	var data := BrushFiles.read(source, known)
+	# Tenu par un autre programme : pas perdu, mais pas copié non plus. Le rangement attend (0.1.3.10, #484).
+	if BrushFiles.held:
+		return null
+	# Illisible : il reste où il est.
+	if data.is_empty():
+		return []
+	if not BrushFiles.write(target, data, {}, source):
+		return null
+	return known.keys().map(func(each: String) -> String: return source.get_base_dir().path_join(BrushFiles.SAVED).path_join(each)) + [source]
+
+# Les fichiers copiés s'en vont ; null : l'un n'a pas pu l'être, tout reste.
+static func _clear(done: Variant) -> bool:
 	if done == null:
 		return false
 	for path: String in done:
 		DirAccess.remove_absolute(path)
+	return true
+
+# Range ce dossier, par thème ou comme avant : tout est copié, et seulement après, les anciens fichiers s'en vont, avec leurs dossiers vides.
+static func arrange(folder: String, tidy: bool) -> bool:
+	if not _clear(copy(folder, folder, tidy)):
+		return false
 	if not tidy:
 		# Seulement les dossiers vides : celui où le joueur a mis autre chose reste.
 		var saved := folder.path_join(PLACES[BRUSHES]).get_base_dir().path_join(BrushFiles.SAVED)

@@ -9,8 +9,10 @@ extends RefCounted
 const PATTERN := "\\(panneau (jaune|orange|rouge)\\) : (.+)"
 const LEVELS := ["jaune", "orange", "rouge"]
 const IMAGES := "launcher_panneau_"
-# Toute la série 0.1.3 en a un (choix de l'utilisateur, 26.12), même si son historique ne dit rien.
+# Dans la série 0.1.3, jusqu'au lot 9, elles en ont toutes un (choix de l'utilisateur, 26.12), même si leur historique ne dit rien. À partir de la 0.1.3.10, seulement
+# si l'historique le dit (son choix, 27.12, #487) : rien n'y change de place, et un panneau partout ne se regarde plus.
 const SERIES := "0.1.3."
+const LAST_LOT := 9
 const IN_WORKS := "Dans cette série, la façon de ranger tes fichiers change encore."
 const BEFORE := {
 	"0.1.3.1": ["jaune", "Le launcher a un nouveau fichier, pour tes versions jouées et enregistrées."],
@@ -45,6 +47,6 @@ static func of(version: String, points: Array) -> Dictionary:
 		if found != null and (result.is_empty() or LEVELS.find(found.get_string(1)) > LEVELS.find(result.level)):
 			var words := found.get_string(2).strip_edges()
 			result = {"level": found.get_string(1), "words": words.left(1).to_upper() + words.substr(1)}
-	if result.is_empty() and version.begins_with(SERIES):
+	if result.is_empty() and version.begins_with(SERIES) and version.get_slice(".", 3).to_int() <= LAST_LOT:
 		return {"level": "jaune", "words": IN_WORKS}
 	return result

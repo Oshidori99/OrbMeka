@@ -176,7 +176,7 @@ func _check_new_pc() -> void:
 	check(Folders.names_in(place) == ["OrbMeka", "OrbMeka-bureau"], "nothing beside them: " + str(Folders.names_in(place)))
 	check(Folders.names_in(Launcher.root).filter(Launcher.valid_version).is_empty() and Folders.names_in(mine.path_join("launcher")).is_empty(), "never put away as a version of the game")
 	var words := text(Instances.bureau().path_join(Instances.BUREAU_README))
-	check(["programme", "moteur", "bureau.json", "(texte n° 4)"].all(func(name: String) -> bool: return words.contains(name)), "LISEZ-MOI.txt tells what its folders are")
+	check(["programme", "moteur", "bureau.json", "(texte n° 5)"].all(func(name: String) -> bool: return words.contains(name)), "LISEZ-MOI.txt tells what its folders are")
 	Instances.leave_desk()
 	check(signs().is_empty(), "closed: it says so")
 

@@ -21,6 +21,7 @@ const Launcher = preload("res://scripts/menus/launcher.gd")
 const Desk = preload("res://scripts/launcher/desk.gd")
 const SettingsFiles = preload("res://scripts/menus/settings_files.gd")
 const Folders = preload("res://scripts/launcher/world_folders.gd")
+const CrashSign = preload("res://scripts/diagnostic/crash_sign.gd")
 # Ce qui range les mondes : du jeu, donc lu seulement au moment utile.
 const ARRANGER := "res://scripts/world/world_layout.gd"
 const NOTE := "instance.json"
@@ -77,11 +78,13 @@ DANS CE DOSSIER, OrbMeka-bureau
 
 instances               Tes instances, une par dossier, avec tes mondes. À NE PAS SUPPRIMER.
 sauvegardes             Vide au départ.
-    completes           Tout ce que « Tout sauvegarder » a copié, une sauvegarde par dossier.
+    completes           Les anciennes sauvegardes de « Tout sauvegarder », une par dossier. Depuis la version du jeu 0.1.3.10, il fait un zip là où tu as choisi ;
+                        seul « Tout sauvegarder, puis continuer » y fait encore un dossier, tant qu'aucun endroit n'est choisi.
     avant-reparation    Ce que « Réparer » a mis de côté avant de changer quelque chose, et ce que d'anciennes versions du jeu avaient mis de côté.
 applications            Un dossier par application du bureau. Ce que tu as supprimé est dans « poubelle » ; ce qu'OrbMeka a changé de place est noté dans « reparer ».
                         Dans « launcher », sauvegardes-zip.json : où tu as choisi de ranger les zips de sauvegarde, et combien en garder.
-parametres              Les paramètres du bureau. Dans bureau.json : fermer ou non OrbMeka Bureau quand le jeu s'ouvre, et si son raccourci est fait.
+                        Dans « rapport-de-plantage », les 10 derniers rapports, un fichier texte chacun. Rien n'est envoyé ; tu peux les supprimer.
+parametres              Les paramètres du bureau. Dans bureau.json : fermer ou non OrbMeka Bureau quand le jeu s'ouvre, si son raccourci est fait, et le volume de ses boutons.
 programme               OrbMeka Bureau lui-même, et ses autres versions. Il se retélécharge ; tes mondes n'y sont pas.
 moteur                  Les journaux et les effets préparés d'OrbMeka Bureau, refaits tout seuls : rien à garder.
 organisation.json       Le numéro de cette organisation des dossiers, et depuis quand.
@@ -94,6 +97,7 @@ copie-des-mondes        Les copies de sécurité de tes mondes, un dossier par m
                         Dans une instance en 0.1.3.4 ou 0.1.3.5, ce dossier s'appelle « mondes-copies ».
 parametres              Tes réglages dans cette instance.
 launcher                Son launcher : les versions du jeu déjà jouées, et « versions », celles qui y sont installées. Elles se retéléchargent.
+                        « partie-(un numéro).txt » : là pendant que tu joues. S'il reste, c'est que le jeu s'est arrêté d'un coup.
 instance.json, worlds.json, mondes-versions.json    Des listes dont le jeu a besoin. À NE PAS SUPPRIMER.
 cache, logs, shader_cache, vulkan                   Refaits tout seuls par le jeu : rien à garder.
 
@@ -104,7 +108,7 @@ Un dossier dont le nom commence par « .en-cours- » est une copie pas finie : O
 
 Les mondes et les réglages des anciennes versions du jeu (avant la 0.1.3.6). Il ne change jamais de place. À NE PAS SUPPRIMER.
 
-(texte n° 4)
+(texte n° 5)
 """
 static var _text_number := RegEx.create_from_string("\\(texte n° (\\d+)\\)")
 const BUREAU_TOO_NEW := "Une version plus récente du jeu ou d'OrbMeka Bureau range le bureau autrement : fais-le avec elle."
@@ -194,6 +198,7 @@ static func begin() -> void:
 	if Desk.on():
 		_begin_desk()
 		return
+	_sign_game.call_deferred()
 	var data := OS.get_user_data_dir()
 	var given := OS.get_environment(GIVEN_COMMON).replace("\\", "/")
 	var instance := OS.get_environment(GIVEN_INSTANCE).replace("\\", "/")
@@ -300,6 +305,7 @@ static func go_on() -> void:
 	if not waiting:
 		return
 	waiting = false
+	_sign_game.call_deferred()
 	_begin_alone()
 	note_warned(Launcher.current_version())
 	# Le joueur s'attend à les trouver là-bas : pas encore, et pourquoi.
@@ -1257,6 +1263,15 @@ static func _stay_in(path: String) -> void:
 	var data := "" if path.is_empty() else data_of(path, true)
 	if not data.is_empty():
 		_open_file = Folders.Files.hold(data.path_join("launcher"), Folders.OPEN_FILE)
+	_sign_game.call_deferred()
+
+# Le signe d'une partie en cours (0.1.3.10, #313 ; crash_sign.gd), une fois l'instance choisie pour de bon : là où est son launcher. Dans aucune instance, ou avec les
+# mondes du dossier OrbMeka : chez « Rapport de plantage », jamais dans OrbMeka. Tant que le joueur n'a pas répondu (waiting), rien ne s'écrit.
+static func _sign_game() -> void:
+	if not on() or waiting or Desk.on() or bureau_too_new():
+		return
+	var place := own_settings("crash") if here.is_empty() else data_of(here, true).path_join("launcher")
+	CrashSign.follow(place if place.is_absolute_path() and DirAccess.dir_exists_absolute(place) else "")
 
 # Vrai (et last_error) : ouverte dans une autre fenêtre, même sans partie. "" : une autre fenêtre y lance le jeu en ce moment.
 # launched : ce programme a été ouvert par un launcher, qui y est encore (0.1.3.4, 0.1.3.5) ou lui garde la place (reserve) : lui peut y être, personne d'autre. Sans
@@ -1852,7 +1867,11 @@ static func create(parent: String, raw: String, version: String, settings_from :
 	last_error = ""
 	var to := data_of(path, true).path_join("parametres")
 	DirAccess.make_dir_recursive_absolute(to)
-	SettingsFiles.copy(settings, to, SettingsFiles.knows(version))
+	# Un réglage tenu un instant par un autre programme : redemandé, au lieu de manquer ici (0.1.3.10, #484). L'original, lui, ne bouge jamais.
+	for time in range(Folders.Files.TRIES):
+		if SettingsFiles.copy(settings, to, SettingsFiles.knows(version)) != null:
+			break
+		OS.delay_msec(Folders.Files.PAUSE)
 	return path
 
 # Le dossier change de place ou de nom ; ce qui est choisi ou ouvert dedans suit. Renvoie le nouveau chemin, ou "".
@@ -1871,6 +1890,8 @@ static func _move(path: String, to: String) -> String:
 	var inside := not here.is_empty() and (here == path or here.begins_with(path + "/"))
 	if inside:
 		Folders.Files.release(_open_file)
+		# Il revient avec _stay_in.
+		CrashSign.finish()
 	if DirAccess.rename_absolute(path, to) != OK:
 		if inside:
 			_stay_in(here)

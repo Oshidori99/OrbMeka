@@ -285,6 +285,13 @@ func _do(action: Dictionary) -> Dictionary:
 			for name: String in action.get("lire", []):
 				kept[name] = script.get(name)
 			return {"ok": true, "rendu": said, "variables": kept, "erreur": str(script.get("last_error"))}
+		"tout_sauvegarder":
+			# Le bouton du launcher : un zip « à garder » depuis la 0.1.3.10 (zip_backup.gd : OWN), un dossier avant.
+			var zip := _script("zip_backup.gd")
+			var whole := _script("backup.gd")
+			var own := zip != null and zip.get_script_constant_map().has("OWN")
+			var saved: String = zip.make(Callable(), true) if own else whole.make()
+			return {"ok": not saved.is_empty(), "rendu": saved, "erreur": str((zip if own else whole).last_error)}
 		"regarder", "reparer":
 			return _repair(str(action.faire) == "reparer")
 		"attendre":

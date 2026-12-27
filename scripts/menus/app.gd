@@ -37,6 +37,7 @@ func _ready() -> void:
 	fps_trial = preload("res://scripts/menus/fps_trial.gd").new()
 	fps_trial.app = self
 	add_child(fps_trial)
+	_watch_held()
 	# 0.0.8.14 : mesures du rendu depuis la console de Chrome (window.orbmeka), version Web seulement.
 	if OS.has_feature("web"):
 		var diagnostic: Node = preload("res://scripts/diagnostic/web_diagnostic.gd").new()
@@ -45,6 +46,45 @@ func _ready() -> void:
 		add_child(diagnostic)
 
 var quality_hint: CanvasLayer
+
+# 0.1.3.10 (#484) : des réglages, des touches ou des pinceaux qu'un autre programme tenait (un antivirus) : relus toutes les 2 s, puis appliqués partout. Rien ne
+# tourne quand tout est lu.
+const HELD_AGAIN := 2.0
+var _held_timer: Timer
+
+func _watch_held() -> void:
+	if settings.load_notice != UserSettings.WAITING and not (is_instance_valid(active_world) and active_world.player.gestures.unread):
+		return
+	if _held_timer == null:
+		_held_timer = Timer.new()
+		_held_timer.one_shot = true
+		_held_timer.timeout.connect(_reread_held)
+		add_child(_held_timer)
+	_held_timer.start(HELD_AGAIN)
+
+func _reread_held() -> void:
+	# Un seul essai par fichier : aucune image d'attente en jeu.
+	var patience: int = UserSettings.Files.patience
+	UserSettings.Files.patience = 0
+	var before: int = settings.unread.size()
+	# Une touche en train d'être choisie : elle les relit elle-même.
+	var back: bool = capturing_action.is_empty() and settings.load_notice == UserSettings.WAITING and (settings.catch_up() or settings.unread.size() < before)
+	if is_instance_valid(active_world):
+		active_world.player.gestures.catch_up()
+	UserSettings.Files.patience = patience
+	if back:
+		_apply_controls()
+		apply_layout()
+		_store_world_attributes()
+		_fill_settings()
+		_refresh_controls()
+		_refresh_keyboard_page()
+	_watch_held()
+
+# Les attributs de départ ne s'enregistrent pas avec un monde qui attend ceux du joueur.
+func _store_world_attributes() -> void:
+	if not settings.attributes_awaited:
+		super()
 
 func _build_interface() -> void:
 	var layer := CanvasLayer.new()
@@ -171,7 +211,9 @@ func _build_interface() -> void:
 	message_row.add_child(list_message)
 	if real_folders:
 		_build_old_worlds_button(message_row)
-	new_folder_button = _icon_button("+", "Créer un sous-dossier", message_row, request_new_folder)
+	new_folder_button = _icon_button("", "Créer un sous-dossier", message_row, request_new_folder)
+	_set_picture(new_folder_button, "pinceau_dossier_plus", "Créer un sous-dossier")
+	new_folder_button.add_theme_constant_override("icon_max_width", 24)
 	new_folder_button.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	worlds_folder_button = _icon_button("📂", "Ouvrir le dossier de ces mondes sur l'ordinateur", message_row, open_worlds_folder)
 	worlds_folder_button.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
@@ -1237,6 +1279,7 @@ func open_world(id: String, prepared: RefCounted = null, behind_loading := false
 	# 0.0.7.2 : mode de jeu du monde (Paramètres → Monde) : inventaire de Survie ou de Créatif.
 	active_world.creative_used = Catalog.creative_used(item)
 	active_world.game_mode = item.get("game_mode", Catalog.GAME_CREATIVE)
+	CrashSign.say("un monde en mode %s" % ("Créatif" if active_world.game_mode == Catalog.GAME_CREATIVE else "Survie"), item.name)
 	# 0.1.2.4 (#199) : réglages du panneau de commandes (world_base.gd : rules_open).
 	Rules.enter(item.get("rules", {}), active_world.rules_open())
 	# 0.0.8.1 (#205) : objets à la mort de ce monde.
@@ -1276,10 +1319,12 @@ func open_world(id: String, prepared: RefCounted = null, behind_loading := false
 	# 0.0.8.101 : les attributs de ce monde, dans la plage de son mode ; monde d'avant 0.0.8.101 en mode développeur :
 	# ceux d'attributs.json (enregistrés alors avec lui, une fois pour toutes).
 	settings.enter_world_attributes(item.get("attributes", {}), developer, developer and not item.has("attributes"))
-	catalog.set_attributes(id, settings.world_attributes())
+	if not settings.attributes_awaited:
+		catalog.set_attributes(id, settings.world_attributes())
 	active_world.player.apply_settings(settings.world_values(developer))
 	# 0.1.2.6 (#370) : les pinceaux du joueur, les mêmes dans tous ses mondes ; enregistrés par player.gd (save_brushes).
 	active_world.player.gestures.open(settings.brushes_path())
+	_watch_held()
 	active_world.set_coordinates_visible(settings.values.show_coords == "on")
 	active_world.set_map_options(settings.values)
 	active_world.set_light_options(settings.values)
@@ -1323,6 +1368,7 @@ func open_world_loading(id: String) -> void:
 	if focus != null:
 		focus.release_focus()
 	loading_id = id
+	CrashSign.say("un monde en train de s'ouvrir", item.name)
 	loading_ready = false
 	loading_terrain = world_rules().prepare_terrain(item.seed, item.get("generation", {}).duplicate(true))
 	# 0.0.9.21 (#327, D2) : la graine déjà préparée une fois : son plan relu (0,2 s), sinon préparée par étapes.
@@ -1481,6 +1527,7 @@ func return_to_worlds() -> void:
 		remove_child(active_world)
 		active_world.queue_free()
 		active_world = null
+		CrashSign.say("les menus")
 	# 0.0.8.101 : hors partie, les valeurs d'attributs.json reviennent.
 	settings.leave_world_attributes()
 	Rules.leave()
@@ -1808,6 +1855,8 @@ func leave_commands() -> void:
 
 # --- Réglages du panneau de commandes (0.1.2.4, #199, scripts/world/rules.gd) ---
 const Rules = preload("res://scripts/world/rules.gd")
+# 0.1.3.10 (#313) : ce qui était ouvert, pour le rapport si le jeu s'arrête d'un coup.
+const CrashSign = preload("res://scripts/diagnostic/crash_sign.gd")
 
 # « option » : un réglage du monde qui existe aussi dans Paramètres → Monde ; les autres sont dans rules.gd.
 func rule_value(row: Dictionary) -> float:

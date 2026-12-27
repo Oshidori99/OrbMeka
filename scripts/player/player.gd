@@ -217,6 +217,8 @@ func _ready() -> void:
 		_brushes_unsaved = true
 		if not _zone.is_empty() and _brush_settings() != _zone_settings:
 			forget_corners())
+	gestures.left_out.connect(func(names: Array) -> void:
+		world._notify("Liste des pinceaux pleine : « %s » %s." % [" », « ".join(names), "n'y entre pas, il reste en main" if names.size() == 1 else "n'y entrent pas, un seul reste en main"]))
 	# 0.0.7.6 (demande de l'utilisateur) : petites pentes plus faciles à monter (avant : 45°, défaut de Godot),
 	# sans tout grimper ; un peu d'accroche au sol pour ne pas décoller dans les descentes.
 	floor_max_angle = deg_to_rad(MAX_SLOPE_DEGREES)

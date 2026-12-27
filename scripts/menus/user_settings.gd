@@ -327,24 +327,81 @@ var kept_keyboard := ""
 var storage_path: String
 var last_error := ""
 var load_notice := ""
+# 0.1.3.10 (#484) : là, mais un autre programme le tenait (un antivirus) : relu avant d'y écrire, jamais pris pour un fichier vide. {menu, CONTROLS_FILE ou MENUS_FILE: true}.
+var unread := {}
+# Ce que disait chaque fichier lu ({menu: réglages, ou null s'il est abîmé}), et les valeurs qui en viennent : ce qui en diffère, le joueur l'a changé.
+var _said := {}
+var _start := {}
+const HELD := "Un autre programme se sert de tes réglages : réessaie dans un instant."
+const WAITING := "Un autre programme se sert de tes réglages : ceux de départ les remplacent pour l'instant, les tiens sont gardés."
+
+# 0.1.3.10 (#313) : après un plantage, le jeu relancé en réglages légers : la qualité la plus légère, pour cette partie seulement.
+const LIGHT := "--reglages-legers"
+const LIGHTEST := "ultra"
+static var light := LIGHT in OS.get_cmdline_user_args()
+# Les vraies valeurs du joueur, tant qu'il n'y touche pas : ce sont elles qui s'enregistrent. _lit : celles de cette partie.
+var _real := {}
+var _lit := {}
 
 func _init(path: String = DEFAULT_PATH) -> void:
 	storage_path = path
-	values = default_values()
-	var found := false
-	for menu in FILES:
-		if FileAccess.file_exists(file_path(menu)):
-			found = true
-			_read(file_path(menu))
-	if not found and FileAccess.file_exists(path):
-		_read(path)
+	_load()
 	# 0.0.4.21 : l'ancien settings.json (avant 0.0.3.6), déjà repris dans les fichiers par menu, est effacé
 	# une fois ces fichiers tous écrits (seulement les vrais fichiers du joueur, jamais ceux des tests).
 	if path == DEFAULT_PATH and FileAccess.file_exists(path) and FILES.keys().all(func(menu): return FileAccess.file_exists(file_path(menu))):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
-	control_options = Controls.default_options()
 	_read_controls()
 	_read_menus()
+	if light:
+		_lighten(QUALITY_KEYS)
+	if not unread.is_empty():
+		load_notice = WAITING
+
+# Ce que dit un fichier : {} (absent), {"held": true} (là, mais un autre programme le tient) ou {"data": ses réglages, null s'il est abîmé}. Il ne
+# bouge que s'il attendait encore d'être rangé.
+static func _look(path: String) -> Dictionary:
+	if not SettingsFiles.settled(path):
+		return {"held": true}
+	var place := Files.found(path)
+	if place.is_empty():
+		var whole := ProjectSettings.globalize_path(path)
+		if not _late.has(whole):
+			return {}
+		if not _copy_old(_late[whole], whole):
+			return {"held": true}
+		_late.erase(whole)
+		place = path
+	var file := Files.open_read(place)
+	if file == null:
+		return {"held": true}
+	var parser := JSON.new()
+	return {"data": parser.data if parser.parse(file.get_as_text()) == OK and parser.data is Dictionary else null}
+
+# Les fichiers par menu pas encore lus, puis les valeurs qu'ils donnent tous ensemble.
+func _load() -> void:
+	for menu in FILES:
+		if _said.has(menu):
+			continue
+		var look := _look(file_path(menu))
+		if look.has("held"):
+			unread[menu] = true
+		else:
+			unread.erase(menu)
+			if look.has("data"):
+				_said[menu] = look.data
+	values = default_values()
+	_seen_keys = {}
+	for menu in FILES:
+		if _said.has(menu):
+			_take(_said[menu])
+	if _said.is_empty() and not FILES.keys().any(func(menu: String) -> bool: return unread.has(menu)):
+		# L'ancien fichier unique : tenu, il manque à tous les menus.
+		var look := _look(storage_path)
+		if look.has("held"):
+			for menu in FILES:
+				unread[menu] = true
+		elif look.has("data"):
+			_take(look.data)
 	# 0.1.2.2 : fichiers d'avant le volume des animaux : celui des actions, qu'ils suivaient.
 	if not _seen_keys.has("animals_volume"):
 		values.animals_volume = values.effects_volume
@@ -361,6 +418,69 @@ func _init(path: String = DEFAULT_PATH) -> void:
 	if not _seen_keys.has("underground_shade"):
 		upgrade_08111(values)
 	values.quality = matching_preset(values)
+	_start = values.duplicate()
+
+# Relus, s'ils étaient tenus ; ce que le joueur a changé depuis reste.
+func _catch_up_values() -> void:
+	if not FILES.keys().any(func(menu: String) -> bool: return unread.has(menu)):
+		return
+	var shown := values
+	var mine := _to_keep(values)
+	if world_attributes_active:
+		mine.merge(global_attributes, true)
+	var before := _start
+	_load()
+	for key in mine:
+		if mine[key] != before[key]:
+			values[key] = mine[key]
+	values.quality = matching_preset(values)
+	if world_attributes_active:
+		var arrived: bool = attributes_awaited and not unread.has("attributes")
+		for key in ATTRIBUTE_KEYS:
+			global_attributes[key] = values[key]
+			values[key] = clamp_attribute(key, values[key], true) if arrived and is_equal_approx(shown[key], before[key]) else shown[key]
+		attributes_awaited = attributes_awaited and not arrived
+	if not _real.is_empty():
+		_lighten(_real.keys())
+
+# Tout ce qui était tenu, relu maintenant. Vrai : plus rien ne manque.
+func catch_up() -> bool:
+	_catch_up_values()
+	_controls_known()
+	_menus_known()
+	if not unread.is_empty():
+		load_notice = WAITING
+	elif load_notice == WAITING:
+		load_notice = ""
+	return unread.is_empty()
+
+# Jamais plus lourd que ce que le joueur a déjà.
+func _lighten(keys: Array) -> void:
+	var lightest := preset_values(LIGHTEST)
+	for key in keys:
+		var own: Variant = values[key]
+		_real[key] = own
+		# Agrandir net ou lisse ne coûte pas plus ; les autres choix vont du plus léger au plus lourd.
+		var lighter: bool = key != "resolution_mode" and (own < lightest[key] if SPECS.has(key) else CHOICES[key].options.keys().find(own) < CHOICES[key].options.keys().find(lightest[key]))
+		_lit[key] = own if lighter else lightest[key]
+		values[key] = _lit[key]
+	values.quality = _quality_of(values)
+
+# En réglages légers, tant que le joueur n'y touche pas : « Ultra rapide », même avec une valeur encore plus légère (le sol et les arbres simples en dépendent).
+func _quality_of(from: Dictionary) -> String:
+	if _real.size() == QUALITY_KEYS.size() and QUALITY_KEYS.all(func(key: String) -> bool: return from[key] == _lit[key]):
+		return LIGHTEST
+	return matching_preset(from)
+
+# Ce qui s'enregistre : en réglages légers, les vraies valeurs, sauf celles que le joueur vient de changer.
+func _to_keep(from: Dictionary) -> Dictionary:
+	var result := from.duplicate()
+	if not _real.is_empty():
+		for key in _real:
+			if from[key] == _lit[key]:
+				result[key] = _real[key]
+		result.quality = matching_preset(result)
+	return result
 
 # Volume entendu d'un type de son (« music », « master »…) : 0 s'il est coupé.
 func heard_volume(type: String) -> float:
@@ -372,7 +492,12 @@ func folder() -> String:
 
 # Au démarrage du jeu : fichiers d'avant 0.0.4.22 (directement dans user://) copiés dans le dossier,
 # sauf s'il y en a déjà un du même nom. Les originaux restent pour les anciennes versions du launcher.
-# Renvoie les noms copiés.
+# Renvoie les noms copiés. Un fichier tenu par un autre programme se copie plus tard (_late : {sa place: l'ancienne}), et rien ne s'écrit d'ici là à sa place.
+static var _late := {}
+
+static func _copy_old(old_path: String, new_path: String) -> bool:
+	return not Files.busy(old_path) and DirAccess.copy_absolute(old_path, new_path) == OK
+
 static func copy_old_files(from_dir: String, to_dir: String) -> Array:
 	var copied := []
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(to_dir))
@@ -380,8 +505,12 @@ static func copy_old_files(from_dir: String, to_dir: String) -> Array:
 		var old_path := ProjectSettings.globalize_path(from_dir.path_join(name))
 		var new_path := ProjectSettings.globalize_path(SettingsFiles.path_in(to_dir, name))
 		DirAccess.make_dir_recursive_absolute(new_path.get_base_dir())
-		if FileAccess.file_exists(old_path) and not FileAccess.file_exists(new_path) and DirAccess.copy_absolute(old_path, new_path) == OK:
+		if not FileAccess.file_exists(old_path) or not SettingsFiles.settled(new_path) or not Files.found(new_path).is_empty():
+			continue
+		if _copy_old(old_path, new_path):
 			copied.append(name)
+		else:
+			_late[new_path] = old_path
 	return copied
 
 # Menus (0.0.4.14) : menus.json, à côté des autres fichiers.
@@ -391,32 +520,55 @@ func menus_path() -> String:
 	return storage_path.get_basename() + "-" + MENUS_FILE
 
 func _read_menus() -> void:
-	if not FileAccess.file_exists(menus_path()):
-		return
-	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(menus_path()))
+	var look := _look(menus_path())
+	_note_unread(MENUS_FILE, look)
+	var data: Variant = look.get("data")
 	if not data is Dictionary:
 		return
 	if data.get("open_mode") in MENU_OPEN_MODES:
 		menu_open_mode = data.open_mode
 	if data.get("folded") is Array:
-		menu_folded = data.folded.filter(func(key): return key is String)
-	quality_hint_done = data.get("qualite_conseillee", false) == true
-	if data.get("sortie_son") is String:
+		# Relu après coup : avec ceux repliés depuis.
+		var folded: Array = data.folded.filter(func(key): return key is String)
+		menu_folded = folded + menu_folded.filter(func(key): return not key in folded)
+	quality_hint_done = quality_hint_done or data.get("qualite_conseillee", false) == true
+	if data.get("sortie_son") is String and not _sound_chosen:
 		sound_output = data.sortie_son
 
+# L'appareil vient du joueur, pas du fichier.
+var _sound_chosen := false
+
+func _note_unread(name: String, look: Dictionary) -> void:
+	if look.has("held"):
+		unread[name] = true
+	else:
+		unread.erase(name)
+
+func _menus_known() -> bool:
+	if unread.has(MENUS_FILE):
+		_read_menus()
+	last_error = HELD if unread.has(MENUS_FILE) else ""
+	return last_error.is_empty()
+
 func _write_menus() -> bool:
-	return _write(menus_path(), _with_unknown(menus_path(), {"open_mode": menu_open_mode, "folded": menu_folded, "qualite_conseillee": quality_hint_done, "sortie_son": sound_output}, []))
+	return _menus_known() and _write_over(menus_path(), {"open_mode": menu_open_mode, "folded": menu_folded, "qualite_conseillee": quality_hint_done, "sortie_son": sound_output}, [])
 
 # 0.1.3.6 : ce qu'une version plus récente a ajouté à ce fichier reste. Revenir à celle-ci un moment n'efface pas ses réglages. known : ce que cette version
-# connaît, et a choisi de ne pas y mettre.
+# connaît, et a choisi de ne pas y mettre. {} : un autre programme tient ce fichier, rien ne doit s'écrire par-dessus.
 func _with_unknown(path: String, data: Dictionary, known: Array) -> Dictionary:
-	var parser := JSON.new()
-	if not FileAccess.file_exists(path) or parser.parse(FileAccess.get_file_as_string(path)) != OK or not parser.data is Dictionary:
-		return data
-	for key: String in parser.data:
-		if not data.has(key) and not known.any(func(list: Variant) -> bool: return key in list):
-			data[key] = parser.data[key]
+	var look := _look(path)
+	if look.has("held"):
+		last_error = HELD
+		return {}
+	if look.get("data") is Dictionary:
+		for key: String in look.data:
+			if not data.has(key) and not known.any(func(list: Variant) -> bool: return key in list):
+				data[key] = look.data[key]
 	return data
+
+func _write_over(path: String, data: Dictionary, known: Array) -> bool:
+	var whole := _with_unknown(path, data, known)
+	return not whole.is_empty() and _write(path, whole)
 
 func set_quality_hint_done() -> bool:
 	quality_hint_done = true
@@ -424,6 +576,7 @@ func set_quality_hint_done() -> bool:
 
 func set_sound_output(device: String) -> bool:
 	sound_output = device
+	_sound_chosen = true
 	return _write_menus()
 
 func set_menu_folded(keys: Array) -> bool:
@@ -446,7 +599,10 @@ func brushes_path() -> String:
 var controls_version := 0
 
 func _read_controls() -> void:
-	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(controls_path())) if FileAccess.file_exists(controls_path()) else {}
+	control_options = Controls.default_options()
+	var look := _look(controls_path())
+	_note_unread(CONTROLS_FILE, look)
+	var data: Variant = look.get("data", {})
 	# 0.1.1.3 (#139) : le clavier d'abord : les touches par défaut en dépendent.
 	KeyboardLayout.choice = KeyboardLayout.AUTO
 	if data is Dictionary:
@@ -512,6 +668,13 @@ func _read_controls() -> void:
 		else:
 			load_notice = "Certains contrôles invalides ont repris leur touche par défaut."
 
+# À demander avant de changer une touche : tenu à l'ouverture, le fichier est relu, avec les touches du joueur.
+func _controls_known() -> bool:
+	if unread.has(CONTROLS_FILE):
+		_read_controls()
+	last_error = HELD if unread.has(CONTROLS_FILE) else ""
+	return last_error.is_empty()
+
 func _write_controls(bindings: Dictionary, options: Dictionary, chosen: Array) -> bool:
 	var data := bindings.duplicate(true)
 	data.merge(options, true)
@@ -521,8 +684,7 @@ func _write_controls(bindings: Dictionary, options: Dictionary, chosen: Array) -
 	data[Controls.KEYBOARD_KEY] = KeyboardLayout.choice
 	if not KeyboardLayout.recognised.is_empty():
 		data[Controls.KEYBOARD_SEEN_KEY] = KeyboardLayout.recognised
-	data = _with_unknown(controls_path(), data, [Controls.ACTIONS, Controls.OPTIONS, [Controls.KEYBOARD_SEEN_KEY]])
-	if not _write(controls_path(), data):
+	if not _write_over(controls_path(), data, [Controls.ACTIONS, Controls.OPTIONS, [Controls.KEYBOARD_SEEN_KEY]]):
 		return false
 	kept_keyboard = KeyboardLayout.recognised
 	return true
@@ -563,7 +725,8 @@ func misplaced_controls() -> Dictionary:
 
 # Clavier choisi à la main (AUTO : celui de l'ordinateur).
 func set_keyboard(layout: String) -> bool:
-	last_error = ""
+	if not _controls_known():
+		return false
 	var before := KeyboardLayout.choice
 	KeyboardLayout.choice = layout
 	if save_keyboard():
@@ -572,7 +735,7 @@ func set_keyboard(layout: String) -> bool:
 	return false
 
 func save_keyboard() -> bool:
-	return _write_controls(controls, control_options, chosen_controls)
+	return _controls_known() and _write_controls(controls, control_options, chosen_controls)
 
 # Nouvelle liaison d'une action (toutes ses options, 0.0.4.20 ; ancienne écriture acceptée) ; une même
 # combinaison est retirée de l'action qui l'avait (renvoie le nom de cette action, ou "" s'il n'y en avait pas).
@@ -583,7 +746,8 @@ func set_control(action: String, raw: Dictionary, by_player := true) -> String:
 # Plusieurs actions d'un coup (0.0.4.22 : ↻ d'une partie, Tout réinitialiser) : un seul fichier écrit ;
 # options = choix des Contrôles à changer aussi. Renvoie le nom de la dernière action qui a perdu une combinaison.
 func set_controls(changes: Dictionary, options: Dictionary = {}, by_player := true) -> String:
-	last_error = ""
+	if not _controls_known():
+		return ""
 	var picked := chosen_controls.filter(func(action: String) -> bool: return not changes.has(action))
 	if by_player:
 		picked.append_array(changes.keys())
@@ -620,7 +784,8 @@ func set_controls(changes: Dictionary, options: Dictionary = {}, by_player := tr
 
 # Choix des Contrôles (0.0.3.18), ex. mode pour se baisser ; même fichier controles.json.
 func set_control_option(option: String, choice: String) -> bool:
-	last_error = ""
+	if not _controls_known():
+		return false
 	if not Controls.OPTIONS.has(option) or not Controls.OPTIONS[option].options.has(choice):
 		last_error = "Choix inconnu."
 		return false
@@ -645,38 +810,40 @@ static func menu_of(key: String) -> String:
 		return "character"
 	return "general" if key in GENERAL_KEYS else "video"
 
+# Ceux d'un autre dossier (start_screen.gd), par-dessus ceux-ci.
 func _read(path: String) -> void:
-	var file := FileAccess.open(path, FileAccess.READ)
-	var parser := JSON.new()
-	if file == null or parser.parse(file.get_as_text()) != OK or not parser.data is Dictionary:
+	_take(_look(path).get("data"))
+
+func _take(data: Variant) -> void:
+	if not data is Dictionary:
 		load_notice = "Réglages illisibles : valeurs par défaut chargées."
 		return
-	for key in parser.data:
+	for key in data:
 		_seen_keys[key] = true
 	for key in SPECS:
 		# Réglage absent (fichier d'une version précédente) : défaut, sans avertissement.
-		if not parser.data.has(key):
+		if not data.has(key):
 			continue
-		var value: Variant = parser.data.get(key)
+		var value: Variant = data.get(key)
 		if (value is int or value is float) and is_finite(float(value)) and value >= SPECS[key].min and value <= SPECS[key].max:
 			values[key] = float(value)
 		else:
 			load_notice = "Certains réglages invalides ont repris leur valeur par défaut."
 	for key in CHOICES:
-		if not parser.data.has(key):
+		if not data.has(key):
 			continue
-		if CHOICES[key].options.has(parser.data.get(key)):
-			values[key] = parser.data.get(key)
-		elif key == "character" and FORMER_CHARACTERS.has(parser.data.get(key)):
-			values[key] = FORMER_CHARACTERS[parser.data.get(key)]
+		if CHOICES[key].options.has(data.get(key)):
+			values[key] = data.get(key)
+		elif key == "character" and FORMER_CHARACTERS.has(data.get(key)):
+			values[key] = FORMER_CHARACTERS[data.get(key)]
 		else:
 			load_notice = "Certains réglages invalides ont repris leur valeur par défaut."
 	# 0.0.7.21 : ancienne distance lointaine (au total) : ce qu'elle ajoutait à la distance d'affichage.
-	if parser.data.has("far_distance") and not parser.data.has("far_extra") and (parser.data.far_distance is int or parser.data.far_distance is float):
-		values.far_extra = clampf(float(parser.data.far_distance) - float(values.view_distance), SPECS.far_extra.min, SPECS.far_extra.max)
+	if data.has("far_distance") and not data.has("far_extra") and (data.far_distance is int or data.far_distance is float):
+		values.far_extra = clampf(float(data.far_distance) - float(values.view_distance), SPECS.far_extra.min, SPECS.far_extra.max)
 	# personnage.json d'avant 0.0.3.22 (sans « skin ») : le personnage garde son ton d'avant.
-	if parser.data.has("character") and not parser.data.has("skin"):
-		values.skin = FORMER_SKINS.get(str(parser.data.get("character")), CHOICES.skin.default)
+	if data.has("character") and not data.has("skin"):
+		values.skin = FORMER_SKINS.get(str(data.get("character")), CHOICES.skin.default)
 
 # Valeurs d'un monde en mode par défaut, quels que soient les réglages enregistrés.
 static func default_values() -> Dictionary:
@@ -698,6 +865,8 @@ const NORMAL_SPAN := 0.1
 # valeurs, remises en sortant du monde).
 var world_attributes_active := false
 var global_attributes: Dictionary = {}
+# 0.1.3.10 (#484) : ce monde attend ceux d'attributs.json, qu'un autre programme tient : ceux de départ ne s'enregistrent pas avec lui.
+var attributes_awaited := false
 
 # Arrondie vers l'intérieur au pas de la barre (0,1, ou le pas de l'attribut) : marcher 5,0 à 6,0 m/s.
 static func normal_range(key: String) -> Vector2:
@@ -725,11 +894,14 @@ static func clamp_attribute(key: String, value: float, developer: bool) -> float
 # Entrée dans un monde : ses attributs (stored), ramenés dans la plage de son mode. legacy (monde d'avant 0.0.8.101 sans
 # attributs enregistrés) : les valeurs d'attributs.json, comme avant.
 func enter_world_attributes(stored: Dictionary, developer: bool, legacy: bool) -> void:
+	if legacy and not world_attributes_active:
+		_catch_up_values()
 	if not world_attributes_active:
 		global_attributes = {}
 		for key in ATTRIBUTE_KEYS:
 			global_attributes[key] = values[key]
 	world_attributes_active = true
+	attributes_awaited = legacy and unread.has("attributes")
 	for key in ATTRIBUTE_KEYS:
 		var value: float = global_attributes[key] if legacy else default_of(key)
 		var saved: Variant = stored.get(key)
@@ -744,6 +916,7 @@ func leave_world_attributes() -> void:
 	for key in global_attributes:
 		values[key] = global_attributes[key]
 	world_attributes_active = false
+	attributes_awaited = false
 
 # Attributs ramenés dans la plage du mode (changement de mode, saisie hors plage) ; vrai si l'un a changé.
 func clamp_world_attributes(developer: bool) -> bool:
@@ -817,38 +990,57 @@ func apply_texts(texts: Dictionary) -> bool:
 			last_error = "%s : choix inconnu." % CHOICES[key].label
 			return false
 		candidate[key] = choice
+	# Relus à l'instant : ce que le joueur n'a pas changé devient ce que disent ses fichiers.
+	var before := values
+	_catch_up_values()
+	for key in candidate:
+		if candidate[key] == before[key]:
+			candidate[key] = values[key]
 	# 0.0.7.21 : un préréglage choisi s'applique à ses réglages ; sinon, la qualité suit les réglages (Personnalisé dès
 	# que l'un d'eux ne correspond plus).
-	if PRESETS.has(texts.get("quality", "")) and texts.get("quality_chosen", false):
+	var preset: bool = PRESETS.has(texts.get("quality", "")) and texts.get("quality_chosen", false)
+	if preset:
 		candidate.merge(preset_values(texts.quality), true)
-	candidate.quality = matching_preset(candidate)
-	# Chaque menu dans son fichier, écrit d'abord à côté (.tmp) puis remplacé d'un coup.
-	for menu in FILES:
-		# 0.0.8.101 : en partie, les attributs sont ceux du monde (enregistrés avec lui), pas dans attributs.json.
-		if menu == "attributes" and world_attributes_active:
-			continue
-		var part := {}
-		for key in candidate:
-			if menu_of(key) == menu:
-				part[key] = candidate[key]
-		if not _write(file_path(menu), _with_unknown(file_path(menu), part, KNOWN_SETTINGS)):
-			return false
+	candidate.quality = _quality_of(candidate)
+	if not _save(candidate, preset):
+		return false
 	values = candidate
-	load_notice = ""
+	load_notice = "" if unread.is_empty() else WAITING
 	return true
 
 # 0.0.4.15 : enregistre les valeurs actuelles telles quelles (vitesses changées en jeu), menu par menu.
 func save_values() -> bool:
 	last_error = ""
+	_catch_up_values()
+	return _save(values)
+
+# Chaque menu dans son fichier, écrit d'abord à côté (.tmp) puis remplacé d'un coup ; tous relus avant d'en écrire un seul. preset : une qualité choisie à l'instant.
+func _save(from: Dictionary, preset := false) -> bool:
+	var kept := from if preset else _to_keep(from)
+	var ready := {}
 	for menu in FILES:
+		# 0.0.8.101 : en partie, les attributs sont ceux du monde (enregistrés avec lui), pas dans attributs.json.
 		if menu == "attributes" and world_attributes_active:
 			continue
 		var part := {}
-		for key in values:
+		for key in kept:
 			if menu_of(key) == menu:
-				part[key] = values[key]
-		if not _write(file_path(menu), _with_unknown(file_path(menu), part, KNOWN_SETTINGS)):
+				part[key] = kept[key]
+		if unread.has(menu):
+			# Rien de changé là : ce fichier reste comme il est. Une qualité choisie compte, même si c'est celle de départ.
+			if not (preset and menu == "video") and part.keys().all(func(key: String) -> bool: return part[key] == _start[key]):
+				continue
+			last_error = HELD
 			return false
+		ready[menu] = _with_unknown(file_path(menu), part, KNOWN_SETTINGS)
+		if ready[menu].is_empty():
+			return false
+	for menu in ready:
+		if not _write(file_path(menu), ready[menu]):
+			return false
+	for key in _real.keys():
+		if preset or from[key] != _lit[key]:
+			_real.erase(key)
 	return true
 
 # « far_distance » : remplacé en 0.0.7.21.
@@ -857,6 +1049,9 @@ const KNOWN_SETTINGS := [SPECS, CHOICES, ["far_distance"]]
 func _write(path: String, data: Dictionary) -> bool:
 	if not DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(path.get_base_dir())):
 		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(path.get_base_dir()))
+	if not Files.can_replace(path):
+		last_error = HELD
+		return false
 	var file := FileAccess.open(path + ".tmp", FileAccess.WRITE)
 	if file == null:
 		last_error = "Impossible d'enregistrer les paramètres."

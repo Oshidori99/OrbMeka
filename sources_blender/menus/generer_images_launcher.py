@@ -8,6 +8,7 @@
 # 0.1.3.6 (#444, #448, #450) : la Poubelle, Remettre et Tout vider ; Réparer ; « Mon jeu », « Anciennes versions du jeu » et la question sur les anciens mondes ;
 # les trois panneaux d'avertissement (jaune, orange, rouge : un, deux, trois points sous le « ! ») et « Tout sauvegarder » (en 384 × 384 aussi, comme « Réparer », sur le bureau : #479).
 # 0.1.3.7 (#477, #464) : « Un autre dossier » à réparer (384 × 384), et « à ranger » (quelque chose n'est pas à sa place).
+# 0.1.3.10 (#443, #458) : l'application « Mods » du bureau (384 × 384) et « Stockage ».
 import os
 
 _dossier = os.path.dirname(os.path.abspath(__file__))
@@ -476,7 +477,47 @@ def img_a_ranger():
     sign("Fleche", way, arrow_up(0.0, 0.0, 1.6, 0.27, 0.68, 0.7), FRONT, 0.18, "vert", 0.05)
 
 
-ORDRE = ["autre_dossier", "a_ranger", "depart_poubelle", "remettre", "vider", "reparer", "mon_jeu", "anciennes", "copier_mondes", "choisir_mondes", "plus_tard",
+# --- « Mods » et « Stockage » (0.1.3.10) ---
+
+def puzzle_piece(half, knob, by=0.0):
+    """Une pièce de puzzle : une bosse en haut et à droite, un creux en bas et à gauche. by : la même, plus large de tant (son contour)."""
+    away, edge = knob * 0.6, half + by  # le centre d'un rond, un peu au-delà du bord : le cou est plus étroit que la tête
+    out, into = knob + by, knob - by
+    neck = math.degrees(math.asin((away - by) / out))
+    hole = math.degrees(math.asin((away + by) / into))
+    return ([(-edge, -edge)] + arc(0.0, away - half, into, 180 + hole, -hole, 20) + [(edge, -edge)]
+            + arc(half + away, 0.0, out, -90 - neck, 90 + neck, 28) + [(edge, edge)]
+            + arc(0.0, half + away, out, -neck, 180 + neck, 28) + [(-edge, edge)]
+            + arc(away - half, 0.0, into, 90 + hole, -90 - hole, 20))
+
+
+def img_depart_mods():
+    # Un dossier, et une pièce de puzzle qui en dépasse : ce qu'on ajoutera au jeu. Bleu : le jaune est « Réparer ».
+    frame = facing(0.2, 0.04)
+    folder(frame @ Matrix.Translation((-0.12, 0.1, 0.0)) @ Matrix.Scale(1.06, 4), "bleu", "ciel")
+    piece = frame @ Matrix.Translation((0.5, -0.46, 0.0)) @ Matrix.Rotation(math.radians(-14.0), 4, "Z")
+    line = plate("Contour", piece, puzzle_piece(0.52, 0.25, RIM), FRONT - 0.03, 0.2, "encre", 0.0)
+    assign(line, principled("Contour", (0.006, 0.0045, 0.01), roughness=1.0, specular=0.0))
+    plate("Piece", piece, puzzle_piece(0.52, 0.25), FRONT, 0.22, "orange", 0.04)
+
+
+def img_stockage():
+    # Un disque du PC, et sa barre : chaque couleur, une sorte de fichiers.
+    frame = facing(0.16, 0.04)
+    plate("Boite", frame, soft_box(0.0, 0.0, 2.3, 1.7, 0.2), 0.0, 0.4, "acier", 0.07)
+    plate("Plaque", frame, soft_box(0.0, 0.26, 1.9, 0.86, 0.12), 0.4, 0.05, "blanc", 0.02)
+    plate("Rond", frame, oval(-0.52, 0.26, 0.31, 0.31), 0.45, 0.05, "violet", 0.02)
+    plate("Milieu", frame, oval(-0.52, 0.26, 0.11, 0.11), 0.5, 0.03, "creme", 0.0)
+    for y, end in ((0.42, 0.74), (0.12, 0.44)):
+        plate("Ligne", frame, pill(0.02, y, end, y, 0.07), 0.45, 0.03, "acier", 0.0)
+    plate("Fond", frame, soft_box(0.0, -0.48, 1.94, 0.4, 0.1), 0.4, 0.04, "encre", 0.0)
+    at = -0.9
+    for width, color in ((0.68, "vert"), (0.46, "turquoise"), (0.3, "orange")):
+        plate("Part", frame, box(at + width / 2, -0.48, width - 0.04, 0.27), 0.44, 0.06, color, 0.02)
+        at += width
+
+
+ORDRE = ["depart_mods", "stockage", "autre_dossier", "a_ranger", "depart_poubelle", "remettre", "vider", "reparer", "mon_jeu", "anciennes", "copier_mondes", "choisir_mondes", "plus_tard",
          "panneau_jaune", "panneau_orange", "panneau_rouge", "tout_sauvegarder",
          "corbeille", "entrer", "fusee", "tout_copier", "instance", "plus", "depart_instances", "depart_jouer", "depart_launcher", "depart_plantage", "jouer", "info", "signet", "signet_plein", "chevron", "chevron_ouvert", "sur_pc",
          "ouvrir_dossier", "dossier", "telecharger"]

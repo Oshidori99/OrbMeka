@@ -7,7 +7,7 @@ from instances_0136 import *
 NOMS_ICI = ["suivre"]
 # Ne fait que des instances dans OrbMeka-bureau : pas pour les essais qui la feraient jouer dans le dossier OrbMeka (banc.py : ANCIENNES).
 # La dernière n'a de sens que devant un code plus récent qu'elle.
-PUBLIEES = [v for v in ("0.1.3.6", "0.1.3.7", "0.1.3.8") if plus_vieille(v, NOUVELLE)]
+PUBLIEES = [v for v in ("0.1.3.6", "0.1.3.7", "0.1.3.8", "0.1.3.9") if plus_vieille(v, NOUVELLE)]
 
 
 @essai("suivre", PUBLIEES, attend="0.1.3.7", court="s")

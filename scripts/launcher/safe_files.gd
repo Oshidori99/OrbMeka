@@ -165,6 +165,10 @@ static func put_back(path: String) -> bool:
 	var beside := found(path)
 	return beside == path or (not beside.is_empty() and not busy(beside) and replace(beside, path)) or FileAccess.file_exists(path)
 
+# Avant d'écrire : un .tmp resté seul reprend d'abord son nom, écrire passe par ce même .tmp. Faux : un autre programme le tient.
+static func can_replace(path: String) -> bool:
+	return found(path).is_empty() or put_back(path)
+
 # --- Faire un dossier (0.1.3.6) ---
 
 # Les noms que le moteur refuse à un dossier. Il ne regarde que ce qui est avant le premier point : « nul.1 » autant que « nul ».

@@ -1,8 +1,22 @@
-# OrbMeka™ — prototype 0.1.3.9
+# OrbMeka™ — prototype 0.1.3.10
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
 
 D'abord la série en cours, version par version ; puis le guide (« Lancer et choisir un monde »). Séries d'avant : [0.1.2](anciennes-versions/0.1.2.md) · [0.1.1](anciennes-versions/0.1.1.md) · [0.0.9](anciennes-versions/0.0.9.md) · [0.0.8](anciennes-versions/0.0.8.md) · [0.0.7](anciennes-versions/0.0.7.md) · [0.0.6](anciennes-versions/0.0.6.md) · [0.0.5](anciennes-versions/0.0.5.md) · [0.0.4](anciennes-versions/0.0.4.md) · [0.0.3](anciennes-versions/0.0.3.md) · [0.0.2](anciennes-versions/0.0.2.md). En deux lignes par version : [HISTORIQUE.txt](HISTORIQUE.txt).
+
+## 0.1.3.10 — Stockage, rapport de plantage et « Tout voir »
+Demandes de l'utilisateur (#458, #483, #313, #484, #446, #447, #443, #487). La génération du terrain et les animaux ne changent pas. Aucun fichier du joueur ne change de place : les numéros de l'organisation des instances
+et du bureau restent les mêmes. Détail point par point : HISTORIQUE.txt (le jeu) et BUREAU-HISTORIQUE.txt (OrbMeka Bureau) ; plan de la série : ORGANISATION-0.1.3.md ; détail technique : ORGANISATION.txt.
+- **Stockage** (storage.gd, storage_page.gd) : compté dans un fil, sans jamais traverser un lien Windows. Elle ne supprime elle-même que le cache et une sauvegarde choisie ; pour le reste, elle ouvre la page qui a déjà ses protections.
+- **« Tout sauvegarder »** (backup.gd, zip_backup.gd) : un zip « … - à garder.zip », que le tri des zips automatiques ne voit pas. Mesuré : 43 % de place en moins qu'un dossier, mais 1,7 fois plus long.
+- **Rapport de plantage** : le jeu tient un petit fichier (diagnostic/crash_sign.gd) et l'efface en quittant ; s'il reste, crash_report.gd en fait un rapport.
+- **Réglages protégés** : un fichier tenu par un autre programme n'est plus pris pour un fichier absent (user_settings.gd, brush_files.gd) ; rien ne s'écrit avant de l'avoir relu.
+- **« Tout voir »** : settings_column.gd. **Sons du bureau** : desk_sounds.gd. **Panneaux d'attention** : version_signs.gd, `LAST_LOT`.
+- **Contreparties** : un jeu fermé par le Gestionnaire des tâches donne aussi un rapport. Un réglage changé alors que son fichier est encore occupé en quittant est perdu ; l'ancien reste. La colonne de gauche des Paramètres
+  est un peu plus large. OrbMeka Bureau attend la fin du son (0,5 s au plus) avant de se fermer. OrbMeka Bureau 0.1 et les anciens launchers montrent encore un panneau jaune pour cette version du jeu.
+- **Limite connue** (déjà là en 0.1.3.9) : OrbMeka Bureau coupé à l'instant exact où il range la note du retour oublie de poser sa question sur les mondes ; ils sont entiers (tests/gardien_test.gd).
+- **Pas vérifié** : une vraie clé USB retirée, un disque endormi, une vraie extinction du PC pendant une partie, la manette dans « Tout voir », un vrai navigateur.
+- **À tester** : « Tout voir » avec ta souris ; les sons d'OrbMeka Bureau à l'oreille ; « Stockage » sur tes vrais dossiers.
 
 ## 0.1.3.9 — OrbMeka Bureau, un programme à part du jeu
 Demandes de l'utilisateur (#237, #476, #452). La génération du terrain et les animaux ne changent pas. Aucun fichier du joueur ne change de place : les numéros de l'organisation des instances et du bureau

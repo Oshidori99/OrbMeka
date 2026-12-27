@@ -64,6 +64,8 @@ const BUREAU_ID := ":bureau"
 const THINGS := {"instances": "tes instances", "found": "ce qui avait été mis de côté", "versions": "ses versions du jeu", "copies": "les copies de ses mondes", "worlds": "ses mondes",
 	"settings": "ses réglages"}
 const MARGIN := 30 * 1048576
+# Le même nom que dans crash_report.gd (LIST).
+const CRASHES := "rapports.json"
 const ROUNDS := 4
 
 const BUSY := "Elle est ouverte dans une autre fenêtre, ou quelqu'un y joue."
@@ -1617,7 +1619,18 @@ static func _look_bureau(place: Dictionary, out: Array) -> void:
 	var base: String = place.path.get_base_dir()
 	if [Instances.OLD_FOLDER, Instances.OLD_ASIDE].any(func(name: String) -> bool: return DirAccess.dir_exists_absolute(base.path_join(name))):
 		_say_updates(place, _by_rule(Rules.pending_here()), out)
+	_look_crashes(place, out)
 	_look_astray(place, out)
+
+# La liste de « Rapport de plantage » (0.1.3.10, #313) : les rapports, de simples textes, sont là sans elle. Le signe d'une partie (crash_sign.gd), dans « launcher »,
+# n'est jamais une panne : l'application le lit, puis l'enlève.
+static func _look_crashes(place: Dictionary, out: Array) -> void:
+	var path: String = place.path.path_join(Instances.OWN_FOLDERS.crash).path_join(CRASHES)
+	var found := _peek(path)
+	var beside := {} if found.state in [WELL, HELD] else _beside(path)
+	if found.state == BAD or not beside.is_empty():
+		out.append(_problem(place, "crashes", "", "La liste des rapports de plantage est abîmée.", "Elle revient ; les rapports restent tous là.", REST,
+			[_file_step(path, beside.path) if not beside.is_empty() else _text_step(path, _salvaged(found, 2))]))
 
 # Reconnu à ses signes, et posé là où ni le jeu ni le launcher ne le cherchent : dans une instance (à côté de ses dossiers, dans launcher/ ou parametres/) ou à la
 # racine d'OrbMeka-bureau, à un ou deux niveaux. Jamais dans un monde, une sauvegarde, la Poubelle, ni derrière un raccourci de Windows. Le dossier OrbMeka, lui, n'est

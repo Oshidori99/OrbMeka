@@ -38,7 +38,7 @@ func _run() -> void:
 	if "--mesure" in OS.get_cmdline_user_args():
 		_measure()
 	else:
-		for part: Callable in [_check_nowhere, _check_content, _check_links, _check_killed, _check_held, _check_room, _check_changes, _check_same_second, _check_drafts, _check_erase, _check_stop, _check_address, _check_name]:
+		for part: Callable in [_check_nowhere, _check_content, _check_links, _check_killed, _check_held, _check_room, _check_changes, _check_same_second, _check_drafts, _check_erase, _check_remove, _check_stop, _check_address, _check_name]:
 			var start := Time.get_ticks_msec()
 			part.call()
 			Backup.at_step = Callable()
@@ -550,6 +550,23 @@ func _check_erase() -> void:
 	check(not wrong.any(Backup._may_erase), "nothing else, and never an empty address")
 	Instances.common = ""
 	check(not ["", draft, "OrbMeka-bureau/sauvegardes/completes/.en-cours-1"].any(Backup._may_erase), "nothing at all without instances")
+
+# 0.1.3.10 (#458) : une sauvegarde finie, supprimée par le joueur dans « Stockage ».
+func _check_remove() -> void:
+	simple("r")
+	var first := Backup.make()
+	var second := Backup.make()
+	var kept := seen(second, true)
+	var sources := without(seen(Instances.common, true), [])
+	for path: String in ["", "res://", home(), first.path_join("OrbMeka"), first + "/", Instances.common, Instances.root]:
+		check(not Backup.remove(path), "refused: « %s »" % path.get_file())
+	# Tenue par un autre programme : elle reste entière.
+	var all := seen(first, true)
+	var held := FileAccess.open(first.path_join(Backup.NOTE), FileAccess.READ)
+	check(not Backup.remove(first) and seen(first, true) == all and drafts().is_empty() and Backup.last_error.contains(first.get_file()), "in use: nothing changes, and it says so: " + Backup.last_error)
+	held.close()
+	check(Backup.remove(first) and not DirAccess.dir_exists_absolute(first) and drafts().is_empty(), "removed")
+	check(seen(second, true) == kept and seen(Instances.common, true) == sources and paths() == [second], "the other one and the originals did not move")
 
 func _check_stop() -> void:
 	var mine := simple("s")

@@ -400,6 +400,7 @@ func opening_progress(near_only: bool = false) -> float:
 
 const NEAR_FAR_LEFT := 8
 const MapUI = preload("res://scripts/world/map_ui.gd")
+const CrashSign = preload("res://scripts/diagnostic/crash_sign.gd")
 const ItemIcons = preload("res://scripts/items/item_icons.gd")
 var tree_detail_end := Trees.DETAIL_END
 # 0.0.8.11 (rapport Web : 10 à 15 s pour ouvrir un monde) : 80 ms par image sur le Web aussi (avant 40) : la caméra n'y
@@ -1108,7 +1109,9 @@ func save_now() -> bool:
 		if not _save_zone(zone):
 			ok = false
 	save_error = "" if ok else "Sauvegarde impossible : regarde s'il reste de la place sur le disque."
-	if not ok:
+	if ok:
+		CrashSign.saved()
+	else:
 		_notify(save_error)
 	return ok
 

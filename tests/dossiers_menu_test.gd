@@ -590,7 +590,7 @@ func _check_main_game() -> void:
 	app.show_page("worlds")
 	check(not app.real_folders and app.folder_row == null and app.arrange_list == null and not app.pages.has("arrange") and not app.pages.has("folder_properties"), "none of the new pages exist there")
 	check(app.list_tabs_row.visible and app.list_tabs.versions.text == "🕰️ Versions sécurisées (1)" and app.list_help.visible and app.list_help.text == Shelves.HELP.default and rows() == ["📁 Rangés (1)", "Maison"], "three tabs, its folders and its worlds, as before")
-	check(app.new_folder_button.text == "+" and app.new_folder_button.icon == null and app.new_folder_button.get_parent() == app.list_message.get_parent() and app.worlds_folder_button.text == "📂" and app.world_settings_button.text == "⚙️" and app.world_list.fixed_icon_size == Vector2i.ZERO, "the same buttons, at the same place")
+	check(app.new_folder_button.text.is_empty() and app.new_folder_button.tooltip_text == "Créer un sous-dossier" and app.new_folder_button.icon.resource_path.ends_with("pinceau_dossier_plus.png") and app.new_folder_button.get_parent() == app.list_message.get_parent() and app.worlds_folder_button.text == "📂" and app.world_settings_button.text == "⚙️" and app.world_list.fixed_icon_size == Vector2i.ZERO, "the same buttons, at the same place")
 	check(["hide_old_worlds", "world_shelves", "auto_secure_old"].all(func(key: String) -> bool: return app.setting_resets.has(key)), "its three settings")
 	check(app.worlds_folder() == data.path_join("mondes"), "its worlds folder")
 	app.open_selected_world()

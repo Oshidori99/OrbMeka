@@ -9,8 +9,11 @@ extends RefCounted
 # - les pinceaux du joueur, avec un nom, rangés dans ses dossiers, et ses favoris (Alt + molette). Pour tous ses mondes ; leurs fichiers : brush_files.gd.
 const Shapes = preload("res://scripts/terrain/gesture_shapes.gd")
 const Files = preload("res://scripts/player/brush_files.gd")
+const SettingsFiles = preload("res://scripts/menus/settings_files.gd")
 
 signal changed
+# Relus trop tard, la liste était déjà pleine : les noms de ceux qui n'y entrent pas (0.1.3.10, #484).
+signal left_out(names: Array)
 
 # Les gestes du clic gauche, ceux d'avant le pinceau (player.left_mode) : creuser ou casser, ramasser ou récolter, prendre une
 # poignée, arracher sans prendre, frapper seulement (aussi : ce pinceau ne fait rien ici).
@@ -69,6 +72,8 @@ var folders: Array[String] = []
 var chosen := -1
 var path := ""
 var _known := {}
+# Un autre programme tenait un de ses fichiers : tout est relu avant d'écrire (0.1.3.10, #484).
+var unread := false
 
 # Un pinceau neuf : Auto, une sous-cellule. « tout » (forme → toutes les matières) : absent, le choix d'origine (takes_all).
 static func fresh() -> Dictionary:
@@ -535,11 +540,61 @@ static func clean_name(name: String) -> String:
 # Lit les pinceaux du joueur ; fichier absent ou abîmé : Auto, et rien n'est perdu ailleurs.
 func open(file_path: String) -> void:
 	path = file_path
+	_fill(_read_files())
+	changed.emit()
+
+func _read_files() -> Dictionary:
+	unread = not SettingsFiles.settled(path)
+	var data := {} if unread else Files.read(path, _known, SIZES.keys())
+	unread = unread or Files.held
+	return data
+
+# Tenus à l'ouverture, ils sont relus ; ce que le joueur a fait depuis vient après. Vrai : plus rien ne manque.
+func catch_up() -> bool:
+	if not unread:
+		return true
+	var data := _read_files()
+	if unread:
+		return false
+	var mine := {"current": current, "saved": saved, "folders": folders, "chosen": chosen}
+	_fill(data)
+	for name: String in mine.folders:
+		if folders.size() < FOLDERS_MAX and _free_folder(name):
+			folders.append(name)
+	var before := saved.size()
+	var extra: Array = mine.saved.slice(maxi(BRUSHES_MAX - before, 0))
+	for each: Dictionary in mine.saved.slice(0, maxi(BRUSHES_MAX - before, 0)):
+		each.dossier = _same_folder(each.dossier)
+		each.favori = each.favori and favorites().size() < FAVORITES
+		saved.append(each)
+	# La liste est pleine : le pinceau en trop n'y entre pas, il reste en main.
+	if not extra.is_empty() and mine.chosen < mine.saved.size() - extra.size():
+		mine.current = extra.back()
+		mine.chosen = -1
+	# Auto, sans rien changer : celui du fichier.
+	if mine.current != fresh():
+		current = mine.current
+		current.dossier = _same_folder(current.dossier)
+		chosen = before + mine.chosen if mine.chosen >= 0 and before + mine.chosen < saved.size() else -1
+		if chosen >= 0:
+			current.favori = saved[chosen].favori
+	changed.emit()
+	if not extra.is_empty():
+		left_out.emit(extra.map(func(each: Dictionary) -> String: return each.nom))
+	return true
+
+# « GROTTE » fait pendant que « Grotte » n'était pas lu : le même.
+func _same_folder(name: String) -> String:
+	for each in folders:
+		if each.to_lower() == name.to_lower():
+			return each
+	return ""
+
+func _fill(data: Dictionary) -> void:
 	current = fresh()
 	saved = []
 	folders = []
 	chosen = -1
-	var data := Files.read(path, _known, SIZES.keys())
 	if not data.is_empty():
 		if data.get("dossiers") is Array:
 			for each in data.dossiers.slice(0, FOLDERS_MAX):
@@ -561,12 +616,11 @@ func open(file_path: String) -> void:
 			chosen = int(place)
 			current.nom = saved[chosen].nom
 			current.dossier = saved[chosen].dossier
-	changed.emit()
 
 func save() -> bool:
 	if path.is_empty():
 		return true
-	return Files.write(path, {"version": FILE_VERSION, "choisi": chosen, "en_cours": current, "dossiers": folders, "pinceaux": saved}, _known)
+	return catch_up() and Files.write(path, {"version": FILE_VERSION, "choisi": chosen, "en_cours": current, "dossiers": folders, "pinceaux": saved}, _known)
 
 # Un pinceau lu dans un fichier : seulement des valeurs connues, dans leurs bornes, et des cases qui vont ensemble.
 static func read(data: Dictionary) -> Dictionary:

@@ -1,7 +1,7 @@
 extends Node
 # L'écran de départ (0.1.3.1, #251, demande de l'utilisateur) : Instances à gauche (0.1.3.3, #442), Launcher au milieu avec un petit Jouer
-# dessous (l'accueil du jeu, dans la dernière version jouée), Rapport de plantage (vide pour l'instant, #313) à droite, et la Poubelle dessous (0.1.3.6,
-# #444) ; « Réparer » sous Instances (0.1.3.6, #479). Il ne lit rien du jeu : il s'affiche tout de suite, sur PC comme sur le
+# dessous (l'accueil du jeu, dans la dernière version jouée), Rapport de plantage (0.1.3.10, #313) à droite, et la Poubelle dessous (0.1.3.6,
+# #444) ; « Réparer » sous Instances (0.1.3.6, #479) ; « Mods », qui annonce la 0.2, sous la Poubelle (0.1.3.10, #443). Il ne lit rien du jeu : il s'affiche tout de suite, sur PC comme sur le
 # Web. Ensuite, tant que le joueur ne fait rien, il prépare le launcher, puis le jeu (scenes/main.tscn) en dessous, caché.
 # Un clic passe toujours avant : ce qui est demandé est préparé d'abord.
 # 0.1.3.9 (#237, demande de l'utilisateur), trois cas :
@@ -25,18 +25,27 @@ const APPS := {
 	"crash": {"name": "Rapport de plantage", "image": "launcher_depart_plantage"},
 	"trash": {"name": "Poubelle", "image": "launcher_depart_poubelle"},
 	"repair": {"name": "Réparer", "image": "launcher_reparer"},
+	"mods": {"name": "Mods", "image": "launcher_depart_mods"},
 }
-# Par colonne, de haut en bas ; et les petits panneaux, sous un grand.
-const COLUMNS := [["instances", "repair"], ["launcher", "play"], ["crash", "trash"]]
-const SMALL := ["play", "repair"]
+# Par colonne, de haut en bas ; les petits panneaux, sous les grands, sont alignés d'une colonne à l'autre.
+const COLUMNS := [["instances", "repair"], ["launcher", "play"], ["crash", "trash", "mods"]]
+const SMALL := ["play", "repair", "mods"]
 # Leurs paramètres (0.1.3.3) : un engrenage en haut à gauche de chacune. « repair » : l'application elle-même, sur la même page, sans rien à régler.
 const OPTIONS := {"start": "Paramètres du bureau", "instances": "Paramètres des instances", "launcher": "Paramètres du launcher", "crash": "Paramètres du rapport de plantage", "trash": "Paramètres de la Poubelle", "repair": "Réparer"}
 # Ce que ces pages contiennent, lu seulement en les ouvrant (Windows) ; les autres sont vides pour l'instant.
 const OPTION_PAGES := {"repair": "res://scripts/launcher/repair_page.gd", "trash": "res://scripts/launcher/trash_options.gd"}
+# Sur le Web, à regarder, à la place des paramètres du bureau, où elle est sur Windows (0.1.3.10, #458).
+const STORAGE_PAGE := "res://scripts/launcher/storage_page.gd"
 # Sur le Web (0.1.3.6, demande de l'utilisateur) : leurs vrais menus à regarder, avec des exemples (windows_preview.gd). À compléter avec chaque nouvelle page.
-const ONLY_WINDOWS := ["instances", "trash", "repair"]
+const ONLY_WINDOWS := ["instances", "trash", "repair", "crash", "mods"]
 const ONLY_WINDOWS_NOTE := "Seulement sur Windows"
 const PREVIEW := "res://scripts/launcher/windows_preview.gd"
+const MODS_PAGE := "res://scripts/launcher/mods_page.gd"
+const CRASH_PAGE := "res://scripts/launcher/crash_page.gd"
+# Les plantages notés par le jeu et par le gardien (Windows).
+const CRASHES := "res://scripts/launcher/crash_report.gd"
+# Les sons de ses boutons (OrbMeka Bureau seulement : ailleurs, ceux du jeu).
+const SOUNDS := "res://scripts/launcher/desk_sounds.gd"
 const TRASH_PAGE := "res://scripts/launcher/trash_page.gd"
 const TRASH := "res://scripts/launcher/trash_bin.gd"
 const UPDATE_PAGE := "res://scripts/launcher/update_page.gd"
@@ -60,10 +69,15 @@ const PLAY_SHARE_WEB := 0.5
 # Les panneaux prennent presque tout l'écran ; en haut, juste la place de la croix.
 const EDGE := 26
 const TOP := 66
+const TITLE_TEXT := 38
 const GAP := 22
 # L'image d'un panneau : une part de sa largeur et de sa hauteur, jamais plus grande que le fichier (384).
 const IMAGE_SHARE := Vector2(0.74, 0.52)
 const IMAGE_MAX := 384.0
+# Entre l'image d'un grand panneau, son nom et sa petite ligne.
+const LINE_GAP := 24
+# Plus petite, une image ne se reconnaît plus : elle s'en va.
+const IMAGE_MIN := 28.0
 const QUIET_MS := 700
 
 # Le jeu (app.gd), une fois prêt ; donné d'avance quand ce sont les menus qui créent cet écran (app_launcher.gd).
@@ -77,8 +91,14 @@ var root: Control
 var background: ColorRect
 var page := ""
 var home: Control
+# Ces deux-là : une flèche, un titre et la croix (_host), et leur page dessous, lue en l'ouvrant.
 var crash: Control
+var crash_page: Control
+var mods: Control
+var mods_page: Control
 var options: Control
+# Les sons des boutons (OrbMeka Bureau) ; gardés quand cet écran est refait.
+var sounds: Node
 # Le bandeau des menus de Windows, sur le Web.
 var preview: PanelContainer
 var options_title: Label
@@ -101,6 +121,7 @@ var titles := []
 var launcher_page: Control
 var quit_button: Button
 var crash_back: Button
+var mods_back: Button
 var options_back: Button
 var gears := {}
 var waiting: Label
@@ -147,6 +168,11 @@ func _ready() -> void:
 	root = Control.new()
 	layer.add_child(root)
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	if Desk.on():
+		# Avant les boutons.
+		if sounds == null:
+			sounds = load(SOUNDS).new()
+		add_child(sounds)
 	background = ColorRect.new()
 	root.add_child(background)
 	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -159,8 +185,9 @@ func _ready() -> void:
 	if _door:
 		_start_door()
 		return
-	_build_crash()
+	_build_hosts()
 	_build_options()
+	_crash_due = Desk.on()
 	if alone:
 		# La question est peut-être chez les anciennes versions du jeu, où le bureau ne se met jamais tout seul.
 		if Desk.on() and not _words_read and Desk.asked(Desk.BACK):
@@ -224,18 +251,25 @@ func _build_home() -> void:
 		tiles[id].size_flags_vertical = Control.SIZE_EXPAND_FILL
 	# Sur le Web aussi depuis la 0.1.3.6, avec ce qui n'y est qu'à regarder (ONLY_WINDOWS).
 	for ids: Array in COLUMNS:
-		var column := VBoxContainer.new()
-		column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		column.add_theme_constant_override("separation", GAP)
-		row.add_child(column)
-		for id: String in ids:
-			column.add_child(tiles[id])
-		if ids[1] in SMALL:
-			# Sur le Web, on vient surtout pour jouer ; « Réparer » garde la même taille.
-			var share := PLAY_SHARE if Instances.on() else PLAY_SHARE_WEB
-			tiles[ids[0]].size_flags_stretch_ratio = 1.0 - share
-			tiles[ids[1]].size_flags_stretch_ratio = share
-	quit_button = LauncherTheme.cross("Fermer " + _program(), quit)
+		var column := _column(row)
+		var last: Button = tiles[ids[-1]]
+		if ids.size() == 2:
+			column.add_child(tiles[ids[0]])
+		else:
+			# Les deux du haut ensemble : celui du bas a la même hauteur que dans les autres colonnes.
+			var above := _column(column)
+			above.size_flags_vertical = Control.SIZE_EXPAND_FILL
+			for id: String in ids.slice(0, 2):
+				above.add_child(tiles[id])
+		column.add_child(last)
+		# Sur le Web, on vient surtout pour jouer ; « Réparer » garde la même taille, pas « Mods », sous deux grands.
+		var share := PLAY_SHARE if Instances.on() or ids.size() > 2 else PLAY_SHARE_WEB
+		column.get_child(0).size_flags_stretch_ratio = 1.0 - share
+		last.size_flags_stretch_ratio = share
+	quit_button = LauncherTheme.cross("Fermer " + _program(), func() -> void:
+		if sounds != null:
+			sounds.press(quit_button)
+		quit())
 	quit_button.visible = not OS.has_feature("web")
 	home.add_child(quit_button)
 	LauncherTheme.in_corner(quit_button)
@@ -247,6 +281,13 @@ func _build_home() -> void:
 	root.add_child(waiting)
 	waiting.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE, Control.PRESET_MODE_KEEP_SIZE, 36)
 	waiting.grow_vertical = Control.GROW_DIRECTION_BEGIN
+
+func _column(parent: Node) -> VBoxContainer:
+	var column := VBoxContainer.new()
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	column.add_theme_constant_override("separation", GAP)
+	parent.add_child(column)
+	return column
 
 const OPENING := "Ouverture du jeu…"
 
@@ -261,7 +302,7 @@ func _panel(id: String, small := false) -> Button:
 		choose(id))
 	var column := VBoxContainer.new()
 	column.alignment = BoxContainer.ALIGNMENT_CENTER
-	column.add_theme_constant_override("separation", 0 if small else 24)
+	column.add_theme_constant_override("separation", 0 if small else LINE_GAP)
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var box: BoxContainer = HBoxContainer.new() if small else column
 	if small:
@@ -303,16 +344,36 @@ func _panel(id: String, small := false) -> Button:
 	column.minimum_size_changed.connect(fit, CONNECT_DEFERRED)
 	return tile
 
+# Une longue petite ligne qui ne tient pas, même sans l'image (très grand texte) : au survol seulement ; la page de l'application la dit aussi.
 func _fit_small(tile: Control, image: Control, labels: Array) -> void:
-	var side := minf(tile.size.y - 28.0, tile.size.x * 0.34)
-	while side > 0.0 and _words_height(labels, tile.size.x - 44.0 - side) > tile.size.y - 6.0:
-		side -= 8.0
+	var note: Label = labels[1]
+	note.visible = not note.text.is_empty()
+	var side := _small_side(tile, labels)
+	tile.tooltip_text = ""
+	if side < 0.0 and note.visible:
+		tile.tooltip_text = note.text
+		note.visible = false
+		side = _small_side(tile, labels)
 	image.custom_minimum_size = Vector2.ONE * maxf(0.0, side)
 
-# Avec un très grand texte, l'image laisse la place à son nom : rien ne dépasse du panneau.
+# Le côté de l'image pour que ces textes tiennent à côté ; moins de 0 : ils ne tiennent pas.
+static func _small_side(tile: Control, labels: Array) -> float:
+	var side := minf(tile.size.y - 28.0, tile.size.x * 0.34)
+	while side >= 0.0 and _words_height(labels, tile.size.x - 44.0 - side) > tile.size.y - 6.0:
+		side -= 8.0
+	return side
+
+# Avec un très grand texte, l'image laisse la place à son nom, puis les lignes se rapprochent : rien ne dépasse du panneau.
 func _fit_image(tile: Control, image: Control, column: Control) -> void:
-	var words := column.get_combined_minimum_size().y - image.get_combined_minimum_size().y
+	var gaps := column.get_children().filter(func(part: Control) -> bool: return part.visible).size() - 1
+	var words := column.get_combined_minimum_size().y - image.get_combined_minimum_size().y - gaps * column.get_theme_constant("separation")
+	var gap := LINE_GAP if tile.size.y - 28.0 - words - gaps * LINE_GAP > 0.0 else 4
+	if gap != column.get_theme_constant("separation"):
+		column.add_theme_constant_override("separation", gap)
+	words += gaps * gap
 	var height := clampf(tile.size.y - 28.0 - words, 0.0, minf(IMAGE_MAX, minf(tile.size.x * IMAGE_SHARE.x, tile.size.y * IMAGE_SHARE.y)))
+	if height < IMAGE_MIN:
+		height = 0.0
 	if not is_equal_approx(height, image.custom_minimum_size.y):
 		image.custom_minimum_size.y = height
 
@@ -329,15 +390,70 @@ func _add_gear(id: String, parent: Control) -> void:
 	parent.add_child(gears[id])
 	LauncherTheme.in_left_corner(gears[id])
 
-func _build_crash() -> void:
-	crash = _empty_page("Rapport de plantage", "Vide pour l'instant.")
+func _build_hosts() -> void:
+	crash = _host("crash")
+	crash_back = _arrow(crash)
 	_add_gear("crash", crash)
-	crash_back = Button.new()
-	crash_back.text = "Retour"
-	crash_back.custom_minimum_size = Vector2(220, 44)
-	crash_back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	crash_back.pressed.connect(open.bind("start"))
-	titles[0].get_parent().add_child(crash_back)
+	gears.crash.position.x += crash_back.custom_minimum_size.x + 12.0
+	mods = _host("mods")
+	mods_back = _arrow(mods)
+
+# La place d'une page : son nom en haut (OrbMeka Bureau : dans son bandeau) et la croix.
+func _host(id: String) -> Control:
+	var made := Control.new()
+	root.add_child(made)
+	made.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	if not Desk.on():
+		titles.append(_top_title(made, APPS[id].name))
+	_desk_cross(made)
+	return made
+
+func _top_title(parent: Control, words := "") -> Label:
+	var label := Label.new()
+	label.text = words
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	parent.add_child(label)
+	label.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE, Control.PRESET_MODE_MINSIZE, 14)
+	return label
+
+func _desk_cross(parent: Control) -> void:
+	var cross := LauncherTheme.cross(LauncherTheme.TO_DESK, open.bind("start"))
+	parent.add_child(cross)
+	LauncherTheme.in_corner(cross)
+
+func _arrow(parent: Control) -> Button:
+	var button := Button.new()
+	button.text = "←"
+	button.tooltip_text = "Retour"
+	button.accessibility_name = "Retour"
+	button.custom_minimum_size = Vector2(46, 42)
+	button.pressed.connect(_go_back)
+	parent.add_child(button)
+	LauncherTheme.in_left_corner(button)
+	return button
+
+func _put_page(made: Control, parent: Control) -> void:
+	parent.add_child(made)
+	made.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	made.offset_top = TOP
+	made.use_theme(root.theme, settings.values.theme_mode)
+
+func _build_mods() -> void:
+	if mods_page == null:
+		mods_page = load(MODS_PAGE).new()
+		_put_page(mods_page, mods)
+
+func _build_crash() -> void:
+	if crash_page != null:
+		return
+	crash_page = load(CRASH_PAGE).new()
+	if not Instances.on():
+		_examples()
+		crash_page.examples = crash_page.example()
+	if app != null:
+		crash_page.attach_sound = app._sounds().attach
+	crash_page.relaunch.connect(_relaunch)
+	_put_page(crash_page, crash)
 
 func _only_windows(id: String) -> bool:
 	return not Instances.on() and ONLY_WINDOWS.has(id)
@@ -348,13 +464,15 @@ var _previewed: Control
 func _show_preview(next: String) -> void:
 	if _previewed != null:
 		_previewed.offset_top = 0.0
-	_previewed = {"trash": trash_page, "instances": instances_page, "options": options if option_pages.has(options_of) else null}.get(next)
+	_previewed = {"trash": trash_page, "instances": instances_page, "crash": crash, "options": options if option_pages.has(options_of) else null}.get(next)
 	if preview != null:
 		preview.visible = _previewed != null
 	if _previewed == null:
 		return
 	if next == "options":
 		_hold(option_pages[options_of], [])
+	elif next == "crash":
+		_hold(crash_page, [])
 	else:
 		_hold(_previewed, [_previewed.back_button, _previewed.gear_button, _previewed.desk_button])
 	preview.show_for(options_of if next == "options" else next)
@@ -381,21 +499,11 @@ func _examples() -> Dictionary:
 
 func _build_options() -> void:
 	options = _empty_page("", NOTHING)
-	options_title = titles[1]
+	options_title = titles.back()
 	options_words = options_title.get_parent().get_child(1)
-	options_top = Label.new()
-	options_top.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	options.add_child(options_top)
-	options_top.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE, Control.PRESET_MODE_MINSIZE, 14)
+	options_top = _top_title(options)
 	titles.append(options_top)
-	options_back = Button.new()
-	options_back.text = "←"
-	options_back.tooltip_text = "Retour"
-	options_back.accessibility_name = "Retour"
-	options_back.custom_minimum_size = Vector2(46, 42)
-	options_back.pressed.connect(_go_back)
-	options.add_child(options_back)
-	LauncherTheme.in_left_corner(options_back)
+	options_back = _arrow(options)
 
 const NOTHING := "Rien à régler pour l'instant."
 
@@ -405,7 +513,7 @@ func _options_title(id: String) -> String:
 func open_options(id: String) -> void:
 	options_of = id
 	options_title.text = _options_title(id)
-	options_top.text = options_title.text
+	options_top.text = options_title.text if Instances.on() or id != "start" else "Stockage"
 	var made := _option_page(id)
 	options_title.visible = made == null
 	options_words.visible = made == null
@@ -420,12 +528,15 @@ func open_options(id: String) -> void:
 # La page des paramètres de cette application ; null : rien à régler.
 func _option_page(id: String) -> Control:
 	var together := Desk.on() and id in TOGETHER
+	var storage := not Instances.on() and id == "start"
 	if together:
 		id = "start"
-	elif not OPTION_PAGES.has(id):
+	elif not OPTION_PAGES.has(id) and not storage:
 		return null
 	if not option_pages.has(id):
-		var made: Control = load(DESK_OPTIONS if together else OPTION_PAGES[id]).new()
+		var made: Control = load(DESK_OPTIONS if together else STORAGE_PAGE if storage else OPTION_PAGES[id]).new()
+		if storage and app != null:
+			made.attach_sound = app._sounds().attach
 		if _examples().has(id + "_options"):
 			made.examples = _examples()[id + "_options"]
 		options.add_child(made)
@@ -439,6 +550,15 @@ func _option_page(id: String) -> Control:
 			made.why_stay = _why_stay
 			made.titled.connect(func(words: String) -> void: options_top.text = words if not words.is_empty() else DESK_TITLE)
 			made.moved.connect(func(_version: String) -> void: _end())
+			made.volume_changed.connect(func(percent: float, still: bool) -> void:
+				sounds.set_volume(percent)
+				if still:
+					sounds.play("click"))
+			made.go.connect(_go_to)
+			made.back_up_wanted.connect(func() -> void:
+				open("launcher")
+				# Il lit peut-être la liste des versions du jeu.
+				launcher_page._when_free(launcher_page.back_up))
 		if id == "repair":
 			made.restart_wanted.connect(func() -> void: _repaired = true)
 			made.instances_wanted.connect(func() -> void: open("instances"))
@@ -469,9 +589,7 @@ func _empty_page(title: String, words: String) -> Control:
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 24)
 	center.add_child(column)
-	var cross := LauncherTheme.cross(LauncherTheme.TO_DESK, open.bind("start"))
-	made.add_child(cross)
-	LauncherTheme.in_corner(cross)
+	_desk_cross(made)
 	for text: String in [title, words]:
 		var label := Label.new()
 		label.text = text
@@ -499,6 +617,7 @@ func _show_notes() -> void:
 	for id: String in ONLY_WINDOWS:
 		if _only_windows(id):
 			words[id] = ONLY_WINDOWS_NOTE
+	words.mods = load(MODS_PAGE).when()
 	for id: String in tile_notes:
 		tile_notes[id].text = words.get(id, "")
 		tile_notes[id].visible = words.has(id)
@@ -596,6 +715,8 @@ func _go_back() -> void:
 	elif page == "options":
 		if not (Desk.on() and options_of in TOGETHER and option_pages.start.back()):
 			open(options_of)
+	elif page == "crash" and crash_page.back():
+		pass
 	elif page != "launcher":
 		open("start")
 	elif not launcher_page.stop_pick():
@@ -619,6 +740,11 @@ func _restart() -> void:
 	fresh.online = online
 	if launcher_page != null and launcher_page.refreshed:
 		fresh.known = launcher_page.launcher
+	if sounds != null:
+		# Le son du clic qui a mené ici finit.
+		remove_child(sounds)
+		fresh.sounds = sounds
+		sounds = null
 	var tree := get_tree()
 	var parent := get_parent()
 	var current := tree.current_scene == self
@@ -642,13 +768,14 @@ func _dress() -> void:
 		if _only_windows(id):
 			tile_names[id].add_theme_color_override("font_color", LauncherTheme.palette(key[0]).dim)
 		tile_notes[id].add_theme_font_size_override("font_size", UiTheme.scaled(NOTE_TEXT, scale))
-		tile_notes[id].add_theme_color_override("font_color", LauncherTheme.palette(key[0]).dim)
+		tile_notes[id].add_theme_color_override("font_color", LauncherTheme.RED[int(key[0] == "light")] if id == "mods" else LauncherTheme.palette(key[0]).dim)
 	for title: Label in titles:
-		title.add_theme_font_size_override("font_size", UiTheme.scaled(38, scale))
+		# Déjà grand : au-delà, il passerait sous la page (TOP).
+		title.add_theme_font_size_override("font_size", mini(UiTheme.scaled(TITLE_TEXT, scale), TITLE_TEXT))
 	if _door:
 		# Seul à l'écran.
 		waiting.add_theme_font_size_override("font_size", UiTheme.scaled(SMALL_TEXT, scale))
-	for made: Control in [launcher_page, trash_page] + option_pages.values():
+	for made: Control in [launcher_page, trash_page, crash_page, mods_page] + option_pages.values():
 		if made != null:
 			made.use_theme(root.theme, key[0])
 	if finish != null:
@@ -701,6 +828,10 @@ func open(next: String, play := "") -> void:
 		_build_instances()
 	elif next == "trash":
 		_build_trash()
+	elif next == "crash":
+		_build_crash()
+	elif next == "mods":
+		_build_mods()
 	elif next == "start":
 		_show_notes()
 	layer.show()
@@ -711,6 +842,7 @@ func open(next: String, play := "") -> void:
 		OS.low_processor_usage_mode = true
 	home.visible = next == "start"
 	crash.visible = next == "crash"
+	mods.visible = next == "mods"
 	options.visible = next == "options"
 	if not Instances.on():
 		_show_preview(next)
@@ -727,7 +859,9 @@ func open(next: String, play := "") -> void:
 		trash_page.visible = next == "trash"
 		if next == "trash":
 			trash_page.open()
-	var title: String = {"launcher": " — Launcher", "instances": " — Instances", "trash": " — Poubelle", "options": " — Réparer" if options_of == "repair" else ""}.get(next, "")
+	if next == "crash":
+		crash_page.open()
+	var title: String = {"launcher": " — Launcher", "instances": " — Instances", "trash": " — Poubelle", "crash": " — Rapport de plantage", "mods": " — Mods", "options": " — Réparer" if options_of == "repair" else ""}.get(next, "")
 	get_window().title = _program() + title
 	if Desk.on():
 		_show_header()
@@ -745,16 +879,24 @@ func _focus() -> void:
 	elif page == "trash":
 		trash_page.focus_first()
 	elif page == "crash":
+		# Aucun rapport : il ne reste que la flèche.
 		crash_back.grab_focus()
+		crash_page.focus_first()
+	elif page == "mods":
+		mods_back.grab_focus()
 	elif page == "options":
 		options_back.grab_focus()
 	else:
 		tiles.play.grab_focus()
 
 func choose(id: String) -> void:
+	var again := _again
+	_again = []
 	if id == "play":
 		_play_after = false
-		if Desk.on():
+		if again.size() == 2 and again[0] == Instances.chosen:
+			open("launcher", again[1])
+		elif Desk.on():
 			# La version du jeu de l'instance choisie, toujours dans son propre programme.
 			open("launcher", Instances.version_of(Instances.chosen))
 		else:
@@ -971,7 +1113,7 @@ func _start_game(scene: PackedScene) -> void:
 	add_child(made)
 	app = made
 	app.go_under_start()
-	for made_before: Control in [launcher_page, trash_page]:
+	for made_before: Control in [launcher_page, trash_page, crash_page]:
 		if made_before != null:
 			made_before.attach_sound = app._sounds().attach
 	get_window().title = "OrbMeka — Launcher" if page == "launcher" and not _door else "OrbMeka"
@@ -1008,6 +1150,7 @@ func _exit_tree() -> void:
 		_tidying = null
 	_give_close()
 	if _going:
+		get_window().gui_disable_input = false
 		# Tout est fini, les pages aussi (elles s'en vont avant) : un autre bureau peut s'ouvrir.
 		if _settling != null:
 			_settling.wait_to_finish()
@@ -1067,7 +1210,7 @@ func quit() -> void:
 
 # Ce qui doit finir avant de fermer : un verbe et sa suite ; "" : rien. Un téléchargement ou un regard dans les dossiers s'arrête, lui, sans rien abîmer.
 func _busy_with() -> String:
-	for part: Control in [update_page, launcher_page, trash_page]:
+	for part: Control in [update_page, launcher_page, trash_page, crash_page]:
 		if part != null and not part.busy_with().is_empty():
 			return part.busy_with()
 	if _repairing() and not option_pages.repair.state in [option_pages.repair.LOOKING, option_pages.repair.EXAMINING]:
@@ -1107,6 +1250,10 @@ func _end() -> void:
 	if Desk.on() and launcher_page != null and launcher_page.child != -1:
 		_guard(launcher_page.child)
 	_finish_reading()
+	if sounds != null and sounds.sounding():
+		# La croix se fait entendre, puis il se ferme.
+		get_window().gui_disable_input = true
+		await sounds.finish()
 	close_program.call()
 
 # --- OrbMeka Bureau (0.1.3.9, #237) ---
@@ -1133,8 +1280,12 @@ func _settle() -> void:
 			load(VERSIONS).news = why
 
 func _desk_step() -> void:
+	if launcher_page != null and launcher_page.child > 0:
+		_game = launcher_page.child
 	if _frames > 2:
 		_settle()
+		_look_for_crash()
+	_forget_light()
 	# Revenu réduit après une partie : seulement s'il y a une question, ou des mondes pas rangés.
 	if _stays_small and not launcher_page.busy():
 		if not _question().is_empty() or not launcher_page.wrong.is_empty():
@@ -1177,7 +1328,7 @@ func _show_header() -> void:
 		_theme_key = []
 		_dress()
 	var id := options_of if page == "options" else page
-	var parent: Control = {"start": home, "crash": crash, "options": options, "launcher": launcher_page, "instances": instances_page, "trash": trash_page}[page]
+	var parent: Control = {"start": home, "crash": crash, "options": options, "launcher": launcher_page, "instances": instances_page, "trash": trash_page, "mods": mods}[page]
 	if header.get_parent() != parent:
 		header.reparent(parent, false)
 	# Sous les questions de la page, qui assombrissent tout.
@@ -1190,7 +1341,7 @@ func _show_header() -> void:
 		return
 	var right: Control = {"start": quit_button, "launcher": launcher_page.tools.folder if launcher_page != null else null, "instances": instances_page.folder_button if instances_page != null else null,
 		"trash": trash_page.desk_button if trash_page != null else null}.get(page)
-	var left: Control = parent.gear_button if LEFT.has(page) else options_back if page == "options" else gears[page]
+	var left: Control = parent.gear_button if LEFT.has(page) else {"options": options_back, "mods": mods_back}.get(page) if page in ["options", "mods"] else gears[page]
 	header.show_for(id, left, right)
 	if page in ["instances", "trash"]:
 		# Le même nom est maintenant au milieu, avec sa version.
@@ -1220,6 +1371,8 @@ var _stays_small := false
 
 func _game_over() -> void:
 	_guarded = -1
+	_crash_due = true
+	_ended = _game
 	if load(DESK_OPTIONS).read(load(DESK_OPTIONS).RETURNS, true):
 		_show_window()
 	else:
@@ -1230,6 +1383,81 @@ func _show_window() -> void:
 		get_window().mode = launcher_page.window_mode
 	get_window().grab_focus()
 	get_window().request_attention()
+
+# --- Ce que demandent « Stockage » et « Rapport de plantage » (0.1.3.10, #458, #313) ---
+
+# instance : son adresse ; "" : les anciennes versions du jeu. Pour « instances », sa ligne est montrée ; pour « launcher », on y entre.
+func _go_to(next: String, instance: String) -> void:
+	if next == "launcher" and instance != Instances.chosen:
+		_enter(instance, next, _go_to.bind(next, instance))
+		return
+	open(next)
+	if next == "instances" and instances_page.rows.has(instance):
+		instances_page.highlight(instance)
+		instances_page.rows[instance].row.grab_focus()
+
+# Un plantage pas encore montré : cherché à l'ouverture du bureau et au retour d'une partie, une fois les mondes relus et leurs questions répondues.
+var _crash_due := false
+# Le jeu lancé d'ici, et celui qui vient de finir (0 : aucun).
+var _game := 0
+var _ended := 0
+
+func _look_for_crash() -> void:
+	if not _crash_due or not page in ["start", "launcher", "instances"] or not _calm() or (phrase != null and phrase.visible):
+		return
+	_crash_due = false
+	# Un jeu qui vient de finir : Windows le tient peut-être encore un instant.
+	var report: Dictionary = load(CRASHES).waiting(_ended)
+	_ended = 0
+	if report.is_empty():
+		return
+	_stays_small = false
+	open("crash")
+	crash_page.show_crash(report)
+	crash_page.focus_first()
+	if get_window().mode == Window.MODE_MINIMIZED:
+		_show_window()
+
+# Le launcher ne fait rien et n'attend aucune réponse.
+func _calm() -> bool:
+	return launcher_page == null or not (launcher_page.busy() or launcher_page.worlds.visible or launcher_page._next.is_valid() or launcher_page._then.is_valid() or launcher_page._opening.is_valid()
+		or not launcher_page.picking.is_empty())
+
+# Comme « Jouer », avec les mêmes copies et les mêmes questions. light : en réglages légers, pour cette fois.
+static var _light := false
+
+func _relaunch(version: String, instance: String, light: bool) -> void:
+	_light = light
+	load(CRASHES).light_once = light
+	if instance != Instances.chosen:
+		_again = [instance, version]
+		_enter(instance, "play", _relaunch.bind(version, instance, light))
+	else:
+		open("launcher", version)
+
+# [instance, version du jeu] : ce que « Relancer » demande, même si cet écran est refait en changeant d'instance (choose).
+static var _again := []
+
+# D'une autre page, entrer dans une instance. Le launcher finit quelque chose : then, après. Elle ne s'ouvre pas : le Launcher dit pourquoi.
+func _enter(instance: String, next: String, then: Callable) -> void:
+	_build_launcher()
+	if launcher_page.busy():
+		_again = []
+		open("launcher")
+		launcher_page._next = then
+		return
+	launcher_page.choose_instance(instance, next)
+	if not Instances.last_error.is_empty():
+		_again = []
+		var why := Instances.last_error
+		open("launcher")
+		launcher_page.worlds.ask("Cette instance ne s'ouvre pas pour l'instant", why, [], "Fermer")
+
+# Pas lancé finalement (une question refermée, un téléchargement arrêté) : la prochaine partie est normale.
+func _forget_light() -> void:
+	if _light and (page != "launcher" or _calm()):
+		_light = false
+		load(CRASHES).light_once = false
 
 # --- La porte du jeu (0.1.3.9, #237) : le fond, « Ouverture du jeu… », et une question s'il y en a une ---
 

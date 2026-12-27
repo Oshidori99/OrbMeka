@@ -6,7 +6,7 @@ const Launcher = preload("res://scripts/menus/launcher.gd")
 const Notes = preload("res://scripts/launcher/launcher_notes.gd")
 const MenuImages = preload("res://scripts/menus/menu_images.gd")
 const HISTORY := "res://docs/BUREAU-HISTORIQUE.txt"
-const NAMES := {"start": "OrbMeka Bureau", "instances": "Instances", "launcher": "Launcher", "crash": "Rapport de plantage", "trash": "Poubelle", "repair": "Réparer"}
+const NAMES := {"start": "OrbMeka Bureau", "instances": "Instances", "launcher": "Launcher", "crash": "Rapport de plantage", "trash": "Poubelle", "repair": "Réparer", "mods": "Mods"}
 const NEWS := "Notes de mise à jour"
 const TOP := 14.0
 const HEIGHT := 42.0
@@ -96,7 +96,7 @@ func show_for(id: String, left: Control, right: Control) -> void:
 	app = id
 	_left = left
 	_right = right
-	words.text = "%s %s" % [NAMES[id], version_of(id)]
+	words.text = ("%s %s" % [NAMES[id], version_of(id)]).strip_edges()
 	button.tooltip_text = "%s : %s" % [words.text, NEWS.to_lower()]
 	button.accessibility_name = button.tooltip_text
 	if not _read.has(id):

@@ -6,6 +6,9 @@ extends SceneTree
 const Launcher = preload("res://scripts/menus/launcher.gd")
 const Instances = preload("res://scripts/launcher/instances.gd")
 const Folders = preload("res://scripts/launcher/world_folders.gd")
+const Backup = preload("res://scripts/launcher/backup.gd")
+const ZipBackup = preload("res://scripts/launcher/zip_backup.gd")
+const ZipFiles = preload("res://scripts/launcher/zip_files.gd")
 const Rules = preload("res://scripts/launcher/file_rules.gd")
 const SettingsFiles = preload("res://scripts/menus/settings_files.gd")
 const Essais = preload("res://tools/essais.gd")
@@ -86,6 +89,7 @@ func _run() -> void:
 		_check_rules()
 		await _check_screen()
 		await _check_saving()
+		await _check_zip()
 		_check_double()
 		_check_closed()
 		_check_two_windows()
@@ -380,6 +384,77 @@ func _check_saving() -> void:
 	await process_frame
 	leave(screen)
 	check(Instances.waiting and Instances.here.is_empty() and files(base) == before, "closed while it saves: nothing moved")
+
+# 0.1.3.10 (#483) : un endroit pour les zips est déjà choisi, et il est là. Sinon : un dossier, comme dans _check_saving, et rien chez le joueur.
+func zip_place(base: String, user: String) -> void:
+	put(base.path_join("OrbMeka-bureau/applications/launcher").path_join(ZipBackup.NOTE), JSON.stringify({ZipBackup.PLACE_KEY: user.path_join(ZipBackup.NAME)}))
+
+func _check_zip() -> void:
+	Backup.calm = 0.0
+	var user := trial.path_join("Utilisateur")
+	var place := user.path_join(ZipBackup.NAME)
+	DirAccess.make_dir_recursive_absolute(place)
+	var base := player("z")
+	zip_place(base, user)
+	# Le disque plein : dit, rien n'a bougé, rien n'est à moitié fait.
+	var data := files(base.path_join(OLD))
+	var screen := screen_for(base)
+	await until(asked.bind(screen))
+	Backup.free_space = func() -> int: return 1048576
+	tiles(screen)[0].pressed.emit()
+	check(await until(func() -> bool: return screen.update_page.questions.title.text == "Rien n'a été sauvegardé") and tiles(screen)[0].accessibility_name.begins_with("Réessayer") and screen.update_page.wrong.contains(ZipBackup.last_error) and not ZipBackup.last_error.is_empty() and files(place).is_empty() and files(base.path_join(OLD)) == data, "the zip failed: why, nothing half made: " + screen.update_page.wrong)
+	Backup.free_space = Callable()
+	# « Arrêter », pendant le zip.
+	var page: Control = screen.update_page
+	Backup.at_step = func(name: String, _path: String) -> bool:
+		if name == "packed":
+			Backup.stopping = true
+		return false
+	page.back_up()
+	check(await until(func() -> bool: return not page.working()) and page.questions.message.text == "Sauvegarde arrêtée. Rien n'a changé." and files(place).is_empty() and files(base.path_join(OLD)) == data and Instances.waiting, "stopped: nothing is left, nothing moved: " + page.questions.message.text)
+	# La fenêtre fermée pendant qu'il se fait : fini, dit où, et rien n'est rangé.
+	Backup.at_step = Callable()
+	page.closing = true
+	page.back_up()
+	check(await until(func() -> bool: return not page.working()) and page.questions.message.text.contains("- à garder.zip") and page.questions.message.text.contains(place.replace("/", "\\")) and files(base.path_join(OLD)) == data, "closed: it is finished, and says where: " + page.questions.message.text)
+	check(page._step[0] == page._step[1] and page._step[1] < 100000, "the bar counts each file once: %s" % [page._step])
+	page.closing = false
+	var before_id := screen.get_instance_id()
+	tiles(screen)[0].pressed.emit()
+	check(await until(func() -> bool: return again(before_id), 60.0), "« Tout sauvegarder, puis continuer », with a zip")
+	leave(current_scene)
+	var made := ZipBackup.made(true)
+	check(made.size() == 2 and ZipBackup.made().is_empty() and ZipBackup._ours().is_empty() and made.all(func(each: Dictionary) -> bool: return ZipFiles.whole(each.path) == "") and Folders.names_in(base.path_join(Instances.ALL_SAVED)).is_empty(), "two whole zips to keep, no folder: %s" % [files(place).keys()])
+	check(ZipFiles.look(made[0].path).files.any(func(item: Dictionary) -> bool: return item.name.ends_with("Test/mondes/Vallée/zones/zone_0_0_0.bin")) and text(base.path_join(NEW).path_join("Test/mondes/Vallée/monde.json")) == "monde Vallée", "the instances of before are in it, then everything moved")
+	# Choisi, mais plus là (la clé USB, ou seulement son dossier) : un dossier, et rien n'est refait chez le joueur.
+	for gone: String in ["cle", "Vide"]:
+		base = player("g" + gone)
+		user = trial.path_join(gone)
+		if gone == "Vide":
+			DirAccess.make_dir_recursive_absolute(user)
+		zip_place(base, user)
+		screen = screen_for(base)
+		await until(asked.bind(screen))
+		before_id = screen.get_instance_id()
+		tiles(screen)[0].pressed.emit()
+		check(await until(func() -> bool: return again(before_id), 60.0) and Folders.names_in(base.path_join(Instances.ALL_SAVED)).size() == 1 and not DirAccess.dir_exists_absolute(user.path_join(ZipBackup.NAME)), "« %s » is not there: a folder, no question, nothing written there" % gone)
+		leave(current_scene)
+	# Là, mais Windows refuse d'y écrire : le dossier, sur ce PC, du premier coup.
+	base = player("refus")
+	user = trial.path_join("Refus")
+	place = user.path_join(ZipBackup.NAME)
+	DirAccess.make_dir_recursive_absolute(place)
+	zip_place(base, user)
+	deny(place, true)
+	screen = screen_for(base)
+	await until(asked.bind(screen))
+	before_id = screen.get_instance_id()
+	tiles(screen)[0].pressed.emit()
+	var went_on: bool = await until(func() -> bool: return again(before_id), 60.0)
+	deny(place, false)
+	check(went_on and not ZipBackup.last_error.is_empty() and files(place).is_empty() and Folders.names_in(base.path_join(Instances.ALL_SAVED)).size() == 1, "the zip cannot be written there: a folder on this PC instead: " + ZipBackup.last_error)
+	leave(current_scene)
+	Backup.calm = 2.0
 
 # --- Le double laissé par une sauvegarde remise en place (#470) ---
 

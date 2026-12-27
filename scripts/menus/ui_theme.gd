@@ -272,6 +272,8 @@ static func build(text_scale: float = 1.0, mode: String = "default", depth: bool
 	theme.set_color("font_placeholder_color", "LineEdit", Color(c.text_dim, 0.7))
 	theme.set_color("caret_color", "LineEdit", c.accent)
 	theme.set_color("selection_color", "LineEdit", Color(c.accent, 0.3))
+	# 0.1.3.10 : sans elle, le texte sélectionné devient blanc, illisible en clair.
+	theme.set_color("font_selected_color", "LineEdit", c.text)
 	theme.set_stylebox("panel", "ItemList", _box(c.field, 6, Color(c.accent, 0.2), 1, Vector2(8, 8)))
 	theme.set_stylebox("focus", "ItemList", _box(Color.TRANSPARENT, 6, c.accent, 2))
 	# 0.1.2.3 (#375) : le monde choisi comme un bouton choisi, sous la souris aussi.

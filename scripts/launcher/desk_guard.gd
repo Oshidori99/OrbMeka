@@ -1,7 +1,7 @@
 extends RefCounted
 # Le gardien d'OrbMeka Bureau (0.1.3.9, #237) : pendant une partie, le bureau peut être fermé. Le même programme, sans fenêtre (« --gardien <numéro du jeu> »), attend
 # alors qu'elle finisse, puis fait ce que fait le launcher au retour (launcher_page.gd : read_return) : les mondes à leur place, la note relue. Il rouvre le bureau s'il
-# y a une question, un échec, ou si le joueur le veut (« Revenir à OrbMeka Bureau quand je quitte le jeu »), puis il s'arrête, toujours.
+# y a une question, un échec, un plantage (0.1.3.10), ou si le joueur le veut (« Revenir à OrbMeka Bureau quand je quitte le jeu »), puis il s'arrête, toujours.
 # Tant qu'on joue, il ne charge rien et n'écrit rien : c'est un moteur vide qui regarde un fichier par seconde. Coupé n'importe quand, rien n'est perdu : la note
 # reste, et le prochain bureau, ou le prochain jeu, la lit.
 const Desk = preload("res://scripts/launcher/desk.gd")
@@ -11,6 +11,7 @@ const INSTANCES := "res://scripts/launcher/instances.gd"
 const PAGE := "res://scripts/launcher/launcher_page.gd"
 const COPIES := "res://scripts/world/world_copies.gd"
 const OPTIONS := "res://scripts/launcher/desk_options.gd"
+const CRASHES := "res://scripts/launcher/crash_report.gd"
 # Les mêmes noms que là-bas, écrits ici pour ne pas les charger (tests/gardien_test.gd les compare).
 const DATA := "Godot/app_userdata/OrbMeka"
 const LINKS := "launcher/liens"
@@ -50,8 +51,9 @@ static func run(tree: SceneTree) -> void:
 		return
 	# Une image par seconde : il dort presque tout le temps.
 	Engine.max_fps = 1
-	if await _over(tree, place, pid) and await _desk_gone(tree, common):
-		_finish(common, place)
+	pid = await _over(tree, place, pid)
+	if pid > 0 and await _desk_gone(tree, common):
+		_finish(common, place, pid)
 
 # Le même calcul que le bureau (Instances._begin_desk). "" : on ne sait pas où regarder.
 static func _common() -> String:
@@ -90,8 +92,9 @@ static func _rest(tree: SceneTree, seconds: int) -> void:
 	for time in range(seconds):
 		await tree.process_frame
 
-# Attend la fin de la partie. Vrai : à lui de finir le travail ; faux : une autre fenêtre du jeu est là, et le fait elle-même, ou plus rien n'est sûr.
-static func _over(tree: SceneTree, place: String, pid: int) -> bool:
+# Attend la fin de la partie. Rend le programme qui vient de finir : à lui de faire la suite ; 0 : une autre fenêtre du jeu est là, et la fait elle-même, ou plus rien
+# n'est sûr.
+static func _over(tree: SceneTree, place: String, pid: int) -> int:
 	var seen := false
 	var sure := false
 	var pause := 1
@@ -103,7 +106,7 @@ static func _over(tree: SceneTree, place: String, pid: int) -> bool:
 			pause = 1
 			turns += 1
 			if turns % CHECK == 0 and not (Files.can_write(place) and _plays(place)):
-				return false
+				return 0
 			await _rest(tree, 1)
 			continue
 		# Le launcher d'une ancienne version du jeu peut en ouvrir une autre avant de se fermer : c'est elle qui compte alors.
@@ -112,18 +115,18 @@ static func _over(tree: SceneTree, place: String, pid: int) -> bool:
 			pid = others[0]
 			continue
 		if Files.held(place, OPEN_FILE):
-			return false
+			return 0
 		if _plays(place):
 			sure = false
 			await _rest(tree, pause)
 			pause = mini(pause * 2, RARELY)
 		elif seen or sure:
-			return true
+			return pid
 		else:
 			# Aucun signe : une seule réponse de Windows ne suffit pas pour toucher à ses mondes.
 			sure = true
 			await _rest(tree, 2)
-	return false
+	return 0
 
 # Demandé à Windows : l'un des programmes notés tourne encore (bien plus lourd que le signe).
 static func _plays(place: String) -> bool:
@@ -147,7 +150,7 @@ static func _desk_gone(tree: SceneTree, common: String) -> bool:
 	return false
 
 # Le travail du retour, puis le bureau s'il le faut.
-static func _finish(common: String, place: String) -> void:
+static func _finish(common: String, place: String, pid: int) -> void:
 	# D'abord ce signe : un bureau qui s'ouvre maintenant attend, au lieu de dire qu'un autre est ouvert.
 	var sign := Files.hold(_programs(common), FINISHES)
 	var instances: GDScript = load(INSTANCES)
@@ -173,7 +176,9 @@ static func _finish(common: String, place: String) -> void:
 			words = [Desk.BACK]
 			# Le bureau s'ouvre sur l'instance où est la question.
 			instances.choose(path)
-	opens = opens and (not words.is_empty() or bool(load(OPTIONS).read(load(OPTIONS).RETURNS, true)))
+	# Le jeu s'est arrêté d'un coup (0.1.3.10, #313) : le bureau s'ouvre même si le joueur préfère ne pas y revenir, et montre son rapport.
+	var crashed: bool = not load(CRASHES).waiting(pid).is_empty()
+	opens = opens and (crashed or not words.is_empty() or bool(load(OPTIONS).read(load(OPTIONS).RETURNS, true)))
 	instances.leave_desk()
 	# Un bureau attend déjà, ou vient de s'ouvrir : jamais deux.
 	opens = opens and not Files.held(_programs(common), WAITS) and not instances.desk_open()

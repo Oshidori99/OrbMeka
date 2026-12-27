@@ -17,6 +17,8 @@ const Folders = preload("res://scripts/launcher/world_folders.gd")
 const Files = preload("res://scripts/launcher/safe_files.gd")
 const Zip = preload("res://scripts/launcher/zip_files.gd")
 const HISTORY := "res://docs/BUREAU-HISTORIQUE.txt"
+# Les essais mettent la leur : leurs fausses versions ont des numéros qui finissent par exister.
+static var own_notes := HISTORY
 const RAW_HISTORY := "https://raw.githubusercontent.com/%s/main/docs/BUREAU-HISTORIQUE.txt"
 # Dans n'importe quelle Release, quel que soit son tag (.github/workflows/build.yml).
 const PUBLISHED := "^OrbMeka-Bureau-(\\d+(?:\\.\\d+){1,5})\\.zip$"
@@ -460,7 +462,7 @@ static func _add(found: Dictionary, version: String, about: Variant) -> void:
 
 # Les textes de GitHub, complétés et corrigés par ceux de ce programme (absents du jeu).
 func _read_notes(online: String) -> void:
-	entries = Launcher.merged_entries(online, FileAccess.get_file_as_string(HISTORY) if FileAccess.file_exists(HISTORY) else "")
+	entries = Launcher.merged_entries(online, FileAccess.get_file_as_string(own_notes) if FileAccess.file_exists(own_notes) else "")
 
 # La liste, refaite avec ce qu'il y a maintenant sur ce PC.
 func renew() -> void:

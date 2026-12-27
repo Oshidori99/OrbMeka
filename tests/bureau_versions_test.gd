@@ -68,7 +68,11 @@ func fresh() -> void:
 	assert(Essais.dedans(Versions.folder(), trial))
 	Launcher._clear(Versions.folder())
 	Versions.program_path = OS.get_executable_path()
-	Versions.mine = Desk.VERSION
+	# Toujours la 0.1, avec ses vraies notes : la 0.2, la 0.10… sont ici de fausses versions.
+	Versions.mine = "0.1"
+	var notes := FileAccess.get_file_as_string(Versions.HISTORY)
+	Versions.own_notes = trial.path_join("notes-du-bureau.txt")
+	write(Versions.own_notes, notes.substr(notes.find("\n0.1 — ") + 1).to_utf8_buffer())
 	Versions.news = ""
 	Files.room = -1
 	Desk.words = PackedStringArray()
@@ -174,7 +178,7 @@ func _check_refresh() -> void:
 	check(versions.versions.map(func(each: Dictionary) -> String: return each.version) == ["0.10", "0.2", "0.1"], "whatever the tag, 0.10 after 0.9: %s" % str(versions.versions))
 	check(versions.versions[1].size == 42000000 and versions._published["0.2"].digest == "sha256:new" and not versions.versions[1].on_pc and versions.latest() == "0.10", "published twice: the latest Release counts")
 	check(versions.entry_of("0.2").points == ["Launcher 0.2 : une nouveauté.", "Poubelle 0.2 : une autre."] and versions.title_of("0.10") == "Dixième" and versions.entry_of("5.5") == {}, "notes of the desk and of its applications")
-	var own := Launcher.entries_from_history(FileAccess.get_file_as_string(Versions.HISTORY))
+	var own := Launcher.entries_from_history(FileAccess.get_file_as_string(Versions.own_notes))
 	check(own.has("0.1") and versions.entry_of("0.1") == own["0.1"] and not own["0.1"].points.is_empty(), "this program's own notes come first")
 	check(versions.notes_of("0.2") == ["0.2"] and versions.notes_of("5.5") == [], "the notes window can read them")
 	github(versions, [last])

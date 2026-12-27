@@ -36,7 +36,7 @@ func _run() -> void:
 	var real := OS.get_environment("APPDATA")
 	trial = ProjectSettings.globalize_path(Essais.dossier(trial_name))
 	Backup.calm = 0.0
-	for part: Callable in [_check_nowhere, _check_place, _check_content, _check_same, _check_killed, _check_room, _check_keep, _check_other_pc, _check_held_note, _check_other_zips, _check_bad_zips, _check_traps, _check_many]:
+	for part: Callable in [_check_nowhere, _check_place, _check_content, _check_same, _check_killed, _check_room, _check_keep, _check_own, _check_together, _check_other_pc, _check_held_note, _check_other_zips, _check_bad_zips, _check_traps, _check_many]:
 		var start := Time.get_ticks_msec()
 		part.call()
 		Backup.at_step = Callable()
@@ -344,6 +344,77 @@ func _check_keep() -> void:
 	for path: String in ["", "res://project.godot", ZipBackup.place(), ZipBackup.place().path_join("autre.zip"), Instances.common.path_join("OrbMeka 2026-01-01 10h00 - version 0.1.3.8.zip")]:
 		ZipBackup._erase(path)
 	check(FileAccess.file_exists("res://project.godot") and FileAccess.file_exists(ZipBackup.place().path_join("autre.zip")), "only its own zips can be erased")
+
+# « Tout sauvegarder » (0.1.3.10, #483) : le même zip, au même endroit, qui ne compte pas dans ceux gardés et ne s'efface jamais tout seul.
+func _check_own() -> void:
+	var box := pc("à garder")
+	put_there()
+	ZipBackup.set_kept(2)
+	var steps := []
+	var before := seen(box.path_join("data"))
+	var own := ZipBackup.make(func(done: int, all: int) -> void: steps.append([done, all]), true)
+	check(own.get_file().ends_with(" - version %s - à garder.zip" % Launcher.current_version()) and own.get_base_dir() == ZipBackup.place() and ZipFiles.whole(own) == "" and steps.size() > 3, "made: " + own.get_file())
+	var after := seen(box.path_join("data"))
+	var moved := before.keys().filter(func(name: String) -> bool: return after.get(name) != before[name] and name.get_file() != ZipBackup.NOTE)
+	check(moved.is_empty(), "the originals did not move: " + str(moved))
+	var twin := ZipBackup.make(Callable(), true)
+	check(twin != own and FileAccess.file_exists(own) and ZipBackup.made(true).size() == 2 and ZipBackup.made().is_empty(), "another one the same minute keeps the first: " + twin.get_file())
+	check(ZipBackup._ours().is_empty() and ZipBackup._counted().is_empty(), "neither counts among the automatic ones")
+	check(ZipBackup.up_to_date().get("path", "") == twin, "nothing changed since: the automatic zip is not needed")
+	# Ce que lisent le launcher de la 0.1.3.8, celui de la 0.1.3.9 et OrbMeka Bureau 0.1, recopié ici pour toujours : ils n'effacent que ces noms-là.
+	var theirs := RegEx.create_from_string("^OrbMeka (\\d{4}-\\d\\d-\\d\\d) (\\d\\d)h(\\d\\d) - version (\\d+(?:\\.\\d+){1,5})(?: \\((\\d+)\\))?\\.zip$")
+	check([own, twin].all(func(path: String) -> bool: return theirs.search(path.get_file()) == null) and ZipBackup.PATTERN == theirs.get_pattern(), "the launchers of before never take them for theirs")
+	# Même notés par erreur parmi les automatiques.
+	ZipBackup._keep({ZipBackup.MADE_KEY: {own.get_file(): FileAccess.get_size(own), twin.get_file(): FileAccess.get_size(twin)}})
+	pretend(range(1, 6).map(func(day: int) -> String: return "OrbMeka 2026-01-%02d 10h00 - version 0.1.3.8.zip" % day), true)
+	check(ZipBackup._counted().size() == 5 and ZipBackup.going(2, 5) == 4 and ZipBackup.going(0, 5) == 0 and ZipBackup.going(10, 5) == 0, "what the next one would erase is known before")
+	var auto := ZipBackup.make()
+	check(ZipBackup.made().map(func(each: Dictionary) -> String: return each.path.get_file()) == [auto.get_file(), "OrbMeka 2026-01-05 10h00 - version 0.1.3.8.zip"] and ZipBackup.made(true).size() == 2, "the oldest automatic ones go, never the player's")
+	for path: String in [own, twin]:
+		ZipBackup._erase(path)
+	check(FileAccess.file_exists(own) and FileAccess.file_exists(twin), "nothing but the player's own click erases them")
+	# Arrêté, puis le disque plein : rien n'est à moitié fait.
+	Backup.at_step = func(name: String, _path: String) -> bool:
+		if name == "packed":
+			Backup.stopping = true
+		return false
+	check(ZipBackup.make(Callable(), true) == "" and ZipBackup.last_error == Backup.STOPPED, "stopped")
+	Backup.stopping = false
+	Backup.at_step = Callable()
+	check(ZipBackup.made(true).size() == 2 and Folders.names_in(ZipBackup.place(), true).size() == 4 and Folders.names_in(Backup.folder()).is_empty(), "stopped: nothing is left")
+	# Le joueur en supprime un ; un ancien dossier est toujours dans la liste, avec eux.
+	var folder := Backup.make()
+	check(ZipBackup.asked_for().map(func(each: Dictionary) -> String: return each.path).has(folder) and ZipBackup.asked_for().size() == 3, "the old folders are listed with them")
+	for path: String in ["", "res://project.godot", Instances.common.path_join(own.get_file()), ZipBackup.place()]:
+		ZipBackup.remove(path)
+	say(ZipBackup.place().path_join("mes photos.zip"), "x")
+	check(FileAccess.file_exists("res://project.godot") and not ZipBackup.remove(ZipBackup.place().path_join("mes photos.zip")) and FileAccess.file_exists(ZipBackup.place().path_join("mes photos.zip")), "a zip that is not one of its own is refused: " + ZipBackup.last_error)
+	check(ZipBackup.remove(own) and not FileAccess.file_exists(own) and FileAccess.file_exists(twin) and FileAccess.file_exists(auto), "removed when the player asks, and only that one")
+	# La clé USB retirée entre la liste et « Supprimer » : le zip est toujours dessus.
+	var ours := ZipBackup._ours()
+	var away := ZipBackup.place() + " retirée"
+	DirAccess.rename_absolute(ZipBackup.place(), away)
+	check(not ZipBackup.remove(auto) and ZipBackup.last_error == ZipBackup.GONE % ZipBackup.place() and ZipBackup._ours() == ours and ours.has(auto.get_file()), "the key is gone: said, and it still counts: " + ZipBackup.last_error)
+	DirAccess.rename_absolute(away, ZipBackup.place())
+	check(ZipBackup.remove(auto) and not ZipBackup._ours().has(auto.get_file()), "an automatic one too, and it is no longer counted")
+
+# Un zip se fait pendant que la page « Stockage » change quelque chose : la même note, deux fils.
+func _check_together() -> void:
+	pc("ensemble")
+	put_there()
+	ZipBackup._keep({}, {"ancien.zip": 1})
+	var writes := func(who: int) -> int:
+		var done := 0
+		for time in range(60):
+			done += int(ZipBackup._keep({"clé %d-%d" % [who, time]: time}, {"%d-%d.zip" % [who, time]: time}, ["%d-%d.zip" % [who, time - 1]]))
+		return done
+	var threads := [Thread.new(), Thread.new()]
+	for who in range(2):
+		threads[who].start(writes.bind(who))
+	var done: Array = threads.map(func(thread: Thread) -> int: return thread.wait_to_finish())
+	var note := ZipBackup._note()
+	check(done == [60, 60] and range(120).all(func(at: int) -> bool: return note.has("clé %d-%d" % [at / 60, at % 60])), "two threads, one note: nothing is lost: %s" % [done])
+	check(ZipBackup._ours().keys().size() == 3 and ZipBackup._ours().has_all(["ancien.zip", "0-59.zip", "1-59.zip"]) and not ZipBackup.place().is_empty(), "nor among the automatic ones: %s" % [ZipBackup._ours()])
 
 # Une clé USB qui sert à deux PC : chacun n'enlève que les siens.
 func _check_other_pc() -> void:

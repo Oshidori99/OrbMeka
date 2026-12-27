@@ -121,3 +121,9 @@ Comment les versions d'OrbMeka sont numérotées, regroupées, testées et publi
 - **Une Release** contient maintenant le jeu pour Windows, le jeu pour le Web et OrbMeka Bureau.
 - **Numéros** : la 0.1.3.9 garde ceux de l'organisation des fichiers. « OrbMeka-bureau » a deux dossiers de plus, « programme » et « moteur ».
 - **Sur le Web** : rien ne change.
+
+## À partir de la 0.1.3.10 : un panneau d'attention seulement quand il le faut
+
+- **Panneau d'attention** : une version du jeu n'en a un que si elle range tes fichiers autrement. Avant, toutes celles de la série 0.1.3 en avaient un. OrbMeka Bureau 0.1 et les launchers plus anciens le montrent encore.
+- **« Tout sauvegarder »** fait un zip, au même endroit que les zips automatiques. Il ne s'efface jamais tout seul et ne compte pas dans le nombre de zips gardés, qui se choisit maintenant dans « Stockage ».
+- **Numéros** : la 0.1.3.10 garde ceux de l'organisation des fichiers. OrbMeka Bureau passe de 0.1 à 0.2, comme ses applications ; « Mods » commence à 0.1.

@@ -1,6 +1,17 @@
 OrbMeka Bureau — ce qui change, version par version.
 Les numéros sont ceux d'OrbMeka Bureau et de ses applications, à part de ceux du jeu.
 
+0.2 — Stockage, rapport de plantage, sons et « Mods »
+- OrbMeka Bureau 0.2 : « Stockage », une nouvelle page dans ses paramètres. Elle montre la place prise par tout OrbMeka et ce qui la prend, garde tes sauvegardes à portée de main, et vide le cache si tu le veux.
+- Zips automatiques : tu choisis combien en garder, dans « Stockage » (10 au départ).
+- Sons des boutons : survol, clic et retour, dans OrbMeka Bureau et toutes ses applications, avec leur propre volume dans les paramètres.
+- Rapport de plantage 0.2 : si le jeu s'arrête d'un coup, OrbMeka Bureau te le dit et te propose de le relancer. Les 10 derniers rapports sont gardés sur ton PC, jamais envoyés (avant : une page vide). Pour les versions du jeu 0.1.3.10 et suivantes.
+- Mods 0.1 : une nouvelle application, qui annonce seulement que les mods arriveront peut-être à partir de la version du jeu 0.2.
+- Launcher 0.2 : « Tout sauvegarder » fait un zip, qui ne s'efface jamais tout seul (avant : une copie de tous les dossiers). Plus de panneau d'attention d'office sur les versions du jeu à partir de la 0.1.3.10 : seulement si elles rangent tes fichiers autrement.
+- Instances 0.2 : les sons des boutons. Créer une instance attend un réglage occupé un instant par un autre programme (avant : il pouvait manquer).
+- Poubelle 0.2 : les sons des boutons.
+- Réparer 0.2 : les sons des boutons. Il connaît aussi les fichiers du rapport de plantage.
+
 0.1 — Un programme à part du jeu
 - OrbMeka Bureau 0.1 : le bureau s'ouvre maintenant sans le jeu, avec un seul fichier, OrbMeka-Bureau.exe (avant : dans le jeu, jusqu'à la version du jeu 0.1.3.8). Tu y retrouves les mêmes instances et les mêmes mondes.
 - Quand le jeu s'ouvre : OrbMeka Bureau se ferme, puis revient quand tu quittes le jeu. Les deux se changent dans ses paramètres, l'engrenage en haut à gauche.

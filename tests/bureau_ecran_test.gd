@@ -213,7 +213,7 @@ func _check_desk() -> void:
 	check(screen.quit_button.tooltip_text == "Fermer OrbMeka Bureau", "the cross says what it closes")
 	check(screen.tile_notes.launcher.text.contains("Launcher : " + Desk.APPS.launcher) and screen.tile_notes.launcher.text.contains("Version du jeu : " + Instances.version_of(Instances.chosen)), "under the rocket: the launcher's version, then the game's: " + screen.tile_notes.launcher.text.replace("\n", " / "))
 	await _check_under_instances()
-	var names := {"start": "OrbMeka Bureau " + Desk.VERSION, "instances": "Instances " + Desk.APPS.instances, "launcher": "Launcher " + Desk.APPS.launcher, "trash": "Poubelle " + Desk.APPS.trash, "crash": "Rapport de plantage " + Desk.APPS.crash, "repair": "Réparer " + Desk.APPS.repair}
+	var names := {"start": "OrbMeka Bureau " + Desk.VERSION, "instances": "Instances " + Desk.APPS.instances, "launcher": "Launcher " + Desk.APPS.launcher, "trash": "Poubelle " + Desk.APPS.trash, "crash": "Rapport de plantage " + Desk.APPS.crash, "repair": "Réparer " + Desk.APPS.repair, "mods": "Mods " + Desk.APPS.mods}
 	for id: String in names:
 		screen.choose(id) if id != "start" else screen.open("start")
 		for frame in range(3):
@@ -223,12 +223,9 @@ func _check_desk() -> void:
 		var middle: Rect2 = header.line.get_global_rect()
 		var over := buttons(root).filter(func(button: Button) -> bool: return button != header.button and not header.is_ancestor_of(button) and not id in ["start", "repair"] and button.get_global_rect().intersects(middle))
 		check(over.is_empty() and Rect2(0, 0, 1280, 720).encloses(middle), "over nothing else: %s" % [over.map(func(button: Button) -> String: return button.accessibility_name)])
-		if id == "crash":
-			check(not header.button.is_visible_in_tree(), "nothing to read about it yet: no button")
-			continue
 		header.button.pressed.emit()
 		await process_frame
-		check(header.notes.visible and words_in(header.notes).contains("sans le jeu" if id == "start" else names[id]), "its small button: what changed: " + words_in(header.notes).left(200).replace("\n", " / "))
+		check(header.notes.visible and words_in(header.notes).contains(names[id]), "its small button: what changed: " + words_in(header.notes).left(200).replace("\n", " / "))
 		await key(KEY_ESCAPE)
 		check(not header.notes.visible and (screen.page == id or id == "repair" and screen.page == "options"), "Escape closes the notes only")
 	screen.open("start")
@@ -512,7 +509,8 @@ func _check_cross() -> void:
 	press(screen.finish, "Rester")
 	check(closed == 0 and not screen.finish.questions.visible, "« Rester »")
 	screen.quit()
-	check(closed == 1, "closed again: a failure already said does not hold it")
+	# Le son du dernier clic finit d'abord (0.1.3.10, #447).
+	check(await wait_for(func() -> bool: return closed == 1, 1000), "closed again: a failure already said does not hold it")
 	# Une question sur ses mondes.
 	await open_program(home)
 	go = [false]
@@ -711,17 +709,17 @@ func _check_newer_arranged() -> void:
 	press(gate, "Fermer")
 	check(closed == 1 and files(place) == before, "« Fermer » stays, and nothing was written")
 	gate.free()
-	var newer := put_desk(home, "0.2")
+	var newer := put_desk(home, "0.99")
 	ran = []
 	Versions.launch = func(path: String, words: Array) -> int:
 		ran.append([path, words])
 		return -1
 	gate = open_gate(home, [Desk.REPAIR])
 	await wait_for(func() -> bool: return asked_something(gate), 5000)
-	check(root.gui_get_focus_owner() != null and root.gui_get_focus_owner().text == "Ouvrir OrbMeka Bureau 0.2", "a newer one is here: its button, first for the keyboard")
-	press(gate, "Ouvrir OrbMeka Bureau 0.2")
-	await wait_for(func() -> bool: return asked_something(gate) and words_in(gate).contains("0.2 ne s'est pas ouvert"), 5000)
-	check(ran == [[newer, [Desk.REPAIR, Desk.NEWEST]]] and closed == 0 and words_in(gate).contains("0.2 ne s'est pas ouvert") and buttons(gate).any(func(button: Button) -> bool: return button.text == "Télécharger le plus récent"), "with the same words; it does not open: said, and another way out: %s" % str(ran))
+	check(root.gui_get_focus_owner() != null and root.gui_get_focus_owner().text == "Ouvrir OrbMeka Bureau 0.99", "a newer one is here: its button, first for the keyboard")
+	press(gate, "Ouvrir OrbMeka Bureau 0.99")
+	await wait_for(func() -> bool: return asked_something(gate) and words_in(gate).contains("0.99 ne s'est pas ouvert"), 5000)
+	check(ran == [[newer, [Desk.REPAIR, Desk.NEWEST]]] and closed == 0 and words_in(gate).contains("0.99 ne s'est pas ouvert") and buttons(gate).any(func(button: Button) -> bool: return button.text == "Télécharger le plus récent"), "with the same words; it does not open: said, and another way out: %s" % str(ran))
 	gate.free()
 	Versions.launch = Versions.run
 

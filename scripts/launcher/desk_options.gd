@@ -3,6 +3,7 @@ extends Control
 # Lire et écrire un réglage (read, write) sert aussi au jeu, au gardien et à « Réparer ». Posée par start_screen.gd sous le titre.
 const Instances = preload("res://scripts/launcher/instances.gd")
 const Folders = preload("res://scripts/launcher/world_folders.gd")
+const LauncherTheme = preload("res://scripts/launcher/launcher_theme.gd")
 const MenuImages = preload("res://scripts/menus/menu_images.gd")
 const ShortcutFile = preload("res://scripts/launcher/shortcut.gd")
 const FILE := "bureau.json"
@@ -17,15 +18,29 @@ const ROWS := [
 	{"key": RETURNS, "image": "launcher_depart_instances", "words": "Revenir à OrbMeka Bureau quand je quitte le jeu", "yes": "Il se rouvre tout seul après la partie.", "no": "Il ne revient que s'il a une question sur tes mondes."},
 	{"key": SHORTCUT, "image": "launcher_bureau", "words": "Raccourci « OrbMeka Bureau » dans Windows", "yes": "Il est %s.", "no": "Pour l'ouvrir d'un double-clic, depuis le bureau de Windows ou le menu Démarrer."},
 ]
+# Les sons de ses boutons (0.1.3.10, #447), en pour cent ; 0 : muet. Le même départ que le « Volume des menus » du jeu, mais à lui.
+const VOLUME := "volume_des_boutons"
+const VOLUME_BASE := 60.0
+const VOLUME_WORDS := "Sons des boutons d'OrbMeka Bureau"
+# Enregistré, et un exemple joué, quand le curseur ne bouge plus.
+const VOLUME_WAIT := 0.25
 const VERSIONS := "Versions d'OrbMeka Bureau"
 const VERSIONS_PAGE := "res://scripts/launcher/desk_versions_page.gd"
+const STORAGE := "Stockage"
+const STORAGE_PAGE := "res://scripts/launcher/storage_page.gd"
 const NOT_KEPT := "Ce choix n'a pas pu être enregistré. Réessaie."
 const PICTURE := 62.0
+const GRABBER := 24
 
 # Une autre version d'OrbMeka Bureau est ouverte : celle-ci se ferme.
 signal moved(version: String)
 # Le titre de ce qui est montré, à mettre en haut ; "" : celui des réglages.
 signal titled(words: String)
+# Pendant qu'on règle ; still : le curseur ne bouge plus.
+signal volume_changed(percent: float, still: bool)
+# Demandés par « Stockage » (storage_page.gd).
+signal go(page: String, instance: String)
+signal back_up_wanted
 
 # Donnés à la page des versions (desk_versions_page.gd).
 var why_stay := Callable()
@@ -33,8 +48,13 @@ var online := true
 var scroll: ScrollContainer
 # {clé: {"yes", "no": les deux boutons, "note": la petite phrase}}.
 var rows := {}
+var volume_bar: HSlider
+var volume_note: Label
+var _volume_timer: Timer
 var versions_button: Button
 var versions_page: Control
+var storage_button: Button
+var storage_page: Control
 var _mode := "dark"
 
 static func read(key: String, default: Variant) -> Variant:
@@ -54,6 +74,11 @@ static func _write_now(key: String, value: Variant) -> bool:
 	var kept := Folders.read(_file())
 	kept[key] = value
 	return Folders.write(_file(), kept)
+
+# Écrit autrement à la main dans le fichier : celui du départ.
+static func volume() -> float:
+	var kept: Variant = read(VOLUME, VOLUME_BASE)
+	return clampf(kept, 0.0, 100.0) if kept is float or kept is int else VOLUME_BASE
 
 static func _file() -> String:
 	return Instances.own_settings("start").path_join(FILE)
@@ -75,36 +100,29 @@ func _ready() -> void:
 	center.add_child(column)
 	for each: Dictionary in ROWS:
 		_add_row(each, column)
-	versions_button = Button.new()
-	versions_button.text = VERSIONS
-	versions_button.icon = MenuImages.texture("launcher_sur_pc")
-	versions_button.add_theme_constant_override("icon_max_width", 44)
-	versions_button.custom_minimum_size = Vector2(380, 66)
-	versions_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	versions_button.pressed.connect(open_versions)
-	column.add_child(versions_button)
+	_add_volume(column)
+	var more := HFlowContainer.new()
+	more.alignment = FlowContainer.ALIGNMENT_CENTER
+	more.add_theme_constant_override("h_separation", 16)
+	more.add_theme_constant_override("v_separation", 10)
+	column.add_child(more)
+	storage_button = _page_button(STORAGE, "launcher_stockage", open_storage, more)
+	versions_button = _page_button(VERSIONS, "launcher_sur_pc", open_versions, more)
 	resized.connect(func() -> void: column.custom_minimum_size.x = minf(size.x - 60.0, 980.0))
+
+func _page_button(words: String, image: String, action: Callable, parent: Node) -> Button:
+	var button := Button.new()
+	button.text = words
+	button.icon = MenuImages.texture(image)
+	button.add_theme_constant_override("icon_max_width", 44)
+	button.custom_minimum_size = Vector2(380, 66)
+	button.pressed.connect(action)
+	parent.add_child(button)
+	return button
 
 # Une image, la question et sa petite phrase, puis Oui et Non.
 func _add_row(about: Dictionary, parent: Node) -> void:
-	var panel := PanelContainer.new()
-	parent.add_child(panel)
-	var line := HBoxContainer.new()
-	line.add_theme_constant_override("separation", 16)
-	panel.add_child(line)
-	var picture := TextureRect.new()
-	picture.texture = MenuImages.texture(about.image)
-	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	picture.custom_minimum_size = Vector2(PICTURE, PICTURE)
-	line.add_child(picture)
-	var words := VBoxContainer.new()
-	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	words.add_theme_constant_override("separation", 2)
-	line.add_child(words)
-	_label(about.words, words)
-	var row := {"note": _label("", words)}
+	var row := _add_line(about.image, about.words, parent)
 	var group := ButtonGroup.new()
 	for each: Array in [["yes", "Oui"], ["no", "Non"]]:
 		var button := Button.new()
@@ -115,9 +133,67 @@ func _add_row(about: Dictionary, parent: Node) -> void:
 		button.custom_minimum_size = Vector2(84, 50)
 		button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		button.pressed.connect(choose.bind(about.key, each[0] == "yes"))
-		line.add_child(button)
+		row.line.add_child(button)
 		row[each[0]] = button
 	rows[about.key] = row
+
+# {"line": où mettre les boutons, "note": la petite phrase}.
+func _add_line(image: String, title: String, parent: Node) -> Dictionary:
+	var panel := PanelContainer.new()
+	parent.add_child(panel)
+	var line := HBoxContainer.new()
+	line.add_theme_constant_override("separation", 16)
+	panel.add_child(line)
+	var picture := TextureRect.new()
+	picture.texture = MenuImages.texture(image)
+	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	picture.custom_minimum_size = Vector2(PICTURE, PICTURE)
+	line.add_child(picture)
+	var words := VBoxContainer.new()
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	words.add_theme_constant_override("separation", 2)
+	line.add_child(words)
+	_label(title, words)
+	return {"line": line, "note": _label("", words)}
+
+func _add_volume(parent: Node) -> void:
+	var row := _add_line("reglage_son", VOLUME_WORDS, parent)
+	volume_note = row.note
+	volume_bar = HSlider.new()
+	volume_bar.max_value = 100.0
+	volume_bar.step = 5.0
+	volume_bar.accessibility_name = VOLUME_WORDS
+	volume_bar.custom_minimum_size = Vector2(260, 50)
+	volume_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	volume_bar.value_changed.connect(func(percent: float) -> void:
+		_show_volume(percent)
+		volume_changed.emit(percent, false)
+		_volume_timer.start())
+	row.line.add_child(volume_bar)
+	_volume_timer = Timer.new()
+	_volume_timer.one_shot = true
+	_volume_timer.wait_time = VOLUME_WAIT
+	_volume_timer.timeout.connect(_keep_volume)
+	add_child(_volume_timer)
+
+func _show_volume(percent: float) -> void:
+	volume_note.text = "Muet." if percent <= 0.0 else "%d %%. Tout à gauche : muet." % roundi(percent)
+
+func _keep_volume() -> void:
+	_volume_timer.stop()
+	if write(VOLUME, volume_bar.value):
+		volume_changed.emit(volume_bar.value, true)
+		return
+	volume_changed.emit(volume(), false)
+	volume_bar.set_value_no_signal(volume())
+	volume_note.text = NOT_KEPT
+
+# Fermé, ou la page quittée, avant que le curseur ait fini de bouger : gardé quand même.
+func _exit_tree() -> void:
+	if not _volume_timer.is_stopped():
+		write(VOLUME, volume_bar.value)
 
 func _label(text: String, parent: Node) -> Label:
 	var label := Label.new()
@@ -129,16 +205,36 @@ func _label(text: String, parent: Node) -> Label:
 func use_theme(made: Theme, mode: String) -> void:
 	theme = made
 	_mode = mode
-	for row: Dictionary in rows.values():
-		row.note.add_theme_color_override("font_color", get_theme_color("default_color", "OrbNote"))
-		row.note.add_theme_font_size_override("font_size", get_theme_font_size("normal_font_size", "OrbNote"))
-	if versions_page != null:
-		versions_page.use_theme(made, mode)
+	for note: Label in rows.values().map(func(row: Dictionary) -> Label: return row.note) + [volume_note]:
+		note.add_theme_color_override("font_color", get_theme_color("default_color", "OrbNote"))
+		note.add_theme_font_size_override("font_size", get_theme_font_size("normal_font_size", "OrbNote"))
+	# Celui du thème est blanc : on ne le voit pas en clair.
+	var grabber := _round(LauncherTheme.palette(mode).chosen_edge)
+	for state in ["grabber", "grabber_highlight"]:
+		volume_bar.add_theme_icon_override(state, grabber)
+	for page: Control in [versions_page, storage_page]:
+		if page != null:
+			page.use_theme(made, mode)
+
+static func _round(color: Color) -> GradientTexture2D:
+	var made := GradientTexture2D.new()
+	made.width = GRABBER
+	made.height = GRABBER
+	made.fill = GradientTexture2D.FILL_RADIAL
+	made.fill_from = Vector2(0.5, 0.5)
+	made.fill_to = Vector2(1.0, 0.5)
+	made.gradient = Gradient.new()
+	made.gradient.offsets = PackedFloat32Array([0.0, 0.88, 1.0])
+	made.gradient.colors = PackedColorArray([color, color, Color(color, 0.0)])
+	return made
 
 func open() -> void:
-	_show_versions(false)
+	_show_page(null)
 	for about: Dictionary in ROWS:
 		_show_row(about)
+	if _volume_timer.is_stopped():
+		volume_bar.set_value_no_signal(volume())
+		_show_volume(volume_bar.value)
 
 func _show_row(about: Dictionary, wrong := "") -> void:
 	var places := ShortcutFile.made(ShortcutFile.DESK) if about.key == SHORTCUT else []
@@ -159,13 +255,26 @@ func choose(key: String, on: bool) -> void:
 			_show_row(about, wrong)
 
 func focus_first() -> void:
-	if versions_page != null and versions_page.visible:
-		versions_page.focus_first()
-		return
+	for page: Control in [versions_page, storage_page]:
+		if page != null and page.visible:
+			page.focus_first()
+			return
 	var first: Dictionary = rows[CLOSES]
 	(first.yes if first.yes.button_pressed else first.no).grab_focus()
 
-# --- « Versions d'OrbMeka Bureau », sur la même page (desk_versions_page.gd) ---
+# --- « Stockage » et « Versions d'OrbMeka Bureau », sur la même page (storage_page.gd, desk_versions_page.gd) ---
+
+func open_storage() -> void:
+	if storage_page == null:
+		storage_page = load(STORAGE_PAGE).new()
+		add_child(storage_page)
+		storage_page.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		storage_page.go.connect(func(page: String, instance: String) -> void: go.emit(page, instance))
+		storage_page.back_up_wanted.connect(func() -> void: back_up_wanted.emit())
+		storage_page.use_theme(theme, _mode)
+	_show_page(storage_page, STORAGE)
+	storage_page.open()
+	storage_page.focus_first()
 
 func open_versions() -> void:
 	if versions_page == null:
@@ -176,25 +285,30 @@ func open_versions() -> void:
 		versions_page.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		versions_page.moved.connect(func(version: String) -> void: moved.emit(version))
 		versions_page.use_theme(theme, _mode)
-	_show_versions(true)
+	_show_page(versions_page, VERSIONS)
 	versions_page.open()
 	versions_page.focus_first()
 
-func _show_versions(on: bool) -> void:
-	scroll.visible = not on
-	if versions_page != null:
-		versions_page.visible = on
-	titled.emit(VERSIONS if on else "")
+# null : les réglages.
+func _show_page(shown: Control, title := "") -> void:
+	scroll.visible = shown == null
+	for page: Control in [versions_page, storage_page]:
+		if page != null:
+			page.visible = page == shown
+	titled.emit(title)
 
 # Pour « Je finis de … » : poser une version d'OrbMeka Bureau déjà téléchargée. Le téléchargement, lui, s'arrête sans rien abîmer.
 func busy_with() -> String:
+	if storage_page != null and not storage_page.busy_with().is_empty():
+		return storage_page.busy_with()
 	return "poser la nouvelle version d'OrbMeka Bureau" if versions_page != null and versions_page.busy() and versions_page.versions.step == "unpack" else ""
 
 # La flèche, ou Échap. Faux : rien à refermer, la page peut s'en aller.
 func back() -> bool:
-	if versions_page == null or not versions_page.visible:
-		return false
-	if not versions_page.back():
-		_show_versions(false)
-		versions_button.grab_focus()
-	return true
+	for each: Array in [[versions_page, versions_button], [storage_page, storage_button]]:
+		if each[0] != null and each[0].visible:
+			if not each[0].back():
+				_show_page(null)
+				each[1].grab_focus()
+			return true
+	return false

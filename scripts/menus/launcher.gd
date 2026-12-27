@@ -647,7 +647,16 @@ static func launch(version: String, arguments: Array = []) -> int:
 	var path := executable(version)
 	if path.is_empty():
 		return -1
-	return OS.create_process(path, PackedStringArray(arguments))
+	return OS.create_process(path, PackedStringArray(_lightly(version, arguments)))
+
+# 0.1.3.10 (#313) : « Relancer en réglages légers », après un plantage : une seule fois. Avant cette version, le jeu ne connaît pas ce mot.
+static func _lightly(version: String, arguments: Array) -> Array:
+	var reports: GDScript = load("res://scripts/launcher/crash_report.gd")
+	var light: bool = reports.light_once and not older(version, reports.SINCE)
+	reports.light_once = false
+	if not light:
+		return arguments
+	return arguments + ([] if "--" in arguments else ["--"]) + [reports.Sign.LIGHT]
 
 # 0.0.4.18 : versions et noms par Internet (dépôt public) ; faux si GitHub ne répond pas (privé, hors ligne).
 func refresh_online() -> bool:

@@ -363,7 +363,8 @@ func _check_new_player() -> void:
 	var zip: GDScript = load("res://scripts/launcher/zip_backup.gd")
 	zip.home = trial.path_join("neuf-joueur")
 	DirAccess.make_dir_recursive_absolute(zip.home)
-	check(page.can_zip() and not page.sign_of(current).is_empty() and not page._risky(path, current), "no world anywhere: nothing to save before the first game")
+	# La version ouverte n'a pas toujours de panneau (0.1.3.10, #487) : une d'avant, qui en a un.
+	check(page.can_zip() and not page.sign_of("0.1.3.9").is_empty() and not page._risky(path, "0.1.3.9"), "no world anywhere: nothing to save before the first game")
 	page._told = {}
 	page.play_version(current)
 	await wait_for(func() -> bool: return page.child != -1 or page.worlds.visible, 5000)
@@ -372,7 +373,7 @@ func _check_new_player() -> void:
 	await idle()
 	DirAccess.remove_absolute(launcher_of(path).path_join("versions-jouees.json"))
 	Catalog.new(Instances.index_of("")).create_world("Lac", "12")
-	check(page._risky(path, current), "a world, even in another place: everything is saved before, as always")
+	check(page._risky(path, "0.1.3.9"), "a world, even in another place: everything is saved before, as always")
 	close_page()
 	zip.home = ""
 

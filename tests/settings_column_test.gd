@@ -11,6 +11,8 @@ const PAGES := {
 	"controls": ["Souris", "Toutes les touches", "Mouvements", "Blocs", "Inventaire", "Vitesses", "Raccourcis", "Modes"],
 	"attributes": ["Saut", "Blocs", "Marche", "Courir", "Se baisser", "Voler", "Changer de vitesse", "Vue"],
 }
+const CommandPanel = preload("res://scripts/menus/commands/command_panel.gd")
+const UiTheme = preload("res://scripts/menus/ui_theme.gd")
 var checks := 0
 var failures := 0
 
@@ -43,6 +45,59 @@ func press(keycode: Key) -> void:
 func settle() -> void:
 	for index in range(4):
 		await process_frame
+
+# 0.1.3.10 (#446) : « Tout voir » : la flèche à droite d'un dossier montre tous ses sous-menus sur une page, avec les mêmes réglages.
+func _all(app: Control, settings: RefCounted) -> void:
+	app.show_page("settings")
+	await settle()
+	check(app.ALL_ARROW == CommandPanel.ALL_ARROW and app.ALL_TIP == CommandPanel.ALL_TIP, "the same arrow and the same name as in the command panel")
+	check(app.settings_arrows.keys() == ["general", "video", "sound", "attributes"], "an arrow for the four folders only")
+	for section in app.settings_arrows:
+		var arrow: Button = app.settings_arrows[section]
+		var pages: Dictionary = app.settings_pages[section]
+		var fields: int = app.settings_sections[section].find_children("*", "HSlider", true, false).size()
+		arrow.pressed.emit()
+		await settle()
+		check(app.settings_all and app.settings_main.visible and arrow.button_pressed and app.settings_tabs[section].button_pressed and pages.values().all(func(entry): return entry.box.is_visible_in_tree()), "%s: every sub-menu on one page, the normal column stays" % section)
+		check(app.settings_sections[section].find_children("*", "HSlider", true, false).size() == fields, "%s: the same bars, no double" % section)
+		var images: Array = app._all_marks[section].map(func(mark): return mark if mark is TextureRect else mark.get_child(0) if mark.get_child_count() > 0 else null).filter(func(mark): return mark != null)
+		check(images.map(func(image): return image.texture) == pages.values().map(func(entry): return entry.tab.icon) and app._all_marks[section].filter(func(mark): return mark is HSeparator).size() == pages.size() - 1 and app._all_marks[section].all(func(mark): return mark.is_visible_in_tree()), "%s: the image of each one, thin lines between them" % section)
+		app.settings_tabs[section].pressed.emit()
+		check(not app.settings_all and not arrow.button_pressed and app.settings_entered == section and app._all_marks[section].all(func(mark): return not mark.visible) and pages.values().filter(func(entry): return entry.box.visible).size() == 1, "%s: its name still opens its sub-menus" % section)
+		app.leave_settings_section()
+	# Une valeur changée dans « Tout voir » est celle du sous-menu.
+	app.settings_arrows.attributes.pressed.emit()
+	app.setting_sliders.walk_forward.value = 7.0
+	app.show_settings_section("attributes")
+	app.show_settings_page("Marche")
+	check(settings.values.walk_forward == 7.0 and app.setting_sliders.walk_forward.is_visible_in_tree() and app.setting_fields.walk_forward.text == Settings.field_text("walk_forward", 7.0), "a value changed there is the one of the sub-menu")
+	app.reset_setting("walk_forward")
+	# Le panneau de commandes et retour.
+	app.show_all_settings("video")
+	var place: Dictionary = app.settings_place()
+	app.show_page("home")
+	app.return_to_settings(place)
+	check(app.settings_all and app.settings_arrows.video.button_pressed and app.settings_pages.video.Menus.box.visible, "back from the commands: still « Tout voir »")
+	# Au clavier : à droite du nom, Entrée, à droite dans les réglages ; Échap ferme les Paramètres.
+	app.show_page("settings")
+	await settle()
+	check(not app.settings_all, "opened again: the normal page")
+	app.settings_tabs.video.grab_focus()
+	await press(KEY_RIGHT)
+	check(app.settings_arrows.video.has_focus(), "keyboard: right of the name, its arrow")
+	await press(KEY_ENTER)
+	await settle()
+	check(app.settings_all and app.settings_section == "video" and app.settings_arrows.video.has_focus(), "keyboard: Enter opens « Tout voir »")
+	await press(KEY_ENTER)
+	check(app.settings_all and app.settings_arrows.video.button_pressed, "keyboard: Enter again changes nothing")
+	await press(KEY_DOWN)
+	check(app.settings_arrows.sound.has_focus(), "keyboard: down, the next arrow")
+	await press(KEY_UP)
+	await press(KEY_RIGHT)
+	var focused := root.gui_get_focus_owner()
+	check(focused != null and app.settings_sections.video.is_ancestor_of(focused), "keyboard: right again goes into the settings")
+	escape()
+	check(app.page == "home", "keyboard: Escape closes the settings")
 
 func _run() -> void:
 	root.size = Vector2i(1280, 720)
@@ -149,6 +204,7 @@ func _run() -> void:
 	check(app.settings_back_button.text == "Retour", "in a help topic, the bottom button goes back to the cards")
 	app.settings_back_button.pressed.emit()
 	check(app.help_cards.is_visible_in_tree() and app.settings_back_button.text == "Fermer les Paramètres", "back to the cards")
+	await _all(app, settings)
 	# Retour, le nom et le bouton du bas : toujours visibles, à la même place, même tout en bas d'une longue page.
 	for look in [[Vector2i(1280, 720), "13"], [Vector2i(800, 450), "13"], [Vector2i(1280, 720), "27"]]:
 		root.size = look[0]
@@ -181,12 +237,28 @@ func _run() -> void:
 				var rect: Rect2 = entry.tab.get_global_rect()
 				if rect.position.x < nav.position.x or rect.end.x > nav.end.x:
 					out.append([page_name, entry.tab.text, rect])
+		var entered: float = app.settings_nav.size.x
 		app.leave_settings_section()
 		await settle()
-		for tab in app.settings_tabs.values().filter(func(each): return each.visible):
+		# Seule la petite barre de défilement de la colonne peut changer sa largeur (comme avant).
+		check(absf(app.settings_nav.size.x - entered) <= app.settings_nav_scroll.get_v_scroll_bar().size.x, "%s, text %s: the column keeps its width in a folder" % look)
+		for section in app.settings_arrows:
+			app.show_all_settings(section)
+			await settle()
+			for node in [app.menu_panel, app.settings_back_button]:
+				if not view.encloses(node.get_global_rect()):
+					out.append(["Tout voir", section, node.get_global_rect()])
+		for tab in app.settings_tabs.values().filter(func(each): return each.visible) + app.settings_arrows.values():
 			if tab.get_global_rect().end.x > app.settings_nav.get_global_rect().end.x + 1.0:
 				out.append([tab.text, tab.get_global_rect()])
 		check(out.is_empty(), "%s, text %s: Son stays inside the window and the column; outside: %s" % [look[0], look[1], out])
+	# 0.1.3.10 : un nom sélectionné dans une case de texte se lit dans les trois thèmes.
+	for mode in ["default", "dark", "light"]:
+		var colors: Dictionary = UiTheme.palette(mode)
+		var theme: Theme = UiTheme.build(1.0, mode)
+		var field: Color = colors.field
+		var under: Color = field.blend(theme.get_color("selection_color", "LineEdit"))
+		check(theme.has_color("font_selected_color", "LineEdit") and UiTheme.contrast(theme.get_color("font_selected_color", "LineEdit"), under) >= 4.5, "%s: a selected name stays readable" % mode)
 	root.remove_child(app)
 	app.queue_free()
 	await process_frame

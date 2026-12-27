@@ -178,6 +178,8 @@ func _finish() -> void:
 	# Une seule fois : la croix peut encore être cliquée avant la dernière image.
 	on = true
 	set_process(false)
+	# Le joueur ferme, et tout est enregistré : la suite n'est jamais un plantage pour lui (0.1.3.10, #313).
+	CrashSign.finish()
 	if GameDoor.goes_back():
 		GameDoor.open_desk()
 	close.call()

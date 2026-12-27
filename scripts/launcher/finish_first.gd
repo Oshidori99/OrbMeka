@@ -4,6 +4,7 @@ extends CanvasLayer
 # Rien d'important en cours : il se ferme tout de suite. L'écran qui s'en sert dit ce qui se fait (busy, wrong, asks, pulse) ; ici, on attend seulement.
 const Questions = preload("res://scripts/launcher/launcher_worlds.gd")
 const Files = preload("res://scripts/launcher/safe_files.gd")
+const CrashSign = preload("res://scripts/diagnostic/crash_sign.gd")
 # Deux signes dans OrbMeka-bureau/programme : « je finis », et « j'attends qu'il ait fini » (desk_door.gd).
 const FINISHES := "finit"
 const WAITS := "attend"
@@ -32,7 +33,11 @@ var end := func() -> void: get_tree().quit()
 var read_ms := READ_MS
 var stuck_ms := STUCK_MS
 # Bloqué, et le joueur le sait : attendre ses fils ne finirait jamais.
-var cut := func() -> void: OS.kill(OS.get_process_id())
+var cut := func() -> void:
+	# « Fermer quand même » : le joueur l'a voulu, ce n'est pas un plantage (0.1.3.10, #313).
+	CrashSign.finish()
+	stop.call()
+var stop := func() -> void: OS.kill(OS.get_process_id())
 
 var on := false
 var reduced := false

@@ -5,6 +5,7 @@ extends "res://tests/versions_instance_test.gd"
 const Signs = preload("res://scripts/launcher/version_signs.gd")
 const MenuImages = preload("res://scripts/menus/menu_images.gd")
 const Backup = preload("res://scripts/launcher/backup.gd")
+const ZipOf = preload("res://scripts/launcher/zip_backup.gd")
 const PLAY := "Jouer, OrbMeka sauvegarde tout avant"
 
 func _run() -> void:
@@ -36,11 +37,12 @@ func _run() -> void:
 func _check_signs() -> void:
 	var entries := Launcher.entries_from_history(FileAccess.get_file_as_string(Launcher.LOCAL_HISTORY))
 	for version: String in entries:
-		if version.begins_with("0.1.3."):
+		if version.begins_with("0.1.3.") and version.get_slice(".", 3).to_int() <= Signs.LAST_LOT:
 			var risk := Signs.of(version, entries[version].points)
 			check(risk.get("level") in Signs.LEVELS and not risk.words.is_empty() and MenuImages.texture(Signs.IMAGES + risk.level) != null, "%s: %s, %s" % [version, risk.get("level"), risk.get("words")])
 	check(Signs.of("0.1.3.6", entries["0.1.3.6"].points).level == "orange", "0.1.3.6: orange, said by its own history")
-	check(Signs.of("0.1.3.9", []).level == "jaune" and Signs.of("0.1.3.99", ["autre chose"]).words == Signs.IN_WORKS, "the whole series has one, even if its history says nothing")
+	check(Signs.of("0.1.3.9", []).level == "jaune" and Signs.of("0.1.3.8", ["autre chose"]).words == Signs.IN_WORKS, "up to 0.1.3.9 the series has one, even if its history says nothing")
+	check(Signs.of("0.1.3.10", []).is_empty() and Signs.of("0.1.3.10", entries.get("0.1.3.10", {}).get("points", [])).is_empty() and Signs.of("0.1.3.11", ["Joueurs (panneau jaune) : essai."]).level == "jaune", "from 0.1.3.10 on, only if its history says so (#487)")
 	check(Signs.of("0.1.2.6", entries["0.1.2.6"].points).is_empty() and Signs.of("0.1.4.1", ["Un point (panneau) : rien"]).is_empty() and Signs.of("0.1.30.1", []).is_empty(), "nothing on the others")
 	# Une version plus récente que ce launcher : lue dans l'historique de GitHub.
 	var later := Launcher.entries_from_history("0.1.4.2 — Plus tard\n- Un point.\n- Nouveaux dossiers (panneau jaune) : un dossier de plus.\n- Mondes (panneau rouge) : tout change de place.\n")
@@ -150,19 +152,25 @@ func _check_question() -> void:
 	await idle()
 	check(page.worlds.visible and page.worlds.title.text.contains("0.1.3.5") and shown_words().size() == 2 and shown_words()[0].begins_with("Tout sauvegarder (") and shown_words()[1] == "Fermer", "a click on the sign: why, and « Tout sauvegarder »: " + str(shown_words()))
 	answer("Fermer")
-	check(not page.worlds.visible and launched.is_empty() and Backup.made().is_empty(), "closed: nothing happened")
-	# Tout sauvegarder, sans jouer : dit où c'est.
+	check(not page.worlds.visible and launched.is_empty() and ZipOf.asked_for().is_empty(), "closed: nothing happened")
+	# Tout sauvegarder, sans jouer : un zip (0.1.3.10, #483), et dit où c'est.
+	ZipOf.home = trial.path_join("Utilisateur")
+	DirAccess.make_dir_recursive_absolute(ZipOf.home)
+	ZipOf.set_place(ZipOf.proposed())
 	sign_on("0.1.3.5").pressed.emit()
 	await idle()
 	answer(shown_words()[0])
 	await wait_for(func() -> bool: return not page.busy())
 	await idle()
-	check(Backup.made().size() == 1 and page.worlds.visible and page.worlds.title.text == "Tout est sauvegardé" and page.worlds.text.text.contains(Backup.made()[0].path.get_file()) and "Voir les sauvegardes" in shown_words() and launched.is_empty(), "all saved, and it says where: " + page.worlds.text.text)
+	check(ZipOf.made(true).size() == 1 and page.worlds.visible and page.worlds.title.text == "Tout est sauvegardé" and page.worlds.text.text.contains(ZipOf.made(true)[0].path.get_file()) and "Voir la sauvegarde" in shown_words() and launched.is_empty(), "all saved, and it says where: " + page.worlds.text.text)
 	answer("Fermer")
 	sign_on("0.1.3.5").pressed.emit()
 	await idle()
 	check("Voir les sauvegardes (1)" in shown_words(), "the sign now shows the ones made: " + str(shown_words()))
 	answer("Fermer")
+	# Sans dossier d'essai, le zip d'avant de jouer ne se fait pas ici.
+	ZipOf._keep({ZipOf.PLACE_KEY: ""})
+	ZipOf.home = ""
 	# Avant de jouer, la première fois : ce que dit le panneau, et rien à choisir pour la sauvegarde (0.1.3.8, #482).
 	page.play_version("0.1.3.5")
 	await idle()
@@ -174,7 +182,7 @@ func _check_question() -> void:
 	answer(PLAY)
 	await wait_for(func() -> bool: return not launched.is_empty())
 	await idle()
-	check(Backup.made().size() == 1 and launched.size() == 1 and launched[0][0] == "0.1.3.5" and not page.moving and not page.worlds.visible, "then played: " + str(launched))
+	check(launched.size() == 1 and launched[0][0] == "0.1.3.5" and not page.moving and not page.worlds.visible, "then played: " + str(launched))
 	page.play_version("0.1.3.5")
 	await wait_for(func() -> bool: return launched.size() == 2)
 	await idle()
@@ -225,7 +233,9 @@ func dated(place: String) -> Dictionary:
 	return result
 
 func _check_stop() -> void:
-	var before := Backup.made().size()
+	ZipOf.home = trial.path_join("Utilisateur")
+	ZipOf.set_place(ZipOf.proposed())
+	var before := ZipOf.made(true).size()
 	for number in range(400):
 		put(Instances.common.path_join("mondes/Grand/zones/zone_%d.bin" % number), "x".repeat(2000))
 	page.back_up()
@@ -233,4 +243,5 @@ func _check_stop() -> void:
 	answer("Arrêter")
 	await wait_for(func() -> bool: return not page.busy())
 	await idle()
-	check(Backup.made().size() == before and not page.worlds.visible and page.status.text.contains("arrêtée") and not page.moving, "stopped: no half backup, and it says so: " + page.status.text)
+	ZipOf.home = ""
+	check(ZipOf.made(true).size() == before and not page.worlds.visible and page.status.text.contains("arrêtée") and not page.moving, "stopped: no half backup, and it says so: " + page.status.text)

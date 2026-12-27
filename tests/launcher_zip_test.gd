@@ -35,7 +35,7 @@ func _run() -> void:
 	for version: String in [OLDER, "0.1.3.5", CALM, CALM_BEFORE]:
 		install(Launcher.root, version)
 	_new_world("Lac", "0.1.3.5")
-	for part: Callable in [_check_no_folder, _check_when, _check_place_question, _check_zip_then_play, _check_same_zip, _check_change, _check_download, _check_gone, _check_failure, _check_stopped, _check_refused, _check_left, _check_own, _check_double_click, _check_two_lines]:
+	for part: Callable in [_check_no_folder, _check_when, _check_place_question, _check_zip_then_play, _check_same_zip, _check_change, _check_download, _check_gone, _check_failure, _check_stopped, _check_refused, _check_left, _check_own, _check_double_click, _check_back_up, _check_two_lines]:
 		var start := Time.get_ticks_msec()
 		await part.call()
 		print("  (%s : %.1f s)" % [part.get_method(), (Time.get_ticks_msec() - start) / 1000.0])
@@ -387,12 +387,20 @@ func _check_left() -> void:
 	page.free()
 	check(zips().size() == count and files(user.path_join(Zip.NAME)).size() == count and launched.is_empty(), "the window closed during it: no half zip, nothing launched")
 
+# Le panneau de cette version du jeu, quel que soit son numéro du moment.
+func _calm_or_risky(version: String, risky: bool) -> void:
+	page.launcher.entry_of(version)
+	page.launcher.entries[version] = {"title": "Essai", "points": ["Fichiers (panneau orange) : ils bougent."] if risky else ["Un point."], "more": []}
+
 # Ce programme ouvert d'un double-clic dans une instance d'une autre version du jeu, et « Mon jeu » qui le suit.
 func _check_own() -> void:
 	var path := Instances.create("", "Suivie", "0.1.3.6")
 	await open_in(path)
 	page.library.note_played("0.1.3.6")
 	var mine := Launcher.current_version()
+	_calm_or_risky(mine, false)
+	check(page.can_zip() and not page._risky(path, mine) and Instances.worlds_settled(path, mine), "a version without a sign, and nothing to move: no zip first (0.1.3.10, #487); its worlds are still copied")
+	_calm_or_risky(mine, true)
 	page.ask_own_version()
 	press("Passer à la " + mine)
 	check(await zipped() and shown_words()[0] == "Continuer" and Instances.version_of(path) == "0.1.3.6", "this program is a risky version too: the zip first")
@@ -404,6 +412,7 @@ func _check_own() -> void:
 	check(Instances.version_of(path) == mine and page._upgrading.is_empty() and not page.worlds.visible, "« Mon jeu » follows this program: already saved, it goes on by itself")
 	var again := Instances.create("", "Encore", "0.1.3.6")
 	await open_in(again)
+	_calm_or_risky(mine, true)
 	Backup.free_space = func() -> int: return 1048576
 	page.upgrade_mine("start")
 	await wait_for(func() -> bool: return title() == "Rien n'a été sauvegardé")
@@ -434,6 +443,45 @@ func _check_double_click() -> void:
 	page.worlds._shown_at -= page.worlds.DOUBLE_CLICK_MS
 	click.call(true)
 	check(not page.worlds.visible, "later, a click is a click")
+
+# « Tout sauvegarder » (0.1.3.10, #483) : le même zip, demandé par le joueur ; toujours un nouveau, et rien ne se lance ensuite.
+func _check_back_up() -> void:
+	page.worlds.close()
+	page.ask_folder = func(_then: Callable) -> void: check(false, "the Windows folder dialog was not expected")
+	launched.clear()
+	Page.zipped = {}
+	var kept: Array = [Zip.place(), zips(), Backup.made().size()]
+	Zip._keep({Zip.PLACE_KEY: ""})
+	page.back_up()
+	check(title() == "Où ranger tes sauvegardes ?" and shown_words() == [WHERE, ELSEWHERE, LATER], "no place yet: asked, as for the automatic zip: " + str(shown_words()))
+	press(LATER)
+	check(await nothing_starts() and Zip.place().is_empty() and zips() == kept[1], "« Plus tard »: nothing changes")
+	page.back_up()
+	press(WHERE)
+	check(await working() and shown_words() == ["Arrêter"] and page.moving and page.busy_with().begins_with(Page.TO_SAVE), "being made: the game does not open, « Arrêter » only")
+	check(await wait_for(func() -> bool: return title() == "Tout est sauvegardé" and not page.busy()) and Zip.made(true).size() == 1 and shown_words() == ["Voir la sauvegarde", "Fermer"], "made: " + str(shown_words()))
+	var made: String = Zip.made(true)[0].path.get_file()
+	check(page.worlds.text.text.contains(made) and page.worlds.text.text.contains(Zip.place().replace("/", "\\")) and Backup.made().size() == kept[2] and Zip.made().size() == kept[1].size(), "it says where; no folder, and no automatic zip gone: " + page.worlds.text.text)
+	press("Fermer")
+	check(await nothing_starts() and Page.zipped.is_empty() and not page.moving, "nothing is launched")
+	page.back_up()
+	check(await wait_for(func() -> bool: return title() == "Tout est sauvegardé" and not page.busy()) and Zip.made(true).size() == 2, "nothing changed since: a new one all the same, the player asked for it")
+	press("Fermer")
+	# Le disque plein, puis réessayé.
+	Backup.free_space = func() -> int: return 1048576
+	page.back_up()
+	await wait_for(func() -> bool: return title() == "Rien n'a été sauvegardé")
+	check(shown_words() == ["Réessayer", "Changer d'endroit", LATER] and page.wrong.contains(Zip.last_error) and Zip.made(true).size() == 2, "it failed: why, and what to do; nothing about playing: " + str(shown_words()))
+	Backup.free_space = Callable()
+	press("Réessayer")
+	check(await wait_for(func() -> bool: return title() == "Tout est sauvegardé" and not page.busy()) and Zip.made(true).size() == 3 and page.wrong.is_empty(), "« Réessayer »: made")
+	press("Fermer")
+	page.back_up()
+	press("Arrêter")
+	await wait_for(func() -> bool: return not page.busy())
+	await idle()
+	check(Zip.made(true).size() == 3 and not page.worlds.visible and page.status.text.contains("Sauvegarde arrêtée. Rien n'a changé.") and not page.moving, "stopped: nothing half made, and it says so: " + page.status.text)
+	check(await nothing_starts(), "still nothing launched")
 
 # La version du jeu de l'instance, puis celle de ce programme : au bureau et dans le launcher.
 # Depuis la 0.1.3.9 (#237), ces panneaux ne sont que dans OrbMeka Bureau, un autre programme ; le jeu n'a qu'une porte.

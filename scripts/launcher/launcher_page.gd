@@ -25,8 +25,7 @@ const COPIES := "res://scripts/world/world_copies.gd"
 const RETURN_FILE := "retour.json"
 # La sauvegarde de tous les dossiers du jeu (0.1.3.6) : lue seulement si on la demande.
 const BACKUP := "res://scripts/launcher/backup.gd"
-const BACKING_UP := "Sauvegarde de tous tes dossiers…"
-# Le zip de tout OrbMeka, fait d'office avant une version du jeu risquée (0.1.3.8, #482) : pareil, lu seulement à ce moment-là.
+# Leur zip (0.1.3.8, #482), fait d'office avant une version du jeu risquée, ou par « Tout sauvegarder » (0.1.3.10, #483) : pareil, lu seulement à ce moment-là.
 const ZIP := "res://scripts/launcher/zip_backup.gd"
 # La même note, tant qu'on joue dans une instance (0.1.3.4) : lancée là, une 0.1.3.2 ou une 0.1.3.3 y lisait son propre numéro de programme, se
 # prenait pour une autre version encore ouverte et ne laissait pas jouer.
@@ -1364,10 +1363,10 @@ func show_sign(version: String) -> void:
 		worlds.ask(title, risk.words, [], "Fermer", Signs.IMAGES + risk.level)
 		return
 	_measure_all(func(size: String, made: Array) -> void:
-		var answers := [["%s (%s)" % [SAVE_ALL, size], back_up]]
+		var answers := [["%s (%s au plus)" % [SAVE_ALL, size], back_up]]
 		if not made.is_empty():
 			answers.append(["Voir les sauvegardes (%d)" % made.size(), func() -> void: Folders.Files.show(made[0].path.get_base_dir())])
-		worlds.ask(title, risk.words + "\n« %s » copie à part tes mondes, tes instances et tes réglages. Les versions du jeu, elles, se retéléchargent." % SAVE_ALL, answers, "Fermer", Signs.IMAGES + risk.level))
+		worlds.ask(title, risk.words + "\n« %s » met tes mondes, tes instances et tes réglages dans un zip. Les versions du jeu, elles, se retéléchargent." % SAVE_ALL, answers, "Fermer", Signs.IMAGES + risk.level))
 
 # Vrai : c'est la première fois ici, et ce que dit le panneau est montré ; then si on joue. Une fois par version du jeu, tant que le launcher est ouvert. 0.1.3.8
 # (#482) : plus rien à choisir pour la sauvegarde, elle se fait d'office juste avant de jouer (_zip_first).
@@ -1386,67 +1385,44 @@ func _ask_backup(version: String, then: Callable) -> bool:
 		["launcher_plus_tard", "Plus tard", "Rien ne change", worlds.close]])
 	return true
 
-# La place que prendra la sauvegarde, et celles déjà faites : lues dans un fil.
+# La place que prendra la sauvegarde, avant d'être mise dans un zip, et celles déjà faites : lues dans un fil.
 func _measure_all(then: Callable) -> void:
 	var seen := {}
 	_wait("Un instant…", func() -> bool:
-		var backup: GDScript = load(BACKUP)
-		seen.size = backup.size()
-		seen.made = backup.made()
+		seen.size = load(BACKUP).size()
+		seen.made = load(ZIP).asked_for()
 		return true
 	, func(_ok: bool) -> void:
 		_show_all_ready()
 		_refresh_status()
 		then.call(size_text(seen.size), seen.made))
 
+# « Tout sauvegarder » : le même zip que d'office (_zip), mais toujours un nouveau, qui ne s'efface jamais tout seul, et rien ne se lance ensuite. Demandé aussi par la page
+# « Stockage » (back_up_wanted) : cette page-ci doit être à l'écran, c'est elle qui pose les questions.
 func back_up() -> void:
 	if busy():
 		return
-	var made := {}
-	# Le jeu ne s'ouvre pas pendant ce temps : un monde en train d'être enregistré serait copié à moitié.
-	moving = true
-	_backing_up = true
-	# Ici, pas dans le fil : « Arrêter » peut être cliqué avant qu'il commence.
-	load(BACKUP).stopping = false
-	_wait(BACKING_UP, func() -> bool:
-		made.why = _why_wait_all()
-		made.path = ""
-		if not made.why.is_empty():
-			return false
-		var backup: GDScript = load(BACKUP)
-		made.path = backup.make(func(done: int, all: int) -> void: _say_step.call_deferred(BACKING_UP, done, all))
-		made.why = backup.last_error
-		return not made.path.is_empty()
-	, func(ok: bool) -> void:
-		moving = false
-		_backing_up = false
-		# La page Instances ne garde pas ce message.
-		said.emit("")
-		worlds.close()
-		_show_all_ready()
-		_refresh_status()
-		if not ok and load(BACKUP).stopping:
-			_say("Sauvegarde arrêtée. Rien n'a changé.")
-		elif not ok:
-			wrong = NOT_SAVED + " : " + made.why
-			worlds.ask(NOT_SAVED, made.why, [["Réessayer", back_up]], "Fermer")
-		elif not closing:
-			_backed_up(made.path)
-	, TO_SAVE)
-	worlds.show_work("Sauvegarde de tous tes dossiers", "Tes mondes, tes instances et tes réglages sont copiés à part ; les originaux ne bougent pas.", func() -> void: load(BACKUP).stopping = true)
+	var plan := {"own": true, "stay": func(why: String) -> void: _say(why + " Rien n'a changé." if not why.is_empty() else "")}
+	# Regardé avant de demander où la ranger.
+	var why := _why_wait_all()
+	if why.is_empty():
+		_zip(plan)
+	else:
+		_zip_failed(plan, why)
 
 const NOT_SAVED := "Rien n'a été sauvegardé"
 
 # Fini : où elle est, et ce qui n'y est pas.
-func _backed_up(path: String) -> void:
-	var made: Array = load(BACKUP).made().filter(func(each: Dictionary) -> bool: return each.path == path)
-	var left: Array = made[0].get("links", []) if not made.is_empty() else []
-	worlds.ask("Tout est sauvegardé", "« %s », dans « OrbMeka-bureau/sauvegardes »." % path.get_file() + ("" if left.is_empty() else
-		"\nPas dedans, car rangé ailleurs sur ce PC (un lien de Windows) : %s." % ", ".join(left)), [["Voir les sauvegardes", func() -> void: Folders.Files.show(path.get_base_dir())]], "Fermer", "launcher_tout_sauvegarder")
+func _backed_up(path: String, left: Array) -> void:
+	worlds.ask("Tout est sauvegardé", "%s\nElle reste là tant que tu ne la supprimes pas." % _saved_words(path) + ("" if left.is_empty() else
+		"\nPas dedans, car rangé ailleurs sur ce PC (un lien de Windows) : %s." % ", ".join(left)), [["Voir la sauvegarde", func() -> void: Folders.Files.show(path.get_base_dir())]], "Fermer", "launcher_tout_sauvegarder")
+
+func _saved_words(path: String) -> String:
+	return "« %s » (%s)\nDans : %s" % [path.get_file(), size_text(FileAccess.get_size(path)), _shown_address(path.get_base_dir())]
 
 # --- Un zip de tous les dossiers d'OrbMeka, d'office, avant une version du jeu risquée (0.1.3.8, #482, demande de l'utilisateur) ---
 # Tout passe par _zip_first, aux deux seuls endroits où quelque chose va changer : juste avant la copie des mondes et le lancement (_copy_and_launch), et avant de
-# mettre une instance dans une autre version du jeu (change_version). « plan » : ce qui était demandé, à reprendre ensuite.
+# mettre une instance dans une autre version du jeu (change_version). « plan » : ce qui était demandé, à reprendre ensuite ; « own » : seulement sauvegarder (back_up).
 
 const PLAY := "Jouer"
 # Ce qui vient d'être sauvegardé, ou ce que le joueur a choisi de faire sans : {"path", "version"}. Pas deux zips pour un seul clic : changer l'instance de version du
@@ -1513,7 +1489,7 @@ func _ask_zip_place(plan: Dictionary, words := "") -> void:
 	var place: String = zip.place()
 	var proposed: String = zip.proposed()
 	var gone: bool = zip.missing()
-	var more := "Avant une version du jeu risquée, OrbMeka met tout dans un zip, hors de ses dossiers : tes mondes, tes instances et tes réglages."
+	var more := ("" if plan.has("own") else "Avant une version du jeu risquée, ") + "OrbMeka met tout dans un zip, hors de ses dossiers : tes mondes, tes instances et tes réglages."
 	var choices := []
 	if gone:
 		more = "« %s » n'est plus là. Une clé USB retirée ? Remets-la, ou choisis un autre endroit." % _shown_address(place)
@@ -1539,9 +1515,10 @@ func _make_zip(plan: Dictionary) -> void:
 		return
 	var backup: GDScript = load(BACKUP)
 	var zip: GDScript = load(ZIP)
+	var own: bool = plan.has("own")
 	var made := {"path": "", "why": "", "last": {}}
 	_zip_turn += 1
-	# Comme back_up : le jeu ne s'ouvre pas pendant ce temps, et « Arrêter » peut être cliqué avant que le fil commence.
+	# Le jeu ne s'ouvre pas pendant ce temps : un monde en train d'être enregistré serait copié à moitié. Et « Arrêter » peut être cliqué avant que le fil commence.
 	moving = true
 	_backing_up = true
 	backup.stopping = false
@@ -1549,9 +1526,9 @@ func _make_zip(plan: Dictionary) -> void:
 		made.why = _why_wait_all()
 		if not made.why.is_empty():
 			return false
-		made.last = zip.up_to_date()
+		made.last = {} if own else zip.up_to_date()
 		if made.last.is_empty():
-			made.path = zip.make(func(done: int, all: int) -> void: _say_step.call_deferred("%s %d %%" % [ZIPPING, int(done * 100.0 / maxi(1, all))], done, all))
+			made.path = zip.make(func(done: int, all: int) -> void: _say_step.call_deferred("%s %d %%" % [ZIPPING, int(done * 100.0 / maxi(1, all))], done, all), own)
 			made.why = zip.last_error
 		return true
 	, func(_ok: bool) -> void:
@@ -1566,12 +1543,13 @@ func _make_zip(plan: Dictionary) -> void:
 			_already = "Déjà sauvegardé le %s." % _date_text(made.last.date)
 			_go_on(plan)
 		elif made.path.is_empty():
-			wrong = NOT_SAVED + " : " + made.why
 			_zip_failed(plan, made.why)
 		elif closing:
 			_stay(plan)
+		elif own:
+			_backed_up(made.path, zip.left_out)
 		else:
-			worlds.show_saved("Tout est sauvegardé", "« %s » (%s)\nDans : %s" % [made.path.get_file(), size_text(FileAccess.get_size(made.path)), _shown_address(made.path.get_base_dir())], plan.go_on, _go_on.bind(plan),
+			worlds.show_saved("Tout est sauvegardé", _saved_words(made.path), plan.go_on, _go_on.bind(plan),
 				func() -> void: Folders.Files.show(made.path.get_base_dir()), _stay.bind(plan))
 	, TO_SAVE + " dans un zip")
 	worlds.show_work("Sauvegarde de tout OrbMeka", "Tes mondes, tes instances et tes réglages vont dans un zip ; les originaux ne bougent pas.", func() -> void: backup.stopping = true)
@@ -1579,10 +1557,11 @@ func _make_zip(plan: Dictionary) -> void:
 const ZIPPING := "Sauvegarde dans un zip…"
 
 func _zip_failed(plan: Dictionary, why: String) -> void:
+	wrong = NOT_SAVED + " : " + why
 	worlds.ask_big(NOT_SAVED, why, [
-		["launcher_tout_sauvegarder", "Réessayer", "", _zip.bind(plan)],
-		["launcher_a_ranger", "Changer d'endroit", "", _ask_zip_place.bind(plan)],
-		["launcher_jouer", plan.go_on + " sans sauvegarde", "", _go_on.bind(plan)],
+		["launcher_tout_sauvegarder", "Réessayer", "", back_up if plan.has("own") else _zip.bind(plan)],
+		["launcher_a_ranger", "Changer d'endroit", "", _ask_zip_place.bind(plan)]] + ([] if plan.has("own") else [
+		["launcher_jouer", plan.go_on + " sans sauvegarde", "", _go_on.bind(plan)]]) + [
 		["launcher_plus_tard", "Plus tard", "Rien ne change", _stay.bind(plan)]])
 
 # Sauvegardé, ou sans, si le joueur le veut. Parti ailleurs, ou une autre instance choisie entre-temps : rien ne se lance tout seul.
