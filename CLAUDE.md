@@ -290,9 +290,9 @@ L'utilisateur peut lancer Claude Code dans le cloud depuis son téléphone, sur 
     dossiers de mondes, dans les instances (#441) ; 0.1.3.5 : un launcher par instance (#445) ; 0.1.3.6 : instance par défaut « Mon jeu » (#448), Poubelle
     (#444), « Réparer » (#450), sous-dossier en exception (#449) ; recoupée le 26.12 : 0.1.3.7 : les fichiers et « Réparer » (#470, #464, #462, #477, #481, #480) ;
     0.1.3.8 : le zip de tout OrbMeka avant une version risquée, et « Réparer » avec un zip ou à part (#482) ; 0.1.3.9 : OrbMeka Bureau, le bureau à part, dont Instances et launcher séparés du jeu (#237, #476) ;
-    0.1.3.10, fin de série (peut-être coupée en deux) : Stockage (#458), sons du bureau (#447), application « Mods » (#443), profils (#271), rapport de plantage (#313), « Tout voir » (#446),
+    0.1.3.10, fin de série (peut-être coupée en deux) : Stockage (#458), sons du bureau (#447), application « Mods » (#443), profils (#271), rapport de plantage (#313),
     clic droit du pinceau (#439). Hors de la série : #410 (effets préparés à l'export : **seulement quand l'utilisateur n'est pas devant son PC**, l'éditeur s'ouvre en grand).
-  - 0.1.4 : #196 et #197 (sauvegarder depuis la pause, sauvegarde automatique) ; #373 (barre de chargement) ; #129 et #156 (distances) avec un texte dans Paramètres ; #453 (application « Notifications »).
+  - 0.1.4 : #196 et #197 (sauvegarder depuis la pause, sauvegarde automatique) ; #373 (barre de chargement) ; #129 et #156 (distances) avec un texte dans Paramètres ; #453 (application « Notifications ») ; #446 (« Tout voir » dans les Paramètres, venue de la 0.1.3 le 27.12).
   - 0.1.5 : #368 (vraie couronne en or : **rappeler à l'utilisateur de régler Opus max** ; mère de Nekoshi « Mère Neko-chan », déesse, qui se
     passe la couronne avec lui) avec #374 (arrivée de Nekoshi), #366 (barre « Amour » et petits), #399 (fibres), #240 (faim), #312 (torche plus
     solide), #187 (herbes et fleurs), #414 (petites suites des animaux).
