@@ -229,7 +229,7 @@ Web : ne pas mesurer dans le navigateur intégré de Claude (environ 1 FPS) ni y
 - **Ne jamais s'arrêter pendant une attente** (choix de l'utilisateur, 26.12) : pendant des tests GitHub, ou tout autre long essai, faire en même temps la suite déjà prévue et acceptée, pour gagner du temps ; avec un
   sous-agent si besoin. Toujours sans push (il arrêterait les tests GitHub), et sans changer les fichiers en train d'être testés sur le PC.
 - **Aussi avec tous les tests**, sans attendre la 3e : la **dernière version d'une série**, et la correction d'un **bug grave**.
-  Compteur dans la mémoire (publish-every-third.md) ; derniers tests complets : 0.1.3.6 (elle range autrement toutes les instances), les prochains : 0.1.3.9 (OrbMeka Bureau), puis la dernière de la série.
+  Compteur dans la mémoire (publish-every-third.md) ; derniers tests complets : 0.1.3.9 (OrbMeka Bureau), les prochains : la dernière de la série.
 - **Toujours le plus d'agents possible, d'office** (choix de l'utilisateur, 25.12) : dès qu'un travail se découpe, lancer autant de sous-agents que c'est
   utile et sûr, sans attendre qu'il le demande ; s'il le demande, c'est oui d'avance. Seule exception : un risque (mémoire, même fichier, données du
   joueur) ou une contre-indication de Claude (petite tâche, étapes qui dépendent l'une de l'autre) : le dire alors en une ligne. Limites juste dessous.

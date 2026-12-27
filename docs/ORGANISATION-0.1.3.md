@@ -3,7 +3,7 @@
 Le plan de la série, version par version, avec les choix déjà faits. À lire avant chaque version, et à mettre à jour dès qu'un choix change.
 Cases : [x] fait, [ ] à faire. Le détail reste dans les issues GitHub.
 
-Mis à jour le 27.12.2026. Dernière version publiée : 0.1.3.8 ; en cours : 0.1.3.9.
+Mis à jour le 27.12.2026. Dernière version publiée : 0.1.3.9 ; la suivante : 0.1.3.10, à planifier avec lui.
 
 ## Les mots
 
