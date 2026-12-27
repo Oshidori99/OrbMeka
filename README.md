@@ -1,12 +1,22 @@
-# OrbMeka™ 0.1.3.8
+# OrbMeka™ 0.1.3.9
 
-Jeu de construction et d'exploration en 3D, fait avec Godot 4.7.2 (GDScript).
-Monde au terrain lisse qu'on peut creuser et sculpter, généré à partir d'une graine.
+Jeu de construction et d'exploration en 3D : un monde au terrain lisse, à creuser, à sculpter et à explorer.
 
-## Jouer
-- **Windows** : télécharger le zip de la dernière version dans les [Releases](../../releases), le décompresser en entier, puis lancer OrbMeka.exe
-  (garder orbmeka_demarrage.dll à côté : elle évite un arrêt au premier lancement).
-- **Navigateur** : [version Web sur itch.io](https://oshidori.itch.io/orbmeka). Il y manque une partie du jeu, voir juste dessous.
+## ⬇️ [Télécharge OrbMeka Bureau](https://github.com/Oshidori99/OrbMeka/releases/latest/download/OrbMeka-Bureau.exe) (Windows)
+
+**Pourquoi lui ?** Un seul fichier à ouvrir : il installe le jeu, garde tes mondes en sécurité, et tu choisis ta version du jeu.
+
+![OrbMeka Bureau](docs/previews/orbmeka-bureau.png)
+
+1. Télécharge OrbMeka-Bureau.exe (environ 114 Mo), puis double-clique dessus.
+2. Clique « Jouer » : il télécharge le jeu, puis l'ouvre.
+
+Windows peut dire « Éditeur inconnu » : le programme n'est pas signé. Continue seulement si tu l'as téléchargé avec ce lien.
+
+**Autrement :**
+- **Dans ton navigateur**, sans rien installer : [la version Web, sur itch.io](https://oshidori.itch.io/orbmeka). Il y manque une partie du jeu, voir juste dessous.
+- **Le jeu seul**, sans OrbMeka Bureau : le zip « windows » de la [dernière version](../../releases/latest). Décompresse-le en entier, puis lance OrbMeka.exe
+  (garde orbmeka_demarrage.dll à côté : elle évite un arrêt au premier lancement).
 
 ## ⚠️ Ce qui n'existe pas sur le Web
 Le jeu complet est sur **Windows**. Dans un navigateur, on peut jouer, mais :
@@ -22,41 +32,27 @@ Le jeu complet est sur **Windows**. Dans un navigateur, on peut jouer, mais :
 | Choisir la sortie du son ; son étouffé sous l'eau, écho des grottes | ✅ | ❌ |
 | Régler la résolution 3D, essayer sans limite d'images par seconde | ✅ | ❌ |
 
+- **Sur Windows**, les instances, la Poubelle, « Réparer » et les autres versions du jeu sont dans OrbMeka Bureau.
 - **Instances, Poubelle et « Réparer » se regardent quand même** sur le Web : leurs vrais menus, avec des exemples.
 - **Tes mondes du Web sont dans le navigateur** : effacer ses données les efface aussi.
 - Au départ, le Web voit moins loin et sans ombres, pour rester fluide : à changer dans Paramètres → Vidéo.
 
-## Ce que contient le jeu
-- **Monde** de 96 × 96 zones (768 m de côté), découpé en zones de 8 m chargées autour du joueur ;
-  même graine = même monde ; calculé sur plusieurs cœurs (PC et Web).
-- **Terrain lisse** : creuser, poser, aplanir et lisser, par morceaux de 50 cm ; terre et sable tombent s'ils
-  n'ont pas de support.
-- **Relief** : plaines, collines, montagnes enneigées, déserts, lacs, rivières, grottes et crevasses.
-- **Sous-sol** : terre, pierre, pierre sombre, puis la Roche-mère incassable à 45 m ;
-  calcaire, charbon et silex ; cailloux et rochers en surface.
-- **Eau** : lacs et rivières ; l'eau coule quand on creuse à côté ; on peut nager.
-- **Végétation** : herbe, forêts de pins et de tilleuls, pommiers, noisetiers, orties, lin, herbes longues et lianes.
-- **Modes Créatif et Survie** : en Créatif, tout est illimité ; en Survie, deux mains et quatre poches (poids et
-  volume), la vie, manger des fruits, et une orbe de retour au point de départ.
-- **Récolter** : ramasser cailloux, branches et fruits, couper et abattre les arbres, récolter des fibres et des
-  lianes, arracher et replanter les plantes, prendre de la terre, du sable ou une motte de gazon.
-- **Fabriquer à la main** (F) : tresser une ficelle, tailler une pierre (tête de hache ou de pioche, éclat
-  tranchant), fendre une branche, assembler, ficeler : une hache et une pioche en pierre, qui s'usent ; un sac en
-  filet ; chaque outil a sa fiche de fabrication, avec des conseils. Un détecteur (O + D) montre le bon bâton.
-- **Feu** : feu de camp allumé à l'archet, torches, cuisson de la viande ; jour et nuit.
-- **Armes** : épieu (à durcir au feu, à lancer) et gourdin.
-- **Carnet de route** (C) : quatre onglets : ce qu'on fabrique, les commandes, ce qu'on récupère (du plus facile au plus
-  difficile, coché au fur et à mesure), et les animaux rencontrés, avec leurs souvenirs.
-- **Mains animées** : elles serrent ce qu'elles tiennent, creusent, attrapent, mangent, fabriquent.
-- **Personnages** : enfants, adultes et animaux (chats, renard, écureuil, tortue, lapin bleu), trois couleurs de peau.
-- **Animaux** : célestes (Nekoshi, petit chat qu'on ne peut pas blesser ; écureuils et pics), neutres (renards, sphères :
-  ils ripostent seulement si on les frappe) et hostiles (rats démons, piranhas). Chacun a son caractère et ses souvenirs :
-  avec de la patience et ce qu'il aime, on l'apprivoise. Fiche de l'animal visé (O + A), boussoles, jouets.
-- **Carte** (O + M) et points de repère (M + R).
-- **Déplacements** : marcher, courir (plusieurs vitesses), se baisser, sauter, voler, nager, trois vues.
-- **Menus** : mondes enregistrés et sécurisés, de vrais dossiers de mondes dans une instance (Windows), paramètres
-  (qualité d'affichage, ombres, son, contrôles modifiables). Un écran de départ avec six applications :
-  Instances (Windows), « Réparer » (Windows), Launcher, Jouer, Rapport de plantage (vide pour l'instant) et Poubelle (Windows).
+## OrbMeka Bureau (Windows)
+- **Launcher** : télécharge et lance la version du jeu de ton choix, la dernière ou une ancienne ; chacune a ses notes, et un panneau si elle est risquée.
+- **Instances** : plusieurs jeux séparés, chacun avec ses mondes, ses réglages et sa version du jeu. La tienne s'appelle « Mon jeu ».
+- **De vrais dossiers de mondes**, à ranger comme tu veux, et à ouvrir dans l'explorateur.
+- **Sauvegardes** : un zip de tes mondes, de tes instances et de tes réglages se fait avant une version du jeu risquée ; la première fois, tu choisis où le ranger.
+- **« Réparer »** : cherche un monde disparu, remet en route une instance abîmée ; répare aussi une copie d'un autre dossier ou d'un zip : l'original n'est jamais changé.
+- **Poubelle** : un monde ou une instance que tu as supprimé peut revenir, pendant 60 jours si tu ne changes rien.
+
+## Le jeu
+- **Un monde de 768 m de côté** : plaines, montagnes, déserts, forêts, lacs, rivières, grottes. Chaque monde part d'une graine : la même graine donne le même monde.
+- **Un terrain lisse** : creuser, poser, aplanir, lisser ; la terre et le sable tombent sans support, l'eau coule.
+- **Créatif ou Survie** : tout est illimité, ou deux mains, quatre poches et la vie à garder.
+- **Fabriquer à la main** : ficelle, pierres taillées, hache, pioche, torches, feu de camp, sac en filet, épieu, gourdin.
+- **Des animaux avec leur caractère** : célestes (on ne peut pas les blesser), neutres et hostiles ; avec de la patience, on les apprivoise.
+- **Le carnet de route** (C) montre ce qu'on peut fabriquer, trouver et rencontrer ; la carte s'ouvre avec O + M.
+- **Quatre enfants, des adultes, des chats, un renard, un écureuil, une tortue, un lapin bleu** à jouer, avec trois vues.
 
 ## Suite prévue
 - **0.1 — Enfin un jeu (presque)** : d'abord les paramètres (**0.1.1 — Aide et clavier**, **0.1.2 — Menus et réglages**,
@@ -76,6 +72,10 @@ Objectif : aucun risque juridique, ni en droit suisse ou européen, ni vis-à-vi
 - Rien copié d'un autre jeu : ni code, textures, sons, noms, logos, blocs/créatures emblématiques ni interface identique.
 - Aucun nom d'autre jeu dans le nom, la description ou la promotion, et pas de comparaison commerciale.
 - Assets externes uniquement avec une licence vérifiée et notée ici.
+
+<details>
+<summary>Sons, musiques et polices : la liste, avec leurs licences</summary>
+
   - Sons d'animaux (0.0.4.13), CC0 1.0 : « Meow » (IgnasD, OpenGameArt), « Little Meow of a Cat #1 »
     n° 494 (Joseph Sardin, BigSoundBank, 0.0.8.100), « Bunny hutch » n° 1376 (Joseph Sardin, BigSoundBank).
     Détails : assets/sounds/CREDITS.txt.
@@ -113,6 +113,9 @@ Objectif : aucun risque juridique, ni en droit suisse ou européen, ni vis-à-vi
     Détails : assets/sounds/CREDITS.txt.
   - Polices de secours de la version Web (0.0.4.17) : DejaVu Sans (licence Bitstream Vera / Arev,
     libre) et Noto Emoji (SIL Open Font License 1.1) ; textes dans assets/fonts/ et LICENCES.txt.
+
+</details>
+
 - Godot Engine (licence MIT) et ses composants : mentions dans Paramètres → Aide et info → Licences et dans
   LICENCES.txt (docs/LICENCES.txt), livré à côté du jeu dans chaque zip et sur itch.io (0.0.4.17).
 - Nom « OrbMeka » : aucune marque trouvée dans TMview (UE, Suisse et autres offices, 24.10.2026) ;
@@ -120,4 +123,4 @@ Objectif : aucun risque juridique, ni en droit suisse ou européen, ni vis-à-vi
 - Licence du dépôt : tous droits réservés (fichier LICENSE) ; lire le code et jouer est permis, pas le
   copier ni le réutiliser. Les idées (menus, mécaniques…) peuvent être refaites autrement, en citant « OrbMeka, de WERLEN Kélian (Oshidori99) ». Les éléments de tiers gardent leur licence.
 - Données personnelles : aucune collecte sans nécessité (protection des données suisse / RGPD).
-  Le jeu n'envoie aucune donnée ; le launcher Windows lit seulement la liste des versions sur GitHub (adresse IP visible par GitHub, comme toute visite). Sauvegardes : sur l'appareil du joueur.
+  Le jeu n'envoie aucune donnée. Sous Windows, OrbMeka Bureau et le jeu lisent seulement la liste des versions et leurs notes sur GitHub, et y téléchargent celles que tu demandes (adresse IP visible par GitHub, comme toute visite). Sauvegardes : sur l'appareil du joueur.

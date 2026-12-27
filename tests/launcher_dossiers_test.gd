@@ -13,6 +13,7 @@ const Copies = preload("res://scripts/world/world_copies.gd")
 const Catalog = preload("res://scripts/world/world_catalog.gd")
 const Shelves = preload("res://scripts/world/world_shelves.gd")
 const Essais = preload("res://tools/essais.gd")
+const Desk = preload("res://scripts/launcher/desk.gd")
 const NEW := "0.1.3.4"
 const OLD := "0.1.3.3"
 # Plus récente que ce programme, mais aussi avec de vrais dossiers : une instance que ce launcher lance sans l'ouvrir lui-même.
@@ -164,6 +165,8 @@ func _run() -> void:
 			part.call()
 	# Les données du jeu ne suivent pas APPDATA ailleurs que sous Windows : les instances n'y existent pas.
 	if OS.has_feature("windows"):
+		# Le launcher et la page Instances sont dans OrbMeka Bureau (0.1.3.9) ; le jeu, un autre programme : seulement _here.
+		Desk.forced = true
 		await _open_screen()
 		for part: Callable in [_tick_all, _places, _versions, _failures, _refused, _partly, _copy_all, _found_again, _notes, _here, _many]:
 			if wanted.is_empty() or part.get_method() in wanted:
@@ -179,6 +182,8 @@ func _run() -> void:
 					await process_frame
 					_take(current_scene)
 		await _close()
+		Instances.leave_desk()
+		Desk.forced = null
 	Instances.choose("")
 	OS.set_environment("APPDATA", real)
 	Essais.effacer(trial_name)
@@ -647,25 +652,22 @@ func _copy_all() -> void:
 	asked.close()
 	for list: String in Instances.LISTS:
 		DirAccess.rename_absolute(trial.path_join(list), Instances.common.path_join(list))
-	# Tout, puis on y entre : ce programme passe dans ses données.
+	# Tout, puis on y entre : choisie, le bureau reste dans ses données à lui.
 	var place := Instances.create_folder("", "Ici")
 	page.fill()
 	page.copy_all()
 	asked._place = place
-	var opened := screen.get_instance_id()
 	press(asked.buttons, "Tout copier")
-	await wait_for(func() -> bool: return is_instance_valid(current_scene) and current_scene.get_instance_id() != opened and current_scene.page == "instances")
-	_take(current_scene)
+	await wait_for(func() -> bool: return not Instances.chosen.is_empty())
+	await idle()
 	var path := place.path_join("Mes mondes 3")
-	check(Instances.chosen == path and Instances.here == path and page.rows[path].here and Instances.version_of(path) == Launcher.current_version(), "all copied: you are in it")
+	check(Instances.chosen == path and Instances.here.is_empty() and current_scene == screen and page.rows[path].here and Instances.version_of(path) == Launcher.current_version(), "all copied: you are in it")
 	check(page.status.text.contains("Tu es dans « Mes mondes 3 »") and page.status.text.contains("originaux n'ont pas bougé"), "and it is said: " + page.status.text)
 	check(places(path) == expected() and contents(path) == worlds, "the seven worlds, each one in its place: %s" % places(path))
 	check(main_files() == before, "the main game: its worlds and its lists did not change at all")
 	await idle()
-	opened = screen.get_instance_id()
 	page.enter("")
-	await wait_for(func() -> bool: return is_instance_valid(current_scene) and current_scene.get_instance_id() != opened and current_scene.page == "instances")
-	_take(current_scene)
+	await process_frame
 	for each: String in [first, second, partly, meanwhile, place]:
 		_forget(each)
 
@@ -732,6 +734,8 @@ func _notes() -> void:
 	var lines: Dictionary = Folders.read(playing).lignes
 	check(lines[ids["Lac"]].has("mode"), "a setting is noted")
 	open[0] = false
+	# Vue encore ouverte à l'instant, elle n'est redemandée que 10 secondes plus tard : ici, tout de suite.
+	launcher._look_again = 0
 	launcher._later = true
 	launcher.read_worlds_quietly()
 	await idle()
@@ -741,6 +745,7 @@ func _notes() -> void:
 	var second := Copies.make(Copies.find(index, ids["Lac"]).folder, Copies.find(index, ids["Lac"]).item)
 	Folders.write(playing, {"version": OLD, "programme": 4242, "mondes": {}, "lignes": {ids["Vallée"]: {"id": ids["Vallée"], "reglage_a": 1}}, "choix": [{"id": ids["Vallée"], "copie": copy, "version": OLD}]})
 	Folders.write(waiting, {"version": OLD, "mondes": {}, "lignes": {ids["Lac"]: {"id": ids["Lac"], "reglage_b": 2}}, "choix": [{"id": ids["Lac"], "copie": second, "version": OLD}]})
+	launcher._look_again = 0
 	launcher.read_worlds_quietly()
 	await idle()
 	check(Copies.find(index, ids["Vallée"]).item.get("reglage_a") == 1.0 and Copies.find(index, ids["Lac"]).item.get("reglage_b") == 2.0, "both notes at once: the lines of the two")
@@ -771,12 +776,14 @@ func _notes() -> void:
 	launcher._note_playing(4242, OLD)
 	open[0] = true
 	check(int(Folders.read(Launcher.notes.path_join(Page.PLAYING_FILE)).get("programme", 0)) == 4242 and launcher.open_elsewhere(path), "nothing to note: at least the program")
-	# Écrite par le launcher qui a ouvert ce programme-ci : ni bloqué, ni lue à sa place.
+	# Écrite par le launcher qui a ouvert ce programme-ci (le jeu, jamais le bureau) : ni bloqué, ni lue à sa place.
+	Desk.forced = false
 	Folders.write(Launcher.notes.path_join(Page.PLAYING_FILE), {"version": OLD, "programme": OS.get_process_id(), "lignes": {"x": {"id": "x"}}, "mondes": {}, "choix": []})
 	launcher.note_open = func(_note: String) -> bool: return true
 	check(not launcher.worlds_taken() and not launcher.open_elsewhere(path), "about this very program: it does not block itself")
 	launcher._bring_note_back()
 	check(FileAccess.file_exists(Launcher.notes.path_join(Page.PLAYING_FILE)), "and leaves it to the other launcher")
+	Desk.forced = true
 	launcher._note_playing(77, OLD)
 	check(int(Folders.read(Launcher.notes.path_join(Page.PLAYING_FILE)).programme) == 77 and Folders.read(Launcher.notes.path_join(Page.PLAYING_FILE)).lignes.has("x"), "launching another one from here: a single note, with everything")
 	DirAccess.remove_absolute(Launcher.notes.path_join(Page.PLAYING_FILE))
@@ -784,7 +791,7 @@ func _notes() -> void:
 	launcher.still_running = func(_pid: int) -> bool: return false
 	_take(screen)
 
-# --- L'instance ouverte par ce programme, pas encore rangée ---
+# --- Le jeu ouvert dans une instance pas encore rangée ---
 
 func _here() -> void:
 	var current := Launcher.current_version()
@@ -796,15 +803,20 @@ func _here() -> void:
 	var before := contents(path)
 	renumber(path, current)
 	var file := block(path, "mondes/Versions sécurisées")
-	screen.open("instances")
-	page.fill()
-	var first := screen.get_instance_id()
-	page.enter(path)
-	await wait_for(func() -> bool: return is_instance_valid(current_scene) and current_scene.get_instance_id() != first and current_scene.page == "instances")
-	_take(current_scene)
+	# Un autre programme que le bureau : fermé d'abord, il est rouvert à la fin.
+	await _close()
+	Instances.leave_desk()
+	Desk.forced = false
+	Instances.choose(path)
+	screen = load("res://scenes/start.tscn").instantiate()
+	screen.online = false
+	root.add_child(screen)
+	current_scene = screen
+	await wait_for(func() -> bool:
+		screen = current_scene
+		return screen != null and screen.launcher_page != null and screen.launcher_page.worlds.visible)
+	launcher = screen.launcher_page
 	check(Instances.here == path and screen.app == null, "in it: its worlds first, the game waits")
-	screen.ask("home")
-	await wait_for(func() -> bool: return launcher.worlds.visible)
 	check(launcher.worlds.title.text.contains("pas encore rangés") and launcher.worlds.text.text.contains("Rien n'est perdu") and screen.app == null and texts(launcher.worlds.buttons).size() == 3, "they cannot be: said, with a choice")
 	unblock(file)
 	press(launcher.worlds.buttons, "Réessayer")
@@ -813,7 +825,10 @@ func _here() -> void:
 	if screen.app != null:
 		screen.app._world_asked = true
 		check(screen.app.catalog.worlds.size() == 7, "with its seven worlds")
-		screen.app.leave_to_desk()
+	await _close()
+	Instances.choose("")
+	Desk.forced = true
+	await _open_screen()
 
 # --- Beaucoup de mondes ---
 

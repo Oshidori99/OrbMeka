@@ -26,6 +26,8 @@ const RULES := {
 const NOTE := "rangements.json"
 const KEY := "rangements"
 const MOST := 100
+# Tenu pendant qu'on la récrit, avec ceux du bureau (instances.gd : _keep).
+const SIGN := "rangements"
 
 static var last_error := ""
 
@@ -143,6 +145,22 @@ static func note(rule: String, place: String, from: String, to: String) -> void:
 	# Dans un brouillon (« Un autre dossier ») : il aura un autre nom, ou s'en ira.
 	if not Instances.on() or Instances.bureau_too_new() or place.trim_prefix(Instances.root + "/").begins_with("."):
 		return
+	# Le jeu et le bureau la relisent, puis la récrivent (0.1.3.9) : chacun son tour, comme Instances._keep. Au bout d'une demi-seconde, écrite quand même.
+	var home := Instances._desk_place()
+	var turn: FileAccess
+	for time in range(Folders.Files.TRIES):
+		turn = Folders.Files.hold(home, SIGN)
+		if turn != null and not Folders.Files.held(home, SIGN):
+			break
+		Folders.Files.release(turn)
+		turn = null
+		OS.delay_msec(randi_range(1, 5) * Folders.Files.PAUSE)
+	_note_now(rule, place, from, to)
+	Folders.Files.release(turn)
+	# Sans le bureau sur ce PC, ce dossier n'a rien d'autre. Windows n'enlève qu'un dossier vide.
+	DirAccess.remove_absolute(home)
+
+static func _note_now(rule: String, place: String, from: String, to: String) -> void:
 	var path := Instances.own_settings("repair").path_join(NOTE)
 	var kept := Folders.read(path)
 	# Tenue : laissée telle quelle, ce n'est qu'une information. Abîmée : gardée à côté, sinon plus rien ne serait jamais noté.

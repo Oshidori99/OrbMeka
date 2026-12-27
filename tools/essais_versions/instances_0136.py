@@ -469,6 +469,7 @@ def naitre(version, boite):
             # Le jeu n'ouvre plus jamais les mondes d'OrbMeka, même depuis « Anciennes versions du jeu ».
             entree, jouer, monde = ici.jeu(ACTUEL, {"faire": "ecran_entrer", "instance": ""}, {"faire": "ecran_jouer", "version": numero(ACTUEL)}, {"faire": "creer", "nom": "Au mauvais endroit", "graine": 3, "si_ouvert": True})
             ici.note(f"dans « Anciennes versions du jeu », jouer la {numero(ACTUEL)} : {jouer.get('question') or jouer.get('dit')}")
+            ici.verifie(any("se joue dans" in mots for mots in jouer["question"]), f"là, le bureau dit où cette version se joue {jouer['question'][:1]}")
             ici.verifie(entree["ok"] and entree["choisie"] == "" and (not monde["ok"] or monde["id"] in [v[0] for v in mondes_du_disque(mj).values()]), "là, jouer cette version n'ouvre pas les mondes d'OrbMeka")
             intact(ici, avant, "à la fin")
             p.controle("à la fin")

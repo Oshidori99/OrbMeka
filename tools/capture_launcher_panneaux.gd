@@ -5,6 +5,7 @@ extends SceneTree
 #   & '<Godot>' --path . --position 20000,20000 --resolution 1280x720 --script res://tools/capture_launcher_panneaux.gd -- <dossier> [taille du texte] [800x450]
 const Essais = preload("res://tools/essais.gd")
 const Launcher = preload("res://scripts/menus/launcher.gd")
+const Desk = preload("res://scripts/launcher/desk.gd")
 const Instances = preload("res://scripts/launcher/instances.gd")
 const Backup = preload("res://scripts/launcher/backup.gd")
 const Zip = preload("res://scripts/launcher/zip_backup.gd")
@@ -41,6 +42,8 @@ func install(place: String, version: String, program: String) -> void:
 	file.close()
 
 func _run() -> void:
+	# Depuis la 0.1.3.9 (#237), cet écran est celui d'OrbMeka Bureau, un programme à part.
+	Desk.forced = true
 	var args := OS.get_cmdline_user_args()
 	folder = args[0] if args.size() > 0 else Essais.captures()
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(folder))

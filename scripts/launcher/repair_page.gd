@@ -4,6 +4,7 @@ extends Control
 #   fait et où sont les copies. Tout se voit en direct : chaque instance regardée, chaque chose trouvée, puis réparée. Les règles sont dans repair.gd ;
 # - « Un autre dossier » (0.1.3.7, #477) : un dossier, ou un zip (0.1.3.8, #482), choisi par le joueur, jamais changé : une copie est réparée, et devient une nouvelle
 #   instance, ou un dossier à part, à côté de l'original (repair_elsewhere.gd).
+# Dans OrbMeka Bureau (0.1.3.9, #476), un bouton « Raccourci » : « Réparer » depuis Windows, sans passer par le reste (shortcut.gd). Conseillé tant que le joueur n'a pas répondu.
 # Avant de commencer, toujours une question (repair_question.gd) : les versions du jeu devinées. Le travail se fait dans un fil : la page ne se fige pas. Posée par
 # start_screen.gd sous le titre.
 const Instances = preload("res://scripts/launcher/instances.gd")
@@ -13,6 +14,9 @@ const Versions = preload("res://scripts/launcher/repair_versions.gd")
 const Question = preload("res://scripts/launcher/repair_question.gd")
 const LauncherTheme = preload("res://scripts/launcher/launcher_theme.gd")
 const MenuImages = preload("res://scripts/menus/menu_images.gd")
+const Desk = preload("res://scripts/launcher/desk.gd")
+const DeskOptions = preload("res://scripts/launcher/desk_options.gd")
+const ShortcutFile = preload("res://scripts/launcher/shortcut.gd")
 
 # Des mondes sont réparés : le jeu relit les siens.
 signal worlds_changed
@@ -47,6 +51,10 @@ const PLACE_IMAGES := {"": "launcher_anciennes", Repair.BUREAU_ID: "launcher_dep
 const ASIDE_ID := ":reste"
 # La copie réparée, à part.
 const COPY_ID := ":copie"
+# La réponse au conseil, dans les réglages du bureau : "" (pas encore), « fait » ou « non ».
+const SHORTCUT_KEY := "raccourci"
+const SHORTCUT_TITLE := "Raccourci « %s »" % ShortcutFile.NAME
+const SHORTCUT_WORDS := "Sur le bureau de Windows et dans le menu Démarrer. Il ouvre « Réparer » directement, pour le jour où le reste d'OrbMeka ne s'ouvre plus."
 const EDGE := 22
 # Au-delà, ce qui attend d'être montré vient d'un coup.
 const WAITING_MOST := 12
@@ -72,6 +80,14 @@ var choices: ScrollContainer
 var choices_row: HBoxContainer
 var files_button: Button
 var other_button: Button
+# Le raccourci, seulement dans OrbMeka Bureau : son bouton, et son panneau (à quoi il sert, puis ce qui a été fait). keep : « Créer » ou « Refaire » ; drop : « Non merci »
+# ou « Enlever ».
+var shortcut_button: Button
+var shortcut_box: PanelContainer
+var shortcut_title: Label
+var shortcut_words: Label
+var shortcut_keep: Button
+var shortcut_drop: Button
 var results: VBoxContainer
 var heading: Label
 var bar: ProgressBar
@@ -165,13 +181,82 @@ func _build_choices(parent: Node) -> void:
 	column.add_child(choices_row)
 	files_button = _choice(FILES, look)
 	other_button = _choice(OTHER, choose_folder)
-	_folder_button(column).size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var line := HBoxContainer.new()
+	line.alignment = BoxContainer.ALIGNMENT_CENTER
+	line.add_theme_constant_override("separation", 12)
+	column.add_child(line)
+	_folder_button(line)
+	if Desk.on():
+		_build_shortcut(line, column)
 
 # Les dossiers du joueur, dans l'explorateur : OrbMeka et OrbMeka-bureau (demande de l'utilisateur, #479).
 func _folder_button(parent: Node) -> Button:
 	var button := _button("Ouvrir mes dossiers", parent, func() -> void: Instances.Folders.Files.show(Instances.common.get_base_dir()), "launcher_ouvrir_dossier")
 	folder_buttons.append(button)
 	return button
+
+# --- Le raccourci (0.1.3.9, #476) ---
+
+func _build_shortcut(line: Node, column: Node) -> void:
+	shortcut_button = _button("Raccourci", line, func() -> void: _show_shortcut(not shortcut_box.visible), "launcher_raccourci")
+	shortcut_button.tooltip_text = SHORTCUT_TITLE
+	shortcut_box = PanelContainer.new()
+	column.add_child(shortcut_box)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	shortcut_box.add_child(row)
+	row.add_child(_picture("launcher_raccourci", 64.0))
+	var texts := VBoxContainer.new()
+	texts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	texts.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	texts.add_theme_constant_override("separation", 0)
+	row.add_child(texts)
+	shortcut_title = _label(SHORTCUT_TITLE, texts)
+	shortcut_words = _label("", texts)
+	shortcut_keep = _button("", row, _make_shortcut, "")
+	shortcut_drop = _button("", row, _drop_shortcut, "")
+	for button: Button in [shortcut_keep, shortcut_drop]:
+		button.custom_minimum_size.x = 130
+		button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+
+# Où il est : « sur le bureau de Windows et dans le menu Démarrer » ; "" : nulle part.
+func _shortcut_place() -> String:
+	return " et ".join(ShortcutFile.made().map(func(place: String) -> String: return ShortcutFile.PLACES[place]))
+
+# said : ce qui vient de se passer ; sans lui, à quoi il sert, ou où il est.
+func _show_shortcut(seen: bool, said := "") -> void:
+	if shortcut_box == null:
+		return
+	shortcut_box.visible = seen
+	if not seen:
+		return
+	var where := _shortcut_place()
+	if said.is_empty():
+		said = SHORTCUT_WORDS if where.is_empty() else "Il est %s." % where
+	_dress(shortcut_title, "RichTextLabel", 1.15)
+	_dress(shortcut_words, "OrbNote").text = said
+	shortcut_keep.text = "Créer" if where.is_empty() else "Refaire"
+	shortcut_drop.text = "Non merci" if where.is_empty() else "Enlever"
+	for button: Button in [shortcut_keep, shortcut_drop]:
+		button.accessibility_name = "%s : %s" % [button.text, SHORTCUT_TITLE]
+
+func _make_shortcut() -> void:
+	var wrong := ShortcutFile.make()
+	var where := _shortcut_place()
+	if where.is_empty():
+		_show_shortcut(true, wrong)
+		return
+	DeskOptions.write(SHORTCUT_KEY, "fait")
+	_show_shortcut(true, ("C'est fait : il est %s.\n%s" % [where, wrong]).strip_edges())
+
+func _drop_shortcut() -> void:
+	var was := not _shortcut_place().is_empty()
+	var wrong := ShortcutFile.remove() if was else ""
+	if _shortcut_place().is_empty():
+		DeskOptions.write(SHORTCUT_KEY, "non")
+	_show_shortcut(was, wrong if not wrong.is_empty() else "Il est enlevé.")
+	if not was:
+		shortcut_button.grab_focus()
 
 func _choice(about: Array, action: Callable) -> Button:
 	var tile := Button.new()
@@ -356,6 +441,8 @@ func _show(next: int) -> void:
 		for tile in choices_row.get_children():
 			_dress(tile.get_child(0).get_child(1), "RichTextLabel", 1.5)
 			_dress(tile.get_child(0).get_child(2), "OrbNote")
+		# Le conseil : tant qu'il n'est ni fait, ni refusé.
+		_show_shortcut(DeskOptions.read(SHORTCUT_KEY, "") == "" and _shortcut_place().is_empty())
 	else:
 		_fill()
 	if filled.is_valid():

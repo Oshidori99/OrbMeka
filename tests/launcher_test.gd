@@ -106,8 +106,43 @@ func _check_library() -> void:
 	file.store_string("{\"jouees\": 3, \"enregistrees\": [1], \"dossiers\": \"x\"")
 	file.close()
 	check(Library.new().played == Launcher.played() and Library.new().saved.is_empty(), "a damaged file: no error, the last played versions stay")
+	var damaged := FileAccess.get_file_as_string(Library.path())
+	Library.new().toggle_saved("0.0.3.2")
+	var folder := ProjectSettings.globalize_path(Library.path()).get_base_dir()
+	var aside := Array(DirAccess.get_files_at(folder)).filter(func(name: String) -> bool: return name.begins_with(Library.FILE + ".illisible-"))
+	check(Library.new().is_saved("0.0.3.2") and aside.size() == 1 and FileAccess.get_file_as_string(folder.path_join(aside[0])) == damaged, "written again: what could not be read is kept beside")
+	for name: String in aside:
+		DirAccess.remove_absolute(folder.path_join(name))
+	await _check_held_library(folder)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Library.path()))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Launcher.played_path()))
+
+# 0.1.3.9 : le jeu et le bureau lisent et écrivent ce fichier, un antivirus le tient parfois : ce qui ne se lit pas maintenant n'est jamais pris pour une liste vide.
+func _check_held_library(folder: String) -> void:
+	var file := folder.path_join(Library.FILE)
+	var library := Library.new()
+	library.add_folder("Souvenirs")
+	library.put_in("0.0.3.2", "Souvenirs")
+	# Programme arrêté pendant l'écriture : il ne reste que le brouillon, entier.
+	DirAccess.rename_absolute(file, file + ".tmp")
+	check(Library.new().saved == {"0.0.3.2": "Souvenirs"}, "only its draft is left: it is read")
+	check(Library.new().toggle_saved("0.0.3.3") and Library.new().saved == {"0.0.3.2": "Souvenirs", "0.0.3.3": ""}, "and written again without losing anything")
+	library.reload()
+	if not OS.has_feature("windows"):
+		return
+	var sign := folder.path_join("tenu.txt")
+	var pid := OS.create_process("powershell.exe", ["-NoProfile", "-Command", "$held = [IO.File]::Open('%s', 'Open', 'Read', 'None'); Set-Content -LiteralPath '%s' 'oui'; Start-Sleep 30" % [file.replace("/", "\\"), sign.replace("/", "\\")]])
+	await wait_for(func() -> bool: return FileAccess.file_exists(sign))
+	library.reload()
+	var fresh := Library.new()
+	check(library.saved.size() == 2 and library.folders == ["Souvenirs"], "held by another program: the screen keeps its bookmarks and folders")
+	check(not library.toggle_saved("0.0.3.4") and not library.last_error.is_empty() and library.saved.size() == 2 and not fresh.add_folder("Autre") and not fresh._save(), "nothing is written over it, and it is said: " + library.last_error)
+	OS.kill(pid)
+	await wait_for(func() -> bool: return FileAccess.open(file, FileAccess.READ) != null)
+	fresh.note_played("0.0.3.6")
+	check(fresh.saved.size() == 2 and Library.new().saved == {"0.0.3.2": "Souvenirs", "0.0.3.3": ""} and Library.new().last_played(1) == ["0.0.3.6"], "free again: read first, then written, nothing is lost")
+	check(library.toggle_saved("0.0.3.4") and Library.new().saved.size() == 3, "the bookmark can be put now")
+	DirAccess.remove_absolute(sign)
 
 # 0.1.3.2 (#273) : un point réduit à son mot-clé et à sa première phrase.
 func _check_short_points() -> void:
@@ -363,7 +398,7 @@ func _run() -> void:
 	var list := Launcher.build_list(["v9.9.9.1", "v" + current, "v0.0.2.6"], local)
 	check(list[0] == {"version": "9.9.9.1", "name": ""} and list[1].name == local[current], "Release tags become versions with names")
 	_check_history_texts(local, current)
-	_check_library()
+	await _check_library()
 	_check_short_points()
 	# Installé : un .exe dans le dossier de la version (jamais le programme console).
 	check(Launcher.executable("0.0.2.6").is_empty(), "not installed at first")

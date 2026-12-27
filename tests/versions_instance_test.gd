@@ -541,9 +541,10 @@ func _check_one_play(path: String) -> void:
 	await process_frame
 	check(kept == [true] and FileAccess.file_exists(file), "launching: the place is kept for the game, no other window can launch it too")
 	var window := [window_in(path)]
-	await process_frame
-	await process_frame
-	check(not FileAccess.file_exists(file), "the game is in it: the place is its own")
+	# Au plus un dixième de seconde plus tard (launcher_page.gd : PLACE_MS).
+	var began := Time.get_ticks_msec()
+	await wait_for(func() -> bool: return not FileAccess.file_exists(file))
+	check(not FileAccess.file_exists(file) and Time.get_ticks_msec() - began < 2000, "the game is in it: the place is its own")
 	window[0] = null
 	playing[0] = false
 	await idle()
@@ -607,7 +608,7 @@ func _check_begin(path: String) -> void:
 	windows.clear()
 	OS.set_environment("APPDATA", app_data)
 
-# --- Le bureau : l'instance choisie est passée à la version de ce programme dans une autre fenêtre ---
+# --- Le jeu s'ouvre : l'instance choisie est passée à sa version dans une autre fenêtre. Depuis la 0.1.3.9 (#237), sans panneaux : il dit seulement pourquoi il attend ---
 
 func _check_desk() -> void:
 	var path := Instances.create("", "Bureau", NEXT)
@@ -620,7 +621,8 @@ func _check_desk() -> void:
 	Instances._note(path, {"version": Launcher.current_version()})
 	var window := window_in(path)
 	desk.choose("play")
-	check(desk.page == "instances" and desk.wanted.is_empty() and Instances.here.is_empty(), "changed and still open in another window: the main game's worlds do not open in its place")
+	var words := "" if desk.phrase == null or not desk.phrase.visible else " ".join(desk.phrase.find_children("*", "RichTextLabel", true, false).map(func(label: RichTextLabel) -> String: return label.text))
+	check(words.contains("autre fenêtre") and desk.wanted.is_empty() and Instances.here.is_empty(), "changed and still open in another window: the main game's worlds do not open in its place, and it is said: " + words)
 	window = null
 	desk.choose("play")
 	check(Instances.here == path and Instances.after == "play" and desk.wanted.is_empty(), "closed there: this program enters it first, then plays")
@@ -630,6 +632,8 @@ func _check_desk() -> void:
 	await process_frame
 	for node in root.get_children():
 		if node.name.begins_with("StartScreen"):
+			# Les menus se lisent sur un autre fil : attendus, comme quand le jeu se ferme.
+			node._finish_reading()
 			node.free()
 	Instances.choose("")
 

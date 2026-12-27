@@ -95,7 +95,7 @@ Suivi du travail : GitHub Project https://github.com/users/Oshidori99/projects/1
 - Qualité d'abord : sur PC, 5 à 5,5 Go de mémoire au plus (environ 3 Go aujourd'hui, acceptable) ; enlever seulement le gaspillage. Sur le Web, réglages plus légers.
 
 ## Structure
-- scenes/ : start.tscn (écran de départ, lancé en premier ; scripts/launcher/, il ne lit rien du jeu), main.tscn (menus), world.tscn (partie). tests/ : tests sans fenêtre. scripts/ : code, **un sous-dossier par
+- scenes/ : desk.tscn (OrbMeka Bureau, 0.1.3.9 : un deuxième programme du même projet, export « Bureau » ; docs/ORGANISATION.txt), start.tscn (écran de départ, lancé en premier ; scripts/launcher/, il ne lit rien du jeu), main.tscn (menus), world.tscn (partie). tests/ : tests sans fenêtre. scripts/ : code, **un sous-dossier par
   thème** (0.0.9.43) : launcher, menus, player, animals, items, terrain, nature, world, sounds, diagnostic ; un nouveau script va dans le
   sien. Paramètres : un fichier par dossier dans scripts/menus/settings/. Sons : assets/sounds/effets/<thème>/, et leur nom dans FOLDERS de scripts/sounds/game_sounds.gd.
 - **La partie est en huit fichiers** (0.0.9.42, #392) : scripts/world/ : world_base → world_terrain → world_rocks → world_trees →
@@ -123,7 +123,7 @@ Suivi du travail : GitHub Project https://github.com/users/Oshidori99/projects/1
     scripts/launcher/world_folders.gd ; catalogue : scripts/world/world_tree.gd ; passage des trois listes aux dossiers et retour : world_layout.gd) : mondes/<dossiers…>/<monde>/, propriétés
     d'un dossier dans dossier.json (« versions_securisees », « protege », « exception_dans » pour un sous-dossier « Non »), copies à part dans copie-des-mondes/<monde>/ (mondes-copies/ dans une instance en 0.1.3.4 ou 0.1.3.5 : toujours passer par Folders.copies_root) ; worlds.json = seulement les mondes posés directement dans mondes/,
     mondes-versions.json = seulement des noms (pour le launcher de la 0.1.3.3). Trois numéros à part : le jeu, `DESK` (le bureau et ses applications ; avant la 0.1.3.6 : le launcher), `LAYOUT`. Le « bureau » = l'écran de départ.
-    OrbMeka-bureau/ a aussi parametres/ (ceux du bureau), applications/<app>/ (Instances.own_settings ; dont la Poubelle), sauvegardes/ (completes, avant-reparation), organisation.json (son numéro) et LISEZ-MOI.txt (à quoi sert chaque dossier : le compléter avec chaque nouveau dossier, `BUREAU_README_TEXT`).
+    OrbMeka-bureau/ a aussi parametres/ (ceux du bureau), applications/<app>/ (Instances.own_settings ; dont la Poubelle), sauvegardes/ (completes, avant-reparation), programme/ (0.1.3.9 : OrbMeka-Bureau.exe et ses versions), moteur/ (ses journaux), organisation.json (son numéro) et LISEZ-MOI.txt (à quoi sert chaque dossier : le compléter avec chaque nouveau dossier, `BUREAU_README_TEXT`).
   - cache : cache/graines/ (0.0.9.21, plan de la graine, au plus 4 fichiers, effaçable : jamais une donnée du monde).
 
 ## Sécurité des données du joueur (prioritaire ; choix de l'utilisateur, 25.12)
@@ -317,12 +317,15 @@ L'utilisateur peut lancer Claude Code dans le cloud depuis son téléphone, sur 
    **Launcher trop ancien** (0.1.3.7, #462) : une version du jeu que les launchers d'avant ne savent pas lancer a un point « <quoi> (launcher X.Y.Z ou plus) : <explication> » ; ils la refusent alors.
 3. Section dans docs/README.md : ce qui change, tests réussis, ce qui reste à tester. À la fin d'une série, ses sections vont
    dans docs/anciennes-versions/<série>.md (docs/README.md garde la série en cours et le guide).
+   **OrbMeka Bureau** (0.1.3.9) : si un fichier qu'il emporte change, son numéro monte (scripts/launcher/desk.gd, VERSION, et APPS pour l'application touchée), avec ses points dans docs/BUREAU-HISTORIQUE.txt ; le dire à
+   l'utilisateur. Un fichier de plus chargé par le bureau : `tools/bureau_fichiers.gd -- --ecrire` (tests/bureau_export_test.gd le vérifie).
 4. Items dans le GitHub Project : « In Progress » avant de coder, puis « Done », ou « À continuer » si ce n'est pas fini.
 5. **Publier, à chaque version** (voir « Rythme de publication ») :
    commit sur `dev`, Action Dev verte, puis fusionner dans `main` (`git checkout main`, `git merge dev -m "X.Y.Z"`),
-   créer le tag (`git tag vX.Y.Z`), pousser (`git push origin main dev vX.Y.Z`), revenir sur `dev`.
+   créer le tag (`git tag vX.Y.Z`), pousser d'abord `git push origin dev vX.Y.Z`, puis `git push origin main` une fois la Release faite
+   (sinon le lien « Télécharge OrbMeka Bureau » de la page GitHub ne mène nulle part pendant ce temps), revenir sur `dev`.
    Vérifier que l'Action Build est verte et que la Release existe, puis y mettre les nouveautés de toutes les versions depuis la
-   dernière Release, prises dans HISTORIQUE.txt (`gh release edit vX.Y.Z --notes-file <fichier>`).
+   dernière Release, prises dans HISTORIQUE.txt (`gh release edit vX.Y.Z --notes-file <fichier>`) ; garder en premier la ligne « Windows : télécharge OrbMeka-Bureau.exe » écrite par build.yml.
 6. Au début d'une nouvelle série, rappeler à l'utilisateur de sauvegarder lui-même les fichiers Blender (.blend).
 
 gh CLI : "C:\Program Files\GitHub CLI\gh.exe" (connecté en Oshidori99).

@@ -111,3 +111,13 @@ Comment les versions d'OrbMeka sont numérotées, regroupées, testées et publi
 - **Où** : le joueur choisit, toujours hors des dossiers d'OrbMeka. Les 10 derniers sont gardés.
 - **« Réparer »** sait reprendre ce zip, et peut aussi poser une copie réparée à part, sans rien mettre dans le jeu.
 - **Numéros** : la 0.1.3.8 garde ceux de l'organisation des fichiers.
+
+## À partir de la 0.1.3.9 : OrbMeka Bureau, un programme à part
+
+- **Deux programmes sur Windows** : le jeu (OrbMeka.exe) et OrbMeka Bureau (OrbMeka-Bureau.exe), avec les instances, le launcher, la Poubelle et « Réparer ». Avant, tout était dans le jeu.
+- **Le jeu seul suffit pour jouer** : il s'ouvre sur son accueil, avec les mêmes mondes. OrbMeka Bureau se télécharge à part ; il le faut pour les instances, les autres versions du jeu, la Poubelle et « Réparer ».
+- **Deux numéros** : OrbMeka Bureau et chacune de ses applications commencent à 0.1. Leurs notes de mise à jour sont à part de celles du jeu.
+- **Changer de version d'OrbMeka Bureau** : vers une plus récente ou une plus ancienne, dans ses paramètres. Une version du bureau vient avec ses applications de ce moment-là.
+- **Une Release** contient maintenant le jeu pour Windows, le jeu pour le Web et OrbMeka Bureau.
+- **Numéros** : la 0.1.3.9 garde ceux de l'organisation des fichiers. « OrbMeka-bureau » a deux dossiers de plus, « programme » et « moteur ».
+- **Sur le Web** : rien ne change.

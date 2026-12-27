@@ -7,6 +7,8 @@ extends SceneTree
 # Aucune imitation : seulement les fonctions de cette version. Deux exceptions, faute de pouvoir ouvrir les menus ou la partie 3D sans fenêtre ni images :
 # « jouer » (les écritures de world.gd : save_now, avec les fonctions de cette version) et « vider_supprime » (les lignes de app_copies.gd, recopiées).
 # « ecran_… » (0.1.3.5, #445) : le vrai écran de départ, avec ses pages Launcher et Instances ; il va jusqu'au moment où le jeu (main.tscn) se charge.
+# « bureau » (dans la demande, 0.1.3.9, #237) : ce programme est OrbMeka Bureau (desk.gd : forced), à part du jeu. Il n'entre dans aucune instance, et lance le jeu dans un
+# autre programme. Sans effet pour une version qui n'a pas desk.gd. Son gardien, et le bureau que celui-ci rouvre, passent aussi par ce fichier (_beside_desk).
 # « tuer_au_depart » (dans la demande) : pareil que « tuer », mais dès l'ouverture, avant même qu'il ne choisisse son instance.
 # Sécurité : arrêt immédiat si les données, le dossier courant ou un chemin reçu ne sont pas dans les dossiers du banc : <projet>/.godot/essais/v/ (les boîtes)
 # et anciennes/ (le code des versions). Une adresse vide veut dire le dossier courant (le 26.12, un essai a effacé onze fichiers du projet) : refusée partout.
@@ -29,10 +31,15 @@ var catalog: RefCounted
 var shelves: RefCounted
 # Vrai : les mondes d'une instance rangés dans de vrais dossiers (0.1.3.4 ou plus : world_tree.gd).
 var tree := false
+# Vrai : ce programme est OrbMeka Bureau.
+var desk := false
 
 func _initialize() -> void:
 	data = OS.get_user_data_dir().replace("\\", "/")
 	var args := OS.get_cmdline_user_args()
+	if args.is_empty() or args[0].begins_with("--"):
+		await _beside_desk(args)
+		return
 	# « --path » : le code de la version est le dossier courant ; ce qu'une adresse vide du jeu abîmerait serait là, et essais.py le verrait.
 	var current := DirAccess.open(".").get_current_dir()
 	if not _safe(data) or args.is_empty() or not _safe(args[0]) or not (_safe(current + "/x", CODES) or _safe(current + "/x")):
@@ -47,6 +54,10 @@ func _initialize() -> void:
 	# Le code du dépôt avant que project.godot ne change de numéro : seulement en mémoire.
 	if not str(asked.get("numero", "")).is_empty():
 		ProjectSettings.set_setting("application/config/version", asked.numero)
+	var mine := _script("desk.gd")
+	if asked.get("bureau", false) and mine != null:
+		mine.forced = true
+		desk = true
 	Catalog = _script("world_catalog.gd")
 	Store = _script("world_store.gd")
 	Shelves = _script("world_shelves.gd")
@@ -66,6 +77,10 @@ func _initialize() -> void:
 		if Instances.get("waiting") == true:
 			Instances.call("go_on")
 		_disarm()
+		if desk and not Instances.on():
+			printerr("ARRET : OrbMeka Bureau ne s'ouvre pas : ", Instances.get("refused"))
+			quit(3)
+			return
 		data = OS.get_user_data_dir().replace("\\", "/")
 		if not _safe(data) or (Instances.on() and not _safe(Instances.common)):
 			printerr("ARRET : instances hors des essais : ", Instances.common)
@@ -96,7 +111,39 @@ func _initialize() -> void:
 	var file := FileAccess.open(asked.sortie, FileAccess.WRITE)
 	file.store_string(JSON.stringify({"version": _version(), "donnees": data, "resultats": results}, "\t"))
 	file.close()
+	if desk:
+		# Comme sa croix (start_screen.gd : _exit_tree) : il rend son signe.
+		Instances.leave_desk()
 	quit(0)
+
+# --- À côté du bureau (0.1.3.9, #237) : son gardien, le vrai (desk_guard.gd : run), puis le bureau qu'il rouvre, seulement noté ---
+
+func _beside_desk(words: PackedStringArray) -> void:
+	var box := OS.get_environment("APPDATA").replace("\\", "/")
+	var mine := _script("desk.gd")
+	if not _safe(data) or not _safe(box + "/x") or mine == null:
+		printerr("ARRET : pas un dossier d'essai : ", data, " ; ", box)
+		quit(3)
+		return
+	if words.is_empty() or words[0] != mine.GUARD:
+		_leave_note(box + "/bureau-rouvert.json", {"mots": words})
+		quit(0)
+		return
+	mine.forced = true
+	var guard := _script("desk_guard.gd")
+	# Jamais une fenêtre à l'écran.
+	guard.engine = ["--headless", "--path", ProjectSettings.globalize_path("res://"), "--script", get_script().resource_path]
+	var note := box + "/gardien-%s.json" % words[1]
+	_leave_note(note, {"gardien": OS.get_process_id(), "fini": false})
+	await guard.run(self)
+	_leave_note(note, {"gardien": OS.get_process_id(), "fini": true})
+	quit(0)
+
+func _leave_note(path: String, what: Dictionary) -> void:
+	var file := FileAccess.open(path + ".ecrit", FileAccess.WRITE)
+	file.store_string(JSON.stringify(what))
+	file.close()
+	DirAccess.rename_absolute(path + ".ecrit", path)
 
 # --- Sécurité ---
 
@@ -431,6 +478,7 @@ func _repair(now: bool) -> Dictionary:
 		return {"ok": false, "erreur": "inconnu de cette version"}
 	var place := data if Instances == null or not Instances.on() else str(Instances.common)
 	place = place.get_base_dir()
+	_only_this_box(script, place.get_base_dir().get_base_dir())
 	# Les dates sont à la seconde près.
 	OS.delay_msec(1100)
 	var before := {}
@@ -447,6 +495,28 @@ func _repair(now: bool) -> Dictionary:
 		result.fait = script.fix(found, func(_a: Variant = null, _b: Variant = null, _c: Variant = null) -> void: pass)
 		result.reste = script.look()
 	return result
+
+# « Réparer » cherche « orbmeka » parmi tous les programmes de Windows. Celui d'une autre boîte, d'un autre essai ou du joueur n'est pas sur ce PC-ci : seulement ceux lancés
+# depuis cette boîte (vu le 27.12 : le bureau essayé à côté faisait répondre « Une autre fenêtre d'OrbMeka est ouverte »). Les noms et les heures restent ceux de Windows.
+func _only_this_box(script: GDScript, box: String) -> void:
+	var output := []
+	OS.execute("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command",
+		"Get-Process | ForEach-Object { $t = 0; try { $t = ([DateTimeOffset]$_.StartTime).ToUnixTimeSeconds() } catch {}; '{0}|{1}|{2}|{3}' -f $_.Id, $t, $_.ProcessName, $_.Path }"], output)
+	var names := {}
+	var starts := {}
+	for line in "".join(output).split("\n", false):
+		var parts := line.strip_edges().split("|")
+		if parts.size() != 4:
+			continue
+		var name := parts[2].to_lower() + ".exe"
+		if name.contains("orbmeka") and not (parts[3].replace("\\", "/").to_lower() + "/").begins_with(box.to_lower() + "/"):
+			continue
+		names[int(parts[0])] = name
+		starts[int(parts[0])] = float(parts[1])
+	if names.is_empty():
+		printerr("ARRET : Windows ne dit pas quels programmes sont ouverts.")
+	script.set("running", func() -> Dictionary: return names)
+	script.set("started", func(id: int) -> float: return starts.get(id, 0.0))
 
 # {adresse: [date, empreinte]} de tout ce qui est là, liens de Windows jamais suivis ; un dossier : seulement sa présence.
 func _dates(folder: String, result: Dictionary) -> void:
@@ -643,6 +713,8 @@ func _on_screen(action: Dictionary) -> Dictionary:
 				return {"ok": false, "erreur": "inconnu de cette version"}
 			screen.take_old_worlds()
 		"ecran_entrer":
+			if _is_door(screen):
+				return NOT_HERE
 			# La porte, sur la ligne de l'instance ("" : le jeu principal).
 			screen.choose("instances")
 			if not await _calm() or not screen.instances_page.rows.has(action.instance):
@@ -652,11 +724,17 @@ func _on_screen(action: Dictionary) -> Dictionary:
 				screen.instances_page.rows[action.instance].enter.pressed.emit()
 			await process_frame
 		"ecran_version":
+			if _is_door(screen):
+				return NOT_HERE
 			result = await _change_on_screen(action)
 		"ecran_jouer":
+			if _is_door(screen):
+				return NOT_HERE
 			# « Jouer » la version de ce programme, depuis la page Launcher.
 			result.questions = await _play_on_screen(action.version)
 		"ecran_lancer":
+			if _is_door(screen):
+				return NOT_HERE
 			result = await _launch_on_screen(action)
 	if not await _calm():
 		return {"ok": false, "erreur": "l'écran de départ travaille encore"}
@@ -667,6 +745,12 @@ func _on_screen(action: Dictionary) -> Dictionary:
 		return {"ok": false, "erreur": "hors des essais"}
 	result.merge(_seen())
 	return result
+
+# Le jeu sur Windows, à partir de la 0.1.3.9 : une porte, sans panneaux ni launcher. Ces actions-là sont pour OrbMeka Bureau (banc.py : AU_BUREAU).
+const NOT_HERE := {"ok": false, "erreur": "le jeu n'a plus de launcher : demander à OrbMeka Bureau"}
+
+func _is_door(screen: Node) -> bool:
+	return screen.get("_door") == true
 
 func _seen() -> Dictionary:
 	var screen := _screen()
@@ -688,7 +772,8 @@ func _seen() -> Dictionary:
 func _question() -> Control:
 	var screen := _screen()
 	var list: Control = screen.get("instances_page")
-	for each: Variant in [screen.launcher_page.get("worlds") if screen.launcher_page != null else null, list.get("questions") if list != null else null]:
+	# « phrase » (0.1.3.9) : pourquoi le jeu ne s'ouvre pas, par-dessus tout.
+	for each: Variant in [screen.get("phrase"), screen.launcher_page.get("worlds") if screen.launcher_page != null else null, list.get("questions") if list != null else null]:
 		if each is Control and each.is_visible_in_tree():
 			return each
 	return null
@@ -759,8 +844,23 @@ func _play_on_screen(version: String) -> Array:
 # Rien ne se lance sans les options du moteur (sans fenêtre, et le code de cette version) : chaque page Launcher les reçoit dès qu'elle existe.
 var _engine := []
 
+# Jamais Internet : une version publiée que le banc n'a pas posée ne se télécharge pas (vu le 27.12 : la 0.1.3.8, à peine publiée, prise sur GitHub à la place du dépôt).
+const OFFLINE := """extends "%s"
+func install(version: String) -> bool:
+	return install_with(version, func(_version: String, _path: String) -> bool:
+		error = "Pas d'Internet dans cet essai."
+		return false)
+"""
+var _offline: GDScript
+
 func _guard_page(node: Node) -> void:
 	if node.get_script() != null and node.get_script() == _script("launcher_page.gd"):
+		if _offline == null:
+			_offline = GDScript.new()
+			_offline.source_code = OFFLINE % _script("launcher.gd").resource_path
+			_offline.reload()
+		if node.launcher.get_script() != _offline:
+			node.launcher = _offline.new()
 		node.run_version = func(version: String) -> int: return Instances.launch(version, _engine) if Instances != null and not _engine.is_empty() else -1
 
 # Le vrai launcher lance une version pour de vrai (Instances.launch, note du retour, numéro du programme), attend qu'elle se ferme, puis relit les mondes.
@@ -792,7 +892,17 @@ func _launch_on_screen(action: Dictionary) -> Dictionary:
 			result.note_a_la_fin = read_note.call()
 		return on
 	var start := Time.get_ticks_msec()
+	# gardien : le bureau se ferme dès que le jeu a pris sa place, et son gardien, un vrai programme, attend la fin de la partie (start_screen.gd : _played).
+	var closed := [false]
+	if action.has("gardien"):
+		_screen().close_program = func() -> void: closed[0] = true
+		# Sous son vrai nom : d'autres versions cherchent « orbmeka » parmi les programmes ouverts.
+		_script("desk_guard.gd").program = action.gardien
+		_script("desk_guard.gd").engine = ["--log-file", action.journal + ".gardien", "--path", ProjectSettings.globalize_path("res://"), "--script", get_script().resource_path]
 	while page.child != -1:
+		if closed[0]:
+			result.ferme = true
+			return result
 		if Time.get_ticks_msec() - start > LONGEST_MS:
 			# Seulement le programme lancé ici.
 			OS.kill(page.child)

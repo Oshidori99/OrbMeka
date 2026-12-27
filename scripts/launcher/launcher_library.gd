@@ -16,6 +16,13 @@ var folders: Array = []
 # Ce qu'une version plus récente a ajouté à ce fichier : récrit tel quel.
 var _more: Dictionary = {}
 var last_error := ""
+const HELD := "Un autre programme se sert de la liste des versions : réessaie dans un instant."
+# Le fichier d'où viennent ces listes.
+var _from := ""
+# Il est là, mais un autre programme le tenait (0.1.3.9 : le jeu et le bureau l'écrivent, un antivirus le regarde) : relu avant d'y écrire, jamais pris pour une liste vide.
+var _unread := false
+# Il se lit, mais il est abîmé : mis de côté avant d'en écrire un autre.
+var _damaged := false
 
 func _init() -> void:
 	reload()
@@ -24,12 +31,21 @@ static func path() -> String:
 	return Launcher.notes_folder().path_join(FILE)
 
 func reload() -> void:
+	var place := Files.found(path())
+	var file := Files.open_read(place) if not place.is_empty() else null
+	_unread = file == null and not place.is_empty()
+	var now := ProjectSettings.globalize_path(path())
+	# Le même : ce qui est à l'écran reste. Celui d'une autre instance : rien à montrer pour l'instant.
+	if _unread and _from == now:
+		return
+	_from = now
 	played = []
 	saved = {}
 	folders = []
 	_more = {}
 	var parser := JSON.new()
-	var data: Variant = parser.data if FileAccess.file_exists(path()) and parser.parse(FileAccess.get_file_as_string(path())) == OK else null
+	var data: Variant = parser.data if file != null and parser.parse(file.get_as_text()) == OK else null
+	_damaged = file != null and not data is Dictionary
 	if data is Dictionary:
 		_more = data
 		if data.get("dossiers") is Array:
@@ -55,9 +71,23 @@ func reload() -> void:
 			played.erase(version)
 			played.append(version)
 
+# Pas lu la dernière fois : relu maintenant, avant d'y changer quelque chose. Faux (last_error) : toujours tenu.
+func _known() -> bool:
+	if _unread:
+		reload()
+	last_error = HELD if _unread else ""
+	return not _unread
+
 func _save() -> bool:
-	last_error = ""
+	if not _known():
+		return false
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(path().get_base_dir()))
+	if _damaged and Files.set_aside(path()).is_empty():
+		last_error = HELD
+		return false
+	_damaged = false
+	# Resté en .tmp, il reprend d'abord son nom : écrire passe par ce même .tmp.
+	Files.put_back(path())
 	# D'abord à côté, puis à sa place : une coupure de courant ne laisse jamais un fichier à moitié écrit.
 	var draft := path() + ".tmp"
 	var file := FileAccess.open(draft, FileAccess.WRITE)
@@ -90,7 +120,7 @@ func is_saved(version: String) -> bool:
 
 # Le signet : mis ou enlevé.
 func toggle_saved(version: String) -> bool:
-	if not Launcher.valid_version(version):
+	if not Launcher.valid_version(version) or not _known():
 		return false
 	if saved.has(version):
 		saved.erase(version)
@@ -99,7 +129,7 @@ func toggle_saved(version: String) -> bool:
 	return _save()
 
 func put_in(version: String, folder: String) -> bool:
-	if not saved.has(version) or not (folder.is_empty() or folder in folders):
+	if not _known() or not saved.has(version) or not (folder.is_empty() or folder in folders):
 		return false
 	saved[version] = folder
 	return _save()
@@ -120,6 +150,8 @@ func _clean_name(raw: String, except := "") -> String:
 	return name if last_error.is_empty() else ""
 
 func add_folder(raw: String) -> bool:
+	if not _known():
+		return false
 	var name := _clean_name(raw)
 	if name.is_empty():
 		return false
@@ -127,7 +159,7 @@ func add_folder(raw: String) -> bool:
 	return _save()
 
 func rename_folder(old: String, raw: String) -> bool:
-	if not old in folders:
+	if not _known() or not old in folders:
 		return false
 	var name := _clean_name(raw, old)
 	if name.is_empty():
@@ -140,7 +172,7 @@ func rename_folder(old: String, raw: String) -> bool:
 
 # Le dossier disparaît, jamais ses versions : elles restent enregistrées, sans dossier.
 func remove_folder(name: String) -> bool:
-	if not name in folders:
+	if not _known() or not name in folders:
 		return false
 	folders.erase(name)
 	for version in saved:

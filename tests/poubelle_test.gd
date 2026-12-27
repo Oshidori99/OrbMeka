@@ -4,6 +4,7 @@ extends "res://tests/rangement_mondes_test.gd"
 # Les coupures sont à part, pour rester court : poubelle_coupures_test.gd et poubelle_refus_test.gd. Tout dans un faux dossier de données. Une seule partie : … --script res://tests/poubelle_test.gd -- _days
 const Instances = preload("res://scripts/launcher/instances.gd")
 const Bin = preload("res://scripts/launcher/trash_bin.gd")
+const Desk = preload("res://scripts/launcher/desk.gd")
 const Cuts = preload("res://tests/rangement_coupures_test.gd")
 const DAY := 86400
 # Un fichier ouvert n'empêche de rien déplacer sur Linux (l'Action GitHub).
@@ -29,7 +30,7 @@ func _run() -> void:
 	super()
 
 func _parts() -> Array:
-	return [_there_and_back, _from_the_game, _taken, _damaged, _instances, _default_again, _elsewhere, _older, _days, _clock, _by_hand, _links, _deep, _held, _no_room]
+	return [_there_and_back, _from_the_game, _taken, _damaged, _instances, _default_again, _elsewhere, _older, _days, _clock, _by_hand, _links, _deep, _held, _played, _no_room]
 
 func _forget_old() -> void:
 	for name in _names(Essais.ROOT):
@@ -661,6 +662,26 @@ func _held() -> void:
 	_throw("Racine")
 	FileAccess.set_read_only_attribute(Bin.place_of(_item("Racine").id).path_join("Racine/joueur.json"), true)
 	check(Bin.erase(_item("Racine").id) and _bin_names().is_empty(), "a read-only file is erased too")
+
+# OrbMeka Bureau n'est dans aucune instance (0.1.3.9) : il ne jette pas un monde de celle où quelqu'un joue.
+func _played() -> void:
+	if not windows:
+		print("    Windows seulement")
+		return
+	_build()
+	before = _state()
+	DirAccess.make_dir_recursive_absolute(data.path_join("launcher"))
+	var game := FileAccess.open(data.path_join("launcher/%s-999999.txt" % Folders.OPEN_FILE), FileAccess.WRITE)
+	Desk.forced = true
+	check(not _throw("Racine") and _bin_names().is_empty() and Bin.last_error.contains("Essai"), "somebody plays there: OrbMeka Bureau throws nothing away: " + Bin.last_error)
+	clean(_compare(_state(), before), "exactly where it was, in the list")
+	Desk.forced = false
+	check(_throw("Racine") and not _item("Racine").is_empty(), "the game itself, from its own window, still can")
+	game.close()
+	Desk.forced = true
+	check(_throw("Plage") and not _return(_item("Plage")).is_empty() and not _return(_item("Racine")).is_empty(), "closed: OrbMeka Bureau can, and brings back")
+	Desk.forced = null
+	clean(_compare(_state(), before), "exactly as before")
 
 # Plus de place, ou pas le droit d'écrire.
 func _no_room() -> void:

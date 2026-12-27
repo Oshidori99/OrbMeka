@@ -6,6 +6,7 @@ const Instances = preload("res://scripts/launcher/instances.gd")
 const Copies = preload("res://scripts/world/world_copies.gd")
 const Catalog = preload("res://scripts/world/world_catalog.gd")
 const Essais = preload("res://tools/essais.gd")
+const Desk = preload("res://scripts/launcher/desk.gd")
 var checks := 0
 var failures := 0
 var trial := ""
@@ -517,8 +518,10 @@ func _check_players_files() -> void:
 	Essais._remove_folder(ProjectSettings.localize_path(Instances.root.path_join("Mes idées & plans")))
 	DirAccess.remove_absolute(Instances.root.path_join("à lire.txt"))
 
+# Les panneaux, la page Instances et le launcher sont dans OrbMeka Bureau (0.1.3.9) : Desk.forced. Le jeu, un autre programme, à la fin (_check_game).
 func _check_screen() -> void:
 	var current := Launcher.current_version()
+	Desk.forced = true
 	Instances.choose("")
 	var screen: Node = load("res://scenes/start.tscn").instantiate()
 	screen.online = false
@@ -531,7 +534,7 @@ func _check_screen() -> void:
 	for id: String in tiles:
 		places[id] = tiles[id].get_global_rect()
 	check(places.instances.end.y < places.repair.position.y and absf(places.repair.size.y - places.play.size.y) < 4.0 and places.repair.end.y > 680.0 and places.crash.end.y < places.trash.position.y and places.trash.end.y > 680.0 and places.launcher.end.y < places.play.position.y and absf(places.play.size.y / (places.play.size.y + places.launcher.size.y) - 0.25) < 0.03 and places.instances.end.x < places.launcher.position.x and places.launcher.end.x < places.crash.position.x, "three columns: Instances with a small « Réparer » under it; Launcher with a small Jouer under it; Rapport de plantage, and the Poubelle under it")
-	check(screen.tile_notes.play.text == "Dernière version du jeu : " + Instances.LAST_OLD and screen.tile_notes.instances.text == "Anciennes versions du jeu" and screen.tile_notes.launcher.text == "Instance : Anciennes versions du jeu\nVersion du jeu : %s\nLauncher : %s" % [Instances.LAST_OLD, current] and not screen.tile_notes.crash.visible, "the version under Jouer and Launcher, the instance under Instances")
+	check(screen.tile_notes.play.text == "Dernière version du jeu : " + Instances.LAST_OLD and screen.tile_notes.instances.text == "Instance : Anciennes versions du jeu\nVersion du jeu : %s\nInstances : %s" % [Instances.LAST_OLD, Desk.APPS.instances] and screen.tile_notes.launcher.text == "Instance : Anciennes versions du jeu\nVersion du jeu : %s\nLauncher : %s" % [Instances.LAST_OLD, Desk.APPS.launcher] and not screen.tile_notes.crash.visible, "the version under Jouer, the instance and its version under Launcher and Instances")
 	tiles.instances.pressed.emit()
 	var page: Control = screen.instances_page
 	check(screen.page == "instances" and page.is_visible_in_tree() and page.rows[""].here and not page.rows[""].has("enter") and not page.rows[""].has("remove"), "the page: « Tu es ici » on the main one, and it cannot be removed")
@@ -539,12 +542,12 @@ func _check_screen() -> void:
 	check(page.add_button.icon.resource_path.ends_with("launcher_plus.png") and page.add_folder_button.icon.resource_path.ends_with("pinceau_dossier_plus.png") and page.add_button.text.is_empty(), "a plain green plus for an instance, the folder with its plus")
 	await process_frame
 	await process_frame
-	check(screen.quit_button.tooltip_text == "Fermer OrbMeka" and page.desk_button.tooltip_text.contains("bureau") and page.desk_button.get_global_rect().end.x > 1230.0, "the cross at the top right, on every page")
+	check(screen.quit_button.tooltip_text == "Fermer OrbMeka Bureau" and page.desk_button.tooltip_text.contains("bureau") and page.desk_button.get_global_rect().end.x > 1230.0, "the cross at the top right, on every page")
 	page.desk_button.pressed.emit()
 	check(screen.page == "start", "it goes back to the desk")
 	screen.open("instances")
 	page.gear_button.pressed.emit()
-	check(screen.page == "options" and screen.options_title.text == "Paramètres des instances" and page.gear_button.get_index() == 2, "the gear, right of the arrow and of the title: the settings of the instances")
+	check(screen.page == "options" and screen.options_title.text == "Paramètres d'OrbMeka Bureau" and page.gear_button.get_index() == 2, "the gear, right of the arrow and of the title: the settings of the instances")
 	await press_escape()
 	check(screen.page == "instances" and page.visible, "Escape: back to the instances")
 	check(screen.OPTIONS.keys() == Instances.OWN_FOLDERS.keys(), "one folder for each")
@@ -596,10 +599,8 @@ func _check_screen() -> void:
 	if not OS.has_feature("windows"):
 		# Les instances n'existent que sous Windows : ailleurs, les données du jeu ne suivent pas APPDATA et la suite n'a pas de sens.
 		page.questions.close()
-		await wait_for(func() -> bool: return screen.app != null)
-		if screen.app != null:
-			screen.app._world_asked = true
 		await _close(screen)
+		Desk.forced = null
 		return
 	check(page.questions._settings_from.is_empty() and page.questions.rows.find_children("*", "RichTextLabel", true, false).any(func(label: RichTextLabel) -> bool: return label.text.ends_with("depuis : " + Instances.MAIN)) and page.questions.settings_button.is_visible_in_tree(), "where the settings come from is written: where you are, « Changer » next to it")
 	page.questions.name_field.text = "Avec un monde"
@@ -643,7 +644,7 @@ func _check_screen() -> void:
 	for version: String in ["0.0.9.7", "0.0.9.8"]:
 		put(Launcher.root.path_join(version).path_join("OrbMeka.exe"), "x")
 	screen.open("start")
-	check(screen.tile_notes.play.text == "Version du jeu : 0.0.9.7" and screen.tile_notes.launcher.text == "Instance : Avec un monde\nVersion du jeu : 0.0.9.7\nLauncher : " + current and screen.tile_notes.instances.text == "Avec un monde", "said on the start screen")
+	check(screen.tile_notes.play.text == "Version du jeu : 0.0.9.7" and screen.tile_notes.launcher.text == "Instance : Avec un monde\nVersion du jeu : 0.0.9.7\nLauncher : " + Desk.APPS.launcher and screen.tile_notes.instances.text == "Instance : Avec un monde\nVersion du jeu : 0.0.9.7\nInstances : " + Desk.APPS.instances, "said on the start screen")
 	tiles.play.pressed.emit()
 	await wait_for(func() -> bool: return not launched.is_empty())
 	check(launched == [["0.0.9.7", fresh]] and screen.page == "launcher" and not launcher.tools.worlds.visible, "Jouer: its version, in its data")
@@ -674,14 +675,11 @@ func _check_screen() -> void:
 	# Partie dans l'explorateur pendant que le launcher est ouvert.
 	DirAccess.rename_absolute(fresh, trial.path_join("partie"))
 	screen.open("start")
-	screen = await _next_screen(screen)
-	page = screen.instances_page
-	check(Instances.chosen == Instances.default_instance() and Instances.here == Instances.chosen and Instances.chosen.get_file() == "Mon jeu" and screen.page == "instances" and page.status.text.contains("plus à sa place") and not DirAccess.dir_exists_absolute(fresh), "gone: « Mon jeu » instead, and it is said")
+	check(Instances.chosen == Instances.default_instance() and Instances.here.is_empty() and Instances.chosen.get_file() == "Mon jeu" and screen.page == "instances" and page.status.text.contains("plus à sa place") and not DirAccess.dir_exists_absolute(fresh), "gone: « Mon jeu » instead, and it is said")
 	DirAccess.rename_absolute(trial.path_join("partie"), fresh)
 	# Les anciennes versions du jeu, et une trop ancienne pour leurs mondes.
 	page.enter("")
-	screen = await _next_screen(screen)
-	page = screen.instances_page
+	check(Instances.chosen.is_empty() and page.rows[""].here, "back in the main game, on the same screen: the desk is in no instance")
 	launched.clear()
 	screen.open("launcher")
 	launcher = screen.launcher_page
@@ -695,26 +693,35 @@ func _check_screen() -> void:
 	await wait_for(func() -> bool: return not launched.is_empty())
 	check(launched == [["0.0.9.8", ""]], "« Jouer ici quand même »: copied, then launched")
 	await wait_for(func() -> bool: return not launcher.busy())
-	# Une instance de la même version : tout est refait dans ses données.
+	# Une instance de la version du jeu publiée avec ce bureau : comme les autres, le bureau reste dans ses données à lui.
 	var same: String = Instances.with_version(current)[0]
 	screen.open("instances")
 	page.rows[same].enter.pressed.emit()
-	screen = await _next_screen(screen)
-	check(Instances.here == same and screen.page == "instances" and screen.instances_page.rows[same].here and screen.instances_page.status.text.contains("Tu es dans"), "same version: the screen starts again in its data, on the same page")
-	if OS.has_feature("windows"):
-		check(_data() == Instances.data_of(same, true), "really there")
-	await wait_for(func() -> bool: return screen.app != null)
+	check(Instances.chosen == same and Instances.here.is_empty() and current_scene == screen and screen.page == "instances" and page.rows[same].here and page.status.text.contains("Tu es dans"), "same version of the game: chosen, and the desk stays out of it, on the same page")
+	check(_data() != Instances.data_of(same, true) and screen.app == null, "its own data are not those of the instance, and there is no game in it")
+	await _close(screen)
+	await _check_game(same)
+
+# Le jeu, dans l'instance choisie : seulement une porte, puis son accueil.
+func _check_game(same: String) -> void:
+	Instances.leave_desk()
+	Desk.forced = false
+	Instances.choose(same)
+	var screen: Node = load("res://scenes/start.tscn").instantiate()
+	screen.online = false
+	root.add_child(screen)
+	current_scene = screen
+	await wait_for(func() -> bool:
+		screen = current_scene
+		return screen != null and screen.app != null and not screen.layer.visible)
+	check(Instances.here == same and screen.app != null and not screen.home.visible, "the game opens in it, without any panel")
+	check(_data() == Instances.data_of(same, true), "really there")
 	if screen.app != null:
 		screen.app._world_asked = true
-		if OS.has_feature("windows"):
-			check(screen.app.catalog.worlds.is_empty(), "the game sees only the worlds of this instance")
-		screen.open("start")
-		screen.tiles.play.pressed.emit()
-		check(screen.app.page == "home" and screen.app.menu_root.visible, "Jouer: the game's home")
+		check(screen.app.catalog.worlds.is_empty(), "the game sees only the worlds of this instance")
+		check(screen.app.page == "home" and screen.app.menu_root.visible, "straight to the game's home")
 		screen.app.show_page("settings")
-		check(screen.app.desk_button.is_visible_in_tree(), "the same cross in the game's menus")
-		screen.app.desk_button.pressed.emit()
-		check(screen.page == "start" and screen.layer.visible and screen.app.page == "home" and not screen.app.menu_root.visible, "from the settings straight back to the desk")
+		check(screen.app.desk_button.is_visible_in_tree() and screen.app.desk_button.tooltip_text == "Quitter le jeu", "the same cross in the game's menus: it leaves the game")
 		screen.app.show_page("delete")
 		check(not screen.app.desk_button.visible, "not over a question")
 		screen.app.show_page("home")
@@ -724,6 +731,7 @@ func _check_screen() -> void:
 		screen.app.active_world.free()
 		screen.app.active_world = null
 	await _close(screen)
+	Desk.forced = null
 
 # Les images des boutons d'une ligne, de gauche à droite.
 func images(row: Dictionary) -> Array:
@@ -810,12 +818,6 @@ func _check_buttons(screen: Node, fresh: String, launched: Array) -> void:
 	check(page.status.text.contains("autre fenêtre") and screen.page == "instances" and launched.is_empty() and Instances.chosen.is_empty(), "open in another window: not launched, and said")
 	window = null
 	page.enter(fresh)
-
-# L'écran refait dans les données d'une instance de la version de ce programme.
-func _next_screen(screen: Node) -> Node:
-	var old := screen.get_instance_id()
-	await wait_for(func() -> bool: return is_instance_valid(current_scene) and current_scene.get_instance_id() != old and current_scene.page == "instances")
-	return current_scene
 
 func _close(screen: Node) -> void:
 	# Le code du monde se lit peut-être encore sur un autre fil : fermer au milieu donnait des erreurs.

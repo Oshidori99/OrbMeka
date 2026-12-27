@@ -4,6 +4,7 @@ extends SceneTree
 #   & '<Godot>' --path . --position 20000,20000 --resolution 1280x720 --script res://tools/capture_poubelle.gd -- <dossier> [taille du texte] [dark ou light seulement]
 const Essais = preload("res://tools/essais.gd")
 const Launcher = preload("res://scripts/menus/launcher.gd")
+const Desk = preload("res://scripts/launcher/desk.gd")
 const Instances = preload("res://scripts/launcher/instances.gd")
 const Folders = preload("res://scripts/launcher/world_folders.gd")
 const Bin = preload("res://scripts/launcher/trash_bin.gd")
@@ -49,6 +50,8 @@ func world(instance: String, inside: String, name: String) -> void:
 	tree.trash_world(tree.create_world(name, "12").id)
 
 func _run() -> void:
+	# Depuis la 0.1.3.9 (#237), cet écran est celui d'OrbMeka Bureau, un programme à part.
+	Desk.forced = true
 	var args := OS.get_cmdline_user_args()
 	folder = args[0] if args.size() > 0 else Essais.captures()
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(folder))

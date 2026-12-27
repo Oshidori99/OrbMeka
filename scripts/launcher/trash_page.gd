@@ -45,6 +45,8 @@ var examples := []
 var filled := Callable()
 # Quelque chose est remis ou effacé.
 var busy := false
+# Ce qui a raté en dernier (0.1.3.9) : dit si le bureau se ferme pendant ce temps. "" : rien.
+var wrong := ""
 var _worker: Thread
 var _measuring := false
 var _message := ""
@@ -288,6 +290,10 @@ func _show_busy() -> void:
 
 # --- Dans un fil ---
 
+# Pour « Je finis de … » (0.1.3.9).
+func busy_with() -> String:
+	return "changer la Poubelle" if busy else ""
+
 # Les tailles pas encore comptées ; au premier geste, ça s'arrête (Windows ne déplace pas un dossier en train d'être lu).
 func _measure() -> void:
 	var todo := rows.keys().filter(func(id: String) -> bool: return rows[id].item.size < 0)
@@ -320,6 +326,7 @@ func _work(words: String, job: Callable, done: Callable) -> void:
 		return
 	_stop_measuring()
 	busy = true
+	wrong = ""
 	_message = words
 	_show_status()
 	_show_busy()
@@ -331,6 +338,7 @@ func _worked(result: Variant, done: Callable) -> void:
 	_worker = null
 	busy = false
 	_message = done.call(result)
+	wrong = _message if _message == Bin.last_error else ""
 	if is_visible_in_tree():
 		var had_focus := not questions.visible
 		fill()

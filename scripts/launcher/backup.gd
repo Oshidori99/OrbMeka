@@ -1,7 +1,7 @@
 extends RefCounted
 # « Tout sauvegarder » (0.1.3.6, demande de l'utilisateur) : une copie de tous les dossiers du jeu, avant une version qui les range autrement.
 # - OrbMeka-bureau/sauvegardes/completes/<date> - version <X.Y.Z>/ : OrbMeka/ (anciennes versions du jeu), instances/, bureau/, NOTE et README.
-# - Pas dedans, car refaits ou retéléchargés tout seuls : versions du jeu, liens, effets préparés, cache, journaux (SKIPPED, _skips) ; ni ce
+# - Pas dedans, car refaits ou retéléchargés tout seuls : versions du jeu, OrbMeka Bureau, liens, effets préparés, cache, journaux (SKIPPED, _skips) ; ni ce
 #   qui est dans la Poubelle, ni les autres sauvegardes.
 # - Une adresse trop longue une fois ici : à part, dans ASIDE/<numéro>, un monde ou une copie de sécurité en entier (_settle). NOTE et README disent d'où il vient.
 # Sécurité des mondes :
@@ -12,6 +12,7 @@ extends RefCounted
 # « Réparer un autre dossier » copie par le même code (repair_elsewhere.gd) : _copy_same, et des brouillons du même nom parmi les instances.
 # Rien du jeu ici : l'écran de départ s'en sert.
 const Launcher = preload("res://scripts/menus/launcher.gd")
+const Desk = preload("res://scripts/launcher/desk.gd")
 const Instances = preload("res://scripts/launcher/instances.gd")
 const Folders = preload("res://scripts/launcher/world_folders.gd")
 const Files = preload("res://scripts/launcher/safe_files.gd")
@@ -338,8 +339,9 @@ static func _skips(where: int, from: String, name: String) -> bool:
 			return name.to_lower() == Instances.LINKS or Launcher.valid_version(name.trim_suffix(Launcher.DRAFT_SUFFIX)) or \
 					(from.get_base_dir() != Instances.common and "launcher/" + name.to_lower() in Instances.ALL_VERSIONS)
 		BUREAU:
-			# Les instances ont leur part à elles.
-			return from.path_join(name) in [Instances.common.get_base_dir().path_join(Instances.FOLDER), Instances.bureau().path_join(Instances.SAVES), load(Instances.TRASH).folder()]
+			# Les instances ont leur part à elles. OrbMeka Bureau (0.1.3.9) se retélécharge, et refait ses journaux.
+			var base := Instances.common.get_base_dir()
+			return from.path_join(name) in [base.path_join(Instances.FOLDER), base.path_join(Desk.PLACE), base.path_join(Desk.ENGINE), Instances.bureau().path_join(Instances.SAVES), load(Instances.TRASH).folder()]
 	return false
 
 # Une instance à sa fiche (ou à celle d'à côté), ou à ses versions du jeu si elle l'a perdue. Regardé ici, sans is_instance : lui remet parfois un fichier en place.
@@ -619,7 +621,7 @@ static func _write_readme(path: String, note: Dictionary) -> bool:
 		"- OrbMeka : les mondes et les réglages des anciennes versions du jeu (0.1.3.5 et avant) ;",
 		"- instances : « Mon jeu » et tes autres instances ;",
 		"- bureau : les réglages du bureau et de ses applications."] + others + [
-		"Les versions du jeu n'y sont pas : le launcher les retélécharge.", "",
+		"Les versions du jeu et le programme OrbMeka Bureau n'y sont pas : ils se retéléchargent.", "",
 		"Le plus simple : dans OrbMeka, « Réparer », puis « Un autre dossier » : il sait reprendre toute cette sauvegarde.", "",
 		"Pour remettre quelque chose toi-même :",
 		"1. Ferme toutes les fenêtres d'OrbMeka.",

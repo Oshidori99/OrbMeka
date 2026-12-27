@@ -25,8 +25,8 @@ const AS_LISTS := "0.1.3.2"
 const HOMES := ["instances", "OrbMeka-instances-1"]
 # Autour, sans compter : ce que Windows et les Mac posent tout seuls dans un dossier ou un zip.
 const NOISE := ["desktop.ini", "thumbs.db", ".ds_store", "__macosx"]
-# Ce que le bureau a en plus de ses instances.
-const DESK_ONLY := ["applications", "parametres", Instances.SAVES]
+# Ce que le bureau a en plus de ses instances ; depuis la 0.1.3.9, lui-même et ses journaux (desk.gd : PLACE, ENGINE).
+const DESK_ONLY := ["applications", "parametres", "programme", "moteur", Instances.SAVES]
 # À OrbMeka aussi, dans un bureau ou une sauvegarde complète : repris, ou dit autrement.
 const BESIDE := HOMES + DESK_ONLY + [Instances.BUREAU, Instances.OLD_PLACE, "OrbMeka-a-retrouver", Instances.BUREAU_NOTE, Backup.NOTE, Backup.README, Backup.ASIDE,
 	Backup.OLD_PART, Backup.INSTANCES_PART, Backup.OTHERS_PART, Backup.SETTINGS_PART, Backup.FOUND_PART]

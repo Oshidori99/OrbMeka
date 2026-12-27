@@ -1107,7 +1107,7 @@ func save_now() -> bool:
 	for zone: Vector3i in terrain_dirty.keys():
 		if not _save_zone(zone):
 			ok = false
-	save_error = "" if ok else "Sauvegarde impossible : vérifiez l'espace disque."
+	save_error = "" if ok else "Sauvegarde impossible : regarde s'il reste de la place sur le disque."
 	if not ok:
 		_notify(save_error)
 	return ok

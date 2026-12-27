@@ -1,7 +1,7 @@
 extends RefCounted
 # Un zip de tous les dossiers d'OrbMeka, hors de ses dossiers, avant une version du jeu risquée (0.1.3.8, #482, demande de l'utilisateur) : si plus rien ne marche,
 # « Réparer » le reprend (« Un autre dossier »).
-# - Dedans : exactement une sauvegarde complète (backup.gd) : mondes, instances, réglages, copies de sécurité ; pas les versions du jeu, qui se retéléchargent.
+# - Dedans : exactement une sauvegarde complète (backup.gd) : mondes, instances, réglages, copies de sécurité ; ni les versions du jeu, ni OrbMeka Bureau, qui se retéléchargent.
 # - Le même code la copie d'abord dans son brouillon, chaque fichier relu et rien de mêlé ; le zip se fait à partir de là, à côté de sa place, puis il est relu en
 #   entier et comparé, et seulement alors il reçoit son nom d'un coup : jamais un zip à moitié fait qui ressemble à un bon.
 # - L'endroit est choisi par le joueur (NOTE), toujours hors des dossiers d'OrbMeka. Un sous-dossier NAME y est fait, pour ne rien mettre en vrac.

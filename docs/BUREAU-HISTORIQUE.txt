@@ -1,0 +1,15 @@
+OrbMeka Bureau — ce qui change, version par version.
+Les numéros sont ceux d'OrbMeka Bureau et de ses applications, à part de ceux du jeu.
+
+0.1 — Un programme à part du jeu
+- OrbMeka Bureau 0.1 : le bureau s'ouvre maintenant sans le jeu, avec un seul fichier, OrbMeka-Bureau.exe (avant : dans le jeu, jusqu'à la version du jeu 0.1.3.8). Tu y retrouves les mêmes instances et les mêmes mondes.
+- Quand le jeu s'ouvre : OrbMeka Bureau se ferme, puis revient quand tu quittes le jeu. Les deux se changent dans ses paramètres, l'engrenage en haut à gauche.
+- Fermer pendant un travail important (copier un monde, réparer…) : OrbMeka Bureau le dit, réduit sa fenêtre, finit, puis se ferme tout seul. Un téléchargement, lui, s'arrête.
+- Versions d'OrbMeka Bureau : une page, dans ses paramètres, pour en changer quand tu veux, vers une plus récente ou une plus ancienne. Tu lis d'abord ce qui change, puis tu télécharges, puis tu ouvres.
+- Revenir à la plus récente : un bouton, sur cette même page, quand tu es dans une version plus ancienne d'OrbMeka Bureau. Il ouvre la plus récente de ton PC, même sans Internet.
+- Raccourci « OrbMeka Bureau » : dans ses paramètres, « Oui » le pose sur le bureau de Windows et dans le menu Démarrer, « Non » l'enlève. Avec lui, tu peux effacer le fichier téléchargé.
+- Ouvrir un ancien OrbMeka-Bureau.exe, resté dans Téléchargements : s'il y en a un plus récent sur ton PC, OrbMeka Bureau te demande lequel ouvrir.
+- Instances 0.1 : s'ouvre maintenant sans le jeu. Plusieurs jeux séparés, chacun avec ses mondes, ses réglages et sa version du jeu.
+- Launcher 0.1 : s'ouvre maintenant sans le jeu. Il télécharge les versions du jeu et les lance, chacune dans une fenêtre à part.
+- Poubelle 0.1 : s'ouvre maintenant sans le jeu. Tu y trouves ce que tu as supprimé, à reprendre ou à effacer.
+- Réparer 0.1 : s'ouvre maintenant sans le jeu, même quand le jeu ne démarre plus. Nouveau bouton « Raccourci » : il pose « Réparer OrbMeka » sur le bureau de Windows et dans le menu Démarrer.

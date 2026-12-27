@@ -5,6 +5,7 @@ extends SceneTree
 #   & '<Godot>' --path . --position 20000,20000 --resolution 1280x720 --script res://tools/capture_launcher_mon_jeu.gd -- <dossier> [taille du texte] [dark, light ou tous] [800x450]
 const Essais = preload("res://tools/essais.gd")
 const Launcher = preload("res://scripts/menus/launcher.gd")
+const Desk = preload("res://scripts/launcher/desk.gd")
 const Instances = preload("res://scripts/launcher/instances.gd")
 const Copies = preload("res://scripts/world/world_copies.gd")
 
@@ -39,7 +40,9 @@ func free_page() -> void:
 		await process_frame
 
 # L'écran de départ, comme au lancement du programme (il lit Instances.after).
-func start_screen(args: PackedStringArray) -> void:
+func start_screen(args: PackedStringArray, desk := true) -> void:
+	# Depuis la 0.1.3.9 (#237), l'écran de départ est celui d'OrbMeka Bureau, un programme à part.
+	Desk.forced = desk
 	screen = load("res://scenes/start.tscn").instantiate()
 	screen.online = false
 	root.add_child(screen)
@@ -55,6 +58,7 @@ func close_screen() -> void:
 	screen.free()
 
 func _run() -> void:
+	Desk.forced = true
 	var args := OS.get_cmdline_user_args()
 	folder = args[0] if args.size() > 0 else Essais.captures()
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(folder))
@@ -116,8 +120,8 @@ func _run() -> void:
 		screen.instances_page.remove(Instances.create("", "Essais %s" % mode, "0.1.3.5"))
 		await shot("8_poubelle" + suffix)
 		screen.instances_page.questions.close()
-	await _worlds_page(modes, ids)
 	close_screen()
+	await _worlds_page(args, modes, ids)
 	await _held_note(args, modes)
 	await _damaged_note(args, modes, ids[1], trial)
 	Instances.choose("")
@@ -126,17 +130,24 @@ func _run() -> void:
 	quit()
 
 # Mes mondes, une partie des anciens mondes déjà copiée : le bouton reste pour les autres.
-func _worlds_page(modes: Array, ids: Array) -> void:
+func _worlds_page(args: PackedStringArray, modes: Array, ids: Array) -> void:
 	for id: String in [ids[0], ids[4]]:
 		Copies.send(Instances.index_of(""), id, Instances.index_of(Instances.default_instance()), Launcher.current_version())
 	Instances.answer_old_worlds("choisis")
+	# Mes mondes est dans le jeu, qui s'ouvre directement.
+	start_screen(args, false)
+	# Entrer dans « Mon jeu » refait l'écran de départ.
+	while not is_instance_valid(screen) or screen.app == null or screen.layer.visible:
+		await process_frame
+		if not is_instance_valid(screen):
+			screen = current_scene
 	for mode: String in modes:
 		screen.settings.values.theme_mode = mode
-		screen.ask("worlds")
-		while screen.app == null or screen.layer.visible:
-			await process_frame
+		screen.app.apply_appearance()
+		screen.app.show_page("home")
+		screen.app.show_page("worlds")
 		await shot("9_mes_mondes" + ("_clair" if mode == "light" else "_sombre"))
-		screen.app.leave_to_desk()
+	close_screen()
 
 # Au lancement, un autre programme tient la fiche de « Mon jeu » : rien ne s'ouvre à sa place, et c'est dit (Instances.begin).
 func _held_note(args: PackedStringArray, modes: Array) -> void:

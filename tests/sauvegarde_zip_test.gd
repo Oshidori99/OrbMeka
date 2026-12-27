@@ -3,6 +3,7 @@ extends SceneTree
 # relu par d'autres programmes, originaux jamais touchés, programme tué ou arrêté à chaque étape, endroit refusé ou disparu, noms piégés, zips abîmés, seulement
 # les plus vieux effacés. Tout dans un dossier d'essai, jamais chez le joueur ; aucun autre programme du jeu.
 const Launcher = preload("res://scripts/menus/launcher.gd")
+const Desk = preload("res://scripts/launcher/desk.gd")
 const Instances = preload("res://scripts/launcher/instances.gd")
 const Folders = preload("res://scripts/launcher/world_folders.gd")
 const Backup = preload("res://scripts/launcher/backup.gd")
@@ -107,6 +108,8 @@ func pc(name: String) -> String:
 	say(Instances.root.path_join("Mon jeu/mondes/Île/monde.json"), JSON.stringify({"id": "ile", "name": "Île"}))
 	say(Instances.root.path_join("Mon jeu/mondes/Île/joueur.json"), "a".repeat(20000))
 	say(Instances.root.path_join("Mon jeu/launcher/versions/0.1.3.7/OrbMeka.exe"), "une version du jeu")
+	say(box.path_join("data").path_join(Desk.PLACE).path_join(Desk.PROGRAM), "OrbMeka Bureau")
+	say(box.path_join("data").path_join(Desk.ENGINE).path_join("logs/godot.log"), "journal")
 	fresh(name + "/data/" + Instances.FOLDER + "/Mon jeu/mondes/Souvenirs")
 	say(Instances.bureau().path_join("organisation.json"), JSON.stringify({"organisation": 1}))
 	return box
@@ -220,6 +223,16 @@ func _check_same() -> void:
 	say(Instances.root.path_join("Mon jeu/launcher/retour.json"), "{}")
 	say(Instances.root.path_join(Instances.CHOICE), "{}")
 	check(ZipBackup.up_to_date().get("path", "") == first, "the launcher's own notes do not count")
+	# OrbMeka Bureau écrit à chaque ouverture (0.1.3.9) : son programme, ses versions, ses journaux.
+	for file: String in ["programme/OrbMeka-Bureau.exe", "programme/place.json", "programme/versions/0.2/OrbMeka-Bureau.exe", "moteur/logs/godot.log"]:
+		say(Instances.bureau().path_join(file), "bureau")
+	check(ZipBackup.up_to_date().get("path", "") == first, "nor OrbMeka Bureau and its logs")
+	say(Instances.bureau().path_join("applications/programme/moteur/à moi.txt"), "à moi")
+	check(ZipBackup.up_to_date().is_empty(), "the same names elsewhere do")
+	DirAccess.remove_absolute(Instances.bureau().path_join("applications/programme/moteur/à moi.txt"))
+	DirAccess.remove_absolute(Instances.bureau().path_join("applications/programme/moteur"))
+	DirAccess.remove_absolute(Instances.bureau().path_join("applications/programme"))
+	check(ZipBackup.up_to_date().get("path", "") == first, "gone again: the last one is enough")
 	say(Instances.root.path_join("Mon jeu/mondes/launcher/monde.json"), "{}")
 	check(ZipBackup.up_to_date().is_empty(), "a world called « launcher » does")
 	var second := ZipBackup.make()

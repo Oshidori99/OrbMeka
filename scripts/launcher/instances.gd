@@ -14,8 +14,11 @@ extends RefCounted
 # programme-ci n'ouvre jamais ses mondes (il les rangerait à sa façon) ; il lance l'autre avec ses données.
 # - à partir de la 0.1.3.4 (#441), ses mondes sont dans de vrais dossiers (world_folders.gd) ; une version plus ancienne les cherche dans trois
 #   listes : ils changent de place avec elle, avant de la lancer (arrange_worlds).
+# - à partir de la 0.1.3.9 (#237), OrbMeka Bureau (desk.gd) s'en sert aussi, sans jamais entrer dans une instance (here reste vide) ni compter pour une version du jeu :
+#   partout où ce programme se prendrait pour le jeu, il y a « Desk.on() ». Ce qui n'est qu'à lui : « OrbMeka Bureau », plus bas.
 # Rien du jeu ici : l'écran de départ le lit avant tout le reste.
 const Launcher = preload("res://scripts/menus/launcher.gd")
+const Desk = preload("res://scripts/launcher/desk.gd")
 const SettingsFiles = preload("res://scripts/menus/settings_files.gd")
 const Folders = preload("res://scripts/launcher/world_folders.gd")
 # Ce qui range les mondes : du jeu, donc lu seulement au moment utile.
@@ -78,7 +81,9 @@ sauvegardes             Vide au départ.
     avant-reparation    Ce que « Réparer » a mis de côté avant de changer quelque chose, et ce que d'anciennes versions du jeu avaient mis de côté.
 applications            Un dossier par application du bureau. Ce que tu as supprimé est dans « poubelle » ; ce qu'OrbMeka a changé de place est noté dans « reparer ».
                         Dans « launcher », sauvegardes-zip.json : où tu as choisi de ranger les zips de sauvegarde, et combien en garder.
-parametres              Les paramètres du bureau.
+parametres              Les paramètres du bureau. Dans bureau.json : fermer ou non OrbMeka Bureau quand le jeu s'ouvre, et si son raccourci est fait.
+programme               OrbMeka Bureau lui-même, et ses autres versions. Il se retélécharge ; tes mondes n'y sont pas.
+moteur                  Les journaux et les effets préparés d'OrbMeka Bureau, refaits tout seuls : rien à garder.
 organisation.json       Le numéro de cette organisation des dossiers, et depuis quand.
 
 
@@ -99,10 +104,10 @@ Un dossier dont le nom commence par « .en-cours- » est une copie pas finie : O
 
 Les mondes et les réglages des anciennes versions du jeu (avant la 0.1.3.6). Il ne change jamais de place. À NE PAS SUPPRIMER.
 
-(texte n° 3)
+(texte n° 4)
 """
 static var _text_number := RegEx.create_from_string("\\(texte n° (\\d+)\\)")
-const BUREAU_TOO_NEW := "Une version plus récente du jeu range le bureau autrement : fais-le avec elle."
+const BUREAU_TOO_NEW := "Une version plus récente du jeu ou d'OrbMeka Bureau range le bureau autrement : fais-le avec elle."
 # Avant (0.1.3.3 à 0.1.3.5) : les instances, amenées dans FOLDER au départ (_bring), et ce que ces versions n'ont pas pu y laisser (ASIDE). Leurs paramètres,
 # toujours vides, sont refaits par elles à chaque départ.
 const OLD_PLACE := "OrbMeka-versions"
@@ -152,6 +157,16 @@ Les nouvelles versions jouent dans « Mon jeu », à côté, dans le dossier « 
 # Donnés au programme lancé : où sont les données communes, et l'instance où il est.
 const GIVEN_COMMON := "ORBMEKA_COMMUN"
 const GIVEN_INSTANCE := "ORBMEKA_INSTANCE"
+# 0.1.3.9 : « 1234 0.1.3.9 », le numéro du programme qui lance le jeu, et la version lancée. Une version d'avant ne l'enlève pas, et le donnerait, périmé, à celle
+# qu'elle lance elle-même : il ne compte que si la version est la bonne.
+const GIVEN_LAUNCHER := "ORBMEKA_LANCEUR"
+# Le programme qui a lancé celui-ci ; 0 : on ne sait pas.
+static var _launcher_pid := 0
+
+static func _read_launcher() -> void:
+	var words := OS.get_environment(GIVEN_LAUNCHER).split(" ")
+	OS.unset_environment(GIVEN_LAUNCHER)
+	_launcher_pid = words[0].to_int() if words.size() == 2 and words[1] == Launcher.current_version() else 0
 const PLAY := "--jouer"
 
 # Le dossier de données habituel (…/app_userdata/OrbMeka) ; vide : pas d'instances (Web, autres systèmes, essais).
@@ -166,7 +181,7 @@ static var after := ""
 static var last_error := ""
 # Windows refuse de préparer « Mon jeu » (pas de liens, dossier interdit) : le jeu s'ouvre comme avant la 0.1.3.6, dans le dossier OrbMeka.
 static var alone := false
-# À dire sur la page Instances à sa prochaine ouverture (l'écran de départ a pu être refait entre-temps).
+# À dire une fois : dans OrbMeka Bureau, sur la page Instances ; dans le jeu, à son accueil (0.1.3.9). Les phrases vont donc aux deux endroits.
 static var news := ""
 
 static func on() -> bool:
@@ -176,11 +191,15 @@ static func on() -> bool:
 static func begin() -> void:
 	if on() or not Launcher.supported() or Launcher.root != "user://launcher":
 		return
+	if Desk.on():
+		_begin_desk()
+		return
 	var data := OS.get_user_data_dir()
 	var given := OS.get_environment(GIVEN_COMMON).replace("\\", "/")
 	var instance := OS.get_environment(GIVEN_INSTANCE).replace("\\", "/")
 	OS.unset_environment(GIVEN_COMMON)
 	OS.unset_environment(GIVEN_INSTANCE)
+	_read_launcher()
 	var launched := not given.is_empty() and DirAccess.dir_exists_absolute(given)
 	common = given if launched else data
 	_find_root(instance if launched else "")
@@ -218,6 +237,8 @@ static func _begin_alone() -> void:
 	_bring()
 	_leave_warning()
 	_make_own_folders()
+	if Desk.on():
+		_sweep_engine()
 	_sweep()
 	_clean_drafts()
 	# Ceux de « Réparer un autre dossier » (0.1.3.7), laissés par un programme arrêté en route.
@@ -231,8 +252,9 @@ static func _begin_alone() -> void:
 	var seen := str(kept.get("vue", ""))
 	var last := str(kept.get("choisie", ""))
 	var path := root.path_join(last)
-	# Une version du jeu jamais ouverte sur ce PC commence toujours dans « Mon jeu ».
-	if last.is_empty() or not Launcher.valid_version(seen) or Launcher.older(seen, Launcher.current_version()) or not is_instance(path) or too_new(path) or (address(path).is_empty() and not _stuck.has(_link_of(path))):
+	# Une version du jeu jamais ouverte sur ce PC commence toujours dans « Mon jeu » ; le bureau n'en est pas une.
+	var first := not Desk.on() and (not Launcher.valid_version(seen) or Launcher.older(seen, Launcher.current_version()))
+	if last.is_empty() or first or not is_instance(path) or too_new(path) or (address(path).is_empty() and not _stuck.has(_link_of(path))):
 		path = make_default()
 		if path.is_empty() and not (default_instance().is_empty() and mine_newer().is_empty()):
 			# Elle est là, mais pas lisible maintenant, ou rangée par une version plus récente : dit, et rien ne s'ouvre à sa place.
@@ -421,25 +443,33 @@ static func _enter(path: String) -> bool:
 # On vient d'entrer dans « Mon jeu » : plus ancienne que ce programme, elle passe toute seule à sa version ; plus récente, c'est demandé. Sinon, les anciens
 # mondes, tant que le joueur n'a pas répondu.
 static func _after_mine(path: String) -> void:
-	if not opens_here(path):
+	# Le bureau ne la change jamais de version tout seul : c'est au jeu. Il ne pose pas la question non plus pendant qu'on y joue.
+	if not Desk.on() and not opens_here(path):
 		after = OWN if Launcher.older(Launcher.current_version(), version_of(path)) else UPGRADE
-	elif asks_old_worlds():
+	elif asks_old_worlds(path) and not busy(path, false):
 		after = OLD_WORLDS
 
 # Windows refuse de préparer « Mon jeu » : le jeu doit s'ouvrir quand même, comme avant la 0.1.3.6. Montré une seule fois ; ensuite, seulement en
 # ouvrant la page Instances.
 static func _open_alone() -> void:
-	alone = true
 	chosen = ""
+	if Desk.on():
+		# Aucun jeu à ouvrir quand même : la page Instances dit pourquoi.
+		tell(last_error)
+		after = "instances"
+		return
+	alone = true
 	tell("%s\nLe jeu s'ouvre comme avant, avec les mondes du dossier OrbMeka." % last_error)
 	if _read(root.path_join(CHOICE)).get("sans_instance") != true:
 		after = "instances"
 		_keep({"sans_instance": true})
 
-const STILL_THERE := "Ce qui a été joué dans le dossier OrbMeka y est toujours : page Instances, « %s »." % MAIN
+const STILL_THERE := "Ce qui a été joué dans le dossier OrbMeka y est toujours : dans OrbMeka Bureau, page Instances, « %s »." % MAIN
 
 # On vient d'entrer (after : ce qui va s'ouvrir). La version du jeu la plus récente ouverte sur ce PC : une plus récente encore commencera dans « Mon jeu ».
 static func _note_seen() -> void:
+	if Desk.on():
+		return
 	var kept := _read(root.path_join(CHOICE))
 	var seen := str(kept.get("vue", ""))
 	if not Launcher.valid_version(seen) or Launcher.older(seen, Launcher.current_version()):
@@ -484,7 +514,7 @@ static func home_of_program(program := program_path) -> String:
 # Ouvert d'un double-clic depuis son instance (0.1.3.5, #445) : jamais les mondes d'une autre.
 static func _begin_at_home() -> bool:
 	var mine := home_of_program()
-	if mine.is_empty():
+	if mine.is_empty() or Desk.on():
 		return false
 	if _enter(mine):
 		if not opens_here(mine):
@@ -494,6 +524,155 @@ static func _begin_at_home() -> bool:
 		_note_seen()
 	_show_found()
 	return true
+
+# --- OrbMeka Bureau (0.1.3.9, #237) ---
+
+# Pourquoi il ne s'ouvre pas : une phrase pour le joueur. Rien n'a alors été écrit, et « common » reste vide (on : faux). "" : tout va bien.
+static var refused := ""
+# Ouvert avec les données d'une instance : ce qui devrait tenir lieu d'APPDATA (reopen). "" : rien à corriger, ou introuvable.
+static var way_out := ""
+# Un seul bureau à la fois : le signe qu'il tient dans Desk.PLACE. Le gardien n'appelle begin, qui le prend, qu'au moment de travailler, et le rend tout de suite après.
+const DESK_SIGN := "ouvert"
+static var _desk_file: FileAccess
+const DESK_OPEN := "OrbMeka Bureau est déjà ouvert : regarde dans la barre des tâches."
+
+# Son dossier de données est calculé : OS.get_user_data_dir lui donnerait « moteur ». Rien ne s'écrit avant de savoir que c'est le bon.
+static func _begin_desk() -> void:
+	OS.unset_environment(GIVEN_COMMON)
+	OS.unset_environment(GIVEN_INSTANCE)
+	OS.unset_environment(GIVEN_LAUNCHER)
+	way_out = ""
+	var home := (Desk.given(Desk.SANDBOX) if Desk.asked(Desk.SANDBOX) else OS.get_environment("APPDATA")).replace("\\", "/")
+	common = home.path_join(TAIL)
+	# Même lire remettrait un .tmp à sa place.
+	Folders.still = true
+	refused = _why_refused(home)
+	Folders.still = false
+	if refused.is_empty() and not take_desk():
+		refused = DESK_OPEN if Folders.Files.can_write(_desk_place()) else Folders.Files.CLOSED % "« %s »" % BUREAU
+	if not refused.is_empty():
+		common = ""
+		return
+	DirAccess.make_dir_recursive_absolute(common)
+	_find_root()
+	Launcher.root = common.path_join("launcher")
+	Launcher.sources = sources
+	if _warns():
+		waiting = true
+		return
+	_begin_alone()
+
+static func _why_refused(home: String) -> String:
+	if Desk.asked(Desk.SANDBOX):
+		if home.is_empty():
+			return "OrbMeka Bureau n'a rien ouvert : après « %s », il faut l'adresse d'un dossier." % Desk.SANDBOX
+		var dir := DirAccess.open(home) if home.is_absolute_path() and not home.contains("://") and DirAccess.dir_exists_absolute(home) else null
+		if dir == null:
+			return "OrbMeka Bureau n'a rien ouvert : le dossier « %s » est introuvable." % home
+		dir.include_hidden = true
+		if (dir.get_files() + dir.get_directories()).is_empty():
+			return "OrbMeka Bureau n'a rien ouvert : le dossier « %s » est vide, ou Windows ne le laisse pas lire." % home
+	elif not home.is_absolute_path():
+		return "OrbMeka Bureau n'a rien ouvert : Windows ne dit pas où sont tes données (APPDATA)."
+	var note := common.path_join(NOTE)
+	way_out = _home_around(common)
+	if not way_out.is_empty() or FileAccess.file_exists(note) or FileAccess.file_exists(note + ".tmp"):
+		var above := DirAccess.open(common.get_base_dir())
+		if way_out.is_empty() and above != null:
+			way_out = _home_around(above.read_link(common.get_file()))
+		# Là-bas aussi : se relancer ne servirait à rien.
+		if FileAccess.file_exists(way_out.path_join(TAIL).path_join(NOTE)):
+			way_out = ""
+		if way_out.is_empty():
+			return "« %s » n'a rien à faire dans le dossier « %s ». Rien n'a changé : mets ce fichier ailleurs, puis rouvre OrbMeka Bureau." % [NOTE, common]
+		return "OrbMeka Bureau s'est ouvert avec les données d'une instance. Rien n'a changé : ferme-le, puis ouvre-le depuis Windows."
+	return "Une version plus récente d'OrbMeka Bureau range tes dossiers autrement : ouvre-la. Rien n'a changé." if bureau_too_new() else ""
+
+# Ce qui tient lieu d'APPDATA autour d'une adresse qui passe par une instance, ou par son lien ; "" : elle n'y passe pas.
+static func _home_around(path: String) -> String:
+	for inside: String in [TAIL + "/launcher/" + LINKS, TAIL.get_base_dir() + "/" + FOLDER, TAIL.get_base_dir() + "/" + OLD_FOLDER]:
+		# Windows ne fait pas de différence entre majuscules et minuscules.
+		var at := path.to_lower().find("/%s/" % inside.to_lower())
+		if at > 0:
+			return path.left(at)
+	return ""
+
+static func _desk_place() -> String:
+	return common.get_base_dir().path_join(Desk.PLACE)
+
+# Un autre bureau est ouvert, ou le gardien travaille.
+static func desk_open() -> bool:
+	return on() and Folders.Files.held(_desk_place(), DESK_SIGN)
+
+# Faux : un autre l'a, ou Windows ne laisse pas écrire là. Celui qui se ferme en ce moment (il vient d'ouvrir une autre version du bureau) a le temps de le rendre ; et le
+# jeu, d'enlever ce dossier vide (_keep) juste avant qu'on y écrive.
+static func take_desk() -> bool:
+	if _desk_file != null:
+		return true
+	for time in range(8):
+		if not desk_open():
+			_desk_file = Folders.Files.hold(_desk_place(), DESK_SIGN)
+			if _desk_file != null and not desk_open():
+				return true
+			leave_desk()
+		OS.delay_msec(randi_range(10, 150))
+	return false
+
+# À la fermeture, à la fin du gardien, et avant d'ouvrir une autre version du bureau.
+static func leave_desk() -> void:
+	Folders.Files.release(_desk_file)
+	_desk_file = null
+
+# Ouvre OrbMeka Bureau, depuis le jeu ou depuis lui-même ; rend son numéro, ou -1. Jamais avec les données d'une instance : il prendrait « Mon jeu » pour le dossier
+# OrbMeka, et ferait un deuxième « OrbMeka-bureau », caché derrière son lien (essayé). words : ses mots (desk.gd) ; engine : options du moteur (« --headless »).
+static func run_desk(program: String, words: Array = [], engine: Array = []) -> int:
+	if not Desk.on():
+		return _run_desk(program, words, engine, home_of("")) if on() else -1
+	# Son bac à sable passe au suivant.
+	if Desk.asked(Desk.SANDBOX) and not Desk.SANDBOX in words:
+		words = words + [Desk.SANDBOX, Desk.given(Desk.SANDBOX)]
+	return _run_desk(program, words, engine, OS.get_environment("APPDATA"))
+
+# Le relance au bon endroit (way_out), avec les mêmes mots : il n'a plus qu'à se fermer. -1 : impossible, montrer « refused ».
+static func reopen(engine: Array = []) -> int:
+	if way_out.is_empty():
+		return -1
+	var words := Array(Desk.words)
+	var at := words.find(Desk.SANDBOX)
+	if at >= 0:
+		words[at + 1] = way_out
+	return _run_desk(program_path, words, engine, OS.get_environment("APPDATA") if at >= 0 else way_out)
+
+static func _run_desk(program: String, words: Array, engine: Array, home: String) -> int:
+	if not FileAccess.file_exists(program):
+		return -1
+	var before := OS.get_environment("APPDATA")
+	OS.unset_environment(GIVEN_COMMON)
+	OS.unset_environment(GIVEN_INSTANCE)
+	OS.unset_environment(GIVEN_LAUNCHER)
+	OS.set_environment("APPDATA", home.replace("/", "\\"))
+	var pid := OS.create_process(program, PackedStringArray(engine + ([] if words.is_empty() else ["--"] + words)))
+	OS.set_environment("APPDATA", before)
+	return pid
+
+# Un bureau ouvert avec les données d'une instance : le moteur a déjà fait ses dossiers derrière le lien, avant le premier script. Eux seuls s'en vont.
+static func _sweep_engine() -> void:
+	if not on():
+		return
+	var place := common.path_join("launcher").path_join(LINKS)
+	for name in DirAccess.get_directories_at(place) if DirAccess.dir_exists_absolute(place) else PackedStringArray():
+		var made := place.path_join(name).path_join(TAIL.get_base_dir()).path_join(BUREAU)
+		if Folders.names_in(made) == [Desk.ENGINE.get_file()] and Folders.names_in(made, true).is_empty() and not _is_link(made):
+			Launcher._remove_tree(made)
+
+# Vrai (et last_error) : on joue dans cette instance, ou dans une de ce dossier. Demandé juste avant d'y changer quelque chose : le bureau n'est dans aucune, donc
+# rien d'autre ne l'arrête. Le jeu, lui, tient déjà la sienne : pour lui, rien ne change. say : faux, last_error reste comme il est.
+static func busy(path: String, say := true) -> bool:
+	var why := last_error
+	var found: bool = Desk.on() and ([path] if is_instance(path) else _all(path)).any(func(each: String) -> bool: return held(each))
+	if not say:
+		last_error = why
+	return found
 
 # Ce que l'écran de départ doit ouvrir (after) : demander si l'instance passe à la version de ce programme.
 const OWN := "own"
@@ -734,7 +913,7 @@ static func _settle_versions(path: String) -> void:
 		return
 	var why := last_error
 	# Par son lien, comme partout : au bout d'une longue adresse, le moteur ne verrait plus les fichiers.
-	var data := "" if too_new(path) else data_of(path, true)
+	var data := "" if too_new(path) or busy(path) else data_of(path, true)
 	last_error = why
 	if data.is_empty():
 		return
@@ -833,7 +1012,7 @@ static func sources(version: String) -> Array:
 		var program := Launcher._program_in(folder)
 		if not program.is_empty():
 			result.append([program] + Array(DirAccess.get_files_at(folder)).map(func(file: String) -> String: return folder.path_join(file)).filter(func(file: String) -> bool: return file != program))
-	if version == Launcher.current_version() and OS.has_feature("template"):
+	if version == Launcher.current_version() and OS.has_feature("template") and not Desk.on():
 		var program := OS.get_executable_path()
 		result.append([program] + ["LICENCES.txt", "orbmeka_demarrage.dll"].map(func(file: String) -> String: return program.get_base_dir().path_join(file)).filter(func(file: String) -> bool: return FileAccess.file_exists(file)))
 	return result
@@ -844,13 +1023,13 @@ static func _places() -> Array:
 		result.append_array(ALL_VERSIONS.map(func(name: String) -> String: return path.path_join(name)).filter(DirAccess.dir_exists_absolute))
 	return result
 
-# Toutes les instances. Seulement les chemins : aucun instance.json lu.
-static func _all() -> Array:
+# Toutes les instances, ou celles d'un dossier. Seulement les chemins : aucun instance.json lu.
+static func _all(from := root) -> Array:
 	var result := []
-	var left := [root] if DirAccess.dir_exists_absolute(root) else []
+	var left := [from] if DirAccess.dir_exists_absolute(from) else []
 	while not left.is_empty():
 		var place: String = left.pop_front()
-		if place != root and is_instance(place):
+		if place != from and is_instance(place):
 			result.append(place)
 			continue
 		for name in DirAccess.get_directories_at(place):
@@ -866,7 +1045,7 @@ static func versions_on_pc() -> Dictionary:
 			for name in DirAccess.get_directories_at(place) if DirAccess.dir_exists_absolute(place) else PackedStringArray():
 				if not result.has(name) and Launcher.valid_version(name) and not Launcher._program_in(place.path_join(name)).is_empty():
 					result[name] = true
-		if OS.has_feature("template"):
+		if OS.has_feature("template") and not Desk.on():
 			result[Launcher.current_version()] = true
 	return result
 
@@ -919,7 +1098,34 @@ static func note_played(version: String) -> void:
 	if on() and chosen.is_empty():
 		_keep({"jouee": version, "programme": Launcher.current_version()})
 
+# Le jeu et le bureau la relisent, puis la récrivent (0.1.3.9) : chacun son tour, sinon le dernier effacerait ce que l'autre vient d'y mettre. Au bout d'une demi-seconde,
+# écrite quand même.
+const KEEP_SIGN := "note"
+
 static func _keep(values: Dictionary) -> void:
+	if not root.is_empty():
+		in_turn(_keep_now.bind(values))
+
+# Aussi pour les réglages du bureau (desk_options.gd). Rend ce que rend action.
+static func in_turn(action: Callable) -> Variant:
+	if not on():
+		return false
+	var place := _desk_place()
+	var turn: FileAccess
+	for time in range(Folders.Files.TRIES):
+		turn = Folders.Files.hold(place, KEEP_SIGN)
+		if turn != null and not Folders.Files.held(place, KEEP_SIGN):
+			break
+		Folders.Files.release(turn)
+		turn = null
+		OS.delay_msec(randi_range(1, 5) * Folders.Files.PAUSE)
+	var result: Variant = action.call()
+	Folders.Files.release(turn)
+	# Sans le bureau sur ce PC, ce dossier n'a rien d'autre. Windows n'enlève qu'un dossier vide.
+	DirAccess.remove_absolute(place)
+	return result
+
+static func _keep_now(values: Dictionary) -> void:
 	var file := root.path_join(CHOICE)
 	var kept := _read(file)
 	if kept.is_empty():
@@ -940,7 +1146,8 @@ static func data_of(path: String, by_address := false) -> String:
 static func index_of(path: String) -> String:
 	if gone(path):
 		return ""
-	if path == here:
+	# Le bureau n'est nulle part : « here », vide, n'y veut pas dire le dossier OrbMeka.
+	if path == here and not Desk.on():
 		return "user://worlds.json"
 	var data := data_of(path, true)
 	return "" if data.is_empty() else data.path_join("worlds.json")
@@ -990,9 +1197,9 @@ static func root_folder() -> String:
 # --- Choisir ---
 
 # Dans la version de ce programme ? Alors seulement il ouvre ses mondes et ses réglages.
-# "" : jamais les mondes du dossier OrbMeka, sauf si Windows ne laisse pas d'autre choix (alone).
+# "" : jamais les mondes du dossier OrbMeka, sauf si Windows ne laisse pas d'autre choix (alone). Le bureau (0.1.3.9) : jamais aucun.
 static func opens_here(path := chosen) -> bool:
-	return not on() or (alone if path.is_empty() else version_of(path) == Launcher.current_version() and (path == here or not unsure(path)))
+	return not Desk.on() and (not on() or (alone if path.is_empty() else version_of(path) == Launcher.current_version() and (path == here or not unsure(path))))
 
 # Une instance d'une autre version : ce programme lit les réglages du dossier OrbMeka, et n'ouvre aucun monde. Vrai : il lit maintenant d'autres
 # données, l'écran de départ doit être refait. Impossible (last_error) : rien ne change.
@@ -1047,16 +1254,21 @@ static func _stay_in(path: String) -> void:
 	Folders.Files.release(_open_file)
 	_open_file = null
 	here = path
-	if not path.is_empty():
-		_open_file = Folders.Files.hold(data_of(path, true).path_join("launcher"), Folders.OPEN_FILE)
+	var data := "" if path.is_empty() else data_of(path, true)
+	if not data.is_empty():
+		_open_file = Folders.Files.hold(data.path_join("launcher"), Folders.OPEN_FILE)
 
 # Vrai (et last_error) : ouverte dans une autre fenêtre, même sans partie. "" : une autre fenêtre y lance le jeu en ce moment.
-# launched : ce programme a été ouvert par un launcher, qui y est encore (0.1.3.4, 0.1.3.5) ou lui garde la place (reserve) : un autre peut y être, pas deux.
+# launched : ce programme a été ouvert par un launcher, qui y est encore (0.1.3.4, 0.1.3.5) ou lui garde la place (reserve) : lui peut y être, personne d'autre. Sans
+# son numéro (avant la 0.1.3.9), un autre peut y être, pas deux.
 static func held(path: String, launched := false) -> bool:
 	if not on() or (not path.is_empty() and not is_instance(path)):
 		return false
 	var folder := data_of(path, true).path_join("launcher")
-	if not Folders.Files.held(folder, Folders.OPEN_FILE) or (launched and _others_in(folder) < 2):
+	if not Folders.Files.held(folder, Folders.OPEN_FILE):
+		return false
+	var others := _others_in(folder) if launched else []
+	if launched and (others.size() < 2 if _launcher_pid <= 0 else others.all(func(file: String) -> bool: return file == "%s-%d.txt" % [Folders.OPEN_FILE, _launcher_pid])):
 		return false
 	last_error = _who(path, OPEN_ELSEWHERE)
 	return true
@@ -1084,11 +1296,11 @@ static func _why_not(path: String) -> String:
 		return "il n'y a plus de place sur le disque."
 	return "un autre programme s'en sert. Ferme les autres fenêtres d'OrbMeka, puis réessaie."
 
-# Combien d'autres programmes y sont.
-static func _others_in(folder: String) -> int:
+# Les signes des autres programmes qui y sont.
+static func _others_in(folder: String) -> Array:
 	return Array(DirAccess.get_files_at(folder)).filter(func(file: String) -> bool:
 		var place := folder.path_join(file)
-		return Folders.Files.is_sign(file, Folders.OPEN_FILE) and file != Folders.Files._held_name(Folders.OPEN_FILE) and DirAccess.remove_absolute(place) != OK and FileAccess.file_exists(place)).size()
+		return Folders.Files.is_sign(file, Folders.OPEN_FILE) and file != Folders.Files._held_name(Folders.OPEN_FILE) and DirAccess.remove_absolute(place) != OK and FileAccess.file_exists(place))
 
 # --- Un seul « Jouer » à la fois (0.1.3.6) ---
 
@@ -1102,6 +1314,8 @@ static var _kept_until := 0
 static func reserve() -> bool:
 	let_go()
 	last_error = ""
+	# Un autre programme a pu ranger ses mondes autrement depuis (une question restée à l'écran, un long zip) : à regarder à nouveau avant de lancer.
+	_arranged = []
 	if gone(chosen):
 		return false
 	# Dedans, ce programme la tient déjà.
@@ -1310,7 +1524,7 @@ static func _choose(path: String) -> void:
 	if not path.is_empty():
 		_settle_versions(path)
 	_note_return()
-	if not path.is_empty() and launcher_of(path) < DESK:
+	if not path.is_empty() and launcher_of(path) < DESK and not busy(path, false):
 		_note(path, {LAUNCHER_KEY: DESK})
 	_keep({"choisie": path.trim_prefix(root + "/")})
 
@@ -1323,6 +1537,8 @@ static func _note_return() -> void:
 # double, et surtout : un départ sans aucun effet préparé arrête parfois le moteur d'un coup (mesuré, instances ou pas, 0.1.2.6 comprise).
 # Le moteur crée ces dossiers une seule fois, à son départ : ils doivent exister avant que ce programme ne change de données.
 static func prepare_folders(data: String) -> void:
+	if not on() or data.is_empty():
+		return
 	var shared := common.path_join("shader_cache")
 	var place := data.path_join("shader_cache")
 	if data != common and (not DirAccess.dir_exists_absolute(place) or DirAccess.get_directories_at(place).is_empty()):
@@ -1331,7 +1547,9 @@ static func prepare_folders(data: String) -> void:
 		# Seulement un dossier vide, ou un lien qui ne mène plus nulle part.
 		DirAccess.remove_absolute(place)
 		_link(place, shared)
-	_make_same_folders(OS.get_user_data_dir().path_join("shader_cache"), data.path_join("shader_cache"))
+	# Le bureau ne change jamais de données, et ses effets à lui ne servent pas au jeu.
+	if not Desk.on():
+		_make_same_folders(OS.get_user_data_dir().path_join("shader_cache"), data.path_join("shader_cache"))
 	DirAccess.make_dir_recursive_absolute(data.path_join("vulkan"))
 
 static func _make_same_folders(from: String, to: String) -> void:
@@ -1347,7 +1565,10 @@ static func home_of(path: String) -> String:
 # Le lien par où le jeu ouvre une instance ; "" en cas d'échec. Le nom de son dossier vient du chemin : il mène toujours au même endroit.
 static func address(path: String) -> String:
 	var link := _link_of(path)
-	if is_instance(link) and _is_link(link):
+	if link.is_empty():
+		last_error = "OrbMeka ne sait pas où sont tes données : ferme-le, puis rouvre-le."
+		return ""
+	if _leads(link):
 		return link
 	# Un autre programme qui démarre au même instant peut enlever ce dossier encore vide (_sweep) : refait.
 	for time in range(3):
@@ -1358,13 +1579,19 @@ static func address(path: String) -> String:
 			last_error = "Une sauvegarde remise en place a laissé un double de « %s », et il est ouvert : ferme toutes les fenêtres d'OrbMeka, puis rouvre-le." % name_of(path)
 			return ""
 		_link(link, path)
-		if is_instance(link) and _is_link(link):
+		if _leads(link):
 			return link
 	last_error = "Windows n'a pas pu préparer « %s » : le disque de tes données accepte-t-il les liens ?" % name_of(path)
 	return ""
 
+# "" sans adresse de données (un bureau refusé) : une adresse vide voudrait dire le dossier du programme.
 static func _link_of(path: String) -> String:
-	return common.path_join("launcher").path_join(LINKS).path_join(path.md5_text().left(8)).path_join(TAIL)
+	return "" if not on() else common.path_join("launcher").path_join(LINKS).path_join(path.md5_text().left(8)).path_join(TAIL)
+
+# Ce lien mène à une instance encore là. Sa fiche peut ne pas se lire à cet instant (un antivirus) : le dossier au bout suffit, car couper le lien empêcherait le jeu qui
+# y joue d'enregistrer. Ouvert pour le savoir : d'un lien qui ne mène plus nulle part, dir_exists_absolute dit quand même qu'il est là (essayé).
+static func _leads(link: String) -> bool:
+	return _is_link(link) and (is_instance(link) or DirAccess.open(link) != null)
 
 static func _is_link(path: String) -> bool:
 	var dir := DirAccess.open(path.get_base_dir()) if DirAccess.dir_exists_absolute(path.get_base_dir()) else null
@@ -1409,7 +1636,7 @@ static func _set_aside(link: String, path := "") -> bool:
 		tell("Des mondes enregistrés au mauvais endroit par une ancienne version du jeu ont été retrouvés. Rien n'est effacé : ils sont dans « %s »." % kept.trim_prefix(common.get_base_dir() + "/"))
 	return true
 
-# À dire sur la page Instances, après ce qui attend déjà.
+# À dire une fois (news), après ce qui attend déjà.
 static func tell(text: String) -> void:
 	news = "\n".join([news, text]).strip_edges()
 
@@ -1498,11 +1725,11 @@ static func _unmark(path: String) -> bool:
 # Les liens des instances parties ailleurs s'en vont, avec leurs dossiers vides ; jamais ce qu'il y a derrière un lien.
 static func _sweep() -> void:
 	var place := common.path_join("launcher").path_join(LINKS)
-	if not DirAccess.dir_exists_absolute(place):
+	if not on() or not DirAccess.dir_exists_absolute(place):
 		return
 	for name in DirAccess.get_directories_at(place):
 		var path := place.path_join(name).path_join(TAIL)
-		if is_instance(path) and _is_link(path):
+		if _leads(path):
 			continue
 		DirAccess.remove_absolute(path)
 		if DirAccess.dir_exists_absolute(path) and not (DirAccess.get_directories_at(path).is_empty() and DirAccess.get_files_at(path).is_empty()):
@@ -1546,11 +1773,13 @@ static func launch(version: String, engine: Array = []) -> int:
 	var before := OS.get_environment("APPDATA")
 	OS.set_environment(GIVEN_COMMON, common)
 	OS.set_environment(GIVEN_INSTANCE, chosen)
+	OS.set_environment(GIVEN_LAUNCHER, "%d %s" % [OS.get_process_id(), version])
 	OS.set_environment("APPDATA", home.replace("/", "\\"))
 	var pid := Launcher.launch(version, engine + ["--", PLAY])
 	OS.set_environment("APPDATA", before)
 	OS.unset_environment(GIVEN_COMMON)
 	OS.unset_environment(GIVEN_INSTANCE)
+	OS.unset_environment(GIVEN_LAUNCHER)
 	# Une version plus récente : son panneau d'attention a déjà prévenu, et tout vient d'être sauvegardé (launcher_page.gd : _ask_backup, _zip_first).
 	if pid > 0 and Launcher.older(Launcher.current_version(), version):
 		note_warned(version)
@@ -1637,6 +1866,8 @@ static func _move(path: String, to: String) -> String:
 	if not _short_enough(path, to):
 		last_error = "Trop de dossiers les uns dans les autres : raccourcir un nom."
 		return ""
+	if busy(path):
+		return ""
 	var inside := not here.is_empty() and (here == path or here.begins_with(path + "/"))
 	if inside:
 		Folders.Files.release(_open_file)
@@ -1702,7 +1933,7 @@ static func set_version(path: String, version: String) -> String:
 	last_error = ""
 	if not is_instance(path) or not Launcher.valid_version(version) or too_new(path):
 		return ""
-	if not Folders.knows(version) and not _ready_for(path, version):
+	if (not Folders.knows(version) and not _ready_for(path, version)) or busy(path):
 		return ""
 	var name := name_of(path)
 	# Ses réglages aussi, rangés comme cette version les cherche.
@@ -1870,13 +2101,13 @@ const MOVED := "n'est plus à sa place"
 static func _tell_moved(noted: String, path: String, fresh: bool) -> void:
 	var name := noted.get_file()
 	if fresh and (is_instance(root) or Folders.once(root)):
-		tell("« %s » %s : ce qu'elle contenait est posé directement dans le dossier des instances (bouton du haut). Une nouvelle, vide, la remplace. Pour retrouver tes mondes : fais là un nouveau dossier, et mets-y « instance.json », « launcher », « parametres », « copie-des-mondes » et tout ce qui commence par « mondes »." % [name, MOVED])
+		tell("« %s » %s : ce qu'elle contenait est posé directement dans le dossier des instances (dans OrbMeka Bureau, page Instances, bouton du haut). Une nouvelle, vide, la remplace. Pour retrouver tes mondes : fais là un nouveau dossier, et mets-y « instance.json », « launcher », « parametres », « copie-des-mondes » et tout ce qui commence par « mondes »." % [name, MOVED])
 	elif fresh:
-		tell("« %s » %s : déplacée ou effacée dans l'explorateur ? Une nouvelle, vide, la remplace. Tes mondes sont restés dans son dossier, là où tu l'as mis (ou dans la corbeille de Windows) : remets-le dans le dossier des instances (bouton du haut), sous un autre nom, et il est de retour ici." % [name, MOVED])
+		tell("« %s » %s : déplacée ou effacée dans l'explorateur ? Une nouvelle, vide, la remplace. Tes mondes sont restés dans son dossier, là où tu l'as mis (ou dans la corbeille de Windows) : remets-le dans le dossier des instances (dans OrbMeka Bureau, page Instances, bouton du haut), sous un autre nom, et il est de retour." % [name, MOVED])
 	else:
 		var others := _all().filter(func(each: String) -> bool: return each != path and _is_marked(each)).map(func(each: String) -> String: return "« %s »" % name_of(each))
 		if not others.is_empty():
-			tell("« %s » %s : c'est « %s », jouée en dernier, qui est ouverte. Toujours dans cette page aussi : %s." % [name, MOVED, name_of(path), ", ".join(others)])
+			tell("« %s » %s : c'est « %s », jouée en dernier, qui est ouverte. Toujours dans Instances aussi : %s." % [name, MOVED, name_of(path), ", ".join(others)])
 		elif not _was_opened(path):
 			tell("« %s » %s : déplacée ou effacée dans l'explorateur ? C'est sa copie, « %s », qui est ouverte. Ce que tu as joué depuis est resté dans l'autre dossier." % [name, MOVED, name_of(path)])
 
@@ -1907,6 +2138,9 @@ static func _remark(path: String) -> bool:
 		if _is_away(path):
 			last_error = "« %s » est sur un disque qui n'est pas branché : branche-le, puis rouvre OrbMeka." % path.get_file()
 			return false
+		# On y joue : une prochaine fois.
+		if busy(path, false):
+			return is_instance(path)
 		var note := _note_to_write(path)
 		if note.is_empty():
 			return is_instance(path)
@@ -1969,15 +2203,24 @@ static func mine_newer() -> String:
 	if _all().any(func(path: String) -> bool:
 		var note := _read_note(path)
 		return _layout_in(note) > LAYOUT and (note.get(MINE_KEY) == true or path == _noted_mine())):
-		return "« %s » a été rangée par une version plus récente du jeu : ouvre-la avec cette version. Tes mondes y sont toujours." % MINE
-	return "Une version plus récente du jeu range tes instances autrement : ouvre-la pour retrouver tes mondes. Ils sont toujours là." if bureau_too_new() else ""
+		return "« %s » a été rangée par une version plus récente du jeu ou d'OrbMeka Bureau : ouvre-la avec cette version. Tes mondes y sont toujours." % MINE
+	return "Une version plus récente du jeu ou d'OrbMeka Bureau range tes instances autrement : ouvre-la pour retrouver tes mondes. Ils sont toujours là." if bureau_too_new() else ""
+
+# La version du jeu d'une « Mon jeu » toute neuve : celle de ce programme. Le bureau n'en est pas une : la plus récente déjà sur ce PC, sinon celle publiée avec lui
+# (« Jouer » la télécharge). Jamais une d'avant « Mon jeu ».
+static func _first_version() -> String:
+	var best := ""
+	for version: String in versions_on_pc() if Desk.on() else {}:
+		if not Launcher.older(version, MINE_SINCE) and (best.is_empty() or Launcher.older(best, version)):
+			best = version
+	return Launcher.current_version() if best.is_empty() else best
 
 static func _fill_draft(draft: String) -> bool:
 	_erase_draft(draft)
 	if Folders.wide(root.path_join(MINE + " (99)")) > MOST:
 		last_error = "Le dossier de tes données est rangé trop profond pour « %s »." % MINE
 		return false
-	if not _write(draft.path_join(NOTE), {"version": Launcher.current_version(), "creation": Time.get_datetime_string_from_system(), "rangement": LAYOUT, LAUNCHER_KEY: DESK, OLD_KEY: false, MINE_KEY: true}):
+	if not _write(draft.path_join(NOTE), {"version": _first_version(), "creation": Time.get_datetime_string_from_system(), "rangement": LAYOUT, LAUNCHER_KEY: DESK, OLD_KEY: false, MINE_KEY: true}):
 		return false
 	# Un disque sans liens : vu maintenant, rien n'est laissé derrière.
 	if address(draft).is_empty():
@@ -2110,6 +2353,8 @@ static func remove_folder(path: String) -> bool:
 		return false
 	if not only_instances(path):
 		last_error = "« %s » contient autre chose que des instances : rien n'a bougé. C'est peut-être une instance ou un monde abîmé : essaie « Réparer », sur le bureau." % path.get_file()
+		return false
+	if busy(path):
 		return false
 	var parent := path.get_base_dir()
 	var names := Folders.names_in(path)

@@ -22,6 +22,7 @@ func _ready() -> void:
 	showcase.name = "MenuShowcase"
 	add_child(showcase)
 	_build_interface()
+	_build_leaving()
 	get_viewport().size_changed.connect(fit_menus_to_window)
 	get_viewport().size_changed.connect(_home_window_resized)
 	fit_menus_to_window()
@@ -100,6 +101,7 @@ func _build_interface() -> void:
 	news_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	news_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	home.add_child(news_label)
+	_build_home_news(home)
 	play_button = _button("Jouer", home, func(): show_page("worlds"))
 	settings_button = _button("Paramètres", home, func(): show_page("settings"))
 	# 0.1.1.3 (#423, demande de l'utilisateur) : à la place d'« Informations » : les mêmes cases que dans Paramètres.
@@ -107,7 +109,7 @@ func _build_interface() -> void:
 	history_button = _button("Historique des versions", home, open_history)
 	# 0.0.4 : launcher puis Quitter, tout en bas (pas de Quitter dans un navigateur).
 	# 0.1.3.1 (#251) : le launcher n'est plus une page du jeu : il a son propre écran (scripts/launcher/).
-	launcher_button = _button("Aller au launcher", home, open_launcher)
+	_build_launcher_button(home)
 	quit_button = _button("Quitter le jeu", home, quit_game)
 	quit_button.visible = not OS.has_feature("web")
 	var history_page := _page(stack, "Historique des versions")
@@ -422,6 +424,9 @@ La graine et le terrain initial sont conservés." % Catalog.MAX_NAME_LENGTH])
 	# 0.0.8.1 (#188) : en Créatif seulement, revenir au point de départ (aussi : touche H par défaut).
 	home_button = _button("Revenir au point de départ", pause_page, go_home_from_pause)
 	pause_leave_button = _button("Retour aux mondes", pause_page, return_to_worlds)
+	# 0.1.3.9 (#237) : sur Windows, sans repasser par les menus ; ailleurs, on quitte depuis l'accueil.
+	pause_quit_button = _button("Quitter le jeu", pause_page, quit_game)
+	pause_quit_button.visible = GameDoor.on()
 	# 0.1.1.2 (#415, demande de l'utilisateur) : le jeu continue derrière le menu, ou vraie pause.
 	_add_choice_row(pause_page, "pause_continues")
 	setting_resets.pause_continues.visible = false
@@ -622,6 +627,7 @@ func show_page(next_page: String) -> void:
 		commands_panel.focus_first()
 	else:
 		play_button.grab_focus()
+		_arrive_home(previous_page == "home")
 
 func refresh_world_list(preferred_id: String = "") -> void:
 	if real_folders:
@@ -1071,7 +1077,7 @@ Son dossier (nom, graine, constructions) sera supprimé." % item.name])
 		delete_confirm_button.text = "🗑️ Confirmer la suppression" if copies == 0 else "🗑️ Tout supprimer, %s" % ("sa copie comprise" if copies == 1 else "ses %d copies comprises" % copies)
 	else:
 		var days: int = bin.days()
-		delete_message.text = "« %s » va dans la Poubelle, sur le bureau d'OrbMeka.\n%s" % [item.name, "Il y reste jusqu'à ce qu'on l'efface." if days == 0 else "Il y reste %d jours." % days]
+		delete_message.text = "« %s » va dans la Poubelle d'OrbMeka Bureau.\n%s" % [item.name, "Il y reste jusqu'à ce qu'on l'efface." if days == 0 else "Il y reste %d jours." % days]
 		delete_keep_button.text = "🗑️ À la Poubelle, garder ses copies ici"
 		delete_confirm_button.text = "🗑️ À la Poubelle" if copies == 0 else "🗑️ À la Poubelle, %s" % ("avec sa copie" if copies == 1 else "avec ses %d copies" % copies)
 	show_page("delete")
@@ -1498,6 +1504,7 @@ func return_to_worlds() -> void:
 # mondes ». Il a son propre catalogue en mémoire (test_catalog.gd) ; celui du joueur est mis de côté jusqu'au retour à l'accueil.
 var kept_catalog: RefCounted
 var pause_leave_button: Button
+var pause_quit_button: Button
 
 func in_test_world() -> bool:
 	return kept_catalog != null
@@ -1521,7 +1528,11 @@ func _leave_from_death(quit: bool) -> void:
 	show_page("home")
 
 # 0.1.3.3 (demande de l'utilisateur) : « Quitter le jeu » ramène au bureau, l'écran de départ ; sa croix rouge ferme OrbMeka.
+# 0.1.3.9 (#237) : sur Windows, le jeu enregistre, puis se ferme pour de bon (leaving.gd).
 func quit_game() -> void:
+	if leaving != null:
+		leaving.begin()
+		return
 	if is_instance_valid(active_world):
 		return_to_worlds()
 	leave_to_desk()
@@ -1698,7 +1709,8 @@ func _process(_delta: float) -> void:
 	var calm := quiet()
 	showcase.build_paused = not calm
 	_continue_history()
-	_process_loading()
+	if not is_leaving():
+		_process_loading()
 	# 0.0.9.20 (#327, D1) : le code du monde lu en arrière-plan, une fois les premières images affichées.
 	if not _world_asked and Engine.get_process_frames() > 2:
 		_world_asked = true
@@ -2049,7 +2061,10 @@ func _notification(what: int) -> void:
 		_send_combos(key_combos.release_all())
 		_keyboard_lost()
 	# 0.0.5 : partie enregistrée en quittant la fenêtre ou en la fermant (onglet du navigateur compris).
-	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_APPLICATION_PAUSED] and is_instance_valid(active_world):
+	# 0.1.3.9 (#237) : sur Windows, la croix de la fenêtre passe par leaving.gd, qui enregistre lui-même.
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and leaving != null:
+		leaving.begin()
+	elif what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_APPLICATION_PAUSED] and is_instance_valid(active_world) and not is_leaving():
 		store_rules()
 		active_world.save_now()
 	# 0.1.2.2 (#427) : sur le Web, seul WM_WINDOW_FOCUS_OUT arrive (autre onglet, autre fenêtre).

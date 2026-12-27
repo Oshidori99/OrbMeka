@@ -420,6 +420,11 @@ def instance_actuelle(boite):
 def rejouer(i, version=ACTUEL, monde="Accueil"):
     """Le joueur revient à cette version (0.1.3.5 ou plus) : dans l'instance, page Launcher, « Jouer » ; elle range les mondes et s'ouvre."""
     partie = i.joue(monde) | {"si_ouvert": True}
+    if version == ACTUEL:
+        # Depuis la 0.1.3.9, le launcher est OrbMeka Bureau : il lance le jeu, pour de vrai, dans un autre programme.
+        _, (vue, jouee) = Nouvelle.lancee(i, ACTUEL, ACTUEL, {"faire": "ecran_ouvrir"}, partie, **dans_l_instance(i, ACTUEL))
+        i.boite.verifie(vue["voulu"] == "home" and jouee["ok"], f"de nouveau en {numero(ACTUEL)} : {vue['voulu'] or vue}")
+        return
     entree, jouer, jouee = i.boite.jeu(version, {"faire": "ecran_entrer", "instance": i.place.as_posix()}, {"faire": "ecran_jouer", "version": numero(version)}, partie)
     i.boite.verifie(jouer.get("voulu") == "home" and jouee["ok"], f"de nouveau en {numero(version)} : {jouer.get('voulu') or jouer.get('dit') or entree}")
     if jouer.get("choisie"):

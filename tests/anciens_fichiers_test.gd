@@ -334,7 +334,7 @@ func _check_screen() -> void:
 	check(await until(func() -> bool: return again(before_id)), "« Continuer sans sauvegarder »: the screen is made again")
 	var next: Node = current_scene
 	next.set_process(false)
-	check(next.update_page == null and next.page == "launcher" or next.page == "start", "the desk, as usual: " + next.page)
+	check(next.update_page == null and next.page in ["launcher", "door"], "the game goes on, as usual (its door, or the question on the old worlds): " + next.page)
 	check(Instances.root == base.path_join(NEW) and Folders.names_in(base.path_join("OrbMeka-bureau/sauvegardes/completes")).is_empty() and next.settings.values.theme_mode == "light", "moved, without a backup, with the player's settings")
 	leave(next)
 
@@ -480,6 +480,7 @@ func _check_closed() -> void:
 # L'autre fenêtre : ce même essai, lancé en plus, qui fait la même chose à la même seconde.
 const TOGETHER := "--ensemble"
 const TURNS := 25
+const NOTES := 40
 
 func _other_window(args: PackedStringArray) -> void:
 	var index := args.find(TOGETHER)
@@ -488,8 +489,16 @@ func _other_window(args: PackedStringArray) -> void:
 	var made := []
 	for turn in range(TURNS):
 		made.append(change(turn, float(args[index + 1])))
+	note_all("autre", float(args[index + 1]))
 	Folders.write(args[index + 4], {"made": made})
 	quit()
+
+# Le jeu et OrbMeka Bureau notent ce qu'ils rangent dans le même fichier (0.1.3.9).
+func note_all(who: String, at: float) -> void:
+	while Time.get_unix_time_from_system() < at + TURNS * 0.25 + 1.0:
+		pass
+	for number in range(NOTES):
+		Rules.note("instances", "", who, "%s %d" % [who, number])
 
 func change(turn: int, at: float) -> String:
 	while Time.get_unix_time_from_system() < at + turn * 0.25:
@@ -512,6 +521,7 @@ func _check_two_windows() -> void:
 	var made := []
 	for turn in range(TURNS):
 		made.append(change(turn, at))
+	note_all("moi", at)
 	var end := Time.get_ticks_msec() + 20000
 	while OS.is_process_running(pid) and Time.get_ticks_msec() < end:
 		OS.delay_msec(20)
@@ -520,6 +530,10 @@ func _check_two_windows() -> void:
 	check(range(TURNS).all(func(turn: int) -> bool:
 		var path := Instances.root.path_join("I%d" % turn)
 		return Instances.version_of(path) == current and names.all(func(name: String) -> bool: return text(path.path_join("parametres").path_join(SettingsFiles.PLACES[name])) == "{\"%s\": %d}" % [name, turn])), "and no setting is lost")
+	var told := Rules.tidied().map(func(line: Dictionary) -> String: return line.vers)
+	var lost := ["moi", "autre"].map(func(who: String) -> int: return range(NOTES).filter(func(number: int) -> bool: return not "%s %d" % [who, number] in told).size())
+	check(lost == [0, 0], "both write in the same note: no line is lost: %s" % [lost])
+	check(not DirAccess.dir_exists_absolute(Instances._desk_place()), "and no folder is left for that")
 	check(not "disque" in Instances._why_not(Instances.here), "the disk is not blamed when it has room: " + Instances._why_not(Instances.here))
 
 func _check_long() -> void:

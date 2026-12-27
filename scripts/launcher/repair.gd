@@ -13,6 +13,7 @@ extends RefCounted
 # Une seule ligne peut se réparer : needed dit ce qui doit l'être avec elle. notes : ce qui est bon à savoir, sans être une panne.
 const Instances = preload("res://scripts/launcher/instances.gd")
 const Launcher = preload("res://scripts/menus/launcher.gd")
+const Desk = preload("res://scripts/launcher/desk.gd")
 const SettingsFiles = preload("res://scripts/menus/settings_files.gd")
 const Folders = preload("res://scripts/launcher/world_folders.gd")
 const Files = preload("res://scripts/launcher/safe_files.gd")
@@ -415,7 +416,7 @@ static func _in_use(place: Dictionary) -> bool:
 	for other: Dictionary in _places([]):
 		known.append_array(_programs_in(other.data).filter(_lives).map(func(program: Dictionary) -> int: return program.id))
 	var open := _open_programs()
-	return open.keys().any(func(id: int) -> bool: return open[id].contains("orbmeka") and not id in known)
+	return open.keys().any(func(id: int) -> bool: return open[id].contains("orbmeka") and not Launcher.is_desk(open[id]) and not id in known)
 
 # Les programmes qui disent y être : [{"id": leur numéro, "since": quand ils l'ont écrit}].
 static func _programs_in(data: String) -> Array:
@@ -436,7 +437,8 @@ static func _lives(program: Dictionary) -> bool:
 	if program.id == OS.get_process_id():
 		return false
 	var name: String = _open_programs().get(program.id, "")
-	return (name.contains("orbmeka") or name.contains("godot")) and _start_of(program.id) <= program.since + 2.0
+	# OrbMeka Bureau (0.1.3.9) n'est pas le jeu : il ne joue nulle part.
+	return (name.contains("orbmeka") or name.contains("godot")) and not Launcher.is_desk(name) and _start_of(program.id) <= program.since + 2.0
 
 # 0 : Windows ne le dit pas ; dans le doute, c'est lui.
 static func _start_of(id: int) -> float:
@@ -1645,7 +1647,8 @@ static func _look_astray(place: Dictionary, out: Array) -> void:
 static func _is_known(place: Dictionary, sub: String, here: String, name: String) -> bool:
 	var known := []
 	if place.bureau:
-		known = Instances.OWN_FOLDERS.values().map(func(path: String) -> String: return path.get_slice("/", 0)) + [Instances.SAVES, Instances.FOLDER.get_file()]
+		# Ceux d'OrbMeka Bureau aussi (0.1.3.9) : lui-même, ses autres versions, et ses journaux.
+		known = Instances.OWN_FOLDERS.values().map(func(path: String) -> String: return path.get_slice("/", 0)) + [Instances.SAVES, Instances.FOLDER.get_file(), Desk.PLACE.get_file(), Desk.ENGINE.get_file()]
 	elif sub.is_empty():
 		known = Instances.LISTS.values() + [Folders.COPIES, Folders.OLD_COPIES, "launcher", "parametres", "logs", "cache", "shader_cache", "vulkan", Instances.OLD_VERSIONS]
 	elif sub == "launcher":
@@ -1680,7 +1683,10 @@ static func _say_astray(place: Dictionary, folder: String, sure: bool, out: Arra
 			var home := Instances._versions_in(place.path)
 			var to: String = place.data.path_join(home).path_join(version)
 			var words := "La version %s du jeu n'est pas à sa place : « %s »." % [version, _in_place(place, folder)]
-			if place.bureau:
+			if Folders.names_in(folder, true).any(Launcher.is_desk):
+				# Posé là par le joueur : il n'ira jamais avec les versions du jeu.
+				_only_say(place, folder, words, "Rien n'est touché : %s est dedans. Sors-le de là, puis regarde encore." % Desk.PROGRAM, out)
+			elif place.bureau:
 				_only_say(place, folder, words, "Rien n'est touché : mets-la dans « %s », dans l'instance de ton choix." % Instances.VERSIONS, out)
 			elif not _is_free(place, to):
 				_only_say(place, folder, words, "Rien n'est touché : elle est déjà dans « %s »." % home, out)
@@ -2135,6 +2141,8 @@ static func _run(place: Dictionary, step: Dictionary, hold: Dictionary, saved: D
 	var now: Variant = _state_of(place, step)
 	if now == null or (step.before.keys() + now.keys()).any(func(file: String) -> bool: return now.get(file, "") != saved.get(file, "")):
 		return CHANGED
+	if _is_played(place, step):
+		return (OTHER if place.main else BUSY) + " " + CLOSE_IT
 	var wrong := _do(place, step, hold)
 	# La suivante part de là.
 	for file: String in step.before.keys() + now.keys():
@@ -2143,6 +2151,12 @@ static func _run(place: Dictionary, step: Dictionary, hold: Dictionary, saved: D
 	if after != null:
 		saved.merge(after, true)
 	return wrong
+
+# Le jeu vient peut-être de s'ouvrir là : demandé juste avant chaque changement (0.1.3.9 : OrbMeka Bureau n'est dans aucune instance, rien d'autre ne l'arrête). Une
+# instance mal placée se regarde elle-même.
+static func _is_played(place: Dictionary, step: Dictionary) -> bool:
+	var data: String = _data(step.folder) if step.do == "move" and step.what == "instance" else ("" if place.bureau else place.data)
+	return not data.is_empty() and Files.held(data.path_join("launcher"), Folders.OPEN_FILE)
 
 static func _do(place: Dictionary, step: Dictionary, hold: Dictionary) -> String:
 	match step.do:

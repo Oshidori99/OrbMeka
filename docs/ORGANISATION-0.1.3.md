@@ -3,7 +3,7 @@
 Le plan de la série, version par version, avec les choix déjà faits. À lire avant chaque version, et à mettre à jour dès qu'un choix change.
 Cases : [x] fait, [ ] à faire. Le détail reste dans les issues GitHub.
 
-Mis à jour le 27.12.2026. Dernière version publiée : 0.1.3.7 ; en cours : 0.1.3.8, puis 0.1.3.9.
+Mis à jour le 27.12.2026. Dernière version publiée : 0.1.3.8 ; en cours : 0.1.3.9.
 
 ## Les mots
 
@@ -301,41 +301,43 @@ Coupée en deux le 27.12, avec son accord : le zip d'abord (il protège les mond
 
 ## 0.1.3.9 : OrbMeka Bureau, le bureau à part, effort extra
 
-Tous les tests GitHub, et le grand test des données. **En pause depuis le 27.12.2026** (son choix) : commencée, pas enregistrée dans Git, à reprendre seulement quand il le dit ; état et suite dans l'issue #237. Publiée seulement avec son oui.
+Tous les tests GitHub, et le grand test des données. Reprise le 27.12.2026. Publiée seulement avec son oui.
 
-- [ ] La croix du bureau dit « Fermer OrbMeka Bureau » au survol, plus « Fermer OrbMeka » (demande de l'utilisateur, 26.12).
-- [ ] Un raccourci « Réparer OrbMeka », sur le bureau de Windows et dans le menu Démarrer (#476 ; son choix, 26.12).
-- [ ] `OrbMeka-Bureau.exe` : un fichier à part dans la Release, avec la page GitHub (#452) en même temps (son choix, 26.12).
-- [ ] **Instances et launcher séparés du jeu** (#237), effort extra : un deuxième logiciel, qui se met à jour tout seul et lance le jeu.
+- [x] La croix du bureau dit « Fermer OrbMeka Bureau » au survol, plus « Fermer OrbMeka » (demande de l'utilisateur, 26.12).
+- [x] Un raccourci « Réparer OrbMeka », sur le bureau de Windows et dans le menu Démarrer (#476 ; son choix, 26.12).
+- [x] `OrbMeka-Bureau.exe` : un fichier à part dans la Release, avec la page GitHub (#452) en même temps (son choix, 26.12).
+- [x] **Instances et launcher séparés du jeu** (#237), effort extra : un deuxième logiciel, qui se met à jour tout seul et lance le jeu.
       Le fermer (idée de l'utilisateur, 25.12, laissée pour ce moment-là) : la croix attend la fin de ce qui touche aux mondes (copies, rangement, changement de version du jeu), le dit à l'écran, puis
       ferme toute seule. Pareil avec des logiciels séparés : c'est le dernier qu'on quitte (le jeu ou Instances) qui finit ce travail avant de se fermer. La croix de Windows ferme aujourd'hui exactement comme celle du bureau : les faire attendre toutes les deux, plutôt que demander de n'utiliser que l'une.
-  - [ ] **Un seul logiciel pour les deux** (décidé par l'utilisateur, 26.12) : les instances sont aussi le launcher. On l'ouvre directement depuis Windows, sans passer par le jeu : on entre dans une
+  - [x] **Un seul logiciel pour les deux** (décidé par l'utilisateur, 26.12) : les instances sont aussi le launcher. On l'ouvre directement depuis Windows, sans passer par le jeu : on entre dans une
         instance (mondes, réglages), puis on choisit la version du jeu à ouvrir.
-  - [ ] **Une seule page de paramètres** pour Instances et Launcher (26.12), avec un réglage : « Fermer Instances / Launcher quand le jeu s'ouvre ? », Oui ou Non.
-  - [ ] **Oui** (26.12) : sa fenêtre se ferme, mais il reste en arrière-plan. Quand on quitte le jeu, il finit ce qui est important (copies, rangement des mondes), puis s'arrête tout seul.
-        À mesurer : la mémoire qu'il prend pendant la partie.
-  - [ ] **Il lance toutes les versions du jeu**, même les plus anciennes (demande de l'utilisateur, 26.12), avec leur panneau d'attention et une copie des mondes avant.
-  - [ ] **Sa version** : à partir de 0.1, comme ses applications (confirmé par l'utilisateur, 26.12). Avec un compteur du nombre total de versions : « 0.2 _ 2 » = la 0.2, deuxième version en tout.
+  - [x] **Une seule page de paramètres** pour Instances et Launcher (26.12), avec un réglage : « Fermer Instances / Launcher quand le jeu s'ouvre ? », Oui ou Non.
+  - [x] **Oui** (26.12) : sa fenêtre se ferme, mais il reste en arrière-plan. Quand on quitte le jeu, il finit ce qui est important (copies, rangement des mondes), puis s'arrête tout seul.
+        Mesuré : environ 70 Mo pendant la partie.
+  - [x] **Il lance toutes les versions du jeu**, même les plus anciennes (demande de l'utilisateur, 26.12), avec leur panneau d'attention et une copie des mondes avant.
+  - [x] (sauf le compteur) **Sa version** : à partir de 0.1, comme ses applications (confirmé par l'utilisateur, 26.12). Avec un compteur du nombre total de versions : « 0.2 _ 2 » = la 0.2, deuxième version en tout.
         Affiché à l'écran (son choix, 26.12), pour le bureau et pour chaque application, avec un petit bouton « Notes de mise à jour ».
         À chaque changement, Claude le lui dit : nom, ancien et nouveau numéro, petite note. S'il ne dit rien, le chiffre le plus à droite monte de 1 ; jamais de version majeure sans sa demande (27.12).
-  - [ ] **Le jeu propose OrbMeka Bureau** (demande de l'utilisateur, 26.12) : une seule fois par PC, à l'accueil d'`OrbMeka.exe`, « Télécharger » ou « Plus tard ». Refuser n'enlève rien.
+  - [x] **Le jeu propose OrbMeka Bureau** (demande de l'utilisateur, 26.12) : une seule fois par PC, à l'accueil d'`OrbMeka.exe`, « Télécharger » ou « Plus tard ». Refuser n'enlève rien.
   - [x] **Un dossier à lui** : fait dès la 0.1.3.6 (#463), `OrbMeka-bureau/`, à côté d'`OrbMeka`, instances comprises (choix de l'utilisateur, 26.12). Plus de nouveau dossier à chaque organisation : un numéro
         (`organisation.json`, et « rangement » dans `instance.json`), une sauvegarde avant (automatique pour un très gros changement), puis la mise à jour des fichiers.
-  - [ ] **Choisir la version du bureau et de ses applications, dès la toute première version (0.1)** (idée de l'utilisateur, 26.12 ; **voulu pour de bon, 27.12**) : un menu avec toutes les versions, anciennes
+  - [x] **Choisir la version du bureau et de ses applications, dès la toute première version (0.1)** (idée de l'utilisateur, 26.12 ; **voulu pour de bon, 27.12**) : un menu avec toutes les versions, anciennes
         et récentes. Depuis n'importe laquelle, même la première, on peut toujours aller dans une plus récente : la 0.1 doit donc déjà savoir trouver, télécharger et ouvrir des versions qui n'existent pas
         encore. Toujours aussi un bouton « Revenir à la plus récente ». Un vieux bureau ne touche pas aux rangements qu'il ne connaît pas, et le dit.
         À essayer avant de publier : une fausse version 0.2, aller dedans, revenir dans la 0.1, puis retourner dans la 0.2, avec et sans Internet.
         **Un seul choix** (son accord, 27.12) : une version du bureau vient avec ses applications de ce moment-là. À côté de chaque version, ses **notes de mise à jour** (sa demande, 27.12) : ce qui a changé
         dans le bureau et dans chacune de ses applications, avec leurs numéros ; à lire avant de choisir, aussi pour les versions plus récentes que celle ouverte.
-  - [ ] **Bac à sable pour un ancien bureau** (idée de l'utilisateur, 26.12) : il s'ouvre dans un dossier à lui, avec une copie, et ne touche jamais aux vraies instances. Donc, dès la première version à
+  - [x] (le mot `--dossier` ; pas encore de bouton) **Bac à sable pour un ancien bureau** (idée de l'utilisateur, 26.12) : il s'ouvre dans un dossier à lui, avec une copie, et ne touche jamais aux vraies instances. Donc, dès la première version à
         part, le bureau accepte qu'on lui dise quel dossier utiliser. Le nom du projet Godot ne doit pas être « OrbMeka-bureau » : le moteur mettrait ses journaux dans ce dossier.
   - [ ] **Réparer d'anciens dossiers du jeu avec un bureau tout neuf** (idée de l'utilisateur, 26.12, pour une prochaine version) : son dossier est complètement abîmé, il réinstalle OrbMeka, et
         « Réparer » s'occupe aussi des anciens dossiers (celui d'OrbMeka, d'anciennes instances, une sauvegarde), avec une copie avant d'y toucher.
-  - [ ] **« Réparer » reste dans le bureau** (décidé par l'utilisateur, 26.12), avec un raccourci Windows « Réparer OrbMeka » qui ouvre seulement cette page ; pas de troisième logiciel. Le bureau étant
+  - [x] **« Réparer » reste dans le bureau** (décidé par l'utilisateur, 26.12), avec un raccourci Windows « Réparer OrbMeka » qui ouvre seulement cette page ; pas de troisième logiciel. Le bureau étant
         toujours à jour, il répare aussi les fichiers d'une version du jeu plus récente que celle jouée.
-  - [ ] **Panneaux d'attention** (0.1.3.6) : il se met à jour tout seul, donc ses panneaux se voient quelle que soit la version du jeu jouée. Dans l'historique, un point « (panneau jaune) »,
+  - [x] (il se met à jour quand le joueur le veut, pas tout seul) **Panneaux d'attention** (0.1.3.6) : ses panneaux se voient quelle que soit la version du jeu jouée. Dans l'historique, un point « (panneau jaune) »,
         « (panneau orange) » ou « (panneau rouge) » à chaque version qui range les fichiers autrement ; toute la série 0.1.3 en a un d'office (scripts/launcher/version_signs.gd). Pour la 0.1.4 et
         après : seulement si le rangement change encore, pour qu'on les regarde toujours.
+- [x] « Revenir à OrbMeka Bureau quand je quitte le jeu », Oui ou Non, Oui au départ (sa demande, 27.12) ; et ce qui est important finit en arrière-plan quand on ferme (sa demande, 27.12).
+- [x] Une icône à lui, un écran (son choix, 27.12).
 - [ ] Avant de publier : refaire la partie du grand test des données qui touche aux copies, au rangement et au lancement (ce n'est plus le même programme qui les fait).
 
 **Étude faite avant le code (27.12, essais avec un vrai export, faux dossiers).** Conseils de Claude, pris par défaut ; ceux marqués « à lui dire » changent quelque chose pour le joueur :

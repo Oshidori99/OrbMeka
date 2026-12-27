@@ -1191,7 +1191,9 @@ static func still_open(note := return_path()) -> bool:
 		return false
 	var output := []
 	OS.execute("tasklist", ["/FI", "PID eq %d" % pid, "/FO", "CSV", "/NH"], output)
-	return "".join(output).to_lower().contains("orbmeka")
+	# Windows redonne les numéros : celui du jeu fermé peut être aujourd'hui celui d'OrbMeka Bureau (0.1.3.9).
+	var program := "".join(output)
+	return program.to_lower().contains("orbmeka") and not Launcher.is_desk(program)
 
 # Au retour : les réglages que l'ancienne version ne connaissait pas (elle les a oubliés en réécrivant ses listes) reviennent,
 # et les mondes joués là-bas attendent un choix. Renvoie les choix à faire. Une liste illisible, ou impossible à écrire : ce qui

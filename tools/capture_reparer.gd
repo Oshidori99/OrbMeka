@@ -4,6 +4,7 @@ extends SceneTree
 #   & '<Godot>' --path . --position 20000,20000 --resolution 1280x720 --script res://tools/capture_reparer.gd -- <dossier> [taille du texte] [dark ou light seulement]
 const Essais = preload("res://tools/essais.gd")
 const Launcher = preload("res://scripts/menus/launcher.gd")
+const Desk = preload("res://scripts/launcher/desk.gd")
 const Instances = preload("res://scripts/launcher/instances.gd")
 const Repair = preload("res://scripts/launcher/repair.gd")
 const Elsewhere = preload("res://scripts/launcher/repair_elsewhere.gd")
@@ -132,6 +133,8 @@ func _run() -> void:
 		var why: String = ZipFiles.pack(packed, zip)
 		if not why.is_empty():
 			printerr(why)
+	# « Réparer » n'est plus que dans OrbMeka Bureau (0.1.3.9).
+	Desk.forced = true
 	screen = load("res://scenes/start.tscn").instantiate()
 	screen.online = false
 	root.add_child(screen)

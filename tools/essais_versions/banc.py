@@ -275,6 +275,8 @@ class Boite:
         self.maisons = {}
         self.a_compter = []
         self.un_a_un = threading.Lock()
+        # Vrai : « actuel » s'ouvre comme OrbMeka Bureau, un programme à part (0.1.3.9, #237). Il l'est tout seul pour ce que seul le bureau sait faire (AU_BUREAU).
+        self.bureau = False
 
     # Les instances : dans OrbMeka-bureau/instances à partir de la 0.1.3.6 (#463), qui y amène, en s'ouvrant toute seule, celles de l'ancien dossier.
     @property
@@ -340,30 +342,55 @@ class Boite:
     launcher = jeu
 
     # Ce qu'un programme doit faire, et où il répond.
-    def demande(self, version, actions, comme="", depart=None):
+    def demande(self, version, actions, comme="", depart=None, bureau=False):
         with self.un_a_un:
             self.numero += 1
             demande = self.place / f"demande-{self.numero:02d}-{version}.json"
         sortie = demande.with_name(demande.name.replace("demande", "reponse"))
-        ecrire(demande, {"sortie": sortie.as_posix(), "numero": comme or (numero(version) if version == ACTUEL else ""), "actions": list(actions)} | ({"tuer_au_depart": depart} if depart else {}))
+        ecrire(demande, {"sortie": sortie.as_posix(), "numero": comme or (numero(version) if version == ACTUEL else ""), "actions": list(actions)} | ({"tuer_au_depart": depart} if depart else {}) | ({"bureau": True} if bureau else {}))
         return demande, sortie
 
     # Le vrai launcher d'une version (sur son écran, dans le jeu principal ou « dans » une instance) lance pour de vrai une autre version, qui fait ces actions, se
     # ferme, puis le launcher relit les mondes. Rend (ce qu'a vu le launcher, les réponses de la version lancée).
     # note : le nom qu'elle prend pendant la partie (« retour.json » si vide). ou : où est posé le programme. tuer : le launcher est tué en route ; None s'il l'a été.
-    def lance(self, launcher, version, *actions, dans=None, note="", comme="", programme="OrbMeka.exe", ou=None, tuer=None):
+    # gardien : son programme (OrbMeka-Bureau.exe) ; le launcher est OrbMeka Bureau, qui se ferme pendant la partie ; son gardien relit les mondes à sa place. Sinon, le bureau reste ouvert (réglage du joueur).
+    def lance(self, launcher, version, *actions, dans=None, note="", comme="", programme="OrbMeka.exe", ou=None, tuer=None, gardien=None):
         poser_programme(ou or self.principal / "launcher" / numero(version), programme)
+        fin = self.place / "partie-finie.txt"
+        if gardien:
+            fin.unlink(missing_ok=True)
+            actions = ({"faire": "attendre", "signe": (self.place / "partie-ouverte.txt").as_posix(), "fin": fin.as_posix()}, *actions)
         demande, sortie = self.demande(version, actions)
         journal = demande.with_suffix(".log")
-        etapes = [] if dans is None else [{"faire": "ecran_entrer", "instance": Path(dans).as_posix() if dans else ""}]
+        au_bureau = launcher == ACTUEL and (preparer(ACTUEL) / "scripts" / "launcher" / "desk_options.gd").exists()
+        etapes = [{"faire": "appeler", "script": "desk_options.gd", "fonction": "write", "avec": ["fermer_quand_le_jeu_s_ouvre", gardien is not None]}] if au_bureau else []
+        etapes += [] if dans is None else [{"faire": "ecran_entrer", "instance": Path(dans).as_posix() if dans else ""}]
         rendus = self.jeu(launcher, *etapes, {"faire": "ecran_lancer", "version": numero(version), "code": preparer(version).as_posix(),
-                          "demande": demande.as_posix(), "journal": journal.as_posix(), "note": note} | ({"tuer": tuer} if tuer else {}), comme=comme, programmes=2, mort=tuer is not None)
+                          "demande": demande.as_posix(), "journal": journal.as_posix(), "note": note} | ({"tuer": tuer} if tuer else {}) | ({"gardien": Path(gardien).as_posix()} if gardien else {}), comme=comme, programmes=2, mort=tuer is not None)
         if rendus is None:
             return None
+        if gardien:
+            # Le bureau est fermé, le jeu et le gardien tournent encore : la partie finit maintenant.
+            fin.write_text("")
+            if not self.verifie(rendus[-1].get("ferme") is True, f"le bureau s'est fermé pendant la partie {'' if rendus[-1].get('ferme') else rendus[-1]}".strip()):
+                raise RuntimeError(f"{self.nom} : le bureau ne s'est pas fermé")
+            self._attendre_gardien(rendus[-1]["programme"], sortie, journal)
         self._relire(version, journal, journal.read_text(encoding="utf-8", errors="replace") if journal.exists() else "")
         if not rendus[-1]["ok"] or not sortie.exists():
             raise RuntimeError(f"{self.nom} : {numero(version)} lancée par le launcher {comme or numero(launcher)} : {rendus[-1]}")
-        return rendus[-1], lire(sortie)["resultats"]
+        return rendus[-1], lire(sortie)["resultats"][1 if gardien else 0:]
+
+    def _attendre_gardien(self, programme, sortie, journal):
+        note, debut = self.appdata / f"gardien-{programme}.json", time.time()
+        fini = lambda: note.exists() and lire(note)["fini"]
+        while not (fini() and sortie.exists()) and time.time() - debut < 90:
+            time.sleep(0.1)
+        self.verifie(fini(), f"son gardien a fini tout seul, {time.time() - debut:.0f} s après la fin de la partie")
+        if note.exists() and not fini():
+            # Seulement celui-là, lancé ici.
+            subprocess.run(["taskkill", "/F", "/PID", str(lire(note)["gardien"])], capture_output=True)
+        dit = Path(str(journal) + ".gardien")
+        self._relire("bureau, son gardien", dit, dit.read_text(encoding="utf-8", errors="replace") if dit.exists() else "")
 
     def _relire(self, version, journal, dit):
         erreurs = [l.strip() for l in dit.splitlines() if "SCRIPT ERROR" in l or "ARRET" in l or "Parse Error" in l]
@@ -374,7 +401,9 @@ class Boite:
     def _conduire(self, version, actions, appdata, env, mort, comme, programmes, programme, depart=None):
         sur(appdata)
         sur(appdata / SUITE)
-        demande, sortie = self.demande(version, actions, comme, depart)
+        # Jamais dans une instance : le bureau n'y entre pas. Ce qu'il lance (lance) reste un jeu : sa demande ne passe pas par ici.
+        bureau = version == ACTUEL and not env.get("ORBMEKA_INSTANCE") and (self.bureau or any(a["faire"].startswith(AU_BUREAU) or a.get("quoi") in AU_BUREAU for a in actions))
+        demande, sortie = self.demande(version, actions, comme, depart, bureau)
         tout = {k: v for k, v in os.environ.items() if not k.upper().startswith("ORBMEKA")}
         local = self.place / "local"
         local.mkdir(exist_ok=True)
@@ -408,6 +437,10 @@ class Boite:
         rendu = self.jeu(version, action, instance=instance)[0]
         self.verifie(rendu["ok"], f"{action['faire']} {action.get('monde', action.get('nom', ''))} {rendu.get('erreur', '')}".strip())
         return rendu
+
+
+# Depuis la 0.1.3.9, le jeu n'a plus de launcher ni de page Instances : ces actions (le début de leur nom), et ces panneaux, sont ceux d'OrbMeka Bureau.
+AU_BUREAU = ("ecran_entrer", "ecran_version", "ecran_jouer", "ecran_lancer", "instance", "launcher", "instances")
 
 
 ESSAIS_FAITS = {}

@@ -5,6 +5,7 @@ extends SceneTree
 #   & '<Godot>' --path . --position 20000,20000 --resolution 1280x720 --script res://tools/capture_launcher_dossiers.gd -- <dossier> [taille du texte] [dark ou light seulement]
 const Essais = preload("res://tools/essais.gd")
 const Launcher = preload("res://scripts/menus/launcher.gd")
+const Desk = preload("res://scripts/launcher/desk.gd")
 const Instances = preload("res://scripts/launcher/instances.gd")
 const Folders = preload("res://scripts/launcher/world_folders.gd")
 const Copies = preload("res://scripts/world/world_copies.gd")
@@ -30,6 +31,8 @@ func shot(name: String) -> void:
 	print("CAPTURE ", name)
 
 func _run() -> void:
+	# Depuis la 0.1.3.9 (#237), cet écran est celui d'OrbMeka Bureau, un programme à part.
+	Desk.forced = true
 	var args := OS.get_cmdline_user_args()
 	folder = args[0] if args.size() > 0 else Essais.captures()
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(folder))
@@ -81,7 +84,6 @@ func _run() -> void:
 	current_scene = screen
 	if args.size() > 1 and args[1].is_valid_int():
 		screen.settings.values.text_px = float(args[1])
-	# Avec les anciennes versions du jeu, ce programme n'ouvre pas le jeu (0.1.3.6) : le launcher suffit.
 	while screen.launcher_page == null or screen.launcher_page.busy():
 		await process_frame
 	var names := Launcher.names_from_history(FileAccess.get_file_as_string(Launcher.LOCAL_HISTORY))

@@ -27,6 +27,10 @@ var _thread: Thread
 var _then := Callable()
 # Fermé pendant la sauvegarde : plus rien à montrer.
 var _leaving := false
+# Le joueur a fermé la fenêtre (0.1.3.9) : la sauvegarde se finit (busy_with), puis le programme s'arrête sans rien ranger ; la question reviendra.
+var closing := false
+var wrong := ""
+var _saving := false
 # Ce que le fil a fait, lu sur l'écran : [octets faits, en tout].
 var _step := [0, 0]
 var _shown := [-1, -1]
@@ -78,6 +82,8 @@ func back_up() -> void:
 	# Ici, pas dans le fil : « Arrêter » peut être cliqué avant qu'il commence.
 	backup.stopping = false
 	_step = [0, 0]
+	_saving = true
+	wrong = ""
 	questions.show_work(WORKING, "Tes mondes, tes instances et tes réglages sont copiés à part ; les originaux ne bougent pas.", func() -> void: backup.stopping = true)
 	var step := _step
 	_work(func() -> Variant:
@@ -86,17 +92,25 @@ func back_up() -> void:
 			step[1] = all)
 		return [path, backup.last_error]
 	, func(made: Variant) -> void:
-		if not made[0].is_empty() and backup.stopping:
+		_saving = false
+		if not made[0].is_empty() and closing:
+			ask("Tout est sauvegardé.")
+		elif not made[0].is_empty() and backup.stopping:
 			ask("La sauvegarde venait de finir : elle est gardée.")
 		elif not made[0].is_empty():
 			_answer()
 		elif backup.stopping:
 			ask("Sauvegarde arrêtée. Rien n'a changé.")
 		else:
+			wrong = "Rien n'a été sauvegardé : " + made[1]
 			_ask("Rien n'a été sauvegardé", made[1] + "\nTes dossiers n'ont pas bougé.", "Réessayer"))
 
 func working() -> bool:
 	return _thread != null
+
+# Pour « Je finis de … » ; "" : rien d'important. Un échec se voit dans la question qui suit.
+func busy_with() -> String:
+	return "sauvegarder tous tes dossiers" if _saving else ""
 
 func _work(work: Callable, then: Callable) -> void:
 	_then = then

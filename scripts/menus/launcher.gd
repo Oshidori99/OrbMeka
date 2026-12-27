@@ -4,6 +4,7 @@ extends RefCounted
 # 0.0.4.18 : dépôt public : passe directement par Internet (API GitHub, sans compte ni jeton) ;
 # GitHub CLI (gh), s'il est connecté, reste en secours (dépôt privé, Internet indisponible).
 # Les textes des versions viennent de docs/HISTORIQUE.txt : celui du jeu ouvert, complété par celui de main sur GitHub.
+const Desk = preload("res://scripts/launcher/desk.gd")
 const REPO := "Oshidori99/OrbMeka"
 # Dossier des versions installées (les tests en prennent un autre).
 static var root := "user://launcher"
@@ -191,6 +192,9 @@ static func played(path := played_path()) -> Array:
 	return data.filter(func(item): return item is String).slice(-PLAYED_MAX)
 
 static func note_played(version: String) -> void:
+	# Tenue un instant par un autre programme (0.1.3.9 : le jeu et le bureau) : l'écrire effacerait les autres versions.
+	if FileAccess.file_exists(played_path()) and FileAccess.open(played_path(), FileAccess.READ) == null:
+		return
 	var list := played()
 	list.erase(version)
 	list.append(version)
@@ -215,9 +219,14 @@ static func _program_in(path: String) -> String:
 	if dir == null:
 		return ""
 	for file in dir.get_files():
-		if file.get_extension().to_lower() in ["exe", SEALED] and not file.to_lower().contains("console"):
+		if file.get_extension().to_lower() in ["exe", SEALED] and not file.to_lower().contains("console") and not is_desk(file):
 			return path.path_join(file)
 	return ""
+
+# OrbMeka Bureau (0.1.3.9, #237) n'est jamais une version du jeu, même posé à côté d'une par le joueur : par ordre alphabétique, il passerait devant OrbMeka.exe.
+# Téléchargé deux fois aussi : « OrbMeka-Bureau (1).exe ».
+static func is_desk(words: String) -> bool:
+	return words.to_lower().contains(Desk.PROGRAM.get_basename().to_lower())
 
 # Le nom d'un programme là où il va (at : un dossier de versions du jeu).
 static func program_name(file: String, version: String, at: String) -> String:

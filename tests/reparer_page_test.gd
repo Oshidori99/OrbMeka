@@ -244,6 +244,8 @@ func _open_one() -> void:
 	_fill_here()
 	Launcher.sources = Instances.sources
 	Instances._keep({"mon_jeu": "Alpha"})
+	# 0.1.3.9 : les panneaux sont dans OrbMeka Bureau, qui n'est dans aucune instance.
+	Desk.forced = true
 	Instances.choose(alpha)
 	empty(alpha, ["A Un", "A Trois"])
 	page.hide()
@@ -255,7 +257,7 @@ func _open_one() -> void:
 	page = screen.option_pages.repair
 	page.pace = 0.0
 	await look()
-	check(Instances.here == alpha and page.place_buttons.has("Alpha"), "the open instance has two things to repair")
+	check(Instances.here.is_empty() and Instances.chosen == alpha and page.place_buttons.has("Alpha"), "the chosen instance has two things to repair")
 	page.place_buttons["Alpha"].pressed.emit()
 	page.question.change_buttons[0].pressed.emit()
 	choose("0.1.3.5")
@@ -271,6 +273,7 @@ func _open_one() -> void:
 	for node: Node in fresh:
 		root.remove_child(node)
 		node.free()
+	Desk.forced = null
 	page = Page.new()
 	root.add_child(page)
 

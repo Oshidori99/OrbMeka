@@ -9,6 +9,7 @@ const LauncherTheme = preload("res://scripts/launcher/launcher_theme.gd")
 const Notes = preload("res://scripts/launcher/launcher_notes.gd")
 const Worlds = preload("res://scripts/launcher/launcher_worlds.gd")
 const Instances = preload("res://scripts/launcher/instances.gd")
+const Desk = preload("res://scripts/launcher/desk.gd")
 const Folders = preload("res://scripts/launcher/world_folders.gd")
 const Signs = preload("res://scripts/launcher/version_signs.gd")
 const MenuImages = preload("res://scripts/menus/menu_images.gd")
@@ -39,6 +40,12 @@ const BAR_MS := 200
 const CAP := "0.1.3.2"
 const COPYING := "Copie des mondes…"
 const ARRANGING := "Rangement des mondes…"
+# Les mêmes, après « Je finis de … » (busy_with).
+const TO_COPY := "copier tes mondes"
+const TO_ARRANGE := "ranger tes mondes"
+const TO_READ := "relire tes mondes"
+const TO_SAVE := "tout sauvegarder"
+const TRASH := "res://scripts/launcher/trash_bin.gd"
 
 # Jouer à la version ouverte ; ouvrir les Paramètres ou les Mondes du jeu ; revenir à l'écran de départ.
 signal play_here
@@ -55,6 +62,8 @@ signal worlds_changed
 signal instance_chosen(moved: bool, then: String)
 # Un travail sur les mondes d'une instance (0.1.3.4) : combien de faits, sur combien ; all à 0 : on ne sait pas ; -1 : fini.
 signal progress(done: int, all: int)
+# Dans OrbMeka Bureau seulement (0.1.3.9, #237) : le jeu lancé d'ici a pris sa place dans l'instance, ou il tourne depuis une minute. Le bureau peut se fermer.
+signal played(pid: int)
 
 var launcher := Launcher.new()
 var library := Library.new()
@@ -115,6 +124,8 @@ var renaming := ""
 var thread: Thread
 var child := -1
 var window_mode := Window.MODE_WINDOWED
+# Partie finie : le bureau s'occupe lui-même de sa fenêtre (réglage « Revenir à OrbMeka Bureau… »). Vide : elle revient devant.
+var comes_back := Callable()
 var refreshed := false
 var _left: Array = []
 var _sizes := {}
@@ -295,16 +306,49 @@ func _size_of(version: String) -> int:
 var moving := false
 
 func busy() -> bool:
-	return thread != null or child != -1
+	return thread != null or child != -1 or closing
+
+# --- OrbMeka Bureau se ferme pendant un travail (0.1.3.9, #237, demande de l'utilisateur) : ce qui est commencé se finit, fenêtre réduite, puis il s'arrête ---
+
+# Vrai : rien de nouveau ne commence, et le jeu ne se lance plus.
+var closing := false:
+	set(value):
+		closing = value
+		if closing:
+			_next = Callable()
+			_then = Callable()
+			_opening = Callable()
+# La dernière chose importante qui a raté, en une phrase. "" : tout s'est bien passé, ou une autre a commencé depuis.
+var wrong := ""
+var _doing := ""
+
+# Ce qui touche aux mondes en ce moment, pour « Je finis de … ». "" : rien. Un téléchargement, une lecture ou une partie en cours ne comptent pas.
+func busy_with() -> String:
+	return _doing if thread != null else ""
+
+# --- On joue ailleurs (0.1.3.9, #237) : le jeu tient l'instance où il est, le bureau n'est dans aucune. Demandé juste avant d'y changer quelque chose ---
+
+# Pourquoi attendre ; "" : on n'y joue pas.
+func _why_wait(path: String) -> String:
+	return Instances._who(path, Instances.OPEN_ELSEWHERE) if Desk.on() and open_elsewhere(path) else ""
+
+# Avant de tout sauvegarder, dans un fil : un monde que le jeu enregistre au même instant serait copié à moitié. Par les vrais dossiers : aucun lien n'est fait.
+func _why_wait_all() -> String:
+	for path: String in [""] + Instances._all() if Desk.on() else []:
+		var folder := (Instances.common if path.is_empty() else path).path_join("launcher")
+		if Folders.Files.held(folder, Folders.OPEN_FILE) or _still_playing(folder):
+			return Instances._who(path, Instances.OPEN_ELSEWHERE)
+	return ""
 
 # --- La note du retour (world_copies.gd : before_launch), sous l'un de ses noms ---
 
 static func notes_in(folder: String) -> Array:
 	return [MAIN_PLAYING_FILE, PLAYING_FILE, RETURN_FILE].map(func(file: String) -> String: return folder.path_join(file)).filter(func(path: String) -> bool: return FileAccess.file_exists(path))
 
-# Écrite par le launcher qui a ouvert ce programme-ci : il la lira lui-même, une fois ce programme fermé.
+# Écrite par le launcher qui a ouvert ce programme-ci : il la lira lui-même, une fois ce programme fermé. Aucun n'ouvre le bureau : le même numéro, c'est Windows
+# qui lui a redonné celui du jeu fermé.
 static func _about_me(note: String) -> bool:
-	return int(Folders.read(note).get("programme", 0)) == OS.get_process_id()
+	return not Desk.on() and int(Folders.read(note).get("programme", 0)) == OS.get_process_id()
 
 # Celles que ce launcher doit lire.
 static func _to_read(folder: String) -> Array:
@@ -334,18 +378,19 @@ func _note_playing(pid: int, version: String) -> void:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(_copies.return_path()))
 
 # Ce programme-là est fermé : la note reprend son nom, avant d'être lue.
-func _bring_note_back(main := Instances.chosen.is_empty()) -> void:
+static func _bring_note_back(main := Instances.chosen.is_empty()) -> void:
 	var playing := _playing_path(main)
 	if not FileAccess.file_exists(playing) or _about_me(playing):
 		return
-	var wanted: String = _copies.return_path()
+	var copies: GDScript = load(COPIES)
+	var wanted: String = copies.return_path()
 	var note := Folders.read(playing)
 	if not FileAccess.file_exists(wanted):
 		_rename(playing, wanted)
 	elif note.is_empty():
 		# Illisible, elle ne remplace jamais une note qui se lit.
 		_rename(playing, playing + ".illisible")
-	elif _copies.Store.write_json(wanted, _copies._whole(joined(note, Folders.read(wanted))), true):
+	elif copies.Store.write_json(wanted, copies._whole(joined(note, Folders.read(wanted))), true):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(playing))
 
 static func _rename(from: String, to: String) -> bool:
@@ -369,9 +414,42 @@ static func joined(first: Dictionary, second: Dictionary) -> Dictionary:
 		note.version = second.version
 	return note
 
+# Une partie est finie, dans l'instance choisie : ses mondes à leur place, puis la note relue. Dans un fil. Sans rien de l'écran : le gardien (desk_guard.gd) fait
+# le même travail, bureau fermé. index : la liste des mondes ; playing(note) : le programme noté joue-t-il encore ; say(mots) : l'étape.
+# {"open": vrai : on y joue encore, ou un autre programme y travaille ; "wrong": pourquoi les mondes ne sont pas rangés}. Dans les deux cas, la note attend.
+static func read_return(index: String, playing: Callable, say := Callable()) -> Dictionary:
+	var chosen := Instances.chosen
+	var folder := Launcher.notes_folder()
+	# Ce programme-là a pu en lancer un autre avant de se fermer : tant qu'il joue, rien n'est relu.
+	# « Mon jeu » choisie, mais ouverte dans une autre fenêtre (Instances._enter) : elle les relira elle-même.
+	if (chosen != Instances.here and Instances.held(chosen)) or _to_read(folder).any(playing):
+		return {"open": true, "wrong": ""}
+	# Un seul à la fois (0.1.3.9) : la place est tenue comme pour lancer le jeu, sinon le bureau, son gardien ou un jeu qui s'ouvre liraient la même note ensemble.
+	if not Instances.reserve():
+		return _not_free()
+	var result := {"open": _to_read(folder).any(playing), "wrong": ""}
+	if not result.open:
+		# Sa version changée ailleurs entre-temps (0.1.3.4, #441) : ses mondes d'abord à leur place, sinon ceux qui n'y sont pas perdraient ce qui est noté.
+		if Instances.on() and not Instances.worlds_settled(chosen, Instances.version_of(chosen)):
+			if say.is_valid():
+				say.call(ARRANGING)
+			if not Instances.arrange_worlds(chosen, Instances.version_of(chosen)):
+				result.wrong = Instances.last_error
+		if result.wrong.is_empty():
+			_bring_note_back()
+			load(COPIES).after_return(index)
+	Instances.let_go()
+	return result
+
+# La place vient d'être refusée (Instances.reserve) : un autre programme y est, ou l'instance n'est plus là, et pourquoi.
+static func _not_free() -> Dictionary:
+	var why := Instances.last_error
+	var there := not Instances.gone(Instances.chosen) and not Instances.data_of(Instances.chosen, true).is_empty()
+	return {"open": there, "wrong": "" if there else why}
+
 # Une instance où joue encore une version lancée par un autre launcher, ou ouverte dans une autre fenêtre.
 func open_elsewhere(path: String) -> bool:
-	return _still_playing(Instances.data_of(path, true).path_join("launcher")) or Instances.held(path)
+	return Instances.held(path) or _still_playing(Instances.data_of(path, true).path_join("launcher"))
 
 # Les mondes servent-ils à une autre version, ou attendent-ils d'être relus après elle ? Le jeu ne les ouvre pas avant : deux
 # versions écriraient les mêmes fichiers. (Des choix remis à plus tard n'empêchent pas de jouer.)
@@ -380,10 +458,17 @@ func worlds_taken() -> bool:
 
 # Au calme, page cachée : les mondes relus avant que le jeu ne lise leur liste ; les choix seront demandés à l'ouverture.
 func read_worlds_quietly() -> void:
-	if busy() or not_arranged:
+	if busy() or not_arranged or Time.get_ticks_msec() < _look_again:
 		return
 	_later = true
-	_read_return()
+	# Le bureau, à côté d'une partie : son signe suffit à le savoir, sans rien faire bouger à l'écran.
+	if Desk.on() and Instances.held(Instances.chosen):
+		return
+	_read_return(true)
+
+# Une version du jeu d'avant la 0.1.3.4 ne pose pas de signe : il faut demander à Windows si elle joue encore, de temps en temps seulement.
+const LOOK_AGAIN_MS := 10000
+var _look_again := 0
 
 # La page s'ouvre pour les relire ; ensuite, sans question à poser, ce qui était demandé continue.
 func read_worlds_then(then: Callable) -> void:
@@ -411,6 +496,8 @@ func arrange_here(then := Callable()) -> void:
 		_opening = Callable()
 		var why := Instances.last_error
 		not_arranged = not ok
+		if not ok:
+			wrong = NOT_ARRANGED % why
 		_show_all_ready()
 		_refresh_status()
 		if not next.is_valid():
@@ -418,7 +505,10 @@ func arrange_here(then := Callable()) -> void:
 		if ok:
 			next.call()
 		else:
-			worlds.ask("Des mondes ne sont pas encore rangés", why + "\nRien n'est perdu.", [["Réessayer", arrange_here.bind(next)], ["Ouvrir le jeu quand même", next]]))
+			worlds.ask("Des mondes ne sont pas encore rangés", why + "\nRien n'est perdu.", [["Réessayer", arrange_here.bind(next)], ["Ouvrir le jeu quand même", next]])
+	, TO_ARRANGE)
+
+const NOT_ARRANGED := "Des mondes ne sont pas encore rangés : %s Rien n'est perdu."
 
 # --- Ouvrir, choisir un onglet ---
 
@@ -524,6 +614,11 @@ func _show_old_box() -> void:
 		old_box.set_pressed_no_signal(Instances.allows_old(Instances.chosen))
 
 func tick_old(on: bool) -> void:
+	var playing := _why_wait(Instances.chosen)
+	if not playing.is_empty():
+		_say(playing)
+		_show_old_box()
+		return
 	if not on:
 		if not Instances.allow_old(Instances.chosen, false):
 			_say(Instances.last_error)
@@ -640,10 +735,14 @@ func last_played() -> Array:
 			versions.push_front(mine)
 	return versions
 
+# Ce programme est cette version du jeu : il l'ouvre lui-même. Le bureau (0.1.3.9) n'en est aucune, même pas celle publiée avec lui : elle se télécharge et se lance.
+static func is_mine(version: String) -> bool:
+	return not Desk.on() and version == Launcher.current_version()
+
 # De la plus récente à la plus ancienne ; celle qui est ouverte y est toujours, même lancée d'ailleurs (zip, itch.io).
 func installed_versions() -> Array:
 	var versions := Launcher.installed().filter(func(version: String) -> bool: return not Launcher.executable(version).is_empty())
-	if Launcher.supported() and not Launcher.current_version() in versions and not not_here(Launcher.current_version()):
+	if Launcher.supported() and not Desk.on() and not Launcher.current_version() in versions and not not_here(Launcher.current_version()):
 		versions.append(Launcher.current_version())
 	versions.sort_custom(func(a: String, b: String) -> bool: return Launcher.older(b, a))
 	return versions
@@ -709,7 +808,7 @@ func _refresh_status() -> void:
 			total += _size_of(version)
 		# Deux lignes (0.1.3.8, #237, accord de l'utilisateur) : la version du jeu où l'on joue ici, et celle de ce programme, le launcher. Avant, « version ouverte »
 		# faisait croire que l'instance était dans la version du launcher.
-		status.text = "%s\nLauncher : %s · Versions du jeu %s : %s" % [_game_words(), Launcher.current_version(), _here_words(), size_text(total)]
+		status.text = "%s\nLauncher : %s · Versions du jeu %s : %s" % [_game_words(), Desk.APPS.launcher if Desk.on() else Launcher.current_version(), _here_words(), size_text(total)]
 
 func _game_words() -> String:
 	if not Instances.on():
@@ -768,7 +867,7 @@ func _add_row(version: String, parent: Node) -> void:
 		download = _image_button("launcher_plus" if near else "launcher_telecharger", ("Ajouter %s : déjà sur ce PC, rien à télécharger" % ("ici" if Instances.chosen.is_empty() else "à cette instance")) if near else "Télécharger sans jouer", row, download_version.bind(version))
 	var no_download := _empty_place(row) if download == null and picking.is_empty() and Launcher.supported() else null
 	var play := _image_button("launcher_jouer" if picking.is_empty() else picking.image, "", row, play_version.bind(version))
-	var here := version == Launcher.current_version()
+	var here := is_mine(version)
 	play.tooltip_text = "Jouer" if here or size > 0 or near else ("Télécharger et jouer" if Launcher.supported() else "Seulement dans le jeu pour Windows")
 	if not picking.is_empty():
 		play.tooltip_text = "Choisir cette version"
@@ -877,7 +976,7 @@ func _show_details(version: String, open: bool) -> void:
 	var size := _size_of(version)
 	var where_kept := "Sur ce PC" if Instances.chosen.is_empty() else "Dans cette instance"
 	var place := where_kept + " : " + size_text(size) if size > 0 else "Pas " + where_kept.left(1).to_lower() + where_kept.substr(1)
-	if version == Launcher.current_version():
+	if is_mine(version):
 		place = "La version de ce launcher" + ("" if size == 0 else " · " + place)
 	if not Instances.chosen.is_empty() and version == Instances.version_of(Instances.chosen):
 		place = "La version du jeu de cette instance · " + place
@@ -886,7 +985,7 @@ func _show_details(version: String, open: bool) -> void:
 	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	if size > 0:
 		row.open_folder = _image_button("launcher_ouvrir_dossier", "Ouvrir le dossier de cette version", line, open_version_folder.bind(version))
-		if version != Launcher.current_version() or not runs_from(version):
+		if not is_mine(version) or not runs_from(version):
 			row.remove = _image_button("launcher_corbeille", ("Supprimer du PC (%s) ; elle reste dans vos listes" if Instances.chosen.is_empty() else "Enlever de cette instance (%s) ; elle reste dans ses listes") % size_text(size), line, remove_version.bind(version))
 			_show_ready(version)
 	if library.is_saved(version) and not library.folders.is_empty():
@@ -1020,7 +1119,7 @@ func play_version(version: String) -> void:
 	if _refused(version):
 		return
 	if not picking.is_empty():
-		if version != Launcher.current_version() and not on_pc.has(version) and Launcher.executable(version).is_empty() and not is_published(version):
+		if not is_mine(version) and not on_pc.has(version) and Launcher.executable(version).is_empty() and not is_published(version):
 			_say("La version %s ne se télécharge pas." % version)
 			return
 		var done: Callable = picking.done
@@ -1031,7 +1130,7 @@ func play_version(version: String) -> void:
 		_ask_mine(version)
 		return
 	var other := not Instances.chosen.is_empty() and version != Instances.version_of(Instances.chosen)
-	if version == Launcher.current_version() and not other:
+	if is_mine(version) and not other:
 		play_here.emit()
 		return
 	if busy() or not Launcher.supported() or _ask_old(version, func() -> void:
@@ -1040,7 +1139,7 @@ func play_version(version: String) -> void:
 		return
 	if _ask_backup(version, play_version.bind(version)):
 		return
-	if version != Launcher.current_version() and Launcher.executable(version).is_empty():
+	if not is_mine(version) and Launcher.executable(version).is_empty():
 		download_version(version, true)
 	elif other:
 		_change_and_play(version)
@@ -1196,11 +1295,14 @@ func _start(version: String) -> void:
 		if seen.open:
 			_fail("Une autre version du jeu est encore ouverte : la fermer d'abord.")
 		elif not seen.wrong.is_empty():
-			_fail("Version %s pas lancée, les mondes ne sont pas encore rangés pour elle : %s Rien n'est perdu." % [version, seen.wrong])
+			_fail("Version %s pas lancée, les mondes ne sont pas encore rangés pour elle : %s Rien n'est perdu." % [version, seen.wrong], true)
+		elif closing:
+			_fail("")
 		elif Instances.on() and Instances.chosen.is_empty() and not seen.risk.is_empty() and Launcher.older(version, CAP):
 			_ask_danger(version, seen)
 		else:
-			_ask_copies(version, seen))
+			_ask_copies(version, seen)
+	, TO_ARRANGE)
 
 func _ask_copies(version: String, seen: Dictionary) -> void:
 	if seen.crowded.is_empty():
@@ -1219,6 +1321,13 @@ func _refused(version: String) -> bool:
 	var needed := "" if version == Launcher.current_version() else Signs.needs(launcher.entry_of(version).get("points", []), Launcher.older)
 	if needed.is_empty() or not Launcher.older(Launcher.current_version(), needed):
 		return false
+	if Desk.on():
+		worlds.ask_big("Ton OrbMeka Bureau est trop ancien pour cette version du jeu", "La version du jeu %s demande un launcher plus récent. Le tien est le %s : le suivant vient avec OrbMeka Bureau.\nRien n'a changé : tes mondes et tes versions du jeu restent là." % [version, Desk.APPS.launcher], [
+			["launcher_telecharger", "Mettre à jour OrbMeka Bureau", "Dans ses réglages", func() -> void:
+				worlds.close()
+				options_wanted.emit()],
+			["launcher_plus_tard", "Plus tard", "Rien ne change", worlds.close]])
+		return true
 	worlds.ask_big("Ton launcher est trop ancien pour cette version du jeu", "La version du jeu %s demande le launcher de la %s, ou un plus récent. Le tien est celui de la %s.\nRien n'a changé : tes mondes et tes versions du jeu restent là." % [version, needed, Launcher.current_version()], [
 		["launcher_telecharger", "Mettre à jour le launcher", "Ouvre la page officielle", func() -> void:
 			worlds.close()
@@ -1300,6 +1409,10 @@ func back_up() -> void:
 	# Ici, pas dans le fil : « Arrêter » peut être cliqué avant qu'il commence.
 	load(BACKUP).stopping = false
 	_wait(BACKING_UP, func() -> bool:
+		made.why = _why_wait_all()
+		made.path = ""
+		if not made.why.is_empty():
+			return false
 		var backup: GDScript = load(BACKUP)
 		made.path = backup.make(func(done: int, all: int) -> void: _say_step.call_deferred(BACKING_UP, done, all))
 		made.why = backup.last_error
@@ -1315,10 +1428,14 @@ func back_up() -> void:
 		if not ok and load(BACKUP).stopping:
 			_say("Sauvegarde arrêtée. Rien n'a changé.")
 		elif not ok:
-			worlds.ask("Rien n'a été sauvegardé", made.why, [["Réessayer", back_up]], "Fermer")
-		else:
-			_backed_up(made.path))
+			wrong = NOT_SAVED + " : " + made.why
+			worlds.ask(NOT_SAVED, made.why, [["Réessayer", back_up]], "Fermer")
+		elif not closing:
+			_backed_up(made.path)
+	, TO_SAVE)
 	worlds.show_work("Sauvegarde de tous tes dossiers", "Tes mondes, tes instances et tes réglages sont copiés à part ; les originaux ne bougent pas.", func() -> void: load(BACKUP).stopping = true)
+
+const NOT_SAVED := "Rien n'a été sauvegardé"
 
 # Fini : où elle est, et ce qui n'y est pas.
 func _backed_up(path: String) -> void:
@@ -1352,7 +1469,14 @@ func _risky(path: String, version: String) -> bool:
 		return false
 	var played := Launcher.played() if path == Instances.chosen else Launcher.played(Instances.data_of(path).path_join("launcher/versions-jouees.json"))
 	var last: String = "" if played.is_empty() else played[-1]
-	return version != last and (not sign_of(version).is_empty() or Launcher.older(version, last if not last.is_empty() else Instances.version_of(path)))
+	return version != last and (not sign_of(version).is_empty() or Launcher.older(version, last if not last.is_empty() else Instances.version_of(path))) and not (last.is_empty() and _nothing_yet())
+
+# Un nouveau joueur, dans le bureau (0.1.3.9) : aucun monde nulle part, rien dans la Poubelle. Sa toute première partie s'ouvre sans rien demander, comme quand le jeu
+# s'ouvrait lui-même.
+func _nothing_yet() -> bool:
+	return Desk.on() and ([""] + Instances._all()).all(func(path: String) -> bool:
+		var found := Instances.worlds_in(path)
+		return found.count == 0 and not found.unsure) and load(TRASH).summary() == "Vide"
 
 # Vrai : le zip se fait, ou une question est posée ; then ensuite, si le joueur continue ; stay(pourquoi) s'il s'arrête là. Faux : c'est déjà fait, continuer.
 # go_on : le mot du gros bouton.
@@ -1381,11 +1505,11 @@ func _ask_zip_place(plan: Dictionary, words := "") -> void:
 	var take := func(folder: String) -> void:
 		if folder.is_empty() or turn != _zip_turn or busy() or not worlds.is_visible_in_tree():
 			return
-		var wrong: String = zip.set_place(folder)
-		if wrong.is_empty():
+		var why: String = zip.set_place(folder)
+		if why.is_empty():
 			_zip(plan)
 		else:
-			_ask_zip_place(plan, wrong)
+			_ask_zip_place(plan, why)
 	var place: String = zip.place()
 	var proposed: String = zip.proposed()
 	var gone: bool = zip.missing()
@@ -1422,6 +1546,9 @@ func _make_zip(plan: Dictionary) -> void:
 	_backing_up = true
 	backup.stopping = false
 	_wait(ZIPPING, func() -> bool:
+		made.why = _why_wait_all()
+		if not made.why.is_empty():
+			return false
 		made.last = zip.up_to_date()
 		if made.last.is_empty():
 			made.path = zip.make(func(done: int, all: int) -> void: _say_step.call_deferred("%s %d %%" % [ZIPPING, int(done * 100.0 / maxi(1, all))], done, all))
@@ -1439,16 +1566,20 @@ func _make_zip(plan: Dictionary) -> void:
 			_already = "Déjà sauvegardé le %s." % _date_text(made.last.date)
 			_go_on(plan)
 		elif made.path.is_empty():
+			wrong = NOT_SAVED + " : " + made.why
 			_zip_failed(plan, made.why)
+		elif closing:
+			_stay(plan)
 		else:
 			worlds.show_saved("Tout est sauvegardé", "« %s » (%s)\nDans : %s" % [made.path.get_file(), size_text(FileAccess.get_size(made.path)), _shown_address(made.path.get_base_dir())], plan.go_on, _go_on.bind(plan),
-				func() -> void: Folders.Files.show(made.path.get_base_dir()), _stay.bind(plan)))
+				func() -> void: Folders.Files.show(made.path.get_base_dir()), _stay.bind(plan))
+	, TO_SAVE + " dans un zip")
 	worlds.show_work("Sauvegarde de tout OrbMeka", "Tes mondes, tes instances et tes réglages vont dans un zip ; les originaux ne bougent pas.", func() -> void: backup.stopping = true)
 
 const ZIPPING := "Sauvegarde dans un zip…"
 
 func _zip_failed(plan: Dictionary, why: String) -> void:
-	worlds.ask_big("Rien n'a été sauvegardé", why, [
+	worlds.ask_big(NOT_SAVED, why, [
 		["launcher_tout_sauvegarder", "Réessayer", "", _zip.bind(plan)],
 		["launcher_a_ranger", "Changer d'endroit", "", _ask_zip_place.bind(plan)],
 		["launcher_jouer", plan.go_on + " sans sauvegarde", "", _go_on.bind(plan)],
@@ -1583,6 +1714,10 @@ func ask_old_worlds(then := Callable(), words := "") -> void:
 	, func(_ok: bool) -> void:
 		_show_all_ready()
 		_refresh_status()
+		# Pas répondu : la question revient au prochain départ.
+		if closing:
+			worlds.close()
+			return
 		if not found.worlds.is_empty() or not found.whole or not found.unlisted.is_empty():
 			_show_old_worlds(found, then, words)
 			return
@@ -1596,7 +1731,8 @@ func ask_old_worlds(then := Callable(), words := "") -> void:
 		if pressed:
 			worlds.ask_big("Rien de nouveau à reprendre", "Tes anciens mondes sont déjà tous copiés dans « %s ».\n%s" % [Instances.name_of(mine), Instances.STILL_THERE], [["launcher_mon_jeu", "D'accord", "", go_on]])
 		else:
-			go_on.call())
+			go_on.call()
+	, TO_READ)
 
 func _show_old_worlds(found: Dictionary, then: Callable, words := "") -> void:
 	var count: int = found.worlds.size()
@@ -1650,18 +1786,18 @@ func _copy_old(found: Dictionary, ids: Array, then: Callable) -> void:
 		names[world.id] = world.name
 	_stopped = false
 	worlds.show_work("Copie dans « %s »" % Instances.name_of(found.mine), "Les originaux ne bougent pas.", func() -> void: _stopped = true)
-	send_worlds(ids.map(func(id: String) -> Array: return ["", id, names.get(id, "")]), found.mine, func(wrong: String) -> void:
-		var whole := wrong.is_empty() and not _stopped
+	send_worlds(ids.map(func(id: String) -> Array: return ["", id, names.get(id, "")]), found.mine, func(why: String) -> void:
+		var whole := why.is_empty() and not _stopped
 		_stopped = false
 		if whole:
 			Instances.answer_old_worlds("copies" if found.whole and found.unlisted.is_empty() and ids.size() == found.place.size() else "choisis", found.seen)
 			worlds.close()
-			if then.is_valid():
+			if then.is_valid() and not closing:
 				then.call()
 			return
 		# Ceux qui sont copiés le sont en entier ; la question revient pour les autres.
 		var left_out := "" if failed.is_empty() else ("1 monde n'a pas été copié : " if failed.size() == 1 else "%d mondes n'ont pas été copiés : " % failed.size())
-		ask_old_worlds(then, left_out + wrong))
+		ask_old_worlds(then, left_out + why))
 
 # La place d'un monde sur le disque, ses copies à part : un petit fichier y prend au moins 4 Ko.
 static func _place_of(folder: String, first := true) -> int:
@@ -1696,7 +1832,10 @@ static func back_words(path: String, version: String) -> String:
 		"Ceux des dossiers « Protégé » (%d) restent où ils sont : elle ne les voit pas.\n" % found.guarded if found.guarded > 0 else "", Folders.SINCE]
 
 func choose_instance(path: String, then := "instances") -> void:
-	if busy():
+	# Le bureau se ferme : la fin d'un travail note quand même où est l'instance, mais rien ne s'ouvre ensuite.
+	if closing:
+		then = "start"
+	elif busy():
 		return
 	not_arranged = false
 	var moved := Instances.choose(path)
@@ -1727,14 +1866,14 @@ func ask_new_instance(version: String, then := "instances", asked: ColorRect = w
 		var path := Instances.create(parent, words, version, settings)
 		if path.is_empty():
 			return Instances.last_error
-		send_worlds(picked, path, func(wrong: String) -> void:
-			if wrong.is_empty() and then != "instances":
+		send_worlds(picked, path, func(why: String) -> void:
+			if why.is_empty() and then != "instances":
 				choose_instance(path, then)
 			else:
 				# Créée depuis sa page : on n'y entre pas tout seul. Un monde manque : rien n'est lancé, et on peut réessayer.
 				if not failed.is_empty():
 					left = {"to": path, "worlds": failed}
-				Instances.news = wrong if not wrong.is_empty() else "« %s » est prête : la porte, sur sa ligne, y fait entrer." % Instances.name_of(path)
+				Instances.news = why if not why.is_empty() else "« %s » est prête : la porte, sur sa ligne, y fait entrer." % Instances.name_of(path)
 				instance_chosen.emit(false, "instances"))
 		return "")
 
@@ -1763,7 +1902,7 @@ func copy_everything(words: String, place: String, done: Callable) -> String:
 	if path.is_empty():
 		return Instances.last_error
 	not_listed = forgotten
-	send_worlds(picked, path, func(wrong: String) -> void: done.call_deferred(path, wrong))
+	send_worlds(picked, path, func(why: String) -> void: done.call_deferred(path, why))
 	return ""
 
 # Ce qui s'est passé pendant une action demandée ailleurs (page Instances).
@@ -1796,7 +1935,7 @@ func send_worlds(picked: Array, path: String, done: Callable) -> void:
 	moving = true
 	if not picked.is_empty():
 		Instances.note_copying(path, true)
-	var wrong := []
+	var missed := []
 	var batch := {}
 	_wait(COPYING, func() -> bool:
 		# Un monde qui ne se copie pas n'arrête pas les autres.
@@ -1809,24 +1948,31 @@ func send_worlds(picked: Array, path: String, done: Callable) -> void:
 			var from: Dictionary = indexes[each[0]]
 			if each[0].is_empty() and Instances.on() and _still_playing(Instances.common.path_join("launcher")):
 				from = {"index": "", "why": "une ancienne version du jeu vient de s'ouvrir avec ces mondes."}
+			elif not each[0].is_empty() and not from.index.is_empty():
+				from = {"index": from.index, "why": _why_wait(each[0])}
+				if not from.why.is_empty():
+					from.index = ""
 			if from.index.is_empty() or _copies.send(from.index, each[1], to_index, version, batch).is_empty():
-				wrong.append({"from": each[0], "id": each[1], "name": each[2] if each.size() > 2 else "", "why": from.why if from.index.is_empty() else _copies.last_error})
-		return wrong.is_empty()
+				missed.append({"from": each[0], "id": each[1], "name": each[2] if each.size() > 2 else "", "why": from.why if from.index.is_empty() else _copies.last_error})
+		return missed.is_empty()
 	, func(_ok: bool) -> void:
 		moving = false
 		if not picked.is_empty():
 			Instances.note_copying(path, false)
-		failed = wrong
+		failed = missed
 		placed_up = batch.get("up", [])
 		_show_all_ready()
 		_refresh_status()
 		if path == Instances.here:
 			worlds_changed.emit()
 		var reasons := []
-		for each: Dictionary in wrong:
+		for each: Dictionary in missed:
 			if not each.why in reasons:
 				reasons.append(each.why)
-		done.call(" ".join(reasons)))
+		if not reasons.is_empty():
+			wrong = "%s : %s" % ["Un monde n'a pas été copié" if missed.size() == 1 else "%d mondes n'ont pas été copiés" % missed.size(), " ".join(reasons)]
+		done.call(" ".join(reasons))
+	, TO_COPY)
 
 # Une autre version pour une instance : tous ses mondes sont copiés avant ; au retour d'une plus ancienne, le choix est le même
 # que d'habitude. 0.1.3.4 (#441) : puis ils vont là où cette version les cherche ; avant d'écrire sa version si elle ne connaît que les listes, après sinon.
@@ -1842,7 +1988,7 @@ func change_version(path: String, version: String, then := "instances") -> void:
 		return
 	# Le zip d'abord (0.1.3.8, #482) : ses mondes vont être rangés autrement, ou elle est risquée et on y joue ensuite (celle de ce programme : sans repasser par ici).
 	# Risquée, mais seulement choisie : il se fera en y jouant.
-	if can_zip() and (not Instances.worlds_settled(path, version) or (_risky(path, version) and (then == "play" or version == Launcher.current_version()))) \
+	if can_zip() and (not Instances.worlds_settled(path, version) or (_risky(path, version) and (then == "play" or is_mine(version)))) \
 			and _zip_first(path, version, PLAY if then == "play" else "Continuer", change_version.bind(path, version, then), _stays.bind(path)):
 		return
 	if not _upgrading.is_empty():
@@ -1876,14 +2022,16 @@ func change_version(path: String, version: String, then := "instances") -> void:
 		var now := Instances.set_version(path, version)
 		if now.is_empty():
 			var reason := Instances.last_error
-			_wait(ARRANGING, func() -> bool: return Instances.arrange_worlds(path, before), func(_back: bool) -> void: _not_changed(path, reason))
+			_wait(ARRANGING, func() -> bool: return Instances.arrange_worlds(path, before), func(_back: bool) -> void: _not_changed(path, reason), TO_ARRANGE)
 			return
 		var next := now if was_chosen else Instances.chosen
 		if to_lists:
 			_changed(now, next, then, "")
 		else:
 			_wait(ARRANGING, func() -> bool: return not open_now.call(now) and Instances.arrange_worlds(now, version), func(arranged: bool) -> void:
-				_changed(now, next, then, "" if arranged else why[0] if not why[0].is_empty() else Instances.last_error)))
+				_changed(now, next, then, "" if arranged else why[0] if not why[0].is_empty() else Instances.last_error)
+			, TO_ARRANGE)
+	, TO_COPY)
 
 # Dans un fil : une partie d'avant, jamais relue, l'est d'abord, tant que ses mondes sont là où cette version-là les a laissés. Sinon sa note attend,
 # et suit le dossier de l'instance.
@@ -1891,20 +2039,26 @@ func _read_note_of(path: String, index: String, version: String) -> void:
 	var folder := index.get_base_dir().path_join("launcher") if path != Instances.here else Launcher.notes_folder()
 	if _to_read(folder).is_empty() or not Instances.worlds_settled(path, version):
 		return
-	var before := Launcher.notes
-	Launcher.notes = folder
-	_bring_note_back(path.is_empty())
-	if _copies.waiting():
-		_copies.after_return(index)
-	Launcher.notes = before
+	# Un seul la lit à la fois : la place est tenue, comme dans read_return. Un autre y est : elle attend. Dedans, ce programme la tient déjà.
+	var inside := path == Instances.here and not path.is_empty()
+	var place := null if inside else Folders.Files.hold(folder, Folders.OPEN_FILE)
+	if inside or not Folders.Files.held(folder, Folders.OPEN_FILE):
+		var before := Launcher.notes
+		Launcher.notes = folder
+		_bring_note_back(path.is_empty())
+		if _copies.waiting():
+			_copies.after_return(index)
+		Launcher.notes = before
+	Folders.Files.release(place)
 
-# wrong : elle a sa nouvelle version, mais ses mondes ne sont pas tous rangés.
-func _changed(path: String, next: String, then: String, wrong: String) -> void:
+# why : elle a sa nouvelle version, mais ses mondes ne sont pas tous rangés.
+func _changed(path: String, next: String, then: String, why: String) -> void:
 	moving = false
 	_show_all_ready()
 	_refresh_status()
-	if not wrong.is_empty():
-		Instances.tell("« %s » est maintenant dans la version du jeu %s." % [Instances.name_of(path), Instances.version_of(path)] + " Ses mondes ne sont pas encore tous rangés : %s Rien n'est perdu, le jeu réessaiera à l'ouverture." % wrong)
+	if not why.is_empty():
+		wrong = "« %s » est maintenant dans la version du jeu %s." % [Instances.name_of(path), Instances.version_of(path)] + " Ses mondes ne sont pas encore tous rangés : %s Rien n'est perdu, le jeu réessaiera à l'ouverture." % why
+		Instances.tell(wrong)
 	elif not _upgrading.is_empty():
 		Instances.tell("« %s » est passée à la version du jeu %s. Ses mondes ont été copiés avant." % [Instances.name_of(path), Instances.version_of(path)])
 	if not _upgrading.is_empty():
@@ -1925,15 +2079,16 @@ func _stays(why: String, path: String) -> void:
 	_upgrading = ""
 	_fail((why + " « %s » reste dans la version du jeu %s." % [Instances.name_of(path), Instances.version_of(path)]).strip_edges())
 
-func _not_changed(path: String, wrong: String) -> void:
+func _not_changed(path: String, why: String) -> void:
 	moving = false
 	zipped = {}
 	_show_all_ready()
 	_refresh_status()
-	var words := "« %s » reste dans la version du jeu %s : %s" % [Instances.name_of(path), Instances.version_of(path), wrong]
+	var words := "« %s » reste dans la version du jeu %s : %s" % [Instances.name_of(path), Instances.version_of(path), why]
+	wrong = words
 	_say(words)
 	said.emit(words)
-	_not_upgraded(wrong)
+	_not_upgraded(why)
 	# Ouverte ici : le jeu relit où sont ses mondes.
 	if path == Instances.here:
 		worlds_changed.emit()
@@ -1944,12 +2099,24 @@ func _look_at_worlds(version: String) -> Dictionary:
 	seen.open = _still_playing(Launcher.notes_folder()) or Instances.held(Instances.chosen)
 	if seen.open:
 		return seen
+	# Un seul à la fois, comme read_return : un jeu qui s'ouvre lirait la même note, et ses mondes pendant qu'on les range.
+	if Instances.reserve():
+		# Lancé à l'instant par un autre, une version sans signe : seule sa note le dit.
+		seen.open = _still_playing(Launcher.notes_folder())
+		if not seen.open:
+			_look_inside(version, seen)
+		Instances.let_go()
+	else:
+		seen.merge(_not_free(), true)
+	return seen
+
+func _look_inside(version: String, seen: Dictionary) -> void:
 	# 0.1.3.4 (#441) : là où cette version les cherche ; jamais ceux du dossier OrbMeka.
 	if not Instances.worlds_settled(Instances.chosen, version):
 		_say_step.call_deferred(ARRANGING)
 		if not Instances.arrange_worlds(Instances.chosen, version):
 			seen.wrong = Instances.last_error
-			return seen
+			return
 	_bring_note_back()
 	if _copies.waiting():
 		_copies.after_return(worlds_index)
@@ -1958,7 +2125,6 @@ func _look_at_worlds(version: String) -> Dictionary:
 	seen.crowded = _copies.crowded(seen.risk)
 	# Une version plus récente, et aucun monde en danger : rien à copier ni à noter.
 	seen.needed = not seen.risk.is_empty() or not Launcher.older(Launcher.current_version(), version)
-	return seen
 
 func _copy_and_launch(version: String, seen: Dictionary, only_last: bool) -> void:
 	if busy():
@@ -1969,6 +2135,11 @@ func _copy_and_launch(version: String, seen: Dictionary, only_last: bool) -> voi
 	if not Instances.reserve() or _still_playing(Launcher.notes_folder()):
 		Instances.let_go()
 		_fail(Instances.last_error if not Instances.last_error.is_empty() else "Une autre version du jeu est encore ouverte : la fermer d'abord.")
+		return
+	# Passée à une autre version du jeu ailleurs, pendant la question ou le zip : ce qui a été regardé ne vaut plus, tout est repris du début.
+	if not Instances.chosen.is_empty() and Instances.version_of(Instances.chosen) != version:
+		Instances.let_go()
+		play_version(version)
 		return
 	if not seen.needed:
 		_launch(version)
@@ -1983,23 +2154,26 @@ func _copy_and_launch(version: String, seen: Dictionary, only_last: bool) -> voi
 			_launch(version)
 		else:
 			Instances.let_go()
-			_fail(_copies.last_error))
+			_fail(_copies.last_error, true)
+	, TO_COPY)
 
 func _launch(version: String) -> void:
 	# Partie ailleurs pendant la copie : rien ne se lance par-dessus le jeu.
 	Instances.last_error = ""
-	var pid: int = run_version.call(version) if is_visible_in_tree() else -1
+	var pid: int = run_version.call(version) if is_visible_in_tree() and not closing else -1
 	if pid == -1:
 		# Pas de partie là-bas : ce qui vient d'être noté pour le retour s'en va.
 		if _copies.waiting():
 			_copies.after_return(worlds_index)
 		Instances.let_go()
-		_fail(" ".join(["Impossible de lancer la version %s." % version, Instances.last_error]).strip_edges())
+		_fail("" if closing else " ".join(["Impossible de lancer la version %s." % version, Instances.last_error]).strip_edges())
 		return
 	_note_playing(pid, version)
 	library.note_played(version)
 	Instances.note_played(version)
 	child = pid
+	_playing = version
+	_told_played = false
 	zipped = {}
 	_message = _with_already("Version du jeu %s ouverte : ferme-la pour revenir ici." % version)
 	_already = ""
@@ -2007,41 +2181,43 @@ func _launch(version: String) -> void:
 	window_mode = get_window().mode
 	get_window().mode = Window.MODE_MINIMIZED
 
-func _fail(words: String) -> void:
+# important : un travail sur les mondes a raté ; le bureau, s'il se ferme, revient le dire.
+func _fail(words: String, important := false) -> void:
 	# Rien ne s'est lancé (encore ouverte ailleurs…) : la prochaine fois, le zip regarde encore si quelque chose a changé (0.1.3.8, #482).
 	zipped = {}
+	if important:
+		wrong = words
 	_show_all_ready()
 	_refresh_status()
 	_say(words)
 
-# Le programme est fermé, ou il l'était peut-être déjà à l'ouverture du launcher : les mondes sont relus.
-func _read_return() -> void:
+# Le programme est fermé, ou il l'était peut-être déjà à l'ouverture du launcher : les mondes sont relus. quiet : personne ne l'a demandé.
+func _read_return(quiet := false) -> void:
 	copies()
-	var chosen := Instances.chosen
-	var arranged := [true]
-	var why := [""]
+	var early := _early
+	_early = ""
+	var seen := {}
 	_wait("Lecture des mondes…", func() -> bool:
-		# Ce programme-là a pu en lancer un autre avant de se fermer : tant qu'il joue, rien n'est relu.
-		# « Mon jeu » choisie, mais ouverte dans une autre fenêtre (Instances._enter) : elle les relira elle-même.
-		if _still_playing(Launcher.notes_folder()) or (chosen != Instances.here and Instances.held(chosen)):
-			return false
-		# Sa version changée ailleurs entre-temps (0.1.3.4, #441) : ses mondes d'abord à leur place, sinon ceux qui n'y sont pas perdraient ce qui est noté.
-		if Instances.on() and not Instances.worlds_settled(chosen, Instances.version_of(chosen)):
-			_say_step.call_deferred(ARRANGING)
-			arranged[0] = Instances.arrange_worlds(chosen, Instances.version_of(chosen))
-			why[0] = Instances.last_error
-		if arranged[0]:
-			_bring_note_back()
-			_copies.after_return(worlds_index)
-		return true
+		seen.merge(read_return(worlds_index, note_open, func(words: String) -> void: _say_step.call_deferred(words)))
+		return not seen.open
 	, func(ok: bool) -> void:
 		var then := _then
 		_then = Callable()
 		# Pas rangés : la note attend ; ce qui était demandé dira pourquoi.
-		not_arranged = not arranged[0]
+		not_arranged = not seen.wrong.is_empty()
+		if not_arranged:
+			wrong = NOT_ARRANGED % seen.wrong
+		elif not early.is_empty():
+			wrong = early
+		if not ok and quiet and Desk.on():
+			# On y joue toujours : la liste ne se refait pas sous les yeux du joueur.
+			_look_again = Time.get_ticks_msec() + LOOK_AGAIN_MS
+			_show_all_ready()
+			_refresh_status()
+			return
 		if ok:
 			worlds_changed.emit()
-			if not _later and arranged[0]:
+			if not _later and not not_arranged:
 				_ask_worlds()
 		fill()
 		# Une liste de mondes illisible laisse la note en place : ne pas tourner en rond, le jeu dira ce qui ne va pas.
@@ -2053,7 +2229,8 @@ func _read_return() -> void:
 		if not ok:
 			_say("Une autre version du jeu est encore ouverte : la fermer d'abord.")
 		else:
-			_say(why[0]))
+			_say(seen.wrong if not_arranged else early)
+	, TO_READ)
 
 # Un choix par monde joué là-bas ; un monde qui n'est plus dans la liste n'a plus de choix à faire.
 func _ask_worlds(words := "") -> void:
@@ -2076,9 +2253,19 @@ func _ask_worlds(words := "") -> void:
 func choose_world(id: String, go_back: bool) -> void:
 	if busy():
 		return
+	var playing := _why_wait(Instances.chosen)
+	# La place est tenue jusqu'au bout : le jeu, ouvert d'un double-clic pendant ce temps, écrirait dans ce monde.
+	if playing.is_empty() and not Instances.reserve():
+		playing = Instances.last_error
+	if not playing.is_empty():
+		_ask_worlds(playing)
+		_say(playing)
+		return
 	worlds.wait("Le monde revient à avant…" if go_back else "")
 	_wait("", func() -> bool: return _copies.choose(worlds_index, id, go_back), func(ok: bool) -> void:
+		Instances.let_go()
 		var words: String = "" if ok else _copies.last_error
+		wrong = words
 		if go_back:
 			worlds_changed.emit()
 			var at: Dictionary = _copies.find(worlds_index, id)
@@ -2088,7 +2275,8 @@ func choose_world(id: String, go_back: bool) -> void:
 		_ask_worlds(words)
 		_show_all_ready()
 		_refresh_status()
-		_say(words))
+		_say(words)
+	, "remettre un monde comme avant" if go_back else TO_READ)
 
 # « 25/12/2026 à 14h30 » à partir de « 2026-12-25T14:30:00 ».
 static func _date_text(date: String) -> String:
@@ -2122,9 +2310,12 @@ func _work(work: Callable, done: Callable) -> void:
 		var ok: bool = work.call()
 		_finished.call_deferred(done, ok))
 
-# Pareil, avec un message en bas tant que ça dure.
-func _wait(words: String, work: Callable, done: Callable) -> void:
+# Pareil, avec un message en bas tant que ça dure. what : important, le bureau ne se ferme pas avant la fin (busy_with).
+func _wait(words: String, work: Callable, done: Callable, what := "") -> void:
 	_message = words
+	_doing = what
+	if not what.is_empty():
+		wrong = ""
 	_work(work, func(ok: bool) -> void:
 		_message = ""
 		if moving:
@@ -2146,7 +2337,16 @@ func _finished(done: Callable, ok: bool) -> void:
 		return
 	thread.wait_to_finish()
 	thread = null
+	_doing = ""
 	done.call(ok)
+
+# La version du jeu lancée d'ici, si « played » est parti, et ce qu'il faut dire si elle s'est arrêtée avant.
+var _playing := ""
+var _told_played := false
+var _early := ""
+# La place gardée pour le jeu lancé : regardée 10 fois par seconde, pas à chaque image (elle relit un dossier).
+const PLACE_MS := 100
+var _place_at := 0
 
 func _process(_delta: float) -> void:
 	if is_visible_in_tree():
@@ -2161,13 +2361,27 @@ func _process(_delta: float) -> void:
 		var next := _next
 		_next = Callable()
 		next.call()
-	if child != -1:
+	if child == -1:
+		return
+	if Time.get_ticks_msec() >= _place_at:
+		_place_at = Time.get_ticks_msec() + PLACE_MS
 		Instances.hand_over()
-	if child != -1 and not still_running.call(child):
+	if still_running.call(child):
+		# La place est rendue : le jeu y est, ou la minute est passée.
+		if Desk.on() and not _told_played and Instances._kept_file == null:
+			_told_played = true
+			played.emit(child)
+	else:
 		child = -1
+		# Fermé sans être jamais entré dans son instance, où il pose toujours son signe. Avant la 0.1.3.4, il n'en pose pas : rien à en dire.
+		if Desk.on() and not _told_played and not Instances.chosen.is_empty() and Folders.knows(_playing):
+			_early = "La version du jeu %s s'est fermée avant de s'ouvrir. Réessaie, ou télécharge-la à nouveau." % _playing
 		Instances.let_go()
-		get_window().mode = window_mode
-		get_window().grab_focus()
+		if comes_back.is_valid():
+			comes_back.call()
+		else:
+			get_window().mode = window_mode
+			get_window().grab_focus()
 		library.reload()
 		_later = false
 		_read_return()

@@ -1,8 +1,29 @@
-# OrbMeka™ — prototype 0.1.3.8
+# OrbMeka™ — prototype 0.1.3.9
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
 
 D'abord la série en cours, version par version ; puis le guide (« Lancer et choisir un monde »). Séries d'avant : [0.1.2](anciennes-versions/0.1.2.md) · [0.1.1](anciennes-versions/0.1.1.md) · [0.0.9](anciennes-versions/0.0.9.md) · [0.0.8](anciennes-versions/0.0.8.md) · [0.0.7](anciennes-versions/0.0.7.md) · [0.0.6](anciennes-versions/0.0.6.md) · [0.0.5](anciennes-versions/0.0.5.md) · [0.0.4](anciennes-versions/0.0.4.md) · [0.0.3](anciennes-versions/0.0.3.md) · [0.0.2](anciennes-versions/0.0.2.md). En deux lignes par version : [HISTORIQUE.txt](HISTORIQUE.txt).
+
+## 0.1.3.9 — OrbMeka Bureau, un programme à part du jeu
+Demandes de l'utilisateur (#237, #476, #452). La génération du terrain et les animaux ne changent pas. Aucun fichier du joueur ne change de place : les numéros de l'organisation des instances et du bureau
+restent les mêmes. Détail point par point : HISTORIQUE.txt (le jeu) et BUREAU-HISTORIQUE.txt (OrbMeka Bureau et ses applications) ; plan de la série : ORGANISATION-0.1.3.md ; détail technique : ORGANISATION.txt.
+- **Un projet, deux programmes** : le préréglage d'export « Bureau » (option `bureau`, réglages `.bureau` de project.godot, scène scenes/desk.tscn). Il n'emporte que ses fichiers : la liste est écrite par tools/bureau_fichiers.gd, et
+  tests/bureau_export_test.gd la vérifie. Un seul .exe, sans DLL, dessiné en gl_compatibility. L'exporter pour un essai : `py -3.13 tools/exporter_bureau.py`.
+- **« Suis-je le bureau ? »** : desk.gd (`on`, son numéro `VERSION`, ceux de ses applications `APPS`, et les mots `--gardien`, `--retour`, `--reparer`, `--dossier`, qui ne changent plus jamais).
+- **L'écran de départ sert à trois choses** (start_screen.gd) : le Web, comme avant ; OrbMeka Bureau ; et la porte du jeu, qui ne montre que ses questions. L'accueil du jeu qui propose le bureau : game_door.gd et desk_offer.gd.
+- **Pendant la partie** : desk_guard.gd, le même programme sans fenêtre. Il ne regarde qu'un fichier par seconde (avant la 0.1.3.4, le jeu n'en a pas : il demande à Windows, de plus en plus rarement) ; à la fin, il remet à leur place les mondes qui n'y sont pas.
+- **Fermer** : finish_first.gd (le bureau) et leaving.gd (le jeu) finissent d'abord ce qui est important, fenêtre réduite.
+- **Versions d'OrbMeka Bureau** : desk_versions.gd et sa page. Une nouvelle version ne prend la place fixe qu'après s'être ouverte elle-même : celle qui ne s'ouvre pas ne remplace jamais celle qui marche.
+- **Raccourcis** (« Réparer OrbMeka », et « OrbMeka Bureau » dans ses paramètres) : shortcut.gd écrit le fichier lui-même, sans autre programme, et seulement après un clic.
+- **Contreparties** : le premier téléchargement est celui du bureau, puis le jeu se télécharge dedans. Chaque version d'OrbMeka Bureau gardée sur le PC prend environ 114 Mo, plus autant pour celle de la place fixe. Sans OrbMeka Bureau, un monde mis à la Poubelle ne se reprend pas. Windows dit « Éditeur inconnu » au premier lancement, comme
+  pour le jeu. Le gardien prend environ 70 Mo de mémoire pendant la partie (mesuré). Un zip de plus se fait une fois, si le dernier contenait autre chose.
+- **Deux programmes sur les mêmes dossiers** : chacun tient l'instance où il travaille ; un seul bureau à la fois, même pendant un changement de version (desk_versions.gd : take_turn). Une version qui s'ouvre a 90 secondes. Un programme abîmé à sa place est réparé en ouvrant le même fichier téléchargé.
+- **Vraies anciennes versions du jeu**, avec OrbMeka Bureau sur le PC : `py -3.13 tools/essais_versions/essais.py --partie 7`.
+- **Limites** : Windows seulement. Pendant une partie lancée par OrbMeka Bureau, « Réparer » des versions du jeu 0.1.3.6 à 0.1.3.8 croit que le jeu est encore ouvert, et ne répare pas « Anciennes versions du jeu » : attendre la fin de la partie. Le moteur ne sait pas cacher sa fenêtre : elle est réduite. Les versions du jeu jusqu'à la 0.1.3.8 gardent leur bureau à l'intérieur.
+- **Pas vérifié** : un vrai antivirus, un disque vraiment plein, une coupure de courant, la mise en veille du PC pendant une partie, une vraie nouvelle version d'OrbMeka Bureau (essayée avec une fausse 0.2), le lien de téléchargement de la page GitHub avant la publication.
+- **Tests réussis** : bureau_apart, bureau_ecran, bureau_export, bureau_jouer, bureau_versions, deux_programmes, gardien, jeu_direct et raccourci (nouveaux), et les 69 autres essais du launcher, des instances, de « Réparer », de la Poubelle, des mondes et des menus. Trois relectures
+  à froid, dont une pour la vitesse. Banc des vraies anciennes versions (tools/essais_versions, parties 3 à 7), avec la vraie 0.1.3.8. Les deux vrais programmes : le bureau lance le jeu, se ferme, revient à la fin ; 5 mondes pareils, fichier par fichier.
+- **À tester** : « Jouer » dans OrbMeka Bureau, puis « Quitter le jeu » : le bureau revient devant ; son icône dans la barre des tâches ; le raccourci « OrbMeka Bureau ».
 
 ## 0.1.3.8 — Une sauvegarde de tout, dans un zip, avant une version risquée
 Demandes de l'utilisateur (#482, et les petits textes de #237). La génération du terrain et les animaux ne changent pas. Aucun fichier du joueur ne change de place : les numéros du bureau et des

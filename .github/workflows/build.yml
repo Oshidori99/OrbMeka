@@ -94,6 +94,18 @@ jobs:
           $GODOT --headless --path game --import || true
           $GODOT --headless --path game --export-release "Windows Desktop" "$PWD/out/windows/OrbMeka.exe"
           $GODOT --headless --path game --export-release "Web" "$PWD/out/web/index.html"
+          # OrbMeka Bureau (0.1.3.9, #237) : le deuxième programme du même projet, un seul fichier. Les versions d'avant ne l'ont pas.
+          DESK=""
+          if grep -q '^name="Bureau"' game/export_presets.cfg; then
+            DESK=$(sed -n 's/^const VERSION := "\([0-9.]*\)"$/\1/p' game/scripts/launcher/desk.gd)
+            test -n "$DESK"
+            mkdir -p out/bureau
+            $GODOT --headless --path game --export-release "Bureau" "$PWD/out/bureau/OrbMeka-Bureau.exe"
+            test -s out/bureau/OrbMeka-Bureau.exe
+            # Un seul fichier : rien d'autre à côté.
+            [ "$(ls out/bureau)" = "OrbMeka-Bureau.exe" ]
+          fi
+          echo "DESK=$DESK" >> "$GITHUB_ENV"
           test -s out/windows/OrbMeka.exe
           test -s out/web/index.html
           # Arrêt au premier lancement sous Windows (addons/demarrage_windows) : si la version a la DLL, elle doit être à côté du jeu.
@@ -104,6 +116,13 @@ jobs:
           if [ -f "$LICENCES" ]; then cp "$LICENCES" out/windows/LICENCES.txt; cp "$LICENCES" out/web/LICENCES.txt; fi
           (cd out/windows && zip -q "../OrbMeka-$VERSION-windows.zip" OrbMeka.exe $(ls LICENCES.txt orbmeka_demarrage.dll 2>/dev/null))
           (cd out/web && zip -q -r "../OrbMeka-$VERSION-web.zip" .)
+          # Le bureau : l'exe seul pour le joueur, et le même dans un zip pour sa mise à jour. Jamais un nom qui finit par « windows.zip » : les launchers déjà publiés le
+          # prendraient pour le jeu. Jamais dans le zip du jeu : ils l'ouvriraient à sa place.
+          if [ -n "$DESK" ]; then
+            if [ -f "$LICENCES" ]; then cp "$LICENCES" out/bureau/LICENCES.txt; fi
+            (cd out/bureau && zip -q "../OrbMeka-Bureau-$DESK.zip" OrbMeka-Bureau.exe $(ls LICENCES.txt 2>/dev/null))
+            cp out/bureau/OrbMeka-Bureau.exe out/OrbMeka-Bureau.exe
+          fi
           ls -l out
 
       - name: Release GitHub
@@ -111,14 +130,23 @@ jobs:
           # « Latest » seulement pour la version la plus récente.
           NEWEST=$(git -C ci ls-remote --tags origin 'v*' | sed 's#.*refs/tags/##; s#\^{}##' | sort -uV | tail -n1)
           LATEST=false; [ "$NEWEST" = "$TAG" ] && LATEST=true
-          if ! gh release view "$TAG" -R "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
-            gh release create "$TAG" -R "$GITHUB_REPOSITORY" --verify-tag \
+          # En haut des notes (#452) : quoi télécharger, et pourquoi. Le launcher, lui, lit docs/HISTORIQUE.txt.
+          NOTES=$(git -C game log -1 --format=%s)
+          if [ -n "$DESK" ]; then
+            LINK="https://github.com/$GITHUB_REPOSITORY/releases/latest/download/OrbMeka-Bureau.exe"
+            NOTES=$(printf '**Windows : télécharge [OrbMeka-Bureau.exe](%s)**. Il installe le jeu, garde tes mondes en sécurité, et tu choisis ta version du jeu.\n\n%s' "$LINK" "$NOTES")
+          fi
+          FILES=("out/OrbMeka-$VERSION-windows.zip" "out/OrbMeka-$VERSION-web.zip")
+          if [ -n "$DESK" ]; then FILES+=(out/OrbMeka-Bureau.exe "out/OrbMeka-Bureau-$DESK.zip"); fi
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload "$TAG" -R "$GITHUB_REPOSITORY" --clobber "${FILES[@]}"
+          else
+            # Avec ses fichiers : gh la garde en brouillon jusqu'au dernier envoyé. Publiée avant, le lien « latest » d'OrbMeka-Bureau.exe ne mènerait à rien.
+            gh release create "$TAG" "${FILES[@]}" -R "$GITHUB_REPOSITORY" --verify-tag \
               --title "OrbMeka $VERSION" \
-              --notes "$(git -C game log -1 --format=%s)" \
+              --notes "$NOTES" \
               --latest=$LATEST
           fi
-          gh release upload "$TAG" -R "$GITHUB_REPOSITORY" --clobber \
-            "out/OrbMeka-$VERSION-windows.zip" "out/OrbMeka-$VERSION-web.zip"
 
       - name: Publier sur itch.io
         if: env.BUTLER_API_KEY != '' && env.ITCH_TARGET != '' && (github.event_name == 'push' || inputs.itch)

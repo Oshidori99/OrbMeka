@@ -1,7 +1,8 @@
 @tool
 extends EditorExportPlugin
 # Export Windows seulement : ajoute orbmeka_demarrage.dll à côté d'OrbMeka.exe, et dit à Godot de la charger au tout début.
-# Pourquoi cette DLL : orbmeka_demarrage.c (arrêt brutal au premier lancement). Pas de fichier .gdextension dans le projet : Godot
+# Pourquoi cette DLL : orbmeka_demarrage.c (arrêt brutal au premier lancement). OrbMeka Bureau (0.1.3.9, #237) n'en a pas besoin : il dessine en OpenGL, sans arrêt
+# sur 154 premiers lancements, et reste ainsi un seul fichier. Pas de fichier .gdextension dans le projet : Godot
 # le chercherait aussi sous Linux (tests GitHub) et sur le Web, avec une erreur à chaque fois.
 const LIBRARY := "res://addons/demarrage_windows/orbmeka_demarrage.dll"
 const EXTENSION := "res://addons/demarrage_windows/orbmeka_demarrage.gdextension"
@@ -15,7 +16,7 @@ static func extension_text() -> String:
 	return "[configuration]\nentry_symbol = \"orbmeka_demarrage\"\ncompatibility_minimum = \"4.7\"\n\n[libraries]\nwindows.x86_64 = \"%s\"\n" % LIBRARY
 
 func _export_begin(features: PackedStringArray, _is_debug: bool, _path: String, _flags: int) -> void:
-	if not features.has("windows"):
+	if not features.has("windows") or features.has("bureau"):
 		return
 	if not FileAccess.file_exists(LIBRARY) or FileAccess.file_exists(LIST):
 		push_error("Démarrage de Windows : %s." % ("une autre extension a déjà sa liste, à compléter" if FileAccess.file_exists(LIST) else "DLL absente"))

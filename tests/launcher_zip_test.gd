@@ -2,6 +2,7 @@ extends "res://tests/launcher_panneaux_test.gd"
 # 0.1.3.8 (#482, demande de l'utilisateur) : le launcher fait tout seul un zip de tous les dossiers d'OrbMeka avant une version du jeu risquée : quand il le fait et quand
 # il ne le fait pas, où le ranger, « Arrêter », ce qui se passe s'il rate, un seul zip par clic, et rien qui se lance sans le joueur. Puis les deux lignes du bureau et du
 # launcher (#237). Le zip lui-même : sauvegarde_zip_test.gd. Tout dans un dossier d'essai, aucune version du jeu n'est lancée.
+const Desk = preload("res://scripts/launcher/desk.gd")
 const Zip = preload("res://scripts/launcher/zip_backup.gd")
 const LATER := "Plus tard, Rien ne change"
 const WHERE := "L'endroit proposé, Dans ton dossier de Windows"
@@ -435,19 +436,16 @@ func _check_double_click() -> void:
 	check(not page.worlds.visible, "later, a click is a click")
 
 # La version du jeu de l'instance, puis celle de ce programme : au bureau et dans le launcher.
+# Depuis la 0.1.3.9 (#237), ces panneaux ne sont que dans OrbMeka Bureau, un autre programme ; le jeu n'a qu'une porte.
 func _check_two_lines() -> void:
 	var path := Instances.root.path_join("Course")
+	Desk.forced = true
 	await open_in(path)
 	var version := Instances.version_of(path)
-	var mine := Launcher.current_version()
-	check(version != mine and page.status.text.begins_with("Instance : Course · Version du jeu : %s\nLauncher : %s · " % [version, mine]), "in the launcher: " + page.status.text)
+	var mine: String = Desk.APPS.launcher
+	check(version != Launcher.current_version() and page.status.text.begins_with("Instance : Course · Version du jeu : %s\nLauncher : %s · " % [version, mine]), "in the launcher: " + page.status.text)
 	page.free()
-	var screen: Node = load("res://scenes/start.tscn").instantiate()
-	screen.online = false
-	screen.settings = load("res://scripts/menus/user_settings.gd").new(trial.path_join("reglages.json"))
-	root.add_child(screen)
-	current_scene = screen
-	screen.set_process(false)
+	var screen := _open_screen()
 	check(screen.tile_notes.launcher.text == "Instance : Course\nVersion du jeu : %s\nLauncher : %s" % [version, mine] and screen.tile_notes.play.text == "Version du jeu : " + version, "on the desk: " + screen.tile_notes.launcher.text.replace("\n", " / "))
 	for size: Array in [[Vector2i(1280, 720), 14.0, path], [Vector2i(800, 450), 14.0, path], [Vector2i(1280, 720), 27.0, path], [Vector2i(800, 450), 27.0, ""]]:
 		root.size = size[0]
@@ -458,7 +456,11 @@ func _check_two_lines() -> void:
 			await process_frame
 		var out: Array = screen.tiles.keys().filter(func(id: String) -> bool: return [screen.tile_names[id], screen.tile_notes[id]].any(func(label: Label) -> bool: return label.visible and not screen.tiles[id].get_global_rect().encloses(label.get_global_rect())))
 		check(out.is_empty(), "nothing leaves its panel at %s, text %d, « %s »: %s" % [size[0], size[1], screen.tile_notes.play.text, out])
-	# On va jouer dans ce programme : le zip d'avant ne compte plus.
+	screen.free()
+	# Le jeu s'ouvre : le zip d'avant ne compte plus.
+	Desk.forced = null
+	Instances.chosen = path
+	screen = _open_screen()
 	Page.zipped = {"path": "", "version": OLDER}
 	screen.app = load("res://tests/launcher_zip_test.gd").Stand.new()
 	screen.wanted = "home"
@@ -468,6 +470,15 @@ func _check_two_lines() -> void:
 	screen.app = null
 	root.size = Vector2i(1280, 720)
 	screen.free()
+
+func _open_screen() -> Node:
+	var screen: Node = load("res://scenes/start.tscn").instantiate()
+	screen.online = false
+	screen.settings = load("res://scripts/menus/user_settings.gd").new(trial.path_join("reglages.json"))
+	root.add_child(screen)
+	current_scene = screen
+	screen.set_process(false)
+	return screen
 
 # À la place des menus du jeu.
 class Stand extends Control:

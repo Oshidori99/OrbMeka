@@ -10,6 +10,7 @@ const Repair = preload("res://scripts/launcher/repair.gd")
 const Instances = preload("res://scripts/launcher/instances.gd")
 const Folders = preload("res://scripts/launcher/world_folders.gd")
 const Launcher = preload("res://scripts/menus/launcher.gd")
+const Desk = preload("res://scripts/launcher/desk.gd")
 const Shelves = preload("res://scripts/world/world_shelves.gd")
 const Store = preload("res://scripts/world/world_store.gd")
 const Copies = preload("res://scripts/world/world_copies.gd")
@@ -338,8 +339,12 @@ func _data() -> void:
 
 func _several() -> void:
 	var bureau := far.get_base_dir().path_join(Instances.BUREAU)
+	# OrbMeka Bureau y est aussi (0.1.3.9) : lui-même, et ses journaux.
+	for place: String in [Desk.PLACE, Desk.ENGINE]:
+		put(far.get_base_dir().path_join(place).path_join("essai.txt"), "bureau")
 	var before := seen(trial.path_join("là-bas"))
 	var found := Elsewhere.examine(bureau)
+	check(Elsewhere._examine(bureau, "").others.is_empty(), "OrbMeka Bureau in it is known")
 	check(found.kind == "bureau" and found.worlds == 8 and found.parts.map(func(part: Dictionary) -> String: return part.name) == ["Dossiers", "Vieille"], "a bureau: %s" % [found.parts])
 	var result := bring(bureau, "Ancien PC")
 	check(result.made == [Instances.root.path_join("Ancien PC - Dossiers"), Instances.root.path_join("Ancien PC - Vieille")] and result.worlds == 8 and result.left.is_empty(), "one new instance for each: %s %s %s" % [result.made, Elsewhere.last_error, result.left])
@@ -388,6 +393,13 @@ func _backup() -> void:
 	for each: Dictionary in expected:
 		check(result.made.any(func(path: String) -> bool: return worlds(path) == each), "%s: back, whole" % [each.keys()])
 	check(seen(moved) == before, "the backup did not change")
+	# Faite par la 0.1.3.8 sur un PC qui a OrbMeka Bureau : elle ne le connaît pas, et l'a pris avec le reste.
+	for file: String in ["programme/OrbMeka-Bureau.exe", "programme/versions/0.2/OrbMeka-Bureau.exe", "moteur/logs/godot.log"]:
+		put(moved.path_join("bureau").path_join(file), "bureau")
+	found = Elsewhere.examine(moved)
+	check(found.kind == "backup" and found.worlds == 13 and found.parts.size() == 4, "a backup of 0.1.3.8, with OrbMeka Bureau in it: the same: %s %s" % [found.parts, found.why])
+	result = bring(moved, "S8")
+	check(result.made.size() == 4 and result.left == [Elsewhere.ASIDE % Backup.FOUND_PART] and expected.all(func(each: Dictionary) -> bool: return result.made.any(func(path: String) -> bool: return worlds(path) == each)), "and it comes back whole: %s %s" % [result.left, Elsewhere.last_error])
 	_point_at("là-bas")
 	for path: String in [long, saved]:
 		if inside(path):

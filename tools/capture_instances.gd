@@ -4,6 +4,7 @@ extends SceneTree
 #   & '<Godot>' --path . --position 20000,20000 --resolution 1280x720 --script res://tools/capture_instances.gd -- <dossier> [taille du texte] [dark ou light seulement]
 const Essais = preload("res://tools/essais.gd")
 const Launcher = preload("res://scripts/menus/launcher.gd")
+const Desk = preload("res://scripts/launcher/desk.gd")
 const Instances = preload("res://scripts/launcher/instances.gd")
 const Copies = preload("res://scripts/world/world_copies.gd")
 
@@ -30,7 +31,7 @@ func shot(name: String) -> void:
 var screen: Node
 var page: Control
 
-# L'écran du moment, prêt : entrer dans une instance de la version de ce programme le refait en entier. mode : "dark" ou "light".
+# L'écran du moment, prêt. mode : "dark" ou "light".
 func take(made: Node, mode: String) -> void:
 	screen = made
 	screen._build_instances()
@@ -38,16 +39,14 @@ func take(made: Node, mode: String) -> void:
 	var names := Launcher.names_from_history(FileAccess.get_file_as_string(Launcher.LOCAL_HISTORY))
 	screen.launcher_page.launcher.versions = Launcher.build_list(names.keys(), names)
 	screen.settings.values.theme_mode = mode
-	# Avec les anciennes versions du jeu, ce programme n'ouvre pas le jeu (0.1.3.6).
-	while (screen.app == null and screen._game_here()) or screen.launcher_page.busy():
+	while screen.launcher_page.busy():
 		await process_frame
 
-# Entre dans path, puis reprend l'écran refait.
+# Entre dans path (OrbMeka Bureau ne refait pas son écran).
 func enter(path: String, mode: String) -> void:
 	screen.open("instances")
-	var before := screen.get_instance_id()
 	page.enter(path)
-	while current_scene == null or current_scene.get_instance_id() == before:
+	while Instances.chosen != path:
 		await process_frame
 	await take(current_scene, mode)
 	screen.open("instances")
@@ -63,6 +62,8 @@ func counted() -> void:
 		await process_frame
 
 func _run() -> void:
+	# Depuis la 0.1.3.9 (#237), cet écran est celui d'OrbMeka Bureau, un programme à part.
+	Desk.forced = true
 	var args := OS.get_cmdline_user_args()
 	folder = args[0] if args.size() > 0 else Essais.captures()
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(folder))
@@ -241,11 +242,6 @@ func _run() -> void:
 		await shot("17_deux_fenetres" + suffix)
 		window = null
 		Instances.note_copying(essais, false)
-		screen.ask("home")
-		for name: String in ["home", "worlds", "settings", "create"]:
-			screen.app.show_page(name)
-			await shot("13_jeu_%s" % name + suffix)
-		screen.app.leave_to_desk()
 	# Le monde se lit peut-être encore sur un autre fil : fermer au milieu donne des erreurs.
 	if ResourceLoader.load_threaded_get_status("res://scenes/world.tscn") == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 		ResourceLoader.load_threaded_get("res://scenes/world.tscn")

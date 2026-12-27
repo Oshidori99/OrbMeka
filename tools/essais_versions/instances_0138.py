@@ -3,9 +3,10 @@
 import copy, zipfile
 from banc import *
 from instances_0136 import *
+from instances_0137 import PUBLIEES
 
 NOMS_ICI = ["zip"]
-PUBLIEES_ICI = ["0.1.3.7"]
+PUBLIEES_ICI = [v for v in PUBLIEES if v != "0.1.3.6"]
 
 
 @essai("zip", PUBLIEES_ICI, attend="0.1.3.7", court="z")

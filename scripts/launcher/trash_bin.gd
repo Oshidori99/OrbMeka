@@ -122,7 +122,9 @@ static func put_world(data: String, folder_of_world: String, copies: String, ite
 		# En un seul texte : ses nombres ne changent pas quand la note est récrite.
 		"ligne": JSON.stringify(item, "", true, true)}
 	var kept := ProjectSettings.globalize_path(copies) if not copies.is_empty() and DirAccess.dir_exists_absolute(copies) else ""
-	return _said(_alone(_put.bind(note, ProjectSettings.globalize_path(folder_of_world), kept)))
+	# Le bureau n'est dans aucune instance (0.1.3.9) : quelqu'un joue peut-être dans celle-ci. Regardé en dernier.
+	return _said(_alone(func() -> String:
+		return Instances.last_error if Instances.busy(path) else _put(note, ProjectSettings.globalize_path(folder_of_world), kept)))
 
 static func _put(note: Dictionary, from: String, copies: String, arrived := Callable()) -> String:
 	var place := _new_place()

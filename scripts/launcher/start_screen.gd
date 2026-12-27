@@ -4,6 +4,10 @@ extends Node
 # #444) ; « Réparer » sous Instances (0.1.3.6, #479). Il ne lit rien du jeu : il s'affiche tout de suite, sur PC comme sur le
 # Web. Ensuite, tant que le joueur ne fait rien, il prépare le launcher, puis le jeu (scenes/main.tscn) en dessous, caché.
 # Un clic passe toujours avant : ce qui est demandé est préparé d'abord.
+# 0.1.3.9 (#237, demande de l'utilisateur), trois cas :
+# - le Web (et tout ce qui n'a pas d'instances) : comme avant ;
+# - OrbMeka Bureau (desk.gd), un programme à part : tous ces panneaux, mais jamais le jeu, que le launcher ouvre dans son propre programme ;
+# - le jeu sur Windows : seulement une porte (_door). Son accueil s'ouvre tout de suite ; s'il y a une question, elle se montre seule, puis le jeu s'ouvre.
 const UiTheme = preload("res://scripts/menus/ui_theme.gd")
 const UserSettings = preload("res://scripts/menus/user_settings.gd")
 const MenuImages = preload("res://scripts/menus/menu_images.gd")
@@ -11,6 +15,7 @@ const LauncherTheme = preload("res://scripts/launcher/launcher_theme.gd")
 const LauncherPage = preload("res://scripts/launcher/launcher_page.gd")
 const Instances = preload("res://scripts/launcher/instances.gd")
 const InstancesPage = preload("res://scripts/launcher/launcher_instances.gd")
+const Desk = preload("res://scripts/launcher/desk.gd")
 const START := "res://scenes/start.tscn"
 const GAME := "res://scenes/main.tscn"
 const APPS := {
@@ -35,6 +40,17 @@ const PREVIEW := "res://scripts/launcher/windows_preview.gd"
 const TRASH_PAGE := "res://scripts/launcher/trash_page.gd"
 const TRASH := "res://scripts/launcher/trash_bin.gd"
 const UPDATE_PAGE := "res://scripts/launcher/update_page.gd"
+# Windows seulement, lus quand il faut (0.1.3.9).
+const DESK_OPTIONS := "res://scripts/launcher/desk_options.gd"
+const VERSIONS := "res://scripts/launcher/desk_versions.gd"
+const HEADER := "res://scripts/launcher/desk_header.gd"
+const FINISH := "res://scripts/launcher/finish_first.gd"
+const GUARD := "res://scripts/launcher/desk_guard.gd"
+const GAME_DOOR := "res://scripts/launcher/game_door.gd"
+const QUESTIONS := "res://scripts/launcher/launcher_worlds.gd"
+# Dans le bureau, une seule page de paramètres pour ces trois-là.
+const TOGETHER := ["start", "instances", "launcher"]
+const DESK_TITLE := "Paramètres d'OrbMeka Bureau"
 const TILE_TEXT := 34
 # Un petit panneau : un quart de sa colonne ; et la petite ligne sous un nom.
 const SMALL_TEXT := 26
@@ -91,6 +107,17 @@ var waiting: Label
 # Demandé avant que le jeu soit prêt : « home », « settings » ou « worlds ».
 var wanted := ""
 var alone := false
+# La porte du jeu (Windows) : jamais les panneaux.
+var _door := false
+# Le nom et la version de l'application, en haut (le bureau).
+var header: Control
+# Une phrase à lui, par-dessus tout : ce que le changement de version a donné (le bureau), ou pourquoi le jeu ne s'ouvre pas (la porte).
+var phrase: ColorRect
+# Finit ce qui est important avant de fermer (finish_first.gd).
+var finish: CanvasLayer
+# Les essais mettent la leur.
+var close_program := func() -> void: get_tree().quit()
+var _going := false
 var _asked := false
 var _frames := 0
 var _last_action := -QUIET_MS
@@ -102,9 +129,14 @@ func _ready() -> void:
 	alone = app == null
 	if alone:
 		Instances.begin()
+	_door = Instances.on() and not Desk.on()
+	if alone:
 		UiTheme.use_web_fonts()
 		get_window().min_size = Vector2i(800, 450)
-		if settings == null:
+		if settings == null and Desk.on():
+			# Jamais user:// : ce n'est que ce que le moteur écrit pour lui.
+			settings = UserSettings.new(Instances.own_settings("start").path_join("affichage.json"))
+		elif settings == null:
 			# Rien ne s'écrit avant la réponse.
 			if not Instances.waiting:
 				UserSettings.copy_old_files("user://", "user://".path_join(UserSettings.FOLDER))
@@ -119,15 +151,28 @@ func _ready() -> void:
 	root.add_child(background)
 	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_build_home()
+	if alone:
+		_take_close()
 	if alone and Instances.waiting:
 		_ask_update()
+		return
+	if _door:
+		_start_door()
 		return
 	_build_crash()
 	_build_options()
 	if alone:
+		# La question est peut-être chez les anciennes versions du jeu, où le bureau ne se met jamais tout seul.
+		if Desk.on() and not _words_read and Desk.asked(Desk.BACK):
+			load(GUARD).lead()
 		open("start")
 		var next := Instances.after
 		Instances.after = ""
+		if Desk.on():
+			_show_news()
+			if not _words_read:
+				next = "repair" if Desk.asked(Desk.REPAIR) else "launcher" if Desk.asked(Desk.BACK) else next
+			_words_read = true
 		# Lancé par un autre launcher (0.1.3.3) : « Jouer » y a déjà été cliqué.
 		if Instances.PLAY in OS.get_cmdline_user_args() and not _played_once:
 			_play_after = true
@@ -141,10 +186,14 @@ func _ready() -> void:
 	else:
 		layer.hide()
 
-# Le bureau se devine derrière, sans rien à y cliquer. Une fois la réponse donnée, tout est refait, avec les bonnes données.
+# Les mots donnés au bureau (« --reparer », « --retour ») : une seule fois, même si cet écran est refait.
+static var _words_read := false
+
+# Le bureau se devine derrière, sans rien à y cliquer (dans le jeu : rien que le fond). Une fois la réponse donnée, tout est refait, avec les bonnes données.
 func _ask_update() -> void:
 	page = "update"
 	_dress()
+	home.visible = not _door
 	home.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED
 	update_page = load(UPDATE_PAGE).new()
 	root.add_child(update_page)
@@ -154,7 +203,7 @@ func _ask_update() -> void:
 		_restart.call_deferred())
 	update_page.later.connect(quit)
 	OS.low_processor_usage_mode = true
-	get_window().title = "OrbMeka"
+	get_window().title = _program()
 	update_page.open()
 
 static var _played_once := false
@@ -186,18 +235,20 @@ func _build_home() -> void:
 			var share := PLAY_SHARE if Instances.on() else PLAY_SHARE_WEB
 			tiles[ids[0]].size_flags_stretch_ratio = 1.0 - share
 			tiles[ids[1]].size_flags_stretch_ratio = share
-	quit_button = LauncherTheme.cross("Fermer OrbMeka", quit)
+	quit_button = LauncherTheme.cross("Fermer " + _program(), quit)
 	quit_button.visible = not OS.has_feature("web")
 	home.add_child(quit_button)
 	LauncherTheme.in_corner(quit_button)
 	_add_gear("start", home)
 	waiting = Label.new()
 	waiting.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	waiting.text = "Ouverture du jeu…"
+	waiting.text = OPENING
 	waiting.visible = false
 	root.add_child(waiting)
 	waiting.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE, Control.PRESET_MODE_KEEP_SIZE, 36)
 	waiting.grow_vertical = Control.GROW_DIRECTION_BEGIN
+
+const OPENING := "Ouverture du jeu…"
 
 # Un panneau : un seul bouton, avec sa grande image, son nom et une petite ligne au milieu ; small : l'image à gauche, le reste à droite.
 func _panel(id: String, small := false) -> Button:
@@ -243,23 +294,27 @@ func _panel(id: String, small := false) -> Button:
 	column.add_child(note)
 	tile_notes[id] = note
 	if small:
-		var fit_small := func() -> void:
-			var side := minf(tile.size.y - 28.0, tile.size.x * 0.34)
-			while side > 0.0 and _words_height([label, note], tile.size.x - 44.0 - side) > tile.size.y - 6.0:
-				side -= 8.0
-			image.custom_minimum_size = Vector2.ONE * maxf(0.0, side)
+		var fit_small := _fit_small.bind(tile, image, [label, note])
 		tile.resized.connect(fit_small)
 		column.minimum_size_changed.connect(fit_small, CONNECT_DEFERRED)
 		return tile
-	# Avec un très grand texte, l'image laisse la place à son nom : rien ne dépasse du panneau.
-	var fit := func() -> void:
-		var words := column.get_combined_minimum_size().y - image.get_combined_minimum_size().y
-		var height := clampf(tile.size.y - 28.0 - words, 0.0, minf(IMAGE_MAX, minf(tile.size.x * IMAGE_SHARE.x, tile.size.y * IMAGE_SHARE.y)))
-		if not is_equal_approx(height, image.custom_minimum_size.y):
-			image.custom_minimum_size.y = height
+	var fit := _fit_image.bind(tile, image, column)
 	tile.resized.connect(fit, CONNECT_DEFERRED)
 	column.minimum_size_changed.connect(fit, CONNECT_DEFERRED)
 	return tile
+
+func _fit_small(tile: Control, image: Control, labels: Array) -> void:
+	var side := minf(tile.size.y - 28.0, tile.size.x * 0.34)
+	while side > 0.0 and _words_height(labels, tile.size.x - 44.0 - side) > tile.size.y - 6.0:
+		side -= 8.0
+	image.custom_minimum_size = Vector2.ONE * maxf(0.0, side)
+
+# Avec un très grand texte, l'image laisse la place à son nom : rien ne dépasse du panneau.
+func _fit_image(tile: Control, image: Control, column: Control) -> void:
+	var words := column.get_combined_minimum_size().y - image.get_combined_minimum_size().y
+	var height := clampf(tile.size.y - 28.0 - words, 0.0, minf(IMAGE_MAX, minf(tile.size.x * IMAGE_SHARE.x, tile.size.y * IMAGE_SHARE.y)))
+	if not is_equal_approx(height, image.custom_minimum_size.y):
+		image.custom_minimum_size.y = height
 
 # La hauteur de ces textes, passés à la ligne dans cette largeur.
 static func _words_height(labels: Array, width: float) -> float:
@@ -270,7 +325,7 @@ static func _words_height(labels: Array, width: float) -> float:
 	return height
 
 func _add_gear(id: String, parent: Control) -> void:
-	gears[id] = LauncherTheme.gear(OPTIONS[id], open_options.bind(id))
+	gears[id] = LauncherTheme.gear(_options_title(id), open_options.bind(id))
 	parent.add_child(gears[id])
 	LauncherTheme.in_left_corner(gears[id])
 
@@ -344,10 +399,13 @@ func _build_options() -> void:
 
 const NOTHING := "Rien à régler pour l'instant."
 
+func _options_title(id: String) -> String:
+	return DESK_TITLE if Desk.on() and id in TOGETHER else OPTIONS[id]
+
 func open_options(id: String) -> void:
 	options_of = id
-	options_title.text = OPTIONS[id]
-	options_top.text = OPTIONS[id]
+	options_title.text = _options_title(id)
+	options_top.text = options_title.text
 	var made := _option_page(id)
 	options_title.visible = made == null
 	options_words.visible = made == null
@@ -361,10 +419,13 @@ func open_options(id: String) -> void:
 
 # La page des paramètres de cette application ; null : rien à régler.
 func _option_page(id: String) -> Control:
-	if not OPTION_PAGES.has(id):
+	var together := Desk.on() and id in TOGETHER
+	if together:
+		id = "start"
+	elif not OPTION_PAGES.has(id):
 		return null
 	if not option_pages.has(id):
-		var made: Control = load(OPTION_PAGES[id]).new()
+		var made: Control = load(DESK_OPTIONS if together else OPTION_PAGES[id]).new()
 		if _examples().has(id + "_options"):
 			made.examples = _examples()[id + "_options"]
 		options.add_child(made)
@@ -373,6 +434,11 @@ func _option_page(id: String) -> Control:
 		made.use_theme(root.theme, settings.values.theme_mode)
 		if made.has_signal("worlds_changed"):
 			made.worlds_changed.connect(_reload_worlds)
+		if together:
+			made.online = online
+			made.why_stay = _why_stay
+			made.titled.connect(func(words: String) -> void: options_top.text = words if not words.is_empty() else DESK_TITLE)
+			made.moved.connect(func(_version: String) -> void: _end())
 		if id == "repair":
 			made.restart_wanted.connect(func() -> void: _repaired = true)
 			made.instances_wanted.connect(func() -> void: open("instances"))
@@ -415,20 +481,21 @@ func _empty_page(title: String, words: String) -> Control:
 			titles.append(label)
 	return made
 
-# Les petites lignes sous chaque nom. 0.1.3.8 (#237, accord de l'utilisateur) : la version du jeu est celle de l'instance, « Launcher » celle de ce programme ; avant,
-# on pouvait croire qu'une instance d'une vieille version du jeu était dans celle du launcher.
+# Les petites lignes sous chaque nom. 0.1.3.8 (#237, accord de l'utilisateur) : la version du jeu est celle de l'instance ; « Launcher », la sienne (Desk.APPS).
 func _show_notes() -> void:
 	var chosen := Instances.chosen
 	var version := Instances.version_of(chosen) if Instances.on() else LauncherPage.Launcher.current_version()
 	var words := {"launcher": "Version du jeu : " + version}
 	if Instances.on():
 		words.play = ("Dernière version du jeu : " if chosen.is_empty() else "Version du jeu : ") + version
-		words.instances = Instances.name_of(chosen)
 		# Une seule fois : chaque chose de la Poubelle a sa note à lire.
 		var bin: String = load(TRASH).summary()
 		if bin != "Vide":
 			words.trash = bin
-		words.launcher = "Instance : %s\n%s\nLauncher : %s" % [words.instances, words.launcher, LauncherPage.Launcher.current_version()]
+		# Les mêmes trois lignes : l'instance choisie, sa version du jeu, puis la version de l'application.
+		var place := "Instance : %s\n%s\n" % [Instances.name_of(chosen), words.launcher]
+		words.instances = place + "Instances : " + Desk.APPS.instances
+		words.launcher = place + "Launcher : " + Desk.APPS.launcher
 	for id: String in ONLY_WINDOWS:
 		if _only_windows(id):
 			words[id] = ONLY_WINDOWS_NOTE
@@ -460,14 +527,24 @@ func _build_launcher() -> void:
 	launcher_page.back_wanted.connect(_go_back)
 	launcher_page.desk_wanted.connect(open.bind("start"))
 	launcher_page.options_wanted.connect(open_options.bind("launcher"))
-	launcher_page.play_here.connect(ask.bind("home"))
 	launcher_page.instance_chosen.connect(_instance_chosen)
 	launcher_page.said.connect(func(words: String) -> void:
 		if instances_page != null:
 			instances_page.say(words))
+	if Desk.on():
+		launcher_page.gear_button.tooltip_text = DESK_TITLE
+		launcher_page.gear_button.accessibility_name = DESK_TITLE
+		launcher_page.played.connect(_played)
+		launcher_page.comes_back = _game_over
+		return
+	launcher_page.play_here.connect(ask.bind("home"))
 	launcher_page.settings_wanted.connect(ask.bind("settings"))
 	launcher_page.worlds_wanted.connect(ask.bind("worlds"))
 	launcher_page.worlds_changed.connect(_reload_worlds)
+	if _door:
+		# Elle ne sert qu'à poser ses questions : le reste ne se voit pas, et ne demande rien à Internet.
+		launcher_page.get_child(0).hide()
+		launcher_page.online = false
 
 func _build_instances() -> void:
 	_build_launcher()
@@ -479,6 +556,9 @@ func _build_instances() -> void:
 	instances_page.visible = false
 	root.add_child(instances_page)
 	root.move_child(waiting, -1)
+	if Desk.on():
+		instances_page.gear_button.tooltip_text = DESK_TITLE
+		instances_page.gear_button.accessibility_name = DESK_TITLE
 	instances_page.back_wanted.connect(open.bind("start"))
 	instances_page.desk_wanted.connect(open.bind("start"))
 	instances_page.options_wanted.connect(open_options.bind("instances"))
@@ -514,7 +594,8 @@ func _go_back() -> void:
 		if not option_pages.repair.back():
 			open("start")
 	elif page == "options":
-		open(options_of)
+		if not (Desk.on() and options_of in TOGETHER and option_pages.start.back()):
+			open(options_of)
 	elif page != "launcher":
 		open("start")
 	elif not launcher_page.stop_pick():
@@ -564,9 +645,16 @@ func _dress() -> void:
 		tile_notes[id].add_theme_color_override("font_color", LauncherTheme.palette(key[0]).dim)
 	for title: Label in titles:
 		title.add_theme_font_size_override("font_size", UiTheme.scaled(38, scale))
+	if _door:
+		# Seul à l'écran.
+		waiting.add_theme_font_size_override("font_size", UiTheme.scaled(SMALL_TEXT, scale))
 	for made: Control in [launcher_page, trash_page] + option_pages.values():
 		if made != null:
 			made.use_theme(root.theme, key[0])
+	if finish != null:
+		finish.use_theme(root.theme)
+	if header != null:
+		header.use_theme(root.theme, key[0], UiTheme.scaled(24, scale), LauncherTheme.palette(key[0]).text)
 	if preview != null:
 		preview.use_theme(root.theme, key[0], UiTheme.scaled(NOTE_TEXT, scale))
 
@@ -597,10 +685,15 @@ func open(next: String, play := "") -> void:
 		return
 	if _lost():
 		return
+	if _door:
+		_open_door(next)
+		return
 	var arriving := not layer.visible or page.is_empty()
 	page = next
 	wanted = ""
 	_show_waiting(false)
+	if Desk.on():
+		_follow_look()
 	_dress()
 	if next == "launcher":
 		_build_launcher()
@@ -634,7 +727,10 @@ func open(next: String, play := "") -> void:
 		trash_page.visible = next == "trash"
 		if next == "trash":
 			trash_page.open()
-	get_window().title = {"launcher": "OrbMeka — Launcher", "instances": "OrbMeka — Instances", "trash": "OrbMeka — Poubelle", "options": "OrbMeka — Réparer" if options_of == "repair" else "OrbMeka"}.get(next, "OrbMeka")
+	var title: String = {"launcher": " — Launcher", "instances": " — Instances", "trash": " — Poubelle", "options": " — Réparer" if options_of == "repair" else ""}.get(next, "")
+	get_window().title = _program() + title
+	if Desk.on():
+		_show_header()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	if next == "launcher":
 		# arriving : on revient des Mondes ou des Paramètres.
@@ -658,12 +754,11 @@ func _focus() -> void:
 func choose(id: String) -> void:
 	if id == "play":
 		_play_after = false
-		# 0.1.3.3 : la dernière version jouée, ou celle de l'instance choisie.
-		var version := Instances.version_of(Instances.chosen) if Instances.on() else LauncherPage.Launcher.current_version()
-		if version == LauncherPage.Launcher.current_version():
-			ask("home")
+		if Desk.on():
+			# La version du jeu de l'instance choisie, toujours dans son propre programme.
+			open("launcher", Instances.version_of(Instances.chosen))
 		else:
-			open("launcher", version)
+			_from_door("home")
 	elif id in ["worlds", "settings"]:
 		ask(id)
 	elif id == Instances.OWN:
@@ -683,6 +778,7 @@ func choose(id: String) -> void:
 
 # Mes mondes, « Reprendre mes anciens mondes » (0.1.3.6, #448) ; on y revient ensuite.
 func take_old_worlds() -> void:
+	_to = "worlds"
 	open("launcher")
 	launcher_page.ask_old_worlds(ask.bind("worlds"))
 
@@ -692,9 +788,7 @@ func _come_in(what: String) -> bool:
 		return false
 	var moved := Instances.choose(Instances.chosen)
 	if not Instances.last_error.is_empty():
-		var why := Instances.last_error
-		open("instances")
-		instances_page.say(why)
+		_no_game(Instances.last_error)
 	else:
 		_build_launcher()
 		_instance_chosen(moved, "play" if what == "home" else what)
@@ -708,26 +802,28 @@ func _game_here() -> bool:
 # Quelque chose du jeu : tout de suite s'il est prêt, sinon dès qu'il l'est.
 # worlds_read : les mondes viennent d'être relus.
 func ask(what: String, worlds_read := false) -> void:
-	if _lost() or _come_in(what):
+	# OrbMeka Bureau n'ouvre jamais le jeu dans ce programme-ci.
+	if Desk.on() or _lost() or _come_in(what):
 		return
-	if not _game_here() and Instances.unsure(Instances.chosen):
+	if not _game_here() and Instances.unsure(Instances.chosen) and not _tried.has("unsure"):
+		_tried.unsure = true
 		# Sa fiche est abîmée : ses mondes sont copiés avant d'y jouer, quelle que soit la version du jeu.
 		_play_after = what == "home"
 		choose(Instances.UPGRADE if Instances.chosen == Instances.default_instance() else Instances.OWN)
 		return
 	if not _game_here():
-		open("instances")
-		instances_page.say("Ici, seulement les anciennes versions du jeu : choisis une instance pour jouer." if Instances.chosen.is_empty()
-			else "« %s » est dans la version du jeu %s : « Jouer » l'ouvre avec elle." % [Instances.name_of(Instances.chosen), Instances.version_of(Instances.chosen)])
+		_no_game("Choisis une instance dans OrbMeka Bureau pour jouer." if Instances.chosen.is_empty()
+			else "« %s » est dans la version du jeu %s : OrbMeka Bureau l'ouvre avec elle." % [Instances.name_of(Instances.chosen), Instances.version_of(Instances.chosen)])
 		return
-	if launcher_page != null and launcher_page.moving:
-		open("instances")
-		instances_page.say("Un instant : tes mondes se copient.")
-		return
-	# 0.1.3.2 (#440) : une autre version joue encore, ou vient de jouer : le launcher relit les mondes d'abord.
-	if what in ["home", "worlds"] and not worlds_read and (launcher_page != null or not LauncherPage.notes_in(LauncherPage.Launcher.notes_folder()).is_empty()):
+	# 0.1.3.2 (#440) : une autre version joue encore, ou vient de jouer : le launcher relit les mondes d'abord. La note de cette partie-ci n'en est pas une.
+	if what in ["home", "worlds"] and not worlds_read and (launcher_page != null or not LauncherPage._to_read(LauncherPage.Launcher.notes_folder()).is_empty()):
 		_build_launcher()
 		if launcher_page.worlds_taken():
+			if _tried.has("read"):
+				_no_game("Une autre version du jeu est encore ouverte avec ces mondes : ferme-la, puis réessaie.")
+				return
+			if _door:
+				_tried.read = true
 			launcher_page.read_worlds_then(ask.bind(what, true))
 			open("launcher")
 			return
@@ -757,6 +853,9 @@ func _to_arrange() -> bool:
 
 # Le jeu demandé n'est pas encore prêt : dit sur le panneau Jouer, ou en bas du launcher.
 func _show_waiting(on: bool) -> void:
+	if _door:
+		waiting.visible = on
+		return
 	waiting.visible = on and page != "start"
 	tile_names.play.text = waiting.text if on and page == "start" else APPS.play.name
 
@@ -771,6 +870,8 @@ func _leave() -> void:
 		library.note_played(LauncherPage.Launcher.current_version())
 		Instances.note_played(LauncherPage.Launcher.current_version())
 	layer.hide()
+	_to = "home"
+	_tried = {}
 	OS.low_processor_usage_mode = false
 	get_viewport().disable_3d = false
 	get_window().title = str(ProjectSettings.get_setting("application/config/name", "OrbMeka"))
@@ -792,18 +893,28 @@ func _input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseButton or event is InputEventKey:
 		_last_action = Time.get_ticks_msec()
+	if _door:
+		return
 	if event.is_action_pressed("ui_cancel") and not event.is_echo() and page != "start":
 		get_viewport().set_input_as_handled()
 		_go_back()
 
 func _process(_delta: float) -> void:
-	if not layer.visible or update_page != null:
+	if not layer.visible and _door and app != null and not is_instance_valid(app.active_world):
+		# À l'accueil du jeu : la Poubelle, même si OrbMeka Bureau ne s'ouvre jamais.
+		_tidy_trash()
+	# En train de se fermer : ne plus rien commencer.
+	if not layer.visible or update_page != null or (finish != null and finish.on):
+		return
+	if _door and _door_waits():
 		return
 	if app != null:
 		get_viewport().disable_3d = true
 		if quiet() and not _repairing():
 			_tidy_trash()
 		return
+	if Desk.on():
+		_desk_step()
 	if _repairing():
 		return
 	_frames += 1
@@ -825,6 +936,10 @@ func _process(_delta: float) -> void:
 			return
 		# Un rangement en cours, ou raté : le jeu ne se prépare pas par-dessus.
 		if launcher_page.moving or launcher_page.not_arranged:
+			return
+		if Desk.on():
+			# Rien d'autre à préparer ici.
+			_look_again = Time.get_ticks_msec() + LOOK_MS
 			return
 		if _to_arrange():
 			launcher_page.arrange_here()
@@ -851,13 +966,15 @@ func _start_game(scene: PackedScene) -> void:
 		made.catalog = catalog
 	made.start_screen = self
 	made.under_start = true
+	# Dès que le jeu est là, c'est lui qui répond à la croix de Windows (leaving.gd).
+	_give_close()
 	add_child(made)
 	app = made
 	app.go_under_start()
 	for made_before: Control in [launcher_page, trash_page]:
 		if made_before != null:
 			made_before.attach_sound = app._sounds().attach
-	get_window().title = "OrbMeka — Launcher" if page == "launcher" else "OrbMeka"
+	get_window().title = "OrbMeka — Launcher" if page == "launcher" and not _door else "OrbMeka"
 	if not wanted.is_empty():
 		ask(wanted, true)
 	elif is_instance_valid(focus) and focus.is_visible_in_tree():
@@ -889,10 +1006,347 @@ func _exit_tree() -> void:
 		_tidying.wait_to_finish()
 		bin.stopping = false
 		_tidying = null
+	_give_close()
+	if _going:
+		# Tout est fini, les pages aussi (elles s'en vont avant) : un autre bureau peut s'ouvrir.
+		if _settling != null:
+			_settling.wait_to_finish()
+			_settling = null
+		if finish != null:
+			finish.release()
+		Instances.leave_desk()
+
+func _program() -> String:
+	return "OrbMeka Bureau" if Desk.on() else "OrbMeka"
+
+# --- Fermer (0.1.3.9, demande de l'utilisateur) : ce qui est important finit d'abord, en arrière-plan (finish_first.gd). La croix d'ici et celle de Windows ---
+
+# Celle de Windows ferme sinon tout de suite. Rendue au jeu dès qu'il est là : lui aussi a de quoi finir.
+var _closes := false
+var _accepted := true
+
+func _take_close() -> void:
+	if not _closes and Instances.on():
+		_closes = true
+		_accepted = get_tree().auto_accept_quit
+		get_tree().auto_accept_quit = false
+
+func _give_close() -> void:
+	if _closes:
+		_closes = false
+		get_tree().auto_accept_quit = _accepted
 
 func quit() -> void:
+	if not Instances.on():
+		_finish_reading()
+		get_tree().quit()
+		return
+	if app != null:
+		app.quit_game()
+		return
+	if Desk.on() and update_page == null:
+		# Fermé sitôt ouvert : il se range quand même (desk_versions.gd : settle), sinon une version choisie serait oubliée.
+		_settle()
+	if finish == null:
+		finish = load(FINISH).new()
+		finish.program = _program()
+		finish.folder = Instances._desk_place() if Desk.on() else ""
+		finish.busy = _busy_with
+		finish.wrong = _went_wrong
+		finish.asks = _question
+		finish.pulse = _pulse
+		finish.closing = _closing
+		finish.end = _end
+		finish.came_back.connect(func() -> void:
+			if page != "launcher":
+				open("launcher"))
+		add_child(finish)
+		finish.use_theme(root.theme)
+	if finish.leave():
+		_end()
+
+# Ce qui doit finir avant de fermer : un verbe et sa suite ; "" : rien. Un téléchargement ou un regard dans les dossiers s'arrête, lui, sans rien abîmer.
+func _busy_with() -> String:
+	for part: Control in [update_page, launcher_page, trash_page]:
+		if part != null and not part.busy_with().is_empty():
+			return part.busy_with()
+	if _repairing() and not option_pages.repair.state in [option_pages.repair.LOOKING, option_pages.repair.EXAMINING]:
+		return "réparer tes dossiers"
+	if Desk.on() and option_pages.has("start") and not option_pages.start.busy_with().is_empty():
+		return option_pages.start.busy_with()
+	return "ranger OrbMeka Bureau à sa place" if _settling != null and _settling.is_alive() else ""
+
+func _went_wrong() -> String:
+	for part: Control in [update_page, launcher_page, trash_page]:
+		if part != null and not part.wrong.is_empty():
+			return part.wrong
+	var repair: Control = option_pages.get("repair")
+	if repair != null and repair.state == repair.DONE and repair.shown.any(func(each: Dictionary) -> bool: return each.get("done", true) == false):
+		return "« Réparer » n'a pas pu tout remettre en ordre. Rien n'est perdu : regarde ce qu'il en dit."
+	return ""
+
+# Une question sur ses mondes, ou de quoi réessayer : jamais ratée parce que la fenêtre était réduite.
+func _question() -> String:
+	return launcher_page.worlds.title.text if launcher_page != null and launcher_page.worlds.visible else ""
+
+func _pulse() -> Variant:
+	var seen := []
+	if launcher_page != null:
+		seen = [launcher_page.status.text, launcher_page.worlds.message.text]
+	if _repairing():
+		seen.append_array([option_pages.repair.bar.value, option_pages.repair.doing.text])
+	return seen
+
+func _closing(on: bool) -> void:
+	for part: Control in [update_page, launcher_page]:
+		if part != null:
+			part.closing = on
+
+func _end() -> void:
+	_going = true
+	if Desk.on() and launcher_page != null and launcher_page.child != -1:
+		_guard(launcher_page.child)
 	_finish_reading()
-	get_tree().quit()
+	close_program.call()
+
+# --- OrbMeka Bureau (0.1.3.9, #237) ---
+
+# Se ranger, une fois l'écran vraiment affiché (desk_versions.gd : settle), sur un autre fil. Statique : cet écran peut être refait entre-temps.
+static var _settling: Thread
+static var _settled := false
+# Les essais mettent le leur.
+static var settle := func() -> String: return load(VERSIONS).settle()
+
+func _settle() -> void:
+	if _settled:
+		return
+	if _settling == null:
+		_settling = Thread.new()
+		_settling.start(settle)
+	elif not _settling.is_alive():
+		var why: String = _settling.wait_to_finish()
+		_settling = null
+		_settled = true
+		if not why.is_empty():
+			# Tout marche quand même, de là où il est : dit sur la page « Versions d'OrbMeka Bureau ».
+			push_warning(why)
+			load(VERSIONS).news = why
+
+func _desk_step() -> void:
+	if _frames > 2:
+		_settle()
+	# Revenu réduit après une partie : seulement s'il y a une question, ou des mondes pas rangés.
+	if _stays_small and not launcher_page.busy():
+		if not _question().is_empty() or not launcher_page.wrong.is_empty():
+			_stays_small = false
+			if page != "launcher":
+				open("launcher")
+			_show_window()
+		elif get_window().mode != Window.MODE_MINIMIZED:
+			_stays_small = false
+
+# Ce que le changement de version d'OrbMeka Bureau a donné, une fois.
+func _show_news() -> void:
+	var versions: GDScript = load(VERSIONS)
+	if not versions.news.is_empty():
+		_build_phrase()
+		phrase.ask("OrbMeka Bureau", versions.news, [], "D'accord")
+		versions.news = ""
+
+func _build_phrase() -> void:
+	if phrase == null:
+		phrase = load(QUESTIONS).new()
+		root.add_child(phrase)
+		phrase.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.move_child(phrase, -1)
+
+# Le thème et la taille du texte sont ceux de l'instance choisie, comme avant ; seulement lus.
+func _follow_look() -> void:
+	var folder := Instances.data_of(Instances.chosen).path_join(UserSettings.FOLDER)
+	for name: String in [UserSettings.SettingsFiles.PLACES["video.json"], "video.json"]:
+		if FileAccess.file_exists(folder.path_join(name)):
+			settings._read(folder.path_join(name))
+			return
+
+const LEFT := {"launcher": "gear_button", "instances": "gear_button", "trash": "gear_button"}
+
+func _show_header() -> void:
+	if header == null:
+		header = load(HEADER).new()
+		home.add_child(header)
+		_theme_key = []
+		_dress()
+	var id := options_of if page == "options" else page
+	var parent: Control = {"start": home, "crash": crash, "options": options, "launcher": launcher_page, "instances": instances_page, "trash": trash_page}[page]
+	if header.get_parent() != parent:
+		header.reparent(parent, false)
+	# Sous les questions de la page, qui assombrissent tout.
+	parent.move_child(header, 1)
+	header.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var named := page != "options" or id == "repair"
+	header.line.visible = named
+	options_top.visible = page == "options" and not named
+	if not named:
+		return
+	var right: Control = {"start": quit_button, "launcher": launcher_page.tools.folder if launcher_page != null else null, "instances": instances_page.folder_button if instances_page != null else null,
+		"trash": trash_page.desk_button if trash_page != null else null}.get(page)
+	var left: Control = parent.gear_button if LEFT.has(page) else options_back if page == "options" else gears[page]
+	header.show_for(id, left, right)
+	if page in ["instances", "trash"]:
+		# Le même nom est maintenant au milieu, avec sa version.
+		parent.gear_button.get_parent().get_child(parent.gear_button.get_index() - 1).hide()
+
+# Pourquoi ce bureau ne peut pas laisser sa place à une autre version maintenant ; "" : il peut.
+func _why_stay() -> String:
+	if launcher_page != null and launcher_page.child != -1:
+		return "Le jeu est ouvert : ferme-le d'abord."
+	var words := _busy_with()
+	return "" if words.is_empty() else "Un instant : OrbMeka Bureau finit %s." % load(FINISH).of(words)
+
+# Le jeu a pris sa place : le bureau se ferme, si le joueur l'a voulu, et son gardien attend la fin de la partie. Sinon il reste, réduit.
+func _played(pid: int) -> void:
+	if load(DESK_OPTIONS).read(load(DESK_OPTIONS).CLOSES, true) and _guard(pid):
+		quit()
+
+var _guarded := -1
+
+func _guard(pid: int) -> bool:
+	if _guarded != pid and load(GUARD).start(pid) > 0:
+		_guarded = pid
+	return _guarded == pid
+
+# Partie finie, ce bureau est resté ouvert : la fenêtre revient, ou reste réduite, sauf s'il y a une question (choix du joueur).
+var _stays_small := false
+
+func _game_over() -> void:
+	_guarded = -1
+	if load(DESK_OPTIONS).read(load(DESK_OPTIONS).RETURNS, true):
+		_show_window()
+	else:
+		_stays_small = true
+
+func _show_window() -> void:
+	if get_window().mode == Window.MODE_MINIMIZED:
+		get_window().mode = launcher_page.window_mode
+	get_window().grab_focus()
+	get_window().request_attention()
+
+# --- La porte du jeu (0.1.3.9, #237) : le fond, « Ouverture du jeu… », et une question s'il y en a une ---
+
+# Où aller ensuite : l'accueil, ou les Mondes (take_old_worlds).
+var _to := "home"
+# Déjà essayé, ou demandé, depuis le dernier clic : la même question ne revient pas sans fin.
+var _tried := {}
+
+func _start_door() -> void:
+	home.hide()
+	waiting.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	waiting.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	if not alone:
+		layer.hide()
+		return
+	page = "door"
+	_dress()
+	OS.low_processor_usage_mode = true
+	get_window().title = _program()
+	var next := Instances.after
+	Instances.after = ""
+	choose(next if next in [Instances.OWN, Instances.UPGRADE, Instances.OLD_WORLDS] else "play")
+
+# « launcher » : la page qui pose les questions. Tout le reste (les panneaux, Instances…) : le jeu.
+func _open_door(next: String) -> void:
+	if next != "launcher":
+		_from_door(_to)
+		return
+	var arriving := not layer.visible or page == "door"
+	page = next
+	wanted = ""
+	_dress()
+	_build_launcher()
+	layer.show()
+	if app != null and arriving:
+		app.go_under_start()
+	OS.low_processor_usage_mode = true
+	get_window().title = _program()
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	launcher_page.show()
+	launcher_page.open(arriving)
+
+func _from_door(what: String) -> void:
+	if _door:
+		_show_waiting(true)
+	ask(what)
+
+# Vrai : une question est à l'écran, ou un travail d'avant le jeu n'est pas fini. Sinon, plus rien ne le retient : il s'ouvre.
+func _door_waits() -> bool:
+	if phrase != null and phrase.visible:
+		waiting.hide()
+		return true
+	if page != "launcher":
+		return false
+	var asks: bool = launcher_page.worlds.visible
+	var works: bool = launcher_page.busy() or launcher_page.moving or launcher_page._next.is_valid() or launcher_page._opening.is_valid()
+	waiting.visible = not asks
+	var words := _busy_with()
+	waiting.text = "Un instant : OrbMeka finit %s…" % load(FINISH).of(words) if not words.is_empty() else OPENING
+	if asks or works:
+		return true
+	# « Annuler », après un rangement raté : le jeu réessaiera lui-même.
+	_arranged = _arranged or launcher_page.not_arranged
+	page = "door"
+	launcher_page.hide()
+	_from_door(_to)
+	return page == "launcher" or (phrase != null and phrase.visible)
+
+func _try_again() -> void:
+	phrase.close()
+	_tried = {}
+	if Instances.chosen.is_empty() and not Instances.alone:
+		if Instances.choose_default():
+			_instance_chosen(true, "play")
+			return
+		if Instances.chosen.is_empty():
+			_no_game(Instances.last_error)
+			return
+	_from_door(_to)
+
+# Les essais mettent la leur.
+var open_address := func(address: String) -> Error: return OS.shell_open(address)
+
+# Le jeu ne s'ouvre pas ici, maintenant : pourquoi, et de quoi en sortir.
+func _no_game(why: String) -> void:
+	# Ce qui s'est passé en ouvrant explique mieux ; dit ici, le jeu ne le redira pas une fois ouvert.
+	if not Instances.news.is_empty():
+		why = Instances.news
+		Instances.news = ""
+	if launcher_page != null and not launcher_page.wrong.is_empty():
+		why = launcher_page.wrong
+	wanted = ""
+	var again := ["launcher_jouer", "Réessayer", "", _try_again]
+	var version := LauncherPage.Launcher.current_version()
+	if not Instances.chosen.is_empty() and not Instances.too_new(Instances.chosen) and Instances.version_of(Instances.chosen) != version:
+		again = ["launcher_jouer", "Passer à la version du jeu %s" % version, "Ses mondes sont copiés avant", func() -> void:
+			phrase.close()
+			_tried = {}
+			open("launcher")
+			launcher_page._when_free(launcher_page.change_version.bind(Instances.chosen, version, "start"))]
+	var choices := [again]
+	var door: GDScript = load(GAME_DOOR)
+	if not door.desk().is_empty():
+		choices.append(["launcher_depart_instances", "OrbMeka Bureau", "Instances, launcher, Réparer", func() -> void:
+			if door.open_desk():
+				quit()
+			else:
+				_no_game(door.last_error)])
+	else:
+		# Des dossiers rangés par une version plus récente, une instance d'une autre version du jeu : lui seul peut aider, et il n'est pas sur ce PC.
+		choices.append(["launcher_telecharger", "Télécharger OrbMeka Bureau", "Ouvre la page officielle", func() -> void:
+			if open_address.call(LauncherPage.Launcher.DOWNLOADS) != OK:
+				_no_game("La page ne s'ouvre pas. Elle est là : " + LauncherPage.Launcher.DOWNLOADS)])
+	choices.append(["launcher_plus_tard", "Fermer", "", quit])
+	_build_phrase()
+	phrase.ask_big("Le jeu ne s'ouvre pas pour l'instant", why, choices)
+	waiting.hide()
 
 # Fermer pendant que le jeu se lit sur un autre fil : on attend la fin (le moteur se fermait sinon avec une erreur).
 func _finish_reading() -> void:
@@ -901,4 +1355,7 @@ func _finish_reading() -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
-		_finish_reading()
+		if _closes:
+			quit()
+		else:
+			_finish_reading()

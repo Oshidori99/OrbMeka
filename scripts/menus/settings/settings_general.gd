@@ -20,8 +20,47 @@ const INSTANCE_WORLDS := ["reglage_mondes", {
 	"Mondes": {"keys": ["hide_old_worlds"], "help": ["", "Liste des mondes : anciens mondes.", "Ancien monde : son terrain ou ses animaux sont d'une version plus ancienne que ceux du jeu. Il se range tout seul dans le dossier « Versions sécurisées principale » (propriétés d'un dossier, dans Mes mondes). Cacher : les anciens mondes de ce dossier n'apparaissent plus ; ceux des autres dossiers restent toujours visibles."]},
 }]
 
+# 0.1.3.9 (#237, demande de l'utilisateur), sur Windows : revenir à OrbMeka Bureau en quittant le jeu, ou non. Un seul réglage pour tout le PC : il est dans ceux du
+# bureau (desk_options.gd), qui le montre aussi ; il ne dépend donc pas de l'instance.
+const DESK_PAGE := "OrbMeka Bureau"
+const DESK_LABEL := "Revenir à OrbMeka Bureau quand je quitte le jeu"
+const DESK_HELP := ["", "Le jeu enregistre d'abord ton monde.", "Le jeu enregistre d'abord ton monde, puis se ferme, et OrbMeka Bureau s'ouvre s'il est sur ce PC. Le même réglage est dans OrbMeka Bureau."]
+var desk_return: CheckButton
+
+func _build_desk_page() -> void:
+	var box := _settings_page("general", DESK_PAGE, "launcher_bureau", null, _read_desk_return)
+	_add_setting_category(box, DESK_PAGE, {"keys": [], "help": DESK_HELP})
+	# ↻ → titre → catégorie, dont le contenu est le dernier. Un seul réglage : le ↻ du titre suffit.
+	var header: Node = category_resets[DESK_PAGE].get_parent()
+	category_resets[DESK_PAGE].pressed.connect(func() -> void: _want_desk_return(true))
+	var row := HBoxContainer.new()
+	_sep(row, 10)
+	header.get_parent().get_child(-1).add_child(row)
+	var label := _text_label()
+	label.text = DESK_LABEL
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(label)
+	desk_return = CheckButton.new()
+	desk_return.tooltip_text = DESK_LABEL
+	desk_return.accessibility_name = DESK_LABEL
+	desk_return.toggled.connect(_want_desk_return)
+	_sounds().attach(desk_return)
+	row.add_child(desk_return)
+
+# Relu à chaque ouverture de la page : il a pu changer dans OrbMeka Bureau.
+func _read_desk_return() -> void:
+	desk_return.set_pressed_no_signal(GameDoor.returns_wanted())
+
+func _want_desk_return(on: bool) -> void:
+	if not GameDoor.want_return(on):
+		settings_message.text = "Ce réglage n'a pas pu être enregistré : ferme OrbMeka Bureau, puis réessaie."
+	_read_desk_return()
+
 func _build_general_section(parent: Node) -> void:
 	_build_category_pages("general", GENERAL_PAGES.merged({"Mondes": INSTANCE_WORLDS}, true) if real_folders else GENERAL_PAGES)
+	if GameDoor.on():
+		_build_desk_page()
 	_common_note(parent)
 
 # Sous les réglages communs à tous les mondes (Paramètres généraux, Son, Vidéo).

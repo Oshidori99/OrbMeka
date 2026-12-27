@@ -4,7 +4,7 @@ extends "res://tests/reparer_test.gd"
 const Rules = preload("res://scripts/launcher/file_rules.gd")
 
 func _parts() -> Array:
-	return [_stray_worlds, _unknown_worlds, _doubts, _stray_versions, _stray_instances, _stray_copies, _two_copies, _long_copies, _stray_settings, _left_alone, _refused_moves, _updates, _unsure, _bureau_updates, _one_line, _one_place,
+	return [_stray_worlds, _unknown_worlds, _doubts, _stray_versions, _desk_program, _just_opened, _stray_instances, _stray_copies, _two_copies, _long_copies, _stray_settings, _left_alone, _refused_moves, _updates, _unsure, _bureau_updates, _one_line, _one_place,
 		_what_goes_with, _numbers, _protected_folder, _good_to_know, _on_the_page]
 
 func _is_kind(found: Array, kind: String) -> bool:
@@ -97,6 +97,68 @@ func _stray_versions() -> void:
 	# Un dossier du joueur qui porte un numéro.
 	_write(tidy.path_join("1.2.3/outil.exe"), "autre chose")
 	_only_said("another program in a folder named like a version", [])
+
+# OrbMeka Bureau (0.1.3.9) : ses dossiers sont à leur place, et lui n'est jamais une version du jeu, ni le jeu.
+const DESK_FILES := ["programme/OrbMeka-Bureau.exe", "programme/OrbMeka-Bureau.exe.tmp", "programme/OrbMeka-Bureau.exe.ancien-1", "programme/place.json", "programme/essai.json",
+	"programme/versions-publiees.json", "programme/versions/0.1/OrbMeka-Bureau.exe", "programme/versions/0.2-en-cours/OrbMeka-Bureau.exe", "moteur/logs/godot.log", "moteur/shader_cache/x/a.bin"]
+
+func _desk_program() -> void:
+	for file: String in DESK_FILES:
+		_write(Instances.bureau().path_join(file), "bureau")
+	_only_said("OrbMeka Bureau at its place", [])
+	# Posé ailleurs par le joueur : dans le doute, rien n'y touche.
+	for to: String in ["OrbMeka-Bureau.exe", "Nouveau dossier/OrbMeka-Bureau.exe", "launcher/versions/OrbMeka-Bureau.exe"]:
+		_write(tidy.path_join(to), "bureau")
+		_only_said("OrbMeka Bureau in « %s »" % to, [])
+	_write(Instances.bureau().path_join("OrbMeka-Bureau.exe"), "bureau")
+	_only_said("OrbMeka Bureau at the top of its own folder", [])
+	_write(tidy.path_join("0.1.2.6/OrbMeka-Bureau (1).exe"), "bureau")
+	_only_said("OrbMeka Bureau alone in a folder named like a version", [])
+	for at: String in [tidy, Instances.bureau()]:
+		_make_version(at.path_join("0.1.2.6"))
+		_write(at.path_join("0.1.2.6/OrbMeka-Bureau.exe"), "bureau")
+		_only_said("OrbMeka Bureau with a version of the game, in « %s »" % at.get_file(), ["-misplaced"])
+	# Ouvert : ce n'est pas le jeu, rien n'attend.
+	_break(common.path_join("worlds.json"), "half")
+	var note := old.path_join("launcher/ouverte-4242.txt")
+	for each: Array in [["orbmeka.exe", ["-open"]], ["orbmeka-bureau.exe", ["list"]], ["orbmeka-bureau (1).exe", ["list"]]]:
+		Repair.running = func() -> Dictionary: return {4242: each[0]}
+		Repair.started = func(_id: int) -> float: return 0.0
+		Repair._forget()
+		_look("« %s » is open" % each[0], each[1])
+		# Le jeu dit où il est ; le bureau a seulement reçu le numéro d'un jeu arrêté.
+		_write(note, "")
+		_look("« %s » is open, and a note has its number" % each[0], ["-open", "list"] if each[1] == ["-open"] else each[1])
+		_erase(note)
+	Repair.running = func() -> Dictionary: return {}
+	Repair.started = Callable()
+	Repair._forget()
+	_reset()
+
+# Le jeu s'ouvre entre le regard et le changement : rien ne bouge.
+func _just_opened() -> void:
+	if not OS.has_feature("windows"):
+		return
+	for path: String in ["", tidy]:
+		var home := _data_of(path)
+		_break(_world(path, "Un").path_join("joueur.json"), "zeros")
+		var sign := home.path_join("launcher/%s-999999.txt" % Folders.OPEN_FILE)
+		var before := _files()
+		var game := []
+		var found := _look("a damaged world in « %s »" % _short(path), ["files"])
+		Repair.stop_before = func(_step: Dictionary) -> bool:
+			if game.is_empty() and _in_trial(sign):
+				game.append(FileAccess.open(sign, FileAccess.WRITE))
+			return false
+		var fixed := Repair.fix(found)
+		Repair.stop_before = Callable()
+		check(game.size() == 1 and fixed.size() == 1 and not fixed[0].done and fixed[0].why.contains(Repair.CLOSE_IT), "the game opens in « %s » just before: refused, said: %s" % [_short(path), _told(fixed)])
+		game.clear()
+		_erase(sign)
+		var changed := _changed(before).filter(func(each: String) -> bool: return healthy.has(each))
+		check(changed.is_empty(), "« %s »: nothing has moved: %s" % [_short(path), changed])
+		check(_all_done(Repair.fix(Repair.look())) and Repair.look().is_empty(), "« %s »: closed, it is repaired" % _short(path))
+		_reset()
 
 func _stray_instances() -> void:
 	var note: Dictionary = _json(old.path_join("instance.json"))
