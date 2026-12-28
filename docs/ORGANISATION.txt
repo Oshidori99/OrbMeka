@@ -154,7 +154,7 @@ Images des dossiers : sources_blender/menus/generer_images_mondes.py ; captures 
 Tests : tests/dossiers_mondes_test.gd (les dossiers), dossiers_mondes_abimes_test.gd (fichiers abîmés, copies, reprises coupées), dossiers_partie_test.gd (monde ouvert
 pendant que son dossier bouge), rangement_mondes_test.gd (changer de version du jeu), rangement_coupures_test.gd (rangement coupé à chaque étape ; « -- tout » : 3 min),
 dossiers_menu_test.gd (la page), launcher_dossiers_test.gd (le launcher et la page Instances).
-tools/essais_versions/ (essais.py, allers_retours.py, instances_0135.py, instances_0136.py, instances_0137.py, banc.py, conduite.gd) : le vrai code d'anciennes versions (sorti de leurs tags) sur des mondes d'essai, toujours dans .godot/essais/.
+tools/essais_versions/ (essais.py, allers_retours.py, instances_0135.py, instances_0136.py, instances_0137.py à instances_0139.py, bureaux.py, banc.py, conduite.gd) : le vrai code d'anciennes versions (sorti de leurs tags) sur des mondes d'essai, toujours dans .godot/essais/.
 
 UN LAUNCHER PAR INSTANCE (0.1.3.5, #445)
 L'instance choisie (Instances.chosen) donne au launcher son dossier de versions du jeu (Launcher.home ; "" : Launcher.root, le jeu principal) et ses notes

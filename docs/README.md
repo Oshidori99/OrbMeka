@@ -15,7 +15,12 @@ et du bureau restent les mêmes. Détail point par point : HISTORIQUE.txt (le je
 - **Contreparties** : un jeu fermé par le Gestionnaire des tâches donne aussi un rapport. Un réglage changé alors que son fichier est encore occupé en quittant est perdu ; l'ancien reste. La colonne de gauche des Paramètres
   est un peu plus large. OrbMeka Bureau attend la fin du son (0,5 s au plus) avant de se fermer. OrbMeka Bureau 0.1 et les anciens launchers montrent encore un panneau jaune pour cette version du jeu.
 - **Limite connue** (déjà là en 0.1.3.9) : OrbMeka Bureau coupé à l'instant exact où il range la note du retour oublie de poser sa question sur les mondes ; ils sont entiers (tests/gardien_test.gd).
+- **Revenir à une ancienne version d'OrbMeka Bureau** (demande de l'utilisateur, 27.12), à essayer avant chaque nouvelle version : `py -3.13 tools/exporter_bureau.py`, puis `py -3.13 tools/essais_versions/essais.py --partie 8`
+  (bureaux.py). Les vrais programmes 0.1 et 0.2 se passent la place deux fois, sur un bureau de Windows à part : mondes, instances, réglages, Poubelle et sauvegardes pareils, fichier par fichier.
+- **Limite** : « Réparer » d'un OrbMeka Bureau plus ancien que la version du jeu d'une instance ne la regarde pas, et n'y touche pas. Vrai pour le 0.1 avec la 0.1.3.10 ; à décider pour la suite (0.1.3.11).
 - **Pas vérifié** : une vraie clé USB retirée, un disque endormi, une vraie extinction du PC pendant une partie, la manette dans « Tout voir », un vrai navigateur.
+- **Tests réussis** : les 82 essais de ce qui a changé ; trois avaient d'abord échoué : bureau_versions et gardien ont réussi une fois relancés seuls, et launcher_zip, qui attendait un panneau, a été corrigé. Vraies versions du jeu 0.1.3.6 à 0.1.3.9
+  face à la 0.1.3.10 (suivre, zip, bureau) : 11 essais, 0 échec. Retour à OrbMeka Bureau 0.1 : 0 échec.
 - **À tester** : « Tout voir » avec ta souris ; les sons d'OrbMeka Bureau à l'oreille ; « Stockage » sur tes vrais dossiers.
 
 ## 0.1.3.9 — OrbMeka Bureau, un programme à part du jeu
