@@ -47,6 +47,8 @@ Le jeu complet est sur **Windows**. Dans un navigateur, on peut jouer, mais :
 - **Sauvegardes** : un zip de tes mondes, de tes instances et de tes réglages se fait avant une version du jeu risquée ; la première fois, tu choisis où le ranger.
 - **« Réparer »** : cherche un monde disparu, remet en route une instance abîmée ; répare aussi une copie d'un autre dossier ou d'un zip : l'original n'est jamais changé.
 - **Poubelle** : un monde ou une instance que tu as supprimé peut revenir, pendant 60 jours si tu ne changes rien.
+- **Stockage** : la place prise par OrbMeka, et de quoi supprimer ce que tu ne veux plus : versions du jeu, mondes, copies, instances, sauvegardes.
+- **Joueurs** : plusieurs personnes sur le même PC, chacune avec ses instances, ses mondes et un code si elle veut.
 
 ## Le jeu
 - **Un monde de 768 m de côté** : plaines, montagnes, déserts, forêts, lacs, rivières, grottes. Chaque monde part d'une graine : la même graine donne le même monde.
@@ -128,3 +130,4 @@ Objectif : aucun risque juridique, ni en droit suisse ou européen, ni vis-à-vi
 - Données personnelles : aucune collecte sans nécessité (protection des données suisse / RGPD).
   Le jeu n'envoie aucune donnée. Sous Windows, OrbMeka Bureau et le jeu lisent seulement la liste des versions et leurs notes sur GitHub, et y téléchargent celles que tu demandes (adresse IP visible par GitHub, comme toute visite). Sauvegardes : sur l'appareil du joueur.
   Rapport de plantage (Windows) : un texte gardé sur le PC, jamais envoyé ; le nom du joueur et les adresses de ses dossiers y sont remplacés par « … ». Les 10 derniers sont gardés.
+  Joueurs (Windows) : un pseudo choisi, et l'empreinte du code s'il y en a un, jamais le code lui-même ; gardés sur le PC, jamais envoyés.

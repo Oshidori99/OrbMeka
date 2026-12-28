@@ -26,6 +26,8 @@ func _initialize() -> void:
 				var line := lines[index].strip_edges()
 				if line.begins_with("#"):
 					continue
+				# Vérifier qu'on est bien dans son dossier d'essai, et s'arrêter sinon : rien n'y est écrit (raccourcis_menu_test).
+				line = line.replace("if not (OS.get_user_data_dir().replace(\"\\\\\", \"/\") + \"/\").begins_with(trial + \"/\"):", "")
 				# Le dossier des sauvegardes donné en entier (images, fichiers posés à sa racine).
 				if line.contains("get_user_data_dir()"):
 					bad.append("%s:%d" % [file, index + 1])

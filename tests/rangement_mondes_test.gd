@@ -67,7 +67,7 @@ func _run() -> void:
 	quit(mini(failures, 100))
 
 func _parts() -> Array:
-	return [_forward, _back, _trips, _stay, _auto_secure, _names_and_places, _strange_lines, _unreadable, _only_root, _newer_worlds, _twins, _inside, _names_stay, _old_launcher, _old_versions, _locked, _together, _no_copy_possible, _copies_name, _copies_joined, _main_game, _measure]
+	return [_forward, _back, _trips, _stay, _auto_secure, _names_and_places, _strange_lines, _unreadable, _held_lists, _only_root, _newer_worlds, _twins, _inside, _names_stay, _old_launcher, _old_versions, _locked, _together, _no_copy_possible, _copies_name, _copies_joined, _main_game, _measure]
 
 # Les dossiers d'un essai arrêté brutalement, il y a plus d'une heure.
 func _forget_old() -> void:
@@ -591,6 +591,45 @@ func _unreadable() -> void:
 				clean(_differences(_placed(), wanted), "%s unreadable: subfolders are still known" % list)
 			else:
 				check(tree.worlds.all(func(item: Dictionary) -> bool: return tree.places[item.id] == AFTER[item.name]), "%s unreadable: each world is still in the folder of its list" % list)
+
+# Un autre programme ouvre ces fichiers (un antivirus) : impossibles à lire, mais ils se laissent remplacer, comme s'ils étaient rendus juste après la lecture.
+func _held(paths: Array, action: Callable) -> void:
+	var sign := ProjectSettings.globalize_path(place.path_join("tenus.txt"))
+	DirAccess.remove_absolute(sign)
+	var list := ", ".join(paths.map(func(path: String) -> String: return "'%s'" % ProjectSettings.globalize_path(path).replace("/", "\\").replace("'", "''")))
+	var pid := OS.create_process("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", "$all = @(%s) | ForEach-Object { [IO.File]::Open($_, 'Open', 'Read', 'Delete') }; [IO.File]::WriteAllText('%s', 'oui'); [Threading.Thread]::Sleep(30000)" % [list, sign.replace("'", "''")]])
+	var start := Time.get_ticks_msec()
+	while not FileAccess.file_exists(sign) and Time.get_ticks_msec() - start < 20000:
+		OS.delay_msec(10)
+	check(paths.all(func(path: String) -> bool: return FileAccess.file_exists(path) and FileAccess.open(path, FileAccess.READ) == null), "held: %s" % [paths.map(func(path: String) -> String: return path.get_file())])
+	action.call()
+	OS.kill(pid)
+	OS.delay_msec(200)
+
+# OrbMeka Bureau 0.3 : tenue par un autre programme, une liste n'est ni vide ni abîmée. Le rangement s'arrête et le dit, puis se finit une fois le fichier rendu.
+func _held_lists() -> void:
+	if not OS.has_feature("windows"):
+		return
+	for lists: Array in [["worlds.json", "mondes-versions.json"], ["mondes-dossiers.json"]]:
+		_fresh()
+		_build()
+		var list := " and ".join(lists)
+		_lose(_old(), "Perdu", "versions" if lists.size() > 1 else "default")
+		var paths := lists.map(func(name: String) -> String: return data.path_join(name))
+		var before := paths.map(FileAccess.get_file_as_string)
+		_held(paths, func() -> void: check(not _change(NEW) and lists.any(func(name: String) -> bool: return Layout.last_error.contains(name)), "%s held: not arranged, and it says why" % list))
+		check(paths.map(FileAccess.get_file_as_string) == before, "%s held: not written over, moved nor removed" % list)
+		check(_change(NEW), "%s free again: arranged" % list)
+		clean(_whole(), "%s was held: no world lost" % list)
+		clean(_differences(_placed(), AFTER), "%s was held: each world in the folder of its old list" % list)
+		check(_blocked(_tree()) == {"Perdu": "lost"}, "%s was held: the line without a folder too %s" % [list, _blocked(_tree())])
+	# L'autre sens : une ligne sans dossier reste dans la liste, une ancienne version y recommencerait un monde vide.
+	_held([data.path_join("worlds.json")], func() -> void: check(not _change(OLD), "back to the lists, worlds.json held: not ready for the older version"))
+	check(not Layout.settled(data, OLD) and _change(OLD), "free again: ready")
+	clean(_whole(), "every world is there")
+	clean(_ghosts(), "no list line names a missing folder")
+	clean(_differences(_seen(OLD), BACK), "the older version sees all of them")
+	check(_change(NEW) and _blocked(_tree()) == {"Perdu": "lost"}, "and the line without a folder comes back")
 
 # Une instance en 0.1.3.4 sans aucun dossier : il y a quand même des choses à faire pour une ancienne version.
 func _only_root() -> void:

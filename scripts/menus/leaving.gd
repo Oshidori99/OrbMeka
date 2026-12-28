@@ -72,7 +72,7 @@ func begin(lose := false) -> void:
 	_calls = 0
 	app.desk_offer.stop()
 	# D'une page des menus : quittée comme avec « Retour » (les réglages s'appliquent).
-	if world == null and not app.under_start and app.page in app.DESK_PAGES and app.page != "home":
+	if world == null and not app.under_start and app.page in app.DESK_PAGES and app.page != "home" and app.Instances.going.is_empty():
 		app.show_page("home")
 	use_theme(app.menu_root.theme)
 	questions.theme = app.desk_offer.bars()

@@ -14,7 +14,14 @@ var title: RichTextLabel
 var scroll: ScrollContainer
 var text: RichTextLabel
 var close_button: Button
-var section_color := Color.WHITE
+# Les mots-clés déjà écrits la prennent aussi : avec « Automatique » (#485), Windows peut changer d'apparence pendant qu'on lit.
+var section_color := Color.WHITE:
+	set(value):
+		if value != section_color:
+			section_color = value
+			if visible and _write.is_valid():
+				_write.call()
+var _write := Callable()
 var _from: Control
 
 func _init() -> void:
@@ -68,7 +75,8 @@ func open(launcher: RefCounted, version: String) -> bool:
 		return false
 	_from = get_viewport().gui_get_focus_owner()
 	title.text = version + " — " + launcher.title_of(version)
-	_fill(launcher, shown)
+	_write = _fill.bind(launcher, shown)
+	_write.call()
 	visible = true
 	scroll.scroll_vertical = 0
 	close_button.grab_focus()
@@ -122,9 +130,11 @@ static func add_point(label: RichTextLabel, point: String, color: Color) -> void
 		label.pop()
 	label.add_text(point.substr(cut))
 
-# Où finit le mot-clé d'un point (« Pinceau : … ») ; 0 : il n'en a pas.
+# Où finit le mot-clé d'un point (« Pinceau : … ») ; 0 : il n'en a pas (dans une parenthèse, « : » ne finit rien).
 static func _keyword_end(point: String) -> int:
 	var cut := point.find(" : ")
+	if point.left(cut).count("(") > point.left(cut).count(")"):
+		return 0
 	return cut if cut > 0 and cut <= KEYWORD_MAX else 0
 
 # 0.1.3.2 (#273) : un point en court, sous le chevron d'une version : son mot-clé et sa première phrase, sans les parenthèses.

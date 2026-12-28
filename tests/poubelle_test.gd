@@ -30,7 +30,7 @@ func _run() -> void:
 	super()
 
 func _parts() -> Array:
-	return [_there_and_back, _from_the_game, _taken, _damaged, _instances, _default_again, _elsewhere, _older, _days, _clock, _by_hand, _links, _deep, _held, _played, _no_room]
+	return [_there_and_back, _from_the_game, _taken, _damaged, _instances, _default_again, _elsewhere, _twin, _older, _days, _clock, _by_hand, _links, _deep, _in_use, _played, _no_room]
 
 func _forget_old() -> void:
 	for name in _names(Essais.ROOT):
@@ -151,6 +151,8 @@ func _open_again() -> void:
 # --- Les parties ---
 
 func _there_and_back() -> void:
+	# Chargée avant la première image du bureau : ce qui ne sert qu'aux « Anciennes versions du jeu » attend.
+	check(not ResourceLoader.has_cached("res://scripts/launcher/old_worlds.gd"), "old_worlds.gd is not read until it is needed")
 	_build()
 	before = _state()
 	check(before.places == {"Racine": "", "Plage": "Souvenirs/Été", "Voisin": "Souvenirs/Été"} and before.copies.size() == 3, "three worlds, one safety copy each")
@@ -372,6 +374,24 @@ func _elsewhere() -> void:
 	data = Instances.data_of(path, true)
 	check(_item("Plage").from == "Nouveau nom › Souvenirs › Été" and not _return(_item("Plage")).is_empty(), "the instance was renamed: found again")
 	clean(_compare(_state(), before), "exactly as before")
+	# Revenu, mais ses copies attendent encore, et son instance est emportée ailleurs pendant des mois : elles ne sont pas une chose jetée, leurs jours ne comptent pas.
+	_throw("Plage")
+	var waiting := Bin.place_of(_item("Plage").id).path_join(Bin.COPIES)
+	var stop := waiting.path_join(Folders.COPIES_NOTE + ".tmp")
+	DirAccess.make_dir_recursive_absolute(stop)
+	_return(_item("Plage"))
+	DirAccess.remove_absolute(stop)
+	var copies := _everything(waiting)
+	DirAccess.rename_absolute(path, place.path_join("emportée"))
+	for days: int in [61, 63, 65, 400, 402]:
+		Bin.clock = days * DAY
+		_open_again()
+	check(Bin.last_error == Bin.LATER % "Plage" and not copies.is_empty() and _everything(waiting) == copies, "back, its copies not yet, and its instance is away: they wait, even after their days")
+	Bin.clock = 0
+	DirAccess.rename_absolute(place.path_join("emportée"), path)
+	_open_again()
+	check(_bin_names().is_empty(), "the instance is back: they follow")
+	clean(_compare(_state(), before), "exactly as before")
 	_throw("Plage")
 	Bin.put_instance(path)
 	# Une autre du même nom n'est pas la sienne.
@@ -382,6 +402,19 @@ func _elsewhere() -> void:
 	var back := _return(item, other)
 	check(back == other.path_join("mondes/Plage") and not Bin.needs_place, "put in another instance: " + back)
 	check(_placed(Instances.data_of(other, true)) == {"Plage": ""} and Copies.count(Instances.data_of(other, true).path_join("mondes/Plage")) == 1, "and the game shows it there, with its safety copy")
+
+# Une copie de l'instance faite dans l'explorateur a sa date de création : ce n'est pas la sienne, qui est dans la Poubelle.
+func _twin() -> void:
+	_build()
+	var twin := path + " - Copie"
+	_write(twin.path_join("x"), "")
+	DirAccess.remove_absolute(twin.path_join("x"))
+	check(Store.copy_folder(path, twin), "a copy of the whole instance, by hand")
+	_throw("Plage")
+	Bin.put_instance(path)
+	var there := _everything(twin)
+	check(Bin.restore(_item("Plage").id).is_empty() and Bin.needs_place and _everything(twin) == there, "its instance is in the bin: the page asks where, the copy does not change")
+	check(_return(_item("Essai")) == path and _return(_item("Plage")).begins_with(path + "/"), "its instance is back: it goes there by itself")
 
 # Une instance revenue à une version du jeu qui ne connaît que ses listes.
 func _older() -> void:
@@ -523,6 +556,13 @@ func _by_hand() -> void:
 		check(not _return(_item(name), path).is_empty(), "« %s » comes back anyway" % name)
 	check(_placed() == {"Racine": "", "Plage": "", "Voisin": "Souvenirs/Été"} and _state().copies.size() == 3 and _bin_names().is_empty(), "with their safety copies")
 	clean(_whole(), "every file is the same")
+	# Coupé en écrivant la toute première note : rien n'était encore arrivé.
+	_write(Bin.folder().path_join("7").path_join(Bin.NOTE + ".tmp"), "{\"format\"")
+	_write(Bin.folder().path_join("8").path_join(Bin.NOTE + ".tmp"), "{\"format\"")
+	_write(Bin.folder().path_join("8/une.txt"), "à moi")
+	_open_again()
+	check(_bin_names() == ["8"] and FileAccess.file_exists(Bin.folder().path_join("8/une.txt")), "a number with half a note only: gone; with something else: kept: %s" % [_bin_names()])
+	Store.delete_folder(Bin.folder().path_join("8"))
 	# Un dossier inconnu, un dossier vide, un monde glissé là, autre chose à côté d'un monde.
 	_write(Bin.folder().path_join("Photos/une.txt"), "à moi")
 	_write(Bin.folder().path_join("libre.txt"), "à moi")
@@ -614,7 +654,7 @@ func _deep() -> void:
 	check(_return(_item("Plage")) == path.path_join("mondes/Plage"), "its folder is now too deep: directly with the worlds")
 
 # Un fichier ouvert par un autre programme, un autre programme dans la Poubelle ou dans l'instance (Windows : un fichier ouvert y bloque tout déplacement).
-func _held() -> void:
+func _in_use() -> void:
 	if not windows:
 		print("    Windows seulement")
 		return
@@ -930,6 +970,10 @@ func _answer(page: Control, start: String) -> void:
 			return
 	check(false, "a button « %s »" % start)
 
+func _throw_new(name: String) -> void:
+	_add(_tree(), name)
+	_throw(name)
+
 func _page() -> void:
 	root.size = Vector2i(1280, 720)
 	_build()
@@ -978,8 +1022,19 @@ func _page() -> void:
 	_answer(page, "Autre")
 	await _done(page)
 	check(DirAccess.dir_exists_absolute(other.path_join("mondes/Voisin")) and changed.back() == other and page.empty.visible and _bin_names().is_empty(), "put there; the bin is empty")
-	# Refermée au milieu d'un effacement : le prochain départ finit.
+	# Jeté dans le jeu, à côté, pendant que la question attend, et la page refaite (Windows change d'apparence) : la question ne l'a pas compté.
 	_throw("Plage")
+	page.open()
+	page.ask_empty()
+	_throw_new("Oublié")
+	page.fill()
+	check(page.questions.visible and page.rows.size() == 2, "the page is filled again behind the question")
+	_answer(page, "Tout effacer")
+	await _done(page)
+	check(_item("Plage").is_empty() and not _item("Oublié").is_empty() and page.rows.size() == 1, "« Tout vider » only erases what the question counted: %s" % [Bin.items().map(func(item: Dictionary) -> String: return item.name)])
+	Bin.erase_all()
+	# Refermée au milieu d'un effacement : le prochain départ finit.
+	_throw_new("Encore")
 	page.open()
 	page.ask_empty()
 	_answer(page, "Tout effacer")

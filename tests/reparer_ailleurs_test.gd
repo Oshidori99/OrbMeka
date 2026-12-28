@@ -16,6 +16,7 @@ const Store = preload("res://scripts/world/world_store.gd")
 const Copies = preload("res://scripts/world/world_copies.gd")
 const Metadata = preload("res://scripts/world/world_metadata.gd")
 const Zones = preload("res://scripts/terrain/world_zones.gd")
+const Shortcuts = preload("res://scripts/launcher/world_shortcuts.gd")
 
 var checks := 0
 var failures := 0
@@ -53,7 +54,7 @@ func _run() -> void:
 	Repair.running = func() -> Dictionary: return {}
 	Elsewhere.ready()
 	_build()
-	var parts := [_guesses, _fits, _turns, _refusals, _data, _several, _backup, _one_world, _broken, _wrong_sources, _stopped, _killed, _room, _held, _older]
+	var parts := [_guesses, _fits, _turns, _refusals, _data, _several, _own_folders, _one_newer, _links, _players, _backup, _one_world, _broken, _wrong_sources, _stopped, _killed, _room, _held, _older]
 	var wanted := OS.get_cmdline_user_args()
 	for part: Callable in parts.filter(func(each: Callable) -> bool: return wanted.is_empty() or each.get_method() in wanted):
 		var start := Time.get_ticks_msec()
@@ -366,6 +367,91 @@ func _several() -> void:
 	found = Elsewhere.examine(trial.path_join("w/Course - 0.1.2.6"))
 	check(found.kind == "instance" and found.parts[0].name == "Course" and found.source == "0.1.2.6", "an instance alone")
 	check(seen(trial.path_join("là-bas")) == before, "the chosen folder did not change")
+
+# Le dossier « instances » choisi lui-même : le joueur y range ses instances dans des dossiers à lui.
+func _own_folders() -> void:
+	for name: String in Elsewhere.HOMES:
+		var folder := trial.path_join("w/seul").path_join(name)
+		copy(far_old, folder.path_join("Vieille"))
+		copy(far_tidy, folder.path_join("Copains/Dossiers"))
+		copy(far, folder.path_join("OrbMeka"))
+		copy(far.path_join("mondes/P Un"), folder.path_join("Copains/Seul"))
+		copy(far.path_join("mondes/P Un"), folder.path_join("Autres/Perdu"))
+		var before := seen(folder)
+		var found := Elsewhere.examine(folder)
+		check(found.kind == "bureau" and found.worlds == 12 and found.parts.size() == 3, "« %s » alone: the instances in its folders too: %s" % [name, found.parts])
+		var result := bring(folder, "S%d" % name.length())
+		check(result.made.size() == 3 and [far, far_old, far_tidy].all(func(from: String) -> bool: return result.made.any(func(path: String) -> bool: return worlds(path) == worlds(from))), "all of them come: %s %s" % [result.made.size(), Elsewhere.last_error])
+		check(result.left == [Elsewhere.ALONE % "Autres › Perdu", Elsewhere.ALONE % "Copains › Seul"], "a world alone is said, once: %s" % [result.left])
+		check(seen(folder) == before, "« %s » did not change" % name)
+	# Un autre nom : elle n'est pas prise, mais c'est dit.
+	var other := trial.path_join("w/mes jeux")
+	copy(far_old, other.path_join("Vieille"))
+	copy(far_tidy, other.path_join("Copains/Dossiers"))
+	put(other.path_join("Photos/a.png"), "a")
+	var made := bring(other, "Autre")
+	check(made.made.size() == 1 and made.left == [Elsewhere.NESTED % "Copains › Dossiers"], "an instance further down, in any folder: said %s" % [made.left])
+	copy(far_tidy, other.path_join("instances/Dossiers"))
+	made = bring(other, "Encore")
+	check(made.made.size() == 1 and made.left == [Elsewhere.NESTED % "Copains › Dossiers", Elsewhere.NESTED % "Vieille"], "and beside a folder « instances » %s" % [made.left])
+
+# Un seul monde vu par une version plus récente, dans une instance d'ici : elle garde sa version, rien ne change pour lui. Il n'empêche pas les autres de revenir.
+func _one_newer() -> void:
+	var folder := trial.path_join("w/plus récent/OrbMeka-bureau/instances")
+	copy(far_tidy, folder.path_join("Dossiers"))
+	copy(far_old, folder.path_join("Vieille"))
+	var stats := folder.path_join("Dossiers/mondes/D Un/statistiques.json")
+	put(stats, JSON.stringify(Folders.read(stats).merged({"version_monde": "0.1.9"}, true)))
+	put(folder.path_join("Dossiers/mondes/D Un/joueur.json"), "{\"position\": [1, 2, 3], \"monture\": \"dragon\"}")
+	var expected := worlds(folder.path_join("Dossiers"))
+	var before := seen(folder)
+	var result := bring(folder.get_base_dir(), "Tout")
+	check(result.made.size() == 2 and result.made.any(func(path: String) -> bool: return worlds(path) == expected) and seen(folder) == before, "one world seen by a later version: all come back, this one as it was %s" % Elsewhere.last_error)
+	# Dans une instance plus ancienne, qui changerait de version avec lui : refusé.
+	stats = folder.path_join("Vieille").path_join(Versions.worlds_in(folder.path_join("Vieille"))[0].path.trim_prefix(folder.path_join("Vieille") + "/")).path_join("statistiques.json")
+	put(stats, JSON.stringify(Folders.read(stats).merged({"version_monde": "0.1.9"}, true)))
+	result = bring(folder.get_base_dir(), "Encore")
+	check(result.made.is_empty() and "plus récente" in Elsewhere.last_error, "in an instance that would change version: refused « %s »" % Elsewhere.last_error)
+
+# Un raccourci reconnaît son instance à sa date ; une copie a la sienne.
+func _links() -> void:
+	var folder := trial.path_join("w/raccourcis/instances")
+	copy(far_old, folder.path_join("Vieille"))
+	copy(far_tidy, folder.path_join("Dossiers"))
+	put(folder.path_join("Dossiers").path_join(Shortcuts.FOLDER).path_join("Lac" + Shortcuts.ENDING), JSON.stringify({"format": 1, "monde": "x", "instance": "2026-12-01T10:00:00", "nom": "Lac"}))
+	var result := bring(folder, "R")
+	check(result.made.size() == 2 and result.left == ["R - Dossiers : " + Elsewhere.LINKS_STAY], "its shortcuts do not follow: said, once %s %s" % [result.left, Elsewhere.last_error])
+	check(result.made.any(func(path: String) -> bool: return Shortcuts.list(path).size() == 1), "but they are still there")
+	result = Elsewhere.bring_apart(folder)
+	check(result.made.size() == 1 and result.left.is_empty(), "apart, it keeps its date: nothing to say %s" % [result.left])
+
+# Plusieurs joueurs ici : une copie qui n'est à personne, ou à quelqu'un d'inconnu, est à celui qui la répare ; celle d'un autre lui reste.
+func _players() -> void:
+	var folder := trial.path_join("w/joueurs")
+	var mine := Instances.create("", "À moi", now, Instances.FRESH)
+	copy(far_tidy, folder.path_join("Sans joueur"))
+	var result := bring(folder.path_join("Sans joueur"), "Seul ici")
+	check(result.made.size() == 1 and not Folders.read(result.made[0].path_join("instance.json")).has(Instances.Players.KEY), "nobody else here: nothing is noted")
+	var lea := Instances.add_player("Léa")
+	var first: String = Instances.Players.first()
+	copy(mine, folder.path_join("Au premier"))
+	copy(far_tidy, folder.path_join("Inconnu"))
+	var note := folder.path_join("Inconnu/instance.json")
+	put(note, JSON.stringify(Folders.read(note).merged({Instances.Players.KEY: "0000beef"})))
+	check(Instances.choose_player(lea), "Léa plays: %s" % Instances.last_error)
+	for each: Array in [["Sans joueur", lea], ["Inconnu", lea], ["Au premier", first]]:
+		result = bring(folder.path_join(each[0]), "De " + each[0])
+		check(result.made.size() == 1 and Folders.read(result.made[0].path_join("instance.json")).get(Instances.Players.KEY) == each[1] and Instances.shown(result.made[0]) == (each[1] == lea), "« %s »: whose it is %s" % [each[0], Elsewhere.last_error])
+	result = bring(far.path_join("mondes/P Un"), "Un monde de Léa")
+	check(result.made.size() == 1 and Folders.read(result.made[0].path_join("instance.json")).get(Instances.Players.KEY) == lea, "a world alone too")
+	# Par le raccourci « Réparer », sans le code de Léa : personne en particulier ne répare, elle est au premier joueur.
+	check(Instances.Players.set_code(lea, "1234"), "Léa takes a code")
+	Instances.Players.entered = ""
+	result = bring(folder.path_join("Sans joueur"), "Réparée sans code")
+	check(Instances.Players.locked() and result.made.size() == 1 and Folders.read(result.made[0].path_join("instance.json")).get(Instances.Players.KEY) == first and not Instances.shown(result.made[0]), "her code not given: to the first player %s" % Elsewhere.last_error)
+	Instances.Players.entered = lea
+	# Choisir un joueur ouvre son instance : la fermer, sinon elle reste tenue.
+	Instances._stay_in("")
 
 # Une vraie sauvegarde complète, avec un monde mis à part pour son adresse trop longue.
 func _backup() -> void:

@@ -480,7 +480,7 @@ func tile(parent: Node, text: String, image: String, rule: String, action: Calla
 # --- Détails ---
 
 func _colors() -> Dictionary:
-	return UiTheme.palette(app.settings.values.theme_mode)
+	return UiTheme.palette(app.settings.theme())
 
 # 0.1.2.4 : l'image d'un dossier ou d'un réglage : un objet, un tas de matière (« tas:#couleur ») ou une image des menus.
 static func picture(image: String) -> Texture2D:

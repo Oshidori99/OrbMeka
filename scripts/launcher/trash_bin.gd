@@ -1,12 +1,20 @@
 extends RefCounted
 # La Poubelle du bureau (0.1.3.6, #444, demande de l'utilisateur) : les instances supprimées, et les mondes supprimés d'une instance. Elle remplace la
-# corbeille de Windows. Jamais un monde du jeu principal ni du Web, jamais une version du jeu (elle se retélécharge).
+# corbeille de Windows. Jamais un monde du Web, jamais une version du jeu (elle se retélécharge). Un monde des « Anciennes versions du jeu » (dossier OrbMeka) :
+# seulement par put_old_world (0.1.3.11, #492).
 # - OrbMeka-bureau/applications/poubelle/ : FOLDER/<numéro>/, et ses jours (SETTINGS). À côté des instances, donc sur le même disque : jeter et
 #   remettre ne font que changer un nom. Dans un numéro : la chose sous son nom, sa note (NOTE), et les copies de sécurité d'un monde (COPIES).
 # - La note : {"genre", "nom", "dossier": son nom ici, "date": jetée quand (heure universelle, en secondes), "cle": pour ne jamais prendre une chose pour
 #   une autre arrivée depuis sous le même numéro, "vient_de": l'instance (la sienne, ou celle du monde) à partir de Instances.root, "creation": celle de
 #   l'instance, "version", "dans": le dossier du monde dans mondes/, "id", "ligne": tout ce que le jeu savait du monde, "copies": le nom de leur dossier
-#   dans copie-des-mondes/, "etat", "vers": où elle repart, "taille", "annonce": quand son effacement a été annoncé}.
+#   dans copie-des-mondes/, "etat", "vers": où elle repart, "taille", "annonce": quand son effacement a été annoncé, "annonce_sue": pareil,
+#   écrit seulement par un programme qui connaît les joueurs}.
+# - Un monde des « Anciennes versions du jeu » : sa note dit aussi « ancien », et ce qu'il faut pour le remettre dans sa liste (old_worlds.gd : look). Son "format" est 2 et il
+#   est un dossier plus bas (OLD_HOME) : un OrbMeka Bureau d'avant la 0.3 ne le remettrait pas à sa place. Il y voit donc un dossier inconnu, à ce nom, qu'il ne sait ni
+#   remettre ni effacer, même au bout des jours : seulement ouvrir dans l'explorateur.
+# - Plusieurs joueurs (0.3, #271 ; players.gd) : chacun ne voit, ne reprend et n'efface que ce qui est à lui, ou à tous (_is_mine) ; des autres, seulement combien
+#   (others). La note garde le numéro du joueur, « joueur » ("" : à tous) : son instance peut disparaître. Au bout des jours, tout s'efface, qui que
+#   soit le joueur choisi, mais seulement une fois annoncé à celui à qui c'est (tidy).
 # Sécurité des mondes :
 # - la note est écrite AVANT que la chose ne bouge ; coupé n'importe où, le disque dit où elle est, et tidy finit ou revient en arrière ;
 # - rien ne s'efface tout seul le jour où c'est annoncé, ni sans une note qui se lit (_verdict) ;
@@ -15,11 +23,18 @@ extends RefCounted
 const Instances = preload("res://scripts/launcher/instances.gd")
 const Folders = preload("res://scripts/launcher/world_folders.gd")
 const Files = preload("res://scripts/launcher/safe_files.gd")
+const Players = preload("res://scripts/launcher/players.gd")
 const WORLD_COPIES := "res://scripts/world/world_copies.gd"
+const KNOWN := "res://scripts/launcher/known_layout.gd"
+# Lu seulement quand il sert : la Poubelle est chargée avant la première image.
+const OLD := "res://scripts/launcher/old_worlds.gd"
 const FOLDER := "contenu"
 const NOTE := ".poubelle.json"
 const COPIES := ".copies"
 const ERASING := ".efface-"
+# Ce que montre un OrbMeka Bureau plus ancien.
+const OLD_HOME := "OrbMeka Bureau 0.3 ou plus"
+const OLD_FORMAT := 2
 # Tenu par le programme qui touche à la Poubelle (safe_files.gd : hold).
 const TURN := "occupee"
 const INSTANCE := "instance"
@@ -59,6 +74,8 @@ static var clock := 0
 static var _turn := Mutex.new()
 # Annoncé par ce programme-ci : il ne l'efface pas lui-même, même ouvert plusieurs jours.
 static var _announced := {}
+
+const NOT_YOURS := "C'est à un autre joueur : change de joueur d'abord."
 
 static func on() -> bool:
 	return Instances.on() and not Instances.root.is_empty()
@@ -106,7 +123,7 @@ static func put_instance(path: String, arrived := Callable()) -> bool:
 		return _said(Instances.INSIDE)
 	if Instances.too_new(path) or Instances.held(path):
 		return _said(Instances.last_error)
-	var note := {"genre": INSTANCE, "nom": Instances.name_of(path), "vient_de": path.trim_prefix(Instances.root + "/"), "creation": _born(path), "version": Instances.version_of(path)}
+	var note := {"genre": INSTANCE, "nom": Instances.name_of(path), "vient_de": path.trim_prefix(Instances.root + "/"), "creation": _born(path), "version": Instances.version_of(path)}.merged(_whose(path))
 	return _said(_alone(_put.bind(note, path, "", arrived)))
 
 # Un monde d'une instance. data : le dossier de données de l'instance, folder : celui du monde, copies : celui de ses copies de sécurité ("" : elles
@@ -120,11 +137,64 @@ static func put_world(data: String, folder_of_world: String, copies: String, ite
 		"version": metadata.world_version(metadata.read_stats(folder_of_world)), "dans": Folders.parent_of(Folders.inside(data, folder_of_world)), "id": str(item.get("id", "")),
 		"copies": copies.get_file(),
 		# En un seul texte : ses nombres ne changent pas quand la note est récrite.
-		"ligne": JSON.stringify(item, "", true, true)}
+		"ligne": JSON.stringify(item, "", true, true)}.merged(_whose(path))
 	var kept := ProjectSettings.globalize_path(copies) if not copies.is_empty() and DirAccess.dir_exists_absolute(copies) else ""
 	# Le bureau n'est dans aucune instance (0.1.3.9) : quelqu'un joue peut-être dans celle-ci. Regardé en dernier.
 	return _said(_alone(func() -> String:
 		return Instances.last_error if Instances.busy(path) else _put(note, ProjectSettings.globalize_path(folder_of_world), kept)))
+
+# Un monde des « Anciennes versions du jeu » (old_worlds.gd : list, remove), le jeu fermé. Faux : il est toujours, ou de nouveau, à sa place et dans sa liste.
+static func put_old_world(world: Dictionary) -> bool:
+	if not on():
+		return _said(load(OLD).GONE)
+	return _said(_alone(func() -> String: return load(OLD).alone(_put_old.bind(world))))
+
+static func _put_old(world: Dictionary) -> String:
+	var seen: Dictionary = load(OLD).look(world)
+	if not seen.wrong.is_empty():
+		return seen.wrong
+	var place := _new_place()
+	if place.is_empty():
+		return NO_ROOM
+	var note: Dictionary = seen.note
+	note.merge({"format": OLD_FORMAT, "ancien": true, "genre": WORLD, "cle": "%08x" % randi(), "date": _now(), "etat": COMING})
+	var home := place.path_join(OLD_HOME)
+	var thing := home.path_join(note.dossier)
+	if Folders.too_deep(thing, Folders.DEEPEST):
+		_drop(place)
+		return DEEP
+	if not Folders.write(place.path_join(NOTE), note) or DirAccess.make_dir_absolute(home) != OK:
+		_drop(place)
+		return NO_ROOM
+	# Sa ligne d'abord : dans sa liste sans son dossier, une ancienne version le referait vide.
+	if not load(OLD).write_list(seen.index, seen.after):
+		_back_home(place, note, load(OLD).home_of(note))
+		return NO_ROOM
+	# Un jeu ouvert à cet instant a encore l'ancienne liste en mémoire ; à partir d'ici, il lit la nouvelle.
+	var wrong: String = load(OLD).open_by()
+	if wrong.is_empty():
+		wrong = load(OLD).still_there(note.id)
+	if wrong.is_empty() and not _move(seen.folder, thing):
+		wrong = USED % note.nom
+	if not wrong.is_empty():
+		_back_home(place, note, load(OLD).home_of(note))
+		return wrong
+	note.etat = THERE
+	_write(place, note)
+	return ""
+
+# Il n'est pas parti, ou il est de retour : sa ligne revient. Impossible maintenant, ou un jeu ouvert pourrait encore la récrire sans lui : la note reste, tidy finira.
+static func _back_home(place: String, note: Dictionary, to: Dictionary, sure := false) -> bool:
+	if not load(OLD).bring_line(note, to, sure):
+		return false
+	for time in range(5):
+		# Relue une fois le jeu fermé : ouvert puis refermé juste avant, il a pu la récrire sans lui.
+		if not load(OLD).open_by().is_empty() or not load(OLD).bring_line(note, to, sure):
+			return false
+		if not load(OLD).added:
+			_drop(place)
+			return true
+	return false
 
 static func _put(note: Dictionary, from: String, copies: String, arrived := Callable()) -> String:
 	var place := _new_place()
@@ -173,6 +243,14 @@ static func _move(from: String, to: String) -> bool:
 
 # La note et son dossier vide. Autre chose dedans : il reste, et se voit dans la liste.
 static func _drop(place: String) -> void:
+	var home := place.path_join(OLD_HOME)
+	if DirAccess.dir_exists_absolute(home) and not _is_link(home):
+		for name: String in Folders.names_in(home, true):
+			if name.to_lower() in WINDOWS_FILES:
+				DirAccess.remove_absolute(home.path_join(name))
+		# Resté là, la note aussi : sans elle, ce serait un dossier inconnu.
+		if DirAccess.remove_absolute(home) != OK:
+			return
 	for name: String in Folders.names_in(place, true):
 		if name in [NOTE, NOTE + ".tmp", NOTE + Files.COPIED] or name.to_lower() in WINDOWS_FILES:
 			DirAccess.remove_absolute(place.path_join(name))
@@ -205,6 +283,14 @@ static func _living() -> Dictionary:
 		result[path] = _born(path)
 	return result
 
+# Pareil pour celles qui sont dans la Poubelle.
+static func _binned(there: Array) -> Dictionary:
+	var result := {}
+	for found: Dictionary in there:
+		if found.kind == INSTANCE and not found.thing.is_empty() and _shown(found):
+			result[found.thing] = _born(found.thing)
+	return result
+
 # L'instance d'où vient un monde, même renommée ou déplacée depuis : sa date de création la reconnaît. Une autre, recréée sous le même nom, n'est pas elle.
 static func _find_instance(note: Dictionary, living: Dictionary) -> String:
 	var path := Instances.root.path_join(str(note.get("vient_de", "")))
@@ -235,8 +321,15 @@ static func _number(value: Variant) -> int:
 
 # « format » plus grand : écrite par une version future, elle ne s'efface jamais toute seule ici.
 static func _valid(note: Dictionary) -> bool:
-	return Instances._layout_in(note, "format") <= 1 and note.get("genre") in [INSTANCE, WORLD] and note.get("nom") is String and note.get("dossier") is String and not note.dossier.is_empty() \
+	if Instances._layout_in(note, "format") > (OLD_FORMAT if _is_old(note) else 1):
+		return false
+	return note.get("genre") in [INSTANCE, WORLD] and note.get("nom") is String and note.get("dossier") is String and not note.dossier.is_empty() \
 		and note.dossier == note.dossier.get_file() and not note.dossier.begins_with(".") and (note.get("date") is float or note.get("date") is int)
+
+# Un monde des « Anciennes versions du jeu », avec tout ce qu'il faut pour le remettre.
+static func _is_old(note: Dictionary) -> bool:
+	return note.get("ancien") is bool and note.ancien and note.get("genre") == WORLD and note.get("liste") in ["default", "secure", "versions"] \
+		and ["id", "ligne", "etat"].all(func(key: String) -> bool: return note.get(key) is String)
 
 static func _kind_of(path: String) -> String:
 	return INSTANCE if Instances.is_instance(path) else (WORLD if Folders.is_world(path) else "")
@@ -249,17 +342,32 @@ static func _look(name: String) -> Dictionary:
 	var result := {"name": name, "place": place, "note": note, "sure": _valid(note), "thing": "", "kind": "", "copies": DirAccess.dir_exists_absolute(place.path_join(COPIES))}
 	if result.sure:
 		result.kind = note.genre
-		if DirAccess.dir_exists_absolute(place.path_join(note.dossier)):
-			result.thing = place.path_join(note.dossier)
+		var home := place.path_join(OLD_HOME) if _is_old(note) else place
+		if DirAccess.dir_exists_absolute(home.path_join(note.dossier)):
+			result.thing = home.path_join(note.dossier)
+		elif _is_old(note):
+			_look_renamed(result, home)
 		return result
 	result.kind = _kind_of(place)
-	var inside := Folders.names_in(place).filter(func(each: String) -> bool: return not each.begins_with("."))
+	var inside := Folders.names_in(place).filter(func(each: String) -> bool: return not each.begins_with(".") and not (each == OLD_HOME and Folders.names_in(place.path_join(each)).is_empty()))
+	if inside == [OLD_HOME] and Folders.names_in(place.path_join(OLD_HOME)).size() == 1:
+		inside = [OLD_HOME.path_join(Folders.names_in(place.path_join(OLD_HOME))[0])]
 	if not result.kind.is_empty():
 		result.thing = place
 	elif inside.size() == 1:
 		result.thing = place.path_join(inside[0])
 		result.kind = _kind_of(result.thing)
 	return result
+
+# Renommé là dans l'explorateur : son identifiant le reconnaît. Autre chose à sa place : montré comme inconnu, jamais oublié ni effacé.
+static func _look_renamed(result: Dictionary, home: String) -> void:
+	var there := Folders.names_in(home)
+	var his := there.filter(func(name: String) -> bool: return str(Folders.read(home.path_join(name).path_join(Folders.BASE)).get("id", "")) == result.note.id)
+	if his.size() == 1:
+		result.thing = home.path_join(his[0])
+	elif not there.is_empty():
+		result.thing = home
+		result.kind = ""
 
 # Un effacement commencé n'est plus dans la liste ; un dossier vidé à la main non plus.
 static func _shown(found: Dictionary) -> bool:
@@ -279,23 +387,75 @@ static func _open(id: String) -> Dictionary:
 	var found := _look(name)
 	return found if _id_of(found) == id and _shown(found) else {}
 
-# La plus récente d'abord. "kind" : INSTANCE, WORLD, ou "" (pas reconnu) ; "size" : -1 tant qu'elle n'est pas comptée (measure) ; "date" : 0 si on ne la
+# --- Les joueurs ---
+
+# À noter en jetant ; {} : moins de deux joueurs ; "" : d'une instance que tous voient.
+static func _whose(path: String) -> Dictionary:
+	var view: Dictionary = Players.view()
+	return {} if view.is_empty() else {Players.KEY: Instances.player_of(path, view)}
+
+# Au joueur choisi, ou à tous : un monde des « Anciennes versions du jeu », une instance que tous voyaient, un joueur supprimé depuis. Une instance garde sa fiche : c'est elle
+# qui compte. Un monde dont la note ne dit aucun joueur d'ici : celui de son instance. Rien ne le dit (jeté avant qu'il y ait deux joueurs, ou par un ancien bureau ; note
+# abîmée) : au premier joueur, comme tout ce qui était là avant le deuxième (instances.gd : add_player) ; un autre ne doit pas pouvoir l'effacer.
+static func _is_mine(found: Dictionary, view: Dictionary) -> bool:
+	if view.is_empty() or (found.sure and _is_old(found.note)):
+		return true
+	var id: Variant = Instances._read_note(found.thing).get(Players.KEY) if found.kind == INSTANCE and not found.thing.is_empty() else null
+	if id == null and found.sure:
+		id = found.note.get(Players.KEY)
+	if found.sure and found.kind == WORLD and not view.ids.has(id):
+		# Une seule fois pour toute une liste.
+		if not view.has("living"):
+			view.living = _living()
+		var home := _find_instance(found.note, view.living)
+		if home.is_empty():
+			# Son instance est peut-être ici aussi, jetée après lui.
+			if not view.has("binned"):
+				view.binned = _binned(view.there if view.has("there") else _names().map(_look))
+			home = _find_instance(found.note, view.binned)
+		if not view.has("whose"):
+			view.whose = {}
+		if not view.whose.has(home):
+			view.whose[home] = Instances.player_of(home, view)
+		if not view.whose[home].is_empty():
+			id = view.whose[home]
+	return view.first if id == null else not view.ids.has(id) or id == view.now
+
+# Tout ce qu'elle contient, lu une seule fois pour toute une page : {"there", "view": les joueurs, où _is_mine garde ce qu'il a déjà cherché}.
+static func looked() -> Dictionary:
+	var there := _names().map(_look)
+	var view: Dictionary = Players.view()
+	return {"there": there, "view": view if view.is_empty() else view.merged({"there": there})}
+
+# Combien de choses sont à d'autres joueurs.
+static func others(seen := looked()) -> int:
+	return 0 if seen.view.is_empty() else seen.there.filter(func(found: Dictionary) -> bool: return _shown(found) and not _is_mine(found, seen.view)).size()
+
+static func others_text(count: int) -> String:
+	return "Autres joueurs : 1 élément" if count == 1 else "Autres joueurs : %d éléments" % count
+
+static func _not_yours(id: String) -> bool:
+	var found := _open(id)
+	return not found.is_empty() and not _is_mine(found, Players.view())
+
+# Seulement ce que le joueur choisi peut voir ; all : tout. La plus récente d'abord. "kind" : INSTANCE, WORLD, ou "" (pas reconnu) ; "size" : -1 tant qu'elle n'est pas comptée (measure) ; "date" : 0 si on ne la
 # connaît pas ; "days_left" : -1 si jamais ; "announced" : elle s'effacera à une prochaine ouverture ; "damaged" : sa note ne se lit plus.
-static func items() -> Array:
+static func items(all := false, seen := looked()) -> Array:
 	var result := []
 	var living := _living() if on() else {}
 	var kept := days()
-	for name: String in _names():
-		var found := _look(name)
-		if not _shown(found):
+	var view: Dictionary = {} if all else seen.view
+	for found: Dictionary in seen.there:
+		var name: String = found.name
+		if not _shown(found) or not _is_mine(found, view):
 			continue
 		var note: Dictionary = found.note
 		var date: int = maxi(0, _number(note.date)) if found.sure else 0
 		var left := -1
 		if kept > 0 and date > 0 and name.is_valid_int():
 			left = clampi(ceili((date + kept * DAY - _now()) / float(DAY)), 0, kept)
-		result.append({"id": _id_of(found), "kind": found.kind, "name": _name_of(found), "date": date, "size": _number(note.get("taille", -1)) if found.sure else -1, "from": _from(found, living),
-			"version": str(note.get("version", "")), "days_left": left, "announced": left == 0 and note.has("annonce"), "damaged": not found.sure})
+		result.append({"id": _id_of(found), "kind": found.kind, "name": _name_of(found), "date": date, "size": _number(note.get("taille", -1)) if found.sure else -1, "from": _from(found, living, view),
+			"version": str(note.get("version", "")), "days_left": left, "announced": left == 0 and note.has("annonce"), "damaged": not found.sure, "old": found.sure and _is_old(note)})
 	result.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.date > b.date if a.date != b.date else b.id.naturalnocasecmp_to(a.id) < 0)
 	return result
 
@@ -308,13 +468,19 @@ static func _name_of(found: Dictionary) -> String:
 	return name if name is String and not name.is_empty() else (found.name if found.thing.is_empty() else found.thing.get_file())
 
 # « Mes débuts › Été » pour un monde ; le dossier où elle était rangée pour une instance.
-static func _from(found: Dictionary, living: Dictionary) -> String:
+static func _from(found: Dictionary, living: Dictionary, view := {}) -> String:
 	if not found.sure:
 		return ""
 	var path := str(found.note.get("vient_de", ""))
 	if found.kind == INSTANCE:
 		return Folders.parent_of(path).replace("/", " › ")
+	if _is_old(found.note):
+		var under := str(found.note.get("sous_dossier", ""))
+		return Instances.MAIN + ("" if under.is_empty() else " › " + under)
 	var now := _find_instance(found.note, living)
+	# Le sien, mais son instance est à un autre maintenant.
+	if not now.is_empty() and not Instances._shown(now, view):
+		return "Autre joueur"
 	var inside := str(found.note.get("dans", ""))
 	return (path.get_file() if now.is_empty() else Instances.name_of(now)) + ("" if inside.is_empty() else " › " + inside.replace("/", " › "))
 
@@ -324,9 +490,11 @@ static func place_of(id: String) -> String:
 
 # La petite ligne du bureau. C'est là que se voit l'annonce, sans même ouvrir la Poubelle.
 static func summary() -> String:
-	var all := _names().map(_look).filter(_shown)
+	var view: Dictionary = Players.view()
+	var there := _names().map(_look).filter(_shown)
+	var all := there.filter(_is_mine.bind(view))
 	if all.is_empty():
-		return "Vide"
+		return "Vide" if there.is_empty() else others_text(there.size())
 	var soon := all.filter(func(found: Dictionary) -> bool: return found.note.has("annonce")).size()
 	return ("1 chose" if all.size() == 1 else "%d choses" % all.size()) + ("" if soon == 0 else (" · 1 bientôt effacée" if soon == 1 else " · %d bientôt effacées" % soon))
 
@@ -405,7 +573,7 @@ static func restore(id: String, to_instance := "") -> String:
 	needs_place = false
 	landed = {}
 	stop_measuring()
-	last_error = _alone(_restore.bind(id, to_instance)) if on() else GONE
+	last_error = GONE if not on() else NOT_YOURS if _not_yours(id) else _alone(_restore.bind(id, to_instance))
 	return landed.get("path", "")
 
 static func _restore(id: String, to_instance: String) -> String:
@@ -414,7 +582,39 @@ static func _restore(id: String, to_instance: String) -> String:
 		return GONE
 	if found.kind.is_empty():
 		return UNKNOWN
+	if found.sure and _is_old(found.note):
+		return load(OLD).alone(_restore_old.bind(found))
 	return _restore_instance(found) if found.kind == INSTANCE else _restore_world(found, to_instance)
+
+# Un monde des « Anciennes versions du jeu » : son dossier d'abord, sa ligne ensuite.
+static func _restore_old(found: Dictionary) -> String:
+	if found.thing.is_empty():
+		return GONE
+	var note: Dictionary = found.note
+	var where: Dictionary = load(OLD).landing(note)
+	if not where.wrong.is_empty():
+		return where.wrong
+	note.etat = LEAVING
+	note.vers = where.to
+	if not _write(found.place, note):
+		return NO_ROOM
+	var target: String = load(OLD).target(where.to)
+	Files.make_dirs(target.get_base_dir())
+	if not load(OLD).name_base(found.thing, where.to):
+		_stay_old(found, note)
+		return NO_ROOM
+	if not _move(found.thing, target):
+		_stay_old(found, note)
+		return USED % note.nom
+	landed = {"path": target, "instance": "", "name": where.to.nom, "inside": "", "only_copies": false}
+	return "" if _back_home(found.place, note, where.to) else LATER % where.to.nom
+
+# Il ne part plus.
+static func _stay_old(found: Dictionary, note: Dictionary) -> void:
+	load(OLD).name_base(found.thing, load(OLD).home_of(note))
+	note.erase("vers")
+	note.etat = THERE
+	_write(found.place, note)
 
 # Dans son dossier s'il existe encore, sinon tout en haut. Rien à noter : coupé après le déplacement, il ne reste ici que la note (_settle).
 static func _restore_instance(found: Dictionary) -> String:
@@ -474,6 +674,9 @@ static func _has(names: Array, wanted: String) -> bool:
 static func _restore_world(found: Dictionary, to_instance: String) -> String:
 	var note: Dictionary = found.note if found.sure else _guess(found)
 	var path := to_instance if not to_instance.is_empty() else _find_instance(note, _living())
+	# La sienne est dans la Poubelle : une autre de la même date en est une copie, faite dans l'explorateur.
+	if to_instance.is_empty() and not path.is_empty() and path != Instances.root.path_join(str(note.get("vient_de", ""))) and str(note.get("creation", "")) in _binned(_names().map(_look)).values():
+		path = ""
 	if path.is_empty():
 		needs_place = true
 		return ""
@@ -519,10 +722,11 @@ static func _bring(found: Dictionary, note: Dictionary, path: String, data: Stri
 	var index := data.path_join(Folders.LIST)
 	# De vrais dossiers, ou une instance revenue à une version du jeu d'avant : ses listes.
 	var real := Folders.on(data)
+	var later := _is_later(note, path)
 	if not real and not Copies.lists_readable(index):
 		return "Une liste des mondes de « %s » est illisible. Rien n'a bougé." % Instances.name_of(path)
 	if not found.thing.is_empty():
-		var wrong := _remake(found.thing, note, str(note.get("id", "")), note.nom)
+		var wrong := _remake(found.thing, note, str(note.get("id", "")), note.nom, later)
 		if not wrong.is_empty():
 			return wrong
 	var base := Folders.read(found.thing.path_join(Folders.BASE)) if not found.thing.is_empty() else {}
@@ -532,9 +736,13 @@ static func _bring(found: Dictionary, note: Dictionary, path: String, data: Stri
 	var ids: Array = worlds.map(func(each: Dictionary) -> String: return str(each.base.get("id", ""))) + listed.map(func(item: Dictionary) -> String: return item.id) + Folders.names_in(Folders.worlds_root(data))
 	var id := str(note.get("id", ""))
 	if whole:
+		# D'une forme nouvelle (#495), il reste, s'il ne peut mener nulle part ailleurs : ni « .. », ni « / », ni nom réservé de Windows, ni trop long. Dans des listes, un
+		# ancien jeu ne montrerait pas ce monde.
+		var fits: bool = Copies.Store.valid_id(id) or (later and real and id == base.id and Copies.Store.clean_folder_name(id) == id)
 		# Ses copies reviennent avec lui : jamais mêlées à d'autres, restées là sous le même identifiant.
-		while id in ids or not Copies.Store.valid_id(id) or (found.copies and not _copies_home(data, id).is_empty()):
+		while not fits or id in ids or (found.copies and not _copies_home(data, id).is_empty()):
 			id = str(randi())
+			fits = true
 	var to := {}
 	for inside: String in ([_inside_for(data, str(note.get("dans", ""))), ""] if real else [""]):
 		var home := Folders.worlds_root(data).path_join(inside) if not inside.is_empty() else Folders.worlds_root(data)
@@ -554,7 +762,12 @@ static func _bring(found: Dictionary, note: Dictionary, path: String, data: Stri
 		return DEEP
 	var place: String = found.place
 	var thing: String = found.thing
-	if thing == place:
+	if not thing.is_empty() and thing.get_base_dir().get_file() == OLD_HOME:
+		# Sa note est perdue : il va dans une instance, comme tout autre monde.
+		thing = place.path_join(note.dossier)
+		if not _move(found.thing, thing):
+			return USED % note.nom
+	elif thing == place:
 		# Glissé là dans l'explorateur, sans dossier à lui : il en prend un, pour ne pas emporter sa note.
 		place = _new_place()
 		thing = place.path_join(note.dossier) if not place.is_empty() else ""
@@ -602,15 +815,21 @@ static func _name_base(folder_of_world: String, id: String, name: String, place:
 static func _tells(base: Dictionary) -> bool:
 	return base.get("id") is String and base.get("nom") is String and (base.get("graine") is float or base.get("graine") is int)
 
+# Ce monde vient peut-être d'une version du jeu plus récente que ce bureau (#495) : sa note le dit, ou l'instance où il va (elle a pu écrire sa fiche sans jamais l'ouvrir).
+static func _is_later(note: Dictionary, path: String) -> bool:
+	return load(KNOWN).later(str(note.get("version", ""))) or (not path.is_empty() and load(KNOWN).later(Instances.version_of(path)))
+
 # monde.json ne se lit plus (abîmé ici, ou courant coupé au retour) : refait d'après la ligne de la note, la dernière à savoir sa graine ; l'abîmé reste à
 # côté. "" : il se lit, ou la note n'en sait pas plus. Sinon, ce qui ne va pas : rien n'a changé, et la note doit rester.
-static func _remake(folder_of_world: String, note: Dictionary, id: String, name: String) -> String:
+# later (_is_later) : écrit autrement n'est pas abîmé ; tant qu'il se lit, il reste tel quel.
+static func _remake(folder_of_world: String, note: Dictionary, id: String, name: String, later: bool) -> String:
 	var file := folder_of_world.path_join(Folders.BASE)
 	# Tenu par un autre programme, il n'est pas abîmé.
 	if Files.busy(file):
 		return USED % note.nom
 	var line := JSON.new()
-	if _tells(Folders.read(file)) or line.parse(str(note.get("ligne", ""))) != OK or not line.data is Dictionary or not line.data.has("seed"):
+	var said := Folders.read(file)
+	if _tells(said) or (later and not said.is_empty()) or line.parse(str(note.get("ligne", ""))) != OK or not line.data is Dictionary or not line.data.has("seed"):
 		return ""
 	var kept := Files.set_aside(file) if FileAccess.file_exists(file) else ""
 	if FileAccess.file_exists(file):
@@ -646,7 +865,7 @@ static func _arrive(place: String, note: Dictionary, data: String) -> bool:
 	var base := Folders.read(target.path_join(Folders.BASE))
 	# Le courant a pu être coupé juste après son retour : sa fiche neuve est alors pleine de zéros. Un autre dossier dit déjà ce numéro : ce n'est pas lui.
 	if not _tells(base) and DirAccess.dir_exists_absolute(target) and not Folders.scan(data).worlds.any(func(each: Dictionary) -> bool: return str(each.base.get("id", "")) == id):
-		if not _remake(target, note, id, str(to.get("nom", ""))).is_empty():
+		if not _remake(target, note, id, str(to.get("nom", "")), _is_later(note, _instance_at(data))).is_empty():
 			return false
 		base = Folders.read(target.path_join(Folders.BASE))
 	var whole: bool = base.get("id") is String
@@ -690,7 +909,8 @@ static func _add_line(data: String, note: Dictionary, base: Dictionary, target: 
 	var id := str(note.vers.id)
 	if saved.worlds.any(func(row: Variant) -> bool: return row is Dictionary and str(row.get("id", "")) == id):
 		return true
-	var line: Variant = Copies.Store.item_of(base) if not base.is_empty() else JSON.parse_string(str(note.get("ligne", "")))
+	# Sa graine y a peut-être un autre nom (_remake : later) : la ligne de la note, elle, la dit.
+	var line: Variant = Copies.Store.item_of(base) if base.has("graine") else JSON.parse_string(str(note.get("ligne", "")))
 	if not line is Dictionary or not line.has("seed"):
 		return true
 	line.merge({"id": id, "name": str(note.vers.nom), "folder": target.get_file()}, true)
@@ -702,20 +922,25 @@ static func _add_line(data: String, note: Dictionary, base: Dictionary, target: 
 # --- Effacer pour toujours ---
 
 static func erase(id: String) -> bool:
+	return _said(NOT_YOURS) if on() and _not_yours(id) else _erase(id)
+
+# On sait déjà que c'est à ce joueur : le redemander à chaque fois relirait toute la Poubelle.
+static func _erase(id: String) -> bool:
 	var going := {}
 	stop_measuring()
-	if not _said(_alone(_start_erase.bind(id, going)) if on() else GONE):
+	if not _said(GONE if not on() else _alone(_start_erase.bind(id, going))):
 		return false
 	_finish_erase(going.path)
 	return true
 
-# Tout ce que le jeu reconnaît. Faux : quelque chose reste (last_error).
-static func erase_all() -> bool:
+# Tout ce que le jeu reconnaît, et que ce joueur voit. only : seulement ces numéros-là, ceux que la question a comptés ; le jeu a pu en jeter d'autres depuis.
+# Faux : quelque chose reste (last_error).
+static func erase_all(only: Variant = null) -> bool:
 	var wrong := ""
-	for item: Dictionary in items():
+	for item: Dictionary in items().filter(func(each: Dictionary) -> bool: return only == null or each.id in only):
 		if item.kind.is_empty():
 			wrong = UNKNOWN
-		elif not erase(item.id):
+		elif not _erase(item.id):
 			wrong = last_error
 	return _said(wrong)
 
@@ -725,6 +950,9 @@ static func _start_erase(id: String, going: Dictionary, alone := false) -> Strin
 	var found := _open(id)
 	if found.is_empty() or (alone and _verdict(found, days(), _now()) != ERASE):
 		return GONE
+	# Autre chose à la place du monde de cette note (_look_renamed).
+	if found.sure and found.kind.is_empty():
+		return UNKNOWN
 	var others := _others(found)
 	if not others.is_empty():
 		return OTHERS % others[0]
@@ -741,8 +969,11 @@ static func _start_erase(id: String, going: Dictionary, alone := false) -> Strin
 static func _others(found: Dictionary) -> Array:
 	if found.thing == found.place:
 		return []
-	var mine: Array = [COPIES, NOTE, NOTE + ".tmp", NOTE + Files.COPIED, found.thing.get_file()]
-	return (Folders.names_in(found.place) + Folders.names_in(found.place, true)).filter(func(name: String) -> bool: return not name in mine and not name.to_lower() in WINDOWS_FILES)
+	var home: String = found.thing.get_base_dir()
+	var low := home.get_file() == OLD_HOME
+	var mine: Array = [COPIES, NOTE, NOTE + ".tmp", NOTE + Files.COPIED, OLD_HOME if low else found.thing.get_file()]
+	var beside := (Folders.names_in(home) + Folders.names_in(home, true)).filter(func(name: String) -> bool: return name != found.thing.get_file()) if low else []
+	return ((Folders.names_in(found.place) + Folders.names_in(found.place, true)).filter(func(name: String) -> bool: return not name in mine) + beside).filter(func(name: String) -> bool: return not name.to_lower() in WINDOWS_FILES)
 
 # La note en dernier : coupé avant, le prochain départ finit. Faux : il reste quelque chose.
 static func _finish_erase(path: String) -> bool:
@@ -807,7 +1038,7 @@ const ERASE := "effacer"
 # - échue, elle est d'abord annoncée ; elle s'efface à une autre ouverture, un jour plus tard au moins ; une annonce dans le futur repart de zéro.
 static func _verdict(found: Dictionary, kept: int, now: int) -> String:
 	var note: Dictionary = found.note
-	if not found.sure or not found.name.is_valid_int() or note.get("etat") != THERE or _number(note.date) <= 0 or now < BORN:
+	if not found.sure or found.kind.is_empty() or not found.name.is_valid_int() or note.get("etat") != THERE or _number(note.date) <= 0 or now < BORN:
 		return ""
 	var date := _number(note.date)
 	if date < BORN or date > now + DAY:
@@ -825,6 +1056,7 @@ static func tidy() -> void:
 		return
 	var started := []
 	var due := []
+	var view: Dictionary = Players.view()
 	_alone(func() -> String:
 		for name: String in _names():
 			if name.begins_with(ERASING):
@@ -837,9 +1069,13 @@ static func tidy() -> void:
 			_settle(name)
 			var found := _look(name)
 			var verdict := _verdict(found, days(), _now())
+			# Annoncé par un ancien programme, qui ne connaît pas les joueurs : celui à qui c'est ne l'a peut-être pas vu.
+			if verdict == ERASE and not view.is_empty() and found.note.get("annonce_sue") != found.note.annonce:
+				verdict = ANNOUNCE
 			if verdict == ERASE:
 				due.append(_id_of(found))
-			elif not verdict.is_empty():
+			# Un autre joueur ne verrait pas l'annonce : elle attend celui à qui c'est, sinon ça partirait sans qu'il l'ait su.
+			elif not verdict.is_empty() and (verdict != ANNOUNCE or _is_mine(found, view)):
 				_apply(found, verdict)
 		return "")
 	for path: String in started:
@@ -848,15 +1084,17 @@ static func tidy() -> void:
 		var going := {}
 		if not stopping and _alone(_start_erase.bind(id, going, true)).is_empty():
 			_finish_erase(going.path)
-	for item: Dictionary in items():
+	for item: Dictionary in items(true):
 		if item.size < 0 and not stopping:
 			measure(item.id)
 
 static func _apply(found: Dictionary, verdict: String) -> void:
 	var note: Dictionary = found.note
 	note.erase("annonce")
+	note.erase("annonce_sue")
 	if verdict == ANNOUNCE:
 		note.annonce = _now()
+		note.annonce_sue = note.annonce
 		_announced[note.get("cle")] = true
 	elif verdict == REDATE:
 		note.date = _now()
@@ -867,9 +1105,13 @@ static func _settle(name: String) -> void:
 	var found := _look(name)
 	var note: Dictionary = found.note
 	if not found.sure:
-		# Un numéro pris, coupé avant sa note : seulement s'il est vide.
+		# Un numéro pris, coupé avant sa note, ou en l'écrivant : seulement s'il n'y a rien d'autre.
 		if name.is_valid_int():
+			if Folders.names_in(found.place).is_empty() and Folders.names_in(found.place, true) == [NOTE + ".tmp"]:
+				DirAccess.remove_absolute(found.place.path_join(NOTE + ".tmp"))
 			DirAccess.remove_absolute(found.place)
+	elif _is_old(note):
+		_settle_old(found)
 	elif note.get("etat") == LEAVING and not found.thing.is_empty():
 		_stay_here(found.place, note)
 	elif note.get("etat") == LEAVING:
@@ -881,6 +1123,18 @@ static func _settle(name: String) -> void:
 		# Jamais arrivée, déjà revenue, ou reprise dans l'explorateur.
 		_drop(found.place)
 	elif note.get("etat") != THERE and _follow(found):
+		note.etat = THERE
+		_write(found.place, note)
+
+# Un monde des « Anciennes versions du jeu » : ici, il y reste ; à sa place, sa ligne y revient. Repris dans l'explorateur : pareil, s'il est bien à sa place.
+static func _settle_old(found: Dictionary) -> void:
+	var note: Dictionary = found.note
+	if found.thing.is_empty() or found.kind.is_empty():
+		var going: bool = note.etat == LEAVING and note.get("vers") is Dictionary and note.vers.has_all(["liste", "dossier", "id", "nom"])
+		load(OLD).alone(func() -> String: return "" if _back_home(found.place, note, note.vers if going else load(OLD).home_of(note), note.etat == THERE) else GONE)
+	elif note.etat == LEAVING:
+		_stay_old(found, note)
+	elif note.etat != THERE:
 		note.etat = THERE
 		_write(found.place, note)
 

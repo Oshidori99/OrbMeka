@@ -17,7 +17,9 @@ const Files = preload("res://scripts/launcher/safe_files.gd")
 const Backup = preload("res://scripts/launcher/backup.gd")
 const Repair = preload("res://scripts/launcher/repair.gd")
 const Versions = preload("res://scripts/launcher/repair_versions.gd")
+const Known = preload("res://scripts/launcher/known_layout.gd")
 const ZipFiles = preload("res://scripts/launcher/zip_files.gd")
+const Shortcuts = preload("res://scripts/launcher/world_shortcuts.gd")
 const USER_SETTINGS := "res://scripts/menus/user_settings.gd"
 # Une copie du dossier OrbMeka commence dans la dernière version du jeu qui range ainsi ses mondes (trois listes) et ses réglages (sans dossiers).
 const AS_LISTS := "0.1.3.2"
@@ -52,8 +54,6 @@ const TOO_DEEP := "Ce dossier est rangé trop profond pour Windows : copie-le à
 const NOTHING := "Il n'y a ni monde ni instance d'OrbMeka dans ce dossier."
 const ABOVE := "Ce sont des mondes : choisis le dossier qui les contient tous, ou un seul monde."
 const ASIDE := "« %s » : mis de côté par une version d'avant, pas repris ici. Un monde dedans te manque ? Choisis son dossier."
-const TOO_NEW := "« %s » vient d'une version du jeu plus récente (%s) : répare avec elle."
-const NEW_LAYOUT := "« %s » est rangée par une version plus récente du jeu : répare avec elle."
 const LONG_NAME := "Une adresse serait trop longue dans « %s » : choisis un nom plus court."
 const NO_ROOM := "Il manque %s sur le disque : rien n'est copié."
 const NO_DATES := "Windows n'a pas laissé garder les dates des fichiers : réessaie."
@@ -61,6 +61,7 @@ const NOT_NAMED := "Windows n'a pas laissé finir (un antivirus ?) : réessaie."
 const OPEN := "OrbMeka est ouvert avec ces fichiers : ferme ses autres fenêtres, puis réessaie."
 const NESTED := "Une autre instance est dedans : « %s ». Elle n'est pas reprise ici : choisis son dossier."
 const ALONE := "« %s » : un monde hors d'une instance, pas repris ici. Choisis son dossier."
+const LINKS_STAY := "Ses raccourcis de mondes mènent encore au monde d'origine, pas à sa copie. L'un d'eux est introuvable ? « Dire lequel », dans Mes mondes."
 const MISSING := "« %s » manque dans cette sauvegarde."
 const UNKNOWN := "Pas reconnu, et pas copié : %s."
 const DESK_LEFT := "Seules les instances sont reprises : les réglages du bureau, la Poubelle et les sauvegardes restent dans l'original."
@@ -82,8 +83,8 @@ static var stopping := false:
 
 # À appeler avant de lancer le reste dans un fil.
 static func ready() -> void:
-	Versions.ready()
 	Repair.ready()
+	Versions.ready()
 
 # --- Regarder ---
 
@@ -321,10 +322,14 @@ static func _kind(folder: String, found: Dictionary) -> String:
 		found.units = [_unit(_form(folder), folder)]
 		return found.units[0].kind
 	# Des dossiers copiés à la main côte à côte : OrbMeka et OrbMeka-bureau, ou plusieurs instances. Seulement juste dessous : ce peut être n'importe quel dossier.
+	# Sauf le dossier des instances lui-même : le joueur les y range dans des dossiers à lui.
+	var home := HOMES.any(func(name: String) -> bool: return name.to_lower() == folder.get_file().to_lower())
 	for name: String in _names_in(folder, "", found):
 		var path := folder.path_join(name)
 		if _is_one(path):
 			found.units.append(_unit(_form(path), path, name))
+		elif home and not Folders.is_world(path):
+			_instances(path, name, found)
 		else:
 			_open_bureau(path, name, found)
 	if not found.units.is_empty():
@@ -345,8 +350,13 @@ static func _look_beside(folder: String, found: Dictionary) -> void:
 		var alone := [name]
 		if not Folders.is_world(path):
 			alone = Folders.names_in(path).filter(func(each: String) -> bool: return Folders.is_world(path.path_join(each))).map(func(each: String) -> String: return name.path_join(each))
-		found.left.append_array(alone.map(func(place: String) -> String: return ALONE % place.replace("/", " › ")))
-		if alone.is_empty():
+		var lines := alone.map(func(place: String) -> String: return ALONE % place.replace("/", " › "))
+		# Une instance à côté, ou rangée plus bas : ses mondes manqueraient sans un mot.
+		for each: String in ([""] if _is_one(path) else Folders.names_in(path)) if not Folders.is_world(path) else []:
+			if not Instances._is_link(path.path_join(each)) and _is_one(path.path_join(each)):
+				lines.append(NESTED % (name if each.is_empty() else "%s › %s" % [name, each]))
+		found.left.append_array(lines.filter(func(line: String) -> bool: return not line in found.left))
+		if lines.is_empty():
 			found.others.append(name)
 
 static func _hint(folder: String) -> String:
@@ -515,7 +525,7 @@ static func _origin(unit: Dictionary, place: String) -> String:
 # --- En faire une instance ---
 
 # Dans un fil. folder : un dossier, ou un zip. name : celui de la nouvelle instance ; plusieurs : « nom - le sien » ; déjà pris : « nom (2) ». version : "" pour celle de
-# ce programme. progress.call(part de 0 à 1, ce qui se fait). {"made": leurs adresses, "worlds": combien, "left": ce qui n'a pas pu être retrouvé, en clair, "fixed": ce
+# ce programme ; une instance d'une version du jeu plus récente garde toujours la sienne (_for). progress.call(part de 0 à 1, ce qui se fait). {"made": leurs adresses, "worlds": combien, "left": ce qui n'a pas pu être retrouvé, en clair, "fixed": ce
 # qui a été réparé, [{"where", "words", "why"}]} ; made vide (last_error) : rien n'a changé.
 static func bring(folder: String, name: String, version := "", progress := Callable()) -> Dictionary:
 	return _run(folder, progress, _bring.bind(name, version if not version.is_empty() else Launcher.current_version()))
@@ -573,7 +583,7 @@ static func _bring(job: Dictionary, raw: String, version: String) -> String:
 	if not found.why.is_empty():
 		return found.why
 	for unit: Dictionary in job.units:
-		wrong = _unfit(unit, version)
+		wrong = _unfit(unit, _for(unit, version))
 		if not wrong.is_empty():
 			return wrong
 	clean_drafts()
@@ -587,7 +597,7 @@ static func _bring(job: Dictionary, raw: String, version: String) -> String:
 		wrong = _copy(job)
 	for at: int in job.units.size() if wrong.is_empty() else 0:
 		if wrong.is_empty():
-			wrong = STOPPED if stopping else _prepare(job, job.units[at], version, 0.75 + 0.25 * at / job.units.size())
+			wrong = STOPPED if stopping else _prepare(job, job.units[at], _for(job.units[at], version), 0.75 + 0.25 * at / job.units.size())
 	if not wrong.is_empty():
 		return STOPPED if wrong == Backup.STOPPED else wrong
 	return STOPPED if stopping else _show(job)
@@ -601,14 +611,28 @@ static func _say(job: Dictionary, part: float, words: String) -> void:
 	if job.progress.is_valid():
 		job.progress.call(part, words)
 
+# La version du jeu de cette part, une fois ici : celle qui est demandée ; mais jamais plus ancienne que la sienne, si ce bureau ne la connaît pas.
+static func _for(unit: Dictionary, version: String) -> String:
+	var said := Versions._valid(unit.note.get("version"))
+	return said if Known.later(said) else version
+
+# La version du jeu la plus récente dont cette part garde une trace ; "" : aucune.
+static func _seen_in(unit: Dictionary) -> String:
+	var newest := Versions._valid(unit.note.get("version"))
+	for version: String in [newest] if not newest.is_empty() else _quietly(func() -> Dictionary: return {"all": Versions._traces(unit.from, unit.worlds)}).all + unit.worlds.map(func(world: Dictionary) -> String: return world.version):
+		if not version.is_empty() and (newest.is_empty() or Launcher.older(newest, version)):
+			newest = version
+	return newest
+
 # Pourquoi cette part ne peut pas venir ici ; "" : elle peut. version : "" si elle garde la sienne.
 static func _unfit(unit: Dictionary, version: String) -> String:
-	if Instances._layout_in(unit.note) > Instances.LAYOUT:
-		return NEW_LAYOUT % unit.name
-	var said := Versions._valid(unit.note.get("version"))
-	if not said.is_empty() and Launcher.older(Launcher.current_version(), said):
-		return TOO_NEW % [unit.name, said]
-	var fits := Versions.judge(unit.worlds, version) if not version.is_empty() else {"ok": true}
+	# Un monde seul et le dossier OrbMeka n'ont pas de fiche : leurs mondes sont jugés un par un.
+	var unknown := Known.why_not_note(unit.note, _seen_in(unit), unit.name) if unit.kind == "instance" else ""
+	if not unknown.is_empty():
+		return unknown
+	# Elle y est déjà : rien ne change pour ses mondes.
+	var there: bool = unit.kind == "instance" and Versions._valid(unit.note.get("version")) == version
+	var fits := Versions.judge(unit.worlds, version) if not version.is_empty() and not there and not Known.later(version) else {"ok": true}
 	if not fits.ok:
 		return fits.why
 	# Ceux de ce PC : quelqu'un y joue peut-être en ce moment.
@@ -647,7 +671,7 @@ static func _name_all(job: Dictionary, name: String) -> String:
 static func _room(job: Dictionary, version: String) -> String:
 	var size := Backup.MARGIN
 	for unit: Dictionary in job.units:
-		size += unit.size * (2 if unit.kind == "data" or str(unit.note.get("version", "")) != version else 1)
+		size += unit.size * (2 if unit.kind == "data" or str(unit.note.get("version", "")) != _for(unit, version) else 1)
 	var space := Backup._space(Instances.root)
 	return NO_ROOM % Backup._size_text(size - space) if space >= 0 and space < size else ""
 
@@ -711,11 +735,17 @@ static func _prepare(job: Dictionary, unit: Dictionary, version: String, part: f
 	for key: String in ONLY_ITS_OWN:
 		note.erase(key)
 	note.version = _start(unit)
-	note.rangement = Instances.LAYOUT
+	# Le sien, s'il en a un : « lisible_des » peut permettre un numéro plus grand.
+	note.merge({"rangement": Instances.LAYOUT})
 	note[Instances.LAUNCHER_KEY] = Instances.DESK
 	# Une date à elle, jamais celle de l'original, ni de sa voisine : c'est à elle qu'une instance se reconnaît (instances.gd : _doubled ; la Poubelle).
 	note.creation = Time.get_datetime_string_from_unix_time(int(Time.get_unix_time_from_system()) + int(Time.get_time_zone_from_system().bias) * 60 + job.units.find(unit))
 	note.merge({Instances.OLD_KEY: not Launcher.knows_its_place(version)})
+	# À personne, ou à un joueur inconnu ici, tous la verraient : elle est à celui qui répare. Celle d'un autre lui reste, son code la protège peut-être.
+	var view: Dictionary = Instances.Players.view()
+	if not view.is_empty() and not view.ids.has(note.get(Instances.Players.KEY)):
+		# Ouvert par le raccourci, sans aucun code : personne en particulier ne répare, elle est au premier joueur, comme tout ce qui n'est à personne.
+		note[Instances.Players.KEY] = view.now if not Instances.Players.locked() else Instances.Players.first()
 	if not Instances._write(path.path_join(Instances.NOTE), note):
 		return Backup._not_written(job.draft, unit.inner, Backup.BLOCK)
 	if unit.kind == "world" and not Folders.set_property(path, "", {}):
@@ -735,8 +765,8 @@ static func _prepare(job: Dictionary, unit: Dictionary, version: String, part: f
 	var now := Versions.turn(path, version)
 	if now.is_empty() or not Versions.last_error.is_empty():
 		return _or(Versions.last_error)
-	# Aussi les copies de sécurité, et les fiches des mondes.
-	if not Instances.arrange_worlds(now, version):
+	# Aussi les copies de sécurité, et les fiches des mondes ; pour une version plus récente que ce bureau, le jeu le fait lui-même en s'ouvrant.
+	if not Known.later(version) and not Instances.arrange_worlds(now, version):
 		return _or(Instances.last_error)
 	if Backup._step("turned", now):
 		return Backup.KILLED
@@ -753,7 +783,8 @@ static func _or(why: String) -> String:
 # La version du jeu où sa copie commence : celle de sa fiche, sinon la plus ancienne qui range ses fichiers ainsi.
 static func _start(unit: Dictionary) -> String:
 	if unit.kind == "world":
-		return Launcher.current_version()
+		var seen := _seen_in(unit)
+		return seen if Known.later(seen) else Launcher.current_version()
 	var said := Versions._valid(unit.note.get("version"))
 	if unit.kind == "instance" and not said.is_empty():
 		return said
@@ -787,6 +818,9 @@ static func _tell_left(job: Dictionary, unit: Dictionary, path: String) -> void:
 			names.erase(world.name)
 		else:
 			lines.append("Le monde « %s » n'a pas été retrouvé." % world.name)
+	# Un raccourci reconnaît une instance à sa date, et celle-ci en a une neuve (_prepare).
+	if not unit.apart and not Folders.names_in(Shortcuts.folder(path), true).is_empty():
+		lines.append(LINKS_STAY)
 	job.left.append_array(lines.map(func(line: String) -> String: return line if job.units.size() == 1 else "%s : %s" % [unit.title, line]))
 
 # Chacune reçoit son nom d'un coup. La première nommée, on va au bout : elles sont toutes prêtes.

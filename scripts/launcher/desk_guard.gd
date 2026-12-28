@@ -11,6 +11,7 @@ const INSTANCES := "res://scripts/launcher/instances.gd"
 const PAGE := "res://scripts/launcher/launcher_page.gd"
 const COPIES := "res://scripts/world/world_copies.gd"
 const OPTIONS := "res://scripts/launcher/desk_options.gd"
+const VERSIONS := "res://scripts/launcher/desk_versions.gd"
 const CRASHES := "res://scripts/launcher/crash_report.gd"
 # Les mêmes noms que là-bas, écrits ici pour ne pas les charger (tests/gardien_test.gd les compare).
 const DATA := "Godot/app_userdata/OrbMeka"
@@ -29,10 +30,14 @@ const CHECK := 600
 # Le bureau qui vient de le lancer a ce temps pour se fermer ; et celui qui finit encore un travail, celui-ci.
 const CLOSING_S := 5
 const FINISHING_S := 600
+# Un programme tout neuf, qu'un antivirus lit encore, a celui-ci pour s'ouvrir.
+const OPENING_S := 60
 
 # Ce qui se lance ; les essais donnent le leur. engine : avant « -- », rien pour le programme exporté ; dans l'éditeur (Desk.TRY), le projet et la scène du bureau.
 static var program := OS.get_executable_path()
 static var engine: Array = ["--path", ProjectSettings.globalize_path("res://"), "res://scenes/desk.tscn"] if OS.has_feature("editor") else []
+# La date de ce programme quand il commence à garder.
+static var _made := 0
 
 # Depuis le bureau, juste avant qu'il se ferme. pid : le jeu qu'il a lancé. Rend le numéro du gardien, ou -1 : le bureau doit alors rester ouvert.
 static func start(pid: int) -> int:
@@ -51,9 +56,28 @@ static func run(tree: SceneTree) -> void:
 		return
 	# Une image par seconde : il dort presque tout le temps.
 	Engine.max_fps = 1
+	_made = FileAccess.get_modified_time(program)
 	pid = await _over(tree, place, pid)
-	if pid > 0 and await _desk_gone(tree, common):
+	if pid <= 0 or not (_replaced() or await _desk_gone(tree, common)):
+		return
+	if _replaced():
+		await _pass_on(tree, pid)
+	else:
 		_finish(common, place, pid)
+
+# Une version plus récente d'OrbMeka Bureau, ouverte pendant la partie, a pris sa place (desk_versions.gd : _take_place) : il ne peut plus lire ses propres scripts.
+static func _replaced() -> bool:
+	var now := FileAccess.get_modified_time(program)
+	return now > 0 and _made > 0 and now != _made
+
+# Elle garde à sa place, avec les mêmes mots. Rien d'autre ne se charge plus ici, pas même Instances.run_desk.
+static func _pass_on(tree: SceneTree, pid: int) -> void:
+	var words := Array(Desk.words)
+	words[words.find(Desk.GUARD) + 1] = str(pid)
+	for time in range(OPENING_S):
+		if OS.create_process(program, PackedStringArray(["--headless"] + engine + ["--"] + words)) > 0:
+			return
+		await _rest(tree, 1)
 
 # Le même calcul que le bureau (Instances._begin_desk). "" : on ne sait pas où regarder.
 static func _common() -> String:
@@ -92,14 +116,16 @@ static func _rest(tree: SceneTree, seconds: int) -> void:
 	for time in range(seconds):
 		await tree.process_frame
 
-# Attend la fin de la partie. Rend le programme qui vient de finir : à lui de faire la suite ; 0 : une autre fenêtre du jeu est là, et la fait elle-même, ou plus rien
-# n'est sûr.
+# Attend la fin de la partie, ou que ce programme soit remplacé (_replaced). Rend le programme qui vient de finir : à lui de faire la suite ; 0 : une autre fenêtre du jeu
+# est là, et la fait elle-même, ou plus rien n'est sûr.
 static func _over(tree: SceneTree, place: String, pid: int) -> int:
 	var seen := false
 	var sure := false
 	var pause := 1
 	var turns := 0
 	while true:
+		if _replaced():
+			return pid
 		if _holds(place, pid):
 			seen = true
 			sure = false
@@ -184,7 +210,8 @@ static func _finish(common: String, place: String, pid: int) -> void:
 	opens = opens and not Files.held(_programs(common), WAITS) and not instances.desk_open()
 	Files.release(sign)
 	if opens:
-		_open(words)
+		# La version d'où l'on a joué revient, même si une plus récente est là (desk_versions.gd : door).
+		_open(words if not words.is_empty() else [load(VERSIONS).AFTER_GAME])
 
 # Dans l'instance où l'on a joué, sans la choisir : {"open": on y joue de nouveau, "stay": une question pour le joueur, ou un échec à lui dire}.
 static func _read(instances: GDScript, path: String) -> Dictionary:

@@ -27,6 +27,8 @@ const RETURN_FILE := "retour.json"
 const BACKUP := "res://scripts/launcher/backup.gd"
 # Leur zip (0.1.3.8, #482), fait d'office avant une version du jeu risquée, ou par « Tout sauvegarder » (0.1.3.10, #483) : pareil, lu seulement à ce moment-là.
 const ZIP := "res://scripts/launcher/zip_backup.gd"
+# Les raccourcis de mondes (#451) : pareil, seulement pour une nouvelle instance.
+const SHORTCUTS := "res://scripts/launcher/world_shortcuts.gd"
 # La même note, tant qu'on joue dans une instance (0.1.3.4) : lancée là, une 0.1.3.2 ou une 0.1.3.3 y lisait son propre numéro de programme, se
 # prenait pour une autre version encore ouverte et ne laissait pas jouer.
 const PLAYING_FILE := "retour-en-cours.json"
@@ -259,7 +261,12 @@ func use_theme(made: Theme, mode: String) -> void:
 	_fit_tabs()
 	# Ses deux lignes ont toujours leur place : la liste ne bouge pas quand un message les remplace.
 	status.custom_minimum_size.y = 2.0 * ceilf(status.get_theme_font("normal_font").get_height(status.get_theme_font_size("normal_font_size")))
-	notes.section_color = LauncherTheme.palette(mode).section
+	var color: Color = LauncherTheme.palette(mode).section
+	if color != notes.section_color:
+		notes.section_color = color
+		# Sous une version dépliée, les mots-clés sont déjà écrits dans l'autre couleur.
+		for version: String in open_versions:
+			_show_details(version, true)
 
 # --- Petits outils ---
 
@@ -387,8 +394,9 @@ static func _bring_note_back(main := Instances.chosen.is_empty()) -> void:
 	if not FileAccess.file_exists(wanted):
 		_rename(playing, wanted)
 	elif note.is_empty():
-		# Illisible, elle ne remplace jamais une note qui se lit.
-		_rename(playing, playing + ".illisible")
+		# Illisible, elle ne remplace jamais une note qui se lit ; tenue par un autre programme, elle attend.
+		if Folders.Files.broken(playing):
+			_rename(playing, playing + ".illisible")
 	elif copies.Store.write_json(wanted, copies._whole(joined(note, Folders.read(wanted))), true):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(playing))
 
@@ -1310,7 +1318,8 @@ func _ask_copies(version: String, seen: Dictionary) -> void:
 	var size := 0
 	for each: Dictionary in seen.crowded:
 		size += each.size
-	worlds.ask_copies(seen.crowded, version, _copies.MANY, size_text(size), func(only_last: bool) -> void: _copy_and_launch(version, seen, only_last))
+	# Pendant la question, un monde a pu être joué ailleurs : ceux en danger sont regardés de nouveau.
+	worlds.ask_copies(seen.crowded, version, _copies.MANY, size_text(size), func(only_last: bool) -> void: _copy_and_launch(version, seen.merged({"later": true}), only_last))
 
 # --- Le panneau d'attention d'une version, et la sauvegarde de tous les dossiers (0.1.3.6, demande de l'utilisateur) ---
 
@@ -1552,7 +1561,7 @@ func _make_zip(plan: Dictionary) -> void:
 			worlds.show_saved("Tout est sauvegardé", _saved_words(made.path), plan.go_on, _go_on.bind(plan),
 				func() -> void: Folders.Files.show(made.path.get_base_dir()), _stay.bind(plan))
 	, TO_SAVE + " dans un zip")
-	worlds.show_work("Sauvegarde de tout OrbMeka", "Tes mondes, tes instances et tes réglages vont dans un zip ; les originaux ne bougent pas.", func() -> void: backup.stopping = true)
+	worlds.show_work("Sauvegarde de tout OrbMeka", "Tes mondes, tes instances et tes réglages vont dans un zip ; les originaux ne bougent pas.\nDans : " + _shown_address(zip.place()), func() -> void: backup.stopping = true)
 
 const ZIPPING := "Sauvegarde dans un zip…"
 
@@ -1590,7 +1599,7 @@ func _ask_danger(version: String, seen: Dictionary) -> void:
 	for path: String in Instances.with_version(version).slice(0, 3):
 		answers.append(["Jouer dans « %s »" % Instances.name_of(path), choose_instance.bind(path, "play")])
 	answers.append(["Créer une instance pour elle", ask_new_instance.bind(version, "play")])
-	answers.append(["Jouer ici quand même", _ask_copies.bind(version, seen)])
+	answers.append(["Jouer ici quand même", _ask_copies.bind(version, seen.merged({"later": true}))])
 	var count: int = seen.risk.size()
 	worlds.ask("⚠ Attention, zone dangereuse", "La version du jeu %s est trop ancienne pour %s : elle peut %s faire perdre des choses.\nLe plus sûr : une instance à part, avec une copie des mondes choisis. Les originaux ne bougent pas.\n« Jouer ici quand même » sauvegarde tout avant, et copie chaque monde en danger." % [
 		version, "« %s »" % seen.risk[0].name if count == 1 else "%d de tes mondes" % count, "lui" if count == 1 else "leur"], answers)
@@ -1742,7 +1751,7 @@ func _answer_later(then: Callable) -> void:
 
 func _choose_old(found: Dictionary, then: Callable) -> void:
 	var target := {"path": found.mine, "name": Instances.name_of(found.mine), "version": Instances.version_of(found.mine)}
-	worlds.ask_copy_to("Quels mondes copier dans « %s » ?" % target.name, found.worlds, [target], func(_to: String, ids: Array) -> void: _copy_old(found, ids, then), _show_old_worlds.bind(found, then))
+	worlds.ask_which("Quels mondes copier dans « %s » ?" % target.name, found.worlds, target, func(ids: Array) -> void: _copy_old(found, ids, then), _show_old_worlds.bind(found, then))
 
 func _place_for(found: Dictionary, ids: Array) -> int:
 	return ids.reduce(func(sum: int, id: String) -> int: return sum + int(found.place.get(id, 0)), 0)
@@ -1834,18 +1843,28 @@ func ask_new_instance(version: String, then := "instances", asked: ColorRect = w
 		name = "Instance %d" % number
 		number += 1
 	# D'où viennent les mondes : le dossier OrbMeka d'abord (demande de l'utilisateur), puis les instances qui en ont.
-	var sources := [{"path": "", "name": Instances.MAIN}] + others.filter(func(entry: Dictionary) -> bool: return not Instances.too_new(entry.path) and Instances.has_worlds(entry.path))
+	var sources := [{"path": "", "name": Instances.MAIN, "version": ""}] + others.filter(func(entry: Dictionary) -> bool: return not Instances.too_new(entry.path) and Instances.has_worlds(entry.path))
 	sources = sources.filter(func(entry: Dictionary) -> bool: return entry.path == from) + sources.filter(func(entry: Dictionary) -> bool: return entry.path != from)
 	var read := func(path: String) -> Array:
 		var index := Instances.index_of(path)
 		return [] if index.is_empty() else _copies.worlds_of(index)
-	asked.ask_instance(version, name, Instances.MAX_NAME, Instances.folders(), place, Instances.settings_sources(), "" if Instances.gone(Instances.chosen) else Instances.chosen, sources, read, func(words: String, parent: String, picked: Array, settings: String) -> String:
+	asked.ask_instance(version, name, Instances.MAX_NAME, Instances.folders(), place, Instances.settings_sources(), "" if Instances.gone(Instances.chosen) else Instances.chosen, sources, read, func(words: String, parent: String, picked: Array, settings: String, link: bool) -> String:
 		if busy():
 			return "Un instant : autre chose est en cours."
 		var path := Instances.create(parent, words, version, settings)
 		if path.is_empty():
 			return Instances.last_error
+		# Des raccourcis (#451) au lieu de copies ; les mondes des anciennes versions du jeu, et des instances d'avant la 0.1.3.4, sont toujours copiés.
+		var unlinked := []
+		if link:
+			var shortcuts: GDScript = load(SHORTCUTS)
+			var links := func(one: Array) -> bool: return not one[0].is_empty() and Instances.Folders.knows(Instances.version_of(one[0]))
+			for each: Array in picked.filter(links):
+				if shortcuts.make(path, each[0], each[1]).is_empty() and not shortcuts.last_error in unlinked:
+					unlinked.append(shortcuts.last_error)
+			picked = picked.filter(func(one: Array) -> bool: return not links.call(one))
 		send_worlds(picked, path, func(why: String) -> void:
+			why = " ".join(unlinked + ([] if why.is_empty() else [why]))
 			if why.is_empty() and then != "instances":
 				choose_instance(path, then)
 			else:
@@ -1854,7 +1873,7 @@ func ask_new_instance(version: String, then := "instances", asked: ColorRect = w
 					left = {"to": path, "worlds": failed}
 				Instances.news = why if not why.is_empty() else "« %s » est prête : la porte, sur sa ligne, y fait entrer." % Instances.name_of(path)
 				instance_chosen.emit(false, "instances"))
-		return "")
+		return "", load(SHORTCUTS).shown_in(version))
 
 # « Tout copier dans une nouvelle instance » (0.1.3.5, #445) : tous les mondes du dossier OrbMeka, chacun à sa place, avec ses réglages ; les originaux
 # restent. "" : c'est parti, puis done(son chemin, ce qui n'a pas marché ou "") ; sinon, pourquoi non.
@@ -2102,8 +2121,8 @@ func _look_inside(version: String, seen: Dictionary) -> void:
 		seen.read = true
 	seen.risk = _copies.at_risk(worlds_index, version)
 	seen.crowded = _copies.crowded(seen.risk)
-	# Une version plus récente, et aucun monde en danger : rien à copier ni à noter.
-	seen.needed = not seen.risk.is_empty() or not Launcher.older(Launcher.current_version(), version)
+	# Une version plus récente, et aucun monde en danger : rien à copier ni à noter. L'un d'eux n'a pas pu être regardé : before_launch le dira, et ne lancera rien.
+	seen.needed = not seen.risk.is_empty() or not _copies.unseen.is_empty() or not Launcher.older(Launcher.current_version(), version)
 
 func _copy_and_launch(version: String, seen: Dictionary, only_last: bool) -> void:
 	if busy():

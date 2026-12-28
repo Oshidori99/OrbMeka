@@ -4,6 +4,7 @@ extends "res://scripts/launcher/launcher_worlds.gd"
 # les règles des versions : repair_versions.gd. 0.1.3.8 (#482) : un dossier ou un zip ? Et sa copie réparée : dans le jeu, ou à part ?
 const Instances = preload("res://scripts/launcher/instances.gd")
 const Backup = preload("res://scripts/launcher/backup.gd")
+const Known = preload("res://scripts/launcher/known_layout.gd")
 const REASSURE := "La version d'origine est seulement une information pour aider : même si elle n'est pas juste, la réparation marche quand même."
 const YES := "D'accord"
 const CHANGE := "Changer"
@@ -201,8 +202,8 @@ func _change_button(place: Dictionary, again: Callable, parent: Node) -> void:
 
 static var _known := []
 
-# Les séries, la plus récente d'abord : {"0.1.3": ["0.1.3.7", "0.1.3.6"…]…}.
-static func series(side: String) -> Dictionary:
+# Les séries, la plus récente d'abord : {"0.1.3": ["0.1.3.7", "0.1.3.6"…]…}. its : celles de cet endroit ; plus récentes que ce bureau, elles y sont aussi (#495).
+static func series(side: String, its := []) -> Dictionary:
 	var now := Launcher.current_version()
 	# Tout l'historique : lu une seule fois.
 	if _known.is_empty():
@@ -210,6 +211,9 @@ static func series(side: String) -> Dictionary:
 	var all := _known.filter(func(version: String) -> bool:
 		return Launcher.valid_version(version) and Launcher.older(version, now) and (side == "source" or not (version in NOT_PUBLISHED or Launcher.older(version, TARGETS_SINCE))))
 	all.append(now)
+	for version: String in its:
+		if Known.later(version) and not version in all:
+			all.append(version)
 	all.sort_custom(func(a: String, b: String) -> bool: return Launcher.older(b, a))
 	var result := {}
 	for version: String in all:
@@ -220,7 +224,7 @@ func _ask_versions(place: Dictionary, again: Callable) -> void:
 	_clear("« %s » : quelles versions du jeu ?" % place.where)
 	var said := _line(sentence(place))
 	var tabs := _flow()
-	var choices := series(_side)
+	var choices := series(_side, [place.source, place.before])
 	var chosen: String = place[_side]
 	if not choices.has(_series):
 		_series = Launcher.group_of(chosen) if choices.has(Launcher.group_of(chosen)) else choices.keys()[0]

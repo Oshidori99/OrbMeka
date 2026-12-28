@@ -123,6 +123,8 @@ func _run() -> void:
 	Start.settle = func() -> String: return ""
 	for each: String in ["dark", "light"]:
 		mode = each
+		# « Automatique » : comme Windows, ici dans ce mode (#485).
+		load("res://scripts/menus/look.gd").pretend(mode)
 		await _desk(pc("bureau-" + mode))
 		await _refused(pc("refus-" + mode))
 		await _door(mode)

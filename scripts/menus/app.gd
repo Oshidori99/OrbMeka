@@ -38,6 +38,7 @@ func _ready() -> void:
 	fps_trial.app = self
 	add_child(fps_trial)
 	_watch_held()
+	UserSettings.Look.watch(follow_windows)
 	# 0.0.8.14 : mesures du rendu depuis la console de Chrome (window.orbmeka), version Web seulement.
 	if OS.has_feature("web"):
 		var diagnostic: Node = preload("res://scripts/diagnostic/web_diagnostic.gd").new()
@@ -85,6 +86,28 @@ func _reread_held() -> void:
 func _store_world_attributes() -> void:
 	if not settings.attributes_awaited:
 		super()
+
+# #485 : Windows vient de passer de sombre à clair, ou l'inverse. En jeu et pendant un chargement, rien : la prochaine page ouverte prend le thème
+# (_apply_appearance_if_changed). Sinon, tout de suite, avec les couleurs posées une à une dans la page ouverte.
+func follow_windows() -> void:
+	if settings.values.theme_mode != UserSettings.Look.AUTO or not menu_root.visible or page == "loading":
+		return
+	_apply_appearance_if_changed()
+	_refresh_keyboard_page()
+	_refresh_check(check != null and check.running())
+	if desk_offer != null:
+		desk_offer.bar.theme = desk_offer.bars()
+	if page == "worlds":
+		refresh_world_list(_selected_entry())
+	elif page == "copies":
+		show_copies()
+	elif page == "commands":
+		var seen := [commands_panel.folder, commands_panel.showing_all]
+		_drop_commands()
+		_build_commands()
+		commands_panel.open_folder(seen[0], seen[1])
+	elif page == "settings" and help_topic == "versions":
+		_fill_versions(help_pages.versions)
 
 func _build_interface() -> void:
 	var layer := CanvasLayer.new()
@@ -555,6 +578,9 @@ func _update_backdrop() -> void:
 	launcher_screen.visible = page == "loading"
 
 func show_page(next_page: String) -> void:
+	# OrbMeka Bureau 0.3 (#451) : un monde ouvert par un raccourci est quitté : le jeu revient dans l'instance d'où il venait.
+	if passing or (next_page in ["home", "worlds"] and leaves_visit()):
+		return
 	# 0.1.3.1 (#251) : Paramètres ou Mondes ouverts depuis le launcher : on y revient.
 	if next_page == "home" and _back_to_launcher():
 		return
@@ -782,7 +808,7 @@ func _selected_entry() -> String:
 # Identifiant du monde choisi ("" pour un sous-dossier ou le retour).
 func _selected_world_id() -> String:
 	var entry := _selected_entry()
-	return "" if [FOLDER_ENTRY, UP_ENTRY, REMOVED_ENTRY, FUTURE_ENTRY, BLOCKED_ENTRY].any(func(start: String) -> bool: return entry.begins_with(start)) else entry
+	return "" if [FOLDER_ENTRY, UP_ENTRY, REMOVED_ENTRY, FUTURE_ENTRY, BLOCKED_ENTRY, SHORTCUT_ENTRY].any(func(start: String) -> bool: return entry.begins_with(start)) else entry
 
 func _update_world_actions() -> void:
 	if real_folders:
@@ -1120,8 +1146,13 @@ Son dossier (nom, graine, constructions) sera supprimé." % item.name])
 	else:
 		var days: int = bin.days()
 		delete_message.text = "« %s » va dans la Poubelle d'OrbMeka Bureau.\n%s" % [item.name, "Il y reste jusqu'à ce qu'on l'efface." if days == 0 else "Il y reste %d jours." % days]
-		delete_keep_button.text = "🗑️ À la Poubelle, garder ses copies ici"
-		delete_confirm_button.text = "🗑️ À la Poubelle" if copies == 0 else "🗑️ À la Poubelle, %s" % ("avec sa copie" if copies == 1 else "avec ses %d copies" % copies)
+		# OrbMeka Bureau 0.3 (#451) : les raccourcis d'autres instances vers ce monde. La corbeille d'un vrai monde, pas celle d'un raccourci.
+		var links := Shortcuts.warning(Instances.here, item.id)
+		delete_message.text += "" if links.is_empty() else "\n" + links
+		delete_keep_button.text = "À la Poubelle, garder ses copies ici"
+		delete_confirm_button.text = "À la Poubelle" if copies == 0 else "À la Poubelle, %s" % ("avec sa copie" if copies == 1 else "avec ses %d copies" % copies)
+		for button: Button in [delete_keep_button, delete_confirm_button]:
+			_put_icon(button, MenuImages.texture("launcher_corbeille_original"))
 	show_page("delete")
 
 # 0.1.3.6 (#444) : la Poubelle du bureau, pour les mondes d'une instance ; null : ils sont supprimés pour de bon (Web).
@@ -1221,7 +1252,7 @@ func _draw_old_world_marks() -> void:
 	var font := world_list.get_theme_font("font")
 	var font_size := world_list.get_theme_font_size("font_size")
 	# 0.1.2.3 (#375) : le jaune ne se voyait presque pas en thème clair : l'ocre foncé de ce thème.
-	var color: Color = UiTheme.palette("light").accent if settings.values.theme_mode == "light" else Color("#ffd23f")
+	var color: Color = UiTheme.palette("light").accent if settings.theme() == "light" else Color("#ffd23f")
 	var shelf := _shelves()
 	var scrolled := world_list.get_v_scroll_bar().value
 	for index in range(world_list.item_count):
@@ -1235,6 +1266,10 @@ func _draw_old_world_marks() -> void:
 			var mark: Dictionary = world_marks[index]
 			var width := font.get_string_size(mark.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
 			world_list.draw_string(font, Vector2(world_list.size.x - 42.0 - width, y), mark.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, version_color(mark.state))
+			# Un raccourci (#451) : l'instance du vrai monde, à gauche de ses versions ; tous les noms finissent au même endroit.
+			if mark.has("place"):
+				var end := world_list.size.x - 42.0 - maxf(width, place_edge) - PLACE_GAP
+				world_list.draw_string(font, Vector2(end - font.get_string_size(mark.place, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x, y), mark.place, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, version_color("unknown"))
 		if is_old_world(shelf.world_of(str(world_list.get_item_metadata(index)))):
 			world_list.draw_string(font, Vector2(world_list.size.x - 30.0, y), "!", HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
 
@@ -1521,9 +1556,12 @@ func return_to_worlds() -> void:
 	_unfreeze_world()
 	live_backdrop = false
 	get_tree().paused = false
+	# OrbMeka Bureau 0.3 (#451) : pas enregistré en entier, c'est dit dans la liste, même revenu dans une autre instance.
+	var unsaved := ""
 	if is_instance_valid(active_world):
 		active_world.player.release_controls()
-		active_world.save_now()
+		if not active_world.save_now() and not in_test_world():
+			unsaved = "« %s » n'est pas enregistré en entier. %s" % [active_world.world_name, active_world.save_error]
 		remove_child(active_world)
 		active_world.queue_free()
 		active_world = null
@@ -1545,7 +1583,11 @@ func return_to_worlds() -> void:
 	if not showcase.is_inside_tree():
 		add_child(showcase)
 		showcase.camera.make_current()
+	if not unsaved.is_empty() and leaves_visit(unsaved):
+		return
 	show_page("home" if tested else "worlds")
+	if not unsaved.is_empty():
+		list_message.text = unsaved
 
 # 0.1.1.3 (#288, #289) : le monde de test (scripts/terrain/test_terrain.gd) : tout neuf à chaque entrée, jamais enregistré, absent de « Mes
 # mondes ». Il a son propre catalogue en mémoire (test_catalog.gd) ; celui du joueur est mis de côté jusqu'au retour à l'accueil.
@@ -1839,10 +1881,13 @@ func open_commands() -> void:
 		active_world.menu_open = true
 	# Le monde se voit en direct (plus de photo), arrêté ou non selon l'interrupteur.
 	_apply_pause_choice()
+	_build_commands()
+	show_page("commands")
+
+func _build_commands() -> void:
 	commands_panel = load("res://scripts/menus/commands/command_panel.gd").new()
 	menu_root.add_child(commands_panel)
 	commands_panel.setup(self, active_world)
-	show_page("commands")
 
 # Première page quittée (flèche, Échap) ou Alt + C : le jeu, ou la même page de Paramètres.
 func leave_commands() -> void:

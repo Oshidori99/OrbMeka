@@ -6,6 +6,7 @@ const Desk = preload("res://scripts/launcher/desk.gd")
 # 0.1.3.10 (#447) : ses trois sons, et aucun autre.
 const Sounds = preload("res://scripts/launcher/desk_sounds.gd")
 const Launcher = preload("res://scripts/menus/launcher.gd")
+const Header = preload("res://scripts/launcher/desk_header.gd")
 var checks := 0
 var failures := 0
 
@@ -25,6 +26,7 @@ func _run() -> void:
 	_check_settings()
 	_check_release()
 	_check_words()
+	_check_notes()
 	print("RESULT: %d desk export checks, %d failures" % [checks, failures])
 	quit(0 if failures == 0 else 1)
 
@@ -85,3 +87,21 @@ func _check_words() -> void:
 	Desk.words = OS.get_cmdline_user_args()
 	var notes := Launcher.entries_from_history(FileAccess.get_file_as_string("res://docs/BUREAU-HISTORIQUE.txt"))
 	check(notes.has(Desk.VERSION) and not notes[Desk.VERSION].is_empty(), "its version has its notes")
+
+# 0.1.3.11 (#490) : les notes du jeu d'un côté, celles d'OrbMeka Bureau de l'autre, et chaque application a les siennes, jusqu'à sa version.
+func _check_notes() -> void:
+	var ids: Array = ["start"] + Desk.APPS.keys()
+	check(ids.size() == Header.NAMES.size() and Header.NAMES.has_all(ids), "each application has a name")
+	for id: String in ids:
+		var notes: RefCounted = Header.AppNotes.new(id)
+		var names: Array = notes.notes_of("")
+		var numbers := names.map(func(name: String) -> String: return name.trim_prefix(Header.NAMES[id] + " "))
+		var sorted := numbers.duplicate()
+		sorted.sort_custom(func(a: String, b: String) -> bool: return Launcher.older(b, a))
+		check(numbers == sorted and Header.version_of(id) in numbers and names.all(func(name: String) -> bool: return not notes.entry_of(name).points.is_empty()), "« %s » has its own notes, the latest first: %s" % [Header.NAMES[id], ", ".join(names)])
+	var game := Launcher.entries_from_history(FileAccess.get_file_as_string(Launcher.LOCAL_HISTORY))
+	var of_app := RegEx.create_from_string("^(%s) \\d+(\\.\\d+)+ " % "|".join(Header.NAMES.values()))
+	for version: String in game:
+		if not Launcher.older(version, "0.1.3.9"):
+			var strays: Array = game[version].points.filter(func(point: String) -> bool: return of_app.search(point) != null)
+			check(strays.is_empty(), "nothing of an application in the notes of the game %s %s" % [version, strays])

@@ -1,7 +1,7 @@
 extends SceneTree
 # 0.1.3.10 (#458, demande de l'utilisateur) : la page « Stockage » (scripts/launcher/storage.gd et storage_page.gd) : chaque octet compté une fois et à sa place, une version du
 # jeu en liens physiques une seule fois, rien à travers un lien de Windows, seul le cache s'efface (et jamais ce qu'il y a derrière un lien), les sauvegardes, le nombre de
-# zips gardés. Tout dans un dossier d'essai ; aucun autre programme du jeu.
+# zips gardés. Supprimer pour de vrai : tests/stockage_supprimer_test.gd. Tout dans un dossier d'essai ; aucun autre programme du jeu.
 const Launcher = preload("res://scripts/menus/launcher.gd")
 const Desk = preload("res://scripts/launcher/desk.gd")
 const Instances = preload("res://scripts/launcher/instances.gd")
@@ -250,11 +250,13 @@ func click(words: String) -> void:
 			return
 	check(false, "« %s » can be clicked" % words)
 
-func row_of(name: String) -> Control:
-	for row: Node in page.places_list.get_children().slice(1):
-		if row.find_children("*", "Label", true, false).any(func(label: Label) -> bool: return label.text == name):
-			return row
-	return null
+func item_of(path: String, part: String, version: String) -> Dictionary:
+	return place_of(page.found, path)["items"][part].filter(func(item: Dictionary) -> bool: return item.version == version)[0]
+
+func open_list(part: String, path: String) -> Dictionary:
+	page.opened["%s|%s" % [part, path]] = true
+	page.choose(part)
+	return page.rows
 
 func _check_page() -> void:
 	root.size = Vector2i(1280, 720)
@@ -266,28 +268,29 @@ func _check_page() -> void:
 	var start := Time.get_ticks_msec()
 	page.open()
 	check(Time.get_ticks_msec() - start < 100 and page.tiles.versions.button.disabled and page.total.text.ends_with("…"), "opened at once, still counting")
-	page.focus_first()
-	check(root.gui_get_focus_owner() == page.save_button, "the keyboard has somewhere to be")
 	check(await ready() and page.total.text == Storage.total_text(page.found.total) and not page.tiles.versions.button.disabled, "counted: " + page.total.text)
 	check(page.busy_with() == "", "counting is nothing important")
-	page.choose(Storage.BIN)
-	check(went == [["trash", ""]], "the bin opens its page")
-	page.choose(Storage.WORLDS)
-	check(went.size() == 1 and page.places.visible and page.places_list.get_child_count() == 4, "worlds at several places: which one")
-	check(not row_of(Instances.MAIN) is Button and row_of("Course") is Button, "the ones of the old versions are counted, never offered")
-	row_of("Course").pressed.emit()
-	check(went[-1] == ["instances", other], "a click opens its instance")
-	check(page.back() and not page.places.visible and root.gui_get_focus_owner() == page.tiles.worlds.button and not page.back(), "back to the page, then out")
-	page.choose(Storage.COPIES)
-	check(page.places.visible and row_of("Mon jeu") is Button and row_of("Course") == null, "copies: only where there are some")
-	page.back()
-	page.choose(Storage.VERSIONS)
-	row_of(Instances.MAIN).pressed.emit()
-	check(went[-1] == ["launcher", ""], "versions of the game: the launcher of that place")
-	page.back()
-	page.choose(Storage.INSTANCES)
-	check(row_of(Instances.MAIN) == null and row_of("Mon jeu") is Button, "instances: not the folder of the old versions")
-	page.back()
+	page.focus_first()
+	check(root.gui_get_focus_owner() == page.tiles.versions.button and page.shown_part == Storage.VERSIONS, "the versions of the game first")
+	check(page.rows.size() == 3 and page.rows.has("versions|") and not page.rows.has("versions||0.1.3.5"), "one folded list for each place: " + str(page.rows.keys()))
+	# Une liste dépliée au clavier : le choix y reste.
+	page.rows["versions|"].open.grab_focus()
+	page.rows["versions|"].open.pressed.emit()
+	check(page.rows.has("versions||0.1.3.5") and page.rows.has("versions||0.1.2.6") and root.gui_get_focus_owner() == page.rows["versions|"].open, "unfolded: its versions, the keyboard stays there")
+	var rows := open_list(Storage.VERSIONS, other)
+	check(rows.has("versions||0.1.3.5") and rows.has("versions|%s|0.1.3.5" % other) and rows.has("versions|%s|0.1.3.4" % other), "several lists at once")
+	page.ask_version(place_of(page.found, ""), item_of("", Storage.VERSIONS, "0.1.3.5"), false)
+	var said: String = page.questions.find_children("*", "RichTextLabel", true, false).reduce(func(sum: String, label: RichTextLabel) -> String: return sum + label.get_parsed_text() + "\n", "")
+	check(rows["versions||0.1.3.5"].has("all") and not rows["versions|%s|0.1.3.4" % other].has("all") and page.questions.visible and said.contains("ne libère rien") and said.contains("« Mon jeu »") and said.contains("« Course »") and said.contains("Tes mondes restent"), "a shared version: where, and what it frees: " + said)
+	check(page.back() and not page.questions.visible and not page.back(), "back: the question only, then out")
+	page.rows["versions|"].launcher.pressed.emit()
+	check(went == [["launcher", ""]], "to the launcher of that place")
+	rows = open_list(Storage.WORLDS, other)
+	check(page.lists.get_child_count() > 0 and rows.has("worlds|" + other), "worlds, place by place")
+	rows = open_list(Storage.INSTANCES, mine)
+	check(not rows.has("instances|") and rows.has("instances|" + other), "instances: not the folder of the old versions")
+	page.choose(Storage.SAVES)
+	check(page.saving.visible and not page.lists.visible and page.save_button.is_visible_in_tree(), "the backups, with their button")
 	var asked := []
 	page.back_up_wanted.connect(func() -> void: asked.append(true))
 	page.save_button.pressed.emit()
@@ -360,7 +363,8 @@ func _check_example() -> void:
 	page.open()
 	check(page._worker == null and times[0] == 1 and page.total.text == "1,00 sur 3 Go" and page.saves.get_child_count() == 2, "on the Web: the examples, nothing is read")
 	page.choose(Storage.WORLDS)
-	check(page.places.visible, "and its list can be seen")
+	page.rows["worlds|"].open.pressed.emit()
+	check(page.rows.has("worlds||exemple/mondes/Premier monde") and page.free_buttons().size() == 6 + 3, "and its lists unfold: " + str(page.rows.keys()))
 	page.free()
 	await process_frame
 	check(dated(trial) == before, "nothing is written")

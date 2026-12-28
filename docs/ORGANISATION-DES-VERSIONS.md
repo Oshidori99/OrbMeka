@@ -127,3 +127,10 @@ Comment les versions d'OrbMeka sont numérotées, regroupées, testées et publi
 - **Panneau d'attention** : une version du jeu n'en a un que si elle range tes fichiers autrement. Avant, toutes celles de la série 0.1.3 en avaient un. OrbMeka Bureau 0.1 et les launchers plus anciens le montrent encore.
 - **« Tout sauvegarder »** fait un zip, au même endroit que les zips automatiques. Il ne s'efface jamais tout seul et ne compte pas dans le nombre de zips gardés, qui se choisit maintenant dans « Stockage ».
 - **Numéros** : la 0.1.3.10 garde ceux de l'organisation des fichiers. OrbMeka Bureau passe de 0.1 à 0.2, comme ses applications ; « Mods » commence à 0.1.
+
+## À partir d'OrbMeka Bureau 0.3 : il peut sortir seul
+
+- **OrbMeka Bureau** peut avoir une nouvelle version sans nouvelle version du jeu, et l'inverse : le jeu peut changer de version, et OrbMeka Bureau garder la sienne.
+- **Où le trouver** : dans la Release de la dernière version du jeu. Le lien de téléchargement ne change pas et donne toujours l'OrbMeka Bureau le plus récent.
+- **Un numéro, un seul programme** : un numéro d'OrbMeka Bureau déjà publié n'est jamais refait. La version du jeu suivante reprend le même fichier.
+- **Tags** : « v » et un numéro pour le jeu (v0.1.3.10), « bureau- » et un numéro pour OrbMeka Bureau (bureau-0.3).

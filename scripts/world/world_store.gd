@@ -144,9 +144,9 @@ static func full_base(item: Dictionary, extras := {}) -> Dictionary:
 	data.merge(extras, true)
 	return data
 
-# Le même contenu, une fois écrit ? (JSON ne connaît que les nombres à virgule.)
+# Le même contenu, une fois écrit ? (JSON ne connaît que les nombres à virgule.) Dans une liste : un texte et un nombre ne se comparent pas seuls.
 static func same_json(read: Variant, wanted: Variant) -> bool:
-	return JSON.parse_string(JSON.stringify(wanted, "", true, true)) == JSON.parse_string(JSON.stringify(read, "", true, true))
+	return JSON.parse_string(JSON.stringify([wanted], "", true, true)) == JSON.parse_string(JSON.stringify([read], "", true, true))
 
 static func valid_base(data: Dictionary) -> bool:
 	return preload("res://scripts/terrain/world_generation.gd").valid(data.get("generation", {})) and data.get("id") is String and data.get("nom") is String and (data.get("graine") is float or data.get("graine") is int)

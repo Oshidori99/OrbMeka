@@ -42,7 +42,7 @@ func _run() -> void:
 	await process_frame
 	# Boutons de choix, à leur place et dans l'ordre demandé.
 	check(app.choice_buttons.text_detail.keys() == ["minus", "default", "plus"] and app.choice_buttons.text_detail.plus.text == "+", "synthesis offers −, Par défaut, +")
-	check(app.choice_buttons.theme_mode.values().map(func(button): return button.text) == ["Sombre", "Par défaut", "Clair"], "theme offers Sombre, Par défaut, Clair")
+	check(app.choice_buttons.theme_mode.values().map(func(button): return button.text) == ["Sombre", "Par défaut", "Clair", "Automatique"], "theme offers Sombre, Par défaut, Clair, Automatique")
 	app.show_page("settings")
 	check(app.choice_switches.menu_depth is CheckButton and app.choice_switches.menu_depth.button_pressed, "depth is an on/off switch, on by default")
 	check(app.settings_sections.general.is_ancestor_of(app.choice_buttons.text_detail.plus) and app.settings_sections.video.is_ancestor_of(app.choice_buttons.theme_mode.light) and app.settings_sections.video.is_ancestor_of(app.choice_switches.menu_depth), "synthesis in general settings, theme and depth in Vidéo")

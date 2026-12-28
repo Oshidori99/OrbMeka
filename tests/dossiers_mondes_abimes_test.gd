@@ -3,7 +3,7 @@ extends "res://tests/dossiers_mondes_test.gd"
 
 func _parts() -> Array:
 	return [_damaged, _wrong_types, _lists_damaged, _notes_damaged, _copies, _copies_of_removed, _copies_same_place, _cut_restore, _cut_lost_note, _cut_moved, _cut_namesake, _cut_wrong_place, _cut_revive, _copies_inside, _copies_left, _locked, _cut_moves,
-		_left_beside, _held_by_another, _refused_name_opened]
+		_left_beside, _held_while_read, _held_by_another, _refused_name_opened]
 
 # --- 0.1.3.6 : une vraie partie, dont un fichier n'est plus que son .tmp, ou est tenu par un autre programme ---
 
@@ -71,14 +71,64 @@ func _left_beside() -> void:
 	check(after.get("animaux.bin") == whole["animaux.bin"] and whole.keys().all(func(name: String) -> bool: return after.has(name) and not after.has(name + ".tmp")) and after.has("zones/zone_9_0_0.bin.tmp"), "each file has its name again, the cut one is left alone")
 
 # Un autre programme ouvre ce fichier sans le partager, pendant ce temps (en millisecondes).
-func _hold(path: String, during: int) -> int:
+func _hold(path: String, during: int, share := "None") -> int:
 	var sign := ProjectSettings.globalize_path(place.path_join("tenu.txt"))
 	DirAccess.remove_absolute(sign)
-	var pid := OS.create_process("powershell.exe", ["-NoProfile", "-Command", "$file = [IO.File]::Open('%s', 'Open', 'Read', 'None'); Set-Content -LiteralPath '%s' 'oui'; Start-Sleep -Milliseconds %d" % [ProjectSettings.globalize_path(path).replace("/", "\\"), sign.replace("/", "\\"), during]])
+	var pid := OS.create_process("powershell.exe", ["-NoProfile", "-Command", "$file = [IO.File]::Open('%s', 'Open', 'Read', '%s'); Set-Content -LiteralPath '%s' 'oui'; Start-Sleep -Milliseconds %d" % [ProjectSettings.globalize_path(path).replace("/", "\\"), share, sign.replace("/", "\\"), during]])
 	var start := Time.get_ticks_msec()
 	while not FileAccess.file_exists(sign) and Time.get_ticks_msec() - start < 20000:
 		OS.delay_msec(10)
 	return pid
+
+# OrbMeka Bureau 0.3 : les fichiers des mondes, tenus pendant la lecture de « Mes mondes » par un programme qui les laisse remplacer (un antivirus).
+func _held_while_read() -> void:
+	if not OS.has_feature("windows"):
+		return
+	var tree := _open()
+	var id := _world(tree, "Tenu")
+	var other := _world(tree, "Voisin")
+	var lost := _world(tree, "Parti")
+	Store.delete_folder(tree.world_folder(lost))
+	marks.erase(lost)
+	var base := tree.world_folder(id).path_join(Store.BASE_FILE)
+	_edit(base, func(content: Dictionary) -> void: content.nouveau = {"b": 3})
+	tree = _open()
+	check(_blocked(tree, "lost").size() == 1, "a line without a folder is shown")
+	var said := _text(base)
+	var list := _text(index_path)
+	var pid := _hold(base, 30000, "Delete")
+	tree = _open()
+	check(_blocked(tree, "damaged").size() == 1 and _blocked(tree, "damaged")[0].id == id and not tree.find_world(other).is_empty() and tree.load_notice.contains("« Tenu »"), "monde.json held: shown, and it is said: " + tree.load_notice)
+	tree.set_rules(other, {"faim": 0.5})
+	_let_go(pid)
+	check(_text(base) == said and _names_beside(base).is_empty(), "it is neither set aside nor made again")
+	check(_json(index_path).worlds.any(func(line: Dictionary) -> bool: return line.id == id), "its line stays in the list")
+	tree = _open()
+	check(tree.find_world(id).get("name") == "Tenu" and tree.blocked.size() == 1 and _json(base).get("nouveau") == {"b": 3.0}, "free again: back, with what a newer version said")
+	list = _text(index_path)
+	pid = _hold(index_path, 30000, "Delete")
+	tree = _open()
+	check(not tree.rename_world(other, "Voisine"), "the list held: nothing changes")
+	_let_go(pid)
+	check(_text(index_path) == list and _names_beside(index_path).is_empty(), "nor is the list")
+	tree.rename_world(other, "Voisine")
+	check(tree.rename_world(other, "Voisine") and _json(index_path).worlds.any(func(line: Dictionary) -> bool: return line.id == lost), "free again: written, the line without a folder is still there")
+	_look(_open(), "held, then free")
+	# La liste des noms, encore avec de vraies lignes : la seule à les connaître.
+	var names := data.path_join(Folders.NAMES)
+	_write(names, JSON.stringify({"version": 1, "worlds": [{"id": "5", "name": "Ancien"}]}))
+	pid = _hold(names, 30000, "Delete")
+	check(not Folders.write_names(data, ["Souvenirs/Été"]), "the list of the older versions held: not written over")
+	_let_go(pid)
+	check(_json(names).worlds.size() == 1 and _json(names).worlds[0] is Dictionary, "its lines are still there")
+	_remove(names)
+	# Un nombre d'une version plus récente garde tous ses chiffres.
+	Folders.write(data.path_join("essai.json"), {"part": 0.12345678901234567})
+	check(_json(data.path_join("essai.json")).part == 0.12345678901234567, "a number keeps all its digits")
+	_remove(data.path_join("essai.json"))
+
+func _names_beside(path: String) -> Array:
+	return Array(DirAccess.get_files_at(path.get_base_dir())).filter(func(name: String) -> bool: return name.begins_with(path.get_file() + ".illisible"))
 
 func _let_go(pid: int) -> void:
 	OS.kill(pid)

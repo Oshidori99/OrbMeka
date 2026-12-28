@@ -11,6 +11,7 @@ const Instances = preload("res://scripts/launcher/instances.gd")
 const Repair = preload("res://scripts/launcher/repair.gd")
 const Elsewhere = preload("res://scripts/launcher/repair_elsewhere.gd")
 const Versions = preload("res://scripts/launcher/repair_versions.gd")
+const Known = preload("res://scripts/launcher/known_layout.gd")
 const Question = preload("res://scripts/launcher/repair_question.gd")
 const LauncherTheme = preload("res://scripts/launcher/launcher_theme.gd")
 const MenuImages = preload("res://scripts/menus/menu_images.gd")
@@ -24,6 +25,8 @@ signal worlds_changed
 signal restart_wanted
 # « Voir mes instances », après un autre dossier.
 signal instances_wanted
+# « Versions d'OrbMeka Bureau » : une instance trop récente pour ce bureau (#495).
+signal versions_wanted
 
 # Les quatre derniers : un autre dossier, regardé, refusé, repris, puis devenu une instance.
 enum {START, LOOKING, GOOD, FOUND, FIXING, DONE, EXAMINING, REFUSED, BRINGING, BROUGHT}
@@ -103,6 +106,8 @@ var stop_button: Button
 var choose_button: Button
 var instances_button: Button
 var place_button: Button
+# Ce qui demande un OrbMeka Bureau plus récent (#495) : {problème: son bouton, vers les versions}.
+var update_buttons := {}
 # Les clés : {problème: son bouton}, et {endroit: celui de tout l'endroit}.
 var fix_buttons := {}
 var place_buttons := {}
@@ -368,7 +373,8 @@ func _button(text: String, parent: Node, action: Callable, image: String) -> But
 		button.icon = MenuImages.texture(image)
 		button.add_theme_constant_override("icon_max_width", 40)
 	button.pressed.connect(action)
-	parent.add_child(button)
+	if parent != null:
+		parent.add_child(button)
 	return button
 
 # La clé : réparer ça. words : au survol, et lu à voix haute.
@@ -499,6 +505,7 @@ func _fill() -> void:
 	_lines = {}
 	fix_buttons = {}
 	place_buttons = {}
+	update_buttons = {}
 	# Le dossier des anciennes versions du jeu d'abord, puis chaque instance ; une fois tout regardé, celles qui n'ont rien à la fin.
 	if state != LOOKING:
 		for each: Dictionary in shown:
@@ -633,10 +640,11 @@ func _add(each: Dictionary) -> void:
 		_dress(_label(each.why, column), "OrbNote")
 	_lines[each.id] = line
 	line.add_child(_mark(each))
-	if fix_buttons.has(each.id):
-		# La clé est dans la carte : sans ça, les flèches du clavier ne la trouvent pas.
-		card.focus_neighbor_right = card.get_path_to(fix_buttons[each.id])
-		fix_buttons[each.id].focus_neighbor_left = fix_buttons[each.id].get_path_to(card)
+	var button: Button = fix_buttons.get(each.id, update_buttons.get(each.id))
+	if button != null:
+		# Il est dans la carte : sans ça, les flèches du clavier ne le trouvent pas.
+		card.focus_neighbor_right = card.get_path_to(button)
+		button.focus_neighbor_left = button.get_path_to(card)
 	var state_words := ("réparé" if each.done else "pas réparé") if each.has("done") else ("réparable" if each.can else "à savoir")
 	card.accessibility_name = "%s, %s : %s %s" % [each.where, state_words, each.words, each.why]
 
@@ -644,6 +652,9 @@ func _add(each: Dictionary) -> void:
 func _mark(each: Dictionary) -> Control:
 	if not each.has("done") and not each.has("now"):
 		if not each.can:
+			if not state in CAN_STOP + [FIXING] and (each.words + each.why).ends_with(Repair.UPDATE_DESK):
+				update_buttons[each.id] = _update_key(each)
+				return update_buttons[each.id]
 			var picture := _picture("launcher_info", 44.0)
 			# Elle a déjà cette image à gauche.
 			picture.visible = each.id.get_slice("|", 1) != "left"
@@ -661,6 +672,17 @@ func _mark(each: Dictionary) -> Control:
 	if each.has("done"):
 		mark.add_theme_color_override("font_color", _color(each.done))
 	return mark
+
+# Vers « Versions d'OrbMeka Bureau », là où ce bureau se met à jour.
+func _update_key(each: Dictionary) -> Button:
+	var button := _button("Versions", null, func() -> void: versions_wanted.emit(), "launcher_sur_pc")
+	button.theme_type_variation = "LauncherTab"
+	button.custom_minimum_size = Vector2(0, 46)
+	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	button.add_theme_constant_override("icon_max_width", 34)
+	button.tooltip_text = "Ouvrir « Versions d'OrbMeka Bureau »"
+	button.accessibility_name = "%s : %s" % [button.tooltip_text, each.words]
+	return button
 
 # --- En direct ---
 
@@ -758,8 +780,10 @@ func _versions_of(line: Dictionary, wanted: Array) -> Dictionary:
 	if target.is_empty():
 		target = Instances.version_of(line.path)
 	var whole := _reparable().all(func(each: Dictionary) -> bool: return each.path != line.path or each in wanted)
-	return {"path": line.path, "where": line.where, "source": str(guess.get("source", "")), "target": target, "before": target, "free": whole and not line.path.is_empty(),
-		"why_not": Versions.NOT_MAIN if line.path.is_empty() else "Pour changer sa version, répare d'abord toute l'instance.", "fits": func(version: String) -> Dictionary: return Versions.allowed(line.path, version)}
+	# Ouvert par son raccourci, sans code : réparer seulement. Changer la version d'une instance est à celui qui a le code.
+	var closed: bool = Instances.Players.locked()
+	return {"path": line.path, "where": line.where, "source": str(guess.get("source", "")), "target": target, "before": target, "free": whole and not line.path.is_empty() and not closed,
+		"why_not": Versions.NOT_MAIN if line.path.is_empty() else "Pour changer sa version, ouvre OrbMeka Bureau avec ton code." if closed else "Pour changer sa version, répare d'abord toute l'instance.", "fits": func(version: String) -> Dictionary: return Versions.allowed(line.path, version)}
 
 # wanted : les lignes à réparer (vide : toutes) ; places : leurs versions, si le joueur en a changé une.
 func fix(wanted := [], places := []) -> void:
@@ -846,7 +870,8 @@ func _examined(found: Dictionary) -> void:
 		_refuse(found.why)
 		return
 	_show(START)
-	var target := Instances.Launcher.current_version()
+	# Une instance d'une version du jeu plus récente que ce bureau garde la sienne ; dans un dossier de plusieurs, chacune aussi (repair_elsewhere.gd : _for).
+	var target: String = found.source if found.kind == "instance" and Known.later(found.source) else Instances.Launcher.current_version()
 	# apart, parent : ce que le joueur choisit (repair_question.gd) ; "" : juste à côté de l'original.
 	var place := {"path": _folder, "where": Elsewhere._called(Elsewhere.plain(_folder)), "source": found.source, "target": target, "before": target, "free": true, "apart": false, "parent": "",
 		"fits": func(version: String) -> Dictionary: return Versions.allowed(found.from, version) if found.kind in ["data", "instance", "world"] else {"ok": true, "why": ""}}
@@ -888,7 +913,8 @@ func _brought(made: Dictionary) -> void:
 		for path: String in made.made:
 			var where := Instances.name_of(path)
 			ids[where] = path.trim_prefix(Instances.root + "/")
-			shown.append({"id": ids[where] + "|brought|", "where": where, "words": "Nouvelle instance, à côté des autres.", "why": "Version du jeu %s." % Instances.version_of(path), "can": false, "done": true})
+			var beside := "Nouvelle instance, à côté des autres." if Instances.shown(path) else "Nouvelle instance, chez un autre joueur : choisis-le pour la voir."
+			shown.append({"id": ids[where] + "|brought|", "where": where, "words": beside, "why": "Version du jeu %s." % Instances.version_of(path), "can": false, "done": true})
 	for each: Dictionary in made.fixed:
 		shown.append({"id": "%s|fixed|%d" % [ids.get(each.where, each.where), shown.size()], "where": each.where, "words": each.words, "why": each.why, "can": false, "done": true})
 	for words: String in made.left:

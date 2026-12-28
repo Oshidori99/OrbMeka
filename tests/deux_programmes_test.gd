@@ -67,6 +67,18 @@ func _checks() -> void:
 func my_sign(path: String) -> bool:
 	return FileAccess.file_exists(launcher_of(path).path_join("%s-%d.txt" % [Folders.OPEN_FILE, OS.get_process_id()]))
 
+# Un antivirus : ce fichier ne se lit plus. Le numéro du programme qui le tient.
+func hold(file: String) -> int:
+	var sign := ProjectSettings.globalize_path(trial.path_join("tenu.txt"))
+	DirAccess.remove_absolute(sign)
+	var pid := OS.create_process("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", "$held = [IO.File]::Open('%s', 'Open', 'Read', 'Delete'); [IO.File]::WriteAllText('%s', 'oui'); [Threading.Thread]::Sleep(30000)" % [
+		ProjectSettings.globalize_path(file).replace("/", "\\").replace("'", "''"), sign.replace("'", "''")]])
+	var start := Time.get_ticks_msec()
+	while not FileAccess.file_exists(sign) and Time.get_ticks_msec() - start < 20000:
+		OS.delay_msec(10)
+	check(FileAccess.open(file, FileAccess.READ) == null, "held by another program: " + file.get_file())
+	return pid
+
 func world_named(path: String, name: String) -> Dictionary:
 	for each: Dictionary in Copies.entries(Instances.index_of(path), true):
 		if each.item.name == name:
@@ -233,6 +245,17 @@ func _check_look() -> void:
 	await idle()
 	await wait_for(func() -> bool: return page.thread == null and not page.moving)
 	check(held == {"after_return": true} and Instances.version_of(path) == NEXT and page.wrong.is_empty() and not my_sign(path), "the same before another version: " + str([held, page.wrong]))
+	# Un monde n'a pas pu être regardé : même vers une version plus récente, la copie passe d'abord, et refuse.
+	page._copies = Copies
+	check(not page._look_at_worlds(NEXT).needed, "a newer version: nothing to copy")
+	var base: String = world_named(path, "Vallée").folder.path_join("monde.json")
+	var words := text(base)
+	var pid := hold(base)
+	seen = page._look_at_worlds(NEXT)
+	OS.kill(pid)
+	await wait_for(func() -> bool: return FileAccess.open(base, FileAccess.READ) != null)
+	check(seen.needed and seen.risk.is_empty() and not Copies.before_launch(page.worlds_index, NEXT, seen.risk) and Copies.last_error.contains("utilisé par un autre programme") and text(base) == words, "unless a world could not be looked at: " + Copies.last_error)
+	page._copies = Slow
 	# Un autre programme prend la place juste avant.
 	Folders.write(Copies.return_path(), {"version": NEXT, "mondes": {}, "lignes": {"x": {"id": "x"}}})
 	held.clear()

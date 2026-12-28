@@ -186,6 +186,7 @@ func _check_zip_then_play() -> void:
 	page.play_version("0.1.3.5")
 	page.choose_instance("")
 	check(launched.is_empty() and title() == "Sauvegarde de tout OrbMeka", "nothing else starts meanwhile")
+	check(page.worlds.text.text.ends_with("Dans : " + Zip.place().replace("/", "\\")), "it says where the zip goes while it is being made: " + page.worlds.text.text)
 	check(await zipped() and zips().size() == 1 and launched.is_empty() and not page.moving, "all saved, and nothing is launched yet: " + str(zips()))
 	var words: String = " ".join(page.worlds.rows.get_children().filter(func(node: Node) -> bool: return node is RichTextLabel).map(func(label: RichTextLabel) -> String: return label.text))
 	check(words.contains(zips()[0]) and words.contains(Zip.place().replace("/", "\\")), "it says where: " + words)

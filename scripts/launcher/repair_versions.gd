@@ -4,12 +4,15 @@ extends RefCounted
 # - guess : ne fait que lire, pas même une date. Sa réponse est seulement une information : aucune réparation ne s'en sert, fausse elle n'abîme rien.
 # - allowed : une version plus ancienne abîmerait-elle un monde ? Alors c'est refusé (choix de l'utilisateur). La même règle que le launcher avant de lancer une
 #   ancienne version (world_copies.gd : group_for, at_risk).
+# Dans une version du jeu plus récente que ce bureau (0.1.3.11, #495) : l'instance, ou sa copie réparée, y reste ; jamais rabaissée, et ses mondes jamais rangés par
+# un programme qui ne les connaît pas tout à fait (known_layout.gd).
 # - turn : met l'instance dans l'autre version, par le même chemin que le launcher (launcher_page.gd : change_version) : chaque monde copié d'abord.
 const Launcher = preload("res://scripts/menus/launcher.gd")
 const Instances = preload("res://scripts/launcher/instances.gd")
 const SettingsFiles = preload("res://scripts/menus/settings_files.gd")
 const Folders = preload("res://scripts/launcher/world_folders.gd")
 const Files = preload("res://scripts/launcher/safe_files.gd")
+const Repair = preload("res://scripts/launcher/repair.gd")
 # Le jeu lui-même : seulement au moment utile (tests/ecran_depart_test.gd).
 const COPIES := "res://scripts/world/world_copies.gd"
 const LISTED := ["mondes-securises", "mondes-versions"]
@@ -20,7 +23,9 @@ const NOTES := ["retour.json", "retour-en-cours.json", "partie-en-cours.json"]
 
 const NOT_MAIN := "« %s » garde ses fichiers comme ils sont : les anciennes versions du jeu les cherchent là." % Instances.MAIN
 const NO_VERSION := "Ce n'est pas une version du jeu."
-const UNKNOWN := "Ce programme (%s) ne connaît pas encore la version %s : répare avec elle."
+const Known = preload("res://scripts/launcher/known_layout.gd")
+const UNKNOWN := "La version du jeu %s est plus récente que cet OrbMeka Bureau : il n'y met pas une instance qui n'y est pas déjà."
+const KEEPS := "« %s » reste dans la version du jeu %s : ses fichiers viennent d'elle, une autre pourrait les abîmer."
 const YOUNGER := "%s : ouvert par une version du jeu plus récente que la %s, qui pourrait l'abîmer."
 const YOUNGERS := "%s : ouverts par une version du jeu plus récente que la %s, qui pourrait les abîmer."
 const USED := "« %s » est utilisé par un autre programme : ferme-le (l'explorateur aussi), puis réessaie."
@@ -76,7 +81,9 @@ static func _target(folder: String, said: String, source: String) -> String:
 	if mine and not said.is_empty():
 		return said
 	# Sa fiche est perdue : « Réparer » la refait dans la version où elle était.
-	return source if mine and not source.is_empty() and not Launcher.older(Launcher.current_version(), source) else Launcher.current_version()
+	if mine and not source.is_empty():
+		return source
+	return said if Known.later(said) else Launcher.current_version()
 
 # Les versions du jeu qui ont laissé une trace, la plus sûre d'abord : le dernier monde ouvert, le dernier « Jouer », le nom du dossier, la dernière copie.
 static func _traces(data: String, worlds: Array) -> Array:
@@ -163,11 +170,15 @@ static func allowed(folder: String, version: String) -> Dictionary:
 	var data := Instances.common if folder.is_empty() else folder
 	var note := Instances._read_note(data) if not folder.is_empty() else {}
 	var result: Dictionary
-	if Instances._layout_in(note) > Instances.LAYOUT:
-		result = {"ok": false, "why": "« %s » a été rangée par une version plus récente du jeu : répare avec elle." % data.get_file(), "worlds": []}
+	var said := _valid(note.get("version"))
+	var unknown := "" if folder.is_empty() else Known.why_not_note(note, said, data.get_file())
+	if not unknown.is_empty():
+		result = {"ok": false, "why": unknown, "worlds": []}
 	elif not Launcher.valid_version(version):
 		result = {"ok": false, "why": NO_VERSION, "worlds": []}
-	elif str(note.get("version", "")) == version:
+	elif Known.later(said) and said != version:
+		result = {"ok": false, "why": KEEPS % [data.get_file(), said], "worlds": []}
+	elif said == version:
 		# Elle y est déjà : rien ne change pour ses mondes.
 		result = {"ok": true, "why": "", "worlds": []}
 	else:
@@ -178,8 +189,8 @@ static func allowed(folder: String, version: String) -> Dictionary:
 # Pareil, pour des mondes déjà regardés (worlds_in).
 static func judge(worlds: Array, version: String) -> Dictionary:
 	ready()
-	if Launcher.older(Launcher.current_version(), version):
-		return {"ok": false, "why": UNKNOWN % [Launcher.current_version(), version], "worlds": []}
+	if Known.later(version):
+		return {"ok": false, "why": UNKNOWN % version, "worlds": []}
 	# Ses statistiques sont perdues : pour ce programme, comme d'habitude (elles se réparent) ; pour une version plus ancienne, il est peut-être trop récent.
 	var lost := _names(worlds.filter(func(world: Dictionary) -> bool: return world.lost)) if version != Launcher.current_version() else []
 	if not lost.is_empty():
@@ -225,8 +236,8 @@ static func turn(path: String, version: String) -> String:
 		last_error = Instances.last_error
 		return ""
 	if before == version and not Instances.unsure(path):
-		# Rien ne change, sauf un rangement de ses mondes qui n'était pas fini.
-		if Instances.worlds_settled(path, version) or Instances.arrange_worlds(path, version):
+		# Rien ne change, sauf un rangement de ses mondes qui n'était pas fini ; plus récente que ce bureau, elle le finit elle-même en s'ouvrant.
+		if Known.later(version) or Instances.worlds_settled(path, version) or Instances.arrange_worlds(path, version):
 			return path
 		last_error = Instances.last_error
 		return ""

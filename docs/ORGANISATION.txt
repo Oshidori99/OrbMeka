@@ -98,6 +98,8 @@ OrbMeka-bureau/ (à côté) : instances/<nom>/ (instance.json et les mêmes donn
 (Instances.own_settings, dont la Poubelle), sauvegardes/ (completes, avant-reparation), programme/ (OrbMeka-Bureau.exe et ses versions), moteur/ (ses journaux), organisation.json (son numéro) et
 LISEZ-MOI.txt (à quoi sert chaque dossier : instances.gd, BUREAU_README_TEXT).
 Trois numéros à part : la version du jeu, DESK (le bureau et ses applications) et LAYOUT (l'organisation des instances).
+Quand LAYOUT monte (« rangement » dans instance.json ; 0.3, #495) : seulement si un fichier ou un dossier connu change de nom, de place, de sens ou de format (.tmp, copies et identifiants compris). Le nouveau numéro s'écrit avant
+de bouger le premier fichier, et un nouvel OrbMeka Bureau sort en même temps. Un ajout (fichier, clé, valeur, génération, objet, réglage) garde le numéro : le bureau garde alors tel quel ce qu'il ne connaît pas.
 
 MONDES D'UNE INSTANCE : DE VRAIS DOSSIERS (0.1.3.4, #441)
 Seulement dans une instance en 0.1.3.4 ou plus ; le jeu principal garde ses trois listes et ses fichiers.
@@ -180,6 +182,9 @@ Le numéro du bureau (DESK, 3 ; #457) n'est que dans instance.json (clé « laun
 - Ouvrir un dossier dans l'explorateur : toujours Files.show (safe_files.gd), qui n'ouvre rien pendant un essai ou une capture (--script). Vérifié par fichiers_surs_test.gd.
 - Un essai qui écrit, efface ou renomme demande d'abord Essais.dedans (tools/essais.gd) : une adresse vide est la racine du projet.
 - Images : sources_blender/menus/generer_images_launcher.py, generer_images_mondes.py. Captures : tools/capture_launcher_mon_jeu.gd, capture_launcher_panneaux.gd, capture_poubelle.gd, capture_reparer.gd, capture_dossiers.gd.
+- Images d'OrbMeka Bureau 0.3 (launcher_joueurs, launcher_joueur, launcher_code, launcher_version_partagee, launcher_version_ici, launcher_monde_raccourci, launcher_corbeille_rouge,
+  launcher_corbeille_original, reglage_apparence) : sources_blender/menus/generer_images_bureau.py (« -- launcher_joueurs » : une seule) ; il lit aussi generer_images_mondes.py (padlock).
+  Scènes : ..\Blender\images_bureau.blend. launcher_joueur : toujours dans un rond de couleur.
 - Panneau d'attention d'une version du jeu (#461) : version_signs.gd (couleur et mots) ; launcher_page.gd, sign_of (rouge : trop ancienne pour les mondes d'ici), show_sign, _ask_backup. Dans HISTORIQUE.txt,
   un point « <quoi> (panneau jaune, orange ou rouge) : <explication> » suffit : le launcher lit celui de GitHub, donc aussi pour une version plus récente que lui. Depuis la 0.1.3.10, aucune série n'en a d'office.
 - « Tout sauvegarder » : backup.gd. OrbMeka-bureau/sauvegardes/completes/<date> - version <X.Y.Z>/ : OrbMeka/, instances/, bureau/, adresses-longues/ (ce qui ne tenait pas à sa place), sauvegarde.json et LISEZ-MOI.txt. Écrite dans un brouillon
@@ -218,14 +223,19 @@ Ses deux dossiers dans OrbMeka-bureau : programme/ et moteur/ (user:// du bureau
 - desk.gd : on, VERSION, APPS, given et asked (les mots après « -- »). Essais : Desk.forced, Desk.words. Dans l'éditeur : « -- --bureau ».
 - Règles : le bureau n'entre jamais dans une instance (Instances.here reste vide) ; il n'est jamais une version du jeu ; un seul bureau à la fois (programme/ouvert-<numéro>.txt, tenu ouvert) ; ce que lisent les versions déjà publiées ne change pas.
 - programme/ : OrbMeka-Bureau.exe (place fixe : la plus récente déjà ouverte ; les raccourcis la visent), versions/<v>/, choix.json, place.json, essai.json, versions-publiees.json, propose.json (le jeu a proposé le bureau).
+  N'importe quel OrbMeka-Bureau.exe ouvre la version la plus récente de ce PC (0.3, #496 ; desk_versions.gd : door), ou la dernière utilisée selon le réglage ; une version ouverte par une autre, ou qui revient d'une partie
+  (--retour, --apres-partie), s'ouvre toujours elle-même. choix.json : l'ancienne choisie, oubliée au prochain départ normal, sauf avec « La dernière utilisée ». essai.json : celle qui s'ouvre, et celles qui ne se sont pas
+  ouvertes (essayées de nouveau après un jour).
   finit-<numéro>.txt : il finit un travail, fenêtre réduite ; attend-<numéro>.txt : un autre attend qu'il ait fini. Ces noms ne changent plus.
-- parametres/bureau.json : fermer_quand_le_jeu_s_ouvre, revenir_apres_le_jeu (aussi dans les Paramètres du jeu), raccourci. Lus et écrits par desk_options.gd (read, write).
-- Départ : scenes/desk.tscn, desk_door.gd (gardien, puis un bureau qui finit encore, puis la version choisie, puis l'écran). Écran : start_screen.gd ; titre et notes : desk_header.gd.
+- parametres/bureau.json : fermer_quand_le_jeu_s_ouvre, revenir_apres_le_jeu (aussi dans les Paramètres du jeu), raccourci, apparence, version_a_l_ouverture (plus_recente, derniere_utilisee ; lu avant tout le reste par desk_versions.gd : opens_last). Lus et écrits par desk_options.gd
+  (read, write).
+- Départ : scenes/desk.tscn, desk_door.gd (gardien, puis un bureau qui finit encore, puis la version la plus récente, ou la dernière utilisée, puis l'écran). Écran : start_screen.gd ; titre et notes : desk_header.gd.
 - Le jeu, sur Windows : start_screen.gd n'est plus que sa porte (_start_door, _door_waits) ; game_door.gd (trouver, proposer et ouvrir le bureau), menus/desk_offer.gd (sa carte à l'accueil), menus/leaving.gd (quitter).
-- Partie lancée du bureau : launcher_page.gd, played ; desk_guard.gd attend la fin (le signe ouverte-<numéro>.txt, sinon Windows, de plus en plus rarement), lit le retour (launcher_page.gd, read_return), puis rouvre le bureau s'il le faut.
+- Partie lancée du bureau : launcher_page.gd, played ; desk_guard.gd attend la fin (le signe ouverte-<numéro>.txt, sinon Windows, de plus en plus rarement), lit le retour (launcher_page.gd, read_return), puis rouvre le bureau s'il le faut. Remplacé pendant la partie par une version plus récente du bureau, il lui passe la main (réessayé 60 s, si un antivirus la tient encore).
 - Fermer : finish_first.gd demande à chaque page busy_with() ("" : rien d'important) et wrong (ce qui a raté).
 - shortcut.gd : écrit un .lnk sans autre programme ; seulement après un clic, jamais depuis un dossier d'essai (--dossier).
-- Publié par build.yml avec chaque version du jeu : OrbMeka-Bureau.exe et OrbMeka-Bureau-<version>.zip. Aucun nom ne finit par « windows.zip » : les anciens launchers prendraient ce fichier pour le jeu.
+- Publié par build.yml avec chaque version du jeu, ou tout seul par bureau.yml (tag « bureau-X.Y »), toujours dans la Release « Latest » du jeu ; un numéro publié n'est jamais refait (tools/publier_bureau.py ; essai :
+  tools/publier_bureau_essai.py ; tests/bureau_seul_test.gd). Deux fichiers : OrbMeka-Bureau.exe et OrbMeka-Bureau-<version>.zip. Aucun nom ne finit par « windows.zip » : les anciens launchers prendraient ce fichier pour le jeu.
 Tests : bureau_apart, bureau_ecran, bureau_export, bureau_jouer, bureau_versions, gardien, jeu_direct, raccourci. Vrai programme : tools/exporter_bureau.py ; images : tools/capture_bureau.gd et tools/capture_jeu_direct.gd.
 
 STOCKAGE, RAPPORT DE PLANTAGE ET RÉGLAGES PROTÉGÉS (0.1.3.10)
@@ -236,6 +246,25 @@ STOCKAGE, RAPPORT DE PLANTAGE ET RÉGLAGES PROTÉGÉS (0.1.3.10)
 - « --reglages-legers » (menus/launcher.gd, user_settings.gd : light) : pour cette partie seulement, jamais enregistré, jamais plus lourd que les réglages du joueur.
 - user_settings.gd et brush_files.gd : un fichier là mais illisible est « tenu » ; rien n'y est écrit avant de l'avoir relu (app.gd réessaie toutes les 2 s). settings_files.gd, settled : un seul fichier encore à l'ancien nom, rangé avant d'être lu.
 Tests : stockage, sauvegarde_zip, plantage, reglages_tenus, bureau_pages, bureau_sons. Images : tools/capture_stockage.gd, capture_plantage.gd, capture_bureau_pages.gd.
+
+ORBMEKA BUREAU 0.3 : JOUEURS, RACCOURCIS DE MONDES, INSTANCES PLUS RÉCENTES
+- Stockage : une application à part ; tout s'y supprime, par les suppressions qui existent déjà. Chaque chose dit pourquoi elle ne peut pas partir (why_not…). Trois corbeilles : launcher_corbeille (enlever d'ici seulement),
+  launcher_corbeille_rouge (la vraie chose), launcher_corbeille_original (un vrai monde).
+- old_worlds.gd : mondes des « Anciennes versions du jeu », vers la Poubelle. Aller : la note, puis la ligne quitte sa liste, puis le dossier bouge ; retour : le dossier, puis la ligne. Jeu fermé, regardé avant et après.
+  ALLOWED = false : plus de suppression, la liste reste. Bureaux 0.1 et 0.2 : un dossier inconnu, qu'ils n'effacent jamais.
+- players.gd, players_page.gd : parametres/joueurs.json (pseudo, numéro tiré au hasard, le premier, empreinte du code, dernière place). Dans instance.json, seulement le numéro du joueur. Moins de deux joueurs, ou liste illisible :
+  tout est visible. Un code ferme la porte dans OrbMeka, pas dans Windows. Le premier joueur, déjà entré, va chez les autres sans leur code (Players.leads) ; « Réparer », par son raccourci, s'ouvre sans code, et lui seul (start_screen.gd, _only_repairs). Code du premier joueur oublié : il efface son petit fichier dans l'explorateur. Instances.shown dit ce que voit le joueur.
+- world_shortcuts.gd : <instance>/raccourcis/<nom>.raccourci.json, une porte vers le vrai monde (identifiant du monde et date de création de son instance). Rien n'est écrit chez lui ; introuvable, il n'est jamais refait.
+  Montré par le jeu à partir de SHOWN_SINCE ; avant, le bureau propose seulement la copie. Aucune version d'avant ne lit ce dossier. instance.json : raccourci_explique (la phrase de la première fois est dite).
+- known_layout.gd : le bureau s'occupe d'une instance d'après son « rangement », pas d'après la version du jeu. Version du jeu plus récente que lui : repair.gd, world_tree.gd, world_layout.gd, world_copies.gd et trash_bin.gd gardent
+  toute valeur inconnue. Rangement inconnu : rien n'est touché.
+- look.gd : apparence « Automatique », selon Windows ; dans le jeu (theme_mode) et dans le bureau (bureau.json).
+- Un fichier qui se lit vide n'est pas forcément vide : un autre programme le tient peut-être. Avant de récrire, d'effacer ou de lancer quelque chose d'après lui, demander Files.only_held (safe_files.gd) ; vrai : ne rien écrire, et le dire.
+  world_layout.gd s'arrête alors (_stuck), world_tree.gd garde la liste telle quelle (held, _list_held), world_copies.gd refuse (held_there, unseen).
+- Effacer une copie de sécurité : d'abord un nom de brouillon (« .en-cours-… »), que rien ne montre ; coupé au milieu, il part à la prochaine copie au même endroit. Une version du jeu : « <version>-en-cours », enlevé plus tard aussi.
+- Une chose posée par une question (« Tout vider ») n'agit que sur ce que la question a compté : ses numéros sont gardés à cet instant (trash_page.gd).
+Tests : stockage_supprimer, poubelle_anciens (et _coupures), poubelle_joueurs, poubelle_recente, joueurs (et _page), raccourcis (et _menu, _dangers), reparer_recente, version_plus_recente, apparence_auto, bureau_porte (et _ratee), bureau_seul.
+Vraies anciennes versions : essais.py --partie 9 (mondes_anciens.py). Images : tools/capture_raccourcis.gd.
 
 TERRAIN LISSE
 Zones de 8 × 8 × 8 mètres. Chaque bloc de 1 m de côté est partagé en 2 × 2 × 2 :

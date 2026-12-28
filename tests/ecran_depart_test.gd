@@ -56,16 +56,17 @@ func _run() -> void:
 	current_scene = screen
 	# Rien ne se prépare tout seul pendant que l'essai regarde les pages ; repris plus bas (« Au calme »).
 	screen.set_process(false)
-	# Sans instances (Web, ici) : les mêmes sept panneaux, ceux de Windows à regarder seulement (0.1.3.6) ; avec elles : tests/instances_test.gd.
+	# Sans instances (Web, ici) : les mêmes huit panneaux, ceux de Windows à regarder seulement (0.1.3.6) ; avec elles : tests/instances_test.gd.
 	var shown: Array = screen.tiles.values().filter(func(tile: Button) -> bool: return tile.is_visible_in_tree())
-	check(screen.tile_names.values().map(func(label: Label) -> String: return label.text) == ["Jouer", "Instances", "Launcher", "Rapport de plantage", "Poubelle", "Réparer", "Mods"] and shown.size() == 7 and screen.app == null, "seven applications at once, before the game")
+	check(screen.tile_names.values().map(func(label: Label) -> String: return label.text) == ["Jouer", "Instances", "Launcher", "Rapport de plantage", "Poubelle", "Réparer", "Stockage", "Mods"] and shown.size() == 8 and screen.app == null, "eight applications at once, before the game")
 	for index in range(4):
 		await process_frame
 	var place := func(id: String) -> Rect2: return screen.tiles[id].get_global_rect()
 	check(place.call("instances").end.x < place.call("launcher").position.x and place.call("launcher").end.x < place.call("crash").position.x and shown.all(func(tile: Button) -> bool: return root.get_visible_rect().encloses(tile.get_global_rect())), "in three columns, inside the screen")
 	check(place.call("launcher").end.y < place.call("play").position.y and place.call("crash").end.y < place.call("trash").position.y and absf(place.call("play").size.y - place.call("launcher").size.y) < 4.0, "Jouer under the launcher, half of the column; the Poubelle under the crash report")
 	check(place.call("instances").end.y < place.call("repair").position.y and is_equal_approx(place.call("instances").position.x, place.call("repair").position.x) and absf(place.call("repair").size.y - place.call("play").size.y) < 4.0, "« Réparer » under Instances, as big as Jouer")
-	check(place.call("trash").end.y < place.call("mods").position.y and absf(place.call("mods").end.y - place.call("play").end.y) < 2.0 and screen.tile_notes.mods.is_visible_in_tree(), "« Mods » under the Poubelle, down to the same line")
+	var small := ["crash", "trash", "storage", "mods"].map(func(id: String) -> Rect2: return place.call(id))
+	check(range(3).all(func(at: int) -> bool: return small[at].end.y < small[at + 1].position.y) and small.all(func(rect: Rect2) -> bool: return absf(rect.size.y - small[0].size.y) < 2.0) and absf(small[3].end.y - place.call("play").end.y) < 2.0 and screen.tile_notes.mods.is_visible_in_tree(), "four small ones in the third column, as high as each other, down to the same line")
 	check(not place.call("crash").intersects(screen.quit_button.get_global_rect()), "the cross never sits on a panel")
 	# Le plus grand texte : rien ne dépasse d'un panneau.
 	screen.settings.values.text_px = 27
@@ -83,7 +84,7 @@ func _run() -> void:
 	screen.settings.values.text_px = 14
 	screen.open("start")
 	# Ce qui n'existe que sur Windows : écrit dessous ; un clic ouvre le vrai menu, à regarder, avec des exemples (windows_preview.gd).
-	check(["instances", "trash", "repair"].all(func(id: String) -> bool: return screen.tile_notes[id].is_visible_in_tree() and screen.tile_notes[id].text == "Seulement sur Windows"), "Instances, Poubelle and « Réparer »: « Seulement sur Windows »")
+	check(["instances", "trash", "repair", "storage"].all(func(id: String) -> bool: return screen.tile_notes[id].is_visible_in_tree() and screen.tile_notes[id].text == "Seulement sur Windows"), "Instances, Poubelle, « Réparer » and Stockage: « Seulement sur Windows »")
 	var before := _files(trial)
 	for id: String in ["instances", "trash"]:
 		screen.tiles[id].pressed.emit()
@@ -150,13 +151,18 @@ func _run() -> void:
 	# 0.1.3.3 : l'engrenage de chaque application, et sa page vide, dont on sort toujours.
 	var gear_place: Rect2 = screen.gears.start.get_global_rect()
 	check(gear_place.position.x < 60.0 and gear_place.end.y < place.call("instances").position.y and not screen.options.visible, "the gear, top left, above the panels")
-	# Celui du bureau montre « Stockage » (0.1.3.10, #458), avec des exemples.
-	screen.gears.start.pressed.emit()
+	# « Stockage » (une application depuis la 0.1.3.11, #491), avec des exemples.
+	screen.tiles.storage.pressed.emit()
 	for index in range(3):
 		await process_frame
-	check(screen.options_top.text == "Stockage" and screen.preview.visible and screen.option_pages.start.is_visible_in_tree() and not screen.option_pages.start.found.is_empty() and screen.option_pages.start.save_button.is_visible_in_tree(), "Stockage, with examples")
-	screen.option_pages.start.save_button.pressed.emit()
-	check(screen.preview.title.text == "« %s » : seulement sur Windows" % screen.option_pages.start.save_button.tooltip_text and screen.page == "options", "looking only: " + screen.preview.title.text)
+	check(screen.page == "storage" and screen.preview.visible and screen.preview.why.text == screen.preview.WHY.storage and screen.storage_page.is_visible_in_tree() and not screen.storage_page.found.is_empty() and screen.storage_page.lists.get_child_count() >= 3, "Stockage, with examples")
+	screen.storage_page.rows["versions|"].open.pressed.emit()
+	check(screen.storage_page.opened.has("versions|") and screen.storage_page.rows.has("versions||0.1.2.6"), "a list unfolds here too")
+	screen.storage_page.rows["versions||0.1.2.6"].bin.pressed.emit()
+	check(screen.preview.title.text == "« Supprimer cette version : 0.1.2.6 » : seulement sur Windows" and not screen.storage_page.questions.visible, "looking only: " + screen.preview.title.text)
+	screen.storage_page.choose("saves")
+	screen.storage_page.save_button.pressed.emit()
+	check(screen.preview.title.text == "« %s » : seulement sur Windows" % screen.storage_page.save_button.tooltip_text and screen.page == "storage", "the backups too")
 	await press_escape()
 	check(screen.page == "start" and not screen.preview.visible, "Escape: the desk")
 	# Le « Rapport de plantage » (#313) aussi : un exemple, rien de lu ni d'écrit.

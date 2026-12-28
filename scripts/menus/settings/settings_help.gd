@@ -133,7 +133,7 @@ static func markdown_blocks(source: String) -> Array:
 	return blocks
 
 func _show_markdown(parent: Node, source: String) -> void:
-	var accent: Color = UiTheme.palette(settings.values.theme_mode).section
+	var accent: Color = UiTheme.palette(settings.theme()).section
 	var list: RichTextLabel = null
 	for block: Array in markdown_blocks(source):
 		if block[0] == "point" and list != null:

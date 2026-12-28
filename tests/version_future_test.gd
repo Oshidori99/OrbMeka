@@ -185,6 +185,15 @@ func _check_mine_newer() -> void:
 	open_program(base)
 	check(Instances.here.is_empty() and Instances.news.contains("« Mon jeu » a été rangée par une version plus récente") and Folders.names_in(Instances.root) == ["Mon jeu"], "said, and not replaced: " + Instances.news)
 	check(Instances.make_default().is_empty() and files(mine) == before, "asked again by a button: the same, untouched")
+	# Ni renommée, ni rangée ailleurs, même avec son dossier : cette version plus récente a pu noter son adresse.
+	var shelf := Instances.create_folder("", "Rangées")
+	var refused := func(done: String, there: String, label: String) -> void: check(done.is_empty() and Instances.last_error.contains("version plus récente") and files(there) == before, "%s: %s" % [label, Instances.last_error])
+	refused.call(Instances.rename(mine, "Autre"), mine, "renamed: refused")
+	refused.call(Instances.move_to(mine, shelf), mine, "put in a folder: refused")
+	DirAccess.rename_absolute(mine, shelf.path_join("Mon jeu"))
+	refused.call(Instances.rename(shelf, "Ailleurs"), shelf.path_join("Mon jeu"), "its folder renamed: refused")
+	DirAccess.rename_absolute(shelf.path_join("Mon jeu"), mine)
+	check(Instances.rename(shelf, "Vides").get_file() == "Vides", "an empty folder may: " + Instances.last_error)
 	# Sa fiche coupée dit encore les deux numéros.
 	put(mine.path_join(Instances.NOTE), '{"rangement": 2, "lisible_des": 1, "%s": true, "version": "%s", "crea' % [Instances.MINE_KEY, Launcher.current_version()])
 	check(not Instances.too_new(mine) and Instances._is_marked(mine), "its card cut by a power failure still tells both numbers")

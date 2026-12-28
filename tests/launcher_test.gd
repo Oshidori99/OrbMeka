@@ -161,6 +161,7 @@ func _check_short_points() -> void:
 		["Balises : [b]rien[/b] n'est lu", "Balises : [b]rien[/b] n'est lu"],
 	]:
 		check(Notes.short_point(pair[0]) == pair[1], "short point: « %s » → « %s »" % [pair[0], Notes.short_point(pair[0])])
+	check(Notes._keyword_end("Même fenêtre (avant : deux).") == 0 and Notes._keyword_end("Pinceau (Alt + B) : un panneau.") == 17, "a « : » inside brackets ends no keyword: nothing is coloured up to the middle of them")
 	var whole := 0
 	var short := 0
 	var read := Launcher.entries_from_history(FileAccess.get_file_as_string(Launcher.LOCAL_HISTORY))
@@ -369,6 +370,90 @@ func _check_worlds(trial: String) -> void:
 	await quiet_page()
 	check(page.child == -1 and not Copies.waiting() and page.status.text.begins_with("Impossible de lancer"), "a program that does not start: said, nothing left to decide")
 
+# OrbMeka Bureau 0.3 : pendant une question, un autre monde est joué ailleurs dans la version d'aujourd'hui. Il est copié aussi avant de lancer l'ancienne.
+func _check_played_meanwhile(trial: String) -> void:
+	var catalog := Catalog.new(trial.path_join("pendant.json"))
+	page.worlds_index = catalog.storage_path
+	var often: String = catalog.world_folder(catalog.create_world("Très copié", "12").id)
+	var other: String = catalog.world_folder(catalog.create_world("Autre", "12").id)
+	var play := func(folder: String, version: String, turn: int) -> void:
+		Copies.Store.write_json(folder.path_join("joueur.json"), {"tour": turn})
+		Catalog.WorldMetadata.write_stats(folder, {"version_creation": version, "version_ouverture": version})
+	play.call(other, "0.0.2.6", 0)
+	for turn in range(Copies.MANY + 1):
+		play.call(often, Launcher.current_version(), turn)
+		if turn < Copies.MANY:
+			Copies.make(often, {})
+	var seen := {"needed": true, "crowded": [], "risk": Copies.at_risk(page.worlds_index, "0.0.2.6")}
+	var copied := []
+	page.run_version = func(_version: String) -> int:
+		copied.append(Copies.count(other))
+		return -1
+	page.play_version("0.0.2.6")
+	await quiet_page()
+	check(page.worlds.visible and copied.is_empty() and seen.risk.size() == 1, "one world has many copies: asked, the other one is in no danger")
+	play.call(other, Launcher.current_version(), 1)
+	page.worlds.buttons.get_child(0).pressed.emit()
+	await wait_for(func() -> bool: return not copied.is_empty())
+	await quiet_page()
+	check(copied == [1], "played during the question about copies: copied too before the launch: " + str(copied))
+	page._ask_danger("0.0.2.6", seen)
+	play.call(other, Launcher.current_version(), 2)
+	for button: Button in page.worlds.buttons.get_children():
+		if button.text == "Jouer ici quand même":
+			button.pressed.emit()
+			break
+	await wait_for(func() -> bool: return copied.size() > 1)
+	await quiet_page()
+	check(copied == [1, 2], "and during « zone dangereuse »: " + str(copied))
+
+# « Automatique » (#485) : Windows passe du sombre au clair pendant une question ; un nom gardait sa couleur claire, illisible.
+func _check_question_colors() -> void:
+	var colors := func() -> Array:
+		return page.worlds.box.find_children("*", "Label", true, false).map(func(label: Label) -> Color: return label.get_theme_color("font_color"))
+	var found := {}
+	for mode: String in ["dark", "light"]:
+		page.use_theme(load("res://scripts/launcher/launcher_theme.gd").build(1.0, mode), mode)
+		# Le nom et la petite ligne d'un gros bouton, les mots du code couleur des mondes, le dossier d'un monde.
+		page.worlds.ask_big("Où ?", "", [["launcher_dossier", "Ici", "À côté", page.worlds.close], ["launcher_plus_tard", "Plus tard", "", page.worlds.close]])
+		page.worlds._world_box()
+		page.worlds._show_place(page.worlds._button("Lac", page.worlds.close, page.worlds.rows), "En famille")
+		found[mode] = colors.call()
+		if mode == "dark":
+			page.use_theme(load("res://scripts/launcher/launcher_theme.gd").build(1.0, "light"), "light")
+			found.turned = colors.call()
+	page.worlds.close()
+	page.use_theme(load("res://scripts/launcher/launcher_theme.gd").build(1.0, "dark"), "dark")
+	check(found.light.size() >= 8 and found.dark != found.light and found.turned == found.light, "Windows turns light during a question: every word of it follows (%d)" % range(found.light.size()).filter(func(at: int) -> bool: return found.turned[at] != found.light[at]).size())
+
+# Pareil pour les mots-clés, dans le « i » et sous une version dépliée.
+class Read extends RefCounted:
+	var color := Callable()
+	var last := Color.BLACK
+	func notes_of(version: String) -> Array:
+		return [version]
+	func title_of(_version: String) -> String:
+		return "Titre"
+	func entry_of(_version: String) -> Dictionary:
+		last = color.call()
+		return {"title": "Titre", "points": ["Pinceau : un panneau."], "more": []}
+
+func _check_keyword_colors() -> void:
+	var version: String = page.rows.keys()[0]
+	if not page.open_versions.has(version):
+		page.toggle_version(version)
+	var before: Control = page.rows[version].details
+	var read := Read.new()
+	read.color = func() -> Color: return page.notes.section_color
+	page.notes.open(read, "1")
+	var dark := read.last
+	page.use_theme(load("res://scripts/launcher/launcher_theme.gd").build(1.0, "light"), "light")
+	check(read.last != dark and page.notes.text.get_parsed_text().contains("Pinceau : un panneau."), "and the keywords of the open « i », written again")
+	check(page.rows[version].details != before and page.rows[version].details.is_visible_in_tree(), "and those under an unfolded version")
+	page.notes.close()
+	page.use_theme(load("res://scripts/launcher/launcher_theme.gd").build(1.0, "dark"), "dark")
+	page.toggle_version(version)
+
 func shown() -> Array:
 	page.fill_more()
 	return page.rows.keys()
@@ -419,6 +504,7 @@ func _run() -> void:
 		page.connect(name, func() -> void: asked.append(name))
 	root.add_child(page)
 	page.use_theme(load("res://scripts/launcher/launcher_theme.gd").build(1.0, "dark"), "dark")
+	check(not ResourceLoader.has_cached(Page.SHORTCUTS), "the shortcuts of worlds are read only when a new instance needs them")
 	page.open()
 	await settle()
 	check(page.tab_buttons.values().map(func(button: Button) -> String: return button.text) == ["Jouer", "Versions jouées", "Versions installées", "Versions enregistrées", "Ajouter"] and page.tab == "play" and page.tab_buttons.play.button_pressed, "five tabs, « Jouer » first")
@@ -542,6 +628,7 @@ func _run() -> void:
 	if Launcher.supported():
 		await _check_downloads()
 		await _check_worlds(trial)
+		await _check_played_meanwhile(trial)
 		page.show_tab("played")
 		shown()
 	page.rows[current].play.pressed.emit()
@@ -549,6 +636,8 @@ func _run() -> void:
 	page.tools.worlds.pressed.emit()
 	page.back_button.pressed.emit()
 	check(asked == ["play_here", "settings_wanted", "worlds_wanted", "back_wanted"], "the open version, Paramètres, Mondes and back: asked to the game (%s)" % str(asked))
+	_check_question_colors()
+	_check_keyword_colors()
 	# Rien de coupé, même avec un grand texte.
 	page.use_theme(load("res://scripts/launcher/launcher_theme.gd").build(1.5, "light"), "light")
 	await settle()

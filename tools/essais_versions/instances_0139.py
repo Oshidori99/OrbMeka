@@ -83,9 +83,9 @@ def bureau(version, boite):
             mj.controle(quand, "dossiers")
             restes = [n for n in ("retour.json", "retour-en-cours.json", "partie-en-cours.json") if (mj.place / "launcher" / n).exists()]
             boite.verifie(not restes, f"{quand} : la note du retour est relue {restes or ''}".strip())
-            # Sans question à poser : aucun mot.
+            # Sans question à poser : seulement de quoi rester dans cette version du bureau (#496).
             attendre(lambda: rouvert.exists(), 15 if revient else 3)
-            boite.verifie(rouvert.exists() == revient and (not revient or lire(rouvert)["mots"] == []), f"{quand} : le bureau {'se rouvre, sans question' if revient else 'ne se rouvre pas'} {lire(rouvert) if rouvert.exists() else ''}".strip())
+            boite.verifie(rouvert.exists() == revient and (not revient or lire(rouvert)["mots"] == ["--apres-partie"]), f"{quand} : le bureau {'se rouvre, sans question' if revient else 'ne se rouvre pas'} {lire(rouvert) if rouvert.exists() else ''}".strip())
         rendu = boite.fait(ACTUEL, {"faire": "instance_ranger", "instance": mj.place.as_posix(), "nom": "Mon jeu à moi", "dans": ""})
         mj.place = Path(rendu["chemin"])
     mj.controle("renommée par le bureau", "dossiers")

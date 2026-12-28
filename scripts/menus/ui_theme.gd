@@ -5,6 +5,7 @@ extends RefCounted
 # (titres de page), OrbSection (sous-titres), OrbNote (textes discrets).
 # text_scale : réglage Vidéo → Taille du texte (1.0 = tailles d'origine).
 # mode : réglage Vidéo → Thème (« dark », « default », « light ») ; « default » = couleurs d'origine.
+# « Automatique » (#485) n'arrive jamais ici : look.gd en a déjà fait « dark » ou « light ».
 # Profondeur (0.0.3.5) : sous le titre, le contenu est dans un encadré creusé (OrbInset),
 # et les blocs de réglages dans un second encadré plus profond (OrbInsetDeep).
 # 0.1.2.3 (#375, demande de l'utilisateur : « gris foncé sur du noir », on ne voyait pas ce qui est choisi) : une seule

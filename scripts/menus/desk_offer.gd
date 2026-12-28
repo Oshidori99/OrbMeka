@@ -111,7 +111,7 @@ func ask_desk() -> void:
 
 # Une barre qui avance se voit : la couleur sable des barres de réglage, au lieu du gris du moteur.
 func bars() -> Theme:
-	var colors := UiTheme.palette(app.settings.values.theme_mode)
+	var colors := UiTheme.palette(app.settings.theme())
 	var made := Theme.new()
 	made.set_stylebox("background", "ProgressBar", UiTheme._box(colors.field, 6, Color(colors.accent, 0.3), 1, Vector2.ZERO))
 	made.set_stylebox("fill", "ProgressBar", UiTheme._box(Color(colors.accent, 0.8), 6, Color.TRANSPARENT, 0, Vector2.ZERO))

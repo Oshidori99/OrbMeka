@@ -34,6 +34,16 @@ const DATA := "/app_userdata/OrbMeka"
 
 static var last_error := ""
 
+# Ce que la dernière lecture (entries) n'a pas pu lire parce qu'un autre programme le tient : noms des mondes, ou de leur liste. Ces mondes ne sont pas dans son
+# résultat : ni supprimés, ni abîmés, et rien ne doit se faire sans eux (OrbMeka Bureau 0.3).
+static var held_there := []
+const HELD_THERE := "« %s » est utilisé par un autre programme : réessaie dans un instant."
+
+static func _wait_for(names: Array) -> bool:
+	if not names.is_empty():
+		last_error = HELD_THERE % names[0]
+	return not names.is_empty()
+
 # --- Où sont les mondes (les trois listes, à partir de worlds.json) ---
 
 static func places(index_path: String) -> Dictionary:
@@ -74,6 +84,8 @@ static func lists_readable(index_path: String) -> bool:
 
 static func _worlds(index_path: String) -> Array:
 	var data := _read(index_path)
+	if data.is_empty() and Store.Files.only_held(index_path):
+		held_there.append(index_path.get_file())
 	return data.worlds.filter(func(item: Variant) -> bool: return item is Dictionary and item.get("id") is String and item.get("name") is String) if data.get("worlds") is Array else []
 
 # JSON ne connaît que les nombres à virgule : les entiers le redeviennent avant d'écrire.
@@ -112,6 +124,7 @@ static func _folder(root: String, item: Dictionary) -> String:
 # gros de ses deux dossiers, l'autre a été recommencé vide ; each_line : les deux.
 static func entries(index_path: String, hidden := false, each_line := false) -> Array:
 	var result := []
+	held_there = []
 	var data := index_path.get_base_dir()
 	var real := Folders.on(data)
 	var all := places(index_path)
@@ -140,15 +153,20 @@ static func _own_size(folder: String) -> int:
 	return 0 if folder.is_empty() else Store.folder_size(folder) - Store.folder_size(folder.path_join(FOLDER))
 
 static func _from_folders(result: Array, seen: Dictionary, place: Dictionary, lines: Dictionary, data: String, only_inside: bool) -> void:
+	# Une version plus récente que ce programme (0.1.3.11, #495) : monde.json seul dit tout, comme pour elle ; sa liste peut dire autre chose.
+	var version := str(Folders.read(data.path_join(Folders.INSTANCE)).get("version", ""))
+	var later := Launcher.valid_version(version) and Launcher.older(Launcher.current_version(), version)
 	for each: Dictionary in Folders.scan(data).worlds:
+		if each.held and not (only_inside and each.inside.is_empty()):
+			held_there.append(each.path.get_file())
 		if each.state != "" or seen.has(each.base.id) or (only_inside and each.inside.is_empty()):
 			continue
 		var item := Store.item_of(each.base)
-		if each.inside.is_empty():
+		if each.inside.is_empty() and not (later and each.base.get(Store.PLACE) is String):
 			item.merge(lines.get(item.id, {}), true)
 		item.folder = each.path.get_file()
 		seen[item.id] = true
-		result.append({"list": "default", "index": place.index, "root": place.root, "item": item, "folder": Folders.worlds_root(data).path_join(each.path), "inside": each.inside})
+		result.append({"list": "default", "index": place.index, "root": place.root, "item": item, "folder": Folders.worlds_root(data).path_join(each.path), "inside": each.inside, "later": later})
 
 # Un seul monde de entries (hidden compris), ou {}.
 static func find(index_path: String, id: String) -> Dictionary:
@@ -170,20 +188,44 @@ static func _store(at: Dictionary, item: Dictionary) -> bool:
 		return at.has("inside")
 	for index in range(data.worlds.size()):
 		if data.worlds[index] is Dictionary and data.worlds[index].get("id") == item.id:
-			data.worlds[index] = item
+			# Ce que seule la liste d'une version plus récente disait de lui (0.1.3.11, #495).
+			data.worlds[index] = item.merged(data.worlds[index]) if at.get("later", false) else item
 	return _write_index(at.index, data)
 
 # Tout ce qu'il faut savoir d'un monde dans son monde.json ; récrit seulement s'il change.
 static func write_whole(folder: String, item: Dictionary) -> bool:
 	var path := folder.path_join(Store.BASE_FILE)
 	var base := _read(path)
-	var wanted := Store.full_base(item, Store.extras_of(base))
+	# Ce qu'il dit d'une version plus récente serait perdu.
+	if base.is_empty() and Store.Files.only_held(path):
+		return false
+	var wanted := whole_base(item, base)
 	return (FileAccess.file_exists(path) and Store.same_json(base, wanted)) or _write_index(path, wanted)
+
+# monde.json pour cette ligne ; base : ce qu'il disait. Une valeur d'un genre que cette version n'y met jamais vient d'une plus récente (0.1.3.11, #495) : telle quelle.
+const KINDS := {"creatif_utilise": [TYPE_BOOL], "terrain": [TYPE_STRING], "format": [TYPE_FLOAT, TYPE_INT]}
+
+static func whole_base(item: Dictionary, base: Dictionary) -> Dictionary:
+	var odd := {}
+	var plain := item.duplicate()
+	for key: String in ["generation", "attributs", "animaux", "regles"]:
+		var name: String = Store.BASE_KEYS[key]
+		if item.has(name) and not item[name] is Dictionary:
+			odd[key] = item[name]
+			plain.erase(name)
+	for key: String in KINDS:
+		if base.has(key) and not typeof(base[key]) in KINDS[key] and not (key == "creatif_utilise" and Store.is_true(item.get("creative_used"))):
+			odd[key] = base[key]
+	var data := Store.full_base(plain, Store.extras_of(base))
+	data.merge(odd, true)
+	return data
 
 # Avant de changer un monde de place sous un autre nom de dossier : coupé entre les deux, ce n'est pas le joueur qui l'a renommé (world_tree.gd : _name_of).
 static func note_next(folder: String, name: String) -> bool:
 	var path := folder.path_join(Store.BASE_FILE)
 	var base := _read(path)
+	if base.is_empty() and Store.Files.only_held(path):
+		return false
 	if not base.get(Store.PLACE) is String or base[Store.PLACE] == name:
 		return true
 	base[Store.NEXT] = name
@@ -268,7 +310,9 @@ static func copy_name(date: String, version: String) -> String:
 
 # Fait une copie, même s'il en existe une identique ; renvoie son nom, ou "" (last_error).
 static func make(folder: String, item: Dictionary, why := "") -> String:
-	recover(folder)
+	if not recover(folder):
+		last_error = NOT_MADE + HALF_BACK
+		return ""
 	return _make(folder, folder, item, why, WorldMetadata.world_version(WorldMetadata.read_stats(folder)))
 
 # Les brouillons des programmes arrêtés s'en vont, eux seuls : une copie de sécurité en cours tient un fichier du même nom à côté du sien (_make), et l'endroit
@@ -293,6 +337,8 @@ static func _draft(root: String) -> String:
 	return draft
 
 const NOT_MADE := "La copie n'a pas pu être faite : "
+# Il manque des fichiers au monde : sa copie serait incomplète, et prise pour bonne.
+const HALF_BACK := "la copie reprise n'a pas pu être finie."
 
 # from : le dossier à copier ; folder : le monde qui garde la copie (le même, sauf dans _folder_back).
 static func _make(from: String, folder: String, item: Dictionary, why: String, version: String) -> String:
@@ -383,7 +429,12 @@ static func remove(folder: String, name: String) -> bool:
 	var root := DirAccess.open(path.get_base_dir())
 	if root != null and root.is_link(name):
 		return DirAccess.remove_absolute(ProjectSettings.globalize_path(path)) == OK
-	return Store.delete_folder(path)
+	# D'abord un nom de brouillon, que rien ne montre ni ne reprend : arrêtée au milieu, elle restait dans la liste, à moitié vide. Ouverte ailleurs, Windows
+	# refuse, et elle reste entière. Ce qui n'a pas pu s'effacer part avec les prochains brouillons.
+	if not _rename(path, path.get_base_dir().path_join("%s-%d-%d" % [DRAFT, OS.get_process_id(), Time.get_ticks_usec()])):
+		return false
+	_clear_drafts(path.get_base_dir())
+	return true
 
 # Garde les dernières copies (0 : aucune), et celle qu'un choix en attente peut encore reprendre ; renvoie combien ont été
 # supprimées. Le monde lui-même n'est jamais touché.
@@ -499,11 +550,16 @@ static func restore(index_path: String, id: String, name: String, why := "avant 
 	last_error = ""
 	var at := find(index_path, id)
 	if at.is_empty():
+		var held := held_there
 		at = _damaged(index_path, id, name)
+		if at.is_empty() and _wait_for(held):
+			return false
 	if at.is_empty() or at.folder.is_empty() or not _has_base(path_of(at.folder, name)):
 		last_error = "Cette copie n'existe plus."
 		return false
-	recover(at.folder)
+	if not recover(at.folder):
+		last_error = "« %s » : %s" % [at.item.name, HALF_BACK]
+		return false
 	# Un monde sans monde.json (abîmé) se reprend aussi : le jeu l'aurait refait de la même façon à l'ouverture.
 	if not _has_base(at.folder) and at.item.has("seed"):
 		Store.write_json(at.folder.path_join(Store.BASE_FILE), Store.base_data(at.item))
@@ -531,7 +587,7 @@ static func _damaged(index_path: String, id: String, name: String) -> Dictionary
 	if not Folders.on(data):
 		return {}
 	for each: Dictionary in Folders.scan(data).worlds:
-		if each.state != "damaged" or not id in [each.path, str(each.base.get("id", ""))]:
+		if each.state != "damaged" or each.held or not id in [each.path, str(each.base.get("id", ""))]:
 			continue
 		var folder := Folders.worlds_root(data).path_join(each.path)
 		var item := _item_of(folder, name, {})
@@ -841,12 +897,15 @@ static func group_for(world: Dictionary, version: String) -> String:
 
 # Une copie de sécurité de chaque monde, sauf ceux qui en ont déjà une identique. Faux : l'une a échoué (last_error).
 static func protect(index_path: String, why: String) -> bool:
-	for at: Dictionary in entries(index_path, true, true):
+	var all := entries(index_path, true, true)
+	if _wait_for(held_there):
+		return false
+	for at: Dictionary in all:
 		# Une ligne au dossier impossible : rien à copier, et elle ne bloque pas les autres.
 		if at.folder.is_empty():
 			continue
 		if not recover(at.folder):
-			last_error = "« %s » : la copie reprise n'a pas pu être finie." % at.item.name
+			last_error = "« %s » : %s" % [at.item.name, HALF_BACK]
 			return false
 		# Celles qu'une autre version a mises dans son dossier comptent aussi.
 		if (at.has("inside") or not Folders.during.is_empty()) and not take_inside(at.folder, at.item):
@@ -1119,11 +1178,18 @@ static func return_path() -> String:
 
 # Les mondes qu'une version peut abîmer : ouverts par une version plus récente qu'elle.
 # [{"list", "id", "name", "folder", "item", "version", "count", "size", "same": copie identique ou "", "print": son empreinte}]
+# unseen : pourquoi l'un d'eux n'a pas pu être regardé ; "" : tous l'ont été. Il est peut-être en danger : before_launch refuse, même s'il se lit de nouveau.
+static var unseen := ""
+
 static func at_risk(index_path: String, version: String) -> Array:
 	var result := []
-	for at: Dictionary in entries(index_path, false, true):
+	var all := entries(index_path, false, true)
+	unseen = "" if held_there.is_empty() else HELD_THERE % held_there[0]
+	for at: Dictionary in all:
 		var folder: String = at.folder
-		recover(folder)
+		if not recover(folder):
+			unseen = "« %s » : %s" % [at.item.name, HALF_BACK]
+			continue
 		if folder.is_empty() or not _has_base(folder):
 			continue
 		var stats := WorldMetadata.read_stats(folder)
@@ -1141,15 +1207,25 @@ static func crowded(risk: Array) -> Array:
 
 # Copie les mondes en danger et note les listes, pour le retour. Faux : une copie a échoué, ne pas lancer.
 static func before_launch(index_path: String, version: String, risk: Array, only_last := false) -> bool:
+	if not unseen.is_empty():
+		last_error = unseen
+		return false
 	# Un retour jamais traité (launcher fermé entre-temps) d'abord : ses réglages notés ne doivent pas se perdre.
 	if _read_note(return_path()).has("lignes"):
 		after_return(index_path)
 	last_error = ""
 	# S'il n'a pas pu l'être (liste illisible), ses lignes restent notées.
-	var lines := _dictionary(_read_note(return_path()).get("lignes"))
+	var before := _read_note(return_path())
+	if before.is_empty() and Store.Files.only_held(return_path()):
+		last_error = NOT_NOTED
+		return false
+	var lines := _dictionary(before.get("lignes"))
 	var folders := {}
 	# Un monde dans deux listes (déplacement coupé en 0.1.3.3) : la dernière, comme avant ; la première peut être son dossier refait vide.
-	for at: Dictionary in entries(index_path, false, true):
+	var all := entries(index_path, false, true)
+	if _wait_for(held_there):
+		return false
+	for at: Dictionary in all:
 		lines[at.item.id] = at.item
 		folders[at.item.id] = at.folder
 	var worlds := {}
@@ -1169,10 +1245,12 @@ static func before_launch(index_path: String, version: String, risk: Array, only
 				keep_last(folder, MANY)
 		worlds[each.id] = {"copie": name, "empreinte": _played_print(prints), "version": each.version}
 	# Un choix d'avant, pas encore fait, reste à faire.
-	if not Store.write_json(return_path(), {"version": version, "mondes": worlds, "lignes": _whole(lines), "choix": pending()}, true):
-		last_error = "Le launcher n'a pas pu noter l'état des mondes."
+	if not Store.write_json(return_path(), {"version": version, "mondes": worlds, "lignes": _whole(lines), "choix": _choices(before)}, true):
+		last_error = NOT_NOTED
 		return false
 	return true
+
+const NOT_NOTED := "Le launcher n'a pas pu noter l'état des mondes."
 
 # Le programme lancé (son numéro de processus) : pour savoir s'il tourne encore si le launcher a été fermé entre-temps.
 static func note_process(pid: int) -> void:
@@ -1184,16 +1262,27 @@ static func note_process(pid: int) -> void:
 static func waiting() -> bool:
 	return FileAccess.file_exists(return_path())
 
+# Essais : le programme de Windows qui dit ce qui tourne.
+static var task_list := "tasklist"
+# Il a déjà répondu à ce programme-ci.
+static var _answers := false
+
 # Le programme noté tourne-t-il encore ? Seulement après une fermeture du launcher (Windows).
 static func still_open(note := return_path()) -> bool:
 	var pid := int(_read_note(note).get("programme", 0))
 	if pid <= 0 or not OS.has_feature("windows"):
 		return false
-	var output := []
-	OS.execute("tasklist", ["/FI", "PID eq %d" % pid, "/FO", "CSV", "/NH"], output)
-	# Windows redonne les numéros : celui du jeu fermé peut être aujourd'hui celui d'OrbMeka Bureau (0.1.3.9).
-	var program := "".join(output)
-	return program.to_lower().contains("orbmeka") and not Launcher.is_desk(program)
+	# Pas pu demander (trop de programmes à la fois) n'est pas « ne joue plus » : redemandé, puis tenu pour ouvert. Là où Windows ne répond jamais, comme avant : plus
+	# rien ne pourrait s'y lancer.
+	for time in range(3):
+		var output := []
+		if OS.execute(task_list, ["/FI", "PID eq %d" % pid, "/FO", "CSV", "/NH"], output) == 0:
+			_answers = true
+			# Windows redonne les numéros : celui du jeu fermé peut être aujourd'hui celui d'OrbMeka Bureau (0.1.3.9).
+			var program := "".join(output)
+			return program.to_lower().contains("orbmeka") and not Launcher.is_desk(program)
+		OS.delay_msec(100)
+	return _answers
 
 # Au retour : les réglages que l'ancienne version ne connaissait pas (elle les a oubliés en réécrivant ses listes) reviennent,
 # et les mondes joués là-bas attendent un choix. Renvoie les choix à faire. Une liste illisible, ou impossible à écrire : ce qui
@@ -1201,21 +1290,32 @@ static func still_open(note := return_path()) -> bool:
 static func after_return(index_path: String) -> Array:
 	var data := _read_note(return_path())
 	if data.is_empty():
-		if waiting():
+		if waiting() and Store.Files.broken(return_path()):
 			_rename(return_path(), return_path() + ".illisible")
 		return []
 	var version := str(data.get("version", ""))
 	var worlds := _dictionary(data.get("mondes"))
 	var lines := _dictionary(data.get("lignes"))
-	var choices := pending()
+	var choices := _choices(data)
 	var here := []
-	var whole := lists_readable(index_path)
-	for at: Dictionary in entries(index_path, false, true):
+	var found := entries(index_path, false, true)
+	var whole := held_there.is_empty() and lists_readable(index_path)
+	# Un monde noté manque : supprimé là-bas, ou sa liste était tenue juste pendant sa lecture ? Relire le dit ; sinon, ce qui est noté serait oublié.
+	var ids := found.map(func(at: Dictionary) -> String: return at.item.id)
+	if whole and lines.keys().any(func(id: String) -> bool: return not id in ids):
+		whole = entries(index_path, false, true).size() == found.size() and held_there.is_empty()
+	for at: Dictionary in found:
 		var item: Dictionary = at.item
 		here.append(item.id)
 		var line := _dictionary(lines.get(item.id))
 		if line.is_empty():
 			continue
+		# Le monde.json de son vrai dossier est tenu : a-t-il été recommencé ailleurs ? La prochaine fois le dira.
+		if not at.has("inside") and line.get("folder") is String and line.folder != item.get("folder", item.id):
+			var there := _folder(at.root, line).path_join(Store.BASE_FILE)
+			if _read(there).is_empty() and Store.Files.only_held(there):
+				whole = false
+				continue
 		var changed := not at.has("inside") and _folder_back(at.root, item, line, version)
 		changed = _settings_back(item, line, version) or changed
 		var folder: String = at.folder if at.has("inside") else _folder(at.root, item)
@@ -1224,7 +1324,9 @@ static func after_return(index_path: String) -> Array:
 		var note := _dictionary(worlds.get(item.id))
 		if note.is_empty() or folder.is_empty() or _played_print(_lines(folder)) == str(note.get("empreinte")):
 			continue
-		_version_back(folder, str(note.get("version", "")))
+		if not _version_back(folder, str(note.get("version", ""))):
+			whole = false
+			continue
 		# Joué deux fois sans choisir : la copie d'avant la première partie reste celle à reprendre, si elle existe encore.
 		var asked := choices.filter(func(each: Dictionary) -> bool: return each.id == item.id and DirAccess.dir_exists_absolute(path_of(folder, each.copie)))
 		if asked.is_empty():
@@ -1254,13 +1356,17 @@ static func _settings_back(item: Dictionary, line: Dictionary, version: String) 
 			changed = true
 	return changed
 
-# La version la plus récente du monde, oubliée si elle n'était que dans « version_ouverture » (mondes d'avant la 0.1.3.2).
-static func _version_back(folder: String, seen: String) -> void:
+# La version la plus récente du monde, oubliée si elle n'était que dans « version_ouverture » (mondes d'avant la 0.1.3.2). Faux : ses statistiques sont tenues par
+# un autre programme ; récrites, elles perdraient tout le reste.
+static func _version_back(folder: String, seen: String) -> bool:
 	var stats := WorldMetadata.read_stats(folder)
+	if stats.is_empty() and Store.Files.only_held(folder.path_join(WorldMetadata.STATS_FILE)):
+		return false
 	var now := WorldMetadata.world_version(stats)
 	if Launcher.valid_version(seen) and (now.is_empty() or Launcher.older(now, seen)):
 		stats.version_monde = seen
 		WorldMetadata.write_stats(folder, stats)
+	return true
 
 # Avant la 0.0.5.20, le jeu ne connaissait pas « folder » : il a recommencé le monde dans un autre dossier (son identifiant). Le
 # monde retrouve le sien, intact ; ce qui a été joué dans l'autre devient une de ses copies.
@@ -1278,7 +1384,10 @@ static func _folder_back(root: String, item: Dictionary, line: Dictionary, versi
 
 # [{"id", "copie": celle d'avant la partie, "version": où il a été joué}]
 static func pending() -> Array:
-	var choices: Variant = _read_note(return_path()).get("choix")
+	return _choices(_read_note(return_path()))
+
+static func _choices(note: Dictionary) -> Array:
+	var choices: Variant = note.get("choix")
 	return choices.filter(func(each: Variant) -> bool: return each is Dictionary and each.get("id") is String and each.get("copie") is String) if choices is Array else []
 
 # Plus rien à retenir : le fichier s'en va.
@@ -1295,13 +1404,18 @@ static func choose(index_path: String, id: String, go_back: bool) -> bool:
 		if choice.id != id:
 			continue
 		# Monde introuvable parce qu'une liste est illisible : le choix reste à faire.
+		if find(index_path, id).is_empty() and _wait_for(held_there):
+			return false
 		if find(index_path, id).is_empty() and places(index_path).values().any(func(at: Dictionary) -> bool: return FileAccess.file_exists(at.index) and not _read(at.index).get("worlds") is Array):
 			last_error = "La liste des mondes est illisible ; le fichier est conservé."
 			return false
 		if go_back and not restore(index_path, id, choice.copie, "joué dans la " + str(choice.get("version", ""))):
 			return false
 		var data := _read_note(return_path())
-		data.choix = pending().filter(func(each: Dictionary) -> bool: return each.id != id)
+		if data.is_empty():
+			last_error = HELD_THERE % RETURN_FILE
+			return false
+		data.choix = _choices(data).filter(func(each: Dictionary) -> bool: return each.id != id)
 		# Une autre version est lancée, son retour pas encore traité : ce qui est noté suit la reprise.
 		if go_back and _dictionary(data.get("lignes")).has(id):
 			var at := find(index_path, id)

@@ -3,7 +3,7 @@
 Le plan de la série, version par version, avec les choix déjà faits. À lire avant chaque version, et à mettre à jour dès qu'un choix change.
 Cases : [x] fait, [ ] à faire. Le détail reste dans les issues GitHub.
 
-Mis à jour le 28.12.2026. Dernière version publiée : 0.1.3.10 ; ensuite 0.1.3.11, fin de la série.
+Mis à jour le 28.12.2026. Dernière version du jeu publiée : 0.1.3.10. OrbMeka Bureau 0.3 se prépare et sortira seul, sans nouvelle version du jeu (son choix, 28.12) ; ensuite la 0.1.3.11, fin de la série.
 
 ## Les mots
 
@@ -392,11 +392,25 @@ Coupée en deux le 27.12, avec son accord : « Joueurs », le seul qui touche au
 - Barre de chargement régulière (#408) : passée en 0.1.4, comme dans son issue.
 - [x] Le nom sélectionné dans une case de texte se lit mal en clair, dans les menus du jeu (scripts/menus/ui_theme.gd : `font_selected_color` manque pour LineEdit ; corrigé dans le launcher en 0.1.3.5).
 
-## 0.1.3.11 : « Joueurs », effort élevé ; fin de la série
+## OrbMeka Bureau 0.3, seul (ses choix du 28.12)
 
-Tous les tests GitHub. À décider avec lui avant de commencer : les questions à la fin de #271 (code obligatoire ou non, code oublié, un « Mon jeu » par joueur), et si elle a un panneau d'attention.
+Codé, pas encore publié. Notes : BUREAU-HISTORIQUE.txt ; détail technique : ORGANISATION.txt, « OrbMeka Bureau 0.3 ».
 
-- [ ] **« Joueurs »** (#271) : chacun voit ses instances, avec un pseudo et un code s'il veut. Contenu décidé le 26.12, dans l'issue. L'autre sorte, « Mes réglages » dans le jeu, est dans la 0.1.4.
+- **Numéro à part** : il ne monte pas quand une version du jeu sort, seulement quand il change lui-même. Il s'occupe d'une instance d'après son « rangement », pas d'après la version du jeu (#495).
+- **Joueurs** (#271) : code facultatif, de 4 à 128 signes, à taper ou à coller ; celui du premier joueur ouvre tout, et une fois entré il va chez les autres sans leur code. « Réparer », par son raccourci, s'ouvre sans code, et lui seul. Des niveaux (administrateur…) : bureau 1.0 (#498). Supprimer un joueur : ses instances vont au premier (conseillé), ou dans la Poubelle.
+- **Stockage** (#491, #492) : une application à part, seulement à l'accueil du bureau ; tout s'y supprime. Trois corbeilles : grise (d'ici seulement), rouge (la vraie chose), rouge avec un globe (un vrai monde).
+- **Un seul .exe** (#496) : n'importe lequel ouvre la version la plus récente, sans question ; un réglage permet « La dernière utilisée ».
+- **Apparence** (#485) : « Automatique » au départ dans le bureau ; dans le jeu, « Par défaut » reste le départ.
+- **Raccourcis de mondes** (#451) : une porte vers le vrai monde, jamais vers celui d'un autre joueur ; versions du jeu différentes : une copie est proposée. Fait et enlevé par le bureau, vers une instance de n'importe quelle version du jeu ; « Instances » les montre, avec jouer et enlever. Dans « Mes mondes » (0.1.3.11, #497), les deux versions du vrai monde, et l'instance à leur gauche.
+- **Mémoire** (#493) : arrêtée à sa demande, aucun sacrifice ; ne plus la proposer.
+
+## 0.1.3.11 : fin de la série
+
+Tous les tests GitHub. À décider avec lui : si elle a un panneau d'attention.
+
+- [x] **Côté jeu, déjà codé, à écrire dans ses notes** : raccourcis dans « Mes mondes » (#451) ; apparence « Automatique » (#485) ; un message si l'enregistrement rate en quittant un monde pour un autre.
+- [ ] **Vidéo** (#489) : retrouver ses réglages « Personnalisé » après avoir essayé une autre qualité (son choix, 28.12).
+- [ ] **Quitter** (#494) : plus de « Quitter le jeu » dans la pause ; une croix rouge quand la souris monte tout en haut. Conseillé avec #489.
 - [ ] **Dossier `.godot` rangé** (demande de l'utilisateur, 26.12) : des chemins de dossiers clairs, plus rien en vrac. Déjà fait : les images par version du jeu
       (`.godot/essais/captures/<version>/<sujet>/`), 10 360 restes de tests par test (`.godot/essais/tests/vieux-restes/`, ancienne place dans `liste.txt`). À faire : 107 fichiers de tests écrivent
       encore dans `res://.godot/` directement ; les faire écrire dans `res://.godot/essais/tests/<test>/`, vidé à chaque lancement (tools/essais.gd), et un test qui le vérifie.

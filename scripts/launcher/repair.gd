@@ -9,6 +9,9 @@ extends RefCounted
 # effacé, aucun fichier ne change de nom : ce qui ne se lisait plus est dans les copies. Seul ce que son nom cache, ou ce qui est mal placé, en change (_name),
 # d'un coup. Dans le doute, c'est seulement dit ("can" : faux).
 # Ce que le jeu répare déjà lui-même en ouvrant une instance n'est pas refait ici.
+# Une version du jeu plus récente que ce bureau (0.1.3.11, #495 : "ahead") : regardée et réparée aussi, si l'organisation de ses fichiers est connue (known_layout.gd),
+# mais jamais sur une supposition. Abîmé veut dire coupé ou vide (_judge), pas « écrit autrement » ; un fichier ne revient que de son .tmp ou d'une copie de la même
+# version du jeu ; un nom, un dossier ou une valeur inconnus ne sont ni touchés, ni dits abîmés ; ce que cette version finit elle-même en s'ouvrant lui est laissé.
 # 0.1.3.7 (#464, #481) : trois sortes ("kind") : abîmé ; pas abîmé, mais mal placé ; à mettre à jour (encore à la place d'une ancienne version, file_rules.gd).
 # Une seule ligne peut se réparer : needed dit ce qui doit l'être avec elle. notes : ce qui est bon à savoir, sans être une panne.
 const Instances = preload("res://scripts/launcher/instances.gd")
@@ -18,6 +21,7 @@ const SettingsFiles = preload("res://scripts/menus/settings_files.gd")
 const Folders = preload("res://scripts/launcher/world_folders.gd")
 const Files = preload("res://scripts/launcher/safe_files.gd")
 const Rules = preload("res://scripts/launcher/file_rules.gd")
+const Known = preload("res://scripts/launcher/known_layout.gd")
 # Le jeu lui-même : seulement au moment utile (tests/ecran_depart_test.gd).
 const CATALOG := "res://scripts/world/world_catalog.gd"
 const TREE := "res://scripts/world/world_tree.gd"
@@ -28,6 +32,9 @@ const WELL := "well"
 const GONE := "gone"
 const HELD := "held"
 const BAD := "bad"
+# Entier, mais écrit d'une façon que ce bureau ne connaît pas, par une version du jeu plus récente : ni abîmé, ni touché (_judge).
+const NEW := "new"
+const FINE := [WELL, HELD, NEW]
 # À la place de l'empreinte d'un fichier qui ne s'ouvre pas (_state_of).
 const TAKEN := "?"
 # Ce que Réparer écrit à côté d'un fichier avant de le mettre à sa place ; resté là, il compte comme un .tmp, et n'est pas plus long (adresses de Windows).
@@ -78,6 +85,9 @@ const STOPPED := "Arrêté avant la fin : recommence."
 const NOT_DONE := "Ça n'a pas marché : ferme les autres fenêtres du jeu, puis réessaie."
 const CHANGED := "Quelque chose a changé entre-temps : regarde encore."
 const ON_PURPOSE := "Rien n'est touché : tu l'as peut-être mis là exprès. Sinon, déplace-le dans « %s »."
+# Rangée par plus récent que ce bureau (#495) : lui seul se met à jour, « Réparer » n'est plus dans le jeu depuis la 0.1.3.9.
+const UPDATE_DESK := Known.UPDATE_DESK
+const LATER := "Rien n'est touché : sa version du jeu est plus récente que cet OrbMeka Bureau."
 const UNSEEN := "Rien n'est touché : un de ses dossiers est un raccourci de Windows, ou son adresse est trop longue."
 
 # Vrai : la page se ferme ; s'arrêter dès que possible, entre deux fichiers.
@@ -104,11 +114,13 @@ static var _starts := {}
 # À appeler avant de lancer look ou fix dans un fil : ce qui vient du jeu se charge ici.
 static func ready() -> void:
 	if _catalog == null:
+		# Celui-ci d'abord : il emmène les deux autres, au lieu de les charger l'un après l'autre (0,1 s de moins à la première ouverture de la page).
+		var tree: GDScript = load(TREE)
 		_catalog = load(CATALOG)
 		_controls = load(CONTROLS)
 		# Les noms des brouillons du jeu ; ceux qui finissent par un tiret ont une suite (_is_draft). « .en-cours- » sert aussi à « Tout sauvegarder ».
 		var bin: GDScript = load(Instances.TRASH)
-		_drafts = CUT + [DRAFT, _catalog.Copies.BACK, _catalog.Copies.DRAFT, _catalog.Copies.DRAFT + "-", load(TREE).GOING, Instances.DRAFT, bin.COPIES, bin.ERASING, ".profond-"]
+		_drafts = CUT + [DRAFT, _catalog.Copies.BACK, _catalog.Copies.DRAFT, _catalog.Copies.DRAFT + "-", tree.GOING, Instances.DRAFT, bin.COPIES, bin.ERASING, ".profond-"]
 
 # --- Regarder ---
 
@@ -205,7 +217,7 @@ static func _holds_instance(folder: String) -> bool:
 
 static func _place(path: String) -> Dictionary:
 	return {"path": path, "data": _data(path), "name": Instances.MAIN if path.is_empty() else path.get_file(), "main": path.is_empty(), "bureau": path == Instances.bureau(), "version": Instances.LAST_OLD,
-		"sure": false, "guessed": false, "real": false, "once": false, "skip": false, "worlds": [], "folders": [], "homes": {}, "lines": {}, "noted": [], "back": {}, "copied": {}, "going": []}
+		"sure": false, "guessed": false, "real": false, "once": false, "skip": false, "ahead": false, "worlds": [], "folders": [], "homes": {}, "lines": {}, "noted": [], "back": {}, "copied": {}, "going": []}
 
 # Par son lien s'il existe déjà : son adresse est courte, le moteur y voit tout.
 static func _data(path: String) -> String:
@@ -271,8 +283,12 @@ static func _say_hidden(place: Dictionary, folder: String, what: String, out: Ar
 	var notes := _notes_in(folder) if itself else {}
 	var about := "" if itself else folder.trim_prefix(place.data + "/")
 	var words := "Le dossier « %s » contient %s, mais le jeu ne le voit pas : son nom commence par un point." % [folder.get_file(), what]
-	if notes.values().any(func(note: Dictionary) -> bool: return Instances._layout_in(note) > Instances.LAYOUT):
-		out.append(_problem(place, "hidden", about, words, "Rien n'est touché : elle est rangée par un launcher plus récent. Ouvre-la avec lui."))
+	if notes.values().any(func(note: Dictionary) -> bool: return not Known.known(note, str(note.get("version", "")))):
+		out.append(_problem(place, "hidden", about, words, "Rien n'est touché : elle est rangée par un OrbMeka Bureau plus récent. " + UPDATE_DESK))
+		return
+	# Peut-être un brouillon de cette version-là, que ce bureau ne connaît pas (_is_draft).
+	if place.ahead and not itself:
+		out.append(_problem(place, "hidden", about, words, LATER + " S'il te manque, enlève ce point dans l'explorateur."))
 		return
 	var marked := notes.keys().filter(func(each: String) -> bool: return notes[each].get(Instances.MINE_KEY) == true)
 	var to := _seen_name(folder, not itself and not place.real)
@@ -326,15 +342,24 @@ static func _read_note(place: Dictionary, out: Array) -> bool:
 	var note: Dictionary = found.data if found.state == WELL else beside.get("data", {})
 	if note.is_empty():
 		note = _salvaged(found, 1)
+		# Et ce que le launcher y lit encore, même après la cassure : sa version, son joueur. Sauf qu'elle serait lisible ici : dans le doute, elle n'est pas récrite.
+		var pieces: Dictionary = _still(Instances._read_note.bind(place.path))
+		pieces.erase(Instances.READABLE)
+		note.merge(pieces)
 		# Coupée avant la fin, elle peut encore dire qu'elle est rangée autrement : jamais récrite.
 		var layout := RegEx.create_from_string("\"rangement\"\\s*:\\s*(\\d+)").search(found.get("text", ""))
 		if layout != null:
 			note.rangement = int(layout.get_string(1))
 	if Instances._layout_in(note) > Instances.LAYOUT:
-		out.append(_problem(place, "newer", "", "Elle est rangée par un launcher plus récent.", "Ouvre-la avec lui."))
+		out.append(_problem(place, "newer", "", "Elle est rangée par un OrbMeka Bureau plus récent.", "Elle n'est pas touchée. " + UPDATE_DESK))
 		return false
 	place.version = str(note.version) if Launcher.valid_version(str(note.get("version", ""))) else _guess(place)
 	place.name = _name_of(place)
+	place.ahead = Known.later(place.version)
+	# Son numéro s'est perdu avec sa fiche : peut-être un plus grand.
+	if not Known.known(note, place.version):
+		out.append(_problem(place, "newer", "", "Elle est dans une version du jeu plus récente (%s), et sa fiche ne dit plus comment ses fichiers sont rangés." % place.version, "Elle n'est pas touchée. " + UPDATE_DESK))
+		return false
 	# Sa version est écrite, là où le launcher la lit aussi : on sait alors où est la place de chaque chose (_look_updates, _look_stray_settings).
 	place.sure = found.state != BAD and place.version == str(note.get("version", ""))
 	# Absente, avec son .tmp : le launcher la reprend lui-même.
@@ -354,9 +379,6 @@ static func _read_note(place: Dictionary, out: Array) -> bool:
 				note.merge({Instances.OLD_WORLDS_KEY: "choisis"})
 		out.append(_problem(place, "note", "", "Le launcher ne la reconnaît plus." if found.state == GONE else "Sa fiche est abîmée.",
 			"Elle revient, dans la version du jeu %s." % place.version if not unknown else "Elle revient. Sa version du jeu n'est plus connue : ses mondes seront copiés avant de s'ouvrir.", FIRST, [_text_step(path, note)]))
-	if Launcher.older(Launcher.current_version(), place.version):
-		out.append(_problem(place, "version", "", "Elle est dans une version du jeu plus récente (%s)." % place.version, "Ouvre-la avec elle, et regarde là-bas."))
-		return false
 	return true
 
 # La note du launcher à côté des instances : la dernière ouverte, et « Mon jeu ».
@@ -472,7 +494,7 @@ static func _say_held(place: Dictionary, out: Array) -> void:
 
 # --- Lire sans rien changer ---
 
-# {"state", "data": ce qui se lit, "text"}. check : ce qu'il faut y trouver ; sans lui, un objet JSON.
+# {"state", "data": ce qui se lit, "text", "cut": _judge}. check : ce qu'il faut y trouver ; sans lui, un objet JSON.
 static func _peek(path: String, check := Callable()) -> Dictionary:
 	if not FileAccess.file_exists(path):
 		# Son .tmp vient d'être écrit : un autre programme est en train de le mettre à sa place.
@@ -484,12 +506,30 @@ static func _peek(path: String, check := Callable()) -> Dictionary:
 		return {"state": HELD}
 	var bytes := file.get_buffer(file.get_length())
 	file.close()
-	var result := {"state": BAD, "text": _text(bytes)}
+	var result := {"state": BAD, "text": _text(bytes), "cut": _is_empty(bytes)}
 	var parser := JSON.new()
-	if not result.text.strip_edges().is_empty() and parser.parse(result.text) == OK and (check.call(parser.data) if check.is_valid() else parser.data is Dictionary):
+	if result.text.strip_edges().is_empty():
+		return result
+	if parser.parse(result.text) != OK:
+		result.cut = result.text.strip_edges().left(1) in ["{", "["]
+	elif check.call(parser.data) if check.is_valid() else parser.data is Dictionary:
 		result.data = parser.data
 		result.state = WELL
 	return result
+
+# "cut" (d'un fichier BAD) : c'est sûr, il est coupé, vide ou plein de zéros. Sinon, il est peut-être seulement écrit autrement : d'une version du jeu plus récente que ce
+# bureau (ahead), il ne compte pas comme abîmé.
+static func _judge(found: Dictionary, ahead: bool) -> Dictionary:
+	if ahead and _is_other(found):
+		found.state = NEW
+	return found
+
+# Entier, mais écrit autrement que ce que ce bureau connaît.
+static func _is_other(found: Dictionary) -> bool:
+	return found.state == BAD and not found.cut
+
+static func _is_empty(bytes: PackedByteArray) -> bool:
+	return bytes.count(0) == bytes.size()
 
 # Une date dans le futur (horloge mal réglée) ne compte pas : le fichier resterait « en train de s'écrire » pour toujours.
 static func _fresh(path: String) -> bool:
@@ -501,10 +541,14 @@ static func _peek_packed(path: String) -> Dictionary:
 	if file == null:
 		return {"state": HELD}
 	var mark := MARK.to_ascii_buffer()
-	var whole := file.get_length() >= 12 and file.get_buffer(4) == mark
+	var marked := file.get_buffer(4) == mark
+	var whole := marked and file.get_length() >= 12
 	if whole:
 		file.seek_end(-4)
 		whole = file.get_buffer(4) == mark
+	file.seek(0)
+	# Commencé, jamais fini ; ou rien.
+	var cut := not whole and (marked or _is_empty(file.get_buffer(file.get_length())))
 	file.close()
 	if whole:
 		file = Files.open_read(path, true)
@@ -513,7 +557,7 @@ static func _peek_packed(path: String) -> Dictionary:
 		whole = file != null and file.get_var() is Dictionary
 		if file != null:
 			file.close()
-	return {"state": WELL if whole else BAD}
+	return {"state": WELL if whole else BAD, "cut": cut}
 
 static func _is_array(data: Variant) -> bool:
 	return data is Array
@@ -619,7 +663,7 @@ static func _folders_in(folder: String, hidden := false) -> Array:
 
 # "worlds" : [{"folder", "name", "path": son adresse dans le dossier des mondes, "list": sa liste (worlds.json…), "" dans de vrais dossiers, "real": monde.json y
 # dit tout, "bare": il ne reste que ses copies, "deep", "mixed": mêlé au terrain d'un autre, "cut": sa reprise va se finir, "base": monde.json, une fois réparé,
-# "own": _know, "line", "id", "rival": _know_line}] ; "folders" : les simples dossiers de mondes/.
+# "own": _know, "ahead", "version": _know, "line", "id", "rival": _know_line}] ; "folders" : les simples dossiers de mondes/.
 static func _find_worlds(place: Dictionary) -> void:
 	place.worlds = []
 	place.folders = []
@@ -638,7 +682,7 @@ static func _find_worlds(place: Dictionary) -> void:
 
 static func _add_world(place: Dictionary, folder: String, path: String, list: String, mixed := false) -> void:
 	place.worlds.append({"folder": folder, "name": path.get_file(), "path": path, "list": list, "real": list.is_empty(), "bare": not _is_world(folder), "deep": Folders.too_deep(folder), "mixed": mixed, "cut": false,
-		"base": {}, "own": "", "id": "", "line": {}, "rival": "", "guessed": false})
+		"base": {}, "own": "", "id": "", "line": {}, "rival": "", "guessed": false, "ahead": place.ahead, "unsure": false, "version": ""})
 
 # Pour reconnaître le même monde d'un regard à l'autre.
 static func _about(world: Dictionary) -> String:
@@ -663,6 +707,9 @@ static func _walk(place: Dictionary, root: String, path: String, within := false
 			continue
 		# Un monde supprimé, dont les copies restent.
 		if not within and not path.is_empty() and name.to_lower() == Folders.COPIES_INSIDE and Folders._are_copies(folder):
+			continue
+		# Une partie de ce monde qui n'existe pas encore ici (un deuxième terrain, par exemple).
+		if within and place.ahead and not _has(folder.path_join(Folders.BASE)):
 			continue
 		if _is_world(folder) or (not place.real and path.is_empty() and _is_left(folder)):
 			# Dans une version d'avant, un monde posé directement dans mondes/ est dans sa liste ; les autres, elle ne les voit pas.
@@ -700,7 +747,7 @@ static func _look_at(place: Dictionary, out: Array, step: Callable) -> void:
 	for file: String in Instances.LISTS:
 		place.lines[file] = _read_list(place, file)
 	for world: Dictionary in place.worlds:
-		_know(world)
+		_know(place, world)
 	for world: Dictionary in place.worlds:
 		_know_line(place, world)
 	if not place.main:
@@ -743,7 +790,7 @@ static func _look_lost(place: Dictionary, cut: Dictionary, out: Array) -> void:
 	var root := Folders.worlds_root(place.data)
 	var ids: Array = place.worlds.map(func(world: Dictionary) -> String: return world.own)
 	var folders: Array = (place.worlds.map(func(world: Dictionary) -> String: return world.folder) + cut.keys()).map(func(folder: String) -> String: return folder.to_lower())
-	var lost: Array = place.lines[Folders.LIST].lines.filter(func(line: Variant) -> bool:
+	var lost: Array = [] if place.lines[Folders.LIST].newer else place.lines[Folders.LIST].lines.filter(func(line: Variant) -> bool:
 		return line is Dictionary and line.get("folder") is String and not str(line.get("id", "")) in ids and not root.path_join(line.folder).to_lower() in folders)
 	# Mal placés, ils vont revenir (_look_astray).
 	ids += place.back.keys()
@@ -800,12 +847,24 @@ static func _id_of(copy: String) -> String:
 # Les copies d'un monde, la plus récente d'abord. Chacune dit elle-même qu'elle est à lui : à la même adresse, un monde supprimé du même nom a pu laisser les
 # siennes. Copié dans l'explorateur, le même numéro est à deux mondes : celles d'à côté sont à celui dont la note donne l'adresse.
 static func _copies_of(place: Dictionary, world: Dictionary) -> Array:
+	if world.unsure:
+		return []
 	var roots := [world.folder.path_join(Folders.COPIES_INSIDE)]
 	var alone: bool = place.worlds.filter(func(other: Dictionary) -> bool: return other.id == world.id).size() < 2
 	for home: Dictionary in place.homes.values():
 		if home.id == world.id and (alone or home.place.to_lower() == world.path.to_lower()):
 			roots.append(home.root)
-	return _copies_in(roots, world.id)
+	var copies := _copies_in(roots, world.id)
+	# Un seul fichier d'une copie faite dans une autre version du jeu mélangerait deux façons de l'écrire. Entière, le jeu sait la reprendre.
+	return copies if not world.ahead else copies.filter(func(copy: String) -> bool: return not world.version.is_empty() and _version_in(copy) == world.version)
+
+# La version du jeu la plus récente qui a ouvert ce monde, ou ce monde quand cette copie a été faite ; "" : ça ne se lit plus.
+static func _version_in(folder: String) -> String:
+	var path := folder.path_join(STATS)
+	return _version_of(path, _peek(path))
+
+static func _version_of(path: String, found: Dictionary) -> String:
+	return _catalog.WorldMetadata.world_version(found.data if found.state == WELL else _beside(path).get("data", _salvaged(found, 1)))
 
 static func _copies_in(roots: Array, id: String) -> Array:
 	var result := []
@@ -858,6 +917,9 @@ static func _look_restores(place: Dictionary, out: Array) -> Dictionary:
 			out.append(_problem(place, "restore", about, words, "Rien n'est touché : il a été joué depuis. Ce qui restait à reprendre est dans « %s »." % about))
 		else:
 			result[folder] = true
+			if place.ahead or Known.later(_version_in(folder)) or Known.later(_version_in(_waiting(root))):
+				out.append(_problem(place, "restore", about, words, LATER + " Ouvre-le dans le jeu : il la finira."))
+				continue
 			out.append(_problem(place, "restore", about, words, "Elle est finie." if DirAccess.dir_exists_absolute(root.path_join(CUT[0])) else "Le monde revient comme avant.", RESTORE, [{"do": "recover", "folder": folder, "root": root}]))
 	return result
 
@@ -947,11 +1009,24 @@ static func _is_elsewhere(place: Dictionary, line: Dictionary) -> bool:
 
 # --- monde.json ---
 
-# "own" : le numéro que dit encore le dossier de ce monde.
-static func _know(world: Dictionary) -> void:
+# "own" : le numéro que dit encore le dossier de ce monde ; "ahead" : lui, ou son instance, est à une version du jeu plus récente que ce bureau ; "unsure" : il l'est
+# peut-être, ses statistiques sont là mais ne le disent plus. Rien n'y est alors touché (_look_files le dit).
+static func _know(place: Dictionary, world: Dictionary) -> void:
 	var path: String = world.folder.path_join(Folders.BASE)
+	var stats: String = world.folder.path_join(STATS)
+	var read := _peek(stats)
+	world.version = _version_of(stats, read)
 	world.found = _peek(path, _is_base)
-	world.beside = {} if world.found.state in [WELL, HELD] else _beside(path, _is_base)
+	if read.state == HELD or (read.state == BAD and _beside(stats).is_empty()):
+		if place.ahead:
+			# Coupées, elles ne disent que ce qu'elles gardent : seule une copie faite dans la version de l'instance est sûrement de la même que lui.
+			if world.version.is_empty() or Launcher.older(world.version, place.version):
+				world.version = place.version
+		elif not place.main and not Known.later(world.version):
+			world.unsure = read.state == HELD or not read.cut or _is_other(world.found) or _names_of(world.folder).any(func(name: String) -> bool: return _is_other(_peek(world.folder.path_join(name))))
+	world.ahead = place.ahead or world.unsure or Known.later(world.version)
+	world.found = _judge(world.found, world.ahead)
+	world.beside = {} if world.found.state in FINE else _beside(path, _is_base)
 	world.read = world.found.data if world.found.state == WELL else _salvaged(world.found, 1)
 	for said: Dictionary in [world.read, world.beside.get("data", {})]:
 		if world.own.is_empty() and said.get("id") is String:
@@ -1001,12 +1076,14 @@ static func _look_base(place: Dictionary, world: Dictionary, out: Array) -> Dict
 	if found.state == WELL:
 		# Dans de vrais dossiers, le jeu le montre alors illisible (world_tree.gd) ; dans une liste, c'est sa ligne qui compte.
 		var item: Dictionary = _catalog.Store.item_of(found.data)
-		if place.real and _catalog._entry(item).is_empty() and not _is_future(item):
+		if place.real and not world.ahead and _catalog._entry(item).is_empty() and not _is_future(item):
 			out.append(_problem(place, "odd", _about(world), "La fiche du monde « %s » dit quelque chose que le jeu ne connaît pas." % world.name, "Rien n'est touché" +
 				(" : s'il ne s'ouvre pas, reprends une de ses copies dans Mes mondes." if not _good_copy(_copies_of(place, world), Folders.BASE, _is_base).is_empty() else ".")))
 		return found.data
 	if found.state == HELD:
 		_say_held(place, out)
+		return {}
+	if found.state == NEW or world.unsure:
 		return {}
 	var words := "Le monde « %s » a perdu sa fiche." % world.name if found.state == GONE else "La fiche du monde « %s » est abîmée." % world.name
 	var beside: Dictionary = world.beside
@@ -1018,6 +1095,8 @@ static func _look_base(place: Dictionary, world: Dictionary, out: Array) -> Dict
 		out.append(_problem(place, "base", _about(world), words, "Elle revient, telle qu'elle a été enregistrée en dernier.", WORLDS, [_file_step(path, beside.path)]))
 		return beside.data
 	var read: Dictionary = world.read
+	if world.ahead:
+		return _look_later_base(place, world, copies, words, out)
 	var line: Dictionary = world.line
 	# D'où elle peut revenir, dans l'ordre : [ce qui y est, comment le dire].
 	var sources := [[_base_of(world, line), "Elle est refaite d'après la liste des mondes." if not world.guessed else "Elle est refaite d'après la seule ligne de la liste qui lui ressemble : vérifie son nom."]]
@@ -1051,6 +1130,17 @@ static func _look_base(place: Dictionary, world: Dictionary, out: Array) -> Dict
 		("Regarde ses copies de sécurité dans Mes mondes : si l'une est bien à lui, reprends-la." if maybe else "Mais sans sa graine, le jeu ne sait plus le refaire.")))
 	return {}
 
+# D'une version du jeu plus récente : seulement d'une copie entière de la même version, avec ce qui se lit encore. La liste, ou la graine seule, oublierait ce que cette
+# version a ajouté, et le terrain ne serait peut-être plus le même. Son numéro ne change jamais.
+static func _look_later_base(place: Dictionary, world: Dictionary, copies: Array, words: String, out: Array) -> Dictionary:
+	for copy: String in copies:
+		var made := _merged(world, _peek(copy.path_join(Folders.BASE), _is_base).get("data", {}), world.read)
+		if not made.is_empty() and made.get("id") == world.id:
+			out.append(_problem(place, "base", _about(world), words, "Elle est refaite d'après sa copie %s." % _date_of(copy), WORLDS, [_text_step(world.folder.path_join(Folders.BASE), made)]))
+			return made
+	out.append(_problem(place, "seed", _about(world), words, LATER + " Si le jeu ne le montre plus, reprends une de ses copies dans Mes mondes."))
+	return {}
+
 # La ligne de la liste pour ce dossier ; {} : aucune.
 static func _line_of(place: Dictionary, world: Dictionary) -> Dictionary:
 	if world.path.contains("/"):
@@ -1077,6 +1167,8 @@ static func _base_of(world: Dictionary, line: Dictionary) -> Dictionary:
 static func _merged(world: Dictionary, source: Dictionary, read: Dictionary) -> Dictionary:
 	var store: GDScript = _catalog.Store
 	if not _is_seed(source.get("graine")) or (read.has("graine") and not store.same_json(read.graine, source.graine)):
+		return {}
+	if world.ahead and read.has("format") and not store.same_json(read.format, source.get("format")):
 		return {}
 	var id := str(source.get("id", ""))
 	if read.get("id") is String and not id.is_empty() and id != read.id:
@@ -1113,32 +1205,47 @@ static func _free_id(taken: Dictionary) -> String:
 
 # --- Les autres fichiers d'un monde ---
 
-static func _look_files(place: Dictionary, world: Dictionary, out: Array) -> void:
+# Leurs noms, même quand il n'en reste que ce qui a été écrit à côté.
+static func _names_of(folder: String) -> Array:
 	var names := {}
 	for name: String in WORLD_FILES:
 		names[name] = true
-	for name: String in Folders.names_in(world.folder.path_join("zones"), true):
+	for name: String in Folders.names_in(folder.path_join("zones"), true):
 		if _bare_name(name).begins_with("zone_") and _bare_name(name).ends_with(".bin"):
 			names["zones/" + _bare_name(name)] = true
+	return names.keys()
+
+static func _look_files(place: Dictionary, world: Dictionary, out: Array) -> void:
+	if world.unsure:
+		# Tenues, ou lâchées depuis : à regarder encore.
+		if _peek(world.folder.path_join(STATS)).state != BAD:
+			_say_held(place, out)
+		else:
+			out.append(_problem(place, "broken", _about(world), "Les statistiques du monde « %s » ne se lisent plus." % world.name,
+				"Rien n'est touché dans ce monde : sans elles, il vient peut-être d'une version du jeu plus récente que cet OrbMeka Bureau. Tu peux reprendre une de ses copies dans Mes mondes."))
+		return
 	var steps := []
 	var back := {}
 	var lost := {}
 	var missing := {}
 	var dates := {}
 	var copies: Variant = null
-	for name: String in names:
+	for name: String in _names_of(world.folder):
 		if stopping:
 			return
 		var path: String = world.folder.path_join(name)
-		var found := _peek(path)
+		var found := _judge(_peek(path), world.ahead)
 		if found.state == HELD:
 			_say_held(place, out)
-		if found.state in [WELL, HELD]:
+		if found.state in FINE:
 			continue
 		var part: String = WORLD_FILES.get(name, "le terrain")
 		var beside := _beside(path)
 		var nothing: bool = found.state == GONE and beside.is_empty()
 		if nothing and not name in NEVER_ERASED:
+			continue
+		# Un .tmp resté seul : le jeu lui rend son nom en ouvrant le monde. Jamais celui de Réparer.
+		if world.ahead and found.state == GONE and not nothing and not beside.path.ends_with(DRAFT):
 			continue
 		if copies == null:
 			copies = _copies_of(place, world)
@@ -1150,10 +1257,10 @@ static func _look_files(place: Dictionary, world: Dictionary, out: Array) -> voi
 		var stats := _salvaged(found, 1) if name == STATS else {}
 		if _is_latest(beside, copy, name):
 			steps.append(_file_step(path, beside.path))
-		elif not stats.is_empty():
+		elif not stats.is_empty() and (not world.ahead or copy.is_empty()):
 			steps.append(_text_step(path, _dated(place, stats)))
 		elif not copy.is_empty():
-			steps.append(_file_step(path, copy.path_join(name)) if name != STATS else _text_step(path, _dated(place, _peek(copy.path_join(name)).data)))
+			steps.append(_file_step(path, copy.path_join(name)) if name != STATS else _text_step(path, _dated(place, _peek(copy.path_join(name)).data.merged(stats, true))))
 			dates[_date_of(copy)] = true
 		else:
 			lost[part] = true
@@ -1168,7 +1275,7 @@ static func _look_files(place: Dictionary, world: Dictionary, out: Array) -> voi
 			"Rien n'est touché. Sa copie %s les a encore : tu peux la reprendre dans Mes mondes, et le monde revient alors à ce moment-là." % _date_of(copies[0])))
 	if not lost.is_empty():
 		out.append(_problem(place, "broken", _about(world), "Une partie du monde « %s » ne se lit plus : %s." % [world.name, ", ".join(lost.keys())],
-			("Aucune copie ne l'a encore." if not world.id.is_empty() else "Il ne dit plus qui il est, ses copies sont peut-être celles d'un autre.") + " Le jeu la mettra de côté et repartira de zéro, seulement pour elle."))
+			LATER + " Une de ses copies, dans Mes mondes, l'a peut-être encore." if world.ahead else ("Aucune copie ne l'a encore." if not world.id.is_empty() else "Il ne dit plus qui il est, ses copies sont peut-être celles d'un autre.") + " Le jeu la mettra de côté et repartira de zéro, seulement pour elle."))
 
 # La dernière copie l'a, et le monde a été joué au moins aussi longtemps qu'elle. Repris d'une copie d'avant sa première partie, il ne l'a simplement pas encore.
 static func _was_there(world: Dictionary, copies: Array, name: String) -> bool:
@@ -1188,10 +1295,10 @@ static func _look_notes(place: Dictionary, out: Array) -> void:
 	for folder: Dictionary in [{"path": "", "folder": Folders.worlds_root(place.data)}] + place.folders:
 		var path: String = folder.folder.path_join(Folders.NOTE)
 		var top: bool = folder.path.is_empty()
-		var found := _peek(path)
+		var found := _judge(_peek(path), place.ahead)
 		if found.state == HELD:
 			_say_held(place, out)
-		if found.state in [WELL, HELD]:
+		if found.state in FINE:
 			continue
 		var beside := _beside(path)
 		if found.state == GONE:
@@ -1206,6 +1313,10 @@ static func _look_notes(place: Dictionary, out: Array) -> void:
 			words = "Le dossier « %s » a perdu ses propriétés." % folder.path if found.state == GONE else "La fiche du dossier « %s » est abîmée : en attendant, ses mondes restent protégés." % folder.path
 		if not beside.is_empty():
 			out.append(_problem(place, "folder", folder.path, words, "Elle revient." if top else "Elles reviennent.", FOLDERS, [_file_step(path, beside.path)]))
+			continue
+		# Ses mondes restent là, et protégés ; refaite ici, elle pourrait dire autre chose à cette version.
+		if place.ahead:
+			out.append(_problem(place, "folder", folder.path, words, LATER))
 			continue
 		var read := _salvage(found.get("text", ""), 1)
 		var note: Dictionary = read.data if read.data is Dictionary else {}
@@ -1243,13 +1354,13 @@ static func _look_lists(place: Dictionary, out: Array) -> void:
 	if lists.values().any(func(list: Dictionary) -> bool: return list.newer):
 		out.append(_problem(place, "newer", "", "Sa liste des mondes vient d'une version du jeu plus récente.", "Elle n'est pas touchée."))
 		return
-	# "here" : les mondes de chaque liste, par dossier ; "claimed" : les dossiers qui ont leur ligne ; "told" : ce qui change ; "names", "ids" : déjà pris ;
-	# "other" : les numéros dont le dossier contient un autre monde ; "lost", "twice", "waiting" : à dire.
+	# "here" : les mondes de chaque liste, par dossier ; "claimed" : les dossiers qui ont leur ligne ; "told" : ce qui change ("goes" : les listes où vont ses lignes en
+	# trop) ; "names", "ids" : déjà pris ; "other" : les numéros dont le dossier contient un autre monde ; "lost", "twice", "waiting" : à dire.
 	var at := {"here": {}, "claimed": {}, "told": {}, "names": {}, "ids": {}, "other": {}, "lost": [], "twice": [], "waiting": false}
 	for file: String in lists:
 		at.here[file] = {}
 		at.claimed[file] = {}
-		at.told[file] = {"added": [], "words": [], "why": [], "steps": []}
+		at.told[file] = {"added": [], "words": [], "why": [], "steps": [], "goes": []}
 		lists[file].lines = lists[file].lines.duplicate(true)
 		for line: Variant in lists[file].lines:
 			if line is Dictionary:
@@ -1415,6 +1526,7 @@ static func _find_folders(place: Dictionary, file: String, at: Dictionary, out: 
 			out.append(_problem(place, "moved", line.id, "Le monde « %s » est noté dans deux listes." % line.get("name", ""), "Dans une ancienne version du jeu, ouvre celui de « %s » : l'autre est vide." % _list_name(found.list)))
 		else:
 			lines.erase(line)
+			at.told[file].goes.append(found.list)
 			at.told[file].words.append("Le monde « %s » est noté dans deux listes." % line.get("name", ""))
 			at.told[file].why.append("Il ne reste que dans celle où est son dossier.")
 
@@ -1485,6 +1597,7 @@ static func _say_list(place: Dictionary, file: String, told: Dictionary, out: Ar
 	var path: String = place.data.path_join(file)
 	out.append(_problem(place, "list", file, "\n".join(words + told.words), "\n".join(why + told.why), LISTS,
 		told.steps + [{"do": "put", "to": path, "text": _catalog._list_text(_catalog.Copies._whole(list.lines))}]))
+	out[-1].goes = told.goes
 
 # Les sous-dossiers des trois listes. Si plus rien ne s'y lit, ils sont perdus, pas les mondes.
 static func _look_sub_folders(place: Dictionary, out: Array) -> void:
@@ -1520,12 +1633,18 @@ static func _look_settings(place: Dictionary, out: Array) -> void:
 				files[brushes.path_join(_bare_name(name))] = SettingsFiles.BRUSHES
 	var steps := []
 	var names := {}
+	var left := {}
 	var all_back := true
 	for path: String in files:
-		var found := _peek(path)
-		if found.state in [WELL, HELD]:
+		var found := _judge(_peek(path), place.ahead)
+		if found.state in FINE:
 			continue
 		var beside := _beside(path)
+		# Sans la fin d'un réglage, son numéro de format peut manquer : cette version-là le convertirait de travers. Et un .tmp resté seul, elle le reprend elle-même.
+		if place.ahead and (beside.is_empty() or (found.state == GONE and not beside.path.ends_with(DRAFT))):
+			if found.state != GONE:
+				left[SETTINGS[files[path]]] = true
+			continue
 		if not beside.is_empty():
 			steps.append(_file_step(path, beside.path))
 		elif found.state == GONE:
@@ -1541,22 +1660,30 @@ static func _look_settings(place: Dictionary, out: Array) -> void:
 	if not steps.is_empty():
 		out.append(_problem(place, "settings", "", "Des réglages sont abîmés : %s." % ", ".join(names.keys()),
 			"Ils reviennent, tels qu'ils ont été enregistrés en dernier." if all_back else "Ce qui se lit encore est gardé ; le reste redevient comme au début.", REST, steps))
+	if not left.is_empty():
+		out.append(_problem(place, "settings", "later", "Des réglages sont abîmés : %s." % ", ".join(left.keys()), LATER + " À refaire dans le jeu."))
 
 static func _look_launcher(place: Dictionary, out: Array) -> void:
 	var folder: String = place.data.path_join("launcher")
 	var steps := []
 	var library := folder.path_join(LIBRARY)
-	var found := _peek(library)
-	var beside := {} if found.state in [WELL, HELD] else _beside(library)
-	if found.state == BAD or not beside.is_empty():
+	var found := _judge(_peek(library), place.ahead)
+	var beside := {} if found.state in FINE else _beside(library)
+	# D'une version plus récente, un morceau perdrait ce qu'elle y a ajouté : comme pour les réglages, seulement dit.
+	var left: bool = place.ahead and found.state == BAD and beside.is_empty()
+	if not left and (found.state == BAD or not beside.is_empty()):
 		steps.append(_file_step(library, beside.path) if not beside.is_empty() else _text_step(library, _salvaged(found, 2)))
 	var played := folder.path_join(PLAYED)
-	found = _peek(played, _is_array)
-	if found.state == BAD:
+	found = _judge(_peek(played, _is_array), place.ahead)
+	if found.state == BAD and place.ahead:
+		left = true
+	elif found.state == BAD:
 		var read: Variant = _salvage(found.text, 1).data
 		steps.append({"do": "put", "to": played, "text": JSON.stringify(read if read is Array else [])})
 	if not steps.is_empty():
 		out.append(_problem(place, "launcher", "", "La bibliothèque de son launcher est abîmée.", "Ce qui se lit encore est gardé ; ses versions du jeu restent toutes là.", REST, steps))
+	if left:
+		out.append(_problem(place, "launcher", "later", "La bibliothèque de son launcher est abîmée.", LATER + " Ses versions du jeu restent toutes là."))
 	for name: String in NOTES:
 		var path := folder.path_join(name)
 		beside = {} if FileAccess.file_exists(path) else _beside(path)
@@ -1571,6 +1698,11 @@ static func _look_plan(place: Dictionary, out: Array) -> void:
 	if place.main or found.state in [GONE, HELD]:
 		return
 	var data: Dictionary = found.get("data", {})
+	# Cette version-là le finit en s'ouvrant, à sa façon.
+	if place.ahead:
+		if not data.has("pret"):
+			out.append(_problem(place, "arrange", "", "Le rangement de ses mondes s'est arrêté en route.", LATER + " Ouvre-la : le jeu le finira."))
+		return
 	if found.state == BAD:
 		var beside := _beside(path)
 		data = beside.data if not beside.is_empty() else _salvaged(found, 2)
@@ -1582,9 +1714,9 @@ static func _look_plan(place: Dictionary, out: Array) -> void:
 # --- Mal placé, ou encore à l'ancienne place (0.1.3.7, #464) ---
 
 # Ce que d'anciennes versions ont laissé à leur place d'avant : une ligne par règle (file_rules.gd). Rien si sa version n'est que devinée : elle ne dirait pas où est
-# la bonne place.
+# la bonne place ; ni si elle est plus récente que ce bureau : elle range elle-même en s'ouvrant, et ses règles sont peut-être autres.
 static func _look_updates(place: Dictionary, out: Array) -> void:
-	if place.main or not place.sure or Instances.in_old_place() or _still(Instances.bureau_too_new):
+	if place.main or place.ahead or not place.sure or Instances.in_old_place() or _still(Instances.bureau_too_new):
 		return
 	var rules := _by_rule(Rules.pending_in(place.path))
 	# Déjà dit : son rangement s'est arrêté en route (_look_plan). Ou rien n'est resté là-bas : seule la liste des noms est abîmée, et le jeu la refait.
@@ -1608,7 +1740,7 @@ static func _say_updates(place: Dictionary, rules: Dictionary, out: Array) -> vo
 		var items: Array = rules[rule]
 		var words := "Encore à la place d'avant : %s." % THINGS.get(rule, "des fichiers")
 		if place.bureau and Instances.in_old_place():
-			out.append(_problem(place, "update", rule, words, "Ce programme est rangé avec elles : ouvre OrbMeka depuis un autre dossier, il le fera tout seul."))
+			out.append(_problem(place, "update", rule, words, "Ce programme est rangé avec elles : ouvre OrbMeka Bureau depuis un autre dossier, il le fera tout seul."))
 		else:
 			out.append(_problem(place, "update", rule, words, items[0].words, UPDATES, [{"do": "update", "rule": rule, "items": items}]))
 
@@ -1653,7 +1785,7 @@ static func _look_astray(place: Dictionary, out: Array) -> void:
 			for inner: String in inside:
 				if not _what_is(folder.path_join(inner)).is_empty():
 					_say_astray(place, folder.path_join(inner), alone, out)
-	if place.sure:
+	if place.sure and not place.ahead:
 		_look_stray_settings(place, out)
 
 # Les dossiers qui ont leur place là, et ceux dont une règle s'occupe (file_rules.gd).
@@ -1684,7 +1816,14 @@ static func _what_is(folder: String) -> String:
 	return "version" if Launcher.valid_version(folder.get_file()) and Launcher._program_in(folder).get_file().to_lower().contains("orbmeka") else ""
 
 static func _say_astray(place: Dictionary, folder: String, sure: bool, out: Array) -> void:
-	match _what_is(folder):
+	var what := _what_is(folder)
+	if place.ahead:
+		# Une version plus récente range peut-être là, exprès, quelque chose qui y ressemble. Un monde du joueur s'y est peut-être perdu : il est seulement montré.
+		if what in ["world", "instance"]:
+			_only_say(place, folder, ("Un monde est dans « %s »." if what == "world" else "Une autre instance est dans « %s ».") % _in_place(place, folder),
+				LATER + (" S'il n'est pas dans Mes mondes, mets-le dans « %s »." % Folders.WORLDS if what == "world" else " Si elle est à toi, sors-la dans l'explorateur."), out)
+		return
+	match what:
 		"instance":
 			_say_stray_instance(place, folder, sure, out)
 		"world":
@@ -1734,8 +1873,8 @@ static func _say_stray_instance(place: Dictionary, folder: String, sure: bool, o
 	var home: String = Instances.root if place.bureau else place.path.get_base_dir()
 	if note.state != WELL or not Launcher.valid_version(str(note.data.get("version", ""))):
 		why = "Rien n'est touché : sa fiche ne se lit pas. Sors-la dans l'explorateur, puis regarde encore."
-	elif Instances._layout_in(note.data) > Instances.LAYOUT:
-		why = "Rien n'est touché : elle est rangée par un launcher plus récent. Ouvre-la avec lui."
+	elif not Known.known(note.data, note.data.version):
+		why = "Rien n'est touché : elle est rangée par un OrbMeka Bureau plus récent. " + UPDATE_DESK
 	elif _programs_in(from).any(_lives):
 		why = BUSY + " " + CLOSE_IT
 	elif Instances.in_old_place():
@@ -1922,7 +2061,8 @@ static func _fix_place(path: String, wanted: Array, state: Dictionary, step: Cal
 		if not todo.is_empty() and not stopping:
 			var saved := {}
 			wrong = _keep(place, todo, state, saved)
-			todo.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.phase < b.phase)
+			# Une ligne arrive dans sa liste avant de partir de l'autre : arrêté entre les deux, le monde est encore dans une liste.
+			todo.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.phase < b.phase or (a.phase == b.phase and a.get("goes", []).is_empty() and not b.get("goes", []).is_empty()))
 			for each: Dictionary in todo:
 				if wrong.is_empty() and not stopping:
 					_say("now", each)
@@ -1945,7 +2085,7 @@ static func _fix_place(path: String, wanted: Array, state: Dictionary, step: Cal
 	var left := {}
 	for each: Dictionary in _look_again(_place(path)):
 		left[each.id] = true
-		if wrong.is_empty() and each.id.get_slice("|", 1) in ["held", "open", "newer", "version"]:
+		if wrong.is_empty() and each.id.get_slice("|", 1) in ["held", "open", "newer"]:
 			wrong = each.words + " " + each.why
 	return all.values().map(func(each: Dictionary) -> Dictionary:
 		var done: bool = did.has(each.id) and not left.has(each.id)
@@ -1975,8 +2115,8 @@ static func _needs(one: Dictionary, other: Dictionary) -> bool:
 		return true
 	match one.id.get_slice("|", 1):
 		"list":
-			# Un monde y revient d'après sa fiche, et là où il est.
-			return kind in OF_WORLDS and _list_of(other) == _list_of(one)
+			# Un monde y revient d'après sa fiche, et là où il est. Une ligne n'en part que si l'autre liste la reçoit.
+			return (kind in OF_WORLDS and _list_of(other) == _list_of(one)) or (kind == "list" and _list_of(other) in one.get("goes", []))
 		"arrange", "update":
 			if one.id.ends_with("|settings"):
 				return kind == "settings"
@@ -2051,6 +2191,10 @@ static func _take(path: String, hold: Dictionary) -> String:
 	# Caché, ou un simple dossier : rien ne s'y écrit. Ouvert ailleurs, Windows refuse de le renommer.
 	if not path.is_empty() and (_is_hidden(path) or not _is_one(path)):
 		return ""
+	# Rangée autrement depuis le regard, ou sa fiche est tenue : pas même un dossier n'y est créé.
+	var out := []
+	if not path.is_empty() and not _read_note(_place(path), out):
+		return out[0].words + " " + out[0].why
 	var folder := _data(path).path_join("launcher")
 	hold.file = Files.hold(folder, Folders.TURN_FILE)
 	if hold.file == null:
@@ -2358,6 +2502,6 @@ static func _keep_file(file: String, to: String, wanted: String) -> bool:
 static func _write_readme(places: Array) -> void:
 	var file := FileAccess.open(kept.path_join(README), FileAccess.WRITE)
 	if file != null:
-		file.store_string("\r\n".join(["Ce dossier a été fait par « Réparer », sur le bureau d'OrbMeka.", "Il garde chaque fichier tel qu'il était juste avant d'être réparé : rien n'a été effacé.", "",
+		file.store_string("\r\n".join(["Ce dossier a été fait par « Réparer », dans OrbMeka Bureau.", "Il garde chaque fichier tel qu'il était juste avant d'être réparé : rien n'a été effacé.", "",
 			"Un numéro par endroit :"] + places + ["", "Si tout va bien dans le jeu, ce dossier peut être supprimé.", ""]))
 		file.close()

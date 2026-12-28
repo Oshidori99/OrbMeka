@@ -5,14 +5,13 @@ extends PanelContainer
 const Launcher = preload("res://scripts/menus/launcher.gd")
 const LauncherTheme = preload("res://scripts/launcher/launcher_theme.gd")
 const MenuImages = preload("res://scripts/menus/menu_images.gd")
-const STORAGE := "res://scripts/launcher/storage_page.gd"
 const TITLE := "Aperçu avec des exemples : seulement sur Windows"
 # À quoi sert chaque page.
 const WHY := {
 	"instances": "Plusieurs jeux séparés, chacun avec ses mondes, ses réglages et sa version.",
 	"trash": "Un monde supprimé peut en revenir. Ici, dans le navigateur, il est effacé pour toujours.",
 	"repair": "« Réparer » remet en ordre les mondes et les instances, sans rien effacer.",
-	"start": "La place que prend chaque chose, et de quoi en libérer.",
+	"storage": "La place que prend chaque chose, et de quoi en libérer.",
 	"crash": "Si le jeu s'arrête d'un coup, son rapport est ici.",
 }
 const DAY := 86400
@@ -102,7 +101,7 @@ func hold(page: Control, free: Array) -> void:
 
 # Par page ; « _options » : les paramètres de cette application (start_screen.gd : OPTION_PAGES).
 static func examples() -> Dictionary:
-	return {"trash": _trash(), "instances": _instances(), "repair_options": _repair(), "start_options": load(STORAGE).example()}
+	return {"trash": _trash(), "instances": _instances(), "repair_options": _repair()}
 
 static func _instances() -> Array:
 	var version := Launcher.current_version()

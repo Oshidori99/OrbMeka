@@ -11,10 +11,12 @@ const Notes = preload("res://scripts/launcher/launcher_notes.gd")
 const MenuImages = preload("res://scripts/menus/menu_images.gd")
 const EDGE := 22
 const BAR_MS := 200
-const ALL_TOGETHER := "Une seule version pour OrbMeka Bureau et ses applications."
+const ALL_TOGETHER := "Changer de version change OrbMeka Bureau et toutes ses applications."
 const LOOKING := "OrbMeka regarde s'il y en a de nouvelles…"
 const ONLY_HERE := " Voici ce qui est déjà connu sur ce PC."
 const NO_NOTES := "Ses notes ne sont pas sur ce PC. Elles viendront avec Internet."
+const THIS_TIME := "Elle s'ouvre pour cette fois : la plus récente revient au prochain départ."
+const STAYS := "Elle s'ouvrira aussi aux prochains départs, jusqu'à ce que tu en changes."
 const BACK := "Revenir à la plus récente"
 
 # Une autre version est ouverte : ce bureau-ci n'a plus qu'à se fermer.
@@ -329,8 +331,12 @@ func _state_of(about: Dictionary) -> String:
 	if picked == Versions.mine:
 		return "C'est celle qui est ouverte."
 	if Launcher.older(picked, Versions.mine):
-		return "Plus ancienne que celle qui est ouverte. Tu pourras toujours revenir à la plus récente."
-	return "Plus récente que celle qui est ouverte." + (" Elle est sur ce PC." if about.on_pc else "")
+		return "Plus ancienne que celle qui est ouverte. " + _how_long()
+	return "Plus récente que celle qui est ouverte." + (" Elle est sur ce PC." if about.on_pc else "") + (" " + _how_long() if Launcher.older(picked, Versions.newest()) else "")
+
+# Une ancienne version : pour cette fois, ou jusqu'à la prochaine choisie (réglage « Version à l'ouverture d'OrbMeka Bureau »).
+func _how_long() -> String:
+	return STAYS if Versions.opens_last() else THIS_TIME
 
 func _show_actions() -> void:
 	var about := _about(picked)
@@ -459,6 +465,8 @@ func open_version(version: String) -> bool:
 		return true
 	leaving = false
 	cover.visible = false
+	# Elle peut maintenant se supprimer, pour la retélécharger (can_remove).
+	_show_actions()
 	_say("OrbMeka Bureau %s ne s'est pas ouvert. Rien n'a changé." % version)
 	return false
 

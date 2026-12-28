@@ -90,6 +90,7 @@ func _run() -> void:
 	for mode: String in ([args[2]] if args.size() > 2 else ["dark", "light"]):
 		var suffix := "_clair" if mode == "light" else "_sombre"
 		screen.settings.values.theme_mode = mode
+		load("res://scripts/menus/look.gd").pretend(mode)
 		screen.open("start")
 		await shot("1_bureau" + suffix)
 		screen.open("trash")

@@ -79,6 +79,8 @@ Tout est dans %APPDATA%/Godot/app_userdata/. **Aucun monde ne doit jamais être 
 - **Tout ce qui change l'organisation des fichiers et des dossiers va dans `OrbMeka-bureau`**, jamais dans `OrbMeka`.
 - **L'organisation des instances a un numéro** (`LAYOUT`, 1 ; « rangement » dans instance.json), à part de la version du jeu ; celle du bureau a le sien (organisation.json). Un changement = un numéro de plus, une sauvegarde avant (automatique s'il est
   très gros), puis la mise à jour des fichiers (#464) ; jamais un nouveau dossier. Un ajout que la 0.1.3.3 supporte sans rien abîmer garde le numéro. Impossible sans risque : le lui dire avant de coder.
+  Le nouveau numéro s'écrit avant de bouger le premier fichier, et un nouvel OrbMeka Bureau sort en même temps : sinon l'ancien abîmerait ce qu'il ne connaît pas.
+- **Un raccourci de monde** (<instance>/raccourcis/, world_shortcuts.gd, #451) est une porte : le monde ne s'ouvre que dans son instance ; rien n'est jamais écrit chez lui, ni refait s'il est introuvable ; jamais vers le monde d'un autre joueur.
 - **Une copie avant tout changement** : version d'une instance changée, version plus ancienne lancée, copie de sécurité reprise, fichiers renommés. Une conversion ratée remet tout comme avant ; écrire à côté puis remplacer, jamais un fichier à moitié écrit.
 - **« Réparer » suit l'organisation des fichiers** : à chaque changement (nouveau fichier, nom, place, format), mettre à jour dans la même version scripts/launcher/repair.gd et ses tests (tests/reparer*_test.gd), et regarder la Poubelle (trash_bin.gd) et
   « Tout sauvegarder » (backup.gd).
@@ -87,7 +89,7 @@ Tout est dans %APPDATA%/Godot/app_userdata/. **Aucun monde ne doit jamais être 
   Vrai code des anciennes versions : `py -3.13 tools\essais_versions\essais.py`.
 - **Une ancienne version du jeu dans une instance** : avant la 0.1.3.5, seulement si sa case est cochée ; avant la 0.1.3.6, seulement par le launcher (OrbMeka.jeu) ; un double-clic ouvrirait les mondes du jeu principal. Ne jamais lui rendre son nom en .exe.
 - **Supprimer** : une instance, ou un monde d'une instance, va dans la Poubelle du bureau (60 jours par défaut, annoncé puis effacé un autre jour), sauf les versions du jeu (elles se retéléchargent) ; jamais l'instance où l'on est, ni le jeu principal.
-  Exception (son choix, 28.12, à partir de la 0.1.3.11, #492) : un monde des « Anciennes versions du jeu » (dossier `OrbMeka`) peut se supprimer depuis « Stockage », un à la fois, avec une question, jeu fermé, toujours vers la Poubelle ; il quitte les
+  Exception (son choix, 28.12, à partir d'OrbMeka Bureau 0.3, #492) : un monde des « Anciennes versions du jeu » (dossier `OrbMeka`) peut se supprimer depuis « Stockage », un à la fois, avec une question, jeu fermé, toujours vers la Poubelle ; il quitte les
   listes avant de bouger, et le retour à sa place est essayé avec le vrai code des anciennes versions. Rien d'autre n'y est touché.
 - **Liens Windows** (launcher/liens/, shader_cache d'une instance) : enlever le lien seul, jamais effacer en passant à travers. Adresse d'un dossier : au plus 252 lettres, sinon le moteur le croit vide, sans erreur.
 - **orbmeka_demarrage.dll** reste à côté d'OrbMeka.exe (arrêt brutal au premier lancement sinon) : vérifier qu'elle est dans le zip Windows de chaque Release.
@@ -97,7 +99,12 @@ Tout est dans %APPDATA%/Godot/app_userdata/. **Aucun monde ne doit jamais être 
 ## OrbMeka Bureau : versions
 - OrbMeka Bureau et chacune de ses applications ont leur propre numéro (scripts/launcher/desk.gd : VERSION, APPS). **Le lui dire à chaque changement** : nom, ancien et nouveau numéro, petite note. Sans consigne, c'est **le chiffre le plus à droite** qui
   augmente de 1 ; **jamais une version majeure** (1.0, 2.0…) sans qu'il l'ait demandée.
-- **Chaque version reste disponible** dans « Versions d'OrbMeka Bureau » (engrenage du bureau) : chaque Release garde OrbMeka-Bureau-<version>.zip, et on ne supprime jamais une Release qui en a un ; le vérifier après chaque publication où son numéro change.
+- **Son numéro ne suit pas celui du jeu** (son choix, 28.12) : il ne monte que si le bureau change lui-même. Il s'occupe donc d'instances dans une version du jeu plus récente que lui, d'après leur « rangement » (scripts/launcher/known_layout.gd, #495).
+- **Il peut sortir seul** (à partir de la 0.3) : tag `bureau-X.Y`, jamais une Release à lui (les launchers 0.0.4 à 0.0.4.20 la prendraient pour le jeu) ; bureau.yml met ses fichiers dans la Release « Latest » du jeu. Une mauvaise version :
+  `py -3.13 tools/publier_bureau.py retirer X.Y <dossier d'essai>`, puis un numéro de plus.
+- **Chaque version reste disponible** dans « Versions d'OrbMeka Bureau » (engrenage du bureau) : son OrbMeka-Bureau-<version>.zip est dans une Release du jeu ; ne jamais supprimer une Release qui en a un, ni refaire un numéro publié ; le vérifier après
+  chaque publication où son numéro change.
+- **Essais déjà faits** : docs/essais/bureau-<version>.md, à lire avant de relire ou d'essayer le bureau, et à tenir à jour (fait, jamais essayé, limites gardées) ; un essai vert se refait seulement si un de ses fichiers a changé.
 - **Revenir en arrière reste sans danger** : avant de publier une nouvelle version du bureau, essayer avec les vrais programmes le retour à **toutes** les anciennes, même la 0.1, puis de nouveau la nouvelle (`py -3.13 tools/exporter_bureau.py`, puis
   `essais.py --partie 8`) : mondes, instances, réglages, Poubelle et sauvegardes pareils fichier par fichier. Un danger : le corriger, ou le lui dire avant de publier.
 
@@ -117,7 +124,7 @@ Tout est dans %APPDATA%/Godot/app_userdata/. **Aucun monde ne doit jamais être 
   0.1.8 — Monde 3 : Terrain, grottes et forêts ; 0.1.9 — Monde 4 : Eau ; 0.1.10 — Monde 5 : Ciel et climat ; puis « 0.2… », à trier avec lui. Le contenu de chacune est dans sa milestone. La 0.1 est un repère, pas une série.
 - **Milestones avec deux chiffres** (0.1.04, 0.1.10) : GitHub trie comme du texte. Les versions du jeu gardent leur numéro normal.
 - **20 issues au plus par série** : au-delà, la couper. Un thème par série, plusieurs séries si besoin, avec des noms clairs (Gameplay 3, Gameplay 4).
-- **0.1.3** : plan et choix dans docs/ORGANISATION-0.1.3.md (le lire d'abord, le tenir à jour). Reste la 0.1.3.11, fin de série : « Joueurs » (#271), Stockage (#492), dossier .godot rangé, tous les tests GitHub.
+- **0.1.3** : plan et choix dans docs/ORGANISATION-0.1.3.md (le lire d'abord, le tenir à jour). Reste la 0.1.3.11, fin de série : raccourcis dans « Mes mondes » (#451) et apparence « Automatique » (#485), déjà codés ; réglages vidéo « Personnalisé » (#489) ; quitter (#494) ; dossier .godot rangé, tous les tests GitHub.
 - Rappels :
   - #410 (effets préparés à l'export) : **seulement quand il n'est pas devant son PC**, l'éditeur s'ouvre en grand ;
   - #368 (couronne en or de Nekoshi, 0.1.5) : **lui rappeler de régler Opus max** ; sa mère « Mère Neko-chan », déesse, se passe la couronne avec lui ;
@@ -158,7 +165,7 @@ Depuis PowerShell, à la racine du projet :
   rien de privé, Markdown simple (#, ##, -, **gras**).
 
 ## Nouvelle version
-`dev` : travail en cours. `main` : seulement les versions validées. Un tag `vX.Y.Z` lance .github/workflows/build.yml : exports Windows, Web et Bureau, Release GitHub, puis itch.io. Reconstruire un ancien tag : Actions > Build > Run workflow.
+`dev` : travail en cours. `main` : seulement les versions validées. Un tag `vX.Y.Z` lance .github/workflows/build.yml : exports Windows, Web et Bureau, Release GitHub, puis itch.io. Reconstruire un ancien tag : Actions > Build > Run workflow, jamais « Re-run ». Un tag `bureau-X.Y` lance bureau.yml : OrbMeka Bureau seul.
 Ne jamais lire, afficher ni demander la clé itch.io : il la met lui-même dans les Secrets.
 1. Numéro dans project.godot (config/version) et en tête de docs/README.md et README.md. Vitrine de l'accueil : section VITRINE de scripts/menus/menu_showcase.gd (nouvelle série : SERIES_NAME).
 2. Entrée en haut de docs/HISTORIQUE.txt.
@@ -171,6 +178,9 @@ Ne jamais lire, afficher ni demander la clé itch.io : il la met lui-même dans 
    « Télécharge OrbMeka Bureau » ne mène nulle part) ; revenir sur `dev`.
 5. Vérifier l'Action Build et la Release, y mettre les nouveautés de toutes les versions depuis la dernière (`gh release edit vX.Y.Z --notes-file <fichier>`), en gardant en premier la ligne « Windows : télécharge OrbMeka-Bureau.exe ». Fermer les issues.
 6. Début d'une nouvelle série : lui rappeler de sauvegarder ses fichiers Blender (.blend).
+
+**OrbMeka Bureau seul**, avec son oui : numéro et notes, `dev` verte ; sur `main`, seulement docs/BUREAU-HISTORIQUE.txt, .github/workflows et tools/publier_bureau.py (README.md s'il a changé), jamais le code d'un jeu pas sorti ; push de `main`, puis
+`git tag bureau-X.Y` sur `dev` et `git push origin bureau-X.Y` ; ramener `main` dans `dev` ; ajouter ses notes à la Release du jeu.
 
 ## Travail depuis le cloud (téléphone)
 Rare. Travailler **sur `dev`** (commit + push), jamais en même temps que sur le PC.

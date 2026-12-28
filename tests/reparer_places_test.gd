@@ -4,7 +4,7 @@ extends "res://tests/reparer_test.gd"
 const Rules = preload("res://scripts/launcher/file_rules.gd")
 
 func _parts() -> Array:
-	return [_stray_worlds, _unknown_worlds, _doubts, _stray_versions, _desk_program, _just_opened, _stray_instances, _stray_copies, _two_copies, _long_copies, _stray_settings, _left_alone, _refused_moves, _updates, _unsure, _bureau_updates, _one_line, _one_place,
+	return [_stray_worlds, _unknown_worlds, _doubts, _stray_versions, _desk_program, _just_opened, _stray_instances, _stray_copies, _two_copies, _long_copies, _stray_settings, _left_alone, _refused_moves, _updates, _unsure, _bureau_updates, _one_line, _two_lists, _one_place,
 		_what_goes_with, _numbers, _protected_folder, _good_to_know, _on_the_page]
 
 func _is_kind(found: Array, kind: String) -> bool:
@@ -409,6 +409,35 @@ func _one_place() -> void:
 		var left := Repair.look()
 		check(_all_done(fixed) and fixed.all(func(each: Dictionary) -> bool: return each.path == path) and left.all(func(each: Dictionary) -> bool: return each.path != path) and left.size() == found.size() - fixed.size(), "%s, all at once: %d repaired, %d left elsewhere" % [_short(path), fixed.size(), left.size()])
 		_reset()
+
+# Un monde passé d'une liste à l'autre, sa ligne restée dans la première : réparée seule, arrêtée ou refusée au milieu, il est toujours dans une liste, avec sa ligne entière.
+func _two_lists() -> void:
+	var lists := [old.path_join("worlds.json"), old.path_join("mondes-versions.json")]
+	var move := func() -> void:
+		_edit_list(lists[0], func(worlds: Array) -> void: worlds[0]["jamais_vu"] = 5)
+		_rename(_world(old, "Un"), old.path_join("mondes-versions/V Un"))
+	var there := func() -> bool: return lists.any(func(list: String) -> bool: return _lines_at(list).any(func(line: Dictionary) -> bool: return line.id == ids[old]["Un"] and line.get("jamais_vu") == 5.0))
+	move.call()
+	var found := _look("a world moved to another list", ["list", "list"])
+	for each: Dictionary in found:
+		var fixed := Repair.fix([each] + Repair.needed(found, [each]))
+		check(_all_done(fixed) and there.call() and _read_all()[old].has("V Un"), "« %s » alone: the world is still in a list, with its whole line: %s" % [each.id, _told(fixed)])
+		_reset()
+		move.call()
+	for how: String in ["stopped", "held"]:
+		var writes := [0]
+		Repair.stop_before = func(_step: Dictionary) -> bool:
+			writes[0] += 1
+			return how == "stopped" and writes[0] == 2
+		var holder := FileAccess.open(lists[1], FileAccess.READ) if how == "held" else null
+		var fixed := Repair.fix(Repair.look())
+		holder = null
+		Repair.stop_before = Callable()
+		check(not _all_done(fixed) and there.call(), "%s in the middle: the world is still in a list: %s" % [how, _told(fixed)])
+		check(_all_done(Repair.fix(Repair.look())) and Repair.look().is_empty() and there.call() and _lines_at(lists[0]).all(func(line: Dictionary) -> bool: return line.id != ids[old]["Un"]) and _read_all()[old].has("V Un"), "%s in the middle: the next time finishes" % how)
+		_reset()
+		move.call()
+	_reset()
 
 func _what_goes_with() -> void:
 	_break_all()

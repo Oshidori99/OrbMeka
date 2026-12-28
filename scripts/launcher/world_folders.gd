@@ -92,7 +92,8 @@ static func write(path: String, data: Dictionary) -> bool:
 	var file := FileAccess.open(path + ".tmp", FileAccess.WRITE)
 	if file == null:
 		return false
-	var text := JSON.stringify(data, "\t")
+	# Tous les chiffres d'un nombre : une valeur d'une version plus récente était arrondie à 14.
+	var text := JSON.stringify(data, "\t", true, true)
 	file.store_string(text)
 	file.flush()
 	var wrong := file.get_error()
@@ -263,7 +264,8 @@ static func is_world(folder: String) -> bool:
 # --- Lire les dossiers ---
 
 # Tout ce qui est dans mondes/, par nom :
-# - "worlds" : [{"path", "inside": son dossier ("" : mondes/), "base": monde.json, "state": "" (lisible), "damaged", "deep" ou "mixed"}] ;
+# - "worlds" : [{"path", "inside": son dossier ("" : mondes/), "base": monde.json, "state": "" (lisible), "damaged", "deep" ou "mixed",
+#   "held": un autre programme tient son monde.json, qui n'est ni abîmé ni absent}] ;
 # - "folders" : [{"path", "old": "", YES ou MAIN, "guard", "no": ce qu'il refuse du dossier du dessus (no_in), "deep": trop profond, ce qu'il contient ne se
 #   voit pas, "unsure": son dossier.json ne se lit pas ; par prudence, il est protégé}] : ses propres propriétés ; ce qui vaut vraiment : guards, olds ;
 # - "copies" : dossiers qui contiennent encore des copies de sécurité rangées comme en 0.1.3.2 et 0.1.3.3 (<monde>/copies), sans leur monde.
@@ -299,10 +301,14 @@ static func _scan(root: String, place: String, result: Dictionary, within := fal
 			result.copies.append(place)
 			continue
 		var base := read(folder.path_join(BASE))
+		var held := base.is_empty() and Files.only_held(folder.path_join(BASE))
+		if held:
+			base = read(folder.path_join(BASE))
+			held = base.is_empty()
 		var whole: bool = base.get("id") is String and base.get("nom") is String and (base.get("graine") is float or base.get("graine") is int)
-		if whole or _looks_like_world(folder):
+		if whole or held or _looks_like_world(folder):
 			var state := "mixed" if parts and mixed(folder) else ("deep" if too_deep(folder) else ("" if whole else "damaged"))
-			result.worlds.append({"path": path, "inside": place, "base": base, "state": state})
+			result.worlds.append({"path": path, "inside": place, "base": base, "state": state, "held": held})
 			if not within and names_in(folder).all(func(each: String) -> bool: return each.begins_with(".") or (each.to_lower() in PARTS and _is_part(folder.path_join(each)))):
 				continue
 			# D'autres dossiers dedans : peut-être un autre monde, glissé là dans l'explorateur ; seulement eux.
@@ -587,6 +593,8 @@ static func write_names(data: String, paths: Array) -> bool:
 	# De vraies lignes : des mondes d'une ancienne liste, pas encore rangés. Cette liste est la seule à les connaître.
 	if kept is Array and kept.any(func(each: Variant) -> bool: return each is Dictionary):
 		return true
+	if kept == null and Files.only_held(path):
+		return false
 	if paths.is_empty():
 		return not FileAccess.file_exists(path) or DirAccess.remove_absolute(ProjectSettings.globalize_path(path)) == OK
 	var names := paths.map(func(each: String) -> String: return each.replace("/", " › "))

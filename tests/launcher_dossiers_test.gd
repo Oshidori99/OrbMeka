@@ -735,10 +735,24 @@ func _notes() -> void:
 	check(lines[ids["Lac"]].has("mode"), "a setting is noted")
 	open[0] = false
 	# Vue encore ouverte à l'instant, elle n'est redemandée que 10 secondes plus tard : ici, tout de suite.
+	# Le signe d'un programme qui vient de se fermer se voit parfois encore un instant : la note attend, et le réglage revient la fois suivante.
+	var sign := FileAccess.open(folder.path_join("ouverte-99999.txt"), FileAccess.WRITE)
 	launcher._look_again = 0
 	launcher._later = true
 	launcher.read_worlds_quietly()
 	await idle()
+	check(not OS.has_feature("windows") or (FileAccess.file_exists(playing) and Folders.read(playing).lignes == lines and not Copies.find(index, ids["Lac"]).item.has("mode")), "still seen as open: the note waits, whole")
+	sign.close()
+	DirAccess.remove_absolute(folder.path_join("ouverte-99999.txt"))
+	# Comme l'écran de départ, qui redemande tant qu'elle attend.
+	for turn in range(5):
+		launcher._look_again = 0
+		launcher._later = true
+		launcher.read_worlds_quietly()
+		await idle()
+		if not FileAccess.file_exists(playing):
+			break
+		await create_timer(0.2).timeout
 	check(not FileAccess.file_exists(playing) and Copies.find(index, ids["Lac"]).item.get("mode") == lines[ids["Lac"]].mode, "closed: read again, the setting is back")
 	# Les deux notes à la fois : aucune ligne, aucun choix ne se perd.
 	var copy := Copies.make(Copies.find(index, ids["Vallée"]).folder, Copies.find(index, ids["Vallée"]).item)
@@ -858,12 +872,12 @@ func _many() -> void:
 	start = Time.get_ticks_msec()
 	page.questions.tick_button.pressed.emit()
 	var ticked := Time.get_ticks_msec() - start
-	check(page.questions._ticked[""].size() == 84, "84 worlds ticked at once")
+	check(page.questions._ticked[from].size() == 84, "84 worlds ticked at once")
 	var steps := {}
 	var step := func(done: int, all: int) -> void: steps[done] = all
 	launcher.progress.connect(step)
 	start = Time.get_ticks_msec()
-	press(page.questions.buttons, "Copier dans")
+	page.questions.pair.get_child(0).pressed.emit()
 	var pressed := Time.get_ticks_msec() - start
 	var longest := 0
 	while launcher.busy():

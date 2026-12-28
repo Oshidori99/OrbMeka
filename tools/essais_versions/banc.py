@@ -164,11 +164,15 @@ def attend(nom):
 
 
 def numero(version):
-    """Le numéro du jeu ; pour « actuel », celui du dépôt, mais jamais avant NOUVELLE."""
-    if version != ACTUEL:
+    """Le numéro du jeu ; pour « actuel », celui du dépôt, mais jamais avant NOUVELLE ; pour un bureau sorti tout seul (« bureau-0.3 »), celui de son code."""
+    if version != ACTUEL and not version.startswith("bureau-"):
         return version
     lu = re.search(r'config/version="([^"]+)"', (preparer(version) / "project.godot").read_text(encoding="utf-8")).group(1)
-    return NOUVELLE if plus_vieille(lu, NOUVELLE) else lu
+    return NOUVELLE if version == ACTUEL and plus_vieille(lu, NOUVELLE) else lu
+
+
+def tag_de(version):
+    return version if version.startswith("bureau-") else f"v{version}"
 
 
 def a_un_bureau(version):
@@ -178,7 +182,7 @@ def a_un_bureau(version):
 def _sortir(version):
     place = sur(CODES / version)
     git = lambda *mots: subprocess.run(["git", "-C", str(DEPOT), *mots], capture_output=True, check=True).stdout
-    commit = git("rev-parse", f"v{version}^{{commit}}").decode().strip()
+    commit = git("rev-parse", f"{tag_de(version)}^{{commit}}").decode().strip()
     marque = place / "sorti-de.txt"
     quoi = commit + " avec start.tscn"
     if marque.exists() and marque.read_text() == quoi:

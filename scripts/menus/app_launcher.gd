@@ -129,6 +129,38 @@ func leave_start(wanted: String) -> void:
 	show_page(wanted)
 	from_launcher = wanted != "home" and not GameDoor.on()
 	GameMusic.of(self).ask("accueil", true)
+	if not Instances.going.is_empty():
+		_arrive_by_shortcut()
+
+# --- En visite (OrbMeka Bureau 0.3, #451) : un raccourci ouvre son monde dans son instance à lui, et rien que lui. « Mes mondes » et l'accueil de là-bas ne se
+# montrent pas : y arriver, c'est revenir d'où l'on vient (Instances.going) ---
+
+# Le jeu d'ici s'en va : plus aucune page ne s'ouvre.
+var passing := false
+
+# Pourquoi on ne peut pas y aller ; "" : on y va. shortcut et found : world_shortcuts.gd (list, find).
+func visit_world(shortcut: Dictionary, found: Dictionary) -> String:
+	if passing or is_instance_valid(active_world) or start_screen == null or not start_screen.alone:
+		return "Ce monde s'ouvre depuis « Mes mondes »."
+	var why := Instances.why_not_visit(found.instance)
+	if why.is_empty():
+		Instances.going = {"back": Instances.here, "id": shortcut.id, "name": found.name, "file": shortcut.file}
+		_pass_to(found.instance)
+	return why
+
+func _pass_to(path: String) -> void:
+	passing = true
+	start_screen.pass_to(path)
+
+# Vrai : on était en visite, et on rentre. words : à dire là-bas. Jamais avec un monde ouvert : return_to_worlds l'enregistre et le ferme d'abord.
+func leaves_visit(words := "") -> bool:
+	if str(Instances.going.get("back", "")).is_empty() or Instances.going.has("id") or under_start or is_instance_valid(active_world):
+		return false
+	if not words.is_empty():
+		Instances.going.words = words
+	if not passing:
+		_pass_to(Instances.going.back)
+	return true
 
 func _listen(on: bool) -> void:
 	set_process_input(on)
@@ -154,3 +186,6 @@ func shelves_on() -> bool:
 
 func is_old_world(_item: Dictionary) -> bool:
 	return false
+
+func _arrive_by_shortcut() -> void:
+	pass

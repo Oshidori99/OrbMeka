@@ -1,5 +1,5 @@
 extends "res://tools/capture_bureau.gd"
-# 0.1.3.10 (#443, #447, #458, #313) : « Mods » sur le bureau (Windows et Web), les réglages du bureau avec le volume et « Stockage »,
+# 0.1.3.10 (#443, #447, #458, #313) : « Mods » sur le bureau (Windows et Web), les réglages du bureau avec l'apparence (#485) et le volume,
 # les pages « Stockage » et « Rapport de plantage ». Mêmes précautions que capture_bureau.gd :
 #   & '<Godot>' --path . --audio-driver Dummy --position 20000,20000 --resolution 1280x720 --script res://tools/capture_bureau_pages.gd -- <dossier> [taille du texte] [mods]
 # « mods » : seulement les images de « Mods ».
@@ -19,6 +19,8 @@ func _run() -> void:
 	Start.settle = func() -> String: return ""
 	for each: String in ["dark", "light"]:
 		mode = each
+		# « Automatique » : comme Windows, ici dans ce mode (#485).
+		load("res://scripts/menus/look.gd").pretend(mode)
 		await _mods(pc("mods-" + mode))
 		if not "mods" in args:
 			await _pages(pc("pages-" + mode))
@@ -41,8 +43,8 @@ func _pages(home: String) -> void:
 	await shot("4_reglages")
 	screen.option_pages.start.volume_bar.value = 0.0
 	await shot("5_reglages_muet")
-	screen.option_pages.start.open_storage()
-	await wait_for(func() -> bool: return not screen.option_pages.start.storage_page.found.is_empty())
+	screen.open("storage")
+	await wait_for(func() -> bool: return not screen.storage_page.found.is_empty())
 	await shot("6_stockage")
 	await _crash(home)
 	await _web(home)
@@ -83,7 +85,7 @@ func _web(home: String) -> void:
 	current_scene = screen
 	screen.set_process(false)
 	await shot("9_web_bureau")
-	screen.open_options("start")
+	screen.open("storage")
 	await shot("10_web_stockage")
 	screen.open("start")
 	screen.choose("crash")

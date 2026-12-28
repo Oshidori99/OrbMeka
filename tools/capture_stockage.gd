@@ -9,6 +9,11 @@ const Backup = preload("res://scripts/launcher/backup.gd")
 const Zip = preload("res://scripts/launcher/zip_backup.gd")
 const Storage = preload("res://scripts/launcher/storage.gd")
 const Page = preload("res://scripts/launcher/storage_page.gd")
+# Rien n'existe ici : les questions s'ouvrent sans rien regarder d'abord.
+class Shown extends "res://scripts/launcher/storage_page.gd":
+	func _first(_key: String, _check: Callable, then: Callable) -> void:
+		then.call()
+
 const LauncherTheme = preload("res://scripts/launcher/launcher_theme.gd")
 # Comme start_screen.gd.
 const TOP := 66
@@ -84,7 +89,7 @@ func _storage(text_scale: float) -> void:
 		back.color = LauncherTheme.palette(mode).screen
 		root.add_child(back)
 		back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		var page: Control = Page.new()
+		var page: Control = Shown.new()
 		page.examples = data
 		back.add_child(page)
 		page.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -92,14 +97,42 @@ func _storage(text_scale: float) -> void:
 		page.use_theme(theme, mode)
 		page.open()
 		await shot("1_stockage" + suffix)
-		page.scroll.scroll_vertical = 10000
-		await shot("2_sauvegardes" + suffix)
-		page.choose(Storage.WORLDS)
-		await shot("3_mondes" + suffix)
-		page.back()
+		# Chaque liste dépliée, le bas de la page montré.
+		var here := "exemple/Mon jeu"
+		for each: Array in [[Storage.VERSIONS, "versions"], [Storage.WORLDS, "mondes"], [Storage.COPIES, "copies"], [Storage.INSTANCES, "instances"], [Storage.BIN, "poubelle"]]:
+			page.opened = {"versions|": true, "worlds|exemple/Exemple": true, "versions|" + here: true, "worlds|": true, "worlds|" + here: true, "instances|" + here: true, "copies|" + here: true,
+				"copies|%s|exemple/mondes/En famille/Vallée du lac" % here: true, "trash||monde": true}
+			page.choose(each[0])
+			await shot("2_%s%s" % [each[1], suffix])
+			page.scroll.scroll_vertical = 330
+			await shot("2_%s_suite%s" % [each[1], suffix])
+			page.scroll.scroll_vertical = 0
 		page.choose(Storage.VERSIONS)
-		await shot("4_versions_du_jeu" + suffix)
+		page.scroll.scroll_vertical = 330
+		page.ask_version(data.places[1], data.places[1]["items"].versions[0], false)
+		await shot("3_supprimer_ici" + suffix)
 		page.back()
+		page.ask_version(data.places[1], data.places[1]["items"].versions[0], true)
+		await shot("3_supprimer_de_partout" + suffix)
+		page.back()
+		page.ask_copies(data.places[1], data.places[1]["items"].copies[0], data.places[1]["items"].copies[0].copies)
+		await shot("3_supprimer_des_copies" + suffix)
+		page.back()
+		page.ask_world(data.places[1], data.places[1]["items"].worlds[0])
+		await shot("3_supprimer_un_monde" + suffix)
+		page.back()
+		page.ask_instance(data.places[2])
+		await shot("3_supprimer_une_instance" + suffix)
+		page.back()
+		page._refuse("worlds|%s|exemple/mondes/Petite cabane" % here, Storage.PLAYING % "Mon jeu")
+		page.choose(Storage.WORLDS)
+		await shot("4_refus" + suffix)
+		page.thrown = [{"id": "1", "size": 126 * 1048576}]
+		page.leave(func() -> void: pass)
+		await shot("4_en_quittant" + suffix)
+		page.back()
+		page.choose(Storage.SAVES)
+		await shot("5_sauvegardes" + suffix)
 		page.ask_cache()
 		await shot("5_vider_le_cache" + suffix)
 		page.back()

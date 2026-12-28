@@ -4,6 +4,17 @@ Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sou
 
 D'abord la série en cours, version par version ; puis le guide (« Lancer et choisir un monde »). Séries d'avant : [0.1.2](anciennes-versions/0.1.2.md) · [0.1.1](anciennes-versions/0.1.1.md) · [0.0.9](anciennes-versions/0.0.9.md) · [0.0.8](anciennes-versions/0.0.8.md) · [0.0.7](anciennes-versions/0.0.7.md) · [0.0.6](anciennes-versions/0.0.6.md) · [0.0.5](anciennes-versions/0.0.5.md) · [0.0.4](anciennes-versions/0.0.4.md) · [0.0.3](anciennes-versions/0.0.3.md) · [0.0.2](anciennes-versions/0.0.2.md). En deux lignes par version : [HISTORIQUE.txt](HISTORIQUE.txt).
 
+## OrbMeka Bureau 0.3, tout seul (sans nouvelle version du jeu)
+Demandes de l'utilisateur (#492, #491, #271, #485, #490, #495, #496, #451). Il sort sans nouvelle version du jeu (son choix, 28.12) : ce qui est codé côté jeu (raccourcis dans « Mes mondes », apparence « Automatique ») viendra avec
+la prochaine. Aucun fichier du joueur ne change de place ; les numéros d'organisation restent les mêmes. Notes : BUREAU-HISTORIQUE.txt ; détail technique : ORGANISATION.txt, « OrbMeka Bureau 0.3 ».
+- **Essais déjà faits, et ce qui ne l'a jamais été** : essais/bureau-0.3.md, à lire avant de relire ou d'essayer OrbMeka Bureau, pour ne rien refaire pour rien. Sa vitesse, mesures et pistes écartées : essais/bureau-0.3-optimisation.md.
+- **Contreparties** : les bureaux 0.1 et 0.2 ne savent pas reprendre un monde des « Anciennes versions du jeu » mis à la Poubelle avec la 0.3. Un code protège dans OrbMeka, pas dans Windows. Mémoire (#493) : rien changé, son choix.
+- **Limites** : les OrbMeka-Bureau.exe 0.1 et 0.2 déjà téléchargés posent encore leur question. Une ancienne version du jeu lancée à l'instant exact où sa liste de mondes s'enregistre peut la croire vide : les mondes restent, « Réparer »
+  remet les lignes. Changer avec un bureau 0.1 ou 0.2 la version d'une instance plus récente que lui peut perdre des valeurs inconnues ; il fait une copie avant.
+- **Tests réussis** : 103 tests de ce qui a changé ; le retour aux vraies 0.1 et 0.2 puis à la 0.3 (partie 8) et les mondes des « Anciennes versions du jeu » (partie 9), 0 échec.
+- **À tester** : coller un code dans « Joueurs » ; passer Windows de sombre à clair, OrbMeka Bureau ouvert ; « Stockage » sur tes vrais dossiers.
+- **Pas vérifié** : un disque vraiment plein, une vraie coupure de courant, le collage d'un code avec un vrai gestionnaire de mots de passe, les raccourcis avec les vrais programmes (avec la prochaine version du jeu).
+
 ## 0.1.3.10 — Stockage, rapport de plantage et « Tout voir »
 Demandes de l'utilisateur (#458, #483, #313, #484, #446, #447, #443, #487). La génération du terrain et les animaux ne changent pas. Aucun fichier du joueur ne change de place : les numéros de l'organisation des instances
 et du bureau restent les mêmes. Détail point par point : HISTORIQUE.txt (le jeu) et BUREAU-HISTORIQUE.txt (OrbMeka Bureau) ; plan de la série : ORGANISATION-0.1.3.md ; détail technique : ORGANISATION.txt.
@@ -17,7 +28,7 @@ et du bureau restent les mêmes. Détail point par point : HISTORIQUE.txt (le je
 - **Limite connue** (déjà là en 0.1.3.9) : OrbMeka Bureau coupé à l'instant exact où il range la note du retour oublie de poser sa question sur les mondes ; ils sont entiers (tests/gardien_test.gd).
 - **Revenir à une ancienne version d'OrbMeka Bureau** (demande de l'utilisateur, 27.12), à essayer avant chaque nouvelle version : `py -3.13 tools/exporter_bureau.py`, puis `py -3.13 tools/essais_versions/essais.py --partie 8`
   (bureaux.py). Les vrais programmes 0.1 et 0.2 se passent la place deux fois, sur un bureau de Windows à part : mondes, instances, réglages, Poubelle et sauvegardes pareils, fichier par fichier.
-- **Limite** : « Réparer » d'un OrbMeka Bureau plus ancien que la version du jeu d'une instance ne la regarde pas, et n'y touche pas. Vrai pour le 0.1 avec la 0.1.3.10 ; à décider pour la suite (0.1.3.11).
+- **Limite** : « Réparer » d'un OrbMeka Bureau plus ancien que la version du jeu d'une instance ne la regarde pas, et n'y touche pas. Vrai pour le 0.1 avec la 0.1.3.10 ; réglé dans OrbMeka Bureau 0.3.
 - **Pas vérifié** : une vraie clé USB retirée, un disque endormi, une vraie extinction du PC pendant une partie, la manette dans « Tout voir », un vrai navigateur.
 - **Tests réussis** : les 82 essais de ce qui a changé ; trois avaient d'abord échoué : bureau_versions et gardien ont réussi une fois relancés seuls, et launcher_zip, qui attendait un panneau, a été corrigé. Vraies versions du jeu 0.1.3.6 à 0.1.3.9
   face à la 0.1.3.10 (suivre, zip, bureau) : 11 essais, 0 échec. Retour à OrbMeka Bureau 0.1 : 0 échec.

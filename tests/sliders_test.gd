@@ -85,7 +85,7 @@ func _run() -> void:
 	check(settings.values.menu_depth == "off", "switch stays saved")
 	app.setting_resets.menu_depth.pressed.emit()
 	check(switch.button_pressed and app.choice_values.menu_depth == "on", "↻ turns the switch back on")
-	check(app.choice_buttons.theme_mode.size() == 3 and app.choice_buttons.text_detail.size() == 3, "three-way choices keep their buttons")
+	check(app.choice_buttons.theme_mode.size() == 4 and app.choice_buttons.text_detail.size() == 3, "three- and four-way choices keep their buttons")
 	# Les barres tiennent dans les petites fenêtres, texte grand compris.
 	app.setting_fields.text_px.text = "27"
 	app.apply_user_settings()

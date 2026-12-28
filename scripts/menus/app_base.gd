@@ -381,7 +381,7 @@ func _text_scale() -> float:
 	return layout_values.text_px / UserSettings.BASE_TEXT_PX
 
 func _build_theme() -> Theme:
-	return UiTheme.build(_text_scale(), settings.values.theme_mode, settings.values.menu_depth == "on", _element_scale())
+	return UiTheme.build(_text_scale(), settings.theme(), settings.values.menu_depth == "on", _element_scale())
 
 # Taille des zones et boutons (0.0.3.10) : marges, espaces, hauteurs et largeurs minimales,
 # sans changer le texte. Les zones ne descendent jamais sous la taille de leur texte.
@@ -467,7 +467,7 @@ func apply_appearance() -> void:
 		container.add_theme_constant_override("separation", roundi(scaled_separations[container] * _element_scale()))
 	for control in font_sizes:
 		control.add_theme_font_size_override(font_sizes[control][0], UiTheme.scaled(font_sizes[control][1], _text_scale()))
-	var colors := UiTheme.palette(settings.values.theme_mode)
+	var colors := UiTheme.palette(settings.theme())
 	news_label.add_theme_color_override("default_color", colors.section)
 	form_error.add_theme_color_override("default_color", colors.error)
 	_refresh_details()
@@ -475,7 +475,7 @@ func apply_appearance() -> void:
 # 0.0.4.22 : en changeant de page, le thème n'est refait que si un de ces réglages a changé
 # (avant : à chaque page, environ 0,15 s).
 func _appearance_key() -> Array:
-	return [_text_scale(), _element_scale(), settings.values.theme_mode, settings.values.menu_depth, settings.values.text_detail]
+	return [_text_scale(), _element_scale(), settings.theme(), settings.values.menu_depth, settings.values.text_detail]
 
 func _apply_appearance_if_changed() -> void:
 	if appearance_key != _appearance_key():

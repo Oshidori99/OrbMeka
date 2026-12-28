@@ -2,6 +2,7 @@ extends RefCounted
 const Controls = preload("res://scripts/menus/controls.gd")
 const SettingsFiles = preload("res://scripts/menus/settings_files.gd")
 const Files = preload("res://scripts/launcher/safe_files.gd")
+const Look = preload("res://scripts/menus/look.gd")
 const KeyboardLayout = Controls.KeyboardLayout
 const ORIGINAL_JUMP_SPEED := 8.4
 const ORIGINAL_GRAVITY := 14.0
@@ -227,7 +228,7 @@ static func matching_preset(current: Dictionary, web: bool = OS.has_feature("web
 # Réglages à choix (0.0.3.4 ; profondeur 0.0.3.5), affichés en boutons ; options dans l'ordre d'affichage.
 const CHOICES := {
 	"text_detail": {"label": "Synthèse des textes", "options": {"minus": "−", "default": "Par défaut", "plus": "+"}, "default": "default"},
-	"theme_mode": {"label": "Thème", "options": {"dark": "Sombre", "default": "Par défaut", "light": "Clair"}, "default": "default"},
+	"theme_mode": {"label": "Thème", "options": {"dark": "Sombre", "default": "Par défaut", "light": "Clair", "auto": "Automatique"}, "default": "default"},
 	"menu_depth": {"label": "Profondeur des menus", "options": {"on": "Oui", "off": "Non"}, "default": "on"},
 	# 0.0.3.14 : coordonnées du joueur affichées en jeu, en haut à droite.
 	"show_coords": {"label": "Afficher les coordonnées", "options": {"on": "Oui", "off": "Non"}, "default": "on"},
@@ -838,12 +839,19 @@ func _take(data: Variant) -> void:
 			values[key] = FORMER_CHARACTERS[data.get(key)]
 		else:
 			load_notice = "Certains réglages invalides ont repris leur valeur par défaut."
+	# #485 : « Automatique », écrit à côté du thème que les versions d'avant connaissent.
+	if Look.read(data, "") == Look.AUTO:
+		values.theme_mode = Look.AUTO
 	# 0.0.7.21 : ancienne distance lointaine (au total) : ce qu'elle ajoutait à la distance d'affichage.
 	if data.has("far_distance") and not data.has("far_extra") and (data.far_distance is int or data.far_distance is float):
 		values.far_extra = clampf(float(data.far_distance) - float(values.view_distance), SPECS.far_extra.min, SPECS.far_extra.max)
 	# personnage.json d'avant 0.0.3.22 (sans « skin ») : le personnage garde son ton d'avant.
 	if data.has("character") and not data.has("skin"):
 		values.skin = FORMER_SKINS.get(str(data.get("character")), CHOICES.skin.default)
+
+# #485 : le thème à montrer : jamais « auto », mais ce que Windows en dit. À lire partout au lieu de values.theme_mode.
+func theme() -> String:
+	return Look.resolve(values.theme_mode)
 
 # Valeurs d'un monde en mode par défaut, quels que soient les réglages enregistrés.
 static func default_values() -> Dictionary:
@@ -1032,6 +1040,8 @@ func _save(from: Dictionary, preset := false) -> bool:
 				continue
 			last_error = HELD
 			return false
+		if part.has("theme_mode"):
+			part.merge(Look.stored(part.theme_mode), true)
 		ready[menu] = _with_unknown(file_path(menu), part, KNOWN_SETTINGS)
 		if ready[menu].is_empty():
 			return false
@@ -1044,7 +1054,7 @@ func _save(from: Dictionary, preset := false) -> bool:
 	return true
 
 # « far_distance » : remplacé en 0.0.7.21.
-const KNOWN_SETTINGS := [SPECS, CHOICES, ["far_distance"]]
+const KNOWN_SETTINGS := [SPECS, CHOICES, ["far_distance", Look.KEY]]
 
 func _write(path: String, data: Dictionary) -> bool:
 	if not DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(path.get_base_dir())):

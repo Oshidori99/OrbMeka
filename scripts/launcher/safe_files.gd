@@ -43,6 +43,23 @@ static func was_held() -> bool:
 static func busy(path: String) -> bool:
 	return FileAccess.file_exists(path) and open_read(path) == null
 
+# Un .json vraiment abîmé : lu jusqu'au bout, et il ne dit rien. Tenu par un autre programme, il ne l'est pas : le laisser là, et le relire plus tard.
+static func broken(path: String) -> bool:
+	var file := open_read(path)
+	var parser := JSON.new()
+	return file != null and not (parser.parse(file.get_as_text()) == OK and parser.data is Dictionary)
+
+# Juste après une lecture qui n'a rien donné. Vrai : un autre programme le tient, ou vient de le rendre ; ce qu'il dit n'est pas connu, et rien ne doit le prendre
+# pour vide (OrbMeka Bureau 0.3 : une liste était récrite sans ses mondes, un monde partait sans copie de sécurité). Faux : absent, vide ou abîmé.
+static func only_held(path: String) -> bool:
+	if not FileAccess.file_exists(path):
+		return false
+	var file := open_read(path)
+	if file == null:
+		return was_held()
+	var parser := JSON.new()
+	return parser.parse(file.get_as_text()) == OK and parser.data is Dictionary and not parser.data.is_empty()
+
 # Un fichier d'un monde : {"file": ouvert, ou null s'il est abîmé}, {"missing": true}, ou {"held": true} : un autre programme le tient, il n'est ni abîmé ni
 # absent, et rien ne doit s'écrire par-dessus (0.1.3.6 : pris pour abîmé, il était écrasé au premier enregistrement).
 static func open_own(path: String, packed := false) -> Dictionary:

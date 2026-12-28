@@ -58,7 +58,15 @@ func bytes(path: String) -> PackedByteArray:
 	return FileAccess.get_file_as_bytes(path) if FileAccess.file_exists(path) else PackedByteArray()
 
 func files_in(path: String) -> Array:
-	return Array(DirAccess.get_files_at(path)) if DirAccess.dir_exists_absolute(path) else []
+	if not DirAccess.dir_exists_absolute(path):
+		return []
+	var names := Array(DirAccess.get_files_at(path))
+	# Sur ce PC, un programme effacé se voit encore 1 ou 2 ms sous un autre nom, « ORBMEKA-BUREAU.EXE.ANCIEN-1.tmp », que rien n'écrit ici. S'il reste, c'est un échec.
+	var since := Time.get_ticks_msec()
+	while names.any(func(file: String) -> bool: return file.ends_with(".tmp") and file.contains(".ANCIEN-")) and Time.get_ticks_msec() - since < 1000:
+		OS.delay_msec(10)
+		names = Array(DirAccess.get_files_at(path))
+	return names
 
 func folders_in(path: String) -> Array:
 	return Array(DirAccess.get_directories_at(path)) if DirAccess.dir_exists_absolute(path) else []
@@ -67,6 +75,9 @@ func folders_in(path: String) -> Array:
 func fresh() -> void:
 	assert(Essais.dedans(Versions.folder(), trial))
 	Launcher._clear(Versions.folder())
+	erase(own_settings())
+	Versions._missed = {}
+	Versions._lost = ""
 	Versions.program_path = OS.get_executable_path()
 	# Toujours la 0.1, avec ses vraies notes : la 0.2, la 0.10… sont ici de fausses versions.
 	Versions.mine = "0.1"
@@ -76,6 +87,21 @@ func fresh() -> void:
 	Versions.news = ""
 	Files.room = -1
 	Desk.words = PackedStringArray()
+
+func own_settings() -> String:
+	return home.get_base_dir().path_join("parametres/bureau.json")
+
+# Le réglage « Version à l'ouverture d'OrbMeka Bureau » ; un autre à côté, jamais touché.
+func setting(value: Variant) -> void:
+	write(own_settings(), JSON.stringify({"autre": 3, Versions.OPENING: value}).to_utf8_buffer())
+
+# La porte, comme à un nouveau départ : ce qui est ouvert, et ce qui est dit.
+func door() -> String:
+	Versions._missed = {}
+	Versions._lost = ""
+	var other: String = Versions.door()
+	Versions.news = Versions._phrase(Versions.mine if other.is_empty() else other)
+	return other
 
 # Ce programme est cette version, rangée là.
 func be(version: String, path: String) -> void:
@@ -128,6 +154,7 @@ func _run() -> void:
 		await _check_opening()
 	await _check_page()
 	await _check_page_moves()
+	await _check_setting()
 	fresh()
 	Desk.words = OS.get_cmdline_user_args()
 	Desk.forced = null
@@ -342,36 +369,120 @@ func _check_choice() -> void:
 		put(version)
 	be("0.10", Versions.place())
 	check(Versions.placed() == "0.10" and Versions.choose("0.1") and Versions.chosen() == "0.1" and files_in(home) == ["OrbMeka-Bureau.exe", "choix.json"], "an older one is chosen")
-	check(Versions.door() == "0.1", "the fixed place opens it")
-	check(not Versions.choose("0.3") and not Versions.choose("../0.1") and Versions.chosen() == "0.1", "never one which is not here")
-	be("0.1", home.path_join("versions/0.1/OrbMeka-Bureau.exe"))
-	check(Versions.door() == "", "itself opens nothing else: no loop")
-	be("0.2", home.path_join("versions/0.2/OrbMeka-Bureau.exe"))
-	check(Versions.door() == "", "nor any program outside the fixed place, whatever is chosen")
-	be("0.10", Versions.place().to_upper() if windows else Versions.place())
-	check(Versions.door() == "0.1", "Windows does not mind capital letters")
-	Desk.words = PackedStringArray([Desk.GUARD, "12"])
-	check(Versions.door() == "" and Versions.chosen() == "0.1", "never for the guard")
-	if windows:
-		Desk.words = PackedStringArray()
-		var other := FileAccess.open(home.path_join("ouvert-1.txt"), FileAccess.WRITE)
-		check(Versions.door() == "" and Versions.chosen() == "0.1", "a desk is already open: nothing more is opened")
-		other.close()
-	Desk.words = PackedStringArray([Desk.NEWEST])
-	check(Versions.door() == "" and Versions.chosen() == "", "%s: forgets the choice" % Desk.NEWEST)
+	# Au retour d'une partie, elle revient ; les autres programmes s'ouvrent eux-mêmes.
+	for word: String in [Desk.BACK, Versions.AFTER_GAME]:
+		Desk.words = PackedStringArray([word])
+		be("0.10", Versions.place())
+		check(door() == "0.1" and Versions.chosen() == "0.1", "after a game, the fixed place opens it: " + word)
+		be("0.1", home.path_join("versions/0.1/OrbMeka-Bureau.exe"))
+		check(door() == "" and Versions.chosen() == "0.1", "and itself opens nothing else: " + word)
 	Desk.words = PackedStringArray()
+	# Un départ normal : la plus récente, d'où qu'on vienne, et l'ancien choix est oublié.
+	for each: Array in [["0.10", Versions.place(), ""], ["0.1", "versions/0.1/OrbMeka-Bureau.exe", "0.10"], ["0.2", "versions/0.2/OrbMeka-Bureau.exe", "0.10"], ["0.2", "../../../../Telechargements/ancien.exe", "0.10"], ["0.10", "../../../../Telechargements/pareil.exe", ""], ["0.11", "../../../../Telechargements/neuf.exe", ""]]:
+		Versions.choose("0.1")
+		be(each[0], each[1] if each[1] == Versions.place() else home.path_join(each[1]).simplify_path())
+		check(door() == each[2] and Versions.news == "" and (Versions.chosen() == "" or each[0] == "0.11"), "a usual start of %s, %s: the newest" % each.slice(0, 2))
+	Versions.choose("0.1")
+	be("0.2", home.path_join("versions/0.2/OrbMeka-Bureau.exe"))
+	Desk.words = PackedStringArray([Desk.REPAIR])
+	check(door() == "0.10" and Versions.chosen() == "", "« Réparer » too")
+	Versions.choose("0.1")
+	be("0.10", Versions.place())
+	Desk.words = PackedStringArray([Desk.GUARD, "12"])
+	check(door() == "" and Versions.chosen() == "0.1", "never for the guard")
+	Desk.words = PackedStringArray()
+	if windows:
+		var other := FileAccess.open(home.path_join("ouvert-1.txt"), FileAccess.WRITE)
+		check(door() == "" and Versions.chosen() == "0.1", "a desk is already open: nothing more is opened, nothing is forgotten")
+		other.close()
+	_check_last()
 	check(Versions.choose("0.10") and not FileAccess.file_exists(home.path_join("choix.json")), "the fixed place's own version: nothing to note, the next ones will come")
 	# Effacée à la main dans l'explorateur.
+	setting(Versions.OPEN_LAST)
 	Versions.choose("0.2")
 	Launcher._clear(home.path_join("versions/0.2"))
-	check(Versions.door() == "" and Versions.chosen() == "" and Versions.news.contains("0.2 n'est plus sur ce PC"), "the chosen one was deleted by hand: the newest opens, and says so")
+	check(door() == "" and Versions.chosen() == "" and Versions.news == Versions.GONE % "0.2", "the last one was deleted by hand: the newest opens, and says so")
 	for text: String in ["{", "[1]", "{\"version\": 3}", "{\"version\": \"../../x\"}", ""]:
 		write(home.path_join("choix.json"), text.to_utf8_buffer())
-		check(Versions.door() == "" and Versions.chosen() == "", "a damaged choice: the newest")
+		check(door() == "" and Versions.chosen() == "", "a damaged choice: the newest")
 	# Un .tmp resté seul compte comme lui (world_folders.gd : read) : effacé avec lui.
 	erase(home.path_join("choix.json"))
 	write(home.path_join("choix.json.tmp"), "{\"version\": \"0.1\"}".to_utf8_buffer())
 	check(Versions.choose("") and Versions.chosen() == "" and files_in(home) == ["OrbMeka-Bureau.exe"], "back to the newest: nothing left to bring the choice back")
+	_check_failed()
+
+# « La dernière utilisée ».
+func _check_last() -> void:
+	for value: Variant in [null, 3, "autre", Versions.OPEN_NEWEST]:
+		setting(value)
+		check(not Versions.opens_last(), "the setting is %s: the newest" % str(value))
+	write(own_settings(), "{abîmé".to_utf8_buffer())
+	check(not Versions.opens_last() and bytes(own_settings()).get_string_from_utf8() == "{abîmé", "a damaged file: the newest, and it stays as it is")
+	setting(Versions.OPEN_LAST)
+	Versions.choose("0.1")
+	for each: Array in [["0.10", Versions.place(), "0.1"], ["0.1", home.path_join("versions/0.1/OrbMeka-Bureau.exe"), ""], ["0.2", home.path_join("versions/0.2/OrbMeka-Bureau.exe"), "0.1"], ["0.2", trial.path_join("Telechargements/ancien.exe"), "0.1"], ["0.10", trial.path_join("Telechargements/pareil.exe"), "0.1"], ["0.11", trial.path_join("Telechargements/neuf.exe"), ""]]:
+		for word: String in ["", Desk.REPAIR]:
+			Desk.words = PackedStringArray([] if word.is_empty() else [word])
+			be(each[0], each[1])
+			check(door() == each[2] and Versions.chosen() == "0.1", "the last one used, from %s, %s %s" % [each[0], each[1].trim_prefix(trial), word])
+	Desk.words = PackedStringArray([Desk.NEWEST])
+	be("0.10", Versions.place())
+	check(door() == "" and Versions.chosen() == "", "%s: forgets the choice" % Desk.NEWEST)
+	Desk.words = PackedStringArray()
+	be("0.2", trial.path_join("Telechargements/ancien.exe"))
+	check(door() == "0.10", "the last one used is the newest again")
+	# Retéléchargée parce que celle d'ici est abîmée : elle doit pouvoir la réparer.
+	Versions.choose("0.1")
+	be("0.10", trial.path_join("Telechargements/pareil.exe"))
+	var good := program_of("0.10")
+	write(home.path_join("versions/0.10/OrbMeka-Bureau.exe"), good.slice(0, 300000))
+	check(door() == "" and Versions.chosen() == "0.1", "the same number, but damaged here: the good one opens and repairs it")
+	write(home.path_join("versions/0.10/OrbMeka-Bureau.exe"), good)
+	be("0.10", Versions.place())
+
+# Une version qui ne s'est pas ouverte (essai.json).
+func _check_failed() -> void:
+	fresh()
+	for version: String in ["0.1", "0.2", "0.9", "0.10"]:
+		put(version)
+	write(Versions.place(), program_of("0.2"))
+	write(home.path_join("place.json"), "{\"version\": \"0.2\"}".to_utf8_buffer())
+	var note := home.path_join("essai.json")
+	var now := Time.get_unix_time_from_system()
+	be("0.2", Versions.place())
+	check(door() == "0.10", "downloaded only: opened at the next start")
+	# Écrit par la 0.2, ou arrêtée juste après son signe.
+	write(note, "{\"version\": \"0.10\"}".to_utf8_buffer())
+	check(door() == "0.9" and Versions.news == Versions.STAYED % ["0.10", "0.9"], "it did not hold: the next newest, and it is said (%s)" % Versions.news)
+	check(door() == "0.9" and Versions.news == "", "said once; not tried again")
+	be("0.1", trial.path_join("Telechargements/vieux.exe"))
+	check(door() == "", "a file from elsewhere opens itself")
+	be("0.2", Versions.place())
+	Versions._note_tries("", {"0.10": now - 90000.0, "0.9": now})
+	check(door() == "0.10", "tried again the day after")
+	Versions._note_tries("", {"0.10": now + 90000.0})
+	check(door() == "0.10", "a clock put back never keeps it away")
+	Versions._note_tries("0.9", {"0.10": now, "0.9": now})
+	check(door() == "" and Versions.news == Versions.STAYED % ["0.9", "0.2"], "none of the newer ones opens: this one does (%s)" % Versions.news)
+	check(Versions.can_remove("0.10") and not Versions.can_remove("0.2") and Versions.remove("0.10") and not Versions._failed("0.10") and Versions._failed("0.9"), "the newest does not open: it can go, to be downloaded again")
+	Versions.program_path = home.path_join("versions/0.9/OrbMeka-Bureau.exe")
+	Versions.mine = "0.9"
+	Versions.settle()
+	check(not FileAccess.file_exists(note) and Versions.placed() == "0.9", "open for good: forgotten")
+	for text: String in ["{", "{\"version\": 5, \"ratees\": [1]}", "{\"ratees\": {\"../x\": 1, \"0.9\": \"x\"}}"]:
+		write(note, text.to_utf8_buffer())
+		be("0.2", home.path_join("versions/0.2/OrbMeka-Bureau.exe"))
+		check(door() == "0.9", "a damaged note: ignored")
+	# Rangé par une version plus récente : rien ne s'ouvre à la place, Instances.begin le dit.
+	var layout := Instances.bureau().path_join(Instances.BUREAU_NOTE)
+	write(layout, JSON.stringify({Instances.BUREAU_KEY: Instances.BUREAU_LAYOUT + 1}).to_utf8_buffer())
+	Versions.choose("0.1")
+	check(door() == "" and Versions.chosen() == "0.1" and Versions.newer() == "0.9", "folders arranged by a newer desk: it is said, as before")
+	erase(layout)
+	# Aucun dossier encore.
+	fresh()
+	be("0.1", trial.path_join("Telechargements/vieux.exe"))
+	check(door() == "" and Versions.news == "" and not DirAccess.dir_exists_absolute(home), "no folder yet: it opens, and creates nothing at the door")
 
 func _check_settle() -> void:
 	fresh()
@@ -454,7 +565,10 @@ func _check_damaged() -> void:
 		write(home.path_join("place.json"), "{\"version\": \"0.1\"}".to_utf8_buffer())
 		Versions.choose("0.0.9")
 		be("0.1", given)
-		check(Versions.settle() == "" and bytes(Versions.place()) == good and bytes(Versions.program("0.1")) == good and files_in(home) == ["OrbMeka-Bureau.exe", "choix.json", "place.json"] and folders_in(home.path_join("versions")) == ["0.0.9", "0.1"], "damaged (%s): both are right again" % each[0])
+		var said := Versions.settle()
+		var right := [bytes(Versions.place()) == good, bytes(Versions.program("0.1")) == good]
+		var left := [files_in(home), folders_in(home.path_join("versions"))]
+		check(said == "" and right == [true, true] and left == [["OrbMeka-Bureau.exe", "choix.json", "place.json"], ["0.0.9", "0.1"]], "damaged (%s): both are right again (« %s », %s, %s)" % [each[0], said, right, left])
 		check(Versions.chosen() == "0.0.9", "and the version he chose stays chosen")
 	Files.room = 1000
 	write(Versions.place(), bad)
@@ -491,19 +605,23 @@ func _check_whole_trip() -> void:
 	for version: String in ["0.2", "0.10"]:
 		offering(version, make_zip(version + ".zip", {"OrbMeka-Bureau.exe": program_of(version)})).install(version)
 	be("0.1", Versions.place())
-	check(Versions.door() == "" and Versions.newest() == "0.10", "downloaded only: the next start still opens the one that works")
+	check(door() == "0.10" and Versions.newest() == "0.10", "downloaded only: the next start opens it")
+	Desk.words = PackedStringArray([Versions.AFTER_GAME])
+	check(door() == "", "but not after a game")
+	Desk.words = PackedStringArray()
 	be("0.2", Versions.program("0.2"))
 	Versions.settle()
 	be("0.2", Versions.place())
-	check(Versions.door() == "" and bytes(Versions.place()) == program_of("0.2"), "0.2 is at the fixed place")
+	check(bytes(Versions.place()) == program_of("0.2"), "0.2 is at the fixed place")
 	Versions.choose("0.1")
-	check(Versions.door() == "0.1", "back in 0.1")
+	setting(Versions.OPEN_LAST)
+	check(door() == "0.1", "back in 0.1")
 	be("0.1", Versions.program("0.1"))
 	Versions.settle()
 	check(Versions.newest() == "0.10" and Versions.placed() == "0.2", "from 0.1, the way back is known")
 	Versions.choose("")
 	be("0.2", Versions.place())
-	check(Versions.door() == "", "0.2 again, without Internet")
+	check(door() == "0.10", "then the newest, without Internet")
 	be("0.10", Versions.program("0.10"))
 	Versions.settle()
 	check(Versions.placed() == "0.10" and Versions.installed() == ["0.10", "0.2", "0.1"], "then 0.10")
@@ -514,10 +632,14 @@ func _check_before_begin() -> void:
 	var common := Instances.common
 	Instances.common = ""
 	check(Versions.folder() == home, "found before anything is read (%s)" % Versions.folder())
+	Versions.Folders.still = true
+	check(not Versions.opens_last() and not Versions.arranged_newer() and Versions.Folders.still, "a look that is going on elsewhere stays a look")
+	Versions.Folders.still = false
 	be("0.2", home.path_join("OrbMeka-Bureau.exe"))
 	put("0.1")
+	setting(Versions.OPEN_LAST)
 	Versions.choose("0.1")
-	check(Versions.door() == "0.1", "the door too")
+	check(Versions.door() == "0.1", "the door and the setting too")
 	Desk.words = PackedStringArray([Desk.SANDBOX, trial.path_join("Boite")])
 	check(Versions.folder() == trial.path_join("Boite/Godot/app_userdata/OrbMeka-bureau/programme") and Versions.door() == "", "the sandbox has its own")
 	for given: Array in [[Desk.SANDBOX], [Desk.SANDBOX, "ici"], [Desk.SANDBOX, Desk.REPAIR]]:
@@ -564,6 +686,7 @@ func _check_opening() -> void:
 	DirAccess.copy_absolute(OS.get_executable_path(), stand_in)
 	Versions.engine = ["--headless", "--path", ProjectSettings.globalize_path("res://"), "--script", trial.path_join("acteur.gd")]
 	be("0.2", Versions.place())
+	setting(Versions.OPEN_LAST)
 	Versions.choose("0.1")
 	act("ouvert")
 	OS.set_environment(Instances.GIVEN_COMMON, "x")
@@ -583,18 +706,31 @@ func _check_opening() -> void:
 		await create_timer(0.05).timeout
 	await create_timer(0.3).timeout
 	# L'acteur ne s'est jamais rangé (settle) : comme une version qui plante juste après son signe.
-	check(Versions.door() == "" and Versions.chosen() == "" and Versions.news.contains("0.1 ne s'est pas ouvert") and not FileAccess.file_exists(home.path_join("essai.json")), "it stopped right after its sign: never opened twice, the newest comes back")
+	check(door() == "" and Versions.chosen() == "" and Versions.news == Versions.DID_NOT_OPEN % "0.1", "it stopped right after its sign: never opened twice, the newest comes back")
 	Versions.choose("0.1")
 	write(home.path_join("essai.json"), "{\"version\": \"0.1\"}".to_utf8_buffer())
-	Versions.settle()
-	check(not FileAccess.file_exists(home.path_join("essai.json")) and Versions.door() == "0.1", "really open once: opened again next time")
+	Versions._clear_try("0.1")
+	check(not FileAccess.file_exists(home.path_join("essai.json")) and door() == "0.1", "really open once: opened again next time")
 	# Elle s'arrête sans avoir donné signe de vie.
 	act("muet")
 	Desk.words = PackedStringArray()
 	started = Time.get_ticks_msec()
 	check(not await Versions.go_through(self) and Versions.chosen() == "" and Versions.news.contains("0.1 ne s'est pas ouvert"), "it stops at once: the newest opens, and says so")
-	check(not FileAccess.file_exists(home.path_join("essai.json")), "and leaves no note")
+	check(Versions._failed("0.1") and Versions.door() == "", "and it is known")
 	check(Time.get_ticks_msec() - started < 15000, "without waiting for nothing (%d ms)" % (Time.get_ticks_msec() - started))
+	# Le gardien prend la place à cet instant : elle s'arrête, mais n'y est pour rien.
+	Versions._note_tries("", {})
+	Versions._missed = {}
+	Versions.choose("0.1")
+	var guard := []
+	Versions.launch = func(_path: String, _words: Array) -> int:
+		guard.append(FileAccess.open(home.path_join(Instances.DESK_SIGN + "-1.txt"), FileAccess.WRITE))
+		return OS.create_process("cmd", ["/c", "exit"])
+	check(not await Versions.go_through(self) and Versions.chosen() == "0.1" and not Versions._tries().has("0.1"), "the guard held the place: not the fault of that version")
+	Versions.launch = Versions.run
+	guard[0].close()
+	erase(home.path_join(Instances.DESK_SIGN + "-1.txt"))
+	check(door() == "0.1", "and it opens next time")
 	# Elle tourne, mais ne vient pas.
 	Versions.choose("0.1")
 	act("fige")
@@ -611,6 +747,32 @@ func _check_opening() -> void:
 	check(Time.get_ticks_msec() - started >= 4000 and not OS.is_process_running(pid) and Versions.arrived(pid, started) == -1, "stuck: stopped, never two desks")
 	Versions.wait_ms = usual
 	Versions.engine = []
+
+# Sa ligne, dans les paramètres d'OrbMeka Bureau.
+func _check_setting() -> void:
+	fresh()
+	root.size = Vector2i(1280, 720)
+	var page: Control = load("res://scripts/launcher/desk_options.gd").new()
+	page.online = false
+	root.add_child(page)
+	page.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	# Le titre de l'écran est au-dessus (start_screen.gd).
+	page.offset_top = 66
+	page.use_theme(LauncherTheme.build(1.0, "dark"), "dark")
+	page.open()
+	check(page.opening_buttons[Versions.OPEN_NEWEST].button_pressed and page.opening_note.text == page.OPENING_NOTES[Versions.OPEN_NEWEST], "« La plus récente » at first")
+	for index in range(4):
+		await process_frame
+	check(page.scroll.get_v_scroll_bar().max_value <= page.scroll.get_v_scroll_bar().page, "every line and « Versions » fit in 1280 × 720 (%s of %s)" % [page.scroll.get_v_scroll_bar().max_value, page.scroll.get_v_scroll_bar().page])
+	write(own_settings(), JSON.stringify({"autre": 3}).to_utf8_buffer())
+	page.opening_buttons[Versions.OPEN_LAST].pressed.emit()
+	var kept: Dictionary = JSON.parse_string(bytes(own_settings()).get_string_from_utf8())
+	check(Versions.opens_last() and kept == {"autre": 3.0, Versions.OPENING: Versions.OPEN_LAST} and page.opening_note.text == page.OPENING_NOTES[Versions.OPEN_LAST] and page.opening_buttons[Versions.OPEN_LAST].button_pressed, "« La dernière utilisée »: kept at once, the rest stays")
+	page.choose(page.CLOSES, false)
+	check(Versions.opens_last(), "another setting never changes it")
+	page.opening_buttons[Versions.OPEN_NEWEST].pressed.emit()
+	check(not Versions.opens_last() and page.opening_buttons[Versions.OPEN_NEWEST].button_pressed and not page.opening_buttons[Versions.OPEN_LAST].button_pressed, "and back")
+	page.free()
 
 # Une page avec ces versions-là ; la 0.2 est publiée, la 0.1 ouverte.
 func page_for(versions: RefCounted) -> Control:
@@ -721,6 +883,8 @@ func _check_page_moves() -> void:
 	var works_or_not := func(version: String) -> bool:
 		opened.append([version, Versions.chosen(), Instances._desk_file == null, page.cover.visible])
 		held.append(files_in(home).has(turn))
+		if not works[version]:
+			Versions._missed[version] = true
 		return works[version]
 	page.switch = works_or_not
 	var left := []
@@ -731,7 +895,9 @@ func _check_page_moves() -> void:
 	page.why_stay = Callable()
 	check(Instances.take_desk(), "this desk holds its sign")
 	page.pick("0.10")
+	check(not page.remove_button.visible, "the newest stays")
 	await page.open_version("0.10")
+	check(page.remove_button.visible, "it does not open: it can go at once, to be downloaded again")
 	check(opened == [["0.10", "0.10", true, true]] and left.is_empty() and Versions.chosen() == "0.1" and Instances._desk_file != null and not page.leaving and not page.cover.visible and page.status.text.contains("0.10 ne s'est pas ouvert"), "a version that does not open: this one stays, as before (%s)" % str(opened))
 	opened.clear()
 	check(held == [true] and not files_in(home).has(turn), "the door is held before this desk gives its sign back, until it has it again")
@@ -757,12 +923,20 @@ func _check_page_moves() -> void:
 	check(opened.map(func(each: Array) -> String: return each[0]) == ["0.10", "0.2"] and left == ["0.2"] and Versions.chosen() == "" and Instances._desk_file == null and page.back(), "the newest does not open: the one that already worked does (%s)" % str(opened))
 	Instances.leave_desk()
 	page.free()
+	Versions._missed = {}
 	# Supprimer.
 	Versions.choose("0.1")
 	put("0.0.5")
 	page = page_for(Versions.new())
 	page.pick("0.0.5")
 	check(page.remove_button.visible and page.remove_button.tooltip_text.contains("Ko"), "an old one can go")
+	check(page.state.text.ends_with(Page.THIS_TIME), "an older one: for this time (%s)" % page.state.text)
+	setting(Versions.OPEN_LAST)
+	page.pick("0.0.5")
+	check(page.state.text.ends_with(Page.STAYS), "or for good, as he set it")
+	page.pick("0.10")
+	check(not page.state.text.contains(Page.STAYS), "never said of the newest")
+	page.pick("0.0.5")
 	page.remove_button.pressed.emit()
 	check(not page.rows.has("0.0.5") and Versions.installed() == ["0.10", "0.2", "0.1"] and page.status.text.contains("supprimé"), "gone from this PC")
 	page.pick("0.10")

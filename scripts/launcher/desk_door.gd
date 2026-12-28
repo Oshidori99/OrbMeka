@@ -1,14 +1,17 @@
 extends Node
 # La porte d'OrbMeka Bureau (0.1.3.9, #237) : sa toute première scène. Elle ne charge rien d'avance, pour que le gardien reste léger. Dans l'ordre : le gardien ; un bureau
-# qui finit encore son travail, attendu ; un vieux fichier, alors qu'une version plus récente est là : demandé ; une autre version en train de s'ouvrir, attendue ; la
-# version d'OrbMeka Bureau que le joueur a choisie ; puis seulement ses dossiers, et l'écran.
+# qui finit encore son travail, attendu ; une autre version en train de s'ouvrir, attendue ; la version la plus récente de ce PC, ouverte à la place de celle-ci sans rien
+# demander (0.1.3.11, #496 ; ou la dernière utilisée, selon le réglage) ; puis seulement ses dossiers, et l'écran.
 const Desk = preload("res://scripts/launcher/desk.gd")
 const START := "res://scenes/start.tscn"
 const GUARD := "res://scripts/launcher/desk_guard.gd"
 const VERSIONS := "res://scripts/launcher/desk_versions.gd"
 const INSTANCES := "res://scripts/launcher/instances.gd"
 const FINISH := "res://scripts/launcher/finish_first.gd"
+# Son signe : FinishFirst.FINISHES. D'ici, sans charger ce fichier-là à chaque ouverture pour rien (0,04 s, mesuré).
+const FINISHES := "finit"
 const THEME := "res://scripts/launcher/launcher_theme.gd"
+const LOOK := "res://scripts/menus/look.gd"
 const SETTINGS := "res://scripts/menus/user_settings.gd"
 const QUESTIONS := "res://scripts/launcher/launcher_worlds.gd"
 # Ce qui dure moins ne se dit pas : l'écran clignoterait.
@@ -40,19 +43,14 @@ func _ready() -> void:
 		return
 	var versions: GDScript = load(VERSIONS)
 	var let_in: bool = versions.let_in(passer)
-	var other := "" if let_in else await _ask_newer(versions)
 	if not let_in and not await _wait_for_turn(versions):
 		return
 	# Changer de version peut prendre quelques secondes : dit, si ça dure.
 	get_tree().create_timer(SAY_MS / 1000.0).timeout.connect(func() -> void:
 		if is_instance_valid(self) and screen == null and questions == null:
 			_show_work("OrbMeka Bureau s'ouvre…", ""))
-	var gone := false
-	if other.is_empty():
-		gone = await versions.go_through(get_tree())
-	else:
-		gone = await versions.go_to(other, get_tree())
-	if gone:
+	# Ouvert par une autre version : c'est celle que le joueur veut, même si la porte n'est plus tenue.
+	if await versions.go_through(get_tree(), passer.is_valid_int()):
 		versions.leave_turn()
 		end.call()
 		return
@@ -70,10 +68,11 @@ func _ready() -> void:
 
 # Fermé il y a un instant, il finit de copier ou de ranger (finish_first.gd) : celui-ci attend, puis s'ouvre tout seul. Faux : le joueur a préféré fermer.
 func _wait_for_other() -> bool:
-	var folder: String = load(VERSIONS).folder()
-	var finish: GDScript = load(FINISH)
-	if folder.is_empty() or not finish.working(folder):
+	var versions: GDScript = load(VERSIONS)
+	var folder: String = versions.folder()
+	if folder.is_empty() or not versions.Files.held(folder, FINISHES):
 		return true
+	var finish: GDScript = load(FINISH)
 	# Le gardien, lui, n'ouvre alors pas un deuxième bureau.
 	_waits = finish.Files.hold(folder, finish.WAITS)
 	var done := await _wait_while(func() -> bool: return finish.working(folder), "OrbMeka Bureau finit son travail", "Tu l'as fermé pendant qu'il s'occupait de tes dossiers. Il s'ouvre tout seul juste après.")
@@ -111,20 +110,6 @@ func _forget_questions() -> void:
 	if questions != null:
 		questions.queue_free()
 		questions = null
-
-# Un vieux fichier, alors qu'une version plus récente est sur ce PC : laquelle ouvrir à la place ; "" : celle-ci.
-func _ask_newer(versions: GDScript) -> String:
-	var newer: String = versions.to_offer()
-	if newer.is_empty():
-		return ""
-	var yes := [false]
-	_build()
-	questions.ask(versions.NAME % newer + " est sur ce PC", "Tu viens d'ouvrir un fichier plus ancien : la %s." % versions.mine, [["L'ouvrir", func() -> void: yes[0] = true]], "Rester dans la " + versions.mine)
-	_lead()
-	while questions.visible:
-		await get_tree().process_frame
-	_forget_questions()
-	return newer if yes[0] else ""
 
 func _open() -> void:
 	screen = load(START).instantiate()
@@ -197,18 +182,22 @@ func _build() -> void:
 	_back.add_child(questions)
 	questions.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
-# [thème, taille du texte, des boutons] de l'instance où est le joueur, comme l'écran juste après (start_screen.gd : _follow_look). Seulement lu.
+# [thème, taille du texte, des boutons], comme l'écran juste après (start_screen.gd : _follow_look) : le choix du bureau (#485), et les tailles de l'instance où est le
+# joueur. Seulement lu.
 func _wanted_look() -> Array:
 	var instances: GDScript = load(INSTANCES)
 	var settings: GDScript = load(SETTINGS)
-	var root: String = load(VERSIONS).data().path_join(instances.FOLDER)
+	var versions: GDScript = load(VERSIONS)
+	var root: String = versions.data().path_join(instances.FOLDER)
+	var before: bool = instances.Folders.still
 	instances.Folders.still = true
 	var last := str(instances.Folders.read(root.path_join(instances.CHOICE)).get("choisie", ""))
 	var found: Dictionary = instances.Folders.read(root.path_join(last).path_join(settings.FOLDER).path_join(settings.SettingsFiles.PLACES["video.json"])) if not last.is_empty() else {}
-	instances.Folders.still = false
+	var own: Dictionary = instances.Folders.read(versions.data().path_join(instances.BUREAU).path_join(instances.OWN_FOLDERS.start).path_join(versions.SETTINGS))
+	instances.Folders.still = before
 	var size := func(key: String, usual: float) -> float:
 		return clampf(found[key], settings.SPECS[key].min, settings.SPECS[key].max) / usual if found.get(key) is float else 1.0
-	return [str(found.get("theme_mode", "dark")), size.call("text_px", settings.BASE_TEXT_PX), size.call("element_scale", 100.0)]
+	return [load(LOOK).resolve(load(LOOK).of_desk(own)), size.call("text_px", settings.BASE_TEXT_PX), size.call("element_scale", 100.0)]
 
 func _exit_tree() -> void:
 	if _waits != null:

@@ -11,6 +11,7 @@
 #   py -3.13 tools\essais_versions\essais.py --partie 8      0.1.3.10 : revenir à une ancienne version d'OrbMeka Bureau, même la première, puis à la nouvelle (bureaux.py) : avant chaque nouvelle version du bureau.
 #                                                            D'abord py -3.13 tools\exporter_bureau.py : ses vrais programmes, eux aussi, sont essayés
 #   py -3.13 tools\essais_versions\essais.py --partie 4 --a-activer      en plus, ceux qui attendent un code pas encore écrit (banc.py : CODE_PRET)
+#   py -3.13 tools\essais_versions\essais.py --partie 9      0.1.3.11 (#492) : un monde des « Anciennes versions du jeu » à la Poubelle du bureau, et retour (mondes_anciens.py)
 #   py -3.13 tools\essais_versions\essais.py --actuel 0.1.3.5      le code de ce tag à la place de celui du dépôt : essayer le banc lui-même
 #   py -3.13 tools\essais_versions\essais.py --seulement coupe --coupures 8      tuer le rangement à plus de moments
 #   py -3.13 tools\essais_versions\essais.py --seulement neuf,copies      les noms : @essai(…)
@@ -34,7 +35,7 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 from banc import *
-import allers_retours, banc, instances_0135, instances_0136, instances_0137, instances_0138, instances_0139, bureaux
+import allers_retours, banc, instances_0135, instances_0136, instances_0137, instances_0138, instances_0139, bureaux, mondes_anciens
 
 
 # --- Partie 1 : ce que font les anciennes versions, sans le nouveau code ---
@@ -267,7 +268,7 @@ def orphelin(version, boite):
 
 def lancer(nom, version, garder):
     fonction, _ = ESSAIS_FAITS[nom]
-    boite = Boite(f"{nom}-{version}", f"{COURTS[nom]}{version.replace('.', '')}" if nom in COURTS else "")
+    boite = Boite(f"{nom}-{version}", f"{COURTS[nom]}{version.replace('bureau-', 'b').replace('.', '')}" if nom in COURTS else "")
     try:
         fonction(version, boite)
     except Exception as erreur:
@@ -282,7 +283,7 @@ def lancer(nom, version, garder):
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
     lu = argparse.ArgumentParser()
-    lu.add_argument("--versions", default=",".join(dict.fromkeys([*ANCIENNES, *instances_0137.PUBLIEES, *bureaux.JEUX_DES_BUREAUX])))
+    lu.add_argument("--versions", default=",".join(dict.fromkeys([*ANCIENNES, *instances_0137.PUBLIEES, *bureaux.CODES_DES_BUREAUX, *mondes_anciens.JEUX, *mondes_anciens.AVEC_POUBELLE])))
     lu.add_argument("--seulement", default="")
     lu.add_argument("--sauf", default="", help="ces essais-là ne sont pas lancés")
     lu.add_argument("--partie", type=int, default=0)
@@ -304,7 +305,7 @@ def main():
     banc.A_LA_PLACE = choix.actuel
     allers_retours.COUPURES = choix.coupures
     versions = choix.versions.split(",")
-    partie = lambda n: 2 if n in allers_retours.NOMS_ICI else 3 if n in instances_0135.NOMS_ICI else 4 if n in instances_0136.NOMS_ICI else 5 if n in instances_0137.NOMS_ICI else 6 if n in instances_0138.NOMS_ICI else 7 if n in instances_0139.NOMS_ICI else 8 if n in bureaux.NOMS_ICI else 1
+    partie = lambda n: 2 if n in allers_retours.NOMS_ICI else 3 if n in instances_0135.NOMS_ICI else 4 if n in instances_0136.NOMS_ICI else 5 if n in instances_0137.NOMS_ICI else 6 if n in instances_0138.NOMS_ICI else 7 if n in instances_0139.NOMS_ICI else 8 if n in bureaux.NOMS_ICI else 9 if n in mondes_anciens.NOMS_ICI else 1
     pas_pret = lambda n: attend(n) and not choix.a_activer
     sautes = choix.sauf.split(",") if choix.sauf else []
     inconnus = [n for n in sautes + (choix.seulement.split(",") if choix.seulement else []) if n not in ESSAIS_FAITS]
@@ -312,7 +313,7 @@ def main():
         raise SystemExit(f"essai inconnu : {', '.join(inconnus)}")
     voulus = [n for n in ESSAIS_FAITS if not pas_pret(n) and n not in sautes and (n in choix.seulement.split(",") if choix.seulement else choix.partie in (0, partie(n)))]
     # Le code du dépôt, peut-être à moitié écrit : seulement pour les essais qui s'en servent.
-    for version in ANCIENNES + instances_0137.PUBLIEES + bureaux.JEUX_DES_BUREAUX + ([ACTUEL] if any(partie(n) in (2, 8) or n in A_ACTIVER for n in voulus) else []):
+    for version in ANCIENNES + instances_0137.PUBLIEES + bureaux.CODES_DES_BUREAUX + (mondes_anciens.JEUX + mondes_anciens.AVEC_POUBELLE if any(partie(n) == 9 for n in voulus) else []) + ([ACTUEL] if any(partie(n) in (2, 8, 9) or n in A_ACTIVER for n in voulus) else []):
         preparer(version)
     # Le code de chaque version est aussi le dossier courant du jeu lancé : ce qu'une adresse vide abîmerait se voit là, et dans le projet.
     codes = {d.name: photo(d) for d in CODES.iterdir()}

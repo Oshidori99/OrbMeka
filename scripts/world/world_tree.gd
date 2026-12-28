@@ -24,6 +24,10 @@ var folders: Array = []:
 var _rules := {}
 # Ce qui est là, mais ne peut pas s'ouvrir ici : [{"id", "name", "place", "folder": son adresse ("" : introuvable), "why": "future", "damaged", "deep" ou "lost"}].
 var blocked: Array = []
+# Parmi eux, les noms de ceux dont un autre programme tient le monde.json : rien n'est changé, il se relira.
+var held: Array = []
+# La liste (worlds.json) était tenue pendant la lecture : jamais récrite avant d'être relue (_list_again).
+var _list_held := false
 # Où créer le prochain monde (le dossier ouvert à l'écran).
 var create_in := ""
 # Anciens mondes ramenés par le joueur directement dans mondes/ : jamais rangés tout seuls.
@@ -37,12 +41,18 @@ var _written := {}
 var _extras := {}
 # Les choix d'une version plus récente, montrés ici comme le choix d'origine, mais jamais oubliés : {identifiant: {réglage: [le vrai, celui qu'on montre]}}.
 var _newer := {}
+# Vrai : ces mondes viennent peut-être d'une version plus récente (world_layout.gd : careful). Tout ce que celle-ci ne comprend pas y reste, d'un genre inconnu compris
+# (0.1.3.11, #495) : _bases, ce que disait chaque monde.json, et _said, chaque ligne de la liste.
+var _careful := false
+var _bases := {}
+var _said := {}
 # Vrai pendant la lecture : chaque monde vient d'être vu à sa place, mais son monde.json ne dit pas encore tout (identifiant en double, fichier refait).
 var _reading := false
 
 func _load_worlds() -> void:
 	data = storage_path.get_base_dir()
 	worlds_root = Folders.worlds_root(data)
+	_careful = Layout.careful(data)
 	if Folders.unsettled(data) and not Layout.settle(data):
 		_tell("Des mondes ne sont pas encore rangés : %s Rien n'est perdu, le jeu réessaiera." % Layout.last_error)
 	Layout.name_copies(data)
@@ -69,11 +79,14 @@ func reload() -> void:
 func _read_folders() -> void:
 	places = {}
 	blocked = []
+	held = []
+	_list_held = false
 	_lost = []
 	_apart = []
 	_written = {}
 	_extras = {}
 	_newer = {}
+	_bases = {}
 	Folders.set_property(data, "", {})
 	for name: String in _names_at(worlds_root):
 		if name.begins_with(GOING):
@@ -89,6 +102,7 @@ func _read_folders() -> void:
 	var kept_there: Variant = Folders.property(data, "").get(Folders.STAY)
 	stays = kept_there.filter(func(id: Variant) -> bool: return id is String) if kept_there is Array else []
 	var lines := _lines()
+	_said = lines if _careful else {}
 	var ids := {}
 	# Les mondes dont la fiche se lit en entier, où qu'ils soient : leur ligne n'est pour aucun autre (0.1.3.7, #470 : deux dossiers échangés dans l'explorateur).
 	var known := {}
@@ -103,12 +117,25 @@ func _read_folders() -> void:
 		var at_root: bool = each.inside.is_empty()
 		var base: Dictionary = each.base
 		var line: Dictionary = lines.get(str(base.get("id", "")), {})
-		if each.state == "damaged" and at_root:
+		if each.held:
+			# Ni mis de côté, ni refait d'après sa ligne, qui dit moins que lui.
+			line = _line_at(lines, name, ids.merged(known)) if at_root else {}
+			held.append(str(line.get("name", name)))
+			blocked.append({"id": str(line.get("id", each.path)), "name": held.back(), "place": each.inside, "folder": folder, "why": "damaged"})
+			ids[blocked.back().id] = true
+			if not line.is_empty():
+				_apart.append(line)
+			continue
+		if each.state == "damaged" and at_root and _careful and not base.is_empty() and _is_later(folder):
+			# Elle se lit, mais cette version ne la comprend pas : jamais refaite.
+			line = {}
+		elif each.state == "damaged" and at_root:
 			line = _line_at(lines, name, ids.merged(known))
 			_set_aside(folder, line)
 		# La liste n'est plus à jour que ce monde que si une autre version l'a écrit (elle y garde ce que monde.json oublie).
 		var whole := Store.item_of(base)
-		whole.merge(line, at_root and not base.get(Store.PLACE) is String)
+		if not _careful or not base.get(Store.PLACE) is String:
+			whole.merge(line, at_root and not base.get(Store.PLACE) is String)
 		var item := _item_from(whole)
 		if each.state in ["deep", "mixed"] or item.is_empty() or not Store.valid_id(item.id):
 			var id := str(base.get("id", line.get("id", "")))
@@ -125,7 +152,9 @@ func _read_folders() -> void:
 		item.folder = name
 		places[item.id] = each.inside
 		_extras[item.id] = Store.extras_of(base)
-		_newer[item.id] = _unknown_choices(whole, item)
+		_newer[item.id] = _not_understood(whole, item) if _careful else _unknown_choices(whole, item)
+		if _careful and each.state != "damaged":
+			_bases[item.id] = base
 		if Store.same_json(base, _whole(item)):
 			_written[item.id] = item.duplicate(true)
 		loaded.append(item)
@@ -143,6 +172,8 @@ func _read_folders() -> void:
 		if not ids.has(id):
 			_lost.append(lines[id])
 			blocked.append({"id": id, "name": str(lines[id].get("name", id)), "place": "", "folder": "", "why": "lost"})
+	if not held.is_empty():
+		_tell("« %s » : un autre programme s'en sert. Rien n'y est changé ; rouvre « Mes mondes » dans un instant." % " », « ".join(held))
 	# Ce qui a changé dans l'explorateur est noté tout de suite : la liste ne nomme plus que ce qui est vraiment là.
 	_reading = true
 	if not _save_worlds():
@@ -170,7 +201,13 @@ func _lines() -> Dictionary:
 	var result := {}
 	if not FileAccess.file_exists(storage_path):
 		return result
-	var saved: Variant = Folders.read(storage_path).get("worlds")
+	var whole := Folders.read(storage_path)
+	if whole.is_empty() and Store.Files.only_held(storage_path):
+		whole = Folders.read(storage_path)
+		_list_held = whole.is_empty()
+		if _list_held:
+			return result
+	var saved: Variant = whole.get("worlds")
 	if not saved is Array:
 		var kept := storage_path + ".illisible-" + Time.get_datetime_string_from_system().replace(":", "-")
 		DirAccess.rename_absolute(ProjectSettings.globalize_path(storage_path), ProjectSettings.globalize_path(kept))
@@ -237,13 +274,54 @@ static func _unknown_choices(whole: Dictionary, item: Dictionary) -> Dictionary:
 			result[key] = [whole[key], item.get(key)]
 	return result
 
+# Pareil, pour tout ce que _entry change ou oublie : {réglage: [le vrai, celui qu'on montre]}, ou {réglage: {ce qu'il contient: [le vrai, celui qu'on montre]}}.
+static func _not_understood(whole: Dictionary, item: Dictionary) -> Dictionary:
+	var result := {}
+	for key: String in whole:
+		if key in ["id", "name", "folder"] or _same(whole[key], item.get(key)):
+			continue
+		if whole[key] is Dictionary and (item.get(key) is Dictionary or not item.has(key)):
+			var shown: Dictionary = item.get(key, {})
+			result[key] = {}
+			for inside: Variant in whole[key]:
+				if not shown.has(inside) or not _same(whole[key][inside], shown[inside]):
+					result[key][inside] = [whole[key][inside], shown.get(inside)]
+		else:
+			result[key] = [whole[key], item.get(key)]
+	return result
+
+# Deux valeurs de genres différents ne se comparent pas : dans une liste, si.
+static func _same(one: Variant, other: Variant) -> bool:
+	return (typeof(one) == typeof(other) and one == other) or Store.same_json([one], [other])
+
+static func _put_in(result: Dictionary, choices: Dictionary) -> void:
+	for key: String in choices:
+		if choices[key] is Array:
+			if _same(result.get(key), choices[key][1]):
+				result[key] = choices[key][0]
+			continue
+		if not result.has(key):
+			result[key] = {}
+		for inside: Variant in choices[key] if result[key] is Dictionary else {}:
+			if _same(result[key].get(inside), choices[key][inside][1]):
+				result[key][inside] = choices[key][inside][0]
+
+# item : la ligne d'une ancienne liste ; said : ce que dit monde.json. Ce que cette version n'y comprend pas revient, sauf ce qui a été changé là-bas (world_layout.gd).
+static func give_back(item: Dictionary, said: Dictionary) -> void:
+	var understood := _item_from(said)
+	if not understood.is_empty():
+		_put_in(item, _not_understood(said, understood))
+
+# Une version plus récente que celle-ci a ouvert ce monde, ou on ne le sait plus.
+static func _is_later(folder: String) -> bool:
+	var stats: Dictionary = Copies.WorldMetadata.read_stats(folder)
+	var version: String = Copies.WorldMetadata.world_version(stats)
+	return Layout.Launcher.older(Layout.Launcher.current_version(), version) if not stats.is_empty() else FileAccess.file_exists(folder.path_join(Copies.WorldMetadata.STATS_FILE))
+
 # Un monde tel qu'il s'écrit : un choix d'une version plus récente reste, tant que le joueur n'en fait pas un autre.
 func _as_kept(item: Dictionary) -> Dictionary:
 	var result := item.duplicate(true)
-	var choices: Dictionary = _newer.get(item.id, {})
-	for key: String in choices:
-		if item.get(key) == choices[key][1]:
-			result[key] = choices[key][0]
+	_put_in(result, _newer.get(item.id, {}))
 	return result
 
 # Le dossier principal copié dans l'explorateur : un seul le reste.
@@ -284,6 +362,10 @@ func _new_id(taken: Dictionary) -> String:
 	return id
 
 func _whole(item: Dictionary) -> Dictionary:
+	if _bases.has(item.id):
+		var base: Dictionary = _bases[item.id].duplicate()
+		base.erase(Store.NEXT)
+		return Copies.whole_base(_as_kept(item), base).merged(base)
 	return Store.full_base(_as_kept(item), _extras.get(item.id, {}))
 
 # --- Écrire ---
@@ -329,13 +411,55 @@ func _rows(without := "") -> Array:
 	for item in worlds:
 		if item.id != without and places.get(item.id, create_in).is_empty():
 			var row := _as_kept(item)
+			row.merge(_said.get(item.id, {}))
 			row.name = Copies._free_name(row.name, names)
 			names.append(row.name.to_lower())
 			rows.append(row)
 	return rows + (_apart + _lost + unreadable_worlds).filter(func(row: Variant) -> bool: return without.is_empty() or not row is Dictionary or str(row.get("id", "")) != without)
 
+const LIST_HELD := "La liste des mondes est utilisée par un autre programme : réessaie dans un instant."
+
+# Tenue pendant la lecture, la liste se lit-elle maintenant, sans rien dire de plus ? Ses lignes sans dossier, ou de mondes d'une version plus récente, ne sont
+# gardées nulle part ailleurs : retrouvées ici, elles seront dans le prochain enregistrement.
+func _list_again() -> bool:
+	var saved: Variant = Folders.read(storage_path).get("worlds")
+	if not saved is Array:
+		if Store.Files.only_held(storage_path):
+			return false
+		if FileAccess.file_exists(storage_path):
+			Store.Files.set_aside(storage_path)
+		saved = []
+	_list_held = false
+	var before := (_apart + _lost + unreadable_worlds).size()
+	for line: Variant in saved:
+		if not line is Dictionary or not line.get("id") is String or not line.get("name") is String:
+			unreadable_worlds.append(line)
+		elif blocked.any(func(each: Dictionary) -> bool: return each.id == line.id):
+			_apart.append(line)
+		elif find_world(line.id).is_empty() and not DirAccess.dir_exists_absolute(worlds_root.path_join(str(line.get("folder", line.id)))):
+			_lost.append(line)
+	return (_apart + _lost + unreadable_worlds).size() == before
+
 # Rien n'a changé : le fichier reste tel quel.
 func _write_list(lines: Array) -> bool:
+	if _list_held and not _list_again():
+		last_error = LIST_HELD
+		return false
+	if _careful:
+		# Ce que la liste dit d'autre reste aussi. Une version d'avant les vrais dossiers refuse un autre numéro que 1.
+		var kept := Folders.read(storage_path)
+		if kept.is_empty() and Store.Files.only_held(storage_path):
+			last_error = LIST_HELD
+			return false
+		var number: Variant = 1 if Folders.during == data else kept.get("version", 1)
+		if FileAccess.file_exists(storage_path) and _same([kept.get("worlds"), kept.get("version")], [lines, number]):
+			return true
+		kept.merge({"version": number, "worlds": lines}, true)
+		last_error = "Impossible d'enregistrer la liste des mondes."
+		if not Copies._write_index(storage_path, kept):
+			return false
+		last_error = ""
+		return true
 	return (FileAccess.file_exists(storage_path) and FileAccess.get_file_as_string(storage_path) == _list_text(lines)) or super(lines)
 
 # Les copies savent où est leur monde (il a pu changer de nom ou de dossier) : une reprise coupée au milieu s'en sert. Déjà noté ainsi : rien à relire (0.1.3.7,
@@ -361,7 +485,10 @@ func _write_names() -> bool:
 	for each: Dictionary in blocked:
 		if each.why != "lost" and not each.id in listed:
 			paths.append(Folders.inside(data, each.folder))
-	return Folders.write_names(data, paths)
+	if Folders.write_names(data, paths):
+		return true
+	last_error = "Impossible d'enregistrer la liste des mondes."
+	return false
 
 func world_folder(id: String) -> String:
 	for item in worlds:
@@ -895,6 +1022,9 @@ func take_out() -> bool:
 		again = false
 		for each: Dictionary in worlds.map(func(item: Dictionary) -> Dictionary: return {"name": item.name, "folder": _item_folder(item)}) + blocked:
 			var found := Folders.inner_worlds(each.folder) if not each.folder.is_empty() else []
+			if Layout.later(data):
+				# Du terrain sans fiche y est à ce monde, rangé comme cette version ne le connaît pas (0.1.3.11, #495).
+				found = found.filter(func(path: String) -> bool: return not Folders.read(each.folder.path_join(path).path_join(Store.BASE_FILE)).is_empty())
 			if found.is_empty():
 				continue
 			var from: String = each.folder.path_join(found[0])

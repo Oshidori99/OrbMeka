@@ -1,7 +1,7 @@
 extends SceneTree
 # 0.1.2.1 (#424) : Paramètres : la colonne normale, puis chaque sous-menu demandé (tous par défaut), sans ouvrir de monde.
 # Fenêtre hors écran, sans clavier ni souris (jamais capturée), réglages d'essai :
-#   & '<Godot>' --path . --position 20000,20000 --resolution 1280x720 --script res://tools/capture_parametres.gd -- <dossier> [taille du texte] [thème] [dossiers des Paramètres, séparés par des virgules]
+#   & '<Godot>' --path . --position 20000,20000 --resolution 1280x720 --script res://tools/capture_parametres.gd -- <dossier> [taille du texte] [thème] [dossiers des Paramètres, séparés par des virgules] [réponse de Windows pour le thème « auto » : dark ou light]
 # Rendu du Web : ajouter --rendering-method gl_compatibility.
 const Essais = preload("res://tools/essais.gd")
 
@@ -30,6 +30,8 @@ func _run() -> void:
 		app.settings.values.text_px = float(args[1])
 	if args.size() > 2:
 		app.settings.values.theme_mode = args[2]
+	if args.size() > 4:
+		load("res://scripts/menus/look.gd").pretend(args[4])
 	app.catalog = load("res://scripts/world/world_catalog.gd").new(trial.path_join("mondes.json"))
 	app._world_asked = true
 	root.add_child(app)
@@ -43,6 +45,11 @@ func _run() -> void:
 			if not page_name.is_empty():
 				app.show_settings_page(page_name)
 			await shot(folder, "parametres_%s_%s" % [section, page_name.to_lower().replace(" ", "_")])
+			# Une page plus haute que la fenêtre : son bas aussi.
+			var bar: VScrollBar = app.settings_scroll.get_v_scroll_bar()
+			if bar.max_value > bar.page + 1.0:
+				app.settings_scroll.scroll_vertical = int(bar.max_value)
+				await shot(folder, "parametres_%s_%s_bas" % [section, page_name.to_lower().replace(" ", "_")])
 	app.queue_free()
 	await process_frame
 	Essais.effacer(trial_name)

@@ -6,7 +6,9 @@ const Folders = preload("res://scripts/launcher/world_folders.gd")
 const LauncherTheme = preload("res://scripts/launcher/launcher_theme.gd")
 const MenuImages = preload("res://scripts/menus/menu_images.gd")
 const ShortcutFile = preload("res://scripts/launcher/shortcut.gd")
-const FILE := "bureau.json"
+const Versions = preload("res://scripts/launcher/desk_versions.gd")
+const Look = preload("res://scripts/menus/look.gd")
+const FILE := Versions.SETTINGS
 # Oui au départ : pendant la partie, il ne reste que son gardien, bien plus léger.
 const CLOSES := "fermer_quand_le_jeu_s_ouvre"
 # Oui au départ (demande de l'utilisateur) : comme avant, on revient au bureau en quittant le jeu. Le même réglage est dans les Paramètres du jeu.
@@ -26,8 +28,15 @@ const VOLUME_WORDS := "Sons des boutons d'OrbMeka Bureau"
 const VOLUME_WAIT := 0.25
 const VERSIONS := "Versions d'OrbMeka Bureau"
 const VERSIONS_PAGE := "res://scripts/launcher/desk_versions_page.gd"
-const STORAGE := "Stockage"
-const STORAGE_PAGE := "res://scripts/launcher/storage_page.gd"
+# Sombre ou clair (0.1.3.11, #485, choix de l'utilisateur) : le bureau a son choix à lui, « Automatique » au départ. Un bureau d'avant ne lit pas cette clé, et la garde.
+const LOOK := Look.DESK_KEY
+const LOOK_WORDS := "Apparence d'OrbMeka Bureau"
+const LOOKS := {"dark": "Sombre", "light": "Clair", "auto": "Automatique"}
+const LOOK_NOTES := {"dark": "Toujours sombre.", "light": "Toujours clair.", "auto": "Comme Windows, et ça suit quand il change."}
+# Quelle version s'ouvre (0.1.3.11, #496, demande de l'utilisateur) : lu par la porte (desk_versions.gd : opens_last), avant tout le reste.
+const OPENING_WORDS := "Version à l'ouverture d'OrbMeka Bureau"
+const OPENINGS := {Versions.OPEN_NEWEST: "La plus récente", Versions.OPEN_LAST: "La dernière utilisée"}
+const OPENING_NOTES := {Versions.OPEN_NEWEST: "Toujours la plus récente de ce PC.", Versions.OPEN_LAST: "Même une ancienne, choisie dans « Versions d'OrbMeka Bureau »."}
 const NOT_KEPT := "Ce choix n'a pas pu être enregistré. Réessaie."
 const PICTURE := 62.0
 const GRABBER := 24
@@ -38,9 +47,8 @@ signal moved(version: String)
 signal titled(words: String)
 # Pendant qu'on règle ; still : le curseur ne bouge plus.
 signal volume_changed(percent: float, still: bool)
-# Demandés par « Stockage » (storage_page.gd).
-signal go(page: String, instance: String)
-signal back_up_wanted
+# Sombre, clair ou automatique : déjà gardé.
+signal look_changed
 
 # Donnés à la page des versions (desk_versions_page.gd).
 var why_stay := Callable()
@@ -53,8 +61,12 @@ var volume_note: Label
 var _volume_timer: Timer
 var versions_button: Button
 var versions_page: Control
-var storage_button: Button
-var storage_page: Control
+# {"dark", "light", "auto": son bouton}, et la petite phrase.
+var look_buttons := {}
+var look_note: Label
+# Les mêmes, pour la version à l'ouverture.
+var opening_buttons := {}
+var opening_note: Label
 var _mode := "dark"
 
 static func read(key: String, default: Variant) -> Variant:
@@ -80,6 +92,10 @@ static func volume() -> float:
 	var kept: Variant = read(VOLUME, VOLUME_BASE)
 	return clampf(kept, 0.0, 100.0) if kept is float or kept is int else VOLUME_BASE
 
+# « dark », « light » ou « auto » (look.gd : of_desk, resolve).
+static func look() -> String:
+	return Look.of_desk(Folders.read(_file()) if Instances.on() else {})
+
 static func _file() -> String:
 	return Instances.own_settings("start").path_join(FILE)
 
@@ -96,17 +112,19 @@ func _ready() -> void:
 	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.add_child(center)
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 16)
+	# Tout tient en 1280 × 720 ; plus petit, ou avec un grand texte, la page défile.
+	column.add_theme_constant_override("separation", 8)
 	center.add_child(column)
 	for each: Dictionary in ROWS:
 		_add_row(each, column)
+	_add_look(column)
+	_add_opening(column)
 	_add_volume(column)
 	var more := HFlowContainer.new()
 	more.alignment = FlowContainer.ALIGNMENT_CENTER
 	more.add_theme_constant_override("h_separation", 16)
 	more.add_theme_constant_override("v_separation", 10)
 	column.add_child(more)
-	storage_button = _page_button(STORAGE, "launcher_stockage", open_storage, more)
 	versions_button = _page_button(VERSIONS, "launcher_sur_pc", open_versions, more)
 	resized.connect(func() -> void: column.custom_minimum_size.x = minf(size.x - 60.0, 980.0))
 
@@ -136,6 +154,51 @@ func _add_row(about: Dictionary, parent: Node) -> void:
 		row.line.add_child(button)
 		row[each[0]] = button
 	rows[about.key] = row
+
+func _add_look(parent: Node) -> void:
+	var image := "reglage_apparence" if MenuImages.texture("reglage_apparence") != null else "reglage_generaux"
+	look_note = _add_choices(image, LOOK_WORDS, LOOKS, choose_look, look_buttons, parent)
+
+func _add_opening(parent: Node) -> void:
+	opening_note = _add_choices("launcher_version_ici", OPENING_WORDS, OPENINGS, choose_opening, opening_buttons, parent)
+
+# Une ligne avec un bouton par choix ({valeur: son nom}), rangés dans buttons ; rend la petite phrase.
+func _add_choices(image: String, title: String, choices: Dictionary, action: Callable, buttons: Dictionary, parent: Node) -> Label:
+	var row := _add_line(image, title, parent)
+	var group := ButtonGroup.new()
+	for value: String in choices:
+		var button := Button.new()
+		button.text = choices[value]
+		button.accessibility_name = "%s : %s" % [title, choices[value]]
+		button.toggle_mode = true
+		button.button_group = group
+		button.custom_minimum_size = Vector2(84, 50)
+		button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		button.pressed.connect(action.bind(value))
+		row.line.add_child(button)
+		buttons[value] = button
+	return row.note
+
+func choose_opening(value: String) -> void:
+	_show_opening("" if write(Versions.OPENING, value) else NOT_KEPT)
+
+func _show_opening(wrong := "") -> void:
+	var now := Versions.OPEN_LAST if Versions.opens_last() else Versions.OPEN_NEWEST
+	for value: String in opening_buttons:
+		opening_buttons[value].set_pressed_no_signal(value == now)
+	opening_note.text = wrong if not wrong.is_empty() else OPENING_NOTES[now]
+
+func choose_look(mode: String) -> void:
+	var kept := write(LOOK, mode)
+	_show_look("" if kept else NOT_KEPT)
+	if kept:
+		look_changed.emit()
+
+func _show_look(wrong := "") -> void:
+	var now := look()
+	for mode: String in look_buttons:
+		look_buttons[mode].set_pressed_no_signal(mode == now)
+	look_note.text = wrong if not wrong.is_empty() else LOOK_NOTES[now]
 
 # {"line": où mettre les boutons, "note": la petite phrase}.
 func _add_line(image: String, title: String, parent: Node) -> Dictionary:
@@ -205,16 +268,15 @@ func _label(text: String, parent: Node) -> Label:
 func use_theme(made: Theme, mode: String) -> void:
 	theme = made
 	_mode = mode
-	for note: Label in rows.values().map(func(row: Dictionary) -> Label: return row.note) + [volume_note]:
+	for note: Label in rows.values().map(func(row: Dictionary) -> Label: return row.note) + [volume_note, look_note, opening_note]:
 		note.add_theme_color_override("font_color", get_theme_color("default_color", "OrbNote"))
 		note.add_theme_font_size_override("font_size", get_theme_font_size("normal_font_size", "OrbNote"))
 	# Celui du thème est blanc : on ne le voit pas en clair.
 	var grabber := _round(LauncherTheme.palette(mode).chosen_edge)
 	for state in ["grabber", "grabber_highlight"]:
 		volume_bar.add_theme_icon_override(state, grabber)
-	for page: Control in [versions_page, storage_page]:
-		if page != null:
-			page.use_theme(made, mode)
+	if versions_page != null:
+		versions_page.use_theme(made, mode)
 
 static func _round(color: Color) -> GradientTexture2D:
 	var made := GradientTexture2D.new()
@@ -232,6 +294,8 @@ func open() -> void:
 	_show_page(null)
 	for about: Dictionary in ROWS:
 		_show_row(about)
+	_show_look()
+	_show_opening()
 	if _volume_timer.is_stopped():
 		volume_bar.set_value_no_signal(volume())
 		_show_volume(volume_bar.value)
@@ -255,26 +319,13 @@ func choose(key: String, on: bool) -> void:
 			_show_row(about, wrong)
 
 func focus_first() -> void:
-	for page: Control in [versions_page, storage_page]:
-		if page != null and page.visible:
-			page.focus_first()
-			return
+	if versions_page != null and versions_page.visible:
+		versions_page.focus_first()
+		return
 	var first: Dictionary = rows[CLOSES]
 	(first.yes if first.yes.button_pressed else first.no).grab_focus()
 
-# --- « Stockage » et « Versions d'OrbMeka Bureau », sur la même page (storage_page.gd, desk_versions_page.gd) ---
-
-func open_storage() -> void:
-	if storage_page == null:
-		storage_page = load(STORAGE_PAGE).new()
-		add_child(storage_page)
-		storage_page.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		storage_page.go.connect(func(page: String, instance: String) -> void: go.emit(page, instance))
-		storage_page.back_up_wanted.connect(func() -> void: back_up_wanted.emit())
-		storage_page.use_theme(theme, _mode)
-	_show_page(storage_page, STORAGE)
-	storage_page.open()
-	storage_page.focus_first()
+# --- « Versions d'OrbMeka Bureau », sur la même page (desk_versions_page.gd) ---
 
 func open_versions() -> void:
 	if versions_page == null:
@@ -292,23 +343,19 @@ func open_versions() -> void:
 # null : les réglages.
 func _show_page(shown: Control, title := "") -> void:
 	scroll.visible = shown == null
-	for page: Control in [versions_page, storage_page]:
-		if page != null:
-			page.visible = page == shown
+	if versions_page != null:
+		versions_page.visible = versions_page == shown
 	titled.emit(title)
 
 # Pour « Je finis de … » : poser une version d'OrbMeka Bureau déjà téléchargée. Le téléchargement, lui, s'arrête sans rien abîmer.
 func busy_with() -> String:
-	if storage_page != null and not storage_page.busy_with().is_empty():
-		return storage_page.busy_with()
 	return "poser la nouvelle version d'OrbMeka Bureau" if versions_page != null and versions_page.busy() and versions_page.versions.step == "unpack" else ""
 
 # La flèche, ou Échap. Faux : rien à refermer, la page peut s'en aller.
 func back() -> bool:
-	for each: Array in [[versions_page, versions_button], [storage_page, storage_button]]:
-		if each[0] != null and each[0].visible:
-			if not each[0].back():
-				_show_page(null)
-				each[1].grab_focus()
-			return true
-	return false
+	if versions_page == null or not versions_page.visible:
+		return false
+	if not versions_page.back():
+		_show_page(null)
+		versions_button.grab_focus()
+	return true

@@ -63,12 +63,14 @@ static func seen(report: Dictionary) -> void:
 	if changed:
 		_keep(list)
 
+# Ceux des instances d'un autre joueur ne se montrent pas (#271) : ils attendent qu'il soit là. look les écrit tous, et _names cache les noms de tous.
 # Le plus récent d'abord : {"file", "path", "date", "version", "instance" (son dossier ; "" : aucune), "known" (elle est encore là), "world", "saved", "seen", "text"}.
 static func all() -> Array:
 	var result := []
 	if not _ready():
 		return result
 	var list := _list()
+	var players := Instances.Players.view()
 	for file: String in _reports():
 		var path := folder().path_join(file)
 		var text := Files.text_of(path)
@@ -76,6 +78,8 @@ static func all() -> Array:
 		var note: Dictionary = kept if kept is Dictionary else {}
 		var inside := str(note.get("instance", ""))
 		var instance := Instances.root.path_join(inside) if not inside.is_empty() else ""
+		if not Instances._shown(instance, players):
+			continue
 		result.append({"file": file, "path": path, "text": text, "date": _whole(note.get("date"), _date_of(file)), "version": str(note.get("version", _line_of(text, VERSION_LINE))),
 			"instance": instance, "known": not instance.is_empty() and Instances.is_instance(instance), "world": note.get("monde") == true, "saved": _whole(note.get("enregistre"), 0),
 			# La liste a été perdue : seulement s'il vient d'arriver, sinon le bureau s'ouvrirait sur un vieux rapport.
@@ -335,10 +339,14 @@ static func _shorten(text: String, start: String, by: String) -> String:
 		at = found.get_end()
 	return result + text.substr(at)
 
-# Les noms que le joueur a donnés : ses instances, leurs dossiers, ses mondes et les leurs, ses pinceaux et les leurs.
+# Les noms que le joueur a donnés : les pseudos, ses instances, leurs dossiers, leurs raccourcis, ses mondes et les leurs, ses pinceaux et les leurs.
 static func _names(world: String) -> Array:
 	var result := {world: true}
+	for player: Dictionary in Instances.Players.all():
+		result[player.name] = true
 	for path: String in Instances._all():
+		for file: String in Folders.names_in(path.path_join("raccourcis"), true):
+			result[file.get_slice(".raccourci.json", 0)] = true
 		result[Instances.name_of(path)] = true
 		for part: String in path.trim_prefix(Instances.root + "/").split("/"):
 			result[part] = true

@@ -109,6 +109,7 @@ func forget() -> void:
 	Start._played_once = false
 	Start._play_after = false
 	Start._from = "start"
+	Start._came_at = -Start.PAUSE_MS
 	closed = 0
 
 func open_program(home: String, desk := true, words := []) -> void:
@@ -177,9 +178,11 @@ func _run() -> void:
 	if Launcher.supported():
 		await _check_desk()
 		await _check_options()
+		await _check_locked()
 		await _check_words()
 		await _check_play()
 		await _check_after()
+		await _check_blue_cross()
 		await _check_cross()
 		await _check_what_counts()
 		await _check_stuck()
@@ -213,7 +216,7 @@ func _check_desk() -> void:
 	check(screen.quit_button.tooltip_text == "Fermer OrbMeka Bureau", "the cross says what it closes")
 	check(screen.tile_notes.launcher.text.contains("Launcher : " + Desk.APPS.launcher) and screen.tile_notes.launcher.text.contains("Version du jeu : " + Instances.version_of(Instances.chosen)), "under the rocket: the launcher's version, then the game's: " + screen.tile_notes.launcher.text.replace("\n", " / "))
 	await _check_under_instances()
-	var names := {"start": "OrbMeka Bureau " + Desk.VERSION, "instances": "Instances " + Desk.APPS.instances, "launcher": "Launcher " + Desk.APPS.launcher, "trash": "Poubelle " + Desk.APPS.trash, "crash": "Rapport de plantage " + Desk.APPS.crash, "repair": "Réparer " + Desk.APPS.repair, "mods": "Mods " + Desk.APPS.mods}
+	var names := {"start": "OrbMeka Bureau " + Desk.VERSION, "instances": "Instances " + Desk.APPS.instances, "launcher": "Launcher " + Desk.APPS.launcher, "trash": "Poubelle " + Desk.APPS.trash, "crash": "Rapport de plantage " + Desk.APPS.crash, "repair": "Réparer " + Desk.APPS.repair, "storage": "Stockage " + Desk.APPS.storage, "mods": "Mods " + Desk.APPS.mods}
 	for id: String in names:
 		screen.choose(id) if id != "start" else screen.open("start")
 		for frame in range(3):
@@ -287,6 +290,63 @@ func _check_options() -> void:
 	await key(KEY_ESCAPE)
 	check(screen.page == "start", "then to the panels")
 
+# --- Fermé par un code : « Réparer », par son raccourci, s'ouvre quand même, et lui seul ---
+
+func _check_locked() -> void:
+	var home := pc("code")
+	await open_program(home)
+	var players: GDScript = Instances.Players
+	var lea := Instances.add_player("Léa")
+	check(players.set_code(players.first(), "0000") and players.set_code(lea, "1234") and Instances.choose_player(lea), "two players, each one with a code " + Instances.last_error)
+	players.entered = ""
+	await open_program(home)
+	check(screen.page == "players" and players.locked(), "opened as usual: her code first")
+	check(cross_now() != null and is_blue(cross_now()) and cross_now().tooltip_text == "Fermer OrbMeka Bureau", "no desk to go back to: its cross closes, so it is blue, and says it")
+	screen.choose("repair")
+	check(screen.page == "players", "even for « Réparer »")
+	await open_program(home, true, [Desk.REPAIR])
+	check(screen.page == "options" and screen.options_of == "repair" and players.locked(), "by its shortcut: « Réparer », without any code")
+	for each: String in ["start", "launcher", "instances", "trash", "crash", "storage", "mods"]:
+		screen.open_options("repair")
+		screen.open(each)
+		check(screen.page == "players" and not screen.home.visible and (screen.instances_page == null or not screen.instances_page.visible) and (screen.launcher_page == null or not screen.launcher_page.visible) and not screen.storage.visible, "nothing else: « %s » asks for the code" % each)
+	for each: String in ["start", "launcher", "instances", "trash"]:
+		screen.open_options("repair")
+		screen.open_options(each)
+		check(screen.page == "players", "nor the settings of « %s »" % each)
+	screen.open_options("repair")
+	check(screen.page == "options" and screen.options_of == "repair", "and back to it")
+	screen.option_pages.repair.instances_wanted.emit()
+	check(screen.page == "players", "« Voir mes instances »: the code first")
+	screen.open_options("repair")
+	await process_frame
+	check(not is_blue(cross_now()), "« Réparer »: its cross only goes back")
+	cross_now().pressed.emit()
+	cross_now().pressed.emit()
+	check(screen.page == "players" and closed == 0 and not screen._going and is_blue(cross_now()), "pressed twice: the code is asked, nothing is closed")
+	screen._after_code = "instances"
+	screen.players_page._enter(lea)
+	check(not players.locked() and screen.page == "instances", "given: straight there")
+	screen.open("players")
+	check(not is_blue(cross_now()) and cross_now().tooltip_text == screen.LauncherTheme.TO_DESK, "« Joueurs » once inside: red again")
+	players.entered = ""
+	screen.open_options("repair")
+	screen._repaired = true
+	screen._go_back()
+	await process_frame
+	await process_frame
+	screen = root.get_children().filter(func(node: Node) -> bool: return node.name.begins_with("StartScreen") and not node.is_queued_for_deletion()).back()
+	check(screen.page == "players" and players.locked(), "something of hers was repaired: the screen is made again, still closed")
+	cross_now().pressed.emit()
+	check(closed == 0 and not screen._going, "and a second click does not close it")
+	screen.players_page._enter(lea)
+	check(screen.page == "start", "then the desk, not the players again")
+	players.entered = ""
+	await open_program(home)
+	await pause(screen.PAUSE_MS + 50)
+	cross_now().pressed.emit()
+	check(closed == 1, "her code is not given: the blue cross closes it")
+
 # --- Les mots donnés, et ce que le changement de version a donné ---
 
 func _check_words() -> void:
@@ -307,6 +367,24 @@ func _check_words() -> void:
 	check(screen.phrase.visible and words_in(screen.phrase).contains("0.2 ne s'est pas ouverte") and Versions.news.is_empty(), "what happened with its versions: said, once")
 	press(screen.phrase, "D'accord")
 	check(not screen.phrase.visible, "« D'accord »")
+	# Dite à l'ouverture, avec une question qui attend au launcher : devant lui.
+	forget()
+	Desk.forced = true
+	Desk.words = PackedStringArray([Desk.BACK])
+	Versions.news = Versions.STAYED % ["0.2", "0.1"]
+	await open_screen()
+	check(screen.page == "launcher" and screen.phrase.visible and screen.root.get_child(-1) == screen.phrase and root.gui_get_focus_owner() == screen.phrase.safe_button, "said while a question waits: in front of the launcher, first for the keyboard")
+	press(screen.phrase, "D'accord")
+	check(not screen.phrase.visible and screen.page == "launcher", "then the launcher")
+	# « Attention » : cette version vient d'être ouverte par une autre, qui la croit ratée tant qu'elle ne s'est pas rangée.
+	home = pc("plus-tard")
+	put(home.path_join("Godot/app_userdata/OrbMeka-versions/OrbMeka-instances-1/Vieille/instance.json"), JSON.stringify({"version": "0.1.3.5", "rangement": 1}))
+	var tried := home.path_join("Godot/app_userdata").path_join(Desk.PLACE).path_join(Versions.TRIED)
+	put(tried, JSON.stringify({"version": Versions.mine, "ratees": {Versions.mine: Time.get_unix_time_from_system(), "0.99": Time.get_unix_time_from_system()}}))
+	await open_program(home)
+	check(Instances.waiting and screen.update_page != null and Versions._tries().keys() == ["0.99"], "it asks « Attention »: it did open, whatever he answers (%s)" % text(tried))
+	screen.update_page.later.emit()
+	check(closed == 1 and Versions._tries().keys() == ["0.99"], "« Plus tard »: it comes back next time, and nothing false is said")
 
 # --- « Jouer » : toujours par le launcher ---
 
@@ -439,6 +517,37 @@ func work(go: Array, done := Callable(), what := Page.TO_COPY) -> void:
 
 func signs(name: String) -> Array:
 	return Folders.names_in(Instances._desk_place(), true).filter(func(file: String) -> bool: return file.begins_with(name + "-"))
+
+# La croix qui se voit en haut à droite, et sa couleur.
+func cross_now() -> Button:
+	var seen := buttons(screen).filter(func(button: Button) -> bool: return button.text == "✕" and button.get_global_rect().has_point(Vector2(root.get_visible_rect().size.x - 40.0, 34.0)))
+	return seen[0] if seen.size() == 1 else null
+
+func is_blue(button: Button) -> bool:
+	return ["normal", "hover", "pressed"].all(func(state: String) -> bool:
+		var color: Color = button.get_theme_stylebox(state).bg_color
+		return color.b > color.g * 1.5 and color.b > color.r * 1.5)
+
+# Demande de l'utilisateur (28.12, #499) : celle qui ferme tout est la seule en bleu, et un double-clic sur celle d'une page ne ferme pas tout.
+func _check_blue_cross() -> void:
+	await open_program(pc("croix-bleue"))
+	check(cross_now() == screen.quit_button and is_blue(screen.quit_button), "the cross that closes the desk is blue")
+	var corner: Vector2 = screen.quit_button.get_global_rect().get_center()
+	for each: String in ["launcher", "instances", "trash", "crash", "storage", "mods", "players"]:
+		screen.open(each)
+		await process_frame
+		var cross := cross_now()
+		check(cross != null and not is_blue(cross) and cross.tooltip_text == screen.LauncherTheme.TO_DESK, "« %s »: red, back to the desk" % each)
+		await click(corner)
+		check(screen.page == "start" and closed == 0, "one click: the desk")
+		await click(corner)
+		await click(corner)
+		check(screen.page == "start" and closed == 0 and not screen._going, "clicked again at once: it stays open")
+	await pause(screen.PAUSE_MS + 50)
+	await click(corner)
+	check(screen._going, "a moment later: it leaves at the first click")
+	# Le son du clic finit d'abord.
+	check(await wait_for(func() -> bool: return closed == 1, 5000), "and closes")
 
 func _check_cross() -> void:
 	var home := pc("croix")
@@ -782,7 +891,7 @@ func _check_turn() -> void:
 func opened() -> bool:
 	return is_instance_valid(current_scene) and current_scene.name == "StartScreen"
 
-# Un vieux fichier, ouvert depuis Téléchargements, alors qu'une version plus récente est sur ce PC : demandé, jamais décidé à sa place.
+# Un vieux fichier, ouvert depuis Téléchargements, alors qu'une version plus récente est sur ce PC : elle s'ouvre, sans question (0.1.3.11, #496).
 func _check_old_file() -> void:
 	var home := pc("vieux-fichier")
 	var place := home.path_join("Godot/app_userdata").path_join(Desk.PLACE)
@@ -792,68 +901,53 @@ func _check_old_file() -> void:
 	var usual := [Versions.program_path, Versions.mine]
 	Versions.program_path = home.path_join("Telechargements/OrbMeka-Bureau.exe")
 	Versions.mine = "0.1"
+	# Elle ne s'ouvre pas, à aucun des deux endroits : celui-ci s'ouvre, et le dit. Une fois.
 	ran = []
 	Versions.launch = func(path: String, words: Array) -> int:
 		ran.append([path, words])
 		return -1
 	var gate := open_gate(home, [Desk.REPAIR])
-	await wait_for(func() -> bool: return asked_something(gate) or opened(), 5000)
-	check(not opened() and words_in(gate).contains("OrbMeka Bureau 0.2 est sur ce PC") and not Instances.on() and ran.is_empty(), "asked, before anything is read: " + words_in(gate).replace("\n", " / "))
-	check(root.gui_get_focus_owner() != null and root.gui_get_focus_owner().text == "L'ouvrir" and gate.questions.safe_button.text == "Rester dans la 0.1", "its two answers, the newer one first for the keyboard and the gamepad")
-	await key(KEY_ESCAPE)
-	check(await wait_for(opened, 5000) and ran.is_empty() and Versions.news == "", "Escape: stays in the 0.1")
+	check(await wait_for(opened, 5000) and ran == [[newer, [Desk.REPAIR]], [place.path_join(Desk.PROGRAM), [Desk.REPAIR]]], "no question; the newest does not open, wherever it is: this one does: %s" % str(ran))
 	screen = current_scene
-	# Elle ne s'ouvre pas. Et la question a l'aspect que le joueur a choisi, dans l'instance où il est.
+	check(words_in(screen).contains("0.2 ne s'est pas ouvert : tu es dans la 0.1"), "and it says it")
 	var look := Instances.chosen
+	var own: String = Options._file()
 	forget()
-	put(look.path_join("parametres/video/affichage-et-qualite.json"), JSON.stringify({"theme_mode": "light", "text_px": 20}))
-	var before := files(look)
-	gate = open_gate(home, [Desk.REPAIR])
-	await wait_for(func() -> bool: return asked_something(gate), 5000)
-	check(not look.is_empty() and gate._back.color == LauncherTheme.palette("light").screen and gate._back.theme.get_font_size("normal_font_size", "RichTextLabel") > LauncherTheme.build(1.0, "light").get_font_size("normal_font_size", "RichTextLabel") and files(look) == before, "in his theme and his text size, only read")
-	press(gate, "L'ouvrir")
-	check(await wait_for(opened, 5000) and ran == [[newer, [Desk.REPAIR]], [place.path_join(Desk.PROGRAM), [Desk.REPAIR]]], "« L'ouvrir », with the same words; it does not open, wherever it is: this one does: %s" % str(ran))
-	screen = current_scene
-	# Elle s'ouvre : celle-ci s'en va, sans rien avoir écrit d'autre.
-	var arrived := []
-	Versions.launch = func(_path: String, _words: Array) -> int:
-		arrived.append(sign_of(place, "ouvert"))
-		return 1
+	ran = []
 	gate = open_gate(home)
-	await wait_for(func() -> bool: return asked_something(gate), 5000)
-	press(gate, "L'ouvrir")
+	check(await wait_for(opened, 5000) and ran.is_empty() and Versions.news == "", "at the next start, not tried again")
+	screen = current_scene
+	forget()
+	DirAccess.remove_absolute(place.path_join("essai.json"))
+	Versions._missed = {}
+	# Elle met du temps : dit, avec l'aspect choisi pour OrbMeka Bureau (#485), et la taille du texte de l'instance où est le joueur.
+	put(own, JSON.stringify({Options.LOOK: "light"}))
+	put(look.path_join("parametres/video/affichage-et-qualite.json"), JSON.stringify({"theme_mode": "dark", "text_px": 20}))
+	var before := files(look)
+	# Un petit programme de Windows, qui ne fait qu'attendre.
+	var pids := []
+	Versions.launch = func(_path: String, _words: Array) -> int:
+		pids.append(OS.create_process("ping", ["-n", "30", "127.0.0.1"]))
+		return pids[0]
+	gate = open_gate(home)
+	await wait_for(func() -> bool: return gate.questions != null and gate.questions.visible, 5000)
+	check(words_in(gate).contains("OrbMeka Bureau s'ouvre") and not look.is_empty() and gate._back.color == LauncherTheme.palette("light").screen and gate._back.theme.get_font_size("normal_font_size", "RichTextLabel") > LauncherTheme.build(1.0, "light").get_font_size("normal_font_size", "RichTextLabel") and files(look) == before, "in the look of the desk and his text size, only read")
+	put(place.path_join("ouvert-%d.txt" % pids[0]), "")
+	var arrived := FileAccess.open(place.path_join("ouvert-%d.txt" % pids[0]), FileAccess.READ)
 	check(await wait_for(func() -> bool: return closed == 1, 5000) and not opened() and not Instances.on() and signs_in(place, "passe") == 0, "it opens: this one leaves")
 	gate.free()
 	# Un bureau est déjà là : c'est ça qu'il faut dire.
 	gate = open_gate(home)
 	await wait_for(func() -> bool: return asked_something(gate), 5000)
-	check(words_in(gate).contains("est déjà là"), "a desk is already open: no question")
+	check(words_in(gate).contains("est déjà là"), "a desk is already open: said")
 	gate.free()
-	arrived.clear()
-	Versions.launch = func(path: String, words: Array) -> int:
-		ran.append([path, words])
-		return -1
-	# Une version choisie exprès l'emporte : c'est elle qu'on propose.
-	put_desk(home, "0.1.5")
-	put(place.path_join("choix.json"), "{\"version\": \"0.1.5\"}")
-	gate = open_gate(home)
-	await wait_for(func() -> bool: return asked_something(gate), 5000)
-	check(words_in(gate).contains("OrbMeka Bureau 0.1.5 est sur ce PC"), "the chosen one, not the newest: " + words_in(gate).replace("\n", " / "))
-	gate.free()
-	# Jamais de question.
-	put_desk(home, "0.1")
-	for each: Array in [["the player chose this version", "0.1", [], ""], ["he chose an even older one", "0.0.9", [], ""], ["back from a game", "", [Desk.BACK], ""], ["one of the versions here, opened by hand", "", [], place.path_join("versions/0.1/OrbMeka-Bureau.exe")]]:
-		if not each[1].is_empty():
-			put_desk(home, each[1])
-		put(place.path_join("choix.json"), JSON.stringify({"version": each[1]}))
-		Versions.program_path = each[3] if not each[3].is_empty() else home.path_join("Telechargements/OrbMeka-Bureau.exe")
-		gate = open_gate(home, each[2])
-		check(await wait_for(opened, 4000), "no question: " + each[0])
-		screen = current_scene
+	arrived = null
+	OS.kill(pids[0])
 	forget()
 	Versions.launch = Versions.run
 	Versions.program_path = usual[0]
 	Versions.mine = usual[1]
+	Versions._missed = {}
 
 func signs_in(place: String, name: String) -> int:
 	return Folders.names_in(place, true).filter(func(file: String) -> bool: return file.begins_with(name + "-")).size()
@@ -902,7 +996,9 @@ func _check_cut() -> void:
 	await wait_for(func() -> bool: return not OS.is_process_running(pid), 10000)
 	var other := Folders.read(said)
 	check(other.get("finit") == true and other.get("words") == Page.TO_COPY and other.get("closed") == 0.0 and working, "another desk, closed while it copies the worlds: it goes on: %s" % [other])
-	check(not FileAccess.file_exists(said + ".fini") and not Finish.working(place), "stopped by force in the middle: its sign holds nobody")
+	# Windows le dit arrêté un peu avant d'avoir refermé ses fichiers, surtout quand le PC travaille.
+	var killed_at := Time.get_ticks_msec()
+	check(await wait_for(func() -> bool: return not Finish.working(place), 5000) and not FileAccess.file_exists(said + ".fini"), "stopped by force in the middle: its sign holds nobody (%d ms)" % (Time.get_ticks_msec() - killed_at))
 	var now := files(common)
 	check(before.keys().all(func(name: String) -> bool: return now.get(name) == before[name]), "the original worlds have not changed")
 	var mine := home.path_join("Godot/app_userdata/OrbMeka-bureau/instances/Mon jeu")
@@ -971,6 +1067,7 @@ func _check_web() -> void:
 	check(not Instances.on() and screen.page == "start" and screen.home.visible and not screen._door and root.title == "OrbMeka", "without instances: the panels, as before")
 	check(screen.header == null and screen.finish == null and not screen._closes and auto_accept_quit, "none of what is only for the desk")
 	check(screen._options_title("instances") == "Paramètres des instances" and screen.quit_button.tooltip_text == "Fermer OrbMeka", "the same titles as before")
+	check(not is_blue(screen.quit_button), "and the same red cross")
 	screen.tiles.play.pressed.emit()
 	check(screen.tile_names.play.text == "Ouverture du jeu…", "Jouer: the game of this program")
 	check(await wait_for(func() -> bool: return screen.app != null and not screen.layer.visible), "which opens")

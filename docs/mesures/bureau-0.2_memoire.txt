@@ -1,0 +1,14 @@
+OrbMeka Bureau 0.2 — mémoire (28.12.2026), essai sur de fausses données, vrai programme exporté.
+Nombre du Gestionnaire des tâches (Mo), médiane de 3 passages. Rien n'a été changé dans OrbMeka Bureau : l'utilisateur a choisi d'arrêter là (#493).
+
+                                          ouvert   toutes les pages ouvertes   réduit   réduit, pages et images libérées
+OrbMeka Bureau 0.2                         139      178                         178      176
+essai A : autre gestion de la mémoire      122      153                         153      147
+essai B : affichage par Direct3D           112      171                         169      169
+A + B + une police en moins                 91      142                         140      134
+
+Ce qu'on en retient
+- Libérer les pages et les images une fois réduit ne rend presque rien (2 Mo) : inutile de le coder.
+- Essai A (« segment heap », dans la fiche Windows du .exe) : environ 25 Mo de moins. Vitesse, médiane de 8 passages : ouvrir les huit pages 388 ms au lieu de 359, un gros travail 983 ms au lieu de 957 (écart proche du bruit des mesures).
+  Il faudrait changer la fiche du programme de Godot à chaque export : pas fait.
+- Essai B : un autre chemin d'affichage, pas essayé sur d'autres cartes graphiques : pas fait.

@@ -174,7 +174,8 @@ func _run() -> void:
 		var many: Array = Copies.worlds_of(Instances.index_of(""))
 		for index in range(40):
 			many.append(many[index % 6].merged({"id": "long-%d" % index, "name": "Monde %d" % index}, true))
-		page.questions.ask_copy_to("Mondes de « Mon jeu »", many, [{"path": "", "name": "Essais", "version": "0.0.9.32"}], func(_to: String, _ids: Array) -> void: pass)
+		var place := func(path: String, name: String, version: String) -> Dictionary: return {"path": path, "name": name, "version": version, "image": "launcher_instance", "shows": false}
+		page.questions.ask_copy(place.call("ici", "Mon jeu", "0.1.3.10"), [place.call("là", "Essais", "0.0.9.32")], func(_path: String) -> Array: return many, func(_from: String, _to: String, _picked: Dictionary, _link: bool) -> void: pass)
 		await shot("5d_longue_liste" + suffix)
 		page.questions.close()
 		page.edit(first)

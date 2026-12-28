@@ -15,6 +15,7 @@ const Shapes = preload("res://scripts/terrain/gesture_shapes.gd")
 const Tile = preload("res://scripts/items/brush_tile.gd")
 const ShapeView = preload("res://scripts/items/brush_shape_view.gd")
 const UiTheme = preload("res://scripts/menus/ui_theme.gd")
+const Look = preload("res://scripts/menus/look.gd")
 const MenuImages = preload("res://scripts/menus/menu_images.gd")
 const Inventory = preload("res://scripts/items/inventory.gd")
 
@@ -143,7 +144,7 @@ func open() -> void:
 	world._set_hud_visible(false)
 	MenuImages.read_ahead(IMAGES)
 	set_process(true)
-	var wanted := [text_scale, _setting("theme_mode", "default"), _setting("element_scale", 100.0)]
+	var wanted := [text_scale, Look.resolve(_setting("theme_mode", "default")), _setting("element_scale", 100.0)]
 	if wanted != _built_for:
 		_built_for = wanted
 		_build()

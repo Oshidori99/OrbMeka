@@ -1058,6 +1058,7 @@ func _hidden() -> void:
 	# Rangée par un launcher plus récent : seulement dit.
 	_write(old.path_join("instance.json"), JSON.stringify(_json(old.path_join("instance.json")).merged({"rangement": 2}, true)))
 	_rename(old, hide.call(old))
+	_told_to_update(Repair.look())
 	_only_said("hidden, and arranged by a later launcher", ["-hidden"])
 	# Les brouillons du jeu, et ce qui n'a ni monde ni instance : rien à dire.
 	for draft: String in Repair._drafts:
@@ -1736,17 +1737,25 @@ func _alone() -> void:
 	Repair.stop_before = Callable()
 	check(fixed.size() == 1 and fixed[0].done and kept.mine and not FileAccess.file_exists(mine), "the OrbMeka folder is reserved while it is repaired, then given back: " + _told(fixed))
 
+# 0.1.3.11 (#495) : « Réparer » n'est plus dans le jeu : c'est OrbMeka Bureau qui se met à jour, et il est dit où.
+func _told_to_update(found: Array) -> void:
+	check(found.all(func(each: Dictionary) -> bool: return each.why.ends_with(Repair.UPDATE_DESK) and not (each.words + each.why).contains("launcher")), "it says where OrbMeka Bureau is updated: " + _told(found))
+
 func _not_touched() -> void:
 	var list := old.path_join("worlds.json")
 	var file := old.path_join("instance.json")
 	_break(list, "half")
 	var note: Dictionary = _json(file)
 	_write(file, JSON.stringify(note.merged({"rangement": 2}, true)))
-	_look("arranged by a later launcher", ["-newer"])
+	_told_to_update(_look("arranged by a later launcher", ["-newer"]))
 	_write(file, "{\"creation\": \"x\", \"rangement\": 2, \"vers")
-	_look("arranged by a later launcher, its note cut", ["-newer"])
-	_write(file, JSON.stringify(note.merged({"version": "9.9.9"}, true)))
-	_look("in a later version of the game", ["-version"])
+	_told_to_update(_look("arranged by a later launcher, its note cut", ["-newer"]))
+	# Une version du jeu plus récente (reparer_recente_test.gd), dont la fiche a perdu le numéro de son organisation : peut-être un plus grand.
+	_write(file, "{\"creation\": \"x\", \"version\": \"9.9.9\", \"range")
+	var later := _look("in a later version of the game, arranged we do not know how", ["-newer"])
+	_told_to_update(later)
+	check(later.all(func(each: Dictionary) -> bool: return each.words.contains("9.9.9")), "its version is said")
+	_only_said("in a later version of the game, arranged we do not know how", ["-newer"])
 	_reset()
 	# Ouverte ailleurs, ou en train de jouer.
 	_break(list, "half")

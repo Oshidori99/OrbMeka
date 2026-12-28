@@ -16,8 +16,11 @@ var delete_keep_button: Button
 var delete_confirm_button: Button
 var copies_button: Button
 var worlds_folder_button: Button
-# Versions affichées à droite de la liste : une par ligne, {"text", "state"} ; {} : rien.
+# Versions affichées à droite de la liste : une par ligne, {"text", "state"} ; {} : rien. "place", pour un raccourci (#451) : l'instance du vrai monde, à gauche des versions.
 var world_marks: Array = []
+# La largeur des plus longues versions d'un raccourci : les noms d'instances s'arrêtent avant.
+const PLACE_GAP := 24.0
+var place_edge := 0.0
 var world_names: Array = []
 # Lignes en gris (REMOVED_ENTRY, FUTURE_ENTRY) → leur monde, noté à l'affichage de la liste (selected_place).
 var special_places := {}
@@ -95,7 +98,7 @@ static func version_text(version: String) -> String:
 	return "version inconnue" if version.is_empty() else version
 
 func version_color(state: String) -> Color:
-	return VERSION_COLORS[state][1 if settings.values.theme_mode == "light" else 0]
+	return VERSION_COLORS[state][1 if settings.theme() == "light" else 0]
 
 # 0.1.3.3 (demande de l'utilisateur) : « version de création → version la plus récente » ; un seul numéro si c'est la même.
 static func versions_text(version: String, made: String, state: String) -> String:
@@ -122,8 +125,12 @@ func fit_world_names() -> void:
 		return
 	var font := world_list.get_theme_font("font")
 	var font_size := world_list.get_theme_font_size("font_size")
+	var wide := func(text: String) -> float: return font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	place_edge = world_marks.reduce(func(most: float, mark: Dictionary) -> float: return maxf(most, wide.call(mark.text)) if mark.has("place") else most, 0.0)
 	for index in range(world_list.item_count):
-		var room := world_list.size.x - 70.0 - (0.0 if world_list.get_item_icon(index) == null else world_list.fixed_icon_size.x + 6.0) - (0.0 if world_marks[index].is_empty() else font.get_string_size(world_marks[index].text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x)
+		var mark: Dictionary = world_marks[index]
+		var taken: float = 0.0 if mark.is_empty() else (place_edge + PLACE_GAP + wide.call(mark.place) if mark.has("place") else wide.call(mark.text))
+		var room := world_list.size.x - 70.0 - (0.0 if world_list.get_item_icon(index) == null else world_list.fixed_icon_size.x + 6.0) - taken
 		var name: String = world_names[index]
 		if font.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x > room:
 			while name.length() > 3 and font.get_string_size(name + "…", HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x > room:
@@ -222,8 +229,9 @@ func _copy_now(place: Dictionary, why: String, kept: int, then: Callable) -> voi
 		return
 	var made := Copies.make(place.folder, Copies.find(worlds_index(), place.id).get("item", {}), why)
 	if made.is_empty():
-		show_page("worlds")
-		list_message.text = Copies.last_error
+		if not leaves_visit(Copies.last_error):
+			show_page("worlds")
+			list_message.text = Copies.last_error
 		return
 	var removed := Copies.keep_last(place.folder, kept) if kept > 0 else 0
 	copies_message.text = "Copie de « %s » faite : %s.%s" % [place.name, made, "" if removed == 0 else " Copies supprimées : %d." % removed]

@@ -22,6 +22,7 @@ const Desk = preload("res://scripts/launcher/desk.gd")
 const SettingsFiles = preload("res://scripts/menus/settings_files.gd")
 const Folders = preload("res://scripts/launcher/world_folders.gd")
 const CrashSign = preload("res://scripts/diagnostic/crash_sign.gd")
+const Players = preload("res://scripts/launcher/players.gd")
 # Ce qui range les mondes : du jeu, donc lu seulement au moment utile.
 const ARRANGER := "res://scripts/world/world_layout.gd"
 const NOTE := "instance.json"
@@ -84,7 +85,10 @@ sauvegardes             Vide au départ.
 applications            Un dossier par application du bureau. Ce que tu as supprimé est dans « poubelle » ; ce qu'OrbMeka a changé de place est noté dans « reparer ».
                         Dans « launcher », sauvegardes-zip.json : où tu as choisi de ranger les zips de sauvegarde, et combien en garder.
                         Dans « rapport-de-plantage », les 10 derniers rapports, un fichier texte chacun. Rien n'est envoyé ; tu peux les supprimer.
-parametres              Les paramètres du bureau. Dans bureau.json : fermer ou non OrbMeka Bureau quand le jeu s'ouvre, si son raccourci est fait, et le volume de ses boutons.
+parametres              Les paramètres du bureau. Dans bureau.json : fermer ou non OrbMeka Bureau quand le jeu s'ouvre, si son raccourci est fait, le volume de ses boutons,
+                        son apparence (sombre, claire, ou comme Windows), et quelle version d'OrbMeka Bureau s'ouvre.
+                        Dans joueurs.json : les pseudos des joueurs de ce PC, et à qui le tour ; un code n'y est jamais écrit tel quel. Rien n'est envoyé.
+                        « code-du-premier-joueur.json » : l'efface quand le premier joueur a oublié son code. Le code est alors enlevé, rien d'autre ne change.
 programme               OrbMeka Bureau lui-même, et ses autres versions. Il se retélécharge ; tes mondes n'y sont pas.
 moteur                  Les journaux et les effets préparés d'OrbMeka Bureau, refaits tout seuls : rien à garder.
 organisation.json       Le numéro de cette organisation des dossiers, et depuis quand.
@@ -95,20 +99,21 @@ DANS UNE INSTANCE
 mondes                  Tes mondes. À NE PAS SUPPRIMER.
 copie-des-mondes        Les copies de sécurité de tes mondes, un dossier par monde. Dans le jeu : Mes mondes, « Copies ».
                         Dans une instance en 0.1.3.4 ou 0.1.3.5, ce dossier s'appelle « mondes-copies ».
+raccourcis              Les raccourcis vers des mondes d'autres instances, un petit fichier chacun. En supprimer un ne touche jamais au vrai monde.
 parametres              Tes réglages dans cette instance.
 launcher                Son launcher : les versions du jeu déjà jouées, et « versions », celles qui y sont installées. Elles se retéléchargent.
                         « partie-(un numéro).txt » : là pendant que tu joues. S'il reste, c'est que le jeu s'est arrêté d'un coup.
 instance.json, worlds.json, mondes-versions.json    Des listes dont le jeu a besoin. À NE PAS SUPPRIMER.
 cache, logs, shader_cache, vulkan                   Refaits tout seuls par le jeu : rien à garder.
 
-Un dossier dont le nom commence par « .en-cours- » est une copie pas finie : OrbMeka l'enlève tout seul.
+Un dossier dont le nom commence par « .en-cours- » est une copie pas finie : OrbMeka l'enlève tout seul, au plus tard à la prochaine copie au même endroit.
 
 
 À CÔTÉ : LE DOSSIER OrbMeka
 
 Les mondes et les réglages des anciennes versions du jeu (avant la 0.1.3.6). Il ne change jamais de place. À NE PAS SUPPRIMER.
 
-(texte n° 5)
+(texte n° 6)
 """
 static var _text_number := RegEx.create_from_string("\\(texte n° (\\d+)\\)")
 const BUREAU_TOO_NEW := "Une version plus récente du jeu ou d'OrbMeka Bureau range le bureau autrement : fais-le avec elle."
@@ -138,6 +143,8 @@ const TRASH := "res://scripts/launcher/trash_bin.gd"
 # Les règles de rangement (0.1.3.7, #464) : elles lisent ce fichier-ci, donc chargées seulement au moment utile.
 const RULES := "res://scripts/launcher/file_rules.gd"
 const BACKUP := "res://scripts/launcher/backup.gd"
+# Elle aussi lit ce fichier-ci.
+const KNOWN := "res://scripts/launcher/known_layout.gd"
 # Où le moteur range ses données, à partir d'APPDATA : toutes les versions du jeu, même les anciennes.
 const TAIL := "Godot/app_userdata/OrbMeka"
 const MAX_NAME := 32
@@ -259,7 +266,8 @@ static func _begin_alone() -> void:
 	var path := root.path_join(last)
 	# Une version du jeu jamais ouverte sur ce PC commence toujours dans « Mon jeu » ; le bureau n'en est pas une.
 	var first := not Desk.on() and (not Launcher.valid_version(seen) or Launcher.older(seen, Launcher.current_version()))
-	if last.is_empty() or first or not is_instance(path) or too_new(path) or (address(path).is_empty() and not _stuck.has(_link_of(path))):
+	# Un bureau d'avant les joueurs a pu choisir celle d'un autre (0.3, #271) : « Mon jeu » du joueur choisi.
+	if last.is_empty() or first or not is_instance(path) or too_new(path) or not shown(path) or (address(path).is_empty() and not _stuck.has(_link_of(path))):
 		path = make_default()
 		if path.is_empty() and not (default_instance().is_empty() and mine_newer().is_empty()):
 			# Elle est là, mais pas lisible maintenant, ou rangée par une version plus récente : dit, et rien ne s'ouvre à sa place.
@@ -508,7 +516,7 @@ static func home_of_program(program := program_path) -> String:
 	var links := common.path_join("launcher").path_join(LINKS) + "/"
 	if path.to_lower().begins_with(links.to_lower()):
 		var id := path.substr(links.length()).get_slice("/", 0).to_lower()
-		for entry: Dictionary in scan():
+		for entry: Dictionary in scan({}, true):
 			# Son lien d'avant aussi (_lead_on).
 			var before: String = common.get_base_dir().path_join(OLD_FOLDER) + entry.path.trim_prefix(root)
 			if not entry.folder and id in [entry.path.md5_text().left(8), before.md5_text().left(8)]:
@@ -789,6 +797,7 @@ static var _pieces := {
 	OLD_KEY: RegEx.create_from_string("\"%s\"\\s*:\\s*(true|false)" % OLD_KEY),
 	MINE_KEY: RegEx.create_from_string("\"%s\"\\s*:\\s*(true|false)" % MINE_KEY),
 	OLD_WORLDS_KEY: RegEx.create_from_string("\"%s\"\\s*:\\s*(\"[a-z_]+\")" % OLD_WORLDS_KEY),
+	Players.KEY: RegEx.create_from_string("\"%s\"\\s*:\\s*(\"[0-9a-f]+\")" % Players.KEY),
 }
 
 # Un fichier de fiche (ou celui d'à côté) qu'un autre programme tient : il est sans doute bon, mais ne se lit pas maintenant.
@@ -832,11 +841,18 @@ static func gone(path: String) -> bool:
 	last_error = "« %s » n'est plus à sa place : déplacée ou supprimée dans l'explorateur ?" % path.get_file()
 	return true
 
-# Vrai (et last_error) : rangée par un launcher plus récent.
+# Vrai (et last_error) : rangée autrement par une version plus récente, ou rien ne dit plus comment (known_layout.gd, #495) ; pour toutes les pages, la même réponse.
 static func too_new(path: String) -> bool:
-	if not is_instance(path) or layout_of(path) <= LAYOUT:
+	if not is_instance(path):
 		return false
-	last_error = "« %s » a été rangée par une version plus récente du launcher : l'ouvrir avec elle." % name_of(path)
+	var note := _read_note(path)
+	# Presque toujours : son numéro est dit, et connu. La réponse de known_layout.gd (known), sans le charger à chaque départ.
+	if (note.get("rangement") is float or note.get("rangement") is int) and _layout_in(note) <= LAYOUT:
+		return false
+	var why: String = load(KNOWN).why_not(path)
+	if why.is_empty():
+		return false
+	last_error = why if Desk.on() else "« %s » a été rangée par une version plus récente du launcher : l'ouvrir avec elle." % name_of(path)
 	return true
 
 static var _with_version := RegEx.create_from_string("^(.+) - (\\d+(?:\\.\\d+){1,5})$")
@@ -851,9 +867,11 @@ static func name_of(path: String) -> String:
 # Celle de instance.json ; illisible : celle du nom du dossier (avant la 0.1.3.5), sinon la dernière jouée ici, sinon celle de
 # ce programme.
 static func version_of(path: String) -> String:
-	if path.is_empty():
-		return main_version()
-	var version := str(_read_note(path).get("version", ""))
+	return main_version() if path.is_empty() else version_in(path, _read_note(path))
+
+# Pareil, pour une fiche déjà lue.
+static func version_in(path: String, note: Dictionary) -> String:
+	var version := str(note.get("version", ""))
 	if Launcher.valid_version(version):
 		return version
 	var found := _with_version.search(path.get_file())
@@ -878,6 +896,16 @@ static func launcher_of(path: String) -> int:
 static func numbers_of(path: String) -> Array:
 	var note := _read_note(path)
 	return [note.get("rangement", 1), note.get(LAUNCHER_KEY, 1)].map(func(number: Variant) -> int: return int(number) if number is float or number is int else 1) + [note.get(COPYING_KEY) is bool and note[COPYING_KEY]]
+
+# La première fois qu'un raccourci s'ouvre : c'est une autre instance, avec ses réglages. Dit une fois à chaque joueur, noté dans celle d'où il part.
+const VISIT_KEY := "raccourci_explique"
+
+static func visit_told() -> bool:
+	return _all().any(func(path: String) -> bool: return _read_note(path).get(VISIT_KEY) == true and shown(path))
+
+static func note_visit_told() -> void:
+	if not here.is_empty():
+		_note(here, {VISIT_KEY: true})
 
 # Des mondes y arrivent (launcher_page.gd : send_worlds) ; fenêtre fermée en route : sa ligne le dit, jusqu'à la prochaine copie finie.
 static func note_copying(path: String, on_now: bool) -> void:
@@ -1165,14 +1193,15 @@ static func folders(except := "") -> Array:
 			return {"path": entry.path, "name": entry.path.trim_prefix(root + "/").replace("/", " › ")})
 
 # Tout ce qui est rangé, dans l'ordre de l'écran (dossiers d'abord, par nom) : [{"path", "name", "depth", "folder", "version", "count"}].
-# closed : dossiers repliés {chemin: true}.
-static func scan(closed := {}) -> Array:
+# closed : dossiers repliés {chemin: true} ; all : aussi celles des autres joueurs (shown).
+static func scan(closed := {}, all := false) -> Array:
 	var result := []
 	if on() and DirAccess.dir_exists_absolute(root):
-		_scan(root, 0, closed, result)
+		_scan(root, 0, closed, result, {} if all else Players.view())
 	return result
 
-static func _scan(place: String, depth: int, closed: Dictionary, result: Array) -> int:
+# view : Players.view, ou {} : tout. Rend combien d'instances sont montrées, et combien sont à d'autres joueurs.
+static func _scan(place: String, depth: int, closed: Dictionary, result: Array, view := {}) -> Vector2i:
 	var folders := []
 	var instances := []
 	for name in DirAccess.get_directories_at(place):
@@ -1180,16 +1209,22 @@ static func _scan(place: String, depth: int, closed: Dictionary, result: Array) 
 			(instances if is_instance(place.path_join(name)) else folders).append(name)
 	for list: Array in [folders, instances]:
 		list.sort_custom(func(a: String, b: String) -> bool: return a.naturalnocasecmp_to(b) < 0)
-	var count := instances.size()
+	var there := instances.size()
+	instances = instances.filter(func(name: String) -> bool: return _shown(place.path_join(name), view))
+	var count := Vector2i(instances.size(), there - instances.size())
 	for name: String in folders:
 		var path := place.path_join(name)
 		var entry := {"path": path, "name": name, "depth": depth, "folder": true, "version": "", "count": 0}
 		var at := result.size()
 		result.append(entry)
-		entry.count = _scan(path, depth + 1, closed, result)
-		if closed.has(path):
+		var inside := _scan(path, depth + 1, closed, result, view)
+		entry.count = inside.x
+		count += inside
+		# Rien que des instances d'autres joueurs : il n'est pas « vide », il ne se montre pas.
+		if inside.x == 0 and inside.y > 0:
+			result.resize(at)
+		elif closed.has(path):
 			result.resize(at + 1)
-		count += entry.count
 	for name: String in instances:
 		var path := place.path_join(name)
 		result.append({"path": path, "name": name_of(path), "depth": depth, "folder": false, "version": version_of(path), "count": 0})
@@ -1208,10 +1243,14 @@ static func opens_here(path := chosen) -> bool:
 	return not Desk.on() and (not on() or (alone if path.is_empty() else version_of(path) == Launcher.current_version() and (path == here or not unsure(path))))
 
 # Une instance d'une autre version : ce programme lit les réglages du dossier OrbMeka, et n'ouvre aucun monde. Vrai : il lit maintenant d'autres
-# données, l'écran de départ doit être refait. Impossible (last_error) : rien ne change.
-static func choose(path: String) -> bool:
+# données, l'écran de départ doit être refait. Impossible (last_error) : rien ne change. passing : seulement en visite (visit).
+static func choose(path: String, passing := false) -> bool:
 	last_error = ""
 	if gone(path) or too_new(path) or (not path.is_empty() and address(path).is_empty()):
+		return false
+	# Le jeu, lui, ouvre celle où il est lancé, ou rangé.
+	if Desk.on() and not shown(path):
+		last_error = "« %s » est à un autre joueur : change de joueur d'abord." % name_of(path)
 		return false
 	var next := path if opens_here(path) else ""
 	var moved := next != here
@@ -1227,8 +1266,39 @@ static func choose(path: String) -> bool:
 		prepare_folders(data_of(next, true))
 		OS.set_environment("APPDATA", home_of(next).replace("/", "\\"))
 		_tidy_settings()
-	_choose(path)
+	_choose(path, passing)
 	return moved
+
+# --- En visite (OrbMeka Bureau 0.3, #451) : un raccourci ouvre son monde là où il est, avec sa propre instance, puis le jeu revient d'où il vient ---
+
+# {} : pas en visite. "back" : l'instance d'où l'on vient ; "id" : le monde à ouvrir en arrivant, enlevé une fois demandé ; "name" : le sien ; "file" : le raccourci.
+# Au retour, sans "back" : "file", la ligne à montrer, et "words", ce qu'il y a à dire. Gardé quand l'écran de départ est refait, jamais écrit : arrêté d'un coup, le jeu
+# se rouvre là d'où l'on venait.
+static var going := {}
+
+# Pourquoi ce programme ne peut pas passer dans cette instance maintenant ; "" : il peut. Rien ne change.
+static func why_not_visit(path: String) -> String:
+	last_error = ""
+	if gone(path) or too_new(path):
+		return last_error
+	if unsure(path):
+		return "La fiche de « %s » est abîmée : « Réparer » d'abord." % name_of(path)
+	if path.is_empty() or not opens_here(path):
+		return "« %s » est dans la version du jeu %s : OrbMeka Bureau l'ouvre avec elle." % [name_of(path), version_of(path)]
+	# Revenir d'où l'on vient, toujours : le jeu a pu être ouvert dans le dossier d'un autre joueur.
+	if not shown(path) and path != str(going.get("back", "")):
+		return "« %s » est à un autre joueur." % name_of(path)
+	if path != here and held(path):
+		return last_error
+	return _who(path, BEING_ARRANGED) if Folders.Files.held(path.path_join("launcher"), Folders.TURN_FILE) else ""
+
+# Comme choose, mais « choisie » reste celle d'où l'on vient. Faux (last_error) : rien n'a changé. À appeler une fois l'ancien jeu effacé (start_screen.gd : pass_to) :
+# « user:// » mène ensuite ailleurs, et rien de lui ne doit plus s'y écrire.
+static func visit(path: String) -> bool:
+	last_error = why_not_visit(path)
+	if last_error.is_empty():
+		choose(path, true)
+	return last_error.is_empty()
 
 # Y entrer, seul. Deux programmes au même instant se voient l'un l'autre : ils ressortent, et recommencent chacun à son tour.
 # launched : ouvert par un launcher.
@@ -1534,14 +1604,15 @@ static func _ready_for(path: String, version: String) -> bool:
 	_arranged = []
 	return done or worlds_settled(path, version) or arrange_worlds(path, version)
 
-static func _choose(path: String) -> void:
+static func _choose(path: String, passing := false) -> void:
 	chosen = path
 	if not path.is_empty():
 		_settle_versions(path)
 	_note_return()
 	if not path.is_empty() and launcher_of(path) < DESK and not busy(path, false):
 		_note(path, {LAUNCHER_KEY: DESK})
-	_keep({"choisie": path.trim_prefix(root + "/")})
+	if not passing:
+		_keep({"choisie": path.trim_prefix(root + "/")})
 
 # Le launcher est celui de l'instance choisie : sa note du retour et sa bibliothèque, ses versions du jeu.
 static func _note_return() -> void:
@@ -1814,10 +1885,18 @@ static func clean(raw: String) -> String:
 		last_error = "Ce nom ne va pas pour un dossier : pas de : / \\ ? * \" | % < >, ni de point au début ou à la fin."
 	return name if last_error.is_empty() else ""
 
+# Un dossier où il n'y a que des instances d'autres joueurs ne se montre pas non plus (_scan).
+static func _hidden(path: String) -> bool:
+	var view := Players.view()
+	if view.is_empty() or is_instance(path) or not DirAccess.dir_exists_absolute(path):
+		return not _shown(path, view)
+	var inside := _scan(path, 0, {}, [], view)
+	return inside.x == 0 and inside.y > 0
+
 # Vrai si ce chemin est libre et pas trop long.
 static func _free(path: String) -> bool:
 	if DirAccess.dir_exists_absolute(path) or FileAccess.file_exists(path):
-		last_error = "« %s » existe déjà ici." % path.get_file()
+		last_error = ("« %s » existe déjà ici." if not _hidden(path) else "« %s » existe déjà ici, chez un autre joueur : prends un autre nom.") % path.get_file()
 	elif Folders.wide(path) > MOST:
 		last_error = "Trop de dossiers les uns dans les autres : raccourcir un nom."
 	return last_error.is_empty()
@@ -1852,7 +1931,7 @@ static func create(parent: String, raw: String, version: String, settings_from :
 	var path := (root if parent.is_empty() else parent).path_join(name)
 	if not _free(path):
 		return ""
-	if not _write(path.path_join(NOTE), {"version": version, "creation": Time.get_datetime_string_from_system(), "rangement": LAYOUT, LAUNCHER_KEY: DESK, OLD_KEY: not Launcher.knows_its_place(version)}):
+	if not _write(path.path_join(NOTE), {"version": version, "creation": Time.get_datetime_string_from_system(), "rangement": LAYOUT, LAUNCHER_KEY: DESK, OLD_KEY: not Launcher.knows_its_place(version)}.merged(_whose(Players.view()))):
 		last_error = "Impossible de créer l'instance : " + Folders.Files.why_not(path)
 		return ""
 	if address(path).is_empty():
@@ -1914,6 +1993,7 @@ static func _move(path: String, to: String) -> String:
 		_choose(next)
 	if follows.call(mine) != mine:
 		_keep({"mon_jeu": follows.call(mine).trim_prefix(root + "/")})
+	Players.follow(path.trim_prefix(root + "/"), to.trim_prefix(root + "/"))
 	_sweep()
 	return to
 
@@ -1928,6 +2008,13 @@ static func _short_enough(path: String, to: String) -> bool:
 static func rename(path: String, raw: String) -> String:
 	return arrange(path, raw, path.get_base_dir())
 
+# Vrai (et last_error) : rangée par une version plus récente, ou un dossier qui en contient une ; elle a pu noter son adresse.
+static func _newer_inside(path: String) -> bool:
+	var inside := []
+	if not is_instance(path):
+		_scan(path, 0, {}, inside)
+	return too_new(path) or inside.any(func(entry: Dictionary) -> bool: return not entry.folder and too_new(entry.path))
+
 # parent : "" pour tout en haut.
 static func move_to(path: String, parent: String) -> String:
 	return arrange(path, name_of(path), parent)
@@ -1936,6 +2023,8 @@ static func move_to(path: String, parent: String) -> String:
 # l'explorateur, la question n'en montre que le début).
 static func arrange(path: String, raw: String, parent: String) -> String:
 	last_error = ""
+	if _newer_inside(path):
+		return ""
 	var to := root if parent.is_empty() else parent
 	if path.is_empty() or to == path or to.begins_with(path + "/") or is_instance(to):
 		last_error = "Impossible de ranger un dossier dans lui-même."
@@ -2061,6 +2150,9 @@ static func trash(path: String) -> bool:
 	elif path == _noted_mine():
 		# Une autre qui prendrait son nom n'est pas elle.
 		_keep({"mon_jeu": ""})
+		var view := Players.view()
+		if not view.is_empty():
+			Players.note_places(view.now, {"mon_jeu": ""})
 	_sweep()
 	return last_error.is_empty()
 
@@ -2074,16 +2166,19 @@ static func _lighten(there: String) -> void:
 
 # Celle notée ici, même si sa fiche est abîmée, tenue ou refaite sans sa marque ; sinon celle qui est marquée (plusieurs, dossier copié dans l'explorateur : la
 # dernière jouée). "" : aucune. Jamais une deuxième « Mon jeu », vide, à côté de la vraie.
+# Plusieurs joueurs (0.3, #271) : chacun a la sienne, marquée pareil ; seulement celle du joueur choisi. La note de CHOICE est toujours la sienne : le jeu et les
+# bureaux 0.1 et 0.2, qui ne connaissent pas les joueurs, s'y fient.
 static func default_instance() -> String:
 	if not on():
 		return ""
-	var noted := _noted_mine()
+	var view := Players.view()
+	var noted := _noted_his(view)
 	if not noted.is_empty() and _still_mine(noted):
 		return noted
 	# Rangée par une version future : aucune copie faite dans l'explorateur ne prend sa place (mine_newer le dit).
 	if not noted.is_empty() and layout_of(noted) > LAYOUT:
 		return ""
-	var all := _all()
+	var all := _all().filter(_own.bind(view))
 	var found := all.filter(_is_marked)
 	if found.is_empty():
 		# Plus rien ne la désigne : les deux fiches abîmées ensemble, ou elle a été renommée avec la sienne abîmée. Jamais une autre instance à la fiche abîmée :
@@ -2124,9 +2219,9 @@ static func _tell_moved(noted: String, path: String, fresh: bool) -> void:
 	if fresh and (is_instance(root) or Folders.once(root)):
 		tell("« %s » %s : ce qu'elle contenait est posé directement dans le dossier des instances (dans OrbMeka Bureau, page Instances, bouton du haut). Une nouvelle, vide, la remplace. Pour retrouver tes mondes : fais là un nouveau dossier, et mets-y « instance.json », « launcher », « parametres », « copie-des-mondes » et tout ce qui commence par « mondes »." % [name, MOVED])
 	elif fresh:
-		tell("« %s » %s : déplacée ou effacée dans l'explorateur ? Une nouvelle, vide, la remplace. Tes mondes sont restés dans son dossier, là où tu l'as mis (ou dans la corbeille de Windows) : remets-le dans le dossier des instances (dans OrbMeka Bureau, page Instances, bouton du haut), sous un autre nom, et il est de retour." % [name, MOVED])
+		tell("« %s » %s : déplacée ou effacée dans l'explorateur ? Une nouvelle, vide, la remplace. Tes mondes sont restés dans son dossier, là où tu l'as mis (ou dans la Poubelle d'OrbMeka, ou dans la corbeille de Windows) : remets-le dans le dossier des instances (dans OrbMeka Bureau, page Instances, bouton du haut), sous un autre nom, et il est de retour." % [name, MOVED])
 	else:
-		var others := _all().filter(func(each: String) -> bool: return each != path and _is_marked(each)).map(func(each: String) -> String: return "« %s »" % name_of(each))
+		var others := _all().filter(func(each: String) -> bool: return each != path and _is_marked(each) and shown(each)).map(func(each: String) -> String: return "« %s »" % name_of(each))
 		if not others.is_empty():
 			tell("« %s » %s : c'est « %s », jouée en dernier, qui est ouverte. Toujours dans Instances aussi : %s." % [name, MOVED, name_of(path), ", ".join(others)])
 		elif not _was_opened(path):
@@ -2155,7 +2250,9 @@ static func _is_away(path: String) -> bool:
 
 # Sa fiche et sa note ici, remises comme il faut si elles ne le sont plus. Faux (last_error) : on ne peut pas y entrer maintenant.
 static func _remark(path: String) -> bool:
-	if not _is_marked(path) or _read(path.path_join(NOTE)).is_empty():
+	var view := Players.view()
+	# Sa fiche refaite par une ancienne version ne dit plus à qui elle est.
+	if not _is_marked(path) or _read(path.path_join(NOTE)).is_empty() or (not view.is_empty() and player_of(path, view).is_empty()):
 		if _is_away(path):
 			last_error = "« %s » est sur un disque qui n'est pas branché : branche-le, puis rouvre OrbMeka." % path.get_file()
 			return false
@@ -2166,6 +2263,7 @@ static func _remark(path: String) -> bool:
 		if note.is_empty():
 			return is_instance(path)
 		note[MINE_KEY] = true
+		note.merge(_whose(view), true)
 		# On ne sait plus ce qu'il avait répondu : pas redemandé, le bouton de Mes mondes reste.
 		if not note.has(OLD_WORLDS_KEY) and _has_folders(path):
 			note[OLD_WORLDS_KEY] = "choisis"
@@ -2181,6 +2279,15 @@ static func _noted_mine() -> String:
 	var name := str(_read(root.path_join(CHOICE)).get("mon_jeu", ""))
 	return "" if name.is_empty() else root.path_join(name)
 
+# Pareil, seulement si elle est au joueur choisi. Un bureau qui ne connaît pas les joueurs (0.1, 0.2) a pu noter celle d'un autre, ou plus rien, et enlever la
+# marque de la sienne : joueurs.json dit encore laquelle c'était.
+static func _noted_his(view: Dictionary) -> String:
+	var noted := _noted_mine()
+	if view.is_empty() or (not noted.is_empty() and _own(noted, view)):
+		return noted
+	var before := root.path_join(view.mine)
+	return before if not view.mine.is_empty() and player_of(before, view) == view.now else ""
+
 # Des mondes dedans, vus de loin.
 static func _has_folders(path: String) -> bool:
 	return [Folders.WORLDS, "mondes-securises", "mondes-versions"].any(func(name: String) -> bool:
@@ -2193,7 +2300,12 @@ const DRAFT := ".mon-jeu-"
 static func make_default() -> String:
 	last_error = ""
 	_clean_drafts()
+	var view := Players.view()
 	var noted := _noted_mine()
+	# Pas la sienne (_noted_his) : celle de joueurs.json. Partie aussi, c'est dit si une neuve la remplace ; seulement renommée là-bas, il n'y a rien à dire.
+	var sure := view.is_empty() or (not noted.is_empty() and _own(noted, view))
+	if not sure:
+		noted = root.path_join(view.mine) if not view.mine.is_empty() else ""
 	var left := not noted.is_empty() and not is_instance(noted)
 	var path := default_instance()
 	var fresh := path.is_empty()
@@ -2204,7 +2316,7 @@ static func make_default() -> String:
 		return ""
 	if fresh:
 		var draft := root.path_join(DRAFT + str(OS.get_process_id()))
-		path = _name_draft(draft) if _fill_draft(draft) else default_instance()
+		path = _name_draft(draft, _mine_name()) if _fill_draft(draft) else default_instance()
 		_erase_draft(draft)
 		_sweep()
 	if path.is_empty():
@@ -2214,16 +2326,17 @@ static func make_default() -> String:
 	last_error = ""
 	if _read(root.path_join(CHOICE)).get("mon_jeu") != path.trim_prefix(root + "/"):
 		_keep({"mon_jeu": path.trim_prefix(root + "/")})
-	if left and (fresh or path != noted):
+	if left and (fresh or (sure and path != noted)):
 		_tell_moved(noted, path, fresh)
 	return path
 
 # Une version future l'a rangée autrement, ou tout le bureau : ce qu'il faut dire. Jamais une neuve, vide, à sa place : elle deviendrait « Mon jeu » pour toutes
 # les versions. "" : non.
 static func mine_newer() -> String:
+	var view := Players.view()
 	if _all().any(func(path: String) -> bool:
 		var note := _read_note(path)
-		return _layout_in(note) > LAYOUT and (note.get(MINE_KEY) == true or path == _noted_mine())):
+		return _own(path, view) and _layout_in(note) > LAYOUT and (note.get(MINE_KEY) == true or path == _noted_his(view))):
 		return "« %s » a été rangée par une version plus récente du jeu ou d'OrbMeka Bureau : ouvre-la avec cette version. Tes mondes y sont toujours." % MINE
 	return "Une version plus récente du jeu ou d'OrbMeka Bureau range tes instances autrement : ouvre-la pour retrouver tes mondes. Ils sont toujours là." if bureau_too_new() else ""
 
@@ -2236,12 +2349,20 @@ static func _first_version() -> String:
 			best = version
 	return Launcher.current_version() if best.is_empty() else best
 
+# Celle d'un joueur venu après le premier : le même nom, puis son pseudo, pour la reconnaître dans l'explorateur et dans les bureaux 0.1 et 0.2, qui montrent tout.
+static func _mine_name() -> String:
+	var view := Players.view()
+	return MINE if view.is_empty() or view.first else "%s (%s)" % [MINE, view.name.validate_filename()]
+
 static func _fill_draft(draft: String) -> bool:
 	_erase_draft(draft)
-	if Folders.wide(root.path_join(MINE + " (99)")) > MOST:
+	var view := Players.view()
+	if Folders.wide(root.path_join(_mine_name() + " (99)")) > MOST:
 		last_error = "Le dossier de tes données est rangé trop profond pour « %s »." % MINE
 		return false
-	if not _write(draft.path_join(NOTE), {"version": _first_version(), "creation": Time.get_datetime_string_from_system(), "rangement": LAYOUT, LAUNCHER_KEY: DESK, OLD_KEY: false, MINE_KEY: true}):
+	if not _write(draft.path_join(NOTE), {"version": _first_version(), "creation": Time.get_datetime_string_from_system(), "rangement": LAYOUT, LAUNCHER_KEY: DESK, OLD_KEY: false, MINE_KEY: true}
+			# Les mondes et les réglages du dossier OrbMeka sont ceux du premier joueur : ni proposés ni copiés chez un autre. Le bouton de Mes mondes reste.
+			.merged(_whose(view)).merged({} if view.is_empty() or view.first else {OLD_WORLDS_KEY: "plus_tard"})):
 		return false
 	# Un disque sans liens : vu maintenant, rien n'est laissé derrière.
 	if address(draft).is_empty():
@@ -2249,6 +2370,8 @@ static func _fill_draft(draft: String) -> bool:
 		return false
 	var settings := draft.path_join("parametres")
 	DirAccess.make_dir_recursive_absolute(settings)
+	if not (view.is_empty() or view.first):
+		return Folders.set_property(draft, "", {})
 	if SettingsFiles.copy(common.path_join("parametres"), settings, true) == null:
 		return false
 	# Ceux d'avant la 0.0.4.22, posés directement dans le dossier OrbMeka.
@@ -2256,9 +2379,9 @@ static func _fill_draft(draft: String) -> bool:
 	return Folders.set_property(draft, "", {})
 
 # « Mon jeu », ou « Mon jeu (2) » si le joueur a déjà une instance ou un dossier de ce nom.
-static func _name_draft(draft: String) -> String:
+static func _name_draft(draft: String, name := MINE) -> String:
 	for number in range(1, 100):
-		var to := root.path_join(MINE if number == 1 else "%s (%d)" % [MINE, number])
+		var to := root.path_join(name if number == 1 else "%s (%d)" % [name, number])
 		for time in range(Folders.Files.TRIES):
 			if DirAccess.dir_exists_absolute(to) or FileAccess.file_exists(to):
 				break
@@ -2392,3 +2515,154 @@ static func remove_folder(path: String) -> bool:
 	if DirAccess.remove_absolute(path) != OK:
 		last_error = "« %s » est encore là, vide : un autre programme s'en sert. Ferme l'explorateur, puis réessaie." % path.get_file()
 	return last_error.is_empty()
+
+# --- Les joueurs (OrbMeka Bureau 0.3, #271 ; leur liste : players.gd) ---
+
+# Cette instance est-elle à montrer au joueur choisi ? À demander partout où l'on montre, copie ou vide des instances et des mondes. Vrai aussi pour les anciennes
+# versions du jeu (""), sans joueur, d'un joueur inconnu, et tant qu'il y a moins de deux joueurs. Marche aussi pour une instance dans la Poubelle : elle garde sa fiche.
+static func shown(path: String) -> bool:
+	return _shown(path, Players.view())
+
+# Pour toute une liste : view (Players.view) lu une seule fois.
+static func _shown(path: String, view: Dictionary) -> bool:
+	return view.is_empty() or path.is_empty() or player_of(path, view) in ["", view.now]
+
+# Le numéro de son joueur ; "" : à personne, ou à quelqu'un d'inconnu ici.
+static func player_of(path: String, view: Dictionary) -> String:
+	var id := str(_read_note(path).get(Players.KEY, "")) if not path.is_empty() and not view.is_empty() else ""
+	return id if view.get("ids", {}).has(id) else ""
+
+# Peut-elle être « Mon jeu » du joueur choisi ? À personne : au premier joueur, sauf si c'est bien là qu'était la sienne.
+static func _own(path: String, view: Dictionary) -> bool:
+	if view.is_empty():
+		return true
+	var id := player_of(path, view)
+	return id == view.now or (id.is_empty() and (view.first or view.mine == path.trim_prefix(root + "/")))
+
+static func _whose(view: Dictionary) -> Dictionary:
+	return {} if view.is_empty() else {Players.KEY: view.now}
+
+static func instances_of(id: String) -> Array:
+	return _all().filter(func(path: String) -> bool: return str(_read_note(path).get(Players.KEY, "")) == id)
+
+const PLAYING := "Le jeu est ouvert : ferme-le d'abord."
+
+# Pourquoi les joueurs ne bougent pas maintenant ; "" : ils peuvent. Un travail en cours : c'est à la page de le voir (players_page.gd).
+static func _why_same_players() -> String:
+	if bureau_too_new():
+		return BUREAU_TOO_NEW
+	# Par les vrais dossiers : aucun lien n'est fait.
+	if _all().any(func(path: String) -> bool: return Folders.Files.held(path.path_join("launcher"), Folders.OPEN_FILE)):
+		return PLAYING
+	return Players.UNREADABLE if Players.unreadable() else ""
+
+# Un joueur de plus, pas encore choisi : son numéro, ou "" (last_error). Avant le deuxième, tout ce qui est là va au premier : noté d'abord, tant que rien n'est
+# encore caché à personne ; coupé en route, il n'y a toujours qu'un joueur. Une fiche qui ne s'écrit pas : cette instance reste visible par tous, et c'est dit (tell).
+static func add_player(name: String) -> String:
+	last_error = _why_same_players()
+	if last_error.is_empty() and Players.clean(name).is_empty():
+		last_error = Players.last_error
+	if not last_error.is_empty():
+		return ""
+	var first := Players.ensure_first()
+	if first.is_empty():
+		last_error = Players.last_error
+		return ""
+	# Aucun : la liste vient d'être prise par un autre programme (un antivirus). Croire qu'il est seul lui donnerait les instances de tous les autres.
+	var many := Players.all().size()
+	if many == 0:
+		last_error = Players.UNREADABLE
+		return ""
+	var left := []
+	for path: String in _all() if many == 1 else []:
+		if str(_read_note(path).get(Players.KEY, "")) != first and not _note(path, {Players.KEY: first}):
+			left.append("« %s »" % name_of(path))
+	var id := Players.add(name)
+	last_error = Players.last_error
+	if not id.is_empty() and not left.is_empty():
+		tell("Encore visible par tous les joueurs, car sa fiche ne s'écrit pas : %s." % ", ".join(left))
+	return id
+
+# Le code a déjà été demandé (players_page.gd). Tout, ou rien : son « Mon jeu », fait s'il le faut, devient celui que le jeu et les anciens bureaux ouvrent.
+static func choose_player(id: String) -> bool:
+	var view := Players.view()
+	last_error = ""
+	if view.get("now", "") == id:
+		Players.entered = id
+		return true
+	last_error = _why_same_players()
+	if last_error.is_empty() and not view.get("ids", {}).has(id):
+		last_error = "Ce joueur n'est plus là."
+	if last_error.is_empty() and _held_file(root.path_join(CHOICE)):
+		last_error = Players.NOT_KEPT
+	if not last_error.is_empty():
+		return false
+	var before := _read(root.path_join(CHOICE))
+	var mine := str(before.get("mon_jeu", ""))
+	var last := str(before.get("choisie", ""))
+	# Un ancien bureau a pu y mettre celles d'un autre joueur.
+	var left := {"mon_jeu": mine if _own(root.path_join(mine), view) else view.mine, "choisie": last if last.is_empty() or _shown(root.path_join(last), view) else ""}
+	if not Players.pass_to(id, view.now, left):
+		last_error = Players.last_error
+		return false
+	var next := Players.places(id)
+	var was := chosen
+	_keep({"mon_jeu": next.mon_jeu})
+	# Renommée entre-temps par un bureau qui ne connaît pas les joueurs : c'est bien elle, rien à dire (_tell_moved).
+	if not is_instance(root.path_join(next.mon_jeu)) and not default_instance().is_empty():
+		_keep({"mon_jeu": default_instance().trim_prefix(root + "/")})
+	var path := make_default()
+	var to := root.path_join(next.choisie)
+	if not path.is_empty():
+		if next.choisie.is_empty() or not is_instance(to) or not shown(to) or too_new(to):
+			to = path
+		choose(to)
+		if chosen != to and to != path:
+			to = path
+			choose(to)
+	if path.is_empty() or chosen != to:
+		var why := last_error
+		Players.pass_to(view.now)
+		chosen = was
+		_note_return()
+		_keep({"mon_jeu": mine, "choisie": last})
+		last_error = why
+		return false
+	Players.entered = id
+	Players.note_places(id, {"mon_jeu": path.trim_prefix(root + "/"), "choisie": to.trim_prefix(root + "/")})
+	last_error = ""
+	return true
+
+# Seulement par le premier joueur, une fois entré. Ses instances vont au premier joueur, ou à la Poubelle (to_trash) ; jamais rien d'autre. L'une refuse (last_error) :
+# il reste, avec celles qui sont encore à lui.
+static func remove_player(id: String, to_trash: bool) -> bool:
+	var view := Players.view()
+	last_error = _why_same_players()
+	if last_error.is_empty() and (not view.get("first", false) or view.now == id):
+		last_error = "Seul le premier joueur peut supprimer un autre joueur."
+	if not last_error.is_empty():
+		return false
+	var wrong := []
+	for path: String in instances_of(id):
+		# Rangée par une version plus récente : pas touchée. Sans son joueur, elle est visible par tous.
+		if not (trash(path) if to_trash else too_new(path) or _give(path, view.now)):
+			wrong.append(last_error)
+	last_error = "\n".join(wrong)
+	if wrong.is_empty() and not Players.remove(id):
+		last_error = Players.last_error
+	return last_error.is_empty()
+
+# À un autre joueur. Elle n'est plus « Mon jeu » : il a déjà la sienne.
+static func _give(path: String, id: String) -> bool:
+	last_error = ""
+	if gone(path) or busy(path):
+		return false
+	var note := _note_to_write(path)
+	if note.is_empty():
+		return false
+	note[Players.KEY] = id
+	note.erase(MINE_KEY)
+	if _write(path.path_join(NOTE), note):
+		return true
+	last_error = "Impossible d'écrire dans le dossier de « %s »." % name_of(path)
+	return false

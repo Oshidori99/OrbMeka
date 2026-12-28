@@ -294,16 +294,20 @@ func _check_kept() -> void:
 	check(reports().size() == 2, "two at the same second: two files")
 	fresh()
 
-# Les noms donnés à ses pinceaux et à leurs dossiers, rangés comme dans une instance ou comme avant.
+# Les noms donnés à ses pinceaux et à leurs dossiers, rangés comme dans une instance ou comme avant ; les pseudos et les raccourcis (OrbMeka Bureau 0.3).
 func _check_names() -> void:
 	var place := mine().path_join("parametres/pinceaux")
 	put(place.path_join("pinceau-en-cours.json"), JSON.stringify({"dossiers": [["Pour Zoé_", "Pour Zoé?"]], "ordre": ["Pour Zoé_/Tour.json"], "en_cours": {"nom": "Rempart"}}))
 	put(place.path_join("pinceaux-enregistres/Pour Zoé_/Tour.json"), JSON.stringify({"forme": "x", "nom": "Tour d'Emma"}))
 	put(Instances.common.path_join("parametres/pinceaux.json"), JSON.stringify({"dossiers": ["Vieux dossier"], "pinceaux": [{"forme": "x", "nom": "Vieux pinceau"}]}))
+	var shortcut := mine().path_join("raccourcis/Chez Mamie.raccourci.json")
+	put(shortcut, "{}")
+	Instances.Players.ensure_first("Anatole")
 	var names := Reports._names("")
+	check(Reports.clean("joueur Anatole : /raccourcis/Chez Mamie.raccourci.json", names) == "joueur … : /raccourcis/….raccourci.json", "nor a player, nor a shortcut: " + Reports.clean("joueur Anatole : /raccourcis/Chez Mamie.raccourci.json", names))
 	check(["Pour Zoé?", "Pour Zoé_", "Tour d'Emma", "Rempart", "Vieux dossier", "Vieux pinceau"].all(func(name: String) -> bool: return name in names), "the names of the brushes too")
 	check(FileAccess.file_exists(place.path_join("pinceaux-enregistres/Pour Zoé_/Tour.json")), "only read")
-	for file: String in [place.path_join("pinceau-en-cours.json"), place.path_join("pinceaux-enregistres/Pour Zoé_/Tour.json"), Instances.common.path_join("parametres/pinceaux.json")]:
+	for file: String in [shortcut, Instances.Players.file(), place.path_join("pinceau-en-cours.json"), place.path_join("pinceaux-enregistres/Pour Zoé_/Tour.json"), Instances.common.path_join("parametres/pinceaux.json")]:
 		if inside(file):
 			DirAccess.remove_absolute(file)
 

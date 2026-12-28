@@ -201,7 +201,7 @@ func _build_arrow(section: String, line: Node) -> void:
 func _style_arrow(arrow: Button) -> void:
 	arrow.custom_minimum_size.x = roundi(20 * _element_scale())
 	for state: String in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
-		var box: StyleBoxFlat = UiTheme._tab_box(UiTheme.palette(settings.values.theme_mode), state)
+		var box: StyleBoxFlat = UiTheme._tab_box(UiTheme.palette(settings.theme()), state)
 		box.border_width_left = box.border_width_right
 		box.content_margin_left = roundi(3 * _element_scale())
 		box.content_margin_right = box.content_margin_left

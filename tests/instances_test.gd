@@ -74,6 +74,7 @@ func _run() -> void:
 	Launcher.sources = Instances.sources
 	OS.set_environment("APPDATA", trial.path_join("a").replace("/", "\\"))
 	_check_folders()
+	_check_known()
 	_check_old_names()
 	_check_names()
 	_check_moves()
@@ -190,6 +191,27 @@ func _check_folders() -> void:
 	Instances._write(old.path_join(Instances.NOTE), {"version": "0.0.9.8", "rangement": 99, "inconnu": 5})
 	check(Instances.too_new(old) and not Instances.choose(old) and Instances.chosen.is_empty() and Instances.set_version(old, "0.1.0").is_empty() and Instances._read(old.path_join(Instances.NOTE)).inconnu == 5.0, "laid out by a newer launcher: shown, never touched")
 	Instances._write(old.path_join(Instances.NOTE), {"version": "0.0.9.8", "rangement": 1})
+
+# too_new répond sans known_layout.gd quand sa réponse est sûre : toujours la même que lui.
+func _check_known() -> void:
+	var known: GDScript = load(Instances.KNOWN)
+	var path := Instances.root.path_join("Fiches")
+	var refused := 0
+	var numbers := ["", "\"rangement\": 1", "\"rangement\": 1.0", "\"rangement\": 0", "\"rangement\": 2", "\"rangement\": 99", "\"rangement\": \"1\"", "\"rangement\": \"deux\"", "\"rangement\": null", "\"rangement\": true", "\"rangement\": [1]"]
+	for version: String in ["\"version\": \"0.0.9.8\"", "\"version\": \"%s\"" % Launcher.current_version(), "\"version\": \"9.9.9.9\"", "\"version\": \"plus tard\"", "\"version\": 3", ""]:
+		for number: String in numbers:
+			for since: String in ["", "\"%s\": 1" % Instances.READABLE, "\"%s\": 2" % Instances.READABLE, "\"%s\": \"1\"" % Instances.READABLE]:
+				var whole := "{%s}" % ", ".join([version, number, since].filter(func(each: String) -> bool: return not each.is_empty()))
+				# Entière, puis coupée avant la fin.
+				for words: String in [whole, whole.left(-1), whole.left(-3)]:
+					put(path.path_join(Instances.NOTE), words)
+					var why: String = known.why_not(path)
+					refused += 0 if why.is_empty() else 1
+					Instances.last_error = "avant"
+					if Instances.too_new(path) == why.is_empty() or (Instances.last_error == "avant") != why.is_empty():
+						check(false, "« %s »: too_new says %s, known_layout.gd « %s »" % [words, Instances.too_new(path), why])
+	check(refused > 100, "too_new says the same as known_layout.gd, for every kind of note (%d refused)" % refused)
+	Essais._remove_folder(ProjectSettings.localize_path(path))
 
 # Faite avant la 0.1.3.5 : « nom - version du jeu ». Toujours lue ; le numéro s'en va avec la prochaine version du jeu, s'il le peut.
 func _check_old_names() -> void:
@@ -430,7 +452,8 @@ func _check_groups() -> void:
 	var asked: ColorRect = load("res://scripts/launcher/launcher_worlds.gd").new()
 	root.add_child(asked)
 	var sent := []
-	asked.ask_copy_to("Mondes de « Ici »", worlds, [{"path": "a", "name": "A", "version": "0.0.9.32"}, {"path": "b", "name": "B", "version": "0.1.3.3"}], func(to: String, picked: Array) -> void: sent.append([to, picked]))
+	var place := func(path: String, name: String, version: String) -> Dictionary: return {"path": path, "name": name, "version": version, "image": "launcher_instance", "shows": false}
+	asked.ask_copy(place.call("", "Ici", "0.0.9.32"), [place.call("a", "A", "0.0.9.32"), place.call("b", "B", "0.1.3.3")], func(path: String) -> Array: return worlds if path.is_empty() else [], func(from: String, to: String, picked: Dictionary, link: bool) -> void: sent.append([from, to, picked.keys(), link]))
 	var shown := func() -> Array:
 		return asked._world_panel.find_children("*", "Button", true, false).filter(func(button: Button) -> bool: return button.text.contains(" → ")).map(func(button: Button) -> String: return button.text.get_slice(" · ", 0))
 	var press := func(start: String) -> void:
@@ -439,21 +462,22 @@ func _check_groups() -> void:
 		button.pressed.emit()
 	check(shown.call() == ["Joué ici", "Fait ici", "Vieux 2", "Vieux", "Sans note", "▲ Récent", "▲ Abîmé"], "every world, in this order: " + str(shown.call()))
 	check(asked._world_panel.find_children("*", "HSeparator", true, false).size() == 1, "a line before the newer ones")
-	var words: Array = asked.foot.find_children("*", "Label", true, false).map(func(label: Label) -> String: return label.text)
+	var words: Array = asked.foot.find_children("*", "Label", true, false).filter(func(label: Label) -> bool: return label.is_visible_in_tree()).map(func(label: Label) -> String: return label.text)
 	check(asked.foot.visible and words == ["Même version", "Rejoué depuis", "Plus ancien", "▲ Plus récent", "Création du monde → Joué en dernier"] and not asked.scroll.is_ancestor_of(asked.foot), "what the colors mean, always in view under the list")
 	press.call("Fait ici")
 	check(asked._warning.visible and not asked._warning.text.contains("▲"), "made in it, played since in a newer one: only a word, no ▲")
 	asked._ticked[""].clear()
 	press.call("▲ Récent")
-	check(asked._warning.visible and asked._warning.text.contains("Récent"), "a newer world ticked: the warning")
+	check(asked._warning.visible and asked._warning.text.contains("« A » est dans la version du jeu 0.0.9.32, trop ancienne pour « Récent »"), "a newer world ticked: the warning says it is the instance: " + asked._warning.text)
 	press.call("Versions sécurisées")
 	check(shown.call() == ["Vieux"] and asked._warning.visible, "one folder of worlds: only its worlds, those ticked elsewhere stay")
 	press.call("B · ")
 	check(not asked._warning.visible and shown.call() == ["Vieux"], "another place, another version: no more danger there")
 	press.call("Tous les dossiers")
 	check(shown.call().size() == 7, "all the folders again")
+	check(not asked.pair.visible and asked.buttons.get_child(0).text == "Copier dans « B »", "from the old versions of the game: only copies")
 	asked.buttons.get_child(0).pressed.emit()
-	check(sent == [["b", [ids["Récent"]]]], "copied where it was chosen")
+	check(sent == [["", "b", [ids["Récent"]], false]], "copied where it was chosen")
 	asked.ask("Question", "", [])
 	check(not asked.foot.visible and asked.foot.get_child_count() == 0, "no color code on the other questions")
 	asked.free()
@@ -757,7 +781,7 @@ func _check_lines(page: Control) -> void:
 		await process_frame
 	check(images(page.rows[""]) == ["launcher_jouer", "launcher_fusee", "reglage_mondes", "launcher_tout_copier", "launcher_ouvrir_dossier"], "the main game, where you are: play, its launcher, copy worlds, copy everything, its folder: %s" % [images(page.rows[""])])
 	var instances: Array = page.rows.keys().filter(func(path: String) -> bool: return not path.is_empty() and page.rows[path].has("here"))
-	check(instances.size() >= 5 and instances.all(func(path: String) -> bool: return images(page.rows[path]) == ["launcher_jouer", "launcher_entrer", "launcher_fusee", "reglage_mondes", "pinceau_renommer", "launcher_corbeille"]), "every instance: play, the door, its launcher, copy worlds, rename, Poubelle")
+	check(instances.size() >= 5 and instances.all(func(path: String) -> bool: return images(page.rows[path]) == ["launcher_jouer", "launcher_entrer", "launcher_fusee", "reglage_mondes", "pinceau_renommer", "launcher_corbeille_rouge"]), "every instance: play, the door, its launcher, copy worlds, rename, Poubelle")
 	check(page.rows.values().all(func(row: Dictionary) -> bool: return not row.has("version")), "no more button to change the version")
 	# Au même endroit, même pour la plus longue et la plus enfoncée ; rien ne sort de la page.
 	var main: Dictionary = page.rows[""]

@@ -3,11 +3,12 @@ extends RefCounted
 # revenir à la plus récente, même sans Internet. Une seule version pour le bureau et ses applications.
 # - OrbMeka-bureau/programme/OrbMeka-Bureau.exe, la place fixe : la plus récente qui s'est déjà ouverte sur ce PC ; les raccourcis la visent ;
 # - versions/<version>/OrbMeka-Bureau.exe : chacune, en entier ; place.json : laquelle est à la place fixe ; choix.json : celle choisie, plus ancienne ;
-# - essai.json : la version qu'on vient d'ouvrir, tant qu'elle ne s'est pas rangée (settle) ;
+# - essai.json : la version qu'on vient d'ouvrir, tant qu'elle ne s'est pas rangée (settle), et celles qui ne se sont pas ouvertes (_failed) ;
 # - passe-<programme>.txt : une version s'ouvre, ou laisse sa place à une autre (take_turn) ;
 # - versions-publiees.json : ce que GitHub a répondu la dernière fois, avec les notes, pour les lire sans Internet.
 # Ces noms ne changent plus : une version plus récente doit pouvoir laisser sa place à la 0.1, et l'inverse.
-# Jamais de boucle : tout seul, seul le programme de la place fixe en ouvre un autre (door), et cet autre n'est jamais à la place fixe.
+# N'importe quel OrbMeka-Bureau.exe ouvre la plus récente de ce PC, sans rien demander (0.1.3.11, #496, demande de l'utilisateur), ou la dernière utilisée (OPENING).
+# Jamais de boucle : une version ouverte par une autre (Desk.PASSED), ou qui revient après une partie, s'ouvre toujours elle-même (desk_door.gd).
 # Une nouvelle version ne prend la place fixe qu'elle-même, une fois ouverte (settle) : celle qui ne s'ouvre pas ne remplace jamais celle qui marche.
 # Sans interface : le jeu s'en sert aussi, pour télécharger OrbMeka Bureau la première fois. La page : desk_versions_page.gd.
 const Desk = preload("res://scripts/launcher/desk.gd")
@@ -54,6 +55,15 @@ const CUT := "Téléchargement coupé en route : la connexion s'est arrêtée."
 const TWICE := NAME + " se télécharge déjà dans une autre fenêtre d'OrbMeka."
 const NO_ROOM := "Plus assez de place sur le disque pour " + NAME + "."
 const NOT_WRITTEN := "Impossible d'écrire dans « " + Desk.PLACE + " » : %s"
+# Après une partie, sans question à poser (desk_guard.gd) : cette version-ci revient, même s'il y en a une plus récente. Avec une question, « --retour » le dit déjà.
+const AFTER_GAME := "--apres-partie"
+# « Version à l'ouverture d'OrbMeka Bureau », dans bureau.json (desk_options.gd). Absent, illisible ou autre chose : la plus récente. Les 0.1 et 0.2 gardent cette clé.
+const OPENING := "version_a_l_ouverture"
+const OPEN_NEWEST := "plus_recente"
+const OPEN_LAST := "derniere_utilisee"
+const SETTINGS := "bureau.json"
+# Une version qui ne s'est pas ouverte n'est plus essayée toute seule avant un jour : l'antivirus a peut-être fini, ou le PC s'était éteint au mauvais moment.
+const AGAIN := 86400.0
 const DID_NOT_OPEN := NAME + " ne s'est pas ouvert : voici la plus récente."
 const STAYED := NAME + " ne s'est pas ouvert : tu es dans la %s."
 const GONE := NAME + " n'est plus sur ce PC : voici la plus récente."
@@ -130,9 +140,10 @@ static func newer() -> String:
 static func arranged_newer() -> bool:
 	if data().is_empty():
 		return false
+	var before := Folders.still
 	Folders.still = true
 	var note := Folders.read(data().path_join(Instances.BUREAU).path_join(Instances.BUREAU_NOTE))
-	Folders.still = false
+	Folders.still = before
 	return Instances._layout_in(note, Instances.BUREAU_KEY) > Instances.BUREAU_LAYOUT
 
 static func _at_place() -> bool:
@@ -144,9 +155,9 @@ static func _plain(path: String) -> String:
 static func size_of(version: String) -> int:
 	return maxi(FileAccess.get_size(program(version)), 0) if not program(version).is_empty() else 0
 
-# Jamais celle qui est ouverte, ni la plus récente : on doit toujours pouvoir y revenir sans Internet.
+# Jamais celle qui est ouverte, ni la plus récente : on doit toujours pouvoir y revenir sans Internet. Sauf si elle ne s'ouvre pas : la retélécharger la répare.
 static func can_remove(version: String) -> bool:
-	return not program(version).is_empty() and not version in [mine, placed(), newest()]
+	return not program(version).is_empty() and not version in [mine, placed()] and (version != newest() or _failed(version))
 
 static func remove(version: String) -> bool:
 	if not can_remove(version):
@@ -157,6 +168,7 @@ static func remove(version: String) -> bool:
 		return false
 	if chosen() == version:
 		choose("")
+	_clear_try(version)
 	Launcher._clear(aside)
 	return true
 
@@ -217,11 +229,12 @@ static func arrived(pid: int, since: int) -> int:
 	OS.kill(pid)
 	return -1
 
-# À attendre (await). Vrai : elle est ouverte, ce programme n'a plus qu'à s'arrêter. Il a déjà rendu son signe (Instances.leave_desk) : un seul bureau à la fois.
-static func pass_on(version: String, words: Array, tree: SceneTree) -> bool:
-	# Effacé par settle : encore là au départ suivant, elle s'est arrêtée juste après son signe (door).
-	if not program(version).is_empty():
-		Folders.write(folder().path_join(TRIED), {"version": version})
+# À attendre (await). Vrai : elle est ouverte, ce programme n'a plus qu'à s'arrêter. say : à dire au joueur par elle. Il a déjà rendu son signe (Instances.leave_desk) : un seul bureau à la fois.
+static func pass_on(version: String, words: Array, tree: SceneTree, say := "") -> bool:
+	# Enlevé par settle : encore là au départ suivant, elle s'est arrêtée juste après son signe (door).
+	var tries := _tries()
+	tries[version] = Time.get_unix_time_from_system()
+	_note_tries(version, tries, say)
 	# La page et la porte la tiennent déjà.
 	var alone := _turn == null and take_turn()
 	OS.set_environment(Desk.PASSED, str(OS.get_process_id()))
@@ -232,11 +245,59 @@ static func pass_on(version: String, words: Array, tree: SceneTree) -> bool:
 	while here == 0:
 		await tree.create_timer(0.05).timeout
 		here = arrived(pid, start)
-	if here != 1 and not folder().is_empty():
-		_forget(TRIED)
+	if here != 1:
+		_missed[version] = true
+		# Le gardien ou un autre bureau tenait la place : elle n'y est pour rien, et reviendra au prochain départ.
+		if Files.held(folder(), Instances.DESK_SIGN):
+			tries.erase(version)
+		_note_tries("", tries)
 	if alone:
 		leave_turn()
 	return here == 1
+
+# --- Celles qui ne se sont pas ouvertes ---
+
+# essai.json : {"version": celle qui s'ouvre, "" si on sait ce que ça a donné ; "ratees": {version: quand} ; "dire": la phrase pour celle qui s'ouvre}. Les 0.1 et 0.2 n'y
+# lisent et n'y écrivent que « version », et l'effacent en se rangeant : au pire, un essai de plus.
+# Celles d'ici aussi, même si rien n'a pu s'écrire : jamais deux fois dans le même départ.
+static var _missed := {}
+
+static func _tries() -> Dictionary:
+	var note := {} if folder().is_empty() else Folders.read(folder().path_join(TRIED))
+	var now := Time.get_unix_time_from_system()
+	var found: Variant = note.get("ratees")
+	var result := {}
+	for version: String in found if found is Dictionary else {}:
+		if Launcher.valid_version(version) and found[version] is float and now - found[version] >= 0.0 and now - found[version] < AGAIN:
+			result[version] = found[version]
+	var last := str(note.get("version", ""))
+	if Launcher.valid_version(last) and not result.has(last):
+		result[last] = now
+	return result
+
+static func _note_tries(opening: String, tries: Dictionary, say := "") -> void:
+	if folder().is_empty() or not DirAccess.dir_exists_absolute(folder()):
+		return
+	if tries.is_empty():
+		_forget(TRIED)
+		return
+	var note := {"version": opening, "ratees": tries}
+	if not say.is_empty():
+		note["dire"] = say
+	Folders.write(folder().path_join(TRIED), note)
+
+static func _failed(version: String) -> bool:
+	return _missed.has(version) or _tries().has(version)
+
+# Elle s'est ouverte pour de bon, ou elle n'est plus là.
+static func _clear_try(version: String) -> void:
+	_missed.erase(version)
+	if folder().is_empty() or not FileAccess.file_exists(folder().path_join(TRIED)):
+		return
+	var tries := _tries()
+	tries.erase(version)
+	var last := str(Folders.read(folder().path_join(TRIED)).get("version", ""))
+	_note_tries("" if last == version else last, tries)
 
 # --- Une seule porte ---
 
@@ -266,63 +327,100 @@ static func let_in(number: String) -> bool:
 	return number.is_valid_int() and int(number) != OS.get_process_id() and not folder().is_empty() \
 		and Files.held(folder(), PASSES) and FileAccess.file_exists(folder().path_join("%s-%s.txt" % [PASSES, number]))
 
-# --- La porte : la place fixe ouvre la version choisie ---
+# --- La porte : quelle version ouvrir ---
 
-# Quelle autre version ouvrir ; "" : ce programme-ci. Regarde seulement, sauf un choix qui ne vaut plus rien : effacé.
+# Lu avant Instances.begin (desk_door.gd) : ni les réglages du bureau, ni rien à écrire.
+static func opens_last() -> bool:
+	if data().is_empty():
+		return false
+	var before := Folders.still
+	Folders.still = true
+	var kept := Folders.read(data().path_join(Instances.BUREAU).path_join(Instances.OWN_FOLDERS.start).path_join(SETTINGS))
+	Folders.still = before
+	return str(kept.get(OPENING, "")) == OPEN_LAST
+
+# Quelle autre version ouvrir ; "" : ce programme-ci. Un choix qui ne vaut plus est effacé ; une version qui ne s'est pas ouverte est passée, et _lost le retient.
 static func door() -> String:
-	news = ""
-	if not _at_place() or Desk.asked(Desk.GUARD):
+	# Un bureau déjà ouvert, ou des dossiers rangés par une version plus récente : c'est à ce programme-ci de le dire (Instances.begin).
+	if folder().is_empty() or Desk.asked(Desk.GUARD) or Files.held(folder(), Instances.DESK_SIGN) or arranged_newer():
 		return ""
-	if Desk.asked(Desk.NEWEST):
+	var back := Desk.asked(Desk.BACK) or Desk.asked(AFTER_GAME)
+	if back and not _at_place():
+		return ""
+	var top := newest()
+	# Plus récent que tout ce qu'il y a ici : il s'ouvre, puis se range (settle).
+	if top.is_empty() or Launcher.older(top, mine):
+		return ""
+	if Desk.asked(Desk.NEWEST) or not (back or opens_last()):
 		choose("")
-		return ""
 	var wanted := chosen()
-	# Un bureau déjà ouvert : c'est à ce programme-ci de le dire.
-	if wanted in ["", mine] or Files.held(folder(), Instances.DESK_SIGN):
+	if wanted == mine:
 		return ""
-	if program(wanted).is_empty():
+	if not wanted.is_empty():
+		var gone := program(wanted).is_empty()
+		if not gone and not _failed(wanted):
+			return "" if _mends() else wanted
 		choose("")
-		news = GONE % wanted
+		_lose(wanted, gone)
+	# Après une partie : jamais une plus récente, seulement téléchargée.
+	if back:
 		return ""
-	# Jamais deux fois une version qui ne tient pas ouverte : le joueur ne pourrait plus en sortir.
-	if str(Folders.read(folder().path_join(TRIED)).get("version", "")) == wanted:
-		choose("")
-		_forget(TRIED)
-		news = DID_NOT_OPEN % wanted
-		return ""
-	return wanted
+	for version: String in _newest_first(installed() + [placed()]):
+		if not Launcher.older(mine, version):
+			break
+		if not _failed(version):
+			return version
+		_lose(version)
+		# Ouvert ailleurs qu'à la place fixe, ce fichier-ci marche : il suffit.
+		if not _at_place():
+			break
+	return ""
 
-# Ce programme n'est pas rangé avec les autres (un vieux fichier, dans Téléchargements), et le joueur se sert d'une version plus récente : laquelle ; "" : rien à
-# demander. Celle qu'il a choisie passe avant celle de la place fixe. Au joueur de répondre (desk_door.gd) : ouvrir ce fichier-là est peut-être voulu.
-static func to_offer() -> String:
-	# Refusé juste après (arranged_newer) : c'est là qu'on la propose.
-	if folder().is_empty() or _plain(program_path).begins_with(_plain(folder()) + "/") or Desk.asked(Desk.BACK) or arranged_newer() or Files.held(folder(), Instances.DESK_SIGN):
-		return ""
-	var picked := "" if Desk.asked(Desk.NEWEST) or program(chosen()).is_empty() else chosen()
-	if picked.is_empty():
-		return newer()
-	return picked if Launcher.older(mine, picked) else ""
+# Ce fichier, venu d'ailleurs, est la plus récente, dont la copie rangée ici est abîmée : il s'ouvre, et la répare (settle).
+static func _mends() -> bool:
+	if _plain(program_path).begins_with(_plain(folder()) + "/") or mine != newest():
+		return false
+	return (not program(mine).is_empty() and _damaged(program(mine))) or (placed() == mine and _damaged(place()))
 
-# Il a dit oui ; à attendre (await), en tenant la porte. Faux : ce programme continue ; news dit pourquoi, sauf si un bureau est déjà là (begin le dit).
-static func go_to(version: String, tree: SceneTree) -> bool:
+# La version voulue qui manque, à dire une fois, et si elle n'est plus là.
+static var _lost := ""
+static var _lost_gone := false
+
+static func _lose(version: String, gone := false) -> void:
+	if not gone:
+		var note := Folders.read(folder().path_join(TRIED))
+		# Déjà dit à un autre départ.
+		if not _missed.has(version) and str(note.get("version", "")) != version:
+			return
+		_note_tries("", _tries())
+	_lost = version
+	_lost_gone = gone
+
+static func _phrase(opened: String) -> String:
+	if _lost.is_empty():
+		return ""
+	if _lost_gone or not Launcher.older(opened, newest()):
+		return (GONE if _lost_gone else DID_NOT_OPEN) % _lost
+	return STAYED % [_lost, opened]
+
+# Au tout début du bureau, avant Instances.begin ; à attendre (await), en tenant la porte. Vrai : une autre version est ouverte, s'arrêter. Faux : continuer ; news dit
+# pourquoi, si la version voulue ne s'est pas ouverte. sent : ouvert par une autre version ; il n'en ouvre jamais une autre.
+static func go_through(tree: SceneTree, sent := false) -> bool:
 	news = ""
-	if Files.held(folder(), Instances.DESK_SIGN):
+	_lost = ""
+	if sent:
+		if Desk.asked(Desk.NEWEST):
+			choose("")
+		news = "" if folder().is_empty() else str(Folders.read(folder().path_join(TRIED)).get("dire", ""))
 		return false
-	if await pass_on(version, Array(Desk.words), tree):
-		return true
-	news = STAYED % [version, mine]
-	return false
-
-# Au tout début du bureau, avant Instances.begin ; à attendre (await). Vrai : une autre version est ouverte, s'arrêter. Faux :
-# continuer ; la version choisie ne s'est peut-être pas ouverte : elle est alors oubliée, et news le dit.
-static func go_through(tree: SceneTree) -> bool:
-	var other := door()
-	if other.is_empty():
-		return false
-	if await pass_on(other, Array(Desk.words), tree):
-		return true
-	choose("")
-	news = DID_NOT_OPEN % other
+	while true:
+		var other := door()
+		news = _phrase(mine if other.is_empty() else other)
+		if other.is_empty():
+			return false
+		# Ratée, elle est notée : la prochaine fois, la porte en donne une autre, ou celle-ci.
+		if await pass_on(other, Array(Desk.words), tree, news):
+			return true
 	return false
 
 # --- Se ranger ---
@@ -336,7 +434,7 @@ static func settle() -> String:
 	# Rangé par une version plus récente, autrement : ne rien écrire.
 	if not Instances.on() or Instances.bureau_too_new():
 		return ""
-	_forget(TRIED)
+	_clear_try(mine)
 	_sweep()
 	var why := _keep_mine() if program(mine).is_empty() or _damaged(program(mine)) else ""
 	var there := placed()
@@ -370,7 +468,8 @@ static func _note_place(version: String) -> void:
 # Ce qu'un départ d'avant a laissé : l'ancien programme, que Windows ne laissait pas effacer tant qu'il tournait, et des copies pas finies.
 static func _sweep() -> void:
 	for file: String in Folders.names_in(folder(), true):
-		if file == Desk.PROGRAM + BESIDE or file.begins_with(Desk.PROGRAM + OLD):
+		# Sans regarder les majuscules : pendant qu'un programme s'efface, Windows peut le montrer en « ORBMEKA-BUREAU.EXE.ANCIEN-1.tmp ».
+		if file == Desk.PROGRAM + BESIDE or file.to_lower().begins_with((Desk.PROGRAM + OLD).to_lower()):
 			DirAccess.remove_absolute(folder().path_join(file))
 	for name: String in Folders.names_in(folder().path_join(VERSIONS)):
 		var path := folder().path_join(VERSIONS).path_join(name)

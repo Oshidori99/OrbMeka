@@ -26,7 +26,7 @@ func _run() -> void:
 	Repair.running = func() -> Dictionary: return {}
 	Elsewhere.ready()
 	_build()
-	var parts := [_choices, _one_by_one, _together, _versions, _hidden, _open_one, _other, _apart, _stops, _notes]
+	var parts := [_choices, _one_by_one, _together, _versions, _hidden, _later, _open_one, _other, _someone_else, _apart, _stops, _notes]
 	var wanted := OS.get_cmdline_user_args()
 	for part: Callable in parts.filter(func(each: Callable) -> bool: return wanted.is_empty() or each.get_method() in wanted):
 		here = "ici%d" % parts.find(part)
@@ -239,6 +239,60 @@ func _hidden() -> void:
 	var last: Dictionary = page.shown.filter(func(each: Dictionary) -> bool: return each.id.ends_with("|turned|"))[0]
 	check(last.done and Instances.version_of(beta) == now and worlds(beta) == before and not DirAccess.dir_exists_absolute(hidden), "it has its name again, and the other version: %s — %s" % [last.words, last.why])
 
+# Une version du jeu plus récente que ce bureau (#495) : réparée quand même, et elle y reste. Rangée autrement : dite, jamais touchée, et un bouton mène aux versions
+# d'OrbMeka Bureau.
+func _later() -> void:
+	_fill_here()
+	empty(alpha, ["A Un"])
+	empty(beta, ["B Un"])
+	var note := beta.path_join("instance.json")
+	put(note, JSON.stringify(Instances._read_note(beta).merged({"version": "9.9.9"}, true)))
+	await look()
+	check(lines("Beta").size() == 1 and lines("Beta")[0].can and page.update_buttons.is_empty() and page.fix_buttons.size() == 2, "a later version of the game, arranged as today: repaired like the others: %s" % [lines()])
+	var place: Dictionary = page._versions_of(lines("Beta")[0], lines("Beta"))
+	check(place.target == "9.9.9" and not place.fits.call(now).ok and page.question.series("target", [place.source, place.before])["9.9.9"].has("9.9.9"), "it stays in its version: « %s »" % place.fits.call(now).why)
+	# Par le raccourci « Réparer », sans code : réparer, oui ; changer la version du jeu de l'instance d'un joueur, non.
+	var players: GDScript = Instances.Players
+	var lea := Instances.add_player("Léa")
+	check(place.free and players.set_code(lea, "1234") and players.pass_to(lea), "Léa, with a code " + Instances.last_error)
+	players.entered = ""
+	place = page._versions_of(lines("Beta")[0], lines("Beta"))
+	check(players.locked() and not place.free and place.why_not.contains("code"), "her code not given: its version cannot be changed, and it is said: " + place.why_not)
+	players.entered = lea
+	check(page._versions_of(lines("Beta")[0], lines("Beta")).free, "given: as usual")
+	players.pass_to(players.first())
+	for path: String in [players.file(), players._code_file()]:
+		if FileAccess.file_exists(path):
+			DirAccess.remove_absolute(path)
+	page.fix(lines("Beta"))
+	await done()
+	check(lines("Beta").all(func(each: Dictionary) -> bool: return each.get("done", false)) and Instances.version_of(beta) == "9.9.9" and FileAccess.get_file_as_string(beta.path_join("mondes/B Un/monde.json")).contains("B Un"), "repaired, and still in the 9.9.9")
+	empty(beta, ["B Un"])
+	put(note, JSON.stringify(Instances._read_note(beta).merged({"rangement": 99}, true)))
+	var before := seen(beta)
+	var asked := []
+	page.versions_wanted.connect(func() -> void: asked.append(true))
+	await look()
+	var its := lines("Beta")
+	check(its.size() == 1 and not its[0].can and its[0].why.ends_with(Repair.UPDATE_DESK) and page.update_buttons.keys() == [its[0].id] and page.fix_buttons.size() == 1, "one line, one button: %s" % [its])
+	var button: Button = page.update_buttons[its[0].id]
+	check(button.is_visible_in_tree() and button.focus_mode == Control.FOCUS_ALL and button.accessibility_name.contains("Versions d'OrbMeka Bureau") and button.get_node(button.focus_neighbor_left) is Button, "reached with the keyboard, and read aloud: " + button.accessibility_name)
+	button.pressed.emit()
+	check(asked.size() == 1 and page.state == Page.FOUND, "it asks for the versions of OrbMeka Bureau")
+	page.fix(page._reparable())
+	await done()
+	check(page.state == Page.DONE and lines("Alpha").all(func(each: Dictionary) -> bool: return each.done) and seen(beta) == before and page.update_buttons.size() == 1, "the other one is repaired, this one is not touched")
+	# Puis dans un autre dossier.
+	var folder := trial.path_join("w/plus récent/Beta")
+	copy(beta, folder)
+	page.ask_folder = func(then: Callable) -> void: then.call(folder)
+	page.open()
+	other("folder")
+	await done()
+	page.question.yes_button.pressed.emit()
+	await done()
+	check(page.state == Page.REFUSED and page.update_buttons.size() == 1, "another folder, too recent: %s" % [lines()])
+
 # Celle ouverte ici change de version : le bureau est refait, et n'y reste pas.
 func _open_one() -> void:
 	_fill_here()
@@ -322,6 +376,26 @@ func _other() -> void:
 	await done()
 	check(page.state == Page.REFUSED and page.shown[0].words == Elsewhere.NOTHING and page.choose_button.visible and there() == ["Mes vieux mondes"], "refused, and why: " + page.shown[0].words)
 	check(page.back() and page.state == Page.START, "back to the choice")
+
+# Plusieurs joueurs : la copie d'un autre va chez lui, et celui qui répare ne la verra pas. C'est dit.
+func _someone_else() -> void:
+	var mine := Instances.create("", "Au premier", now, Instances.FRESH)
+	_fill(Instances.index_of(mine), "A")
+	var lea := Instances.add_player("Léa")
+	var places := {"Copie du premier": mine, "Copie sans joueur": far_tidy}
+	for name: String in places:
+		copy(places[name], trial.path_join("w/joueurs").path_join(name))
+	check(Instances.choose_player(lea), "Léa plays: %s" % Instances.last_error)
+	for name: String in places:
+		page.ask_folder = func(then: Callable) -> void: then.call(trial.path_join("w/joueurs").path_join(name))
+		other("folder", page.choose_button if page.state == Page.BROUGHT else page.other_button)
+		await done()
+		page.question.yes_button.pressed.emit()
+		await done()
+		var made := Instances.root.path_join(name + Elsewhere.REPAIRED)
+		check(page.state == Page.BROUGHT and Instances.is_instance(made) and Instances.shown(made) == (name == "Copie sans joueur"), "« %s »: repaired %s" % [name, Elsewhere.last_error])
+		check(page.shown[0].words == ("Nouvelle instance, à côté des autres." if Instances.shown(made) else "Nouvelle instance, chez un autre joueur : choisis-le pour la voir."), "and where it is: « %s »" % page.shown[0].words)
+	Instances._stay_in("")
 
 # --- À part, et un zip (0.1.3.8, #482) ---
 

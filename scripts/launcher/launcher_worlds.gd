@@ -186,6 +186,18 @@ func ask_old_versions(since: String, apart: Callable, stay: Callable) -> void:
 	_safe("Annuler", close)
 	_show()
 
+# La couleur d'un autre style du thème, qui le suit : avec « Automatique » (#485), Windows en change pendant qu'une question ou une page est ouverte.
+static func tint(label: Label, color: String, style: String) -> void:
+	var dress := func() -> void:
+		var now := label.get_theme_color(color, style)
+		# Seulement si elle change : la poser prévient aussi « theme_changed ».
+		if label.get_theme_color("font_color") != now:
+			label.add_theme_color_override("font_color", now)
+	label.theme_changed.connect(dress)
+	# Déjà à l'écran : rien ne le préviendra avant le prochain changement.
+	if label.is_inside_tree():
+		dress.call()
+
 # Des gros boutons en image, côte à côte (0.1.3.6, #448) : choices = [[image, texte, petite ligne, action]…] ; le dernier ne change rien. words : sous la
 # question, ce qui n'a pas marché.
 const BIG_IMAGE := 132.0
@@ -207,7 +219,7 @@ func ask_big(question: String, more: String, choices: Array, words := "") -> voi
 	message.visible = not words.is_empty()
 	_show()
 
-func _fill_big(button: Button, choice: Array) -> void:
+func _fill_big(button: Button, choice: Array, side := BIG_IMAGE) -> void:
 	var column := VBoxContainer.new()
 	column.alignment = BoxContainer.ALIGNMENT_CENTER
 	column.add_theme_constant_override("separation", 6)
@@ -219,7 +231,7 @@ func _fill_big(button: Button, choice: Array) -> void:
 	picture.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	picture.custom_minimum_size.y = BIG_IMAGE
+	picture.custom_minimum_size.y = side
 	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_child(picture)
 	for part: Array in [[choice[1], 1.25, "RichTextLabel"], [choice[2], 1.0, "OrbNote"]]:
@@ -229,10 +241,53 @@ func _fill_big(button: Button, choice: Array) -> void:
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		label.add_theme_font_size_override("font_size", roundi(get_theme_font_size("normal_font_size", part[2]) * part[1]))
-		label.add_theme_color_override("font_color", get_theme_color("default_color", part[2]))
+		tint(label, "default_color", part[2])
 		column.add_child(label)
 	column.minimum_size_changed.connect(func() -> void: button.custom_minimum_size.y = column.get_combined_minimum_size().y + 28.0)
 	button.custom_minimum_size.y = column.get_combined_minimum_size().y + 28.0
+
+# « Copier » ou « Raccourci » (OrbMeka Bureau 0.3, #451) : deux boutons en image, toujours en vue sous la liste. actions : ce que fait chacun. L'image à gauche des mots :
+# au-dessus, ils cachaient la liste des mondes sur un écran de 720 points de haut.
+const PAIR_IMAGE := 46.0
+const PAIR := [["launcher_copier_mondes", "Copier", "Deux mondes à part"], ["launcher_monde_raccourci", "Raccourci", "Le même monde, partagé"]]
+var pair: HBoxContainer
+
+func _pair(actions: Array) -> void:
+	pair = HBoxContainer.new()
+	pair.add_theme_constant_override("separation", 14)
+	foot.add_child(pair)
+	for index in range(2):
+		var button := _button("", actions[index], pair)
+		button.theme_type_variation = "LauncherTile"
+		button.accessibility_name = "%s, %s" % [PAIR[index][1], PAIR[index][2]]
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var line := HBoxContainer.new()
+		line.alignment = BoxContainer.ALIGNMENT_CENTER
+		line.add_theme_constant_override("separation", 14)
+		button.add_child(line)
+		var picture := TextureRect.new()
+		picture.texture = MenuImages.texture(PAIR[index][0])
+		picture.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		picture.custom_minimum_size = Vector2(PAIR_IMAGE, PAIR_IMAGE)
+		line.add_child(picture)
+		var words := VBoxContainer.new()
+		words.alignment = BoxContainer.ALIGNMENT_CENTER
+		words.add_theme_constant_override("separation", 0)
+		line.add_child(words)
+		for part in range(1, 3):
+			var label := Label.new()
+			label.text = PAIR[index][part]
+			words.add_child(label)
+			if part == 2:
+				tint(label, "default_color", "OrbNote")
+		for each: Node in button.find_children("*", "Control", true, false):
+			each.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		line.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 6)
+		button.custom_minimum_size = line.get_combined_minimum_size() + Vector2(24.0, 14.0)
+		# Textes agrandis (Paramètres → Vidéo) : le bouton grandit avec eux.
+		line.minimum_size_changed.connect(func() -> void: button.custom_minimum_size = line.get_combined_minimum_size() + Vector2(24.0, 14.0))
 
 # Un long travail : une barre, et rien d'autre à cliquer que « Arrêter », si c'est possible (stop).
 var bar: ProgressBar
@@ -316,6 +371,8 @@ const GROUP_TIPS := {"same": "Joué en dernier dans la %s", "made": "Créé dans
 	"newer": "Plus récent que la %s : sa copie peut perdre des choses, ou ne pas s'ouvrir"}
 # Le code couleur, en mots-clés (demande de l'utilisateur).
 const GROUP_WORDS := {"same": "Même version", "made": "Rejoué depuis", "older": "Plus ancien", "newer": "▲ Plus récent"}
+# Dit de l'instance, pas du monde (remarque de l'utilisateur, 28.12) : « trop récent » se lisait comme un défaut du monde.
+const TOO_OLD := "« %s » est dans la version du jeu %s, trop ancienne pour"
 const EVERYWHERE := "Tous les dossiers"
 var _world_panel: PanelContainer
 var _warning: RichTextLabel
@@ -326,6 +383,8 @@ const TICK_ALL := "Tout cocher"
 const UNTICK_ALL := "Tout décocher"
 var tick_button: Button
 var _shown := []
+# Où iront les mondes (ask_copy) : {"path", "name", "version", …} ; {} : une instance pas encore créée.
+var _arrival := {}
 
 func _world_box() -> void:
 	_world_panel = PanelContainer.new()
@@ -347,7 +406,7 @@ func _world_box() -> void:
 	for group: String in GROUPS:
 		var word := Label.new()
 		word.text = GROUP_WORDS[group]
-		word.add_theme_color_override("font_color", get_theme_color("font_color", "LauncherWorld_" + group))
+		tint(word, "font_color", "LauncherWorld_" + group)
 		code.add_child(word)
 	_warning = Notes._label()
 	_warning.hide()
@@ -429,7 +488,7 @@ func _fill_worlds(list: VBoxContainer, from: String, worlds: Array, version: Str
 		for world: Dictionary in found:
 			var button := _toggle("%s%s · %s" % ["▲ " if group == "newer" else "", world.name, world.versions], ticked.has(world.id), flow)
 			button.theme_type_variation = "LauncherWorld_" + group
-			button.tooltip_text = GROUP_TIPS[group] % version
+			button.tooltip_text = "Ses statistiques ne se lisent pas : sa copie peut perdre des choses, ou ne pas s'ouvrir" if world.lost else GROUP_TIPS[group] % version if group != "newer" or _arrival.get("path", "").is_empty() else TOO_OLD % [_arrival.name, version] + " ce monde : sa copie peut perdre des choses, ou ne pas s'ouvrir"
 			if Folders.knows(version):
 				_show_place(button, place_text(world.place))
 			_shorten(button)
@@ -505,7 +564,7 @@ func _show_place(button: Button, place: String) -> void:
 	words.text = place
 	words.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	words.add_theme_font_size_override("font_size", roundi(button.get_theme_font_size("font_size") * 0.8))
-	words.add_theme_color_override("font_color", get_theme_color("default_color", "OrbNote"))
+	tint(words, "default_color", "OrbNote")
 	for part: Control in [picture, words]:
 		part.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		part.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -515,19 +574,27 @@ func _show_place(button: Button, place: String) -> void:
 	button.custom_minimum_size.x = button.get_minimum_size().x + line.get_combined_minimum_size().x + 14.0
 	button.tooltip_text += "\nIl ira dans : " + place
 
-# Un monde coché qui peut perdre quelque chose dans cette version : dit tout de suite, sans empêcher de le copier.
+# Un monde coché qui peut perdre quelque chose dans cette version : dit tout de suite, sans empêcher de le copier. Un raccourci ne le fait jamais changer de version.
 func _warn(version: String) -> void:
 	var found := {"made": [], "newer": []}
+	var lost := []
+	if choosing:
+		_show_choice()
 	for from: String in _ticked:
+		if linked and _links_from(from):
+			continue
 		for world: Dictionary in _ticked[from].values():
 			var group := _group_of(world, version)
-			if found.has(group):
+			if world.lost:
+				lost.append(world.name)
+			elif found.has(group):
 				found[group].append(world.name)
 	var lines := []
-	if found.newer.size() == 1:
-		lines.append("▲ « %s » : trop récent pour la %s, sa copie peut s'abîmer." % [found.newer[0], version])
-	elif not found.newer.is_empty():
-		lines.append("▲ %d mondes trop récents pour la %s : leurs copies peuvent s'abîmer." % [found.newer.size(), version])
+	if not lost.is_empty():
+		lines.append("▲ « %s » : ses statistiques ne se lisent pas, sa copie peut s'abîmer." % lost[0] if lost.size() == 1 else "▲ Les statistiques de %d de ces mondes ne se lisent pas : leurs copies peuvent s'abîmer." % lost.size())
+	if not found.newer.is_empty():
+		var place: String = "La version du jeu %s est trop ancienne pour" % version if _arrival.get("path", "").is_empty() else TOO_OLD % [_arrival.name, version]
+		lines.append("▲ %s %s" % [place, "« %s » : sa copie peut s'abîmer." % found.newer[0] if found.newer.size() == 1 else "%d de ces mondes : leurs copies peuvent s'abîmer." % found.newer.size()])
 	if found.made.size() == 1:
 		lines.append("« %s » : rejoué depuis, des nouveautés peuvent manquer dans sa copie." % found.made[0])
 	elif not found.made.is_empty():
@@ -576,16 +643,56 @@ func _ask_name() -> void:
 	name_field.grab_focus()
 	name_field.select_all()
 
-# settings : d'où copier les réglages, [{"path", "name"}] ; settings_from : choisi au départ. sources, read : _worlds_from.
-# go(nom, dossier, [[chemin, identifiant]…] cochés, d'où viennent les réglages) renvoie "" si c'est fait, sinon ce qui ne va pas (la
+# « Nouvelle instance » : des copies, ou des raccourcis ? Demandé seulement pour les mondes d'autres instances ; ceux des anciennes versions du jeu se copient toujours.
+var choosing := false
+var linked := false
+# Le jeu d'avant la 0.1.3.11 ne montre pas les raccourcis : le bureau, si (choix de l'utilisateur, 28.12).
+const ONLY_HERE := "En version du jeu %s, un raccourci se voit et s'ouvre dans « Instances », pas dans « Mes mondes »."
+var _only_here := ""
+
+# D'où viennent les mondes de « Nouvelle instance » : [{"path", "name", "version"}].
+var _sources := []
+
+# Un raccourci peut-il mener là ? Jamais dans les anciennes versions du jeu, ni dans une instance d'avant la 0.1.3.4 : ses mondes se copient.
+func _links_from(from: String) -> bool:
+	return not from.is_empty() and _sources.any(func(each: Dictionary) -> bool: return each.path == from and Folders.knows(each.version))
+
+func _choose_pair(on: bool, version: String) -> void:
+	linked = on
+	_warn(version)
+
+func _show_choice() -> void:
+	pair.visible = _ticked.keys().any(func(from: String) -> bool: return _links_from(from) and not _ticked[from].is_empty())
+	for index in range(2):
+		pair.get_child(index).set_pressed_no_signal(linked == (index == 1))
+	var words := []
+	if linked and pair.visible:
+		var copied := _sources.filter(func(each: Dictionary) -> bool: return not _links_from(each.path) and not _ticked.get(each.path, {}).is_empty()).map(func(each: Dictionary) -> String: return "« %s »" % each.name)
+		if not copied.is_empty():
+			words.append("Les mondes de %s seront copiés : pas de raccourci vers eux." % ", ".join(copied))
+		if not _only_here.is_empty():
+			words.append(_only_here)
+	text.text = " ".join(words)
+	text.visible = not text.text.is_empty()
+
+# settings : d'où copier les réglages, [{"path", "name"}] ; settings_from : choisi au départ. sources, read : _worlds_from, _sources.
+# shows : cette version du jeu montre les raccourcis dans « Mes mondes » (world_shortcuts.gd : shown_in) ; sinon, c'est dit.
+# go(nom, dossier, [[chemin, identifiant]…] cochés, d'où viennent les réglages, des raccourcis ?) renvoie "" si c'est fait, sinon ce qui ne va pas (la
 # question reste).
-func ask_instance(version: String, name: String, limit: int, folders: Array, place: String, settings: Array, settings_from: String, sources: Array, read: Callable, go: Callable) -> void:
+func ask_instance(version: String, name: String, limit: int, folders: Array, place: String, settings: Array, settings_from: String, sources: Array, read: Callable, go: Callable, shows := false) -> void:
 	_clear("Nouvelle instance · version du jeu " + version)
 	_name_and_place(name, limit, folders, place)
 	_settings_from = settings_from
 	settings_button = _one_of("Réglages, touches et personnage copiés depuis : ", settings, settings_from, "Changer", func(path: String) -> void: _settings_from = path)
+	_sources = sources
 	_worlds_from(sources, read, version)
-	_button("Créer", func() -> void: _try(go.bind(_all_ticked(), _settings_from)))
+	_only_here = "" if shows else ONLY_HERE % version
+	_pair([_choose_pair.bind(false, version), _choose_pair.bind(true, version)])
+	for button: Button in pair.get_children():
+		button.toggle_mode = true
+	choosing = true
+	_show_choice()
+	_button("Créer", func() -> void: _try(go.bind(_all_ticked(), _settings_from, linked and pair.visible)))
 	_safe("Annuler", close)
 	_ask_name()
 
@@ -613,44 +720,167 @@ func _try(go: Callable) -> void:
 	if wrong.is_empty():
 		close()
 
-# Copier des mondes : où, puis lesquels (rangés pour la version de l'endroit choisi). targets : [{"path", "name", "version"}] ;
-# go(chemin, identifiants) ; back : la question d'avant, sinon tout se ferme.
-func ask_copy_to(question: String, worlds: Array, targets: Array, go: Callable, back := Callable()) -> void:
+# Lesquels de ces mondes copier dans target ({"path", "name", "version"}) ; go(identifiants) ; back : la question d'avant.
+func ask_which(question: String, worlds: Array, target: Dictionary, go: Callable, back: Callable) -> void:
 	_clear(question)
-	if worlds.is_empty() or targets.is_empty():
-		_line("Aucun monde ici." if worlds.is_empty() else "Pour les copier ailleurs, créer d'abord une autre instance.")
+	if worlds.is_empty():
+		_line("Aucun monde ici.")
 		_safe("Fermer", close)
 		_show()
 		return
+	_arrival = target
 	if worlds.size() == 1:
 		_ticked[""] = {worlds[0].id: worlds[0]}
-	var where := _line("Copier les mondes cochés dans :")
-	var tabs := _flow()
-	where.visible = not back.is_valid()
-	tabs.visible = where.visible
 	_world_box()
-	var group := ButtonGroup.new()
-	var chosen := {}
-	var copy := _button("Copier", func() -> void:
-		var ids: Array = _ticked[""].keys()
-		if ids.is_empty():
-			message.text = "Cocher d'abord un monde."
-			message.show()
-			return
-		close()
-		go.call(chosen.path, ids))
-	var choose := func(target: Dictionary) -> void:
-		chosen.path = target.path
-		copy.text = "Copier dans « %s »" % target.name
-		_show_worlds("", worlds, target.version, message.hide)
-	for target: Dictionary in targets:
-		var button := _toggle("%s · %s" % [target.name, target.version], target == targets[0], tabs)
-		button.button_group = group
-		button.pressed.connect(choose.bind(target))
-	choose.call(targets[0])
-	text.text = "Les originaux ne bougent pas." if back.is_valid() else "Les originaux restent ici."
-	_safe("Retour" if back.is_valid() else "Fermer", back if back.is_valid() else close)
+	_button("Copier dans « %s »" % target.name, func() -> void:
+		if _some_ticked(""):
+			var ids: Array = _ticked[""].keys()
+			close()
+			go.call(ids))
+	_show_worlds("", worlds, target.version, message.hide)
+	text.text = "Les originaux ne bougent pas."
+	_safe("Retour", back)
 	_show()
+
+func _some_ticked(from: String) -> bool:
+	if not _ticked.get(from, {}).is_empty():
+		return true
+	message.text = "Cocher d'abord un monde."
+	message.show()
+	return false
+
+# --- Copier des mondes d'une instance à l'autre ---
+# « On ne sait pas dans quel sens ça va » (remarque de l'utilisateur, 28.12) : envoyer ou apporter, puis d'où → vers où en images, la version du jeu sous chaque nom.
+# L'instance se choisit avant les mondes : leurs couleurs en dépendent, et une longue liste ne la cache pas.
+const SEND := "envoyer"
+const TAKE := "apporter"
+const SIDE := 48.0
+
+# D'où → vers où : l'image, le nom et la version du jeu de chaque instance. Celle d'arrivée, plus ancienne que l'autre, est de la couleur des mondes trop récents.
+func _show_ends(line: HBoxContainer, from: Dictionary, to: Dictionary) -> void:
+	for old in line.get_children():
+		line.remove_child(old)
+		old.queue_free()
+	_place_side(line, from, false)
+	var arrow := Label.new()
+	arrow.text = "→"
+	arrow.add_theme_font_size_override("font_size", 52)
+	line.add_child(arrow)
+	tint(arrow, "font_color", "LauncherWorld_same")
+	_place_side(line, to, Launcher.older(to.version, from.version))
+
+func _place_side(parent: Node, place: Dictionary, older: bool) -> void:
+	var picture := TextureRect.new()
+	picture.texture = MenuImages.texture(place.image)
+	picture.custom_minimum_size = Vector2(SIDE, SIDE)
+	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	picture.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	parent.add_child(picture)
+	var words := VBoxContainer.new()
+	words.alignment = BoxContainer.ALIGNMENT_CENTER
+	words.add_theme_constant_override("separation", 0)
+	parent.add_child(words)
+	var title_label := Label.new()
+	title_label.text = place.name
+	words.add_child(title_label)
+	title_label.add_theme_font_size_override("font_size", roundi(title_label.get_theme_font_size("font_size") * 1.4))
+	# Un nom très long : coupé, entier au survol ; les deux côtés et la flèche restent sur une ligne.
+	var most := (get_viewport_rect().size.x * WIDTH - 2.0 * SIDE - 220.0) / 2.0
+	if title_label.get_combined_minimum_size().x > most:
+		title_label.clip_text = true
+		title_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		title_label.custom_minimum_size.x = most
+		title_label.tooltip_text = place.name
+		title_label.mouse_filter = Control.MOUSE_FILTER_PASS
+	var version_label := Label.new()
+	version_label.text = ("▲ " if older else "") + "version du jeu " + place.version
+	words.add_child(version_label)
+	tint(version_label, "font_color" if older else "default_color", "LauncherWorld_newer" if older else "OrbNote")
+
+# here et others : {"path", "name", "version", "image", "shows": son jeu montre les raccourcis} ; others : dans l'ordre de la page, les anciennes versions du jeu en
+# dernier, choisies d'avance seulement s'il n'y a rien d'autre. read(chemin) : ses mondes. go(d'où, vers où, {identifiant: monde} cochés, des raccourcis ?).
+# way : SEND, TAKE, ou "" : apporter dans une instance vide, envoyer sinon.
+func ask_copy(here: Dictionary, others: Array, read: Callable, go: Callable, way := "") -> void:
+	_clear("Copier des mondes")
+	if others.is_empty():
+		_line("Pour les copier ailleurs, créer d'abord une autre instance.")
+		_safe("Fermer", close)
+		_show()
+		return
+	var own: Array = read.call(here.path)
+	if way.is_empty():
+		way = TAKE if own.is_empty() else SEND
+	var sends := way == SEND
+	var ways := _flow()
+	ways.alignment = FlowContainer.ALIGNMENT_CENTER
+	var two := ButtonGroup.new()
+	for each: Array in [[SEND, "Envoyer les mondes de « %s »"], [TAKE, "Apporter des mondes dans « %s »"]]:
+		var button := _toggle(each[1] % here.name, way == each[0], ways)
+		button.button_group = two
+		button.pressed.connect(func() -> void: ask_copy.call_deferred(here, others, read, go, each[0]))
+	var panel := PanelContainer.new()
+	rows.add_child(panel)
+	var middle := HBoxContainer.new()
+	middle.alignment = BoxContainer.ALIGNMENT_CENTER
+	middle.add_theme_constant_override("separation", 28)
+	panel.add_child(middle)
+	_line("1. Choisis où les envoyer :" if sends else "1. Choisis d'où ils viennent :")
+	var tabs := _flow()
+	_line("2. Coche les mondes à envoyer :" if sends else "2. Coche les mondes à apporter :")
+	_world_box()
+	var ends := {}
+	var send := func(link: bool) -> void:
+		if _some_ticked(ends.from.path):
+			var picked: Dictionary = _ticked[ends.from.path]
+			close()
+			go.call(ends.from.path, ends.to.path, picked, link)
+	_pair([send.bind(false), send.bind(true)])
+	var copy := _button("", send.bind(false))
+	var choose := func(other: Dictionary) -> void:
+		ends.from = here if sends else other
+		ends.to = other if sends else here
+		_arrival = ends.to
+		if not sends:
+			# Un seul endroit à la fois : celui que montre la flèche.
+			_ticked = {}
+		_show_ends(middle, ends.from, ends.to)
+		title.text = "Copier des mondes : « %s » → « %s »" % [ends.from.name, ends.to.name]
+		copy.text = "Copier dans « %s »" % ends.to.name
+		pair.visible = links(ends.from, ends.to)
+		copy.visible = not pair.visible
+		text.text = _about_links(ends.from, ends.to)
+		var worlds: Array = own if sends else read.call(other.path)
+		if worlds.size() == 1:
+			_ticked[ends.from.path] = {worlds[0].id: worlds[0]}
+		_show_worlds(ends.from.path, worlds, ends.to.version, message.hide)
+	var start: Dictionary = others[0]
+	for other: Dictionary in others:
+		if not other.path.is_empty() and (not Launcher.older(other.version, here.version) if sends else not read.call(other.path).is_empty()):
+			start = other
+			break
+	var group := ButtonGroup.new()
+	for other: Dictionary in others:
+		var button := _toggle("%s · %s" % [other.name, other.version], other == start, tabs)
+		button.button_group = group
+		button.icon = MenuImages.texture(other.image)
+		button.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		button.add_theme_constant_override("icon_max_width", 28)
+		button.pressed.connect(choose.bind(other))
+	choose.call(start)
+	_safe("Fermer", close)
+	_show()
+
+# Un raccourci d'ici à là ? Jamais vers les mondes des anciennes versions du jeu, ni d'une instance d'avant les vrais dossiers de mondes (world_shortcuts.gd : _aimed).
+static func links(from: Dictionary, to: Dictionary) -> bool:
+	return not from.path.is_empty() and not to.path.is_empty() and Folders.knows(from.version)
+
+static func _about_links(from: Dictionary, to: Dictionary) -> String:
+	if links(from, to):
+		return "Les originaux ne bougent pas." if to.shows else ONLY_HERE % to.version
+	if from.path.is_empty() or to.path.is_empty():
+		return "Avec les anciennes versions du jeu : seulement des copies. Les originaux ne bougent pas."
+	return "Seulement des copies : pour un raccourci, « %s » doit être en version du jeu %s ou plus." % [from.name, Folders.SINCE]
 
 # Pendant qu'un choix se fait : plus rien à cliquer.
 func wait(words: String) -> void:
@@ -683,7 +913,10 @@ func _clear(words: String) -> void:
 	message.hide()
 	text.text = ""
 	_ticked = {}
+	choosing = false
+	linked = false
 	_shown_place = {}
+	_arrival = {}
 	foot.hide()
 	for old in foot.get_children():
 		foot.remove_child(old)

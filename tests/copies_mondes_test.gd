@@ -32,7 +32,7 @@ func _initialize() -> void:
 func _run() -> void:
 	var real_root: String = Launcher.root
 	var real_version := Metadata.game_version()
-	for part: Callable in [_versions, _making, _keeping, _restoring, _interrupted, _removed, _settings, _shelves, _risk, _twice, _old_trip, _choices, _very_old, _broken, _reserved, _own_things, _measure]:
+	for part: Callable in [_versions, _making, _keeping, _restoring, _interrupted, _removed, _settings, _shelves, _risk, _twice, _old_trip, _choices, _very_old, _broken, _held_worlds, _held_lists, _half_back, _half_removed, _asked, _reserved, _own_things, _measure]:
 		_fresh()
 		part.call()
 	Launcher.root = real_root
@@ -611,6 +611,150 @@ func _broken() -> void:
 	check(not Copies.choose(index_path, item.id, false) and Copies.after_return(index_path).size() == 1 and Copies.pending().size() == 1, "a choice is not dropped because the list is unreadable")
 	_write(index_path, good)
 	check(Copies.choose(index_path, item.id, false) and not Copies.waiting(), "and can be made afterwards")
+	# OrbMeka Bureau 0.3 : la note tenue un instant par un autre programme, qui la laisse renommer mais pas lire (un antivirus) : elle attend, elle n'est pas abîmée.
+	if OS.has_feature("windows"):
+		Copies.before_launch(index_path, OLD, Copies.at_risk(index_path, OLD))
+		_old_game()
+		var aside := Copies.return_path() + ".illisible"
+		DirAccess.remove_absolute(_safe(ProjectSettings.globalize_path(aside)))
+		var sign := _safe(ProjectSettings.globalize_path(index_path.get_base_dir().path_join("tenue.txt")))
+		var holder := OS.create_process("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", "$held = [IO.File]::Open('%s', 'Open', 'Read', 'Delete'); Set-Content -LiteralPath '%s' 'oui'; Start-Sleep 30" % [ProjectSettings.globalize_path(Copies.return_path()).replace("'", "''"), sign.replace("'", "''")]])
+		var start := Time.get_ticks_msec()
+		while not FileAccess.file_exists(sign) and Time.get_ticks_msec() - start < 20000:
+			OS.delay_msec(20)
+		check(FileAccess.open(Copies.return_path(), FileAccess.READ) == null and Copies.after_return(index_path).is_empty() and Copies.waiting() and not FileAccess.file_exists(aside) and not _line(item.id).has("rules"), "held for a moment: the note waits, it is not taken for a damaged one")
+		OS.kill(holder)
+		OS.delay_msec(400)
+		check(Copies.after_return(index_path).is_empty() and _line(item.id).rules == {"faim": 0.5} and not Copies.waiting(), "let go: the settings come back")
+		DirAccess.remove_absolute(sign)
+
+# Un autre programme ouvre ces fichiers (un antivirus) : impossibles à lire, mais ils se laissent remplacer, comme s'ils étaient rendus juste après la lecture.
+func _held(paths: Array, action: Callable) -> void:
+	var sign := ProjectSettings.globalize_path(place.path_join("tenus.txt"))
+	DirAccess.remove_absolute(sign)
+	var list := ", ".join(paths.map(func(path: String) -> String: return "'%s'" % ProjectSettings.globalize_path(path).replace("/", "\\").replace("'", "''")))
+	var pid := OS.create_process("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", "$all = @(%s) | ForEach-Object { [IO.File]::Open($_, 'Open', 'Read', 'Delete') }; [IO.File]::WriteAllText('%s', 'oui'); [Threading.Thread]::Sleep(30000)" % [list, sign.replace("'", "''")]])
+	var start := Time.get_ticks_msec()
+	while not FileAccess.file_exists(sign) and Time.get_ticks_msec() - start < 20000:
+		OS.delay_msec(10)
+	check(paths.all(func(path: String) -> bool: return FileAccess.file_exists(path) and FileAccess.open(path, FileAccess.READ) == null), "held: %s" % [paths.map(func(path: String) -> String: return path.get_file())])
+	action.call()
+	OS.kill(pid)
+	OS.delay_msec(200)
+
+# OrbMeka Bureau 0.3 : un fichier tenu au moment où il est lu n'est jamais pris pour absent ou vide. Rien ne se fait sans ce monde, rien n'est récrit, et c'est dit.
+func _held_worlds() -> void:
+	if not OS.has_feature("windows"):
+		return
+	_play_as("0.1.3.11")
+	var data := place.path_join("instance")
+	_write(data.path_join("instance.json"), JSON.stringify({"version": "0.1.3.11", "rangement": 1}))
+	index_path = data.path_join("worlds.json")
+	var tree: Catalog = load("res://scripts/world/world_tree.gd").new(index_path)
+	var item := _world(tree, "Tenu")
+	var folder := tree.world_folder(item.id)
+	var base := folder.path_join(Store.BASE_FILE)
+	var content := _json(base)
+	content.nouveau = {"b": 3}
+	_write(base, JSON.stringify(content, "\t"))
+	var line := _line(item.id)
+	var before := "0.1.3.6"
+	var risk := []
+	_held([base], func() -> void:
+		risk.append_array(Copies.at_risk(index_path, before))
+		check(not Copies.before_launch(index_path, before, risk) and Copies.last_error.contains("« Tenu »"), "monde.json held: an older version is not launched without a copy of this world: " + Copies.last_error)
+		check(not Copies.protect(index_path, "avant") and Copies.last_error.contains("« Tenu »"), "nor is « all copied » said")
+		check(not Copies.write_whole(folder, line.merged({"name": "Autre"}, true)) and not Copies.note_next(folder, "Autre"), "it is not written over"))
+	check(_json(base).get("nouveau") == {"b": 3.0} and _json(base).nom == "Tenu", "what a newer version said is still there")
+	check(not Copies.before_launch(index_path, before, risk) and Copies.count(folder) == 0, "free again: what was looked at while it was held is not enough")
+	check(Copies.before_launch(index_path, before, Copies.at_risk(index_path, before)) and Copies.count(folder) == 1, "looked at again: copied, then launched")
+	_old_play(folder, before, "là-bas")
+	var stats := Metadata.read_stats(folder)
+	stats.temps_de_jeu = 36000.0
+	stats.erase("version_monde")
+	Metadata.write_stats(folder, stats)
+	var note := FileAccess.get_file_as_string(Copies.return_path())
+	_held([base], func() -> void: check(Copies.after_return(index_path).is_empty() and _json(Copies.return_path()).has("mondes"), "back from there, monde.json held: the note waits"))
+	_write(Copies.return_path(), note)
+	_held([folder.path_join(Metadata.STATS_FILE)], func() -> void: Copies.after_return(index_path))
+	check(Metadata.read_stats(folder).get("temps_de_jeu") == 36000.0, "its statistics held: not written over")
+	check(Copies.after_return(index_path).size() == 1 and Metadata.world_version(Metadata.read_stats(folder)) == "0.1.3.11" and Metadata.read_stats(folder).get("temps_de_jeu") == 36000.0, "free again: everything is done")
+	_held([base], func() -> void: check(not Copies.choose(index_path, item.id, false) and Copies.pending().size() == 1, "the choice waits too"))
+	check(Copies.choose(index_path, item.id, false) and Copies.pending().is_empty(), "and can be made afterwards")
+
+func _held_lists() -> void:
+	if not OS.has_feature("windows"):
+		return
+	var catalog := Catalog.new(index_path)
+	var item := _world(catalog, "Listé")
+	var folder := catalog.world_folder(item.id)
+	_held([index_path], func() -> void: check(not Copies.before_launch(index_path, OLD, Copies.at_risk(index_path, OLD)), "the list held: an older version is not launched without copies"))
+	Copies.before_launch(index_path, OLD, Copies.at_risk(index_path, OLD))
+	var note := FileAccess.get_file_as_string(Copies.return_path())
+	_held([Copies.return_path()], func() -> void: check(not Copies.before_launch(index_path, OLD, []) or FileAccess.get_file_as_string(Copies.return_path()) == note, "the note of the return held: not written over"))
+	check(FileAccess.get_file_as_string(Copies.return_path()) == note, "it still says the same")
+	# Une version d'avant « folder » a recommencé le monde ailleurs, et le vrai monde.json est tenu au retour.
+	DirAccess.remove_absolute(_safe(Copies.return_path()))
+	Copies.before_launch(index_path, "0.0.5.15", Copies.at_risk(index_path, "0.0.5.15"))
+	_old_game(["id", "name", "seed", "mode", "developer_used", "created"])
+	_held([folder.path_join(Store.BASE_FILE)], func() -> void: check(Copies.after_return(index_path).is_empty() and Copies.waiting(), "the monde.json of its real folder held: the note waits"))
+	Copies.after_return(index_path)
+	check(Catalog.new(index_path).world_folder(item.id) == folder, "free again: the world finds its own folder")
+
+# Une reprise coupée qui ne peut pas se finir : il manque des fichiers au monde.
+func _half_back() -> void:
+	if not OS.has_feature("windows"):
+		return
+	var catalog := Catalog.new(index_path)
+	var item := _world(catalog, "Repris")
+	var folder := catalog.world_folder(item.id)
+	var name := Copies.make(folder, _line(item.id))
+	_play(folder, "plus tard")
+	var root := folder.path_join(Copies.FOLDER)
+	Copies._move(folder, root.path_join(Copies.BEFORE))
+	Store.copy_folder(Copies.path_of(folder, name), root.path_join(Copies.READY), [Copies.NOTE])
+	var held := FileAccess.open(root.path_join(Copies.READY).path_join("objets.json"), FileAccess.READ)
+	check(Copies.make(folder, _line(item.id)).is_empty() and Copies.count(folder) == 1, "half taken back: no copy of what is left of it: " + Copies.last_error)
+	check(not Copies.before_launch(index_path, OLD, Copies.at_risk(index_path, OLD)), "not launched in an older version")
+	check(not Copies.restore(index_path, item.id, name) and Copies.last_error.contains("« Repris »"), "nor taken back again: " + Copies.last_error)
+	held.close()
+	check(Copies.recover(folder) and _files(folder)["objets.json"].get_string_from_utf8().contains("début") and not _leftovers(folder), "free again: it is finished")
+
+# Une copie s'en va d'un coup, ou reste entière : à moitié effacée, elle se reprenait encore.
+func _half_removed() -> void:
+	var catalog := Catalog.new(index_path)
+	var item := _world(catalog, "Gardé")
+	var folder := catalog.world_folder(item.id)
+	var root := folder.path_join(Copies.FOLDER)
+	var name := Copies.make(folder, _line(item.id))
+	var path := Copies.path_of(folder, name)
+	var files := _files(path)
+	if OS.has_feature("windows"):
+		var held := FileAccess.open(path.path_join("monde.json"), FileAccess.READ)
+		check(not Copies.remove(folder, name) and _files(path) == files and Copies.count(folder) == 1, "a file of it open elsewhere: it stays, whole")
+		held.close()
+	# Programme arrêté pendant l'effacement : le reste ne se voit plus, et part avec la copie suivante.
+	var left := root.path_join(Copies.DRAFT + "-1-2")
+	Store.copy_folder(path, left)
+	check(_names(folder) == [name] and Copies.path_of(folder, left.get_file()).is_empty(), "what is left of a removed copy is never shown nor taken back")
+	check(Copies.remove(folder, name) and Copies.count(folder) == 0 and DirAccess.get_directories_at(root).is_empty(), "removed: nothing is left, the old remains neither %s" % [DirAccess.get_directories_at(root)])
+
+# Windows n'a pas répondu : pas « ne joue plus », sauf là où il ne répond jamais.
+func _asked() -> void:
+	if not OS.has_feature("windows"):
+		return
+	_write(Copies.return_path(), JSON.stringify({"version": OLD, "programme": 4}))
+	check(not Copies.still_open(), "the program noted is not the game")
+	var script: GDScript = Copies
+	var before: Variant = script.get("task_list")
+	# Il s'ouvre, mais refuse ces mots.
+	script.set("task_list", "whoami.exe")
+	check(Copies.still_open(), "Windows could not be asked: it may still be open")
+	script.set("_answers", false)
+	check(not Copies.still_open(), "where it never answers, nothing stays closed for ever")
+	script.set("task_list", before)
+	script.set("_answers", true)
+	check(not Store.same_json("42", 42) and Store.same_json(42, 42.0) and Store.same_json({"graine": 42}, {"graine": 42.0}), "a text and a number are compared without stopping")
 
 # Une adresse de ce dossier d'essai, avant d'effacer ou de relier ; sinon tout s'arrête, sur une adresse sans danger.
 func _safe(path: String) -> String:

@@ -9,6 +9,7 @@ extends SceneTree
 # « ecran_… » (0.1.3.5, #445) : le vrai écran de départ, avec ses pages Launcher et Instances ; il va jusqu'au moment où le jeu (main.tscn) se charge.
 # « bureau » (dans la demande, 0.1.3.9, #237) : ce programme est OrbMeka Bureau (desk.gd : forced), à part du jeu. Il n'entre dans aucune instance, et lance le jeu dans un
 # autre programme. Sans effet pour une version qui n'a pas desk.gd. Son gardien, et le bureau que celui-ci rouvre, passent aussi par ce fichier (_beside_desk).
+# « vieux_… » (0.1.3.11, #492) : un monde des « Anciennes versions du jeu » à la Poubelle, et retour ; « jours » avance l'horloge de la Poubelle, pour ce programme seulement.
 # « tuer_au_depart » (dans la demande) : pareil que « tuer », mais dès l'ouverture, avant même qu'il ne choisisse son instance.
 # Sécurité : arrêt immédiat si les données, le dossier courant ou un chemin reçu ne sont pas dans les dossiers du banc : <projet>/.godot/essais/v/ (les boîtes)
 # et anciennes/ (le code des versions). Une adresse vide veut dire le dossier courant (le 26.12, un essai a effacé onze fichiers du projet) : refusée partout.
@@ -95,6 +96,9 @@ func _initialize() -> void:
 			return
 		if action.has("tuer"):
 			_arm(action.tuer)
+		if action.faire == "vieux_page":
+			# Une page n'est prête qu'une fois l'arbre en route.
+			await process_frame
 		var start := Time.get_ticks_usec()
 		var result: Variant = null
 		if str(action.faire).begins_with("ecran"):
@@ -238,19 +242,30 @@ func _version() -> String:
 func _has(script: GDScript, method: String) -> bool:
 	return script != null and script.get_script_method_list().any(func(each: Dictionary) -> bool: return each.name == method)
 
+# Avant la 0.0.6 : une seule liste, sans sous-dossiers.
+class OneList:
+	extends RefCounted
+	var catalogs := {}
+	var folders := {}
+	var exceptions := []
+	func _init(only: RefCounted) -> void:
+		catalogs = {"default": only}
+	func folder_of(_id: String) -> String:
+		return ""
+
 # Comme app.gd à l'ouverture de Mes mondes.
 func _open() -> void:
 	# À partir de la 0.1.3.4, world_shelves.gd choisit : trois listes, ou de vrais dossiers dans une instance.
 	var chooses := _has(Shelves, "open") and _has(Shelves, "of")
 	catalog = Shelves.open() if chooses else Catalog.new()
-	shelves = Shelves.of(catalog) if chooses else Shelves.new(catalog)
+	shelves = OneList.new(catalog) if Shelves == null else Shelves.of(catalog) if chooses else Shelves.new(catalog)
 	tree = catalog.get("places") is Dictionary
 
 # Les listes se tiennent l'une l'autre : séparées, elles s'effacent de la mémoire (app_copies.gd : reload_worlds).
 func _close() -> void:
 	if shelves != null:
 		for each: RefCounted in shelves.catalogs.values():
-			each.siblings = []
+			each.set("siblings", [])
 	catalog = null
 	shelves = null
 
@@ -301,6 +316,8 @@ func _do(action: Dictionary) -> Dictionary:
 			while not FileAccess.file_exists(action.fin) and Time.get_ticks_msec() - since < LONGEST_MS:
 				OS.delay_msec(20)
 			return {"ok": FileAccess.file_exists(action.fin), "erreur": ""}
+	if str(action.faire).begins_with("vieux"):
+		return _old_worlds(action)
 	if str(action.faire).begins_with("instance") or str(action.faire).begins_with("partie"):
 		return _launcher(action)
 	_open()
@@ -414,9 +431,9 @@ func _list_all() -> Dictionary:
 			entry.empreintes = {}
 			_prints(entry.dossier, "", entry.empreintes)
 			entry.fichiers = entry.empreintes.size()
-			entry.statistiques = Metadata.read_stats(entry.dossier)
+			entry.statistiques = Metadata.read_stats(entry.dossier) if _has(Metadata, "read_stats") else {}
 			lines.append(entry)
-		result.listes[list] = {"mondes": lines, "avis": from.load_notice, "illisible": from.load_error, "repare": from.repair_note, "lignes_illisibles": from.unreadable_worlds}
+		result.listes[list] = {"mondes": lines, "avis": str(from.get("load_notice")) if from.get("load_notice") != null else "", "illisible": from.load_error, "repare": from.repair_note, "lignes_illisibles": from.get("unreadable_worlds")}
 	result.sous_dossiers = catalog.folders if tree else shelves.folders
 	result.exceptions = catalog.stays if tree else shelves.exceptions
 	if tree:
@@ -463,20 +480,63 @@ func _play(world: Dictionary, mark: int) -> Dictionary:
 	if world.catalogue.has_method("set_animals"):
 		var species := _script("animal_species.gd")
 		world.catalogue.set_animals(world.id, species.complete(world.catalogue.find_world(world.id).get("animals", {})))
-	var stats: Dictionary = Metadata.opened(folder)
+	var stats: Dictionary = Metadata.opened(folder) if _has(Metadata, "opened") else {}
 	var player: Dictionary = Store.read_json(folder.path_join(Store.PLAYER_FILE), Store.valid_player)
 	var objects: Dictionary = Store.read_json(folder.path_join(Store.OBJECTS_FILE), func(read: Dictionary) -> bool: return read.get("format") == 1.0 and read.get("cailloux_casses", []) is Array)
 	var before: Variant = player.data.position[0] if player.has("data") else null
 	var ok: bool = Store.write_json(folder.path_join(Store.PLAYER_FILE), {"format": Store.FORMAT, "position": [float(mark), 20.0, 0.0], "regard_horizontal": 0.0, "regard_vertical": 0.0, "vie": 20, "heure": 600.0, "jour": mark})
 	stats.temps_de_jeu = float(stats.get("temps_de_jeu", 0.0)) + 60.0
-	ok = Metadata.write_stats(folder, stats) and ok
+	if _has(Metadata, "write_stats"):
+		ok = Metadata.write_stats(folder, stats) and ok
 	var kept: Dictionary = objects.get("data", {"format": 1})
 	kept.cailloux_casses = kept.get("cailloux_casses", []) + ["essai-%s-%d" % [_version(), mark]]
 	ok = Store.write_json(folder.path_join(Store.OBJECTS_FILE), kept) and ok
 	var zones := _script("world_zones.gd")
 	var zone := Vector3i(mark % 40, 0, 0)
-	ok = zones.write_zone(folder.path_join(zones.zone_file(zone)), zones.zone_data(zone, [[zone.x * 8, 1, 1, 1]], [])) and ok
+	if _has(zones, "write_zone"):
+		ok = zones.write_zone(folder.path_join(zones.zone_file(zone)), zones.zone_data(zone, [[zone.x * 8, 1, 1, 1]], [])) and ok
 	return {"ok": ok, "dossier_present": there, "position_avant": before, "ouvertures": stats.get("ouvertures"), "marques": kept.cailloux_casses, "erreur": str(player.get("error", "")) + str(objects.get("error", ""))}
+
+# Les mondes des « Anciennes versions du jeu » (0.1.3.11, #492 : old_worlds.gd, trash_bin.gd). Seule la Poubelle, elle, existe depuis la 0.1.3.6.
+func _old_worlds(action: Dictionary) -> Dictionary:
+	var bin := _script("trash_bin.gd")
+	var old := _script("old_worlds.gd")
+	if bin == null:
+		return {"ok": false, "erreur": "inconnu de cette version"}
+	bin.clock = int(action.get("jours", 0)) * 86400
+	if old != null:
+		_only_this_box(old, str(Instances.common).get_base_dir().get_base_dir().get_base_dir())
+	var name := str(action.get("monde", ""))
+	match str(action.faire):
+		"vieux_liste":
+			return {"ok": old != null, "mondes": old.list().map(func(world: Dictionary) -> Dictionary: return world.merged({"pourquoi": old.why_not(world)}))}
+		"vieux_supprimer":
+			var found: Array = old.list().filter(func(world: Dictionary) -> bool: return world.name == name)
+			var why: String = old.remove(found[0]) if found.size() == 1 else "monde introuvable"
+			return {"ok": why.is_empty(), "erreur": why}
+		"vieux_poubelle":
+			return {"ok": true, "choses": bin.items(), "erreur": bin.last_error}
+		"vieux_remettre":
+			# monde : ce que montre la Poubelle de cette version.
+			var there: Array = bin.items().filter(func(item: Dictionary) -> bool: return item.name == name)
+			var back: String = bin.restore(there[0].id) if there.size() == 1 else ""
+			return {"ok": not back.is_empty(), "rendu": back, "erreur": bin.last_error if there.size() == 1 else "pas dans la Poubelle"}
+		"vieux_page":
+			# La vraie page Poubelle de cette version : les boutons que le joueur a, ligne par ligne.
+			var page: Control = _script("trash_page.gd").new()
+			root.add_child(page)
+			page.open()
+			var lines := []
+			for row: Dictionary in page.rows.values():
+				lines.append({"nom": row.item.name, "remettre": row.get("restore") != null, "effacer": row.get("erase") != null})
+			page.free()
+			return {"ok": true, "lignes": lines}
+		"vieux_vider":
+			return {"ok": bin.erase_all(), "erreur": bin.last_error}
+		"vieux_ouverture":
+			bin.tidy()
+			return {"ok": true, "erreur": bin.last_error}
+	return {"ok": false, "erreur": "action inconnue : %s" % action.faire}
 
 # « Réparer » (0.1.3.6, #450) : regarder ne change rien, même pas une date (« touches » : ce qui a bougé quand même) ; réparer, puis regarder encore (« reste »).
 func _repair(now: bool) -> Dictionary:
@@ -523,7 +583,8 @@ func _only_this_box(script: GDScript, box: String) -> void:
 	if names.is_empty():
 		printerr("ARRET : Windows ne dit pas quels programmes sont ouverts.")
 	script.set("running", func() -> Dictionary: return names)
-	script.set("started", func(id: int) -> float: return starts.get(id, 0.0))
+	if "started" in script:
+		script.set("started", func(id: int) -> float: return starts.get(id, 0.0))
 
 # {adresse: [date, empreinte]} de tout ce qui est là, liens de Windows jamais suivis ; un dossier : seulement sa présence.
 func _dates(folder: String, result: Dictionary) -> void:

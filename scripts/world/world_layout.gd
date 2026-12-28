@@ -36,14 +36,17 @@ static func arrange(data: String, version: String) -> bool:
 		var done := _arrange(data, version)
 		if done and Folders.knows(version) and Folders.on(data):
 			_name_copies(data, version)
-			# La première lecture finit le travail : monde.json complets, copies de sécurité à leur place.
-			load(TREE).new(data.path_join(Folders.LIST))
+			# La première lecture finit le travail : monde.json complets, copies de sécurité à leur place. Une version plus récente que ce programme la fait elle-même
+			# en s'ouvrant (0.1.3.11, #495) : elle seule sait tout ce que disent ses mondes.
+			if not Launcher.older(Launcher.current_version(), version):
+				load(TREE).new(data.path_join(Folders.LIST))
 		_arranging = ""
 		return done)
 
 static func _arrange(data: String, version: String) -> bool:
 	if settled(data, version):
 		return true
+	_held = ""
 	Folders.during = data
 	var done := to_folders(data) and (Folders.copies_ready(data, version) or _name_copies(data, version) if Folders.knows(version) else to_lists(data, version))
 	Folders.during = ""
@@ -90,6 +93,15 @@ static func _kind(version: String) -> String:
 	if Launcher.older(version, SHELVES):
 		return "une liste"
 	return "listes" if Launcher.older(version, COPIES_SINCE) else Folders.WITH_COPIES
+
+# Cette instance est-elle dans une version du jeu plus récente que ce programme ?
+static func later(data: String) -> bool:
+	var version := str(Folders.read(data.path_join(Folders.INSTANCE)).get("version", ""))
+	return Launcher.valid_version(version) and Launcher.older(Launcher.current_version(), version)
+
+# Lire les mondes en gardant même les valeurs que ce programme ne comprend pas (world_tree.gd) : pendant un changement de version, d'où que vienne l'instance.
+static func careful(data: String) -> bool:
+	return _arranging == data or later(data)
 
 static func settle(data: String) -> bool:
 	return _alone(data, _arrange.bind(data, str(Folders.read(data.path_join(Folders.INSTANCE)).get("version", Folders.SINCE))))
@@ -154,15 +166,47 @@ static func _index(data: String, list: String) -> String:
 static func _root(data: String, list: String) -> String:
 	return Folders.worlds_root(data) if list == "default" else data.path_join(LISTS[list])
 
+# Une liste, ou la fiche d'un monde, qu'un autre programme tient : lue vide, elle serait récrite sans ses mondes. Dès lors plus aucune liste ne s'écrit et le
+# rangement s'arrête, raté ; il se refait la fois suivante.
+static var _held := ""
+
+static func _stuck() -> bool:
+	if not _held.is_empty():
+		last_error = USED % _held
+	return not _held.is_empty()
+
+# Tenu, ce fichier ne dit rien (read : ce qu'il a donné) ; oublié, il serait ensuite effacé.
+static func _is_held(path: String, read: Dictionary, name := path.get_file()) -> bool:
+	if read.is_empty() and Folders.Files.only_held(path):
+		_held = name
+	return _stuck()
+
+static func _not_written() -> void:
+	if not _stuck():
+		last_error = FULL
+
+static func _saved(data: String, list: String) -> Dictionary:
+	var path := _index(data, list)
+	var saved := Folders.read(path)
+	# Rendue juste après : relue, elle dit tout.
+	if saved.is_empty() and Folders.Files.only_held(path):
+		saved = Folders.read(path)
+		if saved.is_empty():
+			_held = path.get_file()
+	return saved
+
 static func _rows(data: String, list: String) -> Array:
-	var rows: Variant = Folders.read(_index(data, list)).get("worlds")
+	var rows: Variant = _saved(data, list).get("worlds")
 	return rows if rows is Array else []
 
 static func _lines(data: String, list: String) -> Array:
 	return _rows(data, list).filter(func(row: Variant) -> bool: return row is Dictionary and row.get("id") is String and row.get("name") is String)
 
-static func _write_rows(data: String, list: String, rows: Array) -> bool:
-	var kept := Folders.read(_index(data, list))
+# back : remettre une liste comme elle était juste avant ; ses lignes sont connues, même si elle ne se lit plus.
+static func _write_rows(data: String, list: String, rows: Array, back := false) -> bool:
+	var kept := _saved(data, list)
+	if not back and _stuck():
+		return false
 	kept.merge({"version": 1}, false)
 	kept.worlds = rows
 	return Copies._write_index(_index(data, list), kept)
@@ -170,7 +214,8 @@ static func _write_rows(data: String, list: String, rows: Array) -> bool:
 # Illisible, elle est gardée à côté : ses mondes se retrouvent par leurs dossiers.
 static func _keep_unreadable(data: String, list: String) -> void:
 	var path := _index(data, list)
-	if FileAccess.file_exists(path) and not Folders.read(path).get("worlds") is Array:
+	var saved := Folders.read(path)
+	if FileAccess.file_exists(path) and not saved.get("worlds") is Array and not (saved.is_empty() and Folders.Files.only_held(path)):
 		_rename(path, path + ".illisible-" + Time.get_datetime_string_from_system().replace(":", "-"))
 
 static func _rename(from: String, to: String) -> bool:
@@ -203,6 +248,8 @@ static func to_folders(data: String) -> bool:
 		_keep_unreadable(data, list)
 	# Plus « prête » pour une version plus ancienne, même si la suite rate : le joueur peut ouvrir le jeu quand même, et ranger d'autres mondes.
 	var before := Folders.read(data.path_join(PLAN))
+	if _is_held(data.path_join(PLAN), before):
+		return false
 	if before.erase("pret") and not Store.write_json(data.path_join(PLAN), before, true):
 		last_error = "Impossible d'écrire dans le dossier de l'instance."
 		return false
@@ -214,6 +261,8 @@ static func to_folders(data: String) -> bool:
 		return false
 	var kept := Folders.read(data.path_join(OLD_FOLDERS))
 	var state := Folders.read(data.path_join(PLAN))
+	if _is_held(data.path_join(OLD_FOLDERS), kept) or _is_held(data.path_join(PLAN), state):
+		return false
 	if not _decide(data, kept, state):
 		return false
 	var plan: Dictionary = state.mondes
@@ -222,6 +271,8 @@ static func to_folders(data: String) -> bool:
 		for line: Dictionary in _lines(data, list):
 			if not _to_folder(data, list, line, targets[line.id].dossier, _dictionary(plan.get(line.id))):
 				return false
+	if _stuck():
+		return false
 	# Ce qui reste sans ligne : un déplacement coupé au milieu, ou une liste illisible.
 	for list: String in ["versions", "secure", "default"]:
 		if not _sweep(data, list, kept, state):
@@ -235,7 +286,7 @@ static func to_folders(data: String) -> bool:
 		# Les noms déjà écrits pour le launcher de la 0.1.3.3 restent jusqu'à refresh_names : arrêté ici, il ne dirait pas l'instance vide.
 		var named := _rows(data, list).filter(func(row: Variant) -> bool: return row is String and list == "versions")
 		if FileAccess.file_exists(_index(data, list)) and not _write_rows(data, list, named):
-			last_error = FULL
+			_not_written()
 			return false
 		if named.is_empty():
 			_remove(_index(data, list))
@@ -256,7 +307,7 @@ static func _add_rows(data: String, more: Array) -> bool:
 	var fresh := more.filter(func(row: Variant) -> bool: return not row is Dictionary or not str(row.get("id", "")) in ids)
 	if fresh.is_empty() or _write_rows(data, "default", _rows(data, "default") + fresh):
 		return true
-	last_error = FULL
+	_not_written()
 	return false
 
 # Où va chaque monde : tout est décidé et noté avant le premier déplacement, un rangement coupé au milieu finit donc pareil.
@@ -281,6 +332,8 @@ static func _decide(data: String, kept: Dictionary, state: Dictionary) -> bool:
 			if place == null:
 				return false
 			targets[line.id] = {"dossier": place, "liste": list, "sous": sub}
+	if _stuck():
+		return false
 	state.merge({"format": 1, "mondes": plan, "dossiers": names, "vers": targets}, true)
 	state.erase("pret")
 	if not Store.write_json(data.path_join(PLAN), state, true):
@@ -417,10 +470,14 @@ static func _to_folder(data: String, list: String, line: Dictionary, place: Stri
 	var base := Folders.read(from.path_join(Store.BASE_FILE))
 	if stays and base.get(Store.PLACE) is String:
 		return true
+	if _is_held(from.path_join(Store.BASE_FILE), base, name):
+		return false
 	if base.is_empty() and FileAccess.file_exists(from.path_join(Store.BASE_FILE)):
 		_rename(from.path_join(Store.BASE_FILE), from.path_join(Store.BASE_FILE) + ".illisible-" + Time.get_datetime_string_from_system().replace(":", "-"))
 	var item := Store.item_of(base)
 	item.merge(line, true)
+	# Ce que cette version n'y comprend pas, une plus ancienne n'a pas pu le changer : monde.json a raison (0.1.3.11, #495).
+	load(TREE).give_back(item, Store.item_of(base))
 	item.folder = name
 	# Pas renommé là-bas : il retrouve son nom et celui de son dossier, même si l'ancienne version n'en voulait pas.
 	var wanted := name
@@ -439,14 +496,14 @@ static func _to_folder(data: String, list: String, line: Dictionary, place: Stri
 	var short := place.path_join(wanted).replace("/", " › ") if not place.is_empty() else wanted
 	if (list != "versions" and not _write_rows(data, "versions", named + [short])) or not _write_rows(data, list,
 			rows.filter(func(row: Variant) -> bool: return not row is Dictionary or str(row.get("id")) != line.id) + ([short] if list == "versions" else [])):
-		last_error = FULL
+		_not_written()
 		return false
 	if _move(data, from, place, wanted):
 		return true
 	# Son dossier n'a pas bougé (ouvert ailleurs) : sa ligne revient, une ancienne version le voit encore.
-	_write_rows(data, list, rows)
+	_write_rows(data, list, rows, true)
 	if list != "versions":
-		_write_rows(data, "versions", named)
+		_write_rows(data, "versions", named, true)
 	return false
 
 # Un nom libre dans ce dossier ; ce n'est pas le joueur qui l'a renommé (note_next).
@@ -470,9 +527,14 @@ static func _sweep(data: String, list: String, kept: Dictionary, state: Dictiona
 	var listed := []
 	for each: String in ["default", "secure", "versions"]:
 		listed.append_array(_lines(data, each).map(func(line: Dictionary) -> String: return line.id))
+	if _stuck():
+		return false
 	for name: String in _names(_root(data, list)):
 		var from := _root(data, list).path_join(name)
-		var id := str(Folders.read(from.path_join(Store.BASE_FILE)).get("id", ""))
+		var base := Folders.read(from.path_join(Store.BASE_FILE))
+		if _is_held(from.path_join(Store.BASE_FILE), base, name):
+			return false
+		var id := str(base.get("id", ""))
 		var target := _dictionary(state.vers.get(id))
 		var was := _dictionary(state.mondes.get(id))
 		var place := ""
@@ -511,6 +573,11 @@ static func to_lists(data: String, version: String) -> bool:
 	if not Copies.protect(data.path_join(Folders.LIST), WHY):
 		last_error = Copies.last_error
 		return false
+	# Tenu par un autre programme, un monde n'est pas dans le catalogue : il resterait dans son dossier, où l'ancienne version ne le cherche pas. La liste non plus :
+	# ses lignes sans dossier y resteraient, et seraient recommencées vides.
+	if not tree.held.is_empty() or tree._list_held:
+		last_error = USED % (Folders.LIST if tree.held.is_empty() else tree.held[0])
+		return false
 	# Un monde glissé dans le dossier d'un autre : une ancienne version ne le verrait pas, et l'effacerait avec l'autre.
 	if not tree.take_out() or not _no_copies_folder(tree):
 		last_error = tree.last_error
@@ -545,6 +612,8 @@ static func to_lists(data: String, version: String) -> bool:
 		names[list].append(name.to_lower())
 		state.mondes[item.id] = {"dossier": each.place.path_join(each.folder.get_file()), "liste": list, "sous": sub, "nom": item.name, "nom_la_bas": name}
 		moves.append([item, list, each.folder, name])
+	if _stuck():
+		return false
 	# Dans « Par défaut », la 0.1.3.3 rangerait ailleurs un ancien monde que le joueur a mis dans un de ses dossiers.
 	var stays: Array = tree.stays + state.mondes.keys().filter(func(id: String) -> bool: return state.mondes[id].liste == "default" and not id in tree.stays)
 	if not Store.write_json(data.path_join(PLAN), state, true) or not Store.write_json(data.path_join(OLD_FOLDERS), {"version": 1, "folders": subs, "placed": placed, "exceptions": stays}):
@@ -553,7 +622,7 @@ static func to_lists(data: String, version: String) -> bool:
 	# Un monde introuvable sort de la liste avant tout le reste : l'ancienne version le recréerait vide. Le plan le garde.
 	var lost := _array(state.introuvables).map(func(line: Dictionary) -> String: return str(line.id))
 	if not lost.is_empty() and not _write_rows(data, "default", _rows(data, "default").filter(func(row: Variant) -> bool: return not row is Dictionary or not str(row.get("id", "")) in lost)):
-		last_error = FULL
+		_not_written()
 		return false
 	for each: Array in moves:
 		if not _to_list(data, each[0], each[1], each[2], each[3]):
@@ -566,7 +635,7 @@ static func to_lists(data: String, version: String) -> bool:
 	var hidden: Array = Folders.scan(data).worlds.filter(func(each: Dictionary) -> bool: return not each.inside.is_empty()).map(func(each: Dictionary) -> String: return each.path.replace("/", " › "))
 	var rows := _lines(data, "versions")
 	if (not (rows + hidden).is_empty() or FileAccess.file_exists(_index(data, "versions"))) and not _write_rows(data, "versions", rows + hidden):
-		last_error = FULL
+		_not_written()
 		return false
 	if not Launcher.older(version, COPIES_SINCE):
 		for list: String in ["default", "versions"]:
@@ -580,6 +649,8 @@ static func to_lists(data: String, version: String) -> bool:
 		if FileAccess.file_exists(each[2].path_join(Store.BASE_FILE)):
 			last_error = "« %s » est revenu dans son dossier pendant le rangement : réessayer." % each[0].name
 			return false
+	if _stuck():
+		return false
 	# En tout dernier : l'ancienne version peut ouvrir l'instance.
 	state.pret = _kind(version)
 	if not Store.write_json(data.path_join(PLAN), state, true):
@@ -608,7 +679,11 @@ static func _leaving(tree: RefCounted) -> Array:
 			result.append({"item": item, "place": tree.places[item.id], "folder": tree.world_folder(item.id)})
 	for each: Dictionary in tree.blocked:
 		if each.why == "future" and not each.place.is_empty() and tree.guard_of(each.place).is_empty():
-			var item := Store.item_of(Folders.read(each.folder.path_join(Store.BASE_FILE)))
+			var base := Folders.read(each.folder.path_join(Store.BASE_FILE))
+			if base.is_empty():
+				_held = each.name
+				continue
+			var item := Store.item_of(base)
 			item.folder = each.folder.get_file()
 			result.append({"item": item, "place": each.place, "folder": each.folder})
 	return result
@@ -636,21 +711,23 @@ static func _to_list(data: String, item: Dictionary, list: String, from: String,
 	line.name = name
 	line.folder = Store.unique_folder_name(name, _names(root))
 	var rows := _rows(data, list)
+	if _stuck():
+		return false
 	# Déjà dans cette liste, sous un nom que l'ancienne version refuserait : sa ligne s'en va d'abord.
 	var others := rows.filter(func(row: Variant) -> bool: return not row is Dictionary or str(row.get("id")) != item.id)
 	if others.size() != rows.size() and not _write_rows(data, list, others):
-		last_error = FULL
+		_not_written()
 		return false
 	if not Copies.note_next(from, line.folder):
 		last_error = NOT_PUT % [item.name, Folders.Files.why_not(from)]
 		return false
 	if not _rename(from, root.path_join(line.folder)):
 		if others.size() != rows.size():
-			_write_rows(data, list, rows)
+			_write_rows(data, list, rows, true)
 		last_error = USED % item.name
 		return false
 	if not _write_rows(data, list, others + [line]):
-		last_error = FULL
+		_not_written()
 		return false
 	return true
 

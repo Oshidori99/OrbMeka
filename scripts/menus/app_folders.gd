@@ -17,6 +17,22 @@ const PROTECT_WHY := "avant de jouer (protégé)"
 const RESERVED_TIP := "Le nom « %s » est réservé : une version du jeu plus ancienne prendrait ses mondes pour des copies de sécurité. Le renommer (✏️)."
 const DEEP_TIP := "Ce dossier est dans trop d'autres : le jeu ne voit pas ce qu'il contient. Le ranger plus haut (📦)."
 const LINE_IMAGE := 28
+# Un raccourci de monde (OrbMeka Bureau 0.3, #451) : suivi de l'adresse de son fichier.
+const Shortcuts = preload("res://scripts/launcher/world_shortcuts.gd")
+const SHORTCUT_ENTRY := "raccourci:"
+# Son monde ne peut pas s'ouvrir : à droite de la ligne, puis au survol et sous la liste.
+const SHORTCUT_WORDS := {
+	Shortcuts.BINNED: ["dans la Poubelle", "Dans la Poubelle, sur le bureau : repris là-bas, il s'ouvre de nouveau d'ici."],
+	Shortcuts.GONE: ["introuvable", "Supprimé, ou déplacé dans l'explorateur ? S'il revient, ce raccourci le retrouve."],
+	Shortcuts.TWINS: ["en double", "Son instance a été copiée dans l'explorateur : dire laquelle est la bonne."],
+	Shortcuts.LATER: ["pas maintenant", "Un autre programme l'utilise, ou son disque est débranché. Réessaie dans un instant."],
+	Shortcuts.DAMAGED: ["abîmé", "Il ne se lit pas là-bas : « Réparer », sur le bureau, regarde ce qu'il a."],
+	Shortcuts.HIDDEN: ["autre joueur", "Son instance est à un autre joueur."],
+	Shortcuts.OLD: ["ancienne version", "Son instance est dans une ancienne version du jeu : OrbMeka Bureau l'ouvre avec elle."],
+	Shortcuts.NEWER: ["▲ version plus récente", "Rangé par une version plus récente : ouvre-le avec elle."],
+	Shortcuts.UNREADABLE: ["illisible", "Ce raccourci est abîmé. Le supprimer ne touche pas au monde."],
+}
+const NAME_SHOWN := 26
 
 var folder_row: HBoxContainer
 var path_box: HFlowContainer
@@ -46,6 +62,8 @@ var next_line := ""
 var line_follows := false
 # Ce que la liste montre (_what_is_there) : au retour de la fenêtre, elle n'est refaite que si le disque dit autre chose.
 var shown_state := 0
+# Les raccourcis de cette instance, dans tous ses dossiers : [{"shortcut", "found"}] (world_shortcuts.gd : list, find).
+var shortcuts: Array = []
 # Dit une fois : la page peut se refaire plusieurs fois dans la même image.
 var tidied := ""
 var tidied_at := -1
@@ -298,6 +316,7 @@ func refresh_folders(preferred := "") -> void:
 	world_marks = []
 	world_names = []
 	special_places = {}
+	shortcuts = _read_shortcuts()
 	for folder: Dictionary in tree.folders_in(world_subfolder):
 		_add_folder_line(folder)
 	var hides: bool = settings.values.get("hide_old_worlds", "off") == "on" and tree.old_of(world_subfolder).get("value") == Folders.MAIN
@@ -311,6 +330,9 @@ func refresh_folders(preferred := "") -> void:
 		add_mark(shelf.version_of(item.id), "", shelf.made_with(item.id))
 		var place: String = tree.places[item.id]
 		world_list.set_item_tooltip(world_list.item_count - 1, item.name + ("" if place == world_subfolder else "\n" + _inside_text(place)))
+	for each: Dictionary in shortcuts:
+		if tree.shown_place(each.shortcut.inside) == world_subfolder:
+			_add_shortcut_line(each)
 	for each: Dictionary in tree.blocked_in(world_subfolder):
 		_add_blocked_line(each)
 	var removed := _removed_here()
@@ -328,7 +350,7 @@ func refresh_folders(preferred := "") -> void:
 		world_list.select(index)
 		world_list.ensure_current_is_visible()
 	_update_folder_actions()
-	shown_state = _what_is_there(removed)
+	shown_state = _what_is_there(removed, shortcuts)
 
 # Sous la liste : quoi faire, puis ce qu'il faut savoir.
 func _say_what_is_there(tree: RefCounted, tidy_error: String, hidden: int) -> void:
@@ -366,7 +388,8 @@ func _add_folder_line(folder: Dictionary) -> void:
 	elif reserved_name(path):
 		world_marks.append({"text": "⚠ à renommer", "state": "newer"})
 	else:
-		world_marks.append({"text": worlds_text(count), "state": "unknown"})
+		var links := shortcuts.filter(func(each: Dictionary) -> bool: return (_tree().shown_place(each.shortcut.inside) + "/").begins_with(path + "/")).size()
+		world_marks.append({"text": worlds_text(count) if count > 0 or links == 0 else ("1 raccourci" if links == 1 else "%d raccourcis" % links), "state": "unknown"})
 
 func _add_blocked_line(each: Dictionary) -> void:
 	var entry: String = BLOCKED_ENTRY + (each.folder if not each.folder.is_empty() else each.id)
@@ -425,6 +448,8 @@ func _selected_folder() -> String:
 
 func selected_place() -> Dictionary:
 	var entry := _selected_entry()
+	if entry.begins_with(SHORTCUT_ENTRY):
+		return {}
 	return special_places.get(entry, {}) if entry.begins_with(BLOCKED_ENTRY) else super()
 
 func world_line_text(place: Dictionary) -> String:
@@ -448,12 +473,15 @@ func _update_folder_actions() -> void:
 	var tree: RefCounted = shelf.tree
 	var entry := _selected_entry()
 	var folder := _selected_folder()
+	var link := _selected_shortcut()
 	var place := selected_place()
 	var why: String = place.get("blocked", "")
 	var gone := entry.begins_with(REMOVED_ENTRY)
 	var id: String = "" if gone or not why.is_empty() else str(place.get("id", ""))
 	var fixed: bool = not id.is_empty() and (shelf.is_newer(id) or kept_from_here(id))
-	if folder.is_empty():
+	if not link.is_empty():
+		world_line.text = _shortcut_words(link)
+	elif folder.is_empty():
 		world_line.text = world_line_text(place)
 	else:
 		# Le nombre de mondes est déjà à droite de la ligne.
@@ -483,6 +511,18 @@ func _update_folder_actions() -> void:
 	else:
 		delete_button.disabled = tree.count_in(folder) > 0 or tree.folder_named(folder).get("deep", false)
 		delete_button.tooltip_text = "Supprimer : seulement un dossier vide" if delete_button.disabled else "Supprimer ce dossier vide" + _with_empty_ones(folder)
+	# Trois corbeilles (demande de l'utilisateur, 28.12) : celle d'un raccourci ou d'un dossier vide ne perd rien ; celle d'un monde, le vrai ; celle de ses copies.
+	_put_icon(delete_button, MenuImages.texture("launcher_corbeille_original" if not id.is_empty() else ("launcher_corbeille_rouge" if gone else "launcher_corbeille")))
+	delete_button.text = ""
+	delete_button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if not link.is_empty():
+		var which: bool = not link.found.choices.is_empty()
+		open_button.disabled = link.found.state != Shortcuts.THERE and not which
+		if which:
+			open_button.text = "Dire lequel"
+		move_button.disabled = not link.shortcut.state.is_empty()
+		delete_button.disabled = link.shortcut.state == Shortcuts.NEWER
+		delete_button.tooltip_text = "Supprimer le raccourci"
 
 # Supprimer un dossier vide enlève aussi ceux qu'il contient, vides comme lui.
 func _with_empty_ones(folder: String) -> String:
@@ -499,7 +539,7 @@ func read_folders_again() -> void:
 	if is_instance_valid(active_world) or page == "loading":
 		return
 	_tree().reload()
-	if page == "worlds" and shown_state != _what_is_there(_removed_here()):
+	if page == "worlds" and shown_state != _what_is_there(_removed_here(), _read_shortcuts()):
 		refresh_world_list(_selected_entry())
 
 # La page s'ouvre : le disque relu, et la ligne à choisir.
@@ -521,9 +561,9 @@ func line_to_show() -> String:
 func _removed_here() -> Array:
 	return _shelves().removed_in("default") if world_subfolder.is_empty() else []
 
-func _what_is_there(removed: Array) -> int:
+func _what_is_there(removed: Array, links: Array) -> int:
 	var tree := _tree()
-	return [tree.folders, tree.blocked, tree.load_notice, tree.worlds.map(func(item: Dictionary) -> Array: return [item.id, item.name, tree.places[item.id]]), removed].hash()
+	return [tree.folders, tree.blocked, tree.load_notice, tree.worlds.map(func(item: Dictionary) -> Array: return [item.id, item.name, tree.places[item.id]]), removed, links].hash()
 
 func reload_worlds() -> void:
 	if real_folders:
@@ -540,6 +580,9 @@ func worlds_folder() -> String:
 # Dossier ou ligne bloquée ; faux : c'est un monde (ou un monde supprimé), la suite est la même que dans le jeu principal.
 func open_folder_line() -> bool:
 	var folder := _selected_folder()
+	if _selected_entry().begins_with(SHORTCUT_ENTRY):
+		open_shortcut(_selected_shortcut())
+		return true
 	if folder.is_empty():
 		return _selected_entry().begins_with(BLOCKED_ENTRY)
 	var trouble := folder_trouble(folder)
@@ -556,6 +599,8 @@ func open_folder_line() -> bool:
 	return true
 
 func _show_worlds(chosen: String, words := "", follow := false) -> void:
+	if leaves_visit(words):
+		return
 	if not real_folders:
 		super(chosen, words, follow)
 		return
@@ -659,6 +704,10 @@ func arrange_selected() -> void:
 	if not folder.is_empty():
 		arrange_folder(folder)
 		return
+	var link := _selected_shortcut()
+	if not link.is_empty():
+		_arrange_shortcut(link.shortcut)
+		return
 	var place := selected_place()
 	if not place.is_empty() and not place.id.is_empty():
 		arrange_world(place.id, place.name, _selected_entry())
@@ -740,7 +789,14 @@ func confirm_arrange() -> void:
 		# On était dedans : on y reste.
 		if world_subfolder == from or world_subfolder.begins_with(from + "/"):
 			world_subfolder = path + world_subfolder.trim_prefix(from)
+		Shortcuts.follow(Instances.here, from, path)
 		_show_worlds(FOLDER_ENTRY + path, "" if Folders.parent_of(path) == Folders.parent_of(from) else "« %s » est maintenant dans « %s »%s." % [folder_name(path), path_text(arrange_to), ", et protégé" if free and not tree.guard_of(path).is_empty() else ""])
+		return
+	if arranged.has("shortcut"):
+		if not Shortcuts.put(arranged.shortcut, arrange_to):
+			arrange_error.text = Shortcuts.last_error
+			return
+		_show_worlds(arranged.entry, "Le raccourci « %s » est maintenant dans « %s »." % [arranged.name, path_text(arrange_to)])
 		return
 	if not tree.put(arranged.id, arrange_to):
 		if not moved_away(arranged.id):
@@ -759,8 +815,16 @@ func delete_folder_line() -> bool:
 		var words := "Le dossier vide « %s » est supprimé%s." % [folder_name(folder), _with_empty_ones(folder)]
 		if not tree.delete_folder(folder):
 			words = tree.last_error
+		else:
+			# Ses raccourcis remontent d'un cran : un dossier du même nom, fait plus tard, ne les reprend pas.
+			for each: Dictionary in shortcuts:
+				if (each.shortcut.inside + "/").begins_with(folder + "/"):
+					Shortcuts.put(each.shortcut, Folders.parent_of(folder))
 		refresh_world_list(FOLDER_ENTRY + folder)
 		list_message.text = words
+		return true
+	if _selected_entry().begins_with(SHORTCUT_ENTRY):
+		_ask_remove_shortcut(_selected_shortcut())
 		return true
 	var place := selected_place()
 	if place.get("blocked", "") == "lost":
@@ -853,7 +917,143 @@ func _ask_unguard() -> void:
 	var button: Button = question_choices.get_child(0)
 	_put_icon(button, MenuImages.texture("mondes_dossier_exception"))
 
+# --- Raccourcis de mondes (OrbMeka Bureau 0.3, #451) ---
+
+# Retrouvés à chaque fois que la liste se relit ; le nom et la place d'aujourd'hui sont gardés dans leurs petits fichiers.
+func _read_shortcuts() -> Array:
+	var cache := {}
+	return Shortcuts.list(Instances.here).map(func(each: Dictionary) -> Dictionary:
+		var found := Shortcuts.find(each, cache)
+		Shortcuts.refresh(each, found)
+		return {"shortcut": each, "found": found})
+
+func _add_shortcut_line(each: Dictionary) -> void:
+	var found: Dictionary = each.found
+	_add_list_entry(found.name, SHORTCUT_ENTRY + each.shortcut.file)
+	var index := world_list.item_count - 1
+	world_list.set_item_icon(index, MenuImages.texture("launcher_monde_raccourci"))
+	world_list.set_item_tooltip(index, "%s\n%s" % [found.name, _shortcut_words(each)])
+	if found.state != Shortcuts.THERE:
+		world_marks.append({"text": SHORTCUT_WORDS[found.state][0], "state": "newer" if found.state == Shortcuts.NEWER else "unknown"})
+		world_list.set_item_custom_fg_color(index, version_color("unknown"))
+		return
+	# Les versions du vrai monde, comme pour les autres, et plus à gauche le nom de son instance (demande de l'utilisateur, 28.12).
+	var place := Shortcuts.Files.short(found.instance_name, NAME_SHOWN)
+	var stats: Dictionary = Copies.WorldMetadata.read_stats(found.folder)
+	add_mark(Copies.WorldMetadata.world_version(stats), "", str(stats.get("version_creation", "")))
+	world_marks[-1].place = place if place == found.instance_name else place.strip_edges() + "…"
+
+# La version de l'instance seulement si le jeu ne peut pas y aller d'ici.
+func _shortcut_words(each: Dictionary) -> String:
+	if each.found.state != Shortcuts.THERE:
+		return SHORTCUT_WORDS[each.found.state][1]
+	return "Dans « %s »" % each.found.instance_name + ("" if Copies.WorldMetadata.compared(each.found.version) == "same" else ", version du jeu %s" % each.found.version)
+
+func _selected_shortcut() -> Dictionary:
+	var entry := _selected_entry()
+	for each: Dictionary in shortcuts:
+		if SHORTCUT_ENTRY + each.shortcut.file == entry:
+			return each
+	return {}
+
+# Tout est regardé à cet instant : le monde ou son instance ont pu bouger depuis l'affichage.
+func open_shortcut(each: Dictionary) -> void:
+	if each.is_empty():
+		return
+	var shortcut: Dictionary = each.shortcut
+	var entry: String = SHORTCUT_ENTRY + shortcut.file
+	var found := Shortcuts.find(shortcut)
+	if not found.choices.is_empty():
+		_ask_which(shortcut, found)
+	elif found.state != Shortcuts.THERE:
+		_show_worlds(entry, SHORTCUT_WORDS[found.state][1])
+	elif not Instances.opens_here(found.instance):
+		_ask_other_version(shortcut, found)
+	else:
+		var go := func() -> void:
+			var wrong := visit_world(shortcut, found)
+			if not wrong.is_empty():
+				_show_worlds(entry, wrong)
+		var why := Instances.why_not_visit(found.instance)
+		if not why.is_empty():
+			_show_worlds(entry, why)
+		elif Instances.visit_told():
+			go.call()
+		else:
+			ask_question("Tu joues dans « %s », avec ses réglages et son personnage." % found.instance_name, [["▶ Ouvrir", func() -> void:
+				Instances.note_visit_told()
+				go.call()]], func() -> void: _show_worlds(entry))
+
+# Une copie dans l'explorateur, ou un monde refait ailleurs : le joueur dit lequel est le bon.
+func _ask_which(shortcut: Dictionary, found: Dictionary) -> void:
+	var entry: String = SHORTCUT_ENTRY + shortcut.file
+	var words: String = "« %s » est dans plusieurs instances. Où mène ce raccourci ?" if found.state == Shortcuts.TWINS else "« %s » n'est plus là où il était. Le même monde, ou sa copie, est ici :"
+	ask_question(words % found.name, found.choices.map(func(choice: Dictionary) -> Array:
+		return ["Dans « %s »" % choice.instance_name, func() -> void: _show_worlds(entry, "Le raccourci mène maintenant dans « %s »." % choice.instance_name if Shortcuts.aim(shortcut, choice.instance, shortcut.id) else Shortcuts.last_error)]),
+		func() -> void: _show_worlds(entry))
+
+# Jamais ouvert avec une autre version du jeu que celle de son instance. Une copie ici, sauf d'une version plus récente : elle perdrait des choses.
+func _ask_other_version(shortcut: Dictionary, found: Dictionary) -> void:
+	var entry: String = SHORTCUT_ENTRY + shortcut.file
+	var choices := []
+	if Copies.WorldMetadata.compared(found.version) == "older":
+		choices.append(["Le copier ici", func() -> void: _copy_here(shortcut, found)])
+	if not GameDoor.desk().is_empty():
+		choices.append(["Ouvrir OrbMeka Bureau", func() -> void: _show_worlds(entry, "OrbMeka Bureau s'ouvre : « %s » y est dans « Instances »." % found.instance_name if GameDoor.open_desk() else GameDoor.last_error)])
+	ask_question("« %s » est dans « %s », en version du jeu %s ; ici, c'est la %s." % [found.name, found.instance_name, found.version, Copies.WorldMetadata.game_version()], choices, func() -> void: _show_worlds(entry))
+
+# Pas pendant qu'on y joue : il serait copié à moitié.
+func _copy_here(shortcut: Dictionary, found: Dictionary) -> void:
+	var entry: String = SHORTCUT_ENTRY + shortcut.file
+	if Instances.gone(found.instance) or Instances.too_new(found.instance) or Instances.held(found.instance):
+		_show_worlds(entry, Instances.last_error)
+		return
+	var index := Instances.index_of(found.instance)
+	var name := "" if index.is_empty() else Copies.send(index, shortcut.id, worlds_index(), Copies.WorldMetadata.game_version())
+	_show_worlds(entry, "« %s » est copié ici : ce sont maintenant deux mondes à part." % name if not name.is_empty() else (Instances.last_error if index.is_empty() else Copies.last_error))
+
+func _arrange_shortcut(shortcut: Dictionary) -> void:
+	arranged = {"shortcut": shortcut, "name": shortcut.name, "entry": SHORTCUT_ENTRY + shortcut.file}
+	pages.arrange.get_child(0).text = "Ranger le raccourci"
+	arrange_message.text = "Où ranger le raccourci « %s » ?" % shortcut.name
+	arrange_name.visible = false
+	arrange_button.text = "📦 Ranger ici"
+	_fill_places(_tree().shown_place(shortcut.inside), "")
+	show_page("arrange")
+
+# Seulement son petit fichier : le vrai monde ne bouge pas.
+func _ask_remove_shortcut(each: Dictionary) -> void:
+	if each.is_empty():
+		return
+	var shortcut: Dictionary = each.shortcut
+	ask_question("Enlever le raccourci « %s » ?\nSeulement le raccourci : son vrai monde ne change pas." % shortcut.name, [
+		["Enlever", func() -> void: _show_worlds("", "Raccourci enlevé." if Shortcuts.remove(shortcut) else Shortcuts.last_error)]], func() -> void: _show_worlds(SHORTCUT_ENTRY + shortcut.file))
+	_put_icon(question_choices.get_child(0), MenuImages.texture("launcher_corbeille"))
+
+# Arrivé dans l'instance du vrai monde : il s'ouvre, avec les mêmes questions qu'ici. Revenu : la ligne du raccourci, et ce qu'il y a à dire.
+func _arrive_by_shortcut() -> void:
+	var going := Instances.going
+	if not going.has("id"):
+		Instances.going = {}
+		# Le dossier où est sa ligne.
+		for each: Dictionary in Shortcuts.list(Instances.here):
+			if each.file == going.get("file", ""):
+				world_subfolder = _tree().shown_place(each.inside)
+		_show_worlds(SHORTCUT_ENTRY + str(going.get("file", "")), str(going.get("words", "")))
+		return
+	var id: String = going.id
+	going.erase("id")
+	if catalog.find_world(id).is_empty():
+		var stuck: Array = _tree().blocked.filter(func(each: Dictionary) -> bool: return each.id == id)
+		leaves_visit(("« %s » n'est plus dans « %s »." if stuck.is_empty() else "« %s », dans « %s » : " + _blocked_text(stuck[0].why, stuck[0].folder)) % [going.name, Instances.name_of(Instances.here)])
+		return
+	world_subfolder = _tree().shown_place(_tree().places.get(id, ""))
+	open_checked_world(id)
+
 # --- Définies plus loin (app.gd) ---
 
 func _add_list_entry(_text: String, _entry: String) -> void:
+	pass
+
+func open_checked_world(_id: String) -> void:
 	pass

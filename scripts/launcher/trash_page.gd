@@ -50,6 +50,8 @@ var wrong := ""
 var _worker: Thread
 var _measuring := false
 var _message := ""
+# Combien de choses sont à d'autres joueurs (#271) : seulement dit, sans nom.
+var _others := 0
 var _mode := "dark"
 
 func _ready() -> void:
@@ -218,7 +220,9 @@ func fill() -> void:
 	for node in list.get_children():
 		list.remove_child(node)
 		node.queue_free()
-	for item: Dictionary in Bin.items() if examples.is_empty() else examples:
+	var seen: Dictionary = Bin.looked() if examples.is_empty() else {}
+	_others = Bin.others(seen) if examples.is_empty() else 0
+	for item: Dictionary in Bin.items(false, seen) if examples.is_empty() else examples:
 		_add(item)
 	scroll.visible = not rows.is_empty()
 	empty.visible = rows.is_empty()
@@ -258,7 +262,7 @@ func _add(item: Dictionary) -> void:
 		row.folder = _image_button("launcher_ouvrir_dossier", "Ouvrir « %s » dans l'explorateur" % item.name, line, func() -> void: Bin.Files.show(Bin.place_of(item.id)), BIG)
 	else:
 		row.restore = _image_button("launcher_remettre", "Remettre « %s » à sa place" % item.name, line, restore.bind(item.id), BIG)
-		row.erase = _image_button("launcher_corbeille", "Effacer « %s » pour toujours" % item.name, line, ask_erase.bind(item.id), ICON)
+		row.erase = _image_button("launcher_corbeille_original" if item.kind == Bin.WORLD else "launcher_corbeille_rouge", "Effacer « %s » pour toujours" % item.name, line, ask_erase.bind(item.id), ICON)
 	rows[item.id] = row
 	_show_about(item.id)
 
@@ -278,7 +282,7 @@ func used_text() -> String:
 
 func _show_status() -> void:
 	var used := "" if rows.is_empty() else "Place utilisée : " + used_text()
-	status.text = "\n".join([_message, used].filter(func(part: String) -> bool: return not part.is_empty()))
+	status.text = "\n".join([_message, used, "" if _others == 0 else Bin.others_text(_others)].filter(func(part: String) -> bool: return not part.is_empty()))
 
 func _show_busy() -> void:
 	bar.visible = busy
@@ -365,12 +369,16 @@ func restore(id: String, to_instance := "") -> void:
 		if path.is_empty():
 			return Bin.last_error
 		var landed: Dictionary = Bin.landed
-		if item.kind == Bin.WORLD:
+		if item.kind == Bin.WORLD and not item.get("old", false):
 			worlds_changed.emit(landed.instance)
 		if not Bin.last_error.is_empty():
 			return Bin.last_error
 		if item.kind == Bin.INSTANCE:
 			return "« %s » est revenue." % landed.name
+		if item.get("old", false):
+			return "« %s » est revenu dans les « %s »." % [landed.name, Instances.MAIN]
+		if not Instances.shown(landed.instance):
+			return "« %s » est revenu chez un autre joueur." % landed.name
 		return ("Les copies de sécurité de « %s » sont revenues dans « %s »." if landed.only_copies else "« %s » est revenu dans « %s ».") % [landed.name, Instances.name_of(landed.instance)])
 
 # L'instance d'où vient ce monde n'est plus là : laquelle prend sa place ? Dans la liste qui défile : il peut y en avoir beaucoup.
@@ -400,7 +408,8 @@ func ask_empty() -> void:
 	var others := known.size() - worlds
 	var parts: Array = [["1 instance, avec tous ses mondes" if others == 1 else "%d instances, avec tous leurs mondes" % others, others], ["%d monde%s" % [worlds, "" if worlds == 1 else "s"], worlds]]
 	questions.ask("Vider la Poubelle pour toujours ?", "%s.\nRien ne pourra plus revenir." % " ; ".join(parts.filter(func(part: Array) -> bool: return part[1] > 0).map(func(part: Array) -> String: return part[0])),
-		[["Tout effacer pour toujours", _erase_all]])
+		[["Tout effacer pour toujours", _erase_all.bind(rows.keys())]])
 
-func _erase_all() -> void:
-	_work("La Poubelle se vide…", Bin.erase_all, func(done: bool) -> String: return "" if done else Bin.last_error)
+# ids : ce que la question a compté ; la liste a pu être refaite depuis.
+func _erase_all(ids: Array) -> void:
+	_work("La Poubelle se vide…", Bin.erase_all.bind(ids), func(done: bool) -> String: return "" if done else Bin.last_error)

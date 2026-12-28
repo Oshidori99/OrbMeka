@@ -4,6 +4,7 @@ extends "res://tests/bureau_jouer_test.gd"
 # Chaque gardien est un vrai programme à part (ce test une deuxième fois) ; le « bureau » qu'il rouvre est un petit script de Windows qui note ses mots.
 const Guard = preload("res://scripts/launcher/desk_guard.gd")
 const Options = preload("res://scripts/launcher/desk_options.gd")
+const Versions = preload("res://scripts/launcher/desk_versions.gd")
 const Finish = preload("res://scripts/launcher/finish_first.gd")
 const WorldTree = preload("res://scripts/world/world_tree.gd")
 const PROBE := "ORBMEKA_ESSAI_SONDE"
@@ -38,6 +39,7 @@ func _checks() -> void:
 	_play_base()
 	forget()
 	await _check_wait()
+	await _check_replaced()
 	await _check_returns()
 	await _check_others()
 	await _check_old()
@@ -50,6 +52,7 @@ func _checks() -> void:
 func _check_names() -> void:
 	check(Guard.DATA == Instances.TAIL and Guard.LINKS == "launcher/" + Instances.LINKS and Guard.OPEN_FILE == Folders.OPEN_FILE and Guard.DESK_SIGN == Instances.DESK_SIGN, "the same names as the instances")
 	check(Guard.NOTES == [Page.MAIN_PLAYING_FILE, Page.PLAYING_FILE, Page.RETURN_FILE] and Guard.FINISHES == Finish.FINISHES and Guard.WAITS == Finish.WAITS, "the same notes as the launcher, the same signs as the desk that finishes")
+	check(load("res://scripts/launcher/desk_door.gd").FINISHES == Finish.FINISHES, "and the door, which does not load all of it to know")
 	var preloads := Array(text("res://scripts/launcher/desk_guard.gd").split("\n")).filter(func(line: String) -> bool: return line.contains("preload(")).map(func(line: String) -> String: return line.get_slice("\"", 1).get_file())
 	check(preloads == ["desk.gd", "safe_files.gd"], "waiting, it has loaded nothing of the screen: " + str(preloads))
 	check(not text("res://scripts/launcher/desk.gd").contains("preload(") and not text("res://scripts/launcher/safe_files.gd").contains("preload("), "nor have these two")
@@ -89,6 +92,14 @@ func probe(name: String) -> String:
 	var file := trial.path_join(name).path_join("sonde.cmd")
 	put(file, "@echo(%* >> \"%~dp0ouvert.txt\"\r\n")
 	return file
+
+# La même, toute neuve, tenue 3 secondes par un autre programme : personne ne peut l'ouvrir.
+func _held_probe(name: String) -> void:
+	var file := trial.path_join(name).path_join("sonde.cmd")
+	var fresh := file + ".neuve"
+	put(fresh, text(file))
+	OS.create_process("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", "$words = [IO.File]::ReadAllBytes('%s'); $new = [IO.File]::Open('%s', 'Create', 'Write', 'None'); $new.Write($words, 0, $words.Length); $new.Flush($true); [Threading.Thread]::Sleep(3000); $new.Close()" % [
+		ProjectSettings.globalize_path(fresh), ProjectSettings.globalize_path(file)]])
 
 # Combien de bureaux il a ouverts, et avec quels mots.
 func desks(name: String) -> Array:
@@ -206,10 +217,26 @@ func _check_wait() -> void:
 	check(Instances.chosen == path and Copies.pending().size() == 1, "the desk that opens is on that instance, and the choice waits there")
 	forget()
 
+# Une version plus récente prend sa place pendant la partie : il ne peut plus lire ses scripts, c'est elle qui garde. Toute neuve, un autre programme (un antivirus) la tient encore 3 secondes.
+func _check_replaced() -> void:
+	var game := start_game()
+	var path := playing("remplace", game)
+	var window := window_in(path, game)
+	var before := worlds_of(path)
+	var began_at := Time.get_ticks_msec()
+	var pid := guard("remplace", game)
+	await wait_for(func() -> bool: return Time.get_ticks_msec() - began_at > 4000)
+	check(OS.is_process_running(pid) and desks("remplace").is_empty(), "it waits")
+	_held_probe("remplace")
+	check(await ended(pid, 15000) and await opened_desks("remplace") == ["--headless -- %s %d" % [Desk.GUARD, game]], "its program is replaced while the game plays: the new one waits instead: " + str(desks("remplace")))
+	check(OS.is_process_running(game) and gap(worlds_of(path), before).is_empty() and Page.notes_in(launcher_of(path)).size() == 1, "and nothing else has moved")
+	window = null
+	await stop(game)
+
 # --- « Revenir à OrbMeka Bureau quand je quitte le jeu » ---
 
 func _check_returns() -> void:
-	for each: Array in [["oui", null, false, [""]], ["oui-choisi", true, false, [""]], ["non", false, false, []], ["non-question", false, true, ["-- --retour"]]]:
+	for each: Array in [["oui", null, false, ["-- " + Versions.AFTER_GAME]], ["oui-choisi", true, false, ["-- " + Versions.AFTER_GAME]], ["non", false, false, []], ["non-question", false, true, ["-- --retour"]]]:
 		var game := start_game()
 		var path := playing(each[0], game, each[2])
 		if each[1] != null:
@@ -371,7 +398,7 @@ func _check_guard_cuts() -> void:
 		"the note has its name back": func(path: String, _place: String) -> bool: return FileAccess.file_exists(launcher_of(path).path_join(Page.RETURN_FILE)),
 		# Écrite en entier, à sa place (0.1.3.10). Coupé entre l'ancienne et la nouvelle (un instant), il ne reste que son .tmp, qui ne compte exprès jamais (world_copies.gd :
 		# _read_note) : les mondes sont entiers, seule la question au joueur manque. L'essai tombait parfois là.
-		"the note is read": func(path: String, _place: String) -> bool: return not FileAccess.file_exists(launcher_of(path).path_join(Page.PLAYING_FILE)) and FileAccess.file_exists(launcher_of(path).path_join(Page.RETURN_FILE)) and not text(launcher_of(path).path_join(Page.RETURN_FILE)).contains("lignes"),
+		"the note is read": func(path: String, _place: String) -> bool: return not FileAccess.file_exists(launcher_of(path).path_join(Page.PLAYING_FILE)) and _is_read(text(launcher_of(path).path_join(Page.RETURN_FILE))),
 	}
 	for step: String in steps:
 		var name := "garde%d" % steps.keys().find(step)
@@ -398,3 +425,7 @@ func _check_guard_cuts() -> void:
 		forget()
 
 var _cut_from := 0
+
+# Entière : pendant qu'elle est remplacée, elle est un instant absente ou vide.
+func _is_read(note: String) -> bool:
+	return note.begins_with("{") and note.strip_edges().ends_with("}") and not note.contains("lignes")

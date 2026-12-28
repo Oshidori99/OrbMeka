@@ -248,7 +248,7 @@ func _keyboard_picture(parent: Node) -> KeyboardView:
 	return view
 
 func _level_color(level: String) -> Color:
-	return LEVELS[level][2 if settings.values.theme_mode == "light" else 1]
+	return LEVELS[level][2 if settings.theme() == "light" else 1]
 
 func _refresh_keyboard_page() -> void:
 	if keyboard_computer == null:
@@ -267,7 +267,7 @@ func _refresh_keyboard_page() -> void:
 	keyboard_misplaced.visible = not misplaced.is_empty()
 	keyboard_misplaced.text = KeyboardCheck.misplaced_text(misplaced)
 	keyboard_browsers.visible = KeyboardLayout.on_web
-	keyboard_view.mode = settings.values.theme_mode
+	keyboard_view.mode = settings.theme()
 	keyboard_view.queue_redraw()
 	_refresh_adapt()
 
@@ -432,7 +432,7 @@ func _refresh_check(was_running: bool) -> void:
 		check_prompt.text = LOST_TEXT if keyboard_away else check.prompt()
 		# « La lettre Z » : le clavier n'est pas encore connu, un dessin montrerait une place peut-être fausse.
 		check_view.visible = not check.wanted().is_empty()
-		check_view.mode = settings.values.theme_mode
+		check_view.mode = settings.theme()
 		check_view.show_keys(check.wanted().filter(func(part: Dictionary) -> bool: return part.has("key")).map(func(part: Dictionary) -> int: return part.key), keyboard_held)
 		var got: Array = check.steps[check.current].got
 		check_note.text = "%d / %d%s" % [check.current + 1, check.steps.size(), " · reçu : %s" % got[-1] if not got.is_empty() else ""]

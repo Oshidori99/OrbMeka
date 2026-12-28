@@ -29,7 +29,10 @@ static func palette(mode: String) -> Dictionary:
 
 # La croix de tout en haut à droite (0.1.3.3, demande de l'utilisateur), blanche sur fond rouge : elle ferme l'application où l'on est et
 # ramène au bureau (l'écran de départ) ; sur le bureau, elle ferme OrbMeka. La même partout, menus du jeu compris.
+# Sauf une (OrbMeka Bureau 0.3, #499, demande de l'utilisateur) : celle qui ferme OrbMeka Bureau est en bleu foncé, et lui seul a ce fond.
 const TO_DESK := "Retour au bureau d'OrbMeka"
+const CROSS := {"normal": Color("#c42b1c"), "hover": Color("#e5402f"), "pressed": Color("#8f1d12")}
+const CROSS_CLOSES := {"normal": Color("#1c3f94"), "hover": Color("#2b57bf"), "pressed": Color("#122a66")}
 
 static func cross(tip: String, action: Callable) -> Button:
 	var button := Button.new()
@@ -38,14 +41,17 @@ static func cross(tip: String, action: Callable) -> Button:
 	button.accessibility_name = tip
 	button.custom_minimum_size = Vector2(54, 42)
 	button.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	for state in ["normal", "hover", "pressed"]:
-		button.add_theme_stylebox_override(state, UiTheme._box({"normal": Color("#c42b1c"), "hover": Color("#e5402f"), "pressed": Color("#8f1d12")}[state], 6, Color("#ffffff", 0.35), 1))
+	paint_cross(button, CROSS)
 	button.add_theme_stylebox_override("focus", UiTheme._box(Color.TRANSPARENT, 6, Color.WHITE, 2))
 	for state in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color"]:
 		button.add_theme_color_override(state, Color.WHITE)
 	button.add_theme_font_size_override("font_size", 24)
 	button.pressed.connect(action)
 	return button
+
+static func paint_cross(button: Button, colors: Dictionary) -> void:
+	for state: String in colors:
+		button.add_theme_stylebox_override(state, UiTheme._box(colors[state], 6, Color("#ffffff", 0.35), 1))
 
 # L'engrenage d'en haut à gauche (0.1.3.3, demande de l'utilisateur ; après la flèche et le titre, s'il y en a) : les paramètres de l'application où l'on est, pas ceux du jeu.
 static func gear(tip: String, action: Callable) -> Button:
