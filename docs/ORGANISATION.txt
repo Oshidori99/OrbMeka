@@ -1,10 +1,5 @@
 ORBMEKA — ORGANISATION DU PROJET
-
-Ouvrez project.godot dans Godot, puis utilisez F5. Il n'est pas nécessaire
-d'ouvrir chaque fichier. La version 0.0.2.7 range les fichiers sans modifier
-le fonctionnement du jeu.
-
-docs/ACTIONS.md (0.0.8.38, #254) : tableau de toutes les actions (objet → actions → résultat), et ce qui manque.
+Ouvrir project.godot dans Godot, puis F5. Guide : docs/README.md. Toutes les actions du jeu (objet → actions → résultat) : docs/ACTIONS.md.
 
 LES DOSSIERS
 scenes/ contient start.tscn (écran de départ, lancé en premier), main.tscn (accueil et menus) et world.tscn (partie).
@@ -49,7 +44,7 @@ scripts/world/ : la partie (0.0.9.42, #392 : world.gd et ses 12 976 lignes déco
   arguments, même type rendu) à la fin de world_base ; une constante ou une variable partagée va dans world_base.
   tests/monde_parties_test.gd vérifie les relais.
 tests/ contient les vérifications automatiques, lancées sans fenêtre.
-docs/ contient le guide détaillé README.md (la série en cours et le guide) et cette note.
+docs/ : README.md (la série en cours et le guide), cette note, HISTORIQUE.txt (versions du jeu), BUREAU-HISTORIQUE.txt (versions d'OrbMeka Bureau).
 docs/anciennes-versions/ (0.0.9.43) : le détail des séries d'avant, un fichier par série (0.0.2.md à 0.0.9.md), texte d'époque
 (les chemins de fichiers cités sont ceux de l'époque).
 assets/sounds/effets/ : les sons, un sous-dossier par thème (0.0.9.43) : pas, terrain, bois, eau, feu, nature, animaux, objets,
@@ -57,7 +52,7 @@ combat, corps ; la liste est dans FOLDERS de game_sounds.gd.
 docs/idees/ garde des images d'idées pas encore dans le jeu (pour plus tard).
 docs/idees/personnages/ garde les prototypes de chaque nouveau personnage (nom-1.png à nom-3.png,
 rendus dans Blender), pour comparer ; Godot l'ignore (fichier .gdignore).
-Les fichiers Blender (.blend) sont rangés hors du dépôt, dans ../Archives OrbMeka/Blender :
+Les fichiers Blender (.blend) sont rangés hors du dépôt, dans ..\Blender :
 personnages.blend contient les modèles des personnages et les
 scripts qui les construisent (textes orbmeka_*.py dans Blender) ; ils sont
 exportés en .glb dans assets/characters/, lus par le jeu.
@@ -68,60 +63,41 @@ animer_personnages.py (0.0.8.59 : les animations des humains, écrites dans scri
 scripts/player/character_rig.gd ; 0.0.8.67 : les coups, avec leur armé, leur impact et leur relance, et les mêmes coups vus à la
 première personne, PREMIERE).
 sources_blender/arbres/ contient les scripts des arbres (pommier, noisetier) : generer_arbres.py (construit les
-modèles détaillés et enregistre arbres_detail.blend dans les archives Blender), version_jeu.py (version légère exportée dans assets/trees/, lue par
+modèles détaillés et enregistre arbres_detail.blend dans ..\Blender), version_jeu.py (version légère exportée dans assets/trees/, lue par
 scripts/nature/trees.gd), presentation.py (rendu d'aperçu) ; voir son README.md.
-L'icône icon.svg reste à la racine avec son fichier icon.svg.import :
-inutile de créer un dossier de ressources pour cette seule image.
-
-LES FICHIERS À CONSERVER
-project.godot décrit le projet, sa version, sa scène de départ et ses réglages.
-Les fichiers .gd sont les scripts ; les .tscn décrivent les scènes.
-Les fichiers .gd.uid identifient les scripts de façon stable pour Godot.
-Gardez-les avec les sources, notamment lors d'un déplacement.
-icon.svg.import conserve les options d'importation de l'icône : ce n'est pas
-l'image elle-même. Godot peut le régénérer, mais ses réglages sont à préserver.
-README.md, à la racine, renvoie vers docs/README.md et les explications.
-docs/HISTORIQUE.txt liste les versions (lu par l'écran Historique du jeu, depuis 0.0.2.14, et par le launcher). Depuis 0.1.1.1 :
-un titre court, puis un point « - Mot-clé : phrase. » par nouveauté, sans ligne vide entre eux (0.1.1.2, #419 : launcher.gd
-entries_from_history, short_title, notes_of ; le « i » : scripts/launcher/launcher_notes.gd).
-(0.0.4.21 : l'ancienne copie project.godot.before-prototype et un main.tscn inutilisé à la racine ont été
-retirés ; ils restent dans l'historique Git.)
 
 LES FICHIERS TECHNIQUES
-.godot/ est le cache local de Godot : imports calculés, index, données d'éditeur
-et journaux/tests temporaires. Godot peut le recréer depuis les sources.
-Ce n'est ni votre code ni l'archive du projet ; laissez l'éditeur le gérer.
-.editorconfig indique l'encodage ; .gitattributes les conventions de texte ;
-.gitignore les fichiers à ignorer si Git est utilisé. Aucun dépôt Git n'est créé.
-Les dossiers existants export_templates/, feature_profiles/, script_templates/
-et text_editor_themes/ sont actuellement vides et restent en place.
-
-DONNÉES ET ARCHIVE
-user://worlds.json reste l'index des mondes, hors des sources.
-Depuis 0.0.5, les blocs posés et cassés, la position et le regard sont sauvegardés.
-Chaque monde a son dossier user://mondes/<identifiant>/ : monde.json (nom, graine,
-mode), joueur.json (position et regard) et, depuis 0.0.5.1, zones/zone_X_Y_Z.bin
-(changements compressés par zone : blocs et, depuis 0.0.5.8, points du terrain lisse).
-L'ancien zones/modifications.json est converti,
-puis conservé sous zones/modifications-etape1.json.
-Les archives restent hors du dépôt dans ..\Archives OrbMeka\ : une copie seulement au début de chaque
-nouvelle série (0.0.6, 0.0.7…). Toutes les versions sont de toute façon sur GitHub (tags et Releases).
-Ne jamais écraser une archive existante.
-Depuis 0.0.2.8, addons/history_export/ contient un petit plugin d'éditeur
-qui inclut docs/HISTORIQUE.txt lors des exports. Gardez ses fichiers sources.
+Les .gd.uid identifient les scripts pour Godot, les .import gardent les réglages d'importation : à garder avec leurs fichiers, surtout lors d'un déplacement.
+.godot/ est le cache local de Godot (et les essais, .godot/essais/) : il se refait tout seul, jamais dans Git.
+docs/HISTORIQUE.txt est lu par l'écran Historique du jeu et par le launcher : un titre court, puis un point « - Mot-clé : phrase. » par nouveauté, sans ligne vide entre
+eux (#419 : launcher.gd entries_from_history, short_title, notes_of ; le « i » : scripts/launcher/launcher_notes.gd).
+addons/history_export/ : petit plugin d'éditeur qui met docs/HISTORIQUE.txt dans les exports.
 Il ajoute aussi addons/demarrage_windows/orbmeka_demarrage.dll à côté d'OrbMeka.exe, à l'export Windows seulement : sans elle, Godot
 s'arrête parfois (c0000374) au premier lancement sur un PC, pendant qu'il prépare les effets sur plusieurs fils. Pourquoi et comment :
 orbmeka_demarrage.c ; la refaire : construire.ps1 (Visual Studio). À revoir à chaque changement de Godot, et à enlever quand il sera
 corrigé (godotengine/godot, #125036 et #124928). Test : tests/demarrage_windows_test.gd.
-Le README à la racine et docs/README.md restent les points d'entrée du guide.
 
-scripts/menus/user_settings.gd conserve les réglages globaux séparément des mondes.
-Chemins actuels : user://parametres/parametres-generaux.json, video.json,
-attributs.json, controles.json, personnage.json et menus.json dans le même dossier.
-Dans une instance en 0.1.3.3 ou plus : un dossier par thème (scripts/menus/settings_files.gd, PLACES ; test : reglages_ranges_test.gd).
-Les anciens fichiers à la racine de user:// servent à la migration et à la
-compatibilité avec les anciennes versions du launcher.
-Sous Windows, user:// est %APPDATA%\Godot\app_userdata\OrbMeka\ ; dans une instance (dont « Mon jeu », depuis la 0.1.3.6), son dossier, par un lien de Windows et APPDATA.
+OÙ SONT LES DONNÉES DU JOUEUR
+Tout est dans %APPDATA%\Godot\app_userdata\, jamais dans les sources. Règles de sécurité : CLAUDE.md, « Sécurité des données du joueur ».
+OrbMeka/ (user:// ; « Anciennes versions du jeu » à l'écran ; jamais déplacé, renommé ni réorganisé) :
+- parametres/ : parametres-generaux.json, video.json, controles.json, personnage.json, attributs.json, menus.json, pinceaux.json. Les anciens fichiers à la racine de user:// servent aux
+  anciennes versions. Dans une instance en 0.1.3.3 ou plus : un dossier par thème, des noms plus clairs (scripts/menus/settings_files.gd, PLACES ; test : reglages_ranges_test.gd).
+- worlds.json : la liste des mondes. mondes/<nom du monde>/ :
+  monde.json (nom, graine, mode, génération, réglages du temps dont « rattraper_le_temps », versions d'apparition des « animaux », « regles » : les réglages changés dans le panneau de commandes) ;
+  objets.json (rochers, cailloux cassés, objets au sol, fruits cueillis, arbres tombés et coupés, branches et tiges coupées) ;
+  joueur.json (position, regard, inventaire, heure du jour, carrés de la carte explorés) ; statistiques.json (version de création, ouvertures, temps de jeu) ;
+  zones/zone_X_Y_Z.bin (seulement les changements, format versionné ; un ancien modifications.json est converti, puis gardé sous modifications-etape1.json) ;
+  eau/ (lacs.json et cases.json, seulement si l'eau a bougé) ; animaux.bin (seulement les familles déjà simulées) ;
+  copies/ (0.1.3.2 : copies de sécurité, « <date> <heure> - version <X.Y.Z> » ; jamais comptées dans la taille du monde).
+- mondes en sécurité (scripts/world/world_shelves.gd) : mondes-securises.json + mondes-securises/, mondes-versions.json + mondes-versions/ (jamais lus par les anciennes versions) ;
+  sous-dossiers et exceptions : mondes-dossiers.json.
+- launcher/ : versions installées ; bibliotheque.json (versions jouées, enregistrées, dossiers) ; retour.json (mondes à relire après une autre version) ; partie-en-cours.json (0.1.3.5 : pareil,
+  pendant qu'une 0.1.3.2 ou plus joue dans le jeu principal). Dans une instance : partie-<numéro>.txt, le signe d'une partie ouverte, effacé en quittant ; resté là = plantage.
+- cache/graines/ : plan de la graine, au plus 4 fichiers, effaçable, jamais une donnée du monde.
+OrbMeka-bureau/ (à côté) : instances/<nom>/ (instance.json et les mêmes données que ci-dessus, lues par un lien Windows, launcher/liens/, et APPDATA), parametres/ (ceux du bureau), applications/<application>/
+(Instances.own_settings, dont la Poubelle), sauvegardes/ (completes, avant-reparation), programme/ (OrbMeka-Bureau.exe et ses versions), moteur/ (ses journaux), organisation.json (son numéro) et
+LISEZ-MOI.txt (à quoi sert chaque dossier : instances.gd, BUREAU_README_TEXT).
+Trois numéros à part : la version du jeu, DESK (le bureau et ses applications) et LAYOUT (l'organisation des instances).
 
 MONDES D'UNE INSTANCE : DE VRAIS DOSSIERS (0.1.3.4, #441)
 Seulement dans une instance en 0.1.3.4 ou plus ; le jeu principal garde ses trois listes et ses fichiers.
@@ -158,7 +134,7 @@ tools/essais_versions/ (essais.py, allers_retours.py, instances_0135.py, instanc
 
 UN LAUNCHER PAR INSTANCE (0.1.3.5, #445)
 L'instance choisie (Instances.chosen) donne au launcher son dossier de versions du jeu (Launcher.home ; "" : Launcher.root, le jeu principal) et ses notes
-(Launcher.notes : bibliotheque.json, versions-jouees.json, retour.json). L'organisation des instances reste au numéro 1 (LAYOUT), le launcher passe au 2 (depuis la 0.1.3.6 : le bureau, DESK, 3).
+(Launcher.notes : bibliotheque.json, versions-jouees.json, retour.json). L'organisation des instances est au numéro 1 (LAYOUT).
 - <instance>/launcher/versions/<version>/ (VERSIONS ; en 0.1.3.5 : <instance>/versions-du-jeu/, OLD_VERSIONS ; pendant les essais de la 0.1.3.6 : launcher/versions-du-jeu/, TRIED_VERSIONS ; amenées par _settle_versions) : OrbMeka.exe à partir de la 0.1.3.6 (Launcher.OPENS_AT_HOME),
   OrbMeka.jeu avant (SEALED) : le même programme, que Windows
   n'ouvre pas d'un double-clic ; LICENCES.txt, orbmeka_demarrage.dll.
@@ -177,7 +153,7 @@ L'instance choisie (Instances.chosen) donne au launcher son dossier de versions 
 Tests : versions_instance_test.gd, instances_test.gd, launcher_dossiers_test.gd.
 
 « MON JEU », LA POUBELLE ET « RÉPARER » (0.1.3.6, #448, #449, #444, #450)
-L'organisation des instances reste au numéro 1 (LAYOUT). Le numéro du launcher devient celui du bureau (DESK, 3 ; #457) : seulement dans instance.json (clé « launcher »), jamais à l'écran. Rien ne bouge dans OrbMeka.
+Le numéro du bureau (DESK, 3 ; #457) n'est que dans instance.json (clé « launcher »), jamais à l'écran.
 - « Mon jeu » (instances.gd, MINE) : une instance comme les autres, marquée « par_defaut » dans son instance.json ; préparée sous « .mon-jeu-<numéro> », puis mise à son nom
   d'un coup (un reste de plus de 10 minutes est effacé). « anciens_mondes » : la réponse à la question des mondes existants (launcher_page.gd, ask_old_worlds).
 - Sa fiche (instance.json) abîmée, tenue ou effacée : c'est encore elle, retrouvée par derniere-instance-ouverte.json (« mon_jeu » : _noted_mine), jamais une deuxième « Mon jeu » vide. Coupée, ce qui s'y
@@ -205,7 +181,7 @@ L'organisation des instances reste au numéro 1 (LAYOUT). Le numéro du launcher
 - Un essai qui écrit, efface ou renomme demande d'abord Essais.dedans (tools/essais.gd) : une adresse vide est la racine du projet.
 - Images : sources_blender/menus/generer_images_launcher.py, generer_images_mondes.py. Captures : tools/capture_launcher_mon_jeu.gd, capture_launcher_panneaux.gd, capture_poubelle.gd, capture_reparer.gd, capture_dossiers.gd.
 - Panneau d'attention d'une version du jeu (#461) : version_signs.gd (couleur et mots) ; launcher_page.gd, sign_of (rouge : trop ancienne pour les mondes d'ici), show_sign, _ask_backup. Dans HISTORIQUE.txt,
-  un point « <quoi> (panneau jaune, orange ou rouge) : <explication> » suffit : le launcher lit celui de GitHub, donc aussi pour une version plus récente que lui. Toute la série 0.1.3 en a un d'office.
+  un point « <quoi> (panneau jaune, orange ou rouge) : <explication> » suffit : le launcher lit celui de GitHub, donc aussi pour une version plus récente que lui. Depuis la 0.1.3.10, aucune série n'en a d'office.
 - « Tout sauvegarder » : backup.gd. OrbMeka-bureau/sauvegardes/completes/<date> - version <X.Y.Z>/ : OrbMeka/, instances/, bureau/, adresses-longues/ (ce qui ne tenait pas à sa place), sauvegarde.json et LISEZ-MOI.txt. Écrite dans un brouillon
   (« .en-cours- »), chaque fichier relu, puis nommée d'un coup ; jamais effacée par le jeu. Sans les versions du jeu, les liens, le cache, les journaux, ce qui est dans la Poubelle ni les autres sauvegardes.
 - Onglet « Versions installées » du launcher : launcher_page.gd, installed_versions.
@@ -213,7 +189,6 @@ Tests : mon_jeu_test.gd, bureau_mon_jeu_test.gd (le bureau en entier), exception
 reparer_reprises, reparer_surete), reparer_pannes_test.gd, launcher_panneaux_test.gd, sauvegarde_complete_test.gd, rangement_bureau_test.gd.
 
 LES ANCIENS FICHIERS ET « RÉPARER » (0.1.3.7, #464, #477, #481, #462, #470)
-Rien ne change de place depuis la 0.1.3.6 : LAYOUT, BUREAU_LAYOUT et DESK restent les mêmes.
 - Règles : file_rules.gd, RULES (première et dernière version du jeu qui rangeaient ainsi ; « asks » : prévenir avant). pending ne fait que lire (Folders.still : aucun .tmp remis à sa place) ; move appelle le code du
   départ (_bring, _settle_versions, world_layout.gd). Un changement d'organisation : une règle de plus, son essai dans anciens_fichiers_test.gd.
 - OrbMeka-bureau/applications/reparer/rangements.json : ce qui a été rangé (règle, place, d'où, où, date), 100 lignes au plus. « Bon à savoir », dans « Réparer ».
@@ -228,7 +203,7 @@ Rien ne change de place depuis la 0.1.3.6 : LAYOUT, BUREAU_LAYOUT et DESK resten
 Tests : anciens_fichiers_test.gd, petits_defauts_test.gd, reparer_places_test.gd, reparer_ailleurs_test.gd, reparer_page_test.gd.
 
 LE ZIP DE TOUT ORBMEKA, ET « RÉPARER » AVEC UN ZIP OU À PART (0.1.3.8, #482)
-Rien ne change de place : LAYOUT, BUREAU_LAYOUT et DESK restent les mêmes. Un fichier de plus : OrbMeka-bureau/applications/launcher/sauvegardes-zip.json (« dossier », « garder » : 10, 0 = tous ; « dernier » ; « faits » : les zips faits sur ce PC, avec leur taille, les seuls qui peuvent s'effacer).
+Son fichier : OrbMeka-bureau/applications/launcher/sauvegardes-zip.json (« dossier », « garder » : 10, 0 = tous ; « dernier » ; « faits » : les zips faits sur ce PC, avec leur taille, les seuls qui peuvent s'effacer).
 - zip_backup.gd : place, proposed, set_place (jamais dans app_userdata, liens compris), missing, make, made, up_to_date (empreinte de tout, sans les notes du launcher, et le dernier zip relu en entier), kept et set_kept (bouton : « Stockage », #458).
   Zip : « OrbMeka <date> <heure> - version <X.Y.Z>.zip » ; seuls ceux qui ont exactement ce nom comptent, et peuvent s'effacer. Un essai donne « home », sinon rien ne lui est proposé.
 - zip_files.gd : look (lire la liste, refuser), unpack, pack, same (relire et comparer), put_dates. Aucun mot de passe, seulement les deux compressions ordinaires ; zip64 au-delà de 65 535 fichiers ou de 4 Go.
@@ -237,7 +212,7 @@ Rien ne change de place : LAYOUT, BUREAU_LAYOUT et DESK restent les mêmes. Un f
 Tests : sauvegarde_zip_test.gd, reparer_zip_test.gd, launcher_zip_test.gd. Vraies anciennes versions : tools/essais_versions/instances_0138.py.
 
 ORBMEKA BUREAU, UN PROGRAMME À PART (0.1.3.9, #237)
-Rien ne change de place : LAYOUT et BUREAU_LAYOUT restent les mêmes. Deux dossiers de plus dans OrbMeka-bureau : programme/ et moteur/ (user:// du bureau : ses journaux et ses effets préparés).
+Ses deux dossiers dans OrbMeka-bureau : programme/ et moteur/ (user:// du bureau : ses journaux et ses effets préparés).
 - Export : préréglage « Bureau » (export_presets.cfg), custom_features « bureau », réglages « .bureau » de project.godot (scène, rendu gl_compatibility, user://, icône). config/version n'a pas de version « .bureau » :
   Launcher.current_version() reste la version du jeu publiée en même temps que lui. Fichiers emportés : liste écrite par tools/bureau_fichiers.gd (-- --ecrire), à refaire quand le bureau charge un nouveau fichier.
 - desk.gd : on, VERSION, APPS, given et asked (les mots après « -- »). Essais : Desk.forced, Desk.words. Dans l'éditeur : « -- --bureau ».
@@ -254,7 +229,6 @@ Rien ne change de place : LAYOUT et BUREAU_LAYOUT restent les mêmes. Deux dossi
 Tests : bureau_apart, bureau_ecran, bureau_export, bureau_jouer, bureau_versions, gardien, jeu_direct, raccourci. Vrai programme : tools/exporter_bureau.py ; images : tools/capture_bureau.gd et tools/capture_jeu_direct.gd.
 
 STOCKAGE, RAPPORT DE PLANTAGE ET RÉGLAGES PROTÉGÉS (0.1.3.10)
-Rien ne change de place : LAYOUT et BUREAU_LAYOUT restent les mêmes.
 - storage.gd : compte dans un fil (measure) ; un même programme en liens physiques ne compte qu'une fois ; rien n'est lu ni vidé derrière un lien Windows ; le cache ne se vide pas pendant une partie.
 - zip_backup.gd : made(true) rend aussi les zips du joueur (« - à garder.zip »), jamais effacés tout seuls ; kept et set_kept, le nombre de zips automatiques. update_page.gd : zip d'abord, dossier sur le PC s'il rate.
 - diagnostic/crash_sign.gd : partie-<numéro>.txt, tenu ouvert dans launcher/ de l'instance, une ligne réécrite toutes les 20 s ; finish avant une fermeture voulue (menus/leaving.gd). Mis de côté : arret-<numéro>-<date>.txt.
@@ -263,15 +237,14 @@ Rien ne change de place : LAYOUT et BUREAU_LAYOUT restent les mêmes.
 - user_settings.gd et brush_files.gd : un fichier là mais illisible est « tenu » ; rien n'y est écrit avant de l'avoir relu (app.gd réessaie toutes les 2 s). settings_files.gd, settled : un seul fichier encore à l'ancien nom, rangé avant d'être lu.
 Tests : stockage, sauvegarde_zip, plantage, reglages_tenus, bureau_pages, bureau_sons. Images : tools/capture_stockage.gd, capture_plantage.gd, capture_bureau_pages.gd.
 
-TERRAIN LISSE — PREMIÈRE VERSION LIVRÉE EN 0.0.5.8
+TERRAIN LISSE
 Zones de 8 × 8 × 8 mètres. Chaque bloc de 1 m de côté est partagé en 2 × 2 × 2 :
 8 sous-cellules au total, de 50 cm de côté et de 1/8 du volume chacune.
-Une zone contient donc 16 × 16 × 16 sous-cellules. Une grille de sommets
-incluant les deux bords compte 17 sommets par axe, pas 16 points.
+Une zone contient donc 16 × 16 × 16 sous-cellules, et 17 sommets par axe (les deux bords compris).
 scripts/terrain/smooth_terrain.gd : densité par point (calculée depuis la graine, seuls les points
 changés sont gardés), surface lisse par zone, gestes creuser / ajouter de 50 cm.
 Les points changés sont enregistrés dans le champ « densite » des fichiers de zone
-(format 3 ; le format 2, blocs seuls, reste lisible). Base indestructible à 4 m sous le sol.
+(format 3 ; le format 2, blocs seuls, reste lisible). Base indestructible : la « Roche-mère », à 45 m.
 scripts/terrain/surface_job.gd (0.0.7.20) : le même calcul de surface d'une zone, découpé en petites étapes
 (3 ms au plus par image en jeu) ; smooth_terrain.prepare_step prépare de même la graine (montagnes,
 lacs, rivières, crevasses, grottes) pour la vitrine de l'accueil. Résultats identiques (tests/surface_job_test.gd).
@@ -289,8 +262,6 @@ colonne changée par le joueur : world_terrain.gd _cave_step, comme avant).
 Mêmes nombres que le fil principal (tests/workers_test.gd). MULTICOEUR=0 les coupe, COEURS=n en impose le nombre (mesures).
 tools/mesure_perf.gd (0.0.7.20) : mesures sur PC (accueil, ouverture, marche en forêt), fenêtre hors écran.
 tools/mesure_ouverture.gd (0.0.8.11) : ouverture d'un monde comme sur le Web (écran de chargement, rendu Compatibility), durées, images lentes, tâches.
-Optimisation (0.0.8.14, rapport hors du dépôt : ..
-apport-optimisation-0.0.8.14.md) :
 tools/mesure_gpu.gd : temps de la carte graphique à 4 endroits (départ, forêt, lac, rivière), mesures par paires (avec, sans,
 avec) ; QUALITE, ECHELLE, SORTES (cacher), EFFETS (couper), APPLIQUER (réglages à essayer). --gpu-index 1 : la Radeon 610M.
 tools/mesure_memoire.gd : tours du monde en vol, mémoire, objets, orphelins et tailles des listes du monde.
@@ -327,8 +298,6 @@ réglages à essayer, endroits de mesure ; scripts/diagnostic/web_diagnostic.gd 
 window.orbmeka). scripts/menus/quality_hint.gd : propose une fois la qualité Performance sur un PC trop lent (menus.json).
 tools/squelettes.gd (0.0.7.21) : calcule d'avance les branches de chaque modèle d'arbre (assets/trees/squelettes/,
 à relancer si un modèle change). Paramètres → Vidéo → Qualité d'affichage : préréglages dans user_settings.gd (PRESETS).
-tests/inventory_more_test.gd (0.0.7.29) : mode choisi à la création, Jeter (zone, hors de la fenêtre, J), bouton « + » (variantes, détails), D et Échap.
-tests/lawn_ring_test.gd (0.0.7.28) : herbe et plantes sur toutes les colonnes construites, pas seulement les 9 du milieu.
 tests/sticks_test.gd (0.0.7.26) : branches mortes au sol et rejets de noisetier (génération 33), ramassés, recassés, enregistrés.
 tests/gravite_test.gd (0.0.8.29) : gravité des rochers et des cailloux : bout de rocher en l'air qui tombe (world_rocks.gd mine_rock,
 _floating_rock_cubes), cailloux posés sur le sol dessiné (_snap_pebbles), cailloux, rochers et objets qui suivent le sol creusé
@@ -336,9 +305,9 @@ _floating_rock_cubes), cailloux posés sur le sol dessiné (_snap_pebbles), cail
 sous un rocher, smooth_terrain.gd _under_rock). 0.0.8.31 : bois au sol posé sur ses appuis (ground_items.gd _wood_pose), reste
 d'une recoupe qui garde sa pose (world_trees.gd _rest_rigid, keep_if_held). 0.0.8.33 : arbre abattu posé sur toute sa longueur
 (_lay_down, _rest_rigid), sol cherché depuis le dessus du morceau (_ground_grid), bords vifs (_grid_top). Mesures :
-scripts/items/fire.gd (0.0.8.44, #214, #209) : feu de camp et torches (modèles simples, lumières, durées) ; tests/feu_test.gd.
 tools/mesure_physique.gd (sans fenêtre). 0.0.8.34 : gravité du terrain (smooth_terrain.gd dug, loosened, fall_target ; world_terrain.gd
 _settle_terrain : chute d'un coup, montrée peu à peu au-delà de BIG_FALL), tests/cliff_fall_test.gd.
+scripts/items/fire.gd (0.0.8.44, #214, #209) : feu de camp et torches (modèles simples, lumières, durées) ; tests/feu_test.gd.
 tests/perf_guard_test.gd (0.0.7.21) : garde-fou de vitesse (travail de fond dans son budget par image).
 Écran de chargement (0.0.7.23) : app.gd open_world_loading (graine préparée par étapes, world_terrain.gd prepare_terrain) ;
 open_world reste d'un coup (tests). Sol simplifié : terrain_surface.gdshader simple_look (qualité Performance).
