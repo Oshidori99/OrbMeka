@@ -3,7 +3,7 @@
 Le plan de la série, version par version, avec les choix déjà faits. À lire avant chaque version, et à mettre à jour dès qu'un choix change.
 Cases : [x] fait, [ ] à faire. Le détail reste dans les issues GitHub.
 
-Mis à jour le 27.12.2026. Dernière version publiée : 0.1.3.9 ; en cours : 0.1.3.10 (« vas-y » du 27.12) ; ensuite 0.1.3.11, fin de la série.
+Mis à jour le 28.12.2026. Dernière version publiée : 0.1.3.10 ; ensuite 0.1.3.11, fin de la série.
 
 ## Les mots
 
@@ -353,7 +353,7 @@ Tous les tests GitHub, et le grand test des données. Reprise le 27.12.2026. Pub
   retour au bureau). Rien ne change sur le Web.
 - **Danger trouvé pour les mondes** : un bureau lancé par le jeu prendrait « Mon jeu » pour le dossier OrbMeka. Le jeu lui rend le vrai dossier, et le bureau vérifie avant d'écrire quoi que ce soit.
 
-## 0.1.3.10 : stockage, plantage et finitions, effort élevé
+## 0.1.3.10 : stockage, plantage et finitions, publiée le 28.12.2026
 
 Coupée en deux le 27.12, avec son accord : « Joueurs », le seul qui touche aux instances, va dans la 0.1.3.11, avec les fichiers d'essais rangés et tous les tests GitHub. Ses choix du 27.12 :
 
