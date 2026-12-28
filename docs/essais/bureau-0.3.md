@@ -5,8 +5,7 @@ La vitesse est à part : [bureau-0.3-optimisation.md](bureau-0.3-optimisation.md
 
 ## Quand refaire quelque chose
 
-1. **Rien n'a changé depuis** : ne rien refaire. Pour le savoir : `git diff --stat 2d314f9f9c18 -- scripts tests tools .github` (l'état exact essayé le 28.12.2026, juste avant le commit de la 0.3 ; une fois la 0.3
-   dans Git, mettre ici le numéro de son commit).
+1. **Rien n'a changé depuis** : ne rien refaire. Pour le savoir : `git diff --stat 5497c32 -- scripts tests tools .github` (l'état exact essayé le 28.12.2026, celui du commit de la 0.3 sur `dev`).
 2. **Un fichier a changé** : relire seulement ce qui a changé, et relancer seulement les essais de sa ligne dans « Sûr », avec la partie du banc écrite au bout.
 3. **Nouveau numéro du bureau à publier** : les parties 8 et 9 du banc, toujours, avec les programmes qui viennent d'être fabriqués (règle du projet).
    **Reste à faire pour la 0.3** : ces deux parties une seule fois, juste avant de publier. Elles étaient vertes le 28.12, avant la croix bleue (#499), qui ne touche ni aux mondes, ni aux versions ; l'utilisateur a préféré ne pas les refaire tout de suite.
