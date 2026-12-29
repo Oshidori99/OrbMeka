@@ -186,13 +186,27 @@ func _run() -> void:
 		asked.pair.get_child(1).pressed.emit()
 		await shot("12-nouvelle-instance")
 		asked.close()
-		var first: Dictionary = page.link_rows.values()[0]
-		first.play.pressed.emit()
-		await shot("13-jouer")
-		asked.close()
-		first.remove.pressed.emit()
-		await shot("14-enlever")
-		asked.close()
+		# Dans « Stockage » (#502) : la grise enlève le raccourci, la rouge l'original et tous ses raccourcis.
+		screen.open("storage")
+		var storage: Control = screen.storage_page
+		await wait_for(func() -> bool: return not storage.found.is_empty() and not storage.busy)
+		storage.tiles[storage.Storage.WORLDS].button.pressed.emit()
+		await frames(4)
+		for key: String in storage.rows.keys():
+			if storage.rows[key].has("open") and key.ends_with(here):
+				storage.rows[key].open.pressed.emit()
+				break
+		await shot("13-stockage")
+		for key: String in storage.rows.keys():
+			if storage.rows[key].has("all"):
+				storage.rows[key].all.pressed.emit()
+				break
+		await frames(4)
+		await shot("14-original-et-raccourcis")
+		storage.questions.close()
+		screen.open("start")
+		screen.open_options("start")
+		await shot("15-reglages")
 	await close()
 	OS.set_environment("APPDATA", real)
 	Essais.effacer(NAME)

@@ -38,8 +38,8 @@ const OLD := "trop ancienne"
 const NEWER := "plus récente"
 const UNREADABLE := "illisible"
 
-# La première version du jeu qui les montre dans « Mes mondes » (#497). OrbMeka Bureau 0.3 sort avant elle : dans une instance plus ancienne, il les montre lui-même,
-# sous elle, dans « Instances » (choix de l'utilisateur, 28.12). Le jour où elle y passe, les mêmes apparaissent aussi dans le jeu.
+# La première version du jeu qui les montre dans « Mes mondes » (#497). OrbMeka Bureau 0.3 sort avant elle : dans une instance plus ancienne, on ne les voit
+# que dans « Stockage » (#502, choix de l'utilisateur, 29.12 : « Instances » ne montre pas les mondes). Le jour où elle y passe, ils apparaissent dans le jeu.
 const SHOWN_SINCE := "0.1.3.11"
 
 const NOT_KEPT := "Impossible d'écrire le raccourci : disque plein, antivirus ou droits du dossier."

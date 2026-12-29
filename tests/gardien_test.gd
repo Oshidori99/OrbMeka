@@ -41,6 +41,7 @@ func _checks() -> void:
 	await _check_wait()
 	await _check_replaced()
 	await _check_returns()
+	await _check_player()
 	await _check_others()
 	await _check_old()
 	await _check_ends()
@@ -90,7 +91,7 @@ func playing(name: String, pid: int, asks := true) -> String:
 
 func probe(name: String) -> String:
 	var file := trial.path_join(name).path_join("sonde.cmd")
-	put(file, "@echo(%* >> \"%~dp0ouvert.txt\"\r\n")
+	put(file, "@echo(%%%s%%> \"%%~dp0joueur.txt\"\r\n@echo(%%* >> \"%%~dp0ouvert.txt\"\r\n" % Desk.ENTERED)
 	return file
 
 # La même, toute neuve, tenue 3 secondes par un autre programme : personne ne peut l'ouvrir.
@@ -245,6 +246,22 @@ func _check_returns() -> void:
 		await stop(game)
 		check(await ended(pid) and (desks(each[0]) if each[3].is_empty() else await opened_desks(each[0])) == each[3], "%s: %s" % [each[0], str(desks(each[0]))])
 		check(gap(everywhere(path), everywhere(trial.path_join("exemple").path_join(path.trim_prefix(trial.path_join(each[0]) + "/")))).is_empty() and (each[2] or Page.notes_in(launcher_of(path)).is_empty()), "%s: the work is done all the same" % each[0])
+
+# Le joueur dont le code était donné (#503) passe au bureau rouvert, sauf si le code doit être redemandé ; jamais sur le disque.
+func _check_player() -> void:
+	for asks: bool in [false, true]:
+		var name := "joueur-" + ("redemande" if asks else "garde")
+		var game := start_game()
+		playing(name, game)
+		check(Options.write(Options.ASKS, asks), "the setting is kept")
+		OS.set_environment(Desk.ENTERED, "abc123")
+		var pid := guard(name, game)
+		OS.unset_environment(Desk.ENTERED)
+		await stop(game)
+		check(await ended(pid) and (await opened_desks(name)).size() == 1, "%s: the desk opens again" % name)
+		check(text(trial.path_join(name).path_join("joueur.txt")).strip_edges() == ("" if asks else "abc123"), "%s: %s" % [name, "nobody is in" if asks else "the player is still in"])
+		var home := trial.path_join(name).path_join("Godot")
+		check(not tree_of(home).keys().any(func(file: String) -> bool: return FileAccess.file_exists(home.path_join(file)) and FileAccess.get_file_as_bytes(home.path_join(file)).get_string_from_ascii().contains("abc123")), "and it is written nowhere")
 
 # --- Un autre bureau, une autre fenêtre du jeu ---
 

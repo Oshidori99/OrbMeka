@@ -153,6 +153,20 @@ func _check_links() -> void:
 	check(links.size() == 1 and links[0].state == Shortcuts.BINNED and world_of(other, "Trois").is_empty(), "its shortcut stays, and says it: " + str(links))
 	var back := Bin.restore(Bin.items()[0].id)
 	check(Bin.items().is_empty() and place_of(here)["items"].links[0].state == Shortcuts.THERE, "taken back: it leads there again: " + back + Bin.last_error)
+	# La corbeille rouge d'un raccourci (#502) : l'original et tous ses raccourcis ; refusée d'un bloc si l'une de ces instances est ouverte.
+	world = world_of(other, "Trois")
+	links = place_of(here)["items"].links
+	check(links.size() == 1 and links[0].at == other and links[0].id == world.id, "a shortcut says which world it is: " + str(links))
+	var both := files(home)
+	game = sign_of(here.path_join("launcher"), Folders.OPEN_FILE)
+	check(Storage.new().why_not_original(other, world) == Storage.PLAYING % Instances.name_of(here) and Storage.new().remove_original(other, world) == Storage.PLAYING % Instances.name_of(here), "the game is open where the shortcut is: refused")
+	game = null
+	DirAccess.remove_absolute(here.path_join("launcher/%s-1.txt" % Folders.OPEN_FILE))
+	check(lost(both).is_empty() and Bin.items().is_empty() and world_of(other, "Trois").id == world.id, "and nothing went")
+	check(Storage.new().remove_original(other, world) == "", "the red one: done")
+	check(Bin.items().size() == 1 and Bin.items()[0].name == "Trois" and world_of(other, "Trois").is_empty() and place_of(here)["items"].links.is_empty() and Shortcuts.list(here).is_empty(), "the world is in the Poubelle, its shortcut is gone")
+	Bin.restore(Bin.items()[0].id)
+	check(Bin.items().is_empty() and world_of(other, "Trois").id == world.id and place_of(here)["items"].links.is_empty(), "taken back whole, without its shortcut")
 
 # À un autre joueur (#271) : compté, jamais touché.
 func _check_other_player() -> void:

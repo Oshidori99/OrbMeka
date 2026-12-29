@@ -8,7 +8,7 @@ La vitesse est à part : [bureau-0.3-optimisation.md](bureau-0.3-optimisation.md
 1. **Rien n'a changé depuis** : ne rien refaire. Pour le savoir : `git diff --stat 5497c32 -- scripts tests tools .github` (l'état exact essayé le 28.12.2026, celui du commit de la 0.3 sur `dev`).
 2. **Un fichier a changé** : relire seulement ce qui a changé, et relancer seulement les essais de sa ligne dans « Sûr », avec la partie du banc écrite au bout.
 3. **Nouveau numéro du bureau à publier** : les parties 8 et 9 du banc, toujours, avec les programmes qui viennent d'être fabriqués (règle du projet).
-   **Reste à faire pour la 0.3** : ces deux parties une seule fois, juste avant de publier. Elles étaient vertes le 28.12, avant la croix bleue (#499), qui ne touche ni aux mondes, ni aux versions ; l'utilisateur a préféré ne pas les refaire tout de suite.
+   **Reste à faire pour la 0.3** : ces deux parties une seule fois, juste avant de publier. Elles étaient vertes le 28.12, avant la croix bleue (#499) et les corrections du 29.12 (sons, « Instances », corbeille rouge, code : #501 à #503) ; l'utilisateur a préféré ne pas les refaire tout de suite.
 4. **Plus utile que de refaire** : « Jamais essayé », plus bas.
 
 Un essai vert une fois suffit. Rouge une fois : le relancer seul, PC calme, avant de chercher (« Échecs vus »).
@@ -24,15 +24,15 @@ Le chiffre : le nombre de vérifications, toutes réussies. Un essai s'appelle t
 | Listes et dossiers des mondes | world_folders, scripts/world/ : world_tree, world_layout, world_store | rangement_mondes 342, dossiers_mondes 536, dossiers_mondes_abimes 420, rangement_coupures 45, rangement_ensemble 29, exception_dossiers 295, petits_defauts 128 | 2 à 5 |
 | Copies de sécurité, retour d'une ancienne version | scripts/world/world_copies, safe_files, launcher_page (`read_return`) | copies_mondes 196, launcher_dossiers 132, deux_programmes 43, menu_copies 38, fichiers_surs 25 | 2 à 4 |
 | Poubelle (#492) | trash_bin, trash_page, old_worlds | poubelle 198, poubelle_anciens 175, poubelle_anciens_coupures 14, poubelle_coupures 12, poubelle_refus 8, poubelle_joueurs 137, poubelle_recente 69 | 4, 9 |
-| Stockage (#491) | storage, storage_page | stockage 81, stockage_supprimer 97 | 9 |
+| Stockage (#491) | storage, storage_page | stockage 81, stockage_supprimer 103 | 9 |
 | « Réparer » | repair, repair_elsewhere, repair_page, repair_versions, file_rules | reparer 334, reparer_fichiers 348, reparer_reprises 329, reparer_surete 125, reparer_places 367, reparer_pannes 197, reparer_zip 61, reparer_page 133, reparer_ailleurs 174, reparer_a_part 105, rangement_bureau 30 | 4, 6 |
 | Instance plus récente que le bureau (#495) | known_layout, et tout ce qui demande `too_new` | reparer_recente 292, version_plus_recente 129, version_future 67 | |
-| Un seul .exe, version à l'ouverture (#496) | desk_versions, desk_versions_page, desk_door, desk_guard, desk_options | bureau_versions 214, bureau_porte 59, bureau_porte_ratee 25, gardien 83, bureau_jouer 96, bureau_apart 130, raccourci 54 | 8 |
-| Raccourcis de mondes (#451) | world_shortcuts, scripts/menus/app* | raccourcis 215, raccourcis_menu 113, raccourcis_dangers 55, dossiers_menu 147 | |
+| Un seul .exe, version à l'ouverture (#496) | desk_versions, desk_versions_page, desk_door, desk_guard, desk_options | bureau_versions 214, bureau_porte 59, bureau_porte_ratee 25, gardien 91, bureau_jouer 96, bureau_apart 130, raccourci 54 | 8 |
+| Raccourcis de mondes (#451) | world_shortcuts, scripts/menus/app* | raccourcis 215, raccourcis_menu 100, raccourcis_dangers 55, dossiers_menu 147 | |
 | Launcher | launcher_page, launcher_worlds, launcher_library, launcher_notes | launcher 137, launcher_panneaux 43, launcher_zip 134, launcher_dossiers 132 | 1, 2 |
 | Rapport de plantage | crash_report, crash_page | plantage 185 | |
 | « Tout sauvegarder » | backup, zip_backup | sauvegarde_complete 109, sauvegarde_zip 161 | 6 |
-| Écrans, apparence, sons | start_screen, desk_header, scripts/menus/look | bureau_ecran 242, bureau_pages 62, ecran_depart 74, bureau_sons 40, apparence_auto 23 | |
+| Écrans, apparence, sons | start_screen, desk_header, scripts/menus/look | bureau_ecran 247, bureau_pages 62, ecran_depart 74, bureau_sons 43, apparence_auto 23 | |
 | Fabriquer et sortir seul | tools/exporter_bureau.py, tools/publier_bureau.py, .github/workflows/bureau.yml | bureau_export 36, bureau_seul 14, public_launcher 9, `tools/publier_bureau_essai.py` 26 (faux GitHub) | 8 |
 
 ## Avec les vraies anciennes versions (le banc)
@@ -117,6 +117,7 @@ Chaque correction a sa vérification, vue échouer sur le code d'avant. Aucun de
 - Partie 8, vrais-bureaux 0.1.3.9 : une fois, le vieux programme 0.1, déjà publié, n'était pas fermé 20 s après sa croix. Refait 3 fois sans échec, et sa croix appuyée à 11 moments différents : 0 échec. Cause inconnue ; aucun fichier abîmé.
 - animaux, « aiming at an animal within reach gives its name » (un test du jeu) : raté une fois avec cinq autres tests à côté, réussi ensuite seul. Rien à voir avec le bureau.
 - gardien, « the note is read » : la note est absente ou vide un instant pendant son remplacement ; le test attend maintenant une note entière.
+- raccourcis_test.gd, le 29.12 : « Réparer » finds nothing more, rouge une fois, PC chargé, puis vert huit fois, chargé ou non. Cause pas trouvée (un fichier trop récent : essayé, ce n'est pas ça). L'essai dit maintenant ce qui a changé entre les deux regards.
 - Vus une seule fois, jamais refaits, cause inconnue : instances (« gone: « Mon jeu » instead »), launcher_dossiers (« launcher opened again while playing »), bureau_sons (« closed during a sound »).
 - Arrêt brutal de Godot 0xC0000374, 3 fois ce jour-là pendant des tests ou des captures (40 depuis le 23.12) : jamais avec le vrai programme, jamais au même endroit, cause inconnue.
 
@@ -145,7 +146,7 @@ Chaque correction a sa vérification, vue échouer sur le code d'avant. Aucun de
 - « Copier des mondes » : on ne savait pas dans quel sens ça allait. « Envoyer » ou « Apporter », d'où → vers où avec les images et les versions du jeu, puis deux étapes (launcher_worlds.gd `ask_copy`, launcher_instances.gd `copy_worlds`).
   « Anciennes versions du jeu » à la fin, jamais choisi d'avance ; une instance sans monde s'ouvre sur « Apporter ».
 - Les avertissements disent que c'est l'**instance** qui est dans une version du jeu trop ancienne, et laquelle (`TOO_OLD`, storage.gd `why_not_worlds`).
-- Raccourcis de mondes dès maintenant, vers une instance de n'importe quelle version du jeu ; « Instances » les montre, avec jouer et enlever. « Mes mondes », dans le jeu, seulement à partir de la 0.1.3.11 (#497). Un monde des « Anciennes versions
+- Raccourcis de mondes dès maintenant, vers une instance de n'importe quelle version du jeu ; « Stockage » les montre, « Instances » non (#502, son choix du 29.12). « Mes mondes », dans le jeu, seulement à partir de la 0.1.3.11 (#497). Un monde des « Anciennes versions
   du jeu », ou d'une instance d'avant la 0.1.3.4, se copie seulement.
 - Le premier joueur, déjà entré, va chez un autre joueur sans son code et sans l'enlever (players.gd `leads`). Il pouvait déjà enlever ce code : rien de plus ne lui est ouvert.
 - « Réparer OrbMeka », le raccourci, s'ouvre sans code (start_screen.gd `_only_repairs`) ; toute autre page demande le code. Une instance réparée ainsi, sans joueur connu, va au premier joueur.
@@ -153,6 +154,9 @@ Chaque correction a sa vérification, vue échouer sur le code d'avant. Aucun de
   pas) ; un raccourci porte partout le nom que montre sa ligne ; des statistiques illisibles ne sont plus prises pour une instance trop ancienne. Un raccourci cassé : 11 ms pour 144 mondes, gardé en mémoire tant que rien ne change.
 - La croix qui ferme tout est la seule en bleu foncé (launcher_theme.gd `CROSS_CLOSES`) : l'accueil, et « Joueurs » quand un code est attendu. Elle ne répond pas pendant 500 ms après l'arrivée sur la page (start_screen.gd `_just_came`, #499) :
   le deuxième clic d'un double-clic sur la croix d'une page tombait dessus. Celle de Windows ferme toujours tout de suite. Essayé dans bureau_ecran_test.gd, avec de vrais clics sur sept pages.
+- 29.12 : son de survol après 150 ms sur le même bouton (desk_sounds.gd `HOVER_S`, #501) ; corbeille rouge d'un raccourci : l'original à la Poubelle et tous ses raccourcis enlevés, refusé d'un bloc si l'une de ces instances est ouverte (storage.gd
+  `remove_original`, #502) ; code gardé après une partie (`Desk.ENTERED`, jamais dans un fichier) et l'option « Redemander le code du joueur après une partie » (desk_options.gd `ASKS`, #503). Essayé : 17 essais de ce qui a changé. Pas essayé : une
+  vraie partie avec le vrai programme et un vrai code (le gardien, lui, est un vrai programme à part dans gardien_test.gd).
 - Pour plus tard : niveaux des joueurs (administrateur…), bureau 1.0 (#498) ; dans le jeu, seulement les réglages propres à chacun (#460).
 
 ## À décider par l'utilisateur

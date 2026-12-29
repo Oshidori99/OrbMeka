@@ -45,12 +45,6 @@ var questions: ColorRect
 # Lignes affichées, par chemin ("" : les anciennes versions du jeu). Une instance : {"row", "under", "name", "about", "here", "play", "enter" (sauf là où l'on est),
 # "launcher", "worlds"}, puis {"edit", "remove"} ; anciennes versions : {"copy_all", "folder"}. Un dossier : {"row", "under", "add_folder", "add", "edit", "remove"}.
 var rows := {}
-# Les lignes des raccourcis de mondes, sous leur instance : {leur fichier: {"line", "play", "remove"}}.
-var link_rows := {}
-# Chaque instance n'est lue qu'une fois pour tous les raccourcis de la page (world_shortcuts.gd : find).
-var _links_read := {}
-# Les instances aux nombreux raccourcis (plus de LINKS_SHOWN) que le joueur a dépliées.
-var unfolded := {}
 # La ligne en surbrillance (un clic).
 var picked := ""
 var closed := {}
@@ -180,10 +174,8 @@ func focus_first() -> void:
 func fill(words := "", same := false) -> void:
 	_stop_counting()
 	rows = {}
-	link_rows = {}
 	_to_count = []
 	if not same:
-		_links_read = {}
 		_counts = {}
 	for node in list.get_children():
 		list.remove_child(node)
@@ -197,7 +189,6 @@ func fill(words := "", same := false) -> void:
 			_add_folder(entry)
 		else:
 			_add_instance(entry)
-			_add_links(entry)
 	say(words)
 	_count()
 	if filled.is_valid():
@@ -387,103 +378,6 @@ func _add_instance(entry: Dictionary) -> void:
 	rows[path] = row
 	_show_about(path)
 	_show_picked(path)
-
-# --- Les raccourcis de mondes d'une instance, juste dessous (#451 ; choix de l'utilisateur, 28.12) ---
-# Le jeu ne les montre qu'à partir de la 0.1.3.11 (#497) ; ici, toujours. « Jouer » ouvre l'instance du vrai monde, comme sur sa ligne à elle : jamais une autre.
-const LINKS_FOLDER := "raccourcis"
-const LINKS_SHOWN := 4
-const LINK_ROW := 46.0
-# Pourquoi le vrai monde ne s'ouvre pas (world_shortcuts.gd : find).
-const LINK_WORDS := {"poubelle": "dans la Poubelle", "introuvable": "introuvable", "en double": "dans plusieurs instances", "plus tard": "ne se lit pas maintenant", "abîmé": "abîmé : « Réparer »",
-	"autre joueur": "chez un autre joueur", "plus récente": "rangé par une version plus récente", "illisible": "raccourci illisible"}
-
-func _add_links(entry: Dictionary) -> void:
-	# Presque toujours aucun : rien de plus à lire.
-	if entry.path.is_empty() or not examples.is_empty() or not DirAccess.dir_exists_absolute(entry.path.path_join(LINKS_FOLDER)):
-		return
-	var links: Array = load(SHORTCUTS).list(entry.path)
-	if links.size() > LINKS_SHOWN:
-		var open_now := unfolded.has(entry.path)
-		var line := _link_line(entry, "launcher_chevron_ouvert" if open_now else "launcher_chevron", "%d raccourcis de mondes" % links.size(), "")
-		line.get_parent().tooltip_text = "Déplier ou replier"
-		line.get_parent().pressed.connect(func() -> void:
-			if not unfolded.erase(entry.path):
-				unfolded[entry.path] = true
-			fill("", true))
-		if not open_now:
-			return
-	for link: Dictionary in links:
-		_add_link(entry, link, load(SHORTCUTS).find(link, _links_read))
-
-func _add_link(entry: Dictionary, link: Dictionary, found: Dictionary) -> void:
-	var shortcuts: GDScript = load(SHORTCUTS)
-	var opens: bool = found.state in [shortcuts.THERE, shortcuts.OLD]
-	var where: String = "raccourci · dans « %s »" % found.instance_name if opens else LINK_WORDS.get(found.state, "")
-	var line := _link_line(entry, "launcher_monde_raccourci", found.name, where)
-	line.get_parent().tooltip_text = "%s\n%s" % [found.name, where]
-	var play_button := _image_button("launcher_jouer", ("Jouer à « %s », dans « %s »" % [found.name, found.instance_name]) if opens else "Dire où est « %s »" % found.name, line, play_link.bind(link))
-	play_button.disabled = not opens and found.choices.is_empty()
-	var remove_button := _image_button("launcher_corbeille", "Enlever le raccourci : le vrai monde ne change pas", line, remove_link.bind(entry, link, found.name))
-	remove_button.disabled = link.state == shortcuts.NEWER
-	line.get_parent().pressed.connect(func() -> void: highlight(entry.path))
-	link_rows[link.file] = {"line": line, "play": play_button, "remove": remove_button}
-
-func _link_line(entry: Dictionary, image: String, words: String, more: String) -> HBoxContainer:
-	var shift := MarginContainer.new()
-	shift.add_theme_constant_override("margin_left", (mini(entry.depth, 6) + 1) * SHIFT)
-	list.add_child(shift)
-	var button := Button.new()
-	button.theme_type_variation = "LauncherTab"
-	button.flat = true
-	button.accessibility_name = "%s, %s" % [words, more] if not more.is_empty() else words
-	shift.add_child(button)
-	var line := HBoxContainer.new()
-	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	line.add_theme_constant_override("separation", 10)
-	button.add_child(line)
-	line.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 4)
-	button.custom_minimum_size.y = LINK_ROW
-	line.minimum_size_changed.connect(func() -> void: button.custom_minimum_size.y = maxf(LINK_ROW, line.get_combined_minimum_size().y + 8.0))
-	var picture := TextureRect.new()
-	picture.texture = MenuImages.texture(image)
-	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	picture.custom_minimum_size = Vector2(ICON, ICON)
-	picture.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	line.add_child(picture)
-	for each: Array in [[words, "RichTextLabel", 1.0], [more, "OrbNote", 1.0]]:
-		var label := _short_text(each[0], line, each[1], each[2])
-		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	return line
-
-# Tout est regardé à cet instant : le monde ou son instance ont pu bouger depuis l'affichage.
-func play_link(link: Dictionary) -> void:
-	if _busy():
-		return
-	var shortcuts: GDScript = load(SHORTCUTS)
-	var found: Dictionary = shortcuts.find(link)
-	if not found.choices.is_empty():
-		questions.ask("Où est « %s » ?" % found.name, "Le même monde, ou sa copie, est ici :", found.choices.map(func(choice: Dictionary) -> Array:
-			return ["Dans « %s »" % choice.instance_name, func() -> void: fill("Le raccourci mène maintenant dans « %s »." % choice.instance_name if shortcuts.aim(link, choice.instance, link.id) else shortcuts.last_error)]),
-			"Annuler", "launcher_monde_raccourci")
-	elif found.state in [shortcuts.THERE, shortcuts.OLD]:
-		questions.ask("Jouer à « %s » ?" % found.name, "Il est dans « %s » : c'est elle qui s'ouvre, avec ses réglages et son personnage.\nDans le jeu : Mes mondes, puis « %s »." % [found.instance_name, found.name],
-			[["Jouer", play.bind(found.instance)]], "Annuler", "launcher_monde_raccourci")
-	else:
-		fill("« %s » : %s." % [found.name, LINK_WORDS.get(found.state, "introuvable")])
-
-# name : le nom que montre sa ligne ; celui noté dans le raccourci peut être plus vieux.
-func remove_link(entry: Dictionary, link: Dictionary, name: String) -> void:
-	if _busy():
-		return
-	questions.ask("Enlever le raccourci « %s » ?" % name, "De « %s ». Seulement le raccourci : son vrai monde ne change pas." % entry.name, [["Enlever", func() -> void:
-		if _busy([entry.path]) or _refused(entry.path):
-			return
-		# Comme dans « Stockage » : jamais pendant que cette instance est ouverte.
-		var wrong: String = load("res://scripts/launcher/storage.gd").new().remove_link(entry.path, link.file)
-		fill("Raccourci enlevé." if wrong.is_empty() else wrong)]], "Annuler", "launcher_monde_raccourci")
 
 func _add_folder(entry: Dictionary) -> void:
 	var path: String = entry.path

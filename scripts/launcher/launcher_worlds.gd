@@ -647,7 +647,7 @@ func _ask_name() -> void:
 var choosing := false
 var linked := false
 # Le jeu d'avant la 0.1.3.11 ne montre pas les raccourcis : le bureau, si (choix de l'utilisateur, 28.12).
-const ONLY_HERE := "En version du jeu %s, un raccourci se voit et s'ouvre dans « Instances », pas dans « Mes mondes »."
+const ONLY_HERE := "En version du jeu %s, un raccourci se voit seulement dans « Stockage », pas encore dans « Mes mondes ». Pour jouer à ce monde, ouvre son instance."
 var _only_here := ""
 
 # D'où viennent les mondes de « Nouvelle instance » : [{"path", "name", "version"}].

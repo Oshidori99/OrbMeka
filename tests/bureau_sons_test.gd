@@ -156,13 +156,28 @@ func _check_sounds() -> void:
 	screen.sounds.played.clear()
 	await move_to(Vector2(2, 300))
 	await move_to(screen.tiles.trash.get_global_rect().get_center())
-	check(screen.sounds.played == ["hover"], "the mouse comes on a panel: %s" % str(screen.sounds.played))
+	check(screen.sounds.played.is_empty(), "the mouse comes on a panel: nothing yet")
+	await create_timer(0.25).timeout
+	check(screen.sounds.played == ["hover"], "it stays there: heard once: %s" % str(screen.sounds.played))
 	screen.tiles.trash.mouse_entered.emit()
+	await create_timer(0.25).timeout
 	check(screen.sounds.played == ["hover"], "a list made again under a still mouse: nothing")
 	screen.tiles.play.disabled = true
 	await move_to(screen.tiles.play.get_global_rect().get_center())
+	await create_timer(0.25).timeout
 	check(screen.sounds.played == ["hover"], "nor on a button that does nothing")
 	screen.tiles.play.disabled = false
+	# En passant vite (#501) : rien ; un clic tout de suite : lui seul.
+	screen.sounds.played.clear()
+	for id: String in ["trash", "storage", "mods", "play", "repair", "instances", "launcher"]:
+		await move_to(screen.tiles[id].get_global_rect().get_center())
+	await move_to(Vector2(2, 300))
+	await create_timer(0.25).timeout
+	check(screen.sounds.played.is_empty(), "passing quickly over seven of them: silent: %s" % str(screen.sounds.played))
+	await move_to(screen.tiles.storage.get_global_rect().get_center())
+	screen.sounds.press(screen.tiles.storage)
+	await create_timer(0.25).timeout
+	check(screen.sounds.played == ["click"], "clicked at once: only the click: %s" % str(screen.sounds.played))
 	# Cet écran refait (une autre instance) : les mêmes sons, ses nouveaux boutons.
 	var before: Node = screen.sounds
 	screen._restart()

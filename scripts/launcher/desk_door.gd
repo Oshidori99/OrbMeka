@@ -64,6 +64,9 @@ func _ready() -> void:
 		else:
 			_refuse(instances.refused)
 		return
+	# Le code déjà donné avant une partie, ou dans la version d'avant (#503). Oublié aussitôt : ni le jeu, ni ce qui s'ouvre plus tard ne l'a.
+	instances.Players.entered = OS.get_environment(Desk.ENTERED)
+	OS.unset_environment(Desk.ENTERED)
 	_open()
 
 # Fermé il y a un instant, il finit de copier ou de ranger (finish_first.gd) : celui-ci attend, puis s'ouvre tout seul. Faux : le joueur a préféré fermer.

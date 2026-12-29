@@ -210,6 +210,8 @@ static func _finish(common: String, place: String, pid: int) -> void:
 	opens = opens and not Files.held(_programs(common), WAITS) and not instances.desk_open()
 	Files.release(sign)
 	if opens:
+		if bool(load(OPTIONS).read(load(OPTIONS).ASKS, false)):
+			OS.unset_environment(Desk.ENTERED)
 		# La version d'où l'on a joué revient, même si une plus récente est là (desk_versions.gd : door).
 		_open(words if not words.is_empty() else [load(VERSIONS).AFTER_GAME])
 

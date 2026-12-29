@@ -13,11 +13,14 @@ const FILE := Versions.SETTINGS
 const CLOSES := "fermer_quand_le_jeu_s_ouvre"
 # Oui au départ (demande de l'utilisateur) : comme avant, on revient au bureau en quittant le jeu. Le même réglage est dans les Paramètres du jeu.
 const RETURNS := "revenir_apres_le_jeu"
+# Non au départ (#503, demande de l'utilisateur) : le code d'un joueur, déjà donné, n'est plus redemandé au retour du jeu. Fermé avec la croix : toujours redemandé.
+const ASKS := "redemander_le_code_apres_le_jeu"
 # Pas gardé dans le fichier : le raccourci est posé dans Windows, ou il n'y est pas.
 const SHORTCUT := "raccourci_du_bureau"
 const ROWS := [
 	{"key": CLOSES, "image": "launcher_fusee", "words": "Fermer OrbMeka Bureau quand le jeu s'ouvre", "yes": "Le jeu a alors toute la place dans la mémoire.", "no": "Il reste ouvert, réduit dans la barre des tâches."},
 	{"key": RETURNS, "image": "launcher_depart_instances", "words": "Revenir à OrbMeka Bureau quand je quitte le jeu", "yes": "Il se rouvre tout seul après la partie.", "no": "Il ne revient que s'il a une question sur tes mondes."},
+	{"key": ASKS, "image": "launcher_code", "base": false, "words": "Redemander le code du joueur après une partie", "yes": "À chaque retour du jeu.", "no": "Seulement si tu as fermé OrbMeka Bureau toi-même."},
 	{"key": SHORTCUT, "image": "launcher_bureau", "words": "Raccourci « OrbMeka Bureau » dans Windows", "yes": "Il est %s.", "no": "Pour l'ouvrir d'un double-clic, depuis le bureau de Windows ou le menu Démarrer."},
 ]
 # Les sons de ses boutons (0.1.3.10, #447), en pour cent ; 0 : muet. Le même départ que le « Volume des menus » du jeu, mais à lui.
@@ -38,7 +41,7 @@ const OPENING_WORDS := "Version à l'ouverture d'OrbMeka Bureau"
 const OPENINGS := {Versions.OPEN_NEWEST: "La plus récente", Versions.OPEN_LAST: "La dernière utilisée"}
 const OPENING_NOTES := {Versions.OPEN_NEWEST: "Toujours la plus récente de ce PC.", Versions.OPEN_LAST: "Même une ancienne, choisie dans « Versions d'OrbMeka Bureau »."}
 const NOT_KEPT := "Ce choix n'a pas pu être enregistré. Réessaie."
-const PICTURE := 62.0
+const PICTURE := 50
 const GRABBER := 24
 
 # Une autre version d'OrbMeka Bureau est ouverte : celle-ci se ferme.
@@ -113,7 +116,7 @@ func _ready() -> void:
 	scroll.add_child(center)
 	var column := VBoxContainer.new()
 	# Tout tient en 1280 × 720 ; plus petit, ou avec un grand texte, la page défile.
-	column.add_theme_constant_override("separation", 8)
+	column.add_theme_constant_override("separation", 6)
 	center.add_child(column)
 	for each: Dictionary in ROWS:
 		_add_row(each, column)
@@ -133,7 +136,7 @@ func _page_button(words: String, image: String, action: Callable, parent: Node) 
 	button.text = words
 	button.icon = MenuImages.texture(image)
 	button.add_theme_constant_override("icon_max_width", 44)
-	button.custom_minimum_size = Vector2(380, 66)
+	button.custom_minimum_size = Vector2(380, 60)
 	button.pressed.connect(action)
 	parent.add_child(button)
 	return button
@@ -302,7 +305,7 @@ func open() -> void:
 
 func _show_row(about: Dictionary, wrong := "") -> void:
 	var places := ShortcutFile.made(ShortcutFile.DESK) if about.key == SHORTCUT else []
-	var on := bool(read(about.key, true)) if about.key != SHORTCUT else not places.is_empty()
+	var on := bool(read(about.key, about.get("base", true))) if about.key != SHORTCUT else not places.is_empty()
 	rows[about.key].yes.set_pressed_no_signal(on)
 	rows[about.key].no.set_pressed_no_signal(not on)
 	rows[about.key].note.text = wrong if not wrong.is_empty() else about.no if not on else about.yes if places.is_empty() \

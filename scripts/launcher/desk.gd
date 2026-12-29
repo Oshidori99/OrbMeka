@@ -24,6 +24,8 @@ const BACK := "--retour"
 const NEWEST := "--plus-recente"
 # Pas un mot : posé juste le temps d'ouvrir une autre version, le numéro du programme qui lui tient la porte (desk_versions.gd : take_turn).
 const PASSED := "ORBMEKA_PASSE"
+# Pas un mot non plus : le joueur dont le code vient d'être donné, passé à celui qui rouvre le bureau à sa place (#503). Jamais écrit sur le disque.
+const ENTERED := "ORBMEKA_JOUEUR"
 # Dans l'éditeur seulement : essayer le bureau sans l'exporter (scenes/desk.tscn).
 const TRY := "--bureau"
 

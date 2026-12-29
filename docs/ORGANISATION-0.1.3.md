@@ -401,7 +401,7 @@ Codé, pas encore publié. Notes : BUREAU-HISTORIQUE.txt ; détail technique : O
 - **Stockage** (#491, #492) : une application à part, seulement à l'accueil du bureau ; tout s'y supprime. Trois corbeilles : grise (d'ici seulement), rouge (la vraie chose), rouge avec un globe (un vrai monde).
 - **Un seul .exe** (#496) : n'importe lequel ouvre la version la plus récente, sans question ; un réglage permet « La dernière utilisée ».
 - **Apparence** (#485) : « Automatique » au départ dans le bureau ; dans le jeu, « Par défaut » reste le départ.
-- **Raccourcis de mondes** (#451) : une porte vers le vrai monde, jamais vers celui d'un autre joueur ; versions du jeu différentes : une copie est proposée. Fait et enlevé par le bureau, vers une instance de n'importe quelle version du jeu ; « Instances » les montre, avec jouer et enlever. Dans « Mes mondes » (0.1.3.11, #497), les deux versions du vrai monde, et l'instance à leur gauche.
+- **Raccourcis de mondes** (#451) : une porte vers le vrai monde, jamais vers celui d'un autre joueur ; versions du jeu différentes : une copie est proposée. Fait et enlevé par le bureau, vers une instance de n'importe quelle version du jeu ; « Stockage » les montre (corbeille grise : le raccourci ; rouge : l'original et tous ses raccourcis), « Instances » non (#502). Dans « Mes mondes » (0.1.3.11, #497), les deux versions du vrai monde, et l'instance à leur gauche.
 - **Mémoire** (#493) : arrêtée à sa demande, aucun sacrifice ; ne plus la proposer.
 
 ## 0.1.3.11 : fin de la série

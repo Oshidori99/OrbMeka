@@ -316,7 +316,7 @@ func _add_copies(place: Dictionary, script: GDScript, folder: String, world: Str
 static func _whose_copies(home: String) -> String:
 	return str(Folders.read(home.path_join(Folders.COPIES_NOTE)).get("id", ""))
 
-# Les raccourcis de chaque instance : [{"name", "file", "where": l'instance du vrai monde, "state": voir world_shortcuts.gd (find), "why"}] ; et, à l'inverse, "homes" d'un
+# Les raccourcis de chaque instance : [{"name", "file", "where": l'instance du vrai monde, "at": son adresse, "id": ce monde, "state": voir world_shortcuts.gd (find), "why"}] ; et, à l'inverse, "homes" d'un
 # monde (de WORLDS) ou de son instance : là où des raccourcis y mènent, à dire avant de le supprimer.
 func _list_links() -> void:
 	var shortcuts: GDScript = load(SHORTCUTS)
@@ -328,7 +328,7 @@ func _list_links() -> void:
 		for each: Dictionary in shortcuts.list(place.path) if place.counted and not place.path.is_empty() else []:
 			some = true
 			var found: Dictionary = shortcuts.find(each, cache)
-			place.items[LINKS].append({"name": found.name, "file": each.file, "where": found.instance_name, "state": found.state, "why": NEWER_LINK if each.state == shortcuts.NEWER else ""})
+			place.items[LINKS].append({"name": found.name, "file": each.file, "where": found.instance_name, "at": found.instance, "id": each.id, "state": found.state, "why": NEWER_LINK if each.state == shortcuts.NEWER else ""})
 	for place: Dictionary in _found.places if some else []:
 		if stopping:
 			return
@@ -529,6 +529,32 @@ func remove_link(path: String, file: String) -> String:
 			if each.file == file:
 				return "" if shortcuts.remove(each) else shortcuts.last_error
 		return GONE)
+
+# Un monde et tous ses raccourcis (#502, demande de l'utilisateur). Ceux d'un autre joueur restent chez lui, sans rien ouvrir. À regarder avant de demander.
+func why_not_original(path: String, world: Dictionary) -> String:
+	var wrong := why_not_world(path, world)
+	for each: Dictionary in _links_to(path, world) if wrong.is_empty() else []:
+		wrong = _why_not_there(each.home)
+		if wrong.is_empty():
+			wrong = why_open(each.home)
+		if not wrong.is_empty():
+			break
+	return wrong
+
+func _links_to(path: String, world: Dictionary) -> Array:
+	return load(SHORTCUTS).to(path, world.id).filter(func(each: Dictionary) -> bool: return each.shown) if not path.is_empty() and not world.id.is_empty() else []
+
+func remove_original(path: String, world: Dictionary) -> String:
+	var wrong := why_not_original(path, world)
+	if not wrong.is_empty():
+		return wrong
+	# Cherchés avant : une fois le monde parti, ils ne mènent plus à lui.
+	var links := _links_to(path, world)
+	wrong = remove_world(path, world)
+	# Un raccourci qui reste (un antivirus) n'ouvre rien : il se montre au prochain comptage, « dans la Poubelle ».
+	for each: Dictionary in links if wrong.is_empty() else []:
+		remove_link(each.home, each.file)
+	return wrong
 
 # id : le monde de ces copies, quand elles ont été comptées ; le jeu a pu en mettre un autre à ce nom depuis.
 func why_not_copies(path: String, folder: String, names: Array, id := "") -> String:

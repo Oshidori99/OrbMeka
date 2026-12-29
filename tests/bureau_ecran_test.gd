@@ -276,6 +276,9 @@ func _check_options() -> void:
 		check(page.rows[name].yes.button_pressed and Options.read(name, true) == true, "« Oui » at first: " + name)
 		page.rows[name].no.pressed.emit()
 		check(page.rows[name].no.button_pressed and Folders.read(Options._file()).get(name) == false, "« Non »: written at once")
+	check(page.rows[Options.ASKS].no.button_pressed, "« Redemander le code », « Non » at first")
+	page.rows[Options.ASKS].yes.pressed.emit()
+	check(page.rows[Options.ASKS].yes.button_pressed and Options.read(Options.ASKS, false) == true, "« Oui »: written at once")
 	check(Options._file().ends_with("OrbMeka-bureau/parametres/bureau.json"), "in its own folder")
 	put(Options._file(), JSON.stringify({"autre": 3, Options.CLOSES: false}))
 	page.choose(Options.CLOSES, true)
@@ -341,6 +344,15 @@ func _check_locked() -> void:
 	check(closed == 0 and not screen._going, "and a second click does not close it")
 	screen.players_page._enter(lea)
 	check(screen.page == "start", "then the desk, not the players again")
+	# Resté ouvert pendant la partie (#503) : redemandé au retour seulement si le joueur l'a choisi.
+	for asks: bool in [false, true]:
+		Options.write(Options.ASKS, asks)
+		screen.open("instances")
+		screen._game_over()
+		check(players.locked() == asks and screen.page == ("players" if asks else "instances"), "back from the game, « Redemander le code » %s: %s" % ["Oui" if asks else "Non", screen.page])
+	screen.players_page._enter(lea)
+	check(screen.page == "launcher", "given again: what the launcher has to say")
+	Options.write(Options.ASKS, false)
 	players.entered = ""
 	await open_program(home)
 	await pause(screen.PAUSE_MS + 50)

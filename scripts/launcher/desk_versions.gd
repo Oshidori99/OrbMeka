@@ -238,8 +238,14 @@ static func pass_on(version: String, words: Array, tree: SceneTree, say := "") -
 	# La page et la porte la tiennent déjà.
 	var alone := _turn == null and take_turn()
 	OS.set_environment(Desk.PASSED, str(OS.get_process_id()))
+	# Vide : cette version ne fait que passer, celui qu'elle a reçu (Desk.ENTERED) suit tout seul.
+	var entered: String = Instances.Players.entered
+	if not entered.is_empty():
+		OS.set_environment(Desk.ENTERED, entered)
 	var pid := open(version, words)
 	OS.unset_environment(Desk.PASSED)
+	if not entered.is_empty():
+		OS.unset_environment(Desk.ENTERED)
 	var start := Time.get_ticks_msec()
 	var here := arrived(pid, start)
 	while here == 0:

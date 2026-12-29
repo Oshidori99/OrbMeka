@@ -402,7 +402,7 @@ func _check_questions() -> void:
 	ask.call(b, [a])
 	check(not asked.text.text.contains("Instances"), "a version of the game that shows them: nothing more to say")
 	ask.call(a, [b])
-	check(asked.pair.visible and asked.text.text.contains("0.1.3.10") and asked.text.text.contains("dans « Instances »"), "one that does not: where they will be seen: " + asked.text.text)
+	check(asked.pair.visible and asked.text.text.contains("0.1.3.10") and asked.text.text.contains("dans « Stockage »"), "one that does not: where they will be seen: " + asked.text.text)
 	ask.call(b, [])
 	check(not asked.pair.visible if is_instance_valid(asked.pair) and not asked.pair.is_queued_for_deletion() else true, "no other instance: nothing to choose")
 	asked.close()
@@ -440,7 +440,7 @@ func tick_lake(asked: ColorRect) -> void:
 	from.back().pressed.emit()
 	asked._shown.filter(func(each: Array) -> bool: return each[1].id == ids.lac)[0][0].button_pressed = true
 
-# 1. Une instance dans une version du jeu qui ne les montre pas : le bureau les montre lui-même, sous elle (choix de l'utilisateur, 28.12).
+# 1. Une instance dans une version du jeu qui ne les montre pas : seul « Stockage » les montre, jamais « Instances » (#502, choix de l'utilisateur, 29.12).
 func _desk_older(page: Control, launcher: Control) -> void:
 	Instances.trash(next)
 	var asked: ColorRect = page.questions
@@ -450,14 +450,14 @@ func _desk_older(page: Control, launcher: Control) -> void:
 	tick_lake(asked)
 	check(asked.pair.visible and tile(asked, 0).button_pressed and not asked.text.visible, "a new instance in 0.1.3.10: the same choice, a copy unless the other is chosen")
 	tile(asked, 1).pressed.emit()
-	check(asked.text.text.contains("dans « Instances »"), "a shortcut: where it will be seen: " + asked.text.text)
+	check(asked.text.text.contains("dans « Stockage »"), "a shortcut: where it will be seen: " + asked.text.text)
 	tile(asked, 0).pressed.emit()
 	asked.buttons.get_child(0).pressed.emit()
 	await wait_for(func() -> bool: return not launcher.busy())
 	await process_frame
 	var made := Instances.root.path_join("Comme avant")
 	check(Folders.scan(made).worlds.size() == 1 and Shortcuts.list(made).is_empty() and not DirAccess.dir_exists_absolute(Shortcuts.folder(made)), "it gets a copy")
-	check(page.link_rows.values().all(func(row: Dictionary) -> bool: return not row.line.is_queued_for_deletion()) and not page.link_rows.keys().any(func(file: String) -> bool: return file.begins_with(made + "/")), "no shortcut: no line under it")
+	var usual: int = page.list.get_child_count()
 	# Un raccourci, depuis la page.
 	page.copy_worlds(made)
 	tab(asked, "Apporter des mondes dans « Comme avant »")
@@ -467,44 +467,9 @@ func _desk_older(page: Control, launcher: Control) -> void:
 		each[0].button_pressed = each[1].id == ids.vallee
 	tile(asked, 1).pressed.emit()
 	var links := Shortcuts.list(made)
-	check(links.size() == 1 and page.status.text.contains("1 raccourci") and page.link_rows.has(links[0].file), "brought in as a shortcut, and its line is right there: " + page.status.text)
-	var row: Dictionary = page.link_rows[links[0].file]
-	var said := texts(row.line)
-	check(said == ["Vallée", "raccourci · dans « %s »" % Instances.name_of(there)] or said[1] == "raccourci · dans « %s »" % Instances.name_of(there), "its name, and where the true world is: %s" % [said])
-	check(row.line.get_parent().get_parent().get_index() == page.rows[made].row.get_parent().get_index() + 1, "just under its instance")
-	# Jouer : l'instance du vrai monde, et elle seule.
-	var went := []
-	page.launcher_page.instance_chosen.connect(func(_moved: bool, then: String) -> void: went.append([Instances.chosen, then]), CONNECT_ONE_SHOT)
-	var chosen := Instances.chosen
-	row.play.pressed.emit()
-	check(asked.visible and asked.text.text.contains("« %s »" % Instances.name_of(there)) and asked.text.text.contains("Mes mondes") and went.is_empty(), "before playing: which instance opens, and where to find the world in the game: " + asked.text.text)
-	asked.close()
-	check(Instances.chosen == chosen, "nothing changes when closed")
-	# Renommé depuis : la question dit le nom que montre la ligne.
-	var kept: String = links[0].name
-	Folders.write(links[0].file, Folders.read(links[0].file).merged({"nom": "Son nom d'avant"}, true))
-	page.fill()
-	page.link_rows[links[0].file].remove.pressed.emit()
-	check(asked.title.text == "Enlever le raccourci « %s » ?" % kept, "the name of the line, not the one noted long ago: " + asked.title.text)
-	asked.close()
-	Folders.write(links[0].file, Folders.read(links[0].file).merged({"nom": kept}, true))
-	# Déplier un dossier ne relit pas tout ; un vrai changement, si.
-	page._links_read.essai = true
-	page.fill("", true)
-	check(page._links_read.has("essai"), "unfolding: nothing is read again")
-	page.fill()
-	check(not page._links_read.has("essai"), "anything else: read again")
-	# Introuvable, puis enlevé : le vrai monde ne bouge jamais.
-	var away := there + " ailleurs"
-	check(move(there, away) or true, "(its instance is renamed in the explorer)")
-	page.fill()
-	check(page.link_rows.has(links[0].file) and not page.link_rows[links[0].file].play.disabled, "renamed in the explorer: still found")
-	move(away, there)
-	page.fill()
-	page.link_rows[links[0].file].remove.pressed.emit()
-	check(asked.visible and asked.text.text.contains("Seulement le raccourci"), "asked first: " + asked.title.text)
-	asked.buttons.get_child(0).pressed.emit()
-	check(Shortcuts.list(made).is_empty() and page.status.text == "Raccourci enlevé." and page.link_rows.keys().all(func(file: String) -> bool: return not file.begins_with(made + "/")), "gone, and its line too: " + page.status.text)
+	check(links.size() == 1 and page.status.text.contains("1 raccourci"), "brought in as a shortcut: " + page.status.text)
+	check(page.list.get_child_count() == usual and not "Vallée" in texts(page.list), "« Instances » does not show it: only instances (%d lines)" % usual)
+	Shortcuts.remove(links[0])
 	check(world == photo(there), "nothing is written in the instance of the true world")
 	# Une instance d'avant la 0.1.3.4 : aucun raccourci ne peut y mener ; son monde est copié, jamais oublié.
 	var version := Instances.version_of(there)
@@ -529,18 +494,6 @@ func _desk_older(page: Control, launcher: Control) -> void:
 	asked._shown[0][0].button_pressed = true
 	check(asked.pair.visible and asked.text.text.contains("Les mondes de « Très ancienne » seront copiés"), "both: which ones will be copied is said: " + asked.text.text)
 	asked.close()
-	# Beaucoup : repliés, pour que la page reste lisible.
-	for index in range(6):
-		Folders.write(Shortcuts.folder(made).path_join("n%d%s" % [index, Shortcuts.ENDING]), {"format": 1, "monde": "inconnu%d" % index, "instance": "2020-01-01T00:00:00", "nom": "Monde %d" % index, "instance_nom": "?", "vient_de": "?", "place": "?", "dossier": ""})
-	page.fill()
-	var under := func() -> int: return page.link_rows.keys().filter(func(file: String) -> bool: return file.begins_with(made + "/")).size()
-	var fold: Button = page.list.get_child(page.rows[made].row.get_parent().get_index() + 1).get_child(0)
-	check(under.call() == 0 and fold.accessibility_name == "6 raccourcis de mondes", "six of them: one line, folded")
-	fold.pressed.emit()
-	check(under.call() == 6 and page.link_rows.values().filter(func(each: Dictionary) -> bool: return each.play.disabled).size() >= 6, "unfolded; their worlds are nowhere: nothing to play, only to remove")
-	for link: Dictionary in Shortcuts.list(made):
-		Shortcuts.remove(link)
-	page.fill()
 
 # 2. Une instance dans la première version du jeu qui les montre, plus récente que ce programme : pareil, sans rien d'autre à installer.
 func _desk_shown(page: Control, launcher: Control) -> void:

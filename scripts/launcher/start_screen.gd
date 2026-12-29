@@ -1548,7 +1548,14 @@ func _why_stay() -> String:
 
 # Le jeu a pris sa place : le bureau se ferme, si le joueur l'a voulu, et son gardien attend la fin de la partie. Sinon il reste, réduit.
 func _played(pid: int) -> void:
-	if load(DESK_OPTIONS).read(load(DESK_OPTIONS).CLOSES, true) and _guard(pid):
+	if not load(DESK_OPTIONS).read(load(DESK_OPTIONS).CLOSES, true):
+		return
+	# Fermé par le jeu, pas par le joueur : son gardien garde le code donné pour celui qu'il rouvrira (#503).
+	if not Instances.Players.entered.is_empty():
+		OS.set_environment(Desk.ENTERED, Instances.Players.entered)
+	var kept := _guard(pid)
+	OS.unset_environment(Desk.ENTERED)
+	if kept:
 		quit()
 
 var _guarded := -1
@@ -1569,6 +1576,12 @@ func _game_over() -> void:
 		_show_window()
 	else:
 		_stays_small = true
+	if Desk.on() and load(DESK_OPTIONS).read(load(DESK_OPTIONS).ASKS, false):
+		Instances.Players.entered = ""
+		if _locked():
+			# Ce que dit le launcher attend derrière.
+			_after_code = "launcher"
+			open("players")
 
 func _show_window() -> void:
 	if get_window().mode == Window.MODE_MINIMIZED:

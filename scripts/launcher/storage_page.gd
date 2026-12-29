@@ -687,7 +687,20 @@ static func _link_key(place: Dictionary, link: Dictionary) -> String:
 func _link_row(box: Node, place: Dictionary, link: Dictionary, why: String) -> void:
 	var where: String = LINK_STATES.get(link.state, "dans « %s »" % link.where)
 	var line := _item(box, _link_key(place, link), "launcher_monde_raccourci", link.name, "Raccourci · " + where, -1, why if link.why.is_empty() else link.why, "Enlever le raccourci : " + link.name, ask_link.bind(place, link), HERE_BIN)
+	# La rouge, juste à côté : le vrai monde, et donc tous ses raccourcis.
+	var real := _original_of(link)
+	if rows[_link_key(place, link)].has("bin") and not real.is_empty():
+		rows[_link_key(place, link)].all = _icon(_bin_image(WORLD_BIN), line, ask_original.bind(place, link, real), "Supprimer l'original et ses raccourcis : " + link.name)
 	line.get_parent().get_parent().tooltip_text = "Son vrai monde : " + where
+
+# {"place", "world"} : la ligne du vrai monde de ce raccourci ; {} : il n'est pas là, ou ne peut pas se supprimer.
+func _original_of(link: Dictionary) -> Dictionary:
+	for place: Dictionary in found.places if not str(link.get("at", "")).is_empty() else []:
+		if place.path == link.at and place.why.get(Storage.WORLDS, "").is_empty():
+			for world: Dictionary in place["items"].worlds:
+				if world.id == link.id and world.why.is_empty() and not _gone.has(_key_of(Storage.WORLDS, place, world)):
+					return {"place": place, "world": world}
+	return {}
 
 static func _key_of(part: String, place: Dictionary, item: Dictionary) -> String:
 	return _key([part, place.path, item.version if part == Storage.VERSIONS else item.folder])
@@ -811,6 +824,21 @@ func ask_link(place: Dictionary, link: Dictionary) -> void:
 	questions.ask("Enlever le raccourci « %s » ?" % link.name, "De « %s ». Seulement le raccourci : son vrai monde ne change pas." % place.name,
 		[["Enlever", _delete.bind("enlever un raccourci", "Le raccourci s'enlève…", _on(&"remove_link", [place.path, link.file]), key, [key], "Raccourci enlevé.")]], "Annuler", "launcher_monde_raccourci")
 
+# place, link : là où l'on a cliqué ; real : _original_of.
+func ask_original(place: Dictionary, link: Dictionary, real: Dictionary) -> void:
+	var key := _link_key(place, link)
+	var world: Dictionary = real.world
+	_first(key, _on(&"why_not_original", [real.place.path, world]), func() -> void:
+		var keys := [key, _key_of(Storage.WORLDS, real.place, world)]
+		var homes := []
+		for each: Dictionary in found.places:
+			for other: Dictionary in each["items"].get(Storage.LINKS, []):
+				if other.at == link.at and other.id == link.id and other.why.is_empty():
+					keys.append(_link_key(each, other))
+					homes.append(each.path)
+		questions.ask("Mettre l'original de « %s » à la Poubelle ?" % world.name, "Monde de « %s »%s : %s.\n%s\nSes raccourcis s'enlèvent aussi, dans : %s. S'il est repris de la Poubelle, ils seront à refaire." % [real.place.name, _with_copies(real.place, world), TrashPage.size_text(world.size), _days(), _names_at(homes) + (" (celui d'un autre joueur reste chez lui, sans rien ouvrir)" if "chez un autre joueur" in world.get("homes", []) else "")],
+			[["À la Poubelle", _throw.bind("monde", world.name, world.size, _on(&"remove_original", [real.place.path, world]), key, keys)]], "Annuler", "launcher_depart_poubelle"))
+
 # Les raccourcis qui mènent à ce qui s'en va.
 static func _led(homes: Array) -> String:
 	return "" if homes.is_empty() else "\nDes raccourcis y mènent, dans : %s. Ils restent, sans rien ouvrir." % ", ".join(homes)
@@ -823,13 +851,17 @@ static func _days() -> String:
 	var days: int = load(Storage.TRASH).days()
 	return "Il y reste jusqu'à ce que tu l'effaces." if days == 0 else "Il y reste %d jours : tu peux l'y reprendre." % days
 
+# Ses copies de sécurité s'en vont avec lui.
+static func _with_copies(place: Dictionary, world: Dictionary) -> String:
+	var copies := 0
+	for home: Dictionary in place["items"].copies:
+		copies += home.copies.size() if home.folder == world.folder else 0
+	return "" if copies == 0 else ", avec " + ("sa copie" if copies == 1 else "ses %d copies" % copies)
+
 func ask_world(place: Dictionary, world: Dictionary) -> void:
 	var key := _key_of(Storage.WORLDS, place, world)
 	_first(key, _on(&"why_not_world", [place.path, world]), func() -> void:
-		var copies := 0
-		for home: Dictionary in place["items"].copies:
-			copies += home.copies.size() if home.folder == world.folder else 0
-		questions.ask(("Mettre « %s » à la Poubelle ?" if world.get("homes", []).is_empty() else "Mettre l'original de « %s » à la Poubelle ?") % world.name, "Monde de « %s »%s : %s.\n%s%s" % [place.name, "" if copies == 0 else ", avec " + ("sa copie" if copies == 1 else "ses %d copies" % copies), TrashPage.size_text(world.size), _days(), _led(world.get("homes", []))],
+		questions.ask(("Mettre « %s » à la Poubelle ?" if world.get("homes", []).is_empty() else "Mettre l'original de « %s » à la Poubelle ?") % world.name, "Monde de « %s »%s : %s.\n%s%s" % [place.name, _with_copies(place, world), TrashPage.size_text(world.size), _days(), _led(world.get("homes", []))],
 			[["À la Poubelle", _throw.bind("monde", world.name, world.size, _on(&"remove_world", [place.path, world]), key)]], "Annuler", "launcher_depart_poubelle"))
 
 func ask_instance(place: Dictionary) -> void:
@@ -842,12 +874,13 @@ func ask_instance(place: Dictionary) -> void:
 			[["À la Poubelle", _throw.bind("instance", place.name, _size_in(Storage.INSTANCES, place), _on(&"remove_instance", [place.path]), key)]], "Annuler", "launcher_depart_poubelle"))
 
 # Vers la Poubelle, et noté pour la question en quittant.
-func _throw(kind: String, name: String, size: int, job: Callable, key: String) -> void:
+# keys : tout ce qui quitte la liste ; [] : seulement key.
+func _throw(kind: String, name: String, size: int, job: Callable, key: String, keys := []) -> void:
 	if busy:
 		return
 	_throwing = true
 	var arrived := []
-	_delete("mettre « %s » à la Poubelle" % name, "« %s » va à la Poubelle…" % name, func() -> String: return Storage.noting(job, kind, name, size, arrived), key, [key], "« %s » est dans la Poubelle." % name)
+	_delete("mettre « %s » à la Poubelle" % name, "« %s » va à la Poubelle…" % name, func() -> String: return Storage.noting(job, kind, name, size, arrived), key, [key] if keys.is_empty() else keys, "« %s » est dans la Poubelle." % name)
 	_arrived = arrived
 
 var _arrived := []
@@ -1050,7 +1083,7 @@ static func example() -> Variant:
 				"worlds": [world.call("Vallée du lac", "En famille", 26).merged({"homes": ["« Instance d'exemple »"]}), world.call("Petite cabane", "", 14)],
 				"copies": [{"world": "Vallée du lac", "folder": "exemple/mondes/En famille/Vallée du lac", "gone": false, "copies": [copy.call("2026-12-27T18:20:00", 16, ""), copy.call("2026-12-20T10:05:00", 14, "avant de jouer dans la 0.1.3.5")]}]}},
 			{"path": other, "name": "Instance d'exemple", "versions": 152 * mega, "worlds": 15 * mega, "copies": 11 * mega, "cache": 0, "other": 0, "counted": true, "why": {}, "items": {
-				"links": [{"name": "Vallée du lac", "file": "exemple/raccourcis/Vallée du lac", "where": Instances.MINE, "state": "là", "why": ""}],
+				"links": [{"name": "Vallée du lac", "file": "exemple/raccourcis/Vallée du lac", "where": Instances.MINE, "at": here, "id": "Vallée du lac", "state": "là", "why": ""}],
 				"versions": [version.call(now, 152, [here], true)], "worlds": [world.call("Course", "", 15)],
 				"copies": [{"world": "Course", "folder": "exemple/mondes/Course", "gone": false, "copies": [copy.call("2026-12-24T15:40:00", 11, "")]}]}}],
 		"bin": [
