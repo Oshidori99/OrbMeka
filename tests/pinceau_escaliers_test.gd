@@ -2,14 +2,17 @@ extends SceneTree
 # 0.1.3.11 (#504) : les escaliers du pinceau, réglés : tournés, déplacés, la hauteur et la longueur d'une marche, des deux clics ; et
 # les gestes à la souris (d'un bout à l'autre, le sens, la place). D'abord sans monde : au départ, les mêmes sous-cellules qu'avant ; puis
 # dans un vrai monde : ce qui se creuse ou se pose est ce que montrait le contour, jamais rien sur le joueur, et d'un clic à l'autre il continue.
+# Enlever un escalier posé : enlever_escaliers_test.gd, qui se sert de ce fichier.
 const Shapes = preload("res://scripts/terrain/gesture_shapes.gd")
 const Brush = preload("res://scripts/player/brush.gd")
 const SmoothTerrain = preload("res://scripts/terrain/smooth_terrain.gd")
 const Inventory = preload("res://scripts/items/inventory.gd")
 const HEADINGS := [Vector3.FORWARD, Vector3.BACK, Vector3.LEFT, Vector3.RIGHT]
 const ONES := [Vector2i(1, 2), Vector2i(1, 1), Vector2i(1, 4), Vector2i(2, 2), Vector2i(3, 1), Vector2i(2, 3), Vector2i(4, 4)]
-# Tous les gestes de « digest », calculés avec le code d'avant les réglages des marches.
-const BEFORE := "5ba1f3f43a7157eee2420926c741a8b3"
+# Tous les gestes de « digest ». Creuser : calculés avec le code d'avant, en visant tout droit ; ici, une visée de côté n'y change rien.
+# Poser : ceux d'aujourd'hui (avant, une marche déjà faite que le joueur touchait ne comptait pas : la suite était trop basse).
+const DUG_BEFORE := "9f143f89daf550b1caa301e7e4d6e795"
+const PLACED_NOW := "a60e1cb1ef15335645ac7d460d523359"
 var checks := 0
 var failures := 0
 var parts := 0
@@ -35,19 +38,22 @@ func frames(count: int) -> void:
 		await physics_frame
 
 func _run() -> void:
-	check(digest(Shapes) == BEFORE, "with the sizes of the first day: exactly the sub-cells of before (%s)" % digest(Shapes))
+	for aside in 3:
+		check(digest(Shapes, false, aside) == DUG_BEFORE and digest(Shapes, true, aside) == PLACED_NOW, "with the sizes of the first day, aimed %d aside: exactly the same sub-cells (%s, %s)" % [aside, digest(Shapes, false, aside), digest(Shapes, true, aside)])
 	_dug()
 	_built()
 	_shown_by_mouse()
 	await _open()
 	await _both_clicks()
 	await _go_on()
+	await _straight_on()
+	await _one_matter()
 	await _drag_stairs()
 	await _cancelled()
 	await _drag_way()
 	await _drag_place()
 	await _by_hand()
-	check(parts == 11, "every part ran to its end (%d)" % parts)
+	check(parts == 13, "every part ran to its end (%d)" % parts)
 	print("RESULT: %d stairs checks, %d failures" % [checks, failures])
 	quit(1 if failures > 0 else 0)
 
@@ -63,35 +69,34 @@ class Ground extends RefCounted:
 		var top: int = [0, floori(point.x / 3.0) + floori(point.z / 5.0), 30 if absi(point.x) > 5 or absi(point.z) > 5 else 0, -9 if absi(point.x) > 4 or absi(point.z) > 4 else 0, 40][kind]
 		return 1.0 if point.y <= top else -1.0
 
-# Tous ces gestes, six clics de suite chacun, en une phrase ; shapes : le script qui les calcule.
-static func digest(shapes: GDScript) -> String:
+# Tous ces gestes, six clics de suite chacun, en une phrase ; shapes : le script qui les calcule ; aside : visés plus ou moins de côté.
+static func digest(shapes: GDScript, placing: bool, aside: int) -> String:
 	var text := ""
 	for kind in 4:
 		for look: Vector3 in HEADINGS:
 			for from in 3:
 				for shape: String in [Shapes.STAIRS_UP, Shapes.STAIRS_DOWN]:
-					for placing in [false, true]:
-						var ground := Ground.new()
-						ground.kind = kind
-						for click in 6:
-							var column := Vector3i(from, 0, -from) + Shapes.heading(look) * (click / 2)
-							while ground.density(column) <= 0.0:
-								column.y -= 1
-							while ground.density(column + Vector3i.UP) > 0.0:
-								column.y += 1
-							var feet := Vector3(column) * 0.5 + Vector3(0.1, 0.3, 0.1)
-							var aimed := column + Shapes.heading(look) * 3 + Vector3i(click % 2, 0, click % 2)
-							var cells: Array
-							if placing:
-								var here := SmoothTerrain.point_of(feet)
-								var body: Array[Vector3i] = [here - Vector3i(1, 0, 1), here + Vector3i(1, 4, 1)]
-								cells = shapes.stairs(shape, ground, feet, body, look, aimed, 2 + click % 3, 1 + click % 4, 6)
-							else:
-								cells = shapes.passage(shape, ground, feet, look, aimed, Vector3i(2 + click % 3, 5, 2 + 2 * (click % 4)), 10)
-							text += str(cells)
-							# Un clic sur deux, seulement à moitié : une marche déjà commencée.
-							for cell: Vector3i in cells.slice(0, cells.size() / (1 + click % 2)):
-								ground.made[cell] = 1.0 if placing else -1.0
+					var ground := Ground.new()
+					ground.kind = kind
+					for click in 6:
+						var column := Vector3i(from, 0, -from) + Shapes.heading(look) * (click / 2)
+						while ground.density(column) <= 0.0:
+							column.y -= 1
+						while ground.density(column + Vector3i.UP) > 0.0:
+							column.y += 1
+						var feet := Vector3(column) * 0.5 + Vector3(0.1, 0.3, 0.1)
+						var aimed := column + Shapes.heading(look) * 3 + Shapes.shift(Shapes.heading(look), Vector3i((click % 2 * 2 - 1) * aside * 2, 0, 0))
+						var cells: Array
+						if placing:
+							var here := SmoothTerrain.point_of(feet)
+							var body: Array[Vector3i] = [here - Vector3i(1, 0, 1), here + Vector3i(1, 4, 1)]
+							cells = shapes.stairs(shape, ground, feet, body, look, aimed, 2 + click % 3, 1 + click % 4, 6)
+						else:
+							cells = shapes.passage(shape, ground, feet, look, aimed, Vector3i(2 + click % 3, 5, 2 + 2 * (click % 4)), 10)
+						text += str(cells)
+						# Un clic sur deux, seulement à moitié : une marche déjà commencée.
+						for cell: Vector3i in cells.slice(0, cells.size() / (1 + click % 2)):
+							ground.made[cell] = 1.0 if placing else -1.0
 	return text.md5_text()
 
 static func set_of(cells: Array) -> Dictionary:
@@ -130,8 +135,9 @@ func _dug() -> void:
 					var rise := one.x if shape == Shapes.STAIRS_UP else -one.x
 					if steps.size() != size.z or range(size.z).any(func(at: int) -> bool: return steps[at] != steps[0] + Vector2i.ONE * rise * (at / one.y)) or whole.size() != 3 * 5 * size.z:
 						bad.append(["steps", shape, one, look, turns, steps])
-					# Tourné : le même que si l'on regardait par là (la même visée de côté).
-					if turns != 0 and whole != Shapes.passage(shape, ground, feet, Vector3(way), ahead * 3, size, 20, Vector3i.ZERO, 0, one):
+					# Tourné : le même que si l'on regardait par là ; vers la droite ou la gauche, depuis la rangée visée.
+					var there := feet + Vector3(ahead) * 1.5 * (turns % 2)
+					if turns != 0 and whole != Shapes.passage(shape, ground, there, Vector3(way), ahead * 3, size, 20, Vector3i.ZERO, 0, one):
 						bad.append(["turned", shape, one, look, turns])
 					# Une marche à la fois, sans bouger.
 					var dug := {}
@@ -276,6 +282,10 @@ func fresh_place(kind: int, hill := false) -> Vector3:
 	left.current = Brush.fresh()
 	left.set_auto()
 	player.forget_corners()
+	# Un morceau tombé au sol au hasard, juste sous la visée, serait visé à la place du sol.
+	while not world.ground.entries.is_empty():
+		world.ground.remove(0, false)
+	await frames(2)
 	return at
 
 func hold(kind: int, many := 0) -> void:
@@ -364,6 +374,65 @@ func _go_on() -> void:
 	first = profile(gesture(aim(at + Vector3(0.0, 0.0, -1.7)), false, "dug to the right"), Vector3i.RIGHT)
 	second = profile(gesture(aim(at + Vector3(0.0, 0.0, -1.7)), false, "and on"), Vector3i.RIGHT)
 	check(left.turns().x == 1 and second[0].x == first[-1].x - 1, "one step lower (%s, %s)" % [first, second])
+	parts += 1
+
+# Signalé par l'utilisateur (29.12) : monter sur ce qu'on vient de creuser ou de poser, viser devant, un mur, le plafond, une marche : la suite
+# part toujours de la même place, droit devant ; avant, dans la rangée d'à côté dès que la visée touchait un mur du passage.
+func _straight_on() -> void:
+	hold(SmoothTerrain.STONE)
+	for each: Array in [[false, Shapes.STAIRS_UP], [false, Shapes.STAIRS_DOWN], [true, Shapes.STAIRS_UP], [false, Brush.BOX]]:
+		var placing: bool = each[0]
+		var at := await fresh_place(SmoothTerrain.STONE, not placing and each[1] != Shapes.STAIRS_DOWN)
+		var brush := right if placing else left
+		if each[1] == Brush.BOX:
+			brush.set_box(Vector3i(2, 5, 4))
+			brush.set_at_feet(true)
+		else:
+			settings(brush, each[1], 2, Vector2i(1, 2))
+		var name := "%s %s" % ["placed" if placing else "dug", each[1]]
+		player.global_position = at + Vector3(0.25, 0.0, 0.0)
+		var first := gesture(aim(player.global_position + Vector3(0.0, 0.0, -1.7)), placing, name)
+		await frames(4)
+		var depths := first.map(func(cell: Vector3i) -> int: return cell.z)
+		var wanted := {}
+		var tried := 0
+		# Du bas à presque la fin ; de côté : contre un mur du passage, ou au bord de la marche posée (rangée de 1 m, le joueur en fait 0,64).
+		for z in range(int(depths.max()), int(depths.min()), -1):
+			var heights := first.filter(func(cell: Vector3i) -> bool: return cell.z == z).map(func(cell: Vector3i) -> int: return cell.y)
+			var ground: int = heights.max() if placing else heights.min() - 1
+			for side: float in ([-0.2, 0.0, 0.2] if not placing else [-0.45, 0.0, 0.45]):
+				player.global_position = Vector3(floorf(first[0].x / 2.0) + 0.25 + side, ground * 0.5 + 0.25, z * 0.5)
+				for yaw in [-35, -15, 0, 15, 35]:
+					for pitch in [-45, -15, 15]:
+						player.camera.rotation = Vector3(deg_to_rad(pitch), deg_to_rad(yaw), 0.0)
+						var hit: Dictionary = player.get_target()
+						if hit.is_empty() or not hit.collider.is_in_group("ground") or player.camera.global_position.distance_to(hit.position) > player.break_reach:
+							continue
+						var cells: Array = world.gesture_placed(hit, SmoothTerrain.STONE).cells if placing else world.gesture_taken(hit).cells
+						tried += 1
+						wanted[str(cells)] = cells
+		var way: Array = wanted.values()[0] if not wanted.is_empty() else []
+		var next: Array = way.map(func(cell: Vector3i) -> int: return cell.z)
+		check(tried > 40 and wanted.size() == 1 and next.max() == depths.min() - 1, "%s: from everywhere on it, aimed anywhere (%d), it goes on straight ahead, right after it (%d ways) %s" % [name, tried, wanted.size(), wanted.values().map(func(cells: Array) -> Array: return [cells.size(), cells.min(), cells.max()]).slice(0, 4)])
+		check(set_of(way.map(func(cell: Vector3i) -> int: return cell.x)).size() == 2 and way.all(func(cell: Vector3i) -> bool: return first.any(func(other: Vector3i) -> bool: return other.x == cell.x)), "%s: as wide, in the same row" % name)
+	parts += 1
+
+# « Même matière » : un passage s'arrête à une autre matière, et le dit ; « Tout » la prend aussi.
+func _one_matter() -> void:
+	for all in [false, true]:
+		empty_hand()
+		var at := await fresh_place(SmoothTerrain.STONE, true)
+		for x in range(-10, 11):
+			for z in range(-10, 11):
+				for y in range(4, 9):
+					if solid(middle + Vector3i(x, y, z)):
+						world.terrain.materials[middle + Vector3i(x, y, z)] = SmoothTerrain.DIRT
+		settings(left, Shapes.STAIRS_UP, 2, Vector2i(1, 2))
+		left.set_takes_all(all)
+		player.global_position = at + Vector3(0.25, 0.0, 0.0)
+		world.notice = ""
+		var cells := gesture(aim(at + Vector3(0.25, 2.2, -1.75), Vector3.BACK), false, "dirt over stone, everything: %s" % all)
+		check(cells.size() < 10 and world.notice.contains("« Tout »") if not all else cells.size() > 25 and not world.notice.contains("matière"), "dirt over stone: %d sub-cells, and why it stops is said (%s)" % [cells.size(), world.notice])
 	parts += 1
 
 # --- La souris ---

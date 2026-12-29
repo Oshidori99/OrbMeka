@@ -1445,6 +1445,7 @@ func aimed_matter(hit: Dictionary) -> Array:
 # Creuser, récupérer, la durée et le contour de visée lisent tous gesture_taken : ce qu'on voit est ce qui part.
 const Brush = preload("res://scripts/player/brush.gd")
 const Shapes = preload("res://scripts/terrain/gesture_shapes.gd")
+const PlacedSteps = preload("res://scripts/terrain/placed_steps.gd")
 
 # Sous-cellules pleines prises au plus d'un seul geste, selon ce qu'on tient (à la main 2, un outil de base 8, Créatif 2048).
 func gesture_limit() -> int:
@@ -1674,12 +1675,12 @@ func place_shape(hit: Dictionary, kind: int) -> bool:
 
 # Ce que prend vraiment le geste visé : cells : toutes ses sous-cellules pleines (le contour) ; now : celles de ce geste-ci (une
 # grande tranche de passage se creuse en plusieurs fois, la limite à la fois) ; why : pourquoi rien, ou pas plus loin ;
-# center, seen : la visée (dig_center, seen_kind).
+# center, seen : la visée (dig_center, seen_kind) ; placed (0.1.3.11) : des marches posées, qui s'en vont (placed_steps.gd).
 func gesture_taken(hit: Dictionary) -> Dictionary:
 	return _taken_at(dig_center(hit), hit.normal, seen_kind(hit.position - hit.normal * 0.1))
 
 func _taken_at(center: Vector3i, normal: Vector3, seen: int) -> Dictionary:
-	var made := {"cells": [], "now": [], "why": "", "center": center, "seen": seen}
+	var made := {"cells": [], "now": [], "why": "", "center": center, "seen": seen, "placed": false}
 	var limit := gesture_limit()
 	if gesture_too_big():
 		made.why = too_big_text()
@@ -1696,14 +1697,21 @@ func _taken_at(center: Vector3i, normal: Vector3, seen: int) -> Dictionary:
 	# Seulement la matière visée (0.0.8.103), ou tout (gestures.takes_all) : -1.
 	var wanted: int = -1 if player.gestures.takes_all(survival()) else matter_at(center, seen)
 	var size: Vector3i = player.gestures.gesture_size(limit)
-	var cells := _shape_cells(center, normal, size)
+	# 0.1.3.11 : avec un escalier, une marche posée qu'on vise : c'est son escalier qui part, dans l'ordre de ses marches.
+	var held := held_gesture()
+	var steps := _aimed_steps(center, size)
+	var cells: Array = steps.cells
+	made.placed = not cells.is_empty() or player.corners_placed()
+	if cells.is_empty() and (held != ENDS_STEPS or made.placed):
+		cells = _shape_cells(center, normal, size)
 	# Un passage : la tranche la plus proche d'abord, le haut avant le bas (rien ne tombe dessus) ; jamais derrière une
 	# tranche où quelque chose reste.
-	var slice := size.x * size.y if passage else maxi(cells.size(), 1)
+	var sliced: bool = passage and not made.placed
+	var slice := size.x * size.y if sliced else maxi(cells.size(), 1)
 	for first in range(0, cells.size(), slice):
 		var blocked := ""
 		for index in slice:
-			var point: Vector3i = cells[first + (slice - 1 - index if passage else index)]
+			var point: Vector3i = cells[first + (slice - 1 - index if sliced else index)]
 			if terrain.density(point) <= 0.0:
 				continue
 			if not _in_terrain_limits(point):
@@ -1711,15 +1719,62 @@ func _taken_at(center: Vector3i, normal: Vector3, seen: int) -> Dictionary:
 			elif not stone_ok and _kind_at(point) in SmoothTerrain.ROCKS:
 				blocked = "Pierre : il faut une pioche (fabrication : F)."
 			elif wanted >= 0 and _taken_matter(point, made) != wanted:
-				blocked = "Une autre matière bloque ce passage (Alt + B)." if passage else "Une autre matière ici : « Tout » la prend aussi (Alt + B)."
+				blocked = "Une autre matière bloque la suite : « Tout » la prend aussi (Alt + B)." if sliced else "Une autre matière ici : « Tout » la prend aussi (Alt + B)."
 			else:
 				made.cells.append(point)
 		if not blocked.is_empty():
 			made.why = blocked
-			if passage:
+			if sliced:
 				break
+	if passage and made.cells.is_empty() and made.why.is_empty() and held == NOT_HELD and not player.gestures.is_solid():
+		made.why = "Rien à creuser ici. " + ("Des marches entre deux murs s'enlèvent avec un pavé." if steps.walled else "Pour enlever un escalier posé, visez une de ses marches.")
 	made.now = made.cells.slice(0, limit) if passage else made.cells
 	return made
+
+# 0.1.3.11 : un clic maintenu finit ce qu'il a commencé : creuser (les marches qu'il vient de faire restent), ou enlever des marches
+# posées (il ne creuse pas ce qu'il y avait derrière). [le clic, lequel des deux].
+const NOT_HELD := -1
+const DIGS_ON := 0
+const ENDS_STEPS := 1
+var _held_click := [0, NOT_HELD]
+
+func held_gesture() -> int:
+	return _held_click[1] if _held_click[0] > 0 and _held_click[0] == player._break_pressed_at else NOT_HELD
+
+# Après un geste réussi. Un passage arrêté avant la fin dit pourquoi (une autre matière, la roche-mère).
+func _gesture_done(taken: Dictionary) -> void:
+	if held_gesture() == NOT_HELD:
+		_held_click = [player._break_pressed_at, ENDS_STEPS if taken.placed else DIGS_ON]
+	if gesture_passage() and taken.now.size() == taken.cells.size() and not taken.why.is_empty():
+		_notify(taken.why)
+
+# D'où part un passage : la sous-cellule où sont les pieds du joueur, ou celle qui le porte (gesture_shapes.gd, carried).
+func feet_cell() -> Vector3i:
+	return SmoothTerrain.point_of(Shapes.carried(terrain, player.global_position))
+
+# L'escalier posé qu'on vise, avec une forme d'escalier : {"cells", "walled"} (placed_steps.gd, taken) ; vide : un passage. Une zone
+# montrée à la souris passe avant. Gardé tant que rien ne change : en Survie, le clic maintenu le relit à chaque image.
+var _steps_key := []
+var _steps_made := {}
+
+func _aimed_steps(center: Vector3i, size: Vector3i) -> Dictionary:
+	var gestures: Brush = player.gestures
+	if gestures.is_solid() or held_gesture() == DIGS_ON or not player.corner_cells().is_empty():
+		return {"cells": [], "walled": false}
+	var tread := gestures.step().y
+	var key := [center, terrain_edits, feet_cell(), Shapes.heading(_look()), size, tread]
+	if key != _steps_key:
+		_steps_key = key
+		_steps_made = PlacedSteps.taken(terrain, player.global_position, _look(), center, size.x, size.z / tread, tread)
+	return _steps_made
+
+# Les marches posées que montre la souris (player.gd, _step_stairs), d'un bout à l'autre ; sans glisser : celles d'un simple clic.
+func shown_steps(from: Vector3i, to: Vector3i, width: int) -> Dictionary:
+	var size: Vector3i = player.gestures.size()
+	var tread: int = player.gestures.step().y
+	if from == to:
+		return PlacedSteps.taken(terrain, player.global_position, _look(), from, size.x, size.z / tread, tread)
+	return PlacedSteps.between(terrain, player.global_position, _look(), from, to, width, tread)
 
 # La matière d'une sous-cellule du geste ; celle qui se voit à la visée (seen_kind) ne compte que tout près d'elle.
 func _taken_kind(point: Vector3i, taken: Dictionary) -> int:
@@ -1877,7 +1932,8 @@ func _dig_gesture(hit: Dictionary) -> bool:
 	var points: Array = taken.now
 	last_gesture_points = points.size()
 	if points.is_empty():
-		_notify(taken.why if not taken.why.is_empty() else "Rien à creuser ici.")
+		if held_gesture() != ENDS_STEPS:
+			_notify(taken.why if not taken.why.is_empty() else "Rien à creuser ici.")
 		return false
 	var passage := gesture_passage()
 	# 0.0.8.98 (#310) : la matière qui se voit (un bout de sable rejette du sable, pas de la terre).
@@ -1891,11 +1947,12 @@ func _dig_gesture(hit: Dictionary) -> bool:
 		part_at = _perf_next("geste_viser", part_at)
 	# 0.0.8.93 : matière rejetée derrière soi (Survie) : zones et herbe refaites une seule fois, après le rejet.
 	_refresh_held = not dug.is_empty() and not passage
-	var done := _apply_terrain(dug_updates(points), true)
+	var done := _apply_terrain(dug_updates(points, taken.placed), true)
 	if perf_on:
 		part_at = _perf_next("geste_terrain", part_at)
 	if done:
 		_terrain_sound(false, heard, hit.position)
+		_gesture_done(taken)
 		# Un passage montré à la souris se finit en plusieurs gestes (_taken_at l'oublie quand il est vide).
 		if not passage:
 			player.forget_corners()
@@ -1910,13 +1967,37 @@ func _dig_gesture(hit: Dictionary) -> bool:
 		_perf("geste_rejet", part_at)
 	return done
 
-# Ce que devient chaque sous-cellule creusée ; dans un passage, un peu plus vide (la place du joueur).
-func dug_updates(points: Array) -> Dictionary:
+# Ce que devient chaque sous-cellule creusée ; dans un passage, un peu plus vide (la place du joueur). placed (0.1.3.11) : des marches posées
+# s'en vont, et l'air d'avant revient, même dans les trous qu'on y avait faits : le sol et l'herbe de dessous retrouvent leur forme, le
+# monde n'en garde rien.
+func dug_updates(points: Array, placed := false) -> Dictionary:
 	var value := Shapes.CARVED if gesture_passage() else SmoothTerrain.DUG
 	var updates := {}
 	for point: Vector3i in points:
-		updates[point] = [value, -1]
+		var before := terrain.base_density(point) if placed else 1.0
+		updates[point] = [before if before <= 0.0 else value, -1]
+	if placed and not points.is_empty():
+		_forget_holes(updates)
 	return updates
+
+# Les trous faits dans ces marches, de proche en proche, sans sortir de leur place.
+func _forget_holes(updates: Dictionary) -> void:
+	var around := updates.keys()
+	var low: Vector3i = around[0]
+	var high := low
+	for point: Vector3i in around:
+		low = low.min(point)
+		high = high.max(point)
+	while not around.is_empty():
+		var point: Vector3i = around.pop_back()
+		for side: Vector3i in [Vector3i.LEFT, Vector3i.RIGHT, Vector3i.UP, Vector3i.DOWN, Vector3i.FORWARD, Vector3i.BACK]:
+			var hole := point + side
+			if updates.has(hole) or hole != hole.clamp(low, high) or terrain.changes.get(hole, 1.0) > 0.0:
+				continue
+			var before := terrain.base_density(hole)
+			if before <= 0.0:
+				updates[hole] = [before, -1]
+				around.append(hole)
 
 var _lost_told := false
 

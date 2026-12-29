@@ -438,7 +438,8 @@ func set_density(point: Vector3i, value: float, kind: int = -1) -> void:
 		materials[point] = kind
 	elif value <= 0.0:
 		materials.erase(point)
-	if is_equal_approx(value, base_density(point)) and not materials.has(point):
+	# Arrondi aussi (0.1.3.11) : ce qui revient au sol de la graine n'est plus gardé.
+	if is_equal_approx(value, roundf(base_density(point) * 1000.0) / 1000.0) and not materials.has(point):
 		if column_was_changed and not columns.has(column):
 			flipped_columns[column] = true
 		return

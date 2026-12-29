@@ -31,6 +31,8 @@ const SHAPES := {
 	Shapes.STAIRS_UP: ["Escalier montant", "Des marches vers le haut"],
 	Shapes.STAIRS_DOWN: ["Escalier descendant", "Des marches vers le bas"],
 }
+# 0.1.3.11 : au clic gauche, les deux escaliers enlèvent aussi celui qu'on vise (placed_steps.gd).
+const TAKES_STAIRS := " ; sur un escalier posé : l'enlève"
 # Dimension → [nom, image].
 const DIMENSIONS := {"cote": ["Côté", "pinceau_cote"], "largeur": ["Largeur", "pinceau_largeur"], "hauteur": ["Hauteur", "pinceau_hauteur"],
 	"profondeur": ["Profondeur", "pinceau_profondeur"], "marches": ["Nombre de marches", "pinceau_marches"],
@@ -689,6 +691,7 @@ func refresh() -> void:
 	_refresh_strip()
 	for shape: String in SHAPES:
 		tiles[shape].show_state(shown().form() == shape)
+		tiles[shape].tooltip_text = SHAPES[shape][1] + (TAKES_STAIRS if not right_tab and shape in [Shapes.STAIRS_UP, Shapes.STAIRS_DOWN] else "")
 	if right_tab:
 		for index in RIGHT.size():
 			tiles["droit_%d" % index].show_state(player.brush == index)

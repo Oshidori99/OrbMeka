@@ -6,7 +6,7 @@ extends RefCounted
 # - escaliers montant et descendant : au départ, marches de 50 cm de haut et 1 m de profond (le terrain est lissé : plus
 #   courtes, c'est presque une pente) ; les deux se règlent (0.1.3.11, #504 ; « one » : hauteur, longueur, en sous-cellules).
 # Un passage est rangé sur une grille de sa largeur (et de ses marches) : les gestes se suivent sans zigzag, sans rien
-# retenir entre deux gestes. Il commence à la première tranche encore pleine devant le joueur.
+# retenir entre deux gestes. Il commence à la première tranche encore pleine devant le joueur, dans sa rangée à lui (_lane).
 const SmoothTerrain = preload("res://scripts/terrain/smooth_terrain.gd")
 
 const CUBE := "cube"
@@ -20,6 +20,8 @@ const ONE := Vector2i(1, TREAD)
 # Les plus grandes : hauteur et longueur d'une marche, et leur nombre.
 const ONE_MOST := 4
 const STEPS_MOST := 8
+# Le plus large.
+const WIDEST := 6
 # Valeur d'une sous-cellule creusée dans un passage : plus vide que DUG (-0,5), pour 2 m de haut libres au lieu de 1,83 m.
 const CARVED := -1.0
 
@@ -86,10 +88,30 @@ static func floor_under(terrain: RefCounted, feet: Vector3, aimed: Vector3i) -> 
 			return y
 	return aimed.y - 1
 
+# Le joueur tout au bord d'une marche a les pieds au-dessus du vide d'à côté : ramenés sur la colonne qui le porte (0.1.3.11).
+static func carried(terrain: RefCounted, feet: Vector3) -> Vector3:
+	var at := feet / SmoothTerrain.STEP
+	var under := SmoothTerrain.point_of(feet)
+	var beside := Vector3i(1 if at.x > under.x else -1, 0, 0)
+	var before := Vector3i(0, 0, 1 if at.z > under.z else -1)
+	for column: Vector3i in [under, under + beside, under + before, under + beside + before]:
+		for y: int in [floori(at.y) + 1, floori(at.y)]:
+			if terrain.density(Vector3i(column.x, y, column.z)) > 0.0 and range(1, 3).all(func(up: int) -> bool: return terrain.density(Vector3i(column.x, y + up, column.z)) <= 0.0):
+				return feet if column == under else Vector3(column.x * SmoothTerrain.STEP, feet.y, column.z * SmoothTerrain.STEP)
+	return feet
+
+# La rangée d'un passage (sa première sous-cellule de côté, sur la grille de sa largeur). 0.1.3.11, demande de l'utilisateur : celle du
+# joueur, pour aller droit devant lui : dans un passage, on vise souvent un peu de côté, ou son mur. Tourné vers la droite ou la gauche (un
+# tunnel : dès qu'il est tourné) : celle qu'on vise.
+static func _lane(feet: Vector3, aimed: Vector3i, across: int, width: int, right: int, stairs_shape: bool) -> int:
+	var own := posmod(right, 2) == 0 if stairs_shape else posmod(right, 4) == 0
+	return floori((SmoothTerrain.point_of(feet) if own else aimed)[across] / float(width)) * width
+
 # Un passage : tranches de « size.x » × « size.y », sur « size.z » tranches de 50 cm, à partir de la première encore pleine
 # (à « reach » tranches au plus devant le joueur) ; vide s'il n'y a rien à creuser devant. offset : comme cube. right : quarts de
 # tour vers la droite ; un tunnel part alors de la visée, un escalier toujours des pieds (ses marches se suivent de clic en clic).
 static func passage(shape: String, terrain: RefCounted, feet: Vector3, look: Vector3, aimed: Vector3i, size: Vector3i, reach: int, offset := Vector3i.ZERO, right := 0, one := ONE) -> Array[Vector3i]:
+	feet = carried(terrain, feet)
 	var moved := shift(heading(look), offset)
 	var ahead := turned(heading(look), heading(look), Vector2i(right, 0))
 	var along := absi(ahead.z) * 2
@@ -97,7 +119,7 @@ static func passage(shape: String, terrain: RefCounted, feet: Vector3, look: Vec
 	var sense: int = ahead[along]
 	var rise: int = {STAIRS_UP: one.x, STAIRS_DOWN: -one.x}.get(shape, 0)
 	var from := (SmoothTerrain.point_of(feet) if posmod(right, 4) == 0 or rise != 0 else aimed - ahead) + moved
-	var first := floori(aimed[across] / float(size.x)) * size.x + moved[across]
+	var first := _lane(feet, aimed, across, size.x, right, rise != 0) + moved[across]
 	var tread := floori(from[along] / float(one.y))
 	var level := floor_under(terrain, feet, aimed) + moved.y
 	if rise != 0 and moved[along] != 0:
@@ -216,14 +238,16 @@ static func placed(center: Vector3i, normal: Vector3, look: Vector3, size: Vecto
 const FOOTING := 16
 
 static func stairs(shape: String, terrain: RefCounted, feet: Vector3, body: Array[Vector3i], look: Vector3, aimed: Vector3i, width: int, steps: int, reach: int, offset := Vector3i.ZERO, right := 0, one := ONE) -> Array[Vector3i]:
+	feet = carried(terrain, feet)
 	var moved := shift(heading(look), offset)
 	var ahead := turned(heading(look), heading(look), Vector2i(right, 0))
 	var along := absi(ahead.z) * 2
 	var across := 2 - along
 	var sense: int = ahead[along]
 	var level := floor_under(terrain, feet, aimed) + moved.y
-	var first := floori(aimed[across] / float(width)) * width + moved[across]
-	var near := _next_tread(body[1 if sense > 0 else 0][along] + sense, sense, one.y)
+	var first := _lane(feet, aimed, across, width, right, true) + moved[across]
+	# Dès la marche après celle qui le porte : il peut en toucher une autre, déjà faite, qui compte aussi.
+	var near := _next_tread(SmoothTerrain.point_of(feet)[along] + sense, sense, one.y)
 	var slice := _next_tread(body[1 if sense > 0 else 0][along] + sense + moved[along], sense, one.y)
 	var up := shape == STAIRS_UP
 	# Décalé : les marches déjà faites entre le joueur et le début de l'escalier se suivent aussi, dans un sens ou dans l'autre.

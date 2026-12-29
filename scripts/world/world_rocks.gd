@@ -762,9 +762,11 @@ func _strike_stone(point: Vector3i, at: Vector3, normal: Vector3 = Vector3.UP) -
 	stone_target = Vector3i(999999, 0, 0)
 	stone_hits = 0
 	# 0.0.8.61 (#267) : toute la taille du geste ; 0.1.2.6 (#370) : celui du pinceau, la terre à côté comprise s'il prend tout.
-	var points: Array = _taken_at(point, normal, kind).now
-	var stones := _stone_kinds(points)
-	var done := _apply_terrain(dug_updates(points), true)
+	var taken := _taken_at(point, normal, kind)
+	var stones := _stone_kinds(taken.now)
+	var done := _apply_terrain(dug_updates(taken.now, taken.placed), true)
+	if done:
+		_gesture_done(taken)
 	player.forget_corners()
 	# 0.0.7.3 : la sous-cellule cassée donne sa matière (0.0.8.50), une poignée par sous-cellule (0.0.8.61).
 	if done and player.gesture.get("matiere", true):

@@ -803,12 +803,15 @@ var _zone_settings := {}
 # Sa boîte ; et un passage ou un escalier : dans l'ordre de ses marches, en plusieurs gestes s'il le faut.
 var _zone_box: Array[Vector3i] = [Vector3i.ZERO, Vector3i.ZERO]
 var _zone_ordered := false
+# Des marches posées, à enlever (placed_steps.gd) : dans leur ordre, sans les tranches d'un passage.
+var _zone_placed := false
 # Le geste choisi, le pinceau d'avant [current, chosen], le glissement, et la forme montrée.
 var _pick := ZONE
 var _pick_before := []
 var _pick_drag := Vector3.ZERO
 var _pick_key := []
 var _pick_cells: Array[Vector3i] = []
+var _pick_placed := false
 # Un de plus à chaque forme montrée : le contour se refait (world.gd, _aim_key).
 var corner_version := 0
 # MOVE : le regard du début du geste (la forme ne tourne pas avec lui ; world_terrain.gd, _look) et le décalage d'avant, en blocs.
@@ -875,7 +878,7 @@ func step_corners() -> void:
 		more = " : %+d m de côté, %+d m en avant, %+d m en hauteur" % [moved.x, moved.z, moved.y]
 	elif dragging and _pick == ZONE:
 		var most: int = world.place_limit() if picking_right else world.gesture_limit()
-		more = " : %d / %d" % [corner_cells(picking_right).size(), most] if not stairs else " : %d marches, %d / %d" % [_picked().sizes().marches, _picked().volume(), most]
+		more = " : %d / %d" % [corner_cells(picking_right).size(), most] if not stairs else " : %d marches, %d / %d" % [_picked().sizes().marches, _pick_cells.size() if _pick_placed else _picked().volume(), most]
 	world._notify((RIGHT_TEXT if picking_right else "") + {ZONE: STAIRS_TEXT if stairs else CORNER_TEXT, DIRECTION: DIRECTION_TEXT, MOVE: MOVE_TEXT}[_pick] + more)
 
 # Le sens montré, et la vraie forme au premier point ; refaits seulement si quelque chose a changé.
@@ -917,8 +920,9 @@ func _show_shape(center: Vector3i, key: Array) -> void:
 	_show_pick([])
 	_show_pick(world.placed_cells(center, _corner_hit.normal) if picking_right else world._shape_cells(center, _corner_hit.normal, gestures.gesture_size(world.gesture_limit())), key)
 
-func _show_pick(cells: Array, key := []) -> void:
+func _show_pick(cells: Array, key := [], placed := false) -> void:
 	_pick_key = key
+	_pick_placed = placed
 	_pick_cells.assign(cells)
 	corner_version += 1
 
@@ -935,9 +939,14 @@ func _step_stairs(dragging: bool) -> void:
 	_undo_pick()
 	var shaped := _picked()
 	var made := Brush.Shapes.steps_between(shaped.form(), from, _corner_aimed[0], [shaped.sizes().largeur, shaped.sizes().marches, shaped.step(), Brush.Shapes.turned(ahead, ahead, shaped.turns())], picking_right, Brush.STAIRS.largeur)
+	# Clic gauche, sur des marches posées : ce sont elles qu'on montre, pour les enlever ; le pinceau prend leurs tailles.
+	var there: Dictionary = {} if picking_right else world.shown_steps(from, _corner_aimed[0], made.largeur)
+	var placed: bool = not there.get("cells", []).is_empty()
 	if from != _corner_aimed[0]:
+		if placed:
+			made.merge({"marches": there.marches, "marche": there.marche, "largeur": maxi(there.largeur, Brush.STAIRS.largeur[0])}, true)
 		shaped.set_stairs(made, ahead)
-	_show_pick(Brush.Shapes.steps_cells(shaped.form(), world.terrain, made, shaped.sizes().hauteur, picking_right), key)
+	_show_pick(there.cells if placed else Brush.Shapes.steps_cells(shaped.form(), world.terrain, made, shaped.sizes().hauteur, picking_right), key, placed)
 
 # La forme suit la souris, bloc par bloc, à partir de là où elle était.
 func _step_move(dragging: bool) -> void:
@@ -996,9 +1005,10 @@ func release_corner() -> void:
 	if _picks_shape():
 		var shape := _pick_cells.duplicate()
 		var ordered := not _picked().is_solid() or not picking_right and gestures.is_passage()
+		var placed := _pick_placed
 		_stop_picking(false)
 		if _pick != DIRECTION and (ordered or shape.size() <= (world.place_limit() if picking_right else world.gesture_limit())):
-			_keep_zone(shape, ordered)
+			_keep_zone(shape, ordered, placed)
 		world.open_action_menu(picking_right)
 		return
 	var cells := corner_cells(picking_right).duplicate()
@@ -1021,9 +1031,10 @@ func release_corner() -> void:
 	world.open_action_menu(picking_right)
 
 # Ce qui attend le premier geste. Un pavé se range d'un coin à l'autre ; ordered : ses marches gardent leur ordre.
-func _keep_zone(cells: Array[Vector3i], ordered: bool) -> void:
+func _keep_zone(cells: Array[Vector3i], ordered: bool, placed := false) -> void:
 	_zone = cells
 	_zone_ordered = ordered
+	_zone_placed = placed
 	_zone_right = picking_right
 	_zone_settings = _brush_settings()
 	corner_version += 1
@@ -1065,6 +1076,10 @@ func corners_ordered(for_right := false) -> bool:
 	if not picking:
 		return _zone_ordered
 	return _picks_shape() and (not _picked().is_solid() or not for_right and gestures.is_passage())
+
+# Des marches posées, montrées pour les enlever (clic gauche).
+func corners_placed() -> bool:
+	return corners_ordered() and (_pick_placed if picking else _zone_placed)
 
 # Toutes les sous-cellules d'un coin à l'autre, CORNERS_MOST par côté au plus ; refaites seulement si un coin change (4096 au plus).
 var _between := []

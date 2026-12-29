@@ -49,7 +49,7 @@ const BOX := "pave"
 # Dimensions de chaque forme, en sous-cellules de 50 cm : [la plus petite, la plus grande, celle du départ]. Un escalier a la
 # place du joueur (1,80 m) : 2,5 m de haut (« Hauteur du passage »), sinon la tête touche en montant ; plus bas : permis, à lui de voir
 # (0.1.3.11). « marches » : leur nombre ; la hauteur et la longueur de chacune : 50 cm et 1 m au départ.
-const STAIRS := {"largeur": [2, 6, 2], "hauteur": [1, 8, 5], "marches": [1, Shapes.STEPS_MOST, 1],
+const STAIRS := {"largeur": [2, Shapes.WIDEST, 2], "hauteur": [1, 8, 5], "marches": [1, Shapes.STEPS_MOST, 1],
 	"marche_hauteur": [1, Shapes.ONE_MOST, Shapes.ONE.x], "marche_longueur": [1, Shapes.ONE_MOST, Shapes.ONE.y]}
 const SIZES := {
 	Shapes.CUBE: {"cote": [1, 16, 1]},

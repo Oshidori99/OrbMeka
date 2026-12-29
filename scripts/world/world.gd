@@ -1547,13 +1547,14 @@ func _aim_key(hit: Dictionary, captured: bool) -> String:
 		# (une valeur qui n'est pas un nombre faisait une erreur à chaque image).
 		var gestures: Brush = player.gestures
 		if place and places_shape():
-			# 0.1.3.11 (#439) : la forme, sa place, le regard, et les sous-cellules du joueur (jamais de matière sur lui).
+			# 0.1.3.11 (#439) : la forme, sa place, le regard, et les sous-cellules du joueur (jamais de matière sur lui) ; un escalier part
+			# de ses pieds.
 			return "p" + str([center, terrain_edits, Shapes.axis_of(normal), body.is_in_group("ground"), gestures.right.current.hash(), place_limit(),
-				inventory.selected(), place_stock(player.selected_type), player.brush_size, game_mode, Shapes.heading(_look()), Shapes.axis_of(_look()) if gestures.right.follows_look() else Vector3i.ZERO, _player_cells(), zone_key])
-		var feet := SmoothTerrain.point_of(player.global_position) if gesture_passage() else Vector3i.ZERO
+				inventory.selected(), place_stock(player.selected_type), player.brush_size, game_mode, Shapes.heading(_look()), Shapes.axis_of(_look()) if gestures.right.follows_look() else Vector3i.ZERO, _player_cells(), Vector3i.ZERO if gestures.right.is_solid() else feet_cell(), zone_key])
+		var feet := feet_cell() if gesture_passage() else Vector3i.ZERO
 		return "t" + str([center, terrain_edits, normal.abs().max_axis_index(), player.left_mode, player.brush, player.brush_size, player.selected_type, held, game_mode,
 			gestures.shape(), gestures.size(), gestures.step(), gestures.is_auto(), gestures.takes_all(survival()), gesture_limit(), Shapes.heading(_look()), feet,
-			gestures.offset(survival()), gestures.turns(), _look().abs().max_axis_index() if gestures.follows_look() else -1, signf(_look().y) if gestures.follows_look() else 0.0, zone_key])
+			gestures.offset(survival()), gestures.turns(), _look().abs().max_axis_index() if gestures.follows_look() else -1, signf(_look().y) if gestures.follows_look() else 0.0, held_gesture(), zone_key])
 	return "o" + str([body.get_instance_id(), player.left_mode, player.selected_type, held])
 
 # Le contour du geste visé : {"gesture": creuser, recuperer, poser ou trop_grand, "aabb": la boîte, "cells": ses sous-cellules (le
