@@ -1,4 +1,5 @@
 extends SceneTree
+const Essais = preload("res://tools/essais.gd")
 const World = preload("res://scripts/world/world.gd")
 const Catalog = preload("res://scripts/world/world_catalog.gd")
 const Store = preload("res://scripts/world/world_store.gd")
@@ -14,10 +15,11 @@ func check(ok: bool, label: String) -> void:
 		print("PASS: " + label)
 
 func _initialize() -> void:
+	Essais.du_test("fps_creation")
 	call_deferred("_run")
 
 func _run() -> void:
-	var path := "res://.godot/fps-creation-%d.json" % Time.get_ticks_usec()
+	var path := "res://.godot/essais/tests/fps_creation/fps-creation.json"
 	var catalog := Catalog.new(path)
 	var item: Dictionary = catalog.create_world("Date conservée", "42")
 	var folder: String = catalog.world_folder(item.id)

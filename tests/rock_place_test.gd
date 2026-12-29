@@ -3,16 +3,18 @@ extends SceneTree
 # des rochers, gestes de 1 et 4 sous-cellules : le dessous de la terre touche le rocher (3 cm de vide au plus ; avant :
 # jusqu'à 1 m mesuré) ; ce qui dépasse du bord n'a pas d'appui et tombe ; en Survie, les joints comptent ; le sol lisse
 # ne change pas.
+const Essais = preload("res://tools/essais.gd")
 const Store = preload("res://scripts/world/world_store.gd")
 const SmoothTerrain = preload("res://scripts/terrain/smooth_terrain.gd")
 const WorldScene = preload("res://scenes/world.tscn")
 const Inventory = preload("res://scripts/items/inventory.gd")
-const FOLDER := "res://.godot/rocher-pose-test-monde"
+const FOLDER := "res://.godot/essais/tests/rock_place/rocher-pose-test-monde"
 var checks := 0
 var failures := 0
 var w: Node3D
 
 func _initialize() -> void:
+	Essais.du_test("rock_place")
 	call_deferred("_run")
 
 func check(ok: bool, label: String) -> void:

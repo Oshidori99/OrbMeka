@@ -1,12 +1,14 @@
 extends SceneTree
 # Mode du monde (0.0.3) : Par défaut / Mode développeur, F3. 0.0.4.10 : retour au mode par défaut possible
 # (voir developer_return_test.gd) ; la mention « utilisé » reste.
+const Essais = preload("res://tools/essais.gd")
 const Catalog = preload("res://scripts/world/world_catalog.gd")
 const Settings = preload("res://scripts/menus/user_settings.gd")
 var checks := 0
 var failures := 0
 
 func _initialize() -> void:
+	Essais.du_test("world_mode")
 	call_deferred("_run")
 
 func check(ok: bool, label: String) -> void:
@@ -19,9 +21,8 @@ func check(ok: bool, label: String) -> void:
 
 func _run() -> void:
 	root.size = Vector2i(1280, 720)
-	var stamp := Time.get_ticks_usec()
-	var path := "res://.godot/mode-test-%d.json" % stamp
-	var settings_path := "res://.godot/mode-settings-%d.json" % stamp
+	var path := "res://.godot/essais/tests/world_mode/mode-test.json"
+	var settings_path := "res://.godot/essais/tests/world_mode/mode-settings.json"
 	# Anciens mondes sans mode : chargés en Par défaut ; mode inconnu : fichier conservé.
 	var file := FileAccess.open(path, FileAccess.WRITE)
 	file.store_string('{"version": 1, "worlds": [{"id": "1", "name": "Ancien", "seed": 5}]}')

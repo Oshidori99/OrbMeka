@@ -1,11 +1,13 @@
 extends SceneTree
 # 0.0.3.18 : Contrôles → Se baisser : Maintenir ou Basculer ; défaut = touche marquée Y.
+const Essais = preload("res://tools/essais.gd")
 const Settings = preload("res://scripts/menus/user_settings.gd")
 const Controls = preload("res://scripts/menus/controls.gd")
 var checks := 0
 var failures := 0
 
 func _initialize() -> void:
+	Essais.du_test("crouch_mode")
 	call_deferred("_run")
 
 func check(ok: bool, label: String) -> void:
@@ -20,7 +22,7 @@ func _run() -> void:
 	root.size = Vector2i(1280, 720)
 	check(Controls.OPTIONS.crouch_mode.options.keys() == ["hold", "toggle"] and Controls.OPTIONS.crouch_mode.default == "hold", "Maintenir by default, or Basculer")
 	check(Controls.ACTIONS.crouch.get("by_letter", false) and Controls.default_for("crouch") == Controls.single({"key": KEY_Y}), "crouch default follows the letter Y")
-	var fixture := "res://.godot/crouch-mode-%d.json" % Time.get_ticks_usec()
+	var fixture := "res://.godot/essais/tests/crouch_mode/crouch-mode.json"
 	var settings := Settings.new(fixture)
 	var app: Control = load("res://scenes/main.tscn").instantiate()
 	app.settings = settings

@@ -3,6 +3,7 @@ extends SceneTree
 # leurs colonnes, relevés du lointain limités, détails fins du sol au loin, mipmaps des feuilles et de l'écorce, taille de la
 # carte des ombres (réglage, préréglages, anciens fichiers), qualité Performance proposée une fois sur un PC lent, module de
 # diagnostic (sortes, effets, réglages à essayer) et console de mesure du Web.
+const Essais = preload("res://tools/essais.gd")
 const Settings = preload("res://scripts/menus/user_settings.gd")
 const Catalog = preload("res://scripts/world/world_catalog.gd")
 const Generation = preload("res://scripts/terrain/world_generation.gd")
@@ -16,6 +17,7 @@ var checks := 0
 var failures := 0
 
 func _initialize() -> void:
+	Essais.du_test("optimisation")
 	call_deferred("_run")
 
 func check(ok: bool, label: String) -> void:
@@ -74,7 +76,7 @@ func _run() -> void:
 	check(Settings.preset_values("beauty", true).shadow_size == "2048" and Settings.preset_values("performance", true).shadow_size == "1024", "Web: Beauty keeps 2048, Performance 1024")
 	check(WorldScript.shadow_atlas_size(8192) == 8192 and WorldScript.shadow_atlas_size(512) == 512 and WorldScript.shadow_atlas_size(3000) == 2048 and WorldScript.SHADOW_ATLAS_WEB_MAX == 4096, "PC: any of the 5 sizes; unknown size → 2048; Web at most 4096")
 	# Ancien fichier (sans la taille) : celle de sa qualité, la qualité reste la même (pas « Personnalisé »).
-	var old_fixture := "res://.godot/optimisation-old-%d.json" % Time.get_ticks_usec()
+	var old_fixture := "res://.godot/essais/tests/optimisation/optimisation-old.json"
 	var writer := Settings.new(old_fixture)
 	writer.values.merge(Settings.preset_values("beauty", false), true)
 	writer.values.erase("shadow_size")
@@ -85,7 +87,7 @@ func _run() -> void:
 	writer._write(writer.file_path("video"), part)
 	var reader := Settings.new(old_fixture)
 	check(reader.values.shadow_size == "4096" and reader.values.quality == "beauty", "an old settings file in Beauty gets 4096 and stays Beauty (%s, %s)" % [reader.values.shadow_size, reader.values.quality])
-	check(Settings.new("res://.godot/optimisation-new-%d.json" % Time.get_ticks_usec()).values.shadow_size == "2048", "new player on PC: 2048 (Balanced)")
+	check(Settings.new("res://.godot/essais/tests/optimisation/optimisation-new.json").values.shadow_size == "2048", "new player on PC: 2048 (Balanced)")
 	# --- Mipmaps des feuilles, de l'écorce et des plantes ---
 	var mipmaps := true
 	for name in ["feuilles_noisetier", "feuilles_pin", "feuilles_pommier", "feuilles_tilleul", "ecorce_noisetier", "ecorce_pin", "ecorce_pommier", "ecorce_tilleul"]:
@@ -152,7 +154,7 @@ func _run() -> void:
 		stones_wrong += 0 if terrain.pebbles_in_zone(area).filter(func(pebble: Dictionary) -> bool: return pebble.id.begins_with("c")) == plain else 1
 	check(stones_wrong == 0 and stones > 300, "pebbles: the short sorting keeps the same ones (%d zones, %d pebbles, %d zones wrong)" % [stony.size(), stones, stones_wrong])
 	# --- Dans le monde ---
-	var fixture := "res://.godot/optimisation-%d.json" % Time.get_ticks_usec()
+	var fixture := "res://.godot/essais/tests/optimisation/optimisation.json"
 	var app: Control = load("res://scenes/main.tscn").instantiate()
 	app.settings = Settings.new(fixture)
 	app.catalog = Catalog.new(fixture + ".worlds")

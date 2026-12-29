@@ -2,11 +2,13 @@ extends SceneTree
 # 0.0.4.21 : sécurité du launcher (numéros de version simples, serveurs de GitHub seulement, zip vérifié
 # par son empreinte SHA-256) et place dans AppData (seules les versions jouées récemment restent
 # installées, bouton Supprimer) ; restes du premier commit retirés, prototypes rangés.
+const Essais = preload("res://tools/essais.gd")
 const Launcher = preload("res://scripts/menus/launcher.gd")
 var checks := 0
 var failures := 0
 
 func _initialize() -> void:
+	Essais.du_test("security_cleanup")
 	call_deferred("_run")
 
 func check(ok: bool, label: String) -> void:
@@ -38,7 +40,7 @@ func _run() -> void:
 	# Empreintes.
 	var api := '[{"tag_name": "v0.0.4.20", "assets": [{"name": "OrbMeka-0.0.4.20-web.zip", "digest": "sha256:aa"}, {"name": "OrbMeka-0.0.4.20-windows.zip", "digest": "sha256:bb"}]}, {"tag_name": "v0.0.2.6", "assets": [{"name": "OrbMeka-0.0.2.6-windows.zip"}]}]'
 	check(Launcher.digests_from_api(api) == {"0.0.4.20": "sha256:bb"}, "Windows zip digest read from the API")
-	var fixture := "res://.godot/security-%d" % Time.get_ticks_usec()
+	var fixture := "res://.godot/essais/tests/security_cleanup/security"
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(fixture))
 	var sample := fixture.path_join("sample.zip")
 	var file := FileAccess.open(sample, FileAccess.WRITE)

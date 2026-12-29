@@ -5,6 +5,7 @@ extends SceneTree
 # - Le renard : la main essaie toujours ; peu en confiance, il part pendant le geste ; en très grande confiance, il reste.
 # - Tendre à manger : il vient prendre dans la main ; agiter la pelote ; poser un animal ; un animal qui fuit n'en
 #   dérange pas un autre qu'on caresse.
+const Essais = preload("res://tools/essais.gd")
 const Generation = preload("res://scripts/terrain/world_generation.gd")
 const Species = preload("res://scripts/animals/animal_species.gd")
 const Gesture = preload("res://scripts/animals/animal_gesture.gd")
@@ -13,7 +14,7 @@ const Clock = preload("res://scripts/player/gesture_clock.gd")
 const Store = preload("res://scripts/world/world_store.gd")
 const Inventory = preload("res://scripts/items/inventory.gd")
 const WorldScene = preload("res://scenes/world.tscn")
-const FOLDER := "res://.godot/gestes-test-monde"
+const FOLDER := "res://.godot/essais/tests/gestes/gestes-test-monde"
 const SEED := 2114718997
 const DT := 1.0 / 60.0
 var checks := 0
@@ -21,6 +22,7 @@ var failures := 0
 var w: Node3D
 
 func _initialize() -> void:
+	Essais.du_test("gestes")
 	call_deferred("_run")
 
 func check(ok: bool, label: String) -> void:

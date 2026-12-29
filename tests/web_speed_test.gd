@@ -3,6 +3,7 @@ extends SceneTree
 # estompées au loin, terrain et petits objets sans ombre projetée, collisions de toutes les tiges des noisetiers, retour au
 # point de départ construit tout de suite, fabrication et inventaire préparés d'avance, fond de la fabrication, plantes
 # avec mipmaps, chargement à 80 ms par image.
+const Essais = preload("res://tools/essais.gd")
 const Settings = preload("res://scripts/menus/user_settings.gd")
 const Catalog = preload("res://scripts/world/world_catalog.gd")
 const ReturnOrb = preload("res://scripts/items/return_orb.gd")
@@ -13,6 +14,7 @@ var checks := 0
 var failures := 0
 
 func _initialize() -> void:
+	Essais.du_test("web_speed")
 	call_deferred("_run")
 
 func check(ok: bool, label: String) -> void:
@@ -25,7 +27,7 @@ func check(ok: bool, label: String) -> void:
 
 func _run() -> void:
 	root.size = Vector2i(1280, 720)
-	var fixture := "res://.godot/web-speed-%d.json" % Time.get_ticks_usec()
+	var fixture := "res://.godot/essais/tests/web_speed/web-speed.json"
 	var app: Control = load("res://scenes/main.tscn").instantiate()
 	app.settings = Settings.new(fixture)
 	app.catalog = Catalog.new(fixture + ".worlds")

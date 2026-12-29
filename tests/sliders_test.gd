@@ -1,10 +1,12 @@
 extends SceneTree
 # 0.0.3.7 : une barre par réglage chiffré (liée au champ), interrupteur on/off pour Oui / Non.
+const Essais = preload("res://tools/essais.gd")
 const Settings = preload("res://scripts/menus/user_settings.gd")
 var checks := 0
 var failures := 0
 
 func _initialize() -> void:
+	Essais.du_test("sliders")
 	call_deferred("_run")
 
 func check(ok: bool, label: String) -> void:
@@ -17,7 +19,7 @@ func check(ok: bool, label: String) -> void:
 
 func _run() -> void:
 	root.size = Vector2i(1280, 720)
-	var fixture := "res://.godot/sliders-test-%d.json" % Time.get_ticks_usec()
+	var fixture := "res://.godot/essais/tests/sliders/sliders-test.json"
 	var settings := Settings.new(fixture)
 	var app: Control = load("res://scenes/main.tscn").instantiate()
 	app.settings = settings

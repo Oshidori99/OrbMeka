@@ -154,7 +154,7 @@ func _check_sign() -> void:
 	check(not FileAccess.file_exists(second) and Sign.current == null, "gone with the program too")
 	fresh()
 	put(file, kept)
-	check(Reports.waiting().get("version") == "0.1.3.10", "the game stopped there: told")
+	check(Reports.waiting().get("version") == str(ProjectSettings.get_setting("application/config/version")), "the game stopped there: told")
 	_check_cut(place)
 	Sign.forced = false
 	fresh()

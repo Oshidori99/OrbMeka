@@ -1,6 +1,7 @@
 extends SceneTree
 # 0.0.7.26 (#212) : branches mortes au sol (génération 33) et rejets de noisetier : placés selon la graine, ramassés ou
 # cassés, enregistrés ; qualités du bâton et note de manche.
+const Essais = preload("res://tools/essais.gd")
 const Generation = preload("res://scripts/terrain/world_generation.gd")
 const SmoothTerrain = preload("res://scripts/terrain/smooth_terrain.gd")
 const Inventory = preload("res://scripts/items/inventory.gd")
@@ -9,6 +10,7 @@ var checks := 0
 var failures := 0
 
 func _initialize() -> void:
+	Essais.du_test("sticks")
 	call_deferred("_run")
 
 func check(ok: bool, label: String) -> void:
@@ -69,7 +71,7 @@ func _run() -> void:
 	check(Inventory.item_name({"objet": "branche", "essence": 2, "morte": 1}) == "Branche morte de pin" and Inventory.item_name({"objet": "branche", "essence": 1, "rejet": 1}) == "Rejet de noisetier", "dead branch and shoot names")
 	check(Inventory.wood_details(good).contains("manche excellent") and Inventory.wood_details(bent).contains("tordu"), "qualities shown in the details")
 	# Dans le monde : branches posées autour du joueur, ramassées, enregistrées ; rejet cassé.
-	var folder := "res://.godot/test-sticks-%d" % Time.get_ticks_usec()
+	var folder := "res://.godot/essais/tests/sticks/test-sticks"
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(folder))
 	var world: Node3D = load("res://scenes/world.tscn").instantiate()
 	world.generation_options = Generation.defaults()

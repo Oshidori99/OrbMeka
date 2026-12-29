@@ -1,10 +1,12 @@
 extends SceneTree
 # 0.0.3.13 : portées de casse et de pose réglables (Attributs → Blocs).
+const Essais = preload("res://tools/essais.gd")
 const Settings = preload("res://scripts/menus/user_settings.gd")
 var checks := 0
 var failures := 0
 
 func _initialize() -> void:
+	Essais.du_test("reach")
 	call_deferred("_run")
 
 func check(ok: bool, label: String) -> void:
@@ -59,7 +61,7 @@ func _run() -> void:
 	root.remove_child(world)
 	world.queue_free()
 	# Paramètres : catégorie Blocs, défauts dans un monde par défaut.
-	var fixture := "res://.godot/reach-test-%d.json" % Time.get_ticks_usec()
+	var fixture := "res://.godot/essais/tests/reach/reach-test.json"
 	var settings := Settings.new(fixture)
 	var app: Control = load("res://scenes/main.tscn").instantiate()
 	app.settings = settings

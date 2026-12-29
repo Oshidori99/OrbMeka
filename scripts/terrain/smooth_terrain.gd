@@ -40,7 +40,8 @@ static func layers_of(options: Dictionary) -> Array:
 	if int(options.get("version", 0)) >= 9:
 		return [-9, -10, -30, -50]
 	return [LOW_POINT, STONE_TOP, MOTHER_ROCK_TOP + 1, MOTHER_ROCK_TOP]
-const MAX_CHANGES := 20000
+# 0.1.3.11 (demande de l'utilisateur) : 40 000 au lieu de 20 000. Mesuré : images et clics pareils, environ 1 s de plus à l'ouverture, 150 Ko de fichiers.
+const MAX_CHANGES := 40000
 # Valeurs posées par un geste : une sous-cellule creusée ou ajoutée.
 const DUG := -0.5
 const ADDED := 0.5
@@ -483,9 +484,13 @@ func zone_entries(zone: Vector3i) -> Array:
 		result.append(entry)
 	return result
 
+# 0.1.3.11 : toutes les matières qui se posent (world.gd, PLACEABLE) ou qui glissent. Avant, seulement sable, terre, argile et boue : la pierre posée redevenait de
+# la terre à l'ouverture du monde (son fichier la gardait).
+const KEPT := [SAND, DIRT, CLAY, MUD, STONE, LIMESTONE, DARK_STONE, FLINT, GRAVEL, SNOW]
+
 func load_entries(entries: Array) -> void:
 	for entry in entries:
-		set_density(Vector3i(entry[0], entry[1], entry[2]), clampf(entry[3] / 1000.0, -1.0, 1.0), entry[4] if entry.size() > 4 and entry[4] in [SAND, DIRT, CLAY, MUD] else -1)
+		set_density(Vector3i(entry[0], entry[1], entry[2]), clampf(entry[3] / 1000.0, -1.0, 1.0), int(entry[4]) if entry.size() > 4 and int(entry[4]) in KEPT else -1)
 	# 0.0.8.93 : à l'ouverture d'un monde, l'herbe est faite après : rien à refaire pour ces colonnes.
 	flipped_columns.clear()
 

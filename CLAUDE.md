@@ -14,6 +14,7 @@ Suivi : GitHub Project https://github.com/users/Oshidori99/projects/10 (une mile
   Pensés pour des agents en parallèle : des tâches sur des **fichiers différents**, avec à côté de chacune ses fichiers et son agent. Même fichier = même agent, ou deux versions ; un gros fichier que tout le monde touche : le découper d'abord si ça vaut la peine.
 - **Modèle et effort** : Claude conseille les deux pour chaque lot. **Un seul modèle par chat** (en changer = nouveau chat). **Opus** par défaut, jusqu'à Opus max si c'est nécessaire. **Fable** seulement pour un lot vraiment difficile, à un effort
   plus bas (Fable élevé vaut déjà plus qu'Opus max) ; Fable max seulement si c'est vraiment, vraiment pertinent (beaucoup de quota et de temps).
+  **Le prévenir à chaque fois qu'il doit changer l'effort** (trop bas, trop élevé, ou un lot qui en demande un autre) : dire lequel mettre, avant de commencer ce travail (sa demande, 29.12).
 - **Numéros d'une version du jeu** : **majeure . étape . série . lot**. 0.1.3.7 = « le prochain lot » après la 0.1.3.6 ; 0.1.4 = « la prochaine série » ; 0.2 = « la prochaine étape ». Il les oublie : écrire le numéro à côté, les rappeler s'il demande.
 - Toujours dire ce qu'est une issue à côté de son numéro (« #291 vie : ortie et recul »). Toujours préciser « version du jeu », « launcher », « instance » ou « OrbMeka Bureau ».
 - **À chaque fin de travail** : en une ligne, la version où l'on est (dernière publiée, et celle en cours), puis **« À tester »** : 1 à 3 points au plus, concrets (touche, objet, où regarder), que lui seul peut juger. Une version pas publiée
@@ -147,6 +148,7 @@ Depuis PowerShell, à la racine du projet :
   `$env:APPDATA="$PWD\.godot\essais\appdata"; & '<Godot>' --headless --path . --script res://tests/<nom>_test.gd | Out-Host` (« | Out-Host » attend la fin et montre la sortie).
 - **Toujours un faux APPDATA et une limite de temps**, pour un test, une capture ou une mesure : sinon ses journaux remplacent ceux du joueur.
 - Fenêtre ouverte par Claude : **la plus discrète possible** (480 × 270, sans bord, en bas à droite ou hors écran, WINDOW_FLAG_NO_FOCUS), **sans jamais capturer la souris**, fermée aussitôt ; sinon --headless.
+  Seul scripts/player/mouse.gd prend la souris, jamais avec --script. Les versions 0.1.3.10 et avant la prennent toujours : les essayer sans fenêtre, ou lui demander d'abord.
 - **Même quand il joue** : faire les tests utiles, et une fenêtre seulement si elle apporte quelque chose. Moins de tests à la fois dès 80 % de mémoire, vraiment limité à 85 %.
 - Vérifier avec **son** personnage (user://parametres/personnage.json) et sa sauvegarde : tools/capture_porte.gd. Ce qui ne se juge qu'en jouant : « à tester manuellement ».
 - Web : ne pas mesurer dans le navigateur intégré de Claude (environ 1 FPS) ni y ouvrir itch.io ; mesurer l'export Web autrement, ou lui demander.

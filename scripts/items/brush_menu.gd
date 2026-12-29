@@ -2,8 +2,11 @@ extends Control
 # 0.1.2.6 (#370, demandes de l'utilisateur) : le panneau du pinceau (Alt + B), depuis le bas de l'écran, seulement la hauteur
 # nécessaire, un peu transparent : le monde reste visible. Très gros texte : il grandit jusqu'en haut, puis défile.
 # De haut en bas : les deux clics (onglets) avec Auto, les dossiers et les pinceaux du joueur ; quoi faire (cases Oui / Non), et à
-# part Récupérer / Jeter ; la forme, sa taille (aussi à la souris) à côté de son dessin, et la limite ; pour un cube ou un pavé,
-# le tourner (quarts de tour, à la vue, à la souris), le placer (pieds, décalage) et tout remettre. Clic droit : quoi faire, et la taille.
+# part Récupérer / Jeter ; la forme, ses tailles (la marche d'un escalier dessous ; aussi à la souris) et son dessin, la limite ; la
+# tourner (quarts de tour, à la vue, à la souris), la placer (à la souris, aux pieds, décalage) et tout remettre.
+# Clic droit (0.1.3.11, #439, #504) : ses actions à la place de celles du gauche, puis les mêmes groupes aux mêmes places, qui règlent
+# gestures.right (shown) ; Même matière / Matières différentes à la place de Même matière / Tout. Aplanir et Lisser n'ont qu'une largeur
+# (player.brush_size), au même endroit que les tailles. Un pinceau gardé contient les deux clics.
 # Rien n'est caché derrière un bouton (demande de l'utilisateur) : ce qui ne se voit pas semble ne pas exister.
 # Souris : clic. Clavier : flèches et Tab, Entrée ou Espace. Molette : d'une case à l'autre ; sur un nombre, elle le change.
 # Les règles sont dans scripts/player/brush.gd (player.gestures) : ici, seulement les montrer et les changer. Rien n'est fait
@@ -30,7 +33,8 @@ const SHAPES := {
 }
 # Dimension → [nom, image].
 const DIMENSIONS := {"cote": ["Côté", "pinceau_cote"], "largeur": ["Largeur", "pinceau_largeur"], "hauteur": ["Hauteur", "pinceau_hauteur"],
-	"profondeur": ["Profondeur", "pinceau_profondeur"], "marches": ["Nombre de marches", "pinceau_marches"]}
+	"profondeur": ["Profondeur", "pinceau_profondeur"], "marches": ["Nombre de marches", "pinceau_marches"],
+	"marche_hauteur": ["Hauteur d'une marche", "pinceau_marche_hauteur"], "marche_longueur": ["Longueur d'une marche", "pinceau_marche_longueur"]}
 # D'un escalier, « hauteur » est la place pour y passer, pas sa montée (demande de l'utilisateur).
 const STAIRS_HEIGHT := ["Hauteur du passage", "pinceau_hauteur_passage"]
 const MATTER := [[false, "Même matière", "pinceau_meme_matiere", "Seulement la matière visée"], [true, "Tout", "pinceau_tout", "Toutes les matières"]]
@@ -38,27 +42,39 @@ const MATTER := [[false, "Même matière", "pinceau_meme_matiere", "Seulement la
 const OFFSETS := {"cote": ["pinceau_decaler_cote", "À gauche (−) ou à droite (+)"], "hauteur": ["pinceau_decaler_hauteur", "Plus bas (−) ou plus haut (+)"], "avant": ["pinceau_decaler_avant", "Plus près (−) ou plus loin (+)"]}
 # Un quart de tour : nom → [sens vers la droite, sens vers le haut, nom montré], deux par ligne.
 const TURNS := {"gauche": [-1, 0, "Gauche"], "droite": [1, 0, "Droite"], "haut": [0, 1, "Haut"], "bas": [0, -1, "Bas"]}
-# Clic droit : dans l'ordre de player.brush et de player.brush_size.
+# Clic droit : dans l'ordre de player.brush.
 const RIGHT := [["Auto / Poser", "poser", "Pose ce que tient la main"], ["Aplanir", "aplanir", "Rend le sol plat"], ["Lisser", "lisser", "Adoucit le sol"], ["Manger", "manger", "Mange ce que tient la main"]]
-const RIGHT_SIZES := [1, 2, 4]
+const MIXED := [[false, "Même matière", "pinceau_meme_matiere", "Seulement ce que tient la main"], [true, "Matières différentes", "pinceau_tout", "La main vide, continue avec les cases suivantes, en boucle"]]
+const MIXED_CREATIVE := "En Créatif, rien ne s'épuise"
 const IMAGES := ["creuser", "casser_objets", "pinceau_materiaux", "pinceau_objets", "pinceau_transformations", "pinceau_originaux", "frapper",
 	"pinceau_recuperer", "pinceau_jeter", "pinceau_cube", "pinceau_pave", "pinceau_escalier_monte", "pinceau_escalier_descend",
-	"pinceau_cote", "pinceau_largeur", "pinceau_hauteur", "pinceau_profondeur", "pinceau_marches", "pinceau_hauteur_passage", "pinceau_reste", "pinceau_meme_matiere", "pinceau_tout",
+	"pinceau_cote", "pinceau_largeur", "pinceau_hauteur", "pinceau_profondeur", "pinceau_marches", "pinceau_marche_hauteur", "pinceau_marche_longueur", "pinceau_hauteur_passage", "pinceau_reste", "pinceau_meme_matiere", "pinceau_tout",
 	"pinceau_auto", "pinceau_perso", "pinceau_garder", "pinceau_renommer", "touche_supprimer", "reglage_qualite", "pinceau_dossier", "pinceau_dossier_plus",
-	"pinceau_dossier_sortir", "pinceau_pieds", "pinceau_regard", "pinceau_remettre", "pinceau_souris_coins", "pinceau_souris_sens", "pinceau_decaler_cote",
+	"pinceau_dossier_sortir", "pinceau_pieds", "pinceau_regard", "pinceau_remettre", "pinceau_souris_coins", "pinceau_souris_sens", "pinceau_souris_placer", "pinceau_decaler_cote",
 	"pinceau_decaler_hauteur", "pinceau_decaler_avant", "pinceau_tourner_gauche", "pinceau_tourner_droite", "pinceau_tourner_haut", "pinceau_tourner_bas",
 	"poser", "aplanir", "lisser", "manger"]
-const EAT := 3
+# Aplanir et Lisser : pas de forme, seulement une largeur, en sous-cellules, dans l'ordre de player.brush_size (world_terrain.gd, flatten et
+# smooth : la visée et 1, 2 ou 3 sous-cellules de chaque côté).
+const ROUND := [1, 2]
+const ROUND_WIDTHS := [3, 5, 7]
 const RED := Color("#ff6257")
 const RED_DARK := Color("#5a1a1e")
 const SURE_SECONDS := 3.0
 const GAP := 6
+# Cinq tailles l'une sous l'autre : des lignes basses et serrées ; leurs − et + restent larges. L'écart :
+# texte normal, puis grand (la hauteur des chiffres laisse déjà un vide).
+const SIZE_GAP := [2, 0]
+const SIZE_TALL := 26.0
+# Les cases couchées de « Tourner » et « Placer ».
+const LYING := 38.0
 # Le nom d'une case, avant la taille du texte (18 : celle des menus).
 const CAPTION := 16
 # Le fond et les cadres laissent voir le jeu (choix de l'utilisateur) ; les textes restent lisibles sur la neige comme dans la nuit
 # (pinceau_menu_test.gd le calcule), avec un fin halo de la couleur du fond.
 const SEE_THROUGH := {"dark": 0.64, "default": 0.68, "light": 0.74}
 const FRAMES := 0.8
+# Un groupe qui ne sert pas maintenant.
+const UNUSED := 0.4
 # Un − ou un + maintenu continue tout seul : au bout de…, puis toutes les… secondes.
 const HOLD := [0.4, 0.06]
 const STEP_STYLE := "Cran"
@@ -81,6 +97,7 @@ var scroll: ScrollContainer
 var view: ShapeView
 var gauge: Gauge
 var limit_label: Label
+var held_label: Label
 var name_field: LineEdit
 # Le nom qu'on écrit : « nouveau », « renommer », « nouveau_dossier » ou « dossier_renommer » ; sure : « supprimer » ou
 # « dossier_supprimer » attend son deuxième clic ; said : une phrase courte.
@@ -96,11 +113,18 @@ var _strip_scroll: ScrollContainer
 var _strip: HBoxContainer
 var _strip_shown := []
 var _said_label: Label
-var _left_page: HFlowContainer
-var _place_page: HFlowContainer
-var _right_page: HFlowContainer
+var _action_page: HFlowContainer
+var _shape_page: HFlowContainer
+# Ce qui ne se montre que dans un des deux onglets.
+var _left_groups: Array[Control] = []
+var _right_groups: Array[Control] = []
 var _shape_groups: Array[Control] = []
-var _size_group: Control
+var _settings_group: Control
+var _shape_lines: VBoxContainer
+var _matter_group: Control
+var _place_groups: Array[Control] = []
+# Les noms des actions sur une ligne ou sur deux : les mêmes dans les deux onglets.
+var _action_lines := 1
 # [grille, largeur d'une case, nombre de cases]
 var _grids: Array = []
 var _built_for := []
@@ -128,7 +152,17 @@ func setup(world_node: Node, player_node: Node) -> void:
 func is_open() -> bool:
 	return visible
 
-func open() -> void:
+# Le clic qu'on règle : son onglet.
+func shown() -> Brush:
+	return gestures.right if right_tab else gestures
+
+# En posant sans forme choisie, la main pose jusqu'à la plus grande des trois tailles, comme avant.
+func _limit() -> int:
+	if not right_tab:
+		return world.gesture_limit()
+	return maxi(world.place_limit(), world.SIZE_CELLS[-1]) if shown().is_auto() else world.place_limit()
+
+func open(right := false) -> void:
 	if visible:
 		return
 	gestures = player.gestures
@@ -136,7 +170,7 @@ func open() -> void:
 	sure = ""
 	said = ""
 	putting = false
-	right_tab = false
+	right_tab = right
 	_chosen_seen = -1
 	_before = [gestures.title(), player.brush]
 	visible = true
@@ -176,7 +210,7 @@ func close() -> void:
 		gestures.changed.disconnect(refresh)
 	gestures.save()
 	if _before[0] != gestures.title():
-		world.show_choice("Clic gauche : " + gestures.title())
+		world.show_choice("Pinceau : " + gestures.title())
 	elif _before[1] != player.brush:
 		world.show_choice("Clic droit : " + RIGHT[player.brush][0])
 	closed.emit()
@@ -220,6 +254,8 @@ func _build() -> void:
 	steppers = {}
 	_grids = []
 	_shape_groups = []
+	_left_groups = []
+	_right_groups = []
 	_strip_shown = []
 	var mode: String = _built_for[1]
 	_colors = UiTheme.palette(mode)
@@ -266,13 +302,12 @@ func _build() -> void:
 	for state: String in ["normal", "hover", "pressed", "disabled"]:
 		_screen.theme.set_stylebox(state, STEP_STYLE, _box(state))
 	_build_top()
-	# Les groupes à la suite, autant par ligne que la largeur le permet.
-	_left_page = _flow(_content)
-	_build_actions(_left_page)
-	_build_shapes(_left_page)
-	_place_page = _flow(_content)
-	_build_place(_place_page)
-	_right_page = null
+	# Les actions, puis tout le reste, le même dans les deux onglets : les groupes à la suite, autant par ligne que la largeur le permet.
+	_action_page = _flow(_content)
+	_build_actions(_action_page)
+	_shape_page = _flow(_content)
+	_build_shapes(_shape_page)
+	_build_place(_shape_page)
 	_screen.resized.connect(_arrange)
 	_content.minimum_size_changed.connect(_fit)
 
@@ -288,7 +323,7 @@ func _flow(parent: Node) -> HFlowContainer:
 # Un groupe : ses cases dans un encadré creusé, sans titre.
 func _group(parent: Node, separation := 12) -> HBoxContainer:
 	var inset := PanelContainer.new()
-	inset.add_theme_stylebox_override("panel", UiTheme.inset_style(_colors, Vector2(7, 6)))
+	inset.add_theme_stylebox_override("panel", UiTheme.inset_style(_colors, Vector2(7, 4)))
 	parent.add_child(inset)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", separation)
@@ -310,26 +345,36 @@ func _long_on_two(text: String) -> float:
 		best = minf(best, maxf(_long(" ".join(words.slice(0, cut))), _long(" ".join(words.slice(cut)))))
 	return best
 
-# Des cases de la même largeur ; lines : 1 pour des noms sur une ligne, 2 pour les couper entre les mots.
-func _grid(parent: Node, captions: Array, side: float, lines := 2) -> GridContainer:
+# Des cases de la même largeur ; lines : 1 pour des noms sur une ligne, 2 pour les couper entre les mots ; even faux : chacune la
+# largeur de son nom (_tile).
+func _grid(parent: Node, captions: Array, side: float, lines := 2, even := true) -> GridContainer:
 	var wide := side + 14.0
+	var long := 0.0
 	for caption: String in captions:
-		wide = maxf(wide, _long(caption) if lines == 1 else _long_on_two(caption))
+		long += _case(caption, side, lines)
+		wide = maxf(wide, _case(caption, side, lines))
+	if not even:
+		wide = long / captions.size()
 	var grid := GridContainer.new()
 	grid.add_theme_constant_override("h_separation", GAP)
 	grid.add_theme_constant_override("v_separation", GAP)
 	grid.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	grid.set_meta("case", wide)
+	grid.set_meta("case", wide if even else 0.0)
 	grid.set_meta("lignes", lines)
 	parent.add_child(grid)
 	_grids.append([grid, wide, captions.size()])
 	return grid
+
+func _case(caption: String, side: float, lines: int) -> float:
+	return maxf(side + 14.0, _long(caption) if lines == 1 else _long_on_two(caption))
 
 func _tile(id: String, parent: Node, image: String, caption: String, help: String, side: float, pressed: Callable) -> Tile:
 	var tile := Tile.new(image, caption, side, px(CAPTION))
 	tile.tooltip_text = help
 	tile.wide = parent.get_meta("case", 0.0)
 	tile.lines = parent.get_meta("lignes", 2)
+	if parent.get_meta("case", 1.0) == 0.0:
+		tile.wide = _case(caption, side, tile.lines)
 	tile.pressed.connect(func() -> void:
 		world.play_ui("menu_clic")
 		pressed.call()
@@ -397,15 +442,17 @@ func _build_actions(parent: Node) -> void:
 	var side := _side(60)
 	var names := Brush.ACTIONS.values().map(func(texts: Array) -> String: return texts[0])
 	var keep_names := KEEP.map(func(each: Array) -> String: return each[1])
-	# Les noms sur une ligne si tout tient sur la largeur (panneau plus bas), sinon sur deux.
-	var long := GAP * (names.size() + keep_names.size() + 1) + 28.0
-	for list: Array in [names, keep_names]:
-		long += list.size() * maxf(side + 14.0, list.map(_long).max())
-	var lines := 1 if long <= _room() else 2
-	var grid := _grid(_group(parent), names, side, lines)
+	# Les noms sur une ligne si tout tient sur la largeur (panneau plus bas), sinon sur deux, puis des cases moins larges.
+	var long := func(lines: int) -> float:
+		return GAP * (names.size() + keep_names.size() + 1) + 28.0 + [names, keep_names].reduce(func(total: float, list: Array) -> float:
+			return total + list.size() * list.map(func(caption: String) -> float: return _case(caption, side, lines)).max(), 0.0)
+	_action_lines = 1 if long.call(1) <= _room() else 2
+	var grid := _grid(_group(parent), names, side, _action_lines, long.call(_action_lines) <= _room())
+	_left_groups.append(grid.get_parent().get_parent())
 	for action: String in Brush.ACTIONS:
 		_tile(action, grid, ACTION_IMAGES[action], Brush.ACTIONS[action][0], Brush.ACTIONS[action][1], side, func() -> void: gestures.toggle(action)).yes_no = true
-	var keep := _grid(_group(parent), keep_names, side, lines)
+	var keep := _grid(_group(parent), keep_names, side, _action_lines)
+	_left_groups.append(keep.get_parent().get_parent())
 	for each: Array in KEEP:
 		_tile("recuperer" if each[0] else "jeter", keep, each[2], each[1], each[3], side, func() -> void: gestures.set_keep(each[0]))
 
@@ -413,26 +460,26 @@ func _build_shapes(parent: Node) -> void:
 	var side := _side(64)
 	var grid := _grid(_group(parent), SHAPES.values().map(func(texts: Array) -> String: return texts[0]), side)
 	for shape: String in SHAPES:
-		_tile(shape, grid, "pinceau_" + shape, SHAPES[shape][0], SHAPES[shape][1], side, func() -> void: gestures.set_shape(shape))
+		_tile(shape, grid, "pinceau_" + shape, SHAPES[shape][0], SHAPES[shape][1], side, func() -> void: shown().set_shape(shape))
 	var settings := _group(parent)
-	var lines := VBoxContainer.new()
-	lines.alignment = BoxContainer.ALIGNMENT_CENTER
-	lines.add_theme_constant_override("separation", 4)
-	settings.add_child(lines)
+	# Les tailles, puis la hauteur et la longueur d'une marche (demande de l'utilisateur), en gris pour les autres formes.
+	var gap: int = SIZE_GAP[0 if text_scale < 1.0 else 1]
+	var column := _column(settings, gap)
+	var lines := _column(column, gap)
+	_shape_lines = lines
 	for key: String in DIMENSIONS:
-		# La place du plus long, « 15 · 7,5 m » : rien ne bouge.
-		_stepper(key, lines, DIMENSIONS[key][1], DIMENSIONS[key][0], 96.0, func(way: int) -> void: step_size(key, way))
-		# « Restant » : tout ce que la limite laisse encore à cette dimension.
-		var rest := _chip(key + "_reste", "pinceau_reste", "", "", steppers[key].row, func() -> void: gestures.set_rest(key, world.gesture_limit()), 26.0)
-		rest.spare = "↦"
-		steppers[key].rest = rest
+		_size_line(key, column if key in Brush.STEP_KEYS else lines)
+	_stepper("largeur_ronde", lines, "pinceau_largeur", "Largeur", 96.0, func(way: int) -> void:
+		player.brush_size = clampi(player.brush_size + way, 0, ROUND_WIDTHS.size() - 1)
+		refresh(), SIZE_TALL)
 	view = ShapeView.new()
 	view.custom_minimum_size = Vector2(_side(166), _side(114))
 	view.ghost_color = _colors.text_strong
 	settings.add_child(view)
 	var by_mouse := _grid(settings, ["Zone à la souris"], side)
-	_tile("souris_zone", by_mouse, "pinceau_souris_coins", "Zone à la souris", "Dans le jeu : maintenir et glisser d'un coin à l'autre", side, func() -> void: world.start_corners())
-	var matter := _grid(_group(parent), MATTER.map(func(each: Array) -> String: return each[1]), side)
+	_tile("souris_zone", by_mouse, "pinceau_souris_coins", "Zone à la souris", "Dans le jeu : maintenir et glisser d'un coin à l'autre", side, func() -> void: _by_mouse(player.ZONE))
+	var matter := _grid(_group(parent), _matter_names(), side)
+	_grids[-1][2] = MATTER.size()
 	for each: Array in MATTER:
 		_tile("tout" if each[0] else "meme_matiere", matter, each[2], each[1], each[3], side, func() -> void: gestures.set_takes_all(each[0]))
 	var group := _group(parent)
@@ -445,7 +492,31 @@ func _build_shapes(parent: Node) -> void:
 	gauge.empty_color = Color(_colors.button_edge, 0.55)
 	limit.add_child(gauge)
 	limit_label = _label(limit, 28)
-	_shape_groups = [grid.get_parent().get_parent(), settings.get_parent(), matter.get_parent().get_parent(), group.get_parent()]
+	held_label = _label(limit, 17)
+	_left_groups.append(matter.get_parent().get_parent())
+	_shape_groups = [grid.get_parent().get_parent(), matter.get_parent().get_parent(), group.get_parent()]
+	_settings_group = settings.get_parent()
+	_matter_group = matter.get_parent().get_parent()
+
+# Une dimension, et « Restant » : tout ce que la limite lui laisse encore.
+func _size_line(key: String, parent: Node) -> void:
+	# La place du plus long, « 15 · 7,5 m » : rien ne bouge.
+	_stepper(key, parent, DIMENSIONS[key][1], DIMENSIONS[key][0], 96.0, func(way: int) -> void: step_size(key, way), SIZE_TALL)
+	var rest := _chip(key + "_reste", "pinceau_reste", "", "", steppers[key].row, func() -> void: shown().set_rest(key, _limit()), SIZE_TALL - 6.0)
+	rest.spare = "↦"
+	steppers[key].rest = rest
+
+# Des réglages l'un sous l'autre.
+func _column(parent: Node, gap := 4) -> VBoxContainer:
+	var lines := VBoxContainer.new()
+	lines.alignment = BoxContainer.ALIGNMENT_CENTER
+	lines.add_theme_constant_override("separation", gap)
+	parent.add_child(lines)
+	return lines
+
+# La matière : des cases de la même largeur dans les deux onglets.
+func _matter_names() -> Array:
+	return (MATTER + MIXED).map(func(each: Array) -> String: return each[1])
 
 func _label(parent: Node, size_px: int) -> Label:
 	var label := Label.new()
@@ -458,27 +529,27 @@ func _label(parent: Node, size_px: int) -> Label:
 	return label
 
 # Un nombre à régler : son image, −, « 4 · 2 m », +.
-func _stepper(id: String, parent: Node, image: String, help: String, wide: float, step: Callable) -> void:
+func _stepper(id: String, parent: Node, image: String, help: String, wide: float, step: Callable, tall := 34.0) -> void:
 	var row := _row(parent)
 	row.add_theme_constant_override("separation", 4)
 	var picture := TextureRect.new()
-	picture.custom_minimum_size = Vector2.ONE * _side(34)
+	picture.custom_minimum_size = Vector2(_side(34), _side(tall))
 	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	picture.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(picture)
-	var less := _step_button(id + "_moins", "−", row, step.bind(-1))
+	var less := _step_button(id + "_moins", "−", row, step.bind(-1), tall)
 	var texts := HBoxContainer.new()
 	texts.alignment = BoxContainer.ALIGNMENT_CENTER
 	texts.add_theme_constant_override("separation", 0)
 	texts.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	texts.custom_minimum_size.x = px(wide)
 	row.add_child(texts)
-	var number := _label(texts, 24)
+	var number := _label(texts, 22)
 	var real := _label(texts, 17)
 	real.add_theme_color_override("font_color", _colors.text)
-	steppers[id] = {"row": row, "image": "", "picture": picture, "less": less, "number": number, "real": real, "more": _step_button(id + "_plus", "+", row, step.bind(1)), "step": step}
+	steppers[id] = {"row": row, "image": "", "picture": picture, "less": less, "number": number, "real": real, "more": _step_button(id + "_plus", "+", row, step.bind(1), tall), "step": step}
 	_name_stepper(id, help, image)
 
 func _name_stepper(id: String, help: String, image: String) -> void:
@@ -491,10 +562,10 @@ func _name_stepper(id: String, help: String, image: String) -> void:
 	line.more.tooltip_text = help + " : + 1"
 	_show_step_image(id)
 
-func _step_button(id: String, sign_shown: String, parent: Node, step: Callable) -> Button:
+func _step_button(id: String, sign_shown: String, parent: Node, step: Callable, tall := 34.0) -> Button:
 	var button := Button.new()
 	button.text = sign_shown
-	button.custom_minimum_size = Vector2.ONE * _side(32)
+	button.custom_minimum_size = Vector2(_side(32), _side(minf(tall, 32.0)))
 	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	button.theme_type_variation = STEP_STYLE
 	button.button_down.connect(func() -> void:
@@ -529,27 +600,36 @@ func _build_place(parent: Node) -> void:
 	var ways := TURNS.keys()
 	for line in 2:
 		for way: String in ways.slice(line * 2, line * 2 + 2):
-			_chip("tourner_" + way, "pinceau_tourner_" + way, TURNS[way][2], "Un quart de tour : " + way, turns, func() -> void: gestures.turn(TURNS[way][0], TURNS[way][1]), 44.0)
+			_chip("tourner_" + way, "pinceau_tourner_" + way, TURNS[way][2], "Un quart de tour : " + way, turns, func() -> void: shown().turn(TURNS[way][0], TURNS[way][1]), LYING)
 		if line == 0:
-			var look := _chip("regard", "pinceau_regard", "À la vue", "Va là où je regarde, haut et bas compris", turns, func() -> void: gestures.set_follows_look(not gestures.follows_look()), 44.0)
+			var look := _chip("regard", "pinceau_regard", "À la vue", "Va là où je regarde, haut et bas compris", turns, func() -> void: shown().set_follows_look(not shown().follows_look()), LYING)
 			look.yes_no = true
 			look.fit()
 		else:
-			_chip("souris_sens", "pinceau_souris_sens", "Sens à la souris", "Dans le jeu : maintenir sur une surface et glisser vers où aller", turns, func() -> void: world.start_direction(), 44.0)
+			_chip("souris_sens", "pinceau_souris_sens", "Sens à la souris", "Dans le jeu : maintenir sur une surface et glisser vers où aller", turns, func() -> void: _by_mouse(player.DIRECTION), LYING)
 	var moving := _group(parent, GAP + 2)
 	_word("Placer", moving)
 	var side := _side(64)
-	var feet := _grid(moving, ["Aux pieds"], side, 1)
-	_tile("pieds", feet, "pinceau_pieds", "Aux pieds", "Au niveau des pieds, assez grand pour passer", side, func() -> void: gestures.set_at_feet(not gestures.at_feet())).yes_no = true
+	# L'une sur l'autre, de la même largeur.
+	var spots := _tools(moving, 1)
+	spots.add_theme_constant_override("v_separation", GAP)
+	_chip("souris_placer", "pinceau_souris_placer", "Placer à la souris", "Dans le jeu : maintenir et glisser la forme ; contre un mur, aussi en hauteur", spots, func() -> void: _by_mouse(player.MOVE), LYING)
+	_chip("pieds", "pinceau_pieds", "Aux pieds", "Au niveau des pieds, assez grand pour passer", spots, func() -> void: shown().set_at_feet(not shown().at_feet()), LYING).yes_no = true
+	for id: String in ["souris_placer", "pieds"]:
+		tiles[id].size_flags_horizontal = Control.SIZE_FILL
 	# Trois lignes, comme les dimensions (demande de l'utilisateur).
-	var lines := VBoxContainer.new()
-	lines.alignment = BoxContainer.ALIGNMENT_CENTER
-	lines.add_theme_constant_override("separation", 4)
-	moving.add_child(lines)
+	var lines := _column(moving)
 	for axis: String in OFFSETS:
-		_stepper("decaler_" + axis, lines, OFFSETS[axis][0], OFFSETS[axis][1], 62.0, func(way: int) -> void: step_offset(axis, way))
-	var last := _grid(_group(parent), ["Remettre"], side, 1)
-	_tile("remettre", last, "pinceau_remettre", "Remettre", "Ni aux pieds, ni décalé, ni tourné", side, func() -> void: gestures.reset_place())
+		_stepper("decaler_" + axis, lines, OFFSETS[axis][0], OFFSETS[axis][1], 62.0, func(way: int) -> void: step_offset(axis, way), SIZE_TALL)
+	var back := _group(parent)
+	_place_groups = [turning.get_parent(), moving.get_parent(), back.get_parent()]
+	var last := _grid(back, ["Remettre"], side, 1)
+	_tile("remettre", last, "pinceau_remettre", "Remettre", "Ni aux pieds, ni décalé, ni tourné", side, func() -> void: shown().reset_place())
+
+# Choisir dans le jeu (player.gd) : la zone, le sens ou la place ; le panneau revient ensuite sur le même onglet.
+func _by_mouse(pick: String) -> void:
+	world.close_brush_menu()
+	player.start_corners(pick, right_tab)
 
 # Ce que règle un groupe, en un mot devant lui.
 func _word(text: String, parent: Node) -> void:
@@ -557,25 +637,20 @@ func _word(text: String, parent: Node) -> void:
 	word.text = text
 	word.add_theme_color_override("font_color", _colors.text)
 
-# Au premier clic sur son onglet, à droite des deux clics.
-func _build_right(parent: Node) -> void:
-	var side := _side(64)
-	var grid := _grid(_group(parent), RIGHT.map(func(each: Array) -> String: return each[0]), side)
+# Au premier clic sur son onglet, à la place des cases du clic gauche.
+func _build_right() -> void:
+	var grid := _grid(_group(_action_page), RIGHT.map(func(each: Array) -> String: return each[0]), _side(60), _action_lines)
 	for index in RIGHT.size():
-		_tile("droit_%d" % index, grid, RIGHT[index][1], RIGHT[index][0], RIGHT[index][2], side, func() -> void: player.brush = index)
-	var sizes := _grid(_group(parent), ["", "", ""], side * 1.35)
-	_size_group = sizes.get_parent().get_parent()
-	for index in RIGHT_SIZES.size():
-		var cells: int = RIGHT_SIZES[index]
-		var tile := _tile("taille_%d" % index, sizes, "vue", "%d · %s" % [cells, meters(cells)], "Taille du geste", side, func() -> void: player.brush_size = index)
-		var drawing := ShapeView.new()
-		drawing.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-		drawing.offset_top = 5.0
-		drawing.offset_left = 5.0
-		drawing.offset_right = -5.0
-		drawing.offset_bottom = side
-		drawing.show_shape(Shapes.CUBE, Vector3i.ONE * cells, false)
-		tile.add_child(drawing)
+		_tile("droit_%d" % index, grid, RIGHT[index][1], RIGHT[index][0], RIGHT[index][2], _side(60), func() -> void: player.brush = index)
+	var side := _side(64)
+	var matter := _grid(_group(_shape_page), _matter_names(), side)
+	_grids[-1][2] = MIXED.size()
+	for each: Array in MIXED:
+		_tile("matieres_differentes" if each[0] else "matiere_en_main", matter, each[2], each[1], each[3], side, func() -> void: gestures.right.set_mixes(each[0]))
+	var matter_group: Control = matter.get_parent().get_parent()
+	_shape_page.move_child(matter_group, _matter_group.get_index())
+	_shape_groups.insert(0, matter_group)
+	_right_groups = [grid.get_parent().get_parent(), matter_group]
 
 # --- Montrer ---
 
@@ -602,67 +677,110 @@ func refresh() -> void:
 		folder = ""
 	tiles.clic_gauche.show_state(not right_tab)
 	tiles.clic_droit.show_state(right_tab)
-	if right_tab and _right_page == null:
-		_right_page = _flow(_top)
-		_build_right(_right_page)
+	if right_tab and _right_groups.is_empty():
+		_build_right()
 		_arrange()
-	_left_page.visible = not right_tab
-	if _right_page != null:
-		_right_page.visible = right_tab
+	for group in _left_groups:
+		group.visible = not right_tab
+	for group in _right_groups:
+		group.visible = right_tab
 	_said_label.text = said
 	_said_label.visible = not said.is_empty()
 	_refresh_strip()
+	for shape: String in SHAPES:
+		tiles[shape].show_state(shown().form() == shape)
 	if right_tab:
-		_place_page.visible = false
 		for index in RIGHT.size():
 			tiles["droit_%d" % index].show_state(player.brush == index)
-		for index in RIGHT_SIZES.size():
-			tiles["taille_%d" % index].show_state(player.brush_size == index)
-		# Manger ne regarde pas la taille.
-		_size_group.modulate.a = 0.45 if player.brush == EAT else 1.0
+		for each: Array in MIXED:
+			var tile: Tile = tiles["matieres_differentes" if each[0] else "matiere_en_main"]
+			tile.show_state((_survival() and shown().mixes()) == each[0])
+			tile.disabled = not _survival()
+			tile.tooltip_text = each[3] if _survival() else MIXED_CREATIVE
+		_show_shape_parts(player.brush == 0)
 		return
 	var auto := gestures.is_auto()
 	for action: String in Brush.ACTIONS:
 		tiles[action].show_state(gestures.has(action), gestures.has(action), auto)
 	tiles.recuperer.show_state(gestures.keeps(), true, auto)
 	tiles.jeter.show_state(not gestures.keeps(), true, auto)
-	for shape: String in SHAPES:
-		tiles[shape].show_state(gestures.form() == shape)
 	var all := gestures.takes_all(_survival())
 	tiles.tout.show_state(all)
 	tiles.meme_matiere.show_state(not all)
 	# Un pinceau qui ne creuse pas n'a pas de forme.
+	_show_shape_parts(gestures.has("creuser"))
+
+func _show_shape_parts(used: bool) -> void:
 	for group in _shape_groups:
-		group.modulate.a = 1.0 if gestures.has("creuser") else 0.4
+		group.modulate.a = 1.0 if used else UNUSED
+	_settings_group.modulate.a = 1.0 if used or _is_round() else UNUSED
 	_refresh_sizes()
 	_refresh_place()
 
+# Aplanir ou Lisser : seulement une largeur.
+func _is_round() -> bool:
+	return right_tab and player.brush in ROUND
+
 func _refresh_sizes() -> void:
-	var most: int = world.gesture_limit()
-	var fits := gestures.fits(most)
-	var sizes := gestures.sizes()
-	var bounds: Dictionary = Brush.SIZES[gestures.form()]
-	var height: Array = DIMENSIONS.hauteur if gestures.is_solid() else STAIRS_HEIGHT
+	var side := shown()
+	var most := _limit()
+	var fits := side.fits(most)
+	var sizes := side.sizes()
+	var bounds: Dictionary = Brush.SIZES[side.form()]
+	var wanted := side.dimensions()
+	var height: Array = DIMENSIONS.hauteur if side.is_solid() else STAIRS_HEIGHT
 	_name_stepper("hauteur", height[0], height[1])
 	for key: String in DIMENSIONS:
 		var line: Dictionary = steppers[key]
-		line.row.visible = bounds.has(key)
-		if bounds.has(key):
+		# En gris, à sa place : la marche des autres formes, et la hauteur du passage d'un escalier posé (il est plein).
+		var idle: bool = key in Brush.STEP_KEYS and (_is_round() or side.is_solid()) or key == "hauteur" and not _is_round() and not key in wanted and not side.is_solid()
+		line.row.modulate.a = UNUSED if idle else 1.0
+		if idle:
+			line.row.show()
+			for button: Button in [line.less, line.more, line.rest]:
+				button.disabled = true
+			line.number.text = "–"
+			line.real.text = ""
+			continue
+		line.row.visible = key in wanted and not _is_round()
+		if key in wanted:
 			line.number.text = str(sizes[key])
 			line.real.text = " · " + meters(sizes[key]) if key != "marches" else (" marche" if sizes[key] == 1 else " marches")
 			line.less.disabled = sizes[key] <= bounds[key][0]
 			line.more.disabled = sizes[key] >= bounds[key][1]
-			var rest := gestures.rest(key, most)
+			var rest := side.rest(key, most)
 			line.rest.disabled = rest == sizes[key]
 			line.rest.tooltip_text = "Restant : %d" % rest
+	steppers.largeur_ronde.row.visible = _is_round()
+	# Il n'a pas de « Restant » : la même largeur que les autres.
+	steppers.largeur_ronde.row.custom_minimum_size.x = steppers.largeur.row.get_combined_minimum_size().x
+	steppers.largeur_ronde.number.text = str(ROUND_WIDTHS[player.brush_size])
+	steppers.largeur_ronde.real.text = " · " + meters(ROUND_WIDTHS[player.brush_size])
+	steppers.largeur_ronde.less.disabled = player.brush_size <= 0
+	steppers.largeur_ronde.more.disabled = player.brush_size >= ROUND_WIDTHS.size() - 1
 	# En Auto, le geste est réduit à la limite : le dessin montre ce qu'il prend vraiment.
-	var taken := gestures.gesture_size(most)
-	var used := taken.x * taken.y * taken.z
-	view.show_shape(gestures.shape(), taken, not fits, gestures.size(), gestures.turns(), gestures.offset(_survival()), gestures.follows_look())
-	gauge.show_use(used, most, not fits)
-	_shape_groups[-1].tooltip_text = limit_help(used, most, fits, not gestures.is_solid())
+	var taken := side.gesture_size(most)
+	var used := side.volume() if right_tab else taken.x * taken.y * taken.z
+	view.placing = right_tab
+	view.one = side.step()
+	if _is_round():
+		var wide: int = ROUND_WIDTHS[player.brush_size]
+		view.show_shape(Shapes.CUBE, Vector3i(wide, 1, wide), false)
+	else:
+		view.show_shape(side.shape(), taken, not fits, side.size(), side.turns(), side.offset(_survival()), side.follows_look())
+	gauge.show_use(used, most, not fits, right_tab)
+	_shape_groups[-1].tooltip_text = limit_help(used, most, fits, not side.is_solid())
+	# En Survie, une poignée par sous-cellule : ce que tient la main, en rouge s'il en manque.
+	held_label.visible = right_tab and _survival() and player.selected_type in world.PLACEABLE
+	if held_label.visible:
+		var held: int = world.place_stock(player.selected_type).reduce(func(total: int, each: Array) -> int: return total + each[2], 0)
+		held_label.text = ("en tout : %d" if world.mixes_matter() else "en main : %d") % held
+		held_label.add_theme_color_override("font_color", _colors.text if held >= used else _too_much())
 	limit_label.text = "%d / %d" % [used, most]
-	limit_label.add_theme_color_override("font_color", _colors.text_strong if fits else (_colors.error if _built_for[1] == "light" else RED))
+	limit_label.add_theme_color_override("font_color", _colors.text_strong if fits else _too_much())
+
+func _too_much() -> Color:
+	return _colors.error if _built_for[1] == "light" else RED
 
 static func limit_help(used: int, most: int, fits: bool, stairs := false) -> String:
 	var now := "Un clic : %d sous-cellule%s de 50 cm" % [used, "s" if used > 1 else ""]
@@ -672,18 +790,23 @@ static func limit_help(used: int, most: int, fits: bool, stairs := false) -> Str
 		now = "Une %s en %d gestes" % ["marche" if stairs else "tranche", ceili(used / float(most))]
 	return now + "\nAu plus %d à la main, %d avec un outil en pierre, %d en Créatif" % [Brush.HAND_LIMIT, Brush.TOOL_LIMITS.pioche_pierre, Brush.CREATIVE_LIMIT]
 
-# Seulement pour un cube ou un pavé : un escalier part toujours des pieds. En Auto, tout est à zéro ; y toucher fait un pinceau à soi.
+# En Auto, tout est à zéro ; y toucher fait un pinceau à soi. Un escalier part toujours des pieds et va où l'on regarde : ces cases-là en gris.
 func _refresh_place() -> void:
-	var solid := gestures.is_solid()
+	var side := shown()
+	var solid := side.is_solid()
 	tiles.souris_zone.show_state(false)
-	tiles.souris_zone.disabled = not solid
-	_place_page.visible = solid
-	if not solid:
-		return
-	_place_page.modulate.a = _shape_groups[0].modulate.a
-	tiles.pieds.show_state(gestures.at_feet(), gestures.at_feet())
-	tiles.regard.show_state(gestures.follows_look(), gestures.follows_look())
-	var moved := gestures.offset(_survival()) / 2
+	tiles.souris_zone.disabled = _is_round()
+	tiles.souris_zone.tooltip_text = "Dans le jeu : maintenir et glisser d'un " + ("coin à l'autre" if solid else "bout à l'autre : sa largeur, ses marches et son sens")
+	for group in _place_groups:
+		group.modulate.a = _shape_groups[0].modulate.a
+	tiles.souris_placer.show_state(false)
+	tiles.pieds.show_state(side.at_feet() or not solid, side.at_feet() or not solid)
+	tiles.pieds.disabled = not solid
+	tiles.pieds.tooltip_text = "Un escalier part toujours des pieds" if not solid else ("Le bas de la forme au niveau des pieds" if right_tab else "Au niveau des pieds, assez grand pour passer")
+	tiles.regard.show_state(side.follows_look(), side.follows_look())
+	tiles.regard.disabled = not solid
+	tiles.regard.tooltip_text = "Va là où je regarde, haut et bas compris" if solid else "Un escalier va déjà devant soi"
+	var moved := side.offset(_survival()) / 2
 	var most := Brush.offset_limit(_survival())
 	for index in Brush.OFFSETS.size():
 		var line: Dictionary = steppers["decaler_" + Brush.OFFSETS[index]]
@@ -691,20 +814,19 @@ func _refresh_place() -> void:
 		line.real.text = " m"
 		line.less.disabled = moved[index] <= -most
 		line.more.disabled = moved[index] >= most
-	# Au niveau des pieds, à plat seulement.
+	# Au niveau des pieds, et un escalier : à plat seulement.
 	for way: String in ["haut", "bas"]:
-		tiles["tourner_" + way].disabled = gestures.at_feet()
+		tiles["tourner_" + way].disabled = side.is_flat()
 	for way: String in TURNS:
 		tiles["tourner_" + way].show_state(false)
 	tiles.souris_sens.show_state(false)
 	tiles.remettre.show_state(false)
-	tiles.remettre.disabled = gestures.is_auto() or not gestures.is_moved()
+	tiles.remettre.disabled = side.is_auto() or not side.is_moved()
 
 # --- La ligne du haut : Auto, les dossiers et les pinceaux ; refaite seulement quand quelque chose y change ---
 
 func _refresh_strip() -> void:
-	_strip_scroll.visible = not right_tab
-	var auto := gestures.is_auto()
+	var auto := gestures.is_plain()
 	var now := [auto, gestures.chosen, gestures.is_modified(), naming, sure, folder, putting, gestures.folders.duplicate(),
 		gestures.saved.map(func(each: Dictionary) -> Array: return [each.nom, each.favori, each.dossier])]
 	if now == _strip_shown:
@@ -725,7 +847,7 @@ func _refresh_strip() -> void:
 	if putting:
 		_strip_folders_to_choose()
 	else:
-		_card("auto", "pinceau_auto", "Auto", "Le geste évident, selon ce qu'on vise et ce qu'on tient", _strip, func() -> void: gestures.choose(-1)).show_state(auto)
+		_card("auto", "pinceau_auto", "Auto", "Le geste évident, selon ce qu'on vise et ce qu'on tient ; le clic droit a ses trois tailles", _strip, func() -> void: gestures.choose(-1)).show_state(auto)
 		var place: Node = _strip if folder.is_empty() else _open_folder()
 		if folder.is_empty():
 			for index in gestures.folders.size():
@@ -806,7 +928,7 @@ func _strip_folders_to_choose() -> void:
 			_folder_card("ranger_%d" % index, gestures.folders[index], "Le ranger dans", _strip, _put_into.bind(gestures.folders[index])).show_state(false)
 
 func _chosen_id() -> String:
-	if gestures.is_auto():
+	if gestures.is_plain():
 		return "auto"
 	if gestures.chosen < 0:
 		return "sans_nom"
@@ -1013,6 +1135,8 @@ func _arrange() -> void:
 		while columns > 1 and columns * (each[1] + GAP) - GAP > _room() - 14.0 - 12.0:
 			columns = ceili(columns / 2.0)
 		each[0].columns = columns
+	# Toujours la place de trois lignes (posées : leur vraie hauteur) : d'une forme ou d'un onglet à l'autre, rien ne bouge.
+	_shape_lines.custom_minimum_size.y = steppers.largeur.row.get_combined_minimum_size().y * 3.0 + _shape_lines.get_theme_constant("separation") * 2.0
 	_fit()
 
 func _fit() -> void:
@@ -1035,10 +1159,10 @@ func move(step: int) -> void:
 	list[wrapi(place + step, 0, list.size()) if place >= 0 else 0].grab_focus()
 
 func step_size(key: String, way: int) -> void:
-	gestures.set_size(key, gestures.sizes()[key] + way)
+	shown().set_size(key, shown().sizes()[key] + way)
 
 func step_offset(axis: String, way: int) -> void:
-	gestures.set_offset(axis, gestures.offset(_survival())[Brush.OFFSETS.find(axis)] / 2 + way, _survival())
+	shown().set_offset(axis, shown().offset(_survival())[Brush.OFFSETS.find(axis)] / 2 + way, _survival())
 
 func _input(event: InputEvent) -> void:
 	if not visible or not _content.is_inside_tree():
@@ -1066,13 +1190,14 @@ func _input(event: InputEvent) -> void:
 func _wheel(event: InputEventMouseButton) -> void:
 	var up := event.button_index == MOUSE_BUTTON_WHEEL_UP
 	# Alt + molette, comme dans le jeu : Auto, puis les favoris.
-	if event.alt_pressed and not right_tab:
+	if event.alt_pressed:
 		gestures.step_favorite(-1 if up else 1)
 		return
 	for id: String in steppers:
 		var row: Control = steppers[id].row
 		if row.is_visible_in_tree() and row.get_global_rect().has_point(event.position):
-			steppers[id].step.call(1 if up else -1)
+			if not (steppers[id].more if up else steppers[id].less).disabled:
+				steppers[id].step.call(1 if up else -1)
 			return
 	move(-1 if up else 1)
 
@@ -1091,24 +1216,38 @@ class Gauge extends Control:
 	var used := 0
 	var most := 0
 	var red := false
+	# Le clic droit : l'autre bouton de la souris.
+	var right := false
 	var empty_color := Color.GRAY
+	# Un carré par sous-cellule jusque-là ; au-dessus, une barre.
+	const SQUARES := 256
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
-	func show_use(now: int, limit: int, too_big: bool) -> void:
-		if now != used or limit != most or too_big != red:
+	func show_use(now: int, limit: int, too_big: bool, for_right := false) -> void:
+		if now != used or limit != most or too_big != red or for_right != right:
+			right = for_right
 			used = now
 			most = limit
 			red = too_big
 			queue_redraw()
 
+	# Trop de sous-cellules pour un carré chacune (Créatif) : une barre qui se remplit ; une seule se voit encore.
+	func _draw_bar(place: Rect2, colors: Array) -> void:
+		var tall := size.y * 0.34
+		var bar := Rect2(place.position.x, (size.y - tall) * 0.5, place.size.x, tall).grow(-1.0)
+		var filled := Rect2(bar.position, Vector2(clampf(bar.size.x * used / most, 3.0, bar.size.x), bar.size.y))
+		draw_rect(filled, colors[1])
+		draw_rect(Rect2(filled.position, Vector2(filled.size.x, filled.size.y * 0.28)), colors[0])
+		draw_rect(bar, empty_color, false, 1.0)
+
 	func _draw() -> void:
 		var unit := minf(size.y, size.x * 0.34)
 		var middle := Vector2(unit * 0.5, size.y * 0.5)
-		Tile.draw_mouse(self, middle, unit * (0.8 if red else 1.0), false)
+		Tile.draw_mouse(self, middle, unit * (0.8 if red else 1.0), right)
 		if red:
-			# La barre passe à côté du bouton de couleur : on voit encore que c'est le clic gauche.
+			# La barre passe à côté du bouton de couleur : on voit encore quel clic c'est.
 			var ring := unit * 0.45
 			var slash := Vector2(1, -1).normalized() * ring
 			for wide: float in [unit * 0.14, unit * 0.085]:
@@ -1124,11 +1263,14 @@ class Gauge extends Control:
 			draw_rect(badge, Tile.INK)
 			draw_string(font, badge.position + Vector2(unit * 0.08, (badge.size.y + font.get_ascent(font_px) - font.get_descent(font_px)) * 0.5), times, HORIZONTAL_ALIGNMENT_LEFT, -1, font_px, Color.WHITE)
 		var place := Rect2(unit * 1.15, 0.0, size.x - unit * 1.15, size.y)
+		var colors: Array = ShapeView.RED if red else ShapeView.CLAY
+		if most > SQUARES:
+			_draw_bar(place, colors)
+			return
 		var columns := 16 if most > 32 else mini(most, 4)
 		var rows := ceili(most / float(columns))
 		var side := minf(minf(place.size.x / columns, place.size.y / rows), size.y * 0.5)
 		var start := place.get_center() - Vector2(columns, rows) * side * 0.5
-		var colors: Array = ShapeView.RED if red else ShapeView.CLAY
 		for index in most:
 			var box := Rect2(start + Vector2(index % columns, index / columns) * side, Vector2.ONE * side).grow(-side * 0.09)
 			if index < used:

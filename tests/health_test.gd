@@ -3,6 +3,7 @@ extends SceneTree
 # de points ; dégâts de chute au-delà de 4 m (8 par mètre, 75 % sur le sable, rien dans l'eau) ; régénération : 1 point
 # toutes les 3 s après 6 s sans dégât ; manger (clic droit maintenu) : pomme 15, vieille pomme brune 5, noisette 3 ;
 # clic court : le fruit est posé comme avant. Vie enregistrée dans joueur.json. Pomme brune : icône sans feuille.
+const Essais = preload("res://tools/essais.gd")
 const Settings = preload("res://scripts/menus/user_settings.gd")
 const Catalog = preload("res://scripts/world/world_catalog.gd")
 const Inventory = preload("res://scripts/items/inventory.gd")
@@ -13,6 +14,7 @@ var checks := 0
 var failures := 0
 
 func _initialize() -> void:
+	Essais.du_test("health")
 	call_deferred("_run")
 
 func check(ok: bool, label: String) -> void:
@@ -47,7 +49,7 @@ func _run() -> void:
 	check(_green_pixels(ItemIcons._apple(Inventory.APPLE_COLORS[3], 3)) == 0 and _green_pixels(ItemIcons._apple(Inventory.APPLE_COLORS[1], 1)) > 5, "brown apple icon without its leaf, red apple keeps it")
 	# En partie.
 	root.size = Vector2i(1280, 720)
-	var fixture := "res://.godot/health-%d.json" % Time.get_ticks_usec()
+	var fixture := "res://.godot/essais/tests/health/health.json"
 	var app: Control = load("res://scenes/main.tscn").instantiate()
 	var settings := Settings.new(fixture)
 	app.settings = settings

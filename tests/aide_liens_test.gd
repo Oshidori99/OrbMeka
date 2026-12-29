@@ -1,6 +1,7 @@
 extends SceneTree
 # 0.1.2.3 (#428) : Aide et info : « Organisation des versions » (texte du dépôt, lu sans Internet) et « Versions et projet »
 # (un bouton par page Internet). Aucune page ne s'ouvre ici : open_address est remplacée.
+const Essais = preload("res://tools/essais.gd")
 const Settings = preload("res://scripts/menus/user_settings.gd")
 const HelpPages = preload("res://scripts/menus/settings/settings_help.gd")
 const ADDRESSES := ["https://github.com/Oshidori99/OrbMeka", "https://oshidori.itch.io/orbmeka", "https://github.com/users/Oshidori99/projects/10"]
@@ -10,6 +11,7 @@ var opened := []
 var answer := OK
 
 func _initialize() -> void:
+	Essais.du_test("aide_liens")
 	call_deferred("_run")
 
 func check(ok: bool, label: String) -> void:
@@ -40,7 +42,7 @@ func _run() -> void:
 	# Le Markdown, seul.
 	check(HelpPages.markdown_blocks("# Titre\n\nUn texte\ncoupé.\n\n## Partie\n- **Mot** : un\n  deux\n- [lien](https://a.b) et `code`\n") == [["title", "Titre"], ["text", "Un texte coupé."], ["section", "Partie"], ["point", "**Mot** : un deux"], ["point", "lien et code"]], "Markdown read: titles, texts, lists, links")
 	root.size = Vector2i(1280, 720)
-	var fixture := "res://.godot/aide-liens-%d.json" % Time.get_ticks_usec()
+	var fixture := "res://.godot/essais/tests/aide_liens/aide-liens.json"
 	var app: Control = load("res://scenes/main.tscn").instantiate()
 	app.settings = Settings.new(fixture)
 	app.catalog = load("res://scripts/world/world_catalog.gd").new(fixture + ".worlds")

@@ -3,6 +3,7 @@ extends SceneTree
 # deux mains ; 5 noisettes par main, 10 à deux mains ; poches : 15 noisettes au plus par poche. Manger : noisette 1 s,
 # pomme 1,5 s (0.1.2.5) ; en restant appuyé, on mange le suivant ; « Manger » au bout de la ligne du clic droit (Alt + B) : il mange
 # seulement, ne pose jamais. Barre en jeu : plus de nom sous les cases ; le nom s'affiche au-dessus quand on prend en main.
+const Essais = preload("res://tools/essais.gd")
 const Settings = preload("res://scripts/menus/user_settings.gd")
 const Catalog = preload("res://scripts/world/world_catalog.gd")
 const Inventory = preload("res://scripts/items/inventory.gd")
@@ -12,6 +13,7 @@ var checks := 0
 var failures := 0
 
 func _initialize() -> void:
+	Essais.du_test("hands_eat")
 	call_deferred("_run")
 
 func check(ok: bool, label: String) -> void:
@@ -80,7 +82,7 @@ func _run() -> void:
 	check(BrushMenu.RIGHT[3][0] == "Manger" and BrushMenu.RIGHT.size() == 4, "Alt + B: Manger at the end of the right-click choices")
 	# En partie.
 	root.size = Vector2i(1280, 720)
-	var fixture := "res://.godot/hands-eat-%d.json" % Time.get_ticks_usec()
+	var fixture := "res://.godot/essais/tests/hands_eat/hands-eat.json"
 	var settings := Settings.new(fixture)
 	var app: Control = load("res://scenes/main.tscn").instantiate()
 	app.settings = settings

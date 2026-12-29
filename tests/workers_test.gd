@@ -7,6 +7,7 @@ extends SceneTree
 # monde, elles viennent des fils, sauf celles d'une colonne changée par le joueur).
 # 0.0.9.53 (optimisation) : l'herbe et les cailloux de la graine aussi (montagne, désert, pinède, rive…) ; dans le monde,
 # jamais l'herbe d'origine sur un sol creusé ou posé, sous un bloc, là où elle a été arrachée ou là où elle a repoussé.
+const Essais = preload("res://tools/essais.gd")
 const Settings = preload("res://scripts/menus/user_settings.gd")
 const Catalog = preload("res://scripts/world/world_catalog.gd")
 const Generation = preload("res://scripts/terrain/world_generation.gd")
@@ -19,6 +20,7 @@ var checks := 0
 var failures := 0
 
 func _initialize() -> void:
+	Essais.du_test("workers")
 	call_deferred("_run")
 
 func check(ok: bool, label: String) -> void:
@@ -278,7 +280,7 @@ func _run() -> void:
 			first_same = first_same and first_terrain.zone_surface(zone) == result.surfaces[zone]
 	check(first_same and first_zones > 0, "the very first worlds: same ground from a worker, their grass left to the main thread (%d zones)" % first_zones)
 	# Dans le monde : les colonnes découvertes viennent des fils de calcul.
-	var fixture := "res://.godot/workers-%d.json" % Time.get_ticks_usec()
+	var fixture := "res://.godot/essais/tests/workers/workers.json"
 	var app: Control = load("res://scenes/main.tscn").instantiate()
 	app.settings = Settings.new(fixture)
 	app.catalog = Catalog.new(fixture + ".worlds")

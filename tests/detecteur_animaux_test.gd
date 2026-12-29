@@ -5,6 +5,7 @@ extends SceneTree
 # - Huit objets partout : onglet Animaux du Créatif (une case et son « + »), image, détails, carnet, en main et au sol.
 # - Dans un monde : la boussole en haut de l'écran tant qu'on en tient une, l'image de l'animal et sa distance ; l'aiguille
 #   suit le regard, à l'écran et en main ; une boussole d'une espèce ne montre qu'elle ; le choix gardé avec le monde.
+const Essais = preload("res://tools/essais.gd")
 const Generation = preload("res://scripts/terrain/world_generation.gd")
 const Detector = preload("res://scripts/animals/animal_detector.gd")
 const Inventory = preload("res://scripts/items/inventory.gd")
@@ -17,7 +18,7 @@ const MeshArrays = preload("res://scripts/terrain/mesh_arrays.gd")
 const AnimalSpecies = preload("res://scripts/animals/animal_species.gd")
 const Store = preload("res://scripts/world/world_store.gd")
 const WorldScene = preload("res://scenes/world.tscn")
-const FOLDER := "res://.godot/detecteur-test-monde"
+const FOLDER := "res://.godot/essais/tests/detecteur_animaux/detecteur-test-monde"
 const SEED := 2114718997
 var checks := 0
 var failures := 0
@@ -42,6 +43,7 @@ class FakeManager:
 	var families: Array = []
 
 func _initialize() -> void:
+	Essais.du_test("detecteur_animaux")
 	call_deferred("_run")
 
 func check(ok: bool, label: String) -> void:

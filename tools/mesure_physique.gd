@@ -12,7 +12,8 @@ const Rocks = preload("res://scripts/nature/rocks.gd")
 const Trees = preload("res://scripts/nature/trees.gd")
 const TreeParts = preload("res://scripts/nature/tree_parts.gd")
 const GroundItems = preload("res://scripts/items/ground_items.gd")
-const FOLDER := "res://.godot/mesure-physique-monde"
+const Essais = preload("res://tools/essais.gd")
+const FOLDER := "res://.godot/essais/mesure-physique/monde"
 const KIND_NAMES := ["pommier", "noisetier", "pin", "tilleul"]
 var w: Node3D
 var seed_value := 70621
@@ -114,7 +115,7 @@ func _run() -> void:
 	var part: String = args[0] if args.size() > 0 else "cailloux"
 	if args.size() > 1:
 		seed_value = int(args[1])
-	Store.delete_folder(FOLDER)
+	Essais.dossier("mesure-physique")
 	w = WorldScene.instantiate()
 	w.terrain_seed = seed_value
 	w.generation_options = load("res://scripts/terrain/world_generation.gd").defaults()
@@ -146,7 +147,7 @@ func _run() -> void:
 			await part_terrain()
 	root.remove_child(w)
 	w.free()
-	Store.delete_folder(FOLDER)
+	Essais.effacer("mesure-physique")
 	quit(0)
 
 # ---------------------------------------------------------------- Cailloux et rochers de la graine

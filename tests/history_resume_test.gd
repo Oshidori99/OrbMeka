@@ -1,8 +1,10 @@
 extends SceneTree
+const Essais = preload("res://tools/essais.gd")
 var checks := 0
 var failures := 0
 
 func _initialize() -> void:
+	Essais.du_test("history_resume")
 	call_deferred("_run")
 
 func check(ok: bool, description: String) -> void:
@@ -23,8 +25,8 @@ func _run() -> void:
 	root.size = Vector2i(1280,720)
 	var app: Control = load("res://scenes/main.tscn").instantiate()
 	# Réglages par défaut isolés : jamais ceux du joueur (user://settings.json).
-	app.settings = load("res://scripts/menus/user_settings.gd").new("res://.godot/test-default-settings.json")
-	app.catalog = load("res://scripts/world/world_catalog.gd").new("res://.godot/history-unused.json")
+	app.settings = load("res://scripts/menus/user_settings.gd").new("res://.godot/essais/tests/history_resume/test-default-settings.json")
+	app.catalog = load("res://scripts/world/world_catalog.gd").new("res://.godot/essais/tests/history_resume/history-unused.json")
 	app.catalog.worlds.append({"id":"test", "name":"Historique", "seed":456})
 	root.add_child(app)
 	current_scene = app
@@ -35,7 +37,7 @@ func _run() -> void:
 "):
 		if line.begins_with("0."):
 			titles.append(line)
-	check(titles.size() == 372 and titles[0].begins_with(str(ProjectSettings.get_setting("application/config/version")) + " ") and titles[-1].begins_with("0.0.1 "), "all %d versions shown latest to earliest" % titles.size())
+	check(titles.size() == 373 and titles[0].begins_with(str(ProjectSettings.get_setting("application/config/version")) + " ") and titles[-1].begins_with("0.0.1 "), "all %d versions shown latest to earliest" % titles.size())
 	check(titles.find("0.0.2.5.1 — Rappels de commandes") < titles.find("0.0.2.5 — Raccourcis et sélection"), "five-part patch number sorted correctly")
 	check(not is_instance_valid(app.active_world) and Input.mouse_mode == Input.MOUSE_MODE_VISIBLE, "history does not launch game or capture pointer")
 	await process_frame

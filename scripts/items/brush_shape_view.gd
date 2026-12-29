@@ -2,6 +2,8 @@ extends Control
 # 0.1.2.6 (#370) : le petit dessin de la forme, dans le panneau du pinceau (brush_menu.gd) : les vraies sous-cellules que prend
 # le geste (gesture_shapes.gd), vues un peu de côté, avec le personnage à la même échelle et, pour un passage, la suite en
 # transparent. Un cube ou un pavé se montre tourné et décalé, avec un viseur sur le bloc visé, et la ligne du regard s'il la suit.
+# 0.1.3.11 (#439) : pour le clic droit (placing), la forme posée : sur un sol plat ; un escalier descendant, au bord d'un trou.
+# Un escalier tourné ou décalé (#504) : le personnage est là d'où il part, à la vraie distance.
 # Les faces en un seul dessin de triangles, refait seulement quand quelque chose change.
 const Shapes = preload("res://scripts/terrain/gesture_shapes.gd")
 # Dessus, devant, droite.
@@ -21,6 +23,10 @@ const FAR_OFF := 8
 var shape := Shapes.CUBE
 var dims := Vector3i.ZERO
 var too_big := false
+# À régler avant show_shape : le clic droit ; la hauteur et la longueur d'une marche.
+var placing := false
+var one := Shapes.ONE
+var _shown_with := []
 var cells: Array[Vector3i] = []
 var ghosts: Array[Vector3i] = []
 # La suite en transparent : claire, ou foncée sur un thème clair.
@@ -44,14 +50,22 @@ var _shift := Vector2.ZERO
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
-# Un sol plat, et la matière pleine devant le joueur : de quoi demander ses sous-cellules à un passage.
+# Un sol plat, et la matière pleine devant le joueur (et là où va l'escalier) : de quoi demander ses sous-cellules à un passage.
 class Ground extends RefCounted:
+	var ahead := Vector3i.FORWARD
 	func density(point: Vector3i) -> float:
-		return 1.0 if point.z < 0 or point.y < 0 else -1.0
+		return 1.0 if point.z < 0 or point.y < 0 or point.x * ahead.x + point.z * ahead.z > 0 else -1.0
+
+# De quoi poser un escalier : un sol plat ; pour descendre, il s'arrête devant le joueur.
+class Floor extends RefCounted:
+	var edge := false
+	var ahead := Vector3i.FORWARD
+	func density(point: Vector3i) -> float:
+		return 1.0 if point.y < 0 and not (edge and point.x * ahead.x + point.z * ahead.z > 0) else -1.0
 
 # asked : la taille réglée, si le geste (size_shown) n'en prend qu'une partie : le reste en transparent.
 func show_shape(shape_id: String, size_shown: Vector3i, red: bool, asked := size_shown, turns := Vector2i.ZERO, offset := Vector3i.ZERO, looks := false) -> void:
-	if [shape_id, size_shown, red, asked, turns, offset, looks] == [shape, dims, too_big, _asked, _turns, _offset, _looks]:
+	if [shape_id, size_shown, red, asked, turns, offset, looks] == [shape, dims, too_big, _asked, _turns, _offset, _looks] and _shown_with == [placing, one]:
 		return
 	shape = shape_id
 	dims = size_shown
@@ -60,13 +74,16 @@ func show_shape(shape_id: String, size_shown: Vector3i, red: bool, asked := size
 	_turns = turns
 	_offset = offset
 	_looks = looks
+	_shown_with = [placing, one]
 	ghosts = []
 	cells = _cells(dims, Vector3i.ZERO, Vector2i.ZERO)
 	_low = _corner(cells, false)
 	_high = _corner(cells, true) + Vector3.ONE
 	if is_placed():
 		cells = _cells(dims, offset.clampi(-FAR_OFF, FAR_OFF), turns)
-	var more := Vector3i(dims.x, dims.y, maxi(asked.z, FOLLOWED)) if Shapes.is_passage(shape) else asked
+	# La suite d'un escalier : des marches entières, ni trop loin ni trop haut.
+	var followed := FOLLOWED if not is_stairs() else one.y * maxi(FOLLOWED / maxi(one.x, one.y), 1)
+	var more := Vector3i(dims.x, dims.y, maxi(asked.z, followed)) if Shapes.is_passage(shape) and not placing else asked
 	if more != dims:
 		var taken := {}
 		for cell in cells:
@@ -74,13 +91,25 @@ func show_shape(shape_id: String, size_shown: Vector3i, red: bool, asked := size
 		ghosts = _cells(more, offset.clampi(-FAR_OFF, FAR_OFF), turns).filter(func(cell: Vector3i) -> bool: return not taken.has(cell))
 	queue_redraw()
 
+func is_stairs() -> bool:
+	return shape in [Shapes.STAIRS_UP, Shapes.STAIRS_DOWN]
+
 func is_placed() -> bool:
 	return _turns != Vector2i.ZERO or _offset != Vector3i.ZERO or _looks
 
 # Comme dans la partie (world_terrain.gd, _shape_cells), devant un mur.
 func _cells(size_of: Vector3i, offset: Vector3i, turns: Vector2i) -> Array[Vector3i]:
+	if placing and Shapes.is_passage(shape):
+		var there := Floor.new()
+		there.edge = shape == Shapes.STAIRS_DOWN
+		there.ahead = Shapes.turned(Vector3i.FORWARD, Vector3i.FORWARD, turns)
+		return Shapes.stairs(shape, there, Vector3(0.1, 0.1, 0.1), [Vector3i.ZERO, Vector3i.ZERO], Vector3.FORWARD, Vector3i.FORWARD, size_of.x, size_of.z / one.y, 2, offset, turns.x, one)
+	if placing:
+		return Shapes.placed(Vector3i.ZERO, Vector3.UP, Vector3.FORWARD, size_of, Vector3i.FORWARD, offset, turns)
 	if Shapes.is_passage(shape):
-		return Shapes.passage(shape, Ground.new(), Vector3(0.1, 0.1, 0.1), Vector3.FORWARD, Vector3i(0, 0, -1), size_of, FAR_OFF + 2, offset, turns.x)
+		var wall := Ground.new()
+		wall.ahead = Shapes.turned(Vector3i.FORWARD, Vector3i.FORWARD, turns)
+		return Shapes.passage(shape, wall, Vector3(0.1, 0.1, 0.1), Vector3.FORWARD, Vector3i.FORWARD, size_of, FAR_OFF + 2, offset, turns.x, one)
 	return Shapes.cube(Vector3i.ZERO, Vector3.BACK, Vector3.FORWARD, size_of, offset, turns)
 
 static func _corner(which: Array[Vector3i], high: bool) -> Vector3:
@@ -99,13 +128,16 @@ func _draw() -> void:
 	redraws += 1
 	var low := _corner(cells, false)
 	var high := _corner(cells, true) + Vector3.ONE
-	# Les pieds : au sol, à gauche de la forme (un peu en avant s'il y a un viseur à voir).
+	# Les pieds : au sol, à gauche de la forme (un peu en avant s'il y a un viseur à voir) ; un escalier part d'eux.
 	var feet := Vector3(_low.x - 1.6, 0.0 if Shapes.is_passage(shape) else _low.y, _high.z + (1.0 if is_placed() else -0.5))
+	var from_feet := is_stairs() and is_placed()
+	if from_feet:
+		feet = Vector3(0.5, 0.0, 0.5)
 	var low_all := low.min(feet - Vector3(0.7, 0.0, 0.7))
 	var high_all := high.max(feet + Vector3(0.7, TALL, 0.7))
 	# Le milieu de la face visée.
 	var aimed := Vector3(0.5, 0.5, 0.0 if Shapes.is_passage(shape) else 1.0)
-	if is_placed():
+	if is_placed() and not from_feet:
 		low_all = low_all.min(aimed - Vector3(0.5, 0.5, 0.0))
 		high_all = high_all.max(aimed + Vector3(0.5, 0.5, 0.0))
 	for cell in ghosts:
@@ -122,12 +154,17 @@ func _draw() -> void:
 		box = Rect2(at, Vector2.ZERO) if corner == 0 else box.expand(at)
 	_zoom = minf((size.x - 4.0) / box.size.x, (size.y - 4.0) / box.size.y)
 	_shift = size * 0.5 - box.get_center() * _zoom
+	# L'escalier passe devant lui quand il va vers l'œil.
+	var behind := from_feet and posmod(_turns.x, 4) == 2
+	if behind:
+		_draw_person(feet)
 	_draw_cells(ghosts, GHOST.map(func(share: float) -> Color: return Color(ghost_color, share)), Color(ghost_color, 0.13))
 	_draw_cells(cells, RED if too_big else CLAY, Color(0.16, 0.06, 0.05, 0.55))
 	_draw_axes(low, high)
-	if is_placed():
+	if is_placed() and not from_feet:
 		_draw_aim(aimed, feet + Vector3(0.0, TALL * 0.87, 0.0))
-	_draw_person(feet)
+	if not behind:
+		_draw_person(feet)
 
 # Le bloc visé : son contour et une croix ; et le regard, en pointillé.
 func _draw_aim(aimed: Vector3, eyes: Vector3) -> void:
@@ -180,7 +217,7 @@ func _draw_cells(which: Array[Vector3i], colors: Array, edge: Color) -> void:
 
 # Largeur, hauteur, profondeur : un bord de la même couleur que la flèche de leur image.
 func _draw_axes(low: Vector3, high: Vector3) -> void:
-	if not shape in [Shapes.STAIRS_UP, Shapes.STAIRS_DOWN]:
+	if not is_stairs():
 		# Une boîte, peut-être tournée : ses trois bords du côté de l'œil, chacun de la couleur de la dimension qui s'y trouve.
 		var near := Vector3(high.x, low.y, high.z)
 		for dimension in 3:
@@ -191,14 +228,25 @@ func _draw_axes(low: Vector3, high: Vector3) -> void:
 			end[axis] = high.y if axis == Vector3.AXIS_Y else low[axis]
 			draw_line(_on_screen(near), _on_screen(end), AXES[dimension], maxf(size.y * 0.024, 2.0), true)
 		return
-	# Le bas de la première tranche et celui de la dernière (un escalier monte ou descend entre les deux).
-	var start := high.y - dims.y if shape == Shapes.STAIRS_DOWN else low.y
-	var end := low.y if shape == Shapes.STAIRS_DOWN else high.y - dims.y
-	var corner := Vector3(high.x, start, high.z)
+	# Un escalier : le bord du coin le plus proche de l'œil, à la hauteur de la marche qui s'y trouve ; de là, la largeur, la longueur
+	# (qui monte ou descend jusqu'à l'autre bout) et, creusé, la hauteur du passage. Plein : les bords du pied, ou du dessus.
+	var down := shape == Shapes.STAIRS_DOWN
+	var start := (high.y if down else low.y) if placing else (high.y - dims.y if down else low.y)
+	var end := (low.y + one.x if down else low.y) if placing else (low.y if down else high.y - dims.y)
+	var ahead := Shapes.turned(Vector3i.FORWARD, Vector3i.FORWARD, _turns)
+	var along := absi(ahead.z) * 2
+	var first_near: bool = ahead[along] < 0
+	var corner := Vector3(high.x, start if first_near else end, high.z)
+	var side := corner
+	side[2 - along] = low[2 - along]
+	var far := corner
+	far[along] = low[along]
+	far.y = end if first_near else start
 	var wide := maxf(size.y * 0.024, 2.0)
-	draw_line(_on_screen(Vector3(low.x, start, high.z)), _on_screen(corner), AXES[0], wide, true)
-	draw_line(_on_screen(corner), _on_screen(Vector3(high.x, end, low.z)), AXES[2], wide, true)
-	draw_line(_on_screen(corner), _on_screen(corner + Vector3.UP * dims.y), AXES[1], wide, true)
+	draw_line(_on_screen(side), _on_screen(corner), AXES[0], wide, true)
+	draw_line(_on_screen(corner), _on_screen(far), AXES[2], wide, true)
+	if not placing:
+		draw_line(_on_screen(corner), _on_screen(corner + Vector3.UP * dims.y), AXES[1], wide, true)
 
 func _draw_person(feet: Vector3) -> void:
 	var ground: PackedVector2Array = []

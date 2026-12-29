@@ -8,6 +8,7 @@ extends SceneTree
 # - Frappé : un éclat (flash) et un recul ; battu : sa viande au sol. Un piranha reste dans l'eau, son filet flotte.
 # - Viandes : objets complets (catalogue Nourriture, icône, poids, nourriture crue 25 / cuite 40, carnet) ; cuisson au
 #   feu en 6 s.
+const Essais = preload("res://tools/essais.gd")
 const Generation = preload("res://scripts/terrain/world_generation.gd")
 const SmoothTerrain = preload("res://scripts/terrain/smooth_terrain.gd")
 const Species = preload("res://scripts/animals/animal_species.gd")
@@ -21,7 +22,7 @@ const GroundItems = preload("res://scripts/items/ground_items.gd")
 const Store = preload("res://scripts/world/world_store.gd")
 const WorldScript = preload("res://scripts/world/world.gd")
 const WorldScene = preload("res://scenes/world.tscn")
-const FOLDER := "res://.godot/hostiles-test-monde"
+const FOLDER := "res://.godot/essais/tests/hostiles/hostiles-test-monde"
 const SEED := 1864659616
 const DT := 1.0 / 30.0
 var checks := 0
@@ -29,6 +30,7 @@ var failures := 0
 var w: Node3D
 
 func _initialize() -> void:
+	Essais.du_test("hostiles")
 	call_deferred("_run")
 
 func check(ok: bool, label: String) -> void:

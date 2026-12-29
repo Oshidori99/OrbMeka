@@ -1,12 +1,13 @@
 extends SceneTree
 # 0.0.5 : dossier du monde, sauvegarde des différences, rechargement (deux processus), migration,
 # duplication, suppression, fichiers illisibles.
+const Essais = preload("res://tools/essais.gd")
 const Catalog = preload("res://scripts/world/world_catalog.gd")
 const Store = preload("res://scripts/world/world_store.gd")
 const Zones = preload("res://scripts/terrain/world_zones.gd")
 const WorldScene = preload("res://scenes/world.tscn")
-const PATH := "res://.godot/world-save-test.json"
-const OLD_PATH := "res://.godot/world-save-old-test.json"
+const PATH := "res://.godot/essais/tests/world_save/world-save-test.json"
+const OLD_PATH := "res://.godot/essais/tests/world_save/world-save-old-test.json"
 const PLACED := Vector3i(20, 0, 20)
 var checks := 0
 var failures := 0
@@ -49,8 +50,8 @@ func _run() -> void:
 	if OS.get_cmdline_user_args().has("--verify"):
 		_verify_restart()
 		return
-	clean(PATH)
-	clean(OLD_PATH)
+	# Seulement au premier lancement : le deuxième programme relit ces fichiers.
+	Essais.du_test("world_save")
 	var catalog := Catalog.new(PATH)
 	var item: Dictionary = catalog.create_world("Sauvegardé", "1234")
 	var folder: String = catalog.world_folder(item.id)

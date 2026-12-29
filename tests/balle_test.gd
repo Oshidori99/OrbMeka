@@ -6,6 +6,7 @@ extends SceneTree
 #   s'arrête au sol (jamais en l'air) ; dans l'eau, elle flotte ; enregistrée même en l'air ou tenue par un animal.
 # - Nekoshi court après, joue, la rapporte ; un écureuil et un renard jouent aussi, jamais fâchés ; pas les sphères, le pic,
 #   les hostiles ; un animal qui a peur la lâche ; ramassée, ils s'arrêtent ; la pelote agitée marche pour les trois.
+const Essais = preload("res://tools/essais.gd")
 const Generation = preload("res://scripts/terrain/world_generation.gd")
 const Species = preload("res://scripts/animals/animal_species.gd")
 const Animals = preload("res://scripts/animals/animals.gd")
@@ -20,7 +21,7 @@ const ObjectDetector = preload("res://scripts/items/object_detector.gd")
 const Pelote = preload("res://scripts/animals/pelote.gd")
 const ThrownBall = preload("res://scripts/animals/thrown_ball.gd")
 const WorldScene = preload("res://scenes/world.tscn")
-const FOLDER := "res://.godot/balle-test-monde"
+const FOLDER := "res://.godot/essais/tests/balle/balle-test-monde"
 const SEED := 2114718997
 const DT := 1.0 / 30.0
 var checks := 0
@@ -28,6 +29,7 @@ var failures := 0
 var w: Node3D
 
 func _initialize() -> void:
+	Essais.du_test("balle")
 	call_deferred("_run")
 
 func check(ok: bool, label: String) -> void:

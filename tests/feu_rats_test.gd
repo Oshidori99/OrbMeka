@@ -4,6 +4,7 @@ extends SceneTree
 #   ne les éloigne pas, mais ils la contournent ;
 # - debout dans un feu allumé, le joueur brûle (Survie seulement) ;
 # - sphères plus difficiles : 40 vies, plus rapides, elles visent là où il va.
+const Essais = preload("res://tools/essais.gd")
 const Generation = preload("res://scripts/terrain/world_generation.gd")
 const Species = preload("res://scripts/animals/animal_species.gd")
 const Animals = preload("res://scripts/animals/animals.gd")
@@ -11,7 +12,7 @@ const Inventory = preload("res://scripts/items/inventory.gd")
 const Store = preload("res://scripts/world/world_store.gd")
 const WorldScript = preload("res://scripts/world/world.gd")
 const WorldScene = preload("res://scenes/world.tscn")
-const FOLDER := "res://.godot/feu-rats-test-monde"
+const FOLDER := "res://.godot/essais/tests/feu_rats/feu-rats-test-monde"
 const SEED := 1864659616
 const DT := 1.0 / 30.0
 var checks := 0
@@ -21,6 +22,7 @@ var spot := Vector2.ZERO
 var bites := 0
 
 func _initialize() -> void:
+	Essais.du_test("feu_rats")
 	call_deferred("_run")
 
 func check(ok: bool, label: String) -> void:

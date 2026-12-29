@@ -1,13 +1,14 @@
 extends SceneTree
 # 0.0.9.45 (#395) : la nuit, l'écureuil et le pic dorment DANS leur nid ou leur loge dès qu'on le voit (plus besoin
 # d'attendre qu'il soit fini), même la première fois qu'on arrive dans leur coin, et même posés avec un œuf du Créatif.
+const Essais = preload("res://tools/essais.gd")
 const Generation = preload("res://scripts/terrain/world_generation.gd")
 const Species = preload("res://scripts/animals/animal_species.gd")
 const Animals = preload("res://scripts/animals/animals.gd")
 const Store = preload("res://scripts/world/world_store.gd")
 const DayNight = preload("res://scripts/nature/day_night.gd")
 const WorldScene = preload("res://scenes/world.tscn")
-const FOLDER := "res://.godot/nids-nuit-test-monde"
+const FOLDER := "res://.godot/essais/tests/nids_nuit/nids-nuit-test-monde"
 const SEED := 2114718997
 const DT := 1.0 / 30.0
 var checks := 0
@@ -17,6 +18,7 @@ var manager
 var around := Vector2.ZERO
 
 func _initialize() -> void:
+	Essais.du_test("nids_nuit")
 	call_deferred("_run")
 
 func check(ok: bool, label: String) -> void:

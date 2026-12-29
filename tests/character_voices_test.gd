@@ -2,6 +2,7 @@ extends SceneTree
 # 0.0.4.12 : choisir un personnage le fait parler (humains : synthèse vocale du système, plus aiguë
 # pour les jeunes, phrases selon l'âge) ou crier (animaux : cris fabriqués par le jeu).
 # Volume : Paramètres → Son → Volumes.
+const Essais = preload("res://tools/essais.gd")
 const Settings = preload("res://scripts/menus/user_settings.gd")
 const CharacterPreview = preload("res://scripts/player/character_preview.gd")
 const Voices = preload("res://scripts/player/character_voices.gd")
@@ -9,6 +10,7 @@ var checks := 0
 var failures := 0
 
 func _initialize() -> void:
+	Essais.du_test("character_voices")
 	call_deferred("_run")
 
 func check(ok: bool, label: String) -> void:
@@ -46,7 +48,7 @@ func _run() -> void:
 	check(Settings.SPECS.character_volume.default == 80.0 and "character_volume" in Settings.GENERAL_KEYS and Settings.menu_of("character_volume") == "general", "Volume des personnages: 80 %, general settings")
 	check(ProjectSettings.get_setting("audio/general/text_to_speech") == true, "system text to speech enabled")
 	# Choisir dans Paramètres → Personnage.
-	var fixture := "res://.godot/character-voices-%d.json" % Time.get_ticks_usec()
+	var fixture := "res://.godot/essais/tests/character_voices/character-voices.json"
 	var settings := Settings.new(fixture)
 	var app: Control = load("res://scenes/main.tscn").instantiate()
 	app.settings = settings

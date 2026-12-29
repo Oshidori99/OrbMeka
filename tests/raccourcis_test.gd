@@ -107,11 +107,15 @@ func forget() -> void:
 	Launcher.notes = ""
 	Folders.during = ""
 	Folders.still = false
+	Repair.running = Callable()
 	Shortcuts.last_error = ""
 
 # Deux instances sur un PC neuf : « Aventure », avec deux mondes, et « Famille », avec le sien.
 func fresh() -> void:
 	forget()
+	# Aucun programme ouvert, pour « Réparer » : un vrai OrbMeka.exe (d'un autre essai, ou du joueur) qui s'ouvre ou se ferme entre deux de ses regards faisait un faux
+	# échec. Rendu dans forget : gardée jusqu'à la fermeture, cette fonction fait tomber Godot.
+	Repair.running = func() -> Dictionary: return {}
 	turn += 1
 	var place := trial.path_join(str(turn))
 	Instances.common = place.path_join("Godot/app_userdata/OrbMeka")
@@ -149,10 +153,11 @@ func state(file: String) -> String:
 	return Shortcuts.find(at(file)).state
 
 # Ouvert sans partage, comme certains antivirus ; le moteur ne sait pas le faire. Le numéro du programme (lancé ici, arrêté ici), ou -1.
+# Il recommence tant qu'il ne l'a pas : la boucle d'ici ouvre aussi le fichier pour regarder, et au même instant Windows le lui refusait (1 passage sur 20).
 func hold_alone(file: String) -> int:
 	if not inside(file):
 		return -1
-	var pid := OS.create_process("powershell", ["-NoProfile", "-NonInteractive", "-Command", "$f = [IO.File]::Open('%s', 'Open', 'Read', 'None'); Start-Sleep -Seconds 60" % file.replace("'", "''")])
+	var pid := OS.create_process("powershell", ["-NoProfile", "-NonInteractive", "-Command", "while (-not $f) { try { $f = [IO.File]::Open('%s', 'Open', 'Read', 'None') } catch { Start-Sleep -Milliseconds 7 } }; Start-Sleep -Seconds 60" % file.replace("'", "''")])
 	for time in range(300):
 		if FileAccess.open(file, FileAccess.READ) == null:
 			return pid

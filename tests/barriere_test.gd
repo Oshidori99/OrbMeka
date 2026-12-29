@@ -3,6 +3,7 @@ extends SceneTree
 # chose du jeu, et un mur invisible qu'on ne passe jamais : à pied, en courant, en sautant, à la nage, en volant (le plus
 # vite et le plus haut possible), en creusant, dans les coins ; ni les animaux, ni ce qu'on lance ou pose, ni les arbres
 # abattus, les hauts coupés et les branches, couronne et feuilles comprises.
+const Essais = preload("res://tools/essais.gd")
 const Generation = preload("res://scripts/terrain/world_generation.gd")
 const SmoothTerrain = preload("res://scripts/terrain/smooth_terrain.gd")
 const TestTerrain = preload("res://scripts/terrain/test_terrain.gd")
@@ -20,6 +21,7 @@ var world: Node3D
 var player: CharacterBody3D
 
 func _initialize() -> void:
+	Essais.du_test("barriere")
 	call_deferred("_run")
 
 func check(ok: bool, label: String) -> void:
@@ -549,13 +551,13 @@ func _new_trees() -> void:
 
 # Depuis l'accueil : entrer, tout changer, ressortir, revenir : rien d'écrit, rien de gardé, la liste des mondes intacte.
 func _entry() -> void:
-	var list_path := "res://.godot/catalog-monde-test-%d.json" % Time.get_ticks_usec()
+	var list_path := "res://.godot/essais/tests/barriere/catalog-monde-test.json"
 	var catalog: RefCounted = load("res://scripts/world/world_catalog.gd").new(list_path)
 	var mine: Dictionary = catalog.create_world("Mon monde")
 	var before := FileAccess.get_file_as_string(list_path)
 	var user_files := _files("user://")
 	var app: Control = load("res://scenes/main.tscn").instantiate()
-	app.settings = load("res://scripts/menus/user_settings.gd").new("res://.godot/test-default-settings.json")
+	app.settings = load("res://scripts/menus/user_settings.gd").new("res://.godot/essais/tests/barriere/test-default-settings.json")
 	app.catalog = catalog
 	root.add_child(app)
 	current_scene = app

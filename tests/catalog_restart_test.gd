@@ -1,6 +1,7 @@
 extends SceneTree
+const Essais = preload("res://tools/essais.gd")
 const Catalog = preload("res://scripts/world/world_catalog.gd")
-const PATH := "res://.godot/catalog-restart-test.json"
+const PATH := "res://.godot/essais/tests/catalog_restart/catalog-restart-test.json"
 
 func _initialize() -> void:
 	if OS.get_cmdline_user_args().has("--verify"):
@@ -12,8 +13,8 @@ func _initialize() -> void:
 		print("PASS: second process restores world name, seed and developer mode after first process exits")
 		quit(0)
 		return
-	# Fichier de test seulement (.godot/) : un reste d'une exécution interrompue est remplacé.
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
+	# Seulement au premier lancement : le deuxième programme relit ces fichiers.
+	Essais.du_test("catalog_restart")
 	var catalog := Catalog.new(PATH)
 	var item: Dictionary = catalog.create_world("Persistant après fermeture")
 	if not item.is_empty() and not catalog.enable_developer_mode(item.id):

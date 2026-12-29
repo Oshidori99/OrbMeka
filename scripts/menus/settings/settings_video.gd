@@ -2,9 +2,13 @@ extends "res://scripts/menus/settings/settings_sound.gd"
 # Paramètres → Vidéo. Sous-menus (0.1.2.1, #424) : l'ancienne catégorie « Jeu » (14 réglages) est coupée en Qualité, Distances,
 # Herbe et ombres, Images par seconde (les coordonnées vont avec la Carte) ; « Menus » regroupe la taille et les couleurs des menus.
 
+# « Écran » (0.1.3.11, #505, demande de l'utilisateur : tout en haut, « Fenêtre » à un clic) : seulement là où le jeu a son plein écran (video_pages).
 const VIDEO_PAGES := {
+	"Écran": ["reglage_ecran", {
+		"Écran": {"keys": ["window_mode"], "help": ["", "« Basculer » : juste pour maintenant, comme F11. Tenir Échap : sortir du plein écran.", "Fenêtre : le jeu garde son cadre, sa taille et sa place. Plein écran : il prend tout l'écran où il se trouve. Ce choix s'applique tout de suite, et chaque fois que le jeu s'ouvre. « Basculer » et F11 passent de l'un à l'autre juste pour maintenant ; Échap tenu une seconde sort du plein écran (à l'accueil, un appui court suffit). Le choix reprend au prochain lancement, ou en rouvrant un monde après la partie."]},
+	}],
 	"Qualité": ["reglage_qualite", {
-		"Qualité": {"keys": ["quality", "antialiasing", "resolution_3d", "resolution_mode"], "help": ["", "Qualité d'affichage, bords lisses et netteté.", "Qualité d'affichage : Ultra rapide (pour les PC les plus faibles : vue à 5 zones, aucune ombre, rendu 3D à 65 %), Performance (rapide ; arbres simplifiés dès 28 m), Équilibré, Beauté (16 zones, lointain +24) ou Magnifique (le plus joli, pour un PC rapide ; 24 zones, lointain +40, arbres détaillés jusqu'à 64 m ; déconseillé sur le Web) règle d'un coup les distances, l'herbe, les ombres et l'anticrénelage ; Personnalisé dès qu'on en change un. Anticrénelage : bords lisses ; Léger (Équilibré) presque gratuit, Moyen et Fort plus lisses mais plus lents. Résolution 3D : moins = plus rapide mais plus flou (l'interface reste nette) ; agrandie Nette : moins floue (75 % nette en Performance)."]},
+		"Qualité": {"keys": ["quality", "antialiasing", "resolution_3d", "resolution_mode"], "help": ["", "Qualité d'affichage, bords lisses et netteté.", "Qualité d'affichage : Ultra rapide (pour les PC les plus faibles : vue à 5 zones, aucune ombre, rendu 3D à 65 %), Performance (rapide ; arbres simplifiés dès 28 m), Équilibré, Beauté (16 zones, lointain +24) ou Magnifique (le plus joli, pour un PC rapide ; 24 zones, lointain +40, arbres détaillés jusqu'à 64 m ; déconseillé sur le Web) règle d'un coup les distances, l'herbe, les ombres et l'anticrénelage ; Personnalisé dès qu'on en change un : ces réglages-là sont gardés, et le choisir plus tard les remet. Anticrénelage : bords lisses ; Léger (Équilibré) presque gratuit, Moyen et Fort plus lisses mais plus lents. Résolution 3D : moins = plus rapide mais plus flou (l'interface reste nette) ; agrandie Nette : moins floue (75 % nette en Performance)."]},
 	}],
 	"Distances": ["reglage_distances", {
 		"Distances": {"keys": ["view_distance", "far_extra", "fov"], "help": ["", "Jusqu'où on voit, et champ de vision.", "Distance d’affichage : nombre de zones de 8 m affichées autour du joueur, comptées à l'horizontale (le sol reste visible même très haut ; moins = plus rapide, surtout sur le Web). Distance lointaine : relief simplifié (sans herbe) en plus de la distance d'affichage (+16 : jusqu'à 16 zones plus loin), pour voir loin sans ralentir (+0 : rien). Champ de vision de la caméra en partie, en degrés (60° par défaut : tailles proches du réel ; plus large, tout paraît plus petit et plus loin)."]},
@@ -33,13 +37,66 @@ const VIDEO_PAGES := {
 }
 
 func _build_video_section(parent: Node) -> void:
-	_build_category_pages("video", VIDEO_PAGES)
+	_build_category_pages("video", video_pages(FullScreen.offered()))
+	_dress_full_screen()
+	_watch_full_screen()
 	# 0.0.3.11 : la taille des menus ne change pas pendant qu'on règle (la barre resterait sous la souris) : elle s'applique
 	# en quittant Paramètres ou avec ce bouton.
 	layout_apply_button = _button("Appliquer la taille des menus", settings_pages.video.Menus.box, apply_layout)
 	layout_apply_button.disabled = true
 	_build_fps_trial()
 	_common_note(parent)
+
+static func video_pages(whole_screen: bool) -> Dictionary:
+	var list := VIDEO_PAGES.duplicate(true)
+	if not whole_screen:
+		list.erase("Écran")
+	return list
+
+var switch_screen_button: Button
+# Deux grands choix, une image chacun.
+const SCREEN_IMAGES := {"window": "reglage_fenetre", "full": "reglage_plein_ecran"}
+
+func _dress_full_screen() -> void:
+	var choices: Dictionary = choice_buttons.get(FullScreen.KEY, {})
+	for option: String in choices:
+		_dress_screen_button(choices[option], SCREEN_IMAGES[option])
+	if not choices.is_empty():
+		_add_switch_screen()
+
+func _dress_screen_button(button: Button, image: String) -> void:
+	button.icon = MenuImages.texture(image)
+	button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	button.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+	button.add_theme_constant_override("icon_max_width", 60)
+	button.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_min_size(button, Vector2(112, 0))
+
+# « Basculer » : pour maintenant, le réglage ne change pas. Sur la même ligne que les deux choix, tout à gauche (demande de l'utilisateur).
+func _add_switch_screen() -> void:
+	var row: Control = choice_buttons[FullScreen.KEY].window.get_parent()
+	switch_screen_button = _button("Basculer", row, func() -> void:
+		if FullScreen.current != null:
+			FullScreen.current.toggle())
+	switch_screen_button.tooltip_text = "Juste pour maintenant : ton réglage ne change pas"
+	_dress_screen_button(switch_screen_button, "reglage_basculer")
+	row.move_child(switch_screen_button, 0)
+	# Le nom du réglage, contre ses deux choix.
+	var label: RichTextLabel = row.get_child(1)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+
+func _watch_full_screen() -> void:
+	if FullScreen.current != null:
+		FullScreen.current.refuses = _keeps_full_screen_key
+		FullScreen.current.playing = func() -> bool: return is_instance_valid(active_world) or page == "loading"
+
+# Une touche en train d'être choisie (Contrôles) : F11 n'est pas pour elle.
+func _keeps_full_screen_key() -> bool:
+	if capturing_action.is_empty():
+		return false
+	settings_message.text = "F11 est gardée pour le plein écran : appuyez sur une autre touche."
+	return true
 
 # --- 0.1.2.2 (#426) : bouton « Tester », juste à droite de la barre des images par seconde (fps_trial.gd) ---
 func _build_fps_trial() -> void:

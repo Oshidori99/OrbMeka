@@ -383,8 +383,8 @@ Coupée en deux le 27.12, avec son accord : « Joueurs », le seul qui touche au
 **Finitions :**
 
 - [x] **Rapport de plantage** (#313) : contenu décidé avec l'utilisateur (26.12), dans l'issue. À l'ouverture, le texte du rapport s'affiche tout de suite, et un bouton ouvre l'explorateur sur son fichier.
-- Pinceau, le clic droit (#439) : passé en 0.1.6, avec les petits angles et les pentes (son accord, 27.12 ; les mêmes fichiers).
-- Pas de croix dans le menu pause (choix du 25.12) : on ne quitte le jeu que depuis son accueil, jamais d'un clic pendant une partie.
+- Pinceau, le clic droit : dans la 0.1.3.11 (#504, sa demande du 29.12). Les petits angles et les pentes restent en 0.1.6 (#439).
+- Croix dans la pause : refusée le 25.12, puis voulue par lui (28 et 29.12), en plein écran seulement ; voir la 0.1.3.11.
 - [x] Paramètres : une petite flèche « › » à droite d'un dossier, qui montre tous ses réglages sur une page (« Tout voir »), séparés par de petits traits, comme dans les commandes (#446, idée de
       l'utilisateur, 25.12) : Attributs, Vidéo, Son et Paramètres généraux.
 - [x] Mes mondes, jeu principal : le bouton « Créer un sous-dossier » n'est qu'un « + » ; y mettre un dossier avec un plus vert, comme dans les instances (demande de l'utilisateur, 25.12 ; image
@@ -406,14 +406,20 @@ Publié le 29.12.2026 (tag bureau-0.3, dans la Release de la 0.1.3.10). Notes : 
 
 ## 0.1.3.11 : fin de la série
 
-Tous les tests GitHub. À décider avec lui : si elle a un panneau d'attention.
+Tous les tests GitHub. Pas de panneau d'attention : rien ne change de place (son choix, 29.12 ; ne plus le demander). OrbMeka Bureau reste en 0.3.
 
 - [x] **Côté jeu, déjà codé, à écrire dans ses notes** : raccourcis dans « Mes mondes » (#451) ; apparence « Automatique » (#485) ; un message si l'enregistrement rate en quittant un monde pour un autre.
-- [ ] **Vidéo** (#489) : retrouver ses réglages « Personnalisé » après avoir essayé une autre qualité (son choix, 28.12).
-- [ ] **Quitter** (#494) : plus de « Quitter le jeu » dans la pause ; une croix rouge quand la souris monte tout en haut. Conseillé avec #489.
-- [ ] **Dossier `.godot` rangé** (demande de l'utilisateur, 26.12) : des chemins de dossiers clairs, plus rien en vrac. Déjà fait : les images par version du jeu
-      (`.godot/essais/captures/<version>/<sujet>/`), 10 360 restes de tests par test (`.godot/essais/tests/vieux-restes/`, ancienne place dans `liste.txt`). À faire : 107 fichiers de tests écrivent
-      encore dans `res://.godot/` directement ; les faire écrire dans `res://.godot/essais/tests/<test>/`, vidé à chaque lancement (tools/essais.gd), et un test qui le vérifie.
+- [x] **Vidéo** (#489) : retrouver ses réglages « Personnalisé » après avoir essayé une autre qualité (son choix, 28.12).
+- [x] **Plein écran** (#505, ses choix, 29.12), Windows seulement : une page « Écran », tout en haut de Vidéo. « Fenêtre » ou « Plein écran » est enregistré ; « Basculer », F11 et Échap changent seulement maintenant. Échap : un appui court à l'accueil, tenu une seconde ailleurs (un appui court ouvre la pause, comme avant).
+- [x] **Quitter** (#494) : plus de « Quitter le jeu » dans la pause ni à bout de forces. En plein écran seulement, une croix rouge quand la souris monte tout en haut ; elle enregistre avant de fermer.
+- [x] **Escaliers, souris et limites** (#504, ses demandes, 29.12) : escaliers tournés, placés, marches réglées, aussi à la souris ; « Placer à la souris » pour toutes les formes ; onglet droit fait comme le gauche ; 2048 sous-cellules par geste en Créatif ;
+      40 000 points sculptés par monde. Presque plus de limites : #508, en 0.1.5.
+- [x] **Pinceau, clic droit** (#504, sa demande, 29.12) : tout ce qu'a le clic gauche, sauf ses actions. « Matières différentes » : la case choisie, puis celles à sa droite, en boucle, un seul tour.
+- [x] **Raccourcis de mondes avec les vrais programmes** (#497) : ouvrir, quitter, revenir, enlever, avec OrbMeka Bureau 0.3 publié.
+- Passés en 0.1.4 (29.12) : qualités vidéo avec un nom (#488), fenêtre retenue (#507), « Dernière sauvegarde : il y a 4 min » (partie de #196).
+- [x] **Dossier `.godot` rangé** (#506, demande de l'utilisateur, 26.12) : des chemins de dossiers clairs, plus rien en vrac. Déjà fait : les images par version du jeu
+      (`.godot/essais/captures/<version>/<sujet>/`), 10 360 restes de tests par test (`.godot/essais/tests/vieux-restes/`, ancienne place dans `liste.txt`). Fait en 0.1.3.11 : chaque test
+      écrit dans `res://.godot/essais/tests/<test>/`, vidé à chaque lancement (tools/essais.gd, `du_test`), et tests/outils_ranges_test.gd le vérifie.
 
 ## Plus tard, hors de la série
 

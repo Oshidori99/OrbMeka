@@ -1,10 +1,12 @@
 extends SceneTree
 # 0.1.1.1 (#417) : le décor de la série à l'accueil : « 0.1 » en pierre, deux lignes pâles dessous (0.1.2.4 : plus de frise d'images) ;
 # toujours visible à côté du menu (aux deux bouts du tour de tête de la caméra), Nekoshi et l'écureuil devant.
+const Essais = preload("res://tools/essais.gd")
 var checks := 0
 var failures := 0
 
 func _initialize() -> void:
+	Essais.du_test("accueil_serie")
 	call_deferred("_run")
 
 func check(ok: bool, label: String) -> void:
@@ -26,8 +28,8 @@ func seen(camera: Camera3D, node: VisualInstance3D) -> Rect2:
 func _run() -> void:
 	root.size = Vector2i(1280, 720)
 	var app: Control = load("res://scenes/main.tscn").instantiate()
-	app.settings = load("res://scripts/menus/user_settings.gd").new("res://.godot/accueil-serie-test-reglages.json")
-	app.catalog = load("res://scripts/world/world_catalog.gd").new("res://.godot/accueil-serie-test-mondes.json")
+	app.settings = load("res://scripts/menus/user_settings.gd").new("res://.godot/essais/tests/accueil_serie/accueil-serie-test-reglages.json")
+	app.catalog = load("res://scripts/world/world_catalog.gd").new("res://.godot/essais/tests/accueil_serie/accueil-serie-test-mondes.json")
 	root.add_child(app)
 	current_scene = app
 	await process_frame
@@ -109,7 +111,7 @@ func _run() -> void:
 	check(grounded, "arbres et rochers posés au sol")
 	app.queue_free()
 	await process_frame
-	for file in ["res://.godot/accueil-serie-test-reglages.json", "res://.godot/accueil-serie-test-mondes.json"]:
+	for file in ["res://.godot/essais/tests/accueil_serie/accueil-serie-test-reglages.json", "res://.godot/essais/tests/accueil_serie/accueil-serie-test-mondes.json"]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(file))
 	print("RESULT: %d home series checks, %d failures" % [checks, failures])
 	quit(1 if failures > 0 else 0)

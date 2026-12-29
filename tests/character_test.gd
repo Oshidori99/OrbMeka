@@ -2,12 +2,14 @@ extends SceneTree
 # 0.0.3.16 : Paramètres → Personnage (entre Contrôles et Attributs) ; 0.0.3.22 : trois peaux
 # (claire, brune, foncée) pour les humains, animaux en bas ; choix dans personnage.json, repris en partie.
 # 0.0.3.23 : enfants de 9 et 14 ans (à la place de « boy » et « girl ») et quatre animaux, en 3D.
+const Essais = preload("res://tools/essais.gd")
 const Settings = preload("res://scripts/menus/user_settings.gd")
 const CharacterPreview = preload("res://scripts/player/character_preview.gd")
 var checks := 0
 var failures := 0
 
 func _initialize() -> void:
+	Essais.du_test("character")
 	call_deferred("_run")
 
 func check(ok: bool, label: String) -> void:
@@ -27,7 +29,7 @@ func _run() -> void:
 	var tall := func(id: String) -> float: return CharacterPreview.CHARACTERS[id].height
 	check(tall.call("boy9") < tall.call("boy14") and tall.call("boy14") < tall.call("man") and tall.call("girl9") < tall.call("girl14") and tall.call("girl14") < tall.call("woman"), "9-year-olds smaller than 14-year-olds, smaller than adults")
 	check(Settings.new().file_path("character") == "user://parametres/personnage.json", "player file named after the menu")
-	var fixture := "res://.godot/character-test-%d.json" % Time.get_ticks_usec()
+	var fixture := "res://.godot/essais/tests/character/character-test.json"
 	var settings := Settings.new(fixture)
 	check(settings.values.character == "boy14", "Garçon 14 ans by default")
 	var app: Control = load("res://scenes/main.tscn").instantiate()

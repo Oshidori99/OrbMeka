@@ -1,12 +1,14 @@
 extends SceneTree
 # 0.0.3.24 : courir (touche R par défaut, maintenue) : plus rapide dans chaque direction ;
 # vitesses réglables dans Attributs → Courir ; se baisser l'emporte sur courir.
+const Essais = preload("res://tools/essais.gd")
 const Settings = preload("res://scripts/menus/user_settings.gd")
 const Controls = preload("res://scripts/menus/controls.gd")
 var checks := 0
 var failures := 0
 
 func _initialize() -> void:
+	Essais.du_test("run")
 	call_deferred("_run")
 
 func check(ok: bool, label: String) -> void:
@@ -71,7 +73,7 @@ func _run() -> void:
 	root.remove_child(world)
 	world.queue_free()
 	# Paramètres : catégorie Courir sous Marche, touche dans Contrôles.
-	var fixture := "res://.godot/run-test-%d.json" % Time.get_ticks_usec()
+	var fixture := "res://.godot/essais/tests/run/run-test.json"
 	var settings := Settings.new(fixture)
 	var app: Control = load("res://scenes/main.tscn").instantiate()
 	app.settings = settings

@@ -1,4 +1,5 @@
 extends SceneTree
+const Essais = preload("res://tools/essais.gd")
 const Generation = preload("res://scripts/terrain/world_generation.gd")
 const Terrain = preload("res://scripts/terrain/smooth_terrain.gd")
 const Catalog = preload("res://scripts/world/world_catalog.gd")
@@ -11,6 +12,7 @@ func check(ok: bool, label: String) -> void:
 		failures += 1
 		push_error("FAIL: " + label)
 func _initialize() -> void:
+	Essais.du_test("custom_generation")
 	call_deferred("_run")
 func _run() -> void:
 	for source in ["res://scripts/terrain/world_generation.gd.uid","res://tests/custom_generation_test.gd.uid","res://tests/custom_world_menu_test.gd.uid"]:
@@ -109,7 +111,7 @@ func _run() -> void:
 			var at := Vector2i(roundi(form.center.x*2),roundi(form.center.y*2))
 			check(deep.ground_height(at) >= -7.0 and deep.ground_height(at) <= -4.0, "huge pit goes down into the stone (2 to 3 blocks under the local relief, version 2 and later)")
 			check(deep.density(Vector3i(at.x,-10,at.y)) <= 0.0 and deep.solid(Vector3i(at.x,-16,at.y)), "stone exposed, mother_rock remains solid")
-	var path := "res://.godot/custom-generation-%d.json" % Time.get_ticks_usec()
+	var path := "res://.godot/essais/tests/custom_generation/custom-generation.json"
 	var catalog := Catalog.new(path)
 	var item: Dictionary = catalog.create_world("Personnalisé","123","default",false,options)
 	check(not item.is_empty(), "custom world created")

@@ -8,6 +8,7 @@ const Catalog = preload("res://scripts/world/world_catalog.gd")
 const Inventory = preload("res://scripts/items/inventory.gd")
 const Controls = preload("res://scripts/menus/controls.gd")
 const Store = preload("res://scripts/world/world_store.gd")
+const Essais = preload("res://tools/essais.gd")
 var checks := 0
 var failures := 0
 
@@ -26,7 +27,7 @@ func _run() -> void:
 	check(Controls.ACTIONS.has("go_home") and Controls.ACTIONS.go_home.default.key == KEY_H and Controls.GROUPS.Raccourcis.has("go_home"), "go home: H by default, in Contrôles → Raccourcis")
 	check(Settings.CHOICES.death_items.default == "drop" and "death_items" in Settings.GENERAL_KEYS, "Paramètres: items at death, drop by default, in parametres-generaux.json")
 	root.size = Vector2i(1280, 720)
-	var fixture := "res://.godot/death-%d.json" % Time.get_ticks_usec()
+	var fixture := Essais.du_test("death").path_join("reglages.json")
 	var settings := Settings.new(fixture)
 	var app: Control = load("res://scenes/main.tscn").instantiate()
 	app.settings = settings
@@ -85,12 +86,14 @@ func _run() -> void:
 	world = app.active_world
 	var kept: Array = world.ground.entries.filter(func(e): return not e.item.has("graine") and Vector2(e.position.x - spot.x, e.position.z - spot.z).length() < 1.6)
 	check(kept.size() >= 3, "dropped items still there after reopening (%d)" % kept.size())
-	# 0.1.1.2 : à bout de forces : Revenir à l'accueil (le monde est enregistré, déjà au départ, vie pleine), ou Quitter le jeu.
+	# 0.1.1.2 : à bout de forces : Revenir à l'accueil (le monde est enregistré, déjà au départ, vie pleine). 0.1.3.11 (#494) : plus de « Quitter le jeu ».
 	world.set_game_mode(Inventory.SURVIVAL)
 	world.player.position += Vector3(12.0, 2.0, 12.0)
 	world.hurt(500)
-	check(world.death_open and world.death_home_button.is_visible_in_tree() and world.death_quit_button.is_visible_in_tree() == not OS.has_feature("web") and world.death_button.has_focus(), "death screen: home and quit buttons, « Revenir au départ » still first")
-	check(world.death_left.is_connected(app._leave_from_death), "both buttons are handled by the menus")
+	check(world.death_open and world.death_layer.find_children("*", "Button", true, false).filter(func(button: Button) -> bool: return button.is_visible_in_tree()) == [world.death_button, world.death_home_button] and world.death_button.has_focus(), "death screen: « Revenir au départ » first, « Revenir à l'accueil », nothing else")
+	await process_frame
+	check(absf(world.death_home_button.get_global_rect().get_center().x - world.death_button.get_global_rect().get_center().x) <= 1.0 and world.death_home_button.size.x < world.death_button.size.x, "both in the middle")
+	check(world.death_left.is_connected(app._leave_from_death), "« Revenir à l'accueil » is handled by the menus")
 	world.death_home_button.pressed.emit()
 	await process_frame
 	await process_frame
@@ -128,18 +131,9 @@ func _run() -> void:
 	app.pause_game()
 	check(not app.home_button.visible, "pause: no such button in Survie")
 	app.resume_game()
-	# 0.1.3.3 : « Quitter le jeu » : monde enregistré et fermé, retour au bureau (sa croix ferme OrbMeka).
-	world.player.position += Vector3(12.0, 2.0, 12.0)
-	world.hurt(500)
-	world.death_quit_button.pressed.emit()
-	await process_frame
-	await process_frame
-	check(not is_instance_valid(app.active_world) and app.start().page == "start" and app.start().layer.visible and app.under_start and not paused, "Quitter le jeu: world closed, back to the desk, OrbMeka stays open")
 	root.remove_child(app)
 	app.queue_free()
 	await process_frame
-	for menu in Settings.FILES:
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(settings.file_path(menu)))
 	print("RESULT: %d death checks, %d failures" % [checks, failures])
 	quit(0 if failures == 0 else 1)
 

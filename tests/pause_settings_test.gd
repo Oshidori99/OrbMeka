@@ -1,12 +1,14 @@
 extends SceneTree
 # 0.0.3.9 : Paramètres dans la pause (2e bouton), réglages appliqués en direct,
 # Attributs proposant le mode développeur dans un monde par défaut.
+const Essais = preload("res://tools/essais.gd")
 const Settings = preload("res://scripts/menus/user_settings.gd")
 const Catalog = preload("res://scripts/world/world_catalog.gd")
 var checks := 0
 var failures := 0
 
 func _initialize() -> void:
+	Essais.du_test("pause_settings")
 	call_deferred("_run")
 
 func check(ok: bool, label: String) -> void:
@@ -101,7 +103,7 @@ func _pause_that_continues(app: Control, settings: Settings, id: String) -> void
 
 func _run() -> void:
 	root.size = Vector2i(1280, 720)
-	var fixture := "res://.godot/pause-settings-%d.json" % Time.get_ticks_usec()
+	var fixture := "res://.godot/essais/tests/pause_settings/pause-settings.json"
 	var settings := Settings.new(fixture)
 	var app: Control = load("res://scenes/main.tscn").instantiate()
 	app.settings = settings

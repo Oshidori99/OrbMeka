@@ -3,6 +3,7 @@ extends SceneTree
 # retour au point de départ, elle disparaît ; clic court : posée) ; au début en Survie : une en poche, une au sol près
 # du départ ; une fois par monde, aussi pour les anciens mondes de Survie ; jamais pour un monde ouvert en Créatif.
 # Arbre qui tombe : 15 à 80 points selon sa taille, tout pile dessous, très peu en étant frôlé, dégradé entre les deux.
+const Essais = preload("res://tools/essais.gd")
 const Settings = preload("res://scripts/menus/user_settings.gd")
 const Catalog = preload("res://scripts/world/world_catalog.gd")
 const Inventory = preload("res://scripts/items/inventory.gd")
@@ -13,6 +14,7 @@ var checks := 0
 var failures := 0
 
 func _initialize() -> void:
+	Essais.du_test("return_orb")
 	call_deferred("_run")
 
 func check(ok: bool, label: String) -> void:
@@ -45,7 +47,7 @@ func _run() -> void:
 	check(crown > 0 and crown < full / 2, "branches of the crown: less (%d)" % crown)
 	# En partie.
 	root.size = Vector2i(1280, 720)
-	var fixture := "res://.godot/orb-%d.json" % Time.get_ticks_usec()
+	var fixture := "res://.godot/essais/tests/return_orb/orb.json"
 	var settings := Settings.new(fixture)
 	var app: Control = load("res://scenes/main.tscn").instantiate()
 	app.settings = settings

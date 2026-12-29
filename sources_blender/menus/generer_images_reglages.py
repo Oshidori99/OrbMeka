@@ -257,6 +257,49 @@ def globe(frame, x, y, z, r):
 
 # --- Vidéo ---
 
+def moniteur(frame, cadre, fond):
+    plate("Pied", frame, box(0.0, -0.72, 0.3, 0.4), 0.0, 0.12, "acier")
+    plate("Socle", frame, box(0.0, -0.92, 1.0, 0.16), -0.05, 0.3, "acier")
+    plate("Cadre", frame, box(0.0, 0.14, 2.1, 1.44), 0.0, 0.16, cadre, 0.06)
+    plate("Ecran", frame, box(0.0, 0.14, 1.78, 1.12), 0.16, 0.02, fond, 0.0)
+
+
+def img_ecran():
+    # Un écran tout simple, éteint : celui de Vidéo montre un paysage.
+    frame = facing()
+    moniteur(frame, "violet", "turquoise")
+    plate("Reflet", frame, [(-0.6, -0.42), (-0.3, -0.42), (0.26, 0.7), (-0.04, 0.7)], 0.18, 0.01, "ciel", 0.0)
+
+
+def img_fenetre():
+    # Une petite fenêtre au milieu de l'écran.
+    frame = facing()
+    moniteur(frame, "violet", "turquoise")
+    plate("Fenetre", frame, box(0.0, 0.08, 1.0, 0.66), 0.18, 0.06, "bleu", 0.02)
+    plate("Colline", frame, arc(-0.1, -0.25, 0.32, 180, 0, 24, 0.8), 0.24, 0.02, "vert", 0.0)
+    plate("Titre", frame, box(0.0, 0.41, 1.0, 0.2), 0.18, 0.1, "blanc", 0.02)
+
+
+def img_plein_ecran():
+    # Le même jeu, d'un bord à l'autre.
+    frame = facing()
+    moniteur(frame, "violet", "bleu")
+    plate("Colline", frame, arc(-0.2, -0.42, 0.62, 180, 0, 24, 0.8), 0.18, 0.02, "vert", 0.0)
+    for k in range(4):
+        sx, sy = (1 if k in (0, 3) else -1), (1 if k < 2 else -1)
+        corner = [(sx * 0.8, 0.14 + sy * 0.47), (sx * 0.8, 0.14 + sy * 0.12), (sx * 0.45, 0.14 + sy * 0.47)]
+        plate("Coin%d" % k, frame, corner if sx * sy < 0 else corner[::-1], 0.2, 0.05, "jaune", 0.0)
+
+
+def img_basculer():
+    # Deux flèches opposées sur l'écran.
+    frame = facing()
+    moniteur(frame, "violet", "turquoise")
+    for index, (y, angle, color) in enumerate([(0.41, -90, "jaune"), (-0.13, 90, "blanc")]):
+        turn = frame @ Matrix.Translation((0.0, y, 0.18)) @ Matrix.Rotation(math.radians(angle), 4, "Z")
+        plate("Fleche%d" % index, turn, arrow_up(0.0, -0.68, 0.68, 0.1, 0.25, 0.36), 0.0, 0.08, color, 0.02)
+
+
 def img_qualite():
     frame = facing()
     points = [(math.cos(math.radians(90 + k * 36)) * (0.5 if k % 2 else 1.05), math.sin(math.radians(90 + k * 36)) * (0.5 if k % 2 else 1.05)) for k in range(10)]
@@ -461,7 +504,7 @@ def img_vue():
 ORDRE = ["monde", "generaux", "video", "controles", "personnage", "attributs", "aide",
          "partie", "jour_nuit",
          "son", "textes", "survie", "mondes",
-         "qualite", "distances", "herbe_ombres", "images_seconde", "animaux", "lumiere", "carte", "menus",
+         "ecran", "fenetre", "plein_ecran", "basculer", "qualite", "distances", "herbe_ombres", "images_seconde", "animaux", "lumiere", "carte", "menus",
          "souris", "touches", "mouvements", "blocs", "inventaire", "vitesses", "raccourcis", "modes",
          "saut", "marche", "courir", "baisser", "voler", "vue"]
 

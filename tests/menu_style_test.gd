@@ -1,6 +1,7 @@
 extends SceneTree
 # 0.0.2.12-0.0.2.13 : thème commun, fond 3D « vitrine » de l'accueil, pause semi-transparente,
 # point de vue posé sur une tour, boutons-icônes, menus larges.
+const Essais = preload("res://tools/essais.gd")
 const UiTheme = preload("res://scripts/menus/ui_theme.gd")
 const CarnetUI = preload("res://scripts/items/carnet_ui.gd")
 const Carnet = preload("res://scripts/items/carnet.gd")
@@ -10,6 +11,7 @@ var checks := 0
 var failures := 0
 
 func _initialize() -> void:
+	Essais.du_test("menu_style")
 	call_deferred("_run")
 
 func check(ok: bool, label: String) -> void:
@@ -82,11 +84,11 @@ func _run() -> void:
 	_check_all_buttons()
 	var app: Control = load("res://scenes/main.tscn").instantiate()
 	# Réglages par défaut isolés : jamais ceux du joueur (user://settings.json).
-	app.settings = load("res://scripts/menus/user_settings.gd").new("res://.godot/test-default-settings.json")
+	app.settings = load("res://scripts/menus/user_settings.gd").new("res://.godot/essais/tests/menu_style/test-default-settings.json")
 	# 0.0.9.2 : la liste d'essai repart de zéro à chaque lancement (ouvrir un monde l'enregistre désormais : versions
 	# d'apparition des animaux), sinon le monde ajouté ci-dessous s'y trouverait deux fois.
-	DirAccess.remove_absolute(ProjectSettings.globalize_path("res://.godot/style-test-unused.json"))
-	app.catalog = load("res://scripts/world/world_catalog.gd").new("res://.godot/style-test-unused.json")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("res://.godot/essais/tests/menu_style/style-test-unused.json"))
+	app.catalog = load("res://scripts/world/world_catalog.gd").new("res://.godot/essais/tests/menu_style/style-test-unused.json")
 	app.catalog.worlds.append({"id": "style-test", "name": "Mon monde", "seed": 123})
 	root.add_child(app)
 	current_scene = app

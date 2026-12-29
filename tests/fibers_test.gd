@@ -2,6 +2,7 @@ extends SceneTree
 # 0.0.8.4 (#213, #228, demandes de l'utilisateur) : R maintenu 1 s sur une ortie, du lin ou des herbes longues : 1 à 3
 # fibres (même graine : même nombre), la plante reste coupée (tige basse, objets.json) ; sur un tilleul à liane : une
 # liane, qui disparaît du tronc. Bois : âge et souplesse propres à chaque arbre (noisetier souple, pin raide).
+const Essais = preload("res://tools/essais.gd")
 const Settings = preload("res://scripts/menus/user_settings.gd")
 const Catalog = preload("res://scripts/world/world_catalog.gd")
 const Inventory = preload("res://scripts/items/inventory.gd")
@@ -13,6 +14,7 @@ var checks := 0
 var failures := 0
 
 func _initialize() -> void:
+	Essais.du_test("fibers")
 	call_deferred("_run")
 
 func check(ok: bool, label: String) -> void:
@@ -47,7 +49,7 @@ func _run() -> void:
 	check(piece.age == 5 and piece.souplesse == 1, "a piece of wood keeps its tree's age and suppleness")
 	# En partie : trouver une plante à fibres près du départ.
 	root.size = Vector2i(1280, 720)
-	var fixture := "res://.godot/fibers-%d.json" % Time.get_ticks_usec()
+	var fixture := "res://.godot/essais/tests/fibers/fibers.json"
 	var settings := Settings.new(fixture)
 	var app: Control = load("res://scenes/main.tscn").instantiate()
 	app.settings = settings

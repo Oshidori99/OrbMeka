@@ -2,6 +2,7 @@ extends SceneTree
 # 0.0.7.29 (demandes de l'utilisateur) : mode de jeu choisi à la création (Survie par défaut), zone « Jeter » avec une
 # croix et lâcher hors de la fenêtre, touche J (Survie), bouton « + » des cases (variantes en Créatif, détails en Survie,
 # dans un ordre fixe), ligne ajoutée sous la case, touche D + T et Échap, zone qui défile.
+const Essais = preload("res://tools/essais.gd")
 const Settings = preload("res://scripts/menus/user_settings.gd")
 const Catalog = preload("res://scripts/world/world_catalog.gd")
 const Controls = preload("res://scripts/menus/controls.gd")
@@ -10,6 +11,7 @@ var checks := 0
 var failures := 0
 
 func _initialize() -> void:
+	Essais.du_test("inventory_more")
 	call_deferred("_run")
 
 func check(ok: bool, label: String) -> void:
@@ -39,7 +41,7 @@ func _run() -> void:
 	check(Inventory.detail_lines({"objet": "caillou", "taille": 3})[-1].begins_with("Poids") and Inventory.detail_lines({"objet": "pomme", "taille": 1, "couleur": 2}).has("Couleur : jaune"), "pebble and apple details, weight last")
 	check(Controls.ACTIONS.has("throw") and Controls.ACTIONS.throw.default.key == KEY_J and Controls.GROUPS.Inventaire.has("throw"), "Jeter: J by default, in Contrôles → Inventaire")
 	root.size = Vector2i(1280, 720)
-	var fixture := "res://.godot/inventory-more-%d.json" % Time.get_ticks_usec()
+	var fixture := "res://.godot/essais/tests/inventory_more/inventory-more.json"
 	var app: Control = load("res://scenes/main.tscn").instantiate()
 	app.settings = Settings.new(fixture)
 	app.catalog = Catalog.new(fixture + ".worlds")

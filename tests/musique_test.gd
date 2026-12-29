@@ -7,6 +7,7 @@ extends SceneTree
 # - les menus demandent « accueil », la partie demande son moment ; de retour aux menus : « accueil ».
 # 0.0.8.112 (#318) : le jour, la musique du lieu (eau, pinède, feuillus) ; priorité grotte > nuit > eau > forêt > jour ;
 # entre deux lieux du jour, pas de coupure (le morceau va au bout, le silence aussi) ; lieu sans morceau : le jour.
+const Essais = preload("res://tools/essais.gd")
 const GameMusic = preload("res://scripts/sounds/game_music.gd")
 const GameSounds = preload("res://scripts/sounds/game_sounds.gd")
 const DayNight = preload("res://scripts/nature/day_night.gd")
@@ -24,6 +25,7 @@ func check(ok: bool, label: String) -> void:
 		push_error("FAIL: " + label)
 
 func _initialize() -> void:
+	Essais.du_test("musique")
 	call_deferred("_run")
 
 func frames(count: int) -> void:
@@ -187,7 +189,7 @@ func _run() -> void:
 	await frames(2)
 	# --- Les menus : la musique de l'accueil ---
 	root.size = Vector2i(1280, 720)
-	var fixture := "res://.godot/musique-%d.json" % Time.get_ticks_usec()
+	var fixture := "res://.godot/essais/tests/musique/musique.json"
 	var app: Control = load("res://scenes/main.tscn").instantiate()
 	app.settings = Settings.new(fixture)
 	app.catalog = Catalog.new(fixture + ".worlds")

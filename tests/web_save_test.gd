@@ -1,11 +1,13 @@
 extends SceneTree
 # 0.0.7.23 : sur le Web, la partie est enregistrée 2 s après un changement (le navigateur recopie ses fichiers un peu
 # après coup ; à la fermeture de l'onglet seulement, le dernier changement pouvait être perdu).
+const Essais = preload("res://tools/essais.gd")
 const Generation = preload("res://scripts/terrain/world_generation.gd")
 var checks := 0
 var failures := 0
 
 func _initialize() -> void:
+	Essais.du_test("web_save")
 	call_deferred("_run")
 
 func check(ok: bool, label: String) -> void:
@@ -22,7 +24,7 @@ func _run() -> void:
 	world.terrain_seed = 1864659616
 	root.add_child(world)
 	world.set_process(false)
-	var folder := "res://.godot/test-web-save-%d" % Time.get_ticks_usec()
+	var folder := "res://.godot/essais/tests/web_save/test-web-save"
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(folder))
 	world.save_folder = folder
 	world.save_now()

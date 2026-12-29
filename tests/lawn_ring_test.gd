@@ -2,11 +2,13 @@ extends SceneTree
 # 0.0.7.28 : l'herbe et les plantes viennent sur toutes les colonnes construites en se déplaçant ou après l'ouverture
 # (en 0.0.7.25 à 0.0.7.27, la file des détails était vidée par _show_column_objects : herbe seulement sur les 9 colonnes
 # du milieu ; signalé par l'utilisateur).
+const Essais = preload("res://tools/essais.gd")
 const Settings = preload("res://scripts/menus/user_settings.gd")
 var checks := 0
 var failures := 0
 
 func _initialize() -> void:
+	Essais.du_test("lawn_ring")
 	call_deferred("_run")
 
 func check(ok: bool, label: String) -> void:
@@ -21,7 +23,7 @@ func _bare(world, column: Vector2i) -> bool:
 	return world.TerrainMaterials.lawn_points(column, world.generated, world.terrain_seed, world.SAND_CENTER, world.SAND_RADIUS, world._grass_skipped, world.terrain.height_at).is_empty()
 
 func _run() -> void:
-	var fixture := "res://.godot/lawn-ring-%d.json" % Time.get_ticks_usec()
+	var fixture := "res://.godot/essais/tests/lawn_ring/lawn-ring.json"
 	var settings := Settings.new(fixture)
 	var app: Control = load("res://scenes/main.tscn").instantiate()
 	app.settings = settings

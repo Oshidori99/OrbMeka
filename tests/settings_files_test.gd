@@ -1,11 +1,13 @@
 extends SceneTree
 # 0.0.3.6 : un fichier par menu de Paramètres et champ de vision (FOV).
 # 0.0.3.10 : taille des zones et boutons (marges, espaces), sans le texte ni la largeur des menus.
+const Essais = preload("res://tools/essais.gd")
 const Settings = preload("res://scripts/menus/user_settings.gd")
 var checks := 0
 var failures := 0
 
 func _initialize() -> void:
+	Essais.du_test("settings_files")
 	call_deferred("_run")
 
 func check(ok: bool, label: String) -> void:
@@ -30,7 +32,7 @@ func _run() -> void:
 	# Noms des fichiers du joueur : le nom du menu, dans user://parametres/ (lecture seule ici).
 	var player_files := Settings.new()
 	check(player_files.file_path("general") == "user://parametres/parametres-generaux.json" and player_files.file_path("video") == "user://parametres/video.json" and player_files.file_path("attributes") == "user://parametres/attributs.json", "player files are named after their menu")
-	var fixture := "res://.godot/files-test-%d.json" % Time.get_ticks_usec()
+	var fixture := "res://.godot/essais/tests/settings_files/files-test.json"
 	# 0.0.4.22 : anciens fichiers (à la racine) copiés dans parametres/, sans écraser ceux qui y sont déjà ;
 	# les originaux restent pour les anciennes versions.
 	var old_dir := fixture.get_basename() + "-old"
@@ -74,7 +76,7 @@ func _run() -> void:
 	check(not FileAccess.file_exists(fixture), "no single settings file is written any more")
 	check(Settings.new(fixture).values == settings.values, "three files reload into the same settings")
 	# Reprise de l'ancien fichier unique (avant 0.0.3.6), jamais modifié.
-	var legacy := "res://.godot/files-legacy-%d.json" % Time.get_ticks_usec()
+	var legacy := "res://.godot/essais/tests/settings_files/files-legacy.json"
 	var legacy_text := '{"jump_height": 3.5, "mouse_sensitivity": 150, "nav_width": 150}'
 	var file := FileAccess.open(legacy, FileAccess.WRITE)
 	file.store_string(legacy_text)

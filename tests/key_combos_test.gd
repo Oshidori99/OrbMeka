@@ -4,6 +4,7 @@ extends SceneTree
 # Controls.SEQUENCE_MS au plus), bouton + (Nouvelle option, Appuyer en même temps, Appuyer après),
 # ✕ par touche et par option, recherche par partie, nom ou touche, bouton Conflits. Anciens
 # controles.json toujours lus.
+const Essais = preload("res://tools/essais.gd")
 const Settings = preload("res://scripts/menus/user_settings.gd")
 const Controls = preload("res://scripts/menus/controls.gd")
 const KeyCombos = preload("res://scripts/menus/key_combos.gd")
@@ -11,6 +12,7 @@ var checks := 0
 var failures := 0
 
 func _initialize() -> void:
+	Essais.du_test("key_combos")
 	call_deferred("_run")
 
 func check(ok: bool, label: String) -> void:
@@ -91,7 +93,7 @@ func _run() -> void:
 	check(combos.feed(key(KEY_H, true), 12200) == [["fly", true]], "second option (G → H) works too")
 	combos.feed(key(KEY_H, false), 12300)
 	# Ancien controles.json (une ou deux touches) toujours lu.
-	var fixture := "res://.godot/key-combos-test-%d.json" % Time.get_ticks_usec()
+	var fixture := "res://.godot/essais/tests/key_combos/key-combos-test.json"
 	var file := FileAccess.open(Settings.new(fixture).controls_path(), FileAccess.WRITE)
 	file.store_string('{"jump": {"key": %d}, "fly": {"key": %d, "second": {"key": %d}}, "break_block": {"mouse": 1}, "crouch_mode": "toggle"}' % [KEY_G, KEY_G, KEY_G])
 	file.close()

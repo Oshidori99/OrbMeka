@@ -1,4 +1,5 @@
 extends SceneTree
+const Essais = preload("res://tools/essais.gd")
 const Catalog = preload("res://scripts/world/world_catalog.gd")
 const Terrain = preload("res://scripts/terrain/terrain_generator.gd")
 var checks := 0
@@ -6,6 +7,7 @@ var failures := 0
 var test_path := ""
 
 func _initialize() -> void:
+	Essais.du_test("menu")
 	call_deferred("_run")
 
 func check(ok: bool, label: String) -> void:
@@ -18,7 +20,7 @@ func check(ok: bool, label: String) -> void:
 
 func _run() -> void:
 	# Unique disposable fixture: never touches the user's actual saved worlds.
-	test_path = "res://.godot/catalog-test-%d.json" % Time.get_ticks_usec()
+	test_path = "res://.godot/essais/tests/menu/catalog-test.json"
 	var catalog := Catalog.new(test_path)
 	check(catalog.worlds.is_empty(), "fresh catalog is empty")
 	var automatic: Dictionary = catalog.create_world(" 	 ")
@@ -51,7 +53,7 @@ func _run() -> void:
 	# Verify actual page/button signals and worlds, without OS keyboard/mouse.
 	var app: Control = load("res://scenes/main.tscn").instantiate()
 	# Réglages par défaut isolés : jamais ceux du joueur (user://settings.json).
-	app.settings = load("res://scripts/menus/user_settings.gd").new("res://.godot/test-default-settings.json")
+	app.settings = load("res://scripts/menus/user_settings.gd").new("res://.godot/essais/tests/menu/test-default-settings.json")
 	app.catalog = reloaded
 	root.add_child(app)
 	current_scene = app

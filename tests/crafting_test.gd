@@ -3,6 +3,7 @@ extends SceneTree
 # gauche maintenu 3 s : 1 ficelle de 33 cm de ce type. Tailler : un caillou percuteur, un silex ou un calcaire de taille 3,
 # 4 ou 5 ; 5, 6 ou 8 coups ; tête de hache ou de pioche (pierre et taille gardées) et un éclat tranchant ; le percuteur
 # reste. Fendre, Assembler, Ficeler : grisées (« bientôt »). Créatif : aussi, avec le catalogue.
+const Essais = preload("res://tools/essais.gd")
 const Settings = preload("res://scripts/menus/user_settings.gd")
 const Catalog = preload("res://scripts/world/world_catalog.gd")
 const Inventory = preload("res://scripts/items/inventory.gd")
@@ -16,6 +17,7 @@ var checks := 0
 var failures := 0
 
 func _initialize() -> void:
+	Essais.du_test("crafting")
 	call_deferred("_run")
 
 func check(ok: bool, label: String) -> void:
@@ -95,7 +97,7 @@ func _run() -> void:
 	check(Inventory.CATEGORIES.filter(func(c): return c.id == "tools")[0].objets.has("tete_hache"), "Créatif: heads in the Outils tab")
 	# En partie.
 	root.size = Vector2i(1280, 720)
-	var fixture := "res://.godot/crafting-%d.json" % Time.get_ticks_usec()
+	var fixture := "res://.godot/essais/tests/crafting/crafting.json"
 	var settings := Settings.new(fixture)
 	var app: Control = load("res://scenes/main.tscn").instantiate()
 	app.settings = settings

@@ -14,8 +14,8 @@ const PAD := 6.0
 const CAPTION_EDGE := 8.0
 # Entre les mots ; un mot trop long pour sa case se coupe.
 const BREAKS := TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
-# Les petits dessins faits ici (« vue » : une place, pour un dessin posé dessus) ; les autres noms : assets/ui/menus.
-const GLYPHS := ["clic_gauche", "clic_droit", "garder_encore", "valider", "vue"]
+# Les petits dessins faits ici ; les autres noms : assets/ui/menus.
+const GLYPHS := ["clic_gauche", "clic_droit", "garder_encore", "valider"]
 
 var image := ""
 var caption := ""
@@ -166,8 +166,6 @@ func _picture(which: String, box: Rect2, tint: Color) -> void:
 			flag.append(flag[0])
 			draw_polyline(flag, INK, line, true)
 			draw_polyline(_tick(middle - Vector2(0, unit * 0.1), unit * 0.2), Color.WHITE, maxf(unit * 0.1, 2.0), true)
-		"vue":
-			pass
 		_:
 			# Pas encore lue, ou absente : le panneau redemande la case dès que la lecture est finie (check_image).
 			var texture: Texture2D = null if MenuImages.reading() else MenuImages.texture(which)

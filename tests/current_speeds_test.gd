@@ -3,6 +3,7 @@ extends SceneTree
 # 0.0.9.31 (#384, demande de l'utilisateur) : plus de « Vitesses actuelles » à part : les touches font bouger les barres
 # d'Attributs elles-mêmes (Marche, Courir, Se baisser, Voler, Blocs), champ et curseur, dans tous les modes ; chaque
 # barre s'arrête au bord du rouge (monde par défaut) ou au bout (mode développeur) ; enregistrées avec le monde.
+const Essais = preload("res://tools/essais.gd")
 const Settings = preload("res://scripts/menus/user_settings.gd")
 const Catalog = preload("res://scripts/world/world_catalog.gd")
 const DELTA := 1.0 / 60.0
@@ -10,6 +11,7 @@ var checks := 0
 var failures := 0
 
 func _initialize() -> void:
+	Essais.du_test("current_speeds")
 	call_deferred("_run")
 
 func check(ok: bool, label: String) -> void:
@@ -28,7 +30,7 @@ func _run() -> void:
 	root.size = Vector2i(1280, 720)
 	for key in ["current_speed", "current_walk", "current_run", "current_break", "current_place", "speed_max", "speed_min"]:
 		check(not key in Settings.ATTRIBUTE_KEYS and not Settings.SPECS.has(key), "no separate speed setting any more: %s" % key)
-	var fixture := "res://.godot/current-speeds-%d.json" % Time.get_ticks_usec()
+	var fixture := "res://.godot/essais/tests/current_speeds/current-speeds.json"
 	var settings := Settings.new(fixture)
 	var app: Control = load("res://scenes/main.tscn").instantiate()
 	app.settings = settings

@@ -3,6 +3,7 @@ extends SceneTree
 # 0.0.3.2 : taille du texte, textes sélectionnables, menu de gauche à 150 px par défaut.
 # 0.0.3.3 : taille du texte en px (7 à 27), menu de gauche 80 à 250 px (120 par défaut).
 const Settings = preload("res://scripts/menus/user_settings.gd")
+const Essais = preload("res://tools/essais.gd")
 const Player = preload("res://scripts/player/player.gd")
 var checks := 0
 var failures := 0
@@ -40,7 +41,7 @@ func panels_fit(app: Control, tag: String) -> void:
 	check(ok, "every panel stays inside the window " + tag)
 
 func _run() -> void:
-	var fixture := "res://.godot/display-test-%d.json" % Time.get_ticks_usec()
+	var fixture := Essais.du_test("display_settings").path_join("reglages.json")
 	var settings := Settings.new(fixture)
 	check(settings.values.mouse_sensitivity == 100 and settings.values.panel_size == 72 and settings.values.nav_percent == 15 and settings.values.text_px == 13, "defaults keep previous look and feel")
 	var app: Control = load("res://scenes/main.tscn").instantiate()
@@ -147,7 +148,5 @@ func _run() -> void:
 	root.remove_child(app)
 	app.queue_free()
 	await process_frame
-	for path in [fixture, old, fixture + ".worlds"]:
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	print("RESULT: %d display/mouse checks, %d failures" % [checks, failures])
 	quit(0 if failures == 0 else 1)

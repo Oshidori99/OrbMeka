@@ -1,11 +1,13 @@
 extends SceneTree
 # 0.0.4.16 : traits fins entre les lignes des menus ;
 # Voler en sous-catégories repliables ; moins d'espace entre lignes, plus entre catégories.
+const Essais = preload("res://tools/essais.gd")
 const Settings = preload("res://scripts/menus/user_settings.gd")
 var checks := 0
 var failures := 0
 
 func _initialize() -> void:
+	Essais.du_test("layout_lines")
 	call_deferred("_run")
 
 func check(ok: bool, label: String) -> void:
@@ -22,7 +24,7 @@ func settle() -> void:
 
 func _run() -> void:
 	root.size = Vector2i(1280, 720)
-	var fixture := "res://.godot/layout-lines-%d.json" % Time.get_ticks_usec()
+	var fixture := "res://.godot/essais/tests/layout_lines/layout-lines.json"
 	var app: Control = load("res://scenes/main.tscn").instantiate()
 	app.settings = Settings.new(fixture)
 	app.catalog = load("res://scripts/world/world_catalog.gd").new(fixture + ".worlds")

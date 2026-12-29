@@ -391,6 +391,26 @@ def img_souris_coins():
     plate("Glisse", slope, arrow_up(0.0, 0.34, 2.02, 0.13, 0.38, 0.46), 0.0, 0.14, "orange", 0.03)
 
 
+def img_souris_placer():
+    # Clic gauche tenu : la forme entière glisse d'une place (en creux, sombre) à une autre.
+    img_souris()
+    small = facing(0.1, 0.1) @ Matrix.Translation((0.8, -0.86, 0.45)) @ Matrix.Scale(0.62, 4) @ facing(0.2, 0.2).inverted()
+    for each in bpy.context.scene.objects:
+        if each.get("sujet"):
+            each.matrix_world = small @ each.matrix_world
+            for name, color in [("Bouton1", "blanc"), ("Molette", "encre")]:
+                if each.name.startswith(name):
+                    assign(each, ton(color))
+    frame = facing(0.1, 0.1)
+    for x, y, half in [(-0.98, -0.62, 0.36)]:
+        for sx, sy in [(-1, -1), (1, -1), (1, 1), (-1, 1)]:
+            for long, tall in [(0.3, 0.1), (0.1, 0.3)]:
+                plate("Avant", frame, box(x + sx * (half - long / 2 + 0.05), y + sy * (half - tall / 2 + 0.05), long, tall), 0.0, 0.12, "turquoise", 0.02)
+    rounded_box("Forme", (1.0, 1.0, 1.0), 0.08, ton(FORM)).location = frame @ Vector((0.62, 0.72, 0.0))
+    slope = frame @ Matrix.Translation((-0.92, -0.58, 0.3)) @ Matrix.Rotation(math.atan2(1.0, 1.15) - math.pi / 2, 4, "Z")
+    plate("Glisse", slope, arrow_up(0.0, 0.0, 1.25, 0.14, 0.4, 0.46), 0.0, 0.16, "orange", 0.03)
+
+
 def img_souris_sens():
     # Clic gauche tenu, glissé vers là où la forme doit partir : elle pivote sur son bout (même souris que « souris_coins »).
     img_souris()
@@ -511,6 +531,29 @@ def img_marches():
     badge_plus(facing(0.0, 0.0) @ Matrix.Translation((-0.52, 0.78, 1.0)) @ Matrix.Scale(0.85, 4), 0.0, 0.0, 0.0)
 
 
+def one_step(way, color):
+    """Une seule marche, au dessus jaune, entre celle d'avant et celle d'après, avec la double flèche de ce qui se règle."""
+    frame = facing(-0.2, -0.3)
+    earth = [(-1.2, -1.05), (1.2, -1.05), (1.2, 0.55), (0.62, 0.55), (0.62, 0.05), (-0.62, 0.05), (-0.62, -0.75), (-1.2, -0.75)]
+    if way == "hauteur":
+        earth = [(-1.15, -1.05), (1.15, -1.05), (1.15, 0.6), (0.0, 0.6), (0.0, -0.7), (-1.15, -0.7)]
+    plate("Terre", frame, earth, 0.0, 0.9, "cuir", 0.04)
+    if way == "hauteur":
+        plate("Dessus", frame, box(0.58, 0.62, 1.2, 0.16), -0.02, 0.95, "jaune", 0.04)
+        plate("Fleche", frame @ Matrix.Translation((-0.52, -0.02, 0.45)) @ Matrix.Rotation(math.radians(90.0), 4, "Z"), double_arrow(0.68, 0.18, 0.46, 0.44), 0.0, 0.26, color, 0.04)
+    else:
+        plate("Dessus", frame, box(0.0, 0.07, 1.28, 0.16), -0.02, 0.95, "jaune", 0.04)
+        plate("Fleche", frame @ Matrix.Translation((0.0, 0.62, 0.45)), double_arrow(0.66, 0.18, 0.46, 0.44), 0.0, 0.26, color, 0.04)
+
+
+def img_marche_hauteur():
+    one_step("hauteur", "vert")
+
+
+def img_marche_longueur():
+    one_step("longueur", "or")
+
+
 def img_hauteur_passage():
     # La place dans l'escalier : une personne sur une marche, la double flèche de la marche au plafond.
     frame = facing(-0.2, -0.3)
@@ -529,9 +572,9 @@ def img_hauteur_passage():
 ORDRE = ["auto", "materiaux", "objets", "transformations", "originaux", "recuperer", "jeter",
          "cube", "pave", "escalier_monte", "escalier_descend", "cote", "largeur", "hauteur", "profondeur", "reste",
          "pieds", "regard", "decaler_cote", "decaler_hauteur", "decaler_avant",
-         "tourner_gauche", "tourner_droite", "tourner_haut", "tourner_bas", "remettre", "souris_coins", "souris_sens",
+         "tourner_gauche", "tourner_droite", "tourner_haut", "tourner_bas", "remettre", "souris_coins", "souris_sens", "souris_placer",
          "meme_matiere", "tout", "garder", "perso", "renommer", "dossier", "dossier_plus", "dossier_sortir",
-         "marches", "hauteur_passage"]
+         "marches", "marche_hauteur", "marche_longueur", "hauteur_passage"]
 
 _studio = studio()
 _studio.eevee.taa_render_samples = 24

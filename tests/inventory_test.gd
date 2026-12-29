@@ -1,6 +1,7 @@
 extends SceneTree
 # 0.0.7.2 : inventaire (5 × 10 et barre de 10), objet en main, Créatif (catégories, tout ouvert) et Survie
 # (seulement les 4 cases de droite de la barre), touche O + I, Échap, sauvegarde dans joueur.json.
+const Essais = preload("res://tools/essais.gd")
 const Settings = preload("res://scripts/menus/user_settings.gd")
 const Catalog = preload("res://scripts/world/world_catalog.gd")
 const Store = preload("res://scripts/world/world_store.gd")
@@ -11,6 +12,7 @@ var checks := 0
 var failures := 0
 
 func _initialize() -> void:
+	Essais.du_test("inventory")
 	call_deferred("_run")
 
 func check(ok: bool, label: String) -> void:
@@ -37,7 +39,7 @@ func key(world: Node, code: int) -> void:
 func _run() -> void:
 	_data_checks()
 	root.size = Vector2i(1280, 720)
-	var fixture := "res://.godot/inventory-%d.json" % Time.get_ticks_usec()
+	var fixture := "res://.godot/essais/tests/inventory/inventory.json"
 	var settings := Settings.new(fixture)
 	var app: Control = load("res://scenes/main.tscn").instantiate()
 	app.settings = settings

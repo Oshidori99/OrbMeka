@@ -1037,10 +1037,13 @@ const WEB_SAVE_DELAY := 0.5
 const WEB_MOVE_SAVE := 8.0
 var saved_at := Vector3.ZERO
 var unsaved_time := 0.0
+const FALL_SAVE_WAIT := 45.0
 
 func _save_due(delta: float) -> bool:
 	# 0.0.9.58 : un animal battu finit de s'éteindre (1,6 s) avant l'enregistrement automatique.
-	if autosave_time >= AUTOSAVE_SECONDS:
+	# 0.1.3.11 : enregistrer finit d'un coup ce qui tombe encore (settle_all) : 6 s d'arrêt pour un mur de sable de 2048 sous-cellules. On attend
+	# qu'il soit tombé, FALL_SAVE_WAIT secondes de plus au plus.
+	if autosave_time >= AUTOSAVE_SECONDS + (0.0 if terrain.unstable.is_empty() else FALL_SAVE_WAIT):
 		return animals == null or not animals.fading()
 	if not OS.has_feature("web") and not web_save_test:
 		return false
@@ -1223,6 +1226,9 @@ func place_target(hit: Dictionary, kind: int) -> bool:
 			return flatten(hit, cells)
 		2:
 			return smooth(hit, cells)
+	# 0.1.3.11 (#439) : une forme choisie dans le pinceau, avec la même règle : une poignée par sous-cellule posée (place_shape).
+	if places_shape():
+		return place_shape(hit, kind)
 	# 0.0.7.3 : en Survie, poser utilise ce qu'on tient (une poignée par sous-cellule) ; en Créatif, illimité.
 	var limit := -1
 	if game_mode == Inventory.SURVIVAL:
@@ -1298,8 +1304,18 @@ func _create_selection() -> void:
 	selection.visible = false
 	add_child(selection)
 
+# 0.1.3.11 : une grande forme à poser (2048 : 2,7 ms à calculer, 2,4 ms à dessiner) : son dessin se fait à l'image d'après, jamais les deux
+# ensemble.
+const GHOST_LATER := 512
+var _ghost_waits := false
+
 func _update_aim_box(hit: Dictionary, captured: bool) -> void:
 	var key := _aim_key(hit, captured)
+	if _ghost_waits:
+		_ghost_waits = false
+		if not key.is_empty():
+			_show_ghost(aim_shown)
+			return
 	if key == aim_key:
 		return
 	aim_key = key
@@ -1308,6 +1324,9 @@ func _update_aim_box(hit: Dictionary, captured: bool) -> void:
 	# aim_contour.gdshaderinc) ; le cube ne sert plus qu'aux objets (cailloux, rochers, objets au sol), très pâle.
 	var on_ground: bool = aim_shown.has("cells")
 	_set_aim_surface(aim_shown if on_ground else {})
+	_ghost_waits = aim_shown.get("ghost", false) and aim_shown.gesture == "poser" and aim_shown.cells.size() > GHOST_LATER
+	if not _ghost_waits:
+		_show_ghost(aim_shown)
 	# 0.0.8.114 (demande de l'utilisateur : « on voit un carré blanc » sur les rochers) : plus de cube sur un rocher visé ;
 	# les cailloux et les objets au sol le gardent.
 	var on_rock: bool = not aim_shown.is_empty() and is_instance_valid(hit.get("collider")) and (hit.collider as Node).is_in_group("rocks")
@@ -1319,9 +1338,11 @@ func _update_aim_box(hit: Dictionary, captured: bool) -> void:
 	selection.scale = box.size + Vector3.ONE * 0.02
 
 # Contour du sol : les sous-cellules du geste, dans une petite image lue par les shaders (aim_contour.gdshaderinc) : un point
-# par colonne (x, z), un bit par hauteur. 0.1.2.6 (#370) : 32 × 32 × 32 (avant : 4 sous-cellules, une variable chacune) ; 4 Ko
-# envoyés à la carte graphique seulement quand le contour change.
+# par colonne (x, z), un bit par hauteur. 0.1.2.6 (#370) : 32 × 32 × 32 (avant : 4 sous-cellules, une variable chacune). 0.1.3.11 : 64 de
+# haut (8 marches de 2 m et leur passage) : les 32 du dessus dans la moitié droite de l'image. 8 Ko envoyés à la carte graphique
+# seulement quand le contour change.
 const AIM_SIDE := 32
+const AIM_TALL := 64
 static var _aim_image: Image
 static var _aim_texture: ImageTexture
 var aim_surface: Dictionary = {}
@@ -1337,25 +1358,165 @@ func _set_aim_surface(shown: Dictionary) -> void:
 	for cell: Vector3i in cells:
 		low = low.min(cell)
 		high = high.max(cell)
-	high = high.min(low + Vector3i.ONE * (AIM_SIDE - 1))
+	high = high.min(low + Vector3i(AIM_SIDE, AIM_TALL, AIM_SIDE) - Vector3i.ONE)
 	var columns := PackedInt32Array()
-	columns.resize(AIM_SIDE * AIM_SIDE)
+	columns.resize(AIM_SIDE * 2 * AIM_SIDE)
 	for cell: Vector3i in cells:
 		if cell == cell.min(high):
 			var at := cell - low
-			columns[at.z * AIM_SIDE + at.x] |= 1 << at.y
+			columns[at.z * AIM_SIDE * 2 + at.x + (at.y >> 5) * AIM_SIDE] |= 1 << (at.y & 31)
 	var bytes := columns.to_byte_array()
 	if _aim_texture == null:
-		_aim_image = Image.create_from_data(AIM_SIDE, AIM_SIDE, false, Image.FORMAT_RGBA8, bytes)
+		_aim_image = Image.create_from_data(AIM_SIDE * 2, AIM_SIDE, false, Image.FORMAT_RGBA8, bytes)
 		_aim_texture = ImageTexture.create_from_image(_aim_image)
 	else:
-		_aim_image.set_data(AIM_SIDE, AIM_SIDE, false, Image.FORMAT_RGBA8, bytes)
+		_aim_image.set_data(AIM_SIDE * 2, AIM_SIDE, false, Image.FORMAT_RGBA8, bytes)
 		_aim_texture.update(_aim_image)
 	var tint: Color = AIM_COLORS[shown.gesture]
 	RenderingServer.global_shader_parameter_set("aim_map", _aim_texture.get_rid())
 	RenderingServer.global_shader_parameter_set("aim_low", Vector4(low.x, low.y, low.z, -1.0 if shown.gesture == "poser" else 1.0))
 	RenderingServer.global_shader_parameter_set("aim_high", Vector4(high.x, high.y, high.z, 0.0))
 	RenderingServer.global_shader_parameter_set("aim_tint", Vector4(tint.r, tint.g, tint.b, tint.a))
+
+# 0.1.3.11 (#439) : une forme à poser n'est presque pas sur le sol : elle se voit en transparent, avec un trait à ses bords (seulement
+# les faces du dehors). Un seul modèle, refait quand le contour change ; trop grande : la boîte entière, en rouge.
+const GHOST_FACE := 0.2
+const GHOST_LINE := 0.55
+var ghost: MeshInstance3D
+
+func _show_ghost(shown: Dictionary) -> void:
+	if not shown.get("ghost", false):
+		if ghost != null:
+			ghost.visible = false
+		return
+	if ghost == null:
+		ghost = MeshInstance3D.new()
+		ghost.name = "PlaceGhost"
+		ghost.mesh = ArrayMesh.new()
+		ghost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(ghost)
+	var faces := PackedVector3Array()
+	var lines := PackedVector3Array()
+	var colors := PackedColorArray()
+	if shown.gesture == "trop_grand":
+		_ghost_box(shown.aabb, faces, lines)
+	else:
+		_ghost_cells(shown.cells, faces, lines, shown.get("kinds", []), colors)
+	var mesh: ArrayMesh = ghost.mesh
+	mesh.clear_surfaces()
+	for part: Array in [[faces, Mesh.PRIMITIVE_TRIANGLES, GHOST_FACE], [lines, Mesh.PRIMITIVE_LINES, GHOST_LINE]]:
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = part[0]
+		var painted: bool = not colors.is_empty() and part[1] == Mesh.PRIMITIVE_TRIANGLES
+		if painted:
+			arrays[Mesh.ARRAY_COLOR] = colors
+		mesh.add_surface_from_arrays(part[1], arrays)
+		mesh.surface_set_material(mesh.get_surface_count() - 1, _ghost_material("matieres" if painted else shown.gesture, part[2]))
+	ghost.visible = true
+
+static var _ghost_materials := {}
+
+static func _ghost_material(gesture: String, share: float) -> StandardMaterial3D:
+	var key := [gesture, share]
+	if not _ghost_materials.has(key):
+		var made := StandardMaterial3D.new()
+		made.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		made.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		made.cull_mode = BaseMaterial3D.CULL_DISABLED
+		made.disable_fog = true
+		if gesture == "matieres":
+			made.vertex_color_use_as_albedo = true
+			made.vertex_color_is_srgb = true
+		else:
+			var tint: Color = AIM_COLORS[gesture]
+			made.albedo_color = Color(tint if share < 0.5 else tint.lerp(Color.WHITE, 0.7), share)
+		_ghost_materials[key] = made
+	return _ghost_materials[key]
+
+const GHOST_SIDES := [Vector3i.RIGHT, Vector3i.LEFT, Vector3i.UP, Vector3i.DOWN, Vector3i.BACK, Vector3i.FORWARD]
+# Une fois pour toutes, chaque face autour du centre de sa sous-cellule : [vers où, ses deux triangles, ses quatre bords : [la voisine à côté,
+# celle au-dessus d'elle, le trait]].
+static var _ghost_sides: Array = _make_ghost_sides()
+
+static func _make_ghost_sides() -> Array:
+	var half := SmoothTerrain.STEP * 0.5
+	return GHOST_SIDES.map(func(side: Vector3i) -> Array:
+		# one, two : les deux sens le long de cette face.
+		var one := Vector3i(side.y, side.z, side.x).abs()
+		var two := Vector3i(side.z, side.x, side.y).abs()
+		var middle := Vector3(side) * half
+		var a := Vector3(one) * half
+		var b := Vector3(two) * half
+		var edges := [[one, a, b], [-one, -a, b], [two, b, a], [-two, -b, a]].map(func(edge: Array) -> Array:
+			return [edge[0], edge[0] + side, middle + edge[1] - edge[2], middle + edge[1] + edge[2]])
+		return [side, PackedVector3Array([middle - a - b, middle + a - b, middle + a + b, middle - a - b, middle + a + b, middle - a + b]), edges])
+
+# La couleur d'une matière, celle de son objet.
+const GHOST_MATTER := 0.6
+static var _matter_colors := {}
+
+static func _matter_color(kind: int) -> Color:
+	if _matter_colors.is_empty():
+		for id: String in Inventory.ITEMS:
+			if Inventory.ITEMS[id].has("matiere"):
+				_matter_colors[Inventory.ITEMS[id].matiere] = Color(Inventory.ITEMS[id].couleur, GHOST_MATTER)
+	return _matter_colors.get(kind, Color(AIM_COLORS.poser, GHOST_MATTER))
+
+# kinds : la matière de chaque sous-cellule, s'il y en a plusieurs : chacune a sa couleur.
+static func _ghost_cells(cells: Array, faces: PackedVector3Array, lines: PackedVector3Array, kinds: Array, colors: PackedColorArray) -> void:
+	var full := {}
+	# Une grande forme est surtout de l'intérieur, sans face à dessiner : ses sous-cellules entourées se trouvent d'un coup, un bit par
+	# hauteur dans chaque colonne (2048 : 3 fois plus vite).
+	var columns := {}
+	var foot: int = cells.reduce(func(low: int, cell: Vector3i) -> int: return mini(low, cell.y), cells[0].y)
+	for cell: Vector3i in cells:
+		full[cell] = true
+		var column := Vector2i(cell.x, cell.z)
+		columns[column] = columns.get(column, 0) | 1 << (cell.y - foot)
+	var inner := {}
+	for column: Vector2i in columns:
+		var bits: int = columns[column]
+		inner[column] = bits & bits << 1 & bits >> 1 & columns.get(column + Vector2i.LEFT, 0) & columns.get(column + Vector2i.RIGHT, 0) & columns.get(column + Vector2i.UP, 0) & columns.get(column + Vector2i.DOWN, 0)
+	var painted := kinds.any(func(kind: int) -> bool: return kind != kinds[0])
+	for index in cells.size():
+		var cell: Vector3i = cells[index]
+		if inner[Vector2i(cell.x, cell.z)] >> (cell.y - foot) & 1:
+			continue
+		var color := _matter_color(kinds[index]) if painted else Color.WHITE
+		var at := Vector3(cell) * SmoothTerrain.STEP
+		for side: Array in _ghost_sides:
+			if full.has(cell + side[0]):
+				continue
+			faces.append_array(Transform3D(Basis.IDENTITY, at) * (side[1] as PackedVector3Array))
+			if painted:
+				for corner in 6:
+					colors.append(color)
+			# Un trait seulement où la surface s'arrête ou tourne.
+			for edge: Array in side[2]:
+				if not full.has(cell + edge[0]) or full.has(cell + edge[1]):
+					lines.append(at + edge[2])
+					lines.append(at + edge[3])
+
+static func _ghost_box(box: AABB, faces: PackedVector3Array, lines: PackedVector3Array) -> void:
+	for axis in 3:
+		var a := Vector3.ZERO
+		var b := Vector3.ZERO
+		a[(axis + 1) % 3] = box.size[(axis + 1) % 3]
+		b[(axis + 2) % 3] = box.size[(axis + 2) % 3]
+		var deep := Vector3.ZERO
+		deep[axis] = box.size[axis]
+		for from: Vector3 in [box.position, box.position + deep]:
+			faces.append_array([from, from + a, from + a + b, from, from + a + b, from + b])
+			lines.append_array([from, from + a, from + a, from + a + b, from + a + b, from + b, from + b, from])
+
+# Survie : la forme demande plus que ce que tient la main (ou les cases qui servent) : dit avant de poser, une fois par quantité.
+var _short_told := 0
+
+func _tell_short(need: int, held: int) -> void:
+	if need > held and held != _short_told:
+		_notify("Il faut %d poignées, %d %s : seul le début sera posé." % [need, held, "en tout" if mixes_matter() else "en main"])
+	_short_told = held if need > held else 0
 
 # Clic droit « Poser » avec une matière en main : le contour montre la pose ; sinon, le geste du clic gauche.
 func _aim_places() -> bool:
@@ -1367,10 +1528,10 @@ func _aim_key(hit: Dictionary, captured: bool) -> String:
 	if not (captured or brush_open) or inventory_open or crafting_open or notebook_open or death_open:
 		return ""
 	# Zone choisie à la souris (player.corner_cells) : ses deux coins et son nombre de sous-cellules suffisent.
-	var zone: Array = player.corner_cells()
-	var zone_key := [] if zone.is_empty() else [zone[0], zone[-1], zone.size()]
+	var zone: Array = player.corner_cells(player.picking_right if player.picking else _aim_places())
+	var zone_key := [] if zone.is_empty() else [zone[0], zone[-1], zone.size(), player.corner_version]
 	if player.picking:
-		return "" if zone.is_empty() else "z" + str([zone_key, gesture_limit()])
+		return "" if zone.is_empty() else "z" + str([zone_key, gesture_limit(), place_limit()])
 	if hit.is_empty() or not is_instance_valid(hit.get("collider")):
 		return ""
 	var place := _aim_places()
@@ -1385,9 +1546,13 @@ func _aim_key(hit: Dictionary, captured: bool) -> String:
 		# 0.0.8.101 (signalé par l'utilisateur : jeu figé après avoir ramassé un caillou) : str() d'une liste, jamais « %d »
 		# (une valeur qui n'est pas un nombre faisait une erreur à chaque image).
 		var gestures: Brush = player.gestures
+		if place and places_shape():
+			# 0.1.3.11 (#439) : la forme, sa place, le regard, et les sous-cellules du joueur (jamais de matière sur lui).
+			return "p" + str([center, terrain_edits, Shapes.axis_of(normal), body.is_in_group("ground"), gestures.right.current.hash(), place_limit(),
+				inventory.selected(), place_stock(player.selected_type), player.brush_size, game_mode, Shapes.heading(_look()), Shapes.axis_of(_look()) if gestures.right.follows_look() else Vector3i.ZERO, _player_cells(), zone_key])
 		var feet := SmoothTerrain.point_of(player.global_position) if gesture_passage() else Vector3i.ZERO
 		return "t" + str([center, terrain_edits, normal.abs().max_axis_index(), player.left_mode, player.brush, player.brush_size, player.selected_type, held, game_mode,
-			gestures.shape(), gestures.size(), gestures.is_auto(), gestures.takes_all(survival()), gesture_limit(), Shapes.heading(_look()), feet,
+			gestures.shape(), gestures.size(), gestures.step(), gestures.is_auto(), gestures.takes_all(survival()), gesture_limit(), Shapes.heading(_look()), feet,
 			gestures.offset(survival()), gestures.turns(), _look().abs().max_axis_index() if gestures.follows_look() else -1, signf(_look().y) if gestures.follows_look() else 0.0, zone_key])
 	return "o" + str([body.get_instance_id(), player.left_mode, player.selected_type, held])
 
@@ -1395,6 +1560,8 @@ func _aim_key(hit: Dictionary, captured: bool) -> String:
 # sol)} ; {} si rien à montrer.
 func aim_box(hit: Dictionary) -> Dictionary:
 	if player.picking:
+		if player.picking_right:
+			return _aim_ghost("trop_grand" if place_too_big() else "poser", player.corner_cells(true))
 		return _aim_cells("trop_grand" if gesture_too_big() else "creuser", player.corner_cells())
 	if hit.is_empty() or not is_instance_valid(hit.get("collider")):
 		return {}
@@ -1407,11 +1574,19 @@ func aim_box(hit: Dictionary) -> Dictionary:
 	if player.left_mode == player.STRIKE_MODE and not place:
 		return {}
 	if body.is_in_group("ground") or (place and (body.is_in_group("rocks") or body.is_in_group("pebbles") or body.is_in_group("blocks"))):
+		if place and places_shape():
+			if place_too_big():
+				return _aim_ghost("trop_grand", placed_cells(place_center(hit), hit.normal))
+			var placed := gesture_placed(hit, player.selected_type)
+			if survival():
+				_tell_short(placed.need, placed.held)
+			var made := _aim_ghost("poser", placed.cells)
+			if not made.is_empty():
+				made.kinds = placed.kinds
+			return made
 		if place:
 			var cells: int = SIZE_CELLS[player.brush_size]
-			var spot := SmoothTerrain.point_of(hit.position + hit.normal * 0.15)
-			if terrain.density(spot) > 0.0:
-				spot = _free_beyond(spot, hit.normal)
+			var spot := place_center(hit)
 			var limit := -1
 			if game_mode == Inventory.SURVIVAL:
 				limit = Inventory.count(inventory.held())
@@ -1463,13 +1638,21 @@ func aim_box(hit: Dictionary) -> Dictionary:
 func _aim_cells(gesture: String, cells: Array) -> Dictionary:
 	return {} if cells.is_empty() else {"gesture": gesture, "aabb": points_box(cells), "cells": cells}
 
+# Une forme à poser : aussi en transparent dans l'air (_show_ghost).
+func _aim_ghost(gesture: String, cells: Array) -> Dictionary:
+	var made := _aim_cells(gesture, cells)
+	if not made.is_empty():
+		made.ghost = true
+	return made
+
 # Boîte de sous-cellules de 50 cm (centre de chacune : son point × STEP).
 static func points_box(points: Array) -> AABB:
-	var half := Vector3.ONE * SmoothTerrain.STEP * 0.5
-	var box := AABB(Vector3(points[0]) * SmoothTerrain.STEP - half, half * 2.0)
+	var low: Vector3i = points[0]
+	var high := low
 	for point: Vector3i in points:
-		box = box.merge(AABB(Vector3(point) * SmoothTerrain.STEP - half, half * 2.0))
-	return box
+		low = low.min(point)
+		high = high.max(point)
+	return AABB((Vector3(low) - Vector3.ONE * 0.5) * SmoothTerrain.STEP, Vector3(high - low + Vector3i.ONE) * SmoothTerrain.STEP)
 
 # Boîte d'un objet (caillou, rocher, objet au sol), d'après sa forme de collision (gardée en mémoire, jamais relue dans la
 # carte graphique) ; vide si sa forme n'est pas connue.
@@ -1509,7 +1692,8 @@ static func action_hint(title: String, brush: int) -> String:
 	return "Clic gauche : %s · clic droit : %s · pinceau : Alt + B · taille : B + molette · inventaire : I" % ["Auto (creuse, casse, ramasse)" if title == "Auto" else title, BRUSH_NAMES[clampi(brush, 0, BRUSH_NAMES.size() - 1)].to_lower()]
 
 # L'ouvre, ou le ferme. Le monde et le contour de visée restent visibles au-dessus ; la souris est libre, comme pour la fabrication.
-func open_action_menu() -> void:
+# right : sur l'onglet du clic droit (0.1.3.11).
+func open_action_menu(right := false) -> void:
 	if brush_open:
 		close_brush_menu()
 		return
@@ -1534,7 +1718,7 @@ func open_action_menu() -> void:
 	player.release_controls()
 	_show_aim(false)
 	brush_menu.text_scale = text_scale
-	brush_menu.open()
+	brush_menu.open(right)
 
 # Le panneau couvre le bas de l'écran, et donc ce qu'on vise : tant qu'il est ouvert, l'image monte, la visée au milieu de ce qui
 # reste visible. Seule l'image glisse (comme l'objectif décentré d'un appareil photo) : ni la caméra ni la visée ne bougent.

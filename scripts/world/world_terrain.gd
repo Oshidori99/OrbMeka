@@ -1446,7 +1446,7 @@ func aimed_matter(hit: Dictionary) -> Array:
 const Brush = preload("res://scripts/player/brush.gd")
 const Shapes = preload("res://scripts/terrain/gesture_shapes.gd")
 
-# Sous-cellules pleines prises au plus d'un seul geste, selon ce qu'on tient (à la main 2, un outil de base 8, Créatif 128).
+# Sous-cellules pleines prises au plus d'un seul geste, selon ce qu'on tient (à la main 2, un outil de base 8, Créatif 2048).
 func gesture_limit() -> int:
 	return Brush.limit(survival(), held_tool().get("objet", ""))
 
@@ -1454,7 +1454,7 @@ func gesture_limit() -> int:
 # réduit tout seul).
 func gesture_too_big() -> bool:
 	var zone: int = player.corner_cells().size()
-	return zone > gesture_limit() if zone > 0 else not player.gestures.fits(gesture_limit())
+	return zone > gesture_limit() if zone > 0 and not player.corners_ordered() else not player.gestures.fits(gesture_limit())
 
 func too_big_text() -> String:
 	return "Trop grand ici : %d au plus (B + molette)." % gesture_limit()
@@ -1466,11 +1466,11 @@ func gesture_cells(hit: Dictionary) -> Array[Vector3i]:
 		return none
 	return _shape_cells(dig_center(hit), hit.normal, player.gestures.gesture_size(gesture_limit()))
 
-# Un passage (la zone choisie à la souris n'en est jamais un).
+# Un passage ; la zone choisie à la souris : seulement si elle en montre un (0.1.3.11).
 func gesture_passage() -> bool:
-	return player.gestures.is_passage() and player.corner_cells().is_empty()
+	return player.gestures.is_passage() and (player.corner_cells().is_empty() or player.corners_ordered())
 
-# La zone choisie à la souris (player.corner_cells), sinon la forme du pinceau : décalée, tournée, vers le regard : la place choisie dans le pinceau (seulement cube et pavé ; zéro pour les autres).
+# La zone choisie à la souris (player.corner_cells), sinon la forme du pinceau : décalée, tournée, vers le regard.
 func _shape_cells(center: Vector3i, normal: Vector3, size: Vector3i) -> Array[Vector3i]:
 	var zone: Array = player.corner_cells()
 	if not zone.is_empty():
@@ -1479,12 +1479,198 @@ func _shape_cells(center: Vector3i, normal: Vector3, size: Vector3i) -> Array[Ve
 	var look := _look()
 	var offset := gestures.offset(survival())
 	if gestures.is_passage():
-		return Shapes.passage(gestures.shape(), terrain, player.global_position, look, center, size, ceili(player.break_reach / SmoothTerrain.STEP), offset, gestures.turns().x)
+		return Shapes.passage(gestures.shape(), terrain, player.global_position, look, center, size, ceili(player.break_reach / SmoothTerrain.STEP), offset, gestures.turns().x, gestures.step())
 	return Shapes.cube(center, -look if gestures.follows_look() else normal, look, size, offset, gestures.turns())
 
-# Le regard, haut et bas compris ; à la verticale, il garde le sens du corps.
+# Le regard, haut et bas compris ; à la verticale, il garde le sens du corps. Une forme qu'on déplace à la souris garde celui du début.
 func _look() -> Vector3:
-	return -player.camera.global_transform.basis.z - player.global_transform.basis.z * 0.01
+	return player.held_look if player.held_look != Vector3.ZERO else -player.camera.global_transform.basis.z - player.global_transform.basis.z * 0.01
+
+# --- 0.1.3.11 (#439) : le clic droit pose une forme (player.gestures.right) ; sans forme choisie, sculpt et ses trois tailles ---
+func places_shape() -> bool:
+	return not player.gestures.right.is_auto() or mixes_matter() or not player.corner_cells(true).is_empty()
+
+# « Matières différentes » (#504) : en Survie seulement : en Créatif, rien ne s'épuise.
+func mixes_matter() -> bool:
+	return survival() and player.gestures.right.mixes()
+
+# Ce qui sert à poser, dans l'ordre : [case de la barre, matière, poignées].
+func place_stock(kind: int) -> Array:
+	if not survival():
+		return [[-1, kind, Brush.CREATIVE_LIMIT]]
+	if not mixes_matter():
+		return [[inventory.held_index(), kind, Inventory.count(inventory.held())]]
+	return inventory.matter_slots().map(func(index: int) -> Array:
+		var there := inventory.item("bar", index)
+		return [index, Inventory.ITEMS[there.objet].matiere, Inventory.count(there)])
+
+# Comme gesture_limit : en posant, la matière est dans une main ; l'outil en pierre qui compte est dans l'autre.
+func place_limit() -> int:
+	var most := gesture_limit()
+	if survival():
+		for index: int in Inventory.HANDS:
+			most = maxi(most, Brush.limit(true, inventory.item("bar", index).get("objet", "")))
+	return most
+
+func place_too_big() -> bool:
+	var zone: int = player.corner_cells(true).size()
+	return zone > place_limit() if zone > 0 and not player.corners_ordered(true) else not player.gestures.right.fits(place_limit())
+
+# La sous-cellule vide devant la surface visée (voir sculpt, #265).
+func place_center(hit: Dictionary) -> Vector3i:
+	var center := SmoothTerrain.point_of(hit.position + hit.normal * 0.15)
+	return _free_beyond(center, hit.normal) if terrain.density(center) > 0.0 else center
+
+# Les sous-cellules du joueur : la plus basse, la plus haute (comme _inside_player).
+func _player_cells() -> Array[Vector3i]:
+	var low := (player.global_position + Vector3(-0.58, -0.24, -0.58)) / SmoothTerrain.STEP
+	var high := (player.global_position + Vector3(0.58, 2.04, 0.58)) / SmoothTerrain.STEP
+	return [Vector3i(low.floor()) + Vector3i.ONE, Vector3i(high.ceil()) - Vector3i.ONE]
+
+# La forme à poser, avant de regarder si la place est libre (un escalier : seulement ce qui est vide).
+func placed_cells(center: Vector3i, normal: Vector3) -> Array[Vector3i]:
+	var zone: Array[Vector3i] = player.corner_cells(true)
+	if player.corners_ordered(true):
+		return zone
+	if not zone.is_empty():
+		# Du bas vers le haut, étage par étage : la zone est déjà rangée (x, puis y, puis z), rien à comparer (4096 au plus).
+		var floors := {}
+		for point in zone:
+			floors.get_or_add(point.y, []).append(point)
+		var levels := floors.keys()
+		levels.sort()
+		var sorted: Array[Vector3i] = []
+		for y: int in levels:
+			sorted.append_array(floors[y])
+		return sorted
+	var brush: Brush = player.gestures.right
+	if brush.is_auto():
+		# Sans forme : ses trois tailles, comme sculpt.
+		return gesture_points(center, normal, SIZE_CELLS[player.brush_size])
+	var look := _look()
+	if not brush.is_solid():
+		return Shapes.stairs(brush.form(), terrain, player.global_position, _player_cells(), look, center, brush.sizes().largeur, brush.sizes().marches,
+			ceili(player.place_reach / (SmoothTerrain.STEP * brush.step().y)), brush.offset(survival()), brush.turns().x, brush.step())
+	var floor_y := Shapes.floor_under(terrain, player.global_position, center) + 1 if brush.at_feet() else Shapes.FREE_FLOOR
+	var way := Shapes.growth(normal, look, brush.follows_look() and not brush.at_feet())
+	return Shapes.placed(center, normal, look, brush.size(), way, brush.offset(survival()), brush.turns(), floor_y)
+
+# Ce que pose vraiment le geste visé, lu par le geste et par le contour : cells : ses sous-cellules, du bas vers le haut ; need : ce
+# qu'il faudrait de poignées pour toute la forme ; held : celles qu'on a (place_stock) ; kinds : la matière de chaque sous-cellule ;
+# used : {case: poignées} ; supports : ses appuis sur un rocher, un caillou ou un bloc ; why : pourquoi rien.
+func gesture_placed(hit: Dictionary, kind: int) -> Dictionary:
+	var made := {"cells": [], "need": 0, "held": 0, "kinds": [], "used": {}, "supports": [], "why": ""}
+	var limit := place_limit()
+	if player.gestures.right.is_auto() and player.corner_cells(true).is_empty():
+		limit = maxi(limit, SIZE_CELLS[player.brush_size])
+	if place_too_big():
+		made.why = "Trop grand ici : %d au plus (B + molette)." % limit
+		return made
+	var center := place_center(hit)
+	var cells: Array = []
+	# Loin du joueur, rien à comparer avec lui (2048 sous-cellules, à chaque changement de visée).
+	var body := _player_cells()
+	var near := AABB(Vector3(body[0]) - Vector3.ONE, Vector3(body[1] - body[0]) + Vector3.ONE * 2.0)
+	for point in placed_cells(center, hit.normal):
+		if not _in_terrain_limits(point):
+			made.why = "Roche-mère : incassable." if point.y <= terrain.mother_rock_top else ("Hauteur maximale atteinte : %d blocs." % roundi(terrain.high_point * SmoothTerrain.STEP) if point.y > terrain.high_point else "Limite de construction atteinte.")
+		elif terrain.density(point) <= 0.0:
+			if near.has_point(point) and _inside_player(point):
+				made.why = "Reculez un peu pour ajouter du terrain."
+			else:
+				cells.append(point)
+	if not hit.collider.is_in_group("ground"):
+		cells = _rest_on_objects(cells, center, made.supports)
+	made.need = cells.size()
+	var stock := place_stock(kind)
+	made.held = stock.reduce(func(total: int, each: Array) -> int: return total + each[2], 0)
+	made.cells = cells.slice(0, mini(limit, made.held))
+	_share_matter(made, stock)
+	if cells.is_empty() and made.why.is_empty():
+		var down: bool = player.corner_cells(true).is_empty() and player.gestures.right.form() == Shapes.STAIRS_DOWN
+		made.why = "Pas de vide où descendre." if down else "Déjà plein ici."
+	return made
+
+# Chaque case se vide l'une après l'autre, de la sous-cellule la plus basse à la plus haute (à la même hauteur : l'ordre de la forme).
+static func _share_matter(made: Dictionary, stock: Array) -> void:
+	var cells: Array = made.cells
+	made.kinds.resize(cells.size())
+	if cells.is_empty():
+		return
+	if stock.size() == 1:
+		made.kinds.fill(stock[0][1])
+		made.used[stock[0][0]] = cells.size()
+		return
+	var order := range(cells.size())
+	order.sort_custom(func(a: int, b: int) -> bool: return cells[a].y < cells[b].y or cells[a].y == cells[b].y and a < b)
+	var place := 0
+	var left: int = stock[0][2]
+	for index: int in order:
+		while left <= 0:
+			place += 1
+			left = stock[place][2]
+		left -= 1
+		made.kinds[index] = stock[place][1]
+		made.used[stock[place][0]] = made.used.get(stock[place][0], 0) + 1
+
+# Posée sur un rocher, un caillou ou un bloc (#216, comme sculpt) : chaque colonne descend jusqu'à lui (2 sous-cellules au plus) et
+# s'y appuie ; à côté de lui, rien ne la porte. La colonne visée s'appuie toujours.
+func _rest_on_objects(cells: Array, center: Vector3i, supports: Array) -> Array:
+	var lowest := {}
+	for point: Vector3i in cells:
+		var column := Vector2i(point.x, point.z)
+		if not lowest.has(column) or point.y < lowest[column]:
+			lowest[column] = point.y
+	var joints := []
+	for column: Vector2i in lowest:
+		var point := Vector3i(column.x, lowest[column], column.y)
+		if terrain.solid(point + Vector3i.DOWN):
+			continue
+		var surface := _surface_under(Vector3(point) * SmoothTerrain.STEP)
+		var touches := not is_nan(surface) and point.y * SmoothTerrain.STEP - BLOB_HALF - surface <= SmoothTerrain.STEP * 2.0
+		if touches:
+			while point.y * SmoothTerrain.STEP - BLOB_HALF > surface + JOINT_GAP and terrain.density(point + Vector3i.DOWN) <= 0.0 and not _inside_player(point + Vector3i.DOWN):
+				point += Vector3i.DOWN
+				joints.append(point)
+		if (touches or column == Vector2i(center.x, center.z)) and terrain.density(point + Vector3i.DOWN) <= 0.0:
+			supports.append(point + Vector3i.DOWN)
+	return joints + cells
+
+# Poser la forme visée ; vrai si quelque chose est posé (last_gesture_points : combien).
+func place_shape(hit: Dictionary, kind: int) -> bool:
+	var part_at := Time.get_ticks_usec() if perf_on else 0
+	if not _aimed_ground(hit, player.place_reach, true):
+		return false
+	var placed := gesture_placed(hit, kind)
+	last_gesture_points = placed.cells.size()
+	if placed.cells.is_empty():
+		_notify(placed.why)
+		if not place_too_big():
+			player.forget_corners()
+		return false
+	var updates := {}
+	for index in placed.cells.size():
+		updates[placed.cells[index]] = [SmoothTerrain.ADDED, placed.kinds[index]]
+	if perf_on:
+		part_at = _perf_next("geste_viser", part_at)
+	# Une grande forme : ses zones se calculent sur plusieurs images, comme en creusant.
+	if not _apply_terrain(updates, true):
+		return false
+	for point: Vector3i in placed.supports:
+		if updates.has(point + Vector3i.UP):
+			terrain.supports[point] = true
+			objects_dirty = true
+	if perf_on:
+		part_at = _perf_next("geste_terrain", part_at)
+	_terrain_sound(true, kind, hit.position)
+	# Un escalier montré à la souris, posé en plusieurs gestes : il attend la suite.
+	if not player.corners_ordered(true) or placed.need <= placed.cells.size():
+		player.forget_corners()
+	if survival():
+		inventory.use_slots(placed.used, mixes_matter())
+	if perf_on:
+		_perf("geste_son", part_at)
+	return true
 
 # Ce que prend vraiment le geste visé : cells : toutes ses sous-cellules pleines (le contour) ; now : celles de ce geste-ci (une
 # grande tranche de passage se creuse en plusieurs fois, la limite à la fois) ; why : pourquoi rien, ou pas plus loin ;
@@ -1666,7 +1852,7 @@ func _harvest_dug(kinds: Dictionary, at: Vector3) -> void:
 		if not STONE_PIECES.has(kind):
 			continue
 		if not survival():
-			# 0.1.2.6 (#370) : Créatif, au plus les morceaux de 4 sous-cellules, comme avant (128 en rempliraient le sol).
+			# 0.1.2.6 (#370) : Créatif, au plus les morceaux de 4 sous-cellules, comme avant (256 en rempliraient le sol).
 			stone_harvest(kind, mini(counts[kind], 4), at)
 		elif player.gesture.get("garder", true):
 			stone_harvest(kind, counts[kind], at)
@@ -1710,7 +1896,9 @@ func _dig_gesture(hit: Dictionary) -> bool:
 		part_at = _perf_next("geste_terrain", part_at)
 	if done:
 		_terrain_sound(false, heard, hit.position)
-		player.forget_corners()
+		# Un passage montré à la souris se finit en plusieurs gestes (_taken_at l'oublie quand il est vide).
+		if not passage:
+			player.forget_corners()
 	if perf_on:
 		part_at = _perf_next("geste_son", part_at)
 	if done and passage:
@@ -1763,13 +1951,12 @@ func sculpt(hit: Dictionary, add: bool, kind: int = SmoothTerrain.DIRT, cells: i
 	var part_at := Time.get_ticks_usec() if perf_on else 0
 	if not _aimed_ground(hit, player.place_reach, true):
 		return false
-	var center := SmoothTerrain.point_of(hit.position + hit.normal * 0.15)
+	var center := place_center(hit)
 	# 0.0.8.61 (#265, signalé par l'utilisateur : « parfois on n'arrive pas à poser un morceau de pierre sur un autre ») :
 	# sur le haut arrondi d'une pile de sous-cellules (pierres posées), le point juste devant la surface visée était encore
-	# la sous-cellule pleine (« Déjà plein ici ») : on passe à la suivante dans la direction visée (une ou deux au plus).
-	if terrain.density(center) > 0.0:
-		center = _free_beyond(center, hit.normal)
+	# la sous-cellule pleine (« Déjà plein ici ») : on passe à la suivante dans la direction visée (une ou deux au plus, place_center).
 	var updates := {}
+	var supports: Array[Vector3i] = []
 	var message := ""
 	# 0.0.7.32 (#216, demande de l'utilisateur : la terre posée sur un rocher flottait au-dessus, jusqu'à 1 m mesuré) :
 	# posé sur le dessus d'un rocher, d'un caillou ou d'un bloc, chaque sous-cellule du geste se pose sur la surface sous
@@ -1808,8 +1995,7 @@ func sculpt(hit: Dictionary, add: bool, kind: int = SmoothTerrain.DIRT, cells: i
 		# 0.0.7.9 : posé sur un rocher, un caillou ou un bloc : appui juste dessous (sinon la matière tombait au travers).
 		# 0.0.7.32 : sur le dessus, seulement s'il y a bien une surface dessous (au bord, elle tombe).
 		if not hit.collider.is_in_group("ground") and (not on_object or not is_nan(surface_y)) and terrain.density(lowest + Vector3i.DOWN) <= 0.0:
-			terrain.supports[lowest + Vector3i.DOWN] = true
-			objects_dirty = true
+			supports.append(lowest + Vector3i.DOWN)
 	if updates.is_empty():
 		_notify(message if not message.is_empty() else "Déjà plein ici.")
 	last_gesture_points = updates.size()
@@ -1819,6 +2005,10 @@ func sculpt(hit: Dictionary, add: bool, kind: int = SmoothTerrain.DIRT, cells: i
 	if perf_on:
 		part_at = _perf_next("geste_terrain", part_at)
 	if done:
+		# Refusé (limite du terrain sculpté) : aucun appui non plus.
+		for point in supports:
+			terrain.supports[point] = true
+			objects_dirty = true
 		_terrain_sound(true, kind, hit.position)
 	if perf_on:
 		_perf("geste_son", part_at)
@@ -1918,7 +2108,8 @@ func _apply_terrain(updates: Dictionary, spread := false) -> bool:
 		return false
 	var fresh := updates.keys().filter(func(point): return not terrain.changes.has(point)).size()
 	if terrain.changes.size() + fresh > SmoothTerrain.MAX_CHANGES:
-		_notify("Limite du terrain sculpté atteinte.")
+		var left := maxi(SmoothTerrain.MAX_CHANGES - terrain.changes.size(), 0)
+		_notify("Limite du terrain sculpté atteinte (points restants dans ce monde : %d, ce geste : %d)." % [left, fresh])
 		return false
 	var zones := {}
 	var tiles := {}
@@ -1996,7 +2187,9 @@ func _release_refresh() -> void:
 # (_settle_objects) : sur un PC lent, ils se posaient sur l'ancien sol et restaient en l'air.
 const SPREAD_CELLS := 16
 var spread_usec := 6000
-# Le terrain change sans arrêt : au plus ce temps d'attente (ms), puis d'un coup.
+const SPREAD_MOUNT_USEC := 500
+# Le terrain change sans arrêt, ou un très gros geste : après ce temps d'attente (ms), deux fois plus de calcul par image ; après trois
+# fois ce temps, tout d'un coup (0.1.3.11 ; avant : d'un coup tout de suite, 100 ms à 2048 sous-cellules).
 const SPREAD_PATIENCE := 400
 # Zone → son calcul (null : à commencer).
 var _spread: Dictionary = {}
@@ -2004,11 +2197,16 @@ var _spread_edits := 0
 var _spread_since := 0
 
 # now : tout finir (enregistrement, essais).
-func _spread_step(now := false) -> void:
+# spent : le temps déjà pris dans cette image par une chute (µs), enlevé de celui du calcul (0.1.3.11 : à 256 sous-cellules, les
+# deux s'ajoutaient) ; il en reste toujours un tiers.
+func _spread_step(now := false, spent := 0) -> void:
 	if _spread.is_empty():
 		return
 	var started := Time.get_ticks_usec()
-	now = now or Time.get_ticks_msec() - _spread_since > SPREAD_PATIENCE
+	var waited := Time.get_ticks_msec() - _spread_since
+	var most := spread_usec * (2 if waited > SPREAD_PATIENCE else 1)
+	var budget := clampi(most + FALL_BUDGET_USEC - spent, most / 3, most)
+	now = now or waited > SPREAD_PATIENCE * 3
 	if _spread_edits != terrain_edits:
 		_spread_edits = terrain_edits
 		for zone: Vector3i in _spread:
@@ -2019,11 +2217,14 @@ func _spread_step(now := false) -> void:
 			continue
 		if _spread[zone] == null:
 			_spread[zone] = SurfaceJob.new(terrain, zone)
-		var left := spread_usec - (Time.get_ticks_usec() - started)
+		var left := budget - (Time.get_ticks_usec() - started)
 		if not now and (left <= 0 or not _spread[zone].step(left)):
 			return
 		if now:
 			_spread[zone].run()
+	# Le montage (dessins et collisions, toutes les zones ensemble) a une image pour lui : jamais avec la fin du calcul (0.1.3.11).
+	if not now and Time.get_ticks_usec() - started > SPREAD_MOUNT_USEC:
+		return
 	var made := _spread
 	_spread = {}
 	for zone: Vector3i in made:
@@ -2078,8 +2279,12 @@ var fall_judged := false
 var fall_shown := false
 
 func _settle_terrain(delta: float) -> void:
-	_spread_step()
+	var started := Time.get_ticks_usec()
+	_settle_falls(delta)
+	_spread_step(false, Time.get_ticks_usec() - started)
 	_settle_objects()
+
+func _settle_falls(delta: float) -> void:
 	if terrain.unstable.is_empty():
 		fall_time = 0.0
 		fall_judged = false
@@ -2100,7 +2305,16 @@ func _settle_terrain(delta: float) -> void:
 		if terrain.unstable.is_empty() and not fall_moved.is_empty():
 			var done: Array = fall_moved.keys()
 			fall_moved.clear()
+			fall_refresh_time = 0.0
 			_refresh_terrain(done, true)
+			return
+		# 0.1.3.11 : une très grosse chute (un mur de sable de 2048 sous-cellules : une demi-minute) se voit descendre peu à peu.
+		fall_refresh_time += delta
+		if fall_refresh_time >= FALL_REFRESH_SECONDS and not fall_moved.is_empty() and _spread.is_empty():
+			fall_refresh_time = 0.0
+			var fallen: Array = fall_moved.keys()
+			fall_moved.clear()
+			_refresh_terrain(fallen, true)
 		return
 	fall_time += delta
 	if fall_time < FALL_SECONDS:

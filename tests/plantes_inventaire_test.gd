@@ -1,6 +1,7 @@
 extends SceneTree
 # 0.0.8.15 (#239, #238, demandes de l'utilisateur) : plantes entières et gazon dans l'inventaire (arracher, planter,
 # repousse, motte de gazon, enregistrés) ; onglet Plantes du Créatif ; molette : prendre l'objet visé en main.
+const Essais = preload("res://tools/essais.gd")
 const Settings = preload("res://scripts/menus/user_settings.gd")
 const Catalog = preload("res://scripts/world/world_catalog.gd")
 const Inventory = preload("res://scripts/items/inventory.gd")
@@ -11,6 +12,7 @@ var checks := 0
 var failures := 0
 
 func _initialize() -> void:
+	Essais.du_test("plantes_inventaire")
 	call_deferred("_run")
 
 func check(ok: bool, label: String) -> void:
@@ -32,7 +34,7 @@ func _run() -> void:
 	check(["plante_ortie", "plante_lin", "plante_herbe", "gazon"].all(func(id): return ItemIcons.texture(id) != null and float(Inventory.ITEMS[id].poids) > 0.0), "icons and weights")
 	check(Controls.ACTIONS.has("pick_aimed") and Controls.ACTIONS.pick_aimed.default.mouse == MOUSE_BUTTON_MIDDLE, "middle click: take the aimed object (modifiable)")
 	root.size = Vector2i(1280, 720)
-	var fixture := "res://.godot/plantes-%d.json" % Time.get_ticks_usec()
+	var fixture := "res://.godot/essais/tests/plantes_inventaire/plantes.json"
 	var app: Control = load("res://scenes/main.tscn").instantiate()
 	app.settings = Settings.new(fixture)
 	app.catalog = Catalog.new(fixture + ".worlds")

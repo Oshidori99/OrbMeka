@@ -9,6 +9,7 @@ extends SceneTree
 #   début » ;
 # - 0.1.2.5 (#433) : une branche à part « Créatif et développeur », en bas de Commandes : panneau de commandes, voler, boussoles ;
 # - page Animaux : en Survie, une ombre et « ? » pour une espèce jamais rencontrée ; en Créatif, toutes ; souvenirs.
+const Essais = preload("res://tools/essais.gd")
 const Settings = preload("res://scripts/menus/user_settings.gd")
 const Catalog = preload("res://scripts/world/world_catalog.gd")
 const Inventory = preload("res://scripts/items/inventory.gd")
@@ -27,6 +28,7 @@ var checks := 0
 var failures := 0
 
 func _initialize() -> void:
+	Essais.du_test("carnet")
 	call_deferred("_run")
 
 func check(ok: bool, label: String) -> void:
@@ -221,7 +223,7 @@ func _book() -> void:
 # --- En partie (Survie), puis en Créatif. ---
 func _in_world() -> void:
 	root.size = Vector2i(1280, 720)
-	var fixture := "res://.godot/carnet-%d.json" % Time.get_ticks_usec()
+	var fixture := "res://.godot/essais/tests/carnet/carnet.json"
 	var app: Control = load("res://scenes/main.tscn").instantiate()
 	app.settings = Settings.new(fixture)
 	app.catalog = Catalog.new(fixture + ".worlds")
@@ -650,7 +652,7 @@ func _memories(page: AnimalsPage) -> Dictionary:
 
 # Fichiers d'essai de ce test : réglages, liste des mondes et leur dossier.
 func _clean(prefix: String) -> void:
-	var base := ProjectSettings.globalize_path("res://.godot")
+	var base := ProjectSettings.globalize_path("res://.godot/essais/tests/carnet")
 	for file in DirAccess.get_files_at(base):
 		if file.begins_with(prefix):
 			DirAccess.remove_absolute(base.path_join(file))

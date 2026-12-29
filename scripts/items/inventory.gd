@@ -1598,6 +1598,26 @@ func use_held(amount: int = 1) -> bool:
 	changed.emit()
 	return true
 
+# 0.1.3.11 (#504, demande de l'utilisateur) : « Matières différentes » du pinceau : les cases de la barre qui servent à poser, dans
+# l'ordre : celle en main, celles à sa droite, puis la première et les suivantes, chacune une fois. Une case vide ou un objet est sauté.
+func matter_slots() -> Array:
+	var open := bar_slots()
+	var at := maxi(open.find(held_index()), 0)
+	return (open.slice(at) + open.slice(0, at)).filter(func(index: int) -> bool: return ITEMS.get(item("bar", index).get("objet", ""), {}).has("matiere"))
+
+# Retire {case: poignées}. follow : la case en main épuisée, on tient la suivante : le prochain clic continue.
+func use_slots(used: Dictionary, follow := false) -> void:
+	if mode == CREATIVE or used.is_empty():
+		return
+	for index: int in used:
+		var there := item("bar", index)
+		_store().bar[index] = _split(there, maxi(count(there) - int(used[index]), 0))[0]
+	if follow and held().is_empty():
+		var next := matter_slots()
+		if not next.is_empty():
+			_store().selected = next[0]
+	changed.emit()
+
 # 0.0.8.21 (bug signalé par l'utilisateur : des troncs posés étaient dupliqués) : la case de l'objet en main. Un objet
 # porté à deux mains est dans une seule des deux cases des mains ; la main choisie peut être l'autre (held() le
 # trouve) : c'est de sa vraie case qu'il faut le retirer (avant : on écrivait dans la case choisie, il restait en double).

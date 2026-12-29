@@ -2,12 +2,14 @@ extends SceneTree
 # 0.0.3.25 : Contrôles → Courir : Maintenir, Maintenir conditionnel ou Basculer.
 # Maintenir conditionnel : un appui lance la course ; s'arrêter, sauter, se baisser,
 # la pause, un menu ou la perte de focus l'arrêtent ; il faut alors réappuyer sur R.
+const Essais = preload("res://tools/essais.gd")
 const Settings = preload("res://scripts/menus/user_settings.gd")
 const Controls = preload("res://scripts/menus/controls.gd")
 var checks := 0
 var failures := 0
 
 func _initialize() -> void:
+	Essais.du_test("run_mode")
 	call_deferred("_run")
 
 func check(ok: bool, label: String) -> void:
@@ -32,8 +34,8 @@ func _run() -> void:
 	root.size = Vector2i(1280, 720)
 	var spec: Dictionary = Controls.OPTIONS.run_mode
 	check(spec.options.keys() == ["hold", "latch", "toggle"] and spec.options.values() == ["Maintenir", "Maintenir conditionnel", "Basculer"], "three modes in order: Maintenir, Maintenir conditionnel, Basculer")
-	check(spec.default == "hold" and Settings.new("res://.godot/none-%d.json" % Time.get_ticks_usec()).control_options.run_mode == "hold", "Maintenir by default (as in 0.0.3.24)")
-	var fixture := "res://.godot/run-mode-%d.json" % Time.get_ticks_usec()
+	check(spec.default == "hold" and Settings.new("res://.godot/essais/tests/run_mode/none.json").control_options.run_mode == "hold", "Maintenir by default (as in 0.0.3.24)")
+	var fixture := "res://.godot/essais/tests/run_mode/run-mode.json"
 	# Ancien controles.json (0.0.3.24, sans run_mode) : lisible, mode par défaut.
 	var old := FileAccess.open(Settings.new(fixture + ".old").controls_path(), FileAccess.WRITE)
 	old.store_string('{"crouch_mode": "toggle", "sprint": {"key": %d}}' % KEY_T)

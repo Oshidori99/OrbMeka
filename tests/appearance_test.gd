@@ -1,12 +1,14 @@
 extends SceneTree
 # 0.0.3.4 : synthèse des textes (− / Par défaut / +) et thème (sombre / par défaut / clair).
 # 0.0.3.5 : profondeur des menus (oui / non).
+const Essais = preload("res://tools/essais.gd")
 const Settings = preload("res://scripts/menus/user_settings.gd")
 const UiTheme = preload("res://scripts/menus/ui_theme.gd")
 var checks := 0
 var failures := 0
 
 func _initialize() -> void:
+	Essais.du_test("appearance")
 	call_deferred("_run")
 
 func check(ok: bool, label: String) -> void:
@@ -28,7 +30,7 @@ func choose(app: Control, values: Dictionary) -> void:
 
 func _run() -> void:
 	root.size = Vector2i(1280, 720)
-	var fixture := "res://.godot/appearance-test-%d.json" % Time.get_ticks_usec()
+	var fixture := "res://.godot/essais/tests/appearance/appearance-test.json"
 	var settings := Settings.new(fixture)
 	check(settings.values.text_detail == "default" and settings.values.theme_mode == "default" and settings.values.menu_depth == "on", "choice defaults: default detail, default theme, depth on")
 	check(Settings.SPECS.nav_percent.default == 15 and Settings.SPECS.nav_percent.min == 5 and Settings.SPECS.nav_percent.max == 40, "left menu width in % of the panel, 15 by default")

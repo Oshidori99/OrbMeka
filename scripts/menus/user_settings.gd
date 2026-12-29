@@ -214,6 +214,9 @@ static func upgrade_web(current: Dictionary, web: bool = OS.has_feature("web")) 
 # 0.0.8.14 : taille de la carte des ombres du préréglage dont les autres réglages correspondent (sinon le défaut).
 static func shadow_size_for(current: Dictionary, web: bool = OS.has_feature("web")) -> String:
 	for name in PRESETS:
+		# 0.1.3.11 : « Ultra rapide » n'existait pas encore ; sur le Web, il passait avant Performance, et un nouveau joueur commençait en « Personnalisé ».
+		if name == "ultra":
+			continue
 		var preset := preset_values(name, web)
 		if preset.keys().all(func(key: String): return key in ["shadow_size", "underground_shade"] or current.get(key) == preset[key]):
 			return preset.shadow_size
@@ -228,6 +231,8 @@ static func matching_preset(current: Dictionary, web: bool = OS.has_feature("web
 # Réglages à choix (0.0.3.4 ; profondeur 0.0.3.5), affichés en boutons ; options dans l'ordre d'affichage.
 const CHOICES := {
 	"text_detail": {"label": "Synthèse des textes", "options": {"minus": "−", "default": "Par défaut", "plus": "+"}, "default": "default"},
+	# 0.1.3.11 (#505) : le jeu sur Windows seulement (full_screen.gd). F11 change l'écran, pas ce réglage.
+	"window_mode": {"label": "Quand le jeu s'ouvre", "options": {"window": "Fenêtre", "full": "Plein écran"}, "default": "window"},
 	"theme_mode": {"label": "Thème", "options": {"dark": "Sombre", "default": "Par défaut", "light": "Clair", "auto": "Automatique"}, "default": "default"},
 	"menu_depth": {"label": "Profondeur des menus", "options": {"on": "Oui", "off": "Non"}, "default": "on"},
 	# 0.0.3.14 : coordonnées du joueur affichées en jeu, en haut à droite.
@@ -344,6 +349,14 @@ static var light := LIGHT in OS.get_cmdline_user_args()
 var _real := {}
 var _lit := {}
 
+# 0.1.3.11 (#489) : les derniers réglages « Personnalisé » (QUALITY_KEYS), gardés dans le fichier vidéo quand une autre qualité est choisie. {} : aucun.
+const CUSTOM_KEY := "qualite_personnalisee"
+var custom_quality := {}
+# Pas encore dans le fichier.
+var _custom_new := false
+# Les vrais réglages de qualité au dernier passage dans le fichier : seulement ce que le joueur change ensuite remplace les « Personnalisé » gardés.
+var _kept_quality := {}
+
 func _init(path: String = DEFAULT_PATH) -> void:
 	storage_path = path
 	_load()
@@ -357,6 +370,10 @@ func _init(path: String = DEFAULT_PATH) -> void:
 		_lighten(QUALITY_KEYS)
 	if not unread.is_empty():
 		load_notice = WAITING
+	# 0.1.3.11 (#505) : le plein écran, dès maintenant. Le jeu seulement : OrbMeka Bureau a son propre fichier, et n'emporte pas full_screen.gd (nommé ici sans son
+	# adresse entière, sinon il l'emporterait).
+	if path == DEFAULT_PATH:
+		load((get_script() as Script).resource_path.get_base_dir().path_join("full_screen.gd")).follow(self)
 
 # Ce que dit un fichier : {} (absent), {"held": true} (là, mais un autre programme le tient) ou {"data": ses réglages, null s'il est abîmé}. Il ne
 # bouge que s'il attendait encore d'être rangé.
@@ -380,6 +397,7 @@ static func _look(path: String) -> Dictionary:
 
 # Les fichiers par menu pas encore lus, puis les valeurs qu'ils donnent tous ensemble.
 func _load() -> void:
+	var video_read := false
 	for menu in FILES:
 		if _said.has(menu):
 			continue
@@ -390,6 +408,7 @@ func _load() -> void:
 			unread.erase(menu)
 			if look.has("data"):
 				_said[menu] = look.data
+				video_read = video_read or menu == "video"
 	values = default_values()
 	_seen_keys = {}
 	for menu in FILES:
@@ -411,7 +430,9 @@ func _load() -> void:
 		values.shadow_size = shadow_size_for(values)
 	# 0.0.7.21 : qualité d'affichage toujours d'accord avec les réglages lus (anciens fichiers : Personnalisé, ou le
 	# préréglage auquel ils correspondent).
-	upgrade_web(values)
+	# 0.1.3.11 : seulement un fichier d'avant 0.0.8.97, comme les suivants : sinon, un « Personnalisé » d'aujourd'hui (Équilibré à 75 %) y passerait aussi.
+	if not _seen_keys.has("resolution_mode"):
+		upgrade_web(values)
 	# 0.0.8.97 : fichiers d'avant les 4 niveaux d'anticrénelage et l'agrandissement net.
 	if not _seen_keys.has("resolution_mode"):
 		upgrade_0897(values)
@@ -420,6 +441,53 @@ func _load() -> void:
 		upgrade_08111(values)
 	values.quality = matching_preset(values)
 	_start = values.duplicate()
+	if video_read or _kept_quality.is_empty():
+		_read_custom(_said.get("video"))
+
+# Les « Personnalisé » que dit le fichier vidéo. Le joueur est en « Personnalisé » : ceux du moment, plus récents (une version d'avant a pu les changer). Mais
+# jamais à cause d'une valeur abîmée, ou d'une qualité qui a changé avec la version.
+func _read_custom(data: Variant) -> void:
+	var said: Dictionary = data if data is Dictionary else {}
+	custom_quality = clean_quality(said.get(CUSTOM_KEY))
+	_custom_new = false
+	_kept_quality = _quality_part(values)
+	if values.quality != "custom":
+		return
+	var sure: bool = str(said.get("quality", "custom")) == "custom" and QUALITY_KEYS.all(func(key: String) -> bool: return not said.has(key) or clean_quality({key: said[key]}).get(key) == said[key])
+	if custom_quality.is_empty() or (sure and custom_quality != _kept_quality):
+		custom_quality = _kept_quality.duplicate()
+		_custom_new = true
+
+static func _quality_part(from: Dictionary) -> Dictionary:
+	var result := {}
+	for key: String in QUALITY_KEYS:
+		result[key] = from[key]
+	return result
+
+# Seulement ce qui se comprend : un nombre est ramené dans sa plage ; le reste (abîmé, d'une autre version) est laissé de côté.
+static func clean_quality(data: Variant) -> Dictionary:
+	var result := {}
+	if not data is Dictionary:
+		return result
+	for key: String in QUALITY_KEYS:
+		var value: Variant = data.get(key)
+		if SPECS.has(key):
+			if (value is float or value is int) and is_finite(float(value)):
+				result[key] = clampf(float(value), SPECS[key].min, SPECS[key].max)
+		elif value is String and CHOICES[key].options.has(value):
+			result[key] = value
+	return result
+
+# « Personnalisé » a quelque chose à remettre.
+func has_custom() -> bool:
+	return not custom_quality.is_empty()
+
+# Les « Personnalisé » à garder une fois ces réglages enregistrés.
+func _custom_after(kept: Dictionary) -> Dictionary:
+	var now := _quality_part(kept)
+	if matching_preset(kept) == "custom" and (custom_quality.is_empty() or now != _kept_quality):
+		return now
+	return custom_quality
 
 # Relus, s'ils étaient tenus ; ce que le joueur a changé depuis reste.
 func _catch_up_values() -> void:
@@ -1006,10 +1074,17 @@ func apply_texts(texts: Dictionary) -> bool:
 			candidate[key] = values[key]
 	# 0.0.7.21 : un préréglage choisi s'applique à ses réglages ; sinon, la qualité suit les réglages (Personnalisé dès
 	# que l'un d'eux ne correspond plus).
-	var preset: bool = PRESETS.has(texts.get("quality", "")) and texts.get("quality_chosen", false)
-	if preset:
-		candidate.merge(preset_values(texts.quality), true)
-	candidate.quality = _quality_of(candidate)
+	# 0.1.3.11 (#489) : « Personnalisé » choisi remet les siens.
+	var chosen: String = str(texts.get("quality", "")) if texts.get("quality_chosen", false) else ""
+	var back := chosen == "custom" and has_custom()
+	var preset := back or PRESETS.has(chosen)
+	if back:
+		for key: String in QUALITY_KEYS:
+			# Une valeur abîmée ne remplace rien : la vraie valeur du joueur reste, jamais celle des réglages légers.
+			candidate[key] = custom_quality.get(key, _real.get(key, candidate[key]))
+	elif preset:
+		candidate.merge(preset_values(chosen), true)
+	candidate.quality = matching_preset(candidate) if preset else _quality_of(candidate)
 	if not _save(candidate, preset):
 		return false
 	values = candidate
@@ -1025,6 +1100,7 @@ func save_values() -> bool:
 # Chaque menu dans son fichier, écrit d'abord à côté (.tmp) puis remplacé d'un coup ; tous relus avant d'en écrire un seul. preset : une qualité choisie à l'instant.
 func _save(from: Dictionary, preset := false) -> bool:
 	var kept := from if preset else _to_keep(from)
+	var custom := _custom_after(kept)
 	var ready := {}
 	for menu in FILES:
 		# 0.0.8.101 : en partie, les attributs sont ceux du monde (enregistrés avec lui), pas dans attributs.json.
@@ -1042,12 +1118,20 @@ func _save(from: Dictionary, preset := false) -> bool:
 			return false
 		if part.has("theme_mode"):
 			part.merge(Look.stored(part.theme_mode), true)
+		if menu == "video" and (_custom_new or custom != custom_quality):
+			part[CUSTOM_KEY] = custom
 		ready[menu] = _with_unknown(file_path(menu), part, KNOWN_SETTINGS)
 		if ready[menu].is_empty():
 			return false
+		if menu == "video" and not custom.is_empty() and not ready[menu].has(CUSTOM_KEY):
+			ready[menu][CUSTOM_KEY] = custom
 	for menu in ready:
 		if not _write(file_path(menu), ready[menu]):
 			return false
+	if ready.has("video"):
+		custom_quality = custom
+		_custom_new = false
+		_kept_quality = _quality_part(kept)
 	for key in _real.keys():
 		if preset or from[key] != _lit[key]:
 			_real.erase(key)

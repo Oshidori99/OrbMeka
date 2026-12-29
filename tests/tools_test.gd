@@ -3,6 +3,7 @@ extends SceneTree
 # jusqu'à 80 cm (0.0.8.47 ; avant 1 m) ; pioche en pierre : la pierre 4 fois plus vite (avec des éclats), la terre 2 fois ; selon la qualité.
 # Usure : 50 à 300 coups selon la fabrication ; à 0, l'outil casse (tête et manche au sol) ; barre verte → rouge ;
 # détails : « Usure : N coups restants sur M ».
+const Essais = preload("res://tools/essais.gd")
 const Settings = preload("res://scripts/menus/user_settings.gd")
 const Catalog = preload("res://scripts/world/world_catalog.gd")
 const Inventory = preload("res://scripts/items/inventory.gd")
@@ -12,6 +13,7 @@ var checks := 0
 var failures := 0
 
 func _initialize() -> void:
+	Essais.du_test("tools")
 	call_deferred("_run")
 
 func check(ok: bool, label: String) -> void:
@@ -37,7 +39,7 @@ func _run() -> void:
 	check(InventoryUI.Slot.wear_color(1.0).g > 0.8 and InventoryUI.Slot.wear_color(0.5).r > 0.9 and InventoryUI.Slot.wear_color(0.05).g < 0.3, "wear bar: green, then yellow, ... red")
 	# En partie.
 	root.size = Vector2i(1280, 720)
-	var fixture := "res://.godot/tools-%d.json" % Time.get_ticks_usec()
+	var fixture := "res://.godot/essais/tests/tools/tools.json"
 	var settings := Settings.new(fixture)
 	var app: Control = load("res://scenes/main.tscn").instantiate()
 	app.settings = settings

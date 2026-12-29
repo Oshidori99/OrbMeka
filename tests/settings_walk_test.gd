@@ -1,6 +1,7 @@
 extends SceneTree
 # 0.0.2.14 : historique lu depuis docs/, menu latéral de Paramètres,
 # réinitialisations par catégorie et totale, catégorie Marche utilisée par le joueur.
+const Essais = preload("res://tools/essais.gd")
 const Settings = preload("res://scripts/menus/user_settings.gd")
 const App = preload("res://scripts/menus/app.gd")
 const Player = preload("res://scripts/player/player.gd")
@@ -10,6 +11,7 @@ var checks := 0
 var failures := 0
 
 func _initialize() -> void:
+	Essais.du_test("settings_walk")
 	call_deferred("_run")
 
 func check(ok: bool, label: String) -> void:
@@ -45,7 +47,7 @@ func _horizontal_speed(player: CharacterBody3D, direction: Vector2) -> float:
 
 func _run() -> void:
 	root.size = Vector2i(1280, 720)
-	var fixture := "res://.godot/settings-walk-test-%d.json" % Time.get_ticks_usec()
+	var fixture := "res://.godot/essais/tests/settings_walk/settings-walk-test.json"
 	# Historique.
 	check(FileAccess.file_exists(App.HISTORY_PATH) and App.HISTORY_PATH in HistoryExporter.TEXTS, "game and export plugin read the same existing history file")
 	check(FileAccess.get_file_as_string(App.HISTORY_PATH).contains("0.0.2.14 — "), "history file lists this version")

@@ -1,4 +1,5 @@
 extends SceneTree
+const Essais = preload("res://tools/essais.gd")
 var checks := 0
 var failures := 0
 
@@ -15,12 +16,13 @@ func check(ok: bool, label: String) -> void:
 
 func _run() -> void:
 	root.size = Vector2i(1280, 720)
+	var trial := Essais.du_test("pause")
 	var app: Control = load("res://scenes/main.tscn").instantiate()
 	# Réglages par défaut isolés : jamais ceux du joueur (user://settings.json).
-	app.settings = load("res://scripts/menus/user_settings.gd").new("res://.godot/test-default-settings.json")
+	app.settings = load("res://scripts/menus/user_settings.gd").new(trial.path_join("reglages.json"))
 	# Textes complets (Synthèse des textes : +) : ce test vérifie tout leur contenu.
 	app.settings.values.text_detail = "plus"
-	app.catalog = load("res://scripts/world/world_catalog.gd").new("res://.godot/pause-test-unused.json")
+	app.catalog = load("res://scripts/world/world_catalog.gd").new(trial.path_join("mondes.json"))
 	app.catalog.worlds.append({"id": "pause-test", "name": "Mon monde", "seed": 123})
 	root.add_child(app)
 	current_scene = app
@@ -41,6 +43,8 @@ func _run() -> void:
 	app._unhandled_key_input(escape)
 	check(app.page == "pause" and paused, "Escape opens real pause")
 	check(app.pause_version.text == ("v" + str(ProjectSettings.get_setting("application/config/version"))) and app.pause_version.is_visible_in_tree(), "version visible in pause")
+	# 0.1.3.11 (#494).
+	check(app.pause_leave_button.is_visible_in_tree() and not app.pages.pause.find_children("*", "Button", true, false).any(func(button: Button) -> bool: return button.text.begins_with("Quitter")), "one leaves to the worlds, no « Quitter le jeu » in the pause")
 	check(not world.can_process() and app.can_process(), "world stops processing while menus remain active")
 	check(not player.actions.placing and not player.actions.breaking, "pause cancels both repeat timers")
 	check(Input.mouse_mode == Input.MOUSE_MODE_VISIBLE, "pause releases pointer")

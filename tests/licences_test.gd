@@ -1,12 +1,14 @@
 extends SceneTree
 # 0.0.4.17 : mentions de licence obligatoires (Godot, licence MIT, et ses composants) et sons CC0 :
 # Paramètres → Licences (dernier onglet), polices de secours pour le Web, et docs/LICENCES.txt, copié à côté du jeu dans les zips et sur itch.io.
+const Essais = preload("res://tools/essais.gd")
 const Licences = preload("res://scripts/menus/licences.gd")
 const UiTheme = preload("res://scripts/menus/ui_theme.gd")
 var checks := 0
 var failures := 0
 
 func _initialize() -> void:
+	Essais.du_test("licences")
 	call_deferred("_run")
 
 func check(ok: bool, label: String) -> void:
@@ -54,7 +56,7 @@ func _run() -> void:
 	var build := FileAccess.get_file_as_string("res://.github/workflows/build.yml")
 	var dev := FileAccess.get_file_as_string("res://.github/workflows/dev.yml")
 	check(build.contains("LICENCES.txt") and dev.contains("cp docs/LICENCES.txt out/web/"), "LICENCES.txt put next to the game in zips and on itch.io")
-	var fixture := "res://.godot/licences-%d.json" % Time.get_ticks_usec()
+	var fixture := "res://.godot/essais/tests/licences/licences.json"
 	var app: Control = load("res://scenes/main.tscn").instantiate()
 	app.settings = load("res://scripts/menus/user_settings.gd").new(fixture)
 	app.catalog = load("res://scripts/world/world_catalog.gd").new(fixture + ".worlds")

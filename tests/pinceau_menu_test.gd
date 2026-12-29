@@ -235,7 +235,8 @@ func _shapes() -> void:
 		await click(shape)
 		check(gestures.form() == shape and menu.tiles[shape].button_pressed, "the shape « %s » is chosen" % shape)
 		var bounds: Dictionary = Brush.SIZES[shape]
-		check(menu.DIMENSIONS.keys().all(func(each: String) -> bool: return menu.steppers[each].row.is_visible_in_tree() == bounds.has(each)), "only the sizes of « %s » are shown" % shape)
+		check(menu.DIMENSIONS.keys().all(func(each: String) -> bool: return menu.steppers[each].row.is_visible_in_tree() == (bounds.has(each) or each in Brush.STEP_KEYS)), "only the sizes of « %s » are shown" % shape)
+		check(Brush.STEP_KEYS.all(func(each: String) -> bool: return bounds.has(each) or menu.steppers[each].less.disabled and menu.steppers[each].more.disabled and menu.steppers[each].rest.disabled and menu.steppers[each].number.text == "–"), "« %s »: the step of stairs keeps its place, in grey if there is none" % shape)
 		for size: String in bounds:
 			gestures.set_size(size, bounds[size][0])
 			await frames(1)
@@ -364,7 +365,7 @@ func _rest() -> void:
 func _placing() -> void:
 	await reset()
 	world.set_game_mode(Inventory.SURVIVAL)
-	var settings := ["souris_zone", "tourner_gauche", "tourner_droite", "tourner_haut", "tourner_bas", "regard", "souris_sens", "pieds", "decaler_cote_plus", "decaler_hauteur_plus", "decaler_avant_plus", "remettre"]
+	var settings := ["souris_zone", "tourner_gauche", "tourner_droite", "tourner_haut", "tourner_bas", "regard", "souris_sens", "souris_placer", "pieds", "decaler_cote_plus", "decaler_hauteur_plus", "decaler_avant_plus", "remettre"]
 	for shape: String in [Brush.BOX, Brush.Shapes.CUBE]:
 		await click(shape)
 		check(gestures.is_auto() and settings.all(func(id: String) -> bool: return menu.tiles[id].is_visible_in_tree()), "%s, even in Auto: turning and placing are always in sight" % shape)
@@ -372,6 +373,7 @@ func _placing() -> void:
 	check(rect("decaler_cote_plus").position.x == rect("decaler_avant_plus").position.x and rect("decaler_cote_plus").end.y <= rect("decaler_hauteur_plus").position.y and rect("decaler_hauteur_plus").end.y <= rect("decaler_avant_plus").position.y, "the three moves are one under the other, like the sizes")
 	check(rect("souris_zone").position.y < rect("tourner_bas").position.y and rect("souris_zone").position.x > rect("cote_plus").position.x, "the area shown with the mouse is with the sizes")
 	check(rect("souris_sens").position.x < rect("pieds").position.x and rect("souris_sens").position.x > rect("tourner_bas").position.x and menu.tiles.regard.caption == "À la vue", "the direction shown with the mouse is with the turns")
+	check(rect("souris_placer").end.y <= rect("pieds").position.y and is_equal_approx(rect("souris_placer").size.x, rect("pieds").size.x) and is_equal_approx(rect("souris_placer").position.x, rect("pieds").position.x), "placed with the mouse: just above « at the feet », as wide")
 	check(menu.tiles.remettre.disabled, "nothing to put back")
 	await click("tourner_droite")
 	check(not gestures.is_auto() and gestures.turns() == Vector2i(1, 0) and menu.tiles.has("sans_nom"), "turning in Auto makes an own brush")
@@ -405,9 +407,19 @@ func _placing() -> void:
 	await click("creuser")
 	check(not gestures.at_feet() and gestures.offset(true) == Vector3i.ZERO and not gestures.is_moved(), "and the place of the brush before does not come back")
 	await click("escalier_monte")
-	check(menu.tiles.souris_zone.disabled and not menu.tiles.pieds.is_visible_in_tree() and not menu.tiles.tourner_haut.is_visible_in_tree(), "stairs always start at the feet: nothing to turn or place")
+	check(settings.all(func(id: String) -> bool: return menu.tiles[id].is_visible_in_tree()) and ["pieds", "regard", "tourner_haut", "tourner_bas"].all(func(id: String) -> bool: return menu.tiles[id].disabled) and menu.tiles.pieds.on, "stairs always start at the feet, flat: these in grey, nothing moves (0.1.3.11)")
+	check(["souris_zone", "souris_sens", "souris_placer", "tourner_gauche", "tourner_droite", "decaler_cote_plus", "decaler_hauteur_plus", "decaler_avant_plus"].all(func(id: String) -> bool: return not menu.tiles[id].disabled), "and the rest works for them too")
+	await click("tourner_droite")
+	await click("decaler_hauteur_plus")
+	check(gestures.turns() == Vector2i(1, 0) and gestures.offset(true) == Vector3i(0, 2, 0) and menu.view._turns == Vector2i(1, 0) and menu.view._offset == Vector3i(0, 2, 0), "stairs turned and moved, drawn too")
+	await click("marche_hauteur_plus")
+	check(gestures.step() == Vector2i(2, 2) and menu.view.one == Vector2i(2, 2), "a higher step, drawn too")
 	await click("pave")
-	check(not menu.tiles.souris_zone.disabled and menu.tiles.pieds.is_visible_in_tree(), "back to a box: it all comes back")
+	check(not menu.tiles.pieds.disabled and gestures.turns() == Vector2i.ZERO and gestures.offset(true) == Vector3i.ZERO and menu.tiles.remettre.disabled, "back to a box: its own place")
+	await click("escalier_monte")
+	await click("remettre")
+	check(not gestures.is_moved() and gestures.step() == Vector2i(2, 2) and menu.tiles.remettre.disabled, "put back: the place, not the sizes")
+	await click("pave")
 	var on_offset: Vector2 = menu.steppers.decaler_cote.row.get_global_rect().get_center()
 	await mouse(on_offset, MOUSE_BUTTON_WHEEL_UP)
 	check(gestures.offset(true).x == 2, "the wheel works there too")
@@ -443,6 +455,12 @@ func _placing() -> void:
 	check(gestures.set_direction(Vector3i.FORWARD, Vector3i.RIGHT, Vector3i.FORWARD), "a direction shown with the mouse")
 	await frames(1)
 	check(menu.view._turns == gestures.turns() and menu.tiles.remettre.disabled == not gestures.is_moved(), "is drawn in the panel")
+	var moved_before: Vector3i = gestures.offset(false)
+	await click("souris_placer")
+	check(not menu.is_open() and not world.brush_open and player.picking and player._pick == player.MOVE, "placing with the mouse goes back to the game too")
+	player.cancel_corners()
+	await frames(3)
+	check(menu.is_open() and gestures.offset(false) == moved_before, "giving up: the place of before")
 	await click("souris_zone")
 	check(not menu.is_open() and not world.brush_open and player.picking, "choosing with the mouse goes back to the game")
 	player.cancel_corners()
@@ -526,14 +544,44 @@ func _right_click() -> void:
 	var left: float = menu.panel.size.y
 	await click("clic_droit")
 	check(menu.right_tab and menu.tiles.droit_0.is_visible_in_tree() and not menu.tiles.creuser.is_visible_in_tree(), "the right-click tab")
-	check(menu.panel.size.y < left, "it only takes the height it needs")
+	# Le même modèle que l'onglet gauche (0.1.3.11) : pas plus haut, et ce qu'ils ont tous les deux aux mêmes places.
+	check(menu.panel.size.y <= left and is_equal_approx(menu.scroll.size.y, menu._content.get_combined_minimum_size().y), "it only takes the height it needs (%d, %d)" % [menu.panel.size.y, left])
+	var places_of := func(ids: Array) -> Array: return ids.map(func(id: String) -> Rect2: return rect(id))
+	var common := ["cube", "pave", "escalier_monte", "escalier_descend", "largeur_plus", "souris_zone", "marche_hauteur_plus", "tourner_gauche", "souris_sens", "souris_placer", "pieds", "decaler_avant_plus", "remettre"]
+	for shape: String in ["pave", "escalier_descend"]:
+		var places := {}
+		for right: bool in [false, true]:
+			menu.show_tab(right)
+			await click(shape)
+			await frames(2)
+			for id: String in common:
+				places[id] = places.get(id, []) + [rect(id)]
+		check(common.all(func(id: String) -> bool: return places[id][0].position.distance_to(places[id][1].position) < 1.0), "%s: from one tab to the other, nothing common moves" % shape)
+	# D'une forme à l'autre non plus, « Aplanir » compris ; les cinq tailles d'un escalier à la suite, serrées mais faciles à cliquer.
+	var steady := common.filter(func(id: String) -> bool: return id != "largeur_plus")
+	var there: Array = places_of.call(steady)
+	var tall: float = menu.panel.size.y
+	for shape: String in Brush.SIZES:
+		await click(shape)
+		check(places_of.call(steady) == there and menu.panel.size.y == tall, "%s: nothing moves" % shape)
+	await click("droit_1")
+	check(places_of.call(steady) == there and menu.panel.size.y == tall, "Flatten: nothing moves either")
+	await click("droit_0")
+	menu.show_tab(false)
+	await click("escalier_monte")
+	var column := ["largeur_plus", "hauteur_plus", "marches_plus", "marche_hauteur_plus", "marche_longueur_plus"]
+	check(range(1, 5).all(func(index: int) -> bool: return rect(column[index]).position.x == rect(column[0]).position.x and rect(column[index]).position.y >= rect(column[index - 1]).end.y and rect(column[index]).position.y - rect(column[index - 1]).end.y < 8.0) and rect("marche_hauteur_plus").size.x >= 30.0 and rect("marche_hauteur_plus").size.y >= 25.0, "stairs: five sizes in one column, a step's height and length last")
+	menu.show_tab(true)
+	gestures.set_auto()
 	for index in 4:
 		await click("droit_%d" % index)
 		check(player.brush == index and menu.tiles["droit_%d" % index].button_pressed, "right click: « %s »" % menu.RIGHT[index][0])
 	await click("droit_1")
 	for index in 3:
-		await click("taille_%d" % index)
-		check(player.brush_size == index and menu.tiles["taille_%d" % index].button_pressed, "right click: size %d" % menu.RIGHT_SIZES[index])
+		check(player.brush_size == index and menu.steppers.largeur_ronde.number.text == str([3, 5, 7][index]) and menu.steppers.largeur_ronde.real.text == [" · 1,5 m", " · 2,5 m", " · 3,5 m"][index], "Flatten: its true width, size %d" % index)
+		if index < 2:
+			await click("largeur_ronde_plus")
+	check(menu.tiles.largeur_ronde_plus.disabled and not menu.tiles.has("taille_0"), "three of them, on one line")
 	await click("clic_gauche")
 	check(not menu.right_tab and menu.tiles.creuser.is_visible_in_tree(), "back to the left click")
 	player.brush = 0
@@ -630,6 +678,7 @@ func _places() -> void:
 	gestures.set_shape(Brush.BOX)
 	menu.show_tab(false)
 	await frames(3)
+	check(menu.panel.size.y <= 463.0, "no higher than in 0.1.3.10 (%d px)" % menu.panel.size.y)
 	check(menu.panel.size.y <= menu._screen.size.y * 0.66, "normal text, 1280 × 720, with everything in sight: about 60 %% of the height (%d %%)" % roundi(100.0 * menu.panel.size.y / menu._screen.size.y))
 	await open(BIG_TEXT)
 	var last: Control = menu.stops()[-1]

@@ -138,10 +138,10 @@ func _places() -> void:
 func _factor() -> void:
 	var world_script := load("res://scripts/world/world.gd")
 	var longer := true
-	for cells in range(2, 129):
+	for cells in range(2, Brush.CREATIVE_LIMIT + 1):
 		longer = longer and cells * world_script.gesture_factor(cells) >= (cells - 1) * world_script.gesture_factor(cells - 1) - 0.0001
-	check(longer, "a bigger gesture never takes less time (1 to 128 sub-cells)")
-	check(is_equal_approx(world_script.gesture_factor(4), 0.8) and is_equal_approx(world_script.gesture_factor(8), 0.64) and world_script.gesture_factor(128) == world_script.gesture_factor(16), "the bonus of a big gesture stops at 16 sub-cells")
+	check(longer, "a bigger gesture never takes less time (1 to 256 sub-cells)")
+	check(is_equal_approx(world_script.gesture_factor(4), 0.8) and is_equal_approx(world_script.gesture_factor(8), 0.64) and world_script.gesture_factor(Brush.CREATIVE_LIMIT) == world_script.gesture_factor(16), "the bonus of a big gesture stops at 16 sub-cells")
 
 # Une fosse de 4 m : un mur de terre, debout, à 3 m devant le joueur ; rend la visée.
 func _wall(world: Node3D) -> Dictionary:
@@ -195,13 +195,22 @@ func _in_world() -> void:
 	world.open_action_menu()
 	world._raise_view(1.0)
 	check(not world.brush_open and not world.brush_menu.is_open() and camera.projection == Camera3D.PROJECTION_PERSPECTIVE, "Alt + B again: closed, the picture back in place")
-	# 128 sous-cellules au plus ; au-delà : rouge, et rien ne se creuse.
-	gestures.set_box(Vector3i(8, 4, 4))
+	# 2048 sous-cellules au plus ; au-delà : rouge, et rien ne se creuse.
+	gestures.set_box(Vector3i(16, 16, 8))
 	world._update_aim_box(hit, true)
-	check(world.aim_shown.cells.size() == 128 and _drawn(world).size() == 128, "Creative: 128 sub-cells shown")
-	gestures.set_box(Vector3i(8, 5, 4))
+	check(world.aim_shown.cells.size() > 1024 and world.aim_shown.gesture == "creuser" and _drawn(world) == _sorted(world.aim_shown.cells), "Creative: a box of 2048, all that is full of it is shown (%d, %d)" % [world.aim_shown.cells.size(), _drawn(world).size()])
+	# Le plus haut escalier : 8 marches de 2 m et leur passage, 39 sous-cellules de haut.
+	var tall: Array = []
+	for step in 32:
+		for y in 8:
+			tall.append(Vector3i(3, step + y, -step))
+	world.aim_shown = {"gesture": "creuser", "cells": tall}
+	world._set_aim_surface(world.aim_shown)
+	check(_drawn(world) == _sorted(tall), "the tallest stairs too, up to their top")
+	world.aim_key = ""
+	gestures.set_box(Vector3i(16, 16, 9))
 	world._update_aim_box(hit, true)
-	check(world.aim_shown.gesture == "trop_grand" and not world.break_target(hit) and world.notice == "Trop grand ici : 128 au plus (B + molette).", "160: red, the click only says why: " + world.notice)
+	check(world.aim_shown.gesture == "trop_grand" and not world.break_target(hit) and world.notice == "Trop grand ici : 2048 au plus (B + molette).", "2304: red, the click only says why: " + world.notice)
 	gestures.set_shape(Shapes.STAIRS_UP)
 	world._update_aim_box(hit, true)
 	size = world.aim_shown.aabb.size
@@ -288,9 +297,10 @@ func _placed(world: Node3D, hit: Dictionary) -> void:
 	check(not world.break_target(hit) and world.notice.contains("Roche-mère") and world.aim_box(hit).is_empty(), "in the mother rock: nothing dug, and why")
 	# Un gros geste : ses zones se calculent sur plusieurs images, puis se montent toutes ensemble.
 	gestures.reset_place()
+	gestures.set_box(Vector3i(8, 8, 4))
 	var pieces: Dictionary = world.terrain_pieces.duplicate()
 	hit.collider = world.terrain_pieces.values()[0]
-	check(world.break_target(hit) and not world._spread.is_empty(), "128 sub-cells: the zones are computed bit by bit")
+	check(world.break_target(hit) and not world._spread.is_empty(), "256 sub-cells: the zones are computed bit by bit")
 	var touched: Array = world._spread.keys()
 	var images := 0
 	var together := true
@@ -299,6 +309,22 @@ func _placed(world: Node3D, hit: Dictionary) -> void:
 		world._spread_step()
 		images += 1
 	check(together and images < 200 and touched.any(func(zone: Vector3i) -> bool: return world.terrain_pieces.get(zone) != pieces.get(zone)), "then put in place all together (%d zones, %d pictures)" % [touched.size(), images])
+	# 0.1.3.11 : le montage n'est jamais dans la même image que la fin d'un long calcul.
+	var normal: int = world.spread_usec
+	world.settle_all()
+	world.spread_usec = 60000000
+	pieces = world.terrain_pieces.duplicate()
+	var block := []
+	var corner: Vector3i = SmoothTerrain.point_of(player.global_position) + Vector3i(12, -6, 12)
+	for index in 64:
+		block.append(corner + Vector3i(index % 4, index / 16, index / 4 % 4))
+	check(world._apply_terrain(world.dug_updates(block), true) and not world._spread.is_empty(), "another big one, 6 m away (%s)" % world.notice)
+	touched = world._spread.keys()
+	world._spread_step()
+	check(not world._spread.is_empty() and touched.all(func(zone: Vector3i) -> bool: return world._spread[zone].done and world.terrain_pieces.get(zone) == pieces.get(zone)), "all computed at once: put in place in the next picture only")
+	world._spread_step()
+	check(world._spread.is_empty() and touched.any(func(zone: Vector3i) -> bool: return world.terrain_pieces.get(zone) != pieces.get(zone)), "then it is")
+	world.spread_usec = normal
 	var home := player.global_position
 	var edge: float = world.build_limit - 4.0
 	player.global_position = Vector3(edge, world.terrain.height_at(edge, 0.5) + 0.05, 0.5)
@@ -329,7 +355,7 @@ func _drawn(world: Node3D) -> Array:
 	for index in columns.size():
 		for y in 32:
 			if columns[index] >> y & 1:
-				found.append(low + Vector3i(index % 32, y, index / 32))
+				found.append(low + Vector3i(index % 32, y + (index % 64) / 32 * 32, index / 64))
 	return _sorted(found)
 
 func _sorted(cells: Array) -> Array:

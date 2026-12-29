@@ -8,6 +8,7 @@ extends SceneTree
 # - 0.0.8.33 : arbres abattus sur une pente et sur un gros rocher, branche tombée sur un rocher : jamais de bois dedans.
 # - Creuser sous un caillou, sous un rocher, sous un objet posé : ils redescendent sur le nouveau sol (avant : 1,4 à
 #   2,8 m en l'air) ; un trou plus petit que le rocher ne le fait pas descendre ; un rocher descendu se taille encore.
+const Essais = preload("res://tools/essais.gd")
 const Store = preload("res://scripts/world/world_store.gd")
 const SmoothTerrain = preload("res://scripts/terrain/smooth_terrain.gd")
 const WorldScene = preload("res://scenes/world.tscn")
@@ -16,12 +17,13 @@ const Rocks = preload("res://scripts/nature/rocks.gd")
 const GroundItems = preload("res://scripts/items/ground_items.gd")
 const Trees = preload("res://scripts/nature/trees.gd")
 const TreeParts = preload("res://scripts/nature/tree_parts.gd")
-const FOLDER := "res://.godot/gravite-test-monde"
+const FOLDER := "res://.godot/essais/tests/gravite/gravite-test-monde"
 var checks := 0
 var failures := 0
 var w: Node3D
 
 func _initialize() -> void:
+	Essais.du_test("gravite")
 	call_deferred("_run")
 
 func check(ok: bool, label: String) -> void:

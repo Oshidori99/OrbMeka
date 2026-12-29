@@ -3,7 +3,7 @@ extends "res://scripts/menus/app_controls.gd"
 # normal commence par eux (scenes/start.tscn), qui préparent ces menus en dessous ; lancés seuls (tests, outils), les menus
 # créent cet écran seulement si on le demande.
 # 0.1.3.9 (#237) : sur Windows (GameDoor.on), le bureau et le launcher sont un autre programme, OrbMeka Bureau : l'accueil l'ouvre ou le propose (desk_offer.gd), et
-# quitter le jeu le ferme vraiment (leaving.gd). Ailleurs, rien n'a changé.
+# quitter le jeu le ferme vraiment (leaving.gd ; en plein écran, dans une partie : leave_cross.gd). Ailleurs, rien n'a changé.
 const GameDoor = preload("res://scripts/launcher/game_door.gd")
 const Instances = preload("res://scripts/launcher/instances.gd")
 const StartScreen = preload("res://scripts/launcher/start_screen.gd")
@@ -18,6 +18,7 @@ var desk_button: Button
 # Windows seulement ; null ailleurs.
 var desk_offer: VBoxContainer
 var leaving: CanvasLayer
+var leave_cross: CanvasLayer
 var home_news: RichTextLabel
 
 func start() -> Node:
@@ -67,6 +68,9 @@ func _build_leaving() -> void:
 	leaving = preload("res://scripts/menus/leaving.gd").new()
 	leaving.app = self
 	add_child(leaving)
+	leave_cross = preload("res://scripts/menus/leave_cross.gd").new()
+	leave_cross.app = self
+	add_child(leave_cross)
 	# La croix de Windows : le jeu enregistre et attend d'abord (app.gd, _notification).
 	get_tree().auto_accept_quit = false
 

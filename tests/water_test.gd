@@ -1,8 +1,9 @@
 extends SceneTree
 # 0.0.6.6 (#124) : eau qui coule. Un fossé creusé depuis la rive d'un lac se remplit, le lac baisse (même volume),
 # l'eau ne bouge pas sans changement, tout est gardé dans eau/lacs.json et eau/cases.json et relu.
+const Essais = preload("res://tools/essais.gd")
 const Store = preload("res://scripts/world/world_store.gd")
-const FOLDER := "res://.godot/eau-test-monde"
+const FOLDER := "res://.godot/essais/tests/water/eau-test-monde"
 var checks := 0
 var failures := 0
 
@@ -15,6 +16,7 @@ func check(ok: bool, label: String) -> void:
 		push_error("FAIL: " + label)
 
 func _initialize() -> void:
+	Essais.du_test("water")
 	call_deferred("_run")
 
 func _open() -> Node3D:

@@ -9,6 +9,7 @@ extends SceneTree
 #   il s'éloigne. Humeur du jour. Il va manger à sa touffe. Créatif : celui du monde ne se pose ni ne se retire ; dans un
 #   monde sans lui, un seul posé (le reposer le déplace). Sauvegarde : sa confiance reprise.
 # - Partout : objet du Créatif, case du carnet, sons (miaou, grognements, ronron en boucle).
+const Essais = preload("res://tools/essais.gd")
 const Generation = preload("res://scripts/terrain/world_generation.gd")
 const SmoothTerrain = preload("res://scripts/terrain/smooth_terrain.gd")
 const Species = preload("res://scripts/animals/animal_species.gd")
@@ -19,7 +20,7 @@ const Inventory = preload("res://scripts/items/inventory.gd")
 const Carnet = preload("res://scripts/items/carnet.gd")
 const GameSounds = preload("res://scripts/sounds/game_sounds.gd")
 const WorldScene = preload("res://scenes/world.tscn")
-const FOLDER := "res://.godot/brioche-test-monde"
+const FOLDER := "res://.godot/essais/tests/brioche/brioche-test-monde"
 # Graine du test des plantes : des forêts de feuillus et une trentaine de touffes de Ronronnelle.
 const SEED := 2114718997
 const DT := 1.0 / 30.0
@@ -29,6 +30,7 @@ var failures := 0
 var w: Node3D
 
 func _initialize() -> void:
+	Essais.du_test("brioche")
 	call_deferred("_run")
 
 func check(ok: bool, label: String) -> void:

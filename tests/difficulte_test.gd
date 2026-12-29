@@ -8,6 +8,7 @@ extends SceneTree
 # - Céleste : comme Paix ; un coup sur un céleste devient une caresse (pas de tape comptée) ; les célestes acceptent
 #   toujours (ni fuite, ni refus) ; cadeau de Brioche toujours possible (toutes les 12 heures réelles).
 # - Créatif : aucun dégât, quelle que soit la difficulté.
+const Essais = preload("res://tools/essais.gd")
 const Generation = preload("res://scripts/terrain/world_generation.gd")
 const Species = preload("res://scripts/animals/animal_species.gd")
 const Animals = preload("res://scripts/animals/animals.gd")
@@ -16,8 +17,8 @@ const Store = preload("res://scripts/world/world_store.gd")
 const Inventory = preload("res://scripts/items/inventory.gd")
 const Health = preload("res://scripts/player/health.gd")
 const WorldScene = preload("res://scenes/world.tscn")
-const FOLDER := "res://.godot/difficulte-test-monde"
-const CATALOG_PATH := "res://.godot/difficulte-test-mondes.json"
+const FOLDER := "res://.godot/essais/tests/difficulte/difficulte-test-monde"
+const CATALOG_PATH := "res://.godot/essais/tests/difficulte/difficulte-test-mondes.json"
 # Graine des tests des animaux : rats démons, renards, écureuils.
 const SEED := 1864659616
 const DT := 1.0 / 30.0
@@ -26,6 +27,7 @@ var failures := 0
 var w: Node3D
 
 func _initialize() -> void:
+	Essais.du_test("difficulte")
 	call_deferred("_run")
 
 func check(ok: bool, label: String) -> void:
@@ -75,7 +77,7 @@ func _run() -> void:
 	check(catalog.set_time_option(made.id, "difficulty", "difficile") and Catalog.new(CATALOG_PATH).find_world(made.id).difficulty == "difficile" and JSON.parse_string(FileAccess.get_file_as_string(base_path)).get("difficulte") == "difficile" and not catalog.set_time_option(made.id, "difficulty", "extreme"), "it is saved with the world")
 	# Création du monde et Paramètres → Monde.
 	var app: Control = load("res://scenes/main.tscn").instantiate()
-	app.settings = load("res://scripts/menus/user_settings.gd").new("res://.godot/difficulte-test-reglages.json")
+	app.settings = load("res://scripts/menus/user_settings.gd").new("res://.godot/essais/tests/difficulte/difficulte-test-reglages.json")
 	app.catalog = catalog
 	root.add_child(app)
 	await process_frame
@@ -92,7 +94,7 @@ func _run() -> void:
 	root.remove_child(app)
 	app.free()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(CATALOG_PATH))
-	DirAccess.remove_absolute(ProjectSettings.globalize_path("res://.godot/difficulte-test-reglages.json"))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("res://.godot/essais/tests/difficulte/difficulte-test-reglages.json"))
 	Store.delete_folder(CATALOG_PATH.get_basename() + "-mondes")
 
 	# --- B. Dans le monde. ---

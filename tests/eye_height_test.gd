@@ -1,10 +1,12 @@
 extends SceneTree
 # 0.0.3.17 : Attributs → Vue : hauteur des yeux en blocs, deux décimales.
+const Essais = preload("res://tools/essais.gd")
 const Settings = preload("res://scripts/menus/user_settings.gd")
 var checks := 0
 var failures := 0
 
 func _initialize() -> void:
+	Essais.du_test("eye_height")
 	call_deferred("_run")
 
 func check(ok: bool, label: String) -> void:
@@ -19,7 +21,7 @@ func _run() -> void:
 	root.size = Vector2i(1280, 720)
 	var spec: Dictionary = Settings.SPECS.eye_height
 	check(spec.default == 1.62 and spec.unit == "blocs" and spec.step == 0.01 and "eye_height" in Settings.ATTRIBUTE_KEYS, "eye height attribute in blocks, original 1,62 by default")
-	var fixture := "res://.godot/eye-test-%d.json" % Time.get_ticks_usec()
+	var fixture := "res://.godot/essais/tests/eye_height/eye-test.json"
 	var settings := Settings.new(fixture)
 	var app: Control = load("res://scenes/main.tscn").instantiate()
 	app.settings = settings

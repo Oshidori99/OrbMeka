@@ -9,6 +9,7 @@ extends SceneTree
 #   ses cachettes de noisettes (une par jour de jeu, six au plus ; une sur trois dans le tronc s'il vit dans une loge) ;
 #   R : les noisettes, la cachette ne revient pas.
 # - Sauvegarde : travaux et cachettes prises repris ; partout : objet du Créatif, case du carnet, sons.
+const Essais = preload("res://tools/essais.gd")
 const Generation = preload("res://scripts/terrain/world_generation.gd")
 const Species = preload("res://scripts/animals/animal_species.gd")
 const Animals = preload("res://scripts/animals/animals.gd")
@@ -20,7 +21,7 @@ const GameSounds = preload("res://scripts/sounds/game_sounds.gd")
 const Trees = preload("res://scripts/nature/trees.gd")
 const DayNight = preload("res://scripts/nature/day_night.gd")
 const WorldScene = preload("res://scenes/world.tscn")
-const FOLDER := "res://.godot/pics-test-monde"
+const FOLDER := "res://.godot/essais/tests/pics/pics-test-monde"
 # Graine du test de Brioche : des forêts de feuillus.
 const SEED := 2114718997
 const DT := 1.0 / 30.0
@@ -29,6 +30,7 @@ var failures := 0
 var w: Node3D
 
 func _initialize() -> void:
+	Essais.du_test("pics")
 	call_deferred("_run")
 
 func check(ok: bool, label: String) -> void:

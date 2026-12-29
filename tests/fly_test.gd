@@ -2,6 +2,7 @@ extends SceneTree
 # 0.0.4.5 : voler. Espace deux fois (touche Voler, modifiable) pour commencer ou arrêter ;
 # en vol, sans gravité, Sauter monte et Se baisser descend ; vitesses dans Attributs → Voler,
 # un peu plus rapides que courir ; ↑ ↓ comptent aussi. Contrôles : « Aucune » sans 2e touche.
+const Essais = preload("res://tools/essais.gd")
 const Settings = preload("res://scripts/menus/user_settings.gd")
 const Controls = preload("res://scripts/menus/controls.gd")
 const KeyCombos = preload("res://scripts/menus/key_combos.gd")
@@ -10,6 +11,7 @@ var checks := 0
 var failures := 0
 
 func _initialize() -> void:
+	Essais.du_test("fly")
 	call_deferred("_run")
 
 func check(ok: bool, label: String) -> void:
@@ -137,7 +139,7 @@ func _run() -> void:
 	root.remove_child(world)
 	world.queue_free()
 	# Anciens fichiers (0.0.4.4) : sans vol.
-	var fixture := "res://.godot/fly-%d.json" % Time.get_ticks_usec()
+	var fixture := "res://.godot/essais/tests/fly/fly.json"
 	var blank := Settings.new(fixture)
 	var file := FileAccess.open(blank.file_path("attributes"), FileAccess.WRITE)
 	file.store_string('{"run_forward": 9.0, "fly_up": 8.0}')

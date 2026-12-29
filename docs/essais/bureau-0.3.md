@@ -117,14 +117,23 @@ Chaque correction a sa vérification, vue échouer sur le code d'avant. Aucun de
 - Partie 8, vrais-bureaux 0.1.3.9 : une fois, le vieux programme 0.1, déjà publié, n'était pas fermé 20 s après sa croix. Refait 3 fois sans échec, et sa croix appuyée à 11 moments différents : 0 échec. Cause inconnue ; aucun fichier abîmé.
 - animaux, « aiming at an animal within reach gives its name » (un test du jeu) : raté une fois avec cinq autres tests à côté, réussi ensuite seul. Rien à voir avec le bureau.
 - gardien, « the note is read » : la note est absente ou vide un instant pendant son remplacement ; le test attend maintenant une note entière.
-- raccourcis_test.gd, le 29.12 : « Réparer » finds nothing more, rouge une fois, PC chargé, puis vert huit fois, chargé ou non. Cause pas trouvée (un fichier trop récent : essayé, ce n'est pas ça). L'essai dit maintenant ce qui a changé entre les deux regards.
+- raccourcis_test.gd, le 29.12 : « Réparer » finds nothing more, rouge une fois, PC chargé, puis vert huit fois, chargé ou non. Cause très probable, refaite le même jour : un vrai OrbMeka.exe (d'un autre essai) qui s'ouvre entre les deux regards ajoute une ligne. L'essai ne regarde plus les programmes du PC ; un deuxième faux échec, « (held) », est corrigé aussi. Depuis : 44 passages sur 44.
 - Vus une seule fois, jamais refaits, cause inconnue : instances (« gone: « Mon jeu » instead »), launcher_dossiers (« launcher opened again while playing »), bureau_sons (« closed during a sound »).
 - Arrêt brutal de Godot 0xC0000374, 3 fois ce jour-là pendant des tests ou des captures (40 depuis le 23.12) : jamais avec le vrai programme, jamais au même endroit, cause inconnue.
+
+## Raccourcis de mondes avec les vrais programmes (29.12, version du jeu 0.1.3.11)
+
+`py -3.13 tools/essais_versions/fabriquer_jeu.py`, puis `py -3.13 -X utf8 tools/essais_versions/essais.py --partie 10` (raccourcis.py, environ 10 min) : 4 essais, 264 vérifications, 0 échec.
+
+- Programmes : OrbMeka Bureau 0.3 publié ; jeu 0.1.3.10 refait depuis son tag ; jeu 0.1.3.11 fait depuis le dossier de travail, avant de monter son numéro. Un script appuie sur leurs vrais boutons : pas une vraie souris.
+- Fait : créer, voir après le passage en 0.1.3.11, ouvrir, quitter, revenir, enlever ; la croix de Windows et le programme tué à 7 moments ; le vrai monde renommé, jeté, repris, introuvable ; deux versions du jeu différentes ;
+  une instance déjà ouverte ; retour en 0.1.3.10, puis de nouveau en 0.1.3.11. Seul le monde visité change, à l'octet près.
+- Pas fait : le vrai téléchargement de la 0.1.3.11 par le launcher (seulement une fois publiée) ; la croix rouge du plein écran pendant une visite.
 
 ## Jamais essayé
 
 - Un disque vraiment plein (seulement des écritures refusées une à une) ; une vraie coupure de courant.
-- Les raccourcis avec les programmes publiés : possible seulement avec la prochaine version du jeu. (Le code des versions du jeu 0.1.3.3 à 0.1.3.10, lui, a été essayé devant une instance qui en a : 0 échec.)
+- Un raccourci avec plusieurs joueurs et un code, ou pendant qu'un vrai antivirus tient un fichier.
 - Télécharger et remplacer la 0.3 depuis la vraie Release : seulement une fois publiée.
 - Coller un code depuis un vrai gestionnaire de mots de passe ; un vrai changement d'apparence de Windows (il est imité).
 - Une vraie souris et un vrai joueur : les essais appuient sur les boutons par le code.

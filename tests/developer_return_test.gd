@@ -1,12 +1,14 @@
 extends SceneTree
 # 0.0.4.10 : retour au mode par défaut après le mode développeur (Paramètres du monde, ou Attributs
 # en partie) ; les Informations du monde disent alors « Mode développeur utilisé au moins une fois ».
+const Essais = preload("res://tools/essais.gd")
 const Settings = preload("res://scripts/menus/user_settings.gd")
 const Catalog = preload("res://scripts/world/world_catalog.gd")
 var checks := 0
 var failures := 0
 
 func _initialize() -> void:
+	Essais.du_test("developer_return")
 	call_deferred("_run")
 
 func check(ok: bool, label: String) -> void:
@@ -19,7 +21,7 @@ func check(ok: bool, label: String) -> void:
 
 func _run() -> void:
 	root.size = Vector2i(1280, 720)
-	var fixture := "res://.godot/developer-return-%d.json" % Time.get_ticks_usec()
+	var fixture := "res://.godot/essais/tests/developer_return/developer-return.json"
 	# Catalogue.
 	var catalog := Catalog.new(fixture + ".worlds")
 	var plain: Dictionary = catalog.create_world("Simple", "1")

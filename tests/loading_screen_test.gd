@@ -1,11 +1,13 @@
 extends SceneTree
 # 0.0.7.23 : écran de chargement d'un monde (graine préparée par étapes, barre), puis le monde, le même qu'ouvert d'un coup.
+const Essais = preload("res://tools/essais.gd")
 const Generation = preload("res://scripts/terrain/world_generation.gd")
 const SmoothTerrain = preload("res://scripts/terrain/smooth_terrain.gd")
 var checks := 0
 var failures := 0
 
 func _initialize() -> void:
+	Essais.du_test("loading_screen")
 	call_deferred("_run")
 
 func check(ok: bool, label: String) -> void:
@@ -17,7 +19,7 @@ func check(ok: bool, label: String) -> void:
 		push_error("FAIL: " + label)
 
 func _run() -> void:
-	var fixture := "res://.godot/loading-test-%d.json" % Time.get_ticks_usec()
+	var fixture := "res://.godot/essais/tests/loading_screen/loading-test.json"
 	# 0.0.9.54 : les plans de la graine dans un dossier d'essai (jamais ceux du joueur), effacé à la fin.
 	SmoothTerrain.plan_folder = "res://.godot/essais/loading_plan/"
 	DirAccess.make_dir_recursive_absolute(SmoothTerrain.plan_folder)

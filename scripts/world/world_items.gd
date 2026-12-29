@@ -1052,17 +1052,6 @@ func aim_target(hit: Dictionary) -> String:
 		return kind
 	return "pierre" if terrain.is_stone(dig_center(hit)) else "terre"
 
-# Le bouton « choisir avec la souris » du panneau : il se ferme, et le joueur montre les deux coins (player.gd, start_corners).
-func start_corners() -> void:
-	close_brush_menu()
-	player.start_corners()
-
-# De même pour le sens ; un escalier ne se tourne pas.
-func start_direction() -> void:
-	if player.gestures.is_solid():
-		close_brush_menu()
-		player.start_corners(true)
-
 # Clic court avec « Jeter » : un fruit tombe de l'arbre ; ce qui est déjà au sol y reste.
 func drop_aimed(hit: Dictionary) -> bool:
 	var fruit := aimed_fruit(hit)

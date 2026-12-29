@@ -2,6 +2,7 @@ extends SceneTree
 # 0.0.8.57 (décisions de l'utilisateur) : l'objet choisi (molette, touches), où qu'il soit, est pris dans la main gauche,
 # qui fait les gestes ; la main droite porte les deux cases « main » (2,5 kg chacune) ; plus de 2,5 kg : les deux cases,
 # 5 kg au plus ; porter ralentit de 6 % par kg ; dans une partie d'avant, ce qui ne tient plus sort des mains.
+const Essais = preload("res://tools/essais.gd")
 const Settings = preload("res://scripts/menus/user_settings.gd")
 const Catalog = preload("res://scripts/world/world_catalog.gd")
 const Inventory = preload("res://scripts/items/inventory.gd")
@@ -9,6 +10,7 @@ var checks := 0
 var failures := 0
 
 func _initialize() -> void:
+	Essais.du_test("mains")
 	call_deferred("_run")
 
 func check(ok: bool, label: String) -> void:
@@ -75,7 +77,7 @@ func _run() -> void:
 	check(none.hands_overflow().is_empty() and Inventory.count(none.item("bar", 1)) == 1, "nothing changes when everything still fits")
 	# Dans le monde.
 	root.size = Vector2i(1280, 720)
-	var fixture := "res://.godot/mains-%d.json" % Time.get_ticks_usec()
+	var fixture := "res://.godot/essais/tests/mains/mains.json"
 	var app: Control = load("res://scenes/main.tscn").instantiate()
 	app.settings = Settings.new(fixture)
 	app.catalog = Catalog.new(fixture + ".worlds")

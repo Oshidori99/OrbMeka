@@ -19,7 +19,6 @@ var checks := 0
 var failures := 0
 var windows := OS.has_feature("windows")
 var trial := ""
-var trial_name := "jeu-direct-%d" % OS.get_process_id()
 var real := OS.get_environment("APPDATA")
 var app: Control
 var number := 0
@@ -142,7 +141,7 @@ func frames(count: int) -> void:
 		await process_frame
 
 func put(path: String, words: String) -> void:
-	assert(Essais.dedans(path, Essais.ROOT.path_join(trial_name)))
+	assert(Essais.dedans(path, trial))
 	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
 	var file := FileAccess.open(path, FileAccess.WRITE)
 	file.store_string(words)
@@ -221,7 +220,7 @@ func again() -> void:
 # OrbMeka Bureau est sur ce PC : l'invite de commandes de Windows, sous son nom. Elle écrit ce qu'on lui a donné.
 func put_desk(then := "") -> String:
 	var program := Versions.place()
-	assert(Essais.dedans(program, Essais.ROOT.path_join(trial_name)))
+	assert(Essais.dedans(program, trial))
 	DirAccess.make_dir_recursive_absolute(program.get_base_dir())
 	if windows:
 		DirAccess.copy_absolute(OS.get_environment("ComSpec"), program)
@@ -261,7 +260,7 @@ func answer_with(words: String) -> void:
 
 func _run() -> void:
 	root.size = Vector2i(1280, 720)
-	trial = ProjectSettings.globalize_path(Essais.dossier(trial_name))
+	trial = ProjectSettings.globalize_path(Essais.du_test("jeu_direct"))
 	await _check_web()
 	await _check_home()
 	await _check_download()
@@ -281,7 +280,6 @@ func _run() -> void:
 	Instances.common = ""
 	Instances.news = ""
 	OS.set_environment("APPDATA", real)
-	Essais.effacer(trial_name)
 	print("RESULT: %d direct game checks, %d failures" % [checks, failures])
 	quit(0 if failures == 0 else 1)
 
@@ -292,7 +290,7 @@ func _check_web() -> void:
 	await open_game()
 	check(not GameDoor.on() and app.leaving == null and app.desk_offer == null and auto_accept_quit, "Web: none of this")
 	check(app.launcher_button.text == "Aller au launcher" and app.launcher_button.is_visible_in_tree() and app.desk_button.tooltip_text == LauncherTheme.TO_DESK, "Web: « Aller au launcher », and the cross to the desk")
-	check(not app.settings_pages.general.has(app.DESK_PAGE) and not app.pause_quit_button.visible, "Web: no setting about OrbMeka Bureau, the same pause")
+	check(not app.settings_pages.general.has(app.DESK_PAGE) and app.leave_cross == null, "Web: no setting about OrbMeka Bureau, no cross in the pause")
 	Instances.news = "Une phrase."
 	app.show_page("home")
 	check(Instances.news == "Une phrase." and not app.home_news.visible, "Web: what the desk has to say stays there")
@@ -539,12 +537,11 @@ func _check_leave() -> void:
 	app.notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
 	check(closed == 1, "Windows's cross")
 	again()
-	# Dans une partie : la pause, la mort, la croix de Windows.
+	# Dans une partie : la croix de Windows (celle du plein écran : croix_plein_ecran_test.gd).
 	var world: SlowWorld = enter(SlowWorld.new())
 	app.pause_game()
 	var before := world.saves
-	check(app.pause_quit_button.is_visible_in_tree() and app.pause_quit_button.text == "Quitter le jeu", "« Quitter le jeu » in the pause")
-	app.pause_quit_button.pressed.emit()
+	app.notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
 	check(closed == 0 and app.is_leaving() and paused and AudioServer.is_bus_mute(0), "the world first, the sound off")
 	await frames(2)
 	check(closed == 0 and world.saves == before and shown().begins_with("Je finis d'enregistrer ton monde, puis je me ferme tout seul."), "said before anything else: " + shown())
@@ -553,7 +550,7 @@ func _check_leave() -> void:
 	again()
 	app.page = "playing"
 	world.death_open = true
-	app._leave_from_death(true)
+	app.notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
 	await wait_for(func() -> bool: return closed > 0)
 	check(closed == 1 and world.saves == before + 2, "from « À bout de forces… » too")
 	world.death_open = false
@@ -716,7 +713,7 @@ func _check_true_world() -> void:
 	again()
 	# Son dossier n'est plus là (un monde d'une instance a un identifiant) : rien ne se ferme en silence.
 	world.save_id = str(Folders.read(folder.path_join("monde.json")).get("id", "essai"))
-	assert(Essais.dedans(folder, Essais.ROOT.path_join(trial_name)))
+	assert(Essais.dedans(folder, trial))
 	DirAccess.rename_absolute(folder, trial.path_join("ailleurs"))
 	app.quit_game()
 	await wait_for(func() -> bool: return asked(), 60000)

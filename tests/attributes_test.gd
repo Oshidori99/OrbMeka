@@ -1,10 +1,12 @@
 extends SceneTree
+const Essais = preload("res://tools/essais.gd")
 const Settings = preload("res://scripts/menus/user_settings.gd")
 var checks := 0
 var failures := 0
 var fixture := ""
 
 func _initialize() -> void:
+	Essais.du_test("attributes")
 	call_deferred("_run")
 
 func check(ok: bool, label: String) -> void:
@@ -54,7 +56,7 @@ func measure(player: CharacterBody3D, values: Dictionary) -> Dictionary:
 
 func _run() -> void:
 	root.size = Vector2i(1280,720)
-	fixture = "res://.godot/attributes-test-%d.json" % Time.get_ticks_usec()
+	fixture = "res://.godot/essais/tests/attributes/attributes-test.json"
 	var settings := Settings.new(fixture)
 	check(is_equal_approx(settings.values.jump_height, 2.52) and settings.values.jump_speed == 8.4 and settings.values.fall_gravity == 14, "defaults derived from original impulse and gravity")
 	check(settings.values.place_ms == 300 and settings.values.break_ms == 300, "both block defaults remain 300 ms")

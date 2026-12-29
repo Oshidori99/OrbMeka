@@ -1,12 +1,14 @@
 extends SceneTree
 # 0.0.3.12 : onglet Contrôles (entre Vidéo et Attributs), touches et boutons de souris
 # modifiables (clic gauche, droit, molette), Échap = aucune, ↻, fichier controles.json.
+const Essais = preload("res://tools/essais.gd")
 const Settings = preload("res://scripts/menus/user_settings.gd")
 const Controls = preload("res://scripts/menus/controls.gd")
 var checks := 0
 var failures := 0
 
 func _initialize() -> void:
+	Essais.du_test("controls")
 	call_deferred("_run")
 
 func check(ok: bool, label: String) -> void:
@@ -40,7 +42,7 @@ func has_mouse(action: String, button: int) -> bool:
 
 func _run() -> void:
 	root.size = Vector2i(1280, 720)
-	var fixture := "res://.godot/controls-test-%d.json" % Time.get_ticks_usec()
+	var fixture := "res://.godot/essais/tests/controls/controls-test.json"
 	var settings := Settings.new(fixture)
 	check(Settings.new().controls_path() == "user://parametres/controles.json", "player controls file is named after the menu")
 	check(settings.controls == Controls.defaults(), "default controls")

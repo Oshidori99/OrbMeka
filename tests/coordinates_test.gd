@@ -1,11 +1,13 @@
 extends SceneTree
 # 0.0.3.14 : apparition en X 0, Z 0 (Y 0 au sol depuis 0.0.3.22, Y 1 avant) ; coordonnées en jeu (Vidéo → Afficher les
 # coordonnées) et « Votre position actuelle » dans Informations du monde.
+const Essais = preload("res://tools/essais.gd")
 const Settings = preload("res://scripts/menus/user_settings.gd")
 var checks := 0
 var failures := 0
 
 func _initialize() -> void:
+	Essais.du_test("coordinates")
 	call_deferred("_run")
 
 func check(ok: bool, label: String) -> void:
@@ -18,7 +20,7 @@ func check(ok: bool, label: String) -> void:
 
 func _run() -> void:
 	root.size = Vector2i(1280, 720)
-	var fixture := "res://.godot/coordinates-test-%d.json" % Time.get_ticks_usec()
+	var fixture := "res://.godot/essais/tests/coordinates/coordinates-test.json"
 	var settings := Settings.new(fixture)
 	check(settings.values.show_coords == "on", "coordinates shown by default (0.0.8.45)")
 	# La suite du test part de l'option coupée.

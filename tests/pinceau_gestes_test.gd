@@ -458,7 +458,17 @@ func _wheel() -> void:
 	check(player.gestures.size() == Vector3i(2, 2, 1) and player.brush_size == 2 and world.notice == "Taille du geste : 2 × 2 × 1 (4)", "B + wheel: the size in clear (%s)" % world.notice)
 	for step in range(10):
 		player.cycle_size(1)
-	check(player.gestures.size() == Vector3i(5, 5, 5) and player.brush_size == 2, "Créatif: up to 125 (%s)" % world.notice)
+	check(player.gestures.size() == Vector3i(12, 12, 12) and player.brush_size == 2, "Créatif: up to 1728 (%s)" % world.notice)
+	var passed := []
+	for step in range(3):
+		player.cycle_size(-1)
+		passed.append(player.gestures.size().x)
+	check(passed == [10, 8, 6], "by 10 × 10 × 10 and 8 × 8 × 8 (%s)" % [passed])
+	world.set_game_mode(Inventory.SURVIVAL)
+	for step in range(12):
+		player.cycle_size(1)
+	check(player.gestures.volume() <= world.gesture_limit(), "Survival: never more than its limit (%s)" % world.notice)
+	world.set_game_mode(Inventory.CREATIVE)
 	player.gestures.set_shape(Brush.Shapes.STAIRS_UP)
 	player.cycle_size(1)
 	check(world.notice == "Taille du geste : Escalier montant : 2 marches", "stairs: how many steps (%s)" % world.notice)
@@ -492,8 +502,14 @@ func action(name: String, pressed := true) -> InputEventAction:
 	event.pressed = pressed
 	return event
 
+# Le bouton du panneau : une zone, le sens ou la place.
+func choose_by_mouse(pick: String) -> void:
+	if not world.brush_open:
+		world.open_action_menu()
+	world.brush_menu._by_mouse(pick)
+
 func drag(from: Vector3, to: Vector3) -> void:
-	world.start_corners()
+	choose_by_mouse(player.ZONE)
 	await look(from)
 	player.corner_input(action("break_block"))
 	await look(to)
@@ -507,7 +523,7 @@ func _corners() -> void:
 	var to := patch(SmoothTerrain.SAND) + Vector3(0.8, 0.0, 0.3)
 	await look(from)
 	world.open_action_menu()
-	world.start_corners()
+	choose_by_mouse(player.ZONE)
 	check(not world.brush_open and player.picking and player.corner_cells() == [world.dig_center(player.get_target())] and world.notice == player.CORNER_TEXT, "the button: back to the game, the aimed sub-cell shown (%s)" % world.notice)
 	var edits: int = world.terrain_edits
 	var first: Vector3i = world.dig_center(player.get_target())
@@ -619,7 +635,7 @@ func _direction() -> void:
 	var hit: Dictionary = player.get_target()
 	var first: Vector3i = world.dig_center(hit)
 	world.open_action_menu()
-	world.start_direction()
+	choose_by_mouse(player.DIRECTION)
 	check(not world.brush_open and player.picking and shown_way() == Vector3i.DOWN * 2 and world.notice == player.DIRECTION_TEXT and player.gestures.is_auto(), "the button: back to the game, the real shape at the aim (%s)" % world.notice)
 	var edits: int = world.terrain_edits
 	player.corner_input(action("break_block"))
@@ -640,7 +656,7 @@ func _direction() -> void:
 	var cells: Array = world.gesture_cells(player.get_target())
 	check(cells.size() == 3 and cells[-1] - cells[0] == Vector3i.RIGHT * 2, "the next gestures go that way (%s)" % str(cells))
 	# Sans glisser : droit dans la surface de nouveau.
-	world.start_direction()
+	choose_by_mouse(player.DIRECTION)
 	check(shown_way() == Vector3i.RIGHT * 2, "before the click: the way of today")
 	player.corner_input(action("break_block"))
 	player._input(action("break_block", false))
@@ -651,7 +667,7 @@ func _direction() -> void:
 	for look_too in [false, true]:
 		player.gestures.set_follows_look(look_too)
 		await look(spot)
-		world.start_direction()
+		choose_by_mouse(player.DIRECTION)
 		player.corner_input(action("break_block"))
 		player._corner_hit = wall
 		for way: Vector3i in [Vector3i.UP, Vector3i.DOWN, Vector3i.LEFT, Vector3i.FORWARD]:
@@ -663,7 +679,7 @@ func _direction() -> void:
 	# Au niveau des pieds : à plat seulement ; un sens impossible garde le dernier.
 	player.gestures.set_at_feet(true)
 	await look(spot)
-	world.start_direction()
+	choose_by_mouse(player.DIRECTION)
 	player.corner_input(action("break_block"))
 	player.step_corners()
 	check(player.gestures.turns() == Vector2i.ZERO, "at the feet, straight down is impossible: nothing changes")
@@ -680,7 +696,7 @@ func _direction() -> void:
 	for way in ["place_block", "brush_next", "clavier", "ecran"]:
 		var before: Dictionary = player.gestures.current.duplicate(true)
 		await look(spot)
-		world.start_direction()
+		choose_by_mouse(player.DIRECTION)
 		player.corner_input(action("break_block"))
 		await glance(hit.position + Vector3(0.6, 0.0, 0.0))
 		check(player.gestures.current != before, "%s: turned while dragging" % way)
@@ -695,13 +711,7 @@ func _direction() -> void:
 				player.corner_input(action(way))
 		check(not player.picking and world.brush_open == (way != "ecran") and player.gestures.current == before and player.gestures.is_auto(), "%s: cancelled, the way of before is back" % way)
 		world.close_brush_menu()
-	# Un escalier ne se tourne pas ; la zone à la souris marche encore après.
-	player.gestures.set_shape(Brush.Shapes.STAIRS_UP)
-	world.open_action_menu()
-	world.start_direction()
-	check(world.brush_open and not player.picking, "stairs: the button does nothing")
-	world.close_brush_menu()
-	player.gestures.set_shape(Brush.BOX)
+	# La zone à la souris marche encore après (les escaliers : pinceau_escaliers_test.gd).
 	await drag(spot, spot + Vector3(0.6, 0.0, 0.0))
 	check(world.notice.begins_with(player.CORNER_TEXT) and player.corner_cells().size() > 1, "the zone can still be chosen afterwards")
 	player.cancel_corners()

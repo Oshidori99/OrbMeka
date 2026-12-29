@@ -3,6 +3,7 @@ extends SceneTree
 # les mailles, 1 cordelette ou 1 liane pour la bretelle, 6 à 10 rangées) ; le sac va sur l'épaule : cases 7 à 10 de la
 # barre ; un deuxième sac : 4 cases dans l'inventaire ; charge de 3,45 à 5 kg (0.0.8.24 ; avant 2,5 à 3,5 kg) et 10 L ; terre, sable et fibres passent
 # entre les mailles ; un sac s'enlève vide ; sauvegarde ; à la mort, tout tombe ; fiche de fabrication ; Carnet de route.
+const Essais = preload("res://tools/essais.gd")
 const Settings = preload("res://scripts/menus/user_settings.gd")
 const Catalog = preload("res://scripts/world/world_catalog.gd")
 const Inventory = preload("res://scripts/items/inventory.gd")
@@ -13,6 +14,7 @@ var checks := 0
 var failures := 0
 
 func _initialize() -> void:
+	Essais.du_test("sac")
 	call_deferred("_run")
 
 func check(ok: bool, label: String) -> void:
@@ -217,7 +219,7 @@ func _run() -> void:
 	check(to_survival.carry_to(Inventory.SURVIVAL).is_empty() and to_survival.item("bar", 0).get("objet") == "caillou" and to_survival.item("grid", 20).is_empty() and to_survival.carried_places().any(func(place): return to_survival.item(place[0], place[1]).get("objet", "") == "pomme"), "to survival: the hand keeps its pebble, the grid's apple finds a place")
 	# --- En partie (Survie) : cordelettes, Nouer, porter ---
 	root.size = Vector2i(1280, 720)
-	var fixture := "res://.godot/sac-%d.json" % Time.get_ticks_usec()
+	var fixture := "res://.godot/essais/tests/sac/sac.json"
 	var app: Control = load("res://scenes/main.tscn").instantiate()
 	app.settings = Settings.new(fixture)
 	app.catalog = Catalog.new(fixture + ".worlds")

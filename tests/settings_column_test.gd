@@ -1,12 +1,13 @@
 extends SceneTree
 # 0.1.2.1 (#424) : Paramètres : un clic sur un dossier remplace la colonne de gauche par « ← Retour », le nom du dossier et ses
 # sous-menus ; Retour et le nom restent fixes en haut ; Échap fait comme Retour ; aucun réglage perdu.
+const Essais = preload("res://tools/essais.gd")
 const Settings = preload("res://scripts/menus/user_settings.gd")
 const Controls = preload("res://scripts/menus/controls.gd")
 const PAGES := {
 	"world": ["Partie", "Jour et nuit"],
 	"general": ["Textes", "Survie", "Mondes"],
-	"video": ["Qualité", "Distances", "Herbe et ombres", "Images par seconde", "Animaux", "Lumière", "Carte", "Menus"],
+	"video": ["Écran", "Qualité", "Distances", "Herbe et ombres", "Images par seconde", "Animaux", "Lumière", "Carte", "Menus"],
 	"sound": ["Volumes", "Appareil", "Sous l'eau et en grotte"],
 	"controls": ["Souris", "Toutes les touches", "Mouvements", "Blocs", "Inventaire", "Vitesses", "Raccourcis", "Modes"],
 	"attributes": ["Saut", "Blocs", "Marche", "Courir", "Se baisser", "Voler", "Changer de vitesse", "Vue"],
@@ -17,6 +18,7 @@ var checks := 0
 var failures := 0
 
 func _initialize() -> void:
+	Essais.du_test("settings_column")
 	call_deferred("_run")
 
 func check(ok: bool, label: String) -> void:
@@ -101,7 +103,7 @@ func _all(app: Control, settings: RefCounted) -> void:
 
 func _run() -> void:
 	root.size = Vector2i(1280, 720)
-	var fixture := "res://.godot/settings-column-%d.json" % Time.get_ticks_usec()
+	var fixture := "res://.godot/essais/tests/settings_column/settings-column.json"
 	var settings := Settings.new(fixture)
 	var app: Control = load("res://scenes/main.tscn").instantiate()
 	app.settings = settings

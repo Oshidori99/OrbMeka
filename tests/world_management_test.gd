@@ -1,6 +1,7 @@
 extends SceneTree
+const Essais = preload("res://tools/essais.gd")
 const Catalog = preload("res://scripts/world/world_catalog.gd")
-const PATH := "res://.godot/world-management-test.json"
+const PATH := "res://.godot/essais/tests/world_management/world-management-test.json"
 var checks := 0
 var failures := 0
 
@@ -23,14 +24,14 @@ func _run() -> void:
 		print("RESULT: %d restart checks, %d failures" % [checks, failures])
 		quit(failures)
 		return
-	# Fichier de test seulement (.godot/) : un reste d'une exécution interrompue est remplacé.
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
+	# Seulement au premier lancement : le deuxième programme relit ces fichiers.
+	Essais.du_test("world_management")
 	var catalog := Catalog.new(PATH)
 	var first: Dictionary = catalog.create_world("Mon monde")
 	var second: Dictionary = catalog.create_world("À supprimer")
 	var app: Control = load("res://scenes/main.tscn").instantiate()
 	# Réglages par défaut isolés : jamais ceux du joueur (user://settings.json).
-	app.settings = load("res://scripts/menus/user_settings.gd").new("res://.godot/test-default-settings.json")
+	app.settings = load("res://scripts/menus/user_settings.gd").new("res://.godot/essais/tests/world_management/test-default-settings.json")
 	app.catalog = catalog
 	root.add_child(app)
 	current_scene = app

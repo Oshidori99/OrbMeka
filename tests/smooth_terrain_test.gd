@@ -1,17 +1,19 @@
 extends SceneTree
 # 0.0.5.8 : terrain lisse (étape 3, #120) : sous-cellules de 50 cm, sol plat lisse par zone, gestes
 # creuser / ajouter, herbe retirée là où on sculpte, sauvegarde des seuls points changés.
+const Essais = preload("res://tools/essais.gd")
 const Store = preload("res://scripts/world/world_store.gd")
 const Zones = preload("res://scripts/terrain/world_zones.gd")
 const SmoothTerrain = preload("res://scripts/terrain/smooth_terrain.gd")
 const Inventory = preload("res://scripts/items/inventory.gd")
 const WorldScene = preload("res://scenes/world.tscn")
 const FarTerrain = preload("res://scripts/terrain/far_terrain.gd")
-const FOLDER := "res://.godot/terrain-lisse-test-monde"
+const FOLDER := "res://.godot/essais/tests/smooth_terrain/terrain-lisse-test-monde"
 var checks := 0
 var failures := 0
 
 func _initialize() -> void:
+	Essais.du_test("smooth_terrain")
 	call_deferred("_run")
 
 func check(ok: bool, label: String) -> void:
@@ -31,6 +33,21 @@ func open(folder: String) -> Node3D:
 	root.add_child(world)
 	world.player.set_physics_process(false)
 	return world
+
+# 0.1.3.11 : 40 000 points sculptés par monde (avant 20 000). À la limite, le jeu refuse un point neuf sans rien changer, mais ce qui est déjà sculpté se change encore.
+func _check_limit() -> void:
+	var world := open("")
+	var most := SmoothTerrain.MAX_CHANGES
+	var filler := func(count: int) -> void:
+		for index in range(world.terrain.changes.size(), count):
+			world.terrain.set_density(Vector3i(200 + index % 100, -8 - index / 10000, 200 + index / 100 % 100), SmoothTerrain.DUG, -1)
+	filler.call(20500)
+	check(most == 40000 and world._apply_terrain({Vector3i(3, -4, 3): [SmoothTerrain.DUG, -1]}) and world.terrain.changes.size() == 20501, "a world with more than 20 000 sculpted points can still be sculpted")
+	filler.call(most)
+	var fresh := Vector3i(5, -4, 5)
+	check(world.terrain.changes.size() == most and not world._apply_terrain({fresh: [SmoothTerrain.DUG, -1]}) and not world.terrain.changes.has(fresh), "at the limit (%d): a new point is refused, nothing changes" % most)
+	check(world._apply_terrain({Vector3i(3, -4, 3): [SmoothTerrain.ADDED, -1]}) and world.terrain.changes.size() <= most, "but a point already sculpted can still change")
+	close(world)
 
 func close(world: Node3D) -> void:
 	root.remove_child(world)
@@ -1301,6 +1318,16 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 	check(not lake_world.underwater and not lake_world.underwater_veil.visible and lake_world.environment.fog_depth_end == dry_fog, "out of the water: normal mist again")
+	var lake_kinds: Array = lake_world.PLACEABLE
 	close(lake_world)
+	# 0.1.3.11 : chaque matière qui se pose revient à l'ouverture du monde (avant : la pierre posée redevenait de la terre).
+	var laid := SmoothTerrain.new()
+	var placeable: Array = lake_kinds.duplicate()
+	for index in placeable.size():
+		laid.set_density(Vector3i(index, 4, 0), 1.0, placeable[index])
+	var reread := SmoothTerrain.new()
+	reread.load_entries(JSON.parse_string(JSON.stringify(laid.zone_entries(SmoothTerrain.point_zone(Vector3i(0, 4, 0))))))
+	check(placeable.size() >= 9 and range(placeable.size()).all(func(index: int) -> bool: return reread.materials.get(Vector3i(index, 4, 0)) == placeable[index]), "every material a player can place is the same once the world is opened again %s" % str(reread.materials))
+	_check_limit()
 	print("RESULT: %d smooth terrain checks, %d failures" % [checks, failures])
 	quit(0 if failures == 0 else 1)

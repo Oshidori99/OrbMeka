@@ -2,12 +2,14 @@ extends SceneTree
 # 0.0.8.101 (demande de l'utilisateur) : attributs pour tous les mondes. Chaque monde garde ses attributs ; en mode par défaut,
 # marcher, courir, se baisser et la hauteur des yeux se règlent à ±10 % du défaut (le centre), jamais dans le rouge ; en
 # mode développeur, toute la barre ; repasser en mode par défaut ramène une valeur au bord ; un nouveau monde est au défaut.
+const Essais = preload("res://tools/essais.gd")
 const Settings = preload("res://scripts/menus/user_settings.gd")
 const Catalog = preload("res://scripts/world/world_catalog.gd")
 var checks := 0
 var failures := 0
 
 func _initialize() -> void:
+	Essais.du_test("attributs_mondes")
 	call_deferred("_run")
 
 func check(ok: bool, label: String) -> void:
@@ -27,7 +29,7 @@ func _run() -> void:
 	check(Settings.clamp_attribute("walk_forward", 9.0, true) == 9.0, "developer mode: the red is allowed")
 	check(is_equal_approx(Settings.clamp_attribute("jump_height", 5.0, false), Settings.default_of("jump_height")), "default mode: jumping stays at its default (%s)" % Settings.clamp_attribute("jump_height", 5.0, false))
 	check(is_equal_approx(Settings.clamp_attribute("eye_height", 2.5, false), 1.78), "eye height: 1,78 at most (step 0,01)")
-	var fixture := "res://.godot/attributs-mondes-%d.json" % Time.get_ticks_usec()
+	var fixture := "res://.godot/essais/tests/attributs_mondes/attributs-mondes.json"
 	var settings := Settings.new(fixture)
 	var app: Control = load("res://scenes/main.tscn").instantiate()
 	app.settings = settings

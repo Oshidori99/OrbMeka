@@ -8,6 +8,7 @@ extends SceneTree
 # - Cadeau de Brioche (très grande confiance, une fois par journée de jeu) : une sorte d'objet, jusqu'à 50, 3 au sol au plus.
 # - Pelote de fibres : objet partout (Créatif, carnet, icône, détails, fabrication, en main, au sol) ; agitée devant
 #   Brioche, il joue, sa confiance monte (une fois par minute).
+const Essais = preload("res://tools/essais.gd")
 const Generation = preload("res://scripts/terrain/world_generation.gd")
 const Species = preload("res://scripts/animals/animal_species.gd")
 const Animals = preload("res://scripts/animals/animals.gd")
@@ -24,7 +25,7 @@ const GiftUI = preload("res://scripts/animals/gift_ui.gd")
 const BriocheCeleste = preload("res://scripts/animals/brioche_celeste.gd")
 const Health = preload("res://scripts/player/health.gd")
 const WorldScene = preload("res://scenes/world.tscn")
-const FOLDER := "res://.godot/brioche-celeste-test-monde"
+const FOLDER := "res://.godot/essais/tests/brioche_celeste/brioche-celeste-test-monde"
 const SEED := 2114718997
 const DT := 1.0 / 30.0
 var checks := 0
@@ -32,6 +33,7 @@ var failures := 0
 var w: Node3D
 
 func _initialize() -> void:
+	Essais.du_test("brioche_celeste")
 	call_deferred("_run")
 
 func check(ok: bool, label: String) -> void:

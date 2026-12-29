@@ -5,6 +5,7 @@ extends SceneTree
 # ↑ ↓ ne font plus avancer ni reculer ; les touches R + T, R + F, R + G de 0.0.4.2 sont retirées.
 # 0.0.4.4 : la marche baissée suit aussi ↑ ↓. 0.0.4.6 : R + ↓ remplacé par ⌫ deux fois (tout par défaut) ;
 # ce test se joue dans un monde en mode développeur (toute la barre). 0.0.9.31 (#384) : ↑ ↓ changent les barres d'Attributs.
+const Essais = preload("res://tools/essais.gd")
 const Settings = preload("res://scripts/menus/user_settings.gd")
 const Controls = preload("res://scripts/menus/controls.gd")
 const DELTA := 1.0 / 60.0
@@ -12,6 +13,7 @@ var checks := 0
 var failures := 0
 
 func _initialize() -> void:
+	Essais.du_test("speed_change")
 	call_deferred("_run")
 
 func check(ok: bool, label: String) -> void:
@@ -131,7 +133,7 @@ func _run() -> void:
 	root.remove_child(world)
 	world.queue_free()
 	# Anciens fichiers (0.0.4.2) : attributs.json et controles.json avec les touches retirées.
-	var fixture := "res://.godot/speed-change-%d.json" % Time.get_ticks_usec()
+	var fixture := "res://.godot/essais/tests/speed_change/speed-change.json"
 	var blank := Settings.new(fixture)
 	var file := FileAccess.open(blank.file_path("attributes"), FileAccess.WRITE)
 	file.store_string('{"run_forward": 9.0, "run_max": 14.0, "run_accel": 3.0, "run_decel": 6.0}')

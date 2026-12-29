@@ -2,6 +2,7 @@ extends SceneTree
 # 0.0.8.17 (#224, demande de l'utilisateur) : bras et mains à la première personne animés : la main a ses poses (formes de
 # mélange : prise, griffe, ouverte, pince), serre ce qu'elle tient, creuse en griffe, s'ouvre pour poser, attrape en
 # ramassant, serre en tirant (récolter, arracher), porte le fruit à la bouche.
+const Essais = preload("res://tools/essais.gd")
 const Settings = preload("res://scripts/menus/user_settings.gd")
 const Catalog = preload("res://scripts/world/world_catalog.gd")
 const FirstPersonHand = preload("res://scripts/player/first_person_hand.gd")
@@ -9,6 +10,7 @@ var checks := 0
 var failures := 0
 
 func _initialize() -> void:
+	Essais.du_test("bras")
 	call_deferred("_run")
 
 func check(ok: bool, label: String) -> void:
@@ -32,7 +34,7 @@ func _run() -> void:
 	model.free()
 	check(names == ["prise", "griffe", "ouverte", "pince", "poignet"], "the hand model has its four poses, and its bent wrist (0.0.9.36) (%s)" % str(names))
 	root.size = Vector2i(1280, 720)
-	var fixture := "res://.godot/bras-%d.json" % Time.get_ticks_usec()
+	var fixture := "res://.godot/essais/tests/bras/bras.json"
 	var app: Control = load("res://scenes/main.tscn").instantiate()
 	app.settings = Settings.new(fixture)
 	app.catalog = Catalog.new(fixture + ".worlds")

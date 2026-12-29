@@ -16,6 +16,7 @@ extends SceneTree
 #   le moment où chaque famille a été quittée repris ; fichier illisible mis de côté.
 # - Dessin : 16 animés au plus (12 sur le Web), les autres en série ; modèles et animations attendus présents.
 # - 0.0.9.51 : prêts d'avance (modèles, dessins en série, naissances) : rien de montré, rien de changé.
+const Essais = preload("res://tools/essais.gd")
 const Generation = preload("res://scripts/terrain/world_generation.gd")
 const SmoothTerrain = preload("res://scripts/terrain/smooth_terrain.gd")
 const Species = preload("res://scripts/animals/animal_species.gd")
@@ -30,8 +31,8 @@ const Inventory = preload("res://scripts/items/inventory.gd")
 const ItemIcons = preload("res://scripts/items/item_icons.gd")
 const GroundItems = preload("res://scripts/items/ground_items.gd")
 const WorldScene = preload("res://scenes/world.tscn")
-const FOLDER := "res://.godot/animaux-test-monde"
-const CATALOG_PATH := "res://.godot/animaux-test-mondes.json"
+const FOLDER := "res://.godot/essais/tests/animaux/animaux-test-monde"
+const CATALOG_PATH := "res://.godot/essais/tests/animaux/animaux-test-mondes.json"
 const SEED := 1864659616
 const DT := 1.0 / 30.0
 # 0.0.9.5 : l'écureuil grimpe aussi (il ne mord jamais : céleste).
@@ -41,6 +42,7 @@ var failures := 0
 var w: Node3D
 
 func _initialize() -> void:
+	Essais.du_test("animaux")
 	call_deferred("_run")
 
 func check(ok: bool, label: String) -> void:
@@ -196,7 +198,7 @@ func _run() -> void:
 	check(catalog.set_time_option(made.id, "catch_up", "yes"), "and can be changed back")
 	# Proposé à la création d'un monde et dans Paramètres → Monde.
 	var app: Control = load("res://scenes/main.tscn").instantiate()
-	app.settings = load("res://scripts/menus/user_settings.gd").new("res://.godot/animaux-test-reglages.json")
+	app.settings = load("res://scripts/menus/user_settings.gd").new("res://.godot/essais/tests/animaux/animaux-test-reglages.json")
 	app.catalog = catalog
 	root.add_child(app)
 	await process_frame
@@ -231,9 +233,9 @@ func _run() -> void:
 	root.remove_child(app)
 	app.queue_free()
 	await process_frame
-	DirAccess.remove_absolute(ProjectSettings.globalize_path("res://.godot/animaux-test-reglages.json"))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("res://.godot/essais/tests/animaux/animaux-test-reglages.json"))
 	for menu: String in Settings.FILES.values():
-		DirAccess.remove_absolute(ProjectSettings.globalize_path("res://.godot/animaux-test-reglages-" + menu))
+		DirAccess.remove_absolute(ProjectSettings.globalize_path("res://.godot/essais/tests/animaux/animaux-test-reglages-" + menu))
 	# Un monde d'avant 0.0.9.2 : rien de noté ; à sa première ouverture (app.gd), la version actuelle, pour toujours.
 	catalog.worlds[0].erase("animals")
 	catalog._save_worlds()

@@ -332,7 +332,8 @@ class BureauAPart:
                 titre = ctypes.create_unicode_buffer(200)
                 _user.GetWindowTextW(fenetre, titre, 200)
                 vues.append(titre.value)
-                if fermer:
+                # Sans titre : une fenêtre de la carte graphique, pas la sienne.
+                if fermer and titre.value:
                     _user.PostMessageW(fenetre, 0x10, 0, 0)
             return True
 

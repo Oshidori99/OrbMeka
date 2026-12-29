@@ -1,10 +1,12 @@
 extends SceneTree
+const Essais = preload("res://tools/essais.gd")
 const Catalog = preload("res://scripts/world/world_catalog.gd")
 const Terrain = preload("res://scripts/terrain/terrain_generator.gd")
 var checks := 0
 var failures := 0
 
 func _initialize() -> void:
+	Essais.du_test("world_options")
 	call_deferred("_run")
 
 func check(ok: bool, label: String) -> void:
@@ -17,7 +19,7 @@ func check(ok: bool, label: String) -> void:
 
 func _run() -> void:
 	root.size = Vector2i(1280,720)
-	var path := "res://.godot/options-test-%d.json" % Time.get_ticks_usec()
+	var path := "res://.godot/essais/tests/world_options/options-test.json"
 	var catalog := Catalog.new(path)
 	var zero: Dictionary = catalog.create_world("Zéro", "0")
 	var maximum: Dictionary = catalog.create_world("Maximum", "4294967295")
@@ -30,7 +32,7 @@ func _run() -> void:
 	check(catalog.worlds.size() == count, "invalid seeds leave catalog unchanged")
 	var app: Control = load("res://scenes/main.tscn").instantiate()
 	# Réglages par défaut isolés : jamais ceux du joueur (user://settings.json).
-	app.settings = load("res://scripts/menus/user_settings.gd").new("res://.godot/test-default-settings.json")
+	app.settings = load("res://scripts/menus/user_settings.gd").new("res://.godot/essais/tests/world_options/test-default-settings.json")
 	app.catalog = catalog
 	root.add_child(app)
 	current_scene = app

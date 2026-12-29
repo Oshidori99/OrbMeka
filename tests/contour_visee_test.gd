@@ -116,7 +116,7 @@ func _run() -> void:
 	check(world.sculpt(hit, false) and terrain.density(center) <= 0.0 and terrain.density(other) > 0.0, "Survival: only the aimed matter is dug, the sand stays")
 	player.gestures.current.tout.clear()
 	world.set_game_mode(Inventory.CREATIVE)
-	check(player.gestures.takes_all(world.survival()) and world.gesture_limit() == 128, "Creative: everything is dug, as before, 128 at most")
+	check(player.gestures.takes_all(world.survival()) and world.gesture_limit() == 2048, "Creative: everything is dug, as before, 2048 at most")
 	world.set_game_mode(Inventory.SURVIVAL)
 	# Trop loin : rien.
 	player.camera.global_position = spot + Vector3(0.0, 30.0, 0.0)

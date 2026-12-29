@@ -1,4 +1,5 @@
 extends SceneTree
+const Essais = preload("res://tools/essais.gd")
 const Settings = preload("res://scripts/menus/user_settings.gd")
 const Catalog = preload("res://scripts/world/world_catalog.gd")
 const Store = preload("res://scripts/world/world_store.gd")
@@ -10,10 +11,11 @@ func check(ok: bool, label: String) -> void:
 		failures += 1
 		push_error("FAIL: " + label)
 func _initialize() -> void:
+	Essais.du_test("custom_world_menu")
 	call_deferred("_run")
 func _run() -> void:
 	root.size = Vector2i(1280,720)
-	var path := "res://.godot/custom-menu-%d.json" % Time.get_ticks_usec()
+	var path := "res://.godot/essais/tests/custom_world_menu/custom-menu.json"
 	var app: Control = load("res://scenes/main.tscn").instantiate()
 	app.settings = Settings.new(path.get_basename()+"-settings.json")
 	app.settings.values.grass_density = "low"

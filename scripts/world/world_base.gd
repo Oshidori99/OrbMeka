@@ -5,6 +5,7 @@ extends Node3D
 # Suite : world_terrain.gd, world_rocks.gd, world_trees.gd, world_items.gd, world_animals.gd, world_survival.gd, world.gd.
 
 const PlayerScript = preload("res://scripts/player/player.gd")
+const Mouse = preload("res://scripts/player/mouse.gd")
 const TerrainGenerator = preload("res://scripts/terrain/terrain_generator.gd")
 const Controls = preload("res://scripts/menus/controls.gd")
 const CharacterPreview = preload("res://scripts/player/character_preview.gd")
@@ -957,8 +958,8 @@ func survival() -> bool:
 # 60 cm dans le sens de la chute ; une chute : aucun. Jamais vers un vide de plus de KNOCK_DROP (ni à travers le terrain).
 const NETTLE_KNOCK := 0.3
 var death_open := false
-# 0.1.1.2 (demande de l'utilisateur) : écran « À bout de forces… » quitté : vers l'accueil, ou le jeu fermé (quit). app.gd s'en charge.
-signal death_left(quit: bool)
+# 0.1.1.2 (demande de l'utilisateur) : écran « À bout de forces… » quitté : vers l'accueil. app.gd s'en charge.
+signal death_left
 # 0.1.1.2 (#415, demande de l'utilisateur) : une page du menu (Échap, Paramètres…) couvre la partie : posé par les menus
 # (app.gd). Si la partie continue derrière, tout vit (temps, eau, animaux, feux, dégâts), mais aucune touche, molette ni clic
 # n'arrive au jeu et la souris reste libre. Vraie pause : l'arbre est arrêté, comme avant.
@@ -971,8 +972,8 @@ var menu_open := false:
 
 # La souris revient au jeu (inventaire, carnet, carte, cadeau fermés, réapparition) : jamais sous un menu.
 func take_mouse() -> void:
-	if not menu_open and DisplayServer.get_name() != "headless":
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	if not menu_open:
+		Mouse.take()
 
 var _plant_cache := {}
 var inventory_unsaved := false
@@ -1384,7 +1385,7 @@ func _update_cave_sound(_delta: float) -> void:
 # De world.gd :
 func _on_menu_opened() -> void:
 	pass
-func open_action_menu() -> void:
+func open_action_menu(_right := false) -> void:
 	pass
 func close_brush_menu() -> void:
 	pass

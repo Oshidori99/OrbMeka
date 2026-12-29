@@ -1,6 +1,7 @@
 extends SceneTree
 # 0.0.4.11 (#96) : sons des menus (enregistrés depuis la 0.1.2.2, #293) ; survol, clic, retour ; volume dans
 # Paramètres → Son (0 = muet), enregistré dans parametres-generaux.json.
+const Essais = preload("res://tools/essais.gd")
 const Settings = preload("res://scripts/menus/user_settings.gd")
 const MenuSounds = preload("res://scripts/menus/menu_sounds.gd")
 const GameSounds = preload("res://scripts/sounds/game_sounds.gd")
@@ -8,6 +9,7 @@ var checks := 0
 var failures := 0
 
 func _initialize() -> void:
+	Essais.du_test("menu_sounds")
 	call_deferred("_run")
 
 func check(ok: bool, label: String) -> void:
@@ -28,7 +30,7 @@ func _run() -> void:
 	check(FileAccess.get_file_as_string("res://assets/sounds/CREDITS.txt").contains("menu_retour_1"), "their source is credited")
 	# Réglage.
 	check(Settings.SPECS.menu_volume.default == 60.0 and Settings.SPECS.menu_volume.min == 0.0 and "menu_volume" in Settings.GENERAL_KEYS and Settings.menu_of("menu_volume") == "general", "Volume des menus: 60 %, 0 to 100, general settings")
-	var fixture := "res://.godot/menu-sounds-%d.json" % Time.get_ticks_usec()
+	var fixture := "res://.godot/essais/tests/menu_sounds/menu-sounds.json"
 	var blank := Settings.new(fixture)
 	var file := FileAccess.open(blank.file_path("general"), FileAccess.WRITE)
 	file.store_string('{"mouse_sensitivity": 120.0}')

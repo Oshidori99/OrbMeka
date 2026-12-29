@@ -2,6 +2,7 @@ extends SceneTree
 # 0.0.7.21 : Paramètres → Vidéo → Qualité d'affichage : Performance, Équilibré (défaut sur PC), Beauté (l'affichage d'avant),
 # Personnalisé dès qu'un réglage ne correspond plus ; ombres et anticrénelage appliqués au jeu.
 const Settings = preload("res://scripts/menus/user_settings.gd")
+const Essais = preload("res://tools/essais.gd")
 var checks := 0
 var failures := 0
 
@@ -17,7 +18,7 @@ func check(ok: bool, label: String) -> void:
 		push_error("FAIL: " + label)
 
 func _run() -> void:
-	var fixture := "res://.godot/quality-test-%d.json" % Time.get_ticks_usec()
+	var fixture := Essais.du_test("quality").path_join("reglages.json")
 	var settings := Settings.new(fixture)
 	check(settings.values.quality == "balanced" and settings.values.grass_density == "reduced" and settings.values.shadows == "medium" and settings.values.antialiasing == "light" and settings.values.view_distance == 8.0 and settings.values.grass_zones == 4.0, "PC defaults: Équilibré (reduced grass, medium shadows, same distances)")
 	var web := {}

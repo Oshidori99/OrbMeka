@@ -4,6 +4,7 @@ extends SceneTree
 # Monde par défaut : bord du rouge des barres, casse et pose fixes ; mode développeur : toute la barre. 0.0.9.31 (#384) : les barres elles-mêmes.
 # 0.0.4.7 : tout le déplacement avec ↑ / ↓ + A ; ⌫ + A le remet par défaut ; A ou W tenus avec ↑, ↓ ou ⌫
 # ne font pas bouger.
+const Essais = preload("res://tools/essais.gd")
 const Settings = preload("res://scripts/menus/user_settings.gd")
 const Controls = preload("res://scripts/menus/controls.gd")
 const KeyCombos = preload("res://scripts/menus/key_combos.gd")
@@ -12,6 +13,7 @@ var checks := 0
 var failures := 0
 
 func _initialize() -> void:
+	Essais.du_test("speed_targets")
 	call_deferred("_run")
 
 func check(ok: bool, label: String) -> void:
@@ -145,7 +147,7 @@ func _run() -> void:
 	root.remove_child(world)
 	world.queue_free()
 	# Ancien controles.json (0.0.4.5) : R + ↓ (speed_reset) ignoré.
-	var fixture := "res://.godot/speed-targets-%d.json" % Time.get_ticks_usec()
+	var fixture := "res://.godot/essais/tests/speed_targets/speed-targets.json"
 	var blank := Settings.new(fixture)
 	var file := FileAccess.open(blank.controls_path(), FileAccess.WRITE)
 	file.store_string('{"speed_reset": {"key": %d, "second": {"key": %d}}, "speed_up": {"key": %d}}' % [KEY_R, KEY_DOWN, KEY_UP])

@@ -300,6 +300,12 @@ func open_menu(id: String) -> void:
 	panel().sources.ouvrir.menu_buttons[id].pressed.emit()
 	await frames(2)
 
+# Le bouton du panneau : une zone, le sens ou la place.
+func choose_by_mouse(pick: String) -> void:
+	if not world.brush_open:
+		world.open_action_menu()
+	world.brush_menu._by_mouse(pick)
+
 func _menus() -> void:
 	check(FolderOpen.MENUS.keys() == ["inventaire", "fabrication", "carnet", "carte", "actions", "parametres", "informations"], "seven menus to open, not the gift screen (it gives items)")
 	await open_menu("inventaire")
@@ -315,12 +321,15 @@ func _menus() -> void:
 	check(world.brush_open and world.brush_menu.is_open() and not world.map_open, "Pinceau (Alt + B)")
 	app._cancel_page()
 	check(not world.brush_open and not world.brush_menu.is_open() and app.page == "playing" and not paused, "Échap closes it, without the pause")
-	world.start_corners()
+	choose_by_mouse(world.player.ZONE)
 	app._cancel_page()
 	check(world.brush_open and not world.player.picking and app.page == "playing" and not paused, "Échap while choosing with the mouse: the brush panel comes back")
-	world.start_direction()
+	choose_by_mouse(world.player.DIRECTION)
 	app._cancel_page()
 	check(world.brush_open and not world.player.picking and app.page == "playing" and not paused, "the same for the way of the shape")
+	choose_by_mouse(world.player.MOVE)
+	app._cancel_page()
+	check(world.brush_open and not world.player.picking and app.page == "playing" and not paused, "and for its place")
 	world.close_brush_menu()
 	await open_menu("parametres")
 	check(app.page == "settings" and paused and world.menu_open and app.commands_panel == null and app.menu_panel.visible, "Paramètres")

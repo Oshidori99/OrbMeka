@@ -2,6 +2,7 @@ extends SceneTree
 # 0.0.8.18 (#246, demande de l'utilisateur) : fiche de fabrication d'un outil (et d'une tête taillée) : chaque étape notée
 # (bien, moyen, à améliorer) avec son effet, des conseils pour un meilleur outil ; bouton « Fiche de fabrication » sur
 # les détails de l'outil (« + » ou D + T).
+const Essais = preload("res://tools/essais.gd")
 const Settings = preload("res://scripts/menus/user_settings.gd")
 const Catalog = preload("res://scripts/world/world_catalog.gd")
 const Inventory = preload("res://scripts/items/inventory.gd")
@@ -9,6 +10,7 @@ var checks := 0
 var failures := 0
 
 func _initialize() -> void:
+	Essais.du_test("fiche_outil")
 	call_deferred("_run")
 
 func check(ok: bool, label: String) -> void:
@@ -36,7 +38,7 @@ func _run() -> void:
 	check(Inventory.has_tool_report(best) and not Inventory.has_tool_report({"objet": "caillou"}), "only tools and heads have a card")
 	# Dans l'inventaire.
 	root.size = Vector2i(1280, 720)
-	var fixture := "res://.godot/fiche-%d.json" % Time.get_ticks_usec()
+	var fixture := "res://.godot/essais/tests/fiche_outil/fiche.json"
 	var app: Control = load("res://scenes/main.tscn").instantiate()
 	app.settings = Settings.new(fixture)
 	app.catalog = Catalog.new(fixture + ".worlds")

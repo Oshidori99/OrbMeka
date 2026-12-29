@@ -2,6 +2,8 @@ extends "res://scripts/menus/app_launcher.gd"
 # Paramètres : les lignes de réglages (barres, choix, ↻), les catégories et l'enregistrement automatique, communs à tous les
 # dossiers. Colonne de gauche : settings/settings_column.gd ; contenu : un fichier par dossier dans settings/.
 
+const FullScreen = preload("res://scripts/menus/full_screen.gd")
+
 # Définies plus loin (settings/settings_attributes.gd, settings/settings_character.gd).
 func _store_world_attributes() -> void:
 	pass
@@ -202,6 +204,17 @@ func _add_choice_row(parent: Node, key: String) -> void:
 	_min_size(reset, Vector2(42, 0))
 	reset.tooltip_text = "Rétablir le défaut : " + spec.options[spec.default]
 	setting_resets[key] = reset
+	if key == "quality":
+		_refresh_custom()
+
+# 0.1.3.11 (#489) : « Personnalisé » grisé tant qu'aucun réglage n'a été changé à la main.
+const NO_CUSTOM := "Aucun pour l'instant : change un réglage de Vidéo à la main, il sera gardé ici."
+const CUSTOM_BACK := "Tes derniers réglages changés à la main"
+
+func _refresh_custom() -> void:
+	var button: Button = choice_buttons.quality.custom
+	button.disabled = not settings.has_custom()
+	button.tooltip_text = NO_CUSTOM if button.disabled else CUSTOM_BACK
 
 func _set_choice(key: String, option: String) -> void:
 	choice_values[key] = option
@@ -357,6 +370,7 @@ func _fill_settings() -> void:
 		_sync_slider(key)
 	for key in choice_buttons:
 		_set_choice(key, settings.values[key])
+	_refresh_custom()
 	_note_shown()
 	_refresh_range_rows()
 	settings_message.text = settings.load_notice
@@ -365,12 +379,19 @@ func reset_setting(key: String) -> void:
 	_set_default(key)
 	settings_message.text = "Défaut rétabli pour ce champ."
 	_autosave_quality(key == "quality")
+	_apply_full_screen([key])
 
 func reset_category(category: String) -> void:
 	for key in setting_categories[category]:
 		_set_default(key)
 	settings_message.text = "Défauts rétablis : %s." % category
 	_autosave_quality("quality" in setting_categories[category])
+	_apply_full_screen(setting_categories[category])
+
+# 0.1.3.11 (#505) : « Fenêtre » ou « Plein écran » choisi, même déjà choisi : l'écran le suit, s'il avait été basculé.
+func _apply_full_screen(keys: Array) -> void:
+	if FullScreen.KEY in keys and FullScreen.current != null:
+		FullScreen.current.apply()
 
 # preset : la qualité vient d'être choisie : ses réglages suivent, aussi ceux des autres sous-menus de Vidéo.
 func _autosave_quality(preset: bool) -> void:
@@ -450,6 +471,8 @@ func _autosave() -> bool:
 	_note_shown()
 	apply_appearance()
 	_apply_to_game()
+	# 0.1.3.11 (#505) : fenêtre ou plein écran, tout de suite, si ce réglage a changé.
+	FullScreen.follow(settings)
 	if layout_pending():
 		layout_apply_button.disabled = false
 		settings_message.text = "Enregistré. Taille des menus appliquée en quittant Paramètres ou avec « Appliquer la taille des menus »."
@@ -485,6 +508,7 @@ func _choose(key: String, option: String) -> void:
 	_set_choice(key, option)
 	# 0.0.7.21 : un préréglage de qualité choisi règle ses réglages (Performance, Équilibré, Beauté).
 	_autosave_quality(key == "quality")
+	_apply_full_screen([key])
 	if key == "quality" and option == "magnificent" and OS.has_feature("web"):
 		settings_message.text = "Magnifique est déconseillé sur le Web : très lent dans un navigateur."
 
@@ -515,6 +539,7 @@ func _show_quality() -> void:
 			_sync_slider(key)
 		elif choice_buttons.has(key):
 			_set_choice(key, settings.values[key])
+	_refresh_custom()
 
 # Entrée dans un champ : enregistre, applique tout (taille des menus comprise) et affiche
 # les valeurs telles qu'enregistrées.

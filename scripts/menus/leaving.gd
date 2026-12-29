@@ -1,5 +1,6 @@
 extends "res://scripts/launcher/finish_first.gd"
-# Quitter le jeu sur Windows (0.1.3.9, #237, demande de l'utilisateur) : « Quitter le jeu », la croix rouge des menus et celle de Windows. Comme OrbMeka Bureau
+# Quitter le jeu sur Windows (0.1.3.9, #237, demande de l'utilisateur) : « Quitter le jeu » (accueil), la croix rouge des menus, celle
+# du plein écran (leave_cross.gd) et celle de Windows. Comme OrbMeka Bureau
 # (finish_first.gd : dire ce qui se finit, couper le son, réduire la fenêtre, finir, s'arrêter ; elle revient si quelque chose rate), avec en plus :
 # - le monde ouvert, enregistré d'abord ; s'il ne peut pas l'être, le jeu ne se ferme pas sans le dire ;
 # - ensuite seulement, OrbMeka Bureau s'ouvre, si le réglage le dit (game_door.gd : goes_back).

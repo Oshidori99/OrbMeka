@@ -2,12 +2,14 @@ extends SceneTree
 # 0.0.4.9 (#85) : trois vues avec F2 : première personne, de derrière, de devant.
 # La visée reste celle des yeux ; corps entier visible hors première personne ; caméra rapprochée
 # devant un bloc. F2 réservée, montrée dans Contrôles → Menus, Comment jouer et les rappels.
+const Essais = preload("res://tools/essais.gd")
 const Settings = preload("res://scripts/menus/user_settings.gd")
 const Controls = preload("res://scripts/menus/controls.gd")
 var checks := 0
 var failures := 0
 
 func _initialize() -> void:
+	Essais.du_test("views")
 	call_deferred("_run")
 
 func check(ok: bool, label: String) -> void:
@@ -27,7 +29,7 @@ func press_view(player: CharacterBody3D) -> void:
 
 # 0.0.9.61 (#416) : F4 gardé dans un controles.json d'avant devient F2, une seule fois, sans toucher aux choix du joueur.
 func _old_f4() -> void:
-	var fixture := "res://.godot/vues-essai-%d.json" % Time.get_ticks_usec()
+	var fixture := "res://.godot/essais/tests/views/vues-essai.json"
 	var read := func(text: String) -> Settings:
 		var path: String = Settings.new(fixture).controls_path()
 		var file := FileAccess.open(path, FileAccess.WRITE)
@@ -114,7 +116,7 @@ func _run() -> void:
 	root.remove_child(world)
 	world.queue_free()
 	# Menus.
-	var fixture := "res://.godot/views-%d.json" % Time.get_ticks_usec()
+	var fixture := "res://.godot/essais/tests/views/views.json"
 	var settings := Settings.new(fixture)
 	var app: Control = load("res://scenes/main.tscn").instantiate()
 	app.settings = settings

@@ -5,6 +5,7 @@ extends SceneTree
 # - En fuite : dans leur trou s'il est tout près ; ils ressortent quand on s'éloigne.
 # - Une noisette dans la gueule, rentrée dans le trou ou enterrée ; se poursuivre ; prévenir les siens.
 # - L'arbre coupé : ils tombent à côté, au sol ; rien de tout cela n'est enregistré.
+const Essais = preload("res://tools/essais.gd")
 const Generation = preload("res://scripts/terrain/world_generation.gd")
 const Species = preload("res://scripts/animals/animal_species.gd")
 const Animals = preload("res://scripts/animals/animals.gd")
@@ -12,7 +13,7 @@ const Life = preload("res://scripts/animals/squirrel_life.gd")
 const Store = preload("res://scripts/world/world_store.gd")
 const DayNight = preload("res://scripts/nature/day_night.gd")
 const WorldScene = preload("res://scenes/world.tscn")
-const FOLDER := "res://.godot/ecureuils-test-monde"
+const FOLDER := "res://.godot/essais/tests/ecureuils/ecureuils-test-monde"
 const SEED := 2114718997
 const DT := 1.0 / 30.0
 var checks := 0
@@ -22,6 +23,7 @@ var family
 var one
 
 func _initialize() -> void:
+	Essais.du_test("ecureuils")
 	call_deferred("_run")
 
 func check(ok: bool, label: String) -> void:

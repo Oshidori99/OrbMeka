@@ -1,10 +1,12 @@
 extends SceneTree
 # Titres repliables (0.0.4.14) ; depuis 0.1.2.1 (#424), seulement les longs textes (Informations du jeu, Informations du monde).
+const Essais = preload("res://tools/essais.gd")
 const Settings = preload("res://scripts/menus/user_settings.gd")
 var checks := 0
 var failures := 0
 
 func _initialize() -> void:
+	Essais.du_test("folds")
 	call_deferred("_run")
 
 func check(ok: bool, label: String) -> void:
@@ -35,7 +37,7 @@ func close_app(app: Control) -> void:
 
 func _run() -> void:
 	root.size = Vector2i(1280, 720)
-	var fixture := "res://.godot/folds-%d.json" % Time.get_ticks_usec()
+	var fixture := "res://.godot/essais/tests/folds/folds.json"
 	var app := open_app(fixture)
 	await process_frame
 	app.show_page("settings")

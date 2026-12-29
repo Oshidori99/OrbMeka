@@ -489,9 +489,6 @@ La graine et le terrain initial sont conservés." % Catalog.MAX_NAME_LENGTH])
 	# 0.0.8.1 (#188) : en Créatif seulement, revenir au point de départ (aussi : touche H par défaut).
 	home_button = _button("Revenir au point de départ", pause_page, go_home_from_pause)
 	pause_leave_button = _button("Retour aux mondes", pause_page, return_to_worlds)
-	# 0.1.3.9 (#237) : sur Windows, sans repasser par les menus ; ailleurs, on quitte depuis l'accueil.
-	pause_quit_button = _button("Quitter le jeu", pause_page, quit_game)
-	pause_quit_button.visible = GameDoor.on()
 	# 0.1.1.2 (#415, demande de l'utilisateur) : le jeu continue derrière le menu, ou vraie pause.
 	_add_choice_row(pause_page, "pause_continues")
 	setting_resets.pause_continues.visible = false
@@ -1403,6 +1400,8 @@ func open_world_loading(id: String) -> void:
 	if focus != null:
 		focus.release_focus()
 	loading_id = id
+	if FullScreen.current != null:
+		FullScreen.current.world_opens()
 	CrashSign.say("un monde en train de s'ouvrir", item.name)
 	loading_ready = false
 	loading_terrain = world_rules().prepare_terrain(item.seed, item.get("generation", {}).duplicate(true))
@@ -1593,7 +1592,6 @@ func return_to_worlds() -> void:
 # mondes ». Il a son propre catalogue en mémoire (test_catalog.gd) ; celui du joueur est mis de côté jusqu'au retour à l'accueil.
 var kept_catalog: RefCounted
 var pause_leave_button: Button
-var pause_quit_button: Button
 
 func in_test_world() -> bool:
 	return kept_catalog != null
@@ -1606,12 +1604,9 @@ func open_test_world() -> void:
 	pause_leave_button.text = "Retour à l'accueil"
 	open_world_loading(catalog.ID)
 
-# 0.1.1.2 (demande de l'utilisateur) : à bout de forces : revenir à l'accueil, ou quitter le jeu. Le monde est enregistré.
-func _leave_from_death(quit: bool) -> void:
+# 0.1.1.2 (demande de l'utilisateur) : à bout de forces : revenir à l'accueil. Le monde est enregistré.
+func _leave_from_death() -> void:
 	if not is_instance_valid(active_world) or not active_world.death_open:
-		return
-	if quit:
-		quit_game()
 		return
 	return_to_worlds()
 	show_page("home")
@@ -2140,6 +2135,9 @@ func _cancel_page() -> void:
 		leave_folder_page()
 	elif page == "worlds":
 		leave_worlds()
+	elif page == "home" and FullScreen.current != null:
+		# 0.1.3.11 (#505, demande de l'utilisateur) : à l'accueil, Échap n'a rien à fermer : il sort du plein écran.
+		FullScreen.current.leave()
 
 func _notification(what: int) -> void:
 	# 0.0.8.13 : jeu fermé pendant l'écran de chargement : les fils de calcul du terrain s'arrêtent d'abord.

@@ -2,6 +2,7 @@ extends SceneTree
 # 0.1.1.2 (#415, demande de l'utilisateur) : la partie peut continuer derrière le menu Échap. Partie « monde » : quand une page
 # du menu la couvre (world.menu_open) sans arrêter le jeu, tout vit (heure, chute, vol, dégâts, mort), mais aucune touche, molette
 # ni clic n'arrive au jeu ; le geste en cours s'arrête sans son effet. Vraie pause : rien ne bouge, aucun dégât.
+const Essais = preload("res://tools/essais.gd")
 const Settings = preload("res://scripts/menus/user_settings.gd")
 const Catalog = preload("res://scripts/world/world_catalog.gd")
 const Inventory = preload("res://scripts/items/inventory.gd")
@@ -9,6 +10,7 @@ var checks := 0
 var failures := 0
 
 func _initialize() -> void:
+	Essais.du_test("pause_continue")
 	call_deferred("_run")
 
 func check(ok: bool, label: String) -> void:
@@ -39,7 +41,7 @@ func click(button: MouseButton, pressed := true) -> InputEventMouseButton:
 
 func _run() -> void:
 	root.size = Vector2i(1280, 720)
-	var fixture := "res://.godot/pause-continue-%d.json" % Time.get_ticks_usec()
+	var fixture := "res://.godot/essais/tests/pause_continue/pause-continue.json"
 	var settings := Settings.new(fixture)
 	var app: Control = load("res://scenes/main.tscn").instantiate()
 	app.settings = settings

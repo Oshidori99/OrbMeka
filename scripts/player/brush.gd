@@ -5,8 +5,12 @@ extends RefCounted
 # - des cases Oui / Non (ACTIONS) : une case allume celle dont elle a besoin, et l'éteindre éteint celles qui en dépendent
 #   (toggle) : jamais de mélange impossible ;
 # - une forme et ses dimensions, avec une limite de sous-cellules par geste (limit) : cube (un seul côté), pavé (trois), escaliers ;
-# - la place d'un cube ou d'un pavé : où l'on vise ou au niveau des pieds (at_feet), décalée (offset), tournée (turns) ;
+# - la place d'un cube ou d'un pavé : où l'on vise ou au niveau des pieds (at_feet), décalée (offset), tournée (turns) ; un escalier
+#   part toujours des pieds, vers le regard : décalé et tourné à plat, à part du cube et du pavé (« escaliers », 0.1.3.11, #504) ;
 # - les pinceaux du joueur, avec un nom, rangés dans ses dossiers, et ses favoris (Alt + molette). Pour tous ses mondes ; leurs fichiers : brush_files.gd.
+# 0.1.3.11 (#439) : le clic droit (right) : la forme qu'on pose, sa taille et sa place, à part de celles du clic gauche, avec les mêmes
+# fonctions. Un pinceau gardé contient les deux clics (clé « droit ») ; sans elle (pinceaux d'avant), le clic droit a ses trois tailles d'origine.
+# Il a aussi « Même matière » ou « Matières différentes » (mixes, #504) : avec ou sans forme choisie.
 const Shapes = preload("res://scripts/terrain/gesture_shapes.gd")
 const Files = preload("res://scripts/player/brush_files.gd")
 const SettingsFiles = preload("res://scripts/menus/settings_files.gd")
@@ -39,18 +43,22 @@ const NEEDS := {"materiaux": ["creuser", "casser"], "transformations": ["casser"
 # Sous-cellules prises d'un seul geste (choix de l'utilisateur, 24.12) : à la main, avec un outil de base, en Créatif.
 const HAND_LIMIT := 2
 const TOOL_LIMITS := {"pioche_pierre": 8, "hache_pierre": 8}
-const CREATIVE_LIMIT := 128
+const CREATIVE_LIMIT := 2048
 # Le pavé : trois dimensions libres (choix de l'utilisateur, 24.12 : un tunnel n'est qu'un pavé au niveau des pieds).
 const BOX := "pave"
 # Dimensions de chaque forme, en sous-cellules de 50 cm : [la plus petite, la plus grande, celle du départ]. Un escalier a la
-# place du joueur (1,80 m) : 2,5 m de haut (« Hauteur du passage »), sinon la tête touche en montant ; « marches » : leur nombre,
-# chacune de 50 cm de haut et Shapes.TREAD sous-cellules de profond (choix de l'utilisateur, 24.12 ; avant : sa longueur).
+# place du joueur (1,80 m) : 2,5 m de haut (« Hauteur du passage »), sinon la tête touche en montant ; plus bas : permis, à lui de voir
+# (0.1.3.11). « marches » : leur nombre ; la hauteur et la longueur de chacune : 50 cm et 1 m au départ.
+const STAIRS := {"largeur": [2, 6, 2], "hauteur": [1, 8, 5], "marches": [1, Shapes.STEPS_MOST, 1],
+	"marche_hauteur": [1, Shapes.ONE_MOST, Shapes.ONE.x], "marche_longueur": [1, Shapes.ONE_MOST, Shapes.ONE.y]}
 const SIZES := {
 	Shapes.CUBE: {"cote": [1, 16, 1]},
 	BOX: {"largeur": [1, 16, 1], "hauteur": [1, 16, 1], "profondeur": [1, 16, 1]},
-	Shapes.STAIRS_UP: {"largeur": [2, 6, 2], "hauteur": [5, 8, 5], "marches": [1, 8, 1]},
-	Shapes.STAIRS_DOWN: {"largeur": [2, 6, 2], "hauteur": [5, 8, 5], "marches": [1, 8, 1]},
+	Shapes.STAIRS_UP: STAIRS,
+	Shapes.STAIRS_DOWN: STAIRS,
 }
+# Au départ, elles ne s'écrivent pas : le fichier d'un pinceau d'avant reste le même.
+const STEP_KEYS := ["marche_hauteur", "marche_longueur"]
 # Un passage à la place du joueur : 1 m de large, 2 m de haut. Une tranche plus grosse que PASSAGE_SLICE ne se fait jamais en plusieurs gestes.
 const WALKABLE := Vector2i(2, 4)
 const PASSAGE_SLICE := 48
@@ -58,15 +66,27 @@ const PASSAGE_SLICE := 48
 const OFFSETS := ["cote", "hauteur", "avant"]
 const OFFSET_LIMITS := [2, 50]
 # B + molette : les tailles du pavé, de la plus petite à la plus grande.
-const CUBE_STEPS := [Vector3i(1, 1, 1), Vector3i(2, 1, 1), Vector3i(2, 2, 1), Vector3i(2, 2, 2), Vector3i(3, 3, 3), Vector3i(4, 4, 4), Vector3i(5, 5, 5)]
+const CUBE_STEPS := [Vector3i(1, 1, 1), Vector3i(2, 1, 1), Vector3i(2, 2, 1), Vector3i(2, 2, 2), Vector3i(3, 3, 3), Vector3i(4, 4, 4), Vector3i(5, 5, 5), Vector3i(6, 6, 6),
+	Vector3i(8, 8, 8), Vector3i(10, 10, 10), Vector3i(12, 12, 12)]
 const FAVORITES := 3
 const BRUSHES_MAX := Files.MOST
 const FOLDERS_MAX := Files.FOLDERS_MOST
 const NAME_MAX := 24
 const FILE_VERSION := Files.VERSION
 
+# Clic droit sans forme choisie : ses trois tailles d'avant (player.brush_size), en largeur, hauteur, profondeur.
+const SIMPLE := [Vector3i(1, 1, 1), Vector3i(2, 1, 1), Vector3i(2, 1, 2)]
+
 # Le pinceau utilisé, et ceux que le joueur a gardés ; chosen : sa place dans « saved » (-1 : Auto, ou réglé sans le garder).
-var current: Dictionary = fresh()
+var current: Dictionary = fresh():
+	set(value):
+		current = value
+		if right != null:
+			right.current = value.droit
+# Le clic droit : un pinceau comme celui-ci, réduit à sa forme et à sa place, dont « current » est notre « droit ». Vide : c'est lui.
+var right: RefCounted
+# Du clic droit : la taille d'origine choisie (une place dans SIMPLE).
+var simple := 0
 var saved: Array = []
 var folders: Array[String] = []
 var chosen := -1
@@ -75,24 +95,58 @@ var _known := {}
 # Un autre programme tenait un de ses fichiers : tout est relu avant d'écrire (0.1.3.10, #484).
 var unread := false
 
+func _init(for_right := false) -> void:
+	if for_right:
+		current = fresh_right()
+		return
+	right = get_script().new(true)
+	right.current = current.droit
+	right.changed.connect(_right_changed)
+
+# En Auto à gauche, une forme réglée à droite est un pinceau sans nom.
+func _right_changed() -> void:
+	if current.auto:
+		current.nom = ""
+		current.dossier = ""
+	changed.emit()
+
 # Un pinceau neuf : Auto, une sous-cellule. « tout » (forme → toutes les matières) : absent, le choix d'origine (takes_all).
 static func fresh() -> Dictionary:
-	var made := {"nom": "", "auto": true, "favori": false, "garder": true, "forme": BOX, "tailles": {}, "tout": {}, "cases": {},
-		"dossier": "", "pieds": false, "regard": false, "decalage": {}, "tours": {"lacet": 0, "tangage": 0}}
-	for axis: String in OFFSETS:
-		made.decalage[axis] = 0
+	var made := fresh_side()
+	made.merge({"nom": "", "favori": false, "garder": true, "tout": {}, "cases": {}, "dossier": "", "droit": fresh_right()})
 	for action: String in ACTIONS:
 		made.cases[action] = true
+	return made
+
+# Ce que chaque clic a pour lui : sa forme et sa place.
+static func fresh_side() -> Dictionary:
+	var made := {"auto": true, "forme": BOX, "tailles": {}, "pieds": false, "regard": false, "decalage": {}, "tours": {"lacet": 0, "tangage": 0}, "escaliers": fresh_place()}
+	for axis: String in OFFSETS:
+		made.decalage[axis] = 0
 	for shape: String in SIZES:
 		made.tailles[shape] = {}
 		for key: String in SIZES[shape]:
 			made.tailles[shape][key] = SIZES[shape][key][2]
 	return made
 
+# La place des escaliers, à part : celle d'un cube ne les a jamais déplacés.
+static func fresh_place() -> Dictionary:
+	return {"decalage": {"cote": 0, "hauteur": 0, "avant": 0}, "tours": {"lacet": 0, "tangage": 0}}
+
+# « matieres » : vrai : « Matières différentes ».
+static func fresh_right() -> Dictionary:
+	var made := fresh_side()
+	made.matieres = false
+	return made
+
 # --- Quoi faire ---
 
 func is_auto() -> bool:
 	return current.auto
+
+# Les deux clics comme au premier jour : la case « Auto ».
+func is_plain() -> bool:
+	return current.auto and right.is_auto() and not right.mixes()
 
 func has(action: String) -> bool:
 	return current.auto or current.cases[action]
@@ -121,21 +175,38 @@ func keeps() -> bool:
 	return current.auto or current.garder
 
 func _own() -> void:
-	if current.auto:
+	if current.auto and right == null:
+		# Clic droit : la forme part de la taille d'origine qu'on avait.
+		current.tailles[BOX] = _box_sizes(SIMPLE[simple])
+		current.forme = BOX
+		current.auto = false
+	elif current.auto:
 		current.auto = false
 		current.nom = ""
 		current.dossier = ""
 		chosen = -1
 		# En Auto, tout se montre sur Oui et rien n'est déplacé : les cases et la place d'un pinceau d'avant ne reviennent pas.
 		_clear_place()
+		current.escaliers = fresh_place()
 		current.pieds = false
 		current.garder = true
 		for action: String in ACTIONS:
 			current.cases[action] = true
 
+# « Auto » : les deux clics comme au premier jour. Le « droit » du pinceau est refait sur place : right.current reste le même.
 func set_auto() -> void:
 	current.auto = true
 	chosen = -1
+	current.droit.clear()
+	current.droit.merge(fresh_right())
+	changed.emit()
+
+# Du clic droit : la case choisie épuisée, la pose continue avec les suivantes de la barre (world.place_stock).
+func mixes() -> bool:
+	return current.get("matieres", false)
+
+func set_mixes(mixed: bool) -> void:
+	current.matieres = mixed
 	changed.emit()
 
 # Le geste pour ce qu'on vise : target : « objet » (au sol, fruit, cachette), « caillou », « rocher », « plante », « liane »,
@@ -192,34 +263,50 @@ func resolve(target: String, held: Dictionary) -> Dictionary:
 
 # La forme choisie (la case du menu) : cube, pavé ou escalier.
 func form() -> String:
-	return current.forme
+	return BOX if _is_simple() else current.forme
+
+# Le clic droit, sans forme choisie.
+func _is_simple() -> bool:
+	return right == null and current.auto
+
+# Le clic droit n'a pas d'Auto réduit à la limite : y toucher en fait une forme à soi.
+func _own_right() -> void:
+	if right == null:
+		_own()
 
 # Son calcul (gesture_shapes.gd) : un cube ou un pavé au niveau des pieds se creuse comme un passage plat.
 func shape() -> String:
 	if not is_solid():
 		return current.forme
-	return Shapes.TUNNEL if at_feet() else Shapes.CUBE
+	return Shapes.TUNNEL if at_feet() and right != null else Shapes.CUBE
 
 func is_solid() -> bool:
-	return current.forme in [Shapes.CUBE, BOX]
+	return form() in [Shapes.CUBE, BOX]
 
 func is_passage() -> bool:
 	return Shapes.is_passage(shape())
 
 func set_shape(shape_id: String) -> void:
+	_own_right()
 	current.forme = shape_id
 	changed.emit()
 
-# --- Sa place : seulement un cube ou un pavé, et jamais en Auto (toujours le geste simple) ---
+# --- Sa place : jamais en Auto (toujours le geste simple) ---
+
+# Son décalage et ses quarts de tour : ceux des escaliers sont à part.
+func _place() -> Dictionary:
+	return current if is_solid() else current.escaliers
 
 func at_feet() -> bool:
 	return current.pieds and is_solid() and not current.auto
 
-# Au niveau des pieds : assez grand pour passer, du premier coup.
+# Au niveau des pieds : assez grand pour passer, du premier coup (en posant, rien à agrandir).
 func set_at_feet(feet: bool) -> void:
 	_own()
 	current.pieds = feet
-	if feet and current.forme == BOX:
+	if right == null:
+		pass
+	elif feet and current.forme == BOX:
 		var there := sizes()
 		there.largeur = maxi(there.largeur, WALKABLE.x)
 		there.hauteur = maxi(there.hauteur, WALKABLE.y)
@@ -232,15 +319,27 @@ static func offset_limit(survival: bool) -> int:
 
 func set_offset(axis: String, blocks: int, survival: bool) -> void:
 	_own()
-	current.decalage[axis] = clampi(blocks, -offset_limit(survival), offset_limit(survival))
+	_place().decalage[axis] = clampi(blocks, -offset_limit(survival), offset_limit(survival))
 	changed.emit()
+
+# Les trois à la fois, montrés avec la souris : à droite, vers le haut, vers l'avant, en blocs. Rend vrai si quelque chose change.
+func set_offsets(blocks: Vector3i, survival: bool) -> bool:
+	var most := offset_limit(survival)
+	blocks = blocks.clampi(-most, most)
+	if blocks == offset(survival) / 2:
+		return false
+	_own()
+	_place().decalage = {"cote": blocks.x, "hauteur": blocks.y, "avant": blocks.z}
+	changed.emit()
+	return true
 
 # En sous-cellules : x vers la droite, y vers le haut, z vers l'avant ; un pinceau fait en Créatif reste dans la limite de la Survie.
 func offset(survival: bool) -> Vector3i:
-	if current.auto or not is_solid():
+	if current.auto:
 		return Vector3i.ZERO
 	var most := offset_limit(survival)
-	return Vector3i(clampi(current.decalage.cote, -most, most), clampi(current.decalage.hauteur, -most, most), clampi(current.decalage.avant, -most, most)) * 2
+	var moved: Dictionary = _place().decalage
+	return Vector3i(clampi(moved.cote, -most, most), clampi(moved.hauteur, -most, most), clampi(moved.avant, -most, most)) * 2
 
 # Vers où la forme s'enfonce : droit dans la surface visée, ou vers là où l'on regarde (haut et bas compris).
 func follows_look() -> bool:
@@ -251,25 +350,30 @@ func set_follows_look(follows: bool) -> void:
 	current.regard = follows
 	changed.emit()
 
-# Un quart de tour de plus : right 1 vers la droite, -1 vers la gauche ; up 1 vers le haut, -1 vers le bas.
-func turn(right: int, up: int) -> void:
+# Un quart de tour de plus : side 1 vers la droite, -1 vers la gauche ; up 1 vers le haut, -1 vers le bas.
+func turn(side: int, up: int) -> void:
 	_own()
-	current.tours.lacet = posmod(current.tours.lacet + right, 4)
-	current.tours.tangage = posmod(current.tours.tangage + up, 4)
+	var there: Dictionary = _place().tours
+	there.lacet = posmod(there.lacet + side, 4)
+	there.tangage = posmod(there.tangage + up, 4)
 	changed.emit()
 
-# Quarts de tour (x : vers la droite, y : vers le haut), de 0 à 3. Au niveau des pieds, à plat seulement.
+# Seulement à plat : au niveau des pieds, et un escalier.
+func is_flat() -> bool:
+	return at_feet() or not is_solid()
+
+# Quarts de tour (x : vers la droite, y : vers le haut), de 0 à 3.
 func turns() -> Vector2i:
-	if current.auto or not is_solid():
+	if current.auto:
 		return Vector2i.ZERO
-	return Vector2i(current.tours.lacet, 0 if current.pieds else current.tours.tangage)
+	return Vector2i(_place().tours.lacet, 0 if is_flat() else current.tours.tangage)
 
 # Le sens montré avec la souris (0.1.2.6, demande de l'utilisateur) : la forme, qui partirait vers « into », part vers « to »
-# (deux axes de la grille ; ahead : le regard à plat). Le moins de quarts de tour possible ; aux pieds, à plat seulement.
+# (deux axes de la grille ; ahead : le regard à plat). Le moins de quarts de tour possible ; is_flat : à plat seulement.
 # Rend faux, sans rien changer, si ce sens est impossible.
 func set_direction(into: Vector3i, to: Vector3i, ahead: Vector3i) -> bool:
 	var best := Vector2i(-1, -1)
-	for up: int in ([0] if at_feet() else [0, 1, 3, 2]):
+	for up: int in ([0] if is_flat() else [0, 1, 3, 2]):
 		for right: int in [0, 1, 3, 2]:
 			var tried := Vector2i(right, up)
 			if Shapes.turned(into, ahead, tried) == to and (best.x < 0 or _quarters(tried) < _quarters(best)):
@@ -277,7 +381,7 @@ func set_direction(into: Vector3i, to: Vector3i, ahead: Vector3i) -> bool:
 	if best.x < 0:
 		return false
 	_own()
-	current.tours = {"lacet": best.x, "tangage": best.y}
+	_place().tours = {"lacet": best.x, "tangage": best.y}
 	changed.emit()
 	return true
 
@@ -285,12 +389,16 @@ static func _quarters(turned: Vector2i) -> int:
 	return mini(turned.x, 4 - turned.x) + mini(turned.y, 4 - turned.y)
 
 func is_moved() -> bool:
-	return at_feet() or current.regard or current.tours.lacet != 0 or current.tours.tangage != 0 or OFFSETS.any(func(axis: String) -> bool: return current.decalage[axis] != 0)
+	var there := _place()
+	return at_feet() or follows_look() or there.tours.lacet != 0 or there.tours.tangage != 0 or OFFSETS.any(func(axis: String) -> bool: return there.decalage[axis] != 0)
 
-# « Remettre » : décalage, regard, tours et « Aux pieds » remis à zéro.
+# « Remettre » : décalage, regard, tours et « Aux pieds » remis à zéro ; d'un escalier : les siens.
 func reset_place() -> void:
-	current.pieds = false
-	_clear_place()
+	if is_solid():
+		current.pieds = false
+		_clear_place()
+	else:
+		current.escaliers = fresh_place()
 	changed.emit()
 
 func _clear_place() -> void:
@@ -300,19 +408,27 @@ func _clear_place() -> void:
 		current.decalage[axis] = 0
 
 func sizes() -> Dictionary:
-	return current.tailles[current.forme]
+	return _box_sizes(SIMPLE[simple]) if _is_simple() else current.tailles[current.forme]
+
+# Les dimensions réglables de la forme : posé, un escalier est plein, il n'a pas de hauteur de passage.
+func dimensions() -> Array:
+	return SIZES[form()].keys().filter(func(key: String) -> bool: return right != null or is_solid() or key != "hauteur")
 
 func set_size(key: String, value: int) -> void:
+	_own_right()
 	var bounds: Array = SIZES[current.forme][key]
 	sizes()[key] = clampi(value, bounds[0], bounds[1])
 	changed.emit()
 
 func set_box(size: Vector3i) -> void:
-	current.tailles[BOX] = {"largeur": clampi(size.x, 1, 16), "hauteur": clampi(size.y, 1, 16), "profondeur": clampi(size.z, 1, 16)}
+	current.tailles[BOX] = _box_sizes(size)
+
+static func _box_sizes(size: Vector3i) -> Dictionary:
+	return {"largeur": clampi(size.x, 1, 16), "hauteur": clampi(size.y, 1, 16), "profondeur": clampi(size.z, 1, 16)}
 
 # La taille montrée avec la souris : un pavé d'un coin à l'autre (sous-cellules). ahead : le sens du regard, à plat ; flat : le
 # premier coin est sur un sol ou un plafond (la hauteur du pavé va alors vers l'avant, comme dans gesture_shapes.gd). Il part de
-# ce qu'on vise : ni aux pieds, ni décalé, ni tourné.
+# ce qu'on vise : ni aux pieds, ni décalé, ni tourné. En posant, la hauteur est toujours vers le haut : flat est faux.
 func set_corners(from: Vector3i, to: Vector3i, ahead: Vector3i, flat: bool) -> void:
 	_own()
 	_clear_place()
@@ -324,11 +440,28 @@ func set_corners(from: Vector3i, to: Vector3i, ahead: Vector3i, flat: bool) -> v
 	set_box(Vector3i(wide, deep, span.y) if flat else Vector3i(wide, span.y, deep))
 	changed.emit()
 
+# Un escalier montré avec la souris (gesture_shapes.gd, steps_between) : ses tailles et son sens ; il n'est plus décalé.
+func set_stairs(made: Dictionary, ahead: Vector3i) -> void:
+	_own_right()
+	var there := sizes()
+	there.largeur = made.largeur
+	there.marches = made.marches
+	there.marche_hauteur = made.marche.x
+	there.marche_longueur = made.marche.y
+	current.escaliers = fresh_place()
+	if not set_direction(ahead, made.sens, ahead):
+		changed.emit()
+
+# La hauteur et la longueur d'une marche.
+func step() -> Vector2i:
+	return Shapes.ONE if is_solid() else Vector2i(sizes().marche_hauteur, sizes().marche_longueur)
+
 func _length_key() -> String:
 	return "profondeur" if current.forme == BOX else "marches"
 
 # B + molette : la taille suivante, jusqu'à la limite : le côté du cube, les paliers du pavé, la longueur d'un passage.
 func step_size(direction: int, most: int) -> void:
+	_own_right()
 	if current.forme == Shapes.CUBE:
 		set_size("cote", clampi(sizes().cote + direction, 1, rest("cote", most)))
 		return
@@ -350,17 +483,15 @@ func longest(most: int) -> int:
 # « Restant » (0.1.2.6, demande de l'utilisateur) : la plus grande valeur de cette dimension, les autres gardées, sans dépasser la
 # limite : 3 × 2 pour 30 sous-cellules, il reste 5. Toujours dans les bornes de la forme.
 func rest(key: String, most: int) -> int:
-	var bounds: Array = SIZES[current.forme][key]
-	if current.forme == Shapes.CUBE:
-		var side: int = bounds[1]
-		while side > bounds[0] and side * side * side > most:
-			side -= 1
-		return side
-	var others := 1 if is_solid() else Shapes.TREAD
-	for other: String in SIZES[current.forme]:
-		if other != key:
-			others *= int(sizes()[other])
-	return clampi(floori(most / float(others)), bounds[0], bounds[1])
+	var bounds: Array = SIZES[form()][key]
+	# Un passage où l'on tient debout : « Restant » ne propose jamais moins (une marche se fait en plusieurs gestes).
+	var least: int = bounds[0] if is_solid() or key != "hauteur" else bounds[2]
+	var tried := sizes().duplicate()
+	for value in range(bounds[1], least, -1):
+		tried[key] = value
+		if _volume_of(tried) <= most:
+			return value
+	return least
 
 func set_rest(key: String, most: int) -> void:
 	set_size(key, rest(key, most))
@@ -370,11 +501,18 @@ func size() -> Vector3i:
 	var there := sizes()
 	if current.forme == Shapes.CUBE:
 		return Vector3i.ONE * int(there.cote)
-	return Vector3i(there.largeur, there.hauteur, there.profondeur if current.forme == BOX else there.marches * Shapes.TREAD)
+	return Vector3i(there.largeur, there.hauteur, there.profondeur if current.forme == BOX else there.marches * there.marche_longueur)
 
 func volume() -> int:
-	var there := size()
-	return there.x * there.y * there.z
+	return _volume_of(sizes())
+
+func _volume_of(there: Dictionary) -> int:
+	if form() == Shapes.CUBE:
+		return int(there.cote) ** 3
+	if form() == BOX:
+		return there.largeur * there.hauteur * there.profondeur
+	# Un escalier posé est plein : une marche, puis deux l'une sur l'autre, puis trois…
+	return there.largeur * there.marche_longueur * (there.marches * there.hauteur if right != null else there.marche_hauteur * there.marches * (there.marches + 1) / 2)
 
 static func limit(survival: bool, tool: String) -> int:
 	return int(TOOL_LIMITS.get(tool, HAND_LIMIT)) if survival else CREATIVE_LIMIT
@@ -383,13 +521,17 @@ static func limit(survival: bool, tool: String) -> int:
 # gestes s'il le faut.
 func fits(most: int) -> bool:
 	var there := size()
-	return volume() <= most or current.auto or is_passage() and there.z <= (1 if is_solid() else Shapes.TREAD) and there.x * there.y <= PASSAGE_SLICE
+	if right == null:
+		return current.auto or volume() <= most or not is_solid() and sizes().marches == 1
+	return volume() <= most or current.auto or is_passage() and there.z <= (1 if is_solid() else step().y) and there.x * there.y <= PASSAGE_SLICE
 
 # Les dimensions du geste ; en Auto, réduites à la limite de ce qu'on tient (la plus grande dimension d'abord).
 func gesture_size(most: int) -> Vector3i:
 	var there := size()
+	if right == null:
+		return there
 	if current.auto and is_passage():
-		there.z = mini(there.z, longest(most) * Shapes.TREAD)
+		there.z = mini(there.z, longest(most) * step().y)
 	elif current.auto and current.forme == Shapes.CUBE:
 		while there.x > 1 and there.x * there.x * there.x > most:
 			there -= Vector3i.ONE
@@ -528,7 +670,7 @@ func step_favorite(direction: int) -> String:
 	return title()
 
 func title() -> String:
-	if current.auto:
+	if is_plain():
 		return "Auto"
 	return current.nom if not current.nom.is_empty() else "Pinceau sans nom"
 
@@ -620,24 +762,42 @@ func _fill(data: Dictionary) -> void:
 func save() -> bool:
 	if path.is_empty():
 		return true
-	return catch_up() and Files.write(path, {"version": FILE_VERSION, "choisi": chosen, "en_cours": current, "dossiers": folders, "pinceaux": saved}, _known)
+	return catch_up() and Files.write(path, {"version": FILE_VERSION, "choisi": chosen, "en_cours": _written(current), "dossiers": folders, "pinceaux": saved.map(_written)}, _known)
+
+# Un clic droit jamais réglé ne s'écrit pas : les fichiers d'avant restent les mêmes.
+static func _written(brush: Dictionary) -> Dictionary:
+	var made := _side_written(brush)
+	if brush.droit == fresh_right():
+		made.erase("droit")
+	else:
+		made.droit = _side_written(brush.droit)
+	return made
+
+# Sans ce qui est comme au départ et qu'un pinceau d'avant n'avait pas : la marche, la place des escaliers.
+static func _side_written(side: Dictionary) -> Dictionary:
+	var made := side.duplicate()
+	if made.escaliers == fresh_place():
+		made.erase("escaliers")
+	made.tailles = side.tailles.duplicate(true)
+	for shape_id: String in [Shapes.STAIRS_UP, Shapes.STAIRS_DOWN]:
+		for key: String in STEP_KEYS:
+			if made.tailles[shape_id][key] == STAIRS[key][2]:
+				made.tailles[shape_id].erase(key)
+	return made
 
 # Un pinceau lu dans un fichier : seulement des valeurs connues, dans leurs bornes, et des cases qui vont ensemble.
 static func read(data: Dictionary) -> Dictionary:
 	var made := fresh()
 	made.nom = clean_name(str(data.get("nom", "")))
 	made.dossier = clean_name(str(data.get("dossier", "")))
-	for key: String in ["auto", "favori", "garder", "pieds", "regard"]:
+	for key: String in ["favori", "garder"]:
 		if data.get(key) is bool:
 			made[key] = data[key]
-	if data.get("forme") in SIZES.keys():
-		made.forme = data.forme
-	for group: Array in [["decalage", -OFFSET_LIMITS[1], OFFSET_LIMITS[1]], ["tours", 0, 3]]:
-		if data.get(group[0]) is Dictionary:
-			for key: String in made[group[0]]:
-				var number: Variant = data[group[0]].get(key)
-				if number is float or number is int:
-					made[group[0]][key] = clampi(int(number), group[1], group[2])
+	_read_side(made, data)
+	if data.get("droit") is Dictionary:
+		_read_side(made.droit, data.droit)
+		if data.droit.get("matieres") is bool:
+			made.droit.matieres = data.droit.matieres
 	if data.get("cases") is Dictionary:
 		for action: String in ACTIONS:
 			if data.cases.get(action) is bool:
@@ -645,17 +805,39 @@ static func read(data: Dictionary) -> Dictionary:
 		for other: String in NEEDS:
 			if not NEEDS[other].any(func(need: String) -> bool: return made.cases[need]):
 				made.cases[other] = false
+	if data.get("tout") is Dictionary:
+		for shape_id: String in SIZES:
+			if data.tout.get(shape_id) is bool:
+				made.tout[shape_id] = data.tout[shape_id]
+	_keep_unknown(made, data)
+	return made
+
+# La forme et la place d'un clic.
+static func _read_side(made: Dictionary, data: Dictionary) -> void:
+	for key: String in ["auto", "pieds", "regard"]:
+		if data.get(key) is bool:
+			made[key] = data[key]
+	if data.get("forme") in SIZES.keys():
+		made.forme = data.forme
+	_read_place(made, data)
+	if data.get("escaliers") is Dictionary:
+		_read_place(made.escaliers, data.escaliers)
+		made.escaliers.tours.tangage = 0
 	for shape_id: String in SIZES:
-		if data.get("tout") is Dictionary and data.tout.get(shape_id) is bool:
-			made.tout[shape_id] = data.tout[shape_id]
 		var there: Variant = data.tailles.get(shape_id) if data.get("tailles") is Dictionary else null
 		if not there is Dictionary:
 			continue
 		for key: String in SIZES[shape_id]:
 			if there.get(key) is float or there.get(key) is int:
 				made.tailles[shape_id][key] = clampi(int(there[key]), SIZES[shape_id][key][0], SIZES[shape_id][key][1])
-	_keep_unknown(made, data)
-	return made
+
+static func _read_place(made: Dictionary, data: Dictionary) -> void:
+	for group: Array in [["decalage", -OFFSET_LIMITS[1], OFFSET_LIMITS[1]], ["tours", 0, 3]]:
+		if data.get(group[0]) is Dictionary:
+			for key: String in made[group[0]]:
+				var number: Variant = data[group[0]].get(key)
+				if number is float or number is int:
+					made[group[0]][key] = clampi(int(number), group[1], group[2])
 
 # 0.1.3.6 : ce qu'une version plus récente a ajouté à un pinceau y reste, sans servir ici. « tout » : une forme connue sans valeur juste reste absente.
 static func _keep_unknown(made: Dictionary, data: Dictionary) -> void:

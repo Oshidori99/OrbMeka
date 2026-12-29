@@ -1,8 +1,10 @@
 extends SceneTree
+const Essais = preload("res://tools/essais.gd")
 var checks := 0
 var failures := 0
 
 func _initialize() -> void:
+	Essais.du_test("interface_info")
 	call_deferred("_run")
 
 func check(ok: bool, label: String) -> void:
@@ -23,13 +25,13 @@ func _run() -> void:
 	root.size = Vector2i(1280, 720)
 	var app: Control = load("res://scenes/main.tscn").instantiate()
 	# Réglages par défaut isolés : jamais ceux du joueur (user://settings.json).
-	app.settings = load("res://scripts/menus/user_settings.gd").new("res://.godot/test-default-settings.json")
+	app.settings = load("res://scripts/menus/user_settings.gd").new("res://.godot/essais/tests/interface_info/test-default-settings.json")
 	# Textes complets (Synthèse des textes : +) : ce test vérifie tout leur contenu.
 	app.settings.values.text_detail = "plus"
 	# 0.0.9.2 : la liste d'essai repart de zéro à chaque lancement (ouvrir un monde l'enregistre désormais : versions
 	# d'apparition des animaux), sinon le monde ajouté ci-dessous s'y trouverait deux fois.
-	DirAccess.remove_absolute(ProjectSettings.globalize_path("res://.godot/home-info-unused.json"))
-	app.catalog = load("res://scripts/world/world_catalog.gd").new("res://.godot/home-info-unused.json")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("res://.godot/essais/tests/interface_info/home-info-unused.json"))
+	app.catalog = load("res://scripts/world/world_catalog.gd").new("res://.godot/essais/tests/interface_info/home-info-unused.json")
 	app.catalog.worlds.append({"id": "test", "name": "Monde privé", "seed": 123456789, "generation": load("res://scripts/terrain/world_generation.gd").defaults()})
 	root.add_child(app)
 	current_scene = app

@@ -3,14 +3,16 @@ extends SceneTree
 # des pierres différentes ») : on pose des poignées de pierre de sortes différentes les unes sur les autres, en visant
 # comme le joueur (un vrai rayon vers la pierre posée), sous plusieurs angles ; chaque pose doit marcher, sinon un message
 # dit pourquoi.
+const Essais = preload("res://tools/essais.gd")
 const Store = preload("res://scripts/world/world_store.gd")
 const SmoothTerrain = preload("res://scripts/terrain/smooth_terrain.gd")
 const WorldScene = preload("res://scenes/world.tscn")
-const FOLDER := "res://.godot/pierre-sur-pierre-test-monde"
+const FOLDER := "res://.godot/essais/tests/pierre_sur_pierre/pierre-sur-pierre-test-monde"
 var checks := 0
 var failures := 0
 
 func _initialize() -> void:
+	Essais.du_test("pierre_sur_pierre")
 	call_deferred("_run")
 
 func check(ok: bool, label: String) -> void:

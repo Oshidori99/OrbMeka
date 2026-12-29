@@ -1,6 +1,7 @@
 extends SceneTree
 # 0.0.9.9 (#335) : le détecteur d'objets (O + D) : coche verte ou croix rouge (avec sa raison) selon la dernière
 # fabrication choisie (F), infos complètes d'un bois visé, « Bon pour » des détails, touche, carnet, sauvegarde.
+const Essais = preload("res://tools/essais.gd")
 const Generation = preload("res://scripts/terrain/world_generation.gd")
 const SmoothTerrain = preload("res://scripts/terrain/smooth_terrain.gd")
 const Inventory = preload("res://scripts/items/inventory.gd")
@@ -12,6 +13,7 @@ var checks := 0
 var failures := 0
 
 func _initialize() -> void:
+	Essais.du_test("detecteur")
 	call_deferred("_run")
 
 func check(ok: bool, label: String) -> void:
@@ -62,7 +64,7 @@ func _run() -> void:
 	check(Carnet.NODES.filter(func(entry): return entry.onglet in ["", Carnet.node("detecteur").onglet] and Carnet.place_of(entry) == own).size() == 1, "notebook: the Détecteur box has its own place in its tab")
 	# Dans le monde : un rejet visé, la marque et sa raison ; allumé et éteint, enregistré.
 	const SEED := 1864659616
-	var folder := "res://.godot/test-detecteur-%d" % Time.get_ticks_usec()
+	var folder := "res://.godot/essais/tests/detecteur/test-detecteur"
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(folder))
 	var world: Node3D = load("res://scenes/world.tscn").instantiate()
 	world.generation_options = Generation.defaults()

@@ -2,6 +2,7 @@ extends SceneTree
 # 0.0.3.22 : les textes (Accueil → Informations, F3, Comment jouer) annoncent les mêmes
 # valeurs que le monde et que les coordonnées affichées : base, zone générée, collines,
 # hauteur et zone de construction, Y 0 sur le sol plat.
+const Essais = preload("res://tools/essais.gd")
 const Settings = preload("res://scripts/menus/user_settings.gd")
 const Terrain = preload("res://scripts/terrain/terrain_generator.gd")
 const WorldRules = preload("res://scripts/world/world.gd")
@@ -9,6 +10,7 @@ var checks := 0
 var failures := 0
 
 func _initialize() -> void:
+	Essais.du_test("world_consistency")
 	call_deferred("_run")
 
 func check(ok: bool, label: String) -> void:
@@ -25,7 +27,7 @@ func stand(world: Node3D, x: float, y: float, z: float) -> Vector3i:
 
 func _run() -> void:
 	root.size = Vector2i(1280, 720)
-	var fixture := "res://.godot/consistency-test-%d.json" % Time.get_ticks_usec()
+	var fixture := "res://.godot/essais/tests/world_consistency/consistency-test.json"
 	var settings := Settings.new(fixture)
 	settings.values.text_detail = "plus"
 	var app: Control = load("res://scenes/main.tscn").instantiate()

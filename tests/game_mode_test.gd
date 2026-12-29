@@ -1,6 +1,7 @@
 extends SceneTree
 # 0.0.7 : Paramètres → Monde (en partie seulement, tout en haut) : mode de jeu Survie / Créatif,
 # propre à chaque monde, enregistré dans worlds.json et monde.json ; ancien monde : Créatif.
+const Essais = preload("res://tools/essais.gd")
 const Settings = preload("res://scripts/menus/user_settings.gd")
 const Catalog = preload("res://scripts/world/world_catalog.gd")
 const Store = preload("res://scripts/world/world_store.gd")
@@ -8,6 +9,7 @@ var checks := 0
 var failures := 0
 
 func _initialize() -> void:
+	Essais.du_test("game_mode")
 	call_deferred("_run")
 
 func check(ok: bool, label: String) -> void:
@@ -20,7 +22,7 @@ func check(ok: bool, label: String) -> void:
 
 func _run() -> void:
 	root.size = Vector2i(1280, 720)
-	var fixture := "res://.godot/game-mode-%d.json" % Time.get_ticks_usec()
+	var fixture := "res://.godot/essais/tests/game_mode/game-mode.json"
 	var settings := Settings.new(fixture)
 	var app: Control = load("res://scenes/main.tscn").instantiate()
 	app.settings = settings

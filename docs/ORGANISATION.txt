@@ -45,7 +45,7 @@ scripts/world/ : la partie (0.0.9.42, #392 : world.gd et ses 12 976 lignes déco
   tests/monde_parties_test.gd vérifie les relais.
 tests/ contient les vérifications automatiques, lancées sans fenêtre.
 docs/ : README.md (la série en cours et le guide), cette note, HISTORIQUE.txt (versions du jeu), BUREAU-HISTORIQUE.txt (versions d'OrbMeka Bureau).
-docs/anciennes-versions/ (0.0.9.43) : le détail des séries d'avant, un fichier par série (0.0.2.md à 0.0.9.md), texte d'époque
+docs/anciennes-versions/ (0.0.9.43) : le détail des séries d'avant, un fichier par série (0.0.2.md à 0.1.3.md), texte d'époque
 (les chemins de fichiers cités sont ceux de l'époque).
 assets/sounds/effets/ : les sons, un sous-dossier par thème (0.0.9.43) : pas, terrain, bois, eau, feu, nature, animaux, objets,
 combat, corps ; la liste est dans FOLDERS de game_sounds.gd.
@@ -230,7 +230,7 @@ Ses deux dossiers dans OrbMeka-bureau : programme/ et moteur/ (user:// du bureau
 - parametres/bureau.json : fermer_quand_le_jeu_s_ouvre, revenir_apres_le_jeu (aussi dans les Paramètres du jeu), redemander_le_code_apres_le_jeu (0.3 ; non au départ), raccourci, apparence, version_a_l_ouverture (plus_recente, derniere_utilisee ; lu avant tout le reste par desk_versions.gd : opens_last). Lus et écrits par desk_options.gd
   (read, write).
 - Départ : scenes/desk.tscn, desk_door.gd (gardien, puis un bureau qui finit encore, puis la version la plus récente, ou la dernière utilisée, puis l'écran). Écran : start_screen.gd ; titre et notes : desk_header.gd.
-- Le jeu, sur Windows : start_screen.gd n'est plus que sa porte (_start_door, _door_waits) ; game_door.gd (trouver, proposer et ouvrir le bureau), menus/desk_offer.gd (sa carte à l'accueil), menus/leaving.gd (quitter).
+- Le jeu, sur Windows : start_screen.gd n'est plus que sa porte (_start_door, _door_waits) ; game_door.gd (trouver, proposer et ouvrir le bureau), menus/desk_offer.gd (sa carte à l'accueil), menus/leaving.gd (quitter), menus/leave_cross.gd (0.1.3.11 : la croix rouge du plein écran, dans la pause et à bout de forces).
 - Partie lancée du bureau : launcher_page.gd, played ; desk_guard.gd attend la fin (le signe ouverte-<numéro>.txt, sinon Windows, de plus en plus rarement), lit le retour (launcher_page.gd, read_return), puis rouvre le bureau s'il le faut. Remplacé pendant la partie par une version plus récente du bureau, il lui passe la main (réessayé 60 s, si un antivirus la tient encore).
 - Fermer : finish_first.gd demande à chaque page busy_with() ("" : rien d'important) et wrong (ce qui a raté).
 - shortcut.gd : écrit un .lnk sans autre programme ; seulement après un clic, jamais depuis un dossier d'essai (--dossier).
@@ -363,6 +363,7 @@ scripts/menus/menu_images.gd (0.0.8.14, #247) : images des menus, assets/ui/menu
 (_light, _brown, _dark : celle du personnage). Faites dans Blender par sources_blender/menus/generer_images_menus.py, avec
 les modèles et couleurs du jeu sortis par tools/modeles_menus.gd (sources_blender/menus/modeles/). Pour les refaire :
 lancer tools/modeles_menus.gd (si un modèle a changé), puis le script dans Blender (ORBMEKA_IMAGES=nom : une seule).
+Souris (0.1.3.11) : scripts/player/mouse.gd : le seul endroit où le jeu la prend ; jamais dans un essai (sans fenêtre, ou lancé avec --script).
 Pinceau (0.1.2.6, #370) : ce que fait le clic gauche. scripts/player/brush.gd : règles seules (mode Auto et cases : resolve ; formes, tailles, limite,
 favoris), gardées dans user://parametres/pinceaux.json, ou un fichier par pinceau dans une instance (brush_files.gd). player.gd : gestures (le pinceau) et gesture (le geste du moment, figé pendant un clic) ;
 left_mode en est le mode (0 à 4, comme avant). world_items.gd aim_target : ce qu'on vise. scripts/terrain/gesture_shapes.gd : les sous-cellules de

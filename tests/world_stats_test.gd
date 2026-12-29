@@ -1,13 +1,15 @@
 extends SceneTree
 # 0.0.7.10 : nom automatique d'un monde créé sans nom (T + numéro suivant) et statistiques du monde (version de
 # création, dernière ouverture, nombre d'ouvertures, temps de jeu) dans statistiques.json.
+const Essais = preload("res://tools/essais.gd")
 const Catalog = preload("res://scripts/world/world_catalog.gd")
 const WorldMetadata = preload("res://scripts/world/world_metadata.gd")
-const PATH := "res://.godot/test-world-stats/worlds.json"
+const PATH := "res://.godot/essais/tests/world_stats/test-world-stats/worlds.json"
 var checks := 0
 var failures := 0
 
 func _initialize() -> void:
+	Essais.du_test("world_stats")
 	call_deferred("_run")
 
 func check(ok: bool, label: String) -> void:

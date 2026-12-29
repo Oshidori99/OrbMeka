@@ -1,9 +1,9 @@
 // 0.0.8.103 (#311, demande de l'utilisateur : « seulement la surface visible où on creuse ») : le contour de visée est
 // dessiné sur le sol lui-même (et sur l'herbe, les rochers, les cailloux qui s'y trouvent) : seulement les surfaces
 // visibles, jamais un cube dans le vide.
-// 0.1.2.6 (#370) : autant de sous-cellules qu'on veut (tunnel, escalier, 128 en Créatif ; avant : 4 au plus). world.gd
-// (_set_aim_surface) les écrit dans une image de 32 × 32 points, refaite seulement quand la visée change : un point par
-// colonne (x, z), un bit par hauteur (32). Variables globales (project.godot, [shader_globals]), les mêmes sur PC et sur le Web :
+// 0.1.2.6 (#370) : autant de sous-cellules qu'on veut (tunnel, escalier, 2048 en Créatif ; avant : 4 au plus). world.gd
+// (_set_aim_surface) les écrit dans une image de 64 × 32 points, refaite seulement quand la visée change : un point par
+// colonne (x, z), un bit par hauteur (32 ; les 32 du dessus : 32 points plus à droite). Variables globales (project.godot, [shader_globals]), les mêmes sur PC et sur le Web :
 // aim_low : la plus petite sous-cellule (xyz) ; w : 0 rien, 1 creuser (la matière sous la surface), -1 poser (l'air devant) ;
 // aim_high : la plus grande (xyz) ; aim_tint : teinte (rgb) et part du fond (a).
 global uniform sampler2D aim_map : filter_nearest, repeat_disable;
@@ -21,7 +21,7 @@ bool aim_cell(vec3 p) {
 		return false;
 	}
 	ivec3 c = ivec3(at - aim_low.xyz + 0.5);
-	int bits = int(texelFetch(aim_map, c.xz, 0)[c.y / 8] * 255.0 + 0.5);
+	int bits = int(texelFetch(aim_map, ivec2(c.x + (c.y / 32) * 32, c.z), 0)[(c.y / 8) % 4] * 255.0 + 0.5);
 	return ((bits >> (c.y % 8)) & 1) == 1;
 }
 
