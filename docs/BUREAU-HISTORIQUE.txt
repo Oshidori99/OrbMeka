@@ -1,26 +1,76 @@
 OrbMeka Bureau — ce qui change, version par version.
 Les numéros sont ceux d'OrbMeka Bureau et de ses applications, à part de ceux du jeu.
 
+0.3 — Stockage, joueurs et un seul fichier à ouvrir
+- OrbMeka Bureau 0.3 : ouvrir n'importe quel OrbMeka-Bureau.exe ouvre directement la version la plus récente de ton PC (avant : une question à chaque fois). Les fichiers 0.1 et 0.2 déjà téléchargés posent encore la question.
+- Version à l'ouverture d'OrbMeka Bureau : un nouveau réglage, dans ses paramètres. « La plus récente » (au départ), ou « La dernière utilisée », même une ancienne.
+- Versions d'OrbMeka Bureau : une ancienne version s'ouvre pour cette fois et revient après tes parties ; au prochain départ, la plus récente revient (avant : l'ancienne restait).
+- Si la version la plus récente ne s'ouvre pas, une autre s'ouvre à sa place et te le dit : tu peux toujours arriver à « Réparer ».
+- Apparence d'OrbMeka Bureau : sombre, clair ou automatique, dans ses paramètres (avant : celle de l'instance choisie). « Automatique », au départ, suit Windows, même quand il change pendant qu'OrbMeka Bureau est ouvert.
+- Le son au survol d'un bouton attend que la souris y reste 150 millisecondes : passer dessus, ou faire défiler une page, ne fait plus de bruit (avant : un son à chaque bouton touché). Le son d'un clic reste immédiat.
+- La croix qui ferme OrbMeka Bureau est en bleu foncé, à l'accueil et sur la page qui demande ton code. Toutes les autres restent rouges et ramènent à l'accueil (avant : toutes pareilles). Elle ne répond pas pendant la demi-seconde qui suit ton arrivée sur la page : un double-clic sur une autre croix ne ferme plus tout.
+- Une version du jeu plus récente qu'OrbMeka Bureau : tes instances marchent avec elle, sans changer d'OrbMeka Bureau, tant qu'elle range tes fichiers de la même façon.
+- Joueurs 0.1 : une nouvelle application, pour jouer à plusieurs sur le même PC. Chacun a son nom et ses propres instances, donc ses mondes et ses réglages. Tout ce que tu as déjà est au premier joueur. Rien n'est envoyé sur Internet.
+- Joueurs 0.1 : un code, si tu veux, de 4 à 128 signes, à taper ou à coller. Une fois entré, le premier joueur va chez les autres sans leur code et sans l'enlever ; il peut aussi l'enlever. S'il n'a pas de code lui-même, n'importe qui peut prendre sa place. Un code protège tes instances dans OrbMeka Bureau, pas tes fichiers dans Windows.
+- Joueurs 0.1 : ton code, une fois donné, n'est pas redemandé quand tu reviens du jeu. Il l'est si tu as fermé OrbMeka Bureau toi-même, ou en revenant de chez un autre joueur. Pour l'avoir après chaque partie : « Redemander le code du joueur après une partie », dans les paramètres d'OrbMeka Bureau (« Non » au départ, le même réglage pour tous les joueurs).
+- Joueurs 0.1 : supprimer un joueur ne perd rien. Ses instances vont au premier joueur, ou dans la Poubelle : tu choisis.
+- Stockage 0.1 : une application à part, avec son image à l'accueil (avant : une page des paramètres).
+- Stockage 0.1 : tout se supprime depuis là, sans passer par une autre page : versions du jeu, mondes, copies de sécurité, instances, sauvegardes et Poubelle. Chaque instance se déplie, avec la taille de chaque chose (avant : seulement le cache et les zips).
+- Stockage 0.1 : une image dit si une version du jeu est partagée avec d'autres instances ou seulement ici, et la question dit la place vraiment libérée. « Supprimer de partout » l'enlève de toutes tes instances d'un coup ; elle se retélécharge.
+- Trois corbeilles : la rouge supprime la vraie chose, la rouge avec un globe supprime un vrai monde, la grise enlève seulement d'ici. Quand quelque chose ne peut pas se supprimer, la raison est écrite à côté.
+- Stockage 0.1 : les mondes des « Anciennes versions du jeu » se suppriment aussi, vers la Poubelle, jeu fermé.
+- Poubelle 0.3 : un monde des « Anciennes versions du jeu » se reprend exactement à sa place. Il faut OrbMeka Bureau 0.3 ou plus : la 0.1 et la 0.2 ne peuvent ni le reprendre, ni l'effacer.
+- Poubelle 0.3 : chaque joueur voit et vide seulement ce qui est à lui. Les mondes des « Anciennes versions du jeu » sont à tous.
+- Réparer 0.3 : il regarde et répare aussi une instance dans une version du jeu plus récente qu'OrbMeka Bureau (avant : il ne la regardait pas et te renvoyait dans le jeu). Ce qu'il ne connaît pas n'est jamais touché.
+- Instances 0.3 : changer la version du jeu d'une instance plus récente qu'OrbMeka Bureau garde tout ce que ses mondes contiennent, même ce qu'il ne connaît pas (avant : des valeurs pouvaient se perdre).
+- Instances 0.3 : un monde peut se montrer dans plusieurs instances : un raccourci vers le vrai monde, au lieu d'une copie. « Mes mondes », dans le jeu, le montre à partir de la version du jeu 0.1.3.11 ; avant, il se voit seulement dans « Stockage ». Le vrai monde doit être dans une instance en version du jeu 0.1.3.4 ou plus.
+- Instances 0.3 : « Copier des mondes » dit dans quel sens : « Envoyer » ou « Apporter », avec les deux instances, leur image et leur version du jeu (avant : on ne savait pas où les mondes arrivaient).
+- Instances 0.3 et Stockage 0.1 : quand une instance est dans une version du jeu trop ancienne, la phrase dit laquelle, et sa version (avant : on pouvait croire que c'était le monde).
+- Stockage 0.1 : sur la ligne d'un raccourci de monde, la corbeille grise enlève seulement ce raccourci. La rouge, avec un globe, met le vrai monde à la Poubelle et enlève tous ses raccourcis ; repris de la Poubelle, il revient sans eux.
+- Launcher 0.3 : en créant une instance, tes mondes peuvent y venir en raccourcis, au lieu de copies.
+- Launcher 0.3 : « Tout sauvegarder » dit dans quel dossier va le zip pendant qu'il se fait (avant : seulement à la fin).
+- Réparer 0.3 : son raccourci, « Réparer OrbMeka », s'ouvre sans code, même si le dernier joueur en a un. Tout le reste d'OrbMeka Bureau attend le code.
+- Réparer 0.3 : si une version du jeu range tes fichiers d'une façon qu'il ne connaît pas, il ne touche à rien et un bouton t'emmène mettre OrbMeka Bureau à jour.
+- Rapport de plantage 0.3 : chaque joueur voit seulement les siens.
+- Retour d'une ancienne version du jeu : les réglages de tes mondes reviennent même si un autre programme (un antivirus) tenait un instant le fichier où ils sont notés (avant : ils pouvaient être oubliés).
+- Fichiers tenus un instant par un autre programme (un antivirus) : une liste de mondes ou une fiche qui ne se lit pas à cet instant n'est plus prise pour vide. OrbMeka Bureau attend, ou ne fait rien et te le dit (avant : des mondes pouvaient manquer dans la liste, ou perdre leur classement en dossiers ; ils restaient sur ton PC).
+- Copies de sécurité : si OrbMeka s'arrête pendant qu'il en supprime une, elle n'est plus dans la liste (avant : elle y restait, incomplète).
+- Poubelle 0.3 : « Tout vider » efface seulement ce que la question a compté (avant : aussi ce qui venait d'y arriver), et presque deux fois plus vite quand elle est pleine.
+- Réparer 0.3 : dans un autre dossier ou une sauvegarde, un seul monde d'une version du jeu plus récente n'empêche plus de reprendre tout le reste (avant : tout était refusé). Les instances rangées dans tes propres dossiers y sont trouvées aussi.
+- Versions d'OrbMeka Bureau : répondre « Plus tard » à un panneau d'attention ne fait plus passer cette version pour une version qui ne s'ouvre pas.
+
 0.2 — Stockage, rapport de plantage, sons et « Mods »
-- OrbMeka Bureau 0.2 : « Stockage », une nouvelle page dans ses paramètres. Elle montre la place prise par tout OrbMeka et ce qui la prend, garde tes sauvegardes à portée de main, et vide le cache si tu le veux.
-- Zips automatiques : tu choisis combien en garder, dans « Stockage » (10 au départ).
-- Sons des boutons : survol, clic et retour, dans OrbMeka Bureau et toutes ses applications, avec leur propre volume dans les paramètres.
-- Rapport de plantage 0.2 : si le jeu s'arrête d'un coup, OrbMeka Bureau te le dit et te propose de le relancer. Les 10 derniers rapports sont gardés sur ton PC, jamais envoyés (avant : une page vide). Pour les versions du jeu 0.1.3.10 et suivantes.
-- Mods 0.1 : une nouvelle application, qui annonce seulement que les mods arriveront peut-être à partir de la version du jeu 0.2.
-- Launcher 0.2 : « Tout sauvegarder » fait un zip, qui ne s'efface jamais tout seul (avant : une copie de tous les dossiers). Plus de panneau d'attention d'office sur les versions du jeu à partir de la 0.1.3.10 : seulement si elles rangent tes fichiers autrement.
+- OrbMeka Bureau 0.2 : « Stockage », une nouvelle page dans ses paramètres. Elle montre la place prise par tout OrbMeka, sur un repère de 3 Go qui n'est pas une limite, et ce qui la prend, en images. Un clic mène à la page qui sait le supprimer ; seul le cache, qui se refait tout seul, se vide ici. Tes sauvegardes y sont aussi, à ouvrir ou à supprimer.
+- Zips automatiques : dans « Stockage », tu choisis combien en garder, de 1 à « Tous » (10 au départ).
+- Sons des boutons : les mêmes que dans les menus du jeu (survol, clic, retour), dans OrbMeka Bureau et toutes ses applications, avec leur propre volume dans ses paramètres. Tout à gauche : muet.
+- Rapport de plantage 0.2 : si le jeu s'arrête d'un coup, OrbMeka Bureau s'ouvre tout seul sur « Le jeu s'est arrêté », avec ta dernière sauvegarde et trois boutons : « Relancer », « Relancer en réglages légers » (pour cette fois seulement, tes réglages ne changent pas) et « Voir le rapport ». Si OrbMeka Bureau n'était pas ouvert, il te le montre à sa prochaine ouverture.
+- Rapport de plantage 0.2 : les 10 derniers rapports sont gardés sur ton PC (avant : une page vide). Tu lis le texte en entier, tu peux le copier, l'enregistrer dans un fichier ou voir où il est. Rien n'est envoyé ; ton nom et les adresses de tes dossiers y sont remplacés par « … ». Il marche avec les versions du jeu 0.1.3.10 et suivantes.
+- Mods 0.1 : une nouvelle application, qui annonce seulement que les mods arriveront peut-être à partir de la version du jeu 0.2. Rien n'est créé sur ton PC.
+- Launcher 0.2 : « Tout sauvegarder » fait maintenant un zip (avant : une copie de tous les dossiers) : il prend moins de place, mais il est un peu plus long à faire. Il va au même endroit que les zips automatiques et ne s'efface jamais tout seul. Tes anciennes sauvegardes restent.
+- Launcher 0.2 : plus de panneau d'attention d'office sur les versions du jeu à partir de la 0.1.3.10, seulement si elles rangent tes fichiers autrement. La 0.1.3.10 n'en a pas, car aucun de tes fichiers ne change de place ; OrbMeka Bureau 0.1 et les launchers d'avant y montrent quand même un panneau jaune.
 - Instances 0.2 : les sons des boutons. Créer une instance attend un réglage occupé un instant par un autre programme (avant : il pouvait manquer).
 - Poubelle 0.2 : les sons des boutons.
 - Réparer 0.2 : les sons des boutons. Il connaît aussi les fichiers du rapport de plantage.
 
 0.1 — Un programme à part du jeu
-- OrbMeka Bureau 0.1 : le bureau s'ouvre maintenant sans le jeu, avec un seul fichier, OrbMeka-Bureau.exe (avant : dans le jeu, jusqu'à la version du jeu 0.1.3.8). Tu y retrouves les mêmes instances et les mêmes mondes.
-- Quand le jeu s'ouvre : OrbMeka Bureau se ferme, puis revient quand tu quittes le jeu. Les deux se changent dans ses paramètres, l'engrenage en haut à gauche.
-- Fermer pendant un travail important (copier un monde, réparer…) : OrbMeka Bureau le dit, réduit sa fenêtre, finit, puis se ferme tout seul. Un téléchargement, lui, s'arrête.
+- OrbMeka Bureau 0.1 : tes instances, le launcher, la Poubelle et « Réparer » s'ouvrent maintenant sans le jeu, avec un seul fichier à télécharger, OrbMeka-Bureau.exe (avant : dans le jeu, jusqu'à la version du jeu 0.1.3.8). Il est sur la page GitHub d'OrbMeka, et se télécharge aussi depuis l'accueil du jeu. Tu y retrouves les mêmes instances et les mêmes mondes. Windows seulement.
+- « Fermer OrbMeka Bureau quand le jeu s'ouvre » : un réglage, « Oui » au départ. Pendant la partie, il ne reste qu'un petit programme sans fenêtre (environ 70 Mo de mémoire) ; à la fin, il vérifie que tes mondes sont à leur place, puis s'arrête. « Non » : OrbMeka Bureau reste ouvert, réduit dans la barre des tâches.
+- « Revenir à OrbMeka Bureau quand je quitte le jeu » : un réglage, allumé au départ. Il est dans ses paramètres et dans le jeu (Paramètres généraux, « OrbMeka Bureau ») : c'est le même. Il marche aussi après une ancienne version du jeu lancée depuis OrbMeka Bureau. Éteint, OrbMeka Bureau ne revient que s'il a une question sur tes mondes.
+- Paramètres d'OrbMeka Bureau : l'engrenage en haut à gauche, une seule page pour le bureau, Instances et le launcher (avant : trois pages vides).
+- Fermer pendant un travail important (copier un monde, faire un zip, réparer…) : OrbMeka Bureau le dit, réduit sa fenêtre au bout de 2 secondes, finit, puis se ferme tout seul (avant : il ne disait rien). Si quelque chose rate ou n'avance plus, la fenêtre revient et l'explique. C'est pareil avec la croix rouge et avec celle de Windows. Un téléchargement, lui, s'arrête.
 - Versions d'OrbMeka Bureau : une page, dans ses paramètres, pour en changer quand tu veux, vers une plus récente ou une plus ancienne. Tu lis d'abord ce qui change, puis tu télécharges, puis tu ouvres.
 - Revenir à la plus récente : un bouton, sur cette même page, quand tu es dans une version plus ancienne d'OrbMeka Bureau. Il ouvre la plus récente de ton PC, même sans Internet.
-- Raccourci « OrbMeka Bureau » : dans ses paramètres, « Oui » le pose sur le bureau de Windows et dans le menu Démarrer, « Non » l'enlève. Avec lui, tu peux effacer le fichier téléchargé.
-- Ouvrir un ancien OrbMeka-Bureau.exe, resté dans Téléchargements : s'il y en a un plus récent sur ton PC, OrbMeka Bureau te demande lequel ouvrir.
+- Ouvrir un ancien OrbMeka-Bureau.exe, resté dans Téléchargements : s'il y en a un plus récent sur ton PC, OrbMeka Bureau propose de l'ouvrir à sa place, et tu choisis.
+- Nom et version en haut : chaque application montre les siens, avec un « i » pour ses notes de mise à jour (sauf « Rapport de plantage », encore vide). Elles commencent toutes à 0.1, à part du numéro du jeu.
+- Raccourci « OrbMeka Bureau » : dans ses paramètres, « Oui » le pose sur le bureau de Windows et dans le menu Démarrer, « Non » l'enlève. Il n'est jamais posé tout seul. Avec lui, tu peux effacer le fichier téléchargé.
+- Cases « Instances » et « Launcher » : l'instance choisie, sa version du jeu, puis la version de l'application (avant : sous « Instances », seulement le nom ; sous « Launcher », le numéro du jeu ouvert).
+- Icône : OrbMeka Bureau a la sienne, un écran, pour ne pas le confondre avec le jeu.
 - Instances 0.1 : s'ouvre maintenant sans le jeu. Plusieurs jeux séparés, chacun avec ses mondes, ses réglages et sa version du jeu.
-- Launcher 0.1 : s'ouvre maintenant sans le jeu. Il télécharge les versions du jeu et les lance, chacune dans une fenêtre à part.
+- Instances 0.1 : pendant que tu joues dans une instance, OrbMeka Bureau n'y touche pas. La déplacer, changer sa version du jeu, copier ses mondes, la réparer ou tout sauvegarder attend que tu fermes le jeu, et il te le dit.
+- Launcher 0.1 : s'ouvre maintenant sans le jeu. Il télécharge les versions du jeu et les lance, chacune dans une fenêtre à part. Les boutons « Mondes » et « Paramètres du jeu » n'y sont plus : ils sont dans le jeu.
+- Launcher 0.1 : « Jouer » ouvre la version du jeu de l'instance choisie ; si elle n'est pas sur ton PC, il la télécharge d'abord. La première fois qu'elle a un panneau d'attention, il fait avant le zip de tout OrbMeka, si tu as déjà des mondes.
+- Launcher 0.1 : une version du jeu qui se ferme avant de s'ouvrir est dite ici.
+- Launcher 0.1 : « Tout sauvegarder » et le zip d'avant une version du jeu risquée ne prennent pas le programme OrbMeka Bureau, car il se retélécharge.
 - Poubelle 0.1 : s'ouvre maintenant sans le jeu. Tu y trouves ce que tu as supprimé, à reprendre ou à effacer.
-- Réparer 0.1 : s'ouvre maintenant sans le jeu, même quand le jeu ne démarre plus. Nouveau bouton « Raccourci » : il pose « Réparer OrbMeka » sur le bureau de Windows et dans le menu Démarrer.
+- Réparer 0.1 : s'ouvre maintenant sans le jeu, même quand le jeu ne démarre plus.
+- Réparer 0.1 : un nouveau bouton, « Raccourci », puis « Créer », pose « Réparer OrbMeka » sur le bureau de Windows et dans le menu Démarrer. Il ouvre directement « Réparer ». Rien n'est posé sans ton clic, et « Enlever » le retire.

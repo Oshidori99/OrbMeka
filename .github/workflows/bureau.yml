@@ -1,0 +1,100 @@
+# OrbMeka Bureau tout seul, sans nouvelle version du jeu, à chaque tag « bureau-X.Y » (« bureau-0.3 » ; build.yml ne part qu'avec « vX.Y.Z »).
+# Ses deux fichiers vont dans la Release « Latest » du jeu : OrbMeka-Bureau-0.3.zip s'ajoute, OrbMeka-Bureau.exe devient le 0.3. Pas de Release à lui, et le jeu, le Web
+# et itch.io ne bougent pas : pourquoi, et comment c'est fait, en haut de tools/publier_bureau.py.
+# Arrêté en route : « Re-run jobs », il reprend là où il en était. Jamais en même temps que build.yml.
+name: Bureau
+
+on:
+  push:
+    tags: ["bureau-*"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: bureau
+
+env:
+  GODOT_VERSION: "4.7.2"
+  # Mêmes sommes et même cache que build.yml.
+  GODOT_SHA512: "9aa00f7a605200940bce3027a567b782f49bd8e940dd06ae9e987bd65aee1b1467edd56ed84fcdcbdd44354bf613bdbb4e5d2913e925850368e150c59ed54c65"
+  TEMPLATES_SHA512: "ca4d71c4d7b81dfc15d1a98baa07534aa95b03fdda78a0075b06672e1648d2e5f40980c9adc28d23e1b92e732ee7bf3461997aa804af74ec2fcd7a93ccb84079"
+
+jobs:
+  bureau:
+    runs-on: ubuntu-24.04
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - name: Code du bureau au tag
+        uses: actions/checkout@v7
+        with:
+          path: game
+          persist-credentials: false
+
+      - name: Numéro et notes
+        run: |
+          # À part de « echo » : un refus doit arrêter l'Action.
+          DESK=$(python3 game/tools/publier_bureau.py numero "$TAG" game)
+          echo "DESK=$DESK" >> "$GITHUB_ENV"
+
+      # Le jeton : seulement pour les étapes qui parlent à GitHub, pas pour Godot.
+      - name: Déjà publié ?
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 game/tools/publier_bureau.py prendre "$DESK" out
+          if [ -f "out/OrbMeka-Bureau-$DESK.zip" ]; then echo "FAIT=oui" >> "$GITHUB_ENV"; else echo "FAIT=non" >> "$GITHUB_ENV"; fi
+
+      - name: Cache Godot
+        id: cache
+        if: env.FAIT == 'non'
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/godot
+            ~/.local/share/godot/export_templates
+          key: godot-${{ env.GODOT_VERSION }}-${{ env.TEMPLATES_SHA512 }}-fils
+
+      - name: Installer Godot et les templates officiels
+        if: env.FAIT == 'non' && steps.cache.outputs.cache-hit != 'true'
+        run: |
+          BASE="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
+          curl -fsSL -o godot.zip "$BASE/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          curl -fsSL -o templates.tpz "$BASE/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          echo "$GODOT_SHA512  godot.zip" | sha512sum -c -
+          echo "$TEMPLATES_SHA512  templates.tpz" | sha512sum -c -
+          mkdir -p ~/godot
+          unzip -q godot.zip -d ~/godot
+          mv ~/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64 ~/godot/godot
+          DEST=~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
+          mkdir -p "$DEST"
+          unzip -q -j templates.tpz \
+            templates/version.txt \
+            templates/windows_release_x86_64.exe \
+            templates/web_nothreads_release.zip \
+            templates/web_release.zip \
+            -d "$DEST"
+          rm godot.zip templates.tpz
+
+      - name: Exporter OrbMeka Bureau
+        if: env.FAIT == 'non'
+        run: |
+          GODOT=~/godot/godot
+          mkdir -p out/bureau
+          $GODOT --headless --path game --import || true
+          $GODOT --headless --path game --export-release "Bureau" "$PWD/out/bureau/OrbMeka-Bureau.exe"
+          test -s out/bureau/OrbMeka-Bureau.exe
+          # Un seul fichier : rien d'autre à côté.
+          [ "$(ls out/bureau)" = "OrbMeka-Bureau.exe" ]
+          cp game/docs/LICENCES.txt out/bureau/LICENCES.txt
+          (cd out/bureau && zip -q "../OrbMeka-Bureau-$DESK.zip" OrbMeka-Bureau.exe LICENCES.txt)
+          ls -l out
+
+      - name: Dans la Release « Latest » du jeu
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 game/tools/publier_bureau.py poser "$DESK" out
+
+      - name: Le lien du README
+        run: python3 game/tools/publier_bureau.py lien "$DESK" out
