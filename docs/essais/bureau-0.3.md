@@ -8,7 +8,7 @@ La vitesse est à part : [bureau-0.3-optimisation.md](bureau-0.3-optimisation.md
 1. **Rien n'a changé depuis** : ne rien refaire. Pour le savoir : `git diff --stat 03973f8 -- scripts tests tools .github` (l'état exact essayé les 28 et 29.12.2026, celui du commit de la 0.3 sur `dev`).
 2. **Un fichier a changé** : relire seulement ce qui a changé, et relancer seulement les essais de sa ligne dans « Sûr », avec la partie du banc écrite au bout.
 3. **Nouveau numéro du bureau à publier** : les parties 8 et 9 du banc, toujours, avec les programmes qui viennent d'être fabriqués (règle du projet).
-   **Reste à faire pour la 0.3** : ces deux parties une seule fois, juste avant de publier. Elles étaient vertes le 28.12, avant la croix bleue (#499) et les corrections du 29.12 (sons, « Instances », corbeille rouge, code : #501 à #503) ; l'utilisateur a préféré ne pas les refaire tout de suite.
+   Pour la 0.3, publiée le 29.12.2026 : partie 8 refaite juste avant, avec le programme final (10 essais, 0 échec). Partie 9 verte le 28.12, pas refaite : la Poubelle et la suppression des anciens mondes n'ont pas changé depuis (choix de l'utilisateur).
 4. **Plus utile que de refaire** : « Jamais essayé », plus bas.
 
 Un essai vert une fois suffit. Rouge une fois : le relancer seul, PC calme, avant de chercher (« Échecs vus »).

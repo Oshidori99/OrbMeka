@@ -3,7 +3,7 @@
 Le plan de la série, version par version, avec les choix déjà faits. À lire avant chaque version, et à mettre à jour dès qu'un choix change.
 Cases : [x] fait, [ ] à faire. Le détail reste dans les issues GitHub.
 
-Mis à jour le 28.12.2026. Dernière version du jeu publiée : 0.1.3.10. OrbMeka Bureau 0.3 se prépare et sortira seul, sans nouvelle version du jeu (son choix, 28.12) ; ensuite la 0.1.3.11, fin de la série.
+Mis à jour le 29.12.2026. Dernière version du jeu publiée : 0.1.3.10. OrbMeka Bureau 0.3 est sorti seul le 29.12, sans nouvelle version du jeu (son choix, 28.12) ; ensuite la 0.1.3.11, fin de la série.
 
 ## Les mots
 
@@ -394,7 +394,7 @@ Coupée en deux le 27.12, avec son accord : « Joueurs », le seul qui touche au
 
 ## OrbMeka Bureau 0.3, seul (ses choix du 28.12)
 
-Codé, pas encore publié. Notes : BUREAU-HISTORIQUE.txt ; détail technique : ORGANISATION.txt, « OrbMeka Bureau 0.3 ».
+Publié le 29.12.2026 (tag bureau-0.3, dans la Release de la 0.1.3.10). Notes : BUREAU-HISTORIQUE.txt ; détail technique : ORGANISATION.txt, « OrbMeka Bureau 0.3 ».
 
 - **Numéro à part** : il ne monte pas quand une version du jeu sort, seulement quand il change lui-même. Il s'occupe d'une instance d'après son « rangement », pas d'après la version du jeu (#495).
 - **Joueurs** (#271) : code facultatif, de 4 à 128 signes, à taper ou à coller ; celui du premier joueur ouvre tout, et une fois entré il va chez les autres sans leur code. « Réparer », par son raccourci, s'ouvre sans code, et lui seul. Des niveaux (administrateur…) : bureau 1.0 (#498). Supprimer un joueur : ses instances vont au premier (conseillé), ou dans la Poubelle.
