@@ -777,6 +777,8 @@ func alt_b() -> void:
 
 # Le jeu entier, avec ses menus et des réglages d'essai : Alt + B, Échap, la pause, et les pinceaux relus au retour.
 func _game() -> void:
+	# Vidé au début aussi : un passage arrêté en route y laissait un pinceau.
+	_erase(FOLDER)
 	DirAccess.make_dir_recursive_absolute(FOLDER)
 	root.size = Vector2i(1280, 720)
 	var app: Control = load("res://scenes/main.tscn").instantiate()
