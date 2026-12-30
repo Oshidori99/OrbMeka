@@ -92,6 +92,15 @@ def img_monde_mettre_a_jour():
         plate("Tour", frame, ribbon_arrow(arc(0.0, 0.0, 0.92, start, start - 118, 26), 0.13, 0.31, 0.36), 0.12, 0.18, "jaune", 0.03)
 
 
+def img_monde_constructions():
+    # Un petit mur avec sa porte, et un trou creusé devant.
+    ground = block("Sol", (-1.25, -1.15, -0.55), (1.25, 0.75, 0.0), "terre")
+    carve(ground, block("Trou", (-0.95, -0.95, -0.3), (0.35, -0.2, 0.2), "jaune", 0.0))
+    for index, (left, right, low, high, color) in enumerate([(-1.05, -0.4, 0.0, 0.5, "pierre"), (0.4, 1.05, 0.0, 0.5, "acier"), (-1.05, -0.4, 0.52, 1.02, "acier"),
+                                                             (0.4, 1.05, 0.52, 1.02, "pierre"), (-1.05, 0.0, 1.04, 1.5, "pierre"), (0.02, 1.05, 1.04, 1.5, "acier")]):
+        block("Pierre%d" % index, (left, 0.12, low), (right, 0.6, high), color, 0.06)
+
+
 # --- Qualités vidéo du joueur (#488) ---
 
 def img_qualite_nouvelle():
@@ -125,7 +134,7 @@ def img_qualite_dossier_sortir():
 
 
 ORDRE = ["pause_sauvegarder", "pause_sauvegarder_quitter", "pause_quitter_sans", "reglage_sauvegarde", "reglage_terrain", "monde_mettre_a_jour",
-         "qualite_nouvelle", "qualite_enregistrer", "qualite_perso", "qualite_dossier", "qualite_dossier_sortir"]
+         "monde_constructions", "qualite_nouvelle", "qualite_enregistrer", "qualite_perso", "qualite_dossier", "qualite_dossier_sortir"]
 
 _studio = studio()
 _studio.eevee.taa_render_samples = 24  # assez pour une image réduite quatre fois
