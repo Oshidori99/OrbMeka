@@ -2538,6 +2538,11 @@ func _settle_falls(delta: float) -> void:
 		fall_moved.clear()
 		_refresh_terrain(points, true)
 
+# 0.1.4 (#156) : la distance (zones de 8 m autour du joueur, à l'horizontale) où ce qui peut tomber tombe ; plus loin, le sable attend en l'air.
+# Paramètres > Vidéo (app_settings.gd en partie, app.gd à l'ouverture du monde).
+func set_terrain_distance(zones: int) -> void:
+	terrain_distance = clampi(zones, 1, 32)
+
 # Tout laisser retomber d'un coup (tests, et avant d'enregistrer en quittant).
 const SETTLE_ALL_USEC := 1000000
 
