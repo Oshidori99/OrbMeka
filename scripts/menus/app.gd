@@ -23,6 +23,7 @@ func _ready() -> void:
 	add_child(showcase)
 	_build_interface()
 	_build_leaving()
+	_sweep_saves.call_deferred()
 	get_viewport().size_changed.connect(fit_menus_to_window)
 	get_viewport().size_changed.connect(_home_window_resized)
 	fit_menus_to_window()
@@ -488,7 +489,12 @@ La graine et le terrain initial sont conservés." % Catalog.MAX_NAME_LENGTH])
 	info_button = _button("Informations du monde", pause_page, open_world_info)
 	# 0.0.8.1 (#188) : en Créatif seulement, revenir au point de départ (aussi : touche H par défaut).
 	home_button = _button("Revenir au point de départ", pause_page, go_home_from_pause)
-	pause_leave_button = _button("Retour aux mondes", pause_page, return_to_worlds)
+	# 0.1.4 (#196) : sauvegarder, quitter (pause_saves.gd), à la place de « Retour aux mondes » (F1 le fait toujours). Ce bouton-ci : le monde de test seulement.
+	pause_saves = PauseSaves.new()
+	pause_saves.app = self
+	add_child(pause_saves)
+	pause_saves.build(pause_page)
+	pause_leave_button = _button("Retour à l'accueil", pause_page, return_to_worlds)
 	# 0.1.1.2 (#415, demande de l'utilisateur) : le jeu continue derrière le menu, ou vraie pause.
 	_add_choice_row(pause_page, "pause_continues")
 	setting_resets.pause_continues.visible = false
@@ -497,6 +503,7 @@ La graine et le terrain initial sont conservés." % Catalog.MAX_NAME_LENGTH])
 	pause_continues_note.theme_type_variation = "OrbNote"
 	pause_page.add_child(pause_continues_note)
 	_refresh_pause_choice()
+	pause_saves.build_page(stack)
 	# 0.0.5.11 : plus de page Comment jouer (demande de l'utilisateur) : pause, Paramètres, Informations.
 	var info_page := _page(stack, "Informations du monde")
 	pages.world_info = _page_root(info_page)
@@ -595,6 +602,8 @@ func show_page(next_page: String) -> void:
 	if page == "settings" and next_page != "settings" and layout_pending():
 		apply_layout()
 	page = next_page
+	if is_instance_valid(active_world):
+		active_world.saves_wait = page == PauseSaves.PAGE
 	# 0.1.2.3 (#199) : le panneau de commandes a sa propre fenêtre, à la place de celle des menus.
 	menu_panel.visible = page != "commands"
 	if page != "commands":
@@ -683,6 +692,8 @@ func show_page(next_page: String) -> void:
 		rename_field.grab_focus()
 	elif page == "pause":
 		home_button.visible = is_instance_valid(active_world) and active_world.game_mode == Catalog.GAME_CREATIVE
+		if is_instance_valid(active_world):
+			pause_saves.opened()
 		resume_button.grab_focus()
 	elif page == "world_info":
 		info_back_button.grab_focus()
@@ -1354,6 +1365,13 @@ func open_world(id: String, prepared: RefCounted = null, behind_loading := false
 	loading_workers = null
 	active_world.behind_loading = behind_loading
 	active_world.time_copied = _copied_for_time(id, active_world.TimeFile)
+	# 0.1.4 (#196) : ouvert d'un coup : pas encore commencée. Finie avant que le monde ne lise et n'écrive ses fichiers.
+	if loading_saves == null or loading_saves.folder != active_world.save_folder:
+		_open_saves(id)
+	if loading_saves != null:
+		loading_saves.settle()
+	active_world.saves = loading_saves
+	loading_saves = null
 	add_child(active_world)
 	# 0.1.3.6 : un autre programme tient un de ses fichiers (world_base.gd : held_file) : retour aux mondes, sans rien enregistrer (avant : pris pour abîmé, puis
 	# écrasé). Ce qui s'écrit à l'ouverture vient donc après.
@@ -1419,6 +1437,7 @@ func open_world_loading(id: String) -> void:
 	if FullScreen.current != null:
 		FullScreen.current.world_opens()
 	CrashSign.say("un monde en train de s'ouvrir", item.name)
+	_open_saves(id)
 	loading_ready = false
 	loading_terrain = world_rules().prepare_terrain(item.seed, item.get("generation", {}).duplicate(true))
 	# 0.0.9.21 (#327, D2) : la graine déjà préparée une fois : son plan relu (0,2 s), sinon préparée par étapes.
@@ -1566,7 +1585,18 @@ func finish_loading() -> void:
 	loading_ready = false
 	open_world(id, prepared)
 
+# Retour à « Mes mondes » (F1), ou à l'accueil depuis le monde de test : toujours enregistré, quel que soit le réglage de sauvegarde automatique.
 func return_to_worlds() -> void:
+	var tested := in_test_world()
+	var unsaved := _leave_world()
+	if not unsaved.is_empty() and leaves_visit(unsaved):
+		return
+	show_page("home" if tested else "worlds")
+	if not unsaved.is_empty():
+		list_message.text = unsaved
+
+# La partie s'arrête, le monde se ferme. saving faux (0.1.4, #196) : plus rien ne s'y écrit. Rend ce qui n'a pas pu s'enregistrer, à dire au joueur.
+func _leave_world(saving := true) -> String:
 	_drop_commands()
 	_unfreeze_world()
 	live_backdrop = false
@@ -1575,8 +1605,12 @@ func return_to_worlds() -> void:
 	var unsaved := ""
 	if is_instance_valid(active_world):
 		active_world.player.release_controls()
-		if not active_world.save_now() and not in_test_world():
+		if saving and not active_world.save_now() and not in_test_world():
 			unsaved = "« %s » n'est pas enregistré en entier. %s" % [active_world.world_name, active_world.save_error]
+		if not saving:
+			# Ce qui l'enregistrerait encore d'ici sa fin (fenêtre quittée…) n'écrit plus rien.
+			active_world.save_folder = ""
+		active_world.saves = null
 		remove_child(active_world)
 		active_world.queue_free()
 		active_world = null
@@ -1587,27 +1621,57 @@ func return_to_worlds() -> void:
 	# 0.1.2.2 (#420) : les champs montrent encore ceux du monde quitté : pas un choix du joueur.
 	_note_shown()
 	# 0.1.1.3 (#289) : fin du monde de test : la liste des mondes du joueur revient, telle quelle.
-	var tested := in_test_world()
-	if tested:
+	if in_test_world():
 		catalog = kept_catalog
 		kept_catalog = null
-		pause_leave_button.text = "Retour aux mondes"
 	# 0.0.8.71 : de retour dans les menus : la musique de l'accueil.
 	GameMusic.of(self).ask("accueil", true)
 	current_world_id = ""
 	if not showcase.is_inside_tree():
 		add_child(showcase)
 		showcase.camera.make_current()
-	if not unsaved.is_empty() and leaves_visit(unsaved):
-		return
-	show_page("home" if tested else "worlds")
-	if not unsaved.is_empty():
-		list_message.text = unsaved
+	return unsaved
+
+# Un monde vient de changer sur le disque sans passer par sa liste (0.1.4, #196).
+func read_worlds_again() -> void:
+	if _in_folders():
+		_tree().reload()
+	else:
+		reload_worlds()
 
 # 0.1.1.3 (#288, #289) : le monde de test (scripts/terrain/test_terrain.gd) : tout neuf à chaque entrée, jamais enregistré, absent de « Mes
 # mondes ». Il a son propre catalogue en mémoire (test_catalog.gd) ; celui du joueur est mis de côté jusqu'au retour à l'accueil.
 var kept_catalog: RefCounted
 var pause_leave_button: Button
+const PauseSaves = preload("res://scripts/menus/pause_saves.gd")
+var pause_saves: Node
+
+# 0.1.4 (#196) : les sauvegardes de la partie : celle de l'ouverture se fait pendant l'écran de chargement, avant que rien ne s'écrive dans le monde.
+var loading_saves: RefCounted
+
+func _open_saves(id: String) -> void:
+	loading_saves = null
+	if in_test_world():
+		return
+	var folder: String = catalog.world_folder(id)
+	var saves: RefCounted = PauseSaves.Saves.of(folder, id, func() -> Dictionary: return catalog.find_world(id))
+	# Un .tmp resté seul reprend d'abord son nom ; tenu par un autre programme : ce monde ne s'ouvrira pas.
+	if saves == null or not Catalog.Store.put_back(folder).is_empty():
+		return
+	saves.point(PauseSaves.Saves.OPENING)
+	loading_saves = saves
+
+# Au démarrage : les sauvegardes de partie des mondes supprimés ou partis ailleurs s'en vont. Une liste mal lue, un monde introuvable ou tenu : rien n'est touché.
+func _sweep_saves() -> void:
+	var known := []
+	for each: RefCounted in _shelves().catalogs.values():
+		if not each.load_error.is_empty() or not each.unreadable_worlds.is_empty() or (each.get("held") is Array and not each.held.is_empty()) or (each.get("blocked") is Array and not each.blocked.is_empty()):
+			return
+		for item: Dictionary in each.worlds:
+			known.append(item.id)
+	var data: String = worlds_index().get_base_dir()
+	if real_folders or (on_web and data == "user://"):
+		PauseSaves.Saves.sweep(data, known)
 
 func in_test_world() -> bool:
 	return kept_catalog != null
@@ -1617,7 +1681,6 @@ func open_test_world() -> void:
 		return
 	kept_catalog = catalog
 	catalog = load("res://scripts/world/test_catalog.gd").new()
-	pause_leave_button.text = "Retour à l'accueil"
 	open_world_loading(catalog.ID)
 
 # 0.1.1.2 (demande de l'utilisateur) : à bout de forces : revenir à l'accueil. Le monde est enregistré.
@@ -1699,9 +1762,14 @@ func pause_game() -> void:
 	if not live_backdrop:
 		_freeze_world()
 		get_tree().paused = true
-	active_world.save_now()
+	_save_for_pause()
 	_refresh_pause_choice()
 	show_page("pause")
+
+# 0.1.4 (#197, choix de l'utilisateur) : ouvrir le menu Échap n'enregistre que sur « Oui » (ou sur le Web, où tout s'enregistre toujours aussitôt).
+func _save_for_pause() -> void:
+	if active_world.autosave_mode == "on" or on_web:
+		active_world.save_now(PauseSaves.Saves.PASSING)
 
 # L'interrupteur changé pendant que le menu est ouvert : effet immédiat. Vers la vraie pause, pas de photo (le menu serait
 # dessus) : le monde arrêté reste dessiné derrière le voile.
@@ -1960,7 +2028,7 @@ func open_from_commands(opens: String) -> void:
 	if page != "commands" or not is_instance_valid(active_world):
 		return
 	if opens in ["settings", "world_info"]:
-		active_world.save_now()
+		_save_for_pause()
 		_refresh_pause_choice()
 		show_page("pause")
 		if opens == "settings":
@@ -2091,7 +2159,8 @@ func _scroll_by(scroll: ScrollContainer, event: InputEventMouseButton) -> bool:
 
 func _cancel_page() -> void:
 	# 0.0.7.23 : pendant le chargement d'un monde, Échap ne fait rien.
-	if page == "loading":
+	# 0.1.4 (#196) : pareil pendant qu'il revient en arrière.
+	if page == "loading" or pause_saves.working != null:
 		return
 	# 0.0.8.1 (#205) : écran de mort : Échap ne fait rien (bouton « Revenir au départ »).
 	if page == "playing" and is_instance_valid(active_world) and active_world.death_open:
@@ -2123,7 +2192,7 @@ func _cancel_page() -> void:
 	elif page == "commands":
 		# 0.1.2.5 (demande de l'utilisateur) : Échap, comme la flèche : quitte le panneau, de n'importe quel dossier (avant : un dossier à la fois).
 		leave_commands()
-	elif page == "world_info":
+	elif page in ["world_info", PauseSaves.PAGE]:
 		show_page("pause")
 	elif page == "pause":
 		resume_game()
@@ -2174,7 +2243,9 @@ func _notification(what: int) -> void:
 		leaving.begin()
 	elif what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_APPLICATION_PAUSED] and is_instance_valid(active_world) and not is_leaving():
 		store_rules()
-		active_world.save_now()
+		# 0.1.4 (#197) : réglé sur « Non », changer de fenêtre n'enregistre plus rien ; fermer le jeu, si.
+		if what == NOTIFICATION_WM_CLOSE_REQUEST or on_web or (active_world.autosave_mode != "off" and not active_world.saves_wait):
+			active_world.save_now("" if active_world.saves_wait else PauseSaves.Saves.PASSING)
 	# 0.1.2.2 (#427) : sur le Web, seul WM_WINDOW_FOCUS_OUT arrive (autre onglet, autre fenêtre).
 	if on_web and what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
 		save_left_page()

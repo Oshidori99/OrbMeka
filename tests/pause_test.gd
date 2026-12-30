@@ -43,8 +43,10 @@ func _run() -> void:
 	app._unhandled_key_input(escape)
 	check(app.page == "pause" and paused, "Escape opens real pause")
 	check(app.pause_version.text == ("v" + str(ProjectSettings.get_setting("application/config/version"))) and app.pause_version.is_visible_in_tree(), "version visible in pause")
-	# 0.1.3.11 (#494).
-	check(app.pause_leave_button.is_visible_in_tree() and not app.pages.pause.find_children("*", "Button", true, false).any(func(button: Button) -> bool: return button.text.begins_with("Quitter")), "one leaves to the worlds, no « Quitter le jeu » in the pause")
+	# 0.1.3.11 (#494), 0.1.4 (#196) : sauvegarder, quitter la partie ; jamais « Quitter le jeu », ni « Retour aux mondes ».
+	var words: Array = app.pages.pause.find_children("*", "Button", true, false).filter(func(button: Button) -> bool: return button.is_visible_in_tree()).map(func(button: Button) -> String: return button.text)
+	check(["Sauvegarder", "Sauvegarder et quitter", "Quitter sans sauvegarder"].all(func(each: String) -> bool: return words.count(each) == 1) and not "Quitter le jeu" in words and not app.pause_leave_button.is_visible_in_tree(), "one saves and leaves from here, no « Quitter le jeu » in the pause: %s" % [words])
+	check(app.pause_saves.last_label.is_visible_in_tree() and app.pause_saves.last_label.text.length() > 10, "and since when it is saved: " + app.pause_saves.last_label.text)
 	check(not world.can_process() and app.can_process(), "world stops processing while menus remain active")
 	check(not player.actions.placing and not player.actions.breaking, "pause cancels both repeat timers")
 	check(Input.mouse_mode == Input.MOUSE_MODE_VISIBLE, "pause releases pointer")

@@ -50,6 +50,10 @@ class SlowWorld extends Node3D:
 	var gift_open := false
 	var behind_loading := false
 	var game_mode := "survival"
+	# 0.1.4 (#196, #197) : ce que le menu Échap lui demande.
+	var autosave_mode := "on"
+	var saves_wait := false
+	var saved_instant := 0.0
 
 	func _init(zones := 0) -> void:
 		add_child(player)
@@ -68,7 +72,7 @@ class SlowWorld extends Node3D:
 			terrain_dirty.erase(zone)
 		return works
 
-	func save_now() -> bool:
+	func save_now(_kind := "") -> bool:
 		saves += 1
 		save_error = "" if works and terrain_dirty.is_empty() else "Sauvegarde impossible : regarde s'il reste de la place sur le disque."
 		return save_error.is_empty()

@@ -57,7 +57,7 @@ const MENU_BASE_SIZE := Vector2(1280, 720)
 const MENU_BASE_WIDTH := 560.0
 const MENU_MAX_WIDTH_RATIO := 0.7
 # Pages de contenu (paramètres, listes, textes) : plus larges, pour moins de lignes et de défilement.
-const COMPACT_PAGES := ["home", "pause", "delete", "developer_confirm", "old_world_confirm", "move", "new_folder", "copies_question", "arrange", "folder_properties"]
+const COMPACT_PAGES := ["home", "pause", "quit_unsaved", "delete", "developer_confirm", "old_world_confirm", "move", "new_folder", "copies_question", "arrange", "folder_properties"]
 # Pages larges : réglage Vidéo → Taille des panneaux (72 % par défaut). Les pages compactes
 # suivent dans la même proportion. Jamais plus de 95 % de la fenêtre.
 const WIDE_MAX_RATIO := 0.95

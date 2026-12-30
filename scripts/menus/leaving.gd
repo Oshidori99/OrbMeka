@@ -114,6 +114,9 @@ func _save_some() -> void:
 		if not _settled:
 			# Comme save_now : ce qui tombe encore est posé d'abord ; ses zones comptent aussi.
 			_settled = true
+			# 0.1.4 (#196) : une sauvegarde de la partie qui se copie encore ne fait pas attendre ; elles sont refaites à la prochaine ouverture.
+			if world.get("saves") is RefCounted:
+				world.saves.abandon()
 			world.settle_all()
 			if world.animals != null:
 				world.animals.finish_defeated()

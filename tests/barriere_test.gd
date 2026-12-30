@@ -575,7 +575,7 @@ func _entry() -> void:
 		tested.terrain.set_density(Vector3i(6, -2, 6), SmoothTerrain.DUG)
 		tested._refresh_terrain([Vector3i(6, -2, 6)])
 		app.pause_game()
-		check(app.pause_leave_button.text == "Retour à l'accueil", "visit %d: the pause menu says where it leads" % visit)
+		check(app.pause_leave_button.text == "Retour à l'accueil" and app.pause_leave_button.visible and not app.pause_saves.save_button.visible and not app.pause_saves.leave_button.visible, "visit %d: the pause menu says where it leads" % visit)
 		app.open_world_info()
 		check(app.info_text.text.contains("mur invisible"), "visit %d: its own information" % visit)
 		app.set_world_game_mode("survival")
@@ -583,7 +583,7 @@ func _entry() -> void:
 		app.return_to_worlds()
 		await process_frame
 		await process_frame
-		check(app.page == "home" and app.catalog == catalog and not app.in_test_world() and app.pause_leave_button.text == "Retour aux mondes", "visit %d: back home, the player's list is back" % visit)
+		check(app.page == "home" and app.catalog == catalog and not app.in_test_world(), "visit %d: back home, the player's list is back" % visit)
 	check(FileAccess.get_file_as_string(list_path) == before and catalog.find_world(mine.id).name == "Mon monde", "the list of worlds is untouched")
 	var written := _files("user://").filter(func(path: String) -> bool: return not path in user_files and not path.contains("logs"))
 	check(written.is_empty(), "nothing written in the player's folder %s" % str(written))

@@ -146,6 +146,17 @@ func _give_carried(saved_player: Dictionary) -> void:
 		var left := WorldUpdate.give(inventory, carried)
 		for each: Array in left:
 			_drop_units(each[0], int(each[1]))
+		# Le carnet et la fiche des animaux, réunis avec ceux de ce monde ; les rencontres se lisent plus bas (_saved_meetings), dans saved_player.
+		var book := WorldUpdate.notebook(carried, saved_player)
+		saved_player.merge(book, true)
+		notebook.from_array(book.carnet)
+		# Ses objets cochent leurs cases sans message : il chasserait celui qui dit ce qui est aux pieds.
+		if game_mode == Inventory.SURVIVAL:
+			notebook.check_inventory(inventory)
+		notebook_seen = book.carnet_vu
+		notebook_opened = book.carnet_ouvert
+		if is_instance_valid(notebook_reminder):
+			notebook_reminder.visible = not notebook_opened
 		carried_given = true
 		_carried_waits = true
 		inventory_unsaved = true
@@ -1109,6 +1120,8 @@ var saves: RefCounted
 # Quand ce monde a été enregistré pour la dernière fois (heure universelle) ; 0 : pas encore dans cette partie.
 var saved_instant := 0.0
 var _point_time := 0.0
+# Le joueur choisit une sauvegarde où revenir (app.gd : show_page) : le jeu peut continuer derrière, aucune nouvelle ne vient chasser celles qu'il voit.
+var saves_wait := false
 
 # Sur le Web, un onglet se ferme sans prévenir : un changement s'enregistre toujours aussitôt.
 func _instant_saves() -> bool:
@@ -1121,7 +1134,7 @@ func _saves_alone() -> bool:
 # D'où vient l'enregistrement qui arrive tout seul. Web : la plupart ne sont pas des sauvegardes où revenir (une par changement), seulement une toutes les
 # autosave_minutes. PC : avant l'heure, c'est un très grand geste (world_terrain.gd).
 func _due_kind() -> String:
-	if autosave_mode != "off" and _point_time >= autosave_seconds():
+	if autosave_mode != "off" and _point_time >= autosave_seconds() and not saves_wait:
 		return Saves.AUTO
 	return "" if _instant_saves() else Saves.PASSING
 
@@ -1147,7 +1160,7 @@ func _save_due(delta: float) -> bool:
 	# 0.1.3.11 : enregistrer finit d'un coup ce qui tombe encore (settle_all) : 6 s d'arrêt pour un mur de sable de 2048 sous-cellules. On attend
 	# qu'il soit tombé, FALL_SAVE_WAIT secondes de plus au plus.
 	# 0.1.4 (#196, #197) : réglé par le joueur, ou jamais ; la sauvegarde d'avant se copie encore (très gros monde) : à l'image suivante.
-	if autosave_mode != "off" and autosave_time >= autosave_seconds() + (0.0 if terrain.unstable.is_empty() else FALL_SAVE_WAIT):
+	if autosave_mode != "off" and not saves_wait and autosave_time >= autosave_seconds() + (0.0 if terrain.unstable.is_empty() else FALL_SAVE_WAIT):
 		return (animals == null or not animals.fading()) and (saves == null or not saves.busy())
 	if not _instant_saves():
 		return false
@@ -1226,7 +1239,9 @@ func save_now(kind := "") -> bool:
 	save_error = "" if ok else "Sauvegarde impossible : regarde s'il reste de la place sur le disque."
 	if ok:
 		CrashSign.saved()
-		saved_instant = Time.get_unix_time_from_system()
+		# Web : l'enregistrement de chaque changement n'est pas une sauvegarde où revenir.
+		if saves == null or not kind.is_empty():
+			saved_instant = Time.get_unix_time_from_system()
 		if saves != null and not kind.is_empty():
 			saves.folder = save_folder
 			saves.point(kind)

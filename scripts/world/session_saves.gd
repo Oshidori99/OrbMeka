@@ -92,7 +92,7 @@ func point(kind: String) -> void:
 			_run()
 
 func busy() -> bool:
-	return not _now.is_empty()
+	return _thread.is_alive() if _thread != null else not _now.is_empty()
 
 # Ce qui est commencé est fini avant de rendre la main : à appeler avant d'écrire dans le monde, et avant de lire saves.
 func settle() -> void:
@@ -251,7 +251,7 @@ func _finish() -> void:
 func _sweep_root() -> void:
 	var numbers := saves.map(func(each: Dictionary) -> String: return str(int(each.numero)))
 	for name in DirAccess.get_directories_at(root):
-		if name.is_valid_int() and not name in numbers:
+		if name == READY or (name.is_valid_int() and not name in numbers):
 			Store.delete_folder(root.path_join(name))
 	var used := {}
 	for each: Dictionary in saves:
@@ -277,55 +277,102 @@ func same_as(save: Dictionary) -> bool:
 # Tous les fichiers de cette sauvegarde, remis en entier dans un dossier vide, et relus.
 func fill(save: Dictionary, to: String) -> bool:
 	for file: String in save.fichiers:
+		if _stop:
+			return false
 		var one: Array = save.fichiers[file]
 		var path := to.path_join(file)
 		DirAccess.make_dir_recursive_absolute(_full(path.get_base_dir()))
 		if DirAccess.copy_absolute(_full(root.path_join(CONTENTS).path_join(one[0])), _full(path)) != OK or FileAccess.get_md5(path) != one[0]:
 			return false
+		_copied += 1
 	return true
 
 const NOT_BACK := "Le monde n'a pas pu revenir en arrière ; il est resté à sa dernière sauvegarde."
 const LINE_LATE := "Il est bien revenu en arrière, mais la liste des mondes n'a pas pu s'enregistrer."
 const OTHER_INSIDE := "Un autre monde est dans son dossier : le sortir d'abord. Il est resté à sa dernière sauvegarde."
+# Le monde tel qu'il va redevenir, préparé ici (dans root), puis mis à sa place d'un simple changement de nom.
+const READY := "retour"
 
-# Le monde redevient cette sauvegarde ; les plus récentes s'en vont. Faux : last_error dit pourquoi, et le monde n'a pas changé (vrai : elle peut dire autre chose).
+var _back := {}
+var _copied := 0
+
+# Le monde redevient cette sauvegarde ; les plus récentes s'en vont. En deux temps : start_back prépare tout à côté (1 à 3 ms par fichier : dans un fil sur PC),
+# sans rien changer ; end_back, une fois back_ready, ne fait plus que changer des noms. Faux : last_error dit pourquoi, et le monde n'a pas changé.
 # L'ordre : d'abord les plus récentes à la Poubelle, ensuite seulement le retour, par le même chemin qu'une copie de sécurité (world_copies.gd : replace_by). Arrêté
 # n'importe où, le monde est entier, comme avant ou comme après, et la suite de la partie est encore chez lui ou déjà dans la Poubelle.
-func go_back(index_path: String, save: Dictionary) -> bool:
+func start_back(index_path: String, save: Dictionary) -> bool:
 	settle()
 	last_error = ""
+	_back = {}
 	var at := Copies.find(index_path, str(save.id))
 	if at.is_empty() or at.folder.is_empty():
-		last_error = Copies.HELD_THERE % save.monde if not Copies.held_there.is_empty() else NOT_BACK
+		last_error = NOT_BACK if Copies.held_there.is_empty() else Copies.HELD_THERE % save.monde
 		return false
 	folder = at.folder
 	if Folders.worlds_inside(folder) > 0:
 		last_error = OTHER_INSIDE
 		return false
+	_copied = 0
+	_stop = false
 	var gone := newer_than(save)
-	if TrashBin.takes(data):
-		# La plus ancienne d'abord : si une est refusée, la dernière est encore là.
-		for each: Dictionary in gone:
-			if not _to_trash(each):
-				last_error = TrashBin.last_error
-				return false
-	if not same_as(save):
-		var item := Copies.now_named(save.ligne, at.item)
-		if not Copies.replace_by(folder, item, func(back: String) -> bool: return fill(save, back)):
+	_back = {"at": at, "save": save, "gone": gone, "trash": gone if TrashBin.takes(data) else [], "ok": false, "same": false}
+	_back.total = maxi((_back.trash + [save]).reduce(func(sum: int, each: Dictionary) -> int: return sum + each.fichiers.size(), 0), 1)
+	if _threads():
+		_thread = Thread.new()
+		if _thread.start(_make_ready) == OK:
+			return true
+		_thread = null
+	_make_ready()
+	return true
+
+func _make_ready() -> void:
+	Store.delete_folder(root.path_join(READY))
+	_back.same = same_as(_back.save)
+	for each: Dictionary in _back.trash:
+		if not fill(each, _place_of(each)):
+			return
+	_back.ok = _back.same or fill(_back.save, root.path_join(READY))
+
+func _place_of(save: Dictionary) -> String:
+	return root.path_join(str(int(save.numero)))
+
+func back_ready() -> bool:
+	return _thread == null or not _thread.is_alive()
+
+# De 0 à 1, pendant que start_back se fait.
+func back_progress() -> float:
+	return clampf(float(_copied) / _back.total, 0.0, 1.0) if _back.has("total") else 0.0
+
+func end_back() -> bool:
+	settle()
+	var back := _back
+	_back = {}
+	if back.is_empty() or not back.ok:
+		last_error = NOT_BACK
+		return false
+	# La plus ancienne d'abord : si une est refusée, la dernière est encore là.
+	for each: Dictionary in back.trash:
+		if not TrashBin.put_save(data, _place_of(each), {"monde": each.monde, "id": each.id, "version": each.version, "date": each.date, "taille": each.taille}):
+			last_error = TrashBin.last_error + " Le monde est resté à sa dernière sauvegarde."
+			return false
+	if not back.same:
+		var item := Copies.now_named(back.save.ligne, back.at.item)
+		if not Copies.replace_by(folder, item, _put_ready):
 			last_error = NOT_BACK
 			return false
-		if not Copies.keep_line(at, item):
+		if not Copies.keep_line(back.at, item):
 			last_error = LINE_LATE
-	saves = saves.filter(func(each: Dictionary) -> bool: return not each in gone)
+	saves = saves.filter(func(each: Dictionary) -> bool: return not each in back.gone)
 	_sweep_root()
 	return true
 
-func _to_trash(save: Dictionary) -> bool:
-	var place := root.path_join(str(int(save.numero)))
-	if not fill(save, place):
-		TrashBin.last_error = Store.Files.why_not(place)
-		return false
-	return TrashBin.put_save(data, place, {"monde": save.monde, "id": save.id, "version": save.version, "date": save.date, "taille": save.taille})
+func _put_ready(to: String) -> bool:
+	DirAccess.make_dir_recursive_absolute(_full(to.get_base_dir()))
+	return DirAccess.rename_absolute(_full(root.path_join(READY)), _full(to)) == OK
+
+# D'un coup (Web : tout est en mémoire).
+func go_back(index_path: String, save: Dictionary) -> bool:
+	return start_back(index_path, save) and end_back()
 
 # --- Mots ---
 
