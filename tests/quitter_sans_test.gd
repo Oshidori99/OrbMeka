@@ -40,7 +40,7 @@ func _run() -> void:
 		_be_killed(args[1], args[2])
 		return
 	var real := [Instances.common, Instances.root, Launcher.root]
-	for part: Callable in [_points, _before, _quick, _back, _nothing_to_do, _refused, _full_disk, _killed, _web, _places, _gone_worlds, _measure, _measure_big]:
+	for part: Callable in [_points, _before, _quick, _back, _nothing_to_do, _refused, _full_disk, _killed, _web, _measure_web, _places, _gone_worlds, _measure, _measure_big]:
 		if (not args.is_empty() and not part.get_method() in args) or (args.is_empty() and part == _measure_big):
 			continue
 		print("--- %s (%d s)" % [part.get_method(), Time.get_ticks_msec() / 1000])
@@ -448,6 +448,30 @@ func _web() -> void:
 	check(saves.go_back(catalog.storage_path, saves.saves[0]) and _files(folder) == opening, "back to the opening one")
 	catalog = Catalog.new(catalog.storage_path)
 	check(catalog.worlds.size() == 1 and not catalog.worlds[0].has("rules") and catalog.worlds[0].name == "Île" and _numbers(saves) == [1], "its line too, and the newer one is gone for good")
+
+# Comme sur le Web, mais sur le disque de ce PC : le vrai navigateur (tout en mémoire) ne se mesure pas ici.
+func _measure_web() -> void:
+	for zones: int in [70, 400]:
+		_fresh()
+		catalog = Catalog.new(place.path_join("web/worlds.json"))
+		_world("Île")
+		_play("un", zones)
+		Saves.as_web = true
+		var saves := _open()
+		saves.settle()
+		_play("deux", 3)
+		saves.point(Saves.AUTO)
+		var images := 0
+		var longest := 0
+		while saves.busy():
+			var at := Time.get_ticks_usec()
+			saves.pump(2000)
+			longest = maxi(longest, Time.get_ticks_usec() - at)
+			images += 1
+		var start := Time.get_ticks_usec()
+		var back: bool = saves.go_back(catalog.storage_path, saves.saves[0])
+		print("MESURE : façon Web, %d zones : une sauvegarde en %d images, au plus %.1f ms dans une image ; retour %d ms" % [zones, images, longest / 1000.0, (Time.get_ticks_usec() - start) / 1000])
+		check(back, "%d zones, as on the Web: back" % zones)
 
 func _places() -> void:
 	check(Saves.of("", item.id, Callable()) == null and Saves.of(folder, "../dehors", Callable()) == null, "no folder, or no real name: none")
