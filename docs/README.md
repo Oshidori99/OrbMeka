@@ -25,6 +25,10 @@ pas de panneau d'attention, et les numéros d'organisation restent les mêmes. O
 Limites connues : un inventaire repris peut arriver en double (jamais se perdre) si son fichier ne peut pas s'effacer, puis que la 0.1.3.11 enregistre ce monde ; un très gros tas ne se ramasse qu'en partie dans la 0.1.3.11 ; branches, fruits et petits
 cailloux ne se visent pas au-delà de 8 à 16 m ; la distance du terrain ne concerne pas l'eau ; OrbMeka Bureau 0.3 ne montre pas ce qu'on supprime en jouant.
 
+Tests réussis : 128 sur le PC (tout ce qui a changé), tous ceux de GitHub, et le banc avec la vraie 0.1.3.11 et le vrai OrbMeka Bureau 0.3 (parties 10, 11 et 12 : aller-retour, aucun monde perdu ni abîmé).
+- **Pas vérifié** : un vrai navigateur, un PC bon marché, un disque vraiment plein ; F5 dans l'éditeur avec la nouvelle première scène (seulement lancé en ligne de commande).
+- **À tester manuellement** : Échap, « Quitter sans sauvegarder », puis rouvrir le monde ; « Mettre à jour ce monde » sur un ancien monde (poches, onglet Animaux du carnet) ; en Survie, poches pleines, si les tas derrière soi se voient assez.
+
 ## Lancer et choisir un monde
 1. Dans Godot : **F5** (scenes/first.tscn, puis scenes/start.tscn). En jeu exporté : OrbMeka.exe. L'écran de départ, ou bureau : **Instances** (Windows), **Launcher**, **Jouer** (l'accueil du jeu), **Rapport de plantage**, **Poubelle** (Windows).
 2. L'accueil : **Jouer** (Mes mondes), **Paramètres** (généraux, vidéo, contrôles, personnage, attributs, aide et info), **Aide et info**,
