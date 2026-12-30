@@ -433,9 +433,9 @@ static func heap_mesh() -> ArrayMesh:
 	for side in HEAP_SIDES:
 		var next := (side + 1) % HEAP_SIDES
 		for ring in range(rings.size() - 1):
-			for point: Vector3 in [rings[ring][side], rings[ring + 1][side], rings[ring + 1][next], rings[ring][side], rings[ring + 1][next], rings[ring][next]]:
+			for point: Vector3 in [rings[ring][side], rings[ring + 1][next], rings[ring + 1][side], rings[ring][side], rings[ring][next], rings[ring + 1][next]]:
 				made.add_vertex(point)
-		for point: Vector3 in [rings[-1][side], top, rings[-1][next]]:
+		for point: Vector3 in [rings[-1][side], rings[-1][next], top]:
 			made.add_vertex(point)
 	made.generate_normals()
 	_heap_mesh = made.commit()

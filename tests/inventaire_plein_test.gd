@@ -55,6 +55,12 @@ func _heaps() -> void:
 	check(wide[0] == GroundItems.HANDFUL_SIZE and range(1, wide.size()).all(func(at: int) -> bool: return wide[at] >= wide[at - 1]) and wide[-1] == GroundItems.HEAP_SIZE, "the more handfuls, the bigger, up to %.2f m (%s)" % [GroundItems.HEAP_SIZE, wide])
 	await frames(30)
 	check(ground.entries.all(func(entry: Dictionary) -> bool: return not entry.has("hidden")) and ground._drawn.has("tas/terre") and ground._drawn["tas/terre"].multimesh.instance_count == 2 and ground.bodies.all(func(body: Node) -> bool: return body.collision_layer == 2), "drawn together, one drawing per matter; nothing that stops the player")
+	var corners: PackedVector3Array = GroundItems.heap_mesh().get_faces()
+	var outside := 0
+	for at in range(0, corners.size(), 3):
+		var middle := (corners[at] + corners[at + 1] + corners[at + 2]) / 3.0
+		outside += 1 if Plane(corners[at], corners[at + 1], corners[at + 2]).normal.dot(middle - Vector3(0.0, 0.05, 0.0)) > 0.0 else 0
+	check(corners.size() > 200 and outside * 3 == corners.size(), "a heap is seen from outside: its %d sides look outwards" % outside)
 	for index in 3000:
 		ground.drop({"objet": "branche", "longueur": 0.5}, Vector3(index % 60, 0.0, index / 60 + 10.0), Vector3(index % 60, 0.0, index / 60 + 10.0), func(_at: Vector3) -> float: return 0.0, 0.0)
 	check(ground.entries.size() == GroundItems.MAX_ITEMS and totals(ground.entries).get("terre", 0) == 16 and totals(ground.entries).get("sable", 0) == 3, "3000 objects thrown afterwards: ordinary ones (a single handful too) go first, never a heap (%d objects)" % ground.entries.size())
