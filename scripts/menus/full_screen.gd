@@ -7,12 +7,15 @@ extends Node
 # Le réglage dit comment le jeu s'ouvre ; « Basculer », F11 et Échap changent l'écran pour maintenant seulement (choix de l'utilisateur).
 # Échap tenu une seconde sort aussi du plein écran, partout (choix de l'utilisateur). On ne sait qu'au relâchement si l'appui est court : en plein écran, il est donc
 # retenu ici, puis rejoué tel quel. En fenêtre, Échap n'est jamais retenu.
+# 0.1.4 (#507) : la fenêtre se rouvre comme on l'a laissée : sa taille, sa place, son écran, agrandie ou non (plus bas, « Comme on l'a laissée »).
 const Files = preload("res://scripts/launcher/safe_files.gd")
 const Desk = preload("res://scripts/launcher/desk.gd")
+const Instances = preload("res://scripts/launcher/instances.gd")
+const Place = preload("res://scripts/menus/window_place.gd")
 const KEY := "window_mode"
 const WHOLE := "full"
 const FRAMED := "window"
-const FULL := Window.MODE_EXCLUSIVE_FULLSCREEN
+const FULL := Place.FULL
 
 static var current: Node
 
@@ -21,8 +24,7 @@ var window: Window
 # Vrai : F11 ne fait rien maintenant (Paramètres, une touche en train d'être choisie).
 var refuses := Callable()
 # Les essais mettent les leurs.
-var screens := func() -> Array:
-	return range(DisplayServer.get_screen_count()).map(func(index: int) -> Rect2i: return DisplayServer.screen_get_usable_rect(index))
+var screens := Place.screens
 # Vrai : une partie est ouverte, ou s'ouvre (Paramètres).
 var playing := Callable()
 # Le réglage appliqué en dernier.
@@ -70,6 +72,12 @@ func _init() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
 func _ready() -> void:
+	_later = Timer.new()
+	_later.one_shot = true
+	_later.wait_time = REST
+	_later.ignore_time_scale = true
+	_later.timeout.connect(_keep)
+	add_child(_later)
 	window.size_changed.connect(_note_place)
 	# Toujours le dernier : il reçoit F11 avant l'écran de départ, les menus et la partie.
 	get_parent().child_entered_tree.connect(func(_child: Node) -> void: _go_last.call_deferred())
@@ -77,6 +85,7 @@ func _ready() -> void:
 	set_process(false)
 
 func _exit_tree() -> void:
+	_keep()
 	if current == self:
 		current = null
 
@@ -86,9 +95,17 @@ func _go_last() -> void:
 
 func use(from: RefCounted) -> void:
 	settings = from
+	# Une question est à l'écran avant de lire les vrais réglages : la place aussi attend.
+	var first := _home.is_empty() and not Instances.waiting
+	if first:
+		_home = _where()
+		_put_back()
 	# Appelé à chaque enregistrement : un autre réglage qui change n'annule pas une bascule.
 	if settings.values[KEY] != _asked:
 		apply()
+	if first:
+		_note_place()
+		_noted = _now()
 
 func toggle() -> void:
 	if refuses.is_valid() and refuses.call():
@@ -124,23 +141,82 @@ func _show(full: bool) -> void:
 	_forget()
 	if full:
 		_note_place()
-		_large = window.mode == Window.MODE_MAXIMIZED
 		_full = true
 		window.mode = FULL
 		return
 	window.mode = Window.MODE_WINDOWED
 	if _rect.has_area():
-		window.size = _rect.size
-		# Un écran débranché depuis : la place que Windows lui donne.
-		if screens.call().any(func(screen: Rect2i) -> bool: return screen.intersects(_rect)):
-			window.position = _rect.position
+		var all: Array = screens.call()
+		# Un écran débranché depuis : au centre de l'écran principal.
+		var bar := Place.bar_of(window)
+		var back := _rect if all.is_empty() or Place.in_reach(_rect, all, bar) else Place.placed({"rect": _rect, "screen": Rect2i()}, all, bar, window.min_size, _large)
+		window.size = back.size
+		window.position = back.position
 	if _large:
 		window.mode = Window.MODE_MAXIMIZED
 	_full = false
 
 func _note_place() -> void:
-	if not _full and window.mode == Window.MODE_WINDOWED:
-		_rect = Rect2i(window.position, window.size)
+	if _full or _placing or not window.mode in [Window.MODE_WINDOWED, Window.MODE_MAXIMIZED]:
+		return
+	_last = Place.rect_of(window)
+	_large = window.mode == Window.MODE_MAXIMIZED
+	if not _large:
+		_rect = _last
+	if _later != null and _later.is_inside_tree():
+		_later.start()
+
+# --- Comme on l'a laissée (0.1.4, #507) ---
+# Notée dans menus.json (user_settings.gd : set_window_place) deux secondes après le dernier mouvement, et à la fermeture ; jamais si le joueur n'y a pas touché : un
+# écran débranché un jour ne fait pas oublier la place qu'elle y avait. first_window.gd l'a déjà mise à sa place, avant tout le reste ; ici, avec les vraies règles.
+# Le réglage dit toujours comment le jeu s'ouvre (choix de l'utilisateur, #505) : « Fenêtre », dans la fenêtre d'avant, même fermé en plein écran avec F11 ; « Plein écran »,
+# sur l'écran où elle était, et F11 la rend comme avant.
+const REST := 2.0
+var _later: Timer
+# Où elle est maintenant, agrandie ou non : son écran.
+var _last := Rect2i()
+var _placing := false
+# Ouverte exprès hors des écrans (captures, mesures) : ni remise, ni notée.
+var _aside := false
+# Les réglages d'où vient sa place : en visite dans une autre instance (#451), rien ne s'y note.
+var _home := ""
+# Ce qui est déjà dans le fichier, ou ce que l'ouverture en a fait.
+var _noted := {}
+
+func _where() -> String:
+	return "%s %s" % [OS.get_user_data_dir(), settings.storage_path]
+
+func _put_back() -> void:
+	var all: Array = screens.call()
+	_aside = Place.aside(window, all)
+	if _aside:
+		return
+	var whole: bool = settings.values[KEY] == WHOLE
+	var place := Place.clean(settings.window_place)
+	_placing = true
+	if not place.is_empty():
+		_rect = Place.placed(place, all, Place.bar_of(window), window.min_size, whole or place.large)
+		_last = _rect
+		_large = place.large
+		Place.put(window, _rect, _large, whole)
+	elif on(window) and not whole:
+		# first_window.gd a lu les réglages d'une autre instance.
+		window.mode = Window.MODE_WINDOWED
+	_placing = false
+	_full = on(window)
+	_asked = WHOLE if _full else FRAMED
+
+func _now() -> Dictionary:
+	var screen := Place.most(_last, screens.call())
+	return {"x": _rect.position.x, "y": _rect.position.y, "largeur": _rect.size.x, "hauteur": _rect.size.y, "agrandie": _large,
+		"ecran": [screen.position.x, screen.position.y, screen.size.x, screen.size.y]}
+
+func _keep() -> void:
+	if _aside or settings == null or _home != _where() or not _rect.has_area():
+		return
+	var now := _now()
+	if now != _noted and settings.set_window_place(now):
+		_noted = now
 
 func _notification(what: int) -> void:
 	if window == null:
