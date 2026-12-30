@@ -383,7 +383,7 @@ Coupée en deux le 27.12, avec son accord : « Joueurs », le seul qui touche au
 **Finitions :**
 
 - [x] **Rapport de plantage** (#313) : contenu décidé avec l'utilisateur (26.12), dans l'issue. À l'ouverture, le texte du rapport s'affiche tout de suite, et un bouton ouvre l'explorateur sur son fichier.
-- Pinceau, le clic droit : dans la 0.1.3.11 (#504, sa demande du 29.12). Les petits angles et les pentes restent en 0.1.6 (#439).
+- Pinceau, le clic droit : dans la 0.1.3.11 (#504, sa demande du 29.12). Les petits angles et les pentes sont abandonnés (#439, son choix du 30.12) ; nouvelles formes, murs et cube vide : 0.1.6 (#517).
 - Croix dans la pause : refusée le 25.12, puis voulue par lui (28 et 29.12), en plein écran seulement ; voir la 0.1.3.11.
 - [x] Paramètres : une petite flèche « › » à droite d'un dossier, qui montre tous ses réglages sur une page (« Tout voir »), séparés par de petits traits, comme dans les commandes (#446, idée de
       l'utilisateur, 25.12) : Attributs, Vidéo, Son et Paramètres généraux.

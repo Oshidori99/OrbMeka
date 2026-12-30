@@ -1051,15 +1051,41 @@ func fall_target(point: Vector3i) -> Vector3i:
 	return point
 
 # Un pas de chute : au plus « limit » points vérifiés, du plus bas au plus haut ; renvoie les points changés.
-func settle_step(limit: int = 96) -> Array[Vector3i]:
+# 0.1.3.11 (bug signalé par l'utilisateur : un pavé de sable de 1950 sous-cellules) : budget_usec : une très grosse chute avance, après les
+# « limit » premiers, tant qu'il reste du temps (avant : tout ranger, 3000 points, pour n'en vérifier que 96).
+const MANY_UNSTABLE := 512
+const PACKED_HALF := 1 << 20
+const PACKED_MASK := (1 << 21) - 1
+
+func _from_the_bottom() -> Array:
+	var points: Array = unstable.keys()
+	if points.size() < MANY_UNSTABLE:
+		points.sort_custom(func(a: Vector3i, b: Vector3i): return a.y < b.y)
+		return points
+	# Le même ordre, du bas vers le haut, rangé par le moteur : un nombre par point, sa hauteur d'abord.
+	var packed := PackedInt64Array()
+	packed.resize(points.size())
+	for index in points.size():
+		var point: Vector3i = points[index]
+		packed[index] = ((point.y + PACKED_HALF) << 42) | ((point.x + PACKED_HALF) << 21) | (point.z + PACKED_HALF)
+	packed.sort()
+	for index in packed.size():
+		var one := packed[index]
+		points[index] = Vector3i(((one >> 21) & PACKED_MASK) - PACKED_HALF, (one >> 42) - PACKED_HALF, (one & PACKED_MASK) - PACKED_HALF)
+	return points
+
+func settle_step(limit: int = 96, budget_usec := 0) -> Array[Vector3i]:
 	var moved: Array[Vector3i] = []
 	if unstable.is_empty():
 		loosened.clear()
 		_moving.clear()
 		return moved
-	var points: Array = unstable.keys()
-	points.sort_custom(func(a: Vector3i, b: Vector3i): return a.y < b.y)
-	for point: Vector3i in points.slice(0, limit):
+	var points := _from_the_bottom()
+	var until := Time.get_ticks_usec() + budget_usec
+	for index in points.size():
+		if index >= limit and (budget_usec <= 0 or Time.get_ticks_usec() >= until):
+			break
+		var point: Vector3i = points[index]
 		unstable.erase(point)
 		var target := fall_target(point)
 		if target == point or absi(target.x) > 2 * fall_limit or absi(target.z) > 2 * fall_limit:

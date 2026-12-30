@@ -2317,7 +2317,12 @@ func _apply_terrain(updates: Dictionary, spread := false) -> bool:
 	if perf_on:
 		_perf("geste_points", part_at)
 	_refresh_terrain(updates.keys(), spread)
+	# 0.1.3.11 (demande de l'utilisateur) : un très grand geste est enregistré tout de suite, ou dès qu'il a fini de tomber (_save_due).
+	if updates.size() >= SAVED_GESTURE:
+		autosave_time = maxf(autosave_time, AUTOSAVE_SECONDS)
 	return true
+
+const SAVED_GESTURE := 256
 
 # Points changés (geste ou chute) : zones à enregistrer, pièces et herbe autour recalculées une fois.
 func _refresh_terrain(points: Array, spread := false) -> void:
@@ -2493,7 +2498,7 @@ func _settle_falls(delta: float) -> void:
 	if not fall_shown:
 		var started := Time.get_ticks_usec()
 		while not terrain.unstable.is_empty() and Time.get_ticks_usec() - started < FALL_BUDGET_USEC:
-			for point in terrain.settle_step():
+			for point in terrain.settle_step(96, FALL_BUDGET_USEC if terrain.unstable.size() >= SmoothTerrain.MANY_UNSTABLE else 0):
 				fall_moved[point] = true
 		if terrain.unstable.is_empty() and not fall_moved.is_empty():
 			var done: Array = fall_moved.keys()
@@ -2526,12 +2531,14 @@ func _settle_falls(delta: float) -> void:
 		_refresh_terrain(points, true)
 
 # Tout laisser retomber d'un coup (tests, et avant d'enregistrer en quittant).
+const SETTLE_ALL_USEC := 1000000
+
 func settle_all(limit: int = 2000) -> void:
 	var moved := fall_moved.duplicate()
 	fall_moved.clear()
 	while not terrain.unstable.is_empty() and limit > 0:
 		limit -= 1
-		for point in terrain.settle_step():
+		for point in terrain.settle_step(96, SETTLE_ALL_USEC if terrain.unstable.size() >= SmoothTerrain.MANY_UNSTABLE else 0):
 			moved[point] = true
 	if not moved.is_empty():
 		_refresh_terrain(moved.keys())

@@ -24,6 +24,10 @@ var uvs2 := PackedVector2Array()
 var ore_colors := PackedColorArray()
 var indices := PackedInt32Array()
 var nearby: Array = []
+# 0.1.3.11 (bug signalé par l'utilisateur : un grand pavé de sable figeait le jeu) : leur densité et leur matière au début du calcul. Le terrain
+# peut changer entre deux étapes (du sable qui tombe) : un point revenu au sol de la graine n'est plus dans terrain.changes.
+var _densities: Dictionary = {}
+var _matters: Dictionary = {}
 var cave_nodes: Array = []
 var y_low := 0
 var y_high := 0
@@ -157,6 +161,9 @@ func _prepare() -> void:
 			for dz in range(-1, 2):
 				for point: Vector3i in t.by_zone.get(zone + Vector3i(dx, dy, dz), {}):
 					nearby.append(point)
+					_densities[point] = t.changes[point]
+					if t.materials.has(point):
+						_matters[point] = t.materials[point]
 					lowest = minf(lowest, point.y)
 					highest = maxf(highest, point.y)
 	var ground: Vector2 = t.zone_heights(zone)
@@ -231,10 +238,11 @@ func _tables() -> void:
 	for point: Vector3i in nearby:
 		var local := point - start
 		if local.x >= 0 and local.y >= 0 and local.z >= 0 and local.x < size and local.y < height and local.z < size:
-			values[(local.x * height + local.y) * size + local.z] = t.changes[point]
-			if t.materials.has(point):
-				kinds[local] = t.materials[point]
-			if t.changes[point] <= 0.0 and tops[local.x * size + local.z] > point.y * t.STEP:
+			var density: float = _densities[point]
+			values[(local.x * height + local.y) * size + local.z] = density
+			if _matters.has(point):
+				kinds[local] = _matters[point]
+			if density <= 0.0 and tops[local.x * size + local.z] > point.y * t.STEP:
 				_mark_dug(local)
 	for corner: Vector3i in corner_at:
 		offsets.append((corner.x * height + corner.y) * size + corner.z)
@@ -418,7 +426,7 @@ func _occlusion_prepare() -> void:
 		var local := point - ostart
 		if local.x >= 0 and local.y >= 0 and local.z >= 0 and local.x < ox and local.y < oy and local.z < oz:
 			var index := (local.x * oy + local.y) * oz + local.z
-			occ[index] = t.changes[point]
+			occ[index] = _densities[point]
 			occ_mixed[index] = 1.0
 	occ_sums.resize((ox + 1) * (oy + 1) * (oz + 1))
 	occ_sums.fill(0.0)

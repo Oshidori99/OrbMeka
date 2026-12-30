@@ -130,7 +130,7 @@ Tout est dans %APPDATA%/Godot/app_userdata/. **Aucun monde ne doit jamais être 
   - #410 (effets préparés à l'export) : **seulement quand il n'est pas devant son PC**, l'éditeur s'ouvre en grand ;
   - #368 (couronne en or de Nekoshi, 0.1.5) : **lui rappeler de régler Opus max** ; sa mère « Mère Neko-chan », déesse, se passe la couronne avec lui ;
   - la touche B seule est gardée pour #385 (tête à l'envers) ; le pinceau est sur Alt + B ;
-  - #438 (saut plus réaliste) : valeurs déjà essayées, notées dans l'issue ; #439 (pinceau) : à confirmer avec lui ; #443 (mods, 0.2) : sécurité à décider d'abord ;
+  - #438 (saut plus réaliste) : valeurs déjà essayées, notées dans l'issue ; #443 (mods, 0.2) : sécurité à décider d'abord ;
   - optimisation : `.\tools\mesurer.ps1` (`-Carte 1` = Radeon 610M, le « PC bon marché » ; résultats dans docs/mesures/), idées dans docs/idees/optimisation.md (pas commencées : partie 8.5) ;
   - navigateurs du clavier : compléter BROWSERS_TRIED (scripts/menus/app_keyboard.gd) après un essai.
 
