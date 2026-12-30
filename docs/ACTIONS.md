@@ -10,7 +10,7 @@ ce tableau donne les gestes d'Auto. Un pinceau réglé à la main choisit quoi f
 | Objet visé | Action (touches) | Résultat |
 |---|---|---|
 | Sol (terre, sable, argile, boue, gravier) | Creuser (clic gauche) | Le sol disparaît ; Survie : la matière rejetée derrière soi |
-| Sol | Creuser un passage (Alt + B : pavé, « Aux pieds ») ou un escalier ; clic gauche | Une galerie au niveau des pieds, ou des marches ; Survie : la terre va dans les mains et les poches, le reste est perdu |
+| Sol | Creuser un passage (Alt + B : pavé, « Aux pieds ») ou un escalier ; clic gauche | Une galerie au niveau des pieds, ou des marches ; Survie : la terre va dans les mains et les poches, le reste en tas derrière soi |
 | Sol | Prendre une poignée (R + I maintenus, ou un pinceau avec Matériaux) | Une poignée de la matière en main |
 | Herbe | Prendre une poignée (R + I) | Une motte de gazon |
 | Sol | Poser (clic droit) ; Aplanir ; Lisser (menu Alt + B) | Matière posée, sol aplani ou lissé |

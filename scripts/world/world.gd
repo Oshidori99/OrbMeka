@@ -2519,7 +2519,7 @@ B + molette : taille. Molette ou 1 à 0 : barre d'objets. I : inventaire.
 Échap : pause. F1 : liste des mondes. F3 : Informations.
 F2 : vue (première personne, de derrière, de devant).
 Portée : %d blocs. Maximum : %d blocs, hauteur %d (Y 0 sur le sol plat).
-Constructions et position sauvegardées (pause, retour, fermeture, toutes les 45 s).
+Sauvegarde : toute seule (à régler dans Paramètres généraux), ou par le menu Échap.
 Touches modifiables : Paramètres → Contrôles." % [int(PlayerScript.REACH), MAX_BLOCKS, MAX_BUILD_HEIGHT]
 	return "ZQSD / WASD : marcher ; ← → : aller de côté. Souris : regarder. Espace : sauter.
 Y : se baisser. Ctrl : courir (Maj sur le Web). Modes dans Contrôles : Maintenir, Basculer,
@@ -2559,7 +2559,7 @@ Hauteur maximale : %d blocs au-dessus du sol plat (sommet à Y %d).
 Construction : %s.
 %s
 
-Nom, graine, mode, constructions et position sauvegardés : pause, retour aux mondes, fermeture, toutes les 45 s.
+Sauvegarde : toute seule (à régler dans Paramètres généraux), par le menu Échap, et en quittant le monde.
 Touches modifiables (clavier, clics, molette) : Paramètres → Contrôles, aussi depuis la pause." % [int(PlayerScript.REACH), MAX_BLOCKS, MAX_BUILD_HEIGHT, MAX_BUILD_HEIGHT, build_range_text(), COORDINATES_NOTE]
 
 func get_world_info_text(level: int = 2) -> String:
