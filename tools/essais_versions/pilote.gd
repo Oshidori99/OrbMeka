@@ -34,8 +34,12 @@ func _process(_delta: float) -> void:
 	var asked := place.path_join("%d-%d.demande" % [pid, number])
 	if busy or not FileAccess.file_exists(asked):
 		return
+	# Un fichier tenu un instant par un autre programme se lit vide, sans erreur : relu à l'image suivante, jamais pris pour une demande faite.
+	var read := JSON.new()
+	if read.parse(FileAccess.get_file_as_string(asked)) != OK or not read.data is Dictionary:
+		return
 	busy = true
-	var action: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(asked))
+	var action: Dictionary = read.data
 	var answer := place.path_join("%d-%d.reponse" % [pid, number])
 	number += 1
 	var why: String = await _do(action)
