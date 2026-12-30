@@ -82,34 +82,7 @@ func _ready() -> void:
 		var followed := str(detector.get("boussole", ""))
 		detector_species = followed if AnimalDetector.choices().has(followed) else ""
 	brioche_load(saved_player.get("brioche", {}))
-	# 0.0.8.27 (#160) : l'heure relue (ancien monde ou nouveau : 6 h 30 depuis 0.0.9.6.3, 8 h avant).
-	# 0.0.9.6.3 : un nouveau monde a un premier jour plus long (DayNight.first_day_sun) ; les mondes déjà commencés non.
-	long_first_day = bool(saved_player.get("premier_jour_long", saved_player.is_empty()))
-	var saved_time: Variant = saved_player.get("heure", DayNight.START)
-	day_time = DayNight.day_wrap(float(saved_time)) if saved_time is float or saved_time is int else DayNight.START
-	# 0.0.8.43 : jours passés (la lune).
-	var saved_days: Variant = saved_player.get("jour", 0)
-	day_count = maxi(int(saved_days), 0) if saved_days is float or saved_days is int else 0
-	# 0.0.8.85 : l'heure normale d'un jour figé (ancien monde : celle de l'horloge).
-	var saved_normal: Variant = saved_player.get("heure_normale", day_time)
-	normal_time = DayNight.day_wrap(float(saved_normal)) if saved_normal is float or saved_normal is int else day_time
-	var saved_normal_day: Variant = saved_player.get("jour_normal", day_count)
-	normal_day = maxi(int(saved_normal_day), 0) if saved_normal_day is float or saved_normal_day is int else day_count
-	_was_frozen = bool(saved_player.get("jour_fige", false))
-	# 0.1.2.3 (#199) : l'écart avec le temps d'origine (heure ou jour réglés ; ancien monde : aucun), jamais avant le jour 1.
-	var saved_shift: Variant = saved_player.get("temps_decale", 0)
-	time_shift = int(saved_shift) if (saved_shift is float or saved_shift is int) and is_finite(float(saved_shift)) else 0
-	# 0.1.2.4 (#199) : heure figée : l'heure affichée et le temps d'origine sont relus tels quels, l'écart en découle.
-	time_held = saved_player.get("heure_figee", false) == true and not _was_frozen
-	if time_held:
-		_measure_shift()
-	elif _was_frozen:
-		time_shift = maxi(time_shift, -floori(normal_day * DayNight.DAY + normal_time))
-	else:
-		time_shift = mini(time_shift, floori(day_count * DayNight.DAY + day_time))
-	if time_shift != 0 and not _was_frozen and not time_held:
-		normal_time = origin_time()
-		normal_day = origin_day()
+	_apply_saved_time(_read_time(saved_player))
 	apply_day_light()
 	apply_day_sky()
 	# 0.0.8.28 (#154) : la carte (world_map.gd) ; les carrés déjà explorés, relus (redessinés peu à peu).
@@ -127,6 +100,7 @@ func _ready() -> void:
 	inventory.changed.connect(func(): inventory_unsaved = true)
 	_create_selection()
 	_create_hud()
+	_give_carried(saved_player)
 	# 0.0.8.2 (#231) : orbes de retour du début (Survie, une fois par monde ; ouvert en Créatif : jamais).
 	start_orbs_given = saved_player.get("orbes_depart", false) == true or game_mode != Inventory.SURVIVAL
 	give_start_orbs()
@@ -148,6 +122,98 @@ func _ready() -> void:
 	# 0.0.7.26 : branches mortes et rejets des colonnes déjà construites (les objets au sol n'existaient pas encore).
 	_refresh_sticks()
 	_count_opening()
+	# 0.1.4 (#260) : tout de suite, pas au premier enregistrement automatique (il peut être réglé sur « jamais »).
+	_save_carried()
+
+# 0.1.4 (#260) : « Mettre à jour ce monde » : l'inventaire de l'ancien monde attend dans celui-ci (world_update.gd) ; il est donné à la première ouverture, une
+# seule fois : « inventaire_repris », dans joueur.json. Ce qui ne tient pas : aux pieds du joueur.
+const WorldUpdate = preload("res://scripts/world/world_update.gd")
+var carried_given := false
+# Donné, pas encore enregistré en entier.
+var _carried_waits := false
+
+func _give_carried(saved_player: Dictionary) -> void:
+	carried_given = Store.is_true(saved_player.get(WorldUpdate.GIVEN))
+	if not held_file.is_empty():
+		return
+	var carried := WorldUpdate.waiting(save_folder, saved_player)
+	if carried.has("held"):
+		held_file = WorldUpdate.CARRIED_FILE
+	elif carried.has("error"):
+		_notify(carried.error)
+		notice_time = 8.0
+	elif not carried.is_empty():
+		var left := WorldUpdate.give(inventory, carried)
+		for each: Array in left:
+			_drop_units(each[0], int(each[1]))
+		carried_given = true
+		_carried_waits = true
+		inventory_unsaved = true
+		objects_dirty = true
+		_notify(WorldUpdate.told(carried, left))
+		notice_time = 8.0
+
+# Ce qui est aux pieds d'abord (objets.json), puis le joueur et sa marque, et seulement alors le fichier s'en va : arrêté au milieu, l'inventaire est redonné ; au
+# pire, ce qui était tombé est en double, jamais perdu.
+func _save_carried() -> bool:
+	if not _carried_waits:
+		return true
+	if save_folder.is_empty() or not held_file.is_empty() or not _follow_folder():
+		return false
+	settle_all()
+	if not _save_objects() or not TimeFile.save(save_folder, player_data(), time_apart):
+		return false
+	_carried_waits = false
+	WorldUpdate.done(save_folder)
+	return true
+
+# 0.1.4 (#456) : l'heure et le jour sont au monde, pas au joueur (world_time_file.gd : lesquels comptent).
+const TimeFile = preload("res://scripts/world/world_time_file.gd")
+# Une copie de sécurité de ce monde a été faite avant que son heure ne passe dans son propre fichier (app.gd). Faux : tout reste comme avant, dans joueur.json.
+var time_copied := false
+var time_apart := false
+
+func _read_time(saved_player: Dictionary) -> Dictionary:
+	if save_id.is_empty() or save_folder.is_empty():
+		return TimeFile.part_of(saved_player)
+	time_apart = time_copied or not TimeFile.first_time(save_folder)
+	var saved := TimeFile.read(save_folder, saved_player)
+	if saved.has("held"):
+		held_file = TimeFile.FILE
+	elif not saved.get("error", "").is_empty():
+		_notify(saved.error)
+		notice_time = 8.0
+	return saved.time
+
+func _apply_saved_time(saved: Dictionary) -> void:
+	# 0.0.8.27 (#160) : l'heure relue (ancien monde ou nouveau : 6 h 30 depuis 0.0.9.6.3, 8 h avant).
+	# 0.0.9.6.3 : un nouveau monde a un premier jour plus long (DayNight.first_day_sun) ; les mondes déjà commencés non.
+	long_first_day = bool(saved.get("premier_jour_long", saved.is_empty()))
+	var saved_time: Variant = saved.get("heure", DayNight.START)
+	day_time = DayNight.day_wrap(float(saved_time)) if saved_time is float or saved_time is int else DayNight.START
+	# 0.0.8.43 : jours passés (la lune).
+	var saved_days: Variant = saved.get("jour", 0)
+	day_count = maxi(int(saved_days), 0) if saved_days is float or saved_days is int else 0
+	# 0.0.8.85 : l'heure normale d'un jour figé (ancien monde : celle de l'horloge).
+	var saved_normal: Variant = saved.get("heure_normale", day_time)
+	normal_time = DayNight.day_wrap(float(saved_normal)) if saved_normal is float or saved_normal is int else day_time
+	var saved_normal_day: Variant = saved.get("jour_normal", day_count)
+	normal_day = maxi(int(saved_normal_day), 0) if saved_normal_day is float or saved_normal_day is int else day_count
+	_was_frozen = bool(saved.get("jour_fige", false))
+	# 0.1.2.3 (#199) : l'écart avec le temps d'origine (heure ou jour réglés ; ancien monde : aucun), jamais avant le jour 1.
+	var saved_shift: Variant = saved.get("temps_decale", 0)
+	time_shift = int(saved_shift) if (saved_shift is float or saved_shift is int) and is_finite(float(saved_shift)) else 0
+	# 0.1.2.4 (#199) : heure figée : l'heure affichée et le temps d'origine sont relus tels quels, l'écart en découle.
+	time_held = saved.get("heure_figee", false) == true and not _was_frozen
+	if time_held:
+		_measure_shift()
+	elif _was_frozen:
+		time_shift = maxi(time_shift, -floori(normal_day * DayNight.DAY + normal_time))
+	else:
+		time_shift = mini(time_shift, floori(day_count * DayNight.DAY + day_time))
+	if time_shift != 0 and not _was_frozen and not time_held:
+		normal_time = origin_time()
+		normal_day = origin_day()
 
 # 0.1.3.6 : tout est lu. L'ouverture ne se compte (statistiques.json) que maintenant : si un autre programme tient un fichier (held_file), ce monde ne s'ouvre
 # pas, et rien n'a été écrit.
@@ -617,7 +683,8 @@ func looked_text(hit: Dictionary) -> String:
 		if index < 0:
 			return ""
 		var item: Dictionary = ground.entries[index].item
-		if item.get("objet", "") == "feuilles":
+		# 0.1.4 (#515) : un tas de matière aussi dit combien de poignées il a.
+		if item.get("objet", "") == "feuilles" or int(item.get("tas", 1)) > 1:
 			return "%s (%d)" % [Inventory.item_name(item), int(item.get("tas", 1))]
 		return Inventory.item_name(item)
 	if collider.is_in_group("pebbles"):
@@ -711,6 +778,24 @@ func _generate_block(cell: Vector3i, kind: int) -> void:
 		generated_by_zone[zone] = []
 	generated_by_zone[zone].append(cell)
 
+# Le temps du monde (0.1.4, #456 : à part du joueur).
+func time_data() -> Dictionary:
+	return {
+		# 0.0.8.27 (#160) : l'heure du jour (minutes).
+		"heure": _saved_minutes(day_time),
+		# 0.0.8.43 : jours passés (la lune).
+		"jour": day_count,
+		# 0.0.9.6.3 : premier jour plus long (nouveaux mondes seulement).
+		"premier_jour_long": long_first_day,
+		# 0.0.8.85 : jour figé : l'heure et le jour normaux (repris quand le temps repart).
+		# 0.1.2.5 (#432) : _was_frozen : « Toujours le jour » enlevé en pause, le temps n'est pas encore reparti : à l'ouverture, il repart d'elle.
+		"heure_normale": _saved_minutes(normal_time), "jour_normal": normal_day, "jour_fige": _was_frozen or day_cycle == "day",
+		# 0.1.2.3 (#199) : heure ou jour réglés : minutes d'écart avec le temps d'origine.
+		"temps_decale": time_shift,
+		# 0.1.2.4 (#199) : l'heure était figée (« Toujours le jour » passe avant).
+		"heure_figee": time_held and can_set_time()}
+
+# joueur.json garde aussi l'heure du monde, pour une version du jeu plus ancienne (TimeFile.save).
 func player_data() -> Dictionary:
 	# 0.0.8.1 (#205) : enregistré pendant l'écran de mort (on quitte, on met en pause) : déjà réapparu, au départ, vie pleine.
 	var at: Vector3 = spawn_position() if death_open else player.position
@@ -728,27 +813,14 @@ func player_data() -> Dictionary:
 		"detecteur": {"action": detector_action, "tete": detector_head, "role": detector_role, "allume": detector_on, "boussole": detector_species},
 		# 0.0.9.10 (#60) : petites tapes sur les célestes, éclairs de Brioche céleste, dernier cadeau de Brioche.
 		"brioche": brioche_save(),
-		# 0.0.8.27 (#160) : l'heure du jour (minutes).
-		"heure": _saved_minutes(day_time),
 		# 0.0.9.58 : quitté en plein vol (Créatif) : on y revient.
 		"vole": player.flying and game_mode == Inventory.CREATIVE and not death_open,
-		# 0.0.8.43 : jours passés (la lune).
-		"jour": day_count,
-		# 0.0.9.6.3 : premier jour plus long (nouveaux mondes seulement).
-		"premier_jour_long": long_first_day,
-		# 0.0.8.85 : jour figé : l'heure et le jour normaux (repris quand le temps repart).
-		# 0.1.2.5 (#432) : _was_frozen : « Toujours le jour » enlevé en pause, le temps n'est pas encore reparti : à l'ouverture, il repart d'elle.
-		"heure_normale": _saved_minutes(normal_time), "jour_normal": normal_day, "jour_fige": _was_frozen or day_cycle == "day",
-		# 0.1.2.3 (#199) : heure ou jour réglés : minutes d'écart avec le temps d'origine.
-		"temps_decale": time_shift,
-		# 0.1.2.4 (#199) : l'heure était figée (« Toujours le jour » passe avant).
-		"heure_figee": time_held and can_set_time(),
 		# 0.0.8.28 (#154) : les carrés de la carte explorés.
 		"carte": world_map.to_array() if world_map != null else [],
 		# 0.0.8.35 (#252) : les points de repère.
 		"reperes": world_map.waypoints_to_array() if world_map != null else [],
 		# 0.0.9.3 (#324) : les animaux rencontrés, par espèce (vus, approchés, nourris ; touchés, caressés : plus tard).
-		"animaux": animals.meetings_to_data() if animals != null else (_saved_meetings.duplicate(true) if _saved_meetings is Dictionary else {})}
+		"animaux": animals.meetings_to_data() if animals != null else (_saved_meetings.duplicate(true) if _saved_meetings is Dictionary else {})}.merged(time_data()).merged({WorldUpdate.GIVEN: true} if carried_given else {})
 
 # Au dixième, sans jamais passer à la minute suivante (23 h 59 et 58 s devenait 0 h, un jour en arrière).
 static func _saved_minutes(minutes: float) -> float:
@@ -949,7 +1021,8 @@ func unload_zone(zone: Vector3i) -> void:
 	if not loaded_zones.has(zone):
 		return
 	# 0.1.3.6 : pas enregistrée (fichier tenu, disque plein) : elle reste en mémoire, avec ses changements, jusqu'au prochain essai.
-	if dirty_zones.has(zone) and not _save_zone(zone):
+	# 0.1.4 (#197) : sans sauvegarde automatique, pareil jusqu'à celle du joueur : une zone enregistrée seule n'irait pas avec le reste.
+	if dirty_zones.has(zone) and (not _saves_alone() or not _save_zone(zone)):
 		return
 	for cell: Vector3i in blocks.keys():
 		if Zones.zone_of(cell) == zone:
@@ -992,6 +1065,8 @@ func _zone_changes(zone: Vector3i) -> Array:
 
 # Une zone revenue au terrain de la graine n'a plus de fichier.
 func _save_zone(zone: Vector3i) -> bool:
+	if saves != null:
+		saves.settle()
 	if save_folder.is_empty():
 		dirty_zones.erase(zone)
 		return true
@@ -1028,7 +1103,35 @@ func _save_zone(zone: Vector3i) -> bool:
 		terrain_dirty.erase(zone)
 	return ok
 
-# Au retour aux mondes, à la pause, à la fermeture et toutes les 45 s : joueur et zones modifiées.
+# 0.1.4 (#196) : les sauvegardes de cette partie (données par app.gd) ; null : pas ici (dossier OrbMeka, monde de test, essais).
+const Saves = preload("res://scripts/world/session_saves.gd")
+var saves: RefCounted
+# Quand ce monde a été enregistré pour la dernière fois (heure universelle) ; 0 : pas encore dans cette partie.
+var saved_instant := 0.0
+var _point_time := 0.0
+
+# Sur le Web, un onglet se ferme sans prévenir : un changement s'enregistre toujours aussitôt.
+func _instant_saves() -> bool:
+	return OS.has_feature("web") or web_save_test
+
+# 0.1.4 (#197) : ce monde s'enregistre-t-il sans que le joueur le demande ?
+func _saves_alone() -> bool:
+	return autosave_mode != "off" or _instant_saves()
+
+# D'où vient l'enregistrement qui arrive tout seul. Web : la plupart ne sont pas des sauvegardes où revenir (une par changement), seulement une toutes les
+# autosave_minutes. PC : avant l'heure, c'est un très grand geste (world_terrain.gd).
+func _due_kind() -> String:
+	if autosave_mode != "off" and _point_time >= autosave_seconds():
+		return Saves.AUTO
+	return "" if _instant_saves() else Saves.PASSING
+
+# Web : la sauvegarde se copie par petits bouts, une image après l'autre (PC : dans un fil à part).
+const SAVES_USEC := 2000
+func _pump_saves() -> void:
+	if saves != null:
+		saves.pump(SAVES_USEC)
+
+# Au retour aux mondes, à la pause, à la fermeture et toutes les autosave_minutes : joueur et zones modifiées.
 
 # 0.0.7.23 : sur le Web, aussi WEB_SAVE_DELAY s après un changement (arbre coupé, terrain, objet, inventaire), une fois
 # que plus rien ne tombe : le navigateur recopie ses fichiers dans son stockage un peu après coup ; enregistré seulement en
@@ -1043,9 +1146,10 @@ func _save_due(delta: float) -> bool:
 	# 0.0.9.58 : un animal battu finit de s'éteindre (1,6 s) avant l'enregistrement automatique.
 	# 0.1.3.11 : enregistrer finit d'un coup ce qui tombe encore (settle_all) : 6 s d'arrêt pour un mur de sable de 2048 sous-cellules. On attend
 	# qu'il soit tombé, FALL_SAVE_WAIT secondes de plus au plus.
-	if autosave_time >= AUTOSAVE_SECONDS + (0.0 if terrain.unstable.is_empty() else FALL_SAVE_WAIT):
-		return animals == null or not animals.fading()
-	if not OS.has_feature("web") and not web_save_test:
+	# 0.1.4 (#196, #197) : réglé par le joueur, ou jamais ; la sauvegarde d'avant se copie encore (très gros monde) : à l'image suivante.
+	if autosave_mode != "off" and autosave_time >= autosave_seconds() + (0.0 if terrain.unstable.is_empty() else FALL_SAVE_WAIT):
+		return (animals == null or not animals.fading()) and (saves == null or not saves.busy())
+	if not _instant_saves():
 		return false
 	# 0.0.7.25 (mesures Web) : aussi le terrain creusé ou posé (terrain_dirty, oublié avant : un trou perdu même 10 s après),
 	# et la place du joueur dès qu'il a bougé de WEB_MOVE_SAVE mètres.
@@ -1079,13 +1183,18 @@ func _follow_folder() -> bool:
 
 # Tests : comme sur le Web.
 var web_save_test := false
-func save_now() -> bool:
+
+# kind (0.1.4, #196) : une sauvegarde de la partie, où « Quitter sans sauvegarder » peut revenir (session_saves.gd : AUTO, PASSING, ASKED) ; "" : seulement
+# l'enregistrement (Web, à chaque changement ; le monde se ferme).
+func save_now(kind := "") -> bool:
 	autosave_time = 0.0
 	unsaved_time = 0.0
 	inventory_unsaved = false
 	# 0.1.3.6 : un de ses fichiers n'a pas pu être lu : ce monde n'est pas ouvert (held_file), rien ne s'écrit.
 	if save_folder.is_empty() or not held_file.is_empty() or not is_instance_valid(player):
 		return true
+	if saves != null:
+		saves.settle()
 	if not _follow_folder():
 		return false
 	saved_at = player.global_position
@@ -1093,7 +1202,10 @@ func save_now() -> bool:
 	settle_all()
 	if animals != null:
 		animals.finish_defeated()
-	var ok := Store.write_json(save_folder.path_join(Store.PLAYER_FILE), player_data())
+	# 0.1.4 (#260) : pas encore enregistré à l'ouverture (disque plein…) : dans son ordre à lui.
+	var given := _save_carried()
+	# 0.1.4 (#456) : l'heure à part, avant lui.
+	var ok := given and TimeFile.save(save_folder, player_data(), time_apart)
 	world_stats.temps_de_jeu = float(world_stats.get("temps_de_jeu", 0.0)) + played_since_save
 	played_since_save = 0.0
 	ok = WorldMetadata.write_stats(save_folder, world_stats) and ok
@@ -1114,6 +1226,11 @@ func save_now() -> bool:
 	save_error = "" if ok else "Sauvegarde impossible : regarde s'il reste de la place sur le disque."
 	if ok:
 		CrashSign.saved()
+		saved_instant = Time.get_unix_time_from_system()
+		if saves != null and not kind.is_empty():
+			saves.folder = save_folder
+			saves.point(kind)
+			_point_time = 0.0
 	else:
 		_notify(save_error)
 	return ok
@@ -2114,8 +2231,10 @@ func _process(delta: float) -> void:
 	_step_stuck_spears(delta)
 	_step_notebook()
 	autosave_time += delta
+	_point_time += delta
 	if _save_due(delta):
-		save_now()
+		save_now(_due_kind())
+	_pump_saves()
 	notice_time = maxf(0.0, notice_time - delta)
 	var captured := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	var hit: Dictionary = player.get_target()
@@ -2295,10 +2414,12 @@ func _process_measured(delta: float) -> void:
 	_step_notebook()
 	at = _perf_next("carnet", at)
 	autosave_time += delta
+	_point_time += delta
 	if _save_due(delta):
 		at = Time.get_ticks_usec()
-		save_now()
+		save_now(_due_kind())
 		at = _perf_next("sauvegarde", at)
+	_pump_saves()
 	notice_time = maxf(0.0, notice_time - delta)
 	var captured := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	var hit: Dictionary = player.get_target()

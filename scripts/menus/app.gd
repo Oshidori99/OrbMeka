@@ -835,6 +835,7 @@ func _update_world_actions() -> void:
 	world_settings_button.disabled = not available or newer
 	move_button.visible = shelves_on()
 	move_button.disabled = not available or newer
+	show_update_action(id if available else "")
 
 func _shelves() -> RefCounted:
 	if shelves == null or not catalog in shelves.catalogs.values():
@@ -955,14 +956,15 @@ var world_attribute_bars: Dictionary = {}
 var create_attribute_wish: Dictionary = {}
 var create_free := false
 
-# Attributs du monde créé : en mode développeur, tous ceux voulus ; en mode par défaut, ramenés au bord du blanc.
+# Attributs du monde créé : en mode développeur, tous ceux voulus ; en mode par défaut, ramenés au bord du blanc. 0.1.4 (#129, #260) : la distance de modification
+# reste avec le monde, même en Survie, où 5 m servent (user_settings.gd : world_values).
 func create_world_attributes() -> Dictionary:
 	var developer := create_mode == Catalog.MODE_DEVELOPER
 	var result := {}
 	for key in create_attribute_wish:
 		if not key in UserSettings.ATTRIBUTE_KEYS:
 			continue
-		var value := UserSettings.clamp_attribute(key, float(create_attribute_wish[key]), developer, create_game_mode == Catalog.GAME_CREATIVE)
+		var value := UserSettings.clamp_attribute(key, float(create_attribute_wish[key]), developer, true)
 		if not is_equal_approx(value, UserSettings.default_of(key)):
 			result[key] = value
 	return result
@@ -1270,6 +1272,15 @@ func _draw_old_world_marks() -> void:
 		if is_old_world(shelf.world_of(str(world_list.get_item_metadata(index)))):
 			world_list.draw_string(font, Vector2(world_list.size.x - 30.0, y), "!", HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
 
+# 0.1.4 (#456) : l'heure d'un monde va passer dans son propre fichier : une copie de sécurité d'abord, une seule fois. Pas faite (disque plein…) : le monde s'ouvre
+# quand même, et son heure reste où elle était.
+const TIME_WHY := "avant la 0.1.4 (heure du monde à part)"
+func _copied_for_time(id: String, time_file: Script) -> bool:
+	if not _in_folders() or in_test_world():
+		return false
+	var folder: String = catalog.world_folder(id)
+	return not time_file.first_time(folder) or not Copies.ensure(folder, catalog.find_world(id), TIME_WHY).is_empty()
+
 func open_world(id: String, prepared: RefCounted = null, behind_loading := false) -> void:
 	var item: Dictionary = catalog.find_world(id)
 	if item.is_empty() or is_instance_valid(active_world):
@@ -1342,6 +1353,7 @@ func open_world(id: String, prepared: RefCounted = null, behind_loading := false
 		loading_workers.stop()
 	loading_workers = null
 	active_world.behind_loading = behind_loading
+	active_world.time_copied = _copied_for_time(id, active_world.TimeFile)
 	add_child(active_world)
 	# 0.1.3.6 : un autre programme tient un de ses fichiers (world_base.gd : held_file) : retour aux mondes, sans rien enregistrer (avant : pris pour abîmé, puis
 	# écrasé). Ce qui s'écrit à l'ouverture vient donc après.

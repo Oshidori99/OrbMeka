@@ -175,6 +175,9 @@ static func find(index_path: String, id: String) -> Dictionary:
 			return each
 	return {}
 
+static func keep_line(at: Dictionary, item: Dictionary) -> bool:
+	return _store(at, item)
+
 # La nouvelle ligne d'un monde de entries, là où elle est gardée : monde.json dans de vrais dossiers, et sa liste.
 static func _store(at: Dictionary, item: Dictionary) -> bool:
 	if at.has("inside"):
@@ -505,15 +508,27 @@ static func _finish(folder: String, root: String) -> bool:
 # Les fichiers d'une copie à la place de ceux du monde (ses copies restent) ; monde.json garde le nom et l'identifiant donnés.
 # Tout se prépare à côté, puis change de place par de simples renommages ; un échec remet le monde comme il était.
 static func _put_back(folder: String, name: String, item: Dictionary, source := path_of(folder, name)) -> bool:
-	# Pendant la reprise, le monde n'a plus son monde.json : le dossier de ses copies (source) est cherché une seule fois, et noté.
+	return _replace_by(folder, source.get_base_dir(), item, func(back: String) -> bool: return Store.copy_folder(source, back, [NOTE]) and fingerprint(back) == fingerprint(source))
+
+# 0.1.4 (#196) : le même chemin pour revenir à une sauvegarde de la partie (session_saves.gd). fill : remplit le dossier donné avec tout le monde, et rend vrai si
+# tout y est.
+static func replace_by(folder: String, item: Dictionary, fill: Callable) -> bool:
+	var root := home(folder)
+	var done := _replace_by(folder, root, item, fill)
+	# Un monde sans copie de sécurité : le dossier de ses copies n'a servi qu'à ça.
+	if count(folder) == 0 and recover(folder, root):
+		_drop_home(root)
+	return done
+
+static func _replace_by(folder: String, root: String, item: Dictionary, fill: Callable) -> bool:
+	# Pendant la reprise, le monde n'a plus son monde.json : le dossier de ses copies (root) est cherché une seule fois, et noté.
 	if not _note_home(folder, item):
 		return false
-	var root := source.get_base_dir()
 	var back := root.path_join(BACK)
 	if not recover(folder, root):
 		return false
 	Store.delete_folder(back)
-	if not Store.copy_folder(source, back, [NOTE]) or fingerprint(back) != fingerprint(source):
+	if not fill.call(back):
 		Store.delete_folder(back)
 		return false
 	var base := _read(back.path_join(Store.BASE_FILE))
@@ -605,6 +620,10 @@ static func _item_of(folder: String, name: String, now: Dictionary) -> Dictionar
 		item = _item_from_base(path_of(folder, name))
 	if not item.has("seed"):
 		item = now.duplicate(true)
+	return now_named(item, now)
+
+static func now_named(line: Dictionary, now: Dictionary) -> Dictionary:
+	var item := line.duplicate(true)
 	for key in ["id", "name", "folder"]:
 		if now.has(key):
 			item[key] = now[key]
