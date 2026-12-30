@@ -60,6 +60,9 @@ var _asked := {}
 var _now := {}
 var _stop := false
 var _next := 1
+# Ses fichiers déjà pris, sur combien : deux nombres, lus pendant que le fil avance.
+var _done := 0
+var _todo := 0
 # Les contenus relus en entier pendant cette partie : un courant coupé peut en laisser un vide sous le bon nom.
 var _sure := {}
 
@@ -118,6 +121,8 @@ static func _sum(path: String) -> String:
 # La dernière demandée, ratée, essayée encore : le monde n'a pas changé depuis.
 func again() -> void:
 	settle()
+	_done = 0
+	_todo = 0
 	_now = _asked.merged({"step": 0, "at": 0, "files": {}, "size": 0})
 	_stop = false
 	if _threads():
@@ -144,6 +149,10 @@ func before_menu() -> Dictionary:
 		if not by_menu(saves[index]):
 			return saves[index]
 	return saves[0] if not saves.is_empty() else {}
+
+# De 0 à 1, pour celle qui se fait.
+func progress() -> float:
+	return clampf(float(_done) / _todo, 0.0, 1.0) if _todo > 0 else 0.0
 
 func busy() -> bool:
 	return _thread.is_alive() if _thread != null else not _now.is_empty()
@@ -181,6 +190,7 @@ func _step() -> void:
 	elif _now.at < _now.todo.size():
 		if _take(_now.todo[_now.at]):
 			_now.at += 1
+			_done += 1
 		else:
 			_give_up()
 	else:
@@ -211,6 +221,7 @@ func _prepare() -> void:
 	_now.since = float(saves.back().instant) - SURE if not saves.is_empty() else 0.0
 	_now.disk = DirAccess.open(root.path_join(CONTENTS)) if _threads() else null
 	_now.todo = files_of(folder)
+	_todo = _now.todo.size()
 	_now.step = 1
 	if not Store.BASE_FILE in _now.todo:
 		_give_up()

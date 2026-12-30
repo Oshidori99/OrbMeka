@@ -42,7 +42,7 @@ func _run() -> void:
 		await _really_close(args[1])
 		return
 	var real := [Instances.common, Instances.root, Launcher.root]
-	for part: Callable in [_choices, _buttons, _before_the_menu, _moved, _closed, _main_game]:
+	for part: Callable in [_choices, _buttons, _before_the_menu, _moved, _big_world, _closed, _main_game]:
 		if not args.is_empty() and not part.get_method() in args:
 			continue
 		print("--- %s (%d s)" % [part.get_method(), Time.get_ticks_msec() / 1000])
@@ -312,6 +312,57 @@ func _before_the_menu() -> void:
 	menu.leave_button.pressed.emit()
 	check(menu.rows.get_child_count() == 3 and menu.chosen.genre == Saves.AUTO and menu.message.text.begins_with("Tu perds 2 min de jeu"), "« no_pause », another window meanwhile: the same one: " + menu.message.text)
 	menu.cancel_button.pressed.emit()
+	app.return_to_worlds()
+	await process_frame
+
+# La première ouverture d'un gros monde : l'écran de chargement attend la copie sans se figer, sur PC (dans un fil) comme sur le Web (par petits bouts).
+func _big_world() -> void:
+	for web: bool in [false, true]:
+		Store.delete_folder(data.path_join(Saves.FOLDER))
+		_many("w" if web else "v", 3000)
+		var files: int = Saves.files_of(folder).size()
+		Saves.as_web = web
+		app.open_world_loading(id)
+		var saves: RefCounted = app.loading_saves
+		var waits := 0
+		var longest := 0
+		var slow := 0
+		var bar := 0.0
+		var goes_on := true
+		var at := Time.get_ticks_usec()
+		while not app.loading_id.is_empty():
+			var waited: bool = app.loading_ready and saves.busy()
+			await process_frame
+			var now := Time.get_ticks_usec()
+			if waited and not app.loading_id.is_empty():
+				waits += 1
+				longest = maxi(longest, now - at)
+				slow += int(now - at > 50000)
+				goes_on = goes_on and app.loading_bar.value >= bar
+				bar = app.loading_bar.value
+			at = now
+		print("MESURE : %s, %d fichiers : %d images en attendant la copie, la plus longue %.1f ms" % ["façon Web" if web else "PC", files, waits, longest / 1000.0])
+		# Un disque très rapide peut avoir fini avant la graine.
+		check((waits > 3 and goes_on and bar > 70.0 and bar <= 80.0) or (not web and OS.get_environment("GITHUB_ACTIONS") == "true"), "the loading screen goes on meanwhile (%d frames, bar at %.1f)" % [waits, bar])
+		# Une machine partagée peut s'arrêter toute seule : jugé sur ce PC seulement.
+		# Façon Web, les copies se font ici sur le disque du PC : un antivirus retient parfois un fichier 30 ms ; dans un vrai navigateur, tout est en mémoire.
+		check(slow <= (waits / 50 if web else 0) or OS.get_environment("GITHUB_ACTIONS") == "true", "no frame longer than 50 ms (%d of %d, %.1f at most)" % [slow, waits, longest / 1000.0])
+		check(is_instance_valid(app.active_world) and app.active_world.saves == saves and not saves.failed and saves.saves.size() == 1 and saves.saves[0].fichiers.size() == files, "then it opens, with the whole save of the opening")
+		Saves.as_web = false
+		app.finish_loading()
+		app.return_to_worlds()
+		await process_frame
+	# Elle rate : le monde s'ouvre quand même.
+	Store.delete_folder(data.path_join(Saves.FOLDER))
+	var kept := Saves.spare
+	Saves.spare = 1 << 60
+	app.open_world_loading(id)
+	var start := Time.get_ticks_msec()
+	while not is_instance_valid(app.active_world) and Time.get_ticks_msec() - start < 30000:
+		await process_frame
+	check(is_instance_valid(app.active_world) and app.active_world.saves.failed, "it fails: the world opens as usual")
+	Saves.spare = kept
+	app.finish_loading()
 	app.return_to_worlds()
 	await process_frame
 

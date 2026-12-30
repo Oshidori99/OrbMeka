@@ -1506,6 +1506,11 @@ func _process_loading() -> void:
 	if loading_id.is_empty():
 		return
 	if loading_ready:
+		# 0.1.4 (#196) : la première ouverture d'un gros monde copie tous ses fichiers : elle finit ici, une image après l'autre, au lieu de figer cet écran (open_world).
+		if loading_saves != null and loading_saves.busy():
+			loading_saves.pump(LOADING_SAVES_USEC)
+			loading_bar.value = LOADING_SEED_SHARE + LOADING_SAVES_SHARE * loading_saves.progress()
+			return
 		_open_behind_loading()
 		return
 	if not _plan_read():
@@ -1532,6 +1537,9 @@ func _process_loading() -> void:
 
 # Part de la barre pour la graine ; le reste pour l'ouverture (colonnes, arbres, shaders).
 const LOADING_SEED_SHARE := 70.0
+const LOADING_SAVES_SHARE := 10.0
+# Web : ce qu'elle prend au plus à chaque image.
+const LOADING_SAVES_USEC := 25000
 # Ouverture : montrée au plus tard après ce temps, même si tout n'est pas prêt (ne jamais rester bloqué).
 const LOADING_OPENING_MAX_MS := 30000
 var loading_opening := false
