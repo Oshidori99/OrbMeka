@@ -26,7 +26,7 @@ Limites connues : un inventaire repris peut arriver en double (jamais se perdre)
 cailloux ne se visent pas au-delà de 8 à 16 m ; la distance du terrain ne concerne pas l'eau ; OrbMeka Bureau 0.3 ne montre pas ce qu'on supprime en jouant.
 
 ## Lancer et choisir un monde
-1. Dans Godot : **F5** (scenes/start.tscn). En jeu exporté : OrbMeka.exe. L'écran de départ, ou bureau : **Instances** (Windows), **Launcher**, **Jouer** (l'accueil du jeu), **Rapport de plantage**, **Poubelle** (Windows).
+1. Dans Godot : **F5** (scenes/first.tscn, puis scenes/start.tscn). En jeu exporté : OrbMeka.exe. L'écran de départ, ou bureau : **Instances** (Windows), **Launcher**, **Jouer** (l'accueil du jeu), **Rapport de plantage**, **Poubelle** (Windows).
 2. L'accueil : **Jouer** (Mes mondes), **Paramètres** (généraux, vidéo, contrôles, personnage, attributs, aide et info), **Aide et info**,
    **Historique des versions**, **Aller au launcher**.
 3. **Créer un monde** : son nom, une graine si l'on veut (sinon au hasard), Survie ou Créatif, la difficulté, puis **Créer**.
@@ -71,7 +71,7 @@ Toutes se changent dans Paramètres → Contrôles ; l'aide complète est dans l
   H : retour au départ (Créatif ; en Survie : l'orbe de retour).
 
 ## Organisation
-- scenes/start.tscn / scripts/launcher/ : écran de départ et launcher.
+- scenes/first.tscn (la fenêtre à sa place, sur PC), puis scenes/start.tscn / scripts/launcher/ : écran de départ et launcher.
 - scenes/main.tscn / scripts/menus/app.gd : accueil, navigation, liste, création, retour de partie.
 - scripts/world/world_catalog.gd : liste des mondes (worlds.json) ; scripts/world/world_store.gd : dossier de chaque monde ; scripts/world/world_tree.gd : les mondes d'une instance, dans leurs dossiers.
 - scenes/world.tscn / scripts/world/ : scène de jeu, en huit parties (détail : ORGANISATION.txt).
@@ -81,4 +81,4 @@ Toutes se changent dans Paramètres → Contrôles ; l'aide complète est dans l
 - tests/ : tests sans fenêtre, sans injection d'entrée système.
 
 Les objets 3D sont construits au lancement : world.tscn semble vide dans l'éditeur.
-Pour le parcours complet, F5 lance scenes/start.tscn.
+Pour le parcours complet, F5 lance scenes/first.tscn, qui ouvre aussitôt scenes/start.tscn.

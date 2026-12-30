@@ -58,7 +58,7 @@ func _check_settings() -> void:
 	var project := ConfigFile.new()
 	check(project.load("res://project.godot") == OK, "the project can be read")
 	var mark := "." + Desk.MARK
-	check(project.get_value("application", "run/main_scene" + mark, "") == "res://scenes/desk.tscn" and project.get_value("application", "run/main_scene") == "res://scenes/start.tscn", "each program has its scene")
+	check(project.get_value("application", "run/main_scene" + mark, "") == "res://scenes/desk.tscn" and project.get_value("application", "run/main_scene") == "res://scenes/first.tscn", "each program has its scene")
 	check(project.get_value("rendering", "renderer/rendering_method" + mark, "") == "gl_compatibility", "it draws with OpenGL: no crash at the first start without the DLL")
 	check(project.get_value("application", "config/use_custom_user_dir" + mark, false) == true and project.get_value("application", "config/custom_user_dir_name" + mark, "") == "Godot/app_userdata/" + Desk.ENGINE, "its own folder, never the game's")
 	check(not project.has_section_key("application", "config/version" + mark), "Launcher.current_version() stays the game's")

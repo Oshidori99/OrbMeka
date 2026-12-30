@@ -44,7 +44,13 @@ func _run() -> void:
 	root.size = Vector2i(1280, 720)
 	var trial := Essais.dossier("ecran-depart-test")
 	Launcher.root = trial.path_join("launcher")
-	check(ProjectSettings.get_setting("application/run/main_scene") == "res://scenes/start.tscn", "the game begins with the start screen")
+	# 0.1.4 (#507) : sur PC, une scène presque vide d'abord (first_window.gd : la fenêtre à sa place), qui ne lit rien d'autre et passe tout de suite à l'écran de départ.
+	var project := ConfigFile.new()
+	project.load("res://project.godot")
+	check(project.get_value("application", "run/main_scene") == "res://scenes/first.tscn" and project.get_value("application", "run/main_scene.web", "") == "res://scenes/start.tscn", "the game begins with the window's scene; the Web, with the start screen")
+	var light := {}
+	read_first("res://scripts/menus/first_window.gd", light)
+	check(light.size() <= 2 and load("res://scripts/menus/first_window.gd").START == "res://scenes/start.tscn", "it reads almost nothing, then opens the start screen (%s)" % [light.keys()])
 	var first := {}
 	read_first("res://scripts/launcher/start_screen.gd", first)
 	check(first.keys().all(func(path: String) -> bool: return not path.begins_with("res://scripts/world/") and not path.begins_with("res://scripts/terrain/") and not path.contains("/app") and not path.begins_with("res://scenes/")), "nothing of the game is read before it shows (%d files)" % first.size())

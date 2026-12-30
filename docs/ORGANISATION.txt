@@ -2,7 +2,7 @@ ORBMEKA — ORGANISATION DU PROJET
 Ouvrir project.godot dans Godot, puis F5. Guide : docs/README.md. Toutes les actions du jeu (objet → actions → résultat) : docs/ACTIONS.md.
 
 LES DOSSIERS
-scenes/ contient start.tscn (écran de départ, lancé en premier), main.tscn (accueil et menus) et world.tscn (partie).
+scenes/ contient first.tscn (0.1.4, #507 : lancée en premier sur PC, met la fenêtre à sa place), start.tscn (écran de départ, en premier sur le Web), main.tscn (accueil et menus) et world.tscn (partie).
 scripts/ contient le code GDScript, un sous-dossier par thème (0.0.9.43, #392) :
   menus/       app (en parties empilées : app_base → settings/settings_column → app_controls → app_launcher → app_settings →
                settings/settings_world, _general, _sound, _video, _character, _attributes, _help → app_keyboard → app_copies →
