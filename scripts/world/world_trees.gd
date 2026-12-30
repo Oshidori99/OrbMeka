@@ -2976,7 +2976,7 @@ func _step_pine_bark(delta: float, aimed: Dictionary) -> bool:
 		# 0.1.4 (#515) : plus de place : derrière le joueur.
 		tell_full(put_behind({"objet": "ecorce_pin", "pile": [{}]}, 0, player.camera.global_position))
 	elif taken.added == 0:
-		var spot: Vector3 = player.global_position + player.global_transform.basis.x * 0.4
+		var spot := clear_near(player.global_transform.basis.x * 0.4)
 		ground.drop({"objet": "ecorce_pin"}, spot + Vector3.UP, spot, _rest_height)
 	_impact_sound(player.camera.global_position + player.camera.global_transform.basis.z * -1.0)
 	notebook_mark("ecorce")

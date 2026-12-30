@@ -433,8 +433,11 @@ func wear_crafted_bag(value: Dictionary) -> int:
 func _drop_units(value: Dictionary, skip: int) -> void:
 	if not is_instance_valid(ground) or not is_instance_valid(player):
 		return
-	var near := player.global_position - player.global_transform.basis.z * 0.8
+	var near := clear_near(-player.global_transform.basis.z * 0.8)
 	for unit in Inventory.units(value).slice(skip):
+		# 0.1.4 (#515) : un animal est lâché là (avant : il disparaissait).
+		if release_animal(unit, near):
+			continue
 		ground.drop(unit, player.camera.global_position - player.global_transform.basis.z * 0.3, near, _rest_height, 0.15)
 # Feuilles d'un rameau feuillu d'avant 0.0.8.30, laissées en tas quand on le ramasse.
 const OLD_TWIG_LEAVES := 4
@@ -472,7 +475,7 @@ func drop_pieces(id: String, pieces: int, weight: float, from: Vector3) -> void:
 			if inventory.add_to_selected(piece).added < 1:
 				tell_full(put_behind(piece, 0, from))
 			continue
-		ground.drop({"objet": id, "poids": weight}, from, _beside_player(), _rest_height)
+		ground.drop({"objet": id, "poids": weight}, from, clear_near(_beside_player() - player.global_position), _rest_height)
 
 # 0.0.8.50 (demande de l'utilisateur) : la pierre du terrain cassée à la pioche donne sa matière, comme la terre ou le
 # sable : une poignée par sous-cellule (Pierre, Calcaire, Pierre sombre, Silex), dans la main choisie (sinon ailleurs) ;
@@ -550,7 +553,7 @@ func throw_held(all: bool = false) -> bool:
 	var thrown := value.duplicate(true) if Inventory.unlimited(value) else inventory.remove("bar", _held_index(), all)
 	if thrown.is_empty():
 		return false
-	var near := player.global_position - player.global_transform.basis.z * 0.9
+	var near := clear_near(-player.global_transform.basis.z * 0.9)
 	animals_kept = 0
 	for unit in Inventory.units(thrown):
 		if not release_animal(unit, near):
@@ -633,9 +636,9 @@ func use_tool(work: String, seconds: float) -> bool:
 	for key in ["essence", "age", "souplesse", "epaisseur", "fin", "longueur", "morte"]:
 		if tool.has(key):
 			handle[key] = tool[key]
-	var feet := player.global_position + player.global_transform.basis.x * 0.4 - player.global_transform.basis.z * 0.4
-	ground.drop(head, player.camera.global_position, feet, _rest_height, 0.1)
-	ground.drop(handle, player.camera.global_position, feet + player.global_transform.basis.x * 0.3, _rest_height, 0.1)
+	var aside := player.global_transform.basis.x * 0.4 - player.global_transform.basis.z * 0.4
+	ground.drop(head, player.camera.global_position, clear_near(aside), _rest_height, 0.1)
+	ground.drop(handle, player.camera.global_position, clear_near(aside + player.global_transform.basis.x * 0.3), _rest_height, 0.1)
 	# 0.0.8.89 (#292) : le manche qui casse (avant : le choc de tout coup).
 	play_sound("outil_casse", player.global_position, -2.0)
 	_notify("%s s'est cassée : la tête et le manche sont au sol." % Inventory.ITEMS[tool.objet].nom)
@@ -651,7 +654,7 @@ static func _thrown_name(value: Dictionary) -> String:
 func drop_items(value: Dictionary) -> void:
 	if not is_instance_valid(ground) or not is_instance_valid(player):
 		return
-	var near := player.global_position - player.global_transform.basis.z * 0.6
+	var near := clear_near(-player.global_transform.basis.z * 0.6)
 	for unit in Inventory.units(value):
 		if not release_animal(unit, near):
 			ground.drop(unit, player.global_position + Vector3.UP, near, _rest_height)
@@ -1401,7 +1404,9 @@ func _update_bags(delta: float) -> void:
 	if not survival() or not is_instance_valid(inventory) or get_tree().paused:
 		return
 	for which in inventory.wear_bags(BAG_WEAR_EVERY / 60.0):
-		break_worn_bag(which)
+		# 0.1.4 (#515) : un animal dedans : le sac tient encore (un animal ne se pose pas au sol comme un objet, il pourrait se perdre).
+		if not inventory.places_of_bag(which).any(func(place: Array) -> bool: return not Inventory.animal_of(inventory.item(place[0], place[1])).is_empty()):
+			break_worn_bag(which)
 	inventory_unsaved = true
 
 func break_worn_bag(which: int) -> void:

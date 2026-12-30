@@ -161,6 +161,13 @@ func well_placed(entry: Dictionary, near := false) -> bool:
 	var floor_y: float = world._rest_height(entry.position)
 	return flat.length() < 1.6 and absf(away.y) < 1.0 and flat.dot(player.global_transform.basis.z) > (-0.35 if near else -0.05) and absf(entry.position.y - floor_y) < 0.35 and free_above(entry.position)
 
+# Jeté devant soi, là où rien ne gêne.
+func in_front(entry: Dictionary) -> bool:
+	player.rotation.y += PI
+	var well := well_placed(entry)
+	player.rotation.y -= PI
+	return well
+
 # Rien au-dessus sur 40 cm : ni enfoncé dans le sol, ni dans la roche.
 func free_above(at: Vector3) -> bool:
 	return world.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.4, at + Vector3.UP * 0.02, 1)).is_empty()
@@ -326,8 +333,8 @@ func _tight() -> void:
 	await start_at(player.global_position + Vector3(0.0, 0.0, -9.0))
 	var feet := SmoothTerrain.point_of(player.global_position)
 	var walls := {}
-	for x in range(-4, 5):
-		for z in range(-4, 5):
+	for x in range(-7, 8):
+		for z in range(-7, 8):
 			for y in range(1, 8):
 				if maxi(absi(x), absi(z)) > 1 or y > 5:
 					walls[feet + Vector3i(x, y, z)] = [0.5, SmoothTerrain.STONE]
@@ -340,9 +347,73 @@ func _tight() -> void:
 		var put: int = world.put_behind({"objet": "terre", "nombre": 20}, 0, player.camera.global_position) + world.put_behind({"objet": "branche", "pile": [{"longueur": 0.5, "epaisseur": 2.0, "fin": 1.5, "essence": 0}]}, 0, player.camera.global_position)
 		var inside: bool = on_ground().all(func(entry: Dictionary) -> bool: return absf(entry.position.x - player.global_position.x) < 1.0 and absf(entry.position.z - player.global_position.z) < 1.0)
 		check(put == 21 and inside and placed_well(true), "walled in on every side, turned %d: at the player's feet, on the ground %s" % [turn * 90, places()])
+	await _tight_throws(feet)
 	player.rotation.y = 0.0
 	clear_ground()
 	parts += 1
+
+# Au même endroit, sans aucune place : jeter ce qu'on tient, un outil qui casse, creuser le sol, un sac qui se déchire.
+func _tight_throws(feet: Vector3i) -> void:
+	var branch := {"objet": "branche", "pile": [{"longueur": 0.5, "epaisseur": 2.0, "fin": 1.5, "essence": 0}]}
+	var hand: int = Inventory.HANDS[0]
+	for turn in 4:
+		clear_ground()
+		fill()
+		player.rotation.y = turn * PI * 0.5
+		world.inventory._store().bar[hand] = branch.duplicate(true)
+		var thrown: bool = world.throw_held()
+		world.drop_items(Inventory.single(Inventory.catalog_item("torche")))
+		fill("pioche_pierre")
+		world.inventory._store().bar[hand].pile[0].usure = 1
+		var broken: bool = world.use_tool("pierre", 60.0)
+		world._drop_units(branch, 0)
+		check(thrown and broken and totals(on_ground()) == {"branche": 3, "torche": 1, "tete_pioche": 1} and on_ground().all(func(entry: Dictionary) -> bool: return well_placed(entry, true) or in_front(entry)), "turned %d, thrown away, a tool that breaks: at the feet, never in the rock %s" % [turn * 90, places()])
+	# Creuser le sol, dans tous les sens : autant de matière à ramasser ou en tas de terre que de sous-cellules creusées.
+	clear_ground()
+	fill()
+	world._full_told = false
+	world.notice = ""
+	var before := solid_near(feet)
+	for turn in 16:
+		player.rotation.y = turn * PI * 0.5
+		var hit: Dictionary = await look_down(0.45 + 0.1 * (turn / 4))
+		if hit.is_empty() or world.hand_plan(hit, "").get("stone", true):
+			continue
+		for index in 4000:
+			if world.step_dig(0.1, true, hit) or world.dig_time == 0.0:
+				break
+		await frames(4)
+	var lying := totals(on_ground())
+	var count := 0
+	for id: String in lying:
+		count += lying[id]
+	check(count > 0 and before - solid_near(feet) == count and world.notice == world.FULL_TEXT, "dug there 16 times, what cannot be thrown in the corners: %d less in the ground, all of it in heaps %s" % [before - solid_near(feet), places()])
+	clear_ground()
+	player.gesture.garder = false
+	world._pocket_dug([[feet, SmoothTerrain.DIRT], [feet + Vector3i.UP, SmoothTerrain.DIRT], [feet, SmoothTerrain.SAND]], player.camera.global_position)
+	check(totals(on_ground()) == {"terre": 2, "sable": 1}, "a passage with « Jeter »: behind, not gone")
+	player.gesture.garder = true
+	# Un animal dans un sac usé : le sac tient tant qu'il est dedans.
+	clear_ground()
+	world.inventory._store().bar[hand] = {}
+	world.inventory.wear_bag({"objet": "sac_filet", "pile": [{"objet": "sac_filet", "lien": 1, "rangees": 10, "bretelle": 0, "poids": 90.0, "solidite": 0.001}]})
+	var place: Array = world.inventory.places_of_bag(0)[0]
+	world.inventory._store()[place[0]][place[1]] = {"objet": "animal_ecureuil", "pile": [{}]}
+	world._bag_wear_wait = 0.0
+	world._update_bags(0.1)
+	var held_on: bool = world.inventory.bag_worn(0) and world.inventory.item(place[0], place[1]).get("objet", "") == "animal_ecureuil"
+	world.inventory._store()[place[0]][place[1]] = branch.duplicate(true)
+	world._bag_wear_wait = 0.0
+	world._update_bags(0.1)
+	check(held_on and not world.inventory.bag_worn(0) and int(totals(on_ground()).get("branche", 0)) == 1, "a worn out bag holds as long as an animal is in it, then tears: %s" % [places()])
+
+func solid_near(center: Vector3i) -> int:
+	var sum := 0
+	for x in range(-10, 11):
+		for z in range(-10, 11):
+			for y in range(-10, 14):
+				sum += 1 if world.terrain.density(center + Vector3i(x, y, z)) > 0.0 else 0
+	return sum
 
 # Un passage creusé à la pioche dans un rocher (en terre : pinceau_passage_test.gd), mains pleines : des tas derrière, tout est compté, on peut revenir ; les tas se ramassent.
 func _passage() -> void:

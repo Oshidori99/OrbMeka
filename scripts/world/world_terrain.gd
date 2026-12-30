@@ -1161,6 +1161,11 @@ func _behind_at(away: Vector3) -> Vector3:
 	var under := _behind_ray(waist + away, waist + away + Vector3.DOWN * (BEHIND_WAIST + 0.8))
 	return Vector3.INF if under.is_empty() else under.position
 
+# Ce qu'il jette ou lâche à « away » (à plat) de lui ; un mur là (un tunnel) : la place la plus proche, au pire à ses pieds, jamais dans la roche.
+func clear_near(away: Vector3) -> Vector3:
+	var waist := player.global_position + Vector3.UP * BEHIND_WAIST
+	return player.global_position + away if not is_inside_tree() or _behind_ray(waist, waist + away + away.normalized() * 0.25).is_empty() else behind_player()
+
 func behind_player() -> Vector3:
 	var back := player.global_transform.basis.z
 	back.y = 0.0
@@ -1196,12 +1201,20 @@ func put_behind(value: Dictionary, skip: int, from: Vector3) -> int:
 func _handfuls_behind(by_item: Dictionary, kept: Dictionary, from: Vector3) -> int:
 	var behind := 0
 	for id: String in by_item:
-		behind += put_behind({"objet": id, "nombre": by_item[id].size()}, kept[id], from)
+		behind += put_behind({"objet": id, "nombre": by_item[id].size()}, int(kept.get(id, 0)), from)
 	return behind
 
 func tell_full(behind: int) -> void:
 	if behind > 0:
 		_notify(FULL_TEXT)
+
+# En creusant : dit une fois, jusqu'à ce que tout tienne de nouveau.
+var _full_told := false
+
+func _tell_full_once(behind: int) -> void:
+	if not _full_told:
+		tell_full(behind)
+	_full_told = behind > 0
 
 # --- 0.0.8.107 (demande de l'utilisateur) : quand le clic gauche ne fait rien, on dit quoi faire. 0.1.2.6 (#370) : plus de
 # modes à choisir : en Auto, le geste évident ; sinon le pinceau du joueur a une case sur Non (Brush.ACTIONS). ---
@@ -1248,7 +1261,8 @@ func gather_points(hit: Dictionary, center: Vector3i) -> Array:
 const THROW_CENTERS := [[1.5, 0.0], [1.2, 1.0], [1.2, -1.0], [0.0, 1.5], [0.0, -1.5], [2.5, 0.0]]
 const NO_SPOT := Vector3i(999999, 0, 0)
 
-func _throw_behind(dug: Array) -> void:
+# 0.1.4 (#515) : aucune place (un tunnel, une niche) : en tas à ramasser, à ses pieds s'il le faut (avant : la matière disparaissait).
+func _throw_behind(dug: Array, from: Vector3) -> void:
 	var feet := player.global_position
 	var back := player.global_transform.basis.z
 	back.y = 0.0
@@ -1256,6 +1270,7 @@ func _throw_behind(dug: Array) -> void:
 	var side := Vector3(-back.z, 0.0, back.x)
 	var hole: Array = dug.map(func(entry): return Vector3(entry[0]) * SmoothTerrain.STEP)
 	var updates := {}
+	var left := {}
 	for entry in dug:
 		var kind: int = entry[1] if entry[1] >= 0 else SmoothTerrain.DIRT
 		if kind in SmoothTerrain.ROCKS:
@@ -1263,7 +1278,10 @@ func _throw_behind(dug: Array) -> void:
 		var spot := _throw_spot(feet, back, side, hole, updates)
 		if spot != NO_SPOT:
 			updates[spot] = [SmoothTerrain.ADDED, kind]
+		elif GATHER_ITEMS.has(kind):
+			left[GATHER_ITEMS[kind]] = left.get(GATHER_ITEMS[kind], []) + [entry[0]]
 	_apply_terrain(updates)
+	_tell_full_once(_handfuls_behind(left, {}, from) if player.gesture.get("matiere", true) else 0)
 
 func _throw_spot(feet: Vector3, back: Vector3, side: Vector3, hole: Array, pending: Dictionary) -> Vector3i:
 	for pair in THROW_CENTERS:
@@ -2100,7 +2118,7 @@ func leave_pieces(id: String, pieces: int, weight: float, from: Vector3) -> void
 		put_behind({"objet": id, "pile": range(pieces).map(func(_index: int) -> Dictionary: return {"poids": weight})}, 0, from)
 	elif is_instance_valid(ground):
 		for index in pieces:
-			ground.drop({"objet": id, "poids": weight}, from, _beside_player(), _rest_height)
+			ground.drop({"objet": id, "poids": weight}, from, clear_near(_beside_player() - player.global_position), _rest_height)
 
 # Creuser le geste visé (gesture_taken). Survie : la matière meuble est rejetée derrière soi ; celle d'un passage va dans les mains
 # et les poches (elle le reboucherait).
@@ -2143,7 +2161,7 @@ func _dig_gesture(hit: Dictionary) -> bool:
 	if done and passage:
 		_pocket_dug(dug, hit.position)
 	elif done and not dug.is_empty():
-		_throw_behind(dug)
+		_throw_behind(dug, hit.position)
 	_release_refresh()
 	if perf_on:
 		_perf("geste_rejet", part_at)
@@ -2181,22 +2199,20 @@ func _forget_holes(updates: Dictionary) -> void:
 				updates[hole] = [before, -1]
 				around.append(hole)
 
-var _full_told := false
-
 # Survie, passage : la terre (sable, argile…) dans les mains et les poches ; le reste en tas derrière soi (0.1.4, #515 ; avant : perdu),
-# dit une fois, jusqu'à ce que tout tienne de nouveau. « Jeter », ou sans les matériaux : rien n'est gardé.
+# dit une fois, jusqu'à ce que tout tienne de nouveau. « Jeter » : tout derrière soi. Sans les matériaux : rien n'est gardé.
 func _pocket_dug(dug: Array, from: Vector3) -> void:
-	if not player.gesture.get("garder", true) or not player.gesture.get("matiere", true):
+	if not player.gesture.get("matiere", true):
 		return
 	var by_item := {}
 	for entry: Array in dug:
 		var kind: int = entry[1] if entry[1] >= 0 else SmoothTerrain.DIRT
 		if GATHER_ITEMS.has(kind):
 			by_item[GATHER_ITEMS[kind]] = by_item.get(GATHER_ITEMS[kind], []) + [entry[0]]
-	var behind := _handfuls_behind(by_item, _take_handfuls(by_item), from)
-	if not _full_told:
-		tell_full(behind)
-	_full_told = behind > 0
+	if player.gesture.get("garder", true):
+		_tell_full_once(_handfuls_behind(by_item, _take_handfuls(by_item), from))
+	else:
+		_handfuls_behind(by_item, {}, from)
 
 # Creuser (add false : le geste du pinceau, _dig_gesture) ou poser (add true, matière kind, « cells » sous-cellules). limit (Survie) :
 # sous-cellules posées au plus (ce qu'on tient).

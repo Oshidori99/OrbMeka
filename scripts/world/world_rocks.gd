@@ -807,7 +807,7 @@ func drop_pebbles(look: int, sizes: Array, from: Vector3, near := Vector3.INF, t
 			continue
 		var flat := instance.duplicate()
 		flat.objet = id
-		ground.drop(flat, from, _beside_player() if near == Vector3.INF else near, _rest_height, 0.25 if near == Vector3.INF else 0.45)
+		ground.drop(flat, from, clear_near(_beside_player() - player.global_position) if near == Vector3.INF else near, _rest_height, 0.25 if near == Vector3.INF else 0.45)
 
 func mine_rock(body: StaticBody3D, hit: Dictionary = {}, pieces_drop := true) -> bool:
 	var id: String = body.get_meta("id")
