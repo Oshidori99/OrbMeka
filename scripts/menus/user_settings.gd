@@ -362,6 +362,11 @@ const CUSTOM_KEY := "qualite_personnalisee"
 var custom_quality := {}
 # Pas encore dans le fichier.
 var _custom_new := false
+# 0.1.4 (#488) : la qualité du joueur choisie (video_qualities.gd ; ici, seulement laquelle), notée dans le fichier vidéo : {"choisie": son adresse, "" quand elle
+# vient d'être supprimée ; "reglages": ce qu'elle disait}, et dans le fichier seulement : les réglages ("maintenant") et les « Personnalisé » d'alors. La choisir ne
+# remplace pas les « Personnalisé » ; une version d'avant, qui ne la connaît pas, le fait : ils reviennent ici. {} : aucune.
+const NAMED_KEY := "qualite_du_joueur"
+var named := {}
 # Les vrais réglages de qualité au dernier passage dans le fichier : seulement ce que le joueur change ensuite remplace les « Personnalisé » gardés.
 var _kept_quality := {}
 
@@ -459,12 +464,72 @@ func _read_custom(data: Variant) -> void:
 	custom_quality = clean_quality(said.get(CUSTOM_KEY))
 	_custom_new = false
 	_kept_quality = _quality_part(values)
-	if values.quality != "custom":
+	named = _read_named(said.get(NAMED_KEY))
+	if values.quality != "custom" or not named.is_empty():
 		return
 	var sure: bool = str(said.get("quality", "custom")) == "custom" and QUALITY_KEYS.all(func(key: String) -> bool: return not said.has(key) or clean_quality({key: said[key]}).get(key) == said[key])
 	if custom_quality.is_empty() or (sure and custom_quality != _kept_quality):
 		custom_quality = _kept_quality.duplicate()
 		_custom_new = true
+
+# Une version d'avant y a changé un réglage : plus aucune n'est choisie.
+func _read_named(data: Variant) -> Dictionary:
+	if not data is Dictionary or not data.get("choisie") is String:
+		return {}
+	var said := clean_quality(data.get("reglages"))
+	var last := clean_quality(data.get("maintenant"))
+	var own := clean_quality(data.get("personnalisee"))
+	if same_quality(last, said) and same_quality(custom_quality, said) and own != custom_quality:
+		custom_quality = own
+		_custom_new = true
+	return {"choisie": data.choisie, "reglages": said} if same_quality(last, _kept_quality) else {}
+
+# Tout ce que dit part est pareil dans whole ; une clé que part n'a pas (une autre version) ne compte pas.
+static func same_quality(part: Dictionary, whole: Dictionary) -> bool:
+	return not part.is_empty() and part.keys().all(func(key: String) -> bool: return whole.get(key) == part[key])
+
+# La qualité du joueur à montrer choisie ; "" : aucune, ou les réglages légers d'après un plantage sont là pour cette partie.
+func named_shown() -> String:
+	return str(named.get("choisie", "")) if _real.is_empty() else ""
+
+# Le préréglage à montrer enfoncé ; "" : aucun.
+func preset_shown() -> String:
+	return "" if not named.is_empty() and _real.is_empty() else str(values.quality)
+
+# Les réglages de qualité du moment, tels qu'ils s'enregistrent.
+func quality_now() -> Dictionary:
+	return _quality_part(_to_keep(values))
+
+# Ceux que le joueur voit : après un plantage, les légers.
+func quality_seen() -> Dictionary:
+	return _quality_part(values)
+
+func is_light() -> bool:
+	return not _real.is_empty()
+
+# Choisir une qualité du joueur : ses réglages, tous à la fois. Ce qu'elle ne dit pas ne change pas.
+func choose_named(path: String, said: Dictionary) -> bool:
+	last_error = ""
+	_catch_up_values()
+	var candidate := _to_keep(values)
+	candidate.merge(clean_quality(said), true)
+	candidate.quality = matching_preset(candidate)
+	if not _save(candidate, true, {"choisie": path, "reglages": _quality_part(candidate)}):
+		return false
+	values = candidate
+	return true
+
+# La même, sans rien changer aux réglages : faite, enregistrée, renommée ou rangée à l'instant.
+func note_named(path: String, said: Dictionary) -> bool:
+	last_error = ""
+	_catch_up_values()
+	return _save(values, false, {"choisie": path, "reglages": said})
+
+# Supprimée : les réglages restent, et les « Personnalisé » aussi.
+func forget_named() -> bool:
+	last_error = ""
+	_catch_up_values()
+	return _save(values, false, {} if custom_quality.is_empty() else {"choisie": "", "reglages": quality_now()})
 
 static func _quality_part(from: Dictionary) -> Dictionary:
 	var result := {}
@@ -493,7 +558,7 @@ func has_custom() -> bool:
 # Les « Personnalisé » à garder une fois ces réglages enregistrés.
 func _custom_after(kept: Dictionary) -> Dictionary:
 	var now := _quality_part(kept)
-	if matching_preset(kept) == "custom" and (custom_quality.is_empty() or now != _kept_quality):
+	if matching_preset(kept) == "custom" and ((custom_quality.is_empty() and named.is_empty()) or now != _kept_quality):
 		return now
 	return custom_quality
 
@@ -673,6 +738,12 @@ func controls_path() -> String:
 	if storage_path == DEFAULT_PATH:
 		return SettingsFiles.path_in(folder(), CONTROLS_FILE)
 	return storage_path.get_basename() + "-" + CONTROLS_FILE
+
+# Les qualités vidéo du joueur (0.1.4, #488) : un dossier, lu et écrit par video_qualities.gd.
+func qualities_path() -> String:
+	if storage_path == DEFAULT_PATH:
+		return folder().path_join(SettingsFiles.QUALITIES)
+	return storage_path.get_basename() + "-qualites"
 
 # Les pinceaux (0.1.2.6), écrits par scripts/player/brush.gd.
 func brushes_path() -> String:
@@ -1104,7 +1175,7 @@ func apply_texts(texts: Dictionary) -> bool:
 	elif preset:
 		candidate.merge(preset_values(chosen), true)
 	candidate.quality = matching_preset(candidate) if preset else _quality_of(candidate)
-	if not _save(candidate, preset):
+	if not _save(candidate, preset, {} if preset else null):
 		return false
 	values = candidate
 	load_notice = "" if unread.is_empty() else WAITING
@@ -1117,9 +1188,16 @@ func save_values() -> bool:
 	return _save(values)
 
 # Chaque menu dans son fichier, écrit d'abord à côté (.tmp) puis remplacé d'un coup ; tous relus avant d'en écrire un seul. preset : une qualité choisie à l'instant.
-func _save(from: Dictionary, preset := false) -> bool:
+# mine : ce que devient named ; null : comme avant.
+func _save(from: Dictionary, preset := false, mine: Variant = null) -> bool:
 	var kept := from if preset else _to_keep(from)
-	var custom := _custom_after(kept)
+	var now := _quality_part(kept)
+	# Une qualité du joueur, choisie ou notée à l'instant : ce n'est pas un réglage changé à la main.
+	var custom: Dictionary = custom_quality if mine is Dictionary and mine.has("choisie") else _custom_after(kept)
+	var next: Dictionary = named if mine == null else mine
+	# Supprimée, puis un réglage changé à la main (ou un préréglage retrouvé) : c'est redevenu « Personnalisé ».
+	if next.get("choisie") == "" and (custom == now or matching_preset(kept) != "custom"):
+		next = {}
 	var ready := {}
 	for menu in FILES:
 		# 0.0.8.101 : en partie, les attributs sont ceux du monde (enregistrés avec lui), pas dans attributs.json.
@@ -1131,7 +1209,7 @@ func _save(from: Dictionary, preset := false) -> bool:
 				part[key] = kept[key]
 		if unread.has(menu):
 			# Rien de changé là : ce fichier reste comme il est. Une qualité choisie compte, même si c'est celle de départ.
-			if not (preset and menu == "video") and part.keys().all(func(key: String) -> bool: return part[key] == _start[key]):
+			if not ((preset or mine != null) and menu == "video") and part.keys().all(func(key: String) -> bool: return part[key] == _start[key]):
 				continue
 			last_error = HELD
 			return false
@@ -1139,6 +1217,8 @@ func _save(from: Dictionary, preset := false) -> bool:
 			part.merge(Look.stored(part.theme_mode), true)
 		if menu == "video" and (_custom_new or custom != custom_quality):
 			part[CUSTOM_KEY] = custom
+		if menu == "video" and not next.is_empty():
+			part[NAMED_KEY] = {"choisie": next.choisie, "reglages": next.reglages, "maintenant": now, "personnalisee": custom}
 		ready[menu] = _with_unknown(file_path(menu), part, KNOWN_SETTINGS)
 		if ready[menu].is_empty():
 			return false
@@ -1150,14 +1230,15 @@ func _save(from: Dictionary, preset := false) -> bool:
 	if ready.has("video"):
 		custom_quality = custom
 		_custom_new = false
-		_kept_quality = _quality_part(kept)
+		_kept_quality = now
+		named = next
 	for key in _real.keys():
 		if preset or from[key] != _lit[key]:
 			_real.erase(key)
 	return true
 
 # « far_distance » : remplacé en 0.0.7.21.
-const KNOWN_SETTINGS := [SPECS, CHOICES, ["far_distance", Look.KEY]]
+const KNOWN_SETTINGS := [SPECS, CHOICES, ["far_distance", Look.KEY, NAMED_KEY]]
 
 func _write(path: String, data: Dictionary) -> bool:
 	if not DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(path.get_base_dir())):

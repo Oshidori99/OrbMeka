@@ -14,6 +14,10 @@ func _refresh_character_cards() -> void:
 func _refresh_autosave() -> void:
 	pass
 
+# settings_qualities.gd
+func _refresh_named() -> void:
+	pass
+
 func _add_setting_row(parent: Node, key: String) -> void:
 	# 0.0.9.3 : barre à deux poignées (début et fin), ses deux réglages ensemble.
 	if UserSettings.RANGES.has(key):
@@ -229,6 +233,8 @@ func _set_choice(key: String, option: String) -> void:
 		_refresh_character_cards()
 	elif key == "autosave":
 		_refresh_autosave()
+	elif key == "quality":
+		_refresh_named()
 
 func _set_default(key: String) -> void:
 	# 0.1.4 (#129) : grisée en Survie, la portée gardée pour le Créatif aussi (« Tout réinitialiser »).
@@ -514,6 +520,11 @@ func _autosave() -> bool:
 	if is_instance_valid(active_world) and settings.world_attributes_active:
 		settings.clamp_world_attributes(active_world.developer_mode)
 		_store_world_attributes()
+	_settings_changed()
+	return true
+
+# Des réglages viennent de changer, et sont enregistrés : l'écran et la partie ouverte les suivent.
+func _settings_changed() -> void:
 	_show_quality()
 	_note_shown()
 	apply_appearance()
@@ -525,7 +536,6 @@ func _autosave() -> bool:
 		settings_message.text = "Enregistré. Taille des menus appliquée en quittant Paramètres ou avec « Appliquer la taille des menus »."
 	else:
 		settings_message.text = "Enregistré."
-	return true
 
 func layout_pending() -> bool:
 	for key in LAYOUT_KEYS:

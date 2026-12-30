@@ -17,6 +17,9 @@ const PLACES := {
 	"menus.json": "menus/menus.json",
 	BRUSHES: "pinceaux/" + BrushFiles.TIDY,
 }
+# 0.1.4 (#488) : les qualités vidéo du joueur (video_qualities.gd) : ses dossiers, un fichier par qualité ; à la même place partout, une instance ou non. Une version
+# d'avant ne les regarde pas.
+const QUALITIES := "video/qualites"
 # Ce qui dit qu'un dossier de données est une instance (Instances.NOTE).
 const NOTE := "instance.json"
 
@@ -46,7 +49,26 @@ static func copy(from: String, to: String, tidy: bool) -> Variant:
 		if read == null:
 			return null
 		done.append_array(read)
-	return done
+	return done if _copy_qualities(from.path_join(QUALITIES), to.path_join(QUALITIES)) else null
+
+# Faux : un autre programme en tient une. Déjà là sous ce nom : elle reste comme elle est.
+static func _copy_qualities(from: String, to: String) -> bool:
+	var dir := DirAccess.open(from) if from != to and DirAccess.dir_exists_absolute(from) else null
+	if dir == null or DirAccess.make_dir_recursive_absolute(to) != OK:
+		return true
+	for file in dir.get_files():
+		var target := to.path_join(file)
+		# Plus de 252 lettres : Windows ne la lirait pas là-bas ; elle reste ici, et les autres suivent.
+		if FileAccess.file_exists(target) or file.trim_suffix(".tmp").get_extension().to_lower() != "json" or (target + Files.COPIED).to_utf16_buffer().size() / 2 > 252:
+			continue
+		if DirAccess.copy_absolute(from.path_join(file), target) != OK:
+			if FileAccess.file_exists(target):
+				DirAccess.remove_absolute(target)
+			return false
+	for folder in dir.get_directories():
+		if not dir.is_link(folder) and not _copy_qualities(from.path_join(folder), to.path_join(folder)):
+			return false
+	return true
 
 static func _copy_one(name: String, from: String, to: String, tidy: bool) -> Variant:
 	var source := from.path_join(PLACES[name])

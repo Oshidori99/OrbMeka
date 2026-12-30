@@ -1,4 +1,4 @@
-extends "res://scripts/menus/settings/settings_sound.gd"
+extends "res://scripts/menus/settings/settings_qualities.gd"
 # Paramètres → Vidéo. Sous-menus (0.1.2.1, #424) : l'ancienne catégorie « Jeu » (14 réglages) est coupée en Qualité, Distances,
 # Herbe et ombres, Images par seconde (les coordonnées vont avec la Carte) ; « Menus » regroupe la taille et les couleurs des menus.
 
@@ -8,7 +8,7 @@ const VIDEO_PAGES := {
 		"Écran": {"keys": ["window_mode"], "help": ["", "« Basculer » : juste pour maintenant, comme F11. Tenir Échap : sortir du plein écran.", "Fenêtre : le jeu garde son cadre, sa taille et sa place. Plein écran : il prend tout l'écran où il se trouve. Ce choix s'applique tout de suite, et chaque fois que le jeu s'ouvre. « Basculer » et F11 passent de l'un à l'autre juste pour maintenant ; Échap tenu une seconde sort du plein écran (à l'accueil, un appui court suffit). Le choix reprend au prochain lancement, ou en rouvrant un monde après la partie."]},
 	}],
 	"Qualité": ["reglage_qualite", {
-		"Qualité": {"keys": ["quality", "antialiasing", "resolution_3d", "resolution_mode"], "help": ["", "Qualité d'affichage, bords lisses et netteté.", "Qualité d'affichage : Ultra rapide (pour les PC les plus faibles : vue à 5 zones, aucune ombre, rendu 3D à 65 %), Performance (rapide ; arbres simplifiés dès 28 m), Équilibré, Beauté (16 zones, lointain +24) ou Magnifique (le plus joli, pour un PC rapide ; 24 zones, lointain +40, arbres détaillés jusqu'à 64 m ; déconseillé sur le Web) règle d'un coup les distances, l'herbe, les ombres et l'anticrénelage ; Personnalisé dès qu'on en change un : ces réglages-là sont gardés, et le choisir plus tard les remet. Anticrénelage : bords lisses ; Léger (Équilibré) presque gratuit, Moyen et Fort plus lisses mais plus lents. Résolution 3D : moins = plus rapide mais plus flou (l'interface reste nette) ; agrandie Nette : moins floue (75 % nette en Performance)."]},
+		"Qualité": {"keys": ["quality", "antialiasing", "resolution_3d", "resolution_mode"], "help": ["", "Qualité d'affichage, bords lisses et netteté.", "Qualité d'affichage : Ultra rapide (pour les PC les plus faibles : vue à 5 zones, aucune ombre, rendu 3D à 65 %), Performance (rapide ; arbres simplifiés dès 28 m), Équilibré, Beauté (16 zones, lointain +24) ou Magnifique (le plus joli, pour un PC rapide ; 24 zones, lointain +40, arbres détaillés jusqu'à 64 m ; déconseillé sur le Web) règle d'un coup les distances, l'herbe, les ombres et l'anticrénelage ; Personnalisé dès qu'on en change un : ces réglages-là sont gardés, et le choisir plus tard les remet. Tes qualités : règle ce que tu veux, puis « Nouvelle » ; autant que tu veux, dans des dossiers aussi. Changée, une qualité garde ses réglages d'avant tant que tu ne l'enregistres pas. Anticrénelage : bords lisses ; Léger (Équilibré) presque gratuit, Moyen et Fort plus lisses mais plus lents. Résolution 3D : moins = plus rapide mais plus flou (l'interface reste nette) ; agrandie Nette : moins floue (75 % nette en Performance)."]},
 	}],
 	"Distances": ["reglage_distances", {
 		"Distances": {"keys": ["view_distance", "far_extra", "terrain_distance", "fov"], "help": ["", "Jusqu'où on voit, jusqu'où le terrain bouge, et champ de vision.", "Distance d’affichage : nombre de zones de 8 m affichées autour du joueur, comptées à l'horizontale (le sol reste visible même très haut ; moins = plus rapide, surtout sur le Web). Distance lointaine : relief simplifié (sans herbe) en plus de la distance d'affichage (+16 : jusqu'à 16 zones plus loin), pour voir loin sans ralentir (+0 : rien). Champ de vision de la caméra en partie, en degrés (60° par défaut : tailles proches du réel ; plus large, tout paraît plus petit et plus loin)."]},
@@ -38,6 +38,7 @@ const VIDEO_PAGES := {
 
 func _build_video_section(parent: Node) -> void:
 	_build_category_pages("video", video_pages(FullScreen.offered()))
+	_build_qualities()
 	_dress_full_screen()
 	_watch_full_screen()
 	# 0.0.3.11 : la taille des menus ne change pas pendant qu'on règle (la barre resterait sous la souris) : elle s'applique

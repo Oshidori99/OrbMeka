@@ -75,3 +75,42 @@ func _shoot_reglages(app: Control) -> void:
 	app.settings_message.text = ""
 	await shot("distance-modification-survie")
 	app.return_to_worlds()
+
+func _shoot_qualites(app: Control) -> void:
+	var made: RefCounted = app.qualities
+	for name: String in ["Portable", "Vacances"]:
+		made.make_folder("", name)
+	made.make_folder("Vacances", "Train")
+	made.create("", "Nuit claire", Settings.preset_values("beauty").merged({"view_distance": 20.0}, true))
+	made.create("", "Rapide mais jolie", Settings.preset_values("balanced").merged({"shadows": "near"}, true))
+	made.create("Portable", "Sur batterie", Settings.preset_values("performance").merged({"far_extra": 6.0}, true))
+	made.create("Portable", "Branché", Settings.preset_values("beauty").merged({"grass_zones": 3.0}, true))
+	made.create("Vacances", "Chez Mamie", Settings.preset_values("ultra").merged({"shadows": "near"}, true))
+	made.create("Vacances/Train", "Tunnel", Settings.preset_values("ultra").merged({"view_distance": 4.0}, true))
+	app.show_page("settings")
+	app.show_settings_section("video")
+	app.show_settings_page("Qualité")
+	await shot("liste")
+	app.take_quality("Nuit claire")
+	app.settings_message.text = ""
+	await shot("choisie")
+	app._choose("antialiasing", "strong")
+	await shot("modifiee")
+	app.save_quality()
+	app._ask_quality("nouvelle")
+	await shot("creer")
+	app._ask_quality("renommer")
+	await shot("renommer")
+	app._ask_quality("ranger")
+	await shot("ranger")
+	app._ask_quality("supprimer")
+	await shot("supprimer")
+	# Dans une instance : la vraie phrase de la Poubelle.
+	var bin: GDScript = load("res://scripts/launcher/trash_bin.gd")
+	app.quality_question.get_child(0).text = "Supprimer « Nuit claire » ?\n" + bin.question(bin.QUALITY, 1)
+	await shot("supprimer-poubelle")
+	app._enter_quality_folder("Vacances")
+	await shot("dossier-ouvert")
+	app._ask_quality("supprimer")
+	await shot("supprimer-dossier")
+	app._stop_quality()
