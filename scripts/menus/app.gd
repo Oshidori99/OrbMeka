@@ -962,7 +962,7 @@ func create_world_attributes() -> Dictionary:
 	for key in create_attribute_wish:
 		if not key in UserSettings.ATTRIBUTE_KEYS:
 			continue
-		var value := UserSettings.clamp_attribute(key, float(create_attribute_wish[key]), developer)
+		var value := UserSettings.clamp_attribute(key, float(create_attribute_wish[key]), developer, create_game_mode == Catalog.GAME_CREATIVE)
 		if not is_equal_approx(value, UserSettings.default_of(key)):
 			result[key] = value
 	return result
@@ -1357,7 +1357,7 @@ func open_world(id: String, prepared: RefCounted = null, behind_loading := false
 	settings.enter_world_attributes(item.get("attributes", {}), developer, developer and not item.has("attributes"))
 	if not settings.attributes_awaited:
 		catalog.set_attributes(id, settings.world_attributes())
-	active_world.player.apply_settings(settings.world_values(developer))
+	active_world.player.apply_settings(settings.world_values(developer, active_world.game_mode == Catalog.GAME_CREATIVE))
 	# 0.1.2.6 (#370) : les pinceaux du joueur, les mêmes dans tous ses mondes ; enregistrés par player.gd (save_brushes).
 	active_world.player.gestures.open(settings.brushes_path())
 	_watch_held()
