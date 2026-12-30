@@ -108,7 +108,7 @@ var path := ""
 var _single: Dictionary = fresh_single()
 var _aside := {}
 # Les temporaires : {"brush", "idle" : secondes sans servir, "right" : son dernier réglage de forme est au clic droit, "base" et "name" :
-# son nom, sans et avec son numéro} ; temp : celui en main (-1 : aucun). Tenus à jour à chaque changement (_follow).
+# son nom, sans et avec son numéro ; "named" : écrit par le joueur, il ne suit plus les réglages} ; temp : celui en main (-1 : aucun). Tenus à jour à chaque changement (_follow).
 var temps: Array = []
 var temp := -1
 var minutes := 0
@@ -243,7 +243,7 @@ func _follow() -> void:
 		there.right = _on_right
 		# « Liste pleine » (catch_up) : son nom reste à lui.
 		var base: String = current.nom if not current.nom.is_empty() else _own_name()
-		if base != there.base:
+		if base != there.base and not there.has("named"):
 			there.base = base
 			there.name = _free_name(base)
 
@@ -278,6 +278,14 @@ func add_temp() -> bool:
 	_shapes = []
 	changed.emit()
 	return true
+
+func rename_temp(index: int, name: String) -> void:
+	name = clean_name(name)
+	if not name.is_empty() and name != temps[index].name:
+		temps[index].name = ""
+		temps[index].name = _free_name(name)
+		temps[index].named = true
+		changed.emit()
 
 func remove_temp(index: int) -> void:
 	if index == temp:

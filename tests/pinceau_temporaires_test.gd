@@ -19,6 +19,8 @@ func _run() -> void:
 	print("RESULT: %d checks of the temporary brushes, %d failures" % [checks, failures])
 	quit(1 if failures > 0 else 0)
 
+const FIXED_TILES := ["nouveau", "temporaire", "favori", "renommer", "ranger", "garder", "nouveau_dossier", "supprimer", "reglages"]
+
 func place() -> String:
 	return "res://.godot/essais/pinceau-temporaires-test/"
 
@@ -284,11 +286,17 @@ func _strip() -> void:
 	await panel()
 	var menu: Control = world.brush_menu
 	await tile("frapper")
-	check(menu.tiles.temp_0.button_pressed and menu.tiles.temp_0.caption == "Sans frapper" and menu.tiles.temp_0.pictured and menu.tiles.has("enlever"), "a tile changed in Auto: a temporary brush, chosen")
+	check(menu.tiles.temp_0.button_pressed and menu.tiles.temp_0.caption == "Sans frapper" and menu.tiles.temp_0.pictured, "a tile changed in Auto: a temporary brush, chosen")
 	var keep: Control = menu.tiles.nouveau
 	var temporary: Control = menu.tiles.temporaire
-	check(temporary.pictured and temporary.get_index() == keep.get_index() + 1 and keep.get_parent() == temporary.get_parent(), "« Garder » and « Temporaire », side by side")
-	check(menu.tiles.reglages.get_index() == menu.tiles.reglages.get_parent().get_child_count() - 1 and menu.tiles.reglages.pictured, "the gear at the end")
+	var card: Rect2 = menu.tiles.auto.get_global_rect()
+	var both := keep.get_global_rect().merge(temporary.get_global_rect())
+	check(temporary.pictured and keep.global_position.x == temporary.global_position.x and keep.get_global_rect().end.y <= temporary.global_position.y and both.size.y <= card.size.y + 1.0, "« Garder » above « Temporaire », as high as one tile (%s, %s)" % [both.size, card.size])
+	var grey: Rect2 = menu._tools_box.get_global_rect()
+	var gear: Rect2 = menu.tiles.reglages.get_global_rect()
+	check(menu.tiles.reglages.pictured and menu.tiles.reglages.caption.is_empty() and menu.tiles.reglages.get_theme_stylebox("normal") is StyleBoxEmpty and menu._top.get_global_rect().end.x - gear.end.x <= 5.0, "the gear: at the far right, no words, no background")
+	check(grey.end.x <= gear.position.x and grey.position.x >= both.end.x and grey.size.y <= card.size.y + 1.0, "the grey frame, just on its left, apart")
+	check(FIXED_TILES.all(func(id: String) -> bool: return not menu._strip.is_ancestor_of(menu.tiles[id])) and menu.tiles.favori.disabled and menu.tiles.ranger.disabled and menu.tiles.garder.disabled and not menu.tiles.renommer.disabled and not menu.tiles.supprimer.disabled, "a temporary brush: a new name, or away")
 	await tile("temporaire")
 	await tile("cube")
 	left.set_shape(Brush.BOX)
@@ -304,12 +312,50 @@ func _strip() -> void:
 	check(left.temp == 0 and left.volume() == 1 and menu.tiles.temp_0.button_pressed, "a click goes back to the first")
 	await tile("temp_1")
 	await tile("nouveau")
-	check(left.saved.size() == 1 and left.saved[0].nom == "Cube 2" and menu.naming.is_empty() and menu.tiles["0"].button_pressed and not menu.tiles.has("temp_1") and menu.tiles.has("renommer"), "« Garder »: one click, nothing to write")
+	check(left.saved.size() == 1 and left.saved[0].nom == "Cube 2" and menu.naming.is_empty() and menu.tiles["0"].button_pressed and not menu.tiles.has("temp_1") and not menu.tiles.favori.disabled and not menu.tiles.ranger.disabled, "« Garder »: one click, nothing to write")
 	await tile("temp_0")
-	await tile("enlever")
+	await tile("supprimer")
 	check(left.temps.is_empty() and left.is_plain() and menu.tiles.auto.button_pressed and menu.is_open(), "the cross takes it away")
+	check(["favori", "renommer", "ranger", "garder", "supprimer"].all(func(id: String) -> bool: return menu.tiles[id].disabled) and not menu.tiles.nouveau_dossier.disabled, "Auto: nothing to rename or to take away")
 	await tile("temporaire")
 	check(left.temp == 0 and menu.tiles.temp_0.button_pressed, "« Temporaire » from Auto")
+	# Son nom à soi : il ne suit plus les réglages, et reste en le gardant.
+	await tile("renommer")
+	check(menu.naming == "renommer" and menu.name_field.text == "Sous-cellule" and menu._strip.is_ancestor_of(menu.name_field), "its name, in its place")
+	menu.name_field.text = " cube 2 "
+	menu.commit_name()
+	await frames(2)
+	check(menu.tiles.temp_0.caption == "cube 2 (2)" and left.temp == 0 and left.temps.size() == 1, "renamed, still temporary, never like another")
+	left.set_size("largeur", 5)
+	await frames(2)
+	check(left.title() == "cube 2 (2)", "its name no longer moves")
+	await tile("renommer")
+	await tile("temporaire")
+	check(menu.naming.is_empty() and left.temp == 1 and left.title() == "Pavé 5 × 1 × 1", "another button forgets the name being written; a copy has its own")
+	await tile("supprimer")
+	await tile("temp_0")
+	await tile("nouveau")
+	check(left.saved[1].nom == "cube 2 (2)", "kept with it")
+	await tile("supprimer")
+	check(menu.sure == "supprimer" and left.saved.size() == 2 and menu.tiles.supprimer.has_theme_stylebox_override("normal"), "a kept one: red, it asks first")
+	await tile("supprimer")
+	check(left.saved.size() == 1 and menu.sure.is_empty() and not menu.tiles.supprimer.has_theme_stylebox_override("normal"), "then away")
+	left.remove_temps()
+	await frames(2)
+	# Beaucoup de pinceaux : seuls eux défilent, et celui en main se voit.
+	var fixed_at: Array = FIXED_TILES.map(func(id: String) -> Vector2: return menu.tiles[id].global_position)
+	for index in 15:
+		left.add_temp()
+	await frames(4)
+	var shown: Rect2 = menu._strip_scroll.get_global_rect()
+	check(menu._strip.size.x > shown.size.x and shown.grow(1.0).encloses(menu.tiles.temp_14.get_global_rect()) and menu._strip_scroll.get_h_scroll_bar().visible, "too many: a bar, and the one in hand in sight")
+	check(range(FIXED_TILES.size()).all(func(index: int) -> bool: return is_equal_approx(menu.tiles[FIXED_TILES[index]].global_position.x, fixed_at[index].x)) and not shown.intersects(menu.tiles.nouveau.get_global_rect()), "the others have not moved")
+	left.remove_temps()
+	await tile("temporaire")
+	await tile("nouveau_dossier")
+	check(menu.naming == "nouveau_dossier" and menu.name_field.has_focus(), "a new folder")
+	await press_view_escape()
+	check(menu.is_open() and menu.naming.is_empty(), "given up")
 	parts += 1
 
 func _gear() -> void:
@@ -329,7 +375,7 @@ func _gear() -> void:
 	check(menu.is_open() and not menu.setting and menu.tiles.auto.button_pressed, "Escape goes back to the brushes")
 	await tile("reglages")
 	await tile("reglages")
-	check(not menu.setting and menu.tiles.has("auto"), "a second click too")
+	check(not menu.setting and menu.tiles.has("auto") and not menu.tiles.nouveau.disabled, "a second click too")
 	await tile("reglages")
 	world.close_brush_menu()
 	await panel()
