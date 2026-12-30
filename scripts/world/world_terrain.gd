@@ -920,9 +920,48 @@ const COLLISION_REACH := 2
 const COLLISION_BUDGET_USEC := 1500
 var collision_queue: Array = []
 
+# 0.1.4 (#129) : en Créatif, la portée va jusqu'à 20 m : au-delà de 16 m, un anneau de zones de plus ; dès qu'elle redescend, comme avant.
+var collision_rings := COLLISION_REACH
+
+func _collision_reach() -> int:
+	return maxi(COLLISION_REACH, ceili(maxf(player.break_reach, player.place_reach) / SmoothTerrain.ZONE_SIZE)) if is_instance_valid(player) else COLLISION_REACH
+
 func _near_collision(zone: Vector3i) -> bool:
 	var here := _player_column()
-	return maxi(absi(zone.x - here.x), absi(zone.z - here.y)) <= COLLISION_REACH
+	return maxi(absi(zone.x - here.x), absi(zone.z - here.y)) <= _collision_reach()
+
+# 0.1.4 (#129) : ce que vise le joueur (player.gd, get_target), jamais à travers un sol qu'il voit : une zone sur le chemin dont la collision attend encore
+# (déplacement rapide) la reçoit aussitôt ; à travers une colonne pas finie, ou de la terre pleine : hors de portée.
+func seen_target(query: PhysicsRayQueryParameters3D) -> Dictionary:
+	var space := get_world_3d().direct_space_state
+	var hit := space.intersect_ray(query)
+	var end: Vector3 = query.to if hit.is_empty() else hit.position
+	var low := Vector3i((query.from.min(end) / SmoothTerrain.ZONE_SIZE).floor())
+	var high := Vector3i((query.from.max(end) / SmoothTerrain.ZONE_SIZE).floor())
+	var late := false
+	for x in range(low.x, high.x + 1):
+		for z in range(low.z, high.z + 1):
+			var column := Vector2i(x, z)
+			if shown_columns.has(column) and not built_columns.has(column) and _crosses(Vector3i(x, low.y, z), Vector3i(1, high.y - low.y + 1, 1), query.from, end):
+				return {}
+			for y in range(low.y, high.y + 1):
+				var zone := Vector3i(x, y, z)
+				if pending_collisions.has(zone) and _crosses(zone, Vector3i.ONE, query.from, end):
+					_build_collision(zone)
+					late = true
+	if late:
+		hit = space.intersect_ray(query)
+	return {} if _through_ground(query.from, hit) else hit
+
+func _crosses(low: Vector3i, size: Vector3i, from: Vector3, to: Vector3) -> bool:
+	return AABB(Vector3(low) * SmoothTerrain.ZONE_SIZE, Vector3(size) * SmoothTerrain.ZONE_SIZE).grow(0.5).intersects_segment(from, to) != null
+
+# Le fond du monde touché, avec de la terre pleine 1,5 m et 3 m avant lui : le regard a traversé un sol pas encore solide.
+func _through_ground(from: Vector3, hit: Dictionary) -> bool:
+	if hit.is_empty() or not is_instance_valid(hit.collider) or not hit.collider.is_in_group("ground") or hit.collider.has_meta("zone"):
+		return false
+	var back: Vector3 = from - hit.position
+	return back.length() > 3.0 and [1.5, 3.0].all(func(away: float) -> bool: return terrain.density(SmoothTerrain.point_of(hit.position + back.normalized() * away)) > 0.0)
 
 func _build_collision(zone: Vector3i) -> void:
 	var faces: Array = pending_collisions.get(zone, [])
@@ -941,8 +980,10 @@ func _update_collisions() -> void:
 	if not is_instance_valid(player):
 		return
 	var here := _player_column()
-	if here != collision_center:
+	var rings := _collision_reach()
+	if here != collision_center or rings != collision_rings:
 		collision_center = here
+		collision_rings = rings
 		collision_queue.clear()
 		# Cailloux : collisions des colonnes proches faites, celles des colonnes laissées derrière retirées.
 		for column: Vector2i in column_pebbles.keys():
@@ -954,15 +995,20 @@ func _update_collisions() -> void:
 		for x in range(here.x - PEBBLE_REACH, here.x + PEBBLE_REACH + 1):
 			for z in range(here.y - PEBBLE_REACH, here.y + PEBBLE_REACH + 1):
 				_build_pebble_bodies(Vector2i(x, z))
-		for x in range(here.x - COLLISION_REACH, here.x + COLLISION_REACH + 1):
-			for z in range(here.y - COLLISION_REACH, here.y + COLLISION_REACH + 1):
+		var farthest: Array = []
+		for x in range(here.x - rings, here.x + rings + 1):
+			for z in range(here.y - rings, here.y + rings + 1):
+				var ring := maxi(absi(x - here.x), absi(z - here.y))
 				for zone: Vector3i in column_zones.get(Vector2i(x, z), {}):
 					if not pending_collisions.has(zone):
 						continue
-					if maxi(absi(x - here.x), absi(z - here.y)) <= 1:
+					if ring <= 1:
 						_build_collision(zone)
-					else:
+					elif ring <= COLLISION_REACH:
 						collision_queue.append(zone)
+					else:
+						farthest.append(zone)
+		collision_queue.append_array(farthest)
 	var started := Time.get_ticks_usec()
 	while not collision_queue.is_empty() and Time.get_ticks_usec() - started < COLLISION_BUDGET_USEC:
 		_build_collision(collision_queue.pop_front())
