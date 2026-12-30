@@ -424,7 +424,8 @@ func _two_lists() -> void:
 		check(_all_done(fixed) and there.call() and _read_all()[old].has("V Un"), "« %s » alone: the world is still in a list, with its whole line: %s" % [each.id, _told(fixed)])
 		_reset()
 		move.call()
-	for how: String in ["stopped", "held"]:
+	# Un fichier ouvert ailleurs ne refuse d'être remplacé que sous Windows.
+	for how: String in (["stopped", "held"] if OS.has_feature("windows") else ["stopped"]):
 		var writes := [0]
 		Repair.stop_before = func(_step: Dictionary) -> bool:
 			writes[0] += 1
