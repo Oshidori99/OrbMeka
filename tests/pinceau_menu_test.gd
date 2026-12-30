@@ -399,6 +399,7 @@ func _placing() -> void:
 	await click("regard")
 	check(gestures.follows_look() and menu.tiles.regard.on and menu.view._looks, "it can follow the look")
 	await click("regard")
+	check(menu.tiles.figer.is_visible_in_tree() and not menu.tiles.figer.on, "« Figer », off at first")
 	await click("inverser")
 	check(gestures.is_inverted() and menu.tiles.inverser.on and menu.tiles.inverser.button_pressed and menu.view.back and not menu.tiles.remettre.disabled, "inverted: lit, and drawn the other way")
 	await click("remettre")

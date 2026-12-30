@@ -1055,7 +1055,7 @@ func step_gather(delta: float, holding: bool) -> bool:
 	if game_mode == Inventory.CREATIVE:
 		_notify("En Créatif, les matières sont illimitées (inventaire : I).")
 		return false
-	var hit: Dictionary = player.get_target()
+	var hit: Dictionary = player.gesture_target()
 	# 0.0.8.44 (demande de l'utilisateur) : sur un pin debout, avec une hache (ou un éclat, plus lent) : de
 	# l'écorce de pin (résineuse, pour la torche forte) ; l'arbre reste debout.
 	var bark_tree := aimed_wood(hit)
@@ -1125,7 +1125,7 @@ func step_gather(delta: float, holding: bool) -> bool:
 	if dug.is_empty():
 		return false
 	_apply_terrain(dug)
-	player.forget_corners()
+	player.forget_done()
 	if dug.size() < points.size():
 		_notify("Mains et poches pleines : %d poignée%s sur %d." % [dug.size(), "s" if dug.size() > 1 else "", points.size()])
 	notebook_mark("recuperer")
@@ -1253,8 +1253,8 @@ func _aimed_ground(hit: Dictionary, reach: float, any_surface: bool = false) -> 
 		# 0.0.6 : jamais un clic sans réponse : on dit pourquoi rien ne se passe.
 		if hit.is_empty() or not is_instance_valid(hit.get("collider")):
 			_notify("Rien à portée : visez le sol à moins de %s m." % str(snappedf(reach, 0.1)).replace(".", ","))
-		elif player.camera.global_position.distance_to(hit.position) > reach + 0.01:
-			_notify("Trop loin : %s m au plus." % str(snappedf(reach, 0.1)).replace(".", ","))
+		elif player.distance_to(hit) > reach + 0.01:
+			_notify("Trop loin de la forme figée : %s m au plus." % str(snappedf(reach, 0.1)).replace(".", ",") if hit.has("fige") else "Trop loin : %s m au plus." % str(snappedf(reach, 0.1)).replace(".", ","))
 		else:
 			_notify("Visez le sol pour le sculpter.")
 		return false
@@ -1415,6 +1415,8 @@ func seen_kind_for(point: Vector3i, seen: int) -> int:
 # surface d'avant. La sous-cellule visée est alors la première pleine plus loin sur le rayon (1 m au plus) : on creuse
 # (et le contour montre) la vraie matière, tout de suite.
 func dig_center(hit: Dictionary) -> Vector3i:
+	if hit.has("fige"):
+		return hit.fige
 	var center := SmoothTerrain.point_of(hit.position - hit.normal * 0.3)
 	if terrain.density(center) > 0.0 or not is_instance_valid(player):
 		return center
@@ -1455,7 +1457,7 @@ func gesture_limit() -> int:
 # réduit tout seul).
 func gesture_too_big() -> bool:
 	var zone: int = player.corner_cells().size()
-	return zone > gesture_limit() if zone > 0 and not player.corners_ordered() else not player.gestures.fits(gesture_limit())
+	return zone > gesture_limit() if zone > 0 and not player.corners_ordered() and not player.is_frozen(false) else not player.gestures.fits(gesture_limit())
 
 func too_big_text() -> String:
 	return "Trop grand ici : %d au plus (B + molette)." % gesture_limit()
@@ -1485,7 +1487,7 @@ func _shape_cells(center: Vector3i, normal: Vector3, size: Vector3i) -> Array[Ve
 		return Shapes.steps_cells(gestures.shape(), terrain, _aimed_start(gestures, center), size.y, false)
 	if gestures.is_passage():
 		# Un tunnel inversé part de la visée et vient vers le joueur : un demi-tour.
-		return Shapes.passage(gestures.shape(), terrain, player.global_position, look, center, size, ceili(player.break_reach / SmoothTerrain.STEP), offset, gestures.turns().x + (2 if gestures.comes_back() else 0), gestures.step())
+		return Shapes.passage(gestures.shape(), terrain, _from(), look, center, size, ceili(player.break_reach / SmoothTerrain.STEP), offset, gestures.turns().x + (2 if gestures.comes_back() else 0), gestures.step())
 	return Shapes.cube(center, -look if gestures.follows_look() else normal, look, size, offset, gestures.turns(), gestures.comes_back())
 
 # Sans « Aux pieds » : l'escalier qui part de ce qu'on vise (gesture_shapes.gd, steps_cells).
@@ -1503,11 +1505,54 @@ func wished_cells(center: Vector3i, normal: Vector3, for_right: bool) -> Array[V
 		return placed_cells(center, normal) if for_right else _shape_cells(center, normal, gestures.gesture_size(gesture_limit()))
 	if not brush.starts_at_feet():
 		return Shapes.steps_cells(brush.run(), terrain, _aimed_start(brush, center), brush.sizes().hauteur, placing, true)
-	return Shapes.wished(brush.run(), terrain, player.global_position, _player_cells(), _look(), center, brush.size(), brush.offset(survival()), brush.turns().x + (2 if brush.comes_back() else 0), brush.step(), placing)
+	return Shapes.wished(brush.run(), terrain, _from(), _player_cells(), _look(), center, brush.size(), brush.offset(survival()), brush.turns().x + (2 if brush.comes_back() else 0), brush.step(), placing)
 
 # Le regard, haut et bas compris ; à la verticale, il garde le sens du corps.
 func _look() -> Vector3:
-	return -player.camera.global_transform.basis.z - player.global_transform.basis.z * 0.01
+	return _still.regard if _still.has("regard") else -player.camera.global_transform.basis.z - player.global_transform.basis.z * 0.01
+
+# Les pieds du joueur ; pour une forme figée (« Figer »), ceux du moment où il l'a figée, comme _look et _player_cells.
+var _still := {}
+
+func _from() -> Vector3:
+	return _still.pieds if _still.has("pieds") else player.global_position
+
+# Ce qu'on fige : ce qui est visé, d'où, et vers où ; {} : rien à portée.
+func frozen_from(hit: Dictionary, for_right: bool) -> Dictionary:
+	if not _valid_hit(hit, player.place_reach if for_right else player.break_reach):
+		return {}
+	var ground_hit: bool = hit.collider.is_in_group("ground")
+	if not ground_hit and not for_right:
+		return {}
+	return {"droit": for_right, "centre": place_center(hit) if for_right else dig_center(hit), "normale": hit.normal, "point": hit.position, "objet": not ground_hit,
+		"regard": _look(), "pieds": player.global_position, "corps": _player_cells(), "bloque": false, "taille": player.brush_size}
+
+# La forme du pinceau, refaite à cet endroit : ses sous-cellules (cells), des marches posées qui s'en vont (placed), pas la place (bloque).
+func frozen_shape(there: Dictionary) -> Dictionary:
+	var made := {"cells": [], "placed": false, "bloque": false}
+	var center: Vector3i = there.centre
+	_still = there
+	if there.droit:
+		made.cells = placed_cells(center, there.normale)
+	else:
+		var size: Vector3i = player.gestures.gesture_size(gesture_limit())
+		made.cells = _aimed_steps(center, size).cells
+		made.placed = not made.cells.is_empty() or player.gestures.takes_steps()
+		if made.cells.is_empty():
+			made.cells = _shape_cells(center, there.normale, size)
+	made.bloque = not made.cells.any(func(cell: Vector3i) -> bool: return (terrain.density(cell) > 0.0) != there.droit)
+	if made.bloque:
+		made.cells = wished_cells(center, there.normale, there.droit)
+	_still = {}
+	return made
+
+# La visée d'une forme figée, pour les gestes : « fige » : la sous-cellule visée alors ; le sol, n'importe lequel (ses morceaux se refont).
+func frozen_hit() -> Dictionary:
+	var there: Dictionary = player.frozen
+	for piece: Variant in terrain_pieces.values():
+		if is_instance_valid(piece):
+			return {"collider": piece, "position": there.point, "normal": there.normale, "fige": there.centre, "objet": there.objet}
+	return {}
 
 # --- 0.1.3.11 (#439) : le clic droit pose une forme (player.gestures.right) ; sans forme choisie, sculpt et ses trois tailles ---
 func places_shape() -> bool:
@@ -1537,15 +1582,19 @@ func place_limit() -> int:
 
 func place_too_big() -> bool:
 	var zone: int = player.corner_cells(true).size()
-	return zone > place_limit() if zone > 0 and not player.corners_ordered(true) else not player.gestures.right.fits(place_limit())
+	return zone > place_limit() if zone > 0 and not player.corners_ordered(true) and not player.is_frozen(true) else not player.gestures.right.fits(place_limit())
 
 # La sous-cellule vide devant la surface visée (voir sculpt, #265).
 func place_center(hit: Dictionary) -> Vector3i:
+	if hit.has("fige"):
+		return hit.fige
 	var center := SmoothTerrain.point_of(hit.position + hit.normal * 0.15)
 	return _free_beyond(center, hit.normal) if terrain.density(center) > 0.0 else center
 
 # Les sous-cellules du joueur : la plus basse, la plus haute (comme _inside_player).
 func _player_cells() -> Array[Vector3i]:
+	if _still.has("corps"):
+		return _still.corps
 	var low := (player.global_position + Vector3(-0.58, -0.24, -0.58)) / SmoothTerrain.STEP
 	var high := (player.global_position + Vector3(0.58, 2.04, 0.58)) / SmoothTerrain.STEP
 	return [Vector3i(low.floor()) + Vector3i.ONE, Vector3i(high.ceil()) - Vector3i.ONE]
@@ -1574,9 +1623,9 @@ func placed_cells(center: Vector3i, normal: Vector3) -> Array[Vector3i]:
 	if not brush.starts_at_feet() and not brush.is_solid():
 		return Shapes.steps_cells(brush.run(), terrain, _aimed_start(brush, center), 0, true)
 	if not brush.is_solid():
-		return Shapes.stairs(brush.run(), terrain, player.global_position, _player_cells(), look, center, brush.sizes().largeur, brush.sizes().marches,
+		return Shapes.stairs(brush.run(), terrain, _from(), _player_cells(), look, center, brush.sizes().largeur, brush.sizes().marches,
 			ceili(player.place_reach / (SmoothTerrain.STEP * brush.step().y)), brush.offset(survival()), brush.turns().x, brush.step())
-	var floor_y := Shapes.floor_under(terrain, player.global_position, center) + 1 if brush.at_feet() else Shapes.FREE_FLOOR
+	var floor_y := Shapes.floor_under(terrain, _from(), center) + 1 if brush.at_feet() else Shapes.FREE_FLOOR
 	var way := Shapes.growth(normal, look, brush.follows_look() and not brush.at_feet(), brush.comes_back())
 	return Shapes.placed(center, normal, look, brush.size(), way, brush.offset(survival()), brush.turns(), floor_y)
 
@@ -1586,10 +1635,13 @@ func placed_cells(center: Vector3i, normal: Vector3) -> Array[Vector3i]:
 func gesture_placed(hit: Dictionary, kind: int) -> Dictionary:
 	var made := {"cells": [], "need": 0, "held": 0, "kinds": [], "used": {}, "supports": [], "why": "", "whole": []}
 	var limit := place_limit()
-	if player.gestures.right.is_auto() and player.corner_cells(true).is_empty():
+	if player.gestures.right.is_auto() and (player.corner_cells(true).is_empty() or player.is_frozen(true)):
 		limit = maxi(limit, SIZE_CELLS[player.brush_size])
 	if place_too_big():
 		made.why = "Trop grand ici : %d au plus (B + molette)." % limit
+		return made
+	if player.is_frozen(true) and player.frozen.bloque:
+		made.why = FROZEN_BLOCKED
 		return made
 	var center := place_center(hit)
 	var cells: Array = []
@@ -1604,7 +1656,7 @@ func gesture_placed(hit: Dictionary, kind: int) -> Dictionary:
 				made.why = "Reculez un peu pour ajouter du terrain."
 			else:
 				cells.append(point)
-	if not hit.collider.is_in_group("ground"):
+	if hit.get("objet", not hit.collider.is_in_group("ground")):
 		cells = _rest_on_objects(cells, center, made.supports)
 	made.need = cells.size()
 	made.whole = cells
@@ -1671,7 +1723,7 @@ func place_shape(hit: Dictionary, kind: int) -> bool:
 	last_gesture_points = placed.cells.size()
 	if placed.cells.is_empty():
 		_notify(placed.why)
-		if not place_too_big():
+		if not place_too_big() and not player.is_frozen(true):
 			player.forget_corners()
 		return false
 	var updates := {}
@@ -1693,7 +1745,7 @@ func place_shape(hit: Dictionary, kind: int) -> bool:
 	if placed.need > placed.cells.size() and placed.held > placed.cells.size() and player.corner_cells(true).is_empty() and not player.gestures.right.is_solid() and not player.gestures.right.starts_at_feet():
 		player.hold_shape(placed.whole, true)
 	if not player.corners_ordered(true) or placed.need <= placed.cells.size():
-		player.forget_corners()
+		player.forget_done()
 	if survival():
 		inventory.use_slots(placed.used, mixes_matter())
 	if perf_on:
@@ -1706,18 +1758,23 @@ func place_shape(hit: Dictionary, kind: int) -> bool:
 func gesture_taken(hit: Dictionary) -> Dictionary:
 	return _taken_at(dig_center(hit), hit.normal, seen_kind(hit.position - hit.normal * 0.1))
 
+const FROZEN_BLOCKED := "Pas la place ici : « Figer » la libère (Alt + B)."
+
 func _taken_at(center: Vector3i, normal: Vector3, seen: int) -> Dictionary:
 	var made := {"cells": [], "now": [], "why": "", "center": center, "seen": seen, "placed": false}
 	var limit := gesture_limit()
 	if gesture_too_big():
 		made.why = too_big_text()
 		return made
+	if player.is_frozen(false) and player.frozen.bloque:
+		made.why = FROZEN_BLOCKED
+		return made
 	# Une zone choisie, à portée, où il n'y a plus rien (creusée ou tombée) est oubliée : la visée normale revient.
 	var zone: Array = player.corner_cells()
 	if not zone.is_empty() and not zone.any(func(point: Vector3i) -> bool: return terrain.density(point) > 0.0):
-		player.forget_corners()
+		player.forget_done()
 	var passage := gesture_passage()
-	if not passage and terrain.density(center) <= 0.0:
+	if not passage and terrain.density(center) <= 0.0 and not player.is_frozen(false):
 		return made
 	# La pierre reste en place sans pioche ; visée elle-même à la main (cube), elle se casse, très lentement.
 	var stone_ok: bool = not survival() or player.selected_type == PICKAXE or tool_speed("pierre") > 1.0 or (not passage and terrain.is_stone(center))
@@ -1783,7 +1840,7 @@ func _gesture_done(taken: Dictionary) -> void:
 
 # D'où part un passage : la sous-cellule où sont les pieds du joueur, ou celle qui le porte (gesture_shapes.gd, carried).
 func feet_cell() -> Vector3i:
-	return SmoothTerrain.point_of(Shapes.carried(terrain, player.global_position))
+	return SmoothTerrain.point_of(Shapes.carried(terrain, _from()))
 
 # L'escalier posé qu'on vise, avec une forme d'escalier : {"cells", "walled"} (placed_steps.gd, taken) ; vide : un passage. Une zone
 # montrée à la souris passe avant. Gardé tant que rien ne change : en Survie, le clic maintenu le relit à chaque image.
@@ -1798,7 +1855,7 @@ func _aimed_steps(center: Vector3i, size: Vector3i) -> Dictionary:
 	var key := [center, terrain_edits, feet_cell(), Shapes.heading(_look()), size, tread]
 	if key != _steps_key:
 		_steps_key = key
-		_steps_made = PlacedSteps.taken(terrain, player.global_position, _look(), center, size.x, size.z / tread, tread)
+		_steps_made = PlacedSteps.taken(terrain, _from(), _look(), center, size.x, size.z / tread, tread)
 	return _steps_made
 
 # « Inverser », au clic gauche : les marches posées à partir des pieds, sans les reconnaître (placed_steps.gd, forced). Gardées comme _steps_made.
@@ -1815,7 +1872,7 @@ func _forced_steps(center: Vector3i) -> Array[Vector3i]:
 			var there := _aimed_start(gestures, center)
 			_forced_made.assign(PlacedSteps.forced_at(terrain, there.debut, there.sens, there.largeur, there.marches, there.marche, gestures.run() == Shapes.STAIRS_UP))
 			return _forced_made
-		_forced_made.assign(PlacedSteps.forced(terrain, player.global_position, _look(), center, gestures.sizes().largeur, gestures.sizes().marches, gestures.step(),
+		_forced_made.assign(PlacedSteps.forced(terrain, _from(), _look(), center, gestures.sizes().largeur, gestures.sizes().marches, gestures.step(),
 			gestures.run() == Shapes.STAIRS_UP, ceili(player.break_reach / SmoothTerrain.STEP), gestures.offset(survival()), gestures.turns().x))
 	return _forced_made
 
@@ -1897,7 +1954,7 @@ func step_dig(delta: float, holding: bool, aimed: Dictionary = {}, gather := fal
 		dig_time = 0.0
 		return false
 	# aimed : visée donnée (tests) ; sinon celle du joueur.
-	var hit: Dictionary = aimed if not aimed.is_empty() else player.get_target()
+	var hit: Dictionary = aimed if not aimed.is_empty() else player.gesture_target()
 	if not _valid_hit(hit, player.break_reach) or hit.collider.is_in_group("blocks") or _ground_wood(hit) >= 0 or not aimed_wood(hit).is_empty():
 		dig_point = null
 		dig_time = 0.0
@@ -2010,7 +2067,7 @@ func _dig_gesture(hit: Dictionary) -> bool:
 		_gesture_done(taken)
 		# Un passage montré à la souris se finit en plusieurs gestes (_taken_at l'oublie quand il est vide).
 		if not passage:
-			player.forget_corners()
+			player.forget_done()
 	if perf_on:
 		part_at = _perf_next("geste_son", part_at)
 	if done and passage:
@@ -2490,7 +2547,7 @@ const SAND_RADIUS := WorldBasics.SAND_RADIUS
 func _valid_hit(hit: Dictionary, reach: float) -> bool:
 	if hit.is_empty() or not is_instance_valid(hit.get("collider")):
 		return false
-	if player.camera.global_position.distance_to(hit.position) > reach + 0.01:
+	if player.distance_to(hit) > reach + 0.01:
 		return false
 	return hit.collider.is_in_group("blocks") or hit.collider.is_in_group("ground") or hit.collider.is_in_group("rocks") or hit.collider.is_in_group("pebbles")
 var perf_slow: Array = []

@@ -1311,6 +1311,7 @@ const GHOST_LATER := 512
 var _ghost_waits := false
 
 func _update_aim_box(hit: Dictionary, captured: bool) -> void:
+	player.step_frozen()
 	var key := _aim_key(hit, captured)
 	if _ghost_waits:
 		_ghost_waits = false
@@ -1546,11 +1547,43 @@ func _aim_blocked(hit: Dictionary, for_right: bool, why: String) -> Dictionary:
 		_notify(why)
 	return _aim_ghost("impossible", wished_cells(place_center(hit) if for_right else dig_center(hit), hit.normal, for_right))
 
+# « Figer » : la forme, là où elle est ; ce que le clic y fera vraiment.
+func _frozen_box() -> Dictionary:
+	var for_right: bool = player.frozen.droit
+	var cells: Array = player.corner_cells(for_right)
+	var hit := frozen_hit()
+	if player.frozen.bloque or hit.is_empty():
+		return _aim_ghost("impossible", cells)
+	if not for_right:
+		if gesture_too_big():
+			return _aim_cells("trop_grand", cells)
+		var taken := gesture_taken(hit)
+		if player.frozen.is_empty():
+			return {}
+		return _aim_ghost("impossible", cells) if taken.cells.is_empty() else _aim_cells("creuser" if player.left_mode == Brush.DIG else "recuperer", taken.cells)
+	if place_too_big():
+		return _aim_ghost("trop_grand", cells)
+	# Main vide : ce qui sera posé, sans matière.
+	if not player.selected_type in PLACEABLE:
+		return _aim_ghost("poser", cells.filter(func(cell: Vector3i) -> bool: return terrain.density(cell) <= 0.0))
+	var placed := gesture_placed(hit, player.selected_type)
+	if survival():
+		_tell_short(placed.need, placed.held)
+	if placed.cells.is_empty():
+		return _aim_ghost("impossible", cells)
+	var made := _aim_ghost("poser", placed.cells)
+	made.kinds = placed.kinds
+	return made
+
 # Ce qui décide du contour, sans rien calculer de lourd : vide si rien à montrer.
 # 0.1.2.6 (#370) : derrière le panneau du pinceau (souris libre), il reste et suit les réglages.
 func _aim_key(hit: Dictionary, captured: bool) -> String:
 	if not (captured or brush_open) or inventory_open or crafting_open or notebook_open or death_open:
 		return ""
+	# « Figer » : ce qu'on vise ne compte plus.
+	if not player.frozen.is_empty():
+		return "f" + str([player.corner_version, terrain_edits, gesture_limit(), place_limit(), _player_cells(), player.left_mode, player.selected_type, inventory.selected(),
+			place_stock(player.selected_type), game_mode, player.gestures.takes_all(survival())])
 	# Zone choisie à la souris (player.corner_cells) : ses deux coins et son nombre de sous-cellules suffisent.
 	var zone: Array = player.corner_cells(player.picking_right if player.picking else _aim_places())
 	var zone_key := [] if zone.is_empty() else [zone[0], zone[-1], zone.size(), player.corner_version]
@@ -1584,6 +1617,8 @@ func _aim_key(hit: Dictionary, captured: bool) -> String:
 # Le contour du geste visé : {"gesture": creuser, recuperer, poser ou trop_grand, "aabb": la boîte, "cells": ses sous-cellules (le
 # sol)} ; {} si rien à montrer.
 func aim_box(hit: Dictionary) -> Dictionary:
+	if not player.frozen.is_empty():
+		return _frozen_box()
 	if player.picking:
 		if player.pick_blocked():
 			return _aim_ghost("impossible", player.corner_cells(player.picking_right))

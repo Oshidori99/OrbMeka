@@ -1385,7 +1385,7 @@ func _update_cave_sound(_delta: float) -> void:
 # De world.gd :
 func _on_menu_opened() -> void:
 	pass
-func open_action_menu(_right := false) -> void:
+func open_action_menu(_right: Variant = null) -> void:
 	pass
 func close_brush_menu() -> void:
 	pass

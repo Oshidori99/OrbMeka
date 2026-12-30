@@ -372,6 +372,17 @@ def img_remettre():
     rounded_box("Forme", (0.72, 0.72, 0.72), 0.07, ton(FORM)).location = frame @ Vector((0.0, 0.0, 0.1))
 
 
+def img_figer():
+    # La forme sous cadenas : elle ne bouge plus.
+    frame = facing(0.1, 0.05)
+    rounded_box("Forme", (1.35, 1.35, 1.35), 0.1, ton(FORM)).location = frame @ Vector((-0.3, 0.3, -0.4))
+    lock = frame @ Matrix.Translation((0.5, -0.62, 0.75))
+    plate("Anse", lock, [(0.47, 0.1)] + arc(0.0, 0.42, 0.47, 0, 180, 24) + [(-0.47, 0.1), (-0.25, 0.1)] + arc(0.0, 0.42, 0.25, 180, 0, 24) + [(0.25, 0.1)], 0.06, 0.18, "acier", 0.04)
+    plate("Cadenas", lock, box(0.0, -0.2, 1.24, 0.92), 0.0, 0.32, "orange", 0.09)
+    plate("Trou", lock, oval(0.0, -0.12, 0.13, 0.13), 0.32, 0.03, "encre", 0.0)
+    plate("Fente", lock, box(0.0, -0.32, 0.12, 0.3), 0.32, 0.03, "encre", 0.0)
+
+
 def img_inverser():
     # Deux flèches qui s'échangent : le départ et l'arrivée.
     frame = facing(0.1, 0.05)
@@ -580,7 +591,7 @@ def img_hauteur_passage():
 ORDRE = ["auto", "materiaux", "objets", "transformations", "originaux", "recuperer", "jeter",
          "cube", "pave", "escalier_monte", "escalier_descend", "cote", "largeur", "hauteur", "profondeur", "reste",
          "pieds", "regard", "decaler_cote", "decaler_hauteur", "decaler_avant",
-         "tourner_gauche", "tourner_droite", "tourner_haut", "tourner_bas", "inverser", "remettre", "souris_coins", "souris_sens", "souris_placer",
+         "tourner_gauche", "tourner_droite", "tourner_haut", "tourner_bas", "figer", "inverser", "remettre", "souris_coins", "souris_sens", "souris_placer",
          "meme_matiere", "tout", "garder", "perso", "renommer", "dossier", "dossier_plus", "dossier_sortir",
          "marches", "marche_hauteur", "marche_longueur", "hauteur_passage"]
 

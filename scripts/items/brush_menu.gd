@@ -52,7 +52,7 @@ const IMAGES := ["creuser", "casser_objets", "pinceau_materiaux", "pinceau_objet
 	"pinceau_recuperer", "pinceau_jeter", "pinceau_cube", "pinceau_pave", "pinceau_escalier_monte", "pinceau_escalier_descend",
 	"pinceau_cote", "pinceau_largeur", "pinceau_hauteur", "pinceau_profondeur", "pinceau_marches", "pinceau_marche_hauteur", "pinceau_marche_longueur", "pinceau_hauteur_passage", "pinceau_reste", "pinceau_meme_matiere", "pinceau_tout",
 	"pinceau_auto", "pinceau_perso", "pinceau_garder", "pinceau_renommer", "touche_supprimer", "reglage_qualite", "pinceau_dossier", "pinceau_dossier_plus",
-	"pinceau_dossier_sortir", "pinceau_pieds", "pinceau_regard", "pinceau_inverser", "pinceau_remettre", "pinceau_souris_coins", "pinceau_souris_sens", "pinceau_souris_placer", "pinceau_decaler_cote",
+	"pinceau_dossier_sortir", "pinceau_pieds", "pinceau_regard", "pinceau_figer", "pinceau_inverser", "pinceau_remettre", "pinceau_souris_coins", "pinceau_souris_sens", "pinceau_souris_placer", "pinceau_decaler_cote",
 	"pinceau_decaler_hauteur", "pinceau_decaler_avant", "pinceau_tourner_gauche", "pinceau_tourner_droite", "pinceau_tourner_haut", "pinceau_tourner_bas",
 	"poser", "aplanir", "lisser", "manger"]
 # Aplanir et Lisser : pas de forme, seulement une largeur, en sous-cellules, dans l'ordre de player.brush_size (world_terrain.gd, flatten et
@@ -625,7 +625,8 @@ func _build_place(parent: Node) -> void:
 		_stepper("decaler_" + axis, lines, OFFSETS[axis][0], OFFSETS[axis][1], 62.0, func(way: int) -> void: step_offset(axis, way), SIZE_TALL)
 	var back := _group(parent)
 	_place_groups = [turning.get_parent(), moving.get_parent(), back.get_parent()]
-	var last := _grid(back, ["Inverser", "Remettre"], side, 1)
+	var last := _grid(back, ["Figer", "Inverser", "Remettre"], side, 1)
+	_tile("figer", last, "pinceau_figer", "Figer", "", side, func() -> void: _freeze())
 	_tile("inverser", last, "pinceau_inverser", "Inverser", "", side, func() -> void: shown().set_inverted(not shown().is_inverted()))
 	_tile("remettre", last, "pinceau_remettre", "Remettre", "Ni aux pieds, ni décalé, ni tourné, ni inversé", side, func() -> void: shown().reset_place())
 
@@ -637,6 +638,15 @@ func _place_by_aim() -> void:
 	world.close_brush_menu()
 	var empty: bool = right_tab and not player.selected_type in world.PLACEABLE
 	world._notify("Prenez une matière en main : la forme se posera là où vous visez" if empty else ("Clic droit : poser là où vous visez" if right_tab else "Clic gauche : creuser là où vous visez"))
+
+# « Figer » (0.1.3.11, demande de l'utilisateur) : un appui fige la surbrillance là où elle est, un autre la libère.
+func _freeze() -> void:
+	if player.is_frozen(right_tab):
+		player.forget_corners()
+	elif not player.freeze(right_tab):
+		said = "Rien à figer : visez le sol, plus près"
+		return
+	said = ""
 
 # Choisir dans le jeu (player.gd) : la zone ou le sens ; le panneau revient ensuite sur le même onglet.
 func _by_mouse(pick: String) -> void:
@@ -835,6 +845,10 @@ func _refresh_place() -> void:
 	for way: String in TURNS:
 		tiles["tourner_" + way].show_state(false)
 	tiles.souris_sens.show_state(false)
+	var still: bool = player.is_frozen(right_tab)
+	tiles.figer.show_state(still, still)
+	tiles.figer.disabled = right_tab and player.brush != 0
+	tiles.figer.tooltip_text = "Un autre appui : la forme suit de nouveau ce que je vise" if still else "La forme reste où elle est, même si je bouge ; un clic la " + ("pose" if right_tab else "creuse")
 	tiles.inverser.show_state(side.is_inverted(), side.is_inverted())
 	tiles.inverser.tooltip_text = "La forme vient vers soi, au lieu de s'éloigner" if solid else ("L'escalier arrive aux pieds, au lieu d'en partir" if right_tab else "À partir des pieds, enlève les marches posées ; utile si les viser ne marche pas")
 	tiles.remettre.show_state(false)

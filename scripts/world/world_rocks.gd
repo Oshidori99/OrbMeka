@@ -767,7 +767,9 @@ func _strike_stone(point: Vector3i, at: Vector3, normal: Vector3 = Vector3.UP) -
 	var done := _apply_terrain(dug_updates(taken.now, taken.placed), true)
 	if done:
 		_gesture_done(taken)
-	player.forget_corners()
+		# Un passage montré à la souris ou figé, en plusieurs coups : il reste jusqu'au dernier.
+		if not gesture_passage() or taken.now.size() == taken.cells.size():
+			player.forget_done()
 	# 0.0.7.3 : la sous-cellule cassée donne sa matière (0.0.8.50), une poignée par sous-cellule (0.0.8.61).
 	if done and player.gesture.get("matiere", true):
 		_harvest_dug(stones, at)

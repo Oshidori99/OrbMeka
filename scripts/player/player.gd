@@ -218,7 +218,10 @@ func _ready() -> void:
 		_gesture_key = []
 		_brushes_unsaved = true
 		if not _zone.is_empty() and _brush_settings() != _zone_settings:
-			forget_corners())
+			if frozen.is_empty():
+				forget_corners()
+			else:
+				_refreeze())
 	gestures.left_out.connect(func(names: Array) -> void:
 		world._notify("Liste des pinceaux pleine : « %s » %s." % [" », « ".join(names), "n'y entre pas, il reste en main" if names.size() == 1 else "n'y entrent pas, un seul reste en main"]))
 	# 0.0.7.6 (demande de l'utilisateur) : petites pentes plus faciles à monter (avant : 45°, défaut de Godot),
@@ -671,7 +674,7 @@ var _strayed := false
 func update_gesture(forced := false, held := false) -> void:
 	if _fixed_mode >= 0 or not is_instance_valid(world) or not world.has_method("aim_target") or not is_inside_tree():
 		return
-	var hit := get_target()
+	var hit := gesture_target()
 	var key := [camera.global_transform, hit.get("position"), hit.get("collider_id"), world.terrain_edits, world.inventory.held().get("objet"), world.game_mode, held]
 	_gesture_age += 1
 	var same_click: bool = not _gesture_key.is_empty() and _gesture_key[-1] == held
@@ -1029,6 +1032,68 @@ func hold_shape(cells: Array, for_right: bool, placed := false) -> void:
 	kept.assign(cells)
 	_keep_zone(kept, true, placed)
 
+# --- 0.1.3.11 (demande de l'utilisateur) : « Figer » (Alt + B) : la surbrillance reste où elle est, quoi qu'on regarde ; un autre appui la
+# libère, ou le clic, une fois la forme finie. Une seule à la fois. Une zone (_zone) que rien d'autre n'oublie : un réglage qui change la
+# refait au même endroit (world_terrain.gd, frozen_shape) ; de loin, elle se voit encore, et il faut revenir à portée pour cliquer.
+# frozen : ce qu'on visait et d'où (world_terrain.gd, frozen_from) ; « bloque » : pas la place, en rouge.
+var frozen := {}
+
+func is_frozen(for_right: bool) -> bool:
+	return not frozen.is_empty() and frozen.droit == for_right
+
+# Faux : rien de visé à portée.
+func freeze(for_right: bool) -> bool:
+	var there: Dictionary = world.frozen_from(get_target(), for_right)
+	if there.is_empty():
+		return false
+	# Une zone déjà choisie à la souris reste comme elle est.
+	var kept := corner_cells(for_right).duplicate()
+	if kept.is_empty():
+		forget_corners()
+		frozen = there
+		_refreeze()
+	else:
+		frozen = there
+		corner_version += 1
+	return true
+
+func _refreeze() -> void:
+	var there := frozen
+	forget_corners()
+	var made: Dictionary = world.frozen_shape(there)
+	picking_right = there.droit
+	there.bloque = made.bloque
+	there.taille = brush_size
+	var kept: Array[Vector3i] = []
+	kept.assign(made.cells)
+	_keep_zone(kept, not _picked().is_solid() or not there.droit and gestures.is_passage(), made.placed)
+	if not kept.is_empty():
+		frozen = there
+
+# À chaque image : la taille du clic droit sans forme a changé, ou il ne pose plus.
+func step_frozen() -> void:
+	if is_frozen(true) and brush != 0:
+		forget_corners()
+	elif not frozen.is_empty() and frozen.taille != brush_size:
+		_refreeze()
+
+# La forme figée est faite : elle se libère, et le clic encore tenu n'en commence pas une autre ailleurs.
+func forget_done() -> void:
+	if not frozen.is_empty():
+		actions.cancel()
+	forget_corners()
+
+# Ce que vise ce clic : la forme figée, d'où qu'on regarde ; un arbre, un objet, un rocher visé garde son geste à lui.
+func gesture_target(for_right := false) -> Dictionary:
+	var hit := get_target()
+	if not is_frozen(for_right) or for_right and not selected_type in world.PLACEABLE or not hit.is_empty() and is_instance_valid(hit.get("collider")) and not hit.collider.is_in_group("ground") and not for_right:
+		return hit
+	return world.frozen_hit()
+
+# Des yeux à ce qu'on vise ; à une forme figée : à son point le plus proche.
+func distance_to(hit: Dictionary) -> float:
+	return _zone_distance() if hit.has("fige") and not _zone.is_empty() else camera.global_position.distance_to(hit.position)
+
 # Ce qui attend le premier geste. Un pavé se range d'un coin à l'autre ; ordered : ses marches gardent leur ordre.
 func _keep_zone(cells: Array[Vector3i], ordered: bool, placed := false) -> void:
 	_zone = cells
@@ -1051,6 +1116,7 @@ func cancel_corners() -> void:
 
 func forget_corners() -> void:
 	_zone = []
+	frozen = {}
 
 # Les sous-cellules à montrer, sans les changer (la première : le coin le plus bas, la dernière : le plus haut) : pendant le choix,
 # du premier coin à ce qu'on vise, ou la forme qui tourne ; ensuite la zone choisie, tant qu'elle est à portée. Vide sinon.
@@ -1063,7 +1129,7 @@ func corner_cells(for_right := false) -> Array[Vector3i]:
 	if picking:
 		var from := _corner_first if not _corner_first.is_empty() else _corner_aimed
 		return _cells_between(from[0], _corner_aimed[0]) if not from.is_empty() else from
-	if _zone.is_empty() or _zone_distance() <= break_reach:
+	if _zone.is_empty() or not frozen.is_empty() or _zone_distance() <= break_reach:
 		return _zone
 	var none: Array[Vector3i] = []
 	return none
@@ -1171,7 +1237,7 @@ func _break_once() -> bool:
 	if is_instance_valid(hand_view):
 		hand_view.strike(strike_clip(), actions.break_interval)
 	_gesture_key = []
-	return world.break_target(get_target())
+	return world.break_target(gesture_target())
 
 # 0.0.9.20 (#363) : arracher sans prendre, jamais un coup sur un animal ; 0.0.9.47 : frapper seulement (brush.gd).
 const GENTLE_MODE := Brush.PULL
@@ -1188,14 +1254,14 @@ func begin_placement() -> bool:
 	actions.set_place_pressed(true, true)
 	if is_instance_valid(hand_view):
 		hand_view.place(actions.place_interval)
-	return world.place_target(get_target(), selected_type)
+	return world.place_target(gesture_target(true), selected_type)
 
 func step_placement(delta: float, active: bool, button_held: bool) -> bool:
 	if not actions.tick_place(delta, active, button_held):
 		return false
 	if is_instance_valid(hand_view):
 		hand_view.place(actions.place_interval)
-	return world.place_target(get_target(), selected_type)
+	return world.place_target(gesture_target(true), selected_type)
 
 # 0.1.1.2 (#415) : une page du menu couvre la partie (world_base.gd menu_open).
 func under_menu() -> bool:
@@ -1327,7 +1393,7 @@ func _physics_process(delta: float) -> void:
 	# 0.1.2.6 (#370) : pendant le choix d'une zone, on bouge, mais aucun geste.
 	if picking:
 		step_corners()
-	elif not _zone.is_empty() and _zone_distance() > ZONE_FAR:
+	elif not _zone.is_empty() and frozen.is_empty() and _zone_distance() > ZONE_FAR:
 		forget_corners()
 	var working := active and not picking
 	var breaking_held := working and Input.is_action_pressed("break_block") and not click_modified()

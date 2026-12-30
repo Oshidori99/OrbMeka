@@ -1014,6 +1014,9 @@ func aim_target(hit: Dictionary) -> String:
 	aim_loose = false
 	if not is_instance_valid(player) or player.camera == null:
 		return ""
+	# « Figer » : le clic est pour la forme, pas pour l'herbe ou la plante qu'on regarde.
+	if hit.has("fige"):
+		return "pierre" if terrain.is_stone(dig_center(hit)) else "terre"
 	if not aimed_cache(hit).is_empty():
 		return "objet"
 	var wood := aimed_wood(hit)
