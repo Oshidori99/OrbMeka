@@ -121,11 +121,11 @@ Tout est dans %APPDATA%/Godot/app_userdata/. **Aucun monde ne doit jamais être 
   chaîne ; sable à 34° au plus, jamais en plafond ; terre en pente raide, petit plafond de 1 m ; la pierre ne tombe pas. Plus tard : poutres pour soutenir la terre.
 
 ## Séries
-- À venir : 0.1.3 — Paramètres 5 : Launcher et PC (en cours) ; 0.1.4 — Paramètres 6 : Sauvegarde et chargement ; 0.1.5 — Gameplay 3 : Nekoshi, faim et gestes ; 0.1.6 — Gameplay 4 : Outils et construire ; 0.1.7 — Gameplay 5 : Manger, boire et la nuit ;
+- Finie : 0.1.3 — Paramètres 5 : Launcher et PC (30.12.2026). À venir : 0.1.4 — Paramètres 6 : Sauvegarde et chargement ; 0.1.5 — Gameplay 3 : Nekoshi, faim et gestes ; 0.1.6 — Gameplay 4 : Outils et construire ; 0.1.7 — Gameplay 5 : Manger, boire et la nuit ;
   0.1.8 — Monde 3 : Terrain, grottes et forêts ; 0.1.9 — Monde 4 : Eau ; 0.1.10 — Monde 5 : Ciel et climat ; puis « 0.2… », à trier avec lui. Le contenu de chacune est dans sa milestone. La 0.1 est un repère, pas une série.
 - **Milestones avec deux chiffres** (0.1.04, 0.1.10) : GitHub trie comme du texte. Les versions du jeu gardent leur numéro normal.
 - **20 issues au plus par série** : au-delà, la couper. Un thème par série, plusieurs séries si besoin, avec des noms clairs (Gameplay 3, Gameplay 4).
-- **0.1.3** : plan et choix dans docs/ORGANISATION-0.1.3.md (le lire d'abord, le tenir à jour). Reste la 0.1.3.11, fin de série : raccourcis dans « Mes mondes » (#451) et apparence « Automatique » (#485), déjà codés ; réglages vidéo « Personnalisé » (#489) ; quitter (#494) ; dossier .godot rangé, tous les tests GitHub.
+- **0.1.3** : plan et choix dans docs/ORGANISATION-0.1.3.md (à lire avant de toucher au launcher ou aux instances).
 - Rappels :
   - #410 (effets préparés à l'export) : **seulement quand il n'est pas devant son PC**, l'éditeur s'ouvre en grand ;
   - #368 (couronne en or de Nekoshi, 0.1.5) : **lui rappeler de régler Opus max** ; sa mère « Mère Neko-chan », déesse, se passe la couronne avec lui ;
@@ -156,7 +156,7 @@ Depuis PowerShell, à la racine du projet :
 ## Rythme de publication
 - **Une version = 5 à 8 points** (4 pour de petits bugs ou des points compliqués), et **une Release à chaque version**, une fois réussis les tests de ce qui a changé.
 - **Tous les tests GitHub une version sur 3**, et aussi pour la **dernière version d'une série** et la correction d'un **bug grave** : `[tests]` à la fin du titre du commit, push sur `dev`, corriger, publier **une fois vert** (un nouveau push arrête ces tests).
-  Derniers : 0.1.3.9 ; prochains : la dernière de la série.
+  Derniers : 0.1.3.11 ; prochains : la troisième version après elle.
 - **Notes de version** (#419) : « X.Y.Z — titre court », puis un point par nouveauté, **toutes**, en phrases précises : mot-clé, ce qui change, avant et maintenant, la touche ou l'objet. Avant de publier, relire tout le diff et les issues.
 - **Notes du jeu et d'OrbMeka Bureau séparées** (28.12) : docs/HISTORIQUE.txt ne parle que du jeu. Tout ce qui est dans OrbMeka Bureau ou ses applications (launcher, Instances, Poubelle, « Réparer », rapport de plantage, Stockage, zips, Mods) va seulement dans
   docs/BUREAU-HISTORIQUE.txt. Exception : les points lus par le launcher (« panneau … », « launcher X.Y.Z ou plus ») restent dans HISTORIQUE.txt.

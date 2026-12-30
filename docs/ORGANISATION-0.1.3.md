@@ -3,7 +3,7 @@
 Le plan de la série, version par version, avec les choix déjà faits. À lire avant chaque version, et à mettre à jour dès qu'un choix change.
 Cases : [x] fait, [ ] à faire. Le détail reste dans les issues GitHub.
 
-Mis à jour le 29.12.2026. Dernière version du jeu publiée : 0.1.3.10. OrbMeka Bureau 0.3 est sorti seul le 29.12, sans nouvelle version du jeu (son choix, 28.12) ; ensuite la 0.1.3.11, fin de la série.
+Mis à jour le 30.12.2026. Série finie : la 0.1.3.11, sa dernière version du jeu, est publiée depuis le 30.12. OrbMeka Bureau 0.3 est sorti seul le 29.12, sans nouvelle version du jeu (son choix, 28.12).
 
 ## Les mots
 
@@ -404,7 +404,7 @@ Publié le 29.12.2026 (tag bureau-0.3, dans la Release de la 0.1.3.10). Notes : 
 - **Raccourcis de mondes** (#451) : une porte vers le vrai monde, jamais vers celui d'un autre joueur ; versions du jeu différentes : une copie est proposée. Fait et enlevé par le bureau, vers une instance de n'importe quelle version du jeu ; « Stockage » les montre (corbeille grise : le raccourci ; rouge : l'original et tous ses raccourcis), « Instances » non (#502). Dans « Mes mondes » (0.1.3.11, #497), les deux versions du vrai monde, et l'instance à leur gauche.
 - **Mémoire** (#493) : arrêtée à sa demande, aucun sacrifice ; ne plus la proposer.
 
-## 0.1.3.11 : fin de la série
+## 0.1.3.11 : fin de la série, publiée le 30.12.2026
 
 Tous les tests GitHub. Pas de panneau d'attention : rien ne change de place (son choix, 29.12 ; ne plus le demander). OrbMeka Bureau reste en 0.3.
 
@@ -415,6 +415,8 @@ Tous les tests GitHub. Pas de panneau d'attention : rien ne change de place (son
 - [x] **Escaliers, souris et limites** (#504, ses demandes, 29.12) : escaliers tournés, placés, marches réglées, aussi à la souris ; « Placer à la souris » pour toutes les formes ; onglet droit fait comme le gauche ; 2048 sous-cellules par geste en Créatif ;
       40 000 points sculptés par monde. Presque plus de limites : #508, en 0.1.5.
 - [x] **Pinceau, clic droit** (#504, sa demande, 29.12) : tout ce qu'a le clic gauche, sauf ses actions. « Matières différentes » : la case choisie, puis celles à sa droite, en boucle, un seul tour.
+- [x] **Pinceau, la suite** (#504, ses demandes, 30.12) : « Inverser », « Figer », « Par défaut », « Survie », copier / coller, pinceaux temporaires, noms automatiques, ligne du haut avec une partie fixe, dossiers sélectionnés. Les pinceaux supprimés dans la Poubelle : #521, en 0.1.4.
+- [x] **Gros tas de sable ou de gravier** (#518, trouvé par lui, 30.12) : le jeu ne se fige plus.
 - [x] **Raccourcis de mondes avec les vrais programmes** (#497) : ouvrir, quitter, revenir, enlever, avec OrbMeka Bureau 0.3 publié.
 - Passés en 0.1.4 (29.12) : qualités vidéo avec un nom (#488), fenêtre retenue (#507), « Dernière sauvegarde : il y a 4 min » (partie de #196).
 - [x] **Dossier `.godot` rangé** (#506, demande de l'utilisateur, 26.12) : des chemins de dossiers clairs, plus rien en vrac. Déjà fait : les images par version du jeu
