@@ -252,6 +252,14 @@ func _check_content() -> void:
 	put(others.path_join("OrbMeka-bureau/applications/poubelle/poubelle.json"), "{}")
 	put(others.path_join("OrbMeka-bureau/applications/poubelle/contenu/1/Jeté/monde.json"), "jeté")
 	put(others.path_join("OrbMeka-bureau/applications/launcher/contenu/sauvegardes/à lui.json"), "réglage")
+	# 0.1.4 : ce que le jeu jette, et ses sauvegardes de partie, se refont ou sont déjà jetés ; ses qualités vidéo et l'heure d'un monde comptent. Un monde peut avoir ce nom.
+	put(others.path_join("OrbMeka-bureau/applications/poubelle/contenu-du-jeu/1/Jeté/monde.json"), "jeté")
+	put(mine.path_join("sauvegardes-de-partie/12/1/sauvegarde.json"), "{}")
+	put(mine.path_join("sauvegardes-de-partie/12/contenu/abc"), "refait tout seul")
+	world(mine.path_join("mondes/sauvegardes-de-partie"))
+	put(mine.path_join("mondes/Lac/temps.json"), "{}")
+	put(mine.path_join("mondes/Lac/inventaire-repris.json"), "{}")
+	put(mine.path_join("parametres/video/qualites/Portable/Nuit.json"), "{}")
 	put(others.path_join("OrbMeka-bureau/sauvegardes/avant-reparation/2026/a-retrouver.json"), "gardé")
 	# OrbMeka Bureau (0.1.3.9) se retélécharge ; un dossier du même nom ailleurs, lui, compte.
 	for file: String in ["programme/OrbMeka-Bureau.exe", "programme/place.json", "programme/versions/0.2/OrbMeka-Bureau.exe", "moteur/logs/godot.log", "moteur/shader_cache/a.bin"]:
@@ -274,11 +282,13 @@ func _check_content() -> void:
 	for name: String in ["Mon jeu", "Famille/Course", "Perdue"]:
 		for each: String in Instances.ALL_VERSIONS + ["shader_cache", "vulkan", "cache", "logs", "launcher/ouverte-1.txt", "launcher/ouverte-%d.txt" % OS.get_process_id()]:
 			skipped.append(name + "/" + each)
+	skipped.append("Mon jeu/sauvegardes-de-partie")
 	var there := seen(path.path_join("instances"))
 	check(there == without(seen(Instances.root), skipped), "every instance, exactly")
 	check(there.has("Mon jeu/mondes/shader_cache/monde.json") and there.has("Mon jeu/mondes/versions-du-jeu/zones/zone_0_0_0.bin") and there.has("Mon jeu/mondes/versions/monde.json") and there.has("Mon jeu/launcher/ouverte-notes.txt") and FileAccess.file_exists(path.path_join("OrbMeka/launcher/versions/à moi.txt")) and there.has("Famille/logs/mondes/Forêt/monde.json") and there.has("Mon jeu/.notes/à lire.txt")
 		and FileAccess.file_exists(path.path_join("OrbMeka/mondes/logs/monde.json")) and FileAccess.file_exists(path.path_join("OrbMeka/mondes/cache/monde.json")) and DirAccess.dir_exists_absolute(path.path_join("OrbMeka/mondes-securises")), "a world or an instance with the name of something left out, a name in « . », an empty folder: all there")
-	check(seen(path.path_join("bureau")) == without(seen(others.path_join("OrbMeka-bureau")), ["instances", "sauvegardes", "programme", "moteur", "applications/poubelle/contenu"]) and FileAccess.file_exists(path.path_join("bureau/applications/launcher/programme/à lui.json")) and there.has("Mon jeu/mondes/programme/monde.json") and there.has("Mon jeu/mondes/moteur/monde.json") and FileAccess.file_exists(path.path_join("bureau/applications/launcher/contenu/sauvegardes/à lui.json")), "the desk, exactly, without what is in the Poubelle nor the backups")
+	check(seen(path.path_join("bureau")) == without(seen(others.path_join("OrbMeka-bureau")), ["instances", "sauvegardes", "programme", "moteur", "applications/poubelle/contenu", "applications/poubelle/contenu-du-jeu"]) and FileAccess.file_exists(path.path_join("bureau/applications/launcher/programme/à lui.json")) and there.has("Mon jeu/mondes/programme/monde.json") and there.has("Mon jeu/mondes/moteur/monde.json") and FileAccess.file_exists(path.path_join("bureau/applications/launcher/contenu/sauvegardes/à lui.json")), "the desk, exactly, without what is in the Poubelle nor the backups")
+	check(["mondes/sauvegardes-de-partie/monde.json", "mondes/Lac/temps.json", "mondes/Lac/inventaire-repris.json", "parametres/video/qualites/Portable/Nuit.json"].all(func(name: String) -> bool: return there.has("Mon jeu/" + name)), "the new files of the 0.1.4 are in it")
 	var top := Folders.names_in(path) + Folders.names_in(path, true)
 	top.sort()
 	check(top == [Backup.README, "OrbMeka", "bureau", "instances", Backup.NOTE], "nothing else in it: %s" % [top])

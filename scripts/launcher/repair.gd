@@ -51,12 +51,16 @@ const MARK := "GCPF"
 # La dernière version du jeu avant les vrais dossiers de mondes (Folders.SINCE).
 const LAST_LISTS := "0.1.3.3"
 const STATS := "statistiques.json"
+# Pas dedans (0.1.4) : temps.json (abîmé, le jeu le refait lui-même d'après joueur.json ; celui d'une copie dirait une autre heure), inventaire-repris.json et
+# objets-inconnus.json. Comme tout nom inconnu : ni touchés, ni dits perdus ou abîmés.
 const WORLD_FILES := {"joueur.json": "le joueur", "objets.json": "les objets", STATS: "les statistiques", "animaux.bin": "les animaux",
 	"zones/modifications.json": "le terrain", "eau/lacs.json": "l'eau", "eau/cases.json": "l'eau"}
 # Le jeu ne les efface jamais ; une zone, elle, s'en va quand elle redevient comme au début.
 const NEVER_ERASED := ["joueur.json", "objets.json"]
+# Les qualités vidéo du joueur (0.1.4, #488), un fichier chacune : seulement remises depuis ce qui a été écrit à côté. Sans cela, le jeu les met lui-même de côté.
+const QUALITIES := "video/qualites"
 const SETTINGS := {"parametres-generaux.json": "les paramètres généraux", "video.json": "l'image", "controles.json": "les touches", "personnage.json": "ton personnage",
-	"attributs.json": "les attributs", "menus.json": "les menus", "pinceaux.json": "les pinceaux"}
+	"attributs.json": "les attributs", "menus.json": "les menus", "pinceaux.json": "les pinceaux", QUALITIES: "les qualités vidéo"}
 # Dans cet ordre : un dossier que son nom cache, instance.json, une reprise de copie, les mondes, leurs dossiers, les listes, les réglages, ce qui est mal
 # placé, et en dernier le rangement et les mises à jour, qui déplacent tout ce qui précède.
 enum {NAMES, FIRST, RESTORE, WORLDS, FOLDERS, LISTS, REST, MOVES, ARRANGE, UPDATES}
@@ -1631,6 +1635,8 @@ static func _look_settings(place: Dictionary, out: Array) -> void:
 		for name: String in Folders.names_in(brushes, true):
 			if _bare_name(name).to_lower().ends_with(".json"):
 				files[brushes.path_join(_bare_name(name))] = SettingsFiles.BRUSHES
+	if not place.main:
+		_find_qualities(folder.path_join(QUALITIES), files)
 	var steps := []
 	var names := {}
 	var left := {}
@@ -1647,7 +1653,7 @@ static func _look_settings(place: Dictionary, out: Array) -> void:
 			continue
 		if not beside.is_empty():
 			steps.append(_file_step(path, beside.path))
-		elif found.state == GONE:
+		elif found.state == GONE or files[path] == QUALITIES:
 			continue
 		else:
 			all_back = false
@@ -1662,6 +1668,15 @@ static func _look_settings(place: Dictionary, out: Array) -> void:
 			"Ils reviennent, tels qu'ils ont été enregistrés en dernier." if all_back else "Ce qui se lit encore est gardé ; le reste redevient comme au début.", REST, steps))
 	if not left.is_empty():
 		out.append(_problem(place, "settings", "later", "Des réglages sont abîmés : %s." % ", ".join(left.keys()), LATER + " À refaire dans le jeu."))
+
+static func _find_qualities(folder: String, files: Dictionary) -> void:
+	if stopping or _is_link(folder) or Folders.wide(folder) > Folders.DEEPEST:
+		return
+	for name: String in Folders.names_in(folder, true):
+		if _bare_name(name).to_lower().ends_with(".json"):
+			files[folder.path_join(_bare_name(name))] = QUALITIES
+	for sub: String in _folders_in(folder):
+		_find_qualities(folder.path_join(sub), files)
 
 static func _look_launcher(place: Dictionary, out: Array) -> void:
 	var folder: String = place.data.path_join("launcher")
@@ -1795,7 +1810,7 @@ static func _is_known(place: Dictionary, sub: String, here: String, name: String
 		# Ceux d'OrbMeka Bureau aussi (0.1.3.9) : lui-même, ses autres versions, et ses journaux.
 		known = Instances.OWN_FOLDERS.values().map(func(path: String) -> String: return path.get_slice("/", 0)) + [Instances.SAVES, Instances.FOLDER.get_file(), Desk.PLACE.get_file(), Desk.ENGINE.get_file()]
 	elif sub.is_empty():
-		known = Instances.LISTS.values() + [Folders.COPIES, Folders.OLD_COPIES, "launcher", "parametres", "logs", "cache", "shader_cache", "vulkan", Instances.OLD_VERSIONS]
+		known = Instances.LISTS.values() + [Folders.COPIES, Folders.OLD_COPIES, "launcher", "parametres", "logs", "cache", "shader_cache", "vulkan", Instances.OLD_VERSIONS, load(Instances.TRASH).SAVES]
 	elif sub == "launcher":
 		known = [Instances.VERSIONS.get_file(), Instances.OLD_VERSIONS, Instances.LINKS] + Instances._apart_in(here) + Instances._versions_beside(here)
 	else:

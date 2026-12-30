@@ -38,7 +38,8 @@ const ASIDE := "adresses-longues"
 # Un dossier qui contient l'un d'eux reste entier : un monde, une copie de sécurité, les copies d'un monde.
 const WHOLE := [Folders.BASE, Folders.COPY_NOTE, Folders.COPIES_NOTE]
 # Directement dans un dossier de données (celui d'OrbMeka, ou une instance) ; ailleurs, ce sont des noms choisis par le joueur.
-const SKIPPED := [Instances.OLD_VERSIONS, "shader_cache", "vulkan", "cache", "logs"]
+# Les sauvegardes de partie (0.1.4, #196) : refaites à chaque partie, jusqu'à plusieurs fois la place de leur monde ; lui et ses copies de sécurité y sont.
+const SKIPPED := [Instances.OLD_VERSIONS, "shader_cache", "vulkan", "cache", "logs", "sauvegardes-de-partie"]
 # À garder libre sur le disque, comme pour « Copier tous tes mondes » (launcher_page.gd : ROOM).
 const MARGIN := 200 * 1048576
 const TIMES := 3
@@ -345,7 +346,7 @@ static func _skips(where: int, from: String, name: String) -> bool:
 		BUREAU:
 			# Les instances ont leur part à elles. OrbMeka Bureau (0.1.3.9) se retélécharge, et refait ses journaux.
 			var base := Instances.common.get_base_dir()
-			return from.path_join(name) in [base.path_join(Instances.FOLDER), base.path_join(Desk.PLACE), base.path_join(Desk.ENGINE), Instances.bureau().path_join(Instances.SAVES), load(Instances.TRASH).folder()]
+			return from.path_join(name) in [base.path_join(Instances.FOLDER), base.path_join(Desk.PLACE), base.path_join(Desk.ENGINE), Instances.bureau().path_join(Instances.SAVES), load(Instances.TRASH).folder(), load(Instances.TRASH).game_folder()]
 	return false
 
 # Une instance à sa fiche (ou à celle d'à côté), ou à ses versions du jeu si elle l'a perdue. Regardé ici, sans is_instance : lui remet parfois un fichier en place.

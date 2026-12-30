@@ -83,6 +83,7 @@ sauvegardes             Vide au départ.
                         seul « Tout sauvegarder, puis continuer » y fait encore un dossier, tant qu'aucun endroit n'est choisi.
     avant-reparation    Ce que « Réparer » a mis de côté avant de changer quelque chose, et ce que d'anciennes versions du jeu avaient mis de côté.
 applications            Un dossier par application du bureau. Ce que tu as supprimé est dans « poubelle » ; ce qu'OrbMeka a changé de place est noté dans « reparer ».
+                        Dans « poubelle », « contenu-du-jeu » : ce que tu as supprimé en jouant (pinceaux, sauvegardes de partie, qualités vidéo).
                         Dans « launcher », sauvegardes-zip.json : où tu as choisi de ranger les zips de sauvegarde, et combien en garder.
                         Dans « rapport-de-plantage », les 10 derniers rapports, un fichier texte chacun. Rien n'est envoyé ; tu peux les supprimer.
 parametres              Les paramètres du bureau. Dans bureau.json : fermer ou non OrbMeka Bureau quand le jeu s'ouvre, si son raccourci est fait, le volume de ses boutons,
@@ -99,6 +100,7 @@ DANS UNE INSTANCE
 mondes                  Tes mondes. À NE PAS SUPPRIMER.
 copie-des-mondes        Les copies de sécurité de tes mondes, un dossier par monde. Dans le jeu : Mes mondes, « Copies ».
                         Dans une instance en 0.1.3.4 ou 0.1.3.5, ce dossier s'appelle « mondes-copies ».
+sauvegardes-de-partie   Les sauvegardes que le jeu fait pendant que tu joues, un dossier par monde ; refaites à chaque partie.
 raccourcis              Les raccourcis vers des mondes d'autres instances, un petit fichier chacun. En supprimer un ne touche jamais au vrai monde.
 parametres              Tes réglages dans cette instance.
 launcher                Son launcher : les versions du jeu déjà jouées, et « versions », celles qui y sont installées. Elles se retéléchargent.
@@ -113,7 +115,7 @@ Un dossier dont le nom commence par « .en-cours- » est une copie pas finie : O
 
 Les mondes et les réglages des anciennes versions du jeu (avant la 0.1.3.6). Il ne change jamais de place. À NE PAS SUPPRIMER.
 
-(texte n° 6)
+(texte n° 7)
 """
 static var _text_number := RegEx.create_from_string("\\(texte n° (\\d+)\\)")
 const BUREAU_TOO_NEW := "Une version plus récente du jeu ou d'OrbMeka Bureau range le bureau autrement : fais-le avec elle."
