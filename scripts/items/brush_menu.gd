@@ -72,6 +72,8 @@ const RED_DARK := Color("#5a1a1e")
 const FIXED := ["nouveau", "temporaire", "favori", "renommer", "ranger", "garder", "nouveau_dossier", "supprimer", "reglages"]
 const TOOL_SIDE := 27.0
 const SURE_SECONDS := 3.0
+# La question avant de supprimer un pinceau (0.1.4, #521) : le temps de la lire.
+const ASK_SECONDS := 10.0
 const GAP := 6
 # Cinq tailles l'une sous l'autre : des lignes basses et serrées ; leurs − et + restent larges. L'écart :
 # texte normal, puis grand (la hauteur des chiffres laisse déjà un vide).
@@ -121,6 +123,8 @@ var name_field: LineEdit
 var naming := ""
 var sure := ""
 var said := ""
+# Sous « supprimer » : où ira le pinceau, ou pourquoi il est encore là.
+var asked := ""
 
 var _layer: CanvasLayer
 var _screen: Control
@@ -130,6 +134,8 @@ var _strip_scroll: ScrollContainer
 var _strip: HBoxContainer
 var _strip_shown := []
 var _said_label: Label
+var _ask_box: PanelContainer
+var _ask_label: Label
 var _tools_box: PanelContainer
 # Le dernier pinceau amené en vue.
 var _in_view := ""
@@ -191,6 +197,7 @@ func open(right := false) -> void:
 	naming = ""
 	sure = ""
 	said = ""
+	asked = ""
 	putting = false
 	setting = false
 	held = ""
@@ -336,8 +343,47 @@ func _build() -> void:
 	_shape_page = _flow(_content)
 	_build_shapes(_shape_page)
 	_build_place(_shape_page)
+	_build_ask()
 	_screen.resized.connect(_arrange)
 	_content.minimum_size_changed.connect(_fit)
+
+# Une bulle au-dessus du panneau : rien ne bouge dessous. Un clic dessus ne fait rien.
+func _build_ask() -> void:
+	_ask_box = PanelContainer.new()
+	var box := StyleBoxFlat.new()
+	box.bg_color = Color("#2b1115")
+	box.border_color = RED
+	box.set_border_width_all(2)
+	box.set_corner_radius_all(8)
+	box.set_content_margin_all(10)
+	_ask_box.add_theme_stylebox_override("panel", box)
+	_ask_box.visible = false
+	_screen.add_child(_ask_box)
+	var row := _row(_ask_box)
+	row.add_theme_constant_override("separation", 10)
+	var picture := TextureRect.new()
+	picture.texture = MenuImages.texture("launcher_corbeille")
+	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	picture.custom_minimum_size = Vector2(40.0, 40.0)
+	row.add_child(picture)
+	_ask_label = _label(row, 15)
+	_ask_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_ask_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_ask_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_ask_label.add_theme_color_override("font_color", Color.WHITE)
+	_ask_label.add_theme_constant_override("outline_size", 0)
+	_ask_box.minimum_size_changed.connect(_place_ask)
+
+# Sous la petite image « supprimer », sans sortir de la fenêtre.
+func _place_ask() -> void:
+	if not _ask_box.visible:
+		return
+	_ask_label.custom_minimum_size.x = minf(px(300.0), _screen.size.x - 90.0)
+	_ask_box.reset_size()
+	var there: Rect2 = tiles.supprimer.get_global_rect()
+	var wanted := Vector2(there.end.x - _ask_box.size.x, there.end.y + 8.0)
+	_ask_box.position = wanted.clamp(Vector2(8.0, 8.0), (_screen.size - _ask_box.size - Vector2(8.0, 8.0)).max(Vector2(8.0, 8.0)))
 
 func _flow(parent: Node) -> HFlowContainer:
 	var flow := HFlowContainer.new()
@@ -523,9 +569,9 @@ func _refresh_fixed() -> void:
 	tiles.garder.disabled = busy or not kept or not gestures.is_modified()
 	tiles.nouveau_dossier.disabled = setting or gestures.folders.size() >= Brush.FOLDERS_MAX
 	tiles.supprimer.disabled = busy or not kept and not temporary and not on_folder
-	var asked := sure in ["supprimer", "dossier_supprimer"]
-	tiles.supprimer.tooltip_text = "Enlever ce temporaire" if temporary else ("Encore un clic : supprimer" if asked else ("Supprimer le dossier « %s » (deux clics) ; ses pinceaux restent" % held if on_folder else "Supprimer le pinceau (deux clics)"))
-	_redden(tiles.supprimer, asked)
+	var twice := sure in ["supprimer", "dossier_supprimer"]
+	tiles.supprimer.tooltip_text = "Enlever ce temporaire" if temporary else ("Encore un clic : supprimer" if twice else ("Supprimer le dossier « %s » (deux clics) ; ses pinceaux restent" % held if on_folder else "Supprimer le pinceau (deux clics)"))
+	_redden(tiles.supprimer, twice)
 	# Son image est dessinée (brush_tile.gd, GLYPHS) : pâle comme les autres.
 	tiles.garder.self_modulate.a = 0.4 if tiles.garder.disabled else 1.0
 	for id: String in FIXED:
@@ -834,6 +880,7 @@ func show_tab(right: bool) -> void:
 	world.aims_right = right
 	naming = ""
 	sure = ""
+	asked = ""
 	putting = false
 	setting = false
 	refresh()
@@ -865,6 +912,10 @@ func refresh() -> void:
 	_copy_label.text = said
 	_said_label.visible = not said.is_empty() and not _copy_label.visible
 	_refresh_strip()
+	_ask_box.visible = not asked.is_empty()
+	if _ask_box.visible:
+		_ask_label.text = asked
+		_place_ask()
 	for shape: String in SHAPES:
 		tiles[shape].show_state(shown().form() == shape)
 		tiles[shape].disabled = gestures.is_fixed()
@@ -1129,6 +1180,7 @@ func _keep() -> void:
 # Un nom à moitié écrit, une question restée sans réponse : un autre bouton les oublie.
 func _forget() -> void:
 	sure = ""
+	asked = ""
 	naming = ""
 
 func _add_temp() -> void:
@@ -1263,20 +1315,27 @@ func _remove() -> void:
 	elif gestures.temp >= 0:
 		gestures.remove_temp(gestures.temp)
 	elif _is_sure("supprimer"):
-		gestures.remove(gestures.chosen)
+		asked = gestures.throw_away(gestures.chosen)
+		if not asked.is_empty():
+			_later(ASK_SECONDS)
+			refresh()
+	else:
+		asked = "Encore un clic : supprimer « %s ».\n%s" % [gestures.saved[gestures.chosen].nom, gestures.question()]
+		_later(ASK_SECONDS)
 
 func _say(text: String) -> void:
 	said = text
 	_later()
 
 # La phrase s'efface, et « Supprimer ? » redevient une petite image.
-func _later() -> void:
+func _later(seconds := SURE_SECONDS) -> void:
 	if _wait != null:
 		_wait.kill()
 	_wait = create_tween()
-	_wait.tween_interval(SURE_SECONDS)
+	_wait.tween_interval(seconds)
 	_wait.tween_callback(func() -> void:
 		said = ""
+		asked = ""
 		sure = ""
 		refresh())
 
@@ -1302,6 +1361,10 @@ func _leave_folder() -> void:
 func _let_go() -> void:
 	if naming != "dossier_renommer":
 		held = ""
+	# Un autre pinceau, ou changé : la question d'avant ne compte plus.
+	if sure == "supprimer":
+		sure = ""
+		asked = ""
 
 # Aucun dossier encore : en créer un d'abord.
 func _put_away() -> void:
@@ -1328,6 +1391,7 @@ func _put_into(name: String) -> void:
 
 func _ask_name(what: String) -> void:
 	sure = ""
+	asked = ""
 	naming = what
 	refresh()
 	name_field.grab_focus()

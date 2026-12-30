@@ -1,7 +1,7 @@
 extends SceneTree
 # 0.1.3.6 (#444) : la Poubelle : pleine, vide, ses questions et ses jours, en sombre puis en clair. Fenêtre hors écran, sans clavier ni souris ; données
 # d'essai, rien du joueur, sans Internet :
-#   & '<Godot>' --path . --position 20000,20000 --resolution 1280x720 --script res://tools/capture_poubelle.gd -- <dossier> [taille du texte] [dark ou light seulement]
+#   & '<Godot>' --path . --position 20000,20000 --resolution 1280x720 --script res://tools/capture_poubelle.gd -- <dossier> [taille du texte] [dark ou light seulement] [pinceau : la question avant de supprimer un pinceau, dans une partie (0.1.4, #521)]
 const Essais = preload("res://tools/essais.gd")
 const Launcher = preload("res://scripts/menus/launcher.gd")
 const Desk = preload("res://scripts/launcher/desk.gd")
@@ -49,6 +49,44 @@ func world(instance: String, inside: String, name: String) -> void:
 	tree.create_in = inside
 	tree.trash_world(tree.create_world(name, "12").id)
 
+# Ce que le monde demande aux menus autour de lui.
+class Around extends Node:
+	var settings: RefCounted
+
+# Dans une partie d'une instance : une forme choisie, deux pinceaux gardés, un clic sur « supprimer ».
+func _brush_question(mine: String, mode: String, text: float, suffix: String) -> void:
+	var around := Around.new()
+	around.settings = load("res://scripts/menus/user_settings.gd").new()
+	around.settings.values.theme_mode = mode
+	load("res://scripts/menus/look.gd").pretend(mode)
+	root.add_child(around)
+	var world_node: Node3D = load("res://scenes/world.tscn").instantiate()
+	around.add_child(world_node)
+	for index in range(90):
+		await process_frame
+	world_node.player.set_physics_process(false)
+	world_node.set_game_mode("creative")
+	var gestures: RefCounted = world_node.player.gestures
+	gestures.open(Instances.data_of(mine, true).path_join("parametres/pinceaux/pinceau-en-cours.json"))
+	for name: String in ["Couloir", "Escalier de la mine"] if gestures.saved.is_empty() else []:
+		gestures.set_shape("escalier_descend" if name.begins_with("E") else "pave")
+		gestures.keep_as(name)
+	world_node.text_scale = text / 18.0
+	world_node.open_action_menu()
+	gestures.choose(gestures.saved.size() - 1)
+	var menu: Control = world_node.brush_menu
+	for index in range(20):
+		await process_frame
+	menu._remove()
+	menu.refresh()
+	await shot("9_question_pinceau" + suffix)
+	DisplayServer.window_set_size(Vector2i(800, 450))
+	await shot("9_question_pinceau_petit" + suffix)
+	DisplayServer.window_set_size(Vector2i(1280, 720))
+	world_node.close_brush_menu()
+	root.remove_child(around)
+	around.free()
+
 func _run() -> void:
 	# Depuis la 0.1.3.9 (#237), cet écran est celui d'OrbMeka Bureau, un programme à part.
 	Desk.forced = true
@@ -80,6 +118,14 @@ func _run() -> void:
 	thrown("Cabane du lac", 59, 9)
 	world(mine, "", "Test 3")
 	thrown("Test 3", 61, 1, true)
+	if "pinceau" in args:
+		Desk.forced = null
+		for mode: String in [args[2]] if args[2] in ["dark", "light"] else ["dark", "light"]:
+			await _brush_question(mine, mode, float(args[1]), "_clair" if mode == "light" else "_sombre")
+		OS.set_environment("APPDATA", real)
+		Essais.effacer(trial_name)
+		quit()
+		return
 	screen = load("res://scenes/start.tscn").instantiate()
 	screen.online = false
 	root.add_child(screen)

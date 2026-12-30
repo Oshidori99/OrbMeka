@@ -935,6 +935,32 @@ func rename(index: int, name: String) -> void:
 			current.nom = name
 		changed.emit()
 
+# 0.1.4 (#521) : un pinceau gardé qu'on supprime va dans la Poubelle de son instance (trash_bin.gd). Sans instance (Web, « Anciennes versions du jeu ») : null, et il
+# est supprimé pour de bon ; le menu le dit avant (question).
+const BIN := "res://scripts/launcher/trash_bin.gd"
+const FOR_GOOD := "Supprimé pour de bon."
+
+func _data() -> String:
+	return path.trim_suffix("parametres/" + SettingsFiles.PLACES[SettingsFiles.BRUSHES])
+
+func _bin() -> GDScript:
+	if _data() == path or OS.has_feature("web"):
+		return null
+	var bin: GDScript = load(BIN)
+	return bin if bin.takes(_data()) else null
+
+func question() -> String:
+	var bin := _bin()
+	return bin.question(bin.BRUSH) if bin != null else FOR_GOOD
+
+# "" : supprimé ; sinon pourquoi la Poubelle n'en a pas voulu, et il reste dans la liste.
+func throw_away(index: int) -> String:
+	var bin := _bin()
+	if bin != null and not bin.put_brush(_data(), _written(saved[index]), saved[index].dossier):
+		return bin.last_error
+	remove(index)
+	return ""
+
 func remove(index: int) -> void:
 	saved.remove_at(index)
 	if chosen == index:

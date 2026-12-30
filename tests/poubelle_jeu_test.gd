@@ -17,7 +17,7 @@ func _forget_old() -> void:
 			Essais.effacer(name)
 
 func _parts() -> Array:
-	return [_saves, _brushes, _qualities, _refused, _cut, _days_of_saves, _too_many, _by_hand_too]
+	return [_saves, _brushes, _from_the_brush, _qualities, _refused, _cut, _days_of_saves, _too_many, _by_hand_too]
 
 # --- Outils ---
 
@@ -82,6 +82,40 @@ func _brushes() -> void:
 	check(again == made, "everything needed to draw it and to give it back")
 	check(Bin.put_brush(data, Brush._written(_brush("Couloir : 4 × 2 ?"))) and Bin.items().size() == 2, "another of the same name: beside it")
 	check(_old_bin().is_empty(), "nothing where OrbMeka Bureau 0.3 looks")
+
+# Comme le menu du pinceau (brush.gd : question, throw_away), dans une instance.
+func _from_the_brush() -> void:
+	_bench()
+	var gestures := Brush.new()
+	gestures.open(SettingsFiles.path_in(data.path_join("parametres"), SettingsFiles.BRUSHES))
+	gestures.add_folder("Mines")
+	for name: String in ["Couloir", "Puits"]:
+		gestures.current = _brush(name)
+		gestures.keep_as(name, "Mines")
+	check(gestures.save() and FileAccess.file_exists(data.path_join("parametres/pinceaux/pinceaux-enregistres/Mines/Couloir.json")), "two brushes kept in an instance")
+	var kept: Dictionary = gestures.saved[0].duplicate(true)
+	check(gestures.question() == Bin.question(Bin.BRUSH), "the question says where it goes: " + gestures.question())
+	# La Poubelle n'en veut pas : il reste, et c'est dit.
+	DirAccess.make_dir_recursive_absolute(Bin.game_folder().get_base_dir())
+	_write(Bin.game_folder(), "")
+	check(gestures.throw_away(0) == Bin.NO_ROOM and gestures.saved.size() == 2 and gestures.saved[0] == kept, "refused: the brush is still there")
+	DirAccess.remove_absolute(Bin.game_folder())
+	check(gestures.throw_away(0).is_empty() and gestures.saved.size() == 1 and gestures.saved[0].nom == "Puits", "then it goes")
+	var item := _item("Couloir")
+	check(item.get("kind") == Bin.BRUSH and item.from == "Essai › Mines", "it is in the bin: " + str(item))
+	check(gestures.save() and not FileAccess.file_exists(data.path_join("parametres/pinceaux/pinceaux-enregistres/Mines/Couloir.json")), "and its file left the game")
+	var words := _read(Bin.place_of(item.id).path_join("Couloir.json"))
+	var again := Brush.read(words)
+	again.auto = false
+	again.dossier = "Mines"
+	check(again == kept, "the same brush, whole")
+	# Le jeu principal, et un essai sans instance : pour de bon, dit avant.
+	for alone: String in [Instances.common.path_join("parametres/pinceaux.json"), place.path_join("seul-pinceaux.json")]:
+		var other := Brush.new()
+		other.open(alone)
+		other.current = _brush("Seul")
+		other.keep_as("Seul")
+		check(other.question() == Brush.FOR_GOOD and other.throw_away(0).is_empty() and other.saved.is_empty() and Bin.items().size() == 1, "no instance: deleted for good, and said: " + alone.trim_prefix(place))
 
 func _qualities() -> void:
 	_bench()

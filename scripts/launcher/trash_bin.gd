@@ -93,6 +93,10 @@ const NOT_YOURS := "C'est à un autre joueur : change de joueur d'abord."
 static func on() -> bool:
 	return Instances.on() and not Instances.root.is_empty()
 
+# Ce dossier de données est une instance : ce que le joueur y supprime peut venir ici. Faux (Web, « Anciennes versions du jeu ») : supprimé pour de bon (0.1.4).
+static func takes(data: String) -> bool:
+	return on() and not _instance_at(data).is_empty()
+
 static func folder() -> String:
 	return Instances.own_settings("trash").path_join(FOLDER)
 
