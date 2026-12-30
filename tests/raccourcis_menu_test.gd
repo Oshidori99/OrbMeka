@@ -11,7 +11,8 @@ const Questions = preload("res://scripts/launcher/launcher_worlds.gd")
 const MenuImages = preload("res://scripts/menus/menu_images.gd")
 const Desk = preload("res://scripts/launcher/desk.gd")
 const OLDER := "0.1.3.5"
-const NEWER := "0.1.3.99"
+# Plus récente que toutes : jamais à refaire quand le jeu change de numéro.
+const NEWER := "99.0"
 var checks := 0
 var failures := 0
 var trial := ""

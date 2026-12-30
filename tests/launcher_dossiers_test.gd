@@ -17,7 +17,8 @@ const Desk = preload("res://scripts/launcher/desk.gd")
 const NEW := "0.1.3.4"
 const OLD := "0.1.3.3"
 # Plus récente que ce programme, mais aussi avec de vrais dossiers : une instance que ce launcher lance sans l'ouvrir lui-même.
-const NEXT := "0.1.3.99"
+# Plus récente que toutes : jamais à refaire quand le jeu change de numéro.
+const NEXT := "99.0"
 # Où est chaque monde du dossier OrbMeka : [nom, liste, sous-dossier, dossier attendu dans une instance en 0.1.3.4 ou plus].
 const WORLDS := [["Vallée", "default", "", ""], ["Lac", "default", "", ""], ["Château", "default", "En famille", "En famille"], ["Montagne", "versions", "", "Versions sécurisées"],
 	["Forêt", "versions", "Vieux", "Versions sécurisées/Vieux"], ["Trésor", "secure", "", "Sécurisés"], ["Coffre", "secure", "Dedans", "Sécurisés/Dedans"]]

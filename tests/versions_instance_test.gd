@@ -10,7 +10,8 @@ const Page = preload("res://scripts/launcher/launcher_page.gd")
 const Catalog = preload("res://scripts/world/world_catalog.gd")
 const Essais = preload("res://tools/essais.gd")
 # Plus récente que ce programme : elle connaît sa place. OLD et OLDER : non.
-const NEXT := "0.1.3.99"
+# Plus récente que toutes : jamais à refaire quand le jeu change de numéro.
+const NEXT := "99.0"
 const OLD := "0.1.3.4"
 const OLDER := "0.1.2.6"
 var checks := 0

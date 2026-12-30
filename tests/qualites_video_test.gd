@@ -110,6 +110,11 @@ func _check_names() -> void:
 	check(made > 0 and made < 40 and all.last_error == Qualities.TOO_LONG, "folder in folder: stopped before Windows cannot read it (%d)" % made)
 	check(not all.create(deep, "Loin", quality()).is_empty() and deep.path_join("Loin") in paths(all), "in the deepest one, a quality still fits")
 	check(all.create(deep, "x".repeat(40), quality()).is_empty() and all.last_error == Qualities.TOO_LONG, "a longer name there: refused")
+	# Le nom le plus long qui y tient : plus aucune lettre de libre, où que soit le projet sur le disque.
+	var longest := 40
+	while longest > 1 and all.create(deep, "y".repeat(longest), quality()).is_empty():
+		longest -= 1
+	all.read_all()
 	check(all.rename_folder(deep.get_slice("/", 0), "d".repeat(40)).is_empty() and all.last_error == Qualities.TOO_LONG and deep.path_join("Loin") in paths(all), "a longer name for the first folder: refused, all still read")
 
 func _check_folders() -> void:

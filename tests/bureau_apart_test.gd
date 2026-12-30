@@ -12,7 +12,8 @@ const Essais = preload("res://tools/essais.gd")
 const TOGETHER := "--ensemble"
 const OLD := "0.1.3.5"
 const FIRST := "0.1.3.6"
-const NEXT := "0.1.3.99"
+# Plus récente que toutes : jamais à refaire quand le jeu change de numéro.
+const NEXT := "99.0"
 const KEYS := 40
 var checks := 0
 var failures := 0

@@ -11,8 +11,7 @@ const Copies = preload("res://scripts/world/world_copies.gd")
 const Catalog = preload("res://scripts/world/world_catalog.gd")
 const Shelves = preload("res://scripts/world/world_shelves.gd")
 const Essais = preload("res://tools/essais.gd")
-# Plus récente que ce programme ; sans vrais dossiers de mondes, ni signe.
-const NEXT := "0.1.3.99"
+# Sans vrais dossiers de mondes, ni signe.
 const OLD := "0.1.3.3"
 # Le bureau lancé par cet essai, coupé en route.
 const CUT := "--coupe"
@@ -27,6 +26,8 @@ var trial := ""
 var trial_name := "bj%d" % OS.get_process_id()
 var usual_root := Launcher.root
 var current := Launcher.current_version()
+# Plus récente que ce programme, dans la même série (la page n'ouvre que la plus récente).
+var later := ".".join(current.split(".").slice(0, 3)) + ".99"
 var page: Control
 var launched := []
 var began := []
@@ -241,7 +242,7 @@ func make_page() -> void:
 	page.run_version = func(version: String) -> int:
 		launched.append(version)
 		return start_game()
-	page._told = {NEXT: true, OLD: true, current: true}
+	page._told = {later: true, OLD: true, current: true}
 	page.worlds_index = Instances.index_of(Instances.chosen)
 	page.instance_chosen.connect(func(_moved: bool, then: String) -> void:
 		opened.append(then)
@@ -383,8 +384,8 @@ func _check_versions() -> void:
 	var path := from_base("versions")
 	check(Instances.chosen == path and Instances.version_of(path) == current and Instances.here.is_empty(), "the desk opens on the instance, without going inside")
 	make_page()
-	page.launcher.versions = [NEXT, current, OLD].map(func(version: String) -> Dictionary: return {"version": version, "name": ""})
-	page.launcher.published = {NEXT: "", current: "", OLD: ""}
+	page.launcher.versions = [later, current, OLD].map(func(version: String) -> Dictionary: return {"version": version, "name": ""})
+	page.launcher.published = {later: "", current: "", OLD: ""}
 	var asked := []
 	page.launcher.error = ""
 	check(not Page.is_mine(current) and page.installed_versions().is_empty(), "the version published with it is not on this PC: not shown as installed")
@@ -415,17 +416,17 @@ func _check_versions() -> void:
 	await stop(page.child)
 	await idle()
 	# Un launcher plus récent demandé par les notes du jeu : comparé au numéro du jeu publié avec le bureau, dit avec celui du launcher.
-	page.launcher.entries[NEXT] = {"title": "Essai", "points": ["Les mondes (launcher 0.1.3.99 ou plus) : ils changent de place."]}
+	page.launcher.entries[later] = {"title": "Essai", "points": ["Les mondes (launcher %s ou plus) : ils changent de place." % later]}
 	var wanted := []
 	page.options_wanted.connect(func() -> void: wanted.append(1))
-	page.play_version(NEXT)
+	page.play_version(later)
 	var words := words_of()
 	check(page.worlds.visible and words.contains("OrbMeka Bureau") and words.contains("Le tien est le %s" % Desk.APPS.launcher) and launched.size() == 1, "a version of the game that needs a newer launcher: refused, and said")
 	check(answer("Mettre à jour OrbMeka Bureau") and wanted == [1] and not page.worlds.visible, "the button leads to its own versions")
 	close_page()
 	# Dans le jeu, rien n'a changé.
 	Desk.forced = false
-	check(Page.is_mine(current) and not Page.is_mine(NEXT), "in the game: its own version is still itself")
+	check(Page.is_mine(current) and not Page.is_mine(later), "in the game: its own version is still itself")
 	Desk.forced = true
 
 # --- Lancer : quand le bureau peut se fermer ---
@@ -485,7 +486,7 @@ func _check_launch() -> void:
 
 func _check_playing() -> void:
 	var path := from_base("joue")
-	install(path, NEXT)
+	install(path, later)
 	make_page()
 	page.space_left = func(_path: String) -> int: return -1
 	var window := window_in(path, 77)
@@ -496,12 +497,12 @@ func _check_playing() -> void:
 		await idle()
 		check(gap(tree_of(path), before).is_empty() and words_of().contains("encore ouverte") and launched.is_empty(), "played in another window, %s: refused and said%s" % [label, gap(tree_of(path), before)])
 		page.worlds.close()
-	await refused.call(func() -> void: page.change_version(path, NEXT), "another version of the game")
-	await refused.call(func() -> void: page.play_version(NEXT), "« Jouer »")
+	await refused.call(func() -> void: page.change_version(path, later), "another version of the game")
+	await refused.call(func() -> void: page.play_version(later), "« Jouer »")
 	await refused.call(func() -> void: page.tick_old(true), "the box for old versions")
 	await refused.call(page.back_up, "saving everything")
 	page.can_zip()
-	await refused.call(func() -> void: page._make_zip({"path": path, "version": NEXT, "chosen": path, "go_on": "Jouer", "then": Callable(), "stay": page._fail}), "the zip")
+	await refused.call(func() -> void: page._make_zip({"path": path, "version": later, "chosen": path, "go_on": "Jouer", "then": Callable(), "stay": page._fail}), "the zip")
 	await refused.call(func() -> void: page.choose_world("x", true), "going back to a copy")
 	var other := Instances.create("", "Autre", current, Instances.FRESH)
 	var ids: Array = Copies.entries(Instances.index_of(path), true).map(func(each: Dictionary) -> Array: return [path, each.item.id, each.item.name])
@@ -522,7 +523,7 @@ func _check_playing() -> void:
 
 func _check_closing() -> void:
 	var path := from_base("ferme")
-	install(path, NEXT)
+	install(path, later)
 	install(path, current)
 	install(path, OLD)
 	Instances._note(path, {Instances.OLD_KEY: true})
@@ -559,11 +560,11 @@ func _check_closing() -> void:
 	check(Instances.version_of(path) == OLD and Instances.worlds_settled(path, OLD) and contents(path) == worlds, "closing while the version of the game changes: it is finished, each world is there")
 	check(opened == ["start"] and launched.is_empty() and seen.has(Page.TO_COPY) and page.wrong.is_empty(), "and nothing opens afterwards: %s" % str([opened, seen.keys()]))
 	page.closing = false
-	page.change_version(path, NEXT, "play")
+	page.change_version(path, later, "play")
 	page.closing = true
 	page._next = Callable()
 	await wait_for(func() -> bool: return page.thread == null and page.busy_with().is_empty())
-	check(Instances.version_of(path) == NEXT and Instances.worlds_settled(path, NEXT) and contents(path) == worlds, "the other way too, arranging included")
+	check(Instances.version_of(path) == later and Instances.worlds_settled(path, later) and contents(path) == worlds, "the other way too, arranging included")
 	# Rien de nouveau ne commence, même ce qui attendait son tour.
 	page.back_up()
 	page.download_version("0.1.3.8")
@@ -583,7 +584,7 @@ func _check_closing() -> void:
 
 func _check_failures() -> void:
 	var path := from_base("rate")
-	install(path, NEXT)
+	install(path, later)
 	make_page()
 	Instances.arrange_worlds(path, OLD)
 	Instances._note(path, {"version": OLD})

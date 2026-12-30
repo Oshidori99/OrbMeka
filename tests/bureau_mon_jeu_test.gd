@@ -267,8 +267,8 @@ func _play_through() -> void:
 	check(await game_open("home") and Instances.here == mine, "the other window closed, « Réessayer »: the game opens")
 	# Lancé avec « Jouer » par un launcher, dans une version plus récente : « Mon jeu » y passe, puis le jeu s'ouvre.
 	screen._play_after = true
-	await open_program("0.1.3.99")
-	await wait_for(func() -> bool: return Instances.version_of(mine) == "0.1.3.99")
+	await open_program("99.0")
+	await wait_for(func() -> bool: return Instances.version_of(mine) == "99.0")
 	check(await game_open("home") and Instances.here == mine, "a newer version: « Mon jeu » passes to it, then the game asked for opens")
 	check(world_names() == ["Lac", "Vallée"], "with its worlds")
 	check(old_files() == before, "and still nothing has changed in the OrbMeka folder")
