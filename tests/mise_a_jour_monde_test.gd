@@ -463,7 +463,7 @@ func _start(catalog: RefCounted, name: String) -> void:
 # Un vrai autre programme tient ce fichier, au plus 30 s ; rend son numéro.
 func _hold(path: String) -> int:
 	var sign := trial.path_join("tenu-%d.txt" % Time.get_ticks_usec())
-	var pid := OS.create_process("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", "$file = [IO.File]::Open('%s', 'Open', 'Read', 'None'); Set-Content -LiteralPath '%s' 'oui'; Start-Sleep 30" % [path.replace("'", "''"), sign.replace("'", "''")]])
+	var pid := OS.create_process("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", "$ErrorActionPreference = 'Stop'; for ($i = 0; -not $file; $i++) { try { $file = [IO.File]::Open('%s', 'Open', 'Read', 'None') } catch { if ($i -ge 40) { exit 1 }; Start-Sleep -Milliseconds 100 } }; Set-Content -LiteralPath '%s' 'oui'; Start-Sleep 30" % [path.replace("'", "''"), sign.replace("'", "''")]])
 	for turn in range(200):
 		if FileAccess.file_exists(sign):
 			return pid
