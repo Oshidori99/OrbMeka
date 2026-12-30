@@ -15,7 +15,8 @@ D'abord la série en cours, version par version ; puis le guide (« Lancer et ch
 4. Un monde existant : double-clic, Entrée ou **Ouvrir**. On peut le renommer, le dupliquer, le supprimer (confirmation demandée ; dans une instance, il va à la Poubelle), et en faire
    des **copies de sécurité**. À droite de son nom : la version du jeu qui l'a ouvert (vert : celle-ci, bleu : plus ancienne, ▲ : plus récente).
    Dans une instance en 0.1.3.4 ou plus : de vrais dossiers, avec leur chemin en haut, à la place des trois onglets.
-5. En jeu, la souris est prise ; **Échap** ouvre la pause et la libère (interrupteur « Le jeu continue pendant la pause » : non par défaut) ; **F1** ou « Retour aux mondes » quitte la partie.
+   Un monde d'une génération plus ancienne : **Mettre à jour ce monde** (0.1.4) en crée un nouveau, avec son inventaire, son carnet et sa fiche des animaux ; l'ancien ne change pas.
+5. En jeu, la souris est prise ; **Échap** ouvre la pause et la libère (interrupteur « Le jeu continue pendant la pause » : non par défaut) : Sauvegarder, Sauvegarder et quitter, Quitter sans sauvegarder ; **F1** quitte aussi la partie.
 
 Les menus marchent aussi au clavier : Tab, flèches, Entrée, Espace ; Échap revient en arrière.
 
@@ -24,7 +25,8 @@ Créatif, un exemple de chaque arbre, plante, rocher, matière du sol et animal,
 
 ## Mondes sauvegardés
 Un dossier par monde : user://mondes/<nom du monde>/ (détail des fichiers : CLAUDE.md, « Données joueur »). Seulement les
-changements par rapport à la graine. Sauvegarde : pause, retour aux mondes, fermeture (navigateur compris) et toutes les 45 s.
+changements par rapport à la graine. Sauvegarde automatique : pause, fermeture (navigateur compris) et toutes les minutes ; Paramètres → Paramètres généraux
+change ce temps (1 à 60 min), l'enlève du menu Échap ou l'éteint. « Quitter sans sauvegarder » revient à une sauvegarde de la partie : celle de l'ouverture ou une des 5 dernières (scripts/world/session_saves.gd).
 Un nom : 48 caractères au plus, jamais deux fois le même (dans une instance, l'explorateur de Windows peut en faire deux, dans deux dossiers). Un fichier illisible est gardé, jamais remplacé par du vide.
 Les mondes d'une ancienne génération vont dans « Versions sécurisées » : ils s'ouvrent toujours et ne changent jamais.
 Copies de sécurité : dans le dossier du monde, copies/<date> <heure> - version <X.Y.Z>/ (scripts/world/world_copies.gd).
