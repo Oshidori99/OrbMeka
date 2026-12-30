@@ -8,7 +8,7 @@ const GENERAL_PAGES := {
 	}],
 	# 0.1.4 (#197)
 	"Sauvegarde": ["reglage_sauvegarde", {
-		"Sauvegarde": {"keys": ["autosave", "autosave_minutes"], "help": ["", "Le monde ouvert s'enregistre tout seul, ou non.", "Oui : régulièrement, en ouvrant le menu Échap et en changeant de fenêtre. Oui, sauf dans le menu Échap : ouvrir ce menu n'enregistre rien. Non : seulement avec les boutons du menu Échap, et en fermant le jeu avec la croix de la fenêtre."]},
+		"Sauvegarde": {"keys": ["autosave", "autosave_minutes"], "help": ["", "Le monde ouvert s'enregistre tout seul, ou non.", "Oui : régulièrement, en ouvrant le menu Échap et en changeant de fenêtre. Oui, sauf dans le menu Échap : ouvrir ce menu n'enregistre rien. Non : seulement avec les boutons du menu Échap, et en quittant le monde (F1, croix de la fenêtre, à bout de forces)."]},
 	}],
 	# 0.0.8.1 (#205) : choix proposé à la création d'un monde ; chaque monde garde le sien (Paramètres → Monde).
 	"Survie": ["reglage_survie", {
