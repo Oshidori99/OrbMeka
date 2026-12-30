@@ -1,5 +1,5 @@
 extends SceneTree
-# 0.1.4 (#196) : le menu Échap, « Quitter sans sauvegarder » avec plusieurs sauvegardes, puis avec une seule, et le menu d'un monde pas encore enregistré. Fenêtre hors
+# 0.1.4 (#196) : le menu Échap, « Quitter sans sauvegarder » : ce qui est proposé d'office, ne rien perdre, plus loin en arrière, puis une seule sauvegarde. Fenêtre hors
 # écran, sans clavier ni souris ; une instance d'essai, rien du joueur :
 #   & '<Godot>' --path . --position 20000,20000 --resolution 1280x720 --script res://tools/capture_quitter.gd -- <dossier> [dark ou light seulement] [800x450]
 const Essais = preload("res://tools/essais.gd")
@@ -62,7 +62,7 @@ func _in(mode: String) -> void:
 	var app: Control = load("res://scenes/main.tscn").instantiate()
 	app.settings = load("res://scripts/menus/user_settings.gd").new(place.path_join("reglages.json"))
 	app.settings.values.theme_mode = mode
-	app.settings.values.autosave = "no_pause"
+	app.settings.values.autosave = "on"
 	app.catalog = Tree_.new(data.path_join(Folders.LIST))
 	var item: Dictionary = app.catalog.create_world("Vallée des érables", "42", Catalog.MODE_DEFAULT, false, Generation.defaults())
 	root.add_child(app)
@@ -75,19 +75,23 @@ func _in(mode: String) -> void:
 	for kind: String in [Saves.AUTO, Saves.AUTO, Saves.ASKED, Saves.AUTO]:
 		world.day_time += 1.0
 		world.save_now(kind)
+	world.day_time += 1.0
+	app.pause_game()
 	saves.settle()
 	# Comme après 50 minutes de jeu.
 	var now := Time.get_unix_time_from_system()
-	var ages := [50, 34, 19, 9, 4]
+	var ages := [50, 34, 19, 9, 4, 0]
 	for index in range(saves.saves.size()):
 		saves.saves[index].instant = now - ages[index] * 60.0
 		saves.saves[index].date = Time.get_datetime_string_from_unix_time(int(now) - ages[index] * 60 + int(Time.get_time_zone_from_system().bias) * 60, true)
-	world.saved_instant = now - 240.0
-	app.pause_game()
+		saves.saves[index].jeu = (50 - ages[index]) * 60.0
+	world.played = 3000.0
 	await shot("menu-echap" + look + suffix)
 	app.pause_saves.open_page()
-	await shot("quitter-la-derniere" + look + suffix)
-	app.pause_saves.rows.get_child(2).pressed.emit()
+	await shot("quitter-propose" + look + suffix)
+	app.pause_saves.rows.get_child(0).pressed.emit()
+	await shot("quitter-ne-rien-perdre" + look + suffix)
+	app.pause_saves.rows.get_child(3).pressed.emit()
 	await shot("quitter-plus-ancienne" + look + suffix)
 	saves.saves.resize(1)
 	app.pause_saves.open_page()

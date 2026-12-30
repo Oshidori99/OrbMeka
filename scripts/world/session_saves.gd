@@ -22,7 +22,8 @@ const KEPT := 5
 const OPENING := "ouverture"
 const AUTO := "auto"
 const ASKED := "demande"
-# En ouvrant le menu Échap ou en changeant de fenêtre : une nouvelle remplace la précédente si elle a moins de SOON secondes, sinon elles chasseraient les autres.
+# En ouvrant le menu Échap ou en changeant de fenêtre. De deux à moins de SOON secondes de jeu l'une de l'autre, la plus ancienne s'en va quand il en vient une
+# troisième, sinon elles chasseraient les autres ; jamais plus tôt : c'est peut-être celle d'avant le menu, où « Quitter sans sauvegarder » revient.
 const PASSING := "passage"
 const SOON := 60.0
 # Un fichier tenu un instant par un antivirus.
@@ -46,7 +47,12 @@ var saves: Array = []
 var failed := false
 var last_error := ""
 
+# Le menu Échap ouvert en ce moment (1, 2, 3…) ; 0 : on joue. Chaque sauvegarde dit pendant lequel elle s'est faite.
+var menu := 0
+var _menus := 0
+
 var _thread: Thread
+var _asked := {}
 var _now := {}
 var _stop := false
 var _next := 1
@@ -79,17 +85,42 @@ static func _threads() -> bool:
 
 # --- Faire une sauvegarde ---
 
-# Le monde vient d'être enregistré (ou, à l'ouverture, rien n'y a encore été écrit) : ses fichiers, tels qu'ils sont.
-func point(kind: String) -> void:
+# Le monde vient d'être enregistré (ou, à l'ouverture, rien n'y a encore été écrit) : ses fichiers, tels qu'ils sont. played : secondes jouées dans cette partie.
+func point(kind: String, played := 0.0) -> void:
 	settle()
 	var item: Dictionary = line.call()
-	_now = {"kind": kind, "instant": Time.get_unix_time_from_system(), "date": Time.get_datetime_string_from_system(false, true), "line": item.duplicate(true), "step": 0, "at": 0, "files": {}, "size": 0}
+	_asked = {"kind": kind, "instant": Time.get_unix_time_from_system(), "date": Time.get_datetime_string_from_system(false, true), "line": item.duplicate(true), "played": played, "menu": menu}
+	again()
+
+# La dernière demandée, ratée, essayée encore : le monde n'a pas changé depuis.
+func again() -> void:
+	settle()
+	_now = _asked.merged({"step": 0, "at": 0, "files": {}, "size": 0})
 	_stop = false
 	if _threads():
 		_thread = Thread.new()
 		if _thread.start(_run, Thread.PRIORITY_LOW) != OK:
 			_thread = null
 			_run()
+
+func menu_opens() -> void:
+	if menu == 0:
+		_menus += 1
+		menu = _menus
+
+func menu_closes() -> void:
+	menu = 0
+
+# Faite toute seule pendant que le menu Échap ouvert en ce moment l'est.
+func by_menu(save: Dictionary) -> bool:
+	return menu > 0 and int(save.menu) == menu and save.genre != ASKED
+
+# Celle que « Quitter sans sauvegarder » propose (choix de l'utilisateur) : la dernière d'avant ce menu, ou celle qu'il vient d'y demander ; sinon l'ouverture.
+func before_menu() -> Dictionary:
+	for index in range(saves.size() - 1, 0, -1):
+		if not by_menu(saves[index]):
+			return saves[index]
+	return saves[0] if not saves.is_empty() else {}
 
 func busy() -> bool:
 	return _thread.is_alive() if _thread != null else not _now.is_empty()
@@ -222,7 +253,7 @@ func _keep(path: String, sum: String) -> bool:
 func _finish() -> void:
 	var item: Dictionary = _now.line
 	var note := {"format": FORMAT, "numero": _next, "genre": _now.kind, "instant": _now.instant, "date": _now.date, "version": Copies.WorldMetadata.game_version(), "id": item.get("id", ""),
-		"monde": item.get("name", ""), "taille": _now.size, "ligne": item, "fichiers": _now.files}
+		"monde": item.get("name", ""), "taille": _now.size, "ligne": item, "jeu": _now.played, "menu": _now.menu, "fichiers": _now.files}
 	var place := root.path_join(str(_next))
 	DirAccess.make_dir_recursive_absolute(_full(place))
 	var path := place.path_join(NOTE)
@@ -234,11 +265,10 @@ func _finish() -> void:
 	if file == null or FileAccess.get_md5(path + ".tmp") != text.md5_text() or DirAccess.rename_absolute(_full(path + ".tmp"), _full(path)) != OK:
 		_give_up()
 		return
-	var last: Dictionary = saves.back() if saves.size() > 1 else {}
 	if _now.kind == OPENING:
 		saves = []
-	elif _now.kind == PASSING and last.get("genre") == PASSING and absf(_now.instant - float(last.instant)) < SOON:
-		saves.pop_back()
+	else:
+		_make_room(note)
 	saves.append(note)
 	while saves.size() > KEPT + 1:
 		saves.remove_at(1)
@@ -246,6 +276,16 @@ func _finish() -> void:
 	failed = false
 	_now = {}
 	_sweep_root()
+
+func _make_room(note: Dictionary) -> void:
+	# Le jeu peut continuer derrière le menu : une seule faite toute seule par menu, sinon elles chasseraient celles d'avant.
+	if saves.size() > 1 and note.genre != ASKED and saves.back().genre != ASKED and note.menu > 0 and saves.back().menu == note.menu:
+		saves.pop_back()
+	if saves.size() < 3 or (note.menu > 0 and saves.back().menu == note.menu):
+		return
+	var older: Dictionary = saves[-2]
+	if older.genre == PASSING and saves.back().genre == PASSING and saves.back().jeu - older.jeu < SOON:
+		saves.erase(older)
 
 # Les numéros et les contenus dont plus aucune sauvegarde ne se sert.
 func _sweep_root() -> void:
@@ -266,6 +306,21 @@ func _sweep_root() -> void:
 # Celles qui sont plus récentes : supprimées si l'on revient à celle-là.
 func newer_than(save: Dictionary) -> Array:
 	return saves.filter(func(each: Dictionary) -> bool: return each.numero > save.numero)
+
+# Celles qu'il faut mettre à la Poubelle pour revenir à celle-ci : une seule fois chaque contenu, et pas ce qui est déjà pareil à elle.
+func thrown(save: Dictionary) -> Array:
+	var seen := [_contents(save)]
+	return newer_than(save).filter(func(each: Dictionary) -> bool:
+		var what := _contents(each)
+		var fresh := not what in seen
+		seen.append(what)
+		return fresh)
+
+static func _contents(save: Dictionary) -> Dictionary:
+	var result := {}
+	for file: String in save.fichiers:
+		result[file] = save.fichiers[file][0]
+	return result
 
 # Le monde est-il déjà exactement comme cette sauvegarde ?
 func same_as(save: Dictionary) -> bool:
@@ -315,7 +370,7 @@ func start_back(index_path: String, save: Dictionary) -> bool:
 	_copied = 0
 	_stop = false
 	var gone := newer_than(save)
-	_back = {"at": at, "save": save, "gone": gone, "trash": gone if TrashBin.takes(data) else [], "ok": false, "same": false}
+	_back = {"at": at, "save": save, "gone": gone, "trash": thrown(save) if TrashBin.takes(data) else [], "ok": false, "same": false}
 	_back.total = maxi((_back.trash + [save]).reduce(func(sum: int, each: Dictionary) -> int: return sum + each.fichiers.size(), 0), 1)
 	if _threads():
 		_thread = Thread.new()

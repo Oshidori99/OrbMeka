@@ -575,7 +575,7 @@ func _entry() -> void:
 		tested.terrain.set_density(Vector3i(6, -2, 6), SmoothTerrain.DUG)
 		tested._refresh_terrain([Vector3i(6, -2, 6)])
 		app.pause_game()
-		check(app.pause_leave_button.text == "Retour à l'accueil" and app.pause_leave_button.visible and not app.pause_saves.save_button.visible and not app.pause_saves.leave_button.visible, "visit %d: the pause menu says where it leads" % visit)
+		check(app.pause_leave_button.text == "Retour à l'accueil" and app.pause_leave_button.visible and not app.pause_saves.save_button.is_visible_in_tree() and not app.pause_saves.leave_button.is_visible_in_tree(), "visit %d: the pause menu says where it leads" % visit)
 		app.open_world_info()
 		check(app.info_text.text.contains("mur invisible"), "visit %d: its own information" % visit)
 		app.set_world_game_mode("survival")

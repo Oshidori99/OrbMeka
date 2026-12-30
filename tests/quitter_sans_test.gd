@@ -40,7 +40,7 @@ func _run() -> void:
 		_be_killed(args[1], args[2])
 		return
 	var real := [Instances.common, Instances.root, Launcher.root]
-	for part: Callable in [_points, _quick, _back, _nothing_to_do, _refused, _killed, _web, _places, _gone_worlds, _measure, _measure_big]:
+	for part: Callable in [_points, _before, _quick, _back, _nothing_to_do, _refused, _full_disk, _killed, _web, _places, _gone_worlds, _measure, _measure_big]:
 		if (not args.is_empty() and not part.get_method() in args) or (args.is_empty() and part == _measure_big):
 			continue
 		print("--- %s (%d s)" % [part.get_method(), Time.get_ticks_msec() / 1000])
@@ -163,7 +163,7 @@ func _points() -> void:
 	# Le menu Échap et la fenêtre quittée ne chassent pas les autres.
 	for turn in range(4):
 		_save(saves, "passage %d" % turn, Saves.PASSING)
-	check(_numbers(saves) == [1, 5, 6, 7, 8, 12] and saves.saves.back().genre == Saves.PASSING, "four times the menu in a minute: only one more: %s" % [_numbers(saves)])
+	check(_numbers(saves) == [1, 6, 7, 8, 11, 12] and saves.saves.back().genre == Saves.PASSING, "four times the menu in a minute: only the last two: %s" % [_numbers(saves)])
 	# Un .tmp et une sauvegarde à moitié faite.
 	DirAccess.make_dir_recursive_absolute(saves.root.path_join("13"))
 	_write(saves.root.path_join(Saves.CONTENTS).path_join("abc.tmp"), "moitié")
@@ -171,6 +171,61 @@ func _points() -> void:
 	saves.settle()
 	check(_numbers(saves) == [14] and _on_disk(saves) == [14] and _whole(saves), "opened again: made anew, the old ones and the drafts are gone: %s" % [_on_disk(saves)])
 	check(_files(folder).keys().all(func(name: String) -> bool: return saves.saves[0].fichiers.has(name)), "every file is in it")
+
+# Où « Quitter sans sauvegarder » revient d'office (choix de l'utilisateur) : avant le menu Échap ouvert en ce moment.
+func _before() -> void:
+	var saves := _open()
+	saves.settle()
+	saves.menu_opens()
+	_step(saves, Saves.PASSING, 30.0)
+	check(int(saves.before_menu().numero) == 1, "only the one this menu made: the opening")
+	saves.menu_closes()
+	_step(saves, Saves.AUTO, 60.0)
+	saves.menu_opens()
+	_step(saves, Saves.PASSING, 90.0)
+	check(_numbers(saves) == [1, 2, 3, 4] and int(saves.before_menu().numero) == 3, "the last one before this menu")
+	# Une autre fenêtre pendant qu'il est ouvert, le jeu qui continue derrière : une seule, quoi qu'il arrive.
+	for kind: String in [Saves.PASSING, Saves.AUTO, Saves.AUTO, Saves.AUTO, Saves.AUTO, Saves.AUTO, Saves.PASSING]:
+		_step(saves, kind, 90.0)
+	check(_numbers(saves) == [1, 2, 3, 11] and int(saves.before_menu().numero) == 3 and saves.by_menu(saves.saves.back()), "whatever this menu saves by itself: one, never in place of those before: %s" % [_numbers(saves)])
+	_step(saves, Saves.ASKED, 90.0)
+	check(int(saves.before_menu().numero) == 12, "the one the player asked for in this menu")
+	_step(saves, Saves.PASSING, 90.0)
+	check(int(saves.before_menu().numero) == 12 and saves.saves.size() == 6, "still that one after another window")
+	saves.menu_closes()
+	check(int(saves.before_menu().numero) == 13, "the menu closed: simply the last one")
+	# Échap, reprendre, jouer 40 s, Échap : la première est toujours là ; elle ne part qu'à la troisième.
+	saves = _open()
+	saves.settle()
+	var first := int(saves.saves[0].numero)
+	for turn in range(1, 5):
+		saves.menu_opens()
+		_step(saves, Saves.PASSING, 40.0 * turn)
+		check(int(saves.before_menu().numero) == first + turn - 1 and saves.saves.size() == (2 if turn == 1 else 3), "menu %d, 40 s of play later: back to the one before, %s" % [turn, _numbers(saves)])
+		saves.menu_closes()
+	saves.menu_opens()
+	_step(saves, Saves.PASSING, 400.0)
+	saves.menu_closes()
+	saves.menu_opens()
+	_step(saves, Saves.PASSING, 800.0)
+	check(_numbers(saves) == [first, first + 4, first + 5, first + 6], "far apart: all of them stay: %s" % [_numbers(saves)])
+	# Rien ne change entre deux : une seule dans la Poubelle ; et rien du tout si elles sont pareilles à celle où l'on revient.
+	saves = _open()
+	saves.settle()
+	saves.point(Saves.ASKED)
+	saves.settle()
+	saves.point(Saves.PASSING)
+	saves.settle()
+	check(saves.newer_than(saves.saves[0]).size() == 2 and saves.thrown(saves.saves[0]).is_empty() and saves.go_back(data.path_join(Folders.LIST), saves.saves[0]) and _in_trash().is_empty() and _numbers(saves).size() == 1, "saves just like it: nothing goes in the bin")
+	var other := _save(saves, "autre")
+	saves.point(Saves.PASSING)
+	saves.settle()
+	check(saves.go_back(data.path_join(Folders.LIST), saves.saves[0]) and _in_trash() == [other], "twice the same: once in the bin")
+
+func _step(saves: Saves, kind: String, played: float) -> void:
+	_play("%s %s %d" % [kind, played, checks + randi() % 100000])
+	saves.point(kind, played)
+	saves.settle()
 
 # Deux changements dans la même seconde, de la même taille : l'heure du fichier ne suffit pas.
 func _quick() -> void:
@@ -253,6 +308,38 @@ func _refused() -> void:
 	var away := place.path_join("ailleurs")
 	DirAccess.rename_absolute(folder, away)
 	check(not saves.go_back(data.path_join(Folders.LIST), saves.saves[0]) and not DirAccess.dir_exists_absolute(folder) and _in_trash().is_empty(), "the world is gone: nothing is made again: " + saves.last_error)
+
+# Plus de place : imité par ce qui rend la même erreur au jeu, un fichier à la place du dossier où il écrit.
+func _full_disk() -> void:
+	# Pendant une sauvegarde de la partie : le monde, lui, est déjà enregistré.
+	var saves := _open()
+	saves.settle()
+	var opening := _files(folder)
+	var contents: String = saves.root.path_join(Saves.CONTENTS)
+	DirAccess.rename_absolute(contents, contents + "-parti")
+	_write(contents, "plein")
+	var now := _save(saves, "un")
+	check(saves.failed and _numbers(saves) == [1] and _files(folder) == now, "no room for a save of the game: the world is whole, the saves before are kept")
+	DirAccess.remove_absolute(contents)
+	DirAccess.rename_absolute(contents + "-parti", contents)
+	saves.point(Saves.PASSING)
+	saves.settle()
+	check(not saves.failed and _numbers(saves) == [1, 2] and _whole(saves), "room again: made")
+	var second := _save(saves, "deux")
+	# Pendant le retour, en préparant à côté.
+	_write(saves.root.path_join(Saves.READY), "plein")
+	check(not saves.go_back(data.path_join(Folders.LIST), saves.saves[0]) and saves.last_error == Saves.NOT_BACK and _files(folder) == second and _in_trash().is_empty() and _numbers(saves) == [1, 2, 3], "no room to prepare: nothing changed: " + saves.last_error)
+	DirAccess.remove_absolute(saves.root.path_join(Saves.READY))
+	# La Poubelle ne peut rien recevoir.
+	_write(TrashBin.game_folder(), "plein")
+	check(not saves.go_back(data.path_join(Folders.LIST), saves.saves[0]) and not saves.last_error.is_empty() and _files(folder) == second and _numbers(saves) == [1, 2, 3], "no room in the bin: nothing changed: " + saves.last_error)
+	DirAccess.remove_absolute(TrashBin.game_folder())
+	# Le dossier du monde ne peut pas s'échanger.
+	_write(Copies.home(folder).get_base_dir(), "plein")
+	var done: bool = saves.go_back(data.path_join(Folders.LIST), saves.saves[0])
+	check(_files(folder) == (opening if done else second), "the folders cannot be swapped: whole, as before or as after (%s): %s" % [done, saves.last_error])
+	_read_list()
+	check(catalog.worlds.size() == 1 and catalog.blocked.is_empty(), "and the world is in the list")
 
 # --- Arrêté net ---
 

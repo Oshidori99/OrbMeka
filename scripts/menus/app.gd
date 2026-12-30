@@ -1768,6 +1768,8 @@ func pause_game() -> void:
 
 # 0.1.4 (#197, choix de l'utilisateur) : ouvrir le menu Échap n'enregistre que sur « Oui » (ou sur le Web, où tout s'enregistre toujours aussitôt).
 func _save_for_pause() -> void:
+	if active_world.get("saves") is RefCounted:
+		active_world.saves.menu_opens()
 	if active_world.autosave_mode == "on" or on_web:
 		active_world.save_now(PauseSaves.Saves.PASSING)
 
@@ -1807,6 +1809,8 @@ func _close_menu() -> void:
 	page = "playing"
 	get_tree().paused = false
 	active_world.menu_open = false
+	if active_world.get("saves") is RefCounted:
+		active_world.saves.menu_closes()
 
 func open_history() -> void:
 	if is_instance_valid(active_world):

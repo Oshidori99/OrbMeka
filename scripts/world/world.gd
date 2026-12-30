@@ -1119,6 +1119,9 @@ const Saves = preload("res://scripts/world/session_saves.gd")
 var saves: RefCounted
 # Quand ce monde a été enregistré pour la dernière fois (heure universelle) ; 0 : pas encore dans cette partie.
 var saved_instant := 0.0
+# Secondes jouées dans cette partie, sans le temps passé dans les menus ; et combien au dernier enregistrement.
+var played := 0.0
+var saved_played := 0.0
 var _point_time := 0.0
 # Le joueur choisit une sauvegarde où revenir (app.gd : show_page) : le jeu peut continuer derrière, aucune nouvelle ne vient chasser celles qu'il voit.
 var saves_wait := false
@@ -1242,9 +1245,10 @@ func save_now(kind := "") -> bool:
 		# Web : l'enregistrement de chaque changement n'est pas une sauvegarde où revenir.
 		if saves == null or not kind.is_empty():
 			saved_instant = Time.get_unix_time_from_system()
+			saved_played = played
 		if saves != null and not kind.is_empty():
 			saves.folder = save_folder
-			saves.point(kind)
+			saves.point(kind, played)
 			_point_time = 0.0
 	else:
 		_notify(save_error)
@@ -2242,6 +2246,8 @@ func _process(delta: float) -> void:
 	_update_ball(delta)
 	# Sauvegarde régulière (petits fichiers, seulement les zones modifiées : pas de saccade).
 	played_since_save += delta
+	if not menu_open:
+		played += delta
 	_step_regrow(delta)
 	_step_stuck_spears(delta)
 	_step_notebook()
@@ -2422,6 +2428,8 @@ func _process_measured(delta: float) -> void:
 	_update_ball(delta)
 	at = _perf_next("animaux", at)
 	played_since_save += delta
+	if not menu_open:
+		played += delta
 	_step_regrow(delta)
 	at = _perf_next("repousse", at)
 	_step_stuck_spears(delta)

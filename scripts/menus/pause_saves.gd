@@ -8,9 +8,9 @@ const PAGE := "quit_unsaved"
 # « il y a 4 min » : relu de temps en temps, seulement tant que le menu est ouvert ; rien à chaque image.
 const AGAIN := 15.0
 const NOT_SAVED := "Pas enregistré. %s"
-const GONE_FOR_GOOD := "%s pour de bon."
 
 var app: Control
+var group: VBoxContainer
 var save_button: Button
 var save_leave_button: Button
 var leave_button: Button
@@ -33,14 +33,18 @@ var _timer: Timer
 # --- Le menu Échap ---
 
 func build(page: Node) -> void:
-	save_button = _line("Sauvegarder", "pause_sauvegarder", page, save)
-	save_leave_button = _line("Sauvegarder et quitter", "pause_sauvegarder_quitter", page, save_and_leave)
-	leave_button = _line("Quitter sans sauvegarder", "pause_quitter_sans", page, open_page)
+	# Serrés : le menu tient en entier dans une fenêtre de 1280 × 720, même en Créatif.
+	group = VBoxContainer.new()
+	app._sep(group, 8)
+	page.add_child(group)
+	save_button = _line("Sauvegarder", "pause_sauvegarder", group, save)
+	save_leave_button = _line("Sauvegarder et quitter", "pause_sauvegarder_quitter", group, save_and_leave)
+	leave_button = _line("Quitter sans sauvegarder", "pause_quitter_sans", group, open_page)
 	last_label = app._text_label()
 	last_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	last_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	last_label.theme_type_variation = "OrbNote"
-	page.add_child(last_label)
+	group.add_child(last_label)
 	_timer = Timer.new()
 	_timer.wait_time = AGAIN
 	_timer.timeout.connect(_say_last)
@@ -54,8 +58,7 @@ func _line(words: String, image: String, parent: Node, action: Callable) -> Butt
 # Le menu Échap s'ouvre. Dans le monde de test, rien ne s'enregistre : un seul bouton, pour en sortir (app.gd : pause_leave_button).
 func opened() -> void:
 	var kept: bool = not app.in_test_world()
-	for each: Control in [save_button, save_leave_button, leave_button, last_label]:
-		each.visible = kept
+	group.visible = kept
 	app.pause_leave_button.visible = not kept
 	_say_last()
 	_timer.start()
@@ -122,9 +125,9 @@ func open_page() -> void:
 	var kept := []
 	if world.saves != null:
 		world.saves.settle()
-		# La dernière n'a pas pu se copier (un antivirus) : essayée une fois de plus ; le monde n'a pas changé depuis.
+		# La dernière n'a pas pu se copier (un antivirus) : essayée une fois de plus.
 		if world.saves.failed:
-			world.saves.point(Saves.PASSING)
+			world.saves.again()
 			world.saves.settle()
 		if not world.saves.failed:
 			kept = world.saves.saves.duplicate()
@@ -132,20 +135,20 @@ func open_page() -> void:
 		rows.remove_child(each)
 		each.queue_free()
 	kept.reverse()
-	var group := ButtonGroup.new()
+	var one := ButtonGroup.new()
 	for save: Dictionary in kept:
 		var button: Button = app._button(_words(save, kept), rows, _choose.bind(save))
 		button.theme_type_variation = "OrbTab"
 		button.toggle_mode = true
-		button.button_group = group
+		button.button_group = one
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	# Une seule : rien à choisir.
 	rows.visible = kept.size() > 1
 	back_to.visible = kept.size() > 1
 	if not kept.is_empty():
-		_choose(kept[0])
+		_choose(world.saves.before_menu())
 	else:
-		message.text = _lost(world.saved_instant)
+		message.text = _lost(world.played - world.saved_played, "la dernière sauvegarde" if world.saved_instant > 0.0 else "")
 		note.text = "Le monde revient à cette sauvegarde." if world.saved_instant > 0.0 else "Le monde revient comme à son ouverture."
 	confirm_button.show()
 	cancel_button.show()
@@ -153,13 +156,22 @@ func open_page() -> void:
 	app.show_page(PAGE)
 	cancel_button.grab_focus()
 
-static func _lost(since: float) -> String:
-	return "Ce que tu as fait depuis la dernière sauvegarde (%s) est perdu." % Saves.ago(since) if since > 0.0 else "Ce que tu as fait depuis l'ouverture du monde est perdu."
+# Ce qui part, en temps de jeu (sans celui passé dans les menus). since vide : tout, depuis l'ouverture du monde.
+static func _lost(seconds: float, since: String) -> String:
+	var minutes := floori(seconds / 60.0)
+	var time := "moins d'une minute de jeu"
+	if minutes >= 60:
+		time = "%d h %02d de jeu" % [minutes / 60, minutes % 60]
+	elif minutes >= 1:
+		time = "%d min de jeu" % minutes
+	return "Tu perds toute cette partie : %s." % time if since.is_empty() else "Tu perds %s, depuis %s." % [time, since]
 
-static func _words(save: Dictionary, kept: Array) -> String:
+func _words(save: Dictionary, kept: Array) -> String:
 	var words := "%s · %s" % [Saves.hour(save), Saves.ago(float(save.instant))]
 	if save.genre == Saves.OPENING:
-		return words + " · à l'ouverture"
+		return words + " · au début de la partie"
+	if app.active_world.saves.by_menu(save):
+		return words + (" · en ouvrant ce menu" if save.genre == Saves.PASSING else " · pendant ce menu")
 	return words + " · la dernière" if save == kept[0] else words
 
 # Revenir à celle-là : les plus récentes ont une corbeille.
@@ -173,13 +185,19 @@ func _choose(save: Dictionary) -> void:
 		button.set_pressed_no_signal(index == gone)
 		app._put_icon(button, MenuImages.texture("launcher_corbeille" if index < gone else "reglage_sauvegarde"))
 		button.modulate.a = 0.6 if index < gone else 1.0
-	if save.genre == Saves.OPENING:
-		message.text = "Tout ce que tu as fait depuis l'ouverture du monde (%s) est perdu." % Saves.ago(float(save.instant))
-	else:
-		message.text = "Ce que tu as fait depuis %s (%s) est perdu." % [Saves.hour(save), Saves.ago(float(save.instant))]
+	var seconds: float = app.active_world.played - float(save.jeu)
+	message.text = "Tu ne perds rien de ce que tu as joué." if saves.menu > 0 and int(save.menu) == saves.menu and seconds < 1.0 else _lost(seconds, "" if save.genre == Saves.OPENING else Saves.hour(save))
 	note.visible = gone > 0
-	if gone > 0:
-		note.text = ("1 sauvegarde supprimée. " if gone == 1 else "%d sauvegardes supprimées. " % gone) + (TrashBin.question(TrashBin.SAVE, gone) if TrashBin.takes(saves.data) else GONE_FOR_GOOD % ("Elle l'est" if gone == 1 else "Elles le sont"))
+	if gone == 0:
+		return
+	var many := gone > 1
+	note.text = "%d sauvegardes supprimées" % gone if many else "1 sauvegarde supprimée"
+	if not TrashBin.takes(saves.data):
+		note.text += ", pour de bon."
+	elif saves.thrown(save).is_empty():
+		note.text += ", pareilles à celle-ci." if many else ", pareille à celle-ci."
+	else:
+		note.text += ". " + TrashBin.question(TrashBin.SAVE, gone)
 
 # Le monde se ferme d'abord, sans rien écrire ; ensuite seulement ses fichiers reviennent en arrière.
 func leave() -> void:

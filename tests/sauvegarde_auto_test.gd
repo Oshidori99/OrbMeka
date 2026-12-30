@@ -11,6 +11,7 @@ const Saves = preload("res://scripts/world/session_saves.gd")
 const TrashBin = preload("res://scripts/launcher/trash_bin.gd")
 const Instances = preload("res://scripts/launcher/instances.gd")
 const Launcher = preload("res://scripts/menus/launcher.gd")
+const GONE := "1234567890"
 var place := ""
 var data := ""
 var app: Control
@@ -34,7 +35,7 @@ func _initialize() -> void:
 func _run() -> void:
 	root.size = Vector2i(1280, 720)
 	var real := [Instances.common, Instances.root, Launcher.root]
-	for part: Callable in [_choices, _buttons, _main_game]:
+	for part: Callable in [_choices, _buttons, _before_the_menu, _main_game]:
 		print("--- %s (%d s)" % [part.get_method(), Time.get_ticks_msec() / 1000])
 		await _fresh(part != _main_game)
 		await part.call()
@@ -66,9 +67,17 @@ func _fresh(instance: bool) -> void:
 	var item: Dictionary = app.catalog.create_world("Lac", "42", Catalog.MODE_DEFAULT, false, Generation.defaults())
 	id = item.id
 	folder = app.catalog.world_folder(id)
+	# Les sauvegardes de partie de ce monde, et celles d'un monde qui n'est plus là.
+	for each: String in [id, GONE]:
+		_write(data.path_join(Saves.FOLDER).path_join(each).path_join("1").path_join(Saves.NOTE), "{}")
 	root.add_child(app)
 	current_scene = app
 	await process_frame
+	await process_frame
+	var there := Array(DirAccess.get_directories_at(data.path_join(Saves.FOLDER)))
+	check(there == [id] if instance else there.size() == 2, "at the start: only the saves of a world that left go away, and nothing is touched in the old organisation (%d there)" % there.size())
+	if not instance:
+		Store.delete_folder(data.path_join(Saves.FOLDER))
 
 func _write(path: String, text: String) -> void:
 	if not Essais.dedans(path, place):
@@ -214,7 +223,7 @@ func _buttons() -> void:
 	_change()
 	app.pause_game()
 	menu.leave_button.pressed.emit()
-	check(not menu.rows.visible and not menu.back_to.visible and not menu.note.visible and menu.message.text.contains("ouverture"), "only the opening: no list, only what is lost: " + menu.message.text)
+	check(not menu.rows.visible and not menu.back_to.visible and not menu.note.visible and menu.message.text.contains("toute cette partie"), "only the opening: no list, only what is lost: " + menu.message.text)
 	menu.confirm_button.pressed.emit()
 	await _until_page("home")
 	check(_files(folder) == first and app.page == "home" and DirAccess.get_directories_at(TrashBin.game_folder()).size() == 1, "nothing was saved, nothing more in the bin")
@@ -226,6 +235,76 @@ func _buttons() -> void:
 	check(_written() and app.page == "home" and not is_instance_valid(app.active_world), "« Sauvegarder et quitter »: saved, back home")
 	await process_frame
 	check(opening.has("monde.json") and app.catalog.worlds.size() == 1, "still one world")
+
+# Réglé sur « Oui » : ouvrir le menu enregistre, et « Quitter sans sauvegarder » annule vraiment (choix de l'utilisateur) ; « Oui, sauf dans le menu Échap ».
+func _before_the_menu() -> void:
+	await _open("on")
+	var menu: Node = app.pause_saves
+	var world: Node3D = app.active_world
+	world.played = 600.0
+	_change()
+	world.save_now(Saves.AUTO)
+	_kinds()
+	var before := _files(folder)
+	world.played = 850.0
+	_change()
+	app.pause_game()
+	check(_written() and _kinds() == [Saves.OPENING, Saves.AUTO, Saves.PASSING], "the menu saves, as chosen")
+	app._notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	world._process(5.0)
+	check(_kinds() == [Saves.OPENING, Saves.AUTO, Saves.PASSING] and world.played == 850.0, "another window meanwhile: no more of them; the time in the menu is not play")
+	menu.leave_button.pressed.emit()
+	check(menu.chosen.genre == Saves.AUTO and menu.rows.get_child(1).button_pressed and menu.message.text == "Tu perds 4 min de jeu, depuis %s." % Saves.hour(menu.chosen), "the one before the menu is chosen, and what is lost is said: " + menu.message.text)
+	check(menu.rows.get_child(0).text.ends_with("en ouvrant ce menu"), "the menu's own comes first: " + menu.rows.get_child(0).text)
+	menu.rows.get_child(0).pressed.emit()
+	check(menu.message.text == "Tu ne perds rien de ce que tu as joué." and not menu.note.visible, "one click to lose nothing: " + menu.message.text)
+	menu.cancel_button.pressed.emit()
+	menu.save_button.pressed.emit()
+	menu.leave_button.pressed.emit()
+	check(menu.chosen.genre == Saves.ASKED and menu.message.text == "Tu ne perds rien de ce que tu as joué.", "saved in this menu by the player: that one")
+	var asked: Dictionary = menu.chosen
+	menu.cancel_button.pressed.emit()
+	app._notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	check(_kinds().back() == Saves.PASSING and world.saves.thrown(asked).is_empty(), "another window after it: the very same world, nothing for the bin")
+	# Reprendre, jouer 40 s, Échap : celle d'avant est encore là.
+	app.resume_game()
+	world.played = 890.0
+	_change()
+	app.pause_game()
+	menu.leave_button.pressed.emit()
+	check(menu.chosen.genre == Saves.PASSING and not world.saves.by_menu(menu.chosen) and menu.message.text.begins_with("Tu perds moins d'une minute de jeu"), "40 s later: " + menu.message.text)
+	menu.cancel_button.pressed.emit()
+	app.resume_game()
+	world.played = 920.0
+	_change()
+	app.pause_game()
+	menu.leave_button.pressed.emit()
+	check(menu.chosen.genre == Saves.PASSING and not world.saves.by_menu(menu.chosen) and menu.message.text.begins_with("Tu perds moins d'une minute de jeu"), "and again: the one of the menu before: " + menu.message.text)
+	for index in range(menu.rows.get_child_count()):
+		if world.saves.saves[-1 - index].genre == Saves.AUTO:
+			menu.rows.get_child(index).pressed.emit()
+	check(menu.message.text.begins_with("Tu perds 5 min de jeu"), "further back: " + menu.message.text)
+	menu.confirm_button.pressed.emit()
+	await _until_page("home")
+	check(_files(folder) == before, "it is really undone")
+	# « Oui, sauf dans le menu Échap » : la dernière, d'office ; une autre fenêtre pendant le menu n'y change rien.
+	await _open("no_pause")
+	world = app.active_world
+	world.played = 100.0
+	_change()
+	world.save_now(Saves.AUTO)
+	world.played = 220.0
+	_change()
+	app.pause_game()
+	menu.leave_button.pressed.emit()
+	check(menu.rows.get_child_count() == 2 and menu.chosen.genre == Saves.AUTO and menu.rows.get_child(0).button_pressed and menu.message.text.begins_with("Tu perds 2 min de jeu"), "« no_pause »: the last one: " + menu.message.text)
+	menu.cancel_button.pressed.emit()
+	app._notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	menu.leave_button.pressed.emit()
+	check(menu.rows.get_child_count() == 3 and menu.chosen.genre == Saves.AUTO and menu.message.text.begins_with("Tu perds 2 min de jeu"), "« no_pause », another window meanwhile: the same one: " + menu.message.text)
+	menu.cancel_button.pressed.emit()
+	app.return_to_worlds()
+	await process_frame
 
 # Les mondes du dossier OrbMeka : pas de sauvegardes de la partie, jamais un dossier de plus chez lui ; on revient à ce qui est enregistré.
 func _main_game() -> void:
