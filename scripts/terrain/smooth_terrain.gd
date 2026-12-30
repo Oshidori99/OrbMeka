@@ -957,6 +957,133 @@ func wake(point: Vector3i) -> void:
 			for dz in range(-1, 2):
 				unstable[point + Vector3i(dx, dy, dz)] = true
 
+# 0.1.4 (#156, choix de l'utilisateur, exception à « rien ne reste en l'air ») : ce qui peut tomber ne tombe qu'autour du joueur ; plus loin, il attend, et
+# tombe quand on s'approche (world_terrain.gd, _fall_around). Colonnes de 50 cm admises : de fall_low à fall_high (lui non compris) ; sans joueur : partout.
+const EVERYWHERE := 1 << 30
+var fall_low := Vector2i(-EVERYWHERE, -EVERYWHERE)
+var fall_high := Vector2i(EVERYWHERE, EVERYWHERE)
+# Colonne de 8 m → {point : vrai pour du sol d'origine libéré par le joueur (loosened)}. Seulement ce qui partirait tout de suite : ce qui est posé dessus
+# suivra (wake). Gardé avec le monde (objets.json, « sable_en_attente »).
+var waiting: Dictionary = {}
+var waiting_count := 0
+# Changé depuis que le monde l'a noté pour l'enregistrer.
+var waiting_changed := false
+# Au-delà, le reste tombe tout de suite, comme avant la 0.1.4.
+const MAX_WAITING := 8192
+var _just_waiting: Array[Vector3i] = []
+var _waiting_packed := {}
+var _waiting_repack := true
+
+func too_far(point: Vector3i) -> bool:
+	return point.x < fall_low.x or point.x >= fall_high.x or point.z < fall_low.y or point.z >= fall_high.y
+
+func _wait(point: Vector3i, freed: bool) -> void:
+	var column := Vector2i(floori(point.x / float(POINTS)), floori(point.z / float(POINTS)))
+	if not waiting.has(column):
+		waiting[column] = {}
+	if not waiting[column].has(point):
+		waiting_count += 1
+	waiting[column][point] = freed
+	waiting_changed = true
+	_waiting_repack = true
+
+func waits(point: Vector3i) -> bool:
+	return waiting_count > 0 and waiting.get(Vector2i(floori(point.x / float(POINTS)), floori(point.z / float(POINTS))), {}).has(point)
+
+# Vérifié de nouveau : rend vrai si c'était du sol d'origine libéré.
+func _stop_waiting(point: Vector3i) -> bool:
+	var column := Vector2i(floori(point.x / float(POINTS)), floori(point.z / float(POINTS)))
+	if not waiting.has(column) or not waiting[column].has(point):
+		return false
+	var freed: bool = waiting[column][point]
+	waiting[column].erase(point)
+	waiting_count -= 1
+	waiting_changed = true
+	_waiting_repack = true
+	if waiting[column].is_empty():
+		waiting.erase(column)
+	return freed
+
+# Ce qui attendait et qui est maintenant assez près est à vérifier ; rend combien de points.
+func wake_waiting() -> int:
+	var woken := 0
+	for column: Vector2i in waiting.keys():
+		if too_far(Vector3i(column.x * POINTS, 0, column.y * POINTS)):
+			continue
+		for point: Vector3i in waiting[column]:
+			unstable[point] = true
+			if waiting[column][point]:
+				loosened[point] = true
+		woken += waiting[column].size()
+		waiting.erase(column)
+	waiting_count -= woken
+	waiting_changed = waiting_changed or woken > 0
+	_waiting_repack = _waiting_repack or woken > 0
+	return woken
+
+# Tout est retombé ou attend : plus aucun droit de tomber, sauf au sol d'origine libéré qui tient seulement à ce qui attend, juste au-dessus ou à côté
+# (_held_by_sides) : il attend avec.
+func _all_settled() -> void:
+	if not loosened.is_empty():
+		while not _just_waiting.is_empty() and waiting_count < MAX_WAITING:
+			var from: Vector3i = _just_waiting.pop_back()
+			var near: Array[Vector3i] = [from + Vector3i.UP]
+			for side: Vector3i in SIDES:
+				for reach in range(1, CEILING_REACH + 1):
+					near.append_array([from + side * reach, from + side * reach + Vector3i.UP])
+			for point: Vector3i in near:
+				if loosened.has(point) and not changes.has(point) and not waits(point) and solid(point) and (not solid(point + Vector3i.DOWN) or waits(point + Vector3i.DOWN)) and not is_stone(point):
+					_wait(point, true)
+					_just_waiting.append(point)
+	_just_waiting.clear()
+	loosened.clear()
+	_moving.clear()
+
+# Pour objets.json : les points du bas vers le haut, chaque nombre écrit comme l'écart avec celui d'avant, puis serrés (un tapis de 8192 grains : moins de
+# 1 Ko). {} : rien n'attend.
+func pack_waiting() -> Dictionary:
+	if waiting_count == 0:
+		return {}
+	if not _waiting_repack:
+		return _waiting_packed
+	_waiting_repack = false
+	var points := []
+	for column: Vector2i in waiting:
+		points.append_array(waiting[column].keys())
+	points.sort_custom(func(a: Vector3i, b: Vector3i) -> bool: return a.y < b.y if a.y != b.y else (a.x < b.x if a.x != b.x else a.z < b.z))
+	var count := points.size()
+	var bytes := PackedByteArray()
+	bytes.resize(count * 7)
+	var last := Vector3i.ZERO
+	for index in count:
+		var point: Vector3i = points[index]
+		bytes.encode_s16(index * 2, point.x - last.x)
+		bytes.encode_s16((count + index) * 2, point.y - last.y)
+		bytes.encode_s16((count * 2 + index) * 2, point.z - last.z)
+		bytes[count * 6 + index] = int(waiting[Vector2i(floori(point.x / float(POINTS)), floori(point.z / float(POINTS)))][point])
+		last = point
+	_waiting_packed = {"format": 1, "nombre": count, "points": Marshalls.raw_to_base64(bytes.compress(FileAccess.COMPRESSION_DEFLATE))}
+	return _waiting_packed
+
+# Absent, abîmé ou d'un autre format : rien n'attend (le sable reste en l'air jusqu'à ce qu'on y touche).
+func read_waiting(data: Variant) -> void:
+	waiting.clear()
+	waiting_count = 0
+	if not data is Dictionary or int(data.get("format", 0)) != 1 or not data.get("points") is String:
+		return
+	var count := int(data.get("nombre", 0))
+	if count < 1 or count > MAX_WAITING:
+		return
+	var packed := Marshalls.base64_to_raw(data.points)
+	var bytes := packed.decompress(count * 7, FileAccess.COMPRESSION_DEFLATE) if not packed.is_empty() else packed
+	if bytes.size() != count * 7:
+		return
+	var point := Vector3i.ZERO
+	for index in count:
+		point += Vector3i(bytes.decode_s16(index * 2), bytes.decode_s16((count + index) * 2), bytes.decode_s16((count * 2 + index) * 2))
+		_wait(point, bytes[count * 6 + index] == 1)
+	waiting_changed = false
+
 const CEILING_REACH := 2
 
 # 0.0.8.34 (demandes de l'utilisateur : « il ne faut pas que d'un coup toute la crevasse tombe au fond » ; choix « près
@@ -985,7 +1112,7 @@ func dug(point: Vector3i) -> void:
 func natural_fall_size() -> int:
 	var count := 0
 	for point: Vector3i in loosened:
-		if not changes.has(point) and fall_target(point) != point:
+		if not changes.has(point) and not too_far(point) and fall_target(point) != point:
 			count += 1
 	return count
 
@@ -1077,8 +1204,7 @@ func _from_the_bottom() -> Array:
 func settle_step(limit: int = 96, budget_usec := 0) -> Array[Vector3i]:
 	var moved: Array[Vector3i] = []
 	if unstable.is_empty():
-		loosened.clear()
-		_moving.clear()
+		_all_settled()
 		return moved
 	var points := _from_the_bottom()
 	var until := Time.get_ticks_usec() + budget_usec
@@ -1087,8 +1213,15 @@ func settle_step(limit: int = 96, budget_usec := 0) -> Array[Vector3i]:
 			break
 		var point: Vector3i = points[index]
 		unstable.erase(point)
+		if waiting_count > 0 and _stop_waiting(point):
+			loosened[point] = true
 		var target := fall_target(point)
 		if target == point or absi(target.x) > 2 * fall_limit or absi(target.z) > 2 * fall_limit:
+			continue
+		# 0.1.4 (#156) : trop loin du joueur : il attend ; ce qui tombe déjà finit de tomber.
+		if too_far(point) and not _moving.has(point) and waiting_count < MAX_WAITING:
+			_wait(point, not changes.has(point))
+			_just_waiting.append(point)
 			continue
 		var value := density(point)
 		var kind: int = materials.get(point, natural_kind(point))
@@ -1101,10 +1234,8 @@ func settle_step(limit: int = 96, budget_usec := 0) -> Array[Vector3i]:
 		moved.append_array([point, target])
 		wake(point)
 		wake(target)
-	# Tout est retombé : plus aucun droit de tomber en attente.
 	if unstable.is_empty():
-		loosened.clear()
-		_moving.clear()
+		_all_settled()
 	return moved
 
 # Mondes avec paramètres (0.0.5.16) ; les mondes sans paramètres gardent la génération de 0.0.5.15 (plus haut).
@@ -2381,7 +2512,7 @@ const PLAN_SHARED := ["_cave_zones", "_crevasse_zones", "_lake_cache", "_lakes_c
 var from_plan := false
 var _plan_written := false
 # Pas gardés non plus : les reliefs et les sols autour d'une zone, refaits à la demande à partir de _zone_infos (13 µs).
-const PLAN_SKIP := ["from_plan", "_plan_written", "_forms_near", "_regions_near"]
+const PLAN_SKIP := ["from_plan", "_plan_written", "_forms_near", "_regions_near", "fall_low", "fall_high"]
 
 func _plan_key() -> String:
 	return var_to_str([_seed, _flat_spots, generation_options, str(ProjectSettings.get_setting("application/config/version", ""))])

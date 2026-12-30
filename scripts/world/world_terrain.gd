@@ -2335,7 +2335,11 @@ func _apply_terrain(updates: Dictionary, spread := false) -> bool:
 	_refresh_terrain(updates.keys(), spread)
 	# 0.1.3.11 (demande de l'utilisateur) : un très grand geste est enregistré tout de suite, ou dès qu'il a fini de tomber (_save_due).
 	if updates.size() >= SAVED_GESTURE:
-		autosave_time = maxf(autosave_time, AUTOSAVE_SECONDS)
+		autosave_time = maxf(autosave_time, autosave_seconds())
+	# 0.1.4 (#156) : un geste pendant que ce qui attendait descend doucement : sa chute à lui se fait comme d'habitude.
+	if fall_calm:
+		fall_calm = false
+		fall_judged = false
 	return true
 
 const SAVED_GESTURE := 256
@@ -2492,9 +2496,14 @@ const FALL_BUDGET_USEC := 2500
 var fall_judged := false
 var fall_shown := false
 
+# 0.1.4 (#156) : ce qui attendait en l'air vient d'être réveillé (_fall_around) : il descend cran par cran, sauf s'il y en a vraiment beaucoup.
+var fall_calm := false
+
 func _settle_terrain(delta: float) -> void:
 	var started := Time.get_ticks_usec()
+	_fall_around()
 	_settle_falls(delta)
+	_note_waiting()
 	_spread_step(false, Time.get_ticks_usec() - started)
 	_settle_objects()
 
@@ -2503,6 +2512,7 @@ func _settle_falls(delta: float) -> void:
 		fall_time = 0.0
 		fall_judged = false
 		fall_shown = false
+		fall_calm = false
 		if not fall_moved.is_empty():
 			var waiting: Array = fall_moved.keys()
 			fall_moved.clear()
@@ -2510,7 +2520,7 @@ func _settle_falls(delta: float) -> void:
 		return
 	if not fall_judged:
 		fall_judged = true
-		fall_shown = terrain.natural_fall_size() >= BIG_FALL
+		fall_shown = terrain.natural_fall_size() >= BIG_FALL or fall_calm and terrain.unstable.size() < SmoothTerrain.MANY_UNSTABLE
 	if not fall_shown:
 		var started := Time.get_ticks_usec()
 		while not terrain.unstable.is_empty() and Time.get_ticks_usec() - started < FALL_BUDGET_USEC:
@@ -2534,7 +2544,7 @@ func _settle_falls(delta: float) -> void:
 	if fall_time < FALL_SECONDS:
 		return
 	fall_time = 0.0
-	var moved := terrain.settle_step()
+	var moved := terrain.settle_step(96, FALL_BUDGET_USEC if fall_calm else 0)
 	# 0.0.7.33 (demande de l'utilisateur : une chute faisait ramer) : les zones touchées sont refaites ensemble, au plus
 	# toutes les FALL_REFRESH_SECONDS (avant : à chaque cran, 0,15 s), et dès que tout est retombé.
 	for point in moved:
@@ -2550,17 +2560,47 @@ func _settle_falls(delta: float) -> void:
 # Paramètres > Vidéo (app_settings.gd en partie, app.gd à l'ouverture du monde).
 func set_terrain_distance(zones: int) -> void:
 	terrain_distance = clampi(zones, 1, 32)
+	_fall_around()
+
+var _fall_center := Vector2i(999999, 0)
+var _fall_distance := -1
+
+# Autour du joueur, seulement quand il change de carré de 8 m (à pied, en vol, revenu au point de départ) ou que la distance change : ce qui attendait et qui est
+# maintenant assez près est à vérifier (smooth_terrain.gd, wake_waiting).
+func _fall_around() -> void:
+	if not is_instance_valid(player):
+		return
+	var here := Vector2i(floori(player.position.x / SmoothTerrain.ZONE_SIZE), floori(player.position.z / SmoothTerrain.ZONE_SIZE))
+	if here == _fall_center and terrain_distance == _fall_distance:
+		return
+	_fall_center = here
+	_fall_distance = terrain_distance
+	terrain.fall_low = (here - Vector2i.ONE * terrain_distance) * SmoothTerrain.POINTS
+	terrain.fall_high = (here + Vector2i.ONE * (terrain_distance + 1)) * SmoothTerrain.POINTS
+	var still := terrain.unstable.is_empty()
+	if terrain.waiting_count > 0 and terrain.wake_waiting() > 0 and still:
+		fall_calm = true
+		fall_judged = false
+
+# La liste de ce qui attend a changé : objets.json est à refaire (world_rocks.gd, _save_objects).
+func _note_waiting() -> void:
+	if terrain.waiting_changed:
+		terrain.waiting_changed = false
+		objects_dirty = true
 
 # Tout laisser retomber d'un coup (tests, et avant d'enregistrer en quittant).
 const SETTLE_ALL_USEC := 1000000
 
+# 0.1.4 (#156) : seulement autour du joueur, et ce qui tombait déjà ; le reste attend, et la liste de ce qui attend s'enregistre avec les objets.
 func settle_all(limit: int = 2000) -> void:
+	_fall_around()
 	var moved := fall_moved.duplicate()
 	fall_moved.clear()
 	while not terrain.unstable.is_empty() and limit > 0:
 		limit -= 1
 		for point in terrain.settle_step(96, SETTLE_ALL_USEC if terrain.unstable.size() >= SmoothTerrain.MANY_UNSTABLE else 0):
 			moved[point] = true
+	_note_waiting()
 	if not moved.is_empty():
 		_refresh_terrain(moved.keys())
 	_spread_step(true)

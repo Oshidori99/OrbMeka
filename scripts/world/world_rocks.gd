@@ -264,6 +264,8 @@ func _read_carved(data: Dictionary) -> void:
 	for point in data.get("appuis", []):
 		if point is Array and point.size() == 3:
 			terrain.supports[Vector3i(int(point[0]), int(point[1]), int(point[2]))] = true
+	# 0.1.4 (#156) : ce qui attendait en l'air ; réveillé quand le joueur s'en approche (_fall_around).
+	terrain.read_waiting(data.get("sable_en_attente"))
 	# 0.0.7.5 : fruits cueillis, par arbre (numéros des fruits du modèle, trees.gd fruit_spots).
 	for id in data.get("branches_ramassees", []):
 		picked_branches[str(id)] = true
@@ -1034,6 +1036,11 @@ func _save_objects() -> bool:
 	data.arbres_coupes = cut_trees.keys()
 	data.arbres_branches = tree_cuts
 	data.appuis = terrain.supports.keys().map(func(point: Vector3i): return [point.x, point.y, point.z])
+	# 0.1.4 (#156) : ce qui attend en l'air, trop loin du joueur. Une version plus ancienne ne lit pas cette clé : ce sable reste en l'air jusqu'à ce qu'on y touche.
+	if terrain.waiting_count > 0:
+		data.sable_en_attente = terrain.pack_waiting()
+	else:
+		data.erase("sable_en_attente")
 	# 0.0.7.3 : objets posés au sol (ground_items.gd).
 	if is_instance_valid(ground):
 		data.objets_au_sol = ground.to_array() + balls_to_array()
