@@ -53,6 +53,7 @@ func _run() -> void:
 	_check_files()
 	_check_names()
 	_check_folders()
+	_check_order()
 	_check_by_hand()
 	_check_chosen()
 	_check_older()
@@ -252,7 +253,7 @@ func _check_instances() -> void:
 	all.create("Été", "Midi", quality({"shadows": "off"}))
 	check(SettingsFiles.copy(from, to, true) != null and FileAccess.file_exists(to.path_join("video/affichage-et-qualite.json")), "settings copied to an instance")
 	var there := Qualities.new(to.path_join(SettingsFiles.QUALITIES))
-	check(paths(there) == ["Été/Midi", "Nuit"] and there.folders == ["Vide", "Été"] and there.find("Été/Midi").values.shadows == "off" and paths(all).size() == 2, "the qualities follow, in their folders, and stay here too")
+	check(paths(there) == ["Été/Midi", "Nuit"] and there.folders == ["Été", "Vide"] and there.find("Été/Midi").values.shadows == "off" and paths(all).size() == 2, "the qualities follow, in their folders, and stay here too")
 	there.save_into("Nuit", quality({"view_distance": 3.0}))
 	check(SettingsFiles.copy(from, to, true) != null and paths(there).size() == 2 and there.find("Nuit").values.view_distance == 3.0, "copied again: the one already there is not replaced")
 	for tidy: bool in [false, true]:
@@ -292,6 +293,44 @@ func _check_held() -> void:
 	OS.delay_msec(400)
 	check(FileAccess.get_file_as_string(all.file_of("Tenue")) == before and paths(all) == ["Libre", "Tenue"] and all.find("Tenue").values == quality(), "let go: exactly as it was")
 	check(SettingsFiles.copy(from, to, true) != null and paths(Qualities.new(to.path_join(SettingsFiles.QUALITIES))).size() == 2, "and copied this time, both")
+
+# Accents et majuscules sans effet, les nombres dans l'ordre.
+func _check_order() -> void:
+	var wanted := ["Abri 2", "abri 10", "Ecran", "Été", "été 2", "Étude", "Forêt", "Œuvre", "Orage", "Vacances", "Vacances/Train", "Vacances 2", "Zoo"]
+	var mixed: Array = wanted.duplicate()
+	mixed.reverse()
+	mixed.sort_custom(Qualities.before)
+	check(mixed == wanted, "« Été » is at E, 2 before 10, a folder before what it holds: " + str(mixed))
+	check(Qualities.before("E\u0301te\u0301", "Fin") and Qualities.before("Ete", "Été") and not Qualities.before("Été", "Ete") and not Qualities.before("Été", "Été"), "an accent written apart, and always the same order")
+	var all := Qualities.new(folder.path_join("ordre/parametres/video/qualites"))
+	for name: String in ["Zoo", "Nuit 10", "Été", "nuit 2"]:
+		all.create("", name, quality())
+	all.read_all()
+	check(paths(all) == ["Été", "nuit 2", "Nuit 10", "Zoo"], "and so is the list")
+
+# En très grand texte, ce qui s'ouvre se voit en entier sans descendre soi-même.
+func _check_in_sight(app: Control) -> void:
+	var size: float = app.settings.values.text_px
+	app.settings.values.text_px = 27.0
+	app.apply_layout()
+	for i in 6:
+		app.qualities.create("", "Longue liste %d" % i, app.settings.quality_now())
+	app.qualities.read_all()
+	app.take_quality("Longue liste 5")
+	for what: String in ["nouvelle", "renommer", "supprimer"]:
+		app.settings_scroll.scroll_vertical = 0
+		app._ask_quality(what)
+		for i in 5:
+			await process_frame
+		var there: Rect2 = (app.quality_question if what == "supprimer" else app.quality_field).get_global_rect()
+		check(app.settings_scroll.get_global_rect().grow(1.0).encloses(there), "very large text, « %s »: in sight %s" % [what, there])
+	app._stop_quality()
+	for i in 6:
+		app.qualities.remove("Longue liste %d" % i)
+	app.settings.values.text_px = size
+	app.apply_layout()
+	app.qualities.read_all()
+	app._show_qualities()
 
 func _check_page() -> void:
 	var app: Control = load("res://scenes/main.tscn").instantiate()
@@ -374,6 +413,7 @@ func _check_page() -> void:
 	app._choose("quality", "performance")
 	app._choose("quality", "custom")
 	check(app.settings.quality_now() == now, "and still there after others")
+	await _check_in_sight(app)
 	app.show_all_settings("video")
 	check(app.quality_buttons.has("q:De Paul") and app.quality_flow.is_visible_in_tree(), "« Tout voir » shows them too")
 	app.reset_category("Qualité")

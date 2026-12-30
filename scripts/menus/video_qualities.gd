@@ -41,8 +41,16 @@ func read_all() -> void:
 	list.clear()
 	aside.clear()
 	_read_folder("")
-	folders.sort_custom(func(one: String, two: String) -> bool: return one.naturalnocasecmp_to(two) < 0)
-	list.sort_custom(func(one: Dictionary, two: Dictionary) -> bool: return one.name.naturalnocasecmp_to(two.name) < 0)
+	folders.sort_custom(before)
+	list.sort_custom(func(one: Dictionary, two: Dictionary) -> bool: return before(one.name, two.name))
+
+# « Été » se range à E, « 2 » avant « 10 », un dossier juste avant ce qu'il contient ; deux noms pareils aux accents près : toujours dans le même ordre.
+static func before(one: String, two: String) -> bool:
+	var order := _plain(one).naturalnocasecmp_to(_plain(two))
+	return order < 0 if order != 0 else one.naturalcasecmp_to(two) < 0
+
+static func _plain(name: String) -> String:
+	return TextServerManager.get_primary_interface().strip_diacritics(name).replacen("œ", "oe").replacen("æ", "ae").replace("/", char(1))
 
 func _read_folder(folder: String) -> void:
 	var here := root.path_join(folder)

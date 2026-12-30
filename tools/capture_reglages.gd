@@ -108,6 +108,7 @@ func _shoot_qualites(app: Control) -> void:
 	# Dans une instance : la vraie phrase de la Poubelle.
 	var bin: GDScript = load("res://scripts/launcher/trash_bin.gd")
 	app.quality_question.get_child(0).text = "Supprimer « Nuit claire » ?\n" + bin.question(bin.QUALITY, 1)
+	app._bring_quality(app.quality_question)
 	await shot("supprimer-poubelle")
 	app._enter_quality_folder("Vacances")
 	await shot("dossier-ouvert")

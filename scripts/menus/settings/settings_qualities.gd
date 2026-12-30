@@ -133,13 +133,25 @@ func _show_qualities(focus := "") -> void:
 	if quality_field != null:
 		quality_field.grab_focus()
 		quality_field.select_all()
+		_bring_quality(quality_field)
 	elif quality_doing == "supprimer":
 		quality_question.get_child(1).get_child(1).grab_focus()
+		_bring_quality(quality_question)
+	elif quality_doing == "ranger" and not quality_buttons.is_empty():
+		_bring_quality(quality_buttons.values()[0])
 	elif quality_buttons.has(focus):
 		quality_buttons[focus].grab_focus()
+		_bring_quality(quality_buttons[focus])
 	elif quality_tools.has(focus) and not quality_tools[focus].disabled:
 		quality_tools[focus].grab_focus()
 	_queue_fit()
+
+# La page va jusqu'à ce qui vient de s'ouvrir, une fois les lignes placées (petite fenêtre, très grand texte).
+func _bring_quality(what: Control) -> void:
+	for i in 2:
+		await get_tree().process_frame
+	if is_instance_valid(what) and what.is_visible_in_tree():
+		settings_scroll.ensure_control_visible(what)
 
 static func _quality_way(path: String) -> String:
 	return path.replace("/", " / ")
