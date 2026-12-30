@@ -15,6 +15,9 @@ extends RefCounted
 # - Plusieurs joueurs (0.3, #271 ; players.gd) : chacun ne voit, ne reprend et n'efface que ce qui est à lui, ou à tous (_is_mine) ; des autres, seulement combien
 #   (others). La note garde le numéro du joueur, « joueur » ("" : à tous) : son instance peut disparaître. Au bout des jours, tout s'efface, qui que
 #   soit le joueur choisi, mais seulement une fois annoncé à celui à qui c'est (tidy).
+# - Ce que le jeu y met (0.1.4, #521, #196, #488 ; put_save, put_brush, put_quality) : dans un dossier à part, GAME_FOLDER/<numéro>/, avec une note pareille. OrbMeka Bureau
+#   0.3 ne regarde que FOLDER : il ne le montre pas, n'y touche pas. Jamais dans FOLDER : même un dossier plus bas (OLD_HOME), il y prendrait une sauvegarde de partie
+#   pour un monde, et la remettrait en double. Ici, le nom d'une telle chose commence par GAME.
 # Sécurité des mondes :
 # - la note est écrite AVANT que la chose ne bouge ; coupé n'importe où, le disque dit où elle est, et tidy finit ou revient en arrière ;
 # - rien ne s'efface tout seul le jour où c'est annoncé, ni sans une note qui se lit (_verdict) ;
@@ -28,6 +31,7 @@ const WORLD_COPIES := "res://scripts/world/world_copies.gd"
 const KNOWN := "res://scripts/launcher/known_layout.gd"
 # Lu seulement quand il sert : la Poubelle est chargée avant la première image.
 const OLD := "res://scripts/launcher/old_worlds.gd"
+const SETTINGS_FILES := "res://scripts/menus/settings_files.gd"
 const FOLDER := "contenu"
 const NOTE := ".poubelle.json"
 const COPIES := ".copies"
@@ -39,6 +43,15 @@ const OLD_FORMAT := 2
 const TURN := "occupee"
 const INSTANCE := "instance"
 const WORLD := "monde"
+# Ce que le jeu y met, à part (GAME_FOLDER) : une sauvegarde de partie, un pinceau gardé, une qualité vidéo.
+const GAME_FOLDER := "contenu-du-jeu"
+const GAME := "jeu/"
+const SAVE := "sauvegarde"
+const BRUSH := "pinceau"
+const QUALITY := "qualite"
+const GAME_KINDS := [SAVE, BRUSH, QUALITY]
+# Où sont les sauvegardes de partie, dans un dossier de données : <identifiant du monde>/<numéro>/.
+const SAVES := "sauvegardes-de-partie"
 const COMING := "en route"
 const THERE := "là"
 const LEAVING := "repart"
@@ -82,6 +95,16 @@ static func on() -> bool:
 
 static func folder() -> String:
 	return Instances.own_settings("trash").path_join(FOLDER)
+
+static func game_folder() -> String:
+	return Instances.own_settings("trash").path_join(GAME_FOLDER)
+
+# Le dossier d'une chose, d'après son nom ici ; ce nom sans GAME.
+static func _place_of(name: String) -> String:
+	return game_folder().path_join(_bare(name)) if name.begins_with(GAME) else folder().path_join(name)
+
+static func _bare(name: String) -> String:
+	return name.trim_prefix(GAME)
 
 static func _now() -> int:
 	return int(Time.get_unix_time_from_system()) + clock
@@ -196,8 +219,61 @@ static func _back_home(place: String, note: Dictionary, to: Dictionary, sure := 
 			return true
 	return false
 
-static func _put(note: Dictionary, from: String, copies: String, arrived := Callable()) -> String:
-	var place := _new_place()
+# --- Ce que le jeu y met (0.1.4) ---
+
+const NOT_HERE := "Ce n'est pas dans une instance : impossible de le mettre à la Poubelle."
+
+# Une sauvegarde de partie que le joueur supprime (#196). data : le dossier de données de l'instance ; save_folder : le sien, dans SAVES ; info : {"monde": son nom, "id",
+# "version", "date", "taille"}. Faux (last_error) : elle est toujours à sa place. Dans la note, « monde » et pas « id » : elle n'est pas ce monde (world_shortcuts.gd).
+static func put_save(data: String, save_folder: String, info: Dictionary) -> bool:
+	var path := _instance_at(data) if on() else ""
+	if path.is_empty() or not save_folder.begins_with(data.path_join(SAVES) + "/") or not DirAccess.dir_exists_absolute(save_folder):
+		return _said(NOT_HERE)
+	var name := str(info.get("monde", ""))
+	var note := {"genre": SAVE, "nom": name if not name.is_empty() else "Sauvegarde", "monde": str(info.get("id", "")), "version": str(info.get("version", "")), "faite": info.get("date", ""),
+		"dossier": load(WORLD_COPIES).Store.unique_folder_name(name.left(24), [])}
+	if _number(info.get("taille")) > 0:
+		note.taille = _number(info.taille)
+	return _said(_alone(_put.bind(_from_game(note, path), ProjectSettings.globalize_path(save_folder), "", Callable(), game_folder())))
+
+# Une qualité vidéo du joueur (#488). file : son fichier, qui s'en va ; info : {"nom", "dossier": ses sous-dossiers, « A/B » ou "", "date"}.
+static func put_quality(data: String, file: String, info: Dictionary) -> bool:
+	var path := _instance_at(data) if on() else ""
+	if path.is_empty() or not file.begins_with(data.path_join("parametres") + "/") or not FileAccess.file_exists(file):
+		return _said(NOT_HERE)
+	var note := {"genre": QUALITY, "nom": str(info.get("nom", file.get_file().get_basename())), "dans": str(info.get("dossier", ""))}
+	return _said(_alone(_put.bind(_from_game(note, path), ProjectSettings.globalize_path(file), "", Callable(), game_folder())))
+
+# Un pinceau gardé (#521), tel qu'il s'écrit dans son fichier (brush.gd : _written) : tout ce qu'il faut pour refaire son image. inside : son dossier dans le jeu. Seulement
+# copié : c'est à la liste du jeu de l'enlever ensuite. Coupé entre les deux, il est aux deux endroits, jamais nulle part.
+static func put_brush(data: String, brush: Dictionary, inside := "") -> bool:
+	var path := _instance_at(data) if on() else ""
+	if path.is_empty():
+		return _said(NOT_HERE)
+	var name := str(brush.get("nom", ""))
+	var kept := brush.duplicate(true)
+	kept.erase("dossier")
+	var note := {"genre": BRUSH, "nom": name, "dans": inside, "dossier": load(SETTINGS_FILES).BrushFiles.safe(name) + ".json"}
+	return _said(_alone(_put_text.bind(_from_game(note, path), kept)))
+
+static func _from_game(note: Dictionary, path: String) -> Dictionary:
+	return note.merged({"vient_de": path.trim_prefix(Instances.root + "/"), "creation": _born(path)}).merged(_whose(path))
+
+static func _put_text(note: Dictionary, words: Dictionary) -> String:
+	var place := _new_place(game_folder())
+	if place.is_empty():
+		return NO_ROOM
+	note.merge({"format": 1, "cle": "%08x" % randi(), "date": _now(), "etat": COMING})
+	if not Folders.write(place.path_join(NOTE), note) or not Folders.write(place.path_join(note.dossier), words):
+		DirAccess.remove_absolute(place.path_join(note.dossier) + ".tmp")
+		_drop(place)
+		return NO_ROOM
+	note.etat = THERE
+	_write(place, note)
+	return ""
+
+static func _put(note: Dictionary, from: String, copies: String, arrived := Callable(), home := folder()) -> String:
+	var place := _new_place(home)
 	if place.is_empty():
 		return NO_ROOM
 	note.merge({"format": 1, "cle": "%08x" % randi(), "date": _now(), "etat": COMING, "dossier": from.get_file()})
@@ -221,10 +297,12 @@ static func _put(note: Dictionary, from: String, copies: String, arrived := Call
 	return ""
 
 # Un numéro libre : créer le dossier dit aussi s'il l'est, même avec deux programmes.
-static func _new_place() -> String:
-	DirAccess.make_dir_recursive_absolute(folder())
+static func _new_place(home := folder()) -> String:
+	DirAccess.make_dir_recursive_absolute(home)
+	if _is_link(home):
+		return ""
 	for number in range(1, 100000):
-		var place := folder().path_join(str(number))
+		var place := home.path_join(str(number))
 		if DirAccess.make_dir_absolute(place) == OK:
 			return place
 		if not DirAccess.dir_exists_absolute(place) and not FileAccess.file_exists(place):
@@ -310,7 +388,10 @@ static func _is_link(path: String) -> bool:
 	return dir == null or dir.is_link(path.get_file())
 
 static func _names() -> Array:
-	var dir := DirAccess.open(folder()) if on() and DirAccess.dir_exists_absolute(folder()) and not _is_link(folder()) else null
+	return _names_at(folder()) + _names_at(game_folder()).map(func(name: String) -> String: return GAME + name) if on() else []
+
+static func _names_at(home: String) -> Array:
+	var dir := DirAccess.open(home) if DirAccess.dir_exists_absolute(home) and not _is_link(home) else null
 	if dir == null:
 		return []
 	dir.include_hidden = true
@@ -320,10 +401,10 @@ static func _number(value: Variant) -> int:
 	return int(value) if value is float or value is int else 0
 
 # « format » plus grand : écrite par une version future, elle ne s'efface jamais toute seule ici.
-static func _valid(note: Dictionary) -> bool:
+static func _valid(note: Dictionary, kinds := [INSTANCE, WORLD]) -> bool:
 	if Instances._layout_in(note, "format") > (OLD_FORMAT if _is_old(note) else 1):
 		return false
-	return note.get("genre") in [INSTANCE, WORLD] and note.get("nom") is String and note.get("dossier") is String and not note.dossier.is_empty() \
+	return note.get("genre") in kinds and note.get("nom") is String and note.get("dossier") is String and not note.dossier.is_empty() \
 		and note.dossier == note.dossier.get_file() and not note.dossier.begins_with(".") and (note.get("date") is float or note.get("date") is int)
 
 # Un monde des « Anciennes versions du jeu », avec tout ce qu'il faut pour le remettre.
@@ -337,6 +418,8 @@ static func _kind_of(path: String) -> String:
 # Ce qu'il y a sous ce nom : {"name", "place", "note", "sure": sa note se lit, "thing": le dossier de la chose ("" : parti), "kind", "copies"}. Note abîmée ou
 # effacée à la main, ou dossier glissé là dans l'explorateur : ce qu'il contient dit encore ce que c'est.
 static func _look(name: String) -> Dictionary:
+	if name.begins_with(GAME):
+		return _look_game(name)
 	var place := folder().path_join(name)
 	var note := Folders.read(place.path_join(NOTE))
 	var result := {"name": name, "place": place, "note": note, "sure": _valid(note), "thing": "", "kind": "", "copies": DirAccess.dir_exists_absolute(place.path_join(COPIES))}
@@ -369,9 +452,36 @@ static func _look_renamed(result: Dictionary, home: String) -> void:
 		result.thing = home
 		result.kind = ""
 
+# Pareil pour ce que le jeu y a mis ; "thing" : un dossier (une sauvegarde), ou un fichier. Jamais un monde, même sans sa note.
+static func _look_game(name: String) -> Dictionary:
+	var place := _place_of(name)
+	var note := Folders.read(place.path_join(NOTE))
+	var result := {"name": name, "place": place, "note": note, "sure": _valid(note, GAME_KINDS), "thing": "", "kind": "", "copies": false}
+	var inside := (Folders.names_in(place) + Folders.names_in(place, true)).filter(func(each: String) -> bool: return not each.begins_with(".") and not each.to_lower() in WINDOWS_FILES)
+	if result.sure:
+		result.kind = note.genre
+		if note.dossier in inside:
+			result.thing = place.path_join(note.dossier)
+			return result
+	if inside.size() == 1:
+		# Renommé là dans l'explorateur, ou sans note : ce qu'il contient le dit.
+		result.thing = place.path_join(inside[0])
+		var kind := _kind_in_game(result.thing)
+		result.kind = kind if not result.sure or kind == note.genre else ""
+	elif not inside.is_empty():
+		result.thing = place
+		result.kind = ""
+	return result
+
+static func _kind_in_game(path: String) -> String:
+	if DirAccess.dir_exists_absolute(path):
+		return SAVE if Folders.is_world(path) else ""
+	var words := Folders.read(path) if path.get_extension().to_lower() == "json" else {}
+	return BRUSH if words.get("forme") is String else (QUALITY if words.get("reglages") is Dictionary else "")
+
 # Un effacement commencé n'est plus dans la liste ; un dossier vidé à la main non plus.
 static func _shown(found: Dictionary) -> bool:
-	if found.name.begins_with(ERASING) and not found.note.is_empty():
+	if _bare(found.name).begins_with(ERASING) and not found.note.is_empty():
 		return false
 	return not found.thing.is_empty() or found.copies or not (found.sure or (Folders.names_in(found.place) + Folders.names_in(found.place, true)).is_empty())
 
@@ -382,7 +492,7 @@ static func _id_of(found: Dictionary) -> String:
 static func _open(id: String) -> Dictionary:
 	var cut := id.rfind("@")
 	var name := id.left(cut)
-	if cut <= 0 or name != name.get_file() or not name in _names():
+	if cut <= 0 or _bare(name) != _bare(name).get_file() or not name in _names():
 		return {}
 	var found := _look(name)
 	return found if _id_of(found) == id and _shown(found) else {}
@@ -403,7 +513,7 @@ static func _is_mine(found: Dictionary, view: Dictionary) -> bool:
 	var id: Variant = Instances._read_note(found.thing).get(Players.KEY) if found.kind == INSTANCE and not found.thing.is_empty() else null
 	if id == null and found.sure:
 		id = found.note.get(Players.KEY)
-	if found.sure and found.kind == WORLD and not view.ids.has(id):
+	if found.sure and found.kind != INSTANCE and not view.ids.has(id):
 		# Une seule fois pour toute une liste.
 		if not view.has("living"):
 			view.living = _living()
@@ -452,7 +562,7 @@ static func items(all := false, seen := looked()) -> Array:
 		var note: Dictionary = found.note
 		var date: int = maxi(0, _number(note.date)) if found.sure else 0
 		var left := -1
-		if kept > 0 and date > 0 and name.is_valid_int():
+		if kept > 0 and date > 0 and _bare(name).is_valid_int():
 			left = clampi(ceili((date + kept * DAY - _now()) / float(DAY)), 0, kept)
 		result.append({"id": _id_of(found), "kind": found.kind, "name": _name_of(found), "date": date, "size": _number(note.get("taille", -1)) if found.sure else -1, "from": _from(found, living, view),
 			"version": str(note.get("version", "")), "days_left": left, "announced": left == 0 and note.has("annonce"), "damaged": not found.sure, "old": found.sure and _is_old(note)})
@@ -464,7 +574,7 @@ static func _name_of(found: Dictionary) -> String:
 		return found.note.nom
 	if found.kind == INSTANCE:
 		return Instances.name_of(found.thing)
-	var name: Variant = Folders.read(found.thing.path_join(Folders.BASE)).get("nom") if found.kind == WORLD else null
+	var name: Variant = Folders.read(found.thing.path_join(Folders.BASE) if found.kind in [WORLD, SAVE] else found.thing).get("nom") if not found.kind.is_empty() else null
 	return name if name is String and not name.is_empty() else (found.name if found.thing.is_empty() else found.thing.get_file())
 
 # « Mes débuts › Été » pour un monde ; le dossier où elle était rangée pour une instance.
@@ -956,7 +1066,7 @@ static func _start_erase(id: String, going: Dictionary, alone := false) -> Strin
 	var others := _others(found)
 	if not others.is_empty():
 		return OTHERS % others[0]
-	var path := folder().path_join("%s%s-%08x" % [ERASING, found.name, randi()])
+	var path: String = found.place.get_base_dir().path_join("%s%s-%08x" % [ERASING, _bare(found.name), randi()])
 	if not _move(found.place, path):
 		return USED % _name_of(found)
 	if not found.sure:
@@ -992,7 +1102,7 @@ static func _finish_erase(path: String) -> bool:
 	return Folders.names_in(path).is_empty() and Folders.names_in(path, true).size() <= 1 and _remove(path.path_join(NOTE), true) and _remove(path)
 
 static func _within(path: String) -> bool:
-	return on() and path == path.simplify_path() and path.begins_with(folder() + "/" + ERASING)
+	return on() and path == path.simplify_path() and [folder(), game_folder()].any(func(home: String) -> bool: return path.begins_with(home + "/" + ERASING))
 
 # Ce dossier et tout ce qu'il contient ; un lien : lui seul, jamais ce qu'il montre. short : un dossier à l'adresse courte, où remonte ce qui est trop
 # profond (au-delà de 252 lettres, le moteur croit un dossier vide).
@@ -1038,7 +1148,7 @@ const ERASE := "effacer"
 # - échue, elle est d'abord annoncée ; elle s'efface à une autre ouverture, un jour plus tard au moins ; une annonce dans le futur repart de zéro.
 static func _verdict(found: Dictionary, kept: int, now: int) -> String:
 	var note: Dictionary = found.note
-	if not found.sure or found.kind.is_empty() or not found.name.is_valid_int() or note.get("etat") != THERE or _number(note.date) <= 0 or now < BORN:
+	if not found.sure or found.kind.is_empty() or not _bare(found.name).is_valid_int() or note.get("etat") != THERE or _number(note.date) <= 0 or now < BORN:
 		return ""
 	var date := _number(note.date)
 	if date < BORN or date > now + DAY:
@@ -1059,16 +1169,18 @@ static func tidy() -> void:
 	var view: Dictionary = Players.view()
 	_alone(func() -> String:
 		for name: String in _names():
-			if name.begins_with(ERASING):
-				if Folders.read(folder().path_join(name).path_join(NOTE)).is_empty():
+			if _bare(name).begins_with(ERASING):
+				if Folders.read(_place_of(name).path_join(NOTE)).is_empty():
 					# Coupé juste avant la fin : seulement s'il est vide.
-					DirAccess.remove_absolute(folder().path_join(name))
+					DirAccess.remove_absolute(_place_of(name))
 				else:
-					started.append(folder().path_join(name))
+					started.append(_place_of(name))
 				continue
 			_settle(name)
 			var found := _look(name)
 			var verdict := _verdict(found, days(), _now())
+			if verdict in [ANNOUNCE, ERASE] and _waits(found):
+				verdict = ""
 			# Annoncé par un ancien programme, qui ne connaît pas les joueurs : celui à qui c'est ne l'a peut-être pas vu.
 			if verdict == ERASE and not view.is_empty() and found.note.get("annonce_sue") != found.note.annonce:
 				verdict = ANNOUNCE
@@ -1088,6 +1200,13 @@ static func tidy() -> void:
 		if item.size < 0 and not stopping:
 			measure(item.id)
 
+# Un pinceau ou une qualité (quelques Ko) : un OrbMeka Bureau qui ne les montre pas ne peut pas annoncer qu'ils partent. Le jeu les laisse donc à celui qui les montre, tant qu'il
+# n'y en a pas trop (0.1.4). Les sauvegardes de partie, plus lourdes : lui-même, à leur jour.
+const SMALL_MOST := 200
+
+static func _waits(found: Dictionary) -> bool:
+	return found.kind in [BRUSH, QUALITY] and not Instances.Desk.on() and _names_at(game_folder()).size() <= SMALL_MOST
+
 static func _apply(found: Dictionary, verdict: String) -> void:
 	var note: Dictionary = found.note
 	note.erase("annonce")
@@ -1106,7 +1225,7 @@ static func _settle(name: String) -> void:
 	var note: Dictionary = found.note
 	if not found.sure:
 		# Un numéro pris, coupé avant sa note, ou en l'écrivant : seulement s'il n'y a rien d'autre.
-		if name.is_valid_int():
+		if _bare(name).is_valid_int():
 			if Folders.names_in(found.place).is_empty() and Folders.names_in(found.place, true) == [NOTE + ".tmp"]:
 				DirAccess.remove_absolute(found.place.path_join(NOTE + ".tmp"))
 			DirAccess.remove_absolute(found.place)
