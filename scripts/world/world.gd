@@ -1611,7 +1611,7 @@ func _aim_key(hit: Dictionary, captured: bool) -> String:
 		var feet := feet_cell() if gesture_passage() else Vector3i.ZERO
 		return "t" + str([center, terrain_edits, normal.abs().max_axis_index(), player.left_mode, player.brush, player.brush_size, player.selected_type, held, game_mode,
 			gestures.shape(), gestures.size(), gestures.step(), gestures.is_auto(), gestures.takes_all(survival()), gesture_limit(), Shapes.heading(_look()), feet,
-			gestures.offset(survival()), gestures.turns(), gestures.is_inverted(), gestures.starts_at_feet(), _look().abs().max_axis_index() if gestures.follows_look() else -1, signf(_look().y) if gestures.follows_look() else 0.0, held_gesture(), zone_key])
+			gestures.offset(tight()), gestures.turns(), gestures.is_inverted(), gestures.starts_at_feet(), _look().abs().max_axis_index() if gestures.follows_look() else -1, signf(_look().y) if gestures.follows_look() else 0.0, held_gesture(), zone_key])
 	return "o" + str([body.get_instance_id(), player.left_mode, player.selected_type, held])
 
 # Le contour du geste visé : {"gesture": creuser, recuperer, poser ou trop_grand, "aabb": la boîte, "cells": ses sous-cellules (le

@@ -9,6 +9,7 @@ extends Control
 # (player.brush_size), au même endroit que les tailles. Un pinceau gardé contient les deux clics.
 # « Par défaut » (0.1.3.11) : la forme, ses tailles et sa place en gris, seules les actions se changent. Le dessin de la forme : clic, copier ;
 # clic droit, coller (aussi Ctrl + C et Ctrl + V), d'un onglet ou d'un pinceau à l'autre.
+# « Survie », entre lui et Auto, en Créatif seulement : un interrupteur, pas un pinceau : les limites de la Survie sur n'importe quel pinceau.
 # Rien n'est caché derrière un bouton (demande de l'utilisateur) : ce qui ne se voit pas semble ne pas exister.
 # Souris : clic. Clavier : flèches et Tab, Entrée ou Espace. Molette : d'une case à l'autre ; sur un nombre, elle le change.
 # Les règles sont dans scripts/player/brush.gd (player.gestures) : ici, seulement les montrer et les changer. Rien n'est fait
@@ -53,7 +54,7 @@ const MIXED_CREATIVE := "En Créatif, rien ne s'épuise"
 const IMAGES := ["creuser", "casser_objets", "pinceau_materiaux", "pinceau_objets", "pinceau_transformations", "pinceau_originaux", "frapper",
 	"pinceau_recuperer", "pinceau_jeter", "pinceau_cube", "pinceau_pave", "pinceau_escalier_monte", "pinceau_escalier_descend",
 	"pinceau_cote", "pinceau_largeur", "pinceau_hauteur", "pinceau_profondeur", "pinceau_marches", "pinceau_marche_hauteur", "pinceau_marche_longueur", "pinceau_hauteur_passage", "pinceau_reste", "pinceau_meme_matiere", "pinceau_tout",
-	"pinceau_defaut", "pinceau_auto", "pinceau_perso", "pinceau_garder", "pinceau_renommer", "touche_supprimer", "reglage_qualite", "pinceau_dossier", "pinceau_dossier_plus",
+	"pinceau_defaut", "pinceau_survie", "pinceau_auto", "pinceau_perso", "pinceau_garder", "pinceau_renommer", "touche_supprimer", "reglage_qualite", "pinceau_dossier", "pinceau_dossier_plus",
 	"pinceau_dossier_sortir", "pinceau_pieds", "pinceau_regard", "pinceau_figer", "pinceau_inverser", "pinceau_remettre", "pinceau_souris_coins", "pinceau_souris_sens", "pinceau_souris_placer", "pinceau_decaler_cote",
 	"pinceau_decaler_hauteur", "pinceau_decaler_avant", "pinceau_tourner_gauche", "pinceau_tourner_droite", "pinceau_tourner_haut", "pinceau_tourner_bas",
 	"poser", "aplanir", "lisser", "manger"]
@@ -178,7 +179,7 @@ func open(right := false) -> void:
 	putting = false
 	right_tab = right
 	_chosen_seen = -1
-	_before = [gestures.title(), player.brush]
+	_before = [gestures.title(), player.brush, gestures.as_survival]
 	visible = true
 	# Le fond laisse voir le monde : la barre d'objets et les poids se mêleraient aux cases.
 	world._set_hud_visible(false)
@@ -217,6 +218,8 @@ func close() -> void:
 	gestures.save()
 	if _before[0] != gestures.title():
 		world.show_choice("Pinceau : " + gestures.title())
+	elif _before[2] != gestures.as_survival:
+		world.show_choice("Limites de la Survie : " + ("oui" if gestures.as_survival else "non"))
 	elif _before[1] != player.brush:
 		world.show_choice("Clic droit : " + RIGHT[player.brush][0])
 	closed.emit()
@@ -684,6 +687,12 @@ func _freeze() -> void:
 		return
 	said = ""
 
+# Une forme figée garde sa place, avec les nouvelles limites.
+func _switch_survival() -> void:
+	gestures.set_as_survival(not gestures.as_survival)
+	if not player.frozen.is_empty():
+		player._refreeze()
+
 # Choisir dans le jeu (player.gd) : la zone ou le sens ; le panneau revient ensuite sur le même onglet.
 func _by_mouse(pick: String) -> void:
 	world.close_brush_menu()
@@ -837,7 +846,7 @@ func _refresh_sizes() -> void:
 		var wide: int = ROUND_WIDTHS[player.brush_size]
 		view.show_shape(Shapes.CUBE, Vector3i(wide, 1, wide), false)
 	else:
-		view.show_shape(side.run(), taken, not fits, side.size(), side.turns(), side.offset(_survival()), side.follows_look())
+		view.show_shape(side.run(), taken, not fits, side.size(), side.turns(), side.offset(world.tight()), side.follows_look())
 	gauge.show_use(used, most, not fits, right_tab)
 	_shape_groups[-1].tooltip_text = limit_help(used, most, fits, not side.is_solid())
 	# En Survie, une poignée par sous-cellule : ce que tient la main, en rouge s'il en manque.
@@ -879,8 +888,8 @@ func _refresh_place() -> void:
 	tiles.regard.show_state(side.follows_look(), side.follows_look())
 	tiles.regard.disabled = not solid or fixed
 	tiles.regard.tooltip_text = "Va là où je regarde, haut et bas compris" if solid else "Un escalier va déjà devant soi"
-	var moved := side.offset(_survival()) / 2
-	var most := Brush.offset_limit(_survival())
+	var moved := side.offset(world.tight()) / 2
+	var most := Brush.offset_limit(world.tight())
 	for index in Brush.OFFSETS.size():
 		var line: Dictionary = steppers["decaler_" + Brush.OFFSETS[index]]
 		line.number.text = "0" if moved[index] == 0 else ("+%d" if moved[index] > 0 else "−%d") % absi(moved[index])
@@ -908,7 +917,7 @@ func _refresh_place() -> void:
 func _refresh_strip() -> void:
 	var auto := gestures.is_plain()
 	var fixed := gestures.is_fixed()
-	var now := [auto, fixed, gestures.has_unsaved(), gestures.chosen, gestures.is_modified(), naming, sure, folder, putting, gestures.folders.duplicate(),
+	var now := [auto, fixed, gestures.as_survival, _survival(), gestures.has_unsaved(), gestures.chosen, gestures.is_modified(), naming, sure, folder, putting, gestures.folders.duplicate(),
 		gestures.saved.map(func(each: Dictionary) -> Array: return [each.nom, each.favori, each.dossier])]
 	if now == _strip_shown:
 		return
@@ -929,6 +938,10 @@ func _refresh_strip() -> void:
 		_strip_folders_to_choose()
 	else:
 		_card("defaut", "pinceau_defaut", "Par défaut", "Toujours une seule sous-cellule, aux deux clics ; seules les actions se changent", _strip, func() -> void: gestures.choose(Brush.SINGLE)).show_state(fixed)
+		if not _survival():
+			var switch := _card("survie", "pinceau_survie", "Survie", "Les limites de la Survie sur ce pinceau : 2 sous-cellules à la main, 8 avec un outil en pierre, décalé de 2 m au plus", _strip, _switch_survival)
+			switch.yes_no = true
+			switch.show_state(gestures.as_survival, gestures.as_survival)
 		_card("auto", "pinceau_auto", "Auto", "Le geste évident, selon ce qu'on vise et ce qu'on tient ; le clic droit a ses trois tailles", _strip, func() -> void: gestures.choose(-1)).show_state(auto)
 		var place: Node = _strip if folder.is_empty() else _open_folder()
 		if folder.is_empty():
@@ -1246,7 +1259,7 @@ func step_size(key: String, way: int) -> void:
 	shown().set_size(key, shown().sizes()[key] + way)
 
 func step_offset(axis: String, way: int) -> void:
-	shown().set_offset(axis, shown().offset(_survival())[Brush.OFFSETS.find(axis)] / 2 + way, _survival())
+	shown().set_offset(axis, shown().offset(world.tight())[Brush.OFFSETS.find(axis)] / 2 + way, world.tight())
 
 func _input(event: InputEvent) -> void:
 	if not visible or not _content.is_inside_tree():

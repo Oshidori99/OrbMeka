@@ -1449,9 +1449,14 @@ const Brush = preload("res://scripts/player/brush.gd")
 const Shapes = preload("res://scripts/terrain/gesture_shapes.gd")
 const PlacedSteps = preload("res://scripts/terrain/placed_steps.gd")
 
+# Les limites de la Survie : taille d'un geste et décalage ; en Créatif aussi, avec l'interrupteur « Survie » (0.1.3.11, demande de
+# l'utilisateur) : ni la vitesse, ni la matière, ni la pierre à la main ne changent.
+func tight() -> bool:
+	return survival() or player.gestures.as_survival
+
 # Sous-cellules pleines prises au plus d'un seul geste, selon ce qu'on tient (à la main 2, un outil de base 8, Créatif 2048).
 func gesture_limit() -> int:
-	return Brush.limit(survival(), held_tool().get("objet", ""))
+	return Brush.limit(tight(), held_tool().get("objet", ""))
 
 # Un pinceau réglé (ou une zone choisie) plus grand que la limite : contour rouge, le clic ne fait rien (en Auto, le geste se
 # réduit tout seul).
@@ -1460,7 +1465,10 @@ func gesture_too_big() -> bool:
 	return zone > gesture_limit() if zone > 0 and not player.corners_ordered() and not player.is_frozen(false) else not player.gestures.fits(gesture_limit())
 
 func too_big_text() -> String:
-	return "Trop grand ici : %d au plus (B + molette)." % gesture_limit()
+	return _too_big_said(gesture_limit())
+
+func _too_big_said(limit: int) -> String:
+	return ("Trop grand ici : %d au plus (B + molette)." if survival() or not tight() else "Trop grand en Survie : %d au plus (« Survie » est allumé, Alt + B).") % limit
 
 # Les sous-cellules du geste visé, avant de regarder si elles sont pleines ; vide : rien, ou trop grand.
 func gesture_cells(hit: Dictionary) -> Array[Vector3i]:
@@ -1480,7 +1488,7 @@ func _shape_cells(center: Vector3i, normal: Vector3, size: Vector3i) -> Array[Ve
 		return zone
 	var gestures: Brush = player.gestures
 	var look := _look()
-	var offset := gestures.offset(survival())
+	var offset := gestures.offset(tight())
 	if gestures.takes_steps():
 		return _forced_steps(center)
 	if gestures.is_passage() and not gestures.starts_at_feet():
@@ -1494,7 +1502,7 @@ func _shape_cells(center: Vector3i, normal: Vector3, size: Vector3i) -> Array[Ve
 func _aimed_start(brush: Brush, center: Vector3i) -> Dictionary:
 	var ahead := Shapes.heading(_look())
 	return {"sens": Shapes.turned(ahead, ahead, Vector2i(brush.turns().x, 0)), "largeur": brush.sizes().largeur, "marches": brush.sizes().marches, "marche": brush.step(),
-		"debut": center + Shapes.shift(ahead, brush.offset(survival())), "libre": true}
+		"debut": center + Shapes.shift(ahead, brush.offset(tight())), "libre": true}
 
 # Ce que le geste aurait pris, quand il ne peut rien : montré en rouge (world.gd, _aim_blocked).
 func wished_cells(center: Vector3i, normal: Vector3, for_right: bool) -> Array[Vector3i]:
@@ -1505,7 +1513,7 @@ func wished_cells(center: Vector3i, normal: Vector3, for_right: bool) -> Array[V
 		return placed_cells(center, normal) if for_right else _shape_cells(center, normal, gestures.gesture_size(gesture_limit()))
 	if not brush.starts_at_feet():
 		return Shapes.steps_cells(brush.run(), terrain, _aimed_start(brush, center), brush.sizes().hauteur, placing, true)
-	return Shapes.wished(brush.run(), terrain, _from(), _player_cells(), _look(), center, brush.size(), brush.offset(survival()), brush.turns().x + (2 if brush.comes_back() else 0), brush.step(), placing)
+	return Shapes.wished(brush.run(), terrain, _from(), _player_cells(), _look(), center, brush.size(), brush.offset(tight()), brush.turns().x + (2 if brush.comes_back() else 0), brush.step(), placing)
 
 # Le regard, haut et bas compris ; à la verticale, il garde le sens du corps.
 func _look() -> Vector3:
@@ -1575,7 +1583,7 @@ func place_stock(kind: int) -> Array:
 # Comme gesture_limit : en posant, la matière est dans une main ; l'outil en pierre qui compte est dans l'autre.
 func place_limit() -> int:
 	var most := gesture_limit()
-	if survival():
+	if tight():
 		for index: int in Inventory.HANDS:
 			most = maxi(most, Brush.limit(true, inventory.item("bar", index).get("objet", "")))
 	return most
@@ -1624,10 +1632,10 @@ func placed_cells(center: Vector3i, normal: Vector3) -> Array[Vector3i]:
 		return Shapes.steps_cells(brush.run(), terrain, _aimed_start(brush, center), 0, true)
 	if not brush.is_solid():
 		return Shapes.stairs(brush.run(), terrain, _from(), _player_cells(), look, center, brush.sizes().largeur, brush.sizes().marches,
-			ceili(player.place_reach / (SmoothTerrain.STEP * brush.step().y)), brush.offset(survival()), brush.turns().x, brush.step())
+			ceili(player.place_reach / (SmoothTerrain.STEP * brush.step().y)), brush.offset(tight()), brush.turns().x, brush.step())
 	var floor_y := Shapes.floor_under(terrain, _from(), center) + 1 if brush.at_feet() else Shapes.FREE_FLOOR
 	var way := Shapes.growth(normal, look, brush.follows_look() and not brush.at_feet(), brush.comes_back())
-	return Shapes.placed(center, normal, look, brush.size(), way, brush.offset(survival()), brush.turns(), floor_y)
+	return Shapes.placed(center, normal, look, brush.size(), way, brush.offset(tight()), brush.turns(), floor_y)
 
 # Ce que pose vraiment le geste visé, lu par le geste et par le contour : cells : ses sous-cellules, du bas vers le haut ; need : ce
 # qu'il faudrait de poignées pour toute la forme ; held : celles qu'on a (place_stock) ; kinds : la matière de chaque sous-cellule ;
@@ -1638,7 +1646,7 @@ func gesture_placed(hit: Dictionary, kind: int) -> Dictionary:
 	if player.gestures.right.is_auto() and (player.corner_cells(true).is_empty() or player.is_frozen(true)):
 		limit = maxi(limit, SIZE_CELLS[player.brush_size])
 	if place_too_big():
-		made.why = "Trop grand ici : %d au plus (B + molette)." % limit
+		made.why = _too_big_said(limit)
 		return made
 	if player.is_frozen(true) and player.frozen.bloque:
 		made.why = FROZEN_BLOCKED
@@ -1864,7 +1872,7 @@ var _forced_made: Array[Vector3i] = []
 
 func _forced_steps(center: Vector3i) -> Array[Vector3i]:
 	var gestures: Brush = player.gestures
-	var key := [center, terrain_edits, feet_cell(), Shapes.heading(_look()), gestures.sizes().hash(), gestures.run(), gestures.starts_at_feet(), gestures.turns(), gestures.offset(survival())]
+	var key := [center, terrain_edits, feet_cell(), Shapes.heading(_look()), gestures.sizes().hash(), gestures.run(), gestures.starts_at_feet(), gestures.turns(), gestures.offset(tight())]
 	if key != _forced_key:
 		_forced_key = key
 		_forced_made = []
@@ -1873,7 +1881,7 @@ func _forced_steps(center: Vector3i) -> Array[Vector3i]:
 			_forced_made.assign(PlacedSteps.forced_at(terrain, there.debut, there.sens, there.largeur, there.marches, there.marche, gestures.run() == Shapes.STAIRS_UP))
 			return _forced_made
 		_forced_made.assign(PlacedSteps.forced(terrain, _from(), _look(), center, gestures.sizes().largeur, gestures.sizes().marches, gestures.step(),
-			gestures.run() == Shapes.STAIRS_UP, ceili(player.break_reach / SmoothTerrain.STEP), gestures.offset(survival()), gestures.turns().x))
+			gestures.run() == Shapes.STAIRS_UP, ceili(player.break_reach / SmoothTerrain.STEP), gestures.offset(tight()), gestures.turns().x))
 	return _forced_made
 
 # Les marches posées que montre la souris (player.gd, _step_stairs), d'un bout à l'autre ; sans glisser : celles d'un simple clic.

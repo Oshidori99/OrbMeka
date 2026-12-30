@@ -1,6 +1,7 @@
 extends "res://tests/pinceau_escaliers_test.gd"
 # 0.1.3.11 (#504, demandes de l'utilisateur) : « Par défaut » (Alt + B, tout à gauche) : toujours une sous-cellule, aux deux clics, seules
 # les actions se changent, et le pinceau qu'on avait revient comme on l'a laissé ; et copier / coller la forme, d'un clic sur son dessin.
+# « Survie », entre lui et Auto : un interrupteur, en Créatif : les limites de la Survie sur n'importe quel pinceau, et rien d'autre.
 # D'abord les règles et le fichier, puis le panneau et les gestes dans un vrai monde. Les aides viennent des tests d'escaliers.
 const BrushFiles = preload("res://scripts/player/brush_files.gd")
 const PLACE := "res://.godot/essais/pinceau-defaut-test/"
@@ -11,11 +12,14 @@ func _run() -> void:
 	_kept_in_files()
 	_read_late()
 	_copied()
+	_switch_kept()
 	await _open()
 	await _panel()
 	await _one_cell()
 	await _by_mouse()
-	check(parts == 9, "every part ran to its end (%d)" % parts)
+	await _survival_switch()
+	await _survival_frozen()
+	check(parts == 12, "every part ran to its end (%d)" % parts)
 	print("RESULT: %d checks of the default brush, %d failures" % [checks, failures])
 	quit(1 if failures > 0 else 0)
 
@@ -234,6 +238,35 @@ func _copied() -> void:
 	check(brush.form() == Brush.BOX and brush.right.is_auto(), "the right click's own size of before, copied")
 	parts += 1
 
+# « Survie » : écrit seulement allumé, à part des pinceaux.
+func _switch_kept() -> void:
+	for file: String in files():
+		var brush := Brush.new()
+		brush.open(file)
+		brush.set_keep(true)
+		brush.keep_as("Tour")
+		brush.save()
+		var before := FileAccess.get_file_as_string(file)
+		brush.set_as_survival(true)
+		check(not brush.is_modified() and brush.chosen == 0, "the switch does not change the brush")
+		brush.choose(Brush.SINGLE)
+		brush.choose(-1)
+		brush.choose(0)
+		check(brush.as_survival, "nor does another brush change the switch")
+		brush.save()
+		var again := Brush.new()
+		again.open(file)
+		check(again.as_survival and not again.is_modified() and again.chosen == 0 and not again.current.has("survie"), "read again: still on")
+		var late := Brush.new()
+		late.path = file
+		late.unread = true
+		check(late.catch_up() and late.as_survival, "read later too")
+		again.set_as_survival(false)
+		again.save()
+		check(FileAccess.get_file_as_string(file) == before, "off: the same file as before")
+		_clean()
+	parts += 1
+
 # --- Dans la partie ---
 
 func panel(for_right := false) -> void:
@@ -255,7 +288,7 @@ func _panel() -> void:
 	await panel()
 	var menu: Control = world.brush_menu
 	var strip: Array = menu._strip.get_children()
-	check(strip[0] == menu.tiles.defaut and strip[1] == menu.tiles.auto and menu.tiles.defaut.caption == "Par défaut" and menu.tiles.defaut.pictured, "first on the left, before Auto, with its picture")
+	check(strip[0] == menu.tiles.defaut and strip[1] == menu.tiles.survie and strip[2] == menu.tiles.auto and menu.tiles.defaut.caption == "Par défaut" and menu.tiles.defaut.pictured, "first on the left, before Auto, with its picture")
 	var open_before: Array = LOCKED.filter(func(id: String) -> bool: return not menu.tiles[id].disabled)
 	for for_right: bool in [false, true]:
 		await tile("defaut")
@@ -294,17 +327,15 @@ func _panel() -> void:
 func _one_cell() -> void:
 	for changed: bool in [false, true]:
 		for for_right: bool in [false, true]:
-			player.forget_corners()
-			left.set_auto()
+			# fresh_place remet le pinceau à zéro : le régler ensuite.
+			var at := await fresh_place(SmoothTerrain.STONE)
 			left.set_box(Vector3i(4, 4, 4))
-			player.brush = 0
 			right.set_shape(Shapes.CUBE)
 			right.set_size("cote", 4)
 			left.choose(Brush.SINGLE)
 			left.choose(Brush.SINGLE)
 			if changed:
 				left.toggle("objets")
-			var at := await fresh_place(SmoothTerrain.STONE)
 			hold(SmoothTerrain.STONE)
 			if not for_right:
 				empty_hand()
@@ -318,7 +349,7 @@ func _one_cell() -> void:
 			var done: bool = world.place_target(player.gesture_target(true), player.selected_type) if for_right else world.break_target(player.gesture_target())
 			var after := around(at)
 			var count := after.keys().filter(func(point: Vector3i) -> bool: return after[point] != before[point]).size()
-			check(done and count == 1 and seen.size() == 1, "one sub-cell (right click %s, an action changed %s): %d shown, %d changed" % [for_right, changed, seen.size(), count])
+			check(left.is_fixed() and done and count == 1 and seen.size() == 1, "one sub-cell (right click %s, an action changed %s): %d shown, %d changed" % [for_right, changed, seen.size(), count])
 	left.choose(-1)
 	parts += 1
 
@@ -391,4 +422,106 @@ func _by_mouse() -> void:
 	await press_view(MOUSE_BUTTON_RIGHT)
 	check(right.size() == Vector3i(3, 1, 1), "Ctrl + C, then a right click")
 	world.close_brush_menu()
+	parts += 1
+
+func _switch(on: bool) -> void:
+	if left.as_survival != on:
+		await panel()
+		await tile("survie")
+		world.close_brush_menu()
+
+# Les mêmes gestes, dans un vrai monde en Survie et en Créatif avec l'interrupteur : les mêmes limites. Le reste : comme en Créatif.
+func _survival_switch() -> void:
+	player.forget_corners()
+	left.set_auto()
+	hold(SmoothTerrain.STONE)
+	check(world.gesture_limit() == 2048 and world.place_limit() == 2048 and not world.tight(), "Creative: its own limits")
+	await panel()
+	var menu: Control = world.brush_menu
+	check(not menu.tiles.survie.button_pressed and menu.tiles.survie.yes_no and menu.tiles.survie.pictured, "the switch is off at first, with its picture")
+	await tile("survie")
+	check(menu.tiles.survie.button_pressed and menu.tiles.survie.on and menu.tiles.auto.button_pressed and left.is_plain() and menu.gauge.most == 2, "on: Auto is still the chosen brush, 2 at most by hand")
+	left.set_shape(Brush.BOX)
+	left.toggle("objets")
+	left.set_box(Vector3i(3, 1, 1))
+	menu.refresh()
+	check(menu.gauge.red and menu.view.too_big, "too big: in red")
+	left.set_offset("avant", 30, false)
+	menu.refresh()
+	check(menu.steppers.decaler_avant.number.text == "+2" and menu.tiles.decaler_avant_plus.disabled, "moved 2 m at most")
+	await tile("survie")
+	check(menu.steppers.decaler_avant.number.text == "+30" and not menu.gauge.red and left.sizes().largeur == 3, "off: the brush was not changed")
+	await tile("survie")
+	left.reset_place()
+	world.close_brush_menu()
+	check(world.gesture_limit() == 2 and world.place_limit() == 2, "both clicks: 2 by hand")
+	for index: int in Inventory.HANDS:
+		world.inventory._store().bar[index] = {"objet": "pioche_pierre"}
+		check(world.place_limit() == 8, "8 with a stone tool in one hand")
+		world.inventory._store().bar[index] = {}
+	# Trop grand : rien ne part, et le jeu dit que c'est l'interrupteur.
+	for for_right: bool in [false, true]:
+		var at := await fresh_place(SmoothTerrain.STONE)
+		left.toggle("objets")
+		left.set_box(Vector3i(3, 1, 1))
+		right.set_shape(Brush.BOX)
+		right.set_box(Vector3i(3, 1, 1))
+		hold(SmoothTerrain.STONE)
+		if not for_right:
+			empty_hand()
+		await gaze(at + Vector3(0.3, 0.0, -1.6))
+		world.aims_right = for_right
+		for on: bool in [true, false]:
+			await _switch(on)
+			world.aims_right = for_right
+			world.aim_key = ""
+			world._update_aim_box(player.get_target(), true)
+			var gesture: String = world.aim_shown.get("gesture", "")
+			var before := around(at)
+			player.update_gesture(true)
+			var done: bool = world.place_target(player.gesture_target(true), player.selected_type) if for_right else world.break_target(player.gesture_target())
+			var after := around(at)
+			var count := after.keys().filter(func(point: Vector3i) -> bool: return after[point] != before[point]).size()
+			check(count == (0 if on else 3) and done != on and (gesture == "trop_grand") == on, "right click %s, switch %s: %d changed, shown as %s" % [for_right, on, count, gesture])
+			if on:
+				check(world.notice.contains("« Survie » est allumé"), "it says why (%s)" % world.notice)
+	# Comme en Créatif : la matière ne s'épuise pas.
+	await _switch(true)
+	var there := await fresh_place(SmoothTerrain.STONE)
+	right.set_shape(Brush.BOX)
+	right.set_box(Vector3i(2, 1, 1))
+	hold(SmoothTerrain.STONE)
+	var stock: Dictionary = world.inventory.held().duplicate(true)
+	await gaze(there + Vector3(0.3, 0.0, -1.6))
+	player.update_gesture(true)
+	check(world.place_target(player.gesture_target(true), player.selected_type) and world.inventory.held() == stock, "two placed, the hand keeps its matter")
+	# Un monde en Survie : pas de case, et rien ne change.
+	world.set_game_mode(Inventory.SURVIVAL)
+	await panel()
+	check(not menu.tiles.has("survie") and world.gesture_limit() == 2, "a Survival world has no such tile")
+	world.close_brush_menu()
+	left.as_survival = false
+	check(world.tight() and world.gesture_limit() == 2 and world.too_big_text().begins_with("Trop grand ici"), "and its limits, whatever the switch")
+	world.set_game_mode(Inventory.CREATIVE)
+	parts += 1
+
+# Une forme figée, décalée de loin : elle reste figée, à la distance permise.
+func _survival_frozen() -> void:
+	var at := await fresh_place(SmoothTerrain.STONE)
+	right.set_shape(Brush.BOX)
+	right.set_box(Vector3i(2, 1, 1))
+	right.set_offset("hauteur", 4, false)
+	hold(SmoothTerrain.STONE)
+	await gaze(at + Vector3(0.3, 0.0, -1.6))
+	world.aims_right = true
+	check(player.freeze(true), "frozen")
+	var high: int = player.corner_cells(true)[0].y
+	await panel(true)
+	await tile("survie")
+	check(player.is_frozen(true) and player.corner_cells(true)[0].y == high - 4, "still frozen, 2 m up instead of 4 (%d, %d)" % [high, player.corner_cells(true)[0].y])
+	await tile("survie")
+	check(player.is_frozen(true) and player.corner_cells(true)[0].y == high, "and back")
+	world.close_brush_menu()
+	player.forget_corners()
+	left.set_auto()
 	parts += 1

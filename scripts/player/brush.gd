@@ -5,6 +5,7 @@ extends RefCounted
 # - des cases Oui / Non (ACTIONS) : une case allume celle dont elle a besoin, et l'éteindre éteint celles qui en dépendent
 #   (toggle) : jamais de mélange impossible ;
 # - « Par défaut » (0.1.3.11, demande de l'utilisateur) : toujours une sous-cellule, aux deux clics ; seules les actions se changent (is_fixed) ;
+# - « Survie » (0.1.3.11, demande de l'utilisateur) : un interrupteur à part des pinceaux : en Créatif, les limites de la Survie (world_terrain.gd, tight) ;
 # - une forme et ses dimensions, avec une limite de sous-cellules par geste (limit) : cube (un seul côté), pavé (trois), escaliers ;
 # - la place d'un cube ou d'un pavé : où l'on vise ou au niveau des pieds (at_feet), décalée (offset), tournée (turns) ; un escalier
 #   part des pieds, vers le regard, ou de ce qu'on vise (starts_at_feet) : décalé et tourné à plat, à part du cube et du pavé (« escaliers »,
@@ -99,6 +100,8 @@ var path := ""
 # « Par défaut », et le pinceau d'avant, gardé tel quel tant qu'on est dans « Par défaut » : {"brush", "chosen"}.
 var _single: Dictionary = fresh_single()
 var _aside := {}
+# « Survie » allumé.
+var as_survival := false
 # La forme copiée (copy_shape), jusqu'à la fermeture du jeu.
 static var copied := {}
 var _known := {}
@@ -176,6 +179,10 @@ func _leave_single() -> void:
 	current = _aside.brush
 	chosen = _aside.chosen
 	_aside = {}
+
+func set_as_survival(on: bool) -> void:
+	as_survival = on
+	changed.emit()
 
 # --- Quoi faire ---
 
@@ -838,7 +845,7 @@ func catch_up() -> bool:
 		return false
 	var fixed := is_fixed()
 	_leave_single()
-	var mine := {"current": current, "saved": saved, "folders": folders, "chosen": chosen, "single": _single}
+	var mine := {"current": current, "saved": saved, "folders": folders, "chosen": chosen, "single": _single, "survival": as_survival}
 	var untouched := current == fresh()
 	_fill(data)
 	fixed = fixed or untouched and is_fixed()
@@ -867,6 +874,7 @@ func catch_up() -> bool:
 			current.favori = saved[chosen].favori
 	if fixed:
 		_enter_single()
+	as_survival = as_survival or mine.survival
 	changed.emit()
 	if not extra.is_empty():
 		left_out.emit(extra.map(func(each: Dictionary) -> String: return each.nom))
@@ -883,6 +891,7 @@ func _fill(data: Dictionary) -> void:
 	current = fresh()
 	_single = fresh_single()
 	_aside = {}
+	as_survival = false
 	saved = []
 	folders = []
 	chosen = -1
@@ -902,6 +911,8 @@ func _fill(data: Dictionary) -> void:
 		if data.get("en_cours") is Dictionary:
 			var there: Dictionary = data.en_cours.duplicate()
 			there.erase(SINGLE_KEY)
+			as_survival = there.get(SURVIVAL_KEY) is bool and there[SURVIVAL_KEY]
+			there.erase(SURVIVAL_KEY)
 			current = read(there)
 			current.dossier = ""
 		var place: Variant = data.get("choisi")
@@ -914,6 +925,8 @@ func _fill(data: Dictionary) -> void:
 
 # « Par défaut » s'écrit dans le pinceau du moment : une version d'avant le garde sans s'en servir, et retrouve le pinceau qu'on avait.
 const SINGLE_KEY := "defaut"
+# De même, l'interrupteur « Survie », écrit seulement allumé.
+const SURVIVAL_KEY := "survie"
 
 func _read_single(data: Dictionary) -> void:
 	var there := read({"auto": data.get("auto"), "garder": data.get("garder"), "cases": data.get("cases"), "droit": {"matieres": data.get("matieres")}})
@@ -929,6 +942,8 @@ func _current_written() -> Dictionary:
 	var there := current if is_fixed() else _single
 	if is_fixed() or there != fresh_single():
 		made[SINGLE_KEY] = {"choisi": is_fixed(), "auto": there.auto, "garder": there.garder, "cases": there.cases, "matieres": there.droit.matieres}
+	if as_survival:
+		made[SURVIVAL_KEY] = true
 	return made
 
 func save() -> bool:

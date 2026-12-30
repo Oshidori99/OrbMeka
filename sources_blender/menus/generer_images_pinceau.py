@@ -171,6 +171,17 @@ def img_defaut():
     block("Cube", (-0.5, -0.5, 0.16), (0.5, 0.5, 1.16), "jaune", 0.07)
 
 
+def img_survie():
+    # Le cœur de la Survie (generer_images_reglages.py), devant la forme du pinceau.
+    block("Cube", (-0.95, -0.2, 0.0), (0.55, 1.0, 1.5), "jaune", 0.07)
+    frame = facing() @ Matrix.Translation((0.42, -0.42, 0.75))
+    points = []
+    for k in range(64):
+        t = math.tau * k / 64
+        points.append((0.72 * math.sin(t) ** 3, 0.72 * (13 * math.cos(t) - 5 * math.cos(2 * t) - 2 * math.cos(3 * t) - math.cos(4 * t)) / 16.0))
+    plate("Coeur", frame, points, 0.0, 0.34, "rouge", 0.1)
+
+
 def img_pave():
     # Le pavé, sorti de son trou : long, plat, trois côtés différents.
     earth = block("Terre", (-1.5, -0.8, 0.0), (1.5, 0.6, 0.62), "cuir")
@@ -594,7 +605,7 @@ def img_hauteur_passage():
     plate("Fleche", frame @ Matrix.Translation((0.56, 0.19, 0.4)) @ Matrix.Rotation(math.radians(90.0), 4, "Z"), double_arrow(0.76, 0.18, 0.46, 0.46), 0.0, 0.24, "vert", 0.04)
 
 
-ORDRE = ["defaut", "auto", "materiaux", "objets", "transformations", "originaux", "recuperer", "jeter",
+ORDRE = ["defaut", "survie", "auto", "materiaux", "objets", "transformations", "originaux", "recuperer", "jeter",
          "cube", "pave", "escalier_monte", "escalier_descend", "cote", "largeur", "hauteur", "profondeur", "reste",
          "pieds", "regard", "decaler_cote", "decaler_hauteur", "decaler_avant",
          "tourner_gauche", "tourner_droite", "tourner_haut", "tourner_bas", "figer", "inverser", "remettre", "souris_coins", "souris_sens", "souris_placer",
