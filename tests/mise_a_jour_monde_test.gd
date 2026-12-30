@@ -1,6 +1,6 @@
 extends SceneTree
 # 0.1.4 (#260) : « Mettre à jour ce monde » : l'inventaire d'un ancien monde dans un nouveau (scripts/world/world_update.gd). La table de conversion, version par version ;
-# ce qui dépasse ; ce qui est inconnu, gardé et dit ; l'ancien monde identique octet par octet ; une création arrêtée ou refusée ; donner l'inventaire une seule
+# ce qui dépasse ; ce qui est inconnu, gardé et dit ; le carnet de route et la fiche des animaux ; l'ancien monde identique octet par octet ; une création arrêtée ou refusée ; donner l'inventaire une seule
 # fois ; la page. Tout dans un dossier d'essai.
 const Essais = preload("res://tools/essais.gd")
 const Update = preload("res://scripts/world/world_update.gd")
@@ -102,6 +102,7 @@ func _run() -> void:
 	_check_limits()
 	_check_bags()
 	_check_give()
+	_check_book()
 	_check_small()
 	_check_catalog(false)
 	_check_catalog(true)
@@ -252,6 +253,44 @@ func _check_give() -> void:
 	check(Update.told({"vient_de": {"nom": "T5"}, "inconnus": 2.0}, [[AXE, 0]]) == "Ton inventaire de « T5 » est là. Ce qui ne tient pas est à tes pieds. 2 objets inconnus de cette version sont gardés de côté.", "and the game says it")
 	fresh("creative")
 
+# --- Le carnet et la fiche des animaux ---
+
+# Rencontré au jour 37 (36 pour le fichier).
+const FOX := {"premier_jour": 36, "premiere_heure": 492, "vus": 4, "approches": 2, "nourris": 3, "touches": 0, "caresses": 0, "combattus": 1, "battus": 0, "jeux": 0, "balles": 2, "pelote": 0, "confiance_min": 0.1, "confiance_max": 0.8, "repas": {"noisette": 2, "pomme": 1}}
+
+func _check_book() -> void:
+	var folder := trial.path_join("carnet")
+	var item := {"id": "7", "name": "Ma cabane", "game_mode": "survival"}
+	var bare := {"format": 1, "position": [0, 0, 0], "inventaire": {}}
+	write(folder.path_join("joueur.json"), bare.merged({"carnet": ["hache", "case_du_futur", 5], "carnet_vu": true, "carnet_ouvert": true, "animaux": {"renard": FOX, "animal_du_futur": {"vus": 1}, "pic": {"premier_jour": 2, "vus": 1, "monde": "Tout premier"}, "ecureuil": "?"}}))
+	var made := Update.read(item, folder)
+	check(made.bare and made.book and made.carnet.cases == ["hache", "case_du_futur"] and made.carnet.vu and made.carnet.ouvert and made.carnet.animaux.renard.repas.noisette == 2 and made.carnet.animaux.renard.monde == "Ma cabane", "no item, but its notebook and what was noted about animals")
+	check(made.carnet.animaux.pic.monde == "Tout premier" and not made.carnet.animaux.has("ecureuil"), "met even before, in the world it comes from: that name stays; damaged: left")
+	check(Update.write(item, folder, folder + "-neuf").is_empty() and not FileAccess.get_file_as_string((folder + "-neuf").path_join(TREE_FILE)).contains("\"book\""), "an empty inventory with a notebook: written all the same")
+	for wrong: Dictionary in [{"carnet": "x", "animaux": 3, "carnet_vu": [], "carnet_ouvert": "oui"}, {"carnet": {}, "animaux": ["renard"]}, {}]:
+		write(folder.path_join("joueur.json"), bare.merged(wrong))
+		made = Update.read(item, folder)
+		check(not made.has("error") and not made.book and made.bare, "damaged or missing notebook: no error, never a refusal %s" % [wrong])
+	# Donné : réuni avec ce que le nouveau monde a déjà noté.
+	var brought := {"carnet": {"cases": ["hache", "feu"], "vu": false, "ouvert": true, "animaux": {"renard": FOX.merged({"monde": "Ma cabane"}), "pic": {"vus": 1}}}}
+	var alone := Update.notebook(brought, {})
+	check(alone.carnet == ["hache", "feu"] and not alone.carnet_vu and alone.carnet_ouvert and alone.animaux == brought.carnet.animaux, "into a fresh world: as it was")
+	var both := Update.notebook(brought, {"carnet": ["torche", "hache"], "carnet_vu": true, "carnet_ouvert": false, "animaux": {"renard": {"premier_jour": 0, "premiere_heure": 400, "vus": 1, "nourris": 1, "confiance_min": 0.05, "confiance_max": 0.4, "repas": {"noisette": 1, "liane": 1}}, "ecureuil": {"vus": 2}}})
+	check(both.carnet == ["torche", "hache", "feu"] and both.carnet_vu and both.carnet_ouvert and both.animaux.ecureuil == {"vus": 2} and both.animaux.pic == {"vus": 1}, "into a world already begun: nothing it noted goes")
+	var fox: Dictionary = both.animaux.renard
+	check(fox.premier_jour == 36 and fox.premiere_heure == 492 and fox.monde == "Ma cabane" and fox.vus == 5 and fox.nourris == 4 and is_equal_approx(fox.confiance_min, 0.05) and is_equal_approx(fox.confiance_max, 0.8) and fox.repas == {"noisette": 3, "pomme": 1, "liane": 1}, "met in both: the first meeting is the old one, the rest adds up (%s)" % fox)
+	for wrong: Variant in [null, 4, {"cases": 3, "animaux": "x"}, {"cases": [1, {}], "animaux": {"renard": 5}}]:
+		check(Update.notebook({"carnet": wrong}, {}).animaux.is_empty(), "a damaged notebook in the waiting file: no error")
+	# La page Animaux dit où.
+	var page: HBoxContainer = load("res://scripts/items/carnet_animaux.gd").new()
+	root.add_child(page)
+	page.setup(1.0)
+	page.refresh({"renard": FOX.merged({"monde": "Ma cabane"})}, false)
+	check(page.details.get_node("Premiere").text == "Première rencontre : jour 37, 08h12, dans « Ma cabane »", "the page says in which world that day was")
+	page.refresh({"renard": FOX}, false)
+	check(page.details.get_node("Premiere").text == "Première rencontre : jour 37, 08h12", "an animal of this world: as before")
+	page.free()
+
 # --- Le nom, la génération, les réglages ---
 
 func _check_small() -> void:
@@ -264,7 +303,10 @@ func _check_small() -> void:
 	custom.mountains = 9
 	var made := Update.generation({"generation": custom})
 	check(made.mud_regions == 5 and made.mountains == Generation.defaults().mountains and made.version == Generation.VERSION and Generation.valid(made), "a custom world keeps its choices, where they still mean the same")
-	var kept := Update.settings({"id": "1", "name": "A", "seed": 3, "game_mode": "creative", "day_cycle": "day", "rules": {"poids": 2.0}, "attributes": {"break_reach": 12.0}, "animals": {"pic": 1}, "nouveaute": "oui"})
+	var kept := Update.settings({"id": "1", "name": "A", "seed": 3, "game_mode": "creative", "day_cycle": "day", "rules": {"poids": 2.0}, "attributes": {"break_reach": 12.0}, "animals": {"pic": 1}, "nouveaute": "oui", "vient_de": {"id": "0"}}, trial)
+	var from: Dictionary = kept[Update.FROM]
+	kept.erase(Update.FROM)
+	check(from.id == "1" and from.nom == "A" and from.version == "" and from.date.begins_with("20"), "it says which world it comes from, not the one before")
 	check(kept == {"game_mode": "creative", "day_cycle": "day", "rules": {"poids": 2.0}, "attributes": {"break_reach": 12.0}, "nouveaute": "oui", "creative_used": true}, "every setting comes, even one added later; not what belongs to the new world")
 
 # --- Créer ---
@@ -285,17 +327,18 @@ func _old_world(catalog: RefCounted, name: String, version := "0.0.8.50", genera
 	catalog.set_time_option(item.id, "day_length", "48")
 	catalog.set_death_items(item.id, "keep")
 	catalog.set_rules(item.id, {"poids": 3.0})
-	catalog.set_attributes(item.id, {"walk_speed": 5.0})
+	catalog.set_attributes(item.id, {"walk_forward": 5.8, "break_reach": 12.0})
 	var folder: String = catalog.world_folder(item.id)
 	Catalog.WorldMetadata.write_stats(folder, {"version_creation": version, "version_monde": version, "ouvertures": 3})
-	write(folder.path_join("joueur.json"), player_file({"format": 4, "survie": {"grille": cells(50, {}), "barre": cells(10, {0: AXE, 2: {"objet": "pierre", "nombre": 30}, 3: {"objet": "objet_du_futur", "nombre": 2}, 4: {"objet": "sac_filet", "pile": [{"sac_id": 1, "poids": 90.0, "rangees": 8, "lien": 0, "bretelle": 0}]}}), "main": 0}}))
+	write(folder.path_join("joueur.json"), player_file({"format": 4, "survie": {"grille": cells(50, {}), "barre": cells(10, {0: AXE, 2: {"objet": "pierre", "nombre": 30}, 3: {"objet": "objet_du_futur", "nombre": 2}, 4: {"objet": "sac_filet", "pile": [{"sac_id": 1, "poids": 90.0, "rangees": 8, "lien": 0, "bretelle": 0}]}}), "main": 0}}).merged(
+		{"carnet": ["hache", "cuire", "case_du_futur"], "carnet_vu": true, "carnet_ouvert": true, "carte": [[1, 2]], "reperes": [{"nom": "Grotte"}], "animaux": {"renard": FOX, "animal_du_futur": {"vus": 1}}}))
 	write(folder.path_join("objets.json"), {"format": 1, "sacs_contenus": {"1": [{"objet": "liane", "pile": [{}]}, {}, {}, {}]}})
 	write(folder.path_join("zones/zone_1_2_3.bin"), "terrain")
 	return catalog.find_world(item.id)
 
 func _prepare(catalog: RefCounted, item: Dictionary) -> void:
 	var from: String = catalog.world_folder(item.id)
-	catalog.carrying = {"settings": Update.settings(item), "write": func(to: String) -> String: return Update.write(item, from, to)}
+	catalog.carrying = {"settings": Update.settings(item, from), "write": func(to: String) -> String: return Update.write(item, from, to)}
 
 func _line(catalog: RefCounted, id: String) -> Variant:
 	for line: Dictionary in JSON.parse_string(FileAccess.get_file_as_string(catalog.storage_path)).worlds:
@@ -314,9 +357,16 @@ func _check_catalog(folders: bool) -> void:
 	var made: Dictionary = catalog.create_world("Vieux (nouveau)", "777")
 	var to: String = catalog.world_folder(made.get("id", ""))
 	check(not made.is_empty() and catalog.carrying.is_empty() and made.generation == Generation.defaults() and made.animals == Catalog.AnimalSpecies.current_versions() and made.seed == 777, "%s: a new world, with today's generation and animals" % kind)
-	check(made.game_mode == "survival" and made.difficulty == "facile" and made.day_length == "48" and made.death_items == "keep" and made.rules == {"poids": 3.0} and made.attributes == {"walk_speed": 5.0} and not made.has("creative_used"), "%s: every setting of the old one, already in the list" % kind)
+	check(made.game_mode == "survival" and made.difficulty == "facile" and made.day_length == "48" and made.death_items == "keep" and made.rules == {"poids": 3.0} and made.attributes == {"walk_forward": 5.8, "break_reach": 12.0} and not made.has("creative_used"), "%s: every setting of the old one, already in the list" % kind)
 	var file: Variant = JSON.parse_string(FileAccess.get_file_as_string(to.path_join(TREE_FILE)))
 	check(file is Dictionary and int(file.format) == 1 and file.mode == "survival" and file.vient_de == {"id": old.id, "nom": "Vieux", "version": "0.0.8.50"} and file.inventaire.survie.barre[0].pile[0].usure == 41 and int(file.inconnus) == 1 and not file.has("apart") and file.sacs_contenus.size() == 1, "%s: its inventory waits in the new folder" % kind)
+	check(file.carnet.cases == ["hache", "cuire", "case_du_futur"] and int(file.carnet.animaux.renard.vus) == 4 and not file.has("carte") and not file.has("reperes") and not file.has("bare") and not file.has("book"), "%s: with its notebook, without its map" % kind)
+	var trace: Dictionary = made[Update.FROM]
+	check(trace.id == old.id and trace.nom == "Vieux" and trace.version == "0.0.8.50" and Store.same_json(_line(catalog, made.id)[Update.FROM], trace) and Store.same_json(Shelves.open(catalog.storage_path).find_world(made.id)[Update.FROM], trace), "%s: which world it comes from is kept, read again too" % kind)
+	var twin: Dictionary = catalog.duplicate_world(made.id)
+	check(twin.get(Update.FROM) == trace and FileAccess.file_exists(catalog.world_folder(twin.get("id", "")).path_join(TREE_FILE)), "%s: a duplicate keeps it, and the waiting inventory" % kind)
+	if folders:
+		check(Store.same_json(JSON.parse_string(FileAccess.get_file_as_string(to.path_join("monde.json"))).get(Store.OTHERS, {}).get(Update.FROM), trace), "%s: in its monde.json" % kind)
 	var aside: Variant = JSON.parse_string(FileAccess.get_file_as_string(to.path_join(Update.APART_FILE)))
 	check(aside is Dictionary and aside.objets.size() == 1 and aside.objets[0].objet == "objet_du_futur", "%s: the unknown item is kept beside" % kind)
 	check(not FileAccess.file_exists(to.path_join("joueur.json")) and not FileAccess.file_exists(to.path_join("objets.json")) and not DirAccess.dir_exists_absolute(to.path_join("zones")), "%s: neither the ground nor the rest came" % kind)
@@ -341,22 +391,19 @@ func _check_catalog(folders: bool) -> void:
 	check(catalog.create_world("Sac", "777").is_empty() and catalog.last_error.contains("objets.json"), "%s: what a full bag holds cannot be read: told, not lost in silence" % kind)
 	write(from.path_join("objets.json"), objects)
 	if OS.get_name() == "Windows":
-		# Un autre programme écrit dedans : le moteur le tient, l'autre ne peut plus le lire.
-		var held := FileAccess.open(from.path_join("joueur.json"), FileAccess.READ_WRITE)
-		var refused: bool = catalog.create_world("Tenu", "777").is_empty()
-		var said: String = catalog.last_error
-		held.close()
-		if refused:
-			check(said.contains("autre programme") and DirAccess.get_directories_at(from.get_base_dir()) == homes, "%s: held by another program: told, nothing made" % kind)
-		else:
-			check(FileAccess.get_file_as_string(from.path_join("joueur.json")) == whole, "%s: open elsewhere but readable: only read" % kind)
-			homes = DirAccess.get_directories_at(from.get_base_dir())
-			_prepare(catalog, old)
+		var at_rest := file_prints(from)
+		for busy: String in ["joueur.json", "objets.json"]:
+			var holder := _hold(from.path_join(busy))
+			var refused: bool = catalog.create_world("Tenu", "777").is_empty()
+			var still: bool = DirAccess.get_directories_at(from.get_base_dir()) == homes and catalog.worlds.size() == count
+			_release(holder, from.path_join(busy))
+			check(refused and still and catalog.last_error.contains("autre programme"), "%s: %s held by another program: told, nothing made (%s)" % [kind, busy, catalog.last_error])
+		check(file_prints(from) == at_rest, "%s: and it is still the same" % kind)
 	# Jamais joué : un nouveau monde, sans fichier.
 	DirAccess.rename_absolute(from.path_join("joueur.json"), from.path_join("joueur.json.mis-de-cote"))
 	_prepare(catalog, old)
 	made = catalog.create_world("Jamais joué", "777")
-	check(not made.is_empty() and Update.read(old, from).has("empty") and not FileAccess.file_exists(catalog.world_folder(made.id).path_join(TREE_FILE)), "%s: never played: nothing to carry, and nothing waits" % kind)
+	check(not made.is_empty() and Update.read(old, from).bare and not Update.read(old, from).book and not FileAccess.file_exists(catalog.world_folder(made.id).path_join(TREE_FILE)), "%s: never played: nothing to carry, and nothing waits" % kind)
 	DirAccess.rename_absolute(from.path_join("joueur.json.mis-de-cote"), from.path_join("joueur.json"))
 	# Son inventaire repris attend encore : l'ouvrir d'abord.
 	check(Update.read({"id": "5", "name": "Attend"}, to).get("error", "").contains("Ouvre d'abord"), "%s: a world never opened since its own update: told" % kind)
@@ -413,6 +460,25 @@ func _start(catalog: RefCounted, name: String) -> void:
 	app._world_asked = true
 	await process_frame
 
+# Un vrai autre programme tient ce fichier, au plus 30 s ; rend son numéro.
+func _hold(path: String) -> int:
+	var sign := trial.path_join("tenu-%d.txt" % Time.get_ticks_usec())
+	var pid := OS.create_process("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", "$file = [IO.File]::Open('%s', 'Open', 'Read', 'None'); Set-Content -LiteralPath '%s' 'oui'; Start-Sleep 30" % [path.replace("'", "''"), sign.replace("'", "''")]])
+	for turn in range(200):
+		if FileAccess.file_exists(sign):
+			return pid
+		OS.delay_msec(50)
+	check(false, "« %s » held" % path)
+	return pid
+
+# Le programme arrêté lâche le fichier un instant plus tard.
+func _release(pid: int, path: String) -> void:
+	OS.kill(pid)
+	for turn in range(100):
+		if FileAccess.open(path, FileAccess.READ) != null:
+			return
+		OS.delay_msec(50)
+
 # Combien d'un objet dans un fichier du monde, où qu'il soit.
 func _saved_count(data: Variant, id: String) -> int:
 	var total := 0
@@ -452,8 +518,8 @@ func _check_menu(folders: bool) -> void:
 	check(not app.update_button.disabled and app.update_button.icon != null and app.update_button.tooltip_text == app.UPDATE_TIP and app.update_button.get_index() == app.duplicate_button.get_index() + 1, "%s: offered for an old world, next to the other actions" % kind)
 	var was: String = app.world_subfolder
 	app.update_button.pressed.emit()
-	check(app.page == "create" and app.name_field.text == "Vieux (nouveau)" and app.seed_field.text == "777" and app.create_game_mode == "survival" and app.create_difficulty == "facile" and app.create_death_items == "keep" and app.create_mode == "default" and app.create_attribute_wish == {"walk_speed": 5.0}, "%s: the page is filled from the old world" % kind)
-	check(app.update_panel.visible and app.update_title.text.contains("« Vieux » ne change pas") and app.update_comes.text.contains("mains, poches et sacs") and app.update_note.text.contains("1 objet inconnu"), "%s: what stays, what comes, what is unknown" % kind)
+	check(app.page == "create" and app.name_field.text == "Vieux (nouveau)" and app.seed_field.text == "777" and app.create_game_mode == "survival" and app.create_difficulty == "facile" and app.create_death_items == "keep" and app.create_mode == "default" and app.create_attribute_wish == {"walk_forward": 5.8, "break_reach": 12.0}, "%s: the page is filled from the old world" % kind)
+	check(app.update_panel.visible and app.update_title.text.contains("« Vieux » ne change pas") and app.update_comes.text.contains("mains, poches et sacs") and app.update_book.visible and app.update_note.text.contains("1 objet inconnu"), "%s: what stays, what comes, what is unknown" % kind)
 	if folders:
 		check(app.world_subfolder.is_empty() and app.create_place.visible and app.create_place.text.contains("« Mes mondes »"), "no longer old: in « Mes mondes », and it is said")
 	# Annuler : rien de créé, la page suivante est ordinaire.
@@ -475,26 +541,41 @@ func _check_menu(folders: bool) -> void:
 	app.create_game_buttons.survival.pressed.emit()
 	app.create_named_world()
 	var made: Dictionary = catalog.find_world(app.loading_id)
-	check(made.get("name") == "Vieux (nouveau)" and made.game_mode == "survival" and made.rules == {"poids": 3.0} and made.day_length == "48" and FileAccess.file_exists(catalog.world_folder(made.id).path_join(TREE_FILE)) and not Shelves.is_old(made), "%s: created, its inventory waiting" % kind)
+	check(made.get("name") == "Vieux (nouveau)" and made.game_mode == "survival" and made.rules == {"poids": 3.0} and made.day_length == "48" and made.get("attributes") == old.attributes and FileAccess.file_exists(catalog.world_folder(made.id).path_join(TREE_FILE)) and not Shelves.is_old(made), "%s: created, its inventory waiting" % kind)
 	check(file_prints(from) == before and Store.same_json(_line(catalog, old.id), line), "%s: the old world is the same, byte for byte" % kind)
 	check(app.updating.is_empty() and catalog.carrying.is_empty(), "%s: the update is over" % kind)
 	if folders:
 		check(catalog.places[made.id].is_empty(), "it is in « Mes mondes »")
+	var folder: String = catalog.world_folder(made.id)
+	if OS.get_name() == "Windows":
+		# Un autre programme tient l'inventaire qui attend : le monde ne s'ouvre pas sans lui, et il attend toujours.
+		var holder := _hold(folder.path_join(TREE_FILE))
+		app.finish_loading()
+		await process_frame
+		check(not is_instance_valid(app.active_world) and app.page == "worlds" and not FileAccess.file_exists(folder.path_join("joueur.json")), "%s: the waiting inventory is held: the world does not open without it" % kind)
+		_release(holder, folder.path_join(TREE_FILE))
+		check(Update.waiting(folder, {}).get("mode") == "survival", "%s: and it still waits" % kind)
+		app.open_world_loading(made.id)
 	# La première ouverture : tout y est, le fichier s'en va, joueur.json garde la marque ; rouvert, rien en double.
 	app.finish_loading()
 	var world: Node = app.active_world
-	var folder: String = catalog.world_folder(made.id)
+	check(world != null and world.held_file.is_empty(), "%s: no file held (%s)" % [kind, world.held_file if world != null else "closed"])
+	check(world.notebook.is_done("hache") and world.notebook.is_done("cuire") and not world.notebook.is_done("pioche") and world.notebook_seen and world.notebook_opened and not world.notebook_reminder.visible, "%s: the notebook came, nothing more is ticked" % kind)
+	var met: Dictionary = world.animals.meetings
+	check(met.keys() == ["renard"] and met.renard.premier_jour == 36 and met.renard.vus == 4 and met.renard.repas == {"noisette": 2, "pomme": 1} and met.renard.get("monde") == "Vieux", "%s: what was noted about animals came (%s)" % [kind, met])
+	check(world.world_map.waypoints_to_array().is_empty() and world.day_count == 0, "%s: neither the map nor the day" % kind)
 	check(world.inventory.item("bar", 0).get("objet") == "hache_pierre" and world.inventory.item("bar", 0).pile[0].usure == 41 and totals(world.inventory).get("liane") == 1, "%s: opened: the inventory is there (%s)" % [kind, totals(world.inventory)])
 	var sums := totals(world.inventory)
 	app.return_to_worlds()
 	await process_frame
 	var saved: Variant = JSON.parse_string(FileAccess.get_file_as_string(folder.path_join("joueur.json")))
 	check(saved is Dictionary and saved.get(Update.GIVEN) == true and not FileAccess.file_exists(folder.path_join(TREE_FILE)) and FileAccess.file_exists(folder.path_join(Update.APART_FILE)), "%s: given and saved, the file is gone, the unknown item stays" % kind)
+	check(saved.carnet.has("hache") and int(saved.animaux.renard.vus) == 4, "%s: saved with the inventory" % kind)
 	var stones := _saved_count(JSON.parse_string(FileAccess.get_file_as_string(folder.path_join("objets.json"))), "pierre")
 	check(sums.get("pierre", 0) + stones == 30 and stones > 0, "%s: too heavy: at the player's feet, saved with the world, none lost (%d and %d)" % [kind, sums.get("pierre", 0), stones])
 	app.open_world_loading(made.id)
 	app.finish_loading()
-	check(totals(app.active_world.inventory) == sums, "%s: opened again: nothing twice" % kind)
+	check(totals(app.active_world.inventory) == sums and app.active_world.animals.meetings.renard.vus == 4 and app.active_world.notebook.is_done("hache"), "%s: opened again: nothing twice, nothing lost" % kind)
 	app.return_to_worlds()
 	await process_frame
 	check(file_prints(from) == before, "%s: the old world never moved" % kind)
