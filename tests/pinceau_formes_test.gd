@@ -199,11 +199,12 @@ func _in_world() -> void:
 	gestures.set_box(Vector3i(16, 16, 8))
 	world._update_aim_box(hit, true)
 	check(world.aim_shown.cells.size() > 1024 and world.aim_shown.gesture == "creuser" and _drawn(world) == _sorted(world.aim_shown.cells), "Creative: a box of 2048, all that is full of it is shown (%d, %d)" % [world.aim_shown.cells.size(), _drawn(world).size()])
-	# Le plus haut escalier : 8 marches de 2 m et leur passage, 39 sous-cellules de haut.
+	# Le plus haut escalier : 30 marches de 2 m sur 2 m et leur passage, 127 sous-cellules de haut, 120 de long, 6 de large.
 	var tall: Array = []
-	for step in 32:
+	for step in 120:
 		for y in 8:
-			tall.append(Vector3i(3, step + y, -step))
+			for x in 6:
+				tall.append(Vector3i(3 + x, step + y, -step))
 	world.aim_shown = {"gesture": "creuser", "cells": tall}
 	world._set_aim_surface(world.aim_shown)
 	check(_drawn(world) == _sorted(tall), "the tallest stairs too, up to their top")
@@ -294,7 +295,7 @@ func _placed(world: Node3D, hit: Dictionary) -> void:
 	gestures.reset_place()
 	gestures.set_offset("hauteur", -50, false)
 	world.notice = ""
-	check(not world.break_target(hit) and world.notice.contains("Roche-mère") and world.aim_box(hit).is_empty(), "in the mother rock: nothing dug, and why")
+	check(not world.break_target(hit) and world.notice.contains("Roche-mère") and world.aim_box(hit).gesture == "impossible", "in the mother rock: nothing dug, in red, and why")
 	# Un gros geste : ses zones se calculent sur plusieurs images, puis se montent toutes ensemble.
 	gestures.reset_place()
 	gestures.set_box(Vector3i(8, 8, 4))
@@ -348,14 +349,18 @@ func _placed(world: Node3D, hit: Dictionary) -> void:
 func _drawn(world: Node3D) -> Array:
 	var cells: Array = world.aim_shown.cells
 	var low: Vector3i = cells[0]
+	var high := low
 	for cell: Vector3i in cells:
 		low = low.min(cell)
+		high = high.max(cell)
+	var wide := high.x - low.x + 1
+	var layer := wide * (high.z - low.z + 1)
 	var columns: PackedInt32Array = world._aim_image.get_data().to_int32_array()
 	var found := []
 	for index in columns.size():
 		for y in 32:
 			if columns[index] >> y & 1:
-				found.append(low + Vector3i(index % 32, y + (index % 64) / 32 * 32, index / 64))
+				found.append(low + Vector3i(index % layer % wide, y + index / layer * 32, index % layer / wide))
 	return _sorted(found)
 
 func _sorted(cells: Array) -> Array:

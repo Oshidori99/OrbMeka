@@ -19,7 +19,7 @@ const TREAD := 2
 const ONE := Vector2i(1, TREAD)
 # Les plus grandes : hauteur et longueur d'une marche, et leur nombre.
 const ONE_MOST := 4
-const STEPS_MOST := 8
+const STEPS_MOST := 30
 # Le plus large.
 const WIDEST := 6
 # Valeur d'une sous-cellule creusée dans un passage : plus vide que DUG (-0,5), pour 2 m de haut libres au lieu de 1,83 m.
@@ -58,8 +58,8 @@ static func turned(step: Vector3i, ahead: Vector3i, turns: Vector2i) -> Vector3i
 	return ahead * front + right * side + Vector3i.UP * up
 
 # size : largeur (de côté), hauteur (le long d'un mur ; vers l'avant sur le sol), profondeur (dans la matière). look : le regard.
-# Suivre le regard : normal = -look. Tournée autour de la visée (center), puis décalée.
-static func cube(center: Vector3i, normal: Vector3, look: Vector3, size: Vector3i, offset := Vector3i.ZERO, turns := Vector2i.ZERO) -> Array[Vector3i]:
+# Suivre le regard : normal = -look. Tournée autour de la visée (center), puis décalée. back : la profondeur vient vers soi (« Inverser »).
+static func cube(center: Vector3i, normal: Vector3, look: Vector3, size: Vector3i, offset := Vector3i.ZERO, turns := Vector2i.ZERO, back := false) -> Array[Vector3i]:
 	var ahead := heading(look)
 	var into := Vector3i.ZERO
 	var axis := normal.abs().max_axis_index()
@@ -72,7 +72,7 @@ static func cube(center: Vector3i, normal: Vector3, look: Vector3, size: Vector3
 	var from := center + shift(ahead, offset) - turned(side, ahead, turns) * ((size.x - 1) / 2) - turned(up, ahead, turns) * ((size.y - 1) / 2)
 	side = turned(side, ahead, turns)
 	up = turned(up, ahead, turns)
-	into = turned(into, ahead, turns)
+	into = turned(into, ahead, turns) * (-1 if back else 1)
 	var result: Array[Vector3i] = []
 	for depth in size.z:
 		for height in size.y:
@@ -183,10 +183,12 @@ static func _full(terrain: RefCounted, points: Array[Vector3i]) -> bool:
 # Rangées du bas vers le haut : une forme posée en plusieurs fois, ou avec trop peu de matière, commence par son pied.
 
 # Vers où part la profondeur : devant soi sur un sol ou sous un plafond, vers soi contre un mur ; à la vue : là où l'on regarde.
-# Jamais dans la surface visée.
-static func growth(normal: Vector3, look: Vector3, follows: bool) -> Vector3i:
+# Jamais dans la surface visée. back : l'inverse, vers soi (« Inverser » ; contre un mur, elle y vient déjà).
+static func growth(normal: Vector3, look: Vector3, follows: bool, back := false) -> Vector3i:
 	var out := axis_of(normal)
 	var way := axis_of(look) if follows else (heading(look) if out.y != 0 else out)
+	if back:
+		way = -way
 	return out if way == -out else way
 
 static func axis_of(direction: Vector3) -> Vector3i:
@@ -284,6 +286,34 @@ static func _built(terrain: RefCounted, along: int, sense: int, slice: int, firs
 					result.append(point)
 	return result
 
+# Les mêmes, même là où c'est déjà plein, et sans chercher le sol plus bas.
+static func _whole(along: int, sense: int, slice: int, first: int, level: int, width: int, steps: int, rise: int, tread: int) -> Array[Vector3i]:
+	var result: Array[Vector3i] = []
+	var foot := level + 1 if rise > 0 else level + 1 + rise * (steps + 1)
+	for step in steps:
+		for y in range(foot, level + rise * (step + 1) + 1):
+			result.append_array(_tread(along, slice + sense * tread * step, sense, first, y, width, tread))
+	return result
+
+# 0.1.3.11 (demande de l'utilisateur) : ce qu'un passage ou un escalier aurait pris, à partir des pieds, quand il n'a pas la place : la
+# surbrillance le montre en rouge au lieu de disparaître. body : comme stairs, en posant ; size : largeur, hauteur, longueur.
+static func wished(shape: String, terrain: RefCounted, feet: Vector3, body: Array[Vector3i], look: Vector3, aimed: Vector3i, size: Vector3i, offset: Vector3i, right: int, one: Vector2i, placing: bool) -> Array[Vector3i]:
+	feet = carried(terrain, feet)
+	var moved := shift(heading(look), offset)
+	var ahead := turned(heading(look), heading(look), Vector2i(right, 0))
+	var along := absi(ahead.z) * 2
+	var sense: int = ahead[along]
+	var rise: int = {STAIRS_UP: one.x, STAIRS_DOWN: -one.x}.get(shape, 0)
+	var from: int = body[1 if sense > 0 else 0][along] if placing else (SmoothTerrain.point_of(feet) if posmod(right, 4) == 0 or rise != 0 else aimed - ahead)[along]
+	from += moved[along] + sense
+	var level := floor_under(terrain, feet, aimed) + moved.y
+	var first := _lane(feet, aimed, 2 - along, size.x, right, rise != 0) + moved[2 - along]
+	if rise != 0:
+		from = _next_tread(from, sense, one.y)
+	if placing:
+		return _whole(along, sense, from, first, level, size.x, size.z / one.y, rise, one.y)
+	return _carved(along, sense, from, first, level + rise, size, rise, one.y)
+
 # La première tranche d'une marche, ici ou un peu plus loin.
 static func _next_tread(slice: int, sense: int, tread: int) -> int:
 	return slice if slice == _tread_start(slice, sense, tread) else _tread_start(slice, sense, tread) + sense * tread
@@ -358,18 +388,22 @@ static func steps_between(shape: String, one_end: Vector3i, other_end: Vector3i,
 					made.marche = Vector2i(high, deep)
 	return made
 
-# Ses sous-cellules, creusées ou posées, sur la même grille que les gestes suivants : ils le continuent.
-static func steps_cells(shape: String, terrain: RefCounted, made: Dictionary, high: int, placing: bool) -> Array[Vector3i]:
+# Ses sous-cellules, creusées ou posées, sur la même grille que les gestes suivants : ils le continuent. made.libre (sans « Aux pieds ») :
+# exactement là où l'on vise, au milieu de sa largeur. whole : en posant, même ce qui est déjà plein (pour le montrer quand rien ne va).
+static func steps_cells(shape: String, terrain: RefCounted, made: Dictionary, high: int, placing: bool, whole := false) -> Array[Vector3i]:
 	var along := absi(made.sens.z) * 2
 	var across := 2 - along
 	var sense: int = made.sens[along]
 	var one: Vector2i = made.marche
 	var width: int = made.largeur
 	var rise := one.x if shape == STAIRS_UP else -one.x
-	var first := floori(made.debut[across] / float(width)) * width
-	var slice := _tread_start(made.debut[along], sense, one.y)
+	var free: bool = made.get("libre", false)
+	var first: int = made.debut[across] - (width - 1) / 2 if free else floori(made.debut[across] / float(width)) * width
+	var slice: int = made.debut[along] if free else _tread_start(made.debut[along], sense, one.y)
 	# Le sol d'où il part : sous la première sous-cellule, ou elle-même (la descente creusée dans le sol).
 	var level: int = made.debut.y - (1 if placing or rise > 0 else 0)
+	if placing and whole:
+		return _whole(along, sense, slice, first, level, width, made.marches, rise, one.y)
 	if placing:
 		return _built(terrain, along, sense, slice, first, level, width, made.marches, rise, one.y)
 	return _carved(along, sense, slice, first, level + rise, Vector3i(width, high, made.marches * one.y), rise, one.y)

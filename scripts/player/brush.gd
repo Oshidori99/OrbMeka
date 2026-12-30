@@ -6,7 +6,8 @@ extends RefCounted
 #   (toggle) : jamais de mélange impossible ;
 # - une forme et ses dimensions, avec une limite de sous-cellules par geste (limit) : cube (un seul côté), pavé (trois), escaliers ;
 # - la place d'un cube ou d'un pavé : où l'on vise ou au niveau des pieds (at_feet), décalée (offset), tournée (turns) ; un escalier
-#   part toujours des pieds, vers le regard : décalé et tourné à plat, à part du cube et du pavé (« escaliers », 0.1.3.11, #504) ;
+#   part des pieds, vers le regard, ou de ce qu'on vise (starts_at_feet) : décalé et tourné à plat, à part du cube et du pavé (« escaliers »,
+#   0.1.3.11, #504) ;
 # - les pinceaux du joueur, avec un nom, rangés dans ses dossiers, et ses favoris (Alt + molette). Pour tous ses mondes ; leurs fichiers : brush_files.gd.
 # 0.1.3.11 (#439) : le clic droit (right) : la forme qu'on pose, sa taille et sa place, à part de celles du clic gauche, avec les mêmes
 # fonctions. Un pinceau gardé contient les deux clics (clé « droit ») ; sans elle (pinceaux d'avant), le clic droit a ses trois tailles d'origine.
@@ -120,7 +121,7 @@ static func fresh() -> Dictionary:
 
 # Ce que chaque clic a pour lui : sa forme et sa place.
 static func fresh_side() -> Dictionary:
-	var made := {"auto": true, "forme": BOX, "tailles": {}, "pieds": false, "regard": false, "decalage": {}, "tours": {"lacet": 0, "tangage": 0}, "escaliers": fresh_place()}
+	var made := {"auto": true, "forme": BOX, "tailles": {}, "pieds": false, "regard": false, "decalage": {}, "tours": {"lacet": 0, "tangage": 0}, "inverse": false, "escaliers": fresh_place()}
 	for axis: String in OFFSETS:
 		made.decalage[axis] = 0
 	for shape: String in SIZES:
@@ -131,7 +132,7 @@ static func fresh_side() -> Dictionary:
 
 # La place des escaliers, à part : celle d'un cube ne les a jamais déplacés.
 static func fresh_place() -> Dictionary:
-	return {"decalage": {"cote": 0, "hauteur": 0, "avant": 0}, "tours": {"lacet": 0, "tangage": 0}}
+	return {"decalage": {"cote": 0, "hauteur": 0, "avant": 0}, "tours": {"lacet": 0, "tangage": 0}, "inverse": false, "pieds": true}
 
 # « matieres » : vrai : « Matières différentes ».
 static func fresh_right() -> Dictionary:
@@ -280,6 +281,26 @@ func shape() -> String:
 		return current.forme
 	return Shapes.TUNNEL if at_feet() and right != null else Shapes.CUBE
 
+# 0.1.3.11 (#504, demande de l'utilisateur) : « Inverser » échange le départ et l'arrivée. Un escalier arrive aux pieds au lieu d'en partir :
+# devant soi, c'est l'autre escalier (run). Au clic gauche, il enlève les marches posées, sans avoir à les reconnaître (placed_steps.gd,
+# forced) : le secours si la visée se trompe. Un cube ou un pavé vient vers soi au lieu de s'éloigner.
+func is_inverted() -> bool:
+	return not current.auto and _place().inverse
+
+func set_inverted(on: bool) -> void:
+	_own()
+	_place().inverse = on
+	changed.emit()
+
+func run() -> String:
+	return {Shapes.STAIRS_UP: Shapes.STAIRS_DOWN, Shapes.STAIRS_DOWN: Shapes.STAIRS_UP}.get(shape(), shape()) if is_inverted() else shape()
+
+func takes_steps() -> bool:
+	return right != null and is_inverted() and not is_solid()
+
+func comes_back() -> bool:
+	return is_inverted() and is_solid()
+
 func is_solid() -> bool:
 	return form() in [Shapes.CUBE, BOX]
 
@@ -300,11 +321,15 @@ func _place() -> Dictionary:
 func at_feet() -> bool:
 	return current.pieds and is_solid() and not current.auto
 
+# Un escalier aussi : au départ, il part des pieds et continue d'un clic à l'autre ; sinon, de ce qu'on vise (0.1.3.11, demande de l'utilisateur).
+func starts_at_feet() -> bool:
+	return at_feet() if is_solid() else current.auto or current.escaliers.pieds
+
 # Au niveau des pieds : assez grand pour passer, du premier coup (en posant, rien à agrandir).
 func set_at_feet(feet: bool) -> void:
 	_own()
-	current.pieds = feet
-	if right == null:
+	_place().pieds = feet
+	if right == null or not is_solid():
 		pass
 	elif feet and current.forme == BOX:
 		var there := sizes()
@@ -321,17 +346,6 @@ func set_offset(axis: String, blocks: int, survival: bool) -> void:
 	_own()
 	_place().decalage[axis] = clampi(blocks, -offset_limit(survival), offset_limit(survival))
 	changed.emit()
-
-# Les trois à la fois, montrés avec la souris : à droite, vers le haut, vers l'avant, en blocs. Rend vrai si quelque chose change.
-func set_offsets(blocks: Vector3i, survival: bool) -> bool:
-	var most := offset_limit(survival)
-	blocks = blocks.clampi(-most, most)
-	if blocks == offset(survival) / 2:
-		return false
-	_own()
-	_place().decalage = {"cote": blocks.x, "hauteur": blocks.y, "avant": blocks.z}
-	changed.emit()
-	return true
 
 # En sous-cellules : x vers la droite, y vers le haut, z vers l'avant ; un pinceau fait en Créatif reste dans la limite de la Survie.
 func offset(survival: bool) -> Vector3i:
@@ -390,9 +404,9 @@ static func _quarters(turned: Vector2i) -> int:
 
 func is_moved() -> bool:
 	var there := _place()
-	return at_feet() or follows_look() or there.tours.lacet != 0 or there.tours.tangage != 0 or OFFSETS.any(func(axis: String) -> bool: return there.decalage[axis] != 0)
+	return starts_at_feet() != (not is_solid()) or follows_look() or there.inverse or there.tours.lacet != 0 or there.tours.tangage != 0 or OFFSETS.any(func(axis: String) -> bool: return there.decalage[axis] != 0)
 
-# « Remettre » : décalage, regard, tours et « Aux pieds » remis à zéro ; d'un escalier : les siens.
+# « Remettre » : décalage, regard, tours, « Inverser » et « Aux pieds » remis à zéro ; d'un escalier : les siens.
 func reset_place() -> void:
 	if is_solid():
 		current.pieds = false
@@ -403,6 +417,7 @@ func reset_place() -> void:
 
 func _clear_place() -> void:
 	current.regard = false
+	current.inverse = false
 	current.tours = {"lacet": 0, "tangage": 0}
 	for axis: String in OFFSETS:
 		current.decalage[axis] = 0
@@ -440,7 +455,7 @@ func set_corners(from: Vector3i, to: Vector3i, ahead: Vector3i, flat: bool) -> v
 	set_box(Vector3i(wide, deep, span.y) if flat else Vector3i(wide, span.y, deep))
 	changed.emit()
 
-# Un escalier montré avec la souris (gesture_shapes.gd, steps_between) : ses tailles et son sens ; il n'est plus décalé.
+# Un escalier montré avec la souris (gesture_shapes.gd, steps_between) : ses tailles et son sens ; il n'est plus décalé, mais reste inversé, et aux pieds ou non.
 func set_stairs(made: Dictionary, ahead: Vector3i) -> void:
 	_own_right()
 	var there := sizes()
@@ -448,7 +463,10 @@ func set_stairs(made: Dictionary, ahead: Vector3i) -> void:
 	there.marches = made.marches
 	there.marche_hauteur = made.marche.x
 	there.marche_longueur = made.marche.y
+	var before: Dictionary = current.escaliers
 	current.escaliers = fresh_place()
+	for key: String in ["inverse", "pieds"]:
+		current.escaliers[key] = before[key]
 	if not set_direction(ahead, made.sens, ahead):
 		changed.emit()
 
@@ -511,8 +529,8 @@ func _volume_of(there: Dictionary) -> int:
 		return int(there.cote) ** 3
 	if form() == BOX:
 		return there.largeur * there.hauteur * there.profondeur
-	# Un escalier posé est plein : une marche, puis deux l'une sur l'autre, puis trois…
-	return there.largeur * there.marche_longueur * (there.marches * there.hauteur if right != null else there.marche_hauteur * there.marches * (there.marches + 1) / 2)
+	# Un escalier posé (ou enlevé, « Inverser ») est plein : une marche, puis deux l'une sur l'autre, puis trois…
+	return there.largeur * there.marche_longueur * (there.marches * there.hauteur if right != null and not takes_steps() else there.marche_hauteur * there.marches * (there.marches + 1) / 2)
 
 static func limit(survival: bool, tool: String) -> int:
 	return int(TOOL_LIMITS.get(tool, HAND_LIMIT)) if survival else CREATIVE_LIMIT
@@ -773,11 +791,13 @@ static func _written(brush: Dictionary) -> Dictionary:
 		made.droit = _side_written(brush.droit)
 	return made
 
-# Sans ce qui est comme au départ et qu'un pinceau d'avant n'avait pas : la marche, la place des escaliers.
+# Sans ce qui est comme au départ et qu'un pinceau d'avant n'avait pas : la marche, la place des escaliers, « Inverser ».
 static func _side_written(side: Dictionary) -> Dictionary:
 	var made := side.duplicate()
 	if made.escaliers == fresh_place():
 		made.erase("escaliers")
+	if not made.inverse:
+		made.erase("inverse")
 	made.tailles = side.tailles.duplicate(true)
 	for shape_id: String in [Shapes.STAIRS_UP, Shapes.STAIRS_DOWN]:
 		for key: String in STEP_KEYS:
@@ -823,6 +843,8 @@ static func _read_side(made: Dictionary, data: Dictionary) -> void:
 	if data.get("escaliers") is Dictionary:
 		_read_place(made.escaliers, data.escaliers)
 		made.escaliers.tours.tangage = 0
+		if data.escaliers.get("pieds") is bool:
+			made.escaliers.pieds = data.escaliers.pieds
 	for shape_id: String in SIZES:
 		var there: Variant = data.tailles.get(shape_id) if data.get("tailles") is Dictionary else null
 		if not there is Dictionary:
@@ -832,6 +854,8 @@ static func _read_side(made: Dictionary, data: Dictionary) -> void:
 				made.tailles[shape_id][key] = clampi(int(there[key]), SIZES[shape_id][key][0], SIZES[shape_id][key][1])
 
 static func _read_place(made: Dictionary, data: Dictionary) -> void:
+	if data.get("inverse") is bool:
+		made.inverse = data.inverse
 	for group: Array in [["decalage", -OFFSET_LIMITS[1], OFFSET_LIMITS[1]], ["tours", 0, 3]]:
 		if data.get(group[0]) is Dictionary:
 			for key: String in made[group[0]]:

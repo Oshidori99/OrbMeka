@@ -372,6 +372,14 @@ def img_remettre():
     rounded_box("Forme", (0.72, 0.72, 0.72), 0.07, ton(FORM)).location = frame @ Vector((0.0, 0.0, 0.1))
 
 
+def img_inverser():
+    # Deux flèches qui s'échangent : le départ et l'arrivée.
+    frame = facing(0.1, 0.05)
+    for name, way, color in [("Aller", 1, "orange"), ("Retour", -1, "turquoise")]:
+        path = [(-1.0 * way, 0.12 * way), (-1.0 * way, 0.3 * way)] + arc(-0.7 * way, 0.3 * way, 0.3, 180 if way > 0 else 0, 90 if way > 0 else -90, 10)[1:] + [(0.42 * way, 0.6 * way)]
+        plate(name, frame, ribbon_arrow(path, 0.2, 0.48, 0.62), 0.0, 0.24, color, 0.05)
+
+
 def img_souris_coins():
     # Clic gauche tenu (seul bouton en couleur), glissé d'un coin jusqu'au coin d'en face.
     img_souris()
@@ -572,7 +580,7 @@ def img_hauteur_passage():
 ORDRE = ["auto", "materiaux", "objets", "transformations", "originaux", "recuperer", "jeter",
          "cube", "pave", "escalier_monte", "escalier_descend", "cote", "largeur", "hauteur", "profondeur", "reste",
          "pieds", "regard", "decaler_cote", "decaler_hauteur", "decaler_avant",
-         "tourner_gauche", "tourner_droite", "tourner_haut", "tourner_bas", "remettre", "souris_coins", "souris_sens", "souris_placer",
+         "tourner_gauche", "tourner_droite", "tourner_haut", "tourner_bas", "inverser", "remettre", "souris_coins", "souris_sens", "souris_placer",
          "meme_matiere", "tout", "garder", "perso", "renommer", "dossier", "dossier_plus", "dossier_sortir",
          "marches", "marche_hauteur", "marche_longueur", "hauteur_passage"]
 

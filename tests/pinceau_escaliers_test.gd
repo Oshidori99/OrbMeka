@@ -51,9 +51,12 @@ func _run() -> void:
 	await _drag_stairs()
 	await _cancelled()
 	await _drag_way()
-	await _drag_place()
+	await _by_aim()
+	await _no_room()
+	await _which_click()
+	await _thirty()
 	await _by_hand()
-	check(parts == 13, "every part ran to its end (%d)" % parts)
+	check(parts == 16, "every part ran to its end (%d)" % parts)
 	print("RESULT: %d stairs checks, %d failures" % [checks, failures])
 	quit(1 if failures > 0 else 0)
 
@@ -222,8 +225,8 @@ func _shown_by_mouse() -> void:
 					bad.append(["other end", shape, placing, look, other])
 				if Shapes.steps_between(shape, from, from, now, placing, widths) != {"sens": now[3], "largeur": 2, "marches": 1, "marche": Shapes.ONE, "debut": from}:
 					bad.append(["still", shape, placing])
-				var far := Shapes.steps_between(shape, from, from + way * 90 + side * 80 + Vector3i(0, 90 * up, 0), now, placing, widths)
-				if far.largeur != 6 or far.marches != 8 or far.marche != Vector2i(4, 4):
+				var far := Shapes.steps_between(shape, from, from + way * 200 + side * 80 + Vector3i(0, 200 * up, 0), now, placing, widths)
+				if far.largeur != 6 or far.marches != Shapes.STEPS_MOST or far.marche != Vector2i(4, 4):
 					bad.append(["bounds", far])
 	check(bad.is_empty(), "shown from one end to the other: way, width, steps, from the slope, within the bounds (%d) %s" % [bad.size(), bad.slice(0, 3)])
 	parts += 1
@@ -324,6 +327,7 @@ func gesture(hit: Dictionary, placing: bool, label: String) -> Array:
 				before[point] = solid(point)
 	hit.collider = aim(Vector3.ZERO).collider
 	world.aim_key = ""
+	world.aims_right = placing
 	var shown: Dictionary = world.aim_box(hit)
 	var cells: Array = shown.get("cells", []).duplicate()
 	var done: bool = world.place_target(hit, SmoothTerrain.STONE) if placing else world.break_target(hit)
@@ -342,7 +346,8 @@ func settings(brush: Brush, shape: String, steps: int, one: Vector2i, turns := 0
 	brush.set_size("marche_hauteur", one.x)
 	brush.set_size("marche_longueur", one.y)
 	brush.turn(turns, 0)
-	brush.set_offsets(blocks, false)
+	for index in 3:
+		brush.set_offset(["cote", "hauteur", "avant"][index], blocks[index], false)
 
 func _both_clicks() -> void:
 	hold(SmoothTerrain.STONE)
@@ -507,7 +512,7 @@ func _cancelled() -> void:
 	var changed := 0
 	var at := await fresh_place(SmoothTerrain.STONE)
 	for for_right in [false, true]:
-		for how: String in [player.ZONE, player.DIRECTION, player.MOVE]:
+		for how: String in [player.ZONE, player.DIRECTION]:
 			for shape: String in [Shapes.STAIRS_DOWN, Shapes.STAIRS_UP, Brush.BOX]:
 				left.current = Brush.fresh()
 				var brush := right if for_right else left
@@ -529,10 +534,10 @@ func _cancelled() -> void:
 						_:
 							player.corner_input(press(button(not for_right) if end == "other" else end))
 					let_go(for_right)
-					if player.picking or not world.brush_open or left.current != was or right.current != left.current.droit or world.terrain_edits != edits or not player._zone.is_empty() or player.held_look != Vector3.ZERO:
+					if player.picking or not world.brush_open or left.current != was or right.current != left.current.droit or world.terrain_edits != edits or not player._zone.is_empty():
 						wrong.append([end, how, shape, for_right])
 					world.close_brush_menu()
-	check(wrong.is_empty() and changed >= 40, "cancelled four ways, three gestures, both clicks: the brush of before, nothing dug or placed (%d changed while dragging) %s" % [changed, wrong])
+	check(wrong.is_empty() and changed >= 20, "cancelled four ways, two gestures, both clicks: the brush of before, nothing dug or placed (%d changed while dragging) %s" % [changed, wrong])
 	parts += 1
 
 func _drag_way() -> void:
@@ -560,60 +565,148 @@ func _drag_way() -> void:
 		check(brush.turns() == Vector2i(1, 0) and set_of(cells) == set_of(shown.filter(func(point: Vector3i) -> bool: return solid(point) != for_right)), "released: the next gesture is the shape that was shown, right click %s (%s, %s)" % [for_right, cells, shown])
 	parts += 1
 
-func _drag_place() -> void:
-	var at := await fresh_place(SmoothTerrain.STONE)
+# « Placer à la souris » : plus aux pieds ; la forme suit la visée, sans rien maintenir, et le clic la fait là où elle se montrait.
+func _by_aim() -> void:
 	for for_right in [false, true]:
-		for shape: String in [Brush.BOX, Shapes.CUBE, Shapes.STAIRS_UP]:
+		for shape: String in [Brush.BOX, Shapes.STAIRS_UP, Shapes.STAIRS_DOWN]:
+			for turn in 4:
+				# Creuser vers le haut, ou descendre en posant : il faut une paroi, un trou.
+				var hill: bool = not for_right and shape == Shapes.STAIRS_UP
+				var at := await fresh_place(SmoothTerrain.STONE, hill)
+				if for_right and shape == Shapes.STAIRS_DOWN:
+					at += Vector3.UP * 2.0
+					player.global_position = at
+				var brush := right if for_right else left
+				hold(SmoothTerrain.STONE)
+				if not for_right:
+					empty_hand()
+				settings(brush, shape, 3, Vector2i(1, 2), turn) if shape != Brush.BOX else brush.set_shape(shape)
+				if shape == Brush.BOX:
+					brush.set_box(Vector3i(2, 2, 3))
+					brush.set_at_feet(true)
+					brush.turn(turn, 0)
+				var name := "%s, %s click, turned %d" % [shape, "right" if for_right else "left", turn]
+				check(brush.starts_at_feet(), "%s: at the feet at first" % name)
+				world.open_action_menu(for_right)
+				world.brush_menu.tiles.souris_placer.pressed.emit()
+				check(not world.brush_open and not player.picking and not brush.starts_at_feet() and world.aims_right == for_right and world.notice.begins_with("Clic droit" if for_right else "Clic gauche"), "%s: back in the game at once, nothing to drag (%s)" % [name, world.notice])
+				var seen := []
+				var last := {}
+				for across in [-1.0, 0.0, 1.0]:
+					last = aim(at + Vector3(across, 0.3 if hill else -0.05, -1.75), Vector3.BACK if hill else Vector3.UP)
+					if for_right and shape == Shapes.STAIRS_DOWN:
+						last = aim(at + Vector3(across, 0.0, -1.75))
+					world.aim_key = ""
+					var shown: Dictionary = world.aim_box(last)
+					seen.append(set_of(shown.get("cells", [])))
+					var start: Vector3i = world.place_center(last) if for_right else world.dig_center(last)
+					if shape != Brush.BOX and not shown.get("cells", []).any(func(cell: Vector3i) -> bool: return absi(cell.x - start.x) <= 1 and absi(cell.z - start.z) <= 1):
+						check(false, "%s: not where one aims (%s, %s)" % [name, start, shown])
+				check(not seen[0].is_empty() and seen[0] != seen[1] and seen[1] != seen[2], "%s: it follows the aim (%s)" % [name, seen.map(func(each: Dictionary) -> int: return each.size())])
+				gesture(last, for_right, name)
+	# Un escalier là où l'on vise : sa première marche y est, au milieu de sa largeur, sur aucune grille.
+	var at := await fresh_place(SmoothTerrain.STONE)
+	hold(SmoothTerrain.STONE)
+	settings(right, Shapes.STAIRS_UP, 3, Vector2i(1, 2))
+	right.set_at_feet(false)
+	for step in 6:
+		var hit := aim(at + Vector3(0.5 * step - 1.0, 0.0, -1.5 - 0.5 * (step % 3)))
+		var cells: Array = world.placed_cells(world.place_center(hit), hit.normal)
+		check(cells.size() == 24 and cells[0] == world.place_center(hit), "aimed %d sub-cells further: exactly there (%d: %s, %s)" % [step, cells.size(), cells[0], world.place_center(hit)])
+	parts += 1
+
+# Pas la place : la forme se voit en rouge, la raison est dite une fois, et le clic ne fait rien ; dès qu'elle va, plus de rouge.
+func _no_room() -> void:
+	# En Auto aussi, avec un escalier ; le geste simple, lui, ne dit rien.
+	var flat := await fresh_place(SmoothTerrain.STONE)
+	empty_hand()
+	left.set_auto()
+	left.set_shape(Shapes.STAIRS_UP)
+	world.aim_key = ""
+	var red: Dictionary = world.aim_box(aim(flat + Vector3(0.0, -0.05, -1.75)))
+	check(left.is_auto() and red.get("gesture", "") == "impossible", "Auto, stairs up on flat ground: in red too")
+	for feet in [true, false]:
+		for each: Array in [[false, Shapes.STAIRS_UP], [true, Shapes.STAIRS_DOWN]]:
+			var at := await fresh_place(SmoothTerrain.STONE)
 			hold(SmoothTerrain.STONE)
-			left.current = Brush.fresh()
-			var brush := right if for_right else left
-			brush.set_shape(shape)
-			var name := "%s, %s click" % [shape, "right" if for_right else "left"]
-			pick(player.MOVE, for_right)
-			var first := at + Vector3(0.0, 0.0, -1.5)
-			await gaze(first)
-			player.corner_input(press(button(for_right)))
-			for each: Array in [[Vector3(1.0, 0.0, 0.0), Vector3i(1, 0, 0)], [Vector3(-2.0, 0.0, 0.0), Vector3i(-2, 0, 0)], [Vector3(0.0, 0.0, -2.0), Vector3i(0, 0, 2)], [Vector3(0.0, 0.0, 1.0), Vector3i(0, 0, -1)], [Vector3(1.0, 0.0, -1.0), Vector3i(1, 0, 1)]]:
-				await gaze(player._corner_hit.position + each[0])
-				check(brush.offset(false) == each[1] * 2, "%s: dragged by %s, moved by %s" % [name, each[0], brush.offset(false) / 2])
+			if not each[0]:
+				empty_hand()
+			var brush := right if each[0] else left
+			settings(brush, each[1], 4, Vector2i(1, 2))
+			brush.set_at_feet(feet)
+			var hit := aim(at + Vector3(0.0, -0.05, -1.75))
 			var edits: int = world.terrain_edits
-			let_go(for_right)
-			check(world.brush_open and world.terrain_edits == edits and brush.offset(false) == Vector3i(2, 0, 2) and world.brush_menu.steppers.decaler_cote.number.text == "+1", "%s: released, its place is kept, in the numbers too (%s, %s)" % [name, brush.offset(false), world.brush_menu.steppers.decaler_cote.number.text])
-			# Une deuxième fois, à partir de là ; puis « Remettre ».
-			pick(player.MOVE, for_right)
-			await gaze(first)
-			player.corner_input(press(button(for_right)))
-			await gaze(player._corner_hit.position + Vector3.RIGHT)
-			check(brush.offset(false) == Vector3i(4, 0, 2), "%s: a second time, it goes on from there" % name)
-			let_go(for_right)
-			world.brush_menu.tiles.remettre.pressed.emit()
-			check(brush.offset(false) == Vector3i.ZERO and world.brush_menu.tiles.remettre.disabled and player.corner_cells(for_right).is_empty(), "%s: put back (%s, %s)" % [name, brush.offset(false), player.corner_cells(for_right).size()])
-			world.close_brush_menu()
-			# En Survie : 2 m au plus.
-			hold(SmoothTerrain.STONE, 9)
-			pick(player.MOVE, for_right)
-			await gaze(first)
-			player.corner_input(press(button(for_right)))
-			await gaze(player._corner_hit.position + Vector3(4.0, 0.0, 0.0))
-			check(brush.offset(true) == Vector3i(4, 0, 0) and brush.offset(false) == Vector3i(4, 0, 0), "%s, Survival: 2 m at most (%s)" % [name, brush.offset(false) / 2])
+			world.notice = ""
+			world.aim_key = ""
+			world.aims_right = each[0]
+			var shown: Dictionary = world.aim_box(hit)
+			var why: String = world.notice
+			world.notice = ""
+			world.aim_box(hit)
+			var done: bool = world.place_target(hit, SmoothTerrain.STONE) if each[0] else world.break_target(hit)
+			check(shown.get("gesture", "") == "impossible" and shown.ghost and shown.cells.size() >= 24 and not why.is_empty() and not done and world.terrain_edits == edits, "%s, at the feet %s: no room, shown in red, and why (%d, %s)" % [each[1], feet, shown.get("cells", []).size(), why])
+			world._show_ghost(shown)
+			check(world.ghost.visible, "and drawn")
+			world.open_action_menu(each[0])
+			world.brush_menu._by_mouse(player.DIRECTION)
+			await gaze(at + Vector3(0.0, 0.0, -1.5))
+			check(player.pick_blocked() and world.aim_box(player.get_target()).gesture == "impossible" and world._aim_key(player.get_target(), true) != "", "and while choosing with the mouse")
 			player.cancel_corners()
 			world.close_brush_menu()
-	# Contre une paroi : en hauteur aussi ; le premier geste se fait là où la forme s'est montrée.
-	empty_hand()
-	at = await fresh_place(SmoothTerrain.STONE, true)
-	left.set_box(Vector3i(2, 2, 2))
-	pick(player.MOVE, false)
-	await gaze(at + Vector3(0.0, 1.2, -1.75))
-	var wall: Dictionary = player.get_target()
-	check(absf(wall.normal.z) > 0.7, "a wall")
-	player.corner_input(press("break_block"))
-	await gaze(player._corner_hit.position + Vector3(1.0, 1.0, 0.0))
-	check(left.offset(false) == Vector3i(2, 2, 0), "against a wall: sideways and upwards (%s)" % (left.offset(false) / 2))
-	var shown: Array = player.corner_cells().duplicate()
-	let_go(false)
+			brush.set_shape(Shapes.STAIRS_DOWN if each[1] == Shapes.STAIRS_UP else Shapes.STAIRS_UP)
+			brush.set_at_feet(feet)
+			check(world.aim_box(hit).gesture == ("poser" if each[0] else "creuser"), "the other stairs fit: no red")
+	parts += 1
+
+# La surbrillance du dernier onglet d'Alt + B ; main vide : toujours le clic gauche.
+func _which_click() -> void:
+	var at := await fresh_place(SmoothTerrain.STONE)
+	var hit := aim(at + Vector3(0.0, -0.05, -1.75))
+	var seen := []
+	for each: Array in [[true, true], [false, true], [true, false], [false, false]]:
+		hold(SmoothTerrain.STONE)
+		if not each[1]:
+			empty_hand()
+		world.open_action_menu(false)
+		world.brush_menu.show_tab(each[0])
+		world.close_brush_menu()
+		var key: String = world._aim_key(hit, true)
+		seen.append(world.aim_box(hit).get("gesture", ""))
+		check(key != "" and world.aims_right == each[0], "the tab it was left on")
+	check(seen == ["poser", "creuser", "creuser", "creuser"], "the outline is the one of the last tab; empty hand: the left click (%s)" % [seen])
+	world.open_action_menu(true)
 	world.close_brush_menu()
-	var done := gesture(wall, false, "moved with the mouse")
-	check(shown.size() == 8 and set_of(done) == set_of(shown) and player.corner_cells().is_empty(), "the first gesture goes where it was shown")
+	world.open_action_menu()
+	check(world.brush_open and world.brush_menu.right_tab, "Alt + B comes back to the last tab")
+	world.close_brush_menu()
+	world.aims_right = true
+	parts += 1
+
+# Trente marches : montrées en entier (creuser, poser), posées et enlevées.
+func _thirty() -> void:
+	var at := await fresh_place(SmoothTerrain.STONE)
+	hold(SmoothTerrain.STONE)
+	world.aims_right = true
+	settings(right, Shapes.STAIRS_UP, 30, Vector2i(1, 2))
+	var hit := aim(at + Vector3(0.0, -0.05, -1.75))
+	check(right.volume() == 1860 and right.fits(Brush.CREATIVE_LIMIT), "30 steps fit in one gesture (%d)" % right.volume())
+	var began := Time.get_ticks_usec()
+	var shown: Dictionary = world.aim_box(hit)
+	var spent := (Time.get_ticks_usec() - began) / 1000.0
+	print("30 marches, contour : %.1f ms" % spent)
+	var before: Dictionary = world.terrain.materials.duplicate()
+	check(world.place_target(hit, SmoothTerrain.STONE), "placed")
+	world.settle_all()
+	var cells: Array = world.terrain.materials.keys().filter(func(cell: Vector3i) -> bool: return not before.has(cell))
+	check(set_of(cells) == set_of(shown.cells) and cells.size() > 1200, "as shown (%d, %d)" % [cells.size(), shown.cells.size()])
+	settings(left, Shapes.STAIRS_UP, 30, Vector2i(1, 2))
+	empty_hand()
+	began = Time.get_ticks_usec()
+	var gone: Array = world.gesture_taken(aim(Vector3(shown.cells[0]) * SmoothTerrain.STEP + Vector3(0.0, 0.2, 0.0))).cells
+	print("30 marches, à enlever : %.1f ms" % ((Time.get_ticks_usec() - began) / 1000.0))
+	# Sous la première marche, ce qui bouche un creux du terrain reste.
+	var left_there := cells.filter(func(cell: Vector3i) -> bool: return not gone.has(cell))
+	check(gone.size() == right.volume() and left_there.all(func(cell: Vector3i) -> bool: return cell.y < cells[0].y or cell.y <= middle.y), "and taken away in one click (%d of %d) %s" % [gone.size(), cells.size(), left_there])
 	parts += 1
 
 # En Survie : la limite de ce qu'on tient, en plusieurs gestes ; une poignée par sous-cellule.
@@ -636,6 +729,22 @@ func _by_hand() -> void:
 	check(clicks == 4 and cells.all(solid) and Inventory.count(world.inventory.held()) == 22, "four gestures, then it is forgotten: 8 handfuls (%d, %d)" % [clicks, Inventory.count(world.inventory.held())])
 	settings(right, Shapes.STAIRS_UP, 3, Vector2i(1, 2))
 	check(world.place_too_big() and not world.place_target(aim(at + Vector3(0.0, 0.0, -1.5)), SmoothTerrain.DIRT) and world.notice.contains("Trop grand"), "three steps at once by hand: too big, said")
+	# Sans « Aux pieds » : la suite reste à sa place, même si la visée a bougé ; plus de matière : oubliée.
+	for held in [30, 5]:
+		at = await fresh_place(SmoothTerrain.DIRT)
+		hold(SmoothTerrain.DIRT, held)
+		settings(right, Shapes.STAIRS_UP, 1, Vector2i(2, 2))
+		right.set_at_feet(false)
+		var first := aim(at + Vector3(0.0, 0.0, -1.5))
+		var whole: Array = world.placed_cells(world.place_center(first), Vector3.UP).duplicate()
+		clicks = 0
+		while clicks < 9 and (clicks == 0 or not player.corner_cells(true).is_empty()):
+			if not world.place_target(aim(at + Vector3(0.5 * clicks, 0.0, -1.5)), SmoothTerrain.DIRT):
+				break
+			clicks += 1
+		var there := whole.filter(solid).size()
+		check(whole.size() == 8 and clicks == (4 if held == 30 else 3) and there == mini(held, 8) and player.corner_cells(true).is_empty(), "where aimed, %d handfuls: in place, then forgotten (%d clicks, %d placed)" % [held, clicks, there])
+	right.set_at_feet(true)
 	# Creuser avec une pioche en pierre : 8 à la fois.
 	at = await fresh_place(SmoothTerrain.STONE)
 	world.inventory.put("bar", world.inventory.selected(), Inventory.single(Inventory.catalog_item("pioche_pierre")))

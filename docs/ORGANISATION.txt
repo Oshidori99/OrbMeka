@@ -368,7 +368,7 @@ Pinceau (0.1.2.6, #370) : ce que fait le clic gauche. scripts/player/brush.gd : 
 favoris), gardées dans user://parametres/pinceaux.json, ou un fichier par pinceau dans une instance (brush_files.gd). player.gd : gestures (le pinceau) et gesture (le geste du moment, figé pendant un clic) ;
 left_mode en est le mode (0 à 4, comme avant). world_items.gd aim_target : ce qu'on vise. scripts/terrain/gesture_shapes.gd : les sous-cellules de
 chaque forme (cube, pavé, escaliers ; décalées et tournées), lues par world_terrain.gd _shape_cells (geste, durée, contour) et par le dessin du
-panneau. scripts/terrain/placed_steps.gd (0.1.3.11) : l'escalier posé qu'on vise, enlevé au clic gauche (world_terrain.gd _aimed_steps). À la souris : world_items.gd start_corners (la zone) et start_direction (le sens), suivis par player.gd.
+panneau. scripts/terrain/placed_steps.gd (0.1.3.11) : l'escalier posé qu'on vise, enlevé au clic gauche (world_terrain.gd _aimed_steps) ; « Inverser » : sans le reconnaître (_forced_steps). Sans « Aux pieds » : à partir de la visée (_aimed_start) ; sans place : en rouge (wished_cells). À la souris : world_items.gd start_corners (la zone) et start_direction (le sens), suivis par player.gd.
 scripts/items/brush_menu.gd : le panneau. Images pinceau_*.png : sources_blender/menus/generer_images_pinceau.py. Touches en petit à gauche des
 Contrôles (#275) : scripts/menus/settings/control_images.gd, images touche_*.png : generer_images_touches.py.
 scripts/player/first_person_hand.gd (0.0.7.6) : main droite vue à la première personne (assets/hands/main_droite.glb, faite par

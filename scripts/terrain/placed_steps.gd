@@ -40,6 +40,94 @@ static func between(terrain: RefCounted, feet: Vector3, look: Vector3, from: Vec
 	return {"cells": _cells(terrain, stairs, range(stairs.aimed, last + way, way)), "marches": absi(last - stairs.aimed) + 1,
 		"marche": Vector2i(maxi(absi(stairs.climb), 1), stairs.long), "largeur": stairs.to - stairs.from + 1}
 
+# --- « Inverser » (0.1.3.11, demande de l'utilisateur) : sans le reconnaître ---
+# Le secours, si la visée se trompe : les marches réglées dans le pinceau (steps, one), à partir des pieds, dans la rangée du joueur, ou
+# celle qu'on vise. up : elles montent devant lui (il est en bas), sinon elles descendent (il est en haut) ; rien par là : l'autre sens.
+# Toujours seulement du posé, et jamais le sol où l'escalier a son pied (_cells). offset, right : comme gesture_shapes.gd, stairs.
+static func forced(terrain: RefCounted, feet: Vector3, look: Vector3, aimed: Vector3i, width: int, steps: int, one: Vector2i, up: bool, reach: int, offset := Vector3i.ZERO, right := 0) -> Array:
+	feet = Shapes.carried(terrain, feet)
+	var heading := Shapes.heading(look)
+	var ahead := Shapes.turned(heading, heading, Vector2i(right, 0))
+	var along := absi(ahead.z) * 2
+	var from := SmoothTerrain.point_of(feet)
+	from.y = Shapes.floor_under(terrain, feet, aimed)
+	from += Shapes.shift(heading, offset)
+	for row: int in [from[2 - along], aimed[2 - along]]:
+		from[2 - along] = row
+		for climbs: bool in [up, not up]:
+			var first := _first_step(terrain, from, ahead, climbs, reach)
+			if first.y != NOWHERE:
+				var cells := _run(terrain, first, ahead, climbs, width, steps, one)
+				if not cells.is_empty():
+					return cells
+	return []
+
+# Sans « Aux pieds » : à partir de la marche posée qu'on vise, vers là où l'on regarde (ahead) ; du côté où il en part le plus, up d'abord.
+static func forced_at(terrain: RefCounted, aimed: Vector3i, ahead: Vector3i, width: int, steps: int, one: Vector2i, up: bool) -> Array:
+	var first := aimed if terrain.materials.has(aimed) else aimed + Vector3i.UP
+	first.y = _top(terrain, first, 0)
+	if first.y == NOWHERE or not terrain.materials.has(first):
+		return []
+	# Le début de cette marche.
+	for back in one.y - 1:
+		if not _is_top(terrain, first - ahead):
+			break
+		first -= ahead
+	var best := []
+	for climbs: bool in [up, not up]:
+		var cells := _run(terrain, first, ahead, climbs, width, steps, one, false)
+		if cells.size() > best.size():
+			best = cells
+	return best
+
+# Les mêmes, montrées à la souris d'un bout à l'autre (made : gesture_shapes.gd, steps_between, pour un escalier montant).
+static func shown(terrain: RefCounted, made: Dictionary) -> Array:
+	var along := absi(made.sens.z) * 2
+	var first: Vector3i = made.debut
+	first[along] = Shapes._tread_start(first[along], made.sens[along], made.marche.y)
+	first.y = _top(terrain, first, Shapes.ONE_MOST)
+	return _run(terrain, first, made.sens, true, made.largeur, made.marches, made.marche)
+
+# La première marche posée devant ces pieds, plus haute (climbs) ou plus basse qu'eux ; y : son dessus, ou NOWHERE.
+static func _first_step(terrain: RefCounted, from: Vector3i, ahead: Vector3i, climbs: bool, reach: int) -> Vector3i:
+	for far in range(1, reach + 1):
+		var here := from + ahead * far
+		here.y = _top(terrain, here, Shapes.FOOTING)
+		if here.y == from.y or not terrain.materials.has(here):
+			continue
+		if (here.y > from.y) != climbs or here.y > from.y + Shapes.ONE_MOST:
+			break
+		return here
+	return Vector3i(0, NOWHERE, 0)
+
+static func _run(terrain: RefCounted, first: Vector3i, ahead: Vector3i, climbs: bool, width: int, steps: int, one: Vector2i, with_own := true) -> Array:
+	if not terrain.materials.has(first):
+		return []
+	var along := absi(ahead.z) * 2
+	var sense: int = ahead[along]
+	var row: int = first[2 - along]
+	var stairs := {"along": along, "start": first[along] - (0 if sense > 0 else one.y - 1), "top": first.y, "long": one.y, "climb": one.x * sense * (1 if climbs else -1),
+		"low": 0, "high": 0, "more": Vector2i.ZERO, "aimed": 0}
+	_set_width(terrain, stairs, row, width)
+	# La dernière qui est là : son pied dit où est le sol.
+	var side := "high" if sense > 0 else "low"
+	for step in range(1, steps):
+		var state := _state(terrain, stairs, step * sense)
+		if state == 0:
+			break
+		if state == 2:
+			stairs[side] = step * sense
+	_set_width(terrain, stairs, row, width)
+	# Le sol posé où il finit n'est pas une marche de plus.
+	_end(terrain, stairs, sense)
+	var order := range(0, stairs[side] + sense, sense)
+	# D'en haut, au bout : la marche qui le porte aussi, en dernier ; si rien ne continue derrière elle (une terrasse, une marche plus haute).
+	var behind := _spot(stairs, -sense, -1 if sense > 0 else one.y, row)
+	if with_own and not climbs and _is_top(terrain, _spot(stairs, -sense, 0 if sense < 0 else one.y - 1, row)) and not _is_full(terrain, behind):
+		order.append(-sense)
+		stairs["low" if sense > 0 else "high"] = -sense
+	return _cells(terrain, stairs, order.slice(0, steps))
+
 # --- Le reconnaître ---
 
 # L'escalier (_stairs) ou la marche seule (_alone) qu'on vise, et s'il est taillé dans une masse (walled) ; vide : rien de posé.

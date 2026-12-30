@@ -768,23 +768,20 @@ func gesture_size_text(shaped: Brush) -> String:
 
 # --- 0.1.2.6 (#370, choix de l'utilisateur) : choisir la taille et l'endroit avec la souris ---
 # Un bouton du panneau (brush_menu.gd, _by_mouse) : on revient au jeu ; maintenir le clic gauche, glisser, relâcher : le panneau
-# revient. Clic droit, Échap ou Alt + B : annuler, le pinceau d'avant revient. Rien n'est creusé ni posé pendant ce temps. Trois gestes :
+# revient. Clic droit, Échap ou Alt + B : annuler, le pinceau d'avant revient. Rien n'est creusé ni posé pendant ce temps. Deux gestes :
 # - ZONE : d'un coin au coin opposé : un pavé ; un escalier (0.1.3.11, #504) : d'un bout à l'autre, son sens, sa largeur, ses marches et,
 #   d'après la pente, la hauteur et la longueur de chacune (gesture_shapes.gd, steps_between). Sans glisser : seulement l'endroit ;
-# - DIRECTION : glisser vers là où la forme doit partir ; sans glisser : droit dans la surface ;
-# - MOVE (0.1.3.11) : la forme suit la souris : sur le sol, vers l'avant et de côté ; sur un mur, de côté et en hauteur.
-# La forme se voit à sa vraie place et à sa vraie taille. Après ZONE et MOVE, elle attend là le premier geste de ce clic (world_terrain.gd la
+# - DIRECTION : glisser vers là où la forme doit partir ; sans glisser : droit dans la surface.
+# La forme se voit à sa vraie place et à sa vraie taille ; en rouge, elle n'a pas la place (_pick_blocked). Après ZONE, elle attend là le premier geste de ce clic (world_terrain.gd la
 # lit, corner_cells, et l'oublie une fois faite, forget_corners) ; oubliée aussi si un réglage change ; de trop loin, elle ne sert pas.
 # 0.1.3.11 (#439) : pour le clic droit (picking_right), c'est lui qu'on maintient, dans le vide devant la surface ; le gauche annule.
 const ZONE := "zone"
 const DIRECTION := "sens"
-const MOVE := "place"
 const CORNER_DRAG := "break_block"
 const CORNER_CANCEL := "place_block"
 const CORNER_TEXT := "Maintenir et glisser d'un coin à l'autre"
 const STAIRS_TEXT := "Maintenir et glisser d'un bout à l'autre de l'escalier"
 const DIRECTION_TEXT := "Maintenir et glisser vers le sens voulu"
-const MOVE_TEXT := "Maintenir et glisser la forme (contre un mur : aussi en hauteur)"
 const RIGHT_TEXT := "Clic droit : "
 # Un glissement plus court (m) ne tourne rien : la main qui tremble.
 const DIRECTION_LEAST := 0.25
@@ -812,11 +809,9 @@ var _pick_drag := Vector3.ZERO
 var _pick_key := []
 var _pick_cells: Array[Vector3i] = []
 var _pick_placed := false
+var _pick_blocked := false
 # Un de plus à chaque forme montrée : le contour se refait (world.gd, _aim_key).
 var corner_version := 0
-# MOVE : le regard du début du geste (la forme ne tourne pas avec lui ; world_terrain.gd, _look) et le décalage d'avant, en blocs.
-var held_look := Vector3.ZERO
-var _move_from := Vector3i.ZERO
 
 func start_corners(pick := ZONE, for_right := false) -> void:
 	stop_gestures()
@@ -841,7 +836,6 @@ func _stop_picking(undo := true) -> void:
 	if undo and picking:
 		_undo_pick()
 	picking = false
-	held_look = Vector3.ZERO
 	_show_pick([])
 
 func _undo_pick() -> void:
@@ -866,20 +860,17 @@ func step_corners() -> void:
 	var stairs := _pick == ZONE and _picks_shape()
 	if _pick == DIRECTION:
 		_step_direction(dragging)
-	elif _pick == MOVE:
-		_step_move(dragging)
 	elif stairs:
 		_step_stairs(dragging)
 	var more := ""
 	if _corner_aimed.is_empty():
 		more = " (visez plus près)"
-	elif dragging and _pick == MOVE:
-		var moved := _picked().offset(world.survival()) / 2
-		more = " : %+d m de côté, %+d m en avant, %+d m en hauteur" % [moved.x, moved.z, moved.y]
+	elif _pick_blocked:
+		more = " : pas la place ici"
 	elif dragging and _pick == ZONE:
 		var most: int = world.place_limit() if picking_right else world.gesture_limit()
 		more = " : %d / %d" % [corner_cells(picking_right).size(), most] if not stairs else " : %d marches, %d / %d" % [_picked().sizes().marches, _pick_cells.size() if _pick_placed else _picked().volume(), most]
-	world._notify((RIGHT_TEXT if picking_right else "") + {ZONE: STAIRS_TEXT if stairs else CORNER_TEXT, DIRECTION: DIRECTION_TEXT, MOVE: MOVE_TEXT}[_pick] + more)
+	world._notify((RIGHT_TEXT if picking_right else "") + {ZONE: STAIRS_TEXT if stairs else CORNER_TEXT, DIRECTION: DIRECTION_TEXT}[_pick] + more)
 
 # Le sens montré, et la vraie forme au premier point ; refaits seulement si quelque chose a changé.
 func _step_direction(dragging: bool) -> void:
@@ -899,12 +890,13 @@ func _step_direction(dragging: bool) -> void:
 		return
 	if dragging:
 		# D'où elle partirait sans rotation ; un sens impossible (à plat seulement : vers le haut ou le bas) : le dernier est gardé.
-		gestures.set_direction(ahead if gestures.is_flat() else (_into(-look) if gestures.follows_look() else into), to, ahead)
+		var straight := ahead if gestures.is_flat() else (_into(-look) if gestures.follows_look() else into)
+		gestures.set_direction(-straight if gestures.comes_back() else straight, to, ahead)
 	_show_shape(center, key)
 
 func _step_right_direction(dragging: bool, look: Vector3, ahead: Vector3i, into: Vector3i) -> void:
 	var shaped: Brush = gestures.right
-	var way := Brush.Shapes.growth(_corner_hit.normal, look, shaped.follows_look() and not shaped.at_feet()) if shaped.is_solid() else ahead
+	var way := Brush.Shapes.growth(_corner_hit.normal, look, shaped.follows_look() and not shaped.at_feet(), shaped.comes_back()) if shaped.is_solid() else ahead
 	var to := _dragged(into) if dragging else way
 	var center: Vector3i = _corner_first[0] if dragging else _corner_aimed[0]
 	var key := [center, way, to, ahead, world._player_cells()]
@@ -918,9 +910,19 @@ func _step_right_direction(dragging: bool, look: Vector3, ahead: Vector3i, into:
 # La forme du pinceau, à partir de cette sous-cellule (sans celle qu'on montrait déjà : corner_cells).
 func _show_shape(center: Vector3i, key: Array) -> void:
 	_show_pick([])
-	_show_pick(world.placed_cells(center, _corner_hit.normal) if picking_right else world._shape_cells(center, _corner_hit.normal, gestures.gesture_size(world.gesture_limit())), key)
+	var cells: Array = world.placed_cells(center, _corner_hit.normal) if picking_right else world._shape_cells(center, _corner_hit.normal, gestures.gesture_size(world.gesture_limit()))
+	var blocked := _is_blocked(cells)
+	_show_pick(world.wished_cells(center, _corner_hit.normal, picking_right) if blocked else cells, key, not picking_right and gestures.takes_steps(), blocked)
 
-func _show_pick(cells: Array, key := [], placed := false) -> void:
+# Rien à creuser, ou rien à remplir.
+func _is_blocked(cells: Array) -> bool:
+	return not cells.any(func(cell: Vector3i) -> bool: return (world.terrain.density(cell) > 0.0) != picking_right)
+
+func pick_blocked() -> bool:
+	return picking and _pick_blocked
+
+func _show_pick(cells: Array, key := [], placed := false, blocked := false) -> void:
+	_pick_blocked = blocked
 	_pick_key = key
 	_pick_placed = placed
 	_pick_cells.assign(cells)
@@ -938,31 +940,23 @@ func _step_stairs(dragging: bool) -> void:
 		return
 	_undo_pick()
 	var shaped := _picked()
-	var made := Brush.Shapes.steps_between(shaped.form(), from, _corner_aimed[0], [shaped.sizes().largeur, shaped.sizes().marches, shaped.step(), Brush.Shapes.turned(ahead, ahead, shaped.turns())], picking_right, Brush.STAIRS.largeur)
+	# Inversé, au clic gauche : des marches posées, sans les reconnaître ; du bout le plus bas au plus haut.
+	var takes := shaped.takes_steps()
+	var made := Brush.Shapes.steps_between(Brush.Shapes.STAIRS_UP if takes else shaped.run(), from, _corner_aimed[0], [shaped.sizes().largeur, shaped.sizes().marches, shaped.step(), Brush.Shapes.turned(ahead, ahead, shaped.turns())], picking_right, Brush.STAIRS.largeur)
 	# Clic gauche, sur des marches posées : ce sont elles qu'on montre, pour les enlever ; le pinceau prend leurs tailles.
-	var there: Dictionary = {} if picking_right else world.shown_steps(from, _corner_aimed[0], made.largeur)
-	var placed: bool = not there.get("cells", []).is_empty()
+	var there: Dictionary = {} if picking_right else world.shown_steps(from, _corner_aimed[0], made)
+	var placed: bool = takes or not there.get("cells", []).is_empty()
 	if from != _corner_aimed[0]:
-		if placed:
+		if takes and shaped.run() == Brush.Shapes.STAIRS_DOWN:
+			made.sens = -made.sens
+		elif placed and not takes:
 			made.merge({"marches": there.marches, "marche": there.marche, "largeur": maxi(there.largeur, Brush.STAIRS.largeur[0])}, true)
 		shaped.set_stairs(made, ahead)
-	_show_pick(there.cells if placed else Brush.Shapes.steps_cells(shaped.form(), world.terrain, made, shaped.sizes().hauteur, picking_right), key, placed)
-
-# La forme suit la souris, bloc par bloc, à partir de là où elle était.
-func _step_move(dragging: bool) -> void:
-	if _corner_aimed.is_empty():
-		_show_pick([])
-		return
-	var shaped := _picked()
-	if dragging:
-		var ahead := Vector3(Brush.Shapes.heading(held_look))
-		_follow_drag()
-		shaped.set_offsets(_move_from + Vector3i(roundi(_pick_drag.dot(ahead.cross(Vector3.UP))), roundi(_pick_drag.y), roundi(_pick_drag.dot(ahead))), world.survival())
-	var center: Vector3i = _corner_first[0] if dragging else _corner_aimed[0]
-	var look: Vector3 = world._look()
-	var key := [center, shaped.offset(world.survival()), Brush.Shapes.heading(look), Brush.Shapes.axis_of(look), _corner_hit.normal.max_axis_index(), world._player_cells(), world.terrain_edits]
-	if key != _pick_key:
-		_show_shape(center, key)
+	var cells: Array = there.cells if placed else Brush.Shapes.steps_cells(shaped.run(), world.terrain, made, shaped.sizes().hauteur, picking_right)
+	var blocked := _is_blocked(cells)
+	if blocked:
+		cells = Brush.Shapes.steps_cells(shaped.run(), world.terrain, made, shaped.sizes().hauteur, picking_right or takes, true)
+	_show_pick(cells, key, placed, blocked)
 
 # Vers où on a glissé depuis le premier point, comme sur une feuille posée sur la surface : viser le vide marche aussi.
 func _dragged(into: Vector3i) -> Vector3i:
@@ -992,9 +986,6 @@ func press_corner() -> void:
 	if picking:
 		_corner_first = _corner_aimed.duplicate()
 		_pick_drag = Vector3.ZERO
-		if _pick == MOVE and not _corner_first.is_empty():
-			held_look = world._look()
-			_move_from = _picked().offset(world.survival()) / 2
 
 func release_corner() -> void:
 	if not picking or _corner_first.is_empty():
@@ -1006,8 +997,9 @@ func release_corner() -> void:
 		var shape := _pick_cells.duplicate()
 		var ordered := not _picked().is_solid() or not picking_right and gestures.is_passage()
 		var placed := _pick_placed
+		var blocked := _pick_blocked
 		_stop_picking(false)
-		if _pick != DIRECTION and (ordered or shape.size() <= (world.place_limit() if picking_right else world.gesture_limit())):
+		if _pick != DIRECTION and not blocked and (ordered or shape.size() <= (world.place_limit() if picking_right else world.gesture_limit())):
 			_keep_zone(shape, ordered, placed)
 		world.open_action_menu(picking_right)
 		return
@@ -1029,6 +1021,13 @@ func release_corner() -> void:
 			cells.sort()
 	_keep_zone(cells, false)
 	world.open_action_menu(picking_right)
+
+# Un escalier commencé, sans « Aux pieds » : la suite reste là (world_terrain.gd).
+func hold_shape(cells: Array, for_right: bool, placed := false) -> void:
+	picking_right = for_right
+	var kept: Array[Vector3i] = []
+	kept.assign(cells)
+	_keep_zone(kept, true, placed)
 
 # Ce qui attend le premier geste. Un pavé se range d'un coin à l'autre ; ordered : ses marches gardent leur ordre.
 func _keep_zone(cells: Array[Vector3i], ordered: bool, placed := false) -> void:

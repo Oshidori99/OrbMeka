@@ -26,6 +26,8 @@ var too_big := false
 # À régler avant show_shape : le clic droit ; la hauteur et la longueur d'une marche.
 var placing := false
 var one := Shapes.ONE
+# « Inverser » : un cube ou un pavé vient vers soi.
+var back := false
 var _shown_with := []
 var cells: Array[Vector3i] = []
 var ghosts: Array[Vector3i] = []
@@ -65,7 +67,7 @@ class Floor extends RefCounted:
 
 # asked : la taille réglée, si le geste (size_shown) n'en prend qu'une partie : le reste en transparent.
 func show_shape(shape_id: String, size_shown: Vector3i, red: bool, asked := size_shown, turns := Vector2i.ZERO, offset := Vector3i.ZERO, looks := false) -> void:
-	if [shape_id, size_shown, red, asked, turns, offset, looks] == [shape, dims, too_big, _asked, _turns, _offset, _looks] and _shown_with == [placing, one]:
+	if [shape_id, size_shown, red, asked, turns, offset, looks] == [shape, dims, too_big, _asked, _turns, _offset, _looks] and _shown_with == [placing, one, back]:
 		return
 	shape = shape_id
 	dims = size_shown
@@ -74,13 +76,13 @@ func show_shape(shape_id: String, size_shown: Vector3i, red: bool, asked := size
 	_turns = turns
 	_offset = offset
 	_looks = looks
-	_shown_with = [placing, one]
+	_shown_with = [placing, one, back]
 	ghosts = []
-	cells = _cells(dims, Vector3i.ZERO, Vector2i.ZERO)
+	cells = _cells(dims, Vector3i.ZERO, Vector2i.ZERO, false)
 	_low = _corner(cells, false)
 	_high = _corner(cells, true) + Vector3.ONE
 	if is_placed():
-		cells = _cells(dims, offset.clampi(-FAR_OFF, FAR_OFF), turns)
+		cells = _cells(dims, offset.clampi(-FAR_OFF, FAR_OFF), turns, back)
 	# La suite d'un escalier : des marches entières, ni trop loin ni trop haut.
 	var followed := FOLLOWED if not is_stairs() else one.y * maxi(FOLLOWED / maxi(one.x, one.y), 1)
 	var more := Vector3i(dims.x, dims.y, maxi(asked.z, followed)) if Shapes.is_passage(shape) and not placing else asked
@@ -88,29 +90,31 @@ func show_shape(shape_id: String, size_shown: Vector3i, red: bool, asked := size
 		var taken := {}
 		for cell in cells:
 			taken[cell] = true
-		ghosts = _cells(more, offset.clampi(-FAR_OFF, FAR_OFF), turns).filter(func(cell: Vector3i) -> bool: return not taken.has(cell))
+		ghosts = _cells(more, offset.clampi(-FAR_OFF, FAR_OFF), turns, back).filter(func(cell: Vector3i) -> bool: return not taken.has(cell))
 	queue_redraw()
 
 func is_stairs() -> bool:
 	return shape in [Shapes.STAIRS_UP, Shapes.STAIRS_DOWN]
 
 func is_placed() -> bool:
-	return _turns != Vector2i.ZERO or _offset != Vector3i.ZERO or _looks
+	return _turns != Vector2i.ZERO or _offset != Vector3i.ZERO or _looks or back
 
 # Comme dans la partie (world_terrain.gd, _shape_cells), devant un mur.
-func _cells(size_of: Vector3i, offset: Vector3i, turns: Vector2i) -> Array[Vector3i]:
+func _cells(size_of: Vector3i, offset: Vector3i, turns: Vector2i, comes_back: bool) -> Array[Vector3i]:
 	if placing and Shapes.is_passage(shape):
 		var there := Floor.new()
 		there.edge = shape == Shapes.STAIRS_DOWN
 		there.ahead = Shapes.turned(Vector3i.FORWARD, Vector3i.FORWARD, turns)
 		return Shapes.stairs(shape, there, Vector3(0.1, 0.1, 0.1), [Vector3i.ZERO, Vector3i.ZERO], Vector3.FORWARD, Vector3i.FORWARD, size_of.x, size_of.z / one.y, 2, offset, turns.x, one)
 	if placing:
-		return Shapes.placed(Vector3i.ZERO, Vector3.UP, Vector3.FORWARD, size_of, Vector3i.FORWARD, offset, turns)
+		return Shapes.placed(Vector3i.ZERO, Vector3.UP, Vector3.FORWARD, size_of, Vector3i.BACK if comes_back else Vector3i.FORWARD, offset, turns)
 	if Shapes.is_passage(shape):
+		if comes_back:
+			turns.x += 2
 		var wall := Ground.new()
 		wall.ahead = Shapes.turned(Vector3i.FORWARD, Vector3i.FORWARD, turns)
 		return Shapes.passage(shape, wall, Vector3(0.1, 0.1, 0.1), Vector3.FORWARD, Vector3i.FORWARD, size_of, FAR_OFF + 2, offset, turns.x, one)
-	return Shapes.cube(Vector3i.ZERO, Vector3.BACK, Vector3.FORWARD, size_of, offset, turns)
+	return Shapes.cube(Vector3i.ZERO, Vector3.BACK, Vector3.FORWARD, size_of, offset, turns, comes_back)
 
 static func _corner(which: Array[Vector3i], high: bool) -> Vector3:
 	var found := which[0]

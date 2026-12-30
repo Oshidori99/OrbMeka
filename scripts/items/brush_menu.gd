@@ -52,7 +52,7 @@ const IMAGES := ["creuser", "casser_objets", "pinceau_materiaux", "pinceau_objet
 	"pinceau_recuperer", "pinceau_jeter", "pinceau_cube", "pinceau_pave", "pinceau_escalier_monte", "pinceau_escalier_descend",
 	"pinceau_cote", "pinceau_largeur", "pinceau_hauteur", "pinceau_profondeur", "pinceau_marches", "pinceau_marche_hauteur", "pinceau_marche_longueur", "pinceau_hauteur_passage", "pinceau_reste", "pinceau_meme_matiere", "pinceau_tout",
 	"pinceau_auto", "pinceau_perso", "pinceau_garder", "pinceau_renommer", "touche_supprimer", "reglage_qualite", "pinceau_dossier", "pinceau_dossier_plus",
-	"pinceau_dossier_sortir", "pinceau_pieds", "pinceau_regard", "pinceau_remettre", "pinceau_souris_coins", "pinceau_souris_sens", "pinceau_souris_placer", "pinceau_decaler_cote",
+	"pinceau_dossier_sortir", "pinceau_pieds", "pinceau_regard", "pinceau_inverser", "pinceau_remettre", "pinceau_souris_coins", "pinceau_souris_sens", "pinceau_souris_placer", "pinceau_decaler_cote",
 	"pinceau_decaler_hauteur", "pinceau_decaler_avant", "pinceau_tourner_gauche", "pinceau_tourner_droite", "pinceau_tourner_haut", "pinceau_tourner_bas",
 	"poser", "aplanir", "lisser", "manger"]
 # Aplanir et Lisser : pas de forme, seulement une largeur, en sous-cellules, dans l'ordre de player.brush_size (world_terrain.gd, flatten et
@@ -615,8 +615,8 @@ func _build_place(parent: Node) -> void:
 	# L'une sur l'autre, de la même largeur.
 	var spots := _tools(moving, 1)
 	spots.add_theme_constant_override("v_separation", GAP)
-	_chip("souris_placer", "pinceau_souris_placer", "Placer à la souris", "Dans le jeu : maintenir et glisser la forme ; contre un mur, aussi en hauteur", spots, func() -> void: _by_mouse(player.MOVE), LYING)
-	_chip("pieds", "pinceau_pieds", "Aux pieds", "Au niveau des pieds, assez grand pour passer", spots, func() -> void: shown().set_at_feet(not shown().at_feet()), LYING).yes_no = true
+	_chip("souris_placer", "pinceau_souris_placer", "Placer à la souris", "", spots, func() -> void: _place_by_aim(), LYING)
+	_chip("pieds", "pinceau_pieds", "Aux pieds", "Au niveau des pieds, assez grand pour passer", spots, func() -> void: shown().set_at_feet(not shown().starts_at_feet()), LYING).yes_no = true
 	for id: String in ["souris_placer", "pieds"]:
 		tiles[id].size_flags_horizontal = Control.SIZE_FILL
 	# Trois lignes, comme les dimensions (demande de l'utilisateur).
@@ -625,10 +625,20 @@ func _build_place(parent: Node) -> void:
 		_stepper("decaler_" + axis, lines, OFFSETS[axis][0], OFFSETS[axis][1], 62.0, func(way: int) -> void: step_offset(axis, way), SIZE_TALL)
 	var back := _group(parent)
 	_place_groups = [turning.get_parent(), moving.get_parent(), back.get_parent()]
-	var last := _grid(back, ["Remettre"], side, 1)
-	_tile("remettre", last, "pinceau_remettre", "Remettre", "Ni aux pieds, ni décalé, ni tourné", side, func() -> void: shown().reset_place())
+	var last := _grid(back, ["Inverser", "Remettre"], side, 1)
+	_tile("inverser", last, "pinceau_inverser", "Inverser", "", side, func() -> void: shown().set_inverted(not shown().is_inverted()))
+	_tile("remettre", last, "pinceau_remettre", "Remettre", "Ni aux pieds, ni décalé, ni tourné, ni inversé", side, func() -> void: shown().reset_place())
 
-# Choisir dans le jeu (player.gd) : la zone, le sens ou la place ; le panneau revient ensuite sur le même onglet.
+# « Placer à la souris » (0.1.3.11, demande de l'utilisateur) : plus aux pieds ; dans le jeu, la forme suit la visée, sans rien glisser.
+func _place_by_aim() -> void:
+	if shown().starts_at_feet():
+		shown().set_at_feet(false)
+	player.forget_corners()
+	world.close_brush_menu()
+	var empty: bool = right_tab and not player.selected_type in world.PLACEABLE
+	world._notify("Prenez une matière en main : la forme se posera là où vous visez" if empty else ("Clic droit : poser là où vous visez" if right_tab else "Clic gauche : creuser là où vous visez"))
+
+# Choisir dans le jeu (player.gd) : la zone ou le sens ; le panneau revient ensuite sur le même onglet.
 func _by_mouse(pick: String) -> void:
 	world.close_brush_menu()
 	player.start_corners(pick, right_tab)
@@ -661,6 +671,7 @@ static func meters(cells: int) -> String:
 
 func show_tab(right: bool) -> void:
 	right_tab = right
+	world.aims_right = right
 	naming = ""
 	sure = ""
 	putting = false
@@ -764,13 +775,14 @@ func _refresh_sizes() -> void:
 	# En Auto, le geste est réduit à la limite : le dessin montre ce qu'il prend vraiment.
 	var taken := side.gesture_size(most)
 	var used := side.volume() if right_tab else taken.x * taken.y * taken.z
-	view.placing = right_tab
+	view.placing = right_tab or side.takes_steps()
+	view.back = side.comes_back()
 	view.one = side.step()
 	if _is_round():
 		var wide: int = ROUND_WIDTHS[player.brush_size]
 		view.show_shape(Shapes.CUBE, Vector3i(wide, 1, wide), false)
 	else:
-		view.show_shape(side.shape(), taken, not fits, side.size(), side.turns(), side.offset(_survival()), side.follows_look())
+		view.show_shape(side.run(), taken, not fits, side.size(), side.turns(), side.offset(_survival()), side.follows_look())
 	gauge.show_use(used, most, not fits, right_tab)
 	_shape_groups[-1].tooltip_text = limit_help(used, most, fits, not side.is_solid())
 	# En Survie, une poignée par sous-cellule : ce que tient la main, en rouge s'il en manque.
@@ -793,7 +805,7 @@ static func limit_help(used: int, most: int, fits: bool, stairs := false) -> Str
 		now = "Une %s en %d gestes" % ["marche" if stairs else "tranche", ceili(used / float(most))]
 	return now + "\nAu plus %d à la main, %d avec un outil en pierre, %d en Créatif" % [Brush.HAND_LIMIT, Brush.TOOL_LIMITS.pioche_pierre, Brush.CREATIVE_LIMIT]
 
-# En Auto, tout est à zéro ; y toucher fait un pinceau à soi. Un escalier part toujours des pieds et va où l'on regarde : ces cases-là en gris.
+# En Auto, tout est à zéro ; y toucher fait un pinceau à soi. Un escalier va où l'on regarde, à plat : ces cases-là en gris.
 func _refresh_place() -> void:
 	var side := shown()
 	var solid := side.is_solid()
@@ -803,9 +815,9 @@ func _refresh_place() -> void:
 	for group in _place_groups:
 		group.modulate.a = _shape_groups[0].modulate.a
 	tiles.souris_placer.show_state(false)
-	tiles.pieds.show_state(side.at_feet() or not solid, side.at_feet() or not solid)
-	tiles.pieds.disabled = not solid
-	tiles.pieds.tooltip_text = "Un escalier part toujours des pieds" if not solid else ("Le bas de la forme au niveau des pieds" if right_tab else "Au niveau des pieds, assez grand pour passer")
+	tiles.souris_placer.tooltip_text = "Dans le jeu : la forme suit ce que je vise, un clic la " + ("pose" if right_tab else "creuse")
+	tiles.pieds.show_state(side.starts_at_feet(), side.starts_at_feet())
+	tiles.pieds.tooltip_text = "Part des pieds, et continue d'un clic à l'autre ; sinon, part de ce que je vise" if not solid else ("Le bas de la forme au niveau des pieds" if right_tab else "Au niveau des pieds, assez grand pour passer")
 	tiles.regard.show_state(side.follows_look(), side.follows_look())
 	tiles.regard.disabled = not solid
 	tiles.regard.tooltip_text = "Va là où je regarde, haut et bas compris" if solid else "Un escalier va déjà devant soi"
@@ -823,6 +835,8 @@ func _refresh_place() -> void:
 	for way: String in TURNS:
 		tiles["tourner_" + way].show_state(false)
 	tiles.souris_sens.show_state(false)
+	tiles.inverser.show_state(side.is_inverted(), side.is_inverted())
+	tiles.inverser.tooltip_text = "La forme vient vers soi, au lieu de s'éloigner" if solid else ("L'escalier arrive aux pieds, au lieu d'en partir" if right_tab else "À partir des pieds, enlève les marches posées ; utile si les viser ne marche pas")
 	tiles.remettre.show_state(false)
 	tiles.remettre.disabled = side.is_auto() or not side.is_moved()
 

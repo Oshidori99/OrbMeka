@@ -1267,9 +1267,10 @@ func _edit_place_target(hit: Dictionary, kind: int) -> bool:
 # translucide teinté selon le geste (orange : creuser ou casser, vert : récupérer, bleu : poser). Version légère : un seul
 # contour réutilisé, refait seulement quand la visée, la taille ou le geste changent (aim_key).
 # 0.0.8.103 : part de la teinte sur la surface visée (l'utilisateur : « plus transparent »).
-# 0.1.2.6 (#370) : rouge : trop grand pour ce qu'on tient (gesture_too_big), le clic ne fera rien.
+# 0.1.2.6 (#370) : rouge : trop grand pour ce qu'on tient (gesture_too_big), le clic ne fera rien. 0.1.3.11 : rouge aussi si la forme n'a
+# pas la place (impossible) : elle se voit toujours, avant elle disparaissait.
 const AIM_COLORS := {"creuser": Color(1.0, 0.55, 0.2, 0.16), "recuperer": Color(0.35, 0.9, 0.4, 0.16), "poser": Color(0.35, 0.65, 1.0, 0.16),
-	"trop_grand": Color(1.0, 0.12, 0.08, 0.4)}
+	"trop_grand": Color(1.0, 0.12, 0.08, 0.4), "impossible": Color(1.0, 0.12, 0.08, 0.4)}
 var aim_key := ""
 # Dernier contour montré (pour les tests) : {"gesture", "aabb", "cells"} ou {}.
 var aim_shown: Dictionary = {}
@@ -1338,11 +1339,11 @@ func _update_aim_box(hit: Dictionary, captured: bool) -> void:
 	selection.scale = box.size + Vector3.ONE * 0.02
 
 # Contour du sol : les sous-cellules du geste, dans une petite image lue par les shaders (aim_contour.gdshaderinc) : un point
-# par colonne (x, z), un bit par hauteur. 0.1.2.6 (#370) : 32 × 32 × 32 (avant : 4 sous-cellules, une variable chacune). 0.1.3.11 : 64 de
-# haut (8 marches de 2 m et leur passage) : les 32 du dessus dans la moitié droite de l'image. 8 Ko envoyés à la carte graphique
-# seulement quand le contour change.
-const AIM_SIDE := 32
-const AIM_TALL := 64
+# par colonne (x, z), un bit par hauteur. 0.1.2.6 (#370) : 32 × 32 × 32 (avant : 4 sous-cellules, une variable chacune). 0.1.3.11 : à la
+# suite, de la taille du geste (30 marches de 2 m et leur passage : 120 × 6, 128 de haut) : les colonnes l'une après l'autre, puis les 32 du
+# dessus. 16 Ko envoyés à la carte graphique seulement quand le contour change.
+const AIM_SIDE := 64
+const AIM_TALL := 128
 static var _aim_image: Image
 static var _aim_texture: ImageTexture
 var aim_surface: Dictionary = {}
@@ -1358,19 +1359,22 @@ func _set_aim_surface(shown: Dictionary) -> void:
 	for cell: Vector3i in cells:
 		low = low.min(cell)
 		high = high.max(cell)
-	high = high.min(low + Vector3i(AIM_SIDE, AIM_TALL, AIM_SIDE) - Vector3i.ONE)
+	# Ce qui n'y tient pas (trop grand) : le bas seulement.
+	var wide := high.x - low.x + 1
+	var layer := wide * (high.z - low.z + 1)
+	high.y = mini(high.y, low.y + mini(AIM_TALL, AIM_SIDE * AIM_SIDE / layer * 32) - 1)
 	var columns := PackedInt32Array()
-	columns.resize(AIM_SIDE * 2 * AIM_SIDE)
+	columns.resize(AIM_SIDE * AIM_SIDE)
 	for cell: Vector3i in cells:
 		if cell == cell.min(high):
 			var at := cell - low
-			columns[at.z * AIM_SIDE * 2 + at.x + (at.y >> 5) * AIM_SIDE] |= 1 << (at.y & 31)
+			columns[at.z * wide + at.x + (at.y >> 5) * layer] |= 1 << (at.y & 31)
 	var bytes := columns.to_byte_array()
 	if _aim_texture == null:
-		_aim_image = Image.create_from_data(AIM_SIDE * 2, AIM_SIDE, false, Image.FORMAT_RGBA8, bytes)
+		_aim_image = Image.create_from_data(AIM_SIDE, AIM_SIDE, false, Image.FORMAT_RGBA8, bytes)
 		_aim_texture = ImageTexture.create_from_image(_aim_image)
 	else:
-		_aim_image.set_data(AIM_SIDE * 2, AIM_SIDE, false, Image.FORMAT_RGBA8, bytes)
+		_aim_image.set_data(AIM_SIDE, AIM_SIDE, false, Image.FORMAT_RGBA8, bytes)
 		_aim_texture.update(_aim_image)
 	var tint: Color = AIM_COLORS[shown.gesture]
 	RenderingServer.global_shader_parameter_set("aim_map", _aim_texture.get_rid())
@@ -1431,6 +1435,8 @@ static func _ghost_material(gesture: String, share: float) -> StandardMaterial3D
 		else:
 			var tint: Color = AIM_COLORS[gesture]
 			made.albedo_color = Color(tint if share < 0.5 else tint.lerp(Color.WHITE, 0.7), share)
+			# Souvent dans le sol (un escalier descendant) : ses traits se voient à travers.
+			made.no_depth_test = gesture == "impossible"
 		_ghost_materials[key] = made
 	return _ghost_materials[key]
 
@@ -1463,6 +1469,7 @@ static func _matter_color(kind: int) -> Color:
 				_matter_colors[Inventory.ITEMS[id].matiere] = Color(Inventory.ITEMS[id].couleur, GHOST_MATTER)
 	return _matter_colors.get(kind, Color(AIM_COLORS.poser, GHOST_MATTER))
 
+const GHOST_BITS := 62
 # kinds : la matière de chaque sous-cellule, s'il y en a plusieurs : chacune a sa couleur.
 static func _ghost_cells(cells: Array, faces: PackedVector3Array, lines: PackedVector3Array, kinds: Array, colors: PackedColorArray) -> void:
 	var full := {}
@@ -1472,16 +1479,17 @@ static func _ghost_cells(cells: Array, faces: PackedVector3Array, lines: PackedV
 	var foot: int = cells.reduce(func(low: int, cell: Vector3i) -> int: return mini(low, cell.y), cells[0].y)
 	for cell: Vector3i in cells:
 		full[cell] = true
-		var column := Vector2i(cell.x, cell.z)
-		columns[column] = columns.get(column, 0) | 1 << (cell.y - foot)
+		# 62 de haut au plus par nombre (30 marches de 2 m : 120).
+		var column := Vector3i(cell.x, (cell.y - foot) / GHOST_BITS, cell.z)
+		columns[column] = columns.get(column, 0) | 1 << (cell.y - foot) % GHOST_BITS
 	var inner := {}
-	for column: Vector2i in columns:
+	for column: Vector3i in columns:
 		var bits: int = columns[column]
-		inner[column] = bits & bits << 1 & bits >> 1 & columns.get(column + Vector2i.LEFT, 0) & columns.get(column + Vector2i.RIGHT, 0) & columns.get(column + Vector2i.UP, 0) & columns.get(column + Vector2i.DOWN, 0)
+		inner[column] = bits & bits << 1 & bits >> 1 & columns.get(column + Vector3i.LEFT, 0) & columns.get(column + Vector3i.RIGHT, 0) & columns.get(column + Vector3i.FORWARD, 0) & columns.get(column + Vector3i.BACK, 0)
 	var painted := kinds.any(func(kind: int) -> bool: return kind != kinds[0])
 	for index in cells.size():
 		var cell: Vector3i = cells[index]
-		if inner[Vector2i(cell.x, cell.z)] >> (cell.y - foot) & 1:
+		if inner[Vector3i(cell.x, (cell.y - foot) / GHOST_BITS, cell.z)] >> (cell.y - foot) % GHOST_BITS & 1:
 			continue
 		var color := _matter_color(kinds[index]) if painted else Color.WHITE
 		var at := Vector3(cell) * SmoothTerrain.STEP
@@ -1519,8 +1527,24 @@ func _tell_short(need: int, held: int) -> void:
 	_short_told = held if need > held else 0
 
 # Clic droit « Poser » avec une matière en main : le contour montre la pose ; sinon, le geste du clic gauche.
+# 0.1.3.11 (demande de l'utilisateur) : la surbrillance est celle du dernier onglet d'Alt + B ; au départ, le clic droit, comme avant.
+var aims_right := true
+
 func _aim_places() -> bool:
-	return player.brush == 0 and player.selected_type in PLACEABLE
+	return aims_right and player.brush == 0 and player.selected_type in PLACEABLE
+
+# Rien ne va ici : la forme entière, en rouge, et la raison, dite une fois par réglage. Pas pour le geste simple d'Auto (un cube), ni pendant un clic maintenu.
+var _blocked_told := []
+
+func _aim_blocked(hit: Dictionary, for_right: bool, why: String) -> Dictionary:
+	var brush: Brush = player.gestures.right if for_right else player.gestures
+	if brush.is_auto() and brush.is_solid() or not for_right and held_gesture() != NOT_HELD:
+		return {}
+	var told := [why, player.gestures.current.hash()]
+	if told != _blocked_told and not why.is_empty() and not brush_open:
+		_blocked_told = told
+		_notify(why)
+	return _aim_ghost("impossible", wished_cells(place_center(hit) if for_right else dig_center(hit), hit.normal, for_right))
 
 # Ce qui décide du contour, sans rien calculer de lourd : vide si rien à montrer.
 # 0.1.2.6 (#370) : derrière le panneau du pinceau (souris libre), il reste et suit les réglages.
@@ -1531,7 +1555,7 @@ func _aim_key(hit: Dictionary, captured: bool) -> String:
 	var zone: Array = player.corner_cells(player.picking_right if player.picking else _aim_places())
 	var zone_key := [] if zone.is_empty() else [zone[0], zone[-1], zone.size(), player.corner_version]
 	if player.picking:
-		return "" if zone.is_empty() else "z" + str([zone_key, gesture_limit(), place_limit()])
+		return "" if zone.is_empty() else "z" + str([zone_key, gesture_limit(), place_limit(), player.pick_blocked()])
 	if hit.is_empty() or not is_instance_valid(hit.get("collider")):
 		return ""
 	var place := _aim_places()
@@ -1554,13 +1578,15 @@ func _aim_key(hit: Dictionary, captured: bool) -> String:
 		var feet := feet_cell() if gesture_passage() else Vector3i.ZERO
 		return "t" + str([center, terrain_edits, normal.abs().max_axis_index(), player.left_mode, player.brush, player.brush_size, player.selected_type, held, game_mode,
 			gestures.shape(), gestures.size(), gestures.step(), gestures.is_auto(), gestures.takes_all(survival()), gesture_limit(), Shapes.heading(_look()), feet,
-			gestures.offset(survival()), gestures.turns(), _look().abs().max_axis_index() if gestures.follows_look() else -1, signf(_look().y) if gestures.follows_look() else 0.0, held_gesture(), zone_key])
+			gestures.offset(survival()), gestures.turns(), gestures.is_inverted(), gestures.starts_at_feet(), _look().abs().max_axis_index() if gestures.follows_look() else -1, signf(_look().y) if gestures.follows_look() else 0.0, held_gesture(), zone_key])
 	return "o" + str([body.get_instance_id(), player.left_mode, player.selected_type, held])
 
 # Le contour du geste visé : {"gesture": creuser, recuperer, poser ou trop_grand, "aabb": la boîte, "cells": ses sous-cellules (le
 # sol)} ; {} si rien à montrer.
 func aim_box(hit: Dictionary) -> Dictionary:
 	if player.picking:
+		if player.pick_blocked():
+			return _aim_ghost("impossible", player.corner_cells(player.picking_right))
 		if player.picking_right:
 			return _aim_ghost("trop_grand" if place_too_big() else "poser", player.corner_cells(true))
 		return _aim_cells("trop_grand" if gesture_too_big() else "creuser", player.corner_cells())
@@ -1581,6 +1607,8 @@ func aim_box(hit: Dictionary) -> Dictionary:
 			var placed := gesture_placed(hit, player.selected_type)
 			if survival():
 				_tell_short(placed.need, placed.held)
+			if placed.cells.is_empty():
+				return _aim_blocked(hit, true, placed.why)
 			var made := _aim_ghost("poser", placed.cells)
 			if not made.is_empty():
 				made.kinds = placed.kinds
@@ -1620,7 +1648,10 @@ func aim_box(hit: Dictionary) -> Dictionary:
 			# Toute la forme, sans regarder ce qui est plein (la surface seule se teinte) ; un cube : ses premiers 2 m de profondeur.
 			var size: Vector3i = player.gestures.size()
 			return _aim_cells("trop_grand", _shape_cells(center, hit.normal, size if gesture_passage() else size.min(Vector3i(size.x, size.y, 4))))
-		return _aim_cells("creuser" if player.left_mode == Brush.DIG else "recuperer", gesture_taken(hit).cells)
+		var taken := gesture_taken(hit)
+		if taken.cells.is_empty():
+			return _aim_blocked(hit, false, taken.why)
+		return _aim_cells("creuser" if player.left_mode == Brush.DIG else "recuperer", taken.cells)
 	if body is Node and (body.is_in_group("pebbles") or body.is_in_group("rocks") or body.is_in_group("ground_items")):
 		# 0.0.8.107 : un objet ramassé dans cette image (corps pas encore effacé) : plus de contour.
 		if body.is_in_group("ground_items") and ground.index_of(body) < 0:
@@ -1693,8 +1724,8 @@ static func action_hint(title: String, brush: int) -> String:
 	return "Clic gauche : %s · clic droit : %s · pinceau : Alt + B · taille : B + molette · inventaire : I" % ["Auto (creuse, casse, ramasse)" if title == "Auto" else title, BRUSH_NAMES[clampi(brush, 0, BRUSH_NAMES.size() - 1)].to_lower()]
 
 # L'ouvre, ou le ferme. Le monde et le contour de visée restent visibles au-dessus ; la souris est libre, comme pour la fabrication.
-# right : sur l'onglet du clic droit (0.1.3.11).
-func open_action_menu(right := false) -> void:
+# right : sur l'onglet du clic droit (0.1.3.11) ; sans rien dire : sur le dernier onglet.
+func open_action_menu(right: Variant = null) -> void:
 	if brush_open:
 		close_brush_menu()
 		return
@@ -1719,7 +1750,8 @@ func open_action_menu(right := false) -> void:
 	player.release_controls()
 	_show_aim(false)
 	brush_menu.text_scale = text_scale
-	brush_menu.open(right)
+	aims_right = brush_menu.right_tab if right == null else right
+	brush_menu.open(aims_right)
 
 # Le panneau couvre le bas de l'écran, et donc ce qu'on vise : tant qu'il est ouvert, l'image monte, la visée au milieu de ce qui
 # reste visible. Seule l'image glisse (comme l'objectif décentré d'un appareil photo) : ni la caméra ni la visée ne bougent.

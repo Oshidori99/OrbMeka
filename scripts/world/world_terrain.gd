@@ -1479,13 +1479,35 @@ func _shape_cells(center: Vector3i, normal: Vector3, size: Vector3i) -> Array[Ve
 	var gestures: Brush = player.gestures
 	var look := _look()
 	var offset := gestures.offset(survival())
+	if gestures.takes_steps():
+		return _forced_steps(center)
+	if gestures.is_passage() and not gestures.starts_at_feet():
+		return Shapes.steps_cells(gestures.shape(), terrain, _aimed_start(gestures, center), size.y, false)
 	if gestures.is_passage():
-		return Shapes.passage(gestures.shape(), terrain, player.global_position, look, center, size, ceili(player.break_reach / SmoothTerrain.STEP), offset, gestures.turns().x, gestures.step())
-	return Shapes.cube(center, -look if gestures.follows_look() else normal, look, size, offset, gestures.turns())
+		# Un tunnel inversé part de la visée et vient vers le joueur : un demi-tour.
+		return Shapes.passage(gestures.shape(), terrain, player.global_position, look, center, size, ceili(player.break_reach / SmoothTerrain.STEP), offset, gestures.turns().x + (2 if gestures.comes_back() else 0), gestures.step())
+	return Shapes.cube(center, -look if gestures.follows_look() else normal, look, size, offset, gestures.turns(), gestures.comes_back())
 
-# Le regard, haut et bas compris ; à la verticale, il garde le sens du corps. Une forme qu'on déplace à la souris garde celui du début.
+# Sans « Aux pieds » : l'escalier qui part de ce qu'on vise (gesture_shapes.gd, steps_cells).
+func _aimed_start(brush: Brush, center: Vector3i) -> Dictionary:
+	var ahead := Shapes.heading(_look())
+	return {"sens": Shapes.turned(ahead, ahead, Vector2i(brush.turns().x, 0)), "largeur": brush.sizes().largeur, "marches": brush.sizes().marches, "marche": brush.step(),
+		"debut": center + Shapes.shift(ahead, brush.offset(survival())), "libre": true}
+
+# Ce que le geste aurait pris, quand il ne peut rien : montré en rouge (world.gd, _aim_blocked).
+func wished_cells(center: Vector3i, normal: Vector3, for_right: bool) -> Array[Vector3i]:
+	var gestures: Brush = player.gestures
+	var brush := gestures.right if for_right else gestures
+	var placing := for_right or gestures.takes_steps()
+	if not brush.is_passage():
+		return placed_cells(center, normal) if for_right else _shape_cells(center, normal, gestures.gesture_size(gesture_limit()))
+	if not brush.starts_at_feet():
+		return Shapes.steps_cells(brush.run(), terrain, _aimed_start(brush, center), brush.sizes().hauteur, placing, true)
+	return Shapes.wished(brush.run(), terrain, player.global_position, _player_cells(), _look(), center, brush.size(), brush.offset(survival()), brush.turns().x + (2 if brush.comes_back() else 0), brush.step(), placing)
+
+# Le regard, haut et bas compris ; à la verticale, il garde le sens du corps.
 func _look() -> Vector3:
-	return player.held_look if player.held_look != Vector3.ZERO else -player.camera.global_transform.basis.z - player.global_transform.basis.z * 0.01
+	return -player.camera.global_transform.basis.z - player.global_transform.basis.z * 0.01
 
 # --- 0.1.3.11 (#439) : le clic droit pose une forme (player.gestures.right) ; sans forme choisie, sculpt et ses trois tailles ---
 func places_shape() -> bool:
@@ -1549,18 +1571,20 @@ func placed_cells(center: Vector3i, normal: Vector3) -> Array[Vector3i]:
 		# Sans forme : ses trois tailles, comme sculpt.
 		return gesture_points(center, normal, SIZE_CELLS[player.brush_size])
 	var look := _look()
+	if not brush.starts_at_feet() and not brush.is_solid():
+		return Shapes.steps_cells(brush.run(), terrain, _aimed_start(brush, center), 0, true)
 	if not brush.is_solid():
-		return Shapes.stairs(brush.form(), terrain, player.global_position, _player_cells(), look, center, brush.sizes().largeur, brush.sizes().marches,
+		return Shapes.stairs(brush.run(), terrain, player.global_position, _player_cells(), look, center, brush.sizes().largeur, brush.sizes().marches,
 			ceili(player.place_reach / (SmoothTerrain.STEP * brush.step().y)), brush.offset(survival()), brush.turns().x, brush.step())
 	var floor_y := Shapes.floor_under(terrain, player.global_position, center) + 1 if brush.at_feet() else Shapes.FREE_FLOOR
-	var way := Shapes.growth(normal, look, brush.follows_look() and not brush.at_feet())
+	var way := Shapes.growth(normal, look, brush.follows_look() and not brush.at_feet(), brush.comes_back())
 	return Shapes.placed(center, normal, look, brush.size(), way, brush.offset(survival()), brush.turns(), floor_y)
 
 # Ce que pose vraiment le geste visé, lu par le geste et par le contour : cells : ses sous-cellules, du bas vers le haut ; need : ce
 # qu'il faudrait de poignées pour toute la forme ; held : celles qu'on a (place_stock) ; kinds : la matière de chaque sous-cellule ;
 # used : {case: poignées} ; supports : ses appuis sur un rocher, un caillou ou un bloc ; why : pourquoi rien.
 func gesture_placed(hit: Dictionary, kind: int) -> Dictionary:
-	var made := {"cells": [], "need": 0, "held": 0, "kinds": [], "used": {}, "supports": [], "why": ""}
+	var made := {"cells": [], "need": 0, "held": 0, "kinds": [], "used": {}, "supports": [], "why": "", "whole": []}
 	var limit := place_limit()
 	if player.gestures.right.is_auto() and player.corner_cells(true).is_empty():
 		limit = maxi(limit, SIZE_CELLS[player.brush_size])
@@ -1583,6 +1607,7 @@ func gesture_placed(hit: Dictionary, kind: int) -> Dictionary:
 	if not hit.collider.is_in_group("ground"):
 		cells = _rest_on_objects(cells, center, made.supports)
 	made.need = cells.size()
+	made.whole = cells
 	var stock := place_stock(kind)
 	made.held = stock.reduce(func(total: int, each: Array) -> int: return total + each[2], 0)
 	made.cells = cells.slice(0, mini(limit, made.held))
@@ -1664,7 +1689,9 @@ func place_shape(hit: Dictionary, kind: int) -> bool:
 	if perf_on:
 		part_at = _perf_next("geste_terrain", part_at)
 	_terrain_sound(true, kind, hit.position)
-	# Un escalier montré à la souris, posé en plusieurs gestes : il attend la suite.
+	# Un escalier qui ne part pas des pieds, posé en plusieurs gestes : il attend la suite, tant qu'il reste de la matière.
+	if placed.need > placed.cells.size() and placed.held > placed.cells.size() and player.corner_cells(true).is_empty() and not player.gestures.right.is_solid() and not player.gestures.right.starts_at_feet():
+		player.hold_shape(placed.whole, true)
 	if not player.corners_ordered(true) or placed.need <= placed.cells.size():
 		player.forget_corners()
 	if survival():
@@ -1701,9 +1728,12 @@ func _taken_at(center: Vector3i, normal: Vector3, seen: int) -> Dictionary:
 	var held := held_gesture()
 	var steps := _aimed_steps(center, size)
 	var cells: Array = steps.cells
-	made.placed = not cells.is_empty() or player.corners_placed()
+	made.placed = not cells.is_empty() or player.corners_placed() or player.gestures.takes_steps()
 	if cells.is_empty() and (held != ENDS_STEPS or made.placed):
 		cells = _shape_cells(center, normal, size)
+	# Inversé, ses marches partent d'où qu'on vise : leur matière compte, pas celle du sol visé.
+	if wanted >= 0 and player.gestures.takes_steps() and not cells.is_empty() and not cells.has(center):
+		wanted = _taken_matter(cells[0], made)
 	# Un passage : la tranche la plus proche d'abord, le haut avant le bas (rien ne tombe dessus) ; jamais derrière une
 	# tranche où quelque chose reste.
 	var sliced: bool = passage and not made.placed
@@ -1727,7 +1757,7 @@ func _taken_at(center: Vector3i, normal: Vector3, seen: int) -> Dictionary:
 			if sliced:
 				break
 	if passage and made.cells.is_empty() and made.why.is_empty() and held == NOT_HELD and not player.gestures.is_solid():
-		made.why = "Rien à creuser ici. " + ("Des marches entre deux murs s'enlèvent avec un pavé." if steps.walled else "Pour enlever un escalier posé, visez une de ses marches.")
+		made.why = ("Aucune marche posée devant vous. " if player.gestures.starts_at_feet() else "Visez une marche posée. ") + "« Inverser » n'enlève que du posé (Alt + B)." if player.gestures.takes_steps() else ("Rien à creuser ici. " + ("Des marches entre deux murs s'enlèvent avec « Inverser » ou un pavé (Alt + B)." if steps.walled else "Pour enlever un escalier posé, visez une de ses marches."))
 	made.now = made.cells.slice(0, limit) if passage else made.cells
 	return made
 
@@ -1747,6 +1777,9 @@ func _gesture_done(taken: Dictionary) -> void:
 		_held_click = [player._break_pressed_at, ENDS_STEPS if taken.placed else DIGS_ON]
 	if gesture_passage() and taken.now.size() == taken.cells.size() and not taken.why.is_empty():
 		_notify(taken.why)
+	# Sans « Aux pieds », la visée avance avec ce qui part : un escalier pris en plusieurs gestes reste où il était.
+	if gesture_passage() and not player.gestures.starts_at_feet() and taken.now.size() < taken.cells.size() and player.corner_cells().is_empty():
+		player.hold_shape(taken.cells, false, taken.placed)
 
 # D'où part un passage : la sous-cellule où sont les pieds du joueur, ou celle qui le porte (gesture_shapes.gd, carried).
 func feet_cell() -> Vector3i:
@@ -1759,7 +1792,7 @@ var _steps_made := {}
 
 func _aimed_steps(center: Vector3i, size: Vector3i) -> Dictionary:
 	var gestures: Brush = player.gestures
-	if gestures.is_solid() or held_gesture() == DIGS_ON or not player.corner_cells().is_empty():
+	if gestures.is_solid() or gestures.takes_steps() or held_gesture() == DIGS_ON or not player.corner_cells().is_empty():
 		return {"cells": [], "walled": false}
 	var tread := gestures.step().y
 	var key := [center, terrain_edits, feet_cell(), Shapes.heading(_look()), size, tread]
@@ -1768,8 +1801,30 @@ func _aimed_steps(center: Vector3i, size: Vector3i) -> Dictionary:
 		_steps_made = PlacedSteps.taken(terrain, player.global_position, _look(), center, size.x, size.z / tread, tread)
 	return _steps_made
 
+# « Inverser », au clic gauche : les marches posées à partir des pieds, sans les reconnaître (placed_steps.gd, forced). Gardées comme _steps_made.
+var _forced_key := []
+var _forced_made: Array[Vector3i] = []
+
+func _forced_steps(center: Vector3i) -> Array[Vector3i]:
+	var gestures: Brush = player.gestures
+	var key := [center, terrain_edits, feet_cell(), Shapes.heading(_look()), gestures.sizes().hash(), gestures.run(), gestures.starts_at_feet(), gestures.turns(), gestures.offset(survival())]
+	if key != _forced_key:
+		_forced_key = key
+		_forced_made = []
+		if not gestures.starts_at_feet():
+			var there := _aimed_start(gestures, center)
+			_forced_made.assign(PlacedSteps.forced_at(terrain, there.debut, there.sens, there.largeur, there.marches, there.marche, gestures.run() == Shapes.STAIRS_UP))
+			return _forced_made
+		_forced_made.assign(PlacedSteps.forced(terrain, player.global_position, _look(), center, gestures.sizes().largeur, gestures.sizes().marches, gestures.step(),
+			gestures.run() == Shapes.STAIRS_UP, ceili(player.break_reach / SmoothTerrain.STEP), gestures.offset(survival()), gestures.turns().x))
+	return _forced_made
+
 # Les marches posées que montre la souris (player.gd, _step_stairs), d'un bout à l'autre ; sans glisser : celles d'un simple clic.
-func shown_steps(from: Vector3i, to: Vector3i, width: int) -> Dictionary:
+# made : l'escalier montré (gesture_shapes.gd, steps_between).
+func shown_steps(from: Vector3i, to: Vector3i, made: Dictionary) -> Dictionary:
+	if player.gestures.takes_steps():
+		return {"cells": _forced_steps(from) if from == to else PlacedSteps.shown(terrain, made)}
+	var width: int = made.largeur
 	var size: Vector3i = player.gestures.size()
 	var tread: int = player.gestures.step().y
 	if from == to:
