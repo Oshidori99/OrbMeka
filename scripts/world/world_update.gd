@@ -368,8 +368,9 @@ static func done(folder: String) -> void:
 static func give(inventory: Inventory, carried: Dictionary) -> Array:
 	var mode: String = inventory.mode
 	var had := _take_all(inventory)
-	for id: int in Inventory.valid_stored(carried.get("sacs_contenus")):
-		Inventory.stored_bags[id] = Inventory.valid_stored(carried.sacs_contenus)[id]
+	var bags := Inventory.valid_stored(carried.get("sacs_contenus"))
+	for id: int in bags:
+		Inventory.stored_bags[id] = bags[id]
 	var saved: Dictionary = carried.inventaire.duplicate(true)
 	var more: Array = carried.get("en_plus", []).duplicate(true) if carried.get("en_plus") is Array else []
 	if carried.mode == Inventory.SURVIVAL:
