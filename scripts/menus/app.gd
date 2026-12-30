@@ -1610,6 +1610,8 @@ func _leave_world(saving := true) -> String:
 		if not saving:
 			# Ce qui l'enregistrerait encore d'ici sa fin (fenêtre quittée…) n'écrit plus rien.
 			active_world.save_folder = ""
+		if active_world.saves != null:
+			active_world.saves.settle()
 		active_world.saves = null
 		remove_child(active_world)
 		active_world.queue_free()
@@ -1649,7 +1651,24 @@ var pause_saves: Node
 # 0.1.4 (#196) : les sauvegardes de la partie : celle de l'ouverture se fait pendant l'écran de chargement, avant que rien ne s'écrive dans le monde.
 var loading_saves: RefCounted
 
+# Le jeu se ferme : plus aucune copie en route, sinon il planterait en s'arrêtant (le monde, lui, est entier : elles ne font que le lire).
+func stop_saves() -> void:
+	for each: RefCounted in [loading_saves, active_world.saves if is_instance_valid(active_world) else null, pause_saves.working if is_instance_valid(pause_saves) else null]:
+		if each != null:
+			each.abandon()
+	loading_saves = null
+
+func _exit_tree() -> void:
+	stop_saves()
+	super()
+
+# Le jeu se ferme, le monde vient de finir de revenir en arrière : plus question de passer dans une autre instance.
+func leaves_visit(words := "") -> bool:
+	return not is_leaving() and super(words)
+
 func _open_saves(id: String) -> void:
+	if loading_saves != null:
+		loading_saves.abandon()
 	loading_saves = null
 	if in_test_world():
 		return
@@ -2233,6 +2252,7 @@ func _notification(what: int) -> void:
 	# 0.0.9.54 : pareil pour la lecture du plan de la graine (le terrain qu'elle remplit reste vivant jusqu'à sa fin).
 	if what == NOTIFICATION_PREDELETE:
 		_plan_read(true)
+		stop_saves()
 	if what == NOTIFICATION_PREDELETE and loading_workers != null:
 		loading_workers.stop()
 		loading_workers = null

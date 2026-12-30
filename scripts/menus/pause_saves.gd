@@ -7,6 +7,8 @@ const TrashBin = preload("res://scripts/launcher/trash_bin.gd")
 const PAGE := "quit_unsaved"
 # « il y a 4 min » : relu de temps en temps, seulement tant que le menu est ouvert ; rien à chaque image.
 const AGAIN := 15.0
+const SPOILED := "Une sauvegarde abîmée a été enlevée. "
+const SPOILED_MANY := "%d sauvegardes abîmées ont été enlevées. "
 const NOT_SAVED := "Pas enregistré. %s"
 
 var app: Control
@@ -24,10 +26,15 @@ var cancel_button: Button
 var bar: ProgressBar
 # Le monde est fermé et revient en arrière : rien d'autre ne se fait (app.gd : _cancel_page).
 var working: RefCounted
+# Pourquoi le monde n'est pas revenu en arrière ; "" : il l'est. Le jeu qui se ferme pendant ce temps le dit d'abord (leaving.gd).
+var went_wrong := ""
 var _world_id := ""
 var _gone := 0
 # La sauvegarde où le monde reviendra ; {} : celle qui est sur le disque (pas de sauvegardes de la partie ici).
 var chosen := {}
+var _spoiled := ""
+# Ses sauvegardes se relisent, dans le fil : la page est déjà là.
+var _looking := false
 var _timer: Timer
 
 # --- Le menu Échap ---
@@ -121,16 +128,34 @@ func _text(parent: Node) -> RichTextLabel:
 
 func open_page() -> void:
 	var world: Node = app.active_world
-	chosen = {}
-	var kept := []
+	_spoiled = ""
 	if world.saves != null:
 		world.saves.settle()
 		# La dernière n'a pas pu se copier (un antivirus) : essayée une fois de plus.
 		if world.saves.failed:
 			world.saves.again()
 			world.saves.settle()
-		if not world.saves.failed:
-			kept = world.saves.saves.duplicate()
+		world.saves.look()
+		_looking = true
+		set_process(true)
+	_show_saves()
+
+# Elles sont relues : les abîmées s'en vont, et c'est dit. Vrai : la liste a changé.
+func _looked() -> bool:
+	_looking = false
+	set_process(false)
+	var lost: int = app.active_world.saves.drop_spoiled()
+	if lost > 0:
+		_spoiled = SPOILED if lost == 1 else SPOILED_MANY % lost
+		_show_saves()
+	return lost > 0
+
+func _show_saves() -> void:
+	var world: Node = app.active_world
+	chosen = {}
+	var kept := []
+	if world.saves != null and not world.saves.failed:
+		kept = world.saves.saves.duplicate()
 	for each in rows.get_children():
 		rows.remove_child(each)
 		each.queue_free()
@@ -148,7 +173,7 @@ func open_page() -> void:
 	if not kept.is_empty():
 		_choose(world.saves.before_menu())
 	else:
-		message.text = _lost(world.played - world.saved_played, "la dernière sauvegarde" if world.saved_instant > 0.0 else "")
+		message.text = _spoiled + _lost(world.played - world.saved_played, "la dernière sauvegarde" if world.saved_instant > 0.0 else "")
 		note.text = "Le monde revient à cette sauvegarde." if world.saved_instant > 0.0 else "Le monde revient comme à son ouverture."
 	confirm_button.show()
 	cancel_button.show()
@@ -186,7 +211,7 @@ func _choose(save: Dictionary) -> void:
 		app._put_icon(button, MenuImages.texture("launcher_corbeille" if index < gone else "reglage_sauvegarde"))
 		button.modulate.a = 0.6 if index < gone else 1.0
 	var seconds: float = app.active_world.played - float(save.jeu)
-	message.text = "Tu ne perds rien de ce que tu as joué." if saves.menu > 0 and int(save.menu) == saves.menu and seconds < 1.0 else _lost(seconds, "" if save.genre == Saves.OPENING else Saves.hour(save))
+	message.text = _spoiled + "Tu ne perds rien de ce que tu as joué." if saves.menu > 0 and int(save.menu) == saves.menu and seconds < 1.0 else _spoiled + _lost(seconds, "" if save.genre == Saves.OPENING else Saves.hour(save))
 	note.visible = gone > 0
 	if gone == 0:
 		return
@@ -204,11 +229,20 @@ func leave() -> void:
 	var saves: RefCounted = app.active_world.saves
 	# La liste a changé depuis (rien ne devrait) : la montrer de nouveau, plutôt que revenir ailleurs que promis.
 	if saves != null and not chosen.is_empty():
+		if _looking and _looked():
+			return
 		saves.settle()
 		if not chosen in saves.saves or saves.newer_than(chosen).size() != _gone:
 			open_page()
 			return
+		# Bougé ou échangé dans l'explorateur pendant la partie : dit tant que le monde est ouvert, donc rien n'est perdu.
+		saves.folder = app.active_world.save_folder
+		var why: String = saves.doubt(app.worlds_index(), chosen)
+		if not why.is_empty():
+			message.text = why
+			return
 	_world_id = app.current_world_id
+	went_wrong = ""
 	app._leave_world(false)
 	if saves == null or chosen.is_empty():
 		_left("")
@@ -225,6 +259,12 @@ func leave() -> void:
 		set_process(true)
 
 func _process(_delta: float) -> void:
+	if _looking:
+		if app.page != PAGE or not is_instance_valid(app.active_world):
+			_looking = false
+		elif app.active_world.saves.back_ready():
+			_looked()
+		return
 	if working == null:
 		set_process(false)
 		return
@@ -238,6 +278,7 @@ func _process(_delta: float) -> void:
 	_left(saves.last_error)
 
 func _left(words: String) -> void:
+	went_wrong = words
 	app.read_worlds_again()
 	# Ouvert par un raccourci (#451) : c'est dit dans l'instance d'où l'on venait.
 	if not words.is_empty() and app.leaves_visit(words):

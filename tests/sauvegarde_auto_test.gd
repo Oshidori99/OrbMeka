@@ -12,6 +12,9 @@ const TrashBin = preload("res://scripts/launcher/trash_bin.gd")
 const Instances = preload("res://scripts/launcher/instances.gd")
 const Launcher = preload("res://scripts/menus/launcher.gd")
 const GONE := "1234567890"
+# Un vrai deuxième programme, qui se ferme pour de bon : … -- --ferme chargement
+const CLOSES := "--ferme"
+var name_ := "sauvegarde-auto"
 var place := ""
 var data := ""
 var app: Control
@@ -34,8 +37,14 @@ func _initialize() -> void:
 
 func _run() -> void:
 	root.size = Vector2i(1280, 720)
+	var args := OS.get_cmdline_user_args()
+	if CLOSES in args:
+		await _really_close(args[1])
+		return
 	var real := [Instances.common, Instances.root, Launcher.root]
-	for part: Callable in [_choices, _buttons, _before_the_menu, _main_game]:
+	for part: Callable in [_choices, _buttons, _before_the_menu, _moved, _closed, _main_game]:
+		if not args.is_empty() and not part.get_method() in args:
+			continue
 		print("--- %s (%d s)" % [part.get_method(), Time.get_ticks_msec() / 1000])
 		await _fresh(part != _main_game)
 		await part.call()
@@ -43,7 +52,7 @@ func _run() -> void:
 		await process_frame
 		await process_frame
 	check(Input.mouse_mode == Input.MOUSE_MODE_VISIBLE, "the pointer is never taken")
-	Essais.du_test("sauvegarde-auto")
+	Essais.du_test(name_)
 	Instances.common = real[0]
 	Instances.root = real[1]
 	Launcher.root = real[2]
@@ -53,7 +62,7 @@ func _run() -> void:
 # --- Outils ---
 
 func _fresh(instance: bool) -> void:
-	place = ProjectSettings.globalize_path(Essais.du_test("sauvegarde-auto"))
+	place = ProjectSettings.globalize_path(Essais.du_test(name_))
 	Instances.common = place.path_join("Godot/app_userdata/OrbMeka")
 	Instances.root = Instances.common.get_base_dir().path_join(Instances.FOLDER)
 	Instances.here = ""
@@ -305,6 +314,192 @@ func _before_the_menu() -> void:
 	menu.cancel_button.pressed.emit()
 	app.return_to_worlds()
 	await process_frame
+
+# Le dossier du monde bougé dans l'explorateur pendant la partie, avec des copies faites par le joueur : la partie suit le sien, et n'écrit jamais dans une copie.
+func _moved() -> void:
+	await _open("off")
+	var world: Node3D = app.active_world
+	var worlds := data.path_join("mondes")
+	_change()
+	check(world.save_now(Saves.ASKED), "saved")
+	_kinds()
+	var older := worlds.path_join("Archives/Lac")
+	_copy_tree(folder, older)
+	var kept := _files(older)
+	_change()
+	check(world.save_now(Saves.ASKED) and _files(older) == kept, "a copy beside: the game goes on in its own folder")
+	_kinds()
+	# Bougé, et une copie d'avant ailleurs : le sien se reconnaît.
+	var away := worlds.path_join("Ailleurs/Étang")
+	DirAccess.make_dir_recursive_absolute(away.get_base_dir())
+	DirAccess.rename_absolute(folder, away)
+	_change()
+	check(world.save_now(Saves.ASKED) and world.save_folder == away and _files(older) == kept, "moved: followed, the older copy did not change: " + world.save_folder.get_file())
+	_kinds()
+	check(world.saves.folder == away and world.saves.doubt(app.worlds_index(), world.saves.saves[0]).is_empty(), "and it can still go back")
+	# Deux dossiers pareils, aucun à sa place : rien ne s'écrit, et c'est dit.
+	var same := [worlds.path_join("Un"), worlds.path_join("Deux")]
+	_copy_tree(away, same[0])
+	DirAccess.rename_absolute(away, same[1])
+	kept = _files(same[0])
+	_change()
+	check(not world.save_now(Saves.ASKED) and world.save_error.contains("Deux dossiers") and _files(same[0]) == kept and _files(same[1]) == kept and not DirAccess.dir_exists_absolute(away), "moved and copied alike: nothing is written: " + world.save_error)
+	# Le sien sorti de « mondes » : jamais la copie d'avant à sa place.
+	Store.delete_folder(same[0])
+	DirAccess.rename_absolute(same[1], place.path_join("dehors"))
+	kept = _files(older)
+	check(not world.save_now(Saves.ASKED) and world.save_error.contains("introuvable") and _files(older) == kept, "taken out of the worlds folder: the older copy is not used instead")
+	DirAccess.rename_absolute(place.path_join("dehors"), away)
+	check(world.save_now(Saves.ASKED) and float(Folders.read(away.path_join("joueur.json")).get("heure", -1.0)) == 600.0 + _mark, "put back: saved")
+	app.return_to_worlds()
+	await process_frame
+
+func _copy_tree(from: String, to: String) -> void:
+	for file: String in _files(from):
+		if Essais.dedans(to.path_join(file), place):
+			DirAccess.make_dir_recursive_absolute(to.path_join(file).get_base_dir())
+			DirAccess.copy_absolute(from.path_join(file), to.path_join(file))
+
+# --- Fermer le jeu pendant une copie ---
+
+# Assez de fichiers pour que rien ne soit fini à l'image suivante.
+func _many(words: String, count := 400) -> void:
+	for index in range(count):
+		_write(folder.path_join("copie/fichier_%d.txt" % index), words.repeat(4000) + str(index))
+
+# « Un instant… » : le monde revient à son ouverture, et rien n'est encore fini.
+func _going_back() -> Dictionary:
+	_many("x")
+	var opening := _files(folder)
+	await _open("off")
+	app.active_world.saves.settle()
+	_many("y")
+	app.pause_game()
+	app.pause_saves.save_button.pressed.emit()
+	app.pause_saves.leave_button.pressed.emit()
+	app.pause_saves._choose(app.active_world.saves.saves[0])
+	app.pause_saves.confirm_button.pressed.emit()
+	return opening
+
+func _closed() -> void:
+	var leaving: Node = app.leaving
+	check(leaving != null, "the game closes by itself here")
+	if leaving == null:
+		return
+	var closed := [0]
+	leaving.close = func() -> void: closed[0] += 1
+	leaving.from_godot = true
+	# La croix pendant « Un instant… » : le retour finit, puis le jeu se ferme.
+	var opening := await _going_back()
+	# Comme ouvert par un raccourci d'une autre instance.
+	Instances.going = {"back": place.path_join("ailleurs")}
+	leaving.begin()
+	check(app.pause_saves.working != null and closed[0] == 0 and leaving.on, "the cross while it goes back: the game waits")
+	for turn in range(3000):
+		if closed[0] > 0:
+			break
+		await process_frame
+	var now := _files(folder)
+	# monde.json : la liste y a noté les animaux de cette version, en l'ouvrant.
+	for each: Dictionary in [now, opening]:
+		each.erase("monde.json")
+	check(closed[0] == 1 and app.pause_saves.working == null and now == opening and not opening.is_empty(), "the world is as asked, then the game closes")
+	check(not app.passing and app.page == "home", "and it does not go to another instance")
+	Instances.going = {}
+	leaving.on = false
+	leaving._back_to_game()
+	leaving.set_process(true)
+	leaving.questions.close()
+	AudioServer.set_bus_mute(0, false)
+	await process_frame
+	# Le retour rate : le jeu ne se ferme pas sans le dire.
+	await _going_back()
+	var last := _files(folder)
+	Store.delete_folder(TrashBin.game_folder())
+	_write(TrashBin.game_folder(), "plein")
+	leaving.begin()
+	for turn in range(3000):
+		if not leaving.on:
+			break
+		await process_frame
+	check(closed[0] == 1 and leaving.questions.visible and leaving.questions.text.text.contains(app.pause_saves.went_wrong) and not app.pause_saves.went_wrong.is_empty() and _files(folder) == last, "it fails: the window comes back and says it, the world is whole: " + leaving.questions.text.text)
+	leaving.questions.close()
+	DirAccess.remove_absolute(TrashBin.game_folder())
+	# Le monde bougé dans l'explorateur, une copie d'avant à sa place : dit tant qu'il est ouvert ; remis à sa place, il revient. Une copie ailleurs ne gêne pas.
+	_many("x", 5)
+	await _open("off")
+	_change()
+	app.pause_game()
+	app.pause_saves.save_button.pressed.emit()
+	app.pause_saves.leave_button.pressed.emit()
+	app.pause_saves._choose(app.active_world.saves.saves[0])
+	var away := data.path_join("mondes/Archives/Lac")
+	DirAccess.make_dir_recursive_absolute(away.get_base_dir())
+	DirAccess.rename_absolute(folder, away)
+	_write(folder.path_join("monde.json"), FileAccess.get_file_as_string(away.path_join("monde.json")))
+	app.pause_saves.confirm_button.pressed.emit()
+	check(is_instance_valid(app.active_world) and app.page == "quit_unsaved" and app.pause_saves.message.text == Saves.NOT_MINE, "an older copy in its place: said, and the world stays open: " + app.pause_saves.message.text)
+	DirAccess.rename_absolute(folder, data.path_join("mondes/Copie"))
+	DirAccess.rename_absolute(away, folder)
+	app.pause_saves.confirm_button.pressed.emit()
+	await _until_page("home")
+	check(app.page == "home" and not _written() and DirAccess.get_files_at(data.path_join("mondes/Copie")).size() > 0, "put back: it goes back, the copy beside stays")
+	# Une sauvegarde abîmée pendant la partie : la page s'ouvre tout de suite, puis elle s'en va, et c'est dit ; les autres marchent.
+	await _open("off")
+	var before := _files(folder)
+	for turn in range(2):
+		_change()
+		app.pause_game()
+		app.pause_saves.save_button.pressed.emit()
+		app.resume_game()
+	_kinds()
+	var saves: RefCounted = app.active_world.saves
+	_write(saves.root.path_join(Saves.CONTENTS).path_join(saves.saves[1].fichiers["joueur.json"][0]), "abîmé")
+	app.pause_game()
+	app.pause_saves.leave_button.pressed.emit()
+	check(app.page == "quit_unsaved" and app.pause_saves.rows.get_child_count() == 3, "the page opens at once")
+	for turn in range(600):
+		if app.pause_saves.rows.get_child_count() == 2:
+			break
+		await process_frame
+	check(app.pause_saves.rows.get_child_count() == 2 and app.pause_saves.message.text.begins_with("Une sauvegarde abîmée a été enlevée."), "the damaged one leaves the list, and it is said: " + app.pause_saves.message.text)
+	app.pause_saves.rows.get_child(1).pressed.emit()
+	app.pause_saves.confirm_button.pressed.emit()
+	await _until_page("home")
+	check(app.page == "home" and _files(folder).get("joueur.json") == before.get("joueur.json"), "the others still work")
+	# Pendant l'écran de chargement : plus aucune copie en route une fois le jeu fermé, ni quand ces menus s'en vont.
+	_many("z")
+	app._open_saves(id)
+	var first: RefCounted = app.loading_saves
+	app._open_saves(id)
+	check(not first.busy(), "another world opens instead: the first copy is over")
+	first = app.loading_saves
+	leaving._finish()
+	check(closed[0] == 2 and not first.busy() and app.loading_saves == null, "closed while loading: no copy is left running")
+	leaving.on = false
+	app._open_saves(id)
+	first = app.loading_saves
+	root.remove_child(app)
+	check(not first.busy(), "the menus leave: none either")
+	root.add_child(app)
+	# Et pour de vrai : le programme s'arrête sans planter.
+	for how: String in ["chargement", "retour"]:
+		var said := []
+		var code := OS.execute(OS.get_executable_path(), ["--headless", "--path", ProjectSettings.globalize_path("res://"), "--script", "res://tests/sauvegarde_auto_test.gd", "--", CLOSES, how], said, true)
+		check(code == 0 and str(said).contains("en route : true"), "a true program closed meanwhile (%s) ends well: %d" % [how, code])
+
+func _really_close(how: String) -> void:
+	name_ = "sauvegarde-auto-ferme"
+	await _fresh(true)
+	app.leaving.from_godot = true
+	if how == "retour":
+		await _going_back()
+		print("en route : ", app.pause_saves.working != null)
+	else:
+		_many("x", 2000)
+		app.open_world_loading(id)
+		print("en route : ", app.loading_saves != null and app.loading_saves.busy())
+	app.notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
 
 # Les mondes du dossier OrbMeka : pas de sauvegardes de la partie, jamais un dossier de plus chez lui ; on revient à ce qui est enregistré.
 func _main_game() -> void:

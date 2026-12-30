@@ -11,6 +11,7 @@ const SLICE_MS := 25
 const TRIES := 3
 const TRY_MS := 500
 const SAVING := "enregistrer ton monde"
+const GOING_BACK := "remettre ton monde comme avant"
 const STOPPING := "arrêter le téléchargement"
 const NOT_SAVED := "Ton monde n'est pas enregistré"
 const NO_ROOM := "Regarde s'il reste de la place sur le disque."
@@ -41,9 +42,9 @@ func _init() -> void:
 	layer = 100
 	program = "OrbMeka"
 	busy = _work
-	wrong = func() -> String: return _launcher().wrong if _launcher() != null else ""
+	wrong = func() -> String: return _launcher().wrong if _launcher() != null and not _launcher().wrong.is_empty() else app.pause_saves.went_wrong
 	asks = _question
-	pulse = func() -> Variant: return [_tried.size(), _tries, _launcher().status.text if _launcher() != null else ""]
+	pulse = func() -> Variant: return [_tried.size(), _tries, _launcher().status.text if _launcher() != null else "", app.pause_saves.working.back_progress() if app.pause_saves.working != null else 0.0]
 	closing = _hold_game
 	end = _finish
 	came_back.connect(_back_to_game)
@@ -90,6 +91,9 @@ func begin(lose := false) -> void:
 # Ce qui se finit encore, en mots pour le joueur ; "" : plus rien. Le monde s'enregistre ici, un petit bout à chaque image, une fois le message à l'écran.
 func _work() -> String:
 	_calls += 1
+	# 0.1.4 (#196) : « Un instant… » (Quitter sans sauvegarder) : le monde finit de revenir en arrière, comme demandé, puis le jeu se ferme.
+	if app.pause_saves.working != null:
+		return GOING_BACK
 	if not _saved and _calls > 4:
 		_save_some()
 	if _failed:
@@ -185,6 +189,7 @@ func _finish() -> void:
 	# Une seule fois : la croix peut encore être cliquée avant la dernière image.
 	on = true
 	set_process(false)
+	app.stop_saves()
 	# Le joueur ferme, et tout est enregistré : la suite n'est jamais un plantage pour lui (0.1.3.10, #313).
 	CrashSign.finish()
 	if not from_godot and GameDoor.goes_back():
