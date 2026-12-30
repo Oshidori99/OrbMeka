@@ -87,7 +87,7 @@ func _check_rows() -> void:
 	page.open()
 	await idle()
 	page.show_tab("add")
-	page.open_series = {"0.1.3": true, "0.1.2": true}
+	page.open_series = {Launcher.group_of(Launcher.current_version()): true, "0.1.3": true, "0.1.2": true}
 	page.fill()
 	page.fill_more()
 	check([level_on("0.1.3.5"), level_on(OLD), level_on("0.1.3.3"), level_on(OLDER)] == ["orange", "rouge", "rouge", "rouge"], "« Ajouter », in an instance: orange, and red for those too old for its worlds: " + str([level_on("0.1.3.5"), level_on(OLD), level_on("0.1.3.3"), level_on(OLDER)]))
