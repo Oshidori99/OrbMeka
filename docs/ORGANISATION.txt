@@ -6,7 +6,7 @@ scenes/ contient start.tscn (écran de départ, lancé en premier), main.tscn (a
 scripts/ contient le code GDScript, un sous-dossier par thème (0.0.9.43, #392) :
   menus/       app (en parties empilées : app_base → settings/settings_column → app_controls → app_launcher → app_settings →
                settings/settings_world, _general, _sound, _video, _character, _attributes, _help → app_keyboard → app_copies →
-               app_folders (Mes mondes d'une instance, 0.1.3.4, #441) → app ; constantes et variables dans app_base ; Paramètres : un fichier par dossier dans settings/), ui_theme (thème), menu_showcase (fond 3D de l'accueil : vitrine de la
+               app_folders (Mes mondes d'une instance, 0.1.3.4, #441) → app ; pause_saves (0.1.4, #196 : « Quitter sans sauvegarder ») ; constantes et variables dans app_base ; Paramètres : un fichier par dossier dans settings/), ui_theme (thème), menu_showcase (fond 3D de l'accueil : vitrine de la
                nouveauté, à mettre à jour à chaque version), launcher (télécharger et lancer les versions, user://launcher/),
                controls et key_combos (touches), keyboard_… (clavier reconnu et testé), user_settings, licences, version_news
   launcher/    écran de départ (start_screen) et launcher (0.1.3.1, #251) : launcher_page (onglets, lignes), launcher_library (versions
@@ -27,7 +27,8 @@ scripts/ contient le code GDScript, un sous-dossier par thème (0.0.9.43, #392) 
   world/       la partie (ci-dessous), et les mondes : noms et graines (world_catalog), sauvegarde (world_store), mondes en
                sécurité (world_shelves), copies de sécurité (world_copies, 0.1.3.2, #440 ; leur page : menus/app_copies), cartes ;
                dans une instance (0.1.3.4, #441) : world_tree (ses mondes, dans leurs dossiers), tree_shelves (le même accès que world_shelves),
-               world_layout (des trois listes aux dossiers, et retour)
+               world_layout (des trois listes aux dossiers, et retour) ; 0.1.4 : session_saves (sauvegardes de la partie), world_time_file (l'heure
+               à part du joueur), world_update (« Mettre à jour ce monde »)
   sounds/      sons du jeu, musique
   diagnostic/  mesures affichées, rapport Web
 scripts/world/ : la partie (0.0.9.42, #392 : world.gd et ses 12 976 lignes découpés), huit fichiers empilés comme app :
@@ -265,6 +266,26 @@ ORBMEKA BUREAU 0.3 : JOUEURS, RACCOURCIS DE MONDES, INSTANCES PLUS RÉCENTES
 - Une chose posée par une question (« Tout vider ») n'agit que sur ce que la question a compté : ses numéros sont gardés à cet instant (trash_page.gd).
 Tests : stockage_supprimer, poubelle_anciens (et _coupures), poubelle_joueurs, poubelle_recente, joueurs (et _page), raccourcis (et _menu, _dangers), reparer_recente, version_plus_recente, apparence_auto, bureau_porte (et _ratee), bureau_seul.
 Vraies anciennes versions : essais.py --partie 9 (mondes_anciens.py). Images : tools/capture_raccourcis.gd.
+
+SAUVEGARDER QUAND ON VEUT, ET METTRE À JOUR UN MONDE (0.1.4)
+Que des ajouts : l'organisation des instances reste au numéro 1. Une version plus ancienne garde sans les lire les clés et les fichiers qu'elle ne connaît pas.
+- <instance>/sauvegardes-de-partie/<identifiant du monde>/<numéro>/ (#196, session_saves.gd) : l'ouverture et les 5 dernières sauvegardes de la partie. sauvegarde.json, écrit en
+  dernier : la liste des fichiers et leur empreinte ; contenu/<empreinte> : chaque fichier une seule fois. Refaites à chaque ouverture, à part des copies de sécurité, laissées de
+  côté par « Tout sauvegarder ». Jamais de monde.json ici. Jamais dans le dossier OrbMeka. Revenir en arrière passe par le même chemin qu'une copie de sécurité reprise (world_copies.gd).
+- <monde>/temps.json (#456, world_time_file.gd) : l'heure et le jour, à part du joueur ; seulement dans une instance à vrais dossiers. joueur.json les garde aussi, avec la marque
+  « temps_du_monde » : sans elle, une version plus ancienne a joué en dernier, et c'est l'heure de joueur.json qui compte.
+- <monde>/inventaire-repris.json (#260, world_update.gd) : l'inventaire, le carnet et la fiche des animaux qui attendent la première ouverture d'un monde mis à jour ; effacé une fois
+  donnés et enregistrés (« inventaire_repris » dans joueur.json). objets-inconnus.json : ce que cette version ne connaît pas, jamais effacé. « vient_de » (monde.json et la liste) : l'identifiant,
+  le nom et la version de l'ancien monde, pour toujours. L'ancien monde n'est jamais écrit.
+- objets.json : « sable_en_attente » (#156 : le sable en l'air plus loin que la distance du terrain) ; « tas_au_sol » (#515 : liste de {objet, nombre, position}, ce qu'un tas a de plus
+  que ses poignées ordinaires dans « objets_au_sol » : 1000 au plus en tout, pour ne jamais dépasser ce qu'une 0.1.3.11 sait lire).
+- parametres/video/qualites/<dossiers>/<nom>.json (#488, video_qualities.gd) : une qualité vidéo du joueur par fichier ; la liste se relit à chaque fois, rien n'est gardé ailleurs.
+- parametres/menus/menus.json, « fenetre » (#507, window_place.gd) : place, taille, écran et agrandie. full_screen.gd l'écrit ; first_window.gd la remet avant tout le reste.
+- Poubelle : OrbMeka-bureau/applications/poubelle/contenu-du-jeu/<numéro>/ (#521, trash_bin.gd, GAME_FOLDER) : ce qu'on supprime en jouant (pinceaux, qualités vidéo, sauvegardes de
+  partie), à côté de « contenu », qu'OrbMeka Bureau 0.3 croirait rempli de mondes. Une sauvegarde de partie s'y efface après 60 jours ; le reste attend un bureau qui sait le montrer.
+- Images : sources_blender/menus/generer_images_sauvegarde.py. Captures : tools/capture_quitter.gd, tools/capture_reglages.gd.
+Tests : sauvegarde_auto_test.gd, quitter_sans_test.gd, temps_du_monde_test.gd, mise_a_jour_monde_test.gd, inventaire_plein_test.gd, terrain_distance_test.gd, qualites_video_test.gd,
+fenetre_place_test.gd, poubelle_jeu_test.gd, reparer_nouveautes_test.gd ; vieilles versions : tools/essais_versions/aller_retour_0140.py et nouveautes_0140.py.
 
 TERRAIN LISSE
 Zones de 8 × 8 × 8 mètres. Chaque bloc de 1 m de côté est partagé en 2 × 2 × 2 :
