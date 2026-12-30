@@ -148,7 +148,7 @@ func _actions() -> void:
 	await reset()
 	await click("frapper")
 	check(not gestures.is_auto() and not gestures.has("frapper") and gestures.has("creuser"), "a tile changed in Auto makes an own brush")
-	check(menu.tiles.has("sans_nom") and menu.tiles.sans_nom.button_pressed and not menu.tiles.auto.button_pressed, "it shows: Auto is left for a brush without a name")
+	check(menu.tiles.temp_0.button_pressed and menu.tiles.temp_0.caption == "Sans frapper" and not menu.tiles.auto.button_pressed, "it shows: Auto is left for a temporary brush")
 	check(not menu.tiles.frapper.on and menu.tiles.creuser.on and menu.tiles.creuser.modulate.a == 1.0, "Yes and No are drawn on each tile")
 	for action: String in Brush.ACTIONS:
 		var was := gestures.has(action)
@@ -175,10 +175,10 @@ func _brushes() -> void:
 	await reset()
 	await click("frapper")
 	await click("nouveau")
-	check(menu.naming == "nouveau" and menu.name_field.has_focus() and menu.name_field.text == "Pinceau 1", "keeping a brush asks its name, with one ready")
+	check(menu.naming.is_empty() and gestures.saved.size() == 1 and gestures.saved[0].nom == "Sans frapper" and gestures.chosen == 0 and gestures.temp == -1, "one click keeps it, with a name found for it")
+	await click("renommer")
 	menu.name_field.text = "  Récolte  "
 	await key(KEY_ENTER)
-	check(gestures.saved.size() == 1 and gestures.saved[0].nom == "Récolte" and gestures.chosen == 0, "Enter keeps it under its name")
 	check(menu.tiles["0"].caption == "Récolte" and menu.tiles["0"].button_pressed and menu.tiles["0"].star, "it is in the list, chosen, a favourite")
 	check(not menu.tiles.has("garder"), "nothing to save again yet")
 	await click("objets")
@@ -202,7 +202,6 @@ func _brushes() -> void:
 	await click("favori")
 	for index in Brush.FAVORITES:
 		await click("nouveau")
-		await key(KEY_ENTER)
 	check(gestures.saved.size() == Brush.FAVORITES + 1 and gestures.favorites().size() == Brush.FAVORITES, "favourites are full")
 	await click("favori")
 	check(gestures.favorites().size() == Brush.FAVORITES and not menu.said.is_empty(), "one more favourite: a short word says why not")
@@ -221,7 +220,6 @@ func _brushes() -> void:
 	await click("auto")
 	check(gestures.is_auto() and menu.tiles.auto.button_pressed, "back to Auto")
 	await click("nouveau")
-	await key(KEY_ENTER)
 	check(not gestures.is_auto() and gestures.saved.size() == count and gestures.has("frapper"), "a brush made from Auto does the same as Auto")
 	while gestures.saved.size() < Brush.BRUSHES_MAX:
 		gestures.keep_as("Encore")
@@ -291,8 +289,6 @@ func _folders() -> void:
 	await click("ranger_0")
 	check(gestures.saved[1].dossier == "Mine" and menu.folder == "Mine" and menu.tiles.has("1") and not menu.tiles.has("0"), "put away: its folder opens, with only its brushes")
 	await click("nouveau")
-	menu.name_field.text = "Trois"
-	await key(KEY_ENTER)
 	check(gestures.saved[2].dossier == "Mine" and menu.folder == "Mine", "keeping a brush puts it in the open folder")
 	await click("sortir")
 	check(menu.folder.is_empty() and menu.tiles.has("0") and not menu.tiles.has("1") and menu.tiles.dossier_0.badge == "2" and menu.tiles.dossier_0.button_pressed, "out: the folder shows how many it has, and that the chosen brush is inside")
@@ -376,7 +372,7 @@ func _placing() -> void:
 	check(rect("souris_placer").end.y <= rect("pieds").position.y and is_equal_approx(rect("souris_placer").size.x, rect("pieds").size.x) and is_equal_approx(rect("souris_placer").position.x, rect("pieds").position.x), "placed with the mouse: just above « at the feet », as wide")
 	check(menu.tiles.remettre.disabled, "nothing to put back")
 	await click("tourner_droite")
-	check(not gestures.is_auto() and gestures.turns() == Vector2i(1, 0) and menu.tiles.has("sans_nom"), "turning in Auto makes an own brush")
+	check(not gestures.is_auto() and gestures.turns() == Vector2i(1, 0) and menu.tiles.has("temp_0"), "turning in Auto makes an own brush")
 	await click("remettre")
 	for axis: String in Brush.OFFSETS:
 		var id := "decaler_" + axis
@@ -686,6 +682,10 @@ func _places() -> void:
 				check(inside and apart and readable, "%s: tiles apart, inside, with room for their name" % where)
 				var tall: bool = menu._content.get_combined_minimum_size().y > menu.scroll.size.y + 1.0
 				check(not tall or place.size.y >= screen.size.y - 1.0, "%s: it scrolls only once the screen is full" % where)
+	# Deux pinceaux : la ligne du haut ne défile pas (sa barre prend 4 px, depuis toujours).
+	while gestures.saved.size() > 2:
+		gestures.remove(gestures.saved.size() - 1)
+	gestures.remove_temps()
 	await open()
 	gestures.set_shape(Brush.BOX)
 	menu.show_tab(false)
@@ -776,9 +776,10 @@ func _game() -> void:
 	check(menu.is_open() and not world.inventory_open, "the game does not get the other keys")
 	await click("frapper")
 	await click("nouveau")
+	await click("renommer")
 	menu.name_field.text = "Baie"
 	await key(KEY_B)
-	check(menu.is_open() and menu.naming == "nouveau", "writing a B in a name closes nothing")
+	check(menu.is_open() and menu.naming == "renommer", "writing a B in a name closes nothing")
 	menu.name_field.text = "Baie"
 	await key(KEY_ENTER)
 	await key(KEY_ESCAPE)

@@ -154,6 +154,8 @@ func _sizes() -> void:
 		brush.step_size(1, Brush.CREATIVE_LIMIT)
 	check(brush.size() == Vector3i(12, 12, 12), "a cube of 1728 at most in Creative")
 	brush.set_auto()
+	brush.set_shape(Shapes.CUBE)
+	brush.set_size("cote", 12)
 	check(brush.gesture_size(8) == Vector3i(2, 2, 2) and brush.gesture_size(2) == Vector3i.ONE, "Auto: a reduced cube is still a cube")
 	brush.toggle("frapper")
 	brush.set_shape(Brush.BOX)
@@ -292,7 +294,7 @@ func _brushes() -> void:
 	brush.rename(0, "Mon tunnel")
 	check(brush.title() == "Mon tunnel", "renamed")
 	brush.remove(0)
-	check(brush.chosen == -1 and brush.form() == Shapes.CUBE and brush.title() == "Pinceau sans nom", "removing the chosen brush keeps its settings in use")
+	check(brush.chosen == -1 and brush.form() == Shapes.CUBE and brush.title() == "Sous-cellule" and brush.temp == 0, "removing the chosen brush keeps its settings in use")
 
 	brush.toggle("frapper")
 	brush.set_keep(false)

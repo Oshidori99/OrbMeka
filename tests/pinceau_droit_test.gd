@@ -67,7 +67,7 @@ func _settings() -> void:
 	check(side.size() == Vector3i(2, 1, 2) and side.form() == Brush.BOX and side.fits(2), "without a shape: today's sizes, never too big")
 	side.set_size("hauteur", 3)
 	check(not side.is_auto() and side.size() == Vector3i(2, 3, 2) and side.simple == 2, "touching a size: a box of one's own, from the size one had")
-	check(brush.is_auto() and brush.size() == Vector3i.ONE and not brush.is_plain() and brush.title() == "Pinceau sans nom", "the left click keeps its own settings")
+	check(brush.is_auto() and brush.size() == Vector3i.ONE and not brush.is_plain() and brush.title() == "Pavé 2 × 3 × 2", "the left click keeps its own settings")
 	brush.set_shape(Shapes.STAIRS_DOWN)
 	brush.set_size("largeur", 4)
 	check(side.form() == Brush.BOX and side.size() == Vector3i(2, 3, 2), "and changing the left one doesn't change the right one")
@@ -870,6 +870,8 @@ func _again() -> void:
 	made += added(before)
 	right.set_shape(Shapes.STAIRS_UP)
 	right.set_size("marches", 4)
+	# Un temporaire part en quittant le monde.
+	player.gestures.keep()
 	world.settle_all()
 	var kept := {}
 	for point: Vector3i in made:

@@ -4,7 +4,10 @@ extends "res://tests/pinceau_escaliers_test.gd"
 # « Survie », entre lui et Auto : un interrupteur, en Créatif : les limites de la Survie sur n'importe quel pinceau, et rien d'autre.
 # D'abord les règles et le fichier, puis le panneau et les gestes dans un vrai monde. Les aides viennent des tests d'escaliers.
 const BrushFiles = preload("res://scripts/player/brush_files.gd")
-const PLACE := "res://.godot/essais/pinceau-defaut-test/"
+
+# À part pour chaque test : ils tournent en même temps.
+func place() -> String:
+	return "res://.godot/essais/pinceau-defaut-test/"
 
 func _run() -> void:
 	_locked()
@@ -74,7 +77,7 @@ func _comes_back() -> void:
 	brush.set_size("marches", 6)
 	var auto_was: Dictionary = brush.current.duplicate(true)
 	brush.choose(Brush.SINGLE)
-	check(not brush.has_unsaved(), "Auto has no card of its own to come back to")
+	check(brush.temps.is_empty(), "Auto has no card of its own to come back to")
 	brush.choose(-1)
 	check(brush.is_plain() and brush.current == auto_was, "Auto keeps its stairs")
 	brush.right.set_shape(Shapes.CUBE)
@@ -82,8 +85,8 @@ func _comes_back() -> void:
 	brush.toggle("objets")
 	var mine: Dictionary = brush.current.duplicate(true)
 	brush.choose(Brush.SINGLE)
-	check(brush.has_unsaved() and is_one(brush), "a brush without a name waits")
-	brush.choose(Brush.UNSAVED)
+	check(brush.temps.size() == 1 and brush.temp == -1 and is_one(brush), "a temporary brush waits")
+	brush.choose(Brush.temp_id(0))
 	check(brush.current == mine and brush.right.current == mine.droit and is_same(brush.right.current, brush.current.droit) and not brush.is_fixed(), "and comes back as it was, both clicks")
 	brush.add_folder("Mine")
 	brush.keep_as("Grotte", "Mine")
@@ -106,7 +109,7 @@ func _comes_back() -> void:
 	parts += 1
 
 func files() -> Array:
-	return [PLACE.path_join("pinceaux.json"), PLACE.path_join("pinceaux/" + BrushFiles.TIDY)]
+	return [place().path_join("pinceaux.json"), place().path_join("pinceaux/" + BrushFiles.TIDY)]
 
 func _kept_in_files() -> void:
 	for file: String in files():
@@ -150,7 +153,7 @@ func _kept_in_files() -> void:
 	parts += 1
 
 func _clean() -> void:
-	for folder: String in [PLACE.path_join("pinceaux/" + BrushFiles.SAVED), PLACE.path_join("pinceaux"), PLACE]:
+	for folder: String in [place().path_join("pinceaux/" + BrushFiles.SAVED), place().path_join("pinceaux"), place()]:
 		if not DirAccess.dir_exists_absolute(folder):
 			continue
 		for file in DirAccess.get_files_at(folder):
@@ -183,7 +186,8 @@ func _read_late() -> void:
 			var wanted: bool = mine == "defaut" or theirs and mine == "rien"
 			var action: String = {"defaut": "frapper", "forme": "casser"}.get(mine, "objets")
 			check(late.is_fixed() == wanted and late.saved.size() == 1 and (mine == "rien" and not theirs or not late.has(action)), "file in the default brush %s, since then: %s" % [theirs, mine])
-			late.choose(Brush.UNSAVED)
+			if late.is_fixed():
+				late.choose(0)
 			check(not late.is_fixed() and (late.chosen == -1 if mine == "forme" else late.form() == Shapes.CUBE and late.chosen == 0), "and what waits behind")
 			_clean()
 	parts += 1
@@ -294,7 +298,7 @@ func _panel() -> void:
 		await tile("defaut")
 		menu.show_tab(for_right)
 		await frames(2)
-		check(menu.tiles.defaut.button_pressed and not menu.tiles.auto.button_pressed and not menu.tiles.has("sans_nom"), "chosen (right click %s)" % for_right)
+		check(menu.tiles.defaut.button_pressed and not menu.tiles.auto.button_pressed and not menu.tiles.has("temp_0"), "chosen (right click %s)" % for_right)
 		var still: Array = LOCKED.filter(func(id: String) -> bool: return not menu.tiles[id].disabled)
 		check(still.is_empty(), "shape, sizes and place in grey %s" % str(still))
 		var acts: Array = ["droit_0", "droit_1", "droit_2", "droit_3"] if for_right else Brush.ACTIONS.keys() + ["recuperer", "jeter"]
@@ -311,9 +315,9 @@ func _panel() -> void:
 	check(left.is_plain() and left.volume() == 8 and open_after == open_before and open_after.size() > 12, "back to Auto: its size, and everything open again")
 	await tile("creuser")
 	await tile("defaut")
-	check(menu.tiles.has("sans_nom") and not menu.tiles.sans_nom.button_pressed, "a brush without a name has its card to come back")
-	await tile("sans_nom")
-	check(not left.is_fixed() and not left.has("creuser") and left.volume() == 8 and menu.tiles.sans_nom.button_pressed, "and comes back")
+	check(menu.tiles.has("temp_0") and not menu.tiles.temp_0.button_pressed, "a temporary brush has its card to come back")
+	await tile("temp_0")
+	check(not left.is_fixed() and not left.has("creuser") and left.volume() == 8 and menu.tiles.temp_0.button_pressed, "and comes back")
 	await tile("defaut")
 	world.close_brush_menu()
 	check(world.notice == "Pinceau : Par défaut", "its name when closing (%s)" % world.notice)

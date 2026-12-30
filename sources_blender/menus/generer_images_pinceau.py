@@ -492,10 +492,51 @@ def badge_plus(frame, x, y, z):
         plate("Plus", frame, box(x, y, width, height), z + 0.16, 0.06, "blanc", 0.0)
 
 
-def img_garder():
+def img_garder(color="orange"):
     frame = facing()
-    plate("Signet", frame, [(-0.72, 1.05), (0.52, 1.05), (0.52, -1.05), (-0.1, -0.5), (-0.72, -1.05)], 0.0, 0.2, "orange", 0.06)
+    plate("Signet", frame, [(-0.72, 1.05), (0.52, 1.05), (0.52, -1.05), (-0.1, -0.5), (-0.72, -1.05)], 0.0, 0.2, color, 0.06)
     badge_plus(frame, 0.5, -0.42, 0.16)
+
+
+def img_garder_temporaire():
+    # Le même signet, en gris.
+    img_garder("acier")
+
+
+def img_temporaire():
+    # Le pinceau du joueur, avec une horloge à la place de l'étiquette.
+    img_pinceau()
+    clock(0.42, -0.5, 0.62)
+
+
+def clock(x, y, r, color="acier"):
+    frame = facing()
+    plate("Horloge", frame, oval(x, y, r, r), 0.3, 0.16, color, 0.04)
+    plate("Cadran", frame, oval(x, y, r * 0.76, r * 0.76), 0.46, 0.03, "blanc", 0.0)
+    for points in ([(0.0, 0.0), (0.0, r * 0.5)], [(0.0, 0.0), (r * 0.38, -r * 0.18)]):
+        (ax, ay), (bx, by) = points
+        length = math.hypot(bx - ax, by - ay)
+        nx, ny = -(by - ay) / length * r * 0.075, (bx - ax) / length * r * 0.075
+        plate("Aiguille", frame, [(x + ax + nx, y + ay + ny), (x + bx + nx, y + by + ny), (x + bx - nx, y + by - ny), (x + ax - nx, y + ay - ny)], 0.49, 0.04, "encre", 0.0)
+
+
+def img_duree():
+    clock(0.0, 0.0, 1.05, "ciel")
+
+
+def img_duree_jamais():
+    # Pas de durée : l'horloge barrée.
+    clock(0.0, 0.0, 1.05)
+    plate("Barre", facing() @ Matrix.Rotation(math.radians(45.0), 4, "Z"), box(0.0, 0.0, 2.5, 0.26), 0.56, 0.12, "rouge", 0.04)
+
+
+def img_reglages():
+    # L'engrenage.
+    teeth, low, high = 8, 0.76, 1.1
+    points = [(math.cos((t + part) / teeth * math.tau) * r, math.sin((t + part) / teeth * math.tau) * r)
+              for t in range(teeth) for part, r in [(0.0, low), (0.16, low), (0.27, high), (0.73, high), (0.84, low)]]
+    plate("Engrenage", facing(), points, 0.0, 0.3, "acier", 0.05)
+    plate("Trou", facing(), oval(0.0, 0.0, 0.36, 0.36), 0.3, 0.03, "encre", 0.0)
 
 
 def img_perso():
@@ -609,7 +650,7 @@ ORDRE = ["defaut", "survie", "auto", "materiaux", "objets", "transformations", "
          "cube", "pave", "escalier_monte", "escalier_descend", "cote", "largeur", "hauteur", "profondeur", "reste",
          "pieds", "regard", "decaler_cote", "decaler_hauteur", "decaler_avant",
          "tourner_gauche", "tourner_droite", "tourner_haut", "tourner_bas", "figer", "inverser", "remettre", "souris_coins", "souris_sens", "souris_placer",
-         "meme_matiere", "tout", "garder", "perso", "renommer", "dossier", "dossier_plus", "dossier_sortir",
+         "meme_matiere", "tout", "garder", "garder_temporaire", "perso", "temporaire", "reglages", "duree", "duree_jamais", "renommer", "dossier", "dossier_plus", "dossier_sortir",
          "marches", "marche_hauteur", "marche_longueur", "hauteur_passage"]
 
 _studio = studio()

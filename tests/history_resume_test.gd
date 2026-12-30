@@ -46,7 +46,8 @@ func _run() -> void:
 	check(panel.get_global_rect().position.y >= 0 and panel.get_global_rect().end.y <= 720, "history panel fits 1280 by 720")
 	check(app.history_scroll.get_v_scroll_bar().max_value > app.history_scroll.size.y, "long history scrolls")
 	# 0.0.9.57 (#409) : les versions récentes d'abord ; la suite s'ajoute quand on descend, jusqu'à la dernière, sans rien perdre.
-	check(app.history_text.text.length() < 9000 and app.history_left.size() > 10, "history opens with the latest versions only (%d letters, %d parts left)" % [app.history_text.text.length(), app.history_left.size()])
+	# Une version entière au moins : la plus longue, la 0.1.3.11, a 10 300 lettres.
+	check(app.history_text.text.length() < 12000 and app.history_left.size() > 10, "history opens with the latest versions only (%d letters, %d parts left)" % [app.history_text.text.length(), app.history_left.size()])
 	for frame in range(200):
 		app.history_scroll.scroll_vertical = int(app.history_scroll.get_v_scroll_bar().max_value)
 		await process_frame

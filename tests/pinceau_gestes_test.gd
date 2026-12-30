@@ -441,6 +441,8 @@ func _wheel() -> void:
 	player.gestures.keep_as("Mine")
 	player.gestures.keep_as("Jardin")
 	auto()
+	# Les temporaires des essais d'avant : la molette passe aussi par eux (tests/pinceau_temporaires_test.gd).
+	player.gestures.remove_temps()
 	player.cycle_favorite(1)
 	var first: String = world.notice
 	player.cycle_favorite(1)

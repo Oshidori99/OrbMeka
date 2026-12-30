@@ -6,6 +6,8 @@ extends RefCounted
 #   (toggle) : jamais de mélange impossible ;
 # - « Par défaut » (0.1.3.11, demande de l'utilisateur) : toujours une sous-cellule, aux deux clics ; seules les actions se changent (is_fixed) ;
 # - « Survie » (0.1.3.11, demande de l'utilisateur) : un interrupteur à part des pinceaux : en Créatif, les limites de la Survie (world_terrain.gd, tight) ;
+# - les temporaires (0.1.3.11, demande de l'utilisateur) : tout pinceau réglé sans être gardé, avec un nom trouvé tout seul ; jamais écrits,
+#   ils partent en quittant le monde, ou après « minutes » sans servir (temps du jeu, spend) ; « Garder » en fait un pinceau du joueur ;
 # - une forme et ses dimensions, avec une limite de sous-cellules par geste (limit) : cube (un seul côté), pavé (trois), escaliers ;
 # - la place d'un cube ou d'un pavé : où l'on vise ou au niveau des pieds (at_feet), décalée (offset), tournée (turns) ; un escalier
 #   part des pieds, vers le regard, ou de ce qu'on vise (starts_at_feet) : décalé et tourné à plat, à part du cube et du pavé (« escaliers »,
@@ -76,9 +78,14 @@ const BRUSHES_MAX := Files.MOST
 const FOLDERS_MAX := Files.FOLDERS_MOST
 const NAME_MAX := 24
 const FILE_VERSION := Files.VERSION
-# À donner à choose, à côté des places dans « saved » et de -1 (Auto) : « Par défaut », et le pinceau sans nom qu'on avait avant lui.
+# À donner à choose, à côté des places dans « saved » et de -1 (Auto) : « Par défaut », et les temporaires (temp_id).
 const SINGLE := -2
-const UNSAVED := -3
+const FIRST_TEMP := -3
+const TEMPS_MAX := 20
+# Combien de minutes un temporaire reste sans servir ; 0 : « Jamais », jusqu'à ce qu'on quitte le monde.
+const MINUTES := [0, 5, 12, 30, 60]
+# Les cases, dans un nom trouvé tout seul : « Sans frapper ».
+const SHORT := {"creuser": "creuser", "casser": "casser", "materiaux": "matériaux", "objets": "objets", "transformations": "transformations", "originaux": "originaux", "frapper": "frapper"}
 
 # Clic droit sans forme choisie : ses trois tailles d'avant (player.brush_size), en largeur, hauteur, profondeur.
 const SIMPLE := [Vector3i(1, 1, 1), Vector3i(2, 1, 1), Vector3i(2, 1, 2)]
@@ -100,6 +107,16 @@ var path := ""
 # « Par défaut », et le pinceau d'avant, gardé tel quel tant qu'on est dans « Par défaut » : {"brush", "chosen"}.
 var _single: Dictionary = fresh_single()
 var _aside := {}
+# Les temporaires : {"brush", "idle" : secondes sans servir, "right" : son dernier réglage de forme est au clic droit, "base" et "name" :
+# son nom, sans et avec son numéro} ; temp : celui en main (-1 : aucun). Tenus à jour à chaque changement (_follow).
+var temps: Array = []
+var temp := -1
+var minutes := 0
+# Auto comme on l'a laissé : il retrouve sa forme, pas celle du pinceau qu'on quitte.
+var _auto: Dictionary = fresh()
+var _on_right := false
+# Les formes d'avant ce changement, en mots ; vide : un autre pinceau vient d'être pris.
+var _shapes := []
 # « Survie » allumé.
 var as_survival := false
 # La forme copiée (copy_shape), jusqu'à la fermeture du jeu.
@@ -115,8 +132,9 @@ func _init(for_right := false) -> void:
 	right = get_script().new(true)
 	right.current = current.droit
 	right.changed.connect(_right_changed)
+	changed.connect(_follow)
 
-# En Auto à gauche, une forme réglée à droite est un pinceau sans nom.
+# En Auto à gauche, une forme réglée à droite est un temporaire.
 func _right_changed() -> void:
 	if current.auto:
 		current.nom = ""
@@ -168,7 +186,9 @@ func _enter_single() -> void:
 	if is_fixed():
 		current = fresh_single()
 		return
-	_aside = {"brush": current, "chosen": chosen}
+	_follow()
+	_aside = {"brush": current if temp < 0 else _auto.duplicate(true), "chosen": chosen}
+	_leave_temp()
 	current = _single
 	chosen = -1
 
@@ -196,11 +216,151 @@ func is_plain() -> bool:
 static func _is_untouched(brush: Dictionary) -> bool:
 	return brush.auto and brush.droit.auto and not brush.droit.get("matieres", false)
 
-# Un pinceau réglé, pas encore gardé : celui en main, ou celui qui attend derrière « Par défaut ».
-func has_unsaved() -> bool:
+# --- Les temporaires (0.1.3.11, demande de l'utilisateur) ---
+
+static func temp_id(index: int) -> int:
+	return FIRST_TEMP - index
+
+# Après chaque changement : un pinceau réglé sans être gardé entre dans la liste ; redevenu Auto, il en sort.
+func _follow() -> void:
 	if is_fixed():
-		return _aside.chosen < 0 and not _is_untouched(_aside.brush)
-	return chosen < 0 and not is_plain()
+		return
+	var shapes := [shape_name(), right.shape_name()]
+	if not _shapes.is_empty() and shapes != _shapes:
+		_on_right = shapes[1] != _shapes[1]
+	_shapes = shapes
+	if is_plain():
+		_leave_temp()
+		_auto = current.duplicate(true)
+	elif chosen < 0:
+		if temp < 0:
+			if temps.size() >= TEMPS_MAX:
+				temps.remove_at(_oldest())
+			temps.append({"idle": 0.0, "base": "", "name": ""})
+			temp = temps.size() - 1
+		var there: Dictionary = temps[temp]
+		there.brush = current
+		there.right = _on_right
+		# « Liste pleine » (catch_up) : son nom reste à lui.
+		var base: String = current.nom if not current.nom.is_empty() else _own_name()
+		if base != there.base:
+			there.base = base
+			there.name = _free_name(base)
+
+func _leave_temp() -> void:
+	if temp < 0:
+		return
+	if _is_untouched(current):
+		temps.remove_at(temp)
+	else:
+		temps[temp].brush = current
+		temps[temp].idle = 0.0
+	temp = -1
+
+func _oldest() -> int:
+	var most := 0
+	for index in temps.size():
+		if temps[index].idle > temps[most].idle:
+			most = index
+	return most
+
+# « Temporaire » : une copie de ce qu'on a en main, à changer sans toucher à l'autre. Rend faux si la liste est pleine.
+func add_temp() -> bool:
+	if temps.size() >= TEMPS_MAX:
+		return false
+	var made := _unlocked()
+	made.merge({"nom": "", "dossier": "", "favori": false}, true)
+	_leave_single()
+	_leave_temp()
+	current = made
+	_own()
+	chosen = -1
+	_shapes = []
+	changed.emit()
+	return true
+
+func remove_temp(index: int) -> void:
+	if index == temp:
+		temp = -1
+		current = _auto.duplicate(true)
+		_shapes = []
+	elif index < temp:
+		temp -= 1
+	temps.remove_at(index)
+	changed.emit()
+
+# « Tout supprimer » ; un temporaire en main : on revient à Auto.
+func remove_temps() -> void:
+	if temp >= 0:
+		remove_temp(temp)
+	temps.clear()
+	changed.emit()
+
+func set_minutes(wanted: int) -> void:
+	minutes = wanted
+	for each: Dictionary in temps:
+		each.idle = 0.0
+	changed.emit()
+
+# Le temps passe (player.gd, jamais en pause) : ceux qui ne servent plus s'en vont, jamais celui en main.
+func spend(seconds: float) -> void:
+	var gone := false
+	for index in range(temps.size() - 1, -1, -1):
+		if index == temp:
+			continue
+		temps[index].idle += seconds
+		if minutes > 0 and temps[index].idle >= minutes * 60.0:
+			temps.remove_at(index)
+			gone = true
+			if index < temp:
+				temp -= 1
+	if gone:
+		changed.emit()
+
+# --- Un nom trouvé tout seul, d'après les réglages (0.1.3.11, demande de l'utilisateur) ---
+
+# La forme de ce clic, en mots ; vide : une seule sous-cellule, ou le clic droit sans forme choisie.
+func shape_name() -> String:
+	if _is_simple() or is_solid() and volume() == 1:
+		return ""
+	var there := sizes()
+	match form():
+		Shapes.CUBE:
+			return "Cube %d" % there.cote
+		BOX:
+			return "Pavé %d × %d × %d" % [there.largeur, there.hauteur, there.profondeur]
+	return "%s %d marche%s" % ["Escalier" if form() == Shapes.STAIRS_UP else "Descente", there.marches, "s" if there.marches > 1 else ""]
+
+# La forme réglée en dernier, sinon l'autre ; sans forme : ce que ce pinceau ne fait pas.
+func _own_name() -> String:
+	var sides := [right, self] if _on_right else [self, right]
+	for side: RefCounted in sides:
+		if not side.shape_name().is_empty():
+			return side.shape_name()
+	var off := ACTIONS.keys().filter(func(action: String) -> bool: return not has(action) and (not NEEDS.has(action) or NEEDS[action].any(has)))
+	if not off.is_empty():
+		var made: String = "Sans " + SHORT[off[0]]
+		var both: String = made + " ni " + SHORT[off[1]] if off.size() == 2 else made
+		return (both if both.length() <= NAME_MAX else made) if off.size() <= 2 else made + "…"
+	if not keeps():
+		return "Jeter"
+	return "Matières différentes" if right.mixes() else "Sous-cellule"
+
+# « Cube 3 (2) » : jamais deux fois le même nom.
+func _free_name(base: String) -> String:
+	var taken := saved.map(func(each: Dictionary) -> String: return each.nom.to_lower())
+	for index in temps.size():
+		if index != temp:
+			taken.append(temps[index].name.to_lower())
+	var name := base
+	var number := 1
+	while name.to_lower() in taken:
+		number += 1
+		var end := " (%d)" % number
+		name = base.left(NAME_MAX - end.length()) + end
+	return name
+
+# --- Ce qu'il fait ---
 
 func has(action: String) -> bool:
 	return current.auto or current.cases[action]
@@ -247,11 +407,14 @@ func _own() -> void:
 		for action: String in ACTIONS:
 			current.cases[action] = true
 
-# « Auto » : les deux clics comme au premier jour. Le « droit » du pinceau est refait sur place : right.current reste le même.
+# « Auto » : les deux clics comme au premier jour, avec la forme qu'il avait. Le « droit » du pinceau est refait sur place : right.current reste le même.
 func set_auto() -> void:
 	_leave_single()
-	current.auto = true
+	_leave_temp()
+	if not _is_untouched(current):
+		current = _auto.duplicate(true)
 	chosen = -1
+	_shapes = []
 	current.droit.clear()
 	current.droit.merge(fresh_right())
 	changed.emit()
@@ -679,21 +842,36 @@ func paste_shape() -> bool:
 
 # --- Les pinceaux du joueur ---
 
+# « Garder », en un clic : le nom est trouvé tout seul ; un temporaire devient un pinceau du joueur. Depuis Auto : un pinceau à soi, qui fait la même chose.
+func keep(folder := "") -> int:
+	if saved.size() >= BRUSHES_MAX:
+		return -1
+	if not is_fixed():
+		_own()
+	return keep_as(temps[temp].name if temp >= 0 else _free_name(_own_name()), folder)
+
+# Une copie du pinceau en main ; de « Par défaut » : un pinceau comme les autres.
+func _unlocked() -> Dictionary:
+	var made := current.duplicate(true)
+	if is_fixed():
+		made.auto = false
+		made.erase("fixe")
+		made.droit.erase("fixe")
+	return made
+
 # Garde le pinceau réglé sous ce nom, dans ce dossier (« » : aucun) ; rend sa place, ou -1 (liste pleine, nom vide).
 func keep_as(name: String, folder := "") -> int:
 	name = clean_name(name)
 	if name.is_empty() or saved.size() >= BRUSHES_MAX:
 		return -1
-	var made := current.duplicate(true)
+	var made := _unlocked()
 	made.nom = name
 	made.dossier = folder if folder in folders else ""
 	made.favori = favorites().size() < FAVORITES
-	if is_fixed():
-		# Gardé, il devient un pinceau comme les autres.
-		made.auto = false
-		made.erase("fixe")
-		made.droit.erase("fixe")
 	saved.append(made)
+	if temp >= 0:
+		temps.remove_at(temp)
+		temp = -1
 	choose(saved.size() - 1)
 	return chosen
 
@@ -714,7 +892,7 @@ func _as_kept() -> Dictionary:
 func is_modified() -> bool:
 	return chosen >= 0 and _as_kept() != saved[chosen]
 
-# De « Par défaut », le pinceau qu'on avait revient comme on l'a laissé, même changé sans le garder.
+# De « Par défaut », le pinceau gardé qu'on avait revient comme on l'a laissé, même changé ; un temporaire, toujours.
 func choose(index: int) -> void:
 	if index == SINGLE:
 		_enter_single()
@@ -722,14 +900,23 @@ func choose(index: int) -> void:
 		return
 	var back := is_fixed()
 	_leave_single()
-	if index == UNSAVED or back and index >= 0 and index == chosen:
+	_shapes = []
+	_on_right = false
+	if back and index >= 0 and index == chosen:
 		changed.emit()
 		return
-	if index < 0:
+	if index == -1:
 		set_auto()
 		return
-	current = saved[index].duplicate(true)
-	chosen = index
+	_leave_temp()
+	if index < 0:
+		temp = FIRST_TEMP - index
+		current = temps[temp].brush
+		_on_right = temps[temp].right
+		chosen = -1
+	else:
+		current = saved[index].duplicate(true)
+		chosen = index
 	changed.emit()
 
 func rename(index: int, name: String) -> void:
@@ -805,10 +992,10 @@ func set_favorite(index: int, favorite: bool) -> bool:
 func favorites() -> Array:
 	return range(saved.size()).filter(func(index: int) -> bool: return saved[index].favori)
 
-# Alt + molette : « Par défaut », Auto, puis les favoris, en rond ; rend le nom du pinceau choisi.
+# Alt + molette : « Par défaut », Auto, les favoris, puis les temporaires, en rond ; rend le nom du pinceau choisi.
 func step_favorite(direction: int) -> String:
-	var round := [SINGLE, -1] + favorites()
-	var place := 0 if is_fixed() else round.find(-1 if current.auto else chosen)
+	var round := [SINGLE, -1] + favorites() + range(temps.size()).map(temp_id)
+	var place := 0 if is_fixed() else round.find(temp_id(temp) if temp >= 0 else chosen)
 	choose(round[wrapi(place + direction, 0, round.size()) if place >= 0 else 1])
 	return title()
 
@@ -817,7 +1004,7 @@ func title() -> String:
 		return "Par défaut"
 	if is_plain():
 		return "Auto"
-	return current.nom if not current.nom.is_empty() else "Pinceau sans nom"
+	return temps[temp].name if temp >= 0 else current.nom
 
 static func clean_name(name: String) -> String:
 	return name.strip_escapes().strip_edges().left(NAME_MAX).strip_edges()
@@ -827,6 +1014,8 @@ static func clean_name(name: String) -> String:
 # Lit les pinceaux du joueur ; fichier absent ou abîmé : Auto, et rien n'est perdu ailleurs.
 func open(file_path: String) -> void:
 	path = file_path
+	temps = []
+	temp = -1
 	_fill(_read_files())
 	changed.emit()
 
@@ -845,8 +1034,10 @@ func catch_up() -> bool:
 		return false
 	var fixed := is_fixed()
 	_leave_single()
-	var mine := {"current": current, "saved": saved, "folders": folders, "chosen": chosen, "single": _single, "survival": as_survival}
+	var mine := {"current": current, "saved": saved, "folders": folders, "chosen": chosen, "single": _single, "survival": as_survival, "auto": _auto, "minutes": minutes}
 	var untouched := current == fresh()
+	var held: Dictionary = temps[temp] if temp >= 0 else {}
+	_leave_temp()
 	_fill(data)
 	fixed = fixed or untouched and is_fixed()
 	_leave_single()
@@ -872,6 +1063,13 @@ func catch_up() -> bool:
 		chosen = before + mine.chosen if mine.chosen >= 0 and before + mine.chosen < saved.size() else -1
 		if chosen >= 0:
 			current.favori = saved[chosen].favori
+		if not held.is_empty():
+			temp = temps.find(held)
+	if mine.auto != fresh():
+		_auto = mine.auto
+	if mine.minutes != 0:
+		minutes = mine.minutes
+	_shapes = []
 	if fixed:
 		_enter_single()
 	as_survival = as_survival or mine.survival
@@ -892,6 +1090,9 @@ func _fill(data: Dictionary) -> void:
 	_single = fresh_single()
 	_aside = {}
 	as_survival = false
+	minutes = 0
+	_auto = fresh()
+	_shapes = []
 	saved = []
 	folders = []
 	chosen = -1
@@ -913,8 +1114,13 @@ func _fill(data: Dictionary) -> void:
 			there.erase(SINGLE_KEY)
 			as_survival = there.get(SURVIVAL_KEY) is bool and there[SURVIVAL_KEY]
 			there.erase(SURVIVAL_KEY)
+			if there.get(MINUTES_KEY) is float or there.get(MINUTES_KEY) is int:
+				minutes = int(there[MINUTES_KEY]) if int(there[MINUTES_KEY]) in MINUTES else 0
+			there.erase(MINUTES_KEY)
 			current = read(there)
 			current.dossier = ""
+			if _is_untouched(current):
+				_auto = current.duplicate(true)
 		var place: Variant = data.get("choisi")
 		if (place is float or place is int) and int(place) >= 0 and int(place) < saved.size() and not current.auto:
 			chosen = int(place)
@@ -927,6 +1133,8 @@ func _fill(data: Dictionary) -> void:
 const SINGLE_KEY := "defaut"
 # De même, l'interrupteur « Survie », écrit seulement allumé.
 const SURVIVAL_KEY := "survie"
+# De même, la durée des temporaires, sauf « Jamais ».
+const MINUTES_KEY := "temporaires"
 
 func _read_single(data: Dictionary) -> void:
 	var there := read({"auto": data.get("auto"), "garder": data.get("garder"), "cases": data.get("cases"), "droit": {"matieres": data.get("matieres")}})
@@ -936,14 +1144,16 @@ func _read_single(data: Dictionary) -> void:
 	if data.get("choisi") is bool and data.choisi:
 		_enter_single()
 
-# Le pinceau du moment (sans « Par défaut », celui d'avant) ; jamais ouvert, « Par défaut » ne s'écrit pas : le fichier reste le même.
+# Le pinceau du moment (sans « Par défaut », celui d'avant ; un temporaire ne s'écrit pas : Auto, sauf « liste pleine », qui a un nom) ; jamais ouvert, « Par défaut » ne s'écrit pas : le fichier reste le même.
 func _current_written() -> Dictionary:
-	var made := _written(_aside.brush if is_fixed() else current)
+	var made := _written(_aside.brush if is_fixed() else (_auto if temp >= 0 and current.nom.is_empty() else current))
 	var there := current if is_fixed() else _single
 	if is_fixed() or there != fresh_single():
 		made[SINGLE_KEY] = {"choisi": is_fixed(), "auto": there.auto, "garder": there.garder, "cases": there.cases, "matieres": there.droit.matieres}
 	if as_survival:
 		made[SURVIVAL_KEY] = true
+	if minutes != 0:
+		made[MINUTES_KEY] = minutes
 	return made
 
 func save() -> bool:

@@ -208,6 +208,7 @@ static func fixed_gesture(mode: int) -> Dictionary:
 	return {"mode": mode, "court": mode == Brush.TAKE, "entier": mode != Brush.TAKE, "matiere": true, "garder": mode != Brush.PULL, "frappe": mode != Brush.PULL, "cible": ""}
 
 const QUICK_CLICK := 0.25
+const TEMPS_EVERY := 5.0
 var _break_pressed_at := 0
 var wait_jump_release := false
 
@@ -222,6 +223,12 @@ func _ready() -> void:
 				forget_corners()
 			else:
 				_refreeze())
+	# 0.1.3.11 : les pinceaux temporaires s'en vont après un moment sans servir ; en pause, le temps ne passe pas.
+	var spending := Timer.new()
+	spending.wait_time = TEMPS_EVERY
+	spending.autostart = true
+	spending.timeout.connect(func() -> void: gestures.spend(TEMPS_EVERY))
+	add_child(spending)
 	gestures.left_out.connect(func(names: Array) -> void:
 		world._notify("Liste des pinceaux pleine : « %s » %s." % [" », « ".join(names), "n'y entre pas, il reste en main" if names.size() == 1 else "n'y entrent pas, un seul reste en main"]))
 	# 0.0.7.6 (demande de l'utilisateur) : petites pentes plus faciles à monter (avant : 45°, défaut de Godot),
