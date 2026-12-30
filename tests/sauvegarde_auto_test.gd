@@ -550,6 +550,8 @@ func _really_close(how: String) -> void:
 	else:
 		_many("x", 2000)
 		app.open_world_loading(id)
+		# Une machine rapide a déjà tout copié : la copie repart, pour fermer pendant qu'elle se fait.
+		app._open_saves(id)
 		print("en route : ", app.loading_saves != null and app.loading_saves.busy())
 	app.notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
 

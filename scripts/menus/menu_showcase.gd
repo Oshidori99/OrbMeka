@@ -145,7 +145,7 @@ func _animate_news(delta: float) -> void:
 
 # 0.1.1.1 (#417, choix de l'utilisateur) : la série en cours, en fond discret dans le petit monde : un grand « 0.1 » en pierre,
 # et deux lignes pâles dessous. 0.1.2.4 (choix de l'utilisateur) : plus de frise d'images, personne ne savait ce qu'elle disait.
-# SÉRIE SUIVANTE : changer seulement SERIES_NAME.
+# SÉRIE SUIVANTE : changer seulement SERIES_NAME (0.1.4 : trop long pour l'écran, il s'écrit plus petit).
 const SERIES_NAME := "Paramètres 6 : Sauvegarde et chargement"
 const SERIES_NUMBER := "0.1"
 const SERIES_TITLE := "Enfin un jeu (presque)"
@@ -154,6 +154,8 @@ const SERIES_TITLE := "Enfin un jeu (presque)"
 const NUMBER_AT := Vector2(-14.5, 16.6)
 const NUMBER_HEIGHT := 3.6
 const TITLE_AT := Vector2(-12.8, 12.7)
+# La plus grande largeur d'une ligne, en mètres : entière aux deux bouts du tour de tête (tests/accueil_serie_test.gd).
+const LINE_WIDTH := 8.0
 const PALE := Color(1.0, 0.96, 0.88, 0.8)
 
 func _series_spot(at: Vector2, lift := 0.0) -> Vector3:
@@ -311,7 +313,7 @@ func _build_series_texts() -> void:
 		label.name = "SerieTexte"
 		label.text = line[0]
 		label.font_size = 64
-		label.pixel_size = float(line[1]) / 64.0
+		label.pixel_size = minf(float(line[1]) / 64.0, LINE_WIDTH / ThemeDB.fallback_font.get_string_size(line[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 64).x)
 		label.modulate = PALE
 		# Rien ne passe devant ces textes : pas coupés par les brins d'herbe.
 		label.no_depth_test = true
