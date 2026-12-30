@@ -271,6 +271,8 @@ static func build(text_scale: float = 1.0, mode: String = "default", depth: bool
 	theme.set_stylebox("focus", "LineEdit", _box(Color.TRANSPARENT, 6, c.accent, 2))
 	theme.set_color("font_color", "LineEdit", c.text)
 	theme.set_color("font_placeholder_color", "LineEdit", Color(c.text_dim, 0.7))
+	# Grisé, mais lisible aussi en clair (0.1.4, #129).
+	theme.set_color("font_uneditable_color", "LineEdit", Color(c.text_dim, 0.8))
 	theme.set_color("caret_color", "LineEdit", c.accent)
 	theme.set_color("selection_color", "LineEdit", Color(c.accent, 0.3))
 	# 0.1.3.10 : sans elle, le texte sélectionné devient blanc, illisible en clair.

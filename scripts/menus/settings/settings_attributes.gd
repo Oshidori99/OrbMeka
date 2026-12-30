@@ -50,7 +50,9 @@ func _build_attributes_section(parent: Node) -> void:
 	settings_reset_all_button.tooltip_text = "Rétablir les défauts de tous les attributs"
 	for category in ATTRIBUTE_CATEGORIES:
 		_add_setting_category(_settings_page("attributes", category, ATTRIBUTE_IMAGES[category]), category, ATTRIBUTE_CATEGORIES[category])
-	reach_note = _setting_note("place_reach", REACH_NOTES.base, "reglage_blocs")
+	# Au-dessus des deux barres : vue sans descendre.
+	reach_note = _setting_note("break_reach", REACH_NOTES.base, "reglage_blocs")
+	reach_note.get_parent().move_child(reach_note, 0)
 	# 0.0.8.101 : chaque monde a ses attributs.
 	_explanation(parent, ["", "Propres au monde ouvert.", "En partie : propres à ce monde (rouge : mode développeur seulement). Hors partie : repris par les anciens mondes en mode développeur. Champ vide : défaut."])
 	parent.get_child(-1).theme_type_variation = "OrbNote"
