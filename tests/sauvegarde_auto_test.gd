@@ -487,6 +487,7 @@ func _closed() -> void:
 		var said := []
 		var code := OS.execute(OS.get_executable_path(), ["--headless", "--path", ProjectSettings.globalize_path("res://"), "--script", "res://tests/sauvegarde_auto_test.gd", "--", CLOSES, how], said, true)
 		check(code == 0 and str(said).contains("en route : true"), "a true program closed meanwhile (%s) ends well: %d" % [how, code])
+	Essais.du_test(name_ + "-ferme")
 
 func _really_close(how: String) -> void:
 	name_ = "sauvegarde-auto-ferme"
