@@ -3384,6 +3384,9 @@ func meetings_from(data: Variant) -> void:
 					meals[item] = int(given)
 			if not meals.is_empty():
 				clean.repas = meals
+		# 0.1.4 (#260) : rencontré d'abord dans un autre monde (« Mettre à jour ce monde ») : son nom, pour la page Animaux.
+		if entry.get("monde") is String and not entry.monde.is_empty():
+			clean.monde = entry.monde.left(48)
 		meetings[species] = clean
 
 # --- 0.0.9.3 : Créatif ---

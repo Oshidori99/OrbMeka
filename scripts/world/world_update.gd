@@ -1,7 +1,8 @@
 extends RefCounted
 # « Mettre à jour ce monde » (0.1.4, #260, demande de l'utilisateur) : un nouveau monde, dans la génération d'aujourd'hui, avec l'inventaire d'un ancien.
 # L'ancien monde n'est JAMAIS changé : rien ici n'écrit, ne renomme ni n'efface chez lui (world_store.gd : read_json met de côté un fichier abîmé, il ne sert
-# donc pas ici). Les constructions et le terrain creusé ne viennent pas (#261).
+# donc pas ici). Le carnet de route et la fiche des animaux viennent aussi (choix de l'utilisateur, 30.12) ; ni les constructions et le terrain creusé (#261), ni la
+# carte et ses repères, ni les animaux eux-mêmes.
 # - à la création (world_catalog.gd : carrying) : read, puis CARRIED_FILE écrit dans le nouveau dossier, avant son monde.json ;
 # - à la première ouverture (world.gd) : waiting, give, puis done une fois objets.json et joueur.json enregistrés.
 const Inventory = preload("res://scripts/items/inventory.gd")
@@ -12,12 +13,15 @@ const WorldMetadata = preload("res://scripts/world/world_metadata.gd")
 const Files = Store.Files
 
 # L'inventaire qui attend dans le nouveau monde : {"format", "inventaire": comme dans joueur.json, "mode": celui de l'ancien monde, "sacs_contenus": comme dans
-# objets.json, "en_plus": objets sans case, "inconnus": combien ne sont pas venus, "vient_de": {"id", "nom", "version"}}.
+# objets.json, "en_plus": objets sans case, "inconnus": combien ne sont pas venus, "carnet": {"cases", "vu", "ouvert", "animaux": les rencontres}, "vient_de": {"id",
+# "nom", "version"}}.
 const CARRIED_FILE := "inventaire-repris.json"
 # Dans joueur.json : cet inventaire a été donné (jamais deux fois).
 const GIVEN := "inventaire_repris"
 # Ce que cette version du jeu ne connaît pas, gardé tel quel à côté : jamais effacé par le jeu.
 const APART_FILE := "objets-inconnus.json"
+# Dans monde.json et la liste, pour toujours : le monde d'où celui-ci vient, {"id", "nom", "version", "date"} (pour #522). Un double et une copie la gardent.
+const FROM := "vient_de"
 const FORMAT := 1
 
 # La table de conversion : ce qui a changé de nom ou disparu, version par version. « avant » : pour un monde joué en dernier avant cette version-là (ou on ne sait
@@ -56,8 +60,8 @@ const DAMAGED := "« %s » : son inventaire ne se lit pas (%s est abîmé). Rien
 const WAITS := "Ouvre d'abord « %s » une fois : l'inventaire qu'il a repris l'attend."
 const GONE := "Le dossier de « %s » n'est plus là."
 
-# Ce que l'ancien monde donne, prêt à écrire (CARRIED_FILE), avec en plus « apart » (APART_FILE) ; {"error"} : pourquoi rien ne peut venir ; « empty » : rien à
-# reprendre (jamais joué, ou les mains vides). item : sa ligne dans la liste ; folder : son dossier.
+# Ce que l'ancien monde donne, prêt à écrire (CARRIED_FILE), avec en plus « apart » (APART_FILE) ; {"error"} : pourquoi rien ne peut venir ; « bare » : aucun objet ;
+# « book » : quelque chose dans le carnet ou la fiche des animaux. item : sa ligne dans la liste ; folder : son dossier.
 static func read(item: Dictionary, folder: String) -> Dictionary:
 	if folder.is_empty() or not DirAccess.dir_exists_absolute(folder):
 		return {"error": GONE % item.get("name", "")}
@@ -79,9 +83,24 @@ static func read(item: Dictionary, folder: String) -> Dictionary:
 	if converted.bags_asked and (objects.has("held") or objects.has("damaged")):
 		return {"error": HELD % item.name if objects.has("held") else DAMAGED % [item.name, Store.OBJECTS_FILE]}
 	result.merge({"inventaire": converted.inventaire, "sacs_contenus": converted.sacs_contenus, "en_plus": converted.en_plus, "inconnus": converted.apart.size(), "apart": converted.apart})
-	if _count(result) == 0 and converted.apart.is_empty():
-		result["empty"] = true
+	result.carnet = _book(data, item.name)
+	result.bare = _count(result) == 0 and converted.apart.is_empty()
+	result.book = not result.carnet.cases.is_empty() or not result.carnet.animaux.is_empty()
 	return result
+
+# Le carnet de route et les rencontres d'animaux, tels quels : le jeu ignore en les lisant ce qu'il ne connaît pas (carnet.gd, animals.gd). Abîmés : laissés, jamais une
+# raison de ne pas créer le monde. Chaque rencontre garde le nom de son monde : son « jour 37 » n'est pas un jour du nouveau.
+static func _book(data: Dictionary, from: String) -> Dictionary:
+	var met := {}
+	var saved: Variant = data.get("animaux")
+	for species: String in saved if saved is Dictionary else {}:
+		if saved[species] is Dictionary:
+			met[species] = saved[species].duplicate(true)
+			if not met[species].get("monde") is String or met[species].monde.is_empty():
+				met[species].monde = from
+	var ticks: Variant = data.get("carnet")
+	return {"cases": ticks.filter(func(id: Variant) -> bool: return id is String) if ticks is Array else [], "vu": Store.is_true(data.get("carnet_vu")),
+		"ouvert": Store.is_true(data.get("carnet_ouvert", not data.is_empty())), "animaux": met}
 
 # Combien de cases viennent.
 static func _count(carried: Dictionary) -> int:
@@ -245,10 +264,11 @@ static func write(item: Dictionary, from: String, to: String) -> String:
 	var carried := read(item, from)
 	if carried.has("error"):
 		return carried.error
-	if carried.has("empty"):
+	if carried.bare and not carried.book:
 		return ""
 	var apart: Array = carried.apart
-	carried.erase("apart")
+	for only_here: String in ["apart", "bare", "book"]:
+		carried.erase(only_here)
 	var whole := Store.write_json(to.path_join(CARRIED_FILE), carried, true)
 	if whole and not apart.is_empty():
 		whole = Store.write_json(to.path_join(APART_FILE), {"format": FORMAT, "vient_de": carried.vient_de, "objets": apart}, true)
@@ -275,10 +295,10 @@ static func sweep(home: String) -> void:
 # --- Ce que la page de création reprend ---
 
 # Tous les réglages de l'ancien monde, sauf ce qui est propre au nouveau ; un réglage ajouté plus tard vient sans y penser.
-const NEW_KEYS := ["id", "name", "created", "folder", "seed", "generation", "animals", "mode", "developer_used", "creative_used"]
+const NEW_KEYS := ["id", "name", "created", "folder", "seed", "generation", "animals", "mode", "developer_used", "creative_used", FROM]
 
-static func settings(item: Dictionary) -> Dictionary:
-	var result := {}
+static func settings(item: Dictionary, folder: String) -> Dictionary:
+	var result := {FROM: {"id": item.id, "nom": item.name, "version": WorldMetadata.world_version(WorldMetadata.read_stats(folder)), "date": Time.get_datetime_string_from_system()}}
 	for key: String in item:
 		if not key in NEW_KEYS:
 			result[key] = item[key].duplicate(true) if item[key] is Dictionary or item[key] is Array else item[key]
@@ -388,6 +408,36 @@ static func give(inventory: Inventory, carried: Dictionary) -> Array:
 			left.append([value, added])
 	return left
 
+# Le carnet et la fiche des animaux, réunis avec ceux que ce monde a déjà : ses « carnet », « carnet_vu », « carnet_ouvert » et « animaux », comme dans joueur.json. À
+# donner en même temps que l'inventaire : la même marque (GIVEN), le même enregistrement.
+static func notebook(carried: Dictionary, saved_player: Dictionary) -> Dictionary:
+	var book: Dictionary = carried.carnet if carried.get("carnet") is Dictionary else {}
+	var ticks: Array = saved_player.carnet.duplicate() if saved_player.get("carnet") is Array else []
+	for id: Variant in book.cases if book.get("cases") is Array else []:
+		if not id in ticks:
+			ticks.append(id)
+	var met: Dictionary = saved_player.animaux.duplicate(true) if saved_player.get("animaux") is Dictionary else {}
+	var brought: Dictionary = book.animaux if book.get("animaux") is Dictionary else {}
+	for species: String in brought:
+		if brought[species] is Dictionary:
+			met[species] = _both(brought[species], met[species] if met.get(species) is Dictionary else {})
+	return {"carnet": ticks, "carnet_vu": Store.is_true(book.get("vu")) or Store.is_true(saved_player.get("carnet_vu")),
+		"carnet_ouvert": Store.is_true(book.get("ouvert")) or Store.is_true(saved_player.get("carnet_ouvert", not saved_player.is_empty())), "animaux": met}
+
+# Une espèce rencontrée dans les deux mondes : la première rencontre est celle de l'ancien, le reste s'ajoute.
+static func _both(old: Dictionary, new: Dictionary) -> Dictionary:
+	var result := old.duplicate(true)
+	for key: String in new:
+		var value: Variant = new[key]
+		var had: Variant = result.get(key)
+		if key == "repas":
+			result.repas = _both(had if had is Dictionary else {}, value if value is Dictionary else {})
+		elif not had is float and not had is int:
+			result[key] = value
+		elif (value is float or value is int) and not key in ["premier_jour", "premiere_heure"]:
+			result[key] = minf(had, value) if key == "confiance_min" else maxf(had, value) if key == "confiance_max" else had + value
+	return result
+
 # S + H (le 2e sac dans la barre, à la place des poches) : chacun à sa place, avant de tout ranger.
 static func _pockets_back(store: Dictionary) -> void:
 	if not Store.is_true(store.get("sac2_barre")) or not store.get("barre") is Array or not store.get("sac") is Array:
@@ -415,8 +465,10 @@ static func _take_all(inventory: Inventory) -> Array:
 
 # Ce que le jeu dit une fois l'inventaire donné.
 static func told(carried: Dictionary, left: Array) -> String:
-	var from: Variant = carried.get("vient_de")
-	var words := "Ton inventaire de « %s » est là." % (str(from.get("nom", "")) if from is Dictionary else "")
+	var from: Variant = carried.get(FROM)
+	var book: Variant = carried.get("carnet")
+	var noted: bool = book is Dictionary and not (book.get("cases", []) is Array and book.get("cases", []).is_empty() and book.get("animaux", {}) is Dictionary and book.get("animaux", {}).is_empty())
+	var words := ("Ton inventaire et ton carnet de « %s » sont là." if noted else "Ton inventaire de « %s » est là.") % (str(from.get("nom", "")) if from is Dictionary else "")
 	if not left.is_empty():
 		words += " Ce qui ne tient pas est à tes pieds."
 	return (words + " " + unknown_text(int(carried.get("inconnus", 0)))).strip_edges()

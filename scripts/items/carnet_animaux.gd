@@ -2,7 +2,7 @@ extends HBoxContainer
 # 0.1.1.1 (#272, #325, demande de l'utilisateur) : page « Animaux » du Carnet de route. À gauche, une carte par espèce (son
 # portrait, le bord à la couleur de sa famille : céleste, neutre, hostile) ; en Survie, une espèce jamais rencontrée reste
 # une ombre avec « ? » ; en Créatif, toutes se voient. À droite, l'espèce choisie : où elle vit et quand, ce qu'elle aime,
-# puis les souvenirs de ce monde, toute l'espèce ensemble : ce qu'on lui a donné (quoi, combien), caresses, balles
+# puis les souvenirs de ce monde (et de celui d'où il vient, #260), toute l'espèce ensemble : ce qu'on lui a donné (quoi, combien), caresses, balles
 # lancées, parties de pelote, coups, la pire et la meilleure confiance. Images d'abord, le nom au survol.
 # Les nombres : animals.gd meetings (joueur.json « animaux »). La fiche O + A garde le détail d'un seul animal.
 const Species = preload("res://scripts/animals/animal_species.gd")
@@ -178,7 +178,13 @@ func _build(species: String) -> void:
 	var entry: Dictionary = meetings[species]
 	var minutes := int(entry.get("premiere_heure", 0))
 	details.add_child(_label("Souvenirs", 18, Color(1.0, 0.86, 0.55)))
-	details.add_child(_label("Première rencontre : jour %d, %02dh%02d" % [int(entry.get("premier_jour", 0)) + 1, minutes / 60, minutes % 60], 14))
+	# 0.1.4 (#260) : rencontré d'abord dans l'ancien monde (« Mettre à jour ce monde ») : son jour est un jour de là-bas.
+	var first := "Première rencontre : jour %d, %02dh%02d" % [int(entry.get("premier_jour", 0)) + 1, minutes / 60, minutes % 60]
+	var world: Variant = entry.get("monde")
+	var line := _label(first if not world is String or world.is_empty() else "%s, dans « %s »" % [first, world], 14)
+	line.name = "Premiere"
+	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	details.add_child(line)
 	memories = HFlowContainer.new()
 	memories.add_theme_constant_override("h_separation", roundi(16 * text_scale))
 	memories.add_theme_constant_override("v_separation", roundi(10 * text_scale))

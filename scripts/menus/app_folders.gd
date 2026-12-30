@@ -38,7 +38,9 @@ const WorldUpdate = preload("res://scripts/world/world_update.gd")
 const UPDATE_TIP := "Mettre à jour ce monde : un nouveau monde, avec ton inventaire"
 const UP_TO_DATE_TIP := "Mettre à jour ce monde : il l'est déjà"
 # Ce qui reste dans l'ancien monde : image, puis son nom dessous.
-const STAYS_THERE := [["monde_constructions", "Constructions, trous"], ["reglage_carte", "Carte"], ["reglage_animaux", "Animaux, Nekoshi"], ["touche_carnet", "Carnet"]]
+const STAYS_THERE := [["monde_constructions", "Constructions, trous"], ["reglage_carte", "Carte"], ["reglage_animaux", "Les animaux, Nekoshi"]]
+# Et ce qui vient, avec l'inventaire : la fiche des animaux (ce qu'on sait d'eux) n'est pas les animaux.
+const COMES_TOO := [["touche_carnet", "Carnet de route"], ["touche_fiche", "Fiche des animaux"]]
 
 var folder_row: HBoxContainer
 var path_box: HFlowContainer
@@ -71,12 +73,13 @@ var shown_state := 0
 # Les raccourcis de cette instance, dans tous ses dossiers : [{"shortcut", "found"}] (world_shortcuts.gd : list, find).
 var shortcuts: Array = []
 # « Mettre à jour ce monde » : son bouton, l'ancien monde pendant qu'on prépare le nouveau ({"id", "name", "mode", "back": le dossier où il était, "list", "unknown",
-# "empty"} ; {} : une création ordinaire), et ce que la page de création dit en plus.
+# "bare", "book"} ; {} : une création ordinaire), et ce que la page de création dit en plus.
 var update_button: Button
 var updating := {}
 var update_panel: PanelContainer
 var update_title: RichTextLabel
 var update_comes: RichTextLabel
+var update_book: HFlowContainer
 var update_note: RichTextLabel
 # Dit une fois : la page peut se refaire plusieurs fois dans la même image.
 var tidied := ""
@@ -1091,7 +1094,7 @@ func open_update(id: String) -> void:
 	if carried.has("error"):
 		list_message.text = carried.error
 		return
-	var next := {"id": id, "name": item.name, "mode": carried.mode, "back": world_subfolder, "list": world_list_name, "unknown": carried.inconnus, "empty": carried.has("empty")}
+	var next := {"id": id, "name": item.name, "mode": carried.mode, "back": world_subfolder, "list": world_list_name, "unknown": carried.inconnus, "bare": carried.bare, "book": carried.book}
 	if real_folders:
 		# À côté de l'ancien ; mais plus dans « Versions sécurisées » : il n'est plus ancien.
 		var place: String = _tree().shown_place(_tree().places.get(id, ""))
@@ -1101,7 +1104,7 @@ func open_update(id: String) -> void:
 	updating = next
 	var target: RefCounted = _shelves().catalogs.default
 	var home: String = target.worlds_root.path_join(world_subfolder) if real_folders else target.worlds_root
-	target.carrying = {"settings": WorldUpdate.settings(item), "write": func(to: String) -> String:
+	target.carrying = {"settings": WorldUpdate.settings(item, from), "write": func(to: String) -> String:
 		WorldUpdate.sweep(home)
 		return WorldUpdate.write(item, from, to)}
 	_build_update_panel()
@@ -1136,31 +1139,36 @@ func _build_update_panel() -> void:
 	update_panel.add_child(column)
 	update_title = _update_line(column, "monde_mettre_a_jour")
 	update_comes = _update_line(column, "reglage_inventaire")
-	var there := HFlowContainer.new()
-	there.add_theme_constant_override("h_separation", 14)
-	there.add_theme_constant_override("v_separation", 6)
-	column.add_child(there)
-	var words := _text_label()
-	words.text = "Restent là-bas :"
-	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	there.add_child(words)
-	for each: Array in STAYS_THERE:
-		var box := HBoxContainer.new()
-		_sep(box, 5)
-		there.add_child(box)
-		var picture := _picture(box, 30)
-		picture.texture = MenuImages.texture(each[0])
-		picture.modulate.a = 0.55
-		var label := _text_label()
-		label.text = each[1]
-		label.theme_type_variation = "OrbNote"
-		label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		box.add_child(label)
+	update_book = _update_pictures(column, "Viennent aussi :", COMES_TOO, 1.0, "")
+	_update_pictures(column, "Restent là-bas :", STAYS_THERE, 0.55, "OrbNote")
 	update_note = _words(column, "OrbNote")
 	# La ligne de l'inventaire suit le mode de jeu choisi.
 	for game_mode: String in create_game_buttons:
 		create_game_buttons[game_mode].pressed.connect(_show_update_panel)
 	pages.create.visibility_changed.connect(_leave_update)
+
+func _update_pictures(parent: Node, title: String, what: Array, alpha: float, style: String) -> HFlowContainer:
+	var row := HFlowContainer.new()
+	row.add_theme_constant_override("h_separation", 14)
+	row.add_theme_constant_override("v_separation", 6)
+	parent.add_child(row)
+	var words := _text_label()
+	words.text = title
+	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(words)
+	for each: Array in what:
+		var box := HBoxContainer.new()
+		_sep(box, 5)
+		row.add_child(box)
+		var picture := _picture(box, 30)
+		picture.texture = MenuImages.texture(each[0])
+		picture.modulate.a = alpha
+		var label := _text_label()
+		label.text = each[1]
+		label.theme_type_variation = style
+		label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		box.add_child(label)
+	return row
 
 func _update_line(parent: Node, image: String) -> RichTextLabel:
 	var row := HBoxContainer.new()
@@ -1178,11 +1186,12 @@ func _show_update_panel() -> void:
 		return
 	update_title.text = "« %s » ne change pas. Voici un nouveau monde, à côté." % updating.name
 	var words := "Ton inventaire vient avec toi : mains, poches et sacs."
-	if updating.empty:
-		words = "Rien à emporter : ton inventaire est vide."
+	if updating.bare:
+		words = "Ton inventaire est vide : aucun objet à emporter."
 	elif updating.mode == Catalog.GAME_CREATIVE:
 		words = "Tout ton inventaire vient avec toi, grille comprise." if create_game_mode == Catalog.GAME_CREATIVE else "Tes mains, tes poches et tes sacs viennent avec toi ; pas la grille du Créatif."
 	update_comes.text = words
+	update_book.visible = updating.book
 	var unknown: String = WorldUpdate.unknown_text(updating.unknown)
 	update_note.text = "Même graine, mais le terrain d'aujourd'hui : le relief peut être différent." + ("" if unknown.is_empty() else "\n" + unknown)
 
