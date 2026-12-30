@@ -17,7 +17,7 @@ func _forget_old() -> void:
 			Essais.effacer(name)
 
 func _parts() -> Array:
-	return [_saves, _brushes, _from_the_brush, _qualities, _refused, _cut, _days_of_saves, _too_many, _by_hand_too]
+	return [_saves, _brushes, _from_the_brush, _qualities, _refused, _cut, _days_of_saves, _too_many, _by_hand_too, _back_save, _back_brush, _back_brush_old, _back_quality]
 
 # --- Outils ---
 
@@ -26,6 +26,7 @@ func _save(name: String, number: int) -> String:
 	var folder := data.path_join(Bin.SAVES).path_join(ids[name]).path_join(str(number))
 	_copy_all(_folder_of(name), folder)
 	_write(folder.path_join("joueur.json"), "partie %d de %s" % [number, name])
+	_write(folder.path_join("sauvegarde.json"), "{\"fichiers\": []}")
 	return folder
 
 # Celles qui restent : _state les prendrait pour des mondes.
@@ -254,3 +255,126 @@ func _by_hand_too() -> void:
 	check(FileAccess.file_exists(later.path_join("truc.bin")) and Bin.items().size() == 3, "a kind this version does not know: never erased alone")
 	check(Bin.erase_all() == false and Bin.items().size() == 1, "« Tout vider » leaves it too: " + Bin.last_error)
 	clean(_compare(_state(), before), "the worlds did not change")
+
+# --- Remettre : le prochain OrbMeka Bureau (la 0.3 ne les voit pas) ---
+
+func _back_save() -> void:
+	_bench()
+	Bin.put_save(data, _save("Plage", 1), _info("Plage"))
+	Bin.put_save(data, _save("Racine", 1), _info("Racine"))
+	_no_saves()
+	var item := _item("Plage")
+	var bytes := _everything(Bin.place_of(item.id).path_join("Plage"))
+	var home := data.path_join(HOMES.Plage)
+	var count: int = Copies.count(home)
+	var where := _return(item)
+	check(where.begins_with(path + "/copie-des-mondes/Plage/") and Bin.landed.instance == path and Copies.count(home) == count + 1 and Bin.last_error.is_empty(), "a save comes back as a safety copy of its world: " + where.trim_prefix(path))
+	var copy: Dictionary = Copies.list(home).filter(func(each: Dictionary) -> bool: return each.name == where.get_file())[0]
+	check(copy.version == now and copy.why == "sauvegarde de partie du 30/12/2026 à 14h05" and copy.item.id == ids.Plage, "the copy says what it is: " + copy.why)
+	var got := _everything(where)
+	got.erase(Copies.NOTE)
+	bytes.erase("sauvegarde.json")
+	check(got == bytes, "every file of the world, byte for byte, without the one the game keeps for itself")
+	check(_placed().keys().size() == 3 and _item("Plage").is_empty(), "never one world more, and it left the bin: " + str(_placed()))
+	Copies.remove(home, where.get_file())
+	clean(_compare(_state(), before), "the worlds themselves did not change")
+	# Son monde n'est plus là : celle d'un monde supprimé, que le jeu sait reprendre.
+	var tree := _tree()
+	check(tree.trash_world(ids.Racine) and Bin.erase(Bin.items().filter(func(each: Dictionary) -> bool: return each.kind == Bin.WORLD)[0].id), "its world is erased")
+	where = _return(_item("Racine"))
+	Folders.forget_copies(data)
+	var removed: Array = Copies.removed_from(data, _placed().keys().map(func(name: String) -> String: return ids[name]))
+	check(not where.is_empty() and removed.size() == 1 and removed[0].name == "Racine" and removed[0].count == 1 and not _placed().has("Racine"), "its world is gone: a copy of a deleted world, no world made: " + str(removed))
+	var back: String = Copies._revive_there(data.path_join(Folders.LIST), removed[0].folder, where.get_file())
+	check(back == ids.Racine and _placed().get("Racine") == "" and FileAccess.get_file_as_string(data.path_join("mondes/Racine/joueur.json")) == "partie 1 de Racine", "and the game can open it again")
+	check(_names(Bin.game_folder()).is_empty(), "the bin is empty")
+
+func _brush_file(name: String) -> String:
+	return data.path_join("parametres/pinceaux/pinceaux-enregistres").path_join(name + ".json")
+
+func _opened() -> Brush:
+	var gestures := Brush.new()
+	gestures.open(SettingsFiles.path_in(data.path_join("parametres"), SettingsFiles.BRUSHES))
+	return gestures
+
+func _back_brush() -> void:
+	_bench()
+	var gestures := _opened()
+	gestures.add_folder("Mines : nord")
+	for name: String in ["Couloir ?", "Puits", "Mur"]:
+		gestures.current = _brush(name)
+		gestures.keep_as(name, "Mines : nord" if name != "Mur" else "")
+	gestures.choose(2)
+	gestures.save()
+	var kept := gestures.saved.duplicate(true)
+	check(gestures.throw_away(0).is_empty() and gestures.save(), "a brush in the bin")
+	var others := _everything(data.path_join("parametres/pinceaux"))
+	var where := _return(_item("Couloir ?"))
+	check(not where.is_empty() and Bin.landed.name == "Couloir ?" and Bin.items().is_empty() and _names(Bin.game_folder()).is_empty(), "it comes back: " + where.trim_prefix(path))
+	var again := _opened()
+	check(again.folders == ["Mines : nord"] and again.saved == [kept[1], kept[2], kept[0]] and again.saved[again.chosen].nom == "Mur", "in its folder, whole, the others and the chosen one as they were")
+	var now_there := _everything(data.path_join("parametres/pinceaux"))
+	check(others.keys().all(func(file: String) -> bool: return file.ends_with(BrushFiles.TIDY) or now_there.get(file) == others[file]), "the other files did not change")
+	# Son nom est pris, son dossier n'est plus là.
+	check(again.throw_away(2).is_empty(), "again in the bin")
+	again.remove_folder("Mines : nord")
+	again.current = _brush("couloir ?")
+	again.keep_as("couloir ?")
+	again.save()
+	_return(_item("Couloir ?"))
+	again = _opened()
+	check(Bin.landed.name == "Couloir ? (2)" and again.saved.back().nom == "Couloir ? (2)" and again.saved.back().dossier == "Mines : nord" and again.saved.map(func(each: Dictionary) -> String: return each.nom).count("couloir ?") == 1, "its name is taken: another one; its folder is made again: " + str(again.saved.map(func(each: Dictionary) -> String: return each.nom)))
+	# Un nom long garde sa place.
+	check(Bin._free_short("Un nom de vingt-quatre l.", ["un nom de vingt-quatre l."]).length() <= Brush.NAME_MAX, "a long name still fits")
+	# La liste est pleine, le jeu est ouvert : il reste dans la Poubelle.
+	Bin.put_brush(data, Brush._written(_brush("Dernier")))
+	while again.saved.size() < Brush.BRUSHES_MAX:
+		again.keep_as("Encore")
+	again.save()
+	check(_return(_item("Dernier")).is_empty() and Bin.last_error == Bin.FULL % [Brush.BRUSHES_MAX, "Essai"] and not _item("Dernier").is_empty(), "the list is full: said, it stays: " + Bin.last_error)
+	again.remove(0)
+	again.save()
+	if windows:
+		var open := FileAccess.open(data.path_join("launcher/%s-999999.txt" % Folders.OPEN_FILE), FileAccess.WRITE)
+		check(_return(_item("Dernier")).is_empty() and not Bin.last_error.is_empty(), "the game is open there: not now: " + Bin.last_error)
+		open.close()
+	check(not _return(_item("Dernier")).is_empty() and _opened().saved.back().nom == "Dernier", "then it comes back")
+
+# Revenue à une version du jeu qui range ses pinceaux dans un seul fichier, ou qui n'en a pas.
+func _back_brush_old() -> void:
+	_bench()
+	Bin.put_brush(data, Brush._written(_brush("Couloir")), "Mines")
+	var note := path.path_join(Instances.NOTE)
+	_edit(note, func(words: Dictionary) -> void: words.version = "0.1.2.5")
+	check(Instances.version_of(path) == "0.1.2.5" and _return(_item("Couloir")).is_empty() and Bin.last_error == Bin.TOO_OLD % ["Essai", "0.1.2.5", "0.1.2.6"], "a game without brushes: said: " + Bin.last_error)
+	_edit(note, func(words: Dictionary) -> void: words.version = "0.1.3.2")
+	var file := _return(_item("Couloir"))
+	var old := Brush.new()
+	old.open(file)
+	check(file == path.path_join("parametres/pinceaux.json") and old.saved.size() == 1 and old.saved[0].dossier == "Mines" and old.saved[0].nom == "Couloir", "a game with a single file: in it")
+
+func _back_quality() -> void:
+	_bench()
+	var file := data.path_join("parametres/video/qualites/Portable/Nuit.json")
+	var words := JSON.stringify({"version": 1, "nom": "Nuit", "reglages": {"ombres": 1, "echelle": 0.75}}, "\t")
+	_write(file, words)
+	Bin.put_quality(data, file, {"nom": "Nuit", "dossier": "Portable"})
+	DirAccess.remove_absolute(file.get_base_dir())
+	check(_return(_item("Nuit")) == path.path_join("parametres/video/qualites/Portable/Nuit.json") and FileAccess.get_file_as_string(file) == words and Bin.items().is_empty(), "a quality comes back in its folder, byte for byte")
+	Bin.put_quality(data, file, {"nom": "Nuit", "dossier": "Portable"})
+	_write(file, words.replace("0.75", "0.5"))
+	_return(_item("Nuit"))
+	var second := _read(file.get_base_dir().path_join("Nuit (2).json"))
+	check(second.get("nom") == "Nuit (2)" and second.reglages == {"ombres": 1.0, "echelle": 0.75} and FileAccess.get_file_as_string(file) == words.replace("0.75", "0.5"), "its name is taken: « Nuit (2) », the other did not move")
+	# Une adresse changée à la main ne mène jamais ailleurs.
+	Bin.put_quality(data, file, {"nom": "Nuit", "dossier": "../../../mondes"})
+	check(_return(_item("Nuit")) == path.path_join("parametres/video/qualites/Nuit.json"), "never out of its folder")
+	Bin.put_quality(data, data.path_join("parametres/video/qualites/Nuit.json"), {"nom": "Nuit"})
+	_edit(path.path_join(Instances.NOTE), func(note: Dictionary) -> void: note.version = "0.1.3.11")
+	check(_return(_item("Nuit")).is_empty() and Bin.last_error == Bin.TOO_OLD % ["Essai", "0.1.3.11", "0.1.4"], "a game that does not know them: said: " + Bin.last_error)
+	# Son instance n'est plus là : on demande laquelle.
+	Bin.put_instance(path)
+	var item := _item("Nuit")
+	check(_return(item).is_empty() and Bin.needs_place, "its instance is gone: where?")
+	var other := Instances.create("", "Autre", now, Instances.FRESH)
+	check(_return(item, other) == other.path_join("parametres/video/qualites/Nuit.json"), "in another one")

@@ -292,7 +292,9 @@ static func put_brush(data: String, brush: Dictionary, inside := "") -> bool:
 	var name := str(brush.get("nom", ""))
 	var kept := brush.duplicate(true)
 	kept.erase("dossier")
-	var note := {"genre": BRUSH, "nom": name, "dans": inside, "dossier": load(SETTINGS_FILES).BrushFiles.safe(name) + ".json"}
+	var note := {"genre": BRUSH, "nom": name, "dans": inside, "dossier": load(SETTINGS_FILES).BrushFiles.safe(name) + ".json", "forme": str(brush.get("forme", ""))}
+	if brush.get("tailles") is Dictionary and brush.tailles.get(note.forme) is Dictionary:
+		note.mesures = brush.tailles[note.forme].duplicate()
 	return _make_room(_said(_alone(_put_text.bind(_from_game(note, path), kept))))
 
 static func _from_game(note: Dictionary, path: String) -> Dictionary:
@@ -604,7 +606,7 @@ static func items(all := false, seen := looked()) -> Array:
 		if kept > 0 and date > 0 and _bare(name).is_valid_int():
 			left = clampi(ceili((date + kept * DAY - _now()) / float(DAY)), 0, kept)
 		result.append({"id": _id_of(found), "kind": found.kind, "name": _name_of(found), "date": date, "size": _number(note.get("taille", -1)) if found.sure else -1, "from": _from(found, living, view),
-			"version": str(note.get("version", "")), "days_left": left, "announced": left == 0 and note.has("annonce"), "damaged": not found.sure, "old": found.sure and _is_old(note)})
+			"version": str(note.get("version", "")), "days_left": left, "announced": left == 0 and note.has("annonce"), "damaged": not found.sure, "old": found.sure and _is_old(note)}.merged({"shape": str(note.get("forme", "")), "sizes": note.get("mesures", {})} if found.kind == BRUSH else {"made": _saved_text(note)} if found.kind == SAVE else {}))
 	result.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.date > b.date if a.date != b.date else b.id.naturalnocasecmp_to(a.id) < 0)
 	return result
 
@@ -733,7 +735,7 @@ static func _restore(id: String, to_instance: String) -> String:
 		return UNKNOWN
 	if found.sure and _is_old(found.note):
 		return load(OLD).alone(_restore_old.bind(found))
-	return _restore_instance(found) if found.kind == INSTANCE else _restore_world(found, to_instance)
+	return _restore_instance(found) if found.kind == INSTANCE else _restore_inside(found, to_instance)
 
 # Un monde des « Anciennes versions du jeu » : son dossier d'abord, sa ligne ensuite.
 static func _restore_old(found: Dictionary) -> String:
@@ -820,7 +822,10 @@ static func _inside_for(data: String, address: String) -> String:
 static func _has(names: Array, wanted: String) -> bool:
 	return names.any(func(name: String) -> bool: return name.to_lower() == wanted.to_lower())
 
-static func _restore_world(found: Dictionary, to_instance: String) -> String:
+# Un monde, ou ce que le jeu a mis ici : dans son instance, ou celle que le joueur choisit.
+static func _restore_inside(found: Dictionary, to_instance: String) -> String:
+	if found.kind in GAME_KINDS and found.thing.is_empty():
+		return GONE
 	var note: Dictionary = found.note if found.sure else _guess(found)
 	var path := to_instance if not to_instance.is_empty() else _find_instance(note, _living())
 	# La sienne est dans la Poubelle : une autre de la même date en est une copie, faite dans l'explorateur.
@@ -829,7 +834,8 @@ static func _restore_world(found: Dictionary, to_instance: String) -> String:
 	if path.is_empty():
 		needs_place = true
 		return ""
-	return _in_instance(path, func(data: String) -> String: return _bring(found, note, path, data))
+	var bring: Callable = {SAVE: _bring_save, BRUSH: _bring_brush, QUALITY: _bring_quality}.get(found.kind, _bring)
+	return _in_instance(path, func(data: String) -> String: return bring.call(found, note, path, data))
 
 # Seul dans cette instance pendant action(son dossier de données) : ni ouverte ailleurs, ni en train de jouer, ni en train d'être rangée.
 static func _in_instance(path: String, action: Callable) -> String:
@@ -862,7 +868,142 @@ static func _playing(place: String) -> bool:
 # Ce que dit un monde dont la note est perdue. Sans date : jamais effacé tout seul.
 static func _guess(found: Dictionary) -> Dictionary:
 	var base := Folders.read(found.thing.path_join(Folders.BASE))
-	return {"format": 1, "cle": "%08x" % randi(), "genre": WORLD, "nom": _name_of(found), "dossier": found.thing.get_file(), "date": 0, "etat": THERE, "id": str(base.get("id", ""))}
+	return {"format": 1, "cle": "%08x" % randi(), "genre": found.kind, "nom": _name_of(found), "dossier": found.thing.get_file(), "date": 0, "etat": THERE, "id": str(base.get("id", ""))}
+
+# --- Remettre ce que le jeu y a mis (0.1.4) : posé d'abord, enlevé d'ici ensuite. Coupé entre les deux, il est aux deux endroits, jamais nulle part. ---
+
+# La première version du jeu qui sait s'en servir.
+const SINCE := {BRUSH: "0.1.2.6", QUALITY: "0.1.4"}
+const TOO_OLD := "« %s » est en version %s du jeu, qui ne sait pas s'en servir : il faut la %s ou plus."
+const QUALITIES := "parametres/video/qualites"
+const FULL := "Il y a déjà %d pinceaux dans « %s » : en supprimer un dans le jeu, puis réessayer."
+const UNREADABLE := "Les pinceaux de « %s » ne se lisent pas : les réparer d'abord (Réparer)."
+
+static func _why_old(kind: String, path: String) -> String:
+	var version := Instances.version_of(path)
+	return TOO_OLD % [Instances.name_of(path), version, SINCE[kind]] if Instances.Launcher.older(version, SINCE[kind]) else ""
+
+static func _is_back(found: Dictionary, path: String, data: String, name: String, inside: String, where: String) -> String:
+	landed = {"path": path + where.trim_prefix(data.trim_suffix("/")), "instance": path, "name": name, "inside": inside, "only_copies": false}
+	var going := {}
+	if _start_erase(_id_of(found), going).is_empty():
+		_finish_erase(going.path)
+	return ""
+
+# Une sauvegarde de partie : jamais comme un monde (il serait en double), ni parmi celles du jeu, qui les remplace à chaque partie. Elle devient une copie de sécurité de son
+# monde ; s'il n'est plus là, celle d'un monde supprimé, que le jeu propose de reprendre.
+static func _bring_save(found: Dictionary, note: Dictionary, path: String, data: String) -> String:
+	var Copies: GDScript = load(WORLD_COPIES)
+	var base := Folders.read(found.thing.path_join(Folders.BASE))
+	if not _tells(base):
+		return "La fiche de cette sauvegarde ne se lit plus : la reprendre dans l'explorateur."
+	if not Folders.on(data):
+		return TOO_OLD % [Instances.name_of(path), Instances.version_of(path), "0.1.3.4"]
+	Folders.forget_copies(data)
+	var id := str(note.get("monde", base.id))
+	var there: Array = Folders.scan(data).worlds.filter(func(each: Dictionary) -> bool: return str(each.base.get("id", "")) == id)
+	var home: String = Folders.worlds_root(data).path_join(there[0].path) if not there.is_empty() else ""
+	if home.is_empty():
+		var kept := Folders.known_copies(data)
+		var name: String = kept.ids.get(id, "")
+		if name.is_empty():
+			name = Folders.free_home(kept.names, Files.allowed(note.nom))
+			if not Folders.write_copies_note(data, name, id, note.nom, name):
+				return NO_ROOM
+		home = Folders.copies_root(data).path_join(name)
+	var item: Dictionary = Copies.Store.item_of(base)
+	item.merge({"id": id, "name": there[0].base.get("nom", note.nom) if not there.is_empty() else note.nom}, true)
+	# Ce que le jeu y note pour lui : ce n'est pas un fichier du monde.
+	if not _remove(found.thing.path_join(SAVE_NOTE), true):
+		return USED % note.nom
+	var made: String = Copies._make(found.thing, home, item, (SAVED_IN_GAME + " " + _saved_text(note)).strip_edges(), str(note.get("version", "")))
+	Folders.forget_copies(data)
+	if made.is_empty():
+		return Copies.last_error
+	return _is_back(found, path, data, note.nom, "", Copies.home(home).path_join(made))
+
+const SAVED_IN_GAME := "sauvegarde de partie"
+const SAVE_NOTE := "sauvegarde.json"
+
+# « du 30/12/2026 à 14h05 » : quand le jeu l'a faite.
+static func _saved_text(note: Dictionary) -> String:
+	var date := str(note.get("faite", ""))
+	return "" if date.length() < 16 else "du %s/%s/%s à %sh%s" % [date.substr(8, 2), date.substr(5, 2), date.left(4), date.substr(11, 2), date.substr(14, 2)]
+
+# Un pinceau : à la fin de la liste du jeu, dans son dossier (refait s'il n'y est plus et s'il reste de la place).
+static func _bring_brush(found: Dictionary, note: Dictionary, path: String, data: String) -> String:
+	var old := _why_old(BRUSH, path)
+	if not old.is_empty():
+		return old
+	var SettingsFiles: GDScript = load(SETTINGS_FILES)
+	var BrushFiles: GDScript = SettingsFiles.BrushFiles
+	var place := data.path_join("parametres")
+	var file: String = place.path_join(SettingsFiles.PLACES[SettingsFiles.BRUSHES] if SettingsFiles.knows(Instances.version_of(path)) else SettingsFiles.BRUSHES)
+	var brush := Folders.read(found.thing)
+	if not brush.get("forme") is String:
+		return "Ce pinceau ne se lit plus : le reprendre dans l'explorateur."
+	var known := {}
+	var was_there := FileAccess.file_exists(file)
+	var there: Dictionary = BrushFiles.read(file, known) if SettingsFiles.settled(file) else {}
+	if BrushFiles.held or not SettingsFiles.settled(file):
+		return USED % "Pinceaux"
+	if there.is_empty() and was_there:
+		return UNREADABLE % Instances.name_of(path)
+	there = {"version": 1, "choisi": -1, "en_cours": {}, "dossiers": [], "pinceaux": []}.merged(load(WORLD_COPIES)._whole(there), true)
+	if not there.pinceaux is Array or not there.dossiers is Array:
+		return UNREADABLE % Instances.name_of(path)
+	if there.pinceaux.size() >= BrushFiles.MOST:
+		return FULL % [BrushFiles.MOST, Instances.name_of(path)]
+	var name := _free_short(note.nom, there.pinceaux.map(func(each: Variant) -> String: return str(each.get("nom", "")) if each is Dictionary else ""))
+	var inside := str(note.get("dans", ""))
+	var same: Array = there.dossiers.filter(func(each: Variant) -> bool: return str(each).to_lower() == inside.to_lower())
+	if not same.is_empty():
+		inside = str(same[0])
+	elif not inside.is_empty() and there.dossiers.size() < BrushFiles.FOLDERS_MOST:
+		there.dossiers.append(inside)
+	else:
+		inside = ""
+	brush = load(WORLD_COPIES)._whole(brush)
+	brush.merge({"nom": name, "dossier": inside}, true)
+	there.pinceaux.append(brush)
+	return _is_back(found, path, data, name, inside, file) if BrushFiles.write(file, there, known) else NO_ROOM
+
+# « Couloir (2) », sans dépasser ce que le jeu garde d'un nom (brush.gd : NAME_MAX).
+static func _free_short(name: String, taken: Array) -> String:
+	var made := name
+	var number := 2
+	while _has(taken, made):
+		var end := " (%d)" % number
+		made = name.left(24 - end.length()).rstrip(" ") + end
+		number += 1
+	return made
+
+# Une qualité vidéo : son fichier, tel quel, dans son sous-dossier. Son nom pris : « Nuit (2) », dit aussi dans le fichier.
+static func _bring_quality(found: Dictionary, note: Dictionary, path: String, data: String) -> String:
+	var old := _why_old(QUALITY, path)
+	if not old.is_empty():
+		return old
+	var root := data.path_join(QUALITIES)
+	var inside := str(note.get("dans", ""))
+	if not inside.is_empty() and (not Folders._is_place(inside) or Array(inside.split("/")).any(func(part: String) -> bool: return part.begins_with(".")) or Folders.too_deep(root.path_join(inside).path_join(note.dossier))):
+		inside = ""
+	var home := root.path_join(inside) if not inside.is_empty() else root
+	Files.make_dirs(home)
+	if _is_link(home):
+		return NO_ROOM
+	var taken: Array = Folders.names_in(home, true).map(func(each: String) -> String: return each.get_basename())
+	var first: String = note.dossier.get_basename()
+	var file := Folders.free_name(taken, first)
+	var name: String = note.nom if file == first else note.nom + file.trim_prefix(Files.short(first, 40).rstrip(" ."))
+	var target := home.path_join(file + ".json")
+	var words := Folders.read(found.thing)
+	if name != note.nom and not words.is_empty():
+		if not Folders.write(target, load(WORLD_COPIES)._whole(words.merged({"nom": name}, true))):
+			return NO_ROOM
+	elif DirAccess.copy_absolute(found.thing, target) != OK:
+		DirAccess.remove_absolute(target)
+		return NO_ROOM
+	return _is_back(found, path, data, name, inside, target)
 
 const DEEP := "Trop de dossiers les uns dans les autres : raccourcir un nom."
 

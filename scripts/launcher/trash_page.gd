@@ -1,6 +1,7 @@
 extends Control
 # La page « Poubelle » du bureau (0.1.3.6, #444) : les instances et les mondes supprimés, le plus récent en haut, chacun avec les jours qui lui restent, et deux
 # boutons : le remettre à sa place, ou l'effacer pour toujours (toujours demandé avant). En bas : la place utilisée, et tout vider.
+# 0.1.4 (#521, #196, #488) : aussi ce que le jeu y met : un pinceau gardé (l'image de sa forme, ses mesures), une sauvegarde de partie, une qualité vidéo.
 # Ce qui touche au disque : trash_bin.gd, dans un fil : la page ne se fige pas et dit ce qui se fait. Même aspect que la page Instances (launcher_instances.gd).
 const Instances = preload("res://scripts/launcher/instances.gd")
 const Bin = preload("res://scripts/launcher/trash_bin.gd")
@@ -8,7 +9,17 @@ const Notes = preload("res://scripts/launcher/launcher_notes.gd")
 const Worlds = preload("res://scripts/launcher/launcher_worlds.gd")
 const LauncherTheme = preload("res://scripts/launcher/launcher_theme.gd")
 const MenuImages = preload("res://scripts/menus/menu_images.gd")
-const IMAGES := {Bin.INSTANCE: "launcher_instance", Bin.WORLD: "reglage_monde", "": "launcher_dossier"}
+const IMAGES := {Bin.INSTANCE: "launcher_instance", Bin.WORLD: "reglage_monde", Bin.SAVE: "pause_sauvegarder", Bin.BRUSH: "pinceau_perso", Bin.QUALITY: "qualite_perso", "": "launcher_dossier"}
+# Les formes d'un pinceau (gesture_shapes.gd, brush.gd) : leurs noms dans son fichier, et les images de son menu. Pas son dessin à lui : il lui faudrait tout le terrain.
+const SHAPES := {"cube": "pinceau_cube", "pave": "pinceau_pave", "escalier_monte": "pinceau_escalier_monte", "escalier_descend": "pinceau_escalier_descend"}
+const WHAT := {Bin.INSTANCE: "Instance", Bin.WORLD: "Monde", Bin.SAVE: "Sauvegarde de partie", Bin.BRUSH: "Pinceau", Bin.QUALITY: "Qualité vidéo", "": "Dossier inconnu"}
+# « effacé », « revenu », et non « effacée ».
+const HE := [Bin.WORLD, Bin.BRUSH, ""]
+# Dans la question : un, plusieurs.
+const COUNTED := [[Bin.INSTANCE, "1 instance, avec tous ses mondes", "%d instances, avec tous leurs mondes"], [Bin.WORLD, "1 monde", "%d mondes"], [Bin.SAVE, "1 sauvegarde de partie", "%d sauvegardes de partie"],
+	[Bin.BRUSH, "1 pinceau", "%d pinceaux"], [Bin.QUALITY, "1 qualité vidéo", "%d qualités vidéo"]]
+const NO_MORE := {Bin.INSTANCE: "L'instance et tous ses mondes ne pourront plus revenir.", Bin.WORLD: "Ce monde et ses copies de sécurité ne pourront plus revenir.",
+	Bin.SAVE: "Cette sauvegarde ne pourra plus revenir. Son monde ne change pas.", Bin.BRUSH: "Ce pinceau ne pourra plus revenir.", Bin.QUALITY: "Cette qualité ne pourra plus revenir."}
 const EMPTY := "launcher_corbeille"
 const ICON := 32.0
 const BIG := 42.0
@@ -195,8 +206,26 @@ static func days_text(item: Dictionary) -> String:
 	if item.days_left < 0:
 		return ""
 	if item.days_left == 0:
-		return "bientôt effacé" if item.kind == Bin.WORLD else "bientôt effacée"
+		return "bientôt effacé" if item.kind in HE else "bientôt effacée"
 	return "encore 1 jour" if item.days_left == 1 else "encore %d jours" % item.days_left
+
+static func image_of(item: Dictionary) -> String:
+	if item.kind == Bin.INSTANCE and item.name == Instances.MINE:
+		return "launcher_mon_jeu"
+	return SHAPES.get(item.get("shape", ""), IMAGES[item.kind])
+
+# « 4 × 2 × 1 » (sous-cellules), ou « 9 marches ».
+static func sizes_text(item: Dictionary) -> String:
+	var sizes: Variant = item.get("sizes")
+	if not sizes is Dictionary:
+		return ""
+	var count := func(key: String) -> int: return Bin._number(sizes.get(key))
+	if count.call("marches") > 0:
+		return "1 marche" if count.call("marches") == 1 else "%d marches" % count.call("marches")
+	if count.call("cote") > 0:
+		return "%d × %d × %d" % [count.call("cote"), count.call("cote"), count.call("cote")]
+	var sides := ["largeur", "hauteur", "profondeur"].map(count)
+	return "" if 0 in sides else "%d × %d × %d" % sides
 
 # --- Afficher ---
 
@@ -245,7 +274,7 @@ func _add(item: Dictionary) -> void:
 	line.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 8)
 	# Textes agrandis (Paramètres → Vidéo) : la ligne grandit avec eux.
 	line.minimum_size_changed.connect(func() -> void: button.custom_minimum_size.y = maxf(ROW, line.get_combined_minimum_size().y + 16.0))
-	line.add_child(_picture("launcher_mon_jeu" if item.kind == Bin.INSTANCE and item.name == Instances.MINE else IMAGES[item.kind], 54.0))
+	line.add_child(_picture(image_of(item), 54.0))
 	var words := VBoxContainer.new()
 	words.add_theme_constant_override("separation", 0)
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -261,7 +290,7 @@ func _add(item: Dictionary) -> void:
 	if item.kind.is_empty():
 		row.folder = _image_button("launcher_ouvrir_dossier", "Ouvrir « %s » dans l'explorateur" % item.name, line, func() -> void: Bin.Files.show(Bin.place_of(item.id)), BIG)
 	else:
-		row.restore = _image_button("launcher_remettre", "Remettre « %s » à sa place" % item.name, line, restore.bind(item.id), BIG)
+		row.restore = _image_button("launcher_remettre", ("Reprendre « %s » : une copie de sécurité de son monde" if item.kind == Bin.SAVE else "Remettre « %s » à sa place") % item.name, line, restore.bind(item.id), BIG)
 		row.erase = _image_button("launcher_corbeille_original" if item.kind == Bin.WORLD else "launcher_corbeille_rouge", "Effacer « %s » pour toujours" % item.name, line, ask_erase.bind(item.id), ICON)
 	rows[item.id] = row
 	_show_about(item.id)
@@ -269,8 +298,7 @@ func _add(item: Dictionary) -> void:
 # La petite ligne sous le nom ; en entier au survol, même coupée à l'écran.
 func _show_about(id: String) -> void:
 	var item: Dictionary = rows[id].item
-	var what: String = {Bin.INSTANCE: "Instance", Bin.WORLD: "Monde", "": "Dossier inconnu"}[item.kind]
-	var parts: Array = [what, item.from, date_text(item.date) if item.date > 0 else "", "…" if item.size < 0 else size_text(item.size)].filter(func(part: String) -> bool: return not part.is_empty())
+	var parts: Array = [WHAT[item.kind], sizes_text(item), item.get("made", ""), item.from, date_text(item.date) if item.date > 0 else "", "…" if item.size < 0 else size_text(item.size)].filter(func(part: String) -> bool: return not part.is_empty())
 	var about := " · ".join(parts)
 	rows[id].under.text = about
 	rows[id].row.tooltip_text = "%s\n%s" % [item.name, about]
@@ -369,7 +397,7 @@ func restore(id: String, to_instance := "") -> void:
 		if path.is_empty():
 			return Bin.last_error
 		var landed: Dictionary = Bin.landed
-		if item.kind == Bin.WORLD and not item.get("old", false):
+		if item.kind in [Bin.WORLD, Bin.SAVE] and not item.get("old", false):
 			worlds_changed.emit(landed.instance)
 		if not Bin.last_error.is_empty():
 			return Bin.last_error
@@ -378,7 +406,11 @@ func restore(id: String, to_instance := "") -> void:
 		if item.get("old", false):
 			return "« %s » est revenu dans les « %s »." % [landed.name, Instances.MAIN]
 		if not Instances.shown(landed.instance):
-			return "« %s » est revenu chez un autre joueur." % landed.name
+			return "« %s » est chez un autre joueur." % landed.name
+		if item.kind == Bin.SAVE:
+			return "« %s » est maintenant une copie de sécurité, dans « %s ». Pour y jouer : « Copies de ce monde », dans le jeu." % [landed.name, Instances.name_of(landed.instance)]
+		if item.kind in Bin.GAME_KINDS:
+			return "« %s » est de nouveau dans « %s »%s." % [landed.name, Instances.name_of(landed.instance), "" if landed.inside.is_empty() else ", dossier « %s »" % landed.inside]
 		return ("Les copies de sécurité de « %s » sont revenues dans « %s »." if landed.only_copies else "« %s » est revenu dans « %s ».") % [landed.name, Instances.name_of(landed.instance)])
 
 # L'instance d'où vient ce monde n'est plus là : laquelle prend sa place ? Dans la liste qui défile : il peut y en avoir beaucoup.
@@ -395,19 +427,21 @@ func ask_place(item: Dictionary) -> void:
 
 func ask_erase(id: String) -> void:
 	var item: Dictionary = rows[id].item
-	questions.ask("Effacer « %s » pour toujours ?" % item.name, "L'instance et tous ses mondes ne pourront plus revenir." if item.kind == Bin.INSTANCE else "Ce monde et ses copies de sécurité ne pourront plus revenir.",
+	questions.ask("Effacer « %s » pour toujours ?" % item.name, NO_MORE[item.kind],
 		[["Effacer pour toujours", _erase.bind(item)]])
 
 func _erase(item: Dictionary) -> void:
 	_work("« %s » s'efface…" % item.name, Bin.erase.bind(item.id), func(done: bool) -> String:
-		return ("« %s » est effacé%s." % [item.name, "e" if item.kind == Bin.INSTANCE else ""]) if done else Bin.last_error)
+		return ("« %s » est effacé%s." % [item.name, "" if item.kind in HE else "e"]) if done else Bin.last_error)
 
 func ask_empty() -> void:
 	var known := rows.values().filter(func(row: Dictionary) -> bool: return not row.item.kind.is_empty())
-	var worlds := known.filter(func(row: Dictionary) -> bool: return row.item.kind == Bin.WORLD).size()
-	var others := known.size() - worlds
-	var parts: Array = [["1 instance, avec tous ses mondes" if others == 1 else "%d instances, avec tous leurs mondes" % others, others], ["%d monde%s" % [worlds, "" if worlds == 1 else "s"], worlds]]
-	questions.ask("Vider la Poubelle pour toujours ?", "%s.\nRien ne pourra plus revenir." % " ; ".join(parts.filter(func(part: Array) -> bool: return part[1] > 0).map(func(part: Array) -> String: return part[0])),
+	var parts := []
+	for each: Array in COUNTED:
+		var count := known.filter(func(row: Dictionary) -> bool: return row.item.kind == each[0]).size()
+		if count > 0:
+			parts.append(each[1] if count == 1 else each[2] % count)
+	questions.ask("Vider la Poubelle pour toujours ?", "%s.\nRien ne pourra plus revenir." % " ; ".join(parts),
 		[["Tout effacer pour toujours", _erase_all.bind(rows.keys())]])
 
 # ids : ce que la question a compté ; la liste a pu être refaite depuis.

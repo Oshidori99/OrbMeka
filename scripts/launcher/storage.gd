@@ -120,7 +120,8 @@ func measure(say := Callable()) -> Dictionary:
 		if not place.path.is_empty():
 			_found.parts[INSTANCES] += place.worlds + place.copies + place.other
 	var bureau := Instances.bureau()
-	_found.parts[BIN] = _apart_size(load(TRASH).folder())
+	# Ce que le jeu y a mis est à côté (0.1.4).
+	_found.parts[BIN] = _apart_size(load(TRASH).folder()) + _apart_size(load(TRASH).game_folder())
 	_found.aside = _apart_size(base.path_join(Instances.ASIDE))
 	_count_saves()
 	# Le programme : ses versions peuvent être le même fichier, elles aussi.

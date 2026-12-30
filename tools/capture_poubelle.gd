@@ -118,6 +118,23 @@ func _run() -> void:
 	thrown("Cabane du lac", 59, 9)
 	world(mine, "", "Test 3")
 	thrown("Test 3", 61, 1, true)
+	# Ce que le jeu y met lui-même (0.1.4).
+	var data := Instances.data_of(mine, true)
+	Bin.put_brush(data, {"forme": "pave", "tailles": {"pave": {"largeur": 4, "hauteur": 5, "profondeur": 8}}, "nom": "Couloir"}, "Mines")
+	thrown("Couloir", 3, 0)
+	Bin.put_brush(data, {"forme": "escalier_descend", "tailles": {"escalier_descend": {"largeur": 2, "hauteur": 5, "marches": 9}}, "nom": "Escalier de la mine"}, "Mines")
+	thrown("Escalier de la mine", 1, 0)
+	var save := data.path_join(Bin.SAVES).path_join("12/3")
+	Folders.write(save.path_join(Folders.BASE), {"id": "12", "nom": "Vallée des pommiers", "graine": 12})
+	Bin.put_save(data, save, {"monde": "Vallée des pommiers", "id": "12", "version": now, "date": Time.get_datetime_string_from_system()})
+	for item: Dictionary in Bin.items():
+		if item.kind == Bin.SAVE:
+			var note := Folders.read(Bin.place_of(item.id).path_join(Bin.NOTE))
+			note.taille = 46 * 1048576
+			Folders.write(Bin.place_of(item.id).path_join(Bin.NOTE), note)
+	var quality := data.path_join("parametres/video/qualites/Portable/Nuit.json")
+	Folders.write(quality, {"version": 1, "nom": "Nuit", "reglages": {}})
+	Bin.put_quality(data, quality, {"nom": "Nuit", "dossier": "Portable"})
 	if "pinceau" in args:
 		Desk.forced = null
 		for mode: String in [args[2]] if args[2] in ["dark", "light"] else ["dark", "light"]:
@@ -145,6 +162,11 @@ func _run() -> void:
 		page.ask_erase(page.rows.keys()[0])
 		await shot("3_effacer" + suffix)
 		page.questions.close()
+		for id: String in page.rows:
+			if page.rows[id].item.kind == Bin.SAVE:
+				page.ask_erase(id)
+		await shot("3b_effacer_sauvegarde" + suffix)
+		page.questions.close()
 		page.ask_empty()
 		await shot("4_tout_vider" + suffix)
 		page.questions.close()
@@ -160,9 +182,11 @@ func _run() -> void:
 		await shot("7_jours" + suffix)
 		# Vide, puis comme avant.
 		DirAccess.rename_absolute(Bin.folder(), kept)
+		DirAccess.rename_absolute(Bin.game_folder(), kept + "-jeu")
 		screen.open("trash")
 		await shot("8_vide" + suffix)
 		DirAccess.rename_absolute(kept, Bin.folder())
+		DirAccess.rename_absolute(kept + "-jeu", Bin.game_folder())
 	root.remove_child(screen)
 	screen.free()
 	OS.set_environment("APPDATA", real)
