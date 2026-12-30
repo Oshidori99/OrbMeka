@@ -270,8 +270,8 @@ Vraies anciennes versions : essais.py --partie 9 (mondes_anciens.py). Images : t
 SAUVEGARDER QUAND ON VEUT, ET METTRE À JOUR UN MONDE (0.1.4)
 Que des ajouts : l'organisation des instances reste au numéro 1. Une version plus ancienne garde sans les lire les clés et les fichiers qu'elle ne connaît pas.
 - <instance>/sauvegardes-de-partie/<identifiant du monde>/<numéro>/ (#196, session_saves.gd) : l'ouverture et les 5 dernières sauvegardes de la partie. sauvegarde.json, écrit en
-  dernier : la liste des fichiers et leur empreinte ; contenu/<empreinte> : chaque fichier une seule fois. Refaites à chaque ouverture, à part des copies de sécurité, laissées de
-  côté par « Tout sauvegarder ». Jamais de monde.json ici. Jamais dans le dossier OrbMeka. Revenir en arrière passe par le même chemin qu'une copie de sécurité reprise (world_copies.gd).
+  dernier : la liste des fichiers et leur empreinte ; contenu/<empreinte> : chaque fichier une seule fois. Refaites à chaque ouverture, à part des copies de sécurité ; « Tout
+  sauvegarder » les laissera de côté à partir du prochain OrbMeka Bureau (le 0.3 les met dans le zip). Jamais de monde.json ici. Jamais dans le dossier OrbMeka. Revenir en arrière passe par le même chemin qu'une copie de sécurité reprise (world_copies.gd).
 - <monde>/temps.json (#456, world_time_file.gd) : l'heure et le jour, à part du joueur ; seulement dans une instance à vrais dossiers. joueur.json les garde aussi, avec la marque
   « temps_du_monde » : sans elle, une version plus ancienne a joué en dernier, et c'est l'heure de joueur.json qui compte.
 - <monde>/inventaire-repris.json (#260, world_update.gd) : l'inventaire, le carnet et la fiche des animaux qui attendent la première ouverture d'un monde mis à jour ; effacé une fois
