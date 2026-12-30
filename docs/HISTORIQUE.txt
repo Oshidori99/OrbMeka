@@ -1,6 +1,11 @@
 ORBMEKA — HISTORIQUE DES VERSIONS
 Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
+=== Thème « Enfin un jeu (presque) — Paramètres 6 : Sauvegarde et chargement » (0.1.4) ===
+
+0.1.4 — Sauvegarder quand tu veux, et mettre à jour un monde
+- (points écrits à la fin du code)
+
 === Thème « Enfin un jeu (presque) — Paramètres 5 : Launcher et PC » (0.1.3) ===
 
 0.1.3.11 — Le plein écran, et des formes au clic droit du pinceau
