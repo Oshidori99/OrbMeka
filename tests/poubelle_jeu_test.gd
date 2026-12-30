@@ -17,7 +17,7 @@ func _forget_old() -> void:
 			Essais.effacer(name)
 
 func _parts() -> Array:
-	return [_saves, _brushes, _qualities, _refused, _cut, _days_of_saves, _by_hand_too]
+	return [_saves, _brushes, _qualities, _refused, _cut, _days_of_saves, _too_many, _by_hand_too]
 
 # --- Outils ---
 
@@ -174,6 +174,30 @@ func _days_of_saves() -> void:
 	_open_again()
 	_open_again()
 	check(not _item("Plage").is_empty() and _item("Plage").days_left == -1, "« Jamais »: it stays")
+
+# Beaucoup de pinceaux : le plus ancien ne part que si la question l'a nommé.
+func _too_many() -> void:
+	_bench()
+	var words := "Il reste dans la Poubelle. La version 0.3 d'OrbMeka Bureau ne sait pas encore le montrer."
+	check(Bin.question(Bin.BRUSH) == words, "the question: " + Bin.question(Bin.BRUSH))
+	check(Bin.question(Bin.QUALITY) == words.replace("Il reste", "Elle reste").replace("encore le", "encore la"), Bin.question(Bin.QUALITY))
+	check(Bin.question(Bin.SAVE) == "Elle reste dans la Poubelle, effacée après 60 jours. La version 0.3 d'OrbMeka Bureau ne sait pas encore la montrer.", Bin.question(Bin.SAVE))
+	check(Bin.question(Bin.SAVE, 3).begins_with("Elles restent dans la Poubelle, effacées après 60 jours.") and Bin.question(Bin.SAVE, 3).ends_with("encore les montrer."), Bin.question(Bin.SAVE, 3))
+	Bin.put_brush(data, _brush("Modèle"))
+	var note := _read(_note_of(_item("Modèle")))
+	for number in range(2, Bin.SMALL_MOST + 1):
+		var folder := Bin.game_folder().path_join(str(number))
+		note.merge({"nom": "Vieux %d" % number, "date": Bin._now() - number, "cle": str(number)}, true)
+		Folders.write(folder.path_join(Bin.NOTE), note)
+		Folders.write(folder.path_join(note.dossier), {"forme": Brush.BOX})
+	check(Bin.put_brush(data, _brush("Sans question")) and Bin.items().size() == Bin.SMALL_MOST + 1, "nothing was said: nothing is erased")
+	var asked := Bin.question(Bin.BRUSH)
+	check(asked.ends_with(" Il y en a déjà 200 : « Vieux 200 », le plus ancien, sera effacé pour toujours."), asked)
+	check(Bin.put_brush(data, _brush("Avec question")) and _item("Vieux 200").is_empty() and not _item("Avec question").is_empty() and Bin.items().size() == Bin.SMALL_MOST + 1, "only the one the question named is erased")
+	check(Bin.put_brush(data, _brush("Encore")) and not _item("Vieux 199").is_empty(), "once only")
+	check(Bin.question(Bin.SAVE).ends_with("encore la montrer."), "saves are not counted with them")
+	Bin.set_days(0)
+	check(Bin.question(Bin.SAVE).begins_with("Elle reste dans la Poubelle. "), "« Jamais »: no days said")
 
 # Une note perdue, un genre d'une version plus récente, quelque chose glissé à côté.
 func _by_hand_too() -> void:

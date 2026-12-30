@@ -222,6 +222,41 @@ static func _back_home(place: String, note: Dictionary, to: Dictionary, sure := 
 # --- Ce que le jeu y met (0.1.4) ---
 
 const NOT_HERE := "Ce n'est pas dans une instance : impossible de le mettre à la Poubelle."
+# Un pinceau ou une qualité (quelques Ko) : le jeu ne les efface pas à leur jour (_waits) ; au-delà de tant, le plus ancien s'en va, et la question d'avant le nomme (question).
+const SMALL := [BRUSH, QUALITY]
+const SMALL_MOST := 200
+static var _told := ""
+
+# À montrer dans la question, avant de mettre count choses de ce genre à la Poubelle : les mêmes mots partout.
+static func question(kind: String, count := 1) -> String:
+	var many := count > 1
+	var he := kind == BRUSH
+	var words := ("Ils restent" if he else "Elles restent") if many else ("Il reste" if he else "Elle reste")
+	words += " dans la Poubelle"
+	if kind == SAVE and days() > 0:
+		words += ", effacée%s après %s" % ["s" if many else "", "1 jour" if days() == 1 else "%d jours" % days()]
+	words += ". La version 0.3 d'OrbMeka Bureau ne sait pas encore %s montrer." % ("les" if many else ("le" if he else "la"))
+	var last := _oldest_small() if kind in SMALL else {}
+	_told = "" if last.is_empty() else _id_of(last)
+	return words if last.is_empty() else words + " Il y en a déjà %d : « %s », le plus ancien, sera effacé pour toujours." % [SMALL_MOST, _name_of(last)]
+
+# Le plus ancien pinceau, ou la plus ancienne qualité, s'il y en a déjà SMALL_MOST ; sinon {}.
+static func _oldest_small() -> Dictionary:
+	if not on() or _names_at(game_folder()).size() < SMALL_MOST:
+		return {}
+	var small := _names().filter(func(name: String) -> bool: return name.begins_with(GAME)).map(_look).filter(func(found: Dictionary) -> bool: return found.sure and found.kind in SMALL and _shown(found))
+	if small.size() < SMALL_MOST:
+		return {}
+	return small.reduce(func(first: Dictionary, each: Dictionary) -> Dictionary: return each if _number(each.note.date) < _number(first.note.date) else first)
+
+# Une chose de plus y est arrivée : celle que la question a nommée s'en va, elle seule.
+static func _make_room(done: bool) -> bool:
+	var id := _told
+	_told = ""
+	if done and not id.is_empty():
+		_erase(id)
+		last_error = ""
+	return done
 
 # Une sauvegarde de partie que le joueur supprime (#196). data : le dossier de données de l'instance ; save_folder : le sien, dans SAVES ; info : {"monde": son nom, "id",
 # "version", "date", "taille"}. Faux (last_error) : elle est toujours à sa place. Dans la note, « monde » et pas « id » : elle n'est pas ce monde (world_shortcuts.gd).
@@ -242,7 +277,7 @@ static func put_quality(data: String, file: String, info: Dictionary) -> bool:
 	if path.is_empty() or not file.begins_with(data.path_join("parametres") + "/") or not FileAccess.file_exists(file):
 		return _said(NOT_HERE)
 	var note := {"genre": QUALITY, "nom": str(info.get("nom", file.get_file().get_basename())), "dans": str(info.get("dossier", ""))}
-	return _said(_alone(_put.bind(_from_game(note, path), ProjectSettings.globalize_path(file), "", Callable(), game_folder())))
+	return _make_room(_said(_alone(_put.bind(_from_game(note, path), ProjectSettings.globalize_path(file), "", Callable(), game_folder()))))
 
 # Un pinceau gardé (#521), tel qu'il s'écrit dans son fichier (brush.gd : _written) : tout ce qu'il faut pour refaire son image. inside : son dossier dans le jeu. Seulement
 # copié : c'est à la liste du jeu de l'enlever ensuite. Coupé entre les deux, il est aux deux endroits, jamais nulle part.
@@ -254,7 +289,7 @@ static func put_brush(data: String, brush: Dictionary, inside := "") -> bool:
 	var kept := brush.duplicate(true)
 	kept.erase("dossier")
 	var note := {"genre": BRUSH, "nom": name, "dans": inside, "dossier": load(SETTINGS_FILES).BrushFiles.safe(name) + ".json"}
-	return _said(_alone(_put_text.bind(_from_game(note, path), kept)))
+	return _make_room(_said(_alone(_put_text.bind(_from_game(note, path), kept))))
 
 static func _from_game(note: Dictionary, path: String) -> Dictionary:
 	return note.merged({"vient_de": path.trim_prefix(Instances.root + "/"), "creation": _born(path)}).merged(_whose(path))
@@ -1200,12 +1235,9 @@ static func tidy() -> void:
 		if item.size < 0 and not stopping:
 			measure(item.id)
 
-# Un pinceau ou une qualité (quelques Ko) : un OrbMeka Bureau qui ne les montre pas ne peut pas annoncer qu'ils partent. Le jeu les laisse donc à celui qui les montre, tant qu'il
-# n'y en a pas trop (0.1.4). Les sauvegardes de partie, plus lourdes : lui-même, à leur jour.
-const SMALL_MOST := 200
-
+# Un pinceau ou une qualité : un OrbMeka Bureau qui ne les montre pas ne peut pas annoncer qu'ils partent. Le jeu les laisse donc à celui qui les montre (0.1.4).
 static func _waits(found: Dictionary) -> bool:
-	return found.kind in [BRUSH, QUALITY] and not Instances.Desk.on() and _names_at(game_folder()).size() <= SMALL_MOST
+	return found.kind in SMALL and not Instances.Desk.on()
 
 static func _apply(found: Dictionary, verdict: String) -> void:
 	var note: Dictionary = found.note
