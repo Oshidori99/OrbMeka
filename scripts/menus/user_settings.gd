@@ -84,6 +84,10 @@ const SPECS := {
 	# 0.0.7.21 (demande de l'utilisateur) : en plus de la distance d'affichage (« +16 »), et non plus au total (far_distance,
 	# relu une fois des anciens fichiers : far_distance − view_distance).
 	"far_extra": {"label": "Distance lointaine (relief simplifié)", "unit": "zones de 8 m en plus", "default": 16.0, "min": 0.0, "max": 48.0, "step": 1.0, "plus": true},
+	# 0.1.4 (#156) : autour du joueur, ce qui peut tomber tombe ; plus loin, le sable attend en l'air. Pas une affaire de qualité d'image : hors de QUALITY_KEYS.
+	"terrain_distance": {"label": "Distance de mise à jour du terrain", "unit": "zones de 8 m", "default": 20.0, "min": 1.0, "max": 32.0, "step": 1.0},
+	# 0.1.4 (#197) : toutes les combien de minutes le monde s'enregistre tout seul (« autosave »).
+	"autosave_minutes": {"label": "Enregistrer toutes les", "unit": "minutes", "default": 1.0, "min": 1.0, "max": 60.0, "step": 1.0},
 	# 0.0.6.12 : images par seconde au plus (menus et jeu). Sans limite, la carte graphique calculait jusqu'à 240 images
 	# par seconde (plus de 500 sans synchronisation) et pouvait siffler ou grésiller ; 60 suffit et chauffe moins.
 	# 0.0.7.24 (demande de l'utilisateur) : résolution du rendu 3D (l'interface reste nette) ; moins = plus rapide, plus flou.
@@ -293,6 +297,8 @@ const CHOICES := {
 	"water_muffle": {"label": "Sons étouffés sous l'eau", "options": {"on": "Oui", "off": "Non"}, "default": "on"},
 	"cave_echo": {"label": "Écho dans les grottes", "options": {"on": "Oui", "off": "Non"}, "default": "on"},
 	# 0.1.1.2 (#415, demande de l'utilisateur) : le monde continue derrière le menu Échap (interrupteur dans la page Pause).
+	# 0.1.4 (#197, choix de l'utilisateur) : world_base.gd, autosave_mode.
+	"autosave": {"label": "Sauvegarde automatique", "options": {"on": "Oui", "no_pause": "Oui, sauf dans le menu Échap", "off": "Non"}, "default": "on"},
 	"pause_continues": {"label": "Le jeu continue pendant la pause", "options": {"on": "Oui", "off": "Non"}, "default": "off"},
 }
 # Ton de chaque humain avant 0.0.3.22 (mêmes valeurs que former_skin dans character_preview.gd).
@@ -308,7 +314,7 @@ const DEFAULT_PATH := "user://settings.json"
 # Taille de référence du texte courant dans le thème : Taille du texte / 18 = facteur des polices.
 const BASE_TEXT_PX := 18.0
 const FILES := {"general": "parametres-generaux.json", "video": "video.json", "character": "personnage.json", "attributes": "attributs.json"}
-const GENERAL_KEYS := ["ambience_on", "ambience_volume", "animals_on", "animals_volume", "auto_secure_old", "cave_echo", "character_on", "character_volume", "death_items", "effects_on", "effects_volume", "hide_old_worlds", "master_on", "master_volume", "menu_on", "menu_volume", "mouse_sensitivity", "music_on", "music_volume", "pause_continues", "scroll_speed", "text_detail", "water_muffle", "world_shelves"]
+const GENERAL_KEYS := ["ambience_on", "ambience_volume", "animals_on", "animals_volume", "auto_secure_old", "autosave", "autosave_minutes", "cave_echo", "character_on", "character_volume", "death_items", "effects_on", "effects_volume", "hide_old_worlds", "master_on", "master_volume", "menu_on", "menu_volume", "mouse_sensitivity", "music_on", "music_volume", "pause_continues", "scroll_speed", "text_detail", "water_muffle", "world_shelves"]
 const CONTROLS_FILE := "controles.json"
 # 0.0.4.14 : titres réduits. Choix à l'ouverture (last, expanded, collapsed) : sans effet depuis la 0.1.2.1, gardé pour les versions d'avant.
 const MENUS_FILE := "menus.json"
@@ -323,6 +329,8 @@ var menu_folded: Array = []
 var quality_hint_done := false
 # 0.1.2.2 : l'appareil qui joue le son (nom donné par l'ordinateur ; vide : celui de l'ordinateur), gardé dans menus.json.
 var sound_output := ""
+# 0.1.4 (#507) : la fenêtre du jeu à sa dernière fermeture (full_screen.gd) : x, y, largeur, hauteur, agrandie, ecran ; {} : jamais notée.
+var window_place: Dictionary = {}
 var values: Dictionary = {}
 var controls: Dictionary = {}
 var control_options: Dictionary = {}
@@ -603,9 +611,12 @@ func _read_menus() -> void:
 	quality_hint_done = quality_hint_done or data.get("qualite_conseillee", false) == true
 	if data.get("sortie_son") is String and not _sound_chosen:
 		sound_output = data.sortie_son
+	if data.get("fenetre") is Dictionary and not _window_noted:
+		window_place = data.fenetre
 
 # L'appareil vient du joueur, pas du fichier.
 var _sound_chosen := false
+var _window_noted := false
 
 func _note_unread(name: String, look: Dictionary) -> void:
 	if look.has("held"):
@@ -620,7 +631,7 @@ func _menus_known() -> bool:
 	return last_error.is_empty()
 
 func _write_menus() -> bool:
-	return _menus_known() and _write_over(menus_path(), {"open_mode": menu_open_mode, "folded": menu_folded, "qualite_conseillee": quality_hint_done, "sortie_son": sound_output}, [])
+	return _menus_known() and _write_over(menus_path(), {"open_mode": menu_open_mode, "folded": menu_folded, "qualite_conseillee": quality_hint_done, "sortie_son": sound_output, "fenetre": window_place}, [])
 
 # 0.1.3.6 : ce qu'une version plus récente a ajouté à ce fichier reste. Revenir à celle-ci un moment n'efface pas ses réglages. known : ce que cette version
 # connaît, et a choisi de ne pas y mettre. {} : un autre programme tient ce fichier, rien ne doit s'écrire par-dessus.
@@ -646,6 +657,11 @@ func set_quality_hint_done() -> bool:
 func set_sound_output(device: String) -> bool:
 	sound_output = device
 	_sound_chosen = true
+	return _write_menus()
+
+func set_window_place(place: Dictionary) -> bool:
+	window_place = place
+	_window_noted = true
 	return _write_menus()
 
 func set_menu_folded(keys: Array) -> bool:

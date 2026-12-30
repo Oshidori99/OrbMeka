@@ -134,8 +134,17 @@ var ground_material: ShaderMaterial
 var lawn: Node3D
 var flat_ground_mesh: ArrayMesh
 var flat_ground_shape: BoxShape3D
-const AUTOSAVE_SECONDS := 45.0
+# 0.1.4 (#197, choix de l'utilisateur) : Paramètres > Généraux : « on », « no_pause » (pas en ouvrant le menu Échap) ou « off » (seulement les boutons) ; et toutes
+# les combien de minutes. Sur le Web, un changement s'enregistre toujours aussitôt.
+const AUTOSAVE_SECONDS := 60.0
+var autosave_mode := "on"
+var autosave_minutes := 1.0
+# 0.1.4 (#156) : zones de 8 m autour du joueur où ce qui peut tomber tombe ; plus loin, le sable attend en l'air (world_terrain.gd, set_terrain_distance).
+var terrain_distance := 20
 var save_error := ""
+
+func autosave_seconds() -> float:
+	return autosave_minutes * 60.0
 
 func _half_zones() -> int:
 	return TestTerrain.half_zones_for(generation_options)
