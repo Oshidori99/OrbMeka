@@ -231,37 +231,37 @@ func _check_links() -> void:
 
 func _check_look() -> void:
 	var path := from_base("regard")
-	install(path, NEXT)
+	install(path, later)
 	make_page()
 	page._copies = Slow
 	var held := {}
 	Slow.before = func(what: String) -> void: held[what] = my_sign(path)
-	Folders.write(Copies.return_path(), {"version": NEXT, "mondes": {}, "lignes": {"x": {"id": "x"}}})
+	Folders.write(Copies.return_path(), {"version": later, "mondes": {}, "lignes": {"x": {"id": "x"}}})
 	var seen: Dictionary = page._look_at_worlds(current)
 	check(held == {"after_return": true, "at_risk": true} and seen.read and not seen.open and not my_sign(path), "before playing, the note is read with the place taken, then given back: " + str(held))
 	held.clear()
-	Folders.write(Copies.return_path(), {"version": NEXT, "mondes": {}, "lignes": {"x": {"id": "x"}}})
-	page.change_version(path, NEXT)
+	Folders.write(Copies.return_path(), {"version": later, "mondes": {}, "lignes": {"x": {"id": "x"}}})
+	page.change_version(path, later)
 	await idle()
 	await wait_for(func() -> bool: return page.thread == null and not page.moving)
-	check(held == {"after_return": true} and Instances.version_of(path) == NEXT and page.wrong.is_empty() and not my_sign(path), "the same before another version: " + str([held, page.wrong]))
+	check(held == {"after_return": true} and Instances.version_of(path) == later and page.wrong.is_empty() and not my_sign(path), "the same before another version: " + str([held, page.wrong]))
 	# Un monde n'a pas pu être regardé : même vers une version plus récente, la copie passe d'abord, et refuse.
 	page._copies = Copies
-	check(not page._look_at_worlds(NEXT).needed, "a newer version: nothing to copy")
+	check(not page._look_at_worlds(later).needed, "a newer version: nothing to copy")
 	var base: String = world_named(path, "Vallée").folder.path_join("monde.json")
 	var words := text(base)
 	var pid := hold(base)
-	seen = page._look_at_worlds(NEXT)
+	seen = page._look_at_worlds(later)
 	OS.kill(pid)
 	await wait_for(func() -> bool: return FileAccess.open(base, FileAccess.READ) != null)
-	check(seen.needed and seen.risk.is_empty() and not Copies.before_launch(page.worlds_index, NEXT, seen.risk) and Copies.last_error.contains("utilisé par un autre programme") and text(base) == words, "unless a world could not be looked at: " + Copies.last_error)
+	check(seen.needed and seen.risk.is_empty() and not Copies.before_launch(page.worlds_index, later, seen.risk) and Copies.last_error.contains("utilisé par un autre programme") and text(base) == words, "unless a world could not be looked at: " + Copies.last_error)
 	page._copies = Slow
 	# Un autre programme prend la place juste avant.
-	Folders.write(Copies.return_path(), {"version": NEXT, "mondes": {}, "lignes": {"x": {"id": "x"}}})
+	Folders.write(Copies.return_path(), {"version": later, "mondes": {}, "lignes": {"x": {"id": "x"}}})
 	held.clear()
 	var window := window_in(path, 77)
-	page._read_note_of(path, Instances.index_of(path), NEXT)
-	seen = page._look_at_worlds(NEXT)
+	page._read_note_of(path, Instances.index_of(path), later)
+	seen = page._look_at_worlds(later)
 	check(held.is_empty() and seen.open and FileAccess.file_exists(Copies.return_path()), "somebody else is there: the note waits")
 	window = null
 	close_page()
