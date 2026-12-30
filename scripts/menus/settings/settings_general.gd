@@ -6,6 +6,10 @@ const GENERAL_PAGES := {
 	"Textes": ["reglage_textes", {
 		"Textes": {"keys": ["text_detail"], "help": ["", "Détail des explications.", "Quantité de détails dans les explications : − l'essentiel, + tout."]},
 	}],
+	# 0.1.4 (#197)
+	"Sauvegarde": ["reglage_sauvegarde", {
+		"Sauvegarde": {"keys": ["autosave", "autosave_minutes"], "help": ["", "Le monde ouvert s'enregistre tout seul, ou non.", "Oui : régulièrement, en ouvrant le menu Échap et en changeant de fenêtre. Oui, sauf dans le menu Échap : ouvrir ce menu n'enregistre rien. Non : seulement avec les boutons du menu Échap, et en fermant le jeu avec la croix de la fenêtre."]},
+	}],
 	# 0.0.8.1 (#205) : choix proposé à la création d'un monde ; chaque monde garde le sien (Paramètres → Monde).
 	"Survie": ["reglage_survie", {
 		"Survie": {"keys": ["death_items"], "help": ["", "Objets à la mort, pour les nouveaux mondes.", "En Survie, quand la vie tombe à 0 : les objets portés tombent sur place (à récupérer, ils restent au sol) ou on les garde. Ce choix est proposé à la création d'un monde ; chaque monde garde ensuite le sien, modifiable dans Paramètres → Monde en partie."]},
@@ -14,6 +18,25 @@ const GENERAL_PAGES := {
 		"Mondes": {"keys": ["hide_old_worlds", "world_shelves", "auto_secure_old"], "help": ["", "Liste des mondes : anciens mondes, dossiers sécurisés.", "Ancien monde : son terrain ou ses animaux sont d'une version plus ancienne que ceux du jeu. Cacher : ils n'apparaissent plus dans « Par défaut », sauf ceux que vous y ramenez. Dossiers sécurisés : trois listes dans Mes mondes (Par défaut, Sécurisés, Versions sécurisées) et des sous-dossiers ; les mondes mis en sécurité sont rangés à part, hors de portée des anciennes versions du jeu. Ranger : avec les dossiers, les anciens mondes vont tout seuls dans « Versions sécurisées », sauf ceux ramenés dans « Par défaut » (exceptions)."]},
 	}],
 }
+
+# 0.1.4 (#197, choix de l'utilisateur) : les minutes, seulement si le monde s'enregistre tout seul ; sinon, ce qu'on risque.
+const AUTOSAVE_OFF := "Rien ne s'enregistre tout seul : un plantage fait perdre tout depuis ta dernière sauvegarde (menu Échap).\nFermer le jeu avec la croix de la fenêtre enregistre quand même."
+const AUTOSAVE_WEB := "Dans un navigateur, chaque changement s'enregistre toujours aussitôt, quel que soit ce choix : un onglet se ferme sans prévenir."
+var autosave_note: Control
+
+func _build_autosave() -> void:
+	autosave_note = _setting_note("autosave", AUTOSAVE_WEB if OS.has_feature("web") else AUTOSAVE_OFF, "launcher_info" if OS.has_feature("web") else "launcher_panneau_orange")
+	_refresh_autosave()
+
+func _refresh_autosave() -> void:
+	if autosave_note == null:
+		return
+	var off: bool = choice_values.get("autosave", settings.values.autosave) == "off"
+	autosave_note.visible = off or OS.has_feature("web")
+	# Le trait au-dessus de la ligne aussi.
+	var line: Control = setting_resets.autosave_minutes.get_parent()
+	line.visible = not off
+	line.get_parent().get_child(line.get_index() - 1).visible = not off
 
 # 0.1.3.4 (#441) : dans une instance, les propriétés des dossiers remplacent « Dossiers sécurisés » et « Ranger les anciens mondes ».
 const INSTANCE_WORLDS := ["reglage_mondes", {
@@ -59,6 +82,7 @@ func _want_desk_return(on: bool) -> void:
 
 func _build_general_section(parent: Node) -> void:
 	_build_category_pages("general", GENERAL_PAGES.merged({"Mondes": INSTANCE_WORLDS}, true) if real_folders else GENERAL_PAGES)
+	_build_autosave()
 	if GameDoor.on():
 		_build_desk_page()
 	_common_note(parent)

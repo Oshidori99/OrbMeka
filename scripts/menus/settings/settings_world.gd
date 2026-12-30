@@ -74,6 +74,10 @@ func _refresh_world_section() -> void:
 	for choice in death_items_buttons:
 		death_items_buttons[choice].set_pressed_no_signal(choice == death)
 
+# Définie dans settings_attributes.gd : la distance de modification dépend du mode (0.1.4, #129).
+func _game_mode_changed() -> void:
+	pass
+
 func set_world_time_option(key: String, choice: String) -> void:
 	if current_world_id.is_empty():
 		return
@@ -117,6 +121,7 @@ func set_world_game_mode(game_mode: String) -> void:
 		if is_instance_valid(active_world):
 			active_world.creative_used = Catalog.creative_used(catalog.find_world(current_world_id))
 			active_world.set_game_mode(game_mode, true)
+			_game_mode_changed()
 	else:
 		settings_message.text = catalog.last_error
 	_refresh_world_section()

@@ -6,7 +6,7 @@ const Settings = preload("res://scripts/menus/user_settings.gd")
 const Controls = preload("res://scripts/menus/controls.gd")
 const PAGES := {
 	"world": ["Partie", "Jour et nuit"],
-	"general": ["Textes", "Survie", "Mondes"],
+	"general": ["Textes", "Sauvegarde", "Survie", "Mondes"],
 	"video": ["Écran", "Qualité", "Distances", "Herbe et ombres", "Images par seconde", "Animaux", "Lumière", "Carte", "Menus"],
 	"sound": ["Volumes", "Appareil", "Sous l'eau et en grotte"],
 	"controls": ["Souris", "Toutes les touches", "Mouvements", "Blocs", "Inventaire", "Vitesses", "Raccourcis", "Modes"],

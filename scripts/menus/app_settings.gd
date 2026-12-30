@@ -11,6 +11,9 @@ func _store_world_attributes() -> void:
 func _refresh_character_cards() -> void:
 	pass
 
+func _refresh_autosave() -> void:
+	pass
+
 func _add_setting_row(parent: Node, key: String) -> void:
 	# 0.0.9.3 : barre à deux poignées (début et fin), ses deux réglages ensemble.
 	if UserSettings.RANGES.has(key):
@@ -60,7 +63,7 @@ Défaut : %s · %s à %s" % [spec.label, spec.unit, default_text, UserSettings.f
 	slider.value_changed.connect(func(value: float):
 		# 0.0.8.101 : en mode par défaut, le curseur s'arrête au bord du rouge.
 		if attribute and is_instance_valid(active_world):
-			var clamped := UserSettings.clamp_attribute(key, value, active_world.developer_mode)
+			var clamped := UserSettings.clamp_attribute(key, value, active_world.developer_mode, _in_creative())
 			if not is_equal_approx(clamped, value):
 				slider.set_value_no_signal(clamped)
 				value = clamped
@@ -224,8 +227,13 @@ func _set_choice(key: String, option: String) -> void:
 		choice_buttons[key][each].set_pressed_no_signal(each == option)
 	if key in ["character", "skin"]:
 		_refresh_character_cards()
+	elif key == "autosave":
+		_refresh_autosave()
 
 func _set_default(key: String) -> void:
+	# 0.1.4 (#129) : grisée en Survie, la portée gardée pour le Créatif aussi (« Tout réinitialiser »).
+	if key in UserSettings.REACH_KEYS and is_instance_valid(active_world) and settings.world_attributes_active and _shown_value(key) != settings.values[key]:
+		settings.values[key] = UserSettings.default_of(key)
 	if UserSettings.CHOICES.has(key):
 		_set_choice(key, UserSettings.choice_default(key))
 	else:
@@ -234,6 +242,29 @@ func _set_default(key: String) -> void:
 		# 0.0.9.3 : une barre à deux poignées : son début aussi.
 		if UserSettings.RANGES.has(key):
 			_set_default(UserSettings.RANGES[key].start)
+
+# 0.1.4 : une phrase juste sous la ligne d'un réglage, avec une image. text : comme _explanation.
+func _setting_note(key: String, text: Variant, image := "") -> HBoxContainer:
+	var line: Control = setting_resets[key].get_parent()
+	var note := HBoxContainer.new()
+	_sep(note, 10)
+	line.get_parent().add_child(note)
+	line.get_parent().move_child(note, line.get_index() + 1)
+	if not image.is_empty():
+		var picture := TextureRect.new()
+		picture.texture = MenuImages.texture(image)
+		picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		picture.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		_min_size(picture, Vector2(40, 34))
+		picture.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		note.add_child(picture)
+	_explanation(note, text)
+	var label: Control = note.get_child(-1)
+	label.theme_type_variation = "OrbNote"
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	return note
 
 # Pas de la barre : fin pour les petites plages (mètres), plus large pour les millisecondes.
 static func _slider_step(spec: Dictionary) -> float:
@@ -266,6 +297,16 @@ const ATTRIBUTE_TRACK_HEIGHT := 8.0
 
 func _attribute_developer() -> bool:
 	return not is_instance_valid(active_world) or active_world.developer_mode
+
+# 0.1.4 (#129) : la distance de modification se règle dans un monde en Créatif.
+func _in_creative() -> bool:
+	return is_instance_valid(active_world) and active_world.game_mode == Catalog.GAME_CREATIVE
+
+# Ce que montre un champ : le réglage ; en Survie, les portées qui servent vraiment (5 m), pas celles gardées pour le Créatif.
+func _shown_value(key: String) -> float:
+	if key in UserSettings.REACH_KEYS and is_instance_valid(active_world):
+		return UserSettings.clamp_attribute(key, settings.values[key], active_world.developer_mode, _in_creative())
+	return settings.values[key]
 
 # 0.0.8.102 (l'utilisateur : « sur les côtés c'est rouge, à l'intérieur couleur normale ») : la barre d'un attribut n'a
 # plus sa piste ni son remplissage habituels (orange à gauche du curseur) ; une piste dessinée derrière elle
@@ -366,7 +407,7 @@ func _add_setting_category(parent: Node, category: String, data: Dictionary) -> 
 
 func _fill_settings() -> void:
 	for key in setting_fields:
-		setting_fields[key].text = UserSettings.field_text(key, settings.values[key])
+		setting_fields[key].text = UserSettings.field_text(key, _shown_value(key))
 		_sync_slider(key)
 	for key in choice_buttons:
 		_set_choice(key, settings.values[key])
@@ -402,7 +443,7 @@ func _autosave_quality(preset: bool) -> void:
 # En changeant de page : une saisie refusée (« abc ») ne reste pas cachée, elle bloquerait l'enregistrement de tout le reste.
 func _restore_fields() -> void:
 	for key in setting_fields:
-		setting_fields[key].text = UserSettings.field_text(key, settings.values[key])
+		setting_fields[key].text = UserSettings.field_text(key, _shown_value(key))
 		shown_texts[key] = setting_fields[key].text
 		_sync_slider(key)
 	if settings_message.text == settings.last_error:
@@ -412,7 +453,7 @@ func _restore_fields() -> void:
 func _apply_to_game() -> void:
 	if not is_instance_valid(active_world):
 		return
-	active_world.player.apply_settings(settings.world_values(active_world.developer_mode))
+	active_world.player.apply_settings(settings.world_values(active_world.developer_mode, _in_creative()))
 	active_world.apply_text_scale(_text_scale())
 	active_world.set_coordinates_visible(settings.values.show_coords == "on")
 	active_world.set_map_options(settings.values)
@@ -427,6 +468,12 @@ func _apply_to_game() -> void:
 	active_world.set_underground_shade(settings.values.underground_shade)
 	active_world.set_simple_ground(settings.values.quality in ["ultra", "performance"])
 	active_world.set_grass_density(settings.values.grass_density)
+	# 0.1.4 (#156) : seulement si elle a changé : ce qui attendait en l'air peut se remettre à tomber.
+	if active_world.terrain_distance != int(settings.values.terrain_distance):
+		active_world.set_terrain_distance(int(settings.values.terrain_distance))
+	# 0.1.4 (#197)
+	active_world.autosave_mode = settings.values.autosave
+	active_world.autosave_minutes = float(settings.values.autosave_minutes)
 	active_world.update_terrain_view(true)
 	active_world.update_zones(active_world.player_coordinates())
 	active_world.player.crouch_toggle = settings.control_options.crouch_mode == "toggle"

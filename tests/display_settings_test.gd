@@ -40,6 +40,48 @@ func panels_fit(app: Control, tag: String) -> void:
 			print("OVERFLOW: ", page_name, " ", rect, " in ", view)
 	check(ok, "every panel stays inside the window " + tag)
 
+# 0.1.4 (#156, #197) : distance de mise à jour du terrain, sauvegarde automatique : montrées, enregistrées, et données tout de suite au monde ouvert.
+func _check_terrain_and_autosave(fixture: String) -> void:
+	var path := fixture.get_base_dir().path_join("sauvegarde.json")
+	var app: Control = load("res://scenes/main.tscn").instantiate()
+	app.settings = Settings.new(path)
+	app.catalog = load("res://scripts/world/world_catalog.gd").new(path + ".worlds")
+	var item: Dictionary = app.catalog.create_world("Sable", "9")
+	root.add_child(app)
+	current_scene = app
+	app.show_page("settings")
+	app.show_settings_section("general")
+	app.show_settings_page("Sauvegarde")
+	var minutes: Control = app.setting_fields.autosave_minutes.get_parent()
+	check(app.choice_buttons.autosave.on.button_pressed and minutes.is_visible_in_tree() and app.setting_fields.autosave_minutes.text == Settings.number_text(1.0) and not app.autosave_note.visible, "autosave: yes, every minute at first")
+	app.choice_buttons.autosave.no_pause.pressed.emit()
+	check(app.settings.values.autosave == "no_pause" and minutes.visible and not app.autosave_note.visible, "except in the Escape menu: the minutes stay")
+	app.choice_buttons.autosave.off.pressed.emit()
+	check(app.settings.values.autosave == "off" and not minutes.visible and app.autosave_note.is_visible_in_tree() and app.autosave_note.get_child(-1).text == app.AUTOSAVE_OFF, "no: no minutes, and what it risks")
+	check(Settings.new(path).values.autosave == "off", "saved")
+	app.reset_setting("autosave")
+	check(app.settings.values.autosave == "on" and minutes.visible and not app.autosave_note.visible, "↻: yes again")
+	app.show_settings_section("video")
+	app.show_settings_page("Distances")
+	var spec: Dictionary = Settings.SPECS.terrain_distance
+	check(app.setting_sliders.terrain_distance.is_visible_in_tree() and app.setting_fields.terrain_distance.text == Settings.number_text(20.0) and spec.min == 1.0 and spec.max == 32.0, "terrain distance next to the view distance: 20, from 1 to 32")
+	var names: Array = app.setting_sliders.terrain_distance.get_parent().get_parent().find_children("*", "RichTextLabel", true, false).map(func(label: RichTextLabel) -> String: return label.text)
+	check(names.any(func(text: String) -> bool: return text.contains("jusqu'où on voit") and text.contains("attend en l'air")), "and the page says the difference")
+	app.open_world(item.id)
+	var world: Node = app.active_world
+	check(world.terrain_distance == 20 and world.autosave_mode == "on" and world.autosave_minutes == 1.0, "the open world has them")
+	app.pause_game()
+	app.pause_settings_button.pressed.emit()
+	app.setting_sliders.terrain_distance.value = 6.0
+	app.setting_sliders.autosave_minutes.value = 15.0
+	app.choice_buttons.autosave.no_pause.pressed.emit()
+	check(world.terrain_distance == 6 and world.autosave_mode == "no_pause" and world.autosave_minutes == 15.0 and world.autosave_seconds() == 900.0, "changed while playing: at once")
+	check(app.settings.values.quality == Settings.choice_default("quality"), "the terrain distance is not a matter of quality")
+	app.return_to_worlds()
+	root.remove_child(app)
+	app.queue_free()
+	await process_frame
+
 func _run() -> void:
 	var fixture := Essais.du_test("display_settings").path_join("reglages.json")
 	var settings := Settings.new(fixture)
@@ -148,5 +190,6 @@ func _run() -> void:
 	root.remove_child(app)
 	app.queue_free()
 	await process_frame
+	await _check_terrain_and_autosave(fixture)
 	print("RESULT: %d display/mouse checks, %d failures" % [checks, failures])
 	quit(0 if failures == 0 else 1)

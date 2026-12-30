@@ -20,6 +20,50 @@ func check(ok: bool, label: String) -> void:
 		failures += 1
 		push_error("FAIL: " + label)
 
+# 0.1.4 (#129) : la distance de modification : 1 à 20 m en Créatif et en mode développeur, 5 m en Survie ; le choix du Créatif n'est pas perdu.
+func _check_reach(app: Control, settings: RefCounted) -> void:
+	for key: String in Settings.REACH_KEYS:
+		check(Settings.clamp_attribute(key, 12.0, false) == 5.0 and Settings.clamp_attribute(key, 12.0, false, true) == 12.0 and Settings.clamp_attribute(key, 50.0, false, true) == 20.0 and Settings.clamp_attribute(key, 12.0, true) == 12.0, "%s: free in Creative and developer mode, 5 m in Survival" % key)
+	check(Settings.clamp_attribute("jump_height", 5.0, false, true) == Settings.clamp_attribute("jump_height", 5.0, false), "Creative opens nothing else")
+	var world: Dictionary = app.catalog.create_world("Distance", "7")
+	app.catalog.set_game_mode(world.id, Catalog.GAME_CREATIVE)
+	app.open_world(world.id)
+	var player = app.active_world.player
+	app.pause_game()
+	app.pause_settings_button.pressed.emit()
+	app.settings_tabs.attributes.pressed.emit()
+	app.show_settings_page("Blocs")
+	check(player.break_reach == 5.0 and app.setting_sliders.break_reach.editable and not app.setting_sliders.break_ms.editable and app.setting_sliders.break_reach.get_meta("no_red"), "Creative world: 5 m at first, the two distances can be set, not the rest")
+	check(app.reach_note.get_child(-1).text == app.REACH_NOTES.creative and app.attributes_gate_text.text.contains("distance de modification"), "and the page says so")
+	app.setting_sliders.break_reach.value = 12.0
+	app.setting_fields.place_reach.text = "8"
+	app.apply_user_settings()
+	check(player.break_reach == 12.0 and player.place_reach == 8.0 and float(app.catalog.find_world(world.id).attributes.break_reach) == 12.0, "used at once, saved with the world")
+	app.show_settings_section("world")
+	app.set_world_game_mode(Catalog.GAME_SURVIVAL)
+	app.show_settings_section("attributes")
+	app.show_settings_page("Blocs")
+	check(player.break_reach == 5.0 and player.place_reach == 5.0 and app.setting_fields.break_reach.text == Settings.number_text(5.0) and app.setting_sliders.break_reach.value == 5.0, "Survival: 5 m, shown too")
+	check(not app.setting_sliders.break_reach.editable and not app.setting_fields.place_reach.editable and app.setting_resets.break_reach.disabled and app.reach_note.get_child(-1).text == app.REACH_NOTES.survival and app.reach_note.is_visible_in_tree(), "greyed, and why")
+	app.setting_sliders.walk_forward.value = 5.2
+	check(player.break_reach == 5.0 and is_equal_approx(player.walk_forward, 5.2) and settings.values.break_reach == 12.0, "another attribute changed there: the Creative choice is kept")
+	app.return_to_worlds()
+	app.open_world(world.id)
+	player = app.active_world.player
+	check(player.break_reach == 5.0 and player.place_reach == 5.0, "reopened in Survival: 5 m")
+	app.set_world_game_mode(Catalog.GAME_CREATIVE)
+	check(player.break_reach == 12.0 and player.place_reach == 8.0, "Creative again: the chosen distances are back")
+	# Mode développeur en Survie : comme avant ; retour au mode par défaut : 5 m.
+	app.set_world_game_mode(Catalog.GAME_SURVIVAL)
+	app.confirm_game_developer_mode()
+	check(player.break_reach == 12.0 and app.setting_sliders.break_reach.editable and app.reach_note.get_child(-1).text == app.REACH_NOTES.developer, "developer mode: free in Survival too, as before")
+	app.return_game_default_mode()
+	check(player.break_reach == 5.0, "default mode, Survival: 5 m again")
+	app.reset_all_settings()
+	app.set_world_game_mode(Catalog.GAME_CREATIVE)
+	check(player.break_reach == 5.0 and settings.values.break_reach == 5.0, "everything reset: the kept distance too")
+	app.return_to_worlds()
+
 func _run() -> void:
 	root.size = Vector2i(1280, 720)
 	# Règles.
@@ -118,6 +162,7 @@ func _run() -> void:
 	check(Catalog.new(fixture + ".worlds").find_world(fresh.id).attributes.has("walk_back"), "saved in worlds.json")
 	var copy: Dictionary = app.catalog.duplicate_world(fresh.id)
 	check(copy.get("attributes", {}).has("walk_back"), "a copy keeps the attributes")
+	await _check_reach(app, settings)
 	root.remove_child(app)
 	app.queue_free()
 	await process_frame
