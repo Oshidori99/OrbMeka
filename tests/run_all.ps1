@@ -36,6 +36,20 @@ function Stop-OwnedTest($process) {
  [array]::Reverse($ownedIds)
  foreach ($ownedId in $ownedIds) { Stop-Process -Id $ownedId -Force -ErrorAction SilentlyContinue }
 }
+function Test-Elsewhere([string]$name) {
+ # Le même test, lancé à part dans ce dossier du projet (deux run_all : déjà refusé, plus bas) : chacun viderait le dossier d'essai de l'autre (.godot/essais/tests/<nom>).
+ $mine = @($running | ForEach-Object { [int]$_.Process.Id })
+ foreach ($other in @(Get-CimInstance Win32_Process -Filter "Name LIKE 'Godot%'" -ErrorAction SilentlyContinue)) {
+  if ($mine -contains [int]$other.ProcessId -or $other.CommandLine -notmatch ('tests[/\\]'+[regex]::Escape($name)+'(\s|"|$)')) { continue }
+  # Une autre copie du projet a ses dossiers à elle ; « --path . » : lequel, on ne le sait pas.
+  if ($other.CommandLine -match '--path\s+(?:"([^"]+)"|(\S+))') {
+   $place = "$($Matches[1])$($Matches[2])".Replace('/','\').TrimEnd('\')
+   if ([System.IO.Path]::IsPathRooted($place) -and $place -ne $root) { continue }
+  }
+  return $true
+ }
+ return $false
+}
 $mutex = [System.Threading.Mutex]::new($false,'Local\OrbMeka-TestRunner')
 $locked = $false
 $running = @()
@@ -62,6 +76,7 @@ try {
  $queue = [System.Collections.Queue]::new($tests)
  $results = @()
  $aborted = $false
+ $waiting = @{}
  $peakCpu = 0.0
  $peakMemory = 0.0
  while ($queue.Count -gt 0 -or $running.Count -gt 0) {
@@ -82,6 +97,13 @@ try {
   }
   while ($queue.Count -gt 0 -and $running.Count -lt $limit -and $load.Memory -lt $MaxMemoryPercent) {
    $test = $queue.Dequeue()
+   if (Test-Elsewhere $test.Name) {
+    # Il attend, après les autres ; toujours pas libre au bout du temps d'un test : pas lancé.
+    if (-not $waiting.ContainsKey($test.Name)) { $waiting[$test.Name] = Get-Date }
+    if (((Get-Date)-$waiting[$test.Name]).TotalSeconds -lt $TimeoutSeconds) { $queue.Enqueue($test); break }
+    $results += [pscustomobject]@{ Name=$test.Name; Ok=$false; Detail='Déjà en cours ailleurs : pas lancé.' }
+    continue
+   }
    $out = Join-Path $logs ($test.BaseName + '.out.txt')
    $err = Join-Path $logs ($test.BaseName + '.err.txt')
    $process = Start-Process -FilePath $Godot -ArgumentList '--headless','--path',('"'+$root+'"'),'--script',('res://tests/'+$test.Name) -WindowStyle Hidden -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
