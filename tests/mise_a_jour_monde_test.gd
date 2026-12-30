@@ -561,6 +561,9 @@ func _check_menu(folders: bool) -> void:
 	var world: Node = app.active_world
 	check(world != null and world.held_file.is_empty(), "%s: no file held (%s)" % [kind, world.held_file if world != null else "closed"])
 	check(world.notebook.is_done("hache") and world.notebook.is_done("cuire") and not world.notebook.is_done("pioche") and world.notebook_seen and world.notebook_opened and not world.notebook_reminder.visible, "%s: the notebook came, nothing more is ticked" % kind)
+	# Les objets reçus cochent leurs cases sans rien dire : leur message chasserait celui-ci.
+	world.inventory.changed.emit()
+	check(world.notice == "Ton inventaire et ton carnet de « Vieux » sont là. Ce qui ne tient pas est à tes pieds. 1 objet inconnu de cette version est gardé de côté.", "%s: and the game says it (%s)" % [kind, world.notice])
 	var met: Dictionary = world.animals.meetings
 	check(met.keys() == ["renard"] and met.renard.premier_jour == 36 and met.renard.vus == 4 and met.renard.repas == {"noisette": 2, "pomme": 1} and met.renard.get("monde") == "Vieux", "%s: what was noted about animals came (%s)" % [kind, met])
 	check(world.world_map.waypoints_to_array().is_empty() and world.day_count == 0, "%s: neither the map nor the day" % kind)
