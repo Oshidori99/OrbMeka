@@ -4,7 +4,20 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 === Thème « Enfin un jeu (presque) — Paramètres 6 : Sauvegarde et chargement » (0.1.4) ===
 
 0.1.4 — Sauvegarder quand tu veux, et mettre à jour un monde
-- (points écrits à la fin du code)
+- Menu Échap : « Sauvegarder », « Sauvegarder et quitter » et « Quitter sans sauvegarder » (avant : un seul bouton, « Retour aux mondes »). Il dit aussi depuis quand ton monde est sauvegardé. Les deux boutons pour quitter ramènent à l'accueil ; F1 va toujours à « Mes mondes », en enregistrant.
+- « Quitter sans sauvegarder » : ton monde revient comme il était avant d'ouvrir ce menu. Tu peux aussi remonter plus loin, au début de la partie ou à une de tes 5 dernières sauvegardes. L'écran dit d'abord combien de minutes de jeu tu perds. Pour ne rien perdre, choisis la première ligne, « en ouvrant ce menu ».
+- Sauvegarde automatique (Paramètres, Paramètres généraux, Sauvegarde) : « Oui », « Oui, sauf dans le menu Échap » ou « Non », et toutes les 1 à 60 minutes (avant : toujours, toutes les 45 secondes ; maintenant, toutes les minutes au départ). Même sur « Non », ton monde s'enregistre quand tu le quittes avec F1 ou la croix de la fenêtre. Dans un navigateur, chaque changement s'enregistre toujours.
+- « Mettre à jour ce monde », un nouveau bouton dans « Mes mondes » (le globe entouré de flèches), pour un monde d'une génération plus ancienne : il crée un nouveau monde avec la même graine et le terrain d'aujourd'hui. Ton inventaire, ton carnet de route et ta fiche des animaux viennent avec toi. Tes constructions, la carte et les animaux restent dans l'ancien monde, qui ne change pas du tout.
+- La fiche d'un animal rencontré dans un autre monde dit lequel : « Première rencontre : jour 37, dans « Ma cabane » ».
+- Qualités vidéo à toi (Paramètres, Vidéo, Qualité) : crée-en autant que tu veux, avec un nom, à côté d'« Équilibré » et de « Beauté » ; renomme-les, range-les dans des dossiers, supprime-les. Un changement ne s'enregistre dedans qu'avec le bouton « Enregistrer dans… » (avant : une seule qualité « Personnalisé », qui est toujours là).
+- Inventaire plein en Survie : ce qui ne rentre plus tombe derrière toi, à ramasser. Terre, sable et pierre font un seul tas, avec leur nombre (avant : selon les cas, le reste était perdu, ou la pierre devenait des éclats). Si tu rouvres ce monde avec la 0.1.3.11, un très gros tas ne s'y ramasse qu'en partie ; le reste revient dans la 0.1.4.
+- Distance de modification (Paramètres, Attributs, Blocs) : en Créatif, tu choisis jusqu'où tu casses et tu poses, de 1 à 20 m (avant : 5 m, sauf en mode développeur). En Survie, toujours 5 m. Viser loin ne creuse plus à travers le sol (avant, au-delà de 16 m en mode développeur, tu pouvais creuser 8 m plus bas sans le voir).
+- Distance de mise à jour du terrain (Paramètres, Vidéo, Distances) : jusqu'où le sable et la terre tombent autour de toi, de 1 à 32 zones de 8 m, 20 au départ. Plus loin, le sable attend en l'air et descend quand tu t'approches, même après avoir rouvert le monde. L'eau, elle, coule comme avant.
+- Casser la pierre va 20 % plus vite, pour toutes les pierres, à la main comme avec un outil : 8 secondes au lieu de 10 pour la pierre. Tes outils s'usent autant qu'avant.
+- La fenêtre du jeu se rouvre là où tu l'as laissée, à la même taille, sur le même écran, agrandie si elle l'était (Windows ; avant : toujours au milieu, à la taille de départ). Si cet écran n'est plus là, elle revient sur le principal.
+- Un pinceau gardé que tu supprimes (Alt + B) va à la Poubelle, comme une qualité vidéo ou une sauvegarde laissée de côté (avant : effacé pour de bon). OrbMeka Bureau 0.3 ne sait pas encore les montrer ni les remettre ; c'est prévu pour le prochain. Dans un navigateur et dans les anciennes versions du jeu, supprimer reste définitif.
+- L'heure et le jour d'un monde s'enregistrent à part de ton personnage, pour préparer le jeu à plusieurs. Rien ne change pour toi.
+- Paramètres : les boutons et les curseurs répondent tout de suite (avant : une petite attente à chaque clic, et à chaque cran d'un curseur).
 
 === Thème « Enfin un jeu (presque) — Paramètres 5 : Launcher et PC » (0.1.3) ===
 

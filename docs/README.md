@@ -5,7 +5,25 @@ Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sou
 D'abord la série en cours, version par version ; puis le guide (« Lancer et choisir un monde »). Séries d'avant : [0.1.3](anciennes-versions/0.1.3.md) · [0.1.2](anciennes-versions/0.1.2.md) · [0.1.1](anciennes-versions/0.1.1.md) · [0.0.9](anciennes-versions/0.0.9.md) · [0.0.8](anciennes-versions/0.0.8.md) · [0.0.7](anciennes-versions/0.0.7.md) · [0.0.6](anciennes-versions/0.0.6.md) · [0.0.5](anciennes-versions/0.0.5.md) · [0.0.4](anciennes-versions/0.0.4.md) · [0.0.3](anciennes-versions/0.0.3.md) · [0.0.2](anciennes-versions/0.0.2.md). En deux lignes par version : [HISTORIQUE.txt](HISTORIQUE.txt).
 
 ## 0.1.4 — Sauvegarder quand tu veux, et mettre à jour un monde
-(section écrite à la fin du code)
+Demandes de l'utilisateur (#196, #197, #260, #488, #129, #156, #515, #516, #507, #521, #456). Première version de la série 0.1.4. La génération du terrain et les animaux ne changent pas. Aucun fichier du joueur ne change de place :
+pas de panneau d'attention, et les numéros d'organisation restent les mêmes. OrbMeka Bureau reste en 0.3 ; ce qui est prêt pour le prochain est noté dans #521. Point par point : HISTORIQUE.txt ; fichiers ajoutés : ORGANISATION.txt, partie 0.1.4.
+- **Sauvegardes de la partie** (world/session_saves.gd, menus/pause_saves.gd ; #196) : l'ouverture et les 5 dernières, chaque fichier gardé une seule fois. « Quitter sans sauvegarder » propose celle d'avant le menu Échap (choix de l'utilisateur,
+  30.12), ou celle qu'on vient d'y demander. Le retour vise l'adresse où la partie s'enregistre, jamais un autre dossier au même identifiant : tout est préparé à côté, ce qui part va à la Poubelle, le monde change en dernier. Fermer le jeu pendant ce
+  temps : le retour finit d'abord. 200 Mo restent toujours libres sur le disque. Durée du retour : 0,7 à 4 s pour 70 zones, 37 s pour 2000.
+- **Sauvegarde automatique** (#197) : `autosave` et `autosave_minutes`, dans les réglages généraux. « Non » garde les boutons, F1, la croix et « à bout de forces ». Web : chaque changement s'enregistre toujours.
+- **Mettre à jour ce monde** (world/world_update.gd ; #260) : l'inventaire, le carnet et la fiche des animaux attendent dans inventaire-repris.json, donnés une seule fois à la première ouverture. Survie : mains, poches et sacs ; Créatif : la grille aussi.
+  « vient_de » garde l'ancien monde (#522). Essayé avec les inventaires de 17 anciennes versions.
+- **L'heure à part du joueur** (world/world_time_file.gd ; #456) : temps.json ; joueur.json la garde aussi pour les anciennes versions.
+- **Qualités vidéo** (menus/video_qualities.gd, settings/settings_qualities.gd ; #488) : un fichier par qualité, dans de vrais dossiers, relus à chaque fois.
+- **Inventaire plein** (items/ground_items.gd, world/world_terrain.gd ; #515) : un tas par matière compte pour un seul objet au sol. Écrit en poignées ordinaires pour la 0.1.3.11, 1000 au plus, le reste dans « tas_au_sol ».
+- **Portée jusqu'à 20 m** (#129) : trois zones solides autour du joueur au-delà de 16 m, deux sinon. On ne vise plus jamais à travers un sol visible (avant, le mode développeur pouvait creuser 8 m plus bas).
+- **Distance du terrain** (terrain/smooth_terrain.gd ; #156) : au loin, ce qui devrait tomber attend, 8192 endroits au plus, gardés dans objets.json (« sable_en_attente », 34 Ko au pire).
+- **Pierre 20 % plus rapide** (#516) : `STONE_WEAR` garde l'usure d'avant.
+- **La fenêtre à sa place** (scenes/first.tscn, menus/first_window.gd, menus/window_place.gd ; #507) : une première scène minuscule place la fenêtre avant de lire le jeu, puis ouvre start.tscn ; sans elle, on la verrait sauter.
+- **Poubelle du jeu** (launcher/trash_bin.gd ; #521) : pinceaux, qualités vidéo et sauvegardes de partie vont dans contenu-du-jeu/, à part : OrbMeka Bureau 0.3 prendrait une sauvegarde de partie pour un monde.
+
+Limites connues : un inventaire repris peut arriver en double (jamais se perdre) si son fichier ne peut pas s'effacer, puis que la 0.1.3.11 enregistre ce monde ; un très gros tas ne se ramasse qu'en partie dans la 0.1.3.11 ; branches, fruits et petits
+cailloux ne se visent pas au-delà de 8 à 16 m ; la distance du terrain ne concerne pas l'eau ; OrbMeka Bureau 0.3 ne montre pas ce qu'on supprime en jouant.
 
 ## Lancer et choisir un monde
 1. Dans Godot : **F5** (scenes/start.tscn). En jeu exporté : OrbMeka.exe. L'écran de départ, ou bureau : **Instances** (Windows), **Launcher**, **Jouer** (l'accueil du jeu), **Rapport de plantage**, **Poubelle** (Windows).
