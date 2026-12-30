@@ -369,9 +369,9 @@ def arreter(boite, numero_):
 
 
 def publie(version):
-    """Le vrai programme publié : celui que garde OrbMeka Bureau sur ce PC, seulement lu ; ou .godot/essais/bureaux-publies/<version>/, sorti du zip de sa Release."""
+    """Le vrai programme publié : .godot/essais/bureaux-publies/<version>/, sorti du zip de sa Release ; ou celui que garde OrbMeka Bureau sur ce PC, seulement lu."""
     chez_le_joueur = Path(os.environ["APPDATA"]) / "Godot/app_userdata/OrbMeka-bureau/programme/versions"
-    for ou in (chez_le_joueur, ESSAIS / "bureaux-publies"):
+    for ou in (ESSAIS / "bureaux-publies", chez_le_joueur):
         if (ou / version / PROGRAMME).exists():
             return ou / version / PROGRAMME
     raise RuntimeError(f"OrbMeka-Bureau.exe {version} n'est pas sur ce PC : OrbMeka-Bureau-{version}.zip, de sa Release, à ouvrir dans {ESSAIS / 'bureaux-publies' / version}")

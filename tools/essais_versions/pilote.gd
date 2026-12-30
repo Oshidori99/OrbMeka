@@ -100,6 +100,8 @@ func state() -> Dictionary:
 	if app() == null:
 		return result
 	var game := app()
+	var window := get_tree().root
+	result.merge({"mots": OS.get_cmdline_user_args(), "leger": game.settings.is_light() if game.settings.has_method("is_light") else null, "fenetre": [window.position.x, window.position.y, window.size.x, window.size.y, window.mode]})
 	result.merge({"page": game.page, "personnage": game.settings.values.get("character", ""), "message": game.list_message.text, "sous_la_liste": game.world_line.text})
 	if game.page == "copies_question":
 		result.question = [game.question_message.text] + words(game.question_choices)
@@ -112,8 +114,15 @@ func state() -> Dictionary:
 	if is_instance_valid(game.active_world):
 		var world: Node = game.active_world
 		result.monde = {"nom": world.world_name, "graine": world.terrain_seed, "dossier": world.save_folder, "ou": [world.player.global_position.x, world.player.global_position.y, world.player.global_position.z], "personnage": world.player.character,
-			"creuses": world.terrain.changes.size()}
+			"creuses": world.terrain.changes.size(), "jour": world.day_count, "heure": world.day_time, "attend": world.terrain.get("waiting_count"), "tombe": world.terrain.unstable.size(), "sable": sand(world),
+			"mode": world.game_mode, "inventaire": world.inventory.to_dict(), "au_sol": world.ground.to_array() if is_instance_valid(world.ground) else []}
 	return result
+
+# Le sable ajouté par le joueur : combien de grains, le plus bas et le plus haut.
+func sand(world: Node) -> Array:
+	var kind: int = load("res://scripts/terrain/smooth_terrain.gd").SAND
+	var rows: Array = world.terrain.changes.keys().filter(func(point: Vector3i) -> bool: return world.terrain.materials.get(point, -1) == kind and world.terrain.solid(point)).map(func(point: Vector3i) -> int: return point.y)
+	return [rows.size(), rows.min(), rows.max()] if not rows.is_empty() else [0, 0, 0]
 
 # --- Agir ---
 
@@ -149,6 +158,11 @@ func pick(called: String, link: bool) -> String:
 	if game.page != "worlds":
 		game.show_page("worlds")
 		await frames(2)
+	# Un monde rangé dans un dossier (« Versions sécurisées ») : la page y va.
+	for each: Dictionary in game._tree().worlds if not link and game.has_method("_tree") and game.get("real_folders") else []:
+		if each.name == called:
+			game._show_worlds(each.id, "", true)
+			await frames(3)
 	for index in range(game.world_list.item_count):
 		var entry := str(game.world_list.get_item_metadata(index))
 		var tip: String = game.world_list.get_item_tooltip(index)
@@ -182,6 +196,13 @@ func _do(action: Dictionary) -> String:
 			app().show_page("worlds")
 			await frames(3)
 		"attendre_monde":
+			# oui : ce que répond le joueur si le jeu demande avant d'ouvrir (un monde d'une version plus récente) ; la question est dans « dit_avant ».
+			if action.has("oui"):
+				await wait_for(func() -> bool: return world_open() or app() != null and app().page == "copies_question")
+				if app() != null and app().page == "copies_question":
+					said = app().question_message.text
+					if not press(app().question_choices, action.oui):
+						return "pas de bouton « %s » : %s" % [action.oui, words(app().question_choices)]
 			if not await wait_for(world_open):
 				return "aucun monde ouvert : %s" % [state()]
 			await frames(20)
@@ -193,6 +214,8 @@ func _do(action: Dictionary) -> String:
 			app().show_page("create")
 			app().name_field.text = action.nom
 			app().seed_field.text = str(int(action.graine))
+			if action.has("mode"):
+				app().set_create_game_mode(action.mode)
 			app().create_named_world()
 			if not await wait_for(world_open):
 				get_tree().root.get_texture().get_image().save_png(place.path_join("rate.png"))
@@ -231,10 +254,85 @@ func _do(action: Dictionary) -> String:
 			world._apply_terrain({Vector3i(roundi(at.x / step), roundi(world.terrain.height_at(at.x, at.z) / step), roundi(at.z / step)): [load("res://scripts/terrain/smooth_terrain.gd").DUG, -1]})
 			world.player.global_position = Vector3(at.x + 2.0, world.terrain.height_at(at.x + 2.0, at.z) + 1.0, at.z)
 			await frames(10)
+		"heure":
+			# Comme le joueur la règle ; jour : 0, le premier.
+			var world: Node = app().active_world
+			if not world.set_day(int(action.jour) + 1) or not world.set_clock(int(action.h), int(action.m)):
+				return "l'heure ne se règle pas"
+			await frames(5)
+		"distance":
+			# 0.1.4 (#156) : en zones de 8 m.
+			app().active_world.set_terrain_distance(int(action.zones))
+			await frames(3)
+		"aller":
+			var world: Node = app().active_world
+			world.player.global_position = Vector3(action.x, world.terrain.height_at(action.x, action.z) + 1.0, action.z)
+			await frames(int(action.get("images", 60)))
+		"sable":
+			# Un bloc de sable en l'air, à 4 m du sol.
+			var world: Node = app().active_world
+			var smooth := load("res://scripts/terrain/smooth_terrain.gd")
+			var low := Vector3i(roundi(action.x / smooth.STEP), roundi(world.terrain.height_at(action.x, action.z) / smooth.STEP) + 8, roundi(action.z / smooth.STEP))
+			var block := {}
+			for index in range(6 * 3 * 5):
+				block[low + Vector3i(index % 6, (index / 6) % 3, index / 18)] = [smooth.ADDED, smooth.SAND]
+			world._apply_terrain(block)
+			await frames(int(action.get("images", 120)))
+		"donner":
+			# Dans l'inventaire du joueur, comme s'il les ramassait.
+			for each: Dictionary in action.objets:
+				var given: Dictionary = {"objet": each.objet, "pile": each.pile.map(func(one: Dictionary) -> Dictionary: return one.duplicate())} if each.has("pile") else {"objet": each.objet, "nombre": int(each.nombre)}
+				if app().active_world.inventory.add(given) != load("res://scripts/items/inventory.gd").count(given):
+					return "« %s » n'entre pas" % each.objet
+			await frames(3)
+		"tas":
+			# 0.1.4 (#515) : ce qui ne rentre plus dans l'inventaire, derrière le joueur.
+			if app().active_world.put_behind({"objet": action.objet, "nombre": int(action.nombre)}, 0, app().active_world.player.global_position + Vector3.UP) != int(action.nombre):
+				return "pas tout au sol"
+			await frames(60)
+		"ramasser":
+			# Autant de fois R en visant cet objet au sol.
+			var world: Node = app().active_world
+			for time in int(action.fois):
+				var index := -1
+				for at in world.ground.entries.size():
+					if world.ground.entries[at].item.objet == action.objet:
+						index = at
+						break
+				if index < 0:
+					return "plus de « %s » au sol" % action.objet
+				if not world.pick_up({"collider": world.ground.bodies[index], "position": world.ground.entries[index].position}):
+					return "« %s » ne se ramasse pas" % action.objet
+				await frames(2)
+		"mettre_a_jour":
+			# 0.1.4 (#260) : « Mettre à jour ce monde », puis « Créer ». couper : tué juste après la création, avant la première ouverture.
+			var wrong := await pick(action.nom, false)
+			if not wrong.is_empty():
+				return wrong
+			wrong = await click(app().update_button)
+			if not wrong.is_empty() or app().page != "create":
+				return wrong if not wrong.is_empty() else "pas la page de création : %s" % app().list_message.text
+			said = app().name_field.text
+			app().create_named_world()
+			if action.get("couper", false):
+				OS.kill(pid)
+			if not await wait_for(world_open):
+				return "monde pas ouvert : %s" % [state()]
+			await frames(20)
+		"sable_pose":
+			if not await wait_for(func() -> bool: return world_open() and app().active_world.terrain.unstable.is_empty(), 20000):
+				return "le sable tombe encore"
+			await frames(5)
 		"quitter_monde":
+			# 0.1.4 (#196) : F1 mène toujours à « Mes mondes » ; bouton : « Sauvegarder et quitter », du menu Échap, qui mène à l'accueil.
+			var choices: Variant = app().get("pause_saves")
+			if choices != null and not action.get("bouton", false):
+				app().return_to_worlds()
+				await frames(3)
+				return ""
 			app().pause_game()
 			await frames(3)
-			return await click(app().pause_leave_button)
+			return await click(app().pause_leave_button if choices == null else choices.save_leave_button)
 		"renommer":
 			var wrong := await pick(action.nom, false)
 			if not wrong.is_empty():
@@ -253,6 +351,55 @@ func _do(action: Dictionary) -> String:
 			await frames(2)
 			wrong = await click(app().delete_confirm_button)
 			return wrong if app().page == "worlds" else app().delete_message.text
+		"reglages":
+			# Paramètres → Vidéo → Qualité. choix : [[réglage, option]…] ; faire : une qualité du joueur, avec les réglages du moment ; prendre : la choisir (0.1.4, #488).
+			app().show_page("settings")
+			app().show_settings_section("video")
+			app().show_settings_page("Qualité")
+			await frames(3)
+			for each: Array in action.get("choix", []):
+				app()._choose(each[0], each[1])
+				await frames(2)
+			if action.has("creer"):
+				app().quality_folder = ""
+				if not str(action.dossier).is_empty():
+					app().qualities.make_folder("", action.dossier)
+					app().qualities.read_all()
+					app()._enter_quality_folder(action.dossier)
+				app()._ask_quality("nouvelle")
+				app().quality_field.text = action.creer
+				app().commit_quality_name()
+			if action.has("prendre"):
+				app().take_quality(action.prendre)
+			await frames(3)
+			var now: Dictionary = app().settings.values
+			said = JSON.stringify({"message": app().settings_message.text, "choisie": app().settings.named_shown() if "named" in app().settings else null, "modifiee": app().quality_modified() if app().has_method("quality_modified") else null,
+				"perso": app().settings.custom_quality, "qualite": now.quality, "reglages": app().settings._quality_part(now)})
+			app().show_page("worlds")
+			await frames(3)
+		"dupliquer":
+			var wrong := await pick(action.nom, false)
+			if not wrong.is_empty():
+				return wrong
+			app().duplicate_selected_world()
+			await frames(10)
+			await wait_for(at_rest)
+			said = app().list_message.text
+		"remettre":
+			# Dans la Poubelle du bureau.
+			screen().open("trash")
+			var bin: Control = screen().trash_page
+			await frames(5)
+			await wait_for(func() -> bool: return not bin.busy and not bin._measuring)
+			var found: Array = bin.rows.values().filter(func(row: Dictionary) -> bool: return row.item.name == action.nom)
+			if found.size() != 1:
+				return "%d fois « %s » dans la Poubelle" % [found.size(), action.nom]
+			bin.restore(found[0].item.id)
+			await frames(5)
+			await wait_for(func() -> bool: return not bin.busy)
+			await frames(5)
+			said = bin.status.text if bin.get("status") != null else ""
+			return str(bin.wrong) if bin.get("wrong") else ""
 		"enlever_raccourci":
 			var wrong := await pick(action.nom, true)
 			if not wrong.is_empty():

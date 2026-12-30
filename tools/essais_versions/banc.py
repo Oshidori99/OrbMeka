@@ -140,8 +140,8 @@ def preparer(version):
 
 
 def _photographier():
-    """Le code du dépôt au début de l'essai : quelqu'un l'écrit peut-être en ce moment."""
-    place = sur(CODES / ACTUEL)
+    """Le code du dépôt au début de l'essai : quelqu'un l'écrit peut-être en ce moment. Avec les boîtes : CODES ne change que pour une version de plus."""
+    place = sur(BOITES / ACTUEL)
     effacer(place)
     if A_LA_PLACE:
         shutil.copytree(preparer(A_LA_PLACE), place)
@@ -459,6 +459,8 @@ COURTS = {}
 
 def essai(nom, versions=None, attend="", court=""):
     def garde(fonction):
+        # Deux essais du même nom : le second prendrait la place du premier, sans rien dire.
+        assert nom not in ESSAIS_FAITS, nom
         ESSAIS_FAITS[nom] = (fonction, versions)
         if attend:
             A_ACTIVER[nom] = attend

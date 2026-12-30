@@ -1,12 +1,13 @@
-# Partie 10 du banc (essais.py --partie 10), 0.1.3.11 (#451, #497) : les raccourcis de mondes avec les VRAIS programmes : OrbMeka Bureau 0.3 publié, le jeu 0.1.3.10 et le jeu
-# 0.1.3.11. D'abord, à refaire dès que le jeu change :  py -3.13 tools/essais_versions/fabriquer_jeu.py   (et une fois : fabriquer_jeu.py 0.1.3.10 --de v0.1.3.10)
+# Partie 10 du banc (essais.py --partie 10), 0.1.3.11 (#451, #497) : les raccourcis de mondes avec les VRAIS programmes : OrbMeka Bureau 0.3 publié, le jeu 0.1.3.10, qui ne les
+# connaît pas, le jeu 0.1.3.11 publié, et celui du dépôt. D'abord, à refaire dès que le jeu change :  py -3.13 tools/essais_versions/fabriquer_jeu.py   ; et une fois :
+# fabriquer_jeu.py 0.1.3.10 --de v0.1.3.10   et   fabriquer_jeu.py 0.1.3.11 --publie <dossier du zip sorti>
 # Dans tous ces essais, « A » (Aventure) est l'instance du vrai monde, « B » (Famille) celle du raccourci.
-# - « porte » : le bureau fait le raccourci dans B en 0.1.3.10, la 0.1.3.10 y joue, B passe en 0.1.3.11 : on ouvre, on change, on revient ; puis B recule et revient encore.
+# - « porte » : le bureau fait le raccourci dans B en 0.1.3.10, la 0.1.3.10 y joue, B passe à la version du dépôt : on ouvre, on change, on revient ; puis B recule et revient encore.
 # - « porte-coupee » : la croix pendant la visite, puis le programme tué à chaque moment du passage A ↔ B.
 # - « porte-vrai-monde » : raccourci enlevé ; vrai monde renommé, jeté, repris.
 # - « porte-versions » : A et B dans des versions du jeu différentes, dans les deux sens ; A déjà ouverte, B prise pendant la visite.
-# OrbMeka-Bureau.exe : celui du zip publié, posé dans .godot/essais/lot-0-1-3-11/jeu/bureau-0.3/. Deux choses à la place du joueur ou d'Internet : les versions du jeu sont
-# posées dans l'instance au lieu d'être téléchargées, et « 0.1.3.12 » n'est qu'un numéro écrit dans une fiche.
+# OrbMeka-Bureau.exe : celui du zip publié (bureaux.py : publie). Deux choses à la place du joueur ou d'Internet : les versions du jeu sont
+# posées dans l'instance au lieu d'être téléchargées, et « 9.9 » n'est qu'un numéro écrit dans une fiche.
 # Le reste est vrai : pilote.gd est ajouté aux programmes par un fichier override.cfg posé à côté d'eux, et appuie sur leurs vrais boutons. Bureau de Windows à part : rien à
 # l'écran du joueur, ni souris, ni son (override.cfg).
 # RACCOURCIS_JEUX (variable de Windows) : un autre dossier de jeux que celui de fabriquer_jeu.py.
@@ -15,16 +16,19 @@ from contextlib import contextmanager
 
 import banc
 from banc import *
+import bureaux
 from bureaux import BureauAPart, PROGRAMME, arreter, en_vie
 from fabriquer_jeu import PROGRAMMES
 
 NOMS_ICI = ["porte", "porte-coupee", "porte-vrai-monde", "porte-versions"]
 JEUX = Path(os.environ.get("RACCOURCIS_JEUX") or PROGRAMMES)
-BUREAU = ESSAIS / "lot-0-1-3-11" / "jeu" / "bureau-0.3" / PROGRAMME
-AVANT, ICI = "0.1.3.10", "0.1.3.11"
+# La dernière sans raccourcis ; la dernière publiée ; celle du dépôt.
+AVANT, PUBLIEE, ICI = "0.1.3.10", "0.1.3.11", NOUVELLE
 PILOTE = Path(__file__).resolve().parent / "pilote.gd"
 # Une valeur, avec --garder : « Mes mondes » en images, sombre et clair, dans le dossier pilote/ de la boîte de « porte ».
 IMAGES = os.environ.get("RACCOURCIS_IMAGES", "")
+
+VIDE = "ERROR: Parse JSON failed. Error at line 0: Unknown error getting token"
 
 
 class Vrai:
@@ -72,7 +76,8 @@ class Vrai:
 class Chez:
     """Un joueur dans sa boîte : le bureau publié à sa place, deux instances, et les jeux."""
     def __init__(self, boite, la):
-        for source in (BUREAU, *(JEUX / v / "OrbMeka.exe" for v in (AVANT, ICI))):
+        BUREAU = bureaux.publie("0.3")
+        for source in (BUREAU, *(JEUX / v / "OrbMeka.exe" for v in (AVANT, PUBLIEE, ICI))):
             if not source.exists():
                 raise RuntimeError(f"il manque {source} : voir en haut de raccourcis.py")
         self.boite, self.la = boite, la
@@ -89,7 +94,8 @@ class Chez:
         self.vus = set()
         self.lus = set()
         self.env = {k: v for k, v in os.environ.items() if not k.upper().startswith(("ORBMEKA", "RACCOURCIS"))}
-        for nom in ("local", "Utilisateur"):
+        # Desktop : « Réparer » y cherche son raccourci ; sans lui, le moteur écrit une erreur.
+        for nom in ("local", "Utilisateur", "Utilisateur/Desktop"):
             (boite.place / nom).mkdir(exist_ok=True)
         self.env.update({"APPDATA": str(boite.place), "LOCALAPPDATA": str(boite.place / "local"), "USERPROFILE": str(boite.place / "Utilisateur"), "ESSAI_PILOTE": self.pilotes.as_posix()})
 
@@ -160,7 +166,7 @@ class Chez:
         """Le launcher de l'instance, puis « Jouer » à une autre version : l'instance y passe, le jeu s'ouvre. Rend le jeu, et les questions posées avant."""
         self._memoire()
         bureau.demande("jouer_version", instance=instance.as_posix(), version=version, attendre=False)
-        questions, debut = [], time.time()
+        questions, debut, encore = [], time.time(), 0.0
         while time.time() - debut < 120:
             jeu = self.nouveaux(False)
             if jeu:
@@ -168,11 +174,17 @@ class Chez:
                 return jeu, questions
             try:
                 dite = bureau.demande("etat").get("question", []) if bureau.vivant() else []
-                if dite:
+                # Rien qu'« Arrêter » : un travail en cours (la sauvegarde de tout) ; il se finit tout seul.
+                if dite and dite[-1] != "Arrêter":
                     questions.append(dite[0])
-                    # Dans l'ordre : où ranger les sauvegardes, puis jouer.
-                    mots = next(m for m in ("L'endroit proposé", "Jouer", "Continuer", "▶") if any(d.startswith(m) for d in dite[1:]))
+                    # Dans l'ordre : où ranger les sauvegardes, un monde joué dans une version plus ancienne, puis jouer.
+                    mots = next(m for m in ("L'endroit proposé", "Garder ce que je viens de jouer", "Jouer", "Continuer", "▶") if any(d.startswith(m) for d in dite[1:]))
                     bureau.demande("repondre", mots=mots)
+                    # Le choix d'un monde fait, le bureau 0.3 ne va pas plus loin : le joueur appuie encore une fois sur « Jouer ».
+                    encore = time.time() + 4 if mots.startswith("Garder") else 0.0
+                elif encore and time.time() > encore and bureau.vivant():
+                    encore = 0.0
+                    bureau.demande("jouer_version", instance=instance.as_posix(), version=version, attendre=False)
             except (RuntimeError, StopIteration) as erreur:
                 # Le bureau se ferme dès que le jeu s'ouvre, même au milieu d'une réponse.
                 if bureau.vivant():
@@ -223,6 +235,10 @@ class Chez:
             if empreinte not in self.lus:
                 self.lus.add(empreinte)
                 vues = [l.strip() for l in texte.splitlines() if "ERROR" in l]
+                if "/moteur/logs/" in journal.as_posix() and VIDE in vues:
+                    # Le bureau 0.3, déjà publié, lit parfois une petite note pendant que le jeu l'écrit (desk_guard.gd : _noted), puis la relit : sans suite.
+                    self.boite.note(f"{quand} : le bureau 0.3 a lu une note vide ({vues.count(VIDE)} fois), puis l'a relue")
+                    vues = [l for l in vues if l != VIDE]
                 self.boite.verifie(not vues, f"{quand} : aucune erreur dans {journal.relative_to(self.donnees).as_posix()} {vues[:3] or ''}".strip())
 
 
@@ -349,7 +365,7 @@ class Deux:
 
 @essai("porte", [ICI], court="ra")
 def porte(version, boite):
-    """1, 2 et 6 : fait par le bureau publié, porté par une 0.1.3.10, ouvert par la 0.1.3.11 : aller, changer, revenir, deux fois ; puis B recule en 0.1.3.10 et revient."""
+    """1, 2 et 6 : fait par le bureau publié, porté par une 0.1.3.10, ouvert par la version du dépôt : aller, changer, revenir, deux fois ; puis B recule en 0.1.3.10 et revient."""
     with chez(boite) as c:
         d = Deux(c, ICI, AVANT)
         bureau = d.raccourci()
@@ -536,9 +552,9 @@ def porte_vrai_monde(version, boite):
 
 @essai("porte-versions", [ICI], court="rv")
 def porte_versions(version, boite):
-    """5 : A en 0.1.3.10 et B en 0.1.3.11 (l'autre sens : « porte »), A plus récente ; puis A déjà ouverte par un autre programme, et B prise pendant la visite."""
+    """5 : A dans la dernière version publiée et B dans celle du dépôt (l'autre sens : « porte »), A plus récente ; puis A déjà ouverte par un autre programme, et B prise pendant la visite."""
     with chez(boite) as c:
-        d = Deux(c, AVANT, ICI)
+        d = Deux(c, PUBLIEE, ICI)
         d.raccourci().croix("le bureau, le raccourci fait")
         jeu = c.ouvrir_jeu(d.B, version)
         d.ligne(jeu.demande("mondes"))
@@ -546,8 +562,8 @@ def porte_versions(version, boite):
         # A plus ancienne : jamais ouverte avec une autre version ; une copie, ou OrbMeka Bureau.
         avant = c.photo()
         etat = jeu.demande("double_clic", nom="Plage")
-        boite.verifie(AVANT in etat["question"][0] and ICI in etat["question"][0] and "Le copier ici" in etat["question"] and etat["ici"] == d.B.as_posix(), f"A en {AVANT} : il ne s'ouvre pas, une question {etat['question']}")
-        d.bouge(avant, f"A en {AVANT}, la question", monde=False)
+        boite.verifie(PUBLIEE in etat["question"][0] and ICI in etat["question"][0] and "Le copier ici" in etat["question"] and etat["ici"] == d.B.as_posix(), f"A en {PUBLIEE} : il ne s'ouvre pas, une question {etat['question']}")
+        d.bouge(avant, f"A en {PUBLIEE}, la question", monde=False)
         jeu.demande("repondre", mots="Ouvrir OrbMeka Bureau")
         c.attend(True, "ouvert depuis la question").croix("OrbMeka Bureau, ouvert depuis la question")
         d.bouge(avant, "OrbMeka Bureau ouvert depuis la question", monde=False)
@@ -561,23 +577,23 @@ def porte_versions(version, boite):
         d.entier("copié ici", b={"mondes/Plage": 7, ou: 42})
         d.fermer(jeu, "B, la copie faite")
 
-        # A plus récente que le jeu de B : seule sa fiche est changée, à la main (la 0.1.3.12 n'existe pas encore).
+        # A plus récente que le jeu de B : seule sa fiche est changée, à la main.
         fiche = d.A / "instance.json"
         garde = fiche.read_bytes()
-        ecrire(fiche, lire(fiche) | {"version": "0.1.3.12"})
+        ecrire(fiche, lire(fiche) | {"version": "9.9"})
         jeu = c.ouvrir_jeu(d.B, version)
         jeu.demande("mondes")
         avant = c.photo()
         etat = jeu.demande("double_clic", nom="Plage")
-        boite.verifie("0.1.3.12" in etat["question"][0] and "Le copier ici" not in etat["question"] and etat["ici"] == d.B.as_posix(), f"A en 0.1.3.12 : ni ouvert, ni copié {etat['question']}")
-        d.bouge(avant, "A en 0.1.3.12", monde=False)
+        boite.verifie("9.9" in etat["question"][0] and "Le copier ici" not in etat["question"] and etat["ici"] == d.B.as_posix(), f"A en 9.9 : ni ouvert, ni copié {etat['question']}")
+        d.bouge(avant, "A en 9.9", monde=False)
         d.fermer(jeu, "B, A plus récente")
         fiche.write_bytes(garde)
 
-        # A passe en 0.1.3.11, par le bureau ; puis elle est ouverte ailleurs.
+        # A y passe aussi, par le bureau ; puis elle est ouverte ailleurs.
         bureau = c.ouvrir_bureau()
         c.poser_jeu(d.A, ICI)
-        d.fermer(c.passer(bureau, d.A, ICI, "A passe en 0.1.3.11")[0], "A en 0.1.3.11")
+        d.fermer(c.passer(bureau, d.A, ICI, f"A passe en {ICI}")[0], f"A en {ICI}")
         d.versions[d.A] = ICI
         autre = c.ouvrir_jeu(d.A, ICI, "A, ouverte par un autre programme")
         autre.demande("ouvrir", nom="Plage")
