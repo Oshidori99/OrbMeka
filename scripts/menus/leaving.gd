@@ -19,6 +19,9 @@ const LOST := "Si tu fermes quand même, ce que tu as fait depuis le dernier enr
 var app: Control
 # Les essais mettent la leur.
 var close := func() -> void: get_tree().quit()
+# Lancé depuis Godot (F5), pour essayer le jeu : le fermer n'ouvre jamais OrbMeka Bureau (demande de l'utilisateur, 30.12). Jamais vrai dans un
+# jeu exporté. Les essais, lancés par Godot eux aussi, le mettent à faux.
+var from_godot := OS.has_feature("editor")
 var _saved := false
 var _failed := false
 var _settled := false
@@ -181,6 +184,6 @@ func _finish() -> void:
 	set_process(false)
 	# Le joueur ferme, et tout est enregistré : la suite n'est jamais un plantage pour lui (0.1.3.10, #313).
 	CrashSign.finish()
-	if GameDoor.goes_back():
+	if not from_godot and GameDoor.goes_back():
 		GameDoor.open_desk()
 	close.call()

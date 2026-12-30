@@ -98,6 +98,9 @@ var text_scale := 1.0
 var right_tab := false
 # Le dossier ouvert (« » : aucun), et le pinceau choisi en train d'être rangé dans un dossier.
 var folder := ""
+# Le dossier sélectionné (un clic dessus), ouvert ou non : l'encadré gris le renomme et le supprime, à la place du pinceau. Il se libère dès
+# qu'on prend un pinceau ou qu'on change un réglage.
+var held := ""
 var putting := false
 # Les réglages des temporaires, à la place des pinceaux.
 var setting := false
@@ -190,6 +193,7 @@ func open(right := false) -> void:
 	said = ""
 	putting = false
 	setting = false
+	held = ""
 	right_tab = right
 	_chosen_seen = -1
 	_before = [gestures.title(), player.brush, gestures.as_survival]
@@ -213,6 +217,7 @@ func open(right := false) -> void:
 
 func _show() -> void:
 	_layer.visible = true
+	gestures.changed.connect(_let_go)
 	gestures.changed.connect(refresh)
 	refresh()
 	_arrange()
@@ -228,6 +233,7 @@ func close() -> void:
 	_hold.stop()
 	if gestures.changed.is_connected(refresh):
 		gestures.changed.disconnect(refresh)
+		gestures.changed.disconnect(_let_go)
 	gestures.save()
 	if _before[0] != gestures.title():
 		world.show_choice("Pinceau : " + gestures.title())
@@ -477,7 +483,7 @@ func _build_fixed() -> void:
 	var tools := _tools(_tools_box, 3)
 	for each: Array in [
 		["favori", "reglage_qualite", "Favori (Alt + molette)", _toggle_favorite],
-		["renommer", "pinceau_renommer", "Renommer le pinceau", func() -> void: _ask_name("renommer")],
+		["renommer", "pinceau_renommer", "Renommer le pinceau", func() -> void: _ask_name("renommer" if held.is_empty() else "dossier_renommer")],
 		["ranger", "pinceau_dossier", "Ranger le pinceau dans un dossier", _put_away],
 		["garder", "garder_encore", "Garder les changements", func() -> void: gestures.update_chosen()],
 		["nouveau_dossier", "pinceau_dossier_plus", "Un nouveau dossier", _ask_folder],
@@ -500,8 +506,10 @@ func _light_gear() -> void:
 
 # Ce que chaque bouton peut faire maintenant ; les autres restent à leur place, pâles.
 func _refresh_fixed() -> void:
-	var kept := gestures.chosen >= 0
-	var temporary := gestures.temp >= 0
+	# Un dossier sélectionné, ou un pinceau rangé dans un dossier fermé, qu'on ne voit pas : rien à changer sur le pinceau.
+	var on_folder := not held.is_empty()
+	var kept: bool = not on_folder and gestures.chosen >= 0 and (putting or gestures.saved[gestures.chosen].dossier == folder)
+	var temporary := not on_folder and gestures.temp >= 0
 	var busy := setting or putting
 	tiles.nouveau.tooltip_text = "Garder ce pinceau, avec un nom trouvé tout seul" + ("" if folder.is_empty() else ", dans « %s »" % folder)
 	tiles.nouveau.disabled = busy or gestures.saved.size() >= Brush.BRUSHES_MAX
@@ -509,13 +517,15 @@ func _refresh_fixed() -> void:
 	var liked: bool = kept and gestures.saved[gestures.chosen].favori
 	tiles.favori.disabled = busy or not kept
 	tiles.favori.show_state(false, liked or not kept)
-	tiles.renommer.disabled = busy or not kept and not temporary
+	tiles.renommer.disabled = busy or not kept and not temporary and not on_folder
+	tiles.renommer.tooltip_text = "Renommer le dossier « %s »" % held if on_folder else "Renommer le pinceau"
 	tiles.ranger.disabled = setting or not kept
-	tiles.garder.disabled = busy or not gestures.is_modified()
+	tiles.garder.disabled = busy or not kept or not gestures.is_modified()
 	tiles.nouveau_dossier.disabled = setting or gestures.folders.size() >= Brush.FOLDERS_MAX
-	tiles.supprimer.disabled = busy or not kept and not temporary
-	tiles.supprimer.tooltip_text = "Enlever ce temporaire" if temporary else ("Encore un clic : supprimer" if sure == "supprimer" else "Supprimer le pinceau (deux clics)")
-	_redden(tiles.supprimer, sure == "supprimer")
+	tiles.supprimer.disabled = busy or not kept and not temporary and not on_folder
+	var asked := sure in ["supprimer", "dossier_supprimer"]
+	tiles.supprimer.tooltip_text = "Enlever ce temporaire" if temporary else ("Encore un clic : supprimer" if asked else ("Supprimer le dossier « %s » (deux clics) ; ses pinceaux restent" % held if on_folder else "Supprimer le pinceau (deux clics)"))
+	_redden(tiles.supprimer, asked)
 	# Son image est dessinée (brush_tile.gd, GLYPHS) : pâle comme les autres.
 	tiles.garder.self_modulate.a = 0.4 if tiles.garder.disabled else 1.0
 	for id: String in FIXED:
@@ -839,6 +849,8 @@ func refresh() -> void:
 			folder = gestures.saved[gestures.chosen].dossier
 	if not folder in gestures.folders:
 		folder = ""
+	if not held in gestures.folders:
+		held = ""
 	tiles.clic_gauche.show_state(not right_tab)
 	tiles.clic_droit.show_state(right_tab)
 	if right_tab and _right_groups.is_empty():
@@ -1013,7 +1025,7 @@ func _refresh_place() -> void:
 func _refresh_strip() -> void:
 	var auto := gestures.is_plain()
 	var fixed := gestures.is_fixed()
-	var now := [auto, fixed, gestures.as_survival, _survival(), gestures.temps.map(func(each: Dictionary) -> String: return each.name), gestures.temp, gestures.minutes, setting, gestures.chosen, gestures.is_modified(), naming, sure, folder, putting, gestures.folders.duplicate(),
+	var now := [auto, fixed, gestures.as_survival, _survival(), gestures.temps.map(func(each: Dictionary) -> String: return each.name), gestures.temp, gestures.minutes, setting, gestures.chosen, gestures.is_modified(), naming, sure, folder, held, putting, gestures.folders.duplicate(),
 		gestures.saved.map(func(each: Dictionary) -> Array: return [each.nom, each.favori, each.dossier])]
 	if now == _strip_shown:
 		return
@@ -1035,16 +1047,19 @@ func _refresh_strip() -> void:
 	elif setting:
 		_strip_settings()
 	else:
-		_card("defaut", "pinceau_defaut", "Par défaut", "Toujours une seule sous-cellule, aux deux clics ; seules les actions se changent", _strip, func() -> void: gestures.choose(Brush.SINGLE)).show_state(fixed)
+		_card("defaut", "pinceau_defaut", "Par défaut", "Toujours une seule sous-cellule, aux deux clics ; seules les actions se changent", _strip, _take.bind(Brush.SINGLE)).show_state(fixed and held.is_empty())
 		if not _survival():
 			var switch := _card("survie", "pinceau_survie", "Survie", "Les limites de la Survie sur ce pinceau : 2 sous-cellules à la main, 8 avec un outil en pierre, décalé de 2 m au plus", _strip, _switch_survival)
 			switch.yes_no = true
 			switch.show_state(gestures.as_survival, gestures.as_survival)
-		_card("auto", "pinceau_auto", "Auto", "Le geste évident, selon ce qu'on vise et ce qu'on tient ; le clic droit a ses trois tailles", _strip, func() -> void: gestures.choose(-1)).show_state(auto)
+		_card("auto", "pinceau_auto", "Auto", "Le geste évident, selon ce qu'on vise et ce qu'on tient ; le clic droit a ses trois tailles", _strip, _take.bind(-1)).show_state(auto and held.is_empty())
 		var place: Node = _strip if folder.is_empty() else _open_folder()
 		if folder.is_empty():
 			for index in gestures.folders.size():
-				_folder_card("dossier_%d" % index, gestures.folders[index], "Ouvrir", place, _enter.bind(gestures.folders[index]))
+				if naming == "dossier_renommer" and held == gestures.folders[index]:
+					_name_box(place, held)
+				else:
+					_folder_card("dossier_%d" % index, gestures.folders[index], "Ouvrir", place, _enter.bind(gestures.folders[index]))
 		for index: int in gestures.inside(folder):
 			_brush_card(index, place)
 		for index in gestures.temps.size():
@@ -1076,16 +1091,35 @@ func _brush_card(index: int, parent: Node) -> void:
 	if chosen and naming == "renommer":
 		_name_box(parent, each.nom)
 		return
-	var card := _card(str(index), "pinceau_perso", each.nom, each.nom + ("\nFavori (Alt + molette)" if each.favori else ""), parent, func() -> void: gestures.choose(index))
+	var card := _card(str(index), "pinceau_perso", each.nom, each.nom + ("\nFavori (Alt + molette)" if each.favori else ""), parent, _take.bind(index))
 	card.star = each.favori
-	card.show_state(chosen)
+	card.show_state(chosen and held.is_empty())
 
 func _temp_card(index: int, parent: Node) -> void:
 	var name: String = gestures.temps[index].name
 	if index == gestures.temp and naming == "renommer":
 		_name_box(parent, name)
 		return
-	_card("temp_%d" % index, "pinceau_temporaire", name, name + "\nTemporaire : « Garder » pour ne pas le perdre", parent, func() -> void: gestures.choose(Brush.temp_id(index))).show_state(index == gestures.temp)
+	_card("temp_%d" % index, "pinceau_temporaire", name, name + "\nTemporaire : « Garder » pour ne pas le perdre", parent, _take.bind(Brush.temp_id(index))).show_state(index == gestures.temp and held.is_empty())
+
+# Un clic sur un pinceau. Celui qu'on a déjà en main, un dossier sélectionné : il redevient seulement celui de l'encadré gris, sans perdre
+# ce qu'on y a changé.
+func _take(which: int) -> void:
+	_forget()
+	var same := _in_hand() == which
+	if same and not held.is_empty():
+		held = ""
+		refresh()
+	else:
+		held = ""
+		gestures.choose(which)
+
+func _in_hand() -> int:
+	if gestures.is_fixed():
+		return Brush.SINGLE
+	if gestures.temp >= 0:
+		return Brush.temp_id(gestures.temp)
+	return gestures.chosen
 
 func _keep() -> void:
 	_forget()
@@ -1105,6 +1139,7 @@ func _add_temp() -> void:
 # L'engrenage : combien de temps un temporaire reste sans servir, et les enlever tous (en deux clics).
 func _set_up(on: bool) -> void:
 	setting = on
+	held = ""
 	putting = false
 	_forget()
 	refresh()
@@ -1128,10 +1163,10 @@ func _folder_card(id: String, name: String, help: String, parent: Node, pressed:
 	var inside := gestures.inside(name)
 	var card := _card(id, "pinceau_dossier", name, "%s « %s »" % [help, name], parent, pressed)
 	card.badge = str(inside.size())
-	card.show_state(inside.has(gestures.chosen))
+	card.show_state(name == held)
 	return card
 
-# Dans un dossier : un encadré, avec de quoi en sortir, le renommer et le supprimer.
+# Un dossier ouvert : un encadré, lui, puis ses pinceaux. Le renommer et le supprimer : dans l'encadré gris (demande de l'utilisateur).
 func _open_folder() -> Node:
 	var inset := PanelContainer.new()
 	inset.add_theme_stylebox_override("panel", UiTheme.inset_style(_colors, Vector2(6, 0)))
@@ -1141,11 +1176,9 @@ func _open_folder() -> Node:
 	if naming == "dossier_renommer":
 		_name_box(place, folder)
 		return place
-	_card("sortir", "pinceau_dossier_sortir", folder, "Sortir de « %s »" % folder, place, _leave_folder).spare = "←"
-	if not _asks_to_remove("dossier_supprimer", place, _remove_folder):
-		var tools := _tools(place, 1)
-		_chip("dossier_renommer", "pinceau_renommer", "", "Renommer le dossier", tools, func() -> void: _ask_name("dossier_renommer"))
-		_chip("dossier_supprimer", "touche_supprimer", "", "Supprimer le dossier (ses pinceaux restent)", tools, _remove_folder)
+	var card := _card("sortir", "pinceau_dossier_sortir", folder, ("Fermer « %s »" if held == folder else "Sélectionner « %s »") % folder, place, _leave_folder)
+	card.spare = "←"
+	card.show_state(held == folder)
 	return place
 
 # Où ranger le pinceau choisi : lui, une flèche, puis chaque dossier.
@@ -1162,6 +1195,8 @@ func _strip_folders_to_choose() -> void:
 func _chosen_id() -> String:
 	if setting:
 		return "reglages"
+	if not held.is_empty():
+		return "sortir" if held == folder else "dossier_%d" % gestures.folders.find(held)
 	if gestures.is_fixed():
 		return "defaut"
 	if gestures.is_plain():
@@ -1222,7 +1257,10 @@ func _is_sure(what: String) -> bool:
 
 func _remove() -> void:
 	naming = ""
-	if gestures.temp >= 0:
+	if not held.is_empty():
+		if _is_sure("dossier_supprimer"):
+			gestures.remove_folder(held)
+	elif gestures.temp >= 0:
 		gestures.remove_temp(gestures.temp)
 	elif _is_sure("supprimer"):
 		gestures.remove(gestures.chosen)
@@ -1244,22 +1282,26 @@ func _later() -> void:
 
 # --- Les dossiers ---
 
+# Un clic sur un dossier le sélectionne et l'ouvre ; un clic de plus le ferme, toujours sélectionné.
 func _enter(name: String) -> void:
+	_forget()
 	folder = name
-	sure = ""
+	held = name
 	refresh()
 	focus("sortir")
 
 func _leave_folder() -> void:
-	var was := gestures.folders.find(folder)
-	folder = ""
-	sure = ""
+	_forget()
+	if held == folder:
+		folder = ""
+	else:
+		held = folder
 	refresh()
-	focus("dossier_%d" % was)
+	focus(_chosen_id())
 
-func _remove_folder() -> void:
-	if _is_sure("dossier_supprimer"):
-		gestures.remove_folder(folder)
+func _let_go() -> void:
+	if naming != "dossier_renommer":
+		held = ""
 
 # Aucun dossier encore : en créer un d'abord.
 func _put_away() -> void:
@@ -1272,6 +1314,7 @@ func _put_away() -> void:
 
 # Un dossier de plus : à côté des autres, donc hors de celui qui est ouvert.
 func _ask_folder() -> void:
+	held = ""
 	if not putting:
 		folder = ""
 	_ask_name("nouveau_dossier")
@@ -1323,13 +1366,14 @@ func commit_name() -> void:
 			else:
 				after = _refused(text, what)
 		"dossier_renommer":
-			var was := folder
-			after = "sortir"
-			folder = text
-			if text == was or not gestures.rename_folder(was, text):
-				folder = was
-				if text != was:
-					after = _refused(text, what)
+			var was := held
+			var inside := folder == was
+			var done := text != was and gestures.rename_folder(was, text)
+			held = text if done else was
+			if inside:
+				folder = held
+			if not done and text != was:
+				after = _refused(text, what)
 	# Un nom vide n'envoie pas de changement.
 	refresh()
 	if naming.is_empty():
@@ -1343,14 +1387,14 @@ func _refused(text: String, what: String) -> String:
 	if not text.is_empty():
 		naming = what
 		_say("Ce nom est déjà pris")
-	return "nouveau_dossier" if what == "nouveau_dossier" else "sortir"
+	return "nouveau_dossier" if what == "nouveau_dossier" else ""
 
 func _cancel_name() -> void:
 	var what := naming
 	naming = ""
 	putting = false
 	refresh()
-	focus(what)
+	focus("renommer" if what == "dossier_renommer" else what)
 
 # --- La hauteur ---
 

@@ -181,6 +181,8 @@ func open_game(at_start := false) -> void:
 	app._world_asked = true
 	if app.leaving != null:
 		app.leaving.close = func() -> void: closed += 1
+		check(app.leaving.from_godot, "started by Godot: it knows")
+		app.leaving.from_godot = false
 		app.leaving.cut = func() -> void: cut += 1
 	await frames(2)
 
@@ -490,6 +492,11 @@ func _check_return() -> void:
 	check(closed == 1 and await said(told, 1000) == [], "Non: the game just closes")
 	GameDoor.want_return(true)
 	check(GameDoor.goes_back(), "Oui again")
+	again()
+	app.leaving.from_godot = true
+	app.quit_game()
+	check(closed == 1 and await said(told, 1000) == [], "tried from Godot (F5): the game just closes, whatever the setting")
+	app.leaving.from_godot = false
 	DirAccess.remove_absolute(Versions.place())
 	again()
 	app.quit_game()
