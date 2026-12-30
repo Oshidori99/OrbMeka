@@ -33,6 +33,12 @@ const SHORTCUT_WORDS := {
 	Shortcuts.UNREADABLE: ["illisible", "Ce raccourci est abîmé. Le supprimer ne touche pas au monde."],
 }
 const NAME_SHOWN := 26
+# 0.1.4 (#260) : « Mettre à jour ce monde ».
+const WorldUpdate = preload("res://scripts/world/world_update.gd")
+const UPDATE_TIP := "Mettre à jour ce monde : un nouveau monde, avec ton inventaire"
+const UP_TO_DATE_TIP := "Mettre à jour ce monde : il l'est déjà"
+# Ce qui reste dans l'ancien monde : image, puis son nom dessous.
+const STAYS_THERE := [["monde_constructions", "Constructions, trous"], ["reglage_carte", "Carte"], ["reglage_animaux", "Animaux, Nekoshi"], ["touche_carnet", "Carnet"]]
 
 var folder_row: HBoxContainer
 var path_box: HFlowContainer
@@ -64,6 +70,14 @@ var line_follows := false
 var shown_state := 0
 # Les raccourcis de cette instance, dans tous ses dossiers : [{"shortcut", "found"}] (world_shortcuts.gd : list, find).
 var shortcuts: Array = []
+# « Mettre à jour ce monde » : son bouton, l'ancien monde pendant qu'on prépare le nouveau ({"id", "name", "mode", "back": le dossier où il était, "list", "unknown",
+# "empty"} ; {} : une création ordinaire), et ce que la page de création dit en plus.
+var update_button: Button
+var updating := {}
+var update_panel: PanelContainer
+var update_title: RichTextLabel
+var update_comes: RichTextLabel
+var update_note: RichTextLabel
 # Dit une fois : la page peut se refaire plusieurs fois dans la même image.
 var tidied := ""
 var tidied_at := -1
@@ -523,6 +537,7 @@ func _update_folder_actions() -> void:
 		move_button.disabled = not link.shortcut.state.is_empty()
 		delete_button.disabled = link.shortcut.state == Shortcuts.NEWER
 		delete_button.tooltip_text = "Supprimer le raccourci"
+	show_update_action(id)
 
 # Supprimer un dossier vide enlève aussi ceux qu'il contient, vides comme lui.
 func _with_empty_ones(folder: String) -> String:
@@ -683,7 +698,8 @@ func play_on_copy(id: String) -> void:
 
 # Page « Créer un monde » : le dossier où il ira, s'il y en a un d'ouvert.
 func show_create_place() -> void:
-	create_place.visible = not world_subfolder.is_empty()
+	# Un monde mis à jour change parfois de dossier : toujours dit.
+	create_place.visible = not world_subfolder.is_empty() or not updating.is_empty()
 	create_place.text = "Dans « %s »." % path_text(world_subfolder)
 
 func ask_new_folder() -> void:
@@ -1050,7 +1066,158 @@ func _arrive_by_shortcut() -> void:
 	world_subfolder = _tree().shown_place(_tree().places.get(id, ""))
 	open_checked_world(id)
 
+# --- « Mettre à jour ce monde » (0.1.4, #260) ---
+
+# id : le monde choisi ("" : aucun, ou une ligne qui n'en est pas un ; un raccourci mène chez une autre instance). Pareil dans les vrais dossiers et dans les trois
+# listes (app.gd : _update_world_actions). Grisé, jamais caché : les autres boutons ne bougent pas d'une ligne à l'autre.
+func show_update_action(id: String) -> void:
+	if update_button == null:
+		var row := duplicate_button.get_parent()
+		update_button = _icon_button("", UPDATE_TIP, row, func() -> void: open_update(_selected_world_id()))
+		row.move_child(update_button, duplicate_button.get_index() + 1)
+		_set_picture(update_button, "monde_mettre_a_jour", UPDATE_TIP)
+	var shelf := _shelves()
+	var old: bool = not id.is_empty() and is_old_world(shelf.world_of(id)) and not shelf.is_newer(id)
+	update_button.disabled = not old
+	update_button.tooltip_text = UP_TO_DATE_TIP if not id.is_empty() and not old and not shelf.is_newer(id) else UPDATE_TIP
+
+# La page de création, remplie d'après l'ancien monde ; tout peut encore changer. L'ancien est seulement lu.
+func open_update(id: String) -> void:
+	var item: Dictionary = _shelves().world_of(id)
+	if item.is_empty() or not is_old_world(item) or not still_there({"id": id}):
+		return
+	var from: String = place_of(id).folder
+	var carried := WorldUpdate.read(item, from)
+	if carried.has("error"):
+		list_message.text = carried.error
+		return
+	var next := {"id": id, "name": item.name, "mode": carried.mode, "back": world_subfolder, "list": world_list_name, "unknown": carried.inconnus, "empty": carried.has("empty")}
+	if real_folders:
+		# À côté de l'ancien ; mais plus dans « Versions sécurisées » : il n'est plus ancien.
+		var place: String = _tree().shown_place(_tree().places.get(id, ""))
+		world_subfolder = place if _tree().old_of(place).is_empty() else ""
+	# Remet d'abord tous les champs au départ.
+	show_page("create")
+	updating = next
+	var target: RefCounted = _shelves().catalogs.default
+	var home: String = target.worlds_root.path_join(world_subfolder) if real_folders else target.worlds_root
+	target.carrying = {"settings": WorldUpdate.settings(item), "write": func(to: String) -> String:
+		WorldUpdate.sweep(home)
+		return WorldUpdate.write(item, from, to)}
+	_build_update_panel()
+	name_field.text = WorldUpdate.free_name(item.name, target._named_worlds().map(func(each: Dictionary) -> String: return str(each.name)))
+	seed_field.text = str(item.seed)
+	custom_generation = WorldUpdate.generation(item)
+	custom_status.text = "Génération standard" if custom_generation.is_empty() else "Génération personnalisée, comme dans l'ancien monde"
+	set_create_game_mode(item.get("game_mode", Catalog.GAME_CREATIVE))
+	set_create_death_items(item.get("death_items", Catalog.DEATH_DROP))
+	set_create_catch_up(item.get("catch_up", Catalog.TIME_OPTIONS.catch_up.default))
+	set_create_difficulty(item.get("difficulty", Catalog.TIME_OPTIONS.difficulty.default))
+	# Un monde d'avant la 0.0.8.101 n'a pas d'attributs à lui : ceux d'un nouveau monde.
+	if item.has("attributes"):
+		set("create_attribute_wish", item.attributes.duplicate())
+	set_create_mode(item.get("mode", Catalog.MODE_DEFAULT))
+	_show_update_panel()
+	if real_folders:
+		show_create_place()
+	name_field.select_all()
+
+# En haut de la page de création : l'ancien monde ne change pas ; ce qui vient ; ce qui reste là-bas.
+func _build_update_panel() -> void:
+	if update_panel != null:
+		return
+	var form := name_field.get_parent()
+	update_panel = PanelContainer.new()
+	update_panel.theme_type_variation = "OrbInsetDeep"
+	form.add_child(update_panel)
+	form.move_child(update_panel, 0)
+	var column := VBoxContainer.new()
+	_sep(column, 8)
+	update_panel.add_child(column)
+	update_title = _update_line(column, "monde_mettre_a_jour")
+	update_comes = _update_line(column, "reglage_inventaire")
+	var there := HFlowContainer.new()
+	there.add_theme_constant_override("h_separation", 14)
+	there.add_theme_constant_override("v_separation", 6)
+	column.add_child(there)
+	var words := _text_label()
+	words.text = "Restent là-bas :"
+	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	there.add_child(words)
+	for each: Array in STAYS_THERE:
+		var box := HBoxContainer.new()
+		_sep(box, 5)
+		there.add_child(box)
+		var picture := _picture(box, 30)
+		picture.texture = MenuImages.texture(each[0])
+		picture.modulate.a = 0.55
+		var label := _text_label()
+		label.text = each[1]
+		label.theme_type_variation = "OrbNote"
+		label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		box.add_child(label)
+	update_note = _words(column, "OrbNote")
+	# La ligne de l'inventaire suit le mode de jeu choisi.
+	for game_mode: String in create_game_buttons:
+		create_game_buttons[game_mode].pressed.connect(_show_update_panel)
+	pages.create.visibility_changed.connect(_leave_update)
+
+func _update_line(parent: Node, image: String) -> RichTextLabel:
+	var row := HBoxContainer.new()
+	_sep(row, 10)
+	parent.add_child(row)
+	_picture(row, 38).texture = MenuImages.texture(image)
+	var label := _words(row)
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	return label
+
+func _show_update_panel() -> void:
+	update_panel.visible = not updating.is_empty()
+	if updating.is_empty():
+		return
+	update_title.text = "« %s » ne change pas. Voici un nouveau monde, à côté." % updating.name
+	var words := "Ton inventaire vient avec toi : mains, poches et sacs."
+	if updating.empty:
+		words = "Rien à emporter : ton inventaire est vide."
+	elif updating.mode == Catalog.GAME_CREATIVE:
+		words = "Tout ton inventaire vient avec toi, grille comprise." if create_game_mode == Catalog.GAME_CREATIVE else "Tes mains, tes poches et tes sacs viennent avec toi ; pas la grille du Créatif."
+	update_comes.text = words
+	var unknown: String = WorldUpdate.unknown_text(updating.unknown)
+	update_note.text = "Même graine, mais le terrain d'aujourd'hui : le relief peut être différent." + ("" if unknown.is_empty() else "\n" + unknown)
+
+# La page de création quittée (créé, ou abandonné) : la prochaine est ordinaire. Revenu à la liste : le même dossier, et l'ancien monde choisi.
+func _leave_update() -> void:
+	if updating.is_empty() or page in ["create", "custom_world"]:
+		return
+	if page == "worlds" and real_folders:
+		world_subfolder = updating.back
+		next_line = updating.id
+	elif page == "worlds":
+		world_list_name = updating.list
+	_shelves().catalogs.default.carrying = {}
+	updating = {}
+	update_panel.visible = false
+
 # --- Définies plus loin (app.gd) ---
+
+func _selected_world_id() -> String:
+	return ""
+
+func set_create_mode(_mode: String) -> void:
+	pass
+
+func set_create_game_mode(_game_mode: String) -> void:
+	pass
+
+func set_create_death_items(_choice: String) -> void:
+	pass
+
+func set_create_catch_up(_choice: String) -> void:
+	pass
+
+func set_create_difficulty(_choice: String) -> void:
+	pass
 
 func _add_list_entry(_text: String, _entry: String) -> void:
 	pass

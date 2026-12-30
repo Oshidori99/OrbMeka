@@ -306,6 +306,10 @@ func _write_list(lines: Array) -> bool:
 		return false
 	return true
 
+# 0.1.4 (#260) : « Mettre à jour ce monde » : ce que le prochain monde créé reprend d'un ancien (scripts/world/world_update.gd) : {"settings": ses réglages, "write": écrit
+# son inventaire dans le nouveau dossier (son adresse), et rend "" ou ce qui l'empêche}. Vide : un monde ordinaire.
+var carrying := {}
+
 # 0.0.5.17 : un nouveau monde garde toujours ses réglages de génération (standard : Generation.defaults()) ;
 # seuls les mondes d'avant 0.0.5.16 n'en ont pas (génération de 0.0.5.15).
 func create_world(raw_name: String, raw_seed: String = "", mode: String = MODE_DEFAULT, developer_used: bool = false, generation: Dictionary = Generation.defaults()) -> Dictionary:
@@ -350,7 +354,17 @@ func create_world(raw_name: String, raw_seed: String = "", mode: String = MODE_D
 	item.animals = AnimalSpecies.current_versions()
 	# 0.0.5.20 : dossier au nom du monde, jamais un dossier déjà présent (rien à effacer, rien de repris).
 	item.folder = Store.unique_folder_name(world_name, _taken_folders())
+	if not carrying.is_empty():
+		item.merge(carrying.settings, true)
+		# Avant monde.json : arrêté net ici, ce dossier n'est pas encore un monde ; aucun n'arrive dans la liste sans l'inventaire qu'il devait avoir.
+		var wrong: String = carrying.write.call(_item_folder(item))
+		if not wrong.is_empty():
+			Store.delete_folder(_item_folder(item))
+			last_error = wrong
+			return {}
 	if not _write_base(item):
+		if not carrying.is_empty():
+			Store.delete_folder(_item_folder(item))
 		last_error = "Impossible de créer le dossier du monde."
 		return {}
 	# 0.0.7.10 : statistiques : la version du jeu qui a créé ce monde.
@@ -360,6 +374,7 @@ func create_world(raw_name: String, raw_seed: String = "", mode: String = MODE_D
 		worlds.pop_back()
 		Store.delete_folder(_item_folder(item))
 		return {}
+	carrying = {}
 	return item.duplicate()
 
 func find_world(id: String) -> Dictionary:
