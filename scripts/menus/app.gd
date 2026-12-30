@@ -1304,6 +1304,10 @@ func open_world(id: String, prepared: RefCounted = null, behind_loading := false
 	active_world.grass_distance = float(settings.values.grass_zones) * 8.0
 	active_world.load_distance = int(settings.values.view_distance)
 	active_world.far_distance = int(settings.values.view_distance + settings.values.far_extra)
+	# 0.1.4 (#156, #197) : distance du terrain qui tombe, sauvegarde automatique (changées en partie : app_settings.gd).
+	active_world.terrain_distance = int(settings.values.terrain_distance)
+	active_world.autosave_mode = settings.values.autosave
+	active_world.autosave_minutes = float(settings.values.autosave_minutes)
 	var developer: bool = item.get("mode", Catalog.MODE_DEFAULT) == Catalog.MODE_DEVELOPER
 	active_world.developer_mode = developer
 	active_world.developer_used = item.get("developer_used", developer)
