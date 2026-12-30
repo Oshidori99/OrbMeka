@@ -21,9 +21,11 @@ func _wood_ground(spot: Vector3) -> float:
 			return hit.position.y
 	return _ground_at(spot)
 
+# 0.1.4 (#515) : sous un plafond bas, le rayon part de la roche : le sol dessous compte, pas le dessous du plafond (hit_back_faces).
 func _rest_height(spot: Vector3) -> float:
 	if is_inside_tree():
 		var query := PhysicsRayQueryParameters3D.create(spot + Vector3.UP * 1.5, spot + Vector3.DOWN * 6.0, 1)
+		query.hit_back_faces = false
 		if is_instance_valid(player):
 			query.exclude = [player.get_rid()]
 		var hit := get_world_3d().direct_space_state.intersect_ray(query)
@@ -37,6 +39,7 @@ func _rest_height(spot: Vector3) -> float:
 func _rest_normal(spot: Vector3) -> Vector3:
 	if is_inside_tree():
 		var query := PhysicsRayQueryParameters3D.create(spot + Vector3.UP * 1.5, spot + Vector3.DOWN * 6.0, 1)
+		query.hit_back_faces = false
 		if is_instance_valid(player):
 			query.exclude = [player.get_rid()]
 		var hit := get_world_3d().direct_space_state.intersect_ray(query)
@@ -796,7 +799,11 @@ func drop_pebbles(look: int, sizes: Array, from: Vector3, near := Vector3.INF, t
 	var id: String = PEBBLE_ITEMS[clampi(look, 0, 2)]
 	for size in sizes:
 		var instance := {"taille": clampi(int(size), 1, 7), "forme": ground.rng.randi_range(1, 7), "rotation": ground.rng.randf_range(0.0, TAU)}
-		if to_hand and survival() and inventory.add_to_selected({"objet": id, "pile": [instance]}).added > 0:
+		if to_hand and survival():
+			# 0.1.4 (#515) : ce qui ne rentre pas : derrière le joueur.
+			var pebble := {"objet": id, "pile": [instance]}
+			if inventory.add_to_selected(pebble).added < 1:
+				tell_full(put_behind(pebble, 0, from))
 			continue
 		var flat := instance.duplicate()
 		flat.objet = id
@@ -1043,7 +1050,13 @@ func _save_objects() -> bool:
 		data.erase("sable_en_attente")
 	# 0.0.7.3 : objets posés au sol (ground_items.gd).
 	if is_instance_valid(ground):
-		data.objets_au_sol = ground.to_array() + balls_to_array()
+		# 0.1.4 (#515) : et ce qui dépasse des très gros tas de matière (ground_items.gd, SPELLED_MOST).
+		var lists: Array = ground.saved_lists()
+		data.objets_au_sol = lists[0] + balls_to_array()
+		if lists[1].is_empty():
+			data.erase("tas_au_sol")
+		else:
+			data.tas_au_sol = lists[1]
 	# 0.0.8.41 : contenu des sacs posés pleins.
 	data.sacs_contenus = {}
 	for id in Inventory.stored_bags:

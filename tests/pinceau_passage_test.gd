@@ -129,7 +129,8 @@ func _bare_floor(under: float) -> void:
 				green += 1
 	check(bare > 0 and green == 0, "the dug floor is bare earth, no grass painted on it (%d bare, %d green)" % [bare, green])
 
-# Survie, à la main : 2 sous-cellules à la fois, du haut vers le bas ; la terre dans les mains, le reste perdu ; rien derrière.
+# Survie, à la main : 2 sous-cellules à la fois, du haut vers le bas ; la terre dans les mains, le reste en tas derrière soi (0.1.4, #515 ;
+# avant : perdu), et rien dans le terrain : le passage reste ouvert.
 func _by_hand(offset: Vector3) -> void:
 	world.set_game_mode(Inventory.SURVIVAL)
 	hold("")
@@ -140,13 +141,14 @@ func _by_hand(offset: Vector3) -> void:
 	check(not world.gesture_too_big() and taken.now.size() == 2 and taken.cells.size() >= 2, "bare hands: one step of stairs is allowed, 2 sub-cells at a time (%d in the step)" % taken.cells.size())
 	var added: int = world.terrain.changes.values().filter(func(value: float) -> bool: return value > 0.0).size()
 	var ground_items: int = world.ground.entries.size()
-	var lost := 0
+	var dug_before: int = world.terrain.changes.values().filter(func(value: float) -> bool: return value <= 0.0).size()
+	var told := 0
 	for index in 8:
 		world.notice = ""
 		if await dig_step() == 0:
 			break
-		if world.notice.contains("perdu"):
-			lost += 1
+		if world.notice == world.FULL_TEXT:
+			told += 1
 		await walk(0.0, 14)
 	var held := 0
 	for index in range(Inventory.BAR_SIZE):
@@ -154,8 +156,12 @@ func _by_hand(offset: Vector3) -> void:
 		if item.get("objet", "") == "terre":
 			held += Inventory.count(item)
 	check(held > 0, "the earth goes in the hands and pockets (%d handfuls)" % held)
-	check(lost == 1, "full: the rest is lost, said once (%d)" % lost)
-	check(world.terrain.changes.values().filter(func(value: float) -> bool: return value > 0.0).size() == added and world.ground.entries.size() == ground_items, "nothing is thrown behind: the passage stays open")
+	var behind := 0
+	for entry: Dictionary in world.ground.entries:
+		behind += world.ground.heap_count(entry.item) if entry.item.objet == "terre" else 0
+	var dug: int = world.terrain.changes.values().filter(func(value: float) -> bool: return value <= 0.0).size() - dug_before
+	check(told == 1 and behind > 0 and held + behind == dug, "full: the rest goes behind, nothing lost, said once (%d held + %d behind = %d dug; said %d)" % [held, behind, dug, told])
+	check(world.terrain.changes.values().filter(func(value: float) -> bool: return value > 0.0).size() == added and world.ground.entries.size() - ground_items <= 6, "nothing is put back in the ground: the passage stays open; a few heaps (%d)" % (world.ground.entries.size() - ground_items))
 
 # Une dalle de pierre sous l'herbe : à la main, l'escalier s'arrête devant ; avec la pioche, il passe et donne ses morceaux.
 func _stone(offset: Vector3) -> void:

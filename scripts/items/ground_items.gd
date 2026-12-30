@@ -32,6 +32,9 @@ static func _worth(item: Dictionary) -> int:
 	var form := str(spec.get("forme", ""))
 	if form in DEBRIS_FORMS and item.objet != "charbon":
 		return 0
+	# 0.1.4 (#515) : un tas vaut toutes ses poignées.
+	if heap_count(item) > 1:
+		return 2
 	return 2 if form in MADE_FORMS or spec.get("arme", false) or item.get("objet", "") in MADE_IDS else 1
 
 func _first_to_go() -> int:
@@ -51,6 +54,15 @@ func _first_to_go() -> int:
 const MAX_LEAF_PILES := 600
 const LEAF_MERGE := 0.6
 var _pile_count := 0
+# 0.1.4 (#515, choix de l'utilisateur) : les poignées (terre, sable, pierre…) qui ne rentrent plus dans l'inventaire : un seul tas au sol, avec son nombre
+# (« tas »), qui grandit. À moins de HEAP_MERGE de la même matière, elles la rejoignent. Un objet, lui, garde ses caractéristiques : jamais en tas.
+const HEAP_MERGE := 1.2
+const HEAP_SIZE := 0.7
+# Enregistré : chaque poignée d'un tas écrite comme un objet, à la même place, pour que les versions d'avant (une poignée par objet) les ramassent toutes.
+# Mais elles n'en gardent que 3000 (les plus anciens objets partent) et n'en lisent que 3600 : au plus SPELLED_MOST poignées écrites ainsi, et LISTED_MOST objets
+# en tout ; le reste à part (« tas_au_sol »), qu'elles ignorent et gardent.
+const SPELLED_MOST := 1000
+const LISTED_MOST := 2400
 const FALL_SECONDS := 0.35
 # Taille d'un éclat et d'une poignée, en mètres (les cailloux et les fruits gardent leur taille).
 # 0.0.8.21 (demande de l'utilisateur : on le voyait mal) : éclats un peu plus grands au sol (avant 7 cm).
@@ -173,22 +185,29 @@ func drop(value: Dictionary, from: Vector3, near: Vector3, rest_height: Callable
 	changed.emit()
 	# Chute courte et visible : le petit objet glisse du point cassé jusqu'au sol.
 	if is_inside_tree() and from.distance_to(entry.position) > 0.05:
-		var falling := MeshInstance3D.new()
-		falling.mesh = _mesh(item)
-		# 0.0.8.7 (bug signalé par l'utilisateur : un silex posé n'avait pas tout de suite sa couleur) : une pierre qui tombe
-		# n'a pas encore son aspect par objet (donné par la série au sol) : couleur unie de sa pierre pendant la chute.
-		falling.material_override = _fall_material(item) if _kind(item) == "fruit" or (_look(item) >= 0 and stone_material != null) else _plain_material(item)
-		falling.basis = _basis(item)
-		add_child(falling)
-		falling.global_position = from
 		entry.hidden = true
-		var tween := create_tween()
-		tween.tween_property(falling, "global_position", entry.position, FALL_SECONDS).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
-		tween.tween_callback(func():
+		_fall(item, from, entry.position, func():
 			entry.erase("hidden")
-			_dirty = true
-			falling.queue_free())
+			_dirty = true)
 	return index
+
+func _fall(item: Dictionary, from: Vector3, to: Vector3, landed := Callable()) -> void:
+	if not is_inside_tree():
+		return
+	var falling := MeshInstance3D.new()
+	falling.mesh = _mesh(item)
+	# 0.0.8.7 (bug signalé par l'utilisateur : un silex posé n'avait pas tout de suite sa couleur) : une pierre qui tombe
+	# n'a pas encore son aspect par objet (donné par la série au sol) : couleur unie de sa pierre pendant la chute.
+	falling.material_override = _fall_material(item) if _kind(item) == "fruit" or (_look(item) >= 0 and stone_material != null) else _plain_material(item)
+	falling.basis = _basis(item)
+	add_child(falling)
+	falling.global_position = from
+	var tween := create_tween()
+	tween.tween_property(falling, "global_position", to, FALL_SECONDS).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	tween.tween_callback(func():
+		if landed.is_valid():
+			landed.call()
+		falling.queue_free())
 
 
 # 0.0.7.26 (#212) : objets de la graine (branches mortes) près du joueur : posés sans chute, pas enregistrés tant qu'on n'y
@@ -242,11 +261,7 @@ func rest_again(index: int, ground_y: float) -> bool:
 		moved = moved or not (before is Vector2 and (before as Vector2).distance_to(now) < 0.02)
 	if not moved:
 		return false
-	var old: Node = bodies[index]
-	_add_body(index)
-	bodies[index] = bodies.pop_back()
-	if is_instance_valid(old):
-		old.free()
+	_new_body(index)
 	_dirty = true
 	if lowered and not entry.item.has("graine"):
 		changed.emit()
@@ -338,6 +353,94 @@ func _top_up_pile(item: Dictionary, spot: Vector3) -> int:
 	changed.emit()
 	return best if int(item.tas) <= 0 else -1
 
+# --- 0.1.4 (#515) : tas de matière ---
+
+static func is_matter(value: Dictionary) -> bool:
+	return Inventory.ITEMS.get(value.get("objet", ""), {}).has("matiere")
+
+# Combien de poignées (1 : une seule, ou un objet).
+static func heap_count(value: Dictionary) -> int:
+	return maxi(int(value.get("tas", 1)), 1) if is_matter(value) else 1
+
+# « amount » poignées de cette matière tombent en tas à « spot » (un point du sol) ; rend le numéro du tas (-1 : pas une matière).
+func drop_heap(id: String, amount: int, from: Vector3, spot: Vector3) -> int:
+	if amount < 1 or not is_matter({"objet": id}):
+		return -1
+	var best := -1
+	var closest := HEAP_MERGE
+	for at in range(entries.size()):
+		if entries[at].item.objet == id and absf(entries[at].position.y - spot.y) < HEAP_MERGE * 0.5:
+			var gap := Vector2(entries[at].position.x - spot.x, entries[at].position.z - spot.z).length()
+			if gap < closest:
+				closest = gap
+				best = at
+	if best < 0:
+		return drop(_heap(id, amount), from, spot, func(_at: Vector3) -> float: return spot.y, 0.0)
+	set_heap(best, heap_count(entries[best].item) + amount)
+	_fall(_heap(id, amount), from, entries[best].position)
+	return best
+
+# Ce tas a maintenant « count » poignées (0 : il disparaît).
+func set_heap(index: int, count: int) -> void:
+	if index < 0 or index >= entries.size():
+		return
+	if count <= 0:
+		remove(index)
+		return
+	var entry: Dictionary = entries[index]
+	entry.item = _heap(entry.item.objet, count)
+	entry.erase("dessin")
+	_new_body(index)
+	_dirty = true
+	changed.emit()
+
+static func _heap(id: String, count: int) -> Dictionary:
+	return {"objet": id, "tas": count} if count > 1 else {"objet": id}
+
+func _new_body(index: int) -> void:
+	var old: Node = bodies[index]
+	_add_body(index)
+	bodies[index] = bodies.pop_back()
+	if is_instance_valid(old):
+		old.free()
+
+# Largeur : comme la racine cubique du nombre, HEAP_SIZE au plus (jamais de quoi gêner dans un passage).
+static func heap_size(count: int) -> float:
+	return clampf(0.11 * pow(count, 1.0 / 3.0), HANDFUL_SIZE, HEAP_SIZE)
+
+# Le même petit monticule pour tous (large de 1), à facettes ; il descend un peu sous le sol, pour les pentes.
+static var _heap_mesh: ArrayMesh
+const HEAP_RINGS := [[0.5, -0.2], [0.5, 0.0], [0.42, 0.13], [0.29, 0.26], [0.14, 0.36]]
+const HEAP_SIDES := 14
+
+static func heap_mesh() -> ArrayMesh:
+	if _heap_mesh != null:
+		return _heap_mesh
+	var random := RandomNumberGenerator.new()
+	random.seed = 515
+	var rings := []
+	for ring: Array in HEAP_RINGS:
+		var points := []
+		for side in HEAP_SIDES:
+			var angle := TAU * (side + random.randf_range(-0.25, 0.25)) / HEAP_SIDES
+			var out: float = ring[0] * random.randf_range(0.86, 1.0)
+			points.append(Vector3(cos(angle) * out, ring[1] + random.randf_range(-0.03, 0.03), sin(angle) * out))
+		rings.append(points)
+	var top := Vector3(0.02, 0.41, -0.01)
+	var made := SurfaceTool.new()
+	made.begin(Mesh.PRIMITIVE_TRIANGLES)
+	made.set_smooth_group(-1)
+	for side in HEAP_SIDES:
+		var next := (side + 1) % HEAP_SIDES
+		for ring in range(rings.size() - 1):
+			for point: Vector3 in [rings[ring][side], rings[ring + 1][side], rings[ring + 1][next], rings[ring][side], rings[ring + 1][next], rings[ring][next]]:
+				made.add_vertex(point)
+		for point: Vector3 in [rings[-1][side], top, rings[-1][next]]:
+			made.add_vertex(point)
+	made.generate_normals()
+	_heap_mesh = made.commit()
+	return _heap_mesh
+
 # 0.0.8.23 : feuilles restées dans un tas après en avoir ramassé (0 : le tas disparaît).
 func set_pile(index: int, count: int) -> void:
 	if index < 0 or index >= entries.size():
@@ -394,7 +497,7 @@ static func size_of(value: Dictionary) -> float:
 		# 0.0.7.8 : bâton ou tronc : son épaisseur (la longueur est à part).
 		"bois":
 			return float(value.get("epaisseur", 3.0)) / 100.0
-	return HANDFUL_SIZE
+	return heap_size(heap_count(value)) if heap_count(value) > 1 else HANDFUL_SIZE
 
 # Hauteur du centre au-dessus du sol (cailloux : comme ceux du monde).
 # 0.0.8.65 : une torche plantée est enfoncée de 12 cm.
@@ -423,6 +526,9 @@ static func lift(value: Dictionary) -> float:
 		return TURF_HEIGHT * 0.5
 	if _kind(value) == "viande":
 		return Meat.lift(str(value.get("objet", "")))
+	# 0.1.4 (#515) : un tas a sa place enregistrée à la hauteur d'une poignée seule.
+	if is_matter(value):
+		return HANDFUL_SIZE * 0.3
 	return size_of(value) * (0.5 if _kind(value) in ["fruit", "bois", "orbe"] else 0.3)
 
 # Fruits : le modèle des arbres (rayon 1) ; bois : cylindre couché le long de son orientation ; autres : diamètre 1.
@@ -535,6 +641,8 @@ func _mesh(value: Dictionary) -> Mesh:
 			stick.rings = 1
 			_sticks[step] = stick
 		return _sticks[step]
+	if heap_count(value) > 1:
+		return heap_mesh()
 	return Rocks.pebble_mesh(clampi(int(value.get("forme", 1)), 1, 7))
 
 # 0.0.7.12 : petit feuillage d'un rameau : quelques feuilles en croix sur la moitié fine du bâton (un seul modèle,
@@ -893,7 +1001,12 @@ func _drawing(entry: Dictionary) -> Array:
 		key = "feu/%d%s" % [int(Fire.is_lit(item)), "/eteint" if Fire.is_spent(item) else ""]
 	if _kind(item) == "feuilles":
 		key = "tas/%d/%d" % [int(item.get("essence", 0)), leaf_pile_step(item)]
-	var row := _row(place_of(entry, _basis(item)))
+	var basis := _basis(item)
+	# 0.1.4 (#515) : tas de matière : un dessin par matière ; chacun tourné selon sa place.
+	if heap_count(item) > 1:
+		key = "tas/%s" % item.objet
+		basis = Basis(Vector3.UP, float(hash(Vector2i(roundi(entry.position.x * 4.0), roundi(entry.position.z * 4.0))) % 628) / 100.0) * basis
+	var row := _row(place_of(entry, basis))
 	if stone:
 		# Pierres : comme les cailloux du monde, couleur blanche et aspect dans les données de chaque objet.
 		row.append_array([1.0, 1.0, 1.0, 1.0, float(_look(item)), 0.0, 0.0, 0.0])
@@ -1033,20 +1146,44 @@ func _update_orb_lights(among: Array = entries) -> void:
 # --- Sauvegarde (objets.json) ---
 
 func to_array() -> Array:
+	return saved_lists()[0]
+
+# 0.1.4 (#515) : [« objets_au_sol », « tas_au_sol » : les poignées des tas qui n'y sont pas (presque toujours aucune)].
+func saved_lists() -> Array:
 	# 0.0.7.26 : sans les objets de la graine pas encore touchés (refaits avec leur colonne).
-	return entries.filter(func(entry): return not entry.item.has("graine")).map(func(entry): return {"objet": Inventory._saved(entry.item), "position": [entry.position.x, entry.position.y, entry.position.z]})
+	var kept := entries.filter(func(entry: Dictionary) -> bool: return not entry.item.has("graine"))
+	var heaps := 0
+	var others := 0
+	for entry: Dictionary in kept:
+		heaps += int(heap_count(entry.item) > 1)
+		others += int(_kind(entry.item) != "feuilles")
+	# Chaque tas en écrit autant, une au moins.
+	var share := 1 + maxi(mini(SPELLED_MOST, LISTED_MOST - others), 0) / maxi(heaps, 1)
+	var list := []
+	var apart := []
+	for entry: Dictionary in kept:
+		var count := heap_count(entry.item)
+		var place := [entry.position.x, entry.position.y, entry.position.z]
+		if count == 1:
+			list.append({"objet": Inventory._saved(entry.item), "position": place})
+			continue
+		for handful in mini(count, share):
+			list.append({"objet": {"objet": entry.item.objet}, "position": place})
+		if count > share:
+			apart.append({"objet": entry.item.objet, "nombre": count - share, "position": place})
+	return [list, apart]
 
 # Format de 0.0.7.3 et 0.0.7.4 compris (forme et orientation à part : elles rejoignent l'objet).
-func from_array(data: Variant) -> void:
+# 0.1.4 (#515) : des poignées de la même matière exactement à la même place font un tas ; jamais des objets. apart : « tas_au_sol ».
+func from_array(data: Variant, apart: Variant = null) -> void:
 	entries.clear()
 	_pile_count = 0
 	for body in bodies:
 		if is_instance_valid(body):
 			body.queue_free()
 	bodies.clear()
-	if not data is Array:
-		return
-	for saved in data:
+	var heaps := {}
+	for saved in data if data is Array else []:
 		if not saved is Dictionary or not saved.get("position") is Array or saved.position.size() != 3:
 			continue
 		var value := Inventory._read(saved.get("objet"))
@@ -1061,13 +1198,30 @@ func from_array(data: Variant) -> void:
 		var at: Array = saved.position
 		if not at.all(func(v): return v is float or v is int):
 			continue
-		entries.append({"item": value, "position": Vector3(float(at[0]), float(at[1]), float(at[2]))})
-		_add_body(entries.size() - 1)
+		var place := Vector3(float(at[0]), float(at[1]), float(at[2]))
+		if is_matter(value):
+			_gather_heap(heaps, value.objet, heap_count(value), place)
+		else:
+			entries.append({"item": value, "position": place})
 		if _kind(value) == "feuilles":
 			_pile_count += 1
 		if entries.size() >= MAX_ITEMS + MAX_LEAF_PILES:
 			break
+	for saved in apart if apart is Array else []:
+		if saved is Dictionary and saved.get("objet") is String and is_matter(saved) and (saved.get("nombre") is float or saved.get("nombre") is int) and int(saved.nombre) > 0 \
+				and saved.get("position") is Array and saved.position.size() == 3 and saved.position.all(func(v): return v is float or v is int):
+			_gather_heap(heaps, saved.objet, int(saved.nombre), Vector3(float(saved.position[0]), float(saved.position[1]), float(saved.position[2])))
+	for index in entries.size():
+		_add_body(index)
 	_dirty = true
+
+func _gather_heap(heaps: Dictionary, id: String, count: int, place: Vector3) -> void:
+	var key := [id, place]
+	if heaps.has(key):
+		heaps[key].item = _heap(id, heap_count(heaps[key].item) + count)
+		return
+	heaps[key] = {"item": _heap(id, count), "position": place}
+	entries.append(heaps[key])
 
 # --- 0.0.8.44 : feux de camp et torches posés (fire.gd) ---
 const Fire = preload("res://scripts/items/fire.gd")

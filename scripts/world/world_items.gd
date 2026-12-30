@@ -456,7 +456,7 @@ func _create_ground_items() -> void:
 	# 0.0.8.41 : ce que contiennent les sacs posés pleins (par numéro).
 	Inventory.stored_bags = Inventory.valid_stored(objects_data.get("sacs_contenus"))
 	Inventory.next_bag_id = (Inventory.stored_bags.keys().max() + 1) if not Inventory.stored_bags.is_empty() else 1
-	ground.from_array(objects_data.get("objets_au_sol"))
+	ground.from_array(objects_data.get("objets_au_sol"), objects_data.get("tas_au_sol"))
 	ground.changed.connect(func(): objects_dirty = true)
 	ground.seed_taken.connect(func(id: String): picked_branches[id] = true)
 
@@ -466,16 +466,18 @@ func drop_pieces(id: String, pieces: int, weight: float, from: Vector3) -> void:
 	for index in range(pieces):
 		# 0.0.8.24 (l'utilisateur : « quand je casse de la pierre avec une pioche, ça ne me fait pas récupérer la pierre ») :
 		# en Survie, les éclats vont dans la main choisie (sinon l'autre main, une poche…), comme une récolte ; seulement
-		# ce qui ne tient pas tombe à côté du joueur (avant : tout tombait au sol, souvent caché dans l'herbe).
-		var piece := {"objet": id, "pile": [{"poids": weight}]}
-		if survival() and inventory.add_to_selected(piece).added > 0:
+		# ce qui ne tient pas tombe derrière le joueur (0.1.4, #515 ; avant : à côté).
+		if survival():
+			var piece := {"objet": id, "pile": [{"poids": weight}]}
+			if inventory.add_to_selected(piece).added < 1:
+				tell_full(put_behind(piece, 0, from))
 			continue
 		ground.drop({"objet": id, "poids": weight}, from, _beside_player(), _rest_height)
 
 # 0.0.8.50 (demande de l'utilisateur) : la pierre du terrain cassée à la pioche donne sa matière, comme la terre ou le
 # sable : une poignée par sous-cellule (Pierre, Calcaire, Pierre sombre, Silex), dans la main choisie (sinon ailleurs) ;
 # et une fois sur STONE_CHIP_CHANCE, un éclat en plus (pour fabriquer). Le charbon donne toujours du charbon. Mains et
-# poches pleines : deux éclats comme avant (rien n'est perdu). Créatif : comme avant (matières illimitées).
+# poches pleines : en tas derrière soi (0.1.4, #515 ; avant : deux éclats par poignée). Créatif : comme avant (matières illimitées).
 const STONE_MATTER := {SmoothTerrain.STONE: "pierre", SmoothTerrain.DARK_STONE: "pierre_sombre", SmoothTerrain.LIMESTONE: "calcaire", SmoothTerrain.FLINT: "silex"}
 const STONE_CHIP_CHANCE := 0.25
 
@@ -484,12 +486,9 @@ func stone_harvest(kind: int, cells: int, at: Vector3) -> void:
 		drop_pieces(STONE_PIECES.get(kind, "eclat_pierre"), 2 * cells, STONE_PIECE_WEIGHT, at)
 		return
 	var id: String = STONE_MATTER[kind]
-	var taken := 0
-	for index in range(cells):
-		if inventory.add_to_selected({"objet": id, "nombre": 1}).added > 0:
-			taken += 1
-		else:
-			drop_pieces(STONE_PIECES[kind], 2, STONE_PIECE_WEIGHT, at)
+	var handfuls := {"objet": id, "nombre": cells}
+	var taken := int(inventory.add_to_selected(handfuls).added)
+	tell_full(put_behind(handfuls, taken, at))
 	if randf() < STONE_CHIP_CHANCE:
 		drop_pieces(STONE_PIECES[kind], 1, STONE_PIECE_WEIGHT, at)
 	if taken > 0:
@@ -736,8 +735,12 @@ func _pick_fruit(fruit: Dictionary, keep := true) -> bool:
 	if keep:
 		var result := inventory.add_to_selected(value)
 		if result.added == 0:
-			_notify(_refused_message(result.reason, value))
-			return true
+			# 0.1.4 (#515) : Survie : cueilli quand même, il va derrière le joueur.
+			var behind := put_behind(value, 0, tree.global_transform * (spot[0] as Vector3)) if survival() else 0
+			if behind == 0:
+				_notify(_refused_message(result.reason, value))
+				return true
+			tell_full(behind)
 	elif is_instance_valid(ground):
 		var from: Vector3 = tree.global_transform * (spot[0] as Vector3)
 		ground.drop(Inventory.units(value)[0], from, from, _rest_height, 0.0)
@@ -822,6 +825,9 @@ func pick_up(hit: Dictionary) -> bool:
 			if not behind.is_empty() and _pick_lying_wood(behind):
 				return true
 			return _pick_leaf_pile(index)
+		# 0.1.4 (#515) : un tas de matière : autant de poignées qu'il en rentre, les autres restent en tas.
+		if ground.heap_count(ground.entries[index].item) > 1:
+			return _pick_heap(index)
 		# 0.0.8.30 : un rameau feuillu d'avant (monde déjà commencé) : on prend son bâton, ses feuilles restent en un
 		# petit tas là où il était.
 		var twig: Dictionary = ground.entries[index].item
@@ -877,6 +883,23 @@ func pick_up(hit: Dictionary) -> bool:
 	# 0.0.8.17 (#224) : la main s'avance et attrape. 0.0.8.76 : avec le son de ce qu'elle prend.
 	_grab_gesture(value, hit.get("position", player.global_position))
 	return true
+
+func _pick_heap(index: int) -> bool:
+	var item: Dictionary = ground.entries[index].item
+	var there: int = ground.heap_count(item)
+	var value := {"objet": item.objet, "nombre": there}
+	var result := inventory.add_to_selected(value)
+	var took := int(result.added)
+	if took < 1:
+		_notify(_refused_message(result.reason, value))
+		return true
+	var at: Vector3 = ground.entries[index].position
+	ground.set_heap(index, there - took)
+	show_choice("%s × %d (%s)" % [Inventory.item_name(value), took, Inventory.format_weight(Inventory.unit_weight(value) * took)])
+	notebook_mark("ramasser")
+	_grab_gesture(value, at)
+	return true
+
 var harvest_key := ""
 var harvest_time := 0.0
 # 0.0.8.9 : R vient de ramasser un objet : pas de récolte avant de le relâcher.
@@ -1128,7 +1151,10 @@ func pull_grass(at: Vector3, collect: bool = false) -> bool:
 	var picked := 0
 	if collect:
 		picked = int(inventory.add_to_selected({"objet": Fibers.GRASS_ITEM, "pile": [{}]}).added)
-	if picked == 0 and is_instance_valid(ground):
+	# 0.1.4 (#515) : récupérée, mais plus de place (Survie) : derrière le joueur.
+	if picked == 0 and collect and survival():
+		tell_full(put_behind({"objet": Fibers.GRASS_ITEM, "pile": [{}]}, 0, at + Vector3.UP * 0.25))
+	elif picked == 0 and is_instance_valid(ground):
 		ground.drop({"objet": Fibers.GRASS_ITEM}, at + Vector3.UP * 0.25, at, _rest_height, 0.0)
 	objects_dirty = true
 	show_choice("Herbe arrachée")
@@ -1243,12 +1269,15 @@ func harvest(target: Dictionary, keep := true) -> bool:
 	var amount := Inventory.count(value)
 	var added := int(inventory.add_to_selected(value).added) if keep else 0
 	var rest: int = amount - added
-	if rest > 0 and is_instance_valid(ground):
+	# 0.1.4 (#515) : ce qui ne rentre plus (Survie) : derrière le joueur.
+	var behind := put_behind(value, added, player.camera.global_position - player.global_transform.basis.z * 0.3) if keep and survival() else 0
+	if rest > 0 and behind == 0 and is_instance_valid(ground):
 		var near := player.global_position - player.global_transform.basis.z * 0.8
 		for unit in Inventory.units(value).slice(added):
 			ground.drop(unit, player.camera.global_position - player.global_transform.basis.z * 0.3, near, _rest_height, 0.15)
 	var name := Inventory.plural_name(value) if amount > 1 else Inventory.item_name(value).to_lower()
-	show_choice("%d %s récoltée%s" % [amount, name, "s" if amount > 1 else ""] + (" (%d au sol)" % rest if rest > 0 else ""))
+	show_choice("%d %s récoltée%s" % [amount, name, "s" if amount > 1 else ""] + ((" (%d derrière vous)" if behind > 0 else " (%d au sol)") % rest if rest > 0 else ""))
+	tell_full(behind)
 	notebook_mark("recolter")
 	return true
 
@@ -1279,7 +1308,9 @@ func pull_plant(target: Dictionary, collect: bool) -> bool:
 	var picked := 0
 	if collect:
 		picked = int(inventory.add_to_selected(value).added)
-	if picked == 0 and is_instance_valid(ground):
+	if picked == 0 and collect and survival():
+		tell_full(put_behind(value, 0, foot + Vector3.UP * 0.3))
+	elif picked == 0 and is_instance_valid(ground):
 		ground.drop({"objet": value.objet}, foot + Vector3.UP * 0.3, foot, _rest_height, 0.0)
 	show_choice("Plante arrachée : %s" % Inventory.item_name(value).to_lower())
 	return true

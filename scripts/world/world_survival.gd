@@ -1134,7 +1134,9 @@ func do_fire_use_at(use: String, index: int) -> bool:
 			torch.servi = 1
 			torch.brule = rest if rest > 0.0 else Fire.torch_minutes(torch.objet)
 			inventory.pop_held()
-			inventory.add_to_selected(Inventory.single(torch))
+			# 0.1.4 (#515) : plus de place (d'autres torches dans cette main, le reste plein) : au sol, jamais perdue.
+			if int(inventory.add_to_selected(Inventory.single(torch)).added) < 1:
+				drop_items(Inventory.single(torch))
 			play_sound("feu_allume", ground.entries[index].position + Vector3.UP * 0.6, -6.0)
 			notebook_mark("torche")
 			_notify("%s allumée : %s de lumière." % [Inventory.ITEMS[torch.objet].nom, Inventory.burn_text(float(torch.brule))])
@@ -1148,7 +1150,8 @@ func do_fire_use_at(use: String, index: int) -> bool:
 			if hard.has("usure"):
 				hard.usure = int(hard.usure) * Inventory.EPIEU_HARD
 			inventory.pop_held()
-			inventory.add_to_selected(Inventory.single(hard))
+			if int(inventory.add_to_selected(Inventory.single(hard)).added) < 1:
+				drop_items(Inventory.single(hard))
 			play_sound("feu_nourrir", ground.entries[index].position + Vector3.UP * 0.5, -4.0)
 			notebook_mark("durcir")
 			_notify("Pointe durcie au feu : l'épieu durera deux fois plus.")

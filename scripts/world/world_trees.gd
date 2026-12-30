@@ -2972,7 +2972,10 @@ func _step_pine_bark(delta: float, aimed: Dictionary) -> bool:
 	# 0.1.2.6 (#370) : un pinceau sur « Jeter » la laisse au sol (R + I la prend toujours).
 	var keep: bool = player.gesture.garder or Input.is_action_pressed("gather")
 	var taken := {"added": 0} if not keep else inventory.add_to_selected({"objet": "ecorce_pin", "pile": [{}]}) if game_mode != Inventory.CREATIVE else {"added": 1}
-	if taken.added == 0:
+	if taken.added == 0 and keep:
+		# 0.1.4 (#515) : plus de place : derrière le joueur.
+		tell_full(put_behind({"objet": "ecorce_pin", "pile": [{}]}, 0, player.camera.global_position))
+	elif taken.added == 0:
 		var spot: Vector3 = player.global_position + player.global_transform.basis.x * 0.4
 		ground.drop({"objet": "ecorce_pin"}, spot + Vector3.UP, spot, _rest_height)
 	_impact_sound(player.camera.global_position + player.camera.global_transform.basis.z * -1.0)

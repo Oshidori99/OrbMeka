@@ -115,7 +115,8 @@ func _run() -> void:
 	hold(world)
 	check(terrain.density(sand) > 0.0, "the sand stays in the ground")
 	check(not range(Inventory.BAR_SIZE).any(func(index: int) -> bool: return world.inventory.item("bar", index).get("objet", "") == "sable"), "no sand taken")
-	# Mains et poches presque pleines : seulement ce qui rentre quitte le sol (rien ne se perd), et le jeu le dit.
+	# Mains et poches presque pleines : tout quitte le sol, ce qui ne rentre pas va derrière le joueur (0.1.4, #515 ; avant : il restait dans le sol), et le jeu le
+	# dit (tests/inventaire_plein_test.gd).
 	empty_inventory(world)
 	for index in range(Inventory.BAR_SIZE):
 		if index != Inventory.HANDS[0]:
@@ -136,8 +137,9 @@ func _run() -> void:
 	hold(world)
 	var got := handfuls(world) - before
 	var gone := full_points.filter(func(point: Vector3i) -> bool: return terrain.density(point) <= 0.0).size()
-	check(got == room and gone == room, "only what fits: %d handfuls taken, %d sub-cells gone (room %d, nothing lost)" % [got, gone, room])
-	check(world.notice.contains("pleines"), "the game says the hands and pockets are full: " + world.notice)
+	var behind: Array = world.ground.entries.filter(func(entry: Dictionary) -> bool: return entry.item.get("objet", "") == "terre")
+	check(got == room and gone == 2 and behind.size() == 1 and world.ground.heap_count(behind[0].item) == gone - got, "%d handfuls taken (room %d), %d sub-cells gone, the rest behind the player: nothing lost" % [got, room, gone])
+	check(world.notice == world.FULL_TEXT, "the game says it: " + world.notice)
 	world.queue_free()
 	await frames(2)
 	print("RESULT: %d gather size checks, %d failures" % [checks, failures])
