@@ -8,4 +8,5 @@ func _ready() -> void:
 	# Comme full_screen.gd : jamais sans vraie fenêtre, ni dans l'onglet de l'éditeur.
 	if OS.has_feature("windows") and DisplayServer.get_name() != "headless" and not Engine.is_embedded_in_editor():
 		Place.early(get_window(), Place.settings_folder(), Place.screens())
-	get_tree().change_scene_to_file(START)
+	# Pas tout de suite : le moteur est encore en train de poser cette scène-ci.
+	get_tree().change_scene_to_file.call_deferred(START)
