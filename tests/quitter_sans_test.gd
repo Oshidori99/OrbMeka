@@ -40,7 +40,7 @@ func _run() -> void:
 		_be_killed(args[1], args[2])
 		return
 	var real := [Instances.common, Instances.root, Launcher.root]
-	for part: Callable in [_points, _before, _quick, _back, _nothing_to_do, _refused, _full_disk, _killed, _web, _measure_web, _places, _gone_worlds, _measure, _measure_big]:
+	for part: Callable in [_points, _before, _quick, _back, _nothing_to_do, _refused, _twin, _spoiled, _left_over, _full_disk, _killed, _web, _measure_web, _places, _gone_worlds, _measure, _measure_big]:
 		if (not args.is_empty() and not part.get_method() in args) or (args.is_empty() and part == _measure_big):
 			continue
 		print("--- %s (%d s)" % [part.get_method(), Time.get_ticks_msec() / 1000])
@@ -264,6 +264,7 @@ func _back() -> void:
 	_save(saves, "quatre")
 	catalog.rename_world(item.id, "Étang")
 	folder = catalog.world_folder(item.id)
+	saves.folder = folder
 	check(saves.go_back(data.path_join(Folders.LIST), saves.saves[0]), "renamed since: back all the same: " + saves.last_error)
 	_read_list()
 	var now := _files(folder)
@@ -309,6 +310,156 @@ func _refused() -> void:
 	DirAccess.rename_absolute(folder, away)
 	check(not saves.go_back(data.path_join(Folders.LIST), saves.saves[0]) and not DirAccess.dir_exists_absolute(folder) and _in_trash().is_empty(), "the world is gone: nothing is made again: " + saves.last_error)
 
+# Le joueur copie, bouge ou échange le dossier du monde dans l'explorateur pendant la partie : seul celui où il joue revient en arrière, par son adresse ; ses copies
+# restent pareilles, octet par octet. Parti, ou plus le même : rien ne change.
+func _twin() -> void:
+	for where: String in ["Archives/Lac", "Lac - Copie", "A/Lac"]:
+		_fresh()
+		var saves := _open()
+		saves.settle()
+		var opening := _files(folder)
+		_save(saves, "milieu")
+		var twin := data.path_join("mondes").path_join(where)
+		_copy_tree(folder, twin)
+		var kept := _files(twin)
+		_save(saves, "fin")
+		check(saves.doubt(_list(), saves.saves[0]).is_empty() and saves.go_back(_list(), saves.saves[0]), "« %s » copied meanwhile: the world goes back %s" % [where, saves.last_error])
+		check(_files(folder) == opening and _files(twin) == kept and _in_trash().size() == 2, "it is as at the opening, the player's copy did not change by one byte")
+		_read_list()
+		check(catalog.worlds.size() == 2 and catalog.world_folder(item.id) == folder and catalog.blocked.is_empty(), "the list read again: two worlds, each its own")
+	# L'original bougé : seul, ou avec une copie ailleurs.
+	for copied: bool in [false, true]:
+		_fresh()
+		var saves := _open()
+		var end := _save(saves, "un")
+		var twin := data.path_join("mondes/Archives/Lac")
+		if copied:
+			_copy_tree(folder, twin)
+		var away := data.path_join("mondes/Ailleurs/Lac")
+		DirAccess.make_dir_recursive_absolute(away.get_base_dir())
+		DirAccess.rename_absolute(folder, away)
+		check(saves.doubt(_list(), saves.saves[0]) == Saves.NOT_MINE and not saves.go_back(_list(), saves.saves[0]), "moved%s: refused, and said: %s" % [" and copied" if copied else "", saves.last_error])
+		check(_files(away) == end and (not copied or _files(twin) == end) and _in_trash().is_empty() and not DirAccess.dir_exists_absolute(folder), "nothing changed anywhere")
+	# L'original bougé, une copie d'avant à sa place : ce n'est pas ce que le jeu a écrit en dernier.
+	_fresh()
+	var swapped := _open()
+	_save(swapped, "un")
+	var older := place.path_join("a-part")
+	_copy_tree(folder, older)
+	var last := _save(swapped, "deux")
+	var gone := data.path_join("mondes/Ailleurs/Lac")
+	DirAccess.make_dir_recursive_absolute(gone.get_base_dir())
+	DirAccess.rename_absolute(folder, gone)
+	var before := _files(older)
+	DirAccess.rename_absolute(older, folder)
+	check(not swapped.go_back(_list(), swapped.saves[0]) and swapped.last_error == Saves.NOT_MINE + Saves.STAYED and _files(folder) == before and _files(gone) == last and _in_trash().is_empty(), "an older copy in its place: refused, nothing changed")
+	# Une copie d'après à sa place, où le joueur a encore changé quelque chose : entière à la Poubelle, puis remplacée.
+	_fresh()
+	swapped = _open()
+	swapped.settle()
+	var start := _files(folder)
+	last = _save(swapped, "un")
+	_copy_tree(folder, older)
+	_write(older.path_join("zones/zone_50_0_0.bin"), "à lui")
+	DirAccess.make_dir_recursive_absolute(gone.get_base_dir())
+	DirAccess.rename_absolute(folder, gone)
+	before = _files(older)
+	DirAccess.rename_absolute(older, folder)
+	check(swapped.go_back(_list(), swapped.saves[0]) and _files(folder) == start and _files(gone) == last, "the same copy in its place: the world goes back there, the one moved away stays: " + swapped.last_error)
+	var thrown := _in_trash()
+	check(thrown.size() == 2 and before in thrown and last in thrown, "what was replaced is whole in the bin, and the save too (%d)" % thrown.size())
+	# Un autre monde à sa place.
+	_fresh()
+	swapped = _open()
+	_save(swapped, "un")
+	DirAccess.rename_absolute(folder, data.path_join("mondes/Autre nom"))
+	_write(folder.path_join("monde.json"), JSON.stringify({"id": "99", "nom": "Lac", "graine": 1}))
+	before = _files(folder)
+	check(not swapped.go_back(_list(), swapped.saves[0]) and _files(folder) == before and _in_trash().is_empty(), "another world in its place: refused: " + swapped.last_error)
+	# Reprendre une copie de sécurité depuis la liste : là, aucune partie ne dit lequel est lequel.
+	_fresh()
+	var made := Copies.make(folder, item, "à la main")
+	_play("après")
+	_copy_tree(folder, data.path_join("mondes/Archives/Lac"))
+	var now := _files(data.path_join("mondes"))
+	check(not Copies.restore(_list(), item.id, made) and Copies.last_error.contains("Archives/Lac") and _files(data.path_join("mondes")) == now, "a safety copy, two folders for one world: nothing changes: " + Copies.last_error)
+
+func _drop(saves: Saves) -> int:
+	saves.look()
+	return saves.drop_spoiled()
+
+func _list() -> String:
+	return data.path_join(Folders.LIST)
+
+func _copy_tree(from: String, to: String) -> void:
+	for file: String in _files(from):
+		if Essais.dedans(to.path_join(file), place):
+			DirAccess.make_dir_recursive_absolute(to.path_join(file).get_base_dir())
+			DirAccess.copy_absolute(from.path_join(file), to.path_join(file))
+
+# Un courant coupé peut laisser un contenu vide sous le bon nom et à la bonne taille : refait à l'ouverture ; pendant la partie, seules ses sauvegardes s'en vont.
+func _spoiled() -> void:
+	var saves := _open()
+	saves.settle()
+	var at := func(save: Dictionary, file: String) -> String: return saves.root.path_join(Saves.CONTENTS).path_join(save.fichiers[file][0])
+	for file: String in ["objets.json", "zones/zone_7_0_0.bin"]:
+		_write(at.call(saves.saves[0], file), " ".repeat(int(saves.saves[0].fichiers[file][1])))
+	saves = _open()
+	saves.settle()
+	var opening := _files(folder)
+	check(not saves.failed and _whole(saves), "opened again: the damaged contents are made again")
+	var first := _save(saves, "un")
+	_save(saves, "deux")
+	check(_drop(saves) == 0 and _numbers(saves).size() == 3, "nothing damaged: nothing goes")
+	# Encore pareil dans le monde : refait.
+	_write(at.call(saves.saves[2], "zones/zone_7_0_0.bin"), "abîmé")
+	check(_drop(saves) == 0 and _whole(saves), "the world still has it: made again")
+	# Celui-là n'est plus que dans la sauvegarde du milieu.
+	var middle: Dictionary = saves.saves[1]
+	_write(at.call(middle, "joueur.json"), "abîmé")
+	check(_drop(saves) == 1 and not middle in saves.saves and saves.saves.size() == 2 and _whole(saves), "only the damaged save leaves the list")
+	check(saves.go_back(data.path_join(Folders.LIST), saves.saves[0]) and _files(folder) == opening and _in_trash().size() == 1, "the others still work: " + saves.last_error)
+	# La dernière, et le monde a changé depuis : aucune, plutôt que de perdre ce qu'il est maintenant.
+	saves = _open()
+	first = _save(saves, "trois")
+	_write(at.call(saves.saves[1], "joueur.json"), "abîmé")
+	_play("quatre")
+	saves.written()
+	var now := _files(folder)
+	check(_drop(saves) == 2 and saves.saves.is_empty() and _files(folder) == now and now != first, "the last one damaged: none is offered, the world stays")
+	check(_save(saves, "cinq") == _files(folder) and not saves.failed and saves.saves.size() == 1 and _whole(saves), "and the next one is made as usual")
+
+# Une copie qui rate rend ce qu'elle a pris, et ne commence pas quand le disque est presque plein : la place est pour le monde.
+func _left_over() -> void:
+	var saves := _open()
+	saves.settle()
+	var contents: String = saves.root.path_join(Saves.CONTENTS)
+	var before := _files(contents)
+	var kept := Saves.spare
+	_play("un", 12)
+	# Assez de place pour une partie seulement des fichiers.
+	Saves.spare = DirAccess.open(contents).get_space_left() - 40 * 1048576
+	_write(folder.path_join("zones/zone_99_0_0.bin"), "x".repeat(60 * 1048576))
+	var start := Time.get_ticks_msec()
+	saves.point(Saves.AUTO)
+	saves.settle()
+	check(saves.failed and _files(contents) == before and _numbers(saves) == [1] and _on_disk(saves) == [1], "almost full: given up, and nothing it had copied stays")
+	check(Time.get_ticks_msec() - start < 1500, "at once: waiting would change nothing (%d ms)" % (Time.get_ticks_msec() - start))
+	Saves.spare = DirAccess.open(contents).get_space_left() + 1048576 * 1024
+	saves = _open()
+	saves.settle()
+	check(saves.failed and saves.saves.is_empty() and _files(contents) == before, "at the opening too: the ones before stay")
+	Saves.spare = kept
+	saves.again()
+	saves.settle()
+	check(not saves.failed and _whole(saves), "room again: made")
+	# Le retour, raté : ce qui était préparé s'en va aussi.
+	_save(saves, "deux")
+	var there := _files(saves.root)
+	_write(TrashBin.game_folder(), "plein")
+	check(not saves.go_back(data.path_join(Folders.LIST), saves.saves[0]) and _files(saves.root) == there, "a return that fails leaves nothing behind: " + saves.last_error)
+	DirAccess.remove_absolute(TrashBin.game_folder())
+
 # Plus de place : imité par ce qui rend la même erreur au jeu, un fichier à la place du dossier où il écrit.
 func _full_disk() -> void:
 	# Pendant une sauvegarde de la partie : le monde, lui, est déjà enregistré.
@@ -351,6 +502,7 @@ func _be_killed(home: String, id: String) -> void:
 	item = catalog.find_world(id)
 	folder = catalog.world_folder(id)
 	var saves: Saves = Saves.of(folder, id, func() -> Dictionary: return item)
+	saves.written()
 	saves.saves = [saves._read_note(1), saves._read_note(2), saves._read_note(3)]
 	saves._next = 4
 	_write(place.path_join("pret"), "")
@@ -443,6 +595,7 @@ func _web() -> void:
 	_save(saves, "un")
 	# Chaque changement s'enregistre, sans être une sauvegarde.
 	_play("entre deux")
+	saves.written()
 	catalog.set_rules(item.id, {"faim": 0.5})
 	check(not TrashBin.takes(saves.data), "no bin there")
 	check(saves.go_back(catalog.storage_path, saves.saves[0]) and _files(folder) == opening, "back to the opening one")
@@ -539,6 +692,10 @@ func _measure_these(sizes: Array) -> void:
 		for turn in range(4):
 			_save(saves, "tour %d" % turn)
 		var size := Store.folder_size(saves.root)
+		at = Time.get_ticks_usec()
+		var good: bool = _drop(saves) == 0
+		print("MESURE : %d zones : tous les contenus relus en %.1f ms" % [zones, (Time.get_ticks_usec() - at) / 1000.0])
+		check(good, "%d zones: nothing damaged" % zones)
 		at = Time.get_ticks_usec()
 		var same: bool = saves.go_back(data.path_join(Folders.LIST), saves.saves.back())
 		var stay := Time.get_ticks_usec() - at

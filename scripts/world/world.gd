@@ -172,7 +172,7 @@ func _save_carried() -> bool:
 	if save_folder.is_empty() or not held_file.is_empty() or not _follow_folder():
 		return false
 	settle_all()
-	if not _save_objects() or not TimeFile.save(save_folder, player_data(), time_apart):
+	if not _save_objects() or not _write_player():
 		return false
 	_carried_waits = false
 	WorldUpdate.done(save_folder)
@@ -1001,9 +1001,13 @@ func load_zone(zone: Vector3i) -> void:
 	var saved := {}
 	# 0.0.6.18 (#175) : fichiers de zone connus depuis l'ouverture (avant : deux vérifications sur le disque par zone chargée).
 	if zone_files.has(zone):
-		if followed_frame != Engine.get_process_frames():
+		if followed_frame != Engine.get_process_frames() and (_folder_there or Time.get_ticks_msec() >= _folder_again):
 			followed_frame = Engine.get_process_frames()
-			_follow_folder()
+			_folder_there = _follow_folder()
+			_folder_again = Time.get_ticks_msec() + 500
+		# 0.1.4 : dossier introuvable : la zone attend, elle sera redemandée. Chargée sans ses changements, elle les écraserait une fois le dossier revenu.
+		if not _folder_there and is_instance_valid(player):
+			return
 		saved = Zones.read_zone(save_folder.path_join(Zones.zone_file(zone)))
 		# 0.1.3.6 : tenue par un autre programme : pas chargée, elle sera redemandée (update_zones) ; à l'ouverture (pas encore de joueur), le monde ne s'ouvre pas.
 		if saved.has("held"):
@@ -1178,6 +1182,10 @@ func _save_due(delta: float) -> bool:
 	unsaved_time = 0.0
 	return false
 
+# Introuvable : cherché de nouveau deux fois par seconde au plus.
+var _folder_there := true
+var _folder_again := 0
+
 # 0.1.3.4 (#441) : ce monde a pu être déplacé ou renommé dans l'explorateur pendant la partie : le retrouver par son identifiant, au lieu de refaire
 # un dossier vide à l'ancienne place. Faux : introuvable, rien n'est écrit.
 func _follow_folder() -> bool:
@@ -1185,10 +1193,18 @@ func _follow_folder() -> bool:
 		return true
 	var data := Folders.data_of(save_folder)
 	var found: Array = Folders.scan(data).worlds.filter(func(each: Dictionary) -> bool: return str(each.base.get("id", "")) == save_id)
-	if not found.is_empty():
-		var same := found.filter(func(each: Dictionary) -> bool: return each.path.get_file() == save_folder.get_file())
-		save_folder = Folders.worlds_root(data).path_join((found if same.is_empty() else same)[0].path)
+	# 0.1.4 : celui où cette partie s'est écrite en dernier, jamais une copie d'avant faite par le joueur.
+	if saves != null:
+		found = found.filter(func(each: Dictionary) -> bool: return saves.is_mine(Folders.worlds_root(data).path_join(each.path)))
+	if found.size() == 1:
+		save_folder = Folders.worlds_root(data).path_join(found[0].path)
 		return true
+	# 0.1.4 : copié, puis bougé : rien ne dit lequel est celui de cette partie. Écrire dans l'autre abîmerait la copie du joueur.
+	if found.size() > 1:
+		save_error = "Deux dossiers sont ce même monde : remettre celui où tu joues à sa place, « %s ». La partie n'est pas enregistrée." % Folders.inside(data, save_folder)
+		_notify(save_error)
+		notice_time = 8.0
+		return false
 	# Toujours là, sans son monde.json (effacé ou abîmé à la main) : c'est bien lui.
 	if Folders.is_world(save_folder) and not Folders.read(save_folder.path_join(Store.BASE_FILE)).has("id"):
 		return true
@@ -1199,6 +1215,13 @@ func _follow_folder() -> bool:
 
 # Tests : comme sur le Web.
 var web_save_test := false
+
+func _write_player() -> bool:
+	var ok := TimeFile.save(save_folder, player_data(), time_apart)
+	if saves != null:
+		saves.folder = save_folder
+		saves.written()
+	return ok
 
 # kind (0.1.4, #196) : une sauvegarde de la partie, où « Quitter sans sauvegarder » peut revenir (session_saves.gd : AUTO, PASSING, ASKED) ; "" : seulement
 # l'enregistrement (Web, à chaque changement ; le monde se ferme).
@@ -1221,7 +1244,7 @@ func save_now(kind := "") -> bool:
 	# 0.1.4 (#260) : pas encore enregistré à l'ouverture (disque plein…) : dans son ordre à lui.
 	var given := _save_carried()
 	# 0.1.4 (#456) : l'heure à part, avant lui.
-	var ok := given and TimeFile.save(save_folder, player_data(), time_apart)
+	var ok := given and _write_player()
 	world_stats.temps_de_jeu = float(world_stats.get("temps_de_jeu", 0.0)) + played_since_save
 	played_since_save = 0.0
 	ok = WorldMetadata.write_stats(save_folder, world_stats) and ok
@@ -1247,7 +1270,6 @@ func save_now(kind := "") -> bool:
 			saved_instant = Time.get_unix_time_from_system()
 			saved_played = played
 		if saves != null and not kind.is_empty():
-			saves.folder = save_folder
 			saves.point(kind, played)
 			_point_time = 0.0
 	else:

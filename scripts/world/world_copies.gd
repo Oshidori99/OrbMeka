@@ -161,12 +161,39 @@ static func _from_folders(result: Array, seen: Dictionary, place: Dictionary, li
 			held_there.append(each.path.get_file())
 		if each.state != "" or seen.has(each.base.id) or (only_inside and each.inside.is_empty()):
 			continue
-		var item := Store.item_of(each.base)
-		if each.inside.is_empty() and not (later and each.base.get(Store.PLACE) is String):
-			item.merge(lines.get(item.id, {}), true)
-		item.folder = each.path.get_file()
-		seen[item.id] = true
-		result.append({"list": "default", "index": place.index, "root": place.root, "item": item, "folder": Folders.worlds_root(data).path_join(each.path), "inside": each.inside, "later": later})
+		var one := _folder_entry(place, each, lines, data, later)
+		seen[one.item.id] = true
+		result.append(one)
+
+static func _folder_entry(place: Dictionary, each: Dictionary, lines: Dictionary, data: String, later: bool) -> Dictionary:
+	var item := Store.item_of(each.base)
+	if each.inside.is_empty() and not (later and each.base.get(Store.PLACE) is String):
+		item.merge(lines.get(item.id, {}), true)
+	item.folder = each.path.get_file()
+	return {"list": "default", "index": place.index, "root": place.root, "item": item, "folder": Folders.worlds_root(data).path_join(each.path), "inside": each.inside, "later": later}
+
+# Comme find, mais ce dossier-là et aucun autre, même si le joueur en a fait des copies dans l'explorateur (0.1.4, #196) ; {} : il n'est plus à cette adresse.
+static func at_folder(index_path: String, id: String, folder: String) -> Dictionary:
+	var data := index_path.get_base_dir()
+	if not Folders.on(data):
+		var found := find(index_path, id)
+		return found if not found.is_empty() and _plain(found.folder) == _plain(folder) else {}
+	held_there = []
+	var base := _read(folder.path_join(Store.BASE_FILE))
+	if base.is_empty() and Store.Files.only_held(folder.path_join(Store.BASE_FILE)):
+		held_there.append(folder.get_file())
+	if base.get("id") != id or not base.get("nom") is String or not (base.get("graine") is float or base.get("graine") is int) or not _plain(folder).begins_with(_plain(Folders.worlds_root(data)) + "/"):
+		return {}
+	var place: Dictionary = places(index_path).default
+	var lines := {}
+	for item: Dictionary in _worlds(place.index):
+		lines[item.id] = item
+	var path := _plain(folder, false).substr(_plain(Folders.worlds_root(data)).length() + 1)
+	return _folder_entry(place, {"base": base, "path": path, "inside": Folders.parent_of(path)}, lines, data, false)
+
+static func _plain(path: String, small := true) -> String:
+	var full := ProjectSettings.globalize_path(path).replace("\\", "/").simplify_path()
+	return full.to_lower() if small else full
 
 # Un seul monde de entries (hidden compris), ou {}.
 static func find(index_path: String, id: String) -> Dictionary:
@@ -174,6 +201,16 @@ static func find(index_path: String, id: String) -> Dictionary:
 		if each.item.id == id:
 			return each
 	return {}
+
+# Les mondes de cet identifiant, par leur adresse dans mondes/ (de vrais dossiers seulement). Plusieurs : l'un est une copie faite dans l'explorateur, et tant que la liste
+# n'est pas relue, rien ne dit lequel est lequel : ne rien y changer (0.1.4).
+static func twins(index_path: String, id: String) -> Array:
+	var data := index_path.get_base_dir()
+	if not Folders.on(data):
+		return []
+	return Folders.scan(data).worlds.filter(func(each: Dictionary) -> bool: return str(each.base.get("id", "")) == id).map(func(each: Dictionary) -> String: return each.path)
+
+const TWICE := "Deux dossiers sont ce même monde (« %s » et « %s ») : rien n'a changé. Mettre la copie ailleurs, puis réessayer."
 
 static func keep_line(at: Dictionary, item: Dictionary) -> bool:
 	return _store(at, item)
@@ -571,6 +608,10 @@ static func restore(index_path: String, id: String, name: String, why := "avant 
 			return false
 	if at.is_empty() or at.folder.is_empty() or not _has_base(path_of(at.folder, name)):
 		last_error = "Cette copie n'existe plus."
+		return false
+	var both := twins(index_path, id)
+	if both.size() > 1:
+		last_error = TWICE % [both[0], both[1]]
 		return false
 	if not recover(at.folder):
 		last_error = "« %s » : %s" % [at.item.name, HALF_BACK]
