@@ -311,10 +311,10 @@ class Deux:
         return vues[0] if len(vues) == 1 else {}
 
     def bouge(self, avant, quand, monde=True):
-        """Ce qui a le droit de changer pendant une visite : dans A, le vrai monde ; ailleurs, seulement ce qu'un jeu note en s'ouvrant. Aucun autre monde, aucun monde de B, aucun de plus."""
+        """Ce qui a le droit de changer pendant une visite : dans A, le vrai monde, et ses sauvegardes de la partie (0.1.4, #196) ; ailleurs, seulement ce qu'un jeu note en s'ouvrant. Aucun autre monde, aucun monde de B, aucun de plus."""
         c = self.c
         a, b = (each.relative_to(c.donnees).as_posix() for each in (self.A, self.B))
-        permis = re.compile("|".join(([re.escape(f"{a}/{self.la_bas}/")] if monde else []) + [f"({re.escape(a)}|{re.escape(b)})/(cache/|launcher/|parametres/pinceaux/)", f"{re.escape(b)}/instance.json$",
+        permis = re.compile("|".join(([re.escape(f"{a}/{self.la_bas}/"), re.escape(f"{a}/sauvegardes-de-partie/{lire(self.A / self.la_bas / 'monde.json')['id']}/")] if monde else []) + [f"({re.escape(a)}|{re.escape(b)})/(cache/|launcher/|parametres/pinceaux/)", f"{re.escape(b)}/instance.json$",
             r"OrbMeka-bureau/(moteur|programme|applications)/", r"OrbMeka/launcher/"]))
         vus = changes(avant, c.photo())
         trop = {k: [f for f in v if not permis.match(f)] for k, v in vus.items()}

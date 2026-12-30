@@ -29,9 +29,7 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	if Input.mouse_mode != Input.MOUSE_MODE_VISIBLE:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	if not kill_when.is_empty() and _is_time():
-		_write("%d.tue" % pid, {"quand": kill_when, "ici": instances().here})
-		OS.kill(pid)
+	if _kill_now():
 		return
 	var asked := place.path_join("%d-%d.demande" % [pid, number])
 	if busy or not FileAccess.file_exists(asked):
@@ -410,6 +408,8 @@ func _do(action: Dictionary) -> String:
 		"tuer_quand":
 			start_here = instances().here
 			kill_when = action.quoi
+			if not get_tree().process_frame.is_connected(_kill_now):
+				get_tree().process_frame.connect(_kill_now)
 		"quitter":
 			app().quit_game()
 		"apparence":
@@ -484,6 +484,14 @@ func _calm() -> bool:
 	return page != null and page.thread == null and not page.moving and (list == null or list._counter == null or not list._counter.is_alive())
 
 # --- S'arrêter d'un coup, au moment voulu : comme une coupure ---
+
+# Aussi au tout début d'une image (process_frame) : le jeu d'une instance peut s'effacer, et l'autre arriver, entre deux _process.
+func _kill_now() -> bool:
+	if kill_when.is_empty() or not _is_time():
+		return false
+	_write("%d.tue" % pid, {"quand": kill_when, "ici": instances().here})
+	OS.kill(pid)
+	return true
 
 func _is_time() -> bool:
 	var here: String = instances().here
