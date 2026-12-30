@@ -436,7 +436,27 @@ func _apply_volumes() -> void:
 
 # Taille du texte, thème, profondeur et taille des zones : appliqués à tous les menus, immédiatement.
 func apply_appearance() -> void:
+	_apply_sound_and_screen()
 	appearance_key = _appearance_key()
+	menu_root.theme = _build_theme()
+	# 0.1.3.2 : les boutons effacés depuis (lignes d'une page refaite) ne comptent plus (avant : erreur, le reste gardait l'ancienne taille).
+	for sizes: Dictionary in [scaled_sizes, scaled_separations, font_sizes]:
+		for control in sizes.keys():
+			if not is_instance_valid(control):
+				sizes.erase(control)
+	for control in scaled_sizes:
+		control.custom_minimum_size = scaled_sizes[control] * _element_scale()
+	for container in scaled_separations:
+		container.add_theme_constant_override("separation", roundi(scaled_separations[container] * _element_scale()))
+	for control in font_sizes:
+		control.add_theme_font_size_override(font_sizes[control][0], UiTheme.scaled(font_sizes[control][1], _text_scale()))
+	var colors := UiTheme.palette(settings.theme())
+	news_label.add_theme_color_override("default_color", colors.section)
+	form_error.add_theme_color_override("default_color", colors.error)
+	_refresh_details()
+
+# Le son et l'image : à chaque réglage changé, sans refaire le thème (0.1.4 : environ 0,2 s de moins par clic, ou par cran d'un curseur).
+func _apply_sound_and_screen() -> void:
 	_apply_volumes()
 	# 0.0.8.71 : la musique de l'accueil, en boucle, tant qu'aucune partie n'est ouverte (la partie a les siennes).
 	if not is_instance_valid(active_world) and not under_start:
@@ -455,22 +475,6 @@ func apply_appearance() -> void:
 	get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if settings.values.get("resolution_mode", "smooth") == "sharp" and not OS.has_feature("web") else Viewport.SCALING_3D_MODE_BILINEAR
 	# 0.0.8.14 : taille de la carte des ombres (Paramètres → Vidéo), pour tout le jeu, accueil compris.
 	WorldBasics.apply_shadow_atlas(int(settings.values.get("shadow_size", "2048")))
-	menu_root.theme = _build_theme()
-	# 0.1.3.2 : les boutons effacés depuis (lignes d'une page refaite) ne comptent plus (avant : erreur, le reste gardait l'ancienne taille).
-	for sizes: Dictionary in [scaled_sizes, scaled_separations, font_sizes]:
-		for control in sizes.keys():
-			if not is_instance_valid(control):
-				sizes.erase(control)
-	for control in scaled_sizes:
-		control.custom_minimum_size = scaled_sizes[control] * _element_scale()
-	for container in scaled_separations:
-		container.add_theme_constant_override("separation", roundi(scaled_separations[container] * _element_scale()))
-	for control in font_sizes:
-		control.add_theme_font_size_override(font_sizes[control][0], UiTheme.scaled(font_sizes[control][1], _text_scale()))
-	var colors := UiTheme.palette(settings.theme())
-	news_label.add_theme_color_override("default_color", colors.section)
-	form_error.add_theme_color_override("default_color", colors.error)
-	_refresh_details()
 
 # 0.0.4.22 : en changeant de page, le thème n'est refait que si un de ces réglages a changé
 # (avant : à chaque page, environ 0,15 s).

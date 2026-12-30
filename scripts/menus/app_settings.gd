@@ -527,7 +527,8 @@ func _autosave() -> bool:
 func _settings_changed() -> void:
 	_show_quality()
 	_note_shown()
-	apply_appearance()
+	_apply_sound_and_screen()
+	_apply_appearance_if_changed()
 	_apply_to_game()
 	# 0.1.3.11 (#505) : fenêtre ou plein écran, tout de suite, si ce réglage a changé.
 	FullScreen.follow(settings)
