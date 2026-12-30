@@ -165,6 +165,12 @@ def img_cube():
     block("Cube", (-0.55, -0.8, 0.98), (0.55, 0.3, 2.08), "jaune", 0.07)
 
 
+def img_defaut():
+    # « Par défaut » : une seule sous-cellule, un petit cube posé, rien d'autre.
+    plate("Sol", STANDING, [(-1.0, 0.0), (1.0, 0.0), (1.0, 0.16), (-1.0, 0.16)], -0.75, 1.5, "cuir", 0.06)
+    block("Cube", (-0.5, -0.5, 0.16), (0.5, 0.5, 1.16), "jaune", 0.07)
+
+
 def img_pave():
     # Le pavé, sorti de son trou : long, plat, trois côtés différents.
     earth = block("Terre", (-1.5, -0.8, 0.0), (1.5, 0.6, 0.62), "cuir")
@@ -588,7 +594,7 @@ def img_hauteur_passage():
     plate("Fleche", frame @ Matrix.Translation((0.56, 0.19, 0.4)) @ Matrix.Rotation(math.radians(90.0), 4, "Z"), double_arrow(0.76, 0.18, 0.46, 0.46), 0.0, 0.24, "vert", 0.04)
 
 
-ORDRE = ["auto", "materiaux", "objets", "transformations", "originaux", "recuperer", "jeter",
+ORDRE = ["defaut", "auto", "materiaux", "objets", "transformations", "originaux", "recuperer", "jeter",
          "cube", "pave", "escalier_monte", "escalier_descend", "cote", "largeur", "hauteur", "profondeur", "reste",
          "pieds", "regard", "decaler_cote", "decaler_hauteur", "decaler_avant",
          "tourner_gauche", "tourner_droite", "tourner_haut", "tourner_bas", "figer", "inverser", "remettre", "souris_coins", "souris_sens", "souris_placer",

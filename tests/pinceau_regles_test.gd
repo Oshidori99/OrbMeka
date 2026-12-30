@@ -279,9 +279,9 @@ func _brushes() -> void:
 	check(not brush.set_favorite(3, true) and brush.set_favorite(0, false) and brush.set_favorite(3, true), "a fourth favourite only once another is removed")
 	brush.set_auto()
 	var turn := []
-	for step in 4:
+	for step in 5:
 		turn.append(brush.step_favorite(1))
-	check(turn == ["Deux", "Trois", "Quatre", "Auto"], "Alt + wheel: Auto and the favourites, in a ring (%s)" % str(turn))
+	check(turn == ["Deux", "Trois", "Quatre", "Par défaut", "Auto"], "Alt + wheel: the default one, Auto and the favourites, in a ring (%s)" % str(turn))
 	brush.choose(1)
 	brush.set_shape(Shapes.CUBE)
 	check(brush.is_modified() and brush.saved[1].forme == Brush.BOX, "changing a setting does not touch the kept brush")

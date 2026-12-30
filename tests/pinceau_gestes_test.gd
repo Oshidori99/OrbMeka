@@ -446,7 +446,10 @@ func _wheel() -> void:
 	player.cycle_favorite(1)
 	var second: String = world.notice
 	player.cycle_favorite(1)
+	check(world.notice == "Pinceau : Par défaut" and player.gestures.is_fixed(), "then the default one")
+	player.cycle_favorite(1)
 	check(first == "Pinceau : Mine" and second == "Pinceau : Jardin" and world.notice == "Pinceau : Auto" and player.gestures.is_auto(), "Alt + wheel: Auto, then the favourites, round (%s, %s)" % [first, second])
+	player.cycle_favorite(-1)
 	player.cycle_favorite(-1)
 	check(world.notice == "Pinceau : Jardin", "and backwards")
 	auto()

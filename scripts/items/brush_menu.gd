@@ -7,6 +7,8 @@ extends Control
 # Clic droit (0.1.3.11, #439, #504) : ses actions à la place de celles du gauche, puis les mêmes groupes aux mêmes places, qui règlent
 # gestures.right (shown) ; Même matière / Matières différentes à la place de Même matière / Tout. Aplanir et Lisser n'ont qu'une largeur
 # (player.brush_size), au même endroit que les tailles. Un pinceau gardé contient les deux clics.
+# « Par défaut » (0.1.3.11) : la forme, ses tailles et sa place en gris, seules les actions se changent. Le dessin de la forme : clic, copier ;
+# clic droit, coller (aussi Ctrl + C et Ctrl + V), d'un onglet ou d'un pinceau à l'autre.
 # Rien n'est caché derrière un bouton (demande de l'utilisateur) : ce qui ne se voit pas semble ne pas exister.
 # Souris : clic. Clavier : flèches et Tab, Entrée ou Espace. Molette : d'une case à l'autre ; sur un nombre, elle le change.
 # Les règles sont dans scripts/player/brush.gd (player.gestures) : ici, seulement les montrer et les changer. Rien n'est fait
@@ -51,7 +53,7 @@ const MIXED_CREATIVE := "En Créatif, rien ne s'épuise"
 const IMAGES := ["creuser", "casser_objets", "pinceau_materiaux", "pinceau_objets", "pinceau_transformations", "pinceau_originaux", "frapper",
 	"pinceau_recuperer", "pinceau_jeter", "pinceau_cube", "pinceau_pave", "pinceau_escalier_monte", "pinceau_escalier_descend",
 	"pinceau_cote", "pinceau_largeur", "pinceau_hauteur", "pinceau_profondeur", "pinceau_marches", "pinceau_marche_hauteur", "pinceau_marche_longueur", "pinceau_hauteur_passage", "pinceau_reste", "pinceau_meme_matiere", "pinceau_tout",
-	"pinceau_auto", "pinceau_perso", "pinceau_garder", "pinceau_renommer", "touche_supprimer", "reglage_qualite", "pinceau_dossier", "pinceau_dossier_plus",
+	"pinceau_defaut", "pinceau_auto", "pinceau_perso", "pinceau_garder", "pinceau_renommer", "touche_supprimer", "reglage_qualite", "pinceau_dossier", "pinceau_dossier_plus",
 	"pinceau_dossier_sortir", "pinceau_pieds", "pinceau_regard", "pinceau_figer", "pinceau_inverser", "pinceau_remettre", "pinceau_souris_coins", "pinceau_souris_sens", "pinceau_souris_placer", "pinceau_decaler_cote",
 	"pinceau_decaler_hauteur", "pinceau_decaler_avant", "pinceau_tourner_gauche", "pinceau_tourner_droite", "pinceau_tourner_haut", "pinceau_tourner_bas",
 	"poser", "aplanir", "lisser", "manger"]
@@ -115,6 +117,8 @@ var _strip_scroll: ScrollContainer
 var _strip: HBoxContainer
 var _strip_shown := []
 var _said_label: Label
+# « Copié » ou « Collé », sur le dessin de la forme : là où l'on regarde.
+var _copy_label: Label
 var _action_page: HFlowContainer
 var _shape_page: HFlowContainer
 # Ce qui ne se montre que dans un des deux onglets.
@@ -477,6 +481,18 @@ func _build_shapes(parent: Node) -> void:
 	view = ShapeView.new()
 	view.custom_minimum_size = Vector2(_side(166), _side(114))
 	view.ghost_color = _colors.text_strong
+	_copy_label = _label(view, 20)
+	_copy_label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_copy_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_copy_label.add_theme_constant_override("outline_size", 8)
+	_copy_label.add_theme_color_override("font_outline_color", _colors.panel)
+	view.mouse_filter = Control.MOUSE_FILTER_STOP
+	view.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	view.tooltip_text = "Clic : copier (forme, tailles et place)\nClic droit : coller, aussi dans l'autre clic ou un autre pinceau"
+	view.gui_input.connect(func(event: InputEvent) -> void:
+		if event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
+			copy_or_paste(event.button_index == MOUSE_BUTTON_RIGHT)
+			view.accept_event())
 	settings.add_child(view)
 	var by_mouse := _grid(settings, ["Zone à la souris"], side)
 	_tile("souris_zone", by_mouse, "pinceau_souris_coins", "Zone à la souris", "Dans le jeu : maintenir et glisser d'un coin à l'autre", side, func() -> void: _by_mouse(player.ZONE))
@@ -499,6 +515,26 @@ func _build_shapes(parent: Node) -> void:
 	_shape_groups = [grid.get_parent().get_parent(), matter.get_parent().get_parent(), group.get_parent()]
 	_settings_group = settings.get_parent()
 	_matter_group = matter.get_parent().get_parent()
+
+# La forme montrée, copiée ou remplacée par la copie ; un mot, et le dessin s'éclaire un instant.
+func copy_or_paste(paste: bool) -> void:
+	world.play_ui("menu_clic")
+	var done := false
+	if _is_round():
+		_say("%s : pas de forme" % RIGHT[player.brush][0])
+	elif not paste:
+		shown().copy_shape()
+		done = true
+		_say("Copié")
+	elif gestures.is_fixed():
+		_say("« Par défaut » ne se change pas")
+	else:
+		done = shown().paste_shape()
+		_say("Collé" if done else "Rien à coller : d'abord un clic gauche")
+	refresh()
+	if done:
+		view.modulate = Color(1.7, 1.7, 1.7)
+		view.create_tween().tween_property(view, "modulate", Color.WHITE, 0.35)
 
 # Une dimension, et « Restant » : tout ce que la limite lui laisse encore.
 func _size_line(key: String, parent: Node) -> void:
@@ -708,10 +744,13 @@ func refresh() -> void:
 	for group in _right_groups:
 		group.visible = right_tab
 	_said_label.text = said
-	_said_label.visible = not said.is_empty()
+	_copy_label.visible = said in ["Copié", "Collé"]
+	_copy_label.text = said
+	_said_label.visible = not said.is_empty() and not _copy_label.visible
 	_refresh_strip()
 	for shape: String in SHAPES:
 		tiles[shape].show_state(shown().form() == shape)
+		tiles[shape].disabled = gestures.is_fixed()
 		tiles[shape].tooltip_text = SHAPES[shape][1] + (TAKES_STAIRS if not right_tab and shape in [Shapes.STAIRS_UP, Shapes.STAIRS_DOWN] else "")
 	if right_tab:
 		for index in RIGHT.size():
@@ -731,13 +770,16 @@ func refresh() -> void:
 	var all := gestures.takes_all(_survival())
 	tiles.tout.show_state(all)
 	tiles.meme_matiere.show_state(not all)
+	for id: String in ["tout", "meme_matiere"]:
+		tiles[id].disabled = gestures.is_fixed()
 	# Un pinceau qui ne creuse pas n'a pas de forme.
 	_show_shape_parts(gestures.has("creuser"))
 
 func _show_shape_parts(used: bool) -> void:
 	for group in _shape_groups:
-		group.modulate.a = 1.0 if used else UNUSED
-	_settings_group.modulate.a = 1.0 if used or _is_round() else UNUSED
+		# « Par défaut » : la matière du clic droit se change encore.
+		group.modulate.a = 1.0 if used and (not gestures.is_fixed() or group in _right_groups) else UNUSED
+	_settings_group.modulate.a = 1.0 if used and not gestures.is_fixed() or _is_round() else UNUSED
 	_refresh_sizes()
 	_refresh_place()
 
@@ -775,6 +817,9 @@ func _refresh_sizes() -> void:
 			var rest := side.rest(key, most)
 			line.rest.disabled = rest == sizes[key]
 			line.rest.tooltip_text = "Restant : %d" % rest
+			if gestures.is_fixed():
+				for button: Button in [line.less, line.more, line.rest]:
+					button.disabled = true
 	steppers.largeur_ronde.row.visible = _is_round()
 	# Il n'a pas de « Restant » : la même largeur que les autres.
 	steppers.largeur_ronde.row.custom_minimum_size.x = steppers.largeur.row.get_combined_minimum_size().x
@@ -820,16 +865,19 @@ func _refresh_place() -> void:
 	var side := shown()
 	var solid := side.is_solid()
 	tiles.souris_zone.show_state(false)
-	tiles.souris_zone.disabled = _is_round()
+	var fixed := gestures.is_fixed()
+	tiles.souris_zone.disabled = _is_round() or fixed
+	for id: String in ["souris_placer", "pieds", "souris_sens", "inverser", "tourner_gauche", "tourner_droite"]:
+		tiles[id].disabled = fixed
 	tiles.souris_zone.tooltip_text = "Dans le jeu : maintenir et glisser d'un " + ("coin à l'autre" if solid else "bout à l'autre : sa largeur, ses marches et son sens")
 	for group in _place_groups:
-		group.modulate.a = _shape_groups[0].modulate.a
+		group.modulate.a = UNUSED if fixed else _shape_groups[0].modulate.a
 	tiles.souris_placer.show_state(false)
 	tiles.souris_placer.tooltip_text = "Dans le jeu : la forme suit ce que je vise, un clic la " + ("pose" if right_tab else "creuse")
 	tiles.pieds.show_state(side.starts_at_feet(), side.starts_at_feet())
 	tiles.pieds.tooltip_text = "Part des pieds, et continue d'un clic à l'autre ; sinon, part de ce que je vise" if not solid else ("Le bas de la forme au niveau des pieds" if right_tab else "Au niveau des pieds, assez grand pour passer")
 	tiles.regard.show_state(side.follows_look(), side.follows_look())
-	tiles.regard.disabled = not solid
+	tiles.regard.disabled = not solid or fixed
 	tiles.regard.tooltip_text = "Va là où je regarde, haut et bas compris" if solid else "Un escalier va déjà devant soi"
 	var moved := side.offset(_survival()) / 2
 	var most := Brush.offset_limit(_survival())
@@ -837,17 +885,18 @@ func _refresh_place() -> void:
 		var line: Dictionary = steppers["decaler_" + Brush.OFFSETS[index]]
 		line.number.text = "0" if moved[index] == 0 else ("+%d" if moved[index] > 0 else "−%d") % absi(moved[index])
 		line.real.text = " m"
-		line.less.disabled = moved[index] <= -most
-		line.more.disabled = moved[index] >= most
+		line.less.disabled = fixed or moved[index] <= -most
+		line.more.disabled = fixed or moved[index] >= most
 	# Au niveau des pieds, et un escalier : à plat seulement.
 	for way: String in ["haut", "bas"]:
-		tiles["tourner_" + way].disabled = side.is_flat()
+		tiles["tourner_" + way].disabled = side.is_flat() or fixed
 	for way: String in TURNS:
 		tiles["tourner_" + way].show_state(false)
 	tiles.souris_sens.show_state(false)
 	var still: bool = player.is_frozen(right_tab)
 	tiles.figer.show_state(still, still)
-	tiles.figer.disabled = right_tab and player.brush != 0
+	# Figée avant d'aller dans « Par défaut » : elle se libère encore.
+	tiles.figer.disabled = right_tab and player.brush != 0 or fixed and not still
 	tiles.figer.tooltip_text = "Un autre appui : la forme suit de nouveau ce que je vise" if still else "La forme reste où elle est, même si je bouge ; un clic la " + ("pose" if right_tab else "creuse")
 	tiles.inverser.show_state(side.is_inverted(), side.is_inverted())
 	tiles.inverser.tooltip_text = "La forme vient vers soi, au lieu de s'éloigner" if solid else ("L'escalier arrive aux pieds, au lieu d'en partir" if right_tab else "À partir des pieds, enlève les marches posées ; utile si les viser ne marche pas")
@@ -858,7 +907,8 @@ func _refresh_place() -> void:
 
 func _refresh_strip() -> void:
 	var auto := gestures.is_plain()
-	var now := [auto, gestures.chosen, gestures.is_modified(), naming, sure, folder, putting, gestures.folders.duplicate(),
+	var fixed := gestures.is_fixed()
+	var now := [auto, fixed, gestures.has_unsaved(), gestures.chosen, gestures.is_modified(), naming, sure, folder, putting, gestures.folders.duplicate(),
 		gestures.saved.map(func(each: Dictionary) -> Array: return [each.nom, each.favori, each.dossier])]
 	if now == _strip_shown:
 		return
@@ -878,6 +928,7 @@ func _refresh_strip() -> void:
 	if putting:
 		_strip_folders_to_choose()
 	else:
+		_card("defaut", "pinceau_defaut", "Par défaut", "Toujours une seule sous-cellule, aux deux clics ; seules les actions se changent", _strip, func() -> void: gestures.choose(Brush.SINGLE)).show_state(fixed)
 		_card("auto", "pinceau_auto", "Auto", "Le geste évident, selon ce qu'on vise et ce qu'on tient ; le clic droit a ses trois tailles", _strip, func() -> void: gestures.choose(-1)).show_state(auto)
 		var place: Node = _strip if folder.is_empty() else _open_folder()
 		if folder.is_empty():
@@ -885,8 +936,8 @@ func _refresh_strip() -> void:
 				_folder_card("dossier_%d" % index, gestures.folders[index], "Ouvrir", place, _enter.bind(gestures.folders[index]))
 		for index: int in gestures.inside(folder):
 			_brush_card(index, place)
-		if not auto and gestures.chosen < 0:
-			_card("sans_nom", "pinceau_perso", "Sans nom", "Votre pinceau, pas encore gardé", place, func() -> void: pass).show_state(true)
+		if gestures.has_unsaved():
+			_card("sans_nom", "pinceau_perso", "Sans nom", "Votre pinceau, pas encore gardé", place, func() -> void: gestures.choose(Brush.UNSAVED)).show_state(not fixed)
 		if naming == "nouveau":
 			_name_box(place, _free_name())
 		else:
@@ -959,6 +1010,8 @@ func _strip_folders_to_choose() -> void:
 			_folder_card("ranger_%d" % index, gestures.folders[index], "Le ranger dans", _strip, _put_into.bind(gestures.folders[index])).show_state(false)
 
 func _chosen_id() -> String:
+	if gestures.is_fixed():
+		return "defaut"
 	if gestures.is_plain():
 		return "auto"
 	if gestures.chosen < 0:
@@ -1112,7 +1165,7 @@ func commit_name() -> void:
 		"nouveau":
 			if not text.is_empty():
 				# Depuis Auto : un pinceau à soi, qui fait la même chose.
-				if gestures.is_auto():
+				if gestures.is_auto() and not gestures.is_fixed():
 					gestures.set_keep(true)
 				gestures.keep_as(text, folder)
 		"nouveau_dossier":
@@ -1212,6 +1265,9 @@ func _input(event: InputEvent) -> void:
 			close()
 	elif event is InputEventKey and event.pressed and event.keycode == KEY_TAB:
 		move(-1 if event.shift_pressed else 1)
+	elif not writing and event is InputEventKey and event.pressed and event.ctrl_pressed and not event.alt_pressed and event.keycode in [KEY_C, KEY_V]:
+		if not event.echo:
+			copy_or_paste(event.keycode == KEY_V)
 	elif not writing and event.is_action_pressed("brush_next"):
 		close()
 	else:
@@ -1220,7 +1276,7 @@ func _input(event: InputEvent) -> void:
 
 func _wheel(event: InputEventMouseButton) -> void:
 	var up := event.button_index == MOUSE_BUTTON_WHEEL_UP
-	# Alt + molette, comme dans le jeu : Auto, puis les favoris.
+	# Alt + molette, comme dans le jeu : « Par défaut », Auto, puis les favoris.
 	if event.alt_pressed:
 		gestures.step_favorite(-1 if up else 1)
 		return

@@ -4,6 +4,7 @@ extends RefCounted
 # - Auto (par défaut) : le geste évident selon ce qu'on vise et ce qu'on tient (resolve) ;
 # - des cases Oui / Non (ACTIONS) : une case allume celle dont elle a besoin, et l'éteindre éteint celles qui en dépendent
 #   (toggle) : jamais de mélange impossible ;
+# - « Par défaut » (0.1.3.11, demande de l'utilisateur) : toujours une sous-cellule, aux deux clics ; seules les actions se changent (is_fixed) ;
 # - une forme et ses dimensions, avec une limite de sous-cellules par geste (limit) : cube (un seul côté), pavé (trois), escaliers ;
 # - la place d'un cube ou d'un pavé : où l'on vise ou au niveau des pieds (at_feet), décalée (offset), tournée (turns) ; un escalier
 #   part des pieds, vers le regard, ou de ce qu'on vise (starts_at_feet) : décalé et tourné à plat, à part du cube et du pavé (« escaliers »,
@@ -74,6 +75,9 @@ const BRUSHES_MAX := Files.MOST
 const FOLDERS_MAX := Files.FOLDERS_MOST
 const NAME_MAX := 24
 const FILE_VERSION := Files.VERSION
+# À donner à choose, à côté des places dans « saved » et de -1 (Auto) : « Par défaut », et le pinceau sans nom qu'on avait avant lui.
+const SINGLE := -2
+const UNSAVED := -3
 
 # Clic droit sans forme choisie : ses trois tailles d'avant (player.brush_size), en largeur, hauteur, profondeur.
 const SIMPLE := [Vector3i(1, 1, 1), Vector3i(2, 1, 1), Vector3i(2, 1, 2)]
@@ -92,6 +96,11 @@ var saved: Array = []
 var folders: Array[String] = []
 var chosen := -1
 var path := ""
+# « Par défaut », et le pinceau d'avant, gardé tel quel tant qu'on est dans « Par défaut » : {"brush", "chosen"}.
+var _single: Dictionary = fresh_single()
+var _aside := {}
+# La forme copiée (copy_shape), jusqu'à la fermeture du jeu.
+static var copied := {}
 var _known := {}
 # Un autre programme tenait un de ses fichiers : tout est relu avant d'écrire (0.1.3.10, #484).
 var unread := false
@@ -140,6 +149,34 @@ static func fresh_right() -> Dictionary:
 	made.matieres = false
 	return made
 
+# « Par défaut » : une sous-cellule à chaque clic ; « fixe » : ni la forme, ni les tailles, ni la place ne se changent.
+static func fresh_single() -> Dictionary:
+	var made := fresh()
+	made.fixe = true
+	made.droit.fixe = true
+	made.droit.auto = false
+	return made
+
+func is_fixed() -> bool:
+	return current.has("fixe")
+
+# Déjà dedans : ses actions reviennent toutes.
+func _enter_single() -> void:
+	if is_fixed():
+		current = fresh_single()
+		return
+	_aside = {"brush": current, "chosen": chosen}
+	current = _single
+	chosen = -1
+
+func _leave_single() -> void:
+	if not is_fixed():
+		return
+	_single = current
+	current = _aside.brush
+	chosen = _aside.chosen
+	_aside = {}
+
 # --- Quoi faire ---
 
 func is_auto() -> bool:
@@ -147,7 +184,16 @@ func is_auto() -> bool:
 
 # Les deux clics comme au premier jour : la case « Auto ».
 func is_plain() -> bool:
-	return current.auto and right.is_auto() and not right.mixes()
+	return not is_fixed() and _is_untouched(current)
+
+static func _is_untouched(brush: Dictionary) -> bool:
+	return brush.auto and brush.droit.auto and not brush.droit.get("matieres", false)
+
+# Un pinceau réglé, pas encore gardé : celui en main, ou celui qui attend derrière « Par défaut ».
+func has_unsaved() -> bool:
+	if is_fixed():
+		return _aside.chosen < 0 and not _is_untouched(_aside.brush)
+	return chosen < 0 and not is_plain()
 
 func has(action: String) -> bool:
 	return current.auto or current.cases[action]
@@ -196,6 +242,7 @@ func _own() -> void:
 
 # « Auto » : les deux clics comme au premier jour. Le « droit » du pinceau est refait sur place : right.current reste le même.
 func set_auto() -> void:
+	_leave_single()
 	current.auto = true
 	chosen = -1
 	current.droit.clear()
@@ -288,6 +335,8 @@ func is_inverted() -> bool:
 	return not current.auto and _place().inverse
 
 func set_inverted(on: bool) -> void:
+	if is_fixed():
+		return
 	_own()
 	_place().inverse = on
 	changed.emit()
@@ -308,6 +357,8 @@ func is_passage() -> bool:
 	return Shapes.is_passage(shape())
 
 func set_shape(shape_id: String) -> void:
+	if is_fixed():
+		return
 	_own_right()
 	current.forme = shape_id
 	changed.emit()
@@ -327,6 +378,8 @@ func starts_at_feet() -> bool:
 
 # Au niveau des pieds : assez grand pour passer, du premier coup (en posant, rien à agrandir).
 func set_at_feet(feet: bool) -> void:
+	if is_fixed():
+		return
 	_own()
 	_place().pieds = feet
 	if right == null or not is_solid():
@@ -343,6 +396,8 @@ static func offset_limit(survival: bool) -> int:
 	return OFFSET_LIMITS[0 if survival else 1]
 
 func set_offset(axis: String, blocks: int, survival: bool) -> void:
+	if is_fixed():
+		return
 	_own()
 	_place().decalage[axis] = clampi(blocks, -offset_limit(survival), offset_limit(survival))
 	changed.emit()
@@ -360,12 +415,16 @@ func follows_look() -> bool:
 	return current.regard and is_solid() and not current.auto
 
 func set_follows_look(follows: bool) -> void:
+	if is_fixed():
+		return
 	_own()
 	current.regard = follows
 	changed.emit()
 
 # Un quart de tour de plus : side 1 vers la droite, -1 vers la gauche ; up 1 vers le haut, -1 vers le bas.
 func turn(side: int, up: int) -> void:
+	if is_fixed():
+		return
 	_own()
 	var there: Dictionary = _place().tours
 	there.lacet = posmod(there.lacet + side, 4)
@@ -386,6 +445,8 @@ func turns() -> Vector2i:
 # (deux axes de la grille ; ahead : le regard à plat). Le moins de quarts de tour possible ; is_flat : à plat seulement.
 # Rend faux, sans rien changer, si ce sens est impossible.
 func set_direction(into: Vector3i, to: Vector3i, ahead: Vector3i) -> bool:
+	if is_fixed():
+		return false
 	var best := Vector2i(-1, -1)
 	for up: int in ([0] if is_flat() else [0, 1, 3, 2]):
 		for right: int in [0, 1, 3, 2]:
@@ -408,6 +469,8 @@ func is_moved() -> bool:
 
 # « Remettre » : décalage, regard, tours, « Inverser » et « Aux pieds » remis à zéro ; d'un escalier : les siens.
 func reset_place() -> void:
+	if is_fixed():
+		return
 	if is_solid():
 		current.pieds = false
 		_clear_place()
@@ -430,12 +493,16 @@ func dimensions() -> Array:
 	return SIZES[form()].keys().filter(func(key: String) -> bool: return right != null or is_solid() or key != "hauteur")
 
 func set_size(key: String, value: int) -> void:
+	if is_fixed():
+		return
 	_own_right()
 	var bounds: Array = SIZES[current.forme][key]
 	sizes()[key] = clampi(value, bounds[0], bounds[1])
 	changed.emit()
 
 func set_box(size: Vector3i) -> void:
+	if is_fixed():
+		return
 	current.tailles[BOX] = _box_sizes(size)
 
 static func _box_sizes(size: Vector3i) -> Dictionary:
@@ -445,6 +512,8 @@ static func _box_sizes(size: Vector3i) -> Dictionary:
 # premier coin est sur un sol ou un plafond (la hauteur du pavé va alors vers l'avant, comme dans gesture_shapes.gd). Il part de
 # ce qu'on vise : ni aux pieds, ni décalé, ni tourné. En posant, la hauteur est toujours vers le haut : flat est faux.
 func set_corners(from: Vector3i, to: Vector3i, ahead: Vector3i, flat: bool) -> void:
+	if is_fixed():
+		return
 	_own()
 	_clear_place()
 	current.pieds = false
@@ -457,6 +526,8 @@ func set_corners(from: Vector3i, to: Vector3i, ahead: Vector3i, flat: bool) -> v
 
 # Un escalier montré avec la souris (gesture_shapes.gd, steps_between) : ses tailles et son sens ; il n'est plus décalé, mais reste inversé, et aux pieds ou non.
 func set_stairs(made: Dictionary, ahead: Vector3i) -> void:
+	if is_fixed():
+		return
 	_own_right()
 	var there := sizes()
 	there.largeur = made.largeur
@@ -479,6 +550,8 @@ func _length_key() -> String:
 
 # B + molette : la taille suivante, jusqu'à la limite : le côté du cube, les paliers du pavé, la longueur d'un passage.
 func step_size(direction: int, most: int) -> void:
+	if is_fixed():
+		return
 	_own_right()
 	if current.forme == Shapes.CUBE:
 		set_size("cote", clampi(sizes().cote + direction, 1, rest("cote", most)))
@@ -567,6 +640,36 @@ func set_takes_all(all: bool) -> void:
 	current.tout[current.forme] = all
 	changed.emit()
 
+# --- Copier et coller (0.1.3.11, #504, demande de l'utilisateur) : d'un clic à l'autre, d'un pinceau à l'autre ---
+
+# La forme montrée, ses tailles et sa place ; ni les actions, ni la matière, ni le nom. La hauteur du passage d'un escalier posé ne se voit pas : pas copiée.
+func copy_shape() -> void:
+	var there := _place() if not current.auto else (fresh_side() if is_solid() else fresh_place())
+	copied = {"forme": form(), "tailles": {}, "pieds": starts_at_feet(), "inverse": is_inverted(), "regard": follows_look(),
+		"decalage": there.decalage.duplicate(), "tours": there.tours.duplicate()}
+	for key: String in dimensions():
+		copied.tailles[key] = sizes()[key]
+
+func paste_shape() -> bool:
+	if copied.is_empty() or is_fixed():
+		return false
+	# Auto reste Auto si la forme copiée n'est pas déplacée : il n'a pas de place à lui.
+	if copied.pieds != (not copied.forme in [Shapes.CUBE, BOX]) or copied.inverse or copied.regard or (copied.decalage.values() + copied.tours.values()).any(func(each: int) -> bool: return each != 0):
+		_own()
+	else:
+		_own_right()
+	current.forme = copied.forme
+	current.tailles[copied.forme].merge(copied.tailles, true)
+	var there := _place()
+	for key: String in ["pieds", "inverse"]:
+		there[key] = copied[key]
+	for key: String in ["decalage", "tours"]:
+		there[key] = copied[key].duplicate()
+	if is_solid():
+		current.regard = copied.regard
+	changed.emit()
+	return true
+
 # --- Les pinceaux du joueur ---
 
 # Garde le pinceau réglé sous ce nom, dans ce dossier (« » : aucun) ; rend sa place, ou -1 (liste pleine, nom vide).
@@ -578,6 +681,11 @@ func keep_as(name: String, folder := "") -> int:
 	made.nom = name
 	made.dossier = folder if folder in folders else ""
 	made.favori = favorites().size() < FAVORITES
+	if is_fixed():
+		# Gardé, il devient un pinceau comme les autres.
+		made.auto = false
+		made.erase("fixe")
+		made.droit.erase("fixe")
 	saved.append(made)
 	choose(saved.size() - 1)
 	return chosen
@@ -599,7 +707,17 @@ func _as_kept() -> Dictionary:
 func is_modified() -> bool:
 	return chosen >= 0 and _as_kept() != saved[chosen]
 
+# De « Par défaut », le pinceau qu'on avait revient comme on l'a laissé, même changé sans le garder.
 func choose(index: int) -> void:
+	if index == SINGLE:
+		_enter_single()
+		changed.emit()
+		return
+	var back := is_fixed()
+	_leave_single()
+	if index == UNSAVED or back and index >= 0 and index == chosen:
+		changed.emit()
+		return
 	if index < 0:
 		set_auto()
 		return
@@ -665,7 +783,7 @@ func _free_folder(name: String, except := "") -> bool:
 	return not name.is_empty() and not folders.any(func(each: String) -> bool: return each != except and each.to_lower() == name.to_lower())
 
 func _replace_folder(folder: String, name: String) -> void:
-	for each: Dictionary in saved + [current]:
+	for each: Dictionary in saved + [_aside.brush if is_fixed() else current]:
 		if each.dossier == folder:
 			each.dossier = name
 
@@ -680,14 +798,16 @@ func set_favorite(index: int, favorite: bool) -> bool:
 func favorites() -> Array:
 	return range(saved.size()).filter(func(index: int) -> bool: return saved[index].favori)
 
-# Alt + molette : Auto, puis les favoris, en rond ; rend le nom du pinceau choisi.
+# Alt + molette : « Par défaut », Auto, puis les favoris, en rond ; rend le nom du pinceau choisi.
 func step_favorite(direction: int) -> String:
-	var round := [-1] + favorites()
-	var place := round.find(-1 if current.auto else chosen)
-	choose(round[wrapi(place + direction, 0, round.size()) if place >= 0 else 0])
+	var round := [SINGLE, -1] + favorites()
+	var place := 0 if is_fixed() else round.find(-1 if current.auto else chosen)
+	choose(round[wrapi(place + direction, 0, round.size()) if place >= 0 else 1])
 	return title()
 
 func title() -> String:
+	if is_fixed():
+		return "Par défaut"
 	if is_plain():
 		return "Auto"
 	return current.nom if not current.nom.is_empty() else "Pinceau sans nom"
@@ -716,8 +836,15 @@ func catch_up() -> bool:
 	var data := _read_files()
 	if unread:
 		return false
-	var mine := {"current": current, "saved": saved, "folders": folders, "chosen": chosen}
+	var fixed := is_fixed()
+	_leave_single()
+	var mine := {"current": current, "saved": saved, "folders": folders, "chosen": chosen, "single": _single}
+	var untouched := current == fresh()
 	_fill(data)
+	fixed = fixed or untouched and is_fixed()
+	_leave_single()
+	if mine.single != fresh_single():
+		_single = mine.single
 	for name: String in mine.folders:
 		if folders.size() < FOLDERS_MAX and _free_folder(name):
 			folders.append(name)
@@ -738,6 +865,8 @@ func catch_up() -> bool:
 		chosen = before + mine.chosen if mine.chosen >= 0 and before + mine.chosen < saved.size() else -1
 		if chosen >= 0:
 			current.favori = saved[chosen].favori
+	if fixed:
+		_enter_single()
 	changed.emit()
 	if not extra.is_empty():
 		left_out.emit(extra.map(func(each: Dictionary) -> String: return each.nom))
@@ -752,6 +881,8 @@ func _same_folder(name: String) -> String:
 
 func _fill(data: Dictionary) -> void:
 	current = fresh()
+	_single = fresh_single()
+	_aside = {}
 	saved = []
 	folders = []
 	chosen = -1
@@ -769,18 +900,41 @@ func _fill(data: Dictionary) -> void:
 					made.favori = made.favori and favorites().size() < FAVORITES
 					saved.append(made)
 		if data.get("en_cours") is Dictionary:
-			current = read(data.en_cours)
+			var there: Dictionary = data.en_cours.duplicate()
+			there.erase(SINGLE_KEY)
+			current = read(there)
 			current.dossier = ""
 		var place: Variant = data.get("choisi")
 		if (place is float or place is int) and int(place) >= 0 and int(place) < saved.size() and not current.auto:
 			chosen = int(place)
 			current.nom = saved[chosen].nom
 			current.dossier = saved[chosen].dossier
+		if data.get("en_cours") is Dictionary and data.en_cours.get(SINGLE_KEY) is Dictionary:
+			_read_single(data.en_cours[SINGLE_KEY])
+
+# « Par défaut » s'écrit dans le pinceau du moment : une version d'avant le garde sans s'en servir, et retrouve le pinceau qu'on avait.
+const SINGLE_KEY := "defaut"
+
+func _read_single(data: Dictionary) -> void:
+	var there := read({"auto": data.get("auto"), "garder": data.get("garder"), "cases": data.get("cases"), "droit": {"matieres": data.get("matieres")}})
+	for key: String in ["auto", "garder", "cases"]:
+		_single[key] = there[key]
+	_single.droit.matieres = there.droit.matieres
+	if data.get("choisi") is bool and data.choisi:
+		_enter_single()
+
+# Le pinceau du moment (sans « Par défaut », celui d'avant) ; jamais ouvert, « Par défaut » ne s'écrit pas : le fichier reste le même.
+func _current_written() -> Dictionary:
+	var made := _written(_aside.brush if is_fixed() else current)
+	var there := current if is_fixed() else _single
+	if is_fixed() or there != fresh_single():
+		made[SINGLE_KEY] = {"choisi": is_fixed(), "auto": there.auto, "garder": there.garder, "cases": there.cases, "matieres": there.droit.matieres}
+	return made
 
 func save() -> bool:
 	if path.is_empty():
 		return true
-	return catch_up() and Files.write(path, {"version": FILE_VERSION, "choisi": chosen, "en_cours": _written(current), "dossiers": folders, "pinceaux": saved.map(_written)}, _known)
+	return catch_up() and Files.write(path, {"version": FILE_VERSION, "choisi": _aside.chosen if is_fixed() else chosen, "en_cours": _current_written(), "dossiers": folders, "pinceaux": saved.map(_written)}, _known)
 
 # Un clic droit jamais réglé ne s'écrit pas : les fichiers d'avant restent les mêmes.
 static func _written(brush: Dictionary) -> Dictionary:

@@ -742,6 +742,9 @@ func cycle_brush() -> void:
 	world.show_choice("Clic droit : %s" % world.BRUSH_NAMES[brush])
 
 func cycle_size(direction: int) -> void:
+	if gestures.is_fixed():
+		world.show_choice("Par défaut : toujours une sous-cellule")
+		return
 	# 0.1.2.6 (#370) : la forme du clic gauche, jusqu'à la limite de l'outil en main, et la taille du clic droit. On montre celle
 	# qui se voit : la pose avec une matière en main, sinon le geste du clic gauche.
 	# 0.1.3.11 (#439) : une forme choisie pour le clic droit : chaque clic a sa taille ; la matière en main dit laquelle change.
