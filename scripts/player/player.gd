@@ -2282,6 +2282,9 @@ func get_target() -> Dictionary:
 	# Rayon jusqu'à la plus grande portée ; chaque action vérifie ensuite la sienne.
 	var query := PhysicsRayQueryParameters3D.create(origin, origin - camera.global_transform.basis.z * maxf(break_reach, place_reach))
 	query.exclude = [get_rid()]
+	# 0.1.4 (#129) : jamais à travers un sol visible (world_terrain.gd, seen_target).
+	if is_instance_valid(world) and world.has_method("seen_target"):
+		return world.seen_target(query)
 	return get_world_3d().direct_space_state.intersect_ray(query)
 
 func overlaps_cell(cell: Vector3i) -> bool:
