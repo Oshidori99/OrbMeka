@@ -146,11 +146,11 @@ func _run() -> void:
 	var raised: Vector3i = SmoothTerrain.point_of(Vector3(-20.25, 0.15, -20.25))
 	check(world.terrain.density(raised) > 0.0, "one 50 cm sub-cell added above the ground")
 	var deep: Dictionary = aim(world, Vector3(5.25, SmoothTerrain.LOW_POINT * SmoothTerrain.STEP - 0.1, 5.25))
-	# 0.0.7.27 (#217) : Survie : clic seul sans effet ; pierre 10 s (0.0.7.28, avant 20 s) par sous-cellule, en maintenant, sans rien récupérer.
+	# 0.0.7.27 (#217) : Survie : clic seul sans effet ; pierre 8 s (0.1.4 ; 10 s depuis 0.0.7.28) par sous-cellule, en maintenant, sans rien récupérer.
 	world.game_mode = "survival"
 	var deep_point: Vector3i = SmoothTerrain.point_of(deep.position - deep.normal * 0.3)
 	check(not world.break_target(deep) and world.terrain.density(deep_point) > 0.0, "survival: a click alone does not break stone")
-	check(world.dig_plan(deep).stone and is_equal_approx(world.dig_plan(deep).seconds, 10.0) and world.dig_seconds(SmoothTerrain.DARK_STONE) == 15.0 and world.dig_seconds(SmoothTerrain.LIMESTONE) == 7.5 and is_inf(world.dig_seconds(SmoothTerrain.MOTHER_ROCK)), "survival by hand: stone 10 s, limestone 7.5 s, dark stone 15 s, Roche-mère never (0.0.7.28)")
+	check(world.dig_plan(deep).stone and is_equal_approx(world.dig_plan(deep).seconds, 8.0) and world.dig_seconds(SmoothTerrain.DARK_STONE) == 12.0 and world.dig_seconds(SmoothTerrain.LIMESTONE) == 6.0 and is_inf(world.dig_seconds(SmoothTerrain.MOTHER_ROCK)), "survival by hand: stone 8 s, limestone 6 s, dark stone 12 s, Roche-mère never (0.1.4)")
 	check(world.dig_seconds(SmoothTerrain.SNOW) < world.dig_seconds(SmoothTerrain.SAND) and world.dig_seconds(SmoothTerrain.SAND) < world.dig_seconds(SmoothTerrain.DIRT) and world.dig_seconds(SmoothTerrain.DIRT) < world.dig_seconds(SmoothTerrain.GRAVEL) and world.dig_seconds(SmoothTerrain.GRAVEL) < world.dig_seconds(SmoothTerrain.CLAY) and world.dig_seconds(-1) == 0.6, "snow < sand < dirt (0.6 s) < gravel < clay")
 	check(world.gesture_factor(1) == 1.0 and world.gesture_factor(2) == 1.0 and is_equal_approx(world.gesture_factor(4), 0.8) and is_equal_approx(world.gesture_factor(8), 0.64), "bigger gestures: x0.8 for each group of 4 sub-cells")
 	var items_before: int = world.ground.entries.size() if is_instance_valid(world.ground) else 0
@@ -159,9 +159,9 @@ func _run() -> void:
 	while not broke and held < 15.0:
 		broke = world.step_dig(0.1, true, deep)
 		held += 0.1
-		if held > 9.5 and held < 9.7:
-			check(world.terrain.density(deep_point) > 0.0, "still there after 9.5 s")
-	check(broke and held >= 9.9 and world.terrain.density(deep_point) <= 0.0, "stone broken by hand after 10 s held (%.1f s)" % held)
+		if held > 7.5 and held < 7.7:
+			check(world.terrain.density(deep_point) > 0.0, "still there after 7.5 s")
+	check(broke and held >= 7.9 and world.terrain.density(deep_point) <= 0.0, "stone broken by hand after 8 s held (%.1f s)" % held)
 	check((world.ground.entries.size() if is_instance_valid(world.ground) else 0) == items_before, "by hand, stone gives nothing back")
 	world.game_mode = "creative"
 	var deep_creative: Dictionary = aim(world, Vector3(7.25, SmoothTerrain.LOW_POINT * SmoothTerrain.STEP - 0.1, 7.25))
@@ -187,7 +187,7 @@ func _run() -> void:
 	world.apply_held()
 	var pick_spot: Dictionary = aim(world, Vector3(11.25, SmoothTerrain.LOW_POINT * SmoothTerrain.STEP - 0.1, 11.25))
 	var pick_plan: Dictionary = world.dig_plan(pick_spot)
-	check(pick_plan.stone and pick_plan.cells == 4 and is_equal_approx(pick_plan.seconds, 4 * 10.0 * 0.8), "survival, half a block: 4 stone sub-cells, their time together (%.1f s by hand)" % pick_plan.seconds)
+	check(pick_plan.stone and pick_plan.cells == 4 and is_equal_approx(pick_plan.seconds, 4 * 8.0 * 0.8), "survival, half a block: 4 stone sub-cells, their time together (%.1f s by hand)" % pick_plan.seconds)
 	var pick_time := 0.0
 	var pick_done := false
 	while not pick_done and pick_time < 30.0:
@@ -513,7 +513,7 @@ func _run() -> void:
 	while not rock_done and rock_held < 15.0:
 		rock_done = rock_world.step_dig(0.1, true, rock_hit)
 		rock_held += 0.1
-	check(rock_done and (rock_seconds == 10.0 or rock_seconds == 7.5) and rock_held >= rock_seconds - 0.05 and rock_world.carved_rocks.get(rock_id, []).size() >= 1 and rock_world.ground.entries.size() == rock_items, "survival by hand: a rock sub-cell after %.1f s held (its stone), nothing to pick up" % rock_held)
+	check(rock_done and (rock_seconds == 8.0 or rock_seconds == 6.0) and rock_held >= rock_seconds - 0.05 and rock_world.carved_rocks.get(rock_id, []).size() >= 1 and rock_world.ground.entries.size() == rock_items, "survival by hand: a rock sub-cell after %.1f s held (its stone), nothing to pick up" % rock_held)
 	rock_world.carved_rocks.erase(rock_id)
 	rock_world._apply_carving(mined_target)
 	rock_world.game_mode = "creative"
@@ -1211,7 +1211,7 @@ func _run() -> void:
 		while not pebble_done and pebble_held < 8.0:
 			pebble_done = pebble_world.step_dig(0.1, true, pebble_hit)
 			pebble_held += 0.1
-		check(pebble_done and pebble_held >= 4.95 and pebble_world.broken_pebbles.has(hand_id) and pebble_world.ground.entries.size() == pebble_items, "survival by hand: a pebble breaks after 5 s held, nothing to pick up (%.1f s)" % pebble_held)
+		check(pebble_done and pebble_held >= 3.95 and pebble_world.broken_pebbles.has(hand_id) and pebble_world.ground.entries.size() == pebble_items, "survival by hand: a pebble breaks after 4 s held (0.1.4; 5 s before), nothing to pick up (%.1f s)" % pebble_held)
 		pebble_world.game_mode = "creative"
 	pebble_world.player.selected_type = pebble_world.PICKAXE
 	var small_id: String = small_pebble.get_meta("id")

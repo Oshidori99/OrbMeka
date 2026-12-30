@@ -70,7 +70,7 @@ func _lists() -> void:
 func _reading() -> void:
 	Rules.leave()
 	check(Rules.time("creuser/terre", 0.6) == 0.6 and Rules.factor("creuser/tout") == 1.0 and not Rules.on("rien"), "nothing changed: the game's own values")
-	Rules.enter({"creuser/terre": 2.0, "creuser/sable": 9999.0, "creuser/pierre": 10.0, "plus/tard": 3.0}, true)
+	Rules.enter({"creuser/terre": 2.0, "creuser/sable": 9999.0, "creuser/pierre": 8.0, "plus/tard": 3.0}, true)
 	check(Rules.stored == {"creuser/terre": 2.0, "creuser/sable": 120.0, "plus/tard": 3.0}, "read: within bounds, the original value not kept, an unknown key kept")
 	check(Rules.time("creuser/terre", 0.6) == 2.0, "a time changed")
 	Rules.put("creuser/tout", 0.5)

@@ -7,6 +7,11 @@ const Inventory = preload("res://scripts/items/inventory.gd")
 const SmoothTerrain = preload("res://scripts/terrain/smooth_terrain.gd")
 const PICK := "pioche_pierre"
 const STEP := 0.01
+# 0.1.4 (#516) : les temps d'avant (0.1.3.11), à la main, par sous-cellule : la pierre prend maintenant 20 % de moins, le reste rien de changé.
+const BEFORE := {
+	SmoothTerrain.SNOW: 0.3, SmoothTerrain.SAND: 0.4, SmoothTerrain.NEEDLES: 0.4, SmoothTerrain.MUD: 0.5, SmoothTerrain.DIRT: 0.6, SmoothTerrain.GRAVEL: 0.8, SmoothTerrain.CLAY: 1.0,
+	SmoothTerrain.LIMESTONE: 7.5, SmoothTerrain.STONE: 10.0, SmoothTerrain.COAL: 10.0, SmoothTerrain.DARK_STONE: 15.0, SmoothTerrain.FLINT: 15.0,
+}
 var checks := 0
 var failures := 0
 var world: Node3D
@@ -49,6 +54,7 @@ func _run() -> void:
 	world.player.brush_size = 0
 	world.set_game_mode(Inventory.SURVIVAL)
 	quality = Inventory.tool_quality(Inventory.single(Inventory.catalog_item(PICK)).pile[0])
+	_less_for_stone()
 	_origin()
 	_followed()
 	_objects()
@@ -106,11 +112,35 @@ func work(tool: String, hit: Dictionary) -> float:
 func dig(tool: String, kind: int) -> float:
 	return work(tool, ground_hit(kind))
 
+# 0.1.4 (#516) : avant et après, par matière et par taille de geste ; l'usure ne bouge pas.
+func _less_for_stone() -> void:
+	Rules.leave()
+	check(BEFORE.size() == world.DIG_SECONDS.size(), "every material is compared with the times of 0.1.3.11")
+	for kind: int in BEFORE:
+		var stone: bool = kind in SmoothTerrain.ROCKS
+		var share := 0.8 if stone else 1.0
+		var tool_speed := 4.0 if stone else 2.0
+		var fine := is_equal_approx(world.dig_wear(kind), BEFORE[kind])
+		var last := 0.0
+		for cells in range(1, 257):
+			var before: float = BEFORE[kind] * cells * world.gesture_factor(cells)
+			var now: float = world.dig_seconds(kind) * cells * world.gesture_factor(cells)
+			fine = fine and is_equal_approx(now, before * share) and is_equal_approx(world.dig_seconds(kind, PICK) * tool_speed, world.dig_seconds(kind)) and now >= last - 0.0001
+			last = now
+		check(fine, "%s: %.2f s before, %.2f s now for 1 sub-cell; %.1f and %.1f s for 8; every size up to 256, never shorter than a smaller one; same wear" % [world.DIG_RULES[kind][1], BEFORE[kind], world.dig_seconds(kind),
+			BEFORE[kind] * 8 * world.gesture_factor(8), world.dig_seconds(kind) * 8 * world.gesture_factor(8)])
+	# Un monde qui a réglé ses temps les garde ; les facteurs suivent.
+	Rules.enter({"creuser/pierre": 20.0, "creuser/pioche_pierre/calcaire": 2.0}, true)
+	check(is_equal_approx(world.dig_seconds(SmoothTerrain.STONE), 20.0) and is_equal_approx(world.dig_seconds(SmoothTerrain.STONE, PICK), 5.0) and is_equal_approx(world.dig_seconds(SmoothTerrain.LIMESTONE, PICK), 2.0), "a world with its own times keeps them: 20 s by hand, 5 s with the pickaxe as before, 2 s for limestone")
+	Rules.enter({"creuser/tout": 0.5}, true)
+	check(is_equal_approx(world.dig_seconds(SmoothTerrain.STONE), 4.0) and is_equal_approx(world.dig_seconds(SmoothTerrain.DIRT), 0.3), "a world at half of all the digging times: still half")
+	Rules.leave()
+
 func _origin() -> void:
 	Rules.leave()
 	var hand := dig("", SmoothTerrain.STONE)
 	var pick := dig(PICK, SmoothTerrain.STONE)
-	check(near(hand, 10.0) and near(pick, 10.0 / 4.0 / quality), "no setting, stone: %.2f s by hand, %.2f s with the pickaxe (quality %.2f)" % [hand, pick, quality])
+	check(near(hand, 8.0) and near(pick, 8.0 / 4.0 / quality), "no setting, stone: %.2f s by hand, %.2f s with the pickaxe (quality %.2f)" % [hand, pick, quality])
 	hand = dig("", SmoothTerrain.CLAY)
 	pick = dig(PICK, SmoothTerrain.CLAY)
 	check(near(hand, 1.0) and near(pick, 1.0 / 2.0 / quality), "no setting, clay: %.2f s by hand, %.2f s with the pickaxe" % [hand, pick])
@@ -133,7 +163,7 @@ func _followed() -> void:
 	Rules.enter({"creuser/pioche_pierre/pierre": 4.0}, true)
 	hand = dig("", SmoothTerrain.STONE)
 	pick = dig(PICK, SmoothTerrain.STONE)
-	check(near(hand, 10.0) and near(pick, 4.0 / quality), "pickaxe set to 4 s: the hand does not move (%.2f s, %.2f s)" % [hand, pick])
+	check(near(hand, 8.0) and near(pick, 4.0 / quality), "pickaxe set to 4 s: the hand does not move (%.2f s, %.2f s)" % [hand, pick])
 	check(worn == origin_wear, "pickaxe set: same wear (%d)" % worn)
 	Rules.enter({"creuser/pierre": 5.0, "creuser/pioche_pierre/pierre": 2.5}, true)
 	pick = dig(PICK, SmoothTerrain.STONE)
@@ -141,7 +171,7 @@ func _followed() -> void:
 	Rules.enter({"creuser/tout": 2.0}, true)
 	hand = dig("", SmoothTerrain.CLAY)
 	pick = dig(PICK, SmoothTerrain.STONE)
-	check(near(hand, 2.0) and near(pick, 5.0 / quality) and worn == origin_wear, "all digging times × 2: hand and pickaxe (%.2f s, %.2f s), same wear" % [hand, pick])
+	check(near(hand, 2.0) and near(pick, 4.0 / quality) and worn == origin_wear, "all digging times × 2: hand and pickaxe (%.2f s, %.2f s), same wear" % [hand, pick])
 	# Un demi-bloc : quatre sous-cellules (× 0,8), pleines, une pioche en main (0.1.2.6 : à la main, deux au plus).
 	Rules.enter({"creuser/pioche_pierre/argile": 1.0}, true)
 	world.player.brush_size = 2
@@ -155,7 +185,7 @@ func _followed() -> void:
 	world.player.brush_size = 0
 	# Réglages endormis (Survie sans mode développeur) : l'origine.
 	Rules.enter({"creuser/pioche_pierre/pierre": 9.0}, false)
-	check(near(dig(PICK, SmoothTerrain.STONE), 2.5 / quality), "sleeping settings: the original time")
+	check(near(dig(PICK, SmoothTerrain.STONE), 2.0 / quality), "sleeping settings: the original time")
 	Rules.leave()
 
 func object_hit(group: String) -> Dictionary:
@@ -173,17 +203,17 @@ func _objects() -> void:
 		var rule := "caillou"
 		if group == "rocks":
 			rule = "calcaire" if int(hit.collider.get_meta("look", 0)) == 1 else "pierre"
-		var origin: float = {"caillou": 5.0, "calcaire": 7.5, "pierre": 10.0}[rule]
+		var origin: float = {"caillou": 4.0, "calcaire": 6.0, "pierre": 8.0}[rule]
 		Rules.leave()
 		var plan: Dictionary = world.hand_plan(hit)
-		check(plan.seconds == origin and world.hand_plan(hit, PICK).seconds == origin / 4.0, "%s: %.1f s by hand, 4 times faster with the pickaxe" % [rule, origin])
+		check(plan.seconds == origin and world.hand_plan(hit, PICK).seconds == origin / 4.0 and is_equal_approx(plan.wear, origin * 1.25), "%s: %.1f s by hand, 4 times faster with the pickaxe" % [rule, origin])
 		Rules.enter({"creuser/" + rule: origin * 2.0}, true)
 		check(is_equal_approx(world.hand_plan(hit).seconds, origin * 2.0) and is_equal_approx(world.hand_plan(hit, PICK).seconds, origin / 2.0), rule + ": hand × 2, the pickaxe follows")
 		Rules.enter({"creuser/pioche_pierre/" + rule: 3.0}, true)
 		var by_pick: Dictionary = world.hand_plan(hit, PICK)
 		check(is_equal_approx(world.hand_plan(hit).seconds, origin) and is_equal_approx(by_pick.seconds, 3.0) and by_pick.wear == plan.wear, rule + ": pickaxe alone set to 3 s, same wear")
 		var took := work(PICK, hit)
-		check(near(took, 3.0 / quality) and worn == roundi(origin / 4.0 / quality * Inventory.TOOL_WEAR_PER_SECOND), "%s: really broken in %.2f s, original wear (%d)" % [rule, took, worn])
+		check(near(took, 3.0 / quality) and worn == roundi(origin * 1.25 / 4.0 / quality * Inventory.TOOL_WEAR_PER_SECOND), "%s: really broken in %.2f s, original wear (%d)" % [rule, took, worn])
 	Rules.leave()
 
 # « Récupérer » avec la pioche passe par le même travail ; la poignée reste à la main.

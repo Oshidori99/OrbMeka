@@ -1310,12 +1310,16 @@ const DIG_SECONDS := {
 	SmoothTerrain.SNOW: 0.3, SmoothTerrain.SAND: 0.4, SmoothTerrain.NEEDLES: 0.4, SmoothTerrain.MUD: 0.5,
 	SmoothTerrain.DIRT: 0.6, SmoothTerrain.GRAVEL: 0.8, SmoothTerrain.CLAY: 1.0,
 	# 0.0.7.28 (demande de l'utilisateur) : pierres deux fois plus rapides (avant : 15, 20 et 30 s).
-	SmoothTerrain.LIMESTONE: 7.5, SmoothTerrain.STONE: 10.0, SmoothTerrain.COAL: 10.0,
-	SmoothTerrain.DARK_STONE: 15.0, SmoothTerrain.FLINT: 15.0,
+	# 0.1.4 (#516, sa demande) : 20 % de temps en moins, toutes les pierres et elles seules (avant : 7,5, 10 et 15 s). Un temps réglé dans le panneau
+	# de commandes reste celui du joueur ; l'usure des outils garde les temps d'avant (STONE_WEAR).
+	SmoothTerrain.LIMESTONE: 6.0, SmoothTerrain.STONE: 8.0, SmoothTerrain.COAL: 8.0,
+	SmoothTerrain.DARK_STONE: 12.0, SmoothTerrain.FLINT: 12.0,
 }
+# 0.1.4 (#516) : l'usure compte ce qui est creusé, pas le temps passé : la pierre use autant qu'avant.
+const STONE_WEAR := 1.25
 # 0.0.7.28 : en Survie, à mains nues, un rocher se creuse comme sa pierre (une sous-cellule à la fois), un caillou se casse
 # en PEBBLE_HAND_SECONDS, sans rien récupérer.
-const PEBBLE_HAND_SECONDS := 5.0
+const PEBBLE_HAND_SECONDS := 4.0
 # 0.1.2.4 (#274) : le réglage de chaque matière dans le panneau de commandes : clé (« creuser/neige »), nom, image.
 const DIG_RULES := {
 	SmoothTerrain.SNOW: ["neige", "Neige", "tas:#eef3f7"], SmoothTerrain.SAND: ["sable", "Sable", "sable"], SmoothTerrain.NEEDLES: ["aiguilles", "Aiguilles de pin", "tas:#7a5a34"],
@@ -1331,11 +1335,15 @@ const RING_FROM_SECONDS := 0.5
 var dig_point: Variant = null
 var dig_time := 0.0
 
-# D'origine, sans les réglages du monde : c'est elle qui use l'outil (0.1.2.4).
+# D'origine, sans les réglages du monde.
 static func dig_origin(kind: int) -> float:
 	if kind == SmoothTerrain.MOTHER_ROCK:
 		return INF
 	return DIG_SECONDS.get(kind, DIG_SECONDS[SmoothTerrain.DIRT])
+
+# Ce qui use l'outil (0.1.2.4 : sans les réglages du monde ; 0.1.4 : la pierre comme avant ses 20 % de moins).
+static func dig_wear(kind: int) -> float:
+	return dig_origin(kind) * (STONE_WEAR if kind in SmoothTerrain.ROCKS else 1.0)
 
 # tool (0.1.2.5) : le nom de l'outil tenu, « » : à la main.
 static func dig_seconds(kind: int, tool := "") -> float:
@@ -1920,9 +1928,9 @@ func dig_plan(hit: Dictionary, tool := "") -> Dictionary:
 		# 0.0.8.98 (#310) : durée selon la matière qui se voit.
 		var kind := _taken_kind(point, taken)
 		total += dig_seconds(kind, tool)
-		wear += dig_origin(kind)
+		wear += dig_wear(kind)
 		if kind in SmoothTerrain.ROCKS:
-			stone_wear += dig_origin(kind)
+			stone_wear += dig_wear(kind)
 	var factor := gesture_factor(points.size())
 	# La visée elle-même, si le geste la prend ; sinon (passage, forme décalée) sa première sous-cellule.
 	var target: Vector3i = taken.center if not gesture_passage() and points.has(taken.center) else points[0]
@@ -1944,9 +1952,9 @@ static func gesture_factor(cells: int) -> float:
 func hand_plan(hit: Dictionary, tool := "") -> Dictionary:
 	if hit.collider.is_in_group("rocks"):
 		var kind := SmoothTerrain.LIMESTONE if int(hit.collider.get_meta("look", 0)) == 1 else SmoothTerrain.STONE
-		return {"center": [hit.collider.get_instance_id(), SmoothTerrain.point_of(hit.position - hit.normal * 0.15)], "cells": 1, "seconds": dig_seconds(kind, tool), "wear": dig_origin(kind), "stone_wear": dig_origin(kind), "stone": true}
+		return {"center": [hit.collider.get_instance_id(), SmoothTerrain.point_of(hit.position - hit.normal * 0.15)], "cells": 1, "seconds": dig_seconds(kind, tool), "wear": dig_wear(kind), "stone_wear": dig_wear(kind), "stone": true}
 	if hit.collider.is_in_group("pebbles"):
-		return {"center": [hit.collider.get_instance_id()], "cells": 1, "seconds": work_seconds("caillou", PEBBLE_HAND_SECONDS, "pierre", tool), "wear": PEBBLE_HAND_SECONDS, "stone_wear": PEBBLE_HAND_SECONDS, "stone": true}
+		return {"center": [hit.collider.get_instance_id()], "cells": 1, "seconds": work_seconds("caillou", PEBBLE_HAND_SECONDS, "pierre", tool), "wear": PEBBLE_HAND_SECONDS * STONE_WEAR, "stone_wear": PEBBLE_HAND_SECONDS * STONE_WEAR, "stone": true}
 	if not hit.collider.is_in_group("ground"):
 		return {}
 	return dig_plan(hit, tool)
