@@ -16,7 +16,7 @@ static func insist(opening: bool) -> void:
 # Un dossier dans l'explorateur, à sa vraie adresse. Jamais pendant un essai ou une capture (--script) : une fenêtre s'ouvrirait devant celui qui travaille sur le PC.
 static func show(path: String) -> bool:
 	asked = ""
-	var place := ProjectSettings.globalize_path(path)
+	var place := ProjectSettings.globalize_path(path).trim_suffix("/")
 	if not place.is_absolute_path() or not DirAccess.dir_exists_absolute(place):
 		return false
 	asked = real_folder(place)
