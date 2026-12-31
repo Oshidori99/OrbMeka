@@ -1,8 +1,21 @@
-# OrbMeka™ — prototype 0.1.4
+# OrbMeka™ — prototype 0.1.4.1
 
 Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sous licence vérifiée (sons CC0, assets/sounds/CREDITS.txt).
 
 D'abord la série en cours, version par version ; puis le guide (« Lancer et choisir un monde »). Séries d'avant : [0.1.3](anciennes-versions/0.1.3.md) · [0.1.2](anciennes-versions/0.1.2.md) · [0.1.1](anciennes-versions/0.1.1.md) · [0.0.9](anciennes-versions/0.0.9.md) · [0.0.8](anciennes-versions/0.0.8.md) · [0.0.7](anciennes-versions/0.0.7.md) · [0.0.6](anciennes-versions/0.0.6.md) · [0.0.5](anciennes-versions/0.0.5.md) · [0.0.4](anciennes-versions/0.0.4.md) · [0.0.3](anciennes-versions/0.0.3.md) · [0.0.2](anciennes-versions/0.0.2.md). En deux lignes par version : [HISTORIQUE.txt](HISTORIQUE.txt).
+
+## 0.1.4.1 — Trier et filtrer tes mondes
+Demandes de l'utilisateur (#527, #528, #529, #530, #531, #532). La génération du terrain ne change pas. Aucun fichier du joueur ne change de place : pas de panneau d'attention, et les numéros d'organisation
+restent les mêmes. OrbMeka Bureau reste en 0.3 ; ce qui est prêt pour le prochain est noté dans #526. Point par point : HISTORIQUE.txt ; fichiers ajoutés : ORGANISATION.txt, partie 0.1.4.1.
+- **Trier, filtrer, « Tous les dossiers »** (menus/world_sort.gd, menus/world_sort_bar.gd ; #529) : seulement l'affichage, dans une instance. La liste se lit une fois ; changer le tri ne relit pas le disque. Ranger dans un dossier les mondes
+  trouvés est pour une version suivante (#533).
+- **Distances à part en Survie et en Créatif, et « Entités »** (menus/settings/settings_attributes.gd, animals/ ; #528) : gardées dans attributs.json, avec le monde.
+- **Poches pleines : du vrai terrain** (world/world_terrain.gd, `_ground_behind` ; #527) : la place de « Jeter », sinon la place libre la plus proche derrière lui ; seulement là où la matière tient toute seule (sable à 34°).
+- **Orbes et cadeau d'un monde mis à jour** (world/world_update.gd ; #530), **« Ouvrir le dossier »** (launcher/safe_files.gd ; #531).
+- **F5 dans Godot** (menus/first_window.gd ; #532) : la protection contre l'arrêt brutal au premier lancement (0.1.3) ne servait qu'au jeu exporté. Entrer dans un monde, effets pas encore prêts : 6 arrêts sur 19 sans, 0 sur 18 avec.
+
+Limites connues : un monde enregistré ensuite avec une version d'avant oublie ses distances de Survie et d'« Entités » (elles reviennent au départ), et 5 m choisis en Créatif y redeviennent 20 m ; un monde en mode développeur en Survie repart
+à 5 m ; F5 : le tout premier instant du lancement n'est pas protégé (aucun monde n'est ouvert).
 
 ## 0.1.4 — Sauvegarder quand tu veux, et mettre à jour un monde
 Demandes de l'utilisateur (#196, #197, #260, #488, #129, #156, #515, #516, #507, #521, #456). Première version de la série 0.1.4. La génération du terrain et les animaux ne changent pas. Aucun fichier du joueur ne change de place :
