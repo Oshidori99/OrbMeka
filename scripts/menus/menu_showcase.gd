@@ -15,7 +15,7 @@ extends Node3D
 # Le reste du fichier (monde de test, ciel, caméra) ne change pas d'une version à l'autre.
 const NEWS_VERSION := "0.1.4.1"
 const NEWS_TEXT := "Entrer plus vite dans ton monde
-Trier et filtrer « Mes mondes »"
+« Qui joue ? » : à chacun ses réglages"
 
 # 0.0.3.25 : les nouveautés en aller-retour sous le panneau des menus, chacune sur sa rangée.
 # 0.0.7.20 : au sol (avant : elles volaient, 0.0.4.5) ; le renard court, le lapin marche. Pas encore d'animation :

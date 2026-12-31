@@ -4,12 +4,14 @@ Godot 4.7 / GDScript. Formes et couleurs simples ; assets externes seulement sou
 
 D'abord la série en cours, version par version ; puis le guide (« Lancer et choisir un monde »). Séries d'avant : [0.1.3](anciennes-versions/0.1.3.md) · [0.1.2](anciennes-versions/0.1.2.md) · [0.1.1](anciennes-versions/0.1.1.md) · [0.0.9](anciennes-versions/0.0.9.md) · [0.0.8](anciennes-versions/0.0.8.md) · [0.0.7](anciennes-versions/0.0.7.md) · [0.0.6](anciennes-versions/0.0.6.md) · [0.0.5](anciennes-versions/0.0.5.md) · [0.0.4](anciennes-versions/0.0.4.md) · [0.0.3](anciennes-versions/0.0.3.md) · [0.0.2](anciennes-versions/0.0.2.md). En deux lignes par version : [HISTORIQUE.txt](HISTORIQUE.txt).
 
-## 0.1.4.1 — Entrer plus vite, et trier tes mondes
-Demandes de l'utilisateur (#373, #408, #527, #528, #529, #530, #531, #532). La génération du terrain ne change pas. Aucun fichier du joueur ne change de place : pas de panneau d'attention, et les numéros d'organisation
+## 0.1.4.1 — Entrer plus vite, trier tes mondes, et des réglages pour chacun
+Demandes de l'utilisateur (#373, #408, #460, #527, #528, #529, #530, #531, #532). La génération du terrain ne change pas. Aucun fichier du joueur ne change de place : pas de panneau d'attention, et les numéros d'organisation
 restent les mêmes. OrbMeka Bureau reste en 0.3 ; ce qui est prêt pour le prochain est noté dans #526. Point par point : HISTORIQUE.txt ; fichiers ajoutés : ORGANISATION.txt, partie 0.1.4.1.
 - **Chargement** (world/arrival.gd, world/world.gd `step_opening`, menus/loading_progress.gd ; #373, #408) : l'arbre est en pause pendant la barre ; `NEAR_REVEAL_ZONES` passe de 4 à 2. Mesuré au calme, avant et après : RTX 4070, monde neuf 3,60 → 2,83 s,
   rouvert 1,77 → 0,71 s ; Radeon 610M 3,84 → 2,80 s et 1,88 → 0,82 s. Toute la vue est là 0,1 à 0,3 s plus tard qu'avant, comptée depuis le clic. Plus grand saut de la barre : 28 → 4,4 points (neuf), 70 → 9,8 (rouvert). Web : la barre attend
   toujours toute la vue.
+- **« Mes réglages »** (menus/people.gd, menus/people_page.gd, launcher/start_screen.gd `change_person` ; #460) : la première personne garde les fichiers d'aujourd'hui, à leur place ; les autres vont dans parametres/personnes/. Changer de personne refait le
+  jeu en entier avec ses réglages, sans fermer le programme. Les réglages qui agissent sur les mondes de tous (ranger les anciens mondes, sauvegarde automatique, attributs) partent de ceux de la personne qui joue.
 - **Trier, filtrer, « Tous les dossiers »** (menus/world_sort.gd, menus/world_sort_bar.gd ; #529) : seulement l'affichage, dans une instance. La liste se lit une fois ; changer le tri ne relit pas le disque. Ranger dans un dossier les mondes
   trouvés est pour une version suivante (#533).
 - **Distances à part en Survie et en Créatif, et « Entités »** (menus/settings/settings_attributes.gd, animals/ ; #528) : gardées dans attributs.json, avec le monde.
@@ -17,7 +19,8 @@ restent les mêmes. OrbMeka Bureau reste en 0.3 ; ce qui est prêt pour le proch
 - **Orbes et cadeau d'un monde mis à jour** (world/world_update.gd ; #530), **« Ouvrir le dossier »** (launcher/safe_files.gd ; #531).
 - **F5 dans Godot** (menus/first_window.gd ; #532) : la protection contre l'arrêt brutal au premier lancement (0.1.3) ne servait qu'au jeu exporté. Entrer dans un monde, effets pas encore prêts : 6 arrêts sur 19 sans, 0 sur 18 avec.
 
-Limites connues : dans un monde très creusé (essai extrême, 200 zones creusées autour du départ), on entre 1,5 s plus tôt, mais la brume reste environ 14 s : tout est là 15 s après le clic, contre 11 avant ; un monde enregistré ensuite avec une version d'avant oublie ses distances de Survie et d'« Entités » (elles reviennent au départ), et 5 m choisis en Créatif y redeviennent 20 m ; un monde en mode développeur en Survie repart
+Limites connues : OrbMeka Bureau 0.3 garde les réglages d'une personne supprimée sans les montrer, « Réparer » et le rapport de plantage n'y connaissent que la première personne, et une nouvelle instance ne reprend que ses réglages à elle ; une personne ne se crée pas
+dans une instance rangée trop profond pour Windows ; dans un monde très creusé (essai extrême, 200 zones creusées autour du départ), on entre 1,5 s plus tôt, mais la brume reste environ 14 s : tout est là 15 s après le clic, contre 11 avant ; un monde enregistré ensuite avec une version d'avant oublie ses distances de Survie et d'« Entités » (elles reviennent au départ), et 5 m choisis en Créatif y redeviennent 20 m ; un monde en mode développeur en Survie repart
 à 5 m ; la matière reposée derrière soi compte dans la limite du terrain sculpté (40 000 points par monde), et le charbon reposé redevient du sol ordinaire dans une version d'avant ; F5 : le tout premier instant du lancement n'est pas protégé (aucun monde n'est ouvert).
 
 ## 0.1.4 — Sauvegarder quand tu veux, et mettre à jour un monde

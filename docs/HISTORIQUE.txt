@@ -3,11 +3,14 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Enfin un jeu (presque) — Paramètres 6 : Sauvegarde et chargement » (0.1.4) ===
 
-0.1.4.1 — Entrer plus vite, et trier tes mondes
+0.1.4.1 — Entrer plus vite, trier tes mondes, et des réglages pour chacun
 - Ouvrir un monde (Windows) : tu y entres environ une seconde plus tôt. Un monde déjà ouvert une fois : 0,7 seconde de barre au lieu de 1,8 ; un monde neuf : 2,8 au lieu de 3,6 (mesuré sur un PC rapide). La barre attend seulement les 5 × 5 zones autour de toi (avant : 9 × 9). Le reste arrive ensuite, d'abord là où tu regardes, derrière une brume qui recule en 3 secondes environ, plus longtemps dans un monde très creusé. Ton réglage de brouillard ne change pas.
 - Pendant la barre, plus rien ne bouge dans ton monde : ni toi, ni les animaux, ni l'eau, ni l'heure (avant : le monde vivait déjà derrière l'écran de chargement).
 - La barre de chargement avance à peu près à la même vitesse jusqu'à 100, sans jamais reculer (avant : elle sautait d'un coup, jusqu'à 70 points à la fin d'un monde déjà connu).
 - Sous terre : tu attends que la grotte où tu es soit construite (avant : tu pouvais passer à travers en arrivant).
+- « Qui joue ? », un nouveau bouton en haut à gauche de l'accueil (dans une instance, et sur le Web) : plusieurs personnes sur le même PC, chacune avec sa vidéo, son son, ses touches, son personnage, ses pinceaux et son tri (avant : les mêmes réglages pour tout le monde). Les mondes restent les mêmes pour tous. La dernière personne revient quand tu rouvres le jeu.
+- « Ajouter », sur cette page : écris un nom, qui reste sur ce PC. Ses réglages sont neufs, sauf la vidéo, copiée de la personne qui joue ; tes réglages d'aujourd'hui sont copiés avant, au cas où. Le crayon change un nom. La corbeille supprime une personne, jamais la première : ses réglages vont à la Poubelle, mais OrbMeka Bureau 0.3 ne sait pas encore les montrer ni les remettre. Sur le Web, supprimer est définitif.
+- Les versions plus anciennes du jeu ne connaissent que la première personne : elles jouent avec ses réglages, et ne touchent pas à ceux des autres.
 - « Trier », dans « Mes mondes » d'une instance (en haut, les traits avec une flèche) : par nom, dernière partie, date de création, temps de jeu ou version du jeu qui a créé le monde (avant : aucun choix). Tu peux en mettre plusieurs, l'un après l'autre (d'abord la version, puis le nom), et chacun se retourne avec sa flèche : montant ou descendant. Un monde dont on ne connaît pas la date ou la version porte un « ? ».
 - « Filtrer », juste à côté (l'entonnoir) : cherche un nom, ou garde seulement les mondes en Survie ou en Créatif, d'une version de création, ou joués aujourd'hui, depuis 7 jours, depuis 30 jours, ou il y a plus longtemps. Trier et filtrer se règlent à part, et restent quand tu rouvres le jeu.
 - « Tous les dossiers », au-dessus de la liste quand tu tries ou filtres : elle montre les mondes de tous tes dossiers à la fois ; éteint, seulement ceux du dossier ouvert. Rien ne change de place.

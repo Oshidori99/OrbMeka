@@ -294,6 +294,9 @@ Que des ajouts : l'organisation des instances reste au numéro 1.
 - Chargement (#373, #408) : app.gd (_process_loading, _open_behind_loading) met l'arbre en pause et appelle world.gd, step_opening, à chaque image : construire, rien d'autre. Montré dès que les zones à NEAR_REVEAL_ZONES (2) sont
   là ; le reste vient dans l'ordre du regard, derrière une brume (scripts/world/arrival.gd). La barre : scripts/menus/loading_progress.gd (une part par étape, d'après les temps mesurés). Web : toute la vue d'abord.
   Tests : barre_test.gd, barre_figee_test.gd, sol_arrivee_test.gd. Captures : tools/capture_arrivee.gd ; mesure : tools/mesure_ouverture.gd.
+- parametres/personnes/ (#460, people.gd) : personnes.json (qui il y a, qui joue) et un dossier par personne, au nom de 8 lettres au hasard (jamais son vrai nom) : personne.json, puis les mêmes dossiers de réglages que parametres/. La
+  première personne n'y est pas : ses fichiers restent à leur place, et les versions d'avant ne lisent qu'eux. sauvegardes/avant-mes-reglages/ : la copie des réglages, faite avant la première personne ajoutée. Une personne supprimée : dans la
+  Poubelle, contenu-du-jeu/. Tests : mes_reglages_test.gd, mes_reglages_page_test.gd, mes_reglages_jeu_test.gd ; vraies versions : essais.py --partie 13 (mes_reglages_0141.py) ; images : tools/capture_mes_reglages.gd.
 - parametres/menus/tri-des-mondes.json (#529) : « tri » (les niveaux), « filtre » et « partout ». Règles sans écran : scripts/menus/world_sort.gd ; les boutons et la liste : world_sort_bar.gd
   (app_folders.gd : sorter). Seulement l'affichage : rien n'est écrit chez un monde, et le disque n'est lu qu'une fois par liste.
 - attributs.json (#528) : break_reach_survival et place_reach_survival (Survie), animal_touch, animal_come et animal_attack (« Entités »), portees_choisies (5 m vraiment choisis en Créatif, où le départ
