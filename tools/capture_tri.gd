@@ -86,6 +86,7 @@ func _run() -> void:
 		bar.sort.state.tri = []
 		bar.set_everywhere(false)
 		app.world_list.select(app.world_names.find("Cabane du lac"))
+		app._update_world_actions()
 		await shot("tri-0-depart")
 		bar.toggle("trier")
 		await shot("tri-1-panneau-vide")
