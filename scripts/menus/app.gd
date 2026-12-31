@@ -777,6 +777,7 @@ func refresh_world_list(preferred_id: String = "") -> void:
 		list_message.text += "\n" + note
 	while world_marks.size() < world_list.item_count:
 		world_marks.append({})
+	sorter().take(preferred_id)
 	fit_world_names()
 	_update_world_actions()
 

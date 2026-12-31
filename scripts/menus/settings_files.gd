@@ -15,6 +15,7 @@ const PLACES := {
 	"personnage.json": "personnage/apparence-du-personnage.json",
 	"attributs.json": "personnage/attributs-du-joueur.json",
 	"menus.json": "menus/menus.json",
+	"tri-des-mondes.json": "menus/tri-des-mondes.json",
 	BRUSHES: "pinceaux/" + BrushFiles.TIDY,
 }
 # 0.1.4 (#488) : les qualités vidéo du joueur (video_qualities.gd) : ses dossiers, un fichier par qualité ; à la même place partout, une instance ou non. Une version

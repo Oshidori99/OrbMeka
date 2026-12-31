@@ -60,7 +60,7 @@ const NEVER_ERASED := ["joueur.json", "objets.json"]
 # Les qualités vidéo du joueur (0.1.4, #488), un fichier chacune : seulement remises depuis ce qui a été écrit à côté. Sans cela, le jeu les met lui-même de côté.
 const QUALITIES := "video/qualites"
 const SETTINGS := {"parametres-generaux.json": "les paramètres généraux", "video.json": "l'image", "controles.json": "les touches", "personnage.json": "ton personnage",
-	"attributs.json": "les attributs", "menus.json": "les menus", "pinceaux.json": "les pinceaux", QUALITIES: "les qualités vidéo"}
+	"attributs.json": "les attributs", "menus.json": "les menus", "tri-des-mondes.json": "le tri des mondes", "pinceaux.json": "les pinceaux", QUALITIES: "les qualités vidéo"}
 # Dans cet ordre : un dossier que son nom cache, instance.json, une reprise de copie, les mondes, leurs dossiers, les listes, les réglages, ce qui est mal
 # placé, et en dernier le rangement et les mises à jour, qui déplacent tout ce qui précède.
 enum {NAMES, FIRST, RESTORE, WORLDS, FOLDERS, LISTS, REST, MOVES, ARRANGE, UPDATES}

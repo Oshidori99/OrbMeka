@@ -97,13 +97,21 @@ func _read_versions(id: String) -> Array:
 		var list := list_of(id)
 		var stats: Dictionary = {} if list.is_empty() else Copies.WorldMetadata.read_stats(catalogs[list].world_folder(id))
 		_versions[id] = [str(stats.get("version_creation", "")), Copies.WorldMetadata.world_version(stats)]
+		_stats[id] = stats
 	return _versions[id]
 
 # Lues une fois par affichage de la liste (un petit fichier par monde).
 var _versions := {}
+var _stats := {}
+
+# Tout ce que ce fichier dit, pour trier et filtrer (0.1.4.1, #529).
+func stats_of(id: String) -> Dictionary:
+	_read_versions(id)
+	return _stats[id]
 
 func forget_versions() -> void:
 	_versions = {}
+	_stats = {}
 
 # Le monde, quelle que soit sa liste ; {} s'il n'existe pas.
 func world_of(id: String) -> Dictionary:

@@ -81,6 +81,9 @@ var update_title: RichTextLabel
 var update_comes: RichTextLabel
 var update_book: HFlowContainer
 var update_note: RichTextLabel
+# Trier et filtrer (0.1.4.1, #529). line_places : dans « Tous les dossiers », le dossier de chaque ligne.
+var world_sorter: RefCounted
+var line_places := {}
 # Dit une fois : la page peut se refaire plusieurs fois dans la même image.
 var tidied := ""
 var tidied_at := -1
@@ -314,8 +317,21 @@ func _add_folder_choice(parent: Node, key: String, title: String, image: String,
 
 # --- La liste ---
 
+# Ses boutons se font la première fois que la liste se montre, dans de vrais dossiers ou dans les trois listes (app.gd : refresh_world_list).
+func sorter() -> RefCounted:
+	if world_sorter == null:
+		world_sorter = preload("res://scripts/menus/world_sort_bar.gd").new()
+		world_sorter.build(self)
+	return world_sorter
+
 func refresh_folders(preferred := "") -> void:
 	var shelf := _shelves()
+	# « Tous les dossiers » : les mondes de partout, à plat. Un dossier à montrer (il vient d'être créé, renommé…) n'y a pas de ligne : retour à celui où l'on est.
+	var choice: Dictionary = sorter().sort.state
+	if preferred.begins_with(FOLDER_ENTRY):
+		choice.partout = false
+	var everywhere: bool = choice.partout
+	line_places = {}
 	var tree: RefCounted = shelf.tree
 	catalog = tree
 	world_list_name = "default"
@@ -334,24 +350,31 @@ func refresh_folders(preferred := "") -> void:
 	world_names = []
 	special_places = {}
 	shortcuts = _read_shortcuts()
-	for folder: Dictionary in tree.folders_in(world_subfolder):
-		_add_folder_line(folder)
-	var hides: bool = settings.values.get("hide_old_worlds", "off") == "on" and tree.old_of(world_subfolder).get("value") == Folders.MAIN
+	if not everywhere:
+		for folder: Dictionary in tree.folders_in(world_subfolder):
+			_add_folder_line(folder)
+	var hide_old: bool = settings.values.get("hide_old_worlds", "off") == "on"
+	var hides: bool = hide_old and tree.old_of(world_subfolder).get("value") == Folders.MAIN
 	var hidden := 0
-	for item: Dictionary in tree.worlds_in(world_subfolder):
+	for item: Dictionary in tree.worlds if everywhere else tree.worlds_in(world_subfolder):
+		var place: String = tree.places[item.id]
+		var here: String = tree.shown_place(place) if everywhere else world_subfolder
 		# Seulement ceux de la principale : ailleurs, c'est le joueur qui les a rangés.
-		if hides and is_old_world(item):
+		if hide_old and is_old_world(item) and (tree.old_of(here).get("value") == Folders.MAIN if everywhere else hides):
 			hidden += 1
 			continue
 		_add_list_entry(item.name, item.id)
 		add_mark(shelf.version_of(item.id), "", shelf.made_with(item.id))
-		var place: String = tree.places[item.id]
-		world_list.set_item_tooltip(world_list.item_count - 1, item.name + ("" if place == world_subfolder else "\n" + _inside_text(place)))
+		line_places[item.id] = here
+		world_list.set_item_tooltip(world_list.item_count - 1, item.name + ("" if place == here else "\n" + _inside_text(place)))
 	for each: Dictionary in shortcuts:
-		if tree.shown_place(each.shortcut.inside) == world_subfolder:
+		var here: String = tree.shown_place(each.shortcut.inside)
+		if everywhere or here == world_subfolder:
 			_add_shortcut_line(each)
-	for each: Dictionary in tree.blocked_in(world_subfolder):
+			line_places[SHORTCUT_ENTRY + each.shortcut.file] = here
+	for each: Dictionary in tree.blocked if everywhere else tree.blocked_in(world_subfolder):
 		_add_blocked_line(each)
+		line_places[world_list.get_item_metadata(world_list.item_count - 1)] = tree.shown_place(each.place)
 	var removed := _removed_here()
 	for each: Dictionary in removed:
 		var entry: String = REMOVED_ENTRY + each.folder
@@ -361,6 +384,7 @@ func refresh_folders(preferred := "") -> void:
 		world_list.set_item_custom_fg_color(world_list.item_count - 1, version_color("unknown"))
 	_show_path()
 	_say_what_is_there(tree, shelf.last_error, hidden)
+	sorter().take(preferred)
 	fit_world_names()
 	if world_list.item_count > 0:
 		var index := maxi(range(world_list.item_count).find_custom(func(at: int) -> bool: return world_list.get_item_metadata(at) == preferred), 0)
@@ -376,7 +400,7 @@ func _say_what_is_there(tree: RefCounted, tidy_error: String, hidden: int) -> vo
 		lines.append(tree.load_notice)
 	elif world_list.item_count > 0:
 		lines.append("Choisissez un monde à ouvrir.")
-	elif world_subfolder.is_empty():
+	elif world_subfolder.is_empty() or sorter().sort.state.partout:
 		lines.append("Aucun monde. Créez votre premier monde.")
 	elif hidden == 0:
 		lines.append("Ce dossier est vide.")
@@ -438,12 +462,13 @@ func _show_path() -> void:
 			arrow.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			path_box.add_child(arrow)
 		var button := _folder_button(path, path_box, enter_folder.bind(path))
-		button.set_pressed_no_signal(path == world_subfolder)
+		button.set_pressed_no_signal(path == world_subfolder and not sorter().sort.state.partout)
 		button.tooltip_text = WorldShelves.HELP_INSTANCE if path.is_empty() else folder_tip(path, _tree().count_in(path))
 	opened_settings_button.visible = not world_subfolder.is_empty()
 	_set_picture(opened_settings_button, "mondes_dossier_reglages", "Propriétés du dossier ouvert, « %s »" % folder_name(world_subfolder))
 
 func enter_folder(path: String, chosen := "") -> void:
+	sorter().sort.state.partout = false
 	world_subfolder = path
 	refresh_world_list(chosen)
 	if world_list.item_count > 0:
@@ -451,9 +476,12 @@ func enter_folder(path: String, chosen := "") -> void:
 	else:
 		new_world_button.grab_focus()
 
-# « Retour » et Échap : un dossier plus haut, celui qu'on quitte reste choisi ; à la racine (et dans le jeu principal), l'accueil.
+# « Retour » et Échap : un dossier plus haut, celui qu'on quitte reste choisi ; à la racine, dans « Tous les dossiers » et dans le jeu principal, l'accueil. Échap
+# dans « Trier » ou « Filtrer » ferme d'abord leur panneau.
 func leave_worlds() -> void:
-	if real_folders and not world_subfolder.is_empty():
+	if sorter().back():
+		return
+	if real_folders and not world_subfolder.is_empty() and not sorter().sort.state.partout:
 		enter_folder(Folders.parent_of(world_subfolder), FOLDER_ENTRY + world_subfolder)
 	else:
 		show_page("home")
@@ -577,7 +605,7 @@ func line_to_show() -> String:
 
 # Les mondes supprimés dont les copies restent : une ligne chacun, à la racine.
 func _removed_here() -> Array:
-	return _shelves().removed_in("default") if world_subfolder.is_empty() else []
+	return _shelves().removed_in("default") if world_subfolder.is_empty() or sorter().sort.state.partout else []
 
 func _what_is_there(removed: Array, links: Array) -> int:
 	var tree := _tree()

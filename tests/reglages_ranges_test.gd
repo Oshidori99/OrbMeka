@@ -56,7 +56,7 @@ func _run() -> void:
 	quit(0 if failures == 0 else 1)
 
 func _check_places() -> void:
-	var every: Array = Settings.FILES.values() + [Settings.CONTROLS_FILE, Settings.MENUS_FILE, Files.BRUSHES]
+	var every: Array = Settings.FILES.values() + [Settings.CONTROLS_FILE, Settings.MENUS_FILE, Files.BRUSHES, "tri-des-mondes.json"]
 	check(every.all(func(name: String) -> bool: return Files.PLACES.has(name)) and every.size() == Files.PLACES.size(), "every settings file has its place in an instance")
 	var folder := trial.path_join("principal/parametres")
 	check(Files.path_in(folder, "personnage.json") == folder.path_join("personnage.json"), "the main game: the names all the versions know")
