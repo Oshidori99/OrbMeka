@@ -289,8 +289,11 @@ Que des ajouts : l'organisation des instances reste au numéro 1. Une version pl
 Tests : sauvegarde_auto_test.gd, quitter_sans_test.gd, temps_du_monde_test.gd, mise_a_jour_monde_test.gd, inventaire_plein_test.gd, terrain_distance_test.gd, qualites_video_test.gd,
 fenetre_place_test.gd, poubelle_jeu_test.gd, reparer_nouveautes_test.gd ; vieilles versions : tools/essais_versions/aller_retour_0140.py et nouveautes_0140.py.
 
-TRIER, « ENTITÉS » ET POCHES PLEINES (0.1.4.1)
+CHARGEMENT, TRI, « ENTITÉS » ET POCHES PLEINES (0.1.4.1)
 Que des ajouts : l'organisation des instances reste au numéro 1.
+- Chargement (#373, #408) : app.gd (_process_loading, _open_behind_loading) met l'arbre en pause et appelle world.gd, step_opening, à chaque image : construire, rien d'autre. Montré dès que les zones à NEAR_REVEAL_ZONES (2) sont
+  là ; le reste vient dans l'ordre du regard, derrière une brume (scripts/world/arrival.gd). La barre : scripts/menus/loading_progress.gd (une part par étape, d'après les temps mesurés). Web : toute la vue d'abord.
+  Tests : barre_test.gd, barre_figee_test.gd, sol_arrivee_test.gd. Captures : tools/capture_arrivee.gd ; mesure : tools/mesure_ouverture.gd.
 - parametres/menus/tri-des-mondes.json (#529) : « tri » (les niveaux), « filtre » et « partout ». Règles sans écran : scripts/menus/world_sort.gd ; les boutons et la liste : world_sort_bar.gd
   (app_folders.gd : sorter). Seulement l'affichage : rien n'est écrit chez un monde, et le disque n'est lu qu'une fois par liste.
 - attributs.json (#528) : break_reach_survival et place_reach_survival (Survie), animal_touch, animal_come et animal_attack (« Entités »), portees_choisies (5 m vraiment choisis en Créatif, où le départ
