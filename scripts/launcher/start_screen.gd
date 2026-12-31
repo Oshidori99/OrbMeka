@@ -1505,7 +1505,7 @@ func _look_changed() -> void:
 		_dress()
 
 func _read_look() -> void:
-	var folder := Instances.data_of(Instances.chosen).path_join(UserSettings.FOLDER)
+	var folder := UserSettings.People.folder_now(Instances.data_of(Instances.chosen).path_join(UserSettings.FOLDER))
 	for name: String in [UserSettings.SettingsFiles.PLACES["video.json"], "video.json"]:
 		if FileAccess.file_exists(folder.path_join(name)):
 			settings._read(folder.path_join(name))
@@ -1656,13 +1656,31 @@ func pass_to(path: String) -> void:
 	if _passing:
 		return
 	_passing = true
+	await _drop_game(_passing_words())
+	var back: bool = path == Instances.going.back
+	var file: String = Instances.going.file
+	if Instances.visit(path):
+		if back:
+			Instances.going = {"file": file, "words": str(Instances.going.get("words", ""))}
+	elif back:
+		# Ouverte ailleurs ou partie entre-temps : il reste là où est le vrai monde, et rien n'est perdu.
+		Instances.going = {"words": "%s\nTu es dans « %s »." % [Instances.last_error, Instances.name_of(Instances.here)]}
+	else:
+		Instances.going = {"file": file, "words": Instances.last_error}
+	_restart()
+
+# Le jeu préparé ici s'en va, en entier ; words : à l'écran pendant ce temps.
+func _drop_game(words: String) -> void:
 	set_process(false)
 	page = "door"
 	wanted = ""
 	if launcher_page != null:
 		launcher_page.hide()
+	home.hide()
 	_dress()
-	waiting.text = _passing_words()
+	waiting.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	waiting.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	waiting.text = words
 	waiting.show()
 	layer.show()
 	var left := app
@@ -1674,16 +1692,25 @@ func pass_to(path: String) -> void:
 	await get_tree().process_frame
 	while is_instance_valid(left):
 		await get_tree().process_frame
-	var back: bool = path == Instances.going.back
-	var file: String = Instances.going.file
-	if Instances.visit(path):
-		if back:
-			Instances.going = {"file": file, "words": str(Instances.going.get("words", ""))}
-	elif back:
-		# Ouverte ailleurs ou partie entre-temps : il reste là où est le vrai monde, et rien n'est perdu.
-		Instances.going = {"words": "%s\nTu es dans « %s »." % [Instances.last_error, Instances.name_of(Instances.here)]}
-	else:
-		Instances.going = {"file": file, "words": Instances.last_error}
+
+# --- « Mes réglages » (0.1.4.1, #460) : quelqu'un d'autre joue. Déjà choisi (app_launcher.gd) ; le jeu est refait en entier avec ses réglages, sans fermer le programme.
+# Celui d'avant est effacé d'abord : plus rien de lui ne doit s'écrire, surtout chez la personne à supprimer (gone ; "" : aucune) ---
+
+func change_person(name_now: String, gone := "") -> void:
+	if _passing:
+		return
+	_passing = true
+	# Ce qui reste d'une partie à l'autre, et n'est qu'à lui : son pinceau copié, et la couleur de sa main.
+	load("res://scripts/player/brush.gd").copied = {}
+	await _drop_game("Les réglages de « %s »…" % name_now)
+	MenuImages.skin = "light"
+	var window: Node = load("res://scripts/menus/full_screen.gd").current
+	if window != null:
+		window.leave_person()
+	if not gone.is_empty() and not UserSettings.People.remove("user://".path_join(UserSettings.FOLDER), gone):
+		Instances.news = UserSettings.People.last_error
+	# De retour à l'accueil du jeu, d'où l'on vient (sur le Web, sans repasser par le bureau).
+	Instances.after = "play"
 	_restart()
 
 func _passing_words() -> String:

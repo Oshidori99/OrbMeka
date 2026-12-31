@@ -54,13 +54,14 @@ func _build_home_news(home: Node) -> void:
 
 # L'accueil s'affiche, vraiment à l'écran ; again : il y était déjà.
 func _arrive_home(again: bool) -> void:
-	if not GameDoor.on() or under_start:
+	if under_start:
 		return
 	if not again or not Instances.news.is_empty():
 		home_news.text = Instances.news
 		home_news.visible = not Instances.news.is_empty()
 		Instances.news = ""
-	desk_offer.arrive()
+	if desk_offer != null:
+		desk_offer.arrive()
 
 func _build_leaving() -> void:
 	if not GameDoor.on():
@@ -105,9 +106,86 @@ func _build_desk_button() -> void:
 	menu_root.add_child(desk_button)
 	LauncherTheme.in_corner(desk_button)
 	_sounds().attach(desk_button)
+	_build_people_button()
 
 func _show_desk_button() -> void:
 	desk_button.visible = page in DESK_PAGES and not is_instance_valid(active_world)
+	_show_people_button()
+
+# --- « Mes réglages » (0.1.4.1, #460, demande de l'utilisateur) : à l'accueil, en haut à gauche, qui joue ; un clic ouvre « Qui joue ? » (people_page.gd). Dans une instance et
+# sur le Web ; jamais pendant une partie ---
+
+const PEOPLE_PAGE := "res://scripts/menus/people_page.gd"
+var people_button: Button
+# Construite en l'ouvrant.
+var people_page: Control
+var _people_layer: CanvasLayer
+
+func _build_people_button() -> void:
+	people_button = Button.new()
+	people_button.icon = MenuImages.texture("launcher_joueur")
+	people_button.add_theme_constant_override("icon_max_width", 34)
+	people_button.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	people_button.tooltip_text = "Qui joue ?"
+	people_button.pressed.connect(open_people)
+	menu_root.add_child(people_button)
+	_sounds().attach(people_button)
+
+func _people_place() -> String:
+	return UserSettings.People.settings_of(settings.folder())
+
+func _show_people_button() -> void:
+	# Seul l'écran de départ sait refaire le jeu avec d'autres réglages.
+	people_button.visible = page == "home" and not is_instance_valid(active_world) and start_screen != null and start_screen.alone and UserSettings.People.offered(_people_place())
+	if people_button.visible:
+		people_button.text = UserSettings.People.name_of(_people_place(), UserSettings.People.who(settings.folder()))
+		people_button.accessibility_name = "Qui joue ? %s" % people_button.text
+		people_button.position = Vector2(22, 14)
+		people_button.reset_size()
+
+func open_people() -> void:
+	if page != "home" or passing or is_leaving() or under_start or is_instance_valid(active_world) or start_screen == null or not start_screen.alone:
+		return
+	if people_page == null:
+		_people_layer = CanvasLayer.new()
+		_people_layer.layer = 11
+		add_child(_people_layer)
+		people_page = load(PEOPLE_PAGE).new()
+		people_page.settings = _people_place()
+		people_page.attach_sound = _sounds().attach
+		_people_layer.add_child(people_page)
+		people_page.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		people_page.left.connect(close_people)
+		people_page.picked.connect(_change_person)
+	people_page.use_theme(LauncherTheme.build(settings.values.text_px / UserSettings.BASE_TEXT_PX, settings.theme(), settings.values.element_scale / 100.0), settings.theme())
+	_send_combos(key_combos.release_all())
+	_listen(false)
+	menu_root.hide()
+	# La page couvre tout : plus de 3D à dessiner derrière.
+	get_viewport().disable_3d = true
+	people_page.show()
+	people_page.open()
+	people_page.focus_first()
+
+func close_people() -> void:
+	people_page.hide()
+	get_viewport().disable_3d = false
+	_listen(true)
+	menu_root.show()
+	# Renommée, peut-être.
+	_show_people_button()
+	people_button.grab_focus()
+
+# Notée d'abord : si ça rate, rien n'a changé, et la page dit pourquoi. Ces réglages-ci gardent leur dossier (user_settings.gd) : ils ne s'écrivent jamais chez l'autre.
+func _change_person(id: String, gone: String) -> void:
+	if passing:
+		return
+	if not UserSettings.People.choose(_people_place(), id):
+		people_page.fill(UserSettings.People.last_error)
+		people_page.focus_first()
+		return
+	passing = true
+	start_screen.change_person(UserSettings.People.name_of(_people_place(), id), gone)
 
 # D'un coup, de n'importe quelle page ; elle est quittée comme avec « Retour » (les réglages s'appliquent).
 func leave_to_desk() -> void:

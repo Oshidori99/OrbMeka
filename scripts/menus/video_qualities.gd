@@ -270,13 +270,17 @@ func _store(path: String, data: Dictionary) -> bool:
 
 # La Poubelle d'OrbMeka Bureau, si le jeu est dans une instance ; sinon null : supprimée pour de bon.
 func _bin() -> GDScript:
-	if OS.has_feature("web") or not root.ends_with("parametres/" + UserSettings.SettingsFiles.QUALITIES):
+	if OS.has_feature("web") or not root.ends_with("/" + UserSettings.SettingsFiles.QUALITIES) or _settings().get_file() != UserSettings.FOLDER:
 		return null
 	var bin: GDScript = load(BIN)
 	return bin if bin.takes(_data()) else null
 
+# Le dossier parametres, quelle que soit la personne (0.1.4.1, #460).
+func _settings() -> String:
+	return UserSettings.People.settings_of(root.trim_suffix("/" + UserSettings.SettingsFiles.QUALITIES))
+
 func _data() -> String:
-	return root.get_base_dir().get_base_dir().get_base_dir()
+	return _settings().get_base_dir()
 
 # À montrer en entier avant de supprimer (trash_bin.gd : question).
 func question() -> String:

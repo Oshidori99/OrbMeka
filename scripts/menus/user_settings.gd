@@ -1,6 +1,7 @@
 extends RefCounted
 const Controls = preload("res://scripts/menus/controls.gd")
 const SettingsFiles = preload("res://scripts/menus/settings_files.gd")
+const People = preload("res://scripts/menus/people.gd")
 const Files = preload("res://scripts/launcher/safe_files.gd")
 const Look = preload("res://scripts/menus/look.gd")
 const KeyboardLayout = Controls.KeyboardLayout
@@ -378,10 +379,12 @@ var _kept_quality := {}
 
 func _init(path: String = DEFAULT_PATH) -> void:
 	storage_path = path
+	if path == DEFAULT_PATH:
+		_person = People.now_in(_place())
 	_load()
 	# 0.0.4.21 : l'ancien settings.json (avant 0.0.3.6), déjà repris dans les fichiers par menu, est effacé
 	# une fois ces fichiers tous écrits (seulement les vrais fichiers du joueur, jamais ceux des tests).
-	if path == DEFAULT_PATH and FileAccess.file_exists(path) and FILES.keys().all(func(menu): return FileAccess.file_exists(file_path(menu))):
+	if path == DEFAULT_PATH and _person.is_empty() and FileAccess.file_exists(path) and FILES.keys().all(func(menu): return FileAccess.file_exists(file_path(menu))):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	_read_controls()
 	_read_menus()
@@ -433,7 +436,7 @@ func _load() -> void:
 	for menu in FILES:
 		if _said.has(menu):
 			_take(_said[menu])
-	if _said.is_empty() and not FILES.keys().any(func(menu: String) -> bool: return unread.has(menu)):
+	if _said.is_empty() and _person.is_empty() and not FILES.keys().any(func(menu: String) -> bool: return unread.has(menu)):
 		# L'ancien fichier unique : tenu, il manque à tous les menus.
 		var look := _look(storage_path)
 		if look.has("held"):
@@ -635,8 +638,15 @@ func heard_volume(type: String) -> float:
 	return float(values[type + "_volume"]) if values[type + "_on"] == "on" else 0.0
 
 # Dossier des fichiers du joueur (user://parametres) ; les tests gardent leurs fichiers à part.
+# 0.1.4.1 (#460) : dans une instance, celui de la personne qui joue (people.gd).
 func folder() -> String:
+	return People.folder_of(_place(), _person)
+
+func _place() -> String:
 	return storage_path.get_base_dir().path_join(FOLDER)
+
+# De qui sont ces réglages ("" : la première personne), demandé une seule fois, en les ouvrant : ce qui est lu chez l'un ne s'écrit jamais chez un autre.
+var _person := ""
 
 # Au démarrage du jeu : fichiers d'avant 0.0.4.22 (directement dans user://) copiés dans le dossier,
 # sauf s'il y en a déjà un du même nom. Les originaux restent pour les anciennes versions du launcher.
