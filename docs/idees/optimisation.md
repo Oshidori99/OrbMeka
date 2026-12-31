@@ -441,6 +441,9 @@ refait toute sa zone (16 × 16 × 16 sous-cellules, surface et collision) : 8 de
 Un geste ne change que 125 cases par point : refaire seulement les sous-cellules autour et recoller le reste demande
 de garder la surface par tranche ou par bloc (mémoire, raccords sans trou entre morceaux, collision par morceau). C'est
 le cœur du terrain : preuve par comparaison point par point de la surface avant / après sur un monde creusé.
+En partie fait (0.1.4.1, #527) : un geste refait 3,6 zones en moyenne (le trou, puis ce qui est posé derrière) ; pour la moitié, seule l'ombre des coins change.
+Celles-là se refont aux images suivantes (`_spread_step`, 6 ms par image), les autres tout de suite. Mesuré (31.12, PC chargé, poches pleines, médianes) : l'image du
+geste, 51 → 29 ms en plein air, 83 → 46 ms dans un passage ; puis environ 5 images de 7 à 14 ms. Choisir la place derrière lui ne prend que 0,3 ms (1,2 ms dans un passage) : rien à y gagner.
 
 **S4 — Carnet de route.** `world_items.gd` `open_notebook()` crée `CarnetUI` à la première ouverture ; `_step_ui_prewarm()` ne
 prépare que l'inventaire et la fabrication derrière l'écran de chargement. L'y ajouter, et fabriquer ses icônes
@@ -838,6 +841,7 @@ gains **estimés**, à mesurer avant de coder.
 | **« Réparer », première ouverture** (mesuré le 27.12) : `repair_page.gd` se lit sur le fil principal ; le lire au calme sur un autre fil, avec la précaution de `start_screen.gd _finish_reading` | 0,3 s d'image figée, une fois par ouverture du programme ; à remesurer sur le programme exporté | faible |
 | **« Stockage », beaucoup de fichiers** (mesuré le 28.12, OrbMeka Bureau 0.3) : `storage.gd _walk_files` pose deux questions à Windows par fichier (lien ? taille ?) ; et `_add_copies` cherche deux fois où sont les copies d'un monde | 9 000 fichiers : 2,5 s, dans un fil, déjà avec le total qui monte à l'écran ; environ 0,2 s à gagner sur les copies | faible |
 | **Petite pose** (mesuré le 29.12, 0.1.3.11) : 16 sous-cellules ou moins se calculent dans l'image du clic, une grande forme sur plusieurs (`world_terrain.gd _rebuild_changed`, `SPREAD_CELLS`) ; étaler aussi les petites | Clic de 4 sous-cellules : 16 à 20 ms, contre 4 à 5 ms pour 128 ; mais le sol changerait quelques images après le clic : à juger en jouant | faible |
+| **Arrivée dans un monde, vue de 32 zones** (mesuré le 31.12, 0.1.4.1) : en tournant la tête, tout ce qui manque est rangé de nouveau (`arrival.gd _sort`), les colonnes deux fois (sa liste et la file du terrain) | 5,4 ms, au plus trois fois par seconde, le temps que tout arrive ; 0,6 ms à la vue d'origine (8) | faible |
 | **OrbMeka Bureau ouvert depuis Téléchargements** : quatre empreintes du programme à chaque départ (`desk_versions.gd _damaged`) ; garder la sienne | 0,17 s, dans un fil : invisible | faible |
 | **Poubelle, 200 pinceaux ou qualités jetés** (mesuré le 30.12, 0.1.4) : tout est relu avant la question (`trash_bin.gd _oldest_small`) ; et en jetant, `_new_place` essaie chaque numéro déjà pris | 0,2 à 0,3 s à la question, seulement à partir de 200 ; 30 à 90 ms au clic, contre 8 à 18 quand il y en a peu | faible |
 | **Sauvegardes de partie, très gros monde** (mesuré le 30.12, 0.1.4) : la taille et la date de chaque fichier redemandées à Windows à chaque sauvegarde (`session_saves.gd _take`) ; le monde pourrait dire lesquels il vient d'écrire | 1000 zones modifiées : 0,36 s, 3000 : 0,8 s, dans un fil : invisible, sauf si le joueur enregistre encore pendant ce temps | moyen, dans un code qui protège les mondes |

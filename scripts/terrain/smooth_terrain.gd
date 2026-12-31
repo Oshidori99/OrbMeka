@@ -347,6 +347,10 @@ static func zones_using(point: Vector3i) -> Array[Vector3i]:
 				result.append(Vector3i(x, y, z))
 	return result
 
+# 0.1.4.1 : ce point change-t-il la forme de cette zone (son coin − 1 à son coin + 16), ou seulement l'ombre de ses coins ?
+static func shapes_zone(point: Vector3i, zone: Vector3i) -> bool:
+	return point == point.clamp(zone * POINTS - Vector3i.ONE, zone * POINTS + Vector3i.ONE * POINTS)
+
 # 0.0.5.9 : matière d'un point posé (0 sable, 2 terre, comme les blocs) ; sans matière : sol de la graine.
 var materials: Dictionary = {}
 const SAND := 0

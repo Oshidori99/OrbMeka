@@ -2708,6 +2708,8 @@ func _refresh_terrain(points: Array, spread := false) -> void:
 	# 0.0.9.2 : le sol des animaux (creusé sous eux : ils tombent ; posé sur eux : ils remontent).
 	if animals != null:
 		animals.terrain_changed(points)
+	# Zone → vrai : sa forme change, à refaire tout de suite. Faux (0.1.4.1, la moitié des zones d'un geste) : seulement l'ombre de ses coins ; elle se refait aux
+	# images suivantes (_spread_step). Sa forme et sa collision sont déjà les bonnes : ni fente, ni sol en retard sous les pieds.
 	var zones := {}
 	var tiles := {}
 	# 0.0.8.93 (optimisation S3 : 1,5 ms d'herbe par geste) : l'herbe ne dépend du terrain sculpté que par « cette colonne
@@ -2719,7 +2721,7 @@ func _refresh_terrain(points: Array, spread := false) -> void:
 		terrain_dirty[SmoothTerrain.point_zone(point)] = true
 		for zone in SmoothTerrain.zones_using(point):
 			if zone.x >= base_zones_low.x and zone.x <= base_zones_high.x and zone.z >= base_zones_low.y and zone.z <= base_zones_high.y:
-				zones[zone] = true
+				zones[zone] = zones.get(zone, false) or SmoothTerrain.shapes_zone(point, zone)
 		var changed_column := Vector2i(point.x, point.z)
 		if not terrain.flipped_columns.has(changed_column):
 			continue
@@ -2733,7 +2735,8 @@ func _refresh_terrain(points: Array, spread := false) -> void:
 	# derrière soi), les zones et l'herbe sont refaites une seule fois, à la fin (_release_refresh) ; le reste (eau,
 	# objets posés) se fait tout de suite, comme avant.
 	if _refresh_held:
-		_held_zones.merge(zones)
+		for zone: Vector3i in zones:
+			_held_zones[zone] = zones[zone] or _held_zones.get(zone, false)
 		_held_tiles.merge(tiles)
 		_held_points.append_array(points)
 		_held_spread = _held_spread or spread
@@ -2783,18 +2786,27 @@ const SPREAD_PATIENCE := 400
 var _spread: Dictionary = {}
 var _spread_edits := 0
 var _spread_since := 0
+# L'image d'un petit geste a déjà refait ses zones : le calcul de celles qui attendent commence à la suivante.
+var _spread_rests := false
+# Une de ces zones change de forme, pas seulement d'ombre : les objets posés attendent (_settle_objects).
+var _spread_shapes := false
 
 # now : tout finir (enregistrement, essais).
 # spent : le temps déjà pris dans cette image par une chute (µs), enlevé de celui du calcul (0.1.3.11 : à 256 sous-cellules, les
 # deux s'ajoutaient) ; il en reste toujours un tiers.
 func _spread_step(now := false, spent := 0) -> void:
 	if _spread.is_empty():
+		_spread_shapes = false
 		return
 	var started := Time.get_ticks_usec()
 	var waited := Time.get_ticks_msec() - _spread_since
 	var most := spread_usec * (2 if waited > SPREAD_PATIENCE else 1)
 	var budget := clampi(most + FALL_BUDGET_USEC - spent, most / 3, most)
 	now = now or waited > SPREAD_PATIENCE * 3
+	if _spread_rests and not now:
+		_spread_rests = false
+		return
+	_spread_rests = false
 	if _spread_edits != terrain_edits:
 		_spread_edits = terrain_edits
 		for zone: Vector3i in _spread:
@@ -2815,6 +2827,7 @@ func _spread_step(now := false, spent := 0) -> void:
 		return
 	var made := _spread
 	_spread = {}
+	_spread_shapes = false
 	for zone: Vector3i in made:
 		rebuild_terrain_piece(zone, false, made[zone].result)
 	for column: Vector2i in object_settle:
@@ -2830,10 +2843,13 @@ func _rebuild_changed(zones: Dictionary, tiles: Dictionary, points: Array, with_
 		if column_shown(column):
 			if not zone in shown_columns[column]:
 				shown_columns[column].append(zone)
-			if spread and points.size() > SPREAD_CELLS:
+			var large := spread and points.size() > SPREAD_CELLS
+			if large or not zones[zone]:
 				if _spread.is_empty():
 					_spread_since = Time.get_ticks_msec()
 				_spread[zone] = null
+				_spread_rests = not large
+				_spread_shapes = _spread_shapes or zones[zone]
 			else:
 				_spread.erase(zone)
 				rebuild_terrain_piece(zone)

@@ -1167,7 +1167,7 @@ func _shift_rock_supports(rock: Node3D, lower: float) -> void:
 
 # Chaque image (appelé avec la chute du terrain) : les colonnes en attente dont les collisions sont prêtes.
 func _settle_objects() -> void:
-	if object_settle.is_empty() or not _spread.is_empty():
+	if object_settle.is_empty() or _spread_shapes and not _spread.is_empty():
 		return
 	var frame := Engine.get_physics_frames()
 	var started := Time.get_ticks_usec()

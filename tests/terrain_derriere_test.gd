@@ -24,8 +24,9 @@ func _run() -> void:
 	await _too_much()
 	await _narrow()
 	await _stairs()
+	await _shadows_later()
 	await _again()
-	check(parts == 10, "every part ran to its end (%d)" % parts)
+	check(parts == 11, "every part ran to its end (%d)" % parts)
 	print("RESULT: %d ground behind checks, %d failures" % [checks, failures])
 	quit(1 if failures > 0 else 0)
 
@@ -311,6 +312,47 @@ func _stairs() -> void:
 	check(in_heaps(gone), "the stairs: nothing lost %s" % [[gone, totals(on_ground())]])
 	player.gestures.set_shape("pave")
 	parts += 1
+
+# Optimisation : une zone où seule l'ombre des coins change attend les images suivantes. Sa forme et sa collision sont déjà les bonnes ; celles
+# dont la forme change sont refaites tout de suite, une fois.
+func _shadows_later() -> void:
+	var waited := 0
+	var wrong := []
+	var late := []
+	for index in 6:
+		var ground: Vector3i = await place(SmoothTerrain.DIRT)
+		player.global_position += Vector3(0.5 * index, 0.0, 0.5 * index)
+		world._spread_step(true)
+		var was := ups()
+		world._ground_behind({SmoothTerrain.DIRT: 4})
+		var put := added(was)
+		var zones := {}
+		for point: Vector3i in put:
+			for zone in SmoothTerrain.zones_using(point):
+				zones[zone] = true
+		for zone: Vector3i in zones:
+			var waits: bool = world._spread.has(zone)
+			waited += int(waits)
+			if waits == put.any(func(point: Vector3i) -> bool: return SmoothTerrain.shapes_zone(point, zone)) or not shows(zone, waits):
+				wrong.append([ground, zone, waits])
+		for image in 120:
+			if world._spread.is_empty():
+				break
+			await frames(1)
+		late += zones.keys().filter(func(zone: Vector3i) -> bool: return not shows(zone))
+	check(waited > 0 and wrong.is_empty(), "ground behind him: only the zones where nothing but the shading of the corners changes can wait, their shape is right at once (%d) %s" % [waited, wrong])
+	check(late.is_empty() and world._spread.is_empty(), "a few pictures later, their shading too %s" % [late])
+	parts += 1
+
+# La pièce montrée est celle qu'on ferait maintenant ; shape_only : sans l'ombre des coins.
+func shows(zone: Vector3i, shape_only := false) -> bool:
+	var fresh: Array = world.terrain.zone_surface(zone)
+	var piece: Node3D = world.terrain_pieces.get(zone)
+	if fresh[6].is_empty() or piece == null:
+		return fresh[6].is_empty() == (piece == null)
+	var arrays: Array = piece.get_child(0).mesh.surface_get_arrays(0)
+	var shade: Variant = arrays[Mesh.ARRAY_CUSTOM1]
+	return arrays[Mesh.ARRAY_VERTEX] == fresh[0] and arrays[Mesh.ARRAY_INDEX] == fresh[6] and piece.get_child_count() == 2 and (shape_only or PackedFloat32Array(shade if shade != null else []) == fresh[7])
 
 # Une sous-cellule de charbon donne deux morceaux : l'un tient encore dans la main, l'autre reste un objet ; les sous-cellules entières redeviennent du sol.
 func _coal() -> void:
