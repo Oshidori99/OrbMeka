@@ -2,6 +2,7 @@ extends "res://tests/pinceau_passage_test.gd"
 # 0.1.4 (#515, demande de l'utilisateur) : Survie, inventaire plein : tout ce qu'on récupère et qui ne rentre plus va derrière le joueur, en tas à ramasser ; rien
 # n'est perdu, même dans un passage ou sans place derrière ; rien ne bouche ni ne bloque. Les tas s'enregistrent pour que la 0.1.3.11 (une poignée par objet,
 # 3000 objets gardés, 3600 lus) les lise, et se ramassent en plusieurs fois sans rien perdre ni doubler.
+# 0.1.4.1 (#527, choix de l'utilisateur) : la matière creusée n'est plus en tas : elle redevient du terrain (terrain_derriere_test.gd) ; les objets, comme avant.
 const Essais = preload("res://tools/essais.gd")
 const GroundItems = preload("res://scripts/items/ground_items.gd")
 const Fibers = preload("res://scripts/items/fibers.gd")
@@ -203,6 +204,10 @@ func gather() -> bool:
 			return true
 	return false
 
+# Les sous-cellules posées dans le terrain.
+func raised() -> int:
+	return world.terrain.changes.values().filter(func(value: float) -> bool: return value > 0.0).size()
+
 func _by_hand_in_the_open() -> void:
 	await start_at(player.global_position)
 	# Déjà cochés dans le carnet : son message passe avant.
@@ -215,12 +220,12 @@ func _by_hand_in_the_open() -> void:
 		fill()
 		var hit: Dictionary = await look_down()
 		var points: Array = world.gather_points(hit, world.dig_center(hit))
-		var added: int = world.terrain.changes.values().filter(func(value: float) -> bool: return value > 0.0).size()
+		var added := raised()
 		world.notice = ""
 		var done := gather()
 		check(done and points.size() == size + 1 and points.all(func(point: Vector3i) -> bool: return world.terrain.density(point) <= 0.0), "full, gathering %d sub-cells: they all leave the ground" % points.size())
-		check(on_ground().size() == 1 and totals(on_ground()).values() == [points.size()] and placed_well(), "one heap of %d behind the player, on the ground: %s" % [points.size(), places()])
-		check(world.notice == world.FULL_TEXT and world.terrain.changes.values().filter(func(value: float) -> bool: return value > 0.0).size() == added, "said in one line; nothing is put back in the ground")
+		check(on_ground().is_empty() and raised() == added + points.size(), "%d sub-cells are ground again, no heap: %s" % [points.size(), places()])
+		check(world.notice == world.FULL_TEXT, "said in one line")
 		world.settle_all()
 		await start_at(player.global_position + Vector3(4.0, 0.0, 0.0))
 	player.brush_size = 0
@@ -244,14 +249,18 @@ func _stone_and_pieces() -> void:
 	clear_ground()
 	fill("pioche_pierre")
 	var at: Vector3 = player.global_position + Vector3(0.0, 0.5, -1.2)
+	var added := raised()
 	for index in 6:
 		world.stone_harvest(SmoothTerrain.STONE, 8, at)
 	world.stone_harvest(SmoothTerrain.DARK_STONE, 30, at)
 	var found := totals(on_ground())
-	check(found.get("pierre") == 48 and found.get("pierre_sombre") == 30 and on_ground().filter(func(entry: Dictionary) -> bool: return GroundItems.is_matter(entry.item)).size() == 2 and placed_well(), "78 sub-cells of two stones: two heaps, not 156 shards (%s)" % [found])
+	check(raised() - added + int(found.get("pierre", 0)) + int(found.get("pierre_sombre", 0)) == 78 and raised() - added > 60 and not found.has("eclat_pierre"), "78 sub-cells of two stones: %d are rock again, the rest in heaps, no shards (%s)" % [raised() - added, found])
+	await start_at(player.global_position + Vector3(8.0, 0.0, 0.0))
+	at = player.global_position + Vector3(0.0, 0.5, -1.2)
 	clear_ground()
+	added = raised()
 	world.stone_harvest(SmoothTerrain.COAL, 3, at)
-	check(totals(on_ground()) == {"charbon": 6} and placed_well(), "coal: its 6 pieces, behind")
+	check(on_ground().is_empty() and raised() == added + 3, "coal: 3 sub-cells of coal behind (not 6 pieces)")
 	clear_ground()
 	world.drop_pebbles(0, [2, 3], at)
 	world.drop_pieces("eclat_silex", 3, 125.0, at)
@@ -264,11 +273,13 @@ func _stone_and_pieces() -> void:
 	fill()
 	world.inventory._store().bar[Inventory.HANDS[1]] = {}
 	world.inventory._store().bar[Inventory.HANDS[0]] = {"objet": "pierre", "nombre": 1}
+	added = raised()
 	world.stone_harvest(SmoothTerrain.STONE, 40, at)
 	var held := 0
 	for index: int in Inventory.HANDS:
 		held += Inventory.count(world.inventory.item("bar", index)) if world.inventory.item("bar", index).get("objet", "") == "pierre" else 0
-	check(held > 1 and held + totals(on_ground()).pierre == 41, "some room left: %d in the hand, %d behind, none lost" % [held, totals(on_ground()).pierre])
+	var behind: int = raised() - added + int(totals(on_ground()).get("pierre", 0))
+	check(held > 1 and held + behind == 41, "some room left: %d in the hand, %d behind, none lost" % [held, behind])
 	parts += 1
 
 func _harvests() -> void:
@@ -421,7 +432,8 @@ func solid_near(center: Vector3i) -> int:
 				sum += 1 if world.terrain.density(center + Vector3i(x, y, z)) > 0.0 else 0
 	return sum
 
-# Un passage creusé à la pioche dans un rocher (en terre : pinceau_passage_test.gd), mains pleines : des tas derrière, tout est compté, on peut revenir ; les tas se ramassent.
+# Un passage creusé à la pioche dans un rocher (en terre : pinceau_passage_test.gd), mains pleines : la roche se repose derrière et le bouche (0.1.4.1, #527 ; 0.1.4 :
+# en tas) ; tout est compté.
 func _passage() -> void:
 	await start_at(Vector3(-40.0, 0.0, 0.0))
 	world.finish_terrain()
@@ -436,7 +448,8 @@ func _passage() -> void:
 	await frames(10)
 	clear_ground()
 	fill("pioche_pierre")
-	var dug_before: int = hill.keys().filter(func(point: Vector3i) -> bool: return world.terrain.density(point) > 0.0).size()
+	var solid_before := rock_around(base)
+	var added: Dictionary = world.terrain.changes.duplicate()
 	var start := player.global_position
 	world._full_told = false
 	player.gestures.set_shape("pave")
@@ -448,14 +461,22 @@ func _passage() -> void:
 		stuck = stuck or await dig_step() == 0
 		await walk(0.0, 14)
 	check(player.gestures.is_passage() and not stuck, "a passage of 1 m by 2 m dug in the rock, the hands full")
-	var gone: int = dug_before - hill.keys().filter(func(point: Vector3i) -> bool: return world.terrain.density(point) > 0.0).size()
-	var heaps := on_ground()
-	var count := int(totals(heaps).get("pierre", 0))
-	check(count == gone and gone > 20, "%d sub-cells dug, %d handfuls in %d heaps: nothing lost" % [gone, count, heaps.filter(func(entry: Dictionary) -> bool: return entry.item.objet == "pierre").size()])
-	check(heaps.filter(func(entry: Dictionary) -> bool: return entry.item.objet == "pierre").size() <= 4 and heaps.all(func(entry: Dictionary) -> bool: return absf(entry.position.y - world._rest_height(entry.position)) < 0.35), "a few heaps, on the floor of the passage")
+	world.settle_all()
+	var behind: int = world.terrain.changes.keys().filter(func(point: Vector3i) -> bool: return world.terrain.changes[point] > 0.0 and added.get(point, -1.0) <= 0.0).size()
+	var heaps := int(totals(on_ground()).get("pierre", 0))
+	check(solid_before - rock_around(base) == heaps and behind > 20, "%d sub-cells are rock behind him, %d in heaps: nothing lost" % [behind, heaps])
+	check(on_ground().all(func(entry: Dictionary) -> bool: return absf(entry.position.y - world._rest_height(entry.position)) < 0.35), "what falls as an object lies on the floor of the passage")
 	await walk(PI, 200)
-	check(player.global_position.z > start.z - 0.6, "the way back is free (%.1f m from the start)" % (start.z - player.global_position.z))
+	check(player.global_position.z < start.z - 0.6 and world.terrain.density(SmoothTerrain.point_of(player.global_position + Vector3.UP)) <= 0.0, "the passage is filled behind him, he is not in the rock (%.1f m from the start)" % (start.z - player.global_position.z))
 	parts += 1
+
+func rock_around(base: Vector3i) -> int:
+	var sum := 0
+	for x in range(-10, 11):
+		for z in range(-26, 12):
+			for y in range(-6, 14):
+				sum += int(world.terrain.density(base + Vector3i(x, y, z)) > 0.0)
+	return sum
 
 # Ramasser en plusieurs fois, presque plein, et quitter entre deux : ni perdu, ni en double.
 func _again_and_again() -> void:

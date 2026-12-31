@@ -1161,14 +1161,19 @@ func step_gather(delta: float, holding: bool) -> bool:
 	for each: Vector3i in points:
 		var item: String = GATHER_ITEMS[_taken_matter(each, {"center": point, "seen": aimed[1]})]
 		by_item[item] = by_item.get(item, []) + [each]
-	var kept := _take_handfuls(by_item)
 	# 0.1.4 (#515, demande de l'utilisateur) : ce qui ne rentre plus quitte aussi le sol, et va derrière le joueur (avant : il restait là).
 	var dug := {}
 	for each: Vector3i in points:
 		dug[each] = [SmoothTerrain.DUG, -1]
-	_apply_terrain(dug)
+	# 0.1.4.1 (#527) : le trou et la matière reposée derrière : zones refaites une seule fois. Refusé (limite du terrain sculpté) : rien n'est pris.
+	_refresh_held = true
+	if not _apply_terrain(dug):
+		_release_refresh()
+		return false
+	_note_dug(points)
 	player.forget_done()
-	tell_full(_handfuls_behind(by_item, kept, hit.position))
+	tell_full(_handfuls_behind(by_item, _take_handfuls(by_item), hit.position))
+	_release_refresh()
 	notebook_mark("recuperer")
 	return true
 
@@ -1187,7 +1192,8 @@ func _take_handfuls(by_item: Dictionary) -> Dictionary:
 	return kept
 
 # --- 0.1.4 (#515, demande de l'utilisateur) : Survie : tout ce qu'on récupère et qui ne rentre plus va derrière le joueur ; rien n'est perdu ---
-# Des tas à ramasser (ground_items.gd, drop_heap), jamais du terrain : ils ne rebouchent pas ce qu'on creuse et n'arrêtent pas le joueur.
+# Les objets, un par un ; la matière creusée redevient du terrain (0.1.4.1, #527 : _ground_behind), et un tas à ramasser (ground_items.gd, drop_heap)
+# seulement là où elle n'a pas de place.
 # Places essayées, en mètres [derrière, à droite] : la première sans mur entre elle et lui, sur un sol à sa hauteur ; sinon, à ses pieds.
 const BEHIND := [Vector2(1.1, 0.0), Vector2(0.9, 0.6), Vector2(0.9, -0.6), Vector2(0.6, 0.0), Vector2(0.0, 0.8), Vector2(0.0, -0.8), Vector2(0.35, 0.0)]
 const BEHIND_WAIST := 0.8
@@ -1243,12 +1249,171 @@ func put_behind(value: Dictionary, skip: int, from: Vector3) -> int:
 		ground.drop(unit, from, near, func(_at: Vector3) -> float: return near.y, 0.0)
 	return rest
 
-# by_item et kept : comme _take_handfuls.
-func _handfuls_behind(by_item: Dictionary, kept: Dictionary, from: Vector3) -> int:
+# by_item et kept : comme _take_handfuls. as_ground (0.1.4.1, #527) : redevient du terrain ; sinon (« Jeter »), et sans place : en tas.
+func _handfuls_behind(by_item: Dictionary, kept: Dictionary, from: Vector3, as_ground := true) -> int:
 	var behind := 0
+	var rest := {}
 	for id: String in by_item:
-		behind += put_behind({"objet": id, "nombre": by_item[id].size()}, int(kept.get(id, 0)), from)
+		var count: int = by_item[id].size() - int(kept.get(id, 0))
+		if count > 0:
+			rest[int(Inventory.ITEMS[id].matiere)] = count
+			behind += count
+	var left := _ground_behind(rest) if as_ground else rest
+	for id: String in by_item:
+		_heap_behind(id, int(left.get(int(Inventory.ITEMS[id].matiere), 0)), from)
 	return behind
+
+# En tas ; pendant un geste, une fois les zones refaites (_release_refresh) : sur le sol tel qu'il est après lui.
+var _held_heaps: Array = []
+
+func _heap_behind(id: String, count: int, from: Vector3) -> void:
+	if count < 1:
+		return
+	if _refresh_held:
+		_held_heaps.append([id, count, from])
+	else:
+		put_behind({"objet": id, "nombre": count}, 0, from)
+
+# --- 0.1.4.1 (#527, choix de l'utilisateur, 31.12) : poches pleines : la matière creusée redevient du vrai terrain derrière le joueur ---
+# D'abord là où « Jeter » la poserait (_throw_spot) ; sinon, un passage étroit : la place libre la plus proche derrière lui, même si elle bouche le passage. Jamais
+# sur lui, ni dans le trou qu'il creuse, ni de l'autre côté d'un mur ; seulement là où elle tient toute seule (fall_target : le sable à 34°).
+const BACK_REACH := 3.0
+# Niveaux de 50 cm au-dessus et au-dessous de ses pieds (au-dessus : le haut d'un escalier qui descend, derrière lui).
+const BACK_HIGH := 5
+const BACK_LOW := 4
+# Un niveau plus haut compte comme 60 cm plus loin : un talus, plutôt qu'un mur dans son dos.
+const BACK_CLIMB := 0.6
+# Le trou qu'il creuse : ce qu'il a creusé sans s'éloigner de 90 cm (un puits, un passage en plusieurs gestes) ; ce qu'il a laissé derrière lui n'en est plus (une
+# marche d'escalier avance d'un mètre).
+const HOLE_REACH := 0.9
+# [où il était, les sous-cellules creusées]
+var _dug_here: Array = []
+
+func _note_dug(points: Array) -> void:
+	_dug_here = _dug_here.filter(_dug_from_here)
+	_dug_here.append([player.global_position, points])
+
+func _dug_from_here(each: Array) -> bool:
+	return Vector2(each[0].x - player.global_position.x, each[0].z - player.global_position.z).length() < HOLE_REACH
+
+# cells : {matière : combien de sous-cellules} ; rend ce qui n'a trouvé aucune place, pareil.
+func _ground_behind(cells: Dictionary) -> Dictionary:
+	var left := cells.duplicate()
+	if cells.values().max() == null or int(cells.values().max()) < 1 or not is_instance_valid(player) or not is_inside_tree():
+		return left
+	var part_at := Time.get_ticks_usec() if perf_on else 0
+	var feet := player.global_position
+	var back := _back()
+	var hole := {}
+	var columns := {}
+	for each: Array in _dug_here.filter(_dug_from_here):
+		for point: Vector3i in each[1]:
+			hole[point] = true
+			columns[Vector2i(point.x, point.z)] = Vector3(point) * SmoothTerrain.STEP
+	var updates := {}
+	var near: Variant = null
+	for kind: int in cells:
+		var throws := true
+		for index in int(cells[kind]):
+			var spot := NO_SPOT
+			if throws:
+				spot = _throw_spot(feet, back, Vector3(-back.z, 0.0, back.x), columns.values(), updates, func(point: Vector3i) -> bool:
+					return not hole.has(point) and _spot_clear(point, true) and _would_stay(point, kind, updates))
+			if spot == NO_SPOT:
+				throws = false
+				if near == null:
+					near = _air_behind(feet, back).filter(func(each: Array) -> bool: return not hole.has(each[1]) and _in_terrain_limits(each[1]) and not _inside_player(each[1]))
+				for each: Array in near:
+					var point: Vector3i = each[1]
+					if not updates.has(point) and (updates.has(point + Vector3i.DOWN) or terrain.solid(point + Vector3i.DOWN)) and _would_stay(point, kind, updates) and _spot_clear(point):
+						spot = point
+						break
+			if spot == NO_SPOT:
+				break
+			updates[spot] = [SmoothTerrain.ADDED, kind]
+			left[kind] -= 1
+	if perf_on:
+		_perf("geste_place", part_at)
+	# Refusé (limite du terrain sculpté) : rien n'est posé.
+	return left if updates.is_empty() or _apply_terrain(updates) else cells.duplicate()
+
+# À plat, vers son dos.
+func _back() -> Vector3:
+	var back := player.global_transform.basis.z
+	back.y = 0.0
+	return back.normalized() if back.length() > 0.01 else Vector3.BACK
+
+# Les places vides derrière lui (à côté, au pire), de proche en proche depuis lui : [[éloignement, sous-cellule]…], la plus proche d'abord.
+func _air_behind(feet: Vector3, back: Vector3) -> Array:
+	var base := SmoothTerrain.point_of(feet)
+	if terrain.density(base) > 0.0:
+		base += Vector3i.UP
+	var open: Array[Vector3i] = []
+	var seen := {}
+	# Sa colonne, jusqu'au plafond.
+	for up in range(BACK_HIGH + 1):
+		if terrain.density(base + Vector3i.UP * up) > 0.0:
+			break
+		seen[base + Vector3i.UP * up] = true
+		open.append(base + Vector3i.UP * up)
+	var found := []
+	var at := 0
+	while at < open.size():
+		var point := open[at]
+		at += 1
+		var away := Vector3(point) * SmoothTerrain.STEP - feet
+		away.y = 0.0
+		found.append([away.length() + maxi(point.y - base.y, 0) * BACK_CLIMB + maxf(0.5 - away.dot(back), 0.0), point])
+		for step: Vector3i in [Vector3i.DOWN, Vector3i.UP, Vector3i.LEFT, Vector3i.RIGHT, Vector3i.FORWARD, Vector3i.BACK]:
+			var next := point + step
+			if seen.has(next) or next.y < base.y - BACK_LOW or next.y > base.y + BACK_HIGH:
+				continue
+			seen[next] = true
+			var flat := Vector3(next.x * SmoothTerrain.STEP - feet.x, 0.0, next.z * SmoothTerrain.STEP - feet.z)
+			if flat.length() <= BACK_REACH and flat.dot(back) > -0.3 and terrain.density(next) <= 0.0:
+				open.append(next)
+	found.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0] if a[0] != b[0] else a[1] < b[1])
+	return found
+
+# Rien que de l'air à cette place, ni rocher, ni tronc, ni bloc, ni animal ; et rien de tout ça entre elle et lui. straight : pas de terrain non plus (un mur, un bord).
+var _spot_ball: SphereShape3D
+
+func _spot_clear(point: Vector3i, straight := false) -> bool:
+	var at := Vector3(point) * SmoothTerrain.STEP
+	var between := _behind_ray(player.global_position + Vector3.UP * BEHIND_WAIST, at)
+	if not between.is_empty() and (straight or not between.collider.is_in_group("ground")):
+		return false
+	if _spot_ball == null:
+		_spot_ball = SphereShape3D.new()
+		_spot_ball.radius = 0.2
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = _spot_ball
+	query.transform.origin = at
+	query.collision_mask = 1
+	query.exclude = [player.get_rid()]
+	return get_world_3d().direct_space_state.intersect_shape(query, 8).all(func(found: Dictionary) -> bool: return found.collider.is_in_group("ground"))
+
+# Posée là, avec ce que ce geste pose déjà (pending), cette matière tiendrait-elle ? La même règle que la chute (smooth_terrain.gd) ; rien n'est changé.
+func _would_stay(point: Vector3i, kind: int, pending: Dictionary) -> bool:
+	var tried := pending.duplicate()
+	tried[point] = [SmoothTerrain.ADDED, kind]
+	var before := {}
+	for each: Vector3i in tried:
+		before[each] = [terrain.changes.get(each), terrain.materials.get(each)]
+		terrain.changes[each] = tried[each][0]
+		terrain.materials[each] = tried[each][1]
+	var stays: bool = terrain.fall_target(point) == point
+	for each: Vector3i in before:
+		for part: Array in [[terrain.changes, before[each][0]], [terrain.materials, before[each][1]]]:
+			if part[1] == null:
+				part[0].erase(each)
+			else:
+				part[0][each] = part[1]
+	return stays
+
+# Plus une seule poignée de cette matière n'entre dans les mains, les poches ou les sacs.
+func _no_room_for(id: String) -> bool:
+	return inventory.carried_places().all(func(place: Array) -> bool: return inventory.fit_count(place[0], place[1], {"objet": id, "nombre": 1}) < 1)
 
 func tell_full(behind: int) -> void:
 	if behind > 0:
@@ -1308,11 +1473,10 @@ const THROW_CENTERS := [[1.5, 0.0], [1.2, 1.0], [1.2, -1.0], [0.0, 1.5], [0.0, -
 const NO_SPOT := Vector3i(999999, 0, 0)
 
 # 0.1.4 (#515) : aucune place (un tunnel, une niche) : en tas à ramasser, à ses pieds s'il le faut (avant : la matière disparaissait).
+# 0.1.4.1 (#527) : poches pleines, sauf avec « Jeter » : du terrain là aussi, dans la place libre la plus proche.
 func _throw_behind(dug: Array, from: Vector3) -> void:
 	var feet := player.global_position
-	var back := player.global_transform.basis.z
-	back.y = 0.0
-	back = back.normalized() if back.length() > 0.01 else Vector3.BACK
+	var back := _back()
 	var side := Vector3(-back.z, 0.0, back.x)
 	var hole: Array = dug.map(func(entry): return Vector3(entry[0]) * SmoothTerrain.STEP)
 	var updates := {}
@@ -1326,10 +1490,18 @@ func _throw_behind(dug: Array, from: Vector3) -> void:
 			updates[spot] = [SmoothTerrain.ADDED, kind]
 		elif GATHER_ITEMS.has(kind):
 			left[GATHER_ITEMS[kind]] = left.get(GATHER_ITEMS[kind], []) + [entry[0]]
-	_apply_terrain(updates)
-	_tell_full_once(_handfuls_behind(left, {}, from) if player.gesture.get("matiere", true) else 0)
+	# Refusé (limite du terrain sculpté) : en tas, jamais perdu.
+	if not updates.is_empty() and not _apply_terrain(updates):
+		for spot: Vector3i in updates:
+			if GATHER_ITEMS.has(updates[spot][1]):
+				left[GATHER_ITEMS[updates[spot][1]]] = left.get(GATHER_ITEMS[updates[spot][1]], []) + [spot]
+	var behind := 0
+	for id: String in left if player.gesture.get("matiere", true) else {}:
+		behind += _handfuls_behind({id: left[id]}, {}, from, player.gesture.get("garder", true) and _no_room_for(id))
+	_tell_full_once(behind)
 
-func _throw_spot(feet: Vector3, back: Vector3, side: Vector3, hole: Array, pending: Dictionary) -> Vector3i:
+# fits : la place convient-elle aussi (_ground_behind) ?
+func _throw_spot(feet: Vector3, back: Vector3, side: Vector3, hole: Array, pending: Dictionary, fits := Callable()) -> Vector3i:
 	for pair in THROW_CENTERS:
 		var center := SmoothTerrain.point_of(feet + back * pair[0] + side * pair[1])
 		var best := NO_SPOT
@@ -1341,7 +1513,7 @@ func _throw_spot(feet: Vector3, back: Vector3, side: Vector3, hole: Array, pendi
 				var at := Vector3(top) * SmoothTerrain.STEP
 				if hole.any(func(dug_at: Vector3): return Vector2(dug_at.x - at.x, dug_at.z - at.z).length() < 0.8):
 					continue
-				if best == NO_SPOT or top.y < best.y:
+				if (best == NO_SPOT or top.y < best.y) and (not fits.is_valid() or fits.call(top)):
 					best = top
 		if best != NO_SPOT:
 			return best
@@ -2123,6 +2295,8 @@ func step_dig(delta: float, holding: bool, aimed: Dictionary = {}, gather := fal
 		use_tool(work, wear)
 		return strike_pebble(hit.collider, true, pick)
 	var stones := _stone_kinds(plan.points)
+	# 0.1.4.1 (#527) : la pierre qui ne rentre plus se repose derrière : zones refaites une seule fois, après elle (_harvest_dug).
+	_harvest_waits = pick and not stones.is_empty()
 	var done := sculpt(hit, false)
 	if done:
 		_debris(hit.position, Color("#6f6b66") if plan.stone else Color("#6b4a2e"))
@@ -2131,6 +2305,7 @@ func step_dig(delta: float, holding: bool, aimed: Dictionary = {}, gather := fal
 		if pick:
 			_harvest_dug(stones, hit.position)
 		use_tool(work, wear)
+	_release_refresh()
 	return done
 
 # 0.0.8.61 (#267) : la pierre cassée donne sa matière selon ce qui a vraiment été cassé : une poignée par sous-cellule
@@ -2145,23 +2320,64 @@ func _stone_kinds(points: Array) -> Dictionary:
 func _harvest_dug(kinds: Dictionary, at: Vector3) -> void:
 	var counts := {}
 	for point: Vector3i in kinds:
-		if terrain.density(point) <= 0.0:
+		if terrain.density(point) <= 0.0 and STONE_PIECES.has(kinds[point]):
 			counts[kinds[point]] = int(counts.get(kinds[point], 0)) + 1
+	if survival() and player.gesture.get("garder", true):
+		_pocket_stones(counts, at)
+		return
+	_release_refresh()
 	for kind: int in counts:
-		if not STONE_PIECES.has(kind):
-			continue
 		if not survival():
 			# 0.1.2.6 (#370) : Créatif, au plus les morceaux de 4 sous-cellules, comme avant (256 en rempliraient le sol).
 			stone_harvest(kind, mini(counts[kind], 4), at)
-		elif player.gesture.get("garder", true):
-			stone_harvest(kind, counts[kind], at)
 		else:
 			leave_pieces(STONE_PIECES[kind], 2 * counts[kind], STONE_PIECE_WEIGHT, at)
+
+# 0.0.8.50 (demande de l'utilisateur) : la pierre du terrain cassée à la pioche donne sa matière, comme la terre ou le
+# sable : une poignée par sous-cellule (Pierre, Calcaire, Pierre sombre, Silex), dans la main choisie (sinon ailleurs) ;
+# et une fois sur STONE_CHIP_CHANCE, un éclat en plus (pour fabriquer). Le charbon donne toujours du charbon, deux morceaux.
+# 0.1.4.1 (#527) : mains et poches pleines : les sous-cellules qui n'entrent pas du tout redeviennent du terrain, de la même roche, derrière le joueur (0.1.4 : en
+# tas ; avant : deux éclats chacune) ; entières, elles ne donnent pas d'éclat en plus. counts : {matière : combien de sous-cellules}.
+const STONE_MATTER := {SmoothTerrain.STONE: "pierre", SmoothTerrain.DARK_STONE: "pierre_sombre", SmoothTerrain.LIMESTONE: "calcaire", SmoothTerrain.FLINT: "silex"}
+const STONE_CHIP_CHANCE := 0.25
+
+func _pocket_stones(counts: Dictionary, at: Vector3) -> void:
+	var rest := {}
+	# Le reste d'une sous-cellule dont un morceau a tenu : un objet.
+	var loose := {}
+	for kind: int in counts:
+		var cells: int = counts[kind]
+		if STONE_MATTER.has(kind):
+			var id: String = STONE_MATTER[kind]
+			var taken := int(inventory.add_to_selected({"objet": id, "nombre": cells}).added)
+			rest[kind] = cells - taken
+			if taken > 0:
+				show_choice("%s (%s)" % [handful_text(id) + (" × %d" % taken if taken > 1 else ""), Inventory.format_weight(Inventory.unit_weight({"objet": id}) * taken)])
+		else:
+			var out: int = 2 * cells - int(inventory.add_to_selected(_pieces(STONE_PIECES[kind], 2 * cells, STONE_PIECE_WEIGHT)).added)
+			rest[kind] = out / 2
+			loose[kind] = out % 2
+	var left := _ground_behind(rest)
+	_release_refresh()
+	var behind := 0
+	for kind: int in counts:
+		behind += int(rest[kind]) + int(loose.get(kind, 0))
+		if STONE_MATTER.has(kind):
+			_heap_behind(STONE_MATTER[kind], left[kind], at)
+			if int(counts[kind]) > int(rest[kind]) - int(left[kind]) and randf() < STONE_CHIP_CHANCE:
+				drop_pieces(STONE_PIECES[kind], 1, STONE_PIECE_WEIGHT, at)
+		elif 2 * int(left[kind]) + int(loose[kind]) > 0:
+			put_behind(_pieces(STONE_PIECES[kind], 2 * int(left[kind]) + int(loose[kind]), STONE_PIECE_WEIGHT), 0, at)
+	tell_full(behind)
+	inventory_unsaved = true
+
+static func _pieces(id: String, count: int, weight: float) -> Dictionary:
+	return {"objet": id, "pile": range(count).map(func(_index: int) -> Dictionary: return {"poids": weight})}
 
 # 0.1.2.6 (#370) : « Jeter » : les morceaux restent au sol, jamais dans les mains. 0.1.4 (#515) : derrière le joueur en Survie, comme la terre jetée.
 func leave_pieces(id: String, pieces: int, weight: float, from: Vector3) -> void:
 	if survival():
-		put_behind({"objet": id, "pile": range(pieces).map(func(_index: int) -> Dictionary: return {"poids": weight})}, 0, from)
+		put_behind(_pieces(id, pieces, weight), 0, from)
 	elif is_instance_valid(ground):
 		for index in pieces:
 			ground.drop({"objet": id, "poids": weight}, from, clear_near(_beside_player() - player.global_position), _rest_height)
@@ -2191,12 +2407,14 @@ func _dig_gesture(hit: Dictionary) -> bool:
 	var heard := _taken_kind(points[0], taken)
 	if perf_on:
 		part_at = _perf_next("geste_viser", part_at)
-	# 0.0.8.93 : matière rejetée derrière soi (Survie) : zones et herbe refaites une seule fois, après le rejet.
-	_refresh_held = not dug.is_empty() and not passage
+	# 0.0.8.93 : matière rejetée derrière soi (Survie) : zones et herbe refaites une seule fois, après le rejet (0.1.4.1 : dans un passage aussi).
+	_refresh_held = not dug.is_empty()
 	var done := _apply_terrain(dug_updates(points, taken.placed), true)
 	if perf_on:
 		part_at = _perf_next("geste_terrain", part_at)
 	if done:
+		if survival():
+			_note_dug(points)
 		_terrain_sound(false, heard, hit.position)
 		_gesture_done(taken)
 		# Un passage montré à la souris se finit en plusieurs gestes (_taken_at l'oublie quand il est vide).
@@ -2208,7 +2426,8 @@ func _dig_gesture(hit: Dictionary) -> bool:
 		_pocket_dug(dug, hit.position)
 	elif done and not dug.is_empty():
 		_throw_behind(dug, hit.position)
-	_release_refresh()
+	if not _harvest_waits:
+		_release_refresh()
 	if perf_on:
 		_perf("geste_rejet", part_at)
 	return done
@@ -2245,8 +2464,8 @@ func _forget_holes(updates: Dictionary) -> void:
 				updates[hole] = [before, -1]
 				around.append(hole)
 
-# Survie, passage : la terre (sable, argile…) dans les mains et les poches ; le reste en tas derrière soi (0.1.4, #515 ; avant : perdu),
-# dit une fois, jusqu'à ce que tout tienne de nouveau. « Jeter » : tout derrière soi. Sans les matériaux : rien n'est gardé.
+# Survie, passage : la terre (sable, argile…) dans les mains et les poches ; le reste redevient du terrain derrière soi (0.1.4.1, #527 ; 0.1.4 : en tas),
+# dit une fois, jusqu'à ce que tout tienne de nouveau. « Jeter » : tout en tas derrière soi. Sans les matériaux : rien n'est gardé.
 func _pocket_dug(dug: Array, from: Vector3) -> void:
 	if not player.gesture.get("matiere", true):
 		return
@@ -2258,7 +2477,7 @@ func _pocket_dug(dug: Array, from: Vector3) -> void:
 	if player.gesture.get("garder", true):
 		_tell_full_once(_handfuls_behind(by_item, _take_handfuls(by_item), from))
 	else:
-		_handfuls_behind(by_item, {}, from)
+		_handfuls_behind(by_item, {}, from, false)
 
 # Creuser (add false : le geste du pinceau, _dig_gesture) ou poser (add true, matière kind, « cells » sous-cellules). limit (Survie) :
 # sous-cellules posées au plus (ce qu'on tient).
@@ -2490,6 +2709,8 @@ func _refresh_terrain(points: Array, spread := false) -> void:
 	if _refresh_held:
 		_held_zones.merge(zones)
 		_held_tiles.merge(tiles)
+		_held_points.append_array(points)
+		_held_spread = _held_spread or spread
 		_objects_follow(points)
 		return
 	_rebuild_changed(zones, tiles, points, true, spread)
@@ -2497,16 +2718,29 @@ func _refresh_terrain(points: Array, spread := false) -> void:
 var _refresh_held := false
 var _held_zones: Dictionary = {}
 var _held_tiles: Dictionary = {}
+var _held_points: Array = []
+var _held_spread := false
+# La pierre cassée est encore à ranger (step_dig) : c'est lui qui relâche, pas _dig_gesture.
+var _harvest_waits := false
 
 func _release_refresh() -> void:
+	_harvest_waits = false
 	if not _refresh_held:
 		return
 	_refresh_held = false
 	var zones := _held_zones
 	var tiles := _held_tiles
+	var points := _held_points
+	var spread := _held_spread
+	var heaps := _held_heaps
 	_held_zones = {}
 	_held_tiles = {}
-	_rebuild_changed(zones, tiles, [], false)
+	_held_points = []
+	_held_spread = false
+	_held_heaps = []
+	_rebuild_changed(zones, tiles, points, false, spread)
+	for each: Array in heaps:
+		put_behind({"objet": each[0], "nombre": each[1]}, 0, each[2])
 
 # Les pièces de terrain des zones changées, les objets posés dessus (« with_objects »), puis l'herbe autour.
 # 0.1.2.6 (#370) : un gros changement (plus de SPREAD_CELLS points : geste du Créatif, grosse chute) touche jusqu'à 8 zones, 10 ms

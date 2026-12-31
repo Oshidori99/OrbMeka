@@ -486,8 +486,8 @@ func zone_entries(zone: Vector3i) -> Array:
 	return result
 
 # 0.1.3.11 : toutes les matières qui se posent (world.gd, PLACEABLE) ou qui glissent. Avant, seulement sable, terre, argile et boue : la pierre posée redevenait de
-# la terre à l'ouverture du monde (son fichier la gardait).
-const KEPT := [SAND, DIRT, CLAY, MUD, STONE, LIMESTONE, DARK_STONE, FLINT, GRAVEL, SNOW]
+# la terre à l'ouverture du monde (son fichier la gardait). 0.1.4.1 (#527) : le charbon aussi, reposé derrière le joueur quand ses poches sont pleines.
+const KEPT := [SAND, DIRT, CLAY, MUD, STONE, LIMESTONE, DARK_STONE, FLINT, GRAVEL, SNOW, COAL]
 
 func load_entries(entries: Array) -> void:
 	for entry in entries:

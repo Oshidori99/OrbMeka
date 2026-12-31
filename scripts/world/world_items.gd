@@ -477,26 +477,13 @@ func drop_pieces(id: String, pieces: int, weight: float, from: Vector3) -> void:
 			continue
 		ground.drop({"objet": id, "poids": weight}, from, clear_near(_beside_player() - player.global_position), _rest_height)
 
-# 0.0.8.50 (demande de l'utilisateur) : la pierre du terrain cassée à la pioche donne sa matière, comme la terre ou le
-# sable : une poignée par sous-cellule (Pierre, Calcaire, Pierre sombre, Silex), dans la main choisie (sinon ailleurs) ;
-# et une fois sur STONE_CHIP_CHANCE, un éclat en plus (pour fabriquer). Le charbon donne toujours du charbon. Mains et
-# poches pleines : en tas derrière soi (0.1.4, #515 ; avant : deux éclats par poignée). Créatif : comme avant (matières illimitées).
-const STONE_MATTER := {SmoothTerrain.STONE: "pierre", SmoothTerrain.DARK_STONE: "pierre_sombre", SmoothTerrain.LIMESTONE: "calcaire", SmoothTerrain.FLINT: "silex"}
-const STONE_CHIP_CHANCE := 0.25
-
+# La pierre du terrain cassée à la pioche, « cells » sous-cellules. Survie : dans les mains et les poches, le reste derrière soi (world_terrain.gd,
+# _pocket_stones). Créatif : deux éclats par sous-cellule, au sol (matières illimitées).
 func stone_harvest(kind: int, cells: int, at: Vector3) -> void:
-	if not STONE_MATTER.has(kind) or not survival():
+	if survival() and STONE_PIECES.has(kind):
+		_pocket_stones({kind: cells}, at)
+	else:
 		drop_pieces(STONE_PIECES.get(kind, "eclat_pierre"), 2 * cells, STONE_PIECE_WEIGHT, at)
-		return
-	var id: String = STONE_MATTER[kind]
-	var handfuls := {"objet": id, "nombre": cells}
-	var taken := int(inventory.add_to_selected(handfuls).added)
-	tell_full(put_behind(handfuls, taken, at))
-	if randf() < STONE_CHIP_CHANCE:
-		drop_pieces(STONE_PIECES[kind], 1, STONE_PIECE_WEIGHT, at)
-	if taken > 0:
-		show_choice("%s (%s)" % [handful_text(id) + (" × %d" % taken if taken > 1 else ""), Inventory.format_weight(Inventory.unit_weight({"objet": id}) * taken)])
-	inventory_unsaved = true
 
 
 # 0.0.8.65 : peut-on planter une torche là où l'on vise (le terrain, pas trop penché, pas de la pierre) ?
