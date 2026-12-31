@@ -1,0 +1,6 @@
+[configuration]
+entry_symbol = "orbmeka_demarrage"
+compatibility_minimum = "4.7"
+
+[libraries]
+windows.x86_64 = "res://addons/demarrage_windows/orbmeka_demarrage.dll"

@@ -1,6 +1,7 @@
 extends SceneTree
 # Arrêt brutal (c0000374) au premier lancement sous Windows : la petite DLL d'addons/demarrage_windows est dans l'export Windows, et
-# seulement là, dans le zip de la Release, et Godot l'accepte (à refaire voir à chaque changement de version de Godot).
+# seulement là, dans le zip de la Release, et Godot l'accepte (à refaire voir à chaque changement de version de Godot). Lancé depuis Godot (F5, 0.1.4.1, #532) : le premier
+# script du jeu la charge, et rien d'autre ne la voit.
 const Exporter = preload("res://addons/demarrage_windows/exporter.gd")
 const Essais = preload("res://tools/essais.gd")
 const SOURCE := "res://addons/demarrage_windows/orbmeka_demarrage.c"
@@ -38,5 +39,23 @@ func _run() -> void:
 		var status := GDExtensionManager.load_extension(path)
 		check(status in [GDExtensionManager.LOAD_STATUS_OK, GDExtensionManager.LOAD_STATUS_NEEDS_RESTART], "this Godot accepts the DLL (%d)" % status)
 		Essais.effacer("demarrage-windows")
+	_check_f5()
 	print("RESULT: %d Windows start checks, %d failures" % [checks, failures])
 	quit(0 if failures == 0 else 1)
+
+# --- Lancé depuis Godot (F5) ---
+
+func _check_f5() -> void:
+	var first: Script = load("res://scripts/menus/first_window.gd")
+	var place: String = first.PROTECTION
+	check(FileAccess.get_file_as_string(place) == Exporter.extension_text(), "F5: the same description as in the export")
+	check(FileAccess.file_exists(place.get_base_dir().path_join(".gdignore")) and place != Exporter.EXTENSION, "F5: in a folder Godot does not look at")
+	# Le premier script du projet, avant toute autre chose.
+	var code := FileAccess.get_file_as_string("res://scripts/menus/first_window.gd")
+	var ready := code.substr(code.find("func _ready()"))
+	check(ready.find("protect()") > 0 and ready.find("protect()") < ready.find("Place.early("), "F5: loaded first, before the window is placed")
+	var here := OS.has_feature("editor") and OS.has_feature("windows") and OS.has_feature("x86_64")
+	check(first.protect() == here, "F5: loaded under Windows, left alone elsewhere (%s)" % here)
+	check((place in GDExtensionManager.get_loaded_extensions()) == here, "F5: Godot keeps it until the end")
+	check(first.protect() == here, "F5: asked twice: no harm")
+	check(not FileAccess.file_exists(Exporter.LIST), "F5: still nothing in Godot's list, so the export starts")

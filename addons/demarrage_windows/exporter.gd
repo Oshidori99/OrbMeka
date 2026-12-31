@@ -4,6 +4,7 @@ extends EditorExportPlugin
 # Pourquoi cette DLL : orbmeka_demarrage.c (arrêt brutal au premier lancement). OrbMeka Bureau (0.1.3.9, #237) n'en a pas besoin : il dessine en OpenGL, sans arrêt
 # sur 154 premiers lancements, et reste ainsi un seul fichier. Pas de fichier .gdextension dans le projet : Godot
 # le chercherait aussi sous Linux (tests GitHub) et sur le Web, avec une erreur à chaque fois.
+# Lancé depuis Godot (F5, 0.1.4.1, #532) : depuis_godot/, que Godot ne regarde pas (.gdignore) ; le premier script du jeu la charge (scripts/menus/first_window.gd : protect).
 const LIBRARY := "res://addons/demarrage_windows/orbmeka_demarrage.dll"
 const EXTENSION := "res://addons/demarrage_windows/orbmeka_demarrage.gdextension"
 # La liste que Godot lit avant la carte graphique. Une vraie extension ajoutée un jour au projet a la sienne : la compléter alors ici.
