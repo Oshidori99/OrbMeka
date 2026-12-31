@@ -1,0 +1,82 @@
+extends RefCounted
+# La barre de chargement d'un monde (0.1.4.1, #408, demande de l'utilisateur) : 1, 2, 3… jusqu'à 100, à peu près à la même vitesse, sans jamais reculer. Chaque étape y a
+# une part proche de son temps ; la barre montre le temps passé sur le temps total prévu, corrigé à chaque image par ce qui reste vraiment et par la vitesse de ce PC.
+# Elle n'attend jamais rien : le monde est prêt, elle est à 100 et on entre.
+
+# Dans l'ordre où elles se font. GROUND : le sol des zones ; ARRIVAL : ce qui est là d'un coup (animaux, lumière) ; DETAILS : arbres, herbe, plantes, inventaire, shaders.
+enum {PLAN, SEED, ANIMALS, WORLD, GROUND, ARRIVAL, DETAILS}
+# Temps mesurés sur un PC (ms) ; seuls leurs rapports comptent. SEED : seulement un monde neuf, ou la première ouverture après une mise à jour qui change la graine.
+const COSTS := {PLAN: 120.0, SEED: 1700.0, ANIMALS: 130.0, WORLD: 90.0, GROUND: 230.0, ARRIVAL: 60.0, DETAILS: 130.0}
+# Web (et vieux PC) : toute la vue avant d'entrer (289 zones), et les shaders.
+const COSTS_WHOLE := {PLAN: 120.0, SEED: 1700.0, ANIMALS: 130.0, WORLD: 200.0, GROUND: 2600.0, ARRIVAL: 60.0, DETAILS: 1100.0}
+# Après une image qui a duré longtemps, elle rattrape son retard en plusieurs images : au plus CATCH_UP fois sa vitesse normale.
+const CATCH_UP := 2.5
+const IMAGE_MS := 50.0
+# La vitesse de ce PC compte peu à peu : au début, celle de la dernière ouverture.
+const TRUST_MS := 150.0
+static var pace := 1.0
+
+var costs: Dictionary
+var shown := 0.0
+var _whole := false
+var _began := 0
+var _last := 0
+var _stage := -1
+var _stage_at := 0
+# Temps passé à attendre la copie des sauvegardes de partie (ms) : il ne dit rien de la vitesse du PC.
+var _waited := 0.0
+
+func _init(known_plan: bool, whole: bool, now := Time.get_ticks_msec()) -> void:
+	_whole = whole
+	costs = (COSTS_WHOLE if whole else COSTS).duplicate()
+	if known_plan:
+		costs[SEED] = 0.0
+	else:
+		costs[PLAN] = 0.0
+	_began = now
+	_last = now
+
+# Étape en cours et sa part faite (0 à 1 ; -1 : personne ne sait, compté au temps). copying : ce qui reste (ms) à la copie des sauvegardes de partie, qui se fait
+# en même temps que la graine et qui doit finir avant l'étape WORLD. Rend ce que la barre montre.
+func at(stage: int, share: float, copying := 0.0, now := Time.get_ticks_msec()) -> float:
+	var passed := float(now - _last)
+	_last = now
+	if stage != _stage:
+		_stage = stage
+		_stage_at = now
+	# Le plan gardé était abîmé : la graine se prépare quand même.
+	if stage == SEED and share < 1.0 and costs[SEED] == 0.0:
+		costs[SEED] = (COSTS_WHOLE if _whole else COSTS)[SEED]
+	if stage == WORLD and copying > 0.0:
+		_waited += passed
+	if share < 0.0:
+		share = minf((now - _stage_at) / maxf(costs[stage] * pace, 1.0), 0.95)
+	var done := 0.0
+	var before := 0.0
+	var after := 0.0
+	for each: int in costs:
+		var part := 1.0 if each < stage else (clampf(share, 0.0, 1.0) if each == stage else 0.0)
+		done += costs[each] * part
+		if each < WORLD:
+			before += costs[each] * (1.0 - part)
+		else:
+			after += costs[each] * (1.0 - part)
+	var elapsed := float(now - _began)
+	var speed := (elapsed - _waited + TRUST_MS * pace) / (done + TRUST_MS)
+	var left := maxf(before * speed, copying) + after * speed
+	if left <= 0.0:
+		shown = 100.0
+		return shown
+	var total := maxf(elapsed + left, 1.0)
+	var step := 100.0 / total * minf(passed, IMAGE_MS) * CATCH_UP
+	shown = maxf(shown, minf(minf(100.0 * elapsed / total, shown + step), 99.0))
+	return shown
+
+# Le monde est prêt.
+func finish(now := Time.get_ticks_msec()) -> float:
+	var whole := 0.0
+	for each: int in costs:
+		whole += costs[each]
+	pace = clampf((now - _began - _waited) / maxf(whole, 1.0), 0.3, 12.0)
+	shown = 100.0
+	return shown

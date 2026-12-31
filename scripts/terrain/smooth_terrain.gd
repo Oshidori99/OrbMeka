@@ -2648,7 +2648,8 @@ var _river_at := 0
 
 
 # 0.0.7.23 : avancement de la préparation (0 à 1) et son étape, pour la barre de l'écran de chargement.
-const PREPARE_WEIGHTS := [0.25, 0.3, 0.05, 0.25, 0.0, 0.05, 0.1]
+# 0.1.4.1 (#408) : leur vraie part du temps, mesurée sur quatre graines (avant : 0,3 pour les lacs, qui en prennent 0,005 ; la barre y sautait de 8 à 41).
+const PREPARE_WEIGHTS := [0.43, 0.005, 0.01, 0.175, 0.0, 0.0, 0.38]
 const PREPARE_NAMES := ["Montagnes", "Lacs", "Lacs", "Rivières", "Rivières", "Crevasses", "Grottes"]
 
 func prepare_progress() -> float:

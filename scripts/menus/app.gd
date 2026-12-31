@@ -1415,8 +1415,8 @@ func open_world(id: String, prepared: RefCounted = null, behind_loading := false
 # 0.0.7.24 : 60 ms par image (avant 30) : rien d'autre à dessiner, le fond 3D de l'accueil est retiré pendant le chargement.
 # 0.0.8.11 : 100 ms par image sur le Web aussi (avant 60) : graine préparée en moins d'images.
 const LOADING_STEP_USEC := 100000
-# 0.0.7.34 : sur PC, 100 ms par image (graine préparée en moins d'images).
-const LOADING_STEP_PC_USEC := 100000
+# 0.1.4.1 (#408) : sur PC, des images trois fois plus courtes (avant : 100 ms) : la barre y avance d'un point ou deux, plus de dix à la fois.
+const LOADING_STEP_PC_USEC := 33000
 var loading_id := ""
 var loading_terrain: RefCounted
 var loading_workers: RefCounted
@@ -1426,6 +1426,20 @@ var loading_species: Array = []
 var loading_seed := 0
 # 0.0.9.54 (optimisation) : plan de la graine en cours de lecture dans un fil de calcul (-1 : aucun).
 var loading_plan_task := -1
+# 0.1.4.1 (#408) : ce que montre la barre (loading_progress.gd), et combien d'espèces d'animaux il y avait à tirer.
+const LoadingProgress = preload("res://scripts/menus/loading_progress.gd")
+var loading_progress: LoadingProgress
+var loading_species_most := 1
+var loading_began := 0
+
+# La barre, d'après l'étape en cours et sa part faite (-1 : au temps) ; la copie des sauvegardes de partie se fait en même temps que la graine.
+func _show_loading(stage: int, share: float) -> void:
+	var copying := 0.0
+	if loading_saves != null and loading_saves.busy():
+		var part: float = loading_saves.progress()
+		if part > 0.02:
+			copying = (Time.get_ticks_msec() - loading_began) * (1.0 - part) / part
+	loading_bar.value = maxf(loading_bar.value, loading_progress.at(stage, share, copying))
 
 func open_world_loading(id: String) -> void:
 	var item: Dictionary = catalog.find_world(id)
@@ -1441,6 +1455,8 @@ func open_world_loading(id: String) -> void:
 	_open_saves(id)
 	loading_ready = false
 	loading_terrain = world_rules().prepare_terrain(item.seed, item.get("generation", {}).duplicate(true))
+	loading_began = Time.get_ticks_msec()
+	loading_progress = LoadingProgress.new(FileAccess.file_exists(loading_terrain.plan_path()), WorldBasics.is_compat())
 	# 0.0.9.21 (#327, D2) : la graine déjà préparée une fois : son plan relu (0,2 s), sinon préparée par étapes.
 	# 0.0.9.54 (optimisation) : relu dans un fil de calcul : l'écran de chargement s'affiche tout de suite. D'ici la fin de la
 	# lecture (_plan_read), rien d'autre ne touche à loading_terrain.
@@ -1455,6 +1471,7 @@ func open_world_loading(id: String) -> void:
 	var versions: Dictionary = Catalog.AnimalSpecies.complete(item.get("animals", {}))
 	for species: String in versions:
 		loading_species.append([species, int(versions[species])])
+	loading_species_most = maxi(loading_species.size(), 1)
 	loading_seed = int(item.seed)
 	# 0.0.8.13 : les fils de calcul du terrain préparent leur copie en même temps (autres cœurs).
 	if world_rules().TerrainWorkers.available():
@@ -1499,11 +1516,12 @@ func _process_loading() -> void:
 		# 0.0.7.34 (demande de l'utilisateur) : sur PC, montré dès que les colonnes proches (0.1.4.1 : 5 × 5) sont prêtes ; le reste de la
 		# vue se construit en jouant (le Web garde toute la vue, mesures 0.0.7.25 : saccades sinon).
 		var ready: float = active_world.opening_progress(not WorldBasics.is_compat())
-		# 0.0.7.25 : jamais en arrière (des colonnes entrent dans la vue pendant la préparation).
-		loading_bar.value = maxf(loading_bar.value, LOADING_SEED_SHARE + (100.0 - LOADING_SEED_SHARE) * ready)
+		var stage: Array = active_world.opening_stage(not WorldBasics.is_compat())
+		_show_loading(stage[0], stage[1])
 		if ready >= 1.0 or Time.get_ticks_msec() - loading_opened_at > LOADING_OPENING_MAX_MS:
 			# 0.0.8.13 : préparation au moment de l'affichage (tests : 1 = tout prêt, moins = délai dépassé).
 			loading_reveal_progress = ready
+			loading_bar.value = loading_progress.finish()
 			reveal_world()
 		return
 	if loading_id.is_empty():
@@ -1512,16 +1530,17 @@ func _process_loading() -> void:
 		# 0.1.4 (#196) : la première ouverture d'un gros monde copie tous ses fichiers : elle finit ici, une image après l'autre, au lieu de figer cet écran (open_world).
 		if loading_saves != null and loading_saves.busy():
 			loading_saves.pump(LOADING_SAVES_USEC)
-			loading_bar.value = LOADING_SEED_SHARE + LOADING_SAVES_SHARE * loading_saves.progress()
+			_show_loading(LoadingProgress.WORLD, 0.0)
 			return
 		_open_behind_loading()
 		return
 	if not _plan_read():
+		_show_loading(LoadingProgress.PLAN, -1.0)
 		return
 	var budget := LOADING_STEP_USEC if WorldBasics.is_compat() else LOADING_STEP_PC_USEC
 	var started := Time.get_ticks_usec()
 	var done: bool = loading_terrain.prepare_step(budget)
-	loading_bar.value = loading_terrain.prepare_progress() * LOADING_SEED_SHARE
+	_show_loading(LoadingProgress.SEED, loading_terrain.prepare_progress())
 	loading_text.text = "%s…" % loading_terrain.prepare_stage_name()
 	if done:
 		_keep_plan()
@@ -1530,17 +1549,14 @@ func _process_loading() -> void:
 		while not loading_species.is_empty() and Time.get_ticks_usec() - started < budget:
 			var next: Array = loading_species.pop_front()
 			loading_families[next[0]] = Catalog.AnimalSpecies.families(loading_terrain, loading_seed, next[0], next[1])
+		_show_loading(LoadingProgress.ANIMALS, 1.0 - loading_species.size() / float(loading_species_most))
 		if not loading_species.is_empty():
 			loading_text.text = "Animaux…"
 			return
 		# Une image encore avant l'ouverture (environ 0,2 s sans image), le texte déjà changé.
 		loading_ready = true
-		loading_bar.value = LOADING_SEED_SHARE
 		loading_text.text = "Ouverture du monde…"
 
-# Part de la barre pour la graine ; le reste pour l'ouverture (colonnes, arbres, shaders).
-const LOADING_SEED_SHARE := 70.0
-const LOADING_SAVES_SHARE := 10.0
 # Web : ce qu'elle prend au plus à chaque image.
 const LOADING_SAVES_USEC := 25000
 # Ouverture : montrée au plus tard après ce temps, même si tout n'est pas prêt (ne jamais rester bloqué).

@@ -660,6 +660,7 @@ var behind_loading := false
 # 0.1.4.1 (#373, choix de l'utilisateur) : 5 × 5 zones (avant : 9 × 9) ; le reste arrive derrière une brume (arrival.gd ; null : tout est là).
 const NEAR_REVEAL_ZONES := 2
 const Arrival = preload("res://scripts/world/arrival.gd")
+const LoadingProgress = preload("res://scripts/menus/loading_progress.gd")
 var arrival: Arrival
 var sun_light: DirectionalLight3D
 

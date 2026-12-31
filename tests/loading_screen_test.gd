@@ -61,8 +61,9 @@ func _run() -> void:
 	# 0.0.9.54 (optimisation) : l'inventaire, la fabrication et le carnet sont prêts et cachés à l'arrivée (avant, sur PC, jamais :
 	# la première ouverture du carnet figeait le jeu).
 	check(w.ui_prewarm_left == 0 and is_instance_valid(w.crafting_ui) and is_instance_valid(w.notebook_ui) and not w.inventory_ui.is_open() and not w.crafting_ui.visible and not w.notebook_ui.visible, "inventory, crafting and notebook are drawn once behind the loading screen, then hidden (%d)" % w.ui_prewarm_left)
-	# 0.0.8.11 : le Web aussi à 80 ms par image (la caméra n'y dessine plus le monde derrière l'écran), graine 100 ms.
-	check(w.LOADING_WORK_PC_USEC == 2 * 40000 and w.LOADING_WORK_USEC == 80000 and app.LOADING_STEP_PC_USEC == app.LOADING_STEP_USEC, "0.0.8.11: 80 ms of work per image behind the loading screen, PC and Web; seed in 100 ms steps")
+	# 0.0.8.11 : le Web à 80 ms par image (la caméra n'y dessine plus le monde derrière l'écran), graine 100 ms. 0.1.4.1 (#408) : sur PC, 33 ms
+	# (avant : 80 et 100 ms), pour que la barre avance sans saut.
+	check(w.LOADING_WORK_USEC == 80000 and app.LOADING_STEP_USEC == 100000 and w.LOADING_WORK_PC_USEC == 33000 and app.LOADING_STEP_PC_USEC == 33000, "80 ms of work per image behind the loading screen on the Web, seed in 100 ms steps; 33 ms on PC (0.1.4.1, #408)")
 	# 0.0.7.34 (signalé : sur le Web, une personne ne pouvait appuyer sur aucune touche) : message « Cliquez dans le jeu »
 	# quand la souris n'est pas capturée (jamais sans fenêtre), et le clic donne le clavier au jeu sur itch.io.
 	check(app.click_hint != null and not app.click_hint.visible and app.click_hint.text.begins_with("Cliquez dans le jeu"), "a « Cliquez dans le jeu » message exists (hidden without a window)")

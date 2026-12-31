@@ -457,15 +457,7 @@ func opening_progress(near_only: bool = false) -> float:
 	# NEAR_REVEAL_ZONES zones au plus, leurs arbres, herbe et plantes, et les shaders ; le reste se construit en jouant.
 	# 0.1.4.1 (#373) : 5 × 5 zones (avant : 9 × 9), sans attendre le lointain : une brume les cache (arrival.gd) ; en plus : les grottes
 	# autour de celui qui était sous terre, et ce qui serait calculé d'un coup à la première image (_settle_in).
-	var built := 0
-	var wanted := 0
-	for column: Vector2i in shown_columns:
-		if near_only and _ring(column) > NEAR_REVEAL_ZONES:
-			continue
-		wanted += 1
-		if built_columns.has(column):
-			built += 1
-	var columns := built / float(maxi(wanted, 1))
+	var columns := _ground_share(near_only)
 	var warm := 1.0 if warm_pending.is_empty() and warm_left <= 0 and not warm_waiting_late else (0.5 if warm_pending.is_empty() else 0.0)
 	var details_left := tree_queue.size() + detail_queue.size()
 	if near_only:
@@ -477,6 +469,37 @@ func opening_progress(near_only: bool = false) -> float:
 	var screens := 1.0 if ui_prewarm_left == 0 else 0.9
 	var settled := 1.0 if _settled_in else 0.95
 	return (columns * 0.6 + warm * 0.15 + details * 0.15 + far * 0.1) * screens * settled
+
+# Part des zones voulues dont le sol est construit.
+func _ground_share(near_only: bool) -> float:
+	var built := 0
+	var wanted := 0
+	for column: Vector2i in shown_columns:
+		if near_only and _ring(column) > NEAR_REVEAL_ZONES:
+			continue
+		wanted += 1
+		if built_columns.has(column):
+			built += 1
+	return built / float(maxi(wanted, 1))
+
+# 0.1.4.1 (#408) : pour la barre (scripts/menus/loading_progress.gd) : l'étape en cours et sa part faite, d'après ce qui reste dans les files.
+var _most_left := 1
+var _most_warm := 1
+
+func opening_stage(near_only: bool) -> Array:
+	var ground := _ground_share(near_only)
+	if ground < 1.0:
+		return [LoadingProgress.GROUND, ground]
+	if not _settled_in:
+		return [LoadingProgress.ARRIVAL, 0.0]
+	var left := _near_left() if near_only else tree_queue.size() + detail_queue.size() + far_queue.size()
+	_most_left = maxi(_most_left, left)
+	_most_warm = maxi(_most_warm, warm_pending.size())
+	var warm_done := 1.0 if warm_pending.is_empty() and warm_left <= 0 and not warm_waiting_late else 1.0 - (warm_pending.size() + 1.0) / (_most_warm + 1.0)
+	# Trois écrans à préparer, puis UI_PREWARM_FRAMES images à dessiner ; à la dernière, il ne reste plus rien à faire.
+	var images := 3.0 + UI_PREWARM_FRAMES
+	var screens := (images - ui_prewarm_left + 1.0 if ui_prewarm_left >= 0 else float(ui_prewarm_step)) / images
+	return [LoadingProgress.DETAILS, minf((1.0 - left / float(_most_left)) * 0.5 + warm_done * 0.2 + minf(screens, 1.0) * 0.3, 1.0)]
 
 # --- 0.1.4.1 (#373, demande de l'utilisateur) : tant que la barre n'est pas finie, rien ne bouge ---
 # L'arbre est en pause (app.gd, _open_behind_loading) : ni joueur, ni animaux, ni objets, ni eau, ni heure, ni temps de jeu, ni sons. app.gd appelle ceci à
@@ -500,7 +523,8 @@ func step_opening(delta: float) -> void:
 	_settle_objects()
 	_update_pebble_blocks()
 	_warm_models()
-	if not _settled_in and _near_left() == 0 and _caves_left().is_empty():
+	# Le sol est là : avant les arbres et l'herbe, pour que cette image, la plus longue, ne soit pas la dernière (#408).
+	if not _settled_in and _ground_share(true) >= 1.0 and _caves_left().is_empty():
 		_settled_in = true
 		_settle_in()
 
@@ -563,9 +587,8 @@ var tree_detail_end := Trees.DETAIL_END
 # dessine plus le monde derrière l'écran (préchauffage), chaque image en moins est du temps gagné ; la barre avance
 # encore une dizaine de fois par seconde.
 const LOADING_WORK_USEC := 80000
-# 0.0.7.34 (demande de l'utilisateur) : sur PC, deux fois plus de travail par image derrière l'écran de chargement (moins
-# d'images à dessiner pour rien).
-const LOADING_WORK_PC_USEC := 80000
+# 0.1.4.1 (#408) : sur PC, des images plus courtes (avant : 80 ms) pour que la barre avance sans saut.
+const LOADING_WORK_PC_USEC := 33000
 # Gestes de terrain (0.0.5.8, pinceaux en 0.0.5.9). Clic gauche : creuser ; clic droit : le pinceau
 # choisi avec B + T (poser, aplanir, lisser). Taille (B + molette) : 1/8, 1/4 ou 1/2 bloc, soit 1, 2 ou
 # 4 sous-cellules de 50 cm ; aplanir et lisser agissent autour, sur 50 cm, 1 m ou 1,5 m.
