@@ -443,7 +443,14 @@ func _held() -> void:
 		gestures += 1
 		world.settle_all()
 		largest = maxi(largest, left_cells.size() - cells.filter(solid).size())
-	check(as_before(before, cells) and largest <= 8 and gestures <= 6, "Survival, stone pickaxe: %d sub-cells in %d gestures, 8 at a time at most (%d), the floor stays" % [cells.size(), gestures, largest])
+	# 0.1.4.1 (#527) : ce qui n'entre plus dans les poches redevient de la roche derrière le joueur ; le reste du sol ne change pas.
+	var behind: Array = world.terrain.materials.keys().filter(func(cell: Vector3i) -> bool: return not before[1].has(cell))
+	var held := 0
+	for index in Inventory.BAR_SIZE:
+		held += Inventory.count(world.inventory.item("bar", index)) if world.inventory.item("bar", index).get("objet", "") == "pierre" else 0
+	var same: bool = before[1].keys().all(func(cell: Vector3i) -> bool: return world.terrain.materials.get(cell) == before[1][cell])
+	var rock: bool = behind.all(func(cell: Vector3i) -> bool: return solid(cell) and world.terrain.materials[cell] == SmoothTerrain.STONE and not cells.has(cell))
+	check(not cells.any(solid) and same and rock and held + behind.size() == cells.size() and largest <= 8 and gestures <= 6, "Survival, stone pickaxe: %d sub-cells in %d gestures, 8 at a time at most (%d), the floor stays; %d in the pockets, %d rock behind" % [cells.size(), gestures, largest, held, behind.size()])
 	parts += 1
 
 # « Zone à la souris » : d'une marche posée à l'autre, ces marches-là, et le premier clic les enlève.
