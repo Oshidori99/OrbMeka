@@ -311,4 +311,6 @@ def personnes_coupees(version, boite):
             boite.verifie(qui in attendus and dit["personnage"] == attendus[qui], f"changement coupé à {ms} ms : « {qui} » joue, avec son personnage ({dit['personnage']})")
             boite.verifie(f.personnages() == voulus, f"et chacun garde le sien ({ms} ms)")
         f.jeu.croix("à la fin")
+        # Le gardien rouvre le bureau : fermé aussi, rien ne reste derrière l'essai.
+        c.retour_au_bureau("à la fin").croix("le bureau, à la fin")
         c.erreurs("à la fin")
