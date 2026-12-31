@@ -148,7 +148,7 @@ func _check_kept() -> void:
 	write(path, "{ abîmé")
 	again.read(settings)
 	check(again.state.tri.is_empty(), "a damaged file: the order of before")
-	check(Sort.path_of(Settings.new()).ends_with("/tri-des-mondes.json") and Sort.path_of(Settings.new()).begins_with("user://parametres"), "the player's: a file of its own, with the other settings")
+	check(Sort.path_of(Settings.new()).ends_with("/tri-des-mondes.json") and Sort.path_of(Settings.new()).begins_with("user://parametres/"), "the player's: a file of its own, with the other settings")
 
 # --- La page ---
 

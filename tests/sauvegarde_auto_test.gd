@@ -331,13 +331,18 @@ func _big_world() -> void:
 		var from := 0.0
 		var jump := 0.0
 		var goes_on := true
-		var at := Time.get_ticks_usec()
+		# Une copie courte après une longue graine : la barre avance d'autant moins.
+		var least := 5.0
+		var opened := Time.get_ticks_usec()
+		var copied := 0
+		var at := opened
 		while not app.loading_id.is_empty():
 			var waited: bool = app.loading_ready and saves.busy()
 			await process_frame
 			var now := Time.get_ticks_usec()
 			if waited and not app.loading_id.is_empty():
 				waits += 1
+				copied += now - at
 				longest = maxi(longest, now - at)
 				slow += int(now - at > 50000)
 				goes_on = goes_on and app.loading_bar.value >= bar
@@ -346,11 +351,12 @@ func _big_world() -> void:
 				else:
 					jump = maxf(jump, app.loading_bar.value - bar)
 				bar = app.loading_bar.value
+				least = minf(5.0, 15.0 * copied / (now - opened))
 			at = now
 		print("MESURE : %s, %d fichiers : %d images en attendant la copie, la plus longue %.1f ms ; la barre va de %.1f à %.1f, %.1f au plus d'un coup" % ["façon Web" if web else "PC", files, waits, longest / 1000.0, from, bar, jump])
 		# Un disque très rapide peut avoir fini avant la graine.
 		# 0.1.4.1 (#408) : la copie n'a plus une part fixe de la barre (avant : de 70 à 80) : elle avance vraiment, sans recul ni saut, et garde de la place pour la suite.
-		check((waits > 3 and goes_on and bar - from > 5.0 and jump <= 5.0 and bar < 99.0) or (not web and OS.get_environment("GITHUB_ACTIONS") == "true"), "the loading screen goes on meanwhile (%d frames, bar from %.1f to %.1f, at most %.1f at once)" % [waits, from, bar, jump])
+		check((waits > 3 and goes_on and bar - from > least and jump <= 5.0 and bar < 99.0) or (not web and OS.get_environment("GITHUB_ACTIONS") == "true"), "the loading screen goes on meanwhile (%d frames, bar from %.1f to %.1f, at most %.1f at once)" % [waits, from, bar, jump])
 		# Une machine partagée peut s'arrêter toute seule : jugé sur ce PC seulement.
 		# Façon Web, les copies se font ici sur le disque du PC : un antivirus retient parfois un fichier 30 ms ; dans un vrai navigateur, tout est en mémoire.
 		check(slow <= (waits / 50 if web else 0) or OS.get_environment("GITHUB_ACTIONS") == "true", "no frame longer than 50 ms (%d of %d, %.1f at most)" % [slow, waits, longest / 1000.0])

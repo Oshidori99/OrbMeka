@@ -95,7 +95,10 @@ func _wait_home() -> void:
 func _home(trial: String) -> void:
 	var real := OS.get_environment("APPDATA")
 	OS.set_environment("APPDATA", trial.replace("/", "\\"))
-	assert((OS.get_user_data_dir().replace("\\", "/") + "/").begins_with(trial + "/"))
+	if not (OS.get_user_data_dir().replace("\\", "/") + "/").begins_with(trial + "/"):
+		push_error("Les données ne sont pas dans le dossier d'essai : rien n'est fait.")
+		OS.set_environment("APPDATA", real)
+		return
 	load("res://scripts/diagnostic/crash_sign.gd").forced = false
 	load("res://scripts/launcher/desk.gd").forced = false
 	People.deepest = 400

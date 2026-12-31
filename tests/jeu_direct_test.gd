@@ -299,8 +299,11 @@ func _check_web() -> void:
 	check(not app.settings_pages.general.has(app.DESK_PAGE) and app.leave_cross == null, "Web: no setting about OrbMeka Bureau, no cross in the pause")
 	Instances.news = "Une phrase."
 	app.show_page("home")
-	check(Instances.news == "Une phrase." and not app.home_news.visible, "Web: what the desk has to say stays there")
-	Instances.news = ""
+	# 0.1.4.1 (#460) : sur le Web, seul « Mes réglages » écrit ici (start_screen.gd, change_person : quelqu'un qui n'a pas pu être supprimé).
+	check(app.home_news.is_visible_in_tree() and app.home_news.text == "Une phrase." and Instances.news.is_empty(), "Web: what is left to say is on the home there too")
+	app.show_page("worlds")
+	app.show_page("home")
+	check(not app.home_news.visible, "Web: said once")
 	check(GameDoor.desk().is_empty() and not GameDoor.open_desk() and not GameDoor.offers() and not GameDoor.goes_back(), "Web: no desk to open, to offer or to go back to")
 	app.launcher_button.pressed.emit()
 	check(app.start().page == "launcher" and app.under_start, "Web: the launcher opens in the game")

@@ -28,6 +28,8 @@ var _stage_at := 0
 var spent: Dictionary = {}
 # Temps passé à attendre la copie des sauvegardes de partie (ms) : il ne dit rien de la vitesse du PC.
 var _waited := 0.0
+# Quand cette copie a commencé à avancer.
+var _copy_at := 0
 
 func _init(known_plan: bool, whole: bool, now := Time.get_ticks_msec()) -> void:
 	_whole = whole
@@ -38,6 +40,13 @@ func _init(known_plan: bool, whole: bool, now := Time.get_ticks_msec()) -> void:
 		costs[PLAN] = 0.0
 	_began = now
 	_last = now
+	_copy_at = now
+
+# Ce qui reste (ms) à la copie, d'après sa part faite et le temps depuis qu'elle avance vraiment : sur le Web, elle attend la fin de la graine.
+func copy_left(part: float, now := Time.get_ticks_msec()) -> float:
+	if part <= 0.0:
+		_copy_at = now
+	return (now - _copy_at) * (1.0 - part) / part if part > 0.02 else 0.0
 
 # Étape en cours et sa part faite (0 à 1 ; -1 : personne ne sait, compté au temps). copying : ce qui reste (ms) à la copie des sauvegardes de partie, qui se fait
 # en même temps que la graine et qui doit finir avant l'étape WORLD. Rend ce que la barre montre.
@@ -73,8 +82,12 @@ func at(stage: int, share: float, copying := 0.0, now := Time.get_ticks_msec()) 
 		shown = 100.0
 		return shown
 	var total := maxf(elapsed + left, 1.0)
-	var step := 100.0 / total * minf(passed, IMAGE_MS) * CATCH_UP
+	var lived := minf(passed, IMAGE_MS)
+	var step := 100.0 / total * lived * CATCH_UP
 	var goal := 100.0 * elapsed / total
+	# En avance (une copie qu'elle ne connaissait pas encore) : au lieu d'attendre, elle répartit ce qui lui manque sur le temps qui reste.
+	if goal < shown:
+		goal = shown + (100.0 - shown) * lived / maxf(left, lived)
 	shown = maxf(shown, minf(minf(goal, shown + maxf(step, (goal - shown) * CATCH_PART)), 99.0))
 	return shown
 

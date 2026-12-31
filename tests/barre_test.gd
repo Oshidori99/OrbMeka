@@ -20,14 +20,24 @@ func check(ok: bool, label: String) -> void:
 		push_error("FAIL: " + label)
 
 # Une ouverture simulée : times : la vraie durée de chaque étape (ms) ; image : la durée d'une image ; blocks : les étapes faites d'un seul coup, sans image.
-func _simulate(times: Dictionary, image: int, known: bool, whole := false, blocks: Array = [], saves := 0.0) -> Dictionary:
+# saves : la durée d'une copie commencée avec la graine ; late : celle d'une copie qui n'avance qu'après elle, comme sur le Web.
+func _simulate(times: Dictionary, image: int, known: bool, whole := false, blocks: Array = [], saves := 0.0, late := 0.0) -> Dictionary:
 	var now := 1000
 	var bar := Bar.new(known, whole, now)
 	var values := []
 	var moments := []
 	var began := now
+	var gained := 0.0
 	for stage: int in times:
 		var length: float = times[stage]
+		if stage == Bar.WORLD and late > 0.0:
+			var from: float = values[-1]
+			var copy_began := now
+			while now - copy_began < late:
+				now += image
+				values.append(bar.at(stage, 0.0, bar.copy_left(minf((now - copy_began) / late, 1.0), now), now))
+				moments.append(now - began)
+			gained = values[-1] - from
 		while stage == Bar.WORLD and now - began < saves:
 			now += image
 			values.append(bar.at(stage, 0.0, saves - (now - began), now))
@@ -43,7 +53,8 @@ func _simulate(times: Dictionary, image: int, known: bool, whole := false, block
 		while now - start < length:
 			now += image
 			var share := minf((now - start) / length, 1.0)
-			values.append(bar.at(stage, -1.0 if stage == Bar.PLAN else share, maxf(saves - (now - began), 0.0) if stage < Bar.WORLD else 0.0, now))
+			var copying := maxf(saves - (now - began), 0.0) if late <= 0.0 else bar.copy_left(0.0, now)
+			values.append(bar.at(stage, -1.0 if stage == Bar.PLAN else share, copying if stage < Bar.WORLD else 0.0, now))
 			moments.append(now - began)
 	values.append(bar.finish(now))
 	moments.append(now - began)
@@ -57,7 +68,7 @@ func _simulate(times: Dictionary, image: int, known: bool, whole := false, block
 			back += 1
 		before = values[index]
 		off = maxf(off, absf(values[index] - 100.0 * moments[index] / maxf(moments[-1], 1)))
-	return {"saut": jump, "recul": back, "ecart": off, "fin": before, "total": moments[-1]}
+	return {"saut": jump, "recul": back, "ecart": off, "fin": before, "total": moments[-1], "copie": gained}
 
 func _run() -> void:
 	var good := {Bar.PLAN: 120.0, Bar.SEED: 0.0, Bar.ANIMALS: 130.0, Bar.WORLD: 90.0, Bar.GROUND: 230.0, Bar.ARRIVAL: 60.0, Bar.DETAILS: 130.0}
@@ -100,6 +111,14 @@ func _run() -> void:
 	Bar.pace = 1.0
 	var big := _simulate(good, 16, true, false, once, 4000.0)
 	check(big.recul == 0 and big.fin == 100.0 and big.saut <= 6.0 and big.ecart <= 15.0, "4 s of copies before a big world: %.1f points at once, %.0f from a constant speed" % [big.saut, big.ecart])
+
+	# La même sur le Web, un appareil lent : 10 s de graine, et la copie de 4 s seulement ensuite. La barre avance pendant qu'elle se fait.
+	Bar.pace = 1.0
+	var lazy := fresh.duplicate()
+	for stage: int in lazy:
+		lazy[stage] *= 10000.0 / fresh[Bar.SEED]
+	var later := _simulate(lazy, 40, false, false, once, 0.0, 4000.0)
+	check(later.recul == 0 and later.fin == 100.0 and later.saut <= 8.0 and later.copie >= 6.0, "4 s of copies only after a 10 s seed: %.1f points meanwhile, %.1f at once" % [later.copie, later.saut])
 
 	# --- Une vraie ouverture, neuve puis rouverte ---
 	Bar.pace = 1.0

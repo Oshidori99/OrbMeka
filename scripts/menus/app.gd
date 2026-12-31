@@ -1430,15 +1430,12 @@ var loading_plan_task := -1
 const LoadingProgress = preload("res://scripts/menus/loading_progress.gd")
 var loading_progress: LoadingProgress
 var loading_species_most := 1
-var loading_began := 0
 
 # La barre, d'après l'étape en cours et sa part faite (-1 : au temps) ; la copie des sauvegardes de partie se fait en même temps que la graine.
 func _show_loading(stage: int, share: float) -> void:
 	var copying := 0.0
 	if loading_saves != null and loading_saves.busy():
-		var part: float = loading_saves.progress()
-		if part > 0.02:
-			copying = (Time.get_ticks_msec() - loading_began) * (1.0 - part) / part
+		copying = loading_progress.copy_left(loading_saves.progress())
 	loading_bar.value = maxf(loading_bar.value, loading_progress.at(stage, share, copying))
 
 func open_world_loading(id: String) -> void:
@@ -1455,7 +1452,6 @@ func open_world_loading(id: String) -> void:
 	_open_saves(id)
 	loading_ready = false
 	loading_terrain = world_rules().prepare_terrain(item.seed, item.get("generation", {}).duplicate(true))
-	loading_began = Time.get_ticks_msec()
 	loading_progress = LoadingProgress.new(FileAccess.file_exists(loading_terrain.plan_path()), WorldBasics.is_compat())
 	# 0.0.9.21 (#327, D2) : la graine déjà préparée une fois : son plan relu (0,2 s), sinon préparée par étapes.
 	# 0.0.9.54 (optimisation) : relu dans un fil de calcul : l'écran de chargement s'affiche tout de suite. D'ici la fin de la
