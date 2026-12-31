@@ -3,6 +3,20 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 
 === Thème « Enfin un jeu (presque) — Paramètres 6 : Sauvegarde et chargement » (0.1.4) ===
 
+0.1.4.1 — Trier et filtrer tes mondes
+- « Trier », dans « Mes mondes » d'une instance : par nom, dernière partie, date de création, temps de jeu ou version du jeu qui a créé le monde (avant : aucun choix). Tu peux en mettre plusieurs, l'un après l'autre (d'abord la version, puis le nom), et chacun se retourne avec sa flèche : montant ou descendant. Un monde dont on ne connaît pas la date ou la version porte un « ? ».
+- « Filtrer », à côté : cherche un nom, ou garde seulement les mondes en Survie ou en Créatif, d'une version de création, ou joués aujourd'hui, depuis 7 jours, depuis 30 jours, ou il y a plus longtemps. Trier et filtrer se règlent à part, et restent quand tu rouvres le jeu.
+- « Tous les dossiers », le bouton à côté : la liste montre les mondes de tous tes dossiers à la fois ; éteint, seulement ceux du dossier ouvert. Rien ne change de place.
+- Distance de modification (Paramètres, Attributs, Blocs) : une pour la Survie, 5 m au départ, et une pour le Créatif, 20 m au départ (avant : 5 m), chacune de 1 à 20 m, pour casser et pour poser (avant : elle ne se réglait pas en Survie). Une distance que tu avais déjà choisie reste celle du Créatif. Si tu changes le mode du monde, la bonne revient tout de suite.
+- « Entités », un nouveau menu (Paramètres, Attributs) : trois distances avec les animaux, gardées avec chaque monde, en Survie comme en Créatif.
+- « Toucher », dans ce menu : jusqu'où tu frappes, caresses et nourris un animal, 5 m au départ, de 1 à 20 m (avant : la même distance que pour casser). Plus loin, le jeu dit « Trop loin ».
+- « Ils viennent vers toi », dans ce menu : d'où les animaux viennent quand tu tiens leur nourriture, une balle ou une pelote, de 25 à 300 % de leur distance habituelle.
+- « Ils t'attaquent », dans ce menu : d'où un animal hostile te voit, de 25 à 300 %. En Paix, aucun n'attaque.
+- En Survie, garder le clic gauche appuyé sur un animal ne creuse plus le sol derrière lui.
+- Poches pleines en Survie : la terre, le sable et la pierre que tu creuses redeviennent du vrai terrain derrière toi, de la même matière, à la place où le pinceau les pose avec « Jeter » (avant : un tas à ramasser). Dans un passage étroit, ils vont dans la place libre la plus proche derrière toi, et peuvent donc le reboucher. S'il n'y a vraiment pas de place, un tas, comme avant : rien n'est perdu. Avec « Jeter », rien ne change.
+- « Mettre à jour ce monde » : en Survie, le nouveau monde complète tes orbes de retour jusqu'à 2, en comptant celles que tu ramènes (avant : toujours 2 de plus). L'attente de 12 heures avant le prochain cadeau de Nekoshi continue (avant : elle repartait à zéro).
+- « Ouvrir le dossier », dans une instance : l'explorateur s'ouvre sur le vrai dossier, dans « instances » (avant : sur une adresse de passage du launcher, difficile à retrouver).
+
 0.1.4 — Sauvegarder quand tu veux, et mettre à jour un monde
 - Menu Échap : « Sauvegarder », « Sauvegarder et quitter » et « Quitter sans sauvegarder » (avant : un seul bouton, « Retour aux mondes »). Il dit aussi depuis quand ton monde est sauvegardé. Les deux boutons pour quitter ramènent à l'accueil ; F1 va toujours à « Mes mondes », en enregistrant.
 - « Quitter sans sauvegarder » : ton monde revient comme il était avant d'ouvrir ce menu. Tu peux aussi remonter plus loin, au début de la partie ou à une de tes 5 dernières sauvegardes. L'écran dit d'abord combien de minutes de jeu tu perds. Pour ne rien perdre, choisis la première ligne, « en ouvrant ce menu ».
