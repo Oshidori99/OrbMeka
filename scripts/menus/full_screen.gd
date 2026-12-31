@@ -95,6 +95,9 @@ func _go_last() -> void:
 
 func use(from: RefCounted) -> void:
 	settings = from
+	# Une autre personne, mêmes réglages au même endroit (0.1.4.1, #460) : sa place à elle. Une visite dans une autre instance n'en est pas une.
+	if not _home.is_empty() and _where() != _home and _home.begins_with(_place() + " "):
+		_home = ""
 	# Une question est à l'écran avant de lire les vrais réglages : la place aussi attend.
 	var first := _home.is_empty() and not Instances.waiting
 	if first:
@@ -106,6 +109,11 @@ func use(from: RefCounted) -> void:
 	if first:
 		_note_place()
 		_noted = _now()
+
+# La personne s'en va (0.1.4.1, #460) : la place se note encore chez elle, puis plus rien ne s'y écrit jusqu'aux réglages de la suivante (use).
+func leave_person() -> void:
+	_keep()
+	settings = null
 
 func toggle() -> void:
 	if refuses.is_valid() and refuses.call():
@@ -183,8 +191,11 @@ var _home := ""
 # Ce qui est déjà dans le fichier, ou ce que l'ouverture en a fait.
 var _noted := {}
 
-func _where() -> String:
+func _place() -> String:
 	return "%s %s" % [OS.get_user_data_dir(), settings.storage_path]
+
+func _where() -> String:
+	return "%s %s" % [_place(), settings.folder()]
 
 func _put_back() -> void:
 	var all: Array = screens.call()

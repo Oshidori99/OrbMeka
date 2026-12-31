@@ -9,17 +9,19 @@ const Notes = preload("res://scripts/launcher/launcher_notes.gd")
 const Worlds = preload("res://scripts/launcher/launcher_worlds.gd")
 const LauncherTheme = preload("res://scripts/launcher/launcher_theme.gd")
 const MenuImages = preload("res://scripts/menus/menu_images.gd")
-const IMAGES := {Bin.INSTANCE: "launcher_instance", Bin.WORLD: "reglage_monde", Bin.SAVE: "pause_sauvegarder", Bin.BRUSH: "pinceau_perso", Bin.QUALITY: "qualite_perso", "": "launcher_dossier"}
+const IMAGES := {Bin.INSTANCE: "launcher_instance", Bin.WORLD: "reglage_monde", Bin.SAVE: "pause_sauvegarder", Bin.BRUSH: "pinceau_perso", Bin.QUALITY: "qualite_perso", Bin.PERSON: "launcher_joueur", "": "launcher_dossier"}
 # Les formes d'un pinceau (gesture_shapes.gd, brush.gd) : leurs noms dans son fichier, et les images de son menu. Pas son dessin à lui : il lui faudrait tout le terrain.
 const SHAPES := {"cube": "pinceau_cube", "pave": "pinceau_pave", "escalier_monte": "pinceau_escalier_monte", "escalier_descend": "pinceau_escalier_descend"}
-const WHAT := {Bin.INSTANCE: "Instance", Bin.WORLD: "Monde", Bin.SAVE: "Sauvegarde de partie", Bin.BRUSH: "Pinceau", Bin.QUALITY: "Qualité vidéo", "": "Dossier inconnu"}
+const WHAT := {Bin.INSTANCE: "Instance", Bin.WORLD: "Monde", Bin.SAVE: "Sauvegarde de partie", Bin.BRUSH: "Pinceau", Bin.QUALITY: "Qualité vidéo", Bin.PERSON: "Réglages d'une personne", "": "Dossier inconnu"}
 # « effacé », « revenu », et non « effacée ».
 const HE := [Bin.WORLD, Bin.BRUSH, ""]
 # Dans la question : un, plusieurs.
 const COUNTED := [[Bin.INSTANCE, "1 instance, avec tous ses mondes", "%d instances, avec tous leurs mondes"], [Bin.WORLD, "1 monde", "%d mondes"], [Bin.SAVE, "1 sauvegarde de partie", "%d sauvegardes de partie"],
-	[Bin.BRUSH, "1 pinceau", "%d pinceaux"], [Bin.QUALITY, "1 qualité vidéo", "%d qualités vidéo"]]
+	[Bin.BRUSH, "1 pinceau", "%d pinceaux"], [Bin.QUALITY, "1 qualité vidéo", "%d qualités vidéo"],
+	[Bin.PERSON, "les réglages d'1 personne", "les réglages de %d personnes"]]
 const NO_MORE := {Bin.INSTANCE: "L'instance et tous ses mondes ne pourront plus revenir.", Bin.WORLD: "Ce monde et ses copies de sécurité ne pourront plus revenir.",
-	Bin.SAVE: "Cette sauvegarde ne pourra plus revenir. Son monde ne change pas.", Bin.BRUSH: "Ce pinceau ne pourra plus revenir.", Bin.QUALITY: "Cette qualité ne pourra plus revenir."}
+	Bin.SAVE: "Cette sauvegarde ne pourra plus revenir. Son monde ne change pas.", Bin.BRUSH: "Ce pinceau ne pourra plus revenir.", Bin.QUALITY: "Cette qualité ne pourra plus revenir.",
+	Bin.PERSON: "Ses réglages, ses touches et ses pinceaux ne pourront plus revenir. Les mondes ne changent pas."}
 const EMPTY := "launcher_corbeille"
 const ICON := 32.0
 const BIG := 42.0
@@ -410,7 +412,7 @@ func restore(id: String, to_instance := "") -> void:
 		if item.kind == Bin.SAVE:
 			return "« %s » est maintenant une copie de sécurité, dans « %s ». Pour y jouer : « Copies de ce monde », dans le jeu." % [landed.name, Instances.name_of(landed.instance)]
 		if item.kind in Bin.GAME_KINDS:
-			return "« %s » est de nouveau dans « %s »%s." % [landed.name, Instances.name_of(landed.instance), "" if landed.inside.is_empty() else ", dossier « %s »" % landed.inside]
+			return "« %s » est de nouveau dans « %s »%s%s." % [landed.name, Instances.name_of(landed.instance), "" if str(landed.get("person", "")).is_empty() else ", chez « %s »" % landed.person, "" if landed.inside.is_empty() else ", dossier « %s »" % landed.inside]
 		return ("Les copies de sécurité de « %s » sont revenues dans « %s »." if landed.only_copies else "« %s » est revenu dans « %s ».") % [landed.name, Instances.name_of(landed.instance)])
 
 # L'instance d'où vient ce monde n'est plus là : laquelle prend sa place ? Dans la liste qui défile : il peut y en avoir beaucoup.
@@ -432,6 +434,8 @@ func ask_erase(id: String) -> void:
 
 func _erase(item: Dictionary) -> void:
 	_work("« %s » s'efface…" % item.name, Bin.erase.bind(item.id), func(done: bool) -> String:
+		if done and item.kind == Bin.PERSON:
+			return "Les réglages de « %s » sont effacés." % item.name
 		return ("« %s » est effacé%s." % [item.name, "" if item.kind in HE else "e"]) if done else Bin.last_error)
 
 func ask_empty() -> void:

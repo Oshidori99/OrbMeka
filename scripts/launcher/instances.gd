@@ -82,8 +82,9 @@ sauvegardes             Vide au départ.
     completes           Les anciennes sauvegardes de « Tout sauvegarder », une par dossier. Depuis la version du jeu 0.1.3.10, il fait un zip là où tu as choisi ;
                         seul « Tout sauvegarder, puis continuer » y fait encore un dossier, tant qu'aucun endroit n'est choisi.
     avant-reparation    Ce que « Réparer » a mis de côté avant de changer quelque chose, et ce que d'anciennes versions du jeu avaient mis de côté.
+    avant-mes-reglages  Tes réglages, en zip, juste avant la première fois où quelqu'un d'autre a eu les siens dans une instance.
 applications            Un dossier par application du bureau. Ce que tu as supprimé est dans « poubelle » ; ce qu'OrbMeka a changé de place est noté dans « reparer ».
-                        Dans « poubelle », « contenu-du-jeu » : ce que tu as supprimé en jouant (pinceaux, sauvegardes de partie, qualités vidéo).
+                        Dans « poubelle », « contenu-du-jeu » : ce que tu as supprimé en jouant (pinceaux, sauvegardes de partie, qualités vidéo, réglages d'une personne).
                         Dans « launcher », sauvegardes-zip.json : où tu as choisi de ranger les zips de sauvegarde, et combien en garder.
                         Dans « rapport-de-plantage », les 10 derniers rapports, un fichier texte chacun. Rien n'est envoyé ; tu peux les supprimer.
 parametres              Les paramètres du bureau. Dans bureau.json : fermer ou non OrbMeka Bureau quand le jeu s'ouvre, si son raccourci est fait, le volume de ses boutons,
@@ -102,7 +103,7 @@ copie-des-mondes        Les copies de sécurité de tes mondes, un dossier par m
                         Dans une instance en 0.1.3.4 ou 0.1.3.5, ce dossier s'appelle « mondes-copies ».
 sauvegardes-de-partie   Les sauvegardes que le jeu fait pendant que tu joues, un dossier par monde ; refaites à chaque partie.
 raccourcis              Les raccourcis vers des mondes d'autres instances, un petit fichier chacun. En supprimer un ne touche jamais au vrai monde.
-parametres              Tes réglages dans cette instance.
+parametres              Tes réglages dans cette instance. Dans « personnes » : ceux des autres personnes qui y jouent, un dossier numéroté chacune ; son nom est dedans.
 launcher                Son launcher : les versions du jeu déjà jouées, et « versions », celles qui y sont installées. Elles se retéléchargent.
                         « partie-(un numéro).txt » : là pendant que tu joues. S'il reste, c'est que le jeu s'est arrêté d'un coup.
 instance.json, worlds.json, mondes-versions.json    Des listes dont le jeu a besoin. À NE PAS SUPPRIMER.
@@ -115,7 +116,7 @@ Un dossier dont le nom commence par « .en-cours- » est une copie pas finie : O
 
 Les mondes et les réglages des anciennes versions du jeu (avant la 0.1.3.6). Il ne change jamais de place. À NE PAS SUPPRIMER.
 
-(texte n° 7)
+(texte n° 8)
 """
 static var _text_number := RegEx.create_from_string("\\(texte n° (\\d+)\\)")
 const BUREAU_TOO_NEW := "Une version plus récente du jeu ou d'OrbMeka Bureau range le bureau autrement : fais-le avec elle."
@@ -1950,7 +1951,8 @@ static func create(parent: String, raw: String, version: String, settings_from :
 	DirAccess.make_dir_recursive_absolute(to)
 	# Un réglage tenu un instant par un autre programme : redemandé, au lieu de manquer ici (0.1.3.10, #484). L'original, lui, ne bouge jamais.
 	for time in range(Folders.Files.TRIES):
-		if SettingsFiles.copy(settings, to, SettingsFiles.knows(version)) != null:
+		# Toutes les personnes de « Mes réglages » suivent (0.1.4.1, #460) ; une version du jeu d'avant ne voit que la première.
+		if SettingsFiles.copy(settings, to, SettingsFiles.knows(version)) != null and SettingsFiles.People.copy_all(settings, to):
 			break
 		OS.delay_msec(Folders.Files.PAUSE)
 	return path

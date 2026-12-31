@@ -1624,9 +1624,19 @@ static func _look_sub_folders(place: Dictionary, out: Array) -> void:
 
 static func _look_settings(place: Dictionary, out: Array) -> void:
 	var folder: String = place.data.path_join("parametres")
+	_look_settings_of(place, folder, "", "", out)
+	if not place.main:
+		# Les autres personnes de « Mes réglages » (0.1.4.1, #460) : chacune les siens, toujours rangés par thème.
+		for person: Dictionary in SettingsFiles.People.all(folder):
+			if not person.first:
+				_look_settings_of(place, SettingsFiles.People.folder_of(folder, person.id), person.id, " de « %s »" % person.name, out)
+
+# who : le numéro d'une autre personne, of : ce qu'on dit d'elle ; "" : la première.
+static func _look_settings_of(place: Dictionary, folder: String, who: String, of: String, out: Array) -> void:
 	var files := {}
 	for name: String in SettingsFiles.PLACES:
-		files[folder.path_join(name)] = name
+		if who.is_empty():
+			files[folder.path_join(name)] = name
 		if not place.main:
 			files[folder.path_join(SettingsFiles.PLACES[name])] = name
 	var saved := folder.path_join(SettingsFiles.PLACES[SettingsFiles.BRUSHES]).get_base_dir().path_join(SettingsFiles.BrushFiles.SAVED)
@@ -1664,10 +1674,10 @@ static func _look_settings(place: Dictionary, out: Array) -> void:
 			steps.append(_text_step(path, read))
 		names[SETTINGS[files[path]]] = true
 	if not steps.is_empty():
-		out.append(_problem(place, "settings", "", "Des réglages sont abîmés : %s." % ", ".join(names.keys()),
+		out.append(_problem(place, "settings", who, "Des réglages%s sont abîmés : %s." % [of, ", ".join(names.keys())],
 			"Ils reviennent, tels qu'ils ont été enregistrés en dernier." if all_back else "Ce qui se lit encore est gardé ; le reste redevient comme au début.", REST, steps))
 	if not left.is_empty():
-		out.append(_problem(place, "settings", "later", "Des réglages sont abîmés : %s." % ", ".join(left.keys()), LATER + " À refaire dans le jeu."))
+		out.append(_problem(place, "settings", who + "later", "Des réglages%s sont abîmés : %s." % [of, ", ".join(left.keys())], LATER + " À refaire dans le jeu."))
 
 static func _find_qualities(folder: String, files: Dictionary) -> void:
 	if stopping or _is_link(folder) or Folders.wide(folder) > Folders.DEEPEST:
@@ -1814,7 +1824,7 @@ static func _is_known(place: Dictionary, sub: String, here: String, name: String
 	elif sub == "launcher":
 		known = [Instances.VERSIONS.get_file(), Instances.OLD_VERSIONS, Instances.LINKS] + Instances._apart_in(here) + Instances._versions_beside(here)
 	else:
-		known = SettingsFiles.PLACES.values().map(func(path: String) -> String: return path.get_base_dir())
+		known = SettingsFiles.PLACES.values().map(func(path: String) -> String: return path.get_base_dir()) + [SettingsFiles.People.HOME]
 	return name.to_lower() in known.map(func(each: String) -> String: return each.to_lower())
 
 # « instance », « world », « copies » (celles d'un monde), « version » (du jeu), ou "" : rien de sûr.

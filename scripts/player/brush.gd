@@ -940,11 +940,16 @@ func rename(index: int, name: String) -> void:
 const BIN := "res://scripts/launcher/trash_bin.gd"
 const FOR_GOOD := "Supprimé pour de bon."
 
+# Le dossier de réglages d'où vient ce pinceau : celui de la première personne, ou d'une autre (people.gd). "" : il n'est pas rangé par thème, donc pas dans une instance.
+func _settings() -> String:
+	var end := "/" + SettingsFiles.PLACES[SettingsFiles.BRUSHES]
+	return path.trim_suffix(end) if path.ends_with(end) else ""
+
 func _data() -> String:
-	return path.trim_suffix("parametres/" + SettingsFiles.PLACES[SettingsFiles.BRUSHES])
+	return SettingsFiles.People.settings_of(_settings()).trim_suffix("parametres")
 
 func _bin() -> GDScript:
-	if _data() == path or OS.has_feature("web"):
+	if _settings().is_empty() or OS.has_feature("web"):
 		return null
 	var bin: GDScript = load(BIN)
 	return bin if bin.takes(_data()) else null
@@ -956,7 +961,7 @@ func question() -> String:
 # "" : supprimé ; sinon pourquoi la Poubelle n'en a pas voulu, et il reste dans la liste.
 func throw_away(index: int) -> String:
 	var bin := _bin()
-	if bin != null and not bin.put_brush(_data(), _written(saved[index]), saved[index].dossier):
+	if bin != null and not bin.put_brush(_data(), _written(saved[index]), saved[index].dossier, SettingsFiles.People.who(_settings())):
 		return bin.last_error
 	remove(index)
 	return ""

@@ -195,7 +195,9 @@ func _wanted_look() -> Array:
 	var before: bool = instances.Folders.still
 	instances.Folders.still = true
 	var last := str(instances.Folders.read(root.path_join(instances.CHOICE)).get("choisie", ""))
-	var found: Dictionary = instances.Folders.read(root.path_join(last).path_join(settings.FOLDER).path_join(settings.SettingsFiles.PLACES["video.json"])) if not last.is_empty() else {}
+	# Celles de la dernière personne utilisée dans cette instance (0.1.4.1, #460).
+	var home: String = settings.SettingsFiles.People.folder_now(root.path_join(last).path_join(settings.FOLDER)) if not last.is_empty() else ""
+	var found: Dictionary = instances.Folders.read(home.path_join(settings.SettingsFiles.PLACES["video.json"])) if not last.is_empty() else {}
 	var own: Dictionary = instances.Folders.read(versions.data().path_join(instances.BUREAU).path_join(instances.OWN_FOLDERS.start).path_join(versions.SETTINGS))
 	instances.Folders.still = before
 	var size := func(key: String, usual: float) -> float:

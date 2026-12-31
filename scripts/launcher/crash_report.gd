@@ -358,7 +358,14 @@ static func _names(world: String) -> Array:
 static func _names_in(data: String, result: Dictionary) -> void:
 	if data.is_empty():
 		return
-	_names_of_brushes(data.path_join("parametres"), result)
+	const People = Instances.SettingsFiles.People
+	for person: Dictionary in People.all(data.path_join("parametres")):
+		# « Première personne », son nom d'attente, n'est le nom de personne.
+		if person.name != People.FIRST_NAME:
+			result[person.name] = true
+		var place := People.folder_of(data.path_join("parametres"), person.id)
+		_names_of_brushes(place, result)
+		_names_of_qualities(place.path_join(Instances.SettingsFiles.QUALITIES), 0, result)
 	for file: String in Instances.LISTS:
 		var rows: Variant = Folders.read(data.path_join(file)).get("worlds")
 		for row: Variant in rows if rows is Array else []:
@@ -381,6 +388,15 @@ static func _names_of_brushes(place: String, result: Dictionary) -> void:
 	var tidy: String = place.path_join(Rules.PLACES[Rules.BRUSHES]).get_base_dir().path_join(Rules.BrushFiles.SAVED)
 	for folder: String in Folders.names_in(tidy):
 		result[folder] = true
+
+# Les qualités vidéo du joueur : ses dossiers, et leurs fichiers.
+static func _names_of_qualities(place: String, depth: int, result: Dictionary) -> void:
+	for file: String in Folders.names_in(place, true):
+		result[file.get_basename()] = true
+	for name: String in Folders.names_in(place):
+		result[name] = true
+		if depth < 6:
+			_names_of_qualities(place.path_join(name), depth + 1, result)
 
 # Un dossier de mondes, pas l'intérieur d'un monde.
 static func _names_of_folders(place: String, depth: int, result: Dictionary) -> void:

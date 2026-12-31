@@ -26,7 +26,8 @@ const TILES := {
 }
 const NOTE := "3 Go : un repère, pas une limite. Rien ne s'efface à cause de la place."
 const KINDS := {"monde": ["Mondes", "reglage_monde", "monde", "mondes"], "instance": ["Instances", "launcher_instance", "instance", "instances"],
-	"sauvegarde": ["Sauvegardes de partie", "pause_sauvegarder", "sauvegarde", "sauvegardes"], "pinceau": ["Pinceaux", "pinceau_perso", "pinceau", "pinceaux"], "qualite": ["Qualités vidéo", "qualite_perso", "qualité", "qualités"], "": ["Autres", "launcher_dossier", "chose", "choses"]}
+	"sauvegarde": ["Sauvegardes de partie", "pause_sauvegarder", "sauvegarde", "sauvegardes"], "pinceau": ["Pinceaux", "pinceau_perso", "pinceau", "pinceaux"], "qualite": ["Qualités vidéo", "qualite_perso", "qualité", "qualités"],
+	"personne": ["Réglages de personnes", "launcher_joueur", "personne", "personnes"], "": ["Autres", "launcher_dossier", "chose", "choses"]}
 const HERE_BIN := "launcher_corbeille"
 const REAL_BIN := "launcher_corbeille_rouge"
 const WORLD_BIN := "launcher_corbeille_original"

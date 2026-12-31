@@ -15,7 +15,7 @@ extends RefCounted
 # - Plusieurs joueurs (0.3, #271 ; players.gd) : chacun ne voit, ne reprend et n'efface que ce qui est à lui, ou à tous (_is_mine) ; des autres, seulement combien
 #   (others). La note garde le numéro du joueur, « joueur » ("" : à tous) : son instance peut disparaître. Au bout des jours, tout s'efface, qui que
 #   soit le joueur choisi, mais seulement une fois annoncé à celui à qui c'est (tidy).
-# - Ce que le jeu y met (0.1.4, #521, #196, #488 ; put_save, put_brush, put_quality) : dans un dossier à part, GAME_FOLDER/<numéro>/, avec une note pareille. OrbMeka Bureau
+# - Ce que le jeu y met (0.1.4, #521, #196, #488 ; 0.1.4.1, #460 ; put_save, put_brush, put_quality, put_person) : dans un dossier à part, GAME_FOLDER/<numéro>/, avec une note pareille. OrbMeka Bureau
 #   0.3 ne regarde que FOLDER : il ne le montre pas, n'y touche pas. Jamais dans FOLDER : même un dossier plus bas (OLD_HOME), il y prendrait une sauvegarde de partie
 #   pour un monde, et la remettrait en double. Ici, le nom d'une telle chose commence par GAME.
 # Sécurité des mondes :
@@ -32,6 +32,7 @@ const KNOWN := "res://scripts/launcher/known_layout.gd"
 # Lu seulement quand il sert : la Poubelle est chargée avant la première image.
 const OLD := "res://scripts/launcher/old_worlds.gd"
 const SETTINGS_FILES := "res://scripts/menus/settings_files.gd"
+const PEOPLE := "res://scripts/menus/people.gd"
 const FOLDER := "contenu"
 const NOTE := ".poubelle.json"
 const COPIES := ".copies"
@@ -43,13 +44,14 @@ const OLD_FORMAT := 2
 const TURN := "occupee"
 const INSTANCE := "instance"
 const WORLD := "monde"
-# Ce que le jeu y met, à part (GAME_FOLDER) : une sauvegarde de partie, un pinceau gardé, une qualité vidéo.
+# Ce que le jeu y met, à part (GAME_FOLDER) : une sauvegarde de partie, un pinceau gardé, une qualité vidéo, une personne de « Mes réglages » (people.gd).
 const GAME_FOLDER := "contenu-du-jeu"
 const GAME := "jeu/"
 const SAVE := "sauvegarde"
 const BRUSH := "pinceau"
 const QUALITY := "qualite"
-const GAME_KINDS := [SAVE, BRUSH, QUALITY]
+const PERSON := "personne"
+const GAME_KINDS := [SAVE, BRUSH, QUALITY, PERSON]
 # Où sont les sauvegardes de partie, dans un dossier de données : <identifiant du monde>/<numéro>/.
 const SAVES := "sauvegardes-de-partie"
 const COMING := "en route"
@@ -228,6 +230,8 @@ static func _back_home(place: String, note: Dictionary, to: Dictionary, sure := 
 const NOT_HERE := "Ce n'est pas dans une instance : impossible de le mettre à la Poubelle."
 # Un pinceau ou une qualité (quelques Ko) : le jeu ne les efface pas à leur jour (_waits) ; au-delà de tant, le plus ancien s'en va, et la question d'avant le nomme (question).
 const SMALL := [BRUSH, QUALITY]
+# Une personne non plus ; et elle ne s'en va jamais pour faire de la place.
+const WAITING := [BRUSH, QUALITY, PERSON]
 const SMALL_MOST := 200
 static var _told := ""
 
@@ -281,21 +285,36 @@ static func put_quality(data: String, file: String, info: Dictionary) -> bool:
 	if path.is_empty() or not file.begins_with(data.path_join("parametres") + "/") or not FileAccess.file_exists(file):
 		return _said(NOT_HERE)
 	var note := {"genre": QUALITY, "nom": str(info.get("nom", file.get_file().get_basename())), "dans": str(info.get("dossier", ""))}
+	var people := data.path_join("parametres").path_join(load(PEOPLE).HOME) + "/"
+	if file.begins_with(people):
+		note.merge(_person(data, file.trim_prefix(people).get_slice("/", 0)))
 	return _make_room(_said(_alone(_put.bind(_from_game(note, path), ProjectSettings.globalize_path(file), "", Callable(), game_folder()))))
 
 # Un pinceau gardé (#521), tel qu'il s'écrit dans son fichier (brush.gd : _written) : tout ce qu'il faut pour refaire son image. inside : son dossier dans le jeu. Seulement
-# copié : c'est à la liste du jeu de l'enlever ensuite. Coupé entre les deux, il est aux deux endroits, jamais nulle part.
-static func put_brush(data: String, brush: Dictionary, inside := "") -> bool:
+# copié : c'est à la liste du jeu de l'enlever ensuite. Coupé entre les deux, il est aux deux endroits, jamais nulle part. person : à qui il est (people.gd) ; "" : la première.
+static func put_brush(data: String, brush: Dictionary, inside := "", person := "") -> bool:
 	var path := _instance_at(data) if on() else ""
 	if path.is_empty():
 		return _said(NOT_HERE)
 	var name := str(brush.get("nom", ""))
 	var kept := brush.duplicate(true)
 	kept.erase("dossier")
-	var note := {"genre": BRUSH, "nom": name, "dans": inside, "dossier": load(SETTINGS_FILES).BrushFiles.safe(name) + ".json", "forme": str(brush.get("forme", ""))}
+	var note := {"genre": BRUSH, "nom": name, "dans": inside, "dossier": load(SETTINGS_FILES).BrushFiles.safe(name) + ".json", "forme": str(brush.get("forme", ""))}.merged(_person(data, person))
 	if brush.get("tailles") is Dictionary and brush.tailles.get(note.forme) is Dictionary:
 		note.mesures = brush.tailles[note.forme].duplicate()
 	return _make_room(_said(_alone(_put_text.bind(_from_game(note, path), kept))))
+
+# Une personne de « Mes réglages » (#460), jamais la première : son dossier entier. info : {"nom"}. Faux (last_error) : elle est toujours là.
+static func put_person(data: String, place: String, info: Dictionary) -> bool:
+	var path := _instance_at(data) if on() else ""
+	if path.is_empty() or not load(PEOPLE).is_one(place) or not place.begins_with(data.path_join("parametres") + "/") or not DirAccess.dir_exists_absolute(place):
+		return _said(NOT_HERE)
+	var note := {"genre": PERSON, "nom": str(info.get("nom", place.get_file()))}
+	return _said(_alone(_put.bind(_from_game(note, path), ProjectSettings.globalize_path(place), "", Callable(), game_folder())))
+
+# À qui est cette chose : son numéro, pour la lui rendre, et son nom, pour la liste. {} : à la première personne.
+static func _person(data: String, id: String) -> Dictionary:
+	return {} if id.is_empty() else {"personne": id, "chez": load(PEOPLE).name_of(data.path_join("parametres"), id)}
 
 static func _from_game(note: Dictionary, path: String) -> Dictionary:
 	return note.merged({"vient_de": path.trim_prefix(Instances.root + "/"), "creation": _born(path)}).merged(_whose(path))
@@ -516,7 +535,7 @@ static func _look_game(name: String) -> Dictionary:
 
 static func _kind_in_game(path: String) -> String:
 	if DirAccess.dir_exists_absolute(path):
-		return SAVE if Folders.is_world(path) else ""
+		return SAVE if Folders.is_world(path) else (PERSON if FileAccess.file_exists(path.path_join(load(PEOPLE).CARD)) else "")
 	var words := Folders.read(path) if path.get_extension().to_lower() == "json" else {}
 	return BRUSH if words.get("forme") is String else (QUALITY if words.get("reglages") is Dictionary else "")
 
@@ -615,7 +634,8 @@ static func _name_of(found: Dictionary) -> String:
 		return found.note.nom
 	if found.kind == INSTANCE:
 		return Instances.name_of(found.thing)
-	var name: Variant = Folders.read(found.thing.path_join(Folders.BASE) if found.kind in [WORLD, SAVE] else found.thing).get("nom") if not found.kind.is_empty() else null
+	var card: String = found.thing.path_join(Folders.BASE) if found.kind in [WORLD, SAVE] else (found.thing.path_join(load(PEOPLE).CARD) if found.kind == PERSON else found.thing)
+	var name: Variant = Folders.read(card).get("nom") if not found.kind.is_empty() else null
 	return name if name is String and not name.is_empty() else (found.name if found.thing.is_empty() else found.thing.get_file())
 
 # « Mes débuts › Été » pour un monde ; le dossier où elle était rangée pour une instance.
@@ -633,7 +653,8 @@ static func _from(found: Dictionary, living: Dictionary, view := {}) -> String:
 	if not now.is_empty() and not Instances._shown(now, view):
 		return "Autre joueur"
 	var inside := str(found.note.get("dans", ""))
-	return (path.get_file() if now.is_empty() else Instances.name_of(now)) + ("" if inside.is_empty() else " › " + inside.replace("/", " › "))
+	var whose := str(found.note.get("chez", ""))
+	return (path.get_file() if now.is_empty() else Instances.name_of(now)) + ("" if whose.is_empty() else " › " + whose) + ("" if inside.is_empty() else " › " + inside.replace("/", " › "))
 
 # Son dossier, pour l'ouvrir dans l'explorateur ; "" : plus là.
 static func place_of(id: String) -> String:
@@ -834,7 +855,7 @@ static func _restore_inside(found: Dictionary, to_instance: String) -> String:
 	if path.is_empty():
 		needs_place = true
 		return ""
-	var bring: Callable = {SAVE: _bring_save, BRUSH: _bring_brush, QUALITY: _bring_quality}.get(found.kind, _bring)
+	var bring: Callable = {SAVE: _bring_save, BRUSH: _bring_brush, QUALITY: _bring_quality, PERSON: _bring_person}.get(found.kind, _bring)
 	return _in_instance(path, func(data: String) -> String: return bring.call(found, note, path, data))
 
 # Seul dans cette instance pendant action(son dossier de données) : ni ouverte ailleurs, ni en train de jouer, ni en train d'être rangée.
@@ -873,15 +894,27 @@ static func _guess(found: Dictionary) -> Dictionary:
 # --- Remettre ce que le jeu y a mis (0.1.4) : posé d'abord, enlevé d'ici ensuite. Coupé entre les deux, il est aux deux endroits, jamais nulle part. ---
 
 # La première version du jeu qui sait s'en servir.
-const SINCE := {BRUSH: "0.1.2.6", QUALITY: "0.1.4"}
+const SINCE := {BRUSH: "0.1.2.6", QUALITY: "0.1.4", PERSON: "0.1.4.1"}
 const TOO_OLD := "« %s » est en version %s du jeu, qui ne sait pas s'en servir : il faut la %s ou plus."
-const QUALITIES := "parametres/video/qualites"
 const FULL := "Il y a déjà %d pinceaux dans « %s » : en supprimer un dans le jeu, puis réessayer."
 const UNREADABLE := "Les pinceaux de « %s » ne se lisent pas : les réparer d'abord (Réparer)."
 
 static func _why_old(kind: String, path: String) -> String:
 	var version := Instances.version_of(path)
 	return TOO_OLD % [Instances.name_of(path), version, SINCE[kind]] if Instances.Launcher.older(version, SINCE[kind]) else ""
+
+# Les réglages où rendre un pinceau ou une qualité : ceux de la personne à qui c'était ; partie depuis, ou dans une autre instance : ceux de la première, toujours là.
+static func _settings_for(note: Dictionary, data: String) -> String:
+	var People: GDScript = load(PEOPLE)
+	var settings := data.path_join("parametres")
+	var id := str(note.get("personne", ""))
+	return People.folder_of(settings, id) if People.there(settings, id) else settings
+
+# Son nom, à dire ; "" : il n'y a qu'une personne dans cette instance.
+static func _whose_name(folder_of_settings: String) -> String:
+	var People: GDScript = load(PEOPLE)
+	var settings: String = People.settings_of(folder_of_settings)
+	return People.name_of(settings, People.who(folder_of_settings)) if People.all(settings).size() > 1 else ""
 
 static func _is_back(found: Dictionary, path: String, data: String, name: String, inside: String, where: String) -> String:
 	landed = {"path": path + where.trim_prefix(data.trim_suffix("/")), "instance": path, "name": name, "inside": inside, "only_copies": false}
@@ -937,8 +970,8 @@ static func _bring_brush(found: Dictionary, note: Dictionary, path: String, data
 		return old
 	var SettingsFiles: GDScript = load(SETTINGS_FILES)
 	var BrushFiles: GDScript = SettingsFiles.BrushFiles
-	var place := data.path_join("parametres")
-	var file: String = place.path_join(SettingsFiles.PLACES[SettingsFiles.BRUSHES] if SettingsFiles.knows(Instances.version_of(path)) else SettingsFiles.BRUSHES)
+	var place := _settings_for(note, data)
+	var file: String = place.path_join(SettingsFiles.PLACES[SettingsFiles.BRUSHES] if load(PEOPLE).is_one(place) or SettingsFiles.knows(Instances.version_of(path)) else SettingsFiles.BRUSHES)
 	var brush := Folders.read(found.thing)
 	if not brush.get("forme") is String:
 		return "Ce pinceau ne se lit plus : le reprendre dans l'explorateur."
@@ -966,15 +999,19 @@ static func _bring_brush(found: Dictionary, note: Dictionary, path: String, data
 	brush = load(WORLD_COPIES)._whole(brush)
 	brush.merge({"nom": name, "dossier": inside}, true)
 	there.pinceaux.append(brush)
-	return _is_back(found, path, data, name, inside, file) if BrushFiles.write(file, there, known) else NO_ROOM
+	if not BrushFiles.write(file, there, known):
+		return NO_ROOM
+	var wrong := _is_back(found, path, data, name, inside, file)
+	landed.person = _whose_name(place)
+	return wrong
 
 # « Couloir (2) », sans dépasser ce que le jeu garde d'un nom (brush.gd : NAME_MAX).
-static func _free_short(name: String, taken: Array) -> String:
+static func _free_short(name: String, taken: Array, most := 24) -> String:
 	var made := name
 	var number := 2
 	while _has(taken, made):
 		var end := " (%d)" % number
-		made = name.left(24 - end.length()).rstrip(" ") + end
+		made = name.left(most - end.length()).rstrip(" ") + end
 		number += 1
 	return made
 
@@ -983,7 +1020,8 @@ static func _bring_quality(found: Dictionary, note: Dictionary, path: String, da
 	var old := _why_old(QUALITY, path)
 	if not old.is_empty():
 		return old
-	var root := data.path_join(QUALITIES)
+	var place := _settings_for(note, data)
+	var root: String = place.path_join(load(SETTINGS_FILES).QUALITIES)
 	var inside := str(note.get("dans", ""))
 	if not inside.is_empty() and (not Folders._is_place(inside) or Array(inside.split("/")).any(func(part: String) -> bool: return part.begins_with(".")) or Folders.too_deep(root.path_join(inside).path_join(note.dossier))):
 		inside = ""
@@ -1003,7 +1041,35 @@ static func _bring_quality(found: Dictionary, note: Dictionary, path: String, da
 	elif DirAccess.copy_absolute(found.thing, target) != OK:
 		DirAccess.remove_absolute(target)
 		return NO_ROOM
-	return _is_back(found, path, data, name, inside, target)
+	var wrong := _is_back(found, path, data, name, inside, target)
+	landed.person = _whose_name(place)
+	return wrong
+
+# Une personne : son dossier revient d'un coup, sous son numéro (un autre s'il est pris). Coupé juste après, il ne reste ici que la note (_settle).
+static func _bring_person(found: Dictionary, note: Dictionary, path: String, data: String) -> String:
+	var old := _why_old(PERSON, path)
+	if not old.is_empty():
+		return old
+	var People: GDScript = load(PEOPLE)
+	var settings := data.path_join("parametres")
+	if People.too_new(settings):
+		return People.TOO_NEW
+	var id: String = found.thing.get_file()
+	while not People.valid(id) or DirAccess.dir_exists_absolute(People.folder_of(settings, id)):
+		id = OS.get_entropy(4).hex_encode()
+	if not People._short(settings, id):
+		return People.TOO_DEEP
+	var name := _free_short(note.nom, People.all(settings).map(func(each: Dictionary) -> String: return each.name), People.MAX_NAME)
+	var target: String = People.folder_of(settings, id)
+	Files.make_dirs(target.get_base_dir())
+	if not _move(found.thing, target):
+		return USED % note.nom
+	var card := Folders.read(target.path_join(People.CARD))
+	if card.get("nom") != name:
+		Folders.write(target.path_join(People.CARD), card.merged({"nom": name}, true))
+	landed = {"path": path + target.trim_prefix(data.trim_suffix("/")), "instance": path, "name": name, "inside": "", "only_copies": false}
+	_drop(found.place)
+	return ""
 
 const DEEP := "Trop de dossiers les uns dans les autres : raccourcir un nom."
 
@@ -1380,9 +1446,9 @@ static func tidy() -> void:
 		if item.size < 0 and not stopping:
 			measure(item.id)
 
-# Un pinceau ou une qualité : un OrbMeka Bureau qui ne les montre pas ne peut pas annoncer qu'ils partent. Le jeu les laisse donc à celui qui les montre (0.1.4).
+# Un pinceau, une qualité ou une personne : un OrbMeka Bureau qui ne les montre pas ne peut pas annoncer qu'ils partent. Le jeu les laisse donc à celui qui les montre (0.1.4).
 static func _waits(found: Dictionary) -> bool:
-	return found.kind in SMALL and not Instances.Desk.on()
+	return found.kind in WAITING and not Instances.Desk.on()
 
 static func _apply(found: Dictionary, verdict: String) -> void:
 	var note: Dictionary = found.note

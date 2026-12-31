@@ -6,6 +6,7 @@ extends RefCounted
 const Launcher = preload("res://scripts/menus/launcher.gd")
 const BrushFiles = preload("res://scripts/player/brush_files.gd")
 const Files = preload("res://scripts/launcher/safe_files.gd")
+const People = preload("res://scripts/menus/people.gd")
 const SINCE := "0.1.3.3"
 const BRUSHES := "pinceaux.json"
 const PLACES := {
@@ -28,9 +29,9 @@ static func knows(version: String) -> bool:
 	return not Launcher.older(version, SINCE)
 
 # Le fichier « name » (son nom d'avant) dans ce dossier parametres, pour le jeu ouvert : dans une instance, il est toujours rangé par thème
-# (une instance ne s'ouvre qu'avec un jeu de sa version).
+# (une instance ne s'ouvre qu'avec un jeu de sa version). Le dossier d'une personne de plus (0.1.4.1, #460 ; people.gd) l'est toujours, même sur le Web.
 static func path_in(folder: String, name: String) -> String:
-	return folder.path_join(PLACES[name] if FileAccess.file_exists(folder.get_base_dir().path_join(NOTE)) else name)
+	return folder.path_join(PLACES[name] if People.is_one(folder) or FileAccess.file_exists(folder.get_base_dir().path_join(NOTE)) else name)
 
 # Dans une instance dont le rangement n'a pas pu se faire (un autre programme tenait un fichier, 0.1.3.10, #484), ce fichier est encore à côté, sous son nom d'avant :
 # rangé maintenant. Faux : toujours pas ; il n'est ni absent ni vide, rien ne doit s'écrire à sa place.

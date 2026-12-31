@@ -1,6 +1,9 @@
 extends RefCounted
 # La place de la fenêtre du jeu (0.1.4, #507) : la lire, et savoir où la remettre avec les écrans d'aujourd'hui. Ne charge rien d'autre : first_window.gd s'en sert avant
 # tout le reste du jeu. Ce qui l'écrit et la suit pendant le jeu : full_screen.gd.
+# Qui joue (0.1.4.1, #460) : chargé seulement s'il y a plusieurs personnes ici.
+const PEOPLE := "res://scripts/menus/people.gd"
+const PEOPLE_HOME := "personnes"
 const LEAST := Vector2i(800, 450)
 # Ce qui doit se voir de sa barre de titre, en largeur, pour l'attraper à côté de ses trois boutons.
 const GRIP := 200
@@ -120,6 +123,9 @@ static func _read(path: String) -> Dictionary:
 static func early(window: Window, folder: String, all: Array) -> void:
 	if folder.is_empty() or aside(window, all):
 		return
+	# Celle de la dernière personne utilisée (0.1.4.1, #460).
+	if DirAccess.dir_exists_absolute(folder.path_join(PEOPLE_HOME)):
+		folder = load(PEOPLE).folder_now(folder)
 	var place := clean(_read(folder.path_join("menus/menus.json")).get("fenetre"))
 	var whole: bool = str(_read(folder.path_join("video/affichage-et-qualite.json")).get("window_mode", "")) == "full"
 	if place.is_empty():
