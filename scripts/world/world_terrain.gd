@@ -569,12 +569,36 @@ func _main_builds(column: Vector2i) -> bool:
 # Prochaine colonne à avancer ici : la première de la file qui n'attend pas un fil de calcul ; -1 : toutes attendent.
 # Seulement le début de la file (au-delà, rien n'est encore envoyé : les colonnes y attendent leur tour, plus proches
 # d'abord) : la file entière (jusqu'à plus de 1 000 colonnes en Beauté) parcourue à chaque étape coûterait des millisecondes.
+# 0.1.4.1 (#373) : pendant la barre (PC), une zone plus loin que NEAR_REVEAL_ZONES attend l'arrivée ; les fils de calcul, eux, préparent déjà la suite.
+func _held_back(column: Vector2i) -> bool:
+	return behind_loading and not is_compat() and maxi(absi(column.x - view_center.x), absi(column.y - view_center.y)) > NEAR_REVEAL_ZONES
+
+# Avant cette suite : les relevés du sol tout autour, d'où vient la petite carte (world_map.gd, _take_survey) ; sinon elle resterait noire à l'arrivée. Vrai tant
+# qu'ils ne sont pas faits.
+var _under_asked := false
+
+func _survey_under() -> bool:
+	if not _under_asked:
+		_under_asked = true
+		for tile: Vector2i in far_queue:
+			if near_area.intersects(Rect2(Vector2(tile) * FarTerrain.TILE_METERS, Vector2.ONE * FarTerrain.TILE_METERS)):
+				var survey := _far_survey(tile)
+				var key := Vector3i(tile.x, tile.y, int(survey.cell))
+				if survey.next < survey.side and not worker_far.has(key):
+					terrain_workers.add_far(key, tile, survey.cell)
+					worker_far[key] = true
+	return not worker_far.is_empty()
+
 func _next_terrain_index() -> int:
+	if _held_back(terrain_queue[0]):
+		return -1
 	if not _workers_on():
 		return 0
 	var window := mini(terrain_queue.size(), terrain_workers.ready_count() * WORKER_AHEAD + WORKER_SCAN_EXTRA)
 	for index in range(window):
 		var column: Vector2i = terrain_queue[index]
+		if _held_back(column):
+			return -1
 		if not shown_columns.has(column) or worker_done.has(column) or _main_builds(column):
 			return index
 		# En tête et attendue trop longtemps : faite ici (son résultat, s'il arrive, sera laissé).
@@ -593,6 +617,8 @@ func _dispatch_worker_columns() -> void:
 		if worker_columns.size() >= limit:
 			return
 		var column: Vector2i = terrain_queue[index]
+		if _held_back(column) and _survey_under():
+			return
 		if worker_columns.has(column) or worker_done.has(column) or not shown_columns.has(column) or _main_builds(column):
 			continue
 		# La première de la file (le joueur attend peut-être au bord : ground_ready) passe devant les autres travaux.

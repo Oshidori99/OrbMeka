@@ -454,7 +454,9 @@ func opening_progress(near_only: bool = false) -> float:
 	# 0.0.7.25 : toute la vue proche construite (mesures Web : 10 à 15 s saccadées juste après l'arrivée quand l'écran se
 	# retirait à 3 × 3 colonnes), arbres, herbe et plantes faits, shaders préparés, lointain fait.
 	# 0.0.7.34 (demande de l'utilisateur : le chargement était long après 81 %) : near_only (PC) : seulement les colonnes à
-	# NEAR_REVEAL_ZONES zones au plus (9 × 9), leurs arbres, herbe et plantes, et les shaders ; le reste se construit en jouant.
+	# NEAR_REVEAL_ZONES zones au plus, leurs arbres, herbe et plantes, et les shaders ; le reste se construit en jouant.
+	# 0.1.4.1 (#373) : 5 × 5 zones (avant : 9 × 9), sans attendre le lointain : une brume les cache (arrival.gd) ; en plus : les grottes
+	# autour de celui qui était sous terre, et ce qui serait calculé d'un coup à la première image (_settle_in).
 	var built := 0
 	var wanted := 0
 	for column: Vector2i in shown_columns:
@@ -469,14 +471,90 @@ func opening_progress(near_only: bool = false) -> float:
 	if near_only:
 		details_left = tree_queue.filter(func(entry): return _ring(entry[0]) <= NEAR_REVEAL_ZONES).size() + detail_queue.filter(func(column): return _ring(column) <= NEAR_REVEAL_ZONES).size()
 	var details := 1.0 if details_left == 0 else 0.5
-	# Le lointain (horizon) prêt avant de montrer le monde ; near_only : quelques pièces de plus arrivent avec chaque colonne
-	# construite (mesuré : 0 à 6), on n'attend pas les dernières.
-	var far := 1.0 if far_queue.size() <= (NEAR_FAR_LEFT if near_only else 0) else 0.5
+	# Toute la vue (Web) : le lointain (horizon) prêt avant de montrer le monde.
+	var far := 1.0 if near_only or far_queue.is_empty() else 0.5
 	# 0.0.9.54 (optimisation) : et l'inventaire, la fabrication et le carnet préparés d'avance (world_items.gd _step_ui_prewarm).
 	var screens := 1.0 if ui_prewarm_left == 0 else 0.9
-	return (columns * 0.6 + warm * 0.15 + details * 0.15 + far * 0.1) * screens
+	var settled := 1.0 if _settled_in else 0.95
+	return (columns * 0.6 + warm * 0.15 + details * 0.15 + far * 0.1) * screens * settled
 
-const NEAR_FAR_LEFT := 8
+# --- 0.1.4.1 (#373, demande de l'utilisateur) : tant que la barre n'est pas finie, rien ne bouge ---
+# L'arbre est en pause (app.gd, _open_behind_loading) : ni joueur, ni animaux, ni objets, ni eau, ni heure, ni temps de jeu, ni sons. app.gd appelle ceci à
+# chaque image : construire, préparer, et rien d'autre.
+var _settled_in := false
+
+func step_opening(delta: float) -> void:
+	if not is_instance_valid(player):
+		return
+	frame_usec = lerpf(frame_usec, maxf(delta * 1_000_000.0 - last_work_usec, 1000.0), 0.1)
+	_end_warm()
+	_step_ui_prewarm()
+	process_zone_queue()
+	_update_collisions()
+	var work_at := Time.get_ticks_usec()
+	_process_background_work()
+	last_work_usec = Time.get_ticks_usec() - work_at
+	if perf_on:
+		_perf("travail_de_fond", work_at)
+	# Ce qui est posé près du joueur, sur le sol dessiné (comme en jeu).
+	_settle_objects()
+	_update_pebble_blocks()
+	_warm_models()
+	if not _settled_in and _near_left() == 0 and _caves_left().is_empty():
+		_settled_in = true
+		_settle_in()
+
+# Zones proches (NEAR_REVEAL_ZONES) pas encore finies : sol, puis arbres, herbe et plantes.
+func _near_left() -> int:
+	var left := 0
+	for column: Vector2i in terrain_queue:
+		if _ring(column) <= NEAR_REVEAL_ZONES:
+			left += 1
+	for entry: Array in tree_queue:
+		if _ring(entry[0]) <= NEAR_REVEAL_ZONES:
+			left += 1
+	for column: Vector2i in detail_queue:
+		if _ring(column) <= NEAR_REVEAL_ZONES:
+			left += 1
+	return left
+
+# Ce que la première image de jeu ferait d'un coup, ou montrerait en train de changer : la lumière là où il est (une grotte s'assombrit en 5 s), l'eau
+# au-dessus de sa tête, les animaux d'autour, chacun là où il était.
+func _settle_in() -> void:
+	var at := Time.get_ticks_usec()
+	_sky_target = sky_visible_share(player.camera.global_position)
+	sky_open = _sky_target
+	_update_underwater()
+	apply_day_light()
+	_update_animals(0.0)
+	if animals != null:
+		animals.place()
+	if perf_on:
+		_perf("arrivee", at)
+
+# Zones de grotte à une zone au plus du joueur, s'il est sous terre : son sol, ses murs et son plafond. Vide au soleil : le sol y est déjà.
+func _caves_left() -> Array:
+	if cave_queue.is_empty() or not is_instance_valid(player) or player.position.y > terrain.height_at(player.position.x, player.position.z) - 2.0:
+		return []
+	var here := Vector3i((player.position / SmoothTerrain.ZONE_SIZE).floor())
+	return cave_queue.filter(func(zone: Vector3i) -> bool: return maxi(maxi(absi(zone.x - here.x), absi(zone.z - here.z)), absi(zone.y - here.y)) <= 1 and not terrain_pieces.has(zone))
+
+# Le reste arrive pendant qu'il joue (arrival.gd) : d'abord là où il regarde, la brume devant.
+func _begin_arrival() -> void:
+	# Seulement à l'ouverture d'un coup : en jeu, le lointain ne prend pas deux fois son temps.
+	far_opening = false
+	arrival = Arrival.new(self)
+	if arrival.is_done():
+		arrival = null
+	_update_fog()
+
+func _step_arrival(delta: float) -> void:
+	if arrival == null:
+		return
+	if not arrival.step(delta, fog_reach()):
+		arrival = null
+	_update_fog()
+
 const MapUI = preload("res://scripts/world/map_ui.gd")
 const CrashSign = preload("res://scripts/diagnostic/crash_sign.gd")
 const ItemIcons = preload("res://scripts/items/item_icons.gd")
@@ -891,6 +969,9 @@ func _build_around_now() -> void:
 			detail_queue.erase(column)
 			_rebuild_lawn_tile(column)
 			_show_column_plants(column)
+	# 0.1.4.1 (#373) : emmené loin d'un coup (retour au départ, près de Nekoshi) : la même brume qu'à l'arrivée dans le monde.
+	if not behind_loading and player.is_inside_tree():
+		_begin_arrival()
 
 # 0.0.8.1 (#188) : Créatif : revenir au point de départ (touche H par défaut, ou bouton de la pause).
 func go_home() -> bool:
@@ -2239,7 +2320,7 @@ func apply_text_scale(scale: float) -> void:
 		fps_label.get_parent().add_theme_constant_override("separation",roundi(5 * text_scale))
 
 func _process(delta: float) -> void:
-	if not is_instance_valid(player):
+	if not is_instance_valid(player) or behind_loading:
 		return
 	# 0.0.7.24 : sans le travail de fond de l'image d'avant (sinon le budget, un quart de l'image, se nourrissait de lui-même :
 	# 90 à 110 ms par image mesurées sur le Web).
@@ -2292,6 +2373,7 @@ func _process(delta: float) -> void:
 	_settle_terrain(delta)
 	_process_hide_queue()
 	update_terrain_view(false, Vector2i(floori(player.position.x / SmoothTerrain.ZONE_SIZE), floori(player.position.z / SmoothTerrain.ZONE_SIZE)))
+	_step_arrival(delta)
 	var work_at := Time.get_ticks_usec()
 	_process_background_work()
 	last_work_usec = Time.get_ticks_usec() - work_at
@@ -2350,7 +2432,7 @@ func work_budget() -> int:
 func ground_ready(at: Vector3) -> bool:
 	var column := Vector2i(floori(at.x / SmoothTerrain.ZONE_SIZE), floori(at.z / SmoothTerrain.ZONE_SIZE))
 	if built_columns.has(column) or not shown_columns.has(column):
-		return true
+		return cave_queue.is_empty() or not _cave_missing(at)
 	var index := terrain_queue.find(column)
 	if index > 0:
 		terrain_queue.remove_at(index)
@@ -2359,15 +2441,32 @@ func ground_ready(at: Vector3) -> bool:
 		terrain_queue.push_front(column)
 	return false
 
+# 0.1.4.1 (#373) : la grotte où sont ses pieds, ou celle juste dessous (il tombe), pas encore construite : avant, on passait à travers. Elle passe devant tout
+# le reste (_process_background_work), et le joueur attend sur place, comme au bord d'une colonne.
+const CAVE_BELOW := 1.5
+var _cave_held := Vector3i.MAX
+
+func _cave_missing(at: Vector3) -> bool:
+	for feet: float in [at.y, at.y - CAVE_BELOW]:
+		var zone := Vector3i((Vector3(at.x, feet, at.z) / SmoothTerrain.ZONE_SIZE).floor())
+		if not terrain_pieces.has(zone) and cave_queue.has(zone):
+			_cave_held = zone
+			return true
+	return false
+
 func _process_background_work() -> void:
 	var budget := work_budget()
 	var start := Time.get_ticks_usec()
 	var at := start
+	if _cave_held != Vector3i.MAX:
+		while cave_queue.has(_cave_held) and Time.get_ticks_usec() - start < budget:
+			_cave_step(_cave_held)
+		_cave_held = Vector3i.MAX
 	# Une colonne à 2 zones ou moins attend (la file va des plus proches aux plus loin) : surtout le terrain.
 	if not terrain_queue.is_empty():
 		var first: Vector2i = terrain_queue[0]
 		var ring := maxi(absi(first.x - view_center.x), absi(first.y - view_center.y))
-		# 0.0.7.34 : derrière l'écran de chargement sur PC, les colonnes proches (9 × 9) d'abord, presque tout le budget ;
+		# 0.0.7.34 : derrière l'écran de chargement sur PC, les colonnes proches (NEAR_REVEAL_ZONES) d'abord, presque tout le budget ;
 		# leurs arbres, herbe et plantes avec le reste ; le lointain ensuite (avant : partagé, 22 colonnes par seconde).
 		if behind_loading and not is_compat() and ring <= NEAR_REVEAL_ZONES:
 			_process_terrain_queue(budget * 7 / 8)
@@ -2376,11 +2475,27 @@ func _process_background_work() -> void:
 			if perf_on:
 				_perf("terrain_file", at)
 			return
-		# Colonnes proches faites : leurs détails et l'horizon avant les colonnes plus loin (faites en jouant).
+		# Colonnes proches faites : leurs détails (0.1.4.1, #373 : et rien de plus loin, ni horizon : _held_back).
 		if behind_loading and not is_compat():
-			_process_tree_queue(maxi(budget / 4, 300))
-			_process_detail_queue(maxi(start + budget * 5 / 8 - Time.get_ticks_usec(), 300))
-			_process_far_queue(maxi(start + budget - Time.get_ticks_usec(), FAR_MIN_USEC))
+			# Les fils de calcul reçoivent la suite ; sous terre, les grottes tout autour, une à la fois.
+			_process_terrain_queue(1)
+			while not _caves_left().is_empty() and Time.get_ticks_usec() - start < budget / 2:
+				_process_terrain_queue(1)
+			_process_tree_queue(maxi(budget / 2, 300))
+			_process_detail_queue(maxi(start + budget - Time.get_ticks_usec(), 300))
+			return
+		# 0.1.4.1 (#373) : à l'arrivée, dans l'ordre où cela se voit (arrival.gd) : les zones devant soi, leurs arbres et leur herbe avec elles, l'horizon
+		# derrière elles, puis ce qui est dans le dos.
+		if arrival != null and not arrival.columns.is_empty():
+			# Pas les deux à la fois : les fils de calcul font toujours les zones avant l'horizon.
+			if arrival.far_turn and ring > NEAR_REVEAL_ZONES and not cave_underground:
+				_process_far_queue(budget * 3 / 4)
+			else:
+				_process_terrain_queue(budget * 3 / 4)
+			_process_tree_queue(maxi(start + budget * 7 / 8 - Time.get_ticks_usec(), 300))
+			_process_detail_queue(maxi(start + budget - Time.get_ticks_usec(), 300))
+			if perf_on:
+				_perf("terrain_file", at)
 			return
 		if ring <= 2:
 			# Juste à côté du joueur : trois quarts du budget pour le terrain, le reste pour le lointain (0.0.7.24 : avant,
@@ -2484,6 +2599,8 @@ func _process_measured(delta: float) -> void:
 	at = _perf_next("cacher", at)
 	update_terrain_view(false, Vector2i(floori(player.position.x / SmoothTerrain.ZONE_SIZE), floori(player.position.z / SmoothTerrain.ZONE_SIZE)))
 	at = _perf_next("terrain_vue", at)
+	_step_arrival(delta)
+	at = _perf_next("brume", at)
 	var work_at := Time.get_ticks_usec()
 	_process_background_work()
 	last_work_usec = Time.get_ticks_usec() - work_at

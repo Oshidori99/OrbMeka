@@ -655,9 +655,12 @@ const MAGNIFICENT_TREE_DETAIL := 64.0
 var simple_ground := false
 # 0.0.7.24 : ouvert derrière l'écran de chargement (app.gd) : colonnes autour par la file, grand budget de fond.
 var behind_loading := false
-# 0.0.7.34 : sur PC, le monde se montre dès que les colonnes à ce nombre de zones au plus (9 × 9) sont prêtes (world.gd
-# opening_progress) ; 0.0.9.54 : ses écrans se préparent à ce moment-là (world_items.gd _step_ui_prewarm).
-const NEAR_REVEAL_ZONES := 4
+# 0.0.7.34 : sur PC, le monde se montre dès que les colonnes à ce nombre de zones au plus sont prêtes (world.gd opening_progress) ;
+# 0.0.9.54 : ses écrans se préparent à ce moment-là (world_items.gd _step_ui_prewarm).
+# 0.1.4.1 (#373, choix de l'utilisateur) : 5 × 5 zones (avant : 9 × 9) ; le reste arrive derrière une brume (arrival.gd ; null : tout est là).
+const NEAR_REVEAL_ZONES := 2
+const Arrival = preload("res://scripts/world/arrival.gd")
+var arrival: Arrival
 var sun_light: DirectionalLight3D
 
 # 0.0.8.14 (rapport d'optimisation, demandes de l'utilisateur) : taille de la carte des ombres du soleil (points de côté),
@@ -730,16 +733,19 @@ func _apply_underground_shade() -> void:
 # voit plus qu'à quelques mètres, la surface paraît claire au-dessus. En sortant : la brume normale revient.
 var underwater := false
 
+func fog_reach() -> float:
+	# 0.1.1.3 (#289) : le monde de test se voit d'un bout à l'autre, sans brume (sauf si la vue est réglée plus courte).
+	if is_test_world() and load_distance >= TestTerrain.HALF_ZONES * 2:
+		return 400.0
+	# 0.0.5.22 : jusqu'au bout du terrain lointain (niveaux de détail) s'il va plus loin.
+	return float(maxi(load_distance, far_distance if relief and not is_test_world() else 0) * SmoothTerrain.ZONE_SIZE)
+
 func _update_fog() -> void:
 	if not is_instance_valid(environment):
 		return
 	if underwater:
 		return
-	# 0.0.5.22 : jusqu'au bout du terrain lointain (niveaux de détail) s'il va plus loin.
-	var reach := float(maxi(load_distance, far_distance if relief and not is_test_world() else 0) * SmoothTerrain.ZONE_SIZE)
-	# 0.1.1.3 (#289) : le monde de test se voit d'un bout à l'autre, sans brume (sauf si la vue est réglée plus courte).
-	if is_test_world() and load_distance >= TestTerrain.HALF_ZONES * 2:
-		reach = 400.0
+	var reach := fog_reach()
 	environment.fog_enabled = true
 	environment.fog_mode = Environment.FOG_MODE_DEPTH
 	# 0.0.8.27 : la couleur de l'horizon selon l'heure (bleu le jour, orangée au crépuscule, sombre la nuit).
@@ -749,6 +755,8 @@ func _update_fog() -> void:
 	environment.fog_depth_begin = reach * 0.82
 	environment.fog_depth_end = reach
 	environment.fog_sky_affect = 0.0
+	if arrival != null:
+		arrival.veil(environment, reach, sky_open)
 var collision_center := Vector2i.ZERO
 var pending_collisions: Dictionary = {}
 

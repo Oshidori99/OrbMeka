@@ -1494,7 +1494,9 @@ func _process_loading() -> void:
 		if not is_instance_valid(active_world):
 			loading_opening = false
 			return
-		# 0.0.7.34 (demande de l'utilisateur) : sur PC, montré dès que les colonnes proches (9 × 9) sont prêtes ; le reste de la
+		# 0.1.4.1 (#373) : le monde, arrêté (_open_behind_loading), ne fait que se construire.
+		active_world.step_opening(get_process_delta_time())
+		# 0.0.7.34 (demande de l'utilisateur) : sur PC, montré dès que les colonnes proches (0.1.4.1 : 5 × 5) sont prêtes ; le reste de la
 		# vue se construit en jouant (le Web garde toute la vue, mesures 0.0.7.25 : saccades sinon).
 		var ready: float = active_world.opening_progress(not WorldBasics.is_compat())
 		# 0.0.7.25 : jamais en arrière (des colonnes entrent dans la vue pendant la préparation).
@@ -1558,6 +1560,8 @@ func _open_behind_loading() -> void:
 	loading_ready = false
 	open_world(id, prepared, true)
 	loading_opening = is_instance_valid(active_world)
+	# 0.1.4.1 (#373, demande de l'utilisateur) : rien ne bouge dans le monde tant que la barre n'est pas finie.
+	get_tree().paused = loading_opening
 	loading_opened_at = Time.get_ticks_msec()
 	_update_backdrop()
 
@@ -1571,6 +1575,8 @@ func reveal_world() -> void:
 	if not is_instance_valid(active_world):
 		return
 	active_world.behind_loading = false
+	get_tree().paused = false
+	active_world._begin_arrival()
 	menu_root.hide()
 	page = "playing"
 	_update_backdrop()
@@ -1668,6 +1674,9 @@ func stop_saves() -> void:
 	loading_saves = null
 
 func _exit_tree() -> void:
+	# Fermé pendant la barre : l'arbre ne reste pas arrêté (les essais ouvrent plusieurs jeux à la suite).
+	if loading_opening:
+		get_tree().paused = false
 	stop_saves()
 	super()
 

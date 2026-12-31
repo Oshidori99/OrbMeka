@@ -648,6 +648,16 @@ func update(delta: float) -> void:
 	if view != null:
 		view.update(delta)
 
+# 0.1.4.1 (#373) : derrière la barre (world.gd, _settle_in) : ceux d'autour sont là, chacun où il était, sans que le temps passe ; avant, tous d'un coup à
+# la première image.
+func place() -> void:
+	if families.is_empty():
+		return
+	_read_observer()
+	_update_levels()
+	if view != null:
+		view.update(0.0)
+
 # 0.0.9.32 (#383) : une grosse sphère (« keep_out ») ne se traverse plus : le joueur qui entre dedans est repoussé à son
 # bord (move_and_collide : jamais dans un mur), à KEEP_OUT_GAP de sa surface (le corps du joueur). Pas pendant sa charge
 # (elle nous roule dessus : c'est son attaque), ni mourante ou rentrée.

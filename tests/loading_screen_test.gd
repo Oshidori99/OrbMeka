@@ -48,7 +48,7 @@ func _run() -> void:
 		for dz in range(-1, 2):
 			around = around and (app.active_world.built_columns.has(here + Vector2i(dx, dz)) or not app.active_world.shown_columns.has(here + Vector2i(dx, dz)))
 	check(around and not app.active_world.behind_loading, "shown once the 9 columns around are built")
-	# 0.0.7.34 (demande de l'utilisateur : long après 81 %) : sur PC, montré dès que les colonnes proches (9 × 9) sont faites,
+	# 0.0.7.34 (demande de l'utilisateur : long après 81 %) : sur PC, montré dès que les colonnes proches (0.1.4.1, #373 : 5 × 5 ; avant : 9 × 9) sont faites,
 	# le reste de la vue se construit en jouant ; deux fois plus de travail par image derrière l'écran.
 	var w: Node = app.active_world
 	var near_built := true
@@ -57,7 +57,7 @@ func _run() -> void:
 			near_built = false
 	# 0.0.8.13 : préparation retenue au moment de l'affichage (une image plus tard, des morceaux du lointain peuvent déjà
 	# attendre d'être refaits sous les colonnes qui arrivent : avec les fils de calcul, elles arrivent par paquets).
-	check(near_built and app.loading_reveal_progress >= 1.0, "PC: the 9 × 9 columns around are built when the world is shown (%d of %d columns built, %.2f ready when shown)" % [w.built_columns.size(), w.shown_columns.size(), app.loading_reveal_progress])
+	check(near_built and app.loading_reveal_progress >= 1.0, "PC: the 5 × 5 columns around are built when the world is shown (0.1.4.1, #373: 9 × 9 before) (%d of %d columns built, %.2f ready when shown)" % [w.built_columns.size(), w.shown_columns.size(), app.loading_reveal_progress])
 	# 0.0.9.54 (optimisation) : l'inventaire, la fabrication et le carnet sont prêts et cachés à l'arrivée (avant, sur PC, jamais :
 	# la première ouverture du carnet figeait le jeu).
 	check(w.ui_prewarm_left == 0 and is_instance_valid(w.crafting_ui) and is_instance_valid(w.notebook_ui) and not w.inventory_ui.is_open() and not w.crafting_ui.visible and not w.notebook_ui.visible, "inventory, crafting and notebook are drawn once behind the loading screen, then hidden (%d)" % w.ui_prewarm_left)
