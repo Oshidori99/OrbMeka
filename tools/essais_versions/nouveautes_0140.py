@@ -156,8 +156,9 @@ class Joueur:
         ecrire(self.monde / "objets-inconnus.json", {"format": 1, "objets": [{"objet": "aimant", "nombre": 1}]})
         ici = c.donnees / LISEZ
         texte = ici.read_text(encoding="utf-8")
-        if "(texte n° 7)" in texte:
-            self.boite.verifie("contenu-du-jeu" in texte and "sauvegardes-de-partie" in texte, "LISEZ-MOI.txt, texte n° 7, écrit par la 0.1.4 elle-même")
+        # Le n° 7 est celui de la 0.1.4 ; une version d'après en a un plus grand.
+        if "(texte n° 6)" not in texte:
+            self.boite.verifie("contenu-du-jeu" in texte and "sauvegardes-de-partie" in texte, f"LISEZ-MOI.txt, {texte.strip().splitlines()[-1]}, écrit par la {ICI} elle-même")
         else:
             # Un jeu fabriqué avant ce texte : le numéro à la main.
             sur(ici).write_text(texte.replace("(texte n° 6)", "(texte n° 7)"), encoding="utf-8", newline="\n")
