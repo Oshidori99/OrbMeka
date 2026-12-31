@@ -1,0 +1,25 @@
+Jeu 0.1.4.1 : ouvrir un monde, avant et après (31.12.2026). « Avant » : 0.1.4 (4f70b91) ; « 5 × 5 » : #373 seul ; « + barre » : #373 et #408.
+tools/mesure_ouverture.gd, 1280 × 720, fenêtre hors écran, 60 images par seconde au plus, trois versions en alternance, aucun autre Godot ouvert.
+Médianes de 3 passages (RTX 4070, qualité Équilibré) et de 2 passages (Radeon 610M, qualité Performance ; le processeur reste celui de ce PC, pas celui d'un PC bon marché).
+Toute la vue : secondes après la barre. Pause : la plus longue sans gagner 1 %. Écart : au pire, avec une vitesse constante. Images : sur les 7 s après la barre.
+
+RTX 4070, monde neuf       barre (s)   toute la vue (s)   plus grand saut (points)   pause (ms)   écart (points)   pire image (ms)   images de plus de 33 ms
+avant                        3,60           2,22                  28,1                  474             28                32                   0
+5 × 5                        2,86           3,33                  20,5                  385             18                42                   2
++ barre                      2,83           3,26                   4,4                  191              9                42                   4
+RTX 4070, monde rouvert
+avant                        1,77           2,13                  70,0                  487             57                17                   0
+5 × 5                        0,70           3,30                  70,0                  242             36                19                   0
++ barre                      0,71           3,30                   9,8                  125             11                19                   0
+
+Radeon 610M, monde neuf
+avant                        3,84           0,91                  31,1                  436             30                28                   0
+5 × 5                        2,72           2,08                  28,3                  415             18                36                   1
++ barre                      2,80           2,13                   4,4                  159              9                34                 0 ou 1
+Radeon 610M, monde rouvert
+avant                        1,88           0,86                  70,0                  356             56                17                   0
+5 × 5                        0,80           1,96                  70,0                  273             36                18                   0
++ barre                      0,82           2,03                   8,8                  120              9                18                   0
+
+Zones construites à la fin de la barre : 82 avant, 25 après (sur 289 avec la RTX, 169 avec la Radeon). Du clic à « tout est là » : 0,1 à 0,3 s de plus qu'avant ; on entre 0,8 à 1,1 s plus tôt.
+Pas mesurés : un gros monde très creusé, le Web dans un navigateur (sa barre attend toujours toute la vue).
