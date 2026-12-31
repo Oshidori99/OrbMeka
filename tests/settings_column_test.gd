@@ -10,7 +10,7 @@ const PAGES := {
 	"video": ["Écran", "Qualité", "Distances", "Herbe et ombres", "Images par seconde", "Animaux", "Lumière", "Carte", "Menus"],
 	"sound": ["Volumes", "Appareil", "Sous l'eau et en grotte"],
 	"controls": ["Souris", "Toutes les touches", "Mouvements", "Blocs", "Inventaire", "Vitesses", "Raccourcis", "Modes"],
-	"attributes": ["Saut", "Blocs", "Marche", "Courir", "Se baisser", "Voler", "Changer de vitesse", "Vue"],
+	"attributes": ["Saut", "Blocs", "Marche", "Courir", "Se baisser", "Voler", "Changer de vitesse", "Vue", "Entités"],
 }
 const CommandPanel = preload("res://scripts/menus/commands/command_panel.gd")
 const UiTheme = preload("res://scripts/menus/ui_theme.gd")
