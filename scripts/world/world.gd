@@ -474,13 +474,20 @@ func opening_progress(near_only: bool = false) -> float:
 func _ground_share(near_only: bool) -> float:
 	var built := 0
 	var wanted := 0
-	for column: Vector2i in shown_columns:
-		if near_only and _ring(column) > NEAR_REVEAL_ZONES:
-			continue
+	for column: Vector2i in _near_columns() if near_only else shown_columns.keys():
 		wanted += 1
 		if built_columns.has(column):
 			built += 1
 	return built / float(maxi(wanted, 1))
+
+# Zones affichées, à NEAR_REVEAL_ZONES au plus : sans parcourir toute la vue (4225 zones au plus) trois fois par image de la barre.
+func _near_columns() -> Array:
+	var near := []
+	for x in range(-NEAR_REVEAL_ZONES, NEAR_REVEAL_ZONES + 1):
+		for z in range(-NEAR_REVEAL_ZONES, NEAR_REVEAL_ZONES + 1):
+			if shown_columns.has(view_center + Vector2i(x, z)):
+				near.append(view_center + Vector2i(x, z))
+	return near
 
 # 0.1.4.1 (#408) : pour la barre (scripts/menus/loading_progress.gd) : l'étape en cours et sa part faite, d'après ce qui reste dans les files.
 var _most_left := 1

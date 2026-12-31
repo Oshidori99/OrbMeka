@@ -42,8 +42,14 @@ var _age := 0.0
 
 func _init(of: Node3D) -> void:
 	world = of
+	# Lues une fois : emmené loin d'un coup en forêt, des centaines d'arbres attendent encore (15 ms à chercher chaque colonne parmi eux).
+	var waiting := {}
+	for entry: Array in world.tree_queue:
+		waiting[entry[0]] = true
+	for column: Vector2i in world.detail_queue:
+		waiting[column] = true
 	for column: Vector2i in world.shown_columns:
-		if not _column_done(column):
+		if not world.built_columns.has(column) or waiting.has(column):
 			columns.append(column)
 	tiles = world.far_queue.duplicate()
 	if not is_done():
