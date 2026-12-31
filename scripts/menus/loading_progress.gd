@@ -9,10 +9,11 @@ enum {PLAN, SEED, ANIMALS, WORLD, GROUND, ARRIVAL, DETAILS}
 const COSTS := {PLAN: 120.0, SEED: 1700.0, ANIMALS: 130.0, WORLD: 90.0, GROUND: 230.0, ARRIVAL: 60.0, DETAILS: 130.0}
 # Web (et vieux PC) : toute la vue avant d'entrer (289 zones), et les shaders.
 const COSTS_WHOLE := {PLAN: 120.0, SEED: 1700.0, ANIMALS: 130.0, WORLD: 200.0, GROUND: 2600.0, ARRIVAL: 60.0, DETAILS: 1100.0}
-# Après une image qui a duré longtemps, elle rattrape son retard en plusieurs images : au plus CATCH_UP fois sa vitesse normale.
+# Après une image qui a duré longtemps, elle rattrape son retard en plusieurs images : au plus CATCH_UP fois sa vitesse normale, ou CATCH_PART de ce qui manque.
 const CATCH_UP := 2.5
+const CATCH_PART := 0.3
 const IMAGE_MS := 50.0
-# La vitesse de ce PC compte peu à peu : au début, celle de la dernière ouverture.
+# La vitesse de ce PC compte peu à peu : au début, celle de la dernière ouverture, lue sur la graine seulement (la première fois, le reste prépare aussi des shaders).
 const TRUST_MS := 150.0
 static var pace := 1.0
 
@@ -23,6 +24,8 @@ var _began := 0
 var _last := 0
 var _stage := -1
 var _stage_at := 0
+# Durée de chaque étape (ms).
+var spent: Dictionary = {}
 # Temps passé à attendre la copie des sauvegardes de partie (ms) : il ne dit rien de la vitesse du PC.
 var _waited := 0.0
 
@@ -49,6 +52,8 @@ func at(stage: int, share: float, copying := 0.0, now := Time.get_ticks_msec()) 
 		costs[SEED] = (COSTS_WHOLE if _whole else COSTS)[SEED]
 	if stage == WORLD and copying > 0.0:
 		_waited += passed
+	else:
+		spent[stage] = float(spent.get(stage, 0.0)) + passed
 	if share < 0.0:
 		share = minf((now - _stage_at) / maxf(costs[stage] * pace, 1.0), 0.95)
 	var done := 0.0
@@ -69,14 +74,18 @@ func at(stage: int, share: float, copying := 0.0, now := Time.get_ticks_msec()) 
 		return shown
 	var total := maxf(elapsed + left, 1.0)
 	var step := 100.0 / total * minf(passed, IMAGE_MS) * CATCH_UP
-	shown = maxf(shown, minf(minf(100.0 * elapsed / total, shown + step), 99.0))
+	var goal := 100.0 * elapsed / total
+	shown = maxf(shown, minf(minf(goal, shown + maxf(step, (goal - shown) * CATCH_PART)), 99.0))
 	return shown
 
 # Le monde est prêt.
 func finish(now := Time.get_ticks_msec()) -> float:
-	var whole := 0.0
-	for each: int in costs:
-		whole += costs[each]
-	pace = clampf((now - _began - _waited) / maxf(whole, 1.0), 0.3, 12.0)
+	spent[_stage] = float(spent.get(_stage, 0.0)) + float(now - _last)
+	var took := 0.0
+	var expected := 0.0
+	for each: int in [PLAN, SEED, ANIMALS]:
+		took += float(spent.get(each, 0.0))
+		expected += costs[each]
+	pace = clampf(took / maxf(expected, 1.0), 0.3, 12.0)
 	shown = 100.0
 	return shown

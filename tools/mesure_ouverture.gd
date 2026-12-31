@@ -121,6 +121,9 @@ func _open_once(app: Control, id: String, prefix: String, first: bool) -> void:
 	report(prefix + ".images", frames.size())
 	report(prefix + ".pires_images_ms", str(sorted.slice(-6).map(func(value): return snappedf(value, 0.1))))
 	_report_bar(prefix, bar, (end - start) / 1000.0)
+	# Durée réelle de chaque étape de la barre (loading_progress.gd, COSTS).
+	if app.get("loading_progress") != null:
+		report(prefix + ".barre.etapes_ms", str(app.loading_progress.spent))
 	var world: Node3D = app.active_world
 	if is_instance_valid(world):
 		world.perf_on = false
