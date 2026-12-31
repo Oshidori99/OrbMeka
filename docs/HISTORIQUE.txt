@@ -4,7 +4,7 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 === Thème « Enfin un jeu (presque) — Paramètres 6 : Sauvegarde et chargement » (0.1.4) ===
 
 0.1.4.1 — Entrer plus vite, et trier tes mondes
-- Ouvrir un monde (Windows) : tu y entres environ une seconde plus tôt. Un monde déjà ouvert une fois : 0,7 seconde de barre au lieu de 1,8 ; un monde neuf : 2,8 au lieu de 3,6 (mesuré sur un PC rapide). La barre attend seulement les 5 × 5 zones autour de toi (avant : 9 × 9). Le reste arrive ensuite, d'abord là où tu regardes, derrière une brume qui recule en 3 secondes environ.
+- Ouvrir un monde (Windows) : tu y entres environ une seconde plus tôt. Un monde déjà ouvert une fois : 0,7 seconde de barre au lieu de 1,8 ; un monde neuf : 2,8 au lieu de 3,6 (mesuré sur un PC rapide). La barre attend seulement les 5 × 5 zones autour de toi (avant : 9 × 9). Le reste arrive ensuite, d'abord là où tu regardes, derrière une brume qui recule en 3 secondes environ, plus longtemps dans un monde très creusé. Ton réglage de brouillard ne change pas.
 - Pendant la barre, plus rien ne bouge dans ton monde : ni toi, ni les animaux, ni l'eau, ni l'heure (avant : le monde vivait déjà derrière l'écran de chargement).
 - La barre de chargement avance à peu près à la même vitesse jusqu'à 100, sans jamais reculer (avant : elle sautait d'un coup, jusqu'à 70 points à la fin d'un monde déjà connu).
 - Sous terre : tu attends que la grotte où tu es soit construite (avant : tu pouvais passer à travers en arrivant).
