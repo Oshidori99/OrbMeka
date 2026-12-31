@@ -22,4 +22,10 @@ avant                        1,88           0,86                  70,0          
 + barre                      0,82           2,03                   8,8                  120              9                18                   0
 
 Zones construites à la fin de la barre : 82 avant, 25 après (sur 289 avec la RTX, 169 avec la Radeon). Du clic à « tout est là » : 0,1 à 0,3 s de plus qu'avant ; on entre 0,8 à 1,1 s plus tôt.
-Pas mesurés : un gros monde très creusé, le Web dans un navigateur (sa barre attend toujours toute la vue).
+
+Un seul passage par ligne, un autre Godot ouvert (à lire comme un ordre de grandeur) :
+Monde très creusé (200 zones autour du départ), RTX 4070, rouvert : barre 3,0 s avant, 1,5 s après ; toute la vue 8,2 s après la barre avant, 13,8 s après, la brume jusque-là
+(à 50 m au bout de 3,5 s). Du clic à « tout est là » : 11,2 s avant, 15,3 s après. Les zones creusées se font environ 20 par seconde en jeu, dans les deux versions.
+Rendu du Web, sur PC, monde neuf (toute la vue avant d'entrer, comme avant) : barre 4,2 s avant, 4,4 s après ; plus grand saut 23,8 puis 3,6 points ; plus longue pause 452 puis 455 ms.
+La toute première ouverture avec ce rendu : 10,3 s, dont 2,4 s à 99 % (pas comparée avec la version d'avant).
+Pas mesuré : le Web dans un vrai navigateur.
