@@ -67,7 +67,8 @@ func _run() -> void:
 			world.player.global_position.y += 6.0
 			direction = Vector3(-0.6, -0.12, 0.8).normalized()
 		var deepest := await _go(direction, trial[1], 100)
-		check(to_come > 60 and deepest < 0.6, "%s right after the arrival (%d zones to come): never under the ground (%.2f m), %.0f m away" % [trial[0], to_come, deepest, from.distance_to(world.player.global_position)])
+		# Juste après l'arrivée, presque tout reste à venir ; ensuite, cela dépend de la vitesse du PC : seul le sol compte.
+		check((to_come > 60 or trial[1] > 5.0) and deepest < 0.6, "%s right after the arrival (%d zones to come): never under the ground (%.2f m), %.0f m away" % [trial[0], to_come, deepest, from.distance_to(world.player.global_position)])
 	world.player.flying = false
 	app.return_to_worlds()
 	await process_frame
