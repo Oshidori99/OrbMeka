@@ -24,10 +24,11 @@ Suivi : GitHub Project https://github.com/users/Oshidori99/projects/10 (une mile
 - Décisions et corrections : dans des issues détaillées, titres clairs, avec leur **milestone** (la demander si on ne sait pas) et l'étiquette **`Jeu`** ou **`OrbMeka Bureau`** (les deux si elle touche les deux).
 - **Colonnes, à chaque début et fin de code**, sans qu'il le demande :
   - avant de coder (« vas-y » dit) : les issues de ce qu'on commence, et seulement elles, en **« In Progress »** (une tâche sans issue : la créer d'abord) ;
-  - à la fin ou dès qu'on s'arrête : finie = fermée, avec la version qui l'a faite, et **« Done »** ; commencée = **« À continuer »**, avec un commentaire (fait, reste) ; pas commencée = « Todo » ;
+  - à la fin ou dès qu'on s'arrête : codée, tests verts = **« À tester »**, encore ouverte, avec un commentaire (la version qui l'a faite, quoi essayer) ; commencée = **« À continuer »**, avec un commentaire (fait, reste) ; pas commencée = « Todo » ;
+  - après son essai (sa demande, 31.12) : il dit que c'est bon = fermée et **« Done »** ; il trouve un défaut = « À continuer ». Jamais fermée avant : elle quitterait « À tester » ;
   - « In Progress » = du code s'y écrit en ce moment : jamais une issue en pause, ne pas déplacer celles d'un autre chat.
   - `gh project item-edit --id <élément> --project-id PVT_kwHOB4-0YM4BnvaC --field-id PVTSSF_lAHOB4-0YM4BnvaCzhmSmj0 --single-select-option-id <colonne>` (élément : `gh project item-list 10 --owner Oshidori99 --limit 2000 --format json`) ;
-    colonnes : Todo f75ad846, In Progress 47fc9ee4, À continuer e5fac3ef, Done 98236657.
+    colonnes : Todo f75ad846, In Progress 47fc9ee4, À continuer e5fac3ef, À tester 882d4624, Done 98236657.
 - Garder l'ordre de ses onglets, par milestone : ne jamais déplacer les éléments ni changer leur tri.
 - **Au début de chaque session sur le PC**, sans qu'il le demande : `git pull` (sur `dev`), puis ajouter au Project les issues ouvertes qui n'y sont pas (`gh project item-add 10 --owner Oshidori99 --url <lien>`) et dire lesquelles en une ligne.
 - Il ne veut **ni fermer ni fusionner** #42, #139, #157, #94, #165, #176. Toujours ouvertes, comme rappel : #43 (optimisation) et #44 (sécurité).
@@ -178,7 +179,7 @@ Ne jamais lire, afficher ni demander la clé itch.io : il la met lui-même dans 
    **OrbMeka Bureau** : si un fichier qu'il emporte change, son numéro monte (desk.gd), avec ses points dans docs/BUREAU-HISTORIQUE.txt. Un fichier de plus chargé par le bureau : `tools/bureau_fichiers.gd -- --ecrire` (tests/bureau_export_test.gd).
 4. **Publier**, avec son oui : commit et push sur `dev`, Action Dev verte ; `git checkout main`, `git merge dev -m "X.Y.Z"`, `git tag vX.Y.Z` ; `git push origin dev vX.Y.Z` d'abord, puis `git push origin main` une fois la Release faite (sinon le lien
    « Télécharge OrbMeka Bureau » ne mène nulle part) ; revenir sur `dev`.
-5. Vérifier l'Action Build et la Release, y mettre les nouveautés de toutes les versions depuis la dernière (`gh release edit vX.Y.Z --notes-file <fichier>`), en gardant en premier la ligne « Windows : télécharge OrbMeka-Bureau.exe ». Fermer les issues.
+5. Vérifier l'Action Build et la Release, y mettre les nouveautés de toutes les versions depuis la dernière (`gh release edit vX.Y.Z --notes-file <fichier>`), en gardant en premier la ligne « Windows : télécharge OrbMeka-Bureau.exe ». Ne pas fermer les issues : elles attendent son essai dans « À tester ».
 6. Début d'une nouvelle série : lui rappeler de sauvegarder ses fichiers Blender (.blend).
 
 **OrbMeka Bureau seul**, avec son oui : numéro et notes, `dev` verte ; sur `main`, seulement docs/BUREAU-HISTORIQUE.txt, .github/workflows et tools/publier_bureau.py (README.md s'il a changé), jamais le code d'un jeu pas sorti ; push de `main`, puis
