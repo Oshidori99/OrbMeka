@@ -4,6 +4,7 @@ extends SceneTree
 const Essais = preload("res://tools/essais.gd")
 const Files = preload("res://scripts/launcher/safe_files.gd")
 const Settings = preload("res://scripts/menus/user_settings.gd")
+const Instances = preload("res://scripts/launcher/instances.gd")
 
 var checks := 0
 var failures := 0
@@ -98,6 +99,71 @@ func _run() -> void:
 					if line.contains("shell_open(") and not line.contains("shell_open(address)"):
 						left.append(name)
 	check(left.is_empty(), "every « Ouvrir le dossier » button goes through Files.show: " + ", ".join(left))
+	_check_links()
 	Essais.effacer("fichiers-surs")
 	print("RESULT: %d safe files checks, %d failures" % [checks, failures])
 	quit(1 if failures > 0 else 0)
+
+# {adresse: contenu} : rien ne doit changer, d'un côté du lien ni de l'autre.
+func all_in(place: String) -> Dictionary:
+	var result := {}
+	for name in DirAccess.get_files_at(place):
+		result[place.path_join(name)] = Files.text_of(place.path_join(name))
+	for name in DirAccess.get_directories_at(place):
+		result[place.path_join(name)] = "dossier"
+		if not DirAccess.open(place).is_link(name):
+			result.merge(all_in(place.path_join(name)))
+	return result
+
+# 0.1.4.1 (#531) : le dossier montré dans l'explorateur est le vrai, jamais le lien du launcher par où le jeu y entre.
+func _check_links() -> void:
+	var base := ProjectSettings.globalize_path(folder)
+	var home := base.path_join("OrbMeka-bureau/instances/Été & co - 100 %/Mon jeu")
+	var inside := "parametres/video/qualites/Nuit d'été"
+	Files.make_dirs(home.path_join(inside))
+	write("OrbMeka-bureau/instances/Été & co - 100 %/Mon jeu/instance.json", "{}")
+	write("OrbMeka-bureau/instances/Été & co - 100 %/Mon jeu/parametres/video/qualites/Vive.json", "{\"a\": 1}")
+	check(Files.real_folder(home) == home and not Files.show(home) and Files.asked == home, "no link on the way: the same address")
+	check(not Files.show("") and Files.asked.is_empty() and not Files.show(base.path_join("nulle part")) and Files.asked.is_empty(), "nothing is asked for a folder that is not there")
+	var link := base.path_join("OrbMeka/launcher/liens/ab12cd34/Godot/app_userdata/OrbMeka")
+	Files.make_dirs(link.get_base_dir())
+	Instances._link(link, home)
+	check(Instances._is_link(link) and FileAccess.file_exists(link.path_join("instance.json")), "(a link of the launcher)")
+	var before := all_in(base)
+	for part: String in ["", inside, "parametres/video/qualites", "parametres"]:
+		var by_link := link if part.is_empty() else link.path_join(part)
+		var real := home if part.is_empty() else home.path_join(part)
+		check(not Files.show(by_link) and Files.asked == real, "by the link: the real folder « %s »: %s" % [part, Files.asked])
+	# Le bouton des qualités vidéo (settings_qualities.gd), dans une instance ouverte par son lien ; il fait le dossier s'il n'y est pas encore.
+	var qualities: RefCounted = load("res://scripts/menus/video_qualities.gd").new(link.path_join("parametres/video/qualites"))
+	qualities.show("")
+	check(Files.asked == home.path_join("parametres/video/qualites"), "the button of the video qualities: " + Files.asked)
+	qualities.show("Nuit d'été")
+	check(Files.asked == home.path_join(inside), "and in one of their folders")
+	# Un lien derrière un autre (AppData sur un autre disque).
+	var other := base.path_join("autre disque")
+	Instances._link(other, base.path_join("OrbMeka"))
+	check(Files.real_folder(other.path_join("launcher/liens/ab12cd34/Godot/app_userdata/OrbMeka/parametres")) == home.path_join("parametres"), "a link behind another one")
+	check(Files.real_folder(other.path_join("launcher")) == base.path_join("OrbMeka/launcher"), "and the first one alone")
+	DirAccess.remove_absolute(other)
+	check(all_in(base) == before, "nothing written nor erased, on either side")
+	# Deux liens qui tournent en rond, et un lien vers rien : l'adresse d'aujourd'hui, et le programme ne reste pas bloqué.
+	var gone := base.path_join("parti")
+	Files.make_dirs(gone)
+	Instances._link(base.path_join("vers rien"), gone)
+	DirAccess.remove_absolute(gone)
+	check(Files.real_folder(base.path_join("vers rien")) == base.path_join("vers rien"), "a link that leads nowhere: today's address")
+	DirAccess.remove_absolute(base.path_join("vers rien"))
+	# La vraie adresse trop longue pour Windows : le lien, lui, s'ouvre encore.
+	var deep := home
+	while (deep + "/" + "x".repeat(30)).length() < 245:
+		deep = deep.path_join("x".repeat(30))
+	Files.make_dirs(deep)
+	Instances._link(base.path_join("court"), deep)
+	Files.make_dirs(base.path_join("court/yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"))
+	var far := base.path_join("court/yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy")
+	check(DirAccess.open(far) != null and Files.real_folder(far) == far, "too long once real: today's address, which opens")
+	DirAccess.remove_absolute(far)
+	DirAccess.remove_absolute(base.path_join("court"))
+	DirAccess.remove_absolute(link)
+	check(FileAccess.file_exists(home.path_join("instance.json")), "the links go alone")

@@ -13,12 +13,44 @@ static var patience := -1
 static func insist(opening: bool) -> void:
 	patience = OPENING if opening else -1
 
-# Un dossier dans l'explorateur. Jamais pendant un essai ou une capture (--script) : une fenêtre s'ouvrirait devant celui qui travaille sur le PC.
+# Un dossier dans l'explorateur, à sa vraie adresse. Jamais pendant un essai ou une capture (--script) : une fenêtre s'ouvrirait devant celui qui travaille sur le PC.
 static func show(path: String) -> bool:
+	asked = ""
 	var place := ProjectSettings.globalize_path(path)
-	if not place.is_absolute_path() or not DirAccess.dir_exists_absolute(place) or trying():
+	if not place.is_absolute_path() or not DirAccess.dir_exists_absolute(place):
 		return false
-	return OS.shell_open(place) == OK
+	asked = real_folder(place)
+	return not trying() and OS.shell_open(asked) == OK
+
+# Essais : l'adresse que show vient de demander ("" : aucune).
+static var asked := ""
+
+# 0.1.4.1 (#531) : le jeu entre dans une instance par un lien du launcher (OrbMeka/launcher/liens/…), et user:// en a l'adresse. La même, sans lien de Windows :
+# OrbMeka-bureau/instances/<nom>/… Seulement lue. Celle d'aujourd'hui si la vraie ne s'ouvre pas (disque débranché) ou dépasse LONGEST lettres : l'explorateur la refuse,
+# et le moteur, lui, l'ouvre sans rien dire.
+const LONGEST := 252
+
+static func real_folder(path: String) -> String:
+	var place := path
+	for time in range(8):
+		var next := _past_link(place)
+		if next == place or next.to_utf16_buffer().size() / 2 > LONGEST or DirAccess.open(next) == null:
+			break
+		place = next
+	return place
+
+# Le dernier lien de cette adresse, remplacé par le dossier où il mène.
+static func _past_link(path: String) -> String:
+	var above := path
+	while above != above.get_base_dir():
+		var dir := DirAccess.open(above.get_base_dir())
+		if dir != null and dir.is_link(above.get_file()):
+			var to := dir.read_link(above.get_file()).replace("\\", "/").trim_prefix("//?/").simplify_path()
+			if to.is_absolute_path() and to.to_lower() != above.to_lower():
+				var inside := path.substr(above.length() + 1)
+				return to if inside.is_empty() else to.path_join(inside)
+		above = above.get_base_dir()
+	return path
 
 static func trying() -> bool:
 	return "--script" in OS.get_cmdline_args() or "-s" in OS.get_cmdline_args()
