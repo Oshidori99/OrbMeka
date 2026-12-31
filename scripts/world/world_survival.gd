@@ -922,32 +922,48 @@ func use_orb() -> bool:
 # ses pieds si les poches sont pleines) et une deuxième posée au sol près du point de départ, en réserve. Aussi pour les
 # mondes de Survie d'avant 0.0.8.2, à leur première ouverture ; un monde ouvert en Créatif n'en reçoit jamais (pas au
 # changement de mode). Retenu dans joueur.json (« orbes_depart »).
+# 0.1.4.1 (#530, choix de l'utilisateur) : completing : un monde mis à jour reçoit son inventaire à cet instant : seulement ce qui manque pour en avoir START_ORBS
+# avec celles qu'il ramène (avant : toujours deux de plus). La marque de l'ancien monde ne dit rien : ouvert en Créatif, il la porte sans avoir reçu d'orbe.
+const START_ORBS := 2
 var start_orbs_given := false
 
-func give_start_orbs() -> int:
+func give_start_orbs(completing := false) -> int:
 	if start_orbs_given:
 		return 0
 	start_orbs_given = true
 	if not survival() or not is_instance_valid(ground):
 		return 0
+	var missing := START_ORBS - (_orbs_here() if completing else 0)
+	if missing <= 0:
+		return 0
 	var orb := {"objet": ReturnOrb.ID}
-	var given := 0
-	var placed := false
-	for index in Inventory.POCKETS:
-		if inventory.item("bar", index).is_empty() and inventory.usable("bar", index):
-			inventory.put("bar", index, Inventory.single(orb))
-			placed = not inventory.item("bar", index).is_empty()
-			if placed:
-				break
-	if not placed:
-		ground.drop(orb, player.global_position + Vector3.UP, player.global_position, _rest_height, 0.2)
-	given += 1
+	# Une seule manque : la première est celle qu'on ramène, la neuve attend en réserve.
+	if missing > 1:
+		var placed := false
+		for index in Inventory.POCKETS:
+			if inventory.item("bar", index).is_empty() and inventory.usable("bar", index):
+				inventory.put("bar", index, Inventory.single(orb))
+				placed = not inventory.item("bar", index).is_empty()
+				if placed:
+					break
+		if not placed:
+			ground.drop(orb, player.global_position + Vector3.UP, player.global_position, _rest_height, 0.2)
 	var reserve := spawn_position() + ReturnOrb.RESERVE_OFFSET
 	ground.drop(orb, reserve + Vector3.UP * 0.5, reserve, _rest_height, 0.0)
-	given += 1
 	inventory_unsaved = true
 	objects_dirty = true
-	return given
+	return missing
+
+# Les orbes de retour qu'on a ici : mains, poches, sacs (portés, ou enlevés pleins) et par terre.
+func _orbs_here() -> int:
+	var total: int = ground.entries.filter(func(entry: Dictionary) -> bool: return ReturnOrb.is_orb(entry.item)).size()
+	var cells: Array = Inventory.stored_bags.values().reduce(func(all: Array, slots: Array) -> Array: return all + slots, [])
+	for area: String in ["bar", "sac"]:
+		cells.append_array(range(inventory.size_of(area)).map(func(index: int) -> Dictionary: return inventory.item(area, index)))
+	for value: Dictionary in cells:
+		if ReturnOrb.is_orb(value):
+			total += Inventory.count(value)
+	return total
 
 # Mange le fruit en main ; rend les points regagnés.
 func eat_held() -> int:

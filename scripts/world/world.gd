@@ -103,7 +103,7 @@ func _ready() -> void:
 	_give_carried(saved_player)
 	# 0.0.8.2 (#231) : orbes de retour du début (Survie, une fois par monde ; ouvert en Créatif : jamais).
 	start_orbs_given = saved_player.get("orbes_depart", false) == true or game_mode != Inventory.SURVIVAL
-	give_start_orbs()
+	give_start_orbs(_carried_waits)
 	# 0.0.8.57 (2,5 kg par case de main, 5 kg à deux) : dans une partie d'avant, ce qui ne tient plus dans les mains est
 	# posé aux pieds du joueur (rien n'est perdu).
 	var spilled := inventory.hands_overflow()
@@ -159,6 +159,7 @@ func _give_carried(saved_player: Dictionary) -> void:
 			notebook_reminder.visible = not notebook_opened
 		carried_given = true
 		_carried_waits = true
+		gift_at = maxf(gift_at, WorldUpdate.gift_time(carried))
 		inventory_unsaved = true
 		objects_dirty = true
 		_notify(WorldUpdate.told(carried, left))

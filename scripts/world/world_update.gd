@@ -1,8 +1,8 @@
 extends RefCounted
 # « Mettre à jour ce monde » (0.1.4, #260, demande de l'utilisateur) : un nouveau monde, dans la génération d'aujourd'hui, avec l'inventaire d'un ancien.
 # L'ancien monde n'est JAMAIS changé : rien ici n'écrit, ne renomme ni n'efface chez lui (world_store.gd : read_json met de côté un fichier abîmé, il ne sert
-# donc pas ici). Le carnet de route et la fiche des animaux viennent aussi (choix de l'utilisateur, 30.12) ; ni les constructions et le terrain creusé (#261), ni la
-# carte et ses repères, ni les animaux eux-mêmes.
+# donc pas ici). Le carnet de route et la fiche des animaux viennent aussi (choix de l'utilisateur, 30.12), et l'attente du cadeau de Nekoshi (0.1.4.1, #530) ; ni les
+# constructions et le terrain creusé (#261), ni la carte et ses repères, ni les animaux eux-mêmes. Orbes de retour : world_survival.gd, give_start_orbs.
 # - à la création (world_catalog.gd : carrying) : read, puis CARRIED_FILE écrit dans le nouveau dossier, avant son monde.json ;
 # - à la première ouverture (world.gd) : waiting, give, puis done une fois objets.json et joueur.json enregistrés.
 const Inventory = preload("res://scripts/items/inventory.gd")
@@ -14,7 +14,7 @@ const Files = Store.Files
 
 # L'inventaire qui attend dans le nouveau monde : {"format", "inventaire": comme dans joueur.json, "mode": celui de l'ancien monde, "sacs_contenus": comme dans
 # objets.json, "en_plus": objets sans case, "inconnus": combien ne sont pas venus, "carnet": {"cases", "vu", "ouvert", "animaux": les rencontres}, "vient_de": {"id",
-# "nom", "version"}}.
+# "nom", "version"}, "cadeau_reel": le dernier cadeau de Nekoshi, s'il y en a eu un}.
 const CARRIED_FILE := "inventaire-repris.json"
 # Dans joueur.json : cet inventaire a été donné (jamais deux fois).
 const GIVEN := "inventaire_repris"
@@ -23,6 +23,8 @@ const APART_FILE := "objets-inconnus.json"
 # Dans monde.json et la liste, pour toujours : le monde d'où celui-ci vient, {"id", "nom", "version", "date"} (pour #522). Un double et une copie la gardent.
 const FROM := "vient_de"
 const FORMAT := 1
+# L'heure réelle du dernier cadeau, le même nom que dans joueur.json (« brioche »).
+const GIFT := "cadeau_reel"
 
 # La table de conversion : ce qui a changé de nom ou disparu, version par version. « avant » : pour un monde joué en dernier avant cette version-là (ou on ne sait
 # pas) ; « epais » : ce qu'il devient à partir de THICK cm. Rien d'autre n'a disparu depuis la 0.0.7.2 (vérifié le 30.12.2026, dans tout l'historique).
@@ -84,6 +86,8 @@ static func read(item: Dictionary, folder: String) -> Dictionary:
 		return {"error": HELD % item.name if objects.has("held") else DAMAGED % [item.name, Store.OBJECTS_FILE]}
 	result.merge({"inventaire": converted.inventaire, "sacs_contenus": converted.sacs_contenus, "en_plus": converted.en_plus, "inconnus": converted.apart.size(), "apart": converted.apart})
 	result.carnet = _book(data, item.name)
+	if gift_time(data.get("brioche")) > 0.0:
+		result[GIFT] = gift_time(data.brioche)
 	result.bare = _count(result) == 0 and converted.apart.is_empty()
 	result.book = not result.carnet.cases.is_empty() or not result.carnet.animaux.is_empty()
 	return result
@@ -101,6 +105,11 @@ static func _book(data: Dictionary, from: String) -> Dictionary:
 	var ticks: Variant = data.get("carnet")
 	return {"cases": ticks.filter(func(id: Variant) -> bool: return id is String) if ticks is Array else [], "vu": Store.is_true(data.get("carnet_vu")),
 		"ouvert": Store.is_true(data.get("carnet_ouvert", not data.is_empty())), "animaux": met}
+
+# Le dernier cadeau de Nekoshi, d'après « brioche » de joueur.json ou l'inventaire qui attend (0.1.4.1, #530) ; 0 : jamais, ou illisible.
+static func gift_time(saved: Variant) -> float:
+	var at: Variant = saved.get(GIFT) if saved is Dictionary else null
+	return float(at) if (at is float or at is int) and is_finite(at) else 0.0
 
 # Combien de cases viennent.
 static func _count(carried: Dictionary) -> int:
@@ -264,7 +273,7 @@ static func write(item: Dictionary, from: String, to: String) -> String:
 	var carried := read(item, from)
 	if carried.has("error"):
 		return carried.error
-	if carried.bare and not carried.book:
+	if carried.bare and not carried.book and not carried.has(GIFT):
 		return ""
 	var apart: Array = carried.apart
 	for only_here: String in ["apart", "bare", "book"]:
