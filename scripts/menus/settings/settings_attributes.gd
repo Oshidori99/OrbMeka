@@ -26,9 +26,18 @@ Première action immédiate ; un délai plus court accélère la répétition."]
 	"Voler": {"keys": ["fly_forward", "fly_side", "fly_back", "fly_run_forward", "fly_run_side", "fly_run_back", "fly_up", "fly_down"], "groups": {"Normal": ["fly_forward", "fly_side", "fly_back"], "Rapide": ["fly_run_forward", "fly_run_side", "fly_run_back"], "Monter et descendre": ["fly_up", "fly_down"]}, "help": ["", "Vitesses en vol, et en volant vite.", "En vol (touche de Contrôles, Espace deux fois par défaut) : vitesse dans chaque direction, en volant vite (touche Courir, Ctrl par défaut (Maj sur le Web), avec son mode), et pour monter (touche Sauter) ou descendre (touche Se baisser). Pas de gravité en vol."]},
 	"Changer de vitesse": {"keys": ["speed_up_rate", "speed_down_rate"], "help": ["", "↑ ↓ + touche : les barres de Marche, Courir, Se baisser, Voler et Blocs bougent ; ⌫ : par défaut.", "↑ ou ↓ maintenue avec A (ou seule) : toutes les barres de déplacement (marche, course, baissé, vol) ; avec W : Marche et Se baisser ; avec Ctrl : Courir et voler vite ; avec clic gauche ou droit : les intervalles de casse ou de pose (mode développeur seulement). Les barres bougent en direct et restent comme ça. Chacune s'arrête au bord du rouge dans un monde par défaut, au bout en mode développeur. ⌫ + la même touche : ces barres par défaut ; ⌫ deux fois : toutes. Rapidités : % de la valeur par défaut gagnés ou perdus par seconde."]},
 	"Vue": {"keys": ["eye_height"], "help": ["", "Hauteur de la vue, en blocs.", "Hauteur des yeux au-dessus des pieds, en blocs : 1 = vue à un bloc du sol, 2 = à deux blocs. Deux décimales possibles (ex. 1,9 ou 2,15)."]},
+	# 0.1.4.1 (#528)
+	"Entités": {"keys": ["animal_touch", "animal_come", "animal_attack"], "help": ["", "Distances avec les animaux, dans ce monde.", "Distances avec les animaux, dans ce monde.
+100 % : la distance normale de chaque espèce."]},
 }
 const ATTRIBUTE_IMAGES := {"Saut": "reglage_saut", "Blocs": "reglage_blocs", "Marche": "reglage_marche", "Courir": "reglage_courir", "Se baisser": "reglage_baisser",
-	"Voler": "reglage_voler", "Changer de vitesse": "reglage_vitesses", "Vue": "reglage_vue"}
+	"Voler": "reglage_voler", "Changer de vitesse": "reglage_vitesses", "Vue": "reglage_vue", "Entités": "reglage_entites"}
+# Sous chaque réglage des animaux : ce qu'il change, avec une image.
+const ENTITY_NOTES := {
+	"animal_touch": ["frapper", "Frapper, caresser, nourrir : jusqu'à cette distance."],
+	"animal_come": ["balle_fibres", "Quand tu tiens leur nourriture, une balle ou une pelote."],
+	"animal_attack": ["res://assets/ui/animaux/rat_demon.png", "D'où les animaux hostiles te voient. En Paix, aucun n'attaque."],
+}
 
 func _build_attributes_section(parent: Node) -> void:
 	# En pause dans un monde par défaut (0.0.3.9) : au-dessus des barres, une proposition de passer le monde en mode
@@ -56,6 +65,8 @@ func _build_attributes_section(parent: Node) -> void:
 	reach_notes = {Catalog.GAME_SURVIVAL: _setting_note("break_reach_survival", REACH_NOTES.base, "reglage_survie"), Catalog.GAME_CREATIVE: _setting_note("break_reach", REACH_NOTES.base, "reglage_blocs")}
 	for mode: String in reach_notes:
 		reach_notes[mode].get_parent().move_child(reach_notes[mode], 0)
+	for key: String in ENTITY_NOTES:
+		_setting_note(key, ENTITY_NOTES[key][1], ENTITY_NOTES[key][0])
 	# 0.0.8.101 : chaque monde a ses attributs.
 	_explanation(parent, ["", "Propres au monde ouvert.", "En partie : propres à ce monde (rouge : mode développeur seulement). Hors partie : repris par les anciens mondes en mode développeur. Champ vide : défaut."])
 	parent.get_child(-1).theme_type_variation = "OrbNote"
@@ -218,7 +229,7 @@ func _show_attributes_gate(confirming: bool) -> void:
 mais la mention « mode développeur utilisé » est irréversible (Informations du monde)."
 		attributes_gate_cancel.grab_focus()
 	else:
-		attributes_gate_text.text = "Mode par défaut : marcher, courir, se baisser et la hauteur des yeux se règlent un peu (jamais dans le rouge) ; les distances (Blocs), librement.
+		attributes_gate_text.text = "Mode par défaut : marcher, courir, se baisser et la hauteur des yeux se règlent un peu (jamais dans le rouge) ; les distances (Blocs, Entités), librement.
 Pour tout régler, passez ce monde en mode développeur."
 	_refresh_attribute_limits()
 

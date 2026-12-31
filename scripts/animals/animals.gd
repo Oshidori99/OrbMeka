@@ -474,6 +474,10 @@ var observer_look := Vector3.ZERO
 var observer_speed := 0.0
 # 0.0.9.59 : sa vitesse avec sa direction (à plat, m/s), pour les sphères qui visent là où il va.
 var observer_motion := Vector2.ZERO
+# 0.1.4.1 (#528) : Paramètres, Attributs, Entités (world_animals.gd set_animal_options) : part de la distance de chaque espèce, 1 : la sienne. come_share : d'où
+# il vient vers la nourriture en main, une balle, la pelote ; attack_share : d'où un hostile voit le joueur.
+var come_share := 1.0
+var attack_share := 1.0
 # Rencontres (joueur.json « animaux ») : espèce → compteurs (meeting_entry).
 var meetings: Dictionary = {}
 var view: Node3D
@@ -1121,7 +1125,11 @@ func _think(animal: Animal, family: Family, night: bool) -> void:
 	# 0.0.9.3 : sauf s'il accepte le joueur (caractère) : il reste, le regarde, et vient tout près s'il tient ce qu'il aime.
 	animal.accepted = false
 	if observer_active and absf(animal.position.y - observer.y) < 6.0:
-		animal.accepted = distance < float(info.calm_at) and accepts(animal, family)
+		# 0.1.4.1 (#528) : ce qu'il aime, vu de plus loin que d'habitude : il ose de là.
+		var calm_at := float(info.calm_at)
+		if come_share > 1.0 and likes(family, observer_holds):
+			calm_at = maxf(calm_at, food_reach(info))
+		animal.accepted = distance < calm_at and accepts(animal, family)
 		_notice(animal, family, distance)
 		var limit: float = float(info.flee_crouched) if observer_quiet else float(info.flee_at)
 		# 0.0.9.12 (#333) : Céleste : les célestes ne fuient jamais le joueur.
@@ -1136,14 +1144,14 @@ func _think(animal: Animal, family: Family, night: bool) -> void:
 			pass
 		elif animal.accepted:
 			var calm_now: bool = not moving and not animal.airborne and not animal.leaping and animal.state != Species.SLEEP and animal.state != Species.EAT
-			if calm_now and likes(family, observer_holds) and distance < float(info.get("beg_at", float(info.flee_at) * BEG_REACH)) and distance > BEG_DISTANCE + 0.4:
+			if calm_now and likes(family, observer_holds) and distance < food_reach(info) and distance > BEG_DISTANCE + 0.4:
 				if _greet(animal, family, distance):
 					return
 			# 0.0.9.8 (#60) : Brioche vient de lui-même se frotter au joueur qui reste tranquille près de lui.
 			if calm_now and bool(info.get("purrs", false)) and animal.time_left <= 0.0 and _come_rub(animal, family, distance):
 				return
 			# 0.0.9.4 : ce qu'il aime, posé par terre devant lui : il va le manger.
-			if calm_now and animal.time_left <= 0.0 and not ground_food.is_empty() and _go_to_food(animal, family):
+			if calm_now and animal.time_left <= 0.0 and not ground_food.is_empty() and distance < float(info.calm_at) and _go_to_food(animal, family):
 				return
 			if calm_now and distance < limit and animal.time_left <= 0.0:
 				_idle(animal, Species.REST, rng.randf_range(2.0, 4.0))
@@ -2011,10 +2019,14 @@ func sight_of(animal: Animal, family: Family) -> float:
 	var info := family.info
 	var sight := float(info.get("aggro", 8.0))
 	if animal.state == Species.SLEEP:
-		return float(info.get("aggro_asleep", sight * 0.4))
-	if observer_quiet:
-		return float(info.get("aggro_crouched", sight * 0.65))
-	return sight
+		sight = float(info.get("aggro_asleep", sight * 0.4))
+	elif observer_quiet:
+		sight = float(info.get("aggro_crouched", sight * 0.65))
+	return _seen_from(info, sight)
+
+# 0.1.4.1 (#528) : « Ils t'attaquent ». Toujours sous la distance où il abandonne (chase) : sinon, il se fâcherait et se calmerait sans arrêt.
+func _seen_from(info: Dictionary, sight: float) -> float:
+	return minf(sight * attack_share, maxf(float(info.get("chase", ANGER_REACH)) - 1.0, sight))
 
 # Toute la famille se fâche (ceux qui dormaient se réveillent), chacun avec un petit décalage (pas tous ensemble).
 func _rouse(seen_by: Animal, family: Family, call := true) -> void:
@@ -2088,7 +2100,7 @@ func _fish_think(animal: Animal, family: Family) -> void:
 	var in_water := _in_its_water(family)
 	if in_water:
 		_notice(animal, family, distance)
-		if animal.angry <= 0.0 and observer_vulnerable and distance < float(info.get("aggro", 9.0)):
+		if animal.angry <= 0.0 and observer_vulnerable and distance < _seen_from(info, float(info.get("aggro", 9.0))):
 			_rouse(animal, family)
 	if animal.angry > 0.0:
 		if distance > float(info.get("chase", ANGER_REACH)):
@@ -2505,6 +2517,10 @@ func _notice(animal: Animal, family: Family, distance: float) -> void:
 		animal.approached_at = clock
 		var entry := meeting_entry(family.species)
 		entry.approches = int(entry.approches) + 1
+
+# D'où il voit ce qu'il aime dans la main du joueur (0.1.4.1, #528 : « Ils viennent vers toi »).
+func food_reach(info: Dictionary) -> float:
+	return float(info.get("beg_at", float(info.flee_at) * BEG_REACH)) * come_share
 
 # Il a vu ce qu'il aime : il vient attendre tout près, devant le joueur. Faux s'il n'y a pas de chemin.
 func _greet(animal: Animal, family: Family, distance: float) -> bool:
@@ -2950,6 +2966,15 @@ func play(animal: Animal, family: Family, toy: Vector3) -> bool:
 		voiced.emit(animal, family, "joue")
 	return true
 
+# 0.1.4.1 (#528) : il voit la pelote de plus loin que PLAY_REACH : s'il accepte le joueur, il vient d'abord devant lui. Vrai : il vient.
+func lure(animal: Animal, family: Family) -> bool:
+	if animal.airborne or animal.leaping or animal.away > 0.0 or animal.dying > 0.0 or animal.angry > 0.0 or animal.toy > TOY_NONE or animal.tree != null or still_eating(animal) or not animal.state in [Species.REST, Species.WATCH, Species.WALK, Species.BOUND, Species.EAT, Species.RUB] or not accepts(animal, family):
+		return false
+	var me := Vector2(observer.x, observer.z)
+	if animal.state in [Species.WALK, Species.BOUND] and animal.target.distance_to(me) < BEG_DISTANCE + 1.0:
+		return true
+	return _greet(animal, family, Vector2(animal.position.x, animal.position.z).distance_to(me))
+
 # Celui qui joue (« plays ») le plus près de « at », à moins de « reach » m : [animal, famille] ou [].
 func player_near(at: Vector3, reach: float) -> Array:
 	var best := []
@@ -3101,7 +3126,7 @@ func _wants_ball(animal: Animal, family: Family) -> bool:
 	if not animal.state in [Species.REST, Species.WATCH, Species.WALK, Species.EAT, Species.RUB]:
 		return false
 	var plays: Dictionary = family.info.plays
-	if absf(ball_at.y - animal.position.y) > 3.0 or Vector2(ball_at.x - animal.position.x, ball_at.z - animal.position.z).length() > float(plays.reach):
+	if absf(ball_at.y - animal.position.y) > 3.0 or Vector2(ball_at.x - animal.position.x, ball_at.z - animal.position.z).length() > float(plays.reach) * come_share:
 		return false
 	if _friend(animal, family):
 		return true
@@ -3136,7 +3161,7 @@ func _ball_chase(animal: Animal, family: Family) -> bool:
 	var goal := Vector2(ball_at.x, ball_at.z)
 	var gap := here.distance_to(goal)
 	var moving := animal.state == Species.WALK or animal.state == Species.BOUND
-	if absf(ball_at.y - animal.position.y) > 3.0 or gap > float(plays.reach) + 10.0:
+	if absf(ball_at.y - animal.position.y) > 3.0 or gap > float(plays.reach) * come_share + 10.0:
 		_toy_end(animal)
 		return false
 	# Un autre l'a prise : il s'arrête à côté et le regarde jouer ; il repart si la balle file de nouveau.

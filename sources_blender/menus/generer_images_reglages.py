@@ -501,12 +501,25 @@ def img_vue():
     plate("Reflet", frame, oval(-0.17, 0.18, 0.1, 0.1), 0.28, 0.02, "blanc", 0.0)
 
 
+def img_entites():
+    # Une tête d'animal, de face : deux oreilles, deux yeux, un museau.
+    frame = facing()
+    for side in (-1, 1):
+        plate("Oreille%d" % side, frame, [(side * 0.86, 1.08), (side * 0.16, 0.6), (side * 0.9, 0.02)], -0.05, 0.3, "orange", 0.08)
+        plate("Dedans%d" % side, frame, [(side * 0.74, 0.86), (side * 0.36, 0.58), (side * 0.74, 0.3)], 0.25, 0.05, "encre", 0.0)
+    plate("Tete", frame, oval(0.0, -0.12, 0.98, 0.84), 0.0, 0.42, "orange", 0.16)
+    plate("Museau", frame, oval(0.0, -0.46, 0.5, 0.38), 0.38, 0.14, "blanc", 0.05)
+    plate("Nez", frame, oval(0.0, -0.3, 0.17, 0.12), 0.52, 0.08, "encre", 0.02)
+    for side in (-1, 1):
+        plate("Oeil%d" % side, frame, oval(side * 0.42, 0.06, 0.13, 0.17), 0.42, 0.06, "encre", 0.0)
+
+
 ORDRE = ["monde", "generaux", "video", "controles", "personnage", "attributs", "aide",
          "partie", "jour_nuit",
          "son", "textes", "survie", "mondes",
          "ecran", "fenetre", "plein_ecran", "basculer", "qualite", "distances", "herbe_ombres", "images_seconde", "animaux", "lumiere", "carte", "menus",
          "souris", "touches", "mouvements", "blocs", "inventaire", "vitesses", "raccourcis", "modes",
-         "saut", "marche", "courir", "baisser", "voler", "vue"]
+         "saut", "marche", "courir", "baisser", "voler", "vue", "entites"]
 
 _studio = studio()
 _studio.eevee.taa_render_samples = 24  # assez pour une image réduite quatre fois

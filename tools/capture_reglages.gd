@@ -1,7 +1,7 @@
 extends SceneTree
 # 0.1.4 : captures des nouveaux réglages (#129, #156, #197) et des qualités vidéo du joueur (#488), en sombre puis en clair.
 # Fenêtre hors écran, sans clavier ni souris (jamais capturée), réglages et mondes d'essai :
-#   & '<Godot>' --path . --position 20000,20000 --resolution 1280x720 --script res://tools/capture_reglages.gd -- <dossier> <reglages ou qualites> [taille du texte]
+#   & '<Godot>' --path . --position 20000,20000 --resolution 1280x720 --script res://tools/capture_reglages.gd -- <dossier> <reglages, qualites ou entites> [taille du texte]
 const Essais = preload("res://tools/essais.gd")
 const Catalog = preload("res://scripts/world/world_catalog.gd")
 const Settings = preload("res://scripts/menus/user_settings.gd")
@@ -74,6 +74,28 @@ func _shoot_reglages(app: Control) -> void:
 	app.set_world_game_mode(Catalog.GAME_SURVIVAL)
 	app.settings_message.text = ""
 	await shot("distance-modification-survie")
+	app.return_to_worlds()
+
+# 0.1.4.1 (#528) : Attributs, Entités et Blocs, dans un monde en Créatif puis en Survie, et hors partie.
+func _shoot_entites(app: Control) -> void:
+	app.show_page("settings")
+	app.show_settings_section("attributes")
+	app.show_settings_page("Entités")
+	await shot("entites-hors-partie")
+	var world: Dictionary = app.catalog.create_world("Animaux", "7")
+	app.catalog.set_game_mode(world.id, Catalog.GAME_CREATIVE)
+	app.open_world(world.id)
+	app.active_world.player.set_physics_process(false)
+	app.pause_game()
+	app.show_page("settings")
+	app.show_settings_section("attributes")
+	app.show_settings_page("Entités")
+	await shot("entites")
+	app.show_settings_page("Blocs")
+	await shot("distances-creatif")
+	app.set_world_game_mode(Catalog.GAME_SURVIVAL)
+	app.settings_message.text = ""
+	await shot("distances-survie")
 	app.return_to_worlds()
 
 func _shoot_qualites(app: Control) -> void:

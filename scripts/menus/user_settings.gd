@@ -19,6 +19,10 @@ const SPECS := {
 	"place_reach": {"label": "Poser en Créatif", "unit": "m", "default": 20.0, "min": 1.0, "max": 20.0},
 	"break_reach_survival": {"label": "Casser en Survie", "unit": "m", "default": 5.0, "min": 1.0, "max": 20.0},
 	"place_reach_survival": {"label": "Poser en Survie", "unit": "m", "default": 5.0, "min": 1.0, "max": 20.0},
+	# 0.1.4.1 (#528) : les animaux. animal_touch : frapper, caresser, nourrir ; les deux autres : part de la distance de chaque espèce (100 % : la sienne).
+	"animal_touch": {"label": "Toucher", "unit": "m", "default": 5.0, "min": 1.0, "max": 20.0},
+	"animal_come": {"label": "Ils viennent vers toi", "unit": "%", "default": 100.0, "min": 25.0, "max": 300.0},
+	"animal_attack": {"label": "Ils t'attaquent", "unit": "%", "default": 100.0, "min": 25.0, "max": 300.0},
 	"walk_forward": {"label": "Avancer", "unit": "m/s", "default": ORIGINAL_WALK_SPEED, "min": 1.0, "max": 12.0},
 	"walk_side": {"label": "Avancer de côté", "unit": "m/s", "default": ORIGINAL_WALK_SPEED, "min": 1.0, "max": 12.0},
 	"walk_back": {"label": "Reculer", "unit": "m/s", "default": ORIGINAL_WALK_SPEED, "min": 1.0, "max": 12.0},
@@ -308,7 +312,7 @@ const FORMER_SKINS := {"boy": "light", "girl": "brown", "man": "dark", "woman": 
 # Personnages d'avant 0.0.3.23 remplacés : l'ancien Garçon et l'ancienne Fille (≈ 14 ans) deviennent ceux de 14 ans.
 const FORMER_CHARACTERS := {"boy": "boy14", "girl": "girl14"}
 # Attributs du joueur : par défaut dans un monde par défaut, réglables en mode développeur.
-const ATTRIBUTE_KEYS := ["jump_height", "jump_speed", "fall_gravity", "place_ms", "break_ms", "break_reach", "place_reach", "break_reach_survival", "place_reach_survival", "walk_forward", "walk_side", "walk_back", "crouch_forward", "crouch_side", "crouch_back", "crouch_gravity", "run_forward", "run_side", "run_back", "fly_forward", "fly_side", "fly_back", "fly_run_forward", "fly_run_side", "fly_run_back", "fly_up", "fly_down", "speed_up_rate", "speed_down_rate", "eye_height"]
+const ATTRIBUTE_KEYS := ["jump_height", "jump_speed", "fall_gravity", "place_ms", "break_ms", "break_reach", "place_reach", "break_reach_survival", "place_reach_survival", "animal_touch", "animal_come", "animal_attack", "walk_forward", "walk_side", "walk_back", "crouch_forward", "crouch_side", "crouch_back", "crouch_gravity", "run_forward", "run_side", "run_back", "fly_forward", "fly_side", "fly_back", "fly_run_forward", "fly_run_side", "fly_run_back", "fly_up", "fly_down", "speed_up_rate", "speed_down_rate", "eye_height"]
 # Un fichier par menu de Paramètres (0.0.3.6), nommé d'après le menu, dans user://parametres/ ; rangés par thème dans une instance (settings_files.gd).
 # (Windows : %APPDATA%\Godot\app_userdata\OrbMeka\). L'ancien settings.json (avant 0.0.3.6)
 # n'est que lu, pour reprendre les réglages, si aucun de ces fichiers n'existe encore.
@@ -1030,10 +1034,10 @@ static func default_values() -> Dictionary:
 # Une valeur hors de la plage permise est ramenée à son bord (repasser en mode par défaut : pile à la limite acceptable).
 const NORMAL_KEYS := ["walk_forward", "walk_side", "walk_back", "run_forward", "run_side", "run_back", "crouch_forward", "crouch_side", "crouch_back", "eye_height"]
 const NORMAL_SPAN := 0.1
-# 0.1.4 (#129), 0.1.4.1 (#528, choix de l'utilisateur) : la distance de modification, à part en Survie et en Créatif : toute la barre, dans tous
+# 0.1.4 (#129), 0.1.4.1 (#528, choix de l'utilisateur) : la distance de modification, à part en Survie et en Créatif, et les animaux : toute la barre, dans tous
 # les mondes. Celle qui sert dans le mode du monde est dans world_values, sous le nom d'avant (REACH_KEYS).
 const REACH_KEYS := ["break_reach", "place_reach"]
-const FREE_KEYS := ["break_reach", "place_reach", "break_reach_survival", "place_reach_survival"]
+const FREE_KEYS := ["break_reach", "place_reach", "break_reach_survival", "place_reach_survival", "animal_touch", "animal_come", "animal_attack"]
 # Jusqu'à la 0.1.4, attributs.json disait 5 m sans que le joueur l'ait choisi : lu comme jamais réglé. Un vrai 5 m se note dans REACH_CHOSEN ; la distance de
 # départ ne s'écrit pas : une version d'avant y retrouve ses 5 m.
 const OLD_REACH := 5.0

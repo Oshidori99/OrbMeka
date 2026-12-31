@@ -5,6 +5,7 @@ extends SceneTree
 const Essais = preload("res://tools/essais.gd")
 const Settings = preload("res://scripts/menus/user_settings.gd")
 const Catalog = preload("res://scripts/world/world_catalog.gd")
+const MenuImages = preload("res://scripts/menus/menu_images.gd")
 var checks := 0
 var failures := 0
 
@@ -80,6 +81,43 @@ func _check_reach(app: Control, settings: RefCounted) -> void:
 	check(player.break_reach == 9.0 and player.place_reach == 20.0, "a world set before: kept in Creative, the other at 20 m")
 	app.set_world_game_mode(Catalog.GAME_SURVIVAL)
 	check(player.break_reach == 5.0 and player.place_reach == 5.0, "and 5 m in Survival")
+	app.return_to_worlds()
+
+# 0.1.4.1 (#528) : « Entités » : trois réglages gardés avec le monde, les mêmes en Survie et en Créatif.
+func _check_entities(app: Control, settings: RefCounted) -> void:
+	var keys := ["animal_touch", "animal_come", "animal_attack"]
+	check(app.ATTRIBUTE_CATEGORIES["Entités"].keys == keys and MenuImages.texture(app.ATTRIBUTE_IMAGES["Entités"]) != null and keys.all(func(key: String) -> bool: return app.setting_resets[key].get_parent().get_parent().get_child(app.setting_resets[key].get_parent().get_index() + 1).get_child(0).texture != null), "Entités: three settings, its own image, one for each setting")
+	check(app.ATTRIBUTE_IMAGES.values().count(app.ATTRIBUTE_IMAGES["Entités"]) == 1 and app.ATTRIBUTE_IMAGES["Entités"] != "reglage_animaux", "an image no other menu has")
+	var world: Dictionary = app.catalog.create_world("Animaux", "7")
+	app.catalog.set_game_mode(world.id, Catalog.GAME_SURVIVAL)
+	var other: Dictionary = app.catalog.create_world("Autre", "7")
+	app.open_world(world.id)
+	app.pause_game()
+	app.pause_settings_button.pressed.emit()
+	app.settings_tabs.attributes.pressed.emit()
+	app.show_settings_page("Entités")
+	var now := func() -> Array:
+		var game = app.active_world
+		return [game.animal_touch, game.animals.come_share, game.animals.attack_share]
+	check(now.call() == [5.0, 1.0, 1.0] and keys.all(func(key: String) -> bool: return app.setting_sliders[key].editable and app.setting_sliders[key].is_visible_in_tree() and app.setting_sliders[key].get_meta("no_red")), "a default world: 5 m, 100 %, 100 %, free")
+	app.setting_sliders.animal_touch.value = 8.0
+	app.setting_sliders.animal_come.value = 250.0
+	app.setting_fields.animal_attack.text = "25"
+	app.apply_user_settings()
+	check(now.call() == [8.0, 2.5, 0.25] and app.catalog.find_world(world.id).attributes == {"animal_touch": 8.0, "animal_come": 250.0, "animal_attack": 25.0}, "used at once, saved with the world")
+	app.set_world_game_mode(Catalog.GAME_CREATIVE)
+	check(now.call() == [8.0, 2.5, 0.25], "Creative: the same")
+	app.setting_fields.animal_come.text = "301"
+	check(not app.apply_user_settings() and settings.values.animal_come == 250.0, "beyond 300 %: refused")
+	app.return_to_worlds()
+	check(keys.all(func(key: String) -> bool: return settings.values[key] == Settings.default_of(key)), "out of the world: at their start again")
+	app.open_world(other.id)
+	check(now.call() == [5.0, 1.0, 1.0], "another world keeps its own")
+	app.return_to_worlds()
+	app.open_world(world.id)
+	check(now.call() == [8.0, 2.5, 0.25], "reopened: the same distances")
+	app.reset_category("Entités")
+	check(now.call() == [5.0, 1.0, 1.0] and app.catalog.find_world(world.id).attributes.is_empty(), "the category reset")
 	app.return_to_worlds()
 
 func write(path: String, data: Dictionary) -> void:
@@ -211,6 +249,7 @@ func _run() -> void:
 	var copy: Dictionary = app.catalog.duplicate_world(fresh.id)
 	check(copy.get("attributes", {}).has("walk_back"), "a copy keeps the attributes")
 	_check_reach(app, settings)
+	_check_entities(app, settings)
 	_check_attribute_file()
 	root.remove_child(app)
 	app.queue_free()

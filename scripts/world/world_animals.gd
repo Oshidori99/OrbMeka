@@ -216,16 +216,32 @@ static func strike_damage(item: Dictionary) -> int:
 			return DAMAGE_WEAPON
 	return DAMAGE_HANDS
 
+# 0.1.4.1 (#528) : « Toucher » (Paramètres, Attributs, Entités) : jusqu'où on frappe, caresse et nourrit.
+var animal_touch: float = PlayerScript.REACH
+
 # Un animal est-il visé, à portée de coup (le clic gauche le frappe au lieu de creuser) ?
 func animal_in_reach() -> bool:
-	return animals != null and is_instance_valid(player) and not aimed_animal(player.get_target()).is_empty()
+	return animals != null and is_instance_valid(player) and not touched_animal(player.get_target()).is_empty()
+
+# 0.1.4.1 (#528) : l'animal visé plus loin que « Toucher », là où le geste (casser ; for_right : poser) irait derrière lui ; {} sinon.
+func animal_too_far(for_right := false) -> Dictionary:
+	if animals == null or not is_instance_valid(player):
+		return {}
+	var reach: float = player.place_reach if for_right else player.break_reach
+	if reach <= animal_touch:
+		return {}
+	var seen := _animal_ahead(player.get_target(), reach)
+	return seen if not seen.is_empty() and seen.distance > animal_touch else {}
+
+func say_animal_too_far() -> void:
+	_notify("Trop loin : %s m au plus." % str(snappedf(animal_touch, 0.1)).replace(".", ","))
 
 # Le coup part : à l'impact (delay s plus tard), il touche avec ce qu'on tient à ce moment-là. 0.0.9.46 (#397) : l'animal
 # visé au clic, s'il est encore devant et à portée, même s'il a bougé ; sinon, celui qu'on vise à l'impact.
 func strike_animal_later(delay: float) -> void:
 	if animals == null or not is_instance_valid(player):
 		return
-	var aimed := aimed_animal(player.get_target())
+	var aimed := touched_animal(player.get_target())
 	if delay <= 0.0:
 		_strike_aimed_animal(aimed)
 	else:
@@ -241,7 +257,7 @@ func still_in_reach(aimed: Dictionary) -> bool:
 	var from: Vector3 = player.camera.global_position
 	var body: Vector3 = aimed.animal.position + (Vector3.ZERO if AnimalSpecies.swims(aimed.family.info) else Vector3.UP * float(aimed.family.info.height) * aimed.animal.size * 0.5)
 	var distance := from.distance_to(body)
-	if distance > player.break_reach + STRIKE_MARGIN:
+	if distance > animal_touch + STRIKE_MARGIN:
 		return false
 	if distance > 0.05 and (body - from).dot(-player.camera.global_transform.basis.z) < STRIKE_CONE * distance:
 		return false
@@ -253,7 +269,7 @@ func still_in_reach(aimed: Dictionary) -> bool:
 func _strike_aimed_animal(aimed: Dictionary = {}) -> void:
 	if animals == null or not is_instance_valid(player) or death_open:
 		return
-	var seen := aimed if still_in_reach(aimed) else aimed_animal(player.get_target())
+	var seen := aimed if still_in_reach(aimed) else touched_animal(player.get_target())
 	if seen.is_empty():
 		return
 	hit_animal(seen.animal, seen.family, strike_damage(inventory.held()), player.global_position)
@@ -409,8 +425,11 @@ var animal_brush := ""
 # 0 et les défauts : au-dessus de 0, les animaux tout près se figeraient).
 func set_animal_options(values: Dictionary) -> void:
 	animal_options = values.duplicate()
+	animal_touch = float(values.get("animal_touch", PlayerScript.REACH))
 	if animals == null:
 		return
+	animals.come_share = float(values.get("animal_come", 100.0)) / 100.0
+	animals.attack_share = float(values.get("animal_attack", 100.0)) / 100.0
 	var web := is_compat()
 	var near_max := roundi(float(values.get("animals_near", Animals.NEAR_ZONES_WEB if web else Animals.NEAR_ZONES)))
 	var far_max := roundi(float(values.get("animals_far", Animals.FAR_EXTRA_WEB if web else Animals.FAR_EXTRA)))
@@ -769,7 +788,7 @@ func feed_aimed_animal() -> bool:
 		compass_next(0, true)
 		return true
 	var held := str(inventory.held().get("objet", ""))
-	var seen := aimed_animal(player.get_target())
+	var seen := touched_animal(player.get_target())
 	# 0.0.9.8 (#60) : main vide, sur Brioche : une caresse (il se frotte et ronronne, ou il s'éloigne).
 	# 0.0.9.10 (#60, 2e partie) : tous les célestes (l'écureuil aussi) ; le son vient du signal « voiced ». Brioche, très
 	# en confiance : un cadeau, toutes les 12 heures réelles au plus (_try_gift).
@@ -788,6 +807,9 @@ func feed_aimed_animal() -> bool:
 		# 0.0.9.36 (#364) : le bras agite la pelote devant lui, tant qu'on continue.
 		if is_instance_valid(player.hand_view):
 			player.hand_view.clock.loop("agiter", PELOTE_WAVE)
+		# 0.1.4.1 (#528) : vu de plus loin : il vient d'abord devant nous.
+		if player_cat.animal.position.distance_to(player.camera.global_position) > PlayerScript.REACH and animals.lure(player_cat.animal, player_cat.family):
+			return true
 		if not animals.play(player_cat.animal, player_cat.family, player_cat.animal.position + Vector3.UP * 0.2):
 			show_choice("%s n'a pas envie de jouer pour l'instant." % str(player_cat.family.info.name))
 		return true
@@ -804,6 +826,12 @@ func feed_aimed_animal() -> bool:
 		if not shy.is_empty():
 			show_choice("%s a peur : accroupi, doucement, ou J pour la poser par terre." % str(shy.family.info.name))
 			play_ui("refus")
+			return true
+	# 0.1.4.1 (#528) : celui qu'on voulait nourrir ou caresser est trop loin : rien ne se pose derrière lui.
+	if seen.is_empty():
+		var far := animal_too_far(true)
+		if not far.is_empty() and (Animals.likes(far.family, held) or held.is_empty() and bool(far.family.info.get("pet", false))):
+			say_animal_too_far()
 			return true
 	if seen.is_empty() or not Animals.likes(seen.family, held):
 		return false
@@ -839,7 +867,7 @@ func start_caress(animal, family) -> void:
 	animal_gesture.start("caresse", animal, family, animals.pet_ok(animal, family), caress_animal.bind(animal, family))
 
 # 0.0.9.23 (#380) : un animal qui joue à la pelote (Brioche), devant soi (cône de 35° de chaque côté) et à portée de
-# pelote (Animals.PLAY_REACH) ; {"animal", "family"} ou {} : il est petit, le viser tout juste n'est pas nécessaire.
+# pelote (Animals.PLAY_REACH ; #528 : selon « Ils viennent vers toi ») ; {"animal", "family"} ou {} : il est petit, le viser tout juste n'est pas nécessaire.
 func pelote_animal_near() -> Dictionary:
 	if animals == null or not is_instance_valid(player) or player.camera == null:
 		return {}
@@ -853,7 +881,7 @@ func pelote_animal_near() -> Dictionary:
 		for animal in family.members:
 			var offset: Vector3 = animal.position + Vector3.UP * 0.2 - eye
 			var gap := offset.length()
-			if gap < Animals.PLAY_REACH + 0.5 and gap < best_gap and offset.normalized().dot(ahead) > 0.82 and float(animal.dying) <= 0.0 and animal.away <= 0.0 and not animals.inside(animal, family):
+			if gap < Animals.PLAY_REACH * animals.come_share + 0.5 and gap < best_gap and offset.normalized().dot(ahead) > 0.82 and float(animal.dying) <= 0.0 and animal.away <= 0.0 and not animals.inside(animal, family):
 				best = {"animal": animal, "family": family}
 				best_gap = gap
 	return best
@@ -1096,8 +1124,12 @@ func _update_pelote(delta: float) -> void:
 	if animals == null or Pelote.ball_at == Vector3.INF or Pelote.ball_speed < PELOTE_SPEED or str(inventory.held().get("objet", "")) != "pelote":
 		return
 	# 0.0.9.34 (#380) : le plus proche de ceux qui jouent (Nekoshi, un écureuil, un renard).
-	var found: Array = animals.player_near(Pelote.ball_at, Animals.PLAY_REACH)
+	var found: Array = animals.player_near(Pelote.ball_at, Animals.PLAY_REACH * animals.come_share)
 	if found.is_empty():
+		return
+	# 0.1.4.1 (#528) : « Ils viennent vers toi » au-dessus de 100 % : il vient d'abord assez près.
+	if found[0].position.distance_to(Pelote.ball_at) > Animals.PLAY_REACH:
+		animals.lure(found[0], found[1])
 		return
 	animals.play(found[0], found[1], Pelote.ball_at)
 
@@ -1331,12 +1363,21 @@ func _take_cache(cache: Dictionary) -> bool:
 	_grab_gesture({"objet": "feuilles"}, cache.at)
 	return true
 
-# Animal visé (son nom s'affiche) : devant ce que touche le regard, à portée de main ; {} sinon.
+# Animal visé (son nom s'affiche) : devant ce que touche le regard, à portée de main ; {} sinon. 0.1.4.1 (#528) : aussi plus loin que « Toucher ».
 func aimed_animal(hit: Dictionary) -> Dictionary:
+	return _animal_ahead(hit, maxf(player.break_reach, animal_touch)) if is_instance_valid(player) else {}
+
+# 0.1.4.1 (#528) : celui qu'on peut frapper, caresser ou nourrir (« Toucher »).
+func touched_animal(hit: Dictionary) -> Dictionary:
+	return _animal_ahead(hit, animal_touch)
+
+# hit : ce que touche le regard, jusqu'à la portée du joueur ; plus loin, il faut regarder encore (jamais à travers le sol ou un arbre).
+func _animal_ahead(hit: Dictionary, reach: float) -> Dictionary:
 	if animals == null or not is_instance_valid(player) or player.camera == null:
 		return {}
+	if hit.is_empty() and reach > maxf(player.break_reach, player.place_reach):
+		hit = player.get_target(reach)
 	var from: Vector3 = player.camera.global_position
-	var reach: float = player.break_reach
 	if not hit.is_empty() and hit.get("position") is Vector3:
 		reach = minf(reach, from.distance_to(hit.position))
 	return animals.animal_on_ray(from, -player.camera.global_transform.basis.z, reach)

@@ -1202,7 +1202,11 @@ func step_breaking(delta: float, active: bool, button_held: bool) -> bool:
 		return false
 	return _break_once()
 
+# 0.1.4.1 (#528) : le clic vise un animal : rien ne se creuse ni ne se coupe derrière lui (step_work), le temps du coup suivant.
+var _on_animal := false
+
 func _break_once() -> bool:
+	_on_animal = false
 	# 0.0.8.67 : le coup de ce qu'on tient (pioche, hache, main nue) ; clic maintenu : l'outil se relève entre deux coups.
 	# Pendant un travail compté en coups (abattre, creuser en Survie), c'est le monde qui donne le rythme (swing).
 	# 0.0.8.83 : une arme : un coup entier à la fois (clic maintenu : un autre dès que le bras est revenu), un souffle
@@ -1221,9 +1225,16 @@ func _break_once() -> bool:
 	# 0.1.2.6 (#370) : c'est la case « Frapper » du pinceau.
 	var gentle: bool = not gesture.frappe
 	var at_animal: bool = not gentle and is_instance_valid(world) and world.has_method("animal_in_reach") and world.animal_in_reach()
-	if at_animal:
+	# 0.1.4.1 (#528) : visé plus loin que « Toucher » : on le dit, et rien ne se creuse derrière lui non plus.
+	var too_far: bool = not gentle and not at_animal and is_instance_valid(world) and world.has_method("animal_too_far") and not world.animal_too_far().is_empty()
+	_on_animal = at_animal or too_far
+	if _on_animal:
 		# Un coup sur l'animal : le clic court ne ramasse pas ce qui est derrière lui.
 		_break_pressed_at = 0
+	if too_far:
+		world.say_animal_too_far()
+		if not armed() and not striking:
+			return false
 	if (armed() and not gentle) or at_animal or striking:
 		var now := Time.get_ticks_msec() / 1000.0
 		if now < _weapon_ready_at:
@@ -1449,7 +1460,7 @@ func step_work(delta: float, active: bool, breaking_held: bool) -> bool:
 		update_gesture(false, breaking_held)
 	# 0.0.8.83 : une arme en main : le clic gauche frappe seulement (rien ne se creuse, ne se coupe ni ne s'arrache) ; 0.1.2.6 : un
 	# pinceau sans « Frapper » travaille quand même, à mains nues.
-	var working_held: bool = breaking_held and not (armed() and gesture.frappe) and not _strayed
+	var working_held: bool = breaking_held and not (armed() and gesture.frappe) and not _strayed and not _on_animal
 	# Mode fixé (essais) : tout est permis, comme avant le pinceau ; sinon, seulement le geste de la cible.
 	var fixed := _fixed_mode >= 0
 	var sort := gesture_sort(gesture)
@@ -2277,10 +2288,10 @@ func track_fall() -> void:
 	else:
 		fall_top = maxf(fall_top, position.y)
 
-func get_target() -> Dictionary:
+func get_target(least := 0.0) -> Dictionary:
 	var origin := camera.global_position
-	# Rayon jusqu'à la plus grande portée ; chaque action vérifie ensuite la sienne.
-	var query := PhysicsRayQueryParameters3D.create(origin, origin - camera.global_transform.basis.z * maxf(break_reach, place_reach))
+	# Rayon jusqu'à la plus grande portée ; chaque action vérifie ensuite la sienne. least : au moins jusque-là (un animal, plus loin : world_animals.gd).
+	var query := PhysicsRayQueryParameters3D.create(origin, origin - camera.global_transform.basis.z * maxf(least, maxf(break_reach, place_reach)))
 	query.exclude = [get_rid()]
 	# 0.1.4 (#129) : jamais à travers un sol visible (world_terrain.gd, seen_target).
 	if is_instance_valid(world) and world.has_method("seen_target"):
