@@ -969,14 +969,14 @@ var create_attribute_wish: Dictionary = {}
 var create_free := false
 
 # Attributs du monde créé : en mode développeur, tous ceux voulus ; en mode par défaut, ramenés au bord du blanc. 0.1.4 (#129, #260) : la distance de modification
-# reste avec le monde, même en Survie, où 5 m servent (user_settings.gd : world_values).
+# reste avec le monde, dans les deux modes de jeu (user_settings.gd : FREE_KEYS).
 func create_world_attributes() -> Dictionary:
 	var developer := create_mode == Catalog.MODE_DEVELOPER
 	var result := {}
 	for key in create_attribute_wish:
 		if not key in UserSettings.ATTRIBUTE_KEYS:
 			continue
-		var value := UserSettings.clamp_attribute(key, float(create_attribute_wish[key]), developer, true)
+		var value := UserSettings.clamp_attribute(key, float(create_attribute_wish[key]), developer)
 		if not is_equal_approx(value, UserSettings.default_of(key)):
 			result[key] = value
 	return result

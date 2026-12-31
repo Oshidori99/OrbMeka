@@ -67,7 +67,7 @@ Défaut : %s · %s à %s" % [spec.label, spec.unit, default_text, UserSettings.f
 	slider.value_changed.connect(func(value: float):
 		# 0.0.8.101 : en mode par défaut, le curseur s'arrête au bord du rouge.
 		if attribute and is_instance_valid(active_world):
-			var clamped := UserSettings.clamp_attribute(key, value, active_world.developer_mode, _in_creative())
+			var clamped := UserSettings.clamp_attribute(key, value, active_world.developer_mode)
 			if not is_equal_approx(clamped, value):
 				slider.set_value_no_signal(clamped)
 				value = clamped
@@ -237,9 +237,6 @@ func _set_choice(key: String, option: String) -> void:
 		_refresh_named()
 
 func _set_default(key: String) -> void:
-	# 0.1.4 (#129) : grisée en Survie, la portée gardée pour le Créatif aussi (« Tout réinitialiser »).
-	if key in UserSettings.REACH_KEYS and is_instance_valid(active_world) and settings.world_attributes_active and _shown_value(key) != settings.values[key]:
-		settings.values[key] = UserSettings.default_of(key)
 	if UserSettings.CHOICES.has(key):
 		_set_choice(key, UserSettings.choice_default(key))
 	else:
@@ -249,7 +246,7 @@ func _set_default(key: String) -> void:
 		if UserSettings.RANGES.has(key):
 			_set_default(UserSettings.RANGES[key].start)
 
-# 0.1.4 : une phrase juste sous la ligne d'un réglage, avec une image. text : comme _explanation.
+# 0.1.4 : une phrase juste sous la ligne d'un réglage, avec une image (un nom de menu_images.gd, ou une adresse). text : comme _explanation.
 func _setting_note(key: String, text: Variant, image := "") -> HBoxContainer:
 	var line: Control = setting_resets[key].get_parent()
 	var note := HBoxContainer.new()
@@ -258,7 +255,7 @@ func _setting_note(key: String, text: Variant, image := "") -> HBoxContainer:
 	line.get_parent().move_child(note, line.get_index() + 1)
 	if not image.is_empty():
 		var picture := TextureRect.new()
-		picture.texture = MenuImages.texture(image)
+		picture.texture = load(image) if image.begins_with("res://") else MenuImages.texture(image)
 		picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		picture.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -304,15 +301,9 @@ const ATTRIBUTE_TRACK_HEIGHT := 8.0
 func _attribute_developer() -> bool:
 	return not is_instance_valid(active_world) or active_world.developer_mode
 
-# 0.1.4 (#129) : la distance de modification se règle dans un monde en Créatif.
+# 0.1.4 (#129) : la distance de modification qui sert dépend du mode de jeu.
 func _in_creative() -> bool:
 	return is_instance_valid(active_world) and active_world.game_mode == Catalog.GAME_CREATIVE
-
-# Ce que montre un champ : le réglage ; en Survie, les portées qui servent vraiment (5 m), pas celles gardées pour le Créatif.
-func _shown_value(key: String) -> float:
-	if key in UserSettings.REACH_KEYS and is_instance_valid(active_world):
-		return UserSettings.clamp_attribute(key, settings.values[key], active_world.developer_mode, _in_creative())
-	return settings.values[key]
 
 # 0.0.8.102 (l'utilisateur : « sur les côtés c'est rouge, à l'intérieur couleur normale ») : la barre d'un attribut n'a
 # plus sa piste ni son remplissage habituels (orange à gauche du curseur) ; une piste dessinée derrière elle
@@ -413,7 +404,7 @@ func _add_setting_category(parent: Node, category: String, data: Dictionary) -> 
 
 func _fill_settings() -> void:
 	for key in setting_fields:
-		setting_fields[key].text = UserSettings.field_text(key, _shown_value(key))
+		setting_fields[key].text = UserSettings.field_text(key, settings.values[key])
 		_sync_slider(key)
 	for key in choice_buttons:
 		_set_choice(key, settings.values[key])
@@ -449,7 +440,7 @@ func _autosave_quality(preset: bool) -> void:
 # En changeant de page : une saisie refusée (« abc ») ne reste pas cachée, elle bloquerait l'enregistrement de tout le reste.
 func _restore_fields() -> void:
 	for key in setting_fields:
-		setting_fields[key].text = UserSettings.field_text(key, _shown_value(key))
+		setting_fields[key].text = UserSettings.field_text(key, settings.values[key])
 		shown_texts[key] = setting_fields[key].text
 		_sync_slider(key)
 	if settings_message.text == settings.last_error:

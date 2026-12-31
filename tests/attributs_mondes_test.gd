@@ -20,11 +20,15 @@ func check(ok: bool, label: String) -> void:
 		failures += 1
 		push_error("FAIL: " + label)
 
-# 0.1.4 (#129) : la distance de modification : 1 à 20 m en Créatif et en mode développeur, 5 m en Survie ; le choix du Créatif n'est pas perdu.
+func note(app: Control, mode: String) -> String:
+	return app.reach_notes[mode].get_child(-1).text
+
+# 0.1.4 (#129), 0.1.4.1 (#528) : la distance de modification, à part en Survie (5 m) et en Créatif (20 m), de 1 à 20 m dans tous les mondes.
 func _check_reach(app: Control, settings: RefCounted) -> void:
 	for key: String in Settings.REACH_KEYS:
-		check(Settings.clamp_attribute(key, 12.0, false) == 5.0 and Settings.clamp_attribute(key, 12.0, false, true) == 12.0 and Settings.clamp_attribute(key, 50.0, false, true) == 20.0 and Settings.clamp_attribute(key, 12.0, true) == 12.0, "%s: free in Creative and developer mode, 5 m in Survival" % key)
-	check(Settings.clamp_attribute("jump_height", 5.0, false, true) == Settings.clamp_attribute("jump_height", 5.0, false), "Creative opens nothing else")
+		check(Settings.default_of(key) == 20.0 and Settings.default_of(key + "_survival") == 5.0, "%s: 20 m in Creative, 5 m in Survival" % key)
+	for key: String in Settings.FREE_KEYS:
+		check(key in Settings.ATTRIBUTE_KEYS and [false, true].all(func(developer: bool) -> bool: return Settings.clamp_attribute(key, 0.2, developer) == Settings.SPECS[key].min and Settings.clamp_attribute(key, 900.0, developer) == Settings.SPECS[key].max), "%s: the whole bar in every world, never beyond" % key)
 	var world: Dictionary = app.catalog.create_world("Distance", "7")
 	app.catalog.set_game_mode(world.id, Catalog.GAME_CREATIVE)
 	app.open_world(world.id)
@@ -33,36 +37,80 @@ func _check_reach(app: Control, settings: RefCounted) -> void:
 	app.pause_settings_button.pressed.emit()
 	app.settings_tabs.attributes.pressed.emit()
 	app.show_settings_page("Blocs")
-	check(player.break_reach == 5.0 and app.setting_sliders.break_reach.editable and not app.setting_sliders.break_ms.editable and app.setting_sliders.break_reach.get_meta("no_red"), "Creative world: 5 m at first, the two distances can be set, not the rest")
-	check(app.reach_note.get_child(-1).text == app.REACH_NOTES.creative and app.attributes_gate_text.text.contains("distance de modification"), "and the page says so")
-	app.setting_sliders.break_reach.value = 12.0
+	var bars: Array = [app.setting_sliders.break_reach, app.setting_sliders.place_reach, app.setting_sliders.break_reach_survival, app.setting_sliders.place_reach_survival]
+	check(player.break_reach == 20.0 and player.place_reach == 20.0 and bars.all(func(bar: HSlider) -> bool: return bar.editable and bar.get_meta("no_red") and bar.min_value == 1.0 and bar.max_value == 20.0) and not app.setting_sliders.break_ms.editable, "Creative world: 20 m at first, the four distances can be set, not the rest")
+	check(note(app, "creative") == app.REACH_NOTES.used and note(app, "survival") == app.REACH_NOTES.waiting and app.reach_notes.creative.is_visible_in_tree(), "and the page says which one is used")
+	check(not app.catalog.find_world(world.id).get("attributes", {}).has("break_reach"), "never set: nothing saved with the world")
+	bars[0].value = 12.0
 	app.setting_fields.place_reach.text = "8"
+	bars[3].value = 7.0
 	app.apply_user_settings()
-	check(player.break_reach == 12.0 and player.place_reach == 8.0 and float(app.catalog.find_world(world.id).attributes.break_reach) == 12.0, "used at once, saved with the world")
+	var saved: Dictionary = app.catalog.find_world(world.id).attributes
+	check(player.break_reach == 12.0 and player.place_reach == 8.0 and saved == {"break_reach": 12.0, "place_reach": 8.0, "place_reach_survival": 7.0}, "used at once, saved with the world under the names of before (%s)" % saved)
 	app.show_settings_section("world")
 	app.set_world_game_mode(Catalog.GAME_SURVIVAL)
+	check(player.break_reach == 5.0 and player.place_reach == 7.0, "Survival, without leaving the world: its own distances at once")
 	app.show_settings_section("attributes")
 	app.show_settings_page("Blocs")
-	check(player.break_reach == 5.0 and player.place_reach == 5.0 and app.setting_fields.break_reach.text == Settings.number_text(5.0) and app.setting_sliders.break_reach.value == 5.0, "Survival: 5 m, shown too")
-	check(not app.setting_sliders.break_reach.editable and not app.setting_fields.place_reach.editable and app.setting_resets.break_reach.disabled and app.reach_note.get_child(-1).text == app.REACH_NOTES.survival and app.reach_note.is_visible_in_tree(), "greyed, and why")
-	app.setting_sliders.walk_forward.value = 5.2
-	check(player.break_reach == 5.0 and is_equal_approx(player.walk_forward, 5.2) and settings.values.break_reach == 12.0, "another attribute changed there: the Creative choice is kept")
+	check(bars.all(func(bar: HSlider) -> bool: return bar.editable) and bars[0].value == 12.0 and app.setting_fields.break_reach.text == Settings.number_text(12.0) and app.setting_fields.break_reach_survival.text == Settings.number_text(5.0), "both pairs still shown and free")
+	check(note(app, "survival") == app.REACH_NOTES.used and note(app, "creative") == app.REACH_NOTES.waiting, "the note follows")
+	bars[2].value = 3.0
+	check(player.break_reach == 3.0 and settings.values.break_reach == 12.0, "changed in Survival: used at once, the Creative one is kept")
 	app.return_to_worlds()
 	app.open_world(world.id)
 	player = app.active_world.player
-	check(player.break_reach == 5.0 and player.place_reach == 5.0, "reopened in Survival: 5 m")
+	check(player.break_reach == 3.0 and player.place_reach == 7.0, "reopened in Survival: the same distances")
 	app.set_world_game_mode(Catalog.GAME_CREATIVE)
 	check(player.break_reach == 12.0 and player.place_reach == 8.0, "Creative again: the chosen distances are back")
-	# Mode développeur en Survie : comme avant ; retour au mode par défaut : 5 m.
-	app.set_world_game_mode(Catalog.GAME_SURVIVAL)
+	# Mode développeur, puis retour : rien ne bouge.
 	app.confirm_game_developer_mode()
-	check(player.break_reach == 12.0 and app.setting_sliders.break_reach.editable and app.reach_note.get_child(-1).text == app.REACH_NOTES.developer, "developer mode: free in Survival too, as before")
 	app.return_game_default_mode()
-	check(player.break_reach == 5.0, "default mode, Survival: 5 m again")
+	check(player.break_reach == 12.0 and settings.values.break_reach_survival == 3.0, "developer mode and back: nothing lost")
+	app.reset_category("Blocs")
+	check(player.break_reach == 20.0 and settings.values.break_reach_survival == 5.0 and settings.values.place_reach_survival == 5.0, "the category reset: 20 m and 5 m")
+	bars[0].value = 9.0
+	bars[2].value = 9.0
 	app.reset_all_settings()
-	app.set_world_game_mode(Catalog.GAME_CREATIVE)
-	check(player.break_reach == 5.0 and settings.values.break_reach == 5.0, "everything reset: the kept distance too")
+	check(player.break_reach == 20.0 and settings.values.break_reach_survival == 5.0 and app.catalog.find_world(world.id).attributes.is_empty(), "everything reset: both")
 	app.return_to_worlds()
+	# Un monde d'une version d'avant, déjà réglé : sa valeur en Créatif, 5 m en Survie.
+	app.catalog.set_attributes(world.id, {"break_reach": 9.0})
+	app.open_world(world.id)
+	player = app.active_world.player
+	check(player.break_reach == 9.0 and player.place_reach == 20.0, "a world set before: kept in Creative, the other at 20 m")
+	app.set_world_game_mode(Catalog.GAME_SURVIVAL)
+	check(player.break_reach == 5.0 and player.place_reach == 5.0, "and 5 m in Survival")
+	app.return_to_worlds()
+
+func write(path: String, data: Dictionary) -> void:
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_string(JSON.stringify(data))
+	file.close()
+
+# attributs.json et les versions jusqu'à la 0.1.4 : elles y écrivent toujours une portée, 5 m quand le joueur n'a rien choisi, et gardent ce qu'elles ne
+# connaissent pas (_with_unknown).
+func _check_attribute_file() -> void:
+	var base := Essais.du_test("attributs_mondes").path_join("portees.json")
+	var path: String = Settings.new(base).file_path("attributes")
+	write(path, {"break_reach": 5.0, "place_reach": 12.0, "walk_forward": 7.0})
+	var settings := Settings.new(base)
+	check(settings.values.break_reach == 20.0 and settings.values.place_reach == 12.0 and settings.values.walk_forward == 7.0 and settings.values.break_reach_survival == 5.0 and settings.load_notice.is_empty(), "file of an older version: 5 m nobody chose becomes 20 m, a chosen distance stays")
+	settings.values.place_reach = 5.0
+	settings.values.break_reach_survival = 8.0
+	check(settings.save_values(), "saved")
+	var written: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+	check(not written.has("break_reach") and written.place_reach == 5.0 and written.break_reach_survival == 8.0, "20 m is not written: an older version finds its 5 m again")
+	check(Settings.new(base).values == settings.values, "5 m really chosen in Creative: read again as 5 m")
+	# Une version d'avant l'ouvre et enregistre : ses 5 m partout, le reste gardé.
+	written.break_reach = 5.0
+	write(path, written)
+	check(Settings.new(base).values == settings.values, "after an older version in between: the same distances")
+	written.place_reach = 14.0
+	write(path, written)
+	settings = Settings.new(base)
+	check(settings.values.place_reach == 14.0 and settings.save_values() and not JSON.parse_string(FileAccess.get_file_as_string(path)).has(Settings.REACH_CHOSEN), "changed there: that choice wins")
+	for menu: String in Settings.FILES:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(settings.file_path(menu)))
 
 func _run() -> void:
 	root.size = Vector2i(1280, 720)
@@ -162,7 +210,8 @@ func _run() -> void:
 	check(Catalog.new(fixture + ".worlds").find_world(fresh.id).attributes.has("walk_back"), "saved in worlds.json")
 	var copy: Dictionary = app.catalog.duplicate_world(fresh.id)
 	check(copy.get("attributes", {}).has("walk_back"), "a copy keeps the attributes")
-	await _check_reach(app, settings)
+	_check_reach(app, settings)
+	_check_attribute_file()
 	root.remove_child(app)
 	app.queue_free()
 	await process_frame

@@ -24,7 +24,8 @@ func hit_at(world: Node3D, cell: Vector3i, distance: float) -> Dictionary:
 
 func _run() -> void:
 	root.size = Vector2i(1280, 720)
-	check(Settings.SPECS.break_reach.default == 5 and Settings.SPECS.place_reach.default == 5 and "break_reach" in Settings.ATTRIBUTE_KEYS and "place_reach" in Settings.ATTRIBUTE_KEYS, "two reach attributes, 5 blocks by default")
+	# 0.1.4.1 (#528) : 20 m en Créatif, 5 m en Survie (tests/attributs_mondes_test.gd).
+	check(Settings.SPECS.break_reach.default == 20 and Settings.SPECS.place_reach.default == 20 and Settings.SPECS.break_reach_survival.default == 5 and Settings.SPECS.place_reach_survival.default == 5 and ["break_reach", "place_reach", "break_reach_survival", "place_reach_survival"].all(func(key: String) -> bool: return key in Settings.ATTRIBUTE_KEYS), "two reach attributes in each game mode, 20 blocks by default in Creative, 5 in Survival")
 	var world: Node3D = load("res://scenes/world.tscn").instantiate()
 	root.add_child(world)
 	await process_frame
@@ -79,7 +80,7 @@ func _run() -> void:
 	check(app.active_world.player.break_reach == 9 and app.active_world.player.place_reach == 11, "developer world uses the chosen reaches")
 	app.return_to_worlds()
 	app.open_world(normal.id)
-	check(app.active_world.player.break_reach == 5 and app.active_world.player.place_reach == 5, "default world keeps 5 blocks")
+	check(app.active_world.player.break_reach == 20 and app.active_world.player.place_reach == 20, "a default world in Creative: 20 blocks")
 	app.return_to_worlds()
 	root.remove_child(app)
 	app.queue_free()

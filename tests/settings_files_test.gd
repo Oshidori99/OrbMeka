@@ -72,7 +72,9 @@ func _run() -> void:
 	var attributes: Dictionary = read_json(settings.file_path("attributes"))
 	check(general.keys() == Settings.GENERAL_KEYS.filter(func(key): return general.has(key)) and general.text_detail == "plus" and general.has("mouse_sensitivity") and general.pause_continues == "off", "Paramètres généraux file holds only its settings")
 	check(video.fov == 90 and video.has("panel_size") and video.has("theme_mode") and not video.has("jump_height") and not video.has("mouse_sensitivity"), "Vidéo file holds only video settings")
-	check(attributes.keys().size() == Settings.ATTRIBUTE_KEYS.size() and attributes.jump_height == 3, "Attributs file holds only the eight attributes")
+	# 0.1.4.1 (#528) : sauf les distances du Créatif, à leur départ : une version d'avant y retrouve ses 5 m.
+	var written: Array = Settings.ATTRIBUTE_KEYS.filter(func(key: String) -> bool: return not key in Settings.REACH_KEYS)
+	check(attributes.keys().size() == written.size() and attributes.has_all(written) and attributes.jump_height == 3, "Attributs file holds only the attributes")
 	check(not FileAccess.file_exists(fixture), "no single settings file is written any more")
 	check(Settings.new(fixture).values == settings.values, "three files reload into the same settings")
 	# Reprise de l'ancien fichier unique (avant 0.0.3.6), jamais modifié.

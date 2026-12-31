@@ -1,22 +1,24 @@
 extends "res://scripts/menus/settings/settings_character.gd"
 # Paramètres → Attributs : vitesses, saut, portées… propres à chaque monde. Un sous-menu par catégorie (0.1.2.1, #424).
 
-# 0.1.4 (#129, choix de l'utilisateur) : réglable en Créatif et en mode développeur ; en Survie, 5 m, et la phrase dit pourquoi.
-const REACH_GROUP := "Distance de modification"
+# 0.1.4 (#129), 0.1.4.1 (#528, choix de l'utilisateur) : la distance de modification, à part en Survie et en Créatif, réglable dans tous les mondes. La phrase
+# de chacune dit laquelle sert dans le monde ouvert.
+const REACH_SURVIVAL := "Distance en Survie"
+const REACH_CREATIVE := "Distance en Créatif"
 const REACH_NOTES := {
-	"base": "Jusqu'où tu casses, creuses et poses. Pour les mondes en Créatif ou en mode développeur ; en Survie : 5 m.",
-	"survival": "En Survie : 5 m, sinon tout deviendrait trop facile. Elle se règle en Créatif.",
-	"creative": "Jusqu'où tu casses, creuses et poses. En Survie, elle est toujours de 5 m ; ton choix revient en Créatif.",
-	"developer": "Jusqu'où tu casses, creuses et poses.",
+	"base": "Jusqu'où tu casses, creuses, poses et ramasses.",
+	"used": "Jusqu'où tu casses, creuses, poses et ramasses : ce monde utilise celle-ci.",
+	"waiting": "Elle servira si ce monde change de mode de jeu.",
 }
-var reach_note: Control
+# La phrase de chaque mode de jeu.
+var reach_notes := {}
 
 # Un sous-menu par catégorie, dans cet ordre.
 const ATTRIBUTE_CATEGORIES := {
 	"Saut": {"keys": ["jump_height", "jump_speed", "fall_gravity"], "help": ["", "Hauteur, vitesse de montée et retombée du saut.", "Hauteur : sommet visé (1 m = 1 bloc).
 Vitesse : départ plus vif ou plus doux ; hauteur conservée.
 Gravité de descente : retombée plus ou moins rapide."]},
-	"Blocs": {"keys": ["place_ms", "break_ms", "break_reach", "place_reach"], "groups": {"Rythme": ["place_ms", "break_ms"], REACH_GROUP: ["break_reach", "place_reach"]}, "help": ["", "Rythme et distance de la casse et de la pose.", "Temps entre deux actions au maintien du clic, et distance maximale pour casser et pour poser (1 bloc = 1 m).
+	"Blocs": {"keys": ["break_reach_survival", "place_reach_survival", "break_reach", "place_reach", "place_ms", "break_ms"], "groups": {REACH_SURVIVAL: ["break_reach_survival", "place_reach_survival"], REACH_CREATIVE: ["break_reach", "place_reach"], "Rythme": ["place_ms", "break_ms"]}, "help": ["", "Distance et rythme de la casse et de la pose.", "Temps entre deux actions au maintien du clic, et distance maximale pour casser et pour poser (1 bloc = 1 m), une pour chaque mode de jeu.
 Première action immédiate ; un délai plus court accélère la répétition."]},
 	"Marche": {"keys": ["walk_forward", "walk_side", "walk_back"], "help": ["", "Vitesse au sol par direction.", "Vitesse au sol dans chaque direction (1 bloc = 1 m)."]},
 	"Courir": {"keys": ["run_forward", "run_side", "run_back"], "help": ["", "Vitesse quand on court.", "En courant (touche de Contrôles maintenue, Ctrl par défaut) : vitesse au sol dans chaque direction (1 bloc = 1 m). Se baisser l'emporte sur courir."]},
@@ -50,9 +52,10 @@ func _build_attributes_section(parent: Node) -> void:
 	settings_reset_all_button.tooltip_text = "Rétablir les défauts de tous les attributs"
 	for category in ATTRIBUTE_CATEGORIES:
 		_add_setting_category(_settings_page("attributes", category, ATTRIBUTE_IMAGES[category]), category, ATTRIBUTE_CATEGORIES[category])
-	# Au-dessus des deux barres : vue sans descendre.
-	reach_note = _setting_note("break_reach", REACH_NOTES.base, "reglage_blocs")
-	reach_note.get_parent().move_child(reach_note, 0)
+	# Au-dessus des deux barres de chaque mode : vue sans descendre.
+	reach_notes = {Catalog.GAME_SURVIVAL: _setting_note("break_reach_survival", REACH_NOTES.base, "reglage_survie"), Catalog.GAME_CREATIVE: _setting_note("break_reach", REACH_NOTES.base, "reglage_blocs")}
+	for mode: String in reach_notes:
+		reach_notes[mode].get_parent().move_child(reach_notes[mode], 0)
 	# 0.0.8.101 : chaque monde a ses attributs.
 	_explanation(parent, ["", "Propres au monde ouvert.", "En partie : propres à ce monde (rouge : mode développeur seulement). Hors partie : repris par les anciens mondes en mode développeur. Champ vide : défaut."])
 	parent.get_child(-1).theme_type_variation = "OrbNote"
@@ -81,23 +84,21 @@ func _on_player_speeds() -> void:
 # Barres et champs des attributs selon le mode du monde ouvert (grisés : pas réglables en mode par défaut).
 func _refresh_attribute_limits() -> void:
 	var developer := _attribute_developer()
-	var creative := _in_creative()
 	for key in UserSettings.ATTRIBUTE_KEYS:
 		if not setting_sliders.has(key):
 			continue
-		var reach: bool = creative and key in UserSettings.REACH_KEYS
-		var locked: bool = not developer and not key in UserSettings.NORMAL_KEYS and not reach
+		var free: bool = key in UserSettings.FREE_KEYS
+		var locked: bool = not developer and not key in UserSettings.NORMAL_KEYS and not free
 		setting_sliders[key].editable = not locked
 		setting_fields[key].editable = not locked
 		if setting_resets.has(key):
 			setting_resets[key].disabled = locked
-		setting_sliders[key].set_meta("no_red", reach or is_instance_valid(active_world) and active_world.developer_mode)
+		setting_sliders[key].set_meta("no_red", free or is_instance_valid(active_world) and active_world.developer_mode)
 		_redraw_attribute_track(setting_sliders[key])
-	var mode := "base" if not is_instance_valid(active_world) else ("developer" if developer else ("creative" if creative else "survival"))
-	reach_note.get_child(-1).text = REACH_NOTES[mode]
+	for mode: String in reach_notes:
+		reach_notes[mode].get_child(-1).text = REACH_NOTES[("used" if active_world.game_mode == mode else "waiting") if is_instance_valid(active_world) else "base"]
 
 func _game_mode_changed() -> void:
-	_restore_fields()
 	_apply_to_game()
 	_show_attributes_gate(false)
 
@@ -136,8 +137,7 @@ func clamp_stored_attributes(id: String) -> void:
 	for key in stored:
 		if not UserSettings.SPECS.has(key) or not key in UserSettings.ATTRIBUTE_KEYS:
 			continue
-		# Les portées restent : elles servent en Créatif (#129).
-		var value := UserSettings.clamp_attribute(key, float(stored[key]), developer, true)
+		var value := UserSettings.clamp_attribute(key, float(stored[key]), developer)
 		if not is_equal_approx(value, UserSettings.default_of(key)):
 			result[key] = value
 	catalog.set_attributes(id, result)
@@ -218,10 +218,8 @@ func _show_attributes_gate(confirming: bool) -> void:
 mais la mention « mode développeur utilisé » est irréversible (Informations du monde)."
 		attributes_gate_cancel.grab_focus()
 	else:
-		attributes_gate_text.text = "Mode par défaut : marcher, courir, se baisser et la hauteur des yeux se règlent un peu (jamais dans le rouge).
+		attributes_gate_text.text = "Mode par défaut : marcher, courir, se baisser et la hauteur des yeux se règlent un peu (jamais dans le rouge) ; les distances (Blocs), librement.
 Pour tout régler, passez ce monde en mode développeur."
-		if _in_creative():
-			attributes_gate_text.text += "\nEn Créatif : la distance de modification aussi (Blocs)."
 	_refresh_attribute_limits()
 
 func request_game_developer_mode() -> void:

@@ -14,9 +14,11 @@ const SPECS := {
 	"fall_gravity": {"label": "Gravité de descente", "unit": "m/s²", "default": ORIGINAL_GRAVITY, "min": 4.0, "max": 40.0},
 	"place_ms": {"label": "Intervalle de pose", "unit": "ms", "default": 300.0, "min": 100.0, "max": 2000.0},
 	"break_ms": {"label": "Intervalle de casse", "unit": "ms", "default": 300.0, "min": 100.0, "max": 2000.0},
-	# 0.0.3.13 : portées, distance maximale (1 bloc = 1 m) pour casser et pour poser.
-	"break_reach": {"label": "Portée de casse", "unit": "m", "default": 5.0, "min": 1.0, "max": 20.0},
-	"place_reach": {"label": "Portée de pose", "unit": "m", "default": 5.0, "min": 1.0, "max": 20.0},
+	# 0.0.3.13 : portées, distance maximale (1 bloc = 1 m) pour casser et pour poser. 0.1.4.1 (#528) : une pour chaque mode de jeu ; les noms d'avant : en Créatif.
+	"break_reach": {"label": "Casser en Créatif", "unit": "m", "default": 20.0, "min": 1.0, "max": 20.0},
+	"place_reach": {"label": "Poser en Créatif", "unit": "m", "default": 20.0, "min": 1.0, "max": 20.0},
+	"break_reach_survival": {"label": "Casser en Survie", "unit": "m", "default": 5.0, "min": 1.0, "max": 20.0},
+	"place_reach_survival": {"label": "Poser en Survie", "unit": "m", "default": 5.0, "min": 1.0, "max": 20.0},
 	"walk_forward": {"label": "Avancer", "unit": "m/s", "default": ORIGINAL_WALK_SPEED, "min": 1.0, "max": 12.0},
 	"walk_side": {"label": "Avancer de côté", "unit": "m/s", "default": ORIGINAL_WALK_SPEED, "min": 1.0, "max": 12.0},
 	"walk_back": {"label": "Reculer", "unit": "m/s", "default": ORIGINAL_WALK_SPEED, "min": 1.0, "max": 12.0},
@@ -306,7 +308,7 @@ const FORMER_SKINS := {"boy": "light", "girl": "brown", "man": "dark", "woman": 
 # Personnages d'avant 0.0.3.23 remplacés : l'ancien Garçon et l'ancienne Fille (≈ 14 ans) deviennent ceux de 14 ans.
 const FORMER_CHARACTERS := {"boy": "boy14", "girl": "girl14"}
 # Attributs du joueur : par défaut dans un monde par défaut, réglables en mode développeur.
-const ATTRIBUTE_KEYS := ["jump_height", "jump_speed", "fall_gravity", "place_ms", "break_ms", "break_reach", "place_reach", "walk_forward", "walk_side", "walk_back", "crouch_forward", "crouch_side", "crouch_back", "crouch_gravity", "run_forward", "run_side", "run_back", "fly_forward", "fly_side", "fly_back", "fly_run_forward", "fly_run_side", "fly_run_back", "fly_up", "fly_down", "speed_up_rate", "speed_down_rate", "eye_height"]
+const ATTRIBUTE_KEYS := ["jump_height", "jump_speed", "fall_gravity", "place_ms", "break_ms", "break_reach", "place_reach", "break_reach_survival", "place_reach_survival", "walk_forward", "walk_side", "walk_back", "crouch_forward", "crouch_side", "crouch_back", "crouch_gravity", "run_forward", "run_side", "run_back", "fly_forward", "fly_side", "fly_back", "fly_run_forward", "fly_run_side", "fly_run_back", "fly_up", "fly_down", "speed_up_rate", "speed_down_rate", "eye_height"]
 # Un fichier par menu de Paramètres (0.0.3.6), nommé d'après le menu, dans user://parametres/ ; rangés par thème dans une instance (settings_files.gd).
 # (Windows : %APPDATA%\Godot\app_userdata\OrbMeka\). L'ancien settings.json (avant 0.0.3.6)
 # n'est que lu, pour reprendre les réglages, si aucun de ces fichiers n'existe encore.
@@ -985,6 +987,10 @@ func _take(data: Variant) -> void:
 			values[key] = float(value)
 		else:
 			load_notice = "Certains réglages invalides ont repris leur valeur par défaut."
+	for key in REACH_KEYS:
+		var chosen: Variant = data.get(REACH_CHOSEN)
+		if data.has(key) and values[key] == OLD_REACH and not (chosen is Array and key in chosen):
+			values[key] = default_of(key)
 	for key in CHOICES:
 		if not data.has(key):
 			continue
@@ -1024,9 +1030,14 @@ static func default_values() -> Dictionary:
 # Une valeur hors de la plage permise est ramenée à son bord (repasser en mode par défaut : pile à la limite acceptable).
 const NORMAL_KEYS := ["walk_forward", "walk_side", "walk_back", "run_forward", "run_side", "run_back", "crouch_forward", "crouch_side", "crouch_back", "eye_height"]
 const NORMAL_SPAN := 0.1
-# 0.1.4 (#129, choix de l'utilisateur) : la distance de modification : toute la barre en Créatif, 5 m en Survie. Le choix du joueur reste avec le monde (values) :
-# il revient en repassant en Créatif ; ce qui sert vraiment est dans world_values.
+# 0.1.4 (#129), 0.1.4.1 (#528, choix de l'utilisateur) : la distance de modification, à part en Survie et en Créatif : toute la barre, dans tous
+# les mondes. Celle qui sert dans le mode du monde est dans world_values, sous le nom d'avant (REACH_KEYS).
 const REACH_KEYS := ["break_reach", "place_reach"]
+const FREE_KEYS := ["break_reach", "place_reach", "break_reach_survival", "place_reach_survival"]
+# Jusqu'à la 0.1.4, attributs.json disait 5 m sans que le joueur l'ait choisi : lu comme jamais réglé. Un vrai 5 m se note dans REACH_CHOSEN ; la distance de
+# départ ne s'écrit pas : une version d'avant y retrouve ses 5 m.
+const OLD_REACH := 5.0
+const REACH_CHOSEN := "portees_choisies"
 # En partie : attributs du monde ouvert dans values ; attributs.json n'est alors jamais écrit (global_attributes : ses
 # valeurs, remises en sortant du monde).
 var world_attributes_active := false
@@ -1042,16 +1053,16 @@ static func normal_range(key: String) -> Vector2:
 	var high := floorf(snappedf(middle * (1.0 + NORMAL_SPAN) / step, 0.0001)) * step
 	return Vector2(maxf(low, SPECS[key].min), minf(high, SPECS[key].max))
 
-# Plage permise d'un attribut : tout (développeur ; en Créatif, REACH_KEYS), ±10 % (mode par défaut, NORMAL_KEYS), sinon le défaut seul.
-static func allowed_range(key: String, developer: bool, creative := false) -> Vector2:
-	if developer or (creative and key in REACH_KEYS):
+# Plage permise d'un attribut : tout (développeur, FREE_KEYS), ±10 % (mode par défaut, NORMAL_KEYS), sinon le défaut seul.
+static func allowed_range(key: String, developer: bool) -> Vector2:
+	if developer or key in FREE_KEYS:
 		return Vector2(SPECS[key].min, SPECS[key].max)
 	if key in NORMAL_KEYS:
 		return normal_range(key)
 	return Vector2(default_of(key), default_of(key))
 
-static func clamp_attribute(key: String, value: float, developer: bool, creative := false) -> float:
-	var allowed := allowed_range(key, developer, creative)
+static func clamp_attribute(key: String, value: float, developer: bool) -> float:
+	var allowed := allowed_range(key, developer)
 	var result := clampf(value, allowed.x, allowed.y)
 	if SPECS[key].has("step"):
 		result = clampf(snappedf(result, SPECS[key].step), allowed.x, allowed.y)
@@ -1073,7 +1084,7 @@ func enter_world_attributes(stored: Dictionary, developer: bool, legacy: bool) -
 		var saved: Variant = stored.get(key)
 		if not legacy and (saved is float or saved is int) and is_finite(float(saved)):
 			value = float(saved)
-		values[key] = clamp_attribute(key, value, developer, true)
+		values[key] = clamp_attribute(key, value, developer)
 
 # Sortie du monde : les valeurs d'attributs.json reviennent.
 func leave_world_attributes() -> void:
@@ -1084,11 +1095,11 @@ func leave_world_attributes() -> void:
 	world_attributes_active = false
 	attributes_awaited = false
 
-# Attributs ramenés dans la plage du mode (changement de mode, saisie hors plage) ; vrai si l'un a changé. Les portées restent, même en Survie (REACH_KEYS).
+# Attributs ramenés dans la plage du mode (changement de mode, saisie hors plage) ; vrai si l'un a changé.
 func clamp_world_attributes(developer: bool) -> bool:
 	var changed := false
 	for key in ATTRIBUTE_KEYS:
-		var value := clamp_attribute(key, float(values[key]), developer, true)
+		var value := clamp_attribute(key, float(values[key]), developer)
 		if not is_equal_approx(value, float(values[key])):
 			values[key] = value
 			changed = true
@@ -1102,11 +1113,14 @@ func world_attributes() -> Dictionary:
 			result[key] = values[key]
 	return result
 
-# Valeurs pour une partie : réglages généraux (souris…) et attributs, ramenés dans la plage du mode du monde.
+# Valeurs pour une partie : réglages généraux (souris…) et attributs, ramenés dans la plage du mode du monde ; REACH_KEYS : la distance de son mode de jeu.
 func world_values(developer: bool, creative := false) -> Dictionary:
 	var result := values.duplicate()
 	for key in ATTRIBUTE_KEYS:
-		result[key] = clamp_attribute(key, float(values[key]), developer, creative)
+		result[key] = clamp_attribute(key, float(values[key]), developer)
+	if not creative:
+		for key in REACH_KEYS:
+			result[key] = result[key + "_survival"]
 	return result
 
 static func number_text(value: float) -> String:
@@ -1215,6 +1229,12 @@ func _save(from: Dictionary, preset := false, mine: Variant = null) -> bool:
 			return false
 		if part.has("theme_mode"):
 			part.merge(Look.stored(part.theme_mode), true)
+		if menu == "attributes":
+			for key in REACH_KEYS:
+				if part[key] == default_of(key):
+					part.erase(key)
+				elif part[key] == OLD_REACH:
+					part.get_or_add(REACH_CHOSEN, []).append(key)
 		if menu == "video" and (_custom_new or custom != custom_quality):
 			part[CUSTOM_KEY] = custom
 		if menu == "video" and not next.is_empty():
@@ -1238,7 +1258,7 @@ func _save(from: Dictionary, preset := false, mine: Variant = null) -> bool:
 	return true
 
 # « far_distance » : remplacé en 0.0.7.21.
-const KNOWN_SETTINGS := [SPECS, CHOICES, ["far_distance", Look.KEY, NAMED_KEY]]
+const KNOWN_SETTINGS := [SPECS, CHOICES, ["far_distance", Look.KEY, NAMED_KEY, REACH_CHOSEN]]
 
 func _write(path: String, data: Dictionary) -> bool:
 	if not DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(path.get_base_dir())):
