@@ -6,11 +6,11 @@ extends RefCounted
 # Dans l'ordre où elles se font. GROUND : le sol des zones ; ARRIVAL : ce qui est là d'un coup (animaux, lumière) ; DETAILS : arbres, herbe, plantes, inventaire, shaders.
 enum {PLAN, SEED, ANIMALS, WORLD, GROUND, ARRIVAL, DETAILS}
 # Temps mesurés sur un PC (ms) ; seuls leurs rapports comptent. SEED : seulement un monde neuf, ou la première ouverture après une mise à jour qui change la graine.
-const COSTS := {PLAN: 120.0, SEED: 1700.0, ANIMALS: 130.0, WORLD: 90.0, GROUND: 230.0, ARRIVAL: 60.0, DETAILS: 130.0}
+const COSTS := {PLAN: 190.0, SEED: 1800.0, ANIMALS: 190.0, WORLD: 90.0, GROUND: 190.0, ARRIVAL: 50.0, DETAILS: 100.0}
 # Web (et vieux PC) : toute la vue avant d'entrer (289 zones), et les shaders.
-const COSTS_WHOLE := {PLAN: 120.0, SEED: 1700.0, ANIMALS: 130.0, WORLD: 200.0, GROUND: 2600.0, ARRIVAL: 60.0, DETAILS: 1100.0}
+const COSTS_WHOLE := {PLAN: 190.0, SEED: 1800.0, ANIMALS: 190.0, WORLD: 200.0, GROUND: 2600.0, ARRIVAL: 60.0, DETAILS: 1100.0}
 # Après une image qui a duré longtemps, elle rattrape son retard en plusieurs images : au plus CATCH_UP fois sa vitesse normale, ou CATCH_PART de ce qui manque.
-const CATCH_UP := 2.5
+const CATCH_UP := 1.3
 const CATCH_PART := 0.3
 const IMAGE_MS := 50.0
 # La vitesse de ce PC compte peu à peu : au début, celle de la dernière ouverture, lue sur la graine seulement (la première fois, le reste prépare aussi des shaders).

@@ -1578,6 +1578,8 @@ func _open_behind_loading() -> void:
 	loading_opening = is_instance_valid(active_world)
 	# 0.1.4.1 (#373, demande de l'utilisateur) : rien ne bouge dans le monde tant que la barre n'est pas finie.
 	get_tree().paused = loading_opening
+	if loading_opening:
+		_show_loading(LoadingProgress.WORLD, 1.0)
 	loading_opened_at = Time.get_ticks_msec()
 	_update_backdrop()
 

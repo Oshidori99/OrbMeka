@@ -65,10 +65,13 @@ func _run() -> void:
 	fresh[Bar.PLAN] = 0.0
 	fresh[Bar.SEED] = 1700.0
 	var web := {Bar.PLAN: 120.0, Bar.SEED: 0.0, Bar.ANIMALS: 130.0, Bar.WORLD: 200.0, Bar.GROUND: 2600.0, Bar.ARRIVAL: 60.0, Bar.DETAILS: 1100.0}
+	# Les temps mesurés avec une fenêtre (tools/mesure_ouverture.gd, étapes_ms).
+	var seen_times := {Bar.PLAN: 190.0, Bar.SEED: 0.0, Bar.ANIMALS: 190.0, Bar.WORLD: 90.0, Bar.GROUND: 190.0, Bar.ARRIVAL: 50.0, Bar.DETAILS: 100.0}
 	var once := [Bar.WORLD, Bar.ARRIVAL]
 	# nom, durées, image (ms), plan gardé, toute la vue, lenteur du PC ; au plus : le saut, l'écart avec une vitesse constante (points).
 	for trial: Array in [
 			["a known world, as expected", good, 16, true, false, 1.0, 12.0, 25.0],
+			["a known world, as measured", seen_times, 33, true, false, 1.0, 12.0, 25.0],
 			["a new world, as expected", fresh, 16, false, false, 1.0, 6.0, 15.0],
 			["a known world on a PC 6 times slower", good, 40, true, false, 6.0, 16.0, 45.0],
 			["a new world on a PC 6 times slower", fresh, 40, false, false, 6.0, 8.0, 40.0],
