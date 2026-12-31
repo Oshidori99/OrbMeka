@@ -1,8 +1,8 @@
-# Partie 13 du banc (essais.py --partie 13), 0.1.4.1 (#460) : « Mes réglages », plusieurs personnes dans une instance, devant les VRAIS programmes : OrbMeka Bureau 0.3, la 0.1.4 et
-# la 0.1.3.11, qui ne les connaissent pas. Fabriquer d'abord les jeux, comme pour la partie 10 (raccourcis.py) : celui du dépôt, 0.1.3.10, 0.1.3.11, et
+# Partie 13 du banc (essais.py --partie 13), 0.1.4.1 (#460) : « Mes réglages », plusieurs personnes dans une instance, devant les VRAIS programmes : OrbMeka Bureau 0.3, la 0.1.4,
+# la 0.1.3.11 et la 0.1.3.10, qui ne les connaissent pas. Fabriquer d'abord les jeux, comme pour la partie 10 (raccourcis.py) : celui du dépôt, 0.1.3.10, 0.1.3.11, et
 # fabriquer_jeu.py 0.1.4 --publie <dossier du zip sorti>, ou --de v0.1.4 (refaite depuis son tag)
 # - « personnes-bureau » : le bureau 0.3 : Poubelle, Stockage (et son cache vidé), « Réparer » avec un vrai problème, « Tout sauvegarder », puis 61 et 63 jours plus tard.
-# - « personnes-versions » : 0.1.4.1 → 0.1.4 → 0.1.4.1 → 0.1.3.11 → 0.1.4.1 : les anciennes jouent avec les réglages de la première personne, et y écrivent ; les autres ne
+# - « personnes-versions » : 0.1.4.1 → 0.1.4 → 0.1.4.1 → 0.1.3.11 → 0.1.4.1 → 0.1.3.10 → 0.1.4.1 : les anciennes jouent avec les réglages de la première personne, et y écrivent ; les autres ne
 #   changent pas d'un octet ; au retour, la même personne joue.
 # - « personnes-coupees » : le programme arrêté d'un coup pendant une création, puis pendant un changement de personne : jamais une personne à moitié, jamais les réglages de
 #   l'une chez l'autre.
@@ -13,10 +13,13 @@ import nouveautes_0140
 from aller_retour_0140 import Voyage
 from banc import *
 from nouveautes_0140 import LISEZ, vu
+import raccourcis
 from raccourcis import JEUX, PUBLIEE, ICI, arreter, chez
 
 NOMS_ICI = ["personnes-bureau", "personnes-versions", "personnes-coupees"]
 AVANT = "0.1.4"
+# Les vraies versions d'avant, la plus récente d'abord.
+ANCIENNES = (AVANT, PUBLIEE, raccourcis.AVANT)
 JEU = nouveautes_0140.JEU
 COPIES = "OrbMeka-bureau/sauvegardes/avant-mes-reglages/"
 # Combien de millisecondes après le premier signe, en arrêtant le programme.
@@ -35,7 +38,10 @@ func _people(action: Dictionary) -> String:
 			game._choose_character(action.personnage, "light")
 			await frames(5)
 		"personne_creer":
-			var page := await _people_page()
+			var wrong := await _to_people()
+			if not wrong.is_empty():
+				return wrong
+			var page: Control = app().people_page
 			page.ask_new()
 			page.questions.name_field.text = action.nom
 			if not press(page.questions, "Ajouter"):
@@ -43,7 +49,10 @@ func _people(action: Dictionary) -> String:
 			await frames(3)
 			return page.questions.message.text if page.questions.visible else ""
 		"personne_choisir", "personne_supprimer":
-			var page := await _people_page()
+			var wrong := await _to_people()
+			if not wrong.is_empty():
+				return wrong
+			var page: Control = app().people_page
 			var found: Array = rules.all("user://parametres").filter(func(one: Dictionary) -> bool: return one.name == action.nom)
 			if found.size() != 1:
 				return "%d fois « %s »" % [found.size(), action.nom]
@@ -66,10 +75,16 @@ func _people(action: Dictionary) -> String:
 			return "inconnu : %s" % action.faire
 	return ""
 
-func _people_page() -> Control:
-	app().open_people()
+# Comme le joueur : l'accueil, puis le bouton avec le nom de qui joue. "" : la page est là.
+func _to_people() -> String:
+	if app().people_page != null and app().people_page.is_visible_in_tree():
+		return ""
+	if app().page != "home":
+		app().show_page("home")
+		await frames(5)
+	var wrong: String = await click(app().people_button)
 	await frames(5)
-	return app().people_page
+	return wrong if not wrong.is_empty() or (app().people_page != null and app().people_page.is_visible_in_tree()) else "la page « Qui joue ? » ne s'ouvre pas"
 '''
 
 
@@ -85,8 +100,9 @@ class Famille:
     """« Voyage », en 0.1.4.1 : la première personne (le renard), « Léa » (la femme), qui joue, et « Tom », à la Poubelle avec un pinceau de Léa."""
     def __init__(self, c, jetes=True):
         self.c, self.boite = c, c.boite
-        if not (JEUX / AVANT / "OrbMeka.exe").exists():
-            raise RuntimeError(f"il manque la vraie {AVANT} : voir en haut de mes_reglages_0141.py")
+        for version in ANCIENNES:
+            if not (JEUX / version / "OrbMeka.exe").exists():
+                raise RuntimeError(f"il manque la vraie {version} : voir en haut de mes_reglages_0141.py")
         piloter(c)
         self.v = Voyage(c)
         self.reglages = self.v.place / "parametres"
@@ -115,6 +131,12 @@ class Famille:
     def autres(self):
         ici = (self.reglages / "personnes").relative_to(self.c.donnees).as_posix() + "/"
         return {k: v for k, v in self.c.photo().items() if k.startswith((ici, JEU, COPIES)) or k == LISEZ}
+
+    def ferme(self, quand):
+        """La croix, depuis l'accueil ou la page « Qui joue ? » ; le bureau revient."""
+        self.jeu.croix(quand)
+        self.v.bureau = self.c.retour_au_bureau(quand)
+        self.c.lire_journaux(quand)
 
     def garde(self):
         self.avant = self.autres()
@@ -146,7 +168,7 @@ def personnes_bureau(version, boite):
     """Le vrai OrbMeka Bureau 0.3, partout où il regarde, répare, range ou efface."""
     with chez(boite) as c:
         f = Famille(c)
-        f.v.ferme(f.jeu, "tout est fait")
+        f.ferme("tout est fait")
         f.garde()
         bureau = f.v.bureau
         vu(bureau, "menage")
@@ -188,34 +210,34 @@ def personnes_bureau(version, boite):
         f.jeu = c.jouer(bureau, f.v.place, "de retour dans le jeu")
         f.ici("Léa", "woman", "63 jours plus tard")
         f.pareil(f"63 jours plus tard, à l'accueil de la {ICI}")
-        f.v.ferme(f.jeu, "à la fin")
+        f.ferme("à la fin")
         f.v.bureau.croix("le bureau, à la fin")
         c.erreurs("à la fin")
 
 
 @essai("personnes-versions", [ICI], attend="0.1.4.1", court="pv")
 def personnes_versions(version, boite):
-    """La vraie 0.1.4, puis la vraie 0.1.3.11, dans la même instance : elles ne voient que la première personne, et changent ses réglages."""
+    """La vraie 0.1.4, puis les vraies 0.1.3.11 et 0.1.3.10, dans la même instance : elles ne voient que la première personne, et changent ses réglages."""
     with chez(boite) as c:
         f = Famille(c)
-        f.v.ferme(f.jeu, "tout est fait")
+        f.ferme("tout est fait")
         f.garde()
         premier = "fox"
-        for ancienne, suivant in ((AVANT, "turtle"), (PUBLIEE, "rabbit")):
+        for ancienne, suivant in zip(ANCIENNES, ("turtle", "rabbit", "man")):
             f.jeu, _ = f.v.ouvre(ancienne, monde=False)
             etat = f.jeu.demande("etat")
             boite.verifie(etat["personnage"] == premier, f"en {ancienne} : les réglages de la première personne ({etat['personnage']})")
             lignes = [l["nom"] for l in f.jeu.demande("mondes")["lignes"]]
             boite.verifie(lignes == ["Plage"], f"en {ancienne} : les mêmes mondes {lignes}")
             f.jeu.demande("personne_regler", personnage=suivant)
-            f.v.ferme(f.jeu, f"joué en {ancienne}")
+            f.ferme(f"joué en {ancienne}")
             f.pareil(f"après la {ancienne}")
             f.jeu, _ = f.v.ouvre(ICI, monde=False)
             f.ici("Léa", "woman", f"de retour en {ICI} après la {ancienne}")
             f.jeu.demande("personne_choisir", nom="Première personne")
             f.ici("Première personne", suivant, "la première personne a gardé ce qui y a été changé")
             f.jeu.demande("personne_choisir", nom="Léa")
-            f.v.ferme(f.jeu, f"de retour en {ICI}, après la {ancienne}")
+            f.ferme(f"de retour en {ICI}, après la {ancienne}")
             f.avant, premier = f.autres(), suivant
         f.v.bureau.croix("le bureau, à la fin")
         c.erreurs("à la fin")
@@ -226,7 +248,7 @@ def personnes_coupees(version, boite):
     """Arrêté d'un coup, comme une coupure de courant : pendant une création, puis pendant un changement."""
     with chez(boite) as c:
         f = Famille(c, jetes=False)
-        f.v.ferme(f.jeu, "tout est fait")
+        f.ferme("tout est fait")
         f.v.bureau.croix("le bureau")
         personnes = f.reglages / "personnes"
 

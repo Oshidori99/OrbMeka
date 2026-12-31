@@ -53,8 +53,9 @@ func _check_questions() -> void:
 func _in_the_desk() -> void:
 	pass
 
+# Jamais un jeu resté en pause (0.1.4.1, #373 : l'arbre s'arrête pendant la barre).
 func at_home() -> bool:
-	return settled("home") and not game().passing
+	return settled("home") and not game().passing and not paused
 
 func home_of_all() -> String:
 	return here.path_join("parametres")

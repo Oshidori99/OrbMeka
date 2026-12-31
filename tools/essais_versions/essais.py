@@ -16,7 +16,7 @@
 #                                                            jamais lancée avec « tout » : elle joue de vrais mondes en 3D, sur un bureau de Windows caché
 #   py -3.13 tools\essais_versions\essais.py --partie 11     0.1.4 (#521, #196, #488) : ce que le bureau 0.3 et la 0.1.3.11 font des nouveautés de la 0.1.4, Poubelle comprise (nouveautes_0140.py) ; vrais programmes, comme la 10
 #   py -3.13 tools\essais_versions\essais.py --partie 12     0.1.4 : la vraie 0.1.3.11 et la nouvelle version tour à tour dans une instance (aller_retour_0140.py) ; vrais programmes, comme la 10
-#   py -3.13 tools\essais_versions\essais.py --partie 13     0.1.4.1 (#460) : « Mes réglages », plusieurs personnes, devant le bureau 0.3, la 0.1.4 et la 0.1.3.11 (mes_reglages_0141.py) ; vrais programmes, comme la 10
+#   py -3.13 tools\essais_versions\essais.py --partie 13     0.1.4.1 (#460) : « Mes réglages », plusieurs personnes, devant le bureau 0.3, la 0.1.4, la 0.1.3.11 et la 0.1.3.10 (mes_reglages_0141.py) ; vrais programmes, comme la 10
 #   py -3.13 tools\essais_versions\essais.py --actuel 0.1.3.5      le code de ce tag à la place de celui du dépôt : essayer le banc lui-même
 #   py -3.13 tools\essais_versions\essais.py --seulement coupe --coupures 8      tuer le rangement à plus de moments
 #   py -3.13 tools\essais_versions\essais.py --seulement neuf,copies      les noms : @essai(…)
