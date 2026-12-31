@@ -6,7 +6,7 @@
 #   changent pas d'un octet ; au retour, la même personne joue.
 # - « personnes-coupees » : le programme arrêté d'un coup pendant une création, puis pendant un changement de personne : jamais une personne à moitié, jamais les réglages de
 #   l'une chez l'autre.
-# Ils attendent la page « Qui joue ? » ouverte par l'accueil : app.gd, open_people() et people_page.
+# À une adresse de 37 lettres au plus pour le projet (une seule lettre, court, dans le nom de leurs dossiers) : au-delà, le jeu refuse, à raison, de créer une personne (people.gd : TOO_DEEP).
 import zipfile
 
 import nouveautes_0140
@@ -96,6 +96,15 @@ def piloter(c):
     c.pilote.write_text(texte.replace(avant, "\t\t_:\n\t\t\treturn await _people(action)\n") + PLUS, encoding="utf-8", newline="\n")
 
 
+def quand_ecrite(fichier):
+    """Sans l'ouvrir : le jeu est en train de l'écrire."""
+    try:
+        vu_ = os.stat(fichier)
+        return vu_.st_mtime_ns, vu_.st_size, vu_.st_ino
+    except OSError:
+        return None
+
+
 class Famille:
     """« Voyage », en 0.1.4.1 : la première personne (le renard), « Léa » (la femme), qui joue, et « Tom », à la Poubelle avec un pinceau de Léa."""
     def __init__(self, c, jetes=True):
@@ -138,14 +147,21 @@ class Famille:
         self.v.bureau = self.c.retour_au_bureau(quand)
         self.c.lire_journaux(quand)
 
+    def fiches(self):
+        """Ce que disent les fiches de la Poubelle du jeu, sauf « taille » : elle la mesure elle-même, une fois au calme (trash_bin.gd : measure)."""
+        return {f.relative_to(self.c.donnees).as_posix(): {k: v for k, v in lire(f).items() if k != "taille"} for f in (self.c.donnees / JEU).glob("*/.poubelle.json")}
+
     def garde(self):
-        self.avant = self.autres()
+        self.avant, self.dites = self.autres(), self.fiches()
         genres = sorted(lire(f)["genre"] for f in (self.c.donnees / JEU).glob("*/.poubelle.json"))
         self.boite.verifie(genres == ["personne", "pinceau"] and len(self.avant) > 8, f"à la Poubelle du jeu : {genres} ; {len(self.avant)} fichiers à garder pareils")
 
     def pareil(self, quand):
-        vus = {k: v for k, v in changes(self.avant, self.autres()).items() if v}
-        self.boite.verifie(not vus, f"{quand} : les {len(self.avant)} fichiers des autres personnes sont pareils à l'octet {vus or ''}".strip())
+        vus, fiches = changes(self.avant, self.autres()), self.fiches()
+        # Une fiche où seule la taille a changé dit toujours la même chose.
+        vus["changes"] = [k for k in vus["changes"] if k not in fiches or fiches[k] != self.dites.get(k)]
+        vus = {k: v for k, v in vus.items() if v}
+        self.boite.verifie(not vus, f"{quand} : les {len(self.avant)} fichiers des autres personnes sont pareils (à l'octet ; une fiche de la Poubelle : tout, sauf sa taille mesurée) {vus or ''}".strip())
 
     def personnages(self):
         """{numéro, "" pour la première: son personnage} sur le disque ; un fichier coupé se voit."""
@@ -163,7 +179,7 @@ class Famille:
         return dit
 
 
-@essai("personnes-bureau", [ICI], attend="0.1.4.1", court="pb")
+@essai("personnes-bureau", [ICI], attend="0.1.4.1", court="b")
 def personnes_bureau(version, boite):
     """Le vrai OrbMeka Bureau 0.3, partout où il regarde, répare, range ou efface."""
     with chez(boite) as c:
@@ -180,24 +196,28 @@ def personnes_bureau(version, boite):
         f.pareil(f"Stockage ouvert, son cache vidé (« {dit['dit']} »)")
         dit = vu(bureau, "reparer")
         boite.verifie(dit["lignes"] == [], f"« Réparer » ne trouve rien à dire {dit['lignes'] or ''}".strip())
-        # Un vrai problème à côté : des réglages de la première personne, posés à leur place d'avant.
-        fiche = f.reglages / "controles" / "touches-et-souris.json"
-        if not fiche.exists():
-            ecrire(fiche, {"touches": {}})
+        # Un vrai problème à côté, dans un monde : il le répare sans toucher au reste.
+        fiche = f.v.monde / "statistiques.json"
         entier = fiche.read_bytes()
-        os.replace(sur(fiche), sur(f.reglages / "controles.json"))
+        beside = fiche.with_name("statistiques.json.tmp")
+        beside.write_bytes(entier)
+        fiche.write_bytes(b"\0" * len(entier))
+        vieux = time.time() - 3600
+        os.utime(beside, (vieux, vieux))
         dit = vu(bureau, "reparer")
-        boite.note(f"un fichier de réglages hors de sa place : {[l[1] for l in dit['lignes']]}")
+        boite.verifie(len(dit["lignes"]) == 1 and dit["lignes"][0][3], f"un fichier abîmé exprès : trouvé, et lui seul {[l[1] for l in dit['lignes']]}")
         vu(bureau, "reparer_tout")
-        boite.verifie(any(p.exists() and p.read_bytes() == entier for p in (fiche, f.reglages / "controles.json")), "« Tout réparer » : il n'est pas perdu")
+        boite.verifie(fiche.read_bytes() == entier, "« Tout réparer » : il est revenu")
         f.pareil("« Réparer », fait")
         la = boite.place / "zips"
         sur(la).mkdir()
         with zipfile.ZipFile(vu(bureau, "zip", la=la.as_posix())["zip"]) as z:
-            dans = {n.split("OrbMeka-bureau/", 1)[-1] for n in z.namelist()}
-        manque = [k for k in f.avant if not k.endswith("/") and k.split("OrbMeka-bureau/", 1)[-1] not in dans]
+            dans = set(z.namelist())
+        # Dans le zip : instances/ d'un côté, le reste du bureau sous bureau/.
+        nom_ = lambda k: k.removeprefix("OrbMeka-bureau/") if k.startswith("OrbMeka-bureau/instances/") else "bureau/" + k.removeprefix("OrbMeka-bureau/")
+        manque = [k for k in f.avant if not k.endswith("/") and nom_(k) not in dans]
         # Le zip ne reprend pas les sauvegardes elles-mêmes, comme toujours.
-        boite.verifie(not [k for k in manque if not k.startswith(COPIES)], f"« Tout sauvegarder » les a toutes {manque or ''}".strip())
+        boite.verifie(not [k for k in manque if not k.startswith(COPIES)], f"« Tout sauvegarder » les a toutes, sauf la copie d'avant, comme les autres sauvegardes {manque or ''}".strip())
         f.pareil("« Tout sauvegarder », fait")
         bureau.croix("le bureau 0.3")
         for jours in (61, 63):
@@ -215,7 +235,7 @@ def personnes_bureau(version, boite):
         c.erreurs("à la fin")
 
 
-@essai("personnes-versions", [ICI], attend="0.1.4.1", court="pv")
+@essai("personnes-versions", [ICI], attend="0.1.4.1", court="v")
 def personnes_versions(version, boite):
     """La vraie 0.1.4, puis les vraies 0.1.3.11 et 0.1.3.10, dans la même instance : elles ne voient que la première personne, et changent ses réglages."""
     with chez(boite) as c:
@@ -243,7 +263,7 @@ def personnes_versions(version, boite):
         c.erreurs("à la fin")
 
 
-@essai("personnes-coupees", [ICI], attend="0.1.4.1", court="pc")
+@essai("personnes-coupees", [ICI], attend="0.1.4.1", court="c")
 def personnes_coupees(version, boite):
     """Arrêté d'un coup, comme une coupure de courant : pendant une création, puis pendant un changement."""
     with chez(boite) as c:
@@ -285,7 +305,7 @@ def personnes_coupees(version, boite):
         attendus = {"Léa": "woman", "Première personne": "fox"}
         for ms in MOMENTS:
             vers = "Première personne" if qui == "Léa" else "Léa"
-            coupe(ms, "personne_choisir", lambda: (personnes / "personnes.json").read_bytes() if (personnes / "personnes.json").exists() else b"", nom=vers)
+            coupe(ms, "personne_choisir", lambda: quand_ecrite(personnes / "personnes.json"), nom=vers)
             dit = ouvre(f"changement coupé à {ms} ms")
             qui = next(p["name"] for p in dit["toutes"] if p["now"])
             boite.verifie(qui in attendus and dit["personnage"] == attendus[qui], f"changement coupé à {ms} ms : « {qui} » joue, avec son personnage ({dit['personnage']})")
