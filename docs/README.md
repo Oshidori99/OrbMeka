@@ -15,7 +15,7 @@ restent les mêmes. OrbMeka Bureau reste en 0.3 ; ce qui est prêt pour le proch
 - **F5 dans Godot** (menus/first_window.gd ; #532) : la protection contre l'arrêt brutal au premier lancement (0.1.3) ne servait qu'au jeu exporté. Entrer dans un monde, effets pas encore prêts : 6 arrêts sur 19 sans, 0 sur 18 avec.
 
 Limites connues : un monde enregistré ensuite avec une version d'avant oublie ses distances de Survie et d'« Entités » (elles reviennent au départ), et 5 m choisis en Créatif y redeviennent 20 m ; un monde en mode développeur en Survie repart
-à 5 m ; F5 : le tout premier instant du lancement n'est pas protégé (aucun monde n'est ouvert).
+à 5 m ; la matière reposée derrière soi compte dans la limite du terrain sculpté (40 000 points par monde), et le charbon reposé redevient du sol ordinaire dans une version d'avant ; F5 : le tout premier instant du lancement n'est pas protégé (aucun monde n'est ouvert).
 
 ## 0.1.4 — Sauvegarder quand tu veux, et mettre à jour un monde
 Demandes de l'utilisateur (#196, #197, #260, #488, #129, #156, #515, #516, #507, #521, #456). Première version de la série 0.1.4. La génération du terrain et les animaux ne changent pas. Aucun fichier du joueur ne change de place :

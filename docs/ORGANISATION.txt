@@ -299,7 +299,7 @@ Que des ajouts : l'organisation des instances reste au numéro 1.
   matière tient toute seule (_would_stay) ; sinon un tas (put_behind). Le trou et ce qui se repose : zones refaites une seule fois (_refresh_held).
 - « Ouvrir le dossier » (#531) : safe_files.gd, real_folder suit les liens Windows, en lecture seule ; plus de 252 lettres ou dossier fermé : l'adresse d'avant.
 Images : sources_blender/menus/generer_images_tri.py, generer_images_reglages.py. Captures : tools/capture_tri.gd, tools/capture_reglages.gd (« entites »).
-Tests : tri_mondes_test.gd, entites_test.gd, portee_ouverture_test.gd, orbes_monde_a_jour_test.gd, inventaire_plein_test.gd, fichiers_surs_test.gd.
+Tests : tri_mondes_test.gd, entites_test.gd, portee_ouverture_test.gd, orbes_monde_a_jour_test.gd, inventaire_plein_test.gd, terrain_derriere_test.gd (#527), fichiers_surs_test.gd.
 
 TERRAIN LISSE
 Zones de 8 × 8 × 8 mètres. Chaque bloc de 1 m de côté est partagé en 2 × 2 × 2 :

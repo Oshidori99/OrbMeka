@@ -13,7 +13,8 @@ Du plus récent au plus ancien. Ce fichier est mis à jour à chaque version.
 - « Ils viennent vers toi », dans ce menu : d'où les animaux viennent quand tu tiens leur nourriture, une balle ou une pelote, de 25 à 300 % de leur distance habituelle.
 - « Ils t'attaquent », dans ce menu : d'où un animal hostile te voit, de 25 à 300 %. En Paix, aucun n'attaque.
 - En Survie, garder le clic gauche appuyé sur un animal ne creuse plus le sol derrière lui.
-- Poches pleines en Survie : la terre, le sable et la pierre que tu creuses redeviennent du vrai terrain derrière toi, de la même matière, à la place où le pinceau les pose avec « Jeter » (avant : un tas à ramasser). Dans un passage étroit, ils vont dans la place libre la plus proche derrière toi, et peuvent donc le reboucher. S'il n'y a vraiment pas de place, un tas, comme avant : rien n'est perdu. Avec « Jeter », rien ne change.
+- Poches pleines en Survie : la terre, le sable, l'argile, le gravier, la pierre et le charbon que tu creuses redeviennent du vrai terrain derrière toi, de la même matière, à la place où le pinceau les pose avec « Jeter » (avant : un tas à ramasser). Dans un passage étroit, ils vont dans la place libre la plus proche derrière toi, et peuvent donc le reboucher. S'il n'y a vraiment pas de place, un tas, comme avant : rien n'est perdu. Avec « Jeter », rien ne change.
+- Terrain sculpté, quand un monde en est plein : « Récupérer » ne donne plus de matière sans creuser (avant : des poignées en trop).
 - « Mettre à jour ce monde » : en Survie, le nouveau monde complète tes orbes de retour jusqu'à 2, en comptant celles que tu ramènes (avant : toujours 2 de plus). L'attente de 12 heures avant le prochain cadeau de Nekoshi continue (avant : elle repartait à zéro).
 - « Ouvrir le dossier », dans une instance : l'explorateur s'ouvre sur le vrai dossier, dans « instances » (avant : sur une adresse de passage du launcher, difficile à retrouver).
 
