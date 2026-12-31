@@ -185,6 +185,12 @@ func _change_person(id: String, gone: String) -> void:
 		people_page.focus_first()
 		return
 	passing = true
+	# La place de la fenêtre se note encore chez celui qui s'en va. Puis ce qui reste d'un jeu à l'autre, et n'est qu'à lui : son pinceau copié, la couleur de sa main.
+	var window: Node = load("res://scripts/menus/full_screen.gd").current
+	if window != null:
+		window.leave_person()
+	load("res://scripts/player/brush.gd").copied = {}
+	MenuImages.skin = "light"
 	start_screen.change_person(UserSettings.People.name_of(_people_place(), id), gone)
 
 # D'un coup, de n'importe quelle page ; elle est quittée comme avec « Retour » (les réglages s'appliquent).

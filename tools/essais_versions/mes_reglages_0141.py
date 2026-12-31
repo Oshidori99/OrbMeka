@@ -1,6 +1,6 @@
 # Partie 13 du banc (essais.py --partie 13), 0.1.4.1 (#460) : « Mes réglages », plusieurs personnes dans une instance, devant les VRAIS programmes : OrbMeka Bureau 0.3, la 0.1.4 et
 # la 0.1.3.11, qui ne les connaissent pas. Fabriquer d'abord les jeux, comme pour la partie 10 (raccourcis.py) : celui du dépôt, 0.1.3.10, 0.1.3.11, et
-# fabriquer_jeu.py 0.1.4 --publie <dossier du zip sorti>
+# fabriquer_jeu.py 0.1.4 --publie <dossier du zip sorti>, ou --de v0.1.4 (refaite depuis son tag)
 # - « personnes-bureau » : le bureau 0.3 : Poubelle, Stockage (et son cache vidé), « Réparer » avec un vrai problème, « Tout sauvegarder », puis 61 et 63 jours plus tard.
 # - « personnes-versions » : 0.1.4.1 → 0.1.4 → 0.1.4.1 → 0.1.3.11 → 0.1.4.1 : les anciennes jouent avec les réglages de la première personne, et y écrivent ; les autres ne
 #   changent pas d'un octet ; au retour, la même personne joue.

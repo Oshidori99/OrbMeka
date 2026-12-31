@@ -15,8 +15,40 @@ var lea := ""
 func _init() -> void:
 	trial_name = "mj%d" % OS.get_process_id()
 
+# Comme sur le Web : pas d'instance, le bureau du jeu devant ; changer de personne ramène à l'accueil du jeu, et supprimer efface pour de bon.
 func _check_questions() -> void:
-	pass
+	if not OS.has_feature("windows"):
+		return
+	var real := OS.get_environment("APPDATA")
+	var real_root := Launcher.root
+	var name := "mw%d" % OS.get_process_id()
+	var here_only := ProjectSettings.globalize_path(Essais.dossier(name))
+	OS.set_environment("APPDATA", here_only.replace("/", "\\"))
+	Launcher.root = "user://launcher-essai"
+	People.web = true
+	root.add_child(load("res://scenes/start.tscn").instantiate())
+	check(not Instances.on() and await wait_for(func() -> bool: return game() != null), "on the Web: no instance, the desk of the game first")
+	screen().choose("play")
+	check(await wait_for(at_home) and game().people_button.is_visible_in_tree(), "home says who plays there too")
+	game().people_button.pressed.emit()
+	game().people_page.ask_new()
+	game().people_page.questions.name_field.text = "Tom"
+	press("Ajouter")
+	var tom: String = People.all("user://parametres")[1].id
+	set_values({"music_volume": "33"})
+	game().people_page.tiles[tom].tile.pressed.emit()
+	check(await wait_for(func() -> bool: return at_home() and game().people_button.text == "Tom") and game().settings.values.music_volume == UserSettings.default_values().music_volume, "someone else: straight back to the home of the game, with new settings")
+	game().people_button.pressed.emit()
+	game().people_page.ask_remove(People.all("user://parametres")[1])
+	check(game().people_page.questions.text.text.contains(People.FOR_GOOD), "removing there says first that it is for good")
+	press("Supprimer")
+	check(await wait_for(func() -> bool: return at_home() and game().people_button.text == People.FIRST_NAME) and is_equal_approx(game().settings.values.music_volume, 33.0) and not DirAccess.dir_exists_absolute("user://parametres/personnes/" + tom), "gone, and the first person has her settings back")
+	screen().free()
+	await process_frame
+	People.web = OS.has_feature("web")
+	Launcher.root = real_root
+	OS.set_environment("APPDATA", real)
+	Essais.effacer(name)
 
 func _in_the_desk() -> void:
 	pass

@@ -1700,13 +1700,7 @@ func change_person(name_now: String, gone := "") -> void:
 	if _passing:
 		return
 	_passing = true
-	# Ce qui reste d'une partie à l'autre, et n'est qu'à lui : son pinceau copié, et la couleur de sa main.
-	load("res://scripts/player/brush.gd").copied = {}
 	await _drop_game("Les réglages de « %s »…" % name_now)
-	MenuImages.skin = "light"
-	var window: Node = load("res://scripts/menus/full_screen.gd").current
-	if window != null:
-		window.leave_person()
 	if not gone.is_empty() and not UserSettings.People.remove("user://".path_join(UserSettings.FOLDER), gone):
 		Instances.news = UserSettings.People.last_error
 	# De retour à l'accueil du jeu, d'où l'on vient (sur le Web, sans repasser par le bureau).
