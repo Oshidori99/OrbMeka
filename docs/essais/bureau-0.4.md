@@ -1,7 +1,7 @@
 # OrbMeka Bureau 0.4 : ce qui a été essayé
 
 Pour tout ce qui n'a pas changé depuis la 0.3 : [bureau-0.3.md](bureau-0.3.md). Ici, seulement la 0.4 : trier, filtrer et les colonnes (#500), et ce qui était écrit depuis les versions du jeu 0.1.4 et 0.1.4.1
-(Poubelle #521, #524 ; « Réparer » #525, #526). Pas encore publiée.
+(Poubelle #521, #524 ; « Réparer » #525, #526). Publiée le 01.01.2027 (tag « bureau-0.4 »).
 
 ## Sûr
 
