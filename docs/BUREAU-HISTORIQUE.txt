@@ -1,6 +1,30 @@
 OrbMeka Bureau — ce qui change, version par version.
 Les numéros sont ceux d'OrbMeka Bureau et de ses applications, à part de ceux du jeu.
 
+0.4 — Trier, filtrer, et reprendre ce qu'on supprime en jouant
+- Trier, dans Instances, Stockage et la Poubelle (les traits avec une flèche) : par nom, version du jeu, taille, date, dernière partie ou nombre de mondes, selon la liste, dans un sens ou dans l'autre. Autant de niveaux que tu veux : le deuxième range ce qui est pareil pour le premier. Ton tri reste d'une fois à l'autre (avant : aucun choix).
+- Filtrer, juste à côté (l'entonnoir) : un nom à chercher, puis un seul bouton par sujet, avec ses choix dedans. Le compte dit combien il en reste ; un clic enlève tout. Le filtre s'en va quand tu fermes OrbMeka Bureau : rien ne reste caché.
+- Filtrer par version du jeu : plusieurs versions à la fois, et autant de « de telle version à telle version » que tu veux, ensemble.
+- Filtrer par nombre : tu écris toi-même le minimum et le maximum, pour les jours depuis la dernière partie, le nombre de mondes, la taille ou les jours depuis une date. Une case vide : pas de limite.
+- Ces deux boutons n'apparaissent qu'à partir de trois choses dans la liste.
+- Listes en deux colonnes dans Instances, Stockage et la Poubelle ; trois si tout y tient vraiment. Un nom trop long prend toute la ligne (avant : toujours une seule chose par ligne).
+- Instances 0.4 : « Tous les dossiers », quand tu tries ou filtres, montre toutes tes instances ensemble, sans leurs dossiers. Rien ne change de place. Éteint, chaque dossier est trié à l'intérieur.
+- Instances 0.4 : en colonnes, une ligne dit seulement la version du jeu et le nombre de mondes ; le reste se lit en laissant la souris dessus.
+- Stockage 0.2 : un filtre déplie les listes où il a trouvé quelque chose, et cache les autres.
+- Poubelle 0.4 et Stockage 0.2 : pendant qu'un filtre cache des choses, « Tout vider » et les corbeilles qui effacent tout un groupe ne sont pas là : rien ne s'efface sans se voir.
+- Poubelle 0.4 : un pinceau gardé, une qualité vidéo et une sauvegarde de partie supprimés dans le jeu (à partir de la version du jeu 0.1.4) s'y voient, chacun avec son image (avant : ils y étaient, mais OrbMeka Bureau ne les montrait pas).
+- Poubelle 0.4 : un pinceau revient dans son dossier de pinceaux, une qualité vidéo dans le sien ; si le nom est déjà pris, « (2) » s'ajoute. Rien n'est jamais remplacé.
+- Poubelle 0.4 : une sauvegarde de partie revient comme copie de sécurité de son monde : elle s'ouvre dans le jeu, « Mes mondes », « Copies ». Le monde lui-même ne change pas.
+- Poubelle 0.4 : les réglages d'une personne de « Qui joue ? » (à partir de la version du jeu 0.1.4.1) s'y voient et reviennent dans leur instance ; un pinceau ou une qualité vidéo revient chez la personne à qui il était.
+- Poubelle 0.4 : les pinceaux, les qualités vidéo et les réglages d'une personne s'effacent au bout des jours choisis, comme le reste, une fois annoncés.
+- Stockage 0.2 : la taille de la Poubelle compte aussi ce que tu as supprimé en jouant, et sa liste le montre (avant : compté dans le total seulement). Une ligne montre les réglages de personnes.
+- Réparer 0.4 : il connaît les nouveaux fichiers des versions du jeu 0.1.4 et 0.1.4.1, et reprend une qualité vidéo dont l'enregistrement a été coupé. Il regarde les réglages de chaque personne de « Qui joue ? », et dit de qui (avant : seulement ceux de la première).
+- Launcher 0.4 : « Tout sauvegarder » laisse de côté les sauvegardes de partie, refaites à chaque partie, et ce qui est dans la Poubelle : le zip est plus petit. Tes mondes, leurs copies de sécurité et tes réglages y sont tous.
+- Launcher 0.4 : une nouvelle instance qui reprend les réglages d'une autre prend ceux de toutes les personnes (avant : seulement la première).
+- Rapport de plantage 0.4 : il cache aussi les noms des personnes, de leurs pinceaux et de leurs qualités vidéo (avant : seulement les pinceaux de la première).
+- La taille du texte d'OrbMeka Bureau suit celle de la dernière personne qui a joué.
+- LISEZ-MOI.txt explique les nouveaux dossiers : « contenu-du-jeu », « sauvegardes-de-partie », « personnes » et « avant-mes-reglages ».
+
 0.3 — Stockage, joueurs et un seul fichier à ouvrir
 - OrbMeka Bureau 0.3 : ouvrir n'importe quel OrbMeka-Bureau.exe ouvre directement la version la plus récente de ton PC (avant : une question à chaque fois). Les fichiers 0.1 et 0.2 déjà téléchargés posent encore la question.
 - Version à l'ouverture d'OrbMeka Bureau : un nouveau réglage, dans ses paramètres. « La plus récente » (au départ), ou « La dernière utilisée », même une ancienne.

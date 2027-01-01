@@ -16,6 +16,8 @@ const Worlds = preload("res://scripts/launcher/launcher_worlds.gd")
 const SHORTCUTS := "res://scripts/launcher/world_shortcuts.gd"
 const LauncherTheme = preload("res://scripts/launcher/launcher_theme.gd")
 const MenuImages = preload("res://scripts/menus/menu_images.gd")
+const ListBar = preload("res://scripts/launcher/list_bar.gd")
+const ListColumns = preload("res://scripts/launcher/list_columns.gd")
 const ICON := 32.0
 # Jouer, entrer, ouvrir le launcher : les plus utiles, un peu plus grands.
 const BIG := 42.0
@@ -37,7 +39,9 @@ var gear_button: Button
 var folder_button: Button
 var add_folder_button: Button
 var add_button: Button
-var list: VBoxContainer
+# Deux colonnes s'il y a la place ; trier et filtrer (OrbMeka Bureau 0.4, #500).
+var list: ListColumns
+var sorting: ListBar
 var status: RichTextLabel
 # Ce qui se fait sur les mondes d'une instance (0.1.3.4) : combien de faits, sur combien.
 var bar: ProgressBar
@@ -45,6 +49,10 @@ var questions: ColorRect
 # Lignes affichées, par chemin ("" : les anciennes versions du jeu). Une instance : {"row", "under", "name", "about", "here", "play", "enter" (sauf là où l'on est),
 # "launcher", "worlds"}, puis {"edit", "remove"} ; anciennes versions : {"copy_all", "folder"}. Un dossier : {"row", "under", "add_folder", "add", "edit", "remove"}.
 var rows := {}
+# Tout ce qui est affiché ou caché par le filtre, dans l'ordre de Instances.scan.
+var _entries := []
+# Les dossiers repliés sont lus aussi : le filtre, ou « Tous les dossiers ».
+var _all_open := false
 # La ligne en surbrillance (un clic).
 var picked := ""
 var closed := {}
@@ -89,19 +97,26 @@ func _ready() -> void:
 	gear_button = LauncherTheme.gear("Paramètres des instances", func() -> void: options_wanted.emit())
 	top.add_child(gear_button)
 	LauncherTheme.beside_title(title, gear_button)
+	sorting = ListBar.new()
+	if launcher_page != null:
+		sorting.attach_sound = launcher_page.attach_sound
+	sorting.setup("instances", ["nom", "partie", "version", "mondes"], ["version", "partie", "mondes"], examples.is_empty())
+	top.add_child(sorting.tools)
 	folder_button = _image_button("launcher_ouvrir_dossier", "Ouvrir le dossier des instances", top, func() -> void: Instances.Folders.Files.show(Instances.root_folder()), 44.0)
 	add_folder_button = _image_button("pinceau_dossier_plus", "Nouveau dossier (dans celui qui est sélectionné)", top, func() -> void: new_folder(_picked_folder()), 44.0)
 	add_button = _image_button("launcher_plus", "Nouvelle instance (dans le dossier sélectionné)", top, func() -> void: new_instance(_picked_folder()), 44.0)
 	desk_button = LauncherTheme.cross(LauncherTheme.TO_DESK, func() -> void: desk_wanted.emit())
 	top.add_child(desk_button)
+	column.add_child(sorting)
+	sorting.changed.connect(_sort_again)
+	sorting.everywhere_changed.connect(_sort_again)
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.follow_focus = true
 	column.add_child(scroll)
-	list = VBoxContainer.new()
+	list = ListColumns.new()
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	list.add_theme_constant_override("separation", 6)
 	scroll.add_child(list)
 	bar = ProgressBar.new()
 	bar.show_percentage = false
@@ -183,12 +198,15 @@ func fill(words := "", same := false) -> void:
 	var entries := examples
 	if entries.is_empty():
 		_mine = Instances.default_instance()
-		entries = [{"path": "", "name": Instances.MAIN, "depth": 0, "folder": false, "version": Instances.version_of("")}] + Instances.scan(closed)
+		entries = [{"path": "", "name": Instances.MAIN, "depth": 0, "folder": false, "version": Instances.version_of("")}] + Instances.scan({} if _opens_all() else closed)
+	_all_open = _opens_all()
+	_entries = entries
 	for entry: Dictionary in entries:
 		if entry.folder:
 			_add_folder(entry)
 		else:
 			_add_instance(entry)
+	_arrange()
 	say(words)
 	_count()
 	if filled.is_valid():
@@ -216,16 +234,13 @@ func show_progress(done: int, all: int) -> void:
 
 # Une ligne : un grand bouton (le fond), et dessus l'image, le nom, une ligne dessous, puis les petits boutons.
 func _row(entry: Dictionary, image: String, under: String, action: Callable, tip: String) -> Dictionary:
-	var shift := MarginContainer.new()
-	shift.add_theme_constant_override("margin_left", mini(entry.depth, 6) * SHIFT)
-	list.add_child(shift)
 	var button := Button.new()
 	button.theme_type_variation = "LauncherTab"
 	button.custom_minimum_size.y = ROW
 	button.tooltip_text = tip
 	button.accessibility_name = "%s, %s" % [entry.name, under]
 	button.pressed.connect(action)
-	shift.add_child(button)
+	list.add_child(button)
 	var line := HBoxContainer.new()
 	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	line.add_theme_constant_override("separation", 10)
@@ -247,8 +262,8 @@ func _row(entry: Dictionary, image: String, under: String, action: Callable, tip
 	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	line.add_child(words)
-	_short_text(entry.name, words, "RichTextLabel", 1.3)
-	return {"row": button, "line": line, "under": _short_text(under, words, "OrbNote")}
+	var title := _short_text(entry.name, words, "RichTextLabel", 1.3)
+	return {"row": button, "line": line, "title": title, "under": _short_text(under, words, "OrbNote")}
 
 # Une seule ligne, qui finit par « … » si la place manque : un RichTextLabel pousserait les boutons hors de l'écran. L'aspect de kind.
 func _short_text(words: String, parent: Node, kind: String, bigger := 1.0) -> Label:
@@ -292,10 +307,90 @@ func _worlds_words(path: String) -> String:
 # La petite ligne sous le nom, qui finit par ses mondes ; en entier au survol, même coupée à l'écran.
 func _show_about(path: String) -> void:
 	var row: Dictionary = rows[path]
-	var words: String = row.about + _worlds_words(path)
-	row.under.text = words
+	var words: String = ("" if row.where.is_empty() else row.where + " · ") + row.about + _worlds_words(path)
+	_fit_under(path, words)
 	row.row.tooltip_text = "%s\n%s" % [row.name, words]
 	row.row.accessibility_name = "%s, %s%s" % [row.name, words, ", tu es ici" if row.here else ""]
+
+# En colonnes, la place manque : la version et les mondes, le reste au survol.
+func _fit_under(path: String, words: String) -> void:
+	var row: Dictionary = rows[path]
+	row.under.text = words
+	if row.under.size.x > 1.0 and ListColumns.text_width(row.under) > row.under.size.x:
+		row.under.text = _brief(path)
+
+func _brief(path: String) -> String:
+	return rows[path].brief + (worlds_text(_counts[path].count, _counts[path].unsure) if _counts.has(path) else "…")
+
+# La largeur où son nom et l'essentiel se lisent en entier (list_columns.gd).
+func _needs(path: String) -> float:
+	var row: Dictionary = rows[path]
+	var small: int = row.under.get_theme_font_size("font_size")
+	return row.line.get_combined_minimum_size().x + 18.0 + maxf(ListColumns.text_width(row.title), row.under.get_theme_font("font").get_string_size(_brief(path), HORIZONTAL_ALIGNMENT_LEFT, -1, small).x)
+
+# --- Trier et filtrer (OrbMeka Bureau 0.4, #500) : seulement ce qui se voit, rien ne bouge dans les dossiers ---
+
+func bar_back() -> bool:
+	return not questions.visible and sorting.back()
+
+func _opens_all() -> bool:
+	return sorting.everywhere or sorting.sort.filters() > 0
+
+# Un dossier replié n'a pas été lu : le filtre y cherche aussi.
+func _sort_again() -> void:
+	if examples.is_empty() and _all_open != _opens_all() and not closed.is_empty():
+		fill("", true)
+	else:
+		_arrange()
+
+func _facts(entry: Dictionary) -> Dictionary:
+	var found: Dictionary = _counts.get(entry.path, {})
+	return {"nom": entry.name, "version": entry.version, "mondes": found.get("count", -1) if not found.get("unsure", false) else -1, "partie": found.get("last", 0)}
+
+static func _where(path: String) -> String:
+	var inside := path.trim_prefix(Instances.root + "/").get_base_dir() if not Instances.root.is_empty() else path.get_base_dir().get_slice("/", 1) if path.get_slice_count("/") > 2 else ""
+	return inside.replace("/", " › ")
+
+# L'ordre de l'écran. Dans chaque dossier, les dossiers d'abord, puis ses instances, triées ; « Tous les dossiers » : toutes ensemble. Les anciennes versions du jeu
+# restent en haut : ce n'est pas une instance.
+func _arrange() -> void:
+	var now := int(Time.get_unix_time_from_system())
+	var filtering: bool = sorting.sort.filters() > 0
+	var instances := _entries.filter(func(entry: Dictionary) -> bool: return not entry.folder and not entry.path.is_empty())
+	var left := {}
+	for entry: Dictionary in _entries:
+		left[entry.path] = not entry.folder and (not filtering or sorting.sort.suits(_facts(entry), now))
+	# Un dossier reste s'il contient quelque chose qui se montre ; sans filtre, même vide.
+	for entry: Dictionary in _entries:
+		if entry.folder:
+			left[entry.path] = not sorting.everywhere and (not filtering or instances.any(func(each: Dictionary) -> bool: return left[each.path] and each.path.begins_with(entry.path + "/")))
+	var shown := _entries.filter(func(entry: Dictionary) -> bool: return entry.path.is_empty())
+	var groups := [instances] if sorting.everywhere else []
+	if groups.is_empty():
+		for entry: Dictionary in _entries:
+			if entry.path.is_empty():
+				continue
+			if entry.folder or groups.is_empty() or groups[-1][0].folder or groups[-1][0].depth != entry.depth:
+				groups.append([])
+			groups[-1].append(entry)
+	for group: Array in groups:
+		shown.append_array(sorting.sort.order(group.map(_facts)).map(func(at: int) -> Dictionary: return group[at]) if not group[0].folder else group)
+	for index in range(shown.size()):
+		var row: Dictionary = rows[shown[index].path]
+		row.row.visible = left[shown[index].path]
+		row.row.set_meta("indent", 0.0 if sorting.everywhere else float(mini(shown[index].depth, 6) * SHIFT))
+		list.move_child(row.row, index)
+		if row.has("here"):
+			var where := _where(shown[index].path) if sorting.everywhere else ""
+			if row.where != where:
+				row.where = where
+				_show_about(shown[index].path)
+	for entry: Dictionary in _entries:
+		if entry.folder and sorting.everywhere:
+			rows[entry.path].row.hide()
+	sorting.offer(instances.size(), instances.map(func(entry: Dictionary) -> String: return entry.version), {}, _entries.any(func(entry: Dictionary) -> bool: return entry.folder))
+	sorting.count(instances.filter(func(entry: Dictionary) -> bool: return left[entry.path]).size(), "instance", "instances")
+	list.queue_sort()
 
 func _count() -> void:
 	if _to_count.is_empty():
@@ -308,13 +403,18 @@ func _count() -> void:
 		for each: Array in jobs:
 			if not _counting:
 				return
-			_counted.call_deferred(round_now, each[0], Instances.worlds_at(each[0], each[1])))
+			_counted.call_deferred(round_now, each[0], Instances.worlds_at(each[0], each[1]).merged({"last": Instances._last_played(each[1] if not each[1].is_empty() else each[0])})))
 
 func _counted(round_then: int, path: String, found: Dictionary) -> void:
 	if round_then != _round or not rows.has(path):
 		return
 	_counts[path] = found
 	_show_about(path)
+	# La place demandée par ses mondes a pu changer ; le tri et le filtre les attendaient.
+	if sorting.sort.levels.any(func(level: Dictionary) -> bool: return level.par in ["mondes", "partie"]) or sorting.sort.filters() > 0:
+		_arrange()
+	else:
+		list.queue_sort()
 
 # Avant de toucher aux dossiers : un fichier encore lu empêcherait de les déplacer.
 func _stop_counting() -> void:
@@ -340,9 +440,11 @@ func _add_instance(entry: Dictionary) -> void:
 	var path: String = entry.path
 	var main := path.is_empty()
 	if entry.has("worlds"):
-		_counts[path] = {"count": entry.worlds, "unsure": false}
+		_counts[path] = {"count": entry.worlds, "unsure": false, "last": entry.get("last", 0)}
 	var row := _row(entry, "launcher_mon_jeu" if entry.get("mine", false) else _image_of(path), "", highlight.bind(path), "")
 	row.name = entry.name
+	row.where = ""
+	row.brief = "%s · " % entry.version
 	if main:
 		row.about = "%s ou avant · dernière version du jeu jouée : %s · " % [Instances.LAST_OLD, entry.version]
 	else:
@@ -376,6 +478,8 @@ func _add_instance(entry: Dictionary) -> void:
 		row.edit = _image_button("pinceau_renommer", "Renommer ou ranger", row.line, edit.bind(path))
 		row.remove = _image_button("launcher_corbeille_rouge", "Mettre à la Poubelle", row.line, remove.bind(path))
 	rows[path] = row
+	row.row.set_meta("needs", _needs.bind(path))
+	row.under.resized.connect(_show_about.bind(path))
 	_show_about(path)
 	_show_picked(path)
 

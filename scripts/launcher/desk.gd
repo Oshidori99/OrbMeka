@@ -5,8 +5,8 @@ extends RefCounted
 const MARK := "bureau"
 # Sa version à lui, à part de celle du jeu (choix de l'utilisateur, 26.12) : elle monte quand le bureau change ; celle d'une application, quand cette application change.
 # Chaque changement a sa note dans docs/BUREAU-HISTORIQUE.txt. Jamais une version majeure (1.0) sans qu'il l'ait demandée.
-const VERSION := "0.3"
-const APPS := {"instances": "0.3", "launcher": "0.3", "trash": "0.3", "repair": "0.3", "crash": "0.3", "storage": "0.1", "players": "0.1", "mods": "0.1"}
+const VERSION := "0.4"
+const APPS := {"instances": "0.4", "launcher": "0.4", "trash": "0.4", "repair": "0.4", "crash": "0.4", "storage": "0.2", "players": "0.1", "mods": "0.1"}
 # Ce nom ne change plus : les raccourcis et la mise à jour le cherchent.
 const PROGRAM := "OrbMeka-Bureau.exe"
 # À côté du dossier OrbMeka : le programme et ses versions ; ce que le moteur écrit pour lui (user:// : journaux, effets préparés).

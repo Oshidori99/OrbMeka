@@ -307,6 +307,15 @@ Que des ajouts : l'organisation des instances reste au numéro 1.
 Images : sources_blender/menus/generer_images_tri.py, generer_images_reglages.py. Captures : tools/capture_tri.gd, tools/capture_reglages.gd (« entites »).
 Tests : tri_mondes_test.gd, entites_test.gd, portee_ouverture_test.gd, orbes_monde_a_jour_test.gd, inventaire_plein_test.gd, terrain_derriere_test.gd (#527), fichiers_surs_test.gd.
 
+TRIER, FILTRER ET LES COLONNES (OrbMeka Bureau 0.4, #500)
+Que des ajouts : aucune organisation ne change de numéro.
+- scripts/launcher/list_sort.gd : les règles, sans écran (niveaux de tri ; filtre : nom, versions, genres, minimum et maximum). list_bar.gd : les deux boutons et leurs panneaux. list_columns.gd : deux colonnes, trois
+  si tout y tient, une ligne entière pour ce qui est trop long (« needs », la largeur demandée par chaque ligne). Posés par launcher_instances.gd, storage_page.gd et trash_page.gd.
+- scripts/menus/version_ranges.gd : plusieurs versions et plusieurs plages à la fois ; fait pour servir aussi à « Mes mondes » (#538).
+- Le tri est gardé dans OrbMeka-bureau/parametres/, bureau.json, « tri_des_listes » ({liste: niveaux}) ; un bureau plus ancien garde cette clé sans la lire. Le filtre n'est jamais gardé.
+- « Dernière partie » d'une instance : la date de ses mondes (instances.gd, _last_played), lue avec le nombre de mondes, dans le fil de la page.
+Tests : tri_bureau_test.gd. Captures : tools/capture_listes.gd (des exemples seulement).
+
 TERRAIN LISSE
 Zones de 8 × 8 × 8 mètres. Chaque bloc de 1 m de côté est partagé en 2 × 2 × 2 :
 8 sous-cellules au total, de 50 cm de côté et de 1/8 du volume chacune.

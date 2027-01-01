@@ -80,7 +80,7 @@ func _download() -> void:
 # Ces boutons ne font plus rien d'autre que le dire (et leur son) ; free : ceux qui marchent (retour, engrenage, croix).
 func hold(page: Control, free: Array) -> void:
 	for button: BaseButton in page.find_children("*", "BaseButton", true, false):
-		if button in free or button.has_meta("held"):
+		if button in free or button.has_meta("held") or button.has_meta("free"):
 			continue
 		button.set_meta("held", true)
 		for event: Signal in [button.pressed, button.toggled]:

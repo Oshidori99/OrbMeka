@@ -14,6 +14,11 @@ const Notes = preload("res://scripts/launcher/launcher_notes.gd")
 const Worlds = preload("res://scripts/launcher/launcher_worlds.gd")
 const LauncherTheme = preload("res://scripts/launcher/launcher_theme.gd")
 const MenuImages = preload("res://scripts/menus/menu_images.gd")
+const ListBar = preload("res://scripts/launcher/list_bar.gd")
+const ListColumns = preload("res://scripts/launcher/list_columns.gd")
+# Ce qui se trie et se filtre (OrbMeka Bureau 0.4, #500), selon ce qu'on regarde.
+const SORTS := ["nom", "taille", "date", "version", "mondes"]
+const FILTERS := {Storage.VERSIONS: ["version", "taille"], Storage.INSTANCES: ["mondes", "taille"], Storage.WORLDS: ["taille"], Storage.COPIES: ["version", "date", "taille"], Storage.BIN: ["genre", "taille"]}
 # {partie: [image, nom, au survol]}.
 const TILES := {
 	Storage.VERSIONS: ["launcher_sur_pc", "Versions du jeu", "Elles se retéléchargent"],
@@ -28,6 +33,7 @@ const NOTE := "3 Go : un repère, pas une limite. Rien ne s'efface à cause de l
 const KINDS := {"monde": ["Mondes", "reglage_monde", "monde", "mondes"], "instance": ["Instances", "launcher_instance", "instance", "instances"],
 	"sauvegarde": ["Sauvegardes de partie", "pause_sauvegarder", "sauvegarde", "sauvegardes"], "pinceau": ["Pinceaux", "pinceau_perso", "pinceau", "pinceaux"], "qualite": ["Qualités vidéo", "qualite_perso", "qualité", "qualités"],
 	"personne": ["Réglages de personnes", "launcher_joueur", "personne", "personnes"], "": ["Autres", "launcher_dossier", "chose", "choses"]}
+const COUNTED := {Storage.VERSIONS: ["version", "versions"], Storage.INSTANCES: ["instance", "instances"], Storage.WORLDS: ["monde", "mondes"], Storage.COPIES: ["copie", "copies"], Storage.BIN: ["chose", "choses"]}
 const HERE_BIN := "launcher_corbeille"
 const REAL_BIN := "launcher_corbeille_rouge"
 const WORLD_BIN := "launcher_corbeille_original"
@@ -77,7 +83,11 @@ var number_note: Label
 # « Tout sauvegarder », le nombre de zips et les sauvegardes : montrés ensemble.
 var saving: VBoxContainer
 # Ce qu'on regarde, endroit par endroit ; et {clé: ce qu'on peut y toucher : "open" (déplier), "bin" (supprimer), "wrong" (pourquoi non)}.
-var lists: VBoxContainer
+var lists: ListColumns
+var sorting: ListBar
+var _tools_line: HBoxContainer
+# {clé d'une liste repliée pendant qu'un filtre est là} : il les déplie toutes, pour montrer ce qu'il a trouvé.
+var _shut := {}
 var rows := {}
 var shown_part := Storage.VERSIONS
 # {clé d'une liste dépliée}.
@@ -148,8 +158,17 @@ func _ready() -> void:
 	saves = VBoxContainer.new()
 	saves.add_theme_constant_override("separation", 6)
 	saving.add_child(saves)
-	lists = VBoxContainer.new()
-	lists.add_theme_constant_override("separation", 8)
+	_tools_line = HBoxContainer.new()
+	_tools_line.alignment = BoxContainer.ALIGNMENT_END
+	column.add_child(_tools_line)
+	sorting = ListBar.new()
+	sorting.attach_sound = attach_sound
+	sorting.setup("stockage", SORTS, FILTERS[shown_part], examples.is_empty())
+	_tools_line.add_child(sorting.tools)
+	column.add_child(sorting)
+	sorting.changed.connect(_sort_again)
+	lists = ListColumns.new()
+	lists.row_gap = 8.0
 	column.add_child(lists)
 	_show_part()
 	questions = Worlds.new()
@@ -330,7 +349,7 @@ func back() -> bool:
 	if questions.visible:
 		questions.safe_button.pressed.emit()
 		return true
-	return false
+	return sorting.back()
 
 func busy_with() -> String:
 	return _doing if busy else ""
@@ -392,7 +411,17 @@ func _fill_row(row: Control, image: String, words: String, under: String) -> HBo
 		label.clip_text = true
 		label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		_style(label, each[1], each[2])
+		label.set_meta("fits", true)
 	return line
+
+# La largeur où ses deux textes se lisent en entier (list_columns.gd) ; node : toute la ligne.
+func _needs(node: Control, line: Control) -> float:
+	var words := 0.0
+	for label: Label in line.find_children("*", "Label", true, false):
+		if label.has_meta("fits"):
+			words = maxf(words, ListColumns.text_width(label))
+	# Le contenu d'un bouton ne compte pas dans sa taille.
+	return words + 2.0 + node.get_combined_minimum_size().x + (line.get_combined_minimum_size().x + 24.0 if line.get_parent() is Button else 0.0)
 
 func _size_label(line: Node, bytes: int) -> void:
 	var label := _label(line)
@@ -471,6 +500,8 @@ func choose(part: String) -> void:
 		ask_cache()
 		return
 	shown_part = part
+	_shut = {}
+	sorting.change_filters(FILTERS.get(part, []))
 	_show_part()
 	_show_busy()
 	# Remplie autrement : sur le Web, ses boutons aussi ne sont qu'à regarder.
@@ -485,7 +516,48 @@ func _places_of(part: String) -> Array:
 	there = there.filter(func(place: Dictionary) -> bool: return not place.get("hidden", false))
 	there = there.filter(func(place: Dictionary) -> bool: return not _gone.has(_key([Storage.INSTANCES, place.path])))
 	there.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return _size_in(part, a) > _size_in(part, b))
-	return there
+	return sorting.sort.order(there.map(_facts_of_place.bind(part))).map(func(at: int) -> Dictionary: return there[at])
+
+# --- Trier et filtrer (OrbMeka Bureau 0.4, #500) : les endroits, puis ce qu'il y a dans chacun ---
+
+func _filtering() -> bool:
+	return sorting.sort.filters() > 0
+
+func _sort_again() -> void:
+	if not _filtering():
+		_shut = {}
+	_show_part()
+	_show_busy()
+	if filled.is_valid():
+		filled.call()
+
+static func _facts_of_place(place: Dictionary, part: String) -> Dictionary:
+	return {"nom": place.name, "taille": _size_in(part, place), "mondes": place["items"].worlds.size() if part == Storage.INSTANCES else -1}
+
+# Une version, un monde, un raccourci, les copies d'un monde, une copie, ou une chose de la Poubelle.
+static func _facts(item: Dictionary) -> Dictionary:
+	var size: int = item.get("size", -1) if not item.has("copies") else item.copies.reduce(func(sum: int, copy: Dictionary) -> int: return sum + copy.size, 0)
+	return {"nom": str(item.get("name", item.get("world", item.get("version", "")))) if not item.has("date") else "", "taille": size, "version": str(item.get("version", "")), "date": _seconds(str(item.get("date", ""))), "sorte": str(item.get("kind", ""))}
+
+# Une date écrite à l'heure de ce PC.
+static func _seconds(date: String) -> int:
+	return 0 if date.length() < 16 else int(Time.get_unix_time_from_datetime_string(date)) - int(Time.get_time_zone_from_system().bias) * 60
+
+# Ce qui reste, dans l'ordre. named : ce qui les contient a le nom cherché, il n'est donc plus à chercher dans chacune.
+func _in_order(items: Array, named := "") -> Array:
+	var now := int(Time.get_unix_time_from_system())
+	var left := items.filter(func(item: Dictionary) -> bool:
+		var facts := _facts(item)
+		return sorting.sort.suits(facts, now) or (not named.is_empty() and sorting.sort.suits(facts.merged({"nom": named}, true), now))) if _filtering() else items
+	return sorting.sort.order(left.map(_facts)).map(func(at: int) -> Dictionary: return left[at])
+
+# Les copies qui conviennent ; celles d'un monde dont aucune ne convient partent avec lui.
+func _homes(homes: Array, place: Dictionary) -> Array:
+	var there := homes.filter(func(home: Dictionary) -> bool: return not _shown_copies(home, place).is_empty())
+	return sorting.sort.order(there.map(_facts)).map(func(at: int) -> Dictionary: return there[at])
+
+func _shown_copies(home: Dictionary, place: Dictionary) -> Array:
+	return _in_order(_left(home), home.world + " " + place.name)
 
 static func _key(parts: Array) -> String:
 	return "|".join(parts)
@@ -506,24 +578,55 @@ func _show_part() -> void:
 				focused = [key, what]
 	saving.visible = shown_part == Storage.SAVES
 	lists.visible = not saving.visible
+	_tools_line.visible = lists.visible and not found.is_empty()
+	sorting.visible = false
 	rows = {}
 	_clear(lists)
 	if found.is_empty() or saving.visible:
 		return
+	_offer()
 	if shown_part == Storage.BIN:
 		_list_bin()
 	else:
 		for place: Dictionary in _places_of(shown_part):
 			_list_place(shown_part, place)
 		var hidden: Array = found.places.filter(func(place: Dictionary) -> bool: return place.get("hidden", false) and _size_in(shown_part, place) > 0)
-		if not hidden.is_empty():
+		if not hidden.is_empty() and not _filtering():
 			# Une seule ligne, sans nom : ni combien d'instances, ni lesquelles.
 			_item(lists, _key([shown_part, OTHERS]), "launcher_joueurs", OTHERS, "", hidden.reduce(func(sum: int, place: Dictionary) -> int: return sum + _size_in(shown_part, place), 0), "")
 	if lists.get_child_count() == 0:
-		_note(lists, EMPTY)
+		_note(lists, EMPTY if not _filtering() else "Rien ne correspond au filtre.")
 	elif shown_part == Storage.VERSIONS and lists.get_child_count() > 1:
 		_note(lists, "La même version du jeu à plusieurs endroits ne prend sa place qu'une fois : %s en tout." % TrashPage.size_text(found.parts[Storage.VERSIONS]))
 	_keep_place(at, focused)
+
+# Ce que la barre peut proposer, et combien de choses restent.
+func _offer() -> void:
+	var all := []
+	var left := 0
+	var now := int(Time.get_unix_time_from_system())
+	if shown_part == Storage.BIN:
+		all = found.bin.filter(func(item: Dictionary) -> bool: return not _gone.has(_key([Storage.BIN, item.id])))
+		left = _in_order(all).size()
+	else:
+		for place: Dictionary in _places_of(shown_part):
+			var things: Array = [place] if shown_part == Storage.INSTANCES else _things(shown_part, place)
+			if shown_part == Storage.COPIES:
+				for home: Dictionary in things:
+					all.append_array(_left(home))
+					left += _shown_copies(home, place).size()
+				continue
+			all.append_array(things)
+			left += int(sorting.sort.suits(_facts_of_place(place, shown_part), now)) if shown_part == Storage.INSTANCES else _in_order(things, place.name).size()
+	var kinds := {}
+	for kind: String in KINDS if shown_part == Storage.BIN else {}:
+		if all.any(func(item: Dictionary) -> bool: return item.kind == kind):
+			kinds[kind] = KINDS[kind][0]
+	sorting.offer(all.size(), all.map(func(item: Dictionary) -> String: return str(item.get("version", ""))) if "version" in FILTERS[shown_part] else [], kinds)
+	sorting.count(left, COUNTED[shown_part][0], COUNTED[shown_part][1])
+
+func _things(part: String, place: Dictionary) -> Array:
+	return place["items"].get(part, []).filter(func(item: Dictionary) -> bool: return not _gone.has(_key_of(part, place, item)))
 
 func _keep_place(at: int, focused: Array) -> void:
 	if not is_inside_tree():
@@ -544,11 +647,15 @@ func _note(parent: Node, words: String) -> void:
 	_style(label, "OrbNote")
 
 # Une liste à déplier. remove : la corbeille de tout ce qu'elle contient (une instance, les copies d'un monde). Rend où mettre ses lignes ; null : repliée.
-func _section(parent: Node, key: String, image: String, words: String, under: String, size: int, tip := "", remove := Callable()) -> VBoxContainer:
-	var on: bool = opened.has(key)
+func _section(parent: Node, key: String, image: String, words: String, under: String, size: int, tip := "", remove := Callable()) -> ListColumns:
+	var on: bool = opened.has(key) if not _filtering() else not _shut.has(key)
+	# Repliée, elle peut être à côté d'une autre ; dépliée, elle a toute la ligne (list_columns.gd).
+	var whole := VBoxContainer.new()
+	whole.add_theme_constant_override("separation", 6)
+	parent.add_child(whole)
 	var line := HBoxContainer.new()
 	line.add_theme_constant_override("separation", 6)
-	parent.add_child(line)
+	whole.add_child(line)
 	var button := _button("", line, _fold.bind(key), "Replier" if on else "Déplier")
 	button.theme_type_variation = "LauncherTab"
 	button.size_flags_horizontal = SIZE_EXPAND_FILL
@@ -559,23 +666,25 @@ func _section(parent: Node, key: String, image: String, words: String, under: St
 	inside.add_child(chevron)
 	inside.move_child(chevron, 0)
 	_size_label(inside, size)
+	if not on:
+		whole.set_meta("needs", _needs.bind(whole, inside))
 	rows[key] = {"open": button}
 	if remove.is_valid():
 		_bin_button(line, key, tip, remove)
-	_add_wrong(parent, key)
+	_add_wrong(whole, key)
 	if not on:
 		return null
 	var margin := MarginContainer.new()
 	margin.add_theme_constant_override("margin_left", INSIDE)
-	parent.add_child(margin)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 6)
+	whole.add_child(margin)
+	var box := ListColumns.new()
 	margin.add_child(box)
 	return box
 
 func _fold(key: String) -> void:
-	if not opened.erase(key):
-		opened[key] = true
+	var some := _shut if _filtering() else opened
+	if not some.erase(key):
+		some[key] = true
 	_show_part()
 	_show_busy()
 	if filled.is_valid():
@@ -589,6 +698,7 @@ func _item(parent: Node, key: String, image: String, words: String, under: Strin
 	column.add_theme_constant_override("separation", 2)
 	panel.add_child(column)
 	var line := _fill_row(column, image, words, under)
+	panel.set_meta("needs", _needs.bind(panel, line))
 	# Un raccourci n'a pas de taille : son monde est compté là où il est.
 	if size >= 0:
 		_size_label(line, size)
@@ -645,7 +755,12 @@ func _names_at(paths: Array) -> String:
 
 func _list_place(part: String, place: Dictionary) -> void:
 	var key := _key([part, place.path])
-	var things: Array = place["items"].get(part, []).filter(func(item: Dictionary) -> bool: return not _gone.has(_key_of(part, place, item)))
+	var things := _things(part, place)
+	if part == Storage.INSTANCES:
+		if not sorting.sort.suits(_facts_of_place(place, part), int(Time.get_unix_time_from_system())):
+			return
+	else:
+		things = _homes(things, place) if part == Storage.COPIES else _in_order(things, place.name)
 	var why: String = place.why.get(part, "")
 	var size := _size_in(part, place)
 	match part:
@@ -659,6 +774,8 @@ func _list_place(part: String, place: Dictionary) -> void:
 					if each[2] > 0:
 						_item(box, _key([key, each[1]]), each[0], each[1], "", each[2], "")
 		Storage.VERSIONS:
+			if _filtering() and things.is_empty():
+				return
 			var box := _section(lists, key, _image_of(place), place.name, _count(things.size(), "version", "versions"), size)
 			var launcher := _icon("launcher_fusee", rows[key].open.get_parent(), func() -> void: go.emit("launcher", place.path), "Ouvrir son launcher")
 			rows[key].launcher = launcher
@@ -666,6 +783,9 @@ func _list_place(part: String, place: Dictionary) -> void:
 				_version_row(box, place, item)
 		Storage.WORLDS:
 			var links: Array = place["items"].get(Storage.LINKS, []).filter(func(link: Dictionary) -> bool: return not _gone.has(_link_key(place, link)))
+			links = _in_order(links, place.name)
+			if _filtering() and things.is_empty() and links.is_empty():
+				return
 			var words := _count(things.size(), "monde", "mondes") + (" · " + _count(links.size(), "raccourci", "raccourcis") if not links.is_empty() else "")
 			var box := _section(lists, key, _image_of(place), place.name, words, size)
 			if box != null and not why.is_empty():
@@ -676,7 +796,9 @@ func _list_place(part: String, place: Dictionary) -> void:
 			for link: Dictionary in links if box != null else []:
 				_link_row(box, place, link, place.why.get(Storage.VERSIONS, ""))
 		Storage.COPIES:
-			var number: int = things.reduce(func(sum: int, home: Dictionary) -> int: return sum + _left(home).size(), 0)
+			var number: int = things.reduce(func(sum: int, home: Dictionary) -> int: return sum + _shown_copies(home, place).size(), 0)
+			if _filtering() and number == 0:
+				return
 			var box := _section(lists, key, _image_of(place), place.name, _count(number, "copie", "copies"), size)
 			if box != null and not why.is_empty():
 				_reason(box, why, "OrbNote")
@@ -730,14 +852,16 @@ func _left(home: Dictionary) -> Array:
 	return home.copies.filter(func(copy: Dictionary) -> bool: return not _gone.has(_key([home.folder, copy.name])))
 
 func _list_copies(box: Node, place: Dictionary, home: Dictionary, why: String) -> void:
-	var copies := _left(home)
+	var copies := _shown_copies(home, place)
 	if copies.is_empty():
 		return
+	# Un filtre en cache : la corbeille du monde n'efface que ce qui se voit, donc elle attend.
+	var whole := copies.size() == _left(home).size()
 	var key := _key_of(Storage.COPIES, place, home)
 	var remove := func(some: Array) -> Callable: return ask_copies.bind(place, home, some) if why.is_empty() else Callable()
 	var words := _count(copies.size(), "copie", "copies") + (" · monde supprimé" if home.gone else "")
 	var size: int = copies.reduce(func(sum: int, copy: Dictionary) -> int: return sum + copy.size, 0)
-	var inside := _section(box, key, "launcher_copier_mondes", home.world, words, size, "Supprimer toutes les copies : " + home.world, remove.call(copies))
+	var inside := _section(box, key, "launcher_copier_mondes", home.world, words, size, "Supprimer toutes les copies : " + home.world, remove.call(copies) if whole else Callable())
 	for copy: Dictionary in copies if inside != null else []:
 		_item(inside, _key([home.folder, copy.name]), "launcher_copier_mondes", date_text(copy.date), " · ".join(["version du jeu " + copy.version, copy.why].filter(func(each: String) -> bool: return not each.is_empty() and each != "version du jeu ")), copy.size, "", "Supprimer cette copie", remove.call([copy]))
 
@@ -754,9 +878,11 @@ func _list_bin() -> void:
 		button.add_theme_constant_override("icon_max_width", 40)
 		button.custom_minimum_size = Vector2(260, 56)
 	rows[Storage.BIN] = {"bin": empty}
+	# Un filtre en cache : tout vider effacerait aussi ce qui ne se voit pas.
+	empty.visible = not _filtering()
 	_add_wrong(lists, Storage.BIN)
 	for kind: String in KINDS:
-		var there := items.filter(func(item: Dictionary) -> bool: return item.kind == kind)
+		var there := _in_order(items.filter(func(item: Dictionary) -> bool: return item.kind == kind))
 		if there.is_empty():
 			continue
 		var box := _section(lists, _key([Storage.BIN, "", kind]), KINDS[kind][1], KINDS[kind][0], _count(there.size(), KINDS[kind][2], KINDS[kind][3]), there.reduce(func(sum: int, item: Dictionary) -> int: return sum + item.size, 0))

@@ -106,9 +106,9 @@ func _run() -> void:
 			return OK
 		band.download.pressed.emit()
 		check(asked == ["https://github.com/Oshidori99/OrbMeka/releases/latest"] and band.why.text.contains(asked[0]), "where to download the game for Windows")
-		# Chaque bouton du menu, sauf retour, engrenage et croix : il le dit, et rien d'autre.
+		# Chaque bouton du menu, sauf retour, engrenage, croix, trier et filtrer : il le dit, et rien d'autre.
 		var said := 0
-		var held: Array = menu.find_children("*", "BaseButton", true, false).filter(func(button: BaseButton) -> bool: return button.is_visible_in_tree() and not button in [menu.back_button, menu.gear_button, menu.desk_button])
+		var held: Array = menu.find_children("*", "BaseButton", true, false).filter(func(button: BaseButton) -> bool: return button.is_visible_in_tree() and not button in [menu.back_button, menu.gear_button, menu.desk_button] and not button.has_meta("free"))
 		for button: BaseButton in held:
 			band.title.text = ""
 			button.pressed.emit()

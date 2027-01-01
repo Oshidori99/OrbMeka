@@ -849,6 +849,9 @@ func _go_back() -> void:
 			open(options_of)
 		elif _back_to_repair and option_pages.start.scroll.visible:
 			open_options("repair")
+	# Trier et filtrer (OrbMeka Bureau 0.4, #500) : Échap referme d'abord leur panneau.
+	elif (page == "instances" and instances_page.bar_back()) or (page == "trash" and trash_page.bar_back()):
+		pass
 	elif (page == "crash" and crash_page.back()) or (page == "storage" and storage_page.back()) or (page == "players" and (players_page.back() or _locked())):
 		pass
 	elif page != "launcher":

@@ -9,6 +9,8 @@ const Notes = preload("res://scripts/launcher/launcher_notes.gd")
 const Worlds = preload("res://scripts/launcher/launcher_worlds.gd")
 const LauncherTheme = preload("res://scripts/launcher/launcher_theme.gd")
 const MenuImages = preload("res://scripts/menus/menu_images.gd")
+const ListBar = preload("res://scripts/launcher/list_bar.gd")
+const ListColumns = preload("res://scripts/launcher/list_columns.gd")
 const IMAGES := {Bin.INSTANCE: "launcher_instance", Bin.WORLD: "reglage_monde", Bin.SAVE: "pause_sauvegarder", Bin.BRUSH: "pinceau_perso", Bin.QUALITY: "qualite_perso", Bin.PERSON: "launcher_joueur", "": "launcher_dossier"}
 # Les formes d'un pinceau (gesture_shapes.gd, brush.gd) : leurs noms dans son fichier, et les images de son menu. Pas son dessin à lui : il lui faudrait tout le terrain.
 const SHAPES := {"cube": "pinceau_cube", "pave": "pinceau_pave", "escalier_monte": "pinceau_escalier_monte", "escalier_descend": "pinceau_escalier_descend"}
@@ -43,7 +45,9 @@ var back_button: Button
 var gear_button: Button
 var desk_button: Button
 var scroll: ScrollContainer
-var list: VBoxContainer
+# Deux colonnes s'il y a la place ; trier et filtrer (OrbMeka Bureau 0.4, #500).
+var list: ListColumns
+var sorting: ListBar
 # À la place de la liste quand il n'y a rien.
 var empty: CenterContainer
 var empty_words: Label
@@ -89,16 +93,21 @@ func _ready() -> void:
 	gear_button = LauncherTheme.gear("Paramètres de la Poubelle", func() -> void: options_wanted.emit())
 	top.add_child(gear_button)
 	LauncherTheme.beside_title(title, gear_button)
+	sorting = ListBar.new()
+	sorting.attach_sound = attach_sound
+	sorting.setup("poubelle", ["nom", "date", "taille", "genre"], ["genre", "date", "taille"], examples.is_empty())
+	top.add_child(sorting.tools)
 	desk_button = LauncherTheme.cross(LauncherTheme.TO_DESK, func() -> void: desk_wanted.emit())
 	top.add_child(desk_button)
+	column.add_child(sorting)
+	sorting.changed.connect(_arrange)
 	scroll = ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.follow_focus = true
 	column.add_child(scroll)
-	list = VBoxContainer.new()
+	list = ListColumns.new()
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	list.add_theme_constant_override("separation", 6)
 	scroll.add_child(list)
 	empty = CenterContainer.new()
 	empty.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -257,12 +266,51 @@ func fill() -> void:
 		_add(item)
 	scroll.visible = not rows.is_empty()
 	empty.visible = rows.is_empty()
-	empty_button.visible = not rows.is_empty()
+	_arrange()
 	_show_status()
 	_show_busy()
 	_measure()
 	if filled.is_valid():
 		filled.call()
+
+# --- Trier et filtrer (OrbMeka Bureau 0.4, #500) ---
+
+func bar_back() -> bool:
+	return not questions.visible and sorting.back()
+
+static func _facts(item: Dictionary) -> Dictionary:
+	return {"nom": item.name, "date": item.date, "taille": item.size, "genre": WHAT.keys().find(item.kind), "sorte": item.kind}
+
+# Sans tri : la plus récente en haut, comme les lignes sont lues. Rien n'est relu.
+func _arrange() -> void:
+	var ids := rows.keys()
+	var known := ids.map(func(id: String) -> Dictionary: return _facts(rows[id].item))
+	var now := int(Time.get_unix_time_from_system())
+	var left := 0
+	var order := sorting.sort.order(known)
+	for at in range(order.size()):
+		var row: Button = rows[ids[order[at]]].row
+		row.visible = sorting.sort.suits(known[order[at]], now)
+		left += int(row.visible)
+		list.move_child(row, at)
+	var kinds := {}
+	for kind: String in WHAT:
+		if known.any(func(facts: Dictionary) -> bool: return facts.sorte == kind):
+			kinds[kind] = WHAT[kind]
+	sorting.offer(rows.size(), [], kinds)
+	sorting.count(left, "chose", "choses")
+	# Un filtre en cache peut-être : « Tout vider » effacerait aussi ce qui ne se voit pas.
+	empty_button.visible = not rows.is_empty() and sorting.sort.filters() == 0
+	list.queue_sort()
+
+# La largeur où son nom et l'essentiel se lisent en entier (list_columns.gd).
+func _needs(id: String) -> float:
+	var row: Dictionary = rows[id]
+	return row.line.get_combined_minimum_size().x + 18.0 + maxf(ListColumns.text_width(row.title), row.under.get_theme_font("font").get_string_size(_brief(row.item), HORIZONTAL_ALIGNMENT_LEFT, -1, row.under.get_theme_font_size("font_size")).x)
+
+# En colonnes, la place manque : d'où il vient et sa taille ; son image dit déjà ce que c'est, les jours qui restent sont à côté, et tout est au survol.
+static func _brief(item: Dictionary) -> String:
+	return " · ".join([item.from, "…" if item.size < 0 else size_text(item.size)].filter(func(part: String) -> bool: return not part.is_empty()))
 
 func _add(item: Dictionary) -> void:
 	var button := Button.new()
@@ -283,8 +331,8 @@ func _add(item: Dictionary) -> void:
 	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	line.add_child(words)
-	_line(item.name, words, "RichTextLabel", 1.3)
-	var row := {"item": item, "row": button, "under": _line("", words, "OrbNote")}
+	var title := _line(item.name, words, "RichTextLabel", 1.3)
+	var row := {"item": item, "row": button, "line": line, "title": title, "under": _line("", words, "OrbNote")}
 	var left := _line(days_text(item), line, "RichTextLabel", 1.0, false)
 	left.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	if item.days_left == 0:
@@ -295,6 +343,8 @@ func _add(item: Dictionary) -> void:
 		row.restore = _image_button("launcher_remettre", ("Reprendre « %s » : une copie de sécurité de son monde" if item.kind == Bin.SAVE else "Remettre « %s » à sa place") % item.name, line, restore.bind(item.id), BIG)
 		row.erase = _image_button("launcher_corbeille_original" if item.kind == Bin.WORLD else "launcher_corbeille_rouge", "Effacer « %s » pour toujours" % item.name, line, ask_erase.bind(item.id), ICON)
 	rows[item.id] = row
+	button.set_meta("needs", _needs.bind(item.id))
+	row.under.resized.connect(_show_about.bind(item.id))
 	_show_about(item.id)
 
 # La petite ligne sous le nom ; en entier au survol, même coupée à l'écran.
@@ -303,6 +353,8 @@ func _show_about(id: String) -> void:
 	var parts: Array = [WHAT[item.kind], sizes_text(item), item.get("made", ""), item.from, date_text(item.date) if item.date > 0 else "", "…" if item.size < 0 else size_text(item.size)].filter(func(part: String) -> bool: return not part.is_empty())
 	var about := " · ".join(parts)
 	rows[id].under.text = about
+	if rows[id].under.size.x > 1.0 and ListColumns.text_width(rows[id].under) > rows[id].under.size.x:
+		rows[id].under.text = _brief(item)
 	rows[id].row.tooltip_text = "%s\n%s" % [item.name, about]
 	rows[id].row.accessibility_name = ", ".join([item.name, about, days_text(item)].filter(func(part: String) -> bool: return not part.is_empty()))
 
@@ -345,6 +397,8 @@ func _measured(id: String, size: int) -> void:
 	if rows.has(id):
 		rows[id].item.size = size
 		_show_about(id)
+		if sorting.sort.levels.any(func(level: Dictionary) -> bool: return level.par == "taille") or sorting.sort.wanted.bornes.has("taille"):
+			_arrange()
 		_show_status()
 
 func _stop_measuring() -> void:

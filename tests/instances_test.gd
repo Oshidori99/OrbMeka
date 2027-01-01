@@ -786,13 +786,16 @@ func _check_lines(page: Control) -> void:
 	# Au même endroit, même pour la plus longue et la plus enfoncée ; rien ne sort de la page.
 	var main: Dictionary = page.rows[""]
 	var end := main.folder.get_global_rect().end.x as float
-	check(end < 1260.0 and instances.all(func(path: String) -> bool:
+	# En colonnes (OrbMeka Bureau 0.4, #500) : celles de gauche ont les mêmes boutons, serrés au bout de leur moitié.
+	check(end < 1260.0 and instances.any(func(path: String) -> bool: return page.rows[path].row.get_global_rect().end.x > end) and instances.all(func(path: String) -> bool:
 		var row: Dictionary = page.rows[path]
+		if row.row.get_global_rect().end.x < end:
+			return absf(row.row.get_global_rect().end.x - row.remove.get_global_rect().end.x - (main.row.get_global_rect().end.x - end)) < 1.0
 		return [[row.play, main.play], [row.launcher, main.launcher], [row.worlds, main.worlds], [row.edit, main.copy_all], [row.remove, main.folder]].all(func(pair: Array) -> bool:
 			return absf(pair[0].get_global_rect().position.x - pair[1].get_global_rect().position.x) < 1.0)), "the same columns on every line, all of them on a 1280 px screen (%d)" % end)
 	check(instances.all(func(path: String) -> bool: return page.rows[path].row.get_global_rect().encloses(page.rows[path].remove.get_global_rect())), "inside their line")
 	var under := "Dernière version du jeu jouée : 0.1.3.4 · instance n° 1 · aucun monde"
-	check(page.rows[old].under.text == under and page.rows[old].row.tooltip_text == "Test\n" + under and page.rows[old].row.accessibility_name == "Test, " + under, "under its name: " + page.rows[old].under.text)
+	check(page.rows[old].under.text in [under, "0.1.3.4 · aucun monde"] and page.rows[old].row.tooltip_text == "Test\n" + under and page.rows[old].row.accessibility_name == "Test, " + under, "under its name: " + page.rows[old].under.text)
 	check(page.rows[longest].row.tooltip_text.begins_with(longest.get_file()), "a name too long for the line: whole when hovered")
 	check(main.under.text == "0.1.3.5 ou avant · dernière version du jeu jouée : %s · %s" % [Instances.main_version(), page.worlds_text(Instances.count_worlds(""))] and main.row.accessibility_name.ends_with(", tu es ici"), "the main game: " + main.under.text)
 	check(page.rows[old].play.tooltip_text == "Jouer à « Test » (version du jeu 0.1.3.4)" and page.rows[old].launcher.tooltip_text == "Ouvrir le launcher de « Test »" and main.launcher.tooltip_text == "Ouvrir le launcher des anciennes versions du jeu", "each button says what it does, and in which version of the game")
