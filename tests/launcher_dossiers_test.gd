@@ -59,7 +59,9 @@ func idle() -> void:
 # Ce qui est écrit sous le nom d'une instance, une fois ses mondes comptés.
 func line_of(path: String) -> String:
 	await wait_for(func() -> bool: return page._counts.has(path))
-	return page.rows[path].under.text if page.rows[path].row.accessibility_name.ends_with(page.rows[path].under.text) else ""
+	# En colonnes (#500), la ligne peut être raccourcie : elle finit toujours par les mondes, comme le texte entier.
+	var under: String = page.rows[path].under.text
+	return under if page.rows[path].row.accessibility_name.ends_with(" · " + under.get_slice(" · ", under.get_slice_count(" · ") - 1)) else ""
 
 func put(path: String, words: String) -> void:
 	DirAccess.make_dir_recursive_absolute(path.get_base_dir())

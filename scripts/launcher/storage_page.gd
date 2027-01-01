@@ -536,7 +536,8 @@ static func _facts_of_place(place: Dictionary, part: String) -> Dictionary:
 
 # Une version, un monde, un raccourci, les copies d'un monde, une copie, ou une chose de la Poubelle.
 static func _facts(item: Dictionary) -> Dictionary:
-	var size: int = item.get("size", -1) if not item.has("copies") else item.copies.reduce(func(sum: int, copy: Dictionary) -> int: return sum + copy.size, 0)
+	# Un monde des « Anciennes versions du jeu » a aussi « copies » : l'adresse de leur dossier, pas une liste (old_worlds.gd).
+	var size: int = item.get("size", -1) if not item.get("copies") is Array else item.copies.reduce(func(sum: int, copy: Dictionary) -> int: return sum + copy.size, 0)
 	return {"nom": str(item.get("name", item.get("world", item.get("version", "")))) if not item.has("date") else "", "taille": size, "version": str(item.get("version", "")), "date": _seconds(str(item.get("date", ""))), "sorte": str(item.get("kind", ""))}
 
 # Une date écrite à l'heure de ce PC.

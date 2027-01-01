@@ -7,12 +7,12 @@ Pour tout ce qui n'a pas changé depuis la 0.3 : [bureau-0.3.md](bureau-0.3.md).
 
 | Sujet | Fichiers | Essais |
 |---|---|---|
-| Trier, filtrer, colonnes | list_sort, list_bar, list_columns, scripts/menus/version_ranges | tri_bureau 44 (des exemples, sur n'importe quel système) |
+| Trier, filtrer, colonnes | list_sort, list_bar, list_columns, scripts/menus/version_ranges | tri_bureau 45 (des exemples, sur n'importe quel système) |
 | Les trois pages avec elles | launcher_instances, storage_page, trash_page | instances 168 et ecran_depart 75, sous Linux |
 
 ## À faire avant de publier, sur Windows
 
-- Les essais de la Poubelle, de Stockage, de « Réparer » et des écrans du bureau : sous Linux, une grande partie ne tourne pas.
+- Premier passage sur Windows (26 essais) : 24 réussis. Corrigés depuis, à refaire : stockage_supprimer (erreur avec les mondes des « Anciennes versions du jeu ») et launcher_dossiers (le test attendait le texte entier).
 - Le banc : parties 8 (retour à la 0.1, la 0.2 et la 0.3, puis de nouveau la 0.4), 9, 11 et 13, avec le programme fabriqué.
 
 ## Jamais essayé

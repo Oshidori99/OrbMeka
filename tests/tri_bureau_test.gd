@@ -170,6 +170,8 @@ func _trash() -> void:
 	page.free()
 
 func _storage() -> void:
+	# Un monde des « Anciennes versions du jeu » : ses copies sont une adresse, pas une liste ; les copies d'un monde, elles, s'additionnent.
+	check(StoragePage._facts({"name": "Ancien", "size": 12, "copies": "exemple/copies"}).taille == 12 and StoragePage._facts({"world": "Lac", "copies": [{"size": 3}, {"size": 4}]}).taille == 7, "an old world keeps its own size, copies add up")
 	var page: Control = StoragePage.new()
 	page.examples = Examples.stored()
 	root.add_child(page)
