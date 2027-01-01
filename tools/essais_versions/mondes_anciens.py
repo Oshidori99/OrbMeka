@@ -3,16 +3,19 @@
 #   toutes le revoient entier, à sa place.
 # - « ancien-ouvert » : la vraie version est ouverte : refusé, rien ne bouge.
 # - « ancien-bureau » : les vrais anciens bureaux devant cette Poubelle : ils ne le remettent pas ailleurs, ne l'effacent pas, même des mois après.
+# - « bureau-connait » : les bureaux publiés qui savent le reprendre (à partir du 0.3) le remettent exactement à sa place, même jeté par le nouveau.
 # - « poubelle-joueurs » (#271) : un monde jeté par un joueur, sa note en plus, devant les vrais anciens bureaux.
 # Règle de l'utilisateur : un seul de ces essais raté, et old_worlds.gd passe à ALLOWED := false.
 from banc import *
 import bureaux
 
-NOMS_ICI = ["ancien-monde", "ancien-ouvert", "ancien-bureau", "poubelle-joueurs"]
+NOMS_ICI = ["ancien-monde", "ancien-ouvert", "ancien-bureau", "bureau-connait", "poubelle-joueurs"]
 # 0.0.5.19 : la dernière qui ne connaît pas « folder ». 0.0.5.20 à 0.1.3.3 : celles qui refont vide un monde listé sans dossier.
 JEUX = ["0.0.5.19", "0.0.5.20", "0.0.6", "0.0.8.115", "0.1.2.6", "0.1.3.2", "0.1.3.3", "0.1.3.5"]
 # Ceux d'avant OrbMeka Bureau, dans le jeu lui-même : la même Poubelle.
 AVEC_POUBELLE = list(dict.fromkeys(["0.1.3.6", "0.1.3.7", "0.1.3.8", "0.1.3.9", "0.1.3.10", *bureaux.JEUX_DES_BUREAUX]))
+# Ceux dont le bureau sait reprendre un monde des « Anciennes versions du jeu » (trash_bin.gd : OLD_HOME, à partir du bureau 0.3).
+CONNAISSENT = [code for bureau, code in bureaux.BUREAUX.items() if code in AVEC_POUBELLE and not plus_vieille(bureau, "0.3")]
 LISTER = {"faire": "lister"}
 
 
@@ -192,7 +195,7 @@ def ancien_ouvert(version, boite):
     d.pareil(avant, "revenu")
 
 
-@essai("ancien-bureau", AVEC_POUBELLE, court="ab")
+@essai("ancien-bureau", [v for v in AVEC_POUBELLE if v not in CONNAISSENT], court="ab")
 def ancien_bureau(version, boite):
     """La vraie Poubelle d'un ancien bureau : elle montre un dossier inconnu, et n'y touche pas."""
     d = Dossier(boite, "0.1.3.5")
@@ -243,6 +246,42 @@ def ancien_bureau(version, boite):
     d.remettre("Milieu")
     d.pareil(avant, "tout est revenu")
     boite.verifie(not list(contenu.iterdir()), "la Poubelle est vide")
+
+
+@essai("bureau-connait", CONNAISSENT, court="bc")
+def bureau_connait(version, boite):
+    """Un bureau publié qui sait les reprendre, devant deux mondes jetés par le nouveau : il les montre, les garde, et les remet exactement à leur place."""
+    d = Dossier(boite, "0.1.3.5")
+    d.montre("0.1.3.5")
+    avant = d.photo()
+    vu = d.montre("0.1.3.5")[0]
+    d.supprimer("Milieu")
+    d.supprimer("Vieux")
+    contenu = boite.principal.parent / "OrbMeka-bureau" / "applications" / "poubelle" / "contenu"
+    sans = d.photo()
+
+    def vieux(*actions):
+        with bureaux.au_bureau(boite):
+            return boite.jeu(version, *actions)
+
+    vue = vieux({"faire": "vieux_poubelle"})[0]["choses"]
+    boite.verifie(sorted(c["name"] for c in vue) == ["Milieu", "Vieux"] and not any(c["damaged"] for c in vue), f"la {version} montre les deux, par leur nom {[(c['name'], c['kind']) for c in vue]}")
+    page = vieux({"faire": "vieux_page"})[0]["lignes"]
+    boite.verifie(len(page) == 2 and all(l["remettre"] for l in page), f"sa vraie page propose de les remettre {page}")
+    vieux({"faire": "vieux_ouverture", "jours": 30})
+    regard = vieux({"faire": "regarder"})[0]
+    boite.verifie(regard["ok"] and not regard["touches"], f"« Réparer » n'y touche pas {regard.get('touches') or ''}".strip())
+    boite.verifie(len(mondes_du_disque(contenu)) >= 2, "trente jours après, ils y sont toujours")
+    d.pareil(sans, "regardée, ouverte et réparée")
+    for nom in ("Vieux", "Milieu"):
+        rendu = vieux({"faire": "vieux_remettre", "monde": nom})[0]
+        boite.verifie(rendu["ok"] and not rendu["erreur"], f"la {version} remet « {nom} » {rendu.get('erreur', '')}".strip())
+    d.pareil(avant, "tout est revenu")
+    boite.verifie(not list(contenu.iterdir()), "la Poubelle est vide")
+    boite.verifie(d.montre("0.1.3.5")[0] == vu, "la 0.1.3.5 revoit tout, comme avant")
+    # Et le nouveau bureau n'y touche à rien.
+    regard = d.bureau({"faire": "regarder"})[0]
+    boite.verifie(regard["ok"] and not regard["touches"], f"« Réparer » du nouveau n'y touche pas {regard.get('touches') or ''}".strip())
 
 
 @essai("poubelle-joueurs", [v for v in AVEC_POUBELLE if not plus_vieille(v, "0.1.3.9")], court="pj")
