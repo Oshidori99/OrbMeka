@@ -11,8 +11,8 @@ Pour tout ce qui n'a pas changé depuis la 0.3 : [bureau-0.3.md](bureau-0.3.md).
 | Les trois pages avec elles | launcher_instances, storage_page, trash_page | sur Windows : instances 225, launcher_dossiers 132, stockage_supprimer 103 |
 | Poubelle, « Réparer », écrans du bureau | trash_bin, repair, desk… | 24 essais sur Windows, avant la date de création (qui ne les touche pas) |
 | Tout le projet | | tous les tests GitHub, avec la date de création |
-| Retour à la 0.1, la 0.2 et la 0.3, puis de nouveau la 0.4 | partie 8 du banc, vrais programmes | 15 sur 15 : mondes, copies, raccourcis et réglages intacts |
-| Anciens mondes à la Poubelle | partie 9 | 25 sur 25, et `bureau-connait` : le bureau 0.3 remet à l'octet près un monde jeté par la 0.4 |
+| Retour à la 0.1, la 0.2 et la 0.3, puis de nouveau la 0.4 | partie 8 du banc, vrais programmes | 15 sur 15 (un essai corrigé, puis refait) : mondes, copies, raccourcis et réglages intacts |
+| Anciens mondes à la Poubelle | partie 9 | 25 sur 25, dont `bureau-connait` : le bureau 0.3 remet à l'octet près un monde jeté par la 0.4 |
 | Jeu 0.1.4.1 devant le bureau 0.3 | parties 11 et 13 | 2 sur 2 et 3 sur 3 ; pas refait devant la 0.4 |
 
 Banc : avec `ESSAIS_ENSEMBLE=1`, la partie 8 attend pour toujours (un bureau et le jeu qu'il lance, ouverts ensemble) : 2 au moins. Partie 8 : 18 minutes à 2.
