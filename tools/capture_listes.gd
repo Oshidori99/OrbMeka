@@ -35,7 +35,7 @@ static func instances() -> Array:
 	var made := [{"path": "", "name": Instances.MAIN, "depth": 0, "folder": false, "version": "0.1.3.5", "worlds": 31, "numbers": [1, 3, false], "here": false, "mine": false}]
 	var folder_of := func(name: String, count: int) -> Dictionary: return {"path": "exemple/" + name, "name": name, "depth": 0, "folder": true, "count": count, "version": ""}
 	var one := func(inside: String, name: String, version: String, worlds: int, days: int) -> Dictionary:
-		return {"path": "exemple/" + inside + name, "name": name, "depth": 0 if inside.is_empty() else 1, "folder": false, "version": version, "worlds": worlds, "numbers": [1, 3, false], "here": name == "Mon jeu", "mine": name == "Mon jeu", "last": now - days * DAY}
+		return {"path": "exemple/" + inside + name, "name": name, "depth": 0 if inside.is_empty() else 1, "folder": false, "version": version, "worlds": worlds, "numbers": [1, 3, false], "here": name == "Mon jeu", "mine": name == "Mon jeu", "last": now - days * DAY, "made": now - (days + worlds * 11) * DAY}
 	made += [folder_of.call("Famille", 3), one.call("Famille/", "Cabanes", "0.1.3.9", 6, 12), one.call("Famille/", "Course", "0.1.3.11", 2, 3), one.call("Famille/", "Lac", "0.1.4", 9, 1)]
 	return made + [one.call("", "Essais", "0.1.3.8", 1, 40), one.call("", "Le très long nom de mon instance de souvenirs", "0.1.3.6", 14, 95), one.call("", "Mon jeu", "0.1.4.1", 23, 0), one.call("", "Montagne", "0.1.4", 4, 7), one.call("", "Vieux mondes", "0.1.3.6", 18, 200)]
 
@@ -99,6 +99,17 @@ func _instances() -> void:
 	page.sorting.open_topic("partie")
 	page.sorting._filtered()
 	await shot("4_instances_filtrer_jours")
+	page.sorting.clear_filter()
+	page.sorting.sort.set_limit("creation", 0, 30)
+	page.sorting.sort.set_limit("creation", 1, 120)
+	page.sorting.open_topic("creation")
+	page.sorting._filtered()
+	await shot("5_instances_filtrer_creation")
+	page.sorting.clear_filter()
+	page.sorting.toggle("trier")
+	page.sorting.sort.levels = [{"par": "creation", "sens": "descendant"}, {"par": "nom", "sens": "montant"}]
+	page.sorting._sorted([0, "par"])
+	await shot("5_instances_trier_creation")
 	page.sorting.clear_filter()
 	page.sorting.toggle("filtrer")
 	page.sorting.set_everywhere()

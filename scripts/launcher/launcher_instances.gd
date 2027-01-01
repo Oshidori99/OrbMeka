@@ -100,7 +100,7 @@ func _ready() -> void:
 	sorting = ListBar.new()
 	if launcher_page != null:
 		sorting.attach_sound = launcher_page.attach_sound
-	sorting.setup("instances", ["nom", "partie", "version", "mondes"], ["version", "partie", "mondes"], examples.is_empty())
+	sorting.setup("instances", ["nom", "partie", "creation", "version", "mondes"], ["version", "partie", "creation", "mondes"], examples.is_empty())
 	top.add_child(sorting.tools)
 	folder_button = _image_button("launcher_ouvrir_dossier", "Ouvrir le dossier des instances", top, func() -> void: Instances.Folders.Files.show(Instances.root_folder()), 44.0)
 	add_folder_button = _image_button("pinceau_dossier_plus", "Nouveau dossier (dans celui qui est sélectionné)", top, func() -> void: new_folder(_picked_folder()), 44.0)
@@ -309,8 +309,13 @@ func _show_about(path: String) -> void:
 	var row: Dictionary = rows[path]
 	var words: String = ("" if row.where.is_empty() else row.where + " · ") + row.about + _worlds_words(path)
 	_fit_under(path, words)
-	row.row.tooltip_text = "%s\n%s" % [row.name, words]
+	var made: int = _counts.get(path, {}).get("made", 0)
+	row.row.tooltip_text = "%s\n%s" % [row.name, words] + ("\nCréée le " + _day_text(made) if made > 0 else "")
 	row.row.accessibility_name = "%s, %s%s" % [row.name, words, ", tu es ici" if row.here else ""]
+
+static func _day_text(date: int) -> String:
+	var day := Time.get_datetime_dict_from_unix_time(date + int(Time.get_time_zone_from_system().bias) * 60)
+	return "%02d/%02d/%d" % [day.day, day.month, day.year]
 
 # En colonnes, la place manque : la version et les mondes, le reste au survol.
 func _fit_under(path: String, words: String) -> void:
@@ -345,7 +350,7 @@ func _sort_again() -> void:
 
 func _facts(entry: Dictionary) -> Dictionary:
 	var found: Dictionary = _counts.get(entry.path, {})
-	return {"nom": entry.name, "version": entry.version, "mondes": found.get("count", -1) if not found.get("unsure", false) else -1, "partie": found.get("last", 0)}
+	return {"nom": entry.name, "version": entry.version, "mondes": found.get("count", -1) if not found.get("unsure", false) else -1, "partie": found.get("last", 0), "creation": found.get("made", 0)}
 
 static func _where(path: String) -> String:
 	var inside := path.trim_prefix(Instances.root + "/").get_base_dir() if not Instances.root.is_empty() else path.get_base_dir().get_slice("/", 1) if path.get_slice_count("/") > 2 else ""
@@ -403,7 +408,7 @@ func _count() -> void:
 		for each: Array in jobs:
 			if not _counting:
 				return
-			_counted.call_deferred(round_now, each[0], Instances.worlds_at(each[0], each[1]).merged({"last": Instances._last_played(each[1] if not each[1].is_empty() else each[0])})))
+			_counted.call_deferred(round_now, each[0], Instances.worlds_at(each[0], each[1]).merged({"last": Instances._last_played(each[1] if not each[1].is_empty() else each[0]), "made": Instances.made_at(each[0])})))
 
 func _counted(round_then: int, path: String, found: Dictionary) -> void:
 	if round_then != _round or not rows.has(path):
@@ -411,7 +416,7 @@ func _counted(round_then: int, path: String, found: Dictionary) -> void:
 	_counts[path] = found
 	_show_about(path)
 	# La place demandée par ses mondes a pu changer ; le tri et le filtre les attendaient.
-	if sorting.sort.levels.any(func(level: Dictionary) -> bool: return level.par in ["mondes", "partie"]) or sorting.sort.filters() > 0:
+	if sorting.sort.levels.any(func(level: Dictionary) -> bool: return level.par in ["mondes", "partie", "creation"]) or sorting.sort.filters() > 0:
 		_arrange()
 	else:
 		list.queue_sort()
@@ -440,7 +445,7 @@ func _add_instance(entry: Dictionary) -> void:
 	var path: String = entry.path
 	var main := path.is_empty()
 	if entry.has("worlds"):
-		_counts[path] = {"count": entry.worlds, "unsure": false, "last": entry.get("last", 0)}
+		_counts[path] = {"count": entry.worlds, "unsure": false, "last": entry.get("last", 0), "made": entry.get("made", 0)}
 	var row := _row(entry, "launcher_mon_jeu" if entry.get("mine", false) else _image_of(path), "", highlight.bind(path), "")
 	row.name = entry.name
 	row.where = ""

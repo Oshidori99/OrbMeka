@@ -11,11 +11,12 @@ const DOWN := "descendant"
 const DAY := 86400
 const NO_LIMIT := -1
 # Ce qui se filtre par un minimum et un maximum, et en quoi ils se comptent. Une date : le nombre de jours passés depuis.
-const UNITS := {"partie": "jours", "date": "jours", "mondes": "mondes", "taille": "Mo"}
+const UNITS := {"partie": "jours", "creation": "jours", "date": "jours", "mondes": "mondes", "taille": "Mo"}
 # first : le sens au départ ; UP et DOWN : ce sens, en clair, au survol. Une liste prend ceux qui lui servent.
 const CRITERIA := {
 	"nom": {"name": "Nom", "image": "tri_nom", "first": UP, UP: "De A à Z", DOWN: "De Z à A"},
 	"partie": {"name": "Dernière partie", "image": "tri_partie", "first": DOWN, UP: "La plus ancienne d'abord", DOWN: "La plus récente d'abord"},
+	"creation": {"name": "Création", "image": "tri_creation", "first": DOWN, UP: "La plus ancienne d'abord", DOWN: "La plus récente d'abord"},
 	"date": {"name": "Date", "image": "tri_creation", "first": DOWN, UP: "La plus ancienne d'abord", DOWN: "La plus récente d'abord"},
 	"version": {"name": "Version du jeu", "image": "tri_version", "first": DOWN, UP: "La plus ancienne d'abord", DOWN: "La plus récente d'abord"},
 	"mondes": {"name": "Nombre de mondes", "image": "reglage_monde", "first": DOWN, UP: "Le moins de mondes d'abord", DOWN: "Le plus de mondes d'abord"},
@@ -115,7 +116,7 @@ static func _key(value: Variant, par: String, coarse: bool) -> Variant:
 			return null if value == null else plain(value)
 		"version":
 			return null if value == null or value == "" else Versions.key(value)
-		"partie", "date":
+		"partie", "creation", "date":
 			return null if value == null or value <= 0 else (_day(value) if coarse else value)
 	return null if value == null or value < 0 else value
 

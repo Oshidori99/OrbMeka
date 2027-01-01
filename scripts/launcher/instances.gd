@@ -2202,6 +2202,14 @@ static func default_instance() -> String:
 	return found[0]
 
 # Quand ses mondes ont changé en dernier ; l'explorateur garde les dates des fichiers qu'il copie.
+# Le jour où l'instance a été créée, en secondes ; 0 : inconnu (les anciennes versions du jeu, une fiche abîmée ou retouchée).
+static func made_at(path: String) -> int:
+	var made := "" if path.is_empty() else str(_read_note(path).get("creation", ""))
+	# Écrit à l'heure de ce PC.
+	return maxi(0, int(Time.get_unix_time_from_datetime_string(made)) - int(Time.get_time_zone_from_system().bias) * 60) if _whole_date.search(made) != null else 0
+
+static var _whole_date := RegEx.create_from_string("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}$")
+
 static func _last_played(path: String) -> int:
 	var last := 0
 	for place: String in LISTS.values():

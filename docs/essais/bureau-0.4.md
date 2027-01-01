@@ -7,7 +7,7 @@ Pour tout ce qui n'a pas changé depuis la 0.3 : [bureau-0.3.md](bureau-0.3.md).
 
 | Sujet | Fichiers | Essais |
 |---|---|---|
-| Trier, filtrer, colonnes | list_sort, list_bar, list_columns, scripts/menus/version_ranges | tri_bureau 45 (des exemples, sur n'importe quel système) |
+| Trier, filtrer, colonnes | list_sort, list_bar, list_columns, scripts/menus/version_ranges | tri_bureau 47 (des exemples, sur n'importe quel système) |
 | Les trois pages avec elles | launcher_instances, storage_page, trash_page | instances 168 et ecran_depart 75, sous Linux |
 
 ## À faire avant de publier, sur Windows
@@ -23,4 +23,5 @@ Pour tout ce qui n'a pas changé depuis la 0.3 : [bureau-0.3.md](bureau-0.3.md).
 ## Limites connues, gardées exprès
 
 - « Dernière partie » d'une instance est la date de ses mondes : une instance jouée sans rien changer à un monde garde l'ancienne date ; les anciennes versions du jeu restent toujours en haut.
+- Date de création inconnue (anciennes versions du jeu, fiche abîmée) : à la fin du tri dans les deux sens, et cachée par un filtre sur la création.
 - L'instance où l'on est prend souvent toute la ligne : « Tu es ici » lui demande de la place.

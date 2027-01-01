@@ -2,14 +2,15 @@ OrbMeka Bureau — ce qui change, version par version.
 Les numéros sont ceux d'OrbMeka Bureau et de ses applications, à part de ceux du jeu.
 
 0.4 — Trier, filtrer, et reprendre ce qu'on supprime en jouant
-- Trier, dans Instances, Stockage et la Poubelle (les traits avec une flèche) : par nom, version du jeu, taille, date, dernière partie ou nombre de mondes, selon la liste, dans un sens ou dans l'autre. Autant de niveaux que tu veux : le deuxième range ce qui est pareil pour le premier. Ton tri reste d'une fois à l'autre (avant : aucun choix).
+- Trier, dans Instances, Stockage et la Poubelle (les traits avec une flèche) : par nom, version du jeu, taille, date, dernière partie, création ou nombre de mondes, selon la liste, dans un sens ou dans l'autre. Autant de niveaux que tu veux : le deuxième range ce qui est pareil pour le premier. Ton tri reste d'une fois à l'autre (avant : aucun choix).
 - Filtrer, juste à côté (l'entonnoir) : un nom à chercher, puis un seul bouton par sujet, avec ses choix dedans. Le compte dit combien il en reste ; un clic enlève tout. Le filtre s'en va quand tu fermes OrbMeka Bureau : rien ne reste caché.
 - Filtrer par version du jeu : plusieurs versions à la fois, et autant de « de telle version à telle version » que tu veux, ensemble.
-- Filtrer par nombre : tu écris toi-même le minimum et le maximum, pour les jours depuis la dernière partie, le nombre de mondes, la taille ou les jours depuis une date. Une case vide : pas de limite.
+- Filtrer par nombre : tu écris toi-même le minimum et le maximum, pour les jours depuis la dernière partie ou la création, le nombre de mondes, la taille ou les jours depuis une date. Une case vide : pas de limite.
 - Ces deux boutons n'apparaissent qu'à partir de trois choses dans la liste.
 - Listes en deux colonnes dans Instances, Stockage et la Poubelle ; trois si tout y tient vraiment. Un nom trop long prend toute la ligne (avant : toujours une seule chose par ligne).
 - Instances 0.4 : « Tous les dossiers », quand tu tries ou filtres, montre toutes tes instances ensemble, sans leurs dossiers. Rien ne change de place. Éteint, chaque dossier est trié à l'intérieur.
 - Instances 0.4 : en colonnes, une ligne dit seulement la version du jeu et le nombre de mondes ; le reste se lit en laissant la souris dessus.
+- Instances 0.4 : laisser la souris sur une instance dit aussi le jour où elle a été créée. Les anciennes versions du jeu n'ont pas de date de création.
 - Stockage 0.2 : un filtre déplie les listes où il a trouvé quelque chose, et cache les autres.
 - Poubelle 0.4 et Stockage 0.2 : pendant qu'un filtre cache des choses, « Tout vider » et les corbeilles qui effacent tout un groupe ne sont pas là : rien ne s'efface sans se voir.
 - Poubelle 0.4 : un pinceau gardé, une qualité vidéo et une sauvegarde de partie supprimés dans le jeu (à partir de la version du jeu 0.1.4) s'y voient, chacun avec son image (avant : ils y étaient, mais OrbMeka Bureau ne les montrait pas).

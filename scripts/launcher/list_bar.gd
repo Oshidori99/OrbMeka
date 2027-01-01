@@ -8,7 +8,7 @@ const MenuImages = preload("res://scripts/menus/menu_images.gd")
 # En dessous, une liste se lit d'un coup d'œil.
 const FEW := 3
 const TALL := 42.0
-const TOPICS := {"version": "tri_version", "genre": "launcher_dossier", "partie": "tri_partie", "date": "tri_creation", "mondes": "reglage_monde", "taille": "launcher_stockage"}
+const TOPICS := {"version": "tri_version", "genre": "launcher_dossier", "partie": "tri_partie", "creation": "tri_creation", "date": "tri_creation", "mondes": "reglage_monde", "taille": "launcher_stockage"}
 const EVERYWHERE := "Tous les dossiers"
 const NOT_KEPT := "Ce tri n'a pas pu être enregistré : il sert seulement pour cette fois."
 
@@ -356,7 +356,7 @@ func _show_limits() -> void:
 			_changed_quietly())
 		line.add_child(field)
 		limits.append(field)
-	_label(Sort.UNITS[id] + (" depuis la dernière partie" if id == "partie" else " depuis" if id == "date" else ""), line)
+	_label(Sort.UNITS[id] + {"partie": " depuis la dernière partie", "creation": " depuis la création", "date": " depuis"}.get(id, ""), line)
 
 func _changed_quietly() -> void:
 	var words := _said(topic)

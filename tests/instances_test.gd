@@ -795,7 +795,7 @@ func _check_lines(page: Control) -> void:
 			return absf(pair[0].get_global_rect().position.x - pair[1].get_global_rect().position.x) < 1.0)), "the same columns on every line, all of them on a 1280 px screen (%d)" % end)
 	check(instances.all(func(path: String) -> bool: return page.rows[path].row.get_global_rect().encloses(page.rows[path].remove.get_global_rect())), "inside their line")
 	var under := "Dernière version du jeu jouée : 0.1.3.4 · instance n° 1 · aucun monde"
-	check(page.rows[old].under.text in [under, "0.1.3.4 · aucun monde"] and page.rows[old].row.tooltip_text == "Test\n" + under and page.rows[old].row.accessibility_name == "Test, " + under, "under its name: " + page.rows[old].under.text)
+	check(page.rows[old].under.text in [under, "0.1.3.4 · aucun monde"] and page.rows[old].row.tooltip_text.begins_with("Test\n" + under + "\nCréée le ") and Instances.made_at(old) > 0 and Instances.made_at("") == 0 and page.rows[old].row.accessibility_name == "Test, " + under, "under its name: " + page.rows[old].under.text)
 	check(page.rows[longest].row.tooltip_text.begins_with(longest.get_file()), "a name too long for the line: whole when hovered")
 	check(main.under.text == "0.1.3.5 ou avant · dernière version du jeu jouée : %s · %s" % [Instances.main_version(), page.worlds_text(Instances.count_worlds(""))] and main.row.accessibility_name.ends_with(", tu es ici"), "the main game: " + main.under.text)
 	check(page.rows[old].play.tooltip_text == "Jouer à « Test » (version du jeu 0.1.3.4)" and page.rows[old].launcher.tooltip_text == "Ouvrir le launcher de « Test »" and main.launcher.tooltip_text == "Ouvrir le launcher des anciennes versions du jeu", "each button says what it does, and in which version of the game")
